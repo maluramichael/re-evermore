@@ -1,0 +1,21 @@
+# Rechnerspezifisches, ROMs, Extrakte, Build (Playbook Abschnitt 2)
+.local/
+.claude/worktrees/
+
+# Nie einchecken: ROMs und alles, was aus einer ROM stammt
+*.sfc
+*.smc
+*.swc
+*.fig
+*.zip
+*.spc
+*.srm
+*.mss
+*.mst
+
+# Build-Ergebnisse und Abbilder
+*.exe
+*.dll
+*.dmp
+*.pdb
+__pycache__/
