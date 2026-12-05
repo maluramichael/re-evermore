@@ -176,14 +176,14 @@ Was niemand hat: eine vollständige, frei lizenzierte Beschreibung von Kampf, KI
 Folgen:
 
 - **Extraktion in C++ in der Engine.** Beim ersten Start (oder `-extract <rom>`) prüft die Engine den SHA1, setzt die ROM in eine eigene Datendatei um (Arbeitsname `evermore.dat` unter `%LOCALAPPDATA%\re-evermore`, mit Formatversion und ROM-Hash) und braucht die ROM danach nicht mehr. Kein Python beim Spieler. Die Python-Werkzeuge bleiben Referenz und Prüfmittel.
-- **Grafik:** Renderer nach Playbook (D3D9 plus Software/GDI). Virtuelle Fläche 256x224, ganzzahlig skaliert nach Abschnitt 5. Die Welt wird aus der ganzen Karte gezeichnet, breitere Fenster zeigen mehr Karte, der HUD-Streifen (laut Evertopia Zeilen 192 bis 223) bleibt virtuell. Kartenränder, Parallax-Karten und Räume mit dunklen Trennwänden brauchen Regeln (Evertopia hat dafür eine Liste je Karte gebraucht).
+- **Grafik:** Renderer nach Playbook (D3D9 plus Software/GDI). Virtuelle Fläche 256x224, ganzzahlig skaliert nach Abschnitt 5. Die Welt wird aus der ganzen Karte gezeichnet, breitere Fenster zeigen mehr Karte, der HUD-Streifen (laut Evertopia Zeilen 192 bis 223) gehört nicht zur skalierten Fläche, sondern wird an den unteren Schirmrand verankert (Playbook Abschnitt 5, "Aufrunden schneidet ab": bei 1920x1080 schneidet Faktor 5 sonst 40 Zeilen ab). Kartenränder, Parallax-Karten und Räume mit dunklen Trennwänden brauchen Regeln (Evertopia hat dafür eine Liste je Karte gebraucht).
 - **Ton:** Square-Treiber als eigener Sequenzer in C++ nachgebaut, dazu ein S-DSP (BRR, ADSR, Gauß-Interpolation, Echo), eigener Code oder LakeSnes-DSP (MIT). Ausgabe über DirectSound wie gruntz. Kein SPC700 zur Laufzeit.
 - **Takt:** Logik in festen Schritten mit dem Takt des Originals. Ob 60 Hz (NTSC) oder 50 Hz (PAL), ist eine offene Frage an der Auftraggeber.
 - **Fremdes Material:** everscript-vscode und everscript (MIT) dürfen mit Namensnennung in `THIRD_PARTY.md` genutzt werden. GPL-, PolyForm- und unlizenzierte Projekte nur lesen, nichts kopieren.
 
 ## 6. Plan mit Meilensteinen
 
-Jeder Meilenstein endet mit Tests im Hintergrundmodus und, sobald der XP-Testrechner frei ist, einem Lauf dort (Playbook Abschnitt 20). Fortschritt nach Abschnitt 16 aus `progress/features.txt`, die ganze Funktionsliste wird in M0 angelegt.
+Hintergrundmodus (Playbook Abschnitt 18) und die vollständige Funktionsliste `progress/features.txt` (Abschnitt 16) gehören von Anfang an dazu: Beides entsteht in M0, bevor das erste Bild gezeichnet wird, damit kein Test je sichtbar startet und die Fortschrittskurve nicht nur durch eine wachsende Liste steigt. Jeder Meilenstein endet mit Tests im Hintergrundmodus und, sobald der XP-Testrechner frei ist, einem Lauf dort (Abschnitt 20). Für den Start gilt außerdem Abschnitt 23 ("Neues Projekt anfangen": ROM als Spieldaten, Emulator als Orakel, SNES-Ton, Lizenzprüfung der Recomps).
 
 | Nr | Inhalt | Fertig, wenn |
 |---|---|---|
