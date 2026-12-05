@@ -1,0 +1,12 @@
+# Engine-Bibliothek. Abhängigkeiten nur von oben nach unten: platform -> rom -> core.
+# core und rom brauchen keine Fensterfunktionen und laufen ohne Fenster im Test.
+add_library(evermore_engine STATIC
+  core/background.h
+  core/log.cpp core/log.h
+  core/sha1.cpp core/sha1.h
+  rom/rom_check.cpp rom/rom_check.h
+  platform/window.cpp platform/window.h
+)
+target_include_directories(evermore_engine PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+target_compile_definitions(evermore_engine PUBLIC EVERMORE_VERSION="${EVERMORE_VERSION}")
+target_link_libraries(evermore_engine PUBLIC bcrypt user32 gdi32)

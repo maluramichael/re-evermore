@@ -1,0 +1,75 @@
+# Funktionen des Spiels und ihr Nachweis, Grundlage für tools/progress.py (HANDBUCH.md Abschnitt 16).
+# Vorlage: re-playbook/templates/progress/features.txt (aus re-sacredgold).
+# Je Zeile: Bereich | Funktion (englisch, erscheint so im README) | Testfälle (kommagetrennt) oder "-"
+# Eine Funktion zählt als erledigt, wenn alle genannten Fälle im letzten vollen Testlauf bestanden haben.
+# "-" heißt: noch kein Nachweis, zählt als offen. Den Test dazuschreiben, sobald es ihn gibt.
+# Die ganze Liste steht von Anfang an da (M0, 05.12.2026), damit die Kurve nicht nur steigt, weil die Liste wächst.
+# Bereiche folgen den Meilensteinen in docs/plan.md.
+
+Foundation | Recognize all six ROM releases, accept Europe | rom_known_table,rom_check_synthetic,rom_check_tempfile,rom_check_real_releases
+Foundation | Background mode for unattended runs | core_background_env,window_background_shows_behind,app_starts_invisible_and_quits
+Foundation | Window with fitting start size and own icon | window_fitting_scale,window_invisible_lifecycle,window_show_plan
+Foundation | Command line and exit codes | app_options,app_rom_exit_codes,app_rom_check_europe
+Foundation | Installer that asks for the ROM | setup_rejects_bad_roms,setup_rejects_unsupported_release
+Foundation | Accept the USA release | -
+Extraction | Decompress LZSS and the 2D word codec of maps | -
+Extraction | Decode map tile graphics and sprite blocks | -
+Extraction | Decode all 127 maps from the ROM | -
+Extraction | Decode fonts, menu text and map names | -
+Extraction | Decode story dialogue (Europe) | -
+Extraction | Extract event scripts and animation scripts | -
+Extraction | Extract music sequences and BRR samples | -
+Extraction | Write and read the own data file on first start | -
+Graphics | Direct3D 11 renderer with WARP fallback | -
+Graphics | Draw BG1 and BG2 of a map with priorities | -
+Graphics | Palettes and palette animation | -
+Graphics | Scrolling camera, more map on wide screens | -
+Graphics | HUD anchored to the screen edge | -
+Graphics | Integer scale with 10 % rule and 25 % limit | -
+Graphics | Blurred or black borders | -
+Graphics | Window, borderless, fullscreen, Alt+Enter | -
+Graphics | Mode 7 (Windwalker flight) | -
+Graphics | Weather and special effects | -
+Characters | Animation VM from the ROM | -
+Characters | Metasprites and sprite priorities | -
+Characters | The boy | -
+Characters | The dog and its four forms | -
+Characters | NPCs | -
+Characters | Enemies and bosses on screen | -
+Characters | Walking behind scenery | -
+World | Keyboard and gamepad input, remappable | -
+World | Collision with the map | -
+World | Movement and running with stamina | -
+World | Dog follows and switches control | -
+World | Triggers and map transitions | -
+World | Mouse capture rules | -
+Scripts | Event script VM | -
+Scripts | Text boxes with the original font | -
+Scripts | Story flags | -
+Scripts | Cutscenes | -
+Scripts | Shops and trading in the markets | -
+Combat | Weapons with charge attacks | -
+Combat | Damage and hit formulas | -
+Combat | Enemy AI | -
+Combat | Boss fights | -
+Combat | Alchemy with ingredients and levels | -
+Combat | Call beads | -
+Combat | Status effects | -
+Combat | Experience and levels for boy and dog | -
+Menus | Title screen and new game | -
+Menus | Ring menu | -
+Menus | Inventory, weapons, armor | -
+Menus | Alchemy selection | -
+Menus | Options and settings file | -
+Menus | Save and load | -
+Menus | Import SNES save files | -
+Sound | S-DSP with BRR samples, envelopes and echo | -
+Sound | Music sequencer of the sound driver | -
+Sound | Sound effects | -
+Sound | Silent in background mode | -
+Game | Prehistoria | -
+Game | Antiqua | -
+Game | Gothica | -
+Game | Omnitopia | -
+Game | Ending and credits | -
+Game | Optional fixes for bugs of the original | -

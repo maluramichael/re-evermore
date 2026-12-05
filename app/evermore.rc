@@ -1,0 +1,5 @@
+// Ressourcen von evermore.exe (rein ASCII, HANDBUCH.md Abschnitt 14).
+#include <windows.h>
+
+1 ICON "evermore.ico"
+1 RT_MANIFEST "evermore.manifest"

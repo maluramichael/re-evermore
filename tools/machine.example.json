@@ -1,0 +1,8 @@
+{
+	"xpctl": "<pfad>/xpctl/client/xpctl.py",
+	"xp_host": "<adresse des xp-testrechners>",
+	"xp_lock": "re-<spiel>",
+	"xp_game_dir": "C:/Games/<Spiel>",
+	"game_dir": "<ordner mit den spieldaten, sonst .local/game>",
+	"screenshots": "<ordner für bilder>"
+}

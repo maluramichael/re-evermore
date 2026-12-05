@@ -1,0 +1,23 @@
+// Dialog und Manifest von re-evermore-setup.exe. Die Payload (re-evermore.exe) kommt aus payload-<config>.rc.
+#include <windows.h>
+#include "resource.h"
+
+1 RT_MANIFEST "setup.manifest"
+1 ICON "../app/evermore.ico"
+
+IDD_SETUP DIALOGEX 0, 0, 300, 176
+STYLE DS_MODALFRAME | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX
+CAPTION "re-evermore Setup"
+FONT 9, "Segoe UI", 400, 0, 1
+BEGIN
+    LTEXT           "re-evermore is a new engine for Secret of Evermore (Squaresoft, 1995). It needs your own ROM of the game and does not change it.", -1, 12, 8, 276, 20
+    LTEXT           "Your Secret of Evermore ROM (Europe release, .sfc or .smc):", -1, 12, 34, 276, 10
+    EDITTEXT        IDC_ROM, 12, 46, 222, 14, ES_AUTOHSCROLL
+    PUSHBUTTON      "Browse...", IDC_BROWSE, 240, 45, 48, 16
+    LTEXT           "", IDC_STATUS, 12, 66, 276, 40
+    LTEXT           "", IDC_TARGET, 12, 110, 276, 20
+    AUTOCHECKBOX    "Create a desktop shortcut", IDC_DESKTOP, 12, 134, 276, 12
+    PUSHBUTTON      "Uninstall", IDC_UNINSTALL, 12, 154, 64, 16
+    DEFPUSHBUTTON   "Install", IDOK, 160, 154, 64, 16
+    PUSHBUTTON      "Close", IDCANCEL, 228, 154, 60, 16
+END

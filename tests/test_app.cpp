@@ -1,0 +1,153 @@
+// evermore.exe als Ganzes: Kommandozeile und ein echter Start im Hintergrundmodus, unsichtbar für den Benutzer.
+#include <windows.h>
+
+#include <string>
+#include <vector>
+
+#include "check.h"
+#include "options.h"
+
+using namespace evermore;
+using evermore::test::check;
+
+namespace {
+
+struct Run {
+    bool started = false;
+    DWORD exit_code = 0xFFFFFFFF;
+    bool window_seen = false;
+    bool window_foreground = false;
+};
+
+BOOL CALLBACK find_window(HWND hwnd, LPARAM lp) {
+    auto* ctx = reinterpret_cast<std::pair<DWORD, HWND>*>(lp);
+    DWORD pid = 0;
+    GetWindowThreadProcessId(hwnd, &pid);
+    wchar_t cls[64] = {};
+    GetClassNameW(hwnd, cls, 64);
+    if (pid == ctx->first && std::wstring(cls) == L"re-evermore") {
+        ctx->second = hwnd;
+        return FALSE;
+    }
+    return TRUE;
+}
+
+// Startet evermore.exe mit args im Hintergrundmodus (erbt EVERMORE_BACKGROUND), wartet höchstens timeout_ms und
+// beobachtet dabei das Fenster des Kindprozesses.
+Run run_engine(const std::wstring& args, DWORD timeout_ms) {
+    Run r;
+    const std::string dir = evermore::test::exe_dir();
+    std::wstring exe(dir.begin(), dir.end());
+    exe += L"\\evermore.exe";
+    std::wstring line = L"\"" + exe + L"\" " + args;
+    std::vector<wchar_t> buf(line.begin(), line.end());
+    buf.push_back(0);
+    SetEnvironmentVariableA("EVERMORE_BACKGROUND", "1");
+    STARTUPINFOW si = {};
+    si.cb = sizeof(si);
+    // Auch der Start selbst ohne Aktivierung (HANDBUCH.md Abschnitt 18, Falle beim ersten Zeigen).
+    si.dwFlags = STARTF_USESHOWWINDOW;
+    si.wShowWindow = SW_SHOWMINNOACTIVE;
+    PROCESS_INFORMATION pi = {};
+    if (!CreateProcessW(exe.c_str(), buf.data(), nullptr, nullptr, FALSE, 0, nullptr, nullptr, &si, &pi)) return r;
+    r.started = true;
+    const ULONGLONG end = GetTickCount64() + timeout_ms;
+    while (WaitForSingleObject(pi.hProcess, 20) == WAIT_TIMEOUT && GetTickCount64() < end) {
+        std::pair<DWORD, HWND> ctx{pi.dwProcessId, nullptr};
+        EnumWindows(find_window, reinterpret_cast<LPARAM>(&ctx));
+        if (ctx.second) {
+            r.window_seen = true;
+            if (GetForegroundWindow() == ctx.second) r.window_foreground = true;
+        }
+    }
+    if (WaitForSingleObject(pi.hProcess, 0) == WAIT_TIMEOUT) TerminateProcess(pi.hProcess, 99);
+    WaitForSingleObject(pi.hProcess, 5000);
+    GetExitCodeProcess(pi.hProcess, &r.exit_code);
+    CloseHandle(pi.hThread);
+    CloseHandle(pi.hProcess);
+    return r;
+}
+
+}  // namespace
+
+EVERMORE_TEST(app_options) {
+    Options o = parse_options({});
+    check(o.error.empty() && !o.background && o.quit_after < 0 && o.rom.empty(), "ohne Argumente: Vorgaben");
+    o = parse_options({L"-quit", L"1.5"});
+    check(o.error.empty() && o.quit_after == 1.5 && o.background, "-quit 1.5 setzt auch den Hintergrundmodus");
+    o = parse_options({L"-rom", L"x.sfc", L"-check"});
+    check(o.error.empty() && o.rom == L"x.sfc" && o.check_only, "-rom x.sfc -check");
+    check(!parse_options({L"-check"}).error.empty(), "-check ohne -rom ist ein Fehler");
+    check(!parse_options({L"-quit", L"abc"}).error.empty(), "-quit ohne Zahl ist ein Fehler");
+    check(!parse_options({L"-fullscreen"}).error.empty(), "unbekannte Option ist ein Fehler");
+    check(parse_options({L"-background"}).background, "-background");
+}
+
+EVERMORE_TEST(app_starts_invisible_and_quits) {
+    // Fertig-Kriterium von M0: das leere Fenster startet im Test unsichtbar für den Benutzer (hinten, nie im
+    // Vordergrund) und beendet sich selbst.
+    const Run r = run_engine(L"-quit 1", 15000);
+    check(r.started, "evermore.exe neben evermore_test.exe gestartet");
+    check(r.exit_code == 0, "Exitcode 0, ist " + std::to_string(r.exit_code));
+    check(r.window_seen, "Fenster der Engine gefunden");
+    check(!r.window_foreground, "Fenster der Engine nie im Vordergrund");
+}
+
+EVERMORE_TEST(app_rom_exit_codes) {
+    check(run_engine(L"-rom \"Z:\\missing.sfc\" -check", 15000).exit_code == 3, "fehlende ROM: Exitcode 3");
+    check(run_engine(L"-unknown", 15000).exit_code == 1, "falsche Option: Exitcode 1");
+}
+
+namespace {
+// Startet re-evermore-setup.exe still; nur Aufrufe, die ablehnen und nichts installieren (sonst fasst der Test
+// Startmenü und Apps-Einträge des Benutzers an).
+DWORD run_setup(const std::wstring& args) {
+    const std::string dir = evermore::test::exe_dir();
+    std::wstring exe(dir.begin(), dir.end());
+    exe += L"\\re-evermore-setup.exe";
+    std::wstring line = L"\"" + exe + L"\" " + args;
+    std::vector<wchar_t> buf(line.begin(), line.end());
+    buf.push_back(0);
+    STARTUPINFOW si = {};
+    si.cb = sizeof(si);
+    PROCESS_INFORMATION pi = {};
+    if (!CreateProcessW(exe.c_str(), buf.data(), nullptr, nullptr, FALSE, 0, nullptr, nullptr, &si, &pi))
+        return 0xFFFFFFFF;
+    if (WaitForSingleObject(pi.hProcess, 15000) == WAIT_TIMEOUT) TerminateProcess(pi.hProcess, 99);
+    DWORD code = 0xFFFFFFFF;
+    GetExitCodeProcess(pi.hProcess, &code);
+    CloseHandle(pi.hThread);
+    CloseHandle(pi.hProcess);
+    return code;
+}
+}  // namespace
+
+EVERMORE_TEST(setup_rejects_bad_roms) {
+    check(run_setup(L"/S /rom \"Z:\\missing.sfc\"") == 3, "Setup: fehlende ROM ergibt Exitcode 3");
+    check(run_setup(L"/S") == 3, "Setup: ohne ROM ergibt Exitcode 3");
+    wchar_t dir[MAX_PATH], path[MAX_PATH];
+    GetTempPathW(MAX_PATH, dir);
+    GetTempFileNameW(dir, L"evr", 0, path);
+    HANDLE f = CreateFileW(path, GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+    const char junk[1024] = {1, 2, 3};
+    DWORD written = 0;
+    WriteFile(f, junk, sizeof(junk), &written, nullptr);
+    CloseHandle(f);
+    check(run_setup(L"/S /rom \"" + std::wstring(path) + L"\"") == 2, "Setup: unbekannte ROM ergibt Exitcode 2");
+    DeleteFileW(path);
+}
+
+EVERMORE_TEST_DATA(setup_rejects_unsupported_release) {
+    const std::wstring us = std::wstring(rom_dir.begin(), rom_dir.end()) + L"\\Secret of Evermore (USA).sfc";
+    if (GetFileAttributesW(us.c_str()) == INVALID_FILE_ATTRIBUTES) return;
+    check(run_setup(L"/S /rom \"" + us + L"\"") == 2, "Setup: US-ROM (noch) abgelehnt, Exitcode 2");
+}
+
+EVERMORE_TEST_DATA(app_rom_check_europe) {
+    const std::wstring dir(rom_dir.begin(), rom_dir.end());
+    check(run_engine(L"-rom \"" + dir + L"\\Secret of Evermore (Europe).sfc\" -check", 15000).exit_code == 0,
+          "Europa-ROM: Exitcode 0");
+    const std::wstring us = dir + L"\\Secret of Evermore (USA).sfc";
+    if (GetFileAttributesW(us.c_str()) != INVALID_FILE_ATTRIBUTES)
+        check(run_engine(L"-rom \"" + us + L"\" -check", 15000).exit_code == 2, "US-ROM (noch) abgelehnt: Exitcode 2");
+}

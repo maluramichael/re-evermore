@@ -1,0 +1,48 @@
+#pragma once
+// Minimaler Testrahmen nach re-sacredgold tests/check.h: Jede tests/test_*.cpp registriert Fälle mit
+// EVERMORE_TEST(name) { ... } und prüft mit check(bedingung, text). Fälle bekommen den ROM-Ordner als Argument.
+// EVERMORE_TEST_DATA(name) für Fälle, die die ROM brauchen: ohne <rom-ordner>/Secret of Evermore (Europe).sfc
+// (GitHub-Build, tools/build-setup.ps1) werden sie übersprungen und als "skipped" gemeldet, nicht als bestanden.
+#include <string>
+#include <vector>
+
+namespace evermore::test {
+
+using TestFn = void (*)(const std::string& rom_dir);
+
+struct Registry {
+    struct Entry {
+        const char* name;
+        TestFn fn;
+        bool needs_data;
+    };
+    static std::vector<Entry>& all() {
+        static std::vector<Entry> entries;
+        return entries;
+    }
+};
+
+struct Registrar {
+    Registrar(const char* name, TestFn fn, bool needs_data = false) { Registry::all().push_back({name, fn, needs_data}); }
+};
+
+void check(bool ok, const std::string& what);
+
+// Fortschrittszahl für tools/progress.py: done von total unter einem festen Schlüssel. Nur aufrufen, wenn der Fall
+// die Zahl selbst nachgewiesen hat.
+void progress(const std::string& key, long long done, long long total);
+
+// Ordner, in dem evermore_test.exe liegt (dort liegt nach tools/build.ps1 auch evermore.exe).
+std::string exe_dir();
+
+}  // namespace evermore::test
+
+#define EVERMORE_TEST(name)                                                       \
+    static void name(const std::string& rom_dir);                                \
+    static ::evermore::test::Registrar name##_registrar(#name, &name);           \
+    static void name([[maybe_unused]] const std::string& rom_dir)
+
+#define EVERMORE_TEST_DATA(name)                                                  \
+    static void name(const std::string& rom_dir);                                \
+    static ::evermore::test::Registrar name##_registrar(#name, &name, true);     \
+    static void name([[maybe_unused]] const std::string& rom_dir)

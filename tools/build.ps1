@@ -1,0 +1,47 @@
+# Baut evermore.exe, evermore_test.exe und re-evermore-setup.exe (Release, x64) nach .local/bin und lässt den Test
+# im Hintergrundmodus laufen. -Version setzt die Versionsnummer in Engine und Setup, sonst gilt die zuletzt gesetzte.
+#   pwsh -File tools/build.ps1 [-NoTest] [-Roms <ordner>] [-Version 0.1.0]
+# Nur modernes Windows: Visual Studio 2022 mit Toolset v143, kein v141_xp (docs/plan.md, HANDBUCH.md Abschnitt 1
+# "Projekte ohne XP-Ziel"). Höchstens 4 parallele Jobs, der Rechner läuft nebenher (HANDBUCH.md Abschnitt 1).
+param([switch]$NoTest, [string]$Roms = "", [string]$Version = "")
+$ErrorActionPreference = "Stop"
+$repo = Split-Path -Parent $PSScriptRoot
+# ROMs: eigene .local/roms, sonst die des Hauptarbeitsbaums (Worktrees haben keine Kopie).
+if (-not $Roms) {
+	$Roms = Join-Path $repo ".local/roms"
+	if (-not (Test-Path $Roms) -and (Test-Path (Join-Path $PSScriptRoot "machine.ps1"))) {
+		. (Join-Path $PSScriptRoot "machine.ps1")
+		$Roms = Join-Path (Get-MainWorktree $repo) ".local/roms"
+	}
+}
+$build = Join-Path $repo ".local/build"
+$bin = Join-Path $repo ".local/bin"
+
+# Doppelte Typnamen zwischen Modulen verletzen die ODR still (tools/check-names.ps1).
+& (Join-Path $PSScriptRoot "check-names.ps1")
+
+if (-not (Test-Path (Join-Path $build "CMakeCache.txt"))) {
+	cmake -S $repo -B $build -G "Visual Studio 17 2022" -A x64
+	if ($LASTEXITCODE -ne 0) { throw "CMake-Konfiguration fehlgeschlagen" }
+}
+if ($Version) {
+	cmake -S $repo -B $build "-DEVERMORE_VERSION=$Version" | Out-Null
+	if ($LASTEXITCODE -ne 0) { throw "CMake-Konfiguration fehlgeschlagen" }
+}
+cmake --build $build --config Release -- /m:4 /nologo /v:minimal
+if ($LASTEXITCODE -ne 0) { throw "Build fehlgeschlagen" }
+
+New-Item -ItemType Directory -Force $bin | Out-Null
+foreach ($exe in "app/Release/evermore.exe", "tests/Release/evermore_test.exe", "setup/Release/re-evermore-setup.exe") {
+	# Läuft die Exe gerade (z. B. über eine Verknüpfung), ist sie gesperrt.
+	try { Copy-Item (Join-Path $build $exe) $bin -Force }
+	catch { throw "$(Split-Path -Leaf $exe) läuft gerade und ist gesperrt: schließen, dann neu bauen" }
+}
+Write-Host "gebaut: $bin/evermore.exe, $bin/evermore_test.exe, $bin/re-evermore-setup.exe"
+
+if (-not $NoTest) {
+	# Testläufe immer im Hintergrundmodus (engine/core/background.h): ohne Fokus, hinten, ohne Ton.
+	$env:EVERMORE_BACKGROUND = "1"
+	& (Join-Path $bin "evermore_test.exe") $Roms
+	if ($LASTEXITCODE -ne 0) { throw "evermore_test fehlgeschlagen" }
+}
