@@ -4,12 +4,20 @@
   "app_rom_check_europe",
   "app_rom_exit_codes",
   "app_starts_invisible_and_quits",
+  "codec_lzss_synthetic",
+  "codec_tile_synthetic",
   "core_background_env",
   "core_sha1_vectors",
+  "launcher_plays_room",
+  "launcher_starts_invisible_and_quits",
   "rom_check_real_releases",
   "rom_check_synthetic",
   "rom_check_tempfile",
   "rom_known_table",
+  "room_16_matches_reference",
+  "room_56_grass_counter",
+  "room_all_decode",
+  "room_slot_chr",
   "setup_rejects_bad_roms",
   "setup_rejects_unsupported_release",
   "window_background_shows_behind",
@@ -17,5 +25,10 @@
   "window_invisible_lifecycle",
   "window_show_plan"
  ],
- "progress": {}
+ "progress": {
+  "rooms_decoded": [
+   127,
+   127
+  ]
+ }
 }

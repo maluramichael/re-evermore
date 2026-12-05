@@ -37,6 +37,9 @@ RomCheck check_rom_bytes(const std::uint8_t* data, std::size_t size);
 // Liest die Datei ganz (eine SNES-ROM hat höchstens einige MiB). Liefert Missing, wenn das nicht geht.
 RomCheck check_rom_file(const std::wstring& path);
 
+// Wie check_rom_file; ist die Fassung unterstützt, liegen danach die kopflosen ROM-Bytes in rom (sonst leer).
+RomCheck load_rom(const std::wstring& path, std::vector<std::uint8_t>& rom);
+
 // Kurzer englischer Text für Oberfläche, Log und Setup.
 std::string describe(const RomCheck& c);
 

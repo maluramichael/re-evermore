@@ -1,0 +1,21 @@
+// Dialog, Icon und Manifest von re-evermore-launcher.exe (rein ASCII, HANDBUCH.md Abschnitt 14).
+#include <windows.h>
+#include "launcher_resource.h"
+
+1 RT_MANIFEST "launcher.manifest"
+1 ICON "../app/evermore.ico"
+
+IDD_LAUNCHER DIALOGEX 0, 0, 300, 132
+STYLE DS_MODALFRAME | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX
+CAPTION "re-evermore"
+FONT 9, "Segoe UI", 400, 0, 1
+BEGIN
+    LTEXT           "Your Secret of Evermore ROM (Europe release):", -1, 12, 10, 276, 10
+    EDITTEXT        IDC_ROM, 12, 22, 222, 14, ES_AUTOHSCROLL
+    PUSHBUTTON      "Browse...", IDC_BROWSE, 240, 21, 48, 16
+    LTEXT           "", IDC_STATUS, 12, 42, 276, 24
+    LTEXT           "Map to show (the engine draws maps so far, play follows):", -1, 12, 70, 276, 10
+    COMBOBOX        IDC_ROOM, 12, 82, 140, 200, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+    DEFPUSHBUTTON   "Play", IDOK, 172, 110, 56, 16
+    PUSHBUTTON      "Exit", IDCANCEL, 232, 110, 56, 16
+END

@@ -21,5 +21,6 @@ set(EVERMORE_VERSION "dev" CACHE STRING "Versionsnummer in Engine, Setup und App
 
 add_subdirectory(engine)
 add_subdirectory(app)
+add_subdirectory(launcher)
 add_subdirectory(setup)
 add_subdirectory(tests)

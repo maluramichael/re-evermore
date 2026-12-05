@@ -32,12 +32,12 @@ cmake --build $build --config Release -- /m:4 /nologo /v:minimal
 if ($LASTEXITCODE -ne 0) { throw "Build fehlgeschlagen" }
 
 New-Item -ItemType Directory -Force $bin | Out-Null
-foreach ($exe in "app/Release/evermore.exe", "tests/Release/evermore_test.exe", "setup/Release/re-evermore-setup.exe") {
+foreach ($exe in "app/Release/evermore.exe", "launcher/Release/re-evermore-launcher.exe", "tests/Release/evermore_test.exe", "setup/Release/re-evermore-setup.exe") {
 	# Läuft die Exe gerade (z. B. über eine Verknüpfung), ist sie gesperrt.
 	try { Copy-Item (Join-Path $build $exe) $bin -Force }
 	catch { throw "$(Split-Path -Leaf $exe) läuft gerade und ist gesperrt: schließen, dann neu bauen" }
 }
-Write-Host "gebaut: $bin/evermore.exe, $bin/evermore_test.exe, $bin/re-evermore-setup.exe"
+Write-Host "gebaut: $bin/evermore.exe, $bin/re-evermore-launcher.exe, $bin/evermore_test.exe, $bin/re-evermore-setup.exe"
 
 if (-not $NoTest) {
 	# Testläufe immer im Hintergrundmodus (engine/core/background.h): ohne Fokus, hinten, ohne Ton.

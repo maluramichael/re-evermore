@@ -1,0 +1,6 @@
+# Galerie (HANDBUCH.md Abschnitt 21): name | Bildunterschrift (englisch) | Argumente der Engine
+# Jedes Bild ist eine ganze Karte, von evermore.exe aus der eigenen Extraktion gezeichnet (-shot), ohne Figuren.
+glass-hall | Glass hall of the castle (map 16) | -room 16
+thraxx | Thraxx's arena (map 24) | -room 24
+alchemist-hut | Jungle with the alchemist's hut (map 1) | -room 1
+lava-paths | Lava paths (map 60) | -room 60

@@ -88,6 +88,37 @@ void Window::close() {
     if (hwnd_) PostMessageW(hwnd_, WM_CLOSE, 0, 0);
 }
 
+void Window::present(const Image& image) {
+    image_ = image;
+    InvalidateRect(hwnd_, nullptr, FALSE);
+}
+
+void Window::paint(HDC dc) {
+    RECT rc;
+    GetClientRect(hwnd_, &rc);
+    const int cw = rc.right - rc.left, ch = rc.bottom - rc.top;
+    if (image_.width <= 0 || image_.height <= 0) {
+        FillRect(dc, &rc, static_cast<HBRUSH>(GetStockObject(BLACK_BRUSH)));
+        return;
+    }
+    int k = std::min(cw / image_.width, ch / image_.height);
+    if (k < 1) k = 1;
+    const int w = image_.width * k, h = image_.height * k;
+    const int x = (cw - w) / 2, y = (ch - h) / 2;
+    BITMAPINFO bi = {};
+    bi.bmiHeader.biSize = sizeof(bi.bmiHeader);
+    bi.bmiHeader.biWidth = image_.width;
+    bi.bmiHeader.biHeight = -image_.height;  // oben nach unten
+    bi.bmiHeader.biPlanes = 1;
+    bi.bmiHeader.biBitCount = 32;
+    bi.bmiHeader.biCompression = BI_RGB;
+    SetStretchBltMode(dc, COLORONCOLOR);
+    StretchDIBits(dc, x, y, w, h, 0, 0, image_.width, image_.height, image_.pixels.data(), &bi, DIB_RGB_COLORS, SRCCOPY);
+    // Ränder schwarz, ohne das Bild zu übermalen (kein Flackern).
+    ExcludeClipRect(dc, x, y, x + w, y + h);
+    FillRect(dc, &rc, static_cast<HBRUSH>(GetStockObject(BLACK_BRUSH)));
+}
+
 bool Window::pump() {
     MSG msg;
     while (PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE)) {
@@ -124,7 +155,7 @@ LRESULT Window::proc(UINT msg, WPARAM wp, LPARAM lp) {
     case WM_PAINT: {
         PAINTSTRUCT ps;
         HDC dc = BeginPaint(hwnd_, &ps);
-        FillRect(dc, &ps.rcPaint, static_cast<HBRUSH>(GetStockObject(BLACK_BRUSH)));
+        paint(dc);
         EndPaint(hwnd_, &ps);
         return 0;
     }

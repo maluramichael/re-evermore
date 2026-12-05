@@ -151,3 +151,75 @@ EVERMORE_TEST_DATA(app_rom_check_europe) {
     if (GetFileAttributesW(us.c_str()) != INVALID_FILE_ATTRIBUTES)
         check(run_engine(L"-rom \"" + us + L"\" -check", 15000).exit_code == 2, "US-ROM (noch) abgelehnt: Exitcode 2");
 }
+
+namespace {
+
+struct LauncherRun {
+    DWORD exit_code = 0xFFFFFFFF;
+    bool dialog_seen = false;
+    bool dialog_foreground = false;
+};
+
+BOOL CALLBACK find_dialog(HWND hwnd, LPARAM lp) {
+    auto* ctx = reinterpret_cast<std::pair<DWORD, HWND>*>(lp);
+    DWORD pid = 0;
+    GetWindowThreadProcessId(hwnd, &pid);
+    wchar_t cls[64] = {};
+    GetClassNameW(hwnd, cls, 64);
+    if (pid == ctx->first && std::wstring(cls) == L"#32770") {
+        ctx->second = hwnd;
+        return FALSE;
+    }
+    return TRUE;
+}
+
+LauncherRun run_launcher(const std::wstring& args) {
+    LauncherRun r;
+    const std::string dir = evermore::test::exe_dir();
+    std::wstring exe(dir.begin(), dir.end());
+    exe += L"\\re-evermore-launcher.exe";
+    std::wstring line = L"\"" + exe + L"\" " + args;
+    std::vector<wchar_t> buf(line.begin(), line.end());
+    buf.push_back(0);
+    SetEnvironmentVariableA("EVERMORE_BACKGROUND", "1");
+    STARTUPINFOW si = {};
+    si.cb = sizeof(si);
+    si.dwFlags = STARTF_USESHOWWINDOW;
+    si.wShowWindow = SW_SHOWMINNOACTIVE;
+    PROCESS_INFORMATION pi = {};
+    if (!CreateProcessW(exe.c_str(), buf.data(), nullptr, nullptr, FALSE, 0, nullptr, nullptr, &si, &pi)) return r;
+    const ULONGLONG end = GetTickCount64() + 15000;
+    while (WaitForSingleObject(pi.hProcess, 20) == WAIT_TIMEOUT && GetTickCount64() < end) {
+        std::pair<DWORD, HWND> ctx{pi.dwProcessId, nullptr};
+        EnumWindows(find_dialog, reinterpret_cast<LPARAM>(&ctx));
+        if (ctx.second) {
+            r.dialog_seen = true;
+            if (GetForegroundWindow() == ctx.second) r.dialog_foreground = true;
+        }
+    }
+    if (WaitForSingleObject(pi.hProcess, 0) == WAIT_TIMEOUT) TerminateProcess(pi.hProcess, 99);
+    WaitForSingleObject(pi.hProcess, 5000);
+    GetExitCodeProcess(pi.hProcess, &r.exit_code);
+    CloseHandle(pi.hThread);
+    CloseHandle(pi.hProcess);
+    return r;
+}
+
+}  // namespace
+
+EVERMORE_TEST(launcher_starts_invisible_and_quits) {
+    const LauncherRun r = run_launcher(L"-quit 1");
+    check(r.exit_code == 0, "Launcher: Exitcode 0, ist " + std::to_string(r.exit_code));
+    check(r.dialog_seen, "Launcher: Dialog gefunden");
+    check(!r.dialog_foreground, "Launcher: Dialog nie im Vordergrund");
+}
+
+EVERMORE_TEST_DATA(launcher_plays_room) {
+    // -play mit gültiger ROM startet die Engine (im Hintergrundmodus mit -quit 1) und beendet sich mit 0;
+    // mit fehlender ROM startet nichts und der Exitcode ist 1.
+    const std::wstring dir(rom_dir.begin(), rom_dir.end());
+    const LauncherRun ok = run_launcher(L"-play -rom \"" + dir + L"\\Secret of Evermore (Europe).sfc\"");
+    check(ok.exit_code == 0, "Launcher -play mit Europa-ROM: Exitcode 0");
+    const LauncherRun bad = run_launcher(L"-play -rom \"Z:\\missing.sfc\"");
+    check(bad.exit_code == 1, "Launcher -play ohne ROM: Exitcode 1");
+}

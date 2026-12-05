@@ -30,7 +30,8 @@ namespace {
 const wchar_t kUninstallKey[] = L"Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\re-evermore";
 const wchar_t kExeName[] = L"re-evermore.exe";
 const wchar_t kSetupName[] = L"re-evermore-setup.exe";
-const wchar_t kLinkName[] = L"re-evermore.lnk";
+const wchar_t kLinkName[] = L"re-evermore.lnk";            // zeigt auf den Launcher
+const wchar_t kLauncherName[] = L"re-evermore-launcher.exe";
 
 std::wstring widen(const std::string& s) {
     if (s.empty()) return {};
@@ -130,7 +131,6 @@ bool make_link(const std::wstring& lnk, const std::wstring& target, const std::w
     return ok;
 }
 
-std::wstring rom_arg(const std::wstring& rom) { return rom.empty() ? L"" : L"-rom \"" + rom + L"\""; }
 
 // Installiert re-evermore, merkt sich die ROM (darf leer sein, dann fragt später die Engine). Fehlertext in err.
 bool install(const std::wstring& rom, bool desktop, std::wstring& err) {
@@ -145,6 +145,11 @@ bool install(const std::wstring& rom, bool desktop, std::wstring& err) {
         err = L"Could not write " + exe + L". Is re-evermore still running? Close it and try again.";
         return false;
     }
+    const std::wstring launcher = dir + L"\\" + kLauncherName;
+    if (!write_payload(IDR_LAUNCHER, launcher)) {
+        err = L"Could not write " + launcher + L". Is the launcher still running? Close it and try again.";
+        return false;
+    }
     // Kopie des Setups zum Deinstallieren (Apps-Eintrag). Läuft das Setup schon von dort, bleibt es.
     const std::wstring setup = dir + L"\\" + kSetupName;
     if (lstrcmpiW(self_path().c_str(), setup.c_str()) != 0 && !CopyFileW(self_path().c_str(), setup.c_str(), FALSE)) {
@@ -153,11 +158,12 @@ bool install(const std::wstring& rom, bool desktop, std::wstring& err) {
     }
     const std::wstring menu = start_menu_dir();
     SHCreateDirectoryExW(nullptr, menu.c_str(), nullptr);
-    if (!make_link(menu + L"\\" + kLinkName, exe, rom_arg(rom), dir)) {
+    // Startmenü und Desktop zeigen auf den Launcher; er liest die ROM aus dem Apps-Eintrag (RomPath).
+    if (!make_link(menu + L"\\" + kLinkName, launcher, L"", dir)) {
         err = L"Could not create the Start menu shortcut.";
         return false;
     }
-    if (desktop && !make_link(desktop_link(), exe, rom_arg(rom), dir)) {
+    if (desktop && !make_link(desktop_link(), launcher, L"", dir)) {
         err = L"Could not create the desktop shortcut.";
         return false;
     }
@@ -176,7 +182,7 @@ bool install(const std::wstring& rom, bool desktop, std::wstring& err) {
         reg_set(key, L"NoRepair", 1);
         RegCloseKey(key);
     }
-    note(L"installiert: \"" + exe + L"\" " + rom_arg(rom));
+    note(L"installiert: \"" + launcher + L"\", Engine \"" + exe + L"\", ROM " + rom);
     return true;
 }
 
@@ -185,10 +191,12 @@ bool install(const std::wstring& rom, bool desktop, std::wstring& err) {
 bool uninstall(std::wstring& err) {
     const std::wstring dir = install_dir();
     note(L"Deinstallieren aus " + dir);
-    const std::wstring exe = dir + L"\\" + kExeName;
-    if (exists(exe) && !DeleteFileW(exe.c_str())) {
-        err = L"Could not remove " + exe + L". Is re-evermore still running? Close it and try again.";
-        return false;
+    for (const wchar_t* name : {kExeName, kLauncherName}) {
+        const std::wstring exe = dir + L"\\" + name;
+        if (exists(exe) && !DeleteFileW(exe.c_str())) {
+            err = L"Could not remove " + exe + L". Is re-evermore or its launcher still running? Close it and try again.";
+            return false;
+        }
     }
     DeleteFileW((dir + L"\\evermore.log").c_str());
     DeleteFileW((start_menu_dir() + L"\\" + kLinkName).c_str());
@@ -278,8 +286,8 @@ void on_install(HWND dlg) {
                      L" is installed. Start it from the Start menu (re-evermore) or the desktop shortcut.\n\nStart it now?")
                         .c_str(),
                     L"re-evermore Setup", MB_YESNO | MB_ICONINFORMATION) == IDYES) {
-        ShellExecuteW(dlg, nullptr, (install_dir() + L"\\" + kExeName).c_str(), rom_arg(rom).c_str(),
-                      install_dir().c_str(), SW_SHOWNORMAL);
+        ShellExecuteW(dlg, nullptr, (install_dir() + L"\\" + kLauncherName).c_str(), nullptr, install_dir().c_str(),
+                      SW_SHOWNORMAL);
         EndDialog(dlg, 0);
     }
 }

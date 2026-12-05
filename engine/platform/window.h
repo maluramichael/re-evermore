@@ -6,6 +6,8 @@
 
 #include <string>
 
+#include "gfx/image.h"
+
 namespace evermore {
 
 // SNES-Bildfläche, virtuelle Fläche der Engine.
@@ -43,12 +45,17 @@ public:
     bool pump();
     bool closed() const { return closed_; }
     void close();
+    // Zeigt ein Bild, ganzzahlig skaliert und mittig, Rest schwarz (M2-Vorschau über GDI; Renderer folgt).
+    void present(const Image& image);
 
 private:
     static LRESULT CALLBACK static_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp);
     LRESULT proc(UINT msg, WPARAM wp, LPARAM lp);
 
+    void paint(HDC dc);
+
     HWND hwnd_ = nullptr;
+    Image image_;
     ShowPlan plan_ = ShowPlan::Hidden;
     bool closed_ = false;
 };

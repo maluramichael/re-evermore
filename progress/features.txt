@@ -11,17 +11,20 @@ Foundation | Background mode for unattended runs | core_background_env,window_ba
 Foundation | Window with fitting start size and own icon | window_fitting_scale,window_invisible_lifecycle,window_show_plan
 Foundation | Command line and exit codes | app_options,app_rom_exit_codes,app_rom_check_europe
 Foundation | Installer that asks for the ROM | setup_rejects_bad_roms,setup_rejects_unsupported_release
+Foundation | Launcher: choose the ROM and a map, play | launcher_starts_invisible_and_quits,launcher_plays_room
 Foundation | Accept the USA release | -
-Extraction | Decompress LZSS and the 2D word codec of maps | -
-Extraction | Decode map tile graphics and sprite blocks | -
-Extraction | Decode all 127 maps from the ROM | -
+Extraction | Decompress LZSS and the 2D word codec of maps | codec_lzss_synthetic,room_16_matches_reference,room_56_grass_counter
+Extraction | Decode map tile graphics | codec_tile_synthetic,room_slot_chr,room_16_matches_reference
+Extraction | Decode sprite blocks | -
+Extraction | Decode all 127 maps from the ROM | room_all_decode
 Extraction | Decode fonts, menu text and map names | -
 Extraction | Decode story dialogue (Europe) | -
 Extraction | Extract event scripts and animation scripts | -
 Extraction | Extract music sequences and BRR samples | -
 Extraction | Write and read the own data file on first start | -
 Graphics | Direct3D 11 renderer with WARP fallback | -
-Graphics | Draw BG1 and BG2 of a map with priorities | -
+Graphics | Draw a whole map from the extracted data | room_16_matches_reference,room_56_grass_counter
+Graphics | BG priorities and parallax of the front layer | -
 Graphics | Palettes and palette animation | -
 Graphics | Scrolling camera, more map on wide screens | -
 Graphics | HUD anchored to the screen edge | -

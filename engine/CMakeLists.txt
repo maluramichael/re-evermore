@@ -1,10 +1,14 @@
-# Engine-Bibliothek. Abhängigkeiten nur von oben nach unten: platform -> rom -> core.
+# Engine-Bibliothek. Abhängigkeiten nur von oben nach unten: platform -> gfx -> world -> codec, rom -> core.
 # core und rom brauchen keine Fensterfunktionen und laufen ohne Fenster im Test.
 add_library(evermore_engine STATIC
   core/background.h
   core/log.cpp core/log.h
   core/sha1.cpp core/sha1.h
+  codec/codecs.cpp codec/codecs.h
+  gfx/image.cpp gfx/image.h
+  gfx/room_draw.cpp gfx/room_draw.h
   rom/rom_check.cpp rom/rom_check.h
+  world/room.cpp world/room.h
   platform/window.cpp platform/window.h
 )
 target_include_directories(evermore_engine PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})

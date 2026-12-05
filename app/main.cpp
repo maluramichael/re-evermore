@@ -1,5 +1,5 @@
 // evermore.exe: Engine für Secret of Evermore (Stand M0: leeres Fenster, ROM-Prüfung).
-//   evermore.exe [-rom <datei>] [-check] [-background] [-quit <s>] [-version]
+//   evermore.exe [-rom <datei>] [-room <id>] [-shot <datei.bmp>] [-check] [-background] [-quit <s>] [-version]
 // Exitcodes: 0 ok, 1 Fehler, 2 ROM unbekannt oder nicht unterstützt, 3 ROM fehlt oder nicht lesbar.
 // Protokoll: evermore.log neben der Exe.
 #include <windows.h>
@@ -14,7 +14,9 @@
 #include "core/log.h"
 #include "options.h"
 #include "platform/window.h"
+#include "gfx/room_draw.h"
 #include "rom/rom_check.h"
+#include "world/room.h"
 
 using namespace evermore;
 
@@ -52,14 +54,32 @@ int run(const Options& o) {
         log_line("re-evermore " EVERMORE_VERSION);
         return 0;
     }
+    // Karte aus der eigenen Extraktion: ROM einmal lesen und in Room umsetzen, danach zeichnet die Engine nur noch
+    // aus diesen Daten (world/room, gfx/room_draw). Eine Datendatei auf der Platte folgt mit M1b.
+    Image view;
     if (!o.rom.empty()) {
-        const RomCheck c = check_rom_file(o.rom);
+        std::vector<std::uint8_t> rom;
+        const RomCheck c = load_rom(o.rom, rom);
         log_line("ROM " + narrow(o.rom) + ": " + describe(c));
         if (c.status == RomStatus::Missing) return report(describe(c)), 3;
         if (c.status != RomStatus::Supported) return report(describe(c)), 2;
         if (o.check_only) return 0;
+        const Room room = read_room(rom, o.room);
+        rom.clear();
+        log_line("room " + std::to_string(room.index) + ": " + std::to_string(room.width) + "x" +
+                 std::to_string(room.height) + " cells, " + std::to_string(room.graphics.size()) + " graphics, " +
+                 std::to_string(room.stamps.size()) + " stamps");
+        if (!o.shot.empty()) {
+            const Image whole = draw_room(room);
+            if (!save_bmp(whole, o.shot)) return report("Could not write " + narrow(o.shot)), 1;
+            log_line("shot: " + narrow(o.shot));
+            return 0;
+        }
+        // Erster Ausschnitt in SNES-Größe, oben links (Kamera folgt mit M4).
+        view = draw_room_view(room, 0, 0, kSnesWidth, kSnesHeight);
     }
     Window window(WindowOptions{});
+    if (view.width) window.present(view);
     const auto start = std::chrono::steady_clock::now();
     while (window.pump()) {
         if (o.quit_after >= 0 &&

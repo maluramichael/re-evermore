@@ -2,6 +2,8 @@
 
 #include <windows.h>
 
+#include <utility>
+
 #include "core/sha1.h"
 
 namespace evermore {
@@ -42,6 +44,12 @@ RomCheck check_rom_bytes(const std::uint8_t* data, std::size_t size) {
 }
 
 RomCheck check_rom_file(const std::wstring& path) {
+    std::vector<std::uint8_t> unused;
+    return load_rom(path, unused);
+}
+
+RomCheck load_rom(const std::wstring& path, std::vector<std::uint8_t>& rom) {
+    rom.clear();
     RomCheck c;
     HANDLE f = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL,
                            nullptr);
@@ -60,7 +68,12 @@ RomCheck check_rom_file(const std::wstring& path) {
                                      read == data.size());
     CloseHandle(f);
     if (!ok) return c;
-    return check_rom_bytes(data.data(), data.size());
+    c = check_rom_bytes(data.data(), data.size());
+    if (c.status == RomStatus::Supported) {
+        if (c.copier_header) data.erase(data.begin(), data.begin() + 512);
+        rom = std::move(data);
+    }
+    return c;
 }
 
 std::string describe(const RomCheck& c) {
