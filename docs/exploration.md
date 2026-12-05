@@ -6,10 +6,10 @@ Kennzeichnung: **geprüft** heißt in dieser Session selbst nachgesehen (Lauf, D
 
 ## Kurzfassung
 
-- **Es gibt schon Ports, aber keinen wie diesen.** Seit Oktober 2026 sind drei statische Recompilierungen auf Basis von snesrecomp entstanden. Evertopia (US-ROM) ist spielbar und veröffentlicht, mit Widescreen, für Windows x64, Linux und Android. Alle drei führen übersetzten 65816-Code des Originals und eine emulierte PPU/APU aus und stehen unter PolyForm Noncommercial. Eine Godot-Engine (glitchbunny0, seit 03.12.2026) verfolgt dieselbe Idee wie re-evermore (ROM einmal importieren, eigene Engine), kann aber nur den Vorspann und hat keine Lizenz. Eine datengetriebene C++-Engine für das ganze Spiel, für PAL oder für Windows XP gibt es nicht.
+- **Es gibt schon Ports, aber keinen wie diesen.** Seit Oktober 2026 sind drei statische Recompilierungen auf Basis von snesrecomp entstanden. Evertopia (US-ROM) ist spielbar und veröffentlicht, mit Widescreen, für Windows x64, Linux und Android. Alle drei führen übersetzten 65816-Code des Originals und eine emulierte PPU/APU aus und stehen unter PolyForm Noncommercial. Eine Godot-Engine (glitchbunny0, seit 03.12.2026) verfolgt dieselbe Idee wie re-evermore (ROM einmal importieren, eigene Engine), kann aber nur den Vorspann und hat keine Lizenz. Eine datengetriebene C++-Engine für das ganze Spiel oder für PAL gibt es nicht.
 - **Die wichtigste fremde Quelle ist MIT:** r-bin/everscript-vscode (Zweig `develop`) mit 273 Disassembly-Dokumenten, 519 rekonstruierten C-Dateien, einem ROM-Zerleger und Doku zu Kampf, Skript-VM, Animation, Ton und Speicherständen. Ein Haken: Die Rekonstruktion bezieht sich auf die US-ROM und deckt laut eigenem Fortschrittsbericht rund 10 % der Code-Bytes ab.
 - **Der eigene Stand trägt die Formate, aber noch keine Extraktion ohne Emulator.** Die Python-Extraktion aus `secret-of-evermore-re` läuft rein aus der ROM in 7 Sekunden durch, liefert dabei aber nur Texte, Schriften, Paletten, BRR-Samples und Kartenkennungen. Fertige Karten kommen bisher nur über Mesen2. Vor dem ersten Engine-Bild müssen fünf Formatlücken zu (Abschnitt "Was fehlt").
-- **Empfehlung:** eigene, datengetriebene Engine (Weg C unten). Skripte und Animationen laufen als Bytecode aus der ROM in eigenen Interpretern, Grafik über einen eigenen Renderer nach Playbook, Spiellogik von Hand nachgebaut. Mesen2 bleibt Werkzeug zur Entwicklung (Orakel für Tests), nie Teil der Engine.
+- **Empfehlung:** eigene, datengetriebene Engine (Weg C unten). Skripte und Animationen laufen als Bytecode aus der ROM in eigenen Interpretern, Grafik über einen eigenen Renderer nach Playbook, Spiellogik von Hand nachgebaut. Mesen2 bleibt Werkzeug zur Entwicklung (Orakel für Tests), nie Teil der Engine. der Auftraggeber hat den Weg am 05.12.2026 bestätigt, seine Entscheidungen stehen in Abschnitt 7.
 
 ## 1. Eigener Stand: secret-of-evermore-re
 
@@ -167,27 +167,31 @@ Was niemand hat: eine vollständige, frei lizenzierte Beschreibung von Kampf, KI
 
 | Weg | Beschreibung | Für | Gegen |
 |---|---|---|---|
-| A: Recomp | snesrecomp auf die Europa-ROM ansetzen | schnell spielbar | ROM-Code und emulierte PPU zur Laufzeit, PolyForm Noncommercial, nur MinGW, kein XP; widerspricht der Idee |
+| A: Recomp | snesrecomp auf die Europa-ROM ansetzen | schnell spielbar | ROM-Code und emulierte PPU zur Laufzeit, PolyForm Noncommercial, nur MinGW; widerspricht der Idee |
 | B: Decomp wie zelda3 | 65816 Routine für Routine nach C++ übersetzen, gegen den Emulator je Bild prüfen, Grafik über eine PPU-Nachbildung | treu bis aufs Bild, gut prüfbar | sehr viel Code (rund 450 KB Maschinencode), PPU-Nachbildung ist ein halber Emulator, Widescreen nur mit Kniffen |
-| **C: datengetriebene Engine** | ROM einmal in eigene Daten umsetzen (Karten, Kacheln, Sprites, Texte, Bytecode der Skripte und Animationen, Ton); Skripte und Animationen in eigenen Interpretern; Grafik über eigenen Renderer nach Playbook; Spiellogik nachgebaut nach Disassembly und Doku | passt zur Idee und zu den anderen re-Projekten, mehr Welt statt Ränder fällt bei ganzen Karten natürlich ab, XP-fähig, frei lizenzierbar | Logik muss verstanden werden, nicht nur übersetzt; Abweichungen im Verhalten möglich |
+| **C: datengetriebene Engine** | ROM einmal in eigene Daten umsetzen (Karten, Kacheln, Sprites, Texte, Bytecode der Skripte und Animationen, Ton); Skripte und Animationen in eigenen Interpretern; Grafik über eigenen Renderer nach Playbook; Spiellogik nachgebaut nach Disassembly und Doku | passt zur Idee und zu den anderen re-Projekten, mehr Welt statt Ränder fällt bei ganzen Karten natürlich ab, frei lizenzierbar | Logik muss verstanden werden, nicht nur übersetzt; Abweichungen im Verhalten möglich |
 
 **Entscheidung: Weg C.** Begründung: Die Idee (Daten einmal extrahieren, danach kein ROM-Code) schließt A aus und macht B unnötig schwer. Ein großer Teil des Spiels ist ohnehin Bytecode (61.018 Skriptbefehle, Animationsskripte in Bank `$C8`), der als Daten übernommen und interpretiert wird. Was als 65816-Code bleibt (Bewegung, Kampf, KI, Menüs), wird nachgebaut, Routine für Routine mit Beleg, und dort, wo es zählt, gegen den Emulator geprüft. Von B übernehmen wir das Prüfprinzip: ein Orakel aus Mesen2-Läufen (Positionen, Werte, Bilder je Bild), gegen das Tests vergleichen. Das Orakel ist ein Werkzeug für die Entwicklung, die Tests mit ROM-Daten laufen lokal und werden auf GitHub übersprungen (Playbook Abschnitt 13).
 
 Folgen:
 
 - **Extraktion in C++ in der Engine.** Beim ersten Start (oder `-extract <rom>`) prüft die Engine den SHA1, setzt die ROM in eine eigene Datendatei um (Arbeitsname `evermore.dat` unter `%LOCALAPPDATA%\re-evermore`, mit Formatversion und ROM-Hash) und braucht die ROM danach nicht mehr. Kein Python beim Spieler. Die Python-Werkzeuge bleiben Referenz und Prüfmittel.
-- **Grafik:** Renderer nach Playbook (D3D9 plus Software/GDI). Virtuelle Fläche 256x224, ganzzahlig skaliert nach Abschnitt 5. Die Welt wird aus der ganzen Karte gezeichnet, breitere Fenster zeigen mehr Karte, der HUD-Streifen (laut Evertopia Zeilen 192 bis 223) gehört nicht zur skalierten Fläche, sondern wird an den unteren Schirmrand verankert (Playbook Abschnitt 5, "Aufrunden schneidet ab": bei 1920x1080 schneidet Faktor 5 sonst 40 Zeilen ab). Kartenränder, Parallax-Karten und Räume mit dunklen Trennwänden brauchen Regeln (Evertopia hat dafür eine Liste je Karte gebraucht).
-- **Ton:** Square-Treiber als eigener Sequenzer in C++ nachgebaut, dazu ein S-DSP (BRR, ADSR, Gauß-Interpolation, Echo), eigener Code oder LakeSnes-DSP (MIT). Ausgabe über DirectSound wie gruntz. Kein SPC700 zur Laufzeit.
-- **Takt:** Logik in festen Schritten mit dem Takt des Originals. Ob 60 Hz (NTSC) oder 50 Hz (PAL), ist eine offene Frage an der Auftraggeber.
-- **Fremdes Material:** everscript-vscode und everscript (MIT) dürfen mit Namensnennung in `THIRD_PARTY.md` genutzt werden. GPL-, PolyForm- und unlizenzierte Projekte nur lesen, nichts kopieren.
+- **Grafik:** eigener Renderer. Weil es kein XP-Ziel gibt (Abschnitt 7), Direct3D 11 statt D3D9 plus GDI; als Rückfall WARP, der Software-Rasterer von Direct3D 11, der auf jedem Windows ab 10 da ist und auch auf dem GitHub-Runner ohne Grafikkarte zeichnet, damit Bildtests dort laufen. Die genaue Wahl begründet M0. Virtuelle Fläche 256x224, ganzzahlig skaliert nach Abschnitt 5. Die Welt wird aus der ganzen Karte gezeichnet, breitere Fenster zeigen mehr Karte, der HUD-Streifen (laut Evertopia Zeilen 192 bis 223) gehört nicht zur skalierten Fläche, sondern wird an den unteren Schirmrand verankert (Playbook Abschnitt 5, "Aufrunden schneidet ab": bei 1920x1080 schneidet Faktor 5 sonst 40 Zeilen ab). Kartenränder, Parallax-Karten und Räume mit dunklen Trennwänden brauchen Regeln (Evertopia hat dafür eine Liste je Karte gebraucht).
+- **Ton:** Square-Treiber als eigener Sequenzer in C++ nachgebaut, dazu ein S-DSP (BRR, ADSR, Gauß-Interpolation, Echo), eigener Code oder LakeSnes-DSP (MIT). Ausgabe über XAudio2 oder WASAPI (ab Windows 10 vorhanden, Wahl in M8). Kein SPC700 zur Laufzeit.
+- **Takt:** Spiellogik in festen Schritten mit 60 Hz wie die US-Fassung, das Tempo der Europa-Daten wird angepasst (wo die PAL-ROM für 50 Hz andere Werte hat, gelten die der US-ROM). Die Anzeige läuft frei mit der Bildwiederholrate.
+- **Plattform:** nur modernes Windows (ab 10), 64 Bit, aktuelle Toolchain (Visual Studio 2022, C++20), kein v141_xp. Bewusste Abweichung vom Playbook (Abschnitte 1 und 20), Entscheidung 05.12.2026.
+- **Fehler des Originals:** treu nachgebaut, jede Behebung (z. B. aus den assassin17-Patches) als eigene Option in der Einstellungsdatei.
+- **Fremdes Material:** everscript-vscode und everscript (MIT) dürfen mit Namensnennung in `THIRD_PARTY.md` genutzt werden; r-bin wird nicht angesprochen, nur dort genannt. GPL-, PolyForm- und unlizenzierte Projekte nur lesen, nichts kopieren.
 
 ## 6. Plan mit Meilensteinen
 
-Hintergrundmodus (Playbook Abschnitt 18) und die vollständige Funktionsliste `progress/features.txt` (Abschnitt 16) gehören von Anfang an dazu: Beides entsteht in M0, bevor das erste Bild gezeichnet wird, damit kein Test je sichtbar startet und die Fortschrittskurve nicht nur durch eine wachsende Liste steigt. Jeder Meilenstein endet mit Tests im Hintergrundmodus und, sobald der XP-Testrechner frei ist, einem Lauf dort (Abschnitt 20). Für den Start gilt außerdem Abschnitt 23 ("Neues Projekt anfangen": ROM als Spieldaten, Emulator als Orakel, SNES-Ton, Lizenzprüfung der Recomps).
+Hintergrundmodus (Playbook Abschnitt 18) und die vollständige Funktionsliste `progress/features.txt` (Abschnitt 16) gehören von Anfang an dazu: Beides entsteht in M0, bevor das erste Bild gezeichnet wird, damit kein Test je sichtbar startet und die Fortschrittskurve nicht nur durch eine wachsende Liste steigt. Jeder Meilenstein endet mit Tests im Hintergrundmodus. Einen XP-Lauf (Abschnitt 20) gibt es nicht. Für den Start gilt außerdem Abschnitt 23 ("Neues Projekt anfangen": ROM als Spieldaten, Emulator als Orakel, SNES-Ton, Lizenzprüfung der Recomps).
+
+Öffentlich auf GitHub geht das Repo mit dem ersten Bild aus der eigenen Extraktion (Ende M2, frühestens Ende M1b), mit normaler History (Playbook Abschnitt 15).
 
 | Nr | Inhalt | Fertig, wenn |
 |---|---|---|
-| 0 | Gerüst nach Playbook: CMake mit v141_xp, `tools/build.ps1`, `engine/`, `app/`, `tests/`, Hintergrundmodus (`EVERMORE_BACKGROUND`), Icon, CI, `progress/features.txt`, `docs/xp-build.md`; ROM-Prüfung für alle sechs Fassungen (nur Europa wird angenommen) | leeres Fenster startet unsichtbar im Test, CI baut das Setup, ROM-Prüfung getestet |
+| 0 | Gerüst nach Playbook ohne XP-Teile: CMake mit Visual Studio 2022 (x64, C++20), `tools/build.ps1`, `engine/`, `app/`, `tests/`, Hintergrundmodus (`EVERMORE_BACKGROUND`), Icon, CI, `progress/features.txt`, `docs/plan.md` (Plan und Technik statt `docs/xp-build.md`); ROM-Prüfung für alle sechs Fassungen (nur Europa wird angenommen) | leeres Fenster startet unsichtbar im Test, CI baut das Setup, ROM-Prüfung getestet |
 | 1a | Formatlücken schließen, mit Mesen2 als Werkzeug (Abschnitt 4, Punkte 1 bis 5) und Ergebnis in `secret-of-evermore-re` | alle 127 Karten rein aus der ROM byte-genau gleich den Emulator-Dumps, Europa-Dialoge lesbar |
 | 1b | Extraktion in C++: Codecs (LZSS, Opcode 7, Kachel- und Spritecodec, Dialog), Tabellen, Datendatei mit Version | Engine erzeugt die Datendatei aus der Europa-ROM; Test vergleicht gegen die Python-Ausgabe |
 | 2 | Karten zeichnen: BG1/BG2 mit Prioritäten, Paletten und Paletten-Animation, Scrollen, mehr Welt im breiten Fenster, Kartenränder; Skalierung, Ränder, Fenstermodi, Alt+Enter nach Abschnitt 4 bis 7 mit Tests nach Abschnitt 22 | alle 127 Karten pixelgleich zum Emulator-Bild im 256x224-Ausschnitt, Galerie-Bilder per `-shot` |
@@ -201,15 +205,17 @@ Hintergrundmodus (Playbook Abschnitt 18) und die vollständige Funktionsliste `p
 
 Reihenfolge und Parallelität: 1a ist der Engpass und kommt zuerst. Das Gerüst (M0) kann parallel entstehen. Ab M2 können Ton (M8) und Kampf-Forschung neben der Hauptlinie laufen.
 
-## 7. Offene Fragen an der Auftraggeber
+## 7. Entscheidungen (05.12.2026)
 
-1. **Lohnt der eigene Weg trotz Evertopia?** Evertopia ist für die US-ROM schon spielbar, mit Widescreen. re-evermore wäre anders: datengetrieben, ohne ROM-Code, Europa/PAL, XP-fähig, frei lizenziert, nach Playbook. Weitermachen mit Weg C?
-2. **Region:** Europa (englisch) als Hauptziel bleibt? Fast alle Community-Arbeit bezieht sich auf die US-ROM. Vorschlag: Europa zuerst, US als zweite Fassung früh dazu (macht das MIT-Material von r-bin direkt nutzbar), Deutsch später.
-3. **Takt:** 60 Hz wie die US-Fassung oder 50 Hz wie die PAL-ROM?
-4. **Öffentlich auf GitHub:** ja oder nein, und falls ja ab wann? Eintrag auf recomp.fyi per `.recomp.json` wie bei `secret-of-evermore-re`?
-5. **Fehler des Originals:** treu nachbauen und Behebungen (assassin17) als Option, oder behoben als Vorgabe?
-6. **Kontakt zu r-bin:** Deren Material ist MIT und frei nutzbar. Sollen wir sie trotzdem ansprechen (sie haben unser Python-Repo für ihren Code ausgeschlossen)?
-7. **XP-Ziel:** gilt auch hier (Playbook Abschnitt 1)?
-8. Der Kumpel aus dem ersten Blogbeitrag, der ein Remake angefangen hat: Gibt es da etwas, das wir abstimmen sollten?
+Die offenen Fragen dieser Exploration hat der Auftraggeber am 05.12.2026 beantwortet (Kommentar an #3366):
+
+1. **Weg C:** eigene datengetriebene Engine, ja, trotz der Recomps.
+2. **Region:** Europa (englisch) zuerst, US früh dazu. Deutsch später.
+3. **Takt:** Spiellogik mit 60 Hz wie die US-Fassung, Tempo der Europa-Daten angepasst, Anzeige frei.
+4. **GitHub:** öffentlich ab dem ersten Bild (erste Karte aus der eigenen Extraktion), normale History.
+5. **Fehler des Originals:** treu nachgebaut, Behebungen als einzelne Optionen.
+6. **r-bin:** nicht ansprechen, everscript-vscode und everscript nur in `THIRD_PARTY.md` nennen.
+7. **Kein XP-Ziel:** nur modernes Windows, Toolchain und Bibliotheken frei, kein v141_xp. Weicht bewusst vom Playbook ab (Abschnitte 1, 3 und 20).
+8. **Remake des Kumpels:** re-evermore bleibt davon unabhängig.
 
 ROM-Ort ist geklärt (05.12.2026): Die ROMs liegen auf dem Netzlaufwerk, die Kopie für die Arbeit unter `.local/roms`, der Pfad steht in `.local/machine.json`.
