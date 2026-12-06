@@ -1,0 +1,891 @@
+// Nachbau des Soundtreibers, Teil 3: Sequenzer (Spuren, Ereignisse, Noten, Schleifen).
+// Schreibweise wie in driver.cpp (Taktzahl je Originalbefehl, Zugriffe auf den Takt genau).
+//
+// Spurformat (Lieddaten im Ton-RAM): Byte $80-$BF Note (Tonhöhe = Byte - $60, danach ein Byte Dauer in
+// Sequenzer-Ticks), $C0-$DF Pause (Byte - $BF Ticks), $E0-$FF Befehle über die Sprungtabelle $1C51 (die hier
+// nachgebauten: $EF Note mit eigenem Tonhöhenbyte, $F0 Spurende, $F2 Lautstärke, $F3 Priorität, $F5 Instrument,
+// $F6 Schleifenanfang, $F8/$FD/$FF feste Pausen, $FA Tempo-Schritt, $FB Panorama).
+#include "audio/driver.h"
+
+namespace evermore::audio {
+
+// $16F0: Sequenzer-Tick (Timer 1): Spuren in Prioritätsreihenfolge abarbeiten
+void Driver::seq_tick() {
+    mark(0x16F0);
+    t(8);
+    seq_priority();
+    if (unsupported_) return;
+    m(0x8A) = 0;
+    t(5);
+    A = m(0x89);
+    t(3);
+    if (br(A == 0)) {
+        t(5);
+        return;
+    }
+    A = static_cast<std::uint8_t>(m(0x88) - 1);
+    t(3 + 2);
+    m(0x8B) = A;
+    t(4);
+    for (;;) {
+        mark(0x16FF);
+        t(8);
+        poll();
+        X = m(0x8A);
+        t(3);
+        A = m(static_cast<std::uint16_t>(0x0107 + X));
+        t(5);
+        if (br((A & 0x80) != 0)) {
+            unsupported(0x1713);
+            return;
+        }
+        X = A;
+        t(2);
+        m(0x8B) = A;
+        t(4);
+        A = m(static_cast<std::uint16_t>(0x0366 + X));
+        t(5);
+        X = A;
+        t(2);
+        t(6);                        // JMP [$1DF4+X]
+        const std::uint16_t target = w16(static_cast<std::uint16_t>(0x1DF4 + X));
+        if (target == 0x1746) {      // Spur wartet
+            mark(0x1746);
+            t(8);
+            poll();
+            X = m(0x8B);
+            t(3);
+            --m(static_cast<std::uint16_t>(0xB7 + X));
+            t(5);
+            if (!br(m(static_cast<std::uint16_t>(0xB7 + X)) != 0)) {
+                A = 4;
+                t(2);
+                m(static_cast<std::uint16_t>(0x0366 + X)) = A;
+                t(6 + 3);
+                seq_track(X);
+            }
+        } else if (target == 0x1856) {
+            seq_track(X);
+        } else if (target != 0x1713) {
+            unsupported(target);
+        }
+        if (unsupported_) return;
+        mark(0x1713);
+        ++m(0x8A);
+        t(4);
+        t(6);                        // CMP $8A,$88
+        if (!br(m(0x8A) != m(0x88))) break;
+    }
+    t(5);
+}
+
+// $176A: Spuren nach Priorität ($02B2+X) in die Liste $0107 einsortieren, wenn sich etwas geändert hat
+void Driver::seq_priority() {
+    mark(0x176A);
+    if (!(m(0x07) & 0x40)) {
+        t(7);
+        t(5);
+        return;
+    }
+    t(5);
+    m(0x07) &= static_cast<std::uint8_t>(~0x40);
+    t(4);
+    X = m(0x88);
+    t(3);
+    if (br(X == 0)) {
+        unsupported(0x179C);
+        return;
+    }
+    A = 0xFF;
+    t(2);
+    --X;
+    t(2);
+    for (;;) {
+        m(static_cast<std::uint16_t>(0x0107 + X)) = A;
+        t(6);
+        --X;
+        t(2);
+        if (!br(!(X & 0x80))) break;
+    }
+    X = static_cast<std::uint8_t>(m(0x88) - 1);
+    t(3 + 2);
+    for (;;) {
+        m(0x3A) = 0;
+        t(5);
+        bool insert = false;
+        for (;;) {
+            Y = m(0x3A);
+            t(3);
+            A = m(static_cast<std::uint16_t>(0x0107 + Y));
+            t(5);
+            if (br((A & 0x80) != 0)) {
+                insert = true;
+                break;
+            }
+            Y = A;
+            t(2);
+            A = m(static_cast<std::uint16_t>(0x02B2 + X));
+            t(5 + 5);
+            if (br(A >= m(static_cast<std::uint16_t>(0x02B2 + Y)))) {
+                insert = true;
+                break;
+            }
+            ++m(0x3A);
+            t(4 + 5);
+            if (!br(m(0x3A) != 0x14)) break;
+        }
+        if (insert) {
+            Y = m(0x3A);
+            t(3 + 4 + 2);            // MOV Y,$3A; PUSH X; SETP
+            std::uint8_t xx = X;
+            for (;;) {
+                A = m(static_cast<std::uint16_t>(0x0107 + Y));
+                t(5);
+                m(static_cast<std::uint16_t>(0x0107 + Y)) = xx;
+                t(5);
+                xx = A;
+                t(2);
+                ++Y;
+                t(2 + 2);
+                if (!br(A != 0xFF)) break;
+            }
+            t(4 + 2 + 4);            // POP X; CLRP; BRA $1799
+        }
+        --X;
+        t(2);
+        if (!br(!(X & 0x80))) break;
+    }
+    t(5);
+}
+
+// $17B0: Ton der Spur X loslassen
+void Driver::seq_release(std::uint8_t xv) {
+    mark(0x17B0);
+    X = xv;
+    A = m(static_cast<std::uint16_t>(0x0627 + X));
+    t(5);
+    if (br((A & 0x80) != 0)) {
+        t(5);
+        return;
+    }
+    Y = A;
+    t(2);
+    A = static_cast<std::uint8_t>(X | 0x80);
+    t(2 + 2 + 5);
+    if (br(A != m(static_cast<std::uint16_t>(0x00D2 + Y)))) {
+        t(5);
+        return;
+    }
+    A = static_cast<std::uint8_t>(0x01 | m(static_cast<std::uint16_t>(0x0246 + Y)));
+    t(2 + 5);
+    m(static_cast<std::uint16_t>(0x0246 + Y)) = A;
+    t(6);
+    A = 1;
+    t(2);
+    t(8);
+    seq_reduce(A, Y);
+    if (unsupported_) return;
+    A = static_cast<std::uint8_t>(m(static_cast<std::uint16_t>(0x037A + X)) & 0x02);
+    t(5 + 2 + 2 + 5);
+}
+
+// $171B
+void Driver::seq_reduce(std::uint8_t a, std::uint8_t y) {
+    m(0x3A) = a;
+    t(4);
+    A = static_cast<std::uint8_t>(m(static_cast<std::uint16_t>(0x0067 + y)) & 0x80);
+    t(5 + 2);
+    if (!br(A == 0)) {
+        unsupported(0x1724);
+        return;
+    }
+    A = m(static_cast<std::uint16_t>(0x006F + y));
+    t(5 + 3);
+    if (!br(A != m(0x3A))) {
+        A = static_cast<std::uint8_t>(m(static_cast<std::uint16_t>(0x0012 + y)) >> 1);
+        t(5 + 2);
+        m(static_cast<std::uint16_t>(0x0012 + y)) = A;
+        t(6);
+    }
+    t(5);
+}
+
+// $17D3: Y = X*5 + A (Platz in den Schleifentabellen), auch nach $02
+std::uint8_t Driver::seq_idx5(std::uint8_t a) {
+    m(0x02) = a;
+    t(4);
+    A = X;
+    t(2);
+    Y = 5;
+    t(2);
+    mul_ya(A, Y);
+    t(9);
+    A = static_cast<std::uint8_t>(A + m(0x02));
+    t(2 + 3);
+    Y = A;
+    t(2);
+    m(0x02) = Y;
+    t(4 + 5);
+    return Y;
+}
+
+// $1A27: nächstes Byte der Spur $8B
+std::uint8_t Driver::seq_byte() {
+    t(8);
+    poll();
+    X = m(0x8B);
+    t(3);
+    return seq_byte_x();
+}
+
+// $1A2C: liest über einen selbstverändernden Befehl bei $1A36 (die Adresse wird nach $1A37/$1A38 geschrieben)
+std::uint8_t Driver::seq_byte_x() {
+    A = m(static_cast<std::uint16_t>(0x8F + X));
+    t(4);
+    m(0x1A37) = A;
+    t(5);
+    A = m(static_cast<std::uint16_t>(0xA3 + X));
+    t(4);
+    m(0x1A38) = A;
+    t(5);
+    A = m(w16(0x1A37));
+    t(4);
+    ++m(static_cast<std::uint16_t>(0x8F + X));
+    t(5);
+    if (!br(m(static_cast<std::uint16_t>(0x8F + X)) != 0)) {
+        ++m(static_cast<std::uint16_t>(0xA3 + X));
+        t(5);
+    }
+    t(5);
+    return A;
+}
+
+// $1A7F: A mit den zwei nächsten Spurbytes (16 Bit, Festkomma) multiplizieren
+std::uint16_t Driver::seq_mul_ya(std::uint8_t a, std::uint8_t) {
+    const std::uint8_t sx = X;
+    t(4);                            // PUSH X
+    Y = a;
+    t(2);
+    const std::uint8_t sy = Y;
+    t(4);                            // PUSH Y
+    t(8);
+    A = seq_byte();
+    Y = sy;
+    mul_ya(A, Y);
+    t(9);
+    s16(0x3A, ya());
+    t(5);
+    Y = sy;
+    t(4);                            // POP Y
+    t(8);
+    A = seq_byte();
+    Y = sy;
+    mul_ya(A, Y);
+    t(9);
+    const std::uint8_t py = Y;
+    t(4);                            // PUSH Y
+    const bool c1 = (m(0x3A) & 0x80) != 0;
+    m(0x3A) = static_cast<std::uint8_t>(m(0x3A) << 1);
+    t(4);
+    const int s1 = A + m(0x3B) + (c1 ? 1 : 0);
+    A = static_cast<std::uint8_t>(s1);
+    t(3);
+    X = A;
+    t(2);
+    A = py;
+    t(4);                            // POP A
+    A = static_cast<std::uint8_t>(A + (s1 > 0xFF ? 1 : 0));
+    t(2);
+    Y = A;
+    t(2);
+    if (br(Y != 0)) {
+        unsupported(0x1A9C);
+        return 0;
+    }
+    A = X;
+    t(2);
+    if (!br(!(A & 0x80))) {
+        unsupported(0x1A9C);
+        return 0;
+    }
+    X = sx;
+    t(4 + 5);
+    return A;
+}
+
+// $1856 und folgende: Ereignisse der Spur X lesen, bis eine Note oder Pause die Spur warten lässt
+void Driver::seq_track(std::uint8_t) {
+    std::uint16_t pc = 0x1856;
+    for (;;) {
+        if (unsupported_) return;
+        if (pc == 0x1856) {
+            mark(0x1856);
+            X = m(0x8B);
+            t(3);
+            A = m(static_cast<std::uint16_t>(0x024E + X));
+            t(5 + 2);
+            if (!br(A == 0x05)) {    // in einer Schleife: Ende erreicht?
+                t(8);
+                seq_idx5(A);
+                m(0x00) = m(static_cast<std::uint16_t>(0xFD98 + Y));
+                t(5 + 4);
+                m(0x01) = m(static_cast<std::uint16_t>(0xFD34 + Y));
+                t(5 + 4);
+                Y = 2;
+                t(2);
+                A = m(static_cast<std::uint16_t>(w16(0x00) + 2));
+                t(6);
+                if (A == m(static_cast<std::uint16_t>(0x8F + X))) {
+                    t(6);
+                    Y = 3;
+                    t(2);
+                    A = m(static_cast<std::uint16_t>(w16(0x00) + 3));
+                    t(6);
+                    if (A != m(static_cast<std::uint16_t>(0xA3 + X))) {
+                        t(8);
+                        unsupported(0x187D);
+                        return;
+                    }
+                    t(6 + 3);
+                    // $1B60: Schleifenende
+                    mark(0x1B60);
+                    Y = m(0x02);
+                    t(3);
+                    A = static_cast<std::uint8_t>(m(static_cast<std::uint16_t>(0xFC68 + Y)) + 1);
+                    t(5 + 2);
+                    m(static_cast<std::uint16_t>(0xFC68 + Y)) = A;
+                    t(6);
+                    Y = 4;
+                    t(2);
+                    A = m(static_cast<std::uint16_t>(w16(0x00) + 4));
+                    t(6);
+                    if (br(A == 0)) {
+                        unsupported(0x1B76);
+                        return;
+                    }
+                    Y = m(0x02);
+                    t(3 + 5);
+                    if (!br(A == m(static_cast<std::uint16_t>(0xFC68 + Y)))) {
+                        // noch einmal: zurück an den Schleifenanfang
+                        Y = 0;
+                        t(2);
+                        m(static_cast<std::uint16_t>(0x8F + X)) = m(w16(0x00));
+                        t(6 + 5);
+                        Y = 1;
+                        t(2);
+                        m(static_cast<std::uint16_t>(0xA3 + X)) = m(static_cast<std::uint16_t>(w16(0x00) + 1));
+                        t(6 + 5 + 3);
+                        pc = 0x187D;
+                        continue;
+                    }
+                    // Schleife fertig: Verschiebung zurücknehmen, hinter die Schleife springen
+                    mark(0x1B85);
+                    const std::uint16_t lp = w16(0x00);
+                    const int d0 = m(static_cast<std::uint16_t>(0x063B + X)) - m(static_cast<std::uint16_t>(lp + 5));
+                    m(static_cast<std::uint16_t>(0x063B + X)) = static_cast<std::uint8_t>(d0);
+                    t(5 + 2 + 2 + 6 + 6);
+                    const int d1 = m(static_cast<std::uint16_t>(0x064F + X)) - m(static_cast<std::uint16_t>(lp + 6)) -
+                                   (d0 < 0 ? 1 : 0);
+                    m(static_cast<std::uint16_t>(0x064F + X)) = static_cast<std::uint8_t>(d1);
+                    t(5 + 2 + 6 + 6);
+                    Y = m(0x02);
+                    t(3);
+                    m(static_cast<std::uint16_t>(0x05C3 + X)) = m(static_cast<std::uint16_t>(0xFE00 + Y));
+                    t(5 + 6);
+                    const int l0 = m(0x00) + 0x0A;
+                    m(static_cast<std::uint16_t>(0x8F + X)) = static_cast<std::uint8_t>(l0);
+                    t(3 + 2 + 2 + 5);
+                    m(static_cast<std::uint16_t>(0xA3 + X)) = static_cast<std::uint8_t>(m(0x01) + (l0 > 0xFF ? 1 : 0));
+                    t(3 + 2 + 5);
+                    Y = 9;
+                    t(2);
+                    const int l1 = m(static_cast<std::uint16_t>(lp + 9)) + m(static_cast<std::uint16_t>(0x8F + X));
+                    m(static_cast<std::uint16_t>(0x8F + X)) = static_cast<std::uint8_t>(l1);
+                    t(6 + 2 + 4 + 5);
+                    m(static_cast<std::uint16_t>(0xA3 + X)) =
+                        static_cast<std::uint8_t>(m(static_cast<std::uint16_t>(0xA3 + X)) + (l1 > 0xFF ? 1 : 0));
+                    t(4 + 2 + 5);
+                    ++m(static_cast<std::uint16_t>(0x024E + X));
+                    t(5 + 2 + 6 + 3);
+                    pc = 0x1856;
+                    continue;
+                }
+                t(8);
+            }
+            pc = 0x187D;
+        }
+        // $187D: Ereignis lesen
+        mark(0x187D);
+        t(8);
+        poll();
+        t(8);
+        A = seq_byte();
+        Y = A;
+        t(2 + 2);
+        if (!br(Y < 0xE0)) {
+            // Befehl über die Sprungtabelle $1C51 (selbstverändernder JMP bei $189B)
+            A = static_cast<std::uint8_t>((Y & 0x1F) << 1);
+            t(2 + 2 + 2);
+            Y = A;
+            t(2);
+            m(0x189C) = m(static_cast<std::uint16_t>(0x1C51 + Y));
+            t(5 + 5);
+            m(0x189D) = m(static_cast<std::uint16_t>(0x1C52 + Y));
+            t(5 + 5);
+            Y = m(0x3A);
+            t(3 + 3);
+            const std::uint16_t target = w16(0x189C);
+            mark(target);
+            switch (target) {
+            case 0x18C4: {           // $EF: Note mit eigenem Tonhöhenbyte
+                t(8);
+                A = seq_byte();
+                Y = A;
+                t(2);
+                break;               // weiter bei $18C8
+            }
+            case 0x1A67:             // $F0: Spurende
+                t(8);
+                seq_release(X);
+                A = 0;
+                t(2);
+                m(static_cast<std::uint16_t>(0x0366 + X)) = 0;
+                t(6);
+                --m(0x89);
+                t(4 + 3);
+                return;
+            case 0x1AA0:             // $F2: Lautstärke der Spur
+                t(8);
+                A = seq_byte();
+                m(static_cast<std::uint16_t>(0x05C3 + X)) = A;
+                t(6 + 3);
+                pc = 0x1856;
+                continue;
+            case 0x1BF0:             // $F3: Priorität
+                t(8);
+                A = seq_byte();
+                m(static_cast<std::uint16_t>(0x02B2 + X)) = A;
+                t(6);
+                m(0x07) |= 0x40;
+                t(4 + 4 + 3);
+                pc = 0x1856;
+                continue;
+            case 0x1BD3:             // $FA: Tempo-Schritt
+                t(8);
+                A = seq_byte();
+                m(0xCD) = A;
+                t(4 + 4 + 3);
+                pc = 0x1856;
+                continue;
+            case 0x1BDA:             // $FB: Panorama-Versatz
+                t(8);
+                A = seq_byte();
+                m(static_cast<std::uint16_t>(0x029E + X)) = A;
+                t(6 + 4 + 3);
+                pc = 0x1856;
+                continue;
+            case 0x1AB6:             // $FD: Pause 64
+            case 0x1ABA:             // $F8: Pause 32
+            case 0x1AC2:             // $FF: Pause 0
+                A = target == 0x1AB6 ? 0x40 : (target == 0x1ABA ? 0x20 : 0x00);
+                t(2 + 4);
+                m(static_cast<std::uint16_t>(0xB7 + X)) = A;
+                t(5);
+                t(8);                // CALL $1C0A
+                A = 2;
+                t(2);
+                m(static_cast<std::uint16_t>(0x0366 + X)) = A;
+                t(6 + 5 + 3);
+                return;
+            case 0x1AC6: {           // $F5: Instrument
+                t(8);
+                A = seq_byte();
+                m(static_cast<std::uint16_t>(0x05D7 + X)) = A;
+                t(6);
+                A = m(static_cast<std::uint16_t>(0x024E + X));
+                t(5 + 2);
+                if (!br(A == 0x05)) {
+                    t(8);
+                    seq_idx5(A);
+                    m(0x00) = m(static_cast<std::uint16_t>(0xFD98 + Y));
+                    t(5 + 4);
+                    m(0x01) = m(static_cast<std::uint16_t>(0xFD34 + Y));
+                    t(5 + 4);
+                    A = m(static_cast<std::uint16_t>(0xFC04 + Y));
+                    t(5);
+                    Y = 9;
+                    t(2 + 6);        // CMP A,[$00]+Y
+                    if (!br(A < m(static_cast<std::uint16_t>(w16(0x00) + 9)))) {
+                        A = 0;
+                        t(2);
+                    }
+                    ++A;
+                    t(2);
+                    Y = m(0x02);
+                    t(3);
+                    m(static_cast<std::uint16_t>(0xFC04 + Y)) = A;
+                    t(6);
+                    A = static_cast<std::uint8_t>(A + 9);
+                    t(2 + 2);
+                    Y = A;
+                    t(2);
+                    A = m(static_cast<std::uint16_t>(w16(0x00) + Y));
+                    t(6 + 2);
+                    if (!br(A == 0xFF)) {
+                        unsupported(0x1AFB);
+                        return;
+                    }
+                }
+                t(3);
+                pc = 0x1856;
+                continue;
+            }
+            case 0x1B01: {           // $F6: Schleifenanfang
+                A = static_cast<std::uint8_t>(m(static_cast<std::uint16_t>(0x024E + X)) - 1);
+                t(5 + 2);
+                m(static_cast<std::uint16_t>(0x024E + X)) = A;
+                t(6);
+                t(8);
+                seq_idx5(A);
+                m(static_cast<std::uint16_t>(0xFD98 + Y)) = m(static_cast<std::uint16_t>(0x8F + X));
+                t(4 + 6);
+                m(static_cast<std::uint16_t>(0xFD34 + Y)) = m(static_cast<std::uint16_t>(0xA3 + X));
+                t(4 + 6);
+                A = 0;
+                t(2);
+                m(static_cast<std::uint16_t>(0xFC68 + Y)) = 0;
+                t(6);
+                t(8);
+                const std::uint8_t b0 = seq_byte();
+                t(4);
+                t(8);
+                const std::uint8_t b1 = seq_byte_x();
+                t(4);
+                for (int i = 0; i < 4; ++i) {
+                    t(8);
+                    seq_byte_x();
+                }
+                Y = A;
+                t(2);
+                t(8);
+                const std::uint8_t b6 = seq_byte_x();
+                t(4);
+                A = Y;
+                t(2 + 2);
+                const int s0 = A + m(static_cast<std::uint16_t>(0x063B + X));
+                m(static_cast<std::uint16_t>(0x063B + X)) = static_cast<std::uint8_t>(s0);
+                t(5 + 6);
+                A = b6;
+                t(4);
+                const int s1 = A + m(static_cast<std::uint16_t>(0x064F + X)) + (s0 > 0xFF ? 1 : 0);
+                m(static_cast<std::uint16_t>(0x064F + X)) = static_cast<std::uint8_t>(s1);
+                t(5 + 6);
+                A = m(static_cast<std::uint16_t>(0x05C3 + X));
+                t(5);
+                Y = m(0x02);
+                t(3);
+                m(static_cast<std::uint16_t>(0xFE00 + Y)) = A;
+                t(6);
+                t(8);
+                A = static_cast<std::uint8_t>(seq_mul_ya(A, 0));
+                if (unsupported_) return;
+                m(static_cast<std::uint16_t>(0x05C3 + X)) = A;
+                t(6);
+                Y = m(0x02);
+                t(3);
+                A = 0;
+                t(2);
+                m(static_cast<std::uint16_t>(0xFC04 + Y)) = 0;
+                t(6);
+                m(static_cast<std::uint16_t>(0xA3 + X)) = b1;
+                t(4 + 5);
+                m(static_cast<std::uint16_t>(0x8F + X)) = b0;
+                t(4 + 5 + 3);
+                pc = 0x1856;
+                continue;
+            }
+            default: unsupported(target); return;
+            }
+        } else {
+            t(2);                    // CMP Y,#$C0
+            if (!br(Y < 0xC0)) {     // Pause
+                A = static_cast<std::uint8_t>(A - 0xBF);
+                t(2 + 2 + 3);
+                mark(0x1AA9);
+                const std::uint8_t len = A;
+                t(4);
+                t(8);
+                seq_release(X);
+                if (unsupported_) return;
+                A = len;
+                t(4);
+                m(static_cast<std::uint16_t>(0xB7 + X)) = A;
+                t(5);
+                t(8);
+                A = 2;
+                t(2);
+                m(static_cast<std::uint16_t>(0x0366 + X)) = A;
+                t(6 + 5 + 3);
+                return;
+            }
+            t(2);                    // CMP Y,#$00
+            if (br(!(Y & 0x80))) {
+                unsupported(0x18B2);
+                return;
+            }
+            A = static_cast<std::uint8_t>(A - 0x60);
+            t(2 + 2);
+            Y = A;
+            t(2 + 4);
+        }
+        // $18C8: Note Y mit Dauer aus dem nächsten Byte
+        mark(0x18C8);
+        t(8);
+        A = seq_byte();
+        const std::uint8_t dur = A;
+        t(4);
+        A = 0;
+        t(2);
+        m(static_cast<std::uint16_t>(0x02C6 + X)) = 0;
+        t(6);
+        m(static_cast<std::uint16_t>(0x02DA + X)) = 0;
+        t(6);
+        A = Y;
+        t(2);
+        m(static_cast<std::uint16_t>(0x0276 + X)) = A;
+        t(6);
+        m(0x8C) = 0x01;
+        t(5);
+        if (m(0x07) & 0x80) {
+            t(5);
+            unsupported(0x18DE);
+            return;
+        }
+        t(7);
+        m(0x07) &= static_cast<std::uint8_t>(~0x80);
+        t(4);
+        A = dur;
+        t(4);
+        t(8);
+        seq_note_on(A);
+        t(3);                        // JMP $1713
+        return;
+    }
+}
+
+// $18E9: Note anschlagen: Dauer A, Stimme nach Priorität vergeben, Instrument und Tonhöhe setzen
+void Driver::seq_note_on(std::uint8_t a) {
+    mark(0x18E9);
+    m(static_cast<std::uint16_t>(0xB7 + X)) = a;
+    t(5);
+    t(8);                            // CALL $1C0A
+    A = 2;
+    t(2);
+    m(static_cast<std::uint16_t>(0x0366 + X)) = A;
+    t(6 + 5);
+    A = static_cast<std::uint8_t>(m(static_cast<std::uint16_t>(0x037A + X)) & 0x01);
+    t(5 + 2);
+    if (br(A != 0)) {
+        unsupported(0x1956);
+        return;
+    }
+    A = m(0x8C);
+    t(3);
+    if (br(A == 0)) {
+        unsupported(0x18FF);
+        return;
+    }
+    t(8);
+    seq_release(X);
+    if (unsupported_) return;
+    if (m(0x07) & 0x08) {
+        t(5);
+        unsupported(0x18FF);
+        return;
+    }
+    t(7);
+    mark(0x1915);
+    A = 0xFF;
+    t(2);
+    m(static_cast<std::uint16_t>(0x0627 + X)) = A;
+    t(6);
+    A = m(static_cast<std::uint16_t>(0x02B2 + X));
+    t(5);
+    m(0x56) = A;
+    t(4);
+    A = m(static_cast<std::uint16_t>(0x05EB + X));
+    t(5);
+    m(0x0B) = A;
+    t(4);
+    A = m(static_cast<std::uint16_t>(0x0613 + X));
+    t(5);
+    m(0x55) = A;
+    t(4);
+    A = m(static_cast<std::uint16_t>(0x05FF + X));
+    t(5);
+    X = A;
+    t(2);
+    A = m(static_cast<std::uint16_t>(0x17E0 + X));
+    t(5);
+    m(0x57) = A;
+    t(4);
+    t(8);
+    A = voice_alloc();
+    if (unsupported_) return;
+    if (br((A & 0x80) != 0)) {       // keine Stimme frei
+        t(3);                        // JMP $1A22
+        mark(0x1A22);
+        ++m(0x8C);
+        t(4);
+        m(0x07) &= static_cast<std::uint8_t>(~0x08);
+        t(4 + 5);
+        return;
+    }
+    A = static_cast<std::uint8_t>(m(static_cast<std::uint16_t>(0x037A + X)) & 0xFD);
+    t(5 + 2);
+    if (!(m(0x0B) & 0x20)) {
+        t(7);
+    } else {
+        t(5);
+        unsupported(0x193F);
+        return;
+    }
+    m(static_cast<std::uint16_t>(0x037A + X)) = A;
+    t(6);
+    if (m(0x0B) & 0x40) {
+        t(5);
+        unsupported(0x1947);
+        return;
+    }
+    t(7);
+    mark(0x1959);
+    A = X;
+    t(2);
+    Y = A;
+    t(2);
+    X = m(0x8B);
+    t(3);
+    m(static_cast<std::uint16_t>(0x0627 + X)) = A;
+    t(6);
+    A = static_cast<std::uint8_t>(X | 0x80);
+    t(2 + 2);
+    m(static_cast<std::uint16_t>(0x00D2 + Y)) = A;
+    t(6);
+    A = m(0x8C);
+    t(3 + 2);                        // BEQ $196A (Ziel gleich der Folgeadresse)
+    m(0xCB) = Y;
+    t(4);
+    A = 1;
+    t(2);
+    m(static_cast<std::uint16_t>(0x006F + Y)) = A;
+    t(6);
+    A = m(static_cast<std::uint16_t>(0x02B2 + X));
+    t(5);
+    m(static_cast<std::uint16_t>(0x0012 + Y)) = A;
+    t(6);
+    A = static_cast<std::uint8_t>(Y << 1);
+    t(2 + 2);
+    Y = A;
+    t(2);
+    m(static_cast<std::uint16_t>(0x015B + Y)) = m(static_cast<std::uint16_t>(0x02EE + X));
+    t(5 + 6);
+    m(static_cast<std::uint16_t>(0x015C + Y)) = m(static_cast<std::uint16_t>(0x0302 + X));
+    t(5 + 6);
+    // Tonhöhe in 1/20 Halbton: Note*20 - 900 + Feinstimmung + Transposition (Schleife) + Versatz
+    A = m(static_cast<std::uint16_t>(0x0276 + X));
+    t(5);
+    Y = 0x14;
+    t(2);
+    mul_ya(A, Y);
+    t(9);
+    {
+        const std::uint16_t v = static_cast<std::uint16_t>(ya() - 0x0384);
+        t(2 + 2 + 4 + 2 + 2 + 4);
+        s16(0x52, v);
+    }
+    set_ya(static_cast<std::uint16_t>(
+        (m(static_cast<std::uint16_t>(0x02DA + X)) << 8 | m(static_cast<std::uint16_t>(0x02C6 + X))) + w16(0x52)));
+    t(5 + 2 + 5 + 5);
+    s16(0x52, ya());
+    t(5);
+    set_ya(static_cast<std::uint16_t>(
+        (m(static_cast<std::uint16_t>(0x064F + X)) << 8 | m(static_cast<std::uint16_t>(0x063B + X))) + w16(0x52)));
+    t(5 + 2 + 5 + 5);
+    s16(0x52, ya());
+    t(5);
+    set_ya(static_cast<std::uint16_t>(
+        (m(static_cast<std::uint16_t>(0x0677 + X)) << 8 | m(static_cast<std::uint16_t>(0x0663 + X))) + w16(0x52)));
+    t(5 + 2 + 5 + 5);
+    A = Y;
+    t(2);
+    Y = m(0x8C);
+    t(3);
+    if (!br(Y != 0)) {
+        unsupported(0x19BA);
+        return;
+    }
+    A = m(static_cast<std::uint16_t>(0x05C3 + X));
+    t(5);
+    if (!br(!(A & 0x80))) {
+        unsupported(0x19D2);
+        return;
+    }
+    m(0xCC) = A;
+    t(4);
+    A = static_cast<std::uint8_t>(m(0xCB) << 1);
+    t(3 + 2);
+    Y = A;
+    t(2);
+    A = 0;
+    t(2);
+    m(0x07) &= static_cast<std::uint8_t>(~0x01);
+    t(4);
+    m(static_cast<std::uint16_t>(0x00DA + Y)) = 0;
+    t(6);
+    m(static_cast<std::uint16_t>(0x00DB + Y)) = 0;
+    t(6);
+    A = m(0xCB);
+    t(3);
+    Y = A;
+    t(2);
+    A = static_cast<std::uint8_t>(m(static_cast<std::uint16_t>(0x0246 + Y)) | 0x02);
+    t(5 + 2);
+    m(static_cast<std::uint16_t>(0x0246 + Y)) = A;
+    t(6);
+    A = 0xFF;
+    t(2);
+    m(static_cast<std::uint16_t>(0x0392 + Y)) = A;
+    t(6);
+    m(static_cast<std::uint16_t>(0x039A + Y)) = m(static_cast<std::uint16_t>(0x029E + X));
+    t(5 + 6);
+    m(0x0F) = m(static_cast<std::uint16_t>(0x0316 + X));
+    t(5 + 4);
+    m(0x023D) = m(static_cast<std::uint16_t>(0x0262 + X));
+    t(5 + 5);
+    m(0x0E) = m(static_cast<std::uint16_t>(0x033E + X));
+    t(5 + 4);
+    m(0x11) = m(static_cast<std::uint16_t>(0x0352 + X));
+    t(5 + 4);
+    m(0x10) = m(static_cast<std::uint16_t>(0x032A + X));
+    t(5 + 4);
+    Y = m(0xCC);
+    t(3);
+    A = m(static_cast<std::uint16_t>(0x028A + X));
+    t(5);
+    mul_ya(A, Y);
+    t(9);
+    A = m(static_cast<std::uint16_t>(0x05D7 + X));
+    t(5);
+    X = m(0xCB);
+    t(3);
+    t(8);
+    voice_setup(A);
+    if (unsupported_) return;
+    mark(0x1A22);
+    ++m(0x8C);
+    t(4);
+    m(0x07) &= static_cast<std::uint8_t>(~0x08);
+    t(4 + 5);
+}
+
+}  // namespace evermore::audio

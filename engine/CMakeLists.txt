@@ -1,6 +1,8 @@
 # Engine-Bibliothek. Abhängigkeiten nur von oben nach unten: platform -> gfx -> world -> codec, rom -> core.
 # core und rom brauchen keine Fensterfunktionen und laufen ohne Fenster im Test.
 add_library(evermore_engine STATIC
+  audio/apu.cpp audio/apu.h
+  audio/driver.cpp audio/driver_voice.cpp audio/driver_seq.cpp audio/driver.h
   core/background.h
   core/log.cpp core/log.h
   core/sha1.cpp core/sha1.h

@@ -1,0 +1,152 @@
+#pragma once
+// Nachbau des Soundtreibers von Secret of Evermore (Squares SPC700-Treiber, Familie "AKAO") als eigener C++-Code.
+//
+// Der Treiber läuft nicht als SPC700-Code: jede Routine ist hier als C++-Funktion mit derselben Ablaufstruktur
+// nachgebildet, rechnet auf den Variablen an ihren Originaladressen im Ton-RAM (Apu::ram) und verbraucht dabei
+// genau so viele SPC700-Takte wie das Original, Takt für Takt (Apu::ticks). DSP-Register, Timer und Ports werden im
+// selben Takt des Befehls gelesen bzw. geschrieben wie vom echten Treiber. Nur so wird die Ausgabe bit-genau gleich:
+// der S-DSP liest seine Register in festen Schritten innerhalb jedes Samples, eine Lautstärke- oder KON-Änderung einen
+// Takt später kann ein anderes Sample ergeben. Die Taktzahlen je Befehl und die Lage der Zugriffe sind am Original
+// gemessen (Referenz-APU in tests/audio_oracle, gleich Mesen2).
+//
+// Daten (Liedsequenzen, Instrumente, BRR-Samples, Tabellen des Treibers) kommen zur Laufzeit aus dem Ton-RAM, das
+// audio/song_data aus der ROM des Spielers füllt, genau wie es das Spiel über den IPL-Lader tut.
+//
+// Abgedeckt ist, was das Titellied (Lied 1) samt den Kommandos des Titelbilds braucht (Liste in docs/audio.md von
+// secret-of-evermore-re). Ein Pfad, der noch nicht nachgebaut ist, wird nicht geraten: unsupported() merkt sich die
+// Originaladresse, der Test schlägt fehl, die Engine protokolliert es.
+#include <cstdint>
+#include <functional>
+
+#include "audio/apu.h"
+
+namespace evermore::audio {
+
+// MUL YA und DIV YA,X wie die Hardware (DIV mit dem 9-Schritt-Verfahren, auch bei Überlauf).
+inline void mul_ya(std::uint8_t& a, std::uint8_t& y) {
+    const std::uint16_t r = static_cast<std::uint16_t>(a * y);
+    a = static_cast<std::uint8_t>(r);
+    y = static_cast<std::uint8_t>(r >> 8);
+}
+
+inline void div_ya(std::uint8_t& a, std::uint8_t& y, std::uint8_t xv) {
+    std::uint32_t yva = static_cast<std::uint32_t>(y << 8 | a);
+    const std::uint32_t xs = static_cast<std::uint32_t>(xv) << 9;
+    for (int i = 0; i < 9; ++i) {
+        yva <<= 1;
+        yva |= (yva & 0x20000) ? 1 : 0;
+        yva &= 0x1FFFF;
+        if (yva >= xs) yva ^= 1;
+        if (yva & 1) yva -= xs;
+        yva &= 0x1FFFF;
+    }
+    y = static_cast<std::uint8_t>(yva >> 9);
+    a = static_cast<std::uint8_t>(yva);
+}
+
+class Driver {
+public:
+    explicit Driver(Apu& apu) : apu_(apu) {}
+
+    // Einsprung des Treibers ($0700) mit dem Ton-RAM, wie es nach dem Hochladen vorliegt: Timer, Variablen,
+    // Echopuffer und DSP werden initialisiert wie im Original, danach steht der Treiber in der Hauptschleife.
+    void enter();
+
+    // Ein Durchlauf der Hauptschleife ($071E): Kommandos holen, 2-kHz-Lautstärkerampe, Sequenzer-Tick (Timer 1,
+    // Tempo), DSP-Tick (Timer 0, 50 Hz). Dauert je nach Arbeit wenige bis einige tausend Takte.
+    void step();
+
+    // Läuft, bis mindestens n Stereo-Samples erzeugt sind.
+    void run_samples(std::size_t n);
+
+    // Erste Originaladresse eines nicht nachgebauten Pfades (0 = keiner).
+    std::uint16_t unsupported_pc() const { return unsupported_; }
+
+    // Zum Vergleich mit dem Original: wird an jeder markierten Originaladresse mit dem Taktzähler aufgerufen.
+    std::function<void(std::uint16_t, std::uint64_t)> on_mark;
+
+private:
+    Apu& apu_;
+    std::uint8_t A = 0, X = 0, Y = 0;
+    std::uint16_t unsupported_ = 0;
+
+    // Takte und Speicher
+    void t(int n) { apu_.ticks(n); }
+    std::uint8_t& m(std::uint16_t a) { return apu_.ram[a]; }
+    std::uint8_t ior(int at, int len, std::uint16_t a) {
+        t(at);
+        const std::uint8_t v = apu_.io_read(a);
+        t(len - at);
+        return v;
+    }
+    void iow(int at, int len, std::uint16_t a, std::uint8_t v) {
+        t(at);
+        apu_.io_write(a, v);
+        t(len - at);
+    }
+    // Verzweigung: kostet nt Takte, wenn nicht genommen, sonst tk.
+    bool br(bool cond, int nt = 2, int tk = 4) {
+        t(cond ? tk : nt);
+        return cond;
+    }
+    void mark(std::uint16_t pc) {
+        if (on_mark) on_mark(pc, apu_.cycle);
+    }
+    void unsupported(std::uint16_t pc) {
+        if (!unsupported_) unsupported_ = pc;
+    }
+    std::uint16_t w16(std::uint16_t a) { return static_cast<std::uint16_t>(m(a) | (m(static_cast<std::uint16_t>(a + 1)) << 8)); }
+    void s16(std::uint16_t a, std::uint16_t v) {
+        m(a) = static_cast<std::uint8_t>(v);
+        m(static_cast<std::uint16_t>(a + 1)) = static_cast<std::uint8_t>(v >> 8);
+    }
+    std::uint16_t ya() const { return static_cast<std::uint16_t>(Y << 8 | A); }
+    void set_ya(std::uint16_t v) {
+        A = static_cast<std::uint8_t>(v);
+        Y = static_cast<std::uint8_t>(v >> 8);
+    }
+
+    // Routinen, benannt nach ihrer Originaladresse
+    void poll();             // $0BF3 Kommando-Port abfragen
+    void cmd_dispatch();     // $0C38 Kommando nach Nummer
+    void cmd_enqueue();      // $0C40 Kommando in die Warteschlange
+    void cmd_02();           // $0C79
+    void queue_run();        // $0B63 Warteschlange abarbeiten
+    void queued(std::uint8_t cmd);  // $0BA4 Sprungtabelle $1DFC
+    std::uint8_t ramp();     // $074A Lautstärkerampe (Timer 2)
+    void dsp_tick();         // $0830 DSP-Tick (Timer 0)
+    void init();             // $109F
+    void ramp_reset();       // $10ED
+    void ramp_settle();      // $10F7
+    void echo_clear();       // $1112
+    void dsp_table(std::uint16_t table);  // $113A
+    void voice_keyoff_all(std::uint8_t y);  // $0D52
+    void song_start();       // $0D1B
+    void song_tracks();      // $1C91
+    void track_init();       // $1CC5
+    void track_slot_find(std::uint8_t a, std::uint8_t y);  // $1D7D
+    void sfx_start(std::uint8_t a);  // $0DAE
+    std::uint8_t voice_alloc_entry();  // $0E89
+    std::uint8_t voice_alloc();      // $0E92
+    void voice_setup(std::uint8_t a);  // $0F04
+    void table_ptr(std::uint8_t a, std::uint8_t y);  // $1063
+    void lfo_setup();        // $11AC
+    void env_step();         // $127C
+    void env_tail();         // $134E
+    void env_finish();       // $13FF
+    void div16(std::uint8_t x);  // $140A
+    void voice_sample(std::uint8_t x);  // $143A
+    void pitch_calc();       // $14BC
+    void seq_tick();         // $16F0 Sequenzer (Timer 1)
+    void seq_priority();     // $176A
+    void seq_release(std::uint8_t x);  // $17B0
+    void seq_reduce(std::uint8_t a, std::uint8_t y);  // $171B
+    std::uint8_t seq_idx5(std::uint8_t a);  // $17D3
+    void seq_track(std::uint8_t x);  // $1856 und folgende: Ereignisse einer Spur
+    std::uint8_t seq_byte();     // $1A27
+    std::uint8_t seq_byte_x();   // $1A2C
+    void seq_note_on(std::uint8_t a);  // $18E9
+    std::uint16_t seq_mul_ya(std::uint8_t a, std::uint8_t y);  // $1A7F
+};
+
+}  // namespace evermore::audio

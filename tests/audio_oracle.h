@@ -86,6 +86,8 @@ public:
     // Jeder Schreibzugriff auf ein DSP-Register: (Taktzähler, Register, Wert).
     std::function<void(std::uint64_t, std::uint8_t, std::uint8_t)> on_dsp_write;
     std::function<void(std::uint16_t)> on_exec;  // vor jedem Befehl mit dem PC (optional)
+    // Jeder Buszugriff: Art ('R', 'W', 'I' für Leertakt), Adresse (bei 'I' 0) - für die Zeitanalyse des Treibers.
+    std::function<void(char, std::uint16_t)> on_access;
 
     std::uint16_t pc() const;
 
@@ -98,12 +100,14 @@ public:
     std::uint8_t bus_read(std::uint16_t a);
     void bus_write(std::uint16_t a, std::uint8_t v);
 
-private:
     struct Pending {
-        std::uint64_t apply_at;
+        std::uint64_t apply_at;  // sichtbar für Buszugriffe nach diesem Taktzählerstand
         int port;
         std::uint8_t value;
     };
+    const std::vector<Pending>& schedule() const { return pending_; }
+
+private:
     std::vector<Pending> pending_;
     std::size_t next_pending_ = 0;
 };

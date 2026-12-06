@@ -1,0 +1,128 @@
+#include "audio/apu.h"
+
+namespace evermore::audio {
+
+void ApuTimer::clock() {
+    std::uint8_t cur = stage1;
+    if (!timers_enabled) cur = 0;
+    const std::uint8_t prev = prev_stage1;
+    prev_stage1 = cur;
+    if (!enabled || !prev || cur) return;  // zählt nur beim Wechsel 1 -> 0
+    if (++stage2 == target) {
+        stage2 = 0;
+        ++output;
+    }
+}
+
+void ApuTimer::run(std::uint8_t step) {
+    stage0 = static_cast<std::uint8_t>(stage0 + step);
+    if (stage0 >= rate) {
+        stage1 ^= 1;
+        stage0 = static_cast<std::uint8_t>(stage0 - rate);
+        clock();
+    }
+}
+
+void ApuTimer::set_enabled(bool on) {
+    if (!enabled && on) {
+        stage2 = 0;
+        output = 0;
+    }
+    enabled = on;
+}
+
+std::uint8_t ApuTimer::read_output() {
+    const std::uint8_t v = output & 0x0F;
+    output = 0;
+    return v;
+}
+
+Apu::Apu() : dsp(ram) { timer[2].rate = 16; }
+
+void Apu::tick() {
+    if (!pending_.empty()) {
+        size_t n = 0;
+        while (n < pending_.size() && pending_[n].at <= cycle) {
+            cpu_regs[pending_[n].port] = pending_[n].value;
+            ++n;
+        }
+        if (n) pending_.erase(pending_.begin(), pending_.begin() + static_cast<std::ptrdiff_t>(n));
+    }
+    cycle += 2;
+    dsp.step();
+    if (dsp.sample_ready()) {
+        samples.push_back(dsp.sample_left());
+        samples.push_back(dsp.sample_right());
+        dsp.clear_sample();
+    }
+    for (ApuTimer& t : timer) t.run(2);
+}
+
+void Apu::post_cpu_write(std::uint64_t at, int port, std::uint8_t value) {
+    Pending p{at, port & 3, value};
+    auto it = pending_.end();
+    while (it != pending_.begin() && (it - 1)->at > at) --it;
+    pending_.insert(it, p);
+}
+
+std::uint8_t Apu::io_read(std::uint16_t a) {
+    switch (a) {
+    case 0xF2: return dsp_addr;
+    case 0xF3: return dsp.read(dsp_addr & 0x7F);
+    case 0xF4:
+    case 0xF5:
+    case 0xF6:
+    case 0xF7: return cpu_regs[a - 0xF4];
+    case 0xF8:
+    case 0xF9: return ram_regs[a - 0xF8];
+    case 0xFD:
+    case 0xFE:
+    case 0xFF: return timer[a - 0xFD].read_output();
+    case 0xF0:
+    case 0xF1:
+    case 0xFA:
+    case 0xFB:
+    case 0xFC: return 0;
+    default: return ram[a];
+    }
+}
+
+void Apu::io_write(std::uint16_t a, std::uint8_t v) {
+    if (write_enabled) ram[a] = v;
+    switch (a) {
+    case 0xF0: {
+        write_enabled = (v & 0x02) != 0;
+        const bool on = (v & 0x08) != 0 && (v & 0x01) == 0;
+        for (ApuTimer& t : timer) {
+            t.timers_enabled = on;
+            t.clock();
+        }
+        break;
+    }
+    case 0xF1:
+        if (v & 0x10) cpu_regs[0] = cpu_regs[1] = 0;
+        if (v & 0x20) cpu_regs[2] = cpu_regs[3] = 0;
+        for (int t = 0; t < 3; ++t) timer[t].set_enabled((v >> t) & 1);
+        rom_enabled = (v & 0x80) != 0;
+        break;
+    case 0xF2: dsp_addr = v; break;
+    case 0xF3:
+        if (dsp_addr < 0x80) {
+            dsp.write(dsp_addr, v);
+            if (on_dsp_write) on_dsp_write(cycle, dsp_addr, v);
+        }
+        break;
+    case 0xF4:
+    case 0xF5:
+    case 0xF6:
+    case 0xF7: out_regs[a - 0xF4] = v; break;
+    case 0xF8:
+    case 0xF9: ram_regs[a - 0xF8] = v; break;
+    case 0xFA:
+    case 0xFB:
+    case 0xFC: timer[a - 0xFA].target = v; break;
+    default: break;
+    }
+}
+
+}  // namespace evermore::audio

@@ -21,16 +21,22 @@ std::vector<std::uint8_t> read_file(const std::string& path) {
 std::uint8_t oracle_read(void* mem, std::uint16_t adr) {
     auto* o = static_cast<ApuOracle*>(mem);
     o->tick();
+    if (o->on_access) o->on_access('R', adr);
     return o->bus_read(adr);
 }
 
 void oracle_write(void* mem, std::uint16_t adr, std::uint8_t val) {
     auto* o = static_cast<ApuOracle*>(mem);
     o->tick();
+    if (o->on_access) o->on_access('W', adr);
     o->bus_write(adr, val);
 }
 
-void oracle_idle(void* mem, bool) { static_cast<ApuOracle*>(mem)->tick(); }
+void oracle_idle(void* mem, bool) {
+    auto* o = static_cast<ApuOracle*>(mem);
+    o->tick();
+    if (o->on_access) o->on_access('I', 0);
+}
 
 }  // namespace
 
