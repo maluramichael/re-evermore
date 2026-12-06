@@ -44,8 +44,7 @@ IntroStage::IntroStage(const GameData& data, int first_frame, int inherited_song
 void IntroStage::advance() {
     scene_->step();
     const auto& apu = scene_->apu_commands();
-    for (std::size_t i = sounds_.size(); i < apu.size(); ++i)
-        sounds_.push_back({apu[i].frame, apu[i].cmd, apu[i].p0, apu[i].p1});
+    for (std::size_t i = sounds_.size(); i < apu.size(); ++i) sounds_.push_back(apu[i]);
 }
 
 void IntroStage::step(std::uint16_t /*buttons*/) {

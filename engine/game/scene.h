@@ -12,6 +12,7 @@
 
 #include "gfx/ppu.h"
 #include "scene/field_snes.h"
+#include "scene/sound_command.h"
 
 namespace evermore::game {
 
