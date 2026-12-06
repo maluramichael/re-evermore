@@ -5,6 +5,12 @@
 # "Projekte ohne XP-Ziel"). Höchstens 4 parallele Jobs, der Rechner läuft nebenher (HANDBUCH.md Abschnitt 1).
 param([switch]$NoTest, [string]$Roms = "", [string]$Version = "")
 $ErrorActionPreference = "Stop"
+# Drosselung (der Auftraggeber spielt nebenher): Build und Test mit niedriger Priorität (Kindprozesse erben sie) und höchstens
+# ein Build samt Test zur Zeit auf dem Rechner, auch über mehrere Worktrees und Agents. Die Sperre gibt Windows frei,
+# wenn dieser Prozess endet; ein Abbruch hinterlässt sie verlassen, das wird abgefangen.
+(Get-Process -Id $PID).PriorityClass = 'BelowNormal'
+$buildLock = [System.Threading.Mutex]::new($false, 'Global\re-evermore-build')
+try { [void]$buildLock.WaitOne() } catch [System.Threading.AbandonedMutexException] { }
 $repo = Split-Path -Parent $PSScriptRoot
 # ROMs: eigene .local/roms, sonst die des Hauptarbeitsbaums (Worktrees haben keine Kopie).
 if (-not $Roms) {
