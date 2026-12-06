@@ -35,10 +35,9 @@ inline std::uint16_t read_u16(Bytes b, std::size_t at) {
     return static_cast<std::uint16_t>(b[at] | b[at + 1] << 8);
 }
 
-// Drei Byte, z. B. ein Langzeiger lo, mid, bank.
-inline std::uint32_t read_u24(Bytes b, std::size_t at) {
-    require_bytes(b, at, 3);
-    return static_cast<std::uint32_t>(b[at] | b[at + 1] << 8 | b[at + 2] << 16);
+// Dateiversatz einer SNES-Adresse der Europa-ROM (HiROM ohne Kopierkopf, secret-of-evermore-re/docs/rom.md).
+constexpr std::size_t hirom_offset(std::uint32_t snes) {
+    return snes & 0x3FFFFF;
 }
 
 inline void write_u16(std::span<std::uint8_t> b, std::size_t at, std::uint16_t v) {

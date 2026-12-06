@@ -2,6 +2,8 @@
 
 #include <format>
 
+#include "core/bytes.h"
+
 namespace evermore::script {
 
 namespace {
@@ -37,8 +39,8 @@ void Vm::w32(std::uint32_t a, std::uint32_t v) {
 }
 
 std::uint8_t Vm::rom8(std::uint32_t snes) const {
-    const std::uint32_t off = snes & 0x3FFFFF;  // HiROM ohne Kopierer-Kopf
-    return off < rom_.size() ? rom_[off] : 0;
+    const std::size_t off = hirom_offset(snes);
+    return off < rom_.size() ? rom_[off] : 0;  // außerhalb: 0, im Takt wird nicht geworfen
 }
 
 std::uint32_t Vm::unpack(std::uint32_t packed) {

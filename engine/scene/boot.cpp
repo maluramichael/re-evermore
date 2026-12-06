@@ -4,19 +4,36 @@
 #include "script/main_loop.h"
 
 #include <algorithm>
+#include <format>
 #include <stdexcept>
+
+#include "core/bytes.h"
 
 namespace evermore {
 namespace {
 
-// Dateiversatz einer ROM-Adresse (HiROM ohne Kopierkopf, secret-of-evermore-re/docs/rom.md).
-constexpr std::size_t file(std::uint32_t snes) {
-    return snes & 0x3FFFFF;
+// ROM-Adressen der Daten (Europa)
+constexpr std::uint32_t kLogoChr = 0xC70100, kLogoMap = 0xC713A0, kPresentsChr = 0xC7163B;  // LZSS
+constexpr std::uint32_t kPresentsMap = 0xC71B2D, kLogoPalette = 0xC70000, kLogoPaletteHead = 0xC71633;
+constexpr std::uint32_t kWobble1 = 0x80B531, kWobble2 = 0x80B551;
+constexpr std::uint32_t kTitleRoomByte = 0x938006;  // Kopf der Skripttabelle: Karte der Titelszene
+constexpr std::uint32_t kHudPaletteA = 0xC424E4, kHudPaletteB = 0xC424C4;
+constexpr std::uint32_t kHudPalette2A = 0xC43EA4, kHudPalette2B = 0xC43EAC;
+constexpr std::uint32_t kObjPaletteA = 0x90AD72, kObjPaletteB = 0x90AE12;
+constexpr std::uint32_t kOamFill = 0x808DB2, kBlankFill = 0x8CAFD9, kBlankFill2 = 0x8CAFDB;
+constexpr std::uint32_t kHudMap = 0xC41FF4, kHudChr1 = 0xC42054, kHudChr2 = 0xC43D44;
+
+// Ausschnitt der ROM ab einer SNES-Adresse; wirft an der Extraktionsgrenze, wenn die ROM zu kurz ist.
+Bytes rom_at(Bytes rom, std::uint32_t snes, std::size_t n) {
+    const std::size_t at = hirom_offset(snes);
+    if (at + n > rom.size()) throw std::runtime_error(std::format("ROM zu kurz für ${:06X} + {}", snes, n));
+    return rom.subspan(at, n);
 }
 
-std::uint16_t le16(Bytes rom, std::size_t at) {
-    if (at + 1 >= rom.size()) throw std::out_of_range("read past the end of the ROM");
-    return static_cast<std::uint16_t>(rom[at] | rom[at + 1] << 8);
+template <std::size_t N, typename T>
+void read_words(Bytes rom, std::uint32_t snes, T* out) {
+    const Bytes b = rom_at(rom, snes, 2 * N);
+    for (std::size_t i = 0; i < N; ++i) out[i] = static_cast<T>(read_u16(b, 2 * i));
 }
 
 // Bildzahlen, die von CPU-Zeit abhängen statt von Daten, gemessen mit Mesen2 2.1.1 (Europa-ROM, Kaltstart,
@@ -32,62 +49,51 @@ constexpr int kDisplayOn = 30;       // Zeilen "PRESENTS", Paletten und Schatten
 // Aus dem Code: $80B639 wartet 24 Bilder ($12 = $18), dann läuft die Schleife $80B66B ein Bild pro Runde.
 constexpr int kLoopFirst = kDisplayOn + 0x18;
 
-// Titelszene, ebenso gemessen. Die Kamerafahrt (Start, ein Pixel pro Bild, 512 nach rechts, 528 nach oben) steuert
-// das Ereignisskript der Karte; bis es dekodiert ist, stehen die Bildzahlen hier (docs/title.md dort).
+// Titelszene, ebenso gemessen. Ab dem Laden der Karte steuert das Startskript den Ablauf (Skript-VM).
 constexpr int kTitleOam = 386;     // OAM mit dem Byte an $808DB2 gefüllt ($808F26)
 constexpr int kTitleSetup = 387;   // Register ($8EE08B, Lader $909010), erste Paletten, NMI wieder an
 constexpr int kTitleSecond = 420;  // zweiter Durchlauf der Engine-Initialisierung: Paletten, Multiplikator
 constexpr int kTitleFadeIn = 507;  // Helligkeit 1 bis 15 und Kamerafahrt beginnen
 constexpr int kTitleMap = 506;     // Ergebnis des Kartenladers im VRAM, BG1-Tilemap gefüllt ($909380)
 
-template <std::size_t N>
-void read_words(Bytes rom, std::uint32_t snes, std::uint16_t* out) {
-    for (std::size_t i = 0; i < N; ++i) out[i] = le16(rom, file(snes) + 2 * i);
-}
-
 }  // namespace
 
 BootData extract_boot(Bytes rom) {
     BootData d;
-    d.logo_chr = lzss_decompress(rom, file(0xC70100));
-    d.logo_map = lzss_decompress(rom, file(0xC713A0));
-    d.presents_chr = lzss_decompress(rom, file(0xC7163B));
+    rom_at(rom, kPresentsMap, d.presents_map.size());  // Länge prüfen, bevor die Entpacker lesen
+    d.logo_chr = lzss_decompress(rom, hirom_offset(kLogoChr));
+    d.logo_map = lzss_decompress(rom, hirom_offset(kLogoMap));
+    d.presents_chr = lzss_decompress(rom, hirom_offset(kPresentsChr));
     if (d.logo_chr.size() != 0x1800 || d.logo_map.size() != 0x800 || d.presents_chr.size() != 0x1400)
-        throw std::runtime_error("Logo-Grafik hat unerwartete Größe");
-    for (std::size_t i = 0; i < d.presents_map.size(); ++i) {
-        if (file(0xC71B2D) + i >= rom.size()) throw std::out_of_range("read past the end of the ROM");
-        d.presents_map[i] = rom[file(0xC71B2D) + i];
-    }
-    for (std::size_t i = 0; i < d.palette.size(); ++i) d.palette[i] = le16(rom, file(0xC70000) + 2 * i);
-    for (std::size_t i = 0; i < d.palette_head.size(); ++i) d.palette_head[i] = le16(rom, file(0xC71633) + 2 * i);
-    for (std::size_t i = 0; i < d.wobble1.size(); ++i) {
-        d.wobble1[i] = static_cast<std::int16_t>(le16(rom, file(0x80B531) + 2 * i));
-        d.wobble2[i] = static_cast<std::int16_t>(le16(rom, file(0x80B551) + 2 * i));
-    }
+        throw std::runtime_error("Logo-Grafik hat unerwartete Größe ($C7:0100, $C7:13A0, $C7:163B)");
+    const Bytes pm = rom_at(rom, kPresentsMap, d.presents_map.size());
+    std::copy(pm.begin(), pm.end(), d.presents_map.begin());
+    read_words<256>(rom, kLogoPalette, d.palette.data());
+    read_words<4>(rom, kLogoPaletteHead, d.palette_head.data());
+    read_words<32>(rom, kWobble1, d.wobble1.data());
+    read_words<32>(rom, kWobble2, d.wobble2.data());
 
-    d.title_room = rom.size() > file(0x938006) ? rom[file(0x938006)] : -1;
+    d.title_room = rom_at(rom, kTitleRoomByte, 1)[0];
     d.title_room_data = read_room(rom, d.title_room);
     const Room& room = d.title_room_data;
-    const std::size_t head = room_offset(rom, d.title_room);
-    for (std::size_t i = 0; i < 4; ++i) d.title_screens[i] = rom[head + 4 + i];
+    std::copy_n(room.header.begin() + 4, 4, d.title_screens.begin());  // TM, TS, CGADSUB, CGWSEL
     for (std::size_t r = 0; r < 7; ++r) d.room_palettes[r] = room.cgram[r + 1];
-    read_words<4>(rom, 0xC424E4, d.hud_palette.data());
-    read_words<4>(rom, 0xC424C4, d.hud_palette.data() + 4);
-    read_words<4>(rom, 0xC43EA4, d.hud_palette2.data());
-    read_words<4>(rom, 0xC43EAC, d.hud_palette2.data() + 4);
-    read_words<15>(rom, 0x90AD72, d.obj_palette_a.data());
-    read_words<15>(rom, 0x90AE12, d.obj_palette_b.data());
-    d.oam_fill = rom[file(0x808DB2)];
-    auto bytes = [&](std::uint32_t snes, std::size_t n) {
-        if (file(snes) + n > rom.size()) throw std::out_of_range("read past the end of the ROM");
-        return std::vector<std::uint8_t>(rom.begin() + static_cast<std::ptrdiff_t>(file(snes)),
-                                         rom.begin() + static_cast<std::ptrdiff_t>(file(snes) + n));
+    read_words<4>(rom, kHudPaletteA, d.hud_palette.data());
+    read_words<4>(rom, kHudPaletteB, d.hud_palette.data() + 4);
+    read_words<4>(rom, kHudPalette2A, d.hud_palette2.data());
+    read_words<4>(rom, kHudPalette2B, d.hud_palette2.data() + 4);
+    read_words<15>(rom, kObjPaletteA, d.obj_palette_a.data());
+    read_words<15>(rom, kObjPaletteB, d.obj_palette_b.data());
+    d.oam_fill = rom_at(rom, kOamFill, 1)[0];
+    const auto bytes = [&](std::uint32_t snes, std::size_t n) {
+        const Bytes b = rom_at(rom, snes, n);
+        return std::vector<std::uint8_t>(b.begin(), b.end());
     };
-    d.hud_map = bytes(0xC41FF4, 0xA0);
-    d.hud_chr1 = bytes(0xC42054, 0x10);
-    d.hud_chr2 = bytes(0xC43D44, 0x160);
-    d.blank_fill = rom[file(0x8CAFD9)];
-    d.blank_fill2 = rom[file(0x8CAFDB)];
+    d.hud_map = bytes(kHudMap, 0xA0);
+    d.hud_chr1 = bytes(kHudChr1, 0x10);
+    d.hud_chr2 = bytes(kHudChr2, 0x160);
+    d.blank_fill = rom_at(rom, kBlankFill, 1)[0];
+    d.blank_fill2 = rom_at(rom, kBlankFill2, 1)[0];
     return d;
 }
 
@@ -352,7 +358,6 @@ void BootScene::title_tick(bool first) {
 
 void BootScene::step() {
     const int f = ++frame_;
-    if (frame_ > kLastFrame) throw std::logic_error("BootScene: weiter als bisher nachgebaut");
 
     // Hauptschleife vor der NMI.
     if (f == kBlank) sh_.inidisp = 0x80;
