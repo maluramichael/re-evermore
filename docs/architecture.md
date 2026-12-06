@@ -71,7 +71,8 @@ keys (window) -> KeyMap -> pad bits -> Flow::step -> current Scene::step
 
 Tests drive the same classes the game uses, without a window, sound or real time:
 
-- `PassClock` and the trace of a Mesen run map oracle frames to engine ticks (`tests/support.h`).
+- `PassClock` and the trace of a Mesen run map oracle frames to engine ticks (`tests/support.h`). While the original loads a song its NMI is off, so the clock keeps those frames on the picture of the music command.
+- On the first playable map (70) the original loses ticks when scripts load songs and in the menus. The E2E test reads a recording of its main-loop passes (`.local/field/trace-map70/passes.txt`, how to make it: [slice.md](slice.md)): step n after the hand-over is pass n of the original, keys and checkpoints of an oracle frame belong to the pass that had started by then, and after every pass the boy and the camera are compared with the trace. Without the recording the keys are fed by frame number and the test case counts as skipped.
 - `combat::RandomSource` lets a test set the four words of the random generator as recorded; `tests/test_combat.cpp` replays the hit and damage rolls of the combat runs of secret-of-evermore-re this way.
 - `IntroSeam` lets the comparison with the oracle align one value that depends on when the player pressed START in the original. The game never sets it.
 - `IntroScene::set_bolt_rng` feeds the recorded random state of the original into the lightning bolts of the intro. The original stirs it in its idle loop, and the shape of the bolts decides which sprite slots are used. The same random numbers set the screen shake, and with it which map cells the streaming writes.
