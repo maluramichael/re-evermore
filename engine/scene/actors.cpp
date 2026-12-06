@@ -533,6 +533,7 @@ void ActorEngine::tick_standing(Vm& vm, int frames) {
         return vm.fail(std::string("Figurendurchlauf ohne Nachbau: ") + pass_.last_unsupported());
     for (const FieldActors::PaletteRequest& r : pass_.palette_requests()) entity_palette(vm, r.actor, r.palette);
     bolt_draws_.clear();
+    if (before_bolts) before_bolts(vm);
     bolts_.tick(rom_, vm, vm.r16(script::kScrollX), vm.r16(script::kScrollY), bolt_draws_);
 }
 

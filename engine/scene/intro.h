@@ -101,6 +101,11 @@ public:
     // Wird zu Beginn jedes Durchlaufs gerufen (nach $0B19++, vor dem Läufer), wie der Mitschnitt ihn aufnimmt.
     std::function<void(const IntroScene&)> on_pass;
 
+    // Prüfnaht: Zufall am Eintritt in den Blitzdurchlauf $90DE81. Das Original dreht ihn in der Leerlaufschleife
+    // weiter, so oft die Rechenzeit reicht; die Form der Blitze und damit die Belegung der Sprite-Plätze hängen daran.
+    // Das Spiel setzt die Naht nie.
+    void set_bolt_rng(std::function<void(script::Vm&)> source) { actors_.before_bolts = std::move(source); }
+
     // ScriptHost
     void music(std::uint8_t id) override;
     void sound(std::uint8_t id) override;

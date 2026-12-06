@@ -159,6 +159,9 @@ public:
     // Blitze ($90DE81, bolt_draws). frames: Bilder seit dem vorigen Durchlauf (Zähler $0100).
     void tick_standing(script::Vm& vm, int frames = 1);
 
+    // Prüfnaht: gerufen unmittelbar vor dem Blitzdurchlauf $90DE81 (IntroScene::set_bolt_rng).
+    std::function<void(script::Vm&)> before_bolts;
+
     // Blitz $B5 ($8CEC1C): acht Ausdrücke (Typ, Figur, Start x/y/Höhe, Ziel x/y, Lebensdauer); nur Typ $1A.
     void spawn_bolt(script::Vm& vm);
     // Blitze am Ende des letzten Figurendurchlaufs ($90DE81) als Zeichenaufträge, vor der Anzeigeliste zu zeichnen.
