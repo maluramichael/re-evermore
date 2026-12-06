@@ -60,13 +60,13 @@ Daraus folgt: Gebaut wird in der Reihenfolge, in der das Spiel abläuft, und jed
 
 | Nr | Schritt (Namen aus der Erinnerung, das Orakel bestätigt sie) | Fertig, wenn | Stand |
 |---|---|---|---|
-| S0 | Orakel ab dem Einschalten, Prüfpunkte, `docs/slice.md` | alle Prüfpunkte bis zur ersten spielbaren Karte reproduzierbar abgelegt | offen |
-| S1 | Einschalten: Logos, Vorspann bis zum Titel | jedes Bild gleich dem Orakel, gleicher Takt | offen |
-| S2 | Titelbild mit Titelmusik | Bild gleich, Musik gleich dem APU-Abzug | offen |
+| S0 | Orakel ab dem Einschalten, Prüfpunkte, `docs/slice.md` | alle Prüfpunkte bis zur ersten spielbaren Karte reproduzierbar abgelegt | fertig: 73 Prüfpunkte vom Logo bis zur ersten spielbaren Karte (Karte 70), zwei Läufe byte-gleich, `docs/slice.md`; offen: Titelmenü mit Spielstand (braucht einen Speicherpunkt), Hundename, alles ab dem ersten Kampf |
+| S1 | Einschalten: Logos, Vorspann bis zum Titel | jedes Bild gleich dem Orakel, gleicher Takt | in Arbeit: Logo Bilder 1 bis 386 ganz gleich; Titelszene Register bis 2300, VRAM, CGRAM, OAM bis zum Blitz (1636); offen: Blitz, Titelschrift, Sprites, Kamera aus dem Skript |
+| S2 | Titelbild mit Titelmusik | Bild gleich, Musik gleich dem APU-Abzug | in Arbeit: Titellied (Lied 1) 30 s bit-gleich zum echten Treiber, nur aus der ROM; Bild wie S1 |
 | S3 | Titelmenü: neues Spiel, laden | Bilder und Ablauf gleich | offen |
 | S4 | Namen eingeben, Spielstände anlegen, speichern, laden (SRAM-Format, Import echter Spielstände) | Spielstand des Originals lädt, eigener Spielstand lädt im Emulator | offen |
 | S5 | Vorspann (Podunk 1965) aus den Skripten des Spiels | jedes Bild am Prüfpunkt gleich | offen |
-| S6 | Erste spielbare Karte: laufen, Kamera, Kollision, Hund | Bild gleich, Bewegung gleich bei gleichen Eingaben | offen |
+| S6 | Erste spielbare Karte: laufen, Kamera, Kollision, Hund | Bild gleich, Bewegung gleich bei gleichen Eingaben | in Arbeit: BG-Seite der Karten des Vorspanns und von Karte 70 byte-gleich (Zeichen, Tilemaps, CGRAM, Register, HUD, Kachelanimation und Farbzyklen über 2252 Bilder); offen: Figuren, Bewegung, Objekte aus Abschnitt 3 |
 | S7 | Erster Kampf: die beiden Roboter | gleiche Treffer und Schäden bei gleichen Eingaben, besiegbar | offen |
 | S8 | Ringmenü mit allen Menüpunkten | jedes Menübild gleich | offen |
 | S9 | Jet und Bruchlandung | Bilder gleich | offen |
@@ -81,7 +81,9 @@ Grundlagen, die der Slice unterwegs braucht (frühere Meilensteine, Karten 3369 
 | M1b | Extraktion in C++, eigene Datendatei | Codecs und Raumparser in C++; Datendatei fehlt (#3371) |
 | M2 | Zeichnen | Software-Zeichnen, `-shot`, Galerie; offen: D3D11 mit WARP, Prioritäten, Parallaxe, Animation, Kamera, Anzeige-Tests (#3372) |
 
-Ton rückt nach vorn (S2 statt M8), weil schon das Titelbild Musik hat.
+Ton rückt nach vorn (S2 statt M8), weil schon das Titelbild Musik hat. Der Musiktreiber ist als C++-Nachbau des Square-Treibers gebaut (bit-genau, kein SPC700 zur Laufzeit), so auch öffentlich (Entscheidung 06.12.2026).
+
+Verlorene Takte: Wo das Original unter CPU-Last Hauptschleifen-Durchläufe verliert (z. B. Titel ab dem Blitz), prüfen die Tests Takt für Takt (Bild F des Orakels gegen den Szenenstand nach so vielen Takten, wie das Original bis F geschafft hat). Die Engine ruckelt nicht nach; die Ruckler ließen sich nur mit einem CPU-Zeitmodell vorhersagen.
 
 Öffentlich auf GitHub geht das Repo mit dem ersten Bild aus der eigenen Extraktion (Entscheidung 05.12.2026), mit normaler History (HANDBUCH.md Abschnitt 15). Bis dahin nur auf dem eigenen Server.
 
