@@ -27,7 +27,7 @@ constexpr std::uint16_t kField44Start = 0xFFF0;  // $D08478
 
 struct Vm {
     const SpriteRom& rom;
-    Block& e;
+    ActorBlock& e;  // Arbeitskopie des Takts
     std::uint16_t entity;
     std::uint32_t bank;
     std::uint16_t cur;  // DP $5D: hinter dem laufenden Opcode
@@ -36,25 +36,10 @@ struct Vm {
 
     std::uint8_t byte() const { return rom.byte(bank | cur); }
     std::uint16_t word(int ahead = 0) const { return rom.word(bank | static_cast<std::uint16_t>(cur + ahead)); }
-    std::uint16_t get16(std::size_t at) const { return at + 1 < e.size() ? f::get16(e, at) : 0; }
-    void set8(std::size_t at, std::uint8_t v) {
-        if (at < e.size()) e[at] = v;
-    }
-    void set16(std::size_t at, std::uint16_t v) {
-        if (at + 1 < e.size()) write_u16(e, at, v);
-    }
     void skip(int n) { cur = static_cast<std::uint16_t>(cur + n); }
     void jump(std::uint16_t to) {
         cur = to;
-        set16(f::kAnimCursor, cur);
-    }
-    // Der Handler sieht den Block des Takts als ActorBlock; Zeiger und Bank des Skripts bleiben Sache der VM.
-    template <typename Fn>
-    void with_block(Fn fn) {
-        ActorBlock b;
-        b.bytes = e;
-        fn(b);
-        e = b.bytes;
+        e.set_word(f::kAnimCursor, cur);
     }
     void outside(std::uint8_t op) {
         char buf[4];
@@ -73,13 +58,13 @@ struct Vm {
 // Warten, Bilder, leere Opcodes.
 bool Vm::frame_op(std::uint8_t op) {
     if (op >= 0x01 && op <= 0x1E) {  // $D08371: warten, Zeiger bleibt hinter dem Opcode
-        e[f::kAnimWait] = op;
-        set16(f::kAnimCursor, cur);
+        e.bytes[f::kAnimWait] = op;
+        e.set_word(f::kAnimCursor, cur);
         return true;
     }
     if (op >= 0x22 && op <= 0x2B) {  // $D0841D: Körper, Bank aus dem Opcode
-        e[f::kBodyBank] = static_cast<std::uint8_t>(op + kBodyBankBase);
-        set16(f::kBody, word());
+        e.bytes[f::kBodyBank] = static_cast<std::uint8_t>(op + kBodyBankBase);
+        e.set_word(f::kBody, word());
         skip(2);
         return true;
     }
@@ -88,14 +73,14 @@ bool Vm::frame_op(std::uint8_t op) {
         case 0x21:  // $D08790
             return true;
         case 0x20:  // $D0835F: Wartezeit aus dem Skript
-            e[f::kAnimWait] = byte();
+            e.bytes[f::kAnimWait] = byte();
             skip(1);
-            set16(f::kAnimCursor, cur);
+            e.set_word(f::kAnimCursor, cur);
             return true;
         case 0x2C:  // $D08434: Füße, drei Byte
-            e[f::kFeet] = byte();
+            e.bytes[f::kFeet] = byte();
             skip(1);
-            set16(f::kFeet + 1, word());
+            e.set_word(f::kFeet + 1, word());
             skip(2);
             return true;
         default:
@@ -107,19 +92,19 @@ bool Vm::frame_op(std::uint8_t op) {
 bool Vm::flow_op(std::uint8_t op) {
     switch (op) {
         case 0x2D:  // $D08782: zur Schleifenmarke
-            jump(get16(f::kAnimLoop));
+            jump(e.word(f::kAnimLoop));
             return true;
         case 0x30:  // $D08AE5
-            set16(f::kAnimLoop, cur);
+            e.set_word(f::kAnimLoop, cur);
             return true;
         case 0x39: {  // $D08BC3: Zähler im Feld herunter, bei 0 weiter, sonst Sprung zum Ziel
             const std::size_t field = byte();
-            const auto left = static_cast<std::uint16_t>(get16(field) - 1);
+            const auto left = static_cast<std::uint16_t>(e.word(field) - 1);
             if (left == 0) {
                 skip(3);
                 return true;
             }
-            set16(field, left);
+            e.set_word(field, left);
             skip(1);
             cur = word();
             return true;
@@ -128,7 +113,7 @@ bool Vm::flow_op(std::uint8_t op) {
             loop_end();
             return true;
         case 0x54:  // $D08C0E: Sprung abhängig von der Partnerfigur +$80 (fremder Block)
-            if (get16(f::kPartner) != 0) return false;
+            if (e.word(f::kPartner) != 0) return false;
             skip(2);
             return true;
         default:
@@ -140,30 +125,30 @@ bool Vm::flow_op(std::uint8_t op) {
 bool Vm::field_op(std::uint8_t op) {
     switch (op) {
         case 0x32:  // $D08B05: Feld = Wort
-            set16(byte(), word(1));
+            e.set_word(byte(), word(1));
             skip(3);
             return true;
         case 0x43:  // $D086C8: in der Luft Wartezeit verlängern (16-Bit-Erhöhung)
-            if (get16(f::kHeight) | get16(f::kHeight2))
-                set16(f::kAnimWait, static_cast<std::uint16_t>(get16(f::kAnimWait) + 1));
+            if (e.word(f::kHeight) | e.word(f::kHeight2))
+                e.set_word(f::kAnimWait, static_cast<std::uint16_t>(e.word(f::kAnimWait) + 1));
             return true;
         case 0x4D:  // $D0848A: Tempo
-            set16(f::kSpeed, word());
+            e.set_word(f::kSpeed, word());
             skip(2);
             return true;
         case 0x4E:  // $D0849A
-            set16(f::kDirection, 0);
-            set16(f::kState14, static_cast<std::uint16_t>(get16(f::kState14) & ~kState14Moving));
+            e.set_word(f::kDirection, 0);
+            e.set_word(f::kState14, static_cast<std::uint16_t>(e.word(f::kState14) & ~kState14Moving));
             return true;
         case 0x4F:  // $D084AC
-            if (get16(f::kEnded) != 0 && get16(f::kField76) == 0)
-                set16(f::kFlags, static_cast<std::uint16_t>(get16(f::kFlags) & kFlags4FMask));
+            if (e.word(f::kEnded) != 0 && e.word(f::kField76) == 0)
+                e.set_word(f::kFlags, static_cast<std::uint16_t>(e.word(f::kFlags) & kFlags4FMask));
             return true;
         case 0x52:
             script_start();
             return true;
         case 0x5A:  // $D0844C: Zeichenart
-            e[f::kDrawKind] = byte();
+            e.bytes[f::kDrawKind] = byte();
             skip(1);
             return true;
         default:
@@ -175,13 +160,13 @@ bool Vm::field_op(std::uint8_t op) {
 bool Vm::outside_op(std::uint8_t op) {
     switch (op) {
         case 0x2E:  // $D08926: Ton; Figuren mit Tonsperre lesen den Operanden nicht
-            if (entity >= kSoundFirst && entity < kSoundEnd && (e[f::kState14] & kSoundMuted)) return true;
+            if (entity >= kSoundFirst && entity < kSoundEnd && (e.bytes[f::kState14] & kSoundMuted)) return true;
             outside(op);
             skip(1);
             return true;
         case 0x41:  // $D086AE: Bewegung stoppen ($8FAD02, wenn +$3C Bit 13)
             if (motion) {
-                with_block([&](ActorBlock& b) { motion->stop(b); });
+                motion->stop(e);
             } else {
                 outside(op);
             }
@@ -191,13 +176,13 @@ bool Vm::outside_op(std::uint8_t op) {
                 outside(op);
             } else {
                 const auto operand = static_cast<std::int8_t>(byte());
-                with_block([&](ActorBlock& b) { motion->step(b, operand); });
+                motion->step(e, operand);
             }
             skip(1);
             return true;
         case 0x4B:  // $D0885F: $90CD7F mit dem Operanden (zwei Byte)
             outside(op);
-            skip(op == 0x42 ? 1 : 2);
+            skip(2);
             return true;
         default:
             return false;
@@ -206,37 +191,38 @@ bool Vm::outside_op(std::uint8_t op) {
 
 // $D08458 (Opcode $52): Skriptanfang.
 void Vm::script_start() {
-    set16(f::kDrawKind, 0);
-    if (get16(f::kSpeed) & kSpeedKeepsDirection) {
-        set16(f::kDirection, 0);
-        set16(f::kState14, static_cast<std::uint16_t>(get16(f::kState14) & ~kState14Moving));
+    e.set_word(f::kDrawKind, 0);
+    if (e.word(f::kSpeed) & kSpeedKeepsDirection) {
+        e.set_word(f::kDirection, 0);
+        e.set_word(f::kState14, static_cast<std::uint16_t>(e.word(f::kState14) & ~kState14Moving));
     }
-    set16(f::kSpeed, 0);
-    set16(f::kField42, 0);
-    set16(f::kField44, kField44Start);
-    set16(f::kBody, 0);
-    set16(f::kBodyBank, 0);
-    set16(f::kFeet + 1, 0);
+    e.set_word(f::kSpeed, 0);
+    e.set_word(f::kField42, 0);
+    e.set_word(f::kField44, kField44Start);
+    e.set_word(f::kBody, 0);
+    e.set_word(f::kBodyBank, 0);
+    e.set_word(f::kFeet + 1, 0);
 }
 
 // $D083B1 (Opcode $53): Schleife je nach Figurenzustand: zurück zur Marke, Ende melden oder fremde Logik.
 void Vm::loop_end() {
-    if (get16(f::kScriptCall) != 0) {
+    if (e.word(f::kScriptCall) != 0) {
         outside(0x53);  // $8CD3D9 mit +$8A, danach beide Felder 0
-        set16(f::kScriptCall, 0);
-        set16(f::kScriptArg, 0);
+        e.set_word(f::kScriptCall, 0);
+        e.set_word(f::kScriptArg, 0);
     }
-    const std::uint16_t flags = get16(f::kFlags);
-    if (flags & kLoopJump) return jump(get16(f::kAnimLoop));
-    if (flags & kLoopStop) return set16(f::kState, static_cast<std::uint16_t>(get16(f::kState) | kStateLoopStopped));
-    if (get16(f::kEnded) == 0) {
-        if (get16(f::kField68) & kField68Pending) {
-            set16(f::kField68, static_cast<std::uint16_t>(get16(f::kField68) & ~kField68Pending));
+    const std::uint16_t flags = e.word(f::kFlags);
+    if (flags & kLoopJump) return jump(e.word(f::kAnimLoop));
+    if (flags & kLoopStop)
+        return e.set_word(f::kState, static_cast<std::uint16_t>(e.word(f::kState) | kStateLoopStopped));
+    if (e.word(f::kEnded) == 0) {
+        if (e.word(f::kField68) & kField68Pending) {
+            e.set_word(f::kField68, static_cast<std::uint16_t>(e.word(f::kField68) & ~kField68Pending));
             outside(0x53);  // $8CD232
         }
         if (entity < kBoyEntity) return outside(0x53);  // $8FB28F
     }
-    set16(f::kState, static_cast<std::uint16_t>(get16(f::kState) & ~kStateAnimating));
+    e.set_word(f::kState, static_cast<std::uint16_t>(e.word(f::kState) & ~kStateAnimating));
 }
 
 }  // namespace
@@ -246,10 +232,10 @@ void Vm::loop_end() {
 // auf einer Kopie, übernommen nur ein ganzer Takt.
 AnimTick anim_tick(const SpriteRom& rom, ActorBlock& block, std::uint16_t entity, AnimMotion* motion) {
     AnimTick tick;
-    Block e = block.bytes;
-    Vm vm{rom, e, entity, static_cast<std::uint32_t>(e[f::kAnimBank]) << 16, 0, tick, motion};
-    vm.set16(f::kAnimTicks, static_cast<std::uint16_t>(vm.get16(f::kAnimTicks) + 1));
-    vm.cur = vm.get16(f::kAnimCursor);
+    ActorBlock e = block;
+    Vm vm{rom, e, entity, static_cast<std::uint32_t>(e.bytes[f::kAnimBank]) << 16, 0, tick, motion};
+    vm.e.set_word(f::kAnimTicks, static_cast<std::uint16_t>(vm.e.word(f::kAnimTicks) + 1));
+    vm.cur = vm.e.word(f::kAnimCursor);
     bool ended = false;
     for (int n = 0; n < kMaxOps && !ended; ++n) {
         const std::uint8_t op = vm.byte();
@@ -267,25 +253,32 @@ AnimTick anim_tick(const SpriteRom& rom, ActorBlock& block, std::uint16_t entity
         tick.stopped_at = kRunaway;
         return tick;
     }
-    if (--e[f::kAnimWait] == 0) {
-        e[f::kAnimWait] = 1;
-        vm.set16(f::kAnimCursor, vm.cur);
+    if (--e.bytes[f::kAnimWait] == 0) {
+        e.bytes[f::kAnimWait] = 1;
+        vm.e.set_word(f::kAnimCursor, vm.cur);
     }
-    block.bytes = e;
+    block = e;
     return tick;
 }
 
+// Wörter jenseits des Blocks (Opcodes $32 und $39 nennen beliebige Felder) lesen 0 und schreiben nichts.
+std::uint16_t ActorBlock::word(std::size_t at) const {
+    return at + 1 < kSize ? peek_u16(bytes, at) : 0;
+}
+void ActorBlock::set_word(std::size_t at, std::uint16_t v) {
+    if (at + 1 < kSize) write_u16(bytes, at, v);
+}
 std::uint16_t ActorBlock::get(ActorWord w) const {
-    return f::get16(bytes, static_cast<std::size_t>(w));
+    return word(f::at(w));
 }
 void ActorBlock::set(ActorWord w, std::uint16_t v) {
-    write_u16(bytes, static_cast<std::size_t>(w), v);
+    set_word(f::at(w), v);
 }
 std::uint16_t ActorBlock::x() const {
-    return f::get16(bytes, f::kX);
+    return get(ActorWord::X);
 }
 std::uint16_t ActorBlock::y() const {
-    return f::get16(bytes, f::kY);
+    return get(ActorWord::Y);
 }
 void ActorBlock::set_position(std::uint16_t nx, std::uint16_t ny) {
     write_u16(bytes, f::kX, nx);
@@ -295,13 +288,13 @@ std::uint8_t ActorBlock::facing() const {
     return bytes[f::kFacing];
 }
 std::uint32_t ActorBlock::body() const {
-    return f::get24(bytes, f::kBody);
+    return peek_u24(bytes, f::kBody);
 }
 std::uint32_t ActorBlock::feet() const {
-    return f::get24(bytes, f::kFeet);
+    return peek_u24(bytes, f::kFeet);
 }
 std::uint32_t ActorBlock::script() const {
-    return static_cast<std::uint32_t>(bytes[f::kAnimBank]) << 16 | f::get16(bytes, f::kAnimCursor);
+    return static_cast<std::uint32_t>(bytes[f::kAnimBank]) << 16 | word(f::kAnimCursor);
 }
 // $90817B: Zeiger und Schleifenmarke auf den Anfang, Taktzähler 0, Bank, Warten 1.
 void ActorBlock::start_script(std::uint32_t s) {

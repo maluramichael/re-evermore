@@ -1,0 +1,214 @@
+// Figurenschleife mit Spielerfigur (scene/player) ohne Spieldaten: eine künstliche ROM mit den Tabellen des
+// Bewegungscodes, zwei Animationsskripten (stehen, gehen) und einer Knopfauslöser-Liste, dazu ein WRAM mit dem Jungen
+// und einer Nebenfigur. Geprüft werden die Wege, die die Mitschnitte auf Karte 70 nicht oder nur einmal nehmen:
+// Figuren gegen Figuren ($8FB41E), Ansprechen ($8FAB9E), Knopfauslöser ($8FAC35) und die Bewegungsopcodes über
+// AnimMotion. Die Werte der Tabellen stammen aus der Europa-ROM (docs/movement.md in secret-of-evermore-re).
+#include <algorithm>
+#include <cstdint>
+#include <vector>
+
+#include "check.h"
+#include "core/bytes.h"
+#include "scene/player.h"
+#include "sprite/anim.h"
+#include "sprite/sprite_rom.h"
+#include "world/movement.h"
+#include "world/room.h"
+
+using namespace evermore;
+using evermore::test::check;
+
+namespace {
+
+constexpr std::size_t kRomSize = 0x300000;
+constexpr std::uint32_t kStandScript = 0xC81000, kWalkScript = 0xC81010, kTestScript = 0xC81020;
+constexpr std::uint16_t kStandEntry = 0x2000, kWalkEntry = 0x2004;  // Aktionstabelle in Bank $C4
+constexpr std::uint32_t kButtonList = 0xE70000;
+constexpr std::uint16_t kButtonScript = 0x1234;
+constexpr std::uint16_t kBoy = 0x4E89, kNpc = 0x3DE5;
+constexpr std::uint16_t kBoyRecord = 0x0A26, kNpcRecord = 0x0A70;
+constexpr int kMapCells = 32;
+
+void put(std::vector<std::uint8_t>& rom, std::uint32_t snes, std::initializer_list<std::uint8_t> bytes) {
+    std::copy(bytes.begin(), bytes.end(), rom.begin() + static_cast<std::ptrdiff_t>(hirom_to_file(snes)));
+}
+void put16(std::vector<std::uint8_t>& rom, std::uint32_t snes, std::uint16_t v) {
+    write_u16(rom, hirom_to_file(snes), v);
+}
+
+std::vector<std::uint8_t> fake_rom() {
+    std::vector<std::uint8_t> rom(kRomSize, 0);
+    put(rom, 0x8FB041, {3, 2, 0, 1});
+    put(rom, 0x8FCB93, {8, 4, 12, 4, 8, 6, 10, 8, 0, 2, 14, 0, 8, 4, 12, 8});
+    // Sperrformen: alle Nibbles zeigen auf eine leere Tabelle, F auf die Werte von $90:96FE/$90:97C4.
+    constexpr std::uint16_t kEmpty = 0xA000, kSolidFrom = 0xA020, kSolidTo = 0xA040;
+    for (std::uint32_t n = 0; n < 16; ++n) {
+        put16(rom, 0x9097DA + 2 * n, n == 15 ? kSolidFrom : kEmpty);
+        put16(rom, 0x9097FA + 2 * n, n == 15 ? kSolidTo : kEmpty);
+    }
+    put(rom, 0x900000 | kSolidFrom, {4, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 4});
+    put(rom, 0x900000 | kSolidTo, {0x1A, 0x1D, 0x1E, 0x1E, 0x1E, 0x1E, 0x1E, 0x1E, 0x1E, 0x1E, 0x1E,
+                                   0x1E, 0x1E, 0x1E, 0x1E, 0x1E, 0x1E, 0x1E, 0x1E, 0x1E, 0x1D, 0x1A});
+    const std::uint16_t front_dx[8] = {0xFFF0, 4, 4, 4, 0xFFF0, 0xFFDC, 0xFFDC, 0xFFDC};
+    const std::uint16_t front_dy[8] = {0xFFDC, 0xFFF0, 0xFFF0, 0xFFF0, 4, 0xFFF0, 0xFFF0, 0xFFF0};
+    const std::uint16_t four_way[8] = {0, 4, 4, 4, 8, 12, 12, 12};
+    for (std::uint32_t i = 0; i < 8; ++i) {
+        put16(rom, 0x8FAC14 + 2 * i, front_dx[i]);
+        put16(rom, 0x8FAC24 + 2 * i, front_dy[i]);
+        put16(rom, 0x90815B + 2 * i, four_way[i]);
+    }
+    // Stehen: $C1 (stoppen, letzter Opcode), dann zurück zur Marke. Gehen: 8 Bilder lang Schritt 6 ($C2 06).
+    put(rom, kStandScript, {0xC1, 0x2D});
+    put(rom, kWalkScript, {0x08, 0xC2, 0x06, 0x2D});
+    put(rom, kTestScript, {0x41, 0xC2, 0xFA});
+    put16(rom, 0xC40000 | kStandEntry, static_cast<std::uint16_t>(kStandScript));
+    put(rom, (0xC40000 | kStandEntry) + 2, {0xC8, 0x00});
+    put16(rom, 0xC40000 | kWalkEntry, static_cast<std::uint16_t>(kWalkScript));
+    put(rom, (0xC40000 | kWalkEntry) + 2, {0xC8, 0x00});
+    // Knopfauslöser: Zelle (6, 5), {y0, x0, y1, x1, Skript}.
+    put(rom, kButtonList, {5, 6, 6, 7});
+    put16(rom, kButtonList + 4, kButtonScript);
+    return rom;
+}
+
+void set16(std::vector<std::uint8_t>& w, std::size_t at, std::uint16_t v) {
+    write_u16(w, at, v);
+}
+
+// Figurenblock mit Stehskript, Ebene 1, ohne Steuerblöcke.
+void put_actor(std::vector<std::uint8_t>& w, std::uint16_t at, int x, int y, std::uint16_t record, std::uint16_t state,
+               std::uint16_t next) {
+    set16(w, at + 0x00, static_cast<std::uint16_t>(kStandScript));
+    w[at + 0x02] = 0xC8;
+    set16(w, at + 0x03, static_cast<std::uint16_t>(kStandScript));
+    w[at + 0x05] = 1;
+    set16(w, at + 0x10, state);
+    set16(w, at + 0x18, 0x10);
+    set16(w, at + 0x1A, static_cast<std::uint16_t>(x));
+    set16(w, at + 0x1C, static_cast<std::uint16_t>(y));
+    set16(w, at + 0x22, 4);
+    set16(w, at + 0x2A, 30);
+    set16(w, at + 0x2E, 0x400);
+    set16(w, at + 0x3A, static_cast<std::uint16_t>(((y >> 4) * kMapCells + (x >> 4)) * 2));
+    set16(w, at + 0x3C, 0x0010);
+    set16(w, at + 0x5E, next);
+    set16(w, at + 0x60, record);
+    set16(w, at + 0x6A, 0xFFFF);
+    set16(w, at + 0x6C, 0xFFFF);
+    if (at >= kBoy) set16(w, at + 0x98, 0xFFFF);
+}
+
+std::vector<std::uint8_t> fake_wram(int boy_x, int boy_y, int npc_x, int npc_y, bool talkable) {
+    std::vector<std::uint8_t> w(0x20000, 0);
+    set16(w, 0x3DDF, kNpc);
+    put_actor(w, kNpc, npc_x, npc_y, kNpcRecord, 0x0120, kBoy);  // Bit 5: hält ihr Stehskript
+    if (talkable) set16(w, kNpc + 0x68, 0x0040);
+    put_actor(w, kBoy, boy_x, boy_y, kBoyRecord, 0x0104, 0);
+    set16(w, kBoyRecord + 0x03, 4);  // Typ 4: Spielerfigur
+    set16(w, kBoyRecord + 0x0D, 8);
+    set16(w, kBoyRecord + 0x32, kStandEntry);
+    set16(w, kBoyRecord + 0x34, kWalkEntry);
+    set16(w, kNpcRecord + 0x03, 2);
+    set16(w, kNpcRecord + 0x0D, 8);
+    set16(w, kNpcRecord + 0x32, kStandEntry);
+    set16(w, 0x0F44, kBoy);
+    set16(w, 0x0B25, 0x8000);  // B greift an bzw. spricht an
+    set16(w, 0x0B23, 0x0080);  // A rennt
+    set16(w, 0x23BF, 1);       // Angriff gesperrt
+    set16(w, 0x0F4E, 0x200);
+    set16(w, 0x0F50, 0x200);
+    set16(w, 0x1069, 6);
+    set16(w, 0x106B, static_cast<std::uint16_t>(kButtonList));
+    w[0x106D] = static_cast<std::uint8_t>(kButtonList >> 16);
+    set16(w, 0x242B, 0xFFFF);
+    set16(w, 0x242F, 0x80);
+    set16(w, 0x23ED, 0x200);
+    set16(w, 0x23EF, 0x200);
+    set16(w, 0x08F6, 0x100);
+    set16(w, 0x08F8, 0x120);
+    return w;
+}
+
+// 32 x 32 freie Zellen der Ebene 1, Zelle (6, 5) mit Knopfauslöser (Bit 15).
+struct TestMap {
+    std::vector<std::uint16_t> cells;
+    std::vector<Stamp> stamps{{0, 0, 0x0010}, {0, 0, 0x8010}};
+    TestMap() : cells(kMapCells * kMapCells, kMapCells * kMapCells * 2) {
+        cells[5 * kMapCells + 6] = kMapCells * kMapCells * 2 + 8;
+    }
+    CollisionGrid grid() const { return {kMapCells, kMapCells, cells, stamps, kMapCells * kMapCells * 2}; }
+};
+
+constexpr std::uint16_t kRight = 0x0100, kUp = 0x0800, kB = 0x8000;
+
+bool has_event(const FieldActors& a, FieldEvent::Kind kind, std::uint16_t script) {
+    return std::any_of(a.events().begin(), a.events().end(),
+                       [&](const FieldEvent& e) { return e.kind == kind && e.script == script; });
+}
+
+}  // namespace
+
+EVERMORE_TEST(player_actor_collision) {
+    // Radius 8 + 8: waagerecht sperrt die Nebenfigur ab |dx| < 16. Der Junge geht nach rechts bis x 114 (der letzte
+    // Schritt um 2 Pixel sperrt, das Ausweichen schräg auch, ein Pixel geht noch).
+    const auto rom = fake_rom();
+    FieldActors a(rom);
+    a.restore_from_wram(fake_wram(100, 100, 130, 100, false));
+    const TestMap map;
+    const CollisionGrid g = map.grid();
+    for (int i = 0; i < 40; ++i) a.tick(kRight, g);
+    const ActorBlock* boy = a.find(kBoy);
+    check(boy && boy->x() == 114 && boy->y() == 100, "Junge hält vor der Nebenfigur bei x 114");
+    check(a.unsupported() == 0, "keine Zweige ohne Nachbau");
+}
+
+EVERMORE_TEST(player_talk_and_button) {
+    const auto rom = fake_rom();
+    const TestMap map;
+    const CollisionGrid g = map.grid();
+    // Ansprechen: Figur mit +$68 Bit 6 im Feld vor dem Jungen (rechts: x + 4 bis + 36, y - 16 bis + 16).
+    FieldActors talk(rom);
+    talk.restore_from_wram(fake_wram(114, 100, 130, 100, true));
+    talk.tick(kB, g);
+    check(
+        talk.events().size() == 1 && talk.events()[0].kind == FieldEvent::Kind::Talk && talk.events()[0].script == kNpc,
+        "B vor der ansprechbaren Figur: Gespräch");
+    // Knopfauslöser: Zelle darüber mit Bit 15, Punkt 16 Pixel vor dem Jungen in der Liste.
+    FieldActors button(rom);
+    button.restore_from_wram(fake_wram(100, 100, 300, 300, false));
+    button.tick(kUp, g);  // Richtung oben
+    button.tick(0, g);    // loslassen
+    button.tick(kB, g);
+    check(has_event(button, FieldEvent::Kind::Button, kButtonScript), "B unter der Zelle mit Bit 15: Auslöser $1234");
+    button.tick(kB, g);
+    check(button.events().empty(), "gehaltenes B löst nicht erneut aus ($0104 abgeholt)");
+}
+
+namespace {
+
+struct Recorder : AnimMotion {
+    int stops = 0, steps = 0, last = 0;
+    void step(ActorBlock&, std::int8_t operand) override {
+        ++steps;
+        last = operand;
+    }
+    void stop(ActorBlock&) override { ++stops; }
+};
+
+}  // namespace
+
+EVERMORE_TEST(player_anim_motion) {
+    // $41 und $42 gehen an den Handler; ohne Handler meldet der Takt sie in outside.
+    const auto rom = fake_rom();
+    const SpriteRom reader(rom);
+    ActorBlock b;
+    b.start_script(kTestScript);
+    Recorder r;
+    const AnimTick t = anim_tick(reader, b, kBoy, &r);
+    check(t.complete && t.outside.empty() && r.stops == 1 && r.steps == 1 && r.last == -6,
+          "Handler: einmal stoppen, einmal Schritt -6");
+    ActorBlock c;
+    c.start_script(kTestScript);
+    const AnimTick u = anim_tick(reader, c, kBoy);
+    check(u.complete && u.outside == "41 42 ", "ohne Handler: $41 und $42 in outside");
+}

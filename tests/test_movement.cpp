@@ -99,13 +99,17 @@ EVERMORE_TEST(movement_walls_and_slide) {
     move(m, 2, 6, ctx);
     move(m, 2, 6, ctx);
     check(m.x == 56 && m.y == 42 && (m.flags & 2) != 0, "schräg: an der Wand entlang nach unten");
-    // Senkrecht an die Kante: Ausweichen um die Ecke (Schritt schräg, +$12 Bit 1).
-    m = boy_at(57, 60, g);
-    move(m, 2, 0, ctx);
-    check(m.y == 58, "nach oben frei");
-    Mover n = boy_at(80, 70, g);
+    // Waagerecht an der unteren Ecke vorbei: bei y 50 reicht der Fuß (y - 3) noch in Zeile 2. Ab x 62 sperrt die
+    // Zelle; nach oben (62, 48) ist zu, nach unten (62, 52) frei: ausgewichen (+$12 Bit 1).
+    m = boy_at(58, 50, g);
+    move(m, 2, 4, ctx);
+    check(m.x == 60 && m.y == 50 && m.flags == 0, "rechts bis x 60 frei");
+    move(m, 2, 4, ctx);
+    check(m.x == 62 && m.y == 52 && m.flags == 2, "an der Ecke nach unten ausgewichen");
+    // Senkrecht von unten mitten gegen die Zelle: kein Ausweg (beide Seiten und schräg zu), Halt bei y 51, angestoßen.
+    Mover n = boy_at(80, 60, g);
     for (int i = 0; i < 20; ++i) move(n, 1, 0, ctx);
-    check(n.y >= 48 || n.x != 80, "unter der Zellkante ausgewichen oder angestoßen");
+    check(n.x == 80 && n.y == 51 && (n.flags & 1) != 0, "von unten gegen die Zelle: Halt bei y 51");
     // Kartengrenzen ($0F4A-$0F50).
     Mover e = boy_at(16, 20, g);
     for (int i = 0; i < 5; ++i) move(e, 2, 12, ctx);
@@ -182,6 +186,7 @@ struct Frame {
     bool valid() const { return std::equal(std::begin(kMagic), std::end(kMagic), bytes.begin()); }
     std::uint32_t rel() const { return read_u16(bytes, 4) | static_cast<std::uint32_t>(read_u16(bytes, 6)) << 16; }
     std::uint16_t pad() const { return read_u16(bytes, 14); }
+    std::uint8_t wram8(std::size_t addr) const { return bytes[kHead + addr]; }  // nur $0000-$2FFF
     std::uint16_t wram16(std::size_t addr) const {
         if (addr + 1 < kLow) return read_u16(bytes, kHead + addr);
         return read_u16(bytes, kHead + kLow + (addr - kActorsFrom));
@@ -252,6 +257,34 @@ struct RunScore {
     FieldEvent event;
 };
 
+// Ein Bild der Szene gegen den Mitschnitt; zählt die Teilvergleiche in s, gibt die Abweichungen als Text zurück.
+std::string frame_diff(const game::FieldStage& stage, const Frame& f, RunScore& s) {
+    const PpuState& p = stage.ppu();
+    const FieldActors& actors = *stage.actors();
+    const std::string d_oam = first_byte_diff(p.oam, f.at(kOamAt, kOam), 0);
+    const std::string d_vram = first_byte_diff(std::span(p.vram).subspan(kSpriteVramBase, kSpriteVram),
+                                               f.at(kSpriteVramAt, kSpriteVram), kSpriteVramBase);
+    const std::string d_bg = background_diff(p, f);
+    std::vector<std::uint8_t> cg(kCgram);
+    for (std::size_t i = 0; i < 256; ++i) write_u16(cg, 2 * i, p.cgram[i]);
+    const std::string d_cg =
+        first_byte_diff(std::span(cg).subspan(2 * kFirstMapColor),
+                        f.at(kCgramAt + 2 * kFirstMapColor, kCgram - 2 * kFirstMapColor), 2 * kFirstMapColor);
+    s.oam += d_oam.empty();
+    s.vram += d_vram.empty();
+    s.background += d_bg.empty();
+    s.cgram += d_cg.empty();
+    std::string diff = block_diff(actors, f);
+    if (actors.phase() != f.wram8(0x0F38)) diff += " Bildtakt";
+    if (actors.camera_x() != f.wram16(0x59) || actors.camera_y() != f.wram16(0x5B))
+        diff += " Kamera " + std::to_string(actors.camera_x()) + "," + std::to_string(actors.camera_y()) + " statt " +
+                std::to_string(f.wram16(0x59)) + "," + std::to_string(f.wram16(0x5B));
+    if (!d_oam.empty()) diff += " OAM" + d_oam;
+    if (!d_vram.empty()) diff += " Sprite-VRAM" + d_vram;
+    if (!d_cg.empty()) diff += " CGRAM" + d_cg;
+    return diff + d_bg;
+}
+
 // Ein Lauf durch den Szenenablauf: FieldStage aus init_wram.bin und den PPU-Abzügen des Prüfpunkts (wie -start),
 // dann Bild für Bild mit den Tasten des Mitschnitts.
 RunScore replay_run(const std::filesystem::path& dir, game::GameData& data) {
@@ -284,29 +317,7 @@ RunScore replay_run(const std::filesystem::path& dir, game::GameData& data) {
             break;
         }
         ++s.frames;
-        const PpuState& p = stage.ppu();
-        const std::string d_oam = first_byte_diff(p.oam, f.at(kOamAt, kOam), 0);
-        const std::string d_vram = first_byte_diff(std::span(p.vram).subspan(kSpriteVramBase, kSpriteVram),
-                                                   f.at(kSpriteVramAt, kSpriteVram), kSpriteVramBase);
-        const std::string d_bg = background_diff(p, f);
-        std::vector<std::uint8_t> cg(kCgram);
-        for (std::size_t i = 0; i < 256; ++i) write_u16(cg, 2 * i, p.cgram[i]);
-        const std::string d_cg =
-            first_byte_diff(std::span(cg).subspan(2 * kFirstMapColor),
-                            f.at(kCgramAt + 2 * kFirstMapColor, kCgram - 2 * kFirstMapColor), 2 * kFirstMapColor);
-        s.oam += d_oam.empty();
-        s.vram += d_vram.empty();
-        s.background += d_bg.empty();
-        s.cgram += d_cg.empty();
-        std::string diff = block_diff(actors, f);
-        if (actors.phase() != f.wram16(0x0F38)) diff += " Bildtakt";
-        if (actors.camera_x() != f.wram16(0x59) || actors.camera_y() != f.wram16(0x5B))
-            diff += " Kamera " + std::to_string(actors.camera_x()) + "," + std::to_string(actors.camera_y()) +
-                    " statt " + std::to_string(f.wram16(0x59)) + "," + std::to_string(f.wram16(0x5B));
-        if (!d_oam.empty()) diff += " OAM" + d_oam;
-        if (!d_vram.empty()) diff += " Sprite-VRAM" + d_vram;
-        if (!d_cg.empty()) diff += " CGRAM" + d_cg;
-        diff += d_bg;
+        const std::string diff = frame_diff(stage, f, s);
         if (diff.empty()) {
             ++s.equal;
         } else if (s.first_bad < 0) {

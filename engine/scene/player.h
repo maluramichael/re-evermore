@@ -66,7 +66,9 @@ public:
 class FieldActors final : private AnimMotion {
 public:
     explicit FieldActors(std::span<const std::uint8_t> rom);
-    // Steuerer für Skripte und Hundefolge (nicht im Besitz; nullptr: diese Zweige zählen unsupported()).
+    // Steuerer für Skripte und Hundefolge (nullptr: diese Zweige zählen unsupported()). FieldActors besitzt ihn nicht:
+    // er muss so lange leben wie FieldActors und jede Kopie davon (Szenen-Schnappschüsse kopieren den Zeiger mit),
+    // oder vorher mit set_steering(nullptr) abgemeldet werden.
     void set_steering(ActorSteering* steering) { steering_ = steering; }
     ActorBlock* find(std::uint16_t address);
     // Skripte der Figur wie das Original sie startet: gehen $90824B, rennen ohne Ladeprüfung $908279, stehen
@@ -166,6 +168,7 @@ private:
     std::vector<FieldEvent> events_;
     int unsupported_ = 0;
     ActorSteering* steering_ = nullptr;
+    std::vector<std::uint16_t> pending_moved_;  // Steuerblöcke des laufenden Takts für ActorSteering::moved
 };
 
 }  // namespace evermore

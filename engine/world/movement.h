@@ -18,6 +18,16 @@
 
 namespace evermore {
 
+// Bits des Kollisionsworts einer Zelle (Wort 2 des Stempelsatzes, docs/movement.md).
+constexpr std::uint16_t kAttrNibble = 0x000F;     // Sperrform (0 frei, F zu)
+constexpr std::uint16_t kAttrLevel = 0x0030;      // Ebene
+constexpr std::uint16_t kAttrLevelFree = 0x0040;  // Ebene frei: die Figur übernimmt die des Ziels
+constexpr std::uint16_t kAttrCrossOn = 0x0100;    // mit Bits 8-11 = 3, 5, 7: Sperre je nach Figur
+constexpr std::uint16_t kAttrCross = 0x0F00;
+constexpr std::uint16_t kAttrRamp = 0x2000;    // Treppe oder Strömung, je nach Nibble
+constexpr std::uint16_t kAttrStep = 0x4000;    // Trittauslöser
+constexpr std::uint16_t kAttrButton = 0x8000;  // Knopfauslöser (B davor)
+
 // Kleine Tabellen des Bewegungscodes aus der ROM (Extraktion: wirft bei zu kurzer ROM).
 struct MovementTables {
     static constexpr int kShapeRows = 22;

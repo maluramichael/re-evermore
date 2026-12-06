@@ -1,5 +1,7 @@
 #include "world/movement.h"
 
+#include <stdexcept>
+
 namespace evermore {
 namespace {
 
@@ -11,12 +13,7 @@ constexpr std::uint32_t kShapeBank = 0x900000;
 constexpr std::uint32_t kRampNibble = 0x909E78;
 constexpr std::uint32_t kFrontDx = 0x8FAC14, kFrontDy = 0x8FAC24;
 constexpr std::uint32_t kFourWay = 0x90815B;
-
-// Kollisionswort einer Zelle (Wort 2 des Stempelsatzes).
-constexpr std::uint16_t kAttrNibble = 0x000F, kAttrLevel = 0x0030, kAttrLevelFree = 0x0040;
-constexpr std::uint16_t kAttrCrossBits = 0x0100;  // Bits 8-11 sperren je nach Figur
-constexpr std::uint16_t kAttrRamp = 0x2000;       // Treppe oder Strömung, je nach Nibble
-constexpr std::uint16_t kSolid = 0x000F;
+constexpr std::uint16_t kSolidNibble = 0x000F;
 
 // Figurenblock +$10, +$12, +$16.
 constexpr std::uint16_t kStateNoCollision = 0x0800, kStateBoundsOnly = 0x0400, kStateNoActors = 0x0080;
@@ -29,17 +26,6 @@ constexpr int kRowBase = 6, kRowsPerCell = 16;
 constexpr int kRampStep = 2;
 constexpr int kViewWidth = 0x100, kViewHeight = 0xE0;
 
-std::uint16_t u16(int v) {
-    return static_cast<std::uint16_t>(v);
-}
-// N-Flag von CMP (16 Bit): Bit 15 der Differenz.
-bool negative(int a, int b) {
-    return (u16(a - b) & 0x8000) != 0;
-}
-std::int16_t s16(std::uint16_t v) {
-    return static_cast<std::int16_t>(v);
-}
-
 std::uint32_t file_of(std::uint32_t snes) {
     return static_cast<std::uint32_t>(hirom_to_file(snes));
 }
@@ -47,19 +33,20 @@ std::uint32_t file_of(std::uint32_t snes) {
 // $909DED-Varianten der Ebene: $8FA8C5 (ohne Prüfung) und der Zweig mit Bit 13 oder 6.
 void take_level(std::uint16_t attr, std::uint16_t& level) {
     if (attr & kAttrLevelFree) {
-        level = u16(level & ~kAttrLevelFree);  // $8FA8DE
+        level = wrap16(level & ~kAttrLevelFree);  // $8FA8DE
     } else {
-        level = u16((attr & kAttrLevel) | kAttrLevelFree);  // $8FA8D5
+        level = wrap16((attr & kAttrLevel) | kAttrLevelFree);  // $8FA8D5
     }
 }
 void set_level(std::uint16_t attr, std::uint16_t& level) {  // $8FA8C5
     if (attr & (kAttrRamp | kAttrLevelFree)) return take_level(attr, level);
-    level = u16(attr & kAttrLevel);
+    level = wrap16(attr & kAttrLevel);
 }
 
 // $90954A: nur die Kartengrenzen.
 bool in_bounds(int x, int y, const MoveBounds& b) {
-    return !negative(y, b.y_min) && negative(y, b.y_max) && !negative(x, b.x_min) && negative(x, b.x_max);
+    return !cmp_negative(y, b.y_min) && cmp_negative(y, b.y_max) && !cmp_negative(x, b.x_min) &&
+           cmp_negative(x, b.x_max);
 }
 
 // $8FAEF9: darf die Figur nach (x, y)? level ist danach die Ebene am Ziel.
@@ -96,11 +83,11 @@ struct Try {
     }
     bool slid(int x, int y) {  // $8FAE8F
         if (!at(x, y)) return false;
-        m.flags = u16(m.flags | kFlagSlid);
+        m.flags = wrap16(m.flags | kFlagSlid);
         return true;
     }
     bool blocked() {  // $8FAEBF
-        m.flags = u16(m.flags | kFlagBlocked);
+        m.flags = wrap16(m.flags | kFlagBlocked);
         return false;
     }
 };
@@ -139,6 +126,8 @@ MovementTables read_movement_tables(Bytes rom) {
         t.facing_of_pad[i] = read_u8(rom, file_of(kFacingOfPad) + i);
         t.facing_of_pad_alt[i] = read_u8(rom, file_of(kFacingOfPadAlt) + i);
         t.ramp_nibble[i] = read_u16(rom, file_of(kRampNibble) + 2 * i);
+        // Der Wert dient als Index der Formtabellen (16 Einträge); in der Europa-ROM sind alle 0.
+        if (t.ramp_nibble[i] > kSolidNibble) throw std::runtime_error("Sperrform der Treppen $90:9E78 über 15");
         const std::uint32_t from = kShapeBank | read_u16(rom, file_of(kShapeFromPointers) + 2 * i);
         const std::uint32_t to = kShapeBank | read_u16(rom, file_of(kShapeToPointers) + 2 * i);
         for (std::size_t r = 0; r < MovementTables::kShapeRows; ++r) {
@@ -178,13 +167,13 @@ std::uint16_t CollisionGrid::attribute_at(int x, int y) const {
 void place(Mover& m, int x, int y, std::uint16_t level, const CollisionGrid& grid) {
     // $8FC279: außerhalb des Rasters (Spalte >= Breite oder Zeile >= Höhe) bleiben +$3A und +$3C stehen.
     m.level = level;
-    m.x = u16(x);
-    m.y = u16(y);
+    m.x = wrap16(x);
+    m.y = wrap16(y);
     const int col = (m.x >> 4) & 0xFF;
     const int row_hi = (m.y << 4) & 0xFF00;
-    m.cell_pos = u16(row_hi | col);
+    m.cell_pos = wrap16(row_hi | col);
     if (col >= grid.width || (row_hi >> 8) >= grid.height) return;
-    m.cell = u16(((row_hi >> 8) * grid.width + col) * 2);
+    m.cell = wrap16(((row_hi >> 8) * grid.width + col) * 2);
     m.cell_attr = grid.attribute(m.cell / 2);
 }
 
@@ -195,38 +184,38 @@ bool level_allows(std::uint16_t attr, std::uint16_t& level) {
     }
     const std::uint16_t diff = attr ^ level;
     if (diff & kAttrLevelFree) {  // die Figur steht auf einer Zelle mit Bit 6: Ebene des Ziels übernehmen
-        level = u16(attr & kAttrLevel);
+        level = wrap16(attr & kAttrLevel);
         return true;
     }
     return (diff & kAttrLevel) == 0;
 }
 
 std::uint16_t cell_block(std::uint16_t attr, std::uint16_t level, MoverKind kind, const MovementTables& t) {
-    if (attr & kAttrCrossBits) {
+    if (attr & kAttrCrossOn) {
         const int cross = (attr >> 8) & 0xF;
-        if (cross == 3 && kind == MoverKind::Monster) return kSolid;
-        if (cross == 5 && kind == MoverKind::Dog) return kSolid;
-        if (cross == 7 && kind != MoverKind::Monster) return kSolid;
+        if (cross == 3 && kind == MoverKind::Monster) return kSolidNibble;
+        if (cross == 5 && kind == MoverKind::Dog) return kSolidNibble;
+        if (cross == 7 && kind != MoverKind::Monster) return kSolidNibble;
     }
     const auto same_level = [&]() -> std::uint16_t {
         if (attr & kAttrRamp) return t.ramp_nibble[attr & kAttrNibble];
-        return u16(attr & kAttrNibble);
+        return wrap16(attr & kAttrNibble);
     };
-    if (attr & kAttrLevelFree) return ((attr ^ level) & kAttrLevel) ? 0 : u16(attr & kAttrNibble);
-    const std::uint16_t d = u16(attr - level) & kAttrLevel;
+    if (attr & kAttrLevelFree) return ((attr ^ level) & kAttrLevel) ? 0 : wrap16(attr & kAttrNibble);
+    const std::uint16_t d = wrap16(attr - level) & kAttrLevel;
     if (d == 0) return same_level();
-    if (d == 0x10) return (attr & kAttrRamp) ? t.ramp_nibble[attr & kAttrNibble] : kSolid;
-    if (d == 0x20) return kSolid;
-    return (level & kAttrLevelFree) ? same_level() : kSolid;
+    if (d == 0x10) return (attr & kAttrRamp) ? t.ramp_nibble[attr & kAttrNibble] : kSolidNibble;
+    if (d == 0x20) return kSolidNibble;
+    return (level & kAttrLevelFree) ? same_level() : kSolidNibble;
 }
 
 bool shape_free(int x, int y, std::uint16_t level, MoverKind kind, const MoveContext& ctx) {
     const MoveBounds& b = ctx.bounds;
-    if (negative(y, b.y_min) || !negative(y, b.y_max)) return false;
-    if (negative(x, b.x_min) || !negative(x, b.x_max)) return false;
+    if (cmp_negative(y, b.y_min) || !cmp_negative(y, b.y_max)) return false;
+    if (cmp_negative(x, b.x_min) || !cmp_negative(x, b.x_max)) return false;
     const CollisionGrid& g = ctx.grid;
-    const int row2 = ((u16(y - kFootY) >> 3) & 0xFE);     // Zeile * 2 (Byte), 8 Bit
-    const int col2 = ((u16(x) >> 3) - 1) & 0xFE;          // Spalte * 2 (Byte)
+    const int row2 = ((wrap16(y - kFootY) >> 3) & 0xFE);  // Zeile * 2 (Byte), 8 Bit
+    const int col2 = ((wrap16(x) >> 3) - 1) & 0xFE;       // Spalte * 2 (Byte)
     int at = col2 + (g.width & 0xFF) * row2;              // $56: Byteversatz im Raster
     int row = ((y - kFootY) & 0xF) + kRowBase;            // $68
     const int col = ((x - kFootX) & 0xF) + kRowsPerCell;  // $66
@@ -302,6 +291,52 @@ bool move(Mover& m, int distance, int facing, const MoveContext& ctx) {
     return step_or_slide(t, dx, dy, distance);
 }
 
+namespace {
+
+// $909FCE für eine Achse: Abstand zum Rand mindestens near, höchstens Bildgröße - far. Die zweite Summe läuft im
+// Original über den Übertrag der ersten (nur bei Lage < near gesetzt).
+void follow_axis(std::uint16_t& cam, std::uint16_t pos, int near, int far, int view) {
+    const std::uint16_t v = wrap16(pos - near);
+    if (cmp_negative(v, cam)) {
+        cam = v;
+        return;
+    }
+    const int r0 = v + near;
+    const int r1 = (r0 & 0xFFFF) + far + (r0 >> 16);
+    const std::uint16_t w = wrap16((r1 & 0xFFFF) + (0x10000 - view) + (r1 >> 16));
+    if (!cmp_negative(w, cam)) cam = w;
+}
+
+// $909EE6: Kartenfenster lo bis hi - Bildgröße.
+void clamp_axis(std::uint16_t& cam, int lo, int hi, int view) {
+    if (cmp_negative(cam, lo)) {
+        cam = wrap16(lo);
+    } else if (!cmp_negative(cam + view, hi)) {
+        cam = wrap16(hi - view);
+    }
+}
+
+// $909F46: höchstens speed Pixel weg vom Ziel des Vorbilds.
+void limit_axis(std::uint16_t& cam, std::uint16_t old, int speed) {
+    const std::uint16_t d = wrap16(cam - old);
+    if (d == 0) return;
+    if (d & 0x8000) {
+        if (!cmp_negative(wrap16(~d), speed)) cam = wrap16(old - speed);
+    } else if (!cmp_negative(d - 1, speed)) {
+        cam = wrap16(old + speed);
+    }
+}
+
+// $909F90: Kamera der Karte mit Wackeln, zwischen 0 und max.
+std::uint16_t view_axis(std::uint16_t cam, int shake, int max) {
+    std::uint16_t v = wrap16(cam + shake);
+    if (v & 0x8000) v = 0;
+    if (!cmp_negative(v, max)) v = wrap16(max);
+    return v;
+}
+
+}  // namespace
+
 std::array<std::uint16_t, 2> CameraFollow::step(const CameraRules& r,
                                                 std::span<const std::array<std::uint16_t, 2>> targets) {
     const std::uint16_t old_x = x, old_y = y;
@@ -309,61 +344,26 @@ std::array<std::uint16_t, 2> CameraFollow::step(const CameraRules& r,
         x = r.forced_x;
         y = r.forced_y;
     } else {
-        // $909FCE je Figur: Abstand zum Rand mindestens left/top, höchstens Bildbreite - right/bottom. Die zweite
-        // Summe läuft im Original über den Übertrag der ersten (nur bei Lage < left gesetzt).
-        auto follow = [](std::uint16_t& cam, std::uint16_t pos, int near, int far, int view) {
-            const std::uint16_t v = u16(pos - near);
-            if (negative(v, cam)) {
-                cam = v;
-                return;
-            }
-            const int r0 = v + near;
-            const int r1 = (r0 & 0xFFFF) + far + (r0 >> 16);
-            const std::uint16_t w = u16((r1 & 0xFFFF) + (0x10000 - view) + (r1 >> 16));
-            if (!negative(w, cam)) cam = w;
-        };
         for (const auto& p : targets) {
-            follow(x, p[0], r.left, r.right, kViewWidth);
-            follow(y, p[1], r.top, r.bottom, kViewHeight);
+            follow_axis(x, p[0], r.left, r.right, kViewWidth);
+            follow_axis(y, p[1], r.top, r.bottom, kViewHeight);
         }
         if (r.lock_flags & 0x4000) {
-            const std::uint16_t v = u16(r.lock_y - 0x60);
-            if (negative(v, y)) y = v;
+            const std::uint16_t v = wrap16(r.lock_y - 0x60);
+            if (cmp_negative(v, y)) y = v;
         }
-        auto clamp = [](std::uint16_t& cam, int lo, int hi, int view) {
-            if (negative(cam, lo)) {
-                cam = u16(lo);
-            } else if (!negative(cam + view, hi)) {
-                cam = u16(hi - view);
-            }
-        };
-        clamp(x, r.min_x, r.max_x, kViewWidth);
-        clamp(y, r.min_y, r.max_y, kViewHeight);
+        clamp_axis(x, r.min_x, r.max_x, kViewWidth);
+        clamp_axis(y, r.min_y, r.max_y, kViewHeight);
     }
     int speed = r.speed >> 4;
-    frac = u16(frac + (r.speed & 0xF));
+    frac = wrap16(frac + (r.speed & 0xF));
     if (frac & 0xFFF0) {
         ++speed;
         frac &= 0xF;
     }
-    auto limit = [speed](std::uint16_t& cam, std::uint16_t old) {
-        const std::uint16_t d = u16(cam - old);
-        if (d == 0) return;
-        if (d & 0x8000) {
-            if (!negative(u16(~d), speed)) cam = u16(old - speed);
-        } else if (!negative(d - 1, speed)) {
-            cam = u16(old + speed);
-        }
-    };
-    limit(x, old_x);
-    limit(y, old_y);
-    auto view = [](std::uint16_t cam, int shake, int max) {
-        std::uint16_t v = u16(cam + shake);
-        if (v & 0x8000) v = 0;
-        if (!negative(v, max)) v = u16(max);
-        return v;
-    };
-    return {view(x, r.shake_x, r.view_max_x), view(y, r.shake_y, r.view_max_y)};
+    limit_axis(x, old_x, speed);
+    limit_axis(y, old_y, speed);
+    return {view_axis(x, r.shake_x, r.view_max_x), view_axis(y, r.shake_y, r.view_max_y)};
 }
 
 }  // namespace evermore

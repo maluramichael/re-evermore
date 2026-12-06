@@ -57,27 +57,27 @@ Actor actor_from_bytes(std::span<const std::uint8_t> mem, std::size_t at, std::u
     require_bytes(mem, at, f::kSize);
     const auto b = mem.subspan(at, f::kSize);
     Actor a;
-    a.x = f::get16(b, f::kX);
-    a.y = f::get16(b, f::kY);
-    a.height = static_cast<std::int16_t>(f::get16(b, f::kHeight));
-    const std::uint16_t level_bits = f::get16(b, f::kLevel) & kLevelBits;
+    a.x = peek_u16(b, f::kX);
+    a.y = peek_u16(b, f::kY);
+    a.height = static_cast<std::int16_t>(peek_u16(b, f::kHeight));
+    const std::uint16_t level_bits = peek_u16(b, f::kLevel) & kLevelBits;
     a.level = static_cast<std::uint8_t>(level_bits >> 4);
-    a.feet = f::get24(b, f::kFeet);
-    a.body = f::get24(b, f::kBody);
-    const std::uint16_t flags = f::get16(b, f::kFlags);
+    a.feet = peek_u24(b, f::kFeet);
+    a.body = peek_u24(b, f::kBody);
+    const std::uint16_t flags = peek_u16(b, f::kFlags);
     a.hide_feet = (flags & kHideFeet) != 0;
     a.hide_body = (flags & kHideBody) != 0;
-    appearance(a, f::get16(b, f::kState), f::get16(b, f::kVisibility), level_bits, prio_flag);
-    attributes(a, f::get16(b, f::kAttributes));
-    a.draw_kind = f::get16(b, f::kDrawKind);
+    appearance(a, peek_u16(b, f::kState), peek_u16(b, f::kVisibility), level_bits, prio_flag);
+    attributes(a, peek_u16(b, f::kAttributes));
+    a.draw_kind = peek_u16(b, f::kDrawKind);
     return a;
 }
 
 std::vector<Actor> actors_from_wram(std::span<const std::uint8_t> wram) {
     require_bytes(wram, 0, kWramSize);
-    const std::uint16_t prio_flag = f::get16(wram, kWramPrioFlag);
+    const std::uint16_t prio_flag = peek_u16(wram, kWramPrioFlag);
     std::vector<Actor> out;
-    for (std::size_t e = f::get16(wram, kWramActorHead); e != 0; e = f::get16(wram, e + f::kNext)) {
+    for (std::size_t e = peek_u16(wram, kWramActorHead); e != 0; e = peek_u16(wram, e + f::kNext)) {
         if (out.size() == kMaxActors) throw std::runtime_error("Figurenkette $7E3DDF länger als 256 Figuren");
         out.push_back(actor_from_bytes(wram, e, prio_flag));
     }
@@ -87,12 +87,12 @@ std::vector<Actor> actors_from_wram(std::span<const std::uint8_t> wram) {
 ActorView actor_view_from_wram(std::span<const std::uint8_t> wram) {
     require_bytes(wram, 0, kWramSize);
     ActorView v;
-    v.cam_x = f::get16(wram, kWramCamX);
-    v.cam_y = f::get16(wram, kWramCamY);
-    v.scroll_mode = f::get16(wram, kWramScrollMode);
-    v.bg1_x = f::get16(wram, kWramBg1X);
-    v.bg1_y = f::get16(wram, kWramBg1Y);
-    v.high_threshold = f::get16(wram, kWramHighThreshold);
+    v.cam_x = peek_u16(wram, kWramCamX);
+    v.cam_y = peek_u16(wram, kWramCamY);
+    v.scroll_mode = peek_u16(wram, kWramScrollMode);
+    v.bg1_x = peek_u16(wram, kWramBg1X);
+    v.bg1_y = peek_u16(wram, kWramBg1Y);
+    v.high_threshold = peek_u16(wram, kWramHighThreshold);
     return v;
 }
 

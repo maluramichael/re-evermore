@@ -1,5 +1,6 @@
 #include "scene/player.h"
 
+#include <algorithm>
 #include <stdexcept>
 
 #include "core/bytes.h"
@@ -50,24 +51,17 @@ constexpr std::uint16_t kFlags14Run = 0x0800;  // $8FCCD2: gelenkte Figur rennt
 constexpr std::uint16_t kSpeedNoCharge = 0x0018, kSpeedPartner = 0x0010, kSpeedRunning = 0x0008;
 constexpr std::uint16_t kSpeedDash = 0xC000;
 constexpr std::uint16_t kChargeFull = 0x0400;
-constexpr std::uint16_t kAttrRamp = 0x2000, kAttrStep = 0x4000, kAttrButton = 0x8000;
-constexpr std::uint16_t kAttrCross = 0x0F00, kAttrStrikeable = 0x0900;
-constexpr std::uint16_t kTalkable = 0x0040;  // +$68
-constexpr int kStepMax = 5;                  // $8FCBD3
+constexpr std::uint16_t kStrikeable = 0x0900;  // Bits 8-11 = 9: B schlägt nach dem Auslöser zu
+constexpr std::uint16_t kTalkable = 0x0040;    // +$68
+constexpr int kStepMax = 5;                    // $8FCBD3
 constexpr int kTalkReach = 0x21, kTriggerReach = 16;
 constexpr int kHeightReach = 0x230;
 constexpr std::uint16_t kRunAllowed = 0x0002;
 constexpr std::uint16_t kRingBoy = 0x4000, kRingDog = 0x0040, kDogBusy = 0x1021;
 constexpr std::uint16_t kIdleBase = 0x04B0, kIdleMask = 0x07FF;
 
-bool neg(int a, int b) {
-    return (static_cast<std::uint16_t>(a - b) & 0x8000) != 0;
-}
-std::uint16_t u16(int v) {
-    return static_cast<std::uint16_t>(v);
-}
 int abs16(std::uint16_t v) {  // BPL; DEC; EOR #$FFFF
-    return (v & 0x8000) ? u16(-static_cast<int>(v)) : v;
+    return (v & 0x8000) ? wrap16(-static_cast<int>(v)) : v;
 }
 std::uint16_t w(std::span<const std::uint8_t> wram, std::size_t at) {
     return read_u16(wram, at);
@@ -186,10 +180,10 @@ std::uint16_t FieldActors::rng(bool carry_in, bool& carry_out) {
         std::uint32_t a = rng_[src];
         const bool out = (a & 0x8000) != 0;
         a = ((a << 1) | (carry ? 1u : 0u)) & 0xFFFF;
-        if (out) rng_[inc] = u16(rng_[inc] + 1);
+        if (out) rng_[inc] = wrap16(rng_[inc] + 1);
         a += rng_[add] + (out ? 1u : 0u);
         carry = a > 0xFFFF;
-        rng_[src] = u16(static_cast<int>(a));
+        rng_[src] = wrap16(static_cast<int>(a));
         return rng_[src];
     };
     step(3, 2, 1);
@@ -215,11 +209,17 @@ void FieldActors::tick(std::uint16_t held, const CollisionGrid& grid) {
         if (flags & (kFlagsSpecial8 | kFlagsSpecial40)) ++unsupported_;  // $8FC185, $8FC150
         if (state & (kStateWake | kStateFrozen)) {
             if (state & kStateFrozen) continue;
-            b.set(ActorWord::State, u16((state | kStateFrozen) & ~kStateWake));
+            b.set(ActorWord::State, wrap16((state | kStateFrozen) & ~kStateWake));
         }
         control(e);
+        pending_moved_.clear();
         const AnimTick t = anim_tick(rom_, b, e.address, this);
         if (!t.complete || !t.outside.empty()) ++unsupported_;
+        // Fortschritt der Steuerblöcke ($8FA784) erst, wenn der Takt ganz übernommen ist: ein verworfener Takt darf
+        // nicht auf Steuerblöcke anderer wirken. Im Original läuft er gleich nach dem Schritt mitten im Takt.
+        if (t.complete)
+            for (const std::uint16_t control : pending_moved_) steering_->moved(*this, e.address, b, control);
+        pending_moved_.clear();
     }
     if (const ActorBlock* p = find(controlled_)) {  // $8FB01E
         if (!(p->get(ActorWord::State) & kStateStand)) {
@@ -237,16 +237,16 @@ void FieldActors::tick(std::uint16_t held, const CollisionGrid& grid) {
 // $8FAF96-$8FAFCD: Zellwort unter der Figur, Höhe ($1E mit Steigen $20), Zeitzähler $36/$38.
 void FieldActors::prelude(ActorBlock& b) {
     b.set(ActorWord::CellAttr, grid_->attribute(b.get(ActorWord::Cell) / 2));
-    const std::uint16_t h = u16(b.get(ActorWord::Height2) - 1 + b.get(ActorWord::Height));
+    const std::uint16_t h = wrap16(b.get(ActorWord::Height2) - 1 + b.get(ActorWord::Height));
     if (h == 0 || (h & 0x8000)) {
         b.set(ActorWord::Height2, 0);
         b.set(ActorWord::Height, 0);
     } else {
         b.set(ActorWord::Height, h);
-        b.set(ActorWord::Height2, u16(b.get(ActorWord::Height2) - 1));
+        b.set(ActorWord::Height2, wrap16(b.get(ActorWord::Height2) - 1));
     }
     if (b.get(ActorWord::Timer) != 0) {
-        const std::uint16_t t = u16(b.get(ActorWord::Timer2) - 1);
+        const std::uint16_t t = wrap16(b.get(ActorWord::Timer2) - 1);
         b.set(ActorWord::Timer2, t);
         if (t & 0x8000) {
             b.set(ActorWord::Timer, 0);
@@ -259,23 +259,24 @@ void FieldActors::prelude(ActorBlock& b) {
 void FieldActors::control(Entity& e) {
     ActorBlock& b = e.block;
     old_state_ = b.get(ActorWord::State);
-    b.set(ActorWord::State, u16(old_state_ & ~kStateHeld));
+    b.set(ActorWord::State, wrap16(old_state_ & ~kStateHeld));
     old_flags_ = b.get(ActorWord::Flags);
-    const std::uint16_t flags = u16(old_flags_ & kFlagsClear);
+    const std::uint16_t flags = wrap16(old_flags_ & kFlagsClear);
     b.set(ActorWord::Flags, flags);
     b.set(ActorWord::MaxStep, (flags & kFlagsNoStep) ? 0 : kStepMax);
     if (b.get(ActorWord::Hp) == 0) {
         b.set(ActorWord::Charge, 0);
     } else if (!(b.get(ActorWord::Speed) & kSpeedNoCharge)) {
         const std::uint16_t charge = b.get(ActorWord::Charge);
-        if (neg(charge, kChargeFull)) {
-            const std::uint16_t c = u16(charge + record(b.get(ActorWord::Stats), kRecCharge));
-            b.set(ActorWord::Charge, neg(c, kChargeFull) ? c : kChargeFull);  // $0B47 (Ton) beim Vollwerden fehlt
+        if (cmp_negative(charge, kChargeFull)) {
+            const std::uint16_t c = wrap16(charge + record(b.get(ActorWord::Stats), kRecCharge));
+            b.set(ActorWord::Charge,
+                  cmp_negative(c, kChargeFull) ? c : kChargeFull);  // $0B47 (Ton) beim Vollwerden fehlt
         }
     }
     if (e.address >= kBoy && e.address != controlled_) charge_partner(e.address);
     if (old_state_ & kStateNoControl) return;
-    b.set(ActorWord::Flags14, u16(b.get(ActorWord::Flags14) & kFlags14Clear));
+    b.set(ActorWord::Flags14, wrap16(b.get(ActorWord::Flags14) & kFlags14Clear));
     if (const std::uint16_t partner = b.get(ActorWord::Partner)) {
         const ActorBlock* p = find(partner);
         if (!p || !(p->get(ActorWord::Speed) & kSpeedPartner)) b.set(ActorWord::Partner, 0);
@@ -310,12 +311,12 @@ void FieldActors::charge_partner(std::uint16_t address) {
         if (e.address == (address == kDog ? kDog : kBoy)) p = &e.block;
     if (!p) return;
     const std::uint16_t charge = p->get(ActorWord::Charge);
-    if (neg(charge, kChargeFull)) return;
+    if (cmp_negative(charge, kChargeFull)) return;
     const std::uint16_t level = address == kDog ? dog_level_ : boy_level_;
     const std::uint16_t limit = rom_.word(kPartnerChargeTable + level);
-    if (!neg(charge, limit)) return;
-    const std::uint16_t c = u16(charge + (address == kDog ? dog_charge_rate_ : charge_rate_) - 3);
-    p->set(ActorWord::Charge, neg(c, limit) ? c : limit);
+    if (!cmp_negative(charge, limit)) return;
+    const std::uint16_t c = wrap16(charge + (address == kDog ? dog_charge_rate_ : charge_rate_) - 3);
+    p->set(ActorWord::Charge, cmp_negative(c, limit) ? c : limit);
 }
 
 // $8FCD1D: Spielerfigur nach den Tasten.
@@ -323,11 +324,12 @@ void FieldActors::player_input(ActorBlock& b) {
     bool carry = false;
     saved_idle_ = idle_timer_;
     const std::uint16_t r = rng(true, carry);  // Übertrag aus CPY $0F44 (gleich)
-    idle_timer_ = u16((r & kIdleMask) + kIdleBase + (carry ? 1 : 0));
+    idle_timer_ = wrap16((r & kIdleMask) + kIdleBase + (carry ? 1 : 0));
     carry = false;
     const std::uint16_t held = pad_.held();
-    if ((old_flags_ & kFlagsCharging) && (attack_button_ & held) && !neg(b.get(ActorWord::Charge), kChargeFull)) {
-        std::uint16_t c = u16(b.get(ActorWord::Charge) + charge_rate_ - 3);
+    if ((old_flags_ & kFlagsCharging) && (attack_button_ & held) &&
+        !cmp_negative(b.get(ActorWord::Charge), kChargeFull)) {
+        std::uint16_t c = wrap16(b.get(ActorWord::Charge) + charge_rate_ - 3);
         carry = c >= charge_max_;
         if (carry) c = charge_max_;
         b.set(ActorWord::Charge, c);
@@ -359,7 +361,7 @@ void FieldActors::player_input(ActorBlock& b) {
                 ++unsupported_;  // geladener Angriff $8FCE31
                 return;
             }
-            b.set(ActorWord::Flags, u16(b.get(ActorWord::Flags) & ~kFlagsCharging));
+            b.set(ActorWord::Flags, wrap16(b.get(ActorWord::Flags) & ~kFlagsCharging));
         }
     }
     directions(b);
@@ -393,7 +395,7 @@ FieldActors::BPress FieldActors::press_b(ActorBlock& b) {
     const std::uint16_t attr = grid_->attribute(cell / 2);
     if (attr & kAttrButton) {
         button_trigger(b);
-        if (((attr ^ kAttrStrikeable) & kAttrCross) != 0) return BPress::Continue;
+        if (((attr ^ kStrikeable) & kAttrCross) != 0) return BPress::Continue;
     }
     if (attack_lock_ != 0) return BPress::Direction;
     ++unsupported_;  // Angriff ($9082D8) ohne Nachbau
@@ -403,11 +405,11 @@ FieldActors::BPress FieldActors::press_b(ActorBlock& b) {
 // $8FCE1E: ohne Richtung stehen; nach einer zufälligen Wartezeit die Ruheanimation.
 void FieldActors::idle(ActorBlock& b) {
     if (idle_a_ == 0) return stand(b);
-    idle_timer_ = u16(saved_idle_ - 1);
+    idle_timer_ = wrap16(saved_idle_ - 1);
     if (idle_timer_ == 0) {
         // Übertrag in den Zufall: Annahme, nicht verifiziert (im Original hängt er vom Weg durch $8FCD1D ab).
         bool carry = false;
-        idle_pick_ = u16((rng(false, carry) | 0xFFF0) + 1);
+        idle_pick_ = wrap16((rng(false, carry) | 0xFFF0) + 1);
     } else if (!(idle_timer_ & 0x8000)) {
         return stand(b);
     }
@@ -422,7 +424,7 @@ bool FieldActors::talk_search(const ActorBlock& b) {
     for (const Entity& e : chain_) {
         const ActorBlock& o = e.block;
         if (!(o.get(ActorWord::Talk) & kTalkable)) continue;
-        if (u16(o.get(ActorWord::Y) - py) >= kTalkReach || u16(o.get(ActorWord::X) - px) >= kTalkReach) continue;
+        if (wrap16(o.get(ActorWord::Y) - py) >= kTalkReach || wrap16(o.get(ActorWord::X) - px) >= kTalkReach) continue;
         if (o.get(ActorWord::Level) != level) continue;
         events_.push_back({FieldEvent::Kind::Talk, e.address, current_});
         return false;
@@ -482,7 +484,7 @@ void FieldActors::walk(ActorBlock& b) {  // $90824B
 void FieldActors::run(ActorBlock& b) {  // $9082A8, weiter $908279
     if (!(run_flags_ & kRunAllowed)) return walk(b);
     const std::uint16_t charge = b.get(ActorWord::Charge);
-    std::uint16_t c = (b.get(ActorWord::Speed) & kSpeedRunning) ? u16(charge - 4) : u16((charge >> 1) - 1);
+    std::uint16_t c = (b.get(ActorWord::Speed) & kSpeedRunning) ? wrap16(charge - 4) : wrap16((charge >> 1) - 1);
     if (c & 0x8000) {
         pad_.take(run_button_);
         c = 0;
@@ -503,9 +505,9 @@ void FieldActors::start_action(ActorBlock& b, std::uint16_t entry) {
     const std::uint16_t flags = rom_.word(kActionTable | static_cast<std::uint16_t>(at + 2));
     const std::uint16_t facing = b.get(ActorWord::Facing);
     if (flags & 0x8000) {
-        at = u16(static_cast<int>(at) + 2 * facing);
+        at = wrap16(static_cast<int>(at) + 2 * facing);
     } else if (flags & 0x4000) {
-        at = u16(static_cast<int>(at) + tables_.four_way[(facing >> 1) & 7]);
+        at = wrap16(static_cast<int>(at) + tables_.four_way[(facing >> 1) & 7]);
     }
     const std::uint16_t ptr = rom_.word(kActionTable | at);
     const std::uint8_t bank = rom_.byte(kActionTable | static_cast<std::uint16_t>(at + 2));
@@ -556,7 +558,7 @@ void FieldActors::do_move(ActorBlock& b, int distance, int facing) {
         const std::uint16_t control = b.get(slot);
         if (control & 0x8000) continue;
         if (steering_) {
-            steering_->moved(*this, current_, b, control);
+            pending_moved_.push_back(control);  // erst nach einem ganzen Takt (tick)
         } else {
             ++unsupported_;
         }
@@ -571,14 +573,14 @@ bool FieldActors::actor_free(const ActorBlock& self, int x, int y, std::uint16_t
     const auto hits = [&](const ActorBlock& o) {
         const std::uint16_t r2 = record(o.get(ActorWord::Stats), kRecRadius);
         if (r2 == 0) return false;
-        const int reach = u16(r2 + radius);
-        if (abs16(u16(o.get(ActorWord::Y) - y)) * 2 >= reach) return false;
-        if (abs16(u16(o.get(ActorWord::X) - x)) >= reach) return false;
-        if (abs16(u16(o.get(ActorWord::Height) - self.get(ActorWord::Height))) >= kHeightReach) return false;
+        const int reach = wrap16(r2 + radius);
+        if (abs16(wrap16(o.get(ActorWord::Y) - y)) * 2 >= reach) return false;
+        if (abs16(wrap16(o.get(ActorWord::X) - x)) >= reach) return false;
+        if (abs16(wrap16(o.get(ActorWord::Height) - self.get(ActorWord::Height))) >= kHeightReach) return false;
         const std::uint16_t lv = o.get(ActorWord::Level);
         if (!(lv & 0x40) && (lv ^ level) != 0 && !((lv ^ level) & 0x40)) return false;
-        if (abs16(u16(o.get(ActorWord::Y) - self.get(ActorWord::Y))) * 2 < reach &&
-            abs16(u16(o.get(ActorWord::X) - self.get(ActorWord::X))) < reach)
+        if (abs16(wrap16(o.get(ActorWord::Y) - self.get(ActorWord::Y))) * 2 < reach &&
+            abs16(wrap16(o.get(ActorWord::X) - self.get(ActorWord::X))) < reach)
             return false;
         return true;
     };
@@ -635,10 +637,10 @@ HudFigure FieldActors::hud_figure() const {
     h.visible = true;
     h.metasprite =
         boy->get(ActorWord::HudSprite) | static_cast<std::uint32_t>(boy->get(ActorWord::HudSpriteBank) & 0xFF) << 16;
-    h.x = u16((read_u16(stats_ram_, slot) - 2) * 8);
-    const std::uint16_t row = u16(read_u16(stats_ram_, slot + 2) * 8);
+    h.x = wrap16((read_u16(stats_ram_, slot) - 2) * 8);
+    const std::uint16_t row = wrap16(read_u16(stats_ram_, slot + 2) * 8);
     // SEP #$21: 8 Bit abziehen mit gesetztem Übertrag, das obere Byte bleibt.
-    h.y = u16((row & 0xFF00) | ((row - bg3_scroll_) & 0xFF));
+    h.y = wrap16((row & 0xFF00) | ((row - bg3_scroll_) & 0xFF));
     h.attr = static_cast<std::uint8_t>(boy->get(ActorWord::Attributes) | 0x30);
     return h;
 }

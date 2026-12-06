@@ -41,6 +41,22 @@ inline std::uint32_t read_u24(Bytes b, std::size_t at) {
     return static_cast<std::uint32_t>(b[at] | b[at + 1] << 8 | b[at + 2] << 16);
 }
 
+// Ungeprüftes Lesen im Spiel-Takt aus Puffern fester Größe, deren Länge beim Einstieg geprüft ist.
+inline std::uint16_t peek_u16(Bytes b, std::size_t at) {
+    return static_cast<std::uint16_t>(b[at] | b[at + 1] << 8);
+}
+inline std::uint32_t peek_u24(Bytes b, std::size_t at) {
+    return static_cast<std::uint32_t>(peek_u16(b, at) | b[at + 2] << 16);
+}
+
+// 16-Bit-Rechnung wie der 65816: Ergebnis abgeschnitten, und das N-Flag eines CMP (Bit 15 von a - b).
+constexpr std::uint16_t wrap16(int v) {
+    return static_cast<std::uint16_t>(v);
+}
+constexpr bool cmp_negative(int a, int b) {
+    return (wrap16(a - b) & 0x8000) != 0;
+}
+
 inline void write_u16(std::span<std::uint8_t> b, std::size_t at, std::uint16_t v) {
     b[at] = static_cast<std::uint8_t>(v);
     b[at + 1] = static_cast<std::uint8_t>(v >> 8);

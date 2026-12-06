@@ -12,44 +12,10 @@
 #include <string>
 
 #include "sprite/actor.h"
+#include "sprite/actor_word.h"
 #include "sprite/sprite_rom.h"
 
 namespace evermore {
-
-// Wörter des Figurenblocks, die Steuerung und Bewegung (scene/player) lesen und schreiben; Versätze wie im WRAM
-// (secret-of-evermore-re docs/sprites.md und docs/movement.md).
-enum class ActorWord : std::uint8_t {
-    AnimLoop = 0x03,  // Schleifenmarke des Animationsskripts (Bank in +$02)
-    Attributes = 0x0C,
-    State = 0x10,
-    Flags = 0x12,
-    Flags14 = 0x14,
-    Speed = 0x16,
-    Level = 0x18,
-    X = 0x1A,
-    Y = 0x1C,
-    Height = 0x1E,
-    Height2 = 0x20,
-    Facing = 0x22,
-    Hp = 0x2A,
-    Charge = 0x2E,
-    Timer = 0x36,
-    Timer2 = 0x38,
-    Cell = 0x3A,
-    CellAttr = 0x3C,
-    Next = 0x5E,
-    Stats = 0x60,
-    CellPos = 0x62,
-    MaxStep = 0x64,
-    Talk = 0x68,  // Bit 6: ansprechbar
-    Attached1 = 0x6A,
-    Attached2 = 0x6C,
-    HudSprite = 0x6E,  // Metasprite der HUD-Figur, Bank im Wort +$70
-    HudSpriteBank = 0x70,
-    Partner = 0x80,
-    HudSlot = 0x8E,
-    Attached3 = 0x98,
-};
 
 class ActorBlock {
 public:
@@ -58,6 +24,9 @@ public:
 
     std::uint16_t get(ActorWord w) const;
     void set(ActorWord w, std::uint16_t v);
+    // Wort an einem beliebigen Versatz (Opcodes $32, $39); jenseits des Blocks 0 bzw. ohne Wirkung.
+    std::uint16_t word(std::size_t at) const;
+    void set_word(std::size_t at, std::uint16_t v);
     std::uint16_t x() const;
     std::uint16_t y() const;
     void set_position(std::uint16_t x, std::uint16_t y);
