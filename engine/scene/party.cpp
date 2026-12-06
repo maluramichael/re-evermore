@@ -40,6 +40,11 @@ struct FieldFrom {
     unsigned off;
 };
 
+// Fester Wert für ein Wort im WRAM.
+struct WordAt {
+    std::uint16_t at, value;
+};
+
 void put24(Vm& vm, std::uint16_t a, std::uint32_t v) {
     vm.w16(a, static_cast<std::uint16_t>(v));
     vm.mem[a + 2u] = static_cast<std::uint8_t>(v >> 16);
@@ -71,6 +76,28 @@ void boy_weapon(Vm& vm, ActorEngine& engine, std::uint16_t x) {
     vm.w16(kLevelWord, u16(u16((level << 8) | (level >> 8)) << 1));
 }
 
+// $8F92CA ($23BF gesetzt): Junge ohne Waffe, einmal je Wechsel ($1436 = 0): feste Aktionen, +$2E = $0400 und +$12
+// Bit 11 aus bei Junge und Hund, Palette $AD10 (oder $23CD) in Zeile 6.
+void boy_without_weapon(Vm& vm, ActorEngine& engine) {
+    if (vm.r16(kWeaponShown) == 0) return;
+    vm.w16(kWeaponShown, 0);
+    constexpr WordAt kFixed[] = {{0x0A58, 0x453E}, {0x0A5A, 0x454E}, {0x0A5C, 0x455E}, {0x0A66, 0x456E},
+                                 {0x0A6C, 0x478E}, {0x1462, 0x44EE}, {0x1464, 0x44EE}};
+    for (const WordAt& f : kFixed) vm.w16(f.at, f.value);
+    constexpr std::uint16_t kField2E = 0x2E, kFlags12 = 0x12, kUnarmedPalette = 0xAD10;
+    for (const std::uint16_t e : {script::kBoyEntity, script::kDogEntity}) {
+        vm.w16(e + kField2E, 0x0400);
+        vm.w16(e + kFlags12, vm.r16(e + kFlags12) & 0xF7FF);
+    }
+    vm.w16(script::kBoyEntity + kPalRows, 0x0C0C);
+    vm.w16(script::kBoyEntity + kAttr, 0x000C);
+    const std::uint16_t over = vm.r16(kBoyPaletteOverride);
+    const std::uint16_t pal = over ? u16(over + kPaletteOverrideBase) : kUnarmedPalette;
+    vm.w16(kBoyRecord + 0x09u, pal);
+    vm.w16(kPalCache + 2 * kBoyPaletteRow, pal);
+    engine.load_palette(vm, kBoyPaletteRow, pal);
+}
+
 // $8F91E6 ohne die Neuberechnung der Werte ($8F8388, $8F855D) und der HUD-Zahlen ($8F911A).
 void equip_boy(Vm& vm, ActorEngine& engine) {
     const SpriteRom& rom = engine.rom();
@@ -93,8 +120,8 @@ void equip_boy(Vm& vm, ActorEngine& engine) {
         vm.mem[0x235F] = static_cast<std::uint8_t>(x);
         vm.w16(kWeaponNew, 0);
     }
-    constexpr std::uint16_t kGearDirty = 0x23BF;
-    if (vm.r16(kGearDirty) != 0) return vm.fail("Ausrüstung $8F92CA ohne Nachbau");
+    constexpr std::uint16_t kNoWeapon = 0x23BF;
+    if (vm.r16(kNoWeapon) != 0) return boy_without_weapon(vm, engine);
     const std::uint16_t w = vm.r16(kWeapon);
     if (w == vm.r16(kWeaponShown)) return;
     vm.w16(kWeaponShown, w);
@@ -142,6 +169,11 @@ void prepare(Vm& vm, std::uint16_t e, std::uint16_t record, std::uint16_t field8
 
 }  // namespace
 
+void equip_party(Vm& vm, ActorEngine& engine) {
+    equip_boy(vm, engine);
+    equip_dog(vm, engine);
+}
+
 void load_party_palettes(Vm& vm, ActorEngine& engine) {
     constexpr std::uint16_t kRowLast = 0x62A5, kRowStep = 0x20, kPalKeep = 0x1434;  // Farbe 15 der OBJ-Zeile 0
     constexpr std::uint16_t kGlowColor = 0x6303, kGlowSource = 0x0F52;              // Farbe 190
@@ -167,8 +199,7 @@ void new_party(Vm& vm, ActorEngine& engine) {
     for (const std::uint16_t a : {kWeapon, kWeaponShown, kDogGear, std::uint16_t{0x0ABC}}) vm.w16(a, 0);
     vm.w16(kDogGearNew, 2);
     vm.w16(kWeaponNew, 2);
-    equip_boy(vm, engine);
-    equip_dog(vm, engine);
+    equip_party(vm, engine);
     if (!vm.error.empty()) return;
 
     const std::uint16_t boy = script::kBoyEntity, dog = script::kDogEntity;

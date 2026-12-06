@@ -308,6 +308,23 @@ void ActorEngine::set_position(Vm& vm, std::uint16_t e, std::uint16_t level, std
     // ($8FA784, ActorSteering::moved); kommt mit den Laufbefehlen.
 }
 
+void ActorEngine::teleport_party(Vm& vm, std::uint16_t x, std::uint16_t y) {
+    // $8FB3E5: Ebene aus dem Kollisionswort am Ziel ($8FA8EC), dann Junge und Hund ($0F40, $0F42) dorthin ($8FC279)
+    // mit dem Animationsskript ihres Typs + $32, das gleich einen Takt läuft ($9080CE).
+    const std::uint16_t c = attribute_at(x, y);
+    const auto level = u16((c & 0x2000) ? ((c & 0x30) | 0x40) : (c & 0x30));
+    for (const std::uint16_t holder : {script::kBoy, script::kDog}) {
+        const std::uint16_t e = vm.r16(holder);
+        if (e == 0) continue;
+        set_position(vm, e, level, x, y);
+        start_animation(vm, e, record_word(vm, vm.r16(e + kRecord), 0x32));
+        const int unsupported = pass_.unsupported();
+        pass_.animate(vm.mem, grid ? grid() : CollisionGrid{}, e);
+        if (pass_.unsupported() != unsupported) return vm.fail(pass_.last_unsupported());
+        for (const FieldActors::PaletteRequest& r : pass_.palette_requests()) entity_palette(vm, r.actor, r.palette);
+    }
+}
+
 void ActorEngine::place(Vm& vm, std::uint16_t e, std::uint16_t x, std::uint16_t y) {
     // $8FC266: Ebene aus der alten (+$18) und dem Kollisionswort am Ziel ($8FA8C5).
     std::uint16_t level = vm.r16(e + kLevel);
@@ -691,8 +708,7 @@ void install_moves(Vm& vm, ActorEngine* a) {
     });
     vm.set_op(0x20, [a](Vm& v) {  // TELEPORT_BOTH ($8CDFD9, $8FB3E5): Junge und Hund an x, y in Kacheln
         const std::uint16_t x = tiles(v), y = tiles(v);
-        for (const std::uint16_t p : {script::kBoy, script::kDog})
-            if (const std::uint16_t e = v.r16(p)) a->place(v, e, x, y);
+        a->teleport_party(v, x, y);
         return true;
     });
     // $8FCD0D: Steuerblock frei, +$10 Bit 5 (steht).

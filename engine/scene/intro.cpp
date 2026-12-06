@@ -30,6 +30,7 @@ constexpr std::uint16_t kParallaxX = 0x22FA, kParallaxY = 0x22FB, kParallaxSubX 
 constexpr std::uint16_t kHudFlags = 0x0B29;  // Bit 0: HUD an ($8F8979 zeichnet es beim Laden)
 constexpr int kLoaderHudWaits = 2;
 constexpr std::uint16_t kActiveLimit = 0x1078;  // Grenze aktiver Figuren (ActorEngine::tick_standing)
+constexpr std::uint16_t kSkipFigures = 0x143E;  // $FFFF: Durchlauf ohne Läufer und Figuren ($8EE41F)
 constexpr std::size_t kTextColors = 0x0424E4;   // $C4:24E4: CGRAM 0-3 der Textfenster (docs/text.md)
 
 // $8CB2F2: Breite * Höhe * 16 Byte Kacheln, je voller Block von $800 Byte ein Bild.
@@ -234,7 +235,14 @@ void IntroScene::inner_pass() {
 }
 
 void IntroScene::end_pass() {
-    // Rest eines Durchlaufs nach dem Läufer: Figuren (fehlen noch), Blende $8EE5AE, Karte $90983E mit Kamera.
+    // Rest eines Durchlaufs nach dem Läufer: Figuren $8FAF5F (außer mit $143E = $FFFF, $8EE427), Blende $8EE5AE,
+    // Karte $90983E mit Kamera. Der Verzug für den Zufallszug zählt die Bilder der Engine seit dem vorigen Durchlauf;
+    // verlorene Takte des Originals gibt es hier nicht (docs/plan.md).
+    if (vm_.r16(kSkipFigures) != 0xFFFF) {
+        equip_party(vm_, actors_);
+        actors_.tick_standing(vm_, std::max(1, frame_ - last_figure_frame_));
+    }
+    last_figure_frame_ = frame_;
     script::step_fade(vm_);
     volume_step();
     field_->tick_objects();
@@ -381,14 +389,15 @@ void IntroScene::change_map(int map, std::uint16_t x, std::uint16_t y, std::func
     // Der Lader $908E95 rechnet im Original 20-29 Bilder ohne Durchlauf; verlorene Takte baut die Engine nicht nach.
     const FieldCarry carry = snes_->carry();
     const std::vector<std::uint8_t> vram = snes_->vram;
-    for (std::size_t i = 0; i < field_->palette.size(); ++i)
+    // BG-Farben 0-127 der Karte zurück in den Palettenpuffer; die OBJ-Zeilen dort führt die Figuren-Engine.
+    constexpr std::size_t kBgColors = 128;
+    for (std::size_t i = 0; i < kBgColors; ++i)
         vm_.w16(kPaletteBuffer + 2 * static_cast<std::uint32_t>(i), field_->palette[i]);
     snes_.reset();
     field_.reset();
     load_map(map, carry, vram);
     reset_bg3_map();
-    for (const std::uint16_t p : {script::kBoy, script::kDog})
-        if (const std::uint16_t f = vm_.r16(p)) actors_.place(vm_, f, x, y);
+    actors_.teleport_party(vm_, x, y);  // $8FB3E5 aus $8CDF91
     then();
 }
 

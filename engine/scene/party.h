@@ -14,6 +14,10 @@ namespace evermore {
 
 void new_party(script::Vm& vm, ActorEngine& engine);
 
+// Ausrüstung übernehmen ($8F91E6, $8F9441): im neuen Spiel und am Anfang jedes Figurendurchlaufs ($8FAF65); Skripte
+// wechseln so etwa den Hund ($2443). Ohne neue Werte ($2441/$2443 = 0, $243D/$243F negativ) ohne Wirkung.
+void equip_party(script::Vm& vm, ActorEngine& engine);
+
 // $90CC1F (Ende jedes Kartenladers): Farbe 15 der OBJ-Zeilen im Palettenpuffer 0, Merker der Zeilen 0-5 leer, Zeile 6
 // und 7 neu aus den Paletten von Junge ($0A2F) und Hund ($0A79), Farbe 190 aus $0F52.
 void load_party_palettes(script::Vm& vm, ActorEngine& engine);

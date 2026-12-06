@@ -5,12 +5,14 @@
 // Mitschnitt: <rom-ordner>/../intro/trace1 oder EVERMORE_INTRO_TRACE; Startzustand: WRAM von Prüfpunkt 20 im Orakel.
 // Die Engine baut verlorene Takte nicht nach (docs/plan.md): Prüfpunkte und Tonbefehle des Originals gehen über Bild
 // und Takt je Durchlauf (PassClock) auf den Takt, in dem sie liegen, und werden dort verglichen.
+#include <algorithm>
 #include <cstdio>
 #include <format>
 #include <fstream>
 #include <functional>
 #include <map>
 #include <optional>
+#include <span>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -114,7 +116,8 @@ constexpr const char* kKeys[] = {"g",  "m",  "b",  "fd", "tx", "ty", "sp", "bf",
 
 struct Tally {
     int passes = 0, equal = 0, figures_equal = 0;
-    std::string first_figures;  // erster Durchlauf mit anderen Figurenfeldern (noch kein Fehler, nur Fortschritt)
+    int first_map_passes = 0, first_map_figures_equal = 0;  // Karte 49: dort sind die Figurenfelder Pflicht
+    std::string first_figures;                              // erster Durchlauf mit anderen Figurenfeldern
     std::map<std::string, int> bad;
     std::string first;
     bool detail = false;  // beim ersten abweichenden Durchlauf alle Felder melden
@@ -142,6 +145,10 @@ void compare_pass(const IntroScene& scene, const TracePass& t, Tally& tally) {
     if (const auto it = t.v.find("ent"); it != t.v.end()) {
         const bool figs = e.at("fig") == it->second;
         tally.figures_equal += figs;
+        if (const auto m = t.v.find("m"); m != t.v.end() && m->second == std::format("{:04X}", IntroScene::kFirstMap)) {
+            ++tally.first_map_passes;
+            tally.first_map_figures_equal += figs;
+        }
         if (!figs && tally.first_figures.empty())
             tally.first_figures = std::format("Takt {:X} (Bild {}):\n       {}\n       {} (Original)", t.tick, t.frame,
                                               e.at("fig"), it->second);
@@ -413,20 +420,74 @@ EVERMORE_TEST_DATA(intro_matches_mesen_trace) {
                       runner.last_tick(), scene.frame(), tally.first.empty() ? "" : ": " + tally.first, bad));
     evermore::test::progress("intro_passes", tally.equal, static_cast<long long>(trace.size()));
     evermore::test::progress("intro_passes_figures", tally.figures_equal, static_cast<long long>(trace.size()));
+    check(tally.first_map_passes > 0 && tally.first_map_figures_equal == tally.first_map_passes,
+          std::format("Figurenfelder auf Karte {}: {} von {} Durchläufen gleich", IntroScene::kFirstMap,
+                      tally.first_map_figures_equal, tally.first_map_passes));
     if (!tally.first_figures.empty())
         std::printf("     Figurenfelder zuerst anders: %s\n", tally.first_figures.c_str());
     compare_sounds(rom_dir, scene, trace_clock, runner.clock, runner.last_tick());
 }
 
-// Neues Spiel und Lader von Karte 49 bis zum ersten Durchlauf: Bereiche des WRAM mit Figuren, Gruppe, Paletten und
-// Zufall gegen den Abzug des Originals am Anfang des ersten Durchlaufs (secret-of-evermore-re
-// tools/mesen/intro_wram_dump.lua, Datei pass_2647_063C.bin unter <rom-ordner>/../intro/wram1 oder
-// EVERMORE_INTRO_WRAM).
-EVERMORE_TEST_DATA(intro_first_pass_wram) {
+// Neues Spiel, Lader von Karte 49 und die ersten Durchläufe: Bereiche des WRAM mit Figuren, Gruppe, Paletten und
+// Zufall gegen Abzüge des Originals am Anfang eines Durchlaufs (secret-of-evermore-re tools/mesen/intro_wram_dump.lua,
+// Dateien pass_<bild>_<takt>.bin unter <rom-ordner>/../intro/wram1 oder EVERMORE_INTRO_WRAM).
+namespace {
+struct WramRange {
+    const char* what;
+    std::size_t from, to;  // halboffen
+};
+constexpr WramRange kWramRanges[] = {{"Zufall $0133", 0x0133, 0x013B},
+                                     {"Gruppensätze $0A26", 0x0A26, 0x0ABA},
+                                     {"Figurenzähler $1072", 0x1072, 0x1080},
+                                     {"Palettenmerker $127A", 0x127A, 0x128A},
+                                     {"Steuerblöcke $3BC7", 0x3BC7, 0x3D81},
+                                     {"Listen und Nebenfiguren $3D81", 0x3D81, 0x4E89},
+                                     {"Junge $4E89", 0x4E89, 0x4F37},
+                                     {"Hund $4F37", 0x4F37, 0x4FE5},
+                                     {"OBJ-Palettenpuffer $6287", 0x6287, 0x6387}};
+// Offen, mit Grund (scene/party.h): Werte nach Stufe und Ausrüstung ($8F8388, $8F855D) baut das neue Spiel nicht nach;
+// mit dem Abzug als Start stehen dort die alten Werte, die Kopie aus der ROM überschreibt sie mit 0.
+constexpr WramRange kWramOpen[] = {{"Werte des Jungen", 0x0A3F, 0x0A45}, {"Werte des Hundes", 0x0A89, 0x0A8F}};
+
+// strict: jede Abweichung ist ein Fehler; sonst nur gemeldet. Rückgabe: gleiche Bereiche.
+int compare_wram(const std::string& at, std::span<const std::uint8_t> got, std::span<const std::uint8_t> want,
+                 bool strict) {
+    int same = 0;
+    const auto open = [](std::size_t a) {
+        return std::any_of(std::begin(kWramOpen), std::end(kWramOpen),
+                           [a](const WramRange& o) { return a >= o.from && a < o.to; });
+    };
+    for (const WramRange& r : kWramRanges) {
+        std::string diff;
+        int bad = 0;
+        for (std::size_t a = r.from; a < r.to; ++a) {
+            if (got[a] == want[a] || open(a)) continue;
+            if (++bad <= 8) diff += std::format(" ${:04X}={:02X}/{:02X}", a, got[a], want[a]);
+        }
+        const std::string line = std::format("{} {}: {} Byte anders (Engine/Original){}", at, r.what, bad, diff);
+        same += bad == 0;
+        if (strict)
+            check(bad == 0, line);
+        else if (bad != 0)
+            std::printf("     offen: %s\n", line.c_str());
+    }
+    return same;
+}
+}  // namespace
+
+EVERMORE_TEST_DATA(intro_start_passes_wram) {
     const auto dir = evermore::test::dump_dir(rom_dir, "EVERMORE_INTRO_WRAM", std::filesystem::path("intro") / "wram1");
-    std::vector<std::uint8_t> want;
-    if (!evermore::test::read_file(dir / "pass_2647_063C.bin", want) || want.size() != 0x20000)
-        return skip("kein WRAM-Abzug des ersten Vorspann-Durchlaufs unter " + dir.string());
+    struct Dump {
+        const char* file;
+        std::uint32_t tick;
+    };
+    constexpr Dump kDumps[] = {
+        {"pass_2647_063C.bin", 0x63C}, {"pass_2734_063D.bin", 0x63D}, {"pass_2735_063E.bin", 0x63E}};
+    std::map<std::uint32_t, std::vector<std::uint8_t>> want;
+    for (const Dump& d : kDumps)
+        if (std::vector<std::uint8_t> w; evermore::test::read_file(dir / d.file, w) && w.size() == 0x20000)
+            want.emplace(d.tick, std::move(w));
+    if (want.empty()) return skip("keine WRAM-Abzüge der ersten Vorspann-Durchläufe unter " + dir.string());
     const auto oracle = evermore::test::dump_dir(rom_dir, "EVERMORE_ORACLE", "oracle");
     std::vector<std::uint8_t> wram;
     PpuState before;
@@ -435,40 +496,26 @@ EVERMORE_TEST_DATA(intro_first_pass_wram) {
     if (rom.empty()) return check(false, "Europa-ROM geladen");
     const std::map<int, Room> rooms = read_intro_rooms(rom);
     IntroScene scene(rom, lookup(rooms), wram, before);
-    std::vector<std::uint8_t> got;
+    std::map<std::uint32_t, std::vector<std::uint8_t>> got;
     scene.on_pass = [&](const IntroScene& s) {
-        if (got.empty()) got.assign(s.script().mem.begin(), s.script().mem.end());
+        const std::uint32_t t = s.script().r32(script::kTick);
+        if (want.contains(t)) got[t].assign(s.script().mem.begin(), s.script().mem.end());
     };
-    for (int i = 0; i < 100 && got.empty() && scene.script().error.empty(); ++i) scene.step();
-    if (got.empty()) return check(false, "erster Durchlauf erreicht: " + scene.script().error);
-    struct Range {
-        const char* what;
-        std::size_t from, to;  // halboffen
-    };
-    constexpr Range kRanges[] = {{"Zufall $0133", 0x0133, 0x013B},
-                                 {"Gruppensätze $0A26", 0x0A26, 0x0ABA},
-                                 {"Figurenzähler $1072", 0x1072, 0x1080},
-                                 {"Palettenmerker $127A", 0x127A, 0x128A},
-                                 {"Steuerblöcke $3BC7", 0x3BC7, 0x3D81},
-                                 {"Listen und Nebenfiguren $3D81", 0x3D81, 0x4E89},
-                                 {"Junge $4E89", 0x4E89, 0x4F37},
-                                 {"Hund $4F37", 0x4F37, 0x4FE5},
-                                 {"OBJ-Palettenpuffer $6287", 0x6287, 0x6387}};
-    // Offen, mit Grund (scene/party.h): Werte nach Stufe und Ausrüstung ($8F8388, $8F855D) baut das neue Spiel nicht
-    // nach; mit dem Abzug als Start stehen dort die alten Werte, die Kopie aus der ROM überschreibt sie mit 0.
-    constexpr Range kOpen[] = {{"Werte des Jungen", 0x0A3F, 0x0A45}, {"Werte des Hundes", 0x0A89, 0x0A8F}};
-    const auto open = [&](std::size_t a) {
-        return std::any_of(std::begin(kOpen), std::end(kOpen), [a](const Range& o) { return a >= o.from && a < o.to; });
-    };
-    for (const Range& r : kRanges) {
-        std::string diff;
-        int bad = 0;
-        for (std::size_t a = r.from; a < r.to; ++a) {
-            if (got[a] == want[a] || open(a)) continue;
-            if (++bad <= 8) diff += std::format(" ${:04X}={:02X}/{:02X}", a, got[a], want[a]);
+    for (int i = 0; i < 400 && got.size() < want.size() && scene.script().error.empty(); ++i) scene.step();
+    // Pflicht ist der erste Durchlauf. Danach offen: Zufall und Verzugszähler (das Original verliert beim Laden des
+    // Lieds 85 Bilder, die Engine nicht, docs/plan.md), die Spur des Hundes ($8FA784 aus $8FC279) und Felder +$18/+$84
+    // der Nebenfiguren; die Figurenfelder des Mitschnitts prüft intro_matches_mesen_trace.
+    int same = 0;
+    for (const auto& [tick, w] : want) {
+        const auto it = got.find(tick);
+        if (it == got.end()) {
+            check(false, std::format("Takt {:X} erreicht: {}", tick, scene.script().error));
+            continue;
         }
-        check(bad == 0, std::format("{}: {} Byte anders (Engine/Original){}", r.what, bad, diff));
+        same += compare_wram(std::format("Takt {:X}", tick), it->second, w, tick == want.begin()->first);
     }
+    evermore::test::progress("intro_start_passes_wram_ranges", same,
+                             static_cast<long long>(want.size() * std::size(kWramRanges)));
 }
 
 // Wie im Ablauf: der Vorspann beginnt ohne den WRAM-Abzug (IntroScene::start_memory), nur mit dem Bild der

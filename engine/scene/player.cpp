@@ -167,6 +167,22 @@ void FieldActors::pass(std::span<std::uint8_t> wram, const CollisionGrid& grid) 
     wram_ = {};
 }
 
+void FieldActors::animate(std::span<std::uint8_t> wram, const CollisionGrid& grid, std::uint16_t address) {
+    if (!attach(wram, grid)) return;
+    current_ = address;
+    ActorBlock b = load(address);
+    const ActorBlock before = b;
+    const AnimTick t = anim_tick(rom_, b, address, this);
+    if (!t.complete || !t.outside.empty()) {
+        note("Animation ohne Nachbau ($9080D2 außerhalb des Durchlaufs)");
+    } else {
+        store(address, before, b);
+        if (t.palette_request) palette_requests_.push_back({address, t.palette_request});
+    }
+    grid_ = nullptr;
+    wram_ = {};
+}
+
 void FieldActors::tick(std::span<std::uint8_t> wram, std::uint16_t held, const CollisionGrid& grid) {
     if (!attach(wram, grid)) return;
     pad_.update(held);  // NMI ($80847A)

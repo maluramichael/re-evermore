@@ -99,6 +99,9 @@ public:
     // $8FAF5F ohne Tasten, Auslöser und Kamera (Titel, Vorspann): Bildtakt $0F38 und je Figur der Kette Zellwort,
     // Höhe, Zähler, Steuerung und Animationstakt. tick() ist pass() mit Tasten davor, Auslösern und Kamera danach.
     void pass(std::span<std::uint8_t> wram, const CollisionGrid& grid);
+    // $9080D2 außerhalb des Durchlaufs (z. B. nach $9080CE): ein Animationstakt der Figur address auf wram. Ein Takt
+    // ohne Nachbau wird verworfen und zählt unsupported().
+    void animate(std::span<std::uint8_t> wram, const CollisionGrid& grid, std::uint16_t address);
     // Paletten, um die Animationstakte des letzten Durchlaufs gebeten haben ($4B, für $90CD7F), in ihrer Reihenfolge.
     struct PaletteRequest {
         std::uint16_t actor = 0, palette = 0;

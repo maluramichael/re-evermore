@@ -71,6 +71,9 @@ public:
     // $8FB055: Felder eines Blocks aus dem Typ (record in Bank $8E), Heimat aus $23DF/$23E1 oder (x, y).
     void init_fields(script::Vm& vm, std::uint16_t e, std::uint16_t record, std::uint16_t x, std::uint16_t y,
                      std::uint16_t flags);
+    // $8FB3E5 (TELEPORT_BOTH, Kartenwechsel): Junge und Hund an (x, y), Ebene aus dem Ziel, Animation ihres Typs neu
+    // mit einem Takt ($9080CE).
+    void teleport_party(script::Vm& vm, std::uint16_t x, std::uint16_t y);
     // $8FC266: Ebene aus der alten und dem Kollisionswort am Ziel ($8FA8C5), dann set_position.
     void place(script::Vm& vm, std::uint16_t e, std::uint16_t x, std::uint16_t y);
     // $8FC279: Ebene, Lage und Zellfelder (+$62, +$3A, +$3C).

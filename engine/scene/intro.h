@@ -168,6 +168,7 @@ private:
     std::vector<SoundCommand> apu_;
     int frame_ = 0;
     int first_pass_frame_ = 0;
+    int last_figure_frame_ = 0;  // Bild des vorigen Figurendurchlaufs (Verzug für ActorEngine::tick_standing)
     std::uint32_t first_pass_tick_ = 0;
     PpuState shown_;
     PpuState before_;                // Bild beim Verlassen der Namenseingabe
