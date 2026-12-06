@@ -2,6 +2,8 @@
 
 #include <cstdint>
 
+#include "core/bytes.h"
+
 namespace evermore {
 
 using script::u16;
@@ -56,11 +58,6 @@ struct FieldFrom {
 struct WordAt {
     std::uint16_t at, value;
 };
-
-void put24(Vm& vm, std::uint16_t a, std::uint32_t v) {
-    vm.w16(a, static_cast<std::uint16_t>(v));
-    vm.mem[a + 2u] = static_cast<std::uint8_t>(v >> 16);
-}
 
 // $8F81C9: Felder und Palette der Waffe x des Jungen.
 void boy_weapon(Vm& vm, ActorEngine& engine, std::uint16_t x) {
@@ -137,7 +134,7 @@ void equip_boy(Vm& vm, ActorEngine& engine) {
         vm.w16(kWeapon, 0);
     } else if (x != 0) {
         vm.w16(kWeaponShown, 0xFFFF);
-        put24(vm, kWeaponPointer, kWeaponPointerValue);
+        write_u24(vm.mem, kWeaponPointer, kWeaponPointerValue);
         vm.mem[kWeaponKindNow] = rom.byte(kWeaponKind + x);
         const std::uint16_t at = rom.word(kWeaponFlagAddr + x);
         vm.w16(at, u16(vm.r16(at) | rom.word(kWeaponFlagBits + x)));
@@ -240,8 +237,8 @@ void new_party(Vm& vm, ActorEngine& engine) {
     vm.w16(boy + kField3E, 0x4000);
     vm.w16(boy + kAttr, 0x000C);
     vm.w16(boy + kPalRows, 0x0C0C);
-    put24(vm, boy + kPointers6E, 0xCD3F03);
-    put24(vm, u16(boy + kPointers6E + 3), 0xCD4D1C);
+    write_u24(vm.mem, boy + kPointers6E, 0xCD3F03);
+    write_u24(vm.mem, u16(boy + kPointers6E + 3), 0xCD4D1C);
     vm.w16(kBoyCountB, 2);
     vm.w16(kBoyCountA, 3);
 
@@ -255,8 +252,8 @@ void new_party(Vm& vm, ActorEngine& engine) {
     vm.w16(dog + kFollow98, follow);
     vm.w16(dog + kAttr, 0x000E);
     vm.w16(dog + kPalRows, 0x0E0E);
-    put24(vm, dog + kPointers6E, 0xC900CF);
-    put24(vm, u16(dog + kPointers6E + 3), 0xCD4D1C);
+    write_u24(vm.mem, dog + kPointers6E, 0xC900CF);
+    write_u24(vm.mem, u16(dog + kPointers6E + 3), 0xCD4D1C);
     vm.w16(kDogCountB, 2);
     vm.w16(kDogCountA, 3);
 }

@@ -17,14 +17,16 @@ constexpr std::size_t kMaxActors = 256;  // Schutz gegen eine kaputte Kette im A
 constexpr std::size_t kWramChainHead = 0x3DDF, kWramControlled = 0x0F44, kWramPhase = 0x0F38;
 constexpr std::size_t kWramPadLatch = 0x0104, kWramPadHeld = 0x0EC8;
 constexpr std::size_t kWramOldState = 0x0EB8, kWramOldFlags = 0x0EBA;  // $8FCBB3: Stand vor der Steuerung
-constexpr std::size_t kWramRunButton = 0x0B23, kWramAttackButton = 0x0B25, kWramRunFlags = 0x2262;
+constexpr std::size_t kWramRunButton = script::kRunButton, kWramAttackButton = script::kAttackButton,
+                      kWramRunFlags = 0x2262;
 constexpr std::size_t kWramAttackLock = 0x23BF, kWramChargeMax = 0x0A52, kWramChargeRate = 0x0A54;
 constexpr std::size_t kWramDogChargeRate = 0x0A9E, kWramBoyLevelTable = 0x0B0B, kWramDogLevelTable = 0x0B0F;
 constexpr std::size_t kWramDogPresent = 0x4F61;
 constexpr std::size_t kWramIdleA = 0x1462, kWramIdleB = 0x1464, kWramIdleTimer = 0x1466, kWramIdlePick = 0x1468;
 constexpr std::size_t kWramBounds = script::kMoveBounds;
-constexpr std::size_t kWramStepCount = 0x1064, kWramStepList = 0x1066, kWramButtonCount = 0x1069;
-constexpr std::size_t kWramButtonList = 0x106B, kWramTriggerDx = 0x0F88, kWramTriggerDy = 0x0F8A;
+constexpr std::size_t kWramStepCount = script::kStepTriggerBytes, kWramStepList = script::kStepTriggerList;
+constexpr std::size_t kWramButtonCount = script::kButtonTriggerBytes, kWramButtonList = script::kButtonTriggerList;
+constexpr std::size_t kWramTriggerDx = script::kTriggerOffsetX, kWramTriggerDy = script::kTriggerOffsetY;
 constexpr std::size_t kWramLastStep = 0x2429;
 constexpr std::size_t kWramCamTarget = 0x00BF, kWramCamFrac = 0x0F3A, kWramCamNear = script::kCamNear,
                       kWramCamWindow = 0x23E9;

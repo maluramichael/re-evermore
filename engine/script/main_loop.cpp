@@ -103,6 +103,10 @@ void init_game_variables(Vm& vm, bool save_present) {
     constexpr std::uint16_t kVar2DD = kVarsA + 0x2DD;
     if (!save_present) vm.mem[kVarsA + (kFlagNoSave >> 3)] |= 1u << (kFlagNoSave & 7);
     vm.w16(kVar2DD, 1);
+    // Tastenbelegung: im Orakel ab Prüfpunkt 6 gesetzt (Titelkarte laden, Bilder 298-507; Schreibzugriffe nicht über
+    // $7E oder $00 beobachtet, die Routine $CD:9EFA setzt sie im Menü "Control Prefs", der Start ist nicht verfolgt).
+    vm.w16(kRunButton, kRunButtonDefault);
+    vm.w16(kAttackButton, kAttackButtonDefault);
 }
 
 void new_game(Vm& vm) {

@@ -102,6 +102,16 @@ EVERMORE_TEST_DATA(room_16_matches_reference) {
     check(rgb_sha1(img) == "998724ebd9602cf602fa0bae3225da03d26bb4ea", "Karte 16 pixelgleich zum Referenzbild");
 }
 
+EVERMORE_TEST_DATA(room_70_trigger_lists) {
+    // Auslöserlisten von Karte 70, wie der Lader sie im Orakel nach $1064-$106D legt (WRAM von Prüfpunkt 72):
+    // Trittliste 30 Byte bei $A7:EB41, Knopfliste 18 Byte bei $A7:EB61.
+    const auto rom = evermore::test::load_europe_rom(rom_dir);
+    if (rom.empty()) return check(false, "Europa-ROM geladen");
+    const Room r = read_room(rom, 70);
+    check(r.step_triggers.bytes == 30 && r.step_triggers.address == 0xA7EB41, "Trittauslöser 30 Byte bei $A7EB41");
+    check(r.button_triggers.bytes == 18 && r.button_triggers.address == 0xA7EB61, "Knopfauslöser 18 Byte bei $A7EB61");
+}
+
 EVERMORE_TEST_DATA(room_56_grass_counter) {
     // Karte 56 hat schneidbares Gras: der Rastercodec startet mit der Zahl der Grasquellen (fc4). Raster,
     // Stempel, Paletten und Zeichen des Python-Decoders sind dort gegen den Mesen2-Dump geprüft.

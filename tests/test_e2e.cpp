@@ -73,6 +73,11 @@ constexpr int kE2eFieldUpTo = 74;
 // Bild des Orakels. Dahinter (B vor dem Behälter in Bild 19275) startet das Original das Skript des Behälters, das die
 // Kartenszene noch nicht startet (FieldEvent::Button).
 constexpr int kE2eFieldTaktUntil = 19275;
+// Der Knopfauslöser des Behälters (B bei (518, 217), Skript $0AA4 aus der Knopfliste, movement.md) wird im selben Bild
+// erkannt, in dem das Original sein Skript startet (Mitschnitt ops.txt: Bild 19276 mit $9CC913, das Skript läuft ab
+// dem nächsten Durchlauf).
+constexpr int kE2eContainerFrame = 19275;
+constexpr std::uint16_t kE2eContainerScript = 0x0AA4;
 
 // Pflicht-Prüfpunkte, die im Ablauf noch nicht gleich sind, je Bereich (Nummern, einschließlich) mit dem, was abweicht,
 // und der Ursache, soweit bekannt.
@@ -507,6 +512,9 @@ public:
         field_base_frame_ = scene().frame();
     }
     int oracle_ahead() const { return oracle_ahead_; }
+    // Bild des Orakels und Skript des ersten Knopfauslösers, den die Karte erkannt hat (-1 bis dahin).
+    int trigger_frame() const { return trigger_frame_; }
+    std::uint16_t trigger_script() const { return trigger_script_; }
     int field_ticks() const { return field_ticks_; }
     int field_bad() const { return field_bad_; }
     const std::string& field_first() const { return field_first_; }
@@ -551,6 +559,11 @@ private:
         if (!field_clock_ || now.kind() != SceneKind::Field) return;
         const auto& stage = static_cast<const FieldStage&>(now);
         if (!stage.actors()) return;
+        for (const FieldEvent& e : stage.actors()->events())
+            if (e.kind == FieldEvent::Kind::Button && trigger_frame_ < 0) {
+                trigger_frame_ = field_clock_->frame_of(tick());
+                trigger_script_ = e.script;
+            }
         const int frame = field_clock_->frame_of(tick() + 1) - 1;
         const Trace::Row* row = trace_.row(frame);
         if (!row || frame > kE2eFieldTaktUntil) return;
@@ -583,6 +596,8 @@ private:
     std::uint32_t field_base_tick_ = 0;
     int field_base_frame_ = 0;
     int field_ticks_ = 0, field_bad_ = 0;
+    int trigger_frame_ = -1;
+    std::uint16_t trigger_script_ = 0;
     std::string field_first_;
     std::shared_ptr<const SceneCarry> name_carry_;
     bool intro_seen_ = false;
@@ -716,6 +731,10 @@ EVERMORE_TEST_DATA(e2e_flow_matches_oracle) {
               std::format("Karte 70 Takt für Takt: Figur und Kamera in {} von {} Durchläufen wie trace.csv{}",
                           run.field_ticks() - run.field_bad(), run.field_ticks(),
                           run.field_bad() ? "; zuerst " + run.field_first() : ""));
+    if (!field_clock.empty())
+        check(run.trigger_frame() == kE2eContainerFrame && run.trigger_script() == kE2eContainerScript,
+              std::format("Knopfauslöser des Behälters in Bild {} mit Skript ${:04X} erkannt (Orakel: {}, ${:04X})",
+                          run.trigger_frame(), run.trigger_script(), kE2eContainerFrame, kE2eContainerScript));
     check_title_phase(run, name_wram, data.rom());
     std::printf("     erreicht: %d von %zu Prüfpunkten\n", reached, cps.size());
     evermore::test::progress("e2e_checkpoints_pixel_exact", exact, static_cast<long long>(cps.size()));

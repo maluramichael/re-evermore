@@ -64,6 +64,13 @@ struct RoomObject {
     std::vector<ObjectStep> steps;
 };
 
+// Liste von Auslösern im Raum-Blob (Rechteck y0, x0, y1, x1 und Skriptnummer, 6 Byte je Eintrag): SNES-Adresse des
+// ersten Eintrags (wie der Lader sie nach $1066/$106B legt) und Länge in Byte.
+struct TriggerList {
+    std::uint32_t address = 0;
+    int bytes = 0;
+};
+
 struct Room {
     int index = 0;
     std::array<std::uint8_t, 13> header{};  // +4 TM, +5 TS, +6 CGADSUB, +7 CGWSEL, +8 Scrollart ($7E241F)
@@ -72,6 +79,8 @@ struct Room {
     int anim_first_slot = 0;  // Slot des ersten Animationskanals (= Zahl der Grafiken aus Block 1)
     int width = 0;            // in 16x16-Zellen
     int height = 0;
+    TriggerList step_triggers;            // Trittauslöser ($1064/$1066)
+    TriggerList button_triggers;          // Knopfauslöser, B vor der Zelle ($1069/$106B)
     std::vector<std::uint16_t> families;  // Palettenfamilien, BG-Paletten 1-7 sind die ersten sieben
     std::vector<std::uint16_t> graphics;  // Grafik-IDs je Slot: Block 1, dann Bild 0 jedes Animationskanals
     std::vector<std::uint16_t> grid;      // w*h Stempel-IDs (base + 8 * index)

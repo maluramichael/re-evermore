@@ -149,7 +149,13 @@ void IntroScene::load_map(int map, FieldCarry carry, std::span<const std::uint8_
         layers_[i] = room_->header[4 + i];  // der Lader schreibt sie auch in die Register ($90901E)
     }
     for (const std::uint16_t a : {kParallaxSubX, u16(kParallaxSubX + 2), kParallaxAddX, u16(kParallaxAddX + 2)})
-        vm_.w16(a, 0);  // $908FFB
+        vm_.w16(a, 0);                                   // $908FFB
+    vm_.w16(script::kTriggerOffsetX, room_->header[0]);  // Kopf des Raum-Blobs, Bytes 0 und 1
+    vm_.w16(script::kTriggerOffsetY, room_->header[1]);
+    vm_.w16(script::kStepTriggerBytes, u16(room_->step_triggers.bytes));
+    write_u24(vm_.mem, script::kStepTriggerList, room_->step_triggers.address);
+    vm_.w16(script::kButtonTriggerBytes, u16(room_->button_triggers.bytes));
+    write_u24(vm_.mem, script::kButtonTriggerList, room_->button_triggers.address);
     vm_.w16(script::kCamTargetX, 0xFFFF);
     vm_.w16(script::kCamTargetY, 0xFFFF);
     vm_.w16(actors::kSpawnLevel, 0xFFFF);  // $908F24: Ebene und Feld +$40 der nächsten Figur wieder aus der Karte

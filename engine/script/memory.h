@@ -81,6 +81,14 @@ constexpr std::uint16_t kMapBounds = 0x23E9;  // links, oben, rechts, unten der 
 constexpr std::uint16_t kMapCells = 0x08EE;   // Breite der Karte in Zellen (Wort), $08F0 die Höhe
 // Grenzen der Figurenbewegung ($0F4A x min, $0F4C y min, $0F4E x max, $0F50 y max), vom Kartenlader gesetzt ($908FDA)
 constexpr std::uint16_t kMoveBounds = 0x0F4A;
+// Tastenbelegung des Spiels ($0B23 Laufen, $0B25 Angriff und Ansprechen) als Bits des Pads ($4218): Standard A und B.
+constexpr std::uint16_t kRunButton = 0x0B23, kAttackButton = 0x0B25;
+constexpr std::uint16_t kRunButtonDefault = 0x0080, kAttackButtonDefault = 0x8000;
+// Versatz der Auslöserlisten zur Kartenzelle ($0F88, $0F8A): die ersten zwei Bytes des Raum-Blobs (Karte 70: 19 und 4).
+constexpr std::uint16_t kTriggerOffsetX = 0x0F88, kTriggerOffsetY = 0x0F8A;
+// Auslöserlisten der Karte (der Lader $908E95 setzt sie aus dem Raum-Blob): Länge in Byte (Wort) und Adresse (24 Bit).
+constexpr std::uint16_t kStepTriggerBytes = 0x1064, kStepTriggerList = 0x1066;
+constexpr std::uint16_t kButtonTriggerBytes = 0x1069, kButtonTriggerList = 0x106B;
 
 // Arbeitsspeicher als Ganzes: $7E0000 bei 0, $7F0000 bei 0x10000 (wie die WRAM-Abzüge des Orakels).
 constexpr std::size_t kWramSize = 0x20000;
