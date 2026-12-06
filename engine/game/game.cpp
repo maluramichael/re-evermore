@@ -51,6 +51,8 @@ bool Game::apply(const debug::DebugActions& a) {
     if (a.save) save_slot();
     if (a.remove) remove_slot();
     bool jumped = a.load && load_slot();
+    // Enter im Menü auf einen leeren, kaputten oder fremden Platz: Menü bleibt offen, die Meldung steht im Titel.
+    if (a.load && a.menu_closed && !jumped && !load_) debug_.menu = true;
     if (a.restart && !load_) {
         flow_->restart_scene();
         set_message(std::string("RESTART ") + flow_->scene().name());

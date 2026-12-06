@@ -281,6 +281,16 @@ EVERMORE_TEST(game_devstate_file_roundtrip) {
               head.meta.scene == "NAME ENTRY",
           "nur der Kopf: Metadaten und Zahl der Eingaben, ohne die Eingaben");
     check(!load_devstate(devstate_file(dir, 9), back), "fehlende Datei: false");
+    check(remove_devstate(dir, 3) && !std::filesystem::exists(file), "Platz gelöscht");
+    std::error_code ec;
+    std::filesystem::remove_all(dir, ec);
+}
+
+EVERMORE_TEST(game_devstate_versions_and_broken) {
+    const std::filesystem::path dir = std::filesystem::path(evermore::test::exe_dir()) / "test-devstates-broken";
+    std::error_code ec;
+    std::filesystem::create_directories(dir, ec);
+    const auto file = devstate_file(dir, 3);
     // Version 1 (vor den Metadaten) bleibt lesbar, Angaben unbekannt.
     {
         std::ofstream out(file, std::ios::binary | std::ios::trunc);
@@ -310,7 +320,7 @@ EVERMORE_TEST(game_devstate_file_roundtrip) {
             std::ofstream out(file, std::ios::binary | std::ios::trunc);
             out << broken[k];
         }
-        back = DevState();
+        DevState back;
         back.start = "unverändert";
         back.inputs = {1};
         check(!load_devstate(file, back) && back.start == "unverändert" && back.inputs == std::vector<std::uint16_t>{1},
@@ -322,10 +332,13 @@ EVERMORE_TEST(game_devstate_file_roundtrip) {
         out << "re-evermore devstate 2\nstart boot\ninputs " << kMaxDevStateInputs << "\n"
             << kMaxDevStateInputs << " 0\n";
     }
-    check(load_devstate(file, back) && back.ticks == kMaxDevStateInputs, "Platz an der Obergrenze lesbar");
-    check(remove_devstate(dir, 3) && !std::filesystem::exists(file), "Platz gelöscht");
-    std::error_code ec;
+    DevState limit;
+    check(load_devstate(file, limit) && limit.ticks == kMaxDevStateInputs, "Platz an der Obergrenze lesbar");
     std::filesystem::remove_all(dir, ec);
+}
+
+EVERMORE_TEST(game_devstate_dir) {
+    std::error_code ec;
     // Das Testprogramm liegt nach tools/build.ps1 in <arbeitsbaum>/.local/bin: dann .local/devstates daneben.
     const std::filesystem::path exe = evermore::test::exe_dir();
     const auto found = devstate_dir(exe);

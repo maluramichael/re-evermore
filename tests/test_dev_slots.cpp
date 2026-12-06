@@ -420,6 +420,12 @@ EVERMORE_TEST_DATA(game_slot_menu_in_game) {
     const int f0 = game->flow().scene().frame();
     game->update(k.query(), 1);
     check(game->debug_state().speed == 2 && game->flow().scene().frame() == f0 + 2, "Stufe 2x: zwei Bilder je Takt");
+    // Enter auf einem leeren Platz: das Menü bleibt offen und zeigt die Meldung.
+    tap(*game, k, VK_ESCAPE);
+    tap(*game, k, '5');
+    tap(*game, k, VK_RETURN);
+    check(game->debug_state().menu && game->message() == "SLOT 5 EMPTY" && game->flow().ticks() > saved_ticks,
+          "Enter auf leerem Platz: Menü bleibt offen, Stand unverändert");
     std::error_code ec;
     std::filesystem::remove_all(dir, ec);
 }
