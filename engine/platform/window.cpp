@@ -49,6 +49,10 @@ bool alt_enter_toggles(WPARAM wp, LPARAM lp, bool background) {
     return wp == VK_RETURN && alt && !repeat && !background;
 }
 
+bool is_plain_f10(WPARAM wp, LPARAM lp) {
+    return wp == VK_F10 && (lp & (1 << 29)) == 0;
+}
+
 Window::Window(const WindowOptions& options) : options_(options) {
     register_class(&Window::static_proc);
     const bool background = background_mode();
@@ -267,6 +271,9 @@ LRESULT Window::proc(UINT msg, WPARAM wp, LPARAM lp) {
                 return 0;
             }
             if (wp < 256) keys_[wp] = true;
+            // F10 ohne Alt ist eine Systemtaste (WM_SYSKEY*): DefWindowProc öffnete damit die Menüleiste (SC_KEYMENU)
+            // und hielte die Hauptschleife an. Hier ist F10 eine Entwicklertaste (Laden, debug/debug_keys.h).
+            if (is_plain_f10(wp, lp)) return 0;
             break;  // Alt+F4 und das Systemmenü bleiben bei DefWindowProc
         case WM_SYSCHAR:
             if (wp == VK_RETURN) return 0;  // sonst Warnton
@@ -277,7 +284,7 @@ LRESULT Window::proc(UINT msg, WPARAM wp, LPARAM lp) {
         case WM_KEYUP:
         case WM_SYSKEYUP:
             if (wp < 256) keys_[wp] = false;
-            if (msg == WM_KEYUP) return 0;
+            if (msg == WM_KEYUP || is_plain_f10(wp, lp)) return 0;
             break;
         case WM_KILLFOCUS:
             keys_.fill(false);

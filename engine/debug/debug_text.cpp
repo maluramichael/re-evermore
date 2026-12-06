@@ -42,18 +42,17 @@ std::uint16_t glyph_bits(char c) {
     return kGlyphs[static_cast<std::size_t>(i)];
 }
 
-int draw_text(Image& img, int x, int y, std::string_view text, std::uint32_t argb) {
+int draw_text(Image& img, int x, int y, std::string_view text, std::uint32_t argb, int scale) {
+    const int k = scale < 1 ? 1 : scale;
     int cx = x;
     for (const char c : text) {
         const std::uint16_t bits = glyph_bits(c);
         for (int row = 0; row < kGlyphHeight; ++row)
             for (int col = 0; col < kGlyphWidth; ++col) {
                 const int shift = (kGlyphHeight - 1 - row) * kGlyphWidth + (kGlyphWidth - 1 - col);
-                const int px = cx + col, py = y + row;
-                if ((bits >> shift & 1) && px >= 0 && py >= 0 && px < img.width && py < img.height)
-                    img.at(px, py) = argb;
+                if (bits >> shift & 1) fill_rect(img, cx + col * k, y + row * k, k, k, argb);
             }
-        cx += kCellWidth;
+        cx += kCellWidth * k;
     }
     return cx - x;
 }
@@ -66,6 +65,20 @@ void darken(Image& img, int x, int y, int w, int h) {
             std::uint32_t& p = img.at(px, py);
             p = 0xFF000000u | (p >> 2 & 0x003F3F3Fu);  // ein Viertel der Helligkeit
         }
+}
+
+void fill_rect(Image& img, int x, int y, int w, int h, std::uint32_t argb) {
+    const int x0 = std::max(0, x), y0 = std::max(0, y);
+    const int x1 = std::min(img.width, x + w), y1 = std::min(img.height, y + h);
+    for (int py = y0; py < y1; ++py)
+        for (int px = x0; px < x1; ++px) img.at(px, py) = argb;
+}
+
+void blit(Image& img, const Image& src, int x, int y) {
+    const int x0 = std::max(0, x), y0 = std::max(0, y);
+    const int x1 = std::min(img.width, x + src.width), y1 = std::min(img.height, y + src.height);
+    for (int py = y0; py < y1; ++py)
+        for (int px = x0; px < x1; ++px) img.at(px, py) = src.at(px - x, py - y);
 }
 
 }  // namespace evermore::debug

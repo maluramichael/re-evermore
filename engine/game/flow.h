@@ -39,8 +39,11 @@ public:
     void load(const Snapshot& s);
     // Die aktuelle Szene von vorn (Stand beim Eintritt).
     void restart_scene();
-    // Vom ersten Stand aus mit diesen Eingaben neu durchspielen (Laden eines Platzes aus einer Datei).
+    // Vom ersten Stand aus mit diesen Eingaben neu durchspielen, am Stück.
     void replay(const std::vector<std::uint16_t>& inputs);
+    // Erster Stand des Ablaufs: ein neuer Flow ab einer Kopie davon spielt einen Platz aus einer Datei nach, ohne
+    // diesen Ablauf anzufassen (game/game.h, verteilt über mehrere Durchläufe, abbrechbar).
+    const Scene& origin() const { return *origin_; }
 
 private:
     std::unique_ptr<Scene> next_scene() const;

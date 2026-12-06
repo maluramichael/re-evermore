@@ -53,6 +53,7 @@ add_library(evermore_engine STATIC
   debug/debug_text.cpp debug/debug_text.h
   debug/debug_keys.cpp debug/debug_keys.h
   debug/overlay.cpp debug/overlay.h
+  debug/slot_menu.cpp debug/slot_menu.h
   game/scene.h
   game/game_data.cpp game/game_data.h
   game/menu_stages.cpp game/menu_stages.h
@@ -62,6 +63,8 @@ add_library(evermore_engine STATIC
   game/input.cpp game/input.h
   game/clock.cpp game/clock.h
   game/devstate.cpp game/devstate.h
+  game/replay.cpp game/replay.h
+  game/dev_slots.cpp game/dev_slots.h
   game/checkpoint.cpp game/checkpoint.h
   game/game_audio.cpp game/game_audio.h
   game/game.cpp game/game.h

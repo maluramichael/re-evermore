@@ -1,7 +1,9 @@
 #pragma once
-// Entwickler-Einblendung (F1): Bildnummer, Szene, Karte, Kamera, FPS und Logik-Takt oben links im fertigen Bild.
+// Entwickler-Einblendung (F1): Bildnummer, Szene, Karte, Kamera, FPS, Logik-Takt, Geschwindigkeit und die Tasten oben
+// links im fertigen Bild. Ohne Einblendung erscheint die letzte Meldung (gesichert, geladen) kurz allein.
 #include <cstdint>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "gfx/image.h"
@@ -19,6 +21,7 @@ struct OverlayInfo {
     double logic_rate = 0;  // gemessene Logikbilder je Sekunde
     int logic_hz = 0;       // Sollwert (-hz)
     bool paused = false, fast = false;
+    int speed = 1;                   // Stufe mit + und - (debug_keys.h kSpeeds)
     std::uint8_t hidden_layers = 0;  // kLayer* aus debug_keys.h
     int slot = 1;
     std::string message;  // letzte Meldung (gesichert, geladen, Platz leer)
@@ -29,5 +32,11 @@ std::vector<std::string> overlay_lines(const OverlayInfo& info);
 
 // Zeichnet die Einblendung oben links auf abgedunkeltem Grund.
 void draw_overlay(Image& img, const OverlayInfo& info);
+
+// Kurzhilfe der Entwicklertasten (Teil der Einblendung).
+std::vector<std::string> help_lines();
+
+// Nur die Meldung oben links, doppelt groß, wenn sie in die Bildbreite passt.
+void draw_message(Image& img, std::string_view text);
 
 }  // namespace evermore::debug

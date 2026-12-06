@@ -18,10 +18,15 @@ constexpr int kCellHeight = kGlyphHeight + 1;
 // Unbekannte Zeichen ergeben ein gefülltes Kästchen.
 std::uint16_t glyph_bits(char c);
 
-// Text ab (x, y) in Farbe argb, abgeschnitten am Bildrand. Gibt die Breite in Pixeln zurück.
-int draw_text(Image& img, int x, int y, std::string_view text, std::uint32_t argb);
+// Text ab (x, y) in Farbe argb, jedes Pixel scale x scale groß (das Menü der Plätze zeichnet doppelt), abgeschnitten
+// am Bildrand. Gibt die Breite in Pixeln zurück.
+int draw_text(Image& img, int x, int y, std::string_view text, std::uint32_t argb, int scale = 1);
 
 // Rechteck abdunkeln (Hintergrund der Einblendung), abgeschnitten am Bildrand.
 void darken(Image& img, int x, int y, int w, int h);
+// Rechteck füllen, abgeschnitten am Bildrand.
+void fill_rect(Image& img, int x, int y, int w, int h, std::uint32_t argb);
+// src mit der oberen linken Ecke bei (x, y) hineinkopieren, abgeschnitten am Bildrand.
+void blit(Image& img, const Image& src, int x, int y);
 
 }  // namespace evermore::debug

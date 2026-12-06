@@ -3,18 +3,21 @@
 // 50 Hz laufen sie im Tempo des Originals). Die Musik hängt nicht daran (eigener Takt des Tonchips, audio/sound.h).
 #include <windows.h>
 
+#include "debug/debug_keys.h"
+
 namespace evermore::game {
 
 constexpr int kDefaultLogicHz = 60;
 constexpr int kPalLogicHz = 50;
-// Schneller Vorlauf (Tab): so viele Logikbilder je fälligem Bild.
-constexpr int kFastForward = 8;
+// Schneller Vorlauf (Tab): mindestens so viele Logikbilder je fälligem Bild.
+constexpr int kFastForward = debug::kTabSpeed;
 // Höchstens so viele Bilder auf einmal nachholen; was länger hing (Fenster gezogen, Haltepunkt), fällt weg.
 constexpr int kMaxCatchUp = 4;
 
-// Wie viele Logikbilder in diesem Durchlauf laufen: in der Pause keins (oder eins mit "ein Bild weiter"), mit
-// schnellem Vorlauf das kFastForward-fache der fälligen. Reine Entscheidung, getestet ohne Uhr.
-int logic_steps(bool paused, bool step_once, bool fast, int due);
+// Wie viele Logikbilder in diesem Durchlauf laufen: in der Pause keins (oder eins mit "ein Bild weiter"), sonst das
+// speed-fache der fälligen (Stufe mit + und -, debug_keys.h), mit schnellem Vorlauf (Tab) mindestens das
+// kFastForward-fache. Reine Entscheidung, getestet ohne Uhr.
+int logic_steps(bool paused, bool step_once, bool fast, int speed, int due);
 
 // Zählt fällige Takte über den Leistungszähler (QueryPerformanceCounter).
 class FrameClock {

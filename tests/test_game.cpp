@@ -30,6 +30,8 @@
 #include "game/input.h"
 #include "game/intro_stage.h"
 #include "game/menu_stages.h"
+#include "game/replay.h"
+#include "game_support.h"
 #include "gfx/ppu.h"
 #include "gfx/ppu_dump.h"
 #include "gfx/ppu_render.h"
@@ -41,7 +43,11 @@
 using namespace evermore;
 using namespace evermore::game;
 using evermore::test::check;
+using evermore::test::FakeKeys;
+using evermore::test::game_data;
+using evermore::test::same_ppu;
 using evermore::test::skip;
+using evermore::test::tap;
 
 namespace {
 
@@ -62,54 +68,12 @@ constexpr std::uint16_t bits(Pad p) {
     return static_cast<std::uint16_t>(p);
 }
 
-// Tastenzustand zum Hineinschreiben, ohne Fenster.
-struct FakeKeys {
-    std::vector<bool> down = std::vector<bool>(256);
-    debug::KeyDown query() const {
-        return [this](int vk) { return vk >= 0 && vk < 256 && down[static_cast<std::size_t>(vk)]; };
-    }
-};
-
 Window hidden_window() {
     WindowOptions o;
     o.visible = false;
     o.client_w = kSnesWidth;
     o.client_h = kSnesHeight;
     return Window(o);
-}
-
-std::unique_ptr<GameData> game_data(const std::string& rom_dir, const Sram& sram = {}) {
-    auto rom = evermore::test::load_europe_rom(rom_dir);
-    if (rom.empty()) return nullptr;
-    return std::make_unique<GameData>(std::move(rom), sram);
-}
-
-// Byte-Gleichheit zweier Bildzustände: Speicher, zeilenweise Änderungen und alle Register einzeln (PpuRegs hat
-// Füllbytes, deshalb kein memcmp).
-bool same_regs(const PpuRegs& a, const PpuRegs& b) {
-    auto key = [](const PpuRegs& r) {
-        return std::tuple(r.inidisp, r.obsel, r.oamaddl, r.oamaddh, r.bgmode, r.mosaic, r.bgsc, r.bg12nba, r.bg34nba,
-                          r.hofs, r.vofs, r.m7sel, r.m7a, r.m7b, r.m7c, r.m7d, r.m7x, r.m7y, r.m7hofs, r.m7vofs,
-                          r.w12sel, r.w34sel, r.wobjsel, r.wh0, r.wh1, r.wh2, r.wh3, r.wbglog, r.wobjlog, r.tm, r.ts,
-                          r.tmw, r.tsw, r.cgwsel, r.cgadsub, r.fixed_color, r.setini);
-    };
-    return key(a) == key(b);
-}
-
-bool same_ppu(const PpuState& a, const PpuState& b) {
-    if (a.vram != b.vram || a.cgram != b.cgram || a.oam != b.oam || !same_regs(a.regs, b.regs)) return false;
-    if (a.lines.size() != b.lines.size()) return false;
-    for (std::size_t i = 0; i < a.lines.size(); ++i)
-        if (a.lines[i].line != b.lines[i].line || !same_regs(a.lines[i].regs, b.lines[i].regs)) return false;
-    return true;
-}
-
-// Ein Durchlauf mit gedrückter Taste und einer danach losgelassen (die Entwicklertasten wirken auf die Flanke).
-void tap(Game& game, FakeKeys& keys, int vk) {
-    keys.down[static_cast<std::size_t>(vk)] = true;
-    game.update(keys.query(), 0);
-    keys.down[static_cast<std::size_t>(vk)] = false;
-    game.update(keys.query(), 0);
 }
 
 void run_until(Game& game, const debug::KeyDown& keys, int frame, int limit = 6000) {
@@ -159,12 +123,21 @@ EVERMORE_TEST(game_sound_forward) {
 }
 
 EVERMORE_TEST(game_logic_steps) {
-    check(logic_steps(false, false, false, 1) == 1, "laufend: so viele Bilder wie fällig");
-    check(logic_steps(false, false, false, 0) == 0, "laufend, nichts fällig: kein Bild");
-    check(logic_steps(true, false, false, 3) == 0, "Pause: kein Bild");
-    check(logic_steps(true, true, false, 0) == 1, "Pause mit Punkt: genau ein Bild, auch ohne fälligen Takt");
-    check(logic_steps(false, false, true, 2) == 2 * kFastForward, "Tab: das kFastForward-fache");
-    check(logic_steps(true, false, true, 2) == 0, "Pause schlägt schnellen Vorlauf");
+    check(logic_steps(false, false, false, 1, 1) == 1, "laufend: so viele Bilder wie fällig");
+    check(logic_steps(false, false, false, 1, 0) == 0, "laufend, nichts fällig: kein Bild");
+    check(logic_steps(true, false, false, 1, 3) == 0, "Pause: kein Bild");
+    check(logic_steps(true, true, false, 1, 0) == 1, "Pause mit Punkt: genau ein Bild, auch ohne fälligen Takt");
+    check(logic_steps(false, false, true, 1, 2) == 2 * kFastForward, "Tab: das kFastForward-fache");
+    check(logic_steps(true, false, true, 1, 2) == 0, "Pause schlägt schnellen Vorlauf");
+    // Geschwindigkeitsstufen (+ und -): das speed-fache; Tab mindestens kFastForward, schneller bleibt schneller.
+    for (const int speed : debug::kSpeeds)
+        check(logic_steps(false, false, false, speed, 3) == 3 * speed, "Stufe " + std::to_string(speed) + "x");
+    check(logic_steps(false, false, true, 2, 1) == kFastForward, "Stufe 2x mit Tab: kFastForward");
+    check(logic_steps(false, false, true, 16, 1) == 16, "Stufe 16x mit Tab: 16");
+    check(logic_steps(true, false, false, 16, 3) == 0 && logic_steps(true, true, false, 16, 0) == 1,
+          "Pause und Einzelbild gelten auch mit Stufe 16x");
+    check(debug::faster(1) == 2 && debug::faster(8) == 16 && debug::faster(16) == 16, "+ geht 1, 2, ... 16 und bleibt");
+    check(debug::slower(16) == 8 && debug::slower(2) == 1 && debug::slower(1) == 1, "- geht zurück bis 1 und bleibt");
 }
 
 EVERMORE_TEST(game_frame_clock) {
@@ -196,7 +169,8 @@ EVERMORE_TEST(game_key_map) {
     check(m.bind(Pad::B, "Space, X", err) && m.keys(Pad::B) == std::vector<int>{VK_SPACE, 'X'}, "Belegung ändern");
     check(!m.bind(Pad::A, "Nope", err) && !err.empty() && m.keys(Pad::A) == std::vector<int>{'D'},
           "unbekannter Name: Fehler, Belegung bleibt");
-    for (const int vk : {static_cast<int>('P'), VK_TAB, VK_OEM_PERIOD, VK_F1, VK_F5, VK_F9, static_cast<int>('1')}) {
+    for (const int vk : {static_cast<int>('P'), VK_TAB, VK_OEM_PERIOD, VK_F1, VK_F5, VK_F9, VK_F10, VK_ESCAPE,
+                         VK_DELETE, VK_OEM_PLUS, VK_OEM_MINUS, VK_ADD, VK_SUBTRACT, static_cast<int>('1')}) {
         FakeKeys only;
         only.down[static_cast<std::size_t>(vk)] = true;
         check(KeyMap::defaults().buttons(only.query()) == 0, "Entwicklertaste " + std::to_string(vk) + " ohne Pad");
@@ -222,6 +196,18 @@ EVERMORE_TEST(game_key_script_through_window) {
     check(seen == std::vector<std::uint16_t>{0, bits(Pad::Start), Pad::Start | Pad::Right, 0, 0},
           "Enter in Bild 5 und 6, Rechts in Bild 6, danach los");
     check(script->done() && !IsWindowVisible(w.hwnd()), "alles gesendet, Fenster unsichtbar");
+    // F10 schickt die Tastatur als Systemtaste (WM_SYSKEYDOWN); der Testkanal genauso, das Fenster setzt die Taste
+    // und gibt sie nicht an DefWindowProc (dort öffnete F10 die Menüleiste und hielte die Schleife an).
+    check(is_plain_f10(VK_F10, 1) && !is_plain_f10(VK_F10, 1 << 29) && !is_plain_f10(VK_F4, 1 << 29),
+          "F10 ohne Alt bleibt beim Fenster, Alt+F10 und Alt+F4 gehen an DefWindowProc");
+    auto f10 = KeyScript::parse("10:F10:2", err);
+    if (!f10) return check(false, "-keys 10:F10:2 gelesen: " + err);
+    f10->send(w.hwnd(), 10);
+    const bool down = w.key_down(VK_F10);
+    f10->send(w.hwnd(), 12);
+    check(down && !w.key_down(VK_F10), "F10 über den Testkanal: unten in Bild 10, ab Bild 12 wieder oben");
+    check(key_code("plus") == VK_OEM_PLUS && key_code("minus") == VK_OEM_MINUS && key_code("F10") == VK_F10,
+          "Tastennamen plus, minus und F10");
 }
 
 EVERMORE_TEST(game_debug_keys) {
@@ -278,12 +264,33 @@ EVERMORE_TEST(game_devstate_file_roundtrip) {
     const std::filesystem::path dir = std::filesystem::path(evermore::test::exe_dir()) / "test-devstates";
     const std::vector<std::uint16_t> inputs = {0, 0, 0, bits(Pad::Start), bits(Pad::Start), 0, Pad::Up | Pad::B, 0};
     const auto file = devstate_file(dir, 3);
-    check(save_devstate(file, "checkpoint 23-x", inputs), "Platz als Datei geschrieben");
-    std::string start;
-    std::vector<std::uint16_t> back;
-    check(load_devstate(file, start, back) && start == "checkpoint 23-x" && back == inputs,
-          "zurückgelesen: Start und Eingaben gleich");
-    check(!load_devstate(devstate_file(dir, 9), start, back), "fehlende Datei: false");
+    DevState saved;
+    saved.start = "checkpoint 23-x";
+    saved.meta = {"NAME ENTRY", 49, 2287, 50, "2026-12-06 14:03:12"};
+    saved.inputs = inputs;
+    check(save_devstate(file, saved), "Platz als Datei geschrieben");
+    DevState back;
+    check(load_devstate(file, back) && back.version == 2 && back.start == "checkpoint 23-x" && back.inputs == inputs &&
+              back.ticks == inputs.size(),
+          "zurückgelesen: Version 2, Start und Eingaben gleich");
+    check(back.meta.scene == "NAME ENTRY" && back.meta.map == 49 && back.meta.frame == 2287 &&
+              back.meta.logic_hz == 50 && back.meta.saved == "2026-12-06 14:03:12",
+          "Metadaten: Szene mit Leerzeichen, Karte, Bild, Takt, Zeitpunkt");
+    DevState head;
+    check(load_devstate_header(file, head) && head.inputs.empty() && head.ticks == inputs.size() &&
+              head.meta.scene == "NAME ENTRY",
+          "nur der Kopf: Metadaten und Zahl der Eingaben, ohne die Eingaben");
+    check(!load_devstate(devstate_file(dir, 9), back), "fehlende Datei: false");
+    // Version 1 (vor den Metadaten) bleibt lesbar, Angaben unbekannt.
+    {
+        std::ofstream out(file, std::ios::binary | std::ios::trunc);
+        out << "re-evermore devstate 1\nstart boot\ninputs 4\n3 0\n1 1000\n";
+    }
+    DevState v1;
+    check(load_devstate(file, v1) && v1.version == 1 && v1.start == "boot" &&
+              v1.inputs == std::vector<std::uint16_t>{0, 0, 0, 0x1000} && v1.meta.scene.empty() &&
+              v1.meta.logic_hz == 0,
+          "Version 1 gelesen: Start und Eingaben, Metadaten leer");
     // Defekte Plätze: falsche Kennung, zu lange Läufe (auch solche, die size_t überlaufen ließen), Müll, Bits über 16.
     const char* const broken[] = {
         "kein devstate\nstart boot\ninputs 1\n1 0\n",
@@ -292,17 +299,31 @@ EVERMORE_TEST(game_devstate_file_roundtrip) {
         "re-evermore devstate 1\nstart boot\ninputs 2\n1 0\nxyz\n",
         "re-evermore devstate 1\nstart boot\ninputs 1\n1 1ffff\n",
         "re-evermore devstate 1\nstart boot\ninputs 99999999\n",
+        "re-evermore devstate 1\nstart boot\nscene FIELD\ninputs 1\n1 0\n",  // Metadaten erst ab Version 2
+        "re-evermore devstate 2\nstart boot\nmap neun\ninputs 1\n1 0\n",
+        "re-evermore devstate 2\nstart boot\nfarbe blau\ninputs 1\n1 0\n",
+        "re-evermore devstate 2\nscene FIELD\ninputs 1\n1 0\n",  // ohne start
+        "re-evermore devstate 3\nstart boot\ninputs 1\n1 0\n",
     };
     for (std::size_t k = 0; k < std::size(broken); ++k) {
         {
             std::ofstream out(file, std::ios::binary | std::ios::trunc);
             out << broken[k];
         }
-        start = "unverändert";
-        back = {1};
-        check(!load_devstate(file, start, back) && start == "unverändert" && back == std::vector<std::uint16_t>{1},
+        back = DevState();
+        back.start = "unverändert";
+        back.inputs = {1};
+        check(!load_devstate(file, back) && back.start == "unverändert" && back.inputs == std::vector<std::uint16_t>{1},
               "defekter Platz " + std::to_string(k + 1) + " abgelehnt, Ausgabe unverändert");
     }
+    // Die Obergrenze beim Lesen ist die des Nachspielens: ein Platz mit genau so vielen Eingaben ist gültig.
+    {
+        std::ofstream out(file, std::ios::binary | std::ios::trunc);
+        out << "re-evermore devstate 2\nstart boot\ninputs " << kMaxDevStateInputs << "\n"
+            << kMaxDevStateInputs << " 0\n";
+    }
+    check(load_devstate(file, back) && back.ticks == kMaxDevStateInputs, "Platz an der Obergrenze lesbar");
+    check(remove_devstate(dir, 3) && !std::filesystem::exists(file), "Platz gelöscht");
     std::error_code ec;
     std::filesystem::remove_all(dir, ec);
     // Das Testprogramm liegt nach tools/build.ps1 in <arbeitsbaum>/.local/bin: dann .local/devstates daneben.
@@ -519,7 +540,19 @@ EVERMORE_TEST_DATA(game_field_snapshot_replay) {
     Flow replayed(*data, std::make_unique<FieldStage>(room, FieldStage::Start{}));
     replayed.replay(inputs);
     check(same_ppu(replayed.scene().ppu(), saved), "nachgespielt aus den Eingaben: derselbe PpuState");
-    // Zeitbedarf des Nachspielens (Grundlage der Obergrenze beim Laden aus Dateien, game.cpp kMaxReplaySteps).
+    // Verteilt über mehrere Durchläufe (Laden aus Dateien, game/replay.h): Portionen zu drei Bildern, dasselbe Ziel.
+    Flow chunked(*data, replayed.origin().clone());
+    Replay r(inputs);
+    int portions = 0;
+    for (int guard = 0; guard < 1000 && !r.done(); ++guard, ++portions) {
+        int n = 0;
+        r.advance([&chunked](std::uint16_t b) { chunked.step(b); }, [&n] { return ++n >= 3; });
+    }
+    check(
+        portions == static_cast<int>((inputs.size() + 2) / 3) && same_ppu(chunked.scene().ppu(), saved) &&
+            chunked.ticks() == inputs.size(),
+        "in Portionen zu drei Bildern nachgespielt: derselbe PpuState nach " + std::to_string(portions) + " Portionen");
+    // Zeitbedarf des Nachspielens (Grundlage des Zeitbudgets beim Laden aus Dateien, GameSetup::replay_budget_ms).
     const auto t0 = std::chrono::steady_clock::now();
     replayed.replay(std::vector<std::uint16_t>(3000, 0));
     const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();

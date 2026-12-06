@@ -1,21 +1,23 @@
 #pragma once
-// Ablauf plus Entwicklerwerkzeuge: Tastatur auf Pad, Pause, Einzelbild, schneller Vorlauf, Ebenen ausblenden,
-// Einblendung, Schnappschüsse in neun Plätzen (im Speicher, dazu als Datei über game/devstate.h) und Neustart der
-// Szene. Die Uhr steht außerhalb: update() bekommt, wie viele Logikbilder fällig sind, damit Tests den Ablauf ohne
-// Echtzeit durchspielen.
-#include <array>
+// Ablauf plus Entwicklerwerkzeuge: Tastatur auf Pad, Pause, Einzelbild, schneller Vorlauf und Geschwindigkeitsstufen,
+// Ebenen ausblenden, Einblendung, neun Plätze (game/dev_slots.h: im Speicher, dazu als Datei mit Vorschaubild) mit
+// Menü (Esc), Laden aus Dateien verteilt über mehrere Durchläufe und Neustart der Szene. Tasten: debug/debug_keys.h.
+// Die Uhr steht außerhalb: update() bekommt, wie viele Logikbilder fällig sind, damit Tests den Ablauf ohne Echtzeit
+// durchspielen.
 #include <cstdint>
 #include <filesystem>
 #include <functional>
 #include <memory>
-#include <optional>
 #include <string>
 #include <utility>
 
 #include "debug/debug_keys.h"
 #include "debug/overlay.h"
+#include "debug/slot_menu.h"
+#include "game/dev_slots.h"
 #include "game/flow.h"
 #include "game/input.h"
+#include "game/replay.h"
 #include "gfx/image.h"
 
 namespace evermore::game {
@@ -28,6 +30,8 @@ struct GameSetup {
     std::function<void(const SoundCommand&)> send_sound;  // Kommando der Szene an den Ton, leer: keins
     std::filesystem::path devstate_dir;                   // leer: Plätze nur im Speicher
     std::string start;                                    // womit der Ablauf beginnt, für die Platz-Dateien
+    // Zeit je Durchlauf für das Nachspielen eines Platzes aus einer Datei; 0: ein Logikbild je Durchlauf (Tests).
+    double replay_budget_ms = 10.0;
 };
 
 // Gibt die neuen Kommandos der laufenden Szene an den Ton weiter (Scene::sounds). Nach einem Sprung (Laden,
@@ -45,16 +49,24 @@ private:
 class Game {
 public:
     Game(const GameData& data, std::unique_ptr<Scene> first, GameSetup setup);
+    Game(GameData&&, std::unique_ptr<Scene>, GameSetup) = delete;  // hält eine Referenz auf die Daten
 
     // Ein Durchlauf der Hauptschleife ohne Warten: Entwicklertasten auswerten, dann so viele Logikbilder, wie
-    // logic_steps (game/clock.h) aus due macht, mit den Pad-Tasten aus keys.
+    // logic_steps (game/clock.h) aus due macht, mit den Pad-Tasten aus keys. Im Menü und beim Laden kein Logikbild.
     void update(const debug::KeyDown& keys, int due);
-    // Bild aus dem PpuState der Szene (mit ausgeblendeten Ebenen) und, wenn an, die Einblendung darüber.
+    // Bild aus dem PpuState der Szene (mit ausgeblendeten Ebenen) und darüber Ladeanzeige, Menü, Einblendung oder
+    // die letzte Meldung.
     Image picture() const;
 
-    const Flow& flow() const { return flow_; }
+    const Flow& flow() const { return *flow_; }
     const debug::DebugState& debug_state() const { return debug_; }
+    const DevSlots& slots() const { return slots_; }
     const std::string& message() const { return message_; }
+    // Die Meldung ist noch zu sehen (auch ohne Einblendung, etwa zwei Sekunden Logik-Takt).
+    bool message_visible() const { return message_ttl_ > 0; }
+    // Ein Platz wird gerade aus einer Datei nachgespielt; Fortschritt 0 bis 100.
+    bool loading() const { return load_ != nullptr; }
+    int load_percent() const { return load_ ? load_->replay.percent() : 100; }
     void set_rates(double fps, double logic_rate) {
         fps_ = fps;
         logic_rate_ = logic_rate;
@@ -63,20 +75,41 @@ public:
     void set_before_step(std::function<void(int frame)> f) { before_step_ = std::move(f); }
 
 private:
+    // Nachspielen eines Platzes aus der Datei in einem eigenen Ablauf: der laufende bleibt bis zum Ende unberührt
+    // (Abbruch mit Esc verwirft nur den neuen).
+    struct PendingLoad {
+        int slot = 1;
+        std::unique_ptr<Flow> flow;
+        Replay replay;
+    };
+
+    bool apply(const debug::DebugActions& a);
+    void run_steps(const debug::KeyDown& keys, int steps);
+    std::uint16_t pad(const debug::KeyDown& keys);
     void save_slot();
-    void load_slot();
+    void remove_slot();
+    // true, wenn der Stand sofort geladen ist (aus dem Speicher); aus einer Datei beginnt das Nachspielen.
+    bool load_slot();
+    void continue_load(const debug::KeyDown& keys);
+    void set_message(std::string text);
     void sync_song();
     // Neue Kommandos der Szene an den Ton; nach Laden und Neustart gelten die schon vorhandenen als geschickt.
     void sync_sounds(bool jumped);
     debug::OverlayInfo overlay_info() const;
+    debug::SlotMenuView menu_view() const;
 
-    Flow flow_;
+    const GameData& data_;
     GameSetup setup_;
+    std::unique_ptr<Flow> flow_;
     debug::DebugInput debug_input_;
     debug::DebugState debug_;
-    std::array<std::optional<Snapshot>, debug::kDevSlots> slots_;
+    DevSlots slots_;
+    std::unique_ptr<PendingLoad> load_;
     std::string message_;
-    int song_ = -1;  // läuft gerade (-1: noch keins gestartet)
+    int message_ttl_ = 0;         // fällige Takte, die die Meldung noch zu sehen ist
+    bool hold_pad_ = false;       // nach Menü oder Laden: beim nächsten Logikbild gehaltene Pad-Tasten merken
+    std::uint16_t held_pad_ = 0;  // diese gehen erst nach dem Loslassen wieder ans Spiel
+    int song_ = -1;               // läuft gerade (-1: noch keins gestartet)
     SoundForward sounds_;
     bool fast_ = false;
     double fps_ = 0, logic_rate_ = 0;

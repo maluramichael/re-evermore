@@ -32,6 +32,9 @@ ShowPlan show_plan(bool visible, bool background);
 // Was Alt+Enter tun soll: true = zwischen Fenster und Vollbild umschalten. Nur beim ersten Druck (lParam Bit 30
 // = Wiederholung), nur mit Alt (Bit 29), nie im Hintergrundmodus. Reine Funktion, getestet.
 bool alt_enter_toggles(WPARAM wp, LPARAM lp, bool background);
+// F10 ohne Alt (lParam Bit 29 aus): kommt als WM_SYSKEYDOWN/WM_SYSKEYUP, das Fenster behandelt es selbst statt
+// DefWindowProc (dort öffnete es die Menüleiste und hielte die Hauptschleife an). Alt+F4 und Alt+F10 bleiben dort.
+bool is_plain_f10(WPARAM wp, LPARAM lp);
 
 struct WindowOptions {
     std::wstring title = L"re-evermore";

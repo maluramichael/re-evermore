@@ -3,8 +3,9 @@
 // Abschnitt 9 und 10), dazu der Testkanal -keys, der Tasten als Fensternachrichten an das eigene Fenster schickt.
 //
 // Vorgabe: Pfeiltasten Steuerkreuz, W = X, A = Y, S = B, D = A (Tastenraute des SNES-Pads), Q = L, E = R,
-// Enter = START, Rücktaste = SELECT. Frei bleiben P, Tab, Punkt, die Ziffern und die F-Tasten (Entwicklertasten,
-// debug_keys.h). In evermore.ini je Pad-Taste eine Liste von Tastennamen, z. B.
+// Enter = START, Rücktaste = SELECT. Frei bleiben P, Tab, Punkt, Esc, Entf, + und -, die Ziffern und die F-Tasten
+// (Entwicklertasten, debug/debug_keys.h). Im Menü der Plätze (Esc) sind Pfeile, Enter und S Menütasten; das Spiel
+// steht dann und bekommt sie nicht. In evermore.ini je Pad-Taste eine Liste von Tastennamen, z. B.
 //   [keys]
 //   b=K,Space
 //   start=Enter

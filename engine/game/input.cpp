@@ -13,10 +13,10 @@ struct NamedKey {
     int vk;
 };
 constexpr NamedKey kNamedKeys[] = {
-    {"up", VK_UP},         {"down", VK_DOWN},      {"left", VK_LEFT},     {"right", VK_RIGHT},  {"enter", VK_RETURN},
-    {"space", VK_SPACE},   {"backspace", VK_BACK}, {"shift", VK_SHIFT},   {"ctrl", VK_CONTROL}, {"tab", VK_TAB},
-    {"escape", VK_ESCAPE}, {"insert", VK_INSERT},  {"delete", VK_DELETE}, {"home", VK_HOME},    {"end", VK_END},
-    {"pageup", VK_PRIOR},  {"pagedown", VK_NEXT},
+    {"up", VK_UP},         {"down", VK_DOWN},      {"left", VK_LEFT},     {"right", VK_RIGHT},     {"enter", VK_RETURN},
+    {"space", VK_SPACE},   {"backspace", VK_BACK}, {"shift", VK_SHIFT},   {"ctrl", VK_CONTROL},    {"tab", VK_TAB},
+    {"escape", VK_ESCAPE}, {"insert", VK_INSERT},  {"delete", VK_DELETE}, {"home", VK_HOME},       {"end", VK_END},
+    {"pageup", VK_PRIOR},  {"pagedown", VK_NEXT},  {"plus", VK_OEM_PLUS}, {"minus", VK_OEM_MINUS},
 };
 
 struct NamedPad {
@@ -176,7 +176,10 @@ void KeyScript::send(HWND hwnd, int frame) {
         const Event& e = events_[next_];
         // lParam wie von der Tastatur: Bit 30 vorheriger Zustand, Bit 31 Übergang (beim Loslassen beide gesetzt).
         const LPARAM lp = e.down ? 1 : static_cast<LPARAM>(0xC0000001u);
-        SendMessageW(hwnd, e.down ? WM_KEYDOWN : WM_KEYUP, static_cast<WPARAM>(e.vk), lp);
+        // F10 kommt von der Tastatur als Systemtaste (platform/window.h, is_plain_f10), also auch hier.
+        const bool sys = e.vk == VK_F10;
+        const UINT msg = e.down ? (sys ? WM_SYSKEYDOWN : WM_KEYDOWN) : (sys ? WM_SYSKEYUP : WM_KEYUP);
+        SendMessageW(hwnd, msg, static_cast<WPARAM>(e.vk), lp);
     }
 }
 

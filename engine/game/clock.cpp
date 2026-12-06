@@ -7,9 +7,10 @@ namespace {
 constexpr double kHundredNsPerMs = 10000.0;
 }
 
-int logic_steps(bool paused, bool step_once, bool fast, int due) {
+int logic_steps(bool paused, bool step_once, bool fast, int speed, int due) {
     if (paused) return step_once ? 1 : 0;
-    return fast ? due * kFastForward : due;
+    const int factor = speed < 1 ? 1 : speed;
+    return due * (fast && factor < kFastForward ? kFastForward : factor);
 }
 
 FrameClock::FrameClock(int hz) {
