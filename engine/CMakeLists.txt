@@ -13,6 +13,7 @@ add_library(evermore_engine STATIC
   rom/rom_check.cpp rom/rom_check.h
   text/dialogue.cpp text/dialogue.h
   text/font.cpp text/font.h
+  text/window.cpp text/window.h
   world/room.cpp world/room.h
   platform/window.cpp platform/window.h
 )

@@ -33,7 +33,7 @@ enum class TextTokenKind : std::uint8_t {
     Glyph,    // code: Zeichen 0x21-0x7F oder 0xC0-0xF3 (Glyphe code - 0x20 bzw. code - 0x59)
     Space,    // 0x20, Breite aus dem Fenster
     Control,  // code: Steuerbyte (0x00 Ende, 0x09, 0x0A, 0x81-0x99, 0xA1-0xA8)
-    Pause,    // 0x80 nn 0x80, arg = nn
+    Pause,    // 0x80 nn tt, arg = nn, arg2 = tt; Dauer text_pause_frames(nn, tt)
     Byte,     // Byte ohne bekannte Bedeutung (kommt in der Europa-ROM nicht vor)
 };
 
@@ -41,7 +41,12 @@ struct TextToken {
     TextTokenKind kind = TextTokenKind::Byte;
     std::uint8_t code = 0;
     std::uint8_t arg = 0;
+    std::uint8_t arg2 = 0;
 };
+
+// Bilder einer Pause 0x80 nn tt ($8CA5D1): ((tt << 8 | nn) >> 1) & 0x3FFF; meist tt = 0x80, für längere
+// Pausen 0x81 oder 0x82. Ein Knopfdruck beendet sie vorher.
+constexpr int text_pause_frames(std::uint8_t nn, std::uint8_t tt) { return ((tt << 8 | nn) >> 1) & 0x3FFF; }
 
 // Zerlegt die Bytes bis zur ersten 0x00 (die als Control 0x00 mitkommt).
 std::vector<TextToken> text_tokens(const std::vector<std::uint8_t>& raw);

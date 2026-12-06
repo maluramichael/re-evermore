@@ -111,8 +111,9 @@ std::vector<TextToken> text_tokens(const std::vector<std::uint8_t>& raw) {
         } else if (is_glyph(b)) {
             out.push_back({TextTokenKind::Glyph, b, 0});
         } else if (b == 0x80) {
-            // 0x80 nn 0x80: der Setzer kopiert genau drei Bytes ($8CA3C7).
-            out.push_back({TextTokenKind::Pause, b, i < raw.size() ? raw[i] : std::uint8_t{0}});
+            // 0x80 nn tt: der Setzer kopiert genau drei Bytes ($8CA3C7).
+            out.push_back({TextTokenKind::Pause, b, i < raw.size() ? raw[i] : std::uint8_t{0},
+                           i + 1 < raw.size() ? raw[i + 1] : std::uint8_t{0}});
             i += 2;
         } else if (!text_control_name(b).empty()) {
             out.push_back({TextTokenKind::Control, b, 0});
@@ -135,7 +136,7 @@ std::string text_control_name(std::uint8_t code) {
         case 0x84: return "{NAME:Player4}";
         case 0x85: return "{WAIT}";
         case 0x86: return "{PAGE}";
-        case 0x87: return "{PAGE2}";
+        case 0x87: return "{CLEAR}";
         case 0x8A: return "{CHOICE2}";
         case 0x8B: return "{CHOICE}";
         case 0x8E: return "{SHADOW}";
@@ -179,7 +180,8 @@ std::string text_readable(const std::vector<std::uint8_t>& raw) {
             case TextTokenKind::Glyph:
             case TextTokenKind::Space: s += text_glyph_utf8(t.code); break;
             case TextTokenKind::Pause:
-                std::snprintf(buf, sizeof buf, "{PAUSE:%02X}", t.arg);
+                if (t.arg2 == 0x80) std::snprintf(buf, sizeof buf, "{PAUSE:%02X}", t.arg);
+                else std::snprintf(buf, sizeof buf, "{PAUSE:%02X:%02X}", t.arg, t.arg2);
                 s += buf;
                 break;
             case TextTokenKind::Control: s += text_control_name(t.code); break;
