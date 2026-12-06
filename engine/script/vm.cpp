@@ -9,12 +9,7 @@ namespace evermore::script {
 namespace {
 constexpr std::uint32_t kScripts = 0x938000;     // $93:8000, Kopf der Skripttabelle (Europa)
 constexpr std::uint32_t kMapScripts = 0x93801B;  // $93:801B, 5 Byte je Karte, die ersten 3 sind der Startzeiger
-constexpr std::uint32_t kBitMask = 0x80A87E;     // $80:A87E: 01 02 04 .. 80
-constexpr std::uint32_t kBitClear = 0x80A886;    // $80:A886: FE FD FB .. 7F
 
-std::uint16_t u16(unsigned v) {
-    return static_cast<std::uint16_t>(v);
-}
 }  // namespace
 
 Vm::Vm(Bytes rom) : mem(0x20000, 0), rom_(rom) {
@@ -93,9 +88,14 @@ void Vm::set_state(std::uint16_t state, std::uint16_t arg) {
 // Slots
 // ---------------------------------------------------------------------------------------------------------------
 std::uint16_t Vm::alloc(std::uint32_t packed) {
-    // $8CD2FD: erster freie Slot ab $28FC, ohne Obergrenze wie im Original. +7 bleibt stehen.
+    // $8CD2FD: erster freie Slot ab $28FC. Das Original prüft keine Obergrenze und überschriebe mit dem 21. Slot die
+    // Laufliste $2F28; hier hält die VM dann mit Fehler an. +7 bleibt stehen. Gibt 0 zurück, wenn kein Slot frei ist.
     std::uint16_t x = kSlotBase;
-    while (r16(x + kSlotState) != 0) x = u16(x + kSlotSize);
+    while (x < kList && r16(x + kSlotState) != 0) x = u16(x + kSlotSize);
+    if (x >= kList) {
+        fail("alle 20 Slots belegt");
+        return 0;
+    }
     const std::uint32_t pc = unpack(packed);
     w16(x + kSlotPc, u16(pc));
     mem[x + kSlotPc + 2u] = static_cast<std::uint8_t>(pc >> 16);
@@ -118,7 +118,7 @@ void Vm::append(std::uint16_t x) {
 
 std::uint16_t Vm::spawn(std::uint32_t packed) {
     const std::uint16_t x = alloc(packed);
-    append(x);
+    if (x) append(x);
     return x;
 }
 
@@ -126,7 +126,9 @@ void Vm::start_map(int map) {
     // $8CD27E, ohne die Kartenvariablen ($23D3 usw.), die der Kartenlader setzt
     const std::uint32_t e = kMapScripts + 5u * static_cast<std::uint32_t>(map);
     const std::uint32_t packed = rom8(e) | rom8(e + 1) << 8 | static_cast<std::uint32_t>(rom8(e + 2)) << 16;
+    // Wie im Original zählt der Start den Halter der Figur ($3E) nicht hoch, END zählt ihn trotzdem herunter.
     const std::uint16_t x = alloc(packed);
+    if (!x) return;
     w16(x + kSlotEntity, r16(kPlayer));
     append(x);
 }
@@ -166,7 +168,15 @@ void Vm::run_slot(std::uint16_t y) {
     w16(y + kSlotState, static_cast<std::uint16_t>(SlotState::Run));
     pc_ = r16(y + kSlotPc) | static_cast<std::uint32_t>(mem[y + kSlotPc + 2u]) << 16;
     save_pc_ = true;
+    // Das Original läuft, bis der Slot abgibt; eine Schleife ohne Abgabe (etwa 04 FD FF) hinge den Takt. Hier hält
+    // die VM nach kMaxStepsPerRun Befehlen mit Fehler an.
+    constexpr int kMaxStepsPerRun = 100000;
+    int steps = 0;
     while (step() && error.empty()) {
+        if (++steps >= kMaxStepsPerRun) {
+            fail("Slot gibt nicht ab");
+            return;
+        }
     }
     if (!error.empty() || !save_pc_) return;
     w16(slot_ + kSlotPc, u16(pc_));
@@ -331,6 +341,7 @@ void Vm::install_variable_ops() {
 void Vm::call(std::uint32_t packed) {
     // $8CD7C3: das Kind ersetzt den Rufer in der Liste und läuft im selben Durchlauf; END stellt den Rufer zurück.
     const std::uint16_t x = alloc(packed);
+    if (!x) return;
     w16(x + kSlotParent, slot_);
     const std::uint16_t ent = r16(slot_ + kSlotEntity);
     w16(x + kSlotEntity, ent);
@@ -353,12 +364,17 @@ bool Vm::call_relative(std::uint32_t op_addr, std::uint16_t off) {
 void Vm::read_args() {
     // $8CD6FE: Anzahl, dann so viele Ausdrücke nach $0E82
     const unsigned n = fetch8();
+    if (n > kArgCount) {  // mehr als die 10 Argumentwörter schriebe über $0E96 hinaus
+        fail("mehr als 10 Argumente");
+        return;
+    }
     for (unsigned k = 0; k < n; ++k) w16(kArgs + 2 * k, expr());
 }
 
 void Vm::install_call_ops() {
     set_op(0x07, [](Vm& vm) {  // CALL_ABS24 ($8CD7E9): eigener Slot hinten in der Liste
         const std::uint16_t x = vm.alloc(vm.fetch24());
+        if (!x) return false;
         const std::uint16_t ent = vm.r16(vm.slot() + kSlotEntity);
         vm.w16(x + kSlotEntity, ent);
         if (ent) vm.w16(ent + kEntityRefs, u16(vm.r16(ent + kEntityRefs) + 1));
@@ -386,6 +402,7 @@ void Vm::install_call_ops() {
     set_op(0xB3, [](Vm& vm) {  // CALL_MULTI_R16 ($8CD71A): Argumente, dann relativer Aufruf
         const std::uint32_t at = vm.pc() - 1;
         vm.read_args();
+        if (!vm.error.empty()) return false;
         return vm.call_relative(at, vm.fetch16());
     });
 }

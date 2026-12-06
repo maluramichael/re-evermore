@@ -11,11 +11,6 @@
 namespace evermore::script {
 
 namespace {
-constexpr std::uint32_t kBitMask = 0x80A87E;  // $80:A87E: 01 02 04 .. 80
-
-std::uint16_t u16(unsigned v) {
-    return static_cast<std::uint16_t>(v);
-}
 
 // Vergleichswert ($8CEF6B): hi zählt nur, wenn lo negativ ist.
 std::uint32_t wide(std::uint16_t lo, std::uint16_t hi) {
@@ -34,114 +29,80 @@ std::uint16_t Vm::pop() {
 }
 
 std::uint16_t Vm::expr() {
+    // Im Original liegen abgelegte Werte auf dem CPU-Stapel; bleibt einer übrig, stürzt das Spiel beim RTL ab. Hier
+    // hält die VM dann mit Fehler an.
+    stack_.clear();
+    const auto done = [&] {
+        if (!stack_.empty()) fail("Ausdruck: Stapel nicht leer");
+        return lo_;
+    };
     for (;;) {
         if (!error.empty()) return 0;
         const std::uint8_t b = fetch8();
         const std::uint8_t i = b & 0x7F;
-        if (i == 0x00) return lo_;  // $8CEE63: endet ohne Blick auf Bit 7
-        if (!expr_load(i) && !expr_arith(i) && !expr_compare(i) && !expr_special(i)) {
+        if (i == 0x00) return done();  // $8CEE63: endet ohne Blick auf Bit 7
+        if (!expr_constant(i) && !expr_variable(i) && !expr_arith(i) && !expr_compare(i) && !expr_special(i)) {
             fail(std::format("Ausdrucksbyte ${:02X} ohne Nachbau", b));
             return 0;
         }
-        if (b & 0x80) return lo_;
+        if (b & 0x80) return done();
     }
 }
 
-// Konstanten und Variablen ($30-$4F, $60-$6F, $01-$13)
-bool Vm::expr_load(std::uint8_t i) {
-    const auto local = [&](unsigned b) -> std::uint32_t { return u16(slot_ + kSlotLocals + b); };
-    const auto bit_test = [&](std::uint32_t addr, unsigned bit) {
-        lo_ = (rom8(kBitMask + bit) & mem[addr]) ? 1 : 0;
-        hi_ = 0;
-    };
-    const auto signed_byte = [&](std::uint32_t addr) {  // $8CF1A2: hi in beiden Fällen $FFFF
-        const std::uint16_t v = r16(addr);
-        lo_ = (v & 0x80) ? u16(v | 0xFF00) : u16(v & 0xFF);
-        hi_ = 0xFFFF;
-    };
-    const auto set = [&](std::uint16_t lo, std::uint16_t hi) {
-        lo_ = lo;
+// Konstanten ($30-$4F, $60-$6F) und Direktwerte ($01-$04)
+bool Vm::expr_constant(std::uint8_t i) {
+    const auto set = [&](unsigned lo, std::uint16_t hi) {
+        lo_ = u16(lo);
         hi_ = hi;
+        return true;
     };
-    if (i >= 0x30 && i <= 0x3F) {
-        set(i & 0x0F, 0);
-        return true;
-    }
-    if (i >= 0x60 && i <= 0x6F) {  // $8CEE7F
-        set(u16(0x10 + (i & 0x0F)), 0);
-        return true;
-    }
-    if (i >= 0x40 && i <= 0x4F) {
-        set(u16(0xFFF0 | (i & 0x0F)), 0xFFFF);
-        return true;
-    }
+    if (i >= 0x30 && i <= 0x3F) return set(i & 0x0F, 0);
+    if (i >= 0x40 && i <= 0x4F) return set(0xFFF0 | (i & 0x0F), 0xFFFF);
+    if (i >= 0x60 && i <= 0x6F) return set(0x10 + (i & 0x0F), 0);  // $8CEE7F
     switch (i) {
         case 0x01:
-            set(u16(0xFF00 | fetch8()), 0xFFFF);
-            return true;
+            return set(0xFF00 | fetch8(), 0xFFFF);
         case 0x02:
-            set(fetch8(), 0);
-            return true;
+            return set(fetch8(), 0);
         case 0x03:
-            set(fetch16(), 0xFFFF);
-            return true;
+            return set(fetch16(), 0xFFFF);
         case 0x04:
-            set(fetch16(), 0);
-            return true;
-        case 0x05: {
-            const std::uint16_t a = fetch16();
-            bit_test(kVarsA + (a >> 3u), a & 7u);
-            return true;
-        }
-        case 0x0A: {
-            const std::uint16_t a = fetch16();
-            bit_test(kVarsB + (a >> 3u), a & 7u);
-            return true;
-        }
-        case 0x0F: {
-            const std::uint8_t a = fetch8();
-            bit_test(local(a >> 3u), a & 7u);
-            return true;
-        }
-        case 0x06:
-            signed_byte(kVarsA + fetch16());
-            return true;
-        case 0x0B:
-            signed_byte(kVarsB + fetch16());
-            return true;
-        case 0x10:
-            signed_byte(local(fetch8()));
-            return true;
-        case 0x07:
-            set(mem[kVarsA + fetch16()], 0);
-            return true;
-        case 0x0C:
-            set(mem[kVarsB + fetch16()], 0);
-            return true;
-        case 0x11:
-            set(mem[local(fetch8())], 0);
-            return true;
-        case 0x08:
-            set(r16(kVarsA + fetch16()), 0xFFFF);
-            return true;
-        case 0x09:
-            set(r16(kVarsA + fetch16()), 0);
-            return true;
-        case 0x0D:
-            set(r16(kVarsB + fetch16()), 0xFFFF);
-            return true;
-        case 0x0E:
-            set(r16(kVarsB + fetch16()), 0);
-            return true;
-        case 0x12:
-            set(r16(local(fetch8())), 0xFFFF);
-            return true;
-        case 0x13:
-            set(r16(local(fetch8())), 0);
-            return true;
+            return set(fetch16(), 0);
         default:
             return false;
     }
+}
+
+// Variablen ($05-$13): drei Gruppen ($2258 + Wort, $2834 + Wort, lokal + Byte) zu je fünf Arten: Bit, Byte mit
+// Vorzeichen (hi in beiden Fällen $FFFF, $8CF1A2), Byte, Wort mit hi = $FFFF, Wort mit hi = 0.
+bool Vm::expr_variable(std::uint8_t i) {
+    if (i < 0x05 || i > 0x13) return false;
+    const unsigned group = (i - 0x05u) / 5, kind = (i - 0x05u) % 5;
+    const std::uint16_t arg = group == 2 ? fetch8() : fetch16();
+    const auto addr = [&](unsigned off) -> std::uint32_t {
+        return group == 0 ? kVarsA + off : group == 1 ? kVarsB + off : u16(slot_ + kSlotLocals + off);
+    };
+    switch (kind) {
+        case 0:
+            lo_ = (rom8(kBitMask + (arg & 7u)) & mem[addr(arg >> 3u)]) ? 1 : 0;
+            hi_ = 0;
+            break;
+        case 1: {
+            const std::uint16_t v = r16(addr(arg));
+            lo_ = (v & 0x80) ? u16(v | 0xFF00) : u16(v & 0xFF);
+            hi_ = 0xFFFF;
+            break;
+        }
+        case 2:
+            lo_ = mem[addr(arg)];
+            hi_ = 0;
+            break;
+        default:
+            lo_ = r16(addr(arg));
+            hi_ = kind == 3 ? 0xFFFF : 0;
+            break;
+    }
+    return true;
 }
 
 // Einstellige und binäre Rechnung ($14-$1D, $24-$29)

@@ -32,19 +32,19 @@ void install_operand_reader(Vm& vm, std::uint8_t op, std::string_view pattern) {
 void install_fades(Vm& vm) {
     using namespace script;
     vm.set_op(0x27, [](Vm& v) {  // FADE_OUT ($8CDFF9)
-        v.w16(kFadeMax, 0x0F);
-        v.w16(kFadeRequest, 0x8000);
+        v.w16(kFadeMax, kFullBrightness);
+        v.w16(kFadeRequest, kFadeRunning);  // Ziel 0
         return true;
     });
     vm.set_op(0x26, [](Vm& v) {  // Karte zeigen ($8CE007): Kamera aufs Ziel, dann auf Helligkeit 15 einblenden
-        v.w16(kFadeMax, 0x0F);
+        v.w16(kFadeMax, kFullBrightness);
         const std::uint8_t b = v.mem[kBrightness];
-        if ((b & 0x80) || (b & 0x0F) == 0) {
+        if ((b & kForcedBlank) || (b & kFullBrightness) == 0) {
             // $8085D8 (Bild aus, nur wenn nicht schon abgeschaltet) gehört zur SNES-Ausgabe der Szene.
             place_camera(v);
             v.w16(kBrightness, 0);
         }
-        v.w16(kFadeRequest, 0x800F);
+        v.w16(kFadeRequest, kFadeRunning | kFullBrightness);
         return true;
     });
 }
@@ -54,7 +54,7 @@ void install_objects(Vm& vm, Field& f) {
     vm.set_op(0x5C, [field](Vm& v) {  // SET_OBJ_STATE ($8CE1CC, $90A372): sofort mit Bit 15 oder schwarzem Bild
         const std::uint16_t index = v.expr();
         const std::uint16_t target = v.expr();
-        const bool immediate = (target & 0x8000) || (v.mem[script::kBrightness] & 0x80);
+        const bool immediate = (target & 0x8000) || (v.mem[script::kBrightness] & script::kForcedBlank);
         field->set_object(index, target, immediate);
         return true;
     });

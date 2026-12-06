@@ -5,6 +5,15 @@
 
 namespace evermore::script {
 
+// 16-Bit-Wert wie in einem 16-Bit-Register des Originals (Überlauf abgeschnitten)
+constexpr std::uint16_t u16(unsigned v) {
+    return static_cast<std::uint16_t>(v);
+}
+
+// Bitmasken in der ROM für die Flag-Befehle und -Ausdrücke
+constexpr std::uint32_t kBitMask = 0x80A87E;   // $80:A87E: 01 02 04 .. 80
+constexpr std::uint32_t kBitClear = 0x80A886;  // $80:A886: FE FD FB .. 7F
+
 // Variablen der Skripte
 constexpr std::uint16_t kVarsA = 0x2258;  // Flags und Wörter, Befehle *_2258
 constexpr std::uint16_t kVarsB = 0x2834;  // Flags und Wörter, Befehle *_2834
@@ -61,5 +70,7 @@ constexpr std::uint16_t kMapBounds = 0x23E9;  // links, oben, rechts, unten der 
 constexpr std::uint16_t kBrightness = 0x0106;   // Schatten von INIDISP
 constexpr std::uint16_t kFadeRequest = 0x0B83;  // Bit 15 = Blende läuft, unteres Byte = Ziel
 constexpr std::uint16_t kFadeMax = 0x0B8B;
+constexpr std::uint16_t kFadeRunning = 0x8000;                       // Bit 15 von $0B83
+constexpr std::uint8_t kForcedBlank = 0x80, kFullBrightness = 0x0F;  // INIDISP
 
 }  // namespace evermore::script

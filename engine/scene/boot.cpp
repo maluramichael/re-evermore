@@ -56,6 +56,21 @@ constexpr int kTitleSecond = 420;  // zweiter Durchlauf der Engine-Initialisieru
 constexpr int kTitleFadeIn = 507;  // Helligkeit 1 bis 15 und Kamerafahrt beginnen
 constexpr int kTitleMap = 506;     // Ergebnis des Kartenladers im VRAM, BG1-Tilemap gefüllt ($909380)
 
+// VRAM (Byteadressen) und CGRAM (Farbnummern) der Titelszene
+constexpr unsigned kVramLogoChr = 0x8000, kVramLogoMap = 0x0000, kVramPresentsChr = 0x4000;  // Logo
+constexpr std::size_t kVramBg3Map = 0x1000;                                                  // BG3-Tilemap, Wort $0800
+constexpr std::size_t kVramHudMap = 0x1700;    // BG3-Zeilen 28 und 29 ($C4:1FF4)
+constexpr std::size_t kVramHudChr1 = 0x3E80;   // Zeichen $3E8 ($C4:2054)
+constexpr std::size_t kVramHudChars = 0x3E90;  // Zeichen $3E9-$3FD (HudAssets), danach $3FE
+constexpr std::size_t kVramBlank2 = 0x3FE0, kVramBlank = 0x3FF0, kVramChrBase = 0x4000;
+constexpr std::size_t kVramMaps = 0x1000;     // Tilemaps BG1/BG2 der Karte
+constexpr std::size_t kVramBgChars = 0x8000;  // BG-Zeichen der Karte ab kVramChrBase
+constexpr std::size_t kBank7fBg3 = 0xC800;    // $7F:C800, Puffer der BG3-Tilemap
+constexpr std::size_t kHudRow0 = 24, kHudRow1 = 28, kHudCol0 = 3, kHudCol1 = 31;  // HUD-Rechteck ($8F87D4)
+constexpr std::uint16_t kHudRectTile = 0x23FF;
+constexpr std::size_t kCgHud = 0, kCgHud2 = 8, kCgRoom = 16, kCgObjA = 225, kCgObjB = 241, kCgObjShared = 193;
+constexpr std::size_t kCgCleared = 190;  // $7E6303 nach dem Löschen des WRAM
+
 }  // namespace
 
 BootData extract_boot(Bytes rom) {
@@ -156,11 +171,11 @@ void BootScene::vram_copy(unsigned byte_addr, const std::uint8_t* src, std::size
 }
 
 void BootScene::logo_upload_presents() {
-    vram_copy(0x4000, d_.presents_chr.data(), d_.presents_chr.size());
+    vram_copy(kVramPresentsChr, d_.presents_chr.data(), d_.presents_chr.size());
     // $80B49F: BG3-Tilemap ab Wort $0800 mit $240 Einträgen $2000 (Kachel 0, Priorität) füllen.
     for (unsigned i = 0; i < 0x240; ++i) {
-        ppu_.vram[0x1000 + 2 * i] = 0x00;
-        ppu_.vram[0x1000 + 2 * i + 1] = 0x20;
+        ppu_.vram[kVramBg3Map + 2 * i] = 0x00;
+        ppu_.vram[kVramBg3Map + 2 * i + 1] = 0x20;
     }
 }
 
@@ -256,19 +271,19 @@ void BootScene::title_palettes(bool second) {
         for (std::size_t i = 0; i < n; ++i) c[at + i] = src[i] & 0x7FFF;
     };
     if (!second) {
-        put(8, d_.hud.colors.data(), 8);
-        put(225, d_.obj_palette_a.data(), 15);
-        put(241, d_.obj_palette_b.data(), 15);
-        put(193, d_.obj_palette_a.data(), 15);
-        put(193, d_.obj_palette_b.data(), 15);
-        put(0, d_.hud_palette.data(), 8);
-        std::fill(c.begin() + 16, c.end(), std::uint16_t{0});  // $90CBF1: Farben 16-255 aus der Null an $808000
-        for (std::size_t r = 0; r < 7; ++r) put(16 * (r + 1), d_.room_palettes[r].data(), 16);  // über $7E61A7
+        put(kCgHud2, d_.hud.colors.data(), 8);
+        put(kCgObjA, d_.obj_palette_a.data(), 15);
+        put(kCgObjB, d_.obj_palette_b.data(), 15);
+        put(kCgObjShared, d_.obj_palette_a.data(), 15);
+        put(kCgObjShared, d_.obj_palette_b.data(), 15);
+        put(kCgHud, d_.hud_palette.data(), 8);
+        std::fill(c.begin() + kCgRoom, c.end(), std::uint16_t{0});  // $90CBF1: Farben 16-255 aus der Null an $808000
+        for (std::size_t r = 0; r < 7; ++r) put(kCgRoom + 16 * r, d_.room_palettes[r].data(), 16);  // über $7E61A7
     } else {
-        put(225, d_.obj_palette_a.data(), 15);
-        put(241, d_.obj_palette_b.data(), 15);
-        c[190] = 0;  // $7E6303, nach dem Löschen des WRAM 0
-        put(0, d_.hud_palette.data(), 8);
+        put(kCgObjA, d_.obj_palette_a.data(), 15);
+        put(kCgObjB, d_.obj_palette_b.data(), 15);
+        c[kCgCleared] = 0;
+        put(kCgHud, d_.hud_palette.data(), 8);
     }
 }
 
@@ -278,15 +293,16 @@ void BootScene::title_vram() {
     // ($8F87D4: x 3, y 24, 28 x 4) mit $23FF gefüllt hat.
     auto& v = ppu_.vram;
     bg3_.fill();
-    for (std::size_t row = 24; row < 28; ++row)
-        for (std::size_t col = 3; col < 31; ++col) write_u16(bg3_.map(), 0x1000 + 2 * (row * 32 + col), 0x23FF);
+    for (std::size_t row = kHudRow0; row < kHudRow1; ++row)
+        for (std::size_t col = kHudCol0; col < kHudCol1; ++col)
+            write_u16(bg3_.map(), kVramBg3Map + 2 * (row * 32 + col), kHudRectTile);
     bg3_.upload(v);
-    std::copy(d_.hud_map.begin(), d_.hud_map.end(), v.begin() + 0x1700);
-    std::copy(d_.hud_chr1.begin(), d_.hud_chr1.end(), v.begin() + 0x3E80);
-    std::copy(d_.hud.chars.begin(), d_.hud.chars.end(), v.begin() + 0x3E90);
-    std::copy(d_.hud_char_3fe.begin(), d_.hud_char_3fe.end(), v.begin() + 0x3E90 + 0x150);
-    std::fill(v.begin() + 0x3FE0, v.begin() + 0x3FF0, d_.blank_fill2);  // DMA mit festem Quellbyte
-    std::fill(v.begin() + 0x3FF0, v.begin() + 0x4000, d_.blank_fill);
+    std::copy(d_.hud_map.begin(), d_.hud_map.end(), v.begin() + kVramHudMap);
+    std::copy(d_.hud_chr1.begin(), d_.hud_chr1.end(), v.begin() + kVramHudChr1);
+    std::copy(d_.hud.chars.begin(), d_.hud.chars.end(), v.begin() + kVramHudChars);
+    std::copy(d_.hud_char_3fe.begin(), d_.hud_char_3fe.end(), v.begin() + kVramHudChars + d_.hud.chars.size());
+    std::fill(v.begin() + kVramBlank2, v.begin() + kVramBlank, d_.blank_fill2);  // DMA mit festem Quellbyte
+    std::fill(v.begin() + kVramBlank, v.begin() + kVramChrBase, d_.blank_fill);
     title_load_map();
 }
 
@@ -296,7 +312,7 @@ void BootScene::title_load_map() {
     field_.emplace(d_.title_room_data);
     FieldCarry before;  // Bank $7F vor dem Lader: nur der BG3-Puffer $7FC800
     before.bank7f.assign(0x10000, 0);
-    std::copy_n(bg3_.map().begin() + 0x1000, 0x800, before.bank7f.begin() + 0xC800);
+    std::copy_n(bg3_.map().begin() + kVramBg3Map, 0x800, before.bank7f.begin() + kBank7fBg3);
     snes_.emplace(*field_, std::move(before), ppu_.vram);
     install_title_ops(vm_, *field_);
     script::init_game_variables(vm_, false);  // wie das Orakel: SRAM leer
@@ -313,8 +329,7 @@ void BootScene::title_load_map() {
     snes_->fill(*field_);
     script::step_fade(vm_);
     script::move_camera(vm_);
-    std::copy_n(snes_->vram.begin(), 0x1000, ppu_.vram.begin());
-    std::copy_n(snes_->vram.begin() + 0x4000, 0x8000, ppu_.vram.begin() + 0x4000);
+    copy_map_vram();
 }
 
 void BootScene::title_exit_fade() {
@@ -327,6 +342,12 @@ void BootScene::title_exit_fade() {
         sh_.inidisp = 0x8F;
         exit_fade_ = -1;
     }
+}
+
+void BootScene::copy_map_vram() {
+    // SNES-Ausgabe der Karte: Tilemaps BG1/BG2 und BG-Zeichen; BG3, HUD und Sprites bleiben.
+    std::copy_n(snes_->vram.begin(), kVramMaps, ppu_.vram.begin());
+    std::copy_n(snes_->vram.begin() + kVramChrBase, kVramBgChars, ppu_.vram.begin() + kVramChrBase);
 }
 
 void BootScene::title_tick(bool first, std::uint16_t pad_new) {
@@ -355,8 +376,7 @@ void BootScene::title_tick(bool first, std::uint16_t pad_new) {
     snes_->stamp(*field_);
     snes_->sync(*field_);
     snes_->nmi();
-    std::copy_n(snes_->vram.begin(), 0x1000, ppu_.vram.begin());
-    std::copy_n(snes_->vram.begin() + 0x4000, 0x8000, ppu_.vram.begin() + 0x4000);
+    copy_map_vram();
 }
 
 void BootScene::step(std::uint16_t pad_new) {
@@ -395,8 +415,8 @@ void BootScene::step(std::uint16_t pad_new) {
 
     // Austastlücke nach der NMI und Ladezeit in der Zwangsaustastung.
     if (f == kLogoRegisters) logo_registers();
-    if (f == kChrLoaded) vram_copy(0x8000, d_.logo_chr.data(), d_.logo_chr.size());
-    if (f == kMapLoaded) vram_copy(0x0000, d_.logo_map.data(), d_.logo_map.size());
+    if (f == kChrLoaded) vram_copy(kVramLogoChr, d_.logo_chr.data(), d_.logo_chr.size());
+    if (f == kMapLoaded) vram_copy(kVramLogoMap, d_.logo_map.data(), d_.logo_map.size());
     if (f == kPresentsLoaded) logo_upload_presents();
     if (iterate) {
         logo_iteration_after_nmi();

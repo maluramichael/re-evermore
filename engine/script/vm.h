@@ -86,7 +86,8 @@ private:
     void read_args();
 
     // Ausdrucksteile (expr.cpp)
-    bool expr_load(std::uint8_t index);
+    bool expr_constant(std::uint8_t index);
+    bool expr_variable(std::uint8_t index);
     bool expr_arith(std::uint8_t index);
     bool expr_compare(std::uint8_t index);
     bool expr_special(std::uint8_t index);
@@ -95,7 +96,7 @@ private:
     void expr_shift(bool left);
     std::uint16_t pop();
 
-    Bytes rom_;
+    Bytes rom_;  // nicht besitzende Sicht: die ROM muss länger leben als die VM
     std::array<Op, 256> ops_{};
     std::uint16_t slot_ = 0;            // $7E
     std::uint16_t index_ = 0;           // $80: Stelle in der Liste

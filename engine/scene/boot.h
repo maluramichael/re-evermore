@@ -106,6 +106,7 @@ private:
     void title_load_map();
     void title_tick(bool first, std::uint16_t pad_new);
     void title_exit_fade();
+    void copy_map_vram();
 
     const BootData& d_;
     PpuState ppu_;

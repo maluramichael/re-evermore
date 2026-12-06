@@ -3,10 +3,6 @@
 namespace evermore::script {
 
 namespace {
-std::uint16_t u16(unsigned v) {
-    return static_cast<std::uint16_t>(v);
-}
-
 // Eine Achse von $909F46: steht das Ziel näher als ein Schritt, springt die Kamera hin, sonst ein Schritt.
 // Die Vergleiche prüfen wie im Original nur das Vorzeichen der 16-Bit-Differenz.
 std::uint16_t approach(std::uint16_t from, std::uint16_t target, std::uint16_t step) {

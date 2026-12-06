@@ -47,7 +47,8 @@ void load_bank7f(const Room& room, std::vector<std::uint8_t>& bank) {
     for (std::size_t j = 0; j < 4; ++j) put(self + 2 * j, static_cast<std::uint16_t>(self));
     // Ring $7FA000 des LZSS-Entpackers (4 KB): erst die Grafikliste aus Block 1 als Differenzen, darüber Block 3;
     // $90A0E5 schreibt die Grafik-IDs von Bild 0 der Kanäle an den Anfang. $7FC300: die Grafikliste als Summen.
-    // Gemessen an Karte 97 (WRAM-Abzüge der Titelszene).
+    // Gemessen an Karte 97 (WRAM-Abzüge der Titelszene). Raster und Stempel enden in allen 127 Karten unter $8000
+    // (größte: Karte 101 bis $7FB0), der Ring überlappt sie also nie.
     const std::size_t block1 = room.graphics.size() - room.anims.size();
     std::uint16_t prev = 0;
     for (std::size_t k = 0; k < block1; ++k) {

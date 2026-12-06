@@ -1,6 +1,5 @@
 // Skript-VM (engine/script): Ausdrücke und Ablauf an einer Mini-ROM, dazu das Startskript der Titelszene (Karte 97)
 // Takt für Takt gegen den Mesen-Mitschnitt (secret-of-evermore-re/tools/mesen/title_script_trace.lua).
-#include <filesystem>
 #include <format>
 #include <fstream>
 #include <functional>
@@ -14,6 +13,7 @@
 #include "scene/boot.h"
 #include "script/main_loop.h"
 #include "script/vm.h"
+#include "support.h"
 
 using namespace evermore;
 using namespace evermore::script;
@@ -165,8 +165,7 @@ bool start_flag(const TraceTick& t) {
 // des Schritts zu Bild k + 506.
 void run_title_trace(const std::string& rom_dir, const std::string& trace_dir, int start_frame,
                      const std::function<void(const BootScene&)>& at_handover = {}) {
-    std::vector<std::uint8_t> rom;
-    load_rom((std::filesystem::path(rom_dir) / "Secret of Evermore (Europe).sfc").wstring(), rom);
+    const std::vector<std::uint8_t> rom = evermore::test::load_europe_rom(rom_dir);
     if (rom.empty()) return skip("keine Europa-ROM");
     const std::string path = rom_dir + "/../title/" + trace_dir + "/script.txt";
     const std::vector<TraceTick> trace = load_trace(path);
@@ -181,6 +180,8 @@ void run_title_trace(const std::string& rom_dir, const std::string& trace_dir, i
             press_frame = static_cast<int>(i) + kTickToFrame;
             break;
         }
+    check(start_frame == 0 || press_frame > 0, trace_dir + ": Start-Flag $495 im Mitschnitt gefunden");
+    if (start_frame > 0 && press_frame < 0) return;
     const BootData data = extract_boot(rom);
     BootScene scene(data, rom);
     std::size_t k = 1;
@@ -202,7 +203,10 @@ void run_title_trace(const std::string& rom_dir, const std::string& trace_dir, i
         fade += std::format("{:X} ", scene.state().regs.inidisp);
     }
     if (start_frame >= 2200) check(fade == "F E D C B A 9 8 7 6 5 4 3 2 1 8F ", trace_dir + ": Ausblenden " + fade);
-    if (at_handover && scene.title_faded()) at_handover(scene);
+    if (at_handover) {
+        check(scene.title_faded(), trace_dir + ": Ausblenden fertig, Übergabe erreicht");
+        if (scene.title_faded()) at_handover(scene);
+    }
     const Vm& vm = scene.script();
     check(vm.error.empty(), "VM ohne Fehler: " + vm.error);
     check(bad.empty(), trace_dir + ": Skriptvariablen, Flags, Kamera und Slot je Takt gleich bis Takt " +
@@ -252,4 +256,32 @@ EVERMORE_TEST_DATA(script_title_hands_over_to_name_entry) {
         check(bad == 0,
               "Übergabe: Tilemaps BG1-BG3 und BG-Zeichen gleich dem Abzug (" + std::to_string(bad) + " Bytes anders)");
     });
+}
+
+// Schutz vor kaputtem Bytecode: die VM hält mit Fehler an, statt den Takt zu hängen oder fremden Speicher zu
+// überschreiben (das Original prüft das nicht).
+EVERMORE_TEST(script_guards) {
+    {
+        MiniRom r;
+        r.put(0x938000, {0x04, 0xFD, 0xFF});  // SKIP auf sich selbst
+        Vm vm(r.bytes);
+        vm.spawn(0);
+        vm.tick();
+        check(!vm.error.empty(), "Schleife ohne Abgabe hält die VM an: " + vm.error);
+    }
+    {
+        MiniRom r;
+        Vm vm(r.bytes);
+        for (int i = 0; i < 20; ++i) vm.spawn(0);
+        check(vm.error.empty(), "20 Slots frei");
+        check(vm.spawn(0) == 0 && !vm.error.empty(), "der 21. Slot schlägt fehl: " + vm.error);
+    }
+    {
+        MiniRom r;
+        r.put(0x938000, {0xB3, 0x0B});  // CALL_MULTI_R16 mit 11 Argumenten
+        Vm vm(r.bytes);
+        vm.spawn(0);
+        vm.tick();
+        check(!vm.error.empty(), "mehr als 10 Argumente halten die VM an: " + vm.error);
+    }
 }

@@ -12,7 +12,6 @@
 #include <windows.h>
 
 #include <cstdio>
-#include <filesystem>
 #include <fstream>
 #include <map>
 #include <sstream>
@@ -23,6 +22,7 @@
 #include "rom/rom_check.h"
 #include "scene/boot.h"
 #include "scene/ppu_writer.h"
+#include "support.h"
 
 using namespace evermore;
 using evermore::test::check;
@@ -185,10 +185,8 @@ EVERMORE_TEST(title_ppu_writer_latches) {
 }
 
 EVERMORE_TEST_DATA(title_boot_matches_mesen) {
-    std::vector<std::uint8_t> rom;
-    load_rom((std::filesystem::path(rom_dir) / "Secret of Evermore (Europe).sfc").wstring(), rom);
-    check(!rom.empty(), "Europa-ROM geladen");
-    if (rom.empty()) return;
+    const std::vector<std::uint8_t> rom = evermore::test::load_europe_rom(rom_dir);
+    if (rom.empty()) return evermore::test::skip("keine Europa-ROM");
     const BootData data = extract_boot(rom);
     check(data.logo_chr.size() == 0x1800 && data.presents_chr.size() == 0x1400, "Logo-Daten aus der ROM");
 
@@ -288,4 +286,5 @@ EVERMORE_TEST_DATA(title_boot_matches_mesen) {
         if (t->compared > 0) msg += " (Bilder " + std::to_string(t->first) + " bis " + std::to_string(t->last) + ")";
         check(t->bad == 0, msg);
     }
+    check(regs.compared > 0 && vram.compared > 0 && vfull.compared > 0, "Abzüge enthalten Register und VRAM");
 }
