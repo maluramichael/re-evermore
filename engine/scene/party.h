@@ -1,0 +1,21 @@
+#pragma once
+// Gruppe des neuen Spiels ($8F803C, aus $808CC1 gleich nach $8FB15D): Sätze von Junge und Hund ($0A26, $0A70) aus der
+// ROM, Ausrüstung (Waffe des Jungen $8F91E6 mit $8F81C9, Hund $8F9441), dann die Figurenblöcke $4E89 und $4F37 wie
+// LOAD_NPC_B über $8FB055 an (0, 0), in die Zeichenkette, mit Paletten. Belegt mit dem Schreib-Mitschnitt von Bild
+// 2619 (secret-of-evermore-re tools/mesen/intro_write_watch.lua) und dem WRAM-Abzug davor und danach
+// (tools/mesen/intro_wram_dump.lua).
+//
+// Nicht nachgebaut, weil der Vorspann es nicht braucht: die Werte nach Stufe und Ausrüstung ($8F8388, $8F855D: z. B.
+// $0A3F-$0A43, $0A89-$0A8D) und die Zahlen im HUD-Puffer ($8F911A); sie bleiben, wie sie im Speicher stehen.
+#include "scene/actors.h"
+#include "script/vm.h"
+
+namespace evermore {
+
+void new_party(script::Vm& vm, ActorEngine& engine);
+
+// $90CC1F (Ende jedes Kartenladers): Farbe 15 der OBJ-Zeilen im Palettenpuffer 0, Merker der Zeilen 0-5 leer, Zeile 6
+// und 7 neu aus den Paletten von Junge ($0A2F) und Hund ($0A79), Farbe 190 aus $0F52.
+void load_party_palettes(script::Vm& vm, ActorEngine& engine);
+
+}  // namespace evermore

@@ -42,6 +42,17 @@ constexpr std::uint16_t kSpawnField24 = 0x2533, kActionGate = 0x23D9;
 constexpr std::uint16_t kPrioFlag = 0x23C1;
 constexpr std::uint16_t kSpawnClearA = 0x15D4, kSpawnClearB = 0x08EA;  // $8FB0F4/$8FB0F7: beim Anlegen 0
 constexpr std::uint16_t kNpcScriptA = 0x0EA4, kNpcScriptB = 0x0EAE, kNpcSlots = 5;
+constexpr std::uint16_t kNpcScriptCursor = 0x0EBE;  // $8FB18B: = $3DE5 (Bedeutung offen)
+constexpr std::uint16_t kIdleTimer = 0x1466;        // Zeitgeber, $8FB23E aus dem Zufall
+// Listen, die $8FB15D leert: $90D7EE (vier Wörter ab $0ECC im Abstand $1B, $0F36), $90DC44 (Effekte $6387-$64E6 zu $2C
+// Byte, Ring $0EC4), $8FDEBE (60 Plätze zu $10 Byte ab $5DC3, Ringe $0EC0/$0EC2, Zähler $2431-$2433 und $6183/$6185;
+// Bedeutung offen).
+constexpr std::uint16_t kFxStop = 0x0F36, kFxClear = 0x0ECC;
+constexpr int kFxClearLast = 0x51, kFxClearStep = 0x1B;
+constexpr std::uint16_t kFxRing = 0x0EC4, kFxFirst = 0x6387, kFxEnd = 0x64E7, kFxSize = 0x2C;
+constexpr std::uint16_t kListBTimerA = 0x2433, kListBTimerB = 0x2431, kListBCountA = 0x6183, kListBCountB = 0x6185;
+constexpr std::uint16_t kListBRingA = 0x0EC0, kListBRingB = 0x0EC2, kListBFirst = 0x5DC3, kListBSize = 0x10;
+constexpr int kListBCount = 60;
 constexpr std::uint16_t kLastBlockNext = kNpcFirst + (kNpcCount - 1) * kNpcSize + kNext;    // $4E59
 constexpr std::uint16_t kLastBlockState = kNpcFirst + (kNpcCount - 1) * kNpcSize + kState;  // $4E0B
 
@@ -55,6 +66,7 @@ constexpr std::uint16_t kSlotWake = 0x09;  // Slot: Bits, auf die das Skript war
 // ROM
 constexpr std::uint32_t kNpcRecords = 0x8EB55A;  // Zeiger je Figurennummer in Bank $8E
 constexpr std::uint32_t kRecordBank = 0x8E0000;
+constexpr std::uint16_t kRamRecords = 0x2000;     // Bank $8E darunter: WRAM-Spiegel
 constexpr std::uint32_t kActions = 0xC40000;      // 3 Byte je Eintrag: Skript (16 Bit), Bank/Kennbits
 constexpr std::uint32_t kActionIndex = 0xC442D2;  // Aktion -> Eintrag ($8CE53D)
 constexpr std::uint32_t kFacingStep = 0x90815B;   // $908130: Eintrag je Blickrichtung
@@ -115,31 +127,48 @@ std::uint16_t ActorEngine::attribute_at(std::uint16_t x, std::uint16_t y) const 
     return grid ? grid().attribute_at(x, y) : 0;
 }
 
-void ActorEngine::reset_new(Vm& vm, std::span<const std::uint16_t> obj_cgram) {
+void ActorEngine::reset_new(Vm& vm) {
     uploads_.clear();
-    // $8FB15D: Freiliste aller Blöcke in Reihenfolge, Ketten leer, Zähler 0; $90DC44: Effekte frei (Szene).
-    for (std::uint16_t k = 0; k < kNpcCount - 1; ++k) {
-        const auto e = u16(kNpcFirst + k * kNpcSize);
-        vm.w16(e + kNext, k + 1 < kNpcCount - 1 ? u16(e + kNpcSize) : 0);
-    }
-    vm.w16(kAnchorFree + kNext, kNpcFirst);
-    vm.w16(kAnchorActive + kNext, 0);
-    vm.w16(kAnchorWaiting + kNext, 0);
-    // Zähler nach dem ersten Durchlauf der Karte (WRAM-Abzug von Bild 507): Junge und Hund aktiv, Grenze 6, ein
-    // Durchlauf ohne Verzug. Den Kartenlader dahinter baut die Titelszene nicht Schritt für Schritt nach.
-    vm.w16(kActiveCount, 2);
-    vm.w16(kWaitingCount, 0);
-    vm.w16(kNpcCount2, 2);
-    vm.w16(kActiveLimit, 6);
-    vm.w16(kLagPasses, 0);
-    vm.w16(kSmoothPasses, 0);
-    vm.w16(kSpawnField24, 0);
+    // $8FB15D: Effektlisten frei ($90D7EE, $90DC44, $8FDEBE), Zähler 0, Heimat aus der Lage, Zeitgeber $1466 aus dem
+    // Zufall ($8FB23E), Zeichenkette leer, alle 30 Blöcke der Reihe nach in der Freiliste (Block 29 zuletzt, +$10 = 0
+    // für die Blöcke 0-28), NPC-Skripte leer, Steuerblöcke frei ($3BC7 = 0, $59, $B2, ..., zuletzt $FFFF).
+    vm.w16(kFxStop, 0);
+    for (int x = kFxClearLast; x >= 0; x -= kFxClearStep) vm.w16(u16(kFxClear + x), 0);
+    vm.w16(kFxRing, kFxFirst);
+    for (std::uint16_t x = kFxFirst; x < kFxEnd; x = u16(x + kFxSize)) vm.w16(u16(x + 0x10), 0);
+    vm.w16(kListBTimerA, 1);
+    vm.w16(kListBTimerB, 0x0258);
+    vm.w16(kListBCountA, 0);
+    vm.w16(kListBCountB, 0);
+    vm.w16(kListBRingA, kListBFirst);
+    vm.w16(kListBRingB, kListBFirst);
+    for (int k = 0; k < kListBCount; ++k) vm.w16(u16(kListBFirst + k * kListBSize + 0x0C), 0);
+    for (const std::uint16_t a : {kNpcCount2, kActiveCount, kWaitingCount, kSpawnField24}) vm.w16(a, 0);
     vm.w16(kSpawnHomeX, 0x8000);
     vm.w16(kSpawnHomeY, 0x8000);
-    vm.w16(kSpawnLevel, 0xFFFF);
-    vm.w16(kSpawnField40, 0xFFFF);
-    for (std::size_t i = 0; i < obj_cgram.size() && i < 128; ++i)
-        vm.w16(u16(kPalBuffer + 2 * (128 + static_cast<unsigned>(i))), obj_cgram[i]);
+    bool carry = false;  // aus der letzten Addition in $8FDEBE
+    const std::uint16_t r = script::random_step(vm.mem, carry);
+    vm.w16(kIdleTimer, u16((r & 0x07FF) + 0x04B0 + (carry ? 1 : 0)));
+    vm.w16(kChain, 0);
+    vm.w16(kNpcScriptCursor, kNpcFirst);
+    vm.w16(kNpcScriptA, 0);
+    vm.w16(kNpcScriptB, 0xFFFF);
+    vm.w16(kLastBlockNext, 0);
+    vm.w16(kLastBlockState, 0);
+    vm.w16(kFree, kNpcFirst);
+    for (unsigned n = 0; n < kNpcCount - 1; ++n) {
+        const std::uint16_t e = u16(kNpcFirst + n * kNpcSize);
+        vm.w16(e + kNext, u16(e + kNpcSize));
+        vm.w16(e + kState, 0);
+    }
+    vm.w16(kControlFree, 0);
+    std::uint16_t x = 0;
+    for (int k = 0; k < 5; ++k, x = u16(x + kControlStep)) {
+        vm.w16(u16(kControlLink + x), u16(x + kControlStep));
+        vm.w16(u16(kControlUsed + x), 0);
+    }
+    vm.w16(u16(kControlLink + x), 0xFFFF);
+    vm.w16(u16(kControlUsed + x), 0);
 }
 
 void ActorEngine::reset_map(Vm& vm) {
@@ -172,6 +201,15 @@ void ActorEngine::reset_map(Vm& vm) {
     vm.w16(u16(kControlUsed + x), 0);
 }
 
+void ActorEngine::reset_palettes(Vm& vm) {
+    constexpr std::uint16_t kQueueA = 0x1290, kQueueB = 0x1292, kCleared = 0x13D4, kClearedEnd = 0x13F4;
+    uploads_.clear();
+    vm.w16(kQueueA, 0);
+    vm.w16(kQueueB, 0);
+    for (std::uint16_t row = 0; row < 8; ++row) vm.w16(u16(kPalCache + 2 * row), 0);
+    for (std::uint16_t a = kCleared; a < kClearedEnd; a = u16(a + 2)) vm.w16(a, 0);
+}
+
 void ActorEngine::move_between(Vm& vm, std::uint16_t e, std::uint16_t from, std::uint16_t to) {
     // $8FB24C: e aus der Liste ab Anker from lösen und vorn an die Liste ab Anker to hängen.
     std::uint16_t p = from;
@@ -184,9 +222,13 @@ void ActorEngine::move_between(Vm& vm, std::uint16_t e, std::uint16_t from, std:
     vm.w16(to + kNext, e);
 }
 
+std::uint16_t ActorEngine::record_word(const Vm& vm, std::uint16_t rec, unsigned offset) const {
+    // Bank $8E: unter $2000 der Spiegel des WRAM (Sätze von Junge und Hund ab $0A26), sonst ROM.
+    const auto a = static_cast<std::uint16_t>(rec + offset);
+    return a < kRamRecords - 1 ? vm.r16(a) : rom_.word(kRecordBank | a);
+}
+
 std::uint16_t ActorEngine::create(Vm& vm, std::uint16_t record, std::uint16_t x, std::uint16_t y, std::uint16_t flags) {
-    const std::uint16_t c = attribute_at(x, y);
-    const auto level = u16((c & 0x2000) ? ((c & 0x30) | 0x40) : (c & 0x30));  // $8FA8EC
     // $8FB26F: Block aus der Freiliste vorn in die wartende Liste.
     const std::uint16_t e = vm.r16(kFree);
     if (e == 0) {
@@ -197,18 +239,27 @@ std::uint16_t ActorEngine::create(Vm& vm, std::uint16_t record, std::uint16_t x,
     vm.w16(e + kNext, vm.r16(kWaiting));
     vm.w16(kWaiting, e);
     vm.w16(e + kState, kStateWaiting);
+    spawn(vm, e, record, x, y, flags);
+    vm.w16(kLastNpc, e);
+    return e;
+}
+
+void ActorEngine::spawn(Vm& vm, std::uint16_t e, std::uint16_t record, std::uint16_t x, std::uint16_t y,
+                        std::uint16_t flags) {
+    // $8FB055: Ebene aus dem Kollisionswort am Ziel ($90981A, $8FA8EC), Felder, Lage ($8FC279), eingeblendet
+    // ($8FC3A4), Paletten ($90CD19).
+    const std::uint16_t c = attribute_at(x, y);
+    const auto level = u16((c & 0x2000) ? ((c & 0x30) | 0x40) : (c & 0x30));
     init_fields(vm, e, record, x, y, flags);
     set_position(vm, e, level, x, y);
     show(vm, e);
     npc_palette(vm, e);
-    vm.w16(kLastNpc, e);
-    return e;
 }
 
 void ActorEngine::init_fields(Vm& vm, std::uint16_t e, std::uint16_t rec, std::uint16_t x, std::uint16_t y,
                               std::uint16_t flags) {
     // $8FB055 (die Ebene $44 bestimmt $8FA8EC vorher).
-    const auto r = [&](unsigned off) { return rom_.word(kRecordBank | u16(rec + off)); };
+    const auto r = [&](unsigned off) { return record_word(vm, rec, off); };
     vm.w16(kWaitingCount, u16(vm.r16(kWaitingCount) + 1));
     vm.w16(kNpcCount2, u16(vm.r16(kNpcCount2) + 1));
     vm.w16(e + kRecord, rec);
@@ -279,14 +330,14 @@ void ActorEngine::show(Vm& vm, std::uint16_t e) {
     if (st & kStateNoScriptMove) return;
     if (!(st & 0x0070)) return vm.fail("Figur ohne Zustandsbits $70 ($8FC40F, nicht nachgebaut)");
     const std::uint16_t rec = vm.r16(e + kRecord);
-    if (rom_.word(kRecordBank | u16(rec + 0x07)) & 1) return vm.fail("Figur mit Platz in $58AF ($8FC458)");
+    if (record_word(vm, rec, 0x07) & 1) return vm.fail("Figur mit Platz in $58AF ($8FC458)");
     vm.w16(kActiveCount, u16(vm.r16(kActiveCount) + 1));
     vm.w16(kWaitingCount, u16(vm.r16(kWaitingCount) - 1));
     vm.w16(e + kState, u16(st ^ kStateActiveToggle));
     move_between(vm, e, kAnchorWaiting, kAnchorActive);
     for (const std::uint16_t f : {kSpeed, w(ActorWord::Field78), w(ActorWord::Body), u16(0x08), u16(0x0A)})
         vm.w16(u16(e + f), 0);
-    start_animation(vm, e, rom_.word(kRecordBank | u16(rec + 0x32)));
+    start_animation(vm, e, record_word(vm, rec, 0x32));
 }
 
 void ActorEngine::start_animation(Vm& vm, std::uint16_t e, std::uint16_t entry) {
@@ -346,9 +397,8 @@ void ActorEngine::set_sprite(Vm& vm, std::uint16_t e, std::uint16_t action, std:
             return vm.fail(std::format("SET_SPRITE mit Variante {} nicht nachgebaut", variant));
     }
     // $8CE53A: Aktion -> Eintrag ($C4:42D2, mit Bit 15 aus dem Typ + $32).
-    const std::uint16_t entry = (action & 0x8000)
-                                    ? rom_.word(kRecordBank | u16((action & 0x7FFF) + vm.r16(e + kRecord) + 0x32))
-                                    : rom_.word(kActionIndex + action);
+    const std::uint16_t entry = (action & 0x8000) ? record_word(vm, vm.r16(e + kRecord), (action & 0x7FFFu) + 0x32u)
+                                                  : rom_.word(kActionIndex + action);
     set_animation(vm, e, entry);
 }
 
@@ -356,7 +406,7 @@ void ActorEngine::npc_palette(Vm& vm, std::uint16_t e) {
     // $90CD19: eigene Paletten aus dem Typ (+$0B Zeile 1, +$09 Zeile 0) oder eine Effektzeile (+$09 allein) oder
     // keine (Palette 4 als Attribut, Zeilenbyte 8).
     const std::uint16_t rec = vm.r16(e + kRecord);
-    const std::uint16_t p1 = rom_.word(kRecordBank | u16(rec + 0x0B)), p0 = rom_.word(kRecordBank | u16(rec + 0x09));
+    const std::uint16_t p1 = record_word(vm, rec, 0x0B), p0 = record_word(vm, rec, 0x09);
     if (p1 != 0) {
         if (vm.r16(kPalCache + 2) != p1) {
             vm.w16(kPalCache + 2, p1);
@@ -524,6 +574,19 @@ void ActorEngine::follow_check(Vm& vm, std::uint16_t x) {
         on_point = near(kTrailPrev, kFollowAt) && near(u16(kTrailPrev + 1), u16(kFollowAt + 1));
     }
     vm.w16(u16(kFollowFlags + x), on_point ? u16(flags | 0x0030) : u16(flags & 0xFFEF));
+}
+
+std::uint16_t ActorEngine::take_control(Vm& vm, std::uint16_t e) {
+    // $8F9828
+    if (const std::uint16_t own = vm.r16(e + kPath6A); !negative(own)) return own;
+    const std::uint16_t x = vm.r16(kControlFree);
+    if (negative(x)) return 0xFFFF;
+    vm.w16(kControlFree, vm.r16(u16(kControlLink + x)));
+    vm.w16(u16(kControlUsed + x), e);
+    vm.w16(e + kPath6A, x);
+    vm.w16(u16(kFollowFlags + x), 0);
+    reset_follow(vm, e, x);
+    return x;
 }
 
 void ActorEngine::reset_follow(Vm& vm, std::uint16_t e, std::uint16_t x) {

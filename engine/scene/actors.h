@@ -51,16 +51,23 @@ public:
     // Karte der Szene für Kollisionswörter ($90981A); die Szene setzt es, sobald ihre Karte steht.
     std::function<CollisionGrid()> grid;
 
-    // $8FB15D (neues Spiel, Titel): Freiliste aller Blöcke in Reihenfolge, Ketten leer, Zähler wie nach dem ersten
-    // Durchlauf der Karte; obj_cgram: Farben 128-255 als Palettenpuffer.
-    void reset_new(script::Vm& vm, std::span<const std::uint16_t> obj_cgram);
+    // $8FB15D (neues Spiel, Titel): Effektlisten leer, Freiliste aller Blöcke in Reihenfolge, Zeichenkette leer,
+    // Zähler 0, Steuerblöcke frei; ein Zufallszug für den Zeitgeber $1466.
+    void reset_new(script::Vm& vm);
     // $8FB1DA (Kartenlader $908E95): Zeichenkette Hund, Junge; benutzte Liste leer; Blöcke frei; Steuerblöcke frei.
     void reset_map(script::Vm& vm);
+    // $90CBF4 (Kartenlader über $90CBCD): Merker der acht OBJ-Palettenzeilen ($127A) und die CGRAM-Warteschlange leer,
+    // $13D4-$13F3 = 0 (Bedeutung offen).
+    void reset_palettes(script::Vm& vm);
 
     // LOAD_NPC_B ($8CE0DA): Block aus der Freiliste ($8FB26F), Felder aus dem Typ ($8FB055), Lage ($8FC279),
     // eingeblendet ($8FC3A4), Paletten ($90CD19); $0341 = Block. flags: DP $08 ($3C: Operand, $BA: 0).
     std::uint16_t create(script::Vm& vm, std::uint16_t record, std::uint16_t x, std::uint16_t y,
                          std::uint16_t flags = 0);
+    // $8FB055 für einen Block, der schon in der wartenden Liste steht: Ebene aus dem Kollisionswort am Ziel,
+    // init_fields, Lage, show, npc_palette.
+    void spawn(script::Vm& vm, std::uint16_t e, std::uint16_t record, std::uint16_t x, std::uint16_t y,
+               std::uint16_t flags);
     // $8FB055: Felder eines Blocks aus dem Typ (record in Bank $8E), Heimat aus $23DF/$23E1 oder (x, y).
     void init_fields(script::Vm& vm, std::uint16_t e, std::uint16_t record, std::uint16_t x, std::uint16_t y,
                      std::uint16_t flags);
@@ -81,6 +88,14 @@ public:
     void entity_palette(script::Vm& vm, std::uint16_t e, std::uint16_t ptr);
     // $90CDA3: Palettenzeile für ptr (vorhanden oder frei geladen), -1 bei voller Tabelle.
     int fx_palette(script::Vm& vm, std::uint16_t ptr);
+    // $90CF5D: Farben 1-15 der Palette ptr in Zeile row (Palettenpuffer und CGRAM-Auftrag); den Merker $127A + 2 * row
+    // setzt der Aufrufer.
+    void load_palette(script::Vm& vm, int row, std::uint16_t ptr);
+    // Eine Farbe über die CGRAM-Warteschlange ($8085FA), index 0-255.
+    void queue_color(int index, std::uint16_t color) { uploads_.push_back({index, {color}}); }
+    // $8F9828: Steuerblock der Figur (+$6A, sonst einer aus der Freiliste $3BC7 mit Halter e), Folge zurückgesetzt
+    // ($8F98E8); $FFFF, wenn keiner frei ist.
+    std::uint16_t take_control(script::Vm& vm, std::uint16_t e);
     // ?DEALLOC $9B ($8CE134): Halter herunter, dann $8FB28F.
     void release(script::Vm& vm, std::uint16_t e);
     // Farbblende $97 für die OBJ-Farben: Ergebnis nach $7E65F1 und in die CGRAM-Aufträge.
@@ -107,8 +122,9 @@ private:
     void move_between(script::Vm& vm, std::uint16_t e, std::uint16_t from, std::uint16_t to);
     void free_npc(script::Vm& vm, std::uint16_t e);
     void reclaim_palettes(script::Vm& vm);
-    void load_palette(script::Vm& vm, int row, std::uint16_t ptr);
     std::uint16_t attribute_at(std::uint16_t x, std::uint16_t y) const;
+    // Wort eines Typsatzes in Bank $8E (rec + offset): unter $2000 aus dem WRAM, sonst aus der ROM.
+    std::uint16_t record_word(const script::Vm& vm, std::uint16_t rec, unsigned offset) const;
     void free_motion_block(script::Vm& vm, std::uint16_t x);
     void follow_check(script::Vm& vm, std::uint16_t x);
 

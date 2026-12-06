@@ -124,6 +124,7 @@ private:
     void fill_bg3_map(int row0, int rows, int col0, int cols, std::uint16_t entry);
     void clear_window_map();
     void reset_bg3_map();
+    void keep_previous_grid(std::span<const std::uint8_t> bank7f);
     void load_map(int map, FieldCarry carry, std::span<const std::uint8_t> vram_before);
     void sync_field_camera();
     void begin_pass();
@@ -147,6 +148,11 @@ private:
     std::array<std::uint16_t, 4> text_colors_{};  // CGRAM 0-3 der Fenster ($C4:24E4)
     HudAssets hud_;                               // HUD-Zeichen und -Farben ($CF86E6), auch ohne sichtbares HUD im VRAM
     RoomLookup rooms_;
+    // Kollisionsraster der Karte vor dem Vorspann (Titel), nur bis zum ersten Lader: das neue Spiel stellt Junge und
+    // Hund darauf an (0, 0) ($8FB055 liest die Ebene aus $7F:0000).
+    std::vector<std::uint16_t> prev_cells_;
+    std::vector<Stamp> prev_stamps_;
+    int prev_width_ = 0, prev_height_ = 0, prev_base_ = 0;
     const Room* room_ = nullptr;
     std::optional<Field> field_;
     std::optional<FieldSnes> snes_;
@@ -161,8 +167,7 @@ private:
     std::array<std::uint8_t, 4> layers_{};
     std::vector<SoundCommand> apu_;
     int frame_ = 0;
-    int first_pass_frame_ = 0;
-    std::uint32_t first_pass_tick_ = 0;
+    int first_pass_frame_ = 0;    std::uint32_t first_pass_tick_ = 0;
     PpuState shown_;
     PpuState before_;                // Bild beim Verlassen der Namenseingabe
     std::vector<std::uint8_t> bg3_;  // BG3-Tilemap wie der Spiegel $7F:C800 (VRAM-Bytes $1000-$16FF gültig)

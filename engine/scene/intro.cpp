@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <utility>
 
+#include "scene/party.h"
 #include "script/main_loop.h"
 #include "script/ops.h"
 #include "script/text_box.h"
@@ -28,7 +29,7 @@ constexpr std::uint32_t kSoundTable = 0x8C8700;  // Wort je Klangnummer (Byte-Ab
 constexpr std::uint16_t kParallaxX = 0x22FA, kParallaxY = 0x22FB, kParallaxSubX = 0x2417, kParallaxAddX = 0x241B;
 constexpr std::uint16_t kHudFlags = 0x0B29;  // Bit 0: HUD an ($8F8979 zeichnet es beim Laden)
 constexpr int kLoaderHudWaits = 2;
-constexpr std::size_t kTextColors = 0x0424E4;  // $C4:24E4: CGRAM 0-3 der Textfenster (docs/text.md)
+constexpr std::uint16_t kActiveLimit = 0x1078;  // Grenze aktiver Figuren (ActorEngine::tick_standing)constexpr std::size_t kTextColors = 0x0424E4;   // $C4:24E4: CGRAM 0-3 der Textfenster (docs/text.md)
 
 // $8CB2F2: Breite * Höhe * 16 Byte Kacheln, je voller Block von $800 Byte ein Bild.
 int window_clear_frames(int width, int height) {
@@ -69,23 +70,48 @@ IntroScene::IntroScene(Bytes rom, RoomLookup rooms, std::span<const std::uint8_t
     // immer beide Male (Mitschnitt Bild 2645 und 2646).
     if (vm_.mem[kHudFlags] & 1) first_pass_frame_ += kLoaderHudWaits;
     script::install_common_ops(vm_, *this);
+    // Bank $7F und Streaming-Puffer (Reste des Titels) aus carry, sonst aus dem Speicher (Abzug).
+    FieldCarry first = carry ? *carry : carry_from_wram(vm_.mem);
+    keep_previous_grid(first.bank7f);
     actors_.grid = [this] {
+        if (!room_ || !field_) return CollisionGrid{prev_width_, prev_height_, prev_cells_, prev_stamps_, prev_base_};
         return CollisionGrid{room_->width, room_->height, field_->cells, room_->stamps, field_->record_base()};
     };
     install_actor_ops(vm_, actors_);
+    // Neues Spiel ($808CC1): Variablen und Slotliste, Figurenlisten ($8FB15D), Junge und Hund ($8F803C).
     script::new_game(vm_);
-    // Bank $7F und Streaming-Puffer (Reste des Titels) aus carry, sonst aus dem Speicher (Abzug); VRAM wie die
-    // Namenseingabe es hinterlässt.
+    actors_.reset_new(vm_);
+    new_party(vm_, actors_);
+    // VRAM wie die Namenseingabe es hinterlässt.
     init_bg3(before);
-    load_map(kFirstMap, carry ? *carry : carry_from_wram(vm_.mem), before.vram);
-    // Das neue Spiel stellt Junge und Hund beim Laden an (0, 0) ($8FC279, Mitschnitt Bild 2619).
-    for (const std::uint16_t f : {script::kBoyEntity, script::kDogEntity}) actors_.place(vm_, f, 0, 0);
+    load_map(kFirstMap, std::move(first), before.vram);
     // Das Skript des neuen Spiels kommt in den ersten freien Slot ($28FC), das Kartenskript dahinter. Der Slot des
     // Titelskripts ($294B, schlafend bei $93:E753) bleibt belegt, steht aber nicht mehr in der Liste (Abzug von
     // Prüfpunkt 20 und erster Durchlauf im Mitschnitt).
     vm_.spawn(kStartScriptPacked);
     vm_.start_map(kFirstMap);
     compose(shown_);
+}
+
+void IntroScene::keep_previous_grid(std::span<const std::uint8_t> bank7f) {
+    // Kollisionspuffer $7F:0000 der vorigen Karte mit ihrer Größe $08EE/$08F0: Raster (Wort je Zelle = Byteversatz
+    // des Stempelsatzes), dahinter die Sätze zu 8 Byte mit dem Kollisionswort bei +4 (field_snes, load_bank7f). Hier
+    // genügt jeder Satz im Abstand 8 ab dem Rest des Rasterendes, damit jeder Versatz einen Satz trifft.
+    constexpr std::size_t kBank = 0x10000, kRecord = 8, kCollision = 4;
+    if (bank7f.size() != kBank) return;
+    prev_width_ = vm_.r16(script::kMapCells);
+    prev_height_ = vm_.r16(script::kMapCells + 2u);
+    const auto word = [&](std::size_t a) {
+        return static_cast<std::uint16_t>(bank7f[a & 0xFFFF] | bank7f[(a + 1) & 0xFFFF] << 8);
+    };
+    const auto cells = static_cast<std::size_t>(prev_width_) * static_cast<std::size_t>(prev_height_);
+    if (cells * 2 > kBank) return;
+    prev_cells_.resize(cells);
+    for (std::size_t i = 0; i < cells; ++i) prev_cells_[i] = word(2 * i);
+    prev_base_ = static_cast<int>((cells * 2) % kRecord);
+    prev_stamps_.resize(kBank / kRecord);
+    for (std::size_t k = 0; k < prev_stamps_.size(); ++k)
+        prev_stamps_[k].collision = word(static_cast<std::size_t>(prev_base_) + kRecord * k + kCollision);
 }
 
 void IntroScene::load_map(int map, FieldCarry carry, std::span<const std::uint8_t> vram_before) {
@@ -125,6 +151,10 @@ void IntroScene::load_map(int map, FieldCarry carry, std::span<const std::uint8_
     script::clear_map_variables(vm_);
     script::reset_text_windows(vm_);
     actors_.reset_map(vm_);
+    vm_.w16(kActiveLimit, 6);  // $908EB8
+    // $90CBCD (aus $908F64): Merker der OBJ-Paletten leer; die Farben im CGRAM bleiben.
+    actors_.reset_palettes(vm_);
+    load_party_palettes(vm_, actors_);  // $90CC1F aus $9092A9 am Ende des Laders
 }
 
 std::vector<std::uint16_t> IntroScene::figures() const {

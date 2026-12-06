@@ -439,9 +439,9 @@ struct FigureWorld {
     std::vector<std::uint16_t> cells = std::vector<std::uint16_t>(16, 32);
     std::vector<Stamp> stamps{Stamp{0, 0, 0x0010}};
     FigureWorld() {
-        rom.put(0x8E1000 + 0x05, {0x20, 0x00});
-        rom.put(0x8E1000 + 0x0F, {0x01, 0x00});
-        rom.put(0x8E1000 + 0x32, {0x00, 0x01});
+        rom.put(0x8EC000 + 0x05, {0x20, 0x00});
+        rom.put(0x8EC000 + 0x0F, {0x01, 0x00});
+        rom.put(0x8EC000 + 0x32, {0x00, 0x01});
         rom.put(0xC40100, {0x34, 0x12, 0xC9, 0x00});
         rom.put(0xC442D2 + 4, {0x00, 0x02});          // SET_SPRITE-Aktion 4 -> Eintrag $0200
         rom.put(0xC40200, {0x78, 0x56, 0xCA, 0x00});  // Zeiger $5678, Bank $CA
@@ -459,14 +459,14 @@ EVERMORE_TEST(script_figure_create) {
     Vm vm(world.rom.bytes);
     ActorEngine engine(world.rom.bytes);
     world.attach(engine, vm);
-    const std::uint16_t f = engine.create(vm, 0x1000, 24, 40);
+    const std::uint16_t f = engine.create(vm, 0xC000, 24, 40);
     check(vm.error.empty(), "kein Fehler: " + vm.error);
     check(f == actors::kNpcFirst && vm.r16(actors::kFree) == actors::kNpcFirst + actors::kNpcSize,
           "erster freier Block");
     check(
         vm.r16(actors::kChain) == f && vm.r16(f + w(ActorWord::Next)) == actors::kDog && vm.r16(actors::kWaiting) == 0,
         "vorn in der Zeichenkette, die wartende Liste bleibt leer");
-    check(vm.r16(f + w(ActorWord::Stats)) == 0x1000 && vm.r16(f + w(ActorWord::X)) == 24 &&
+    check(vm.r16(f + w(ActorWord::Stats)) == 0xC000 && vm.r16(f + w(ActorWord::X)) == 24 &&
               vm.r16(f + w(ActorWord::Y)) == 40,
           "Typ und Lage");
     check(vm.r16(f + w(ActorWord::Level)) == 0x10 && vm.r16(f + w(ActorWord::CellAttr)) == 0x0010,
@@ -484,7 +484,7 @@ EVERMORE_TEST(script_set_sprite) {
     Vm vm(world.rom.bytes);
     ActorEngine engine(world.rom.bytes);
     world.attach(engine, vm);
-    const std::uint16_t f = engine.create(vm, 0x1000, 24, 40);
+    const std::uint16_t f = engine.create(vm, 0xC000, 24, 40);
     engine.set_sprite(vm, f, 4, 2);
     check(vm.error.empty(), "kein Fehler: " + vm.error);
     check((vm.r16(f + w(ActorWord::Flags)) & 0x0300) == 0x0200 && (vm.r16(f + w(ActorWord::State)) & 0x0040),
@@ -507,7 +507,7 @@ EVERMORE_TEST(script_figure_ops) {
     Vm vm(world.rom.bytes);
     ActorEngine engine(world.rom.bytes);
     world.attach(engine, vm);
-    engine.create(vm, 0x1000, 0, 0);
+    engine.create(vm, 0xC000, 0, 0);
     install_actor_ops(vm, engine);
     vm.w16(0x23DB, 0xFFFF);
     vm.spawn(0);

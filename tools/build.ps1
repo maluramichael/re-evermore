@@ -1,9 +1,10 @@
 # Baut evermore.exe, evermore_test.exe und re-evermore-setup.exe (Release, x64) nach .local/bin und lässt den Test
 # im Hintergrundmodus laufen. -Version setzt die Versionsnummer in Engine und Setup, sonst gilt die zuletzt gesetzte.
-#   pwsh -File tools/build.ps1 [-NoTest] [-Roms <ordner>] [-Version 0.1.0]
+#   pwsh -File tools/build.ps1 [-NoTest] [-Roms <ordner>] [-Version 0.1.0] [-Filter <teil des testnamens>]
+# -Filter lässt nur die passenden Testfälle laufen (Zwischenstand; test-results.json schreibt nur der ganze Lauf).
 # Nur modernes Windows: Visual Studio 2022 mit Toolset v143, kein v141_xp (docs/plan.md, HANDBUCH.md Abschnitt 1
 # "Projekte ohne XP-Ziel"). Höchstens 4 parallele Jobs, der Rechner läuft nebenher (HANDBUCH.md Abschnitt 1).
-param([switch]$NoTest, [string]$Roms = "", [string]$Version = "")
+param([switch]$NoTest, [string]$Roms = "", [string]$Version = "", [string]$Filter = "")
 $ErrorActionPreference = "Stop"
 # Drosselung (der Auftraggeber spielt nebenher): Build und Test mit niedriger Priorität (Kindprozesse erben sie) und höchstens
 # ein Build samt Test zur Zeit auf dem Rechner, auch über mehrere Worktrees und Agents. Die Sperre gibt Windows frei,
@@ -48,6 +49,7 @@ Write-Host "gebaut: $bin/evermore.exe, $bin/re-evermore-launcher.exe, $bin/everm
 if (-not $NoTest) {
 	# Testläufe immer im Hintergrundmodus (engine/core/background.h): ohne Fokus, hinten, ohne Ton.
 	$env:EVERMORE_BACKGROUND = "1"
-	& (Join-Path $bin "evermore_test.exe") $Roms
+	if ($Filter) { & (Join-Path $bin "evermore_test.exe") $Roms $Filter }
+	else { & (Join-Path $bin "evermore_test.exe") $Roms }
 	if ($LASTEXITCODE -ne 0) { throw "evermore_test fehlgeschlagen" }
 }

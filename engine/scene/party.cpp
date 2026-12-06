@@ -1,0 +1,204 @@
+#include "scene/party.h"
+
+#include <cstdint>
+
+namespace evermore {
+
+using script::u16;
+using script::Vm;
+
+namespace {
+
+// Sätze der Gruppe: $94 Byte ab $8E:B678 nach $0A26 (MVN in $8F803C), Junge ab $0A26, Hund ab $0A70.
+constexpr std::uint32_t kPartyRecords = 0x8EB678;
+constexpr std::uint16_t kBoyRecord = 0x0A26, kDogRecord = 0x0A70, kRecordsSize = 0x94;
+constexpr std::uint16_t kBoyRecordPtr = 0x23E5, kDogRecordPtr = 0x23E7;
+constexpr std::uint16_t kBoyHolder = 0x0F40, kDogHolder = 0x0F42, kControlled = 0x0F44;
+constexpr std::uint16_t kSpawnFlags = 0x0024;  // DP $08 vor $8FB055
+
+// Ausrüstung ($8F91E6): Gegenstand dazu/weg ($243D/$243F, Bit aus $8C:BF91/$8C:BFB9), neue Waffe ($2441, Tabellen
+// $C5:000A/$C5:0026/$C5:0042), Waffe ($0ABA) und die gezeigte ($1436); Hund ($8F9441: $2443, Tabelle $8F:9433).
+constexpr std::uint16_t kItemAdd = 0x243D, kItemRemove = 0x243F, kWeaponNew = 0x2441, kDogGearNew = 0x2443;
+constexpr std::uint16_t kWeapon = 0x0ABA, kWeaponShown = 0x1436, kDogGear = 0x2363;
+constexpr std::uint32_t kItemFlagAddr = 0x8CBF91, kItemFlagBits = 0x8CBFB9;
+constexpr std::uint32_t kWeaponFlagAddr = 0xC5000A, kWeaponFlagBits = 0xC50026, kWeaponKind = 0xC50042;
+constexpr std::uint32_t kWeaponIndex = 0xC43EB4, kWeaponIndexAlt = 0xC43ECE, kWeaponData = 0xC40000;
+constexpr std::uint32_t kDogGearIndex = 0x8F9433, kDogGearBank = 0x8F0000;
+constexpr std::uint16_t kWeaponAlt = 0x1A, kWeaponAltSelect = 0x2349;
+constexpr std::uint16_t kBoyPaletteOverride = 0x23CD, kDogPaletteOverride = 0x23CF, kPaletteOverrideBase = 0xA7D0;
+constexpr std::uint16_t kPalCache = 0x127A;
+constexpr int kBoyPaletteRow = 6, kDogPaletteRow = 7;
+
+// Felder der Figurenblöcke, die $8F803C selbst setzt (Versatz im Block).
+constexpr std::uint16_t kNext = 0x5E, kState = 0x10, kAttr = 0x0C, kPalRows = 0x74, kField3E = 0x3E;
+constexpr std::uint16_t kControl6A = 0x6A, kFollow98 = 0x98, kField9A = 0x9A, kField9C = 0x9C, kField9E = 0x9E;
+constexpr std::uint16_t kField8E = 0x8E, kField94 = 0x94, kPointers6E = 0x6E;
+
+// Ziel im WRAM und Versatz in der Tabelle.
+struct FieldFrom {
+    std::uint16_t at;
+    unsigned off;
+};
+
+void put24(Vm& vm, std::uint16_t a, std::uint32_t v) {
+    vm.w16(a, static_cast<std::uint16_t>(v));
+    vm.mem[a + 2u] = static_cast<std::uint8_t>(v >> 16);
+}
+
+// $8F81C9: Felder und Palette der Waffe x des Jungen.
+void boy_weapon(Vm& vm, ActorEngine& engine, std::uint16_t x) {
+    const SpriteRom& rom = engine.rom();
+    const std::uint16_t t = x == kWeaponAlt ? rom.word(kWeaponIndexAlt + vm.mem[kWeaponAltSelect])
+                                            : rom.word(kWeaponIndex + x);
+    const auto d = [&](unsigned off) { return rom.word(kWeaponData + t + off); };
+    constexpr FieldFrom kFields[] = {
+        {0x0A39, 0x06}, {0x0A58, 0x08}, {0x0A5A, 0x0A}, {0x0A5C, 0x0C}, {0x0A5E, 0x0E}, {0x0A60, 0x10},
+        {0x0A62, 0x12}, {0x0A64, 0x14}, {0x0A6E, 0x16}, {0x0A66, 0x18}, {0x1462, 0x1A}, {0x1464, 0x1C}};
+    for (const FieldFrom& f : kFields) vm.w16(f.at, d(f.off));
+    vm.w16(0x0A6C, 0x478E);
+    vm.w16(script::kBoyEntity + kPalRows, 0x0C0C);
+    vm.w16(script::kBoyEntity + kAttr, 0x000C);
+    const std::uint16_t over = vm.r16(kBoyPaletteOverride);
+    const std::uint16_t pal = over ? u16(over + kPaletteOverrideBase) : d(0x04);
+    vm.w16(kBoyRecord + 0x09u, pal);
+    vm.w16(kPalCache + 2 * kBoyPaletteRow, pal);
+    engine.load_palette(vm, kBoyPaletteRow, pal);
+    // Stufe der Waffe ($0ADE + x) doppelt, höchstens bis $0B0B; $0A52 = Byte getauscht und verdoppelt.
+    constexpr std::uint16_t kWeaponLevels = 0x0ADE, kLevelCap = 0x0B0B, kLevelWord = 0x0A52;
+    const std::uint16_t w = vm.r16(kWeapon);
+    const auto level = u16(vm.mem[kWeaponLevels + w] * 2);
+    if (u16(level - vm.r16(kLevelCap)) & 0x8000) vm.w16(kLevelCap, level);
+    vm.w16(kLevelWord, u16(u16((level << 8) | (level >> 8)) << 1));
+}
+
+// $8F91E6 ohne die Neuberechnung der Werte ($8F8388, $8F855D) und der HUD-Zahlen ($8F911A).
+void equip_boy(Vm& vm, ActorEngine& engine) {
+    const SpriteRom& rom = engine.rom();
+    for (const bool add : {true, false}) {
+        const std::uint16_t slot = add ? kItemAdd : kItemRemove;
+        const std::uint16_t x = vm.r16(slot);
+        if (x & 0x8000) continue;
+        const std::uint16_t at = rom.word(kItemFlagAddr + x), bits = rom.word(kItemFlagBits + x);
+        vm.w16(at, add ? u16(vm.r16(at) | bits) : u16(vm.r16(at) & ~bits));
+        vm.w16(slot, 0xFFFF);
+    }
+    if (const std::uint16_t x = vm.r16(kWeaponNew); x != 0) {
+        if (x & 0x8000) return vm.fail("Waffe ablegen ($8F9250) ohne Nachbau");
+        vm.w16(kWeaponShown, 0xFFFF);
+        put24(vm, 0x145F, 0xCB0165);
+        vm.mem[0x2360] = rom.byte(kWeaponKind + x);
+        const std::uint16_t at = rom.word(kWeaponFlagAddr + x);
+        vm.w16(at, u16(vm.r16(at) | rom.word(kWeaponFlagBits + x)));
+        vm.w16(kWeapon, x);
+        vm.mem[0x235F] = static_cast<std::uint8_t>(x);
+        vm.w16(kWeaponNew, 0);
+    }
+    constexpr std::uint16_t kGearDirty = 0x23BF;
+    if (vm.r16(kGearDirty) != 0) return vm.fail("Ausrüstung $8F92CA ohne Nachbau");
+    const std::uint16_t w = vm.r16(kWeapon);
+    if (w == vm.r16(kWeaponShown)) return;
+    vm.w16(kWeaponShown, w);
+    boy_weapon(vm, engine, w);
+}
+
+// $8F9441 ohne die Neuberechnung der Werte ($8F855D).
+void equip_dog(Vm& vm, ActorEngine& engine) {
+    const std::uint16_t x = vm.r16(kDogGearNew);
+    if (x == 0) return;
+    const SpriteRom& rom = engine.rom();
+    vm.w16(kDogGear, x);
+    vm.w16(kDogGearNew, 0);
+    const std::uint16_t t = rom.word(kDogGearIndex + x);
+    const auto d = [&](unsigned off) { return rom.word(kDogGearBank | u16(t + off)); };
+    constexpr FieldFrom kFields[] = {
+        {0x1440, 0x00}, {0x1441, 0x01}, {0x4FA5, 0x03}, {0x4FA6, 0x04}, {0x0A83, 0x08}, {0x0AA2, 0x0A},
+        {0x0AA4, 0x0C}, {0x0AA6, 0x0E}, {0x0AB8, 0x10}, {0x0AB0, 0x12}, {0x0AA8, 0x14}, {0x0AAA, 0x16},
+        {0x0AAC, 0x18}, {0x0AAE, 0x1A}, {0x1445, 0x1C}, {0x1447, 0x1E}, {0x1449, 0x20}, {0x144B, 0x22},
+        {0x144D, 0x24}, {0x144F, 0x26}};
+    for (const FieldFrom& f : kFields) vm.w16(f.at, d(f.off));  // in dieser Reihenfolge, Wörter überlappen
+    vm.w16(script::kDogEntity + kPalRows, 0x0E0E);
+    vm.w16(script::kDogEntity + kAttr, 0x000E);
+    const std::uint16_t over = vm.r16(kDogPaletteOverride);
+    const std::uint16_t pal = over ? u16(over + kPaletteOverrideBase) : d(0x06);
+    vm.w16(kDogRecord + 0x09u, pal);
+    vm.w16(kPalCache + 2 * kDogPaletteRow, pal);
+    engine.load_palette(vm, kDogPaletteRow, pal);
+}
+
+// Felder vor $8FB055 ($8F80AF-$8F80F5 bzw. $8F8132-$8F817D).
+void prepare(Vm& vm, std::uint16_t e, std::uint16_t record, std::uint16_t field8e, std::uint32_t field94) {
+    vm.w16(e == script::kBoyEntity ? kBoyRecordPtr : kDogRecordPtr, record);
+    vm.w16(e == script::kBoyEntity ? kBoyHolder : kDogHolder, e);
+    if (e == script::kBoyEntity) vm.w16(kControlled, e);
+    vm.w16(actors::kWaiting, e);
+    vm.w16(e + kNext, 0);
+    vm.w16(e + kState, 0x0200);
+    vm.w16(e + kFollow98, 0xFFFF);
+    vm.w16(e + kField9A, 0);
+    vm.w16(e + kField9E, 0);
+    vm.w16(e + kField9C, 1);
+    vm.w16(e + kField8E, field8e);
+    vm.w16(e + kField94, static_cast<std::uint16_t>(field94));
+}
+
+}  // namespace
+
+void load_party_palettes(Vm& vm, ActorEngine& engine) {
+    constexpr std::uint16_t kRowLast = 0x62A5, kRowStep = 0x20, kPalKeep = 0x1434;  // Farbe 15 der OBJ-Zeile 0
+    constexpr std::uint16_t kGlowColor = 0x6303, kGlowSource = 0x0F52;              // Farbe 190
+    constexpr int kGlowIndex = 190;
+    for (std::uint16_t r = 0; r < 8; ++r) vm.w16(u16(kRowLast + kRowStep * r), 0);
+    vm.w16(kPalKeep, 0);
+    for (std::uint16_t r = 0; r < kBoyPaletteRow; ++r) vm.w16(u16(kPalCache + 2 * r), 0);
+    for (const auto& [row, record] : {std::pair{kBoyPaletteRow, kBoyRecord}, std::pair{kDogPaletteRow, kDogRecord}}) {
+        const std::uint16_t pal = vm.r16(u16(record + 0x09));
+        vm.w16(u16(kPalCache + 2 * row), pal);
+        engine.load_palette(vm, row, pal);
+    }
+    vm.w16(kGlowColor, vm.r16(kGlowSource));
+    engine.queue_color(kGlowIndex, vm.r16(kGlowColor));
+}
+
+void new_party(Vm& vm, ActorEngine& engine) {
+    const SpriteRom& rom = engine.rom();
+    for (std::uint16_t i = 0; i < kRecordsSize; ++i) vm.mem[kBoyRecord + i] = rom.byte(kPartyRecords + i);
+    constexpr std::uint16_t kGearLevels = 0x0ADD, kGearLevelsEnd = 0x0AF5;
+    vm.w16(0x0B07, 0x0100);
+    for (std::uint16_t a = kGearLevels; a <= kGearLevelsEnd; a = u16(a + 2)) vm.w16(a, 0x0100);
+    for (const std::uint16_t a : {kWeapon, kWeaponShown, kDogGear, std::uint16_t{0x0ABC}}) vm.w16(a, 0);
+    vm.w16(kDogGearNew, 2);
+    vm.w16(kWeaponNew, 2);
+    equip_boy(vm, engine);
+    equip_dog(vm, engine);
+    if (!vm.error.empty()) return;
+
+    const std::uint16_t boy = script::kBoyEntity, dog = script::kDogEntity;
+    prepare(vm, boy, kBoyRecord, 0x051D, rom.word(0x8C8F68));
+    vm.w16(0x0A47, rom.word(0x8C929A));
+    vm.w16(0x0A45, rom.word(0x8C91BC));
+    engine.spawn(vm, boy, kBoyRecord, 0, 0, kSpawnFlags);
+    vm.w16(boy + kField3E, 0x4000);
+    vm.w16(boy + kAttr, 0x000C);
+    vm.w16(boy + kPalRows, 0x0C0C);
+    put24(vm, boy + kPointers6E, 0xCD3F03);
+    put24(vm, u16(boy + kPointers6E + 3), 0xCD4D1C);
+    vm.w16(0x0B0B, 2);
+    vm.w16(0x0B09, 3);
+
+    prepare(vm, dog, kDogRecord, 0x0561, rom.word(0x8C9094));
+    vm.w16(0x0A91, rom.word(0x8C9456));
+    vm.w16(0x0A8F, rom.word(0x8C9378));
+    engine.spawn(vm, dog, kDogRecord, 0, 0, kSpawnFlags);
+    vm.w16(dog + kField3E, 0x4000);
+    const std::uint16_t follow = engine.take_control(vm, dog);
+    vm.w16(dog + kControl6A, 0xFFFF);
+    vm.w16(dog + kFollow98, follow);
+    vm.w16(dog + kAttr, 0x000E);
+    vm.w16(dog + kPalRows, 0x0E0E);
+    put24(vm, dog + kPointers6E, 0xC900CF);
+    put24(vm, u16(dog + kPointers6E + 3), 0xCD4D1C);
+    vm.w16(0x0B0F, 2);
+    vm.w16(0x0B0D, 3);
+}
+
+}  // namespace evermore

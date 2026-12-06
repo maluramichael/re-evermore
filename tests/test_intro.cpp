@@ -418,6 +418,59 @@ EVERMORE_TEST_DATA(intro_matches_mesen_trace) {
     compare_sounds(rom_dir, scene, trace_clock, runner.clock, runner.last_tick());
 }
 
+// Neues Spiel und Lader von Karte 49 bis zum ersten Durchlauf: Bereiche des WRAM mit Figuren, Gruppe, Paletten und
+// Zufall gegen den Abzug des Originals am Anfang des ersten Durchlaufs (secret-of-evermore-re
+// tools/mesen/intro_wram_dump.lua, Datei pass_2647_063C.bin unter <rom-ordner>/../intro/wram1 oder
+// EVERMORE_INTRO_WRAM).
+EVERMORE_TEST_DATA(intro_first_pass_wram) {
+    const auto dir = evermore::test::dump_dir(rom_dir, "EVERMORE_INTRO_WRAM", std::filesystem::path("intro") / "wram1");
+    std::vector<std::uint8_t> want;
+    if (!evermore::test::read_file(dir / "pass_2647_063C.bin", want) || want.size() != 0x20000)
+        return skip("kein WRAM-Abzug des ersten Vorspann-Durchlaufs unter " + dir.string());
+    const auto oracle = evermore::test::dump_dir(rom_dir, "EVERMORE_ORACLE", "oracle");
+    std::vector<std::uint8_t> wram;
+    PpuState before;
+    if (!read_start(oracle, wram, before)) return skip("kein WRAM/VRAM von Prüfpunkt 20 unter " + oracle.string());
+    const std::vector<std::uint8_t> rom = evermore::test::load_europe_rom(rom_dir);
+    if (rom.empty()) return check(false, "Europa-ROM geladen");
+    const std::map<int, Room> rooms = read_intro_rooms(rom);
+    IntroScene scene(rom, lookup(rooms), wram, before);
+    std::vector<std::uint8_t> got;
+    scene.on_pass = [&](const IntroScene& s) {
+        if (got.empty()) got.assign(s.script().mem.begin(), s.script().mem.end());
+    };
+    for (int i = 0; i < 100 && got.empty() && scene.script().error.empty(); ++i) scene.step();
+    if (got.empty()) return check(false, "erster Durchlauf erreicht: " + scene.script().error);
+    struct Range {
+        const char* what;
+        std::size_t from, to;  // halboffen
+    };
+    constexpr Range kRanges[] = {{"Zufall $0133", 0x0133, 0x013B},
+                                 {"Gruppensätze $0A26", 0x0A26, 0x0ABA},
+                                 {"Figurenzähler $1072", 0x1072, 0x1080},
+                                 {"Palettenmerker $127A", 0x127A, 0x128A},
+                                 {"Steuerblöcke $3BC7", 0x3BC7, 0x3D81},
+                                 {"Listen und Nebenfiguren $3D81", 0x3D81, 0x4E89},
+                                 {"Junge $4E89", 0x4E89, 0x4F37},
+                                 {"Hund $4F37", 0x4F37, 0x4FE5},
+                                 {"OBJ-Palettenpuffer $6287", 0x6287, 0x6387}};
+    // Offen, mit Grund (scene/party.h): Werte nach Stufe und Ausrüstung ($8F8388, $8F855D) baut das neue Spiel nicht
+    // nach; mit dem Abzug als Start stehen dort die alten Werte, die Kopie aus der ROM überschreibt sie mit 0.
+    constexpr Range kOpen[] = {{"Werte des Jungen", 0x0A3F, 0x0A45}, {"Werte des Hundes", 0x0A89, 0x0A8F}};
+    const auto open = [&](std::size_t a) {
+        return std::any_of(std::begin(kOpen), std::end(kOpen), [a](const Range& o) { return a >= o.from && a < o.to; });
+    };
+    for (const Range& r : kRanges) {
+        std::string diff;
+        int bad = 0;
+        for (std::size_t a = r.from; a < r.to; ++a) {
+            if (got[a] == want[a] || open(a)) continue;
+            if (++bad <= 8) diff += std::format(" ${:04X}={:02X}/{:02X}", a, got[a], want[a]);
+        }
+        check(bad == 0, std::format("{}: {} Byte anders (Engine/Original){}", r.what, bad, diff));
+    }
+}
+
 // Wie im Ablauf: der Vorspann beginnt ohne den WRAM-Abzug (IntroScene::start_memory), nur mit dem Bild der
 // Namenseingabe. Bis zum ersten Kartenwechsel (Prüfpunkte 21-26, Texttafeln und Untertitel auf BG3) darf das nichts
 // ändern; danach erbt der Lader Bank $7F, die Streaming-Puffer und Zeile 7 des Palettenpuffers aus dem WRAM (offen,
