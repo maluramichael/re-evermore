@@ -17,7 +17,7 @@ A new engine for Secret of Evermore (Squaresoft, SNES, 1995), written in C++ for
 ## Status
 
 <!-- status:start -->
-**Features: 19 of 70 (27 %).** Foundation 6/7, Extraction 4/9, Graphics 4/11, Characters 0/7, World 0/6, Scripts 1/5, Combat 0/8, Menus 2/7, Sound 2/4, Game 0/6. As of 2026-12-05 20:58, details in [docs/progress.md](docs/progress.md).
+**Features: 19 of 70 (27 %).** Foundation 6/7, Extraction 4/9, Graphics 4/11, Characters 0/7, World 0/6, Scripts 1/5, Combat 0/8, Menus 2/7, Sound 2/4, Game 0/6. As of 2026-12-06 11:59, details in [docs/progress.md](docs/progress.md).
 
 ![Progress](docs/progress.svg)
 <!-- status:end -->
