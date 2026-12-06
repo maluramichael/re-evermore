@@ -23,6 +23,10 @@ void place_camera(Vm& vm);
 // $0106 je Durchlauf eine Stufe auf das Ziel im unteren Byte zu (höchstens $0B8B).
 void step_fade(Vm& vm);
 
+// Anfang eines Durchlaufs ($8EE3FB): ist Flag $493 gesetzt und Start neu gedrückt ($0104 Bit 12), setzt das Spiel
+// Flag $495. Die Titelszene setzt $493 gleich zu Beginn und fragt $495 in ihren Schleifen ab.
+void poll_start(Vm& vm, bool start_pressed);
+
 // Grundwerte beim Einschalten, soweit Skripte sie lesen:
 // - Flag $492 = kein gültiger Spielstand im SRAM ($808B76 nach der Prüfung $8DC663). Die Titelszene führt damit
 //   von "Press START" direkt zur Namenseingabe statt ins Ladmenü.

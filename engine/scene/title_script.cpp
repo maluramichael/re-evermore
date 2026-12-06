@@ -49,11 +49,8 @@ void install_fades(Vm& vm) {
     });
 }
 
-void install_objects(Vm& vm, Field* field) {
-    if (!field) {
-        install_operand_reader(vm, 0x5C, "SS");
-        return;
-    }
+void install_objects(Vm& vm, Field& f) {
+    Field* field = &f;
     vm.set_op(0x5C, [field](Vm& v) {  // SET_OBJ_STATE ($8CE1CC, $90A372): sofort mit Bit 15 oder schwarzem Bild
         const std::uint16_t index = v.expr();
         const std::uint16_t target = v.expr();
@@ -69,7 +66,7 @@ void install_objects(Vm& vm, Field* field) {
 }
 }  // namespace
 
-void install_title_ops(Vm& vm, Field* field) {
+void install_title_ops(Vm& vm, Field& field) {
     install_fades(vm);
     install_objects(vm, field);
     vm.set_op(0x83, [](Vm& v) {  // UPD_LAYERS ($8CE648)

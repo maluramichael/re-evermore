@@ -313,7 +313,7 @@ void BootScene::title_load_map() {
     before.bank7f.assign(0x10000, 0);
     std::copy_n(ppu_.vram.begin() + 0x1000, 0x700, before.bank7f.begin() + 0xC800);
     snes_.emplace(*field_, std::move(before), ppu_.vram);
-    install_title_ops(vm_, &*field_);
+    install_title_ops(vm_, *field_);
     script::init_game_variables(vm_, false);  // wie das Orakel: SRAM leer
     script::set_map_bounds(vm_, {0, 0, static_cast<std::uint16_t>(d_.title_room_data.width * 16),
                                  static_cast<std::uint16_t>(d_.title_room_data.height * 16)});
@@ -332,7 +332,7 @@ void BootScene::title_load_map() {
     std::copy_n(snes_->vram.begin() + 0x4000, 0x8000, ppu_.vram.begin() + 0x4000);
 }
 
-void BootScene::title_tick(bool first) {
+void BootScene::title_tick(bool first, std::uint16_t pad_new) {
     // Ein Takt der Hauptschleife ($8EE417); im ersten Bild nach dem Laden zeigt das Bild noch den Ladetakt.
     if (!first) {
         vm_.tick();
@@ -340,6 +340,8 @@ void BootScene::title_tick(bool first) {
         script::step_fade(vm_);
         script::move_camera(vm_);
     }
+    // Anfang des nächsten Durchlaufs ($8EE3FB): Start setzt dort Flag $495, bevor dessen Skripte laufen.
+    script::poll_start(vm_, pad_new & kPadStart);
     sh_.inidisp = vm_.mem[script::kBrightness];
     field_->set_camera(vm_.r16(script::kScrollX), vm_.r16(script::kScrollY));
     for (std::size_t i = 0; i < 2; ++i) {
@@ -356,7 +358,7 @@ void BootScene::title_tick(bool first) {
     std::copy_n(snes_->vram.begin() + 0x4000, 0x8000, ppu_.vram.begin() + 0x4000);
 }
 
-void BootScene::step() {
+void BootScene::step(std::uint16_t pad_new) {
     const int f = ++frame_;
 
     // Hauptschleife vor der NMI.
@@ -381,7 +383,7 @@ void BootScene::step() {
         title_multiply(0x23FF);
     }
     if (f == kTitleMap) title_vram();
-    if (f >= kTitleFadeIn) title_tick(f == kTitleFadeIn);
+    if (f >= kTitleFadeIn && !title_done()) title_tick(f == kTitleFadeIn, pad_new);
 
     if (f == kFirstNmi) nmi_on_ = true;
     if (nmi_on_) nmi_copy();

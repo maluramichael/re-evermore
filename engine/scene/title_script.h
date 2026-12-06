@@ -9,7 +9,7 @@
 
 namespace evermore {
 
-// field: Kartenobjekte für $5C und WAIT_DEST; ohne Karte liest $5C nur seine Operanden.
-void install_title_ops(script::Vm& vm, Field* field);
+// field: Kartenobjekte für $5C und WAIT_DEST; muss länger leben als die VM-Handler.
+void install_title_ops(script::Vm& vm, Field& field);
 
 }  // namespace evermore

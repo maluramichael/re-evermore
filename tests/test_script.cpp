@@ -9,10 +9,9 @@
 
 #include "check.h"
 #include "rom/rom_check.h"
-#include "scene/title_script.h"
+#include "scene/boot.h"
 #include "script/main_loop.h"
 #include "script/vm.h"
-#include "world/room.h"
 
 using namespace evermore;
 using namespace evermore::script;
@@ -104,6 +103,8 @@ std::vector<TraceTick> load_trace(const std::string& path) {
                 t.flags = kv.substr(eq + 1);
             else if (key == "rng")
                 t.rng = kv.substr(eq + 1);
+            else if (key == "list")
+                continue;  // ganze Slotliste, nur zum Lesen des Mitschnitts
             else
                 t.v[key] = std::stoul(kv.substr(eq + 1), nullptr, 16);
         }
@@ -150,43 +151,51 @@ std::string compare_tick(const Vm& vm, const TraceTick& t) {
 }
 }  // namespace
 
-EVERMORE_TEST_DATA(script_title_matches_mesen) {
+namespace {
+// Titelszene (BootScene mit Skript-VM, Karte und Objekten) Takt für Takt gegen einen Mitschnitt. Zeile k des
+// Mitschnitts ist der Stand am Anfang von Takt k + 1, also nach Takt k: in der Szene Bild k + 506. Start in Bild F
+// des Mitschnitts (SOE_INPUT) setzt Flag $495 am Anfang des Durchlaufs von Takt F - 504, in der Szene am Ende
+// des Schritts zu Bild F + 1.
+void run_title_trace(const std::string& rom_dir, const std::string& trace_dir, int start_frame) {
     std::vector<std::uint8_t> rom;
     const std::string p = rom_dir + "/Secret of Evermore (Europe).sfc";
     load_rom(std::wstring(p.begin(), p.end()), rom);
-    if (rom.empty()) {
-        skip("keine Europa-ROM");
-        return;
-    }
-    const std::string path = rom_dir + "/../title/script/script.txt";
+    if (rom.empty()) return skip("keine Europa-ROM");
+    const std::string path = rom_dir + "/../title/" + trace_dir + "/script.txt";
     const std::vector<TraceTick> trace = load_trace(path);
     if (trace.size() < 3) return skip("kein Mitschnitt " + path + " (secret-of-evermore-re/docs/title.md)");
 
-    const Room room = read_room(rom, 97);
-    Vm vm(rom);
-    install_title_ops(vm, nullptr);
-    init_game_variables(vm, false);  // das Orakel löscht das SRAM
-    set_map_bounds(vm,
-                   {0, 0, static_cast<std::uint16_t>(room.width * 16), static_cast<std::uint16_t>(room.height * 16)});
-    vm.w32(kTick, 1);
-    vm.w16(kSlotBase + kSlotState, static_cast<std::uint16_t>(SlotState::Run));  // Startskript $93:E1D4 lädt noch
-    vm.start_map(97);
-    vm.run_slots();
-    vm.w16(kSlotBase + kSlotState, static_cast<std::uint16_t>(SlotState::Free));
-
+    constexpr int kTickToFrame = 506, kInputLatency = 1;
+    const BootData data = extract_boot(rom);
+    BootScene scene(data, rom);
     std::size_t k = 1;
     std::string bad;
     for (; k < trace.size() && bad.empty(); ++k) {
-        if (k > 1) vm.tick();
-        step_fade(vm);
-        move_camera(vm);
-        if (vm.r16(kList) == 0) break;  // Skript der Karte zu Ende: Übergabe an die nächste Szene
-        bad = compare_tick(vm, trace[k]);
+        const int target = static_cast<int>(k) + kTickToFrame;
+        while (scene.frame() < target) {
+            const bool press = start_frame > 0 && scene.frame() + 1 == start_frame + kInputLatency;
+            scene.step(press ? BootScene::kPadStart : 0);
+        }
+        if (scene.title_done()) break;  // Skript der Karte zu Ende: Übergabe an die nächste Szene
+        bad = compare_tick(scene.script(), trace[k]);
     }
+    if (k == trace.size()) scene.step();  // Mitschnitt endet mit der Hauptschleife: das Skript endet im nächsten Takt
+    const Vm& vm = scene.script();
     check(vm.error.empty(), "VM ohne Fehler: " + vm.error);
-    check(bad.empty(), "Skriptvariablen, Flags, Kamera und Slot je Takt gleich bis Takt " + std::to_string(k) +
-                           (bad.empty() ? "" : ": " + bad));
-    const bool ends_together = k < trace.size() && trace[k].v.count("pc") && trace[k].v.at("pc") == 0x93E1D4;
-    check(bad.empty() && ends_together, "das Skript endet im selben Takt wie im Original (Bild " +
-                                            std::to_string(k < trace.size() ? trace[k].frame : 0) + ")");
+    check(bad.empty(), trace_dir + ": Skriptvariablen, Flags, Kamera und Slot je Takt gleich bis Takt " +
+                           std::to_string(k) + (bad.empty() ? "" : ": " + bad));
+    // Ende: ohne Start übernimmt danach das Startskript $93:E1D4, mit Start verlässt das Spiel die Hauptschleife
+    // (der Mitschnitt hat keine Zeile mehr).
+    const bool ends_together = k == trace.size() || (trace[k].v.count("pc") && trace[k].v.at("pc") == 0x93E1D4);
+    check(bad.empty() && scene.title_done() && ends_together,
+          trace_dir + ": das Skript endet im selben Takt wie im Original (Takt " + std::to_string(k + 1) + ")");
+}
+}  // namespace
+
+EVERMORE_TEST_DATA(script_title_matches_mesen) {
+    run_title_trace(rom_dir, "script", 0);
+}
+
+EVERMORE_TEST_DATA(script_title_start_in_pan_matches_mesen) {
+    run_title_trace(rom_dir, "script_start", 700);
 }

@@ -74,6 +74,13 @@ void place_camera(Vm& vm) {
     vm.w16(kScrollY, y);
 }
 
+void poll_start(Vm& vm, bool start_pressed) {
+    constexpr std::uint16_t kFlagStartArmed = 0x493, kFlagStart = 0x495;
+    const auto bit = [&](std::uint16_t f) -> std::uint8_t& { return vm.mem[kVarsA + (f >> 3)]; };
+    const auto mask = [](std::uint16_t f) { return static_cast<std::uint8_t>(1u << (f & 7)); };
+    if (start_pressed && (bit(kFlagStartArmed) & mask(kFlagStartArmed))) bit(kFlagStart) |= mask(kFlagStart);
+}
+
 void init_game_variables(Vm& vm, bool save_present) {
     constexpr std::uint16_t kFlagNoSave = 0x492;
     constexpr std::uint16_t kVar2DD = kVarsA + 0x2DD;
