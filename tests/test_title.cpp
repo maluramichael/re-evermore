@@ -7,7 +7,8 @@
 //   fNNNNN_vram.bin, _cgram.bin, _oam.bin: ganze Abzüge an Prüfpunkten
 // Verglichen wird alles, was das Spiel definiert: Register ab Bild 1, VRAM ab Bild 2 (der Reset löscht es),
 // CGRAM ab Bild 30 (erste volle Palette), OAM ab Bild 389 (erste OAM-Übertragung; bis dahin ist OBJ aus). Davor sind
-// die Inhalte vom Einschalten zufällig.
+// die Inhalte vom Einschalten zufällig. Nach hinten reicht der Vergleich so weit, wie die Szene nachbaut
+// (BootScene::kLastFrame, kExactPalettes, kExactVram).
 #include <windows.h>
 
 #include <cstdio>
@@ -181,9 +182,9 @@ EVERMORE_TEST_DATA(title_boot_matches_mesen) {
         const PpuState& s = scene.state();
         const int idx = f - o.first;
         regs.add(f, diff_regs(s.regs, o.regs[f]));
-        if (f >= kVramFrom && o.vram_hash.count(f))
+        if (f >= kVramFrom && f <= BootScene::kExactVram && o.vram_hash.count(f))
             vram.add(f, fnv1a(s.vram) == o.vram_hash[f] ? "" : "Prüfsumme verschieden");
-        if (f >= kCgramFrom && o.cgram.size() >= (idx + 1) * 512u) {
+        if (f >= kCgramFrom && f <= BootScene::kExactPalettes && o.cgram.size() >= (idx + 1) * 512u) {
             std::uint8_t mine[512];
             for (int i = 0; i < 256; ++i) {
                 mine[2 * i] = static_cast<std::uint8_t>(s.cgram[i]);
@@ -191,9 +192,9 @@ EVERMORE_TEST_DATA(title_boot_matches_mesen) {
             }
             cgram.add(f, diff_bytes(mine, o.cgram.data() + idx * 512, 512));
         }
-        if (f >= kOamFrom && o.oam.size() >= (idx + 1) * 544u)
+        if (f >= kOamFrom && f <= BootScene::kExactPalettes && o.oam.size() >= (idx + 1) * 544u)
             oam.add(f, diff_bytes(s.oam.data(), o.oam.data() + idx * 544, 544));
-        if (full.count(f)) {
+        if (full.count(f) && f <= BootScene::kExactVram) {
             char name[32];
             std::snprintf(name, sizeof name, "/f%05d_vram.bin", f);
             const auto want = read_file(dir + name);

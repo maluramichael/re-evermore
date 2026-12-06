@@ -15,6 +15,7 @@
 #include "codec/codecs.h"
 #include "gfx/ppu.h"
 #include "scene/ppu_writer.h"
+#include "world/room.h"
 
 namespace evermore {
 
@@ -27,6 +28,16 @@ struct BootData {
     std::array<std::uint16_t, 256> palette{};       // $C7:0000, ganze CGRAM
     std::array<std::uint16_t, 4> palette_head{};    // $C7:1633, Farben 0-3
     std::array<std::int16_t, 32> wobble1{}, wobble2{};  // $80B531, $80B551: Wellentabellen der Logo-Schleife
+
+    // Titelszene: Karte 97 im normalen Kartenlader, dazu HUD- und Sprite-Paletten der Engine.
+    int title_room = 0;                              // $938006 (Kopf der Skripttabelle), 97
+    std::array<std::uint8_t, 4> title_screens{};      // Kopfbytes 4-7 der Karte: TM, TS, CGADSUB, CGWSEL ($90901E)
+    std::array<std::array<std::uint16_t, 16>, 7> room_palettes{};  // BG-Paletten 1-7 der Karte ($9D:C323 + 32 * Familie)
+    std::array<std::uint16_t, 8> hud_palette{};       // $C4:24E4, $C4:24C4: Farben 0-7
+    std::array<std::uint16_t, 8> hud_palette2{};      // $C4:3EA4, $C4:3EAC: Farben 8-15
+    std::array<std::uint16_t, 15> obj_palette_a{};    // $90:AD72: Farben 1-15 einer Sprite-Zeile
+    std::array<std::uint16_t, 15> obj_palette_b{};    // $90:AE12
+    std::uint8_t oam_fill = 0;                        // Byte an $808DB2, füllt OAM-Schatten und OAM ($808F0B)
 };
 
 // Liest die Daten aus der kopflosen Europa-ROM. Wirft bei zu kurzer oder falscher ROM.
@@ -42,8 +53,12 @@ public:
     // Schattenregister, danach die Arbeit der Hauptschleife in der Austastlücke).
     void step();
 
-    // Letztes Bild, das die Szene bisher nachbaut (danach beginnt der Aufbau des Titels mit Karte 97).
-    static constexpr int kLastFrame = 388;
+    // Wie weit die Szene das Original nachbaut (Bilder mit Abzug geprüft, tests/test_title.cpp):
+    //   Register bis kLastFrame, CGRAM und OAM bis kExactPalettes (danach Blitz und Copyright, offen),
+    //   VRAM bis kExactVram (ab 389 lädt der Kartenlader Karte 97, Kachelanimation und Tilemap-Nachladen offen).
+    static constexpr int kLastFrame = 2300;
+    static constexpr int kExactPalettes = 1637;
+    static constexpr int kExactVram = 388;
 
 private:
     // Schattenregister im WRAM, die der NMI-Handler ($80823E) jedes Bild in die PPU kopiert.
@@ -62,6 +77,9 @@ private:
     void logo_iteration_before_nmi();
     void logo_iteration_after_nmi();
     void vram_copy(unsigned byte_addr, const std::uint8_t* src, std::size_t n);
+    void title_registers();
+    void title_multiply(std::uint16_t value);
+    void title_palettes(bool second);
 
     const BootData& d_;
     PpuState ppu_;
@@ -73,6 +91,8 @@ private:
     std::uint16_t x1_ = 0, y1_ = 0, x2_ = 0, y2_ = 0, wobble_ = 0, fade_ = 0;
     bool loop_on_ = false;
     int loop_end_ = 0;  // letztes Bild der Schleife
+    // Kamera der Titelszene ($0059/$005B), BG1/BG2-Scroll = Kamera, VOFS = y - 1.
+    std::uint16_t cam_x_ = 0, cam_y_ = 0;
 };
 
 }  // namespace evermore

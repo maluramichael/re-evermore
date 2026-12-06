@@ -26,6 +26,20 @@ constexpr int kDisplayOn = 30;       // Zeilen "PRESENTS", Paletten und Schatten
 // Aus dem Code: $80B639 wartet 24 Bilder ($12 = $18), dann läuft die Schleife $80B66B ein Bild pro Runde.
 constexpr int kLoopFirst = kDisplayOn + 0x18;
 
+// Titelszene, ebenso gemessen. Die Kamerafahrt (Start, ein Pixel pro Bild, 512 nach rechts, 528 nach oben) steuert
+// das Ereignisskript der Karte; bis es dekodiert ist, stehen die Bildzahlen hier (docs/title.md dort).
+constexpr int kTitleOam = 389;       // OAM mit dem Byte an $808DB2 gefüllt ($808F26)
+constexpr int kTitleSetup = 390;     // Register ($8EE08B, Lader $909010), erste Paletten, NMI wieder an
+constexpr int kTitleSecond = 423;    // zweiter Durchlauf der Engine-Initialisierung: Paletten, Multiplikator
+constexpr int kTitleFadeIn = 509;    // Helligkeit 1 bis 15 und Kamerafahrt beginnen
+constexpr int kPanRight = 512;       // Pixel nach rechts, ab Kamera (0, 528)
+constexpr int kPanUp = 528;          // Pixel nach oben
+
+template <std::size_t N>
+void read_words(Bytes rom, std::uint32_t snes, std::uint16_t* out) {
+    for (std::size_t i = 0; i < N; ++i) out[i] = le16(rom, file(snes) + 2 * i);
+}
+
 }  // namespace
 
 BootData extract_boot(Bytes rom) {
@@ -45,6 +59,19 @@ BootData extract_boot(Bytes rom) {
         d.wobble1[i] = static_cast<std::int16_t>(le16(rom, file(0x80B531) + 2 * i));
         d.wobble2[i] = static_cast<std::int16_t>(le16(rom, file(0x80B551) + 2 * i));
     }
+
+    d.title_room = rom.size() > file(0x938006) ? rom[file(0x938006)] : -1;
+    const Room room = read_room(rom, d.title_room);
+    const std::size_t head = room_offset(rom, d.title_room);
+    for (std::size_t i = 0; i < 4; ++i) d.title_screens[i] = rom[head + 4 + i];
+    for (std::size_t r = 0; r < 7; ++r) d.room_palettes[r] = room.cgram[r + 1];
+    read_words<4>(rom, 0xC424E4, d.hud_palette.data());
+    read_words<4>(rom, 0xC424C4, d.hud_palette.data() + 4);
+    read_words<4>(rom, 0xC43EA4, d.hud_palette2.data());
+    read_words<4>(rom, 0xC43EAC, d.hud_palette2.data() + 4);
+    read_words<15>(rom, 0x90AD72, d.obj_palette_a.data());
+    read_words<15>(rom, 0x90AE12, d.obj_palette_b.data());
+    d.oam_fill = rom[file(0x808DB2)];
     return d;
 }
 
@@ -187,9 +214,58 @@ void BootScene::logo_iteration_after_nmi() {
     if (static_cast<std::int16_t>(y1_ - 0x01BD) >= 0) loop_on_ = false;
 }
 
+void BootScene::title_multiply(std::uint16_t value) {
+    // $8CB3C5: der Mode-7-Multiplikator liefert das Füllwort für die BG3-Tilemap (value * 1 über $2134).
+    PpuRegs& r = ppu_.regs;
+    writer_.write(r, 0x211B, static_cast<std::uint8_t>(value));
+    writer_.write(r, 0x211B, static_cast<std::uint8_t>(value >> 8));
+    writer_.write(r, 0x211C, 0x01);
+}
+
+void BootScene::title_registers() {
+    PpuRegs& r = ppu_.regs;
+    // $8EE08B, Zwangsaustastung. Der 16-Bit-Schreibzugriff auf $2100 trifft auch $2101.
+    const unsigned seq[][2] = {{0x2100, 0x8F}, {0x2101, 0x00}, {0x2101, 0x03}, {0x2107, 0x00}, {0x2108, 0x04},
+                               {0x2109, 0x08}, {0x210B, 0x22}, {0x210C, 0x00}, {0x2105, 0x39}, {0x212C, 0x17},
+                               {0x212D, 0x11}, {0x212E, 0x00}, {0x212F, 0x00}, {0x2131, 0x42}, {0x2130, 0x02}};
+    for (const auto& s : seq) writer_.write(r, s[0], static_cast<std::uint8_t>(s[1]));
+    sh_.vofs[2] = 0xFFFF;
+    sh_.hofs[2] = 0;
+    // Kartenlader $909010: MOSAIC aus, dann TM, TS, CGADSUB, CGWSEL aus dem Kopf der Karte.
+    writer_.write(r, 0x2106, 0x00);
+    writer_.write(r, 0x212C, d_.title_screens[0]);
+    writer_.write(r, 0x212D, d_.title_screens[1]);
+    writer_.write(r, 0x2131, d_.title_screens[2]);
+    writer_.write(r, 0x2130, d_.title_screens[3]);
+    title_multiply(0x0FFF);
+}
+
+void BootScene::title_palettes(bool second) {
+    // Reihenfolge der CGRAM-Übertragungen in der Initialisierung (docs/title.md dort).
+    auto& c = ppu_.cgram;
+    auto put = [&](std::size_t at, const std::uint16_t* src, std::size_t n) {
+        for (std::size_t i = 0; i < n; ++i) c[at + i] = src[i] & 0x7FFF;
+    };
+    if (!second) {
+        put(8, d_.hud_palette2.data(), 8);
+        put(225, d_.obj_palette_a.data(), 15);
+        put(241, d_.obj_palette_b.data(), 15);
+        put(193, d_.obj_palette_a.data(), 15);
+        put(193, d_.obj_palette_b.data(), 15);
+        put(0, d_.hud_palette.data(), 8);
+        std::fill(c.begin() + 16, c.end(), std::uint16_t{0});  // $90CBF1: Farben 16-255 aus der Null an $808000
+        for (std::size_t r = 0; r < 7; ++r) put(16 * (r + 1), d_.room_palettes[r].data(), 16);  // über $7E61A7
+    } else {
+        put(225, d_.obj_palette_a.data(), 15);
+        put(241, d_.obj_palette_b.data(), 15);
+        c[190] = 0;  // $7E6303, nach dem Löschen des WRAM 0
+        put(0, d_.hud_palette.data(), 8);
+    }
+}
+
 void BootScene::step() {
     const int f = ++frame_;
-    if (frame_ > kLastFrame + 1) throw std::logic_error("BootScene: Titelaufbau ab Bild 389 fehlt noch");
+    if (frame_ > kLastFrame) throw std::logic_error("BootScene: weiter als bisher nachgebaut");
 
     // Hauptschleife vor der NMI.
     if (f == kBlank) sh_.inidisp = 0x80;
@@ -199,6 +275,27 @@ void BootScene::step() {
     if (iterate) logo_iteration_before_nmi();
     // Nach der Schleife ($80B718): $8085D8 wartet ein Bild, setzt $0106 = $8F, wartet; dann $80858C und NMI aus.
     if (loop_end_ > 0 && f == loop_end_ + 2) sh_.inidisp = 0x8F;
+
+    // Titelszene vor der NMI.
+    if (f == kTitleOam) std::fill(ppu_.oam.begin(), ppu_.oam.end(), d_.oam_fill);
+    if (f == kTitleSetup) {
+        title_registers();
+        title_palettes(false);
+        nmi_on_ = true;
+    }
+    if (f == kTitleSecond) {
+        title_palettes(true);
+        title_multiply(0x0FFF);
+        title_multiply(0x23FF);
+    }
+    if (f >= kTitleFadeIn) {
+        const int t = f - kTitleFadeIn;  // Bilder seit Beginn
+        if (t < 15) sh_.inidisp = static_cast<std::uint8_t>(t + 1);
+        cam_x_ = static_cast<std::uint16_t>(std::min(t + 1, kPanRight));
+        cam_y_ = static_cast<std::uint16_t>(kPanUp - std::clamp(t + 1 - kPanRight, 0, kPanUp));
+        sh_.hofs[0] = sh_.hofs[1] = cam_x_;
+        sh_.vofs[0] = sh_.vofs[1] = static_cast<std::uint16_t>(cam_y_ - 1);
+    }
 
     if (f == kFirstNmi) nmi_on_ = true;
     if (nmi_on_) nmi_copy();
