@@ -9,6 +9,9 @@ add_library(evermore_engine STATIC
   scene/ppu_writer.cpp scene/ppu_writer.h
   gfx/image.cpp gfx/image.h
   gfx/ppu.h
+  gfx/ppu_render.cpp gfx/ppu_render.h
+  gfx/ppu_dump.cpp gfx/ppu_dump.h
+  gfx/png.cpp gfx/png.h
   gfx/room_draw.cpp gfx/room_draw.h
   rom/rom_check.cpp rom/rom_check.h
   text/dialogue.cpp text/dialogue.h
@@ -19,4 +22,4 @@ add_library(evermore_engine STATIC
 )
 target_include_directories(evermore_engine PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_compile_definitions(evermore_engine PUBLIC EVERMORE_VERSION="${EVERMORE_VERSION}")
-target_link_libraries(evermore_engine PUBLIC bcrypt user32 gdi32)
+target_link_libraries(evermore_engine PUBLIC bcrypt user32 gdi32 ole32 windowscodecs)

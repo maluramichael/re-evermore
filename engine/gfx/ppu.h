@@ -17,6 +17,7 @@ namespace evermore {
 struct PpuRegs {
     std::uint8_t inidisp = 0x80;                 // $2100 Bit 7 Zwangsaustastung, Bit 0-3 Helligkeit
     std::uint8_t obsel = 0;                      // $2101
+    std::uint8_t oamaddl = 0, oamaddh = 0;       // $2102, $2103: nur für die OBJ-Prioritätsdrehung ($2103 Bit 7)
     std::uint8_t bgmode = 0;                     // $2105
     std::uint8_t mosaic = 0;                     // $2106
     std::array<std::uint8_t, 4> bgsc{};          // $2107-$210A
@@ -40,6 +41,8 @@ struct PpuState {
     std::array<std::uint8_t, 544> oam{};                                   // 512 + 32 Byte
     PpuRegs regs;                                                          // Stand am Bildanfang
     // Zeilenweise Änderungen (HDMA): ab Zeile `line` gilt `regs`. Leer, wenn das Bild ohne HDMA auskommt.
+    // `line` ist die Bildzeile ab 0 (Zeile 0 = Scanline 1, die erste sichtbare), aufsteigend sortiert. Die OBJ einer
+    // Zeile wertet die PPU in der Zeile davor aus, sie sehen also die Register der Vorzeile (wie die Hardware).
     struct LineChange { int line; PpuRegs regs; };
     std::vector<LineChange> lines;
 };
