@@ -20,7 +20,7 @@ Eigene Engine für Secret of Evermore (Squaresoft, SNES, 1995). Herleitung, Quel
 
 ## Aufbau
 
-Abhängigkeiten nur von oben nach unten: `app`, `launcher` → `platform` → `gfx` → `world` → `codec`, `rom` → `core`.
+Abhängigkeiten nur von oben nach unten: `app`, `launcher` → `platform` → `scene` → `gfx`, `text` → `world` → `codec`, `rom` → `core`.
 
 | Ort | Inhalt |
 |---|---|
@@ -28,8 +28,10 @@ Abhängigkeiten nur von oben nach unten: `app`, `launcher` → `platform` → `g
 | `engine/rom/` | `rom_check` (Fassung erkennen, Kopierkopf, ROM laden, Texte für Oberfläche und Setup) |
 | `engine/codec/` | `codecs`: LZSS (Opcode 3), 2D-Wortcodec des Rasters (Opcode 7, mit Startzähler `fc4`), 16-Modus-Kachelcodec |
 | `engine/world/` | `room`: Raum-Blob lesen (Kopf, Auslöser, Familien, Block 1 bis 3, Animation, Gras), Zeichen und Paletten |
-| `engine/gfx/` | `image` (Bild, BMP für `-shot`), `room_draw` (Karte in Software zeichnen: BG2, dann BG1) |
-| `engine/platform/` | `window` (Win32-Fenster, Startgröße, Hintergrundmodus) |
+| `engine/text/` | `dialogue` (Europa-Texte: Zeigertabelle `$92:8000`, Nibble-Verfahren, Steuercodes), `font` (zwei Schriften mit variabler Breite), `window` (Textfenster setzen wie das Spiel) |
+| `engine/gfx/` | `ppu.h` (Vertrag: Bildzustand im SNES-Format), `ppu_render` (eigener Renderer, pixelgleich zu Mesen), `ppu_dump` (Mesen-Abzüge laden), `room_ppu` (Karte als PpuState), `image`, `png` (WIC), `room_draw` |
+| `engine/scene/` | `boot` (Einschalten bis Titel, Bild für Bild), `ppu_writer` (Schreib-Latches der PPU) |
+| `engine/platform/` | `window` (Win32-Fenster, Startgröße, Hintergrundmodus, Fenstermodi, Alt+Enter), `presenter` (Direct3D 11 mit WARP als Rückfall), `display` (Skalierung, Ränder) |
 | `app/` | `evermore.exe`: `main.cpp`, `options` (Kommandozeile), Icon und Manifest (PerMonitorV2) |
 | `launcher/` | `re-evermore-launcher.exe`: ROM wählen und prüfen, Karte wählen, Play; `launcher.ini` neben der Exe |
 | `setup/` | `re-evermore-setup.exe`: fragt nach der ROM, installiert pro Benutzer nach `%LOCALAPPDATA%\Programs\re-evermore` |
@@ -85,7 +87,9 @@ Ton rückt nach vorn (S2 statt M8), weil schon das Titelbild Musik hat.
 
 ## Offene Punkte
 
-- WARP auf dem GitHub-Runner ist noch nicht gemessen (kommt mit dem ersten Renderer in M2, Ergebnis an das Playbook).
+- WARP zeichnet auf dem Build-Rechner ohne GPU pixelgleich (1920x1080 mit Auslesen 4,4 bis 5,4 ms, Hardware 3,5 bis 4,3 ms); auf dem GitHub-Runner noch nicht gemessen.
+- Mesen-Schalter für reproduzierbare Läufe nur auf der Kommandozeile (`soe.mesen.run(..., args=[...])`): `--snes.port1.type=SnesController` (sonst wirkt `emu.setInput` nicht), `--snes.ramPowerOnState=AllZeros`, SRAM leeren.
+- Die Europa-ROM läuft mit 50 Hz; Szenen und Orakel zählen PAL-Bilder. Mit welchem Takt die App abspielt (Plan: 60 Hz), entscheidet der Auftraggeber, bevor die App Szenen abspielt.
 - Mesen2 läuft unsichtbar mit `--testRunner --noAudio`, aber nur mit einer portablen `settings.json` neben `Mesen.exe` (sonst zeigt Mesen vor dem Testrunner den Einrichtungsassistenten) und `"Debug":{"ScriptWindow":{"AllowIoOsAccess":true}}` (sonst haben Lua-Skripte kein `io`/`os`). Liegt unter `.local/tools/mesen`.
 - Auf Karten mit Parallaxe (z. B. 56, 65) liegt die vordere Ebene in `-shot` versetzt, weil sie im Spiel anders scrollt; kommt mit M2.
 - Das Setup nimmt noch keine ROM in einer .zip an.
