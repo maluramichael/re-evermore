@@ -1,0 +1,113 @@
+// Spielstände (engine/save/sram): Prüfsumme und Plätze gegen vom Spiel geschriebene Stände, und ein von uns
+// geschriebener Stand, den das Spiel in Mesen lädt.
+//
+// Abzüge (nur lokal, nie im Repo), erzeugt mit secret-of-evermore-re soe/save.py:
+//   .local/save/emu1/sram.bin   make-save --state <Orakel-Stand Karte 70> --slot 1: das Spiel schreibt Platz 1 mit
+//                               seiner eigenen Routine $8DAF89 (Ort "Probe")
+//   .local/save/ours.srm        schreibt dieser Test: Platz 1 aus emu1 mit neuen Namen nach Platz 2
+//   .local/save/ours_load/      run-sram --sram ours.srm --input 2153:start,2154:start,2320:b,2321:b,2420:b,2421:b
+//                               --dump 3000 --last 3000: Titel START, im Lademenü steht der Cursor auf dem zuletzt
+//                               benutzten Platz 3, B, "Load this game?" Yes mit B; Bild 3000 ist schon auf der Karte
+#include <algorithm>
+#include <cstdio>
+#include <fstream>
+#include <iterator>
+#include <stdexcept>
+#include <string>
+#include <vector>
+
+#include "check.h"
+#include "save/sram.h"
+
+using evermore::test::check;
+using namespace evermore;
+
+namespace {
+
+std::vector<std::uint8_t> bytes_of(const std::string& s) { return std::vector<std::uint8_t>(s.begin(), s.end()); }
+
+std::vector<std::uint8_t> slurp(const std::string& path) {
+    std::ifstream f(path, std::ios::binary);
+    return std::vector<std::uint8_t>(std::istreambuf_iterator<char>(f), {});
+}
+
+std::vector<std::uint8_t> c_string(const std::vector<std::uint8_t>& mem, std::size_t at) {
+    std::vector<std::uint8_t> out;
+    while (at < mem.size() && mem[at]) out.push_back(mem[at++]);
+    return out;
+}
+
+// Unser Stand: Platz 1 des Emulator-Stands mit anderen Namen nach Platz 2 (der Titel zeigt ihn als dritten).
+Sram our_save(const Sram& emu) {
+    SaveSlot s = emu.slot(1);
+    s.set_boy(bytes_of("Rex"));
+    s.set_dog(bytes_of("Fido"));
+    s.set_location(bytes_of("Engine"));
+    Sram out;
+    out.set_sound_option(emu.sound_option());
+    out.put_slot(2, s);
+    out.set_last_slot(2);
+    return out;
+}
+
+}  // namespace
+
+EVERMORE_TEST(save_checksum_and_slots) {
+    const std::vector<std::uint8_t> zeros(kSlotData, 0);
+    check(save_checksum(zeros) == 0xC5BF, "Prüfsumme eines leeren Platzes ist $C5BF");
+    Sram sram;
+    for (int k = 0; k < kSaveSlots; ++k) check(!sram.slot_valid(k), "leere SRAM: Platz " + std::to_string(k) + " ungültig");
+    SaveSlot s;
+    s.set_boy(bytes_of("Boy"));
+    s.set_dog(bytes_of("The Dog"));
+    sram.put_slot(3, s);
+    check(sram.slot_valid(3) && !sram.slot_valid(2), "geschriebener Platz gültig, Nachbar nicht");
+    check(sram.slot(3).boy() == bytes_of("Boy") && sram.slot(3).dog() == bytes_of("The Dog"), "Namen zurückgelesen");
+    check(sram.bytes[0x0995 + 2 + 0x24] == 'B', "Junge bei Platz 3 + 0x026");
+    sram.bytes[0x0995 + 100] ^= 1;
+    check(!sram.slot_valid(3), "ein gekipptes Bit macht den Platz ungültig");
+    bool threw = false;
+    try {
+        s.set_boy(std::vector<std::uint8_t>(0x24, 'x'));
+    } catch (const std::length_error&) {
+        threw = true;
+    }
+    check(threw, "zu langer Name wird abgelehnt");
+    sram.set_last_slot(3);
+    check(sram.bytes[1] == 6 && sram.last_slot() == 3, "zuletzt benutzter Platz als Index * 2");
+}
+
+EVERMORE_TEST_DATA(save_matches_game) {
+    const std::string dir = rom_dir + "/../save/";
+    Sram emu;
+    try {
+        emu = load_sram(dir + "emu1/sram.bin");
+    } catch (const std::runtime_error&) {
+        std::printf("  Hinweis: %semu1/sram.bin fehlt (soe.save make-save), Vergleich ausgelassen\n", dir.c_str());
+        return;
+    }
+    // 1. Ein vom Spiel geschriebener Stand lädt bei uns.
+    check(emu.slot_valid(1), "Spiel-Stand: Platz 1 gültig, unsere Prüfsumme gleich der des Spiels");
+    check(!emu.slot_valid(0) && !emu.slot_valid(2) && !emu.slot_valid(3), "Spiel-Stand: andere Plätze leer");
+    const SaveSlot s = emu.slot(1);
+    check(s.boy() == bytes_of("Boy") && s.dog() == bytes_of("The Dog") && s.location() == bytes_of("Probe"),
+          "Spiel-Stand: Namen und Ort");
+    check(emu.last_slot() == 1, "Spiel-Stand: zuletzt benutzter Platz 1");
+
+    // 2. Ein von uns geschriebener Stand lädt im Spiel.
+    const Sram ours = our_save(emu);
+    save_sram(dir + "ours.srm", ours);
+    check(load_sram(dir + "ours.srm").bytes == ours.bytes && ours.slot_valid(2), "unser Stand: Datei geschrieben");
+    const std::string load_dir = dir + "ours_load/";
+    const auto wram = slurp(load_dir + "f03000_wram.bin");
+    const auto sram_seen = slurp(load_dir + "f03000_sram.bin");
+    if (wram.size() != 0x20000 || sram_seen.size() != kSramSize) {
+        std::printf("  Hinweis: %s fehlt (soe.save run-sram mit ours.srm), Laden im Spiel nicht geprüft\n",
+                    load_dir.c_str());
+        return;
+    }
+    check(std::equal(ours.bytes.begin(), ours.bytes.end(), sram_seen.begin()),
+          "Spiel lud genau unseren Stand (SRAM im Abzug gleich ours.srm)");
+    check(c_string(wram, 0x2210) == bytes_of("Rex") && c_string(wram, 0x2234) == bytes_of("Fido"),
+          "Spiel hat unseren Platz 3 geladen: $7E:2210 = Rex, $7E:2234 = Fido");
+}
