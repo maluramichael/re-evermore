@@ -1,7 +1,10 @@
 #pragma once
 // Kommandozeile der Engine. Reine Funktion, damit der Test sie ohne Prozess prüfen kann.
+#include <optional>
 #include <string>
 #include <vector>
+
+#include "platform/display.h"
 
 namespace evermore {
 
@@ -13,9 +16,18 @@ struct Options {
     bool version = false;     // -version
     int room = 16;            // -room <id>: welche Karte gezeigt wird (0 bis 126), Vorgabe die Kathedrale
     std::wstring shot;        // -shot <datei.bmp>: ganze Karte als Bild speichern und beenden, setzt -background
+    // Anzeige (HANDBUCH.md Abschnitt 5 bis 7). -mode window|borderless|exclusive: Startmodus und Ziel von Alt+Enter,
+    // ohne -mode gilt der zuletzt gespeicherte; -borders blur|black; -integer on|off.
+    std::optional<DisplayMode> mode;
+    BorderMode border = BorderMode::Blur;
+    bool integer_scale = true;
     std::wstring error;       // nicht leer: Aufruf fehlerhaft
 };
 
 Options parse_options(const std::vector<std::wstring>& args);
+
+// Name eines Anzeigemodus wie auf der Kommandozeile und in evermore.ini ("window", "borderless", "exclusive").
+std::optional<DisplayMode> parse_display_mode(const std::wstring& v);
+const wchar_t* display_mode_name(DisplayMode m);
 
 }  // namespace evermore

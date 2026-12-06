@@ -153,7 +153,7 @@ void Window::redraw() {
     if (cw <= 0 || ch <= 0) return;  // minimiert: nichts zu zeichnen
     const float s = display_scale(cw, ch, image_.width, image_.height, options_.integer_scale, options_.allow_crop);
     rect_ = display_rect(cw, ch, image_.width, image_.height, s);
-    if (!presenter_ && !presenter_failed_) {
+    auto create = [&]() {
         try {
             presenter_ = std::make_unique<Presenter>(hwnd_);
             log_line("Anzeige: " + presenter_->describe());
@@ -161,9 +161,18 @@ void Window::redraw() {
             presenter_failed_ = true;
             log_line(std::string("Anzeige: GDI, weil ") + e.what());
         }
+    };
+    if (!presenter_ && !presenter_failed_) create();
+    if (presenter_ && !presenter_->draw(image_, cw, ch, rect_, options_.border) && presenter_->lost()) {
+        // Gerät verloren: einmal neu anlegen (Hardware, sonst WARP) und das exklusive Vollbild wiederherstellen.
+        log_line("Anzeige: Gerät verloren, lege es neu an");
+        presenter_.reset();
+        create();
+        if (presenter_ && mode_ == DisplayMode::Exclusive && !presenter_->set_exclusive(true))
+            mode_ = DisplayMode::Borderless;
+        if (presenter_) presenter_->draw(image_, cw, ch, rect_, options_.border);
     }
     if (presenter_) {
-        presenter_->draw(image_, cw, ch, rect_, options_.border);
         ValidateRect(hwnd_, nullptr);
     } else {
         InvalidateRect(hwnd_, nullptr, FALSE);

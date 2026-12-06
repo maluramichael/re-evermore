@@ -1,7 +1,9 @@
 // evermore.exe: Engine für Secret of Evermore (Stand: Karte über PpuState und eigenen Renderer, ROM-Prüfung).
 //   evermore.exe [-rom <datei>] [-room <id>] [-shot <datei.bmp>] [-check] [-background] [-quit <s>] [-version]
+//                [-mode window|borderless|exclusive] [-borders blur|black] [-integer on|off]
 // Exitcodes: 0 ok, 1 Fehler, 2 ROM unbekannt oder nicht unterstützt, 3 ROM fehlt oder nicht lesbar.
-// Protokoll: evermore.log neben der Exe.
+// Protokoll: evermore.log neben der Exe. Der Anzeigemodus beim Beenden (Alt+Enter) steht in evermore.ini daneben
+// und gilt beim nächsten Start, wenn -mode fehlt.
 #include <windows.h>
 #include <shellapi.h>
 
@@ -79,8 +81,17 @@ int run(const Options& o) {
         // Erster Ausschnitt in SNES-Größe, oben links, als PpuState über den eigenen Renderer (Kamera folgt mit M4).
         view = render(room_view_state(room, 0, 0));
     }
-    Window window(WindowOptions{});
+    const std::wstring ini = exe_dir() + L"\\evermore.ini";
+    wchar_t saved[32] = {};
+    GetPrivateProfileStringW(L"display", L"mode", L"window", saved, 32, ini.c_str());
+    const DisplayMode mode = o.mode.value_or(parse_display_mode(saved).value_or(DisplayMode::Window));
+    WindowOptions wo;
+    wo.border = o.border;
+    wo.integer_scale = o.integer_scale;
+    if (mode != DisplayMode::Window) wo.fullscreen = mode;  // Ziel von Alt+Enter
+    Window window(wo);
     if (view.width) window.present(view);  // das Fenster schreibt Gerät (Hardware, WARP oder GDI) ins Protokoll
+    window.set_mode(mode);  // nach dem ersten Bild: exklusiv braucht das Gerät; im Hintergrundmodus wirkungslos
     const auto start = std::chrono::steady_clock::now();
     while (window.pump()) {
         if (o.quit_after >= 0 &&
@@ -88,6 +99,7 @@ int run(const Options& o) {
             break;
         MsgWaitForMultipleObjects(0, nullptr, FALSE, 16, QS_ALLINPUT);
     }
+    if (!background_mode()) WritePrivateProfileStringW(L"display", L"mode", display_mode_name(window.mode()), ini.c_str());
     return 0;
 }
 

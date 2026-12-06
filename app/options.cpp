@@ -4,6 +4,17 @@
 
 namespace evermore {
 
+std::optional<DisplayMode> parse_display_mode(const std::wstring& v) {
+    if (v == L"window") return DisplayMode::Window;
+    if (v == L"borderless") return DisplayMode::Borderless;
+    if (v == L"exclusive") return DisplayMode::Exclusive;
+    return std::nullopt;
+}
+
+const wchar_t* display_mode_name(DisplayMode m) {
+    return m == DisplayMode::Window ? L"window" : m == DisplayMode::Borderless ? L"borderless" : L"exclusive";
+}
+
 Options parse_options(const std::vector<std::wstring>& args) {
     Options o;
     for (size_t i = 0; i < args.size(); ++i) {
@@ -28,6 +39,19 @@ Options parse_options(const std::vector<std::wstring>& args) {
         } else if (a == L"-shot" && has_value) {
             o.shot = args[++i];
             o.background = true;  // unbeaufsichtigt (HANDBUCH.md Abschnitt 21)
+        } else if (a == L"-mode" && has_value) {
+            const std::wstring& v = args[++i];
+            if (const auto m = parse_display_mode(v)) o.mode = m;
+            else o.error = L"-mode expects window, borderless or exclusive";
+        } else if (a == L"-borders" && has_value) {
+            const std::wstring& v = args[++i];
+            if (v == L"blur") o.border = BorderMode::Blur;
+            else if (v == L"black") o.border = BorderMode::Black;
+            else o.error = L"-borders expects blur or black";
+        } else if (a == L"-integer" && has_value) {
+            const std::wstring& v = args[++i];
+            if (v == L"on" || v == L"off") o.integer_scale = v == L"on";
+            else o.error = L"-integer expects on or off";
         } else if (a == L"-version") {
             o.version = true;
         } else {

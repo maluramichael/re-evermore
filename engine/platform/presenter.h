@@ -32,6 +32,8 @@ public:
     // Zeichnet frame in ein Ziel target_w x target_h (Bild in r, Rest nach border) und zeigt es im Fenster.
     // false, wenn nicht gezeichnet werden konnte (Größe 0, Gerät verloren).
     bool draw(const Image& frame, int target_w, int target_h, const Rect& r, BorderMode border);
+    // Gerät verloren (DXGI_ERROR_DEVICE_REMOVED/RESET): dann den Presenter verwerfen und neu anlegen.
+    bool lost() const;
 
     // Inhalt des letzten Ziels als Bild (Kopie über eine Staging-Textur).
     bool read_back(Image& out);

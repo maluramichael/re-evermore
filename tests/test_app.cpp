@@ -81,6 +81,14 @@ EVERMORE_TEST(app_options) {
     check(!parse_options({L"-quit", L"abc"}).error.empty(), "-quit ohne Zahl ist ein Fehler");
     check(!parse_options({L"-fullscreen"}).error.empty(), "unbekannte Option ist ein Fehler");
     check(parse_options({L"-background"}).background, "-background");
+    o = parse_options({L"-mode", L"exclusive", L"-borders", L"black", L"-integer", L"off"});
+    check(o.error.empty() && o.mode == DisplayMode::Exclusive && o.border == BorderMode::Black && !o.integer_scale,
+          "-mode exclusive -borders black -integer off");
+    check(!parse_options({}).mode && parse_options({}).integer_scale, "ohne -mode: gespeicherter Modus, ganzzahlig");
+    check(!parse_options({L"-mode", L"full"}).error.empty(), "-mode mit unbekanntem Wert ist ein Fehler");
+    check(!parse_options({L"-integer", L"1"}).error.empty(), "-integer nur on oder off");
+    for (DisplayMode m : {DisplayMode::Window, DisplayMode::Borderless, DisplayMode::Exclusive})
+        check(parse_display_mode(display_mode_name(m)) == m, "Modusname hin und zurück");
 }
 
 EVERMORE_TEST(app_starts_invisible_and_quits) {

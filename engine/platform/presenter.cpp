@@ -74,6 +74,7 @@ struct Presenter::Impl {
     ComPtr<ID3D11RenderTargetView> target_rtv;
     int frame_w = 0, frame_h = 0, target_w = 0, target_h = 0, swap_w = 0, swap_h = 0;
     bool exclusive = false;
+    bool lost = false;
 
     bool make_device(D3D_DRIVER_TYPE type) {
         static const D3D_FEATURE_LEVEL levels[] = {D3D_FEATURE_LEVEL_11_1, D3D_FEATURE_LEVEL_11_0,
@@ -223,21 +224,28 @@ bool Presenter::draw(const Image& frame, int target_w, int target_h, const Rect&
     d.ctx->Draw(3, 0);
 
     if (!d.swap) return true;
+    // Fehlschlag: verloren ist das Gerät, wenn es einen Entfernungsgrund meldet (Treiberwechsel, -absturz, TDR).
+    auto fail = [&]() {
+        d.lost = d.dev->GetDeviceRemovedReason() != S_OK;
+        return false;
+    };
     if (d.swap_w != target_w || d.swap_h != target_h) {
         d.ctx->OMSetRenderTargets(0, nullptr, nullptr);
         if (FAILED(d.swap->ResizeBuffers(0, static_cast<UINT>(target_w), static_cast<UINT>(target_h),
                                          DXGI_FORMAT_UNKNOWN, DXGI_SWAP_CHAIN_FLAG_ALLOW_MODE_SWITCH)))
-            return false;
+            return fail();
         d.swap_w = target_w;
         d.swap_h = target_h;
     }
     ComPtr<ID3D11Texture2D> back;
-    if (FAILED(d.swap->GetBuffer(0, IID_PPV_ARGS(&back)))) return false;
+    if (FAILED(d.swap->GetBuffer(0, IID_PPV_ARGS(&back)))) return fail();
     d.ctx->CopyResource(back.Get(), d.target.Get());
     // Im Hintergrundmodus ohne Warten auf den Bildwechsel, damit Tests nicht am Monitor hängen.
-    const HRESULT hr = d.swap->Present(background_mode() ? 0 : 1, 0);
-    return SUCCEEDED(hr) && hr != DXGI_ERROR_DEVICE_REMOVED;
+    if (FAILED(d.swap->Present(background_mode() ? 0 : 1, 0))) return fail();
+    return true;
 }
+
+bool Presenter::lost() const { return d_->lost; }
 
 bool Presenter::read_back(Image& out) {
     Impl& d = *d_;
