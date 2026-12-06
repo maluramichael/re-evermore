@@ -58,6 +58,8 @@ public:
     // Ein Bild weiter: führt aus, was das Spiel zwischen dem Anfang von Bild F und dem von F + 1 tut (NMI-Kopie der
     // Schattenregister, danach die Arbeit der Hauptschleife in der Austastlücke).
     void step();
+    // Übergabe an die nächste Karte (Bank $7F, Streaming-Puffer der Titelszene).
+    FieldCarry carry() const { return map_.carry(); }
 
     // Wie weit die Szene das Original nachbaut (Bilder mit Abzug geprüft, tests/test_title.cpp):
     //   Register bis kLastFrame, CGRAM und OAM bis kExactPalettes (danach Blitz und Copyright, offen),

@@ -202,6 +202,17 @@ void MapScreen::stream(PpuState& ppu, std::uint16_t hofs, std::uint16_t vofs) {
     }
 }
 
+FieldCarry MapScreen::carry() const {
+    FieldCarry c;
+    c.bank7f = bank7f_;
+    for (std::size_t l = 0; l < 2; ++l)
+        for (std::size_t k = 0; k < 32; ++k) {
+            c.row_buffer[l][k] = static_cast<std::uint16_t>(rowbuf_[l][2 * k] | rowbuf_[l][2 * k + 1] << 8);
+            c.col_buffer[l][k] = static_cast<std::uint16_t>(colbuf_[l][2 * k] | colbuf_[l][2 * k + 1] << 8);
+        }
+    return c;
+}
+
 void MapScreen::tick_animation(PpuState& ppu) {
     int uploads = 10;
     const std::size_t n = d_.channels.size();

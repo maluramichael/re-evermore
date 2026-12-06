@@ -15,6 +15,7 @@
 
 #include "codec/codecs.h"
 #include "gfx/ppu.h"
+#include "scene/field.h"
 #include "world/room.h"
 
 namespace evermore {
@@ -52,6 +53,8 @@ public:
     void stream(PpuState& ppu, std::uint16_t hofs, std::uint16_t vofs);
     // Bank $7F (64 KiB) wie nach dem Laden, z. B. für den BG3-Puffer ab $C800.
     const std::vector<std::uint8_t>& bank7f() const { return bank7f_; }
+    // Was die nächste Karte von hier erbt (engine/scene/field): Bank $7F und die Streaming-Puffer.
+    FieldCarry carry() const;
 
 private:
     std::uint16_t bank_word(std::uint32_t addr) const;
