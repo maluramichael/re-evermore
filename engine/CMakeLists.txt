@@ -24,6 +24,7 @@ add_library(evermore_engine STATIC
   scene/load_menu.cpp scene/load_menu.h
   scene/title_script.cpp scene/title_script.h scene/title_script_actors.cpp scene/title_script_actors.h
     scene/title_script_fx.cpp scene/title_script_fx.h
+  scene/intro.cpp scene/intro.h scene/intro_snes.cpp
   script/vm.cpp script/expr.cpp script/vm.h script/memory.h
   script/main_loop.cpp script/main_loop.h
   script/host.h script/ops.cpp script/ops.h script/text_box.cpp script/text_box.h

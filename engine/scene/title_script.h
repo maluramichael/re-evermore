@@ -1,7 +1,7 @@
 #pragma once
-// Befehle des Startskripts von Karte 97 (Titelszene, $93:E48C), die außerhalb der Skript-VM wirken: Blende, Kamera
-// auf das Ziel setzen, Musik und Lautstärke, Kartenobjekte. Sie arbeiten nur auf Spielzustand (Speicher der VM,
-// TitleSound). Die Figurenbefehle stehen in scene/title_script_actors.h.
+// Befehle des Startskripts von Karte 97 (Titelszene, $93:E48C): die gemeinsamen Befehle (script/ops.h) mit der Karte
+// als Wirt für die Kartenobjekte, dazu der Ton als Zustand (TitleSound). Das Titelskript wartet nirgends selbst auf
+// Bilder; die Wartestellen laufen daher sofort weiter. Die Figurenbefehle stehen in scene/title_script_actors.h.
 #include <cstdint>
 #include <vector>
 

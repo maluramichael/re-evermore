@@ -158,6 +158,7 @@ private:
     script::Vm vm_;
     std::optional<Field> field_;
     std::optional<FieldSnes> snes_;
+    std::optional<TitleHost> title_host_;  // Wirt der Skriptbefehle, zeigt auf field_
     TitleSound sound_;
     std::array<std::uint16_t, 4> rng_seed_;
     RngSource rng_source_;

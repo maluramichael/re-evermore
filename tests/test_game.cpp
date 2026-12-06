@@ -306,25 +306,29 @@ EVERMORE_TEST_DATA(game_flow_logo_to_intro) {
         if (!name_first && game.flow().scene().kind() == SceneKind::NameEntry) name_first = game.flow().scene().frame();
     }
     check(name_first == 2173, "Namenseingabe ab Bild 2173 wie im Orakel, ist " + std::to_string(name_first));
-    const Scene& field = game.flow().scene();
-    check(field.kind() == SceneKind::Field && field.info().map == kPrologueMap,
-          "danach die Kartenszene auf Karte 49, ab Bild " + std::to_string(field.frame()));
-    check(field.info().camera_x == kPrologueCameraX && field.info().camera_y == kPrologueCameraY, "Kamera (120, 8)");
-    run_until(game, keys, 2720);
-    check(game.flow().scene().info().camera_x == kPrologueCameraX + 20,
-          "Pfeil rechts zehn Bilder: Kamera 20 Pixel weiter rechts, ist " +
-              std::to_string(game.flow().scene().info().camera_x));
+    const Scene& intro = game.flow().scene();
+    const int intro_first = intro.frame();
+    check(intro.kind() == SceneKind::Intro && intro.info().map == kPrologueMap,
+          "danach der Vorspann auf Karte 49, ab Bild " + std::to_string(intro_first));
+    // Lader 28 Bilder (wie im Orakel 2619 bis 2646), Lied laden 86 Bilder, dann setzt SET_BRIGHTNESS die Kamera.
+    run_until(game, keys, intro_first + 200);
+    check(game.flow().scene().info().camera_x == kPrologueCameraX &&
+              game.flow().scene().info().camera_y == kPrologueCameraY,
+          "Kamera aus dem Skript auf (120, 8)");
+    // Nach dem Vorspann, oder wo sein Nachbau endet, geht es auf Karte 70 weiter, statt stehen zu bleiben.
+    for (int i = 0; i < 12000 && game.flow().scene().kind() == SceneKind::Intro; ++i) game.update(keys, 1);
+    check(game.flow().scene().kind() == SceneKind::Field && game.flow().scene().info().map == kIntroEndMap,
+          "nach dem Vorspann Karte 70, ab Bild " + std::to_string(game.flow().scene().frame()));
     // Das Ausblenden des Titels schaltet die Musik ab (Bild 2171, $1A wie im Port-Mitschnitt), die Namenseingabe
     // startet ihr Lied selbst.
     const std::vector<std::pair<int, int>> want = {{1, 0}, {422, 1}, {2171, 0}, {2187, 22}};
     check(
         songs.size() >= 5 && std::vector(songs.begin(), songs.begin() + 4) == want && songs[4].second == 29,
-        "Lieder: still, Titel ab 422, aus nach dem Ausblenden, Namenseingabe ab 2187, dann Lied 29 auf der Karte:" +
-            [&] {
-                std::string t;
-                for (const auto& [f, song] : songs) t += " " + std::to_string(song) + "@" + std::to_string(f);
-                return t;
-            }());
+        "Lieder: still, Titel ab 422, aus nach dem Ausblenden, Namenseingabe ab 2187, dann Lied 29 im Vorspann:" + [&] {
+            std::string t;
+            for (const auto& [f, song] : songs) t += " " + std::to_string(song) + "@" + std::to_string(f);
+            return t;
+        }());
     check(!IsWindowVisible(w.hwnd()), "Fenster blieb unsichtbar");
 }
 
@@ -469,4 +473,78 @@ EVERMORE_TEST_DATA(game_start_from_checkpoint) {
     check(name && name->kind() == SceneKind::NameEntry && name->frame() == 2287,
           "19-name-junge: Namenseingabe in Bild 2287 (Ablauf mit START des Orakels nachgespielt)");
     check(find_checkpoint(root, "gibt-es-nicht").empty(), "unbekannter Prüfpunkt: nicht gefunden");
+}
+
+EVERMORE_TEST_DATA(game_flow_load_confirm) {
+    // Lademenü mit Ladefrage über den Testkanal -keys (S = B, Pfeile): B auf Platz 3 ("Engine", Karte 70), in der
+    // Ladefrage runter auf "No" und B: zurück ins Menü; dort wieder B und in der Ladefrage B auf "Yes": schwarz, dann
+    // die Karte des Spielstands.
+    Sram sram;
+    try {
+        sram = load_sram(evermore::test::rom_file(rom_dir, "../save/menu_a.srm"));
+    } catch (const std::runtime_error&) {
+        return skip(rom_dir + "/../save/menu_a.srm fehlt");
+    }
+    const auto data = game_data(rom_dir, sram);
+    if (!data) return check(false, "Europa-ROM geladen");
+    Window w = hidden_window();
+    Game game(*data, std::make_unique<BootStage>(*data), GameSetup{});
+    std::string err;
+    auto script = KeyScript::parse("2153:Enter:2,2300:S,2345:Down,2355:S,2420:S,2470:S", err);
+    if (!script) return check(false, "-keys gelesen: " + err);
+    game.set_before_step([&](int frame) { script->send(w.hwnd(), frame); });
+    const debug::KeyDown keys = [&w](int vk) { return w.key_down(vk); };
+    std::vector<std::string> names;
+    std::uint8_t last_before_field = 0;
+    for (int i = 0; i < 4000 && game.flow().scene().kind() != SceneKind::Field; ++i) {
+        const std::uint8_t before = game.flow().scene().ppu().regs.inidisp;
+        game.update(keys, 1);
+        const std::string n = game.flow().scene().name();
+        if (names.empty() || names.back() != n) names.push_back(n);
+        if (game.flow().scene().kind() == SceneKind::Field) last_before_field = before;
+    }
+    const std::vector<std::string> want = {"BOOT", "LOAD MENU", "LOAD CONFIRM", "LOAD MENU", "LOAD CONFIRM"};
+    std::string seen;
+    for (const auto& n : names) seen += " " + n;
+    check(names.size() == want.size() + 1 && std::equal(want.begin(), want.end(), names.begin()),
+          "Titel, Menü, Ladefrage, Nein: Menü, Ladefrage, Ja: Karte:" + seen);
+    const Scene& field = game.flow().scene();
+    check(field.kind() == SceneKind::Field && field.info().map == 70 && last_before_field == 0x8F,
+          "Karte 70 des Spielstands, Wechsel im schwarzen Bild (Karte " + std::to_string(field.info().map) + ")");
+}
+
+EVERMORE_TEST_DATA(game_flow_name_entry_fades) {
+    // Vorgabe vom 06.12.2026: der Übergang aus der Namenseingabe soll ein- und ausblenden wie das Original. Über den
+    // Testkanal -keys mit der Belegung aus input.h (Enter = START, S = B): Namenseingabe ab 2173, ein Zeichen, Enter.
+    // Erwartet wie im Orakel (.local/name/oracle_boy): schwarz bis zum Einblenden, Helligkeit 1 bis 15 Bild für Bild,
+    // nach dem Ende 14 bis 1 Bild für Bild, ein schwarzes Bild, erst dann wechselt der Ablauf in den Vorspann.
+    const auto data = game_data(rom_dir);
+    if (!data) return check(false, "Europa-ROM geladen");
+    Window w = hidden_window();
+    Game game(*data, std::make_unique<BootStage>(*data), GameSetup{});
+    std::string err;
+    auto script = KeyScript::parse("2153:Enter:2,2300:Up,2310:S,2320:Enter", err);
+    if (!script) return check(false, "-keys gelesen: " + err);
+    game.set_before_step([&](int frame) { script->send(w.hwnd(), frame); });
+    const debug::KeyDown keys = [&w](int vk) { return w.key_down(vk); };
+    std::vector<std::uint8_t> steps;  // Helligkeit der Namenseingabe, Läufe gleicher Werte zusammengefasst
+    std::uint8_t last_before_field = 0;
+    for (int i = 0; i < 4000 && game.flow().scene().kind() != SceneKind::Intro; ++i) {
+        const bool was_name = game.flow().scene().kind() == SceneKind::NameEntry;
+        const std::uint8_t before = game.flow().scene().ppu().regs.inidisp;
+        game.update(keys, 1);
+        const SceneKind now = game.flow().scene().kind();
+        const std::uint8_t v = game.flow().scene().ppu().regs.inidisp;
+        if (now == SceneKind::NameEntry && (steps.empty() || steps.back() != v)) steps.push_back(v);
+        if (was_name && now == SceneKind::Intro) last_before_field = before;
+    }
+    std::vector<std::uint8_t> want = {0x8F};
+    for (int b = 1; b <= 15; ++b) want.push_back(static_cast<std::uint8_t>(b));
+    for (int b = 14; b >= 1; --b) want.push_back(static_cast<std::uint8_t>(b));
+    want.push_back(0x8F);
+    std::string seen;
+    for (std::uint8_t v : steps) seen += " " + std::to_string(v);
+    check(steps == want, "Namenseingabe: schwarz, einblenden 1-15, ausblenden 14-1, schwarz:" + seen);
+    check(game.flow().scene().kind() == SceneKind::Intro && last_before_field == 0x8F,
+          "Wechsel in den Vorspann erst im schwarzen Bild");
 }

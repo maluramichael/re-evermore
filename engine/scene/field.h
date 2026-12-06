@@ -51,8 +51,9 @@ public:
         std::uint8_t count = 0xFF;  // $504A,X (0xFF = endlos, 0 = steht)
     };
     std::vector<AnimState> anim;
-    // Gibt die Zahl der Bildwechsel zurück (höchstens 10, $90A288: so viele Uploads teilen sich das NMI mit den
-    // Figuren).
+    // Gibt die Zahl der Bildwechsel zurück, höchstens kAnimChangesPerTick ($90A1BF); so viele Uploads teilen sich das
+    // NMI mit den Figuren ($90A288).
+    static constexpr int kAnimChangesPerTick = 10;
     int tick_animation();
 
     struct CycleSlot {

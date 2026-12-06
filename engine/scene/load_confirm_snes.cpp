@@ -39,7 +39,7 @@ void LoadConfirmSnes::setup(const LoadConfirmState& st) {
     // Menübild ($8CBB0A, vofs $FFFF); in den Registern steht davon nur der 10-Bit-Rest, die Schreibzwischenspeicher
     // brauchen den vollen Wert.
     menu_scroll(sh_);
-    menu_fill_multiply(ppu_.regs, writer_);
+    fill_multiply(ppu_.regs, writer_, kMirrorFill);
     put_palette(ppu_.cgram, 0, base_.pal_menu_text);
     TilemapMirror mirror;
     mirror.fill();

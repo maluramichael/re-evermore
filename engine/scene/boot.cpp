@@ -305,7 +305,8 @@ void BootScene::title_load_map() {
     before.bank7f.assign(0x10000, 0);
     std::copy_n(bg3_.map().begin() + kVramBg3Map, 0x800, before.bank7f.begin() + kBank7fBg3);
     snes_.emplace(*field_, std::move(before), ppu_.vram);
-    install_title_ops(vm_, *field_, sound_);
+    title_host_.emplace(*field_, vm_);
+    install_title_ops(vm_, *title_host_, sound_);
     actors_.emplace(rom_, *field_);
     actors_->reset(vm_, std::span(ppu_.cgram).subspan(128));
     actors_->install(vm_);
