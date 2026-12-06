@@ -169,8 +169,13 @@ void Vm::run_slot(std::uint16_t y) {
     pc_ = r16(y + kSlotPc) | static_cast<std::uint32_t>(mem[y + kSlotPc + 2u]) << 16;
     save_pc_ = true;
     continue_slot_ = true;
+    step_slot();
+}
+
+void Vm::step_slot() {
     // Das Original läuft, bis der Slot abgibt; eine Schleife ohne Abgabe (etwa 04 FD FF) hinge den Takt. Hier hält
-    // die VM nach kMaxStepsPerRun Befehlen mit Fehler an.
+    // die VM nach kMaxStepsPerRun Befehlen mit Fehler an. Während einer Unterbrechung bleibt der Zeiger in $82-$84
+    // (pc_), im Slot steht noch der alte wie im Original.
     constexpr int kMaxStepsPerRun = 100000;
     int steps = 0;
     while (step() && error.empty() && !suspended_) {
@@ -179,7 +184,7 @@ void Vm::run_slot(std::uint16_t y) {
             return;
         }
     }
-    if (!error.empty() || !save_pc_) return;
+    if (!error.empty() || !save_pc_ || suspended_) return;
     w16(slot_ + kSlotPc, u16(pc_));
     mem[slot_ + kSlotPc + 2u] = static_cast<std::uint8_t>(pc_ >> 16);
 }
@@ -206,7 +211,7 @@ void Vm::resume() {
     // der Liste im selben Durchlauf.
     if (!suspended_ || !error.empty()) return;
     suspended_ = false;
-    if (continue_slot_) run_slot(slot_);
+    if (continue_slot_) step_slot();
     continue_slot_ = true;
     if (!suspended_) run_list_from(u16(index_ + 2));
 }

@@ -93,6 +93,7 @@ private:
     bool step();
     void run_slot(std::uint16_t y);
     void run_list_from(std::uint16_t index);
+    void step_slot();
     bool slot_ready(std::uint16_t y);
     void jump_rel(std::int16_t offset);
     bool sleep(std::uint16_t ticks);

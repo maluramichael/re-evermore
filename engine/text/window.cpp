@@ -31,8 +31,8 @@ void text_window_clear(TextWindow& w) {
 }
 
 TextWriter::TextWriter(TextWindow& w, const Font& font, std::vector<std::uint8_t> raw,
-                       std::array<std::string, 0x30> names)
-    : w_(w), font_(font), names_(std::move(names)), src_(std::move(raw)) {
+                       std::array<std::string, 0x30> names, bool timed)
+    : w_(w), font_(font), names_(std::move(names)), src_(std::move(raw)), timed_(timed) {
     line_w_ = w_.width * 8 - 2 * w_.margin;
     w_.flags &= ~kTextDone;
     lu_ = used();
@@ -244,7 +244,14 @@ bool TextWriter::render_line(TextStop& stop) {
     while (k_ < line_.size()) {
         const std::uint8_t c = line_[k_++];
         if (c == 0x80) {
-            k_ += 2;  // Pause $8CA5D1, Dauer text_pause_frames
+            // Pause $8CA5D1: ((tt << 8 | nn) >> 1) & $3FFF Durchläufe
+            pause_ = ((line_.size() > k_ + 1 ? line_[k_ + 1] : 0) << 8 | (k_ < line_.size() ? line_[k_] : 0)) >> 1;
+            pause_ &= 0x3FFF;
+            k_ += 2;
+            if (timed_) {
+                stop = TextStop::Pause;
+                return true;
+            }
         } else if (c == 0x85) {
             stop = TextStop::Wait85;
             return true;
@@ -256,6 +263,14 @@ bool TextWriter::render_line(TextStop& stop) {
             return true;
         } else {
             draw(c);
+            // $8CA6C4: mit langsamer Schrift wechselt kTextSlowPhase je Glyphe, beim Setzen folgt ein Durchlauf;
+            // ohne langsame Schrift wird das Bit gelöscht.
+            const bool wait = (w_.flags & kTextSlow) && !(w_.flags & kTextSlowPhase);
+            w_.flags = wait ? (w_.flags | kTextSlowPhase) : (w_.flags & ~kTextSlowPhase);
+            if (wait && timed_) {
+                stop = TextStop::Frame;
+                return true;
+            }
         }
     }
     line_.clear();

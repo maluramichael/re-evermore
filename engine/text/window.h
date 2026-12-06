@@ -65,15 +65,24 @@ enum class TextStop : std::uint8_t {
     Page86,   // 0x86: wartet auf einen Knopf, danach wird das Fenster geleert
     Clear87,  // 0x87: Fenster wird sofort geleert
     Full,     // Fenster voll: wartet auf einen Knopf, danach geleert
+    // Nur mit timed: hier ruft der Setzer einen Durchlauf der Hauptschleife ($8EE3EF).
+    Pause,  // 0x80 nn tt: pause_frames() Durchläufe ($8CA5D1), ein Knopf beendet sie früher
+    Frame,  // langsame Schrift (0x96): ein Durchlauf nach jeder zweiten gezeichneten Glyphe ($8CA6C4)
 };
+
+// Wechselbit der langsamen Schrift in den Flags ($12): gesetzt nach einer Glyphe mit Durchlauf ($8CA6CC).
+constexpr unsigned kTextSlowPhase = 0x200;
 
 // Setzt einen Text in ein Fenster, Schritt für Schritt bis zum nächsten Halt. Der Zustand des Fensters bleibt
 // über Texte hinweg erhalten (die Abspanntexte schreiben nacheinander in dasselbe Fenster).
 class TextWriter {
 public:
     // raw: entpackte Textbytes (text_raw). names: Ersatztexte für 0x81/0x82 (Junge, Hund) und 0xA1-0xA8.
+    // timed: auch an Pausen und langsamen Glyphen anhalten (TextStop::Pause, TextStop::Frame), wie die Skripte
+    // Texte über die Zeit setzen; sonst laufen beide ohne Halt durch.
     TextWriter(TextWindow& w, const Font& font, std::vector<std::uint8_t> raw,
-               std::array<std::string, 0x30> names = {});
+               std::array<std::string, 0x30> names = {}, bool timed = false);
+    int pause_frames() const { return pause_; }
     // Läuft bis zum nächsten Halt. Nach End bleibt es bei End.
     TextStop next();
     // Läuft bis zum n-ten Halt (1 = nächster) oder zum Ende.
@@ -109,6 +118,8 @@ private:
     int pending_ = 0;    // $02 Leerraum vor dem nächsten Wort
     Phase phase_ = Phase::Measure;
     bool clear_on_resume_ = false;
+    bool timed_ = false;
+    int pause_ = 0;
 };
 
 // Setzt Glyphe g an (x, y) wie $8CA960, Darstellung nach w.flags.
