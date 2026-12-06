@@ -9,8 +9,6 @@
 //   - OBJ-Paletten CGRAM 128-255
 // Fremde Schreibzugriffe in diese Bereiche (Überblendungen der Titelpaletten, das Löschen des VRAM beim
 // Einschalten) stehen als eigene Ereignisse in der Spur und werden übernommen.
-#include <windows.h>
-
 #include <algorithm>
 #include <cstdio>
 #include <cstdlib>
@@ -23,10 +21,10 @@
 #include <vector>
 
 #include "check.h"
-#include "rom/rom_check.h"
 #include "sprite/actor.h"
 #include "sprite/obj_palette_snes.h"
 #include "sprite/sprite_snes.h"
+#include "support.h"
 
 using namespace evermore;
 using evermore::test::check;
@@ -34,16 +32,11 @@ using evermore::test::skip;
 
 namespace {
 
-std::filesystem::path oracle_root(const std::string& rom_dir) {
-    char buf[MAX_PATH] = {};
-    const DWORD n = GetEnvironmentVariableA("EVERMORE_ORACLE", buf, MAX_PATH);
-    if (n > 0 && n < MAX_PATH) return std::filesystem::path(buf);
-    return std::filesystem::path(rom_dir).parent_path() / "oracle";
-}
-
-std::vector<std::uint8_t> read_file(const std::filesystem::path& p) {
-    std::ifstream f(p, std::ios::binary);
-    return std::vector<std::uint8_t>((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
+// Ganze Datei, leer wenn sie fehlt (Größen prüfen die Aufrufer).
+std::vector<std::uint8_t> file_bytes(const std::filesystem::path& p) {
+    std::vector<std::uint8_t> out;
+    if (!evermore::test::read_file(p, out)) out.clear();
+    return out;
 }
 
 std::vector<std::uint8_t> hex_bytes(const std::string& s) {
@@ -224,7 +217,7 @@ std::string draw_text(const SpriteDraw& d) {
 void compare_actors(const Checkpoint& cp, const std::vector<SpriteDraw>& want, Score& score) {
     if (want.empty()) return;
     ++score.actors_checked;
-    const auto wram = read_file(cp.dir / "wram.bin");
+    const auto wram = file_bytes(cp.dir / "wram.bin");
     if (wram.size() != 0x20000) return check(false, cp.name + ": WRAM-Abzug unvollständig");
     const auto got = display_list(actors_from_wram(wram), actor_view_from_wram(wram));
     std::string diff;
@@ -238,9 +231,9 @@ void compare_actors(const Checkpoint& cp, const std::vector<SpriteDraw>& want, S
 }
 
 void compare(const Checkpoint& cp, const Replay& r, Score& score) {
-    const auto oam = read_file(cp.dir / "oam.bin");
-    const auto vram = read_file(cp.dir / "vram.bin");
-    const auto cg = read_file(cp.dir / "cgram.bin");
+    const auto oam = file_bytes(cp.dir / "oam.bin");
+    const auto vram = file_bytes(cp.dir / "vram.bin");
+    const auto cg = file_bytes(cp.dir / "cgram.bin");
     if (oam.size() != 544 || vram.size() != 0x10000 || cg.size() != 512)
         return check(false, cp.name + ": Abzug unvollständig");
     ++score.checked;
@@ -270,7 +263,7 @@ bool trace_matches_oracle(const std::filesystem::path& trace_path, const std::ma
         if (line.rfind("f ", 0) != 0) continue;
         const auto it = cps.find(std::atoi(line.c_str() + 2));
         if (it == cps.end() || last_shadow.empty()) continue;
-        const auto wram = read_file(it->second.dir / "wram.bin");
+        const auto wram = file_bytes(it->second.dir / "wram.bin");
         if (wram.size() != 0x20000 || wram[0xD9] != 1) continue;
         if (hex_bytes(last_shadow) != std::vector<std::uint8_t>(wram.begin() + 0xAC42, wram.begin() + 0xAC42 + 544))
             return false;
@@ -287,9 +280,9 @@ struct Resume {
 
 void start_resume(Resume& res, const Checkpoint& cp, std::span<const std::uint8_t> rom) {
     res.replay.reset();
-    const auto wram = read_file(cp.dir / "wram.bin");
-    const auto vram = read_file(cp.dir / "vram.bin");
-    const auto oam = read_file(cp.dir / "oam.bin");
+    const auto wram = file_bytes(cp.dir / "wram.bin");
+    const auto vram = file_bytes(cp.dir / "vram.bin");
+    const auto oam = file_bytes(cp.dir / "oam.bin");
     if (wram.size() != 0x20000 || vram.size() != 0x10000 || oam.size() != 544 || wram[0xD9] != 1) return;
     res.replay = std::make_unique<Replay>(rom);
     res.replay->snes.restore_from_wram(wram);
@@ -299,8 +292,8 @@ void start_resume(Resume& res, const Checkpoint& cp, std::span<const std::uint8_
 }
 
 bool resume_matches(const Resume& res, const Checkpoint& cp) {
-    const auto oam = read_file(cp.dir / "oam.bin");
-    const auto vram = read_file(cp.dir / "vram.bin");
+    const auto oam = file_bytes(cp.dir / "oam.bin");
+    const auto vram = file_bytes(cp.dir / "vram.bin");
     const SpriteSnes& s = res.replay->snes;
     const bool ok = oam.size() == 544 && vram.size() == 0x10000 && std::equal(oam.begin(), oam.end(), s.oam.begin()) &&
                     std::equal(vram.begin() + 0xC000, vram.end(), s.vram.begin() + 0xC000);
@@ -311,17 +304,14 @@ bool resume_matches(const Resume& res, const Checkpoint& cp) {
 }  // namespace
 
 EVERMORE_TEST_DATA(sprite_matches_oracle) {
-    const auto root = oracle_root(rom_dir);
+    const auto root = evermore::test::dump_dir(rom_dir, "EVERMORE_ORACLE", "oracle");
     const auto trace_path = root / "sprite" / "trace.txt";
+    if (!evermore::test::require_dump(trace_path, "Figurenspur (tools/mesen/sprite_trace.lua)")) return;
     std::ifstream trace(trace_path);
-    if (!trace)
-        return skip("keine Figurenspur unter " + (root / "sprite").string() + " (tools/mesen/sprite_trace.lua)");
     const auto cps = checkpoints(root);
     if (cps.empty()) return skip("kein Orakel unter " + root.string());
     if (!trace_matches_oracle(trace_path, cps)) return skip("Figurenspur passt nicht mehr zum Orakel, neu aufnehmen");
-    std::vector<std::uint8_t> rom;
-    const std::string rom_path = rom_dir + "/Secret of Evermore (Europe).sfc";
-    load_rom(std::wstring(rom_path.begin(), rom_path.end()), rom);
+    const std::vector<std::uint8_t> rom = evermore::test::load_europe_rom(rom_dir);
     if (rom.empty()) return check(false, "Europa-ROM geladen");
 
     Replay r(rom);

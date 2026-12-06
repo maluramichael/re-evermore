@@ -2,6 +2,8 @@
 
 #include <stdexcept>
 
+#include "core/bytes.h"
+
 namespace evermore {
 namespace {
 
@@ -46,7 +48,7 @@ std::array<std::uint8_t, N> read_block(const SpriteRom& rom, std::uint32_t table
 }  // namespace
 
 std::uint8_t SpriteRom::byte(std::uint32_t snes) const {
-    const std::size_t at = snes & 0x3FFFFF;
+    const std::size_t at = hirom_to_file(snes);
     if (at >= rom_.size()) {
         ++misses_;
         return 0;
