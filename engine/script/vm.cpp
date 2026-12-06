@@ -168,11 +168,12 @@ void Vm::run_slot(std::uint16_t y) {
     w16(y + kSlotState, static_cast<std::uint16_t>(SlotState::Run));
     pc_ = r16(y + kSlotPc) | static_cast<std::uint32_t>(mem[y + kSlotPc + 2u]) << 16;
     save_pc_ = true;
+    continue_slot_ = true;
     // Das Original läuft, bis der Slot abgibt; eine Schleife ohne Abgabe (etwa 04 FD FF) hinge den Takt. Hier hält
     // die VM nach kMaxStepsPerRun Befehlen mit Fehler an.
     constexpr int kMaxStepsPerRun = 100000;
     int steps = 0;
-    while (step() && error.empty()) {
+    while (step() && error.empty() && !suspended_) {
         if (++steps >= kMaxStepsPerRun) {
             fail("Slot gibt nicht ab");
             return;
@@ -183,18 +184,60 @@ void Vm::run_slot(std::uint16_t y) {
     mem[slot_ + kSlotPc + 2u] = static_cast<std::uint8_t>(pc_ >> 16);
 }
 
-void Vm::run_slots() {
-    std::uint16_t x = 0;
-    for (std::uint16_t y; error.empty() && (y = r16(kList + x)) != 0; x = u16(index_ + 2)) {
+void Vm::run_list_from(std::uint16_t x) {
+    for (std::uint16_t y; error.empty() && !suspended_ && (y = r16(kList + x)) != 0; x = u16(index_ + 2)) {
         index_ = x;
         slot_ = y;
         if (slot_ready(y)) run_slot(y);
     }
 }
 
+void Vm::run_slots() {
+    if (suspended_) return;
+    run_list_from(0);
+}
+
+void Vm::suspend() {
+    suspended_ = true;
+}
+
+void Vm::resume() {
+    // Der Befehl, der unterbrochen hat, kehrt im Original mit SEC zurück: derselbe Slot läuft weiter, danach der Rest
+    // der Liste im selben Durchlauf.
+    if (!suspended_ || !error.empty()) return;
+    suspended_ = false;
+    if (continue_slot_) run_slot(slot_);
+    continue_slot_ = true;
+    if (!suspended_) run_list_from(u16(index_ + 2));
+}
+
+void Vm::call_packed(std::uint32_t packed) {
+    call(packed);
+}
+
+void Vm::clear_slots() {
+    constexpr std::uint16_t kFlags4B0 = kVarsA + (0x4B0 >> 3);
+    mem[kFlags4B0] &= 0xFE;
+    w16(kBoyEntity + kEntityRefs, 0x4000);
+    w16(kDogEntity + kEntityRefs, 0x4000);
+    for (std::uint16_t x = kSlotBase; x < kList; x = u16(x + kSlotSize)) w16(x + kSlotState, 0);
+    list_end_ = 0;
+    w16(kList, 0);
+}
+
+void Vm::restart_list() {
+    index_ = 0xFFFE;
+    save_pc_ = false;
+    continue_slot_ = false;
+}
+
+void Vm::count_tick() {
+    w32(kTick, r32(kTick) + 1);  // $8EE417
+}
+
 void Vm::tick() {
     if (!error.empty()) return;
-    w32(kTick, r32(kTick) + 1);  // $8EE417
+    count_tick();
     run_slots();
 }
 

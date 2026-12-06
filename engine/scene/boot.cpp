@@ -314,7 +314,8 @@ void BootScene::title_load_map() {
     before.bank7f.assign(0x10000, 0);
     std::copy_n(bg3_.map().begin() + kVramBg3Map, 0x800, before.bank7f.begin() + kBank7fBg3);
     snes_.emplace(*field_, std::move(before), ppu_.vram);
-    install_title_ops(vm_, *field_);
+    title_host_.emplace(*field_);
+    install_title_ops(vm_, *title_host_);
     script::init_game_variables(vm_, false);  // wie das Orakel: SRAM leer
     script::set_map_bounds(vm_, {0, 0, static_cast<std::uint16_t>(d_.title_room_data.width * 16),
                                  static_cast<std::uint16_t>(d_.title_room_data.height * 16)});

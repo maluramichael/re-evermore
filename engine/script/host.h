@@ -1,0 +1,51 @@
+#pragma once
+// Was Skriptbefehle außerhalb des VM-Speichers bewirken: Ton, Kartenobjekte, Textfenster, Kartenwechsel und die
+// Stellen, an denen ein Befehl im Original selbst auf Bilder wartet. Die Szene setzt die Schnittstelle um; die
+// Vorgaben tun nichts und machen sofort weiter (so läuft die Titelszene, deren Skript keine Wartestellen braucht).
+//
+// Warten: then() ist der Teil des Befehls nach der Wartestelle. Eine Szene, die Bilder zählt, hält den Läufer an
+// (Vm::suspend), ruft then() nach den Bildern und setzt den Läufer fort (Vm::resume). Alles hier arbeitet nur auf
+// Spielzustand, nie auf VRAM, OAM oder Registern.
+#include <array>
+#include <cstdint>
+#include <functional>
+
+namespace evermore::script {
+
+class ScriptHost {
+public:
+    virtual ~ScriptHost() = default;
+
+    // Ton (engine/audio): Lied laden ($8CDABF, id ist der Skriptwert vor der Tabelle $8C87E0), Klang ($8CDA90),
+    // Lautstärke ein- und ausblenden ($8CE088, $8CE075).
+    virtual void music(std::uint8_t /*id*/) {}
+    virtual void sound(std::uint8_t /*id*/) {}
+    virtual void volume_fade(bool /*in*/) {}
+
+    // Kartenobjekte aus Abschnitt 3 ($5C, WAIT_DEST mit Bit 8).
+    virtual void set_object(int /*index*/, std::uint16_t /*target*/, bool /*immediate*/) {}
+    virtual int object_count() const { return 0; }
+    virtual bool object_at_target(int /*index*/) const { return true; }
+
+    // $8085D8: ein Bild warten, Bild abschalten ($0106 = $8F), noch ein Bild warten.
+    virtual void screen_off(std::function<void()> then) { then(); }
+    // $80858C: ein Bild warten (etwa $8CB1AC beim Schließen eines offenen Textfensters).
+    virtual void wait_frame(std::function<void()> then) { then(); }
+
+    // Textfenster $034D: Rahmen setzen ($47, Felder schon im Speicher der VM), Text setzen ($51, Text-ID), leeren
+    // und schließen ($55).
+    virtual void text_box() {}
+    virtual void show_text(int /*id*/) {}
+    virtual void clear_text() {}
+
+    // Hauptschirm, Nebenschirm, CGADSUB, CGWSEL ($82, $83 schreiben sie direkt in die Register).
+    virtual void set_layers(std::array<std::uint8_t, 4> /*tm_ts_cgadsub_cgwsel*/) {}
+
+    // Kartenwechsel ($8CDF5A): nach screen_off lädt das Spiel die Karte ($908E95), setzt die Figuren zurück
+    // ($8FB33F), stellt Junge und Hund an (x, y) ($8FB3E5); then() startet das Kartenskript.
+    virtual void change_map(int /*map*/, std::uint16_t /*x*/, std::uint16_t /*y*/, std::function<void()> then) {
+        then();
+    }
+};
+
+}  // namespace evermore::script

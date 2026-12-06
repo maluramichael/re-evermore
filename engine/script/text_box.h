@@ -1,0 +1,47 @@
+#pragma once
+// Textfenster der Skripte: die Fensterstruktur $034D (+ Nummer * $2C) im Speicher der VM, wie MSGBOX ($47) und
+// CLEAR_TEXT ($55) sie setzen. Felder wie engine/text/window.h (TextWindow) mit ihrem Versatz; das Setzen des
+// Texts selbst macht die Szene mit text/window.h. Herleitung: secret-of-evermore-re docs/text.md.
+#include <cstdint>
+
+#include "script/host.h"
+#include "script/vm.h"
+
+namespace evermore::script {
+
+constexpr std::uint16_t kTextWindows = 0x034D;  // erste Fensterstruktur, $2C Byte je Fenster
+constexpr std::uint16_t kTextWindowSize = 0x2C;
+constexpr std::uint16_t kNmiSeen = 0x0072;  // $72: seit dem letzten Warten kam ein NMI ($8CB051 wartet dann)
+
+enum TextField : std::uint16_t {
+    kTextX = 0x00,
+    kTextY = 0x02,
+    kTextSpace = 0x04,
+    kTextSpacing = 0x06,
+    kTextGap = 0x08,
+    kTextMargin = 0x0A,
+    kTextTop = 0x0C,
+    kTextLineWidth = 0x0E,
+    kTextFlags = 0x12,
+    kTextRow = 0x14,
+    kTextCol = 0x16,
+    kTextVram = 0x1A,
+    kTextWidth = 0x1C,
+    kTextHeight = 0x1E,
+    kTextPixelHeight = 0x20,
+    kTextPattern = 0x26,
+    kTextAttr = 0x28,
+    kTextState = 0x2A,  // Bit 0: Fenster der Skripte, Bit 1: aufgebaut
+};
+
+struct TextBoxArgs {
+    int window = 0, col = 0, row = 0, width = 0, height = 0;
+};
+
+// MSGBOX $47 ($8CDC79, $8CB051): Felder setzen, Fenster aufbauen (leer, Schreibposition auf Rand und erste Zeile),
+// zentriert. Wartet ein Bild, wenn seit dem letzten Warten ein NMI kam ($72); danach host.text_box().
+void open_text_box(Vm& vm, ScriptHost& host, const TextBoxArgs& a);
+// CLEAR_TEXT $55 ($8CDD71, $8CB1AC): ein Bild warten, dann das Fenster schließen (host.clear_text()).
+void close_text_box(Vm& vm, ScriptHost& host);
+
+}  // namespace evermore::script

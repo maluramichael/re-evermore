@@ -44,6 +44,24 @@ public:
     void tick();
     // Nur der Läufer $8CD3EB, ohne den Zähler.
     void run_slots();
+    // Nur der Zähler: Durchläufe, in denen der Läufer gesperrt ist ($1438, siehe suspend).
+    void count_tick();
+
+    // Ein Befehl, der im Original selbst Durchläufe der Hauptschleife ausführt (SHOW_TEXT setzt den Text und ruft
+    // je Pause und langsamer Glyphe $8EE3EF), unterbricht den Läufer: der Handler ruft suspend() und gibt false
+    // zurück. Bis resume() laufen keine Slots (im Original sperrt $1438 den Läufer in den inneren Durchläufen);
+    // resume() setzt den Slot nach dem Befehl fort und danach den Rest der Liste, wie die Rückkehr mit SEC.
+    void suspend();
+    void resume();
+    bool suspended() const { return suspended_; }
+
+    // Für Befehle: Unterskript, das den Rufer in der Liste ersetzt und sofort läuft ($8CD7C3, gepackter Zeiger).
+    void call_packed(std::uint32_t packed);
+    // $8CD2CE: alle Slots frei, Liste leer, Flag $4B0 aus, Halter von Junge und Hund auf $4000.
+    void clear_slots();
+    // Ende eines Kartenwechsels ($8CDF99): der laufende Slot speichert seinen Zeiger nicht, der Läufer fängt die
+    // (neue) Liste im selben Durchlauf vorne an ($80 = $FFFE).
+    void restart_list();
 
     void set_op(std::uint8_t op, Op fn) { ops_[op] = std::move(fn); }
 
@@ -74,6 +92,7 @@ private:
     void install_call_ops();
     bool step();
     void run_slot(std::uint16_t y);
+    void run_list_from(std::uint16_t index);
     bool slot_ready(std::uint16_t y);
     void jump_rel(std::int16_t offset);
     bool sleep(std::uint16_t ticks);
@@ -103,6 +122,8 @@ private:
     std::uint32_t pc_ = 0;              // $82-$84
     std::uint16_t list_end_ = 0;        // $86
     bool save_pc_ = true;               // $83 != 0
+    bool suspended_ = false;            // Läufer steht in einem Befehl, der Durchläufe ausführt
+    bool continue_slot_ = true;         // resume() setzt den Slot fort (nicht nach restart_list)
     std::uint16_t lo_ = 0, hi_ = 0;     // $02/$04: Wert des Ausdrucks, hi entscheidet über das Vorzeichen
     std::vector<std::uint16_t> stack_;  // PHA/PLA der Ausdrücke
 };

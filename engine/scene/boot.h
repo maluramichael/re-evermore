@@ -19,6 +19,7 @@
 #include "scene/field_snes.h"
 #include "scene/ppu_writer.h"
 #include "scene/snes_frame.h"
+#include "scene/title_script.h"
 #include "script/vm.h"
 #include "world/room.h"
 
@@ -123,6 +124,7 @@ private:
     script::Vm vm_;
     std::optional<Field> field_;
     std::optional<FieldSnes> snes_;
+    std::optional<TitleHost> title_host_;  // Wirt der Skriptbefehle, zeigt auf field_
     bool title_left_ = false;
     int exit_fade_ = 0;  // $0B7F in $8EE563, -1 = Bild abgeschaltet
 };

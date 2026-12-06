@@ -53,6 +53,7 @@ constexpr std::uint16_t kLastNpc = 0x0341;                         // zuletzt ge
 constexpr std::uint16_t kEntityRefs = 0x3E;                        // Feld einer Figur: Zahl der Skripte, die sie halten
 constexpr std::uint16_t kBoyEntity = 0x4E89, kDogEntity = 0x4F37;  // feste Figurenblöcke ($8CF33F)
 constexpr std::uint16_t kWaitChange = 0x2429;
+constexpr std::uint16_t kMap = 0x0ADB;  // laufende Karte
 
 // Kamera ($909E98)
 constexpr std::uint16_t kCamTargetX = kVarsA + 0x1D3;          // $242B, negativ = folgt der Figur
