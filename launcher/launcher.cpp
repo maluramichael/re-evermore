@@ -92,11 +92,27 @@ bool checked(HWND dlg, int id) {
 }
 
 // Bildnummer aus dem Feld, -1 wenn leer oder keine Zahl.
-int goto_field(HWND dlg) {
-    const std::wstring text = trimmed(dialog_text(dlg, IDC_GOTO));
+int frame_field(HWND dlg, int id) {
+    const std::wstring text = trimmed(dialog_text(dlg, id));
     wchar_t* end = nullptr;
     const long n = std::wcstol(text.c_str(), &end, 10);
     return text.empty() || *end || n < 0 || n > 1000000 ? -1 : static_cast<int>(n);
+}
+
+// Felder des Reiters Developer.
+void read_developer(HWND dlg, Settings& st) {
+    st.room = selected_room(dlg);
+    st.start = trimmed(dialog_text(dlg, IDC_START));
+    st.goto_frame = frame_field(dlg, IDC_GOTO);
+    st.keys_file = trimmed(dialog_text(dlg, IDC_KEYFILE));
+    st.speed = selected(dlg, IDC_SPEED);
+    st.load = selected(dlg, IDC_LOAD);
+    st.sram = trimmed(dialog_text(dlg, IDC_SRAM));
+    st.shot = trimmed(dialog_text(dlg, IDC_SHOT));
+    st.shot_at = frame_field(dlg, IDC_SHOT_AT);
+    st.shots = trimmed(dialog_text(dlg, IDC_SHOTS));
+    st.quit = trimmed(dialog_text(dlg, IDC_QUIT));
+    st.background = checked(dlg, IDC_BACKGROUND);
 }
 
 Settings read_controls(HWND dlg) {
@@ -107,12 +123,7 @@ Settings read_controls(HWND dlg) {
     st.borders = selected(dlg, IDC_BORDERS);
     st.integer = checked(dlg, IDC_INTEGER);
     st.renderer = selected(dlg, IDC_RENDERER);
-    st.room = selected_room(dlg);
-    st.start = trimmed(dialog_text(dlg, IDC_START));
-    st.goto_frame = goto_field(dlg);
-    st.keys_file = trimmed(dialog_text(dlg, IDC_KEYFILE));
-    st.speed = selected(dlg, IDC_SPEED);
-    st.load = selected(dlg, IDC_LOAD);
+    read_developer(dlg, st);
     return st;
 }
 
@@ -123,10 +134,12 @@ struct PageItem {
 };
 constexpr const wchar_t* kTabNames[] = {L"Game", L"Graphics", L"Controls", L"Developer"};
 constexpr PageItem kPages[] = {
-    {IDC_SKIP, 0},    {IDC_L_HZ, 0},    {IDC_HZ, 0},         {IDC_L_MODE, 1},   {IDC_MODE, 1}, {IDC_L_BORDERS, 1},
-    {IDC_BORDERS, 1}, {IDC_INTEGER, 1}, {IDC_L_RENDERER, 1}, {IDC_RENDERER, 1}, {IDC_KEYS, 2}, {IDC_L_ROOM, 3},
-    {IDC_ROOM, 3},    {IDC_L_START, 3}, {IDC_START, 3},      {IDC_L_GOTO, 3},   {IDC_GOTO, 3}, {IDC_L_KEYFILE, 3},
-    {IDC_KEYFILE, 3}, {IDC_L_SPEED, 3}, {IDC_SPEED, 3},      {IDC_L_LOAD, 3},   {IDC_LOAD, 3},
+    {IDC_SKIP, 0},    {IDC_L_HZ, 0},    {IDC_HZ, 0},         {IDC_L_MODE, 1},     {IDC_MODE, 1}, {IDC_L_BORDERS, 1},
+    {IDC_BORDERS, 1}, {IDC_INTEGER, 1}, {IDC_L_RENDERER, 1}, {IDC_RENDERER, 1},   {IDC_KEYS, 2}, {IDC_L_ROOM, 3},
+    {IDC_ROOM, 3},    {IDC_L_START, 3}, {IDC_START, 3},      {IDC_L_GOTO, 3},     {IDC_GOTO, 3}, {IDC_L_KEYFILE, 3},
+    {IDC_KEYFILE, 3}, {IDC_L_SPEED, 3}, {IDC_SPEED, 3},      {IDC_L_LOAD, 3},     {IDC_LOAD, 3}, {IDC_L_SRAM, 3},
+    {IDC_SRAM, 3},    {IDC_L_QUIT, 3},  {IDC_QUIT, 3},       {IDC_L_SHOT, 3},     {IDC_SHOT, 3}, {IDC_L_SHOT_AT, 3},
+    {IDC_SHOT_AT, 3}, {IDC_L_SHOTS, 3}, {IDC_SHOTS, 3},      {IDC_BACKGROUND, 3},
 };
 
 void show_page(HWND dlg, int page) {
@@ -175,6 +188,20 @@ void fill_combo(HWND dlg, int id, std::initializer_list<const wchar_t*> items, i
     SendDlgItemMessageW(dlg, id, CB_SETCURSEL, current, 0);
 }
 
+void set_frame_field(HWND dlg, int id, int frame) {
+    SetDlgItemTextW(dlg, id, frame < 0 ? L"" : std::to_wstring(frame).c_str());
+}
+
+// Untere Hälfte des Reiters Developer: Spielstände und Aufnahmen.
+void fill_capture(HWND dlg, const Settings& s) {
+    SetDlgItemTextW(dlg, IDC_SRAM, s.sram.c_str());
+    SetDlgItemTextW(dlg, IDC_QUIT, s.quit.c_str());
+    SetDlgItemTextW(dlg, IDC_SHOT, s.shot.c_str());
+    set_frame_field(dlg, IDC_SHOT_AT, s.shot_at);
+    SetDlgItemTextW(dlg, IDC_SHOTS, s.shots.c_str());
+    CheckDlgButton(dlg, IDC_BACKGROUND, s.background ? BST_CHECKED : BST_UNCHECKED);
+}
+
 // Felder des Reiters Developer.
 void fill_developer(HWND dlg, const Settings& s) {
     SendDlgItemMessageW(dlg, IDC_ROOM, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"None: play from the start"));
@@ -184,7 +211,7 @@ void fill_developer(HWND dlg, const Settings& s) {
     }
     SendDlgItemMessageW(dlg, IDC_ROOM, CB_SETCURSEL, (s.room >= 0 && s.room < kRoomCount) ? s.room + 1 : 0, 0);
     SetDlgItemTextW(dlg, IDC_START, s.start.c_str());
-    SetDlgItemTextW(dlg, IDC_GOTO, s.goto_frame < 0 ? L"" : std::to_wstring(s.goto_frame).c_str());
+    set_frame_field(dlg, IDC_GOTO, s.goto_frame);
     SetDlgItemTextW(dlg, IDC_KEYFILE, s.keys_file.c_str());
     for (const int speed : debug::kSpeeds) {
         const std::wstring item = std::to_wstring(speed) + L"x";
@@ -223,6 +250,7 @@ void fill_controls(HWND dlg, const LauncherState& st) {
         L"F5 save, F10 load, Tab fast forward, F1 overlay\r\n"
         L"Changeable in evermore.ini under [keys].");
     fill_developer(dlg, s);
+    fill_capture(dlg, s);
     HWND tabs = GetDlgItem(dlg, IDC_TABS);
     for (int i = 0; i < static_cast<int>(std::size(kTabNames)); ++i) {
         TCITEMW item = {};

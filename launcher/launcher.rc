@@ -5,7 +5,7 @@
 1 RT_MANIFEST "launcher.manifest"
 1 ICON "../app/evermore.ico"
 
-IDD_LAUNCHER DIALOGEX 0, 0, 300, 192
+IDD_LAUNCHER DIALOGEX 0, 0, 300, 268
 STYLE DS_MODALFRAME | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX
 CAPTION "re-evermore"
 FONT 9, "Segoe UI", 400, 0, 1
@@ -14,7 +14,7 @@ BEGIN
     EDITTEXT        IDC_ROM, 12, 22, 222, 14, ES_AUTOHSCROLL
     PUSHBUTTON      "Browse...", IDC_BROWSE, 240, 21, 48, 16
     LTEXT           "", IDC_STATUS, 12, 42, 276, 24
-    CONTROL         "", IDC_TABS, "SysTabControl32", WS_TABSTOP, 12, 70, 276, 96
+    CONTROL         "", IDC_TABS, "SysTabControl32", WS_TABSTOP, 12, 70, 276, 172
     AUTOCHECKBOX    "Skip the intro (logos, opening, prologue)", IDC_SKIP, 22, 92, 250, 10
     LTEXT           "Logic rate:", IDC_L_HZ, 22, 110, 120, 9
     COMBOBOX        IDC_HZ, 22, 120, 160, 100, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
@@ -38,6 +38,17 @@ BEGIN
     COMBOBOX        IDC_SPEED, 22, 149, 120, 100, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
     LTEXT           "Load save slot (-load):", IDC_L_LOAD, 152, 139, 130, 9
     COMBOBOX        IDC_LOAD, 152, 149, 126, 160, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
-    DEFPUSHBUTTON   "Play", IDOK, 172, 172, 56, 16
-    PUSHBUTTON      "Exit", IDCANCEL, 232, 172, 56, 16
+    LTEXT           "Save file .srm (-sram):", IDC_L_SRAM, 22, 164, 120, 9
+    EDITTEXT        IDC_SRAM, 22, 174, 120, 13, ES_AUTOHSCROLL
+    LTEXT           "Quit after seconds (-quit):", IDC_L_QUIT, 152, 164, 130, 9
+    EDITTEXT        IDC_QUIT, 152, 174, 126, 13, ES_AUTOHSCROLL
+    LTEXT           "Screenshot file .bmp (-shot):", IDC_L_SHOT, 22, 189, 120, 9
+    EDITTEXT        IDC_SHOT, 22, 199, 120, 13, ES_AUTOHSCROLL
+    LTEXT           "Screenshot at frame (-shot-at):", IDC_L_SHOT_AT, 152, 189, 130, 9
+    EDITTEXT        IDC_SHOT_AT, 152, 199, 126, 13, ES_AUTOHSCROLL | ES_NUMBER
+    LTEXT           "Screenshots at frames (-shots):", IDC_L_SHOTS, 22, 214, 120, 9
+    EDITTEXT        IDC_SHOTS, 22, 224, 120, 13, ES_AUTOHSCROLL
+    AUTOCHECKBOX    "Run in the background (-background)", IDC_BACKGROUND, 152, 226, 130, 10
+    DEFPUSHBUTTON   "Play", IDOK, 172, 248, 56, 16
+    PUSHBUTTON      "Exit", IDCANCEL, 232, 248, 56, 16
 END

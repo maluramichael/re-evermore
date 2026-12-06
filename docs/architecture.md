@@ -89,7 +89,7 @@ Tests drive the same classes the game uses, without a window, sound or real time
 ## Programs
 
 - `evermore.exe` (`app/`): command line (`options`), window, session. `-shot`, `-shot-at` and `-shots` save pictures and exit (`tools/shots.ps1` uses the first two for the README gallery).
-- `re-evermore-launcher.exe` (`launcher/`): ROM choice and a tab for every setting of the engine. Each setting is a switch of `evermore.exe`; `launcher/settings` builds that command line and a test feeds it to the engine's parser.
+- `re-evermore-launcher.exe` (`launcher/`): ROM choice and a tab for every setting of the engine. Each setting is a switch of `evermore.exe`; `launcher/settings` builds that command line and holds the table of switches, controls and `launcher.ini` keys. `tests/test_launcher.cpp` reads `app/options.cpp` and fails for a switch without a control or a stated exception, `tests/test_app.cpp` feeds the command line to the engine's parser.
 - `re-evermore-setup.exe` (`setup/`): per-user installer, asks for the ROM.
 
 Whoever adds a module, moves code between layers or adds a setting updates this file in the same commit.

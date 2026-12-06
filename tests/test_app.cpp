@@ -3,12 +3,15 @@
 
 #include <shellapi.h>
 
+#include <algorithm>
 #include <filesystem>
 #include <fstream>
+#include <iterator>
 #include <string>
 #include <vector>
 
 #include "check.h"
+#include "core/utf8.h"
 #include "debug/debug_keys.h"
 #include "gfx/image.h"
 #include "options.h"
@@ -179,8 +182,32 @@ EVERMORE_TEST(launcher_switches_accepted) {
     st.keys_file = L"C:\\Meine Spiele\\keys boy.txt";
     st.speed = 3;
     st.load = 9;
-    const Options o = parse_options(split_args(L" -rom x.sfc" + launcher::engine_args(st)));
+    st.sram = L"C:\\Meine Spiele\\stand.srm";
+    st.shot = L"C:\\Meine Spiele\\bild.bmp";
+    st.shot_at = 3450;
+    st.quit = L"2.5";
+    st.background = true;
+    const std::wstring line = L" -rom x.sfc" + launcher::engine_args(st);
+    const std::vector<std::wstring> args = split_args(line);
+    const Options o = parse_options(args);
     check(o.error.empty(), "keine Meldung der Engine");
+    check(o.sram == st.sram && o.shot == st.shot && o.shot_at == 3450 && o.quit_after == 2.5 && o.background,
+          "Spielstände und Aufnahme angekommen: -sram -shot -shot-at -quit -background");
+    // -shots schließt -shot-at aus, und beim Aufnehmen der ganzen Karte gibt es weder -goto noch -load.
+    launcher::Settings series;
+    series.shot = L"a.bmp";
+    series.shots = L"70,100";
+    const std::vector<std::wstring> series_args = split_args(L" -rom x.sfc" + launcher::engine_args(series));
+    const Options s = parse_options(series_args);
+    check(s.error.empty() && s.shots == std::vector<int>{70, 100}, "-shots angekommen");
+    // Jeder Schalter der Tabelle steht in einer der beiden Kommandozeilen (-rom setzt der Launcher davor).
+    std::string missing;
+    for (const launcher::SwitchControl& c : launcher::kSwitchControls) {
+        const bool in_args = std::find(args.begin(), args.end(), c.name) != args.end() ||
+                             std::find(series_args.begin(), series_args.end(), c.name) != series_args.end();
+        if (!in_args) missing += " " + narrow(c.name);
+    }
+    check(missing.empty(), "jeder Schalter der Tabelle geht an die Engine" + missing);
     check(o.logic_hz == 50 && o.mode == DisplayMode::Borderless && o.border == BorderMode::Black && !o.integer_scale &&
               o.renderer == "warp" && o.skip_intro == true,
           "Reiter Game und Graphics angekommen");
@@ -304,7 +331,14 @@ struct LauncherRun {
     DWORD exit_code = 0xFFFFFFFF;
     bool dialog_seen = false;
     bool dialog_foreground = false;
+    int controls = -1;  // Bedienelemente der Schaltertabelle, die im gezeigten Dialog da sind
 };
+
+int count_controls(HWND dlg) {
+    int n = 0;
+    for (const launcher::SwitchControl& c : launcher::kSwitchControls) n += GetDlgItem(dlg, c.control) ? 1 : 0;
+    return n;
+}
 
 BOOL CALLBACK find_dialog(HWND hwnd, LPARAM lp) {
     auto* ctx = reinterpret_cast<std::pair<DWORD, HWND>*>(lp);
@@ -339,6 +373,8 @@ LauncherRun run_launcher(const std::wstring& args) {
         if (ctx.second) {
             r.dialog_seen = true;
             if (GetForegroundWindow() == ctx.second) r.dialog_foreground = true;
+            // Erst der gezeigte Dialog hat sicher alle Kinder.
+            if (IsWindowVisible(ctx.second)) r.controls = count_controls(ctx.second);
         }
     }
     if (WaitForSingleObject(pi.hProcess, 0) == WAIT_TIMEOUT) TerminateProcess(pi.hProcess, 99);
@@ -356,6 +392,8 @@ EVERMORE_TEST(launcher_starts_invisible_and_quits) {
     check(r.exit_code == 0, "Launcher: Exitcode 0, ist " + std::to_string(r.exit_code));
     check(r.dialog_seen, "Launcher: Dialog gefunden");
     check(!r.dialog_foreground, "Launcher: Dialog nie im Vordergrund");
+    check(r.controls == static_cast<int>(std::size(launcher::kSwitchControls)),
+          "Launcher: jedes Bedienelement der Schaltertabelle im Dialog, gefunden " + std::to_string(r.controls));
 }
 
 EVERMORE_TEST_DATA(launcher_plays_room) {

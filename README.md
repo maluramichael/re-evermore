@@ -76,7 +76,7 @@ evermore.exe -rom <file> -start 72-erste-spielbare-karte                  # star
 - `-load` takes a slot (1 to 9) or a slot file and replays its inputs. Without `-room` and `-start` it uses the start the slot was saved from.
 - `-speed 1|2|4|8|16` sets the initial fast forward step (the keys + and - change it).
 
-The launcher has the same settings on its Developer tab.
+The launcher offers every switch as a field or check box (the developer ones on its Developer tab), except `-check`, `-version` and `-help`.
 
 The game starts with "Skip the intro" on: the logo and title build-up run to "Press START", and the prologue after the name entry runs to the first playable map (Esc skips a running film even with the setting off). The skipped frames are played exactly as the original plays them, just without waiting and drawing, so the game state is the same.
 

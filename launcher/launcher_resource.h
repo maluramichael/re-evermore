@@ -18,6 +18,12 @@
 #define IDC_KEYFILE 1015
 #define IDC_SPEED 1016
 #define IDC_LOAD 1017
+#define IDC_SRAM 1018
+#define IDC_BACKGROUND 1019
+#define IDC_QUIT 1030
+#define IDC_SHOT 1031
+#define IDC_SHOT_AT 1032
+#define IDC_SHOTS 1033
 #define IDC_L_HZ 1020
 #define IDC_L_MODE 1021
 #define IDC_L_BORDERS 1022
@@ -28,3 +34,8 @@
 #define IDC_L_KEYFILE 1027
 #define IDC_L_SPEED 1028
 #define IDC_L_LOAD 1029
+#define IDC_L_SRAM 1034
+#define IDC_L_QUIT 1035
+#define IDC_L_SHOT 1036
+#define IDC_L_SHOT_AT 1037
+#define IDC_L_SHOTS 1038

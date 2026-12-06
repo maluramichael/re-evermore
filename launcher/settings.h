@@ -1,8 +1,11 @@
 #pragma once
-// Einstellungen der Reiter, wie sie in launcher.ini stehen und an evermore.exe gehen. Jede Einstellung der Engine hat
-// im Launcher einen Haken oder ein Feld (06.12.2026): Wo ein Schalter dazukommt, kommt er hierher, in die
-// Tabelle kPages (launcher.cpp) und in den Test launcher_switches_accepted (tests/test_app.cpp).
+// Einstellungen der Reiter, wie sie in launcher.ini stehen und an evermore.exe gehen. Jeder Startschalter der Engine
+// hat im Launcher einen Haken oder ein Feld (Vorgabe vom 06.12.2026, HANDBUCH.md Abschnitt 11): Wo ein Schalter dazukommt,
+// kommt er in Settings, in die Tabelle kSwitchControls und in kPages (launcher.cpp). Das hält tests/test_launcher.cpp:
+// ein Schalter aus app/options.cpp ohne Eintrag macht den Lauf rot.
 #include <string>
+
+#include "launcher_resource.h"
 
 namespace evermore::launcher {
 
@@ -17,12 +20,46 @@ struct Settings {
     bool integer = true;     // -integer
     int renderer = 0;        // -renderer: 0 d3d11, 1 warp
     // Reiter Developer.
-    int room = kNoRoom;      // -room
-    std::wstring start;      // -start: Prüfpunkt des Orakels, leer = keiner
-    int goto_frame = -1;     // -goto, -1 = keins
-    std::wstring keys_file;  // -keys @<datei>, leer = keine
-    int speed = 0;           // -speed: Index in debug::kSpeeds
-    int load = 0;            // -load: Platz 1 bis 9, 0 = keiner
+    int room = kNoRoom;       // -room
+    std::wstring start;       // -start: Prüfpunkt des Orakels, leer = keiner
+    int goto_frame = -1;      // -goto, -1 = keins
+    std::wstring keys_file;   // -keys @<datei>, leer = keine
+    int speed = 0;            // -speed: Index in debug::kSpeeds
+    int load = 0;             // -load: Platz 1 bis 9, 0 = keiner
+    std::wstring sram;        // -sram: Spielstände (.srm), leer = keine
+    std::wstring shot;        // -shot <datei.bmp>, leer = keine Aufnahme
+    int shot_at = -1;         // -shot-at, -1 = keins
+    std::wstring shots;       // -shots <bild,bild,...>
+    std::wstring quit;        // -quit <s>, leer = nicht
+    bool background = false;  // -background
+};
+
+// Schalter, Bedienelement (launcher_resource.h) und Schlüssel in launcher.ini.
+struct SwitchControl {
+    const wchar_t* name;
+    int control;
+    const wchar_t* ini_key;
+};
+inline constexpr SwitchControl kSwitchControls[] = {
+    {L"-rom", IDC_ROM, L"rom"},
+    {L"-skipintro", IDC_SKIP, L"skip_intro"},
+    {L"-hz", IDC_HZ, L"hz"},
+    {L"-mode", IDC_MODE, L"mode"},
+    {L"-borders", IDC_BORDERS, L"borders"},
+    {L"-integer", IDC_INTEGER, L"integer"},
+    {L"-renderer", IDC_RENDERER, L"renderer"},
+    {L"-room", IDC_ROOM, L"room"},
+    {L"-start", IDC_START, L"start"},
+    {L"-goto", IDC_GOTO, L"goto"},
+    {L"-keys", IDC_KEYFILE, L"keys_file"},
+    {L"-speed", IDC_SPEED, L"speed"},
+    {L"-load", IDC_LOAD, L"load"},
+    {L"-sram", IDC_SRAM, L"sram"},
+    {L"-shot", IDC_SHOT, L"shot"},
+    {L"-shot-at", IDC_SHOT_AT, L"shot_at"},
+    {L"-shots", IDC_SHOTS, L"shots"},
+    {L"-quit", IDC_QUIT, L"quit"},
+    {L"-background", IDC_BACKGROUND, L"background"},
 };
 
 // Kommandozeile für evermore.exe: jede Einstellung als eigener Schalter (die Engine kennt ihre Vorgaben nur ohne

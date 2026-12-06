@@ -30,6 +30,18 @@ std::wstring developer_args(const Settings& st) {
     return a;
 }
 
+// Spielstände und unbeaufsichtigte Läufe; die Engine prüft die Werte selbst.
+std::wstring capture_args(const Settings& st) {
+    std::wstring a;
+    if (!st.sram.empty()) a += L" -sram \"" + st.sram + L"\"";
+    if (!st.shot.empty()) a += L" -shot \"" + st.shot + L"\"";
+    if (st.shot_at >= 0) a += L" -shot-at " + std::to_wstring(st.shot_at);
+    if (!st.shots.empty()) a += L" -shots \"" + st.shots + L"\"";
+    if (!st.quit.empty()) a += L" -quit \"" + st.quit + L"\"";
+    if (st.background) a += L" -background";
+    return a;
+}
+
 std::wstring ini_text(const std::wstring& ini, const wchar_t* key) {
     wchar_t buf[MAX_PATH] = {};
     GetPrivateProfileStringW(kSection, key, L"", buf, MAX_PATH, ini.c_str());
@@ -39,7 +51,7 @@ std::wstring ini_text(const std::wstring& ini, const wchar_t* key) {
 }  // namespace
 
 std::wstring engine_args(const Settings& st) {
-    std::wstring a = developer_args(st);
+    std::wstring a = developer_args(st) + capture_args(st);
     a += st.skip_intro ? L" -skipintro on" : L" -skipintro off";
     a += st.hz == 1 ? L" -hz 50" : L" -hz 60";
     if (st.mode > 0 && st.mode <= static_cast<int>(std::size(kModeNames)))
@@ -67,6 +79,12 @@ Settings read_settings(const std::wstring& ini) {
     st.keys_file = ini_text(ini, L"keys_file");
     st.speed = static_cast<int>(speed_index(get(L"speed", 0)));
     st.load = std::clamp(get(L"load", 0), 0, debug::kDevSlots);
+    st.sram = ini_text(ini, L"sram");
+    st.shot = ini_text(ini, L"shot");
+    st.shot_at = std::max(get(L"shot_at", -1), -1);
+    st.shots = ini_text(ini, L"shots");
+    st.quit = ini_text(ini, L"quit");
+    st.background = get(L"background", 0) != 0;
     return st;
 }
 
@@ -87,6 +105,12 @@ void save_settings(const std::wstring& ini, const std::wstring& rom, const Setti
     put(L"keys_file", st.keys_file);
     put(L"speed", std::to_wstring(st.speed));
     put(L"load", std::to_wstring(st.load));
+    put(L"sram", st.sram);
+    put(L"shot", st.shot);
+    put(L"shot_at", std::to_wstring(st.shot_at));
+    put(L"shots", st.shots);
+    put(L"quit", st.quit);
+    put(L"background", st.background ? L"1" : L"0");
 }
 
 }  // namespace evermore::launcher
