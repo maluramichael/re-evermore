@@ -19,6 +19,8 @@
 #include "audio_compare.h"
 #include "audio_oracle.h"
 #include "check.h"
+#include "game/game_audio.h"
+#include "game/menu_stages.h"
 #include "support.h"
 
 using namespace evermore;
@@ -296,14 +298,20 @@ EVERMORE_TEST_DATA(audio_title_sound_matches_original) {
 
 namespace {
 
-// target des Port-0-Zugriffs zum ersten (last = false) bzw. letzten Kommando cmd im Abschnitt, -1 wenn keins.
-double command_target(const Segment& s, std::uint8_t cmd, bool last) {
+// target des Port-0-Zugriffs zum ersten (last = false) bzw. letzten Kommando cmd im Abschnitt, -1 wenn keins; p0
+// bekommt den Wert auf Port 0.
+double command_target(const Segment& s, std::uint8_t cmd, bool last, int* p0 = nullptr) {
     double found = -1;
     double port0 = -1;
+    int value0 = -1;
     for (const test::PortWrite& w : s.writes) {
-        if (w.port == 0) port0 = w.target;
+        if (w.port == 0) {
+            port0 = w.target;
+            value0 = w.value;
+        }
         if (w.port == 3 && w.value == cmd) {
             found = port0;
+            if (p0) *p0 = value0;
             if (!last) break;
         }
     }
@@ -321,8 +329,8 @@ EVERMORE_TEST_DATA(audio_play_song_estimate) {
     if (segs.size() < 4) return skip("Port-Protokoll ohne Liedwechsel in " + dir);
     audio::Sound snd(audio::extract_songs(test::load_europe_rom(rom_dir)));
     const double frame = static_cast<double>(audio::kMasterPerFrame) * audio::kClockRatio;
-    double worst_upload = 0, worst_02 = 0;
-    int uploads = 0;
+    double worst_upload = 0, worst_02 = 0, worst_06 = 0;
+    int uploads = 0, start_param_ok = 0;
     for (size_t i = 1; i < segs.size(); ++i) {
         const Segment& s = segs[i];
         if (s.n < 4) continue;  // ab Lied 1; Treiber und Lied 0 lädt das Spiel beim Einschalten
@@ -333,6 +341,11 @@ EVERMORE_TEST_DATA(audio_play_song_estimate) {
         worst_upload = std::max(worst_upload, std::abs(estimate - static_cast<double>(s.entry)) / frame);
         worst_02 = std::max(
             worst_02, std::abs(cmd02 - static_cast<double>(s.entry) - static_cast<double>(audio::kCommand02Delay)));
+        int p06 = -1;
+        const double cmd06 = command_target(s, 0x06, false, &p06);
+        if (p06 == s.song - 1) ++start_param_ok;
+        worst_06 = std::max(
+            worst_06, std::abs((cmd06 - cmd02) / audio::kClockRatio - static_cast<double>(audio::kCommand06Delay)));
         ++uploads;
     }
     check(uploads >= 16, std::to_string(uploads) + " Liedwechsel mit $0E und $02 im Protokoll");
@@ -340,6 +353,10 @@ EVERMORE_TEST_DATA(audio_play_song_estimate) {
           "geschätztes Hochladen höchstens 0,35 Bilder daneben (" + std::to_string(worst_upload) + ")");
     check(worst_02 <= 512, "Kommando $02 kCommand02Delay nach dem Einsprung, höchstens 8 Samples daneben (" +
                                std::to_string(worst_02) + " halbe Takte)");
+    check(start_param_ok == uploads, "Kommando $06 mit Lied - 1 bei jedem Liedwechsel (" +
+                                         std::to_string(start_param_ok) + " von " + std::to_string(uploads) + ")");
+    check(worst_06 <= 1400, "Kommando $06 kCommand06Delay nach $02, höchstens 1400 Master-Takte daneben (" +
+                                std::to_string(worst_06) + ")");
 
     // Ablauf: ohne Treiber nichts geplant; mit Treiber $0E, Einsprung zur Schätzung, $02 angenommen.
     check(!snd.play_song(audio::frame_master(400), 0), "play_song ohne geladenen Treiber abgelehnt");
@@ -354,5 +371,40 @@ EVERMORE_TEST_DATA(audio_play_song_estimate) {
     check(entries.size() == 2 && entries[1] >= expected && entries[1] < expected + 64,
           "Einsprung von Lied 0 zur geschätzten Zeit");
     check(snd.apu().ram[0xED] == 2, "Kommando $02 nach dem Hochladen angenommen (Zähler 2 in $ED)");
+    check(snd.unsupported_pc() == 0, "kein nicht nachgebauter Pfad");
+}
+
+// Ton des Ablaufs (game::GameAudio) mit den Liedwünschen, wie sie die Szenen schicken (tests/test_game.cpp: still,
+// Titel ab 422, Namenseingabe ab 2187): bis zum Liedwechsel bit-gleich zum Titelskript, danach Lied 22 hochgeladen
+// und gestartet.
+EVERMORE_TEST_DATA(audio_game_audio_follows_scenes) {
+    const std::vector<std::uint8_t> rom = test::load_europe_rom(rom_dir);
+    game::GameAudio ga(rom, false);
+    audio::Sound& snd = *ga.sound();
+    int entries = 0;
+    snd.on_enter = [&] { ++entries; };
+    ga.play(0);
+    for (int f = 1; f <= 2400; ++f) {
+        if (f == game::kTitleSongFrame) ga.play(game::kTitleSong);
+        if (f == 2187) ga.play(game::kNameSong);
+        ga.frame(f);
+    }
+    const auto change = static_cast<std::uint64_t>(static_cast<double>(audio::frame_master(2187)) * audio::kClockRatio);
+    snd.run_until(change);
+    audio::Sound title(audio::extract_songs(rom));
+    audio::send_title_sound(title);
+    title.run_until(change);
+    // Bis zum Takt des Liedwechsels (danach wirkt dort schon Kommando $0E für Lied 22).
+    const auto n = static_cast<std::ptrdiff_t>(change / 64 * 2);
+    const std::vector<std::int16_t>& a = snd.apu().samples;
+    const std::vector<std::int16_t>& b = title.apu().samples;
+    const bool long_enough = std::ssize(a) >= n && std::ssize(b) >= n;
+    const auto first = long_enough ? std::mismatch(a.begin(), a.begin() + n, b.begin()).first - a.begin() : 0;
+    check(long_enough && first == n,
+          "bis Bild 2187 bit-gleich zum Titelskript (" + std::to_string(n / 2) + " Samples" +
+              (first < n ? ", erster Unterschied bei " + std::to_string(first / 2) : std::string()) + ")");
+    snd.run_until(change + 100 * 41006);  // Hochladen von Lied 22: gut 75 Bilder
+    check(entries == 4, "Treiber, Lied 0, 1 und 22 geladen (" + std::to_string(entries) + " Einsprünge)");
+    check(snd.apu().ram[0xED] == 3, "Kommandos $02 und $06 nach dem Hochladen angenommen (Zähler 3 in $ED)");
     check(snd.unsupported_pc() == 0, "kein nicht nachgebauter Pfad");
 }

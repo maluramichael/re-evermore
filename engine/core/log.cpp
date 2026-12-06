@@ -11,7 +11,7 @@ struct FileCloser {
     void operator()(FILE* f) const { std::fclose(f); }
 };
 
-// Das eine Protokoll des Prozesses. Der Tonthread (audio/music) schreibt neben dem Hauptthread, daher der Mutex; die
+// Das eine Protokoll des Prozesses. Der Tonthread (audio/sound) schreibt neben dem Hauptthread, daher der Mutex; die
 // Datei schließt der unique_ptr beim Beenden oder beim nächsten log_open.
 struct LogSink {
     std::mutex mutex;

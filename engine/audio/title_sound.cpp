@@ -1,5 +1,7 @@
 #include "audio/title_sound.h"
 
+#include <limits>
+
 namespace evermore::audio {
 namespace {
 
@@ -148,25 +150,33 @@ constexpr TitleCommand kTitleCommands[] = {
     {5496, 15186, 0x04, 0x37, 0x00, 42, 96, 102},
 };
 
-// Ende der vier Hochladevorgänge als Taktzählerstand der APU (Einsprung des Treibers bei $0700, gleicher Abzug):
-// Treiber (Bild 325), Lied 0 (377), Lied 1 (497), Lied 37 (2740).
+// Ende der vier Hochladevorgänge als Taktzählerstand der APU (Einsprung des Treibers bei $0700, gleicher Abzug) und
+// das Bild, in dem das Spiel sie anstößt (Kommando $0E; der Treiber kommt beim Einschalten): Treiber (Einsprung im
+// Bild 325), Lied 0 (377), Lied 1 (497), Lied 37 (2740).
 struct TitleUpload {
+    int frame;
     std::uint64_t cycle;
     int song;
 };
 constexpr TitleUpload kTitleUploads[] = {
-    {13343910, -1},
-    {15458884, 0},
-    {20397748, 1},
-    {112369512, 37},
+    {0, 13343910, -1},
+    {326, 15458884, 0},
+    {422, 20397748, 1},
+    {2666, 112369512, 37},
 };
 
 }  // namespace
 
-void send_title_sound(Sound& sound) {
-    for (const TitleUpload& u : kTitleUploads) sound.upload_done(u.cycle, u.song);
+void send_title_frames(Sound& sound, int first, int last) {
+    for (const TitleUpload& u : kTitleUploads)
+        if (u.frame >= first && u.frame <= last) sound.upload_done(u.cycle, u.song);
     for (const TitleCommand& c : kTitleCommands)
-        sound.command(frame_master(c.frame) + c.offset, c.cmd, c.p0, c.p1, {0, c.o1, c.o2, c.o3});
+        if (c.frame >= first && c.frame <= last)
+            sound.command(frame_master(c.frame) + c.offset, c.cmd, c.p0, c.p1, {0, c.o1, c.o2, c.o3});
+}
+
+void send_title_sound(Sound& sound) {
+    send_title_frames(sound, 0, std::numeric_limits<int>::max());
 }
 
 }  // namespace evermore::audio

@@ -86,9 +86,11 @@ void Game::load_slot() {
 
 void Game::sync_song() {
     const int want = flow_.scene().song();
-    if (want == song_) return;
-    song_ = want;
-    if (setup_.play_song) setup_.play_song(want);
+    if (want != song_) {
+        song_ = want;
+        if (setup_.play_song) setup_.play_song(want);
+    }
+    if (setup_.on_frame) setup_.on_frame(flow_.scene().frame());
 }
 
 debug::OverlayInfo Game::overlay_info() const {

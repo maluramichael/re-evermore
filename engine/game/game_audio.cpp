@@ -3,44 +3,76 @@
 #include <algorithm>
 #include <string>
 
+#include "audio/title_sound.h"
 #include "core/background.h"
 #include "core/log.h"
+#include "game/menu_stages.h"
 
 namespace evermore::game {
+namespace {
 
-GameAudio::GameAudio(const std::vector<std::uint8_t>& rom) : rom_(rom) {
-    if (background_mode()) return;  // Hintergrundmodus: kein Ton (HANDBUCH.md Abschnitt 18)
-    audible_ = out_.start([this](std::int16_t* lr, std::size_t frames) { fill(lr, frames); }, audio::kSampleRate);
+// Bis hierher reicht das Einschalten: Treiber und Lied 0 sind geladen (Einsprung 3 im Bild 377), Lied 1 folgt erst
+// mit Bild 422. Erste Szenen mit kleinerer Bildnummer gelten als Einschalten.
+constexpr int kBootDoneFrame = 380;
+constexpr std::uint8_t kCmdKeyOffAll = 0x1A;
+
+}  // namespace
+
+GameAudio::GameAudio(const std::vector<std::uint8_t>& rom, bool device) {
+    if (device && background_mode()) return;  // Hintergrundmodus: kein Ton (HANDBUCH.md Abschnitt 18)
+    sound_ = std::make_unique<audio::Sound>(audio::extract_songs(rom));
+    if (!device) return;
+    audio::Sound* s = sound_.get();
+    audible_ = out_.start([s](std::int16_t* lr, std::size_t frames) { s->render(lr, frames); }, audio::kSampleRate);
+    if (!audible_) sound_.reset();
 }
 
 GameAudio::~GameAudio() {
-    out_.stop();
+    out_.stop();  // vor sound_: der Ausgabethread liest daraus
 }
 
-void GameAudio::play(int song) {
-    if (!audible_) return;
-    std::unique_ptr<audio::Music> next;
-    if (song > 0) {
-        next = std::make_unique<audio::Music>(rom_);
-        std::string err;
-        if (!next->play(song, err)) {
-            log_line("Ton: Lied " + std::to_string(song) + " nicht abspielbar: " + err);
-            next.reset();
+void GameAudio::start(int frame) {
+    // Einschalten: Treiber und Lied 0 wie im Original; danach das Titelskript Bild für Bild.
+    audio::send_title_frames(*sound_, 0, kBootDoneFrame - 1);
+    if (frame < kBootDoneFrame) {
+        base_ = 0;
+        title_next_ = kBootDoneFrame;
+    } else {
+        base_ = frame - kBootDoneFrame;
+    }
+}
+
+void GameAudio::frame(int frame) {
+    if (!sound_) return;
+    if (base_ < 0) start(frame);
+    const int now = frame - base_;
+    if (pending_) {
+        const int song = *pending_;
+        pending_.reset();
+        // Das Titelskript enthält schon die Stille des Einschaltens und den Start des Titellieds.
+        const bool in_script =
+            title_next_ >= 0 && ((song == 0 && !playing_) || (song == kTitleSong && now <= kTitleSongFrame));
+        if (!in_script) {
+            title_next_ = -1;
+            if (song > 0) {
+                sound_->play_song_at(now, song);
+                playing_ = true;
+            } else if (playing_) {
+                sound_->send(now, kCmdKeyOffAll);
+                playing_ = false;
+            }
+            log_line("Ton: Lied " + std::to_string(song) + " ab Bild " + std::to_string(frame));
         }
     }
-    {
-        const std::lock_guard<std::mutex> lock(mutex_);
-        music_.swap(next);
-    }
-    // next hält jetzt das alte Lied und wird hier abgebaut, außerhalb der Sperre.
-}
-
-void GameAudio::fill(std::int16_t* lr, std::size_t frames) {
-    const std::lock_guard<std::mutex> lock(mutex_);
-    if (music_) {
-        music_->render(lr, frames);
-    } else {
-        std::fill(lr, lr + 2 * frames, std::int16_t{0});
+    // Titelskript ein Bild voraus, damit seine Kommandos pünktlich ankommen.
+    if (title_next_ >= 0) {
+        const int last = std::min(now + 1, audio::kTitleTimeoutFrame - 1);
+        if (last >= title_next_) {
+            audio::send_title_frames(*sound_, title_next_, last);
+            title_next_ = last + 1;
+            playing_ = playing_ || last >= kTitleSongFrame;
+        }
+        if (title_next_ >= audio::kTitleTimeoutFrame) title_next_ = -1;
     }
 }
 

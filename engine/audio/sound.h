@@ -42,6 +42,9 @@ constexpr std::uint64_t kUploadMasterPerByte = 1003;
 constexpr std::uint64_t kUploadMasterBase = 8530447;
 // Kommando $02 nach dem Einsprung, in halben SPC-Takten (Titelbild, Mesen2-Abzug s1). Im Slice-Lauf kommt es 0 bis 12
 // halbe Takte später, nach Lied 23 (Einsprung 9) 511.
+// Kommando $06 (Lied starten, Parameter Lied - 1) nach dem Kommando $02, in Master-Takten: im Slice-Lauf 3071270 bis
+// 3072654 (7,2 Bilder), hier der Wert des Titelbilds.
+constexpr std::uint64_t kCommand06Delay = 3072572;
 constexpr std::uint64_t kCommand02Delay = 41616;
 
 class Sound {
@@ -68,7 +71,9 @@ public:
     // das Ton-RAM mit den Daten von Lied song (song < 0: nur das Treiber-Abbild), der Treiber beginnt bei $0700.
     void upload_done(std::uint64_t cycle, int song);
 
-    // Lied song wie das Spiel ($8C8581) zum Master-Takt mc: Kommando $0E, Hochladen, danach Kommando $02. Die Dauer
+    // Lied song wie das Spiel ($8C8581) zum Master-Takt mc: Kommando $0E, Hochladen, danach Kommando $02 und ab Lied 1
+    // $06 mit Lied - 1 (in allen 16 Liedwechseln des Slice-Laufs so). Die Musiklautstärke ($61) steht nach dem
+    // Hochladen auf $FF (Treiber $109F); ein Kommando $28 danach schickt die Szene selbst. Die Dauer
     // des Hochladens hängt am Programm der SNES-CPU und ist hier geschätzt (upload_master()); mit genauen Zeiten
     // aus der Spiellogik upload_done() und command() einzeln verwenden. Voraussetzung: der Treiber ist geladen
     // (upload_done(cycle, -1) vorher); sonst false und ein Eintrag im Protokoll, nichts geplant.

@@ -16,6 +16,7 @@ constexpr std::uint64_t kAckTimeout = 2 * 41006;
 
 constexpr std::uint8_t kCmdUploadMode = 0x0E;
 constexpr std::uint8_t kCmdAfterUpload = 0x02;
+constexpr std::uint8_t kCmdStartSong = 0x06;
 constexpr std::uint8_t kCounterAfterUpload = 2;  // erster Zähler nach jedem Hochladen
 constexpr std::uint16_t kBootLoaderVar = 0x43;
 constexpr std::uint16_t kBootStackByte = 0xEF;
@@ -104,8 +105,10 @@ bool Sound::play_song(std::uint64_t mc, int song) {
     queue_command(mc, kCmdUploadMode, 0, 0, kPortOffsets);
     const auto entry = static_cast<std::uint64_t>(static_cast<double>(mc + upload_master(song)) * kClockRatio);
     queue_upload(entry, song);
-    queue_command(static_cast<std::uint64_t>(static_cast<double>(entry + kCommand02Delay) / kClockRatio),
-                  kCmdAfterUpload, 0, 0, kPortOffsets);
+    const auto cmd02 = static_cast<std::uint64_t>(static_cast<double>(entry + kCommand02Delay) / kClockRatio);
+    queue_command(cmd02, kCmdAfterUpload, 0, 0, kPortOffsets);  // $0C79 liest keine Parameter
+    if (song >= 1)
+        queue_command(cmd02 + kCommand06Delay, kCmdStartSong, static_cast<std::uint8_t>(song - 1), 0, kPortOffsets);
     return true;
 }
 

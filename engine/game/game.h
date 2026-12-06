@@ -24,6 +24,7 @@ struct GameSetup {
     int logic_hz = 60;
     KeyMap keys = KeyMap::defaults();
     std::function<void(int song)> play_song;  // leer: stumm
+    std::function<void(int frame)> on_frame;  // nach jedem Durchlauf mit dem Bild der Szene (Ton), leer: nichts
     std::filesystem::path devstate_dir;       // leer: Plätze nur im Speicher
     std::string start;                        // womit der Ablauf beginnt, für die Platz-Dateien
 };

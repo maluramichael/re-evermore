@@ -17,10 +17,11 @@
 // geraten: unsupported() merkt sich die Originaladresse, der Test schlägt fehl, die Engine protokolliert es.
 //
 // Länge (docs/conventions.md, Richtwerte 60 und 800 Zeilen): eine Funktion je Routine des Originals, geteilt nur an
-// Unterprogrammen und Sprungzielen des Originals (seq_track, seq_note_on, voice_setup, dsp_tick). Längere Funktionen
-// wie dsp_voice_envelope, lfo_setup oder env_tail bilden je eine Routine des Originals ab; ein Schnitt an anderer
-// Stelle würde Register und Takt über künstliche Grenzen tragen und den Abgleich mit dem Original erschweren.
-// Deshalb liegen driver.cpp, driver_voice.cpp und driver_seq.cpp über 800 Zeilen.
+// Unterprogrammen und Sprungzielen des Originals. Davon abgespalten sind bisher seq_loop_check, seq_instrument,
+// seq_loop_start, seq_note_voice, voice_setup_echo, voice_setup_sound und die dsp_voice_*-Schritte. Noch zu lang und
+// nicht weiter geteilt sind seq_track (154 Zeilen), seq_note_voice, voice_setup, dsp_tick, dsp_voice_envelope,
+// lfo_setup und env_tail; das ist offen. Deshalb liegen auch driver.cpp, driver_voice.cpp und driver_seq.cpp über 800
+// Zeilen.
 #include <cstdint>
 #include <functional>
 

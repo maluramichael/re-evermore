@@ -6,6 +6,13 @@
 
 namespace evermore::audio {
 
+// Ein Bild nach dem Ende der Titelmusik ohne Eingabe: das Ausblenden in Bild 2600 gehört schon zum Lauf ohne Eingabe.
+constexpr int kTitleTimeoutFrame = 2600;
+
+// Alles davon.
 void send_title_sound(Sound& sound);
+// Nur die Kommandos der Bilder first bis last und die Hochladevorgänge, die in diesen Bildern angestoßen werden
+// (Bild 0: der Treiber beim Einschalten). Für Szenen, die den Lauf Bild für Bild nachschicken.
+void send_title_frames(Sound& sound, int first, int last);
 
 }  // namespace evermore::audio

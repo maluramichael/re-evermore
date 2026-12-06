@@ -45,7 +45,7 @@ public:
     void run(Window& window, double quit_after);
 
 private:
-    // Reihenfolge: das Spiel zuerst abbauen (es ruft den Ton), dann den Ton (liest die ROM), dann die Daten.
+    // Reihenfolge: das Spiel zuerst abbauen (es ruft den Ton), dann den Ton, dann die Daten.
     std::unique_ptr<GameData> data_;
     std::unique_ptr<GameAudio> audio_;
     std::unique_ptr<Game> game_;

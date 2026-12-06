@@ -67,6 +67,7 @@ std::unique_ptr<Session> Session::create(SessionOptions o, std::string& error) {
         setup.keys = key_map(o.exe_dir);
         setup.devstate_dir = devstate_dir(o.exe_dir);
         setup.play_song = [audio = s->audio_.get()](int song) { audio->play(song); };
+        setup.on_frame = [audio = s->audio_.get()](int frame) { audio->frame(frame); };
         s->logic_hz_ = o.logic_hz;
         s->game_ = std::make_unique<Game>(*s->data_, std::move(first), std::move(setup));
         log_line(std::string("Ablauf: Start ") + s->game_->flow().scene().name() + ", Logik " +

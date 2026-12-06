@@ -1,6 +1,6 @@
 #pragma once
 // Fester Logik-Takt: 60 Hz laut docs/plan.md, mit -hz 50 wie die Europa-ROM (die Szenen zählen PAL-Bilder, mit
-// 50 Hz laufen sie im Tempo des Originals). Die Musik hängt nicht daran (eigener Takt des Tonchips, audio/music.h).
+// 50 Hz laufen sie im Tempo des Originals). Die Musik hängt nicht daran (eigener Takt des Tonchips, audio/sound.h).
 #include <windows.h>
 
 namespace evermore::game {
