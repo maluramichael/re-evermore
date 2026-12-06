@@ -35,7 +35,7 @@
   "game_field_snapshot_replay",
   "game_flow_load_confirm",
   "game_flow_load_menu_new_game",
-  "game_flow_logo_to_field",
+  "game_flow_logo_to_intro",
   "game_flow_name_entry_fades",
   "game_frame_clock",
   "game_key_map",
@@ -57,6 +57,8 @@
   "gfx_room_state_matches_mesen",
   "gfx_sprite_over_bg",
   "gfx_tile_and_scroll",
+  "intro_bg_matches_oracle",
+  "intro_matches_mesen_trace",
   "launcher_plays_room",
   "launcher_starts_invisible_and_quits",
   "load_confirm_held_direction",
@@ -66,9 +68,18 @@
   "load_menu_new_game",
   "load_menu_slot_with_unknown_map",
   "menu_number_groups_thousands",
+  "movement_camera_follow",
+  "movement_cell_rules",
+  "movement_matches_capture",
+  "movement_start_has_player",
+  "movement_step_order",
+  "movement_walls_and_slide",
   "name_entry_data",
   "name_entry_oracle_boy",
   "name_entry_oracle_ext",
+  "player_actor_collision",
+  "player_anim_motion",
+  "player_talk_and_button",
   "rom_check_real_releases",
   "rom_check_synthetic",
   "rom_check_tempfile",
@@ -80,9 +91,12 @@
   "save_checksum_and_slots",
   "save_from_game_loads",
   "save_ours_loads_in_game",
+  "script_common_ops",
   "script_expressions",
   "script_flow",
   "script_guards",
+  "script_suspend_resume",
+  "script_text_stops",
   "script_title_hands_over_to_name_entry",
   "script_title_matches_mesen",
   "script_title_start_in_copyright_matches_mesen",
@@ -105,8 +119,12 @@
   "text_tokens_synthetic",
   "text_window_synthetic",
   "text_windows_match_oracle",
+  "title_bolt_segments_bounded",
   "title_boot_matches_mesen",
   "title_ppu_writer_latches",
+  "title_slice_checkpoints",
+  "title_sound_commands_match_ports",
+  "title_start_matches_mesen",
   "window_background_shows_behind",
   "window_fitting_scale",
   "window_invisible_lifecycle",
@@ -159,6 +177,14 @@
    4588,
    4588
   ],
+  "intro_checkpoints_bg": [
+   14,
+   14
+  ],
+  "intro_passes": [
+   4895,
+   15755
+  ],
   "load_confirm_frames_no": [
    307,
    307
@@ -174,6 +200,10 @@
   "load_menu_frames_load": [
    187,
    187
+  ],
+  "movement_frames": [
+   2954,
+   2954
   ],
   "name_entry_frames_oracle_boy": [
    446,
