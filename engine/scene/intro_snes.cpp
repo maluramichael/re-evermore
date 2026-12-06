@@ -117,8 +117,12 @@ void IntroScene::clear_window_map() {
 }
 
 void IntroScene::reset_bg3_map() {
-    // Beim Laden einer Karte steht der Spiegel danach ganz auf der Leerkachel (Abzug Prüfpunkt 27).
+    // Beim Laden einer Karte steht der Spiegel danach ganz auf der Leerkachel (Abzug Prüfpunkt 27). Die Zeilen 28-31
+    // im VRAM sind danach wieder die der Namenseingabe, auch wo ein Fensterrand sie überschrieben hatte (Abzüge
+    // Prüfpunkt 42 und 43; welche Übertragung des Laders das macht, ist nicht verfolgt).
     fill_bg3_map(0, 28, 0, 32, kBlankEntry);
+    std::copy(before_.vram.begin() + kBg3MapByte + kBg3MirrorBytes, before_.vram.begin() + kHudCharsByte,
+              bg3_.begin() + kBg3MapByte + kBg3MirrorBytes);
 }
 
 void IntroScene::place_window() {

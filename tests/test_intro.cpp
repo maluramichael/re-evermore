@@ -251,7 +251,49 @@ constexpr const char* kCheckpoints[] = {"21-vorspann-podunk-usa",
                                         "31-vorspann-professor-panne",
                                         "32-vorspann-explosion",
                                         "33-vorspann-blitz",
-                                        "34-vorspann-30-jahre"};
+                                        "34-vorspann-30-jahre",
+                                        "35-vorspann-kino-einblenden",
+                                        "36-vorspann-kino",
+                                        "37-vorspann-kino-klassiker",
+                                        "38-vorspann-kino-lieblingsszene",
+                                        "39-vorspann-kino-gartenschlauch",
+                                        "40-vorspann-wohin-kumpel",
+                                        "41-vorspann-hund-jagt-katze",
+                                        "42-vorspann-warte-auf-mich",
+                                        "43-vorspann-villa-garten",
+                                        "44-vorspann-wo-ist-er-hin",
+                                        "45-vorspann-eingang-offen",
+                                        "46-vorspann-mal-nachsehen",
+                                        "47-vorspann-da-bist-du",
+                                        "48-vorspann-wohin-gehst-du",
+                                        "49-vorspann-mumie",
+                                        "50-vorspann-wandpaneel",
+                                        "51-vorspann-geheimeingang",
+                                        "52-vorspann-labor",
+                                        "53-vorspann-plasma-antrieb",
+                                        "54-vorspann-ob-er-geht",
+                                        "55-vorspann-raus-hier",
+                                        "56-vorspann-teleport",
+                                        "57-vorspann-teleport-blitz",
+                                        "58-vorspann-ankunft",
+                                        "59-vorspann-was-haben-wir-hier",
+                                        "60-vorspann-eindringling",
+                                        "61-vorspann-wer-bist-du",
+                                        "62-vorspann-nicht-wichtig",
+                                        "63-vorspann-roboter-einmischen",
+                                        "64-vorspann-komm-mit",
+                                        "65-vorspann-carltron",
+                                        "66-vorspann-niemand",
+                                        "67-vorspann-weiterarbeiten",
+                                        "68-vorspann-nach-ihnen",
+                                        "69-vorspann-korridor",
+                                        "70-vorspann-allein",
+                                        "71-vorspann-und-jetzt",
+                                        "72-erste-spielbare-karte"};
+
+// Bis hierher ist die BG-Seite Pflicht; danach offen (Fensterzeichen-Reste ab Karte 3, Kartenobjekte und
+// Fensterränder auf Karte 70), gezählt über progress().
+constexpr int kBgRequiredUpTo = 42;
 
 int oracle_frame(const std::filesystem::path& dir) {
     std::ifstream in(dir / "state.json");
@@ -406,7 +448,11 @@ EVERMORE_TEST_DATA(intro_bg_matches_oracle) {
         const std::string diff = compare_bg(got, want);
         ++checked;
         equal += diff.empty();
-        check(diff.empty(), std::format("{} (Bild {}): BG-Seite{}", name, f, diff.empty() ? " gleich" : diff));
+        const std::string line = std::format("{} (Bild {}): BG-Seite{}", name, f, diff.empty() ? " gleich" : diff);
+        if (std::atoi(name) <= kBgRequiredUpTo)
+            check(diff.empty(), line);
+        else if (!diff.empty())
+            std::printf("     offen: %s\n", line.c_str());
     }
     if (checked == 0) return skip("keine Vorspann-Prüfpunkte unter " + oracle.string());
     evermore::test::progress("intro_checkpoints_bg", equal, std::size(kCheckpoints));
