@@ -5,12 +5,15 @@
 
 #include <cstdio>
 #include <exception>
+#include <filesystem>
 #include <map>
 #include <string>
 #include <utility>
 #include <vector>
 
 #include "check.h"
+#include "platform/win32_util.h"
+#include "support.h"
 
 namespace evermore::test {
 namespace {
@@ -30,12 +33,9 @@ std::string json_escape(const std::string& s) {
 
 }  // namespace
 
+// Im ANSI-Zeichensatz wie rom_dir (tests/support.h), damit Tests beides zusammensetzen können.
 std::string exe_dir() {
-    char buf[MAX_PATH] = {};
-    DWORD n = GetModuleFileNameA(nullptr, buf, MAX_PATH);
-    std::string p(buf, n);
-    size_t cut = p.find_last_of("\\/");
-    return cut == std::string::npos ? std::string(".") : p.substr(0, cut);
+    return std::filesystem::path(evermore::exe_dir()).string();
 }
 
 namespace {
@@ -85,7 +85,7 @@ int main(int argc, char** argv) {
     const std::string game = argc > 1 ? argv[1] : ".local/roms";
     const std::string filter = argc > 2 ? argv[2] : "";
     // ROM vorhanden? Ohne sie laufen nur die Fälle, die keine brauchen (EVERMORE_TEST_DATA, check.h).
-    const DWORD attr = GetFileAttributesA((game + "/Secret of Evermore (Europe).sfc").c_str());
+    const DWORD attr = GetFileAttributesW(rom_file(game).c_str());
     const bool have_data = attr != INVALID_FILE_ATTRIBUTES && !(attr & FILE_ATTRIBUTE_DIRECTORY);
     if (!have_data) std::printf("Keine ROM in %s: Fälle mit ROM-Daten werden übersprungen\n", game.c_str());
     std::vector<std::pair<std::string, bool>> cases;

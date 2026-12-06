@@ -15,6 +15,7 @@ namespace evermore {
 // Europa-Adressen (Dateioffsets), gefunden über dieselben Leseroutinen wie in der US-ROM.
 constexpr std::size_t kRoomPointerTable = 0x20FDE4;  // $E0FDE4, 4 Byte je Raum: 00 lo mid bank
 constexpr int kRoomCount = 127;
+constexpr int kCathedralRoom = 16;                   // Kathedrale: Vorgabekarte von Engine (-room) und Launcher
 constexpr std::size_t kTilePointerTable = 0x2F0000;  // $EF0000 (US $EE0000), 3 Byte je Grafik
 constexpr int kTileCount = 6708;
 constexpr std::size_t kPaletteBase = 0x1DC323;  // $9D:C323 + 32 * Familie (US $9C:C322), Lader $90D070

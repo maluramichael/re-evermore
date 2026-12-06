@@ -1,0 +1,89 @@
+#include "platform/win32_util.h"
+
+#include <commdlg.h>
+#include <shellapi.h>  // nach windows.h, braucht dessen Typen
+
+namespace evermore {
+namespace {
+
+struct LocalFreer {
+    void operator()(wchar_t** p) const { LocalFree(p); }
+};
+
+}  // namespace
+
+std::wstring exe_path() {
+    wchar_t buf[MAX_PATH] = {};
+    const DWORD n = GetModuleFileNameW(nullptr, buf, MAX_PATH);
+    return std::wstring(buf, n);
+}
+
+std::wstring exe_dir() {
+    const std::wstring p = exe_path();
+    const std::size_t cut = p.find_last_of(L"\\/");
+    return cut == std::wstring::npos ? L"." : p.substr(0, cut);
+}
+
+std::wstring widen(std::string_view utf8) {
+    if (utf8.empty()) return {};
+    const int len = static_cast<int>(utf8.size());
+    const int n = MultiByteToWideChar(CP_UTF8, 0, utf8.data(), len, nullptr, 0);
+    std::wstring w(static_cast<std::size_t>(n), L'\0');
+    MultiByteToWideChar(CP_UTF8, 0, utf8.data(), len, w.data(), n);
+    return w;
+}
+
+std::string narrow(std::wstring_view utf16) {
+    if (utf16.empty()) return {};
+    const int len = static_cast<int>(utf16.size());
+    const int n = WideCharToMultiByte(CP_UTF8, 0, utf16.data(), len, nullptr, 0, nullptr, nullptr);
+    std::string s(static_cast<std::size_t>(n), '\0');
+    WideCharToMultiByte(CP_UTF8, 0, utf16.data(), len, s.data(), n, nullptr, nullptr);
+    return s;
+}
+
+std::wstring trimmed(std::wstring s) {
+    while (!s.empty() && (s.back() == L' ' || s.back() == L'"')) s.pop_back();
+    while (!s.empty() && (s.front() == L' ' || s.front() == L'"')) s.erase(0, 1);
+    return s;
+}
+
+std::optional<std::vector<std::wstring>> command_line_args() {
+    int argc = 0;
+    const std::unique_ptr<wchar_t*, LocalFreer> argv(CommandLineToArgvW(GetCommandLineW(), &argc));
+    if (!argv) return std::nullopt;
+    std::vector<std::wstring> args;
+    for (int i = 1; i < argc; ++i) args.emplace_back(argv.get()[i]);
+    return args;
+}
+
+std::wstring dialog_text(HWND dlg, int id) {
+    wchar_t buf[MAX_PATH] = {};
+    GetDlgItemTextW(dlg, id, buf, MAX_PATH);
+    return trimmed(buf);
+}
+
+void browse_rom(HWND dlg, int edit_id) {
+    wchar_t path[MAX_PATH] = {};
+    OPENFILENAMEW ofn = {};
+    ofn.lStructSize = sizeof(ofn);
+    ofn.hwndOwner = dlg;
+    ofn.lpstrFilter = L"SNES ROM (*.sfc;*.smc)\0*.sfc;*.smc\0All files\0*.*\0";
+    ofn.lpstrFile = path;
+    ofn.nMaxFile = MAX_PATH;
+    ofn.lpstrTitle = L"Choose your Secret of Evermore ROM";
+    ofn.Flags = OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST | OFN_HIDEREADONLY;
+    if (GetOpenFileNameW(&ofn)) SetDlgItemTextW(dlg, edit_id, path);
+}
+
+std::wstring read_user_registry(const wchar_t* key, const wchar_t* name) {
+    HKEY raw = nullptr;
+    if (RegOpenKeyExW(HKEY_CURRENT_USER, key, 0, KEY_READ, &raw) != ERROR_SUCCESS) return L"";
+    const UniqueRegKey k(raw);
+    wchar_t buf[MAX_PATH] = {};
+    DWORD size = sizeof(buf) - sizeof(wchar_t), type = 0;
+    const LONG r = RegQueryValueExW(k.get(), name, nullptr, &type, reinterpret_cast<BYTE*>(buf), &size);
+    return r == ERROR_SUCCESS && type == REG_SZ ? buf : L"";
+}
+
+}  // namespace evermore

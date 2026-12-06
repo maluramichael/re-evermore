@@ -34,7 +34,7 @@ Options parse_options(const std::vector<std::wstring>& args) {
         } else if (a == L"-room" && has_value) {
             wchar_t* end = nullptr;
             const long v = std::wcstol(args[++i].c_str(), &end, 10);
-            if (!end || *end || v < 0 || v > 126) o.error = L"-room expects 0 to 126";
+            if (!end || *end || v < 0 || v >= kRoomCount) o.error = L"-room expects 0 to 126";
             o.room = static_cast<int>(v);
         } else if (a == L"-shot" && has_value) {
             o.shot = args[++i];

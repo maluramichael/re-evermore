@@ -12,11 +12,15 @@
 #include <commdlg.h>
 #include <shellapi.h>
 #include <shlobj.h>
+#include <wrl/client.h>
 
 #include <cstdio>
+#include <memory>
 #include <string>
 #include <vector>
 
+#include "core/win_handle.h"
+#include "platform/win32_util.h"
 #include "resource.h"
 #include "rom/rom_check.h"
 
@@ -24,34 +28,30 @@
 #define EVERMORE_VERSION "dev"
 #endif
 
+using Microsoft::WRL::ComPtr;
 using namespace evermore;
 
 namespace {
 
-const wchar_t kUninstallKey[] = L"Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\re-evermore";
 const wchar_t kExeName[] = L"re-evermore.exe";
 const wchar_t kSetupName[] = L"re-evermore-setup.exe";
 const wchar_t kLinkName[] = L"re-evermore.lnk";  // zeigt auf den Launcher
 const wchar_t kLauncherName[] = L"re-evermore-launcher.exe";
 
-std::wstring widen(const std::string& s) {
-    if (s.empty()) return {};
-    const int n = MultiByteToWideChar(CP_UTF8, 0, s.c_str(), static_cast<int>(s.size()), nullptr, 0);
-    std::wstring w(static_cast<size_t>(n), L'\0');
-    MultiByteToWideChar(CP_UTF8, 0, s.c_str(), static_cast<int>(s.size()), w.data(), n);
-    return w;
-}
+struct FileCloser {
+    void operator()(FILE* f) const { std::fclose(f); }
+};
 
 void note(const std::wstring& line) {
     wchar_t tmp[MAX_PATH];
     if (!GetTempPathW(MAX_PATH, tmp)) return;
-    FILE* f = nullptr;
-    if (_wfopen_s(&f, (std::wstring(tmp) + L"re-evermore-setup.log").c_str(), L"a, ccs=UTF-8") || !f) return;
+    FILE* raw = nullptr;
+    if (_wfopen_s(&raw, (std::wstring(tmp) + L"re-evermore-setup.log").c_str(), L"a, ccs=UTF-8") || !raw) return;
+    const std::unique_ptr<FILE, FileCloser> f(raw);
     SYSTEMTIME t;
     GetLocalTime(&t);
-    fwprintf(f, L"%04u-%02u-%02u %02u:%02u:%02u %ls\n", t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute, t.wSecond,
+    fwprintf(f.get(), L"%04u-%02u-%02u %02u:%02u:%02u %ls\n", t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute, t.wSecond,
              line.c_str());
-    fclose(f);
 }
 
 std::wstring folder(const KNOWNFOLDERID& id) {
@@ -72,30 +72,8 @@ std::wstring desktop_link() {
     return folder(FOLDERID_Desktop) + L"\\" + kLinkName;
 }
 
-std::wstring self_path() {
-    wchar_t buf[MAX_PATH] = {};
-    GetModuleFileNameW(nullptr, buf, MAX_PATH);
-    return buf;
-}
-
 bool exists(const std::wstring& p) {
     return GetFileAttributesW(p.c_str()) != INVALID_FILE_ATTRIBUTES;
-}
-
-std::wstring trimmed(std::wstring s) {
-    while (!s.empty() && (s.back() == L' ' || s.back() == L'"')) s.pop_back();
-    while (!s.empty() && (s.front() == L' ' || s.front() == L'"')) s.erase(0, 1);
-    return s;
-}
-
-std::wstring reg_get(const wchar_t* name) {
-    HKEY key;
-    if (RegOpenKeyExW(HKEY_CURRENT_USER, kUninstallKey, 0, KEY_READ, &key) != ERROR_SUCCESS) return L"";
-    wchar_t buf[MAX_PATH] = {};
-    DWORD size = sizeof(buf) - sizeof(wchar_t), type = 0;
-    const LONG r = RegQueryValueExW(key, name, nullptr, &type, reinterpret_cast<BYTE*>(buf), &size);
-    RegCloseKey(key);
-    return r == ERROR_SUCCESS && type == REG_SZ ? buf : L"";
 }
 
 bool reg_set(HKEY key, const wchar_t* name, const std::wstring& value) {
@@ -114,31 +92,24 @@ bool write_payload(int id, const std::wstring& path) {
     const void* data = h ? LockResource(h) : nullptr;
     const DWORD size = res ? SizeofResource(nullptr, res) : 0;
     if (!data || !size) return false;
-    HANDLE f = CreateFileW(path.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
-    if (f == INVALID_HANDLE_VALUE) return false;
+    const UniqueHandle f(
+        CreateFileW(path.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr));
+    if (!f) return false;
     DWORD written = 0;
-    const bool ok = WriteFile(f, data, size, &written, nullptr) && written == size;
-    CloseHandle(f);
-    return ok;
+    return WriteFile(f.get(), data, size, &written, nullptr) && written == size;
 }
 
 bool make_link(const std::wstring& lnk, const std::wstring& target, const std::wstring& args,
                const std::wstring& workdir) {
-    IShellLinkW* sl = nullptr;
-    if (FAILED(CoCreateInstance(CLSID_ShellLink, nullptr, CLSCTX_INPROC_SERVER, IID_IShellLinkW,
-                                reinterpret_cast<void**>(&sl))))
-        return false;
+    ComPtr<IShellLinkW> sl;
+    if (FAILED(CoCreateInstance(CLSID_ShellLink, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&sl)))) return false;
     sl->SetPath(target.c_str());
     sl->SetArguments(args.c_str());
     sl->SetWorkingDirectory(workdir.c_str());
     sl->SetIconLocation(target.c_str(), 0);  // eigenes Icon der Engine (HANDBUCH.md Abschnitt 14)
     sl->SetDescription(L"Secret of Evermore with the re-evermore engine");
-    IPersistFile* pf = nullptr;
-    const bool ok = SUCCEEDED(sl->QueryInterface(IID_IPersistFile, reinterpret_cast<void**>(&pf))) &&
-                    SUCCEEDED(pf->Save(lnk.c_str(), TRUE));
-    if (pf) pf->Release();
-    sl->Release();
-    return ok;
+    ComPtr<IPersistFile> pf;
+    return SUCCEEDED(sl.As(&pf)) && SUCCEEDED(pf->Save(lnk.c_str(), TRUE));
 }
 
 // Installiert re-evermore, merkt sich die ROM (darf leer sein, dann fragt später die Engine). Fehlertext in err.
@@ -161,7 +132,7 @@ bool install(const std::wstring& rom, bool desktop, std::wstring& err) {
     }
     // Kopie des Setups zum Deinstallieren (Apps-Eintrag). Läuft das Setup schon von dort, bleibt es.
     const std::wstring setup = dir + L"\\" + kSetupName;
-    if (lstrcmpiW(self_path().c_str(), setup.c_str()) != 0 && !CopyFileW(self_path().c_str(), setup.c_str(), FALSE)) {
+    if (lstrcmpiW(exe_path().c_str(), setup.c_str()) != 0 && !CopyFileW(exe_path().c_str(), setup.c_str(), FALSE)) {
         err = L"Could not write " + setup + L".";
         return false;
     }
@@ -177,19 +148,20 @@ bool install(const std::wstring& rom, bool desktop, std::wstring& err) {
         return false;
     }
     // Apps-Eintrag: ohne ihn findet der Launcher die ROM nicht und Windows kann nicht deinstallieren.
-    HKEY key;
-    if (RegCreateKeyExW(HKEY_CURRENT_USER, kUninstallKey, 0, nullptr, 0, KEY_WRITE, nullptr, &key, nullptr) !=
+    HKEY raw_key = nullptr;
+    if (RegCreateKeyExW(HKEY_CURRENT_USER, kUninstallKey, 0, nullptr, 0, KEY_WRITE, nullptr, &raw_key, nullptr) !=
         ERROR_SUCCESS) {
         err = L"Could not create the Apps entry in the registry.";
         return false;
     }
+    const UniqueRegKey owned(raw_key);
+    HKEY key = owned.get();
     const bool registered =
         reg_set(key, L"DisplayName", L"re-evermore") && reg_set(key, L"DisplayVersion", widen(EVERMORE_VERSION)) &&
         reg_set(key, L"Publisher", L"re-evermore") && reg_set(key, L"DisplayIcon", exe) &&
         reg_set(key, L"InstallLocation", dir) && reg_set(key, L"UninstallString", L"\"" + setup + L"\" /uninstall") &&
         reg_set(key, L"QuietUninstallString", L"\"" + setup + L"\" /S /uninstall") && reg_set(key, L"RomPath", rom) &&
         reg_set(key, L"NoModify", 1) && reg_set(key, L"NoRepair", 1);
-    RegCloseKey(key);
     if (!registered) {
         err = L"Could not write the Apps entry in the registry.";
         return false;
@@ -217,7 +189,7 @@ bool uninstall(std::wstring& err) {
     DeleteFileW(desktop_link().c_str());
     RegDeleteKeyW(HKEY_CURRENT_USER, kUninstallKey);
     const std::wstring setup = dir + L"\\" + kSetupName;
-    if (lstrcmpiW(self_path().c_str(), setup.c_str()) == 0) {
+    if (lstrcmpiW(exe_path().c_str(), setup.c_str()) == 0) {
         // Ein laufendes Programm kann sich nicht selbst löschen: cmd wartet kurz, löscht die Kopie und den Ordner
         // (rd ohne /s scheitert, wenn noch Spielstände drin sind, und lässt ihn dann stehen).
         std::wstring cmd = L"cmd.exe /c ping -n 3 127.0.0.1 >nul & del /f /q \"" + setup + L"\" & rd \"" + dir + L"\"";
@@ -228,8 +200,7 @@ bool uninstall(std::wstring& err) {
         line.push_back(0);
         if (CreateProcessW(nullptr, line.data(), nullptr, nullptr, FALSE, CREATE_NO_WINDOW, nullptr, nullptr, &si,
                            &pi)) {
-            CloseHandle(pi.hThread);
-            CloseHandle(pi.hProcess);
+            const UniqueHandle thread(pi.hThread), process(pi.hProcess);
         }
     } else {
         DeleteFileW(setup.c_str());
@@ -255,31 +226,12 @@ std::wstring status_text(const RomCheck& c, const std::wstring& rom) {
     return L"";
 }
 
-std::wstring dialog_text(HWND dlg, int id) {
-    wchar_t buf[MAX_PATH] = {};
-    GetDlgItemTextW(dlg, id, buf, MAX_PATH);
-    return trimmed(buf);
-}
-
 void refresh(HWND dlg) {
     const std::wstring rom = dialog_text(dlg, IDC_ROM);
     const RomCheck c = rom.empty() ? RomCheck{} : check_rom_file(rom);
     SetDlgItemTextW(dlg, IDC_STATUS, status_text(c, rom).c_str());
     EnableWindow(GetDlgItem(dlg, IDOK), c.status == RomStatus::Supported);
     EnableWindow(GetDlgItem(dlg, IDC_UNINSTALL), exists(install_dir() + L"\\" + kExeName));
-}
-
-void browse(HWND dlg) {
-    wchar_t path[MAX_PATH] = {};
-    OPENFILENAMEW ofn = {};
-    ofn.lStructSize = sizeof(ofn);
-    ofn.hwndOwner = dlg;
-    ofn.lpstrFilter = L"SNES ROM (*.sfc;*.smc)\0*.sfc;*.smc\0All files\0*.*\0";
-    ofn.lpstrFile = path;
-    ofn.nMaxFile = MAX_PATH;
-    ofn.lpstrTitle = L"Choose your Secret of Evermore ROM";
-    ofn.Flags = OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST | OFN_HIDEREADONLY;
-    if (GetOpenFileNameW(&ofn)) SetDlgItemTextW(dlg, IDC_ROM, path);
 }
 
 void on_install(HWND dlg) {
@@ -325,7 +277,7 @@ INT_PTR CALLBACK dialog_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM) {
             SetWindowTextW(dlg, (L"re-evermore " + widen(EVERMORE_VERSION) + L" Setup").c_str());
             SendMessageW(dlg, WM_SETICON, ICON_BIG,
                          reinterpret_cast<LPARAM>(LoadIconW(GetModuleHandleW(nullptr), MAKEINTRESOURCEW(1))));
-            SetDlgItemTextW(dlg, IDC_ROM, reg_get(L"RomPath").c_str());
+            SetDlgItemTextW(dlg, IDC_ROM, read_user_registry(kUninstallKey, L"RomPath").c_str());
             SetDlgItemTextW(dlg, IDC_TARGET,
                             (L"re-evermore will be installed for you only, to " + install_dir()).c_str());
             CheckDlgButton(dlg, IDC_DESKTOP, BST_CHECKED);
@@ -337,7 +289,7 @@ INT_PTR CALLBACK dialog_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM) {
                     if (HIWORD(wp) == EN_CHANGE) refresh(dlg);
                     return TRUE;
                 case IDC_BROWSE:
-                    browse(dlg);
+                    browse_rom(dlg, IDC_ROM);
                     return TRUE;
                 case IDOK:
                     on_install(dlg);
@@ -369,17 +321,16 @@ int run_quiet(const std::wstring& rom, bool desktop, bool force, bool remove) {
 
 int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, LPWSTR, int) {
     if (FAILED(CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED))) return 1;
-    int argc = 0;
-    wchar_t** argv = CommandLineToArgvW(GetCommandLineW(), &argc);
-    if (!argv) {
+    const auto args = command_line_args();
+    if (!args) {
         note(L"Kommandozeile nicht lesbar");
         CoUninitialize();
         return 1;
     }
     std::wstring rom;
     bool quiet = false, desktop = false, force = false, remove = false;
-    for (int i = 1; i < argc; ++i) {
-        const std::wstring a = argv[i];
+    for (std::size_t i = 0; i < args->size(); ++i) {
+        const std::wstring& a = (*args)[i];
         if (lstrcmpiW(a.c_str(), L"/S") == 0)
             quiet = true;
         else if (lstrcmpiW(a.c_str(), L"/uninstall") == 0)
@@ -388,10 +339,9 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, LPWSTR, int) {
             desktop = true;
         else if (lstrcmpiW(a.c_str(), L"/force") == 0)
             force = true;
-        else if (lstrcmpiW(a.c_str(), L"/rom") == 0 && i + 1 < argc)
-            rom = trimmed(argv[++i]);
+        else if (lstrcmpiW(a.c_str(), L"/rom") == 0 && i + 1 < args->size())
+            rom = trimmed((*args)[++i]);
     }
-    LocalFree(argv);
     note(L"re-evermore-setup " + widen(EVERMORE_VERSION) + L" gestartet");
     int rc = 0;
     if (quiet) {
