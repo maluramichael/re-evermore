@@ -11,7 +11,7 @@
 #include <vector>
 
 #include "core/bytes.h"
-#include "platform/win32_util.h"
+#include "core/utf8.h"
 
 namespace evermore {
 namespace {

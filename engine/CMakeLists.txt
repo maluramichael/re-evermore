@@ -8,6 +8,7 @@ add_library(evermore_engine STATIC
   audio/audio_out.cpp audio/audio_out.h
   core/background.h core/bytes.h core/color.h core/win_handle.h
   core/log.cpp core/log.h
+  core/utf8.cpp core/utf8.h
   core/sha1.cpp core/sha1.h
   codec/codecs.cpp codec/codecs.h
   scene/boot.cpp scene/boot.h

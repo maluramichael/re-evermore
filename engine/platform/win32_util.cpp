@@ -24,24 +24,6 @@ std::wstring exe_dir() {
     return cut == std::wstring::npos ? L"." : p.substr(0, cut);
 }
 
-std::wstring widen(std::string_view utf8) {
-    if (utf8.empty()) return {};
-    const int len = static_cast<int>(utf8.size());
-    const int n = MultiByteToWideChar(CP_UTF8, 0, utf8.data(), len, nullptr, 0);
-    std::wstring w(static_cast<std::size_t>(n), L'\0');
-    MultiByteToWideChar(CP_UTF8, 0, utf8.data(), len, w.data(), n);
-    return w;
-}
-
-std::string narrow(std::wstring_view utf16) {
-    if (utf16.empty()) return {};
-    const int len = static_cast<int>(utf16.size());
-    const int n = WideCharToMultiByte(CP_UTF8, 0, utf16.data(), len, nullptr, 0, nullptr, nullptr);
-    std::string s(static_cast<std::size_t>(n), '\0');
-    WideCharToMultiByte(CP_UTF8, 0, utf16.data(), len, s.data(), n, nullptr, nullptr);
-    return s;
-}
-
 std::wstring trimmed(std::wstring s) {
     while (!s.empty() && (s.back() == L' ' || s.back() == L'"')) s.pop_back();
     while (!s.empty() && (s.front() == L' ' || s.front() == L'"')) s.erase(0, 1);

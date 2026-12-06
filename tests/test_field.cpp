@@ -280,7 +280,7 @@ public:
     CaptureReplay(Bytes rom, std::filesystem::path dir) : rom_(rom), dir_(std::move(dir)) {}
 
     void apply(const CaptureEvent& e);
-    void compare_frame(int f, const std::uint8_t* r);
+    void compare_frame(int f, Bytes r);
     void finish();
     int total_frames() const { return total_frames_; }
     int bank_checked() const { return bank_checked_; }
@@ -289,9 +289,9 @@ public:
 private:
     void load(int map);
     void check_bank_on_fill(int frame);
-    bool compare_chars(const std::uint8_t* r) const;
-    bool compare_maps(int f, const std::uint8_t* r) const;
-    bool compare_cgram(int f, const std::uint8_t* r) const;
+    bool compare_chars(Bytes r) const;
+    bool compare_maps(int f, Bytes r) const;
+    bool compare_cgram(int f, Bytes r) const;
 
     Bytes rom_;
     std::filesystem::path dir_;
@@ -393,25 +393,25 @@ void CaptureReplay::apply(const CaptureEvent& e) {
     }
 }
 
-bool CaptureReplay::compare_chars(const std::uint8_t* r) const {
+bool CaptureReplay::compare_chars(Bytes r) const {
     bool chars = true;
     for (int slot = 0; slot < static_cast<int>(room_->graphics.size()) && slot < 256 && chars; ++slot)
         for (int q : {0, 1, 16, 17}) {
             const std::size_t o = static_cast<std::size_t>(slot_chr(slot) + q) * 32;
-            chars = chars && std::memcmp(out_->vram.data() + 0x4000 + o, r + kChars + o, 32) == 0;
+            chars = chars && std::memcmp(out_->vram.data() + 0x4000 + o, r.data() + kChars + o, 32) == 0;
         }
     return chars;
 }
 
 // Tilemaps BG1/BG2; beim ersten Unterschied die ersten sechs abweichenden Einträge nennen.
-bool CaptureReplay::compare_maps(int f, const std::uint8_t* r) const {
-    const bool maps = std::memcmp(out_->vram.data(), r + kMaps, 0x1000) == 0;
+bool CaptureReplay::compare_maps(int f, Bytes r) const {
+    const bool maps = std::memcmp(out_->vram.data(), r.data() + kMaps, 0x1000) == 0;
     if (maps || first_bad_maps_ >= 0) return maps;
     std::string where;
     int n = 0;
     for (int i = 0; i < 0x800; ++i) {
         const std::uint16_t a = word(out_->vram, 2 * static_cast<std::size_t>(i)),
-                            b = static_cast<std::uint16_t>(r[kMaps + 2 * i] | r[kMaps + 2 * i + 1] << 8);
+                            b = read_u16(r, kMaps + 2 * static_cast<std::size_t>(i));
         if (a != b && n++ < 6) {
             char t[48];
             std::snprintf(t, sizeof(t), " BG%d[%d,%d] %04X/%04X", i / 0x400 + 1, (i & 0x3FF) % 32, (i & 0x3FF) / 32, a,
@@ -424,8 +424,8 @@ bool CaptureReplay::compare_maps(int f, const std::uint8_t* r) const {
 }
 
 // CGRAM-Zeilen 1 bis 7; beim ersten Unterschied die ersten sechs abweichenden Farben nennen.
-bool CaptureReplay::compare_cgram(int f, const std::uint8_t* r) const {
-    auto want = [&](std::size_t i) { return static_cast<std::uint16_t>(r[kCg + 2 * i] | r[kCg + 2 * i + 1] << 8); };
+bool CaptureReplay::compare_cgram(int f, Bytes r) const {
+    auto want = [&](std::size_t i) { return read_u16(r, kCg + 2 * i); };
     bool cg = true;
     for (std::size_t i = 16; i < 128; ++i) cg = cg && out_->cgram[i] == want(i);
     if (cg || first_bad_cg_ >= 0) return cg;
@@ -442,8 +442,8 @@ bool CaptureReplay::compare_cgram(int f, const std::uint8_t* r) const {
     return cg;
 }
 
-void CaptureReplay::compare_frame(int f, const std::uint8_t* r) {
-    const int rec_map = r[4] | r[5] << 8;
+void CaptureReplay::compare_frame(int f, Bytes r) {
+    const int rec_map = read_u16(r, 4);
     if (!field_ || !field_map(map_) || rec_map != map_ || !filled_) return;  // vor dem ersten Füllen lädt der Lader
     ++frames_;
     ++total_frames_;
@@ -521,7 +521,7 @@ EVERMORE_TEST_DATA(field_sequence_matches_capture) {
     std::size_t ei = 0;
     for (const auto& [f, off] : record) {
         for (; ei < events.size() && events[ei].frame <= f; ++ei) replay.apply(events[ei]);
-        replay.compare_frame(f, bin.data() + off);
+        replay.compare_frame(f, Bytes(bin).subspan(off, kRec));
     }
     replay.finish();
     if (replay.total_frames() == 0) return skip("kein Bild der Aufnahme auf einer Feldkarte verglichen");

@@ -10,6 +10,8 @@
 #include <type_traits>
 #include <vector>
 
+#include "core/utf8.h"  // widen, narrow
+
 namespace evermore {
 
 // Apps-Eintrag (Programme und Features) unter HKEY_CURRENT_USER; das Setup schreibt ihn, der Launcher liest daraus
@@ -19,10 +21,6 @@ inline constexpr wchar_t kUninstallKey[] = L"Software\\Microsoft\\Windows\\Curre
 // Voller Pfad der laufenden Exe und ihr Ordner (ohne abschließenden Backslash; "." wenn er nicht zu ermitteln ist).
 std::wstring exe_path();
 std::wstring exe_dir();
-
-// UTF-8 <-> UTF-16 (Windows-Pfade und -Texte sind UTF-16, Protokoll und ROM-Texte UTF-8).
-std::wstring widen(std::string_view utf8);
-std::string narrow(std::wstring_view utf16);
 
 // Ohne Leerzeichen und Anführungszeichen an beiden Enden (Pfade aus Eingabefeldern und Kommandozeilen).
 std::wstring trimmed(std::wstring s);
