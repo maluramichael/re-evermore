@@ -8,9 +8,13 @@
 namespace evermore {
 namespace {
 
+// Das Spiel adressiert den Spiegel $7F:C800 fortlaufend (row * 64 + col * 2, $8CB0AC, $8CB1E1, $8CBA0E): was rechts
+// über Spalte 31 hinausgeht, landet am Anfang der nächsten Zeile. Außerhalb der 32x32-Tilemap schreibt nichts (im
+// Original läge es hinter dem Spiegel; kein Fenster der geprüften Szenen reicht so weit).
 void put_map(std::span<std::uint8_t> vram, int map_word, int row, int col, std::uint16_t v) {
-    if (row < 0 || row >= 32 || col < 0 || col >= 32) return;
-    const std::size_t at = static_cast<std::size_t>(map_word) * 2 + static_cast<std::size_t>(row * 32 + col) * 2;
+    const int entry = row * 32 + col;
+    if (entry < 0 || entry >= 32 * 32) return;
+    const std::size_t at = static_cast<std::size_t>(map_word) * 2 + static_cast<std::size_t>(entry) * 2;
     if (at + 1 < vram.size()) write_u16(vram, at, v);
 }
 
@@ -86,6 +90,12 @@ void text_window_tilemap(const TextWindow& w, const WindowPlacement& p, std::spa
     for (int c = 0; c < w.width; ++c)
         for (int r = 0; r < w.height; ++r)
             put_map(vram, map_word, p.map_row + r, p.map_col + c, static_cast<std::uint16_t>(first + c * w.height + r));
+}
+
+void text_window_close_map(const TextWindow& w, const WindowPlacement& p, std::span<std::uint8_t> vram, int map_word) {
+    constexpr std::uint16_t kClosedEntry = 0x03FF;  // Leerkachel $3FF ohne Priorität ($8CB1BF)
+    for (int r = -1; r <= w.height; ++r)
+        for (int c = -1; c <= w.width; ++c) put_map(vram, map_word, p.map_row + r, p.map_col + c, kClosedEntry);
 }
 
 void text_border(std::span<std::uint8_t> vram, int col, int row, int cols, int rows, int map_word, bool selected) {

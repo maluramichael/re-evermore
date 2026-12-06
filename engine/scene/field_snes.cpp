@@ -29,8 +29,10 @@ constexpr std::uint16_t kHudDigitZero = 0x2BEC, kHudSlash = 0x2BF8, kHudBarRow =
 
 // WRAM-Adressen der SNES-Ausgabe (Versatz im 128-KB-Abzug).
 constexpr std::size_t kWramBank7F = 0x10000;
-constexpr std::size_t kLzssRing = 0xA000;     // $7F:A000
-constexpr std::size_t kGraphicList = 0xC300;  // $7F:C300
+constexpr std::size_t kLzssRing = 0xA000;      // $7F:A000
+constexpr std::size_t kGraphicList = 0xC300;   // $7F:C300
+constexpr std::size_t kWindowMirror = 0xC800;  // $7F:C800, Spiegel der BG3-Tilemap
+constexpr std::size_t kWindowMirrorBytes = 0x800;
 constexpr std::size_t kWramStreamCol[2] = {0x0F92, 0x0F9A}, kWramStreamRow[2] = {0x0F8E, 0x0F96};
 constexpr std::size_t kWramRowBuffer[2] = {0x097A, 0x09BA}, kWramColBuffer[2] = {0x08FA, 0x093A};
 constexpr std::size_t kWramDmaRead = 0x013B, kWramDmaWrite = 0x013D, kWramDmaEntries = 0x013F;
@@ -138,6 +140,10 @@ FieldSnes::FieldSnes(const Field& field, FieldCarry carry, std::span<const std::
     cgram = field.colors;
     synced_colors_ = field.colors;
     shown_frame_.assign(field.anim.size(), 0);  // room.chars enthält Bild 0 jedes Kanals
+}
+
+void FieldSnes::set_window_mirror(std::span<const std::uint8_t> rows) {
+    std::copy_n(rows.begin(), std::min(rows.size(), kWindowMirrorBytes), bank7f_.begin() + kWindowMirror);
 }
 
 void FieldSnes::sync_grid(const Field& field) {

@@ -530,3 +530,25 @@ EVERMORE_TEST_DATA(field_sequence_matches_capture) {
                                                          std::to_string(replay.bank_ok()) + " von " +
                                                          std::to_string(replay.bank_checked()) + " Abzügen");
 }
+
+// Unter dem Kartenrand lesen Füllen und Streaming Bank $7F weiter. Auf Karte 70 zeigt die Zelle (36, 51) auf
+// $7F:CC60, mitten in den Spiegel der BG3-Tilemap, den die Textanzeige führt (Prüfpunkt 68 des Vorspanns).
+EVERMORE_TEST_DATA(field_streams_window_mirror) {
+    const std::vector<std::uint8_t> rom = evermore::test::load_europe_rom(rom_dir);
+    if (rom.empty()) return check(false, "Europa-ROM geladen");
+    const Room room = read_room(rom, 70);
+    Field field(room);
+    FieldSnes out(field);
+    std::vector<std::uint8_t> mirror(0x600, 0);
+    write_u16(mirror, 0x460, 0x1234);  // $7F:CC60 BG1
+    write_u16(mirror, 0x462, 0x5678);  // $7F:CC62 BG2
+    out.set_window_mirror(mirror);
+    field.set_camera(0x170, 0x240);  // Zeilen 36 bis 50
+    out.fill(field);
+    field.set_camera(0x170, 0x250);  // neue Zeile 51
+    out.stream(field);
+    out.nmi();
+    const std::size_t at = (19 * 32 + 4) * 2;  // Ringlage von Zeile 51, Spalte 36
+    check(peek_u16(out.vram, at) == 0x1234 && peek_u16(out.vram, 0x800 + at) == 0x5678,
+          "Streaming liest den Fensterspiegel");
+}

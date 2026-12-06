@@ -334,11 +334,13 @@ void IntroScene::finish_pass() {
     // Den Übertrag aus $90A6F4 in den Zufall baut die Engine nicht nach; der Zufall selbst hängt hier ohnehin an der
     // Leerlaufarbeit des Originals ($8F97C8, tests/test_intro.cpp).
     script::shake_camera(vm_);
+    take_shake_source();
     script::move_camera(vm_);
     sync_field_camera();
     const int tile_changes = field_->tick_animation();
     // Farbzyklen $90D582, ausgesetzt, solange Bit 0 von $22EB steht ($90D58C).
     if (!(vm_.mem[kPaletteHold] & 1)) field_->tick_palettes();
+    sync_window_mirror();
     snes_->stream(*field_);
     snes_->stamp(*field_);
     snes_->sync(*field_);
@@ -348,6 +350,14 @@ void IntroScene::finish_pass() {
     view.bg1_y = field_->layer_y[0];
     apply_loader_output();
     sprites_.compose(vm_.mem, view, Field::kAnimChangesPerTick - tile_changes, actors_.bolt_draws());
+}
+
+void IntroScene::take_shake_source() {
+    if (!shake_source || vm_.r16(script::kShakeOn) == 0) return;
+    if (const auto offset = shake_source(vm_.r32(script::kTick))) {
+        vm_.w16(script::kShakeX, (*offset)[0]);
+        vm_.w16(script::kShakeY, (*offset)[1]);
+    }
 }
 
 void IntroScene::sync_field_camera() {
@@ -459,6 +469,7 @@ void IntroScene::screen_off(std::function<void()> then) {
 void IntroScene::camera_placed() {
     // $9094B0 mit $90937E/$9093AF: Tilemaps ganz neu nach der Lage der Ebenen.
     sync_field_camera();
+    sync_window_mirror();
     snes_->fill(*field_);
 }
 

@@ -55,6 +55,27 @@ std::vector<TracePass> load_passes(const std::filesystem::path& path) {
     return out;
 }
 
+// Versatz des Bebens des Originals je Takt (IntroScene::shake_source): der Durchlauf danach zeigt Kamera (bf, c1) und
+// Ausschnitt (cx, cy). Nur Durchläufe, nach denen es noch bebt.
+std::function<std::optional<std::array<std::uint16_t, 2>>(std::uint32_t)> trace_shake(
+    const std::vector<TracePass>& trace) {
+    std::map<std::uint32_t, std::array<std::uint16_t, 2>> offsets;
+    for (const TracePass& p : trace) {
+        const auto value = [&p](const char* k) {
+            const auto it = p.v.find(k);
+            return it == p.v.end() ? 0u : static_cast<unsigned>(std::stoul(it->second, nullptr, 16));
+        };
+        if (value("sh") != 0)
+            offsets[p.tick - 1] = {static_cast<std::uint16_t>(value("cx") - value("bf")),
+                                   static_cast<std::uint16_t>(value("cy") - value("c1"))};
+    }
+    return [offsets](std::uint32_t tick) -> std::optional<std::array<std::uint16_t, 2>> {
+        const auto it = offsets.find(tick);
+        if (it == offsets.end()) return std::nullopt;
+        return it->second;
+    };
+}
+
 std::string hex_bytes(const script::Vm& vm, std::uint32_t first, std::uint32_t last) {
     std::string out;
     for (std::uint32_t a = first; a <= last; ++a) out += std::format("{:02X}", vm.mem[a]);
@@ -303,9 +324,6 @@ struct BgOpen {
 };
 constexpr BgOpen kBgOpen[] = {
     {58, 58, "BG-Zeichen ab $A4CA"},
-    {59, 65, "Tilemaps BG1/BG2 in Zeile 3 auf Karte 70 ab $00C0"},
-    {66, 68, "Tilemaps BG1/BG2 in Zeile 3 auf Karte 70; BG3-Fensterrand in Spalte 0 ($1140, ab 68 $10C1)"},
-    {69, 72, "BG3-Fensterrand in Spalte 0 ($10C1/$1301)"},
 };
 
 const BgOpen* bg_open(int number) {
@@ -493,6 +511,7 @@ EVERMORE_TEST_DATA(intro_bg_matches_oracle) {
     if (!load_trace(rom_dir, trace, clock)) return;
     const std::map<int, Room> rooms = read_intro_rooms(rom);
     IntroScene scene(rom, lookup(rooms), wram, before);
+    scene.shake_source = trace_shake(trace);  // Tilemaps der Zeile 3 auf Karte 70 hängen am Beben ab Bild 15425
     TickRunner runner(scene);
     int equal = 0, checked = 0;
     for (const char* name : kCheckpoints) {

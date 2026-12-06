@@ -65,6 +65,10 @@ public:
     // gestellt hat; dann die Feldlogik (Field::tick_*), stream(), stamp() und sync(). Am Ende eines Bilds zeigt die
     // PPU also noch den Stand vor den Takten dieses Bilds.
     void nmi();
+    // Spiegel der BG3-Tilemap ($7F:C800, höchstens 2 KB), den die Textanzeige führt. Er liegt in Bank $7F, und Füllen
+    // und Streaming lesen ihn mit, wo eine Zelle unter dem Kartenrand dorthin zeigt (Karte 70: Zelle (36, 51) auf
+    // $7F:CC60). Vor fill() und stream() aufrufen.
+    void set_window_mirror(std::span<const std::uint8_t> rows);
     // Tilemaps ganz neu ($90937E/$9093AF) bzw. eine Zeile und eine Spalte nachladen ($9098FF), nach der Lage der
     // Ebenen im Feld.
     void fill(const Field& field);

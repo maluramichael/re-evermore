@@ -261,6 +261,28 @@ EVERMORE_TEST(text_window_synthetic) {
     check(vram[0x1000 + (0 * 32 + 2) * 2] == 0xF0 && vram[0x1000 + (2 * 32 + 5) * 2] == 0xF7, "Rahmen um das Fenster");
 }
 
+// Fenster 23x7 an Zeile 4, Spalte 10 ("Carltron" im Vorspann, Prüfpunkte 66 bis 72): die letzte Spalte liegt hinter
+// Tilemap-Spalte 31 und landet wie im Original ($8CB097, $8CB1AC) am Anfang der nächsten Zeile.
+EVERMORE_TEST(text_window_past_right_edge) {
+    TextWindow w;
+    w.width = 23;
+    w.height = 7;
+    const WindowPlacement p{4, 10, 0x0C00, 0};
+    std::vector<std::uint8_t> vram(0x10000, 0x55);
+    const auto entry = [&vram](int row, int col) {
+        const std::size_t at = 0x1000 + static_cast<std::size_t>(row * 32 + col) * 2;
+        return static_cast<std::uint16_t>(vram[at] | vram[at + 1] << 8);
+    };
+    text_window_tilemap(w, p, vram);
+    const int first = 0x2180;
+    check(entry(5, 0) == first + 22 * 7 && entry(11, 0) == first + 22 * 7 + 6 && entry(4, 0) == 0x5555,
+          "Spalte 22 steht in Spalte 0 eine Zeile tiefer");
+    text_window_close_map(w, p, vram);
+    check(entry(3, 0) == 0x5555 && entry(4, 0) == 0x03FF && entry(12, 1) == 0x03FF && entry(13, 0) == 0x5555 &&
+              entry(3, 9) == 0x03FF,
+          "Schließen samt Rand läuft ebenso in die nächste Zeile (Zeile 3, Spalte 0 bleibt)");
+}
+
 EVERMORE_TEST_DATA(text_windows_match_oracle) {
     const auto rom = load_europe(rom_dir);
     if (rom.empty()) return check(false, "Europa-ROM geladen");

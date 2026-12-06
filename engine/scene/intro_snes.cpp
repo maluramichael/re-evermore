@@ -14,6 +14,8 @@ constexpr std::size_t kBg3MapByte = 0x1000;     // VRAM-Byte der BG3-Tilemap
 constexpr std::size_t kBg3MirrorBytes = 0x700;  // $8CB397 lädt die Zeilen 0-27 hoch, 28-31 bleiben
 constexpr std::size_t kBg3MapBytes = 0x800;     // ganze 32x32-Tilemap, dahinter liegen die Fensterkacheln
 constexpr std::size_t kHudCharsByte = 0x3E90;
+// Zeilen 0-23: dort steht in bg3_ dasselbe wie im Spiegel $7F:C800; darunter liegen die HUD-Kästen nur im VRAM.
+constexpr std::size_t kBg3PlainBytes = 24 * 64;
 constexpr std::size_t kHudColor = 8;
 }  // namespace
 
@@ -95,6 +97,10 @@ void IntroScene::compose(PpuState& s) {
     text_out_.write(s, text_.window, placement());
 }
 
+void IntroScene::sync_window_mirror() {
+    snes_->set_window_mirror(std::span<const std::uint8_t>(bg3_).subspan(kBg3MapByte, kBg3PlainBytes));
+}
+
 void IntroScene::put_hud_box(const Field::Hud& box) {
     // $8F87D4 schreibt die Kästen nur ins VRAM (nicht in den Spiegel); text_out_.vram steht hier für das VRAM.
     const auto entries = hud_box(hud_, box.hp, box.max_hp);
@@ -112,11 +118,8 @@ void IntroScene::fill_bg3_map(int row0, int rows, int col0, int cols, std::uint1
 }
 
 void IntroScene::clear_window_map() {
-    // $8CB1AC (Fenster der Skripte, +$2A Bit 0: ohne Schließ-Animation) setzt das Fenster samt einer Kachel Rand auf
-    // $03FF (Leerkachel ohne Priorität, Abzug Prüfpunkt 32).
-    constexpr std::uint16_t kClosedEntry = 0x03FF;
-    const WindowPlacement p = placement();
-    fill_bg3_map(p.map_row - 1, text_.height + 2, p.map_col - 1, text_.width + 2, kClosedEntry);
+    // $8CB1AC (Fenster der Skripte, +$2A Bit 0: ohne Schließ-Animation), Abzug Prüfpunkt 32.
+    text_window_close_map(text_, placement(), bg3_);
 }
 
 void restore_bg3_hidden_rows(std::span<const std::uint8_t> vram_before, std::span<std::uint8_t> bg3) {

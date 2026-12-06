@@ -104,6 +104,10 @@ public:
 
     // Wird zu Beginn jedes Durchlaufs gerufen (nach $0B19++, vor dem Läufer), wie der Mitschnitt ihn aufnimmt.
     std::function<void(const IntroScene&)> on_pass;
+    // Prüfnaht: Versatz des Bebens ($C5, $C7) im Takt tick wie im Original statt aus dem eigenen Zufall. Dessen Stand
+    // hängt dort an der Leerlaufschleife ($8F97C8), und am Versatz hängt, welche Zeilen und Spalten das Streaming
+    // schreibt. Das Spiel setzt sie nie.
+    std::function<std::optional<std::array<std::uint16_t, 2>>(std::uint32_t tick)> shake_source;
 
     // Prüfnaht: Zufall am Eintritt in den Blitzdurchlauf $90DE81. Das Original dreht ihn in der Leerlaufschleife
     // weiter, so oft die Rechenzeit reicht; die Form der Blitze und damit die Belegung der Sprite-Plätze hängen daran.
@@ -141,6 +145,8 @@ private:
     void keep_previous_grid(std::span<const std::uint8_t> bank7f);
     void load_map(int map, FieldCarry carry, std::span<const std::uint8_t> vram_before);
     void sync_field_camera();
+    void sync_window_mirror();
+    void take_shake_source();
     void init_obj_output(const PpuState& before);
     void request_loader_output();
     void apply_loader_output();
