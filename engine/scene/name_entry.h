@@ -1,7 +1,8 @@
 #pragma once
 // Namenseingabe als Szene (Slice 1, Schritt S4, docs/plan.md): "Enter Character Name" mit Zeichenraster, Cursor,
-// Löschen, Ende, wie das Spiel sie nach START im Titel mit leerem Spielstand zeigt (Junge), und wie ein
-// Event-Skript sie später für den Hund aufruft (Skriptbefehl bei $8CE5A2, Puffer $7E:2234).
+// Löschen, Ende, wie das Spiel sie nach START im Titel mit leerem Spielstand oder nach "New Game" im Lademenü zeigt
+// (Junge). Den Hund benennt das Spiel nicht hier, sondern später über ein Event-Skript (Skriptbefehl bei $8CE5A2,
+// Puffer $7E:2234, nach dem Vorspann): Who::Dog setzt nur den Vorgabenamen und ist nicht gegen das Orakel geprüft.
 //
 // Herleitung am Spielcode (secret-of-evermore-re docs/text.md, Abschnitt "Name entry"):
 //   $808C02  Titel ohne Spielstand: $808CAD (Schrift 0, Fenstersystem $8CAED7, Menübild $8CBB0A), $8D8000
