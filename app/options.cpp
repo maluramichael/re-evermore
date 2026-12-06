@@ -102,13 +102,13 @@ bool parse_game(const std::wstring& a, const std::wstring& v, Options& o) {
 }
 
 void check_needs_rom(Options& o) {
+    if (o.shot_at >= 0 && o.shot.empty()) o.error = L"-shot-at needs -shot <file.bmp>";
     if (!o.rom.empty()) return;
     if (o.check_only) o.error = L"-check needs -rom <file>";
     if (!o.shot.empty()) o.error = L"-shot needs -rom <file>";
     if (!o.start.empty()) o.error = L"-start needs -rom <file>";
     if (!o.sram.empty()) o.error = L"-sram needs -rom <file>";
     if (!o.keys.empty()) o.error = L"-keys needs -rom <file>";
-    if (o.shot_at >= 0 && o.shot.empty()) o.error = L"-shot-at needs -shot <file.bmp>";
 }
 
 }  // namespace

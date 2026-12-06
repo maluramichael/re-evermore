@@ -1,14 +1,18 @@
 # Galerie (HANDBUCH.md Abschnitt 21): name | Bildunterschrift (englisch) | Argumente der Engine
 # Alles aus evermore.exe: -room zeichnet eine ganze Karte (ohne Figuren), -shot-at nimmt ein Bild des Spielablaufs
 # auf (Einschalten, Titel, Namenseingabe, Vorspann), -gif eine Folge davon. keys-boy.txt tippt "Boy" ein wie der
-# Lauf des Mesen-Orakels (aus dessen trace.csv, Spalte held).
+# Lauf des Mesen-Orakels (aus dessen trace.csv, Spalte held). Bildnummern sind Bilder der Engine bei 60 Hz.
 title | Title screen | -shot-at 1900
-title-bolts | Title sequence with the lightning, frame by frame like the original | -gif 1640 1880 3
+title-bolts | Title sequence with the lightning | -gif 1640 1880 3
 name | Name entry | -keys @docs/images/keys-boy.txt -shot-at 2596
 podunk | Podunk, 1965: the intro runs on the game's own scripts | -keys @docs/images/keys-boy.txt -shot-at 3450
-bijou | Boy and dog in front of the Bijou | -keys @docs/images/keys-boy.txt -shot-at 3950
-villa-gate | The professor's villa | -keys @docs/images/keys-boy.txt -shot-at 5450
-villa-hall | Inside the villa | -keys @docs/images/keys-boy.txt -shot-at 6200
+bijou | Boy and dog in front of the Bijou, 1965 | -keys @docs/images/keys-boy.txt -shot-at 3950
 professor | The experiment, with the game's own text engine | -keys @docs/images/keys-boy.txt -shot-at 6450
+cinema | Thirty years later | -keys @docs/images/keys-boy.txt -shot-at 8100
+garden | Following the dog into the villa garden | -keys @docs/images/keys-boy.txt -shot-at 9300
+mummy | Inside the villa | -keys @docs/images/keys-boy.txt -shot-at 11300
+lab | The lab: the teleporter powers up | -keys @docs/images/keys-boy.txt -gif 13150 13550 4
+omnitopia | Arrival in Omnitopia | -keys @docs/images/keys-boy.txt -shot-at 15300
+first-map | "Now what?": the first playable map, handed over from the intro | -keys @docs/images/keys-boy.txt -shot-at 18500
 glass-hall | Glass hall of the castle, whole map drawn from the ROM data (map 16) | -room 16
 alchemist-hut | Jungle with the alchemist's hut, whole map (map 1) | -room 1

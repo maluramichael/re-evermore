@@ -129,6 +129,7 @@
   "script_unhide_text",
   "setup_rejects_bad_roms",
   "setup_rejects_unsupported_release",
+  "shake_offsets_like_original",
   "sprite_actor_order",
   "sprite_anim_matches_trace",
   "sprite_block_codec",
@@ -162,7 +163,7 @@
    18
   ],
   "e2e_checkpoints_pixel_exact": [
-   33,
+   62,
    123
   ],
   "field_checkpoints_cgram": [
@@ -206,19 +207,19 @@
    4588
   ],
   "intro_checkpoints_bg": [
-   14,
-   14
+   22,
+   52
   ],
   "intro_checkpoints_bg_without_wram": [
-   6,
-   14
+   12,
+   52
   ],
   "intro_passes": [
-   5015,
+   15755,
    15755
   ],
   "intro_passes_figures": [
-   5015,
+   15755,
    15755
   ],
   "intro_start_passes_wram_ranges": [

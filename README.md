@@ -10,17 +10,19 @@ A new engine for Secret of Evermore (Squaresoft, SNES, 1995), written in C++ for
 <!-- gallery:start -->
 | | |
 |---|---|
-| ![Title screen](docs/images/title.jpg)<br>Title screen | ![Title sequence with the lightning, frame by frame like the original](docs/images/title-bolts.gif)<br>Title sequence with the lightning, frame by frame like the original |
+| ![Title screen](docs/images/title.jpg)<br>Title screen | ![Title sequence with the lightning](docs/images/title-bolts.gif)<br>Title sequence with the lightning |
 | ![Name entry](docs/images/name.jpg)<br>Name entry | ![Podunk, 1965: the intro runs on the game's own scripts](docs/images/podunk.jpg)<br>Podunk, 1965: the intro runs on the game's own scripts |
-| ![Boy and dog in front of the Bijou](docs/images/bijou.jpg)<br>Boy and dog in front of the Bijou | ![The professor's villa](docs/images/villa-gate.jpg)<br>The professor's villa |
-| ![Inside the villa](docs/images/villa-hall.jpg)<br>Inside the villa | ![The experiment, with the game's own text engine](docs/images/professor.jpg)<br>The experiment, with the game's own text engine |
+| ![Boy and dog in front of the Bijou, 1965](docs/images/bijou.jpg)<br>Boy and dog in front of the Bijou, 1965 | ![The experiment, with the game's own text engine](docs/images/professor.jpg)<br>The experiment, with the game's own text engine |
+| ![Thirty years later](docs/images/cinema.jpg)<br>Thirty years later | ![Following the dog into the villa garden](docs/images/garden.jpg)<br>Following the dog into the villa garden |
+| ![Inside the villa](docs/images/mummy.jpg)<br>Inside the villa | ![The lab: the teleporter powers up](docs/images/lab.gif)<br>The lab: the teleporter powers up |
+| ![Arrival in Omnitopia](docs/images/omnitopia.jpg)<br>Arrival in Omnitopia | !["Now what?": the first playable map, handed over from the intro](docs/images/first-map.jpg)<br>"Now what?": the first playable map, handed over from the intro |
 | ![Glass hall of the castle, whole map drawn from the ROM data (map 16)](docs/images/glass-hall.jpg)<br>Glass hall of the castle, whole map drawn from the ROM data (map 16) | ![Jungle with the alchemist's hut, whole map (map 1)](docs/images/alchemist-hut.jpg)<br>Jungle with the alchemist's hut, whole map (map 1) |
 <!-- gallery:end -->
 
 ## Status
 
 <!-- status:start -->
-**Features: 19 of 70 (27 %).** Foundation 6/7, Extraction 4/9, Graphics 4/11, Characters 0/7, World 0/6, Scripts 1/5, Combat 0/8, Menus 2/7, Sound 2/4, Game 0/6. As of 2026-12-06 11:59, details in [docs/progress.md](docs/progress.md).
+**Features: 28 of 70 (40 %).** Foundation 6/7, Extraction 6/9, Graphics 5/11, Characters 2/7, World 1/6, Scripts 2/5, Combat 0/8, Menus 3/7, Sound 3/4, Game 0/6. As of 2026-12-06 20:00, details in [docs/progress.md](docs/progress.md).
 
 ![Progress](docs/progress.svg)
 <!-- status:end -->

@@ -15,12 +15,12 @@ Foundation | Launcher: choose the ROM and a map, play | launcher_starts_invisibl
 Foundation | Accept the USA release | -
 Extraction | Decompress LZSS and the 2D word codec of maps | codec_lzss_synthetic,room_16_matches_reference,room_56_grass_counter
 Extraction | Decode map tile graphics | codec_tile_synthetic,room_slot_chr,room_16_matches_reference
-Extraction | Decode sprite blocks | -
+Extraction | Decode sprite blocks | sprite_block_codec,sprite_matches_oracle
 Extraction | Decode all 127 maps from the ROM | room_all_decode
 Extraction | Decode fonts, menu text and map names | -
 Extraction | Decode story dialogue (Europe) | text_expand_synthetic,text_tokens_synthetic,text_all_decode,text_all_match_python
 Extraction | Extract event scripts and animation scripts | -
-Extraction | Extract music sequences and BRR samples | -
+Extraction | Extract music sequences and BRR samples | audio_song_from_rom_matches_original,audio_song_from_rom_matches_zero_ram_original,dsp_brr_direct_gain
 Extraction | Write and read the own data file on first start | -
 Graphics | Direct3D 11 renderer with WARP fallback | display_d3d11_warp_readback,gfx_render_matches_mesen_dumps,gfx_render_matches_oracle
 Graphics | Draw a whole map from the extracted data | room_16_matches_reference,room_56_grass_counter
@@ -30,23 +30,23 @@ Graphics | Scrolling camera, more map on wide screens | -
 Graphics | HUD anchored to the screen edge | -
 Graphics | Integer scale with 10 % rule and 25 % limit | display_scale_table
 Graphics | Blurred or black borders | -
-Graphics | Window, borderless, fullscreen, Alt+Enter | -
+Graphics | Window, borderless, fullscreen, Alt+Enter | window_modes_and_alt_enter,display_choose_screen_mode
 Graphics | Mode 7 (Windwalker flight) | -
 Graphics | Weather and special effects | -
-Characters | Animation VM from the ROM | -
-Characters | Metasprites and sprite priorities | -
+Characters | Animation VM from the ROM | sprite_anim_matches_trace,player_anim_motion
+Characters | Metasprites and sprite priorities | sprite_matches_oracle,sprite_actor_order,sprite_slot_lru
 Characters | The boy | -
 Characters | The dog and its four forms | -
 Characters | NPCs | -
 Characters | Enemies and bosses on screen | -
 Characters | Walking behind scenery | -
 World | Keyboard and gamepad input, remappable | -
-World | Collision with the map | -
+World | Collision with the map | movement_walls_and_slide,movement_cell_rules,player_actor_collision,movement_matches_capture
 World | Movement and running with stamina | -
 World | Dog follows and switches control | -
 World | Triggers and map transitions | -
 World | Mouse capture rules | -
-Scripts | Event script VM | -
+Scripts | Event script VM | script_flow,script_expressions,script_common_ops,script_title_matches_mesen,intro_matches_mesen_trace
 Scripts | Text boxes with the original font | text_fonts,text_window_synthetic,text_windows_match_oracle
 Scripts | Story flags | -
 Scripts | Cutscenes | -
@@ -59,7 +59,7 @@ Combat | Alchemy with ingredients and levels | -
 Combat | Call beads | -
 Combat | Status effects | -
 Combat | Experience and levels for boy and dog | -
-Menus | Title screen and new game | -
+Menus | Title screen and new game | title_boot_matches_mesen,title_start_matches_mesen,name_entry_oracle_boy,load_menu_new_game,game_flow_logo_to_intro,e2e_flow_matches_oracle
 Menus | Ring menu | -
 Menus | Inventory, weapons, armor | -
 Menus | Alchemy selection | -
@@ -67,7 +67,7 @@ Menus | Options and settings file | -
 Menus | Save and load | save_checksum_and_slots,save_from_game_loads,save_ours_loads_in_game,load_menu_new_game,load_menu_load,load_confirm_no,load_confirm_yes,game_flow_load_confirm
 Menus | Import SNES save files | save_from_game_loads
 Sound | S-DSP with BRR samples, envelopes and echo | dsp_brr_direct_gain,audio_oracle_matches_mesen
-Sound | Music sequencer of the sound driver | -
+Sound | Music sequencer of the sound driver | audio_driver_matches_original,audio_song_from_rom_matches_original,audio_title_sound_matches_original
 Sound | Sound effects | -
 Sound | Silent in background mode | audio_output_silent_in_background
 Game | Prehistoria | -
