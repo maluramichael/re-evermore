@@ -10,6 +10,7 @@
 #include "script/ops.h"
 #include "sprite/actor_fields.h"
 #include "sprite/anim.h"
+#include "sprite/obj_palette_snes.h"
 
 namespace evermore {
 
@@ -403,7 +404,7 @@ int ActorEngine::fx_palette(Vm& vm, std::uint16_t ptr) {
 void ActorEngine::load_palette(Vm& vm, int row, std::uint16_t ptr) {
     // $90CF5D: Farben 1-15 in den Palettenpuffer und über die CGRAM-Warteschlange.
     const auto colors = rom_.obj_palette(ptr);
-    ObjColorUpload u{129 + 16 * row, std::vector<std::uint16_t>(colors.begin(), colors.end())};
+    ObjColorUpload u{ObjPaletteSnes::row_first_color(row), std::vector<std::uint16_t>(colors.begin(), colors.end())};
     for (std::size_t i = 0; i < colors.size(); ++i)
         vm.w16(u16(kPalBuffer + 2 * (u.first + static_cast<int>(i))), colors[i]);
     uploads_.push_back(std::move(u));

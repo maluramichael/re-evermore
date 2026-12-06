@@ -31,7 +31,7 @@ LoadConfirmSnes::LoadConfirmSnes(const NameEntryData& base, const LoadConfirmDat
     sprites_.full_init();  // ohne restore_sprites: leere Platzlisten wie nach dem Einschalten
     sprites_.vram = start.vram;
     sprites_.oam = start.oam;
-    std::copy(start.cgram.begin() + 128, start.cgram.end(), palettes_.cgram.begin());
+    std::copy(start.cgram.begin() + ObjPaletteSnes::kFirstColor, start.cgram.end(), palettes_.cgram.begin());
 }
 
 void LoadConfirmSnes::setup(const LoadConfirmState& st) {

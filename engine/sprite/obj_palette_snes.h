@@ -13,11 +13,17 @@
 
 #include "gfx/ppu.h"
 #include "sprite/sprite_rom.h"
+#include "world/room.h"
 
 namespace evermore {
 
 class ObjPaletteSnes {
 public:
+    static constexpr int kFirstColor = 128;  // erste OBJ-Farbe im CGRAM
+    static constexpr int kRowColors = 16;
+    // Erste Farbe, die eine Palette in Zeile row (0 bis 7) füllt: Farbe 1, Farbe 0 bleibt ($90CFFE).
+    static constexpr int row_first_color(int row) { return kFirstColor + kRowColors * row + 1; }
+
     explicit ObjPaletteSnes(std::span<const std::uint8_t> rom) : rom_(rom) {}
 
     // Palette ptr (Bank $90) in OBJ-Zeile row (0 bis 7); forced_blank: $0106 Bit 7 beim Aufruf.
@@ -32,8 +38,8 @@ public:
     // reicht das in die OBJ-Zeilen, im Puffer steht dort noch, was vorher hineingeschrieben wurde. Anzahl der Farben ab
     // 128, die so ins CGRAM kommen (die Figuren laden ihre Paletten erst danach):
     static constexpr std::size_t map_load_colors(std::size_t families) {
-        constexpr std::size_t kBgRows = 7, kRowColors = 16, kObjColors = 128;
-        return families <= kBgRows ? 0 : std::min((families - kBgRows) * kRowColors, kObjColors);
+        if (families <= kRoomBgFamilies) return 0;
+        return std::min<std::size_t>((families - kRoomBgFamilies) * kRowColors, 256 - kFirstColor);
     }
     // buffer: diese Farben aus dem Palettenpuffer ($7E6287 = Farbe 128).
     void map_load(std::span<const std::uint16_t> buffer);

@@ -19,6 +19,8 @@ constexpr int kCathedralRoom = 16;                   // Kathedrale: Vorgabekarte
 constexpr std::size_t kTilePointerTable = 0x2F0000;  // $EF0000 (US $EE0000), 3 Byte je Grafik
 constexpr int kTileCount = 6708;
 constexpr std::size_t kPaletteBase = 0x1DC323;  // $9D:C323 + 32 * Familie (US $9C:C322), Lader $90D070
+// BG-Paletten 1-7 kommen aus den ersten sieben Familien; der Lader lädt auch die weiteren hoch ($90D043).
+constexpr std::size_t kRoomBgFamilies = 7;
 
 struct Stamp {
     std::uint16_t bg1 = 0;        // Kachelwort der vorderen Ebene (Baumkronen, Dachkanten)

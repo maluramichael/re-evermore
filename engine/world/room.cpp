@@ -152,7 +152,7 @@ void load_chars(Bytes rom, Room& r) {
 
 // BG-Paletten 1 bis 7 aus den ersten sieben Familien.
 void load_palettes(Bytes rom, Room& r) {
-    for (std::size_t f = 0; f < r.families.size() && f < 7; ++f)
+    for (std::size_t f = 0; f < r.families.size() && f < kRoomBgFamilies; ++f)
         for (std::size_t k = 0; k < 16; ++k)
             r.cgram[f + 1][k] = read_u16(rom, kPaletteBase + 32u * r.families[f] + 2 * k);
 }

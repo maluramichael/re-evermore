@@ -11,7 +11,6 @@ namespace {
 constexpr std::uint8_t kBg3Map = 0x08;     // BG3SC: Tilemap Wort $0800, 32x32 (Prüfpunkt 21)
 constexpr std::uint16_t kBg3Vofs = 0x3FF;  // Schatten $0118 im Feld
 constexpr std::size_t kHudColor = 8;
-constexpr std::size_t kObjFirstColor = 128;
 }  // namespace
 
 void IntroScene::init_bg3(const PpuState& before) {
@@ -43,14 +42,14 @@ void IntroScene::init_bg3(const PpuState& before) {
 void IntroScene::init_obj_output(const PpuState& before) {
     // OBJ-Farben (CGRAM 128-255), Sprite-Zeichen und OAM wie die Namenseingabe sie hinterlässt; was keine Figur neu
     // belegt, bleibt als Rest stehen wie im Original.
-    std::copy(before.cgram.begin() + kObjFirstColor, before.cgram.end(), obj_pal_.cgram.begin());
+    std::copy(before.cgram.begin() + ObjPaletteSnes::kFirstColor, before.cgram.end(), obj_pal_.cgram.begin());
     sprites_.inherit(before.vram, before.oam);
 }
 
 void IntroScene::request_loader_output() {
     std::vector<std::uint16_t> colors(ObjPaletteSnes::map_load_colors(room_->families.size()));
     for (std::size_t i = 0; i < colors.size(); ++i)
-        colors[i] = vm_.r16(script::kPaletteBuffer + 2 * static_cast<std::uint32_t>(kObjFirstColor + i));
+        colors[i] = vm_.r16(script::kPaletteBuffer + 2 * static_cast<std::uint32_t>(ObjPaletteSnes::kFirstColor + i));
     loader_output_ = std::move(colors);
 }
 

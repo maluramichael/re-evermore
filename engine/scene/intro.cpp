@@ -32,7 +32,6 @@ constexpr std::uint16_t kParallaxX = 0x22FA, kParallaxY = 0x22FB, kParallaxSubX 
 constexpr int kHudAreaRow = 24, kHudAreaRows = 4, kHudAreaCol = 3, kHudAreaCols = 28;
 constexpr std::uint16_t kHudAreaEntry = 0x23FF;
 constexpr std::uint16_t kSkipFigures = 0x143E;  // $FFFF: Durchlauf ohne Läufer und Figuren ($8EE41F)
-constexpr std::size_t kObjColors = 128;         // erste OBJ-Farbe im CGRAM
 
 // $8CB2F2: Breite * Höhe * 16 Byte Kacheln, je voller Block von $800 Byte ein Bild.
 int window_clear_frames(int width, int height) {
@@ -181,7 +180,8 @@ void IntroScene::load_map(int map, FieldCarry carry, std::span<const std::uint8_
     field_.emplace(*room_);
     // Der Lader füllt im Palettenpuffer nur die Zeilen der Palettenfamilien der Karte; die übrigen behalten, was
     // vorher dort stand (Abzug Prüfpunkt 32: Zeile 7 noch vom Titel), die Farben im CGRAM nicht.
-    for (std::size_t i = 16 * (1 + std::min<std::size_t>(room_->families.size(), 7)); i < 128; ++i)
+    for (std::size_t i = 16 * (1 + std::min(room_->families.size(), kRoomBgFamilies)); i < ObjPaletteSnes::kFirstColor;
+         ++i)
         field_->palette[i] = vm_.r16(kPaletteBuffer + 2 * static_cast<std::uint32_t>(i));
     snes_.emplace(*field_, std::move(carry), vram_before);
     vm_.w16(script::kMap, static_cast<std::uint16_t>(map));
@@ -474,9 +474,9 @@ void IntroScene::color_fade(const ColorFade& f) {
         field_->colors[n] = script::fade_color(field_->palette[n], f);
     }
     // Die OBJ-Farben rechnet die Figuren-Engine aus ihrem Teil des Palettenpuffers.
-    if (f.first + f.count > static_cast<int>(kObjColors)) {
+    if (f.first + f.count > ObjPaletteSnes::kFirstColor) {
         ColorFade obj = f;
-        obj.first = std::max(f.first, static_cast<int>(kObjColors));
+        obj.first = std::max(f.first, ObjPaletteSnes::kFirstColor);
         obj.count = f.first + f.count - obj.first;
         actors_.color_fade(vm_, obj);
     }
@@ -494,8 +494,7 @@ void IntroScene::change_map(int map, std::uint16_t x, std::uint16_t y, std::func
     const FieldCarry carry = snes_->carry();
     const std::vector<std::uint8_t> vram = snes_->vram;
     // BG-Farben 0-127 der Karte zurück in den Palettenpuffer; die OBJ-Zeilen dort führt die Figuren-Engine.
-    constexpr std::size_t kBgColors = 128;
-    for (std::size_t i = 0; i < kBgColors; ++i)
+    for (std::size_t i = 0; i < ObjPaletteSnes::kFirstColor; ++i)
         vm_.w16(kPaletteBuffer + 2 * static_cast<std::uint32_t>(i), field_->palette[i]);
     snes_.reset();
     field_.reset();

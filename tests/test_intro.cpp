@@ -325,8 +325,20 @@ int oracle_frame(const std::filesystem::path& dir) {
     return p == std::string::npos ? -1 : std::stoi(s.substr(p + 8));
 }
 
-// BG-Seite am Prüfpunkt: Tilemaps BG1-BG3, BG-Zeichen, Helligkeit, Schirme, Scrollwerte BG1/BG2, dazu das ganze CGRAM
-// (auch die OBJ-Farben: ihre Zeilen lädt zum Teil der Kartenlader, $90D043).
+// Das ganze CGRAM, auch die OBJ-Farben (ihre Zeilen lädt zum Teil der Kartenlader, $90D043). An jedem Prüfpunkt
+// Pflicht, auch an denen aus kBgOpen.
+std::string compare_cgram(const PpuState& got, const PpuState& want) {
+    std::size_t bad = 0, first = got.cgram.size();
+    for (std::size_t i = 0; i < got.cgram.size(); ++i) {
+        if (got.cgram[i] == want.cgram[i]) continue;
+        if (!bad++) first = i;
+    }
+    if (!bad) return "";
+    return std::format(" CGRAM {} Farben anders (ab {}: {:04X} statt {:04X})", bad, first, got.cgram[first],
+                       want.cgram[first]);
+}
+
+// BG-Seite am Prüfpunkt: Tilemaps BG1-BG3, BG-Zeichen, Helligkeit, Schirme, Scrollwerte BG1/BG2.
 std::string compare_bg(const PpuState& got, const PpuState& want) {
     std::string out;
     const auto bytes = [&](const char* what, std::size_t from, std::size_t to) {
@@ -341,14 +353,6 @@ std::string compare_bg(const PpuState& got, const PpuState& want) {
     bytes("Tilemap BG3", 0x1000, 0x1800);
     bytes("Fensterkacheln", 0x1800, 0x4000);
     bytes("BG-Zeichen", 0x4000, 0xC000);
-    int cg = 0;
-    for (std::size_t i = 0; i < got.cgram.size(); ++i) cg += got.cgram[i] != want.cgram[i];
-    for (std::size_t i = 0; i < got.cgram.size() && cg; ++i)
-        if (got.cgram[i] != want.cgram[i]) {
-            out +=
-                std::format(" CGRAM {} Farben anders (ab {}: {:04X} statt {:04X})", cg, i, got.cgram[i], want.cgram[i]);
-            break;
-        }
     const PpuRegs& g = got.regs;
     const PpuRegs& w = want.regs;
     if (g.inidisp != w.inidisp) out += std::format(" INIDISP {:02X} statt {:02X}", g.inidisp, w.inidisp);
@@ -509,9 +513,11 @@ EVERMORE_TEST_DATA(intro_bg_matches_oracle) {
     TickRunner runner(scene);
     int equal = 0, checked = 0;
     each_checkpoint(oracle, clock, runner, [&](const char* name, const PpuState& got, const PpuState& want) {
+        const std::string colors = compare_cgram(got, want);
+        check(colors.empty(), std::format("{}: {}", name, colors.empty() ? "CGRAM gleich" : colors));
         const std::string diff = compare_bg(got, want);
         ++checked;
-        equal += diff.empty();
+        equal += diff.empty() && colors.empty();
         const std::string line = std::format("{}: BG-Seite{}", name, diff.empty() ? " gleich" : diff);
         if (const BgOpen* o = bg_open(std::atoi(name)))
             check(!diff.empty(),
@@ -686,7 +692,7 @@ EVERMORE_TEST_DATA(intro_bg_without_wram) {
     TickRunner runner(scene);
     int equal = 0;
     each_checkpoint(oracle, clock, runner, [&](const char* name, const PpuState& got, const PpuState& want) {
-        const std::string diff = compare_bg(got, want);
+        const std::string diff = compare_bg(got, want) + compare_cgram(got, want);
         equal += diff.empty();
         if (scene.map() == IntroScene::kFirstMap)
             check(diff.empty(), std::format("{} ohne WRAM-Abzug: BG-Seite{}", name, diff.empty() ? " gleich" : diff));
@@ -720,8 +726,9 @@ EVERMORE_TEST_DATA(intro_obj_matches_oracle) {
         for (std::uint32_t i = 0; i < it->second.size(); ++i) vm.w16(script::kRng + 2 * i, it->second[i]);
     });
     TickRunner runner(scene);
-    int equal = 0;
+    int equal = 0, checked = 0;
     each_checkpoint(oracle, clock, runner, [&](const char* name, const PpuState& got, const PpuState& want) {
+        ++checked;
         const std::string diff = compare_obj(got, want);
         const bool maps = std::equal(got.vram.begin(), got.vram.begin() + 0x1000, want.vram.begin());
         equal += diff.empty();
@@ -730,5 +737,6 @@ EVERMORE_TEST_DATA(intro_obj_matches_oracle) {
         check(maps != open, std::format("{}: Tilemaps BG1/BG2 {}{}", name, maps ? "gleich" : "anders",
                                         open ? " (offen; gleich: kTilemapOpen entfernen)" : ""));
     });
+    if (checked == 0) return skip("keine Vorspann-Prüfpunkte unter " + oracle.string());
     evermore::test::progress("intro_checkpoints_obj", equal, std::size(kCheckpoints));
 }
