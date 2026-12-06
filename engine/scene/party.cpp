@@ -48,12 +48,12 @@ void put24(Vm& vm, std::uint16_t a, std::uint32_t v) {
 // $8F81C9: Felder und Palette der Waffe x des Jungen.
 void boy_weapon(Vm& vm, ActorEngine& engine, std::uint16_t x) {
     const SpriteRom& rom = engine.rom();
-    const std::uint16_t t = x == kWeaponAlt ? rom.word(kWeaponIndexAlt + vm.mem[kWeaponAltSelect])
-                                            : rom.word(kWeaponIndex + x);
+    const std::uint16_t t =
+        x == kWeaponAlt ? rom.word(kWeaponIndexAlt + vm.mem[kWeaponAltSelect]) : rom.word(kWeaponIndex + x);
     const auto d = [&](unsigned off) { return rom.word(kWeaponData + t + off); };
-    constexpr FieldFrom kFields[] = {
-        {0x0A39, 0x06}, {0x0A58, 0x08}, {0x0A5A, 0x0A}, {0x0A5C, 0x0C}, {0x0A5E, 0x0E}, {0x0A60, 0x10},
-        {0x0A62, 0x12}, {0x0A64, 0x14}, {0x0A6E, 0x16}, {0x0A66, 0x18}, {0x1462, 0x1A}, {0x1464, 0x1C}};
+    constexpr FieldFrom kFields[] = {{0x0A39, 0x06}, {0x0A58, 0x08}, {0x0A5A, 0x0A}, {0x0A5C, 0x0C},
+                                     {0x0A5E, 0x0E}, {0x0A60, 0x10}, {0x0A62, 0x12}, {0x0A64, 0x14},
+                                     {0x0A6E, 0x16}, {0x0A66, 0x18}, {0x1462, 0x1A}, {0x1464, 0x1C}};
     for (const FieldFrom& f : kFields) vm.w16(f.at, d(f.off));
     vm.w16(0x0A6C, 0x478E);
     vm.w16(script::kBoyEntity + kPalRows, 0x0C0C);
@@ -110,11 +110,10 @@ void equip_dog(Vm& vm, ActorEngine& engine) {
     vm.w16(kDogGearNew, 0);
     const std::uint16_t t = rom.word(kDogGearIndex + x);
     const auto d = [&](unsigned off) { return rom.word(kDogGearBank | u16(t + off)); };
-    constexpr FieldFrom kFields[] = {
-        {0x1440, 0x00}, {0x1441, 0x01}, {0x4FA5, 0x03}, {0x4FA6, 0x04}, {0x0A83, 0x08}, {0x0AA2, 0x0A},
-        {0x0AA4, 0x0C}, {0x0AA6, 0x0E}, {0x0AB8, 0x10}, {0x0AB0, 0x12}, {0x0AA8, 0x14}, {0x0AAA, 0x16},
-        {0x0AAC, 0x18}, {0x0AAE, 0x1A}, {0x1445, 0x1C}, {0x1447, 0x1E}, {0x1449, 0x20}, {0x144B, 0x22},
-        {0x144D, 0x24}, {0x144F, 0x26}};
+    constexpr FieldFrom kFields[] = {{0x1440, 0x00}, {0x1441, 0x01}, {0x4FA5, 0x03}, {0x4FA6, 0x04}, {0x0A83, 0x08},
+                                     {0x0AA2, 0x0A}, {0x0AA4, 0x0C}, {0x0AA6, 0x0E}, {0x0AB8, 0x10}, {0x0AB0, 0x12},
+                                     {0x0AA8, 0x14}, {0x0AAA, 0x16}, {0x0AAC, 0x18}, {0x0AAE, 0x1A}, {0x1445, 0x1C},
+                                     {0x1447, 0x1E}, {0x1449, 0x20}, {0x144B, 0x22}, {0x144D, 0x24}, {0x144F, 0x26}};
     for (const FieldFrom& f : kFields) vm.w16(f.at, d(f.off));  // in dieser Reihenfolge, Wörter überlappen
     vm.w16(script::kDogEntity + kPalRows, 0x0E0E);
     vm.w16(script::kDogEntity + kAttr, 0x000E);

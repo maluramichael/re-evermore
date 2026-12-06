@@ -29,7 +29,8 @@ constexpr std::uint32_t kSoundTable = 0x8C8700;  // Wort je Klangnummer (Byte-Ab
 constexpr std::uint16_t kParallaxX = 0x22FA, kParallaxY = 0x22FB, kParallaxSubX = 0x2417, kParallaxAddX = 0x241B;
 constexpr std::uint16_t kHudFlags = 0x0B29;  // Bit 0: HUD an ($8F8979 zeichnet es beim Laden)
 constexpr int kLoaderHudWaits = 2;
-constexpr std::uint16_t kActiveLimit = 0x1078;  // Grenze aktiver Figuren (ActorEngine::tick_standing)constexpr std::size_t kTextColors = 0x0424E4;   // $C4:24E4: CGRAM 0-3 der Textfenster (docs/text.md)
+constexpr std::uint16_t kActiveLimit = 0x1078;  // Grenze aktiver Figuren (ActorEngine::tick_standing)
+constexpr std::size_t kTextColors = 0x0424E4;   // $C4:24E4: CGRAM 0-3 der Textfenster (docs/text.md)
 
 // $8CB2F2: Breite * Höhe * 16 Byte Kacheln, je voller Block von $800 Byte ein Bild.
 int window_clear_frames(int width, int height) {

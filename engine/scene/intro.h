@@ -167,7 +167,8 @@ private:
     std::array<std::uint8_t, 4> layers_{};
     std::vector<SoundCommand> apu_;
     int frame_ = 0;
-    int first_pass_frame_ = 0;    std::uint32_t first_pass_tick_ = 0;
+    int first_pass_frame_ = 0;
+    std::uint32_t first_pass_tick_ = 0;
     PpuState shown_;
     PpuState before_;                // Bild beim Verlassen der Namenseingabe
     std::vector<std::uint8_t> bg3_;  // BG3-Tilemap wie der Spiegel $7F:C800 (VRAM-Bytes $1000-$16FF gültig)
