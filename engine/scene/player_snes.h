@@ -1,5 +1,5 @@
 #pragma once
-// SNES-Ausgabe der Figuren einer Karte mit Spielerfigur: macht aus FieldActors (Figuren, HUD-Figur, Kamera) je Bild
+// SNES-Ausgabe der Figuren einer Karte mit Spielerfigur: macht aus dem WRAM-Abbild (Figuren, HUD-Figur, Kamera) je Bild
 // die Aufträge an sprite_snes in der Reihenfolge des Originals: Übertragung im NMI, Platzalter ($808F84), Anteil der
 // Kachelanimation am Ladebudget ($90A288), die HUD-Figur direkt ($8FC615 -> $809032), die Anzeigeliste ($8FC5B3 ->
 // $8096BA) und der Abschluss ($808FED). Geprüft Bild für Bild gegen Mesen-Mitschnitte (tests/test_movement.cpp).
@@ -21,8 +21,9 @@ public:
                  std::span<const std::uint8_t> oam);
     // Bildanfang: was das vorige Bild bestellt hat, geht an die PPU; dann die Plätze altern.
     void begin_frame();
-    // Nach Figurenlogik und Kachelanimation (tiles_left: Restzähler $90A1B9, 10 - Bildwechsel).
-    void compose(const FieldActors& actors, const ActorView& view, int tiles_left);
+    // Nach Figurenlogik (FieldActors::tick auf wram) und Kachelanimation (tiles_left: Restzähler $90A1B9,
+    // 10 - Bildwechsel).
+    void compose(std::span<const std::uint8_t> wram, const ActorView& view, int tiles_left);
     // OAM und Sprite-Zeichen ($C000-$FFFF) in den Bildzustand.
     void write(PpuState& s) const { sprites_.write(s); }
     const SpriteSnes& sprites() const { return sprites_; }

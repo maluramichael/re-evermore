@@ -75,8 +75,8 @@ FieldStage::FieldStage(const GameData& data, const Room& room, int frame, std::s
     out_.restore_from_wram(field_, wram);
     out_.fill(field_);  // restore_from_wram füllt die Tilemaps nicht
     if (player_has_control(wram)) {
+        wram_.assign(wram.begin(), wram.end());
         actors_.emplace(data.rom());
-        actors_->restore_from_wram(wram);
         sprites_.emplace(data.rom());
         sprites_->restore(wram, base.vram, base.oam);
     }
@@ -125,17 +125,17 @@ void FieldStage::play(std::uint16_t buttons) {
     out_.latch_scroll(field_);
     sprites_->begin_frame();
     const CollisionGrid grid{room_.width, room_.height, field_.cells, room_.stamps, field_.record_base()};
-    actors_->tick(buttons, grid);
+    actors_->tick(wram_, buttons, grid);
     field_.tick_palettes();
     const int changes = field_.tick_animation();
-    field_.parallax.base = actors_->camera_frac();
-    field_.set_camera(actors_->camera_x(), actors_->camera_y());
+    field_.parallax.base = FieldActors::camera_frac(wram_);
+    field_.set_camera(FieldActors::camera_x(wram_), FieldActors::camera_y(wram_));
     out_.stream(field_);
     out_.sync(field_);
-    ActorView view = actors_->view();
+    ActorView view = FieldActors::view(wram_);
     view.bg1_x = field_.layer_x[0];
     view.bg1_y = field_.layer_y[0];
-    sprites_->compose(*actors_, view, Field::kAnimChangesPerTick - changes);
+    sprites_->compose(wram_, view, Field::kAnimChangesPerTick - changes);
     compose();
 }
 

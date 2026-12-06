@@ -213,15 +213,17 @@ std::string first_byte_diff(std::span<const std::uint8_t> mine, std::span<const 
 
 // Figurenblöcke: alle Byte außer dem Sortierschlüssel; Plätze vor $4E89 (Gegner, Nebenfiguren) sind $8E Byte lang,
 // dahinter beginnt der nächste Platz.
-std::string block_diff(const FieldActors& actors, const Frame& f) {
+std::string block_diff(std::span<const std::uint8_t> wram, const Frame& f) {
     std::string diff;
-    for (const auto& e : actors.entities()) {
-        const std::size_t size = e.address < kBoyAddress ? kSlotSize : ActorBlock::kSize;
-        const auto theirs = f.block(e.address);
+    int n = 0;
+    for (std::uint16_t e = read_u16(wram, 0x3DDF); e != 0 && n < 256; e = read_u16(wram, e + 0x5Eu), ++n) {
+        const std::size_t size = e < kBoyAddress ? kSlotSize : ActorBlock::kSize;
+        const auto theirs = f.block(e);
         for (std::size_t i = 0; i < size && diff.size() < 200; ++i) {
-            if (e.block.bytes[i] == theirs[i] || i == kSortKey || i == kSortKey + 1) continue;
+            const std::uint8_t ours = wram[e + i];
+            if (ours == theirs[i] || i == kSortKey || i == kSortKey + 1) continue;
             char buf[48];
-            std::snprintf(buf, sizeof buf, " $%04X+$%02zX: %02X statt %02X", e.address, i, e.block.bytes[i], theirs[i]);
+            std::snprintf(buf, sizeof buf, " $%04X+$%02zX: %02X statt %02X", e, i, ours, theirs[i]);
             diff += buf;
         }
     }
@@ -260,7 +262,7 @@ struct RunScore {
 // Ein Bild der Szene gegen den Mitschnitt; zählt die Teilvergleiche in s, gibt die Abweichungen als Text zurück.
 std::string frame_diff(const game::FieldStage& stage, const Frame& f, RunScore& s) {
     const PpuState& p = stage.ppu();
-    const FieldActors& actors = *stage.actors();
+    const auto wram = stage.wram();
     const std::string d_oam = first_byte_diff(p.oam, f.at(kOamAt, kOam), 0);
     const std::string d_vram = first_byte_diff(std::span(p.vram).subspan(kSpriteVramBase, kSpriteVram),
                                                f.at(kSpriteVramAt, kSpriteVram), kSpriteVramBase);
@@ -274,10 +276,11 @@ std::string frame_diff(const game::FieldStage& stage, const Frame& f, RunScore& 
     s.vram += d_vram.empty();
     s.background += d_bg.empty();
     s.cgram += d_cg.empty();
-    std::string diff = block_diff(actors, f);
-    if (actors.phase() != f.wram8(0x0F38)) diff += " Bildtakt";
-    if (actors.camera_x() != f.wram16(0x59) || actors.camera_y() != f.wram16(0x5B))
-        diff += " Kamera " + std::to_string(actors.camera_x()) + "," + std::to_string(actors.camera_y()) + " statt " +
+    std::string diff = block_diff(wram, f);
+    if (wram[0x0F38] != f.wram8(0x0F38)) diff += " Bildtakt";
+    const std::uint16_t cam_x = FieldActors::camera_x(wram), cam_y = FieldActors::camera_y(wram);
+    if (cam_x != f.wram16(0x59) || cam_y != f.wram16(0x5B))
+        diff += " Kamera " + std::to_string(cam_x) + "," + std::to_string(cam_y) + " statt " +
                 std::to_string(f.wram16(0x59)) + "," + std::to_string(f.wram16(0x5B));
     if (!d_oam.empty()) diff += " OAM" + d_oam;
     if (!d_vram.empty()) diff += " Sprite-VRAM" + d_vram;

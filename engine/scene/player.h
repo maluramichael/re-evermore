@@ -7,13 +7,16 @@
 // die ihr Stehskript halten. Zweige ohne Nachbau (Gegnerlogik, getragene Figuren, Angriff, Effektliste $6387) zählt
 // unsupported(); die Figur bleibt dort, wie sie ist.
 //
-// Zustand mit Bedeutung: die Figurenblöcke (ActorBlock wie im WRAM, weil Animationsskripte beliebige Felder setzen),
-// Kamera, Bildtakt, Tastenstand und die Einstellungen der Karte. Daraus macht scene/player_snes OAM und Sprite-VRAM.
-#include <array>
+// Zustand mit Bedeutung liegt im WRAM-Abbild der Szene (128 KB, $7E0000 bei 0; im Vorspann der Speicher der
+// Skript-VM, sonst ein eigenes Abbild der Kartenszene): Figurenblöcke, Kamera, Bildtakt, Tastenstand, Zufall und die
+// Einstellungen der Karte, gelesen dort, wo das Spiel sie liest. FieldActors hält nur ROM-Tabellen, die Ereignisse
+// des letzten Bildes und den Zähler der Zweige ohne Nachbau; das Abbild kommt mit jedem Aufruf, damit Kopien der Szene
+// (Schnappschüsse) ihr eigenes behalten. Daraus macht scene/player_snes OAM und Sprite-VRAM.
 #include <cstdint>
 #include <span>
 #include <vector>
 
+#include "core/bytes.h"
 #include "scene/pad.h"
 #include "sprite/actor.h"
 #include "sprite/anim.h"
@@ -49,7 +52,8 @@ class FieldActors;
 // lenken Figuren über Steuerblöcke im WRAM ($3BC9 + X, Index in +$6A, +$6C, +$98; z. B. Flags $3C12+X, Ziel
 // $3C1C/$3C1E+X). FieldActors ruft sie an den Stellen des Originals; Schritt, Teilpixel, Kollision und Anstoßen
 // bleiben die gemeinsame Bewegung (Animationsskript mit Opcode $42 über $8FAD02). Ankommen und Warten darauf
-// (WAIT_DEST) führt der Steuerer in seinen Steuerblöcken.
+// (WAIT_DEST) führt der Steuerer in seinen Steuerblöcken. block ist der Block der Figur in Arbeit (er geht am Ende
+// ihres Zugs ins Abbild); das Abbild selbst gibt FieldActors::wram().
 class ActorSteering {
 public:
     virtual ~ActorSteering() = default;
@@ -70,46 +74,42 @@ public:
     // er muss so lange leben wie FieldActors und jede Kopie davon (Szenen-Schnappschüsse kopieren den Zeiger mit),
     // oder vorher mit set_steering(nullptr) abgemeldet werden.
     void set_steering(ActorSteering* steering) { steering_ = steering; }
-    ActorBlock* find(std::uint16_t address);
     // Skripte der Figur wie das Original sie startet: gehen $90824B, rennen ohne Ladeprüfung $908279, stehen
     // $90828E, ein Eintrag der Aktionstabelle $908124. Für Steuerer.
     void walk(ActorBlock& b);
     void run_script(ActorBlock& b);
     void stand(ActorBlock& b);
     void start_action(ActorBlock& b, std::uint16_t entry);
-    // Einstieg mitten im Spiel aus einem WRAM-Abzug (128 KB, $7E0000 bei 0): Figurenkette ab $3DDF, Tastenstand,
-    // Bildtakt, Zufall, Kamera und die Einstellungen der Karte. Wirft bei zu kurzem Abzug.
-    void restore_from_wram(std::span<const std::uint8_t> wram);
+    // Das Abbild des laufenden tick(), leer außerhalb. Für Steuerer.
+    std::span<std::uint8_t> wram() const { return wram_; }
 
-    // Ein Bild: held wie $4218 (Bits wie Pad), grid die Karte mit ihren Kollisionswörtern. Danach stehen Figuren,
-    // Kamera und Ereignisse dieses Bildes fest.
-    void tick(std::uint16_t held, const CollisionGrid& grid);
-
-    struct Entity {
-        std::uint16_t address = 0;  // WRAM-Platz (die Logik unterscheidet Figuren danach)
-        ActorBlock block;
-    };
-    const std::vector<Entity>& entities() const { return chain_; }
-    const ActorBlock* find(std::uint16_t address) const;
-    std::uint16_t controlled() const { return controlled_; }  // $0F44, 0 = keine Spielerfigur
-    std::uint8_t phase() const { return phase_; }
-
-    std::uint16_t camera_x() const { return view_x_; }          // $59
-    std::uint16_t camera_y() const { return view_y_; }          // $5B
-    std::uint16_t camera_frac() const { return camera_.frac; }  // $0F3A, auch Grundwert der Parallaxe (Field)
-    std::vector<Actor> actors() const;                          // Figuren in Kettenfolge für die Anzeigeliste
-    ActorView view() const;
-    HudFigure hud_figure() const;
+    // Ein Bild auf dem WRAM-Abbild wram (wirft, wenn es kürzer als 128 KB ist): held wie $4218 (Bits wie Pad), grid
+    // die Karte mit ihren Kollisionswörtern. Danach stehen Figuren und Kamera im Abbild, die Ereignisse in events().
+    void tick(std::span<std::uint8_t> wram, std::uint16_t held, const CollisionGrid& grid);
     const std::vector<FieldEvent>& events() const { return events_; }
     int unsupported() const { return unsupported_; }
 
+    // Aus dem Abbild für die Ausgabe: Kamera der Karte ($59, $5B), Teilpixel $0F3A (auch Grundwert der Parallaxe,
+    // Field), Figuren in Kettenfolge für die Anzeigeliste, Lage der Ebenen und die HUD-Figur.
+    static std::uint16_t camera_x(Bytes wram);
+    static std::uint16_t camera_y(Bytes wram);
+    static std::uint16_t camera_frac(Bytes wram);
+    static std::vector<Actor> actors(Bytes wram);
+    static ActorView view(Bytes wram);
+    static HudFigure hud_figure(Bytes wram);
+
 private:
+    std::uint16_t r16(std::size_t at) const;
+    void w16(std::size_t at, std::uint16_t v);
+    ActorBlock load(std::uint16_t address) const;
+    void store(std::uint16_t address, const ActorBlock& before, const ActorBlock& after);
+
     void step(ActorBlock& block, std::int8_t operand) override;
     void stop(ActorBlock& block) override;
 
     void prelude(ActorBlock& b);
-    void control(Entity& e);
-    void charge_partner(std::uint16_t address);
+    void control(std::uint16_t address, ActorBlock& b);
+    void charge_partner(std::uint16_t address, ActorBlock& b);
     void player_input(ActorBlock& b);
     enum class BPress : std::uint8_t { Idle, Continue, Direction, Done };
     BPress press_b(ActorBlock& b);
@@ -128,42 +128,13 @@ private:
 
     SpriteRom rom_;
     MovementTables tables_;
-    const CollisionGrid* grid_ = nullptr;  // nur während tick()
-    std::uint16_t current_ = 0;            // $4C: Figur in Arbeit
-
-    std::vector<Entity> chain_;
-    std::uint16_t controlled_ = 0;                  // $0F44
-    std::uint8_t phase_ = 0;                        // $0F38
-    PadLatch pad_;                                  // $0104 und $0EC8
-    std::array<std::uint16_t, 4> rng_{};            // $0133-$0139
-    std::array<std::uint8_t, 0x2000> stats_ram_{};  // Charakterblöcke im WRAM ($0A26 Junge), Stand beim Einstieg
-
-    // Spielerfigur: Laufknopf $0B23, Angriffsknopf $0B25, Laufen erlaubt ($2262 Bit 1), Angriff gesperrt ($23BF),
-    // Ladestand ($0A52 Höchstwert, $0A54 Tempo; $0A9C/$0A9E Hund), Partnertabellen ($0B0B, $0B0F), Hund da ($4F61).
-    std::uint16_t run_button_ = 0, attack_button_ = 0, run_flags_ = 0, attack_lock_ = 0;
-    std::uint16_t charge_max_ = 0, charge_rate_ = 0, dog_charge_rate_ = 0, boy_level_ = 0, dog_level_ = 0;
-    std::uint16_t dog_present_ = 0;
-    // Wartezeit bis zur Ruheanimation ($1466), ihre Skripte ($1462, $1464) und die Wahl ($1468).
-    std::uint16_t idle_timer_ = 0, idle_a_ = 0, idle_b_ = 0, idle_pick_ = 0;
-    std::uint16_t saved_idle_ = 0;                 // DP $10: $1466 vor dem Neuwürfeln
-    std::uint16_t old_state_ = 0, old_flags_ = 0;  // $0EB8, $0EBA
-
-    MoveBounds bounds_;
-    // Auslöserlisten der Karte (24-Bit-Zeiger und Länge in Byte, $1066/$1064 Tritt, $106B/$1069 Knopf), Zellversatz
-    // ($0F88, $0F8A) und zuletzt betretener Trittauslöser ($2429).
-    std::uint32_t step_list_ = 0, button_list_ = 0;
-    int step_bytes_ = 0, button_bytes_ = 0, trigger_dx_ = 0, trigger_dy_ = 0;
-    std::uint16_t last_step_ = 0xFFFF;
-
-    CameraRules camera_rules_;
-    CameraFollow camera_;
-    std::uint16_t second_target_ = 0;  // $143C
-    std::uint16_t view_x_ = 0, view_y_ = 0;
-
-    // Anzeige: $23C1, $23C5, $241F, BG1-Lage ($010E/$0110), HUD-Figur ($0B77, $0B29, $2261, $011E) und die
-    // HUD-Plätze im WRAM (Spalte, Zeile über +$8E).
-    ActorView view_base_;
-    std::uint16_t prio_flag_ = 0, hud_on_ = 0, hud_flags_ = 0, party_flags_ = 0, bg3_scroll_ = 0;
+    // Nur während tick(): Abbild, Karte, Tasten ($0104/$0EC8, am Ende zurück ins Abbild), Figur in Arbeit ($4C) und
+    // DP $10 ($1466 vor dem Neuwürfeln).
+    std::span<std::uint8_t> wram_;
+    const CollisionGrid* grid_ = nullptr;
+    PadLatch pad_;
+    std::uint16_t current_ = 0;
+    std::uint16_t saved_idle_ = 0;
 
     std::vector<FieldEvent> events_;
     int unsupported_ = 0;

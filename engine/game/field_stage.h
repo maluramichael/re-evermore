@@ -8,6 +8,7 @@
 #include <memory>
 #include <optional>
 #include <span>
+#include <vector>
 
 #include "game/game_data.h"
 #include "game/scene.h"
@@ -59,9 +60,11 @@ public:
     std::unique_ptr<Scene> clone() const override { return std::make_unique<FieldStage>(*this); }
 
     const Field& field() const { return field_; }
-    // Figuren mit Spielerfigur, nullptr in der Kartenansicht.
+    // Figuren mit Spielerfigur, nullptr in der Kartenansicht; ihr Zustand steht in wram().
     const FieldActors* actors() const { return actors_ ? &*actors_ : nullptr; }
     FieldActors* actors() { return actors_ ? &*actors_ : nullptr; }  // z. B. für set_steering (Skripte)
+    // WRAM-Abbild der Szene mit Spielerfigur (aus dem Abzug, danach von FieldActors fortgeschrieben), sonst leer.
+    std::span<const std::uint8_t> wram() const { return wram_; }
 
 private:
     void scroll(std::uint16_t buttons);
@@ -72,6 +75,7 @@ private:
     Field field_;
     FieldSnes out_;
     std::optional<FieldActors> actors_;  // nur mit Spielerfigur
+    std::vector<std::uint8_t> wram_;     // nur mit Spielerfigur
     std::optional<PlayerSnes> sprites_;
     std::optional<PpuState> base_;  // nur aus einem Abzug: was die Kartenszene nicht schreibt (Register, BG3, OAM)
     PpuState ppu_;

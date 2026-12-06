@@ -153,12 +153,12 @@ EVERMORE_TEST(player_actor_collision) {
     // Schritt um 2 Pixel sperrt, das Ausweichen schräg auch, ein Pixel geht noch).
     const auto rom = fake_rom();
     FieldActors a(rom);
-    a.restore_from_wram(fake_wram(100, 100, 130, 100, false));
+    auto wram = fake_wram(100, 100, 130, 100, false);
     const TestMap map;
     const CollisionGrid g = map.grid();
-    for (int i = 0; i < 40; ++i) a.tick(kRight, g);
-    const ActorBlock* boy = a.find(kBoy);
-    check(boy && boy->x() == 114 && boy->y() == 100, "Junge hält vor der Nebenfigur bei x 114");
+    for (int i = 0; i < 40; ++i) a.tick(wram, kRight, g);
+    check(read_u16(wram, kBoy + 0x1Au) == 114 && read_u16(wram, kBoy + 0x1Cu) == 100,
+          "Junge hält vor der Nebenfigur bei x 114");
     check(a.unsupported() == 0, "keine Zweige ohne Nachbau");
 }
 
@@ -168,19 +168,19 @@ EVERMORE_TEST(player_talk_and_button) {
     const CollisionGrid g = map.grid();
     // Ansprechen: Figur mit +$68 Bit 6 im Feld vor dem Jungen (rechts: x + 4 bis + 36, y - 16 bis + 16).
     FieldActors talk(rom);
-    talk.restore_from_wram(fake_wram(114, 100, 130, 100, true));
-    talk.tick(kB, g);
+    auto talk_wram = fake_wram(114, 100, 130, 100, true);
+    talk.tick(talk_wram, kB, g);
     check(
         talk.events().size() == 1 && talk.events()[0].kind == FieldEvent::Kind::Talk && talk.events()[0].script == kNpc,
         "B vor der ansprechbaren Figur: Gespräch");
     // Knopfauslöser: Zelle darüber mit Bit 15, Punkt 16 Pixel vor dem Jungen in der Liste.
     FieldActors button(rom);
-    button.restore_from_wram(fake_wram(100, 100, 300, 300, false));
-    button.tick(kUp, g);  // Richtung oben
-    button.tick(0, g);    // loslassen
-    button.tick(kB, g);
+    auto button_wram = fake_wram(100, 100, 300, 300, false);
+    button.tick(button_wram, kUp, g);  // Richtung oben
+    button.tick(button_wram, 0, g);    // loslassen
+    button.tick(button_wram, kB, g);
     check(has_event(button, FieldEvent::Kind::Button, kButtonScript), "B unter der Zelle mit Bit 15: Auslöser $1234");
-    button.tick(kB, g);
+    button.tick(button_wram, kB, g);
     check(button.events().empty(), "gehaltenes B löst nicht erneut aus ($0104 abgeholt)");
 }
 
