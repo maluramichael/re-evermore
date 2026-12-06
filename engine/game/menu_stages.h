@@ -39,11 +39,14 @@ public:
     void step(std::uint16_t buttons) override;
     const PpuState& ppu() const override { return boot_->state(); }
     SceneInfo info() const override;
-    // Am Ende des Ausblendens schaltet die Szene alle Stimmen ab ($1A, BootScene::sound): danach still, bis die
-    // nächste Szene ihr Lied startet.
+    // Lied aus dem MUSIC des Titelskripts (Bild 422). Am Ende des Ausblendens schaltet die Szene alle Stimmen ab ($1A,
+    // BootScene::sound): danach still, bis die nächste Szene ihr Lied startet.
     int song() const override {
-        return boot_->frame() >= kTitleSongFrame && !boot_->sound().faded_out ? kTitleSong : 0;
+        const TitleSound& s = boot_->sound();
+        return s.song >= 0 && !s.faded_out ? s.song + 1 : 0;
     }
+    // Befehle der Titelszene an den Treiber (Lautstärke, Klänge, Ausblenden), je im Bild des Originals.
+    std::span<const SoundCommand> sounds() const override { return boot_->sound().out; }
     SceneExit exit() const override;
     std::unique_ptr<Scene> clone() const override;
 

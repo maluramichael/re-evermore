@@ -10,6 +10,7 @@
 #include <span>
 
 #include "gfx/ppu.h"
+#include "scene/sound_command.h"
 
 namespace evermore::game {
 
@@ -25,10 +26,7 @@ struct SceneInfo {
 };
 
 // Kommando an den Soundtreiber, das eine Szene in Bild frame schickt (Klänge, Lautstärke); Lieder laufen über song().
-struct SoundCommand {
-    int frame = 0;
-    std::uint8_t cmd = 0, p0 = 0, p1 = 0;
-};
+using evermore::SoundCommand;
 
 class Scene {
 public:

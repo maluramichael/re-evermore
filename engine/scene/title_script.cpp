@@ -38,10 +38,15 @@ void install_sound(Vm& vm, TitleSound& s) {
         sound->send(TitleSound::kTempo, 0xA0);
         sound->send(TitleSound::kNoop, 0);
         const auto song = static_cast<std::int16_t>(v.rom8(kSongTable + n) | v.rom8(kSongTable + n + 1u) << 8);
-        if (song >= 0) {  // $8C85E7: Hochladen und Start schickt engine/audio selbst
+        if (song >= 0) {
+            // $8C85E7: Stimmen aus, dann Hochladen ($0E), $02 und Start $06; die schickt engine/audio zum Lied
+            // (Scene::song). Der Lader kehrt erst nach dem Start zurück: bis dahin halten die folgenden Befehle.
+            sound->send(TitleSound::kKeyOff, 0x8080);
+            sound->send(TitleSound::kKeyOffAll, 0);
             sound->song = song;
             sound->faded_out = false;
             sound->counter = 3;  // nach dem Hochladen: $02 mit Zähler 2, Start $06 mit 3
+            sound->frame += sound->music_wait;
         }
         return true;
     });
@@ -72,8 +77,16 @@ void install_sound(Vm& vm, TitleSound& s) {
 }  // namespace
 
 void TitleSound::send(std::uint8_t command, std::uint16_t param) {
-    out.push_back({command, param});
+    const SoundCommand c{frame, command, static_cast<std::uint8_t>(param), static_cast<std::uint8_t>(param >> 8)};
+    (held.empty() && frame <= now ? out : held).push_back(c);
     if (++counter == 0) counter = 1;  // $8C84F1: $9F + 1, die 0 übersprungen
+}
+
+void TitleSound::release(int f) {
+    now = f;
+    std::size_t n = 0;
+    while (n < held.size() && held[n].frame <= f) out.push_back(held[n++]);
+    held.erase(held.begin(), held.begin() + static_cast<std::ptrdiff_t>(n));
 }
 
 void TitleSound::tick() {
@@ -89,7 +102,7 @@ void TitleSound::tick() {
             // Danach springt $8C89B7 in den Zweig "Lautstärke setzen" mit dem, was $8C84F1 im A hinterlässt: Zähler im
             // unteren, Kommando $1C im oberen Byte (Port-Mitschnitt ohne Eingabe, Bild 2614: $28 mit $1C19).
             volume = counter;
-            send(kVolume, static_cast<std::uint16_t>(kKeyOff << 8 | counter));
+            send(kVolume, static_cast<std::uint16_t>(kKeyOff << 8 | counter));  // counter: der des $1C
             return;
         }
         volume = static_cast<std::uint8_t>(sum);

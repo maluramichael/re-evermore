@@ -3,6 +3,7 @@
 #include <windows.h>
 
 #include <cstdio>
+#include <fstream>
 #include <memory>
 
 #include "check.h"
@@ -51,6 +52,22 @@ bool require_dump(const std::filesystem::path& path, const std::string& what) {
     if (std::filesystem::exists(path, ec)) return true;
     skip(what + " fehlt: " + path.string());
     return false;
+}
+
+std::vector<SoundCommand> load_port_commands(const std::filesystem::path& path, int from, int end) {
+    std::vector<SoundCommand> out;
+    std::ifstream in(path);
+    std::uint8_t port[4] = {};
+    for (std::string line; std::getline(in, line);) {
+        int f = 0, p = 0;
+        unsigned v = 0;
+        if (std::sscanf(line.c_str(), "frame=%d port=%d value=%u", &f, &p, &v) != 3 || p < 0 || p > 3) continue;
+        port[p] = static_cast<std::uint8_t>(v);
+        if (p != 3 || f < from || f >= end) continue;
+        if (v == 0x0E || v == 0x02 || v == 0x06) continue;  // Lied: Hochladen, danach $02 und Start
+        out.push_back({f, port[3], port[0], port[1]});
+    }
+    return out;
 }
 
 }  // namespace evermore::test

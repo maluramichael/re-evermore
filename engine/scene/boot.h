@@ -88,8 +88,8 @@ public:
         if (!title_faded()) return TitleExit::None;
         return start_taken_ ? TitleExit::Start : TitleExit::Attract;
     }
-    // Ton: Befehle an den Tontreiber aus dem letzten step() in ihrer Reihenfolge, Lautstärke, Lied; nach dem
-    // Ausblenden ist die Musik aus (faded_out).
+    // Ton: alle Befehle an den Tontreiber bis zum laufenden Bild (out, je mit dem Bild des Originals), Lautstärke,
+    // Lied; nach dem Ausblenden ist die Musik aus (faded_out).
     const TitleSound& sound() const { return sound_; }
     // Übergabe an die nächste Karte (Bank $7F, Streaming-Puffer der Titelszene).
     FieldCarry carry() const { return snes_ ? snes_->carry() : FieldCarry{}; }
@@ -135,6 +135,7 @@ private:
     void put_window_palettes();
     void title_palettes(bool second);
     void title_vram();
+    void title_load_script();
     void title_load_map();
     void title_tick(bool first, std::uint16_t pad_new);
     void title_exit_fade();
@@ -149,6 +150,7 @@ private:
     TilemapMirror bg3_;  // $7F:C800, BG3-Tilemap der Engine-Initialisierung
     NmiShadows sh_;      // Schattenregister im WRAM ($0106, $010E-$011D, $0122-$0124)
     int frame_ = 1;
+    int lost_ = 0;  // Bilder, die das Original länger brauchte (PassInput::frames, nur mit rng_source)
     bool nmi_on_ = false;
     // Zustand der Logo-Schleife $80B66B (direkte Seite $02-$0E).
     std::uint16_t x1_ = 0, y1_ = 0, x2_ = 0, y2_ = 0, wobble_ = 0, fade_ = 0;

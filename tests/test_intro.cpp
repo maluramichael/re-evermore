@@ -232,7 +232,7 @@ void compare_sounds(const std::string& rom_dir, const IntroScene& scene) {
         want.push_back({frame, value, port[0], port[1]});
     }
     std::vector<Cmd> got;
-    for (const ApuCommand& c : scene.apu_commands())
+    for (const SoundCommand& c : scene.apu_commands())
         if (c.frame >= first && c.frame <= last) got.push_back({c.frame, c.cmd, c.p0, c.p1});
     std::size_t same = 0;
     while (same < want.size() && same < got.size() && want[same].frame == got[same].frame &&

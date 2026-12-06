@@ -11,6 +11,8 @@
 #include <string>
 #include <vector>
 
+#include "scene/sound_command.h"
+
 namespace evermore::test {
 
 // Dateiname der unterstützten ROM im ROM-Ordner.
@@ -31,5 +33,10 @@ std::filesystem::path dump_dir(const std::string& rom_dir, const char* env, cons
 // true, wenn path existiert. Sonst meldet es den laufenden Fall mit skip() als übersprungen (what und Pfad im Text)
 // und gibt false; der Fall kehrt dann zurück: if (!require_dump(p, "PPU-Abzüge")) return;
 bool require_dump(const std::filesystem::path& path, const std::string& what);
+
+// Kommandos der SNES-CPU an den Tontreiber aus einem Port-Protokoll (Zeilen "frame=F port=P value=V ..."): je
+// Schreibzugriff auf Port 3 eines, mit den zuletzt geschriebenen Ports 0 und 1, für Bilder from bis vor end. Ohne die
+// Kommandos, die engine/audio zu einem Lied selbst schickt (Hochladen $0E, $02, Start $06). Leer ohne Datei.
+std::vector<SoundCommand> load_port_commands(const std::filesystem::path& path, int from, int end);
 
 }  // namespace evermore::test

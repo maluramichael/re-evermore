@@ -25,6 +25,7 @@
 #include "gfx/ppu.h"
 #include "scene/field.h"
 #include "scene/field_snes.h"
+#include "scene/sound_command.h"
 #include "script/figures.h"
 #include "script/host.h"
 #include "script/vm.h"
@@ -34,14 +35,6 @@
 #include "world/room.h"
 
 namespace evermore {
-
-// Kommando an den Soundtreiber, wie das Spiel es über $8C84F1 schickt: Bild, Kommando (Port 3), Parameter (Port 0 und
-// 1). Lieder laufen über song() ($0E4D, der Ablauf startet sie); hier stehen Klänge ($30, $04) und die Lautstärke
-// ($28, beim Ausblenden am Ende $1A und $1C).
-struct ApuCommand {
-    int frame = 0;
-    std::uint8_t cmd = 0, p0 = 0, p1 = 0;
-};
 
 class IntroScene final : public script::ScriptHost {
 public:
@@ -76,7 +69,7 @@ public:
     const TextWindow& text() const { return text_; }
     bool text_shown() const { return text_open_; }
     std::vector<script::FigureView> figures() const { return figures_.chain(vm_); }
-    const std::vector<ApuCommand>& apu_commands() const { return apu_; }
+    const std::vector<SoundCommand>& apu_commands() const { return apu_; }
     std::array<std::uint8_t, 4> layers() const { return layers_; }
     // Lied, das gerade läuft (Nummer der .spc wie $0E4D), 0 = keins.
     int song() const { return vm_.r16(kSong); }
@@ -165,7 +158,7 @@ private:
     std::vector<Wait> waits_;  // ausstehende Bildwarten, vorn das nächste
     bool nmi_ = true;
     std::array<std::uint8_t, 4> layers_{};
-    std::vector<ApuCommand> apu_;
+    std::vector<SoundCommand> apu_;
     int frame_ = 0;
     int first_pass_frame_ = 0;
     PpuState shown_;

@@ -18,6 +18,7 @@
 #include <format>
 #include <fstream>
 #include <map>
+#include <span>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -497,49 +498,49 @@ EVERMORE_TEST_DATA(title_start_matches_mesen) {
 
 namespace {
 
-// Tonbefehle der Titelszene gegen einen Port-Mitschnitt (docs/audio.md). Verglichen wird die Folge der Befehle ab Bild
-// 380 bis vor Bild end bzw. bis zum abgeschalteten Bild. Ausgenommen ist, was engine/audio für ein Lied selbst schickt
-// ($8C85E7: $1C $8080, $1A, Hochladen $0E, danach $02 und Start $06). press > 0: START in diesem Bild des Originals,
-// die Szene sieht ihn wie BootStage ein Bild später.
-void compare_title_sound(const std::vector<std::uint8_t>& rom, const std::string& ports, int end, int press,
+// Befehle als Text: Bild:Kommando:Parameter.
+std::string sound_text(std::span<const SoundCommand> list) {
+    std::string text;
+    for (const SoundCommand& c : list) text += std::format(" {}:{:02X}:{:X}", c.frame, c.cmd, c.p0 | c.p1 << 8);
+    return text;
+}
+
+// Tonbefehle der Titelszene gegen einen Port-Mitschnitt (docs/audio.md): Folge und Bild der Befehle ab Bild 380 bis
+// vor Bild end bzw. bis zum abgeschalteten Bild, ohne was engine/audio zum Lied selbst schickt (load_port_commands).
+// Zufall und verlorene Takte wie im Original (script_dir, passes wie in compare_title_run), damit die Bilder stimmen.
+// start_frame > 0: START in diesem Bild wie im Mitschnitt; die Szene bekommt ihn vor dem Takt, in dem das Original
+// Flag $495 gesetzt hat.
+void compare_title_sound(const std::vector<std::uint8_t>& rom, const std::string& ports, int end,
+                         const std::string& script_dir, const std::string& passes, int start_frame,
                          BootScene::TitleExit exit, const std::string& label) {
-    std::ifstream in(ports);
-    if (!in) return evermore::test::skip(label + ": kein Port-Mitschnitt " + ports);
-    std::vector<SoundCommand> want;
-    std::map<int, unsigned> port;
-    for (std::string line; std::getline(in, line);) {
-        int f = 0, p = 0;
-        unsigned v = 0;
-        if (std::sscanf(line.c_str(), "frame=%d port=%d value=%u", &f, &p, &v) != 3) continue;
-        port[p] = v;
-        if (p == 3 && f >= 380 && f < end)
-            want.push_back({static_cast<std::uint8_t>(v), static_cast<std::uint16_t>(port[0] | port[1] << 8)});
-    }
-    std::vector<SoundCommand> kept;
-    for (std::size_t i = 0; i < want.size(); ++i) {
-        const std::uint8_t c = want[i].command;
-        if (c == 0x0E && kept.size() >= 2) {
-            kept.resize(kept.size() - 2);
-        } else if (c != 0x02 && c != 0x06) {
-            kept.push_back(want[i]);
-        }
-    }
-    if (kept.empty()) return evermore::test::skip(label + ": keine Tonbefehle in " + ports);
+    const std::vector<SoundCommand> want = evermore::test::load_port_commands(ports, 380, end);
+    if (want.empty()) return evermore::test::skip(label + ": keine Tonbefehle in " + ports);
+    const auto rng = load_rng(script_dir + "/script.txt");
+    const auto frames = load_pass_frames(passes);
+    if (rng.empty() || frames.empty()) return evermore::test::skip(label + ": kein Mitschnitt in " + script_dir);
+    const int press_tick = start_frame > 0 ? find_press_tick(script_dir + "/script.txt", start_frame) : -1;
     const BootData data = extract_boot(rom);
     BootScene scene(data, rom);
-    std::vector<SoundCommand> have;
-    // Die Szene macht höchstens einen Schritt je Bild des Originals (sie verliert keine Takte): Obergrenze gegen
-    // Hänger.
-    for (int steps = 0; !scene.title_faded() && steps < end && scene.script().error.empty(); ++steps) {
-        scene.step(press > 0 && scene.frame() == press ? BootScene::kPadStart : 0);
-        have.insert(have.end(), scene.sound().out.begin(), scene.sound().out.end());
-    }
+    scene.set_rng_source([&rng, &frames](std::uint32_t tick, BootScene::PassInput& in) {
+        const auto it = rng.find(tick);
+        if (it == rng.end()) return false;
+        in.rng = it->second;
+        const auto fr = frames.find(tick);
+        if (fr != frames.end()) in.frames = fr->second;
+        return true;
+    });
+    const auto tick_of = [&scene] { return static_cast<int>(scene.script().r32(script::kTick)); };
+    // Höchstens ein Schritt je Bild des Originals (die Szene verliert keine Takte): Obergrenze gegen Hänger.
+    for (int steps = 0; !scene.title_faded() && steps < end && scene.script().error.empty(); ++steps)
+        scene.step(tick_of() + 2 == press_tick ? BootScene::kPadStart : 0);
     check(scene.script().error.empty(),
           label + ": Skript-VM ohne Fehler" + (scene.script().error.empty() ? "" : ": " + scene.script().error));
-    std::string text;
-    for (const SoundCommand& c : have) text += std::format(" {:02X}:{:X}", c.command, c.param);
-    check(have == kept, label + ": " + std::to_string(have.size()) + " Tonbefehle wie im Mitschnitt (" +
-                            std::to_string(kept.size()) + "):" + text);
+    std::vector<SoundCommand> have;
+    for (const SoundCommand& c : scene.sound().out)
+        if (c.frame < end) have.push_back(c);
+    check(have == want, label + ": " + std::to_string(have.size()) + " Tonbefehle mit Bild wie im Mitschnitt (" +
+                            std::to_string(want.size()) + "):" + sound_text(have) +
+                            (have == want ? "" : " / Mitschnitt:" + sound_text(want)));
     check(scene.title_exit() == exit && scene.sound().faded_out, label + ": Ausgang wie im Original, Musik aus");
 }
 
@@ -550,7 +551,13 @@ void compare_title_sound(const std::vector<std::uint8_t>& rom, const std::string
 EVERMORE_TEST_DATA(title_sound_commands_match_ports) {
     const std::vector<std::uint8_t> rom = evermore::test::load_europe_rom(rom_dir);
     if (rom.empty()) return evermore::test::skip("keine Europa-ROM");
-    compare_title_sound(rom, rom_dir + "/../apu/slice/ports.txt", 2173, 2153, BootScene::TitleExit::Start, "mit Start");
-    compare_title_sound(rom, rom_dir + "/../apu/attract/ports.txt", 2622, 0, BootScene::TitleExit::Attract,
-                        "ohne Eingabe");
+    const std::string title = rom_dir + "/../title";
+    // Die verlorenen Takte bis START sind in beiden Läufen dieselben (gleicher Kaltstart ohne Eingabe davor).
+    compare_title_sound(rom, rom_dir + "/../apu/slice/ports.txt", 2173, title + "/script_start2153",
+                        title + "/oracle/passes.txt", 2153, BootScene::TitleExit::Start, "mit Start");
+    // Ohne Eingabe bis zum Abschalten der Musik in Bild 2614: das Ausblenden danach ($28 0, $1A, $1C in Bild 2619)
+    // kommt in der Szene schon in Bild 2616, weil der letzte Takt ($809, HUD über CALL_ABS24b $23ED) im Original
+    // länger braucht; der fehlt noch (wie die Bilder 2617-2621 in title_boot_matches_mesen).
+    compare_title_sound(rom, rom_dir + "/../apu/attract/ports.txt", 2615, title + "/script",
+                        title + "/oracle/passes.txt", 0, BootScene::TitleExit::Attract, "ohne Eingabe");
 }

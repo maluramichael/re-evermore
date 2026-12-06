@@ -7,6 +7,7 @@
 #include <chrono>
 #include <cstdio>
 #include <filesystem>
+#include <format>
 #include <fstream>
 #include <memory>
 #include <string>
@@ -333,6 +334,10 @@ EVERMORE_TEST_DATA(game_flow_logo_to_intro) {
     GameSetup setup;
     Game* game_ptr = nullptr;
     setup.play_song = [&](int song) { songs.emplace_back(game_ptr ? game_ptr->flow().scene().frame() : 1, song); };
+    std::vector<SoundCommand> title_sounds;  // Befehle der Szenen an den Ton bis zur Namenseingabe
+    setup.send_sound = [&](const SoundCommand& c) {
+        if (c.frame < 2173) title_sounds.push_back(c);
+    };
     Game game(*data, std::make_unique<BootStage>(*data), setup);
     game_ptr = &game;
     std::string err;
@@ -369,6 +374,23 @@ EVERMORE_TEST_DATA(game_flow_logo_to_intro) {
             for (const auto& [f, song] : songs) t += " " + std::to_string(song) + "@" + std::to_string(f);
             return t;
         }());
+    // Befehle der Titelszene an den Ton gegen den Port-Mitschnitt desselben Laufs (START in Bild 2153): Folge gleich,
+    // Bilder gleich bis auf die Zeit zwischen dem ersten verlorenen Takt (Blitz, Bild 1635) und START, weil der Ablauf
+    // ohne Verzugsmodell keine Takte verliert (Bilder dort: tests/test_title.cpp, title_sound_commands_match_ports).
+    const auto ports = evermore::test::load_port_commands(rom_dir + "/../apu/slice/ports.txt", 380, 2173);
+    if (ports.empty()) return skip("kein Port-Mitschnitt unter " + rom_dir + "/../apu/slice");
+    bool same = title_sounds.size() == ports.size();
+    std::string text;
+    for (std::size_t i = 0; i < title_sounds.size(); ++i) {
+        const SoundCommand& c = title_sounds[i];
+        text += std::format(" {}:{:02X}", c.frame, c.cmd);
+        if (i >= ports.size()) continue;
+        const SoundCommand& p = ports[i];
+        const bool lag = p.frame > 1635 && p.frame < 2153;
+        same = same && c.cmd == p.cmd && c.p0 == p.p0 && c.p1 == p.p1 && (lag || c.frame == p.frame);
+    }
+    check(same, std::to_string(title_sounds.size()) + " Tonbefehle der Titelszene wie im Mitschnitt (" +
+                    std::to_string(ports.size()) + "), Ausblenden $28 F0..10 in Bild 2155-2169:" + text);
     check(!IsWindowVisible(w.hwnd()), "Fenster blieb unsichtbar");
 }
 

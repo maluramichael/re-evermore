@@ -6,23 +6,16 @@
 #include <vector>
 
 #include "scene/field.h"
+#include "scene/sound_command.h"
 #include "script/host.h"
 #include "script/vm.h"
 
 namespace evermore {
 
-// Befehl an den Tontreiber wie $8C84F1 ihn schickt: Kommando und Parameter (secret-of-evermore-re docs/audio.md,
-// "Command protocol": $04 Klang, $16 feste Stereolage, $1A alle Stimmen aus, $1C Stimmen aus nach Parameter, $28
-// Musiklautstärke, $2A Tempo, $30 Klangparameter).
-struct SoundCommand {
-    std::uint8_t command = 0;
-    std::uint16_t param = 0;
-    bool operator==(const SoundCommand&) const = default;
-};
-
 // Ton der Titelszene als Zustand: Musiklautstärke $9A, Blendschritt $9B (je Durchlauf, mit Vorzeichen), das zuletzt
-// verlangte Lied und die Befehle des laufenden Takts in ihrer Reihenfolge. Bis engine/audio Befehle annimmt, hält die
-// Szene sie hier fest.
+// verlangte Lied und alle Befehle an den Treiber seit dem Einschalten (secret-of-evermore-re docs/audio.md, "Command
+// protocol": $04 Klang, $16 feste Stereolage, $1A alle Stimmen aus, $1C Stimmen aus nach Parameter, $28
+// Musiklautstärke, $2A Tempo, $30 Klangparameter), jeder mit dem Bild, in dem das Original ihn schickt.
 struct TitleSound {
     static constexpr std::uint8_t kSfx = 0x04, kKeyOffAll = 0x1A, kKeyOff = 0x1C, kVolume = 0x28;
     static constexpr std::uint8_t kPanning = 0x16, kTempo = 0x2A, kNoop = 0x2C, kSfxParams = 0x30;
@@ -31,9 +24,17 @@ struct TitleSound {
     int song = -1;             // Lied aus MUSIC ($8C87E0, wie der Treiber zählt: Lied 1 = 0), -1 = keins
     bool faded_out = false;    // Musik ausgeblendet und abgeschaltet ($8C89B7 oder $8EE563), bis zum nächsten MUSIC
     std::uint8_t counter = 1;  // $9F, Zähler des zuletzt gesendeten Kommandos (Port 2)
-    std::vector<SoundCommand> out;
+    int now = 0;               // Bild, in dem die Szene steht (setzt sie)
+    int frame = 0;             // Bild für die nächsten Befehle (setzt die Szene; später als now: gehalten)
+    // MUSIC wartet im Lader $8C85E7, bis das Lied hochgeladen und gestartet ist: so viele Bilder nach dem MUSIC
+    // kommen die folgenden Befehle desselben Durchlaufs (setzt die Szene, 0 = gleich).
+    int music_wait = 0;
+    std::vector<SoundCommand> out;   // alle Befehle, die hinausgegangen sind, in Reihenfolge
+    std::vector<SoundCommand> held;  // Befehle hinter einem wartenden MUSIC, bis ihr Bild erreicht ist
 
     void send(std::uint8_t command, std::uint16_t param);
+    // Bild f beginnt: now = f, gehaltene Befehle bis Bild f hinausgeben.
+    void release(int f);
     // $8C89B7, einmal je Durchlauf der Hauptschleife: Lautstärke um $9B weiter, am Ende alle Stimmen aus.
     void tick();
 };

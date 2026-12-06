@@ -52,6 +52,7 @@ constexpr int kLoopFirst = kDisplayOn + 0x18;
 constexpr int kTitleOam = 386;     // OAM mit dem Byte an $808DB2 gefüllt ($808F26)
 constexpr int kTitleSetup = 387;   // Register ($8EE08B, Lader $909010), erste Paletten, NMI wieder an
 constexpr int kTitleSecond = 420;  // zweiter Durchlauf der Engine-Initialisierung: Paletten, Multiplikator
+constexpr int kTitleScript = 422;  // Startskript von Karte 97 bis MUSIC (Port-Mitschnitt: $1A $2A $2C in Bild 422)
 constexpr int kTitleFadeIn = 507;  // Helligkeit 1 bis 15 und Kamerafahrt beginnen
 constexpr int kTitleMap = 506;     // Ergebnis des Kartenladers im VRAM, BG1-Tilemap gefüllt ($909380)
 
@@ -297,14 +298,12 @@ void BootScene::title_vram() {
     title_load_map();
 }
 
-void BootScene::title_load_map() {
+void BootScene::title_load_script() {
     // Kartenlader und Startskript von Karte 97 im ersten Takt der Hauptschleife (Bilder 421-506): das Skript läuft
-    // bis zu seinem ersten YIELD, Befehl $26 setzt die Kamera aufs Ziel (0, 528); damit füllt der Lader die Tilemaps.
+    // bis zu seinem ersten YIELD, Befehl $26 setzt die Kamera aufs Ziel (0, 528). Sein MUSIC schickt das Original in
+    // Bild 422 (Port-Mitschnitt) und wartet im Lader, bis das Lied läuft; die Befehle danach kommen in Bild 505, kurz
+    // bevor der Lader fertig ist. Zu sehen ist davon bis zum Ende des Laders nichts (Zwangsaustastung, title_load_map).
     field_.emplace(d_.title_room_data);
-    FieldCarry before;  // Bank $7F vor dem Lader: nur der BG3-Puffer $7FC800
-    before.bank7f.assign(0x10000, 0);
-    std::copy_n(bg3_.map().begin() + kVramBg3Map, 0x800, before.bank7f.begin() + kBank7fBg3);
-    snes_.emplace(*field_, std::move(before), ppu_.vram);
     title_host_.emplace(*field_, vm_);
     install_title_ops(vm_, *title_host_, sound_);
     actors_.emplace(rom_, *field_);
@@ -322,8 +321,18 @@ void BootScene::title_load_map() {
     // Das Startskript $93:E1D4, das Karte 97 lädt, belegt Slot $28FC noch; das Kartenskript bekommt den nächsten.
     vm_.w16(script::kSlotBase + script::kSlotState, static_cast<std::uint16_t>(script::SlotState::Run));
     vm_.start_map(d_.title_room);
+    sound_.music_wait = kTitleMap - 1 - kTitleScript;
     vm_.run_slots();
+    sound_.music_wait = 0;
     vm_.w16(script::kSlotBase + script::kSlotState, static_cast<std::uint16_t>(script::SlotState::Free));
+}
+
+void BootScene::title_load_map() {
+    // Ende des Laders: Rest des ersten Takts ($8FAF5F bis $8C89B7) und die Tilemaps nach der Kamera des Skripts.
+    FieldCarry before;  // Bank $7F vor dem Lader: nur der BG3-Puffer $7FC800
+    before.bank7f.assign(0x10000, 0);
+    std::copy_n(bg3_.map().begin() + kVramBg3Map, 0x800, before.bank7f.begin() + kBank7fBg3);
+    snes_.emplace(*field_, std::move(before), ppu_.vram);
     actors_->tick(vm_);
     field_->set_camera(vm_.r16(script::kScrollX), vm_.r16(script::kScrollY));
     snes_->fill(*field_);
@@ -342,6 +351,9 @@ void BootScene::title_exit_fade() {
         // nächsten: erst danach kommt die erste Stufe (Abzug mit Start in Bild 2200: E in Bild 2205).
         exit_phase_ = ExitPhase::Fading;
     } else if (exit_phase_ == ExitPhase::Fading) {
+        // Lautstärke zwei Bilder vor der Helligkeit, die sie zeigt (Port-Mitschnitt mit START in Bild 2153: $28 F0 in
+        // Bild 2155, $1A und $1C in 2169; Namenseingabe ab 2173 wie im Orakel).
+        sound_.frame = frame_ - 2 + lost_;
         sound_.send(TitleSound::kVolume, static_cast<std::uint16_t>(exit_counter_ << 4));
         sh_.inidisp = static_cast<std::uint8_t>((sh_.inidisp & 0x80) | exit_counter_);
         if (--exit_counter_ <= 0) {
@@ -372,6 +384,9 @@ void BootScene::title_tick(bool first, std::uint16_t pad_new) {
         if (rng_source_ && rng_source_(vm_.r32(script::kTick) + 1, in))
             for (std::size_t i = 0; i < in.rng.size(); ++i)
                 vm_.w16(static_cast<std::uint32_t>(script::kRng + 2 * i), in.rng[i]);
+        // Der Takt läuft im Bild vor dem, das ihn zeigt (Port-Mitschnitt: Klang des Blitzes in Bild 1635).
+        lost_ += in.frames - 1;
+        sound_.frame = frame_ - 1 + lost_;
         vm_.tick();
         actors_->tick(vm_, in.frames);  // $8FAF5F
         field_->tick_objects();
@@ -432,7 +447,9 @@ void BootScene::title_sprites_nmi() {
 
 void BootScene::step(std::uint16_t pad_new) {
     const int f = ++frame_;
-    sound_.out.clear();
+    // Tonbefehle tragen das Bild des Originals: Bild f plus die Takte, die das Original bis hier länger brauchte.
+    sound_.release(f + lost_);
+    sound_.frame = f + lost_;
 
     // Hauptschleife vor der NMI.
     if (f == kBlank) sh_.inidisp = 0x80;
@@ -447,10 +464,11 @@ void BootScene::step(std::uint16_t pad_new) {
     if (f == kTitleOam) {  // $808E99: OAM-Schatten, Tabellen und OAM leer
         sprites_.full_init();
         sprites_.write(ppu_);
+        // Tonbefehle beim Aufbau (Port-Mitschnitt des Slice-Orakels, .local/apu/slice/ports.txt): $16 in Bild 386,
+        // nach der NMI $1A und $1C in Bild 387.
+        sound_.send(TitleSound::kPanning, 0);
     }
     if (f == kTitleSetup) {
-        // Tonbefehle beim Aufbau (Port-Mitschnitt des Slice-Orakels, .local/apu/slice/ports.txt, Bilder 386/387).
-        sound_.send(TitleSound::kPanning, 0);
         sound_.send(TitleSound::kKeyOffAll, 0);
         sound_.send(TitleSound::kKeyOff, 0x8000);
         title_registers();
@@ -462,6 +480,7 @@ void BootScene::step(std::uint16_t pad_new) {
         fill_multiply(ppu_.regs, writer_, kMirrorFill);
         fill_multiply(ppu_.regs, writer_, kHudRectTile);
     }
+    if (f == kTitleScript) title_load_script();
     if (f == kTitleMap) title_vram();
     if (f >= kTitleFadeIn && !title_done())
         title_tick(f == kTitleFadeIn, pad_new);

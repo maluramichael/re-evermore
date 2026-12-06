@@ -375,8 +375,8 @@ EVERMORE_TEST_DATA(audio_play_song_estimate) {
 }
 
 // Ton des Ablaufs (game::GameAudio) mit den Liedwünschen, wie sie die Szenen schicken (tests/test_game.cpp: still,
-// Titel ab 422, Namenseingabe ab 2187): bis zum Liedwechsel bit-gleich zum Titelskript, danach Lied 22 hochgeladen
-// und gestartet.
+// Titel ab 422, Namenseingabe ab 2187): bis zum ersten Befehl der Titelszene (Bild 386, den schickt die Szene selbst,
+// tests/test_game.cpp) bit-gleich zum Titelskript, danach die Lieder 1 und 22 hochgeladen und gestartet.
 EVERMORE_TEST_DATA(audio_game_audio_follows_scenes) {
     const std::vector<std::uint8_t> rom = test::load_europe_rom(rom_dir);
     game::GameAudio ga(rom, false);
@@ -389,19 +389,19 @@ EVERMORE_TEST_DATA(audio_game_audio_follows_scenes) {
         if (f == 2187) ga.play(game::kNameSong);
         ga.frame(f);
     }
+    const auto scene = static_cast<std::uint64_t>(static_cast<double>(audio::frame_master(386)) * audio::kClockRatio);
     const auto change = static_cast<std::uint64_t>(static_cast<double>(audio::frame_master(2187)) * audio::kClockRatio);
     snd.run_until(change);
     audio::Sound title(audio::extract_songs(rom));
     audio::send_title_sound(title);
-    title.run_until(change);
-    // Bis zum Takt des Liedwechsels (danach wirkt dort schon Kommando $0E für Lied 22).
-    const auto n = static_cast<std::ptrdiff_t>(change / 64 * 2);
+    title.run_until(scene);
+    const auto n = static_cast<std::ptrdiff_t>(scene / 64 * 2);
     const std::vector<std::int16_t>& a = snd.apu().samples;
     const std::vector<std::int16_t>& b = title.apu().samples;
     const bool long_enough = std::ssize(a) >= n && std::ssize(b) >= n;
     const auto first = long_enough ? std::mismatch(a.begin(), a.begin() + n, b.begin()).first - a.begin() : 0;
     check(long_enough && first == n,
-          "bis Bild 2187 bit-gleich zum Titelskript (" + std::to_string(n / 2) + " Samples" +
+          "bis Bild 386 bit-gleich zum Titelskript (" + std::to_string(n / 2) + " Samples" +
               (first < n ? ", erster Unterschied bei " + std::to_string(first / 2) : std::string()) + ")");
     snd.run_until(change + 100 * 41006);  // Hochladen von Lied 22: gut 75 Bilder
     check(entries == 4, "Treiber, Lied 0, 1 und 22 geladen (" + std::to_string(entries) + " Einsprünge)");

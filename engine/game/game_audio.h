@@ -2,9 +2,9 @@
 // Ton des Ablaufs: der Nachbau des Soundtreibers (audio::Sound) über XAudio2. Die Szenen melden über Game, welches
 // Lied sie verlangen (Scene::song) und in welchem Bild sie stehen; daraus werden Kommandos zum Bild F.
 //
-// Beim Einschalten läuft der Ton des Originals vom Einschalten bis zum Titel Bild für Bild nach (audio/title_sound,
-// bit-gleich geprüft), bis die Szene ein anderes Lied verlangt oder die Titelmusik ohne Eingabe ausliefe (Bild
-// 2600). Jedes andere Lied startet wie im Spiel mit Sound::play_song_at (Hochladen geschätzt). Beginnt der Ablauf
+// Beim Einschalten läuft der Ton des Originals bis zum Titel nach (audio/title_sound bis Bild 379: Treiber und Lied
+// 0, bit-gleich geprüft). Ab dem Titel schicken die Szenen ihre Befehle selbst (send, Scene::sounds), Lieder starten
+// wie im Spiel mit Sound::play_song_at (Hochladen geschätzt). Beginnt der Ablauf
 // nicht beim Einschalten (-room, -start), lädt der Ton erst Treiber und Lied 0 und verschiebt die Bildnummern so,
 // dass das Lied der ersten Szene gleich danach beginnt.
 //
@@ -47,7 +47,6 @@ private:
     std::unique_ptr<audio::Sound> sound_;  // nullptr: stumm
     std::optional<int> pending_;
     int base_ = -1;         // Tonbild = Szenenbild - base_ (-1: noch kein Bild gesehen)
-    int title_next_ = -1;   // nächstes Tonbild des Titelskripts, -1: Titelskript aus
     bool playing_ = false;  // ein Lied läuft
     bool audible_ = false;
     AudioOut out_;  // zuletzt: wird zuerst zerstört und hält vorher den Ausgabethread an
