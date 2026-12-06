@@ -97,16 +97,14 @@ struct OpenCheckpoints {
     int first, last;
     std::string_view why;
 };
-constexpr std::array<OpenCheckpoints, 5> kE2eOpen = {{
+constexpr std::array<OpenCheckpoints, 4> kE2eOpen = {{
     {43, 57, "Fensterkacheln $20CD-$20DB (43 auch ab $205A): Reste eines Textfensters, das Bild ist gleich"},
     {58, 58, "wie 44-57, dazu BG-Zeichen ab $A4CA"},
     {59, 67,
      "Tilemaps BG1/BG2 in Zeile 3 auf Karte 70 ($00C0-$00FF, $08C0-$08FF; hängen am Zufall von kWhyIntroBolt), "
      "Fensterkacheln $20CD; 66-67 BG3-Fensterrand in Spalte 0"},
-    {68, 72, "BG3-Fensterrand $10C1/$1301; 68 dazu BG1/BG2 $04C9/$0CC9; das Bild ist gleich (72 in der Kartenszene)"},
-    {73, 73,
-     "das Textfenster \"Now what?\" schließt im Original, nachdem der Spieler übernommen hat; die Kartenszene schließt "
-     "keine Fenster (S6); sonst wie 72"},
+    {68, 74,
+     "BG3-Fensterrand $10C1/$1301; 68 dazu BG1/BG2 $04C9/$0CC9; das Bild ist gleich (ab 72 schon in der Kartenszene)"},
 }};
 
 // Benannte Abweichungen an Pflicht-Prüfpunkten, je mit Grund: Speicherbereiche (Byteadressen bzw. Farbindizes,
@@ -137,7 +135,7 @@ constexpr std::string_view kWhyIntroBolt =
     "Blitze auf Karte 70 (ab Bild 13552): ihre Form zieht das Original aus dem Zufall der Leerlaufschleife; davon "
     "hängen die Plätze der Sprite-Zeichen, die Reste in unbenutzten Plätzen und die hohen OAM-Bits hinter dem letzten "
     "Eintrag ab. Mit dem Zufall des Originals ist alles gleich (tests/test_intro.cpp, set_bolt_rng)";
-constexpr std::array<Allowed, 12> kE2eAllowed = {{
+constexpr std::array<Allowed, 15> kE2eAllowed = {{
     {Allowed::Where::Vram, 12, 12, 0x0800, 0x0C00, kWhyBolt},  // BG1-Tilemap des Schriftzugs
     {Allowed::Where::Oam, 12, 12, 0x0000, 0x0200, kWhyBolt},   // Blitz-Sprites
     // Zeichen der Blitz-Sprites, danach Reste in unbenutzten Plätzen, bis die Figuren des Vorspanns sie neu belegen
@@ -145,13 +143,16 @@ constexpr std::array<Allowed, 12> kE2eAllowed = {{
     {Allowed::Where::Vram, 12, 24, 0xD000, 0xD800, kWhyBolt},
     {Allowed::Where::Oam, 12, 20, 0x0200, 0x0220, kWhyBolt},  // Größenbits der Blitz-Sprites unter dem Bild
     {Allowed::Where::Vram, 17, 20, 0xAC8A, 0xB33D, kWhyTitlePhase},
-    {Allowed::Where::Vram, 21, 72, 0xB0A2, 0xB33D, kWhyTitleRemnant},
-    {Allowed::Where::Vram, 55, 73, 0xE100, 0xE6F0, kWhyIntroBolt},  // 16x16-Plätze der Blitzglieder
-    {Allowed::Where::Vram, 68, 73, 0xF180, 0xF400, kWhyIntroBolt},  // ab 68 in anderer Folge belegte Plätze
+    {Allowed::Where::Vram, 21, 74, 0xB0A2, 0xB33D, kWhyTitleRemnant},
+    {Allowed::Where::Vram, 55, 74, 0xE100, 0xE6F0, kWhyIntroBolt},  // 16x16-Plätze der Blitzglieder
+    {Allowed::Where::Vram, 68, 74, 0xF180, 0xF400, kWhyIntroBolt},  // ab 68 in anderer Folge belegte Plätze
     {Allowed::Where::Oam, 55, 55, 0x0000, 0x0034, kWhyIntroBolt},   // Blitz-Sprites
-    {Allowed::Where::Oam, 55, 73, 0x0200, 0x0209, kWhyIntroBolt},   // Größenbits unter dem Bild
-    {Allowed::Where::Oam, 68, 68, 0x003E, 0x003F, kWhyIntroBolt},   // Kachelnummer eines Eintrags: anderer Platz
-    {Allowed::Where::Oam, 70, 73, 0x0002, 0x0003, kWhyIntroBolt},   // Kachelnummer der HUD-Figur: anderer Platz
+    {Allowed::Where::Oam, 55, 55, 0x0200, 0x0203, kWhyIntroBolt},   // ihre Größenbits
+    {Allowed::Where::Oam, 56, 58, 0x0202, 0x0204, kWhyIntroBolt},   // Bits hinter dem letzten Eintrag
+    {Allowed::Where::Oam, 56, 64, 0x0206, 0x0207, kWhyIntroBolt},
+    {Allowed::Where::Oam, 56, 74, 0x0207, 0x0209, kWhyIntroBolt},
+    {Allowed::Where::Oam, 68, 68, 0x003E, 0x003F, kWhyIntroBolt},  // Kachelnummer eines Eintrags: anderer Platz
+    {Allowed::Where::Oam, 70, 74, 0x0002, 0x0003, kWhyIntroBolt},  // Kachelnummer der HUD-Figur: anderer Platz
 }};
 
 // Bildbereiche (Pixel, einschließlich), in denen ein Pflicht-Prüfpunkt abweichen darf; außerhalb muss das Bild gleich
