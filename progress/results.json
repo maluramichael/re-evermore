@@ -28,6 +28,9 @@
   "display_presenter_factory",
   "display_scale_table",
   "dsp_brr_direct_gain",
+  "e2e_actor_chain_valid",
+  "e2e_flow_matches_oracle",
+  "e2e_scene_carry",
   "field_matches_oracle",
   "field_sequence_matches_capture",
   "game_debug_keys",
@@ -142,6 +145,10 @@
   "audio_slice_segments": [
    18,
    18
+  ],
+  "e2e_checkpoints_pixel_exact": [
+   28,
+   123
   ],
   "field_checkpoints_cgram": [
    50,
