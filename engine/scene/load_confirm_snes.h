@@ -1,0 +1,72 @@
+#pragma once
+// SNES-Ausgabe der Ladefrage: Fenster und Rahmen wie die anderen Menüs, Porträts, Symbole und Cursor über die
+// Figuren-Engine (engine/sprite: SpriteSnes für OAM und Sprite-Plätze, ObjPaletteSnes für die OBJ-Paletten).
+#include <cstdint>
+#include <span>
+
+#include "gfx/ppu.h"
+#include "scene/load_confirm.h"
+#include "scene/name_entry.h"
+#include "scene/ppu_writer.h"
+#include "scene/snes_frame.h"
+#include "sprite/obj_palette_snes.h"
+#include "sprite/sprite_snes.h"
+
+namespace evermore {
+
+class LoadConfirmSnes {
+public:
+    LoadConfirmSnes(const NameEntryData& base, const LoadConfirmData& data, std::span<const std::uint8_t> rom,
+                    const PpuState& start);
+    // hält Referenzen auf die Daten
+    LoadConfirmSnes(NameEntryData&&, const LoadConfirmData&, std::span<const std::uint8_t>, const PpuState&) = delete;
+    LoadConfirmSnes(const NameEntryData&, LoadConfirmData&&, std::span<const std::uint8_t>, const PpuState&) = delete;
+
+    // Tabellen der Sprite-Plätze, wie das Spiel sie bis hierher geführt hat (WRAM-Abzug, 128 KB). Ohne das beginnt
+    // die Engine leer (full_init): dieselben Bilder, aber andere Plätze im VRAM.
+    void restore_sprites(std::span<const std::uint8_t> wram) { sprites_.restore_from_wram(wram); }
+    void render(const LoadConfirmState& st);
+    const PpuState& ppu() const { return ppu_; }
+
+private:
+    void setup(const LoadConfirmState& st);
+    void draw_sprites(const LoadConfirmState& st);
+
+    const NameEntryData& base_;
+    const LoadConfirmData& d_;
+    PpuState ppu_;
+    PpuRegWriter writer_;
+    NmiShadows sh_;
+    SpriteSnes sprites_;
+    ObjPaletteSnes palettes_;
+};
+
+// Szene = Zustand + SNES-Ausgabe.
+class LoadConfirmScene {
+public:
+    using Choice = LoadConfirmState::Choice;
+
+    LoadConfirmScene(const NameEntryData& base, const LoadConfirmData& data, std::span<const std::uint8_t> rom,
+                     const Sram& sram, int slot, const PpuState& start, int first_frame)
+        : state_(base, data, sram, slot, first_frame), snes_(base, data, rom, start) {}
+    LoadConfirmScene(NameEntryData&&, const LoadConfirmData&, std::span<const std::uint8_t>, const Sram&, int,
+                     const PpuState&, int) = delete;
+    LoadConfirmScene(const NameEntryData&, LoadConfirmData&&, std::span<const std::uint8_t>, const Sram&, int,
+                     const PpuState&, int) = delete;
+
+    void restore_sprites(std::span<const std::uint8_t> wram) { snes_.restore_sprites(wram); }
+    int frame() const { return state_.frame(); }
+    const PpuState& state() const { return snes_.ppu(); }
+    const LoadConfirmState& logic() const { return state_; }
+    void step(std::uint16_t buttons) {
+        state_.step(buttons);
+        snes_.render(state_);
+    }
+    Choice choice() const { return state_.choice(); }
+
+private:
+    LoadConfirmState state_;
+    LoadConfirmSnes snes_;
+};
+
+}  // namespace evermore

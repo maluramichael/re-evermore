@@ -163,7 +163,7 @@ void NameEntrySnes::render(const NameEntryState& st) {
     if (cursor_graphics_) compose_cursors(st);
     if (st.flash_step() > 0)
         writer_.write(ppu_.regs, 0x2106, kMosaicFlash[static_cast<std::size_t>(st.flash_step() - 1)]);
-    if (!st.blank()) sh_.inidisp = static_cast<std::uint8_t>(st.brightness());
+    sh_.inidisp = st.blank() ? std::uint8_t{0x8F} : static_cast<std::uint8_t>(st.brightness());
     if (f >= st.first_frame() + 1) sh_.write(ppu_.regs, writer_);
 }
 

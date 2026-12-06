@@ -233,15 +233,17 @@ void NameEntryState::delete_char() {
 }
 
 void NameEntryState::step_brightness(int f) {
-    // Einblenden 1 pro Bild bis 15, Ausblenden vier Bilder nach dem Ende 1 pro Bild bis 1.
+    // Einblenden 1 pro Bild bis 15, Ausblenden vier Bilder nach dem Ende 1 pro Bild bis 1, im Bild danach
+    // Zwangsaustastung ($808C70: $8EE563 nach der Rückkehr aus $8D824F; Orakel: Helligkeit 1 in 2619, $8F ab 2620).
+    // Erst im schwarzen Bild ist die Szene fertig, so übergibt der Ablauf ohne harten Schnitt.
     if (fade_in_ > 0 && fade_in_ <= 15) {
         brightness_ = fade_in_++;
         blank_ = false;
     }
     if (finish_frame_ >= 0 && f >= finish_frame_ + 4) {
         brightness_ = std::max(15 - (f - finish_frame_ - 3), 1);
-        blank_ = false;
-        if (f == finish_frame_ + 17) done_ = true;  // Bild finish + 18 gehört der nächsten Szene
+        blank_ = f >= finish_frame_ + 18;
+        if (f == finish_frame_ + 18) done_ = true;
     }
 }
 

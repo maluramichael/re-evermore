@@ -3,7 +3,7 @@
 // "Boy" eintippen, START). Abzug: secret-of-evermore-re tools/text_name_dump.py (title_dump.lua mit den Eingaben
 // des Orakels), abgelegt unter <rom-ordner>/../name/oracle_boy/ (regs.txt, cgram.bin, oam.bin je Bild, vram.txt
 // mit FNV-1a je Bild, fNNNNN_*.bin an einzelnen Bildern). Die Szene startet mit dem Stand am Anfang von Bild 2173
-// (Ende des Titels) und läuft bis 2619 (danach übernimmt der Vorspann).
+// (Ende des Titels) und läuft bis 2620 (Helligkeit 1 in 2619, schwarz ab 2620; danach übernimmt der Vorspann).
 // Verglichen werden je Bild Register, CGRAM und OAM ab 2174 und das VRAM ab 2189: in 2174-2188 zeichnet das Spiel
 // Fenster und Texte so schnell, wie die CPU rechnet (Zwangsaustastung, unsichtbar), die Szene schreibt den Endstand
 // im ersten Bild.
@@ -21,6 +21,7 @@
 #include "check.h"
 #include "rom/rom_check.h"
 #include "save/sram.h"
+#include "scene/load_confirm_snes.h"
 #include "scene/load_menu_snes.h"
 #include "scene/name_entry_snes.h"
 
@@ -246,13 +247,15 @@ void run_case(const std::string& rom_dir, const std::string& name, const std::st
     NameEntryScene scene(d, start, kNameFirst);
     const auto inputs = parse_inputs(input_list);
     Compare cmp{o};
-    while (!scene.done() && scene.frame() <= last) {
+    while (!scene.done() && scene.frame() < last) {
         const int in_frame = scene.frame();
         scene.step(inputs.count(in_frame) ? inputs.at(in_frame) : 0);
         const int f = scene.frame();
-        if (f > last) break;
+        if (f >= last) break;  // im letzten Bild schreibt schon die nächste Szene; dort zählt nur das Schwarz
         cmp.frame(f, scene.state(), f >= kNameVramFrom);
     }
+    check(scene.state().regs.inidisp == 0x8F && o.regs.count(last) && !o.regs[last].empty() && o.regs[last][0] == 0x8F,
+          name + ": letztes Bild schwarz (Zwangsaustastung) wie im Orakel");
     check(scene.done() && scene.frame() == last,
           name + ": Szene endet mit Bild " + std::to_string(last) + ", Stand " + std::to_string(scene.frame()));
     check(scene.name() == std::vector<std::uint8_t>(expect.begin(), expect.end()),
@@ -291,11 +294,11 @@ bool load_menu_case(const std::string& rom_dir, const std::string& dump, MenuCas
 }  // namespace
 
 EVERMORE_TEST_DATA(name_entry_oracle_boy) {
-    run_case(rom_dir, "oracle_boy", kInputsBoy, 2619, "Boy");
+    run_case(rom_dir, "oracle_boy", kInputsBoy, 2620, "Boy");
 }
 
 EVERMORE_TEST_DATA(name_entry_oracle_ext) {
-    run_case(rom_dir, "oracle_ext", inputs_ext(), 2839, "Gfffffffffffffff");
+    run_case(rom_dir, "oracle_ext", inputs_ext(), 2840, "Gfffffffffffffff");
 }
 
 EVERMORE_TEST(menu_number_groups_thousands) {
@@ -358,5 +361,16 @@ EVERMORE_TEST_DATA(load_menu_load) {
     }
     check(load.done() && load.choice() == LoadMenuScene::Choice::Load && load.cursor() == 2 && load.frame() == 2319,
           "Lademenü: Platz 3 gewählt, Ladefrage ab Bild 2319 (Stand " + std::to_string(load.frame()) + ")");
-    cmp.report("Lademenü, Weg Laden", "load_menu_frames_load");
+    // Ladefrage bis zum Ende des Abzugs; die Plätze der Sprite-Engine aus dem WRAM in 2320 (bis 2322 unbenutzt).
+    const auto wram = slurp(c.dir + "/f02320_wram.bin");
+    if (wram.size() != 0x20000) return check(false, "Ladefrage: WRAM-Abzug f02320 vorhanden");
+    const LoadConfirmData cdata = extract_load_confirm(c.rom);
+    LoadConfirmScene confirm(base, cdata, c.rom, c.sram, load.cursor(), load.state(), load.frame());
+    confirm.restore_sprites(wram);
+    while (confirm.frame() < 2360) {
+        confirm.step(0);
+        cmp.frame(confirm.frame(), confirm.state(), confirm.frame() >= 2325);
+    }
+    check(confirm.choice() == LoadConfirmScene::Choice::None, "Ladefrage: ohne Taste keine Wahl");
+    cmp.report("Lademenü und Ladefrage", "load_menu_frames_load");
 }
