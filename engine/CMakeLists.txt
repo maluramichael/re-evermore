@@ -1,4 +1,4 @@
-# Engine-Bibliothek. Abhängigkeiten nur von oben nach unten: platform -> gfx -> world -> codec, rom -> core.
+# Engine-Bibliothek. Abhängigkeiten nur von oben nach unten: platform -> scene -> gfx, text, audio -> world -> codec, rom -> core.
 # core und rom brauchen keine Fensterfunktionen und laufen ohne Fenster im Test.
 add_library(evermore_engine STATIC
   audio/apu.cpp audio/apu.h
@@ -31,4 +31,4 @@ add_library(evermore_engine STATIC
 )
 target_include_directories(evermore_engine PUBLIC ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_SOURCE_DIR}/third_party/snes_dsp)
 target_compile_definitions(evermore_engine PUBLIC EVERMORE_VERSION="${EVERMORE_VERSION}")
-target_link_libraries(evermore_engine PUBLIC bcrypt user32 gdi32 xaudio2 ole32)
+target_link_libraries(evermore_engine PUBLIC bcrypt user32 gdi32 ole32 windowscodecs d3d11 dxgi d3dcompiler xaudio2)
