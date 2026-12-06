@@ -76,6 +76,28 @@ MoverKind kind_of(std::uint16_t address) {
     return address == kDog ? MoverKind::Dog : MoverKind::Boy;
 }
 
+CameraRules camera_rules_from_wram(std::span<const std::uint8_t> wram) {
+    CameraRules r;
+    r.left = w(wram, kWramCamNear);
+    r.right = w(wram, kWramCamNear + 2);
+    r.top = w(wram, kWramCamNear + 4);
+    r.bottom = w(wram, kWramCamNear + 6);
+    r.min_x = w(wram, kWramCamWindow);
+    r.min_y = w(wram, kWramCamWindow + 2);
+    r.max_x = w(wram, kWramCamWindow + 4);
+    r.max_y = w(wram, kWramCamWindow + 6);
+    r.view_max_x = w(wram, kWramViewMax);
+    r.view_max_y = w(wram, kWramViewMax + 2);
+    r.speed = w(wram, kWramCamSpeed);
+    r.forced_x = w(wram, kWramCamForced);
+    r.forced_y = w(wram, kWramCamForced + 2);
+    r.lock_flags = w(wram, kWramCamLock);
+    r.lock_y = w(wram, kWramCamLockY);
+    r.shake_x = static_cast<std::int16_t>(w(wram, kWramShake));
+    r.shake_y = static_cast<std::int16_t>(w(wram, kWramShake + 2));
+    return r;
+}
+
 }  // namespace
 
 FieldActors::FieldActors(std::span<const std::uint8_t> rom) : rom_(rom), tables_(read_movement_tables(rom)) {}
@@ -119,24 +141,7 @@ void FieldActors::restore_from_wram(std::span<const std::uint8_t> wram) {
     trigger_dx_ = w(wram, kWramTriggerDx);
     trigger_dy_ = w(wram, kWramTriggerDy);
     last_step_ = w(wram, kWramLastStep);
-    CameraRules& r = camera_rules_;
-    r.left = w(wram, kWramCamNear);
-    r.right = w(wram, kWramCamNear + 2);
-    r.top = w(wram, kWramCamNear + 4);
-    r.bottom = w(wram, kWramCamNear + 6);
-    r.min_x = w(wram, kWramCamWindow);
-    r.min_y = w(wram, kWramCamWindow + 2);
-    r.max_x = w(wram, kWramCamWindow + 4);
-    r.max_y = w(wram, kWramCamWindow + 6);
-    r.view_max_x = w(wram, kWramViewMax);
-    r.view_max_y = w(wram, kWramViewMax + 2);
-    r.speed = w(wram, kWramCamSpeed);
-    r.forced_x = w(wram, kWramCamForced);
-    r.forced_y = w(wram, kWramCamForced + 2);
-    r.lock_flags = w(wram, kWramCamLock);
-    r.lock_y = w(wram, kWramCamLockY);
-    r.shake_x = static_cast<std::int16_t>(w(wram, kWramShake));
-    r.shake_y = static_cast<std::int16_t>(w(wram, kWramShake + 2));
+    camera_rules_ = camera_rules_from_wram(wram);
     camera_.x = w(wram, kWramCamTarget);
     camera_.y = w(wram, kWramCamTarget + 2);
     camera_.frac = w(wram, kWramCamFrac);
