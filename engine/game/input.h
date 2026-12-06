@@ -2,9 +2,9 @@
 // Tastatur auf Pad (scene/pad.h): Belegung mit Vorgaben, änderbar in evermore.ini unter [keys] (HANDBUCH.md
 // Abschnitt 9 und 10), dazu der Testkanal -keys, der Tasten als Fensternachrichten an das eigene Fenster schickt.
 //
-// Vorgabe: Pfeiltasten und WASD Steuerkreuz, K = B, L = A, J = Y, I = X, Q = L, E = R, Enter = START,
-// Rücktaste = SELECT. Frei bleiben P, Tab, Punkt, die Ziffern und die F-Tasten (Entwicklertasten, debug_keys.h).
-// In evermore.ini je Pad-Taste eine Liste von Tastennamen, z. B.
+// Vorgabe: Pfeiltasten Steuerkreuz, W = X, A = Y, S = B, D = A (Tastenraute des SNES-Pads), Q = L, E = R,
+// Enter = START, Rücktaste = SELECT. Frei bleiben P, Tab, Punkt, die Ziffern und die F-Tasten (Entwicklertasten,
+// debug_keys.h). In evermore.ini je Pad-Taste eine Liste von Tastennamen, z. B.
 //   [keys]
 //   b=K,Space
 //   start=Enter

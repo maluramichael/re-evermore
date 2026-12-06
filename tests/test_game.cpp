@@ -132,11 +132,12 @@ EVERMORE_TEST(game_key_map) {
     check(pad_from_name("Start") == Pad::Start && !pad_from_name("turbo"), "Pad-Namen der ini");
     KeyMap m = KeyMap::defaults();
     FakeKeys k;
-    k.down[VK_RETURN] = k.down['W'] = k.down['K'] = true;
-    check(m.buttons(k.query()) == (Pad::Start | Pad::Up | Pad::B), "Vorgabe: Enter START, W hoch, K = B");
+    k.down[VK_RETURN] = k.down[VK_UP] = k.down['S'] = k.down['W'] = true;
+    check(m.buttons(k.query()) == (Pad::Start | Pad::Up | Pad::B | Pad::X),
+          "Vorgabe: Enter START, Pfeil hoch, S = B, W = X");
     std::string err;
     check(m.bind(Pad::B, "Space, X", err) && m.keys(Pad::B) == std::vector<int>{VK_SPACE, 'X'}, "Belegung ändern");
-    check(!m.bind(Pad::A, "Nope", err) && !err.empty() && m.keys(Pad::A) == std::vector<int>{'L'},
+    check(!m.bind(Pad::A, "Nope", err) && !err.empty() && m.keys(Pad::A) == std::vector<int>{'D'},
           "unbekannter Name: Fehler, Belegung bleibt");
     for (const int vk : {static_cast<int>('P'), VK_TAB, VK_OEM_PERIOD, VK_F1, VK_F5, VK_F9, static_cast<int>('1')}) {
         FakeKeys only;
@@ -294,7 +295,7 @@ EVERMORE_TEST_DATA(game_flow_logo_to_field) {
     Game game(*data, std::make_unique<BootStage>(*data), setup);
     game_ptr = &game;
     std::string err;
-    auto script = KeyScript::parse("2153:Enter:2,2300:Up,2310:K,2320:Enter,2700:D:10", err);
+    auto script = KeyScript::parse("2153:Enter:2,2300:Up,2310:S,2320:Enter,2700:Right:10", err);
     if (!script) return check(false, "-keys gelesen: " + err);
     game.set_before_step([&](int frame) { script->send(w.hwnd(), frame); });
     const debug::KeyDown keys = [&w](int vk) { return w.key_down(vk); };
@@ -310,7 +311,8 @@ EVERMORE_TEST_DATA(game_flow_logo_to_field) {
     check(field.info().camera_x == kPrologueCameraX && field.info().camera_y == kPrologueCameraY, "Kamera (120, 8)");
     run_until(game, keys, 2720);
     check(game.flow().scene().info().camera_x == kPrologueCameraX + 20,
-          "D zehn Bilder: Kamera 20 Pixel weiter rechts, ist " + std::to_string(game.flow().scene().info().camera_x));
+          "Pfeil rechts zehn Bilder: Kamera 20 Pixel weiter rechts, ist " +
+              std::to_string(game.flow().scene().info().camera_x));
     const std::vector<std::pair<int, int>> want = {{1, 0}, {422, 1}, {2187, 22}};
     check(
         songs.size() >= 4 && std::vector(songs.begin(), songs.begin() + 3) == want && songs[3].second == 29,
@@ -400,18 +402,18 @@ EVERMORE_TEST_DATA(game_field_snapshot_replay) {
     const Room& room = *data->room(kPrologueMap);
     Game game(*data, std::make_unique<FieldStage>(room, FieldStage::Start{}), GameSetup{});
     FakeKeys k;
-    k.down['D'] = k.down['S'] = true;
+    k.down[VK_RIGHT] = k.down[VK_DOWN] = true;
     for (int i = 0; i < 30; ++i) game.update(k.query(), 1);
-    k.down['D'] = k.down['S'] = false;
+    k.down[VK_RIGHT] = k.down[VK_DOWN] = false;
     tap(game, k, VK_F5);
     const PpuState saved = game.flow().scene().ppu();
     const auto inputs = game.flow().inputs();
     const int max_y = std::max(0, room.height * 16 - kSnesHeight);
     check(game.flow().scene().info().camera_x == 60 && game.flow().scene().info().camera_y == std::min(60, max_y),
           "30 Bilder rechts und runter: Kamera (60, 60), unten begrenzt auf die Karte");
-    k.down['K'] = k.down['D'] = true;  // mit B schneller
+    k.down['S'] = k.down[VK_RIGHT] = true;  // mit B schneller
     for (int i = 0; i < 20; ++i) game.update(k.query(), 1);
-    k.down['K'] = k.down['D'] = false;
+    k.down['S'] = k.down[VK_RIGHT] = false;
     check(!same_ppu(game.flow().scene().ppu(), saved), "weiter gerollt: anderer PpuState");
     tap(game, k, VK_F9);
     check(same_ppu(game.flow().scene().ppu(), saved), "geladen: PpuState byte-gleich");

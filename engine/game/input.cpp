@@ -34,9 +34,11 @@ struct DefaultBinding {
     std::string_view keys;
 };
 constexpr DefaultBinding kDefaults[] = {
-    {Pad::Up, "Up,W"}, {Pad::Down, "Down,S"}, {Pad::Left, "Left,A"}, {Pad::Right, "Right,D"},
-    {Pad::B, "K"},     {Pad::A, "L"},         {Pad::Y, "J"},         {Pad::X, "I"},
-    {Pad::L, "Q"},     {Pad::R, "E"},         {Pad::Start, "Enter"}, {Pad::Select, "Backspace"},
+    // Vorgabe (06.12.2026): Pfeiltasten Steuerkreuz, WASD wie die Tastenraute des SNES-Pads (X oben, Y links,
+    // B unten, A rechts), Q/E Schultertasten.
+    {Pad::Up, "Up"}, {Pad::Down, "Down"}, {Pad::Left, "Left"},   {Pad::Right, "Right"},
+    {Pad::X, "W"},   {Pad::Y, "A"},       {Pad::B, "S"},         {Pad::A, "D"},
+    {Pad::L, "Q"},   {Pad::R, "E"},       {Pad::Start, "Enter"}, {Pad::Select, "Backspace"},
 };
 
 constexpr int kFirstPadBit = 4;  // Pad::R = 0x0010
