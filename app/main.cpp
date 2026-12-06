@@ -1,4 +1,4 @@
-// evermore.exe: Engine für Secret of Evermore (Stand M0: leeres Fenster, ROM-Prüfung).
+// evermore.exe: Engine für Secret of Evermore (Stand: Karte über PpuState und eigenen Renderer, ROM-Prüfung).
 //   evermore.exe [-rom <datei>] [-room <id>] [-shot <datei.bmp>] [-check] [-background] [-quit <s>] [-version]
 // Exitcodes: 0 ok, 1 Fehler, 2 ROM unbekannt oder nicht unterstützt, 3 ROM fehlt oder nicht lesbar.
 // Protokoll: evermore.log neben der Exe.
@@ -14,7 +14,8 @@
 #include "core/log.h"
 #include "options.h"
 #include "platform/window.h"
-#include "gfx/room_draw.h"
+#include "gfx/ppu_render.h"
+#include "gfx/room_ppu.h"
 #include "rom/rom_check.h"
 #include "world/room.h"
 
@@ -55,7 +56,7 @@ int run(const Options& o) {
         return 0;
     }
     // Karte aus der eigenen Extraktion: ROM einmal lesen und in Room umsetzen, danach zeichnet die Engine nur noch
-    // aus diesen Daten (world/room, gfx/room_draw). Eine Datendatei auf der Platte folgt mit M1b.
+    // aus diesen Daten (world/room, gfx/room_ppu, gfx/ppu_render). Eine Datendatei auf der Platte folgt mit M1b.
     Image view;
     if (!o.rom.empty()) {
         std::vector<std::uint8_t> rom;
@@ -70,16 +71,16 @@ int run(const Options& o) {
                  std::to_string(room.height) + " cells, " + std::to_string(room.graphics.size()) + " graphics, " +
                  std::to_string(room.stamps.size()) + " stamps");
         if (!o.shot.empty()) {
-            const Image whole = draw_room(room);
+            const Image whole = draw_room_ppu(room);  // ganze Karte über die PPU, Ausschnitt für Ausschnitt
             if (!save_bmp(whole, o.shot)) return report("Could not write " + narrow(o.shot)), 1;
             log_line("shot: " + narrow(o.shot));
             return 0;
         }
-        // Erster Ausschnitt in SNES-Größe, oben links (Kamera folgt mit M4).
-        view = draw_room_view(room, 0, 0, kSnesWidth, kSnesHeight);
+        // Erster Ausschnitt in SNES-Größe, oben links, als PpuState über den eigenen Renderer (Kamera folgt mit M4).
+        view = render(room_view_state(room, 0, 0));
     }
     Window window(WindowOptions{});
-    if (view.width) window.present(view);
+    if (view.width) window.present(view);  // das Fenster schreibt Gerät (Hardware, WARP oder GDI) ins Protokoll
     const auto start = std::chrono::steady_clock::now();
     while (window.pump()) {
         if (o.quit_after >= 0 &&

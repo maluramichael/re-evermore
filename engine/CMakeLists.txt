@@ -13,13 +13,16 @@ add_library(evermore_engine STATIC
   gfx/ppu_dump.cpp gfx/ppu_dump.h
   gfx/png.cpp gfx/png.h
   gfx/room_draw.cpp gfx/room_draw.h
+  gfx/room_ppu.cpp gfx/room_ppu.h
   rom/rom_check.cpp rom/rom_check.h
   text/dialogue.cpp text/dialogue.h
   text/font.cpp text/font.h
   text/window.cpp text/window.h
   world/room.cpp world/room.h
+  platform/display.cpp platform/display.h
+  platform/presenter.cpp platform/presenter.h
   platform/window.cpp platform/window.h
 )
 target_include_directories(evermore_engine PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_compile_definitions(evermore_engine PUBLIC EVERMORE_VERSION="${EVERMORE_VERSION}")
-target_link_libraries(evermore_engine PUBLIC bcrypt user32 gdi32 ole32 windowscodecs)
+target_link_libraries(evermore_engine PUBLIC bcrypt user32 gdi32 ole32 windowscodecs d3d11 dxgi d3dcompiler)

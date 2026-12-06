@@ -21,6 +21,7 @@
 #include <algorithm>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <filesystem>
 #include <string>
 #include <vector>
@@ -29,6 +30,10 @@
 #include "gfx/png.h"
 #include "gfx/ppu_dump.h"
 #include "gfx/ppu_render.h"
+#include "gfx/room_draw.h"
+#include "gfx/room_ppu.h"
+#include "rom/rom_check.h"
+#include "world/room.h"
 
 using namespace evermore;
 using evermore::test::check;
@@ -105,4 +110,89 @@ EVERMORE_TEST_DATA(gfx_render_matches_mesen_dumps) {
     }
     check(compared > 0, "mindestens ein Abzug verglichen (" + std::to_string(compared) + ")");
     evermore::test::progress("ppu_dumps_pixel_exact", exact, compared);
+}
+
+// Kartenzustand aus der eigenen Extraktion (gfx/room_ppu) gegen die Demo-Abzüge: beide mit nur BG1 und BG2, ohne
+// Farbmathematik und mit voller Helligkeit gezeichnet. Abweichen dürfen nur animierte Kacheln und Paletten (die Demo
+// läuft, die Extraktion zeigt Bild 0 jeder Animation). Die Kartenlage ist der Scrollwert plus ein Vielfaches von
+// 512 (die Tilemap rollt um); geprüft wird die beste Lage.
+EVERMORE_TEST_DATA(gfx_room_state_matches_mesen) {
+    const auto root = dumps_root(rom_dir) / "attract";
+    std::vector<std::uint8_t> rom;
+    const std::string rom_path = rom_dir + "/Secret of Evermore (Europe).sfc";
+    load_rom(std::wstring(rom_path.begin(), rom_path.end()), rom);
+    if (rom.empty()) return check(false, "Europa-ROM geladen");
+    int compared = 0;
+    for (const auto& dir : find_dumps(root)) {
+        PpuState s;
+        std::string err;
+        if (!load_ppu_dump(dir.wstring(), s, err) || (s.regs.inidisp & 0x80)) continue;
+        if (s.regs.hofs[0] != s.regs.hofs[1] || s.regs.vofs[0] != s.regs.vofs[1]) continue;  // Parallaxe
+        FILE* f = nullptr;
+        if (_wfopen_s(&f, (dir / "info.txt").wstring().c_str(), L"rb") != 0 || !f) continue;
+        char line[256] = {};
+        const bool got_line = std::fgets(line, sizeof(line), f) != nullptr;
+        std::fclose(f);
+        const char* m = got_line ? std::strstr(line, "map=") : nullptr;
+        const int map = m ? std::atoi(m + 4) : -1;
+        if (map <= 0 || map >= kRoomCount || map == 97) continue;  // 97: Vorspann mit eigener Grafik
+        const Room room = read_room(rom, map);
+        auto plain = [](PpuState& p) {
+            p.regs.tm = 0x03;
+            p.regs.ts = 0;
+            p.regs.cgadsub = 0;
+            p.regs.inidisp = 0x0F;
+        };
+        plain(s);
+        const Image want = render(s);
+        // best[0] mit den Paletten der Extraktion, best[1] mit den Paletten des Abzugs (ohne Palettenanimation).
+        double best[2] = {0, 0};
+        for (int pal = 0; pal < 2; ++pal)
+            for (int kx = 0; kx < 4; ++kx)
+                for (int ky = 0; ky < 4; ++ky) {
+                    PpuState mine =
+                        room_view_state(room, s.regs.hofs[0] + 512 * kx, ((s.regs.vofs[0] + 1) & 0x3FF) + 512 * ky);
+                    plain(mine);
+                    if (pal) std::copy(s.cgram.begin(), s.cgram.begin() + 128, mine.cgram.begin());
+                    const Image got = render(mine);
+                    int same = 0;
+                    for (std::size_t i = 0; i < got.pixels.size(); ++i) same += got.pixels[i] == want.pixels[i] ? 1 : 0;
+                    best[pal] = std::max(best[pal], 100.0 * same / static_cast<double>(got.pixels.size()));
+                }
+        ++compared;
+        char msg[200];
+        std::snprintf(msg, sizeof(msg), "%s Karte %d: %.2f %% der Pixel gleich, mit den Paletten des Abzugs %.2f %%",
+                      dir.filename().string().c_str(), map, best[0], best[1]);
+        // Karte 24 im Kampf: Thraxx selbst liegt als Kacheln auf BG1/BG2 (f3000, f3150) und kommt nicht aus den
+        // Kartendaten, sondern aus dem Kampf; dort zählt nur, dass die Arena drumherum stimmt.
+        check(best[1] >= (map == 24 ? 90.0 : 99.0), msg);
+    }
+    if (!compared) std::printf("     übersprungen: keine passenden Kartenabzüge unter %s\n", root.string().c_str());
+}
+
+// Ganze Karte über die PPU (draw_room_ppu, Grundlage von -shot) gegen das alte Software-Zeichnen (draw_room): gleich
+// bis auf die Pixel, an denen BG2 mit Kachelpriorität vor BG1 ohne liegt (die PPU zeichnet das richtig, draw_room
+// legt BG1 immer oben auf).
+EVERMORE_TEST_DATA(gfx_room_ppu_matches_draw_room) {
+    std::vector<std::uint8_t> rom;
+    const std::string rom_path = rom_dir + "/Secret of Evermore (Europe).sfc";
+    load_rom(std::wstring(rom_path.begin(), rom_path.end()), rom);
+    if (rom.empty()) return check(false, "Europa-ROM geladen");
+    for (int map : {16, 24, 1, 60, 56}) {
+        const Room room = read_room(rom, map);
+        const Image a = draw_room_ppu(room), b = draw_room(room);
+        int other = 0;
+        for (std::size_t i = 0; i < a.pixels.size(); ++i) other += a.pixels[i] != b.pixels[i] ? 1 : 0;
+        check(a.width == b.width && a.height == b.height, "Karte " + std::to_string(map) + ": gleiche Größe");
+        std::printf("     Karte %d: %d von %zu Pixeln anders\n", map, other, a.pixels.size());
+        check(map == 24 ? other > 0 : other == 0, "Karte " + std::to_string(map) + ": Unterschiede nur auf Karte 24");
+    }
+    // Karte 24 bei (56, 8) ist der Ausschnitt der Demo-Abzüge f3300 (dort ist room_view_state pixelgleich zu Mesen):
+    // liegt ein Unterschied darin, zeichnet draw_room ihn falsch und die PPU richtig.
+    const Room arena = read_room(rom, 24);
+    const Image ppu = render(room_view_state(arena, 56, 8)), old = draw_room_view(arena, 56, 8, 256, 224);
+    int inside = 0;
+    for (std::size_t i = 0; i < ppu.pixels.size(); ++i) inside += ppu.pixels[i] != old.pixels[i] ? 1 : 0;
+    check(inside > 0, "Karte 24: " + std::to_string(inside) +
+                          " Pixel im von Mesen bestätigten Ausschnitt zeichnet erst die PPU richtig (BG2-Priorität)");
 }

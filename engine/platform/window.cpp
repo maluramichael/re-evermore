@@ -1,13 +1,17 @@
 #include "platform/window.h"
 
 #include <algorithm>
+#include <exception>
 #include <stdexcept>
 
 #include "core/background.h"
+#include "core/log.h"
+#include "platform/presenter.h"
 
 namespace evermore {
 namespace {
 const wchar_t kClassName[] = L"re-evermore";
+constexpr DWORD kWindowStyle = WS_OVERLAPPEDWINDOW;
 
 void register_class(WNDPROC proc) {
     static bool done = false;
@@ -40,9 +44,13 @@ ShowPlan show_plan(bool visible, bool background) {
     return background ? ShowPlan::BottomNoActivate : ShowPlan::Normal;
 }
 
-Window::Window(const WindowOptions& options) {
+bool alt_enter_toggles(WPARAM wp, LPARAM lp, bool background) {
+    const bool alt = (lp & (1 << 29)) != 0, repeat = (lp & (1 << 30)) != 0;
+    return wp == VK_RETURN && alt && !repeat && !background;
+}
+
+Window::Window(const WindowOptions& options) : options_(options) {
     register_class(&Window::static_proc);
-    const DWORD style = WS_OVERLAPPEDWINDOW;
     const bool background = background_mode();
     int cw = options.client_w, ch = options.client_h;
     if (cw <= 0 || ch <= 0) {
@@ -50,15 +58,15 @@ Window::Window(const WindowOptions& options) {
         RECT work = {0, 0, 1280, 720};
         SystemParametersInfoW(SPI_GETWORKAREA, 0, &work, 0);
         RECT frame = {0, 0, 0, 0};
-        AdjustWindowRectExForDpi(&frame, style, FALSE, 0, GetDpiForSystem());
+        AdjustWindowRectExForDpi(&frame, kWindowStyle, FALSE, 0, GetDpiForSystem());
         const int k = fitting_scale(work.right - work.left, work.bottom - work.top, frame.right - frame.left,
                                     frame.bottom - frame.top);
         cw = kSnesWidth * k;
         ch = kSnesHeight * k;
     }
     RECT r = {0, 0, cw, ch};
-    AdjustWindowRectExForDpi(&r, style, FALSE, 0, GetDpiForSystem());
-    hwnd_ = CreateWindowExW(0, kClassName, options.title.c_str(), style, CW_USEDEFAULT, CW_USEDEFAULT,
+    AdjustWindowRectExForDpi(&r, kWindowStyle, FALSE, 0, GetDpiForSystem());
+    hwnd_ = CreateWindowExW(0, kClassName, options.title.c_str(), kWindowStyle, CW_USEDEFAULT, CW_USEDEFAULT,
                             r.right - r.left, r.bottom - r.top, nullptr, nullptr, GetModuleHandleW(nullptr), this);
     if (!hwnd_) throw std::runtime_error("CreateWindowExW failed");
     plan_ = show_plan(options.visible, background);
@@ -75,9 +83,11 @@ Window::Window(const WindowOptions& options) {
         SetWindowPos(hwnd_, HWND_BOTTOM, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW);
         break;
     }
+    if (options.start_mode != DisplayMode::Window) set_mode(options.start_mode);
 }
 
 Window::~Window() {
+    presenter_.reset();  // verlässt ein exklusives Vollbild, bevor das Fenster verschwindet
     if (hwnd_) {
         SetWindowLongPtrW(hwnd_, GWLP_USERDATA, 0);
         DestroyWindow(hwnd_);
@@ -88,35 +98,106 @@ void Window::close() {
     if (hwnd_) PostMessageW(hwnd_, WM_CLOSE, 0, 0);
 }
 
-void Window::present(const Image& image) {
-    image_ = image;
-    InvalidateRect(hwnd_, nullptr, FALSE);
+std::string Window::renderer() const {
+    if (presenter_) return presenter_->warp() ? "Direct3D 11 WARP (Software)" : "Direct3D 11 Hardware";
+    return presenter_failed_ ? "GDI" : "none";
 }
 
-void Window::paint(HDC dc) {
+bool Window::modes_allowed() const {
+    // Im Hintergrundmodus nie Vollbild (Abschnitt 18); unsichtbare Testfenster dürfen es durchspielen.
+    return !background_mode() || (options_.test_modes && !IsWindowVisible(hwnd_));
+}
+
+void Window::set_mode(DisplayMode mode) {
+    if (mode == mode_ || !modes_allowed()) return;
+    // Exklusiv nur mit echtem Gerät und nie im Hintergrundmodus; im Test wird es randlos durchgespielt.
+    const bool exclusive = mode == DisplayMode::Exclusive && !background_mode() && presenter_;
+    const bool visible = IsWindowVisible(hwnd_) != FALSE;
+    if (mode == DisplayMode::Window) {
+        if (mode_ == DisplayMode::Exclusive && presenter_) presenter_->set_exclusive(false);  // erst das Gerät
+        SetWindowLongPtrW(hwnd_, GWL_STYLE, kWindowStyle | (visible ? WS_VISIBLE : 0));
+        WINDOWPLACEMENT wp = placement_;
+        wp.length = sizeof(wp);
+        wp.showCmd = visible ? SW_SHOWNOACTIVATE : SW_HIDE;
+        SetWindowPlacement(hwnd_, &wp);
+        SetWindowPos(hwnd_, HWND_NOTOPMOST, 0, 0, 0, 0,
+                     SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_FRAMECHANGED | (visible ? 0 : SWP_NOZORDER));
+    } else {
+        if (mode_ == DisplayMode::Window) {
+            placement_.length = sizeof(placement_);
+            GetWindowPlacement(hwnd_, &placement_);
+        }
+        MONITORINFO mi = {};
+        mi.cbSize = sizeof(mi);
+        GetMonitorInfoW(MonitorFromWindow(hwnd_, MONITOR_DEFAULTTONEAREST), &mi);
+        const RECT m = mi.rcMonitor;
+        SetWindowLongPtrW(hwnd_, GWL_STYLE, WS_POPUP | (visible ? WS_VISIBLE : 0));
+        SetWindowPos(hwnd_, nullptr, m.left, m.top, m.right - m.left, m.bottom - m.top,
+                     SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
+        if (exclusive) presenter_->set_exclusive(true);
+    }
+    mode_ = exclusive || mode != DisplayMode::Exclusive ? mode : DisplayMode::Borderless;
+    redraw();
+}
+
+void Window::present(const Image& image) {
+    image_ = image;
+    redraw();
+}
+
+void Window::redraw() {
+    if (image_.width <= 0) return;
     RECT rc;
     GetClientRect(hwnd_, &rc);
     const int cw = rc.right - rc.left, ch = rc.bottom - rc.top;
-    if (image_.width <= 0 || image_.height <= 0) {
+    if (cw <= 0 || ch <= 0) return;  // minimiert: nichts zu zeichnen
+    const float s = display_scale(cw, ch, image_.width, image_.height, options_.integer_scale, options_.allow_crop);
+    rect_ = display_rect(cw, ch, image_.width, image_.height, s);
+    if (!presenter_ && !presenter_failed_) {
+        try {
+            presenter_ = std::make_unique<Presenter>(hwnd_);
+            log_line("Anzeige: " + presenter_->describe());
+        } catch (const std::exception& e) {
+            presenter_failed_ = true;
+            log_line(std::string("Anzeige: GDI, weil ") + e.what());
+        }
+    }
+    if (presenter_) {
+        presenter_->draw(image_, cw, ch, rect_, options_.border);
+        ValidateRect(hwnd_, nullptr);
+    } else {
+        InvalidateRect(hwnd_, nullptr, FALSE);
+    }
+}
+
+bool Window::read_back(Image& out) {
+    if (presenter_) return presenter_->read_back(out);
+    if (image_.width <= 0) return false;
+    RECT rc;
+    GetClientRect(hwnd_, &rc);
+    out = compose(image_, rc.right - rc.left, rc.bottom - rc.top, rect_, options_.border);
+    return true;
+}
+
+void Window::paint_gdi(HDC dc) {
+    // Rückfall ohne Direct3D: Software-Referenz (gleiche Formel wie der Shader) per StretchDIBits 1:1.
+    RECT rc;
+    GetClientRect(hwnd_, &rc);
+    const int cw = rc.right - rc.left, ch = rc.bottom - rc.top;
+    if (image_.width <= 0 || cw <= 0 || ch <= 0) {
         FillRect(dc, &rc, static_cast<HBRUSH>(GetStockObject(BLACK_BRUSH)));
         return;
     }
-    int k = std::min(cw / image_.width, ch / image_.height);
-    if (k < 1) k = 1;
-    const int w = image_.width * k, h = image_.height * k;
-    const int x = (cw - w) / 2, y = (ch - h) / 2;
+    const Image out = compose(image_, cw, ch, rect_, options_.border);
     BITMAPINFO bi = {};
     bi.bmiHeader.biSize = sizeof(bi.bmiHeader);
-    bi.bmiHeader.biWidth = image_.width;
-    bi.bmiHeader.biHeight = -image_.height;  // oben nach unten
+    bi.bmiHeader.biWidth = out.width;
+    bi.bmiHeader.biHeight = -out.height;  // oben nach unten
     bi.bmiHeader.biPlanes = 1;
     bi.bmiHeader.biBitCount = 32;
     bi.bmiHeader.biCompression = BI_RGB;
-    SetStretchBltMode(dc, COLORONCOLOR);
-    StretchDIBits(dc, x, y, w, h, 0, 0, image_.width, image_.height, image_.pixels.data(), &bi, DIB_RGB_COLORS, SRCCOPY);
-    // Ränder schwarz, ohne das Bild zu übermalen (kein Flackern).
-    ExcludeClipRect(dc, x, y, x + w, y + h);
-    FillRect(dc, &rc, static_cast<HBRUSH>(GetStockObject(BLACK_BRUSH)));
+    SetDIBitsToDevice(dc, 0, 0, static_cast<DWORD>(out.width), static_cast<DWORD>(out.height), 0, 0, 0,
+                      static_cast<UINT>(out.height), out.pixels.data(), &bi, DIB_RGB_COLORS);
 }
 
 bool Window::pump() {
@@ -152,13 +233,49 @@ LRESULT Window::proc(UINT msg, WPARAM wp, LPARAM lp) {
         return 0;
     case WM_ERASEBKGND:
         return 1;
+    case WM_SIZE:
+        if (wp != SIZE_MINIMIZED) redraw();
+        return 0;
     case WM_PAINT: {
+        if (presenter_) {
+            redraw();
+            ValidateRect(hwnd_, nullptr);
+            return 0;
+        }
         PAINTSTRUCT ps;
         HDC dc = BeginPaint(hwnd_, &ps);
-        paint(dc);
+        paint_gdi(dc);
         EndPaint(hwnd_, &ps);
         return 0;
     }
+    case WM_SYSKEYDOWN:
+        if (wp == VK_RETURN && (lp & (1 << 29))) {
+            // Alt+Enter: umschalten, aber keine Taste setzen (sonst bestätigt ein Menü), nie an DefWindowProc.
+            if (alt_enter_toggles(wp, lp, !modes_allowed())) {
+                set_mode(mode_ == DisplayMode::Window ? options_.fullscreen : DisplayMode::Window);
+                ++toggles_;
+            }
+            return 0;
+        }
+        if (wp < 256) keys_[wp] = true;
+        break;  // Alt+F4 und das Systemmenü bleiben bei DefWindowProc
+    case WM_SYSCHAR:
+        if (wp == VK_RETURN) return 0;  // sonst Warnton
+        break;
+    case WM_KEYDOWN:
+        if (wp < 256) keys_[wp] = true;
+        return 0;
+    case WM_KEYUP:
+    case WM_SYSKEYUP:
+        if (wp < 256) keys_[wp] = false;
+        if (msg == WM_KEYUP) return 0;
+        break;
+    case WM_KILLFOCUS:
+        keys_.fill(false);
+        break;
+    case WM_ACTIVATE:
+        if (LOWORD(wp) == WA_INACTIVE) keys_.fill(false);
+        break;
     }
     return DefWindowProcW(hwnd_, msg, wp, lp);
 }

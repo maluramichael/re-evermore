@@ -1,14 +1,20 @@
 #pragma once
-// Win32-Fenster der Engine. M0: leeres Fenster mit Hintergrundmodus (HANDBUCH.md Abschnitt 18), Startgröße nach
-// Abschnitt 4 (größtes ganzes Vielfaches der SNES-Fläche 256x224, das samt Rahmen auf die Arbeitsfläche passt).
-// Renderer, Vollbild, Alt+Enter und Mausfang kommen mit M2.
+// Win32-Fenster der Engine: Hintergrundmodus (HANDBUCH.md Abschnitt 18), Startgröße nach Abschnitt 4 (größtes ganzes
+// Vielfaches der SNES-Fläche 256x224, das samt Rahmen auf die Arbeitsfläche passt), Ausgabe über Direct3D 11 mit
+// WARP als Rückfall (platform/presenter, Abschnitt 3), Skalierung und Ränder nach Abschnitt 5 und 6, Fenster,
+// randlos und exklusives Vollbild mit Alt+Enter nach Abschnitt 7. Geht Direct3D gar nicht, zeichnet GDI.
 #include <windows.h>
 
+#include <array>
+#include <memory>
 #include <string>
 
 #include "gfx/image.h"
+#include "platform/display.h"
 
 namespace evermore {
+
+class Presenter;
 
 // SNES-Bildfläche, virtuelle Fläche der Engine.
 constexpr int kSnesWidth = 256;
@@ -25,11 +31,25 @@ enum class ShowPlan {
 };
 ShowPlan show_plan(bool visible, bool background);
 
+// Was Alt+Enter tun soll: true = zwischen Fenster und Vollbild umschalten. Nur beim ersten Druck (lParam Bit 30
+// = Wiederholung), nur mit Alt (Bit 29), nie im Hintergrundmodus. Reine Funktion, getestet.
+bool alt_enter_toggles(WPARAM wp, LPARAM lp, bool background);
+
 struct WindowOptions {
     std::wstring title = L"re-evermore";
     int client_w = 0;  // 0: Startgröße nach fitting_scale
     int client_h = 0;
     bool visible = true;
+    BorderMode border = BorderMode::Blur;
+    bool integer_scale = true;
+    // Aufrunden des Faktors erlaubt (Abschnitt 5): schneidet Bildränder ab. Aus, solange der Statusbereich im
+    // SNES-Bild liegt und nicht getrennt am Schirmrand verankert ist.
+    bool allow_crop = false;
+    DisplayMode fullscreen = DisplayMode::Borderless;  // Ziel von Alt+Enter
+    DisplayMode start_mode = DisplayMode::Window;
+    // Nur für unsichtbare Testfenster: Moduswechsel auch im Hintergrundmodus anwenden (unsichtbar, kein exklusives
+    // Vollbild, das wird dann randlos durchgespielt).
+    bool test_modes = false;
 };
 
 class Window {
@@ -45,19 +65,43 @@ public:
     bool pump();
     bool closed() const { return closed_; }
     void close();
-    // Zeigt ein Bild, ganzzahlig skaliert und mittig, Rest schwarz (M2-Vorschau über GDI; Renderer folgt).
+
+    // Zeigt ein Bild (z. B. 256x224 aus dem Renderer), skaliert nach Abschnitt 5, Ränder nach Abschnitt 6.
     void present(const Image& image);
+    // Letztes gezeichnetes Fensterbild (Größe der Zeichenfläche), für -shot und Bildtests. false ohne Bild.
+    bool read_back(Image& out);
+    // Lage des Bildes in der Zeichenfläche beim letzten Zeichnen.
+    Rect image_rect() const { return rect_; }
+    // "Direct3D 11 Hardware", "Direct3D 11 WARP (Software)" oder "GDI".
+    std::string renderer() const;
+
+    DisplayMode mode() const { return mode_; }
+    void set_mode(DisplayMode mode);
+    int toggles() const { return toggles_; }  // wie oft Alt+Enter umgeschaltet hat
+
+    // Tastenzustand aus WM_KEYDOWN/WM_KEYUP; Fokusverlust löscht alle Tasten, Alt+Enter setzt keine.
+    bool key_down(int vk) const { return vk >= 0 && vk < 256 && keys_[static_cast<std::size_t>(vk)]; }
 
 private:
     static LRESULT CALLBACK static_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp);
     LRESULT proc(UINT msg, WPARAM wp, LPARAM lp);
 
-    void paint(HDC dc);
+    void redraw();
+    void paint_gdi(HDC dc);
+    bool modes_allowed() const;
 
+    WindowOptions options_;
     HWND hwnd_ = nullptr;
     Image image_;
+    Rect rect_;
+    std::unique_ptr<Presenter> presenter_;
+    bool presenter_failed_ = false;
     ShowPlan plan_ = ShowPlan::Hidden;
     bool closed_ = false;
+    DisplayMode mode_ = DisplayMode::Window;
+    WINDOWPLACEMENT placement_ = {};
+    int toggles_ = 0;
+    std::array<bool, 256> keys_{};
 };
 
 }  // namespace evermore
