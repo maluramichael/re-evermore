@@ -1,0 +1,78 @@
+#pragma once
+// SNES-Ausgabe einer Karte mit Skripten (Zustand: scene/script_map): Kartenausgabe (FieldSnes), Figuren (PlayerSnes),
+// OBJ-Farben, Textanzeige auf BG3 mit den HUD-Kästen und die Schirme. Ein Wert: die Übergabe an die nächste Szene nimmt
+// ihn als Ganzes mit, wie im Original dieselbe Hauptschleife auf denselben Resten weiterläuft. Alles hier dient der
+// Gleichheit mit dem Original; eine Ausgabe ohne SNES-Grenzen zeichnet Karte, Textfenster und Figuren direkt.
+#include <array>
+#include <cstdint>
+#include <optional>
+#include <span>
+#include <vector>
+
+#include "codec/codecs.h"
+#include "gfx/ppu.h"
+#include "scene/actors.h"
+#include "scene/field.h"
+#include "scene/field_snes.h"
+#include "scene/player_snes.h"
+#include "scene/text_screen.h"
+#include "scene/text_screen_snes.h"
+#include "sprite/obj_palette_snes.h"
+
+namespace evermore {
+
+class MapSnes {
+public:
+    // rom: Sprite-Daten, Paletten, Fensterkachel und HUD-Grafik; muss länger leben als die Ausgabe.
+    explicit MapSnes(Bytes rom);
+
+    // Neues Spiel nach der Namenseingabe (before: deren Bild): Reste im VRAM, OBJ-Farben und OAM, HUD-Grafik,
+    // Fensterkacheln $3FE/$3FF und der Spiegel der BG3-Tilemap.
+    void new_game(const PpuState& before);
+    // Einstieg aus einem Abzug (field: nach Field::restore_from_wram): Karte, Figuren, OBJ-Farben, BG3 und Schirme so,
+    // wie das Bild base und das WRAM-Abbild sie zeigen.
+    void restore(const Field& field, std::span<const std::uint8_t> wram, const PpuState& base);
+
+    FieldSnes& map() { return *map_; }
+    const FieldSnes& map() const { return *map_; }
+    bool has_map() const { return map_.has_value(); }
+    // Kartenlader: neue Kartenausgabe auf dem VRAM vor dem Laden und den Resten der vorigen Karte.
+    void load_map(const Field& field, FieldCarry carry, std::span<const std::uint8_t> vram_before);
+    void drop_map() { map_.reset(); }
+
+    TextScreenSnes& text() { return text_; }
+    const TextScreenSnes& text() const { return text_; }
+    PlayerSnes& figures() { return figures_; }
+    const PlayerSnes& figures() const { return figures_; }
+    const PpuState& before() const { return before_; }
+    // TM, TS, CGADSUB, CGWSEL: Lader, $82 und $83 schreiben sie direkt in die Register.
+    std::array<std::uint8_t, 4> layers{};
+
+    // Kartenlader in der Zwangsaustastung ($90CBCD, $90D043, $808E99): colors sind die OBJ-Farben, die er aus dem
+    // Palettenpuffer lädt. Wirksam mit apply_loader_output(), bevor die Ausgabe wieder Figuren oder Farben schreibt.
+    void request_loader_output(std::vector<std::uint16_t> colors) { loader_colors_ = std::move(colors); }
+    void apply_loader_output();
+    // CGRAM-Warteschlange der OBJ-Farben ($8085FA): kommt mit dem nächsten NMI ins CGRAM.
+    void queue_colors(const std::vector<ObjColorUpload>& uploads);
+    // NMI am Bildanfang: was das vorige Bild bestellt hat, geht an die PPU.
+    void nmi();
+
+    // HUD-Kästen auf BG3: Fläche leeren ($8F8A20, Zeilen 24-27) und einen Kasten zeichnen ($8F87D4).
+    void clear_hud_area();
+    void put_hud_box(const Field::Hud& box);
+
+    // Bild im SNES-Format: Reste der vorigen Szene, Karte, Figuren, OBJ-Farben, Schirme, Textanzeige.
+    void compose(const Field& field, std::uint8_t inidisp, const TextScreen& text, const WindowPlacement& place,
+                 PpuState& out);
+
+private:
+    std::optional<FieldSnes> map_;
+    PlayerSnes figures_;
+    ObjPaletteSnes obj_colors_;
+    std::optional<std::vector<std::uint16_t>> loader_colors_;
+    TextScreenSnes text_;
+    HudAssets hud_;  // HUD-Zeichen und -Farben ($CF86E6), auch ohne sichtbares HUD im VRAM
+    PpuState before_;
+};
+
+}  // namespace evermore

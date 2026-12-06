@@ -188,6 +188,20 @@ void FieldActors::animate(std::span<std::uint8_t> wram, const CollisionGrid& gri
 }
 
 void FieldActors::tick(std::span<std::uint8_t> wram, std::uint16_t held, const CollisionGrid& grid) {
+    figures(wram, held, grid);
+    if (!error_.empty()) return;
+    if (!palette_requests_.empty()) note("Effektpalette $4B ($90CD7F) in der Kartenszene");
+    camera(wram);
+}
+
+void FieldActors::camera(std::span<std::uint8_t> wram) {
+    if (!error_.empty() || wram.size() < kWramSize) return;
+    wram_ = wram;
+    follow_camera();
+    wram_ = {};
+}
+
+void FieldActors::figures(std::span<std::uint8_t> wram, std::uint16_t held, const CollisionGrid& grid) {
     if (!attach(wram, grid)) return;
     pad_.update(held);  // NMI ($80847A)
     run_chain();
@@ -196,7 +210,6 @@ void FieldActors::tick(std::span<std::uint8_t> wram, std::uint16_t held, const C
         wram_ = {};
         return;
     }
-    if (!palette_requests_.empty()) note("Effektpalette $4B ($90CD7F) in der Kartenszene");
     const std::uint16_t controlled = r16(kWramControlled);
     if (controlled != 0 && in_chain(wram_, controlled)) {  // $8FB01E
         const ActorBlock p = load(controlled);
@@ -208,7 +221,6 @@ void FieldActors::tick(std::span<std::uint8_t> wram, std::uint16_t held, const C
             }
         }
     }
-    follow_camera();
     w16(kWramPadHeld, pad_.held());
     w16(kWramPadLatch, pad_.latched());
     grid_ = nullptr;
@@ -665,6 +677,11 @@ void FieldActors::follow_camera() {
     w16(kWramCamFrac, camera.frac);
     w16(kWramView, v[0]);
     w16(kWramView + 2, v[1]);
+    // $2401-$2407: Ränder des Ausschnitts für Figuren und Auslöser
+    w16(script::kCamView, camera.x);
+    w16(script::kCamView + 2, wrap16(camera.x + 0x100));
+    w16(script::kCamView + 4, camera.y);
+    w16(script::kCamView + 6, wrap16(camera.y + 0xE0));
 }
 
 std::uint16_t FieldActors::camera_x(Bytes wram) {

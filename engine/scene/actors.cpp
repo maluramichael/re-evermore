@@ -521,17 +521,32 @@ bool ActorEngine::lag_carry(Vm& vm, int frames) {
     return carry;
 }
 
-void ActorEngine::tick_standing(Vm& vm, int frames) {
+void ActorEngine::pass_random(Vm& vm, int frames) {
     const bool carry = lag_carry(vm, frames);
     // $8FDC7A: ein Zufallszug je Durchlauf; die Zelle neben dem Hund, die er auswählt, bleibt in der Titelszene
     // ohne Wirkung. Die seltenen Züge des Zeitgebers $0E9A davor ($8FDBE3) fehlen.
     vm.rand(carry);
+}
+
+void ActorEngine::tick_standing(Vm& vm, int frames) {
+    pass_random(vm, frames);
     // $8FAF5F für alle Szenen in FieldActors; Zweige ohne Nachbau halten die VM an, statt zu raten.
     const int unsupported = pass_.unsupported();
     pass_.pass(vm.mem, grid ? grid() : CollisionGrid{});
     if (!pass_.error().empty()) return vm.fail("Figurendurchlauf: " + pass_.error());
     if (pass_.unsupported() != unsupported)
         return vm.fail(std::string("Figurendurchlauf ohne Nachbau: ") + pass_.last_unsupported());
+    after_figures(vm);
+}
+
+void ActorEngine::tick_player(Vm& vm, std::uint16_t held, int frames) {
+    pass_random(vm, frames);
+    pass_.figures(vm.mem, held, grid ? grid() : CollisionGrid{});
+    if (!pass_.error().empty()) return vm.fail("Figurendurchlauf: " + pass_.error());
+    after_figures(vm);
+}
+
+void ActorEngine::after_figures(Vm& vm) {
     for (const FieldActors::PaletteRequest& r : pass_.palette_requests()) entity_palette(vm, r.actor, r.palette);
     bolt_draws_.clear();
     if (before_bolts) before_bolts(vm);

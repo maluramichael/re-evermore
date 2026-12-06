@@ -1,9 +1,9 @@
 #pragma once
-// Kartenszene als Szene des Ablaufs: Field (Zustand) und FieldSnes (SNES-Ausgabe). Mit Spielerfigur (Einstieg aus
-// einem Abzug, in dem kein Ereignisskript läuft, z. B. 72-erste-spielbare-karte) steuern die Tasten den Jungen
-// (FieldActors, scene/player) und die Figuren kommen aus der eigenen Figurenausgabe (PlayerSnes). Ohne
-// Spielerfigur ist sie eine Kartenansicht mit Kachelanimation und Farbzyklen, die Kamera rollt mit den Pfeiltasten
-// (mit B gehalten schneller). Skripte fehlen noch: Auslöser werden erkannt (FieldEvent), starten aber nichts.
+// Kartenszene als Szene des Ablaufs, in zwei Arten:
+// - Spiel (nach dem Vorspann oder aus einem Abzug ohne laufendes Skript, z. B. 72-erste-spielbare-karte): die
+//   Hauptschleife mit Skript-VM (scene/script_map), die Tasten steuern den Jungen.
+// - Kartenansicht (ohne Spielerfigur): Karte mit Kachelanimation und Farbzyklen, die Kamera rollt mit den Pfeiltasten
+//   (mit B gehalten schneller). Entwicklerablauf, im Spiel gibt es sie nicht.
 #include <cstdint>
 #include <memory>
 #include <optional>
@@ -14,8 +14,7 @@
 #include "game/scene.h"
 #include "scene/field.h"
 #include "scene/field_snes.h"
-#include "scene/player.h"
-#include "scene/player_snes.h"
+#include "scene/script_map.h"
 
 namespace evermore::game {
 
@@ -36,19 +35,15 @@ public:
         int inherited_song = 0;  // Lied der vorigen Szene, läuft bis dahin weiter
     };
 
-    // Neu auf einer Karte (ohne Skripte): Kamera fest, Tilemaps gefüllt, kein HUD, keine Figuren.
+    // Kartenansicht einer Karte: Kamera fest, Tilemaps gefüllt, kein HUD, keine Figuren.
     FieldStage(const Room& room, const Start& start);
-    // Einstieg aus einem Orakel-Abzug (wie tests/test_field.cpp): Feldzustand aus dem WRAM, der Rest des Bildes
-    // (Register, BG3 mit Textfenstern) bleibt so, wie base ihn zeigt; die Figuren auch, außer mit Spielerfigur.
+    // Einstieg aus einem Orakel-Abzug (wie tests/test_field.cpp): ohne laufendes Skript als Spiel, sonst als
+    // Kartenansicht, deren Bild (Register, BG3, Figuren) wie in base bleibt. data muss länger leben als die Szene.
     FieldStage(const GameData& data, const Room& room, int frame, std::span<const std::uint8_t> wram,
                const PpuState& base);
-    // Weiter mit Karte und Kartenausgabe einer anderen Szene (map, map_out: Field und FieldSnes, wie sie stehen), der
-    // Rest wie aus einem Abzug.
-    FieldStage(const GameData& data, int frame, std::span<const std::uint8_t> wram, const PpuState& base,
-               const Field& map, const FieldSnes& map_out, const PlayerSnes& figures_out);
     // Übernahme nach einem Skript im Spieltakt (Ende des Vorspanns): Spielzustand (Speicher der VM), Karte und
-    // Kartenausgabe aus carry; ohne Karte darin wie aus einem Abzug gelesen. nullptr, wenn der Zustand nicht lesbar
-    // ist (Figurenkette kaputt); im Spieltakt wird nicht geworfen.
+    // Ausgabe aus carry; ohne Karte darin wie aus einem Abzug gelesen. nullptr, wenn der Zustand nicht lesbar ist
+    // (Figurenkette kaputt); im Spieltakt wird nicht geworfen.
     static std::unique_ptr<FieldStage> after_script(const GameData& data, const Room& room, int frame,
                                                     const SceneCarry& carry, const PpuState& base);
 
@@ -56,48 +51,59 @@ public:
     const char* name() const override { return "FIELD"; }
     int frame() const override { return frame_; }
     void step(std::uint16_t buttons) override;
-    const PpuState& ppu() const override { return ppu_; }
+    const PpuState& ppu() const override { return play_ ? play_->ppu() : view_->ppu; }
     SceneInfo info() const override;
     int song() const override;
+    std::span<const SoundCommand> sounds() const override;
     SceneExit exit() const override { return SceneExit::None; }
-    std::unique_ptr<Scene> clone() const override { return std::make_unique<FieldStage>(*this); }
+    // Die Kartenansicht kopiert sich; das Spiel spielt seine Eingaben vom Eintritt an nach (die Skriptbefehle zeigen
+    // auf die Szene).
+    std::unique_ptr<Scene> clone() const override;
 
-    const Field& field() const { return field_; }
+    const Field& field() const { return play_ ? play_->field() : view_->field; }
     // Figuren mit Spielerfigur, nullptr in der Kartenansicht; ihr Zustand steht in wram().
-    const FieldActors* actors() const { return actors_ ? &*actors_ : nullptr; }
-    FieldActors* actors() { return actors_ ? &*actors_ : nullptr; }  // z. B. für set_steering (Skripte)
-    // WRAM-Abbild der Szene mit Spielerfigur (aus dem Abzug, danach von FieldActors fortgeschrieben), sonst leer.
-    std::span<const std::uint8_t> wram() const { return wram_; }
+    const FieldActors* actors() const { return play_ ? &play_->actors() : nullptr; }
+    FieldActors* actors() { return play_ ? &play_->actors() : nullptr; }
+    // Spielzustand (Speicher der Skript-VM) im Spiel, sonst leer.
+    std::span<const std::uint8_t> wram() const;
+    // Das Spiel mit seiner Skript-VM, nullptr in der Kartenansicht.
+    const ScriptMap* script_map() const { return play_.get(); }
     // Entstanden über after_script, also aus der Übergabe eines regulär beendeten Skripts (Ende des Vorspanns), nicht
     // aus einem Abzug oder als Rückfall des Ablaufs (Flow::after_intro).
     bool handed_over() const { return handed_over_; }
 
 private:
-    // Textanzeige der Übergabe, wie sie am Ende des letzten Durchlaufs der Szene davor steht.
-    void take_text(const SceneCarry& carry, std::span<const std::uint8_t> wram);
-    void scroll(std::uint16_t buttons);
-    void play(std::uint16_t buttons);
-    void compose();
-    void take_over(const GameData& data, std::span<const std::uint8_t> wram, const PpuState& base,
-                   const PlayerSnes* figures_out);
+    // Stand beim Eintritt ins Spiel, unveränderlich: daraus entsteht die Szene, und clone() spielt von dort nach.
+    struct Entry {
+        const GameData* data = nullptr;
+        std::vector<std::uint8_t> memory;
+        MapHandover map;
+        int frame = 0;
+        int inherited_song = 0;
+        bool handed_over = false;
+    };
+    struct View {
+        const Room* room = nullptr;
+        Field field;
+        FieldSnes out;
+        std::optional<PpuState> base;  // nur aus einem Abzug: was die Ansicht nicht schreibt (Register, BG3, OAM)
+        PpuState ppu;
+    };
 
-    const Room& room_;
-    Field field_;
-    FieldSnes out_;
-    std::optional<FieldActors> actors_;  // nur mit Spielerfigur
-    std::vector<std::uint8_t> wram_;     // nur mit Spielerfigur
-    std::optional<PlayerSnes> sprites_;
-    // Textanzeige (BG3) der Szene davor: ihr Stand am Ende des letzten Durchlaufs ist erst nach dem NMI des ersten
-    // Bilds hier im Bild (text_live_), wie ein Fenster, das ein Skript im letzten Durchlauf schloss.
-    std::optional<TextScreen> text_;
-    std::optional<TextScreenSnes> text_out_;
-    WindowPlacement text_place_;  // Lage des Fensters, aus dem Spielzustand der Übergabe
-    bool text_live_ = false;
-    std::optional<PpuState> base_;  // nur aus einem Abzug: was die Kartenszene nicht schreibt (Register, BG3, OAM)
-    PpuState ppu_;
+    explicit FieldStage(std::shared_ptr<const Entry> entry);
+    FieldStage(const View& view, const Start& start, int frame);
+    void start_play(std::shared_ptr<const Entry> entry);
+    void scroll(std::uint16_t buttons);
+    void compose_view();
+
+    std::optional<View> view_;
+    std::shared_ptr<const Entry> entry_;
+    std::unique_ptr<ScriptMap> play_;
+    std::vector<std::uint16_t> inputs_;  // Tasten je Bild seit dem Eintritt ins Spiel
     int frame_ = 0;
     Start start_;
     bool handed_over_ = false;
+    bool logged_ = false;  // Halt der Skript-VM schon im Protokoll
 };
 
 }  // namespace evermore::game

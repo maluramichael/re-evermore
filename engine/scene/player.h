@@ -89,7 +89,12 @@ public:
 
     // Ein Bild auf dem WRAM-Abbild wram (wirft, wenn es kürzer als 128 KB ist): held wie $4218 (Bits wie Pad), grid
     // die Karte mit ihren Kollisionswörtern. Danach stehen Figuren und Kamera im Abbild, die Ereignisse in events().
+    // Das ist figures() und camera(); wer die Palettenbitten selbst bedient (ActorEngine), ruft die beiden einzeln.
     void tick(std::span<std::uint8_t> wram, std::uint16_t held, const CollisionGrid& grid);
+    // Tasten, Figuren $8FAF5F und Trittauslöser $8FB01E.
+    void figures(std::span<std::uint8_t> wram, std::uint16_t held, const CollisionGrid& grid);
+    // Kamera $909E98 ($BF/$C1, $0F3A, $59/$5B, $2401-$2407): Ziel eines Skripts oder die Spielerfigur.
+    void camera(std::span<std::uint8_t> wram);
     const std::vector<FieldEvent>& events() const { return events_; }
     int unsupported() const { return unsupported_; }
     const std::string& last_unsupported() const { return last_unsupported_; }

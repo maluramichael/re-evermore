@@ -158,6 +158,13 @@ public:
     // $8FAF5F aus FieldActors (dieselbe Schleife wie in der Spielerszene) auf dem Speicher der VM, an dessen Ende die
     // Blitze ($90DE81, bolt_draws). frames: Bilder seit dem vorigen Durchlauf (Zähler $0100).
     void tick_standing(script::Vm& vm, int frames = 1);
+    // Derselbe Durchlauf mit Spielerfigur (Karte): dazu die Tasten held und die Trittauslöser; die Ereignisse stehen in
+    // figure_pass().events(). Zweige ohne Nachbau zählen nur (FieldActors::unsupported), die Figur bleibt dort stehen.
+    void tick_player(script::Vm& vm, std::uint16_t held, int frames = 1);
+    // Kamera $909E98 mit Spielerfigur.
+    void follow_camera(script::Vm& vm) { pass_.camera(vm.mem); }
+    FieldActors& figure_pass() { return pass_; }
+    const FieldActors& figure_pass() const { return pass_; }
 
     // Prüfnaht: gerufen unmittelbar vor dem Blitzdurchlauf $90DE81 (IntroScene::set_bolt_rng).
     std::function<void(script::Vm&)> before_bolts;
@@ -171,11 +178,14 @@ public:
     // Figuren der Zeichenkette in ihrer Reihenfolge, für die Anzeigeliste.
     std::vector<Actor> actors(const script::Vm& vm) const;
     std::vector<ObjColorUpload> take_uploads();
+    const std::vector<ObjColorUpload>& pending_uploads() const { return uploads_; }
 
     const SpriteRom& rom() const { return rom_; }
 
 private:
     bool lag_carry(script::Vm& vm, int frames);
+    void pass_random(script::Vm& vm, int frames);
+    void after_figures(script::Vm& vm);
     void move_between(script::Vm& vm, std::uint16_t e, std::uint16_t from, std::uint16_t to);
     void free_npc(script::Vm& vm, std::uint16_t e);
     void reclaim_palettes(script::Vm& vm);

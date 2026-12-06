@@ -1,13 +1,15 @@
 #include "game/field_stage.h"
 
 #include <algorithm>
+#include <string>
+#include <utility>
 #include <vector>
 
 #include "core/bytes.h"
+#include "core/log.h"
 #include "gfx/ppu.h"
 #include "scene/hud.h"
 #include "scene/pad.h"
-#include "script/main_loop.h"
 #include "script/memory.h"
 #include "sprite/actor.h"
 
@@ -22,20 +24,27 @@ constexpr int kFastScrollSpeed = 8;
 static_assert(kFastScrollSpeed <= kCellPixels);
 
 // WRAM des Spiels (Bank $7E, Versatz im Abzug), wie tests/test_field.cpp.
-constexpr std::size_t kWramSong = 0x0E4D;
 // Spielerfigur ($0F44) und Liste der laufenden Ereignisskripte ($2F28, 0 = keins): ohne Skript steuert der Spieler
 // (in allen Prüfpunkten des Vorspanns läuft ein Skript, ab 72-erste-spielbare-karte keins).
-constexpr std::size_t kWramControlled = 0x0F44, kWramScriptSlots = 0x2F28;
+constexpr std::size_t kWramControlled = 0x0F44;
 
 bool player_has_control(std::span<const std::uint8_t> wram) {
-    return read_u16(wram, kWramControlled) != 0 && read_u16(wram, kWramScriptSlots) == 0;
+    return read_u16(wram, kWramControlled) != 0 && read_u16(wram, script::kList) == 0;
 }
 
 Field restored_field(const Room& room, std::span<const std::uint8_t> wram) {
     Field f(room);
     f.restore_from_wram(wram);
-    if (const Field::Hud boy = boy_hud(wram); boy.on) f.hud = boy;
     return f;
+}
+
+// Karte und Ausgabe eines Abzugs, wie sie eine Szene davor hinterlassen hätte.
+MapHandover from_dump(const GameData& data, const Room& room, std::span<const std::uint8_t> wram,
+                      const PpuState& base) {
+    MapHandover h{restored_field(room, wram), MapSnes(data.rom()), TextScreen{}, base};
+    h.out.restore(h.field, wram, base);
+    h.out.compose(h.field, wram[script::kBrightness], h.text, window_placement(wram), h.shown);
+    return h;
 }
 
 int clamp_camera(int v, int cells, int view) {
@@ -44,92 +53,92 @@ int clamp_camera(int v, int cells, int view) {
 
 }  // namespace
 
-FieldStage::FieldStage(const Room& room, const Start& start)
-    : room_(room), field_(room), out_(field_), frame_(start.first_frame), start_(start) {
-    field_.set_camera(clamp_camera(start.camera_x, room.width, kSnesWidth),
-                      clamp_camera(start.camera_y, room.height, kSnesHeight));
-    out_.fill(field_);
-    compose();
+FieldStage::FieldStage(const Room& room, const Start& start) : frame_(start.first_frame), start_(start) {
+    Field field(room);
+    field.set_camera(clamp_camera(start.camera_x, room.width, kSnesWidth),
+                     clamp_camera(start.camera_y, room.height, kSnesHeight));
+    FieldSnes out(field);
+    view_.emplace(View{&room, std::move(field), std::move(out), std::nullopt, PpuState{}});
+    view_->out.fill(view_->field);
+    compose_view();
 }
 
 FieldStage::FieldStage(const GameData& data, const Room& room, int frame, std::span<const std::uint8_t> wram,
                        const PpuState& base)
-    : room_(room), field_(restored_field(room, wram)), out_(field_), base_(base), frame_(frame) {
+    : frame_(frame) {
+    start_.first_frame = frame;
+    start_.song = start_.inherited_song = wram[ScriptMap::kSong];
+    if (player_has_control(wram)) {
+        start_play(std::make_shared<const Entry>(
+            Entry{&data, {wram.begin(), wram.end()}, from_dump(data, room, wram, base), frame, start_.song, false}));
+        return;
+    }
+    Field field = restored_field(room, wram);
+    if (const Field::Hud boy = boy_hud(wram); boy.on) field.hud = boy;
+    start_.camera_x = field.camera_x();
+    start_.camera_y = field.camera_y();
     // Zeichen wie im Abzug: dort liegen neben den Grafikslots der Karte auch Vorspann-Texte und Figurengrafik, die
     // FieldSnes nicht kennt; die Animationskanäle setzt restore_from_wram danach selbst.
-    out_.vram = base.vram;
-    out_.restore_from_wram(field_, wram);
-    out_.fill(field_);  // restore_from_wram füllt die Tilemaps nicht
-    take_over(data, wram, base, nullptr);
+    FieldSnes out(field);
+    out.vram = base.vram;
+    out.restore_from_wram(field, wram);
+    out.fill(field);  // restore_from_wram füllt die Tilemaps nicht
+    out.set_hud_assets(data.hud());
+    view_.emplace(View{&room, std::move(field), std::move(out), base, PpuState{}});
+    compose_view();
 }
 
-FieldStage::FieldStage(const GameData& data, int frame, std::span<const std::uint8_t> wram, const PpuState& base,
-                       const Field& map, const FieldSnes& map_out, const PlayerSnes& figures_out)
-    : room_(map.room()), field_(map), out_(map_out), base_(base), frame_(frame) {
-    // Das HUD zeichnet die Szene davor selbst (Vorspann: ins BG3-VRAM); hier führt es die Kartenausgabe.
-    if (const Field::Hud boy = boy_hud(wram); boy.on) field_.hud = boy;
-    take_over(data, wram, base, &figures_out);
+FieldStage::FieldStage(std::shared_ptr<const Entry> entry) : frame_(entry->frame) {
+    start_.first_frame = entry->frame;
+    start_play(std::move(entry));
 }
 
-// figures_out: SNES-Ausgabe der Figuren aus der Szene davor; ohne sie aus den Tabellen im WRAM und OAM/VRAM des Abzugs.
-void FieldStage::take_over(const GameData& data, std::span<const std::uint8_t> wram, const PpuState& base,
-                           const PlayerSnes* figures_out) {
-    start_.first_frame = frame_;
-    start_.camera_x = field_.camera_x();
-    start_.camera_y = field_.camera_y();
-    start_.song = wram[kWramSong];
-    start_.inherited_song = start_.song;
-    out_.set_hud_assets(data.hud());
-    if (player_has_control(wram)) {
-        wram_.assign(wram.begin(), wram.end());
-        actors_.emplace(data.rom());
-        if (figures_out) {
-            sprites_.emplace(*figures_out);
-        } else {
-            sprites_.emplace(data.rom());
-            sprites_->restore(wram, base.vram, base.oam);
-        }
-    }
-    compose();
+FieldStage::FieldStage(const View& view, const Start& start, int frame) : view_(view), frame_(frame), start_(start) {}
+
+void FieldStage::start_play(std::shared_ptr<const Entry> entry) {
+    entry_ = std::move(entry);
+    const GameData& data = *entry_->data;
+    play_ = std::make_unique<ScriptMap>(
+        data.rom(), [&data](int map) { return data.room(map); }, entry_->memory, entry_->map, entry_->frame);
+    start_.song = start_.inherited_song = entry_->inherited_song;
+    handed_over_ = entry_->handed_over;
 }
 
 std::unique_ptr<FieldStage> FieldStage::after_script(const GameData& data, const Room& room, int frame,
                                                      const SceneCarry& carry, const PpuState& base) {
-    // Die Figuren lesen ihren Stand wie aus einem WRAM-Abzug (Raster in Bank $7F); nur dafür kommen Spielzustand und
-    // SNES-Ausgabe hier in ein Abbild.
+    // Der Spielzustand als WRAM-Abbild mit Bank $7F, für den Fall ohne Karte und zur Prüfung der Figuren.
     std::vector<std::uint8_t> wram(carry.memory.begin(), carry.memory.end());
     wram.resize(script::kWramSize, 0);
     carry_to_wram(carry.field, wram);
     if (!actor_chain_valid(wram)) return nullptr;
-    const bool same_map = carry.map && carry.map_out && carry.figures_out && &carry.map->room() == &room;
-    auto stage =
-        same_map ? std::make_unique<FieldStage>(data, frame, wram, base, *carry.map, *carry.map_out, *carry.figures_out)
-                 : std::make_unique<FieldStage>(data, room, frame, wram, base);
-    if (same_map) stage->take_text(carry, wram);
-    stage->handed_over_ = same_map;  // nur eine echte Übergabe (Karte und Ausgabe weitergereicht) zählt als solche
-    return stage;
-}
-
-void FieldStage::take_text(const SceneCarry& carry, std::span<const std::uint8_t> wram) {
-    if (!carry.text || !carry.text_out) return;
-    text_ = carry.text;
-    text_out_ = carry.text_out;
-    text_place_ = window_placement(wram);
+    // Nur eine echte Übergabe (Karte und Ausgabe weitergereicht) zählt als solche.
+    const bool same_map = carry.map && &carry.map->field.room() == &room && player_has_control(wram);
+    if (!same_map) return std::make_unique<FieldStage>(data, room, frame, wram, base);
+    const int song = wram[ScriptMap::kSong];
+    auto entry = std::make_shared<const Entry>(Entry{&data, std::move(wram), *carry.map, frame, song, true});
+    return std::unique_ptr<FieldStage>(new FieldStage(std::move(entry)));
 }
 
 void FieldStage::step(std::uint16_t buttons) {
     ++frame_;
-    text_live_ = true;
-    if (actors_) return play(buttons);
+    if (play_) {
+        inputs_.push_back(buttons);
+        play_->step(buttons);
+        if (const std::string& e = play_->script().error; !e.empty() && !logged_) {
+            log_line("Karte: Skript hält in Bild " + std::to_string(frame_) + " an: " + e);
+            logged_ = true;
+        }
+        return;
+    }
     // Ablauf eines Feldbilds wie $90983E (scene/field_snes.h): erst die NMI-Übertragung des Vorbilds, dann die
     // Feldlogik, Nachladen und Abgleich der Warteschlangen.
-    out_.nmi();
-    field_.tick_animation();
-    field_.tick_palettes();
+    view_->out.nmi();
+    view_->field.tick_animation();
+    view_->field.tick_palettes();
     scroll(buttons);
-    out_.stream(field_);
-    out_.sync(field_);
-    compose();
+    view_->out.stream(view_->field);
+    view_->out.sync(view_->field);
+    compose_view();
 }
 
 void FieldStage::scroll(std::uint16_t buttons) {
@@ -137,55 +146,51 @@ void FieldStage::scroll(std::uint16_t buttons) {
     const int dx = (pressed(buttons, Pad::Right) ? speed : 0) - (pressed(buttons, Pad::Left) ? speed : 0);
     const int dy = (pressed(buttons, Pad::Down) ? speed : 0) - (pressed(buttons, Pad::Up) ? speed : 0);
     if (!dx && !dy) return;  // ohne Bewegung bleibt die Lage der Ebenen, wie sie ist (auch die aus dem Abzug)
-    field_.set_camera(clamp_camera(field_.camera_x() + dx, room_.width, kSnesWidth),
-                      clamp_camera(field_.camera_y() + dy, room_.height, kSnesHeight));
+    Field& field = view_->field;
+    field.set_camera(clamp_camera(field.camera_x() + dx, view_->room->width, kSnesWidth),
+                     clamp_camera(field.camera_y() + dy, view_->room->height, kSnesHeight));
 }
 
-// Ein Bild mit Spielerfigur in der Reihenfolge der Hauptschleife ($8EE3EF): NMI-Übertragungen, Figuren ($8FAF5F mit
-// Kamera $909E98), Feld ($90983E: Farbzyklen, Kachelanimation, Nachladen), Figurenausgabe ($8FC5B3, $808FED).
-void FieldStage::play(std::uint16_t buttons) {
-    script::count_pass(wram_);  // nach dem Zähler rechnen Skripte Wartezeiten
-    out_.nmi();
-    out_.latch_scroll(field_);
-    sprites_->begin_frame();
-    const CollisionGrid grid{room_.width, room_.height, field_.cells, room_.stamps, field_.record_base()};
-    actors_->tick(wram_, buttons, grid);  // nach einem Fehler (actors()->error()) stehen die Figuren still
-    field_.tick_palettes();
-    const int changes = field_.tick_animation();
-    field_.parallax.base = FieldActors::camera_frac(wram_);
-    field_.set_camera(FieldActors::camera_x(wram_), FieldActors::camera_y(wram_));
-    out_.stream(field_);
-    out_.sync(field_);
-    ActorView view = FieldActors::view(wram_);
-    view.bg1_x = field_.layer_x[0];
-    view.bg1_y = field_.layer_y[0];
-    sprites_->compose(wram_, view, Field::kAnimChangesPerTick - changes);
-    compose();
-}
-
-void FieldStage::compose() {
-    // Aus einem Abzug bleibt der Rest des Bildes (Register, BG3, ohne Spielerfigur auch die Figuren) wie dort; sonst
-    // baut die SNES-Ausgabe das ganze Bild einer Kartenansicht.
-    if (base_) {
-        ppu_ = *base_;
-        if (text_out_ && text_live_) text_out_->write(ppu_, text_->window, text_place_);
-        out_.write(field_, ppu_);
-        if (sprites_) sprites_->write(ppu_);
+void FieldStage::compose_view() {
+    // Aus einem Abzug bleibt der Rest des Bildes (Register, BG3, Figuren) wie dort; sonst baut die SNES-Ausgabe das
+    // ganze Bild einer Kartenansicht.
+    View& v = *view_;
+    if (v.base) {
+        v.ppu = *v.base;
+        v.out.write(v.field, v.ppu);
     } else {
-        out_.write_view(field_, ppu_);
+        v.out.write_view(v.field, v.ppu);
     }
+}
+
+std::span<const std::uint8_t> FieldStage::wram() const {
+    if (!play_) return {};
+    return play_->script().mem;
+}
+
+std::span<const SoundCommand> FieldStage::sounds() const {
+    if (!play_) return {};
+    return play_->apu_commands();
+}
+
+std::unique_ptr<Scene> FieldStage::clone() const {
+    if (!play_) return std::unique_ptr<Scene>(new FieldStage(*view_, start_, frame_));
+    std::unique_ptr<FieldStage> copy(new FieldStage(entry_));
+    for (const std::uint16_t b : inputs_) copy->step(b);
+    return copy;
 }
 
 SceneInfo FieldStage::info() const {
     SceneInfo i;
-    i.map = room_.index;
+    i.map = play_ ? play_->map() : view_->room->index;
     i.has_camera = true;
-    i.camera_x = field_.camera_x();
-    i.camera_y = field_.camera_y();
+    i.camera_x = field().camera_x();
+    i.camera_y = field().camera_y();
     return i;
 }
 
 int FieldStage::song() const {
+    if (play_) return play_->song() ? play_->song() : start_.inherited_song;
     if (start_.song && frame_ >= start_.first_frame + start_.song_delay) return start_.song;
     return start_.inherited_song;
 }

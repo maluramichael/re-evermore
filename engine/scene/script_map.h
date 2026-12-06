@@ -1,0 +1,174 @@
+#pragma once
+// Karte mit Skripten: die Hauptschleife des Spiels ($8EE3EF) mit Skript-VM und deren Wirt (script::ScriptHost), geteilt
+// vom Vorspann (scene/intro) und der Kartenszene (game/field_stage). Der Vorspann läuft ohne Tasten als Film, auf der
+// Karte steuern die Tasten die Spielerfigur.
+//
+// Zustand mit Bedeutung: Speicher der VM (Variablen, Slots, Kamera, Helligkeit, Textfensterstruktur, Figurenblöcke),
+// Karte (Field), Textfenster (TextScreen), Figuren (ActorEngine, scene/actors.h), Ton als Befehle mit Bildnummer. Die
+// SNES-Ausgabe steht in MapSnes (scene/map_snes); hier wird sie nur beauftragt.
+//
+// Takt wie im Original: ein Bild ist ein Durchlauf der Hauptschleife. Befehle, die im Original selbst auf Bilder
+// warten, unterbrechen den Läufer: Bildwarten ($80858C, $8085D8), Texte (je Pause und langsamer Glyphe ein innerer
+// Durchlauf ohne Läufer, $1438) und Kartenwechsel (Lader in der Zwangsaustastung). Rechenzeit des Originals (Lied
+// laden, Lader) baut die Engine nicht nach (docs/plan.md, verlorene Takte).
+//
+// Bildnummer F wie im Orakel (Mesen ppu.frameCount, PAL).
+#include <array>
+#include <cstdint>
+#include <functional>
+#include <optional>
+#include <span>
+#include <vector>
+
+#include "codec/codecs.h"
+#include "gfx/ppu.h"
+#include "scene/actors.h"
+#include "scene/field.h"
+#include "scene/map_snes.h"
+#include "scene/sound_command.h"
+#include "scene/text_screen.h"
+#include "script/host.h"
+#include "script/vm.h"
+#include "text/font.h"
+#include "text/window.h"
+#include "text/window_snes.h"
+#include "world/room.h"
+
+namespace evermore {
+
+// Was eine Szene mit Karte der nächsten außer dem Spielzustand hinterlässt: die Karte, wie sie steht, die SNES-Ausgabe
+// samt ihren Resten und Warteschlangen, die Textanzeige und das zuletzt gezeigte Bild. Das Original räumt beim
+// Szenenwechsel nichts auf: ein Fenster, das ein Skript im letzten Durchlauf schließt, ist erst nach dem nächsten NMI
+// aus dem Bild.
+struct MapHandover {
+    Field field;
+    MapSnes out;
+    TextScreen text;
+    PpuState shown;
+};
+
+class ScriptMap : public script::ScriptHost {
+public:
+    using RoomLookup = std::function<const Room*(int map)>;
+    static constexpr std::uint16_t kSong = 0x0E4D;
+
+    // Spiel auf einer Karte: memory ist der Spielzustand (128 KiB, $7E0000 bei 0, ohne laufendes Skript), from Karte
+    // und Ausgabe, wie die vorige Szene sie hinterlässt. rom und die Karten aus rooms müssen länger leben.
+    ScriptMap(Bytes rom, RoomLookup rooms, std::span<const std::uint8_t> memory, const MapHandover& from, int frame);
+    // Die Skriptbefehle zeigen auf die Szene: nicht kopierbar (game/field_stage spielt für Schnappschüsse nach).
+    ScriptMap(const ScriptMap&) = delete;
+    ScriptMap& operator=(const ScriptMap&) = delete;
+
+    // Ein Bild weiter; buttons: Pad-Bits (scene/pad.h), nur mit Spielerfigur ausgewertet.
+    void step(std::uint16_t buttons);
+    int frame() const { return frame_; }
+    const script::Vm& script() const { return vm_; }
+    int map() const { return vm_.r16(script::kMap); }
+    const Field& field() const { return *field_; }
+    const FieldSnes& field_snes() const { return out_.map(); }
+    const TextWindow& text() const { return text_.window; }
+    bool text_shown() const { return text_.open; }
+    // Figuren der Zeichenkette $3DDF (Adresse) in ihrer Reihenfolge.
+    std::vector<std::uint16_t> figures() const;
+    // Der Figurendurchlauf mit den Ereignissen und Zweigen ohne Nachbau des letzten Bildes.
+    const FieldActors& actors() const { return actors_.figure_pass(); }
+    FieldActors& actors() { return actors_.figure_pass(); }
+    const std::vector<SoundCommand>& apu_commands() const { return apu_; }
+    std::array<std::uint8_t, 4> layers() const { return out_.layers; }
+    // Lied, das gerade läuft (Nummer der .spc wie $0E4D), 0 = keins.
+    int song() const { return vm_.r16(kSong); }
+    // Bild F im SNES-Format (am NMI gebaut, MapSnes::compose).
+    const PpuState& ppu() const { return shown_; }
+    // Karte, Ausgabe und Textanzeige am Ende des letzten Durchlaufs, vor dem NMI, der ihn ins Bild bringt.
+    MapHandover handover() const;
+
+    // ScriptHost
+    void music(std::uint8_t id) override;
+    void sound(std::uint8_t id) override;
+    void volume_fade(bool in) override;
+    void set_object(int index, std::uint16_t target, bool immediate) override;
+    int object_count() const override;
+    bool object_at_target(int index) const override;
+    void screen_off(std::function<void()> then) override;
+    void wait_frame(std::function<void()> then) override;
+    void camera_placed() override;
+    void clear_window(int width, int height, std::function<void()> then) override;
+    void text_box() override;
+    void show_text(int id) override;
+    void clear_text() override;
+    void set_layers(std::array<std::uint8_t, 4> v) override;
+    void color_fade(const ColorFade& f) override;
+    void change_map(int map, std::uint16_t x, std::uint16_t y, std::function<void()> then) override;
+
+protected:
+    // Noch ohne Karte: wer so beginnt, lädt sie mit load_map (Vorspann, neues Spiel).
+    ScriptMap(Bytes rom, RoomLookup rooms, std::span<const std::uint8_t> memory, MapSnes out, int frame);
+    // Zu Beginn jedes Durchlaufs (nach $0B19++, vor dem Läufer).
+    virtual void pass_begins() {}
+    // Ergebnis des Kartenladers $908E95, soweit Skripte, Kamera und Ausgabe es lesen.
+    void load_map(int map, FieldCarry carry, std::span<const std::uint8_t> vram_before);
+    void compose();
+
+    // Kollisionsraster, solange noch keine Karte geladen ist (das neue Spiel stellt Junge und Hund auf das Raster der
+    // Karte davor).
+    struct GridBefore {
+        std::vector<std::uint16_t> cells;
+        std::vector<Stamp> stamps;
+        int width = 0, height = 0, base = 0;
+    };
+
+    Bytes rom_;
+    script::Vm vm_;
+    ActorEngine actors_;
+    MapSnes out_;
+    GridBefore grid_before_;
+    int first_pass_frame_ = 0;  // davor steht die Hauptschleife noch (Lader des neuen Spiels)
+
+private:
+    struct Wait {
+        bool nmi = true;              // NMI läuft in diesem Bild (aus beim Lied laden)
+        std::function<void()> after;  // nach dem Bild, vor dem nächsten
+    };
+    enum class TextStep : std::uint8_t { Pass, Wait, Done };
+
+    CollisionGrid grid() const;
+    WindowPlacement placement() const { return window_placement(vm_.mem); }
+    void sync_field_camera();
+    void request_loader_output();
+    void begin_pass();
+    void end_pass();
+    void figure_pass();
+    void finish_pass();
+    void draw_hud_boxes(int next);
+    void inner_pass();
+    void continue_pass();
+    void after_runner();
+    void wait_frames(int n, bool nmi, std::function<void()> then);
+    TextStep advance_text();
+    void sync_text_from_vm();
+    void sync_text_to_vm();
+    void send_apu(std::uint8_t cmd, std::uint16_t param);
+    void volume_step();
+
+    Font font_;
+    TextScreen text_;  // Textfenster der Skripte
+    RoomLookup rooms_;
+    const Room* room_ = nullptr;
+    std::optional<Field> field_;
+    std::optional<TextWriter> writer_;
+    int pause_left_ = 0;
+    int clear_waits_ = 0;
+    TextStep text_step_ = TextStep::Done;
+    std::vector<Wait> waits_;  // ausstehende Bildwarten, vorn das nächste
+    // Rest eines Durchlaufs nach einem Bildwarten außerhalb des Läufers (HUD-Kästen, $8F87D4 -> $80858C).
+    std::function<void()> pass_rest_;
+    bool nmi_ = true;
+    bool player_ = false;        // die Tasten steuern (Karte), sonst läuft ein Film ohne Tasten (Vorspann)
+    std::uint16_t buttons_ = 0;  // Tasten des laufenden Bildes
+    std::vector<SoundCommand> apu_;
+    int frame_ = 0;
+    int last_figure_frame_ = 0;  // Bild des vorigen Figurendurchlaufs (Verzugszähler $8FDBFD)
+    PpuState shown_;
+};
+
+}  // namespace evermore

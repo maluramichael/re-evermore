@@ -12,12 +12,9 @@
 #include <vector>
 
 #include "gfx/ppu.h"
-#include "scene/field.h"
 #include "scene/field_snes.h"
-#include "scene/player_snes.h"
+#include "scene/script_map.h"
 #include "scene/sound_command.h"
-#include "scene/text_screen.h"
-#include "scene/text_screen_snes.h"
 
 namespace evermore::game {
 
@@ -42,15 +39,10 @@ struct SceneCarry {
     // Slots, Figurenblöcke, Palettenpuffer, Ton, Namen. Was dort in Bank $7F steht, gilt nicht; die nächste Szene nimmt
     // Bank $7F und Puffer aus field.
     std::vector<std::uint8_t> memory;
-    // Karte am Ende eines Skripts (Vorspann): ihr Zustand und ihre SNES-Ausgabe, wie sie stehen; die Kartenszene macht
-    // damit weiter, statt beides aus dem Speicher neu aufzubauen. Leer bei Titel und Namenseingabe.
-    std::optional<Field> map;
-    std::optional<FieldSnes> map_out;
-    std::optional<PlayerSnes> figures_out;  // SNES-Ausgabe der Figuren (Platztabellen, OAM, Sprite-Zeichen)
-    // Textanzeige am Ende des Skripts, Zustand und SNES-Ausgabe getrennt: ein Fenster, das das Skript im letzten
-    // Durchlauf schließt, ist erst nach dem nächsten NMI aus dem Bild (scene/text_screen_snes.h).
-    std::optional<TextScreen> text;
-    std::optional<TextScreenSnes> text_out;
+    // Karte am Ende eines Skripts (Vorspann): Zustand, SNES-Ausgabe und Textanzeige, wie sie stehen
+    // (scene/script_map.h); die Kartenszene macht damit weiter, statt alles aus dem Speicher neu aufzubauen. Leer bei
+    // Titel und Namenseingabe.
+    std::optional<MapHandover> map;
 };
 
 // Kommando an den Soundtreiber, das eine Szene in Bild frame schickt (Klänge, Lautstärke); Lieder laufen über song().

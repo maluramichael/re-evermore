@@ -1,0 +1,233 @@
+// Takt der Karte mit Skripten (scene/script_map.h): ein Bild ist ein NMI und ein Durchlauf der Hauptschleife
+// $8EE3EF, außer wo ein Befehl selbst auf Bilder wartet.
+#include <algorithm>
+#include <utility>
+
+#include "scene/hud.h"
+#include "scene/party.h"
+#include "scene/script_map.h"
+#include "script/main_loop.h"
+#include "script/ops.h"
+
+namespace evermore {
+
+using script::u16;
+using script::Vm;
+
+namespace {
+constexpr std::uint16_t kRunnerGuard = 0x1438;
+constexpr std::uint16_t kPaletteHold = 0x22EB;
+constexpr std::uint16_t kParallaxX = 0x22FA, kParallaxY = 0x22FB, kParallaxSubX = 0x2417, kParallaxAddX = 0x241B;
+constexpr std::uint16_t kSkipFigures = 0x143E;  // $FFFF: Durchlauf ohne Läufer und Figuren ($8EE41F)
+}  // namespace
+
+ScriptMap::ScriptMap(Bytes rom, RoomLookup rooms, std::span<const std::uint8_t> memory, MapSnes out, int frame)
+    : rom_(rom),
+      vm_(rom),
+      actors_(rom),
+      out_(std::move(out)),
+      font_(read_font(rom, 0)),
+      rooms_(std::move(rooms)),
+      frame_(frame),
+      last_figure_frame_(frame) {
+    std::copy_n(memory.begin(), std::min(memory.size(), vm_.mem.size()), vm_.mem.begin());
+    script::install_common_ops(vm_, *this);
+    install_actor_ops(vm_, actors_);
+    actors_.grid = [this] { return grid(); };
+}
+
+ScriptMap::ScriptMap(Bytes rom, RoomLookup rooms, std::span<const std::uint8_t> memory, const MapHandover& from,
+                     int frame)
+    : ScriptMap(rom, std::move(rooms), memory, from.out, frame) {
+    room_ = &from.field.room();
+    field_.emplace(from.field);
+    text_ = from.text;
+    shown_ = from.shown;
+    player_ = true;
+}
+
+CollisionGrid ScriptMap::grid() const {
+    if (!room_ || !field_)
+        return {grid_before_.width, grid_before_.height, grid_before_.cells, grid_before_.stamps, grid_before_.base};
+    return {room_->width, room_->height, field_->cells, room_->stamps, field_->record_base()};
+}
+
+std::vector<std::uint16_t> ScriptMap::figures() const {
+    std::vector<std::uint16_t> out;
+    for (std::uint16_t f = vm_.r16(actors::kChain); f != 0 && out.size() < actors::kNpcCount + 2u;
+         f = vm_.r16(f + actors::w(ActorWord::Next)))
+        out.push_back(f);
+    return out;
+}
+
+MapHandover ScriptMap::handover() const {
+    MapHandover h{*field_, out_, text_, shown_};
+    h.out.queue_colors(actors_.pending_uploads());  // sonst käme mit dem nächsten NMI der folgenden Szene nichts an
+    return h;
+}
+
+void ScriptMap::compose() {
+    out_.compose(*field_, vm_.mem[script::kBrightness], text_, placement(), shown_);
+}
+
+void ScriptMap::step(std::uint16_t buttons) {
+    buttons_ = buttons;
+    ++frame_;
+    // NMI am Bildanfang: was das vorige Bild in die Warteschlangen gestellt hat, geht ins VRAM, die Schatten in
+    // die Register; das ist das Bild F. Beim Lied laden ist der NMI aus, die PPU behält das alte Bild.
+    if (nmi_) {
+        out_.queue_colors(actors_.take_uploads());
+        out_.nmi();
+        compose();
+    }
+    if (frame_ < first_pass_frame_) return;  // Lader des neuen Spiels, Bild abgeschaltet
+    if (pass_rest_) {
+        const std::function<void()> rest = std::move(pass_rest_);
+        pass_rest_ = nullptr;
+        rest();
+        return;
+    }
+    if (!waits_.empty()) {
+        const Wait w = std::move(waits_.front());
+        waits_.erase(waits_.begin());
+        nmi_ = waits_.empty() || waits_.front().nmi;
+        if (w.after) w.after();
+        if (!waits_.empty()) return;
+        continue_pass();
+        return;
+    }
+    if (writer_) {
+        text_step_ = advance_text();
+        if (text_step_ == TextStep::Pass) return inner_pass();
+        if (text_step_ == TextStep::Wait) return;
+        writer_.reset();
+        continue_pass();
+        return;
+    }
+    begin_pass();
+    vm_.run_slots();
+    after_runner();
+}
+
+void ScriptMap::begin_pass() {
+    vm_.count_tick();
+    pass_begins();
+}
+
+void ScriptMap::after_runner() {
+    // Unterbrochen: bei einem Text ruft der Setzer gleich den ersten inneren Durchlauf, bei einer Wartestelle endet
+    // das Bild hier. Sonst der Rest des Durchlaufs.
+    if (vm_.suspended()) {
+        if (writer_ && waits_.empty() && text_step_ == TextStep::Pass) inner_pass();
+        return;
+    }
+    end_pass();
+}
+
+void ScriptMap::continue_pass() {
+    // Nach einer Wartestelle oder einem fertigen Text kehrt der unterbrochene Befehl zurück, der Läufer macht weiter.
+    vm_.resume();
+    after_runner();
+}
+
+void ScriptMap::inner_pass() {
+    // $8EE3EF aus dem Setzer: alles außer dem Läufer ($1438 gesetzt).
+    vm_.w16(kRunnerGuard, 1);
+    begin_pass();
+    end_pass();
+    vm_.w16(kRunnerGuard, 0);
+}
+
+void ScriptMap::figure_pass() {
+    // Figuren $8FAF5F (außer mit $143E = $FFFF, $8EE427). Der Verzug für den Zufallszug zählt die Bilder der Engine
+    // seit dem vorigen Durchlauf; verlorene Takte des Originals gibt es hier nicht (docs/plan.md).
+    if (vm_.r16(kSkipFigures) == 0xFFFF) return;
+    equip_party(vm_, actors_);
+    const int frames = std::max(1, frame_ - last_figure_frame_);
+    if (player_) {
+        actors_.tick_player(vm_, buttons_, frames);
+    } else {
+        actors_.tick_standing(vm_, frames);
+    }
+}
+
+void ScriptMap::end_pass() {
+    // Rest eines Durchlaufs nach dem Läufer: Figuren, Blende $8EE5AE, Lautstärke, HUD, Karte $90983E mit Kamera.
+    figure_pass();
+    last_figure_frame_ = frame_;
+    script::step_fade(vm_);
+    volume_step();
+    // HUD $8F8979: aus, wenn es gezeichnet war, die Fläche leeren; an und noch nicht gezeichnet, $8F87D4.
+    switch (hud_pass(vm_.mem)) {
+        case HudDraw::None:
+            break;
+        case HudDraw::Clear:
+            out_.clear_hud_area();
+            break;
+        case HudDraw::Draw:
+            out_.clear_hud_area();
+            return draw_hud_boxes(0);
+    }
+    finish_pass();
+}
+
+void ScriptMap::draw_hud_boxes(int next) {
+    // $8F87D4: je Kasten (Junge, dann Hund) drei Zeilen aus der Vorlage, dann ein Bild Warten ($80858C); danach geht
+    // der Durchlauf weiter.
+    for (; next < 2; ++next) {
+        const Field::Hud box = next == 0 ? boy_hud(vm_.mem) : dog_hud(vm_.mem);
+        if (!box.on) continue;
+        out_.put_hud_box(box);
+        pass_rest_ = [this, next] { draw_hud_boxes(next + 1); };
+        return;
+    }
+    finish_pass();
+}
+
+void ScriptMap::finish_pass() {
+    field_->tick_objects();
+    // Den Übertrag aus $90A6F4 in den Zufall baut die Engine nicht nach; der Zufall selbst hängt hier ohnehin an der
+    // Leerlaufarbeit des Originals ($8F97C8, tests/test_intro.cpp).
+    script::shake_camera(vm_);
+    // $909E98: im Film fährt die Kamera nur auf die Ziele der Skripte, auf der Karte folgt sie auch der Figur.
+    if (player_) {
+        actors_.follow_camera(vm_);
+    } else {
+        script::move_camera(vm_);
+    }
+    sync_field_camera();
+    const int tile_changes = field_->tick_animation();
+    // Farbzyklen $90D582, ausgesetzt, solange Bit 0 von $22EB steht ($90D58C).
+    if (!(vm_.mem[kPaletteHold] & 1)) field_->tick_palettes();
+    FieldSnes& map_out = out_.map();
+    map_out.stream(*field_);
+    map_out.stamp(*field_);
+    map_out.sync(*field_);
+    // Anzeigeliste ($8FC5B3, $8096BA, $808FED) nach Figuren und Kachelanimation.
+    ActorView view = FieldActors::view(vm_.mem);
+    view.bg1_x = field_->layer_x[0];
+    view.bg1_y = field_->layer_y[0];
+    out_.apply_loader_output();
+    out_.figures().compose(vm_.mem, view, Field::kAnimChangesPerTick - tile_changes, actors_.bolt_draws());
+}
+
+void ScriptMap::sync_field_camera() {
+    // Parallaxe aus den Variablen, die Skripte und Lader setzen ($22FA/$22FB, $2417/$2419 = $2258 + $1BF/$1C1,
+    // Grundwert $0F3A, Zuschlag $241B/$241D), dann die Lage der Ebenen zum Ausschnitt $59/$5B.
+    field_->parallax = {vm_.mem[kParallaxX],         vm_.mem[kParallaxY],           vm_.r16(kParallaxSubX),
+                        vm_.r16(kParallaxSubX + 2u), vm_.r16(script::kCamFraction), vm_.r16(kParallaxAddX),
+                        vm_.r16(kParallaxAddX + 2u)};
+    field_->set_camera(vm_.r16(script::kScrollX), vm_.r16(script::kScrollY));
+}
+
+void ScriptMap::wait_frames(int n, bool nmi, std::function<void()> then) {
+    if (n <= 0) {
+        if (then) then();
+        return;
+    }
+    for (int i = 0; i < n; ++i) waits_.push_back({nmi, i + 1 == n ? then : std::function<void()>{}});
+    nmi_ = waits_.front().nmi;
+    vm_.suspend();
+}
+
+}  // namespace evermore

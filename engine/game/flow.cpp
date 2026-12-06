@@ -10,10 +10,10 @@
 
 namespace evermore::game {
 
-// Schnappschüsse sind Kopien der Szenen (clone); BootStage spielt stattdessen nach (menu_stages.h).
+// Schnappschüsse sind Kopien der Szenen (clone); BootStage, IntroStage und das Spiel der FieldStage spielen
+// stattdessen nach.
 static_assert(std::is_copy_constructible_v<NameStage>);
 static_assert(std::is_copy_constructible_v<LoadMenuStage>);
-static_assert(std::is_copy_constructible_v<FieldStage>);
 
 Flow::Flow(const GameData& data, std::unique_ptr<Scene> first, IntroSeam seam)
     : data_(data), seam_(std::move(seam)), origin_(first->clone()), scene_(std::move(first)), entry_(scene_->clone()) {}

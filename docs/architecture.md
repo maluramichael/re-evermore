@@ -49,11 +49,12 @@ A scene is a pair: the **state** (what the game knows) and its **SNES output** (
 
 - `boot` runs from power-on through the Squaresoft logo to the title screen, frame for frame (title script, bolts, actors).
 - `name_entry` and `load_menu`/`load_confirm` are the menus after START.
-- `intro` runs the 1965 prologue on the game's own event scripts and hands over to the first map.
+- `script_map` is the main loop of a map with the game's event scripts: the script VM and its host (sound, map objects, frame waits, text windows, map changes), the figure pass and the camera. `map_snes` is its output half (map, figures, OBJ colors, BG3 with HUD and text, screens). The intro and the playable map share both; on the playable map the pad drives the boy, in the intro the loop runs as a film.
+- `intro` runs the 1965 prologue (new game on a `script_map`) and hands over to the first map.
 - `field` and `field_snes` are a map with its streaming, `actors`, `party`, `steering` and `player` are the figures and the player's control, `hud` the boxes at the screen edge.
 - `text_screen` is the text window of the event scripts (content, open or closed), `text_screen_snes` its output on BG3 (tilemap mirror, window tiles, text colors).
 
-What a scene leaves for the next one (the original cleans up nothing, the next scene builds on the leftovers) is the `SceneCarry`: the VM memory, bank `$7F` of the last map, and for a map that continues an intro the map, the figure output and the text display (state and output) as they stand. The map scene shows the carried text display with its first frame, because the original uploads a window closed by a script only in the next vertical blank.
+What a scene leaves for the next one (the original cleans up nothing, the next scene builds on the leftovers) is the `SceneCarry`: the VM memory, bank `$7F` of the last map, and for a map that continues an intro the `MapHandover` (map, SNES output with its queues, text display, last picture). The map scene shows the carried text display with its first frame, because the original uploads a window closed by a script only in the next vertical blank.
 
 ## Data flow of one frame
 
@@ -65,7 +66,7 @@ keys (window) -> KeyMap -> pad bits -> Flow::step -> current Scene::step
                                                         sounds   -> GameAudio -> sound driver port -> audio out
 ```
 
-`Session` creates the data (`GameData`, read once from the ROM), the first scene, audio and `Game`, and runs the main loop on a fixed logic clock (60 Hz, or 50 Hz like the European original) separate from the display rate. `Game` adds the developer tools (pause, single step, fast forward, layer switches, nine save slots with preview, restart of a scene, skipping a running film). `Flow` owns the current scene, decides the next one when a scene exits (title, name entry or load menu, intro, field) and records all inputs. A save slot is a copy of the scene plus the input list; from a file it is replayed in slices over several loop passes.
+`Session` creates the data (`GameData`, read once from the ROM), the first scene, audio and `Game`, and runs the main loop on a fixed logic clock (60 Hz, or 50 Hz like the European original) separate from the display rate. `Game` adds the developer tools (pause, single step, fast forward, layer switches, nine save slots with preview, restart of a scene, skipping a running film). `Flow` owns the current scene, decides the next one when a scene exits (title, name entry or load menu, intro, field) and records all inputs. A save slot is a copy of the scene plus the input list; from a file it is replayed in slices over several loop passes. Scenes whose script commands point into them (power-on, intro, the playable map) copy themselves by replaying their inputs since they were entered.
 
 Fast forward does not change a frame: the clock (`game/clock.h`) says how many ticks are due, `logic_steps` multiplies them by the speed step, and only the last state of a loop pass is drawn.
 
