@@ -25,7 +25,7 @@ using evermore::test::check;
 
 namespace {
 
-constexpr int kNameFirst = 2173, kNameLast = 2619, kNameVramFrom = 2189;
+constexpr int kNameFirst = 2173, kNameVramFrom = 2189;
 
 // Eingaben des Orakels (eine Taste je Bild, Bildnummer wie im Abzug), keine Spieldaten.
 const char* const kInputsBoy =
@@ -37,6 +37,19 @@ const char* const kInputsBoy =
     "2491:right,2492:right,2499:right,2500:right,2507:right,2508:right,2515:right,2516:right,2523:right,2524:right,"
     "2531:right,2532:b,2533:down,2534:left,2541:left,2542:left,2549:left,2550:left,2557:left,2558:left,2565:left,"
     "2566:left,2573:left,2574:left,2581:left,2582:left,2589:left,2590:b,2600:start,2601:start";
+
+// Zweiter Lauf, alle übrigen Wege: START mit leerem Namen (Mosaik), RECHTS 41 Bilder gehalten (Wiederholung, Umlauf
+// von OK auf A), drei Zeichen, zweimal Y, hoch mit Umlauf, 21-mal B bis der Name voll ist, mit dem Raster auf
+// "Löschen" und B, dann auf OK und B.
+std::string inputs_ext() {
+    std::string s = "2153:start,2154:start,2295:start";
+    for (int f = 2400; f <= 2440; ++f) s += "," + std::to_string(f) + ":right";
+    s += ",2460:b,2470:b,2480:b,2490:y,2500:y,2510:up,2520:up,2530:left";
+    for (int k = 0; k <= 20; ++k) s += "," + std::to_string(2540 + 6 * k) + ":b";
+    s += ",2680:down";
+    for (int k = 0; k <= 10; ++k) s += "," + std::to_string(2690 + 10 * k) + ":right";
+    return s + ",2800:b,2810:right,2820:b";
+}
 
 std::map<int, std::uint16_t> parse_inputs(const std::string& s) {
     const std::map<std::string, unsigned> bits = {{"b", 0x8000},     {"y", 0x4000},    {"select", 0x2000},
@@ -139,10 +152,11 @@ EVERMORE_TEST_DATA(name_entry_data) {
     check(d.grid_cursor.size() == 4 && d.name_cursor.size() == 1 && d.name_block.size() == 128, "Cursor-Metasprites");
 }
 
-EVERMORE_TEST_DATA(name_entry_matches_oracle) {
-    const auto rom = load_rom_eu(rom_dir);
-    if (rom.empty()) return check(false, "Europa-ROM geladen");
-    const std::string dir = rom_dir + "/../name/oracle_boy";
+namespace {
+
+void run_case(const std::string& rom_dir, const std::vector<std::uint8_t>& rom, const std::string& name,
+              const std::string& input_list, int last, const std::string& expect) {
+    const std::string dir = rom_dir + "/../name/" + name;
     NameDump o;
     if (!load_dump(dir, o)) {
         std::printf("  Hinweis: Abzug %s fehlt (tools/text_name_dump.py), Vergleich ausgelassen\n", dir.c_str());
@@ -155,22 +169,22 @@ EVERMORE_TEST_DATA(name_entry_matches_oracle) {
     const auto cg = slurp(dir + buf + "cgram.bin");
     const auto oam = slurp(dir + buf + "oam.bin");
     if (start.vram.size() != 0x10000 || cg.size() != 512 || oam.size() != 544 || !o.regs.count(kNameFirst))
-        return check(false, "Startzustand im Abzug vollständig");
+        return check(false, name + ": Startzustand im Abzug vollständig");
     for (int i = 0; i < 256; ++i) start.cgram[i] = static_cast<std::uint16_t>(cg[2 * i] | cg[2 * i + 1] << 8);
     for (int i = 0; i < 544; ++i) start.oam[i] = oam[i];
     start.regs = regs_from(o.regs[kNameFirst]);
 
     const NameEntryData d = extract_name_entry(rom);
     NameEntryScene scene(d, rom, start, kNameFirst);
-    const auto inputs = parse_inputs(kInputsBoy);
+    const auto inputs = parse_inputs(input_list);
     int bad_regs = 0, bad_cg = 0, bad_oam = 0, bad_vram = 0, frames = 0;
     int first_bad = 0;
     std::string first_what;
-    while (!scene.done() && scene.frame() <= kNameLast) {
+    while (!scene.done() && scene.frame() <= last) {
         const int in_frame = scene.frame();
         scene.step(inputs.count(in_frame) ? inputs.at(in_frame) : 0);
         const int f = scene.frame();
-        if (f > kNameLast) break;
+        if (f > last) break;
         ++frames;
         const PpuState& s = scene.state();
         auto note = [&](int& counter, const char* what) {
@@ -189,15 +203,24 @@ EVERMORE_TEST_DATA(name_entry_matches_oracle) {
         if (!oam_ok) note(bad_oam, "OAM");
         if (f >= kNameVramFrom && (!o.vram_hash.count(f) || fnv_hash(s.vram) != o.vram_hash[f])) note(bad_vram, "VRAM");
     }
-    check(scene.done() && scene.frame() == kNameLast, "Szene endet mit Bild " + std::to_string(kNameLast) +
-                                                          " (Ausblenden fertig), Stand " + std::to_string(scene.frame()));
-    check(scene.name() == std::vector<std::uint8_t>{'B', 'o', 'y'}, "eingegebener Name: Boy");
-    check(bad_regs == 0, "Register gleich in allen Bildern (" + std::to_string(bad_regs) + " abweichend)");
-    check(bad_cg == 0, "CGRAM gleich in allen Bildern (" + std::to_string(bad_cg) + " abweichend)");
-    check(bad_oam == 0, "OAM gleich in allen Bildern (" + std::to_string(bad_oam) + " abweichend)");
-    check(bad_vram == 0, "VRAM gleich ab Bild " + std::to_string(kNameVramFrom) + " (" + std::to_string(bad_vram) +
-                             " abweichend)");
+    check(scene.done() && scene.frame() == last,
+          name + ": Szene endet mit Bild " + std::to_string(last) + ", Stand " + std::to_string(scene.frame()));
+    check(scene.name() == std::vector<std::uint8_t>(expect.begin(), expect.end()), name + ": eingegebener Name " + expect);
+    check(bad_regs == 0, name + ": Register gleich in allen Bildern (" + std::to_string(bad_regs) + " abweichend)");
+    check(bad_cg == 0, name + ": CGRAM gleich in allen Bildern (" + std::to_string(bad_cg) + " abweichend)");
+    check(bad_oam == 0, name + ": OAM gleich in allen Bildern (" + std::to_string(bad_oam) + " abweichend)");
+    check(bad_vram == 0, name + ": VRAM gleich ab Bild " + std::to_string(kNameVramFrom) + " (" +
+                             std::to_string(bad_vram) + " abweichend)");
     if (first_bad) std::printf("  erste Abweichung: Bild %d, %s\n", first_bad, first_what.c_str());
     const int ok = frames - std::max({bad_regs, bad_cg, bad_oam, bad_vram});
-    evermore::test::progress("name_entry_frames", ok, frames);
+    evermore::test::progress("name_entry_frames_" + name, ok, frames);
+}
+
+}  // namespace
+
+EVERMORE_TEST_DATA(name_entry_matches_oracle) {
+    const auto rom = load_rom_eu(rom_dir);
+    if (rom.empty()) return check(false, "Europa-ROM geladen");
+    run_case(rom_dir, rom, "oracle_boy", kInputsBoy, 2619, "Boy");
+    run_case(rom_dir, rom, "oracle_ext", inputs_ext(), 2839, "Gfffffffffffffff");
 }

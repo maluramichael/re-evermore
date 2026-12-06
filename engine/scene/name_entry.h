@@ -9,7 +9,7 @@
 //   $8CBBE4  Eingabeschleife: Cursor-Sprites ($9080CE, Metasprites $CD:335A und $CD:3353), Tasten mit
 //            Wiederholung $808838 (erst sofort, nach 15 Bildern alle 5), links/rechts/hoch/runter im 18x4-Raster
 //            mit Umlauf, B setzt das Zeichen unter dem Cursor (0x7F löscht, 0x7E beendet), Y löscht, START beendet.
-//   $8D824F  leerer Name beim Beenden: Mosaik-Blinken ($8CBF53) und weiter eingeben.
+//   $8D824F  leerer Name beim Beenden: Mosaik-Blinken ($8CBF53, $2106 = $1F..$5F..$00) und weiter eingeben.
 //
 // Bildnummern wie im Orakel und in tests/test_title.cpp: F = ppu.frameCount am Bildanfang, state() ist der Stand am
 // Anfang von Bild F. Eingabe: buttons(F) ist, was der Controller beim Abfragen in Bild F hält (Bitmaske wie $4218:
@@ -97,6 +97,7 @@ private:
     void nmi_copy();
     void setup_frame();
     void compose_sprites();
+    void create_sprites();
     void emit(const std::vector<SpriteChunk>& ms, int x, int y, int& slot_index, bool& any_in_group1);
     void add_char(std::uint8_t c);
     void delete_char();
@@ -121,6 +122,7 @@ private:
     bool sprites_on_ = false;
     int fade_in_ = 0;                // Helligkeit beim Einblenden, 0 = aus
     int finish_frame_ = -1;          // Bild, in dem das Ende ausgewertet wurde
+    int flash_frame_ = -1;           // Bild, in dem START mit leerem Namen ausgewertet wurde (Mosaik-Blinken)
     bool done_ = false;
     int sound_ = 0;
     std::uint16_t pending_ = 0;      // im letzten Bild abgefragte Tasten, wertet das Spiel jetzt aus

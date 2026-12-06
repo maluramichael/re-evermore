@@ -312,6 +312,22 @@ void NameEntryScene::delete_char() {
 
 void NameEntryScene::upload_name_window() { text_window_upload(name_win_, ppu_.vram); }
 
+void NameEntryScene::create_sprites() {
+    // $8CBC0C: Sprite-Palette ($90CFDB, A = $A8D0, X = 6), zwei Cursor-Objekte ($9080CE mit $5D06 und $5D02),
+    // Grafik in die Sprite-Plätze, dann zeichnet die Schleife im ersten Bild zweimal ($8CBC2A).
+    put_cg(ppu_.cgram, 0xB1, d_.pal_obj);
+    for (int i = 0; i < 4; ++i) put(ppu_.vram, 0xC000 + 32 * static_cast<std::size_t>(kGridSlot + i), d_.grid_blocks[i]);
+    for (int q = 0; q < 4; ++q) {
+        const int tile = kNameSlot + (q & 1) + (q >> 1) * 16;
+        put(ppu_.vram, 0xC000 + 32 * static_cast<std::size_t>(tile),
+            std::vector<std::uint8_t>(d_.name_block.begin() + 32 * q, d_.name_block.begin() + 32 * q + 32));
+    }
+    sprites_on_ = true;
+    anim_ = 0;
+    compose_sprites();
+    compose_sprites();
+}
+
 void NameEntryScene::step(std::uint16_t buttons) {
     const int f = frame_;
     sound_ = 0;
@@ -321,18 +337,18 @@ void NameEntryScene::step(std::uint16_t buttons) {
     if (f == first_) setup_frame();
     const int sprites_at = first_ + kSpritesAfter;
     if (f == sprites_at) {
-        // $8CBC0C: Sprite-Palette ($90CFDB, A = $A8D0, X = 6), zwei Cursor-Objekte, Einblenden beginnt.
-        put_cg(ppu_.cgram, 0xB1, d_.pal_obj);
-        for (int i = 0; i < 4; ++i) put(ppu_.vram, 0xC000 + 32 * static_cast<std::size_t>(kGridSlot + i), d_.grid_blocks[i]);
-        for (int q = 0; q < 4; ++q) {
-            const int tile = kNameSlot + (q & 1) + (q >> 1) * 16;
-            put(ppu_.vram, 0xC000 + 32 * static_cast<std::size_t>(tile),
-                std::vector<std::uint8_t>(d_.name_block.begin() + 32 * q, d_.name_block.begin() + 32 * q + 32));
-        }
-        sprites_on_ = true;
-        compose_sprites();  // die Schleife zeichnet im ersten Bild zweimal ($8CBC2A vor und nach dem Aufbau)
-        compose_sprites();
+        create_sprites();
         fade_in_ = 1;
+    } else if (flash_frame_ >= 0) {
+        // $8CBF53: Mosaik auf allen Ebenen, Größe 1 bis 5 und zurück, ein Schritt pro Bild ($8CBA02), dann
+        // $8D824F zurück in die Eingabe ($8CBBE4 legt die Cursor neu an, Cursorposition bleibt).
+        static constexpr std::uint8_t kMosaic[] = {0x1F, 0x2F, 0x3F, 0x4F, 0x5F, 0x4F, 0x3F, 0x2F, 0x1F, 0x00};
+        const int k = f - flash_frame_;
+        if (k >= 1 && k <= 10) writer_.write(ppu_.regs, 0x2106, kMosaic[k - 1]);
+        if (k == 11) {
+            create_sprites();
+            flash_frame_ = -1;
+        }
     } else if (sprites_on_ && finish_frame_ < 0) {
         // Eingabe: $0104 & $DF00 mit Wiederholung $808838.
         const std::uint16_t held = input & 0xDF00;
@@ -386,13 +402,10 @@ void NameEntryScene::step(std::uint16_t buttons) {
         }
         if (finish) {
             sound_ = 0x12;
-            if (name_.empty()) {
-                // $8D824F: leerer Name, das Spiel blinkt ($8CBF53) und kehrt zurück. Nicht nachgebaut.
-            } else {
-                finish_frame_ = f;
-            }
+            if (name_.empty()) flash_frame_ = f;  // $8D824F: leerer Name, blinken und weiter
+            else finish_frame_ = f;
         }
-        if (finish_frame_ < 0) compose_sprites();
+        if (finish_frame_ < 0 && flash_frame_ < 0) compose_sprites();
         else std::fill(ppu_.oam.begin(), ppu_.oam.begin() + 512, std::uint8_t{0xE0});
     }
     // Helligkeit: Einblenden 1 pro Bild bis 15, Ausblenden vier Bilder nach dem Ende 1 pro Bild bis 1.
