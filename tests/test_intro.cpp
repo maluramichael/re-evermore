@@ -85,6 +85,15 @@ std::map<std::string, std::string> engine_view(const IntroScene& s) {
     for (const auto& f : s.figures())
         ent += std::format("{}{:04X}:{:04X}/{:04X}", ent.empty() ? "" : ",", f.addr, f.x, f.y);
     m["ent"] = ent;
+    // Ganze Figurenfelder wie im Mitschnitt: x/y/+$3C/+$06 (24 Bit)/+$09 (24 Bit)/+$10/+$12/+$22.
+    std::string fig;
+    const auto r24 = [&vm](std::uint16_t a) { return vm.r16(a) | vm.mem[a + 2u] << 16; };
+    for (const auto& f : s.figures())
+        fig += std::format("{}{:04X}:{:04X}/{:04X}/{:04X}/{:06X}/{:06X}/{:04X}/{:04X}/{:04X}", fig.empty() ? "" : ",",
+                           f.addr, f.x, f.y, vm.r16(f.addr + 0x3Cu), r24(script::u16(f.addr + 6)),
+                           r24(script::u16(f.addr + 9)), vm.r16(f.addr + 0x10u), vm.r16(f.addr + 0x12u),
+                           vm.r16(f.addr + 0x22u));
+    m["fig"] = fig;
     return m;
 }
 
@@ -101,7 +110,8 @@ constexpr const char* kKeys[] = {"g",  "m",  "b",  "fd", "tx", "ty", "sp", "bf",
                                  "cx", "cy", "fr", "so", "fl", "vb", "tw", "list", "ent"};
 
 struct Tally {
-    int passes = 0, equal = 0, frames_equal = 0;
+    int passes = 0, equal = 0, frames_equal = 0, figures_equal = 0;
+    std::string first_figures;  // erster Durchlauf mit anderen Figurenfeldern (noch kein Fehler, nur Fortschritt)
     std::map<std::string, int> bad;
     std::string first;
     bool detail = false;  // beim ersten abweichenden Durchlauf alle Felder melden
@@ -131,6 +141,13 @@ void compare_pass(const IntroScene& scene, const TracePass& t, Tally& tally) {
     }
     tally.detail = false;
     tally.equal += same;
+    if (const auto it = t.v.find("ent"); it != t.v.end()) {
+        const bool figs = e.at("fig") == it->second;
+        tally.figures_equal += figs;
+        if (!figs && tally.first_figures.empty())
+            tally.first_figures = std::format("Takt {:X} (Bild {}):\n       {}\n       {} (Original)", t.tick, t.frame,
+                                              e.at("fig"), it->second);
+    }
 }
 
 }  // namespace
@@ -331,6 +348,9 @@ EVERMORE_TEST_DATA(intro_matches_mesen_trace) {
                       tally.frames_equal, scene.frame(),
                       tally.first_frame + (tally.first.empty() ? "" : ": " + tally.first), bad));
     evermore::test::progress("intro_passes", tally.equal, static_cast<long long>(trace.size()));
+    evermore::test::progress("intro_passes_figures", tally.figures_equal, static_cast<long long>(trace.size()));
+    if (!tally.first_figures.empty())
+        std::printf("     Figurenfelder zuerst anders: %s\n", tally.first_figures.c_str());
     compare_sounds(rom_dir, scene);
 }
 
