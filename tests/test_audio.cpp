@@ -12,6 +12,7 @@
 
 #include "audio/song_data.h"
 #include "audio/sound.h"
+#include "audio/title_sound.h"
 #include "audio/wav.h"
 #include "audio_compare.h"
 #include "audio_oracle.h"
@@ -170,7 +171,7 @@ EVERMORE_TEST_DATA(audio_song_from_rom_matches_zero_ram_original) {
 }
 
 // Ton der Engine (audio/sound) ohne Abzug, nur mit den extrahierten Daten: wie evermore.exe vom Einschalten bis zum
-// Titelbild (send_title_sound, Hochladen geschätzt), 90 s erzeugen. Kein nicht
+// Titelbild (send_title_sound), 90 s erzeugen. Kein nicht
 // nachgebauter Pfad, hörbarer Pegel. EVERMORE_AUDIO_WAV=<datei> schreibt das Ergebnis (zum Anhören, nicht im Repo).
 EVERMORE_TEST_DATA(audio_sound_title_from_rom) {
     audio::Sound snd(audio::extract_songs(load_europe_rom(rom_dir)));

@@ -18,7 +18,12 @@ namespace evermore::audio {
 constexpr std::uint32_t kDriverRomOffset = 0x0180E0;  // $81:80E0 (HiROM, Datei 0x0180E0)
 constexpr std::uint32_t kDriverSize = 6112;
 constexpr std::uint16_t kDriverAram = 0x0700;
-constexpr std::uint32_t kSongTable = 0x019903;  // $81:9903, 3 Byte je Lied
+constexpr std::uint32_t kSongTable = 0x019903;
+// Lader des Treibers (Kommando $0E kopiert ihn nach $0000): $81:8014, $61 Byte, beim Einschalten nach $FE80 geladen
+// (gegen den Mesen2-Abzug bei Einsprung 3 verglichen).
+constexpr std::uint32_t kLoaderRomOffset = 0x018014;
+constexpr std::uint32_t kLoaderSize = 0x61;
+constexpr std::uint16_t kLoaderAram = 0xFE80;  // $81:9903, 3 Byte je Lied
 // Lieder 0..70: Eintrag 71 zeigt nicht mehr in die Ladeskripte (Bänke $8A/$8B), dort beginnt eine andere Tabelle.
 constexpr int kSongCount = 71;
 
@@ -44,9 +49,10 @@ struct SongBank {
         std::vector<std::uint8_t> data;  // Inhalt (aus den 32-KiB-Fenstern der ROM zusammengesetzt)
     };
     std::vector<std::uint8_t> driver;       // Treiber-Abbild für $0700
+    std::vector<std::uint8_t> loader;       // Lader für $FE80
     std::vector<std::vector<Block>> songs;  // je Lied die Blöcke seines Ladeskripts (leer: nicht ladbar)
 
-    // Treiber-Abbild bzw. Lied song ins Ton-RAM schreiben (wie der IPL-Lader des Spiels).
+    // Treiber-Abbild samt Lader bzw. Lied song ins Ton-RAM schreiben (wie der IPL-Lader des Spiels).
     void load_driver(std::uint8_t* aram) const;
     void load_song(int song, std::uint8_t* aram) const;
 };

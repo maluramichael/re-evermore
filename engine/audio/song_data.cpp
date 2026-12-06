@@ -95,6 +95,8 @@ SongBank extract_songs(const std::vector<std::uint8_t>& rom) {
     std::vector<std::uint8_t> aram(0x10000);
     if (!load_driver_image(rom, aram.data(), err)) throw std::runtime_error("Treiber-Abbild $81:80E0: " + err);
     bank.driver.assign(aram.begin() + kDriverAram, aram.begin() + kDriverAram + kDriverSize);
+    if (kLoaderRomOffset + kLoaderSize > rom.size()) throw std::runtime_error("Lader $81:8014 außerhalb der ROM");
+    bank.loader.assign(rom.begin() + kLoaderRomOffset, rom.begin() + kLoaderRomOffset + kLoaderSize);
     for (int song = 0; song < kSongCount; ++song) {
         const std::vector<UploadBlock> blocks = upload_script(rom, song, err);
         if (blocks.empty()) throw std::runtime_error("Ladeskript von Lied " + std::to_string(song) + ": " + err);
@@ -117,6 +119,7 @@ SongBank extract_songs(const std::vector<std::uint8_t>& rom) {
 
 void SongBank::load_driver(std::uint8_t* aram) const {
     std::copy(driver.begin(), driver.end(), aram + kDriverAram);
+    std::copy(loader.begin(), loader.end(), aram + kLoaderAram);
 }
 
 void SongBank::load_song(int song, std::uint8_t* aram) const {

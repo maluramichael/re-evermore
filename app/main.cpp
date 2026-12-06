@@ -16,6 +16,7 @@
 
 #include "audio/song_data.h"
 #include "audio/sound.h"
+#include "audio/title_sound.h"
 #include "core/background.h"
 #include "core/log.h"
 #include "game/session.h"

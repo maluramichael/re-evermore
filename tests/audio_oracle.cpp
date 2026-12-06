@@ -76,13 +76,12 @@ std::optional<PortWrite> parse_port_line(const std::string& line) {
     // jedem Abzug als spc.clockRatio (PAL).
     const size_t m = line.find("mc="), c = line.find("spccycle=");
     if (m != std::string::npos && c != std::string::npos) {
-        constexpr double kRatio = 0.096354698969098;
         constexpr double kWrap = 4294967296.0;
         const double mc = std::strtod(line.c_str() + m + 3, nullptr);
         const double spc = std::strtod(line.c_str() + c + 9, nullptr);
         if (std::fabs(w.target - spc) > 1e5) {
-            const double k = std::round((spc / kRatio - mc) / kWrap);
-            w.target = (mc + k * kWrap) * kRatio;
+            const double k = std::round((spc / audio::kClockRatio - mc) / kWrap);
+            w.target = (mc + k * kWrap) * audio::kClockRatio;
         }
     }
     return w;

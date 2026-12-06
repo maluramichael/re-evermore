@@ -14,6 +14,7 @@
 
 #include "audio/song_data.h"
 #include "audio/sound.h"
+#include "audio/title_sound.h"
 #include "audio_compare.h"
 #include "audio_oracle.h"
 #include "check.h"
@@ -83,7 +84,7 @@ void check_segments(const std::string& dir, int first, int& exact, int& total) {
     test::CompareOptions opt;
     if (coverage) opt.coverage = &hits;
     for (const Segment& s : load_segments(dir)) {
-        if (s.n < first || (only_n && s.n != only_n)) continue;
+        if (only_n ? s.n != only_n : s.n < first) continue;
         const test::ApuDump start = test::load_apu_dump(dir + "e" + std::to_string(s.n) + "_");
         if (!start.ok) {
             check(false, "Abzug e" + std::to_string(s.n) + " unvollständig");
@@ -148,9 +149,12 @@ void check_entry(audio::Apu& apu, const std::string& dir, const Segment& s) {
     }
     // Während des Hochladens dekodiert der DSP die ausgeklungenen Stimmen weiter aus dem Ton-RAM, das die SNES-CPU
     // Byte für Byte überschreibt; die Engine schreibt die Lieddaten am Ende auf einmal. Puffer, BRR-Stand und ENDX
-    // der stillen Stimmen weichen deshalb ab; dass sie die Ausgabe nicht erreichen, prüft check_chain_pcm.
+    // der stillen Stimmen weichen deshalb ab; ob sie die Ausgabe erreichen, prüft check_chain_pcm. Nach dem
+    // Einschalten zeigt Mesen2 FLG = 0, die Engine wie ares $E0 (Reset, stumm, Echo-Schreiben aus); die Ausgabe ab
+    // Einsprung 2 ist trotzdem bit-gleich (audio_title_sound_matches_original).
     const auto upload_only = [](const std::string& line) {
-        for (const char* k : {"voices[", "brrHeader", "brrData", "voiceEndBuffer", "dsp[124]"})
+        for (const char* k :
+             {"voices[", "brrHeader", "brrData", "voiceEndBuffer", "dsp[124]", "dsp[108]: ist 224, Mesen 0"})
             if (line.find(k) != std::string::npos) return true;
         return false;
     };
@@ -174,8 +178,9 @@ void check_chain_pcm(const std::string& dir, const std::vector<const Segment*>& 
                      const std::vector<std::size_t>& entry_sample, const std::vector<std::int16_t>& ours) {
     for (size_t i = 0; i < order.size() && i < entry_sample.size(); ++i) {
         const Segment& s = *order[i];
-        if (s.end <= static_cast<long long>(s.entry)) continue;
-        const auto n = static_cast<std::size_t>((s.end - static_cast<long long>(s.entry)) / 64);
+        // bis zum nächsten Hochladen, beim letzten Lied 60 s (wie check_segments)
+        const auto from_cycle = static_cast<long long>(s.entry);
+        const auto n = static_cast<std::size_t>(s.end > from_cycle ? (s.end - from_cycle) / 64 : 32040 * 60);
         test::ApuOracle o;
         o.load(test::load_apu_dump(dir + "e" + std::to_string(s.n) + "_"));
         o.set_port_log(s.writes);
@@ -200,8 +205,10 @@ void check_chain_pcm(const std::string& dir, const std::vector<const Segment*>& 
 // der SNES-CPU zu ihren Zeitpunkten und das Ende jedes Hochladens; die Lieddaten kommen aus der Extraktion. Bei jedem
 // weiteren Einsprung muss der Tonchip so dastehen wie im Original (Ton-RAM samt Echopuffer, DSP-Register und
 // -Innenzustand, Timer). Zusammen mit audio_slice_matches_original ist damit jeder Liedwechsel, jedes Ausblenden und
-// jeder Klang über der Musik bit-gleich. Außerdem: jeder Schreibzugriff von Bild F liegt in [frame_master(F),
-// frame_master(F + 1)), der Zeitbasis der Szenen.
+// jeder Klang über der Musik bit-gleich. Außerdem die Zeitbasis der Szenen: bis Einsprung 8 liegt jeder
+// Schreibzugriff von Bild F in [frame_master(F), frame_master(F + 1)). Ab Bild 12650 (Labor) liegen einzelne Zugriffe
+// bis zu 0,094 Bilder davor (Zeile 196 statt 225, 181 von 6004 in Einsprung 9 bis 19); Ursache nicht gefunden, dort
+// gilt die Zeitbasis noch nicht.
 EVERMORE_TEST_DATA(audio_sound_chain_matches_original) {
     const std::string dir = apu_dir(rom_dir) + "slice/";
     if (!have_file(dir + "e3_aram.bin")) return skip("Slice-Abzüge fehlen in " + dir);
@@ -219,9 +226,7 @@ EVERMORE_TEST_DATA(audio_sound_chain_matches_original) {
         snd.upload_done(s.entry, s.song);
         for (size_t i = 0; i < s.writes.size(); ++i) {
             snd.write_port(s.writes[i].target, s.writes[i].port, s.writes[i].value);
-            // Zeitbasis nur am Lauf ab dem Einschalten (Einsprung bis 8); die fortgesetzten Läufe (Mesen-Spielstand)
-            // haben einen anderen Master-Takt.
-            if (s.n > 8) continue;
+            if (s.n > 8) continue;  // siehe oben
             const double mc = s.writes[i].target / audio::kClockRatio;
             const int f = s.write_frames[i];
             ++frames_all;
@@ -231,7 +236,7 @@ EVERMORE_TEST_DATA(audio_sound_chain_matches_original) {
         }
     }
     check(frames_ok == frames_all, "Zeitbasis: " + std::to_string(frames_ok) + " von " + std::to_string(frames_all) +
-                                       " Schreibzugriffen im Bild ihres Protokolls");
+                                       " Schreibzugriffen bis Einsprung 8 im Bild ihres Protokolls");
     std::vector<const Segment*> order;
     for (const Segment& s : segs)
         if (s.n >= first) order.push_back(&s);
@@ -244,9 +249,35 @@ EVERMORE_TEST_DATA(audio_sound_chain_matches_original) {
     if (!order.empty() && order.back()->end > 0)
         snd.run_until(static_cast<std::uint64_t>(order.back()->end));
     else if (!order.empty())
-        snd.run_until(order.back()->entry + 64ull * 32040 * 10);
+        snd.run_until(order.back()->entry + 64ull * 32040 * 61);
     check(snd.unsupported_pc() == 0, "kein nicht nachgebauter Pfad");
     check(next == order.size(),
           "alle " + std::to_string(order.size()) + " Einsprünge erreicht (" + std::to_string(next) + ")");
+    check_chain_pcm(dir, order, entry_sample, snd.apu().samples);
+}
+
+// evermore.exe vom Einschalten an: Ton der Engine ohne jeden Abzug (Tonchip im Zustand nach dem Einschalten, nur
+// extrahierte Daten), gesteuert von send_title_sound bis zum Hochladen von Lied 37, danach von den Kommandos des
+// Vorspanns aus dem Protokoll. Bei jedem Einsprung gleich dem Original, die Ausgabe jedes Abschnitts bit-gleich.
+EVERMORE_TEST_DATA(audio_title_sound_matches_original) {
+    const std::string dir = apu_dir(rom_dir) + "attract/";
+    if (!have_file(dir + "e5_aram.bin")) return skip("Abzüge ohne Eingabe fehlen in " + dir);
+    audio::Sound snd(audio::extract_songs(test::load_europe_rom(rom_dir)));
+    audio::send_title_sound(snd);
+    std::vector<const Segment*> order;
+    const std::vector<Segment> segs = load_segments(dir);
+    for (const Segment& s : segs)
+        if (s.n >= 2) order.push_back(&s);
+    const Segment& last = *order.back();  // Lied 37
+    for (const test::PortWrite& w : last.writes) snd.write_port(w.target, w.port, w.value);
+    std::vector<std::size_t> entry_sample;
+    snd.on_enter = [&] {
+        const size_t i = entry_sample.size();
+        if (i < order.size()) check_entry(snd.apu(), dir, *order[i]);
+        entry_sample.push_back(snd.apu().samples.size());
+    };
+    snd.run_until(last.end > 0 ? static_cast<std::uint64_t>(last.end) : last.entry + 64ull * 32040 * 61);
+    check(snd.unsupported_pc() == 0, "kein nicht nachgebauter Pfad");
+    check(entry_sample.size() == order.size(), "alle Einsprünge erreicht");
     check_chain_pcm(dir, order, entry_sample, snd.apu().samples);
 }

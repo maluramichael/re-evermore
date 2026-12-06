@@ -6,6 +6,7 @@
 // Zeitbasis ist der Master-Takt der SNES seit dem Einschalten (PAL 21,28 MHz, 425568 je Bild). Der Tonchip läuft mit
 // eigenem Quarz; Zeitpunkte werden wie in Mesen2 mit kClockRatio in seine Takte umgerechnet. Lieder spielen damit im
 // Tempo des Originals, unabhängig davon, wie schnell die Spiellogik läuft (docs/audio.md, 50/60 Hz).
+#include <array>
 #include <cstdint>
 #include <functional>
 #include <mutex>
@@ -33,11 +34,17 @@ constexpr std::uint64_t frame_master(int frame) {
 
 class Sound {
 public:
-    explicit Sound(SongBank songs) : songs_(std::move(songs)) {}
+    // Tonchip im Zustand nach dem Einschalten (Ton-RAM 0, DSP zurückgesetzt: FLG wirkt wie $E0).
+    explicit Sound(SongBank songs) : songs_(std::move(songs)) { apu_.dsp.reset(); }
 
     // Ein Kommando der SNES-CPU wie $8C8527: Parameter auf Port 0 und 1, der laufende Zähler auf Port 2, das
     // Kommando auf Port 3, beginnend zum Master-Takt mc. Der Zähler beginnt nach jedem Hochladen bei 2.
-    void command(std::uint64_t mc, std::uint8_t cmd, std::uint8_t p0 = 0, std::uint8_t p1 = 0);
+    // offsets: Master-Takte der vier Schreibzugriffe nach mc (Standard wie meist beim Spiel, $8C8527: 0, 42, 96, 102;
+    // je nach Aufrufer auch 0, 42, 136, 142 oder 0, 82, 136, 142).
+    using PortOffsets = std::array<std::uint16_t, 4>;
+    static constexpr PortOffsets kPortOffsets = {0, 42, 96, 102};
+    void command(std::uint64_t mc, std::uint8_t cmd, std::uint8_t p0 = 0, std::uint8_t p1 = 0,
+                 PortOffsets offsets = kPortOffsets);
 
     // Einzelner Schreibzugriff auf Port 0..3; target = Master-Takt * kClockRatio (für die Prüfung gegen das
     // Orakel, dessen Protokoll target enthält).
@@ -78,6 +85,8 @@ private:
     };
 
     void enter(const Entry& e);
+    void boot_loader_copy();
+    void boot_leftovers();
     void step_until(std::uint64_t cycle);
     std::uint64_t song_upload_master(int song) const;
 
@@ -91,10 +100,5 @@ private:
     bool reported_ = false;       // nicht nachgebauter Pfad schon protokolliert
     std::mutex mutex_;
 };
-
-// Ton vom Einschalten bis zum Titelbild, wie ihn das Spiel ohne Eingabe schickt (Bilder aus dem Slice-Orakel,
-// docs/audio.md): Treiber in Bild 325, Lied 0 ab Bild 326, Lied 1 ab Bild 423, Kommandos 06 und 28 in Bild 505,
-// Klang $0A in Bild 1635 und 1698. Bis die Szenen den Ton selbst schicken.
-void send_title_sound(Sound& sound);
 
 }  // namespace evermore::audio

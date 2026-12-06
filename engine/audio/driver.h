@@ -82,9 +82,10 @@ private:
     // m(a): Byte a im Ton-RAM (Variablen des Treibers, Namen in audio/driver_ram.h).
     void t(int n) { apu_.ticks(n); }
     std::uint8_t& m(std::uint16_t a) { return apu_.ram[a]; }
-    // Lesen über den Bus des SPC700: bei eingeblendetem IPL-ROM liefern $FFC0-$FFFF dessen Bytes (der Treiber liest
-    // dort z. B. den Kopf vor Sample 0, wenn dessen Eintrag in der Sample-Tabelle 0 ist).
-    std::uint8_t rd(std::uint16_t a) const { return a >= 0xFFC0 && apu_.rom_enabled ? Apu::ipl_rom(a) : apu_.ram[a]; }
+    // Lesen über den Bus des SPC700, wo der Zeiger überallhin zeigen kann: bei eingeblendetem IPL-ROM liefern
+    // $FFC0-$FFFF dessen Bytes (Kopf vor Sample 0, wenn dessen Eintrag 0 ist), $F0-$FF die Register (vor Lied 0 zeigt
+    // der vom Echo überschriebene Tabellenzeiger in $00/$01 auf die Nullseite).
+    std::uint8_t rd(std::uint16_t a) { return apu_.read(a); }
     std::uint8_t ior(int at, int len, std::uint16_t a) {
         t(at);
         const std::uint8_t v = apu_.io_read(a);

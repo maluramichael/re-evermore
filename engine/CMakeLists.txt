@@ -4,8 +4,8 @@ add_library(evermore_engine STATIC
   audio/apu.cpp audio/apu.h
   audio/driver.cpp audio/driver_voice.cpp audio/driver_seq.cpp audio/driver.h audio/driver_ram.h
   audio/song_data.cpp audio/song_data.h
-  audio/sound.cpp audio/sound.h audio/wav.cpp audio/wav.h
-  core/background.h
+  audio/sound.cpp audio/sound.h audio/title_sound.cpp audio/title_sound.h audio/wav.cpp audio/wav.h
+  core/background.h core/bytes.h
   core/log.cpp core/log.h
   core/utf8.cpp core/utf8.h
   core/sha1.cpp core/sha1.h
