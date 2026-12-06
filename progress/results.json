@@ -44,6 +44,7 @@
   "game_options_switches",
   "game_overlay_draws_into_picture",
   "game_pause_step_and_snapshot",
+  "game_sound_forward",
   "game_start_from_checkpoint",
   "gfx_blank_and_brightness",
   "gfx_color_conversion",
@@ -58,6 +59,7 @@
   "gfx_sprite_over_bg",
   "gfx_tile_and_scroll",
   "intro_bg_matches_oracle",
+  "intro_bg_without_wram",
   "intro_matches_mesen_trace",
   "launcher_plays_room",
   "launcher_starts_invisible_and_quits",
@@ -93,8 +95,11 @@
   "save_ours_loads_in_game",
   "script_common_ops",
   "script_expressions",
+  "script_figure_create",
+  "script_figure_ops",
   "script_flow",
   "script_guards",
+  "script_set_sprite",
   "script_suspend_resume",
   "script_text_stops",
   "script_title_hands_over_to_name_entry",
@@ -103,6 +108,7 @@
   "script_title_start_in_lightning_matches_mesen",
   "script_title_start_in_pan_matches_mesen",
   "script_title_start_on_press_start_matches_mesen",
+  "script_unhide_text",
   "setup_rejects_bad_roms",
   "setup_rejects_unsupported_release",
   "sprite_actor_order",
@@ -181,8 +187,12 @@
    14,
    14
   ],
+  "intro_checkpoints_bg_without_wram": [
+   6,
+   14
+  ],
   "intro_passes": [
-   4895,
+   5015,
    15755
   ],
   "load_confirm_frames_no": [
