@@ -1,7 +1,5 @@
 #include "game/menu_stages.h"
 
-#include "scene/pad.h"
-
 namespace evermore::game {
 namespace {
 
@@ -15,14 +13,13 @@ constexpr int kLogoMap = 0;
 void BootStage::step(std::uint16_t buttons) {
     // Titel ohne START verlassen und abgeschaltet: hier steht der Ablauf (exit()). Nicht weiterzählen, damit clone()
     // nicht mit jedem Bild länger nachspielt.
-    if (boot_->title_faded() && !start_pressed_) return;
+    if (boot_->title_exit() == BootScene::TitleExit::Attract) return;
     inputs_.push_back(buttons);
     // Was der Controller in diesem Bild neu meldet, wertet das Spiel im nächsten aus (wie in der Namenseingabe): so
     // führt START in Bild 2153 wie im Orakel zur Namenseingabe in Bild 2173 (tests/test_game.cpp).
     const std::uint16_t polled = pending_;
     pending_ = static_cast<std::uint16_t>(buttons & ~held_);
     held_ = buttons;
-    if (pressed(polled, Pad::Start)) start_pressed_ = true;
     boot_->step(polled);
 }
 
@@ -33,9 +30,9 @@ SceneInfo BootStage::info() const {
 }
 
 SceneExit BootStage::exit() const {
-    // Ohne START verlässt das Spiel den Titel auch, lädt dann aber wieder die Startkarte (boot.h, Bild 2665); das ist
+    // Ohne START verlässt das Spiel den Titel auch, spielt dann aber die Vorführung (boot.h, title_exit); die ist
     // noch nicht nachgebaut: der Ablauf bleibt dann im abgeschalteten Bild stehen.
-    if (!boot_->title_faded() || !start_pressed_) return SceneExit::None;
+    if (boot_->title_exit() != BootScene::TitleExit::Start) return SceneExit::None;
     return data_.any_save() ? SceneExit::LoadSelect : SceneExit::NameEntry;
 }
 

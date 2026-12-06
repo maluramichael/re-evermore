@@ -12,6 +12,7 @@
 #include <windows.h>
 
 #include <cstdio>
+#include <format>
 #include <fstream>
 #include <map>
 #include <sstream>
@@ -287,4 +288,47 @@ EVERMORE_TEST_DATA(title_boot_matches_mesen) {
         check(t->bad == 0, msg);
     }
     check(regs.compared > 0 && vram.compared > 0 && vfull.compared > 0, "Abzüge enthalten Register und VRAM");
+}
+
+// Tonbefehle der Titelszene gegen den Port-Mitschnitt des Slice-Orakels (.local/apu/slice/ports.txt, docs/audio.md
+// dort; START in Bild 2153 wie im Orakel, die Szene sieht ihn wie BootStage ein Bild später). Verglichen wird die
+// Folge der Befehle bis zum abgeschalteten Bild. Ausgenommen ist, was engine/audio für ein Lied selbst schickt
+// ($8C85E7: $1C $8080, $1A, Hochladen $0E, danach $02 und Start $06).
+EVERMORE_TEST_DATA(title_sound_commands_match_ports) {
+    const std::vector<std::uint8_t> rom = evermore::test::load_europe_rom(rom_dir);
+    if (rom.empty()) return evermore::test::skip("keine Europa-ROM");
+    std::ifstream in(rom_dir + "/../apu/slice/ports.txt");
+    if (!in) return evermore::test::skip("kein Port-Mitschnitt unter " + rom_dir + "/../apu/slice");
+    std::vector<SoundCommand> want;
+    std::map<int, unsigned> port;
+    for (std::string line; std::getline(in, line);) {
+        int f = 0, p = 0;
+        unsigned v = 0;
+        if (std::sscanf(line.c_str(), "frame=%d port=%d value=%u", &f, &p, &v) != 3) continue;
+        port[p] = v;
+        if (p == 3 && f >= 380 && f < 2173)
+            want.push_back({static_cast<std::uint8_t>(v), static_cast<std::uint16_t>(port[0] | port[1] << 8)});
+    }
+    std::vector<SoundCommand> kept;
+    for (std::size_t i = 0; i < want.size(); ++i) {
+        const std::uint8_t c = want[i].command;
+        if (c == 0x0E && kept.size() >= 2) {
+            kept.resize(kept.size() - 2);
+        } else if (c != 0x02 && c != 0x06) {
+            kept.push_back(want[i]);
+        }
+    }
+    const BootData data = extract_boot(rom);
+    BootScene scene(data, rom);
+    std::vector<SoundCommand> have;
+    while (!scene.title_faded() && scene.frame() < 2400) {
+        scene.step(scene.frame() + 1 == 2154 ? BootScene::kPadStart : 0);
+        have.insert(have.end(), scene.sound().out.begin(), scene.sound().out.end());
+    }
+    std::string text;
+    for (const SoundCommand& c : have) text += std::format(" {:02X}:{:X}", c.command, c.param);
+    check(have == kept,
+          std::to_string(have.size()) + " Tonbefehle wie im Mitschnitt (" + std::to_string(kept.size()) + "):" + text);
+    check(scene.title_exit() == BootScene::TitleExit::Start && scene.sound().faded_out,
+          "mit Start: Ausgang zur Namenseingabe, Musik aus");
 }

@@ -17,11 +17,9 @@ constexpr std::uint32_t kLogoChr = 0xC70100, kLogoMap = 0xC713A0, kPresentsChr =
 constexpr std::uint32_t kPresentsMap = 0xC71B2D, kLogoPalette = 0xC70000, kLogoPaletteHead = 0xC71633;
 constexpr std::uint32_t kWobble1 = 0x80B531, kWobble2 = 0x80B551;
 constexpr std::uint32_t kTitleRoomByte = 0x938006;  // Kopf der Skripttabelle: Karte der Titelszene
-constexpr std::uint32_t kHudPaletteA = 0xC424E4, kHudPaletteB = 0xC424C4;
 constexpr std::uint32_t kObjPaletteA = 0x90AD72, kObjPaletteB = 0x90AE12;
 constexpr std::uint32_t kOamFill = 0x808DB2, kBlankFill = 0x8CAFD9, kBlankFill2 = 0x8CAFDB;
-constexpr std::uint32_t kHudMap = 0xC41FF4, kHudChr1 = 0xC42054,
-                        kHudChar3FE = 0xC43E94;  // nach den 0x150 Byte von $C4:3D44
+constexpr std::uint32_t kHudChar3FE = 0xC43E94;  // nach den 0x150 Byte von $C4:3D44
 
 // Ausschnitt der ROM ab einer SNES-Adresse; wirft an der Extraktionsgrenze, wenn die ROM zu kurz ist.
 Bytes rom_at(Bytes rom, std::uint32_t snes, std::size_t n) {
@@ -59,8 +57,6 @@ constexpr int kTitleMap = 506;     // Ergebnis des Kartenladers im VRAM, BG1-Til
 // VRAM (Byteadressen) und CGRAM (Farbnummern) der Titelszene
 constexpr unsigned kVramLogoChr = 0x8000, kVramLogoMap = 0x0000, kVramPresentsChr = 0x4000;  // Logo
 constexpr std::size_t kVramBg3Map = 0x1000;                                                  // BG3-Tilemap, Wort $0800
-constexpr std::size_t kVramHudMap = 0x1700;    // BG3-Zeilen 28 und 29 ($C4:1FF4)
-constexpr std::size_t kVramHudChr1 = 0x3E80;   // Zeichen $3E8 ($C4:2054)
 constexpr std::size_t kVramHudChars = 0x3E90;  // Zeichen $3E9-$3FD (HudAssets), danach $3FE
 constexpr std::size_t kVramBlank2 = 0x3FE0, kVramBlank = 0x3FF0, kVramChrBase = 0x4000;
 constexpr std::size_t kVramMaps = 0x1000;     // Tilemaps BG1/BG2 der Karte
@@ -93,8 +89,7 @@ BootData extract_boot(Bytes rom) {
     const Room& room = d.title_room_data;
     std::copy_n(room.header.begin() + 4, 4, d.title_screens.begin());  // TM, TS, CGADSUB, CGWSEL
     for (std::size_t r = 0; r < 7; ++r) d.room_palettes[r] = room.cgram[r + 1];
-    read_words<4>(rom, kHudPaletteA, d.hud_palette.data());
-    read_words<4>(rom, kHudPaletteB, d.hud_palette.data() + 4);
+    d.window_base = read_window_base(rom);
     d.hud = read_hud_assets(rom);
     read_words<15>(rom, kObjPaletteA, d.obj_palette_a.data());
     read_words<15>(rom, kObjPaletteB, d.obj_palette_b.data());
@@ -103,8 +98,6 @@ BootData extract_boot(Bytes rom) {
         const Bytes b = rom_at(rom, snes, n);
         return std::vector<std::uint8_t>(b.begin(), b.end());
     };
-    d.hud_map = bytes(kHudMap, 0xA0);
-    d.hud_chr1 = bytes(kHudChr1, 0x10);
     d.hud_char_3fe = bytes(kHudChar3FE, 0x10);
     d.blank_fill = rom_at(rom, kBlankFill, 1)[0];
     d.blank_fill2 = rom_at(rom, kBlankFill2, 1)[0];
@@ -238,14 +231,6 @@ void BootScene::logo_iteration_after_nmi() {
     if (static_cast<std::int16_t>(y1_ - 0x01BD) >= 0) loop_on_ = false;
 }
 
-void BootScene::title_multiply(std::uint16_t value) {
-    // $8CB3C5: der Mode-7-Multiplikator liefert das Füllwort für die BG3-Tilemap (value * 1 über $2134).
-    PpuRegs& r = ppu_.regs;
-    writer_.write(r, 0x211B, static_cast<std::uint8_t>(value));
-    writer_.write(r, 0x211B, static_cast<std::uint8_t>(value >> 8));
-    writer_.write(r, 0x211C, 0x01);
-}
-
 void BootScene::title_registers() {
     PpuRegs& r = ppu_.regs;
     // $8EE08B, Zwangsaustastung. Der 16-Bit-Schreibzugriff auf $2100 trifft auch $2101.
@@ -261,7 +246,7 @@ void BootScene::title_registers() {
     writer_.write(r, 0x212D, d_.title_screens[1]);
     writer_.write(r, 0x2131, d_.title_screens[2]);
     writer_.write(r, 0x2130, d_.title_screens[3]);
-    title_multiply(0x0FFF);
+    fill_multiply(r, writer_, kMirrorFill);
 }
 
 void BootScene::title_palettes(bool second) {
@@ -276,15 +261,20 @@ void BootScene::title_palettes(bool second) {
         put(kCgObjB, d_.obj_palette_b.data(), 15);
         put(kCgObjShared, d_.obj_palette_a.data(), 15);
         put(kCgObjShared, d_.obj_palette_b.data(), 15);
-        put(kCgHud, d_.hud_palette.data(), 8);
+        put_window_palettes();
         std::fill(c.begin() + kCgRoom, c.end(), std::uint16_t{0});  // $90CBF1: Farben 16-255 aus der Null an $808000
         for (std::size_t r = 0; r < 7; ++r) put(kCgRoom + 16 * r, d_.room_palettes[r].data(), 16);  // über $7E61A7
     } else {
         put(kCgObjA, d_.obj_palette_a.data(), 15);
         put(kCgObjB, d_.obj_palette_b.data(), 15);
         c[kCgCleared] = 0;
-        put(kCgHud, d_.hud_palette.data(), 8);
+        put_window_palettes();
     }
+}
+
+void BootScene::put_window_palettes() {
+    put_palette(ppu_.cgram, kCgHud, d_.window_base.pal_text);
+    put_palette(ppu_.cgram, kCgHud + 4, d_.window_base.pal_pattern);
 }
 
 void BootScene::title_vram() {
@@ -297,8 +287,8 @@ void BootScene::title_vram() {
         for (std::size_t col = kHudCol0; col < kHudCol1; ++col)
             write_u16(bg3_.map(), kVramBg3Map + 2 * (row * 32 + col), kHudRectTile);
     bg3_.upload(v);
-    std::copy(d_.hud_map.begin(), d_.hud_map.end(), v.begin() + kVramHudMap);
-    std::copy(d_.hud_chr1.begin(), d_.hud_chr1.end(), v.begin() + kVramHudChr1);
+    put_vram(v, kVramPatternTiles, d_.window_base.pattern_tiles);    // BG3-Zeilen 28 und 29
+    put_vram(v, kVramPatternTiles2, d_.window_base.pattern_tiles2);  // Zeichen $3E8
     std::copy(d_.hud.chars.begin(), d_.hud.chars.end(), v.begin() + kVramHudChars);
     std::copy(d_.hud_char_3fe.begin(), d_.hud_char_3fe.end(), v.begin() + kVramHudChars + d_.hud.chars.size());
     std::fill(v.begin() + kVramBlank2, v.begin() + kVramBlank, d_.blank_fill2);  // DMA mit festem Quellbyte
@@ -314,8 +304,7 @@ void BootScene::title_load_map() {
     before.bank7f.assign(0x10000, 0);
     std::copy_n(bg3_.map().begin() + kVramBg3Map, 0x800, before.bank7f.begin() + kBank7fBg3);
     snes_.emplace(*field_, std::move(before), ppu_.vram);
-    title_host_.emplace(*field_, vm_);
-    install_title_ops(vm_, *title_host_);
+    install_title_ops(vm_, *field_, sound_);
     script::init_game_variables(vm_, false);  // wie das Orakel: SRAM leer
     script::set_map_bounds(vm_, {0, 0, static_cast<std::uint16_t>(d_.title_room_data.width * 16),
                                  static_cast<std::uint16_t>(d_.title_room_data.height * 16)});
@@ -329,19 +318,27 @@ void BootScene::title_load_map() {
     field_->set_camera(vm_.r16(script::kScrollX), vm_.r16(script::kScrollY));
     snes_->fill(*field_);
     script::step_fade(vm_);
+    sound_.tick();
     script::move_camera(vm_);
     copy_map_vram();
 }
 
 void BootScene::title_exit_fade() {
-    // $8EE563: je Bild Helligkeit = Zähler, dann Zähler - 1, bis er 0 wird (die Lautstärke folgt, engine/audio);
-    // danach schaltet $8085D8 das Bild ab ($8F). Abzug mit Start in Bild 2200: F, E bis 1, dann $8F.
-    if (exit_fade_ > 0) {
-        sh_.inidisp = static_cast<std::uint8_t>((sh_.inidisp & 0x80) | exit_fade_);
-        --exit_fade_;
-    } else if (exit_fade_ == 0) {
+    // $8EE563: je Bild Lautstärke ($28, Zähler * 16) und Helligkeit = Zähler, dann Zähler - 1; bei 0 oder darunter
+    // alle Stimmen aus ($1A, $1C), dann schaltet $8085D8 im nächsten Bild das Bild ab ($8F). Abzug mit Start in Bild
+    // 2200: F, E bis 1, dann $8F; ohne Start (Bild 2624) dasselbe bei abgeschaltetem Bild: 8F, 8E bis 81, 8F.
+    if (exit_phase_ == ExitPhase::Fading) {
+        sound_.send(TitleSound::kVolume, static_cast<std::uint16_t>(exit_counter_ << 4));
+        sh_.inidisp = static_cast<std::uint8_t>((sh_.inidisp & 0x80) | exit_counter_);
+        if (--exit_counter_ <= 0) {
+            sound_.send(TitleSound::kKeyOffAll, 0);
+            sound_.send(TitleSound::kKeyOff, 0x8000);
+            sound_.faded_out = true;
+            exit_phase_ = ExitPhase::Blank;
+        }
+    } else if (exit_phase_ == ExitPhase::Blank) {
         sh_.inidisp = 0x8F;
-        exit_fade_ = -1;
+        exit_phase_ = ExitPhase::Done;
     }
 }
 
@@ -357,14 +354,19 @@ void BootScene::title_tick(bool first, std::uint16_t pad_new) {
         vm_.tick();
         field_->tick_objects();
         script::step_fade(vm_);
+        sound_.tick();
         script::move_camera(vm_);
     }
     if (script::title_exit_flags(vm_)) {
-        title_left_ = true;
-        exit_fade_ = vm_.mem[script::kBrightness] & 0x0F;
+        exit_phase_ = ExitPhase::Fading;
+        exit_counter_ = vm_.mem[script::kBrightness] & 0x0F;
     }
     // Anfang des nächsten Durchlaufs ($8EE3FB): Start setzt dort Flag $495, bevor dessen Skripte laufen.
+    constexpr std::uint16_t kStartFlagByte = script::kVarsA + (0x495 >> 3);
+    constexpr std::uint8_t kStartFlagBit = 1 << (0x495 & 7);
+    const bool before = vm_.mem[kStartFlagByte] & kStartFlagBit;
     script::poll_start(vm_, pad_new & kPadStart);
+    if (!before && (vm_.mem[kStartFlagByte] & kStartFlagBit)) start_taken_ = true;
     sh_.inidisp = vm_.mem[script::kBrightness];
     field_->set_camera(vm_.r16(script::kScrollX), vm_.r16(script::kScrollY));
     for (std::size_t i = 0; i < 2; ++i) {
@@ -382,6 +384,7 @@ void BootScene::title_tick(bool first, std::uint16_t pad_new) {
 
 void BootScene::step(std::uint16_t pad_new) {
     const int f = ++frame_;
+    sound_.out.clear();
 
     // Hauptschleife vor der NMI.
     if (f == kBlank) sh_.inidisp = 0x80;
@@ -395,19 +398,23 @@ void BootScene::step(std::uint16_t pad_new) {
     // Titelszene vor der NMI.
     if (f == kTitleOam) std::fill(ppu_.oam.begin(), ppu_.oam.end(), d_.oam_fill);
     if (f == kTitleSetup) {
+        // Tonbefehle beim Aufbau (Port-Mitschnitt des Slice-Orakels, .local/apu/slice/ports.txt, Bilder 386/387).
+        sound_.send(TitleSound::kPanning, 0);
+        sound_.send(TitleSound::kKeyOffAll, 0);
+        sound_.send(TitleSound::kKeyOff, 0x8000);
         title_registers();
         title_palettes(false);
         nmi_on_ = true;
     }
     if (f == kTitleSecond) {
         title_palettes(true);
-        title_multiply(0x0FFF);
-        title_multiply(0x23FF);
+        fill_multiply(ppu_.regs, writer_, kMirrorFill);
+        fill_multiply(ppu_.regs, writer_, kHudRectTile);
     }
     if (f == kTitleMap) title_vram();
-    if (f >= kTitleFadeIn && !title_left_)
+    if (f >= kTitleFadeIn && !title_done())
         title_tick(f == kTitleFadeIn, pad_new);
-    else if (title_left_)
+    else if (title_done())
         title_exit_fade();
 
     if (f == kFirstNmi) nmi_on_ = true;

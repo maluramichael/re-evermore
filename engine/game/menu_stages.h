@@ -39,7 +39,11 @@ public:
     void step(std::uint16_t buttons) override;
     const PpuState& ppu() const override { return boot_->state(); }
     SceneInfo info() const override;
-    int song() const override { return boot_->frame() >= kTitleSongFrame ? kTitleSong : 0; }
+    // Am Ende des Ausblendens schaltet die Szene alle Stimmen ab ($1A, BootScene::sound): danach still, bis die
+    // nächste Szene ihr Lied startet.
+    int song() const override {
+        return boot_->frame() >= kTitleSongFrame && !boot_->sound().faded_out ? kTitleSong : 0;
+    }
     SceneExit exit() const override;
     std::unique_ptr<Scene> clone() const override;
 
@@ -49,7 +53,6 @@ private:
     std::vector<std::uint16_t> inputs_;  // Tasten je Schritt seit dem Einschalten, für clone()
     std::uint16_t held_ = 0;             // Tasten des vorigen Schritts, für die neu gedrückten
     std::uint16_t pending_ = 0;          // im vorigen Schritt neu gedrückt, wertet die Szene jetzt aus
-    bool start_pressed_ = false;
 };
 
 class NameStage final : public Scene {

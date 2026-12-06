@@ -40,14 +40,12 @@ struct BootData {
     std::array<std::uint8_t, 4> title_screens{};  // Kopfbytes 4-7 der Karte: TM, TS, CGADSUB, CGWSEL ($90901E)
     std::array<std::array<std::uint16_t, 16>, 7>
         room_palettes{};                            // BG-Paletten 1-7 der Karte ($9D:C323 + 32 * Familie)
-    std::array<std::uint16_t, 8> hud_palette{};     // $C4:24E4, $C4:24C4: Farben 0-7
+    WindowBaseData window_base;                     // Fenstermuster 0 ($C4:1FF4, $C4:2054), Farben 0-7
     HudAssets hud;                                  // $C4:3D44 Zeichen $3E9-$3FD, $C4:3EA4 Farben 8-15
     std::array<std::uint16_t, 15> obj_palette_a{};  // $90:AD72: Farben 1-15 einer Sprite-Zeile
     std::array<std::uint16_t, 15> obj_palette_b{};  // $90:AE12
     std::uint8_t oam_fill = 0;                      // Byte an $808DB2, füllt OAM-Schatten und OAM ($808F0B)
     Room title_room_data;                           // Karte 97
-    std::vector<std::uint8_t> hud_map;              // $C4:1FF4, $A0 Byte -> VRAM $1700 (BG3-Zeilen 28 und 29)
-    std::vector<std::uint8_t> hud_chr1;             // $C4:2054, $10 Byte -> VRAM $3E80
     std::vector<std::uint8_t> hud_char_3fe;         // $C4:3E94, 16 Byte: Zeichen $3FE (die Titelszene lädt es mit)
     std::uint8_t blank_fill = 0, blank_fill2 = 0;   // Bytes an $8CAFD9/$8CAFDB: VRAM $3FF0 und $3FE0 (16 Byte)
 };
@@ -72,12 +70,21 @@ public:
     void step(std::uint16_t pad_new = 0);
     static constexpr std::uint16_t kPadStart = 0x1000;
     // Die Kartenschleife hat die Titelszene verlassen ($8EE518: nach einem Durchlauf mit den Flags $493, $494 und
-    // $495). Ohne Start lädt das Spiel danach wieder die Startkarte (Skript $93:E1D4, Bild 2665), mit Start blendet
-    // $8EE563 je Bild eine Stufe aus, dann folgt die Namenseingabe.
-    bool title_done() const { return title_left_; }
-    // Ausblenden nach dem Verlassen fertig, das Bild ist abgeschaltet ($8F); als Nächstes lädt die Namenseingabe:
-    // NameEntryScene mit state() als Startzustand im nächsten Bild (geprüft gegen name/oracle_boy, Bilder 2172/2173).
-    bool title_faded() const { return title_left_ && exit_fade_ < 0; }
+    // $495); danach blendet $8EE563 je Bild eine Stufe aus und schaltet das Bild ab.
+    bool title_done() const { return exit_phase_ != ExitPhase::Running; }
+    // Ausblenden fertig, das Bild ist abgeschaltet ($8F). Wohin es weitergeht, sagt title_exit(): mit Start lädt im
+    // nächsten Bild die Namenseingabe (NameEntryScene mit state() als Startzustand, geprüft gegen name/oracle_boy,
+    // Bilder 2172/2173), ohne Start lädt das Spiel die Startkarte neu und spielt die Vorführung (Karte 49, dann 24,
+    // 10, 25 ...; Bild 2665 mit Skript $93:E1D4), die nicht mehr zur Titelszene gehört.
+    bool title_faded() const { return exit_phase_ == ExitPhase::Done; }
+    enum class TitleExit : std::uint8_t { None, Start, Attract };
+    TitleExit title_exit() const {
+        if (!title_faded()) return TitleExit::None;
+        return start_taken_ ? TitleExit::Start : TitleExit::Attract;
+    }
+    // Ton: Befehle an den Tontreiber aus dem letzten step() in ihrer Reihenfolge, Lautstärke, Lied; nach dem
+    // Ausblenden ist die Musik aus (faded_out).
+    const TitleSound& sound() const { return sound_; }
     // Übergabe an die nächste Karte (Bank $7F, Streaming-Puffer der Titelszene).
     FieldCarry carry() const { return snes_ ? snes_->carry() : FieldCarry{}; }
     // Spielzustand der Titelszene (Skriptvariablen, Kamera, Helligkeit) im Speicher der VM.
@@ -101,7 +108,7 @@ private:
     void logo_iteration_after_nmi();
     void vram_copy(unsigned byte_addr, const std::uint8_t* src, std::size_t n);
     void title_registers();
-    void title_multiply(std::uint16_t value);
+    void put_window_palettes();
     void title_palettes(bool second);
     void title_vram();
     void title_load_map();
@@ -124,9 +131,11 @@ private:
     script::Vm vm_;
     std::optional<Field> field_;
     std::optional<FieldSnes> snes_;
-    std::optional<TitleHost> title_host_;  // Wirt der Skriptbefehle, zeigt auf field_
-    bool title_left_ = false;
-    int exit_fade_ = 0;  // $0B7F in $8EE563, -1 = Bild abgeschaltet
+    TitleSound sound_;
+    bool start_taken_ = false;  // Flag $495 kam von Start ($8EE3FB), nicht vom Skript
+    enum class ExitPhase : std::uint8_t { Running, Fading, Blank, Done };
+    ExitPhase exit_phase_ = ExitPhase::Running;
+    int exit_counter_ = 0;  // $0B7F in $8EE563
 };
 
 }  // namespace evermore

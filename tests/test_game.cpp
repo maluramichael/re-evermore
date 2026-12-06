@@ -306,27 +306,25 @@ EVERMORE_TEST_DATA(game_flow_logo_to_intro) {
         if (!name_first && game.flow().scene().kind() == SceneKind::NameEntry) name_first = game.flow().scene().frame();
     }
     check(name_first == 2173, "Namenseingabe ab Bild 2173 wie im Orakel, ist " + std::to_string(name_first));
-    const Scene& intro = game.flow().scene();
-    const int intro_first = intro.frame();
-    check(intro.kind() == SceneKind::Intro && intro.info().map == kPrologueMap,
-          "danach der Vorspann auf Karte 49, ab Bild " + std::to_string(intro_first));
-    // Lader 28 Bilder (wie im Orakel 2619 bis 2646), Lied laden 86 Bilder, dann setzt SET_BRIGHTNESS die Kamera.
-    run_until(game, keys, intro_first + 200);
-    check(game.flow().scene().info().camera_x == kPrologueCameraX &&
-              game.flow().scene().info().camera_y == kPrologueCameraY,
-          "Kamera aus dem Skript auf (120, 8)");
-    // Nach dem Vorspann, oder wo sein Nachbau endet, geht es auf Karte 70 weiter, statt stehen zu bleiben.
-    for (int i = 0; i < 12000 && game.flow().scene().kind() == SceneKind::Intro; ++i) game.update(keys, 1);
-    check(game.flow().scene().kind() == SceneKind::Field && game.flow().scene().info().map == kIntroEndMap,
-          "nach dem Vorspann Karte 70, ab Bild " + std::to_string(game.flow().scene().frame()));
-    const std::vector<std::pair<int, int>> want = {{1, 0}, {422, 1}, {2187, 22}};
+    const Scene& field = game.flow().scene();
+    check(field.kind() == SceneKind::Field && field.info().map == kPrologueMap,
+          "danach die Kartenszene auf Karte 49, ab Bild " + std::to_string(field.frame()));
+    check(field.info().camera_x == kPrologueCameraX && field.info().camera_y == kPrologueCameraY, "Kamera (120, 8)");
+    run_until(game, keys, 2720);
+    check(game.flow().scene().info().camera_x == kPrologueCameraX + 20,
+          "Pfeil rechts zehn Bilder: Kamera 20 Pixel weiter rechts, ist " +
+              std::to_string(game.flow().scene().info().camera_x));
+    // Das Ausblenden des Titels schaltet die Musik ab (Bild 2171, $1A wie im Port-Mitschnitt), die Namenseingabe
+    // startet ihr Lied selbst.
+    const std::vector<std::pair<int, int>> want = {{1, 0}, {422, 1}, {2171, 0}, {2187, 22}};
     check(
-        songs.size() >= 4 && std::vector(songs.begin(), songs.begin() + 3) == want && songs[3].second == 29,
-        "Lieder: still, Titel ab 422, Namenseingabe ab 2187, dann Lied 29 im Vorspann:" + [&] {
-            std::string t;
-            for (const auto& [f, song] : songs) t += " " + std::to_string(song) + "@" + std::to_string(f);
-            return t;
-        }());
+        songs.size() >= 5 && std::vector(songs.begin(), songs.begin() + 4) == want && songs[4].second == 29,
+        "Lieder: still, Titel ab 422, aus nach dem Ausblenden, Namenseingabe ab 2187, dann Lied 29 auf der Karte:" +
+            [&] {
+                std::string t;
+                for (const auto& [f, song] : songs) t += " " + std::to_string(song) + "@" + std::to_string(f);
+                return t;
+            }());
     check(!IsWindowVisible(w.hwnd()), "Fenster blieb unsichtbar");
 }
 
@@ -471,27 +469,4 @@ EVERMORE_TEST_DATA(game_start_from_checkpoint) {
     check(name && name->kind() == SceneKind::NameEntry && name->frame() == 2287,
           "19-name-junge: Namenseingabe in Bild 2287 (Ablauf mit START des Orakels nachgespielt)");
     check(find_checkpoint(root, "gibt-es-nicht").empty(), "unbekannter Prüfpunkt: nicht gefunden");
-}
-
-EVERMORE_TEST_DATA(zz_diag_title_fade) {
-    const auto data = game_data(rom_dir);
-    if (!data) return;
-    for (int press : {700, 1700, 2125, 2153, 2400}) {
-        Flow flow(*data, std::make_unique<BootStage>(*data));
-        std::vector<std::pair<int, int>> seq;
-        while (flow.scene().kind() == SceneKind::Boot && flow.scene().frame() < 3200) {
-            const int f = flow.scene().frame();
-            flow.step((f == press || f == press + 1) ? static_cast<std::uint16_t>(Pad::Start) : 0);
-            if (flow.scene().frame() == f) break;  // Ablauf steht (Titel ohne Start verlassen)
-            seq.emplace_back(flow.scene().frame(), flow.scene().ppu().regs.inidisp);
-        }
-        std::printf("press %d -> %s at %d:", press, flow.scene().name(), flow.scene().frame());
-        int prev = -1;
-        for (auto [f, v] : seq)
-            if (f > press && v != prev) {
-                std::printf(" %d:%X", f, v);
-                prev = v;
-            }
-        std::printf(" | next %X\n", flow.scene().ppu().regs.inidisp);
-    }
 }
