@@ -47,6 +47,10 @@ public:
 
     void set_op(std::uint8_t op, Op fn) { ops_[op] = std::move(fn); }
 
+    // Kartenobjekte (Abschnitt 3) gehören zur Kartenszene; WAIT_DEST fragt sie hierüber ab ($0FB0, $1080/$10D0).
+    std::function<int()> object_count = [] { return 0; };
+    std::function<bool(int)> object_at_target = [](int) { return true; };
+
     // Für Handler: Operanden des laufenden Befehls.
     std::uint8_t fetch8();
     std::uint16_t fetch16();

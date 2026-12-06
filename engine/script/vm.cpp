@@ -145,9 +145,8 @@ bool Vm::slot_ready(std::uint16_t y) {
         }
         case SlotState::WaitChange:
             return r16(kWaitChange) != r16(y + kSlotArg);  // $8CD441
-        case SlotState::WaitFade: {                        // $8CD46B
-            const std::uint16_t i = r16(y + kSlotArg);
-            return mem[kFadeNow + i] == mem[kFadeGoal + i];
+        case SlotState::WaitObject: {                      // $8CD46B
+            return object_at_target(r16(y + kSlotArg));
         }
         case SlotState::WaitCamera:  // $8CD44A: unteres Byte von $BF/$C1 wie im vorigen Durchlauf
             if (mem[kCamX] == mem[y + kSlotArg] && mem[kCamY] == mem[y + kSlotArg + 1u]) return true;
@@ -224,9 +223,9 @@ bool Vm::wait(std::uint16_t what) {
         fail("WAIT_DEST auf eine Figur ohne Nachbau");
         return false;
     }
-    if (what & 0x0100) {  // auf einen Blendkanal, nur wenn es ihn gibt ($8CD6B7)
+    if (what & 0x0100) {  // auf ein Kartenobjekt, nur wenn es das gibt ($8CD6B7)
         const std::uint16_t i = what & 0xFF;
-        if (i < r16(kFadeChannels)) set_state(static_cast<std::uint16_t>(SlotState::WaitFade), i);
+        if (i < object_count()) set_state(static_cast<std::uint16_t>(SlotState::WaitObject), i);
     } else if (what == 1) {  // auf einen Wechsel von $2429 ($8CD691)
         const std::uint16_t v = r16(kWaitChange);
         if (!(v & 0x8000)) set_state(static_cast<std::uint16_t>(SlotState::WaitChange), v);

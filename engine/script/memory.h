@@ -27,11 +27,11 @@ enum SlotField : std::uint16_t {
 enum class SlotState : std::uint16_t {
     Free = 0,
     Run = 2,
-    Sleep = 4,         // bis $0B19 >= +5/+7
-    WaitEvents = 6,    // bis +5 & +9
-    WaitChange = 8,    // bis $2429 != +5
-    WaitFade = 0x0A,   // bis $1080,X == $10D0,X mit X = +5
-    WaitCamera = 0x0C  // bis die Kamera einen Durchlauf steht
+    Sleep = 4,          // bis $0B19 >= +5/+7
+    WaitEvents = 6,     // bis +5 & +9
+    WaitChange = 8,     // bis $2429 != +5
+    WaitObject = 0x0A,  // bis Kartenobjekt +5 sein Ziel erreicht hat ($1080,X == $10D0,X)
+    WaitCamera = 0x0C   // bis die Kamera einen Durchlauf steht
 };
 
 // Spielzustand, den Ausdrücke und Befehle lesen
@@ -44,8 +44,6 @@ constexpr std::uint16_t kLastNpc = 0x0341;                         // zuletzt ge
 constexpr std::uint16_t kEntityRefs = 0x3E;                        // Feld einer Figur: Zahl der Skripte, die sie halten
 constexpr std::uint16_t kBoyEntity = 0x4E89, kDogEntity = 0x4F37;  // feste Figurenblöcke ($8CF33F)
 constexpr std::uint16_t kWaitChange = 0x2429;
-constexpr std::uint16_t kFadeNow = 0x1080, kFadeGoal = 0x10D0;  // Blendkanäle, je ein Byte
-constexpr std::uint16_t kFadeChannels = 0x0FB0;                 // Zahl der Blendkanäle
 
 // Kamera ($909E98)
 constexpr std::uint16_t kCamTargetX = kVarsA + 0x1D3;          // $242B, negativ = folgt der Figur
