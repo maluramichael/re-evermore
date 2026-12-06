@@ -1,5 +1,7 @@
 #include "audio/song_data.h"
 
+#include "core/bytes.h"
+
 #include <algorithm>
 #include <stdexcept>
 
@@ -26,7 +28,7 @@ std::vector<UploadBlock> upload_script(const std::vector<std::uint8_t>& rom, int
         err = "Ladeskript außerhalb der ROM";
         return out;
     }
-    const std::uint32_t n = rom[f] | rom[f + 1] << 8;
+    const std::uint32_t n = read_u16(rom, f);
     f += 2;
     if (f + 7 * n > rom.size()) {
         err = "Ladeskript außerhalb der ROM";
@@ -34,9 +36,9 @@ std::vector<UploadBlock> upload_script(const std::vector<std::uint8_t>& rom, int
     }
     for (std::uint32_t i = 0; i < n; ++i, f += 7) {
         UploadBlock b;
-        b.len = static_cast<std::uint16_t>(rom[f] | rom[f + 1] << 8);
+        b.len = read_u16(rom, f);
         b.src = rom[f + 2] | rom[f + 3] << 8 | rom[f + 4] << 16;
-        b.dst = static_cast<std::uint16_t>(rom[f + 5] | rom[f + 6] << 8);
+        b.dst = read_u16(rom, f + 5);
         out.push_back(b);
     }
     return out;

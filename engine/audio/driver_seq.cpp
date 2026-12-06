@@ -894,6 +894,11 @@ void Driver::seq_note_on(std::uint8_t a) {
         return;
     }
     t(7);
+    seq_note_voice();
+}
+
+// $1959: Stimme X für die Note der Spur $8B belegen: Instrument, Tonhöhe, Lautstärke
+void Driver::seq_note_voice() {
     mark(0x1959);
     A = X;
     t(2);
