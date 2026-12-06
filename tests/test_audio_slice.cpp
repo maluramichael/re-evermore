@@ -107,18 +107,20 @@ void check_segments(const std::string& dir, int first, int& exact, int& total) {
 // gegen den echten Treiber bis zum nächsten Hochladen, mit den Kommandos, die das Spiel im Slice-Lauf schickt.
 // Der erste Sprung nach $0700 (Bild 311) führt den 212-Byte-Lader aus, der vor dem Treiber hochgeladen wird; Einsprung
 // 2 (Bild 325) startet den Treiber ohne Lieddaten, ESA steht noch auf 0 und das Echo des DSP schreibt in die
-// Nullseite: dieser stille Abschnitt ist nicht Takt für Takt nachgebaut, geprüft wird ab Einsprung 3 (Lied 0).
+// Nullseite: Tabellenzeiger $00/$01 ändern sich unter dem Treiber, der dann über [$00]+Y E/A-Register liest (im
+// Nachbau auf dem Bustakt des Originals). Geprüft wird ab Einsprung 2.
 EVERMORE_TEST_DATA(audio_slice_matches_original) {
     const std::string dir = apu_dir(rom_dir) + "slice/";
-    if (!test::require_dump(dir + "e3_aram.bin", "Slice-Abzug (soe.spc_slice)")) return;
+    if (!test::require_dump(dir + "e2_aram.bin", "Slice-Abzug (soe.spc_slice)")) return;
     int exact = 0, total = 0;
-    check_segments(dir, 3, exact, total);
+    check_segments(dir, 2, exact, total);
     char only[4] = {};  // mit EVERMORE_AUDIO_SEGMENT nur ein Teil: keine Fortschrittszahl
     if (GetEnvironmentVariableA("EVERMORE_AUDIO_SEGMENT", only, sizeof(only)) == 0)
         progress("audio_slice_segments", exact, total);
 }
 
-// Ohne Eingabe läuft das Titelbild aus, danach Lied 37 (Einsprung 5 des Laufs ohne Eingabe; 1 bis 4 wie im Slice).
+// Ohne Eingabe läuft das Titelbild aus, danach Lied 37 (Einsprung 5 des Laufs ohne Eingabe; 1 bis 3 wie im Slice,
+// in Einsprung 4 läuft das Titelbild länger und blendet aus).
 EVERMORE_TEST_DATA(audio_attract_matches_original) {
     const std::string dir = apu_dir(rom_dir) + "attract/";
     if (!test::require_dump(dir + "e5_aram.bin", "Abzug ohne Eingabe (soe.spc_slice --attract)")) return;
@@ -205,9 +207,11 @@ void check_chain_pcm(const std::string& dir, const std::vector<const Segment*>& 
 // weiteren Einsprung muss der Tonchip so dastehen wie im Original (Ton-RAM samt Echopuffer, DSP-Register und
 // -Innenzustand, Timer). Zusammen mit audio_slice_matches_original ist damit jeder Liedwechsel, jedes Ausblenden und
 // jeder Klang über der Musik bit-gleich. Außerdem die Zeitbasis der Szenen: bis Einsprung 8 liegt jeder
-// Schreibzugriff von Bild F in [frame_master(F), frame_master(F + 1)). Ab Bild 12650 (Labor) liegen einzelne Zugriffe
-// bis zu 0,094 Bilder davor (Zeile 196 statt 225, 181 von 6004 in Einsprung 9 bis 19); Ursache nicht gefunden, dort
-// gilt die Zeitbasis noch nicht.
+// Schreibzugriff von Bild F in [frame_master(F), frame_master(F + 1)). Ab Bild 12650 (Labor) liegen 181 der 6004
+// Zugriffe, alle in Einsprung 9 bis 19, bis zu 0,094 Bilder davor (Zeile 196 bis 224) und tragen schon die Nummer des
+// nächsten Bildes; Zugriffe direkt nach dem Bildrücklauf bleiben bei Zeile 225,0 bis 225,5, die Basis driftet also
+// nicht. Vermutlich Hauptschleife in Lag-Bildern (nicht geprüft). Kommandotabellen späterer Szenen brauchen deshalb
+// einen vorzeichenbehafteten Versatz oder das Bild aus dem Master-Takt.
 EVERMORE_TEST_DATA(audio_sound_chain_matches_original) {
     const std::string dir = apu_dir(rom_dir) + "slice/";
     if (!test::require_dump(dir + "e3_aram.bin", "Slice-Abzug (soe.spc_slice)")) return;
@@ -256,8 +260,8 @@ EVERMORE_TEST_DATA(audio_sound_chain_matches_original) {
 }
 
 // evermore.exe vom Einschalten an: Ton der Engine ohne jeden Abzug (Tonchip im Zustand nach dem Einschalten, nur
-// extrahierte Daten), gesteuert von send_title_sound bis zum Hochladen von Lied 37, danach von den Kommandos des
-// Vorspanns aus dem Protokoll. Bei jedem Einsprung gleich dem Original, die Ausgabe jedes Abschnitts bit-gleich.
+// extrahierte Daten), gesteuert nur von send_title_sound (wie evermore.exe). Bei jedem Einsprung gleich dem Original,
+// die Ausgabe jedes Abschnitts bit-gleich, bei Lied 37 über 60 s.
 EVERMORE_TEST_DATA(audio_title_sound_matches_original) {
     const std::string dir = apu_dir(rom_dir) + "attract/";
     if (!test::require_dump(dir + "e5_aram.bin", "Abzug ohne Eingabe (soe.spc_slice --attract)")) return;
@@ -268,7 +272,6 @@ EVERMORE_TEST_DATA(audio_title_sound_matches_original) {
     for (const Segment& s : segs)
         if (s.n >= 2) order.push_back(&s);
     const Segment& last = *order.back();  // Lied 37
-    for (const test::PortWrite& w : last.writes) snd.write_port(w.target, w.port, w.value);
     std::vector<std::size_t> entry_sample;
     snd.on_enter = [&] {
         const size_t i = entry_sample.size();
