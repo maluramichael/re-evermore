@@ -25,7 +25,7 @@ constexpr std::uint32_t kHudMap = 0xC41FF4, kHudChr1 = 0xC42054,
 
 // Ausschnitt der ROM ab einer SNES-Adresse; wirft an der Extraktionsgrenze, wenn die ROM zu kurz ist.
 Bytes rom_at(Bytes rom, std::uint32_t snes, std::size_t n) {
-    const std::size_t at = hirom_offset(snes);
+    const std::size_t at = hirom_to_file(snes);
     if (at + n > rom.size()) throw std::runtime_error(std::format("ROM zu kurz für ${:06X} + {}", snes, n));
     return rom.subspan(at, n);
 }
@@ -76,9 +76,9 @@ constexpr std::size_t kCgCleared = 190;  // $7E6303 nach dem Löschen des WRAM
 BootData extract_boot(Bytes rom) {
     BootData d;
     rom_at(rom, kPresentsMap, d.presents_map.size());  // Länge prüfen, bevor die Entpacker lesen
-    d.logo_chr = lzss_decompress(rom, hirom_offset(kLogoChr));
-    d.logo_map = lzss_decompress(rom, hirom_offset(kLogoMap));
-    d.presents_chr = lzss_decompress(rom, hirom_offset(kPresentsChr));
+    d.logo_chr = lzss_decompress(rom, hirom_to_file(kLogoChr));
+    d.logo_map = lzss_decompress(rom, hirom_to_file(kLogoMap));
+    d.presents_chr = lzss_decompress(rom, hirom_to_file(kPresentsChr));
     if (d.logo_chr.size() != 0x1800 || d.logo_map.size() != 0x800 || d.presents_chr.size() != 0x1400)
         throw std::runtime_error("Logo-Grafik hat unerwartete Größe ($C7:0100, $C7:13A0, $C7:163B)");
     const Bytes pm = rom_at(rom, kPresentsMap, d.presents_map.size());

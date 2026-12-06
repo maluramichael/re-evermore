@@ -34,7 +34,7 @@ void Vm::w32(std::uint32_t a, std::uint32_t v) {
 }
 
 std::uint8_t Vm::rom8(std::uint32_t snes) const {
-    const std::size_t off = hirom_offset(snes);
+    const std::size_t off = hirom_to_file(snes);
     return off < rom_.size() ? rom_[off] : 0;  // außerhalb: 0, im Takt wird nicht geworfen
 }
 
