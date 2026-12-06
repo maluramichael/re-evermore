@@ -388,12 +388,17 @@ void Vm::install_variable_ops() {
         vm.w16(a, vm.expr());
         return true;
     });
-    set_op(0x1B, [](Vm& vm) {  // SET_TWO ($8CDB54): zwei Wörter = Kachel * 8
-        const std::uint32_t x = kVarsA + vm.fetch16(), y = kVarsA + vm.fetch16();
-        vm.w16(x, u16(vm.fetch8() << 3));
-        vm.w16(y, u16(vm.fetch8() << 3));
-        return true;
-    });
+    // SET_TWO ($8CDB54) und STORE_2834 ($AD, $8CDB3B): zwei Wörter ab $2258 bzw. $2834 = Kachel * 8.
+    const auto set_two = [](std::uint16_t base) {
+        return [base](Vm& vm) {
+            const std::uint16_t x = u16(base + vm.fetch16()), y = u16(base + vm.fetch16());
+            vm.w16(x, u16(vm.fetch8() << 3));
+            vm.w16(y, u16(vm.fetch8() << 3));
+            return true;
+        };
+    };
+    set_op(0x1B, set_two(kVarsA));
+    set_op(0xAD, set_two(kVarsB));
     set_op(0xAE, [](Vm& vm) {  // dasselbe mit lokalen Wörtern ($8CDB08)
         const std::uint32_t x = u16(vm.slot() + kSlotLocals + vm.fetch8());
         const std::uint32_t y = u16(vm.slot() + kSlotLocals + vm.fetch8());
