@@ -325,7 +325,9 @@ void compare_sounds(const std::string& rom_dir, const IntroScene& scene, const e
         if (std::sscanf(line.c_str(), "frame=%d port=%d value=%d", &frame, &p, &value) != 3 || p < 0 || p > 3) continue;
         port[p] = value;
         evermore::test::PassClock::At at;
-        if (p != 3 || !trace.at(frame, at) || at.tick > last_tick) continue;
+        // Nach dem Bild des letzten Durchlaufs (Takt last_tick) liegt Spiel, das der Mitschnitt nicht mehr zählt.
+        if (p != 3 || !trace.at(frame, at) || at.tick > last_tick || (at.tick == last_tick && at.frames_after > 0))
+            continue;
         if (value == 0x0E) {
             for (int k = 0; k < 2 && !want.empty() && want.back().tick == at.tick; ++k) want.pop_back();
             continue;
@@ -336,7 +338,8 @@ void compare_sounds(const std::string& rom_dir, const IntroScene& scene, const e
     std::vector<Cmd> got;
     for (const SoundCommand& c : scene.apu_commands()) {
         evermore::test::PassClock::At at;
-        if (run.at(c.frame, at) && at.tick <= last_tick) got.push_back({at.tick, c.cmd, c.p0, c.p1});
+        if (run.at(c.frame, at) && (at.tick < last_tick || (at.tick == last_tick && at.frames_after == 0)))
+            got.push_back({at.tick, c.cmd, c.p0, c.p1});
     }
     std::size_t same = 0;
     while (same < want.size() && same < got.size() && want[same].tick == got[same].tick &&

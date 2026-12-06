@@ -616,24 +616,40 @@ void install_moves(Vm& vm, ActorEngine* a) {
         a->release_control(v, e);
         v.w16(e + kState, u16(v.r16(e + kState) | 0x0020));
     };
-    vm.set_op(0x2A, [hold](Vm& v) {  // Figur anhalten ($8CDF50)
-        hold(v, v.expr());
-        return true;
-    });
-    vm.set_op(0xC0, [hold](Vm& v) {  // Junge und Hund anhalten ($8CDF0E, Bits 1 und 2)
-        hold(v, kBoy);
-        hold(v, kDog);
-        return true;
-    });
-    vm.set_op(0x2B, [a](Vm& v) {  // Figur freigeben ($8CDEFA, $8FCCE2)
-        const std::uint16_t e = v.expr();
+    // $8FCCE2: Bewegung beendet, Bits 0/5 in +$10 und 8/9 in +$12 aus, Folge von Junge und Hund auf die Figur.
+    const auto let_go = [a](Vm& v, std::uint16_t e) {
         a->stop_motion(v, e);
         v.w16(e + kState, v.r16(e + kState) & 0xDFDE);
         v.w16(e + kFlags, v.r16(e + kFlags) & 0xFCFF);
         v.w16(e + w(ActorWord::Field78), 0);
         if (e >= kBoy && !negative(v.r16(e + kFollow98))) a->reset_follow(v, e, v.r16(e + kFollow98));
+    };
+    vm.set_op(0x2A, [hold](Vm& v) {  // Figur anhalten ($8CDF50)
+        hold(v, v.expr());
         return true;
     });
+    vm.set_op(0x2B, [let_go](Vm& v) {  // Figur freigeben ($8CDEFA)
+        let_go(v, v.expr());
+        return true;
+    });
+    // $8CDF1A/$8CDEC4: Bit 3 die Figur des Skripts (Slot +$0D), Bit 0 Junge, Bit 1 Hund. $BC/$BE/$C0 halten an,
+    // $BD/$BF/$C1 geben frei.
+    const auto masked = [](Vm& v, unsigned mask, const auto& f) {
+        if (mask & 8)
+            if (const std::uint16_t e = v.r16(v.slot() + script::kSlotEntity)) f(v, e);
+        if (mask & 1) f(v, kBoy);
+        if (mask & 2) f(v, kDog);
+    };
+    for (const auto [op, mask] : {std::pair{0xBC, 1u}, std::pair{0xBE, 2u}, std::pair{0xC0, 3u}})
+        vm.set_op(static_cast<std::uint8_t>(op), [hold, masked, mask](Vm& v) {
+            masked(v, mask, hold);
+            return true;
+        });
+    for (const auto [op, mask] : {std::pair{0xBD, 1u}, std::pair{0xBF, 2u}, std::pair{0xC1, 3u}})
+        vm.set_op(static_cast<std::uint8_t>(op), [let_go, masked, mask](Vm& v) {
+            masked(v, mask, let_go);
+            return true;
+        });
 }
 }  // namespace
 
