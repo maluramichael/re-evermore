@@ -149,8 +149,9 @@ public:
     void release_control(script::Vm& vm, std::uint16_t e);
     void stop_motion(script::Vm& vm, std::uint16_t e);
     void reset_follow(script::Vm& vm, std::uint16_t e, std::uint16_t x);
-    // $8FAA84: e geht geradewegs nach (x, y), das laufende Skript kann darauf warten.
-    void walk_to(script::Vm& vm, std::uint16_t e, std::uint16_t x, std::uint16_t y);
+    // e geht nach (x, y), geradewegs ($8FAA84) oder auf dem gesuchten Weg ($8FAA33); das laufende Skript kann darauf
+    // warten.
+    void walk_to(script::Vm& vm, std::uint16_t e, std::uint16_t x, std::uint16_t y, bool direct);
     // WAIT_DEST auf die Figur e ($8CD636): Bits, auf die der laufende Slot wartet, 0 = keine.
     std::uint16_t wait_bits(script::Vm& vm, std::uint16_t e);
 

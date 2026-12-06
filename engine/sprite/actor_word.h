@@ -50,6 +50,7 @@ enum class ActorWord : std::uint8_t {
     Palette = 0x74,  // Palettenwort der Figur ($90CD19)
     Field76 = 0x76,
     Field78 = 0x78,
+    Field7A = 0x7A,  // Hund: Ende der Ruhezeit im Bildtakt $0B19
     Partner = 0x80,
     DrawKind = 0x82,  // 0 zeichnen, 2 nur Lage, 4 eigene Routine
     ScriptCall = 0x88,

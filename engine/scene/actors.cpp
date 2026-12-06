@@ -91,7 +91,9 @@ ActorEngine::ActorEngine(Bytes rom) : rom_(rom), pass_(rom) {
 
 template <class F>
 void ActorEngine::with_controls(Vm& vm, std::uint16_t e, F&& f) {
-    ControlBlocks c(vm.mem);
+    const CollisionGrid g = grid ? grid() : CollisionGrid{};
+    const PathContext path = pass_.path_context(g);
+    ControlBlocks c(vm.mem, &path);
     FigureRef fig(vm.mem, e);
     f(c, fig);
     if (!c.unsupported.empty()) vm.fail(c.unsupported + " ohne Nachbau");
@@ -486,8 +488,10 @@ void ActorEngine::reset_follow(Vm& vm, std::uint16_t e, std::uint16_t x) {
     with_controls(vm, e, [x](ControlBlocks& c, FigureRef& f) { c.reset_follow(f, x); });
 }
 
-void ActorEngine::walk_to(Vm& vm, std::uint16_t e, std::uint16_t x, std::uint16_t y) {
-    with_controls(vm, e, [&vm, x, y](ControlBlocks& c, FigureRef& f) { c.walk_to(f, vm.slot(), x, y); });
+void ActorEngine::walk_to(Vm& vm, std::uint16_t e, std::uint16_t x, std::uint16_t y, bool direct) {
+    std::optional<std::uint8_t> trail;
+    if (!direct) trail = static_cast<std::uint8_t>(level_at(x, y));
+    with_controls(vm, e, [&](ControlBlocks& c, FigureRef& f) { c.walk_to(f, vm.slot(), x, y, trail); });
 }
 
 std::uint16_t ActorEngine::wait_bits(Vm& vm, std::uint16_t e) {

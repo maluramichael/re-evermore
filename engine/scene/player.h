@@ -26,6 +26,7 @@
 #include "sprite/anim.h"
 #include "sprite/sprite_rom.h"
 #include "world/movement.h"
+#include "world/path.h"
 
 namespace evermore {
 
@@ -51,6 +52,7 @@ struct HudFigure {
 };
 
 class FieldActors;
+struct PathContext;  // scene/steering.h
 
 // Steuerer außer den Tasten: Skripte (WALK_REL $8FAA33/$8FAA84, WAIT_DEST) und die Hundefolge ($8F98E8, $8FA6D4)
 // lenken Figuren über Steuerblöcke im WRAM ($3BC9 + X, Index in +$6A, +$6C, +$98; z. B. Flags $3C12+X, Ziel
@@ -66,8 +68,8 @@ public:
     virtual void steer(FieldActors& actors, std::uint16_t actor, ActorBlock& block, std::uint16_t control) = 0;
     // $8FA784: nach jedem übernommenen Schritt ($8FC2DF) für jeden Steuerblock in +$6A, +$6C und (ab $4E89) +$98.
     virtual void moved(FieldActors& actors, std::uint16_t actor, ActorBlock& block, std::uint16_t control) = 0;
-    // $8FCFFB: der nicht gesteuerte Junge bzw. Hund (Typ 4) mit Steuerblock +$98, die ganze Steuerung (Folgen);
-    // er startet seine Skripte selbst über walk/run/stand/start_action.
+    // $8FD03D: der nicht gesteuerte Hund (Typ 6) mit Steuerblock +$98, die ganze Steuerung (Folgen, Ruhen); er
+    // startet seine Skripte selbst über walk/run_script/start_action.
     virtual void partner(FieldActors& actors, std::uint16_t actor, ActorBlock& block, std::uint16_t control) = 0;
 };
 
@@ -86,6 +88,11 @@ public:
     void start_action(ActorBlock& b, std::uint16_t entry);
     // Das Abbild des laufenden tick(), leer außerhalb. Für Steuerer.
     std::span<std::uint8_t> wram() const { return wram_; }
+    std::uint16_t pad_held() const { return pad_.held(); }  // $0EC8 dieses Bilds; für Steuerer
+    // Karte und Tabellen für die Wegprüfung der Steuerblöcke; nur während tick(). Mit einer Karte von außen auch
+    // sonst (Skripte, die Figuren versetzen).
+    PathContext path_context() const;
+    PathContext path_context(const CollisionGrid& grid) const;
 
     // Ein Bild auf dem WRAM-Abbild wram (wirft, wenn es kürzer als 128 KB ist): held wie $4218 (Bits wie Pad), grid
     // die Karte mit ihren Kollisionswörtern. Danach stehen Figuren und Kamera im Abbild, die Ereignisse in events().
@@ -152,6 +159,7 @@ private:
     void directions(ActorBlock& b);
     void idle(ActorBlock& b);
     bool talk_search(const ActorBlock& b);
+    void note_trigger(std::uint16_t x, std::uint16_t y, std::uint16_t level);
     void button_trigger(const ActorBlock& b);
     void step_trigger(const ActorBlock& b);
     bool find_trigger(std::uint32_t list, int bytes, int x, int y, std::uint16_t& script) const;
@@ -164,6 +172,7 @@ private:
 
     SpriteRom rom_;
     MovementTables tables_;
+    PathTables paths_;
     // Nur während tick(): Abbild, Karte, Tasten ($0104/$0EC8, am Ende zurück ins Abbild), Figur in Arbeit ($4C) und
     // DP $10 ($1466 vor dem Neuwürfeln).
     std::span<std::uint8_t> wram_;

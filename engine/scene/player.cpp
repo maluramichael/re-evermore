@@ -5,6 +5,7 @@
 #include <format>
 
 #include "core/bytes.h"
+#include "scene/steering.h"
 #include "script/vm.h"
 
 namespace evermore {
@@ -27,7 +28,7 @@ constexpr std::size_t kWramBounds = script::kMoveBounds;
 constexpr std::size_t kWramStepCount = script::kStepTriggerBytes, kWramStepList = script::kStepTriggerList;
 constexpr std::size_t kWramButtonCount = script::kButtonTriggerBytes, kWramButtonList = script::kButtonTriggerList;
 constexpr std::size_t kWramTriggerDx = script::kTriggerOffsetX, kWramTriggerDy = script::kTriggerOffsetY;
-constexpr std::size_t kWramLastStep = 0x2429;
+constexpr std::size_t kWramLastStep = 0x2429, kWramTriggerX = 0x2421;
 constexpr std::size_t kWramCamTarget = 0x00BF, kWramCamFrac = 0x0F3A, kWramCamNear = script::kCamNear,
                       kWramCamWindow = 0x23E9;
 constexpr std::size_t kWramViewMax = 0x08F6, kWramCamSpeed = 0x242F, kWramCamForced = 0x242B;
@@ -44,7 +45,8 @@ constexpr std::size_t kRamRecords = 0x2000;
 
 // Charakterblock (+$60): Typ (Sprungtabelle $8FCB75), Radius, Ladetempo, Skripteinträge.
 constexpr int kRecType = 0x03, kRecRadius = 0x0D, kRecCharge = 0x2E, kRecStand = 0x32, kRecWalk = 0x34, kRecRun = 0x36;
-constexpr std::uint16_t kTypePlayer = 4;  // $8FCFF3: Junge und Hund, gesteuert über $8FCD1D
+constexpr std::uint16_t kTypePlayer = 4;  // $8FCFF3: der Junge, gesteuert über $8FCD1D
+constexpr std::uint16_t kTypeDog = 6;     // $8FD03D: der Hund, als Begleiter über seine Spur
 
 // Bits des Figurenblocks.
 constexpr std::uint16_t kStateSkip = 0x1000, kStateFrozen = 0x0001, kStateWake = 0x2000, kStateHeld = 0x0800;
@@ -113,7 +115,16 @@ CameraRules camera_rules_from_wram(Bytes wram) {
 
 }  // namespace
 
-FieldActors::FieldActors(std::span<const std::uint8_t> rom) : rom_(rom), tables_(read_movement_tables(rom)) {}
+FieldActors::FieldActors(std::span<const std::uint8_t> rom)
+    : rom_(rom), tables_(read_movement_tables(rom)), paths_(read_path_tables(rom)) {}
+
+PathContext FieldActors::path_context() const {
+    return {*grid_, tables_, paths_};
+}
+
+PathContext FieldActors::path_context(const CollisionGrid& grid) const {
+    return {grid, tables_, paths_};
+}
 
 std::uint16_t FieldActors::r16(std::size_t a) const {
     return read_u16(wram_, a);
@@ -340,9 +351,9 @@ void FieldActors::control(std::uint16_t address, ActorBlock& b) {
     }
     // $8FCFF3: gesteuert über die Tasten; der Hund als Spielerfigur ($8FCE61) und alle anderen Ziele der
     // Sprungtabelle $8FCB75 (Gegner, Begleiter) fehlen.
-    const bool player_type = record(b.get(ActorWord::Stats), kRecType) == kTypePlayer;
-    if (player_type && address == controlled && address == kBoy) return player_input(b);
-    if (player_type && address != controlled && steering_)
+    const std::uint16_t type = record(b.get(ActorWord::Stats), kRecType) & 0xFF;
+    if (type == kTypePlayer && address == controlled && address == kBoy) return player_input(b);
+    if (type == kTypeDog && address != controlled && steering_)
         return steering_->partner(*this, address, b, b.get(ActorWord::Attached3));
     note("Steuerung nach Typ ($8FCB75)");
 }
@@ -475,6 +486,7 @@ bool FieldActors::talk_search(const ActorBlock& b) {
         if (!(word(ActorWord::Talk) & kTalkable)) continue;
         if (wrap16(word(ActorWord::Y) - py) >= kTalkReach || wrap16(word(ActorWord::X) - px) >= kTalkReach) continue;
         if (word(ActorWord::Level) != level) continue;
+        note_trigger(word(ActorWord::X), word(ActorWord::Y), word(ActorWord::Level));
         events_.push_back({FieldEvent::Kind::Talk, e, current_});
         return false;
     }
@@ -508,8 +520,17 @@ void FieldActors::button_trigger(const ActorBlock& b) {
         x -= kTriggerReach;
     }
     std::uint16_t script = 0;
-    if (find_trigger(read_u24(wram_, kWramButtonList), r16(kWramButtonCount), x, y, script))
-        events_.push_back({FieldEvent::Kind::Button, script, current_});
+    if (!find_trigger(read_u24(wram_, kWramButtonList), r16(kWramButtonCount), x, y, script)) return;
+    note_trigger(b.get(ActorWord::X), b.get(ActorWord::Y), b.get(ActorWord::Level));
+    events_.push_back({FieldEvent::Kind::Button, script, current_});
+}
+
+// $8FACCF bzw. $8FABEC: Lage und Ebene für das Skript ($2421-$2427).
+void FieldActors::note_trigger(std::uint16_t x, std::uint16_t y, std::uint16_t level) {
+    w16(kWramTriggerX, x);
+    w16(kWramTriggerX + 2, y);
+    w16(kWramTriggerX + 4, wrap16((level & 0x30) >> 4));
+    w16(kWramTriggerX + 6, wrap16(level & 0x40));
 }
 
 // $8FAC62: Trittauslöser; derselbe wie im Bild davor löst nicht neu aus ($2429).
@@ -520,6 +541,7 @@ void FieldActors::step_trigger(const ActorBlock& b) {
         return;
     if (script == r16(kWramLastStep)) return;
     w16(kWramLastStep, script);
+    note_trigger(b.get(ActorWord::X), b.get(ActorWord::Y), b.get(ActorWord::Level));
     events_.push_back({FieldEvent::Kind::Step, script, r16(kWramControlled)});
 }
 

@@ -38,10 +38,6 @@ void take_level(std::uint16_t attr, std::uint16_t& level) {
         level = wrap16((attr & kAttrLevel) | kAttrLevelFree);  // $8FA8D5
     }
 }
-void set_level(std::uint16_t attr, std::uint16_t& level) {  // $8FA8C5
-    if (attr & (kAttrRamp | kAttrLevelFree)) return take_level(attr, level);
-    level = wrap16(attr & kAttrLevel);
-}
 
 // $90954A: nur die Kartengrenzen.
 bool in_bounds(int x, int y, const MoveBounds& b) {
@@ -53,12 +49,12 @@ bool in_bounds(int x, int y, const MoveBounds& b) {
 bool try_at(const Mover& m, int x, int y, std::uint16_t& level, const MoveContext& ctx) {
     level = m.level;
     if (m.state & kStateNoCollision) {
-        set_level(ctx.grid.attribute_at(x, y), level);
+        level_from_cell(ctx.grid.attribute_at(x, y), level);
         return true;
     }
     if (m.state & kStateBoundsOnly) {
         if (!in_bounds(x, y, ctx.bounds)) return false;
-        set_level(ctx.grid.attribute_at(x, y), level);
+        level_from_cell(ctx.grid.attribute_at(x, y), level);
         return true;
     }
     if (!level_allows(ctx.grid.attribute_at(x, y), level)) return false;
@@ -118,6 +114,11 @@ bool step_or_slide(Try& t, int dx, int dy, int distance) {
 }
 
 }  // namespace
+
+void level_from_cell(std::uint16_t attr, std::uint16_t& level) {  // $8FA8C5
+    if (attr & (kAttrRamp | kAttrLevelFree)) return take_level(attr, level);
+    level = wrap16(attr & kAttrLevel);
+}
 
 MovementTables read_movement_tables(Bytes rom) {
     MovementTables t;

@@ -17,7 +17,7 @@ constexpr std::uint16_t kStateHeld = 0x0020;     // +$10 Bit 5: steht, die Steue
 constexpr std::uint16_t kStateSteered = 0x0800;  // +$10 Bit 11: $8F9BC6
 constexpr std::uint16_t kRunClear = 0xF7FF;      // +$14 Bit 11 (rennen) aus ($8FA8B3)
 constexpr std::uint16_t kTrailPoint = 3;         // Zelle x, Zelle y, Ebene
-constexpr std::uint16_t kTrailBytes = 0x2D;      // $8F9E1C: höchstens 15 Punkte
+constexpr std::uint16_t kTrailBytes = 0x2D;      // $8FA84B: kein Punkt dazu, wenn die Spur voll ist
 constexpr std::uint16_t kMaxStepShort = 0xFFF0;  // $8F9DEC: kürzere Reste werden die Schrittweite
 }  // namespace
 
@@ -75,23 +75,31 @@ std::uint16_t ControlBlocks::take_path(FigureRef& f) {
     return claim(f, ActorWord::Attached1, x, true);
 }
 
-void ControlBlocks::walk_to(FigureRef& f, std::uint16_t slot, std::uint16_t tx, std::uint16_t ty) {
-    // $8FAA84 mit $44 = 0 (Ebene des Ziels), dann $8FA75B: Ziel in Pixeln und als Zelle ($3BF9 Wort, $3BFA und
-    // $3BFB als Byte darüber), $3C16 = 0, $8FA6D4.
+void ControlBlocks::walk_to(FigureRef& f, std::uint16_t slot, std::uint16_t tx, std::uint16_t ty,
+                            std::optional<std::uint8_t> trail) {
+    // $8FAA84 (Ebene des Ziels $44 = 0) bzw. $8FAA33 (Ebene am Ziel), dann $8FA75B: Ziel in Pixeln und als Zelle
+    // ($3BF9 Wort, $3BFA und $3BFB als Byte darüber), $3C16 = 0, $8FA6D4.
     const std::uint16_t x = take_motion(f);
     if (negative16(x)) return;
     w16(kMotionWaitBits + x, 0);
     w16(kMotionWaitSlot + x, slot);
+    aim_point(x, tx, ty, trail.value_or(0));
+    if (!trail) w16(kFollowFlags + x, u16(r16(kFollowFlags + x) | kFlagsWalk));
+    f.set(ActorWord::State, u16(f.get(ActorWord::State) | kStateHeld));
+    f.set(ActorWord::Field78, 0);
+    // $8FAA6A: über die Spur und schon auf der Zielzelle: gleich fertig.
+    if (trail && f.get(ActorWord::CellPos) == r16(kFollowAt + x) && (f.get(ActorWord::Level) & 0xFF) == *trail)
+        stop_motion(f);
+}
+
+void ControlBlocks::aim_point(std::uint16_t x, std::uint16_t tx, std::uint16_t ty, std::uint8_t level) {
     w16(kTargetX + x, tx);
     w16(kFollowAt + x, u16(tx >> 4));
     w16(kTargetY + x, ty);
     m_[u16(kFollowAt + 1 + x)] = static_cast<std::uint8_t>(ty >> 4);
-    m_[u16(kFollowAt + 2 + x)] = 0;
+    m_[u16(kFollowAt + 2 + x)] = level;
     w16(kMotionStep + x, 0);
     follow_check(x);
-    w16(kFollowFlags + x, u16(r16(kFollowFlags + x) | kFlagsWalk));
-    f.set(ActorWord::State, u16(f.get(ActorWord::State) | kStateHeld));
-    f.set(ActorWord::Field78, 0);
 }
 
 void ControlBlocks::free_block(std::uint16_t x) {
@@ -165,16 +173,6 @@ void ControlBlocks::arrive(FigureRef& f, std::uint16_t x) {
     w16(kTrailLevel + x, u16(cell >> 8 | (f.get(ActorWord::Level) & 0xFF) << 8));
 }
 
-void ControlBlocks::drop_first(std::uint16_t x) {
-    // $8F9DFA: ersten Punkt entfernen (MVN), das Ende rückt 3 vor.
-    const std::uint16_t end = u16(r16(kFollowRead + x) - kTrailPoint);
-    w16(kFollowRead + x, end);
-    const int count = end - x;  // Bytes ab dem zweiten Punkt
-    if (count <= 0) return;
-    if (count > kTrailBytes) return note("Spur länger als 15 Punkte ($8F9E27, BRK)");
-    for (int i = 0; i < count; ++i) m_[u16(kControlLink + x + i)] = m_[u16(kControlLink + x + kTrailPoint + i)];
-}
-
 void ControlBlocks::moved(FigureRef& f, std::uint16_t x) {
     // $8FA784
     if (r16(kFollowFlags + x) & kFlagDirect) {
@@ -187,7 +185,7 @@ void ControlBlocks::moved(FigureRef& f, std::uint16_t x) {
     if (u16(x + kTrailPoint) >= r16(kFollowRead + x)) return reset_follow(f, x);
     if (cell == r16(kControlLink + x)) return;
     if (cell == r16(kControlLink + kTrailPoint + x)) {
-        drop_first(x);
+        drop_point(x, x);
         if (r16(kFollowWrite + x) != x) w16(kFollowWrite + x, u16(r16(kFollowWrite + x) - kTrailPoint));
         return;
     }
@@ -196,7 +194,7 @@ void ControlBlocks::moved(FigureRef& f, std::uint16_t x) {
 
 void ControlBlocks::trail_step(FigureRef& f, std::uint16_t x) {
     // $8FA7F0: der erste Punkt rückt eine Zelle auf den zweiten zu; liegt er dann auf der Figur, wird er ihre Zelle
-    // mit Ebene. Sonst prüft $8F9E74 den Weg von der Figur zum ersten Punkt (nicht nachgebaut).
+    // mit Ebene. Sonst prüft $8F9E74 den Schritt von der Figur zum ersten Punkt und die Spur bekommt ihre Zelle davor.
     const auto toward = [](std::uint8_t a, std::uint8_t b) {
         return static_cast<std::uint8_t>(a == b ? a : (a > b ? a - 1 : a + 1));
     };
@@ -208,16 +206,26 @@ void ControlBlocks::trail_step(FigureRef& f, std::uint16_t x) {
         w16(kTrailLevel + x, u16(cell >> 8 | (f.get(ActorWord::Level) & 0xFF) << 8));
         return;
     }
-    note("Spur: Weg zur Zelle prüfen ($8F9E74)");
+    if (!path_) return note("Spur ohne Karte ($8F9E74)");
+    const PathCell first = point(x);
+    PathCell at{static_cast<std::uint8_t>(cell), static_cast<std::uint8_t>(cell >> 8),
+                static_cast<std::uint8_t>(f.get(ActorWord::Level))};
+    const Heading back = heading(static_cast<std::uint8_t>(first.x - at.x), static_cast<std::uint8_t>(first.y - at.y));
+    if (!walker(f.address()).one(at, back.direction) || at.x != first.x || at.y != first.y ||
+        u16(x + kTrailBytes) < r16(kFollowRead + x))
+        return reset_follow(f, x);
+    insert_point(x, x);
+    w16(kTrailLevel + x, f.word(w(ActorWord::Level) - 1u));
+    w16(kControlLink + x, cell);
+    w16(kFollowWrite + x, x);
+    w16(kFollowCount + x, 0);
+    smooth_setup(x);
 }
 
 void ControlBlocks::steer(FigureRef& f, std::uint16_t x) {
     // $8F9BC6: +$10 Bit 11 bleibt auf dem geraden Weg stehen.
     f.set(ActorWord::State, u16(f.get(ActorWord::State) | kStateSteered));
-    if (!(r16(kFollowFlags + x) & kFlagDirect)) return note("Lenkung entlang der Spur ($8F9BE4)");
-    // $8F9D57
-    aim(f, r16(kTargetX + x), r16(kTargetY + x));
-    if (f.get(ActorWord::MaxStep) == 0) stop_motion(f);
+    follow_trail(f, x);
 }
 
 void ControlBlocks::aim(FigureRef& f, std::uint16_t tx, std::uint16_t ty) {
@@ -259,21 +267,19 @@ std::uint16_t ControlBlocks::wait_bits(FigureRef& f, std::uint16_t slot) {
 }
 
 void ScriptSteering::steer(FieldActors& actors, std::uint16_t actor, ActorBlock& block, std::uint16_t control) {
-    ControlBlocks c(actors.wram());
+    const PathContext path = actors.path_context();
+    ControlBlocks c(actors.wram(), &path);
     FigureRef f(actors.wram(), actor, &block);
     c.steer(f, control);
     if (!c.unsupported.empty()) actors.note(c.unsupported);
 }
 
 void ScriptSteering::moved(FieldActors& actors, std::uint16_t actor, ActorBlock& block, std::uint16_t control) {
-    ControlBlocks c(actors.wram());
+    const PathContext path = actors.path_context();
+    ControlBlocks c(actors.wram(), &path);
     FigureRef f(actors.wram(), actor, &block);
     c.moved(f, control);
     if (!c.unsupported.empty()) actors.note(c.unsupported);
-}
-
-void ScriptSteering::partner(FieldActors& actors, std::uint16_t, ActorBlock&, std::uint16_t) {
-    actors.note("Partner-Steuerung ($8FCFFB)");
 }
 
 }  // namespace evermore

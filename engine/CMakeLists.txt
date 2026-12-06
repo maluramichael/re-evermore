@@ -33,6 +33,7 @@ add_library(evermore_engine STATIC
   script/host.h script/ops.cpp script/ops.h script/text_box.cpp script/text_box.h
   scene/actors.cpp scene/actors_reset.cpp scene/actors.h scene/party.cpp scene/party.h
   scene/steering.cpp scene/steering.h scene/actors_walk.cpp
+  scene/trail.cpp scene/trail_search.cpp scene/partner.cpp
   scene/load_menu_snes.cpp scene/load_menu_snes.h
   scene/load_confirm.cpp scene/load_confirm.h
   scene/load_confirm_snes.cpp scene/load_confirm_snes.h
@@ -49,6 +50,7 @@ add_library(evermore_engine STATIC
   text/window_snes.cpp text/window_snes.h text/rom_read.h
   world/room.cpp world/room.h
   world/movement.cpp world/movement.h
+  world/path.cpp world/path.h
   platform/audio_out.cpp platform/audio_out.h
   platform/display.cpp platform/display.h
   platform/presenter.h platform/presenter_d3d11.cpp platform/presenter_d3d11.h

@@ -1,7 +1,7 @@
 // Laufbefehle der Ereignisskripte ($8CDE11-$8CDEAD) und WAIT_DEST auf eine Figur ($8CD636), über die Steuerblöcke
 // (scene/steering). Alle sechs lesen zuerst die Figur ($8CF08F), dann das Ziel: $6C/$6E Kacheln (Byte * 8),
 // $6D/$6F Abstand in Zellen (Ausdruck * 16 zur Lage der Figur), $73/$9D Pixel (Ausdrücke). $6E, $6F und $73 gehen
-// geradewegs ($8FAA84), $6C, $6D und $9D über die Spur ($8FAA33, nicht nachgebaut).
+// geradewegs ($8FAA84), $6C, $6D und $9D auf dem gesuchten Weg ($8FAA33).
 #include "scene/actors.h"
 
 namespace evermore {
@@ -13,7 +13,7 @@ namespace {
 
 enum class Target : std::uint8_t { Tiles, Cells, Pixels };
 
-// $8CDE8F: eine Nebenfigur ohne +$2A geht nicht; sonst $8FAA84 (geradewegs) oder $8FAA33 (Spur).
+// $8CDE8F: eine Nebenfigur ohne +$2A geht nicht; sonst $8FAA84 (geradewegs) oder $8FAA33 (Weg).
 void walk(Vm& v, ActorEngine& a, Target target, bool direct) {
     const std::uint16_t e = v.expr();
     std::uint16_t x = 0, y = 0;
@@ -29,8 +29,7 @@ void walk(Vm& v, ActorEngine& a, Target target, bool direct) {
         y = u16((y << 4) + v.r16(e + actors::w(ActorWord::Y)));
     }
     if (e < actors::kBoy && v.r16(e + actors::w(ActorWord::Hp)) == 0) return;
-    if (!direct) return v.fail("Lauf entlang der Spur ($8FAA33) ohne Nachbau");
-    a.walk_to(v, e, x, y);
+    a.walk_to(v, e, x, y, direct);
 }
 
 }  // namespace
