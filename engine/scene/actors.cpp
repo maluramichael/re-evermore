@@ -84,7 +84,17 @@ void flag_op(Vm& v, std::uint16_t e, std::uint16_t value) {
 
 }  // namespace
 
-ActorEngine::ActorEngine(Bytes rom) : rom_(rom), pass_(rom) {}
+ActorEngine::ActorEngine(Bytes rom) : rom_(rom), pass_(rom) {
+    pass_.set_steering(&steering_);
+}
+
+template <class F>
+void ActorEngine::with_controls(Vm& vm, std::uint16_t e, F&& f) {
+    ControlBlocks c(vm.mem);
+    FigureRef fig(vm.mem, e);
+    f(c, fig);
+    if (!c.unsupported.empty()) vm.fail(c.unsupported + " ohne Nachbau");
+}
 
 std::vector<ObjColorUpload> ActorEngine::take_uploads() {
     std::vector<ObjColorUpload> out;
@@ -195,8 +205,13 @@ void ActorEngine::set_position(Vm& vm, std::uint16_t e, std::uint16_t level, std
     vm.w16(e + kCellXY, m.cell_pos);
     vm.w16(e + kCell, m.cell);
     vm.w16(e + kVis, m.cell_attr);
-    // ponytail: Steuer- und Folgeblöcke (+$6A, +$6C, bei Junge und Hund +$98) bekommen hier die neue Lage
-    // ($8FA784, ActorSteering::moved); kommt mit den Laufbefehlen.
+    // $8FC2DF: die Steuerblöcke der Figur (+$6A, +$6C, bei Junge und Hund +$98) bekommen die neue Lage ($8FA784).
+    for (const std::uint16_t field : {kPath6A, kPath6C, kFollow98}) {
+        if (field == kFollow98 && e < kBoy) continue;
+        const std::uint16_t block = vm.r16(e + field);
+        if (negative(block)) continue;
+        with_controls(vm, e, [block](ControlBlocks& c, FigureRef& f) { c.moved(f, block); });
+    }
 }
 
 void ActorEngine::teleport_party(Vm& vm, std::uint16_t x, std::uint16_t y) {
@@ -436,77 +451,32 @@ void ActorEngine::color_fade(Vm& vm, const script::ScriptHost::ColorFade& f) {
     if (!u.colors.empty()) uploads_.push_back(std::move(u));
 }
 
-void ActorEngine::free_motion_block(Vm& vm, std::uint16_t x) {
-    // $8F98C7: Steuerblock x zurück in die Freiliste.
-    vm.w16(u16(kControlUsed + x), 0);
-    vm.w16(u16(kControlLink + x), vm.r16(kControlFree));
-    vm.w16(kControlFree, x);
-}
-
 void ActorEngine::release_control(Vm& vm, std::uint16_t e) {
-    // $8F98AF: Steuerblock aus +$6A freigeben, +$6A = $FFFF.
-    const std::uint16_t x = vm.r16(e + kPath6A);
-    if (negative(x)) return;
-    free_motion_block(vm, x);
-    vm.w16(e + kPath6A, 0xFFFF);
+    with_controls(vm, e, [](ControlBlocks& c, FigureRef& f) { c.release(f); });
 }
 
 void ActorEngine::stop_motion(Vm& vm, std::uint16_t e) {
-    // $8FA893: laufende Bewegung (+$6C) beenden; wartet ein Skript darauf ($3C1A), bekommt dessen Slot die Bits.
-    const std::uint16_t x = vm.r16(e + kPath6C);
-    if (!negative(x)) {
-        if (const std::uint16_t bits = vm.r16(u16(kMotionWaitBits + x))) {
-            const std::uint16_t slot = vm.r16(u16(kMotionWaitSlot + x));
-            vm.w16(slot + kSlotWake, u16(vm.r16(slot + kSlotWake) | bits));
-        }
-        free_motion_block(vm, vm.r16(e + kPath6C));
-        vm.w16(e + kPath6C, 0xFFFF);
-    }
-    vm.w16(e + kState14, vm.r16(e + kState14) & 0xF7FF);
-}
-
-void ActorEngine::follow_check(Vm& vm, std::uint16_t x) {
-    // $8FA6D4: steht die Figur noch auf dem letzten Punkt der Spur (Lesestelle $3BFF), Bits 4-5 in $3C12, sonst Bit 4
-    // aus. Mit Bit 12 genügt ein Abstand unter 2 Pixeln je Achse (Bytevergleich).
-    const std::uint16_t y = vm.r16(u16(kFollowRead + x));
-    const std::uint16_t flags = vm.r16(u16(kFollowFlags + x));
-    bool on_point;
-    if (!(flags & 0x1000)) {
-        on_point = vm.r16(u16(kTrailPrev + y)) == vm.r16(u16(kFollowAt + x)) &&
-                   vm.r16(u16(kTrailPrev + 1 + y)) == vm.r16(u16(kFollowAt + 1 + x));
-    } else {
-        const auto near = [&](std::uint16_t a, std::uint16_t b) {
-            return static_cast<std::uint8_t>(vm.mem[u16(a + y)] - vm.mem[u16(b + x)] + 1) < 3;
-        };
-        on_point = near(kTrailPrev, kFollowAt) && near(u16(kTrailPrev + 1), u16(kFollowAt + 1));
-    }
-    vm.w16(u16(kFollowFlags + x), on_point ? u16(flags | 0x0030) : u16(flags & 0xFFEF));
+    with_controls(vm, e, [](ControlBlocks& c, FigureRef& f) { c.stop_motion(f); });
 }
 
 std::uint16_t ActorEngine::take_control(Vm& vm, std::uint16_t e) {
-    // $8F9828
-    if (const std::uint16_t own = vm.r16(e + kPath6A); !negative(own)) return own;
-    const std::uint16_t x = vm.r16(kControlFree);
-    if (negative(x)) return 0xFFFF;
-    vm.w16(kControlFree, vm.r16(u16(kControlLink + x)));
-    vm.w16(u16(kControlUsed + x), e);
-    vm.w16(e + kPath6A, x);
-    vm.w16(u16(kFollowFlags + x), 0);
-    reset_follow(vm, e, x);
+    std::uint16_t x = 0xFFFF;
+    with_controls(vm, e, [&x](ControlBlocks& c, FigureRef& f) { x = c.take_path(f); });
     return x;
 }
 
 void ActorEngine::reset_follow(Vm& vm, std::uint16_t e, std::uint16_t x) {
-    // $8F98E8: Folge-Block x auf die Lage der Figur; zwei überlappende Wortzugriffe wie im Original ($3BCA = Wort ab
-    // dem Byte vor der Ebene, dann $3BC9 = +$62).
-    vm.w16(u16(kFollowWrite + x), x);
-    vm.w16(u16(kFollowRead + x), u16(x + 3));
-    vm.w16(u16(kFollowCount + x), 0);
-    vm.w16(u16(kTrailLevel + x), vm.r16(e + kLevel - 1u));
-    vm.w16(u16(kControlLink + x), vm.r16(e + kCellXY));
-    vm.w16(u16(kFollowLast + x), 0xFFFF);
-    vm.w16(u16(kFollowFlags + x), vm.r16(u16(kFollowFlags + x)) & 0x1000);
-    follow_check(vm, x);
+    with_controls(vm, e, [x](ControlBlocks& c, FigureRef& f) { c.reset_follow(f, x); });
+}
+
+void ActorEngine::walk_to(Vm& vm, std::uint16_t e, std::uint16_t x, std::uint16_t y) {
+    with_controls(vm, e, [&vm, x, y](ControlBlocks& c, FigureRef& f) { c.walk_to(f, vm.slot(), x, y); });
+}
+
+std::uint16_t ActorEngine::wait_bits(Vm& vm, std::uint16_t e) {
+    std::uint16_t bits = 0;
+    with_controls(vm, e, [&](ControlBlocks& c, FigureRef& f) { bits = c.wait_bits(f, vm.slot()); });
+    return bits;
 }
 
 bool ActorEngine::lag_carry(Vm& vm, int frames) {
@@ -668,6 +638,7 @@ void install_actor_ops(Vm& vm, ActorEngine& engine) {
         });
     }
     install_moves(vm, a);
+    install_walk_ops(vm, engine);
 }
 
 }  // namespace evermore

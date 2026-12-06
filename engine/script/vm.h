@@ -75,6 +75,9 @@ public:
     // Kartenobjekte (Abschnitt 3) gehören zur Kartenszene; WAIT_DEST fragt sie hierüber ab ($0FB0, $1080/$10D0).
     std::function<int()> object_count = [] { return 0; };
     std::function<bool(int)> object_at_target = [](int) { return true; };
+    // Figuren gehören zur Szene: WAIT_DEST auf eine Figur ($8CD636) fragt hier, auf welche Ereignisbits der laufende
+    // Slot warten soll (0 = er gibt nur ab). Leer: Befehl ohne Nachbau.
+    std::function<std::uint16_t(Vm&, std::uint16_t)> wait_figure;
 
     // Für Handler: Operanden des laufenden Befehls.
     std::uint8_t fetch8();

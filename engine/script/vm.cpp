@@ -295,7 +295,12 @@ bool Vm::sleep(std::uint16_t n) {
 bool Vm::wait(std::uint16_t what) {
     // WAIT_DEST ($8CD62D); gibt immer ab
     if (what >= 0x2000) {
-        fail("WAIT_DEST auf eine Figur ohne Nachbau");
+        if (!wait_figure) {
+            fail("WAIT_DEST auf eine Figur ohne Nachbau");
+            return false;
+        }
+        if (const std::uint16_t bits = wait_figure(*this, what))
+            set_state(static_cast<std::uint16_t>(SlotState::WaitEvents), bits);
         return false;
     }
     if (what & 0x0100) {  // auf ein Kartenobjekt, nur wenn es das gibt ($8CD6B7)

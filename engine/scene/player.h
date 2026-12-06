@@ -95,6 +95,11 @@ public:
     const std::string& last_unsupported() const { return last_unsupported_; }
     // Fehler im Abbild (Kette ohne Ende, Abbild zu kurz); danach machen tick() und pass() nichts mehr.
     const std::string& error() const { return error_; }  // Ort des letzten Zweigs ohne Nachbau
+    // Zweig ohne Nachbau zählen (unsupported(), last_unsupported()); auch für Steuerer.
+    void note(std::string where) {
+        ++unsupported_;
+        last_unsupported_ = std::move(where);
+    }
 
     // $8FAF5F ohne Tasten, Auslöser und Kamera (Titel, Vorspann): Bildtakt $0F38 und je Figur der Kette Zellwort,
     // Höhe, Zähler, Steuerung und Animationstakt. tick() ist pass() mit Tasten davor, Auslösern und Kamera danach.
@@ -162,10 +167,6 @@ private:
     int unsupported_ = 0;
     std::string last_unsupported_;
     std::string error_;
-    void note(std::string where) {
-        ++unsupported_;
-        last_unsupported_ = std::move(where);
-    }
     ActorSteering* steering_ = nullptr;
     std::vector<std::uint16_t> pending_moved_;  // Steuerblöcke des laufenden Takts für ActorSteering::moved
 };

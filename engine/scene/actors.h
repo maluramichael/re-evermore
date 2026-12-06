@@ -15,6 +15,7 @@
 
 #include "codec/codecs.h"
 #include "scene/player.h"
+#include "scene/steering.h"
 #include "script/host.h"
 #include "script/memory.h"
 #include "script/vm.h"
@@ -74,12 +75,17 @@ constexpr std::uint16_t kControlFree = 0x3BC7, kControlLink = 0x3BC9, kControlUs
 constexpr std::uint16_t kMotionWaitSlot = 0x3C18, kMotionWaitBits = 0x3C1A;
 constexpr std::uint16_t kFollowRead = 0x3BFF, kFollowWrite = 0x3C01, kFollowLast = 0x3BFC, kFollowCount = 0x3C10;
 constexpr std::uint16_t kFollowFlags = 0x3C12, kFollowAt = 0x3BF9, kTrailPrev = 0x3BC6, kTrailLevel = 0x3BCA;
+constexpr std::uint16_t kTargetX = 0x3C1C, kTargetY = 0x3C1E, kMotionStep = 0x3C16;  // Ziel der Skriptlenkung
+constexpr std::uint16_t kControlBlocksEnd = 6 * kControlStep;                        // $8F989E: sechs Blöcke
 constexpr std::uint16_t kSlotWake = 0x09;  // Slot: Bits, auf die das Skript wartet ($8CD3D9)
 }  // namespace actors
 
 class ActorEngine {
 public:
     explicit ActorEngine(Bytes rom);
+    // Der Figurendurchlauf zeigt auf den eigenen Steuerer (steering_): nicht kopierbar.
+    ActorEngine(const ActorEngine&) = delete;
+    ActorEngine& operator=(const ActorEngine&) = delete;
 
     // Karte der Szene für Kollisionswörter ($90981A); die Szene setzt es, sobald ihre Karte steht.
     std::function<CollisionGrid()> grid;
@@ -109,7 +115,7 @@ public:
     void teleport_party(script::Vm& vm, std::uint16_t x, std::uint16_t y);
     // $8FC266: Ebene aus der alten und dem Kollisionswort am Ziel ($8FA8C5), dann set_position.
     void place(script::Vm& vm, std::uint16_t e, std::uint16_t x, std::uint16_t y);
-    // $8FC279: Ebene, Lage und Zellfelder (+$62, +$3A, +$3C).
+    // $8FC279: Ebene, Lage und Zellfelder (+$62, +$3A, +$3C), dann die Steuerblöcke der Figur ($8FA784).
     void set_position(script::Vm& vm, std::uint16_t e, std::uint16_t level, std::uint16_t x, std::uint16_t y);
     // $8FC3A4 für eine neue Figur: in die Zeichenkette und Animation aus Typ + $32.
     void show(script::Vm& vm, std::uint16_t e);
@@ -137,10 +143,14 @@ public:
     // Farbblende $97 für die OBJ-Farben: Ergebnis nach $7E65F1 und in die CGRAM-Aufträge.
     void color_fade(script::Vm& vm, const script::ScriptHost::ColorFade& f);
 
-    // Steuerblöcke ($3BC9 + X): $8F98AF, $8FA893, $8F98E8/$8FA6D4.
+    // Steuerblöcke ($3BC9 + X, scene/steering): $8F98AF, $8FA893, $8F98E8/$8FA6D4 für eine Figur im Abbild.
     void release_control(script::Vm& vm, std::uint16_t e);
     void stop_motion(script::Vm& vm, std::uint16_t e);
     void reset_follow(script::Vm& vm, std::uint16_t e, std::uint16_t x);
+    // $8FAA84: e geht geradewegs nach (x, y), das laufende Skript kann darauf warten.
+    void walk_to(script::Vm& vm, std::uint16_t e, std::uint16_t x, std::uint16_t y);
+    // WAIT_DEST auf die Figur e ($8CD636): Bits, auf die der laufende Slot wartet, 0 = keine.
+    std::uint16_t wait_bits(script::Vm& vm, std::uint16_t e);
 
     // Figurendurchlauf ohne Spielerfigur (Titel, Vorspann): Verzugszähler und Zufallszug ($8FDBFD, $8FDC7A), dann
     // $8FAF5F aus FieldActors (dieselbe Schleife wie in der Spielerszene) auf dem Speicher der VM. frames: Bilder seit
@@ -162,16 +172,20 @@ private:
     std::uint16_t level_at(std::uint16_t x, std::uint16_t y) const;
     // Wort eines Typsatzes in Bank $8E (rec + offset): unter $2000 aus dem WRAM, sonst aus der ROM.
     std::uint16_t record_word(const script::Vm& vm, std::uint16_t rec, unsigned offset) const;
-    void free_motion_block(script::Vm& vm, std::uint16_t x);
-    void follow_check(script::Vm& vm, std::uint16_t x);
+    // Steuerblöcke für die Figur e im Abbild der VM; Zweige ohne Nachbau halten die VM an.
+    template <class F>
+    void with_controls(script::Vm& vm, std::uint16_t e, F&& f);
 
     SpriteRom rom_;
+    ScriptSteering steering_;
     FieldActors pass_;
     std::vector<ObjColorUpload> uploads_;
 };
 
-// Skriptbefehle der Figuren an der Engine: $20, $2A, $2B, $3F, $42, $43, $74-$77, $78, $9B, $A9, $BA, $C0. engine muss
-// länger leben als die Handler.
+// Skriptbefehle der Figuren an der Engine: $20, $2A, $2B, $3F, $42, $43, $6C-$6F, $73-$77, $78, $9B, $9D, $A9, $BA,
+// $C0 und WAIT_DEST auf eine Figur. engine muss länger leben als die Handler.
 void install_actor_ops(script::Vm& vm, ActorEngine& engine);
+// Davon die Laufbefehle $6C-$6F, $73, $9D ($8CDE11-$8CDEAD) und WAIT_DEST auf eine Figur (actors_walk.cpp).
+void install_walk_ops(script::Vm& vm, ActorEngine& engine);
 
 }  // namespace evermore

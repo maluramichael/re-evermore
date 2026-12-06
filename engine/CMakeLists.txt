@@ -29,6 +29,7 @@ add_library(evermore_engine STATIC
   script/main_loop.cpp script/main_loop.h
   script/host.h script/ops.cpp script/ops.h script/text_box.cpp script/text_box.h
   scene/actors.cpp scene/actors_reset.cpp scene/actors.h scene/party.cpp scene/party.h
+  scene/steering.cpp scene/steering.h scene/actors_walk.cpp
   scene/load_menu_snes.cpp scene/load_menu_snes.h
   scene/load_confirm.cpp scene/load_confirm.h
   scene/load_confirm_snes.cpp scene/load_confirm_snes.h
