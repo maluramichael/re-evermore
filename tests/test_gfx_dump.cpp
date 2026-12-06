@@ -2,10 +2,10 @@
 // wird mit render() gezeichnet und Pixel für Pixel mit Mesens Ausgabepuffer (screen.bin) verglichen. Bei einer
 // Abweichung liegen render.png und mesen.png im Abzugsordner.
 //
-// Abzüge neu erzeugen (Mesen läuft unsichtbar, eine Instanz je Rechner; Ordner f<bild> vorher anlegen):
-//   cd secret-of-evermore-re
-//   MESEN=<re-evermore>/.local/tools/mesen/Mesen.exe SOE_OUT=<re-evermore>/.local/ppu-dumps/attract/
-//   SOE_FRAMES=150,300,...,4500 SOE_INPUT=none  uv run python -m soe.mesen tools/mesen/ppu/renderer_dump.lua 590
+// Abzüge neu erzeugen (Mesen läuft unsichtbar über soe.mesen.run, eine Instanz je Rechner):
+//   cd secret-of-evermore-re; MESEN=<re-evermore>/.local/tools/mesen/Mesen.exe
+//   uv run python tools/mesen/ppu/renderer_dump_run.py <re-evermore>/.local/ppu-dumps/attract 150,300,...,4500 none
+//   (vierter Parameter: Register-Varianten wie in ppu-dumps/poke.txt; Lua-Skript renderer_dump.lua daneben)
 // Reihen (Stand 06.12.2026, 119 Abzüge):
 //   attract  Einschalten ohne Eingabe, alle 150 Bilder bis 4500 (Logos, Demo auf den Karten 97, 24, 10, 25, 26 mit
 //            OBJ, HUD auf BG3, Nebenbild-Addition beim Boss, Abspann-Texte, Blenden, Austastung)
@@ -14,8 +14,8 @@
 //            Mode 0, 2, 3, 4 (Offset pro Kachel, Direktfarbe), Fenster mit allen Logiken, Clip/Verhindern, feste
 //            Farbe, alle OBSEL-Größen, Tilemap-Größen, Helligkeit, Mode 7 (Drehung, Spiegeln, Rand, EXTBG),
 //            Overscan, OBJ-Prioritätsdrehung, Mode 1 ohne BG3-Priorität und mit 8x8-Kacheln
-// Mesen braucht in settings.json "Snes":{"DisableFrameSkipping":true}, sonst zeichnet es im Testlauf nicht jedes
-// Bild und screen.bin gehört zu einem älteren Bild als VRAM und Register.
+// Der Aufruf setzt --snes.disableFrameSkipping=true als Vorsicht; gemessen auf 21 bewegten Bildern (600 bis 620)
+// ist screen.bin auch ohne den Schalter das Bild zu VRAM und Registern desselben Endes (alle pixelgleich).
 #include <windows.h>
 
 #include <algorithm>
