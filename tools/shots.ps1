@@ -88,10 +88,13 @@ $jpeg = [System.Drawing.Imaging.ImageCodecInfo]::GetImageEncoders() | Where-Obje
 $quality = [System.Drawing.Imaging.EncoderParameters]::new(1)
 $quality.Param[0] = [System.Drawing.Imaging.EncoderParameter]::new([System.Drawing.Imaging.Encoder]::Quality, [long]88)
 $stamp = Get-Date -Format "yyyyMMdd-HHmmss"
+# Bilder nie löschen (06.12.2026): Rohbilder und GIF-Einzelbilder wandern in den Screenshot-Ordner.
+$keep = Join-Path $repo ".local/screenshots/galerie/$stamp"
+New-Item -ItemType Directory -Force $keep | Out-Null
 
 # Ein Bild der Engine als BMP; $null, wenn keins kam.
 function Invoke-Shot([string[]]$argList, [string]$bmp) {
-	Remove-Item $bmp -ErrorAction SilentlyContinue
+	if (Test-Path $bmp) { Move-Item $bmp (Join-Path $keep ("alt-" + (Split-Path -Leaf $bmp))) -Force }
 	$argv = @("-rom", "`"$rom`"") + $Fixed + @($argList | ForEach-Object { if ($_ -match '\s') { "`"$_`"" } else { $_ } }) + @($ShotAt, "`"$bmp`"")
 	$p = Start-Process (Join-Path $bin $Exe) -ArgumentList $argv -WorkingDirectory $bin -WindowStyle Minimized -PassThru
 	if (-not $p.WaitForExit($Limit * 1000)) { $p.Kill(); Write-Host "$(Split-Path -Leaf $bmp): Zeitgrenze" }
@@ -120,7 +123,7 @@ foreach ($s in $shots) {
 	$out = Join-Path $images "$($s.Name).$($s.Ext)"
 	if ($s.Gif) {
 		$dir = Join-Path $tmp $s.Name
-		Remove-Item $dir -Recurse -Force -ErrorAction SilentlyContinue
+		if (Test-Path $dir) { Move-Item $dir (Join-Path $keep "$($s.Name)-frames-alt") -Force }
 		New-Item -ItemType Directory -Force $dir | Out-Null
 		$from, $to, $step = $s.Gif
 		$n = 0
@@ -128,17 +131,17 @@ foreach ($s in $shots) {
 			$bmp = Invoke-Shot ($s.Args + @("-shot-at", "$f")) (Join-Path $tmp "$($s.Name)-frame.bmp")
 			if (-not $bmp) { break }
 			Save-Scaled $bmp (Join-Path $dir ("{0:D5}.png" -f $n++)) $GifWidth ([System.Drawing.Imaging.ImageFormat]::Png)
-			Remove-Item $bmp
+			Move-Item $bmp (Join-Path $keep ("$($s.Name)-{0:D6}.bmp" -f $f)) -Force
 		}
 		$ms = [int](1000 * $step / 60)
 		uv run --no-project --with "pillow==11.*" python -c "import glob,sys;from PIL import Image;fs=sorted(glob.glob(sys.argv[1]+'/*.png'));ims=[Image.open(f).convert('RGB') for f in fs];ims[0].save(sys.argv[2],save_all=True,append_images=ims[1:],duration=int(sys.argv[3]),loop=0,optimize=True)" $dir $out $ms
 		if ($LASTEXITCODE -ne 0 -or $n -eq 0) { $failed += $s.Name; continue }
-		Remove-Item $dir -Recurse -Force
+		Move-Item $dir (Join-Path $keep "$($s.Name)-frames") -Force
 	} else {
 		$bmp = Invoke-Shot $s.Args (Join-Path $tmp "$($s.Name).bmp")
 		if (-not $bmp) { $failed += $s.Name; continue }
 		Save-Scaled $bmp $out $Width $null
-		Remove-Item $bmp
+		Move-Item $bmp (Join-Path $keep "$($s.Name).bmp") -Force
 	}
 	if ($Copy) {
 		New-Item -ItemType Directory -Force $Copy | Out-Null
