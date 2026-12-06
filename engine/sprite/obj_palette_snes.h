@@ -30,7 +30,7 @@ public:
 
     void write(PpuState& s) const;
     int rom_misses() const { return rom_.misses(); }
-    int dropped_uploads() const { return dropped_; }  // Warteschlange voll; sollte 0 bleiben
+    int dropped_uploads() const { return dropped_; }  // Warteschlange voll oder first außerhalb; sollte 0 bleiben
 
 private:
     struct Upload {

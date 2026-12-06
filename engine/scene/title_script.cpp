@@ -138,9 +138,47 @@ void TitleSound::tick() {
     send(kVolume, volume);
 }
 
-void install_title_ops(Vm& vm, Field& field, TitleSound& sound) {
-    install_fades(vm);
-    install_objects(vm, field);
+void TitleHost::set_object(int index, std::uint16_t target, bool immediate) {
+    field_.set_object(index, target, immediate);
+}
+
+int TitleHost::object_count() const {
+    return static_cast<int>(field_.objects.size());
+}
+
+bool TitleHost::object_at_target(int index) const {
+    const auto& o = field_.objects[static_cast<std::size_t>(index)];
+    return o.state == o.target;
+}
+
+void TitleHost::unsupported(const char* what) const {
+    vm_.fail(std::string(what) + " in der Titelszene ohne Nachbau");
+}
+void TitleHost::wait_frame(std::function<void()>) {
+    unsupported("Bildwarten");
+}
+void TitleHost::clear_window(int, int, std::function<void()>) {
+    unsupported("Textfenster leeren");
+}
+void TitleHost::text_box() {
+    unsupported("Textfenster");
+}
+void TitleHost::show_text(int) {
+    unsupported("Text");
+}
+void TitleHost::clear_text() {
+    unsupported("Text schließen");
+}
+void TitleHost::change_map(int, std::uint16_t, std::uint16_t, std::function<void()>) {
+    unsupported("Kartenwechsel");
+}
+void TitleHost::color_fade(const ColorFade& f) {
+    if (!on_color_fade) return unsupported("Farbblende");
+    on_color_fade(f);
+}
+
+void install_title_ops(Vm& vm, TitleHost& host, TitleSound& sound) {
+    script::install_common_ops(vm, host);
     install_sound(vm, sound);
     vm.set_op(0x83, [](Vm& v) {  // UPD_LAYERS ($8CE648)
         // Das Original schreibt hier TM/TS/CGADSUB/CGWSEL aus $0F82-$0F85; die Register setzt die SNES-Ausgabe der

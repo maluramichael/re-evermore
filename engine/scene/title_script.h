@@ -38,7 +38,33 @@ struct TitleSound {
     void tick();
 };
 
-// field: Kartenobjekte für $5C und WAIT_DEST; field und sound müssen länger leben als die VM-Handler.
-void install_title_ops(script::Vm& vm, Field& field, TitleSound& sound);
+class TitleHost final : public script::ScriptHost {
+public:
+    TitleHost(Field& field, script::Vm& vm) : field_(field), vm_(vm) {}
+    void set_object(int index, std::uint16_t target, bool immediate) override;
+    int object_count() const override;
+    bool object_at_target(int index) const override;
+    // Was das Titelskript nicht braucht, hält die VM an (Vm::error), statt still weiterzulaufen. Was es braucht,
+    // bleibt bei den Vorgaben: Ebenen ($82/$83) und Bild abschalten (Übergabe an die Namenseingabe, $93:E77A) baut
+    // die Titelszene selbst (boot.cpp), dort laufen sie sofort weiter.
+    void wait_frame(std::function<void()> then) override;
+    void clear_window(int width, int height, std::function<void()> then) override;
+    void text_box() override;
+    void show_text(int id) override;
+    void clear_text() override;
+    void change_map(int map, std::uint16_t x, std::uint16_t y, std::function<void()> then) override;
+    // Farbblende $97 (gemeinsamer Befehl) geht an die Figuren der Szene (TitleActors::color_fade).
+    void color_fade(const ColorFade& f) override;
+    std::function<void(const ColorFade&)> on_color_fade;
+
+private:
+    void unsupported(const char* what) const;
+    Field& field_;
+    script::Vm& vm_;
+};
+
+// host und sound müssen länger leben als die VM-Handler. Die Tonbefehle ($30, $31, $33, $59, $86) ersetzen die
+// gemeinsamen, damit die Szene die Treiberbefehle selbst festhält.
+void install_title_ops(script::Vm& vm, TitleHost& host, TitleSound& sound);
 
 }  // namespace evermore

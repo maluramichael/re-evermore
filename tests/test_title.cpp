@@ -252,7 +252,121 @@ EVERMORE_TEST(title_ppu_writer_latches) {
     check(r.fixed_color == ((3 << 10) | (9 << 5) | 3), "Fixfarbe kanalweise");
 }
 
+// Ohne ROM kommen die Glieder eines Blitzes nicht voran: die Szene hält die VM an, statt ohne Ende anzuhängen.
+EVERMORE_TEST(title_bolt_segments_bounded) {
+    const std::vector<std::uint8_t> none;
+    script::Vm vm{Bytes(none)};
+    const SpriteRom rom(none);
+    TitleBolts bolts;
+    TitleBolt b;
+    b.target_x = 200;
+    b.life = 2;
+    bolts.spawn(b);
+    std::vector<SpriteDraw> out;
+    bolts.tick(rom, vm, 0, 0, out);
+    check(!vm.error.empty() && out.size() == 64, "Blitz nach 64 Gliedern abgebrochen, VM mit Fehler: " + vm.error);
+}
+
 namespace {
+
+// Start-Flag $495 im Skript-Mitschnitt: fl= sind die Bytes ab $22E9 (secret-of-evermore-re
+// tools/mesen/title_script_trace.lua), je Byte zwei Hexziffern.
+constexpr std::uint16_t kTraceFlagsFrom = 0x22E9;
+constexpr int kStartFlag = 0x495;
+
+// Takt ($0B19), in dem das Original nach Bild start_frame das Start-Flag gesetzt hat; -1, wenn nie.
+int find_press_tick(const std::string& script_path, int start_frame) {
+    const int byte = script::kVarsA + (kStartFlag >> 3) - kTraceFlagsFrom;
+    const auto pos = static_cast<std::size_t>(3 + 2 * byte);
+    const unsigned mask = 1u << (kStartFlag & 7);
+    std::ifstream in(script_path);
+    for (std::string line; std::getline(in, line);) {
+        std::istringstream ls(line);
+        int frame = 0;
+        std::string tick, kv;
+        ls >> frame >> tick;
+        if (frame < start_frame) continue;
+        while (ls >> kv)
+            if (kv.rfind("fl=", 0) == 0 && kv.size() >= pos + 2 && (std::stoul(kv.substr(pos, 2), nullptr, 16) & mask))
+                return static_cast<int>(std::stoul(tick, nullptr, 16));
+    }
+    return -1;
+}
+
+std::array<std::uint8_t, 512> cgram_bytes(const PpuState& s) {
+    std::array<std::uint8_t, 512> out{};
+    for (std::size_t i = 0; i < 256; ++i) {
+        out[2 * i] = static_cast<std::uint8_t>(s.cgram[i]);
+        out[2 * i + 1] = static_cast<std::uint8_t>(s.cgram[i] >> 8);
+    }
+    return out;
+}
+
+bool vram_defined(int frame) {
+    return frame <= 386 || frame >= 507;  // 387-506: Ladebilder in der Zwangsaustastung
+}
+
+// Die Vergleiche eines Laufs.
+struct TitleTallies {
+    Tally regs{"Register"}, vram{"VRAM"}, cgram{"CGRAM"}, oam{"OAM"}, vfull{"VRAM ganz"};
+    int half = 0;  // Bilder mit NMI mitten im Takt
+
+    // Bild f: s ist der Stand nach dem Takt, sprites der Stand der Sprites (bei NMI mitten im Takt der vorige),
+    // colors das CGRAM, wie der NMI es hinterließ.
+    void add(const Oracle& o, const std::string& dir, bool has_full, int f, bool partial, const PpuState& s,
+             const PpuState& sprites, const PpuState& colors) {
+        const auto idx = static_cast<std::size_t>(f - o.first);
+        regs.add(f, diff_regs(s.regs, o.regs.at(f)));
+        if (partial) ++half;
+        const auto hash = o.vram_hash.find(f);
+        if (f >= kVramFrom && vram_defined(f) && !partial && hash != o.vram_hash.end())
+            vram.add(f, fnv1a(s.vram) == hash->second ? "" : "Prüfsumme verschieden");
+        if (f >= kCgramFrom && o.cgram.size() >= (idx + 1) * 512u)
+            cgram.add(f, diff_bytes(cgram_bytes(colors).data(), o.cgram.data() + idx * 512, 512));
+        if (f >= kOamFrom && o.oam.size() >= (idx + 1) * 544u)
+            oam.add(f, diff_bytes(sprites.oam.data(), o.oam.data() + idx * 544, 544));
+        if (has_full && vram_defined(f)) {
+            char name[32];
+            std::snprintf(name, sizeof name, "/f%05d_vram.bin", f);
+            const auto want = read_file(dir + name);
+            if (want.size() == s.vram.size()) {
+                // Mitten im Takt: nur die Sprite-Zeichen ab $C000 (Stand t - 1), die Kartenebenen sind halb übertragen.
+                const std::size_t from = partial ? 0xC000 : 0;
+                vfull.add(f, diff_bytes(sprites.vram.data() + from, want.data() + from, want.size() - from));
+            }
+        }
+    }
+
+    void report(const std::string& label) const {
+        if (half) std::printf("     %d Bilder mit NMI mitten im Takt: VRAM-Prüfsumme dort nicht verglichen\n", half);
+        for (const Tally* t : {&regs, &vram, &cgram, &oam, &vfull}) {
+            if (t->compared == 0) {  // keine Abzüge dieser Art: nicht als bestanden zählen
+                std::printf("     %s, %s: nicht verglichen (keine Abzüge)\n", label.c_str(), t->what);
+                continue;
+            }
+            std::string msg = label + ", " + t->what + ": " + std::to_string(t->compared - t->bad) + " von " +
+                              std::to_string(t->compared) + " Bildern gleich (Bilder " + std::to_string(t->first) +
+                              " bis " + std::to_string(t->last) + ")";
+            if (t->bad) msg += ", verschieden:" + t->bad_frames();
+            check(t->bad == 0, msg);
+        }
+        check(regs.compared > 0 && vram.compared > 0, label + ": Abzüge enthalten Register und VRAM");
+    }
+};
+
+// CGRAM bei NMI mitten im Takt: Stand von t - 1 plus die ersten pending Aufträge des Takts t.
+PpuState with_uploads(const PpuState& prev, const std::vector<ObjColorUpload>& ups, int pending, int& dropped) {
+    PpuState mid = prev;
+    for (std::size_t k = 0; k < ups.size() && k < static_cast<std::size_t>(pending); ++k)
+        for (std::size_t c = 0; c < ups[k].colors.size(); ++c) {
+            const auto at = static_cast<std::size_t>(ups[k].first) + c;
+            if (at < mid.cgram.size())
+                mid.cgram[at] = ups[k].colors[c];
+            else
+                ++dropped;
+        }
+    return mid;
+}
 
 // Ein Lauf des Titels gegen einen Abzug von title_dump.lua (dir) mit nmi.txt und passes.txt aus
 // tools/mesen/title_sprite_probe.lua und dem Skript-Mitschnitt desselben Laufs (script_dir, für den Zufall). Takt für
@@ -278,21 +392,8 @@ void compare_title_run(const std::vector<std::uint8_t>& rom, const BootData& dat
     }
     const auto rng = load_rng(script_dir + "/script.txt");
     const auto frames = load_pass_frames(dir + "/passes.txt");
-    int press_tick = -1;
-    if (start_frame > 0) {
-        std::ifstream in(script_dir + "/script.txt");
-        for (std::string line; std::getline(in, line) && press_tick < 0;) {
-            std::istringstream ls(line);
-            int frame = 0;
-            std::string tick, kv;
-            ls >> frame >> tick;
-            while (ls >> kv)
-                if (frame >= start_frame && kv.rfind("fl=", 0) == 0 && kv.size() >= 7 &&
-                    (std::stoul(kv.substr(5, 2), nullptr, 16) & 0x20))
-                    press_tick = static_cast<int>(std::stoul(tick, nullptr, 16));
-        }
-        check(press_tick > 0, label + ": Start-Flag $495 im Mitschnitt gefunden");
-    }
+    const int press_tick = start_frame > 0 ? find_press_tick(script_dir + "/script.txt", start_frame) : -1;
+    if (start_frame > 0) check(press_tick > 0, label + ": Start-Flag $495 im Mitschnitt gefunden");
     const int last = std::min(o.last, last_frame);
     std::map<int, bool> full;
     for (int f : checkpoints(dir)) full[f] = true;
@@ -307,73 +408,44 @@ void compare_title_run(const std::vector<std::uint8_t>& rom, const BootData& dat
         return true;
     });
     const auto tick_of = [&scene] { return static_cast<int>(scene.script().r32(script::kTick)); };
+    // Höchstens ein Schritt je Bild des Abzugs (die Szene verliert keine Takte) und keiner nach einem VM-Fehler: eine
+    // Szene, die nicht weiterkommt, beendet den Lauf, statt endlos zu laufen.
+    int steps = 0;
+    const auto running = [&] { return scene.script().error.empty() && steps <= last; };
     // poll_start am Ende des Schritts, der Takt press_tick - 1 ausführt, setzt das Flag für Takt press_tick.
-    const auto step = [&] { scene.step(tick_of() + 2 == press_tick ? BootScene::kPadStart : 0); };
-    Tally regs{"Register"}, vram{"VRAM"}, cgram{"CGRAM"}, oam{"OAM"}, vfull{"VRAM ganz"};
-    int half = 0, frame_offset = 0;
+    const auto step = [&] {
+        scene.step(tick_of() + 2 == press_tick ? BootScene::kPadStart : 0);
+        ++steps;
+    };
+    TitleTallies tallies;
+    int frame_offset = 0, dropped = 0;
     PpuState prev, mid;
-    for (int f = o.first; f <= last; ++f) {
+    for (int f = o.first; f <= last && running(); ++f) {
         const auto ni = nmi.find(f);
         bool partial = false;
         if (ni != nmi.end() && !scene.title_done()) {
             const int t = ni->second.tick;
-            while (tick_of() < t - 1 && !scene.title_done()) step();
+            while (tick_of() < t - 1 && !scene.title_done() && running()) step();
             prev = scene.state();
-            while (tick_of() < t && !scene.title_done()) step();
+            while (tick_of() < t && !scene.title_done() && running()) step();
             partial = !ni->second.done;
             frame_offset = f - scene.frame();
-            if (partial) {  // CGRAM: Stand von t - 1 plus die mitgenommenen Aufträge des Takts t
-                mid = prev;
-                const auto& ups = scene.color_uploads();
-                for (std::size_t k = 0; k < ups.size() && k < static_cast<std::size_t>(ni->second.cgram_pending); ++k)
-                    for (std::size_t c = 0; c < ups[k].colors.size(); ++c)
-                        mid.cgram[static_cast<std::size_t>(ups[k].first) + c] = ups[k].colors[c];
-            }
+            if (partial) mid = with_uploads(prev, scene.color_uploads(), ni->second.cgram_pending, dropped);
         } else {
-            while (scene.frame() < f - frame_offset && !scene.title_faded()) step();
+            while (scene.frame() < f - frame_offset && !scene.title_faded() && running()) step();
             // Im abgeschalteten Bild beginnt schon die nächste Szene zu schreiben (mit Start in Bild 2200: TS und VRAM
             // der Namenseingabe in Bild 2219); den Stand übergibt die Szene, geprüft in test_script.cpp.
             if (scene.title_faded()) break;
         }
+        if (!running()) break;
         const PpuState& s = scene.state();
-        const PpuState& sprites = partial ? prev : s;
-        const PpuState& colors = partial ? mid : s;
-        const int idx = f - o.first;
-        regs.add(f, diff_regs(s.regs, o.regs[f]));
-        const bool vram_defined = f <= 386 || f >= 507;  // 387-506: Ladebilder in der Zwangsaustastung
-        if (partial) ++half;
-        if (f >= kVramFrom && vram_defined && !partial && o.vram_hash.count(f))
-            vram.add(f, fnv1a(s.vram) == o.vram_hash[f] ? "" : "Prüfsumme verschieden");
-        if (f >= kCgramFrom && o.cgram.size() >= (idx + 1) * 512u) {
-            std::uint8_t mine[512];
-            for (int i = 0; i < 256; ++i) {
-                mine[2 * i] = static_cast<std::uint8_t>(colors.cgram[i]);
-                mine[2 * i + 1] = static_cast<std::uint8_t>(colors.cgram[i] >> 8);
-            }
-            cgram.add(f, diff_bytes(mine, o.cgram.data() + idx * 512, 512));
-        }
-        if (f >= kOamFrom && o.oam.size() >= (idx + 1) * 544u)
-            oam.add(f, diff_bytes(sprites.oam.data(), o.oam.data() + idx * 544, 544));
-        if (full.count(f) && vram_defined) {
-            char name[32];
-            std::snprintf(name, sizeof name, "/f%05d_vram.bin", f);
-            const auto want = read_file(dir + name);
-            if (want.size() == s.vram.size()) {
-                // Mitten im Takt: nur die Sprite-Zeichen ab $C000 (Stand t - 1), die Kartenebenen sind halb übertragen.
-                const std::size_t from = partial ? 0xC000 : 0;
-                vfull.add(f, diff_bytes(sprites.vram.data() + from, want.data() + from, want.size() - from));
-            }
-        }
+        tallies.add(o, dir, full.count(f) > 0, f, partial, s, partial ? prev : s, partial ? mid : s);
     }
-    if (half) std::printf("     %d Bilder mit NMI mitten im Takt: VRAM-Prüfsumme dort nicht verglichen\n", half);
-    for (const Tally* t : {&regs, &vram, &cgram, &oam, &vfull}) {
-        std::string msg = label + ", " + t->what + ": " + std::to_string(t->compared - t->bad) + " von " +
-                          std::to_string(t->compared) + " Bildern gleich";
-        if (t->compared > 0) msg += " (Bilder " + std::to_string(t->first) + " bis " + std::to_string(t->last) + ")";
-        if (t->bad) msg += ", verschieden:" + t->bad_frames();
-        check(t->bad == 0, msg);
-    }
-    check(regs.compared > 0 && vram.compared > 0, label + ": Abzüge enthalten Register und VRAM");
+    check(scene.script().error.empty(),
+          label + ": Skript-VM ohne Fehler" + (scene.script().error.empty() ? "" : ": " + scene.script().error));
+    check(steps <= last, label + ": Szene kommt mit einem Schritt je Bild aus");
+    check(dropped == 0, label + ": CGRAM-Aufträge innerhalb der 256 Farben");
+    tallies.report(label);
 }
 
 }  // namespace
@@ -385,29 +457,30 @@ EVERMORE_TEST_DATA(title_boot_matches_mesen) {
     check(data.logo_chr.size() == 0x1800 && data.presents_chr.size() == 0x1400, "Logo-Daten aus der ROM");
     compare_title_run(rom, data, rom_dir + "/../title/oracle", rom_dir + "/../title/script", BootScene::kLastFrame, 0,
                       "ohne Eingabe");
-    // Zusätzlich die Prüfpunkte des Slice-Orakels, soweit die Szene reicht (ab Prüfpunkt 16 drückt es Start).
+}
+
+// Die Prüfpunkte des Slice-Orakels, soweit die Szene ohne Eingabe reicht (ab Prüfpunkt 16 drückt es Start).
+EVERMORE_TEST_DATA(title_slice_checkpoints) {
+    const std::vector<std::uint8_t> rom = evermore::test::load_europe_rom(rom_dir);
+    if (rom.empty()) return evermore::test::skip("keine Europa-ROM");
+    const BootData data = extract_boot(rom);
     Tally sl{"Slice-Prüfpunkt"};
     for (const SliceCheckpoint& cp : slice_checkpoints(rom_dir + "/../oracle")) {
         if (cp.frame < 1 || cp.frame > BootScene::kSliceChecked) continue;
         BootScene sc(data, rom);
-        while (sc.frame() < cp.frame) sc.step();
+        while (sc.frame() < cp.frame && sc.script().error.empty() && !sc.title_faded()) sc.step();
         const PpuState& s = sc.state();
-        std::string d;
+        std::string d = sc.frame() == cp.frame ? "" : "Szene bleibt in Bild " + std::to_string(sc.frame()) + " stehen";
         const auto cg = read_file(cp.dir + "/cgram.bin"), ob = read_file(cp.dir + "/oam.bin");
-        std::uint8_t mine[512];
-        for (int i = 0; i < 256; ++i) {
-            mine[2 * i] = static_cast<std::uint8_t>(s.cgram[i]);
-            mine[2 * i + 1] = static_cast<std::uint8_t>(s.cgram[i] >> 8);
-        }
-        if (cg.size() == 512) d = diff_bytes(mine, cg.data(), 512);
+        if (d.empty() && cg.size() == 512) d = diff_bytes(cgram_bytes(s).data(), cg.data(), 512);
         if (d.empty() && ob.size() == 544) d = diff_bytes(s.oam.data(), ob.data(), 544);
-        if (d.empty() && (cp.frame <= 386 || cp.frame >= 507)) {
+        if (d.empty() && vram_defined(cp.frame)) {
             const auto vr = read_file(cp.dir + "/vram.bin");
             if (vr.size() == s.vram.size()) d = diff_bytes(s.vram.data(), vr.data(), vr.size());
         }
         sl.add(cp.frame, d.empty() ? d : cp.name + ": " + d);
     }
-    if (sl.compared == 0) std::printf("     keine Slice-Prüfpunkte\n");
+    if (sl.compared == 0) return evermore::test::skip("keine Slice-Prüfpunkte unter " + rom_dir + "/../oracle");
     check(sl.bad == 0, "Slice-Prüfpunkte: " + std::to_string(sl.compared - sl.bad) + " von " +
                            std::to_string(sl.compared) + " gleich");
 }
@@ -451,14 +524,18 @@ void compare_title_sound(const std::vector<std::uint8_t>& rom, const std::string
             kept.push_back(want[i]);
         }
     }
+    if (kept.empty()) return evermore::test::skip(label + ": keine Tonbefehle in " + ports);
     const BootData data = extract_boot(rom);
     BootScene scene(data, rom);
     std::vector<SoundCommand> have;
-    // Die Szene zählt ihre Schritte, ab dem Blitz weniger als die Bilder des Originals: Obergrenze nur gegen Hänger.
-    while (!scene.title_faded() && scene.frame() < end + 1000) {
+    // Die Szene macht höchstens einen Schritt je Bild des Originals (sie verliert keine Takte): Obergrenze gegen
+    // Hänger.
+    for (int steps = 0; !scene.title_faded() && steps < end && scene.script().error.empty(); ++steps) {
         scene.step(press > 0 && scene.frame() == press ? BootScene::kPadStart : 0);
         have.insert(have.end(), scene.sound().out.begin(), scene.sound().out.end());
     }
+    check(scene.script().error.empty(),
+          label + ": Skript-VM ohne Fehler" + (scene.script().error.empty() ? "" : ": " + scene.script().error));
     std::string text;
     for (const SoundCommand& c : have) text += std::format(" {:02X}:{:X}", c.command, c.param);
     check(have == kept, label + ": " + std::to_string(have.size()) + " Tonbefehle wie im Mitschnitt (" +

@@ -309,6 +309,7 @@ void BootScene::title_load_map() {
     actors_.emplace(rom_, *field_);
     actors_->reset(vm_, std::span(ppu_.cgram).subspan(128));
     actors_->install(vm_);
+    title_host_->on_color_fade = [this](const script::ScriptHost::ColorFade& f) { actors_->color_fade(vm_, f); };
     std::copy(ppu_.cgram.begin() + 128, ppu_.cgram.end(), obj_pal_.cgram.begin());
     for (std::size_t i = 0; i < rng_seed_.size(); ++i)
         vm_.w16(static_cast<std::uint32_t>(script::kRng + 2 * i), rng_seed_[i]);

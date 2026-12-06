@@ -14,6 +14,7 @@
 #include "codec/codecs.h"
 #include "scene/field.h"
 #include "scene/title_script_fx.h"
+#include "script/host.h"
 #include "script/vm.h"
 #include "sprite/actor.h"
 #include "sprite/sprite_rom.h"
@@ -37,8 +38,10 @@ public:
     // Listen wie nach dem Kartenlader ($8FB15D: Freiliste, leere Ketten, Effekte frei); cgram: Farben 128-255 als
     // Palettenpuffer (im Abzug von Bild 1850 gleich dem CGRAM).
     void reset(script::Vm& vm, std::span<const std::uint16_t> obj_cgram);
-    // Skriptbefehle $BA, $2A, $43, $78, $9B, $B5, $97; der Handler hält die Referenz auf dieses Objekt.
+    // Skriptbefehle $BA, $2A, $43, $78, $9B, $B5; der Handler hält die Referenz auf dieses Objekt.
     void install(script::Vm& vm);
+    // Farbblende $97 (gemeinsamer Befehl, über TitleHost): Ergebnis nach $7E65F1 und in die CGRAM-Aufträge.
+    void color_fade(script::Vm& vm, const script::ScriptHost::ColorFade& f);
     // Figurendurchlauf $8FAF5F nach den Skripten: ein Zufallszug ($8FDCCF), je Figur der Kette $3DDF Sichtbarkeit,
     // Höhe und Animation, danach die Blitze ($90DE81). Leert vorher bolt_draws. frames: Bilder seit dem vorigen
     // Durchlauf (Zähler $0100); das Spiel zählt Durchläufe, die länger als ein Bild brauchten ($8FDBFD), und davon
@@ -70,7 +73,6 @@ private:
     void entity_palette(script::Vm& vm, std::uint16_t e, std::uint16_t ptr);
     void reclaim_palettes(script::Vm& vm);
     void load_palette(script::Vm& vm, int row, std::uint16_t ptr);
-    void color_fade(script::Vm& vm);
     void spawn_bolt(script::Vm& vm);
     std::uint16_t collision(const script::Vm& vm, std::uint16_t x, std::uint16_t y) const;
     std::uint16_t cell_of(std::uint16_t x, std::uint16_t y) const;

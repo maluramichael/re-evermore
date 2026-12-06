@@ -55,26 +55,6 @@ int window_clear_frames(int width, int height) {
     return (width * height * 16) >> 11;
 }
 
-// Eine Farbe der Farbblende $97: Mischung $90D36F (8x8-Multiplikation je Kanal), dann die Zuschläge mit den
-// Grenzen von $8CE92B. Blau prüft nur das Vorzeichen des 16-Bit-Werts: ein Überlauf über $7FFF ergibt 0.
-std::uint16_t fade_color(std::uint16_t c, const script::ScriptHost::ColorFade& f) {
-    const auto mix = [&](int shift) {
-        const int a = (c >> shift) & 0x1F, t = (f.target >> shift) & 0x1F;
-        if (f.factor == 0) return a;
-        if (f.factor >= 0x100) return t;
-        return ((a * ((256 - f.factor) & 0xFF) + t * (f.factor & 0xFF)) >> 8) & 0x1F;
-    };
-    const auto channel = [](int base, int add, int top, int max_value) {
-        const auto v = static_cast<std::int16_t>(static_cast<std::uint16_t>(base + add));
-        if (v < 0) return 0;
-        return v >= top ? max_value : static_cast<int>(v);
-    };
-    const int r = channel(mix(0), f.add_r, 0x20, 0x1F);
-    const int g = channel(mix(5) << 5, f.add_g << 5, 0x400, 0x3E0);
-    const int b = channel(mix(10) << 10, f.add_b << 10, 0x8000, 0x7C00);
-    return static_cast<std::uint16_t>(r | g | b);
-}
-
 int measured(std::span<const Measured> table, std::uint32_t at) {
     for (const auto& m : table)
         if (m.at == at) return m.frames;
@@ -335,7 +315,7 @@ void IntroScene::color_fade(const ColorFade& f) {
     // danach nur ihre eigenen Plätze neu.
     for (int i = 0; i < f.count; ++i) {
         const auto n = static_cast<std::size_t>((f.first + i) & 0xFF);
-        field_->colors[n] = fade_color(field_->palette[n], f);
+        field_->colors[n] = script::fade_color(field_->palette[n], f);
     }
     fade_at_ = f.at;
     fade_mixed_ = fade_mixed_ || (f.factor > 0 && f.factor < 0x100 && f.count > 0);

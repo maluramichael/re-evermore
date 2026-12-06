@@ -22,7 +22,7 @@ void ObjPaletteSnes::load(int row, std::uint16_t ptr, bool forced_blank) {
 }
 
 void ObjPaletteSnes::queue(int first, std::span<const std::uint16_t> colors) {
-    if (queue_.size() >= kQueueEntries || first < 128) {
+    if (queue_.size() >= kQueueEntries || first < 128 || first > 255) {
         ++dropped_;
         return;
     }

@@ -2,6 +2,8 @@
 
 #include <format>
 
+#include "script/ops.h"
+#include "sprite/actor_fields.h"
 #include "sprite/anim.h"
 
 namespace evermore {
@@ -12,7 +14,8 @@ namespace {
 
 // Figurenblöcke der Nebenfiguren und ihre Listen (Anker: das Wort +$5E des Ankers ist der Listenkopf).
 constexpr std::uint16_t kNpcFirst = 0x3DE5, kNpcSize = 0x8E, kNpcCount = 0x1D;  // $8FB18B
-constexpr std::uint16_t kAnchorActive = 0x3D81;                                 // +$5E = $3DDF, gezeichnete Kette
+constexpr int kListLimit = kNpcCount + 2;         // länger kann keine Liste der Blöcke sein: sonst ein Ring (Fehler)
+constexpr std::uint16_t kAnchorActive = 0x3D81;   // +$5E = $3DDF, gezeichnete Kette
 constexpr std::uint16_t kAnchorWaiting = 0x3D83;  // +$5E = $3DE1, angelegt, noch nicht aktiv
 constexpr std::uint16_t kAnchorFree = 0x3D85;     // +$5E = $3DE3, frei
 constexpr std::uint16_t kNext = 0x5E;
@@ -32,6 +35,8 @@ constexpr std::uint16_t kPalBuffer = 0x6187, kFadeBuffer = 0x65F1;  // $7E6187: 
 constexpr std::uint16_t kSpawnLevel = 0x23DB, kSpawnHomeX = 0x23DF, kSpawnHomeY = 0x23E1, kSpawnField40 = 0x23DD;
 constexpr std::uint16_t kSpawnField24 = 0x2533, kActionGate = 0x23D9, kLastNpc = 0x0341;
 constexpr std::uint16_t kPrioFlag = 0x23C1;
+// $8FB0F4/$8FB0F7: beim Anlegen einer Figur gelöscht (Bedeutung nicht verfolgt).
+constexpr std::uint16_t kSpawnClearA = 0x15D4, kSpawnClearB = 0x08EA;
 
 // ROM
 constexpr std::uint32_t kNpcRecords = 0x8EB55A;  // Zeiger je Figurennummer in Bank $8E
@@ -110,7 +115,7 @@ void TitleActors::move(Vm& vm, std::uint16_t e, std::uint16_t from, std::uint16_
     std::uint16_t p = from;
     for (int guard = 0; vm.r16(p + kNext) != e; ++guard) {
         p = vm.r16(p + kNext);
-        if (p == 0 || guard > kNpcCount + 2) return vm.fail(std::format("Figur ${:04X} nicht in der Liste", e));
+        if (p == 0 || guard > kListLimit) return vm.fail(std::format("Figur ${:04X} nicht in der Liste", e));
     }
     vm.w16(p + kNext, vm.r16(e + kNext));
     vm.w16(e + kNext, vm.r16(to + kNext));
@@ -152,8 +157,8 @@ void TitleActors::init_npc(Vm& vm, std::uint16_t e, std::uint16_t rec, std::uint
     for (const int f : {0x06, 0x08, 0x0A, 0x3E, 0x12, 0x14, 0x82, 0x42, 0x44, 0x48, 0x4A, 0x4E, 0x50, 0x54, 0x56,
                         0x5A, 0x5C, 0x68, 0x64, 0x76, 0x78, 0x7A, 0x7C, 0x7E, 0x1E, 0x20, 0x80, 0x36, 0x38, 0x8C})
         vm.w16(u16(e + f), 0);
-    vm.w16(0x15D4, 0);
-    vm.w16(0x08EA, 0);
+    vm.w16(kSpawnClearA, 0);
+    vm.w16(kSpawnClearB, 0);
     vm.w16(e + kDir, 0x0400);
     vm.w16(e + 0x24, vm.r16(kSpawnField24));
     vm.w16(kSpawnField24, 0);
@@ -251,9 +256,13 @@ void TitleActors::entity_palette(Vm& vm, std::uint16_t e, std::uint16_t ptr) {
 void TitleActors::reclaim_palettes(Vm& vm) {
     // $90CE43: Zeilen, die keine Figur der beiden Ketten nennt (+$75) und $1434 nicht schützt, werden frei.
     std::uint16_t keep = vm.r16(kPalKeep);
-    for (const std::uint16_t anchor : {kAnchorActive, kAnchorWaiting})
-        for (std::uint16_t e = vm.r16(anchor + kNext); e != 0; e = vm.r16(e + kNext))
+    for (const std::uint16_t anchor : {kAnchorActive, kAnchorWaiting}) {
+        int n = 0;
+        for (std::uint16_t e = vm.r16(anchor + kNext); e != 0; e = vm.r16(e + kNext)) {
+            if (++n > kListLimit) return vm.fail("Figurenliste ohne Ende ($90CE43)");
             keep |= rom_.word(kRowMask + vm.mem[e + kPalRow + 1u]);
+        }
+    }
     for (const int row : kFxRowsFree)
         if (!(keep & (1u << row))) vm.w16(u16(kPalCache + 2 * row), 0);
 }
@@ -293,7 +302,8 @@ void TitleActors::set_action(Vm& vm, std::uint16_t e, std::uint16_t action) {
         x = u16(x + rom_.word(kFacingStep + vm.r16(e + kFacing)));
     const std::uint16_t ptr = rom_.word(kActions + x);
     const std::uint8_t bank = rom_.byte(kActions + x + 2u);
-    if (ptr == vm.r16(e + 0x03) && bank == vm.mem[e + 0x02u]) return;
+    // Läuft die Aktion schon (Anfang = Schleifenmarke und Bank gleich), bleibt sie stehen.
+    if (ptr == vm.r16(u16(e + actor_field::kAnimLoop)) && bank == vm.mem[e + actor_field::kAnimBank]) return;
     ActorBlock b;
     std::copy_n(vm.mem.begin() + e, ActorBlock::kSize, b.bytes.begin());
     b.start_script(ptr | static_cast<std::uint32_t>(bank) << 16);
@@ -329,11 +339,14 @@ void TitleActors::free_npc(Vm& vm, std::uint16_t e) {
     std::uint16_t p = kAnchorWaiting;
     for (int guard = 0; vm.r16(p + kNext) != e; ++guard) {
         p = vm.r16(p + kNext);
-        if (p == 0 || guard > kNpcCount + 2) return vm.fail(std::format("Figur ${:04X} nicht wartend", e));
+        if (p == 0 || guard > kListLimit) return vm.fail(std::format("Figur ${:04X} nicht wartend", e));
     }
     vm.w16(p + kNext, vm.r16(e + kNext));
     std::uint16_t tail = kAnchorFree;
-    while (vm.r16(tail + kNext) != 0) tail = vm.r16(tail + kNext);
+    for (int guard = 0; vm.r16(tail + kNext) != 0; ++guard) {
+        if (guard > kListLimit) return vm.fail("Freiliste $3DE3 ohne Ende");
+        tail = vm.r16(tail + kNext);
+    }
     vm.w16(tail + kNext, e);
     vm.w16(e + kNext, 0);
 }
@@ -359,40 +372,14 @@ void TitleActors::spawn_bolt(Vm& vm) {
     bolts_.spawn(b);
 }
 
-void TitleActors::color_fade(Vm& vm) {
-    // $8CE8B2: p1-p3 Zuschlag je Farbkanal, p4 Anteil (0 Quelle, ab $100 Ziel), p5 Zielfarbe, p6 erste Farbe, p7
-    // Zahl. Rechnet p7 + 1 Farben aus dem Palettenpuffer nach $7E65F1 und schickt p7 davon ins CGRAM.
-    std::uint16_t p[7];
-    for (std::uint16_t& v : p) v = vm.expr();
-    const std::uint16_t add_r = p[0], add_g = u16(p[1] << 5);
-    const std::uint16_t add_b = u16((u16((p[2] << 8) | (p[2] >> 8))) << 2);
-    const std::uint16_t f = p[3], target = p[4];
-    const auto mul = [](std::uint16_t v) { return (v & 0xFF) * (v >> 8); };  // $4202/$4203
-    const auto channel = [&](std::uint16_t s8, std::uint16_t t8) {           // Kanal in Bits 8-12
-        const std::uint16_t a = u16(((s8 & 0x1F00) | f) ^ 0x00FF), b = u16((t8 & 0x1F00) | f);
-        return u16(mul(u16(a + 1)) + mul(b));
-    };
-    ObjColorUpload u{p[5], {}};
-    for (unsigned i = 0; i <= p[6]; ++i) {
-        const std::uint16_t s = vm.r16(u16(kPalBuffer + 2 * (p[5] + i)));
-        std::uint16_t c = s;  // $90D36F
-        if (f >= 0x0100 && !(f & 0x8000))
-            c = target;
-        else if (f != 0)
-            c = u16(((channel(u16(s << 8), u16(target << 8)) >> 8) & 0x1F) |
-                    ((channel(u16(s << 3), u16(target << 3)) >> 3) & 0x3E0) |
-                    ((channel(u16(s >> 2), u16(target >> 2)) << 2) & 0x7C00));
-        // $8CE92B: Kanal + Zuschlag; negativ 0, zu groß das Maximum.
-        const auto clamp = [](std::uint16_t v, std::uint16_t limit, std::uint16_t max) -> std::uint16_t {
-            if (v & 0x8000) return 0;
-            return v >= limit ? max : v;
-        };
-        const std::uint16_t red = clamp(u16((c & 0x1F) + add_r), 0x20, 0x1F);
-        const std::uint16_t green = clamp(u16((c & 0x3E0) + add_g), 0x400, 0x3E0);
-        const std::uint16_t blue = u16((c & 0x7C00) + add_b) & 0x8000 ? 0 : u16((c & 0x7C00) + add_b);
-        c = u16(red | green | blue);
-        vm.w16(u16(kFadeBuffer + 2 * (p[5] + i)), c);
-        if (i < p[6]) u.colors.push_back(c);
+void TitleActors::color_fade(Vm& vm, const script::ScriptHost::ColorFade& f) {
+    // $8CE8B2: rechnet count + 1 Farben aus dem Palettenpuffer nach $7E65F1 und schickt count davon ins CGRAM.
+    const auto first = u16(f.first), count = u16(f.count);
+    ObjColorUpload u{first, {}};
+    for (unsigned i = 0; i <= count; ++i) {
+        const std::uint16_t c = script::fade_color(vm.r16(u16(kPalBuffer + 2 * (first + i))), f);
+        vm.w16(u16(kFadeBuffer + 2 * (first + i)), c);
+        if (i < count) u.colors.push_back(c);
     }
     if (!u.colors.empty()) uploads.push_back(std::move(u));
 }
@@ -483,10 +470,6 @@ void TitleActors::install(Vm& vm) {
         self->spawn_bolt(v);
         return true;
     });
-    vm.set_op(0x97, [self](Vm& v) {  // Farbblende ($8CE8B2)
-        self->color_fade(v);
-        return true;
-    });
 }
 
 bool TitleActors::lag_carry(Vm& vm, int frames) {
@@ -565,7 +548,9 @@ void TitleActors::tick(Vm& vm, int frames) {
     // $8FDC7A: ein Zufallszug je Durchlauf; die Zelle neben dem Hund, die er auswählt, bleibt in der Titelszene
     // ohne Wirkung. Die seltenen Züge des Zeitgebers $0E9A davor ($8FDBE3, außerhalb der Blitze) fehlen.
     vm.rand(carry);
+    int n = 0;
     for (std::uint16_t e = vm.r16(kAnchorActive + kNext); e != 0 && vm.error.empty();) {  // $8FAF88
+        if (++n > kListLimit) return vm.fail("Kette $3DDF ohne Ende ($8FAF88)");
         const std::uint16_t next = vm.r16(e + kNext);
         update_entity(vm, e);
         e = next;

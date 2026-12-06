@@ -9,6 +9,7 @@ constexpr std::uint32_t kDirectionTable = 0x808B25;  // Anteil kleiner/großer B
 constexpr std::uint32_t kBoltSegments = 0xC9060A;    // je 7 Byte: Metasprite (24 Bit), dx, dy
 constexpr std::uint16_t kSegmentStop = 12;           // kürzer als 12 Pixel zum Ziel: fertig ($91CAAC)
 constexpr std::uint8_t kBoltPriority = 0x30;         // $90DFF8: Attribut | $30
+constexpr int kMaxSegments = 64;                     // Glieder je Blitz; jedes Glied kommt 14 bis 15 Pixel weit
 
 // $80AEDA: der kleinere Betrag mal 64 durch den größeren (nur die unteren Bytes, wie die Divisionseinheit sie
 // bekommt), das Ergebnis indiziert die Tabelle; durch 0 liefert die Einheit $FFFF.
@@ -75,11 +76,18 @@ void TitleBolts::tick(const SpriteRom& rom, script::Vm& vm, std::uint16_t cam_x,
         auto x = static_cast<std::uint16_t>(b.x - cam_x), y = static_cast<std::uint16_t>(b.y - cam_y);
         const auto tx = static_cast<std::uint16_t>(b.target_x - cam_x);
         const auto ty = static_cast<std::uint16_t>(b.target_y - cam_y);
-        for (;;) {  // $91CA83: Glied berechnen ($91CA90), zeichnen ($809032), bis das Ziel nah ist
+        // $91CA83: Glied berechnen ($91CA90), zeichnen ($809032), bis das Ziel nah ist. Das Original hat keine Grenze;
+        // hier hält die VM an, wenn ein Blitz nicht ankommt (falsche Daten), statt ohne Ende Glieder anzuhängen.
+        for (int n = 0;; ++n) {
             std::uint16_t adx = 0, ady = 0;
             const std::uint16_t dir =
                 title_direction(rom, static_cast<std::int16_t>(tx - x), static_cast<std::int16_t>(ty - y), adx, ady);
             if (std::max(adx, ady) < kSegmentStop) break;
+            if (n == kMaxSegments) {
+                b.active = false;
+                vm.fail("Blitz ohne Ende ($91CA83)");
+                break;
+            }
             // $91CAB3: Zufall mit gesetztem Übertrag; (r & $7F) >> 1 - $20 - Leihe, + Richtung + Übertrag, auf
             // Achtel gerundet.
             const std::uint16_t r = vm.rand(true);

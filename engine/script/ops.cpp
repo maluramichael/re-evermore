@@ -117,6 +117,45 @@ void install_color_fade(Vm& vm, ScriptHost& host) {
     });
 }
 
+}  // namespace
+
+std::uint16_t fade_color(std::uint16_t c, const ScriptHost::ColorFade& fade) {
+    // Zuschläge wie $8CE8E0: Rot so, Grün << 5, Blau mit XBA und zwei ASL (bei negativem Blau nicht dasselbe wie <<
+    // 10).
+    const std::uint16_t add_r = u16(fade.add_r), add_g = u16(fade.add_g << 5);
+    const std::uint16_t raw_b = u16(fade.add_b);
+    const std::uint16_t add_b = u16(u16((raw_b << 8) | (raw_b >> 8)) << 2);
+    const std::uint16_t f = u16(fade.factor), target = fade.target;
+    // $90D36F: je Kanal in den Bits 8 bis 12 zwei 8x8-Produkte ($4202/$4203), Quelle mal (256 - Anteil) über das
+    // Komplement + 1, Ziel mal Anteil. Anteil 0: Quelle; ab $100 (positiv): Ziel.
+    if (f == 0) {
+        // unverändert
+    } else if (f >= 0x0100 && !(f & 0x8000)) {
+        c = target;
+    } else {
+        const auto mul = [](std::uint16_t v) { return (v & 0xFF) * (v >> 8); };
+        const auto channel = [&](std::uint16_t s8, std::uint16_t t8) {
+            const std::uint16_t a = u16(((s8 & 0x1F00) | f) ^ 0x00FF), b = u16((t8 & 0x1F00) | f);
+            return u16(mul(u16(a + 1)) + mul(b));
+        };
+        c = u16(((channel(u16(c << 8), u16(target << 8)) >> 8) & 0x1F) |
+                ((channel(u16(c << 3), u16(target << 3)) >> 3) & 0x3E0) |
+                ((channel(u16(c >> 2), u16(target >> 2)) << 2) & 0x7C00));
+    }
+    // $8CE92B: Kanal + Zuschlag; negativ 0, zu groß das Maximum. Blau prüft nur das Vorzeichen.
+    const auto clamp = [](std::uint16_t v, std::uint16_t limit, std::uint16_t max) -> std::uint16_t {
+        if (v & 0x8000) return 0;
+        return v >= limit ? max : v;
+    };
+    const std::uint16_t red = clamp(u16((c & 0x1F) + add_r), 0x20, 0x1F);
+    const std::uint16_t green = clamp(u16((c & 0x3E0) + add_g), 0x400, 0x3E0);
+    const std::uint16_t blue_sum = u16((c & 0x7C00) + add_b);
+    const std::uint16_t blue = blue_sum & 0x8000 ? 0 : blue_sum;
+    return u16(red | green | blue);
+}
+
+namespace {
+
 void install_audio(Vm& vm, ScriptHost& host) {
     ScriptHost* h = &host;
     vm.set_op(0x33, [h](Vm& v) {  // MUSIC ($8CDABF)
