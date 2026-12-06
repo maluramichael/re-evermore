@@ -51,10 +51,16 @@ void open_text_box(Vm& vm, ScriptHost& host, const TextBoxArgs& a) {
 }
 
 void reset_text_windows(Vm& vm) {
-    // $8CAF40-$8CAF4C: +$2A der ersten fünf Fenster (die Strukturen liegen nicht in gleichem Abstand)
-    constexpr std::array<std::uint16_t, 5> kStates = {0x0377, 0x03A3, 0x03CF, 0x0407, 0x0433};
+    // $8CAED7: Meldungszähler 0; die acht Fensterstrukturen (nicht in gleichem Abstand) bekommen ihren Textpuffer
+    // (+$18, $A000 + $500 * n) und ihre Kacheln im VRAM (+$1A, Wort $0C00 + $280 * n), Zustand +$2A = 0.
+    constexpr std::array<std::uint16_t, 8> kWindows = {0x034D, 0x0379, 0x03A5, 0x03DD, 0x0409, 0x0435, 0x046D, 0x0499};
     for (const std::uint16_t a : {kMessageTimer, std::uint16_t{0x0B2F}, std::uint16_t{0x0B31}}) vm.w16(a, 0);
-    for (const std::uint16_t a : kStates) vm.w16(a, 0);
+    for (std::size_t n = 0; n < kWindows.size(); ++n) {
+        const auto k = static_cast<std::uint16_t>(n);
+        vm.w16(kWindows[n] + kTextBuffer, u16(0xA000 + 0x500 * k));
+        vm.w16(kWindows[n] + kTextVram, u16(0x0C00 + 0x280 * k));
+    }
+    for (const std::uint16_t w : kWindows) vm.w16(w + kTextState, 0);
 }
 
 void close_text_box(Vm& vm, ScriptHost& host) {

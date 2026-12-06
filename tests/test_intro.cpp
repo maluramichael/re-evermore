@@ -333,3 +333,34 @@ EVERMORE_TEST_DATA(intro_matches_mesen_trace) {
     evermore::test::progress("intro_passes", tally.equal, static_cast<long long>(trace.size()));
     compare_sounds(rom_dir, scene);
 }
+
+// Wie im Ablauf: der Vorspann beginnt ohne den WRAM-Abzug (IntroScene::start_memory), nur mit dem Bild der
+// Namenseingabe. Bis zum ersten Kartenwechsel (Prüfpunkte 21-26, Texttafeln und Untertitel auf BG3) darf das nichts
+// ändern; danach erbt der Lader Bank $7F, die Streaming-Puffer und Zeile 7 des Palettenpuffers aus dem WRAM (offen,
+// zählt über progress).
+EVERMORE_TEST_DATA(intro_bg_without_wram) {
+    const auto oracle = evermore::test::dump_dir(rom_dir, "EVERMORE_ORACLE", "oracle");
+    std::vector<std::uint8_t> wram;
+    PpuState before;
+    if (!read_start(oracle, wram, before)) return skip("kein WRAM/VRAM von Prüfpunkt 20 unter " + oracle.string());
+    const std::vector<std::uint8_t> rom = evermore::test::load_europe_rom(rom_dir);
+    if (rom.empty()) return check(false, "Europa-ROM geladen");
+    const std::map<int, Room> rooms = read_intro_rooms(rom);
+    IntroScene scene(rom, lookup(rooms), IntroScene::start_memory(false), before);
+    int equal = 0;
+    for (const char* name : kCheckpoints) {
+        const auto dir = oracle / name;
+        const int f = oracle_frame(dir);
+        PpuState want;
+        bool still = false;
+        std::string err;
+        if (f < 0 || !load_oracle_checkpoint(dir.wstring(), want, still, err)) continue;
+        while (scene.frame() < f && scene.script().error.empty()) scene.step();
+        if (!scene.script().error.empty()) break;
+        const std::string diff = compare_bg(scene.ppu(), want);
+        equal += diff.empty();
+        if (scene.map() == IntroScene::kFirstMap)
+            check(diff.empty(), std::format("{} ohne WRAM-Abzug: BG-Seite{}", name, diff.empty() ? " gleich" : diff));
+    }
+    evermore::test::progress("intro_checkpoints_bg_without_wram", equal, std::size(kCheckpoints));
+}

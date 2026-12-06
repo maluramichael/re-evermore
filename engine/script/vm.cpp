@@ -38,6 +38,11 @@ std::uint8_t Vm::rom8(std::uint32_t snes) const {
     return off < rom_.size() ? rom_[off] : 0;  // außerhalb: 0, im Takt wird nicht geworfen
 }
 
+std::uint16_t Vm::rom16(std::uint32_t snes) const {
+    const std::size_t off = hirom_to_file(snes);
+    return off + 1 < rom_.size() ? peek_u16(rom_, off) : 0;
+}
+
 std::uint32_t Vm::unpack(std::uint32_t packed) {
     const std::uint32_t bank = (0x93 + (packed >> 15)) & 0xFF;
     return bank << 16 | (packed & 0x7FFF) | 0x8000;
@@ -125,7 +130,7 @@ std::uint16_t Vm::spawn(std::uint32_t packed) {
 void Vm::start_map(int map) {
     // $8CD27E, ohne die Kartenvariablen ($23D3 usw.), die der Kartenlader setzt
     const std::uint32_t e = kMapScripts + 5u * static_cast<std::uint32_t>(map);
-    const std::uint32_t packed = rom8(e) | rom8(e + 1) << 8 | static_cast<std::uint32_t>(rom8(e + 2)) << 16;
+    const std::uint32_t packed = rom16(e) | static_cast<std::uint32_t>(rom8(e + 2)) << 16;
     // Wie im Original zählt der Start den Halter der Figur ($3E) nicht hoch, END zählt ihn trotzdem herunter.
     const std::uint16_t x = alloc(packed);
     if (!x) return;
@@ -441,8 +446,8 @@ void Vm::install_call_ops() {
     });
     set_op(0xA4, [](Vm& vm) {  // CALL_16 ($8CD77E): Nummer in der globalen Skripttabelle
         const std::uint16_t id = vm.fetch16();
-        const std::uint32_t t = kScripts + u16(id + (vm.rom8(kScripts) | vm.rom8(kScripts + 1) << 8));
-        vm.call(vm.rom8(t) | vm.rom8(t + 1) << 8 | static_cast<std::uint32_t>(vm.rom8(t + 2)) << 16);
+        const std::uint32_t t = kScripts + u16(id + vm.rom16(kScripts));
+        vm.call(vm.rom16(t) | static_cast<std::uint32_t>(vm.rom8(t + 2)) << 16);
         return false;
     });
     set_op(0xA5, [](Vm& vm) {  // CALL_8_NEG ($8CD745)

@@ -12,8 +12,10 @@
 #include "check.h"
 #include "rom/rom_check.h"
 #include "scene/boot.h"
+#include "script/figures.h"
 #include "script/main_loop.h"
 #include "script/memory.h"
+#include "script/motion.h"
 #include "script/ops.h"
 #include "script/text_box.h"
 #include "script/vm.h"
@@ -427,4 +429,106 @@ EVERMORE_TEST(script_text_stops) {
     TextWindow u = fresh();
     TextWriter plain(u, f, raw);
     check(plain.next() == TextStop::End && u.glyphs.size() == 4, "ohne timed kein Halt");
+}
+
+namespace {
+// Mini-Karte 4x4 Zellen, alle auf einem Stempel mit Kollisionswort $0010 (Ebene $10), und ein Figurentyp bei $8E:1000:
+// +$05 Zustand $0020 (sofort sichtbar), +$0F = 1, +$32 = Animationseintrag $0100 ($C4:0100: Zeiger $1234, Bank $C9).
+struct FigureWorld {
+    MiniRom rom;
+    FigureWorld() {
+        rom.put(0x8E1000 + 0x05, {0x20, 0x00});
+        rom.put(0x8E1000 + 0x0F, {0x01, 0x00});
+        rom.put(0x8E1000 + 0x32, {0x00, 0x01});
+        rom.put(0xC40100, {0x34, 0x12, 0xC9, 0x00});
+        rom.put(0xC442D2 + 4, {0x00, 0x02});          // SET_SPRITE-Aktion 4 -> Eintrag $0200
+        rom.put(0xC40200, {0x78, 0x56, 0xCA, 0x00});  // Zeiger $5678, Bank $CA
+    }
+    static void map(Vm& vm) {
+        vm.w16(kMapCells, 4);
+        vm.w16(kMapCells + 2u, 4);
+        for (unsigned c = 0; c < 16; ++c) vm.w16(kMapGrid + 2 * c, 0x20);
+        vm.w16(kMapGrid + 0x20 + 4, 0x0010);
+    }
+};
+}  // namespace
+
+EVERMORE_TEST(script_figure_create) {
+    FigureWorld w;
+    Vm vm(w.rom.bytes);
+    FigureWorld::map(vm);
+    Figures fs;
+    fs.reset(vm);
+    const std::uint16_t f = fs.create(vm, 0x1000, 24, 40);
+    check(vm.error.empty(), "kein Fehler: " + vm.error);
+    check(f == kFigureBase && vm.r16(kFreeFigures) == kFigureBase + kFigureSize, "erster freier Block");
+    check(vm.r16(kDrawChain) == f && vm.r16(f + kFigNext) == kDogEntity && vm.r16(kUsedFigures) == 0,
+          "vorn in der Zeichenkette, die benutzte Liste bleibt leer");
+    check(vm.r16(f + kFigRecord) == 0x1000 && vm.r16(f + kFigX) == 24 && vm.r16(f + kFigY) == 40, "Typ und Lage");
+    check(vm.r16(f + kFigLevel) == 0x10 && vm.r16(f + fw(ActorWord::CellAttr)) == 0x0010, "Ebene aus der Zelle");
+    check(vm.r16(f + fw(ActorWord::CellPos)) == 0x0201 && vm.r16(f + fw(ActorWord::Cell)) == 18, "Zelle (1, 2)");
+    check(vm.r16(f + kFigFlags) == 0x0120, "Zustand: $0200 | Typ $0020, dann Bits 8/9 getauscht");
+    check(vm.r16(f + 0x00u) == 0x1234 && vm.mem[f + 2] == 0xC9 && vm.mem[f + 5] == 1, "Animationsskript gestartet");
+    check(vm.r16(f + fw(ActorWord::Attributes)) == 8 && vm.r16(f + fw(ActorWord::Palette)) == 0x0808,
+          "ohne eigene Palette");
+    check(vm.r16(kLastNpc) == f && fs.take_palette_loads().empty(), "$0341, keine Palette verlangt");
+}
+
+EVERMORE_TEST(script_set_sprite) {
+    FigureWorld w;
+    Vm vm(w.rom.bytes);
+    FigureWorld::map(vm);
+    Figures fs;
+    fs.reset(vm);
+    const std::uint16_t f = fs.create(vm, 0x1000, 24, 40);
+    set_sprite(vm, f, 4, 2);
+    check(vm.error.empty(), "kein Fehler: " + vm.error);
+    check((vm.r16(f + kFigFlags2) & 0x0300) == 0x0200 && (vm.r16(f + kFigFlags) & 0x0040), "Art 2: +$12 Bit 9");
+    check(vm.r16(f + 0x00u) == 0x5678 && vm.mem[f + 2] == 0xCA, "Animationseintrag der Aktion");
+    vm.w16(f + 0x00u, 0x1111);
+    set_sprite(vm, f, 4, 0);
+    check(vm.r16(f + 0x00u) == 0x1111, "läuft das Skript schon, startet es nicht neu");
+    set_sprite(vm, f, 4, 3);
+    check(!vm.error.empty(), "unbekannte Art hält die VM an");
+}
+
+EVERMORE_TEST(script_figure_ops) {
+    FigureWorld w;
+    // TP_ENT_BYTE $3DE5 nach (3, 5) Kacheln; SET_NPC_SCRIPT NPC 1 und NPC 2 (erstes Wort 0); $2258 = 1; END
+    w.rom.put(0x938000, {0x42, 0x84, 0xE5, 0x3D, 0x03, 0x05,  //
+                         0x3F, 0xB1, 0x40, 0x00, 0x2B, 0x17,  //
+                         0x3F, 0xB2, 0x00, 0x00, 0x99, 0x99,  //
+                         0x18, 0x00, 0x00, 0xB1, 0x00});
+    Vm vm(w.rom.bytes);
+    FigureWorld::map(vm);
+    Figures fs;
+    fs.reset(vm);
+    fs.create(vm, 0x1000, 0, 0);
+    install_figure_ops(vm, fs);
+    vm.w16(0x23DB, 0xFFFF);
+    vm.spawn(0);
+    vm.tick();
+    check(vm.error.empty(), "kein Fehler: " + vm.error);
+    check(vm.r16(kFigureBase + kFigX) == 24 && vm.r16(kFigureBase + kFigY) == 40, "TP_ENT_BYTE: Kacheln mal 8");
+    check(vm.r16(0x0EA4) == 0x0040 && vm.r16(0x0EAE) == 0x172B, "SET_NPC_SCRIPT NPC 1");
+    check(vm.r16(0x0EA6) == 0 && vm.r16(0x0EB0) == 0xFFFF, "SET_NPC_SCRIPT NPC 2: erstes Wort 0 -> $FFFF");
+    check(vm.r16(kVarsA) == 1, "danach geht es hinter beiden Wörtern weiter");
+}
+
+EVERMORE_TEST(script_unhide_text) {
+    MiniRom r;
+    r.put(0x938000, {0x80, 0x00});
+    for (const std::uint16_t timer : {std::uint16_t{0x8000}, std::uint16_t{0x8003}}) {
+        Vm vm(r.bytes);
+        MockHost host;
+        host.vm = &vm;
+        install_common_ops(vm, host);
+        vm.w16(kMessageTimer, timer);
+        vm.spawn(0);
+        vm.tick();
+        if (timer == 0x8000)
+            check(vm.error.empty() && vm.r16(kMessageTimer) == 0, "UNHIDE_TEXT löscht Bit 15");
+        else
+            check(!vm.error.empty(), "mit laufender Meldung ohne Nachbau: " + vm.error);
+    }
 }

@@ -306,7 +306,7 @@ void IntroScene::music(std::uint8_t id) {
     send_apu(0x2A, 0x00A0);
     send_apu(0x2C, 0x0000);
     const std::uint32_t t = kSongTable + id;
-    const int song = vm_.rom8(t) | vm_.rom8(t + 1) << 8;
+    const int song = vm_.rom16(t);
     if (!(song & 0x8000)) vm_.w16(kSong, u16(song + 1));
     vm_.mem[kApuCounter] = 3;  // ponytail: Lied 0 (ohne $06) kommt im Vorspann nicht vor
     const int frames = measured(kMusicFrames, op_address());
@@ -330,7 +330,7 @@ void IntroScene::sound(std::uint8_t id) {
     send_apu(0x30, vm_.r16(kSoundHandle));
     vm_.w16(kSoundHandle, 0);
     const std::uint32_t t = kSoundTable + id;
-    const std::uint16_t v = u16(vm_.rom8(t) | vm_.rom8(t + 1) << 8);
+    const std::uint16_t v = vm_.rom16(t);
     if (v & 0x8000) return;
     vm_.mem[kLastSound] = static_cast<std::uint8_t>(v);
     send_apu(0x04, v);

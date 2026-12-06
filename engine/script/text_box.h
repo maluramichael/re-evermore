@@ -25,6 +25,7 @@ enum TextField : std::uint16_t {
     kTextFlags = 0x12,
     kTextRow = 0x14,
     kTextCol = 0x16,
+    kTextBuffer = 0x18,  // Textpuffer in Bank $7E
     kTextVram = 0x1A,
     kTextWidth = 0x1C,
     kTextHeight = 0x1E,
@@ -42,7 +43,8 @@ struct TextBoxArgs {
 // zentriert. Wartet ein Bild, wenn seit dem letzten Warten ein NMI kam ($72); danach host.text_box().
 void open_text_box(Vm& vm, ScriptHost& host, const TextBoxArgs& a);
 // Fenstersystem neu ($8CAED7, beim neuen Spiel und beim Laden einer Karte): Meldungszähler $0B2B/$0B2F/$0B31 = 0,
-// Zustand +$2A der Fenster = 0.
+// Textpuffer und VRAM-Kacheln der acht Fenster, Zustand +$2A = 0. Den VRAM-Teil (Kacheln $3FE/$3FF, Textfarben,
+// BG3-Spiegel) macht die SNES-Ausgabe der Szene.
 void reset_text_windows(Vm& vm);
 // CLEAR_TEXT $55 ($8CDD71, $8CB1AC): ein Bild warten, dann das Fenster schließen (host.clear_text()).
 void close_text_box(Vm& vm, ScriptHost& host);

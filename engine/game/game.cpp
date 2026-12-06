@@ -96,15 +96,18 @@ void Game::sync_song() {
     if (setup_.on_frame) setup_.on_frame(flow_.scene().frame());
 }
 
-void Game::sync_sounds(bool jumped) {
-    const Scene& s = flow_.scene();
+void SoundForward::sync(const Scene& s, bool jumped, const std::function<void(const SoundCommand&)>& send) {
     const auto sounds = s.sounds();
-    if (&s != sound_scene_) {
-        sound_scene_ = &s;
-        sounds_sent_ = jumped ? sounds.size() : 0;
+    if (jumped || &s != scene_) {
+        scene_ = &s;
+        sent_ = jumped ? sounds.size() : 0;
     }
-    for (; sounds_sent_ < sounds.size(); ++sounds_sent_)
-        if (setup_.send_sound) setup_.send_sound(sounds[sounds_sent_]);
+    for (; sent_ < sounds.size(); ++sent_)
+        if (send) send(sounds[sent_]);
+}
+
+void Game::sync_sounds(bool jumped) {
+    sounds_.sync(flow_.scene(), jumped, setup_.send_sound);
 }
 
 debug::OverlayInfo Game::overlay_info() const {

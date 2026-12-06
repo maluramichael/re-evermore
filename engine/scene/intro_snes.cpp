@@ -30,6 +30,11 @@ void IntroScene::init_bg3(const PpuState& before) {
     // wenn das HUD noch nicht zu sehen ist (Abzug Prüfpunkt 21).
     std::copy(hud_.chars.begin(), hud_.chars.end(), before_.vram.begin() + kHudCharsByte);
     std::copy(hud_.colors.begin(), hud_.colors.end(), before_.cgram.begin() + kHudColor);
+    // Das Fenstersystem ($8CAED7) füllt per DMA Kachel $3FE mit $FF und die Leerkachel $3FF mit 0 (VRAM-Wort $1FF0
+    // und $1FF8, je 16 Byte); die Fenster und der leere Spiegel stehen auf $3FF.
+    constexpr std::size_t kSolidTile = 0x3FE0, kBlankTile = 0x3FF0, kTileBytes = 16;
+    std::fill_n(before_.vram.begin() + kSolidTile, kTileBytes, std::uint8_t{0xFF});
+    std::fill_n(before_.vram.begin() + kBlankTile, kTileBytes, std::uint8_t{0x00});
     // Die Fensterkacheln liegen im VRAM von $1800 an; was ein Fenster nicht überschreibt, bleibt stehen.
     bg3_.assign(0x10000, 0);
     std::copy(before_.vram.begin() + kBg3MapByte + kBg3MirrorBytes, before_.vram.begin() + kHudCharsByte,

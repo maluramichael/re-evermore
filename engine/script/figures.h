@@ -8,10 +8,12 @@
 // (Metasprites, Bildfolge, +$00-+$0B) läuft in der Figuren-Engine (engine/sprite); sie liest die Blöcke wie aus einem
 // WRAM-Abzug (actors_from_wram).
 #include <cstdint>
+#include <utility>
 #include <vector>
 
 #include "script/host.h"
 #include "script/vm.h"
+#include "sprite/actor_word.h"
 
 namespace evermore::script {
 
@@ -24,16 +26,17 @@ constexpr std::uint16_t kNextFigureArg = 0x2533;  // +$24 der nächsten Figur, d
 constexpr std::uint16_t kNextHome = 0x23DF;       // Heimatlage der nächsten Figur ($23DF/$23E1), $8000 = ihre Lage
 constexpr std::uint16_t kObjPalette0 = 0x127A, kObjPalette2 = 0x127C;  // zuletzt geladene Figurenpaletten
 
-enum FigureField : std::uint16_t {
-    kFigFlags = 0x10,  // Bit 3: von Skripten nicht zu versetzen ($8CE41E)
-    kFigFlags2 = 0x12,
-    kFigLevel = 0x18,  // Ebene (Bits 4-5)
-    kFigX = 0x1A,
-    kFigY = 0x1C,
-    kFigFacing = 0x22,  // Blickrichtung, 8 nach dem Anlegen ($8FB07B)
-    kFigNext = 0x5E,    // nächste Figur in der Kette
-    kFigRecord = 0x60,  // Figurentyp, Zeiger in Bank $8E ($8EB55A)
-};
+// Versätze im Figurenblock: die gemeinsame Stelle ist ActorWord (sprite/actor_word.h).
+constexpr std::uint16_t fw(ActorWord w) {
+    return static_cast<std::uint16_t>(w);
+}
+constexpr std::uint16_t kFigFlags = fw(ActorWord::State);  // Bit 3: von Skripten nicht zu versetzen ($8CE41E)
+constexpr std::uint16_t kFigFlags2 = fw(ActorWord::Flags);
+constexpr std::uint16_t kFigLevel = fw(ActorWord::Level);  // Ebene (Bits 4-5)
+constexpr std::uint16_t kFigX = fw(ActorWord::X), kFigY = fw(ActorWord::Y);
+constexpr std::uint16_t kFigFacing = fw(ActorWord::Facing);  // Blickrichtung, 8 nach dem Anlegen ($8FB07B)
+constexpr std::uint16_t kFigNext = fw(ActorWord::Next);      // nächste Figur in der Kette
+constexpr std::uint16_t kFigRecord = fw(ActorWord::Stats);   // Figurentyp, Zeiger in Bank $8E ($8EB55A)
 
 // Was eine Figur nach den Skripten ist (für Tests, Fehlersuche und die Figuren-Engine).
 struct FigureView {
@@ -61,7 +64,8 @@ public:
         int row;
         std::uint16_t ptr;
     };
-    const std::vector<PaletteLoad>& palette_loads() const { return palette_loads_; }
+    // Abholen und leeren (die SNES-Ausgabe lädt sie in ObjPaletteSnes); reset() leert sie auch.
+    std::vector<PaletteLoad> take_palette_loads() { return std::exchange(palette_loads_, {}); }
     void set_action(std::uint16_t fig, std::uint16_t action);
     std::vector<FigureView> chain(const Vm& vm) const;
 

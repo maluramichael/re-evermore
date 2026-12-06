@@ -226,9 +226,8 @@ void install_calls(Vm& vm, ScriptHost& host) {
     ScriptHost* h = &host;
     vm.set_op(0xA3, [](Vm& v) {  // CALL_SUB ($8CD789): Eintrag Byte * 3 der Tabelle ab $93:8000 + [$93:8008]
         const std::uint16_t n = v.fetch8();
-        const auto rd16 = [&v](std::uint32_t a) { return u16(v.rom8(a) | v.rom8(a + 1) << 8); };
-        const std::uint32_t t = 0x938000u + u16(n * 3 + rd16(kSubScripts) + rd16(0x938000));
-        v.call_packed(rd16(t) | static_cast<std::uint32_t>(v.rom8(t + 2)) << 16);
+        const std::uint32_t t = 0x938000u + u16(n * 3 + v.rom16(kSubScripts) + v.rom16(0x938000));
+        v.call_packed(v.rom16(t) | static_cast<std::uint32_t>(v.rom8(t + 2)) << 16);
         return false;
     });
     vm.set_op(0x22, [h](Vm& v) {  // CHANGE_MAP ($8CDF5A): x, y (Kacheln), Karte

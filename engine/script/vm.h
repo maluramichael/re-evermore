@@ -81,6 +81,7 @@ public:
     void set_state(std::uint16_t state, std::uint16_t arg);  // Slot wartet (+3 Zustand, +5 Wert)
     std::uint16_t rand(bool carry = false);                  // Zufall $80859B über $0133-$013A
     std::uint8_t rom8(std::uint32_t snes) const;
+    std::uint16_t rom16(std::uint32_t snes) const;  // Wort (unteres Byte zuerst), außerhalb der ROM 0
 
     // Befehl oder Ausdrucksbyte ohne Nachbau: die VM hält an, error sagt wo. Im Takt wird nicht geworfen.
     std::string error;

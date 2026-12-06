@@ -102,6 +102,46 @@ void run_until(Game& game, const debug::KeyDown& keys, int frame, int limit = 60
 
 }  // namespace
 
+namespace {
+// Szene ohne Bild, nur mit Ton-Kommandos (für SoundForward).
+class SoundScene final : public Scene {
+public:
+    std::vector<SoundCommand> list;
+    SceneKind kind() const override { return SceneKind::Intro; }
+    const char* name() const override { return "SOUND"; }
+    int frame() const override { return 0; }
+    void step(std::uint16_t) override {}
+    const PpuState& ppu() const override { return ppu_; }
+    SceneInfo info() const override { return {}; }
+    int song() const override { return 0; }
+    std::span<const SoundCommand> sounds() const override { return list; }
+    SceneExit exit() const override { return SceneExit::None; }
+    std::unique_ptr<Scene> clone() const override { return std::make_unique<SoundScene>(*this); }
+
+private:
+    PpuState ppu_;
+};
+}  // namespace
+
+EVERMORE_TEST(game_sound_forward) {
+    SoundScene s;
+    std::vector<int> sent;
+    const auto send = [&sent](const SoundCommand& c) { sent.push_back(c.cmd); };
+    SoundForward f;
+    s.list = {{1, 0x30}, {1, 0x04}};
+    f.sync(s, false, send);
+    check(sent == std::vector<int>{0x30, 0x04}, "neue Szene im Spieltakt: alle Kommandos");
+    s.list.push_back({2, 0x28});
+    f.sync(s, false, send);
+    check(sent.size() == 3 && sent.back() == 0x28, "danach nur die neuen");
+    s.list = {{1, 0x30}, {1, 0x04}, {2, 0x28}, {3, 0x1A}};  // geladener Stand an derselben Adresse
+    f.sync(s, true, send);
+    check(sent.size() == 3, "nach Laden oder Nachspielen gelten die vorhandenen als geschickt");
+    s.list.push_back({4, 0x1C});
+    f.sync(s, false, send);
+    check(sent.size() == 4 && sent.back() == 0x1C, "und danach geht es mit den neuen weiter");
+}
+
 EVERMORE_TEST(game_logic_steps) {
     check(logic_steps(false, false, false, 1) == 1, "laufend: so viele Bilder wie fällig");
     check(logic_steps(false, false, false, 0) == 0, "laufend, nichts fällig: kein Bild");

@@ -30,6 +30,18 @@ struct GameSetup {
     std::string start;                                    // womit der Ablauf beginnt, für die Platz-Dateien
 };
 
+// Gibt die neuen Kommandos der laufenden Szene an den Ton weiter (Scene::sounds). Nach einem Sprung (Laden,
+// Neustart, Nachspielen) gelten die schon vorhandenen als geschickt, auch wenn die neue Szene an derselben Adresse
+// liegt; beim Wechsel im Spieltakt beginnt die neue Szene bei 0.
+class SoundForward {
+public:
+    void sync(const Scene& s, bool jumped, const std::function<void(const SoundCommand&)>& send);
+
+private:
+    const Scene* scene_ = nullptr;
+    std::size_t sent_ = 0;
+};
+
 class Game {
 public:
     Game(const GameData& data, std::unique_ptr<Scene> first, GameSetup setup);
@@ -64,9 +76,8 @@ private:
     debug::DebugState debug_;
     std::array<std::optional<Snapshot>, debug::kDevSlots> slots_;
     std::string message_;
-    int song_ = -1;                       // läuft gerade (-1: noch keins gestartet)
-    const Scene* sound_scene_ = nullptr;  // Szene, deren Kommandos bis sounds_sent_ geschickt sind
-    std::size_t sounds_sent_ = 0;
+    int song_ = -1;  // läuft gerade (-1: noch keins gestartet)
+    SoundForward sounds_;
     bool fast_ = false;
     double fps_ = 0, logic_rate_ = 0;
     std::function<void(int frame)> before_step_;
