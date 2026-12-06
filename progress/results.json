@@ -5,12 +5,18 @@
   "app_rom_check_usa",
   "app_rom_exit_codes",
   "app_starts_invisible_and_quits",
+  "audio_attract_matches_original",
   "audio_driver_matches_original",
-  "audio_music_title_song",
+  "audio_game_audio_follows_scenes",
   "audio_oracle_matches_mesen",
   "audio_output_silent_in_background",
+  "audio_play_song_estimate",
+  "audio_slice_matches_original",
   "audio_song_from_rom_matches_original",
   "audio_song_from_rom_matches_zero_ram_original",
+  "audio_sound_chain_matches_original",
+  "audio_sound_title_from_rom",
+  "audio_title_sound_matches_original",
   "codec_lzss_synthetic",
   "codec_tile_synthetic",
   "core_background_env",
@@ -27,8 +33,10 @@
   "game_debug_keys",
   "game_devstate_file_roundtrip",
   "game_field_snapshot_replay",
+  "game_flow_load_confirm",
   "game_flow_load_menu_new_game",
   "game_flow_logo_to_field",
+  "game_flow_name_entry_fades",
   "game_frame_clock",
   "game_key_map",
   "game_key_script_through_window",
@@ -51,8 +59,12 @@
   "gfx_tile_and_scroll",
   "launcher_plays_room",
   "launcher_starts_invisible_and_quits",
+  "load_confirm_held_direction",
+  "load_confirm_no",
+  "load_confirm_yes",
   "load_menu_load",
   "load_menu_new_game",
+  "load_menu_slot_with_unknown_map",
   "menu_number_groups_thousands",
   "name_entry_data",
   "name_entry_oracle_boy",
@@ -103,6 +115,10 @@
   "window_show_plan"
  ],
  "progress": {
+  "audio_slice_segments": [
+   18,
+   18
+  ],
   "field_checkpoints_cgram": [
    50,
    50
@@ -143,13 +159,21 @@
    4588,
    4588
   ],
+  "load_confirm_frames_no": [
+   307,
+   307
+  ],
+  "load_confirm_frames_yes": [
+   194,
+   194
+  ],
   "load_menu_frames": [
    527,
    527
   ],
   "load_menu_frames_load": [
-   146,
-   146
+   187,
+   187
   ],
   "name_entry_frames_oracle_boy": [
    446,
