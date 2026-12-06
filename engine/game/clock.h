@@ -1,6 +1,7 @@
 #pragma once
 // Fester Logik-Takt: 60 Hz laut docs/plan.md, mit -hz 50 wie die Europa-ROM (die Szenen zählen PAL-Bilder, mit
-// 50 Hz laufen sie im Tempo des Originals). Die Musik hängt nicht daran (eigener Takt des Tonchips, audio/sound.h).
+// 50 Hz laufen sie im Tempo des Originals). Diese Uhr sagt nur, wie viele Logikbilder fällig sind; Bild und Ton
+// folgen den Logikbildern (game/game_audio.h).
 #include <windows.h>
 
 #include "debug/debug_keys.h"

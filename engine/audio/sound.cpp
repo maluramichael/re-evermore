@@ -46,14 +46,16 @@ void Sound::queue_command(std::uint64_t mc, std::uint8_t cmd, std::uint8_t p0, s
 
 // Kommandos an die Ports geben. Pünktliche wie die SNES-CPU sofort zu ihrem Takt, ohne auf die Annahme des vorigen zu
 // warten: mit Warten weicht die Ausgabe des Titelbilds vom Original ab (audio_title_sound_matches_original). Ein
-// verspätetes Kommando (Takt schon vorbei, die Ausgabe lief der Spiellogik voraus) geht erst hinaus, wenn der Treiber
-// das vorige angenommen hat und nicht im Lader steht, dann als Ganzes auf den aktuellen Takt gerückt: verspätete
-// Kommandos überschreiben einander nicht.
+// verspätetes Kommando (Takt schon vorbei) geht erst hinaus, wenn der Treiber das vorige angenommen hat und nicht im
+// Lader steht, dann als Ganzes auf den aktuellen Takt gerückt. Ebenso eins, dessen Takt nicht nach den Zugriffen des
+// vorigen liegt: pünktlich geschickt überschriebe es dessen Ports. Es wartet, bis sein Takt und der des vorigen vorbei
+// sind, und zählt dann als verspätet.
 void Sound::release_commands() {
     while (!commands_.empty()) {
         const Command c = commands_.front();
         const double own = static_cast<double>(c.mc) * kClockRatio;
         const double now = static_cast<double>(apu_.cycle);
+        if (written_until_ > 0 && own <= written_until_ && (own >= now || now < written_until_)) return;
         if (own < now) {
             if (driver_.in_loader()) return;
             if (awaited_ && apu_.ram[ram::kCounter] != *awaited_) {
@@ -69,6 +71,7 @@ void Sound::release_commands() {
             post_port(static_cast<double>(c.mc + c.offsets[p]) * kClockRatio + shift, p, c.values[p]);
         awaited_ = c.values[2];
         awaited_since_ = static_cast<std::uint64_t>(own + shift);
+        written_until_ = static_cast<double>(c.mc + c.offsets[3]) * kClockRatio + shift;
     }
 }
 
@@ -102,13 +105,15 @@ bool Sound::play_song(std::uint64_t mc, int song) {
         log_line("Ton: play_song ohne geladenen Treiber (upload_done(…, -1) fehlt)");
         return false;
     }
+    mc = std::max(mc, loader_free_);
     queue_command(mc, kCmdUploadMode, 0, 0, kPortOffsets);
-    const auto entry = static_cast<std::uint64_t>(static_cast<double>(mc + upload_master(song)) * kClockRatio);
+    const std::uint64_t entry = apu_cycle(mc + upload_master(song));
     queue_upload(entry, song);
     const auto cmd02 = static_cast<std::uint64_t>(static_cast<double>(entry + kCommand02Delay) / kClockRatio);
     queue_command(cmd02, kCmdAfterUpload, 0, 0, kPortOffsets);  // $0C79 liest keine Parameter
     if (song >= 1)
         queue_command(cmd02 + kCommand06Delay, kCmdStartSong, static_cast<std::uint8_t>(song - 1), 0, kPortOffsets);
+    loader_free_ = cmd02 + (song >= 1 ? kCommand06Delay : 0) + kPortOffsets[3];
     return true;
 }
 
@@ -123,7 +128,9 @@ void Sound::enter(const Entry& e) {
         songs_.load_song(e.song, apu_.ram);
     // Letzter Schritt des Laders vor JMP $0700: MOV $F1,#$B0 (Timer aus, Eingangsports gelöscht, IPL-ROM an).
     apu_.io_write(0xF1, kLoaderControl);
-    awaited_.reset();  // der Treiber beginnt neu, $ED ist gelöscht
+    // Der Treiber beginnt neu, $ED ist gelöscht. Ein schon geplantes Kommando nach dem Hochladen ($02, $06) steht noch
+    // aus: darauf wartet das nächste weiterhin.
+    if (written_until_ <= static_cast<double>(apu_.cycle)) awaited_.reset();
     if (on_enter) on_enter();
     driver_.enter();
 }
@@ -164,13 +171,7 @@ void Sound::render(std::int16_t* lr, std::size_t frames) {
     std::scoped_lock lock(mutex_);
     std::vector<std::int16_t>& s = apu_.samples;
     while (s.size() - read_ < frames * 2 && !driver_.unsupported_pc()) step_until(apu_.cycle + 64);
-    if (driver_.unsupported_pc() && !reported_) {
-        reported_ = true;
-        char b[96];
-        std::snprintf(b, sizeof(b), "Ton: Treiberpfad $%04X ist noch nicht nachgebaut, Ton schweigt",
-                      driver_.unsupported_pc());
-        log_line(b);
-    }
+    report_unsupported();
     const std::size_t have = std::min(frames * 2, s.size() - read_);
     std::copy_n(s.begin() + static_cast<std::ptrdiff_t>(read_), have, lr);
     std::fill(lr + have, lr + frames * 2, std::int16_t{0});
@@ -179,6 +180,45 @@ void Sound::render(std::int16_t* lr, std::size_t frames) {
         s.erase(s.begin(), s.begin() + static_cast<std::ptrdiff_t>(read_));
         read_ = 0;
     }
+}
+
+void Sound::take_samples(std::vector<std::int16_t>& out, std::uint64_t until) {
+    std::scoped_lock lock(mutex_);
+    std::vector<std::int16_t>& s = apu_.samples;
+    // Ein Stereo-Sample je 64 halbe Takte.
+    const std::uint64_t ahead = apu_.cycle > until ? apu_.cycle / 64 - until / 64 : 0;
+    const std::size_t open = s.size() - read_;
+    const std::size_t give = open - std::min(open, static_cast<std::size_t>(ahead * 2));
+    const auto from = s.begin() + static_cast<std::ptrdiff_t>(read_);
+    out.assign(from, from + static_cast<std::ptrdiff_t>(give));
+    s.erase(s.begin(), from + static_cast<std::ptrdiff_t>(give));
+    read_ = 0;
+    report_unsupported();
+}
+
+void Sound::report_unsupported() {
+    if (!driver_.unsupported_pc() || reported_) return;
+    reported_ = true;
+    char b[96];
+    std::snprintf(b, sizeof(b), "Ton: Treiberpfad $%04X ist noch nicht nachgebaut, Ton schweigt",
+                  driver_.unsupported_pc());
+    log_line(b);
+}
+
+void Sound::load_state(const Sound& from) {
+    std::scoped_lock lock(mutex_, from.mutex_);
+    apu_.load_state(from.apu_);
+    driver_.load_state(from.driver_);
+    entries_ = from.entries_;
+    commands_ = from.commands_;
+    awaited_ = from.awaited_;
+    awaited_since_ = from.awaited_since_;
+    written_until_ = from.written_until_;
+    loader_free_ = from.loader_free_;
+    driver_queued_ = from.driver_queued_;
+    spc_pos_ = from.spc_pos_;
+    counter_ = from.counter_;
+    read_ = 0;
 }
 
 }  // namespace evermore::audio

@@ -1,11 +1,13 @@
 #pragma once
 // Ton der Engine: der Tonchip (audio/apu) mit dem Nachbau des Soundtreibers (audio/driver), gesteuert wie im Spiel
 // über die vier Ports und das Hochladen über den Lader des Treibers. Die Spiellogik meldet, was die SNES-CPU wann
-// schickt; die Tonausgabe holt Samples mit render(). Beide Seiten dürfen in verschiedenen Threads laufen.
+// schickt. Der Tonchip läuft nur, soweit ihn jemand treibt: run_until() mit take_samples() (so die Engine, ein
+// Logikschritt nach dem anderen, game/game_audio.h) oder render() (so viele Samples, wie verlangt). Die Methoden
+// sperren sich selbst.
 //
 // Zeitbasis ist der Master-Takt der SNES seit dem Einschalten (PAL 21,28 MHz, 425568 je Bild). Der Tonchip läuft mit
 // eigenem Quarz; Zeitpunkte werden wie in Mesen2 mit kClockRatio in seine Takte umgerechnet. Lieder spielen damit im
-// Tempo des Originals, unabhängig davon, wie schnell die Spiellogik läuft (docs/audio.md, 50/60 Hz).
+// Tempo des Originals, unabhängig davon, wie viele Logikschritte je Sekunde laufen (steps_master).
 #include <array>
 #include <cstdint>
 #include <deque>
@@ -34,6 +36,21 @@ constexpr std::uint64_t frame_master(int frame) {
     return frame < 1 ? 0 : static_cast<std::uint64_t>(frame - 1) * kMasterPerFrame + kVblankMaster;
 }
 
+// Master-Takt der PAL-SNES je Sekunde.
+constexpr std::uint64_t kMasterHz = 21281370;
+
+// Master-Takte von steps Logikschritten bei hz Schritten je Sekunde. 50 Hz ist die Europa-Fassung: ein Schritt ist
+// genau ein PAL-Bild (kMasterPerFrame, nicht kMasterHz / 50), nur so trifft der Ton das Original. Andere Takte laufen
+// in Echtzeit: die Musik behält ihr Tempo und die Klänge sitzen auf dem Bild.
+constexpr std::uint64_t steps_master(int hz, std::uint64_t steps) {
+    return hz == 50 ? steps * kMasterPerFrame : steps * kMasterHz / static_cast<std::uint64_t>(hz);
+}
+
+// Taktzählerstand des Tonchips (halbe SPC700-Takte) zum Master-Takt mc.
+inline std::uint64_t apu_cycle(std::uint64_t mc) {
+    return static_cast<std::uint64_t>(static_cast<double>(mc) * kClockRatio);
+}
+
 // Dauer des Hochladens eines Liedes (Kommando $0E bis Einsprung $0700) in Master-Takten, lineare Näherung über die
 // 16 Liedwechsel des Slice-Laufs (Einsprung 4 bis 19): 1003 je Byte plus 8530447 (20 Bilder). Abweichung bis 0,34
 // Bilder, weil die SNES-CPU dabei von NMI und Bildaufbau unterbrochen wird; die Pause ist still, sie verschiebt nur
@@ -54,8 +71,10 @@ public:
 
     // Ein Kommando der SNES-CPU wie $8C8527: Parameter auf Port 0 und 1, der laufende Zähler auf Port 2, das
     // Kommando auf Port 3, beginnend zum Master-Takt mc. Der Zähler beginnt nach jedem Hochladen bei 2. Kommandos
-    // gehen in der Reihenfolge der Aufrufe hinaus: pünktliche zu ihrem Takt wie im Original, verspätete (mc schon
-    // vorbei) erst, wenn der Treiber das vorige angenommen hat (Zähler in $ED), dann sofort. Siehe release_commands.
+    // gehen in der Reihenfolge der Aufrufe hinaus: pünktliche zu ihrem Takt wie im Original. Verspätete (mc schon
+    // vorbei) und solche, deren Takt nicht nach den Zugriffen des vorigen liegt (mehrere im selben Logikschritt, oder
+    // während ein Lied lädt), erst wenn der Treiber das vorige angenommen hat (Zähler in $ED), wie die SNES-CPU, die
+    // darauf wartet. Siehe release_commands.
     // offsets: Master-Takte der vier Schreibzugriffe nach mc (Standard wie meist beim Spiel, $8C8527: 0, 42, 96, 102;
     // je nach Aufrufer auch 0, 42, 136, 142 oder 0, 82, 136, 142).
     using PortOffsets = std::array<std::uint16_t, 4>;
@@ -76,7 +95,8 @@ public:
     // Hochladen auf $FF (Treiber $109F); ein Kommando $28 danach schickt die Szene selbst. Die Dauer
     // des Hochladens hängt am Programm der SNES-CPU und ist hier geschätzt (upload_master()); mit genauen Zeiten
     // aus der Spiellogik upload_done() und command() einzeln verwenden. Voraussetzung: der Treiber ist geladen
-    // (upload_done(cycle, -1) vorher); sonst false und ein Eintrag im Protokoll, nichts geplant.
+    // (upload_done(cycle, -1) vorher); sonst false und ein Eintrag im Protokoll, nichts geplant. Läuft noch das Laden
+    // eines Liedes, beginnt dieses erst nach dessen Start: das Spiel kehrt vorher nicht aus dem Lader zurück.
     bool play_song(std::uint64_t mc, int song);
     // Geschätzte Dauer des Hochladens von Lied song in Master-Takten (kUploadMasterBase, kUploadMasterPerByte).
     std::uint64_t upload_master(int song) const;
@@ -89,6 +109,14 @@ public:
 
     // frames Stereo-Samples (L, R) erzeugen.
     void render(std::int16_t* lr, std::size_t frames);
+    // Die noch nicht abgeholten Samples (L, R) bis zum Taktzählerstand until nach out, nach run_until(until). Der
+    // Tonchip kann weiter sein: manche Schritte des Treibers sind am Stück bis zu 150 ms lang (Echopuffer löschen nach
+    // Kommando $02). Was danach liegt, bleibt für das nächste Abholen.
+    void take_samples(std::vector<std::int16_t>& out, std::uint64_t until);
+
+    // Den ganzen Stand von Tonchip, Treiber und Warteschlangen übernehmen (Schnappschuss, ohne die Samples). from muss
+    // aus denselben Tondaten gebaut sein; on_enter bleibt.
+    void load_state(const Sound& from);
 
     // Erste Originaladresse eines nicht nachgebauten Treiberpfades (0 = keiner).
     std::uint16_t unsupported_pc() const { return driver_.unsupported_pc(); }
@@ -115,6 +143,7 @@ private:
     void queue_upload(std::uint64_t cycle, int song);
     void post_port(double target, int port, std::uint8_t value);
     void release_commands();
+    void report_unsupported();
     void enter(const Entry& e);
     void boot_loader_copy();
     void boot_leftovers();
@@ -127,12 +156,14 @@ private:
     std::deque<Command> commands_;         // noch nicht an die Ports gegebene Kommandos, in Aufrufreihenfolge
     std::optional<std::uint8_t> awaited_;  // Zähler des zuletzt hinausgegebenen Kommandos, bis der Treiber ihn annimmt
     std::uint64_t awaited_since_ = 0;      // Taktzählerstand, ab dem awaited_ gilt
+    double written_until_ = 0;             // Takt des letzten Port-Zugriffs des zuletzt hinausgegebenen Kommandos
+    std::uint64_t loader_free_ = 0;        // Master-Takt, ab dem das zuletzt verlangte Lied gestartet ist
     bool driver_queued_ = false;           // upload_done(…, -1) schon aufgerufen
     std::uint64_t spc_pos_ = 0;            // Aufholstand der SPC für die Port-Zeitpunkte (port_visible_at)
     std::uint8_t counter_ = 1;             // zuletzt gesendeter Zähler
     std::size_t read_ = 0;                 // schon abgeholte Samples in apu_.samples
     bool reported_ = false;                // nicht nachgebauter Pfad schon protokolliert
-    std::mutex mutex_;
+    mutable std::mutex mutex_;
 };
 
 }  // namespace evermore::audio

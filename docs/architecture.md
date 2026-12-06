@@ -37,7 +37,7 @@ app/ launcher/ setup/          programs: evermore.exe, launcher, installer
 | `script` | the event script VM (`vm`, `ops`, `expr`), the main-loop pieces the scripts rely on |
 | `sprite` | actors (position, layer, frame, palette), the animation VM, the data view of metasprites, and the SNES output (display list, OAM, sprite character uploads, OBJ palettes) |
 | `gfx` | `PpuState` (the contract), the renderer (pixel-equal to Mesen), dump loader, map drawing |
-| `audio` | a bit-exact C++ port of the Squaresoft sound driver, APU, song data |
+| `audio` | a bit-exact C++ port of the Squaresoft sound driver, APU, song data, the bounded sample buffer to the output |
 | `scene` | the scenes themselves, see below |
 | `game` | session, `Game`, `Flow`, stages, save slots, input, clock |
 | `debug` | overlay, key help, slot menu (developer tools, not part of the game) |
@@ -63,18 +63,32 @@ keys (window) -> KeyMap -> pad bits -> Flow::step -> current Scene::step
                                               |            |
                                    next_scene() on exit    v
                                                         PpuState -> ppu_render -> Image -> Presenter -> screen
-                                                        sounds   -> GameAudio -> sound driver port -> audio out
+                                                        sounds,  -> SoundSink (GameAudio) -> sound driver port
+                                                        song           one logic step of sound
+                                                                       -> SampleBuffer ==> audio out (own thread)
 ```
 
 `Session` creates the data (`GameData`, read once from the ROM), the first scene, audio and `Game`, and runs the main loop on a fixed logic clock (60 Hz, or 50 Hz like the European original) separate from the display rate. `Game` adds the developer tools (pause, single step, fast forward, layer switches, nine save slots with preview, restart of a scene, skipping a running film). `Flow` owns the current scene, decides the next one when a scene exits (title, name entry or load menu, intro, field) and records all inputs. A save slot is a copy of the scene plus the input list; from a file it is replayed in slices over several loop passes. Scenes whose script commands point into them (power-on, intro, the playable map) copy themselves by replaying their inputs since they were entered; the playable map also keeps a copy of its state every 600 frames (when no command is waiting), so a snapshot replays at most that far.
 
 Fast forward does not change a frame: the clock (`game/clock.h`) says how many ticks are due, `logic_steps` multiplies them by the speed step, and only the last state of a loop pass is drawn.
 
+## One time source
+
+The logic is the only clock for picture and sound. `FrameClock` says how many logic steps are due; nothing else reads the time or counts frames of its own.
+
+- **Each logic step drives the sound chip by one step.** `Game` hands the scene's new commands and a changed song to `SoundSink`, then calls `step()`. A command goes out in the step the scene sends it. At 50 Hz a step is exactly one PAL frame (425568 master clocks, `audio::steps_master`), which keeps the output bit-equal to the original; at 60 Hz it is a sixtieth of a second, so music keeps its tempo and effects stay on the picture.
+- **Commands wait for each other like on the console.** Several commands of one step, or commands sent while a song is still loading, go out one after another once the driver has acknowledged the previous one.
+- **Only `SampleBuffer` touches real time.** The logic thread fills it with the samples of each step, the output thread drains it. Empty means silence (and it refills before playing again), full means the oldest samples are dropped. Fast forward advances the chip but discards the samples. Pause, the slot menu and loading make no step and are therefore silent.
+- **One place for jumps.** Start, skipping a film, loading from memory or from a file, restarting a scene, `-load` and `-goto` all end in `Game::jumped()`: the sound is reset, the commands sent before count as sent, and the song of the new place starts. A reset restores one of two states prepared once at startup: switched on freshly when the game stands at the first frame of the logo (the chip then loads driver and song 0 during the first frames like the original), otherwise a snapshot with both already loaded.
+- The sound chip can run ahead of the logic for a moment, because the driver clears the echo buffer after a song load in one piece (about 150 ms). `Sound::take_samples` hands out only the samples up to the logic time, so what is heard stays aligned.
+
+`common/include/re/timeline.h` of the shared playbook is not used: the engine's tick count is `Flow::ticks()` (restored with every save state), and `FrameClock` also needs the time to the next tick, so adopting it would mean two counters.
+
 ## Starting somewhere else
 
 - `game/startup` builds the first scene (power-on, `-room`, `-start` from an oracle checkpoint) and reads the save state of `-load` (a slot or a slot file), checked against the ROM and the start like a slot loaded with F10.
 - `game/headless` (`HeadlessRun`) plays one frame per pass without clock and picture. Scripted keys go to a window of its own that is never shown, so the real keyboard and focus cannot change the run. `-shot-at`, `-shots` and `-goto` use this one loop. It refuses a target before the frame it starts at, and captures never skip a film.
-- `Session` applies `-load`, then `-goto`, before the visible window exists. During this jump the game is muted (`GameSetup::muted`) and no film is skipped. `Game::unmute` then starts the song of the new place; the audio clock counts from the first frame it sees, so it must not see any frame before. `-speed` takes effect when the window loop starts.
+- `Session` applies `-load`, then `-goto`, before the visible window exists. During this jump the game is muted (`GameSetup::muted`) and no film is skipped, so the sound chip does not run at all. `Game::unmute` then does the same as after any other jump. `-speed` takes effect when the window loop starts.
 
 ## Test seams
 
@@ -87,6 +101,7 @@ Tests drive the same classes the game uses, without a window, sound or real time
 - The dog test (`tests/test_movement.cpp`) uses the same seam to feed the random state and the sniffing point of the original (`$1455`, its source is not rebuilt), and once more with boy, dog and control blocks before every pass, so that each step of the follower is compared on its own.
 - `IntroSeam` lets the comparison with the oracle align one value that depends on when the player pressed START in the original. The game never sets it.
 - `IntroScene::set_bolt_rng` feeds the recorded random state of the original into the lightning bolts of the intro. The original stirs it in its idle loop, and the shape of the bolts decides which sprite slots are used. The same random numbers set the screen shake, and with it which map cells the streaming writes.
+- `SoundSink` is the seam for sound: tests record the calls (`tests/game_support.h`) or run the real `GameAudio` without a device and drain its buffer step by step (`tests/test_audio_game.cpp`), which checks that sound and logic stay within one step after every jump.
 - `GameSetup::skip_intro` is off by default, so tests, the gallery and oracle comparisons play every film as the original. In background mode without switches nothing jumps and the speed is 1.
 - E2E tests (`tests/test_e2e.cpp`) compare the whole run against the checkpoints; checkpoints that still differ are listed with their reason, and the test turns red when one of them becomes equal.
 
