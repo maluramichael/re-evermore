@@ -13,7 +13,7 @@ Eigene Engine für Secret of Evermore (Squaresoft, SNES, 1995). Herleitung, Quel
 - **Compiler-Optionen:** `/W4 /WX /utf-8 /EHsc /permissive- /Zc:__cplusplus /MP4`, Definitionen `WIN32_LEAN_AND_MEAN NOMINMAX _WIN32_WINNT=0x0A00 UNICODE`.
 - **Grafik (ab M2):** Direct3D 11 mit WARP als Rückfall statt D3D9 plus GDI. WARP ist der Software-Rasterer von Direct3D 11, auf jedem Windows ab 10 vorhanden, und zeichnet auch auf dem GitHub-Runner; damit laufen Bildtests in der CI. Virtuelle Fläche 256x224, ganzzahlig skaliert nach HANDBUCH.md Abschnitt 5, mehr Karte auf breiten Schirmen, Status-Streifen am unteren Rand verankert.
 - **Ton (ab S2):** Sequenzer des Square-Treibers und ein S-DSP (BRR, ADSR, Gauß-Interpolation, Echo) als eigener Code oder LakeSnes-DSP (MIT), Ausgabe über XAudio2 oder WASAPI. Kein SPC700 zur Laufzeit.
-- **Takt:** Spiellogik mit festen 60 Hz wie die US-Fassung, Tempo der Europa-Daten angepasst; Anzeige frei.
+- **Takt:** Spiellogik mit festen 60 Hz wie die US-Fassung, Tempo der Europa-Daten angepasst; Anzeige frei. Das Tempo der Musik hängt nicht daran: es kommt von den Timern des Tonchips (eigener Quarz), nur Lied- und Klangstarts sind an Bilder gebunden.
 - **Fehler des Originals:** treu nachgebaut, jede Behebung als eigene Option.
 - **ROM:** Erkennung über SHA1 der kopflosen Datei, alle sechs Verkaufsfassungen mit Namen, angenommen nur Europa (US folgt früh). Daten aus der ROM landen später in einer eigenen Datendatei unter `%LOCALAPPDATA%\re-evermore` (Formatversion und ROM-Hash im Kopf).
 - **Orakel:** Mesen2 mit Lua als Werkzeug für die Entwicklung (Dumps von VRAM, CGRAM, OAM, WRAM), nie Teil der Engine. Tests mit ROM-Daten laufen lokal und auf GitHub als übersprungen.
