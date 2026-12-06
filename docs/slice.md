@@ -294,16 +294,16 @@ Aus `timeline.csv` (zusammenhängende Abschnitte) und `trace.csv`, Frames bei 50
 
 Die Helligkeitsrampen laufen über INIDISP (`ppu_regs.inidisp`), das Squaresoft-Logo dagegen über die Palette bei voller Helligkeit. Der Flug erreicht nur Helligkeit 14.
 
-### Durchläufe der ersten Karte (Uhr von 72 bis 78)
+### Durchläufe der ersten Karte (Uhr von 72 bis 101)
 
-Ab Prüfpunkt 72 verliert das Original Takte (Zähler `$0B19` gegen Bild): 76 Durchläufe nach dem Knopf am Behälter (Bild 19368, Skript mit Lied-Laden bei ausgeschaltetem NMI), dazu 1 bei 19386 und 19507, 2 bei 19652, 90 bei 19830 (Kampfmusik und Klappen) und 2 bei 20141. Die Uhr der Tests (`tests/test_e2e.cpp`, `PassClock`) liest den Mitschnitt der Durchläufe aus `.local/field/trace-map70/passes.txt`, erzeugt im Ordner `secret-of-evermore-re` mit:
+Ab Prüfpunkt 72 verliert das Original Takte (Zähler `$0B19` gegen Bild): 76 Durchläufe nach dem Knopf am Behälter (Bild 19368, Skript mit Lied-Laden bei ausgeschaltetem NMI), dazu 1 bei 19386 und 19507, 2 bei 19652, 90 bei 19830 (Kampfmusik und Klappen), 2 bei 20141; danach große Lücken in den Seiten des Ringmenüs (eigene Schleife ohne Zähler: 144, 239, 117, 161, 162, 134 zwischen 20302 und 21239), 71 bei 22362 (Siegmusik) und 85 bei 22694. Die Uhr der Tests (`tests/test_e2e.cpp`, `PassClock`) liest den Mitschnitt der Durchläufe aus `.local/field/trace-map70/passes.txt`, erzeugt im Ordner `secret-of-evermore-re` mit:
 
 ```
 $env:MESEN = "<Repo-Ordner>/.local/tools/mesen/Mesen.exe"
-uv run python tools/field/intro_trace.py <re-evermore>/.local/field/trace-map70 <re-evermore>/.local/oracle 78 72-erste-spielbare-karte
+uv run python tools/field/intro_trace.py <re-evermore>/.local/field/trace-map70 <re-evermore>/.local/oracle 101 72-erste-spielbare-karte
 ```
 
-(Das Orakel läuft ab dem Spielstand von Prüfpunkt 72 mit denselben Eingaben bis Prüfpunkt 78, eine Mesen-Instanz, etwa eine Minute.) Die Engine ruckelt nie: Schritt n der Karte ist der Durchlauf `$0B19(72) + n` des Originals, Tasten und Prüfpunkte aus dem Bild F des Orakels gehören zu dem Durchlauf, der bis F begonnen hat (`tests/test_e2e.cpp`, `E2eRun::engine_frame_at`).
+(Das Orakel läuft ab dem Spielstand von Prüfpunkt 72 mit denselben Eingaben bis Prüfpunkt 101, den letzten auf Karte 70, eine Mesen-Instanz, gut eine Minute.) Die Engine ruckelt nie: Schritt n der Karte ist der Durchlauf `$0B19(72) + n` des Originals, Tasten und Prüfpunkte aus dem Bild F des Orakels gehören zu dem Durchlauf, der bis F begonnen hat (`tests/test_e2e.cpp`, `E2eRun::engine_frame_at`).
 
 ## Was der Slice braucht
 

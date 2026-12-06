@@ -29,6 +29,7 @@
 #include <limits>
 #include <map>
 #include <memory>
+#include <optional>
 #include <span>
 #include <sstream>
 #include <string>
@@ -447,6 +448,7 @@ public:
         field_clock_ = clock;
         field_base_tick_ = base_tick;
         field_base_frame_ = scene().frame();
+        field_own_tick_.reset();
     }
     int oracle_ahead() const { return oracle_ahead_; }
     // Bild des Orakels und Skript des ersten Knopfauslösers, den die Karte erkannt hat (-1 bis dahin).
@@ -505,6 +507,14 @@ private:
         const Trace::Row* row = trace_.row(frame);
         if (!row || frame > kE2eFieldTaktUntil) return;
         const Bytes w = stage.wram();
+        // engine_frame_at und oracle_frame_of setzen voraus, dass die Szene je Bild einen Durchlauf zählt ($0B19).
+        // Rechnet die Karte später Wartebilder ohne Durchlauf (Lied laden in einem Skript), muss die Uhr ihren Zähler
+        // nehmen.
+        const std::uint32_t own =
+            peek_u32(w, script::kTick) - static_cast<std::uint32_t>(now.frame() - field_base_frame_);
+        if (!field_own_tick_) field_own_tick_ = own;
+        if (own != *field_own_tick_ && !field_bad_++)
+            field_first_ = std::format("Bild {}: Szene ohne einen Durchlauf je Bild", frame);
         const std::array<int, 4> got = {peek_u16(w, kWramBoyX), peek_u16(w, kWramBoyY), peek_u16(w, kWramCamX),
                                         peek_u16(w, kWramCamY)};
         const std::array<int, 4> want = {row->boy_x, row->boy_y, row->cam_x, row->cam_y};
@@ -533,6 +543,7 @@ private:
     std::uint32_t field_base_tick_ = 0;
     int field_base_frame_ = 0;
     int field_ticks_ = 0, field_bad_ = 0;
+    std::optional<std::uint32_t> field_own_tick_;  // $0B19 der Szene minus Bilder seit der Übergabe
     int trigger_frame_ = -1;
     std::uint16_t trigger_script_ = 0;
     std::string field_first_;
