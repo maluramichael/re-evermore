@@ -12,6 +12,7 @@
 #include <windows.h>
 
 #include <cstdio>
+#include <filesystem>
 #include <fstream>
 #include <map>
 #include <sstream>
@@ -185,8 +186,7 @@ EVERMORE_TEST(title_ppu_writer_latches) {
 
 EVERMORE_TEST_DATA(title_boot_matches_mesen) {
     std::vector<std::uint8_t> rom;
-    const std::string p = rom_dir + "/Secret of Evermore (Europe).sfc";
-    load_rom(std::wstring(p.begin(), p.end()), rom);
+    load_rom((std::filesystem::path(rom_dir) / "Secret of Evermore (Europe).sfc").wstring(), rom);
     check(!rom.empty(), "Europa-ROM geladen");
     if (rom.empty()) return;
     const BootData data = extract_boot(rom);
@@ -243,6 +243,20 @@ EVERMORE_TEST_DATA(title_boot_matches_mesen) {
             std::snprintf(name, sizeof name, "/f%05d_vram.bin", f);
             const auto want = read_file(dir + name);
             if (want.size() == s.vram.size()) vfull.add(f, diff_bytes(s.vram.data(), want.data(), want.size()));
+        }
+        // Nach Bild 1636 nur die Kartenebenen: Tilemaps BG1/BG2 ($0000-$0FFF, Titelschrift über die Kartenobjekte)
+        // und BG-Zeichen ($4000-$BFFF); die Sprites ab $C000 baut die Figuren-Engine. Noch offen (Stand: 1800, 1884,
+        // 2000, 2121 gleich; 1700 mitten im Stempeln der Titelschrift und 2300 ein Animationsbyte verschieden), daher
+        // nur gemeldet, nicht geprüft.
+        if (full.count(f) && f > BootScene::kExactVram && f <= last) {
+            char name[32];
+            std::snprintf(name, sizeof name, "/f%05d_vram.bin", f);
+            const auto want = read_file(dir + name);
+            if (want.size() == s.vram.size()) {
+                std::string d = diff_bytes(s.vram.data(), want.data(), 0x1000);
+                if (d.empty()) d = diff_bytes(s.vram.data() + 0x4000, want.data() + 0x4000, 0x8000);
+                std::printf("     Bild %d Kartenebenen: %s\n", f, d.empty() ? "gleich" : d.c_str());
+            }
         }
     }
     // Zusätzlich die Prüfpunkte des Slice-Orakels, soweit die Szene reicht (ab Prüfpunkt 16 drückt es Start).

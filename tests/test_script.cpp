@@ -1,5 +1,6 @@
 // Skript-VM (engine/script): Ausdrücke und Ablauf an einer Mini-ROM, dazu das Startskript der Titelszene (Karte 97)
 // Takt für Takt gegen den Mesen-Mitschnitt (secret-of-evermore-re/tools/mesen/title_script_trace.lua).
+#include <filesystem>
 #include <format>
 #include <fstream>
 #include <map>
@@ -163,8 +164,7 @@ bool start_flag(const TraceTick& t) {
 // des Schritts zu Bild k + 506.
 void run_title_trace(const std::string& rom_dir, const std::string& trace_dir, int start_frame) {
     std::vector<std::uint8_t> rom;
-    const std::string p = rom_dir + "/Secret of Evermore (Europe).sfc";
-    load_rom(std::wstring(p.begin(), p.end()), rom);
+    load_rom((std::filesystem::path(rom_dir) / "Secret of Evermore (Europe).sfc").wstring(), rom);
     if (rom.empty()) return skip("keine Europa-ROM");
     const std::string path = rom_dir + "/../title/" + trace_dir + "/script.txt";
     const std::vector<TraceTick> trace = load_trace(path);

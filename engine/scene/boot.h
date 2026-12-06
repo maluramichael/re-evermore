@@ -58,6 +58,9 @@ class BootScene {
 public:
     // rom: für die Skript-VM der Titelszene (Startskript von Karte 97).
     BootScene(const BootData& data, Bytes rom);
+    // Die Handler der Skript-VM zeigen auf die eigene Karte: nicht kopieren, nicht verschieben.
+    BootScene(const BootScene&) = delete;
+    BootScene& operator=(const BootScene&) = delete;
 
     int frame() const { return frame_; }
     const PpuState& state() const { return ppu_; }
