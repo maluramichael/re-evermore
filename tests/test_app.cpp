@@ -9,6 +9,7 @@
 
 using namespace evermore;
 using evermore::test::check;
+using evermore::test::skip;
 
 namespace {
 
@@ -150,7 +151,7 @@ EVERMORE_TEST(setup_rejects_bad_roms) {
 
 EVERMORE_TEST_DATA(setup_rejects_unsupported_release) {
     const std::wstring us = std::wstring(rom_dir.begin(), rom_dir.end()) + L"\\Secret of Evermore (USA).sfc";
-    if (GetFileAttributesW(us.c_str()) == INVALID_FILE_ATTRIBUTES) return;
+    if (GetFileAttributesW(us.c_str()) == INVALID_FILE_ATTRIBUTES) return skip("keine US-ROM im ROM-Ordner");
     check(run_setup(L"/S /rom \"" + us + L"\"") == 2, "Setup: US-ROM (noch) abgelehnt, Exitcode 2");
 }
 

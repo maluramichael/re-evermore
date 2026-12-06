@@ -1,6 +1,7 @@
 #include "scene/field_snes.h"
 
 #include <algorithm>
+#include <stdexcept>
 
 #include "core/bytes.h"
 
@@ -56,6 +57,9 @@ std::uint16_t vofs(const Field& f, std::size_t layer) {
 
 HudAssets read_hud_assets(std::span<const std::uint8_t> rom) {
     HudAssets h;
+    const std::size_t need =
+        std::max({kHudChars + 0x150, kHudColors + 2 * h.colors.size(), kHudBox + 2 * h.box.size()});
+    if (rom.size() < need) throw std::runtime_error("ROM zu kurz für die HUD-Daten ($C4:3D44, $C4:3EA4, $CF:8000)");
     h.chars.assign(rom.begin() + kHudChars, rom.begin() + kHudChars + 0x150);
     for (std::size_t i = 0; i < h.colors.size(); ++i) h.colors[i] = read_u16(rom, kHudColors + 2 * i);
     for (std::size_t i = 0; i < h.box.size(); ++i) h.box[i] = read_u16(rom, kHudBox + 2 * i);
@@ -74,6 +78,10 @@ std::array<std::uint16_t, 30> hud_box(const HudAssets& hud, int hp, int max_hp) 
         return d;
     };
     // Obere Zeile ab Spalte 2: sieben Plätze, vorbelegt mit der Kante; hp endet vor Platz 3, dort steht "/".
+    // Die Anzeige hat drei Stellen je Wert, geprüft sind ein- bis dreistellige Werte (Orakel). Ob das Spiel mehr
+    // erreicht, ist nicht verifiziert; begrenzt, damit nie außerhalb des Kastens geschrieben wird.
+    hp = std::clamp(hp, 0, 999);
+    max_hp = std::clamp(max_hp, 0, 999);
     const auto h = digits(hp), m = digits(max_hp);
     for (std::size_t i = 0; i < h.size() && i < 3; ++i) box[2 + 3 - h.size() + i] = h[i];
     box[5] = kHudSlash;

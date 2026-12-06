@@ -19,6 +19,7 @@
 
 using namespace evermore;
 using evermore::test::check;
+using evermore::test::skip;
 
 EVERMORE_TEST(window_fitting_scale) {
     // Arbeitsfläche abzüglich Taskleiste, Rahmen eines Fensters bei 100 % (16x39 px).
@@ -144,13 +145,16 @@ int max_channel_diff(std::uint32_t a, std::uint32_t b) {
 
 // Zeichnet das Testbild offscreen mit der Ausgabe aus der Fabrik und vergleicht mit der Software-Referenz
 // (display.h compose).
-void presenter_case(const char* renderer, const char* name) {
+// required: WARP gibt es auf jedem Windows ab 10 (docs/plan.md), fehlt es, ist das ein Fehler; Hardware darf
+// fehlen.
+void presenter_case(const char* renderer, const char* name, bool required) {
     std::unique_ptr<Presenter> p;
     try {
         p = make_presenter(renderer, nullptr);
     } catch (const std::exception& e) {
-        std::printf("     übersprungen: %s nicht verfügbar (%s)\n", name, e.what());
-        return;
+        const std::string why = std::string(name) + " nicht verfügbar (" + e.what() + ")";
+        if (required) return check(false, why);
+        return skip(why);
     }
     const std::string n = name;
     const Image frame = test_frame();
@@ -196,10 +200,10 @@ void presenter_case(const char* renderer, const char* name) {
 }  // namespace
 
 EVERMORE_TEST(display_d3d11_warp_readback) {
-    presenter_case("warp", "WARP");
+    presenter_case("warp", "WARP", true);
 }
 EVERMORE_TEST(display_d3d11_hardware_readback) {
-    presenter_case("hardware", "Hardware");
+    presenter_case("hardware", "Hardware", false);
 }
 
 EVERMORE_TEST(display_presenter_factory) {

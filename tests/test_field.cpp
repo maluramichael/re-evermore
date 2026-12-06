@@ -29,6 +29,7 @@
 
 using namespace evermore;
 using evermore::test::check;
+using evermore::test::skip;
 
 namespace {
 
@@ -71,8 +72,7 @@ EVERMORE_TEST_DATA(field_matches_oracle) {
         if (it->is_directory() && std::filesystem::exists(it->path() / "wram.bin")) dirs.push_back(it->path());
     std::sort(dirs.begin(), dirs.end());
     if (dirs.empty()) {
-        std::printf("     übersprungen: kein Orakel unter %s\n", root.string().c_str());
-        return;
+        return skip("kein Orakel unter " + root.string());
     }
     std::vector<std::uint8_t> rom;
     const std::string rom_path = rom_dir + "/Secret of Evermore (Europe).sfc";
@@ -229,6 +229,7 @@ EVERMORE_TEST_DATA(field_matches_oracle) {
             check(bad == 0, name + ": HUD " + std::to_string(bad) + " Abweichungen (Kasten, Zeichen, CGRAM 8-15, BG3)");
         }
     }
+    if (checked == 0) return skip("kein Orakel-Prüfpunkt auf einer Feldkarte");
     evermore::test::progress("field_checkpoints_chars", chars_ok, checked);
     evermore::test::progress("field_checkpoints_cgram", cg_ok, cg_checked);
     evermore::test::progress("field_checkpoints_regs", regs_ok, regs_checked);
@@ -252,12 +253,12 @@ EVERMORE_TEST_DATA(field_sequence_matches_capture) {
     }
     std::vector<std::uint8_t> bin, ev;
     if (!read_all(dir / "frames.bin", bin) || !read_all(dir / "events.txt", ev)) {
-        std::printf("     übersprungen: keine Feldaufnahme unter %s\n", dir.string().c_str());
-        return;
+        return skip("keine Feldaufnahme unter " + dir.string());
     }
     constexpr std::size_t kCg = 34, kMaps = kCg + 512, kChars = kMaps + 0x1800, kW0 = kChars + 0x8000,
                           kW1 = kW0 + 0x2000, kRec = kW1 + 0xA0;
     std::map<int, std::size_t> record;  // Bild -> Offset in frames.bin
+    int total_frames = 0;               // über alle Karten, gegen leere Läufe
     for (std::size_t o = 0; o + kRec <= bin.size(); o += kRec)
         record[static_cast<int>(bin[o] | bin[o + 1] << 8 | bin[o + 2] << 16 | bin[o + 3] << 24)] = o;
     struct Event {
@@ -386,6 +387,7 @@ EVERMORE_TEST_DATA(field_sequence_matches_capture) {
         if (!field || !field_map(map) || rec_map != map || !filled)
             continue;  // vor dem ersten Füllen lädt der Lader noch
         ++frames;
+        ++total_frames;
         bool chars = true;
         for (int slot = 0; slot < static_cast<int>(room->graphics.size()) && slot < 256 && chars; ++slot)
             for (int q : {0, 1, 16, 17}) {
@@ -438,6 +440,7 @@ EVERMORE_TEST_DATA(field_sequence_matches_capture) {
         }
     }
     finish();
+    if (total_frames == 0) return skip("kein Bild der Aufnahme auf einer Feldkarte verglichen");
     check(bank_ok == bank_checked, "Bank $7F bis $A000 beim Füllen gleich in " + std::to_string(bank_ok) + " von " +
                                        std::to_string(bank_checked) + " Abzügen");
 }
