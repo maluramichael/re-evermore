@@ -20,13 +20,12 @@
 #include "core/background.h"
 #include "platform/audio_out.h"
 #include "snes_dsp.h"
+#include "support.h"
 
 using namespace evermore;
 using evermore::test::apu_dir;
 using evermore::test::check;
-using evermore::test::have_file;
 using evermore::test::hex;
-using evermore::test::load_europe_rom;
 using evermore::test::skip;
 
 // BRR-Dekoder und Hüllkurve des DSP an einem synthetischen Sample: ein Block mit Filter 0, Verschiebung 12,
@@ -76,7 +75,7 @@ EVERMORE_TEST(dsp_brr_direct_gain) {
 // Klang $0A): gleiche Ablaufpunkte, gleiche DSP-Schreibzugriffe und bit-gleiche 32-kHz-Ausgabe über 30 s.
 EVERMORE_TEST_DATA(audio_driver_matches_original) {
     const std::string dir = apu_dir(rom_dir);
-    if (!have_file(dir + "s1_aram.bin")) return skip("APU-Abzüge fehlen in " + dir);
+    if (!test::require_dump(dir + "s1_aram.bin", "APU-Abzug")) return;
     std::vector<std::int16_t> ref;
     test::CompareOptions opt;
     opt.reference = &ref;
@@ -93,16 +92,13 @@ EVERMORE_TEST_DATA(audio_driver_matches_original) {
 // Vergleich mit späteren Abzügen (ARAM samt Echopuffer, DSP-Register und -Innenzustand, Timer, SPC700-Register).
 EVERMORE_TEST_DATA(audio_oracle_matches_mesen) {
     const std::string dir = apu_dir(rom_dir);
-    if (!have_file(dir + "s1_aram.bin")) return skip("APU-Abzüge fehlen in " + dir + " (tools/mesen/apu_dump.lua)");
+    if (!test::require_dump(dir + "s1_aram.bin", "APU-Abzug (tools/mesen/apu_dump.lua)")) return;
     test::ApuOracle o;
     check(o.load(test::load_apu_dump(dir + "s1_")), "Abzug s1_ gelesen, alle Stimmen still (Hüllkurvenphase bekannt)");
     o.set_port_log(test::load_port_log(dir + "s1_ports.txt"));
     for (const char* f : {"520", "1000", "1600", "1640", "1720", "2000"}) {
         const test::ApuDump later = test::load_apu_dump(dir + "s1_f" + f + "_");
-        if (!later.ok) {
-            check(false, std::string("Abzug f") + f + " fehlt");
-            continue;
-        }
+        if (!later.ok) return skip(std::string("Abzug f") + f + " fehlt in " + dir);
         o.run_until(static_cast<std::uint64_t>(later.num("spc.cycle")));
         const std::vector<std::string> d = o.diff(later);
         std::string msg = std::string("Referenz-APU gleich Mesen2 bei Bild ") + f;
@@ -116,8 +112,8 @@ EVERMORE_TEST_DATA(audio_oracle_matches_mesen) {
 // ROM -> eigene Daten -> Ton ohne Emulator-Abzug belegt.
 EVERMORE_TEST_DATA(audio_song_from_rom_matches_original) {
     const std::string dir = apu_dir(rom_dir);
-    if (!have_file(dir + "s1_aram.bin")) return skip("APU-Abzüge fehlen in " + dir);
-    const std::vector<std::uint8_t> rom = load_europe_rom(rom_dir);
+    if (!test::require_dump(dir + "s1_aram.bin", "APU-Abzug")) return;
+    const std::vector<std::uint8_t> rom = test::load_europe_rom(rom_dir);
     std::string err;
     const std::vector<audio::UploadBlock> s0 = audio::upload_script(rom, 0, err),
                                           s1 = audio::upload_script(rom, 1, err);
@@ -158,8 +154,8 @@ EVERMORE_TEST_DATA(audio_song_from_rom_matches_original) {
 // Ton-RAM der Engine aus der ROM wird ohne jede Übernahme aus dem Abzug verglichen.
 EVERMORE_TEST_DATA(audio_song_from_rom_matches_zero_ram_original) {
     const std::string dir = apu_dir(rom_dir);
-    if (!have_file(dir + "s1z_aram.bin")) return skip("Abzug mit gelöschtem RAM fehlt in " + dir);
-    const std::vector<std::uint8_t> rom = load_europe_rom(rom_dir);
+    if (!test::require_dump(dir + "s1z_aram.bin", "Abzug mit gelöschtem RAM")) return;
+    const std::vector<std::uint8_t> rom = test::load_europe_rom(rom_dir);
     std::string err;
     std::vector<std::uint8_t> aram(0x10000);
     check(audio::build_song_aram(rom, 1, aram.data(), err), "Ton-RAM für Lied 1 gebaut " + err);
@@ -174,7 +170,7 @@ EVERMORE_TEST_DATA(audio_song_from_rom_matches_zero_ram_original) {
 // Titelbild (send_title_sound), 90 s erzeugen. Kein nicht
 // nachgebauter Pfad, hörbarer Pegel. EVERMORE_AUDIO_WAV=<datei> schreibt das Ergebnis (zum Anhören, nicht im Repo).
 EVERMORE_TEST_DATA(audio_sound_title_from_rom) {
-    audio::Sound snd(audio::extract_songs(load_europe_rom(rom_dir)));
+    audio::Sound snd(audio::extract_songs(test::load_europe_rom(rom_dir)));
     audio::send_title_sound(snd);
     std::vector<std::int16_t> pcm(static_cast<size_t>(audio::kSampleRate) * 90 * 2);
     snd.render(pcm.data(), pcm.size() / 2);

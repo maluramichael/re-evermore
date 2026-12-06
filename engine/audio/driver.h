@@ -12,9 +12,15 @@
 // Daten (Liedsequenzen, Instrumente, BRR-Samples, Tabellen des Treibers) kommen zur Laufzeit aus dem Ton-RAM, das
 // audio/song_data aus der ROM des Spielers füllt, genau wie es das Spiel über den IPL-Lader tut.
 //
-// Abgedeckt ist, was das Titellied (Lied 1) samt den Kommandos des Titelbilds braucht (Liste in docs/audio.md von
-// secret-of-evermore-re). Ein Pfad, der noch nicht nachgebaut ist, wird nicht geraten: unsupported() merkt sich die
-// Originaladresse, der Test schlägt fehl, die Engine protokolliert es.
+// Abgedeckt ist, was die Lieder und Klänge des Slice vom Einschalten bis in den Dschungel samt Lied 37 des Vorspanns
+// brauchen (Liste in docs/audio.md von secret-of-evermore-re). Ein Pfad, der noch nicht nachgebaut ist, wird nicht
+// geraten: unsupported() merkt sich die Originaladresse, der Test schlägt fehl, die Engine protokolliert es.
+//
+// Länge (docs/conventions.md, Richtwerte 60 und 800 Zeilen): eine Funktion je Routine des Originals, geteilt nur an
+// Unterprogrammen und Sprungzielen des Originals (seq_track, seq_note_on, voice_setup, dsp_tick). Längere Funktionen
+// wie dsp_voice_envelope, lfo_setup oder env_tail bilden je eine Routine des Originals ab; ein Schnitt an anderer
+// Stelle würde Register und Takt über künstliche Grenzen tragen und den Abgleich mit dem Original erschweren.
+// Deshalb liegen driver.cpp, driver_voice.cpp und driver_seq.cpp über 800 Zeilen.
 #include <cstdint>
 #include <functional>
 

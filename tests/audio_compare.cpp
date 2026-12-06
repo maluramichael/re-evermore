@@ -9,7 +9,6 @@
 #include "audio/apu.h"
 #include "audio/driver.h"
 #include "check.h"
-#include "rom/rom_check.h"
 
 namespace evermore::test {
 namespace {
@@ -109,22 +108,10 @@ std::string apu_dir(const std::string& rom_dir) {
     return rom_dir + "/../apu/";
 }
 
-bool have_file(const std::string& path) {
-    const DWORD a = GetFileAttributesA(path.c_str());
-    return a != INVALID_FILE_ATTRIBUTES && !(a & FILE_ATTRIBUTE_DIRECTORY);
-}
-
 std::string hex(unsigned value, int width) {
     char b[16];
     std::snprintf(b, sizeof(b), "%0*X", width, value);
     return b;
-}
-
-std::vector<std::uint8_t> load_europe_rom(const std::string& rom_dir) {
-    std::vector<std::uint8_t> rom;
-    const std::string p = rom_dir + "/Secret of Evermore (Europe).sfc";
-    load_rom(std::wstring(p.begin(), p.end()), rom);
-    return rom;
 }
 
 bool compare_driver(const std::string& label, const ApuDump& start, const std::vector<PortWrite>& writes, std::size_t n,

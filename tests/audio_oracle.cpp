@@ -2,6 +2,7 @@
 #include "audio_oracle.h"
 
 #include "audio/apu.h"
+#include "support.h"
 
 #include <cmath>
 #include <cstdio>
@@ -14,11 +15,6 @@ extern "C" {
 
 namespace evermore::test {
 namespace {
-
-std::vector<std::uint8_t> read_file(const std::string& path) {
-    std::ifstream f(path, std::ios::binary);
-    return std::vector<std::uint8_t>((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
-}
 
 std::uint8_t oracle_read(void* mem, std::uint16_t adr) {
     auto* o = static_cast<ApuOracle*>(mem);
@@ -52,8 +48,8 @@ long long ApuDump::num(const std::string& key, long long fallback) const {
 
 ApuDump load_apu_dump(const std::string& prefix) {
     ApuDump d;
-    d.aram = read_file(prefix + "aram.bin");
-    d.dsp = read_file(prefix + "dsp.bin");
+    read_file(prefix + "aram.bin", d.aram);  // fehlt sie, bleibt sie leer und d.ok falsch
+    read_file(prefix + "dsp.bin", d.dsp);
     std::ifstream f(prefix + "state.txt");
     std::string line;
     while (std::getline(f, line)) {

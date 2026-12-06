@@ -1,6 +1,6 @@
 #pragma once
 // Gemeinsame Helfer der Ton-Tests: Nachbau des Treibers (audio::Driver) gegen den echten Treiber in der Referenz-APU
-// (audio_oracle), Laden der Europa-ROM und der lokalen Mesen2-Abzüge.
+// (audio_oracle) und der Ordner der lokalen Mesen2-Abzüge.
 #include <cstdint>
 #include <string>
 #include <vector>
@@ -11,9 +11,7 @@ namespace evermore::test {
 
 // Ordner der APU-Abzüge: <rom-ordner>/../apu/ (nicht im Repo).
 std::string apu_dir(const std::string& rom_dir);
-bool have_file(const std::string& path);
 std::string hex(unsigned value, int width);
-std::vector<std::uint8_t> load_europe_rom(const std::string& rom_dir);
 
 struct CompareOptions {
     std::vector<std::int16_t>* reference = nullptr;  // bekommt die Ausgabe des Originals

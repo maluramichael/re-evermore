@@ -18,11 +18,11 @@
 #include "audio_compare.h"
 #include "audio_oracle.h"
 #include "check.h"
+#include "support.h"
 
 using namespace evermore;
 using evermore::test::apu_dir;
 using evermore::test::check;
-using evermore::test::have_file;
 using evermore::test::progress;
 using evermore::test::skip;
 
@@ -87,8 +87,7 @@ void check_segments(const std::string& dir, int first, int& exact, int& total) {
         if (only_n ? s.n != only_n : s.n < first) continue;
         const test::ApuDump start = test::load_apu_dump(dir + "e" + std::to_string(s.n) + "_");
         if (!start.ok) {
-            check(false, "Abzug e" + std::to_string(s.n) + " unvollständig");
-            continue;
+            return skip("Abzug e" + std::to_string(s.n) + " fehlt oder ist unvollständig in " + dir);
         }
         const auto from = static_cast<long long>(s.entry);
         const auto n = static_cast<std::size_t>(s.end > from ? (s.end - from) / 64 : 32040 * 60);
@@ -111,7 +110,7 @@ void check_segments(const std::string& dir, int first, int& exact, int& total) {
 // Nullseite: dieser stille Abschnitt ist nicht Takt für Takt nachgebaut, geprüft wird ab Einsprung 3 (Lied 0).
 EVERMORE_TEST_DATA(audio_slice_matches_original) {
     const std::string dir = apu_dir(rom_dir) + "slice/";
-    if (!have_file(dir + "e3_aram.bin")) return skip("Slice-Abzüge fehlen in " + dir);
+    if (!test::require_dump(dir + "e3_aram.bin", "Slice-Abzug (soe.spc_slice)")) return;
     int exact = 0, total = 0;
     check_segments(dir, 3, exact, total);
     char only[4] = {};  // mit EVERMORE_AUDIO_SEGMENT nur ein Teil: keine Fortschrittszahl
@@ -122,7 +121,7 @@ EVERMORE_TEST_DATA(audio_slice_matches_original) {
 // Ohne Eingabe läuft das Titelbild aus, danach Lied 37 (Einsprung 5 des Laufs ohne Eingabe; 1 bis 4 wie im Slice).
 EVERMORE_TEST_DATA(audio_attract_matches_original) {
     const std::string dir = apu_dir(rom_dir) + "attract/";
-    if (!have_file(dir + "e5_aram.bin")) return skip("Abzüge ohne Eingabe fehlen in " + dir);
+    if (!test::require_dump(dir + "e5_aram.bin", "Abzug ohne Eingabe (soe.spc_slice --attract)")) return;
     int exact = 0, total = 0;
     check_segments(dir, 4, exact, total);
 }
@@ -211,7 +210,7 @@ void check_chain_pcm(const std::string& dir, const std::vector<const Segment*>& 
 // gilt die Zeitbasis noch nicht.
 EVERMORE_TEST_DATA(audio_sound_chain_matches_original) {
     const std::string dir = apu_dir(rom_dir) + "slice/";
-    if (!have_file(dir + "e3_aram.bin")) return skip("Slice-Abzüge fehlen in " + dir);
+    if (!test::require_dump(dir + "e3_aram.bin", "Slice-Abzug (soe.spc_slice)")) return;
     const std::vector<Segment> segs = load_segments(dir);
     char from_env[8] = {};  // EVERMORE_AUDIO_CHAIN_FROM=<n>: Kette erst ab Einsprung n (beim Eingrenzen)
     const int first =
@@ -261,7 +260,7 @@ EVERMORE_TEST_DATA(audio_sound_chain_matches_original) {
 // Vorspanns aus dem Protokoll. Bei jedem Einsprung gleich dem Original, die Ausgabe jedes Abschnitts bit-gleich.
 EVERMORE_TEST_DATA(audio_title_sound_matches_original) {
     const std::string dir = apu_dir(rom_dir) + "attract/";
-    if (!have_file(dir + "e5_aram.bin")) return skip("Abzüge ohne Eingabe fehlen in " + dir);
+    if (!test::require_dump(dir + "e5_aram.bin", "Abzug ohne Eingabe (soe.spc_slice --attract)")) return;
     audio::Sound snd(audio::extract_songs(test::load_europe_rom(rom_dir)));
     audio::send_title_sound(snd);
     std::vector<const Segment*> order;

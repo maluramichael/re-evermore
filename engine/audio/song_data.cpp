@@ -6,14 +6,6 @@
 #include <stdexcept>
 
 namespace evermore::audio {
-namespace {
-
-// SNES-Adresse (HiROM, Bänke $80-$FF oder $C0-$FF gespiegelt) -> Dateiversatz.
-std::uint32_t file_offset(std::uint32_t bank, std::uint32_t addr) {
-    return ((bank & 0x3F) << 16) | (addr & 0xFFFF);
-}
-
-}  // namespace
 
 std::vector<UploadBlock> upload_script(const std::vector<std::uint8_t>& rom, int song, std::string& err) {
     std::vector<UploadBlock> out;
@@ -22,8 +14,7 @@ std::vector<UploadBlock> upload_script(const std::vector<std::uint8_t>& rom, int
         err = "Lied " + std::to_string(song) + " außerhalb der Tabelle";
         return out;
     }
-    const std::uint32_t p = rom[t] | rom[t + 1] << 8 | rom[t + 2] << 16;
-    std::uint32_t f = file_offset(p >> 16, p);
+    auto f = static_cast<std::uint32_t>(hirom_to_file(read_u24(rom, t)));
     if (f + 2 > rom.size()) {
         err = "Ladeskript außerhalb der ROM";
         return out;
@@ -37,7 +28,7 @@ std::vector<UploadBlock> upload_script(const std::vector<std::uint8_t>& rom, int
     for (std::uint32_t i = 0; i < n; ++i, f += 7) {
         UploadBlock b;
         b.len = read_u16(rom, f);
-        b.src = rom[f + 2] | rom[f + 3] << 8 | rom[f + 4] << 16;
+        b.src = read_u24(rom, f + 2);
         b.dst = read_u16(rom, f + 5);
         out.push_back(b);
     }
@@ -59,7 +50,7 @@ bool copy_block(const std::vector<std::uint8_t>& rom, const UploadBlock& b, std:
                 std::vector<bool>* written) {
     std::uint32_t bank = b.src >> 16, addr = b.src & 0xFFFF;
     for (std::uint32_t i = 0; i < b.len; ++i) {
-        const std::uint32_t off = file_offset(bank, addr);
+        const std::size_t off = hirom_to_file(bank << 16 | addr);
         if (off >= rom.size()) {
             err = "Quelle außerhalb der ROM";
             return false;
