@@ -86,13 +86,23 @@ PassClock PassClock::from_passes(const std::filesystem::path& path) {
     }
     constexpr std::string_view kOpMusic = "33";  // Skriptbefehl $33 MUSIC
     std::ifstream ops(path.parent_path() / "ops.txt");
+    std::uint32_t loading_tick = 0;
+    int loading_frame = -1;  // MUSIC, nach dem noch kein Befehl in einem späteren Bild kam
     for (std::string line; std::getline(ops, line);) {
         std::istringstream s(line);
         int f = 0;
         std::string tick, pc, op;
+        if (!(s >> f >> tick >> pc >> op)) continue;
         // ops.txt nennt nur das untere Wort des Takts ($0B19); der Vorspann bleibt darunter.
-        if (s >> f >> tick >> pc >> op && op == kOpMusic)
-            c.add_song_load(static_cast<std::uint32_t>(std::stoul(tick, nullptr, 16)), f);
+        const auto t = static_cast<std::uint32_t>(std::stoul(tick, nullptr, 16));
+        if (loading_frame >= 0 && t == loading_tick && f > loading_frame) {
+            c.add_song_load(t, loading_frame, f);
+            loading_frame = -1;
+        }
+        if (op != kOpMusic) continue;
+        c.add_song_load(t, f);
+        loading_tick = t;
+        loading_frame = f;
     }
     return c;
 }

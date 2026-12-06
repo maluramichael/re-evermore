@@ -675,6 +675,8 @@ void visit(E2eRun& run, const E2eData& d, const Checkpoint& c, const std::filesy
         return;
     }
     ++tally.reached;
+    if (c.number == evermore::test::kSongLoadCheckpoint && !d.intro_clock.knows_song_loads())
+        return skip(c.name + ": liegt in einem Liedwechsel, ops.txt neben passes.txt fehlt");
     const Result r = compare(s.ppu(), c, out_dir);
     if (dump_memory()) write_bytes(out_dir / (c.dir.filename().string() + ".wram"), std::as_bytes(scene_memory(s)));
     tally.exact += r.bad_pixels == 0;

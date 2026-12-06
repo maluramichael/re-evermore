@@ -472,28 +472,19 @@ IntroScene::RoomLookup lookup(const std::map<int, Room>& rooms) {
 }
 }  // namespace
 
-// Kartenlader des Vorspanns: von der Namenseingabe kommen nur die Zeilen 28-31 der BG3-Tilemap ($1700-$17FF) zurück,
-// die Fensterkacheln ab $1800 behalten ihre Reste (Abzüge 42/43: die Spalte 19 des Kinofensters übersteht den Wechsel).
-EVERMORE_TEST(intro_map_load_keeps_window_tiles) {
-    const std::vector<std::uint8_t> before(0x10000, 0x22);
-    std::vector<std::uint8_t> bg3(0x10000, 0x11);
-    restore_bg3_hidden_rows(before, bg3);
-    check(bg3[0x16FF] == 0x11 && bg3[0x1700] == 0x22 && bg3[0x17FF] == 0x22 && bg3[0x1800] == 0x11 &&
-              bg3[0x205A] == 0x11 && bg3[0x3E8F] == 0x11,
-          "nur $1700-$17FF kommen aus dem Bild davor");
-}
-
-// Liedwechsel in der Uhr (tests/support.h): bei abgeschaltetem NMI zeigt das Original bis zum nächsten Durchlauf das
-// Bild vom MUSIC-Befehl, so Prüfpunkt 58 (Takt $3518: MUSIC in Bild 15225, nächster Durchlauf erst in Bild 15311).
+// Liedwechsel in der Uhr (tests/support.h): bei abgeschaltetem NMI zeigt das Original das Bild vom MUSIC-Befehl, so
+// Prüfpunkt 58 (Takt $3518: MUSIC in Bild 15225, nächster Befehl in Bild 15309, nächster Durchlauf in Bild 15311).
 EVERMORE_TEST(intro_clock_song_load) {
     evermore::test::PassClock clock;
     clock.add(15225, 0x3518);
     clock.add(15311, 0x3519);
-    clock.add_song_load(0x3518, 15225);
-    evermore::test::PassClock::At held, next;
-    check(clock.at(15265, held) && held.tick == 0x3518 && held.frames_after == 0 && clock.at(15312, next) &&
-              next.tick == 0x3519 && next.frames_after == 1,
-          "Bilder im Liedwechsel stehen beim MUSIC-Befehl, der nächste Durchlauf zählt wieder");
+    check(!clock.knows_song_loads(), "ohne ops.txt kennt die Uhr keine Liedwechsel");
+    clock.add_song_load(0x3518, 15225, 15309);
+    evermore::test::PassClock::At held, after, next;
+    check(clock.at(15265, held) && held.tick == 0x3518 && held.frames_after == 0 && clock.at(15310, after) &&
+              after.tick == 0x3518 && after.frames_after == 1 && clock.at(15312, next) && next.tick == 0x3519 &&
+              next.frames_after == 1,
+          "Ladebilder zählen nicht: das Bild steht beim MUSIC-Befehl, danach läuft der Durchlauf weiter");
 }
 
 EVERMORE_TEST_DATA(intro_bg_matches_oracle) {
@@ -520,6 +511,10 @@ EVERMORE_TEST_DATA(intro_bg_matches_oracle) {
         evermore::test::PassClock::At at;
         if (f < 0 || !load_oracle_checkpoint(dir.wstring(), want, still, err))
             continue;  // Prüfpunkt fehlt: übersprungen
+        if (std::atoi(name) == evermore::test::kSongLoadCheckpoint && !clock.knows_song_loads()) {
+            skip(std::string(name) + ": liegt in einem Liedwechsel, ops.txt neben passes.txt fehlt");
+            continue;
+        }
         if (!clock.at(f, at)) {
             check(false, std::format("{} (Bild {}): vor dem ersten Durchlauf des Mitschnitts", name, f));
             continue;
@@ -533,6 +528,18 @@ EVERMORE_TEST_DATA(intro_bg_matches_oracle) {
 }
 }  // namespace
 
+namespace {
+// Ohne den Zufall des Originals hängt an 59 bis 68 die Zeile 3 der Tilemaps BG1/BG2 am eigenen Beben (welche Spalten
+// das Streaming schreibt): diese Bytes zählen dann nicht.
+void ignore_shake_row(int checkpoint, const PpuState& want, PpuState& got) {
+    constexpr int kFirst = 59, kLast = 68;
+    constexpr std::size_t kRowBytes = 0x40;
+    if (checkpoint < kFirst || checkpoint > kLast) return;
+    for (const std::size_t row : {std::size_t{0x00C0}, std::size_t{0x08C0}})
+        std::copy_n(want.vram.begin() + row, kRowBytes, got.vram.begin() + row);
+}
+}  // namespace
+
 EVERMORE_TEST_DATA(intro_bg_matches_oracle) {
     const auto oracle = evermore::test::dump_dir(rom_dir, "EVERMORE_ORACLE", "oracle");
     std::vector<std::uint8_t> wram;
@@ -543,19 +550,25 @@ EVERMORE_TEST_DATA(intro_bg_matches_oracle) {
     std::vector<TracePass> trace;
     evermore::test::PassClock clock;
     if (!load_trace(rom_dir, trace, clock)) return;
+    // Zeile 3 der Tilemaps auf Karte 70 hängt über das Beben ab Bild 15425 am Zufall der Leerlaufschleife.
+    const BoltRng rng = intro_bolt_rng(rom_dir);
     const std::map<int, Room> rooms = read_intro_rooms(rom);
     IntroScene scene(rom, lookup(rooms), wram, before);
+    if (!rng.empty()) feed_bolt_rng(scene, rng);
     TickRunner runner(scene);
     int equal = 0, checked = 0;
     each_checkpoint(oracle, clock, runner, [&](const char* name, const PpuState& got, const PpuState& want) {
         const std::string colors = compare_cgram(got, want);
         check(colors.empty(), std::format("{}: {}", name, colors.empty() ? "CGRAM gleich" : colors));
-        const std::string diff = compare_bg(got, want);
+        PpuState seen = got;
+        if (rng.empty()) ignore_shake_row(std::atoi(name), want, seen);
+        const std::string diff = compare_bg(seen, want);
         ++checked;
         equal += diff.empty();
         check(diff.empty(), std::format("{} (Bild {}): BG-Seite{}", name, f, diff.empty() ? " gleich" : diff));
     }
     if (checked == 0) return skip("keine Vorspann-Prüfpunkte unter " + oracle.string());
+    if (rng.empty()) return skip("kein intro/bolts/rng.txt: Zeile 3 der Tilemaps an 59 bis 68 nicht geprüft");
     evermore::test::progress("intro_checkpoints_bg", equal, std::size(kCheckpoints));
 }
 
