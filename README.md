@@ -61,6 +61,8 @@ The game starts with "Skip the intro" on: the logo and title build-up run to "Pr
 
 Keys: arrows = D-pad, W = X, A = Y, S = B, D = A, Q/E = L/R, Enter = Start, Backspace = Select (changeable in `evermore.ini`). Developer keys for quick iteration: F1 overlay, P pause, Tab fast forward, + and - speed, F5 save and F10 load into the selected slot (1 to 9), Esc menu of the nine slots with preview image.
 
+The architecture (layers, modules, data flow) is described in [docs/architecture.md](docs/architecture.md).
+
 ## Layout
 
 ```

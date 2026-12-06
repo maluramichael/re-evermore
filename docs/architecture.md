@@ -1,0 +1,82 @@
+# Architecture
+
+re-evermore is a C++20 engine for Secret of Evermore (SNES, 1995) for Windows. It reads the player's own ROM once, converts it into data structures of its own, and then plays the game from that data. No emulator and no code from the ROM runs. This document says where things live and how data flows. The rules the code follows are in [conventions.md](conventions.md) (German), the plan and the milestones in [plan.md](plan.md) (German).
+
+## Principles
+
+1. **Meaning first, SNES output second.** Game logic, the script VM, actors, menus and windows keep state with a meaning (map, camera, a figure at x/y with an animation frame, a window, a cursor). Only a separate output layer turns that state into SNES form (`PpuState`: VRAM, CGRAM, OAM and registers). Today every scene produces `PpuState` because the tests compare each frame byte for byte with recordings of the real game. Later a native output can draw the same state without the SNES limits.
+2. **Data, not ROM code.** Bytecode (event scripts, animation scripts) and big tables (metasprites, songs) are read through a data view over the checked ROM. No ROM code runs.
+3. **Swappable graphics.** The window and the scenes know only the `Presenter` interface. Direct3D 11 is the default, WARP (software) the fallback.
+4. **Deterministic.** One logic frame is one step of a scene. The same inputs give the same frames, so a save slot is "the inputs since the start" and can be replayed. Frames the original loses under CPU load are never reproduced; tests compare such places tick by tick.
+5. **Oracle tests.** Mesen2 recordings (checkpoints with VRAM, CGRAM, OAM, registers, sound) are the reference. A step is done when the engine equals them.
+
+## Layers
+
+Dependencies point downwards only.
+
+```
+app/ launcher/ setup/          programs: evermore.exe, launcher, installer
+  engine/game                  session, game loop, flow of scenes, save slots, dev tools
+  engine/scene  engine/debug   scenes (boot, name entry, load menu, intro, field), overlay and slot menu
+  engine/script engine/sprite  script VM, actors, animation VM, sprite output
+  engine/text   engine/world   text and windows, maps, movement and collision
+  engine/gfx    engine/audio   PPU renderer, sound driver port (APU)
+  engine/platform              window, Direct3D 11 presenter, audio out
+  engine/codec  engine/rom  engine/save  engine/core
+```
+
+| Module | What it holds |
+|---|---|
+| `core` | bytes, colors, SHA-1, UTF-8, log, background mode (`EVERMORE_BACKGROUND`), handles |
+| `rom` | recognizes the six retail releases, loads the ROM, strips a copier header |
+| `codec` | LZSS, the 2D word codec of the map grid, the 16-mode tile codec |
+| `world` | map blobs (header, triggers, families, blocks, animation), collision, step width, camera |
+| `text` | the game's text engine: dialogue tables, two variable-width fonts, windows |
+| `script` | the event script VM (`vm`, `ops`, `expr`), the main-loop pieces the scripts rely on |
+| `sprite` | actors (position, layer, frame, palette), the animation VM, the data view of metasprites, and the SNES output (display list, OAM, sprite character uploads, OBJ palettes) |
+| `gfx` | `PpuState` (the contract), the renderer (pixel-equal to Mesen), dump loader, map drawing |
+| `audio` | a bit-exact C++ port of the Squaresoft sound driver, APU, song data |
+| `scene` | the scenes themselves, see below |
+| `game` | session, `Game`, `Flow`, stages, save slots, input, clock |
+| `debug` | overlay, key help, slot menu (developer tools, not part of the game) |
+| `platform` | Win32 window, display modes and Alt+Enter, presenter, audio output |
+
+## Scenes
+
+A scene is a pair: the **state** (what the game knows) and its **SNES output** (how it looks as `PpuState`). Files ending in `_snes` are the output half.
+
+- `boot` runs from power-on through the Squaresoft logo to the title screen, frame for frame (title script, bolts, actors).
+- `name_entry` and `load_menu`/`load_confirm` are the menus after START.
+- `intro` runs the 1965 prologue on the game's own event scripts and hands over to the first map.
+- `field` and `field_snes` are a map with its streaming, `actors`, `party`, `steering` and `player` are the figures and the player's control, `hud` the boxes at the screen edge.
+
+What a scene leaves for the next one (the original cleans up nothing, the next scene builds on the leftovers) is the `SceneCarry`: the VM memory, bank `$7F` of the last map, and for a map that continues an intro the map and figure output as they stand.
+
+## Data flow of one frame
+
+```
+keys (window) -> KeyMap -> pad bits -> Flow::step -> current Scene::step
+                                              |            |
+                                   next_scene() on exit    v
+                                                        PpuState -> ppu_render -> Image -> Presenter -> screen
+                                                        sounds   -> GameAudio -> sound driver port -> audio out
+```
+
+`Session` creates the data (`GameData`, read once from the ROM), the first scene, audio and `Game`, and runs the main loop on a fixed logic clock (60 Hz, or 50 Hz like the European original) separate from the display rate. `Game` adds the developer tools (pause, single step, fast forward, layer switches, nine save slots with preview, restart of a scene, skipping a running film). `Flow` owns the current scene, decides the next one when a scene exits (title, name entry or load menu, intro, field) and records all inputs. A save slot is a copy of the scene plus the input list; from a file it is replayed in slices over several loop passes.
+
+## Test seams
+
+Tests drive the same classes the game uses, without a window sound or real time:
+
+- `PassClock` and the trace of a Mesen run map oracle frames to engine ticks (`tests/support.h`).
+- `IntroSeam` lets the comparison with the oracle align one value that depends on when the player pressed START in the original. The game never sets it.
+- `GameSetup::skip_intro` is off by default, so tests, the gallery and oracle comparisons play every film as the original.
+- E2E tests (`tests/test_e2e.cpp`) compare the whole run against the checkpoints; checkpoints that still differ are listed with their reason, and the test turns red when one of them becomes equal.
+
+## Programs
+
+- `evermore.exe` (`app/`): command line (`options`), window, session. `-shot` and `-shot-at` save a picture and exit (used by `tools/shots.ps1` for the README gallery).
+- `re-evermore-launcher.exe` (`launcher/`): ROM choice and a tab for every setting of the engine. Each setting is a switch of `evermore.exe`.
+- `re-evermore-setup.exe` (`setup/`): per-user installer, asks for the ROM.
+
+Whoever adds a module, moves code between layers or adds a setting updates this file in the same commit.
