@@ -57,8 +57,10 @@ int run(const Options& o) {
             return 0;
         }
         std::string err;
-        session =
-            game::Session::create({std::move(rom), o.rom, o.room, o.start, o.logic_hz, o.sram, o.keys, exe_dir()}, err);
+        // Standard: Film überspringen; unbeaufsichtigte Läufe spielen wie das Original (Tests, Galerie).
+        const bool skip_intro = o.skip_intro.value_or(!background_mode());
+        session = game::Session::create(
+            {std::move(rom), o.rom, o.room, o.start, o.logic_hz, o.sram, o.keys, skip_intro, exe_dir()}, err);
         if (!session) return report(err), 1;
     }
     const std::wstring ini = exe_dir() + L"\\evermore.ini";

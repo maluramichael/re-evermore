@@ -91,6 +91,11 @@ EVERMORE_TEST(app_options) {
     check(!parse_options({L"-rom", L"x.sfc", L"-shot-at", L"5"}).error.empty(), "-shot-at ohne -shot ist ein Fehler");
     check(!parse_options({L"-rom", L"x.sfc", L"-shot", L"a.bmp", L"-shot-at", L"-1"}).error.empty(),
           "-shot-at nur ab 0");
+    o = parse_options({L"-skipintro", L"off"});
+    check(o.error.empty() && o.skip_intro == false, "-skipintro off");
+    check(parse_options({L"-skipintro", L"on"}).skip_intro == true, "-skipintro on");
+    check(!parse_options({}).skip_intro, "ohne -skipintro: kein Wert (Standard entscheidet main)");
+    check(!parse_options({L"-skipintro", L"x"}).error.empty(), "-skipintro nur on oder off");
     check(!parse_options({L"-quit", L"abc"}).error.empty(), "-quit ohne Zahl ist ein Fehler");
     check(!parse_options({L"-fullscreen"}).error.empty(), "unbekannte Option ist ein Fehler");
     check(parse_options({L"-background"}).background, "-background");

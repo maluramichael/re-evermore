@@ -30,6 +30,11 @@ struct Snapshot {
 // Vergleich ihn hier an, wie er auch die Eingabezeitpunkte des Orakels übernimmt (tests/test_e2e.cpp).
 using IntroSeam = std::function<void(SceneCarry& carry)>;
 
+// Bild des Titels mit "Press START" (Prüfpunkt 16-titel-press-start): bis dahin laufen Logo und Titelaufbau als Film.
+constexpr int kTitlePressStartFrame = 2121;
+// Mehr Logikbilder spielt skip_film nie (der ganze Vorspann hat gut 16000 Durchläufe).
+constexpr int kMaxSkipSteps = 60000;
+
 class Flow {
 public:
     // first: erste Szene (Logo beim Einschalten oder ein Einstieg mitten im Slice). Die Karte des Vorspanns muss in
@@ -42,6 +47,14 @@ public:
     // Logikbilder seit dem Start des Ablaufs.
     std::size_t ticks() const { return inputs_.size(); }
     const std::vector<std::uint16_t>& inputs() const { return inputs_; }
+
+    // Läuft gerade ein Film, den man überspringen kann: Logo und Titelaufbau bis "Press START", oder der Vorspann bis
+    // zur ersten Karte.
+    bool film_running() const;
+    // Spielt den laufenden Film ohne Tasten und ohne Echtzeit zu Ende (genau die Logikbilder des Originals, nur nicht
+    // gezeigt), also bis "Press START" bzw. bis zur Szene danach. Gibt die Zahl der Logikbilder zurück, 0 ohne Film.
+    // Die Bilder stehen in inputs() wie alle anderen: Plätze und Nachspielen bleiben gleich.
+    int skip_film();
 
     Snapshot save() const;
     void load(const Snapshot& s);

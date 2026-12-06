@@ -34,6 +34,11 @@ struct GameSetup {
     std::string rom;  // SHA1 der geladenen ROM, für die Platz-Dateien (Plätze anderer ROMs lädt das Spiel nicht)
     // Zeit je Durchlauf für das Nachspielen eines Platzes aus einer Datei; 0: ein Logikbild je Durchlauf (Tests).
     double replay_budget_ms = 10.0;
+    // Logo, Titelaufbau und Vorspann überspringen (Einstellung "Intro überspringen"): der Film läuft Bild für Bild wie
+    // im Original, nur ohne Echtzeit und ohne Bild; der Titel erscheint bei "Press START", der Vorspann endet auf
+    // Karte 70. Aus: alles wie im Original (Tests, Orakel-Vergleich). Esc überspringt einen laufenden Film auch
+    // mit false (statt das Menü der Plätze zu öffnen).
+    bool skip_intro = false;
     IntroSeam intro_seam;  // nur Vergleich mit dem Orakel (game/flow.h), leer im Spiel
 };
 
@@ -88,6 +93,9 @@ private:
         std::optional<Replay> replay;
     };
 
+    // Esc neu gedrückt während ein Film läuft: der Film wird übersprungen, Esc gehört dann nicht dem Menü.
+    bool film_skip_requested(const debug::KeyDown& keys);
+    void skip_film();
     bool apply(const debug::DebugActions& a);
     void run_steps(const debug::KeyDown& keys, int steps);
     std::uint16_t pad(const debug::KeyDown& keys);
@@ -118,6 +126,8 @@ private:
     int song_ = -1;               // läuft gerade (-1: noch keins gestartet)
     SoundForward sounds_;
     bool fast_ = false;
+    bool esc_down_ = false;      // Esc im letzten Durchlauf unten (Flanke)
+    bool esc_consumed_ = false;  // Esc hat einen Film übersprungen: das Menü sieht es erst nach dem Loslassen
     double fps_ = 0, logic_rate_ = 0;
     std::function<void(int frame)> before_step_;
 };

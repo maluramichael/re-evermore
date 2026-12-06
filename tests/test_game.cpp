@@ -458,6 +458,54 @@ void check_title_sounds(const std::string& rom_dir, const std::vector<SoundComma
 
 }  // namespace
 
+EVERMORE_TEST_DATA(game_skip_intro) {
+    // Einstellung "Intro überspringen": Logo und Titelaufbau laufen ohne Bild bis "Press START", der Vorspann bis Karte
+    // 70. Der Stand ist genau der, den der Ablauf ohne Überspringen mit leeren Tasten erreicht (gleiche Logikbilder).
+    const auto data = game_data(rom_dir);
+    if (!data) return check(false, "Europa-ROM geladen");
+    GameSetup setup;
+    setup.skip_intro = true;
+    Game game(*data, std::make_unique<BootStage>(*data), setup);
+    const Scene& title = game.flow().scene();
+    check(title.kind() == SceneKind::Boot && title.frame() == kTitlePressStartFrame,
+          "Einschalten: gleich beim Titel mit Press START, ist Bild " + std::to_string(title.frame()));
+    Flow plain(*data, std::make_unique<BootStage>(*data));
+    while (plain.scene().frame() < kTitlePressStartFrame) plain.step(0);
+    check(same_ppu(title.ppu(), plain.scene().ppu()), "Titelbild gleich dem ohne Überspringen");
+    check(game.flow().ticks() == plain.ticks(), "dieselben Logikbilder gespielt, nur ohne Echtzeit");
+
+    // Vorspann: START im Titel, Name, START. Der Vorspann wird beim Eintritt übersprungen und endet auf Karte 70.
+    Window w = hidden_window();
+    std::string err;
+    auto script = KeyScript::parse(start_keys(evermore::test::kSliceStartStep) + ",2300:Up,2310:S,2320:Enter", err);
+    if (!script) return check(false, "-keys gelesen: " + err);
+    game.set_before_step([&](int frame) { script->send(w.hwnd(), frame); });
+    const debug::KeyDown keys = [&w](int vk) { return w.key_down(vk); };
+    for (int i = 0; i < 4000 && game.flow().scene().kind() != SceneKind::Field; ++i) game.update(keys, 1);
+    const Scene& field = game.flow().scene();
+    check(field.kind() == SceneKind::Field && field.info().map == kIntroEndMap,
+          "nach der Namenseingabe gleich auf Karte 70 (Vorspann übersprungen)");
+    check(field.frame() < 20000 && field.frame() > 18000, "Bild der Karte wie nach dem ganzen Vorspann (ca. 18460)");
+}
+
+EVERMORE_TEST_DATA(game_esc_skips_film) {
+    // Esc überspringt einen laufenden Film auch mit der Einstellung aus und öffnet dort nicht das Menü; im Titel
+    // danach (Press START) öffnet Esc wieder das Menü.
+    const auto data = game_data(rom_dir);
+    if (!data) return check(false, "Europa-ROM geladen");
+    GameSetup setup;  // skip_intro aus
+    Game game(*data, std::make_unique<BootStage>(*data), setup);
+    FakeKeys keys;
+    const debug::KeyDown q = keys.query();
+    for (int i = 0; i < 100; ++i) game.update(q, 1);
+    check(game.flow().scene().frame() < 200, "ohne Einstellung: Logo läuft in Echtzeit");
+    evermore::test::tap(game, keys, VK_ESCAPE);
+    check(game.flow().scene().frame() == kTitlePressStartFrame, "Esc im Logo: Film übersprungen");
+    check(!game.debug_state().menu, "Esc hat das Menü nicht geöffnet");
+    evermore::test::tap(game, keys, VK_ESCAPE);
+    check(game.debug_state().menu, "Esc beim Titel (kein Film mehr): Menü der Plätze");
+}
+
 EVERMORE_TEST_DATA(game_flow_logo_to_intro) {
     // Ganzer Ablauf unsichtbar: START über den Testkanal an das versteckte Fenster, dann in der Namenseingabe
     // ein Zeichen (hoch, B) und START, weiter in den Vorspann (Karte 49, scene/intro.h).

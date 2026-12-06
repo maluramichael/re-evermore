@@ -61,8 +61,9 @@ std::wstring ini_path() {
 }
 
 // Einstellungen nur außerhalb des Hintergrundmodus schreiben (HANDBUCH.md Abschnitt 18).
-void save_settings(const std::wstring& rom, int room) {
+void save_settings(const std::wstring& rom, int room, bool skip_intro) {
     if (background_mode()) return;
+    WritePrivateProfileStringW(L"launcher", L"skip_intro", skip_intro ? L"1" : L"0", ini_path().c_str());
     WritePrivateProfileStringW(L"launcher", L"rom", rom.c_str(), ini_path().c_str());
     WritePrivateProfileStringW(L"launcher", L"room", std::to_wstring(room).c_str(), ini_path().c_str());
 }
@@ -104,9 +105,11 @@ bool play(HWND dlg) {
     const std::wstring rom = dialog_text(dlg, IDC_ROM), exe = engine_path();
     if (exe.empty() || check_rom_file(rom).status != RomStatus::Supported) return false;
     const int room = selected_room(dlg);
-    save_settings(rom, room);
+    const bool skip_intro = IsDlgButtonChecked(dlg, IDC_SKIP) == BST_CHECKED;
+    save_settings(rom, room, skip_intro);
     std::wstring line = L"\"" + exe + L"\" -rom \"" + rom + L"\"";
     if (room != kNoRoom) line += L" -room " + std::to_wstring(room);
+    line += skip_intro ? L" -skipintro on" : L" -skipintro off";
     if (background_mode()) line += L" -quit 1";  // Testlauf: Engine beendet sich selbst
     std::vector<wchar_t> buf(line.begin(), line.end());
     buf.push_back(0);
@@ -123,7 +126,9 @@ bool play(HWND dlg) {
 void fill_controls(HWND dlg, const LauncherState& st) {
     std::wstring rom = st.rom_arg;
     int room = kNoRoom;
+    bool skip_intro = true;  // Standard: an
     if (!background_mode()) {
+        skip_intro = GetPrivateProfileIntW(L"launcher", L"skip_intro", 1, ini_path().c_str()) != 0;
         wchar_t buf[MAX_PATH] = {};
         GetPrivateProfileStringW(L"launcher", L"rom", L"", buf, MAX_PATH, ini_path().c_str());
         if (rom.empty()) rom = buf;
@@ -131,6 +136,7 @@ void fill_controls(HWND dlg, const LauncherState& st) {
     }
     if (rom.empty()) rom = read_user_registry(kUninstallKey, L"RomPath");
     SetDlgItemTextW(dlg, IDC_ROM, rom.c_str());
+    CheckDlgButton(dlg, IDC_SKIP, skip_intro ? BST_CHECKED : BST_UNCHECKED);
     SendDlgItemMessageW(dlg, IDC_ROOM, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"None: play from the start"));
     for (int i = 0; i < kRoomCount; ++i) {
         const std::wstring item = L"Map " + std::to_wstring(i) + (i == kCathedralRoom ? L" (cathedral)" : L"");
@@ -175,7 +181,8 @@ INT_PTR CALLBACK dialog_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp) {
                     if (play(dlg)) close_dialog(dlg);
                     return TRUE;
                 case IDCANCEL:
-                    save_settings(dialog_text(dlg, IDC_ROM), selected_room(dlg));
+                    save_settings(dialog_text(dlg, IDC_ROM), selected_room(dlg),
+                                  IsDlgButtonChecked(dlg, IDC_SKIP) == BST_CHECKED);
                     close_dialog(dlg);
                     return TRUE;
             }

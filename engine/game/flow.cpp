@@ -96,6 +96,23 @@ void Flow::step(std::uint16_t buttons) {
     if (auto next = next_scene()) enter(std::move(next));
 }
 
+bool Flow::film_running() const {
+    const Scene& s = *scene_;
+    if (s.exit() != SceneExit::None) return false;
+    if (s.kind() == SceneKind::Intro) return true;
+    return s.kind() == SceneKind::Boot && s.frame() < kTitlePressStartFrame;
+}
+
+int Flow::skip_film() {
+    const SceneKind kind = scene_->kind();
+    int steps = 0;
+    while (steps < kMaxSkipSteps && scene_->kind() == kind && film_running()) {
+        step(0);
+        ++steps;
+    }
+    return steps;
+}
+
 Snapshot Flow::save() const {
     return {scene_->clone(), entry_->clone(), inputs_, entry_ticks_};
 }

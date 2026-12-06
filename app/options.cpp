@@ -95,6 +95,11 @@ bool parse_game(const std::wstring& a, const std::wstring& v, Options& o) {
         o.sram = v;
     } else if (a == L"-keys") {
         o.keys = ascii(v);
+    } else if (a == L"-skipintro") {
+        if (v == L"on" || v == L"off")
+            o.skip_intro = v == L"on";
+        else
+            o.error = L"-skipintro expects on or off";
     } else {
         return false;
     }

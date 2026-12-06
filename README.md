@@ -27,7 +27,7 @@ A new engine for Secret of Evermore (Squaresoft, SNES, 1995), written in C++ for
 ![Progress](docs/progress.svg)
 <!-- status:end -->
 
-The engine recognizes all six retail releases of the game and accepts the English Europe release (SHA1 `ae17166919fdfdf26cc5771f83cfd19eaf71806c`). It decodes all 127 maps from the ROM (graphics list, tile graphics, palettes, the compressed cell grid and the stamp dictionary) and draws a map from that data; the gallery above shows maps drawn this way. Characters, scripts, combat, menus and sound follow. The plan is in [docs/plan.md](docs/plan.md) (German).
+The engine recognizes all six retail releases of the game and accepts the English Europe release (SHA1 `ae17166919fdfdf26cc5771f83cfd19eaf71806c`). It decodes all 127 maps from the ROM (graphics list, tile graphics, palettes, the compressed cell grid and the stamp dictionary) and draws a map from that data; the gallery above shows maps drawn this way. The intro from the logo to the first playable map runs frame for frame like the original, including the music driver. Combat, ring menu, the jet and the jungle follow. The plan is in [docs/plan.md](docs/plan.md) (German).
 
 ## Trying it
 
@@ -47,12 +47,19 @@ Tests that need the ROM look for `.local/roms/Secret of Evermore (Europe).sfc` a
 ## Running
 
 ```
-re-evermore-launcher.exe              # choose the ROM and a map, then Play
-evermore.exe -rom "Secret of Evermore (Europe).sfc" -room 16
-evermore.exe -rom <file> -room 24 -shot thraxx.bmp   # save the whole map as an image and exit
-evermore.exe -rom <file> -check       # check the ROM and exit
-evermore.exe -background -quit 2      # unattended run: never takes focus
+re-evermore-launcher.exe              # choose the ROM, Play (with the "Skip the intro" setting)
+evermore.exe -rom "Secret of Evermore (Europe).sfc"            # start at the logo, skips the intro by default
+evermore.exe -rom <file> -skipintro off                        # play logos, title sequence and prologue as the original
+evermore.exe -rom <file> -room 16                              # open one map
+evermore.exe -rom <file> -room 24 -shot map.bmp                # save the whole map as an image and exit
+evermore.exe -rom <file> -shot frame.bmp -shot-at 3450         # picture of the running game at frame 3450 and exit
+evermore.exe -rom <file> -check                                # check the ROM and exit
+evermore.exe -background -quit 2                               # unattended run: never takes focus
 ```
+
+The game starts with "Skip the intro" on: the logo and title build-up run to "Press START", and the prologue after the name entry runs to the first playable map (Esc skips a running film even with the setting off). The skipped frames are played exactly as the original plays them, just without waiting and drawing, so the game state is the same.
+
+Keys: arrows = D-pad, W = X, A = Y, S = B, D = A, Q/E = L/R, Enter = Start, Backspace = Select (changeable in `evermore.ini`). Developer keys for quick iteration: F1 overlay, P pause, Tab fast forward, + and - speed, F5 save and F10 load into the selected slot (1 to 9), Esc menu of the nine slots with preview image.
 
 ## Layout
 

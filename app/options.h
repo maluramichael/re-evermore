@@ -32,6 +32,9 @@ struct Options {
     int logic_hz = 60;
     std::wstring sram;
     std::string keys;
+    // -skipintro on|off: Logo, Titelaufbau und Vorspann überspringen (game/game.h). Ohne Angabe: an, im
+    // Hintergrundmodus (Tests, Galerie) aus, damit der Ablauf wie im Original bleibt.
+    std::optional<bool> skip_intro;
     std::wstring error;  // nicht leer: Aufruf fehlerhaft
 };
 

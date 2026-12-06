@@ -67,6 +67,7 @@ std::unique_ptr<Session> Session::create(SessionOptions o, std::string& error) {
         if (!first) return nullptr;
         s->audio_ = std::make_unique<GameAudio>(s->data_->rom());
         setup.logic_hz = o.logic_hz;
+        setup.skip_intro = o.skip_intro;
         setup.keys = key_map(o.exe_dir);
         setup.devstate_dir = devstate_dir(o.exe_dir);
         // Plätze gehören zur ROM: SHA1 der kopflosen Bytes, wie rom/rom_check ihn bildet.

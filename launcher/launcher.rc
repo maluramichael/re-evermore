@@ -16,6 +16,7 @@ BEGIN
     LTEXT           "", IDC_STATUS, 12, 42, 276, 24
     LTEXT           "Developer option: open a map instead of the game:", -1, 12, 70, 276, 10
     COMBOBOX        IDC_ROOM, 12, 82, 140, 200, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+    AUTOCHECKBOX    "Skip the intro (logos, opening, prologue)", IDC_SKIP, 12, 104, 150, 10
     DEFPUSHBUTTON   "Play", IDOK, 172, 110, 56, 16
     PUSHBUTTON      "Exit", IDCANCEL, 232, 110, 56, 16
 END

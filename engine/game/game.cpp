@@ -1,5 +1,7 @@
 #include "game/game.h"
 
+#include <windows.h>
+
 #include <chrono>
 #include <utility>
 
@@ -27,6 +29,7 @@ Game::Game(const GameData& data, std::unique_ptr<Scene> first, GameSetup setup)
       setup_(std::move(setup)),
       flow_(std::make_unique<Flow>(data, std::move(first), setup_.intro_seam)),
       slots_(setup_.devstate_dir, setup_.start, setup_.rom) {
+    if (setup_.skip_intro) flow_->skip_film();
     sync_song();
     sync_sounds(true);
 }
@@ -38,7 +41,12 @@ void Game::update(const debug::KeyDown& keys, int due) {
         sync_song();
         return;
     }
-    const debug::DebugActions a = debug_input_.update(keys, debug_);
+    if (film_skip_requested(keys)) {
+        skip_film();
+        set_message("SKIPPED");
+    }
+    const debug::KeyDown seen = [this, &keys](int vk) { return !(vk == VK_ESCAPE && esc_consumed_) && keys(vk); };
+    const debug::DebugActions a = debug_input_.update(seen, debug_);
     fast_ = a.fast;
     if (a.menu_closed) hold_pad_ = true;
     // Laden und Neustart zeigen genau den geladenen Stand: in diesem Durchlauf kein Logikbild mehr.
@@ -63,11 +71,33 @@ bool Game::apply(const debug::DebugActions& a) {
     return jumped;
 }
 
+bool Game::film_skip_requested(const debug::KeyDown& keys) {
+    const bool down = keys(VK_ESCAPE);
+    const bool pressed = down && !esc_down_;
+    esc_down_ = down;
+    if (!down) esc_consumed_ = false;
+    if (!pressed || debug_.menu || !flow_->film_running()) return false;
+    esc_consumed_ = true;
+    return true;
+}
+
+// Nach dem Überspringen gilt der Ton wie nach einem Sprung (Laden): das Lied der neuen Stelle startet neu (sync_song),
+// die Kommandos des übersprungenen Films gelten als geschickt.
+void Game::skip_film() {
+    flow_->skip_film();
+    sync_sounds(true);
+}
+
 void Game::run_steps(const debug::KeyDown& keys, int steps) {
     for (int i = 0; i < steps; ++i) {
         if (before_step_) before_step_(flow_->scene().frame());
+        const SceneKind before = flow_->scene().kind();
         flow_->step(pad(keys));
-        sync_sounds(false);
+        // Ein neuer Film beginnt (Namenseingabe -> Vorspann): mit der Einstellung gleich zu Ende spielen.
+        if (setup_.skip_intro && flow_->scene().kind() != before && flow_->film_running())
+            skip_film();
+        else
+            sync_sounds(false);
     }
 }
 
