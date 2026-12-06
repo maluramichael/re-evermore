@@ -39,14 +39,14 @@ struct BootData {
     std::array<std::array<std::uint16_t, 16>, 7>
         room_palettes{};                            // BG-Paletten 1-7 der Karte ($9D:C323 + 32 * Familie)
     std::array<std::uint16_t, 8> hud_palette{};     // $C4:24E4, $C4:24C4: Farben 0-7
-    std::array<std::uint16_t, 8> hud_palette2{};    // $C4:3EA4, $C4:3EAC: Farben 8-15
+    HudAssets hud;                                  // $C4:3D44 Zeichen $3E9-$3FD, $C4:3EA4 Farben 8-15
     std::array<std::uint16_t, 15> obj_palette_a{};  // $90:AD72: Farben 1-15 einer Sprite-Zeile
     std::array<std::uint16_t, 15> obj_palette_b{};  // $90:AE12
     std::uint8_t oam_fill = 0;                      // Byte an $808DB2, füllt OAM-Schatten und OAM ($808F0B)
     Room title_room_data;                           // Karte 97
     std::vector<std::uint8_t> hud_map;              // $C4:1FF4, $A0 Byte -> VRAM $1700 (BG3-Zeilen 28 und 29)
     std::vector<std::uint8_t> hud_chr1;             // $C4:2054, $10 Byte -> VRAM $3E80
-    std::vector<std::uint8_t> hud_chr2;             // $C4:3D44, $160 Byte -> VRAM $3E90
+    std::vector<std::uint8_t> hud_char_3fe;         // $C4:3E94, 16 Byte: Zeichen $3FE (die Titelszene lädt es mit)
     std::uint8_t blank_fill = 0, blank_fill2 = 0;   // Bytes an $8CAFD9/$8CAFDB: VRAM $3FF0 und $3FE0 (16 Byte)
 };
 

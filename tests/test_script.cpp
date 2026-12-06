@@ -154,8 +154,9 @@ std::string compare_tick(const Vm& vm, const TraceTick& t) {
 namespace {
 // Titelszene (BootScene mit Skript-VM, Karte und Objekten) Takt für Takt gegen einen Mitschnitt. Zeile k des
 // Mitschnitts ist der Stand am Anfang von Takt k + 1, also nach Takt k: in der Szene Bild k + 506. Start in Bild F
-// des Mitschnitts (SOE_INPUT) setzt Flag $495 am Anfang des Durchlaufs von Takt F - 504, in der Szene am Ende
-// des Schritts zu Bild F + 1.
+// des Mitschnitts (SOE_INPUT) setzt Flag $495 am Anfang des ersten Durchlaufs, der in Bild F beginnt (erste Zeile k
+// mit Bild >= F); in der Szene ist das das Ende des Schritts zu Bild k + 506. Ab dem Blitz verliert das Original
+// Takte, deshalb über die Zeilen statt über die Bildnummer.
 void run_title_trace(const std::string& rom_dir, const std::string& trace_dir, int start_frame) {
     std::vector<std::uint8_t> rom;
     const std::string p = rom_dir + "/Secret of Evermore (Europe).sfc";
@@ -165,7 +166,13 @@ void run_title_trace(const std::string& rom_dir, const std::string& trace_dir, i
     const std::vector<TraceTick> trace = load_trace(path);
     if (trace.size() < 3) return skip("kein Mitschnitt " + path + " (secret-of-evermore-re/docs/title.md)");
 
-    constexpr int kTickToFrame = 506, kInputLatency = 1;
+    constexpr int kTickToFrame = 506;
+    int press_frame = -1;
+    for (std::size_t i = 0; start_frame > 0 && i < trace.size(); ++i)
+        if (trace[i].frame >= start_frame) {
+            press_frame = static_cast<int>(i) + kTickToFrame;
+            break;
+        }
     const BootData data = extract_boot(rom);
     BootScene scene(data, rom);
     std::size_t k = 1;
@@ -173,8 +180,7 @@ void run_title_trace(const std::string& rom_dir, const std::string& trace_dir, i
     for (; k < trace.size() && bad.empty(); ++k) {
         const int target = static_cast<int>(k) + kTickToFrame;
         while (scene.frame() < target) {
-            const bool press = start_frame > 0 && scene.frame() + 1 == start_frame + kInputLatency;
-            scene.step(press ? BootScene::kPadStart : 0);
+            scene.step(scene.frame() + 1 == press_frame ? BootScene::kPadStart : 0);
         }
         if (scene.title_done()) break;  // Skript der Karte zu Ende: Übergabe an die nächste Szene
         bad = compare_tick(scene.script(), trace[k]);

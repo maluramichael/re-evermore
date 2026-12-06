@@ -18,10 +18,10 @@ constexpr std::uint32_t kPresentsMap = 0xC71B2D, kLogoPalette = 0xC70000, kLogoP
 constexpr std::uint32_t kWobble1 = 0x80B531, kWobble2 = 0x80B551;
 constexpr std::uint32_t kTitleRoomByte = 0x938006;  // Kopf der Skripttabelle: Karte der Titelszene
 constexpr std::uint32_t kHudPaletteA = 0xC424E4, kHudPaletteB = 0xC424C4;
-constexpr std::uint32_t kHudPalette2A = 0xC43EA4, kHudPalette2B = 0xC43EAC;
 constexpr std::uint32_t kObjPaletteA = 0x90AD72, kObjPaletteB = 0x90AE12;
 constexpr std::uint32_t kOamFill = 0x808DB2, kBlankFill = 0x8CAFD9, kBlankFill2 = 0x8CAFDB;
-constexpr std::uint32_t kHudMap = 0xC41FF4, kHudChr1 = 0xC42054, kHudChr2 = 0xC43D44;
+constexpr std::uint32_t kHudMap = 0xC41FF4, kHudChr1 = 0xC42054,
+                        kHudChar3FE = 0xC43E94;  // nach den 0x150 Byte von $C4:3D44
 
 // Ausschnitt der ROM ab einer SNES-Adresse; wirft an der Extraktionsgrenze, wenn die ROM zu kurz ist.
 Bytes rom_at(Bytes rom, std::uint32_t snes, std::size_t n) {
@@ -80,8 +80,7 @@ BootData extract_boot(Bytes rom) {
     for (std::size_t r = 0; r < 7; ++r) d.room_palettes[r] = room.cgram[r + 1];
     read_words<4>(rom, kHudPaletteA, d.hud_palette.data());
     read_words<4>(rom, kHudPaletteB, d.hud_palette.data() + 4);
-    read_words<4>(rom, kHudPalette2A, d.hud_palette2.data());
-    read_words<4>(rom, kHudPalette2B, d.hud_palette2.data() + 4);
+    d.hud = read_hud_assets(rom);
     read_words<15>(rom, kObjPaletteA, d.obj_palette_a.data());
     read_words<15>(rom, kObjPaletteB, d.obj_palette_b.data());
     d.oam_fill = rom_at(rom, kOamFill, 1)[0];
@@ -91,7 +90,7 @@ BootData extract_boot(Bytes rom) {
     };
     d.hud_map = bytes(kHudMap, 0xA0);
     d.hud_chr1 = bytes(kHudChr1, 0x10);
-    d.hud_chr2 = bytes(kHudChr2, 0x160);
+    d.hud_char_3fe = bytes(kHudChar3FE, 0x10);
     d.blank_fill = rom_at(rom, kBlankFill, 1)[0];
     d.blank_fill2 = rom_at(rom, kBlankFill2, 1)[0];
     return d;
@@ -270,7 +269,7 @@ void BootScene::title_palettes(bool second) {
         for (std::size_t i = 0; i < n; ++i) c[at + i] = src[i] & 0x7FFF;
     };
     if (!second) {
-        put(8, d_.hud_palette2.data(), 8);
+        put(8, d_.hud.colors.data(), 8);
         put(225, d_.obj_palette_a.data(), 15);
         put(241, d_.obj_palette_b.data(), 15);
         put(193, d_.obj_palette_a.data(), 15);
@@ -299,7 +298,8 @@ void BootScene::title_vram() {
     }
     std::copy(d_.hud_map.begin(), d_.hud_map.end(), v.begin() + 0x1700);
     std::copy(d_.hud_chr1.begin(), d_.hud_chr1.end(), v.begin() + 0x3E80);
-    std::copy(d_.hud_chr2.begin(), d_.hud_chr2.end(), v.begin() + 0x3E90);
+    std::copy(d_.hud.chars.begin(), d_.hud.chars.end(), v.begin() + 0x3E90);
+    std::copy(d_.hud_char_3fe.begin(), d_.hud_char_3fe.end(), v.begin() + 0x3E90 + 0x150);
     std::fill(v.begin() + 0x3FE0, v.begin() + 0x3FF0, d_.blank_fill2);  // DMA mit festem Quellbyte
     std::fill(v.begin() + 0x3FF0, v.begin() + 0x4000, d_.blank_fill);
     title_load_map();
