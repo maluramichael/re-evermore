@@ -55,6 +55,8 @@ public:
     virtual ~AnimMotion() = default;
     virtual void step(ActorBlock& block, std::int8_t operand) = 0;  // $42
     virtual void stop(ActorBlock& block) = 0;                       // $41
+    // Zufall $80859B auf dem Speicher der Szene (Wartezeit $1F); carry: Übertrag hinein.
+    virtual std::uint16_t random(bool carry) = 0;
 };
 
 // Ein Takt für die Figur am WRAM-Platz entity (die VM unterscheidet Figuren nach ihrer Adresse, $D083ED,

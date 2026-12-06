@@ -33,6 +33,7 @@ struct Vm {
     std::uint16_t cur;  // DP $5D: hinter dem laufenden Opcode
     AnimTick& tick;
     AnimMotion* motion;
+    bool last = false;  // Opcode mit Bit 7: der letzte des Takts (der Verteiler $9080D2 hinterlässt dann Übertrag 1)
 
     std::uint8_t byte() const { return rom.byte(bank | cur); }
     std::uint16_t word(int ahead = 0) const { return rom.word(bank | static_cast<std::uint16_t>(cur + ahead)); }
@@ -72,6 +73,16 @@ bool Vm::frame_op(std::uint8_t op) {
         case 0x00:  // $D0878F
         case 0x21:  // $D08790
             return true;
+        case 0x1F: {  // $D08381: zufällige Wartezeit, Byte 2 + (Byte 1 * unteres Byte des Zufalls) / 256
+            if (!motion) return false;  // ohne Szene kein Zufall
+            const auto range = static_cast<unsigned>(byte());
+            const std::uint16_t r = motion->random(last);
+            const auto base = static_cast<unsigned>(rom.byte(bank | static_cast<std::uint16_t>(cur + 1)));
+            skip(2);
+            e.bytes[f::kAnimWait] = static_cast<std::uint8_t>(base + ((range * (r & 0xFF)) >> 8));
+            e.set_word(f::kAnimCursor, cur);
+            return true;
+        }
         case 0x20:  // $D0835F: Wartezeit aus dem Skript
             e.bytes[f::kAnimWait] = byte();
             skip(1);
@@ -243,6 +254,7 @@ AnimTick anim_tick(const SpriteRom& rom, ActorBlock& block, std::uint16_t entity
         const std::uint8_t op = vm.byte();
         vm.skip(1);
         const std::uint8_t code = op & ~kFinal;
+        vm.last = (op & kFinal) != 0;
         if (!vm.frame_op(code) && !vm.flow_op(code) && !vm.field_op(code) && !vm.outside_op(code)) {
             tick.complete = false;
             tick.stopped_at = code;

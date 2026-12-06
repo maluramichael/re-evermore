@@ -193,6 +193,7 @@ struct Recorder : AnimMotion {
         last = operand;
     }
     void stop(ActorBlock&) override { ++stops; }
+    std::uint16_t random(bool) override { return 0; }
 };
 
 }  // namespace

@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <array>
+#include <format>
 
 #include "core/bytes.h"
 #include "script/vm.h"
@@ -231,7 +232,7 @@ void FieldActors::run_chain() {
         // $4B (Effektpalette) geht als Bitte an den Aufrufer (palette_requests), alles andere ohne Nachbau zählt.
         std::string outside = t.outside;
         for (std::size_t p = outside.find("4B "); p != std::string::npos; p = outside.find("4B ")) outside.erase(p, 3);
-        if (!t.complete) note("Animation nicht nachgebaut");
+        if (!t.complete) note(std::format("Animation nicht nachgebaut (Opcode ${:02X})", t.stopped_at));
         if (t.complete && !outside.empty()) note("Animation mit fremder Wirkung: " + outside);
         if (t.complete && t.palette_request) palette_requests_.push_back({address, t.palette_request});
         if (t.complete) wake(t);

@@ -132,6 +132,10 @@ private:
 
     void step(ActorBlock& block, std::int8_t operand) override;
     void stop(ActorBlock& block) override;
+    std::uint16_t random(bool carry) override {
+        bool out = false;
+        return rng(carry, out);
+    }
 
     void wake(const AnimTick& t);
     void prelude(ActorBlock& b);
