@@ -467,6 +467,44 @@ EVERMORE_TEST_DATA(game_start_from_checkpoint) {
     check(find_checkpoint(root, "gibt-es-nicht").empty(), "unbekannter Prüfpunkt: nicht gefunden");
 }
 
+EVERMORE_TEST_DATA(game_flow_load_confirm) {
+    // Lademenü mit Ladefrage über den Testkanal -keys (S = B, Pfeile): B auf Platz 3 ("Engine", Karte 70), in der
+    // Ladefrage runter auf "No" und B: zurück ins Menü; dort wieder B und in der Ladefrage B auf "Yes": schwarz, dann
+    // die Karte des Spielstands.
+    Sram sram;
+    try {
+        sram = load_sram(evermore::test::rom_file(rom_dir, "../save/menu_a.srm"));
+    } catch (const std::runtime_error&) {
+        return skip(rom_dir + "/../save/menu_a.srm fehlt");
+    }
+    const auto data = game_data(rom_dir, sram);
+    if (!data) return check(false, "Europa-ROM geladen");
+    Window w = hidden_window();
+    Game game(*data, std::make_unique<BootStage>(*data), GameSetup{});
+    std::string err;
+    auto script = KeyScript::parse("2153:Enter:2,2300:S,2345:Down,2355:S,2420:S,2470:S", err);
+    if (!script) return check(false, "-keys gelesen: " + err);
+    game.set_before_step([&](int frame) { script->send(w.hwnd(), frame); });
+    const debug::KeyDown keys = [&w](int vk) { return w.key_down(vk); };
+    std::vector<std::string> names;
+    std::uint8_t last_before_field = 0;
+    for (int i = 0; i < 4000 && game.flow().scene().kind() != SceneKind::Field; ++i) {
+        const std::uint8_t before = game.flow().scene().ppu().regs.inidisp;
+        game.update(keys, 1);
+        const std::string n = game.flow().scene().name();
+        if (names.empty() || names.back() != n) names.push_back(n);
+        if (game.flow().scene().kind() == SceneKind::Field) last_before_field = before;
+    }
+    const std::vector<std::string> want = {"BOOT", "LOAD MENU", "LOAD CONFIRM", "LOAD MENU", "LOAD CONFIRM"};
+    std::string seen;
+    for (const auto& n : names) seen += " " + n;
+    check(names.size() == want.size() + 1 && std::equal(want.begin(), want.end(), names.begin()),
+          "Titel, Menü, Ladefrage, Nein: Menü, Ladefrage, Ja: Karte:" + seen);
+    const Scene& field = game.flow().scene();
+    check(field.kind() == SceneKind::Field && field.info().map == 70 && last_before_field == 0x8F,
+          "Karte 70 des Spielstands, Wechsel im schwarzen Bild (Karte " + std::to_string(field.info().map) + ")");
+}
+
 EVERMORE_TEST_DATA(game_flow_name_entry_fades) {
     // Vorgabe vom 06.12.2026: der Übergang aus der Namenseingabe soll ein- und ausblenden wie das Original. Über den
     // Testkanal -keys mit der Belegung aus input.h (Enter = START, S = B): Namenseingabe ab 2173, ein Zeichen, Enter.

@@ -51,10 +51,34 @@ int NameStage::song() const {
     return inherited_song_;
 }
 
+void LoadMenuStage::step(std::uint16_t buttons) {
+    if (confirm_) {
+        confirm_->step(buttons);
+        if (confirm_->done() && confirm_->choice() == LoadConfirmScene::Choice::No) {
+            // $8DCB81: Menü neu aufbauen, der Cursor bleibt auf dem Platz.
+            menu_.emplace(data_.name_entry(), data_.load_menu(), data_.sram(), confirm_->state(), confirm_->frame(),
+                          confirm_->logic().slot());
+            confirm_.reset();
+        }
+        return;
+    }
+    menu_->step(buttons);
+    if (menu_->done() && menu_->choice() == LoadMenuScene::Choice::Load)
+        confirm_.emplace(data_.name_entry(), data_.load_confirm(), data_.rom(), data_.sram(), menu_->cursor(),
+                         menu_->state(), menu_->frame());
+}
+
+SceneInfo LoadMenuStage::info() const {
+    SceneInfo i;
+    if (confirm_ && confirm_->choice() == LoadConfirmScene::Choice::Yes) i.map = confirm_->logic().summary().map;
+    return i;
+}
+
 SceneExit LoadMenuStage::exit() const {
-    if (!scene_.done()) return SceneExit::None;
-    // "Load this game?" ist noch nicht nachgebaut: ein gewählter Spielstand endet in der Kartenansicht.
-    return scene_.choice() == LoadMenuScene::Choice::NewGame ? SceneExit::NameEntry : SceneExit::Field;
+    if (confirm_)
+        return confirm_->done() && confirm_->choice() == LoadConfirmScene::Choice::Yes ? SceneExit::Field
+                                                                                       : SceneExit::None;
+    return menu_->done() && menu_->choice() == LoadMenuScene::Choice::NewGame ? SceneExit::NameEntry : SceneExit::None;
 }
 
 }  // namespace evermore::game

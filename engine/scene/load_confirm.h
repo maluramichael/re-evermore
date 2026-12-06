@@ -44,6 +44,7 @@ struct ConfirmSummary {
     std::uint32_t dog_level = 0, dog_exp = 0, dog_hp = 0;
     std::array<std::uint32_t, 4> money{};
     int dog_form = 0;  // Platz +$2E7 (Gestalt des Hundes, gerade Werte)
+    int map = 0;       // Platz +$111 ($0ADB, Karte des Spielstands)
 };
 ConfirmSummary confirm_summary(const Sram& sram, int slot);
 

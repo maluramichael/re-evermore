@@ -66,6 +66,7 @@ ConfirmSummary confirm_summary(const Sram& sram, int slot) {
     s.dog_hp = w16(0x0AF);
     for (std::size_t i = 0; i < s.money.size(); ++i) s.money[i] = w24(0x0FC + 3 * i);
     s.dog_form = static_cast<int>(w16(0x2E7));
+    s.map = static_cast<int>(w16(0x111));
     return s;
 }
 

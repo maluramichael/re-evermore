@@ -10,6 +10,7 @@
 #include "save/sram.h"
 #include "scene/boot.h"
 #include "scene/field_snes.h"
+#include "scene/load_confirm.h"
 #include "scene/load_menu.h"
 #include "scene/name_entry.h"
 #include "world/room.h"
@@ -30,6 +31,7 @@ public:
     const BootData& boot() const { return boot_; }
     const NameEntryData& name_entry() const { return name_entry_; }
     const LoadMenuData& load_menu() const { return load_menu_; }
+    const LoadConfirmData& load_confirm() const { return load_confirm_; }
     const HudAssets& hud() const { return hud_; }
     const Sram& sram() const { return sram_; }
     // Mindestens ein gültiger Spielstand: START im Titel führt dann ins Lademenü statt in die Namenseingabe.
@@ -46,6 +48,7 @@ private:
     BootData boot_;
     NameEntryData name_entry_;
     LoadMenuData load_menu_;
+    LoadConfirmData load_confirm_;
     HudAssets hud_;
     std::map<int, std::unique_ptr<Room>> rooms_;
 };

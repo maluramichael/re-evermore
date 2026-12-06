@@ -3,11 +3,13 @@
 // (NameEntryScene) und Lademenü (LoadMenuScene). Die Takte stammen aus dem Slice-Orakel (docs/slice.md,
 // .local/oracle/trace.csv, Spalten song und map).
 #include <memory>
+#include <optional>
 #include <vector>
 
 #include "game/game_data.h"
 #include "game/scene.h"
 #include "scene/boot.h"
+#include "scene/load_confirm_snes.h"
 #include "scene/load_menu_snes.h"
 #include "scene/name_entry_snes.h"
 
@@ -76,26 +78,32 @@ private:
     int inherited_song_ = 0;
 };
 
+// Lademenü mit Ladefrage: B auf einem gültigen Platz zeigt "Load this game?" (LoadConfirmScene), "No" baut das Menü
+// neu auf, "Yes" endet schwarz und der Ablauf geht auf die Karte des Spielstands (info().map).
 class LoadMenuStage final : public Scene {
 public:
     // Das Lied des Lademenüs ist noch nicht am Orakel bestimmt (docs/save.md nennt nur "starts the music"): bis
     // dahin läuft das Lied der vorigen Szene weiter.
     LoadMenuStage(const GameData& data, const PpuState& start, int first_frame, int inherited_song)
-        : scene_(data.name_entry(), data.load_menu(), data.sram(), start, first_frame),
-          inherited_song_(inherited_song) {}
+        : data_(data), inherited_song_(inherited_song) {
+        menu_.emplace(data.name_entry(), data.load_menu(), data.sram(), start, first_frame);
+    }
+    LoadMenuStage(GameData&&, const PpuState&, int, int) = delete;  // hält eine Referenz auf die Daten
 
     SceneKind kind() const override { return SceneKind::LoadSelect; }
-    const char* name() const override { return "LOAD MENU"; }
-    int frame() const override { return scene_.frame(); }
-    void step(std::uint16_t buttons) override { scene_.step(buttons); }
-    const PpuState& ppu() const override { return scene_.state(); }
-    SceneInfo info() const override { return {}; }
+    const char* name() const override { return confirm_ ? "LOAD CONFIRM" : "LOAD MENU"; }
+    int frame() const override { return confirm_ ? confirm_->frame() : menu_->frame(); }
+    void step(std::uint16_t buttons) override;
+    const PpuState& ppu() const override { return confirm_ ? confirm_->state() : menu_->state(); }
+    SceneInfo info() const override;
     int song() const override { return inherited_song_; }
     SceneExit exit() const override;
     std::unique_ptr<Scene> clone() const override { return std::make_unique<LoadMenuStage>(*this); }
 
 private:
-    LoadMenuScene scene_;
+    const GameData& data_;
+    std::optional<LoadMenuScene> menu_;
+    std::optional<LoadConfirmScene> confirm_;
     int inherited_song_ = 0;
 };
 

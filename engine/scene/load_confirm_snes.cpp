@@ -28,6 +28,7 @@ constexpr std::uint16_t kCursorY[2] = {0x37, 0x4B};  // $8DDD6A: Ja, Nein
 LoadConfirmSnes::LoadConfirmSnes(const NameEntryData& base, const LoadConfirmData& data,
                                  std::span<const std::uint8_t> rom, const PpuState& start)
     : base_(base), d_(data), ppu_(start), sh_(NmiShadows::from(start.regs)), sprites_(rom), palettes_(rom) {
+    sprites_.full_init();  // ohne restore_sprites: leere Platzlisten wie nach dem Einschalten
     sprites_.vram = start.vram;
     sprites_.oam = start.oam;
     std::copy(start.cgram.begin() + 128, start.cgram.end(), palettes_.cgram.begin());
