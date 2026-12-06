@@ -295,4 +295,25 @@ EVERMORE_TEST_DATA(load_menu_matches_oracle) {
         cmp.frame(name.frame(), name.state(), name.frame() >= 2523);
     }
     cmp.report("Lademenü und Namenseingabe", "load_menu_frames");
+
+    // Zweiter Abzug (save/menu_b): START, B in 2300 auf dem gültigen Platz 2, Ausblenden bis zur Ladefrage, die
+    // ab 2318 aufbaut (VRAM bis 2317 verglichen).
+    const std::string dir_b = rom_dir + "/../save/menu_b";
+    NameDump ob;
+    PpuState start_b;
+    if (!load_dump(dir_b, ob) || !start_state(dir_b, ob, kNameFirst, start_b)) {
+        std::printf("  Hinweis: Abzug %s fehlt, Weg \"Laden\" nicht verglichen\n", dir_b.c_str());
+        return;
+    }
+    const auto inputs_b = parse_inputs("2153:start,2154:start,2300:b");
+    Compare cmp_b{ob};
+    LoadMenuScene load(base, data, rom, sram, start_b, kNameFirst);
+    while (!load.done() && load.frame() < 2400) {
+        const int in_frame = load.frame();
+        load.step(inputs_b.count(in_frame) ? inputs_b.at(in_frame) : 0);
+        cmp_b.frame(load.frame(), load.state(), load.frame() >= 2182 && load.frame() < 2318);
+    }
+    check(load.done() && load.choice() == LoadMenuScene::Choice::Load && load.cursor() == 2 && load.frame() == 2319,
+          "Lademenü: Platz 3 gewählt, Ladefrage ab Bild 2319 (Stand " + std::to_string(load.frame()) + ")");
+    cmp_b.report("Lademenü, Weg Laden", "load_menu_frames_load");
 }
