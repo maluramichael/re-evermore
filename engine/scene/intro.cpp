@@ -96,10 +96,16 @@ void IntroScene::load_map(int map) {
     vm_.w16(script::kCamTargetY, 0xFFFF);
     vm_.w16(script::kCamSpeed, 0x0080);
     vm_.mem[script::kBrightness] = script::kForcedBlank | script::kFullBrightness;  // Lader in der Zwangsaustastung
-    // Parallaxe der Scrollarten 2 und 3 ($22FA/$22FB, Field::Parallax): Grundwert $14 ($909B4E), Skripte ändern ihn.
-    vm_.mem[kParallaxX] = 0x14;
-    vm_.mem[kParallaxY] = 0x14;
+    // Parallaxe ($22FA/$22FB, Field::Parallax): der Lader setzt 0, dann die Anfangsroutine der Scrollart (Kopfbyte 8,
+    // Tabelle $908E77: $909A86, $909AAF, $909B40, $909B5D) vor dem ersten Durchlauf. Skripte ändern sie danach.
+    constexpr std::array<std::uint8_t, 4> kParallaxStart = {0x10, 0x10, 0x14, 0x0C};
+    const int mode = room_->header[8];
+    if (mode >= static_cast<int>(kParallaxStart.size())) return vm_.fail("Scrollart ohne Nachbau");
+    vm_.mem[kParallaxX] = kParallaxStart[static_cast<std::size_t>(mode)];
+    vm_.mem[kParallaxY] = kParallaxStart[static_cast<std::size_t>(mode)];
+    vm_.w16(script::kCamFraction, 0);  // $0F3A: im Mitschnitt nach jedem Laden 0
     script::clear_map_variables(vm_);
+    script::reset_text_windows(vm_);
     figures_.reset(vm_);
 }
 

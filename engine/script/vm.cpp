@@ -208,11 +208,12 @@ void Vm::suspend() {
 
 void Vm::resume() {
     // Der Befehl, der unterbrochen hat, kehrt im Original mit SEC zurück: derselbe Slot läuft weiter, danach der Rest
-    // der Liste im selben Durchlauf.
+    // der Liste im selben Durchlauf. Nach restart_list (Kartenwechsel) fängt die Liste vorn an.
     if (!suspended_ || !error.empty()) return;
     suspended_ = false;
-    if (continue_slot_) step_slot();
+    const bool continue_slot = continue_slot_;
     continue_slot_ = true;
+    if (continue_slot) step_slot();
     if (!suspended_) run_list_from(u16(index_ + 2));
 }
 

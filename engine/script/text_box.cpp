@@ -1,5 +1,7 @@
 #include "script/text_box.h"
 
+#include <array>
+
 namespace evermore::script {
 
 namespace {
@@ -49,11 +51,19 @@ void open_text_box(Vm& vm, ScriptHost& host, const TextBoxArgs& a) {
     host.clear_window(a.width, a.height, build);
 }
 
+void reset_text_windows(Vm& vm) {
+    // $8CAF40-$8CAF4C: +$2A der ersten fünf Fenster (die Strukturen liegen nicht in gleichem Abstand)
+    constexpr std::array<std::uint16_t, 5> kStates = {0x0377, 0x03A3, 0x03CF, 0x0407, 0x0433};
+    for (const std::uint16_t a : {kMessageTimer, std::uint16_t{0x0B2F}, std::uint16_t{0x0B31}}) vm.w16(a, 0);
+    for (const std::uint16_t a : kStates) vm.w16(a, 0);
+}
+
 void close_text_box(Vm& vm, ScriptHost& host) {
     // $8CB1AC mit Y = $034D (Z gelöscht): $72 = 0, ein Bild warten, dann die Tilemap des Fensters zurücksetzen
     // (SNES-Ausgabe); $8CC920 löscht Bit 15 von $0B2B.
     host.wait_frame([&vm, &host] {
         vm.w16(kMessageTimer, vm.r16(kMessageTimer) & 0x7FFF);
+        vm.w16(window_at(0) + kTextState, 0);  // im Mitschnitt nach jedem CLEAR_TEXT 0 (Bild 7232)
         host.clear_text();
     });
 }
