@@ -46,6 +46,7 @@ constexpr std::uint16_t kStateNoControl = 0x0040, kStateStand = 0x0021;
 constexpr std::uint16_t kFlagsClear = 0xFFF8, kFlagsNoStep = 0x1000, kFlagsCharging = 0x0800;
 constexpr std::uint16_t kFlagsSpecial8 = 0x0008, kFlagsSpecial40 = 0x0040;
 constexpr std::uint16_t kFlags14Attack = 0xF000, kFlags14Clear = 0xFBFF, kFlags14AltPad = 0xC000;
+constexpr std::uint16_t kFlags14Run = 0x0800;  // $8FCCD2: gelenkte Figur rennt
 constexpr std::uint16_t kSpeedNoCharge = 0x0018, kSpeedPartner = 0x0010, kSpeedRunning = 0x0008;
 constexpr std::uint16_t kSpeedDash = 0xC000;
 constexpr std::uint16_t kChargeFull = 0x0400;
@@ -166,6 +167,12 @@ const ActorBlock* FieldActors::find(std::uint16_t address) const {
     return nullptr;
 }
 
+ActorBlock* FieldActors::find(std::uint16_t address) {
+    for (Entity& e : chain_)
+        if (e.address == address) return &e.block;
+    return nullptr;
+}
+
 std::uint16_t FieldActors::record(std::uint16_t stats, int offset) const {
     const int at = stats + offset;
     if (at + 1 < static_cast<int>(kRamRecords)) return read_u16(stats_ram_, static_cast<std::size_t>(at));
@@ -273,9 +280,14 @@ void FieldActors::control(Entity& e) {
         const ActorBlock* p = find(partner);
         if (!p || !(p->get(ActorWord::Speed) & kSpeedPartner)) b.set(ActorWord::Partner, 0);
     }
-    if (!(b.get(ActorWord::Attached2) & 0x8000)) {  // $8FCCCA: getragen
-        ++unsupported_;
-        return;
+    if (const std::uint16_t control = b.get(ActorWord::Attached2); !(control & 0x8000)) {  // $8FCCCA: Steuerblock
+        if (!steering_) {
+            ++unsupported_;
+            return;
+        }
+        steering_->steer(*this, e.address, b, control);
+        if (b.get(ActorWord::Flags14) & kFlags14Run) return run_script(b);
+        return walk(b);
     }
     if (b.get(ActorWord::State) & kStateStand) return stand(b);
     if (e.address < kBoy && (b.get(ActorWord::Flags14) & kFlags14Attack)) {  // $8FD284
@@ -284,8 +296,10 @@ void FieldActors::control(Entity& e) {
     }
     // $8FCFF3: gesteuert über die Tasten; der Hund als Spielerfigur ($8FCE61) und alle anderen Ziele der
     // Sprungtabelle $8FCB75 (Gegner, Begleiter) fehlen.
-    const bool player = record(b.get(ActorWord::Stats), kRecType) == kTypePlayer && e.address == controlled_;
-    if (player && e.address == kBoy) return player_input(b);
+    const bool player_type = record(b.get(ActorWord::Stats), kRecType) == kTypePlayer;
+    if (player_type && e.address == controlled_ && e.address == kBoy) return player_input(b);
+    if (player_type && e.address != controlled_ && steering_)
+        return steering_->partner(*this, e.address, b, b.get(ActorWord::Attached3));
     ++unsupported_;
 }
 
@@ -391,6 +405,7 @@ void FieldActors::idle(ActorBlock& b) {
     if (idle_a_ == 0) return stand(b);
     idle_timer_ = u16(saved_idle_ - 1);
     if (idle_timer_ == 0) {
+        // Übertrag in den Zufall: Annahme, nicht verifiziert (im Original hängt er vom Weg durch $8FCD1D ab).
         bool carry = false;
         idle_pick_ = u16((rng(false, carry) | 0xFFF0) + 1);
     } else if (!(idle_timer_ & 0x8000)) {
@@ -473,6 +488,10 @@ void FieldActors::run(ActorBlock& b) {  // $9082A8, weiter $908279
         c = 0;
     }
     b.set(ActorWord::Charge, c);
+    run_script(b);
+}
+
+void FieldActors::run_script(ActorBlock& b) {  // $908279
     if ((b.get(ActorWord::MaxStep) & 0xFF) == 0) return stand(b);
     start_action(b, record(b.get(ActorWord::Stats), kRecRun));
 }
@@ -531,10 +550,17 @@ void FieldActors::do_move(ActorBlock& b, int distance, int facing) {
     b.set(ActorWord::Cell, m.cell);
     b.set(ActorWord::CellAttr, m.cell_attr);
     b.set(ActorWord::CellPos, m.cell_pos);
-    // $8FC2DF: mitgetragene Figuren ($8FA784) ohne Nachbau.
-    const bool carries = !(b.get(ActorWord::Attached1) & 0x8000) || !(b.get(ActorWord::Attached2) & 0x8000) ||
-                         (current_ >= kBoy && !(b.get(ActorWord::Attached3) & 0x8000));
-    if (carries) ++unsupported_;
+    // $8FC2DF: Fortschritt der Steuerblöcke ($8FA784).
+    for (const ActorWord slot : {ActorWord::Attached1, ActorWord::Attached2, ActorWord::Attached3}) {
+        if (slot == ActorWord::Attached3 && current_ < kBoy) continue;
+        const std::uint16_t control = b.get(slot);
+        if (control & 0x8000) continue;
+        if (steering_) {
+            steering_->moved(*this, current_, b, control);
+        } else {
+            ++unsupported_;
+        }
+    }
 }
 
 // $8FB41E: andere Figuren an (x, y). Der Junge und der Hund prüfen gegen Figuren vor $4E89 in der Kette, die

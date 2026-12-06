@@ -43,9 +43,38 @@ struct HudFigure {
     std::uint8_t attr = 0;
 };
 
+class FieldActors;
+
+// Steuerer außer den Tasten: Skripte (WALK_REL $8FAA33/$8FAA84, WAIT_DEST) und die Hundefolge ($8F98E8, $8FA6D4)
+// lenken Figuren über Steuerblöcke im WRAM ($3BC9 + X, Index in +$6A, +$6C, +$98; z. B. Flags $3C12+X, Ziel
+// $3C1C/$3C1E+X). FieldActors ruft sie an den Stellen des Originals; Schritt, Teilpixel, Kollision und Anstoßen
+// bleiben die gemeinsame Bewegung (Animationsskript mit Opcode $42 über $8FAD02). Ankommen und Warten darauf
+// (WAIT_DEST) führt der Steuerer in seinen Steuerblöcken.
+class ActorSteering {
+public:
+    virtual ~ActorSteering() = default;
+    // $8F9BC6 (+$6C >= 0, aus $8FCCCA): Richtung +$22 zum Ziel setzen (das Original setzt dabei +$10 Bit 11).
+    // Danach wählt FieldActors wie $8FCCD2: +$14 Bit 11 rennen ($908279), sonst gehen ($90824B).
+    virtual void steer(FieldActors& actors, std::uint16_t actor, ActorBlock& block, std::uint16_t control) = 0;
+    // $8FA784: nach jedem übernommenen Schritt ($8FC2DF) für jeden Steuerblock in +$6A, +$6C und (ab $4E89) +$98.
+    virtual void moved(FieldActors& actors, std::uint16_t actor, ActorBlock& block, std::uint16_t control) = 0;
+    // $8FCFFB: der nicht gesteuerte Junge bzw. Hund (Typ 4) mit Steuerblock +$98, die ganze Steuerung (Folgen);
+    // er startet seine Skripte selbst über walk/run/stand/start_action.
+    virtual void partner(FieldActors& actors, std::uint16_t actor, ActorBlock& block, std::uint16_t control) = 0;
+};
+
 class FieldActors final : private AnimMotion {
 public:
     explicit FieldActors(std::span<const std::uint8_t> rom);
+    // Steuerer für Skripte und Hundefolge (nicht im Besitz; nullptr: diese Zweige zählen unsupported()).
+    void set_steering(ActorSteering* steering) { steering_ = steering; }
+    ActorBlock* find(std::uint16_t address);
+    // Skripte der Figur wie das Original sie startet: gehen $90824B, rennen ohne Ladeprüfung $908279, stehen
+    // $90828E, ein Eintrag der Aktionstabelle $908124. Für Steuerer.
+    void walk(ActorBlock& b);
+    void run_script(ActorBlock& b);
+    void stand(ActorBlock& b);
+    void start_action(ActorBlock& b, std::uint16_t entry);
     // Einstieg mitten im Spiel aus einem WRAM-Abzug (128 KB, $7E0000 bei 0): Figurenkette ab $3DDF, Tastenstand,
     // Bildtakt, Zufall, Kamera und die Einstellungen der Karte. Wirft bei zu kurzem Abzug.
     void restore_from_wram(std::span<const std::uint8_t> wram);
@@ -88,10 +117,7 @@ private:
     void button_trigger(const ActorBlock& b);
     void step_trigger(const ActorBlock& b);
     bool find_trigger(std::uint32_t list, int bytes, int x, int y, std::uint16_t& script) const;
-    void walk(ActorBlock& b);
     void run(ActorBlock& b);
-    void stand(ActorBlock& b);
-    void start_action(ActorBlock& b, std::uint16_t entry);
     void do_move(ActorBlock& b, int distance, int facing);
     bool actor_free(const ActorBlock& self, int x, int y, std::uint16_t level);
     std::uint16_t record(std::uint16_t stats, int offset) const;
@@ -139,6 +165,7 @@ private:
 
     std::vector<FieldEvent> events_;
     int unsupported_ = 0;
+    ActorSteering* steering_ = nullptr;
 };
 
 }  // namespace evermore

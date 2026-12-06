@@ -18,6 +18,7 @@
 #include "game/checkpoint.h"
 #include "game/field_stage.h"
 #include "game/game_data.h"
+#include "gfx/ppu_dump.h"
 #include "scene/field.h"
 #include "scene/player.h"
 #include "scene/player_snes.h"
@@ -155,27 +156,32 @@ EVERMORE_TEST(movement_camera_follow) {
 
 namespace {
 
-// Satz je Bild (tools/mesen/movement_capture.lua): Kopf 16 Byte, WRAM $0000-$2FFF, $3DDF-$50FF, $7D51-$AE61, OAM,
-// VRAM $C000-$FFFF.
+// Satz je Bild (tools/mesen/movement_capture.lua, "MV02"): Kopf 16 Byte, WRAM $0000-$2FFF, $3DDF-$50FF,
+// $7D51-$AE61, OAM, VRAM $C000-$FFFF, VRAM $0000-$0FFF (Tilemaps BG1/BG2), CGRAM, Scrollwerte BG1/BG2.
 constexpr std::size_t kHead = 16, kLow = 0x3000, kActorsFrom = 0x3DDF, kActorsTo = 0x5100;
 constexpr std::size_t kSpriteFrom = 0x7D51, kSpriteTo = 0xAE62, kOam = 544, kSpriteVram = 0x4000;
-constexpr std::size_t kRecord =
-    kHead + kLow + (kActorsTo - kActorsFrom) + (kSpriteTo - kSpriteFrom) + kOam + kSpriteVram;
-constexpr int kFirstMap = 70;
+constexpr std::size_t kTilemaps = 0x1000, kCgram = 512, kScroll = 8;
+constexpr std::size_t kOamAt = kHead + kLow + (kActorsTo - kActorsFrom) + (kSpriteTo - kSpriteFrom);
+constexpr std::size_t kSpriteVramAt = kOamAt + kOam, kTilemapsAt = kSpriteVramAt + kSpriteVram;
+constexpr std::size_t kCgramAt = kTilemapsAt + kTilemaps, kScrollAt = kCgramAt + kCgram;
+constexpr std::size_t kRecord = kScrollAt + kScroll;
+constexpr std::uint8_t kMagic[4] = {'M', 'V', '0', '2'};
 constexpr std::uint16_t kBoyAddress = 0x4E89;
 constexpr std::size_t kSlotSize = 0x8E;
 // +$84 schreibt die Anzeigeliste ($8FC708: Sortierschlüssel oder 0); er gehört zur SNES-Ausgabe und steckt im OAM.
 constexpr std::size_t kSortKey = 0x84;
-constexpr std::size_t kSpriteVramBase = 0xC000;
+constexpr std::size_t kSpriteVramBase = 0xC000, kBg2Tilemap = 0x0800;
 constexpr int kOracleButtonFrame = 93;
+// Sichtbares Fenster der 32x32-Tilemaps in 16x16-Zellen (wie tests/test_field.cpp): was außerhalb steht, hängt vom
+// Weg der Kamera ab.
+constexpr int kWindowCols = 17, kWindowRows = 15, kRing = 32;
+constexpr std::size_t kFirstObjColor = 128, kFirstMapColor = 16;
 
 struct Frame {
     std::vector<std::uint8_t> bytes = std::vector<std::uint8_t>(kRecord);
-    std::uint32_t rel() const { return read_u32(4); }
+    bool valid() const { return std::equal(std::begin(kMagic), std::end(kMagic), bytes.begin()); }
+    std::uint32_t rel() const { return read_u16(bytes, 4) | static_cast<std::uint32_t>(read_u16(bytes, 6)) << 16; }
     std::uint16_t pad() const { return read_u16(bytes, 14); }
-    std::uint32_t read_u32(std::size_t at) const {
-        return read_u16(bytes, at) | static_cast<std::uint32_t>(read_u16(bytes, at + 2)) << 16;
-    }
     std::uint16_t wram16(std::size_t addr) const {
         if (addr + 1 < kLow) return read_u16(bytes, kHead + addr);
         return read_u16(bytes, kHead + kLow + (addr - kActorsFrom));
@@ -183,20 +189,10 @@ struct Frame {
     std::span<const std::uint8_t> block(std::uint16_t addr) const {
         return std::span(bytes).subspan(kHead + kLow + (addr - kActorsFrom), ActorBlock::kSize);
     }
-    std::span<const std::uint8_t> oam() const {
-        return std::span(bytes).subspan(kHead + kLow + (kActorsTo - kActorsFrom) + (kSpriteTo - kSpriteFrom), kOam);
+    std::span<const std::uint8_t> at(std::size_t offset, std::size_t n) const {
+        return std::span(bytes).subspan(offset, n);
     }
-    std::span<const std::uint8_t> sprite_vram() const {
-        return std::span(bytes).subspan(kRecord - kSpriteVram, kSpriteVram);
-    }
-};
-
-struct RunScore {
-    int frames = 0, equal = 0, first_bad = -1;
-    int oam_equal = 0, vram_equal = 0, unsupported = 0;
-    std::string first_detail;
-    int event_frame = -1;  // erstes Ereignis, das ein Skript startet; danach führt das Skript, der Lauf endet
-    FieldEvent event;
+    std::uint16_t scroll(int i) const { return read_u16(bytes, kScrollAt + 2 * static_cast<std::size_t>(i)); }
 };
 
 std::string first_byte_diff(std::span<const std::uint8_t> mine, std::span<const std::uint8_t> theirs,
@@ -210,39 +206,76 @@ std::string first_byte_diff(std::span<const std::uint8_t> mine, std::span<const 
     return "";
 }
 
-std::string hex_field(std::size_t at, int mine, int theirs) {
-    char buf[80];
-    std::snprintf(buf, sizeof buf, "+$%02zX: %02X statt %02X", at, mine, theirs);
-    return buf;
+// Figurenblöcke: alle Byte außer dem Sortierschlüssel; Plätze vor $4E89 (Gegner, Nebenfiguren) sind $8E Byte lang,
+// dahinter beginnt der nächste Platz.
+std::string block_diff(const FieldActors& actors, const Frame& f) {
+    std::string diff;
+    for (const auto& e : actors.entities()) {
+        const std::size_t size = e.address < kBoyAddress ? kSlotSize : ActorBlock::kSize;
+        const auto theirs = f.block(e.address);
+        for (std::size_t i = 0; i < size && diff.size() < 200; ++i) {
+            if (e.block.bytes[i] == theirs[i] || i == kSortKey || i == kSortKey + 1) continue;
+            char buf[48];
+            std::snprintf(buf, sizeof buf, " $%04X+$%02zX: %02X statt %02X", e.address, i, e.block.bytes[i], theirs[i]);
+            diff += buf;
+        }
+    }
+    return diff;
 }
 
-// Ein Lauf: Einstieg aus init_wram.bin, dann Bild für Bild mit den Tasten des Mitschnitts.
-RunScore replay_run(const std::filesystem::path& dir, std::span<const std::uint8_t> rom, const Room& room) {
+// BG1/BG2: Scrollwerte und die Tilemap im sichtbaren Fenster. Beides zeigt den Stand vom Bildanfang (die PPU übernimmt
+// Schatten und Nachladen im NMI), das Fenster liegt deshalb an den Scrollwerten des Mitschnitts, nicht an der Kamera.
+std::string background_diff(const PpuState& s, const Frame& f) {
+    std::string diff;
+    if (s.regs.hofs[0] != f.scroll(0) || s.regs.vofs[0] != f.scroll(1) || s.regs.hofs[1] != f.scroll(2) ||
+        s.regs.vofs[1] != f.scroll(3))
+        diff += " Scroll BG1/BG2";
+    const auto maps = f.at(kTilemapsAt, kTilemaps);
+    for (std::size_t layer = 0; layer < 2 && diff.empty(); ++layer)
+        for (int r = 0; r < kWindowRows; ++r)
+            for (int c = 0; c < kWindowCols; ++c) {
+                const int col = (f.scroll(2 * static_cast<int>(layer)) / 16 + c) % kRing;
+                const int row = ((f.scroll(2 * static_cast<int>(layer) + 1) + 1) / 16 + r) % kRing;
+                const std::size_t at = layer * kBg2Tilemap + static_cast<std::size_t>(row * kRing + col) * 2;
+                if (s.vram[at] == maps[at] && s.vram[at + 1] == maps[at + 1]) continue;
+                char buf[64];
+                std::snprintf(buf, sizeof buf, " Tilemap BG%zu bei Zelle %d,%d", layer + 1, col, row);
+                return diff + buf;
+            }
+    return diff;
+}
+
+struct RunScore {
+    int frames = 0, equal = 0, oam = 0, vram = 0, background = 0, cgram = 0, first_bad = -1, unsupported = 0;
+    std::string first_detail;
+    int event_frame = -1;  // erstes Ereignis, das ein Skript startet; danach führt das Skript, der Lauf endet
+    FieldEvent event;
+};
+
+// Ein Lauf durch den Szenenablauf: FieldStage aus init_wram.bin und den PPU-Abzügen des Prüfpunkts (wie -start),
+// dann Bild für Bild mit den Tasten des Mitschnitts.
+RunScore replay_run(const std::filesystem::path& dir, game::GameData& data) {
     RunScore s;
     std::vector<std::uint8_t> wram;
-    if (!evermore::test::read_file(dir / "init_wram.bin", wram) || wram.size() != 0x20000) return s;
-    Field field(room);
-    field.restore_from_wram(wram);
-    const CollisionGrid grid{room.width, room.height, field.cells, room.stamps, field.record_base()};
-    FieldActors actors(rom);
-    actors.restore_from_wram(wram);
-    // PPU-Seite der Figuren wie beim Spielstand: OAM und VRAM des Prüfpunkts, an dem der Lauf beginnt.
     std::ifstream cp_name(dir / "checkpoint.txt");
     std::string cp;
     std::getline(cp_name, cp);
-    std::vector<std::uint8_t> vram, oam;
+    PpuState base;
+    bool static_frame = false;
+    std::string err;
     const auto cp_dir = dir.parent_path().parent_path() / cp;
-    if (!evermore::test::read_file(cp_dir / "vram.bin", vram) || !evermore::test::read_file(cp_dir / "oam.bin", oam))
+    if (!evermore::test::read_file(dir / "init_wram.bin", wram) || wram.size() != 0x20000 ||
+        !load_oracle_checkpoint(cp_dir.wstring(), base, static_frame, err))
         return s;
-    PlayerSnes snes(rom);
-    snes.restore(wram, vram, oam);
+    const int map = wram[0x0ADB];
+    data.load_room(map);
+    game::FieldStage stage(data, *data.room(map), 0, wram, base);
+    if (!stage.actors()) return s;
     std::ifstream in(dir / "frames.bin", std::ios::binary);
     Frame f;
-    while (in.read(reinterpret_cast<char*>(f.bytes.data()), static_cast<std::streamsize>(kRecord))) {
-        snes.begin_frame();
-        actors.tick(f.pad(), grid);
-        const int changes = field.tick_animation();
-        snes.compose(actors, actors.view(), Field::kAnimChangesPerTick - changes);
+    while (in.read(reinterpret_cast<char*>(f.bytes.data()), static_cast<std::streamsize>(kRecord)) && f.valid()) {
+        stage.step(f.pad());
+        const FieldActors& actors = *stage.actors();
         const auto started = std::find_if(actors.events().begin(), actors.events().end(),
                                           [](const FieldEvent& e) { return e.kind != FieldEvent::Kind::Ring; });
         if (started != actors.events().end()) {
@@ -251,29 +284,29 @@ RunScore replay_run(const std::filesystem::path& dir, std::span<const std::uint8
             break;
         }
         ++s.frames;
-        const std::string d_oam = first_byte_diff(snes.sprites().oam, f.oam(), 0);
-        const std::string d_vram =
-            first_byte_diff(std::span(snes.sprites().vram).subspan(kSpriteVramBase), f.sprite_vram(), kSpriteVramBase);
-        s.oam_equal += d_oam.empty();
-        s.vram_equal += d_vram.empty();
-        std::string diff;
-        if (!d_oam.empty()) diff = "OAM" + d_oam;
-        if (!d_vram.empty()) diff += " Sprite-VRAM" + d_vram;
+        const PpuState& p = stage.ppu();
+        const std::string d_oam = first_byte_diff(p.oam, f.at(kOamAt, kOam), 0);
+        const std::string d_vram = first_byte_diff(std::span(p.vram).subspan(kSpriteVramBase, kSpriteVram),
+                                                   f.at(kSpriteVramAt, kSpriteVram), kSpriteVramBase);
+        const std::string d_bg = background_diff(p, f);
+        std::vector<std::uint8_t> cg(kCgram);
+        for (std::size_t i = 0; i < 256; ++i) write_u16(cg, 2 * i, p.cgram[i]);
+        const std::string d_cg =
+            first_byte_diff(std::span(cg).subspan(2 * kFirstMapColor),
+                            f.at(kCgramAt + 2 * kFirstMapColor, kCgram - 2 * kFirstMapColor), 2 * kFirstMapColor);
+        s.oam += d_oam.empty();
+        s.vram += d_vram.empty();
+        s.background += d_bg.empty();
+        s.cgram += d_cg.empty();
+        std::string diff = block_diff(actors, f);
         if (actors.phase() != f.wram16(0x0F38)) diff += " Bildtakt";
         if (actors.camera_x() != f.wram16(0x59) || actors.camera_y() != f.wram16(0x5B))
             diff += " Kamera " + std::to_string(actors.camera_x()) + "," + std::to_string(actors.camera_y()) +
                     " statt " + std::to_string(f.wram16(0x59)) + "," + std::to_string(f.wram16(0x5B));
-        for (const auto& e : actors.entities()) {
-            // Plätze vor $4E89 (Gegner, Nebenfiguren) sind $8E Byte lang; dahinter beginnt der nächste Platz.
-            const std::size_t size = e.address < kBoyAddress ? kSlotSize : ActorBlock::kSize;
-            const auto theirs = f.block(e.address);
-            for (std::size_t i = 0; i < size && diff.size() < 200; ++i)
-                if (e.block.bytes[i] != theirs[i] && i != kSortKey && i != kSortKey + 1) {
-                    char who[16];
-                    std::snprintf(who, sizeof who, " $%04X", e.address);
-                    diff += who + hex_field(i, e.block.bytes[i], theirs[i]);
-                }
-        }
+        if (!d_oam.empty()) diff += " OAM" + d_oam;
+        if (!d_vram.empty()) diff += " Sprite-VRAM" + d_vram;
+        if (!d_cg.empty()) diff += " CGRAM" + d_cg;
+        diff += d_bg;
         if (diff.empty()) {
             ++s.equal;
         } else if (s.first_bad < 0) {
@@ -281,18 +314,21 @@ RunScore replay_run(const std::filesystem::path& dir, std::span<const std::uint8
             s.first_detail = diff;
         }
     }
-    s.unsupported = actors.unsupported();
+    s.unsupported = stage.actors()->unsupported();
     return s;
 }
 
 }  // namespace
 
+// Alle Läufe durch FieldStage. Verglichen werden je Bild: Figurenblöcke, Bildtakt, Kamera, OAM, Sprite-VRAM,
+// CGRAM 16-255, BG1/BG2-Scroll und die Tilemaps im sichtbaren Fenster. BG3 (HUD und Textfenster) nicht: beim
+// Einstieg in 72 steht noch "Now what?", das Original schließt das Fenster bis Bild 51, die Engine noch nicht.
 EVERMORE_TEST_DATA(movement_matches_capture) {
     const auto root = evermore::test::dump_dir(rom_dir, "EVERMORE_ORACLE", "oracle") / "movement";
     if (!evermore::test::require_dump(root, "Bewegungsmitschnitte (tools/field/movement_capture.py)")) return;
-    const std::vector<std::uint8_t> rom = evermore::test::load_europe_rom(rom_dir);
+    auto rom = evermore::test::load_europe_rom(rom_dir);
     if (rom.empty()) return check(false, "Europa-ROM geladen");
-    const Room room = read_room(rom, kFirstMap);
+    game::GameData data(std::move(rom), Sram{});
     int runs = 0, frames = 0, equal = 0;
     std::error_code ec;
     std::vector<std::filesystem::path> dirs;
@@ -301,17 +337,19 @@ EVERMORE_TEST_DATA(movement_matches_capture) {
         if (it->is_directory() && std::filesystem::exists(it->path() / "frames.bin")) dirs.push_back(it->path());
     std::sort(dirs.begin(), dirs.end());
     for (const auto& dir : dirs) {
-        const RunScore s = replay_run(dir, rom, room);
-        if (s.frames == 0) continue;
+        const RunScore s = replay_run(dir, data);
+        const std::string name = dir.filename().string();
+        if (s.frames == 0 && s.event_frame < 0) {
+            check(false, "Lauf " + name + ": Mitschnitt im Format MV02 und Prüfpunkt lesbar");
+            continue;
+        }
         ++runs;
         frames += s.frames;
         equal += s.equal;
-        const std::string name = dir.filename().string();
-        std::printf(
-            "  movement %s: %d von %d Bildern ganz gleich (Figuren, Kamera, Takt, OAM %d, Sprite-VRAM %d)%s%s\n",
-            name.c_str(), s.equal, s.frames, s.oam_equal, s.vram_equal,
-            s.first_bad >= 0 ? ", erste Abweichung in Bild " : "",
-            s.first_bad >= 0 ? (std::to_string(s.first_bad) + ":" + s.first_detail).c_str() : "");
+        std::printf("  movement %s: %d von %d Bildern ganz gleich (OAM %d, Sprite-VRAM %d, BG1/BG2 %d, CGRAM %d)%s%s\n",
+                    name.c_str(), s.equal, s.frames, s.oam, s.vram, s.background, s.cgram,
+                    s.first_bad >= 0 ? ", erste Abweichung in Bild " : "",
+                    s.first_bad >= 0 ? (std::to_string(s.first_bad) + ":" + s.first_detail).c_str() : "");
         if (s.event_frame >= 0)
             std::printf("  movement %s: Ereignis in Bild %d (Art %d, Skript $%04X), ab da führt das Skript\n",
                         name.c_str(), s.event_frame, static_cast<int>(s.event.kind), s.event.script);
@@ -319,7 +357,7 @@ EVERMORE_TEST_DATA(movement_matches_capture) {
         check(s.unsupported == 0,
               "Lauf " + name + ": keine Zweige ohne Nachbau (" + std::to_string(s.unsupported) + ")");
         if (name == "oracle") {
-            // Orakel: B am Behälter rechts der Plattform in Bild 93 (19275); das Bazooka-Skript beginnt im Bild danach.
+            // B am Behälter rechts der Plattform in Bild 93 (19275); das Bazooka-Skript beginnt im Bild danach.
             check(s.event_frame == kOracleButtonFrame && s.event.kind == FieldEvent::Kind::Button,
                   "Orakel: Knopfauslöser am Behälter in Bild " + std::to_string(kOracleButtonFrame));
         }
@@ -328,39 +366,20 @@ EVERMORE_TEST_DATA(movement_matches_capture) {
     evermore::test::progress("movement_frames", equal, frames);
 }
 
-// Szenenablauf: FieldStage aus dem Prüfpunkt 72 (game/checkpoint wie -start) schaltet auf die Spielerfigur und
-// spielt die Tasten des Orakels bis vor den Knopfauslöser; Lage des Jungen, Kamera und OAM des Bildes wie im
-// Mitschnitt.
-EVERMORE_TEST_DATA(movement_field_stage_plays) {
+// -start 72: game/checkpoint schaltet auf die Spielerfigur, weil im Abzug kein Ereignisskript läuft.
+EVERMORE_TEST_DATA(movement_start_has_player) {
     const auto oracle = evermore::test::dump_dir(rom_dir, "EVERMORE_ORACLE", "oracle");
-    const auto run = oracle / "movement" / "oracle";
     const auto cp = game::find_checkpoint(oracle, "erste-spielbare-karte");
-    if (!evermore::test::require_dump(run / "frames.bin", "Mitschnitt movement/oracle")) return;
-    if (cp.empty()) return skip("Prüfpunkt 72-erste-spielbare-karte fehlt unter " + oracle.string());
+    const auto intro = game::find_checkpoint(oracle, "vorspann-und-jetzt");
+    if (cp.empty() || intro.empty()) return skip("Prüfpunkte 71 und 72 fehlen unter " + oracle.string());
     auto rom = evermore::test::load_europe_rom(rom_dir);
     if (rom.empty()) return check(false, "Europa-ROM geladen");
     game::GameData data(std::move(rom), Sram{});
     std::string err;
     const auto scene = game::scene_from_checkpoint(data, cp, err);
-    if (!scene) return check(false, "Kartenszene aus dem Prüfpunkt: " + err);
-    auto* stage = dynamic_cast<game::FieldStage*>(scene.get());
+    const auto* stage = dynamic_cast<const game::FieldStage*>(scene.get());
     check(stage && stage->actors(), "72: Kartenszene mit Spielerfigur");
-    if (!stage || !stage->actors()) return;
-    std::ifstream in(run / "frames.bin", std::ios::binary);
-    Frame f;
-    int frames = 0, equal = 0, first_bad = -1;
-    while (in.read(reinterpret_cast<char*>(f.bytes.data()), static_cast<std::streamsize>(kRecord)) &&
-           static_cast<int>(f.rel()) < kOracleButtonFrame) {
-        stage->step(f.pad());
-        const ActorBlock* boy = stage->actors()->find(kBoyAddress);
-        const bool same = boy && boy->x() == f.wram16(kBoyAddress + 0x1A) && boy->y() == f.wram16(kBoyAddress + 0x1C) &&
-                          stage->info().camera_x == f.wram16(0x59) && stage->info().camera_y == f.wram16(0x5B) &&
-                          std::equal(stage->ppu().oam.begin(), stage->ppu().oam.end(), f.oam().begin());
-        ++frames;
-        equal += same;
-        if (!same && first_bad < 0) first_bad = static_cast<int>(f.rel());
-    }
-    std::printf("  movement Szene: %d von %d Bildern gleich (Junge, Kamera, OAM)\n", equal, frames);
-    check(frames > 0 && equal == frames,
-          "FieldStage mit Spielerfigur wie der Mitschnitt, erste Abweichung in Bild " + std::to_string(first_bad));
+    const auto before = game::scene_from_checkpoint(data, intro, err);
+    const auto* view = dynamic_cast<const game::FieldStage*>(before.get());
+    check(view && !view->actors(), "71 (Skript läuft): Kartenansicht ohne Spielerfigur");
 }

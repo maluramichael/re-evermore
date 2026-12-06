@@ -281,6 +281,10 @@ void FieldSnes::sync(const Field& field) {
     synced_colors_ = field.colors;
 }
 
+void FieldSnes::latch_scroll(const Field& field) {
+    latched_scroll_ = std::array<std::uint16_t, 4>{hofs(field, 0), vofs(field, 0), hofs(field, 1), vofs(field, 1)};
+}
+
 void FieldSnes::write(const Field& field, PpuState& s) const {
     std::copy_n(vram.begin(), 0x1000, s.vram.begin());
     std::copy_n(vram.begin() + kChrByte, 0x8000, s.vram.begin() + kChrByte);
@@ -293,6 +297,10 @@ void FieldSnes::write(const Field& field, PpuState& s) const {
     for (std::size_t i = 0; i < 2; ++i) {
         r.hofs[i] = hofs(field, i) & 0x3FF;  // die PPU übernimmt 10 Bit (Werte nach den Schreib-Latches, ppu.h)
         r.vofs[i] = vofs(field, i) & 0x3FF;
+        if (latched_scroll_) {
+            r.hofs[i] = (*latched_scroll_)[2 * i] & 0x3FF;
+            r.vofs[i] = (*latched_scroll_)[2 * i + 1] & 0x3FF;
+        }
     }
     r.tm = room_.header[4];
     r.ts = room_.header[5];

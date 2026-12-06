@@ -107,6 +107,7 @@ void FieldStage::scroll(std::uint16_t buttons) {
 // Kamera $909E98), Feld ($90983E: Farbzyklen, Kachelanimation, Nachladen), Figurenausgabe ($8FC5B3, $808FED).
 void FieldStage::play(std::uint16_t buttons) {
     out_.nmi();
+    out_.latch_scroll(field_);
     sprites_->begin_frame();
     const CollisionGrid grid{room_.width, room_.height, field_.cells, room_.stamps, field_.record_base()};
     actors_->tick(buttons, grid);

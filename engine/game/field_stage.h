@@ -55,6 +55,7 @@ public:
     const Field& field() const { return field_; }
     // Figuren mit Spielerfigur, nullptr in der Kartenansicht.
     const FieldActors* actors() const { return actors_ ? &*actors_ : nullptr; }
+    FieldActors* actors() { return actors_ ? &*actors_ : nullptr; }  // z. B. für set_steering (Skripte)
 
 private:
     void scroll(std::uint16_t buttons);
