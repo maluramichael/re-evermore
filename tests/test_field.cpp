@@ -56,6 +56,14 @@ std::uint16_t word(const std::vector<std::uint8_t>& v, std::size_t byte) {
     return static_cast<std::uint16_t>(v[byte] | v[byte + 1] << 8);
 }
 
+// Prüfpunkte, die die Feldszene schon abdeckt: Vorspann und erste spielbare Karte (01 bis 73). Danach folgen Kampf,
+// Ringmenü, Flug und Absturz mit Figuren, Menüs und Effekten, die noch keine Szene baut; die Grenze wächst mit S7 ff.
+constexpr int kFieldCheckpointsUpTo = 73;
+
+int checkpoint_number(const std::filesystem::path& dir) {
+    return std::atoi(dir.filename().string().c_str());
+}
+
 // Karten des Slices mit Feldszene (97 ist der Titel, 0 die Logos).
 bool field_map(int map) {
     return map == 49 || map == 2 || map == 50 || map == 3 || map == 70;
@@ -69,7 +77,9 @@ EVERMORE_TEST_DATA(field_matches_oracle) {
     std::error_code ec;
     for (auto it = std::filesystem::directory_iterator(root, ec); !ec && it != std::filesystem::directory_iterator();
          it.increment(ec))
-        if (it->is_directory() && std::filesystem::exists(it->path() / "wram.bin")) dirs.push_back(it->path());
+        if (it->is_directory() && std::filesystem::exists(it->path() / "wram.bin") &&
+            checkpoint_number(it->path()) <= kFieldCheckpointsUpTo)
+            dirs.push_back(it->path());
     std::sort(dirs.begin(), dirs.end());
     if (dirs.empty()) {
         return skip("kein Orakel unter " + root.string());
