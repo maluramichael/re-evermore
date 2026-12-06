@@ -173,18 +173,21 @@ public:
         };
     }
     // Bild der Szene at.frames_after Bilder nach dem Beginn von Takt at.tick, höchstens bis zum nächsten Durchlauf
-    // (danach hat das Original nur noch Takte verloren). false nach einem VM-Fehler.
-    bool view(const evermore::test::PassClock::At& at, PpuState& out) {
+    // (danach hat das Original nur noch Takte verloren). Ohne verlorene Takte braucht die Engine dafür höchstens so
+    // viele Bilder wie das Original bis frame. Leer, wenn out steht, sonst der Grund.
+    std::string view(const evermore::test::PassClock::At& at, int frame, PpuState& out) {
         want_ = at.tick;
         shot_.reset();
         const auto ready = [&] {
             const auto it = begun_.find(at.tick);
             return shot_ || (it != begun_.end() && scene_.frame() >= it->second + at.frames_after);
         };
-        while (!ready() && scene_.script().error.empty()) scene_.step();
-        if (!scene_.script().error.empty()) return false;
+        while (!ready() && scene_.script().error.empty() && scene_.frame() <= frame) scene_.step();
+        if (!scene_.script().error.empty()) return "VM-Fehler: " + scene_.script().error;
+        if (!ready())
+            return std::format("Takt {:X} bis Bild {} nicht erreicht (Engine Bild {})", at.tick, frame, scene_.frame());
         out = shot_ ? *shot_ : scene_.ppu();
-        return true;
+        return "";
     }
     std::uint32_t last_tick() const { return last_; }
     evermore::test::PassClock clock;
@@ -353,8 +356,16 @@ EVERMORE_TEST_DATA(intro_bg_matches_oracle) {
         bool still = false;
         std::string err;
         evermore::test::PassClock::At at;
-        if (f < 0 || !clock.at(f, at) || !load_oracle_checkpoint(dir.wstring(), want, still, err)) continue;
-        if (!runner.view(at, got)) break;
+        if (f < 0 || !load_oracle_checkpoint(dir.wstring(), want, still, err))
+            continue;  // Prüfpunkt fehlt: übersprungen
+        if (!clock.at(f, at)) {
+            check(false, std::format("{} (Bild {}): vor dem ersten Durchlauf des Mitschnitts", name, f));
+            continue;
+        }
+        if (const std::string why = runner.view(at, f, got); !why.empty()) {
+            check(false, std::format("{} (Bild {}): {}", name, f, why));
+            break;
+        }
         const std::string diff = compare_bg(got, want);
         ++checked;
         equal += diff.empty();
@@ -437,8 +448,16 @@ EVERMORE_TEST_DATA(intro_bg_without_wram) {
         bool still = false;
         std::string err;
         evermore::test::PassClock::At at;
-        if (f < 0 || !clock.at(f, at) || !load_oracle_checkpoint(dir.wstring(), want, still, err)) continue;
-        if (!runner.view(at, got)) break;
+        if (f < 0 || !load_oracle_checkpoint(dir.wstring(), want, still, err))
+            continue;  // Prüfpunkt fehlt: übersprungen
+        if (!clock.at(f, at)) {
+            check(false, std::format("{} (Bild {}): vor dem ersten Durchlauf des Mitschnitts", name, f));
+            continue;
+        }
+        if (const std::string why = runner.view(at, f, got); !why.empty()) {
+            check(false, std::format("{} (Bild {}): {}", name, f, why));
+            break;
+        }
         const std::string diff = compare_bg(got, want);
         equal += diff.empty();
         if (scene.map() == IntroScene::kFirstMap)

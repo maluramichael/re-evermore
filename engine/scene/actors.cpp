@@ -67,9 +67,7 @@ constexpr int kFxRowsFree[] = {4, 5, 0, 1};
 constexpr std::uint16_t kStateWaiting = 0x0200, kStateActiveToggle = 0x0300, kStateActive = 0x0100;
 constexpr std::uint16_t kStateNoScriptMove = 0x0008;
 
-std::uint16_t u16(unsigned v) {
-    return static_cast<std::uint16_t>(v);
-}
+using script::u16;
 bool negative(std::uint16_t v) {
     return v & 0x8000;
 }
@@ -118,6 +116,7 @@ std::uint16_t ActorEngine::attribute_at(std::uint16_t x, std::uint16_t y) const 
 }
 
 void ActorEngine::reset_new(Vm& vm, std::span<const std::uint16_t> obj_cgram) {
+    uploads_.clear();
     // $8FB15D: Freiliste aller Blöcke in Reihenfolge, Ketten leer, Zähler 0; $90DC44: Effekte frei (Szene).
     for (std::uint16_t k = 0; k < kNpcCount - 1; ++k) {
         const auto e = u16(kNpcFirst + k * kNpcSize);
@@ -144,6 +143,7 @@ void ActorEngine::reset_new(Vm& vm, std::span<const std::uint16_t> obj_cgram) {
 }
 
 void ActorEngine::reset_map(Vm& vm) {
+    uploads_.clear();  // CGRAM-Aufträge der vorigen Karte gehen nicht mehr hinaus
     // $8FB1DA (Kartenlader $908E95): Zeichenkette Hund, Junge; benutzte Liste leer; Blöcke 0-28 frei und der Reihe
     // nach verkettet, Block 29 mit Verkettung 0 ($4E59) und Zustand 0 ($4E0B); Steuerblöcke $59, $B2, $10B, $164,
     // $1BD frei (Block 0 bleibt dem Hund, +$98).
@@ -571,11 +571,8 @@ void ActorEngine::tick_standing(Vm& vm, int frames) {
     vm.rand(carry);
     // $8FAF5F für alle Szenen in FieldActors; Zweige ohne Nachbau halten die VM an, statt zu raten.
     const int unsupported = pass_.unsupported();
-    try {
-        pass_.pass(vm.mem, grid ? grid() : CollisionGrid{});
-    } catch (const std::exception& e) {
-        return vm.fail(std::string("Figurendurchlauf: ") + e.what());
-    }
+    pass_.pass(vm.mem, grid ? grid() : CollisionGrid{});
+    if (!pass_.error().empty()) return vm.fail("Figurendurchlauf: " + pass_.error());
     if (pass_.unsupported() != unsupported)
         return vm.fail(std::string("Figurendurchlauf ohne Nachbau: ") + pass_.last_unsupported());
     for (const FieldActors::PaletteRequest& r : pass_.palette_requests()) entity_palette(vm, r.actor, r.palette);
@@ -686,7 +683,8 @@ void install_actor_ops(Vm& vm, ActorEngine& engine) {
         return true;
     });
     // SET_NPC_SCRIPT ($8CE161): Figur oder NPC-Nummer, dann zwei Wörter. Ist bei einer NPC-Nummer das erste 0,
-    // überspringt das Original das zweite ohne es zu lesen; der Zeiger steht danach gleich.
+    // überspringt das Original das zweite ungelesen ($8CE1A5); hier wird es gelesen und verworfen, der Zeiger steht
+    // danach gleich.
     vm.set_op(0x3F, [](Vm& v) {
         const std::uint16_t who = v.expr(), first = v.fetch16(), second = v.fetch16();
         set_npc_script(v, who, first, second);

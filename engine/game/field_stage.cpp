@@ -125,7 +125,7 @@ void FieldStage::play(std::uint16_t buttons) {
     out_.latch_scroll(field_);
     sprites_->begin_frame();
     const CollisionGrid grid{room_.width, room_.height, field_.cells, room_.stamps, field_.record_base()};
-    actors_->tick(wram_, buttons, grid);
+    actors_->tick(wram_, buttons, grid);  // nach einem Fehler (actors()->error()) stehen die Figuren still
     field_.tick_palettes();
     const int changes = field_.tick_animation();
     field_.parallax.base = FieldActors::camera_frac(wram_);

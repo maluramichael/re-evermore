@@ -9,9 +9,11 @@
 //
 // Zustand mit Bedeutung liegt im WRAM-Abbild der Szene (128 KB, $7E0000 bei 0; im Vorspann der Speicher der
 // Skript-VM, sonst ein eigenes Abbild der Kartenszene): Figurenblöcke, Kamera, Bildtakt, Tastenstand, Zufall und die
-// Einstellungen der Karte, gelesen dort, wo das Spiel sie liest. FieldActors hält nur ROM-Tabellen, die Ereignisse
-// des letzten Bildes und den Zähler der Zweige ohne Nachbau; das Abbild kommt mit jedem Aufruf, damit Kopien der Szene
-// (Schnappschüsse) ihr eigenes behalten. Daraus macht scene/player_snes OAM und Sprite-VRAM.
+// Einstellungen der Karte, gelesen dort, wo das Spiel sie liest. FieldActors hält ROM-Tabellen, den Steuerer, die
+// Ereignisse und Palettenbitten des letzten Durchlaufs, Zähler und Ort der Zweige ohne Nachbau, einen Fehler (danach
+// steht es still) und nur während eines Aufrufs Abbild, Karte, Tastenstand, Figur in Arbeit und Merkwerte. Das Abbild
+// kommt mit jedem Aufruf, damit Kopien der Szene (Schnappschüsse) ihr eigenes behalten. Daraus macht
+// scene/player_snes OAM und Sprite-VRAM. Kein Aufruf wirft: eine kaputte Figurenkette hält an wie eine VM.
 #include <cstdint>
 #include <span>
 #include <string>
@@ -90,7 +92,9 @@ public:
     void tick(std::span<std::uint8_t> wram, std::uint16_t held, const CollisionGrid& grid);
     const std::vector<FieldEvent>& events() const { return events_; }
     int unsupported() const { return unsupported_; }
-    const std::string& last_unsupported() const { return last_unsupported_; }  // Ort des letzten Zweigs ohne Nachbau
+    const std::string& last_unsupported() const { return last_unsupported_; }
+    // Fehler im Abbild (Kette ohne Ende, Abbild zu kurz); danach machen tick() und pass() nichts mehr.
+    const std::string& error() const { return error_; }  // Ort des letzten Zweigs ohne Nachbau
 
     // $8FAF5F ohne Tasten, Auslöser und Kamera (Titel, Vorspann): Bildtakt $0F38 und je Figur der Kette Zellwort,
     // Höhe, Zähler, Steuerung und Animationstakt. tick() ist pass() mit Tasten davor, Auslösern und Kamera danach.
@@ -115,7 +119,7 @@ private:
     void w16(std::size_t at, std::uint16_t v);
     ActorBlock load(std::uint16_t address) const;
     void store(std::uint16_t address, const ActorBlock& before, const ActorBlock& after);
-    void attach(std::span<std::uint8_t> wram, const CollisionGrid& grid);
+    bool attach(std::span<std::uint8_t> wram, const CollisionGrid& grid);
     void run_chain();
 
     void step(ActorBlock& block, std::int8_t operand) override;
@@ -154,6 +158,7 @@ private:
     std::vector<PaletteRequest> palette_requests_;
     int unsupported_ = 0;
     std::string last_unsupported_;
+    std::string error_;
     void note(std::string where) {
         ++unsupported_;
         last_unsupported_ = std::move(where);

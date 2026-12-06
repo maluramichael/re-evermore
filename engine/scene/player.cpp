@@ -2,7 +2,6 @@
 
 #include <algorithm>
 #include <array>
-#include <stdexcept>
 
 #include "core/bytes.h"
 #include "script/vm.h"
@@ -77,13 +76,13 @@ MoverKind kind_of(std::uint16_t address) {
     return address == kDog ? MoverKind::Dog : MoverKind::Boy;
 }
 
-// Steht address in der Kette ab $3DDF? Wirft bei einer Kette ohne Ende.
+constexpr char kChainBroken[] = "Figurenkette $7E3DDF ohne Ende (über 256 Figuren)";
+
+// Steht address in der Kette ab $3DDF? Eine Kette ohne Ende meldet run_chain als Fehler; hier zählt sie als nein.
 bool in_chain(Bytes wram, std::uint16_t address) {
     std::size_t n = 0;
-    for (std::uint16_t e = w(wram, kWramChainHead); e != 0; e = w(wram, e + at(ActorWord::Next))) {
-        if (++n > kMaxActors) throw std::runtime_error("Figurenkette $7E3DDF länger als 256 Figuren");
+    for (std::uint16_t e = w(wram, kWramChainHead); e != 0 && ++n <= kMaxActors; e = w(wram, e + at(ActorWord::Next)))
         if (e == address) return true;
-    }
     return false;
 }
 
@@ -122,7 +121,7 @@ void FieldActors::w16(std::size_t a, std::uint16_t v) {
 }
 
 ActorBlock FieldActors::load(std::uint16_t address) const {
-    require_bytes(wram_, address, ActorBlock::kSize);
+    // Platz 16 Bit plus $AE liegt immer im Abbild (attach prüft 128 KB).
     ActorBlock b;
     std::copy_n(wram_.begin() + address, ActorBlock::kSize, b.bytes.begin());
     return b;
@@ -147,26 +146,36 @@ std::uint16_t FieldActors::rng(bool carry_in, bool& carry_out) {
     return script::random_step(wram_, carry_out);  // $80859B
 }
 
-void FieldActors::attach(std::span<std::uint8_t> wram, const CollisionGrid& grid) {
-    require_bytes(wram, 0, kWramSize);
+bool FieldActors::attach(std::span<std::uint8_t> wram, const CollisionGrid& grid) {
+    if (!error_.empty()) return false;  // angehalten wie eine VM nach einem Fehler
+    if (wram.size() < kWramSize) {
+        error_ = "WRAM-Abbild kürzer als 128 KB";
+        return false;
+    }
     events_.clear();
     palette_requests_.clear();
     wram_ = wram;
     grid_ = &grid;
     pad_.restore(r16(kWramPadHeld), r16(kWramPadLatch));
+    return true;
 }
 
 void FieldActors::pass(std::span<std::uint8_t> wram, const CollisionGrid& grid) {
-    attach(wram, grid);
+    if (!attach(wram, grid)) return;
     run_chain();
     grid_ = nullptr;
     wram_ = {};
 }
 
 void FieldActors::tick(std::span<std::uint8_t> wram, std::uint16_t held, const CollisionGrid& grid) {
-    attach(wram, grid);
+    if (!attach(wram, grid)) return;
     pad_.update(held);  // NMI ($80847A)
     run_chain();
+    if (!error_.empty()) {
+        grid_ = nullptr;
+        wram_ = {};
+        return;
+    }
     if (!palette_requests_.empty()) note("Effektpalette $4B ($90CD7F) in der Kartenszene");
     const std::uint16_t controlled = r16(kWramControlled);
     if (controlled != 0 && in_chain(wram_, controlled)) {  // $8FB01E
@@ -216,7 +225,10 @@ void FieldActors::run_chain() {
     };
     std::size_t n = 0;
     for (std::uint16_t e = r16(kWramChainHead); e != 0; e = r16(e + at(ActorWord::Next))) {
-        if (++n > kMaxActors) throw std::runtime_error("Figurenkette $7E3DDF länger als 256 Figuren");
+        if (++n > kMaxActors) {
+            error_ = kChainBroken;
+            return;
+        }
         current_ = e;
         ActorBlock b = load(e);
         const ActorBlock before = b;
@@ -417,7 +429,10 @@ bool FieldActors::talk_search(const ActorBlock& b) {
     const std::uint16_t level = b.get(ActorWord::Level);
     std::size_t n = 0;
     for (std::uint16_t e = r16(kWramChainHead); e != 0; e = r16(e + at(ActorWord::Next))) {
-        if (++n > kMaxActors) throw std::runtime_error("Figurenkette $7E3DDF länger als 256 Figuren");
+        if (++n > kMaxActors) {
+            error_ = kChainBroken;
+            return true;
+        }
         const auto word = [&](ActorWord f) { return e == current_ ? b.get(f) : r16(e + at(f)); };
         if (!(word(ActorWord::Talk) & kTalkable)) continue;
         if (wrap16(word(ActorWord::Y) - py) >= kTalkReach || wrap16(word(ActorWord::X) - px) >= kTalkReach) continue;
@@ -598,7 +613,10 @@ bool FieldActors::actor_free(const ActorBlock& self, int x, int y, std::uint16_t
     }
     std::size_t n = 0;
     for (std::uint16_t e = r16(kWramChainHead); e != 0; e = r16(e + at(ActorWord::Next))) {
-        if (++n > kMaxActors) throw std::runtime_error("Figurenkette $7E3DDF länger als 256 Figuren");
+        if (++n > kMaxActors) {
+            error_ = kChainBroken;
+            return true;
+        }
         if (e < kBoy && blocked_by(e)) return false;
     }
     return true;
@@ -638,11 +656,11 @@ std::uint16_t FieldActors::camera_frac(Bytes wram) {
 std::vector<Actor> FieldActors::actors(Bytes wram) {
     std::vector<Actor> out;
     const std::uint16_t prio = w(wram, kWramPrioFlag);
-    for (std::uint16_t e = w(wram, kWramChainHead); e != 0; e = w(wram, e + at(ActorWord::Next))) {
-        if (out.size() == kMaxActors) throw std::runtime_error("Figurenkette $7E3DDF länger als 256 Figuren");
-        require_bytes(wram, e, ActorBlock::kSize);
+    if (wram.size() < kWramSize) return out;
+    // Eine Kette ohne Ende hat run_chain schon als Fehler gemeldet; gezeigt werden höchstens 256 Figuren.
+    for (std::uint16_t e = w(wram, kWramChainHead); e != 0 && out.size() < kMaxActors;
+         e = w(wram, e + at(ActorWord::Next)))
         out.push_back(actor_from_bytes(wram.subspan(e, ActorBlock::kSize), 0, prio));
-    }
     return out;
 }
 
