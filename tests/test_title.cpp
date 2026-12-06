@@ -126,9 +126,10 @@ std::vector<int> checkpoints(const std::string& dir) {
 // Zählt Abweichungen einer Art und zeigt die ersten drei.
 struct Tally {
     const char* what;
-    int compared = 0, bad = 0;
+    int compared = 0, bad = 0, first = 0, last = 0;
     void add(int frame, const std::string& d) {
-        ++compared;
+        if (compared++ == 0) first = frame;
+        last = frame;
         if (d.empty()) return;
         if (++bad <= 3) std::printf("     Bild %d %s: %s\n", frame, what, d.c_str());
     }
@@ -200,9 +201,9 @@ EVERMORE_TEST_DATA(title_boot_matches_mesen) {
         }
     }
     for (const Tally* t : {&regs, &vram, &cgram, &oam, &vfull}) {
-        const std::string msg = std::string(t->what) + ": " + std::to_string(t->compared - t->bad) + " von " +
-                                std::to_string(t->compared) + " Bildern gleich (Bilder " + std::to_string(o.first) +
-                                " bis " + std::to_string(last) + ")";
+        std::string msg = std::string(t->what) + ": " + std::to_string(t->compared - t->bad) + " von " +
+                          std::to_string(t->compared) + " Bildern gleich";
+        if (t->compared > 0) msg += " (Bilder " + std::to_string(t->first) + " bis " + std::to_string(t->last) + ")";
         check(t->bad == 0, msg);
     }
 }
