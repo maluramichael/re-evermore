@@ -17,6 +17,8 @@ constexpr int kTextMapWord = 0x0800;               // BG-Tilemap der Fenster im 
 constexpr std::uint16_t kBorderTile = 0x0BF0;      // Rahmen: 0BF0 links oben ... 0BF7 rechts unten, Palette 2
 constexpr std::uint16_t kBorderSelected = 0xCBF7;  // $8CBA8C: dieselben Kacheln gespiegelt, $CBF7 - Teil
 
+constexpr std::uint16_t kBg3ClosedEntry = 0x03FF;  // Leerkachel ohne Priorität, wie $8CB1AC ein Fenster schließt
+
 // Hintergrundkachel der Fenster ($26, Offset in Bank $C4); 0x1F64 ist das Muster 0 (16 Nullbytes, leer).
 constexpr std::uint16_t kWindowPattern0 = 0x1F64;
 using WindowPattern = std::array<std::uint8_t, 16>;

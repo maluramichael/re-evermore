@@ -20,8 +20,10 @@ namespace evermore {
 constexpr std::size_t kBg3MapByte = 0x1000;
 constexpr std::size_t kBg3MirrorBytes = 0x700;
 constexpr std::size_t kBg3HudCharsByte = 0x3E90;
-constexpr std::uint16_t kBg3BlankEntry = 0x0FFF;   // Leerkachel $3FF der Fenster
-constexpr std::uint16_t kBg3ClosedEntry = 0x03FF;  // Leerkachel ohne Priorität, wie $8CB1AC ein Fenster schließt
+constexpr std::size_t kBg3MapBytes = 0x800;  // ganze 32x32-Tilemap, dahinter liegen die Fensterkacheln
+// Zeilen 0-23: dort steht im Abbild dasselbe wie im Spiegel $7F:C800; darunter liegen die HUD-Kästen nur im VRAM.
+constexpr std::size_t kBg3PlainBytes = 24 * 64;
+constexpr std::uint16_t kBg3BlankEntry = 0x0FFF;  // Leerkachel $3FF der Fenster
 
 // Lage des Fensters 0 aus der Struktur im WRAM-Abbild ($034D + $14, $16, $1A, $28).
 WindowPlacement window_placement(std::span<const std::uint8_t> memory);
@@ -43,8 +45,13 @@ public:
     // $8CB1AC (Fenster der Skripte, +$2A Bit 0: ohne Schließ-Animation): das Fenster samt einer Kachel Rand auf $03FF.
     void close(const TextWindow& window, const WindowPlacement& p);
     // Beim Laden einer Karte steht der Spiegel danach ganz auf der Leerkachel (Abzug Prüfpunkt 27); die Zeilen 28-31
-    // im VRAM sind wieder die der Namenseingabe (before: deren VRAM, Abzüge Prüfpunkt 42 und 43).
+    // im VRAM sind wieder die der Namenseingabe (before: deren VRAM, Abzüge Prüfpunkt 42 und 43). Die Fensterkacheln
+    // ab $1800 fasst der Lader nicht an (Orakel: an 26/27, 34/35 und 42/43 über den Wechsel Byte für Byte gleich).
     void reset_map(std::span<const std::uint8_t> before);
+    // Der Teil des Spiegels, den die Kartenausgabe beim Streaming mitliest (FieldSnes::set_window_mirror).
+    std::span<const std::uint8_t> mirror_rows() const {
+        return std::span<const std::uint8_t>(vram).subspan(kBg3MapByte, kBg3PlainBytes);
+    }
 
     // Textanzeige ins Bild: Textfarben 1-3, Tilemap-Teil des VRAM und die Kacheln des Fensters.
     void write(PpuState& s, const TextWindow& window, const WindowPlacement& p);

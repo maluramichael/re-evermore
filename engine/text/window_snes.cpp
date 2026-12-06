@@ -93,9 +93,8 @@ void text_window_tilemap(const TextWindow& w, const WindowPlacement& p, std::spa
 }
 
 void text_window_close_map(const TextWindow& w, const WindowPlacement& p, std::span<std::uint8_t> vram, int map_word) {
-    constexpr std::uint16_t kClosedEntry = 0x03FF;  // Leerkachel $3FF ohne Priorität ($8CB1BF)
     for (int r = -1; r <= w.height; ++r)
-        for (int c = -1; c <= w.width; ++c) put_map(vram, map_word, p.map_row + r, p.map_col + c, kClosedEntry);
+        for (int c = -1; c <= w.width; ++c) put_map(vram, map_word, p.map_row + r, p.map_col + c, kBg3ClosedEntry);
 }
 
 void text_border(std::span<std::uint8_t> vram, int col, int row, int cols, int rows, int map_word, bool selected) {

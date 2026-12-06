@@ -43,12 +43,12 @@ void TextScreenSnes::place(const TextWindow& window, const WindowPlacement& p) {
 }
 
 void TextScreenSnes::close(const TextWindow& window, const WindowPlacement& p) {
-    fill(p.map_row - 1, window.height + 2, p.map_col - 1, window.width + 2, kBg3ClosedEntry);
+    text_window_close_map(window, p, vram);
 }
 
 void TextScreenSnes::reset_map(std::span<const std::uint8_t> before) {
     fill(0, 28, 0, kMapRing, kBg3BlankEntry);
-    std::copy(before.begin() + kBg3MapByte + kBg3MirrorBytes, before.begin() + kBg3HudCharsByte,
+    std::copy(before.begin() + kBg3MapByte + kBg3MirrorBytes, before.begin() + kBg3MapByte + kBg3MapBytes,
               vram.begin() + kBg3MapByte + kBg3MirrorBytes);
 }
 

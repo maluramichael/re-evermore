@@ -5,6 +5,7 @@
 //      tools/text_probe.py, abgelegt unter .local/text/oracle/<fall>_{vram,wram}.bin): Kacheln und Tilemap.
 #include <windows.h>
 
+#include <algorithm>
 #include <cstdio>
 #include <fstream>
 #include <string>
@@ -389,4 +390,17 @@ EVERMORE_TEST_DATA(text_screen_close) {
           "das Bild zeigt das Fenster, bis write() es übernimmt");
     screen.write(shown, window, place);
     check(read_u16(shown.vram, kBg3MapByte + 2 * (kRow * 32 + kCol)) == kBg3ClosedEntry, "danach ist es zu");
+}
+
+// Kartenlader ($8CB397 lädt nur die Zeilen 0-27): von der Namenseingabe kommen nur die Zeilen 28-31 der BG3-Tilemap
+// ($1700-$17FF) zurück, die Fensterkacheln ab $1800 behalten ihre Reste (Abzüge 42/43: die Spalte 19 des
+// Kinofensters übersteht den Wechsel).
+EVERMORE_TEST(text_screen_map_load_keeps_window_tiles) {
+    const std::vector<std::uint8_t> blank_rom(0x50000, 0);
+    TextScreenSnes screen(blank_rom);
+    std::fill(screen.vram.begin(), screen.vram.end(), std::uint8_t{0x11});
+    screen.reset_map(std::vector<std::uint8_t>(0x10000, 0x22));
+    check(screen.vram[0x1000] == 0xFF && screen.vram[0x1700] == 0x22 && screen.vram[0x17FF] == 0x22 &&
+              screen.vram[0x1800] == 0x11 && screen.vram[0x205A] == 0x11 && screen.vram[0x3E8F] == 0x11,
+          "nur $1700-$17FF kommen aus dem Bild davor");
 }

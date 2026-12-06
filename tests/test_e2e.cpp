@@ -97,21 +97,7 @@ struct OpenCheckpoints {
     int first, last;
     std::string_view why;
 };
-constexpr std::array<OpenCheckpoints, 6> kE2eOpen = {{
-    {52, 54,
-     "OBJ-Farben: nach dem Laden von Karte 70 (Bild 12552) steht im Original CGRAM 128-255 gleich dem "
-     "OBJ-Palettenpuffer $7E6287, im Nachbau fehlen Zeilen 0/1 (129-158, im Puffer schon vor 51) und 209-222; ein "
-     "volles Hochladen beim Laden erklärt es nicht (Versuch: dann 157-158 und 193-206 anders), Ursache offen"},
-    {55, 55, "Blitz aus dem Zufall der Leerlaufschleife; dazu OBJ-Farben, OBJ-Zeichen ab $E100 und OAM"},
-    {56, 58, "wie 52 ohne CGRAM 209-222, dazu OAM-Größenbits $202-$208 und OBJ-Zeichen ab $E100"},
-    {59, 67, "OBJ-Farben und -Zeichen wie 56"},
-    {68, 72,
-     "OBJ-Farben und -Zeichen wie 59 (ab 70 auch die Kachel der HUD-Figur, OAM $002), OAM $207-$208; das Bild ist "
-     "gleich (72 schon in der Kartenszene)"},
-    {73, 73,
-     "das Textfenster \"Now what?\" schließt im Original, nachdem der Spieler übernommen hat; die Kartenszene schließt "
-     "keine Fenster (S6); sonst wie 72"},
-}};
+constexpr std::array<OpenCheckpoints, 0> kE2eOpen = {};
 
 // Benannte Abweichungen an Pflicht-Prüfpunkten, je mit Grund: Speicherbereiche (Byteadressen bzw. Farbindizes,
 // halboffen) und Bildbereiche. Zwei Arten: was der Ablauf ohne Ruckler und ohne den Zufall der Leerlaufschleife nicht
@@ -137,12 +123,12 @@ constexpr std::string_view kWhyTitlePhase =
 constexpr std::string_view kWhyTitleRemnant =
     "Zeichen der Titelkarte in der Phase von kWhyTitlePhase, die der Vorspann nie überschreibt: an jedem Prüfpunkt ab "
     "21 dieselben 72 Byte wie an Prüfpunkt 20, im Original wie im Ablauf (EVERMORE_E2E_DUMP); das Bild ist gleich";
-constexpr std::string_view kWhyShake =
-    "Beben auf Karte 70 (ab Bild 15425): den Versatz zieht das Original aus dem Zufall seiner Leerlaufschleife, und an "
-    "ihm hängt, welche Spalten das Streaming schreibt, samt Zeile 3 aus dem Spaltenpuffer ($0900, $0940); mit dem "
-    "Versatz des Mitschnitts ist die BG-Seite byte-gleich (tests/test_intro.cpp, shake_source); die Zeile liegt "
-    "außerhalb des Bildes";
-constexpr std::array<Allowed, 8> kE2eAllowed = {{
+constexpr std::string_view kWhyIntroBolt =
+    "Blitze auf Karte 70 (ab Bild 13552): ihre Form zieht das Original aus dem Zufall der Leerlaufschleife; davon "
+    "hängen die Plätze der Sprite-Zeichen, die Reste in unbenutzten Plätzen und die hohen OAM-Bits hinter dem letzten "
+    "Eintrag ab, dazu über das Beben die Zeile 3 der Tilemaps BG1/BG2 (Spaltenpuffer $0900/$0940, außerhalb des "
+    "Bildes). Mit dem Zufall des Originals ist alles gleich (tests/test_intro.cpp, set_bolt_rng)";
+constexpr std::array<Allowed, 17> kE2eAllowed = {{
     {Allowed::Where::Vram, 12, 12, 0x0800, 0x0C00, kWhyBolt},  // BG1-Tilemap des Schriftzugs
     {Allowed::Where::Oam, 12, 12, 0x0000, 0x0200, kWhyBolt},   // Blitz-Sprites
     // Zeichen der Blitz-Sprites, danach Reste in unbenutzten Plätzen, bis die Figuren des Vorspanns sie neu belegen
@@ -150,9 +136,18 @@ constexpr std::array<Allowed, 8> kE2eAllowed = {{
     {Allowed::Where::Vram, 12, 24, 0xD000, 0xD800, kWhyBolt},
     {Allowed::Where::Oam, 12, 20, 0x0200, 0x0220, kWhyBolt},  // Größenbits der Blitz-Sprites unter dem Bild
     {Allowed::Where::Vram, 17, 20, 0xAC8A, 0xB33D, kWhyTitlePhase},
-    {Allowed::Where::Vram, 21, 72, 0xB0A2, 0xB33D, kWhyTitleRemnant},
-    {Allowed::Where::Vram, 59, 67, 0x00C0, 0x0100, kWhyShake},  // Zeile 3 der BG1-Tilemap
-    {Allowed::Where::Vram, 59, 67, 0x08C0, 0x0900, kWhyShake},  // und der BG2-Tilemap
+    {Allowed::Where::Vram, 21, 74, 0xB0A2, 0xB33D, kWhyTitleRemnant},
+    {Allowed::Where::Vram, 55, 74, 0xE100, 0xE6F0, kWhyIntroBolt},  // 16x16-Plätze der Blitzglieder
+    {Allowed::Where::Vram, 68, 74, 0xF180, 0xF400, kWhyIntroBolt},  // ab 68 in anderer Folge belegte Plätze
+    {Allowed::Where::Oam, 55, 55, 0x0000, 0x0034, kWhyIntroBolt},   // Blitz-Sprites
+    {Allowed::Where::Oam, 55, 55, 0x0200, 0x0203, kWhyIntroBolt},   // ihre Größenbits
+    {Allowed::Where::Oam, 56, 58, 0x0202, 0x0204, kWhyIntroBolt},   // Bits hinter dem letzten Eintrag
+    {Allowed::Where::Oam, 56, 64, 0x0206, 0x0207, kWhyIntroBolt},
+    {Allowed::Where::Oam, 56, 74, 0x0207, 0x0209, kWhyIntroBolt},
+    {Allowed::Where::Oam, 68, 68, 0x003E, 0x003F, kWhyIntroBolt},   // Kachelnummer eines Eintrags: anderer Platz
+    {Allowed::Where::Oam, 70, 74, 0x0002, 0x0003, kWhyIntroBolt},   // Kachelnummer der HUD-Figur: anderer Platz
+    {Allowed::Where::Vram, 59, 67, 0x00C0, 0x0100, kWhyIntroBolt},  // Zeile 3 der BG1-Tilemap
+    {Allowed::Where::Vram, 59, 67, 0x08C0, 0x0900, kWhyIntroBolt},  // und der BG2-Tilemap
 }};
 
 // Bildbereiche (Pixel, einschließlich), in denen ein Pflicht-Prüfpunkt abweichen darf; außerhalb muss das Bild gleich

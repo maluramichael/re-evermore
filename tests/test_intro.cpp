@@ -55,27 +55,6 @@ std::vector<TracePass> load_passes(const std::filesystem::path& path) {
     return out;
 }
 
-// Versatz des Bebens des Originals je Takt (IntroScene::shake_source): der Durchlauf danach zeigt Kamera (bf, c1) und
-// Ausschnitt (cx, cy). Nur Durchläufe, nach denen es noch bebt.
-std::function<std::optional<std::array<std::uint16_t, 2>>(std::uint32_t)> trace_shake(
-    const std::vector<TracePass>& trace) {
-    std::map<std::uint32_t, std::array<std::uint16_t, 2>> offsets;
-    for (const TracePass& p : trace) {
-        const auto value = [&p](const char* k) {
-            const auto it = p.v.find(k);
-            return it == p.v.end() ? 0u : static_cast<unsigned>(std::stoul(it->second, nullptr, 16));
-        };
-        if (value("sh") != 0)
-            offsets[p.tick - 1] = {static_cast<std::uint16_t>(value("cx") - value("bf")),
-                                   static_cast<std::uint16_t>(value("cy") - value("c1"))};
-    }
-    return [offsets](std::uint32_t tick) -> std::optional<std::array<std::uint16_t, 2>> {
-        const auto it = offsets.find(tick);
-        if (it == offsets.end()) return std::nullopt;
-        return it->second;
-    };
-}
-
 std::string hex_bytes(const script::Vm& vm, std::uint32_t first, std::uint32_t last) {
     std::string out;
     for (std::uint32_t a = first; a <= last; ++a) out += std::format("{:02X}", vm.mem[a]);
@@ -324,7 +303,7 @@ int oracle_frame(const std::filesystem::path& dir) {
 }
 
 // Das ganze CGRAM, auch die OBJ-Farben (ihre Zeilen lädt zum Teil der Kartenlader, $90D043). An jedem Prüfpunkt
-// Pflicht, auch an denen aus kBgOpen.
+// Pflicht.
 std::string compare_cgram(const PpuState& got, const PpuState& want) {
     std::size_t bad = 0, first = got.cgram.size();
     for (std::size_t i = 0; i < got.cgram.size(); ++i) {
@@ -470,6 +449,21 @@ IntroScene::RoomLookup lookup(const std::map<int, Room>& rooms) {
         return it == rooms.end() ? nullptr : &it->second;
     };
 }
+// Der Zufall des Originals in jedem Blitzdurchlauf (IntroScene::set_bolt_rng); leer ohne Mitschnitt.
+BoltRng intro_bolt_rng(const std::string& rom_dir) {
+    return load_bolt_rng(
+        evermore::test::dump_dir(rom_dir, "EVERMORE_INTRO_BOLTS", std::filesystem::path("intro") / "bolts") /
+        "rng.txt");
+}
+
+// rng muss länger leben als die Szene.
+void feed_bolt_rng(IntroScene& scene, const BoltRng& rng) {
+    scene.set_bolt_rng([&rng](script::Vm& vm) {
+        const auto it = rng.find(vm.r32(script::kTick));
+        if (it == rng.end()) return;
+        for (std::uint32_t i = 0; i < it->second.size(); ++i) vm.w16(script::kRng + 2 * i, it->second[i]);
+    });
+}
 }  // namespace
 
 // Liedwechsel in der Uhr (tests/support.h): bei abgeschaltetem NMI zeigt das Original das Bild vom MUSIC-Befehl, so
@@ -487,21 +481,11 @@ EVERMORE_TEST(intro_clock_song_load) {
           "Ladebilder zählen nicht: das Bild steht beim MUSIC-Befehl, danach läuft der Durchlauf weiter");
 }
 
-EVERMORE_TEST_DATA(intro_bg_matches_oracle) {
-    const auto oracle = evermore::test::dump_dir(rom_dir, "EVERMORE_ORACLE", "oracle");
-    std::vector<std::uint8_t> wram;
-    PpuState before;
-    if (!read_start(oracle, wram, before)) return skip("kein WRAM/VRAM von Prüfpunkt 20 unter " + oracle.string());
-    const std::vector<std::uint8_t> rom = evermore::test::load_europe_rom(rom_dir);
-    if (rom.empty()) return check(false, "Europa-ROM geladen");
-    std::vector<TracePass> trace;
-    evermore::test::PassClock clock;
-    if (!load_trace(rom_dir, trace, clock)) return;
-    const std::map<int, Room> rooms = read_intro_rooms(rom);
-    IntroScene scene(rom, lookup(rooms), wram, before);
-    scene.shake_source = trace_shake(trace);  // Tilemaps der Zeile 3 auf Karte 70 hängen am Beben ab Bild 15425
-    TickRunner runner(scene);
-    int equal = 0, checked = 0;
+namespace {
+// Alle Prüfpunkte des Vorspanns der Reihe nach: das Bild der Szene im Takt des Prüfpunkts und der Abzug.
+using CheckpointVisitor = std::function<void(const char* name, const PpuState& got, const PpuState& want)>;
+void each_checkpoint(const std::filesystem::path& oracle, const evermore::test::PassClock& clock, TickRunner& runner,
+                     const CheckpointVisitor& visit) {
     for (const char* name : kCheckpoints) {
         const auto dir = oracle / name;
         const int f = oracle_frame(dir);
@@ -564,9 +548,9 @@ EVERMORE_TEST_DATA(intro_bg_matches_oracle) {
         if (rng.empty()) ignore_shake_row(std::atoi(name), want, seen);
         const std::string diff = compare_bg(seen, want);
         ++checked;
-        equal += diff.empty();
-        check(diff.empty(), std::format("{} (Bild {}): BG-Seite{}", name, f, diff.empty() ? " gleich" : diff));
-    }
+        equal += diff.empty() && colors.empty();
+        check(diff.empty(), std::format("{}: BG-Seite{}", name, diff.empty() ? " gleich" : diff));
+    });
     if (checked == 0) return skip("keine Vorspann-Prüfpunkte unter " + oracle.string());
     if (rng.empty()) return skip("kein intro/bolts/rng.txt: Zeile 3 der Tilemaps an 59 bis 68 nicht geprüft");
     evermore::test::progress("intro_checkpoints_bg", equal, std::size(kCheckpoints));
@@ -744,10 +728,9 @@ EVERMORE_TEST_DATA(intro_bg_without_wram) {
 }
 
 // Was am Zufall der Leerlaufschleife hängt: mit dem Zufall des Originals im Blitzdurchlauf (IntroScene::set_bolt_rng)
-// sind an jedem Prüfpunkt des Vorspanns Sprite-Zeichen und OAM gleich, und die Tilemaps BG1/BG2 außer an 68 ($04C9,
-// $0CC9, Ursache offen). Ohne ihn weichen ab 55 die Belegung der Sprite-Plätze und die Tilemaps auf Karte 70 ab.
+// sind an jedem Prüfpunkt des Vorspanns Sprite-Zeichen, OAM und die Tilemaps BG1/BG2 gleich. Ohne ihn weichen ab 55
+// die Belegung der Sprite-Plätze und die Tilemaps auf Karte 70 ab.
 EVERMORE_TEST_DATA(intro_obj_matches_oracle) {
-    constexpr int kTilemapOpen = 68;
     const auto oracle = evermore::test::dump_dir(rom_dir, "EVERMORE_ORACLE", "oracle");
     std::vector<std::uint8_t> wram;
     PpuState before;
@@ -757,17 +740,11 @@ EVERMORE_TEST_DATA(intro_obj_matches_oracle) {
     std::vector<TracePass> trace;
     evermore::test::PassClock clock;
     if (!load_trace(rom_dir, trace, clock)) return;
-    const auto dir =
-        evermore::test::dump_dir(rom_dir, "EVERMORE_INTRO_BOLTS", std::filesystem::path("intro") / "bolts");
-    const BoltRng rng = load_bolt_rng(dir / "rng.txt");
-    if (rng.empty()) return skip("kein Zufall der Blitzdurchläufe unter " + dir.string());
+    const BoltRng rng = intro_bolt_rng(rom_dir);
+    if (rng.empty()) return skip("kein Zufall der Blitzdurchläufe (intro/bolts/rng.txt)");
     const std::map<int, Room> rooms = read_intro_rooms(rom);
     IntroScene scene(rom, lookup(rooms), wram, before);
-    scene.set_bolt_rng([&rng](script::Vm& vm) {
-        const auto it = rng.find(vm.r32(script::kTick));
-        if (it == rng.end()) return;
-        for (std::uint32_t i = 0; i < it->second.size(); ++i) vm.w16(script::kRng + 2 * i, it->second[i]);
-    });
+    feed_bolt_rng(scene, rng);
     TickRunner runner(scene);
     int equal = 0, checked = 0;
     each_checkpoint(oracle, clock, runner, [&](const char* name, const PpuState& got, const PpuState& want) {
@@ -776,9 +753,7 @@ EVERMORE_TEST_DATA(intro_obj_matches_oracle) {
         const bool maps = std::equal(got.vram.begin(), got.vram.begin() + 0x1000, want.vram.begin());
         equal += diff.empty();
         check(diff.empty(), std::format("{}: OBJ-Seite{}", name, diff.empty() ? " gleich" : diff));
-        const bool open = std::atoi(name) == kTilemapOpen;
-        check(maps != open, std::format("{}: Tilemaps BG1/BG2 {}{}", name, maps ? "gleich" : "anders",
-                                        open ? " (offen; gleich: kTilemapOpen entfernen)" : ""));
+        check(maps, std::format("{}: Tilemaps BG1/BG2 {}", name, maps ? "gleich" : "anders"));
     });
     if (checked == 0) return skip("keine Vorspann-Prüfpunkte unter " + oracle.string());
     evermore::test::progress("intro_checkpoints_obj", equal, std::size(kCheckpoints));
