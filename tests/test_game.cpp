@@ -282,9 +282,9 @@ EVERMORE_TEST(game_options_switches) {
           "-quit nan und -quit -1 abgelehnt");
 }
 
-EVERMORE_TEST_DATA(game_flow_logo_to_field) {
+EVERMORE_TEST_DATA(game_flow_logo_to_intro) {
     // Ganzer Ablauf unsichtbar: START über den Testkanal an das versteckte Fenster, dann in der Namenseingabe
-    // ein Zeichen (hoch, B) und START, weiter auf die erste Karte des Vorspanns und dort mit D rollen.
+    // ein Zeichen (hoch, B) und START, weiter in den Vorspann (Karte 49, scene/intro.h).
     const auto data = game_data(rom_dir);
     if (!data) return check(false, "Europa-ROM geladen");
     Window w = hidden_window();
@@ -295,28 +295,29 @@ EVERMORE_TEST_DATA(game_flow_logo_to_field) {
     Game game(*data, std::make_unique<BootStage>(*data), setup);
     game_ptr = &game;
     std::string err;
-    auto script = KeyScript::parse("2153:Enter:2,2300:Up,2310:S,2320:Enter,2700:Right:10", err);
+    auto script = KeyScript::parse("2153:Enter:2,2300:Up,2310:S,2320:Enter", err);
     if (!script) return check(false, "-keys gelesen: " + err);
     game.set_before_step([&](int frame) { script->send(w.hwnd(), frame); });
     const debug::KeyDown keys = [&w](int vk) { return w.key_down(vk); };
     int name_first = 0;
-    for (int i = 0; i < 4000 && game.flow().scene().kind() != SceneKind::Field; ++i) {
+    for (int i = 0; i < 4000 && game.flow().scene().kind() != SceneKind::Intro; ++i) {
         game.update(keys, 1);
         if (!name_first && game.flow().scene().kind() == SceneKind::NameEntry) name_first = game.flow().scene().frame();
     }
     check(name_first == 2173, "Namenseingabe ab Bild 2173 wie im Orakel, ist " + std::to_string(name_first));
-    const Scene& field = game.flow().scene();
-    check(field.kind() == SceneKind::Field && field.info().map == kPrologueMap,
-          "danach die Kartenszene auf Karte 49, ab Bild " + std::to_string(field.frame()));
-    check(field.info().camera_x == kPrologueCameraX && field.info().camera_y == kPrologueCameraY, "Kamera (120, 8)");
-    run_until(game, keys, 2720);
-    check(game.flow().scene().info().camera_x == kPrologueCameraX + 20,
-          "Pfeil rechts zehn Bilder: Kamera 20 Pixel weiter rechts, ist " +
-              std::to_string(game.flow().scene().info().camera_x));
+    const Scene& intro = game.flow().scene();
+    const int intro_first = intro.frame();
+    check(intro.kind() == SceneKind::Intro && intro.info().map == kPrologueMap,
+          "danach der Vorspann auf Karte 49, ab Bild " + std::to_string(intro_first));
+    // Lader 28 Bilder (wie im Orakel 2619 bis 2646), Lied laden 86 Bilder, dann setzt SET_BRIGHTNESS die Kamera.
+    run_until(game, keys, intro_first + 200);
+    check(game.flow().scene().info().camera_x == kPrologueCameraX &&
+              game.flow().scene().info().camera_y == kPrologueCameraY,
+          "Kamera aus dem Skript auf (120, 8)");
     const std::vector<std::pair<int, int>> want = {{1, 0}, {422, 1}, {2187, 22}};
     check(
         songs.size() >= 4 && std::vector(songs.begin(), songs.begin() + 3) == want && songs[3].second == 29,
-        "Lieder: still, Titel ab 422, Namenseingabe ab 2187, dann Lied 29 auf der Karte:" + [&] {
+        "Lieder: still, Titel ab 422, Namenseingabe ab 2187, dann Lied 29 im Vorspann:" + [&] {
             std::string t;
             for (const auto& [f, song] : songs) t += " " + std::to_string(song) + "@" + std::to_string(f);
             return t;

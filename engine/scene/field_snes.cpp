@@ -327,6 +327,18 @@ void FieldSnes::write_view(const Field& field, PpuState& s) const {
     }
 }
 
+FieldCarry carry_from_wram(std::span<const std::uint8_t> w) {
+    FieldCarry c;
+    if (w.size() < 0x20000) return c;
+    c.bank7f.assign(w.begin() + kWramBank7F, w.begin() + kWramBank7F + 0x10000);
+    for (std::size_t l = 0; l < 2; ++l)
+        for (std::size_t k = 0; k < 32; ++k) {
+            c.row_buffer[l][k] = read_u16(w, kWramRowBuffer[l] + 2 * k);
+            c.col_buffer[l][k] = read_u16(w, kWramColBuffer[l] + 2 * k);
+        }
+    return c;
+}
+
 void FieldSnes::restore_from_wram(const Field& field, std::span<const std::uint8_t> w) {
     if (w.size() < 0x20000) return;
     bank7f_.assign(w.begin() + kWramBank7F, w.begin() + kWramBank7F + 0x10000);

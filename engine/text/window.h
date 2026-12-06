@@ -80,8 +80,8 @@ public:
     // raw: entpackte Textbytes (text_raw). names: Ersatztexte für 0x81/0x82 (Junge, Hund) und 0xA1-0xA8.
     // timed: auch an Pausen und langsamen Glyphen anhalten (TextStop::Pause, TextStop::Frame), wie die Skripte
     // Texte über die Zeit setzen; sonst laufen beide ohne Halt durch.
-    TextWriter(TextWindow& w, const Font& font, std::vector<std::uint8_t> raw,
-               std::array<std::string, 0x30> names = {}, bool timed = false);
+    TextWriter(TextWindow& w, const Font& font, std::vector<std::uint8_t> raw, std::array<std::string, 0x30> names = {},
+               bool timed = false);
     int pause_frames() const { return pause_; }
     // Läuft bis zum nächsten Halt. Nach End bleibt es bei End.
     TextStop next();

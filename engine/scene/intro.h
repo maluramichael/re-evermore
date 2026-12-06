@@ -23,6 +23,7 @@
 #include <vector>
 
 #include "codec/codecs.h"
+#include "gfx/ppu.h"
 #include "scene/field.h"
 #include "scene/field_snes.h"
 #include "script/figures.h"
@@ -31,7 +32,6 @@
 #include "text/font.h"
 #include "text/window.h"
 #include "text/window_snes.h"
-#include "gfx/ppu.h"
 #include "world/room.h"
 
 namespace evermore {
@@ -46,11 +46,19 @@ struct IntroSound {
 class IntroScene final : public script::ScriptHost {
 public:
     static constexpr int kFirstMap = 49;
-    static constexpr int kFirstFrame = 2647;  // erster Durchlauf nach dem Laden von Karte 49 (Bild 2619)
+    // Im Orakel lädt das Spiel Karte 49 in Bild 2619 (neues Spiel, Lader in der Zwangsaustastung); der erste
+    // Durchlauf der Hauptschleife ist Bild 2647. Die Ladezeit ist gemessen (CPU-Zeit des Laders).
+    static constexpr int kOracleLoadFrame = 2619;
+    static constexpr int kLoadFrames = 2647 - 2619;
 
     // rom: Skripte, Karten, Texte (muss länger leben als die Szene). memory: Speicher der VM beim Verlassen der
-    // Namenseingabe (128 KiB, $7E0000 bei 0): Variablen, Zähler, Kamera; Karte 49 ist geladen.
-    IntroScene(Bytes rom, std::span<const std::uint8_t> memory);
+    // Namenseingabe (128 KiB, $7E0000 bei 0), before: Bild dabei (VRAM-Reste, Farben). load_frame: Bild, in dem das
+    // neue Spiel Karte 49 lädt; bis zum ersten Durchlauf bleibt das Bild abgeschaltet.
+    IntroScene(Bytes rom, std::span<const std::uint8_t> memory, const PpuState& before,
+               int load_frame = kOracleLoadFrame);
+    // Speicher der VM nach Titel und Namenseingabe, wenn kein Abzug vorliegt: Flag $492 ohne Spielstand, $2535 = 1
+    // ($808D15), Kamera wie am Ende der Titelszene (Abzug Prüfpunkt 20: $BF, $59, $242B = $200, $242F = $10).
+    static std::vector<std::uint8_t> start_memory(bool save_present);
     IntroScene(const IntroScene&) = delete;
     IntroScene& operator=(const IntroScene&) = delete;
 
@@ -71,9 +79,10 @@ public:
     // Das Skript von Karte 70 ist zu Ende: der Spieler hat die Kontrolle (Prüfpunkt erste-spielbare-karte).
     bool done() const;
 
-    // SNES-Ausgabe des Bildes: Karte (FieldSnes), Textfenster auf BG3 (text/window_snes), Ebenen und Helligkeit aus
+    // Bild F im SNES-Format (am NMI gebaut): Karte (FieldSnes), Textfenster auf BG3 (text/window_snes), Ebenen und
+    // Helligkeit aus
     // dem Zustand. Figuren fehlen noch (engine/sprite).
-    void compose(PpuState& s) const;
+    const PpuState& ppu() const { return shown_; }
 
     // Wird zu Beginn jedes Durchlaufs gerufen (nach $0B19++, vor dem Läufer), wie der Mitschnitt ihn aufnimmt.
     std::function<void(const IntroScene&)> on_pass;
@@ -87,6 +96,7 @@ public:
     bool object_at_target(int index) const override;
     void screen_off(std::function<void()> then) override;
     void wait_frame(std::function<void()> then) override;
+    void camera_placed() override;
     void clear_window(int width, int height, std::function<void()> then) override;
     void text_box() override;
     void show_text(int id) override;
@@ -101,7 +111,15 @@ private:
         bool nmi = true;              // NMI läuft in diesem Bild (aus beim Lied laden)
         std::function<void()> after;  // nach dem Bild, vor dem nächsten
     };
-    void load_map(int map);
+    void compose(PpuState& s);
+    void init_bg3(const PpuState& before);
+    WindowPlacement placement() const;
+    void place_window();
+    void fill_bg3_map(int row0, int rows, int col0, int cols, std::uint16_t entry);
+    void clear_window_map();
+    void reset_bg3_map();
+    void load_map(int map, FieldCarry carry, std::span<const std::uint8_t> vram_before);
+    void sync_field_camera();
     void begin_pass();
     void end_pass();
     void inner_pass();
@@ -118,8 +136,9 @@ private:
     script::Vm vm_;
     script::Figures figures_;
     Font font_;
-    WindowPattern pattern_;                     // Hintergrundkachel der Fenster ($C4:1F64)
+    WindowPattern pattern_;                       // Hintergrundkachel der Fenster ($C4:1F64)
     std::array<std::uint16_t, 4> text_colors_{};  // CGRAM 0-3 der Fenster ($C4:24E4)
+    HudAssets hud_;                               // HUD-Zeichen und -Farben ($CF86E6), auch ohne sichtbares HUD im VRAM
     std::map<int, std::unique_ptr<Room>> rooms_;
     const Room* room_ = nullptr;
     std::optional<Field> field_;
@@ -134,7 +153,12 @@ private:
     bool nmi_ = true;
     std::array<std::uint8_t, 4> layers_{};
     std::vector<IntroSound> sounds_;
-    int frame_ = kFirstFrame - 1;
+    int frame_ = 0;
+    int first_pass_frame_ = 0;
+    PpuState shown_;
+    PpuState before_;                // Bild beim Verlassen der Namenseingabe
+    std::vector<std::uint8_t> bg3_;  // BG3-Tilemap wie der Spiegel $7F:C800 (VRAM-Bytes $1000-$16FF gültig)
+    bool window_built_ = false;      // Fenster $034D einmal aufgebaut: Kacheln und Einträge stehen im VRAM
 };
 
 }  // namespace evermore

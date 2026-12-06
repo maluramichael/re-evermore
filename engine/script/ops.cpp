@@ -59,8 +59,9 @@ void install_brightness(Vm& vm, ScriptHost& host) {
     const auto dark_then = [h](Vm& v, std::function<void()> then) {
         const std::uint8_t b = v.mem[kBrightness];
         if (!(b & kForcedBlank) && (b & kFullBrightness) != 0) return then();
-        const auto place = [&v, then] {
+        const auto place = [&v, h, then] {
             place_camera(v);
+            h->camera_placed();
             v.w16(kBrightness, 0);
             then();
         };

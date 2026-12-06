@@ -9,17 +9,17 @@
 
 namespace evermore {
 
-using script::Vm;
 using script::u16;
+using script::Vm;
 
 namespace {
 
 constexpr std::uint32_t kStartScriptPacked = 0x0061D4;  // $93:E1D4: Skript des neuen Spiels in Slot $28FC
-constexpr std::uint32_t kSongTable = 0x8C87E0;    // $8C:87E0: Lied je Skriptwert ($8CDABF), negativ = keins
+constexpr std::uint32_t kSongTable = 0x8C87E0;          // $8C:87E0: Lied je Skriptwert ($8CDABF), negativ = keins
 constexpr std::uint16_t kRunnerGuard = 0x1438;
 constexpr std::uint16_t kMapLayers = 0x0F82;
 constexpr std::uint16_t kPaletteHold = 0x22EB;
-constexpr std::uint16_t kParallaxX = 0x22FA, kParallaxY = 0x22FB;
+constexpr std::uint16_t kParallaxX = 0x22FA, kParallaxY = 0x22FB, kParallaxSubX = 0x2417, kParallaxAddX = 0x241B;
 constexpr std::array<int, 5> kMaps = {49, 2, 50, 3, 70};
 constexpr std::size_t kTextColors = 0x0424E4;  // $C4:24E4: CGRAM 0-3 der Textfenster (docs/text.md)
 
@@ -29,15 +29,10 @@ struct Measured {
     std::uint32_t at;  // Adresse des Befehls bzw. Karte
     int frames;
 };
-constexpr std::array<Measured, 7> kMusicFrames = {{{0x93E8B8, 86},
-                                                   {0x93E9D9, 64},
-                                                   {0x93EBE4, 85},
-                                                   {0x9CE145, 77},
-                                                   {0x9CC56D, 64},
-                                                   {0x9CC5C2, 85},
-                                                   {0x9CC8F8, 76}}};
+constexpr std::array<Measured, 7> kMusicFrames = {
+    {{0x93E8B8, 86}, {0x93E9D9, 64}, {0x93EBE4, 85}, {0x9CE145, 77}, {0x9CC56D, 64}, {0x9CC5C2, 85}, {0x9CC8F8, 76}}};
 // Bilder des Kartenladers $908E95 nach screen_off bis zum ersten Befehl des Kartenskripts, gemessen je Zielkarte.
-constexpr std::array<Measured, 4> kLoadFrames = {{{2, 22}, {50, 21}, {3, 26}, {70, 30}}};
+constexpr std::array<Measured, 4> kMapLoadFrames = {{{2, 22}, {50, 21}, {3, 26}, {70, 30}}};
 
 // Bilder, die das Original beim Setzen eines Texts ohne Wartestelle verliert (CPU-Zeit des Setzers, keine
 // Wartestelle im Code; Mitschnitt intro_wait_watch.lua: zwischen SHOW_TEXT und dem nächsten Befehl kein $80858C),
@@ -57,17 +52,38 @@ int measured(std::span<const Measured> table, std::uint32_t at) {
 
 }  // namespace
 
-IntroScene::IntroScene(Bytes rom, std::span<const std::uint8_t> memory)
-    : rom_(rom), vm_(rom), font_(read_font(rom, 0)), pattern_(window_pattern(rom)) {
+std::vector<std::uint8_t> IntroScene::start_memory(bool save_present) {
+    std::vector<std::uint8_t> mem(0x20000, 0);
+    constexpr std::uint16_t kTitleCameraX = 0x200, kTitleCameraSpeed = 0x10;
+    const auto put = [&mem](std::uint16_t a, std::uint16_t v) {
+        mem[a] = static_cast<std::uint8_t>(v);
+        mem[a + 1u] = static_cast<std::uint8_t>(v >> 8);
+    };
+    if (!save_present) mem[script::kVarsA + (0x492 >> 3)] |= 1u << (0x492 & 7);
+    put(script::kVarsA + 0x2DD, 1);
+    for (const std::uint16_t a : {script::kCamX, script::kScrollX, script::kCamTargetX}) put(a, kTitleCameraX);
+    put(script::kCamSpeed, kTitleCameraSpeed);
+    return mem;
+}
+
+IntroScene::IntroScene(Bytes rom, std::span<const std::uint8_t> memory, const PpuState& before, int load_frame)
+    : rom_(rom),
+      vm_(rom),
+      font_(read_font(rom, 0)),
+      pattern_(window_pattern(rom)),
+      frame_(load_frame - 1),
+      first_pass_frame_(load_frame + kLoadFrames) {
     // Extraktion vor dem Spieltakt (read_room wirft bei kaputten Daten): alle Karten des Vorspanns.
     for (const int map : kMaps) rooms_.emplace(map, std::make_unique<Room>(read_room(rom, map)));
-    for (std::size_t i = 0; i < text_colors_.size(); ++i)
-        text_colors_[i] = read_u16(rom, kTextColors + 2 * i);
+    for (std::size_t i = 0; i < text_colors_.size(); ++i) text_colors_[i] = read_u16(rom, kTextColors + 2 * i);
+    hud_ = read_hud_assets(rom);
     std::copy_n(memory.begin(), std::min(memory.size(), vm_.mem.size()), vm_.mem.begin());
     script::install_common_ops(vm_, *this);
     script::install_figure_ops(vm_, figures_);
     script::new_game(vm_);
-    load_map(kFirstMap);
+    // Bank $7F und Streaming-Puffer aus dem Speicher (Reste des Titels), VRAM wie die Namenseingabe es hinterlässt.
+    init_bg3(before);
+    load_map(kFirstMap, carry_from_wram(vm_.mem), before.vram);
     // Das neue Spiel stellt Junge und Hund beim Laden an (0, 0) ($8FC279, Mitschnitt Bild 2619).
     for (const std::uint16_t f : {script::kBoyEntity, script::kDogEntity}) script::Figures::place(vm_, f, 0, 0);
     // Das Skript des neuen Spiels kommt in den ersten freien Slot ($28FC), das Kartenskript dahinter. Der Slot des
@@ -75,23 +91,25 @@ IntroScene::IntroScene(Bytes rom, std::span<const std::uint8_t> memory)
     // Prüfpunkt 20 und erster Durchlauf im Mitschnitt).
     vm_.spawn(kStartScriptPacked);
     vm_.start_map(kFirstMap);
+    compose(shown_);
 }
 
-void IntroScene::load_map(int map) {
+void IntroScene::load_map(int map, FieldCarry carry, std::span<const std::uint8_t> vram_before) {
     // Ergebnis des Laders $908E95, soweit Skripte und Kamera es lesen.
-    FieldCarry carry;
-    if (snes_) carry = snes_->carry();
-    snes_.reset();
-    field_.reset();
     const auto it = rooms_.find(map);
     if (it == rooms_.end()) return vm_.fail("Karte " + std::to_string(map) + " gehört nicht zum Vorspann");
     room_ = it->second.get();
     field_.emplace(*room_);
-    snes_.emplace(*field_, std::move(carry));
+    snes_.emplace(*field_, std::move(carry), vram_before);
     vm_.w16(script::kMap, static_cast<std::uint16_t>(map));
-    script::set_map_bounds(vm_, {0, 0, static_cast<std::uint16_t>(room_->width * 16),
-                                 static_cast<std::uint16_t>(room_->height * 16)});
-    for (unsigned i = 0; i < 4; ++i) vm_.mem[kMapLayers + i] = room_->header[4 + i];
+    script::set_map_bounds(
+        vm_, {0, 0, static_cast<std::uint16_t>(room_->width * 16), static_cast<std::uint16_t>(room_->height * 16)});
+    for (unsigned i = 0; i < 4; ++i) {
+        vm_.mem[kMapLayers + i] = room_->header[4 + i];
+        layers_[i] = room_->header[4 + i];  // der Lader schreibt sie auch in die Register ($90901E)
+    }
+    for (const std::uint16_t a : {kParallaxSubX, u16(kParallaxSubX + 2), kParallaxAddX, u16(kParallaxAddX + 2)})
+        vm_.w16(a, 0);  // $908FFB
     vm_.w16(script::kCamTargetX, 0xFFFF);
     vm_.w16(script::kCamTargetY, 0xFFFF);
     vm_.w16(script::kCamSpeed, 0x0080);
@@ -118,6 +136,13 @@ bool IntroScene::done() const {
 // ---------------------------------------------------------------------------------------------------------------
 void IntroScene::step() {
     ++frame_;
+    // NMI am Bildanfang: was das vorige Bild in die Warteschlangen gestellt hat, geht ins VRAM, die Schatten in
+    // die Register; das ist das Bild F. Beim Lied laden ist der NMI aus, die PPU behält das alte Bild.
+    if (nmi_) {
+        snes_->nmi();
+        compose(shown_);
+    }
+    if (frame_ < first_pass_frame_) return;  // Lader von Karte 49, Bild abgeschaltet
     if (!waits_.empty()) {
         const Wait w = std::move(waits_.front());
         waits_.erase(waits_.begin());
@@ -174,16 +199,22 @@ void IntroScene::end_pass() {
     script::step_fade(vm_);
     field_->tick_objects();
     script::move_camera(vm_);
-    field_->parallax.mul_x = vm_.mem[kParallaxX];
-    field_->parallax.mul_y = vm_.mem[kParallaxY];
-    field_->set_camera(vm_.r16(script::kScrollX), vm_.r16(script::kScrollY));
+    sync_field_camera();
     field_->tick_animation();
     // Farbzyklen $90D582, ausgesetzt, solange Bit 0 von $22EB steht ($90D58C).
     if (!(vm_.mem[kPaletteHold] & 1)) field_->tick_palettes();
     snes_->stream(*field_);
     snes_->stamp(*field_);
     snes_->sync(*field_);
-    snes_->nmi();
+}
+
+void IntroScene::sync_field_camera() {
+    // Parallaxe aus den Variablen, die Skripte und Lader setzen ($22FA/$22FB, $2417/$2419 = $2258 + $1BF/$1C1,
+    // Grundwert $0F3A, Zuschlag $241B/$241D), dann die Lage der Ebenen zum Ausschnitt $59/$5B.
+    field_->parallax = {vm_.mem[kParallaxX],         vm_.mem[kParallaxY],           vm_.r16(kParallaxSubX),
+                        vm_.r16(kParallaxSubX + 2u), vm_.r16(script::kCamFraction), vm_.r16(kParallaxAddX),
+                        vm_.r16(kParallaxAddX + 2u)};
+    field_->set_camera(vm_.r16(script::kScrollX), vm_.r16(script::kScrollY));
 }
 
 void IntroScene::wait_frames(int n, bool nmi, std::function<void()> then) {
@@ -234,10 +265,14 @@ bool IntroScene::object_at_target(int index) const {
 void IntroScene::screen_off(std::function<void()> then) {
     // $8085D8: Bild warten, $0106 = $8F, Bild warten, $72 = 0.
     waits_.push_back({true, [this] { vm_.mem[script::kBrightness] = 0x8F; }});
-    waits_.push_back({true, [this, then] {
-                          then();
-                      }});
+    waits_.push_back({true, [this, then] { then(); }});
     vm_.suspend();
+}
+
+void IntroScene::camera_placed() {
+    // $9094B0 mit $90937E/$9093AF: Tilemaps ganz neu nach der Lage der Ebenen.
+    sync_field_camera();
+    snes_->fill(*field_);
 }
 
 void IntroScene::wait_frame(std::function<void()> then) {
@@ -249,9 +284,14 @@ void IntroScene::set_layers(std::array<std::uint8_t, 4> v) {
 }
 
 void IntroScene::change_map(int map, std::uint16_t x, std::uint16_t y, std::function<void()> then) {
-    const int frames = measured(kLoadFrames, static_cast<std::uint32_t>(map));
+    const int frames = measured(kMapLoadFrames, static_cast<std::uint32_t>(map));
     if (frames < 0) return vm_.fail("Kartenwechsel ohne gemessene Ladezeit");
-    load_map(map);
+    const FieldCarry carry = snes_->carry();
+    const std::vector<std::uint8_t> vram = snes_->vram;
+    snes_.reset();
+    field_.reset();
+    load_map(map, carry, vram);
+    reset_bg3_map();
     for (const std::uint16_t p : {script::kBoy, script::kDog})
         if (const std::uint16_t f = vm_.r16(p)) script::Figures::place(vm_, f, x, y);
     wait_frames(frames, true, std::move(then));
@@ -286,6 +326,7 @@ void IntroScene::text_box() {
     sync_text_from_vm();
     text_window_clear(text_);
     text_open_ = true;
+    place_window();
 }
 
 void IntroScene::show_text(int id) {
@@ -308,8 +349,10 @@ void IntroScene::clear_window(int width, int height, std::function<void()> then)
 }
 
 void IntroScene::clear_text() {
-    text_window_clear(text_);
+    // $8CB1AC setzt nur die Tilemap des Fensters zurück; die Kacheln mit dem letzten Text bleiben im VRAM stehen
+    // (Abzug Prüfpunkt 27), bis MSGBOX sie wieder leert.
     text_open_ = false;
+    clear_window_map();
 }
 
 IntroScene::TextStep IntroScene::advance_text() {

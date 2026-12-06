@@ -1,42 +1,101 @@
 // SNES-Ausgabe des Vorspanns (IntroScene::compose): macht aus dem Zustand der Szene ein Bild im SNES-Format. Alles
 // hier dient der Gleichheit mit dem Original; eine Ausgabe ohne SNES-Grenzen zeichnet Karte, TextWindow und Figuren
 // direkt.
+#include "core/bytes.h"
 #include "scene/intro.h"
-
 #include "script/text_box.h"
 
 namespace evermore {
 
 namespace {
-constexpr std::uint8_t kBg3Map = 0x08;  // BG3SC: Tilemap Wort $0800, 32x32 (Prüfpunkt 21)
-constexpr std::uint16_t kBg3Vofs = 0x3FF;  // Schatten $0118 im Feld
+constexpr std::uint8_t kBg3Map = 0x08;          // BG3SC: Tilemap Wort $0800, 32x32 (Prüfpunkt 21)
+constexpr std::uint16_t kBg3Vofs = 0x3FF;       // Schatten $0118 im Feld
+constexpr std::size_t kBg3MapByte = 0x1000;     // VRAM-Byte der BG3-Tilemap
+constexpr std::size_t kBg3MirrorBytes = 0x700;  // $8CB397 lädt die Zeilen 0-27 hoch, 28-31 bleiben
+constexpr std::size_t kHudCharsByte = 0x3E90;
+constexpr std::size_t kHudColor = 8;
+constexpr std::uint16_t kBlankEntry = 0x0FFF;  // Leerkachel $3FF der Fenster
+constexpr std::size_t kOamSprites = 128;
+constexpr std::uint8_t kSpriteOffscreenY = 0xF0;  // Figuren fehlen noch: alle Sprites unter dem Bild
 }  // namespace
 
-void IntroScene::compose(PpuState& s) const {
-    snes_->write_view(*field_, s);
-    PpuRegs& r = s.regs;
-    // $82/$83 schreiben die Schirme direkt; bis zum ersten Befehl gilt der Kartenkopf.
-    if (layers_ != std::array<std::uint8_t, 4>{}) {
-        r.tm = layers_[0];
-        r.ts = layers_[1];
-        r.cgadsub = layers_[2];
-        r.cgwsel = layers_[3];
-    }
-    r.inidisp = vm_.mem[script::kBrightness];
-    r.bgsc[2] = kBg3Map;
-    r.bg34nba = 0x00;
-    r.hofs[2] = 0;
-    r.vofs[2] = kBg3Vofs;
-    std::copy(text_colors_.begin(), text_colors_.end(), s.cgram.begin());
-    if (!text_open_) return;
+void IntroScene::init_bg3(const PpuState& before) {
+    // Das neue Spiel leert den Spiegel $7F:C800: Leerkachel $0FFF, dazu ein Feld $23FF in den Zeilen 24-27, Spalten
+    // 3-30 (Abzug Prüfpunkt 21; welche Routine das schreibt, ist noch nicht verfolgt). Die Zeilen 28-31 lädt $8CB397
+    // nicht hoch, dort bleibt das VRAM der Namenseingabe.
+    constexpr std::uint16_t kBox = 0x23FF;
+    constexpr int kBoxRow = 24, kBoxRows = 4, kBoxCol = 3, kBoxCols = 28;
+    before_ = before;
+    // Das neue Spiel lädt die HUD-Grafik ($CF86E6: Zeichen $3E9-$3FD nach VRAM $3E90, Farben nach CGRAM 8-15), auch
+    // wenn das HUD noch nicht zu sehen ist (Abzug Prüfpunkt 21).
+    std::copy(hud_.chars.begin(), hud_.chars.end(), before_.vram.begin() + kHudCharsByte);
+    std::copy(hud_.colors.begin(), hud_.colors.end(), before_.cgram.begin() + kHudColor);
+    // Die Fensterkacheln liegen im VRAM von $1800 an; was ein Fenster nicht überschreibt, bleibt stehen.
+    bg3_.assign(0x10000, 0);
+    std::copy(before_.vram.begin() + kBg3MapByte + kBg3MirrorBytes, before_.vram.begin() + kHudCharsByte,
+              bg3_.begin() + kBg3MapByte + kBg3MirrorBytes);
+    for (int row = 0; row < 28; ++row)
+        for (int col = 0; col < 32; ++col) {
+            const bool box = row >= kBoxRow && row < kBoxRow + kBoxRows && col >= kBoxCol && col < kBoxCol + kBoxCols;
+            write_u16(bg3_, kBg3MapByte + 2 * static_cast<std::size_t>(row * 32 + col), box ? kBox : kBlankEntry);
+        }
+}
+
+WindowPlacement IntroScene::placement() const {
     using namespace script;
     WindowPlacement p;
     p.map_row = vm_.r16(kTextWindows + kTextRow);
     p.map_col = vm_.r16(kTextWindows + kTextCol);
     p.vram_word = vm_.r16(kTextWindows + kTextVram);
     p.attr = vm_.r16(kTextWindows + kTextAttr);
-    text_window_upload(text_, pattern_, p, s.vram);
-    text_window_tilemap(text_, p, s.vram);
+    return p;
+}
+
+void IntroScene::compose(PpuState& s) {
+    // Was die Szene nicht schreibt, bleibt wie nach der vorigen Szene (VRAM-Reste, CGRAM 0-15 außer den
+    // Textfarben, Register ohne Bedeutung im Feld).
+    s = before_;
+    for (std::size_t i = 0; i < kOamSprites; ++i) s.oam[4 * i + 1] = kSpriteOffscreenY;
+    snes_->write(*field_, s);
+    PpuRegs& r = s.regs;
+    // Lader, $82 und $83 schreiben die Schirme direkt in die Register.
+    r.tm = layers_[0];
+    r.ts = layers_[1];
+    r.cgadsub = layers_[2];
+    r.cgwsel = layers_[3];
+    r.inidisp = vm_.mem[script::kBrightness];
+    r.bgsc[2] = kBg3Map;
+    r.bg34nba = 0x00;
+    r.hofs[2] = 0;
+    r.vofs[2] = kBg3Vofs;
+    std::copy(text_colors_.begin(), text_colors_.end(), s.cgram.begin());
+    if (window_built_) text_window_upload(text_, pattern_, placement(), bg3_);
+    std::copy(bg3_.begin() + kBg3MapByte, bg3_.begin() + kHudCharsByte, s.vram.begin() + kBg3MapByte);
+}
+
+void IntroScene::fill_bg3_map(int row0, int rows, int col0, int cols, std::uint16_t entry) {
+    for (int row = row0; row < row0 + rows; ++row)
+        for (int col = col0; col < col0 + cols; ++col)
+            write_u16(bg3_, kBg3MapByte + 2 * static_cast<std::size_t>((row & 31) * 32 + (col & 31)), entry);
+}
+
+void IntroScene::clear_window_map() {
+    // $8CB1AC (Fenster der Skripte, +$2A Bit 0: ohne Schließ-Animation) setzt das Fenster samt einer Kachel Rand auf
+    // $03FF (Leerkachel ohne Priorität, Abzug Prüfpunkt 32).
+    constexpr std::uint16_t kClosedEntry = 0x03FF;
+    const WindowPlacement p = placement();
+    fill_bg3_map(p.map_row - 1, text_.height + 2, p.map_col - 1, text_.width + 2, kClosedEntry);
+}
+
+void IntroScene::reset_bg3_map() {
+    // Beim Laden einer Karte steht der Spiegel danach ganz auf der Leerkachel (Abzug Prüfpunkt 27).
+    fill_bg3_map(0, 28, 0, 32, kBlankEntry);
+}
+
+void IntroScene::place_window() {
+    // $8CB097: Tilemap-Einträge des Fensters in den Spiegel $7F:C800; sie bleiben nach CLEAR_TEXT stehen.
+    text_window_tilemap(text_, placement(), bg3_);
+    window_built_ = true;
 }
 
 }  // namespace evermore

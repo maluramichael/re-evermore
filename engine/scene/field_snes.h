@@ -32,6 +32,9 @@ struct FieldCarry {
     std::array<std::array<std::uint16_t, 32>, 2> row_buffer{}, col_buffer{};
 };
 
+// Übergabe aus einem WRAM-Abzug (128 KB, $7E0000 bei 0): Bank $7F und die Streaming-Puffer.
+FieldCarry carry_from_wram(std::span<const std::uint8_t> wram);
+
 // HUD-Grafik: $CF86E6 lädt die Zeichen $3E9-$3FE nach VRAM $3E90 ($C4:3D44) und CGRAM 8-15 ($C4:3EA4); den Kasten
 // (10x3 Einträge, Vorlage $CF8000) zeichnet $CF9133. Zeichen $3FE überschreibt danach ein anderer Teil des Spiels
 // (in allen Prüfpunkten $00 oder $FF), er fehlt hier.

@@ -5,6 +5,7 @@
 
 #include "core/log.h"
 #include "game/field_stage.h"
+#include "game/intro_stage.h"
 #include "game/menu_stages.h"
 
 namespace evermore::game {
@@ -30,11 +31,12 @@ std::unique_ptr<Scene> Flow::next_scene() const {
         case SceneExit::LoadSelect:
             return std::make_unique<LoadMenuStage>(data_, s.ppu(), s.next_first_frame(), s.song());
         case SceneExit::Field: {
-            // Aus dem Lademenü ("Yes") die Karte des Spielstands, sonst der Vorspann.
-            const int map = s.kind() == SceneKind::LoadSelect && s.info().map >= 0 ? s.info().map : kPrologueMap;
-            const Room* room = data_.room(map);
-            if (!room) return nullptr;  // GameData lädt den Vorspann und die Karten gültiger Spielstände; Plätze mit
-            // unbekannter Karte gelten im Lademenü als leer (slot_summary), ohne Karte bliebe die Szene stehen
+            // Nach der Namenseingabe beginnt das neue Spiel mit dem Vorspann; aus dem Lademenü (Laden ist noch nicht
+            // nachgebaut) bleibt es bei der Kartenansicht.
+            if (s.kind() == SceneKind::NameEntry)
+                return std::make_unique<IntroStage>(data_, s.next_first_frame(), s.song(), s.ppu());
+            const Room* room = data_.room(kPrologueMap);
+            if (!room) return nullptr;  // GameData lädt die Karte immer; ohne sie bleibt die Szene stehen
             FieldStage::Start start;
             start.first_frame = s.next_first_frame();
             start.camera_x = kPrologueCameraX;

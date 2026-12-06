@@ -3,6 +3,7 @@
 // der Hauptschleife: Bild, Zähler, Läufersperre, Karte, Helligkeit, Blende, Kamera, Lied, Flags, Variablen $2834, die
 // Fensterstruktur $034D, die Slotliste (Zeiger, Zustand, Weckzeit, Rufer, Figur) und die Figurenkette (Adresse, Lage).
 // Mitschnitt: <rom-ordner>/../intro/trace1 oder EVERMORE_INTRO_TRACE; Startzustand: WRAM von Prüfpunkt 20 im Orakel.
+#include <cstdio>
 #include <format>
 #include <fstream>
 #include <map>
@@ -11,6 +12,7 @@
 #include <vector>
 
 #include "check.h"
+#include "gfx/ppu_dump.h"
 #include "scene/intro.h"
 #include "support.h"
 
@@ -54,13 +56,22 @@ std::string hex_bytes(const script::Vm& vm, std::uint32_t first, std::uint32_t l
 std::map<std::string, std::string> engine_view(const IntroScene& s) {
     const script::Vm& vm = s.script();
     const auto w = [&](std::uint16_t a) { return std::format("{:04X}", vm.r16(a)); };
-    std::map<std::string, std::string> m = {
-        {"g", w(0x1438)},  {"m", w(0x0ADB)},  {"b", std::format("{:02X}", vm.mem[0x0106])},
-        {"fd", w(0x0B83)}, {"tx", w(0x242B)}, {"ty", w(0x242D)},
-        {"sp", w(0x242F)}, {"bf", w(0xBF)},   {"c1", w(0xC1)},
-        {"cx", w(0x59)},   {"cy", w(0x5B)},   {"fr", w(0x0F3A)},
-        {"so", w(0x0E4D)}, {"fl", hex_bytes(vm, 0x22E9, 0x2300)}, {"vb", hex_bytes(vm, 0x2834, 0x2873)},
-        {"tw", hex_bytes(vm, 0x034D, 0x0378)}};
+    std::map<std::string, std::string> m = {{"g", w(0x1438)},
+                                            {"m", w(0x0ADB)},
+                                            {"b", std::format("{:02X}", vm.mem[0x0106])},
+                                            {"fd", w(0x0B83)},
+                                            {"tx", w(0x242B)},
+                                            {"ty", w(0x242D)},
+                                            {"sp", w(0x242F)},
+                                            {"bf", w(0xBF)},
+                                            {"c1", w(0xC1)},
+                                            {"cx", w(0x59)},
+                                            {"cy", w(0x5B)},
+                                            {"fr", w(0x0F3A)},
+                                            {"so", w(0x0E4D)},
+                                            {"fl", hex_bytes(vm, 0x22E9, 0x2300)},
+                                            {"vb", hex_bytes(vm, 0x2834, 0x2873)},
+                                            {"tw", hex_bytes(vm, 0x034D, 0x0378)}};
     std::string list;
     for (int i = 0; i < 40; ++i) {
         const std::uint16_t sl = vm.r16(static_cast<std::uint16_t>(script::kList + 2 * i));
@@ -71,7 +82,8 @@ std::map<std::string, std::string> engine_view(const IntroScene& s) {
     }
     m["list"] = list;
     std::string ent;
-    for (const auto& f : s.figures()) ent += std::format("{}{:04X}:{:04X}/{:04X}", ent.empty() ? "" : ",", f.addr, f.x, f.y);
+    for (const auto& f : s.figures())
+        ent += std::format("{}{:04X}:{:04X}/{:04X}", ent.empty() ? "" : ",", f.addr, f.x, f.y);
     m["ent"] = ent;
     return m;
 }
@@ -85,8 +97,8 @@ std::string trace_figures(const std::string& ent) {
 }
 
 // Felder, die verglichen werden, mit Namen für die Meldung.
-constexpr const char* kKeys[] = {"g", "m",  "b",  "fd", "tx", "ty", "sp", "bf", "c1",  "cx",
-                                 "cy", "fr", "so", "fl", "vb", "tw", "list", "ent"};
+constexpr const char* kKeys[] = {"g",  "m",  "b",  "fd", "tx", "ty", "sp", "bf",   "c1",
+                                 "cx", "cy", "fr", "so", "fl", "vb", "tw", "list", "ent"};
 
 struct Tally {
     int passes = 0, equal = 0, frames_equal = 0;
@@ -100,7 +112,8 @@ void compare_pass(const IntroScene& scene, const TracePass& t, Tally& tally) {
     ++tally.passes;
     tally.frames_equal += scene.frame() == t.frame;
     if (scene.frame() != t.frame && tally.first_frame.empty())
-        tally.first_frame = std::format(", erstes anderes Bild: Takt {:X} Bild {} statt {}", t.tick, scene.frame(), t.frame);
+        tally.first_frame =
+            std::format(", erstes anderes Bild: Takt {:X} Bild {} statt {}", t.tick, scene.frame(), t.frame);
     const auto e = engine_view(scene);
     bool same = true;
     for (const char* k : kKeys) {
@@ -113,7 +126,8 @@ void compare_pass(const IntroScene& scene, const TracePass& t, Tally& tally) {
         if (same && tally.first.back() == ':') tally.detail = true;
         same = false;
         ++tally.bad[k];
-        if (tally.detail) tally.first += std::format("\n       {} = {}\n       {}   {} (Original)", k, e.at(k), k, want);
+        if (tally.detail)
+            tally.first += std::format("\n       {} = {}\n       {}   {} (Original)", k, e.at(k), k, want);
     }
     tally.detail = false;
     tally.equal += same;
@@ -121,20 +135,117 @@ void compare_pass(const IntroScene& scene, const TracePass& t, Tally& tally) {
 
 }  // namespace
 
+namespace {
+// Prüfpunkte des Orakels im Vorspann (docs/slice.md), über den Namen.
+constexpr const char* kCheckpoints[] = {"21-vorspann-podunk-usa",
+                                        "22-vorspann-herbst-1965",
+                                        "23-vorspann-podunk-einblenden",
+                                        "24-vorspann-podunk-totale",
+                                        "25-vorspann-podunk-schwenk",
+                                        "26-vorspann-experiment",
+                                        "27-vorspann-villa-schwenk",
+                                        "28-vorspann-villa-schwenk-mitte",
+                                        "29-vorspann-professor-rede",
+                                        "30-vorspann-professor-knopf",
+                                        "31-vorspann-professor-panne",
+                                        "32-vorspann-explosion",
+                                        "33-vorspann-blitz",
+                                        "34-vorspann-30-jahre"};
+
+int oracle_frame(const std::filesystem::path& dir) {
+    std::ifstream in(dir / "state.json");
+    const std::string s((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    const auto p = s.find("\"frame\":");
+    return p == std::string::npos ? -1 : std::stoi(s.substr(p + 8));
+}
+
+// BG-Seite am Prüfpunkt: Tilemaps BG1-BG3, BG-Zeichen, CGRAM 0-127, Helligkeit, Schirme, Scrollwerte BG1/BG2.
+std::string compare_bg(const PpuState& got, const PpuState& want) {
+    std::string out;
+    const auto bytes = [&](const char* what, std::size_t from, std::size_t to) {
+        int bad = 0;
+        for (std::size_t a = from; a < to; ++a) bad += got.vram[a] != want.vram[a];
+        std::size_t first = to;
+        for (std::size_t a = from; a < to && first == to; ++a)
+            if (got.vram[a] != want.vram[a]) first = a;
+        if (bad) out += std::format(" {} {} Byte anders (ab ${:04X})", what, bad, first);
+    };
+    bytes("Tilemaps BG1/BG2", 0, 0x1000);
+    bytes("Tilemap BG3", 0x1000, 0x1800);
+    bytes("Fensterkacheln", 0x1800, 0x4000);
+    bytes("BG-Zeichen", 0x4000, 0xC000);
+    int cg = 0;
+    for (std::size_t i = 0; i < 128; ++i) cg += got.cgram[i] != want.cgram[i];
+    for (std::size_t i = 0; i < 128 && cg; ++i)
+        if (got.cgram[i] != want.cgram[i]) {
+            out +=
+                std::format(" CGRAM {} Farben anders (ab {}: {:04X} statt {:04X})", cg, i, got.cgram[i], want.cgram[i]);
+            break;
+        }
+    const PpuRegs& g = got.regs;
+    const PpuRegs& w = want.regs;
+    if (g.inidisp != w.inidisp) out += std::format(" INIDISP {:02X} statt {:02X}", g.inidisp, w.inidisp);
+    if (g.tm != w.tm) out += std::format(" TM {:02X} statt {:02X}", g.tm, w.tm);
+    for (std::size_t i = 0; i < 3; ++i)
+        if (g.hofs[i] != w.hofs[i] || g.vofs[i] != w.vofs[i])
+            out += std::format(" BG{} {}/{} statt {}/{}", i + 1, g.hofs[i], g.vofs[i], w.hofs[i], w.vofs[i]);
+    return out;
+}
+}  // namespace
+
+namespace {
+// Startzustand: Abzug von Prüfpunkt 20 (Name eingegeben), WRAM 128 KiB und VRAM 64 KiB.
+bool read_start(const std::filesystem::path& oracle, std::vector<std::uint8_t>& wram, PpuState& before) {
+    const auto dir = oracle / "20-name-junge-eingegeben";
+    bool still = false;
+    std::string err;
+    return evermore::test::read_file(dir / "wram.bin", wram) && wram.size() == 0x20000 &&
+           load_oracle_checkpoint(dir.wstring(), before, still, err);
+}
+}  // namespace
+
+EVERMORE_TEST_DATA(intro_bg_matches_oracle) {
+    const auto oracle = evermore::test::dump_dir(rom_dir, "EVERMORE_ORACLE", "oracle");
+    std::vector<std::uint8_t> wram;
+    PpuState before;
+    if (!read_start(oracle, wram, before)) return skip("kein WRAM/VRAM von Prüfpunkt 20 unter " + oracle.string());
+    const std::vector<std::uint8_t> rom = evermore::test::load_europe_rom(rom_dir);
+    if (rom.empty()) return check(false, "Europa-ROM geladen");
+    IntroScene scene(rom, wram, before);
+    int equal = 0, checked = 0;
+    for (const char* name : kCheckpoints) {
+        const auto dir = oracle / name;
+        const int f = oracle_frame(dir);
+        PpuState want;
+        bool still = false;
+        std::string err;
+        if (f < 0 || !load_oracle_checkpoint(dir.wstring(), want, still, err)) continue;
+        while (scene.frame() < f && scene.script().error.empty()) scene.step();
+        if (!scene.script().error.empty()) break;
+        const std::string diff = compare_bg(scene.ppu(), want);
+        ++checked;
+        equal += diff.empty();
+        check(diff.empty(), std::format("{} (Bild {}): BG-Seite{}", name, f, diff.empty() ? " gleich" : diff));
+    }
+    if (checked == 0) return skip("keine Vorspann-Prüfpunkte unter " + oracle.string());
+    evermore::test::progress("intro_checkpoints_bg", equal, std::size(kCheckpoints));
+}
+
 EVERMORE_TEST_DATA(intro_matches_mesen_trace) {
-    const auto dir = evermore::test::dump_dir(rom_dir, "EVERMORE_INTRO_TRACE", std::filesystem::path("intro") / "trace1");
+    const auto dir =
+        evermore::test::dump_dir(rom_dir, "EVERMORE_INTRO_TRACE", std::filesystem::path("intro") / "trace1");
     if (!evermore::test::require_dump(dir / "passes.txt", "Vorspann-Mitschnitt")) return;
     const auto oracle = evermore::test::dump_dir(rom_dir, "EVERMORE_ORACLE", "oracle");
     std::vector<std::uint8_t> wram;
-    if (!evermore::test::read_file(oracle / "20-name-junge-eingegeben" / "wram.bin", wram) || wram.size() != 0x20000)
-        return skip("kein WRAM von Prüfpunkt 20 unter " + oracle.string());
+    PpuState before;
+    if (!read_start(oracle, wram, before)) return skip("kein WRAM/VRAM von Prüfpunkt 20 unter " + oracle.string());
     const std::vector<std::uint8_t> rom = evermore::test::load_europe_rom(rom_dir);
     if (rom.empty()) return check(false, "Europa-ROM geladen");
     const std::vector<TracePass> trace = load_passes(dir / "passes.txt");
     std::map<std::uint32_t, std::size_t> by_tick;
     for (std::size_t i = 0; i < trace.size(); ++i) by_tick.emplace(trace[i].tick, i);
 
-    IntroScene scene(rom, wram);
+    IntroScene scene(rom, wram, before);
     Tally tally;
     std::uint32_t last_tick = 0;
     scene.on_pass = [&](const IntroScene& s) {
@@ -144,11 +255,17 @@ EVERMORE_TEST_DATA(intro_matches_mesen_trace) {
     };
     const int last_frame = trace.back().frame;
     while (scene.frame() < last_frame && scene.script().error.empty() && tally.first.empty()) scene.step();
-    check(scene.script().error.empty(), "VM ohne Fehler: " + scene.script().error);
+    // Ein Befehl ohne Nachbau beendet den Vergleich: bis dorthin muss alles gleich sein, der Rest zählt über
+    // progress() als offen. Jeder andere VM-Fehler ist ein Fehler.
+    const std::string& err = scene.script().error;
+    const bool open_op = err.find("ohne Nachbau") != std::string::npos;
+    check(err.empty() || open_op, "VM ohne Fehler: " + err);
+    if (open_op) std::printf("     Nachbau endet hier: %s\n", err.c_str());
     std::string bad;
     for (const auto& [k, n] : tally.bad) bad += std::format(" {}:{}", k, n);
-    check(tally.first.empty(), std::format("{} von {} Durchläufen gleich, Bild gleich in {}, bis Bild {}{}{}",
-                                           tally.equal, tally.passes, tally.frames_equal, scene.frame(),
-                                           tally.first_frame + (tally.first.empty() ? "" : ": " + tally.first), bad));
+    check(tally.first.empty() && tally.frames_equal == tally.passes,
+          std::format("{} von {} Durchläufen gleich, Bild gleich in {}, bis Bild {}{}{}", tally.equal, tally.passes,
+                      tally.frames_equal, scene.frame(),
+                      tally.first_frame + (tally.first.empty() ? "" : ": " + tally.first), bad));
     evermore::test::progress("intro_passes", tally.equal, static_cast<long long>(trace.size()));
 }

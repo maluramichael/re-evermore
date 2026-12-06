@@ -29,6 +29,8 @@ public:
 
     // $8085D8: ein Bild warten, Bild abschalten ($0106 = $8F), noch ein Bild warten.
     virtual void screen_off(std::function<void()> then) { then(); }
+    // $9094B0 hat Kamera und Ausschnitt aufs Ziel gesetzt; der Lader füllt dabei die Tilemaps ganz neu ($90937E).
+    virtual void camera_placed() {}
     // $80858C: ein Bild warten (etwa $8CB1AC beim Schließen eines offenen Textfensters).
     virtual void wait_frame(std::function<void()> then) { then(); }
 

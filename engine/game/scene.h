@@ -12,7 +12,7 @@
 
 namespace evermore::game {
 
-enum class SceneKind : std::uint8_t { Boot, NameEntry, LoadSelect, Field };
+enum class SceneKind : std::uint8_t { Boot, NameEntry, LoadSelect, Intro, Field };
 
 // Wohin der Ablauf nach dieser Szene geht.
 enum class SceneExit : std::uint8_t { None, NameEntry, LoadSelect, Field };
