@@ -51,8 +51,8 @@ using evermore::test::skip;
 namespace {
 
 // Prüfpunkte bis einschließlich dieser Nummer erreicht der Ablauf heute (Logo, Titel, Namenseingabe, Vorspann bis
-// "Thirty years later"). Wächst mit jedem Schritt; dahinter wird nur berichtet.
-constexpr int kE2eReachedUpTo = 34;
+// "Where are you going, buddy?" im Kino). Wächst mit jedem Schritt; dahinter wird nur berichtet.
+constexpr int kE2eReachedUpTo = 40;
 
 // Prüfpunkte bis kE2eReachedUpTo, deren Bild im Ablauf noch nicht gleich ist, je mit Grund.
 struct OpenCheckpoint {
@@ -89,7 +89,7 @@ constexpr std::array<Allowed, 5> kE2eAllowed = {{
     // (an 23 und 24 noch $D140-$D67F, ab 25 gleich)
     {Allowed::Where::Vram, 12, 24, 0xD000, 0xD800, kWhyBolt},
     {Allowed::Where::Oam, 12, 20, 0x0200, 0x0220, kWhyBolt},  // Größenbits der Blitz-Sprites unter dem Bild
-    {Allowed::Where::Vram, 17, 34, 0xAC80, 0xB340, kWhyTitlePhase},
+    {Allowed::Where::Vram, 17, 40, 0xAC80, 0xB340, kWhyTitlePhase},
 }};
 
 // Bildbereiche (Pixel, einschließlich), in denen ein Pflicht-Prüfpunkt abweichen darf; außerhalb muss das Bild gleich
