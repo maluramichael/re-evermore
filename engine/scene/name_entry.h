@@ -131,7 +131,7 @@ private:
     int cursor_ = 0x47;  // $03DB, Startwert $47 (OK)
     int blink_ = 0;      // Bildzähler der Blinkschleife des Namenscursors
     bool name_cursor_on_ = false;
-    KeyRepeat repeat_{0xDF00};
+    KeyRepeat repeat_{kPadDirections | Pad::B | Pad::Y | Pad::Start};  // $DF00
     bool cursors_created_ = false;
     int fade_in_ = 0;        // nächste Helligkeit beim Einblenden, 0 = aus
     int finish_frame_ = -1;  // Bild, in dem das Ende ausgewertet wurde

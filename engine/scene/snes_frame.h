@@ -37,6 +37,7 @@ constexpr std::uint16_t operator|(std::uint16_t a, Pad b) {
 constexpr bool pressed(std::uint16_t buttons, Pad p) {
     return (buttons & static_cast<std::uint16_t>(p)) != 0;
 }
+constexpr std::uint16_t kPadDirections = Pad::Up | Pad::Down | Pad::Left | Pad::Right;
 
 // $808838: eine neue Taste wirkt sofort, eine gehaltene nach 15 Bildern, danach alle 5. mask wie der Aufrufer sie
 // anlegt (Namenseingabe $DF00, Lademenü $9F00).

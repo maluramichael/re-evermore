@@ -83,7 +83,7 @@ private:
     std::array<TextWindow, kLines> windows_;
     std::array<bool, kSaveSlots> valid_{};
     int cursor_ = 0;
-    KeyRepeat repeat_{0x9F00};
+    KeyRepeat repeat_{kPadDirections | Pad::B | Pad::Start};  // $9F00
     bool loop_on_ = false;
     int fade_in_ = 0;
     int flash_step_ = 0;
