@@ -52,6 +52,10 @@ Options parse_options(const std::vector<std::wstring>& args) {
             const std::wstring& v = args[++i];
             if (v == L"on" || v == L"off") o.integer_scale = v == L"on";
             else o.error = L"-integer expects on or off";
+        } else if (a == L"-renderer" && has_value) {
+            const std::wstring& v = args[++i];
+            if (v == L"d3d11" || v == L"warp") o.renderer = v == L"d3d11" ? "d3d11" : "warp";
+            else o.error = L"-renderer expects d3d11 or warp";
         } else if (a == L"-version") {
             o.version = true;
         } else {

@@ -141,11 +141,12 @@ int max_channel_diff(std::uint32_t a, std::uint32_t b) {
     return m;
 }
 
-// Zeichnet das Testbild offscreen mit dem Treiber und vergleicht mit der Software-Referenz (display.h compose).
-void presenter_case(Presenter::Driver driver, const char* name) {
+// Zeichnet das Testbild offscreen mit der Ausgabe aus der Fabrik und vergleicht mit der Software-Referenz
+// (display.h compose).
+void presenter_case(const char* renderer, const char* name) {
     std::unique_ptr<Presenter> p;
     try {
-        p = std::make_unique<Presenter>(nullptr, driver);
+        p = make_presenter(renderer, nullptr);
     } catch (const std::exception& e) {
         std::printf("     übersprungen: %s nicht verfügbar (%s)\n", name, e.what());
         return;
@@ -193,8 +194,25 @@ void presenter_case(Presenter::Driver driver, const char* name) {
 
 }  // namespace
 
-EVERMORE_TEST(display_d3d11_warp_readback) { presenter_case(Presenter::Driver::Warp, "WARP"); }
-EVERMORE_TEST(display_d3d11_hardware_readback) { presenter_case(Presenter::Driver::Hardware, "Hardware"); }
+EVERMORE_TEST(display_d3d11_warp_readback) { presenter_case("warp", "WARP"); }
+EVERMORE_TEST(display_d3d11_hardware_readback) { presenter_case("hardware", "Hardware"); }
+
+EVERMORE_TEST(display_presenter_factory) {
+    check(known_presenter("d3d11") && known_presenter("warp") && !known_presenter("vulkan"), "Namen der Fabrik");
+    bool threw = false;
+    try {
+        make_presenter("vulkan", nullptr);
+    } catch (const std::exception&) {
+        threw = true;
+    }
+    check(threw, "unbekannte Ausgabe wirft");
+    try {
+        const auto p = make_presenter("d3d11", nullptr);  // Hardware, sonst WARP
+        check(!p->name().empty() && !p->lost(), "d3d11 mit Rückfall: " + p->name());
+    } catch (const std::exception& e) {
+        check(false, std::string("d3d11 ohne Gerät: ") + e.what());
+    }
+}
 
 EVERMORE_TEST(window_present_offscreen) {
     WindowOptions o;

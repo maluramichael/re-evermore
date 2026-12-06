@@ -30,7 +30,7 @@ add_library(evermore_engine STATIC
   text/window.cpp text/window.h
   world/room.cpp world/room.h
   platform/display.cpp platform/display.h
-  platform/presenter.cpp platform/presenter.h
+  platform/presenter.h platform/presenter_d3d11.cpp platform/presenter_d3d11.h
   platform/window.cpp platform/window.h
   ${CMAKE_SOURCE_DIR}/third_party/snes_dsp/snes_dsp.cpp ${CMAKE_SOURCE_DIR}/third_party/snes_dsp/snes_dsp.h
 )

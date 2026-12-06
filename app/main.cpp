@@ -1,6 +1,7 @@
 // evermore.exe: Engine für Secret of Evermore (Stand: Karte über PpuState und eigenen Renderer, ROM-Prüfung).
 //   evermore.exe [-rom <datei>] [-room <id>] [-shot <datei.bmp>] [-check] [-background] [-quit <s>] [-version]
 //                [-mode window|borderless|exclusive] [-borders blur|black] [-integer on|off]
+//                [-renderer d3d11|warp]
 // Exitcodes: 0 ok, 1 Fehler, 2 ROM unbekannt oder nicht unterstützt, 3 ROM fehlt oder nicht lesbar.
 // Protokoll: evermore.log neben der Exe. Der Anzeigemodus beim Beenden (Alt+Enter) steht in evermore.ini daneben
 // und gilt beim nächsten Start, wenn -mode fehlt.
@@ -88,6 +89,7 @@ int run(const Options& o) {
     WindowOptions wo;
     wo.border = o.border;
     wo.integer_scale = o.integer_scale;
+    wo.renderer = o.renderer;
     if (mode != DisplayMode::Window) wo.fullscreen = mode;  // Ziel von Alt+Enter
     Window window(wo);
     if (view.width) window.present(view);  // das Fenster schreibt Gerät (Hardware, WARP oder GDI) ins Protokoll

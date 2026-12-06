@@ -1,11 +1,10 @@
 #pragma once
-// Bildausgabe über Direct3D 11 (HANDBUCH.md Abschnitt 3 "ohne XP-Ziel"): erst ein Hardware-Gerät, sonst WARP, der
-// Software-Rasterer von Direct3D 11 (auf jedem Windows ab 10). Gezeichnet wird in ein eigenes Ziel in der Größe der
-// Zeichenfläche; das wird in den Bildspeicher des Fensters kopiert und kann für -shot und Bildtests ausgelesen
-// werden (read_back). Der Shader liest das Bild ganzzahlig (Texture.Load, kein Filter), damit Hardware, WARP und die
-// Software-Referenz (display.h compose) pixelgleich sind; nur die unscharfen Ränder werden bilinear gestreckt.
+// Bildausgabe als austauschbare Schnittstelle (HANDBUCH.md Abschnitt 3): das Fenster und die Tests kennen nur
+// Presenter und die Fabrik make_presenter; die Umsetzungen liegen daneben (heute platform/presenter_d3d11).
 //
-// DXGI bekommt kein eigenes Alt+Enter (MakeWindowAssociation), das macht das Fenster selbst (Abschnitt 7).
+// Heute bekommt jede Umsetzung ein fertiges Bild (die SNES-Fläche aus dem eigenen Renderer) und zeichnet es nach
+// display.h skaliert mit Rändern. Eine spätere Ausgabe ohne SNES-Grenzen (docs/plan.md) kann daneben Ebenen und
+// Figuren selbst zeichnen; dafür käme ein weiterer Einstieg hinzu, draw() bleibt der Weg für fertige Bilder.
 #include <windows.h>
 
 #include <memory>
@@ -18,32 +17,27 @@ namespace evermore {
 
 class Presenter {
 public:
-    enum class Driver { Auto, Hardware, Warp };
+    virtual ~Presenter() = default;
 
-    // hwnd = nullptr: nur offscreen (Tests). Wirft std::runtime_error, wenn weder Hardware noch WARP gehen.
-    Presenter(HWND hwnd, Driver driver = Driver::Auto);
-    ~Presenter();
-    Presenter(const Presenter&) = delete;
-    Presenter& operator=(const Presenter&) = delete;
-
-    bool warp() const;
-    std::string describe() const;  // Gerät und Grund für den Protokolleintrag
+    // Kurzname des Geräts für Protokoll und Tests, z. B. "Direct3D 11 Hardware".
+    virtual std::string name() const = 0;
+    // Gerät und Grund (z. B. warum WARP statt Hardware) für den Protokolleintrag.
+    virtual std::string describe() const = 0;
 
     // Zeichnet frame in ein Ziel target_w x target_h (Bild in r, Rest nach border) und zeigt es im Fenster.
     // false, wenn nicht gezeichnet werden konnte (Größe 0, Gerät verloren).
-    bool draw(const Image& frame, int target_w, int target_h, const Rect& r, BorderMode border);
-    // Gerät verloren (DXGI_ERROR_DEVICE_REMOVED/RESET): dann den Presenter verwerfen und neu anlegen.
-    bool lost() const;
-
-    // Inhalt des letzten Ziels als Bild (Kopie über eine Staging-Textur).
-    bool read_back(Image& out);
-
-    // Exklusives Vollbild über DXGI (nur außerhalb des Hintergrundmodus aufrufen).
-    bool set_exclusive(bool on);
-
-private:
-    struct Impl;
-    std::unique_ptr<Impl> d_;
+    virtual bool draw(const Image& frame, int target_w, int target_h, const Rect& r, BorderMode border) = 0;
+    // Inhalt des letzten Ziels als Bild (Größe der Zeichenfläche).
+    virtual bool read_back(Image& out) = 0;
+    // Exklusives Vollbild (nur außerhalb des Hintergrundmodus); false, wenn die Umsetzung es nicht kann.
+    virtual bool set_exclusive(bool on) = 0;
+    // Gerät verloren: dann den Presenter verwerfen und über die Fabrik neu anlegen.
+    virtual bool lost() const = 0;
 };
+
+// Fabrik nach Name: "d3d11" (Hardware, sonst WARP; Vorgabe), "warp" (nur WARP), "hardware" (nur Hardware, für
+// Tests). hwnd = nullptr: nur offscreen. Wirft std::runtime_error bei unbekanntem Namen oder ohne Gerät.
+std::unique_ptr<Presenter> make_presenter(const std::string& name, HWND hwnd);
+bool known_presenter(const std::string& name);
 
 }  // namespace evermore

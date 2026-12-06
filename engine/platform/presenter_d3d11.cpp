@@ -1,4 +1,4 @@
-#include "platform/presenter.h"
+#include "platform/presenter_d3d11.h"
 
 #include <d3d11.h>
 #include <d3dcompiler.h>
@@ -58,7 +58,7 @@ ComPtr<ID3DBlob> compile(const char* entry, const char* target) {
 
 }  // namespace
 
-struct Presenter::Impl {
+struct PresenterD3D11::Impl {
     HWND hwnd = nullptr;
     bool warp = false;
     std::string why;
@@ -128,7 +128,7 @@ struct Presenter::Impl {
     }
 };
 
-Presenter::Presenter(HWND hwnd, Driver driver) : d_(std::make_unique<Impl>()) {
+PresenterD3D11::PresenterD3D11(HWND hwnd, Driver driver) : d_(std::make_unique<Impl>()) {
     d_->hwnd = hwnd;
     bool ok = false;
     if (driver != Driver::Warp) ok = d_->make_device(D3D_DRIVER_TYPE_HARDWARE);
@@ -180,19 +180,19 @@ Presenter::Presenter(HWND hwnd, Driver driver) : d_(std::make_unique<Impl>()) {
     }
 }
 
-Presenter::~Presenter() {
+PresenterD3D11::~PresenterD3D11() {
     if (d_ && d_->swap && d_->exclusive) d_->swap->SetFullscreenState(FALSE, nullptr);
 }
 
-bool Presenter::warp() const { return d_->warp; }
+std::string PresenterD3D11::name() const { return d_->warp ? "Direct3D 11 WARP (Software)" : "Direct3D 11 Hardware"; }
 
-std::string Presenter::describe() const {
+std::string PresenterD3D11::describe() const {
     std::string s = d_->warp ? "Direct3D 11 WARP (Software)" : "Direct3D 11 Hardware";
     if (!d_->why.empty()) s += ", " + d_->why;
     return s;
 }
 
-bool Presenter::draw(const Image& frame, int target_w, int target_h, const Rect& r, BorderMode border) {
+bool PresenterD3D11::draw(const Image& frame, int target_w, int target_h, const Rect& r, BorderMode border) {
     if (target_w <= 0 || target_h <= 0 || frame.width <= 0 || frame.height <= 0) return false;
     Impl& d = *d_;
     d.ensure_frame(frame.width, frame.height);
@@ -245,9 +245,9 @@ bool Presenter::draw(const Image& frame, int target_w, int target_h, const Rect&
     return true;
 }
 
-bool Presenter::lost() const { return d_->lost; }
+bool PresenterD3D11::lost() const { return d_->lost; }
 
-bool Presenter::read_back(Image& out) {
+bool PresenterD3D11::read_back(Image& out) {
     Impl& d = *d_;
     if (!d.target) return false;
     if (!d.staging) {
@@ -271,11 +271,20 @@ bool Presenter::read_back(Image& out) {
     return true;
 }
 
-bool Presenter::set_exclusive(bool on) {
+bool PresenterD3D11::set_exclusive(bool on) {
     if (!d_->swap || background_mode()) return false;
     if (FAILED(d_->swap->SetFullscreenState(on ? TRUE : FALSE, nullptr))) return false;
     d_->exclusive = on;
     return true;
 }
+
+std::unique_ptr<Presenter> make_presenter(const std::string& name, HWND hwnd) {
+    if (name == "d3d11") return std::make_unique<PresenterD3D11>(hwnd, PresenterD3D11::Driver::Auto);
+    if (name == "warp") return std::make_unique<PresenterD3D11>(hwnd, PresenterD3D11::Driver::Warp);
+    if (name == "hardware") return std::make_unique<PresenterD3D11>(hwnd, PresenterD3D11::Driver::Hardware);
+    throw std::runtime_error("unknown renderer: " + name);
+}
+
+bool known_presenter(const std::string& name) { return name == "d3d11" || name == "warp" || name == "hardware"; }
 
 }  // namespace evermore

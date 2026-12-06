@@ -17,10 +17,11 @@ struct Options {
     int room = 16;            // -room <id>: welche Karte gezeigt wird (0 bis 126), Vorgabe die Kathedrale
     std::wstring shot;        // -shot <datei.bmp>: ganze Karte als Bild speichern und beenden, setzt -background
     // Anzeige (HANDBUCH.md Abschnitt 5 bis 7). -mode window|borderless|exclusive: Startmodus und Ziel von Alt+Enter,
-    // ohne -mode gilt der zuletzt gespeicherte; -borders blur|black; -integer on|off.
+    // ohne -mode gilt der zuletzt gespeicherte; -borders blur|black; -integer on|off; -renderer d3d11|warp.
     std::optional<DisplayMode> mode;
     BorderMode border = BorderMode::Blur;
     bool integer_scale = true;
+    std::string renderer = "d3d11";  // -renderer d3d11|warp (platform/presenter.h)
     std::wstring error;       // nicht leer: Aufruf fehlerhaft
 };
 

@@ -99,7 +99,7 @@ void Window::close() {
 }
 
 std::string Window::renderer() const {
-    if (presenter_) return presenter_->warp() ? "Direct3D 11 WARP (Software)" : "Direct3D 11 Hardware";
+    if (presenter_) return presenter_->name();
     return presenter_failed_ ? "GDI" : "none";
 }
 
@@ -155,7 +155,7 @@ void Window::redraw() {
     rect_ = display_rect(cw, ch, image_.width, image_.height, s);
     auto create = [&]() {
         try {
-            presenter_ = std::make_unique<Presenter>(hwnd_);
+            presenter_ = make_presenter(options_.renderer, hwnd_);
             log_line("Anzeige: " + presenter_->describe());
         } catch (const std::exception& e) {
             presenter_failed_ = true;

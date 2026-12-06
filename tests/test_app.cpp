@@ -87,6 +87,9 @@ EVERMORE_TEST(app_options) {
     check(!parse_options({}).mode && parse_options({}).integer_scale, "ohne -mode: gespeicherter Modus, ganzzahlig");
     check(!parse_options({L"-mode", L"full"}).error.empty(), "-mode mit unbekanntem Wert ist ein Fehler");
     check(!parse_options({L"-integer", L"1"}).error.empty(), "-integer nur on oder off");
+    check(parse_options({}).renderer == "d3d11" && parse_options({L"-renderer", L"warp"}).renderer == "warp",
+          "-renderer, Vorgabe d3d11");
+    check(!parse_options({L"-renderer", L"vulkan"}).error.empty(), "-renderer nur d3d11 oder warp");
     for (DisplayMode m : {DisplayMode::Window, DisplayMode::Borderless, DisplayMode::Exclusive})
         check(parse_display_mode(display_mode_name(m)) == m, "Modusname hin und zurück");
 }

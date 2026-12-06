@@ -1,7 +1,7 @@
 #pragma once
 // Win32-Fenster der Engine: Hintergrundmodus (HANDBUCH.md Abschnitt 18), Startgröße nach Abschnitt 4 (größtes ganzes
 // Vielfaches der SNES-Fläche 256x224, das samt Rahmen auf die Arbeitsfläche passt), Ausgabe über Direct3D 11 mit
-// WARP als Rückfall (platform/presenter, Abschnitt 3), Skalierung und Ränder nach Abschnitt 5 und 6, Fenster,
+// WARP als Rückfall (über die Schnittstelle platform/presenter, Abschnitt 3), Skalierung und Ränder nach Abschnitt 5 und 6, Fenster,
 // randlos und exklusives Vollbild mit Alt+Enter nach Abschnitt 7. Geht Direct3D gar nicht, zeichnet GDI.
 #include <windows.h>
 
@@ -47,6 +47,7 @@ struct WindowOptions {
     bool allow_crop = false;
     DisplayMode fullscreen = DisplayMode::Borderless;  // Ziel von Alt+Enter
     DisplayMode start_mode = DisplayMode::Window;
+    std::string renderer = "d3d11";  // Name für make_presenter (platform/presenter.h)
     // Nur für unsichtbare Testfenster: Moduswechsel auch im Hintergrundmodus anwenden (unsichtbar, kein exklusives
     // Vollbild, das wird dann randlos durchgespielt).
     bool test_modes = false;
