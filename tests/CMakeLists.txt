@@ -1,8 +1,16 @@
 # evermore_test.exe <rom-ordner> [filter]: alle Testfälle. Fälle mit ROM-Daten (EVERMORE_TEST_DATA) laufen nur,
 # wenn im Ordner "Secret of Evermore (Europe).sfc" liegt, sonst gelten sie als übersprungen (HANDBUCH.md Abschnitt 13).
 add_executable(evermore_test main.cpp check.h test_core.cpp test_rom.cpp test_window.cpp test_app.cpp test_room.cpp
-               test_gfx.cpp test_gfx_dump.cpp
-               test_title.cpp test_text.cpp
+               test_audio.cpp audio_oracle.cpp audio_oracle.h
                ${CMAKE_SOURCE_DIR}/app/options.cpp)
 target_include_directories(evermore_test PRIVATE ${CMAKE_SOURCE_DIR}/app)
 target_link_libraries(evermore_test PRIVATE evermore_engine)
+
+# Referenz-SPC700 aus LakeSnes (MIT, third_party/lakesnes) nur für den Ton-Test (tests/audio_oracle.cpp): führt den
+# echten Soundtreiber aus Mesen2-Abzügen aus. Nie in evermore.exe gelinkt.
+enable_language(C)
+add_library(lakesnes_spc STATIC ${CMAKE_SOURCE_DIR}/third_party/lakesnes/spc.c ${CMAKE_SOURCE_DIR}/third_party/lakesnes/spc.h)
+target_include_directories(lakesnes_spc PUBLIC ${CMAKE_SOURCE_DIR}/third_party/lakesnes)
+# Fremdcode unverändert lassen: nur die Warnung zu impliziten int->uint8_t-Umwandlungen ausblenden, /W4 /WX bleibt.
+target_compile_options(lakesnes_spc PRIVATE /wd4244)
+target_link_libraries(evermore_test PRIVATE lakesnes_spc)

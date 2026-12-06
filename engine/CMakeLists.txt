@@ -22,7 +22,8 @@ add_library(evermore_engine STATIC
   platform/display.cpp platform/display.h
   platform/presenter.cpp platform/presenter.h
   platform/window.cpp platform/window.h
+  ${CMAKE_SOURCE_DIR}/third_party/snes_dsp/snes_dsp.cpp ${CMAKE_SOURCE_DIR}/third_party/snes_dsp/snes_dsp.h
 )
-target_include_directories(evermore_engine PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+target_include_directories(evermore_engine PUBLIC ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_SOURCE_DIR}/third_party/snes_dsp)
 target_compile_definitions(evermore_engine PUBLIC EVERMORE_VERSION="${EVERMORE_VERSION}")
 target_link_libraries(evermore_engine PUBLIC bcrypt user32 gdi32 ole32 windowscodecs d3d11 dxgi d3dcompiler)
