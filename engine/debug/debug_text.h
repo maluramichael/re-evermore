@@ -1,0 +1,27 @@
+#pragma once
+// Kleine eingebaute Bitmap-Schrift (3x5 Pixel, ASCII 32 bis 95, Kleinbuchstaben als Großbuchstaben) für die
+// Entwickler-Einblendung. Gezeichnet wird ins fertige Bild nach dem Renderer, nie in den PpuState: die Einblendung
+// gehört nicht zum Spielzustand und taucht in keinem Vergleich mit dem Orakel auf.
+#include <cstdint>
+#include <string_view>
+
+#include "gfx/image.h"
+
+namespace evermore::debug {
+
+constexpr int kGlyphWidth = 3;
+constexpr int kGlyphHeight = 5;
+constexpr int kCellWidth = kGlyphWidth + 1;  // ein Pixel Abstand
+constexpr int kCellHeight = kGlyphHeight + 1;
+
+// Bitmuster eines Zeichens: fünf Zeilen zu drei Bit, Zeile 0 in Bit 14-12, linkes Pixel jeweils im höchsten Bit.
+// Unbekannte Zeichen ergeben ein gefülltes Kästchen.
+std::uint16_t glyph_bits(char c);
+
+// Text ab (x, y) in Farbe argb, abgeschnitten am Bildrand. Gibt die Breite in Pixeln zurück.
+int draw_text(Image& img, int x, int y, std::string_view text, std::uint32_t argb);
+
+// Rechteck abdunkeln (Hintergrund der Einblendung), abgeschnitten am Bildrand.
+void darken(Image& img, int x, int y, int w, int h);
+
+}  // namespace evermore::debug

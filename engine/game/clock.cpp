@@ -1,0 +1,65 @@
+#include "game/clock.h"
+
+#include <cmath>
+
+namespace evermore::game {
+namespace {
+constexpr double kHundredNsPerMs = 10000.0;
+}
+
+int logic_steps(bool paused, bool step_once, bool fast, int due) {
+    if (paused) return step_once ? 1 : 0;
+    return fast ? due * kFastForward : due;
+}
+
+FrameClock::FrameClock(int hz) {
+    LARGE_INTEGER f;
+    QueryPerformanceFrequency(&f);
+    freq_ = f.QuadPart;
+    period_ = freq_ / (hz > 0 ? hz : kDefaultLogicHz);
+    next_ = now() + period_;
+}
+
+long long FrameClock::now() const {
+    LARGE_INTEGER t;
+    QueryPerformanceCounter(&t);
+    return t.QuadPart;
+}
+
+int FrameClock::due() {
+    const long long t = now();
+    int n = 0;
+    while (t >= next_ && n < kMaxCatchUp) {
+        next_ += period_;
+        ++n;
+    }
+    if (t >= next_) next_ = t + period_;  // zu weit hinten: Rückstand verwerfen statt nachzuholen
+    return n;
+}
+
+double FrameClock::ms_to_next() const {
+    const long long left = next_ - now();
+    return left > 0 ? 1000.0 * static_cast<double>(left) / static_cast<double>(freq_) : 0.0;
+}
+
+TickWaiter::TickWaiter() {
+    timer_ = CreateWaitableTimerExW(nullptr, nullptr, CREATE_WAITABLE_TIMER_HIGH_RESOLUTION, TIMER_ALL_ACCESS);
+    if (!timer_) timer_ = CreateWaitableTimerExW(nullptr, nullptr, 0, TIMER_ALL_ACCESS);  // vor Windows 10 1803
+}
+
+TickWaiter::~TickWaiter() {
+    if (timer_) CloseHandle(timer_);
+}
+
+void TickWaiter::wait(double ms) {
+    if (ms <= 0) return;
+    LARGE_INTEGER due;
+    due.QuadPart = -static_cast<long long>(std::ceil(ms * kHundredNsPerMs));  // negativ: relativ, 100 ns
+    if (timer_ && SetWaitableTimer(timer_, &due, 0, nullptr, nullptr, FALSE)) {
+        MsgWaitForMultipleObjects(1, &timer_, FALSE, INFINITE, QS_ALLINPUT);
+    } else {
+        MsgWaitForMultipleObjects(0, nullptr, FALSE, static_cast<DWORD>(std::ceil(ms)), QS_ALLINPUT);
+    }
+}
+
+}  // namespace evermore::game

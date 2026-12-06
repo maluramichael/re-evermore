@@ -1,0 +1,72 @@
+#pragma once
+// Tastatur auf Pad (scene/pad.h): Belegung mit Vorgaben, änderbar in evermore.ini unter [keys] (HANDBUCH.md
+// Abschnitt 9 und 10), dazu der Testkanal -keys, der Tasten als Fensternachrichten an das eigene Fenster schickt.
+//
+// Vorgabe: Pfeiltasten und WASD Steuerkreuz, K = B, L = A, J = Y, I = X, Q = L, E = R, Enter = START,
+// Rücktaste = SELECT. Frei bleiben P, Tab, Punkt, die Ziffern und die F-Tasten (Entwicklertasten, debug_keys.h).
+// In evermore.ini je Pad-Taste eine Liste von Tastennamen, z. B.
+//   [keys]
+//   b=K,Space
+//   start=Enter
+#include <windows.h>
+
+#include <array>
+#include <cstdint>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "debug/debug_keys.h"
+#include "scene/pad.h"
+
+namespace evermore::game {
+
+// Virtueller Tastencode zu einem Namen wie in evermore.ini ("Up", "Enter", "Space", "K", "7", "F3"), -1 wenn
+// unbekannt. Groß- und Kleinschreibung egal.
+int key_code(std::string_view name);
+// Pad-Taste zu ihrem Schlüssel in evermore.ini ("up", "b", "start", ...).
+std::optional<Pad> pad_from_name(std::string_view name);
+
+class KeyMap {
+public:
+    static constexpr int kPadButtons = 12;
+
+    static KeyMap defaults();
+    // Ersetzt die Tasten einer Pad-Taste durch eine Liste "Up,W". false mit Fehlertext bei unbekanntem Namen
+    // (die Belegung bleibt dann unverändert).
+    bool bind(Pad pad, std::string_view list, std::string& error);
+    const std::vector<int>& keys(Pad pad) const;
+    // Pad-Bits aus dem Tastenzustand.
+    std::uint16_t buttons(const debug::KeyDown& down) const;
+
+private:
+    std::array<std::vector<int>, kPadButtons> keys_;
+};
+
+// Vorgaben, überschrieben von [keys] in der ini (fehlende Schlüssel behalten die Vorgabe). Fehler (unbekannte
+// Tastennamen) kommen nach errors.
+KeyMap load_key_map(const std::wstring& ini, std::vector<std::string>& errors);
+
+// Testkanal -keys "<bild>:<taste>[:<bilder>],...": die Taste geht am Anfang von Bild F (Bildnummer wie im Orakel)
+// herunter und nach <bilder> Bildern (Vorgabe 1) wieder hoch, als WM_KEYDOWN/WM_KEYUP an das Fenster, also über
+// denselben Weg wie echte Tasten (HANDBUCH.md Abschnitt 22). Beispiel: "2121:Enter,2300:Right:20".
+class KeyScript {
+public:
+    static std::optional<KeyScript> parse(std::string_view text, std::string& error);
+    // Schickt alle Nachrichten bis einschließlich Bild frame, die noch ausstehen (SendMessage: der Tastenzustand
+    // des Fensters stimmt danach sofort).
+    void send(HWND hwnd, int frame);
+    bool done() const { return next_ >= events_.size(); }
+
+private:
+    struct Event {
+        int frame;
+        int vk;
+        bool down;
+    };
+    std::vector<Event> events_;  // nach Bild sortiert
+    std::size_t next_ = 0;
+};
+
+}  // namespace evermore::game

@@ -1,0 +1,66 @@
+#pragma once
+// Kartenszene als Szene des Ablaufs: Field (Zustand) und FieldSnes (SNES-Ausgabe). Skripte und Figuren fehlen noch,
+// deshalb ist sie heute das saubere Ende des Ablaufs: eine Kartenansicht mit Kachelanimation und Farbzyklen, die
+// Kamera rollt mit den Pfeiltasten (mit B gehalten schneller).
+#include <cstdint>
+#include <memory>
+#include <span>
+
+#include "game/game_data.h"
+#include "game/scene.h"
+#include "scene/field.h"
+#include "scene/field_snes.h"
+
+namespace evermore::game {
+
+// Erste Karte des Vorspanns (kPrologueMap, game_data.h): geladen in Bild 2619, Kamera ab Bild 2732 auf (120, 8),
+// Lied 29 ab Bild 2647 (trace.csv).
+constexpr int kPrologueCameraX = 120;
+constexpr int kPrologueCameraY = 8;
+constexpr int kPrologueSong = 29;
+constexpr int kPrologueSongDelay = 2647 - 2619;
+
+class FieldStage final : public Scene {
+public:
+    struct Start {
+        int first_frame = 1;
+        int camera_x = 0, camera_y = 0;
+        int song = 0;             // eigenes Lied der Karte, 0 = keins
+        int song_delay = 0;       // Bilder nach first_frame, ab denen es läuft
+        int inherited_song = 0;  // Lied der vorigen Szene, läuft bis dahin weiter
+    };
+
+    // Neu auf einer Karte (ohne Skripte): Kamera fest, Tilemaps gefüllt, kein HUD, keine Figuren.
+    FieldStage(const Room& room, const Start& start);
+    // Einstieg aus einem Orakel-Abzug (wie tests/test_field.cpp): Feldzustand aus dem WRAM, der Rest des Bildes
+    // (Register, BG3 mit Textfenstern, Figuren) bleibt so, wie base ihn zeigt.
+    FieldStage(const GameData& data, const Room& room, int frame, std::span<const std::uint8_t> wram,
+               const PpuState& base);
+
+    SceneKind kind() const override { return SceneKind::Field; }
+    const char* name() const override { return "FIELD"; }
+    int frame() const override { return frame_; }
+    void step(std::uint16_t buttons) override;
+    const PpuState& ppu() const override { return ppu_; }
+    SceneInfo info() const override;
+    int song() const override;
+    SceneExit exit() const override { return SceneExit::None; }
+    std::unique_ptr<Scene> clone() const override { return std::make_unique<FieldStage>(*this); }
+
+    const Field& field() const { return field_; }
+
+private:
+    void scroll(std::uint16_t buttons);
+    void compose();
+
+    const Room& room_;
+    Field field_;
+    FieldSnes out_;
+    PpuState base_;  // was die Kartenszene nicht schreibt (Register, BG3, OAM)
+    PpuState ppu_;
+    int frame_ = 0;
+    Start start_;
+    bool from_dump_ = false;
+};
+
+}  // namespace evermore::game

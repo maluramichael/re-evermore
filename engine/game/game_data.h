@@ -1,0 +1,53 @@
+#pragma once
+// Alle Daten, die die Szenen des Ablaufs brauchen, einmal aus der ROM gelesen. Die Szenen halten Referenzen darauf
+// (auch ihre Kopien in Schnappschüssen), deshalb ist GameData weder kopier- noch verschiebbar und lebt länger als
+// jeder Ablauf, der sie benutzt.
+#include <cstdint>
+#include <map>
+#include <memory>
+#include <vector>
+
+#include "save/sram.h"
+#include "scene/boot.h"
+#include "scene/field_snes.h"
+#include "scene/load_menu.h"
+#include "scene/name_entry.h"
+#include "world/room.h"
+
+namespace evermore::game {
+
+// Erste Karte des Vorspanns (Podunk), Ziel des Ablaufs nach der Namenseingabe; GameData lädt sie immer.
+constexpr int kPrologueMap = 49;
+
+class GameData {
+public:
+    // rom: kopflose Europa-ROM. Wirft an der Extraktionsgrenze bei kaputten Daten.
+    GameData(std::vector<std::uint8_t> rom, const Sram& sram);
+    GameData(const GameData&) = delete;
+    GameData& operator=(const GameData&) = delete;
+
+    const std::vector<std::uint8_t>& rom() const { return rom_; }
+    const BootData& boot() const { return boot_; }
+    const NameEntryData& name_entry() const { return name_entry_; }
+    const LoadMenuData& load_menu() const { return load_menu_; }
+    const HudAssets& hud() const { return hud_; }
+    const Sram& sram() const { return sram_; }
+    // Mindestens ein gültiger Spielstand: START im Titel führt dann ins Lademenü statt in die Namenseingabe.
+    bool any_save() const;
+
+    // Karte lesen (vor dem Spieltakt: read_room wirft bei kaputten Daten). Mehrfach aufrufbar.
+    void load_room(int map);
+    // Geladene Karte, nullptr wenn load_room(map) fehlt.
+    const Room* room(int map) const;
+
+private:
+    std::vector<std::uint8_t> rom_;
+    Sram sram_;
+    BootData boot_;
+    NameEntryData name_entry_;
+    LoadMenuData load_menu_;
+    HudAssets hud_;
+    std::map<int, std::unique_ptr<Room>> rooms_;
+};
+
+}  // namespace evermore::game

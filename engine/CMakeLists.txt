@@ -1,4 +1,4 @@
-# Engine-Bibliothek. Abhängigkeiten nur von oben nach unten: platform -> scene -> gfx, text, audio -> world -> codec, rom -> core.
+# Engine-Bibliothek. Abhängigkeiten nur von oben nach unten: game -> platform, debug -> scene -> gfx, text, audio -> world -> codec, rom -> core.
 # core und rom brauchen keine Fensterfunktionen und laufen ohne Fenster im Test.
 add_library(evermore_engine STATIC
   audio/apu.cpp audio/apu.h
@@ -38,7 +38,21 @@ add_library(evermore_engine STATIC
   platform/display.cpp platform/display.h
   platform/presenter.h platform/presenter_d3d11.cpp platform/presenter_d3d11.h
   platform/window.cpp platform/window.h
-  platform/win32_util.cpp platform/win32_util.h
+  debug/debug_text.cpp debug/debug_text.h
+  debug/debug_keys.cpp debug/debug_keys.h
+  debug/overlay.cpp debug/overlay.h
+  game/scene.h
+  game/game_data.cpp game/game_data.h
+  game/menu_stages.cpp game/menu_stages.h
+  game/field_stage.cpp game/field_stage.h
+  game/flow.cpp game/flow.h
+  game/input.cpp game/input.h
+  game/clock.cpp game/clock.h
+  game/devstate.cpp game/devstate.h
+  game/checkpoint.cpp game/checkpoint.h
+  game/game_audio.cpp game/game_audio.h
+  game/game.cpp game/game.h
+  game/session.cpp game/session.h
   ${CMAKE_SOURCE_DIR}/third_party/snes_dsp/snes_dsp.cpp ${CMAKE_SOURCE_DIR}/third_party/snes_dsp/snes_dsp.h
 )
 target_include_directories(evermore_engine PUBLIC ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_SOURCE_DIR}/third_party/snes_dsp)

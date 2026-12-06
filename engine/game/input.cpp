@@ -1,0 +1,174 @@
+#include "game/input.h"
+
+#include <algorithm>
+#include <bit>
+#include <cctype>
+#include <charconv>
+
+namespace evermore::game {
+namespace {
+
+struct NamedKey {
+    std::string_view name;
+    int vk;
+};
+constexpr NamedKey kNamedKeys[] = {
+    {"up", VK_UP},         {"down", VK_DOWN},   {"left", VK_LEFT},     {"right", VK_RIGHT},  {"enter", VK_RETURN},
+    {"space", VK_SPACE},   {"backspace", VK_BACK}, {"shift", VK_SHIFT}, {"ctrl", VK_CONTROL}, {"tab", VK_TAB},
+    {"escape", VK_ESCAPE}, {"insert", VK_INSERT}, {"delete", VK_DELETE}, {"home", VK_HOME},   {"end", VK_END},
+    {"pageup", VK_PRIOR},  {"pagedown", VK_NEXT},
+};
+
+struct NamedPad {
+    std::string_view name;
+    Pad pad;
+};
+constexpr NamedPad kNamedPads[] = {
+    {"up", Pad::Up}, {"down", Pad::Down}, {"left", Pad::Left},     {"right", Pad::Right},
+    {"a", Pad::A},   {"b", Pad::B},       {"x", Pad::X},           {"y", Pad::Y},
+    {"l", Pad::L},   {"r", Pad::R},       {"start", Pad::Start}, {"select", Pad::Select},
+};
+
+struct DefaultBinding {
+    Pad pad;
+    std::string_view keys;
+};
+constexpr DefaultBinding kDefaults[] = {
+    {Pad::Up, "Up,W"}, {Pad::Down, "Down,S"}, {Pad::Left, "Left,A"}, {Pad::Right, "Right,D"},
+    {Pad::B, "K"},     {Pad::A, "L"},         {Pad::Y, "J"},         {Pad::X, "I"},
+    {Pad::L, "Q"},     {Pad::R, "E"},         {Pad::Start, "Enter"}, {Pad::Select, "Backspace"},
+};
+
+constexpr int kFirstPadBit = 4;  // Pad::R = 0x0010
+constexpr int kMaxFunctionKey = 12;
+
+std::string lower(std::string_view s) {
+    std::string out(s);
+    for (char& c : out) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    return out;
+}
+
+std::string_view trim(std::string_view s) {
+    while (!s.empty() && std::isspace(static_cast<unsigned char>(s.front()))) s.remove_prefix(1);
+    while (!s.empty() && std::isspace(static_cast<unsigned char>(s.back()))) s.remove_suffix(1);
+    return s;
+}
+
+std::size_t pad_index(Pad pad) {
+    return static_cast<std::size_t>(std::countr_zero(static_cast<unsigned>(pad)) - kFirstPadBit);
+}
+
+std::vector<std::string_view> split(std::string_view s, char sep) {
+    std::vector<std::string_view> parts;
+    std::size_t start = 0;
+    while (start <= s.size()) {
+        const std::size_t end = std::min(s.find(sep, start), s.size());
+        parts.push_back(trim(s.substr(start, end - start)));
+        start = end + 1;
+    }
+    return parts;
+}
+
+std::optional<int> parse_int(std::string_view s) {
+    int v = 0;
+    const auto [p, ec] = std::from_chars(s.data(), s.data() + s.size(), v);
+    if (ec != std::errc() || p != s.data() + s.size()) return std::nullopt;
+    return v;
+}
+
+}  // namespace
+
+int key_code(std::string_view name) {
+    const std::string n = lower(trim(name));
+    if (n.size() == 1 && std::isalnum(static_cast<unsigned char>(n[0])))
+        return std::toupper(static_cast<unsigned char>(n[0]));  // 'A'-'Z', '0'-'9' wie die virtuellen Codes
+    for (const NamedKey& k : kNamedKeys)
+        if (k.name == n) return k.vk;
+    if (n.size() >= 2 && n[0] == 'f')
+        if (const auto f = parse_int(std::string_view(n).substr(1)); f && *f >= 1 && *f <= kMaxFunctionKey)
+            return VK_F1 + *f - 1;
+    return -1;
+}
+
+std::optional<Pad> pad_from_name(std::string_view name) {
+    const std::string n = lower(trim(name));
+    for (const NamedPad& p : kNamedPads)
+        if (p.name == n) return p.pad;
+    return std::nullopt;
+}
+
+KeyMap KeyMap::defaults() {
+    KeyMap m;
+    std::string unused;
+    for (const DefaultBinding& d : kDefaults) m.bind(d.pad, d.keys, unused);
+    return m;
+}
+
+bool KeyMap::bind(Pad pad, std::string_view list, std::string& error) {
+    std::vector<int> codes;
+    for (const std::string_view name : split(list, ',')) {
+        if (name.empty()) continue;
+        const int vk = key_code(name);
+        if (vk < 0) {
+            error = "unknown key name: " + std::string(name);
+            return false;
+        }
+        codes.push_back(vk);
+    }
+    keys_[pad_index(pad)] = std::move(codes);
+    return true;
+}
+
+const std::vector<int>& KeyMap::keys(Pad pad) const { return keys_[pad_index(pad)]; }
+
+std::uint16_t KeyMap::buttons(const debug::KeyDown& down) const {
+    std::uint16_t b = 0;
+    for (const NamedPad& p : kNamedPads)
+        for (const int vk : keys(p.pad))
+            if (down(vk)) b = b | p.pad;
+    return b;
+}
+
+KeyMap load_key_map(const std::wstring& ini, std::vector<std::string>& errors) {
+    KeyMap m = KeyMap::defaults();
+    for (const NamedPad& p : kNamedPads) {
+        const std::wstring key(p.name.begin(), p.name.end());
+        wchar_t buf[128] = {};
+        if (!GetPrivateProfileStringW(L"keys", key.c_str(), L"", buf, 128, ini.c_str())) continue;
+        std::string value;
+        for (const wchar_t* c = buf; *c; ++c) value += *c < 128 ? static_cast<char>(*c) : '?';
+        std::string error;
+        if (!m.bind(p.pad, value, error)) errors.push_back("[keys] " + std::string(p.name) + ": " + error);
+    }
+    return m;
+}
+
+std::optional<KeyScript> KeyScript::parse(std::string_view text, std::string& error) {
+    KeyScript s;
+    for (const std::string_view item : split(text, ',')) {
+        if (item.empty()) continue;
+        const std::vector<std::string_view> f = split(item, ':');
+        const auto frame = f.size() >= 2 ? parse_int(f[0]) : std::nullopt;
+        const int vk = f.size() >= 2 ? key_code(f[1]) : -1;
+        const auto hold = f.size() >= 3 ? parse_int(f[2]) : std::optional<int>(1);
+        if (!frame || vk < 0 || !hold || *hold < 1 || f.size() > 3) {
+            error = "-keys expects <frame>:<key>[:<frames>], got " + std::string(item);
+            return std::nullopt;
+        }
+        s.events_.push_back({*frame, vk, true});
+        s.events_.push_back({*frame + *hold, vk, false});
+    }
+    std::stable_sort(s.events_.begin(), s.events_.end(), [](const Event& a, const Event& b) { return a.frame < b.frame; });
+    return s;
+}
+
+void KeyScript::send(HWND hwnd, int frame) {
+    for (; next_ < events_.size() && events_[next_].frame <= frame; ++next_) {
+        const Event& e = events_[next_];
+        // lParam wie von der Tastatur: Bit 30 vorheriger Zustand, Bit 31 Übergang (beim Loslassen beide gesetzt).
+        const LPARAM lp = e.down ? 1 : static_cast<LPARAM>(0xC0000001u);
+        SendMessageW(hwnd, e.down ? WM_KEYDOWN : WM_KEYUP, static_cast<WPARAM>(e.vk), lp);
+    }
+}
+
+}  // namespace evermore::game

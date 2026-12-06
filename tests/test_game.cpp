@@ -1,0 +1,382 @@
+// Szenenablauf, Eingabe, Entwicklertasten und Schnappschüsse (engine/game, engine/debug). Alles unsichtbar: das
+// Fenster ist ein Testfenster mit visible = false, Tasten kommen als Fensternachrichten an genau dieses Fenster
+// (HANDBUCH.md Abschnitt 22), der Ablauf läuft ohne Echtzeit und ohne Ton.
+#include <windows.h>
+
+#include <cstdio>
+#include <filesystem>
+#include <memory>
+#include <string>
+#include <vector>
+
+#include "check.h"
+#include "debug/debug_keys.h"
+#include "debug/debug_text.h"
+#include "debug/overlay.h"
+#include "game/checkpoint.h"
+#include "game/clock.h"
+#include "game/devstate.h"
+#include "game/field_stage.h"
+#include "game/flow.h"
+#include "game/game.h"
+#include "game/game_data.h"
+#include "game/input.h"
+#include "game/menu_stages.h"
+#include "gfx/ppu_render.h"
+#include "platform/window.h"
+#include "rom/rom_check.h"
+#include "save/sram.h"
+
+using namespace evermore;
+using namespace evermore::game;
+using evermore::test::check;
+using evermore::test::skip;
+
+namespace {
+
+// Tastenzustand zum Hineinschreiben, ohne Fenster.
+struct FakeKeys {
+    std::vector<bool> down = std::vector<bool>(256);
+    debug::KeyDown query() const {
+        return [this](int vk) { return vk >= 0 && vk < 256 && down[static_cast<std::size_t>(vk)]; };
+    }
+};
+
+Window hidden_window() {
+    WindowOptions o;
+    o.visible = false;
+    o.client_w = kSnesWidth;
+    o.client_h = kSnesHeight;
+    return Window(o);
+}
+
+std::vector<std::uint8_t> load_rom_eu(const std::string& rom_dir) {
+    std::vector<std::uint8_t> rom;
+    const std::string p = rom_dir + "/Secret of Evermore (Europe).sfc";
+    load_rom(std::wstring(p.begin(), p.end()), rom);
+    return rom;
+}
+
+std::unique_ptr<GameData> game_data(const std::string& rom_dir, const Sram& sram = {}) {
+    auto rom = load_rom_eu(rom_dir);
+    if (rom.empty()) return nullptr;
+    return std::make_unique<GameData>(std::move(rom), sram);
+}
+
+// Byte-Gleichheit zweier Bildzustände: Speicher, zeilenweise Änderungen und alle Register einzeln (PpuRegs hat
+// Füllbytes, deshalb kein memcmp).
+bool same_regs(const PpuRegs& a, const PpuRegs& b) {
+    auto key = [](const PpuRegs& r) {
+        return std::tuple(r.inidisp, r.obsel, r.oamaddl, r.oamaddh, r.bgmode, r.mosaic, r.bgsc, r.bg12nba, r.bg34nba,
+                          r.hofs, r.vofs, r.m7sel, r.m7a, r.m7b, r.m7c, r.m7d, r.m7x, r.m7y, r.m7hofs, r.m7vofs,
+                          r.w12sel, r.w34sel, r.wobjsel, r.wh0, r.wh1, r.wh2, r.wh3, r.wbglog, r.wobjlog, r.tm, r.ts,
+                          r.tmw, r.tsw, r.cgwsel, r.cgadsub, r.fixed_color, r.setini);
+    };
+    return key(a) == key(b);
+}
+
+bool same_ppu(const PpuState& a, const PpuState& b) {
+    if (a.vram != b.vram || a.cgram != b.cgram || a.oam != b.oam || !same_regs(a.regs, b.regs)) return false;
+    if (a.lines.size() != b.lines.size()) return false;
+    for (std::size_t i = 0; i < a.lines.size(); ++i)
+        if (a.lines[i].line != b.lines[i].line || !same_regs(a.lines[i].regs, b.lines[i].regs)) return false;
+    return true;
+}
+
+// Ein Durchlauf mit gedrückter Taste und einer danach losgelassen (die Entwicklertasten wirken auf die Flanke).
+void tap(Game& game, FakeKeys& keys, int vk) {
+    keys.down[static_cast<std::size_t>(vk)] = true;
+    game.update(keys.query(), 0);
+    keys.down[static_cast<std::size_t>(vk)] = false;
+    game.update(keys.query(), 0);
+}
+
+void run_until(Game& game, const debug::KeyDown& keys, int frame, int limit = 6000) {
+    for (int i = 0; i < limit && game.flow().scene().frame() < frame; ++i) game.update(keys, 1);
+}
+
+}  // namespace
+
+EVERMORE_TEST(game_logic_steps) {
+    check(logic_steps(false, false, false, 1) == 1, "laufend: so viele Bilder wie fällig");
+    check(logic_steps(false, false, false, 0) == 0, "laufend, nichts fällig: kein Bild");
+    check(logic_steps(true, false, false, 3) == 0, "Pause: kein Bild");
+    check(logic_steps(true, true, false, 0) == 1, "Pause mit Punkt: genau ein Bild, auch ohne fälligen Takt");
+    check(logic_steps(false, false, true, 2) == 2 * kFastForward, "Tab: das kFastForward-fache");
+    check(logic_steps(true, false, true, 2) == 0, "Pause schlägt schnellen Vorlauf");
+}
+
+EVERMORE_TEST(game_key_map) {
+    check(key_code("Up") == VK_UP && key_code("enter") == VK_RETURN && key_code("k") == 'K' && key_code("F3") == VK_F3,
+          "Tastennamen: Up, enter, k, F3");
+    check(key_code("Hyper") < 0 && key_code("F13") < 0, "unbekannte Namen: -1");
+    check(pad_from_name("Start") == Pad::Start && !pad_from_name("turbo"), "Pad-Namen der ini");
+    KeyMap m = KeyMap::defaults();
+    FakeKeys k;
+    k.down[VK_RETURN] = k.down['W'] = k.down['K'] = true;
+    check(m.buttons(k.query()) == (Pad::Start | Pad::Up | Pad::B), "Vorgabe: Enter START, W hoch, K = B");
+    std::string err;
+    check(m.bind(Pad::B, "Space, X", err) && m.keys(Pad::B) == std::vector<int>{VK_SPACE, 'X'}, "Belegung ändern");
+    check(!m.bind(Pad::A, "Nope", err) && !err.empty() && m.keys(Pad::A) == std::vector<int>{'L'},
+          "unbekannter Name: Fehler, Belegung bleibt");
+    for (const int vk : {static_cast<int>('P'), VK_TAB, VK_OEM_PERIOD, VK_F1, VK_F5, VK_F9, static_cast<int>('1')}) {
+        FakeKeys only;
+        only.down[static_cast<std::size_t>(vk)] = true;
+        check(KeyMap::defaults().buttons(only.query()) == 0, "Entwicklertaste " + std::to_string(vk) + " ohne Pad");
+    }
+}
+
+EVERMORE_TEST(game_key_script_through_window) {
+    // Testkanal -keys: Nachrichten an das versteckte Fenster, gelesen über Window::key_down wie echte Tasten.
+    std::string err;
+    auto script = KeyScript::parse("5:Enter:2,6:Right", err);
+    check(script.has_value() && err.empty(), "-keys \"5:Enter:2,6:Right\" gelesen");
+    check(!KeyScript::parse("5:Turbo", err) && !err.empty(), "unbekannte Taste ist ein Fehler");
+    check(!KeyScript::parse("x:Enter", err), "Bildnummer muss eine Zahl sein");
+    if (!script) return;
+    Window w = hidden_window();
+    const KeyMap m = KeyMap::defaults();
+    const debug::KeyDown keys = [&w](int vk) { return w.key_down(vk); };
+    std::vector<std::uint16_t> seen;
+    for (int frame = 4; frame <= 8; ++frame) {
+        script->send(w.hwnd(), frame);
+        seen.push_back(m.buttons(keys));
+    }
+    check(seen == std::vector<std::uint16_t>{0, Pad::Start, Pad::Start | Pad::Right, 0, 0},
+          "Enter in Bild 5 und 6, Rechts in Bild 6, danach los");
+    check(script->done() && !IsWindowVisible(w.hwnd()), "alles gesendet, Fenster unsichtbar");
+}
+
+EVERMORE_TEST(game_debug_keys) {
+    debug::DebugInput in;
+    debug::DebugState st;
+    FakeKeys k;
+    auto press = [&](int vk) {
+        k.down[static_cast<std::size_t>(vk)] = true;
+        return in.update(k.query(), st);
+    };
+    press(VK_F1);
+    check(st.overlay, "F1 schaltet die Einblendung an");
+    in.update(k.query(), st);
+    check(st.overlay, "gehalten schaltet sie nicht wieder aus");
+    k.down[VK_F1] = false;
+    in.update(k.query(), st);
+    press('P');
+    check(st.paused, "P: Pause");
+    press(VK_F2);
+    press(VK_F6);
+    check(st.hidden_layers == (debug::kLayerBg1 | debug::kLayerObj), "F2 blendet BG1 aus, F6 die Figuren");
+    press('7');
+    check(st.slot == 7, "7 wählt Platz 7");
+    const auto a = press(VK_OEM_PERIOD);
+    check(a.step && !a.save, "Punkt: ein Bild weiter");
+    check(press(VK_TAB).fast, "Tab gehalten: schneller Vorlauf");
+    check(!press(VK_MENU).fast, "Tab mit Alt (Alt+Tab): kein Vorlauf");
+}
+
+EVERMORE_TEST(game_overlay_draws_into_picture) {
+    check(debug::glyph_bits('A') != debug::glyph_bits('B') && debug::glyph_bits('a') == debug::glyph_bits('A'),
+          "Schrift: Zeichen verschieden, klein wie groß");
+    debug::OverlayInfo info;
+    info.frame = 2173;
+    info.scene = "NAME ENTRY";
+    info.map = 49;
+    info.has_camera = true;
+    info.camera_x = 120;
+    info.camera_y = 8;
+    info.logic_hz = 60;
+    const auto lines = debug::overlay_lines(info);
+    check(lines.size() >= 5 && lines[0].find("2173") != std::string::npos && lines[1] == "SCENE NAME ENTRY" &&
+              lines[3] == "CAM 120,8",
+          "Zeilen: Bild, Szene, Kamera");
+    Image img(256, 224, 0xFF808080u);
+    debug::draw_overlay(img, info);
+    int white = 0;
+    for (int y = 0; y < 20; ++y)
+        for (int x = 0; x < 60; ++x) white += img.at(x, y) == 0xFFFFFFFFu;
+    check(white > 50 && img.at(255, 223) == 0xFF808080u, "Text oben links, der Rest des Bildes unverändert");
+}
+
+EVERMORE_TEST(game_devstate_file_roundtrip) {
+    const std::filesystem::path dir = std::filesystem::path(evermore::test::exe_dir()) / "test-devstates";
+    const std::vector<std::uint16_t> inputs = {0, 0, 0, Pad::Start, Pad::Start, 0, Pad::Up | Pad::B, 0};
+    const auto file = devstate_file(dir, 3);
+    check(save_devstate(file, "checkpoint 23-x", inputs), "Platz als Datei geschrieben");
+    std::string start;
+    std::vector<std::uint16_t> back;
+    check(load_devstate(file, start, back) && start == "checkpoint 23-x" && back == inputs,
+          "zurückgelesen: Start und Eingaben gleich");
+    check(!load_devstate(devstate_file(dir, 9), start, back), "fehlende Datei: false");
+    std::error_code ec;
+    std::filesystem::remove_all(dir, ec);
+    const auto found = devstate_dir(evermore::test::exe_dir());
+    check(found.filename() == "devstates", "Ordner der Plätze: " + found.string());
+}
+
+EVERMORE_TEST_DATA(game_flow_logo_to_field) {
+    // Ganzer Ablauf unsichtbar: START über den Testkanal an das versteckte Fenster, dann in der Namenseingabe
+    // ein Zeichen (hoch, B) und START, weiter auf die erste Karte des Vorspanns und dort mit D rollen.
+    const auto data = game_data(rom_dir);
+    if (!data) return check(false, "Europa-ROM geladen");
+    Window w = hidden_window();
+    std::vector<std::pair<int, int>> songs;  // Bild, Lied
+    GameSetup setup;
+    Game* game_ptr = nullptr;
+    setup.play_song = [&](int song) { songs.emplace_back(game_ptr ? game_ptr->flow().scene().frame() : 1, song); };
+    Game game(*data, std::make_unique<BootStage>(*data), setup);
+    game_ptr = &game;
+    std::string err;
+    auto script = KeyScript::parse("2153:Enter:2,2300:Up,2310:K,2320:Enter,2700:D:10", err);
+    if (!script) return check(false, "-keys gelesen: " + err);
+    game.set_before_step([&](int frame) { script->send(w.hwnd(), frame); });
+    const debug::KeyDown keys = [&w](int vk) { return w.key_down(vk); };
+    int name_first = 0;
+    for (int i = 0; i < 4000 && game.flow().scene().kind() != SceneKind::Field; ++i) {
+        game.update(keys, 1);
+        if (!name_first && game.flow().scene().kind() == SceneKind::NameEntry)
+            name_first = game.flow().scene().frame();
+    }
+    check(name_first == 2173, "Namenseingabe ab Bild 2173 wie im Orakel, ist " + std::to_string(name_first));
+    const Scene& field = game.flow().scene();
+    check(field.kind() == SceneKind::Field && field.info().map == kPrologueMap,
+          "danach die Kartenszene auf Karte 49, ab Bild " + std::to_string(field.frame()));
+    check(field.info().camera_x == kPrologueCameraX && field.info().camera_y == kPrologueCameraY, "Kamera (120, 8)");
+    run_until(game, keys, 2720);
+    check(game.flow().scene().info().camera_x == kPrologueCameraX + 20,
+          "D zehn Bilder: Kamera 20 Pixel weiter rechts, ist " + std::to_string(game.flow().scene().info().camera_x));
+    const std::vector<std::pair<int, int>> want = {{1, 0}, {422, 1}, {2187, 22}};
+    check(songs.size() >= 4 && std::vector(songs.begin(), songs.begin() + 3) == want && songs[3].second == 29,
+          "Lieder: still, Titel ab 422, Namenseingabe ab 2187, dann Lied 29 auf der Karte");
+    check(!IsWindowVisible(w.hwnd()), "Fenster blieb unsichtbar");
+}
+
+EVERMORE_TEST_DATA(game_flow_load_menu_new_game) {
+    // Mit gültigem Spielstand führt START ins Lademenü; dreimal hoch auf "New Game", B: Namenseingabe.
+    Sram sram;
+    try {
+        sram = load_sram(rom_dir + "/../save/menu_a.srm");
+    } catch (const std::runtime_error&) {
+        return skip(rom_dir + "/../save/menu_a.srm fehlt");
+    }
+    const auto data = game_data(rom_dir, sram);
+    if (!data) return check(false, "Europa-ROM geladen");
+    check(data->any_save(), "menu_a.srm hat gültige Plätze");
+    Flow flow(*data, std::make_unique<BootStage>(*data));
+    std::vector<SceneKind> kinds = {flow.scene().kind()};
+    for (int i = 0; i < 3000 && flow.scene().frame() < 2400; ++i) {
+        const int f = flow.scene().frame();
+        std::uint16_t b = 0;
+        if (f == 2153 || f == 2154) b = static_cast<std::uint16_t>(Pad::Start);
+        if (f == 2300 || f == 2310 || f == 2320) b = static_cast<std::uint16_t>(Pad::Up);
+        if (f == 2330) b = static_cast<std::uint16_t>(Pad::B);
+        flow.step(b);
+        if (flow.scene().kind() != kinds.back()) kinds.push_back(flow.scene().kind());
+    }
+    check(kinds == std::vector<SceneKind>{SceneKind::Boot, SceneKind::LoadMenu, SceneKind::NameEntry},
+          "Titel, Lademenü, Namenseingabe");
+}
+
+EVERMORE_TEST_DATA(game_pause_step_and_snapshot) {
+    const auto data = game_data(rom_dir);
+    if (!data) return check(false, "Europa-ROM geladen");
+    Game game(*data, std::make_unique<BootStage>(*data), GameSetup{});
+    FakeKeys k;
+    run_until(game, k.query(), 600);
+    const int at = game.flow().scene().frame();
+    tap(game, k, 'P');
+    for (int i = 0; i < 5; ++i) game.update(k.query(), 1);
+    check(game.flow().scene().frame() == at && game.debug_state().paused, "Pause: Bildnummer steht");
+    tap(game, k, VK_OEM_PERIOD);
+    check(game.flow().scene().frame() == at + 1, "Punkt: genau ein Bild weiter");
+    tap(game, k, 'P');
+    game.update(k.query(), 1);
+    check(game.flow().scene().frame() == at + 2, "weiter nach der Pause");
+
+    // Schnappschuss in Platz 3 (Titel mit Kamerafahrt: jedes Bild ändert Register und Tilemaps).
+    tap(game, k, '3');
+    tap(game, k, VK_F5);
+    const PpuState saved = game.flow().scene().ppu();
+    const int saved_frame = game.flow().scene().frame();
+    run_until(game, k.query(), saved_frame + 50);
+    check(!same_ppu(game.flow().scene().ppu(), saved), "50 Bilder später ist der PpuState ein anderer");
+    tap(game, k, VK_F9);
+    check(game.flow().scene().frame() == saved_frame && same_ppu(game.flow().scene().ppu(), saved),
+          "F9: PpuState byte-gleich zum Zeitpunkt des Speicherns (Bild " + std::to_string(saved_frame) + ")");
+    check(game.message() == "LOADED SLOT 3", "Meldung: " + game.message());
+    tap(game, k, '4');
+    tap(game, k, VK_F9);
+    check(game.message() == "SLOT 4 EMPTY" && game.flow().scene().frame() == saved_frame, "leerer Platz lädt nichts");
+    tap(game, k, VK_F8);
+    check(game.flow().scene().frame() == 1 && game.flow().ticks() == 0, "F8: Szene von vorn (Logo ab Bild 1)");
+
+    // Ebenen ausblenden wirkt nur im Bild, nicht im PpuState.
+    run_until(game, k.query(), 1300);
+    const PpuState before = game.flow().scene().ppu();
+    const Image all = game.picture();
+    tap(game, k, VK_F2);
+    tap(game, k, VK_F3);
+    const Image hidden = game.picture();
+    check(same_ppu(before, game.flow().scene().ppu()) && hidden.pixels != all.pixels,
+          "F2/F3: Bild ohne BG1/BG2, PpuState unverändert");
+}
+
+EVERMORE_TEST_DATA(game_field_snapshot_replay) {
+    // Kartenszene direkt (wie -room): rollen, sichern, weiter rollen, laden; dazu das Nachspielen aus den Eingaben
+    // (Weg der Platz-Dateien) bis zum selben Stand.
+    const auto data = game_data(rom_dir);
+    if (!data) return check(false, "Europa-ROM geladen");
+    const Room& room = *data->room(kPrologueMap);
+    Game game(*data, std::make_unique<FieldStage>(room, FieldStage::Start{}), GameSetup{});
+    FakeKeys k;
+    k.down['D'] = k.down['S'] = true;
+    for (int i = 0; i < 30; ++i) game.update(k.query(), 1);
+    k.down['D'] = k.down['S'] = false;
+    tap(game, k, VK_F5);
+    const PpuState saved = game.flow().scene().ppu();
+    const auto inputs = game.flow().inputs();
+    check(game.flow().scene().info().camera_x == 60 && game.flow().scene().info().camera_y == 60,
+          "30 Bilder rechts und runter: Kamera (60, 60)");
+    k.down['K'] = k.down['D'] = true;  // mit B schneller
+    for (int i = 0; i < 20; ++i) game.update(k.query(), 1);
+    k.down['K'] = k.down['D'] = false;
+    check(!same_ppu(game.flow().scene().ppu(), saved), "weiter gerollt: anderer PpuState");
+    tap(game, k, VK_F9);
+    check(same_ppu(game.flow().scene().ppu(), saved), "geladen: PpuState byte-gleich");
+    Flow replayed(*data, std::make_unique<FieldStage>(room, FieldStage::Start{}));
+    replayed.replay(inputs);
+    check(same_ppu(replayed.scene().ppu(), saved), "nachgespielt aus den Eingaben: derselbe PpuState");
+}
+
+EVERMORE_TEST_DATA(game_start_from_checkpoint) {
+    const std::filesystem::path rom_file = rom_dir + "/Secret of Evermore (Europe).sfc";
+    const auto root = oracle_root(rom_file);
+    const auto field_dir = find_checkpoint(root, "vorspann-podunk-einblenden");
+    const auto title_dir = find_checkpoint(root, "titel-schwenk-mitte");
+    if (field_dir.empty() || title_dir.empty()) return skip("kein Orakel unter " + root.string());
+    auto data = game_data(rom_dir);
+    if (!data) return check(false, "Europa-ROM geladen");
+    std::string err;
+    auto field = scene_from_checkpoint(*data, field_dir, err);
+    if (!field) return check(false, "Kartenszene aus dem Prüfpunkt: " + err);
+    check(field->kind() == SceneKind::Field && field->frame() == 3407 && field->info().map == kPrologueMap,
+          "23-vorspann-podunk-einblenden: Kartenszene, Karte 49, Bild 3407");
+    check(field->info().camera_x == 120 && field->info().camera_y == 8 && field->song() == 29,
+          "Kamera (120, 8) und Lied 29 aus dem WRAM");
+    PpuState want;
+    bool static_frame = false;
+    check(load_oracle_checkpoint(field_dir.wstring(), want, static_frame, err), "Abzug geladen");
+    const PpuState& got = field->ppu();
+    bool cg = true;
+    for (std::size_t i = 16; i < 128; ++i) cg = cg && got.cgram[i] == want.cgram[i];
+    check(cg && got.regs.bgmode == want.regs.bgmode && got.regs.inidisp == want.regs.inidisp &&
+              std::equal(got.vram.begin() + 0x4000, got.vram.begin() + 0xC000, want.vram.begin() + 0x4000),
+          "erstes Bild: Zeichen, CGRAM 16-127 und Register wie im Abzug");
+    auto title = scene_from_checkpoint(*data, title_dir, err);
+    if (!title) return check(false, "Titel aus dem Prüfpunkt: " + err);
+    check(title->kind() == SceneKind::Boot && title->frame() == 1281, "09-titel-schwenk-mitte: Titel in Bild 1281");
+    PpuState want_title;
+    load_oracle_checkpoint(title_dir.wstring(), want_title, static_frame, err);
+    check(title->ppu().cgram == want_title.cgram && title->ppu().vram == want_title.vram,
+          "Titel: VRAM und CGRAM gleich dem Abzug");
+    check(find_checkpoint(root, "gibt-es-nicht").empty(), "unbekannter Prüfpunkt: nicht gefunden");
+}

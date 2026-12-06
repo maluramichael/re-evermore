@@ -15,6 +15,15 @@ const wchar_t* display_mode_name(DisplayMode m) {
     return m == DisplayMode::Window ? L"window" : m == DisplayMode::Borderless ? L"borderless" : L"exclusive";
 }
 
+namespace {
+// Prüfpunktnamen und Tastenlisten sind ASCII (docs/slice.md); andere Zeichen werden zu '?'.
+std::string ascii(const std::wstring& w) {
+    std::string s;
+    for (const wchar_t c : w) s += c < 128 ? static_cast<char>(c) : '?';
+    return s;
+}
+}  // namespace
+
 Options parse_options(const std::vector<std::wstring>& args) {
     Options o;
     for (size_t i = 0; i < args.size(); ++i) {
@@ -65,6 +74,18 @@ Options parse_options(const std::vector<std::wstring>& args) {
                 o.renderer = v == L"d3d11" ? "d3d11" : "warp";
             else
                 o.error = L"-renderer expects d3d11 or warp";
+        } else if (a == L"-start" && has_value) {
+            o.start = ascii(args[++i]);
+        } else if (a == L"-hz" && has_value) {
+            const std::wstring& v = args[++i];
+            if (v == L"50" || v == L"60")
+                o.logic_hz = v == L"50" ? 50 : 60;
+            else
+                o.error = L"-hz expects 50 or 60";
+        } else if (a == L"-sram" && has_value) {
+            o.sram = args[++i];
+        } else if (a == L"-keys" && has_value) {
+            o.keys = ascii(args[++i]);
         } else if (a == L"-version") {
             o.version = true;
         } else {
@@ -73,6 +94,7 @@ Options parse_options(const std::vector<std::wstring>& args) {
     }
     if (o.check_only && o.rom.empty()) o.error = L"-check needs -rom <file>";
     if (!o.shot.empty() && o.rom.empty()) o.error = L"-shot needs -rom <file>";
+    if (!o.start.empty() && o.rom.empty()) o.error = L"-start needs -rom <file>";
     return o;
 }
 

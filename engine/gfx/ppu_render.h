@@ -17,8 +17,13 @@
 
 namespace evermore {
 
-// Bild in kSnesWidth x kSnesHeight (gfx/ppu.h), mit Overscan (SETINI Bit 2 am Bildanfang) kSnesHeightOverscan Zeilen.
-// Zeile 0 ist Scanline 1. Farben über bgr555_to_argb (core/color.h).
-Image render(const PpuState& state);
+// Bildgröße: 256 x 224, mit Overscan (SETINI Bit 2 am Bildanfang) 256 x 239. Zeile 0 ist Scanline 1.
+constexpr int kPpuWidth = 256;
+constexpr int kPpuHeight = 224;
+constexpr int kPpuHeightOverscan = 239;
+
+// hidden_layers: Ebenen, die der Renderer auslässt, Bits wie TM ($212C: Bit 0-3 BG1-BG4, Bit 4 OBJ), auf Haupt- und
+// Nebenbild. Nur für die Fehlersuche (Entwicklertasten F2-F4, F6); der PpuState bleibt dabei unverändert.
+Image render(const PpuState& state, std::uint8_t hidden_layers = 0);
 
 }  // namespace evermore
