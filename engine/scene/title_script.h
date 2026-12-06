@@ -26,10 +26,11 @@ struct SoundCommand {
 struct TitleSound {
     static constexpr std::uint8_t kSfx = 0x04, kKeyOffAll = 0x1A, kKeyOff = 0x1C, kVolume = 0x28;
     static constexpr std::uint8_t kPanning = 0x16, kTempo = 0x2A, kNoop = 0x2C, kSfxParams = 0x30;
-    std::uint8_t volume = 0;  // $9A
-    std::uint8_t fade = 0;    // $9B, Bit 7 = leiser
-    int song = -1;            // Lied aus MUSIC ($8C87E0, wie der Treiber zählt: Lied 1 = 0), -1 = keins
-    bool faded_out = false;   // Musik ausgeblendet und abgeschaltet ($8C89B7 oder $8EE563), bis zum nächsten MUSIC
+    std::uint8_t volume = 0;   // $9A
+    std::uint8_t fade = 0;     // $9B, Bit 7 = leiser
+    int song = -1;             // Lied aus MUSIC ($8C87E0, wie der Treiber zählt: Lied 1 = 0), -1 = keins
+    bool faded_out = false;    // Musik ausgeblendet und abgeschaltet ($8C89B7 oder $8EE563), bis zum nächsten MUSIC
+    std::uint8_t counter = 1;  // $9F, Zähler des zuletzt gesendeten Kommandos (Port 2)
     std::vector<SoundCommand> out;
 
     void send(std::uint8_t command, std::uint16_t param);

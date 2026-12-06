@@ -62,6 +62,7 @@ void install_sound(Vm& vm, TitleSound& s) {
         if (song >= 0) {  // $8C85E7: Hochladen und Start schickt engine/audio selbst
             sound->song = song;
             sound->faded_out = false;
+            sound->counter = 3;  // nach dem Hochladen: $02 mit Zähler 2, Start $06 mit 3
         }
         return true;
     });
@@ -108,11 +109,12 @@ void install_objects(Vm& vm, Field& f) {
 
 void TitleSound::send(std::uint8_t command, std::uint16_t param) {
     out.push_back({command, param});
+    if (++counter == 0) counter = 1;  // $8C84F1: $9F + 1, die 0 übersprungen
 }
 
 void TitleSound::tick() {
     if (fade == 0) return;
-    // 8 Bit mit Übertrag wie $8C89B7. Beim Unterlauf bleibt $9A stehen (das LDA #0 davor wird nie gespeichert).
+    // 8 Bit mit Übertrag wie $8C89B7.
     const int sum = volume + fade;
     if (fade & 0x80) {
         if (sum < 0x100) {
@@ -120,6 +122,10 @@ void TitleSound::tick() {
             send(kKeyOffAll, 0);
             send(kKeyOff, 0x8000);
             faded_out = true;
+            // Danach springt $8C89B7 in den Zweig "Lautstärke setzen" mit dem, was $8C84F1 im A hinterlässt: Zähler im
+            // unteren, Kommando $1C im oberen Byte (Port-Mitschnitt ohne Eingabe, Bild 2614: $28 mit $1C19).
+            volume = counter;
+            send(kVolume, static_cast<std::uint16_t>(kKeyOff << 8 | counter));
             return;
         }
         volume = static_cast<std::uint8_t>(sum);

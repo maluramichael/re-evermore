@@ -270,7 +270,12 @@ void compare_title_run(const std::vector<std::uint8_t>& rom, const BootData& dat
     Oracle o;
     if (!load_oracle(dir, o)) return evermore::test::skip(label + ": keine Mesen-Abzüge in " + dir);
     const auto nmi = load_nmi(dir + "/nmi.txt");
-    if (nmi.empty()) return evermore::test::skip(label + ": kein nmi.txt in " + dir);
+    // Ohne nmi.txt (älterer Abzug) gilt ein Takt je Bild: das stimmt bis zum Blitz (Bild 1635).
+    if (nmi.empty()) {
+        std::printf("     %s: kein nmi.txt in %s, Vergleich nur bis Bild %d\n", label.c_str(), dir.c_str(),
+                    BootScene::kSliceChecked);
+        last_frame = std::min(last_frame, BootScene::kSliceChecked);
+    }
     const auto rng = load_rng(script_dir + "/script.txt");
     const auto frames = load_pass_frames(dir + "/passes.txt");
     int press_tick = -1;
@@ -417,15 +422,16 @@ EVERMORE_TEST_DATA(title_start_matches_mesen) {
                       2200, "Start in Bild 2200");
 }
 
-// Tonbefehle der Titelszene gegen den Port-Mitschnitt des Slice-Orakels (.local/apu/slice/ports.txt, docs/audio.md
-// dort; START in Bild 2153 wie im Orakel, die Szene sieht ihn wie BootStage ein Bild später). Verglichen wird die
-// Folge der Befehle bis zum abgeschalteten Bild. Ausgenommen ist, was engine/audio für ein Lied selbst schickt
-// ($8C85E7: $1C $8080, $1A, Hochladen $0E, danach $02 und Start $06).
-EVERMORE_TEST_DATA(title_sound_commands_match_ports) {
-    const std::vector<std::uint8_t> rom = evermore::test::load_europe_rom(rom_dir);
-    if (rom.empty()) return evermore::test::skip("keine Europa-ROM");
-    std::ifstream in(rom_dir + "/../apu/slice/ports.txt");
-    if (!in) return evermore::test::skip("kein Port-Mitschnitt unter " + rom_dir + "/../apu/slice");
+namespace {
+
+// Tonbefehle der Titelszene gegen einen Port-Mitschnitt (docs/audio.md). Verglichen wird die Folge der Befehle ab Bild
+// 380 bis vor Bild end bzw. bis zum abgeschalteten Bild. Ausgenommen ist, was engine/audio für ein Lied selbst schickt
+// ($8C85E7: $1C $8080, $1A, Hochladen $0E, danach $02 und Start $06). press > 0: START in diesem Bild des Originals,
+// die Szene sieht ihn wie BootStage ein Bild später.
+void compare_title_sound(const std::vector<std::uint8_t>& rom, const std::string& ports, int end, int press,
+                         BootScene::TitleExit exit, const std::string& label) {
+    std::ifstream in(ports);
+    if (!in) return evermore::test::skip(label + ": kein Port-Mitschnitt " + ports);
     std::vector<SoundCommand> want;
     std::map<int, unsigned> port;
     for (std::string line; std::getline(in, line);) {
@@ -433,7 +439,7 @@ EVERMORE_TEST_DATA(title_sound_commands_match_ports) {
         unsigned v = 0;
         if (std::sscanf(line.c_str(), "frame=%d port=%d value=%u", &f, &p, &v) != 3) continue;
         port[p] = v;
-        if (p == 3 && f >= 380 && f < 2173)
+        if (p == 3 && f >= 380 && f < end)
             want.push_back({static_cast<std::uint8_t>(v), static_cast<std::uint16_t>(port[0] | port[1] << 8)});
     }
     std::vector<SoundCommand> kept;
@@ -448,14 +454,26 @@ EVERMORE_TEST_DATA(title_sound_commands_match_ports) {
     const BootData data = extract_boot(rom);
     BootScene scene(data, rom);
     std::vector<SoundCommand> have;
-    while (!scene.title_faded() && scene.frame() < 2400) {
-        scene.step(scene.frame() + 1 == 2154 ? BootScene::kPadStart : 0);
+    // Die Szene zählt ihre Schritte, ab dem Blitz weniger als die Bilder des Originals: Obergrenze nur gegen Hänger.
+    while (!scene.title_faded() && scene.frame() < end + 1000) {
+        scene.step(press > 0 && scene.frame() == press ? BootScene::kPadStart : 0);
         have.insert(have.end(), scene.sound().out.begin(), scene.sound().out.end());
     }
     std::string text;
     for (const SoundCommand& c : have) text += std::format(" {:02X}:{:X}", c.command, c.param);
-    check(have == kept,
-          std::to_string(have.size()) + " Tonbefehle wie im Mitschnitt (" + std::to_string(kept.size()) + "):" + text);
-    check(scene.title_exit() == BootScene::TitleExit::Start && scene.sound().faded_out,
-          "mit Start: Ausgang zur Namenseingabe, Musik aus");
+    check(have == kept, label + ": " + std::to_string(have.size()) + " Tonbefehle wie im Mitschnitt (" +
+                            std::to_string(kept.size()) + "):" + text);
+    check(scene.title_exit() == exit && scene.sound().faded_out, label + ": Ausgang wie im Original, Musik aus");
+}
+
+}  // namespace
+
+// Mit START in Bild 2153 wie im Slice-Orakel (.local/apu/slice/ports.txt) bis zur Namenseingabe in Bild 2173; ohne
+// Eingabe (.local/apu/attract/ports.txt) bis Bild 2621, ab Bild 2622 blendet schon das Laden von Karte 49 aus.
+EVERMORE_TEST_DATA(title_sound_commands_match_ports) {
+    const std::vector<std::uint8_t> rom = evermore::test::load_europe_rom(rom_dir);
+    if (rom.empty()) return evermore::test::skip("keine Europa-ROM");
+    compare_title_sound(rom, rom_dir + "/../apu/slice/ports.txt", 2173, 2153, BootScene::TitleExit::Start, "mit Start");
+    compare_title_sound(rom, rom_dir + "/../apu/attract/ports.txt", 2622, 0, BootScene::TitleExit::Attract,
+                        "ohne Eingabe");
 }
