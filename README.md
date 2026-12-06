@@ -47,7 +47,7 @@ Tests that need the ROM look for `.local/roms/Secret of Evermore (Europe).sfc` a
 ## Running
 
 ```
-re-evermore-launcher.exe              # choose the ROM, Play (with the "Skip the intro" setting)
+re-evermore-launcher.exe              # choose the ROM, set options on the tabs Game, Graphics, Controls, Developer, then Play
 evermore.exe -rom "Secret of Evermore (Europe).sfc"            # start at the logo, skips the intro by default
 evermore.exe -rom <file> -skipintro off                        # play logos, title sequence and prologue as the original
 evermore.exe -rom <file> -room 16                              # open one map

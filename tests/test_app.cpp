@@ -91,6 +91,12 @@ EVERMORE_TEST(app_options) {
     check(!parse_options({L"-rom", L"x.sfc", L"-shot-at", L"5"}).error.empty(), "-shot-at ohne -shot ist ein Fehler");
     check(!parse_options({L"-rom", L"x.sfc", L"-shot", L"a.bmp", L"-shot-at", L"-1"}).error.empty(),
           "-shot-at nur ab 0");
+    // Alle Schalter, die der Launcher an die Engine gibt (launcher.cpp engine_args), nimmt die Engine an.
+    o = parse_options({L"-rom", L"x.sfc", L"-room", L"3", L"-skipintro", L"on", L"-hz", L"50", L"-mode", L"borderless",
+                       L"-borders", L"black", L"-integer", L"off", L"-renderer", L"warp"});
+    check(o.error.empty() && o.logic_hz == 50 && o.mode == DisplayMode::Borderless && !o.integer_scale &&
+              o.renderer == "warp" && o.room == 3 && o.skip_intro == true,
+          "Schalter des Launchers: -room -skipintro -hz -mode -borders -integer -renderer");
     o = parse_options({L"-skipintro", L"off"});
     check(o.error.empty() && o.skip_intro == false, "-skipintro off");
     check(parse_options({L"-skipintro", L"on"}).skip_intro == true, "-skipintro on");

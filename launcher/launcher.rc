@@ -5,7 +5,7 @@
 1 RT_MANIFEST "launcher.manifest"
 1 ICON "../app/evermore.ico"
 
-IDD_LAUNCHER DIALOGEX 0, 0, 300, 132
+IDD_LAUNCHER DIALOGEX 0, 0, 300, 192
 STYLE DS_MODALFRAME | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX
 CAPTION "re-evermore"
 FONT 9, "Segoe UI", 400, 0, 1
@@ -14,9 +14,20 @@ BEGIN
     EDITTEXT        IDC_ROM, 12, 22, 222, 14, ES_AUTOHSCROLL
     PUSHBUTTON      "Browse...", IDC_BROWSE, 240, 21, 48, 16
     LTEXT           "", IDC_STATUS, 12, 42, 276, 24
-    LTEXT           "Developer option: open a map instead of the game:", -1, 12, 70, 276, 10
-    COMBOBOX        IDC_ROOM, 12, 82, 140, 200, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
-    AUTOCHECKBOX    "Skip the intro (logos, opening, prologue)", IDC_SKIP, 12, 104, 150, 10
-    DEFPUSHBUTTON   "Play", IDOK, 172, 110, 56, 16
-    PUSHBUTTON      "Exit", IDCANCEL, 232, 110, 56, 16
+    CONTROL         "", IDC_TABS, "SysTabControl32", WS_TABSTOP, 12, 70, 276, 96
+    AUTOCHECKBOX    "Skip the intro (logos, opening, prologue)", IDC_SKIP, 22, 92, 250, 10
+    LTEXT           "Logic rate:", IDC_L_HZ, 22, 110, 120, 9
+    COMBOBOX        IDC_HZ, 22, 120, 160, 100, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+    LTEXT           "Display mode:", IDC_L_MODE, 22, 92, 120, 9
+    COMBOBOX        IDC_MODE, 22, 102, 120, 100, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+    LTEXT           "Borders around the picture:", IDC_L_BORDERS, 152, 92, 130, 9
+    COMBOBOX        IDC_BORDERS, 152, 102, 120, 100, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+    AUTOCHECKBOX    "Whole-number scaling", IDC_INTEGER, 22, 126, 120, 10
+    LTEXT           "Renderer:", IDC_L_RENDERER, 152, 120, 120, 9
+    COMBOBOX        IDC_RENDERER, 152, 130, 120, 100, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+    LTEXT           "", IDC_KEYS, 22, 92, 250, 70
+    LTEXT           "Developer option: open a map instead of the game:", IDC_L_ROOM, 22, 92, 250, 10
+    COMBOBOX        IDC_ROOM, 22, 104, 140, 200, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+    DEFPUSHBUTTON   "Play", IDOK, 172, 172, 56, 16
+    PUSHBUTTON      "Exit", IDCANCEL, 232, 172, 56, 16
 END
