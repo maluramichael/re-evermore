@@ -7,6 +7,9 @@
 //   - Szene:    PpuState gleich dem Mesen-Abzug am Prüfpunkt (VRAM, CGRAM, OAM, Register byte-genau).
 //   - Renderer: render(PpuState aus dem Mesen-Abzug) gleich dem Mesen-Bild, pixelgenau.
 // Die Register stehen roh, wie das Spiel sie schreibt (Adresse im Kommentar), damit der Vergleich eindeutig ist.
+// Ausnahme sind die doppelt beschriebenen Register: hofs/vofs, m7a bis m7vofs und fixed_color enthalten die Werte
+// nach den Schreib-Latches der PPU (wie scene/ppu_writer und das Orakel sie nachbilden). Der Renderer nutzt von
+// hofs/vofs 10 Bit, von m7x, m7y, m7hofs, m7vofs die unteren 13 Bit (vorzeichenbehaftet), die Matrix ganz.
 // Besitzer: Renderer (engine/gfx). Änderungen von anderen nur als Vorschlag an den Integrator.
 #include <array>
 #include <cstdint>

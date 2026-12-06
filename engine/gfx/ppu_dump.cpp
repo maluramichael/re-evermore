@@ -97,16 +97,80 @@ bool parse_ppu_regs(const std::string& text, PpuRegs& r, std::string& error) {
 }
 
 bool load_ppu_dump(const std::wstring& dir, PpuState& out, std::string& error) {
-    std::vector<std::uint8_t> vram, cgram, oam, regs;
+    std::vector<std::uint8_t> regs;
+    PpuState s;
+    if (!load_ppu_memory(dir, s, error)) return false;
+    if (!read_file(dir + L"\\regs.txt", regs)) return error = "regs.txt fehlt", false;
+    if (!parse_ppu_regs(std::string(regs.begin(), regs.end()), s.regs, error)) return false;
+    out = std::move(s);
+    return true;
+}
+
+bool load_ppu_memory(const std::wstring& dir, PpuState& s, std::string& error) {
+    std::vector<std::uint8_t> vram, cgram, oam;
     if (!read_file(dir + L"\\vram.bin", vram) || vram.size() != 0x10000) return error = "vram.bin fehlt oder hat nicht 64 KB: " + narrow_path(dir), false;
     if (!read_file(dir + L"\\cgram.bin", cgram) || cgram.size() != 512) return error = "cgram.bin fehlt oder hat nicht 512 Byte", false;
     if (!read_file(dir + L"\\oam.bin", oam) || oam.size() != 544) return error = "oam.bin fehlt oder hat nicht 544 Byte", false;
-    if (!read_file(dir + L"\\regs.txt", regs)) return error = "regs.txt fehlt", false;
-    PpuState s;
     s.vram = std::move(vram);
     for (std::size_t i = 0; i < 256; ++i) s.cgram[i] = static_cast<std::uint16_t>(cgram[2 * i] | (cgram[2 * i + 1] << 8));
     for (std::size_t i = 0; i < 544; ++i) s.oam[i] = oam[i];
-    if (!parse_ppu_regs(std::string(regs.begin(), regs.end()), s.regs, error)) return false;
+    return true;
+}
+
+namespace {
+
+// Inhalt des JSON-Objekts nach "name": { ... } (ohne verschachtelte Objekte), leer wenn nicht vorhanden.
+std::string json_object(const std::string& json, const std::string& name) {
+    const std::size_t k = json.find("\"" + name + "\":");
+    if (k == std::string::npos) return {};
+    const std::size_t a = json.find('{', k), b = a == std::string::npos ? a : json.find('}', a);
+    return a == std::string::npos || b == std::string::npos ? std::string() : json.substr(a + 1, b - a - 1);
+}
+
+// "key": 12 und "key": [1, 2, 3, 4] als regs.txt-Zeilen (Arrays als key0..key3).
+std::string json_to_regs(const std::string& text) {
+    std::string obj, out;
+    for (char c : text)
+        if (c != ' ' && c != '\n' && c != '\r' && c != '\t') obj += c;  // Schlüssel haben keine Leerzeichen
+    std::size_t p = 0;
+    while ((p = obj.find('"', p)) != std::string::npos) {
+        const std::size_t e = obj.find('"', p + 1);
+        if (e == std::string::npos) break;
+        const std::string key = obj.substr(p + 1, e - p - 1);
+        std::size_t v = obj.find(':', e) + 1;
+        while (v < obj.size() && obj[v] == ' ') ++v;
+        if (v < obj.size() && obj[v] == '[') {
+            const std::size_t close = obj.find(']', v);
+            std::istringstream in(obj.substr(v + 1, close - v - 1));
+            std::string item;
+            for (int i = 0; std::getline(in, item, ','); ++i) out += key + std::to_string(i) + "=" + item + "\n";
+            p = close;
+        } else {
+            std::size_t end = obj.find_first_of(",}", v);
+            out += key + "=" + obj.substr(v, end == std::string::npos ? std::string::npos : end - v) + "\n";
+            p = end == std::string::npos ? obj.size() : end;
+        }
+    }
+    return out;
+}
+
+}  // namespace
+
+bool load_oracle_checkpoint(const std::wstring& dir, PpuState& out, bool& static_frame, std::string& error) {
+    std::vector<std::uint8_t> raw;
+    PpuState s;
+    if (!load_ppu_memory(dir, s, error)) return false;
+    if (!read_file(dir + L"\\state.json", raw)) return error = "state.json fehlt", false;
+    const std::string json(raw.begin(), raw.end());
+    const std::string regs = json_object(json, "ppu_regs");
+    if (regs.empty()) return error = "state.json ohne ppu_regs", false;
+    if (!parse_ppu_regs(json_to_regs(regs) + json_to_regs(json_object(json, "ppu_regs_extra")), s.regs, error))
+        return false;
+    // Ohne HDMA und ohne Schreibzugriffe im Bild gilt ppu_regs für jede Zeile.
+    const bool no_mid = json.find("\"midframe_writes\": []") != std::string::npos;
+    const std::size_t h = json.find("\"hdmaen_frame\":");
+    const bool no_hdma = h != std::string::npos && std::strtol(json.c_str() + h + 15, nullptr, 10) == 0;
+    static_frame = no_mid && no_hdma;
     out = std::move(s);
     return true;
 }

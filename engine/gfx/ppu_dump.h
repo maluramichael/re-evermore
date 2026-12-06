@@ -22,6 +22,14 @@ bool parse_ppu_regs(const std::string& text, PpuRegs& out, std::string& error);
 // Lädt vram.bin, cgram.bin, oam.bin und regs.txt aus dir. lines bleibt leer.
 bool load_ppu_dump(const std::wstring& dir, PpuState& out, std::string& error);
 
+// Nur vram.bin, cgram.bin und oam.bin (gleiches Format in beiden Abzugsarten).
+bool load_ppu_memory(const std::wstring& dir, PpuState& out, std::string& error);
+
+// Prüfpunkt des Slice-Orakels (docs/slice.md, .local/oracle/<nn>-<name>/): Speicher wie oben, Register aus
+// state.json (ppu_regs am Bildanfang, oamaddl/oamaddh aus ppu_regs_extra). static_frame = false, wenn das Bild
+// zeilenweise wechselt (midframe_writes oder hdmaen_frame), dann reicht ppu_regs allein nicht.
+bool load_oracle_checkpoint(const std::wstring& dir, PpuState& out, bool& static_frame, std::string& error);
+
 // Lädt screen.bin und schneidet die sichtbaren Zeilen aus (224, mit overscan 239).
 bool load_mesen_screen(const std::wstring& path, bool overscan, Image& out, std::string& error);
 

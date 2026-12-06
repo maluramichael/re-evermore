@@ -112,6 +112,55 @@ EVERMORE_TEST_DATA(gfx_render_matches_mesen_dumps) {
     evermore::test::progress("ppu_dumps_pixel_exact", exact, compared);
 }
 
+// Renderer gegen das Slice-Orakel (docs/slice.md): jeder Prüfpunkt unter <rom-ordner>/../oracle/ mit
+// Register aus state.json, verglichen mit screen.png (über WIC gelesen). Prüfpunkte mit zeilenweisen Änderungen
+// werden übersprungen und genannt.
+EVERMORE_TEST_DATA(gfx_render_matches_oracle) {
+    const auto root = std::filesystem::path(rom_dir).parent_path() / "oracle";
+    std::vector<std::filesystem::path> dirs;
+    std::error_code ec;
+    for (auto it = std::filesystem::directory_iterator(root, ec); !ec && it != std::filesystem::directory_iterator();
+         it.increment(ec))
+        if (it->is_directory() && std::filesystem::exists(it->path() / "state.json")) dirs.push_back(it->path());
+    std::sort(dirs.begin(), dirs.end());
+    if (dirs.empty()) {
+        std::printf("     übersprungen: keine Orakel-Prüfpunkte unter %s\n", root.string().c_str());
+        return;
+    }
+    int exact = 0, compared = 0;
+    for (const auto& dir : dirs) {
+        const std::string name = dir.filename().string();
+        PpuState s;
+        bool static_frame = false;
+        std::string err;
+        if (!load_oracle_checkpoint(dir.wstring(), s, static_frame, err)) {
+            check(false, name + ": " + err);
+            continue;
+        }
+        if (!static_frame) {
+            std::printf("     übersprungen: %s wechselt im Bild (HDMA oder Schreibzugriffe)\n", name.c_str());
+            continue;
+        }
+        Image want;
+        if (!load_png((dir / "screen.png").wstring(), want, err)) {
+            check(false, name + ": screen.png " + err);
+            continue;
+        }
+        const Image got = render(s);
+        ++compared;
+        int bad = got.width == want.width && got.height == want.height ? 0 : -1;
+        for (std::size_t i = 0; bad >= 0 && i < got.pixels.size(); ++i) bad += got.pixels[i] != want.pixels[i] ? 1 : 0;
+        if (bad == 0) {
+            ++exact;
+            check(true, name + ": pixelgleich zum Orakel");
+        } else {
+            save_png(got, (dir / "render.png").wstring());
+            check(false, name + ": " + std::to_string(bad) + " Pixel anders (render.png im Ordner)");
+        }
+    }
+    evermore::test::progress("oracle_pixel_exact", exact, compared);
+}
+
 // Kartenzustand aus der eigenen Extraktion (gfx/room_ppu) gegen die Demo-Abzüge: beide mit nur BG1 und BG2, ohne
 // Farbmathematik und mit voller Helligkeit gezeichnet. Abweichen dürfen nur animierte Kacheln und Paletten (die Demo
 // läuft, die Extraktion zeigt Bild 0 jeder Animation). Die Kartenlage ist der Scrollwert plus ein Vielfaches von
