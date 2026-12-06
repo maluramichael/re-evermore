@@ -13,6 +13,8 @@ namespace {
 // So lange ist eine Meldung ohne Einblendung zu sehen, in Sekunden Logik-Takt (gezählt in fälligen Takten, die auch
 // in der Pause und im Menü weiterlaufen).
 constexpr int kMessageSeconds = 2;
+// Anteil des Lesens an der Ladeanzeige in Prozent, der Rest ist das Nachspielen.
+constexpr int kReadShare = 20;
 
 std::string slot_text(int slot) {
     return "SLOT " + std::to_string(slot);
@@ -24,7 +26,7 @@ Game::Game(const GameData& data, std::unique_ptr<Scene> first, GameSetup setup)
     : data_(data),
       setup_(std::move(setup)),
       flow_(std::make_unique<Flow>(data, std::move(first))),
-      slots_(setup_.devstate_dir, setup_.start) {
+      slots_(setup_.devstate_dir, setup_.start, setup_.rom) {
     sync_song();
     sync_sounds(true);
 }
@@ -86,13 +88,26 @@ void Game::save_slot() {
     const Scene& s = flow_->scene();
     const DevStateMeta meta{s.name(), s.info().map, s.frame(), setup_.logic_hz, local_time_text()};
     // Vorschau ohne ausgeblendete Ebenen und ohne Einblendung: so sah das Spiel aus.
-    const bool file = slots_.save(slot, flow_->save(), meta, half_size(render(s.ppu())));
-    set_message("SAVED " + slot_text(slot) + (file ? "" : " (NO FILE)"));
+    switch (slots_.save(slot, flow_->save(), meta, half_size(render(s.ppu())))) {
+        case SlotSave::Saved:
+            return set_message("SAVED " + slot_text(slot));
+        case SlotSave::NoFile:
+            return set_message("SAVED " + slot_text(slot) + " (NO FILE)");
+        case SlotSave::TooLong:
+            return set_message(slot_text(slot) + " TOO LONG TO SAVE");
+    }
 }
 
 void Game::remove_slot() {
     const int slot = debug_.slot;
-    set_message(slots_.remove(slot) ? "ERASED " + slot_text(slot) : slot_text(slot) + " EMPTY");
+    switch (slots_.remove(slot)) {
+        case SlotErase::Erased:
+            return set_message("ERASED " + slot_text(slot));
+        case SlotErase::Empty:
+            return set_message(slot_text(slot) + " EMPTY");
+        case SlotErase::Failed:
+            return set_message(slot_text(slot) + " NOT ERASED (FILE IN USE)");
+    }
 }
 
 bool Game::load_slot() {
@@ -103,8 +118,8 @@ bool Game::load_slot() {
         return true;
     }
     // Nicht im Speicher: Datei eines früheren Laufs, nachgespielt ab demselben Start in einem eigenen Ablauf.
-    std::vector<std::uint16_t> inputs;
-    switch (slots_.read_inputs(slot, inputs)) {
+    auto reader = std::make_unique<DevStateReader>();
+    switch (slots_.open_file(slot, *reader)) {
         case SlotFile::Missing:
             set_message(slot_text(slot) + " EMPTY");
             return false;
@@ -114,11 +129,14 @@ bool Game::load_slot() {
         case SlotFile::OtherStart:
             set_message(slot_text(slot) + " IS FOR START " + slots_.at(slot).start);
             return false;
+        case SlotFile::OtherRom:
+            set_message(slot_text(slot) + " IS FOR ANOTHER ROM");
+            return false;
         case SlotFile::Ok:
             break;
     }
     load_ = std::make_unique<PendingLoad>(
-        PendingLoad{slot, std::make_unique<Flow>(data_, flow_->origin().clone()), Replay(std::move(inputs))});
+        PendingLoad{slot, std::make_unique<Flow>(data_, flow_->origin().clone()), std::move(reader), std::nullopt});
     debug_.loading = true;
     debug_.menu = false;
     set_message("LOADING " + slot_text(slot));
@@ -128,26 +146,40 @@ bool Game::load_slot() {
 void Game::continue_load(const debug::KeyDown& keys) {
     const debug::DebugActions a = debug_input_.update(keys, debug_);
     const int slot = load_->slot;
-    if (a.cancel) {
-        load_.reset();
-        debug_.loading = false;
-        set_message("LOAD " + slot_text(slot) + " CANCELLED");
-        return;
-    }
+    if (a.cancel) return end_load("LOAD " + slot_text(slot) + " CANCELLED");
     using Clock = std::chrono::steady_clock;
     const auto deadline = Clock::now() + std::chrono::duration<double, std::milli>(setup_.replay_budget_ms);
+    const auto stop = [&deadline] { return Clock::now() >= deadline; };
+    if (!load_->replay) {
+        const auto status = load_->reader->advance(stop);
+        if (status == DevStateReader::Status::Broken) return end_load(slot_text(slot) + " FILE BROKEN");
+        if (status == DevStateReader::Status::Reading) return;
+        load_->replay.emplace(load_->reader->take().inputs);
+        load_->reader.reset();
+        if (stop()) return;
+    }
     Flow& f = *load_->flow;
-    const bool done =
-        load_->replay.advance([&f](std::uint16_t b) { f.step(b); }, [&deadline] { return Clock::now() >= deadline; });
-    if (!done) return;
+    if (!load_->replay->advance([&f](std::uint16_t b) { f.step(b); }, stop)) return;
     flow_ = std::move(load_->flow);
+    slots_.keep(slot, flow_->save());  // das nächste Laden ist sofort
+    sync_sounds(true);
+    log_line("Platz " + std::to_string(slot) + " nachgespielt: " + std::to_string(flow_->ticks()) + " Logikbilder");
+    end_load("LOADED " + slot_text(slot) + " FROM FILE");
+}
+
+// Laden fertig oder abgebrochen: wie nach dem Menü gehen gehaltene Pad-Tasten erst nach dem Loslassen ans Spiel (auch
+// Esc und die beim Laden gedrückten).
+void Game::end_load(std::string message) {
     load_.reset();
     debug_.loading = false;
     hold_pad_ = true;
-    slots_.keep(slot, flow_->save());  // das nächste Laden ist sofort
-    sync_sounds(true);
-    set_message("LOADED " + slot_text(slot) + " FROM FILE");
-    log_line("Platz " + std::to_string(slot) + " nachgespielt: " + std::to_string(flow_->ticks()) + " Logikbilder");
+    set_message(std::move(message));
+}
+
+int Game::load_percent() const {
+    if (!load_) return 100;
+    if (load_->replay) return kReadShare + load_->replay->percent() * (100 - kReadShare) / 100;
+    return load_->reader->percent() * kReadShare / 100;
 }
 
 void Game::set_message(std::string text) {
@@ -209,7 +241,7 @@ debug::SlotMenuView Game::menu_view() const {
     }
     v.selected = debug_.slot;
     const SlotRecord& sel = slots_.at(debug_.slot);
-    v.details = slot_details(sel, slots_.start());
+    v.details = slot_details(sel, slots_.start(), slots_.rom());
     v.preview = sel.preview.width > 0 ? &sel.preview : nullptr;
     if (message_ttl_ > 0) v.message = message_;
     return v;
@@ -218,7 +250,7 @@ debug::SlotMenuView Game::menu_view() const {
 Image Game::picture() const {
     Image img = render(flow_->scene().ppu(), debug_.hidden_layers);
     if (load_) {
-        debug::draw_progress(img, "LOADING " + slot_text(load_->slot), load_->replay.percent());
+        debug::draw_progress(img, "LOADING " + slot_text(load_->slot), load_percent());
     } else if (debug_.menu) {
         debug::draw_slot_menu(img, menu_view());
     } else if (debug_.overlay) {

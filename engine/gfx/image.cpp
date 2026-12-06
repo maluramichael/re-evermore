@@ -3,6 +3,8 @@
 #include <cstdio>
 #include <utility>
 
+#include "core/bytes.h"
+
 namespace evermore {
 
 bool save_bmp(const Image& img, const std::wstring& path) {
@@ -56,14 +58,6 @@ constexpr std::size_t kBmpInfoAt = 14;
 constexpr std::size_t kBmpHeaderMin = kBmpInfoAt + 40;
 constexpr std::uint32_t kBmpUncompressed = 0;  // BI_RGB
 
-std::uint32_t le32(const std::vector<std::uint8_t>& b, std::size_t at) {
-    return static_cast<std::uint32_t>(b[at] | b[at + 1] << 8 | b[at + 2] << 16 | b[at + 3] << 24);
-}
-
-std::uint16_t le16(const std::vector<std::uint8_t>& b, std::size_t at) {
-    return static_cast<std::uint16_t>(b[at] | b[at + 1] << 8);
-}
-
 bool read_all(const std::wstring& path, std::vector<std::uint8_t>& out) {
     FILE* f = nullptr;
     if (_wfopen_s(&f, path.c_str(), L"rb") != 0 || !f) return false;
@@ -84,16 +78,19 @@ bool read_all(const std::wstring& path, std::vector<std::uint8_t>& out) {
 
 bool load_bmp(const std::wstring& path, Image& img) {
     std::vector<std::uint8_t> b;
+    // Kopf ab hier ungeprüft gelesen (peek): die Länge ist mit kBmpHeaderMin geprüft.
     if (!read_all(path, b) || b.size() < kBmpHeaderMin || b[0] != 'B' || b[1] != 'M') return false;
-    const std::uint32_t data_at = le32(b, 10);
-    const auto width = static_cast<std::int32_t>(le32(b, kBmpInfoAt + 4));
-    const auto raw_height = static_cast<std::int32_t>(le32(b, kBmpInfoAt + 8));
-    const std::uint16_t bpp = le16(b, kBmpInfoAt + 14);
+    const Bytes h(b);
+    const std::uint32_t data_at = peek_u32(h, 10);
+    const auto width = static_cast<std::int32_t>(peek_u32(h, kBmpInfoAt + 4));
+    const auto raw_height = static_cast<std::int32_t>(peek_u32(h, kBmpInfoAt + 8));
+    const std::uint16_t bpp = peek_u16(h, kBmpInfoAt + 14);
+    // Bereich vor dem Vorzeichenwechsel prüfen: -INT32_MIN liefe über.
+    if (raw_height < -kMaxBmpSide || raw_height > kMaxBmpSide || raw_height == 0) return false;
     const bool top_down = raw_height < 0;
     const std::int32_t height = top_down ? -raw_height : raw_height;
-    if (le32(b, kBmpInfoAt) < 40 || le16(b, kBmpInfoAt + 12) != 1 || (bpp != 24 && bpp != 32) ||
-        le32(b, kBmpInfoAt + 16) != kBmpUncompressed || width <= 0 || height <= 0 || width > kMaxBmpSide ||
-        height > kMaxBmpSide)
+    if (peek_u32(h, kBmpInfoAt) < 40 || peek_u16(h, kBmpInfoAt + 12) != 1 || (bpp != 24 && bpp != 32) ||
+        peek_u32(h, kBmpInfoAt + 16) != kBmpUncompressed || width <= 0 || width > kMaxBmpSide)
         return false;
     const std::size_t bytes = bpp / 8u;
     const std::size_t row = (static_cast<std::size_t>(width) * bytes + 3) & ~std::size_t{3};

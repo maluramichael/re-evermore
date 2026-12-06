@@ -5,6 +5,7 @@
 #include <windows.h>
 
 #include <algorithm>
+#include <cstdio>
 #include <filesystem>
 #include <fstream>
 #include <memory>
@@ -58,6 +59,10 @@ public:
 private:
     PpuState ppu_;
 };
+
+// ROM-Kennungen der Tests (sonst SHA1 der geladenen ROM).
+constexpr char kRomA[] = "rom-a";
+constexpr char kRomB[] = "rom-b";
 
 Snapshot snapshot_of(const CountScene& s, std::vector<std::uint16_t> inputs) {
     return {s.clone(), s.clone(), std::move(inputs), 0};
@@ -192,9 +197,10 @@ EVERMORE_TEST(game_dev_slots_store) {
     for (const auto b : inputs) scene.step(b);
     const DevStateMeta meta{scene.name(), 70, scene.frame(), 50, "2026-12-06 14:03:12"};
     {
-        DevSlots slots(dir, "room 49");
+        DevSlots slots(dir, "room 49", kRomA);
         check(!slots.at(2).used() && slot_label(2, slots.at(2)) == "2 EMPTY", "leerer Platz: \"2 EMPTY\"");
-        check(slots.save(2, snapshot_of(scene, inputs), meta, Image(128, 112, 0xFF336699u)), "Platz 2 gesichert");
+        check(slots.save(2, snapshot_of(scene, inputs), meta, Image(128, 112, 0xFF336699u)) == SlotSave::Saved,
+              "Platz 2 gesichert");
         const SlotRecord& r = slots.at(2);
         check(r.memory && r.file && slots.loadable(2) && r.ticks == inputs.size(), "im Speicher und als Datei");
         check(std::filesystem::exists(devstate_file(dir, 2)) && std::filesystem::exists(devstate_preview_file(dir, 2)),
@@ -204,22 +210,24 @@ EVERMORE_TEST(game_dev_slots_store) {
     }
     {
         // Neustart des Programms: Kopf und Vorschaubild aus den Dateien, kein Schnappschuss im Speicher.
-        DevSlots again(dir, "room 49");
+        DevSlots again(dir, "room 49", kRomA);
         const SlotRecord& r = again.at(2);
         check(r.file && !r.memory && again.loadable(2) && r.meta.scene == "LOAD CONFIRM" && r.meta.map == 70 &&
-                  r.meta.frame == 501 && r.meta.logic_hz == 50 && r.ticks == inputs.size(),
-              "nach Neustart: Platz 2 aus der Datei mit Metadaten");
+                  r.meta.frame == 501 && r.meta.logic_hz == 50 && r.ticks == inputs.size() && r.rom == kRomA,
+              "nach Neustart: Platz 2 aus der Datei mit Metadaten und ROM");
         check(r.preview.width == 128 && r.preview.height == 112 && r.preview.at(5, 5) == 0xFF336699u,
               "Vorschaubild aus slot2.bmp");
-        const auto d = slot_details(r, "room 49");
+        const auto d = slot_details(r, "room 49", kRomA);
         check(d.size() == 4 && d[0] == "LOAD CONFIRM  MAP 70  FRAME 501" && d[1] == "TIME 0:10 (500 / 50 HZ)" &&
                   d[2] == "SAVED 2026-12-06 14:03:12" && d[3] == "FILE (LOAD REPLAYS)",
               "Angaben im Menü: " + (d.empty() ? std::string() : d[0] + " | " + d[1]));
-        check(again.remove(2) && !again.at(2).used() && !std::filesystem::exists(devstate_file(dir, 2)) &&
+        check(again.remove(2) == SlotErase::Erased && !again.at(2).used() &&
+                  !std::filesystem::exists(devstate_file(dir, 2)) &&
                   !std::filesystem::exists(devstate_preview_file(dir, 2)),
               "Entf: Speicher, Datei und Vorschaubild weg");
         std::vector<std::uint16_t> back;
-        check(!again.remove(2) && again.read_inputs(2, back) == SlotFile::Missing, "leerer Platz: nichts zu löschen");
+        check(again.remove(2) == SlotErase::Empty && again.read_inputs(2, back) == SlotFile::Missing,
+              "leerer Platz: nichts zu löschen");
     }
     std::error_code ec;
     std::filesystem::remove_all(dir, ec);
@@ -232,24 +240,61 @@ EVERMORE_TEST(game_dev_slots_other_start_broken_memory) {
     for (const auto b : inputs) scene.step(b);
     const DevStateMeta meta{scene.name(), 70, scene.frame(), 50, "2026-12-06 14:03:12"};
     {
-        // Platz eines anderen Starts: sichtbar, aber nicht ladbar; kaputte Datei: Broken.
-        DevSlots boot(dir, "boot");
+        // Platz eines anderen Starts oder einer anderen ROM: sichtbar, aber nicht ladbar; kaputte Datei: Broken.
+        DevSlots boot(dir, "boot", kRomA);
         boot.save(4, snapshot_of(scene, inputs), meta, Image());
-        DevSlots room(dir, "room 49");
+        DevSlots room(dir, "room 49", kRomA);
         std::vector<std::uint16_t> back;
         check(room.at(4).used() && !room.loadable(4) && room.read_inputs(4, back) == SlotFile::OtherStart &&
-                  slot_details(room.at(4), "room 49").back() == "OTHER START: boot",
+                  slot_details(room.at(4), "room 49", kRomA).back() == "OTHER START: boot",
               "Platz eines anderen Starts: gezeigt, nicht geladen");
+        DevSlots other_rom(dir, "boot", kRomB);
+        check(other_rom.at(4).used() && !other_rom.loadable(4) &&
+                  other_rom.read_inputs(4, back) == SlotFile::OtherRom &&
+                  slot_details(other_rom.at(4), "boot", kRomB).back() == "OTHER ROM: rom-a",
+              "Platz einer anderen ROM: gezeigt, nicht geladen");
         std::ofstream(devstate_file(dir, 5), std::ios::binary) << "re-evermore devstate 2\nstart room 49\nxyz\n";
-        DevSlots broken(dir, "room 49");
+        DevSlots broken(dir, "room 49", kRomA);
         check(!broken.at(5).used() && broken.read_inputs(5, back) == SlotFile::Broken, "kaputte Datei: Broken");
     }
-    DevSlots memory_only({}, "boot");
+    DevSlots memory_only({}, "boot", kRomA);
     std::vector<std::uint16_t> back;
-    check(memory_only.save(1, snapshot_of(scene, inputs), meta, Image()) && memory_only.at(1).memory &&
-              !memory_only.at(1).file && memory_only.read_inputs(1, back) == SlotFile::Missing &&
-              slot_details(memory_only.at(1), "boot")[3] == "MEMORY ONLY",
+    check(memory_only.save(1, snapshot_of(scene, inputs), meta, Image()) == SlotSave::Saved &&
+              memory_only.at(1).memory && !memory_only.at(1).file &&
+              memory_only.read_inputs(1, back) == SlotFile::Missing &&
+              slot_details(memory_only.at(1), "boot", kRomA)[3] == "MEMORY ONLY",
           "ohne Ordner: nur im Speicher");
+    std::error_code ec;
+    std::filesystem::remove_all(dir, ec);
+}
+
+EVERMORE_TEST(game_dev_slots_failures) {
+    const auto dir = own_dir("devslots-fail");
+    CountScene scene;
+    const DevStateMeta meta{scene.name(), 70, scene.frame(), 50, "2026-12-06 14:03:12"};
+    DevSlots slots(dir, "boot", kRomA);
+    // Über der Obergrenze: weder Speicher noch Datei (ließe sich nicht wieder laden).
+    const std::vector<std::uint16_t> too_long(kMaxDevStateInputs + 1, 0);
+    check(slots.save(1, snapshot_of(scene, too_long), meta, Image()) == SlotSave::TooLong && !slots.at(1).used() &&
+              !std::filesystem::exists(devstate_file(dir, 1)),
+          "mehr als kMaxDevStateInputs: nicht gesichert");
+    // Platzdatei nicht schreibbar (ein Ordner sitzt auf der Nachbardatei): das alte Vorschaubild bleibt.
+    check(slots.save(3, snapshot_of(scene, {1, 2}), meta, Image(4, 4, 0xFFFF0000u)) == SlotSave::Saved, "Platz 3");
+    std::filesystem::path tmp = devstate_file(dir, 3);
+    tmp += ".tmp";
+    std::filesystem::create_directories(tmp);
+    Image bmp;
+    check(slots.save(3, snapshot_of(scene, {3}), meta, Image(4, 4, 0xFF0000FFu)) == SlotSave::NoFile &&
+              load_bmp(devstate_preview_file(dir, 3).wstring(), bmp) && bmp.at(0, 0) == 0xFFFF0000u,
+          "Datei nicht schreibbar: NoFile, das Vorschaubild der alten Datei bleibt");
+    std::filesystem::remove(tmp);
+    // Löschen scheitert, solange die Datei offen ist (fopen teilt kein Löschen): der Platz bleibt belegt.
+    FILE* open_file = nullptr;
+    _wfopen_s(&open_file, devstate_file(dir, 3).c_str(), L"rb");
+    const SlotErase blocked = slots.remove(3);
+    if (open_file) std::fclose(open_file);
+    check(open_file && blocked == SlotErase::Failed && slots.at(3).used(), "Datei offen: nicht gelöscht, Platz belegt");
+    check(slots.remove(3) == SlotErase::Erased && !slots.at(3).used(), "danach löschbar");
     std::error_code ec;
     std::filesystem::remove_all(dir, ec);
 }
@@ -456,6 +501,10 @@ EVERMORE_TEST_DATA(game_slot_load_from_file) {
     tap(*fresh, k, VK_ESCAPE);
     check(!fresh->loading() && fresh->flow().ticks() == 0 && fresh->message() == "LOAD SLOT 2 CANCELLED",
           "Esc bricht das Laden ab, Stand unverändert");
+    k.down[VK_RIGHT] = true;
+    fresh->update(k.query(), 1);
+    k.down[VK_RIGHT] = false;
+    check(fresh->flow().inputs().back() == 0, "nach dem Abbruch wie nach dem Laden: gehaltene Pad-Tasten gesperrt");
     tap(*fresh, k, VK_F10);
     int rounds = 0, last = -1;
     bool rising = true;

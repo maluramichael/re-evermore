@@ -48,6 +48,9 @@ inline std::uint16_t peek_u16(Bytes b, std::size_t at) {
 inline std::uint32_t peek_u24(Bytes b, std::size_t at) {
     return static_cast<std::uint32_t>(peek_u16(b, at) | b[at + 2] << 16);
 }
+inline std::uint32_t peek_u32(Bytes b, std::size_t at) {
+    return peek_u24(b, at) | static_cast<std::uint32_t>(b[at + 3]) << 24;
+}
 
 // 16-Bit-Rechnung wie der 65816: Ergebnis abgeschnitten, und das N-Flag eines CMP (Bit 15 von a - b).
 constexpr std::uint16_t wrap16(int v) {

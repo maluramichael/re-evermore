@@ -1,22 +1,17 @@
 #include "game/dev_slots.h"
 
-#include <cstdio>
 #include <ctime>
+#include <format>
 #include <utility>
 
 #include "core/log.h"
+#include "core/utf8.h"
 
 namespace evermore::game {
 namespace {
 
 constexpr int kSecondsPerMinute = 60;
 constexpr int kSecondsPerHour = 3600;
-
-std::string fmt(const char* f, auto... args) {
-    char buf[96];
-    std::snprintf(buf, sizeof buf, f, args...);
-    return buf;
-}
 
 std::size_t slot_index(int slot) {
     return static_cast<std::size_t>(slot < 1 ? 0 : (slot > debug::kDevSlots ? debug::kDevSlots - 1 : slot - 1));
@@ -28,9 +23,14 @@ std::string where(const SlotRecord& r) {
     return "FILE (LOAD REPLAYS)";
 }
 
+void log_slot(int slot, const std::string& text) {
+    log_line("Platz " + std::to_string(slot) + ": " + text);
+}
+
 }  // namespace
 
-DevSlots::DevSlots(std::filesystem::path dir, std::string start) : dir_(std::move(dir)), start_(std::move(start)) {
+DevSlots::DevSlots(std::filesystem::path dir, std::string start, std::string rom)
+    : dir_(std::move(dir)), start_(std::move(start)), rom_(std::move(rom)) {
     if (dir_.empty()) return;
     for (int slot = 1; slot <= debug::kDevSlots; ++slot) scan(slot);
 }
@@ -41,6 +41,7 @@ void DevSlots::scan(int slot) {
     if (!load_devstate_header(devstate_file(dir_, slot), head)) return;
     r.file = true;
     r.start = head.start;
+    r.rom = head.rom;
     r.meta = head.meta;
     r.ticks = head.ticks;
     if (!load_bmp(devstate_preview_file(dir_, slot).wstring(), r.preview)) r.preview = Image();
@@ -56,12 +57,15 @@ const SlotRecord& DevSlots::at(int slot) const {
 
 bool DevSlots::loadable(int slot) const {
     const SlotRecord& r = at(slot);
-    return r.memory.has_value() || (r.file && r.start == start_);
+    return r.memory.has_value() || (r.file && r.start == start_ && r.rom == rom_);
 }
 
-bool DevSlots::save(int slot, Snapshot snap, const DevStateMeta& meta, Image preview) {
+SlotSave DevSlots::save(int slot, Snapshot snap, const DevStateMeta& meta, Image preview) {
+    // Was sich nicht wieder laden ließe, wird gar nicht gesichert (der Platz bleibt, wie er war).
+    if (snap.inputs.size() > kMaxDevStateInputs) return SlotSave::TooLong;
     SlotRecord& r = rec(slot);
     r.start = start_;
+    r.rom = rom_;
     r.meta = meta;
     r.ticks = snap.inputs.size();
     r.preview = std::move(preview);
@@ -69,41 +73,56 @@ bool DevSlots::save(int slot, Snapshot snap, const DevStateMeta& meta, Image pre
     if (!dir_.empty()) {
         DevState s;
         s.start = start_;
+        s.rom = rom_;
         s.meta = meta;
         s.inputs = snap.inputs;
         const auto file = devstate_file(dir_, slot);
         ok = save_devstate(file, s);
-        // Ohne Datei kein Vorschaubild daneben, und ohne Bild keins von früher: es gehörte zu einem anderen Stand.
-        const auto bmp = devstate_preview_file(dir_, slot);
-        std::error_code ec;
-        std::filesystem::remove(bmp, ec);
-        if (ok && r.preview.width > 0 && !save_bmp(r.preview, bmp.wstring()))
-            log_line("Platz " + std::to_string(slot) + ": Vorschaubild nicht schreibbar");
-        if (!ok) log_line("Platz " + std::to_string(slot) + ": " + file.string() + " nicht schreibbar");
+        if (!ok) log_slot(slot, narrow(file.wstring()) + " nicht schreibbar");
+        // Das Vorschaubild erst ersetzen, wenn die Platzdatei steht; ein altes Bild ohne neues gehörte zu einem
+        // anderen Stand und fällt weg.
+        if (ok) {
+            const auto bmp = devstate_preview_file(dir_, slot);
+            std::error_code ec;
+            std::filesystem::remove(bmp, ec);
+            if (r.preview.width > 0 && !save_bmp(r.preview, bmp.wstring()))
+                log_slot(slot, narrow(bmp.wstring()) + " nicht schreibbar");
+        }
         r.file = ok;
     }
     r.memory = std::move(snap);
-    return ok;
+    return ok ? SlotSave::Saved : SlotSave::NoFile;
 }
 
-bool DevSlots::remove(int slot) {
+SlotErase DevSlots::remove(int slot) {
     SlotRecord& r = rec(slot);
-    const bool was = r.used();
-    if (!dir_.empty() && !remove_devstate(dir_, slot))
-        log_line("Platz " + std::to_string(slot) + ": Datei nicht löschbar");
+    if (!r.used()) return SlotErase::Empty;
+    if (!dir_.empty() && !remove_devstate(dir_, slot)) {
+        // Die Datei steht noch (z. B. von einem anderen Programm geöffnet): der Platz gilt weiter als belegt.
+        log_slot(slot, "Datei nicht löschbar");
+        return SlotErase::Failed;
+    }
     r = SlotRecord();
-    return was;
+    return SlotErase::Erased;
 }
 
-SlotFile DevSlots::read_inputs(int slot, std::vector<std::uint16_t>& inputs) const {
+SlotFile DevSlots::open_file(int slot, DevStateReader& reader) const {
     if (dir_.empty()) return SlotFile::Missing;
     const auto file = devstate_file(dir_, slot);
     std::error_code ec;
     if (!std::filesystem::exists(file, ec)) return SlotFile::Missing;
-    DevState s;
-    if (!load_devstate(file, s)) return SlotFile::Broken;
-    if (s.start != start_) return SlotFile::OtherStart;
-    inputs = std::move(s.inputs);
+    if (!reader.open(file)) return SlotFile::Broken;
+    if (reader.state().rom != rom_) return SlotFile::OtherRom;
+    if (reader.state().start != start_) return SlotFile::OtherStart;
+    return SlotFile::Ok;
+}
+
+SlotFile DevSlots::read_inputs(int slot, std::vector<std::uint16_t>& inputs) const {
+    DevStateReader reader;
+    const SlotFile f = open_file(slot, reader);
+    if (f != SlotFile::Ok) return f;
+    if (reader.advance(nullptr) != DevStateReader::Status::Done) return SlotFile::Broken;
+    inputs = reader.take().inputs;
     return SlotFile::Ok;
 }
 
@@ -115,17 +134,17 @@ std::string local_time_text() {
     const std::time_t now = std::time(nullptr);
     std::tm t{};
     if (localtime_s(&t, &now) != 0) return "?";
-    return fmt("%04d-%02d-%02d %02d:%02d:%02d", t.tm_year + 1900, t.tm_mon + 1, t.tm_mday, t.tm_hour, t.tm_min,
-               t.tm_sec);
+    return std::format("{:04}-{:02}-{:02} {:02}:{:02}:{:02}", t.tm_year + 1900, t.tm_mon + 1, t.tm_mday, t.tm_hour,
+                       t.tm_min, t.tm_sec);
 }
 
 std::string play_time_text(std::size_t ticks, int logic_hz) {
     if (logic_hz <= 0) return "?";
     const std::size_t s = ticks / static_cast<std::size_t>(logic_hz);
     if (s >= kSecondsPerHour)
-        return fmt("%zu:%02zu:%02zu", s / kSecondsPerHour, s / kSecondsPerMinute % kSecondsPerMinute,
-                   s % kSecondsPerMinute);
-    return fmt("%zu:%02zu", s / kSecondsPerMinute, s % kSecondsPerMinute);
+        return std::format("{}:{:02}:{:02}", s / kSecondsPerHour, s / kSecondsPerMinute % kSecondsPerMinute,
+                           s % kSecondsPerMinute);
+    return std::format("{}:{:02}", s / kSecondsPerMinute, s % kSecondsPerMinute);
 }
 
 std::string slot_label(int slot, const SlotRecord& r) {
@@ -135,16 +154,21 @@ std::string slot_label(int slot, const SlotRecord& r) {
     return label;
 }
 
-std::vector<std::string> slot_details(const SlotRecord& r, const std::string& current_start) {
+std::vector<std::string> slot_details(const SlotRecord& r, const std::string& start, const std::string& rom) {
     if (!r.used()) return {"EMPTY", "F5 OR S SAVES HERE"};
     const DevStateMeta& m = r.meta;
     std::vector<std::string> d;
-    d.push_back((m.scene.empty() ? std::string("?") : m.scene) + (m.map >= 0 ? fmt("  MAP %d", m.map) : "  MAP -") +
-                (m.frame >= 0 ? fmt("  FRAME %d", m.frame) : "  FRAME ?"));
-    d.push_back("TIME " + play_time_text(r.ticks, m.logic_hz) + fmt(" (%zu / %d HZ)", r.ticks, m.logic_hz));
+    d.push_back((m.scene.empty() ? std::string("?") : m.scene) +
+                (m.map >= 0 ? std::format("  MAP {}", m.map) : "  MAP -") +
+                (m.frame >= 0 ? std::format("  FRAME {}", m.frame) : "  FRAME ?"));
+    d.push_back("TIME " + play_time_text(r.ticks, m.logic_hz) + std::format(" ({} / {} HZ)", r.ticks, m.logic_hz));
     d.push_back("SAVED " + (m.saved.empty() ? std::string("?") : m.saved));
     d.push_back(where(r));
-    if (r.start != current_start) d.push_back("OTHER START: " + r.start);
+    // Höchstens eine Zeile dazu (das Menü zeigt fünf): die ROM zählt vor dem Start.
+    if (r.rom != rom)
+        d.push_back("OTHER ROM: " + r.rom.substr(0, 8));
+    else if (r.start != start)
+        d.push_back("OTHER START: " + r.start);
     return d;
 }
 

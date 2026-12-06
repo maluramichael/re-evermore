@@ -8,6 +8,7 @@
 #include <filesystem>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 
@@ -30,6 +31,7 @@ struct GameSetup {
     std::function<void(const SoundCommand&)> send_sound;  // Kommando der Szene an den Ton, leer: keins
     std::filesystem::path devstate_dir;                   // leer: Plätze nur im Speicher
     std::string start;                                    // womit der Ablauf beginnt, für die Platz-Dateien
+    std::string rom;  // SHA1 der geladenen ROM, für die Platz-Dateien (Plätze anderer ROMs lädt das Spiel nicht)
     // Zeit je Durchlauf für das Nachspielen eines Platzes aus einer Datei; 0: ein Logikbild je Durchlauf (Tests).
     double replay_budget_ms = 10.0;
 };
@@ -66,7 +68,7 @@ public:
     bool message_visible() const { return message_ttl_ > 0; }
     // Ein Platz wird gerade aus einer Datei nachgespielt; Fortschritt 0 bis 100.
     bool loading() const { return load_ != nullptr; }
-    int load_percent() const { return load_ ? load_->replay.percent() : 100; }
+    int load_percent() const;
     void set_rates(double fps, double logic_rate) {
         fps_ = fps;
         logic_rate_ = logic_rate;
@@ -75,12 +77,14 @@ public:
     void set_before_step(std::function<void(int frame)> f) { before_step_ = std::move(f); }
 
 private:
-    // Nachspielen eines Platzes aus der Datei in einem eigenen Ablauf: der laufende bleibt bis zum Ende unberührt
-    // (Abbruch mit Esc verwirft nur den neuen).
+    // Laden eines Platzes aus der Datei: erst die Läufe lesen (reader), dann in einem eigenen Ablauf nachspielen
+    // (replay), beides in Portionen. Der laufende Ablauf bleibt bis zum Ende unberührt (Abbruch verwirft nur den
+    // neuen).
     struct PendingLoad {
         int slot = 1;
         std::unique_ptr<Flow> flow;
-        Replay replay;
+        std::unique_ptr<DevStateReader> reader;  // nullptr, sobald gelesen
+        std::optional<Replay> replay;
     };
 
     bool apply(const debug::DebugActions& a);
@@ -91,6 +95,7 @@ private:
     // true, wenn der Stand sofort geladen ist (aus dem Speicher); aus einer Datei beginnt das Nachspielen.
     bool load_slot();
     void continue_load(const debug::KeyDown& keys);
+    void end_load(std::string message);
     void set_message(std::string text);
     void sync_song();
     // Neue Kommandos der Szene an den Ton; nach Laden und Neustart gelten die schon vorhandenen als geschickt.

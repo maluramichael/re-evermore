@@ -1,7 +1,7 @@
 #include "debug/overlay.h"
 
 #include <algorithm>
-#include <cstdio>
+#include <format>
 #include <utility>
 
 #include "debug/debug_keys.h"
@@ -13,12 +13,6 @@ namespace {
 constexpr int kMargin = 2;
 constexpr std::uint32_t kTextColor = 0xFFFFFFFFu;
 constexpr std::uint32_t kAlertColor = 0xFFFFD040u;
-
-std::string fmt_line(const char* fmt, auto... args) {
-    char buf[96];
-    std::snprintf(buf, sizeof buf, fmt, args...);
-    return buf;
-}
 
 std::string layer_text(std::uint8_t hidden) {
     if (!hidden) return "ALL";
@@ -34,14 +28,14 @@ std::string layer_text(std::uint8_t hidden) {
 
 std::vector<std::string> overlay_lines(const OverlayInfo& i) {
     std::vector<std::string> lines;
-    lines.push_back(fmt_line("FRAME %d  TICK %lld", i.frame, i.ticks));
+    lines.push_back(std::format("FRAME {}  TICK {}", i.frame, i.ticks));
     lines.push_back("SCENE " + i.scene);
-    lines.push_back(i.map >= 0 ? fmt_line("MAP %d", i.map) : std::string("MAP -"));
-    lines.push_back(i.has_camera ? fmt_line("CAM %d,%d", i.camera_x, i.camera_y) : std::string("CAM -"));
-    lines.push_back(fmt_line("FPS %.1f  LOGIC %.1f/%d HZ", i.fps, i.logic_rate, i.logic_hz));
+    lines.push_back(i.map >= 0 ? std::format("MAP {}", i.map) : std::string("MAP -"));
+    lines.push_back(i.has_camera ? std::format("CAM {},{}", i.camera_x, i.camera_y) : std::string("CAM -"));
+    lines.push_back(std::format("FPS {:.1f}  LOGIC {:.1f}/{} HZ", i.fps, i.logic_rate, i.logic_hz));
     const int speed = i.fast && i.speed < kTabSpeed ? kTabSpeed : i.speed;
-    const std::string state = i.paused ? "PAUSE" : fmt_line("%s %dX", i.fast ? "FAST" : "RUN", speed);
-    lines.push_back(state + fmt_line("  SLOT %d  LAYERS ", i.slot) + layer_text(i.hidden_layers));
+    const std::string state = i.paused ? "PAUSE" : std::format("{} {}X", i.fast ? "FAST" : "RUN", speed);
+    lines.push_back(state + std::format("  SLOT {}  LAYERS ", i.slot) + layer_text(i.hidden_layers));
     for (std::string& h : help_lines()) lines.push_back(std::move(h));
     if (!i.message.empty()) lines.push_back(i.message);
     return lines;

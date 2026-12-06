@@ -37,6 +37,7 @@
 #include "gfx/ppu_render.h"
 #include "options.h"
 #include "platform/window.h"
+#include "rom/rom_check.h"
 #include "save/sram.h"
 #include "support.h"
 
@@ -266,13 +267,18 @@ EVERMORE_TEST(game_devstate_file_roundtrip) {
     const auto file = devstate_file(dir, 3);
     DevState saved;
     saved.start = "checkpoint 23-x";
+    saved.rom = "0123456789abcdef0123456789abcdef01234567";
     saved.meta = {"NAME ENTRY", 49, 2287, 50, "2026-12-06 14:03:12"};
     saved.inputs = inputs;
     check(save_devstate(file, saved), "Platz als Datei geschrieben");
     DevState back;
-    check(load_devstate(file, back) && back.version == 2 && back.start == "checkpoint 23-x" && back.inputs == inputs &&
-              back.ticks == inputs.size(),
-          "zurückgelesen: Version 2, Start und Eingaben gleich");
+    check(load_devstate(file, back) && back.version == 3 && back.start == "checkpoint 23-x" && back.inputs == inputs &&
+              back.ticks == inputs.size() && back.rom == saved.rom,
+          "zurückgelesen: Version 3, Start, ROM und Eingaben gleich");
+    DevState big = saved;
+    big.inputs.assign(kMaxDevStateInputs + 1, 0);
+    check(!save_devstate(file, big) && load_devstate(file, back) && back.ticks == inputs.size(),
+          "über der Obergrenze: nicht geschrieben, die alte Datei bleibt");
     check(back.meta.scene == "NAME ENTRY" && back.meta.map == 49 && back.meta.frame == 2287 &&
               back.meta.logic_hz == 50 && back.meta.saved == "2026-12-06 14:03:12",
           "Metadaten: Szene mit Leerzeichen, Karte, Bild, Takt, Zeitpunkt");
@@ -299,10 +305,17 @@ EVERMORE_TEST(game_devstate_versions_and_broken) {
     DevState v1;
     check(load_devstate(file, v1) && v1.version == 1 && v1.start == "boot" &&
               v1.inputs == std::vector<std::uint16_t>{0, 0, 0, 0x1000} && v1.meta.scene.empty() &&
-              v1.meta.logic_hz == 0,
-          "Version 1 gelesen: Start und Eingaben, Metadaten leer");
+              v1.meta.logic_hz == 0 && v1.rom == kEuropeRomSha1,
+          "Version 1 gelesen: Start und Eingaben, Metadaten leer, ROM die Europa-Fassung");
+    {
+        std::ofstream out(file, std::ios::binary | std::ios::trunc);
+        out << "re-evermore devstate 2\nstart boot\nscene FIELD\ninputs 1\n1 0\n";
+    }
+    DevState v2;
+    check(load_devstate(file, v2) && v2.version == 2 && v2.meta.scene == "FIELD" && v2.rom == kEuropeRomSha1,
+          "Version 2 ohne rom: Europa-Fassung (bis dahin die einzige, die die Engine annahm)");
     // Defekte Plätze: falsche Kennung, zu lange Läufe (auch solche, die size_t überlaufen ließen), Müll, Bits über 16.
-    const char* const broken[] = {
+    const std::string broken[] = {
         "kein devstate\nstart boot\ninputs 1\n1 0\n",
         "re-evermore devstate 1\nstart boot\ninputs 3\n2 0\n2 0\n",
         "re-evermore devstate 1\nstart boot\ninputs 3\n18446744073709551615 0\n",
@@ -312,8 +325,12 @@ EVERMORE_TEST(game_devstate_versions_and_broken) {
         "re-evermore devstate 1\nstart boot\nscene FIELD\ninputs 1\n1 0\n",  // Metadaten erst ab Version 2
         "re-evermore devstate 2\nstart boot\nmap neun\ninputs 1\n1 0\n",
         "re-evermore devstate 2\nstart boot\nfarbe blau\ninputs 1\n1 0\n",
-        "re-evermore devstate 2\nscene FIELD\ninputs 1\n1 0\n",  // ohne start
-        "re-evermore devstate 3\nstart boot\ninputs 1\n1 0\n",
+        "re-evermore devstate 2\nscene FIELD\ninputs 1\n1 0\n",          // ohne start
+        "re-evermore devstate 4\nstart boot\ninputs 1\n1 0\n",           // unbekannte Version
+        "re-evermore devstate 2\nstart boot\nrom abc\ninputs 1\n1 0\n",  // rom erst ab Version 3
+        "re-evermore devstate 1\nstart boot\ninputs 2\n0 0\n2 0\n",      // Lauf der Länge 0
+        "re-evermore devstate 3\nstart boot\ninputs 1\n1 0\n1 0\n",      // mehr Zeilen als Eingaben
+        "re-evermore devstate 3\nstart boot\nscene " + std::string(600, 'x') + "\ninputs 1\n1 0\n",  // zu lange Zeile
     };
     for (std::size_t k = 0; k < std::size(broken); ++k) {
         {
@@ -326,6 +343,14 @@ EVERMORE_TEST(game_devstate_versions_and_broken) {
         check(!load_devstate(file, back) && back.start == "unverändert" && back.inputs == std::vector<std::uint16_t>{1},
               "defekter Platz " + std::to_string(k + 1) + " abgelehnt, Ausgabe unverändert");
     }
+    std::filesystem::remove_all(dir, ec);
+}
+
+EVERMORE_TEST(game_devstate_limit_and_load_time) {
+    const std::filesystem::path dir = std::filesystem::path(evermore::test::exe_dir()) / "test-devstates-limit";
+    std::error_code ec;
+    std::filesystem::create_directories(dir, ec);
+    const auto file = devstate_file(dir, 1);
     // Die Obergrenze beim Lesen ist die des Nachspielens: ein Platz mit genau so vielen Eingaben ist gültig.
     {
         std::ofstream out(file, std::ios::binary | std::ios::trunc);
@@ -334,6 +359,33 @@ EVERMORE_TEST(game_devstate_versions_and_broken) {
     }
     DevState limit;
     check(load_devstate(file, limit) && limit.ticks == kMaxDevStateInputs, "Platz an der Obergrenze lesbar");
+    // Schlimmster Fall fürs Lesen: jede Eingabe ein eigener Lauf (2 Mio Zeilen). Das Laden liest die Datei auf einmal
+    // im Spieltakt; die Dauer steht im Protokoll (Grundlage: unter 50 ms bleibt das Lesen am Stück).
+    DevState worst;
+    worst.start = "boot";
+    worst.inputs.resize(kMaxDevStateInputs);
+    for (std::size_t i = 0; i < worst.inputs.size(); ++i)
+        worst.inputs[i] = static_cast<std::uint16_t>(i & 1 ? 0x10 : 0);
+    check(save_devstate(file, worst), "2 Mio Läufe geschrieben");
+    DevState back;
+    const auto t0 = std::chrono::steady_clock::now();
+    const bool ok = load_devstate(file, back);
+    const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
+    std::printf("     Lesen: 2 Mio Läufe (%ju Byte) in %.0f ms\n", std::filesystem::file_size(file, ec), ms);
+    check(ok && back.inputs == worst.inputs, "2 Mio Läufe gelesen und gleich");
+    // Im Spieltakt in Portionen (game/game.h): hier je 100000 Zeilen, dasselbe Ergebnis.
+    DevStateReader reader;
+    int portions = 0;
+    auto status = reader.open(file) ? DevStateReader::Status::Reading : DevStateReader::Status::Broken;
+    bool rising = true;
+    for (int last = -1; portions < 100 && status == DevStateReader::Status::Reading; ++portions) {
+        int n = 0;
+        status = reader.advance([&n] { return ++n >= 100000; });
+        rising = rising && reader.percent() > last;
+        last = reader.percent();
+    }
+    check(status == DevStateReader::Status::Done && portions == 20 && rising && reader.take().inputs == worst.inputs,
+          "in 20 Portionen gelesen, gleich wie am Stück (" + std::to_string(portions) + ")");
     std::filesystem::remove_all(dir, ec);
 }
 
@@ -372,6 +424,39 @@ EVERMORE_TEST(game_options_switches) {
     check(!parse_options({L"-quit", L"nan"}).error.empty() && !parse_options({L"-quit", L"-1"}).error.empty(),
           "-quit nan und -quit -1 abgelehnt");
 }
+
+namespace {
+
+// Befehle der Titelszene an den Ton gegen den Port-Mitschnitt desselben Laufs (START in Schritt kSliceStartStep),
+// im Takt des Originals: der Ablauf baut keine Ruckler nach (docs/plan.md), ein Befehl eines Takts kommt darum um
+// genau die Bilder früher, die das Original bis zu diesem Takt verloren hat. Die zählt bis START nmi.txt des
+// Titelorakels (Bild F, Takt t: F - t wächst um jeden verlorenen Takt; Befehle eines Takts tragen das Bild vor dem,
+// das ihn zeigt); danach zählt der Tastendruck mit kSliceStartSoundLag.
+void check_title_sounds(const std::string& rom_dir, const std::vector<SoundCommand>& title_sounds) {
+    const auto ports = evermore::test::load_port_commands(rom_dir + "/../apu/slice/ports.txt", 380, 2173);
+    if (ports.empty()) return skip("kein Port-Mitschnitt unter " + rom_dir + "/../apu/slice");
+    const auto clock =
+        evermore::test::PassClock::from_nmi(evermore::test::load_nmi(rom_dir + "/../title/oracle/nmi.txt"));
+    if (clock.empty()) return skip("kein nmi.txt unter " + rom_dir + "/../title/oracle");
+    const auto lost_before = [&](int frame) {  // verlorene Bilder bis zum Takt, dessen Befehle Bild frame tragen
+        if (frame > evermore::test::kSliceStartStep) return kSliceStartSoundLag;  // START und Ausblenden: per Taste
+        return clock.lost(frame + 1);
+    };
+    bool same = title_sounds.size() == ports.size();
+    std::string text;
+    for (std::size_t i = 0; i < title_sounds.size(); ++i) {
+        const SoundCommand& c = title_sounds[i];
+        text += std::format(" {}:{:02X}", c.frame, c.cmd);
+        if (i >= ports.size()) continue;
+        const SoundCommand& p = ports[i];
+        same = same && c.cmd == p.cmd && c.p0 == p.p0 && c.p1 == p.p1 && c.frame == p.frame - lost_before(p.frame);
+    }
+    check(same, std::to_string(title_sounds.size()) + " Tonbefehle der Titelszene wie im Mitschnitt (" +
+                    std::to_string(ports.size()) + "), Bilder um die verlorenen Takte früher, Ausblenden $28 F0..10 " +
+                    "im Mitschnitt in Bild 2155-2169:" + text);
+}
+
+}  // namespace
 
 EVERMORE_TEST_DATA(game_flow_logo_to_intro) {
     // Ganzer Ablauf unsichtbar: START über den Testkanal an das versteckte Fenster, dann in der Namenseingabe
@@ -427,32 +512,7 @@ EVERMORE_TEST_DATA(game_flow_logo_to_intro) {
             return t;
         }());
     check(!IsWindowVisible(w.hwnd()), "Fenster blieb unsichtbar");
-    // Befehle der Titelszene an den Ton gegen den Port-Mitschnitt desselben Laufs (START in Schritt kSliceStartStep),
-    // im Takt des Originals: der Ablauf baut keine Ruckler nach (docs/plan.md), ein Befehl eines Takts kommt darum um
-    // genau die Bilder früher, die das Original bis zu diesem Takt verloren hat. Die zählt bis START nmi.txt des
-    // Titelorakels (Bild F, Takt t: F - t wächst um jeden verlorenen Takt; Befehle eines Takts tragen das Bild vor dem,
-    // das ihn zeigt); danach zählt der Tastendruck mit kSliceStartSoundLag.
-    const auto ports = evermore::test::load_port_commands(rom_dir + "/../apu/slice/ports.txt", 380, 2173);
-    if (ports.empty()) return skip("kein Port-Mitschnitt unter " + rom_dir + "/../apu/slice");
-    const auto clock =
-        evermore::test::PassClock::from_nmi(evermore::test::load_nmi(rom_dir + "/../title/oracle/nmi.txt"));
-    if (clock.empty()) return skip("kein nmi.txt unter " + rom_dir + "/../title/oracle");
-    const auto lost_before = [&](int frame) {  // verlorene Bilder bis zum Takt, dessen Befehle Bild frame tragen
-        if (frame > evermore::test::kSliceStartStep) return kSliceStartSoundLag;  // START und Ausblenden: per Taste
-        return clock.lost(frame + 1);
-    };
-    bool same = title_sounds.size() == ports.size();
-    std::string text;
-    for (std::size_t i = 0; i < title_sounds.size(); ++i) {
-        const SoundCommand& c = title_sounds[i];
-        text += std::format(" {}:{:02X}", c.frame, c.cmd);
-        if (i >= ports.size()) continue;
-        const SoundCommand& p = ports[i];
-        same = same && c.cmd == p.cmd && c.p0 == p.p0 && c.p1 == p.p1 && c.frame == p.frame - lost_before(p.frame);
-    }
-    check(same, std::to_string(title_sounds.size()) + " Tonbefehle der Titelszene wie im Mitschnitt (" +
-                    std::to_string(ports.size()) + "), Bilder um die verlorenen Takte früher, Ausblenden $28 F0..10 " +
-                    "im Mitschnitt in Bild 2155-2169:" + text);
+    check_title_sounds(rom_dir, title_sounds);
 }
 
 EVERMORE_TEST_DATA(game_flow_load_menu_new_game) {

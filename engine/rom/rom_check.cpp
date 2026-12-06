@@ -12,7 +12,7 @@ namespace evermore {
 const std::vector<KnownRom>& known_roms() {
     // SHA1 aller Fassungen am 05.12.2026 an den eigenen ROMs geprüft (docs/exploration.md, Abschnitt 2).
     static const std::vector<KnownRom> roms = {
-        {"ae17166919fdfdf26cc5771f83cfd19eaf71806c", "Secret of Evermore (Europe)", true},
+        {kEuropeRomSha1, "Secret of Evermore (Europe)", true},
         {"79e7738630fff5699217ef58ecc421bc8fcbcd89", "Secret of Evermore (USA)", false},
         {"5e5c2082526690d05f962c3ffbd7e080c681bfa4", "Secret of Evermore (Germany)", false},
         {"8a430c9d6a3dcef974252fe8d946a0d619bb1a61", "Secret of Evermore (France)", false},
