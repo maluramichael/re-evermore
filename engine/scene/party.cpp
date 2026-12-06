@@ -174,6 +174,12 @@ void equip_party(Vm& vm, ActorEngine& engine) {
     equip_dog(vm, engine);
 }
 
+void request_gear_again(Vm& vm) {
+    vm.w16(kWeaponShown, 0xFFFF);
+    if (vm.r16(kWeaponNew) == 0) vm.w16(kWeaponNew, vm.mem[0x235F]);
+    if (vm.r16(kDogGearNew) == 0) vm.w16(kDogGearNew, vm.r16(kDogGear));
+}
+
 void load_party_palettes(Vm& vm, ActorEngine& engine) {
     constexpr std::uint16_t kRowLast = 0x62A5, kRowStep = 0x20, kPalKeep = 0x1434;  // Farbe 15 der OBJ-Zeile 0
     constexpr std::uint16_t kGlowColor = 0x6303, kGlowSource = 0x0F52;              // Farbe 190

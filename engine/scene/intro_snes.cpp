@@ -15,8 +15,6 @@ constexpr std::size_t kBg3MirrorBytes = 0x700;  // $8CB397 lädt die Zeilen 0-27
 constexpr std::size_t kHudCharsByte = 0x3E90;
 constexpr std::size_t kHudColor = 8;
 constexpr std::uint16_t kBlankEntry = 0x0FFF;  // Leerkachel $3FF der Fenster
-constexpr std::size_t kOamSprites = 128;
-constexpr std::uint8_t kSpriteOffscreenY = 0xF0;  // Figuren fehlen noch: alle Sprites unter dem Bild
 }  // namespace
 
 void IntroScene::init_bg3(const PpuState& before) {
@@ -60,8 +58,9 @@ void IntroScene::compose(PpuState& s) {
     // Was die Szene nicht schreibt, bleibt wie nach der vorigen Szene (VRAM-Reste, CGRAM 0-15 außer den
     // Textfarben, Register ohne Bedeutung im Feld).
     s = before_;
-    for (std::size_t i = 0; i < kOamSprites; ++i) s.oam[4 * i + 1] = kSpriteOffscreenY;
     snes_->write(*field_, s);
+    sprites_.write(s);
+    obj_pal_.write(s);
     PpuRegs& r = s.regs;
     // Lader, $82 und $83 schreiben die Schirme direkt in die Register.
     r.tm = layers_[0];

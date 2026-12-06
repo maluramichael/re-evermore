@@ -4,7 +4,7 @@
 //
 // Zustand mit Bedeutung: Speicher der VM (Variablen, Slots, Kamera, Helligkeit, Textfensterstruktur, Figurenblöcke),
 // Karte (Field), Textfenster (TextWindow), Figuren (ActorEngine, scene/actors.h), Ton als Befehle mit Bildnummer. Die
-// SNES-Ausgabe der Karte macht FieldSnes; Textfenster auf BG3 und Figuren (engine/sprite) fehlen dort noch.
+// SNES-Ausgabe: Karte FieldSnes, Textfenster auf BG3 (text/window_snes), Figuren PlayerSnes und ObjPaletteSnes.
 //
 // Takt wie im Original: ein Bild ist ein Durchlauf der Hauptschleife ($8EE3EF). Befehle, die im Original selbst auf
 // Bilder warten, unterbrechen den Läufer (script::ScriptHost): Bildwarten ($80858C, $8085D8), Texte (je Pause und
@@ -26,9 +26,11 @@
 #include "scene/actors.h"
 #include "scene/field.h"
 #include "scene/field_snes.h"
+#include "scene/player_snes.h"
 #include "scene/sound_command.h"
 #include "script/host.h"
 #include "script/vm.h"
+#include "sprite/obj_palette_snes.h"
 #include "text/font.h"
 #include "text/window.h"
 #include "text/window_snes.h"
@@ -86,7 +88,7 @@ public:
 
     // Bild F im SNES-Format (am NMI gebaut): Karte (FieldSnes), Textfenster auf BG3 (text/window_snes), Ebenen und
     // Helligkeit aus
-    // dem Zustand. Figuren fehlen noch (engine/sprite).
+    // dem Zustand, Figuren (PlayerSnes) und OBJ-Farben (ObjPaletteSnes).
     const PpuState& ppu() const { return shown_; }
 
     // Wird zu Beginn jedes Durchlaufs gerufen (nach $0B19++, vor dem Läufer), wie der Mitschnitt ihn aufnimmt.
@@ -127,6 +129,7 @@ private:
     void keep_previous_grid(std::span<const std::uint8_t> bank7f);
     void load_map(int map, FieldCarry carry, std::span<const std::uint8_t> vram_before);
     void sync_field_camera();
+    void send_obj_colors();
     void begin_pass();
     void end_pass();
     void inner_pass();
@@ -143,6 +146,8 @@ private:
     Bytes rom_;
     script::Vm vm_;
     ActorEngine actors_;
+    PlayerSnes sprites_;      // OAM und Sprite-Zeichen aus den Figuren (SNES-Ausgabe)
+    ObjPaletteSnes obj_pal_;  // CGRAM 128-255
     Font font_;
     WindowPattern pattern_;                       // Hintergrundkachel der Fenster ($C4:1F64)
     std::array<std::uint16_t, 4> text_colors_{};  // CGRAM 0-3 der Fenster ($C4:24E4)

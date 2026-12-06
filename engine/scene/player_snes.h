@@ -19,6 +19,8 @@ public:
     // Einstieg aus einem Abzug: Tabellen aus dem WRAM, PPU-Seite (OAM, Sprite-VRAM) aus OAM- und VRAM-Abzug.
     void restore(std::span<const std::uint8_t> wram, std::span<const std::uint8_t> vram,
                  std::span<const std::uint8_t> oam);
+    // Kartenlader ($808E99 aus $9092A5): Platztabellen, Schatten und OAM neu.
+    void full_init() { sprites_.full_init(); }
     // Bildanfang: was das vorige Bild bestellt hat, geht an die PPU; dann die Plätze altern.
     void begin_frame();
     // Nach Figurenlogik (FieldActors::tick auf wram) und Kachelanimation (tiles_left: Restzähler $90A1B9,

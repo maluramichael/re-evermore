@@ -59,12 +59,7 @@ struct OpenCheckpoint {
     std::string_view name;  // ohne Nummer
     std::string_view why;
 };
-constexpr std::array<OpenCheckpoint, 4> kE2eOpen = {{
-    {"vorspann-podunk-einblenden", "Junge und Hund vor dem Kino fehlen (Figuren des Vorspanns, scene/intro)"},
-    {"vorspann-podunk-totale", "Junge und Hund vor dem Kino fehlen (Figuren des Vorspanns, scene/intro)"},
-    {"vorspann-podunk-schwenk", "Junge und Hund fehlen (Figuren des Vorspanns, scene/intro)"},
-    {"vorspann-villa-schwenk", "zwei Vögel vor dem Tor fehlen (Figuren des Vorspanns, scene/intro)"},
-}};
+constexpr std::array<OpenCheckpoint, 0> kE2eOpen = {};  // zuletzt leer geworden: Figuren des Vorspanns (scene/intro)
 
 // Erste spielbare Karte: Pflicht, sobald der Vorspann regulär endet und Karte 70 seine Übergabe bekommt; bis dahin
 // steht dort der Rückfall des Ablaufs (Flow::after_intro), und die Prüfpunkte werden nur berichtet.

@@ -18,6 +18,10 @@ void new_party(script::Vm& vm, ActorEngine& engine);
 // wechseln so etwa den Hund ($2443). Ohne neue Werte ($2441/$2443 = 0, $243D/$243F negativ) ohne Wirkung.
 void equip_party(script::Vm& vm, ActorEngine& engine);
 
+// Kartenlader $908F3E: gezeigte Waffe vergessen ($1436 = $FFFF), Waffe ($235F) und Hund ($2363) neu anfordern, wenn
+// keine Anforderung offen ist; der nächste Figurendurchlauf übernimmt sie (equip_party).
+void request_gear_again(script::Vm& vm);
+
 // $90CC1F (Ende jedes Kartenladers): Farbe 15 der OBJ-Zeilen im Palettenpuffer 0, Merker der Zeilen 0-5 leer, Zeile 6
 // und 7 neu aus den Paletten von Junge ($0A2F) und Hund ($0A79), Farbe 190 aus $0F52.
 void load_party_palettes(script::Vm& vm, ActorEngine& engine);

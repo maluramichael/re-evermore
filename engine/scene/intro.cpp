@@ -30,8 +30,10 @@ constexpr std::uint16_t kParallaxX = 0x22FA, kParallaxY = 0x22FB, kParallaxSubX 
 constexpr std::uint16_t kHudFlags = 0x0B29;  // Bit 0: HUD an ($8F8979 zeichnet es beim Laden)
 constexpr int kLoaderHudWaits = 2;
 constexpr std::uint16_t kActiveLimit = 0x1078;  // Grenze aktiver Figuren (ActorEngine::tick_standing)
-constexpr std::uint16_t kSkipFigures = 0x143E;  // $FFFF: Durchlauf ohne Läufer und Figuren ($8EE41F)
-constexpr std::size_t kTextColors = 0x0424E4;   // $C4:24E4: CGRAM 0-3 der Textfenster (docs/text.md)
+constexpr std::uint16_t kSkipFigures = 0x143E;
+constexpr std::size_t kObjColors =
+    128;  // erste OBJ-Farbe im CGRAM  // $FFFF: Durchlauf ohne Läufer und Figuren ($8EE41F)
+constexpr std::size_t kTextColors = 0x0424E4;  // $C4:24E4: CGRAM 0-3 der Textfenster (docs/text.md)
 
 // $8CB2F2: Breite * Höhe * 16 Byte Kacheln, je voller Block von $800 Byte ein Bild.
 int window_clear_frames(int width, int height) {
@@ -58,6 +60,8 @@ IntroScene::IntroScene(Bytes rom, RoomLookup rooms, std::span<const std::uint8_t
     : rom_(rom),
       vm_(rom),
       actors_(rom),
+      sprites_(rom),
+      obj_pal_(rom),
       font_(read_font(rom, 0)),
       pattern_(window_pattern(rom)),
       rooms_(std::move(rooms)),
@@ -84,7 +88,8 @@ IntroScene::IntroScene(Bytes rom, RoomLookup rooms, std::span<const std::uint8_t
     script::new_game(vm_);
     actors_.reset_new(vm_);
     new_party(vm_, actors_);
-    // VRAM wie die Namenseingabe es hinterlässt.
+    // VRAM und OBJ-Farben wie die Namenseingabe sie hinterlässt.
+    std::copy(before.cgram.begin() + kObjColors, before.cgram.end(), obj_pal_.cgram.begin());
     init_bg3(before);
     load_map(kFirstMap, std::move(first), before.vram);
     // Das Skript des neuen Spiels kommt in den ersten freien Slot ($28FC), das Kartenskript dahinter. Der Slot des
@@ -154,9 +159,14 @@ void IntroScene::load_map(int map, FieldCarry carry, std::span<const std::uint8_
     script::reset_text_windows(vm_);
     actors_.reset_map(vm_);
     vm_.w16(kActiveLimit, 6);  // $908EB8
+    request_gear_again(vm_);   // $908F3E
+    // $90CBCD (aus $908F64): CGRAM 16-255 mit dem Byte an $80:8000 (0) gefüllt; die BG-Seite führt FieldSnes.
+    obj_pal_.cgram.fill(0);
     // $90CBCD (aus $908F64): Merker der OBJ-Paletten leer; die Farben im CGRAM bleiben.
     actors_.reset_palettes(vm_);
+    sprites_.full_init();               // $808E99 aus $9092A5
     load_party_palettes(vm_, actors_);  // $90CC1F aus $9092A9 am Ende des Laders
+    send_obj_colors();                  // in der Zwangsaustastung direkt ins CGRAM
 }
 
 std::vector<std::uint16_t> IntroScene::figures() const {
@@ -180,6 +190,8 @@ void IntroScene::step() {
     // die Register; das ist das Bild F. Beim Lied laden ist der NMI aus, die PPU behält das alte Bild.
     if (nmi_) {
         snes_->nmi();
+        sprites_.begin_frame();
+        send_obj_colors();
         compose(shown_);
     }
     if (frame_ < first_pass_frame_) return;  // Lader von Karte 49, Bild abgeschaltet
@@ -248,12 +260,23 @@ void IntroScene::end_pass() {
     field_->tick_objects();
     script::move_camera(vm_);
     sync_field_camera();
-    field_->tick_animation();
+    const int tile_changes = field_->tick_animation();
     // Farbzyklen $90D582, ausgesetzt, solange Bit 0 von $22EB steht ($90D58C).
     if (!(vm_.mem[kPaletteHold] & 1)) field_->tick_palettes();
     snes_->stream(*field_);
     snes_->stamp(*field_);
     snes_->sync(*field_);
+    // Anzeigeliste ($8FC5B3, $8096BA, $808FED) nach Figuren und Kachelanimation.
+    ActorView view = FieldActors::view(vm_.mem);
+    view.bg1_x = field_->layer_x[0];
+    view.bg1_y = field_->layer_y[0];
+    sprites_.compose(vm_.mem, view, Field::kAnimChangesPerTick - tile_changes);
+}
+
+void IntroScene::send_obj_colors() {
+    // CGRAM-Warteschlange der OBJ-Farben ($8085FA): Paletten und Blenden des vorigen Durchlaufs, im NMI.
+    for (const ObjColorUpload& u : actors_.take_uploads()) obj_pal_.queue(u.first, u.colors);
+    obj_pal_.nmi();
 }
 
 void IntroScene::sync_field_camera() {
@@ -378,6 +401,13 @@ void IntroScene::color_fade(const ColorFade& f) {
     for (int i = 0; i < f.count; ++i) {
         const auto n = static_cast<std::size_t>((f.first + i) & 0xFF);
         field_->colors[n] = script::fade_color(field_->palette[n], f);
+    }
+    // Die OBJ-Farben rechnet die Figuren-Engine aus ihrem Teil des Palettenpuffers.
+    if (f.first + f.count > static_cast<int>(kObjColors)) {
+        ColorFade obj = f;
+        obj.first = std::max(f.first, static_cast<int>(kObjColors));
+        obj.count = f.first + f.count - obj.first;
+        actors_.color_fade(vm_, obj);
     }
 }
 
