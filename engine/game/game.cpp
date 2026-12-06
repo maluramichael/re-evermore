@@ -18,6 +18,7 @@ constexpr std::size_t kMaxReplaySteps = 30000;
 Game::Game(const GameData& data, std::unique_ptr<Scene> first, GameSetup setup)
     : flow_(data, std::move(first)), setup_(std::move(setup)) {
     sync_song();
+    sync_sounds(true);
 }
 
 void Game::update(const debug::KeyDown& keys, int due) {
@@ -35,10 +36,12 @@ void Game::update(const debug::KeyDown& keys, int due) {
         message_ = std::string("RESTART ") + flow_.scene().name();
         jumped = true;
     }
+    if (jumped) sync_sounds(true);
     const int steps = jumped ? 0 : logic_steps(debug_.paused, a.step, a.fast, due);
     for (int i = 0; i < steps; ++i) {
         if (before_step_) before_step_(flow_.scene().frame());
         flow_.step(setup_.keys.buttons(keys));
+        sync_sounds(false);
     }
     sync_song();
 }
@@ -91,6 +94,17 @@ void Game::sync_song() {
         if (setup_.play_song) setup_.play_song(want);
     }
     if (setup_.on_frame) setup_.on_frame(flow_.scene().frame());
+}
+
+void Game::sync_sounds(bool jumped) {
+    const Scene& s = flow_.scene();
+    const auto sounds = s.sounds();
+    if (&s != sound_scene_) {
+        sound_scene_ = &s;
+        sounds_sent_ = jumped ? sounds.size() : 0;
+    }
+    for (; sounds_sent_ < sounds.size(); ++sounds_sent_)
+        if (setup_.send_sound) setup_.send_sound(sounds[sounds_sent_]);
 }
 
 debug::OverlayInfo Game::overlay_info() const {

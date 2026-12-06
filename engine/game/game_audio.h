@@ -36,6 +36,8 @@ public:
     void play(int song) { pending_ = song; }
     // Die Szene steht in Bild frame (Bildnummer wie im Orakel).
     void frame(int frame);
+    // Kommando einer Szene an den Treiber zum Bild frame (Klänge, Lautstärke); stumm: nichts.
+    void send(int frame, std::uint8_t cmd, std::uint8_t p0, std::uint8_t p1);
     bool audible() const { return audible_; }
     audio::Sound* sound() { return sound_.get(); }
 

@@ -19,6 +19,9 @@ void IntroStage::step(std::uint16_t /*buttons*/) {
     // Der Vorspann wertet keine Tasten aus; Ton geht über song() an den Ablauf.
     scene_->step();
     ++steps_;
+    const auto& apu = scene_->apu_commands();
+    for (std::size_t i = sounds_.size(); i < apu.size(); ++i)
+        sounds_.push_back({apu[i].frame, apu[i].cmd, apu[i].p0, apu[i].p1});
     if (const std::string& e = scene_->script().error; !e.empty() && !logged_)
         log_line("Vorspann: Nachbau endet in Bild " + std::to_string(scene_->frame()) + ": " + e);
     logged_ = !scene_->script().error.empty();
@@ -46,6 +49,7 @@ std::unique_ptr<Scene> IntroStage::clone() const {
     auto copy = std::make_unique<IntroStage>(data_, first_frame_, inherited_song_, before_);
     for (int i = 0; i < steps_; ++i) copy->scene_->step();
     copy->steps_ = steps_;
+    copy->sounds_ = sounds_;
     return copy;
 }
 

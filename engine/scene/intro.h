@@ -35,11 +35,12 @@
 
 namespace evermore {
 
-// Ton, wie ihn die Skripte verlangen; engine/audio spielt ihn ab (Anbindung über den Szenenablauf).
-struct IntroSound {
-    enum class Kind : std::uint8_t { Music, Sound, VolumeIn, VolumeOut } kind = Kind::Music;
+// Kommando an den Soundtreiber, wie das Spiel es über $8C84F1 schickt: Bild, Kommando (Port 3), Parameter (Port 0 und
+// 1). Lieder laufen über song() ($0E4D, der Ablauf startet sie); hier stehen Klänge ($30, $04) und die Lautstärke
+// ($28, beim Ausblenden am Ende $1A und $1C).
+struct ApuCommand {
     int frame = 0;
-    int id = 0;  // Skriptwert (Lied vor der Tabelle $8C87E0, Klangnummer)
+    std::uint8_t cmd = 0, p0 = 0, p1 = 0;
 };
 
 class IntroScene final : public script::ScriptHost {
@@ -75,7 +76,7 @@ public:
     const TextWindow& text() const { return text_; }
     bool text_shown() const { return text_open_; }
     std::vector<script::FigureView> figures() const { return figures_.chain(vm_); }
-    const std::vector<IntroSound>& sounds() const { return sounds_; }
+    const std::vector<ApuCommand>& apu_commands() const { return apu_; }
     std::array<std::uint8_t, 4> layers() const { return layers_; }
     // Lied, das gerade läuft (Nummer der .spc wie $0E4D), 0 = keins.
     int song() const { return vm_.r16(kSong); }
@@ -135,6 +136,8 @@ private:
     void sync_text_from_vm();
     void sync_text_to_vm();
     std::uint32_t op_address() const;
+    void send_apu(std::uint8_t cmd, std::uint16_t param);
+    void volume_step();
 
     Bytes rom_;
     script::Vm vm_;
@@ -153,13 +156,15 @@ private:
     int lag_frames_ = 0;         // Bilder ohne Durchlauf, weil der vorige noch rechnet
     std::uint32_t fade_at_ = 0;  // letzte Farbblende $97 im laufenden Durchlauf (Adresse), 0 = keine
     bool fade_mixed_ = false;    // ... und ob eine davon gemischt hat
+    int tail_frame_ = 0;         // Kommandos des Durchlaufrests: Bild frame_ + tail_frame_
+    bool resume_lag_ = false;    // der Durchlauf setzt nach dem Hochladen eines Lieds fort (kMusicFrames)
     int clear_waits_ = 0;
     TextStep text_step_ = TextStep::Done;
     bool text_open_ = false;
     std::vector<Wait> waits_;  // ausstehende Bildwarten, vorn das nächste
     bool nmi_ = true;
     std::array<std::uint8_t, 4> layers_{};
-    std::vector<IntroSound> sounds_;
+    std::vector<ApuCommand> apu_;
     int frame_ = 0;
     int first_pass_frame_ = 0;
     PpuState shown_;

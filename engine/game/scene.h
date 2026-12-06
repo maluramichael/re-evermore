@@ -7,6 +7,7 @@
 // ihrer Eingaben), ein Laden ersetzt den Zeiger, nie eine Zuweisung.
 #include <cstdint>
 #include <memory>
+#include <span>
 
 #include "gfx/ppu.h"
 
@@ -21,6 +22,12 @@ struct SceneInfo {
     int map = -1;  // Karte ($0ADB), -1 ohne Karte
     bool has_camera = false;
     int camera_x = 0, camera_y = 0;
+};
+
+// Kommando an den Soundtreiber, das eine Szene in Bild frame schickt (Klänge, Lautstärke); Lieder laufen über song().
+struct SoundCommand {
+    int frame = 0;
+    std::uint8_t cmd = 0, p0 = 0, p1 = 0;
 };
 
 class Scene {
@@ -41,6 +48,8 @@ public:
     // Lied, das in diesem Bild läuft (0 = still). Aus dem Szenenzustand berechnet, damit ein geladener
     // Schnappschuss das passende Lied hat.
     virtual int song() const = 0;
+    // Alle Kommandos an den Soundtreiber seit Beginn der Szene, in Reihenfolge (der Ablauf schickt die neuen weiter).
+    virtual std::span<const SoundCommand> sounds() const { return {}; }
     virtual SceneExit exit() const = 0;
     virtual std::unique_ptr<Scene> clone() const = 0;
 

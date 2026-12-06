@@ -25,8 +25,9 @@ struct GameSetup {
     KeyMap keys = KeyMap::defaults();
     std::function<void(int song)> play_song;  // leer: stumm
     std::function<void(int frame)> on_frame;  // nach jedem Durchlauf mit dem Bild der Szene (Ton), leer: nichts
-    std::filesystem::path devstate_dir;       // leer: Plätze nur im Speicher
-    std::string start;                        // womit der Ablauf beginnt, für die Platz-Dateien
+    std::function<void(const SoundCommand&)> send_sound;  // Kommando der Szene an den Ton, leer: keins
+    std::filesystem::path devstate_dir;                   // leer: Plätze nur im Speicher
+    std::string start;                                    // womit der Ablauf beginnt, für die Platz-Dateien
 };
 
 class Game {
@@ -53,6 +54,8 @@ private:
     void save_slot();
     void load_slot();
     void sync_song();
+    // Neue Kommandos der Szene an den Ton; nach Laden und Neustart gelten die schon vorhandenen als geschickt.
+    void sync_sounds(bool jumped);
     debug::OverlayInfo overlay_info() const;
 
     Flow flow_;
@@ -61,7 +64,9 @@ private:
     debug::DebugState debug_;
     std::array<std::optional<Snapshot>, debug::kDevSlots> slots_;
     std::string message_;
-    int song_ = -1;  // läuft gerade (-1: noch keins gestartet)
+    int song_ = -1;                       // läuft gerade (-1: noch keins gestartet)
+    const Scene* sound_scene_ = nullptr;  // Szene, deren Kommandos bis sounds_sent_ geschickt sind
+    std::size_t sounds_sent_ = 0;
     bool fast_ = false;
     double fps_ = 0, logic_rate_ = 0;
     std::function<void(int frame)> before_step_;

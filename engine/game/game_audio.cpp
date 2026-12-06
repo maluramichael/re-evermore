@@ -42,6 +42,12 @@ void GameAudio::start(int frame) {
     }
 }
 
+void GameAudio::send(int frame, std::uint8_t cmd, std::uint8_t p0, std::uint8_t p1) {
+    if (!sound_) return;
+    if (base_ < 0) start(frame);
+    sound_->send(frame - base_, cmd, p0, p1);
+}
+
 void GameAudio::frame(int frame) {
     if (!sound_) return;
     if (base_ < 0) start(frame);

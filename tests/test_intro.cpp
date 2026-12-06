@@ -203,6 +203,53 @@ bool read_start(const std::filesystem::path& oracle, std::vector<std::uint8_t>& 
            load_oracle_checkpoint(dir.wstring(), before, still, err);
 }
 
+// Kommandos an den Soundtreiber gegen das Port-Protokoll des Slice-Laufs (tools/mesen/apu_slice.lua, ports.txt:
+// Port 0-3 je Kommando, Port 3 zuletzt), ab dem ersten Durchlauf bis zum letzten Bild der Szene. Lieder startet der
+// Ablauf (song()): $0E und die zwei Kommandos des Laders davor ($8C85E7: $1C, $1A) sowie $02 und $06 nach dem
+// Hochladen zählen nicht.
+void compare_sounds(const std::string& rom_dir, const IntroScene& scene) {
+    const auto file =
+        evermore::test::dump_dir(rom_dir, "EVERMORE_APU_SLICE", std::filesystem::path("apu") / "slice") / "ports.txt";
+    std::ifstream in(file);
+    if (!in) return skip("kein Port-Protokoll unter " + file.string());
+    struct Cmd {
+        int frame;
+        int cmd, p0, p1;
+    };
+    const int first = IntroScene::kOracleLoadFrame + IntroScene::kLoadFrames, last = scene.frame();
+    std::vector<Cmd> want;
+    int port[4] = {};
+    for (std::string line; std::getline(in, line);) {
+        int frame = 0, p = 0, value = 0;
+        if (std::sscanf(line.c_str(), "frame=%d port=%d value=%d", &frame, &p, &value) != 3 || p < 0 || p > 3) continue;
+        port[p] = value;
+        if (p != 3 || frame < first || frame > last) continue;
+        if (value == 0x0E) {
+            for (int k = 0; k < 2 && !want.empty() && want.back().frame == frame; ++k) want.pop_back();
+            continue;
+        }
+        if (value == 0x02 || value == 0x06) continue;
+        want.push_back({frame, value, port[0], port[1]});
+    }
+    std::vector<Cmd> got;
+    for (const ApuCommand& c : scene.apu_commands())
+        if (c.frame >= first && c.frame <= last) got.push_back({c.frame, c.cmd, c.p0, c.p1});
+    std::size_t same = 0;
+    while (same < want.size() && same < got.size() && want[same].frame == got[same].frame &&
+           want[same].cmd == got[same].cmd && want[same].p0 == got[same].p0 && want[same].p1 == got[same].p1)
+        ++same;
+    std::string diff;
+    if (same < std::max(want.size(), got.size())) {
+        const auto show = [](const std::vector<Cmd>& v, std::size_t i) {
+            return i < v.size() ? std::format("Bild {} ${:02X} {:02X} {:02X}", v[i].frame, v[i].cmd, v[i].p0, v[i].p1)
+                                : std::string("keins");
+        };
+        diff = ", erstes anderes: " + show(got, same) + " statt " + show(want, same);
+    }
+    check(same == want.size() && same == got.size(),
+          std::format("Ton-Kommandos bis Bild {}: {} von {} gleich{}", last, same, want.size(), diff));
+}
+
 // Karten des Vorspanns vor dem Spieltakt lesen, wie GameData es tut.
 std::map<int, Room> read_intro_rooms(const std::vector<std::uint8_t>& rom) {
     std::map<int, Room> rooms;
@@ -284,4 +331,5 @@ EVERMORE_TEST_DATA(intro_matches_mesen_trace) {
                       tally.frames_equal, scene.frame(),
                       tally.first_frame + (tally.first.empty() ? "" : ": " + tally.first), bad));
     evermore::test::progress("intro_passes", tally.equal, static_cast<long long>(trace.size()));
+    compare_sounds(rom_dir, scene);
 }

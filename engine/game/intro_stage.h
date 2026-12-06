@@ -27,6 +27,7 @@ public:
     const PpuState& ppu() const override { return scene_->ppu(); }
     SceneInfo info() const override;
     int song() const override;
+    std::span<const SoundCommand> sounds() const override { return sounds_; }
     // Nach dem Vorspann (IntroScene::done) oder wo der Nachbau endet (Befehl ohne Nachbau, Vm::error) geht es auf
     // Karte 70 weiter (kIntroEndMap), statt dass das Bild still stehen bleibt.
     SceneExit exit() const override;
@@ -37,7 +38,8 @@ public:
 private:
     const GameData& data_;
     int first_frame_ = 0, inherited_song_ = 0, steps_ = 0;
-    bool logged_ = false;  // Ende des Nachbaus schon im Protokoll
+    std::vector<SoundCommand> sounds_;  // Kommandos der Szene (IntroScene::apu_commands), gespiegelt
+    bool logged_ = false;               // Ende des Nachbaus schon im Protokoll
     PpuState before_;
     std::unique_ptr<IntroScene> scene_;
 };

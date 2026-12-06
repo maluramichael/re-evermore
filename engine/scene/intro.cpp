@@ -19,20 +19,28 @@ constexpr std::uint32_t kStartScriptPacked = 0x0061D4;  // $93:E1D4: Skript des 
 constexpr std::uint32_t kSongTable = 0x8C87E0;          // $8C:87E0: Lied je Skriptwert ($8CDABF), negativ = keins
 constexpr std::uint16_t kRunnerGuard = 0x1438;
 constexpr std::uint16_t kPaletteHold = 0x22EB;
+constexpr std::uint16_t kApuCounter = 0x009F;                    // Zähler der Kommandos an den Soundtreiber ($8C84F1)
+constexpr std::uint16_t kVolume = 0x009A, kVolumeStep = 0x009B;  // Musiklautstärke und Schritt je Durchlauf
+constexpr std::uint16_t kSoundHandle = 0x243B;  // Parameter des Kommandos $30 vor jedem Klang ($8CDA90)
+constexpr std::uint16_t kLastSound = 0x0E51;
+constexpr std::uint32_t kSoundTable = 0x8C8700;   // Wort je Klangnummer (Byte-Abstand), negativ = keins
 constexpr std::uint16_t kPaletteBuffer = 0x6187;  // $7E:6187: Palettenpuffer, Quelle der Farbblende (Field::palette)
 constexpr std::uint16_t kParallaxX = 0x22FA, kParallaxY = 0x22FB, kParallaxSubX = 0x2417, kParallaxAddX = 0x241B;
 constexpr std::size_t kTextColors = 0x0424E4;  // $C4:24E4: CGRAM 0-3 der Textfenster (docs/text.md)
 
 // Bilder vom MUSIC-Befehl bis zum nächsten Befehl (Lied hochladen mit abgeschaltetem NMI, $8CDABF), gemessen je
-// Befehl im Mitschnitt intro_trace.lua. Die Dauer hängt an der CPU-Zeit des Hochladens und der Lage im Bild.
+// Befehl im Mitschnitt intro_trace.lua. Die Dauer hängt an der CPU-Zeit des Hochladens (Liedgröße) und der Lage im
+// Bild. Das Hochladen endet mitten im Bild; der Rest des Durchlaufs reicht dann bei allen Messpunkten über den
+// nächsten NMI, der nächste Durchlauf kommt ein Bild später (resume_lag_).
 struct Measured {
     std::uint32_t at;  // Adresse des Befehls bzw. Karte
     int frames;
 };
 constexpr std::array<Measured, 7> kMusicFrames = {
-    {{0x93E8B8, 86}, {0x93E9D9, 63}, {0x93EBE4, 85}, {0x9CE145, 77}, {0x9CC56D, 64}, {0x9CC5C2, 85}, {0x9CC8F8, 76}}};
-// Bilder des Kartenladers $908E95 nach screen_off bis zum ersten Befehl des Kartenskripts, gemessen je Zielkarte.
-constexpr std::array<Measured, 4> kMapLoadFrames = {{{2, 22}, {50, 21}, {3, 26}, {70, 30}}};
+    {{0x93E8B8, 85}, {0x93E9D9, 63}, {0x93EBE4, 84}, {0x9CE145, 76}, {0x9CC56D, 63}, {0x9CC5C2, 84}, {0x9CC8F8, 75}}};
+// Bilder des Kartenladers $908E95 nach screen_off bis zum ersten Befehl des Kartenskripts, gemessen je Zielkarte. Wie
+// beim Lied endet der Lader mitten im Bild und der Durchlauf danach reicht über den nächsten NMI (resume_lag_).
+constexpr std::array<Measured, 4> kMapLoadFrames = {{{2, 21}, {50, 20}, {3, 25}, {70, 29}}};
 
 // Bilder, die das Original beim Setzen eines Texts ohne Wartestelle verliert (CPU-Zeit des Setzers, keine
 // Wartestelle im Code; Mitschnitt intro_wait_watch.lua: zwischen SHOW_TEXT und dem nächsten Befehl kein $80858C),
@@ -214,6 +222,11 @@ void IntroScene::inner_pass() {
 void IntroScene::end_pass() {
     // Rest eines Durchlaufs nach dem Läufer: Figuren (fehlen noch), Blende $8EE5AE, Karte $90983E mit Kamera.
     script::step_fade(vm_);
+    // Nach dem Hochladen eines Lieds oder dem Kartenlader läuft dieser Teil schon im nächsten Bild (Port-Protokoll:
+    // das Kommando $28 aus $8C89B7 kommt ein Bild nach dem des Befehls).
+    tail_frame_ = resume_lag_ ? 1 : 0;
+    volume_step();
+    tail_frame_ = 0;
     field_->tick_objects();
     script::move_camera(vm_);
     sync_field_camera();
@@ -233,6 +246,8 @@ void IntroScene::end_pass() {
     }
     fade_at_ = 0;
     fade_mixed_ = false;
+    if (resume_lag_) lag_frames_ = std::max(lag_frames_, 1);
+    resume_lag_ = false;
 }
 
 void IntroScene::sync_field_camera() {
@@ -263,21 +278,69 @@ std::uint32_t IntroScene::op_address() const {
 // ScriptHost
 // ---------------------------------------------------------------------------------------------------------------
 void IntroScene::music(std::uint8_t id) {
-    sounds_.push_back({IntroSound::Kind::Music, frame_, id});
+    // $8CDABF: Kommandos $1A, $2A ($A0), $2C, dann lädt $8C85E7 das Lied (song(): der Ablauf startet es); nach dem
+    // Hochladen zählt der Treiber von vorn, mit $02 und $06 steht der Zähler auf 3.
+    send_apu(0x1A, 0x0000);
+    send_apu(0x2A, 0x00A0);
+    send_apu(0x2C, 0x0000);
     const std::uint32_t t = kSongTable + id;
     const int song = vm_.rom8(t) | vm_.rom8(t + 1) << 8;
     if (!(song & 0x8000)) vm_.w16(kSong, u16(song + 1));
+    vm_.mem[kApuCounter] = 3;  // ponytail: Lied 0 (ohne $06) kommt im Vorspann nicht vor
     const int frames = measured(kMusicFrames, op_address());
     if (frames < 0) return vm_.fail("MUSIC ohne gemessene Ladezeit");
-    wait_frames(frames, false, {});
+    wait_frames(frames, false, [this] { resume_lag_ = true; });
+}
+
+void IntroScene::send_apu(std::uint8_t cmd, std::uint16_t param) {
+    // $8C84F1: der Zähler $9F läuft je Kommando eins weiter und überspringt 0 (Port 2; das Original wartet vorher, bis
+    // der Treiber das vorige Kommando bestätigt hat).
+    std::uint8_t& counter = vm_.mem[kApuCounter];
+    counter = static_cast<std::uint8_t>(counter + 1);
+    if (counter == 0) counter = 1;
+    apu_.push_back(
+        {frame_ + tail_frame_, cmd, static_cast<std::uint8_t>(param), static_cast<std::uint8_t>(param >> 8)});
 }
 
 void IntroScene::sound(std::uint8_t id) {
-    sounds_.push_back({IntroSound::Kind::Sound, frame_, id});
+    // $8CDA90: erst Kommando $30 mit $243B (danach 0), dann Kommando $04 mit dem Wort ab $8C:8700 + Nummer, wenn es
+    // nicht negativ ist ($8C8662, das untere Byte auch nach $0E51).
+    send_apu(0x30, vm_.r16(kSoundHandle));
+    vm_.w16(kSoundHandle, 0);
+    const std::uint32_t t = kSoundTable + id;
+    const std::uint16_t v = u16(vm_.rom8(t) | vm_.rom8(t + 1) << 8);
+    if (v & 0x8000) return;
+    vm_.mem[kLastSound] = static_cast<std::uint8_t>(v);
+    send_apu(0x04, v);
 }
 
 void IntroScene::volume_fade(bool in) {
-    sounds_.push_back({in ? IntroSound::Kind::VolumeIn : IntroSound::Kind::VolumeOut, frame_, 0});
+    // $8CE088 / $8CE075: Schritt $9B = +16 oder -16, dann gleich ein Schritt ($8C89B7, sonst einmal je Durchlauf).
+    vm_.mem[kVolumeStep] = in ? 0x10 : 0xF0;
+    volume_step();
+}
+
+void IntroScene::volume_step() {
+    // $8C89B7: Musiklautstärke $9A um $9B weiter, als Kommando $28. Am oberen Ende $FF und Schluss; am unteren Ende
+    // Kommandos $1A und $1C, dann landet der Zähler aus $8C84F1 in $9A und geht mit $1C im oberen Byte hinaus.
+    std::uint8_t& step = vm_.mem[kVolumeStep];
+    std::uint8_t& volume = vm_.mem[kVolume];
+    if (step == 0) return;
+    const int sum = volume + step;
+    if (!(step & 0x80)) {
+        volume = static_cast<std::uint8_t>(sum > 0xFF ? 0xFF : sum);
+        if (sum > 0xFF) step = 0;
+        return send_apu(0x28, volume);
+    }
+    if (sum > 0xFF) {
+        volume = static_cast<std::uint8_t>(sum);
+        return send_apu(0x28, volume);
+    }
+    step = 0;
+    send_apu(0x1A, 0x0000);
+    send_apu(0x1C, 0x8000);
+    volume = vm_.mem[kApuCounter];
+    send_apu(0x28, u16(0x1C00 | volume));
 }
 
 void IntroScene::set_object(int index, std::uint16_t target, bool immediate) {
@@ -338,7 +401,10 @@ void IntroScene::change_map(int map, std::uint16_t x, std::uint16_t y, std::func
     reset_bg3_map();
     for (const std::uint16_t p : {script::kBoy, script::kDog})
         if (const std::uint16_t f = vm_.r16(p)) script::Figures::place(vm_, f, x, y);
-    wait_frames(frames, true, std::move(then));
+    wait_frames(frames, true, [this, then] {
+        resume_lag_ = true;
+        then();
+    });
 }
 
 // ---------------------------------------------------------------------------------------------------------------

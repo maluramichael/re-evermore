@@ -9,6 +9,8 @@ namespace {
 constexpr std::uint32_t kFigureTypes = 0x8EB55A;  // $8E:B55A: Typzeiger je Typnummer (LOAD_NPC_B)
 constexpr std::uint16_t kPlaceLevel = 0x23DB;     // nicht negativ: Ebene für das nächste Versetzen ($8CE428)
 constexpr std::uint16_t kFlagNoScriptMove = 0x0008;
+constexpr std::uint16_t kNpcScriptEntity = 0x2000;  // $3F: Werte ab hier sind Figurenblöcke, darunter NPC-Nummern
+constexpr std::uint16_t kNpcScriptA = 0x0EA4, kNpcScriptB = 0x0EAE;
 
 // ?OP_2SUB $A9 ($8CEAEB, Tabelle $8CEAF9): Wert 0-$0E ist die Blickrichtung, die übrigen setzen oder löschen Bits in
 // +$10, +$12 oder +$14. $12 und $14 setzen außerdem +$76 = 0 und löschen Bits in +$12 ($8CEB3B, $8CEB53).
@@ -137,6 +139,25 @@ void install_figure_ops(Vm& vm, Figures& figures) {
     vm.set_op(0xA9, [](Vm& v) {  // ?OP_2SUB ($8CEAEB): Figur, Wert
         const std::uint16_t fig = v.expr();
         flag_op(v, fig, v.expr());
+        return true;
+    });
+    vm.set_op(0x3F, [](Vm& v) {  // SET_NPC_SCRIPT ($8CE161): Figur oder NPC-Nummer, dann zwei Wörter
+        const std::uint16_t who = v.expr();
+        const std::uint16_t first = v.fetch16();
+        if (who >= kNpcScriptEntity) {
+            // Figur: +$68 = erstes, +$66 = zweites Wort; mit Bit $0400 startet $8CD232 gleich ein Skript für sie.
+            const std::uint16_t second = v.fetch16();
+            v.w16(who + 0x68u, first);
+            v.w16(who + 0x66u, second);
+            if (first & 0x0400) v.fail("SET_NPC_SCRIPT mit Skriptstart ($8CD232) ohne Nachbau");
+            return true;
+        }
+        // NPC-Nummer n (ab 1): $0EA4 + 2(n-1) = erstes Wort, $0EAE + 2(n-1) = zweites oder $FFFF, wenn das erste 0 ist
+        // (das zweite Wort wird dann übersprungen).
+        const std::uint16_t i = u16(2 * (who - 1));
+        v.w16(kNpcScriptA + i, first);
+        const std::uint16_t second = v.fetch16();
+        v.w16(kNpcScriptB + i, first ? second : 0xFFFF);
         return true;
     });
     vm.set_op(0xC0, [](Vm&) { return true; });  // Junge und Hund anhalten ($8CDF0E); Bewegung fehlt noch
