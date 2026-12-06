@@ -66,9 +66,12 @@ public:
     // sobald ihr Skript Flag $493 gesetzt hat (ab dem Laden der Karte).
     void step(std::uint16_t pad_new = 0);
     static constexpr std::uint16_t kPadStart = 0x1000;
-    // Das Startskript von Karte 97 ist zu Ende (ohne Start: Bild 2665, danach übernimmt im Original wieder das
-    // Startskript $93:E1D4; mit Start: das Bild ist schwarz, als Nächstes kommt die Namenseingabe).
-    bool title_done() const { return field_ && vm_.r16(script::kList) == 0; }
+    // Die Kartenschleife hat die Titelszene verlassen ($8EE518: nach einem Durchlauf mit den Flags $493, $494 und
+    // $495). Ohne Start lädt das Spiel danach wieder die Startkarte (Skript $93:E1D4, Bild 2665), mit Start blendet
+    // $8EE563 je Bild eine Stufe aus, dann folgt die Namenseingabe.
+    bool title_done() const { return title_left_; }
+    // Ausblenden nach dem Verlassen fertig, das Bild ist schwarz.
+    bool title_faded() const { return title_left_ && exit_fade_ == 0; }
     // Übergabe an die nächste Karte (Bank $7F, Streaming-Puffer der Titelszene).
     FieldCarry carry() const { return snes_ ? snes_->carry() : FieldCarry{}; }
     // Spielzustand der Titelszene (Skriptvariablen, Kamera, Helligkeit) im Speicher der VM.
@@ -105,6 +108,7 @@ private:
     void title_vram();
     void title_load_map();
     void title_tick(bool first, std::uint16_t pad_new);
+    void title_exit_fade();
 
     const BootData& d_;
     PpuState ppu_;
@@ -120,6 +124,8 @@ private:
     script::Vm vm_;
     std::optional<Field> field_;
     std::optional<FieldSnes> snes_;
+    bool title_left_ = false;
+    int exit_fade_ = 0;  // $0B7F in $8EE563
 };
 
 }  // namespace evermore

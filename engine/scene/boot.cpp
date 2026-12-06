@@ -332,6 +332,13 @@ void BootScene::title_load_map() {
     std::copy_n(snes_->vram.begin() + 0x4000, 0x8000, ppu_.vram.begin() + 0x4000);
 }
 
+void BootScene::title_exit_fade() {
+    // $8EE563: je Bild Helligkeit = Zähler, dann Zähler - 1, bis er 0 wird (die Lautstärke folgt, engine/audio).
+    if (exit_fade_ <= 0) return;
+    sh_.inidisp = static_cast<std::uint8_t>((sh_.inidisp & 0x80) | exit_fade_);
+    --exit_fade_;
+}
+
 void BootScene::title_tick(bool first, std::uint16_t pad_new) {
     // Ein Takt der Hauptschleife ($8EE417); im ersten Bild nach dem Laden zeigt das Bild noch den Ladetakt.
     if (!first) {
@@ -339,6 +346,10 @@ void BootScene::title_tick(bool first, std::uint16_t pad_new) {
         field_->tick_objects();
         script::step_fade(vm_);
         script::move_camera(vm_);
+    }
+    if (script::title_exit_flags(vm_)) {
+        title_left_ = true;
+        exit_fade_ = vm_.mem[script::kBrightness] & 0x0F;
     }
     // Anfang des nächsten Durchlaufs ($8EE3FB): Start setzt dort Flag $495, bevor dessen Skripte laufen.
     script::poll_start(vm_, pad_new & kPadStart);
@@ -383,7 +394,10 @@ void BootScene::step(std::uint16_t pad_new) {
         title_multiply(0x23FF);
     }
     if (f == kTitleMap) title_vram();
-    if (f >= kTitleFadeIn && !title_done()) title_tick(f == kTitleFadeIn, pad_new);
+    if (f >= kTitleFadeIn && !title_left_)
+        title_tick(f == kTitleFadeIn, pad_new);
+    else if (title_left_)
+        title_exit_fade();
 
     if (f == kFirstNmi) nmi_on_ = true;
     if (nmi_on_) nmi_copy();

@@ -27,6 +27,9 @@ void step_fade(Vm& vm);
 // Flag $495. Die Titelszene setzt $493 gleich zu Beginn und fragt $495 in ihren Schleifen ab.
 void poll_start(Vm& vm, bool start_pressed);
 
+// Die Kartenschleife endet nach einem Durchlauf, in dem die Flags $493, $494 und $495 stehen ($8EE518).
+bool title_exit_flags(const Vm& vm);
+
 // Grundwerte beim Einschalten, soweit Skripte sie lesen:
 // - Flag $492 = kein gültiger Spielstand im SRAM ($808B76 nach der Prüfung $8DC663). Die Titelszene führt damit
 //   von "Press START" direkt zur Namenseingabe statt ins Ladmenü.

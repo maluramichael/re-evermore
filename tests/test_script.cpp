@@ -152,11 +152,15 @@ std::string compare_tick(const Vm& vm, const TraceTick& t) {
 }  // namespace
 
 namespace {
+// Flag $495 (Start) in der Zeile: $22EA ist das zweite Byte der Flags
+bool start_flag(const TraceTick& t) {
+    return t.flags.size() >= 4 && (std::stoul(t.flags.substr(2, 2), nullptr, 16) & 0x20);
+}
+
 // Titelszene (BootScene mit Skript-VM, Karte und Objekten) Takt für Takt gegen einen Mitschnitt. Zeile k des
 // Mitschnitts ist der Stand am Anfang von Takt k + 1, also nach Takt k: in der Szene Bild k + 506. Start in Bild F
-// des Mitschnitts (SOE_INPUT) setzt Flag $495 am Anfang des ersten Durchlaufs, der in Bild F beginnt (erste Zeile k
-// mit Bild >= F); in der Szene ist das das Ende des Schritts zu Bild k + 506. Ab dem Blitz verliert das Original
-// Takte, deshalb über die Zeilen statt über die Bildnummer.
+// des Mitschnitts (SOE_INPUT) setzt Flag $495 am Anfang eines Durchlaufs (Zeile k); in der Szene ist das das Ende
+// des Schritts zu Bild k + 506.
 void run_title_trace(const std::string& rom_dir, const std::string& trace_dir, int start_frame) {
     std::vector<std::uint8_t> rom;
     const std::string p = rom_dir + "/Secret of Evermore (Europe).sfc";
@@ -167,9 +171,11 @@ void run_title_trace(const std::string& rom_dir, const std::string& trace_dir, i
     if (trace.size() < 3) return skip("kein Mitschnitt " + path + " (secret-of-evermore-re/docs/title.md)");
 
     constexpr int kTickToFrame = 506;
+    // Welcher Durchlauf den Druck sieht, hängt im Original davon ab, wo im Bild der Durchlauf beginnt (ab dem Blitz
+    // überspannen die Durchläufe Bildgrenzen). Maßgeblich ist daher die erste Zeile ab Bild F mit Flag $495.
     int press_frame = -1;
     for (std::size_t i = 0; start_frame > 0 && i < trace.size(); ++i)
-        if (trace[i].frame >= start_frame) {
+        if (trace[i].frame >= start_frame && start_flag(trace[i])) {
             press_frame = static_cast<int>(i) + kTickToFrame;
             break;
         }
@@ -182,19 +188,18 @@ void run_title_trace(const std::string& rom_dir, const std::string& trace_dir, i
         while (scene.frame() < target) {
             scene.step(scene.frame() + 1 == press_frame ? BootScene::kPadStart : 0);
         }
-        if (scene.title_done()) break;  // Skript der Karte zu Ende: Übergabe an die nächste Szene
+        if (scene.title_done()) break;  // Kartenschleife verlassen: Übergabe an die nächste Szene
         bad = compare_tick(scene.script(), trace[k]);
     }
-    if (k == trace.size()) scene.step();  // Mitschnitt endet mit der Hauptschleife: das Skript endet im nächsten Takt
+    if (k == trace.size()) scene.step();  // der letzte Durchlauf steht im Mitschnitt nicht mehr
     const Vm& vm = scene.script();
     check(vm.error.empty(), "VM ohne Fehler: " + vm.error);
     check(bad.empty(), trace_dir + ": Skriptvariablen, Flags, Kamera und Slot je Takt gleich bis Takt " +
                            std::to_string(k) + (bad.empty() ? "" : ": " + bad));
-    // Ende: ohne Start übernimmt danach das Startskript $93:E1D4, mit Start verlässt das Spiel die Hauptschleife
-    // (der Mitschnitt hat keine Zeile mehr).
+    // Ende: ohne Start lädt das Spiel danach die Startkarte (Skript $93:E1D4), mit Start kommt kein Durchlauf mehr.
     const bool ends_together = k == trace.size() || (trace[k].v.count("pc") && trace[k].v.at("pc") == 0x93E1D4);
     check(bad.empty() && scene.title_done() && ends_together,
-          trace_dir + ": das Skript endet im selben Takt wie im Original (Takt " + std::to_string(k + 1) + ")");
+          trace_dir + ": die Titelszene endet im selben Takt wie im Original (Takt " + std::to_string(k + 1) + ")");
 }
 }  // namespace
 
@@ -204,4 +209,16 @@ EVERMORE_TEST_DATA(script_title_matches_mesen) {
 
 EVERMORE_TEST_DATA(script_title_start_in_pan_matches_mesen) {
     run_title_trace(rom_dir, "script_start", 700);
+}
+
+EVERMORE_TEST_DATA(script_title_start_in_lightning_matches_mesen) {
+    run_title_trace(rom_dir, "script_start1700", 1700);
+}
+
+EVERMORE_TEST_DATA(script_title_start_in_copyright_matches_mesen) {
+    run_title_trace(rom_dir, "script_start1950", 1950);
+}
+
+EVERMORE_TEST_DATA(script_title_start_on_press_start_matches_mesen) {
+    run_title_trace(rom_dir, "script_start2200", 2200);
 }

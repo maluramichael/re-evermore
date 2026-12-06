@@ -81,6 +81,11 @@ void poll_start(Vm& vm, bool start_pressed) {
     if (start_pressed && (bit(kFlagStartArmed) & mask(kFlagStartArmed))) bit(kFlagStart) |= mask(kFlagStart);
 }
 
+bool title_exit_flags(const Vm& vm) {
+    constexpr std::uint8_t kFlags493to495 = 0x38;  // $22EA Bits 3-5
+    return (vm.mem[kVarsA + (0x493 >> 3)] & kFlags493to495) == kFlags493to495;
+}
+
 void init_game_variables(Vm& vm, bool save_present) {
     constexpr std::uint16_t kFlagNoSave = 0x492;
     constexpr std::uint16_t kVar2DD = kVarsA + 0x2DD;
