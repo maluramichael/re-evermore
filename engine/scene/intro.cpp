@@ -125,6 +125,19 @@ void IntroScene::load_map(int map, FieldCarry carry, std::span<const std::uint8_
         field_->palette[i] = vm_.r16(kPaletteBuffer + 2 * static_cast<std::uint32_t>(i));
     snes_.emplace(*field_, std::move(carry), vram_before);
     vm_.w16(script::kMap, static_cast<std::uint16_t>(map));
+    // Zellraster und Stempel in $7F:0000 (Figuren lesen dort Kollisionswörter, $90981A), Größe in $08EE/$08F0.
+    vm_.w16(script::kMapCells, static_cast<std::uint16_t>(room_->width));
+    vm_.w16(script::kMapCells + 2u, static_cast<std::uint16_t>(room_->height));
+    for (std::size_t k = 0; k < room_->stamps.size(); ++k) {
+        const std::uint32_t a =
+            script::kMapGrid + 2u * static_cast<std::uint32_t>(room_->grid.size()) + 8u * static_cast<std::uint32_t>(k);
+        if (a + 8 > vm_.mem.size()) break;
+        vm_.w16(a, room_->stamps[k].bg1);
+        vm_.w16(a + 2, room_->stamps[k].bg2);
+        vm_.w16(a + 4, room_->stamps[k].collision);
+        vm_.w16(a + 6, 0);
+    }
+    sync_map_grid();
     script::set_map_bounds(
         vm_, {0, 0, static_cast<std::uint16_t>(room_->width * 16), static_cast<std::uint16_t>(room_->height * 16)});
     for (unsigned i = 0; i < 4; ++i) {
@@ -230,6 +243,7 @@ void IntroScene::end_pass() {
     volume_step();
     tail_frame_ = 0;
     field_->tick_objects();
+    sync_map_grid();
     script::move_camera(vm_);
     sync_field_camera();
     field_->tick_animation();
@@ -250,6 +264,12 @@ void IntroScene::end_pass() {
     fade_mixed_ = false;
     if (resume_lag_) lag_frames_ = std::max(lag_frames_, 1);
     resume_lag_ = false;
+}
+
+void IntroScene::sync_map_grid() {
+    // Kartenobjekte ändern Zellen; das Original schreibt sie ins Raster $7F:0000.
+    for (std::size_t i = 0; i < field_->cells.size(); ++i)
+        vm_.w16(script::kMapGrid + 2u * static_cast<std::uint32_t>(i), field_->cells[i]);
 }
 
 void IntroScene::sync_field_camera() {
@@ -347,6 +367,7 @@ void IntroScene::volume_step() {
 
 void IntroScene::set_object(int index, std::uint16_t target, bool immediate) {
     field_->set_object(index, target, immediate);
+    if (immediate) sync_map_grid();
 }
 
 int IntroScene::object_count() const {

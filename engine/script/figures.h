@@ -17,6 +17,12 @@ namespace evermore::script {
 
 constexpr std::uint16_t kFigureBase = 0x3DE5, kFigureSize = 0x8E, kFigureCount = 30;
 constexpr std::uint16_t kDrawChain = 0x3DDF, kUsedFigures = 0x3DE1, kFreeFigures = 0x3DE3;
+constexpr std::uint16_t kMapCells = 0x08EE;  // Breite der Karte in Zellen (Wort), $08F0 die Höhe
+constexpr std::uint32_t kMapGrid = 0x10000;  // $7F:0000: Zellraster (Stempelwörter), danach die Stempel zu 8 Byte
+constexpr std::uint16_t kFiguresMade = 0x1074, kFiguresLoaded = 0x1076;
+constexpr std::uint16_t kNextFigureArg = 0x2533;  // +$24 der nächsten Figur, danach 0
+constexpr std::uint16_t kNextHome = 0x23DF;       // Heimatlage der nächsten Figur ($23DF/$23E1), $8000 = ihre Lage
+constexpr std::uint16_t kObjPalette0 = 0x127A, kObjPalette2 = 0x127C;  // zuletzt geladene Figurenpaletten
 
 enum FigureField : std::uint16_t {
     kFigFlags = 0x10,  // Bit 3: von Skripten nicht zu versetzen ($8CE41E)
@@ -39,15 +45,29 @@ class Figures {
 public:
     // $8FB15D (beim Laden einer Karte): alle 30 Blöcke frei und der Reihe nach verkettet, Zeichenkette Hund, Junge.
     void reset(Vm& vm);
-    // LOAD_NPC_B ($8CE0DA, $8FB045): Block aus der Freiliste, vorn in benutzte Liste und Zeichenkette, $0341 = Block.
-    std::uint16_t create(Vm& vm, std::uint16_t record, std::uint16_t x, std::uint16_t y);
-    // $8FC279: Lage setzen (Ebene bleibt).
+    // LOAD_NPC_B ($8CE0DA, $8FB045, $8FB055): Block aus der Freiliste in die benutzte Liste, Felder aus dem Typ
+    // (Bank $8E), Lage, dann eingeblendet (Zeichenkette, Animationsskript) und Paletten; $0341 = Block.
+    std::uint16_t create(Vm& vm, std::uint16_t record, std::uint16_t x, std::uint16_t y, std::uint16_t flags = 0);
+    // $8FC266: Ebene aus Kollisionswort am Ziel, dann set_position.
     static void place(Vm& vm, std::uint16_t fig, std::uint16_t x, std::uint16_t y);
+    // $8FC279: Ebene, Lage, Zelle (+$62, +$3A, +$3C).
+    static void set_position(Vm& vm, std::uint16_t fig, std::uint16_t level, std::uint16_t x, std::uint16_t y);
+    // $90817B: Animationsskript aus der Tabelle $C4:0000 + entry starten.
+    static void start_animation(Vm& vm, std::uint16_t fig, std::uint16_t entry);
+    // OBJ-Paletten, die Figuren verlangt haben (Zeile, Zeiger in Bank $90), für die SNES-Ausgabe; in Reihenfolge.
+    struct PaletteLoad {
+        int row;
+        std::uint16_t ptr;
+    };
+    const std::vector<PaletteLoad>& palette_loads() const { return palette_loads_; }
     void set_action(std::uint16_t fig, std::uint16_t action);
     std::vector<FigureView> chain(const Vm& vm) const;
 
 private:
+    void show(Vm& vm, std::uint16_t fig);
+    void load_palettes(Vm& vm, std::uint16_t fig);
     std::uint16_t& action_of(std::uint16_t fig);
+    std::vector<PaletteLoad> palette_loads_;
     std::uint16_t actions_[kFigureCount + 2] = {};  // je Block, dazu Junge und Hund
 };
 

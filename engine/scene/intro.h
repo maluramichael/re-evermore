@@ -125,6 +125,7 @@ private:
     void reset_bg3_map();
     void load_map(int map, FieldCarry carry, std::span<const std::uint8_t> vram_before);
     void sync_field_camera();
+    void sync_map_grid();
     void begin_pass();
     void end_pass();
     void inner_pass();

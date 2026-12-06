@@ -62,8 +62,21 @@ void Figures::reset(Vm& vm) {
     for (auto& a : actions_) a = 0;
 }
 
-std::uint16_t Figures::create(Vm& vm, std::uint16_t record, std::uint16_t x, std::uint16_t y) {
-    // $8FB26F: Block aus der Freiliste vorn in die benutzte Liste; die Zeichenkette bekommt ihn vorn ($8FC3A4).
+namespace {
+std::uint16_t map_attribute(const Vm& vm, std::uint16_t x, std::uint16_t y) {
+    // $90981A: Zelle (x/16, y/16) im Raster $7F:0000 (Breite $08EE), Stempelwort + 4 = Kollisionswort.
+    const unsigned cell = ((y & 0x0FF0u) >> 4) * (vm.mem[kMapCells]) + ((x & 0x0FF0u) >> 4);
+    const std::uint16_t stamp = vm.r16(kMapGrid + 2u * (cell & 0x7FFF));
+    return vm.r16(kMapGrid + stamp + 4u);
+}
+}  // namespace
+
+std::uint16_t Figures::create(Vm& vm, std::uint16_t record, std::uint16_t x, std::uint16_t y, std::uint16_t flags) {
+    const auto rec16 = [&vm, record](unsigned off) {
+        const std::uint32_t a = 0x8E0000u + record + off;
+        return u16(vm.rom8(a) | vm.rom8(a + 1) << 8);
+    };
+    // $8FB26F: Block aus der Freiliste vorn in die benutzte Liste $3DE1.
     const std::uint16_t f = vm.r16(kFreeFigures);
     if (f == 0) {
         vm.fail("keine freie Figur");  // das Original hält hier mit BRK an
@@ -72,20 +85,147 @@ std::uint16_t Figures::create(Vm& vm, std::uint16_t record, std::uint16_t x, std
     vm.w16(kFreeFigures, vm.r16(f + kFigNext));
     vm.w16(f + kFigNext, vm.r16(kUsedFigures));
     vm.w16(kUsedFigures, f);
-    vm.w16(kDrawChain, f);
     vm.w16(f + kFigFlags, 0x0200);
+    // $8FB055
+    vm.w16(kFiguresMade, u16(vm.r16(kFiguresMade) + 1));
+    vm.w16(kFiguresLoaded, u16(vm.r16(kFiguresLoaded) + 1));
+    const std::uint16_t attr = map_attribute(vm, x, y);
+    const std::uint16_t level = u16((attr & 0x30) | ((attr & 0x2000) ? 0x40 : 0));  // $8FA8EC
     vm.w16(f + kFigRecord, record);
+    vm.w16(f + kFigFlags, u16(vm.r16(f + kFigFlags) | flags | rec16(0x05)));
     vm.w16(f + kFigFacing, 8);
-    vm.w16(f + kEntityRefs, 0);
-    place(vm, f, x, y);
+    for (const unsigned o : {0x46u, 0x4Cu, 0x52u, 0x58u, 0x6Au, 0x6Cu, 0x66u}) vm.w16(f + o, 0xFFFF);
+    for (const unsigned o :
+         {0x06u, 0x08u, 0x0Au, 0x3Eu, 0x12u, 0x14u, 0x82u, 0x42u, 0x44u, 0x48u, 0x4Au, 0x4Eu, 0x50u, 0x54u, 0x56u,
+          0x5Au, 0x5Cu, 0x68u, 0x64u, 0x76u, 0x78u, 0x7Au, 0x7Cu, 0x7Eu, 0x1Eu, 0x20u, 0x80u, 0x36u, 0x38u, 0x8Cu})
+        vm.w16(f + o, 0);
+    vm.w16(0x15D4, 0);
+    vm.w16(0x08EA, 0);
+    vm.w16(f + 0x2Eu, 0x0400);
+    vm.w16(f + 0x24u, vm.r16(kNextFigureArg));
+    vm.w16(kNextFigureArg, 0);
+    vm.w16(f + 0x2Au, rec16(0x0F));
+    vm.w16(f + 0x2Cu, rec16(0x11));
+    vm.w16(f + 0x40u, (vm.r16(0x23DD) & 0x8000) ? rec16(0x17) : vm.r16(0x23DD));
+    if (vm.r16(kNextHome) != 0x8000) {
+        vm.w16(f + 0x26u, vm.r16(kNextHome));
+        vm.w16(f + 0x28u, vm.r16(kNextHome + 2u));
+        vm.w16(kNextHome, 0x8000);
+        vm.w16(kNextHome + 2u, 0x8000);
+    } else {
+        vm.w16(f + 0x26u, x);
+        vm.w16(f + 0x28u, y);
+    }
+    set_position(vm, f, level, x, y);
+    show(vm, f);
+    load_palettes(vm, f);
     action_of(f) = 0;
     vm.w16(kLastNpc, f);
     return f;
 }
 
+void Figures::show(Vm& vm, std::uint16_t f) {
+    // $8FC3A4, Zweig einer neuen Figur (+$10 Bit 8 aus, +$2A gesetzt): mit +$10 Bit 3 bleibt sie verborgen, mit einem
+    // der Bits 4-6 kommt sie ohne Sichtprüfung in die Zeichenkette $3DDF ($8FB24C aus der benutzten Liste) und
+    // bekommt ihr Animationsskript aus Typ + $32 ($90817B).
+    const std::uint16_t flags = vm.r16(f + kFigFlags);
+    if (!(flags & 0x0100) && vm.r16(f + 0x2Au) != 0 && (flags & 0x0008)) return;
+    if ((flags & 0x0100) || vm.r16(f + 0x2Au) == 0 || !(flags & 0x0070)) {
+        vm.fail("Figur einblenden ($8FC3A4) in diesem Zweig ohne Nachbau");
+        return;
+    }
+    const std::uint16_t record = vm.r16(f + kFigRecord);
+    const auto rom16 = [&vm](std::uint32_t a) { return u16(vm.rom8(a) | vm.rom8(a + 1) << 8); };
+    vm.w16(0x1072, u16(vm.r16(0x1072) + 1));
+    vm.w16(kFiguresMade, u16(vm.r16(kFiguresMade) - 1));
+    if (rom16(0x8E0007u + record) & 1) {
+        vm.fail("Figur einblenden mit Typ-Bit 0 ($8FC456) ohne Nachbau");
+        return;
+    }
+    vm.w16(f + kFigFlags, flags ^ 0x0300);
+    // $8FB24C: aus der Liste ab $3DE1 lösen, vorn in die Liste ab $3DDF.
+    std::uint16_t prev = u16(kUsedFigures - kFigNext);
+    while (vm.r16(prev + kFigNext) != f) {
+        prev = vm.r16(prev + kFigNext);
+        if (prev == 0) {
+            vm.fail("Figur nicht in der benutzten Liste");  // das Original hält mit BRK an
+            return;
+        }
+    }
+    vm.w16(prev + kFigNext, vm.r16(f + kFigNext));
+    vm.w16(f + kFigNext, vm.r16(kDrawChain));
+    vm.w16(kDrawChain, f);
+    for (const unsigned o : {0x16u, 0x78u, 0x06u, 0x08u, 0x0Au}) vm.w16(f + o, 0);
+    start_animation(vm, f, rom16(0x8E0032u + record));
+}
+
+void Figures::start_animation(Vm& vm, std::uint16_t f, std::uint16_t entry) {
+    // $90817B: Skriptzeiger (Wort) und Bank aus $C4:0000 + entry, Marke = Zeiger, +$0E = 0, Warten 1.
+    const std::uint32_t a = 0xC40000u + entry;
+    const std::uint16_t ptr = u16(vm.rom8(a) | vm.rom8(a + 1) << 8);
+    vm.w16(f + 0x03u, ptr);
+    vm.w16(f + 0x00u, ptr);
+    vm.w16(f + 0x0Eu, 0);
+    vm.mem[f + 0x02u] = vm.rom8(a + 2);
+    vm.mem[f + 0x05u] = 1;
+}
+
+void Figures::load_palettes(Vm& vm, std::uint16_t f) {
+    // $90CD19: Typ + $0B und + $09 sind OBJ-Paletten für die Zeilen 2 und 0 (nur bei Wechsel geladen, $90CF5D);
+    // ohne beide eigene Palette: +$0C = 8, +$74 = $0808.
+    const std::uint16_t record = vm.r16(f + kFigRecord);
+    const auto rom16 = [&vm](std::uint32_t a) { return u16(vm.rom8(a) | vm.rom8(a + 1) << 8); };
+    const std::uint16_t row2 = rom16(0x8E000Bu + record), row0 = rom16(0x8E0009u + record);
+    if (row2 == 0) {
+        if (row0 != 0) {
+            vm.fail("Figurenpalette ohne Zeile 2 ($90CD7F) ohne Nachbau");
+            return;
+        }
+        vm.w16(f + 0x0Cu, 8);
+        vm.w16(f + 0x74u, 0x0808);
+        return;
+    }
+    if (row2 != vm.r16(kObjPalette2)) {
+        vm.w16(kObjPalette2, row2);
+        palette_loads_.push_back({2, row2});
+    }
+    if (row0 != vm.r16(kObjPalette0)) {
+        vm.w16(kObjPalette0, row0);
+        palette_loads_.push_back({0, row0});
+    }
+    vm.w16(0x1434, 3);
+    vm.w16(f + 0x74u, 0);
+    vm.w16(f + 0x0Cu, 0);
+}
+
+void Figures::set_position(Vm& vm, std::uint16_t f, std::uint16_t level, std::uint16_t x, std::uint16_t y) {
+    // $8FC279: Ebene, Lage, Zelle +$62 (Zeile im oberen Byte), im Raster dazu +$3A (Zellenindex * 2) und +$3C
+    // (Kollisionswort der Zelle).
+    vm.w16(f + kFigLevel, level);
+    vm.w16(f + kFigX, x);
+    vm.w16(f + kFigY, y);
+    const std::uint16_t col = (x >> 4) & 0xFF, row = u16((y << 4) & 0xFF00);
+    vm.w16(f + 0x62u, u16(row | col));
+    if (col < vm.r16(kMapCells) && row < vm.r16(u16(kMapCells + 1))) {
+        const std::uint16_t idx = u16((col + (row >> 8) * vm.mem[kMapCells]) << 1);
+        vm.w16(f + 0x3Au, idx);
+        vm.w16(f + 0x3Cu, vm.r16(kMapGrid + vm.r16(kMapGrid + idx) + 4u));
+    }
+    // ponytail: Steuer- und Folgeblöcke (+$6A, +$6C, bei Junge und Hund +$98) bekommen hier die neue Lage
+    // ($8FA784, Spur des Hundes); das gehört zur Figurenbewegung (S6) und fehlt bis zu deren Schnittstelle.
+}
+
 void Figures::place(Vm& vm, std::uint16_t fig, std::uint16_t x, std::uint16_t y) {
-    vm.w16(fig + kFigX, x);
-    vm.w16(fig + kFigY, y);
+    // $8FC266: Ebene aus der alten (+$18) und dem Kollisionswort am Ziel ($8FA8C5), dann $8FC279.
+    std::uint16_t level = vm.r16(fig + kFigLevel);
+    const std::uint16_t attr = map_attribute(vm, x, y);
+    if (!(attr & 0x2040))
+        level = attr & 0x30;
+    else if (!(attr & 0x40))
+        level = u16((attr & 0x30) | 0x40);
+    else
+        level &= u16(~0x40u);
+    set_position(vm, fig, level, x, y);
 }
 
 std::uint16_t& Figures::action_of(std::uint16_t fig) {
@@ -120,8 +260,10 @@ void install_figure_ops(Vm& vm, Figures& figures) {
     // $8CE41E: versetzen, außer die Figur hat +$10 Bit 3; $23DB (Ebene fürs nächste Versetzen) danach $FFFF.
     const auto teleport = [](Vm& v, std::uint16_t fig, std::uint16_t x, std::uint16_t y) {
         if (v.r16(fig + kFigFlags) & kFlagNoScriptMove) return;
+        const std::uint16_t level = v.r16(kPlaceLevel);
+        if (level & 0x8000) return Figures::place(v, fig, x, y);
         v.w16(kPlaceLevel, 0xFFFF);
-        Figures::place(v, fig, x, y);
+        Figures::set_position(v, fig, level, x, y);
     };
     vm.set_op(0x43, [teleport](Vm& v) {  // TP_ENT_SUB ($8CE40E): Figur, x, y
         const std::uint16_t fig = v.expr(), x = v.expr(), y = v.expr();
