@@ -403,3 +403,41 @@ EVERMORE_TEST(audio_output_silent_in_background) {
     check(!started && !out.running(), "Hintergrundmodus: keine Tonausgabe");
     set_background_mode(was);
 }
+
+// Wie audio_song_from_rom_matches_original, aber gegen einen Lauf des Originals mit gelöschtem RAM beim Einschalten
+// (Mesen2 --snes.ramPowerOnState=AllZeros, Abzug s1z_): dann liegt auch im Original an $1F00 eine Null, und das
+// Ton-RAM der Engine aus der ROM wird ohne jede Übernahme aus dem Abzug verglichen.
+EVERMORE_TEST_DATA(audio_song_from_rom_matches_zero_ram_original) {
+    const std::string dir = apu_dir(rom_dir);
+    if (!have_file(dir + "s1z_aram.bin")) {
+        check(false, "Abzug mit gelöschtem RAM fehlt in " + dir + " (apu_dump.lua mit ramPowerOnState=AllZeros)");
+        return;
+    }
+    const std::vector<std::uint8_t> rom = load_europe_rom(rom_dir);
+    std::string err;
+    static std::uint8_t aram[0x10000];
+    check(audio::build_song_aram(rom, 1, aram, err), "Ton-RAM für Lied 1 gebaut " + err);
+    const test::ApuDump start = test::load_apu_dump(dir + "s1z_");
+    check(start.ok && start.num("spc.pc") == 0x0700, "Abzug beim Einsprung in den Treiber ($0700)");
+    constexpr std::size_t kSamples = 32040 * 30;
+    test::ApuOracle o;
+    check(o.load(start), "alle Stimmen im Abzug still");
+    o.set_port_log(test::load_port_log(dir + "s1z_ports.txt"));
+    audio::Apu apu;
+    copy_state(o, apu);
+    std::copy(aram, aram + 0x10000, apu.ram);  // nur eigene Daten
+    audio::Driver drv(apu);
+    drv.enter();
+    drv.run_samples(kSamples);
+    o.run_samples(kSamples);
+    size_t first = kSamples * 2;
+    for (size_t k = 0; k < kSamples * 2; ++k)
+        if (apu.samples[k] != o.samples[k]) {
+            first = k;
+            break;
+        }
+    check(drv.unsupported_pc() == 0 && first == kSamples * 2,
+          "Lied 1 nur aus der ROM: 30 s PCM bit-gleich zum Original mit gelöschtem RAM" +
+              (first < kSamples * 2 ? " (erster Unterschied bei Sample " + std::to_string(first / 2) + ")"
+                                    : std::string()));
+}

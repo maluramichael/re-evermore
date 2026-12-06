@@ -12,6 +12,16 @@
 
 namespace evermore::audio {
 
+// IPL-ROM des SPC700 (64 Byte ab $FFC0, Lader der Hardware; hier nur als Daten, die der Treiber lesen kann).
+std::uint8_t Driver::ipl_rom(std::uint16_t a) {
+    static constexpr std::uint8_t kBoot[64] = {
+        0xCD, 0xEF, 0xBD, 0xE8, 0x00, 0xC6, 0x1D, 0xD0, 0xFC, 0x8F, 0xAA, 0xF4, 0x8F, 0xBB, 0xF5, 0x78,
+        0xCC, 0xF4, 0xD0, 0xFB, 0x2F, 0x19, 0xEB, 0xF4, 0xD0, 0xFC, 0x7E, 0xF4, 0xD0, 0x0B, 0xE4, 0xF5,
+        0xCB, 0xF4, 0xD7, 0x00, 0xFC, 0xD0, 0xF3, 0xAB, 0x01, 0x10, 0xEF, 0x7E, 0xF4, 0x10, 0xEB, 0xBA,
+        0xF6, 0xDA, 0x00, 0xBA, 0xF4, 0xC4, 0xF4, 0xDD, 0x5D, 0xD0, 0xDB, 0x1F, 0x00, 0x00, 0xC0, 0xFF};
+    return kBoot[a & 0x3F];
+}
+
 // $0700: Einsprung nach dem Hochladen
 void Driver::enter() {
     mark(0x0700);
@@ -1190,17 +1200,17 @@ void Driver::voice_sample(std::uint8_t xv) {
     iow(5, 5, 0xF3, 0x09);
     const std::uint16_t src = w16(0x00);
     for (int i = 0; i < 4; ++i) {
-        m(static_cast<std::uint16_t>(0x0200 + X + i)) = m(static_cast<std::uint16_t>(src + i));
+        m(static_cast<std::uint16_t>(0x0200 + X + i)) = rd(static_cast<std::uint16_t>(src + i));
         t(i == 0 ? 2 + 6 + 6 : 2 + 6 + 6);
     }
     // Zeiger auf den Sample-Anfang minus 3: dort stehen Tonhöhenkorrektur und Flags
     Y = 1;
     t(2);
-    m(0x3D) = m(static_cast<std::uint16_t>(src + 1));
+    m(0x3D) = rd(static_cast<std::uint16_t>(src + 1));
     t(6 + 4);
     Y = 0;
     t(2);
-    const std::uint8_t lo = m(src);
+    const std::uint8_t lo = rd(src);
     t(6 + 2);
     const int sub = lo - 3;
     m(0x3C) = static_cast<std::uint8_t>(sub);
@@ -1208,15 +1218,15 @@ void Driver::voice_sample(std::uint8_t xv) {
     m(0x3D) = static_cast<std::uint8_t>(m(0x3D) - (sub < 0 ? 1 : 0));
     t(5);
     const std::uint16_t hdr = w16(0x3C);
-    m(0x0104) = m(hdr);
+    m(0x0104) = rd(hdr);
     t(6 + 5);
     Y = 1;
     t(2);
-    m(0x0105) = m(static_cast<std::uint16_t>(hdr + 1));
+    m(0x0105) = rd(static_cast<std::uint16_t>(hdr + 1));
     t(6 + 5);
     Y = 2;
     t(2);
-    A = m(static_cast<std::uint16_t>(hdr + 2));
+    A = rd(static_cast<std::uint16_t>(hdr + 2));
     t(6);
     m(0x64) = A;
     t(4);
