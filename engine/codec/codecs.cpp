@@ -154,14 +154,40 @@ std::vector<std::uint8_t> tile_decompress(Bytes rom, std::size_t src) {
     std::vector<std::uint8_t> out(kSize, 0);
     const std::uint8_t info = at(rom, src);
     if (!(info & 0x80)) {
-        std::size_t words = (info & 0x7F) + 1u;
-        if (words > kSize / 2) words = 64;
-        const std::size_t n = words * 2;
-        for (std::size_t i = 0; i < n; ++i) out[i] = at(rom, src + 1 + i);
-        for (std::size_t i = n; i < kSize; i += 2) {
-            out[i] = out[i - 2];
-            out[i + 1] = out[i - 1];
+        // Unkomprimiert wie $8CCC73: Bit 6 = vorn ein Füllstück (Byte 1: Länge in Wörtern; mit Bit 7 ein Füllwort aus
+        // den nächsten zwei Bytes, sonst Nullen), dann (info & 0x3F) + 1 Datenwörter, ohne Bit 6 (info & 0x7F) + 1
+        // Datenwörter ab Byte 1. Der Rest bis 64 Wörter ist das letzte Datenwort.
+        std::size_t base = src, header = 0, lead = 0, words = (info & 0x7Fu) + 1u;
+        std::uint16_t fill = 0;
+        if (info & 0x40) {
+            words = (info & 0x3Fu) + 1u;
+            const std::uint8_t b1 = at(rom, src + 1);
+            header = 1;
+            if (b1 & 0x80) {
+                lead = b1 & 0x3Fu;
+                fill = static_cast<std::uint16_t>(at(rom, src + 2) | at(rom, src + 3) << 8);
+                base += 3;  // so rechnet der Spielcode die Datenquelle (Basis + 3, Kopf 3)
+                header = 3;
+            } else {
+                lead = b1;
+            }
         }
+        const std::size_t data = base + header + 1;
+        std::size_t w = 0;
+        auto put = [&](std::uint16_t v) {
+            if (w < kSize / 2) {
+                out[2 * w] = static_cast<std::uint8_t>(v);
+                out[2 * w + 1] = static_cast<std::uint8_t>(v >> 8);
+            }
+            ++w;
+        };
+        for (std::size_t i = 0; i < lead; ++i) put(fill);
+        std::uint16_t last = fill;
+        for (std::size_t i = 0; i < words; ++i) {
+            last = static_cast<std::uint16_t>(at(rom, data + 2 * i) | at(rom, data + 2 * i + 1) << 8);
+            put(last);
+        }
+        while (w < kSize / 2) put(last);
         return out;
     }
     std::size_t data = src + (info & 0x7F), cmd = src + 1, op = 0;

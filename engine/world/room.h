@@ -25,8 +25,33 @@ struct Stamp {
     std::uint16_t collision = 0;  // Kollisionswort
 };
 
+// Abschnitt 2, Kachelanimation: je Kanal eine Bildfolge, die der Spielcode ($90A1B9) in den Grafikslot
+// anim_first_slot + Kanal lädt. Ein Bild steht ticks Spielbilder lang; die Grafik kopiert das Spiel roh (128 Byte
+// ab Tabelleneintrag + 1, vier 8x8-Zeichen in Quadrantenfolge).
+struct AnimFrame {
+    std::uint8_t ticks = 0;
+    std::uint16_t graphic = 0;
+    std::array<std::uint8_t, 128> chars{};
+};
+struct AnimChannel {
+    std::uint8_t group = 0;  // Byte 0 des Eintrags: Skripte schalten Kanäle über diese Nummer
+    std::vector<AnimFrame> frames;
+};
+
+// Farbzyklus aus dem Raum (3 Byte, Lader $9090A2, Registrierung $90D532): Palettenzeile row (Bit 4-6 von Byte 0),
+// erste Farbe row*16 + (Byte 0 & 15) + 1, length Farben, alle |speed| Bilder um eine Farbe weiter, Richtung nach
+// dem Vorzeichen.
+struct PaletteCycle {
+    std::uint8_t b0 = 0, length = 0;
+    std::int8_t speed = 0;
+};
+
 struct Room {
     int index = 0;
+    std::array<std::uint8_t, 13> header{};  // +4 TM, +5 TS, +6 CGADSUB, +7 CGWSEL, +8 Scrollart ($7E241F)
+    std::vector<PaletteCycle> cycles;
+    std::vector<AnimChannel> anims;
+    int anim_first_slot = 0;  // Slot des ersten Animationskanals (= Zahl der Grafiken aus Block 1)
     int width = 0;   // in 16x16-Zellen
     int height = 0;
     std::vector<std::uint16_t> families;            // Palettenfamilien, BG-Paletten 1-7 sind die ersten sieben

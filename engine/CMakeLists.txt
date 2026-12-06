@@ -11,6 +11,7 @@ add_library(evermore_engine STATIC
   core/sha1.cpp core/sha1.h
   codec/codecs.cpp codec/codecs.h
   scene/boot.cpp scene/boot.h
+  scene/field.cpp scene/field.h
   scene/ppu_writer.cpp scene/ppu_writer.h
   scene/title_map.cpp scene/title_map.h
   gfx/image.cpp gfx/image.h

@@ -50,13 +50,18 @@ Room read_room(Bytes rom, int index) {
     std::size_t p = room_offset(rom, index);
     r.width = static_cast<int>(u8(rom, p + 2));
     r.height = static_cast<int>(u8(rom, p + 3));
+    for (std::size_t i = 0; i < r.header.size(); ++i) r.header[i] = static_cast<std::uint8_t>(u8(rom, p + i));
     p += 13;                       // Kopf
     p += 2 + u16(rom, p);          // Trittauslöser
     p += 2 + u16(rom, p);          // B-Auslöser
     const unsigned nfam = u8(rom, p);
     for (unsigned k = 0; k < nfam; ++k) r.families.push_back(static_cast<std::uint16_t>(u16(rom, p + 1 + 2 * k)));
     p += 1 + 2 * nfam;
-    p += 1 + 3 * u8(rom, p);       // Palettenzyklen
+    const unsigned ncyc = u8(rom, p);  // Palettenzyklen
+    for (unsigned k = 0; k < ncyc; ++k)
+        r.cycles.push_back({static_cast<std::uint8_t>(u8(rom, p + 1 + 3 * k)), static_cast<std::uint8_t>(u8(rom, p + 2 + 3 * k)),
+                            static_cast<std::int8_t>(u8(rom, p + 3 + 3 * k))});
+    p += 1 + 3 * ncyc;
     const std::vector<std::uint8_t> deltas = block(rom, p);  // Block 1: Grafikliste als 16-Bit-Differenzen
     unsigned acc = 0;
     for (std::size_t k = 0; k + 1 < deltas.size(); k += 2) {
@@ -66,9 +71,24 @@ Room read_room(Bytes rom, int index) {
     // Abschnitt 2, animierte Kacheln: Bild 0 jedes Kanals kommt als weiterer Slot hinzu.
     const unsigned channels = u8(rom, p), anim_len = u16(rom, p + 1);
     const std::size_t table = p + 3;
+    r.anim_first_slot = static_cast<int>(r.graphics.size());
     for (unsigned c = 0; c < channels; ++c) {
         const unsigned frames = u16(rom, table + 4 * c + 2);
         r.graphics.push_back(static_cast<std::uint16_t>(u16(rom, table + frames + 1)));
+        AnimChannel ch;
+        ch.group = static_cast<std::uint8_t>(u8(rom, table + 4 * c));
+        const unsigned count = u8(rom, table + 4 * c + 1);
+        for (unsigned f = 0; f < count; ++f) {
+            AnimFrame fr;
+            fr.ticks = static_cast<std::uint8_t>(u8(rom, table + frames + 3 * f));
+            fr.graphic = static_cast<std::uint16_t>(u16(rom, table + frames + 3 * f + 1));
+            if (fr.graphic >= kTileCount) throw std::runtime_error("animation graphic out of range");
+            const std::size_t o = kTilePointerTable + 3u * fr.graphic;
+            const std::size_t src = (u8(rom, o) | u8(rom, o + 1) << 8 | u8(rom, o + 2) << 16) & 0x3FFFFF;
+            for (std::size_t i = 0; i < fr.chars.size(); ++i) fr.chars[i] = static_cast<std::uint8_t>(u8(rom, src + 1 + i));
+            ch.frames.push_back(fr);
+        }
+        r.anims.push_back(std::move(ch));
     }
     p = table + anim_len;
     p += 1 + 2 * u8(rom, p);       // Abschnitt 3, Objekte

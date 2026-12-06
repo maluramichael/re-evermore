@@ -1,0 +1,363 @@
+// Kartenszene (scene/field) gegen das Slice-Orakel (docs/slice.md): an jedem Prüfpunkt auf einer Karte des
+// Vorspanns und der ersten spielbaren Karte. Der Zustand der Feldroutinen (Kamera, Parallaxe, Animations- und
+// Zyklusstand) kommt aus dem WRAM des Abzugs, solange Skripte und Figuren fehlen; daraus muss die Szene VRAM,
+// CGRAM und BG-Register byte-genau wie das Spiel ergeben.
+//   - BG-Zeichen VRAM $4000-$BFFF
+//   - CGRAM-Zeilen 1 bis 7
+//   - BG-Register: Modus, Tilemap- und Zeichenadressen, Scrollwerte BG1/BG2
+//   - Tilemaps BG1/BG2 im gestreamten Fenster (17 x 15 Zellen ab der Kamera); was außerhalb steht, hängt vom
+//     Weg der Kamera ab und prüft der Bildfolgen-Test
+// Orakel: <rom-ordner>/../oracle/<nn>-<name>/ oder EVERMORE_ORACLE.
+#include <windows.h>
+
+#include <algorithm>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <filesystem>
+#include <map>
+#include <memory>
+#include <string>
+#include <vector>
+
+#include "check.h"
+#include "gfx/ppu_dump.h"
+#include "rom/rom_check.h"
+#include "scene/field.h"
+#include "world/room.h"
+
+using namespace evermore;
+using evermore::test::check;
+
+namespace {
+
+std::filesystem::path oracle_root(const std::string& rom_dir) {
+    char buf[MAX_PATH] = {};
+    const DWORD n = GetEnvironmentVariableA("EVERMORE_ORACLE", buf, MAX_PATH);
+    if (n > 0 && n < MAX_PATH) return std::filesystem::path(buf);
+    return std::filesystem::path(rom_dir).parent_path() / "oracle";
+}
+
+bool read_all(const std::filesystem::path& p, std::vector<std::uint8_t>& out) {
+    FILE* f = nullptr;
+    if (_wfopen_s(&f, p.wstring().c_str(), L"rb") != 0 || !f) return false;
+    std::fseek(f, 0, SEEK_END);
+    const long n = std::ftell(f);
+    std::fseek(f, 0, SEEK_SET);
+    out.resize(n > 0 ? static_cast<std::size_t>(n) : 0);
+    const bool ok = out.empty() || std::fread(out.data(), 1, out.size(), f) == out.size();
+    std::fclose(f);
+    return ok;
+}
+
+std::uint16_t word(const std::vector<std::uint8_t>& v, std::size_t byte) {
+    return static_cast<std::uint16_t>(v[byte] | v[byte + 1] << 8);
+}
+
+// Karten des Slices mit Feldszene (97 ist der Titel, 0 die Logos).
+bool field_map(int map) { return map == 49 || map == 2 || map == 50 || map == 3 || map == 70; }
+
+}  // namespace
+
+EVERMORE_TEST_DATA(field_matches_oracle) {
+    const auto root = oracle_root(rom_dir);
+    std::vector<std::filesystem::path> dirs;
+    std::error_code ec;
+    for (auto it = std::filesystem::directory_iterator(root, ec); !ec && it != std::filesystem::directory_iterator();
+         it.increment(ec))
+        if (it->is_directory() && std::filesystem::exists(it->path() / "wram.bin")) dirs.push_back(it->path());
+    std::sort(dirs.begin(), dirs.end());
+    if (dirs.empty()) {
+        std::printf("     übersprungen: kein Orakel unter %s\n", root.string().c_str());
+        return;
+    }
+    std::vector<std::uint8_t> rom;
+    const std::string rom_path = rom_dir + "/Secret of Evermore (Europe).sfc";
+    load_rom(std::wstring(rom_path.begin(), rom_path.end()), rom);
+    if (rom.empty()) return check(false, "Europa-ROM geladen");
+    std::map<int, std::unique_ptr<Room>> rooms;
+    int checked = 0, chars_ok = 0, cg_ok = 0, cg_checked = 0, regs_ok = 0, map_ok = 0;
+    for (const auto& dir : dirs) {
+        std::vector<std::uint8_t> wram;
+        if (!read_all(dir / "wram.bin", wram) || wram.size() < 0x20000) continue;
+        const int map = wram[0x0ADB];
+        if (!field_map(map)) continue;
+        PpuState want;
+        bool static_frame = false;
+        std::string err;
+        if (!load_oracle_checkpoint(dir.wstring(), want, static_frame, err)) {
+            check(false, dir.filename().string() + ": " + err);
+            continue;
+        }
+        if (!rooms[map]) rooms[map] = std::make_unique<Room>(read_room(rom, map));
+        const Room& room = *rooms[map];
+        FieldScene field(room);
+        field.restore_from_wram(wram);
+        // Tilemap-Fenster: frisch gefüllt, Bank $7F aus dem Abzug. Das VRAM am Bildende hat das Streaming des
+        // Vorbilds (DMA im NMI), also die Scrollwerte vom Bildanfang: die Register des Orakels (10 Bit), auf die
+        // Kartenkoordinate der Schatten ergänzt.
+        FieldScene fresh(room);
+        fresh.restore_from_wram(wram);
+        auto full = [](std::uint16_t shadow, std::uint16_t reg) {
+            const int delta = ((reg - (shadow & 0x3FF) + 0x200) & 0x3FF) - 0x200;
+            return static_cast<std::uint16_t>(shadow + delta);
+        };
+        for (int l = 0; l < 2; ++l) {
+            fresh.hofs[l] = full(word(wram, 0x010E + 4 * static_cast<std::size_t>(l)), want.regs.hofs[l]);
+            fresh.vofs[l] = full(word(wram, 0x0110 + 4 * static_cast<std::size_t>(l)), want.regs.vofs[l]);
+        }
+        fresh.fill_tilemaps();
+        PpuState got = want;
+        field.write(got);
+        const std::string name = dir.filename().string();
+        ++checked;
+
+        // Zeichen: nur die Grafikslots des Raums (dahinter legen Vorspann-Texte und Figuren eigene Grafik ab).
+        int bad_chars = 0;
+        std::string slots;
+        for (int slot = 0; slot < static_cast<int>(room.graphics.size()) && slot < 256; ++slot) {
+            const int c = slot_chr(slot);
+            bool same = true;
+            for (int q : {0, 1, 16, 17}) {
+                const std::size_t o = 0x4000 + static_cast<std::size_t>(c + q) * 32;
+                same = same && std::equal(got.vram.begin() + static_cast<std::ptrdiff_t>(o),
+                                          got.vram.begin() + static_cast<std::ptrdiff_t>(o + 32),
+                                          want.vram.begin() + static_cast<std::ptrdiff_t>(o));
+            }
+            if (!same && bad_chars++ < 8) slots += " " + std::to_string(slot);
+        }
+        // CGRAM: die Zeilen der Palettenfamilien der Karte. Weiße Blitze (alle Farben $7FFF) schreibt das Skript
+        // direkt in die CGRAM, Zeilen ohne Familie belegt der Vorspann selbst; beides gehört nicht zur Kartenszene.
+        int bad_cg = 0;
+        std::string colors;
+        const std::size_t cg_end = 16 * (1 + std::min<std::size_t>(room.families.size(), 7));
+        const bool flash = std::all_of(want.cgram.begin() + 17, want.cgram.begin() + 32,
+                                       [](std::uint16_t c) { return c == 0x7FFF; });
+        if (flash) colors = " (weißer Blitz, Skript)";
+        for (std::size_t i = 16; i < cg_end && !flash; ++i)
+            if (got.cgram[i] != want.cgram[i] && bad_cg++ < 4) {
+                char t[32];
+                std::snprintf(t, sizeof(t), " %zu:%04X/%04X", i, got.cgram[i], want.cgram[i]);
+                colors += t;
+            }
+        // Register: feste BG-Register gegen das Orakel; die Scrollwerte aus der Kamera gegen die Schattenregister
+        // im selben WRAM ($010E/$0110/$0112/$0114), denn das Orakel zeigt die Werte vom Bildanfang, das WRAM den
+        // Stand am Bildende (bei fahrender Kamera ein Bild weiter).
+        const PpuRegs &g = got.regs, &w = want.regs;
+        const bool scroll = field.hofs[0] == word(wram, 0x010E) && field.vofs[0] == word(wram, 0x0110) &&
+                            field.hofs[1] == word(wram, 0x0112) && field.vofs[1] == word(wram, 0x0114);
+        const bool regs = g.bgmode == w.bgmode && g.bgsc[0] == w.bgsc[0] && g.bgsc[1] == w.bgsc[1] &&
+                          g.bg12nba == w.bg12nba && scroll;
+        int bad_map = 0, cells = 0;
+        for (int layer = 0; layer < 2; ++layer)
+            for (int r = 0; r < 15; ++r)
+                for (int c = 0; c < 17; ++c) {
+                    const int idx = (((fresh.stream_row[layer] + r) & 31) << 5) | ((fresh.stream_col[layer] + c) & 31);
+                    const std::size_t o = static_cast<std::size_t>(layer * 0x800 + idx * 2);
+                    ++cells;
+                    bad_map += word(fresh.vram, o) != word(want.vram, o) ? 1 : 0;
+                }
+        chars_ok += bad_chars == 0;
+        cg_ok += !flash && bad_cg == 0;
+        cg_checked += !flash;
+        regs_ok += regs;
+        map_ok += bad_map == 0;
+        char msg[600];
+        std::snprintf(msg, sizeof(msg),
+                      "%s Karte %d: Slots %d anders%s, CGRAM %d Farben anders%s, Register %s (hofs %u/%u vofs %u/%u, "
+                      "Schatten %u/%u %u/%u), Tilemap-Fenster %d von %d anders",
+                      name.c_str(), map, bad_chars, slots.empty() ? "" : (" (" + slots + ")").c_str(), bad_cg, colors.c_str(),
+                      regs ? "gleich" : "anders", field.hofs[0], field.hofs[1], field.vofs[0], field.vofs[1],
+                      word(wram, 0x010E), word(wram, 0x0112), word(wram, 0x0110), word(wram, 0x0114), bad_map, cells);
+        check(bad_chars == 0 && bad_cg == 0 && regs && bad_map == 0, msg);
+    }
+    evermore::test::progress("field_checkpoints_chars", chars_ok, checked);
+    evermore::test::progress("field_checkpoints_cgram", cg_ok, cg_checked);
+    evermore::test::progress("field_checkpoints_regs", regs_ok, checked);
+    evermore::test::progress("field_checkpoints_tilemap", map_ok, checked);
+}
+
+// Bildfolge: Mesen-Aufnahme desselben Laufs wie das Orakel (secret-of-evermore-re/tools/field/capture.py,
+// field_capture.lua) mit VRAM, CGRAM und WRAM in jedem Bild und den Zeitpunkten, an denen das Spiel Kartenlader,
+// Tilemap-Füllen, Streaming, Kachelanimation, Farbzyklen und NMI ausführt. Die Szene bekommt dieselben Aufrufe in
+// derselben Reihenfolge (die Scrollwerte aus den Schattenregistern beim Aufruf, solange Kamera und Skripte fehlen) und
+// muss am Ende jedes Bildes dieselben BG-Zeichen, Tilemaps und CGRAM-Zeilen haben.
+// Aufnahme: <rom-ordner>/../field/cap4 oder EVERMORE_FIELD_CAPTURE.
+EVERMORE_TEST_DATA(field_sequence_matches_capture) {
+    std::filesystem::path dir;
+    {
+        char buf[MAX_PATH] = {};
+        const DWORD n = GetEnvironmentVariableA("EVERMORE_FIELD_CAPTURE", buf, MAX_PATH);
+        dir = n > 0 && n < MAX_PATH ? std::filesystem::path(buf) : std::filesystem::path(rom_dir).parent_path() / "field" / "cap4";
+    }
+    std::vector<std::uint8_t> bin, ev;
+    if (!read_all(dir / "frames.bin", bin) || !read_all(dir / "events.txt", ev)) {
+        std::printf("     übersprungen: keine Feldaufnahme unter %s\n", dir.string().c_str());
+        return;
+    }
+    constexpr std::size_t kCg = 34, kMaps = kCg + 512, kChars = kMaps + 0x1800, kW0 = kChars + 0x8000,
+                          kW1 = kW0 + 0x2000, kRec = kW1 + 0xA0;
+    std::map<int, std::size_t> record;  // Bild -> Offset in frames.bin
+    for (std::size_t o = 0; o + kRec <= bin.size(); o += kRec)
+        record[static_cast<int>(bin[o] | bin[o + 1] << 8 | bin[o + 2] << 16 | bin[o + 3] << 24)] = o;
+    struct Event { std::string name; int frame, arg[4]; };
+    std::vector<Event> events;
+    {
+        std::string text(ev.begin(), ev.end());
+        std::size_t p = 0;
+        while (p < text.size()) {
+            std::size_t e = text.find('\n', p);
+            if (e == std::string::npos) e = text.size();
+            char name[16] = {};
+            Event x{};
+            x.arg[0] = -1;
+            if (std::sscanf(text.substr(p, e - p).c_str(), "%15s %d %d %d %d %d", name, &x.frame, &x.arg[0], &x.arg[1],
+                            &x.arg[2], &x.arg[3]) >= 2) {
+                x.name = name;
+                events.push_back(x);
+            }
+            p = e + 1;
+        }
+    }
+    std::vector<std::uint8_t> rom;
+    const std::string rom_path = rom_dir + "/Secret of Evermore (Europe).sfc";
+    load_rom(std::wstring(rom_path.begin(), rom_path.end()), rom);
+    if (rom.empty()) return check(false, "Europa-ROM geladen");
+
+    std::unique_ptr<Room> room;
+    std::unique_ptr<FieldScene> field;
+    FieldCarry carry;  // Bank $7F und Streaming-Puffer über alle Karten des Laufs
+    bool filled = false, objects = false;
+    int objects_frames = 0;
+    int bank_checked = 0, bank_ok = 0;
+    int map = -1, frames = 0, ok_chars = 0, ok_maps = 0, ok_cg = 0, cg_frames = 0, map_frames = 0;
+    int first_bad_chars = -1, first_bad_maps = -1, first_bad_cg = -1;
+    auto finish = [&]() {
+        if (!field || frames == 0) return;
+        char msg[300];
+        std::snprintf(msg, sizeof(msg),
+                      "Karte %d, %d Bilder: Zeichen gleich in %d (erstes anders %d), Tilemaps in %d von %d (erstes "
+                      "anders %d, %d Bilder nach Objektstempeln nicht verglichen), CGRAM-Zeilen 1-7 in %d von %d "
+                      "(erstes anders %d)",
+                      map, frames, ok_chars, first_bad_chars, ok_maps, map_frames, first_bad_maps, objects_frames, ok_cg,
+                      cg_frames, first_bad_cg);
+        check(ok_chars == frames && ok_maps == map_frames && ok_cg == cg_frames, msg);
+        evermore::test::progress("field_sequence_map" + std::to_string(map), ok_chars + ok_maps + ok_cg,
+                                 frames + map_frames + cg_frames);
+    };
+    std::size_t ei = 0;
+    for (const auto& [f, off] : record) {
+        const std::uint8_t* r = bin.data() + off;
+        const int rec_map = r[4] | r[5] << 8;
+        for (; ei < events.size() && events[ei].frame <= f; ++ei) {
+            const Event& e = events[ei];
+            if (e.name == "load") {
+                finish();
+                if (field) carry = field->carry();
+                field.reset();
+                frames = ok_chars = ok_maps = ok_cg = cg_frames = map_frames = 0;
+                first_bad_chars = first_bad_maps = first_bad_cg = -1;
+                filled = objects = false;
+                objects_frames = 0;
+                map = e.arg[0];
+                // Auch der Titel (Karte 97) füllt und streamt mit denselben Routinen; er läuft hier mit, damit Bank
+                // $7F und Puffer so an Karte 49 übergehen wie im Spiel. Verglichen werden nur die Feldkarten.
+                room = std::make_unique<Room>(read_room(rom, map));
+                field = std::make_unique<FieldScene>(*room, std::move(carry));
+                carry = {};
+                continue;
+            }
+            if (!field) continue;
+            if (e.name == "fill") {
+                // Bank $7F beim Füllen gegen den Abzug, bis $A000 (dahinter legen andere Teile des Spiels Daten ab)
+                std::vector<std::uint8_t> want;
+                const std::vector<std::uint8_t> bank = field->carry().bank7f;
+                if (read_all(dir / ("bank7f_" + std::to_string(e.frame) + ".bin"), want) && want.size() == 0x10000) {
+                    ++bank_checked;
+                    const bool same = std::equal(bank.begin(), bank.begin() + 0xA000, want.begin());
+                    bank_ok += same;
+                    if (!same) {
+                        std::size_t i = 0;
+                        while (bank[i] == want[i]) ++i;
+                        std::printf("     Bank $7F beim Füllen in Bild %d ab $%04zX anders\n", e.frame, i);
+                    }
+                }
+            }
+            // Objekte aus Abschnitt 3 (Türen u. ä.): ein Skriptbefehl (Handler $8CE1CC) stellt ihren Zustand über
+            // $90A372 um, die Feldroutine stempelt dann andere Zellen. Nicht nachgebaut; ab hier keine Tilemaps.
+            if (e.name == "objs") objects = true;
+            if (e.name == "nmi") field->nmi();
+            else if (e.name == "anim") field->tick_animation();
+            else if (e.name == "pal") field->tick_palettes();
+            else if (e.name == "fill" || e.name == "stream") {
+                // Scrollschatten $010E/$0110/$0112/$0114 im Moment des Aufrufs (aus der Aufnahme)
+                field->hofs[0] = static_cast<std::uint16_t>(e.arg[0]);
+                field->vofs[0] = static_cast<std::uint16_t>(e.arg[1]);
+                field->hofs[1] = static_cast<std::uint16_t>(e.arg[2]);
+                field->vofs[1] = static_cast<std::uint16_t>(e.arg[3]);
+                if (e.name == "fill") {
+                    field->fill_tilemaps();
+                    filled = true;
+                } else {
+                    field->stream_tilemaps();
+                }
+            }
+        }
+        if (!field || !field_map(map) || rec_map != map || !filled) continue;  // vor dem ersten Füllen lädt der Lader noch
+        ++frames;
+        bool chars = true;
+        for (int slot = 0; slot < static_cast<int>(room->graphics.size()) && slot < 256 && chars; ++slot)
+            for (int q : {0, 1, 16, 17}) {
+                const std::size_t o = static_cast<std::size_t>(slot_chr(slot) + q) * 32;
+                chars = chars && std::memcmp(field->vram.data() + 0x4000 + o, r + kChars + o, 32) == 0;
+            }
+        ok_chars += chars;
+        if (!chars && first_bad_chars < 0) first_bad_chars = f;
+        if (objects) {
+            ++objects_frames;
+        } else {
+            ++map_frames;
+            const bool maps = std::memcmp(field->vram.data(), r + kMaps, 0x1000) == 0;
+            ok_maps += maps;
+            if (!maps && first_bad_maps < 0) {
+                first_bad_maps = f;
+                std::string where;
+                int n = 0;
+                for (int i = 0; i < 0x800; ++i) {
+                    const std::uint16_t a = word(field->vram, 2 * static_cast<std::size_t>(i)),
+                                        b = static_cast<std::uint16_t>(r[kMaps + 2 * i] | r[kMaps + 2 * i + 1] << 8);
+                    if (a != b && n++ < 6) {
+                        char t[48];
+                        std::snprintf(t, sizeof(t), " BG%d[%d,%d] %04X/%04X", i / 0x400 + 1, (i & 0x3FF) % 32, (i & 0x3FF) / 32, a, b);
+                        where += t;
+                    }
+                }
+                std::printf("     Karte %d Bild %d: %d Tilemap-Einträge anders:%s\n", map, f, n, where.c_str());
+            }
+        }
+        // CGRAM-Zeilen 1 bis 7 nur bei vollem Bild: Blenden und Blitze schreiben die Skripte.
+        if ((r[kCg - 8 + 4] & 0x8F) == 0x0F) {
+            ++cg_frames;
+            bool cg = true;
+            for (std::size_t i = 16; i < 128; ++i)
+                cg = cg && field->cgram[i] == static_cast<std::uint16_t>(r[kCg + 2 * i] | r[kCg + 2 * i + 1] << 8);
+            ok_cg += cg;
+            if (!cg && first_bad_cg < 0) {
+                first_bad_cg = f;
+                std::string where;
+                for (std::size_t i = 16, n = 0; i < 128; ++i) {
+                    const auto b = static_cast<std::uint16_t>(r[kCg + 2 * i] | r[kCg + 2 * i + 1] << 8);
+                    if (field->cgram[i] != b && n++ < 6) {
+                        char t[32];
+                        std::snprintf(t, sizeof(t), " %zu:%04X/%04X", i, field->cgram[i], b);
+                        where += t;
+                    }
+                }
+                std::printf("     Karte %d Bild %d: CGRAM anders:%s\n", map, f, where.c_str());
+            }
+        }
+    }
+    finish();
+    check(bank_ok == bank_checked, "Bank $7F bis $A000 beim Füllen gleich in " + std::to_string(bank_ok) + " von " +
+                                       std::to_string(bank_checked) + " Abzügen");
+}
