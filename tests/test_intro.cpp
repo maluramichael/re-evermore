@@ -7,6 +7,7 @@
 // und Takt je Durchlauf (PassClock) auf den Takt, in dem sie liegen, und werden dort verglichen.
 #include <algorithm>
 #include <cstdio>
+#include <cstdlib>
 #include <format>
 #include <fstream>
 #include <functional>
@@ -116,6 +117,7 @@ constexpr const char* kKeys[] = {"g",  "m",  "b",  "fd", "tx", "ty", "sp", "bf",
 
 struct Tally {
     int passes = 0, equal = 0, figures_equal = 0;
+    int shake_tolerated = 0;  // Durchläufe mit Beben, deren Ausschnitt nur im Zufallsversatz abweicht
     int first_map_passes = 0, first_map_figures_equal = 0;  // Karte 49: dort sind die Figurenfelder Pflicht
     std::string first_figures;                              // erster Durchlauf mit anderen Figurenfeldern
     std::map<std::string, int> bad;
@@ -123,15 +125,39 @@ struct Tally {
     bool detail = false;  // beim ersten abweichenden Durchlauf alle Felder melden
 };
 
+// Benannte Ausnahme: beim Beben ($C3 != 0) zieht das Spiel den Versatz $C5/$C7 aus dem Zufall ($9098AA). Den Zufall
+// verbraucht das Original auch in seiner Leerlaufschleife ($8F97C8 nach $808FED: Wegsuche der Steuerblöcke, bis der
+// Bildzähler $0100 weiterspringt), also abhängig von der CPU-Zeit; das baut die Engine nicht nach (docs/plan.md,
+// verlorene Takte). Dann gilt der Ausschnitt cx/cy als gleich, wenn die Kamera bf/c1 gleich ist (strikt verglichen)
+// und beide Versätze im Ausschlag $2409/$240B liegen.
+bool shake_only(const IntroScene& scene, const TracePass& t, const std::map<std::string, std::string>& e,
+                const std::string& k) {
+    const script::Vm& vm = scene.script();
+    if (vm.r16(script::kShakeOn) == 0 || (k != "cx" && k != "cy")) return false;
+    const std::string base = k == "cx" ? "bf" : "c1";
+    const auto it = t.v.find(base);
+    if (it == t.v.end()) return false;
+    const auto value = [](const std::string& h) { return static_cast<std::uint16_t>(std::stoul(h, nullptr, 16)); };
+    const int amount = vm.r16(static_cast<std::uint16_t>(script::kShakeAmount + (k == "cx" ? 0 : 2)));
+    const auto within = [amount](std::uint16_t view, std::uint16_t cam) {
+        return std::abs(static_cast<std::int16_t>(view - cam)) <= amount;
+    };
+    return within(value(e.at(k)), value(e.at(base))) && within(value(t.v.at(k)), value(it->second));
+}
+
 void compare_pass(const IntroScene& scene, const TracePass& t, Tally& tally) {
     ++tally.passes;
     const auto e = engine_view(scene);
-    bool same = true;
+    bool same = true, shaken = false;
     for (const char* k : kKeys) {
         const auto it = t.v.find(k);
         if (it == t.v.end()) continue;
         const std::string want = std::string(k) == "ent" ? trace_figures(it->second) : it->second;
         if (e.at(k) == want) continue;
+        if (shake_only(scene, t, e, k)) {
+            shaken = true;
+            continue;
+        }
         if (same && tally.first.empty())
             tally.first = std::format("Takt {:X} (Bild {}, Szene {}):", t.tick, t.frame, scene.frame());
         if (same && tally.first.back() == ':') tally.detail = true;
@@ -142,6 +168,7 @@ void compare_pass(const IntroScene& scene, const TracePass& t, Tally& tally) {
     }
     tally.detail = false;
     tally.equal += same;
+    tally.shake_tolerated += same && shaken;
     if (const auto it = t.v.find("ent"); it != t.v.end()) {
         const bool figs = e.at("fig") == it->second;
         tally.figures_equal += figs;
@@ -425,6 +452,9 @@ EVERMORE_TEST_DATA(intro_matches_mesen_trace) {
                       tally.first_map_figures_equal, tally.first_map_passes));
     if (!tally.first_figures.empty())
         std::printf("     Figurenfelder zuerst anders: %s\n", tally.first_figures.c_str());
+    if (tally.shake_tolerated > 0)
+        std::printf("     davon %d Durchläufe mit Beben, Ausschnitt nur im Zufallsversatz anders (Leerlauf $8F97C8)\n",
+                    tally.shake_tolerated);
     compare_sounds(rom_dir, scene, trace_clock, runner.clock, runner.last_tick());
 }
 

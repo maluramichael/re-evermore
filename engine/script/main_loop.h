@@ -10,6 +10,11 @@ namespace evermore::script {
 // die Kamera im Original der Figur ($909EB5); das ist noch nicht nachgebaut, die Kamera bleibt dann stehen.
 void move_camera(Vm& vm);
 
+// Beben ($9098AA, vor der Kamera): solange $C3 steht, je Durchlauf ein Zufallszug; Versatz $C5 aus dem unteren Byte
+// des Ergebnisses, $C7 aus dem oberen Byte von $0133 danach, je im Bereich -a bis a ($2409, $240B). carry: Übertrag
+// in den Zufall (im Original der Stand nach $90A6F4).
+void shake_camera(Vm& vm, bool carry = false);
+
 // Kartengrenzen in Pixeln ($23E9-$23EF), vom Kartenlader gesetzt, dazu der größte Ausschnitt $08F6/$08F8.
 struct MapBounds {
     std::uint16_t left = 0, top = 0, right = 0, bottom = 0;

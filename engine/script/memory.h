@@ -63,6 +63,9 @@ constexpr std::uint16_t kCamTargetY = kVarsA + 0x1D5;          // $242D
 constexpr std::uint16_t kCamSpeed = kVarsA + 0x1D7;            // $242F, 1/16 Pixel je Durchlauf
 constexpr std::uint16_t kCamX = 0x00BF, kCamY = 0x00C1;        // Kamera ohne Wackeln
 constexpr std::uint16_t kShakeX = 0x00C5, kShakeY = 0x00C7;    // Versatz (Beben)
+constexpr std::uint16_t kShakeOn = 0x00C3;                     // Beben an (SCREEN_SHAKE $8D zählt hoch)
+constexpr std::uint16_t kShakeAmount = 0x2409;                 // Ausschlag x, $240B y
+constexpr std::uint16_t kShakeExtra = 0x00C9;                  // $909893 leert es mit, Bedeutung offen
 constexpr std::uint16_t kScrollX = 0x0059, kScrollY = 0x005B;  // sichtbarer Ausschnitt
 constexpr std::uint16_t kScrollMaxX = 0x08F6, kScrollMaxY = 0x08F8;
 constexpr std::uint16_t kCamFraction = 0x0F3A;

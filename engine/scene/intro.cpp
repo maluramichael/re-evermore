@@ -266,6 +266,9 @@ void IntroScene::end_pass() {
     script::step_fade(vm_);
     volume_step();
     field_->tick_objects();
+    // Den Übertrag aus $90A6F4 in den Zufall baut die Engine nicht nach; der Zufall selbst hängt hier ohnehin an der
+    // Leerlaufarbeit des Originals ($8F97C8, tests/test_intro.cpp).
+    script::shake_camera(vm_);
     script::move_camera(vm_);
     sync_field_camera();
     const int tile_changes = field_->tick_animation();

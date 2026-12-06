@@ -1,6 +1,7 @@
 // Skript-VM (engine/script): Ausdrücke und Ablauf an einer Mini-ROM, dazu das Startskript der Titelszene (Karte 97)
 // Takt für Takt gegen den Mesen-Mitschnitt (secret-of-evermore-re/tools/mesen/title_script_trace.lua).
 #include <algorithm>
+#include <array>
 #include <format>
 #include <fstream>
 #include <functional>
@@ -554,5 +555,31 @@ EVERMORE_TEST(script_unhide_text) {
             check(vm.error.empty() && vm.r16(kMessageTimer) == 0, "UNHIDE_TEXT löscht Bit 15");
         else
             check(!vm.error.empty(), "mit laufender Meldung ohne Nachbau: " + vm.error);
+    }
+}
+
+// Beben ($9098AA) an zwei Durchläufen des Originals (secret-of-evermore-re tools/mesen/intro_rng_watch.lua, Bild
+// 15424/15425): Zufallswörter $0133-$0139 und Übertrag vor dem Zug, Versatz aus dem Vorspann-Mitschnitt (cx - bf,
+// cy - c1).
+EVERMORE_TEST(shake_offsets_like_original) {
+    const std::vector<std::uint8_t> none;
+    struct Case {
+        std::array<std::uint16_t, 4> rng;
+        bool carry;
+        std::int16_t x, y;
+    };
+    constexpr Case kCases[] = {{{0x960F, 0xE092, 0x833E, 0xE907}, false, 2, 3},
+                               {{0xF118, 0x6EF0, 0x61F3, 0xFF05}, true, -3, -2}};
+    for (const Case& c : kCases) {
+        script::Vm vm{Bytes(none)};
+        for (std::size_t i = 0; i < c.rng.size(); ++i)
+            vm.w16(static_cast<std::uint16_t>(script::kRng + 2 * i), c.rng[i]);
+        vm.w16(script::kShakeOn, 1);
+        vm.w16(script::kShakeAmount, 4);
+        vm.w16(script::kShakeAmount + 2u, 4);
+        script::shake_camera(vm, c.carry);
+        const auto x = static_cast<std::int16_t>(vm.r16(script::kShakeX));
+        const auto y = static_cast<std::int16_t>(vm.r16(script::kShakeY));
+        check(x == c.x && y == c.y, std::format("Beben {}/{} (Original {}/{})", x, y, c.x, c.y));
     }
 }

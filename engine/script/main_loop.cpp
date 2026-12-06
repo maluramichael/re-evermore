@@ -47,6 +47,19 @@ void move_camera(Vm& vm) {
     vm.w16(kCamView + 6u, u16(y + 0xE0));
 }
 
+void shake_camera(Vm& vm, bool carry) {
+    if (vm.r16(kShakeOn) == 0) return;
+    const std::uint16_t r = vm.rand(carry);
+    // Multiplikation 8 x 8 Bit ($4202/$4203), oberes Byte des Produkts.
+    const auto offset = [&vm](std::uint8_t random, std::uint16_t amount_at) {
+        const std::uint8_t amount = vm.mem[amount_at];
+        const unsigned product = random * static_cast<std::uint8_t>(amount * 2 + 1);
+        return u16((product >> 8) - vm.r16(amount_at));
+    };
+    vm.w16(kShakeX, offset(static_cast<std::uint8_t>(r), kShakeAmount));
+    vm.w16(kShakeY, offset(vm.mem[kRng + 1u], u16(kShakeAmount + 2)));
+}
+
 void set_map_bounds(Vm& vm, const MapBounds& b) {
     vm.w16(kMapBounds, b.left);
     vm.w16(kMapBounds + 2u, b.top);

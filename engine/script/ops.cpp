@@ -84,6 +84,20 @@ void install_brightness(Vm& vm, ScriptHost& host) {
     });
 }
 
+void install_shake(Vm& vm) {
+    vm.set_op(0x8D, [](Vm& v) {  // SCREEN_SHAKE ($8CE786): an ($90989C, Ausschlag 4) oder aus ($909893)
+        if (v.fetch8() != 0) {
+            constexpr std::uint16_t kDefaultAmount = 4;
+            v.w16(kShakeOn, u16(v.r16(kShakeOn) + 1));
+            v.w16(kShakeAmount, kDefaultAmount);
+            v.w16(kShakeAmount + 2u, kDefaultAmount);
+        } else {
+            for (const std::uint16_t a : {kShakeOn, kShakeX, kShakeY, kShakeExtra}) v.w16(a, 0);
+        }
+        return true;
+    });
+}
+
 void install_layers(Vm& vm, ScriptHost& host) {
     // $82 ($8CE610) und $83 ($8CE648) schreiben TM/TS/CGADSUB/CGWSEL direkt in die Register (an den Wirt); Zustand
     // ist dazu das HUD-Bit $0B29 = Flag $497.
@@ -249,6 +263,7 @@ void install_common_ops(Vm& vm, ScriptHost& host) {
     install_variable_writes(vm);
     install_brightness(vm, host);
     install_layers(vm, host);
+    install_shake(vm);
     install_audio(vm, host);
     install_color_fade(vm, host);
     install_objects(vm, host);
