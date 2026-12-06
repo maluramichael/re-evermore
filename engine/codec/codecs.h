@@ -2,15 +2,15 @@
 // Die drei Kompressionsverfahren der Karten von Secret of Evermore, nach C++ portiert aus
 // secret-of-evermore-re (soe/mapbake.py, soe/lz.py; docs/compression.md). Alle gegen Mesen2-Dumps byte-genau
 // geprüft (Karte 16: Raster, Stempel, Zeichen). Eingaben sind ROM-Bytes, Ausgaben eigene Daten; Lesen über das
-// Ende der ROM hinaus wird abgefangen (std::out_of_range).
+// Ende der ROM hinaus und kaputte Blöcke werfen std::runtime_error mit dem Dateioffset im Text.
 #include <cstddef>
 #include <cstdint>
-#include <span>
 #include <vector>
 
-namespace evermore {
+// Bytes (Sicht auf die ROM) liegt in core/bytes.h; über diesen Header bleibt es für alle Nutzer der Codecs sichtbar.
+#include "core/bytes.h"
 
-using Bytes = std::span<const std::uint8_t>;
+namespace evermore {
 
 // Opcode 3, LZSS ($8C9C5E). src zeigt auf das Opcode-Byte 0x03, danach [size:2] und der Bitstrom.
 // 4096-Byte-Ringpuffer, Steuerbit 1 = Literal, 0 = 16-Bit-Token (Position-1 << 4 | Länge-2), Position 0 = Ende.

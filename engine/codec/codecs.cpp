@@ -1,25 +1,29 @@
 #include "codec/codecs.h"
 
+#include <cstdio>
 #include <stdexcept>
+#include <string>
 
 namespace evermore {
 namespace {
 
-std::uint8_t at(Bytes rom, std::size_t i) {
-    if (i >= rom.size()) throw std::out_of_range("read past the end of the ROM");
-    return rom[i];
+// Fehlertext mit Dateioffset des Blocks, z. B. "LZSS block expected (opcode 3) at offset 0x1C2F40".
+std::runtime_error block_error(const char* what, std::size_t offset) {
+    char text[32];
+    std::snprintf(text, sizeof(text), " at offset 0x%06zX", offset);
+    return std::runtime_error(what + std::string(text));
 }
 
 }  // namespace
 
 std::vector<std::uint8_t> lzss_decompress(Bytes rom, std::size_t src) {
-    if (at(rom, src) != 0x03) throw std::runtime_error("LZSS block expected (opcode 3)");
-    const std::size_t size = at(rom, src + 1) | at(rom, src + 2) << 8;
+    if (read_u8(rom, src) != 0x03) throw block_error("LZSS block expected (opcode 3)", src);
+    const std::size_t size = read_u16(rom, src + 1);
     std::size_t p = src + 3;
     unsigned bitbuf = 0, nbits = 0;
     auto bit = [&]() -> unsigned {
         if (nbits == 0) {
-            bitbuf = at(rom, p++);
+            bitbuf = read_u8(rom, p++);
             nbits = 8;
         }
         --nbits;
@@ -58,7 +62,7 @@ std::vector<std::uint8_t> lzss_decompress(Bytes rom, std::size_t src) {
 
 std::vector<std::uint16_t> grid_decompress(Bytes rom, std::size_t src, int width, int height, unsigned fc4) {
     // Nachbau von soe/mapbake.py::_Op7: das WRAM-Fenster in Bank $7F als Bytefeld, Register wie im Original.
-    if (at(rom, src) != 0x07) throw std::runtime_error("grid block expected (opcode 7)");
+    if (read_u8(rom, src) != 0x07) throw block_error("grid block expected (opcode 7)", src);
     const unsigned faa = static_cast<unsigned>(width * height * 2);  // BASE: Ende des Rasters
     const unsigned f48 = static_cast<unsigned>(width * 2);           // Zeilenlänge in Byte
     std::vector<std::uint8_t> mem(0x20000, 0);
@@ -85,7 +89,7 @@ std::vector<std::uint16_t> grid_decompress(Bytes rom, std::size_t src, int width
         unsigned v = 0;
         for (unsigned k = 0; k < n; ++k) {
             const std::size_t b = bi + k;
-            v = (v << 1) | ((at(rom, p0 + (b >> 3)) >> (7 - (b & 7))) & 1);
+            v = (v << 1) | ((read_u8(rom, p0 + (b >> 3)) >> (7 - (b & 7))) & 1);
         }
         return v;
     };
@@ -112,7 +116,7 @@ std::vector<std::uint16_t> grid_decompress(Bytes rom, std::size_t src, int width
     out.reserve(faa / 2);
     int guard = 0;
     while (Y != faa) {
-        if (++guard > 400000) throw std::runtime_error("grid codec does not terminate");
+        if (++guard > 400000) throw block_error("grid codec does not terminate", src);
         const unsigned top5 = peek(5);
         unsigned w;
         if (top5 < 4) {
@@ -152,7 +156,7 @@ std::vector<std::uint16_t> grid_decompress(Bytes rom, std::size_t src, int width
 std::vector<std::uint8_t> tile_decompress(Bytes rom, std::size_t src) {
     constexpr std::size_t kSize = 128;
     std::vector<std::uint8_t> out(kSize, 0);
-    const std::uint8_t info = at(rom, src);
+    const std::uint8_t info = read_u8(rom, src);
     if (!(info & 0x80)) {
         // Unkomprimiert wie $8CCC73: Bit 6 = vorn ein Füllstück (Byte 1: Länge in Wörtern; mit Bit 7 ein Füllwort aus
         // den nächsten zwei Bytes, sonst Nullen), dann (info & 0x3F) + 1 Datenwörter, ohne Bit 6 (info & 0x7F) + 1
@@ -161,11 +165,11 @@ std::vector<std::uint8_t> tile_decompress(Bytes rom, std::size_t src) {
         std::uint16_t fill = 0;
         if (info & 0x40) {
             words = (info & 0x3Fu) + 1u;
-            const std::uint8_t b1 = at(rom, src + 1);
+            const std::uint8_t b1 = read_u8(rom, src + 1);
             header = 1;
             if (b1 & 0x80) {
                 lead = b1 & 0x3Fu;
-                fill = static_cast<std::uint16_t>(at(rom, src + 2) | at(rom, src + 3) << 8);
+                fill = read_u16(rom, src + 2);
                 base += 3;  // so rechnet der Spielcode die Datenquelle (Basis + 3, Kopf 3)
                 header = 3;
             } else {
@@ -184,7 +188,7 @@ std::vector<std::uint8_t> tile_decompress(Bytes rom, std::size_t src) {
         for (std::size_t i = 0; i < lead; ++i) put(fill);
         std::uint16_t last = fill;
         for (std::size_t i = 0; i < words; ++i) {
-            last = static_cast<std::uint16_t>(at(rom, data + 2 * i) | at(rom, data + 2 * i + 1) << 8);
+            last = read_u16(rom, data + 2 * i);
             put(last);
         }
         while (w < kSize / 2) put(last);
@@ -193,7 +197,7 @@ std::vector<std::uint8_t> tile_decompress(Bytes rom, std::size_t src) {
     std::size_t data = src + (info & 0x7F), cmd = src + 1, op = 0;
     bool second = false;
     auto read4 = [&]() -> unsigned {
-        const std::uint8_t v = at(rom, cmd);
+        const std::uint8_t v = read_u8(rom, cmd);
         const unsigned r = second ? (v & 0x0F) : (v >> 4);
         if (second) ++cmd;
         second = !second;
@@ -201,38 +205,93 @@ std::vector<std::uint8_t> tile_decompress(Bytes rom, std::size_t src) {
     };
     auto prev = [&](std::size_t i) -> std::uint8_t { return i < 2 ? 0 : out[i - 2]; };
     while (op < kSize) {
-        std::uint8_t ind = at(rom, data++);
+        std::uint8_t ind = read_u8(rom, data++);
         for (int b = 0; b < 8 && op < kSize; ++b, ind = static_cast<std::uint8_t>(ind << 1)) {
             if (!(ind & 0x80)) {
-                out[op] = at(rom, data);
-                out[op + 1] = at(rom, data + 1);
+                out[op] = read_u8(rom, data);
+                out[op + 1] = read_u8(rom, data + 1);
                 data += 2;
                 op += 2;
                 continue;
             }
             const unsigned mode = read4();
             switch (mode) {
-            case 0: out[op] = 0x00; out[op + 1] = 0x00; op += 2; break;
-            case 1: out[op] = 0xFF; out[op + 1] = 0x00; op += 2; break;
-            case 2: out[op] = 0x00; out[op + 1] = 0xFF; op += 2; break;
-            case 3: out[op] = 0xFF; out[op + 1] = 0xFF; op += 2; break;
-            case 4: out[op] = at(rom, data++); out[op + 1] = 0x00; op += 2; break;
-            case 5: out[op] = at(rom, data++); out[op + 1] = 0xFF; op += 2; break;
-            case 6: out[op] = 0x00; out[op + 1] = at(rom, data++); op += 2; break;
-            case 7: out[op] = 0xFF; out[op + 1] = at(rom, data++); op += 2; break;
-            case 8: { const std::uint8_t v = at(rom, data++); out[op] = v; out[op + 1] = v; op += 2; break; }
-            case 9: case 10: case 11: case 12: {
-                const unsigned n = mode - 8 + (mode == 12 ? read4() : 0);
-                for (unsigned k = 0; k < n && op < kSize; ++k) {
-                    out[op] = prev(op);
-                    out[op + 1] = op < 2 ? 0 : out[op - 1];
+                case 0:
+                    out[op] = 0x00;
+                    out[op + 1] = 0x00;
                     op += 2;
+                    break;
+                case 1:
+                    out[op] = 0xFF;
+                    out[op + 1] = 0x00;
+                    op += 2;
+                    break;
+                case 2:
+                    out[op] = 0x00;
+                    out[op + 1] = 0xFF;
+                    op += 2;
+                    break;
+                case 3:
+                    out[op] = 0xFF;
+                    out[op + 1] = 0xFF;
+                    op += 2;
+                    break;
+                case 4:
+                    out[op] = read_u8(rom, data++);
+                    out[op + 1] = 0x00;
+                    op += 2;
+                    break;
+                case 5:
+                    out[op] = read_u8(rom, data++);
+                    out[op + 1] = 0xFF;
+                    op += 2;
+                    break;
+                case 6:
+                    out[op] = 0x00;
+                    out[op + 1] = read_u8(rom, data++);
+                    op += 2;
+                    break;
+                case 7:
+                    out[op] = 0xFF;
+                    out[op + 1] = read_u8(rom, data++);
+                    op += 2;
+                    break;
+                case 8: {
+                    const std::uint8_t v = read_u8(rom, data++);
+                    out[op] = v;
+                    out[op + 1] = v;
+                    op += 2;
+                    break;
                 }
-                break;
-            }
-            case 13: out[op] = prev(op); out[op + 1] = at(rom, data++); op += 2; break;
-            case 14: out[op] = at(rom, data++); out[op + 1] = prev(op + 1); op += 2; break;
-            case 15: { const std::uint8_t v = at(rom, data++); out[op] = v; out[op + 1] = static_cast<std::uint8_t>(v ^ 0xFF); op += 2; break; }
+                case 9:
+                case 10:
+                case 11:
+                case 12: {
+                    const unsigned n = mode - 8 + (mode == 12 ? read4() : 0);
+                    for (unsigned k = 0; k < n && op < kSize; ++k) {
+                        out[op] = prev(op);
+                        out[op + 1] = op < 2 ? 0 : out[op - 1];
+                        op += 2;
+                    }
+                    break;
+                }
+                case 13:
+                    out[op] = prev(op);
+                    out[op + 1] = read_u8(rom, data++);
+                    op += 2;
+                    break;
+                case 14:
+                    out[op] = read_u8(rom, data++);
+                    out[op + 1] = prev(op + 1);
+                    op += 2;
+                    break;
+                case 15: {
+                    const std::uint8_t v = read_u8(rom, data++);
+                    out[op] = v;
+                    out[op + 1] = static_cast<std::uint8_t>(v ^ 0xFF);
+                    op += 2;
+                    break;
+                }
             }
         }
     }

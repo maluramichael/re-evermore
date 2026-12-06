@@ -2,18 +2,18 @@
 
 #include <algorithm>
 
+#include "core/bytes.h"
 #include "gfx/ppu_render.h"
 
 namespace evermore {
 namespace {
 
-constexpr int kChrByte = 0x4000;   // Zeichen der Karte im VRAM (Wort $2000)
-constexpr int kBg1Map = 0x0000;    // Wortadressen der Tilemaps
+constexpr int kChrByte = 0x4000;  // Zeichen der Karte im VRAM (Wort $2000)
+constexpr int kBg1Map = 0x0000;   // Wortadressen der Tilemaps
 constexpr int kBg2Map = 0x0400;
 
 void put_word(PpuState& s, int word, std::uint16_t v) {
-    s.vram[static_cast<std::size_t>(word) * 2] = static_cast<std::uint8_t>(v);
-    s.vram[static_cast<std::size_t>(word) * 2 + 1] = static_cast<std::uint8_t>(v >> 8);
+    write_u16(s.vram, static_cast<std::size_t>(word) * 2, v);
 }
 
 // Eine 16x16-Kachel aus vier leeren 8x8-Zeichen für Zellen außerhalb der Karte (dort bleibt das Bild schwarz).
@@ -22,7 +22,8 @@ int blank_chr(const Room& room) {
         const std::size_t o = static_cast<std::size_t>(c) * 32;
         if (o + 32 > room.chars.size()) return false;
         return std::all_of(room.chars.begin() + static_cast<std::ptrdiff_t>(o),
-                           room.chars.begin() + static_cast<std::ptrdiff_t>(o + 32), [](std::uint8_t b) { return b == 0; });
+                           room.chars.begin() + static_cast<std::ptrdiff_t>(o + 32),
+                           [](std::uint8_t b) { return b == 0; });
     };
     for (int c = 0; c + 17 < 1024; ++c)
         if ((c & 15) != 15 && empty(c) && empty(c + 1) && empty(c + 16) && empty(c + 17)) return c;
@@ -33,7 +34,8 @@ int blank_chr(const Room& room) {
 
 PpuState room_view_state(const Room& room, int x, int y) {
     PpuState s;
-    std::copy(room.chars.begin(), room.chars.begin() + static_cast<std::ptrdiff_t>(std::min<std::size_t>(room.chars.size(), 0x8000)),
+    std::copy(room.chars.begin(),
+              room.chars.begin() + static_cast<std::ptrdiff_t>(std::min<std::size_t>(room.chars.size(), 0x8000)),
               s.vram.begin() + kChrByte);
     for (std::size_t r = 0; r < 8; ++r)
         for (std::size_t c = 0; c < 16; ++c) s.cgram[r * 16 + c] = room.cgram[r][c];

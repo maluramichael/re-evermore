@@ -5,6 +5,8 @@
 #include <sstream>
 #include <vector>
 
+#include "core/bytes.h"
+
 namespace evermore {
 namespace {
 
@@ -152,8 +154,7 @@ bool load_ppu_memory(const std::wstring& dir, PpuState& s, std::string& error) {
     if (!read_file(dir + L"\\oam.bin", oam) || oam.size() != 544)
         return error = "oam.bin fehlt oder hat nicht 544 Byte", false;
     s.vram = std::move(vram);
-    for (std::size_t i = 0; i < 256; ++i)
-        s.cgram[i] = static_cast<std::uint16_t>(cgram[2 * i] | (cgram[2 * i + 1] << 8));
+    for (std::size_t i = 0; i < 256; ++i) s.cgram[i] = read_u16(cgram, 2 * i);
     for (std::size_t i = 0; i < 544; ++i) s.oam[i] = oam[i];
     return true;
 }

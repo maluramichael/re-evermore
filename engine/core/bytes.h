@@ -1,19 +1,55 @@
 #pragma once
-// Little-endian lesen und schreiben (ROM, WRAM-Abzüge, VRAM). Ohne Prüfung: die Aufrufer prüfen die Größe an der
-// Extraktionsgrenze.
+// Little-endian lesen und schreiben (ROM, WRAM-Abzüge, VRAM) und ROM-Adressen umrechnen. Die einzige Stelle dafür
+// (docs/conventions.md, "Kein doppelter Code").
+//
+// read_u8/read_u16/read_u24 prüfen die Länge und werfen std::runtime_error mit dem Dateioffset im Text: sie sind für
+// die Extraktionsgrenze gedacht (kaputte oder zu kurze Daten). write_u16 prüft nicht; es schreibt im Spiel-Takt in
+// eigene Puffer fester Größe, und dort wird nicht geworfen.
 #include <cstddef>
 #include <cstdint>
+#include <cstdio>
 #include <span>
+#include <stdexcept>
 
 namespace evermore {
 
-inline std::uint16_t read_u16(std::span<const std::uint8_t> b, std::size_t at) {
+// Sicht auf fremde Bytes (ROM, Abzug). Besitz liegt beim Aufrufer.
+using Bytes = std::span<const std::uint8_t>;
+
+// Wirft, wenn [at, at + n) nicht ganz in data liegt.
+inline void require_bytes(Bytes data, std::size_t at, std::size_t n) {
+    if (at <= data.size() && n <= data.size() - at) return;
+    char text[96];
+    std::snprintf(text, sizeof(text), "read of %zu bytes at offset 0x%06zX past the end (size 0x%06zX)", n, at,
+                  data.size());
+    throw std::runtime_error(text);
+}
+
+inline std::uint8_t read_u8(Bytes b, std::size_t at) {
+    require_bytes(b, at, 1);
+    return b[at];
+}
+
+inline std::uint16_t read_u16(Bytes b, std::size_t at) {
+    require_bytes(b, at, 2);
     return static_cast<std::uint16_t>(b[at] | b[at + 1] << 8);
+}
+
+// Drei Byte, z. B. ein Langzeiger lo, mid, bank.
+inline std::uint32_t read_u24(Bytes b, std::size_t at) {
+    require_bytes(b, at, 3);
+    return static_cast<std::uint32_t>(b[at] | b[at + 1] << 8 | b[at + 2] << 16);
 }
 
 inline void write_u16(std::span<std::uint8_t> b, std::size_t at, std::uint16_t v) {
     b[at] = static_cast<std::uint8_t>(v);
     b[at + 1] = static_cast<std::uint8_t>(v >> 8);
+}
+
+// HiROM: Bank $C0-$FF (gespiegelt ab $40 und $80) mit 64 KiB je Bank, Dateioffset = Adresse ohne die oberen zwei
+// Bankbits. Beispiel $E0:FDE4 -> 0x20FDE4.
+constexpr std::size_t hirom_to_file(std::uint32_t snes) {
+    return snes & 0x3FFFFFu;
 }
 
 }  // namespace evermore

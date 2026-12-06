@@ -7,6 +7,7 @@
 #include <string>
 
 #include "check.h"
+#include "core/bytes.h"
 #include "gfx/png.h"
 #include "gfx/ppu_dump.h"
 #include "gfx/ppu_render.h"
@@ -17,8 +18,7 @@ using evermore::test::check;
 namespace {
 
 void put_word(PpuState& s, int word, std::uint16_t v) {
-    s.vram[static_cast<std::size_t>(word) * 2] = static_cast<std::uint8_t>(v);
-    s.vram[static_cast<std::size_t>(word) * 2 + 1] = static_cast<std::uint8_t>(v >> 8);
+    write_u16(s.vram, static_cast<std::size_t>(word) * 2, v);
 }
 
 // Mode 1, BG1: Zeichen ab Wort 0, Tilemap ab Wort 0x400 (BG1SC = 0x04). Kachel 1 ist voll mit Farbe 1 (4 bpp).
@@ -33,7 +33,7 @@ PpuState scene() {
     for (int y = 0; y < 8; ++y) put_word(s, 16 + y, 0x00FF);  // Kachel 1, Ebene 0 voll, Ebene 1 leer
     put_word(s, 0x400, 0x0801);                               // Tilemap (0,0): Kachel 1, Palette 2
     s.cgram[0] = 0x0000;
-    s.cgram[2 * 16 + 1] = 0x0010;  // Rot 16
+    s.cgram[2 * 16 + 1] = 0x0010;                                   // Rot 16
     for (std::size_t i = 0; i < 128; ++i) s.oam[i * 4 + 1] = 0xF0;  // alle OBJ unter das Bild
     return s;
 }
@@ -91,13 +91,14 @@ EVERMORE_TEST(gfx_sprite_over_bg) {
     check(a.at(3, 2) == ppu_color(0x0010) && a.at(4, 1) == ppu_color(0x0010), "daneben BG1");
     s.oam[3] = 0x00;  // Priorität 0: hinter BG1 (Mode 1: OBJ 0 unter BG1 mit Kachelpriorität 0)
     Image b = render(s);
-    check(b.at(4, 2) == ppu_color(0x0010) && b.at(10, 9) == ppu_color(0x7C00), "Priorität 0 hinter BG1, daneben sichtbar");
+    check(b.at(4, 2) == ppu_color(0x0010) && b.at(10, 9) == ppu_color(0x7C00),
+          "Priorität 0 hinter BG1, daneben sichtbar");
 }
 
 EVERMORE_TEST(gfx_color_math_and_window) {
     PpuState s = scene();
-    s.regs.cgwsel = 0x00;       // feste Farbe statt Nebenbild
-    s.regs.cgadsub = 0x41;      // halbe Addition auf BG1
+    s.regs.cgwsel = 0x00;   // feste Farbe statt Nebenbild
+    s.regs.cgadsub = 0x41;  // halbe Addition auf BG1
     s.regs.fixed_color = 0x0008;
     Image a = render(s);
     check(a.at(0, 0) == ppu_color(12), "(16 + 8) / 2 = 12");
