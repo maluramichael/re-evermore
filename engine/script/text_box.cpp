@@ -5,9 +5,8 @@
 namespace evermore::script {
 
 namespace {
-constexpr std::uint16_t kMessageTimer = 0x0B2B;  // Bit 15: Skriptfenster offen, sonst Zähler der Meldungen ($8CC7F9)
-constexpr std::uint16_t kTextAux = 0x061F;       // von $8CB051 genullt
-constexpr std::uint16_t kPattern0 = 0x1F64;      // Hintergrundkachel 0 der Fenster in Bank $C4
+constexpr std::uint16_t kTextAux = 0x061F;   // von $8CB051 genullt
+constexpr std::uint16_t kPattern0 = 0x1F64;  // Hintergrundkachel 0 der Fenster in Bank $C4
 
 std::uint16_t window_at(int n) {
     return u16(kTextWindows + n * kTextWindowSize);

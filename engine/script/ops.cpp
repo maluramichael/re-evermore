@@ -210,6 +210,12 @@ void install_text(Vm& vm, ScriptHost& host) {
         h->show_text(v.fetch16() / 3);
         return true;
     });
+    vm.set_op(0x80, [](Vm& v) {  // UNHIDE_TEXT ($8CE604, $8CC920): Bit 15 von $0B2B aus
+        const std::uint16_t timer = v.r16(kMessageTimer) & 0x7FFF;
+        v.w16(kMessageTimer, timer);
+        if (timer) v.fail("UNHIDE_TEXT bei laufender Meldung ohne Nachbau");  // $8CC92B baut sie wieder auf
+        return true;
+    });
     vm.set_op(0x55, [h](Vm& v) {  // CLEAR_TEXT ($8CDD71)
         close_text_box(v, *h);
         return true;

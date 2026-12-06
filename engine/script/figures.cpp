@@ -117,11 +117,21 @@ void install_figure_ops(Vm& vm, Figures& figures) {
         fs->create(v, u16(v.rom8(t) | v.rom8(t + 1) << 8), x, y);
         return true;
     });
-    vm.set_op(0x43, [](Vm& v) {  // TP_ENT_SUB ($8CE40E): Figur, x, y
-        const std::uint16_t fig = v.expr(), x = v.expr(), y = v.expr();
-        if (v.r16(fig + kFigFlags) & kFlagNoScriptMove) return true;
+    // $8CE41E: versetzen, außer die Figur hat +$10 Bit 3; $23DB (Ebene fürs nächste Versetzen) danach $FFFF.
+    const auto teleport = [](Vm& v, std::uint16_t fig, std::uint16_t x, std::uint16_t y) {
+        if (v.r16(fig + kFigFlags) & kFlagNoScriptMove) return;
         v.w16(kPlaceLevel, 0xFFFF);
         Figures::place(v, fig, x, y);
+    };
+    vm.set_op(0x43, [teleport](Vm& v) {  // TP_ENT_SUB ($8CE40E): Figur, x, y
+        const std::uint16_t fig = v.expr(), x = v.expr(), y = v.expr();
+        teleport(v, fig, x, y);
+        return true;
+    });
+    vm.set_op(0x42, [teleport](Vm& v) {  // TP_ENT_BYTE ($8CE3EF): Figur, x und y in Kacheln
+        const std::uint16_t fig = v.expr();
+        const std::uint16_t x = u16(v.fetch8() << 3), y = u16(v.fetch8() << 3);
+        teleport(v, fig, x, y);
         return true;
     });
     vm.set_op(0x20, [](Vm& v) {  // TELEPORT_BOTH ($8CDFD9, $8FB3E5): Junge und Hund an x, y in Kacheln
@@ -160,7 +170,6 @@ void install_figure_ops(Vm& vm, Figures& figures) {
         v.w16(kNpcScriptB + i, first ? second : 0xFFFF);
         return true;
     });
-    vm.set_op(0xC0, [](Vm&) { return true; });  // Junge und Hund anhalten ($8CDF0E); Bewegung fehlt noch
 }
 
 }  // namespace evermore::script

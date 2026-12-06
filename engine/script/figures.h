@@ -51,7 +51,8 @@ private:
     std::uint16_t actions_[kFigureCount + 2] = {};  // je Block, dazu Junge und Hund
 };
 
-// Figurenbefehle der Skripte ($20, $43, $78, $A9, $BA, $C0 ...). figures muss länger leben als die VM-Handler.
+// Figurenbefehle der Skripte ($20, $3F, $43, $78, $A9, $BA; anhalten und Gesichter in script/motion.h). figures muss
+// länger leben als die VM-Handler.
 void install_figure_ops(Vm& vm, Figures& figures);
 
 }  // namespace evermore::script

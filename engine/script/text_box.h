@@ -9,7 +9,8 @@
 
 namespace evermore::script {
 
-constexpr std::uint16_t kTextWindows = 0x034D;  // erste Fensterstruktur, $2C Byte je Fenster
+constexpr std::uint16_t kMessageTimer = 0x0B2B;  // Bit 15: Skriptfenster offen, sonst Zähler der Meldungen ($8CC7F9)
+constexpr std::uint16_t kTextWindows = 0x034D;   // erste Fensterstruktur, $2C Byte je Fenster
 constexpr std::uint16_t kTextWindowSize = 0x2C;
 
 enum TextField : std::uint16_t {

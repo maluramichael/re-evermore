@@ -4,6 +4,7 @@
 #include <utility>
 
 #include "script/main_loop.h"
+#include "script/motion.h"
 #include "script/ops.h"
 #include "script/text_box.h"
 #include "text/dialogue.h"
@@ -98,6 +99,7 @@ IntroScene::IntroScene(Bytes rom, RoomLookup rooms, std::span<const std::uint8_t
     std::copy_n(memory.begin(), std::min(memory.size(), vm_.mem.size()), vm_.mem.begin());
     script::install_common_ops(vm_, *this);
     script::install_figure_ops(vm_, figures_);
+    script::install_motion_ops(vm_);
     script::new_game(vm_);
     // Bank $7F und Streaming-Puffer aus dem Speicher (Reste des Titels), VRAM wie die Namenseingabe es hinterlässt.
     init_bg3(before);
