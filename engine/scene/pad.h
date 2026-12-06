@@ -47,4 +47,26 @@ private:
     int count_ = 15;               // $0343
 };
 
+// $0104 wie die Joypad-Abfrage im NMI ($80847A) es führt: $0104 = gehalten & ~(vorher gehalten ^ $0104). Eine neu
+// gedrückte Taste setzt ihr Bit; es bleibt, solange sie gehalten wird und niemand es abholt (TRB $0104, $808597).
+// Abgeholt bleibt es leer, bis die Taste losgelassen und neu gedrückt wird. Menüs, die nie abholen, sehen darin den
+// gehaltenen Stand (KeyRepeat), die Ladefrage holt ab und sieht nur neue Drücke.
+class PadLatch {
+public:
+    void update(std::uint16_t held) {
+        latch_ = static_cast<std::uint16_t>(held & ~(prev_ ^ latch_));
+        prev_ = held;
+    }
+    // Bits aus mask, die anliegen; sie sind danach abgeholt.
+    std::uint16_t take(std::uint16_t mask) {
+        const auto got = static_cast<std::uint16_t>(latch_ & mask);
+        latch_ = static_cast<std::uint16_t>(latch_ & ~got);
+        return got;
+    }
+
+private:
+    std::uint16_t prev_ = 0;   // $0EC8
+    std::uint16_t latch_ = 0;  // $0104
+};
+
 }  // namespace evermore

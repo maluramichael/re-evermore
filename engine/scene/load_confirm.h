@@ -26,10 +26,9 @@
 namespace evermore {
 
 struct LoadConfirmData {
-    std::vector<std::uint8_t> title;     // $C5:2200 "Load this game?"
-    std::vector<std::uint8_t> labels;    // $C5:223A "Lv:\nExp:\nHP:"
-    std::vector<std::uint8_t> yes_no;    // $C5:2247 "Yes\nNo"
-    std::vector<std::uint8_t> pal_text;  // $C4:2524, Farben 0-3 ($8DD688, wie im Lademenü)
+    std::vector<std::uint8_t> title;   // $C5:2200 "Load this game?"
+    std::vector<std::uint8_t> labels;  // $C5:223A "Lv:\nExp:\nHP:"
+    std::vector<std::uint8_t> yes_no;  // $C5:2247 "Yes\nNo"
     // Hund je Gestalt / 2: Metasprite ($8DDCD0, 3 Byte) und OBJ-Palette ($8DDC72, Wort in Bank $90); 0 = keiner.
     static constexpr int kDogForms = 7;
     std::array<std::uint32_t, kDogForms> dog_metasprite{};
@@ -89,6 +88,7 @@ public:
 
 private:
     void build_windows(const NameEntryData& base, const LoadConfirmData& d);
+    TextWindow& win(Win w) { return windows_[static_cast<std::size_t>(w)]; }
 
     int frame_ = 0, first_ = 0, slot_ = 0;
     ConfirmSummary sum_;
@@ -101,7 +101,8 @@ private:
     int chosen_at_ = -1;
     bool done_ = false;
     int sound_ = 0;
-    std::uint16_t pending_ = 0;
+    PadLatch latch_;
+    std::uint16_t pending_ = 0;  // im letzten Bild abgefragt, die NMI-Abfrage legt es in $0104
 };
 
 }  // namespace evermore

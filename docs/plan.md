@@ -20,7 +20,7 @@ Eigene Engine für Secret of Evermore (Squaresoft, SNES, 1995). Herleitung, Quel
 
 ## Aufbau
 
-Abhängigkeiten nur von oben nach unten: `app`, `launcher` → `platform` → `scene` → `gfx`, `text` → `world` → `codec`, `rom` → `core`.
+Abhängigkeiten nur von oben nach unten: `app`, `launcher` → `platform` → `scene` → `sprite`, `save` → `gfx`, `text` → `world` → `codec`, `rom` → `core`.
 
 | Ort | Inhalt |
 |---|---|

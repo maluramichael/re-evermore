@@ -9,7 +9,6 @@ namespace {
 constexpr std::uint32_t kTitleText = 0xC52200;  // vom Aufrufer $8DCB64 übergeben
 constexpr std::uint32_t kLabelText = 0xC5223A;
 constexpr std::uint32_t kYesNoText = 0xC52247;
-constexpr std::uint32_t kMenuTextPalette = 0xC42524;
 constexpr std::uint32_t kDogMetasprites = 0x8DDCD0;
 constexpr std::uint32_t kDogPalettes = 0x8DDC72;
 
@@ -23,14 +22,9 @@ constexpr WinShape kShape[LoadConfirmState::kWins] = {
     {8, 6, 0, 0, 3},  {5, 6, 0, 8, 3}, {15, 2, 0, 8, 3}, {15, 2, 0, 8, 3},
 };
 
-std::vector<std::uint8_t> terminated(std::vector<std::uint8_t> s) {
-    s.push_back(0);
-    return s;
-}
-
 // Zahl wie $80B21F und Zeilenwechsel wie $8CA761 mit 0x0A.
 void number_line(TextWindow& w, const Font& f, std::uint32_t n, bool newline) {
-    text_draw(w, f, terminated(menu_number(n)));
+    text_draw(w, f, with_zero(menu_number(n)));
     if (newline) text_newline(w, f);
 }
 
@@ -41,7 +35,6 @@ LoadConfirmData extract_load_confirm(Bytes rom) {
     d.title = rom_cstr(rom, rom_offset(kTitleText), true);
     d.labels = rom_cstr(rom, rom_offset(kLabelText), true);
     d.yes_no = rom_cstr(rom, rom_offset(kYesNoText), true);
-    d.pal_text = rom_bytes(rom, rom_offset(kMenuTextPalette), 8);
     for (std::size_t i = 0; i < LoadConfirmData::kDogForms; ++i) {
         const std::size_t ms = rom_offset(kDogMetasprites) + 3 * i;
         d.dog_metasprite[i] = rom_u16(rom, ms) | static_cast<std::uint32_t>(rom_u8(rom, ms + 2)) << 16;
@@ -53,20 +46,17 @@ LoadConfirmData extract_load_confirm(Bytes rom) {
 ConfirmSummary confirm_summary(const Sram& sram, int slot) {
     ConfirmSummary s;
     const SaveSlot d = sram.slot(slot);
-    auto b = [&](std::size_t off) { return static_cast<std::uint32_t>(d.data[off - 2]); };
-    auto w16 = [&](std::size_t off) { return b(off) | b(off + 1) << 8; };
-    auto w24 = [&](std::size_t off) { return w16(off) | b(off + 2) << 16; };
     s.boy = d.boy();
     s.dog = d.dog();
-    s.boy_level = w16(0x09D);
-    s.boy_exp = w24(0x09A);
-    s.boy_hp = w16(0x06E);
-    s.dog_level = w16(0x0DE);
-    s.dog_exp = w24(0x0DB);
-    s.dog_hp = w16(0x0AF);
-    for (std::size_t i = 0; i < s.money.size(); ++i) s.money[i] = w24(0x0FC + 3 * i);
-    s.dog_form = static_cast<int>(w16(0x2E7));
-    s.map = static_cast<int>(w16(0x111));
+    s.boy_level = d.u16(0x09D);
+    s.boy_exp = d.u24(0x09A);
+    s.boy_hp = d.u16(0x06E);
+    s.dog_level = d.u16(0x0DE);
+    s.dog_exp = d.u24(0x0DB);
+    s.dog_hp = d.u16(0x0AF);
+    for (std::size_t i = 0; i < s.money.size(); ++i) s.money[i] = d.u24(0x0FC + 3 * i);
+    s.dog_form = static_cast<int>(d.u16(0x2E7));
+    s.map = static_cast<int>(d.u16(0x111));
     return s;
 }
 
@@ -83,30 +73,31 @@ void LoadConfirmState::build_windows(const NameEntryData& base, const LoadConfir
         windows_[i] = menu_window(s.width, s.height, s.top, s.line_gap);
         windows_[i].space = s.space;
     }
-    for (Win w : {BoyNumbers, DogNumbers, Money}) windows_[w].flags |= kTextRight;  // TSB $20 ($8DD9F1)
-    text_draw(windows_[Title], f, d.title);
-    text_draw(windows_[YesNo], f, d.yes_no);
-    text_draw(windows_[BoyLabels], f, d.labels);
-    text_draw(windows_[DogLabels], f, d.labels);
-    text_draw(windows_[BoyName], f, terminated(sum_.boy));
-    number_line(windows_[BoyNumbers], f, sum_.boy_level, true);
-    number_line(windows_[BoyNumbers], f, sum_.boy_exp, true);
-    number_line(windows_[BoyNumbers], f, sum_.boy_hp, false);
-    text_draw(windows_[DogName], f, terminated(sum_.dog));
-    number_line(windows_[DogNumbers], f, sum_.dog_level, true);
-    number_line(windows_[DogNumbers], f, sum_.dog_exp, true);
-    number_line(windows_[DogNumbers], f, sum_.dog_hp, false);
-    for (std::uint32_t m : sum_.money) number_line(windows_[Money], f, m, true);
+    for (Win w : {Win::BoyNumbers, Win::DogNumbers, Win::Money}) win(w).flags |= kTextRight;  // TSB $20 ($8DD9F1)
+    text_draw(win(Win::Title), f, d.title);
+    text_draw(win(Win::YesNo), f, d.yes_no);
+    text_draw(win(Win::BoyLabels), f, d.labels);
+    text_draw(win(Win::DogLabels), f, d.labels);
+    text_draw(win(Win::BoyName), f, with_zero(sum_.boy));
+    number_line(win(Win::BoyNumbers), f, sum_.boy_level, true);
+    number_line(win(Win::BoyNumbers), f, sum_.boy_exp, true);
+    number_line(win(Win::BoyNumbers), f, sum_.boy_hp, false);
+    text_draw(win(Win::DogName), f, with_zero(sum_.dog));
+    number_line(win(Win::DogNumbers), f, sum_.dog_level, true);
+    number_line(win(Win::DogNumbers), f, sum_.dog_exp, true);
+    number_line(win(Win::DogNumbers), f, sum_.dog_hp, false);
+    for (std::uint32_t m : sum_.money) number_line(win(Win::Money), f, m, true);
 }
 
 void LoadConfirmState::step(std::uint16_t buttons) {
     const int f = frame_;
     sound_ = 0;
-    const std::uint16_t input = pending_;
+    // Die Joypad-Abfrage im NMI am Ende des vorigen Bildes führt $0104 nach; die Schleife holt ab, was anliegt.
+    latch_.update(pending_);
     pending_ = buttons;
     if (f == first_ + kFadeAfter) fade_in_ = 0;  // $0B83 = $800F: Einblenden ab Helligkeit 0
     if (f > first_ + kLoopAfter && choice_ == Choice::None) {
-        const auto act = static_cast<std::uint16_t>(input & (kPadDirections | Pad::B | Pad::Y));  // $CF00
+        const std::uint16_t act = latch_.take(kPadDirections | Pad::B | Pad::Y);  // $0104 & $CF00, TRB $0104
         if (act & kPadDirections) {
             no_ = !no_;
             sound_ = 0x03;

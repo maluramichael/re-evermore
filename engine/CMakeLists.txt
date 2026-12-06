@@ -1,4 +1,4 @@
-# Engine-Bibliothek. Abhängigkeiten nur von oben nach unten: game -> platform, debug -> scene -> gfx, text, audio -> world -> codec, rom -> core.
+# Engine-Bibliothek. Abhängigkeiten nur von oben nach unten: game -> platform, debug -> scene -> sprite, save -> gfx, text, audio -> world -> codec, rom -> core.
 # core und rom brauchen keine Fensterfunktionen und laufen ohne Fenster im Test.
 add_library(evermore_engine STATIC
   audio/apu.cpp audio/apu.h

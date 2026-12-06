@@ -16,8 +16,8 @@ GameData::GameData(std::vector<std::uint8_t> rom, const Sram& sram)
     // Karten der gültigen Spielstände, für "Yes" in der Ladefrage.
     for (int k = 0; k < kSaveSlots; ++k)
         if (sram_.slot_valid(k)) {
-            const int map = confirm_summary(sram_, k).map;
-            if (map >= 0 && map < kRoomCount) load_room(map);
+            const SlotSummary s = slot_summary(sram_, k);
+            if (s.valid) load_room(s.map);
         }
 }
 

@@ -51,7 +51,7 @@ void LoadMenuSnes::render(const LoadMenuState& st) {
     const int f = st.frame() - 1;
     const int first = st.first_frame();
     if (f == first) setup(st);
-    if (f == first + kPaletteAfter) put_palette(ppu_.cgram, 0, d_.pal_text);
+    if (f == first + kPaletteAfter) put_palette(ppu_.cgram, 0, base_.pal_menu_text);
     const bool title = st.entry() == LoadMenuState::Entry::Title;
     if (f == first + (title ? kOamClearAfter : kOamClearAfterRebuild))
         std::fill(ppu_.oam.begin(), ppu_.oam.begin() + 512, std::uint8_t{0xE0});

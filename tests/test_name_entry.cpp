@@ -377,7 +377,7 @@ bool run_to_confirm_end(MenuCase& c, Compare& cmp, const std::string& input_list
     // Plätze der Sprite-Engine aus dem WRAM in 2320 (bis 2322 unbenutzt).
     const auto wram = slurp(c.dir + "/f02320_wram.bin");
     if (wram.size() != 0x20000) {
-        check(false, "Ladefrage: WRAM-Abzug f02320 vorhanden");
+        evermore::test::skip(c.dir + "/f02320_wram.bin fehlt (tools/text_name_dump.py --sram --dump 2320)");
         return false;
     }
     r.confirm = std::make_unique<LoadConfirmScene>(*r.base, *r.confirm_data, c.rom, c.sram, load.cursor(), load.state(),
@@ -434,4 +434,52 @@ EVERMORE_TEST_DATA(load_confirm_yes) {
               r.confirm->state().regs.inidisp == 0x8F,
           "Ladefrage: Ja, schwarz, fertig in Bild 2369 (Stand " + std::to_string(r.confirm->frame()) + ")");
     cmp.report("Ladefrage, Ja", "load_confirm_frames_yes");
+}
+
+namespace {
+
+// Stand mit einem gültigen Platz 0 auf Karte map (Prüfsumme stimmt), zuletzt benutzt Platz 0.
+Sram one_slot(int map) {
+    SaveSlot s;
+    s.set_boy({'R', 'e', 'x'});
+    s.set_dog({'F', 'i', 'd', 'o'});
+    s.data[0x111 - 2] = static_cast<std::uint8_t>(map & 0xFF);
+    s.data[0x112 - 2] = static_cast<std::uint8_t>(map >> 8);
+    Sram sram;
+    sram.put_slot(0, s);
+    return sram;
+}
+
+}  // namespace
+
+// $0104 ist eine Flanke (pad.h, PadLatch): eine gehaltene Richtung wechselt Ja/Nein nur einmal.
+EVERMORE_TEST_DATA(load_confirm_held_direction) {
+    const auto rom = load_rom_eu(rom_dir);
+    if (rom.empty()) return check(false, "Europa-ROM geladen");
+    const NameEntryData base = extract_name_entry(rom);
+    const LoadConfirmData data = extract_load_confirm(rom);
+    LoadConfirmState st(base, data, one_slot(70), 0, 1000);
+    while (!st.looping()) st.step(0);
+    for (int i = 0; i < 30; ++i) st.step(static_cast<std::uint16_t>(Pad::Down));
+    check(st.on_no(), "Runter 30 Bilder gehalten: einmal auf Nein");
+    for (int i = 0; i < 3; ++i) st.step(0);
+    st.step(static_cast<std::uint16_t>(Pad::Down));
+    st.step(0);
+    check(!st.on_no() && st.choice() == LoadConfirmState::Choice::None, "neu gedrückt: zurück auf Ja");
+}
+
+// Ein Platz mit gültiger Prüfsumme, aber einer Karte, die es nicht gibt, gilt als leer: B blinkt statt zu fragen.
+EVERMORE_TEST_DATA(load_menu_slot_with_unknown_map) {
+    const auto rom = load_rom_eu(rom_dir);
+    if (rom.empty()) return check(false, "Europa-ROM geladen");
+    const NameEntryData base = extract_name_entry(rom);
+    const LoadMenuData data = extract_load_menu(rom);
+    const Sram bad = one_slot(500);
+    check(bad.slot_valid(0) && !slot_summary(bad, 0).valid && slot_summary(one_slot(70), 0).valid,
+          "Karte 500: Platz gilt als leer, Karte 70 als gültig");
+    LoadMenuState menu(base, data, bad, 1000);
+    while (!menu.loop_started()) menu.step(0);
+    menu.step(static_cast<std::uint16_t>(Pad::B));
+    check(menu.flash_step() == 1 && menu.choice() == LoadMenuState::Choice::None,
+          "B auf dem Platz: Mosaik, keine Wahl");
 }

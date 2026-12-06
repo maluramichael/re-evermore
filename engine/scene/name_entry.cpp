@@ -19,6 +19,7 @@ constexpr std::uint32_t kBorderTiles = 0xC42534;    // 0x80 Byte
 constexpr std::uint32_t kBg1Chr = 0xC425B4;         // 0x1000 Byte
 constexpr std::uint32_t kBg1Map = 0xC43634;         // 0x700 Byte
 constexpr std::uint32_t kPalText = 0xC424E4;
+constexpr std::uint32_t kPalMenuText = 0xC42524;  // $8DC6E1, $8DD688
 constexpr std::uint32_t kPalPattern = 0xC424C4;
 constexpr std::uint32_t kPalBorder = 0xC4252C;
 constexpr std::uint32_t kPalBg1 = 0xC435B4;
@@ -98,6 +99,7 @@ NameEntryData extract_name_entry(Bytes rom) {
     d.bg1_chr = rom_at(rom, kBg1Chr, 0x1000);
     d.bg1_map = rom_at(rom, kBg1Map, 0x700);
     d.pal_text = rom_at(rom, kPalText, 8);
+    d.pal_menu_text = rom_at(rom, kPalMenuText, 8);
     d.pal_pattern = rom_at(rom, kPalPattern, 8);
     d.pal_border = rom_at(rom, kPalBorder, 8);
     d.pal_bg1 = rom_at(rom, kPalBg1, 0x80);

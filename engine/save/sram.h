@@ -38,6 +38,10 @@ struct SaveSlot {
     std::vector<std::uint8_t> location() const { return text(0x002); }  // Ort, vom Speichermenü übergeben
     std::vector<std::uint8_t> boy() const { return text(0x026); }       // $7E:2210
     std::vector<std::uint8_t> dog() const { return text(0x04A); }       // $7E:2234
+    // Zahlen im Platz, Offset ab Platzanfang wie in docs/save.md (little endian).
+    std::uint32_t u8(std::size_t slot_offset) const { return data[slot_offset - 2]; }
+    std::uint32_t u16(std::size_t slot_offset) const { return u8(slot_offset) | u8(slot_offset + 1) << 8; }
+    std::uint32_t u24(std::size_t slot_offset) const { return u16(slot_offset) | u8(slot_offset + 2) << 16; }
     // Wirft, wenn der Text samt 0 nicht in die 0x24 Byte passt.
     void set_location(const std::vector<std::uint8_t>& s) { set_text(0x002, s); }
     void set_boy(const std::vector<std::uint8_t>& s) { set_text(0x026, s); }

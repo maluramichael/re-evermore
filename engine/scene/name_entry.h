@@ -56,6 +56,7 @@ struct NameEntryData {
     std::vector<std::uint8_t> bg1_chr;                   // $C4:25B4, 0x1000 Byte -> VRAM-Wort $2000 (8bpp)
     std::vector<std::uint8_t> bg1_map;                   // $C4:3634, 0x700 Byte -> VRAM-Wort $0000
     std::vector<std::uint8_t> pal_text;                  // $C4:24E4, Farben 0-3
+    std::vector<std::uint8_t> pal_menu_text;             // $C4:2524, Farben 0-3 im Lademenü und in der Ladefrage
     std::vector<std::uint8_t> pal_pattern;               // $C4:24C4, Farben 4-7 ($8C:B03B[0])
     std::vector<std::uint8_t> pal_border;                // $C4:252C, Farben 8-11
     std::vector<std::uint8_t> pal_bg1;                   // $C4:35B4, Farben 32-95

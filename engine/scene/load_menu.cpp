@@ -3,33 +3,32 @@
 #include <string>
 
 #include "text/rom_read.h"
+#include "world/room.h"
 
 namespace evermore {
 namespace {
 
-constexpr std::uint32_t kMenuTextPalette = 0xC42524;  // $8DC6E1
 constexpr std::uint32_t kNewGameText = 0xC521F7;
 constexpr std::uint32_t kEmptyText = 0xC521F1;
 constexpr std::uint32_t kLvText = 0xC521E1;
 constexpr std::uint32_t kHpText = 0xC521E6;
 constexpr std::uint32_t kExpText = 0xC521EB;
 
-std::vector<std::uint8_t> terminated(std::vector<std::uint8_t> s) {
-    s.push_back(0);
-    return s;
-}
-
 }  // namespace
 
 LoadMenuData extract_load_menu(Bytes rom) {
     LoadMenuData d;
-    d.pal_text = rom_bytes(rom, rom_offset(kMenuTextPalette), 8);
     d.new_game = rom_cstr(rom, rom_offset(kNewGameText), true);
     d.empty = rom_cstr(rom, rom_offset(kEmptyText), true);
     d.lv = rom_cstr(rom, rom_offset(kLvText), true);
     d.hp = rom_cstr(rom, rom_offset(kHpText), true);
     d.exp = rom_cstr(rom, rom_offset(kExpText), true);
     return d;
+}
+
+std::vector<std::uint8_t> with_zero(std::vector<std::uint8_t> s) {
+    s.push_back(0);
+    return s;
 }
 
 std::vector<std::uint8_t> menu_number(std::uint32_t n) {
@@ -44,15 +43,16 @@ std::vector<std::uint8_t> menu_number(std::uint32_t n) {
 
 SlotSummary slot_summary(const Sram& sram, int k) {
     SlotSummary s;
-    s.valid = sram.slot_valid(k);
-    if (!s.valid) return s;
+    if (!sram.slot_valid(k)) return s;
     const SaveSlot slot = sram.slot(k);
-    auto byte = [&](std::size_t off) { return static_cast<std::uint32_t>(slot.data[off - 2]); };
+    s.map = static_cast<int>(slot.u16(0x111));
+    s.valid = s.map < kRoomCount;
+    if (!s.valid) return s;
     s.location = slot.location();
     s.boy = slot.boy();
-    s.level = byte(0x09D) | byte(0x09E) << 8;
-    s.hp = byte(0x06E) | byte(0x06F) << 8;
-    s.exp = byte(0x09A) | byte(0x09B) << 8 | byte(0x09C) << 16;
+    s.level = slot.u16(0x09D);
+    s.hp = slot.u16(0x06E);
+    s.exp = slot.u24(0x09A);
     return s;
 }
 
@@ -84,18 +84,18 @@ void LoadMenuState::build_windows(const NameEntryData& base, const LoadMenuData&
             w.flags &= ~kTextColor3;
             continue;
         }
-        text_draw(w, f, terminated(s.location));
+        text_draw(w, f, with_zero(s.location));
         w.x = 0x70;
         text_draw(w, f, d.lv);
-        text_draw(w, f, terminated(menu_number(s.level)));
+        text_draw(w, f, with_zero(menu_number(s.level)));
         w.x = 0xA8;
         text_draw(w, f, d.hp);
-        text_draw(w, f, terminated(menu_number(s.hp)));
+        text_draw(w, f, with_zero(menu_number(s.hp)));
         text_newline(w, f);
-        text_draw(w, f, terminated(s.boy));
+        text_draw(w, f, with_zero(s.boy));
         w.x = 0x70;
         text_draw(w, f, d.exp);
-        text_draw(w, f, terminated(menu_number(s.exp)));
+        text_draw(w, f, with_zero(menu_number(s.exp)));
     }
 }
 

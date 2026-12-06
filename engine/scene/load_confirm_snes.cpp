@@ -40,7 +40,7 @@ void LoadConfirmSnes::setup(const LoadConfirmState& st) {
     // brauchen den vollen Wert.
     menu_scroll(sh_);
     menu_fill_multiply(ppu_.regs, writer_);
-    put_palette(ppu_.cgram, 0, d_.pal_text);
+    put_palette(ppu_.cgram, 0, base_.pal_menu_text);
     TilemapMirror mirror;
     mirror.fill();
     text_border(mirror.map(), 1, 4, 17, 22);

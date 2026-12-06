@@ -27,7 +27,6 @@
 namespace evermore {
 
 struct LoadMenuData {
-    std::vector<std::uint8_t> pal_text;  // $C4:2524, Farben 0-3 ($8DC6E1)
     std::vector<std::uint8_t> new_game;  // $C5:21F7 "New Game"
     std::vector<std::uint8_t> empty;     // $C5:21F1 "Empty"
     std::vector<std::uint8_t> lv;        // $C5:21E1 "LV: "
@@ -37,14 +36,19 @@ struct LoadMenuData {
 
 LoadMenuData extract_load_menu(Bytes rom);
 
+// Text mit abschließender 0, wie der Setzer ihn erwartet.
+std::vector<std::uint8_t> with_zero(std::vector<std::uint8_t> s);
+
 // $80B21F: Zahl als Dezimaltext mit Komma alle drei Stellen ("67,890"), 0 als "0".
 std::vector<std::uint8_t> menu_number(std::uint32_t n);
 
-// Was ein gültiger Platz im Menü zeigt (Platz +$09D LV, +$06E HP, +$09A Exp mit drei Byte).
+// Was ein gültiger Platz im Menü zeigt (Platz +$09D LV, +$06E HP, +$09A Exp mit drei Byte). Ein Platz, dessen Karte
+// (+$111) es nicht gibt, gilt als leer: das Original würde sie laden und abstürzen, hier bliebe das Bild schwarz.
 struct SlotSummary {
     bool valid = false;
     std::vector<std::uint8_t> location, boy;
     std::uint32_t level = 0, hp = 0, exp = 0;
+    int map = 0;
 };
 SlotSummary slot_summary(const Sram& sram, int k);
 
