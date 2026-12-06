@@ -28,6 +28,10 @@ struct Registrar {
 
 void check(bool ok, const std::string& what);
 
+// Der laufende Fall kann nicht prüfen, was er prüfen soll (z. B. lokale Emulator-Abzüge fehlen). Er zählt dann als
+// übersprungen statt als bestanden, außer eine Prüfung im selben Fall ist fehlgeschlagen. Aufruf: return skip(...).
+void skip(const std::string& why);
+
 // Fortschrittszahl für tools/progress.py: done von total unter einem festen Schlüssel. Nur aufrufen, wenn der Fall
 // die Zahl selbst nachgewiesen hat.
 void progress(const std::string& key, long long done, long long total);

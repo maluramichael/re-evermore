@@ -279,6 +279,7 @@ EVERMORE_TEST_DATA(text_windows_match_oracle) {
         check(ok, std::string(name) + ": Kacheln " + std::to_string(eq) + "/" + std::to_string(w.tiles.size()) +
                       (map_ok ? ", Tilemap gleich" : ", Tilemap weicht ab"));
     }
-    check(run == 0 || same == run, "alle Textfenster gleich dem Spiel (" + std::to_string(same) + " von " + std::to_string(run) + ")");
+    if (run == 0) return evermore::test::skip("keine Textfenster-Abzüge in " + dir + " (tools/text_probe.py)");
+    check(same == run, "alle Textfenster gleich dem Spiel (" + std::to_string(same) + " von " + std::to_string(run) + ")");
     if (run) evermore::test::progress("text_windows_oracle", same, run);
 }

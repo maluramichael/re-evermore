@@ -15,6 +15,7 @@
 namespace evermore::test {
 namespace {
 int g_failures = 0;
+bool g_skip = false;
 std::map<std::string, std::pair<long long, long long>> g_progress;
 
 std::string json_escape(const std::string& s) {
@@ -67,6 +68,11 @@ void check(bool ok, const std::string& what) {
     if (!ok) ++g_failures;
 }
 
+void skip(const std::string& why) {
+    std::printf("skip %s\n", why.c_str());
+    g_skip = true;
+}
+
 void progress(const std::string& key, long long done, long long total) {
     g_progress[key] = {done, total};
     std::printf("     Fortschritt %s: %lld von %lld\n", key.c_str(), done, total);
@@ -93,10 +99,15 @@ int main(int argc, char** argv) {
         }
         std::printf("== %s\n", e.name);
         const int before = g_failures;
+        g_skip = false;
         try {
             e.fn(game);
         } catch (const std::exception& ex) {
             check(false, std::string(e.name) + ": Ausnahme: " + ex.what());
+        }
+        if (g_skip && g_failures == before) {
+            skipped.push_back(e.name);
+            continue;
         }
         cases.emplace_back(e.name, g_failures == before);
     }

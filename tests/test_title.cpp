@@ -193,9 +193,7 @@ EVERMORE_TEST_DATA(title_boot_matches_mesen) {
     const std::string dir = rom_dir + "/../title/oracle";
     Oracle o;
     if (!load_oracle(dir, o)) {
-        std::printf("     ÜBERSPRUNGEN: keine Mesen-Abzüge in %s (erzeugen: secret-of-evermore-re/docs/title.md)\n",
-                    dir.c_str());
-        return;
+        return evermore::test::skip("keine Mesen-Abzüge in " + dir + " (erzeugen: secret-of-evermore-re/docs/title.md)");
     }
     const int last = std::min(o.last, BootScene::kLastFrame);
     std::map<int, bool> full;
