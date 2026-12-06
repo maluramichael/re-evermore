@@ -75,7 +75,10 @@ struct OpenCheckpoints {
 };
 constexpr std::array<OpenCheckpoints, 7> kE2eOpen = {{
     {43, 51, "Fensterkacheln $20CD-$20DB (43 auch ab $205A): Reste eines Textfensters, das Bild ist gleich"},
-    {52, 54, "wie 44-51, dazu OBJ-Farben (CGRAM 129-158 und 209-222)"},
+    {52, 54,
+     "wie 44-51, dazu OBJ-Farben: nach dem Laden von Karte 70 (Bild 12552) steht im Original CGRAM 128-255 gleich dem "
+     "OBJ-Palettenpuffer $7E6287, im Nachbau fehlen Zeilen 0/1 (129-158, im Puffer schon vor 51) und 209-222; ein "
+     "volles Hochladen beim Laden erklärt es nicht (Versuch: dann 157-158 und 193-206 anders), Ursache offen"},
     {55, 55, "Blitz aus dem Zufall der Leerlaufschleife; dazu OBJ-Farben, OBJ-Zeichen ab $E100 und OAM"},
     {56, 58,
      "wie 52 ohne CGRAM 209-222, dazu OAM-Größenbits $202-$208 und OBJ-Zeichen ab $E100; 58 BG-Zeichen ab $A4CA"},
