@@ -12,7 +12,7 @@
 // F - verlorene Bilder; nach START zählt der Tastendruck, nicht der Takt.
 //
 // Je Prüfpunkt, den der Ablauf erreicht: das gerenderte Bild pixelgenau gegen screen.png, dazu Register, VRAM, CGRAM
-// und OAM gegen die Abzüge. Pflicht ist alles bis kE2eReachedUpTo und Karte 70 (kE2eAfterIntro), sobald sie die
+// und OAM gegen die Abzüge. Pflicht ist alles bis kE2eReachedUpTo und Karte 70 bis kE2eFieldUpTo, sobald sie die
 // Übergabe des regulär beendeten Vorspanns bekommt. Abweichungen in Bild und Speicher zählen außer in benannten
 // Bereichen (kE2eAllowed, kE2eAllowedPixels). Pflicht-Prüfpunkte, die noch nicht gleich sind, stehen mit Grund in
 // kE2eOpen; ein offener, der den Vergleich besteht, ist rot, bis er aus kE2eOpen genommen wird. Bei Abweichung liegt
@@ -63,9 +63,16 @@ namespace {
 // Vorspann bis "Now what?" (72, das Skript von Karte 70 endet). Wächst mit jedem Schritt; dahinter wird nur berichtet.
 constexpr int kE2eReachedUpTo = 72;
 
-// Erste spielbare Karte nach dem Vorspann: Pflicht, sobald Karte 70 die Übergabe des regulär beendeten Vorspanns
-// bekommt (FieldStage::handed_over); steht dort der Rückfall des Ablaufs (Flow::after_intro), nur Bericht.
-constexpr std::string_view kE2eAfterIntro = "erste-spielbare-karte-ruhe";
+// Erste spielbare Karte nach dem Vorspann bis einschließlich dieser Nummer (74: der Junge steht beim Behälter, Bild
+// 19273, zwei Bilder vor dem Knopf): Pflicht, sobald Karte 70 die Übergabe des regulär beendeten Vorspanns bekommt
+// (FieldStage::handed_over); steht dort der Rückfall des Ablaufs (Flow::after_intro), nur Bericht. Ab 75 läuft das
+// Skript des Behälters, das die Kartenszene noch nicht startet.
+constexpr int kE2eFieldUpTo = 74;
+
+// Karte 70 Takt für Takt: Figur (boy_x, boy_y) und Kamera nach jedem Durchlauf gegen trace.csv, Pflicht bis zu diesem
+// Bild des Orakels. Dahinter (B vor dem Behälter in Bild 19275) startet das Original das Skript des Behälters, das die
+// Kartenszene noch nicht startet (FieldEvent::Button).
+constexpr int kE2eFieldTaktUntil = 19275;
 
 // Pflicht-Prüfpunkte, die im Ablauf noch nicht gleich sind, je Bereich (Nummern, einschließlich) mit dem, was abweicht,
 // und der Ursache, soweit bekannt.
@@ -85,9 +92,9 @@ constexpr std::array<OpenCheckpoints, 6> kE2eOpen = {{
     {59, 67,
      "Tilemaps BG1/BG2 in Zeile 3 auf Karte 70 ($00C0-$00FF, $08C0-$08FF), Fensterkacheln $20CD, OBJ-Farben und "
      "-Zeichen wie 56; 66-67 BG3-Fensterrand in Spalte 0"},
-    {68, 73,
+    {68, 74,
      "BG3-Fensterrand $10C1/$1301, OBJ-Farben und -Zeichen wie 59 (ab 70 auch die Kachel der HUD-Figur, OAM $002), "
-     "OAM $207-$208; 68 dazu BG1/BG2 $04C9/$0CC9; das Bild ist gleich (72 und 73 schon in der Kartenszene)"},
+     "OAM $207-$208; 68 dazu BG1/BG2 $04C9/$0CC9; das Bild ist gleich (ab 72 schon in der Kartenszene)"},
 }};
 
 // Benannte Abweichungen an Pflicht-Prüfpunkten, je mit Grund: Speicherbereiche (Byteadressen bzw. Farbindizes,
@@ -100,6 +107,8 @@ struct Allowed {
     std::string_view why;
 };
 constexpr std::size_t kWramFigurePhase = 0x0F38;  // Bildtakt der Figurenschleife ($8FAF7B)
+// Figur des Jungen ($4EA3, $4EA5 = Block $4E89 + $1A, + $1C; Spalten boy_x, boy_y in trace.csv) und Kamera ($59, $5B).
+constexpr std::size_t kWramBoyX = 0x4EA3, kWramBoyY = 0x4EA5, kWramCamX = 0x0059, kWramCamY = 0x005B;
 
 constexpr std::string_view kWhyBolt =
     "Blitz der Titelszene: Form, Größe und welche Zeichen er aufdeckt zieht das Original aus dem Zufall, den es in der "
@@ -120,7 +129,7 @@ constexpr std::array<Allowed, 6> kE2eAllowed = {{
     {Allowed::Where::Vram, 12, 24, 0xD000, 0xD800, kWhyBolt},
     {Allowed::Where::Oam, 12, 20, 0x0200, 0x0220, kWhyBolt},  // Größenbits der Blitz-Sprites unter dem Bild
     {Allowed::Where::Vram, 17, 20, 0xAC8A, 0xB33D, kWhyTitlePhase},
-    {Allowed::Where::Vram, 21, 73, 0xB0A2, 0xB33D, kWhyTitleRemnant},
+    {Allowed::Where::Vram, 21, 74, 0xB0A2, 0xB33D, kWhyTitleRemnant},
 }};
 
 // Bildbereiche (Pixel, einschließlich), in denen ein Pflicht-Prüfpunkt abweichen darf; außerhalb muss das Bild gleich
@@ -141,8 +150,18 @@ constexpr Pad kOracleButtons[] = {Pad::A,      Pad::B,     Pad::X,  Pad::Y,    P
 
 // Aus trace.csv (eine Zeile je Bild, gut 27000): gehaltene Tasten und INIDISP am Bildende.
 struct Trace {
+    // Zustand am Bildende (Spalten boy_x, boy_y, cam_x, cam_y), -1 ohne Zeile
+    struct Row {
+        int inidisp = -1, boy_x = -1, boy_y = -1, cam_x = -1, cam_y = -1;
+    };
     std::map<int, std::uint16_t> held;  // Bild -> Pad-Bits, nur Bilder mit Tasten
-    std::vector<int> inidisp;           // je Bild, -1 ohne Zeile
+    std::vector<Row> rows;              // je Bild
+    const Row* row(int frame) const {
+        return frame >= 0 && static_cast<std::size_t>(frame) < rows.size() &&
+                       rows[static_cast<std::size_t>(frame)].inidisp >= 0
+                   ? &rows[static_cast<std::size_t>(frame)]
+                   : nullptr;
+    }
 };
 
 int column(const std::string& header, std::string_view name) {
@@ -165,20 +184,28 @@ bool read_trace(const std::filesystem::path& path, Trace& out) {
     std::string line;
     if (!std::getline(in, line)) return false;
     const int held_col = column(line, "held"), inidisp_col = column(line, "inidisp");
-    if (held_col <= 0 || inidisp_col <= 0) return false;
-    const int last_col = std::max(held_col, inidisp_col);
+    const int boy_x_col = column(line, "boy_x"), boy_y_col = column(line, "boy_y");
+    const int cam_x_col = column(line, "cam_x"), cam_y_col = column(line, "cam_y");
+    if (held_col <= 0 || inidisp_col <= 0 || boy_x_col <= 0 || boy_y_col <= 0 || cam_x_col <= 0 || cam_y_col <= 0)
+        return false;
     while (std::getline(in, line)) {
         std::istringstream s(line);
         std::string cell;
-        int frame = -1, held = 0, inidisp = -1;
-        for (int i = 0; i <= last_col && std::getline(s, cell, ','); ++i) {
+        int frame = -1, held = 0;
+        Trace::Row row;
+        for (int i = 0; std::getline(s, cell, ','); ++i) {
             if (i == 0) frame = std::stoi(cell);
             if (i == held_col) held = std::stoi(cell);
-            if (i == inidisp_col) inidisp = std::stoi(cell);
+            if (i == inidisp_col) row.inidisp = std::stoi(cell);
+            if (i == boy_x_col) row.boy_x = std::stoi(cell);
+            if (i == boy_y_col) row.boy_y = std::stoi(cell);
+            if (i == cam_x_col) row.cam_x = std::stoi(cell);
+            if (i == cam_y_col) row.cam_y = std::stoi(cell);
+            if (i >= std::max({held_col, inidisp_col, boy_x_col, boy_y_col, cam_x_col, cam_y_col})) break;
         }
         if (frame < 0) continue;
-        if (static_cast<std::size_t>(frame) >= out.inidisp.size()) out.inidisp.resize(frame + 1u, -1);
-        out.inidisp[static_cast<std::size_t>(frame)] = inidisp;
+        if (static_cast<std::size_t>(frame) >= out.rows.size()) out.rows.resize(frame + 1u);
+        out.rows[static_cast<std::size_t>(frame)] = row;
         if (held != 0) out.held[frame] = pad_bits(held);
     }
     return true;
@@ -374,9 +401,9 @@ struct Takt {
 
     void check(const Scene& s, const Trace& t) {
         const int f = s.frame();
-        if (f < 0 || static_cast<std::size_t>(f) >= t.inidisp.size() || t.inidisp[static_cast<std::size_t>(f)] < 0)
-            return;
-        const int want = t.inidisp[static_cast<std::size_t>(f)], got = s.ppu().regs.inidisp;
+        const Trace::Row* row = t.row(f);
+        if (!row) return;
+        const int want = row->inidisp, got = s.ppu().regs.inidisp;
         if (!scenes.contains(s.name())) order.push_back(s.name());
         Entry& e = scenes[s.name()];
         if (got == want) return;
@@ -394,6 +421,13 @@ struct Takt {
         }
     }
 };
+
+// Zähler $0B19 des Originals an einem Prüfpunkt (WRAM-Abzug).
+std::uint32_t checkpoint_tick(const Checkpoint& c) {
+    std::vector<std::uint8_t> wram;
+    if (!evermore::test::read_file(c.dir / "wram.bin", wram) || wram.size() < script::kWramSize) return 0;
+    return peek_u32(wram, script::kTick);
+}
 
 const OpenCheckpoints* open_entry(int number) {
     const auto it = std::find_if(kE2eOpen.begin(), kE2eOpen.end(),
@@ -462,18 +496,44 @@ public:
     const SceneCarry* name_carry() const { return name_carry_.get(); }
     void report() const;
     // Nach dem Vorspann: das Original ist um die Takte, die es dort verloren hat, später dran. Die Uhr richtet sich am
-    // letzten Prüfpunkt des Vorspanns aus (oracle_frame = Bild des Orakels, das die Szene jetzt zeigt); danach gelten
-    // Prüfpunkte und Tasten aus trace.csv um so viele Bilder früher. Taktverluste nach dem Vorspann sind darin nicht
-    // berücksichtigt (von 72 bis 74 verliert das Original keine: Bild - $0B19 bleibt gleich).
-    void align_to(int oracle_frame) { oracle_ahead_ = oracle_frame - scene().frame(); }
+    // letzten Prüfpunkt des Vorspanns aus (oracle_frame = Bild des Orakels, das die Szene jetzt zeigt, base_tick = sein
+    // Zähler $0B19); danach läuft die Karte Takt für Takt: Schritt n der Engine ist der Durchlauf base_tick + n des
+    // Originals, und ein Prüfpunkt oder eine Taste im Bild F des Orakels gehört zu dem Durchlauf, der bis F begonnen
+    // hat (clock, Mitschnitt der Durchläufe ab dem Spielstand von Prüfpunkt 72, tools/field/intro_trace.py).
+    void align_to(int oracle_frame, const evermore::test::PassClock* clock, std::uint32_t base_tick) {
+        oracle_ahead_ = oracle_frame - scene().frame();
+        field_clock_ = clock;
+        field_base_tick_ = base_tick;
+        field_base_frame_ = scene().frame();
+    }
     int oracle_ahead() const { return oracle_ahead_; }
+    int field_ticks() const { return field_ticks_; }
+    int field_bad() const { return field_bad_; }
+    const std::string& field_first() const { return field_first_; }
+    // Bild der Engine, das den Stand zeigt, den das Original in Bild oracle_frame zeigt.
+    int engine_frame_at(int oracle_frame) const {
+        evermore::test::PassClock::At at;
+        if (!field_clock_ || !field_clock_->at(oracle_frame, at)) return oracle_frame - oracle_ahead_;
+        // Hinter dem Mitschnitt gilt: jedes Bild ein Durchlauf (nichts bekannt über verlorene Takte).
+        const int beyond = std::max(0, oracle_frame - field_clock_->last_frame());
+        return field_base_frame_ + static_cast<int>(at.tick - field_base_tick_) + beyond;
+    }
+    // Bild des Orakels, dessen Tasten der Schritt zum Bild engine_frame der Engine liest (Durchlauf base_tick + n).
+    int oracle_frame_of(int engine_frame) const {
+        if (!field_clock_) return engine_frame + oracle_ahead_;
+        return field_clock_->frame_of(field_base_tick_ + static_cast<std::uint32_t>(engine_frame - field_base_frame_));
+    }
+    // Zähler $0B19 des Durchlaufs, den die Szene zuletzt gerechnet hat, im Takt des Originals.
+    std::uint32_t tick() const {
+        return field_base_tick_ + static_cast<std::uint32_t>(scene().frame() - field_base_frame_);
+    }
 
 private:
     void step() {
         const Scene& s = game_.flow().scene();
         const bool in_intro = s.kind() == SceneKind::Intro;
         if (s.kind() == SceneKind::NameEntry) name_carry_ = s.carry();
-        const auto it = trace_.held.find(s.frame() + oracle_ahead_ + evermore::test::kTraceInputLead);
+        const auto it = trace_.held.find(oracle_frame_of(s.frame() + evermore::test::kTraceInputLead));
         pad_ = it == trace_.held.end() ? 0 : it->second;
         game_.update(keys_, 1);
         // Den Übergang sieht erst der Schritt, der ihn macht (Flow::step wechselt die Szene im selben Schritt).
@@ -483,6 +543,26 @@ private:
             intro_end_frame_ = now.frame();
         }
         takt_.check(now, trace_);
+        check_field_tick(now);
+    }
+    // Figur und Kamera nach einem Durchlauf der Karte gegen trace.csv: nach Durchlauf n steht im Original, was am Ende
+    // des Bilds vor dem Beginn von Durchlauf n + 1 abgelegt ist.
+    void check_field_tick(const Scene& now) {
+        if (!field_clock_ || now.kind() != SceneKind::Field) return;
+        const auto& stage = static_cast<const FieldStage&>(now);
+        if (!stage.actors()) return;
+        const int frame = field_clock_->frame_of(tick() + 1) - 1;
+        const Trace::Row* row = trace_.row(frame);
+        if (!row || frame > kE2eFieldTaktUntil) return;
+        const Bytes w = stage.wram();
+        const std::array<int, 4> got = {peek_u16(w, kWramBoyX), peek_u16(w, kWramBoyY), peek_u16(w, kWramCamX),
+                                        peek_u16(w, kWramCamY)};
+        const std::array<int, 4> want = {row->boy_x, row->boy_y, row->cam_x, row->cam_y};
+        ++field_ticks_;
+        if (got == want) return;
+        if (!field_bad_++)
+            field_first_ = std::format("Bild {}: Figur {}/{} Kamera {}/{} statt {}/{} {}/{}", frame, got[0], got[1],
+                                       got[2], got[3], want[0], want[1], want[2], want[3]);
     }
     static GameSetup setup(IntroSeam seam) {
         GameSetup s;
@@ -499,6 +579,11 @@ private:
     enum class IntroEnd : std::uint8_t { Running, HandedOver, Fallback } intro_end_ = IntroEnd::Running;
     int intro_end_frame_ = 0;
     int oracle_ahead_ = 0;
+    const evermore::test::PassClock* field_clock_ = nullptr;
+    std::uint32_t field_base_tick_ = 0;
+    int field_base_frame_ = 0;
+    int field_ticks_ = 0, field_bad_ = 0;
+    std::string field_first_;
     std::shared_ptr<const SceneCarry> name_carry_;
     bool intro_seen_ = false;
     std::uint32_t begun_tick_ = ~0u;
@@ -507,6 +592,9 @@ private:
 
 void E2eRun::report() const {
     takt_.report();
+    if (field_ticks_ > 0)
+        std::printf("     Takt Karte 70: Figur und Kamera in %d von %d Durchläufen wie trace.csv%s\n",
+                    field_ticks_ - field_bad_, field_ticks_, field_bad_ ? ("; zuerst " + field_first_).c_str() : "");
     if (intro_end_ == IntroEnd::Running)
         std::printf("     Vorspann bis zum letzten Prüfpunkt nicht verlassen\n");
     else
@@ -544,7 +632,7 @@ IntroSeam title_phase_seam(std::uint8_t phase) {
 
 // Was ein Prüfpunkt bedeutet: Pflicht (rot bei jeder Abweichung außer in kE2eOpen) oder nur Bericht.
 bool required(const Checkpoint& c, const E2eRun& run) {
-    return c.number <= kE2eReachedUpTo || (c.name == kE2eAfterIntro && run.intro_handed_over());
+    return c.number <= kE2eReachedUpTo || (c.number <= kE2eFieldUpTo && run.intro_handed_over());
 }
 
 void judge(const Checkpoint& c, const E2eRun& run, int target, const Result& r, const std::string& scene_name) {
@@ -582,6 +670,9 @@ EVERMORE_TEST_DATA(e2e_flow_matches_oracle) {
     // Vorspann: Takt für Takt über den Durchlauf-Mitschnitt (wie tests/test_intro.cpp); ohne ihn nach Bildern.
     const auto intro_clock =
         evermore::test::PassClock::from_passes(evermore::test::intro_trace_dir(rom_dir) / "passes.txt");
+    const auto field_clock = evermore::test::PassClock::from_passes(
+        evermore::test::dump_dir(rom_dir, "EVERMORE_FIELD_TRACE", std::filesystem::path("field") / "trace-map70") /
+        "passes.txt");
     const TitleLag lag = read_title_lag(std::filesystem::path(rom_dir).parent_path() / "title" / "oracle" / "nmi.txt");
     if (lag.clock.empty()) return skip("title/oracle/nmi.txt fehlt (verlorene Takte des Titels)");
     auto rom = evermore::test::load_europe_rom(rom_dir);
@@ -601,9 +692,9 @@ EVERMORE_TEST_DATA(e2e_flow_matches_oracle) {
         if (!intro_clock.empty() && c.frame <= intro_clock.last_frame() && intro_clock.at(c.frame, at)) {
             reached_here = run.run_to_intro(at, intro_clock.first_tick(), target);
             target = run.scene().frame();
-            if (reached_here) run.align_to(c.frame);
+            if (reached_here) run.align_to(c.frame, &field_clock, checkpoint_tick(c));
         } else {
-            target -= run.oracle_ahead();
+            target = run.engine_frame_at(c.frame - lag.lost(c.frame));
             run.run_to(target);
         }
         const Scene& s = run.scene();
@@ -620,6 +711,11 @@ EVERMORE_TEST_DATA(e2e_flow_matches_oracle) {
         judge(c, run, target, r, s.name());
     }
     run.report();
+    if (!field_clock.empty())
+        check(run.field_ticks() > 0 && run.field_bad() == 0,
+              std::format("Karte 70 Takt für Takt: Figur und Kamera in {} von {} Durchläufen wie trace.csv{}",
+                          run.field_ticks() - run.field_bad(), run.field_ticks(),
+                          run.field_bad() ? "; zuerst " + run.field_first() : ""));
     check_title_phase(run, name_wram, data.rom());
     std::printf("     erreicht: %d von %zu Prüfpunkten\n", reached, cps.size());
     evermore::test::progress("e2e_checkpoints_pixel_exact", exact, static_cast<long long>(cps.size()));
@@ -676,4 +772,19 @@ EVERMORE_TEST(e2e_actor_chain_valid) {
     put(0xFFF0 + kNext, 0);
     check(actor_chain_valid(w), "Figur am Ende von Bank $7E liegt noch im WRAM");
     check(!actor_chain_valid(std::vector<std::uint8_t>(0x100, 0)), "zu kurzer Speicher");
+}
+
+// Uhr der Karte (tests/support.h, PassClock::frame_of): Bild, in dem ein Durchlauf begonnen hat; verlorene Takte sind
+// Lücken zwischen den Bildern, vor und nach dem Mitschnitt zählt jedes Bild einen Durchlauf.
+EVERMORE_TEST(e2e_pass_clock_frame_of) {
+    evermore::test::PassClock c;
+    c.add(10, 100);
+    c.add(11, 101);
+    c.add(14, 102);  // drei Bilder ohne Durchlauf
+    c.add(15, 103);
+    check(c.frame_of(101) == 11 && c.frame_of(102) == 14 && c.frame_of(103) == 15, "Durchläufe im Mitschnitt");
+    check(c.frame_of(99) == 9 && c.frame_of(98) == 8, "davor jedes Bild ein Durchlauf");
+    check(c.frame_of(105) == 17, "dahinter jedes Bild ein Durchlauf");
+    evermore::test::PassClock::At at;
+    check(c.at(13, at) && at.tick == 101 && at.frames_after == 2, "Bild 13 liegt im Durchlauf, der in Bild 11 begann");
 }

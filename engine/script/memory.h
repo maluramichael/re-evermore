@@ -61,9 +61,13 @@ constexpr std::uint16_t kMap = 0x0ADB;        // laufende Karte
 constexpr std::uint16_t kMapLayers = 0x0F82;  // TM, TS, CGADSUB, CGWSEL aus dem Kartenkopf ($90901E)
 
 // Kamera ($909E98)
-constexpr std::uint16_t kCamTargetX = kVarsA + 0x1D3;          // $242B, negativ = folgt der Figur
-constexpr std::uint16_t kCamTargetY = kVarsA + 0x1D5;          // $242D
-constexpr std::uint16_t kCamSpeed = kVarsA + 0x1D7;            // $242F, 1/16 Pixel je Durchlauf
+constexpr std::uint16_t kCamTargetX = kVarsA + 0x1D3;  // $242B, negativ = folgt der Figur
+constexpr std::uint16_t kCamTargetY = kVarsA + 0x1D5;  // $242D
+constexpr std::uint16_t kCamSpeed = kVarsA + 0x1D7;    // $242F, 1/16 Pixel je Durchlauf
+// Toter Bereich der Kamera um die Spielerfigur: links, rechts, oben, unten (Wörter, Pixel vom Fensterrand); der Lader
+// setzt sie bei jeder Karte ($90:8ECB-$8EE0, Mesen-Schreibzugriff ab Prüfpunkt 5), die Figurenschleife liest sie.
+constexpr std::uint16_t kCamNear = kVarsA + 0x1B7;  // $240F
+constexpr std::uint16_t kCamNearDefault[4] = {0x48, 0x48, 0x68, 0x38};
 constexpr std::uint16_t kCamX = 0x00BF, kCamY = 0x00C1;        // Kamera ohne Wackeln
 constexpr std::uint16_t kShakeX = 0x00C5, kShakeY = 0x00C7;    // Versatz (Beben)
 constexpr std::uint16_t kShakeOn = 0x00C3;                     // Beben an (SCREEN_SHAKE $8D zählt hoch)

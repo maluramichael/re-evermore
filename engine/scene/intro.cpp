@@ -157,6 +157,8 @@ void IntroScene::load_map(int map, FieldCarry carry, std::span<const std::uint8_
     for (std::uint16_t n = 1; n < actors::kNpcSlots; ++n)  // $908F2C: Zweitskripte der NPCs 2-5 leer
         vm_.w16(u16(actors::kNpcScriptB + 2 * n), 0xFFFF);
     vm_.w16(script::kCamSpeed, 0x0080);
+    for (std::uint16_t i = 0; i < 4; ++i)
+        vm_.w16(u16(script::kCamNear + 2 * i), script::kCamNearDefault[i]);         // $908ECB
     vm_.mem[script::kBrightness] = script::kForcedBlank | script::kFullBrightness;  // Lader in der Zwangsaustastung
     // Parallaxe ($22FA/$22FB, Field::Parallax): der Lader setzt 0, dann die Anfangsroutine der Scrollart (Kopfbyte 8,
     // Tabelle $908E77: $909A86, $909AAF, $909B40, $909B5D) vor dem ersten Durchlauf. Skripte ändern sie danach.

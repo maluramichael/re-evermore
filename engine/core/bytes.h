@@ -68,6 +68,11 @@ inline void write_u16(std::span<std::uint8_t> b, std::size_t at, std::uint16_t v
     b[at + 1] = static_cast<std::uint8_t>(v >> 8);
 }
 
+inline void write_u32(std::span<std::uint8_t> b, std::size_t at, std::uint32_t v) {
+    write_u16(b, at, static_cast<std::uint16_t>(v));
+    write_u16(b, at + 2, static_cast<std::uint16_t>(v >> 16));
+}
+
 // HiROM: Bank $C0-$FF (gespiegelt ab $40 und $80) mit 64 KiB je Bank, Dateioffset = Adresse ohne die oberen zwei
 // Bankbits. Beispiel $E0:FDE4 -> 0x20FDE4.
 constexpr std::size_t hirom_to_file(std::uint32_t snes) {

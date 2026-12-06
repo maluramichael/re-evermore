@@ -103,6 +103,18 @@ public:
         out = {std::prev(it)->tick, frame - std::prev(it)->frame};
         return true;
     }
+    // Bild, in dem der Durchlauf mit dem Zählerstand tick begonnen hat. Der Zähler wächst je Durchlauf um eins; vor dem
+    // ersten und nach dem letzten Eintrag gilt, dass jedes Bild einen Durchlauf bringt (keine verlorenen Takte).
+    int frame_of(std::uint32_t tick) const {
+        if (passes_.empty()) return 0;
+        const Pass& first = passes_.front();
+        const Pass& last = passes_.back();
+        if (tick <= first.tick) return first.frame - static_cast<int>(first.tick - tick);
+        if (tick >= last.tick) return last.frame + static_cast<int>(tick - last.tick);
+        const auto it = std::lower_bound(passes_.begin(), passes_.end(), tick,
+                                         [](const Pass& p, std::uint32_t t) { return p.tick < t; });
+        return it->frame;
+    }
     // Bilder, die das Original bis Bild frame mehr gebraucht hat als Takte (Bild - Takt, ab dem ersten Eintrag):
     // verlorene Takte und Wartestellen. 0 vor dem ersten und nach dem letzten Eintrag.
     int lost(int frame) const {

@@ -27,7 +27,8 @@ TextScreen::TextScreen(Bytes rom) : pattern_(window_pattern(rom)) {
 }
 
 void TextScreen::put_entry(int row, int col, std::uint16_t entry) {
-    write_u16(vram, kBg3MapByte + 2 * static_cast<std::size_t>((row & (kMapRing - 1)) * kMapRing + (col & (kMapRing - 1))),
+    write_u16(vram,
+              kBg3MapByte + 2 * static_cast<std::size_t>((row & (kMapRing - 1)) * kMapRing + (col & (kMapRing - 1))),
               entry);
 }
 

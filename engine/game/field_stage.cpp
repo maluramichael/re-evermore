@@ -140,6 +140,8 @@ void FieldStage::scroll(std::uint16_t buttons) {
 // Ein Bild mit Spielerfigur in der Reihenfolge der Hauptschleife ($8EE3EF): NMI-Übertragungen, Figuren ($8FAF5F mit
 // Kamera $909E98), Feld ($90983E: Farbzyklen, Kachelanimation, Nachladen), Figurenausgabe ($8FC5B3, $808FED).
 void FieldStage::play(std::uint16_t buttons) {
+    // $8EE417: der Zähler der Durchläufe, nach dem Skripte Wartezeiten rechnen.
+    write_u32(wram_, script::kTick, peek_u32(wram_, script::kTick) + 1);
     out_.nmi();
     out_.latch_scroll(field_);
     sprites_->begin_frame();

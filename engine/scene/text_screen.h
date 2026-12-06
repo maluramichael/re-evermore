@@ -32,7 +32,7 @@ public:
     // rom: Hintergrundkachel der Fenster ($C4:1F64) und Textfarben ($C4:24E4).
     explicit TextScreen(Bytes rom);
 
-    TextWindow window;  // Fenster 0: Schreibposition, Abstände, Flags, gesetzte Glyphen
+    TextWindow window;   // Fenster 0: Schreibposition, Abstände, Flags, gesetzte Glyphen
     bool built = false;  // Fenster $034D einmal aufgebaut: Kacheln und Einträge stehen im VRAM
     // VRAM-Abbild der Textanzeige (64 KiB, nur $1000-$3E90 gelangt ins Bild); put_entry, fill, place, close und
     // reset_map schreiben hinein, was das Spiel in den Spiegel und die Übertragungen des NMI schreibt.

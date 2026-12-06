@@ -294,6 +294,17 @@ Aus `timeline.csv` (zusammenhängende Abschnitte) und `trace.csv`, Frames bei 50
 
 Die Helligkeitsrampen laufen über INIDISP (`ppu_regs.inidisp`), das Squaresoft-Logo dagegen über die Palette bei voller Helligkeit. Der Flug erreicht nur Helligkeit 14.
 
+### Durchläufe der ersten Karte (Uhr von 72 bis 78)
+
+Ab Prüfpunkt 72 verliert das Original Takte (Zähler `$0B19` gegen Bild): 76 Durchläufe nach dem Knopf am Behälter (Bild 19368, Skript mit Lied-Laden bei ausgeschaltetem NMI), dazu 1 bei 19386 und 19507, 2 bei 19652, 90 bei 19830 (Kampfmusik und Klappen) und 2 bei 20141. Die Uhr der Tests (`tests/test_e2e.cpp`, `PassClock`) liest den Mitschnitt der Durchläufe aus `.local/field/trace-map70/passes.txt`, erzeugt im Ordner `secret-of-evermore-re` mit:
+
+```
+$env:MESEN = "<Repo-Ordner>/.local/tools/mesen/Mesen.exe"
+uv run python tools/field/intro_trace.py <re-evermore>/.local/field/trace-map70 <re-evermore>/.local/oracle 78 72-erste-spielbare-karte
+```
+
+(Das Orakel läuft ab dem Spielstand von Prüfpunkt 72 mit denselben Eingaben bis Prüfpunkt 78, eine Mesen-Instanz, etwa eine Minute.) Die Engine ruckelt nie: Schritt n der Karte ist der Durchlauf `$0B19(72) + n` des Originals, Tasten und Prüfpunkte aus dem Bild F des Orakels gehören zu dem Durchlauf, der bis F begonnen hat (`tests/test_e2e.cpp`, `E2eRun::engine_frame_at`).
+
 ## Was der Slice braucht
 
 Karten (Debugnamen aus `assets/maps/map_names.json`; die Zuordnung Name zu Nummer ist laut `soe/maps.py` nicht verifiziert, passt hier aber zu den Bildern):

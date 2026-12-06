@@ -26,7 +26,8 @@ constexpr std::size_t kWramBounds = script::kMoveBounds;
 constexpr std::size_t kWramStepCount = 0x1064, kWramStepList = 0x1066, kWramButtonCount = 0x1069;
 constexpr std::size_t kWramButtonList = 0x106B, kWramTriggerDx = 0x0F88, kWramTriggerDy = 0x0F8A;
 constexpr std::size_t kWramLastStep = 0x2429;
-constexpr std::size_t kWramCamTarget = 0x00BF, kWramCamFrac = 0x0F3A, kWramCamNear = 0x240F, kWramCamWindow = 0x23E9;
+constexpr std::size_t kWramCamTarget = 0x00BF, kWramCamFrac = 0x0F3A, kWramCamNear = script::kCamNear,
+                      kWramCamWindow = 0x23E9;
 constexpr std::size_t kWramViewMax = 0x08F6, kWramCamSpeed = 0x242F, kWramCamForced = 0x242B;
 constexpr std::size_t kWramCamLock = 0x0F86, kWramCamLockY = 0x0617, kWramShake = 0x00C5;
 constexpr std::size_t kWramSecondTarget = 0x143C, kWramView = 0x0059;
