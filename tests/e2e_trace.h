@@ -12,10 +12,10 @@
 namespace evermore::test {
 
 // Mesen-Bits der Spalte held (slice_oracle.lua, BTN) auf Pad-Bits.
-inline constexpr evermore::Pad kOracleButtons[] = {evermore::Pad::A,    evermore::Pad::B,      evermore::Pad::X,
-                                                   evermore::Pad::Y,    evermore::Pad::L,      evermore::Pad::R,
+inline constexpr evermore::Pad kOracleButtons[] = {evermore::Pad::A,      evermore::Pad::B,     evermore::Pad::X,
+                                                   evermore::Pad::Y,      evermore::Pad::L,     evermore::Pad::R,
                                                    evermore::Pad::Select, evermore::Pad::Start, evermore::Pad::Up,
-                                                   evermore::Pad::Down, evermore::Pad::Left,   evermore::Pad::Right};
+                                                   evermore::Pad::Down,   evermore::Pad::Left,  evermore::Pad::Right};
 
 // Aus trace.csv (eine Zeile je Bild, gut 27000): gehaltene Tasten und Zustand am Bildende.
 struct Trace {
