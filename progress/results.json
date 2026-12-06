@@ -74,6 +74,7 @@
   "gfx_room_state_matches_mesen",
   "gfx_sprite_over_bg",
   "gfx_tile_and_scroll",
+  "hud_pass_layout",
   "intro_bg_matches_oracle",
   "intro_bg_without_wram",
   "intro_matches_mesen_trace",
@@ -98,6 +99,7 @@
   "name_entry_oracle_ext",
   "player_actor_collision",
   "player_anim_motion",
+  "player_phase_one_step_per_pass",
   "player_talk_and_button",
   "rom_check_real_releases",
   "rom_check_synthetic",
@@ -163,7 +165,7 @@
    18
   ],
   "e2e_checkpoints_pixel_exact": [
-   62,
+   69,
    123
   ],
   "field_checkpoints_cgram": [
