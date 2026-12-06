@@ -24,7 +24,7 @@ constexpr std::uint8_t kScreenBg12 = 0x03;  // TM/TS: nur BG1 und BG2
 constexpr std::size_t kWramSong = 0x0E4D;
 constexpr std::size_t kWramHudFlags = 0x0B29;  // Bit 0: HUD an ($CF9139)
 constexpr std::size_t kWramHudCol = 0x051D, kWramHudRow = 0x051F;
-constexpr std::size_t kWramBoy = 0x4E89;              // Figur des Jungen
+constexpr std::size_t kWramBoy = 0x4E89;                // Figur des Jungen
 constexpr std::size_t kBoyHp = 0x2A, kBoyStats = 0x60;  // Lebenspunkte, Zeiger auf den Werteblock
 constexpr std::size_t kStatsMaxHp = 0x0F;
 constexpr std::size_t kWramMask = 0x1FFF;
@@ -65,12 +65,7 @@ FieldStage::FieldStage(const Room& room, const Start& start)
 
 FieldStage::FieldStage(const GameData& data, const Room& room, int frame, std::span<const std::uint8_t> wram,
                        const PpuState& base)
-    : room_(room),
-      field_(restored_field(room, wram)),
-      out_(field_),
-      base_(base),
-      frame_(frame),
-      from_dump_(true) {
+    : room_(room), field_(restored_field(room, wram)), out_(field_), base_(base), frame_(frame), from_dump_(true) {
     start_.first_frame = frame;
     start_.camera_x = field_.camera_x();
     start_.camera_y = field_.camera_y();

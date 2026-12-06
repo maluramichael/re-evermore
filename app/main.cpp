@@ -56,8 +56,8 @@ int run(const Options& o) {
             return 0;
         }
         std::string err;
-        session = game::Session::create(
-            {std::move(rom), o.rom, o.room, o.start, o.logic_hz, o.sram, o.keys, exe_dir()}, err);
+        session =
+            game::Session::create({std::move(rom), o.rom, o.room, o.start, o.logic_hz, o.sram, o.keys, exe_dir()}, err);
         if (!session) return report(err), 1;
     }
     const std::wstring ini = exe_dir() + L"\\evermore.ini";

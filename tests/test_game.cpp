@@ -3,10 +3,12 @@
 // (HANDBUCH.md Abschnitt 22), der Ablauf läuft ohne Echtzeit und ohne Ton.
 #include <windows.h>
 
+#include <algorithm>
 #include <cstdio>
 #include <filesystem>
 #include <memory>
 #include <string>
+#include <tuple>
 #include <vector>
 
 #include "check.h"
@@ -22,10 +24,12 @@
 #include "game/game_data.h"
 #include "game/input.h"
 #include "game/menu_stages.h"
+#include "gfx/ppu.h"
+#include "gfx/ppu_dump.h"
 #include "gfx/ppu_render.h"
 #include "platform/window.h"
-#include "rom/rom_check.h"
 #include "save/sram.h"
+#include "support.h"
 
 using namespace evermore;
 using namespace evermore::game;
@@ -33,6 +37,10 @@ using evermore::test::check;
 using evermore::test::skip;
 
 namespace {
+
+constexpr std::uint16_t bits(Pad p) {
+    return static_cast<std::uint16_t>(p);
+}
 
 // Tastenzustand zum Hineinschreiben, ohne Fenster.
 struct FakeKeys {
@@ -142,7 +150,7 @@ EVERMORE_TEST(game_key_script_through_window) {
         script->send(w.hwnd(), frame);
         seen.push_back(m.buttons(keys));
     }
-    check(seen == std::vector<std::uint16_t>{0, Pad::Start, Pad::Start | Pad::Right, 0, 0},
+    check(seen == std::vector<std::uint16_t>{0, bits(Pad::Start), Pad::Start | Pad::Right, 0, 0},
           "Enter in Bild 5 und 6, Rechts in Bild 6, danach los");
     check(script->done() && !IsWindowVisible(w.hwnd()), "alles gesendet, Fenster unsichtbar");
 }
@@ -199,7 +207,7 @@ EVERMORE_TEST(game_overlay_draws_into_picture) {
 
 EVERMORE_TEST(game_devstate_file_roundtrip) {
     const std::filesystem::path dir = std::filesystem::path(evermore::test::exe_dir()) / "test-devstates";
-    const std::vector<std::uint16_t> inputs = {0, 0, 0, Pad::Start, Pad::Start, 0, Pad::Up | Pad::B, 0};
+    const std::vector<std::uint16_t> inputs = {0, 0, 0, bits(Pad::Start), bits(Pad::Start), 0, Pad::Up | Pad::B, 0};
     const auto file = devstate_file(dir, 3);
     check(save_devstate(file, "checkpoint 23-x", inputs), "Platz als Datei geschrieben");
     std::string start;
@@ -233,8 +241,7 @@ EVERMORE_TEST_DATA(game_flow_logo_to_field) {
     int name_first = 0;
     for (int i = 0; i < 4000 && game.flow().scene().kind() != SceneKind::Field; ++i) {
         game.update(keys, 1);
-        if (!name_first && game.flow().scene().kind() == SceneKind::NameEntry)
-            name_first = game.flow().scene().frame();
+        if (!name_first && game.flow().scene().kind() == SceneKind::NameEntry) name_first = game.flow().scene().frame();
     }
     check(name_first == 2173, "Namenseingabe ab Bild 2173 wie im Orakel, ist " + std::to_string(name_first));
     const Scene& field = game.flow().scene();
@@ -272,7 +279,7 @@ EVERMORE_TEST_DATA(game_flow_load_menu_new_game) {
         flow.step(b);
         if (flow.scene().kind() != kinds.back()) kinds.push_back(flow.scene().kind());
     }
-    check(kinds == std::vector<SceneKind>{SceneKind::Boot, SceneKind::LoadMenu, SceneKind::NameEntry},
+    check(kinds == std::vector<SceneKind>{SceneKind::Boot, SceneKind::LoadSelect, SceneKind::NameEntry},
           "Titel, Lademenü, Namenseingabe");
 }
 
@@ -334,8 +341,9 @@ EVERMORE_TEST_DATA(game_field_snapshot_replay) {
     tap(game, k, VK_F5);
     const PpuState saved = game.flow().scene().ppu();
     const auto inputs = game.flow().inputs();
-    check(game.flow().scene().info().camera_x == 60 && game.flow().scene().info().camera_y == 60,
-          "30 Bilder rechts und runter: Kamera (60, 60)");
+    const int max_y = std::max(0, room.height * 16 - kSnesHeight);
+    check(game.flow().scene().info().camera_x == 60 && game.flow().scene().info().camera_y == std::min(60, max_y),
+          "30 Bilder rechts und runter: Kamera (60, 60), unten begrenzt auf die Karte");
     k.down['K'] = k.down['D'] = true;  // mit B schneller
     for (int i = 0; i < 20; ++i) game.update(k.query(), 1);
     k.down['K'] = k.down['D'] = false;

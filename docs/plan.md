@@ -43,10 +43,11 @@ Abhängigkeiten nur von oben nach unten: `app`, `launcher` → `platform` → `s
 
 ```
 evermore.exe [-rom <datei>] [-room <id>] [-shot <datei.bmp>] [-check] [-background] [-quit <s>] [-version]
+             [-start <prüfpunkt>] [-hz 50|60] [-sram <datei.srm>] [-keys <bild>:<taste>[:<bilder>],...]
 re-evermore-launcher.exe [-rom <datei>] [-background] [-quit <s>] [-play]
 ```
 
-`-room` wählt die Karte (Vorgabe 16), das Fenster zeigt den ersten 256x224-Ausschnitt ganzzahlig skaliert. `-shot` speichert die ganze Karte als BMP und beendet (Galerie: `tools/shots.ps1`, Liste `docs/images/shots.txt`). `-check` prüft nur die ROM. `-quit` beendet nach s Sekunden und setzt den Hintergrundmodus. Exitcodes: 0 ok, 1 Fehler, 2 ROM unbekannt oder nicht unterstützt, 3 ROM fehlt. Protokoll in `evermore.log` neben der Exe.
+Mit `-rom` läuft der Szenenablauf (`engine/game`): Logo und Titel, mit START die Namenseingabe (mit gültigem Spielstand aus `-sram` vorher das Lademenü), danach Karte 49 als Kartenansicht, die Pfeiltasten rollen die Kamera. Logik-Takt 60 Hz, `-hz 50` wie die Europa-ROM. `-room` startet direkt die Kartenansicht dieser Karte, `-start` aus einem Prüfpunkt des Orakels (nur Entwicklung). Tasten: Pfeile/WASD, K = B, L = A, J = Y, I = X, Q/E = L/R, Enter START, Rücktaste SELECT (änderbar in `evermore.ini` unter `[keys]`). Entwicklertasten: F1 Einblendung, P Pause, Punkt ein Bild, Tab schneller Vorlauf, F2/F3/F4/F6 BG1/BG2/BG3/Figuren aus, 1 bis 9 Platz, F5 sichern, F9 laden (Plätze auch als Datei unter `.local/devstates`), F8 Szene neu. `-keys` ist der Testkanal für Tasten. `-shot` speichert die ganze Karte (Vorgabe 16) als BMP und beendet (Galerie: `tools/shots.ps1`, Liste `docs/images/shots.txt`). `-check` prüft nur die ROM. `-quit` beendet nach s Sekunden und setzt den Hintergrundmodus. Exitcodes: 0 ok, 1 Fehler, 2 ROM unbekannt oder nicht unterstützt, 3 ROM fehlt. Protokoll in `evermore.log` neben der Exe.
 
 Setup still: `re-evermore-setup.exe /S /rom <datei> [/desktop] [/force]`, `/S /uninstall`; Exitcodes 0 ok, 1 Fehler, 2 ROM unbekannt oder nicht unterstützt, 3 ROM fehlt. Protokoll `%TEMP%\re-evermore-setup.log`.
 

@@ -24,11 +24,11 @@ std::unique_ptr<Scene> Flow::next_scene() const {
         case SceneExit::None:
             return nullptr;
         case SceneExit::NameEntry: {
-            const auto from = s.kind() == SceneKind::LoadMenu ? NameEntryScene::From::LoadMenu
-                                                              : NameEntryScene::From::Title;
+            const auto from =
+                s.kind() == SceneKind::LoadSelect ? NameEntryScene::From::LoadMenu : NameEntryScene::From::Title;
             return std::make_unique<NameStage>(data_, s.ppu(), s.frame(), from, s.song());
         }
-        case SceneExit::LoadMenu:
+        case SceneExit::LoadSelect:
             return std::make_unique<LoadMenuStage>(data_, s.ppu(), s.frame(), s.song());
         case SceneExit::Field: {
             const Room* room = data_.room(kPrologueMap);

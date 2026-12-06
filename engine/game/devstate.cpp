@@ -2,8 +2,8 @@
 
 #include <windows.h>
 
-#include <fstream>
 #include <cstdio>
+#include <fstream>
 
 namespace evermore::game {
 namespace {

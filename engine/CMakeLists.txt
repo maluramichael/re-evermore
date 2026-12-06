@@ -53,16 +53,16 @@ add_library(evermore_engine STATIC
   game/game_audio.cpp game/game_audio.h
   game/game.cpp game/game.h
   game/session.cpp game/session.h
+  gfx/ppu_dump.cpp gfx/ppu_dump.h  # Orakel-Abzüge: Tests und -start (game/checkpoint, nur Entwicklung)
   ${CMAKE_SOURCE_DIR}/third_party/snes_dsp/snes_dsp.cpp ${CMAKE_SOURCE_DIR}/third_party/snes_dsp/snes_dsp.h
 )
 target_include_directories(evermore_engine PUBLIC ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_SOURCE_DIR}/third_party/snes_dsp)
 target_compile_definitions(evermore_engine PUBLIC EVERMORE_VERSION="${EVERMORE_VERSION}")
 target_link_libraries(evermore_engine PUBLIC bcrypt user32 gdi32 ole32 d3d11 dxgi d3dcompiler xaudio2 shell32 comdlg32)
 
-# Nur für Tests: Mesen-Abzüge laden, PNG über WIC, das alte Software-Zeichnen der Karten (Vergleich mit dem PPU-Weg)
+# Nur für Tests: PNG über WIC, das alte Software-Zeichnen der Karten (Vergleich mit dem PPU-Weg)
 # und die Wahl des Monitormodus, die die Engine noch nicht nutzt. Nur evermore_test linkt das, nie die Exe der Engine.
 add_library(evermore_testsupport STATIC
-  gfx/ppu_dump.cpp gfx/ppu_dump.h
   gfx/png.cpp gfx/png.h
   gfx/room_draw.cpp gfx/room_draw.h
   platform/screen_mode.cpp platform/screen_mode.h

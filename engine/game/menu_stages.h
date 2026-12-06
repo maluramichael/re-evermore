@@ -82,7 +82,7 @@ public:
         : scene_(data.name_entry(), data.load_menu(), data.sram(), start, first_frame),
           inherited_song_(inherited_song) {}
 
-    SceneKind kind() const override { return SceneKind::LoadMenu; }
+    SceneKind kind() const override { return SceneKind::LoadSelect; }
     const char* name() const override { return "LOAD MENU"; }
     int frame() const override { return scene_.frame(); }
     void step(std::uint16_t buttons) override { scene_.step(buttons); }

@@ -29,7 +29,7 @@ SceneInfo BootStage::info() const {
 
 SceneExit BootStage::exit() const {
     if (!exit_at_ || boot_.frame() < std::min(exit_at_, BootScene::kLastFrame)) return SceneExit::None;
-    return data_.any_save() ? SceneExit::LoadMenu : SceneExit::NameEntry;
+    return data_.any_save() ? SceneExit::LoadSelect : SceneExit::NameEntry;
 }
 
 void BootStage::run_to(int frame) {

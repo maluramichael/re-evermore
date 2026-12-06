@@ -15,7 +15,7 @@ struct OverlayInfo {
     int map = -1;             // Karte ($0ADB), -1 ohne Karte
     bool has_camera = false;  // Kamera nur in der Kartenszene
     int camera_x = 0, camera_y = 0;
-    double fps = 0;        // gezeigte Bilder je Sekunde
+    double fps = 0;         // gezeigte Bilder je Sekunde
     double logic_rate = 0;  // gemessene Logikbilder je Sekunde
     int logic_hz = 0;       // Sollwert (-hz)
     bool paused = false, fast = false;

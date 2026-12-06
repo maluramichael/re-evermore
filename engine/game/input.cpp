@@ -13,9 +13,9 @@ struct NamedKey {
     int vk;
 };
 constexpr NamedKey kNamedKeys[] = {
-    {"up", VK_UP},         {"down", VK_DOWN},   {"left", VK_LEFT},     {"right", VK_RIGHT},  {"enter", VK_RETURN},
-    {"space", VK_SPACE},   {"backspace", VK_BACK}, {"shift", VK_SHIFT}, {"ctrl", VK_CONTROL}, {"tab", VK_TAB},
-    {"escape", VK_ESCAPE}, {"insert", VK_INSERT}, {"delete", VK_DELETE}, {"home", VK_HOME},   {"end", VK_END},
+    {"up", VK_UP},         {"down", VK_DOWN},      {"left", VK_LEFT},     {"right", VK_RIGHT},  {"enter", VK_RETURN},
+    {"space", VK_SPACE},   {"backspace", VK_BACK}, {"shift", VK_SHIFT},   {"ctrl", VK_CONTROL}, {"tab", VK_TAB},
+    {"escape", VK_ESCAPE}, {"insert", VK_INSERT},  {"delete", VK_DELETE}, {"home", VK_HOME},    {"end", VK_END},
     {"pageup", VK_PRIOR},  {"pagedown", VK_NEXT},
 };
 
@@ -24,8 +24,8 @@ struct NamedPad {
     Pad pad;
 };
 constexpr NamedPad kNamedPads[] = {
-    {"up", Pad::Up}, {"down", Pad::Down}, {"left", Pad::Left},     {"right", Pad::Right},
-    {"a", Pad::A},   {"b", Pad::B},       {"x", Pad::X},           {"y", Pad::Y},
+    {"up", Pad::Up}, {"down", Pad::Down}, {"left", Pad::Left},   {"right", Pad::Right},
+    {"a", Pad::A},   {"b", Pad::B},       {"x", Pad::X},         {"y", Pad::Y},
     {"l", Pad::L},   {"r", Pad::R},       {"start", Pad::Start}, {"select", Pad::Select},
 };
 
@@ -119,7 +119,9 @@ bool KeyMap::bind(Pad pad, std::string_view list, std::string& error) {
     return true;
 }
 
-const std::vector<int>& KeyMap::keys(Pad pad) const { return keys_[pad_index(pad)]; }
+const std::vector<int>& KeyMap::keys(Pad pad) const {
+    return keys_[pad_index(pad)];
+}
 
 std::uint16_t KeyMap::buttons(const debug::KeyDown& down) const {
     std::uint16_t b = 0;
@@ -158,7 +160,8 @@ std::optional<KeyScript> KeyScript::parse(std::string_view text, std::string& er
         s.events_.push_back({*frame, vk, true});
         s.events_.push_back({*frame + *hold, vk, false});
     }
-    std::stable_sort(s.events_.begin(), s.events_.end(), [](const Event& a, const Event& b) { return a.frame < b.frame; });
+    std::stable_sort(s.events_.begin(), s.events_.end(),
+                     [](const Event& a, const Event& b) { return a.frame < b.frame; });
     return s;
 }
 

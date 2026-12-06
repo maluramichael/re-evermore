@@ -11,10 +11,10 @@
 
 namespace evermore::game {
 
-enum class SceneKind : std::uint8_t { Boot, NameEntry, LoadMenu, Field };
+enum class SceneKind : std::uint8_t { Boot, NameEntry, LoadSelect, Field };
 
 // Wohin der Ablauf nach dieser Szene geht.
-enum class SceneExit : std::uint8_t { None, NameEntry, LoadMenu, Field };
+enum class SceneExit : std::uint8_t { None, NameEntry, LoadSelect, Field };
 
 struct SceneInfo {
     int map = -1;  // Karte ($0ADB), -1 ohne Karte

@@ -25,8 +25,8 @@ public:
     struct Start {
         int first_frame = 1;
         int camera_x = 0, camera_y = 0;
-        int song = 0;             // eigenes Lied der Karte, 0 = keins
-        int song_delay = 0;       // Bilder nach first_frame, ab denen es läuft
+        int song = 0;            // eigenes Lied der Karte, 0 = keins
+        int song_delay = 0;      // Bilder nach first_frame, ab denen es läuft
         int inherited_song = 0;  // Lied der vorigen Szene, läuft bis dahin weiter
     };
 

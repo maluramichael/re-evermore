@@ -68,7 +68,7 @@ std::unique_ptr<Session> Session::create(SessionOptions o, std::string& error) {
         setup.play_song = [audio = s->audio_.get()](int song) { audio->play(song); };
         s->logic_hz_ = o.logic_hz;
         s->game_ = std::make_unique<Game>(*s->data_, std::move(first), std::move(setup));
-        log_line("Ablauf: Start " + s->game_->flow().scene().name() + std::string(", Logik ") +
+        log_line(std::string("Ablauf: Start ") + s->game_->flow().scene().name() + ", Logik " +
                  std::to_string(o.logic_hz) + " Hz, Ton " + (s->audio_->audible() ? "an" : "aus"));
     } catch (const std::exception& e) {
         error = e.what();
@@ -104,6 +104,9 @@ void Session::run(Window& window, double quit_after) {
         }
         waiter.wait(clock.ms_to_next());
     }
+    const Scene& end = game_->flow().scene();
+    log_line(std::string("Ablauf: Ende in ") + end.name() + " bei Bild " + std::to_string(end.frame()) + " nach " +
+             std::to_string(game_->flow().ticks()) + " Logikbildern");
 }
 
 }  // namespace evermore::game

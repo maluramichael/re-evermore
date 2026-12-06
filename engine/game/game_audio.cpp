@@ -13,7 +13,9 @@ GameAudio::GameAudio(const std::vector<std::uint8_t>& rom) : music_(rom) {
     audible_ = out_.start([this](std::int16_t* lr, std::size_t frames) { fill(lr, frames); }, audio::kSampleRate);
 }
 
-GameAudio::~GameAudio() { out_.stop(); }
+GameAudio::~GameAudio() {
+    out_.stop();
+}
 
 void GameAudio::play(int song) {
     if (!audible_) return;
