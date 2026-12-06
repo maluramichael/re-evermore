@@ -72,6 +72,12 @@ Daraus folgt: Gebaut wird in der Reihenfolge, in der das Spiel abläuft, und jed
 | S9 | Jet und Bruchlandung | Bilder gleich | offen |
 | S10 | Dschungel: rumlaufen | Bild und Bewegung gleich | offen |
 
+**Weg zur eigenen Engine ohne SNES-Grenzen** (Vorgabe vom 06.12.2026: "dann bau das erstmal so, aber immer mit dem State im Hinterkopf, dass wir das dann rüberbiegen auf nativen, SNES-losen Code"): Vorerst bauen die Szenen den Bildzustand im SNES-Format (`PpuState`), weil sich nur so jedes Bild byte-genau gegen das Orakel beweisen lässt. Ziel ist danach eine eigene Ausgabe ohne SNES-Grenzen (breiter, mehr Karte, keine Sprite-Grenzen, HUD am Rand). Deshalb gilt schon jetzt:
+- Jede Szene hält ihren Zustand mit Bedeutung (Karte, Kamera, Figuren mit Position und Animation, Textfenster, Paletten, Menücursor) getrennt von dem Teil, der daraus VRAM, OAM und Register macht. Spiellogik liest und schreibt nie VRAM oder Register.
+- Was nur für die Gleichheit mit dem Original nötig ist (Reste in Registern, Ringpuffer-Altlasten, Reihenfolge von Schreibzugriffen), bleibt in der SNES-Ausgabe und ist dort als solches kommentiert.
+- Logo und Titel sind feste Bildfolgen und dürfen ganz auf der SNES-Ebene bleiben.
+Später kommt eine zweite Ausgabe, die denselben Zustand direkt zeichnet; die SNES-Ausgabe bleibt als Prüfwerkzeug.
+
 Grundlagen, die der Slice unterwegs braucht (frühere Meilensteine, Karten 3369 bis 3372):
 
 | Nr | Inhalt | Stand |
