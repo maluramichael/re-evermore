@@ -158,8 +158,8 @@ void Driver::poll() {
             apu_.io_write(p, v);
         }
         a = ior(3, 3, 0xF7);         // Kommando
-        if (br(a == 0)) {
-            unsupported(0x0C01);
+        if (br(a == 0)) {            // BEQ $0C01: kein Kommando, nur Zähler
+            t(4 + 5);                // POP A; RET
             return;
         }
         const std::uint8_t sa = A, sx = X, sy = Y;
@@ -169,33 +169,28 @@ void Driver::poll() {
         m(0x30) = a;
         t(4);
         t(2);                        // CMP A,#$4D
-        if (br(a >= 0x4D)) {
-            unsupported(0x0C23);
-            return;
+        if (!br(a >= 0x4D)) {        // BCS $0C31: Nummern ab $4D werden nicht angenommen
+            t(3);                    // MOVW YA,$F4
+            A = apu_.io_read(0xF4);
+            t(2);
+            Y = apu_.io_read(0xF5);
+            m(0x31) = A;
+            m(0x32) = Y;
+            t(5);
+            t(3);                    // CMP $ED,$F6: Zähler inzwischen geändert?
+            const std::uint8_t cnt = apu_.io_read(0xF6);
+            t(3);
+            if (!br(m(0xED) != cnt)) {   // BNE $0C31
+                t(8);
+                cmd_dispatch();
+            }
         }
-        t(3);                        // MOVW YA,$F4
-        A = apu_.io_read(0xF4);
-        t(2);
-        Y = apu_.io_read(0xF5);
-        m(0x31) = A;
-        m(0x32) = Y;
-        t(5);
-        t(3);                        // CMP $ED,$F6
-        const std::uint8_t cnt = apu_.io_read(0xF6);
-        t(3);
-        if (br(m(0xED) != cnt)) {
-            unsupported(0x0C2C);
-            return;
-        }
-        t(8);
-        cmd_dispatch();
         A = sa;
         X = sx;
         Y = sy;
         t(4 + 4 + 4);                // POP X; POP Y; POP A
-        if (!(m(0x09) & 0x02)) {     // BBS $09.1,$0BF3
-            t(5);
-            unsupported(0x0C37);
+        if (!(m(0x09) & 0x02)) {     // BBS $09.1,$0BF3: nach einem angenommenen Kommando nochmals abfragen
+            t(5 + 5);
             return;
         }
         t(7);
@@ -371,7 +366,7 @@ void Driver::queue_run() {
 void Driver::queued(std::uint8_t cmd) {
     t(6);
     const std::uint16_t target = w16(static_cast<std::uint16_t>(0x1DFC + cmd));
-    mark(target);
+    if (target != 0x0D50 && target != 0x0D52) mark(target);  // diese beiden markieren sich selbst
     switch (target) {
     case 0x0D1B: song_start(); break;  // Kommando 06: Lied starten
     case 0x0D16:                       // Kommando 04: Klang starten
@@ -385,6 +380,17 @@ void Driver::queued(std::uint8_t cmd) {
         t(4 + 5);
         break;
     case 0x078C: cmd_upload(); break;  // Kommando 0E: Hochladen
+    case 0x0CEB:                       // Kommando 16
+        m(0x03A2) = A;
+        t(5 + 5);
+        break;
+    case 0x0D50: voice_keyoff_music(); break;  // Kommando 1A: alle Stimmen aus (Musik und Klänge)
+    case 0x0D52: voice_keyoff_all(Y); break;  // Kommando 1C: Stimmen aus nach Y
+    case 0x1D47: t(5); break;          // Kommando 2C: ohne Wirkung (RET)
+    case 0x1D4B:                       // Kommando 2A: Sequenzer-Timer 1 ($FB) setzen
+        iow(4, 4, 0xFB, A);
+        t(5);
+        break;
     case 0x1D68:                       // Kommando 30: Parameter für den nächsten Klang
         m(0x0241) = A;
         t(5);
@@ -617,24 +623,123 @@ void Driver::dsp_table(std::uint16_t table) {
     t(4);
     Y = 0;
     t(2);
+    // Der Zeiger wird bei jedem Zugriff aus $00/$01 gelesen wie im Original (MOV A,[$00]+Y): vor dem ersten Lied
+    // steht ESA noch auf 0, und das Echo des DSP überschreibt die Nullseite samt Zeiger mitten in der Schleife.
     for (;;) {
-        A = m(static_cast<std::uint16_t>(table + Y));
-        t(6 + 2);
+        A = load_ind_y(0x00);
+        t(2);
         if (br(A == 0xFF)) break;
         iow(4, 4, 0xF2, A);
         ++Y;
         t(2);
-        A = m(static_cast<std::uint16_t>(table + Y));
-        t(6);
+        A = load_ind_y(0x00);
         iow(4, 4, 0xF3, A);
         ++Y;
         t(2);
-        if (!br(Y != 0)) {
-            unsupported(0x1150);
-            return;
-        }
+        if (!br(Y != 0)) break;      // BNE $1140
     }
     t(5);
+}
+
+// $08EC: Ziel-Lautstärke links/rechts der Stimme X ($0228/$0230+X) aus Panorama (fest über Kommando 16 in $03A2,
+// sonst $FCE4+X oder Panorama-Hüllkurve), Panorama-Versatz $039A+X (Summe auf 0..100 begrenzt) und Lautstärke
+// $0143+X.
+void Driver::volume_target() {
+    m(0x28) = X;
+    t(4);
+    A = m(static_cast<std::uint16_t>(0x0814 + X));
+    t(5);
+    m(0x4C) = A;
+    t(4);
+    A = static_cast<std::uint8_t>(X + 0x18);
+    t(2 + 2 + 2);
+    m(0x2D) = A;
+    t(4);
+    A = m(0x03A2);
+    t(4);
+    if (!br(A != 0)) {               // BNE $0910
+        A = m(static_cast<std::uint16_t>(0x67 + X));
+        t(4);
+        m(0x4F) = A;
+        t(4);
+        if (m(0x4F) & 0x08) {        // BBS $4F.3,$090B: Panorama-Hüllkurve
+            t(7);
+            t(8);
+            env_step();
+            if (unsupported_) return;
+            X = m(0x28);
+            t(3);
+        } else {
+            t(5);
+            A = m(static_cast<std::uint16_t>(0xFCE4 + X));
+            t(5 + 3);
+        }
+    }
+    const std::uint8_t add = m(static_cast<std::uint16_t>(0x039A + X));
+    const std::uint8_t r = static_cast<std::uint8_t>(A + add);
+    const bool ov = (~(A ^ add) & (A ^ r) & 0x80) != 0;
+    t(2 + 5);                        // CLRC; ADC A,!$039A+X
+    bool clamp = br((r & 0x80) != 0);    // BMI $091C
+    if (!clamp) clamp = br(ov);          // BVS $091C
+    if (!clamp) {
+        t(2);                        // CMP A,#$65
+        clamp = !br(((r - 0x65) & 0x80) != 0);  // BMI $0927
+    }
+    if (clamp) {                     // $091C: Versatz negativ -> 0, sonst 100
+        A = m(static_cast<std::uint16_t>(0x039A + X));
+        t(5);
+        if (br(A & 0x80)) {
+            A = 0;
+            t(2);
+        } else {
+            A = 0x64;
+            t(2 + 4);
+        }
+    } else {
+        A = r;
+    }
+    Y = A;
+    t(2);
+    A = m(static_cast<std::uint16_t>(0x0143 + X));
+    t(5);
+    m(0x3C) = A;
+    t(4);
+    mul_ya(A, Y);
+    t(9);
+    X = 0x64;
+    t(2);
+    div_ya(A, Y, X);
+    t(12);
+    X = m(0x28);
+    t(3);
+    if (m(0x4F) & 0x08) {            // BBC $4F.3,$094A: mit Panorama-Hüllkurve je nach $03C3+Y gespiegelt
+        t(5);
+        m(0x3A) = A;
+        t(4);
+        const std::uint8_t sy = Y;
+        t(4);                        // PUSH Y
+        A = m(static_cast<std::uint16_t>(0x03C3 + m(0x2D)));
+        t(3 + 5);
+        Y = sy;
+        t(4);                        // POP Y
+        if (br(A != 0)) {            // BNE $0945
+            A = static_cast<std::uint8_t>(m(0x3C) - m(0x3A));
+            t(3 + 2 + 3);
+        } else {
+            A = m(0x3A);
+            t(3 + 4);
+        }
+    } else {
+        t(7);
+    }
+    m(0x3A) = A;
+    t(4);
+    m(static_cast<std::uint16_t>(0x0228 + X)) = A;
+    t(6);
+    A = static_cast<std::uint8_t>(m(0x3C) - m(0x3A));
+    t(3 + 2 + 3);
+    m(static_cast<std::uint16_t>(0x0230 + X)) = A;
+    t(6);
 }
 
 // $0830: DSP-Tick mit 50 Hz (Timer 0)
@@ -781,82 +886,8 @@ void Driver::dsp_tick() {
         mark(0x08E9);
         t(8);
         poll();
-        m(0x28) = X;
-        t(4);
-        A = m(static_cast<std::uint16_t>(0x0814 + X));
-        t(5);
-        m(0x4C) = A;
-        t(4);
-        A = static_cast<std::uint8_t>(X + 0x18);
-        t(2 + 2 + 2);
-        m(0x2D) = A;
-        t(4);
-        A = m(0x03A2);
-        t(4);
-        if (br(A != 0)) {
-            unsupported(0x0910);
-            return;
-        }
-        A = m(static_cast<std::uint16_t>(0x67 + X));
-        t(4);
-        m(0x4F) = A;
-        t(4);
-        if (m(0x4F) & 0x08) {
-            t(7);
-            unsupported(0x090B);
-            return;
-        }
-        t(5);
-        A = m(static_cast<std::uint16_t>(0xFCE4 + X));
-        t(5 + 3);
-        // A + Panorama-Versatz, begrenzt auf 0..100
-        const std::uint8_t add = m(static_cast<std::uint16_t>(0x039A + X));
-        const int sum = A + add;
-        const std::uint8_t r = static_cast<std::uint8_t>(sum);
-        t(2 + 5);
-        if (br((r & 0x80) != 0)) {
-            unsupported(0x091C);
-            return;
-        }
-        const bool ov = (~(A ^ add) & (A ^ r) & 0x80) != 0;
-        if (br(ov)) {
-            unsupported(0x091C);
-            return;
-        }
-        A = r;
-        t(2);                        // CMP A,#$65
-        if (!br(((A - 0x65) & 0x80) != 0)) {
-            unsupported(0x091C);
-            return;
-        }
-        Y = A;
-        t(2);
-        A = m(static_cast<std::uint16_t>(0x0143 + X));
-        t(5);
-        m(0x3C) = A;
-        t(4);
-        mul_ya(A, Y);
-        t(9);
-        X = 0x64;
-        t(2);
-        div_ya(A, Y, X);
-        t(12);
-        X = m(0x28);
-        t(3);
-        if (m(0x4F) & 0x08) {
-            t(5);
-            unsupported(0x0936);
-            return;
-        }
-        t(7);
-        m(0x3A) = A;
-        t(4);
-        m(static_cast<std::uint16_t>(0x0228 + X)) = A;
-        t(6);
-        A = static_cast<std::uint8_t>(m(0x3C) - m(0x3A));
-        t(3 + 2 + 3);
-        m(static_cast<std::uint16_t>(0x0230 + X)) = A;
-        t(6);
+        volume_target();
+        if (unsupported_) return;
         --X;
         t(2);
         if (br(X & 0x80)) break;
@@ -891,12 +922,27 @@ void Driver::dsp_tick() {
         t(5);
         m(0x49) = A;
         t(4);
-        if (m(0x4F) & 0x04) {
+        if (m(0x4F) & 0x04) {        // BBC $4F.2,$0993: Tonhöhen-Hüllkurve, Ergebnis - $04B0 zur Tonhöhe
             t(5);
-            unsupported(0x097E);
-            return;
+            const std::uint8_t sx = X;
+            t(4);                    // PUSH X
+            m(0x08) |= 0x04;
+            t(4);
+            t(8);
+            env_step();
+            m(0x08) &= static_cast<std::uint8_t>(~0x04);
+            t(4);
+            X = sx;
+            t(4);                    // POP X
+            const std::uint16_t v = static_cast<std::uint16_t>(ya() + w16(0x49) - 0x04B0);
+            t(5 + 2 + 2);            // ADDW YA,$49; SETC; SBC A,#$B0
+            m(0x49) = static_cast<std::uint8_t>(v);
+            t(4 + 2 + 2);            // MOV $49,A; MOV A,Y; SBC A,#$04
+            m(0x4A) = static_cast<std::uint8_t>(v >> 8);
+            t(4);
+        } else {
+            t(7);
         }
-        t(7);
         A = m(static_cast<std::uint16_t>(0x014C + X));
         t(5);
         Y = A;
@@ -1340,43 +1386,54 @@ void Driver::pitch_calc() {
     mark(0x14BC);
     set_ya(static_cast<std::uint16_t>(ya() + 0x05A0));
     t(2 + 2 + 2 + 2 + 2 + 2 + 2);
+    // Oktave $46: unter 10 Oktaven ($0A50 Zwanzigstel) aus der Teilung durch 240, sonst fest 10, negativ 0
     t(2);                            // CMP Y,#$0A
-    if (!br(Y < 0x0A)) {
-        unsupported(0x14C9);
-        return;
+    bool low = br(Y < 0x0A);         // BCC $14CF
+    if (!low && !br(Y != 0x0A)) {    // BNE $14D5
+        t(2);                        // CMP A,#$50
+        low = !br(A >= 0x50);        // BCS $14D5
     }
-    m(0x46) = 0xFF;
-    t(5 + 3);
+    if (low) {
+        m(0x46) = 0xFF;
+        t(5 + 3);
+    } else {
+        t(2);                        // CMP Y,#$80
+        if (br(Y < 0x80)) {          // BCC $14E8
+            m(0x46) = 0x0A;
+            t(5);
+        } else {
+            m(0x46) = 0x00;
+            t(5);
+            set_ya(static_cast<std::uint16_t>(ya() + 0xDF20));
+            t(2 + 2 + 2 + 2 + 2 + 2 + 2 + 3);
+        }
+    }
     X = 0xF0;
     t(2);
     div_ya(A, Y, X);
     t(12);
     t(5);                            // CMP $46,#$FF
-    if (br(m(0x46) != 0xFF)) {
-        unsupported(0x14F5);
-        return;
+    if (!br(m(0x46) != 0xFF)) {      // BNE $14F5
+        m(0x46) = A;
+        t(4);
     }
-    m(0x46) = A;
-    t(4);
     m(0x3A) = m(static_cast<std::uint16_t>(0x1510 + Y));
     t(5 + 4);
     m(0x3B) = m(static_cast<std::uint16_t>(0x1600 + Y));
     t(5 + 4);
     A = static_cast<std::uint8_t>(0x0A - m(0x46));
     t(2 + 2 + 3);
-    if (br(A == 0)) {
-        unsupported(0x150D);
-        return;
-    }
-    Y = A;
-    t(2);
-    for (;;) {
-        std::uint16_t v = w16(0x3A);
-        v >>= 1;
-        s16(0x3A, v);
-        t(4 + 4);
-        --Y;
-        if (!br(Y != 0, 4, 6)) break;
+    if (!br(A == 0)) {               // BEQ $150D: Tabellenwert um (10 - Oktave) nach rechts
+        Y = A;
+        t(2);
+        for (;;) {
+            std::uint16_t v = w16(0x3A);
+            v >>= 1;
+            s16(0x3A, v);
+            t(4 + 4);
+            --Y;
+            if (!br(Y != 0, 4, 6)) break;
+        }
     }
     set_ya(w16(0x3A));
     t(5 + 5);

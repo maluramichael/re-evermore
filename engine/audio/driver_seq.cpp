@@ -298,19 +298,122 @@ std::uint16_t Driver::seq_mul_ya(std::uint8_t a, std::uint8_t) {
     t(2);
     Y = A;
     t(2);
-    if (br(Y != 0)) {
-        unsupported(0x1A9C);
-        return 0;
+    bool saturate = br(Y != 0);      // BNE $1A9C
+    if (!saturate) {
+        A = X;
+        t(2);
+        saturate = !br(!(A & 0x80));  // BPL $1A9E
     }
-    A = X;
-    t(2);
-    if (!br(!(A & 0x80))) {
-        unsupported(0x1A9C);
-        return 0;
+    if (saturate) {                  // Ergebnis über $7F: $7F
+        A = 0x7F;
+        t(2);
     }
     X = sx;
     t(4 + 5);
     return A;
+}
+
+// Sequenzbefehle, die nur Parameter der Spur X setzen und mit JMP $1856 weiterlesen. Gibt false zurück, wenn die
+// Spur danach wartet (Pause) oder der Befehl nicht nachgebaut ist.
+bool Driver::seq_command(std::uint16_t target) {
+    // Befehle mit einem Parameterbyte, das in eine Tabelle je Spur geht ($xxxx+X), danach BRA $1BD0 oder $1C2C
+    struct Store {
+        std::uint16_t handler, table;
+        int bra;                     // Takte der Sprünge bis $1856 (BRA, ggf. weiteres BRA, JMP)
+    };
+    static constexpr Store kStores[] = {
+        {0x1BFA, 0x028A, 4 + 3},     // $ED
+        {0x1C16, 0x0316, 4 + 3},     // $E1
+        {0x1C26, 0x0352, 4 + 3},     // $E2
+        {0x1C2E, 0x032A, 4 + 4 + 3}, // $E4
+        {0x1C36, 0x033E, 4 + 4 + 3}, // $E3
+    };
+    for (const Store& st : kStores) {
+        if (st.handler != target) continue;
+        t(8);
+        A = seq_byte();
+        m(static_cast<std::uint16_t>(st.table + X)) = A;
+        t(6 + st.bra);
+        return true;
+    }
+    switch (target) {
+    case 0x1BE2:                     // $E0: zwei Bytes nach $02EE/$0302+X
+        t(8);
+        A = seq_byte();
+        m(static_cast<std::uint16_t>(0x02EE + X)) = A;
+        t(6);
+        t(8);
+        A = seq_byte();
+        m(static_cast<std::uint16_t>(0x0302 + X)) = A;
+        t(6 + 4 + 3);
+        return true;
+    case 0x1C43:                     // $F7: zwei Bytes nach $0663/$0677+X
+        t(8);
+        A = seq_byte();
+        m(static_cast<std::uint16_t>(0x0663 + X)) = A;
+        t(6);
+        t(8);
+        A = seq_byte();
+        m(static_cast<std::uint16_t>(0x0677 + X)) = A;
+        t(6 + 4 + 4 + 3);
+        return true;
+    case 0x1A53:                     // $E5: drei Bytes nach $05EB/$05FF/$0613+X
+        for (std::uint16_t table : {std::uint16_t{0x05EB}, std::uint16_t{0x05FF}, std::uint16_t{0x0613}}) {
+            t(8);
+            A = seq_byte();
+            m(static_cast<std::uint16_t>(table + X)) = A;
+            t(6);
+        }
+        t(4 + 3);
+        return true;
+    case 0x1A47:                     // $E6: $05EB+X = 8, $05FF+X = X
+        A = 0x08;
+        t(2);
+        m(static_cast<std::uint16_t>(0x05EB + X)) = A;
+        t(6);
+        A = X;
+        t(2);
+        m(static_cast<std::uint16_t>(0x05FF + X)) = A;
+        t(6 + 3);
+        return true;
+    case 0x1A40:                     // $E9: $0C
+        t(8);
+        A = seq_byte();
+        m(0x0C) = A;
+        t(4 + 4 + 3);
+        return true;
+    case 0x1A74:                     // $F1: Lautstärke der Spur mit 16-Bit-Faktor skalieren
+        A = m(static_cast<std::uint16_t>(0x05C3 + X));
+        t(5);
+        t(8);
+        A = static_cast<std::uint8_t>(seq_mul_ya(A, 0));
+        m(static_cast<std::uint16_t>(0x05C3 + X)) = A;
+        t(6 + 4 + 3);
+        return true;
+    case 0x1C02:                     // $FC: $07.3
+        m(0x07) |= 0x08;
+        t(4 + 4 + 3);
+        return true;
+    case 0x1C06:                     // $F4: $07.7
+        m(0x07) |= 0x80;
+        t(4 + 4 + 3);
+        return true;
+    case 0x1BC8:                     // $EA: Note der Spur loslassen
+        t(8);
+        seq_release(X);
+        t(4 + 3);
+        return !unsupported_;
+    case 0x1BCD:                     // $F9: Spur neu aufsetzen
+        t(8);
+        track_init();
+        t(3);
+        return !unsupported_;
+    case 0x1C3E:                     // $E7
+        t(8);
+        unsupported(0x1CE2);
+        return false;
+    default: unsupported(target); return false;
+    }
 }
 
 // $1856 und folgende: Ereignisse der Spur X lesen, bis eine Note oder Pause die Spur warten lässt
@@ -341,10 +444,10 @@ void Driver::seq_track(std::uint8_t) {
                     t(2);
                     A = m(static_cast<std::uint16_t>(w16(0x00) + 3));
                     t(6);
-                    if (A != m(static_cast<std::uint16_t>(0xA3 + X))) {
+                    if (A != m(static_cast<std::uint16_t>(0xA3 + X))) {  // CBNE $A3+X,$187D
                         t(8);
-                        unsupported(0x187D);
-                        return;
+                        pc = 0x187D;
+                        continue;
                     }
                     t(6 + 3);
                     // $1B60: Schleifenende
@@ -359,13 +462,13 @@ void Driver::seq_track(std::uint8_t) {
                     t(2);
                     A = m(static_cast<std::uint16_t>(w16(0x00) + 4));
                     t(6);
-                    if (br(A == 0)) {
-                        unsupported(0x1B76);
-                        return;
+                    bool again = br(A == 0);  // BEQ $1B76: Zahl 0 heißt endlos
+                    if (!again) {
+                        Y = m(0x02);
+                        t(3 + 5);
+                        again = !br(A == m(static_cast<std::uint16_t>(0xFC68 + Y)));
                     }
-                    Y = m(0x02);
-                    t(3 + 5);
-                    if (!br(A == m(static_cast<std::uint16_t>(0xFC68 + Y)))) {
+                    if (again) {
                         // noch einmal: zurück an den Schleifenanfang
                         Y = 0;
                         t(2);
@@ -487,7 +590,8 @@ void Driver::seq_track(std::uint8_t) {
             case 0x1AB6:             // $FD: Pause 64
             case 0x1ABA:             // $F8: Pause 32
             case 0x1AC2:             // $FF: Pause 0
-                A = target == 0x1AB6 ? 0x40 : (target == 0x1ABA ? 0x20 : 0x00);
+            case 0x1ABE:             // $FE: Pause 128
+                A = target == 0x1AB6 ? 0x40 : target == 0x1ABA ? 0x20 : target == 0x1ABE ? 0x80 : 0x00;
                 t(2 + 4);
                 m(static_cast<std::uint16_t>(0xB7 + X)) = A;
                 t(5);
@@ -604,7 +708,10 @@ void Driver::seq_track(std::uint8_t) {
                 pc = 0x1856;
                 continue;
             }
-            default: unsupported(target); return;
+            default:
+                if (!seq_command(target)) return;
+                pc = 0x1856;
+                continue;
             }
         } else {
             t(2);                    // CMP Y,#$C0
@@ -629,8 +736,16 @@ void Driver::seq_track(std::uint8_t) {
                 return;
             }
             t(2);                    // CMP Y,#$00
-            if (br(!(Y & 0x80))) {
-                unsupported(0x18B2);
+            if (br(!(Y & 0x80))) {   // BPL $18B2: kurze Note, Tonhöhe relativ, Dauer in den unteren 3 Bit
+                const std::uint8_t ev = A;
+                t(4);                // PUSH A
+                A = static_cast<std::uint8_t>((ev >> 3) - 8 + m(static_cast<std::uint16_t>(0x0276 + X)));
+                t(2 + 2 + 2 + 2 + 2 + 2 + 5);
+                Y = A;
+                t(2);
+                A = static_cast<std::uint8_t>((ev & 0x07) + 1);
+                t(4 + 2 + 2 + 4);    // POP A; AND A,#$07; INC A; BRA $18CB
+                seq_note(A);
                 return;
             }
             A = static_cast<std::uint8_t>(A - 0x60);
@@ -642,8 +757,14 @@ void Driver::seq_track(std::uint8_t) {
         mark(0x18C8);
         t(8);
         A = seq_byte();
-        const std::uint8_t dur = A;
-        t(4);
+        seq_note(A);
+        return;
+    }
+}
+
+// $18CB: Note Y mit Dauer A anschlagen, danach wartet die Spur
+void Driver::seq_note(std::uint8_t dur) {
+    t(4);                            // PUSH A
         A = 0;
         t(2);
         m(static_cast<std::uint16_t>(0x02C6 + X)) = 0;
@@ -654,23 +775,19 @@ void Driver::seq_track(std::uint8_t) {
         t(2);
         m(static_cast<std::uint16_t>(0x0276 + X)) = A;
         t(6);
-        m(0x8C) = 0x01;
-        t(5);
-        if (m(0x07) & 0x80) {
-            t(5);
-            unsupported(0x18DE);
-            return;
-        }
-        t(7);
-        m(0x07) &= static_cast<std::uint8_t>(~0x80);
+    m(0x8C) = 0x01;
+    t(5);
+    if (br(m(0x07) & 0x80, 7, 5)) {  // BBC $07.7,$18E0: nach Befehl $F4 ohne neuen Anschlag
+        --m(0x8C);
         t(4);
-        A = dur;
-        t(4);
-        t(8);
-        seq_note_on(A);
-        t(3);                        // JMP $1713
-        return;
     }
+    m(0x07) &= static_cast<std::uint8_t>(~0x80);
+    t(4);
+    A = dur;
+    t(4);
+    t(8);
+    seq_note_on(A);
+    t(3);                            // JMP $1713
 }
 
 // $18E9: Note anschlagen: Dauer A, Stimme nach Priorität vergeben, Instrument und Tonhöhe setzen

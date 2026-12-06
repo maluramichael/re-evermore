@@ -9,6 +9,7 @@
 #include <cstdint>
 #include <functional>
 #include <map>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -34,6 +35,8 @@ struct PortWrite {
     int port = 0;
     std::uint8_t value = 0;
 };
+// Eine Zeile des Port-Protokolls ("... port=P value=V mc=M target=T spccycle=S"), sonst nichts.
+std::optional<PortWrite> parse_port_line(const std::string& line);
 std::vector<PortWrite> load_port_log(const std::string& path);
 
 // Timer wie in Mesen2 SpcTimer (rate 128 für Timer 0 und 1, 16 für Timer 2, Schrittweite 2 je SPC700-Takt).

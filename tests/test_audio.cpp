@@ -158,6 +158,14 @@ bool compare_driver(const std::string& label, const test::ApuDump& start, std::v
         if (marked[pc]) trace.emplace_back(pc, o.cycle);
         if (!g_coverage.empty()) ++g_coverage[pc];
     };
+    char dbg[64] = {};
+    if (GetEnvironmentVariableA("EVERMORE_AUDIO_DEBUG", dbg, sizeof(dbg)) > 0) {
+        const unsigned long long from = std::strtoull(dbg, nullptr, 10), to = from + 400;
+        o.on_access = [&](char k, std::uint16_t a) {
+            if (o.cycle >= from && o.cycle < to)
+                std::printf("DBG %llu pc=%04X %c %04X\n", static_cast<unsigned long long>(o.cycle), o.pc(), k, a);
+        };
+    }
     o.run_samples(n);
     if (ref) *ref = o.samples;
 
@@ -491,11 +499,7 @@ Segment load_segment(const std::string& dir, int n) {
             if (cur == n) s.end = std::atoll(field("spccycle=").c_str());
             cur = 0;
         } else if (cur == n) {
-            test::PortWrite w;
-            w.port = std::atoi(field("port=").c_str()) & 3;
-            w.value = static_cast<std::uint8_t>(std::atoi(field("value=").c_str()));
-            w.target = std::strtod(field("target=").c_str(), nullptr);
-            s.writes.push_back(w);
+            if (const auto w = test::parse_port_line(line)) s.writes.push_back(*w);
         }
     }
     return s;

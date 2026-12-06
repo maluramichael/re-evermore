@@ -62,36 +62,36 @@ ApuDump load_apu_dump(const std::string& prefix) {
     return d;
 }
 
+std::optional<PortWrite> parse_port_line(const std::string& line) {
+    const size_t p = line.find("port="), v = line.find("value="), t = line.find("target=");
+    if (p == std::string::npos || v == std::string::npos || t == std::string::npos) return std::nullopt;
+    PortWrite w;
+    w.port = std::atoi(line.c_str() + p + 5) & 3;
+    w.value = static_cast<std::uint8_t>(std::atoi(line.c_str() + v + 6));
+    w.target = std::strtod(line.c_str() + t + 7, nullptr);
+    // Mesen2 gibt den Master-Takt in emu.getState() nur mit 32 Bit aus (nach etwa 10000 PAL-Bildern läuft er
+    // über). Dann den Überlauf über den mitgeschriebenen SPC-Takt zurückrechnen; das Taktverhältnis steht in
+    // jedem Abzug als spc.clockRatio (PAL).
+    const size_t m = line.find("mc="), c = line.find("spccycle=");
+    if (m != std::string::npos && c != std::string::npos) {
+        constexpr double kRatio = 0.096354698969098;
+        constexpr double kWrap = 4294967296.0;
+        const double mc = std::strtod(line.c_str() + m + 3, nullptr);
+        const double spc = std::strtod(line.c_str() + c + 9, nullptr);
+        if (std::fabs(w.target - spc) > 1e5) {
+            const double k = std::round((spc / kRatio - mc) / kWrap);
+            w.target = (mc + k * kWrap) * kRatio;
+        }
+    }
+    return w;
+}
+
 std::vector<PortWrite> load_port_log(const std::string& path) {
     std::vector<PortWrite> out;
     std::ifstream f(path);
     std::string line;
-    while (std::getline(f, line)) {
-        PortWrite w;
-        int port = 0, value = 0;
-        const size_t p = line.find("port="), v = line.find("value="), t = line.find("target=");
-        if (p == std::string::npos || v == std::string::npos || t == std::string::npos) continue;
-        port = std::atoi(line.c_str() + p + 5);
-        value = std::atoi(line.c_str() + v + 6);
-        w.target = std::strtod(line.c_str() + t + 7, nullptr);
-        // Mesen2 gibt den Master-Takt in emu.getState() nur mit 32 Bit aus (nach etwa 10000 PAL-Bildern läuft er
-        // über). Dann den Überlauf über den mitgeschriebenen SPC-Takt zurückrechnen; das Taktverhältnis steht in
-        // jedem Abzug als spc.clockRatio (PAL).
-        const size_t m = line.find("mc="), c = line.find("spccycle=");
-        if (m != std::string::npos && c != std::string::npos) {
-            constexpr double kRatio = 0.096354698969098;
-            constexpr double kWrap = 4294967296.0;
-            const double mc = std::strtod(line.c_str() + m + 3, nullptr);
-            const double spc = std::strtod(line.c_str() + c + 9, nullptr);
-            if (std::fabs(w.target - spc) > 1e5) {
-                const double k = std::round((spc / kRatio - mc) / kWrap);
-                w.target = (mc + k * kWrap) * kRatio;
-            }
-        }
-        w.port = port & 3;
-        w.value = static_cast<std::uint8_t>(value);
-        out.push_back(w);
-    }
+    while (std::getline(f, line))
+        if (const auto w = parse_port_line(line)) out.push_back(*w);
     return out;
 }
 

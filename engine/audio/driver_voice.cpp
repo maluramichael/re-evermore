@@ -59,9 +59,7 @@ void Driver::song_tracks() {
     const std::uint8_t param = A;
     t(4);                            // PUSH A
     t(8);                            // CALL $0D50
-    Y = 0xFF;
-    t(2);
-    voice_keyoff_all(Y);
+    voice_keyoff_music();
     A = param;
     t(4);
     m(0x07) &= static_cast<std::uint8_t>(~0x10);
@@ -109,6 +107,14 @@ void Driver::song_tracks() {
         if (!br(m(0x8B) != m(0x88))) break;
     }
     t(5);
+}
+
+// $0D50: alle belegten Stimmen abschalten (Y=$FF)
+void Driver::voice_keyoff_music() {
+    mark(0x0D50);
+    Y = 0xFF;
+    t(2);
+    voice_keyoff_all(Y);
 }
 
 // $0D52: Stimmen abschalten. Y=$80: alle Stimmen ohne Prüfung (vor dem Hochladen), Y=$FF: alle belegten (Musik und
@@ -258,12 +264,15 @@ void Driver::track_slot_find(std::uint8_t a, std::uint8_t y) {
     for (;;) {
         A = m(static_cast<std::uint16_t>(0x00D2 + Y));
         t(5);
-        if (A == m(0x3A)) {
+        if (A == m(0x3A)) {          // CBNE $3A,$1D8D: Stimme gehört zum Klang, Wert X in [$00]+Y
             t(5);
-            unsupported(0x1D8A);
-            return;
+            A = X;
+            t(2);
+            m(static_cast<std::uint16_t>(w16(0x00) + Y)) = A;
+            t(7);
+        } else {
+            t(7);
         }
-        t(7);
         --Y;
         t(2);
         if (!br(!(Y & 0x80))) break;
@@ -408,31 +417,23 @@ void Driver::sfx_start(std::uint8_t a) {
     t(5 + 5);
 }
 
-// $0E89: freie Stimme suchen (Einsprung für Klänge)
+// $0E89: freie Stimme suchen (Einsprung für Klänge; $09.0 behält die Suchart $0B = 1)
 std::uint8_t Driver::voice_alloc_entry() {
     m(0x0B) = 0x01;
     t(5);
-    if (m(0x09) & 0x01) {
-        t(7);
-        unsupported(0x0E92);
-        return 0xFF;
+    if (!br(m(0x09) & 0x01, 5, 7)) {  // BBS $09.0,$0E92
+        m(0x0B) = 0x00;
+        t(5);
     }
-    t(5);
-    m(0x0B) = 0x00;
-    t(5);
     return voice_alloc();
 }
 
-// $0E92: freie Stimme nach Priorität ($56) suchen, X = höchste Stimme; Ergebnis A = 0 (gefunden, X = Stimme)
-// oder $FF
+// $0E92: Stimme für Priorität $56 suchen, ab Stimme X über die Maske $57 (Richtung $0B.2), nur Stimmen in $55. Frei
+// oder niedriger belegt: nehmen. Mit $0B.0 statt der ersten passenden die mit der niedrigsten Priorität darüber
+// ($3A/$3B). $0B.3: nur Stimme X prüfen. Ergebnis A = 0 (X = Stimme) oder $FF.
 std::uint8_t Driver::voice_alloc() {
     mark(0x0E92);
-    if (m(0x0B) & 0x10) {
-        t(7);
-        unsupported(0x0EEF);
-        return 0xFF;
-    }
-    t(5);
+    if (br(m(0x0B) & 0x10, 5, 7)) return voice_none();  // BBS $0B.4,$0EEF
     Y = 7;
     t(2);
     m(0x3A) = 0xFF;
@@ -440,13 +441,10 @@ std::uint8_t Driver::voice_alloc() {
     m(0x3B) = 0xFF;
     t(5);
     bool single = false;
-    if (m(0x0B) & 0x08) {
+    if (m(0x0B) & 0x08) {            // BBC $0B.3,$0EA8
         t(5);
         t(2);                        // CMP X,#$08
-        if (br(X >= 0x08)) {
-            unsupported(0x0EEF);
-            return 0xFF;
-        }
+        if (br(X >= 0x08)) return voice_none();
         Y = 0;
         t(2 + 4);
         single = true;
@@ -454,74 +452,109 @@ std::uint8_t Driver::voice_alloc() {
         t(7);
     }
     for (;;) {
+        bool consider = true;
         if (!single) {
             mark(0x0EA8);
             t(8);
             poll();
             A = static_cast<std::uint8_t>(m(0x57) & m(0x55));
             t(3 + 3);
-            if (br(A == 0)) {
-                unsupported(0x0ED0);
-                return 0xFF;
-            }
+            consider = !br(A == 0);  // BEQ $0ED0
         }
         single = false;
-        A = m(static_cast<std::uint16_t>(0x6F + X));
-        t(4);
-        bool take = br(A == 0);
-        if (!take) {
-            A = m(0x56);
-            t(3);
-            if (m(0x0B) & 0x01) {
-                t(7);
-                unsupported(0x0EC0);
-                return 0xFF;
-            }
-            t(5);
-            t(4);                    // CMP A,$12+X
-            take = br(A >= m(static_cast<std::uint16_t>(0x12 + X)));
-            if (!take) t(4);         // BRA $0ED0
-        }
-        if (take) {
-            mark(0x0EF6);
-            if (m(0x0B) & 0x02) {
-                t(5);
-                unsupported(0x0EF9);
-                return 0xFF;
-            }
-            t(7);
-            A = m(0x56);
-            t(3);
-            m(static_cast<std::uint16_t>(0x12 + X)) = A;
-            t(5);
-            A = 0;
-            t(2 + 5);
-            return A;
-        }
-        if (m(0x0B) & 0x04) {
-            t(5);
-            unsupported(0x0ED3);
-            return 0xFF;
-        }
-        t(7);
-        m(0x57) = static_cast<std::uint8_t>(m(0x57) >> 1);
-        t(4);
-        if (!br(m(0x57) != 0)) {
-            unsupported(0x0EE3);
-            return 0xFF;
-        }
-        --X;
-        t(2);
+        if (consider && voice_alloc_check()) return voice_take();
+        voice_alloc_next();
         --Y;
         t(2);
         if (!br(!(Y & 0x80))) break;
     }
-    if (m(0x0B) & 0x01) {
-        t(7);
-        unsupported(0x0EF2);
-        return 0xFF;
+    if (br(m(0x0B) & 0x01, 5, 7)) {  // BBS $0B.0,$0EF2: beste Kandidatin
+        X = m(0x3A);
+        t(3);
+        if (br(X & 0x80)) return voice_none();
+        return voice_take();
     }
+    return voice_none();
+}
+
+// $0EB1: Stimme X prüfen; true = sofort nehmen ($0EF6), sonst Kandidatin merken
+bool Driver::voice_alloc_check() {
+    A = m(static_cast<std::uint16_t>(0x6F + X));
+    t(4);
+    if (br(A == 0)) return true;     // BEQ $0EF6: frei
+    A = m(0x56);
+    t(3);
+    const std::uint8_t prio = m(static_cast<std::uint16_t>(0x12 + X));
+    if (!(m(0x0B) & 0x01)) {         // BBS $0B.0,$0EC0
+        t(5 + 4);                    // CMP A,$12+X
+        if (br(A >= prio)) return true;  // BCS $0EF6
+        t(4);                        // BRA $0ED0
+        return false;
+    }
+    t(7 + 4);
+    if (br(A == prio) || br(A < prio)) return false;  // BEQ $0ED0; BCC $0ED0
+    A = prio;
+    t(4 + 3);                        // MOV A,$12+X; CMP A,$3B
+    if (!br(A >= m(0x3B))) {         // BCS $0ED0
+        m(0x3B) = A;
+        t(4);
+        m(0x3A) = X;
+        t(4);
+    }
+    return false;
+}
+
+// $0ED0: nächste Stimme, Maske $57 und X laufen mit ($0B.2: aufwärts)
+void Driver::voice_alloc_next() {
+    if (m(0x0B) & 0x04) {            // BBC $0B.2,$0EDF
+        t(5);
+        m(0x57) = static_cast<std::uint8_t>(m(0x57) << 1);
+        t(4);
+        if (!br(m(0x57) != 0)) {
+            m(0x57) = 0x01;
+            t(5);
+            X = 0xFF;
+            t(2);
+        }
+        ++X;
+        t(2 + 4);
+    } else {
+        t(7);
+        m(0x57) = static_cast<std::uint8_t>(m(0x57) >> 1);
+        t(4);
+        if (!br(m(0x57) != 0)) {
+            m(0x57) = 0x80;
+            t(5);
+            X = 0x08;
+            t(2);
+        }
+        --X;
+        t(2);
+    }
+}
+
+// $0EF6: Stimme X mit Priorität $56 belegen ($0B.1: nur, wenn sie frei ist)
+std::uint8_t Driver::voice_take() {
+    mark(0x0EF6);
+    if (m(0x0B) & 0x02) {            // BBC $0B.1,$0EFD
+        t(5);
+        A = m(static_cast<std::uint16_t>(0x6F + X));
+        t(4);
+        if (br(A != 0)) return voice_none();
+    } else {
+        t(7);
+    }
+    A = m(0x56);
+    t(3);
+    m(static_cast<std::uint16_t>(0x12 + X)) = A;
     t(5);
+    A = 0;
+    t(2 + 5);
+    return A;
+}
+
+// $0EEF: keine Stimme
+std::uint8_t Driver::voice_none() {
     A = 0xFF;
     t(2 + 5);
     return A;
@@ -766,16 +799,39 @@ void Driver::voice_setup(std::uint8_t a) {
     t(2);
     A = m(static_cast<std::uint16_t>(ins + 4));
     t(6);
-    if (m(0x4F) & 0x08) {
+    if (m(0x4F) & 0x08) {            // BBS $4F.3,$1018: Panorama-Hüllkurve aus dem Instrument
         t(7);
-        unsupported(0x1018);
-        return;
+        Y = 8;
+        t(2);
+        t(8);
+        table_ptr(A, Y);
+        m(0x0D) = m(0x11);
+        t(5);
+        t(8);
+        lfo_setup();
+        if (unsupported_) return;
+        Y = m(0x2D);
+        t(3);
+        A = m(static_cast<std::uint16_t>(0x04E3 + Y));
+        t(5);
+        // Richtung der Panorama-Hüllkurve ($03C3+Y) wechselt bei jedem Anschlag, wenn $04E3+Y gesetzt ist
+        bool flip = !br(A == 0);     // BEQ $1034
+        if (flip) {
+            A = m(static_cast<std::uint16_t>(0x03C3 + Y));
+            t(5);
+            flip = !br(A != 0);      // BNE $1034
+        }
+        A = flip ? 0xFF : 0x00;
+        t(flip ? 2 + 3 : 2);
+        m(static_cast<std::uint16_t>(0x03C3 + Y)) = A;
+        t(6);
+    } else {
+        t(5);
+        X = m(0x4E);
+        t(3);
+        m(static_cast<std::uint16_t>(0xFCE4 + X)) = A;   // Panorama
+        t(6 + 3);
     }
-    t(5);
-    X = m(0x4E);
-    t(3);
-    m(static_cast<std::uint16_t>(0xFCE4 + X)) = A;   // Panorama
-    t(6 + 3);
     A = static_cast<std::uint8_t>(m(0x4E) + 0x10);
     t(3 + 2 + 2);
     m(0x2D) = A;
@@ -968,7 +1024,8 @@ void Driver::lfo_setup() {
     env_tail();
 }
 
-// $127C: Software-Hüllkurve der Stimme $2D einen Schritt weiter; Ergebnis A = Lautstärke
+// $127C: Software-Hüllkurve der Stimme $2D einen Schritt weiter; Ergebnis A = Lautstärke. Ein Teiler ($03A3/$03E3+Y)
+// bestimmt, in welchen Ticks die Hüllkurve weiterläuft; $0503+Y zählt die Ticks bis zum nächsten Datenpunkt.
 void Driver::env_step() {
     mark(0x127C);
     Y = m(0x2D);
@@ -981,77 +1038,82 @@ void Driver::env_step() {
     t(4);
     A = m(static_cast<std::uint16_t>(0x04A3 + Y));
     t(5);
-    auto hold = [&]() {              // $12CC: Hüllkurve steht, letzter Wert
-        mark(0x12CC);
-        m(0x07) |= 0x20;
-        t(4);
-        const std::uint8_t hi = m(static_cast<std::uint16_t>(0xFF24 + Y));
-        t(5 + 4);
-        A = m(static_cast<std::uint16_t>(0xFF04 + Y));
-        t(5);
-        Y = hi;
-        t(4 + 3);
-        env_finish();
-    };
-    if (br(A == 0)) {
-        hold();
+    if (br(A == 0)) {                // BEQ $12CC: Hüllkurve steht
+        env_hold();
         return;
     }
-    {
-        const int sum = m(static_cast<std::uint16_t>(0x03A3 + Y)) + m(static_cast<std::uint16_t>(0x03E3 + Y));
-        A = static_cast<std::uint8_t>(sum);
-        t(5 + 2 + 5);
-        m(static_cast<std::uint16_t>(0x03E3 + Y)) = A;
-        t(6);
-        if (!br(sum < 0x100)) {
-            A = m(static_cast<std::uint16_t>(0x0503 + Y));
-            t(5);
-            m(0x38) = A;
-            t(4);
-            if (br(A == 0)) {
-                unsupported(0x12A0);
-                return;
-            }
-            --A;
-            t(2);
-            if (!br(A != 0)) {
-                A = m(static_cast<std::uint16_t>(0x0423 + Y));
-                t(5);
-            }
-            m(static_cast<std::uint16_t>(0x0503 + Y)) = A;
-            t(6);
-            t(5);                    // CMP $38,#$02
-            if (!br(m(0x38) < 0x02)) {
-                t(3);
-                env_tail();
-                return;
-            }
-        } else {
-            m(0x37) = 0;
-            t(5 + 4 + 3);
-            env_tail();
-            return;
-        }
+    const int sum = m(static_cast<std::uint16_t>(0x03A3 + Y)) + m(static_cast<std::uint16_t>(0x03E3 + Y));
+    A = static_cast<std::uint8_t>(sum);
+    t(5 + 2 + 5);
+    m(static_cast<std::uint16_t>(0x03E3 + Y)) = A;
+    t(6);
+    if (br(sum < 0x100)) {           // BCC $12AE: in diesem Tick nicht weiter
+        m(0x37) = 0;
+        t(5 + 4 + 3);
+        env_tail();
+        return;
     }
+    A = m(static_cast<std::uint16_t>(0x0503 + Y));
+    t(5);
+    m(0x38) = A;
+    t(4);
+    bool reload = br(A == 0);        // BEQ $12A0
+    if (!reload) {
+        --A;
+        t(2);
+        reload = !br(A != 0);        // BNE $12A3
+    }
+    if (reload) {
+        A = m(static_cast<std::uint16_t>(0x0423 + Y));
+        t(5);
+    }
+    m(static_cast<std::uint16_t>(0x0503 + Y)) = A;
+    t(6);
+    t(5);                            // CMP $38,#$02
+    if (!br(m(0x38) < 0x02)) {       // BCC $12B3
+        t(3);
+        env_tail();
+        return;
+    }
+    env_advance();
+}
+
+// $12CC: Hüllkurve steht, letzter Wert ($FF04/$FF24+Y)
+void Driver::env_hold() {
+    mark(0x12CC);
+    m(0x07) |= 0x20;
+    t(4);
+    const std::uint8_t hi = m(static_cast<std::uint16_t>(0xFF24 + Y));
+    t(5 + 4);
+    A = m(static_cast<std::uint16_t>(0xFF04 + Y));
+    t(5);
+    Y = hi;
+    t(4 + 3);
+    env_finish();
+}
+
+// $12B3: nächster Datenpunkt ($0523+Y); am Ende der Daten halten oder auf den Schleifenpunkt ($0463+Y) springen
+void Driver::env_advance() {
     mark(0x12B3);
     Y = m(0x2D);
     t(3);
     A = static_cast<std::uint8_t>(m(static_cast<std::uint16_t>(0x0523 + Y)) + 1);
     t(5 + 2);
-    t(5);                            // CMP A,$0403+Y
-    if (!br(A < m(static_cast<std::uint16_t>(0x0403 + Y)))) {
+    t(5);                            // CMP A,!$0403+Y
+    if (!br(A < m(static_cast<std::uint16_t>(0x0403 + Y)))) {  // BCC $12D9
         --A;
         t(2);
-        t(5);
-        if (!br(A != m(static_cast<std::uint16_t>(0x0483 + Y)))) {
-            unsupported(0x12C4);
+        t(5);                        // CMP A,!$0483+Y
+        if (!br(A != m(static_cast<std::uint16_t>(0x0483 + Y)))) {  // BNE $12C7
+            t(3);                    // JMP $1348
+            env_loop();
             return;
         }
         A = 0;
         t(2);
         m(static_cast<std::uint16_t>(0x04A3 + Y)) = 0;
         t(6);
-        hold();
+        env_hold();
         return;
     }
     m(static_cast<std::uint16_t>(0x0523 + Y)) = A;
@@ -1059,34 +1121,36 @@ void Driver::env_step() {
     A = static_cast<std::uint8_t>(m(static_cast<std::uint16_t>(0x05A3 + Y)) |
                                   m(static_cast<std::uint16_t>(0x0583 + Y)));
     t(5 + 5);
-    if (br(A == 0)) {
+    if (br(A == 0)) {                // BEQ $134E
         env_tail();
         return;
     }
+    env_release();
+}
+
+// $12E4: Haltezeit ($0583/$05A3+Y) herunterzählen; Stimme losgelassen ($0246+X) beendet sie sofort
+void Driver::env_release() {
     X = m(0x28);
     t(3);
     A = static_cast<std::uint8_t>(m(static_cast<std::uint16_t>(0x0246 + X)) & 0x02);
     t(5 + 2);
-    bool to_1332 = false;
-    if (!br(A == 0)) {
+    bool at_1332 = false;
+    if (!br(A == 0)) {               // BEQ $1311
         A = 1;
         t(2);
         t(4);                        // CMP A,$6F+X
-        if (br(A != m(static_cast<std::uint16_t>(0x6F + X)))) {
-            unsupported(0x12F6);
-            return;
+        bool clear = false;
+        if (!br(A != m(static_cast<std::uint16_t>(0x6F + X)))) {  // BNE $12F6
+            clear = br(m(0x07) & 0x10, 5, 7);  // BBS $07.4,$12FF: Musik angehalten
         }
-        if (m(0x07) & 0x10) {
-            t(7);
-            unsupported(0x12FF);
-            return;
+        if (!clear) {                // $12F6
+            Y = m(0x28);
+            t(3);
+            A = static_cast<std::uint8_t>(m(static_cast<std::uint16_t>(0x0246 + Y)) & 0x01);
+            t(5 + 2);
+            clear = !br(A == 0);     // BEQ $133C
         }
-        t(5);
-        Y = m(0x28);
-        t(3);
-        A = static_cast<std::uint8_t>(m(static_cast<std::uint16_t>(0x0246 + Y)) & 0x01);
-        t(5 + 2);
-        if (!br(A == 0)) {
+        if (clear) {                 // $12FF; Y ist hier je nach Weg $2D oder $28 wie im Original
             A = 0;
             t(2);
             m(static_cast<std::uint16_t>(0x0078 + Y)) = 0;
@@ -1099,7 +1163,7 @@ void Driver::env_step() {
             t(6);
             m(static_cast<std::uint16_t>(0x05A3 + Y)) = 0;
             t(6 + 4);
-            to_1332 = true;
+            at_1332 = true;
         }
     } else {
         mark(0x1311);
@@ -1113,21 +1177,25 @@ void Driver::env_step() {
         const int hi = m(static_cast<std::uint16_t>(0x05A3 + Y)) - (lo < 0 ? 1 : 0);
         A = static_cast<std::uint8_t>(hi);
         t(5 + 2);
-        if (!br(hi >= 0)) {
-            unsupported(0x1324);
-            return;
+        if (!br(hi >= 0)) {          // BCS $132B: unter null -> 0
+            A = 0;
+            t(2);
+            m(static_cast<std::uint16_t>(0x0583 + Y)) = 0;
+            t(6);
+            m(0x47) = 0;
+            t(4);
         }
         m(static_cast<std::uint16_t>(0x05A3 + Y)) = A;
         t(6);
         A |= m(0x47);
         t(3);
-        to_1332 = !br(A != 0);
+        at_1332 = !br(A != 0);       // BNE $133C
     }
-    if (to_1332) {
+    if (at_1332) {
         mark(0x1332);
         A = m(static_cast<std::uint16_t>(0x0483 + Y));
         t(5 + 5);
-        if (br(A < m(static_cast<std::uint16_t>(0x0403 + Y)))) {
+        if (br(A < m(static_cast<std::uint16_t>(0x0403 + Y)))) {  // BCC $134B
             m(static_cast<std::uint16_t>(0x0523 + Y)) = A;
             t(6);
             env_tail();
@@ -1142,12 +1210,19 @@ void Driver::env_step() {
     A = m(static_cast<std::uint16_t>(0x0523 + Y));
     t(5 + 5);
     const std::uint8_t lim = m(static_cast<std::uint16_t>(0x0483 + Y));
-    if (!br(A < lim) && !br(A == lim)) {
-        A = m(static_cast<std::uint16_t>(0x0463 + Y));
-        t(5);
-        m(static_cast<std::uint16_t>(0x0523 + Y)) = A;
-        t(6);
+    if (br(A < lim) || br(A == lim)) {  // BCC $134E; BEQ $134E
+        env_tail();
+        return;
     }
+    env_loop();
+}
+
+// $1348: auf den Schleifenpunkt der Hüllkurve ($0463+Y) zurück
+void Driver::env_loop() {
+    A = m(static_cast<std::uint16_t>(0x0463 + Y));
+    t(5);
+    m(static_cast<std::uint16_t>(0x0523 + Y)) = A;
+    t(6);
     env_tail();
 }
 
@@ -1183,18 +1258,31 @@ void Driver::env_tail() {
         t(5);
         Y = A;
         t(2);
-        if (m(0x08) & 0x04) {
+        if (m(0x08) & 0x04) {        // BBS $08.2,$1388: Tonhöhen-Hüllkurve, 16-Bit-Werte statt Byte * $40
             t(7);
-            unsupported(0x1388);
-            return;
+            Y = 2;
+            t(2);
+            mul_ya(A, Y);
+            t(9);
+            s16(0x2B, static_cast<std::uint16_t>(ya() + w16(0x2B)));
+            t(5 + 5);
+            Y = 1;
+            t(2);
+            const std::uint8_t hi = m(static_cast<std::uint16_t>(w16(0x2B) + 1));
+            t(6 + 2 + 4);            // MOV A,[$2B]+Y; DEC Y; PUSH A
+            A = m(w16(0x2B));
+            t(6);
+            Y = hi;
+            t(4);                    // POP Y
+        } else {
+            t(5);
+            A = m(static_cast<std::uint16_t>(w16(0x2B) + Y));
+            t(6);
+            Y = 0x40;
+            t(2);
+            mul_ya(A, Y);
+            t(9 + 4);
         }
-        t(5);
-        A = m(static_cast<std::uint16_t>(w16(0x2B) + Y));
-        t(6);
-        Y = 0x40;
-        t(2);
-        mul_ya(A, Y);
-        t(9 + 4);
         X = m(0x37);
         t(3);
         bool direct = br(X == 0);
@@ -1305,9 +1393,8 @@ void Driver::env_tail() {
 // $13FF: Wert / 64
 void Driver::env_finish() {
     mark(0x13FF);
-    if (m(0x08) & 0x04) {
-        t(7);
-        unsupported(0x1409);
+    if (m(0x08) & 0x04) {            // BBS $08.2,$1409: Tonhöhen-Hüllkurve ohne Teilung
+        t(7 + 5);
         return;
     }
     t(5);

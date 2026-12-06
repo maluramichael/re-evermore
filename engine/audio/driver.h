@@ -95,6 +95,16 @@ private:
         apu_.io_write(a, v);
         t(len - at);
     }
+    // MOV A,[dp]+Y (6 Takte) mit den Buszugriffen auf ihrem Takt: Zeiger in Takt 3 und 4, Daten in Takt 6. Nur nötig,
+    // wo der DSP den Zeiger während des Befehls überschreiben kann (Echo bei ESA = 0).
+    std::uint8_t load_ind_y(std::uint8_t dp) {
+        t(3);
+        const std::uint8_t lo = m(dp);
+        t(1);
+        const std::uint8_t hi = m(static_cast<std::uint8_t>(dp + 1));
+        t(2);
+        return rd(static_cast<std::uint16_t>((hi << 8 | lo) + Y));
+    }
     // Verzweigung: kostet nt Takte, wenn nicht genommen, sonst tk.
     bool br(bool cond, int nt = 2, int tk = 4) {
         t(cond ? tk : nt);
@@ -131,11 +141,13 @@ private:
     void queued(std::uint8_t cmd);  // $0BA4 Sprungtabelle $1DFC
     std::uint8_t ramp();     // $074A Lautstärkerampe (Timer 2)
     void dsp_tick();         // $0830 DSP-Tick (Timer 0)
+    void volume_target();    // $08EC
     void init();             // $109F
     void ramp_reset();       // $10ED
     void ramp_settle();      // $10F7
     void echo_clear();       // $1112
     void dsp_table(std::uint16_t table);  // $113A
+    void voice_keyoff_music();  // $0D50
     void voice_keyoff_all(std::uint8_t y);  // $0D52
     void song_start();       // $0D1B
     void song_tracks();      // $1C91
@@ -144,10 +156,18 @@ private:
     void sfx_start(std::uint8_t a);  // $0DAE
     std::uint8_t voice_alloc_entry();  // $0E89
     std::uint8_t voice_alloc();      // $0E92
+    bool voice_alloc_check();        // $0EB1
+    void voice_alloc_next();         // $0ED0
+    std::uint8_t voice_take();       // $0EF6
+    std::uint8_t voice_none();       // $0EEF
     void voice_setup(std::uint8_t a);  // $0F04
     void table_ptr(std::uint8_t a, std::uint8_t y);  // $1063
     void lfo_setup();        // $11AC
     void env_step();         // $127C
+    void env_hold();         // $12CC
+    void env_advance();      // $12B3
+    void env_release();      // $12E4
+    void env_loop();         // $1348
     void env_tail();         // $134E
     void env_finish();       // $13FF
     void div16(std::uint8_t x);  // $140A
@@ -158,9 +178,11 @@ private:
     void seq_release(std::uint8_t x);  // $17B0
     void seq_reduce(std::uint8_t a, std::uint8_t y);  // $171B
     std::uint8_t seq_idx5(std::uint8_t a);  // $17D3
+    bool seq_command(std::uint16_t target);  // Sequenzbefehle ohne Wartezeit
     void seq_track(std::uint8_t x);  // $1856 und folgende: Ereignisse einer Spur
     std::uint8_t seq_byte();     // $1A27
     std::uint8_t seq_byte_x();   // $1A2C
+    void seq_note(std::uint8_t dur);  // $18CB
     void seq_note_on(std::uint8_t a);  // $18E9
     std::uint16_t seq_mul_ya(std::uint8_t a, std::uint8_t y);  // $1A7F
 };
