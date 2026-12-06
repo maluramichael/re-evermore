@@ -185,12 +185,10 @@ Room read_room(Bytes rom, int index) {
     r.height = read_u8(rom, p + 3);
     for (std::size_t i = 0; i < r.header.size(); ++i) r.header[i] = read_u8(rom, p + i);
     p += 13;  // Kopf
-    // Auslöserlisten: Länge, dann die Einträge; der Lader legt Adresse und Länge in $1064-$106D (SNES-Adresse $80:0000
-    // + Dateioffset, wie sie im Spielzustand stehen).
-    constexpr std::uint32_t kRomMirror = 0x800000;
+    // Auslöserlisten: Länge, dann die Einträge; der Lader legt Adresse und Länge nach $1064-$106D.
     for (TriggerList* list : {&r.step_triggers, &r.button_triggers}) {
         list->bytes = read_u16(rom, p);
-        list->address = kRomMirror + static_cast<std::uint32_t>(p + 2);
+        list->address = file_to_hirom_fast(p + 2);
         p += 2 + static_cast<std::size_t>(list->bytes);
     }
     read_families_and_cycles(rom, p, r);

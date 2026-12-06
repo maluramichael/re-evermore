@@ -1,9 +1,16 @@
 #pragma once
 // Teile eines Durchlaufs der Hauptschleife ($8EE417), die auf den Skriptvariablen arbeiten. Sie lesen und
 // schreiben nur Spielzustand im Speicher der VM, kein VRAM und keine Register.
+#include <cstdint>
+#include <span>
+
 #include "script/vm.h"
 
 namespace evermore::script {
+
+// Zähler der Durchläufe $0B19 (32 Bit) eins weiter ($8EE417), im WRAM-Abbild einer Szene mit oder ohne Skript-VM
+// (Vm::count_tick, Kartenszene).
+void count_pass(std::span<std::uint8_t> memory);
 
 // Kamera ($909E98): fährt mit $242F/16 Pixel je Durchlauf auf ($242B, $242D) zu, Bruchteile sammelt $0F3A; der
 // sichtbare Ausschnitt $59/$5B ist Kamera plus Beben, begrenzt auf 0 bis $08F6/$08F8. Ist $242B negativ, folgt

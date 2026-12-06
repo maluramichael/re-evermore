@@ -7,6 +7,7 @@
 #include "gfx/ppu.h"
 #include "scene/hud.h"
 #include "scene/pad.h"
+#include "script/main_loop.h"
 #include "script/memory.h"
 #include "sprite/actor.h"
 
@@ -63,13 +64,8 @@ FieldStage::FieldStage(const GameData& data, const Room& room, int frame, std::s
 }
 
 FieldStage::FieldStage(const GameData& data, int frame, std::span<const std::uint8_t> wram, const PpuState& base,
-                       const Field& map, const FieldSnes& map_out, const PlayerSnes& figures_out,
-                       const TextScreen* text)
+                       const Field& map, const FieldSnes& map_out, const PlayerSnes& figures_out)
     : room_(map.room()), field_(map), out_(map_out), base_(base), frame_(frame) {
-    if (text) {
-        text_ = *text;
-        text_place_ = window_placement(wram);
-    }
     // Das HUD zeichnet die Szene davor selbst (Vorspann: ins BG3-VRAM); hier führt es die Kartenausgabe.
     if (const Field::Hud boy = boy_hud(wram); boy.on) field_.hud = boy;
     take_over(data, wram, base, &figures_out);
@@ -106,11 +102,19 @@ std::unique_ptr<FieldStage> FieldStage::after_script(const GameData& data, const
     carry_to_wram(carry.field, wram);
     if (!actor_chain_valid(wram)) return nullptr;
     const bool same_map = carry.map && carry.map_out && carry.figures_out && &carry.map->room() == &room;
-    auto stage = same_map ? std::make_unique<FieldStage>(data, frame, wram, base, *carry.map, *carry.map_out,
-                                                         *carry.figures_out, carry.text ? &*carry.text : nullptr)
-                          : std::make_unique<FieldStage>(data, room, frame, wram, base);
+    auto stage =
+        same_map ? std::make_unique<FieldStage>(data, frame, wram, base, *carry.map, *carry.map_out, *carry.figures_out)
+                 : std::make_unique<FieldStage>(data, room, frame, wram, base);
+    if (same_map) stage->take_text(carry, wram);
     stage->handed_over_ = same_map;  // nur eine echte Übergabe (Karte und Ausgabe weitergereicht) zählt als solche
     return stage;
+}
+
+void FieldStage::take_text(const SceneCarry& carry, std::span<const std::uint8_t> wram) {
+    if (!carry.text || !carry.text_out) return;
+    text_ = carry.text;
+    text_out_ = carry.text_out;
+    text_place_ = window_placement(wram);
 }
 
 void FieldStage::step(std::uint16_t buttons) {
@@ -140,8 +144,7 @@ void FieldStage::scroll(std::uint16_t buttons) {
 // Ein Bild mit Spielerfigur in der Reihenfolge der Hauptschleife ($8EE3EF): NMI-Übertragungen, Figuren ($8FAF5F mit
 // Kamera $909E98), Feld ($90983E: Farbzyklen, Kachelanimation, Nachladen), Figurenausgabe ($8FC5B3, $808FED).
 void FieldStage::play(std::uint16_t buttons) {
-    // $8EE417: der Zähler der Durchläufe, nach dem Skripte Wartezeiten rechnen.
-    write_u32(wram_, script::kTick, peek_u32(wram_, script::kTick) + 1);
+    script::count_pass(wram_);  // nach dem Zähler rechnen Skripte Wartezeiten
     out_.nmi();
     out_.latch_scroll(field_);
     sprites_->begin_frame();
@@ -165,7 +168,7 @@ void FieldStage::compose() {
     // baut die SNES-Ausgabe das ganze Bild einer Kartenansicht.
     if (base_) {
         ppu_ = *base_;
-        if (text_ && text_live_) text_->write(ppu_, text_place_);
+        if (text_out_ && text_live_) text_out_->write(ppu_, text_->window, text_place_);
         out_.write(field_, ppu_);
         if (sprites_) sprites_->write(ppu_);
     } else {

@@ -39,6 +39,58 @@ int window_clear_frames(int width, int height) {
     return (width * height * 16) >> 11;
 }
 
+// Die Schreibzugriffe des Laders $908E95 in den Spielzustand, nach Themen.
+// Größe der Karte in Zellen ($08EE/$08F0), Kartengrenzen und der Raum der Figuren; die Zuschläge der Parallaxe auf 0.
+void write_map_extent(Vm& vm, const Room& room) {
+    vm.w16(script::kMapCells, static_cast<std::uint16_t>(room.width));
+    vm.w16(script::kMapCells + 2u, static_cast<std::uint16_t>(room.height));
+    script::set_map_bounds(
+        vm, {0, 0, static_cast<std::uint16_t>(room.width * 16), static_cast<std::uint16_t>(room.height * 16)});
+    // $908FDA: Figuren bleiben 14 Pixel vom linken und rechten, 7 vom oberen und unteren Kartenrand.
+    constexpr std::uint16_t kMarginX = 0x0E, kMarginY = 0x07;
+    vm.w16(script::kMoveBounds, kMarginX);
+    vm.w16(script::kMoveBounds + 2u, kMarginY);
+    vm.w16(script::kMoveBounds + 4u, u16(room.width * 16 - kMarginX));
+    vm.w16(script::kMoveBounds + 6u, u16(room.height * 16 - kMarginY));
+    for (const std::uint16_t a : {kParallaxSubX, u16(kParallaxSubX + 2), kParallaxAddX, u16(kParallaxAddX + 2)})
+        vm.w16(a, 0);  // $908FFB
+}
+
+// Auslöserlisten und ihr Versatz (Bytes 0 und 1 des Raum-Blobs).
+void write_map_triggers(Vm& vm, const Room& room) {
+    vm.w16(script::kTriggerOffsetX, room.header[0]);
+    vm.w16(script::kTriggerOffsetY, room.header[1]);
+    vm.w16(script::kStepTriggerBytes, u16(room.step_triggers.bytes));
+    write_u24(vm.mem, script::kStepTriggerList, room.step_triggers.address);
+    vm.w16(script::kButtonTriggerBytes, u16(room.button_triggers.bytes));
+    write_u24(vm.mem, script::kButtonTriggerList, room.button_triggers.address);
+}
+
+// Feste Werte jeder Karte: Kamera folgt (Ziel $FFFF) mit ihrem toten Bereich ($908ECB), Vorgaben der nächsten Figur.
+void write_map_defaults(Vm& vm) {
+    vm.w16(script::kCamTargetX, 0xFFFF);
+    vm.w16(script::kCamTargetY, 0xFFFF);
+    vm.w16(script::kCamSpeed, 0x0080);
+    for (std::uint16_t i = 0; i < 4; ++i) vm.w16(u16(script::kCamNear + 2 * i), script::kCamNearDefault[i]);
+    vm.w16(actors::kSpawnLevel, 0xFFFF);  // $908F24: Ebene und Feld +$40 der nächsten Figur wieder aus der Karte
+    vm.w16(actors::kSpawnField40, 0xFFFF);
+    for (std::uint16_t n = 1; n < actors::kNpcSlots; ++n)  // $908F2C: Zweitskripte der NPCs 2-5 leer
+        vm.w16(u16(actors::kNpcScriptB + 2 * n), 0xFFFF);
+}
+
+// Parallaxe ($22FA/$22FB, Field::Parallax): der Lader setzt 0, dann die Anfangsroutine der Scrollart (Kopfbyte 8,
+// Tabelle $908E77: $909A86, $909AAF, $909B40, $909B5D) vor dem ersten Durchlauf. Skripte ändern sie danach. false:
+// Scrollart ohne Nachbau.
+bool write_parallax_start(Vm& vm, const Room& room) {
+    constexpr std::array<std::uint8_t, 4> kParallaxStart = {0x10, 0x10, 0x14, 0x0C};
+    const int mode = room.header[8];
+    if (mode >= static_cast<int>(kParallaxStart.size())) return false;
+    vm.mem[kParallaxX] = kParallaxStart[static_cast<std::size_t>(mode)];
+    vm.mem[kParallaxY] = kParallaxStart[static_cast<std::size_t>(mode)];
+    vm.w16(script::kCamFraction, 0);  // $0F3A: im Mitschnitt nach jedem Laden 0
+    return true;
+}
+
 }  // namespace
 
 std::vector<std::uint8_t> IntroScene::start_memory(bool save_present) {
@@ -62,7 +114,7 @@ IntroScene::IntroScene(Bytes rom, RoomLookup rooms, std::span<const std::uint8_t
       sprites_(rom),
       obj_pal_(rom),
       font_(read_font(rom, 0)),
-      screen_(rom),
+      text_out_(rom),
       rooms_(std::move(rooms)),
       frame_(load_frame - 1),
       first_pass_frame_(load_frame + 1) {
@@ -133,47 +185,15 @@ void IntroScene::load_map(int map, FieldCarry carry, std::span<const std::uint8_
         field_->palette[i] = vm_.r16(kPaletteBuffer + 2 * static_cast<std::uint32_t>(i));
     snes_.emplace(*field_, std::move(carry), vram_before);
     vm_.w16(script::kMap, static_cast<std::uint16_t>(map));
-    // Größe der Karte in Zellen ($08EE/$08F0); die Kollisionswörter lesen die Figuren aus der Karte (actors_.grid).
-    vm_.w16(script::kMapCells, static_cast<std::uint16_t>(room_->width));
-    vm_.w16(script::kMapCells + 2u, static_cast<std::uint16_t>(room_->height));
-    script::set_map_bounds(
-        vm_, {0, 0, static_cast<std::uint16_t>(room_->width * 16), static_cast<std::uint16_t>(room_->height * 16)});
-    // $908FDA: Figuren bleiben 14 Pixel vom linken und rechten, 7 vom oberen und unteren Kartenrand.
-    constexpr std::uint16_t kMarginX = 0x0E, kMarginY = 0x07;
-    vm_.w16(script::kMoveBounds, kMarginX);
-    vm_.w16(script::kMoveBounds + 2u, kMarginY);
-    vm_.w16(script::kMoveBounds + 4u, u16(room_->width * 16 - kMarginX));
-    vm_.w16(script::kMoveBounds + 6u, u16(room_->height * 16 - kMarginY));
+    write_map_extent(vm_, *room_);
     for (unsigned i = 0; i < 4; ++i) {
         vm_.mem[script::kMapLayers + i] = room_->header[4 + i];
         layers_[i] = room_->header[4 + i];  // der Lader schreibt sie auch in die Register ($90901E)
     }
-    for (const std::uint16_t a : {kParallaxSubX, u16(kParallaxSubX + 2), kParallaxAddX, u16(kParallaxAddX + 2)})
-        vm_.w16(a, 0);                                   // $908FFB
-    vm_.w16(script::kTriggerOffsetX, room_->header[0]);  // Kopf des Raum-Blobs, Bytes 0 und 1
-    vm_.w16(script::kTriggerOffsetY, room_->header[1]);
-    vm_.w16(script::kStepTriggerBytes, u16(room_->step_triggers.bytes));
-    write_u24(vm_.mem, script::kStepTriggerList, room_->step_triggers.address);
-    vm_.w16(script::kButtonTriggerBytes, u16(room_->button_triggers.bytes));
-    write_u24(vm_.mem, script::kButtonTriggerList, room_->button_triggers.address);
-    vm_.w16(script::kCamTargetX, 0xFFFF);
-    vm_.w16(script::kCamTargetY, 0xFFFF);
-    vm_.w16(actors::kSpawnLevel, 0xFFFF);  // $908F24: Ebene und Feld +$40 der nächsten Figur wieder aus der Karte
-    vm_.w16(actors::kSpawnField40, 0xFFFF);
-    for (std::uint16_t n = 1; n < actors::kNpcSlots; ++n)  // $908F2C: Zweitskripte der NPCs 2-5 leer
-        vm_.w16(u16(actors::kNpcScriptB + 2 * n), 0xFFFF);
-    vm_.w16(script::kCamSpeed, 0x0080);
-    for (std::uint16_t i = 0; i < 4; ++i)
-        vm_.w16(u16(script::kCamNear + 2 * i), script::kCamNearDefault[i]);         // $908ECB
+    write_map_triggers(vm_, *room_);
+    write_map_defaults(vm_);
     vm_.mem[script::kBrightness] = script::kForcedBlank | script::kFullBrightness;  // Lader in der Zwangsaustastung
-    // Parallaxe ($22FA/$22FB, Field::Parallax): der Lader setzt 0, dann die Anfangsroutine der Scrollart (Kopfbyte 8,
-    // Tabelle $908E77: $909A86, $909AAF, $909B40, $909B5D) vor dem ersten Durchlauf. Skripte ändern sie danach.
-    constexpr std::array<std::uint8_t, 4> kParallaxStart = {0x10, 0x10, 0x14, 0x0C};
-    const int mode = room_->header[8];
-    if (mode >= static_cast<int>(kParallaxStart.size())) return vm_.fail("Scrollart ohne Nachbau");
-    vm_.mem[kParallaxX] = kParallaxStart[static_cast<std::size_t>(mode)];
-    vm_.mem[kParallaxY] = kParallaxStart[static_cast<std::size_t>(mode)];
-    vm_.w16(script::kCamFraction, 0);  // $0F3A: im Mitschnitt nach jedem Laden 0
+    if (!write_parallax_start(vm_, *room_)) return vm_.fail("Scrollart ohne Nachbau");
     script::clear_map_variables(vm_);
     script::reset_text_windows(vm_);
     actors_.reset_map(vm_);
@@ -286,10 +306,10 @@ void IntroScene::end_pass() {
         case HudDraw::None:
             break;
         case HudDraw::Clear:
-            screen_.fill(kHudAreaRow, kHudAreaRows, kHudAreaCol, kHudAreaCols, kHudAreaEntry);
+            text_out_.fill(kHudAreaRow, kHudAreaRows, kHudAreaCol, kHudAreaCols, kHudAreaEntry);
             break;
         case HudDraw::Draw:
-            screen_.fill(kHudAreaRow, kHudAreaRows, kHudAreaCol, kHudAreaCols, kHudAreaEntry);
+            text_out_.fill(kHudAreaRow, kHudAreaRows, kHudAreaCol, kHudAreaCols, kHudAreaEntry);
             return draw_hud_boxes(0);
     }
     finish_pass();
@@ -479,7 +499,7 @@ void IntroScene::change_map(int map, std::uint16_t x, std::uint16_t y, std::func
     snes_.reset();
     field_.reset();
     load_map(map, carry, vram);
-    screen_.reset_map(before_.vram);
+    text_out_.reset_map(before_.vram);
     actors_.teleport_party(vm_, x, y);  // $8FB3E5 aus $8CDF91
     then();
 }
@@ -490,36 +510,36 @@ void IntroScene::change_map(int map, std::uint16_t x, std::uint16_t y, std::func
 void IntroScene::sync_text_from_vm() {
     using namespace script;
     const auto f = [this](std::uint16_t field) { return static_cast<std::int16_t>(vm_.r16(kTextWindows + field)); };
-    screen_.window.x = f(kTextX);
-    screen_.window.y = f(kTextY);
-    screen_.window.space = f(kTextSpace);
-    screen_.window.spacing = f(kTextSpacing);
-    screen_.window.line_gap = f(kTextGap);
-    screen_.window.margin = f(kTextMargin);
-    screen_.window.top = f(kTextTop);
-    screen_.window.flags = vm_.r16(kTextWindows + kTextFlags);
-    screen_.window.width = f(kTextWidth);
-    screen_.window.height = f(kTextHeight);
+    text_.window.x = f(kTextX);
+    text_.window.y = f(kTextY);
+    text_.window.space = f(kTextSpace);
+    text_.window.spacing = f(kTextSpacing);
+    text_.window.line_gap = f(kTextGap);
+    text_.window.margin = f(kTextMargin);
+    text_.window.top = f(kTextTop);
+    text_.window.flags = vm_.r16(kTextWindows + kTextFlags);
+    text_.window.width = f(kTextWidth);
+    text_.window.height = f(kTextHeight);
 }
 
 void IntroScene::sync_text_to_vm() {
     using namespace script;
-    vm_.w16(kTextWindows + kTextX, u16(screen_.window.x));
-    vm_.w16(kTextWindows + kTextY, u16(screen_.window.y));
-    vm_.w16(kTextWindows + kTextFlags, u16(screen_.window.flags));
+    vm_.w16(kTextWindows + kTextX, u16(text_.window.x));
+    vm_.w16(kTextWindows + kTextY, u16(text_.window.y));
+    vm_.w16(kTextWindows + kTextFlags, u16(text_.window.flags));
 }
 
 void IntroScene::text_box() {
     sync_text_from_vm();
-    text_window_clear(screen_.window);
-    text_open_ = true;
-    screen_.place(placement());
+    text_window_clear(text_.window);
+    text_.open = true;
+    text_out_.place(text_.window, placement());
 }
 
 void IntroScene::show_text(int id) {
     // $8CA198: der Setzer läuft im Befehl; je Pause und langsamer Glyphe ein innerer Durchlauf.
     sync_text_from_vm();
-    writer_.emplace(screen_.window, font_, text_raw(rom_, id), std::array<std::string, 0x30>{}, true);
+    writer_.emplace(text_.window, font_, text_raw(rom_, id), std::array<std::string, 0x30>{}, true);
     pause_left_ = 0;
     clear_waits_ = 0;
     text_step_ = advance_text();
@@ -536,8 +556,8 @@ void IntroScene::clear_window(int width, int height, std::function<void()> then)
 void IntroScene::clear_text() {
     // $8CB1AC setzt nur die Tilemap des Fensters zurück; die Kacheln mit dem letzten Text bleiben im VRAM stehen
     // (Abzug Prüfpunkt 27), bis MSGBOX sie wieder leert.
-    text_open_ = false;
-    screen_.close(placement());
+    text_.open = false;
+    text_out_.close(text_.window, placement());
 }
 
 IntroScene::TextStep IntroScene::advance_text() {
@@ -557,7 +577,7 @@ IntroScene::TextStep IntroScene::advance_text() {
             case TextStop::Frame:
                 return TextStep::Pass;
             case TextStop::Clear87:  // $8CA6B5 leert das Fenster ($8CB2F2)
-                clear_waits_ = window_clear_frames(screen_.window.width, screen_.window.height);
+                clear_waits_ = window_clear_frames(text_.window.width, text_.window.height);
                 if (clear_waits_ > 0) return TextStep::Wait;
                 break;
             case TextStop::Wait85:

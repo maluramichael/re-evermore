@@ -1,10 +1,16 @@
 #include "e2e_trace.h"
 
 #include <algorithm>
+#include <cstdlib>
 #include <fstream>
 #include <sstream>
 #include <string>
 #include <string_view>
+
+#include "core/bytes.h"
+#include "game/checkpoint.h"
+#include "script/memory.h"
+#include "support.h"
 
 namespace evermore::test {
 namespace {
@@ -56,6 +62,28 @@ bool read_trace(const std::filesystem::path& path, Trace& out) {
         if (held != 0) out.held[frame] = pad_bits(held);
     }
     return true;
+}
+
+std::vector<Checkpoint> list_checkpoints(const std::filesystem::path& root) {
+    std::vector<Checkpoint> out;
+    std::error_code ec;
+    for (auto it = std::filesystem::directory_iterator(root, ec); !ec && it != std::filesystem::directory_iterator();
+         it.increment(ec)) {
+        const std::string dir = it->path().filename().string();
+        const std::size_t dash = dir.find('-');
+        if (!it->is_directory() || dash == std::string::npos || dash == 0) continue;
+        Checkpoint c{std::atoi(dir.c_str()), evermore::game::checkpoint_frame(it->path()), it->path(),
+                     dir.substr(dash + 1)};
+        if (c.frame >= 0) out.push_back(std::move(c));
+    }
+    std::sort(out.begin(), out.end(), [](const Checkpoint& a, const Checkpoint& b) { return a.number < b.number; });
+    return out;
+}
+
+std::uint32_t checkpoint_tick(const Checkpoint& c) {
+    std::vector<std::uint8_t> wram;
+    if (!read_file(c.dir / "wram.bin", wram) || wram.size() < evermore::script::kWramSize) return 0;
+    return peek_u32(wram, evermore::script::kTick);
 }
 
 }  // namespace evermore::test

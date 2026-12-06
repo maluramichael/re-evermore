@@ -11,6 +11,7 @@
 #include <filesystem>
 #include <iterator>
 #include <map>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -105,8 +106,9 @@ public:
     }
     // Bild, in dem der Durchlauf mit dem Zählerstand tick begonnen hat. Der Zähler wächst je Durchlauf um eins; vor dem
     // ersten und nach dem letzten Eintrag gilt, dass jedes Bild einen Durchlauf bringt (keine verlorenen Takte).
-    int frame_of(std::uint32_t tick) const {
-        if (passes_.empty()) return 0;
+    // Ohne Einträge (Mitschnitt fehlt) gibt es keine Antwort.
+    std::optional<int> frame_of(std::uint32_t tick) const {
+        if (passes_.empty()) return std::nullopt;
         const Pass& first = passes_.front();
         const Pass& last = passes_.back();
         if (tick <= first.tick) return first.frame - static_cast<int>(first.tick - tick);

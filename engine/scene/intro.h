@@ -29,6 +29,7 @@
 #include "scene/player_snes.h"
 #include "scene/sound_command.h"
 #include "scene/text_screen.h"
+#include "scene/text_screen_snes.h"
 #include "script/host.h"
 #include "script/vm.h"
 #include "sprite/obj_palette_snes.h"
@@ -77,11 +78,12 @@ public:
     const Field& field() const { return *field_; }
     const FieldSnes& field_snes() const { return *snes_; }
     const PlayerSnes& figure_output() const { return sprites_; }
-    const TextWindow& text() const { return screen_.window; }
-    bool text_shown() const { return text_open_; }
-    // Textanzeige (BG3) am Ende des letzten Durchlaufs, vor dem NMI, der sie ins Bild bringt: wer die Szene fortsetzt,
-    // führt sie weiter (game/scene.h, SceneCarry).
-    const TextScreen& text_screen() const { return screen_; }
+    const TextWindow& text() const { return text_.window; }
+    bool text_shown() const { return text_.open; }
+    // Textanzeige am Ende des letzten Durchlaufs, vor dem NMI, der sie ins Bild bringt: wer die Szene fortsetzt, führt
+    // Zustand und SNES-Ausgabe weiter (game/scene.h, SceneCarry).
+    const TextScreen& text_screen() const { return text_; }
+    const TextScreenSnes& text_output() const { return text_out_; }
     // Figuren der Zeichenkette $3DDF (Adresse) in ihrer Reihenfolge.
     std::vector<std::uint16_t> figures() const;
     const std::vector<SoundCommand>& apu_commands() const { return apu_; }
@@ -156,8 +158,9 @@ private:
     ObjPaletteSnes obj_pal_;      // CGRAM 128-255
     bool loader_output_ = false;  // Auftrag des Kartenladers an die Ausgabe (apply_loader_output)
     Font font_;
-    TextScreen screen_;  // Textfenster der Skripte und BG3
-    HudAssets hud_;      // HUD-Zeichen und -Farben ($CF86E6), auch ohne sichtbares HUD im VRAM
+    TextScreenSnes text_out_;  // BG3: Tilemap, Fensterkacheln, Textfarben
+    TextScreen text_;          // Textfenster der Skripte
+    HudAssets hud_;            // HUD-Zeichen und -Farben ($CF86E6), auch ohne sichtbares HUD im VRAM
     RoomLookup rooms_;
     // Kollisionsraster der Karte vor dem Vorspann (Titel), nur bis zum ersten Lader: das neue Spiel stellt Junge und
     // Hund darauf an (0, 0) ($8FB055 liest die Ebene aus $7F:0000).
@@ -171,7 +174,6 @@ private:
     int pause_left_ = 0;
     int clear_waits_ = 0;
     TextStep text_step_ = TextStep::Done;
-    bool text_open_ = false;
     std::vector<Wait> waits_;  // ausstehende Bildwarten, vorn das nächste
     // Rest eines Durchlaufs nach einem Bildwarten außerhalb des Läufers (HUD-Kästen, $8F87D4 -> $80858C).
     std::function<void()> pass_rest_;

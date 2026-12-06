@@ -32,11 +32,11 @@ void IntroScene::init_bg3(const PpuState& before) {
     std::fill_n(before_.vram.begin() + kBlankTile, kTileBytes, std::uint8_t{0x00});
     // Die Fensterkacheln liegen im VRAM von $1800 an; was ein Fenster nicht überschreibt, bleibt stehen.
     std::copy(before_.vram.begin() + kBg3MapByte + kBg3MirrorBytes, before_.vram.begin() + kBg3HudCharsByte,
-              screen_.vram.begin() + kBg3MapByte + kBg3MirrorBytes);
+              text_out_.vram.begin() + kBg3MapByte + kBg3MirrorBytes);
     for (int row = 0; row < 28; ++row)
         for (int col = 0; col < 32; ++col) {
             const bool box = row >= kBoxRow && row < kBoxRow + kBoxRows && col >= kBoxCol && col < kBoxCol + kBoxCols;
-            screen_.put_entry(row, col, box ? kBox : kBg3BlankEntry);
+            text_out_.put_entry(row, col, box ? kBox : kBg3BlankEntry);
         }
 }
 
@@ -82,15 +82,15 @@ void IntroScene::compose(PpuState& s) {
     r.vofs[2] = kBg3Vofs;
     // Farbe 0 (Hintergrund) setzt auch die Farbblende ($97 mit erster Farbe 0); CGRAM 1-3 sind die Textfarben.
     s.cgram[0] = field_->colors[0];
-    screen_.write(s, placement());
+    text_out_.write(s, text_.window, placement());
 }
 
 void IntroScene::put_hud_box(const Field::Hud& box) {
-    // $8F87D4 schreibt die Kästen nur ins VRAM (nicht in den Spiegel); screen_.vram steht hier für das VRAM.
+    // $8F87D4 schreibt die Kästen nur ins VRAM (nicht in den Spiegel); text_out_.vram steht hier für das VRAM.
     const auto entries = hud_box(hud_, box.hp, box.max_hp);
     for (int y = 0; y < 3; ++y)
         for (int x = 0; x < 10; ++x)
-            screen_.put_entry(box.row + y, box.col + x, entries[static_cast<std::size_t>(y * 10 + x)]);
+            text_out_.put_entry(box.row + y, box.col + x, entries[static_cast<std::size_t>(y * 10 + x)]);
 }
 
 }  // namespace evermore

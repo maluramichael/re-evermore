@@ -3,6 +3,7 @@
 #include <format>
 
 #include "core/bytes.h"
+#include "script/main_loop.h"
 
 namespace evermore::script {
 
@@ -252,7 +253,7 @@ void Vm::restart_list() {
 }
 
 void Vm::count_tick() {
-    w32(kTick, r32(kTick) + 1);  // $8EE417
+    count_pass(mem);
 }
 
 void Vm::tick() {

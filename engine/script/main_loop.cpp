@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <array>
 
+#include "core/bytes.h"
+
 namespace evermore::script {
 
 namespace {
@@ -120,6 +122,10 @@ void new_game(Vm& vm) {
     vm.reset_list();
     for (unsigned i = 0; i < 3; ++i) vm.mem[kFlags + i] |= keep[i];
     vm.w16(kVar2DD, 1);
+}
+
+void count_pass(std::span<std::uint8_t> memory) {
+    write_u32(memory, kTick, peek_u32(memory, kTick) + 1);
 }
 
 void clear_map_variables(Vm& vm) {

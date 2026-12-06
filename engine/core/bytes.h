@@ -83,4 +83,10 @@ constexpr std::size_t hirom_to_file(std::uint32_t snes) {
     return snes & 0x3FFFFFu;
 }
 
+// Umkehrung für Adressen, die das Spiel in seinem Zustand führt (z. B. Auslöserlisten): SNES-Adresse im FastROM-Spiegel
+// ab $80:0000, gültig für Dateioffsets unter 4 MiB.
+constexpr std::uint32_t file_to_hirom_fast(std::size_t file) {
+    return static_cast<std::uint32_t>(0x800000u + file);
+}
+
 }  // namespace evermore

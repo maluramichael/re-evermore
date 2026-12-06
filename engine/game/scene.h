@@ -17,6 +17,7 @@
 #include "scene/player_snes.h"
 #include "scene/sound_command.h"
 #include "scene/text_screen.h"
+#include "scene/text_screen_snes.h"
 
 namespace evermore::game {
 
@@ -46,9 +47,10 @@ struct SceneCarry {
     std::optional<Field> map;
     std::optional<FieldSnes> map_out;
     std::optional<PlayerSnes> figures_out;  // SNES-Ausgabe der Figuren (Platztabellen, OAM, Sprite-Zeichen)
-    // Textanzeige (BG3) am Ende des Skripts: ein Fenster, das das Skript im letzten Durchlauf schließt, ist erst nach
-    // dem nächsten NMI aus dem Bild (scene/text_screen.h).
+    // Textanzeige am Ende des Skripts, Zustand und SNES-Ausgabe getrennt: ein Fenster, das das Skript im letzten
+    // Durchlauf schließt, ist erst nach dem nächsten NMI aus dem Bild (scene/text_screen_snes.h).
     std::optional<TextScreen> text;
+    std::optional<TextScreenSnes> text_out;
 };
 
 // Kommando an den Soundtreiber, das eine Szene in Bild frame schickt (Klänge, Lautstärke); Lieder laufen über song().

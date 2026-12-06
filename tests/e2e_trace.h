@@ -1,10 +1,11 @@
 #pragma once
-// trace.csv des Slice-Orakels (docs/slice.md): je Bild die gehaltenen Tasten und der Zustand am Bildende, für den
-// Ablauftest (tests/test_e2e.cpp).
+// Dateien des Slice-Orakels (docs/slice.md) für den Ablauftest (tests/test_e2e.cpp): trace.csv mit den gehaltenen
+// Tasten und dem Zustand je Bildende, und die Liste der Prüfpunkte.
 #include <array>
 #include <cstdint>
 #include <filesystem>
 #include <map>
+#include <string>
 #include <vector>
 
 #include "scene/pad.h"
@@ -35,5 +36,17 @@ struct Trace {
 
 // false, wenn die Datei fehlt oder eine Spalte.
 bool read_trace(const std::filesystem::path& path, Trace& out);
+
+struct Checkpoint {
+    int number = 0;
+    int frame = 0;
+    std::filesystem::path dir;
+    std::string name;  // ohne Nummer
+};
+
+// Alle Prüfpunkte unter root mit Bildnummer, nach Nummer sortiert.
+std::vector<Checkpoint> list_checkpoints(const std::filesystem::path& root);
+// Zähler $0B19 des Originals an einem Prüfpunkt (WRAM-Abzug), 0 ohne Abzug.
+std::uint32_t checkpoint_tick(const Checkpoint& c);
 
 }  // namespace evermore::test

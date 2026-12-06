@@ -39,7 +39,6 @@
 #include "check.h"
 #include "core/bytes.h"
 #include "e2e_trace.h"
-#include "game/checkpoint.h"
 #include "game/field_stage.h"
 #include "game/game.h"
 #include "game/game_data.h"
@@ -57,7 +56,10 @@
 using namespace evermore;
 using namespace evermore::game;
 using evermore::test::check;
+using evermore::test::Checkpoint;
+using evermore::test::checkpoint_tick;
 using evermore::test::kOracleButtons;
+using evermore::test::list_checkpoints;
 using evermore::test::read_trace;
 using evermore::test::skip;
 using evermore::test::Trace;
@@ -83,6 +85,11 @@ constexpr int kE2eFieldTaktUntil = 19275;
 // dem nächsten Durchlauf).
 constexpr int kE2eContainerFrame = 19275;
 constexpr std::uint16_t kE2eContainerScript = 0x0AA4;
+
+// An diesen Prüfpunkten muss das Bild gleich sein, auch solange sie wegen VRAM, CGRAM oder OAM in kE2eOpen stehen:
+// die Übergabe an die Kartenszene samt Textanzeige (72: "Now what?" noch im Bild, 73: nach dem ersten NMI der
+// Kartenszene zu) und die Karte bis zum Behälter (74).
+constexpr int kE2ePixelsFrom = 72, kE2ePixelsTo = 74;
 
 // Pflicht-Prüfpunkte, die im Ablauf noch nicht gleich sind, je Bereich (Nummern, einschließlich) mit dem, was abweicht,
 // und der Ursache, soweit bekannt.
@@ -164,28 +171,6 @@ struct TitleLag {
 
 TitleLag read_title_lag(const std::filesystem::path& path) {
     return {evermore::test::PassClock::from_nmi(evermore::test::load_nmi(path))};
-}
-
-struct Checkpoint {
-    int number = 0;
-    int frame = 0;
-    std::filesystem::path dir;
-    std::string name;  // ohne Nummer
-};
-
-std::vector<Checkpoint> list_checkpoints(const std::filesystem::path& root) {
-    std::vector<Checkpoint> out;
-    std::error_code ec;
-    for (auto it = std::filesystem::directory_iterator(root, ec); !ec && it != std::filesystem::directory_iterator();
-         it.increment(ec)) {
-        const std::string dir = it->path().filename().string();
-        const std::size_t dash = dir.find('-');
-        if (!it->is_directory() || dash == std::string::npos || dash == 0) continue;
-        Checkpoint c{std::atoi(dir.c_str()), checkpoint_frame(it->path()), it->path(), dir.substr(dash + 1)};
-        if (c.frame >= 0) out.push_back(std::move(c));
-    }
-    std::sort(out.begin(), out.end(), [](const Checkpoint& a, const Checkpoint& b) { return a.number < b.number; });
-    return out;
 }
 
 bool allowed(Allowed::Where where, int cp, std::size_t at) {
@@ -365,13 +350,6 @@ struct Takt {
     }
 };
 
-// Zähler $0B19 des Originals an einem Prüfpunkt (WRAM-Abzug).
-std::uint32_t checkpoint_tick(const Checkpoint& c) {
-    std::vector<std::uint8_t> wram;
-    if (!evermore::test::read_file(c.dir / "wram.bin", wram) || wram.size() < script::kWramSize) return 0;
-    return peek_u32(wram, script::kTick);
-}
-
 const OpenCheckpoints* open_entry(int number) {
     const auto it = std::find_if(kE2eOpen.begin(), kE2eOpen.end(),
                                  [number](const OpenCheckpoints& o) { return number >= o.first && number <= o.last; });
@@ -445,7 +423,8 @@ public:
     // hat (clock, Mitschnitt der Durchläufe ab dem Spielstand von Prüfpunkt 72, tools/field/intro_trace.py).
     void align_to(int oracle_frame, const evermore::test::PassClock* clock, std::uint32_t base_tick) {
         oracle_ahead_ = oracle_frame - scene().frame();
-        field_clock_ = clock;
+        // Ohne Mitschnitt (oder ohne Zähler des Prüfpunkts) bleibt es beim Versatz in Bildern.
+        field_clock_ = clock && !clock->empty() && base_tick != 0 ? clock : nullptr;
         field_base_tick_ = base_tick;
         field_base_frame_ = scene().frame();
         field_own_tick_.reset();
@@ -467,12 +446,11 @@ public:
     }
     // Bild des Orakels, dessen Tasten der Schritt zum Bild engine_frame der Engine liest (Durchlauf base_tick + n).
     int oracle_frame_of(int engine_frame) const {
-        if (!field_clock_) return engine_frame + oracle_ahead_;
-        return field_clock_->frame_of(field_base_tick_ + static_cast<std::uint32_t>(engine_frame - field_base_frame_));
-    }
-    // Zähler $0B19 des Durchlaufs, den die Szene zuletzt gerechnet hat, im Takt des Originals.
-    std::uint32_t tick() const {
-        return field_base_tick_ + static_cast<std::uint32_t>(scene().frame() - field_base_frame_);
+        if (field_clock_)
+            if (const auto f = field_clock_->frame_of(field_base_tick_ +
+                                                      static_cast<std::uint32_t>(engine_frame - field_base_frame_)))
+                return *f;
+        return engine_frame + oracle_ahead_;
     }
 
 private:
@@ -500,10 +478,10 @@ private:
         if (!stage.actors()) return;
         for (const FieldEvent& e : stage.actors()->events())
             if (e.kind == FieldEvent::Kind::Button && trigger_frame_ < 0) {
-                trigger_frame_ = field_clock_->frame_of(tick());
+                trigger_frame_ = oracle_frame_of(now.frame());
                 trigger_script_ = e.script;
             }
-        const int frame = field_clock_->frame_of(tick() + 1) - 1;
+        const int frame = oracle_frame_of(now.frame() + 1) - 1;
         const Trace::Row* row = trace_.row(frame);
         if (!row || frame > kE2eFieldTaktUntil) return;
         const Bytes w = stage.wram();
@@ -615,6 +593,8 @@ void judge(const Checkpoint& c, const E2eRun& run, int target, const Result& r, 
         if (!passes) std::printf("     nicht Pflicht: %s\n", text.c_str());
         return;
     }
+    if (c.number >= kE2ePixelsFrom && c.number <= kE2ePixelsTo)
+        check(r.counted_pixels == 0, label + ": Bild pixelgleich, Pflicht");
     if (const OpenCheckpoints* o = open_entry(c.number)) {
         check(!passes, text + (passes ? " (jetzt gleich: aus kE2eOpen nehmen)" : std::format(" (offen: {})", o->why)));
         return;
@@ -622,70 +602,109 @@ void judge(const Checkpoint& c, const E2eRun& run, int target, const Result& r, 
     check(passes, text);
 }
 
+// Alles, was der Ablauftest liest.
+struct E2eData {
+    Trace trace;
+    std::vector<Checkpoint> cps;
+    evermore::test::PassClock
+        intro_clock;  // Durchläufe des Vorspanns (wie tests/test_intro.cpp), ohne sie nach Bildern
+    evermore::test::PassClock field_clock;  // Durchläufe von Karte 70 ab Prüfpunkt 72 (docs/slice.md)
+    TitleLag lag;
+    std::vector<std::uint8_t> rom;
+    std::vector<std::uint8_t> name_wram;  // Prüfpunkt 20: Name eingegeben, gleich danach beginnt der Vorspann
+};
+
+// false mit skip(), wenn etwas Nötiges fehlt.
+bool load_e2e_data(const std::string& rom_dir, E2eData& d) {
+    const auto missing = [](const std::string& what) {
+        skip(what);
+        return false;
+    };
+    const auto oracle = evermore::test::dump_dir(rom_dir, "EVERMORE_ORACLE", "oracle");
+    if (!read_trace(oracle / "trace.csv", d.trace)) return missing("trace.csv fehlt unter " + oracle.string());
+    d.cps = list_checkpoints(oracle);
+    if (d.cps.empty()) return missing("keine Orakel-Prüfpunkte unter " + oracle.string());
+    d.intro_clock = evermore::test::PassClock::from_passes(evermore::test::intro_trace_dir(rom_dir) / "passes.txt");
+    d.field_clock = evermore::test::PassClock::from_passes(
+        evermore::test::dump_dir(rom_dir, "EVERMORE_FIELD_TRACE", std::filesystem::path("field") / "trace-map70") /
+        "passes.txt");
+    d.lag = read_title_lag(std::filesystem::path(rom_dir).parent_path() / "title" / "oracle" / "nmi.txt");
+    if (d.lag.clock.empty()) return missing("title/oracle/nmi.txt fehlt (verlorene Takte des Titels)");
+    d.rom = evermore::test::load_europe_rom(rom_dir);
+    if (d.rom.empty()) return missing("keine Europa-ROM unter " + rom_dir);
+    if (!evermore::test::read_file(oracle / "20-name-junge-eingegeben" / "wram.bin", d.name_wram) ||
+        d.name_wram.size() < script::kWramSize)
+        return missing("WRAM von Prüfpunkt 20 fehlt unter " + oracle.string());
+    return true;
+}
+
+// Läuft bis zum Prüfpunkt c; target ist das eigene Bild, das ihn zeigt. false, wenn der Ablauf nicht hinkommt.
+bool run_to_checkpoint(E2eRun& run, const E2eData& d, const Checkpoint& c, int& target) {
+    target = c.frame - d.lag.lost(c.frame);
+    evermore::test::PassClock::At at;
+    if (!d.intro_clock.empty() && c.frame <= d.intro_clock.last_frame() && d.intro_clock.at(c.frame, at)) {
+        const bool reached = run.run_to_intro(at, d.intro_clock.first_tick(), target);
+        target = run.scene().frame();
+        if (reached) run.align_to(c.frame, &d.field_clock, checkpoint_tick(c));
+        return reached;
+    }
+    target = run.engine_frame_at(target);
+    run.run_to(target);
+    return run.scene().frame() == target;
+}
+
+struct Tally {
+    int exact = 0, reached = 0;
+};
+
+void visit(E2eRun& run, const E2eData& d, const Checkpoint& c, const std::filesystem::path& out_dir, Tally& tally) {
+    int target = 0;
+    const bool reached = run_to_checkpoint(run, d, c, target);
+    const Scene& s = run.scene();
+    if (!reached || s.frame() != target) {
+        std::printf("     %02d-%s: nicht erreicht, Ablauf steht in %s bei Bild %d\n", c.number, c.name.c_str(),
+                    s.name(), s.frame());
+        check(!required(c, run), c.name + ": erreicht");
+        return;
+    }
+    ++tally.reached;
+    const Result r = compare(s.ppu(), c, out_dir);
+    if (dump_memory()) write_bytes(out_dir / (c.dir.filename().string() + ".wram"), std::as_bytes(scene_memory(s)));
+    tally.exact += r.bad_pixels == 0;
+    judge(c, run, target, r, s.name());
+}
+
+// Karte 70 Takt für Takt (nur mit dem Mitschnitt der Durchläufe).
+void check_field_clock(const E2eRun& run) {
+    check(run.field_ticks() > 0 && run.field_bad() == 0,
+          std::format("Karte 70 Takt für Takt: Figur und Kamera in {} von {} Durchläufen wie trace.csv{}",
+                      run.field_ticks() - run.field_bad(), run.field_ticks(),
+                      run.field_bad() ? "; zuerst " + run.field_first() : ""));
+    check(run.trigger_frame() == kE2eContainerFrame && run.trigger_script() == kE2eContainerScript,
+          std::format("Knopfauslöser des Behälters in Bild {} mit Skript ${:04X} erkannt (Orakel: {}, ${:04X})",
+                      run.trigger_frame(), run.trigger_script(), kE2eContainerFrame, kE2eContainerScript));
+}
+
 }  // namespace
 
 EVERMORE_TEST_DATA(e2e_flow_matches_oracle) {
-    const auto oracle = evermore::test::dump_dir(rom_dir, "EVERMORE_ORACLE", "oracle");
-    Trace trace;
-    if (!read_trace(oracle / "trace.csv", trace)) return skip("trace.csv fehlt unter " + oracle.string());
-    const std::vector<Checkpoint> cps = list_checkpoints(oracle);
-    if (cps.empty()) return skip("keine Orakel-Prüfpunkte unter " + oracle.string());
-    // Vorspann: Takt für Takt über den Durchlauf-Mitschnitt (wie tests/test_intro.cpp); ohne ihn nach Bildern.
-    const auto intro_clock =
-        evermore::test::PassClock::from_passes(evermore::test::intro_trace_dir(rom_dir) / "passes.txt");
-    const auto field_clock = evermore::test::PassClock::from_passes(
-        evermore::test::dump_dir(rom_dir, "EVERMORE_FIELD_TRACE", std::filesystem::path("field") / "trace-map70") /
-        "passes.txt");
-    const TitleLag lag = read_title_lag(std::filesystem::path(rom_dir).parent_path() / "title" / "oracle" / "nmi.txt");
-    if (lag.clock.empty()) return skip("title/oracle/nmi.txt fehlt (verlorene Takte des Titels)");
-    auto rom = evermore::test::load_europe_rom(rom_dir);
-    if (rom.empty()) return skip("keine Europa-ROM unter " + rom_dir);
-    std::vector<std::uint8_t> name_wram;  // Prüfpunkt 20: Name eingegeben, gleich danach beginnt der Vorspann
-    if (!evermore::test::read_file(oracle / "20-name-junge-eingegeben" / "wram.bin", name_wram) ||
-        name_wram.size() < script::kWramSize)
-        return skip("WRAM von Prüfpunkt 20 fehlt unter " + oracle.string());
-    const GameData data(std::move(rom), Sram{});
-    E2eRun run(data, trace, title_phase_seam(name_wram[kWramFigurePhase]));
+    E2eData d;
+    if (!load_e2e_data(rom_dir, d)) return;
+    const GameData data(std::move(d.rom), Sram{});
+    E2eRun run(data, d.trace, title_phase_seam(d.name_wram[kWramFigurePhase]));
     const auto out_dir = std::filesystem::path(rom_dir).parent_path() / "e2e";
-    int exact = 0, reached = 0;
-    for (const Checkpoint& c : cps) {
-        int target = c.frame - lag.lost(c.frame);
-        evermore::test::PassClock::At at;
-        bool reached_here = true;
-        if (!intro_clock.empty() && c.frame <= intro_clock.last_frame() && intro_clock.at(c.frame, at)) {
-            reached_here = run.run_to_intro(at, intro_clock.first_tick(), target);
-            target = run.scene().frame();
-            if (reached_here) run.align_to(c.frame, &field_clock, checkpoint_tick(c));
-        } else {
-            target = run.engine_frame_at(c.frame - lag.lost(c.frame));
-            run.run_to(target);
-        }
-        const Scene& s = run.scene();
-        if (!reached_here || s.frame() != target) {
-            std::printf("     %02d-%s: nicht erreicht, Ablauf steht in %s bei Bild %d\n", c.number, c.name.c_str(),
-                        s.name(), s.frame());
-            check(!required(c, run), c.name + ": erreicht");
-            continue;
-        }
-        ++reached;
-        const Result r = compare(s.ppu(), c, out_dir);
-        if (dump_memory()) write_bytes(out_dir / (c.dir.filename().string() + ".wram"), std::as_bytes(scene_memory(s)));
-        exact += r.bad_pixels == 0;
-        judge(c, run, target, r, s.name());
-    }
+    Tally tally;
+    for (const Checkpoint& c : d.cps) visit(run, d, c, out_dir, tally);
     run.report();
-    if (!field_clock.empty())
-        check(run.field_ticks() > 0 && run.field_bad() == 0,
-              std::format("Karte 70 Takt für Takt: Figur und Kamera in {} von {} Durchläufen wie trace.csv{}",
-                          run.field_ticks() - run.field_bad(), run.field_ticks(),
-                          run.field_bad() ? "; zuerst " + run.field_first() : ""));
-    if (!field_clock.empty())
-        check(run.trigger_frame() == kE2eContainerFrame && run.trigger_script() == kE2eContainerScript,
-              std::format("Knopfauslöser des Behälters in Bild {} mit Skript ${:04X} erkannt (Orakel: {}, ${:04X})",
-                          run.trigger_frame(), run.trigger_script(), kE2eContainerFrame, kE2eContainerScript));
-    check_title_phase(run, name_wram, data.rom());
-    std::printf("     erreicht: %d von %zu Prüfpunkten\n", reached, cps.size());
-    evermore::test::progress("e2e_checkpoints_pixel_exact", exact, static_cast<long long>(cps.size()));
+    check_title_phase(run, d.name_wram, data.rom());
+    check(run.intro_handed_over(), "Karte 70 bekommt die Übergabe des Vorspanns (Karte, Figuren, Textanzeige)");
+    std::printf("     erreicht: %d von %zu Prüfpunkten\n", tally.reached, d.cps.size());
+    if (d.field_clock.empty())
+        return skip(
+            "field/trace-map70/passes.txt fehlt: Karte 70 nicht Takt für Takt geprüft (secret-of-evermore-re "
+            "tools/field/intro_trace.py, docs/slice.md)");
+    check_field_clock(run);
+    evermore::test::progress("e2e_checkpoints_pixel_exact", tally.exact, static_cast<long long>(d.cps.size()));
 }
 
 // Übergabe ohne Spieldaten (game/scene_carry.h): der Name landet im Puffer des Jungen bzw. Hundes mit 0 dahinter, der
@@ -752,6 +771,7 @@ EVERMORE_TEST(e2e_pass_clock_frame_of) {
     check(c.frame_of(101) == 11 && c.frame_of(102) == 14 && c.frame_of(103) == 15, "Durchläufe im Mitschnitt");
     check(c.frame_of(99) == 9 && c.frame_of(98) == 8, "davor jedes Bild ein Durchlauf");
     check(c.frame_of(105) == 17, "dahinter jedes Bild ein Durchlauf");
+    check(!evermore::test::PassClock{}.frame_of(100).has_value(), "leere Uhr: kein Bild");
     evermore::test::PassClock::At at;
     check(c.at(13, at) && at.tick == 101 && at.frames_after == 2, "Bild 13 liegt im Durchlauf, der in Bild 11 begann");
 }

@@ -49,8 +49,9 @@ A scene is a pair: the **state** (what the game knows) and its **SNES output** (
 - `name_entry` and `load_menu`/`load_confirm` are the menus after START.
 - `intro` runs the 1965 prologue on the game's own event scripts and hands over to the first map.
 - `field` and `field_snes` are a map with its streaming, `actors`, `party`, `steering` and `player` are the figures and the player's control, `hud` the boxes at the screen edge.
+- `text_screen` is the text window of the event scripts (content, open or closed), `text_screen_snes` its output on BG3 (tilemap mirror, window tiles, text colors).
 
-What a scene leaves for the next one (the original cleans up nothing, the next scene builds on the leftovers) is the `SceneCarry`: the VM memory, bank `$7F` of the last map, and for a map that continues an intro the map and figure output as they stand.
+What a scene leaves for the next one (the original cleans up nothing, the next scene builds on the leftovers) is the `SceneCarry`: the VM memory, bank `$7F` of the last map, and for a map that continues an intro the map, the figure output and the text display (state and output) as they stand. The map scene shows the carried text display with its first frame, because the original uploads a window closed by a script only in the next vertical blank.
 
 ## Data flow of one frame
 
@@ -69,6 +70,7 @@ keys (window) -> KeyMap -> pad bits -> Flow::step -> current Scene::step
 Tests drive the same classes the game uses, without a window, sound or real time:
 
 - `PassClock` and the trace of a Mesen run map oracle frames to engine ticks (`tests/support.h`).
+- On the first playable map (70) the original loses ticks when scripts load songs and in the menus. The E2E test reads a recording of its main-loop passes (`.local/field/trace-map70/passes.txt`, how to make it: [slice.md](slice.md)): step n after the hand-over is pass n of the original, keys and checkpoints of an oracle frame belong to the pass that had started by then, and after every pass the boy and the camera are compared with the trace. Without the recording the keys are fed by frame number and the test case counts as skipped.
 - `IntroSeam` lets the comparison with the oracle align one value that depends on when the player pressed START in the original. The game never sets it.
 - `GameSetup::skip_intro` is off by default, so tests, the gallery and oracle comparisons play every film as the original.
 - E2E tests (`tests/test_e2e.cpp`) compare the whole run against the checkpoints; checkpoints that still differ are listed with their reason, and the test turns red when one of them becomes equal.
