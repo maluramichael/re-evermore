@@ -20,6 +20,9 @@ public:
 
     // Palette ptr (Bank $90) in OBJ-Zeile row (0 bis 7); forced_blank: $0106 Bit 7 beim Aufruf.
     void load(int row, std::uint16_t ptr, bool forced_blank);
+    // Andere Farben derselben Warteschlange (Farbblenden, Paletten aus anderem Spielzustand), ab Farbe first (128 bis
+    // 255), in der Reihenfolge des Spiels.
+    void queue(int first, std::span<const std::uint16_t> colors);
     void nmi();
 
     std::array<std::uint16_t, 8> loaded{};   // Zeiger je Zeile, zuletzt geladen
@@ -32,7 +35,7 @@ public:
 private:
     struct Upload {
         int first;  // CGRAM-Farbe
-        std::array<std::uint16_t, 15> colors;
+        std::vector<std::uint16_t> colors;
     };
     SpriteRom rom_;
     std::vector<Upload> queue_;

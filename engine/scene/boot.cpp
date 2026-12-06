@@ -8,6 +8,7 @@
 #include <stdexcept>
 
 #include "core/bytes.h"
+#include "sprite/actor_snes.h"
 
 namespace evermore {
 namespace {
@@ -18,7 +19,7 @@ constexpr std::uint32_t kPresentsMap = 0xC71B2D, kLogoPalette = 0xC70000, kLogoP
 constexpr std::uint32_t kWobble1 = 0x80B531, kWobble2 = 0x80B551;
 constexpr std::uint32_t kTitleRoomByte = 0x938006;  // Kopf der Skripttabelle: Karte der Titelszene
 constexpr std::uint32_t kObjPaletteA = 0x90AD72, kObjPaletteB = 0x90AE12;
-constexpr std::uint32_t kOamFill = 0x808DB2, kBlankFill = 0x8CAFD9, kBlankFill2 = 0x8CAFDB;
+constexpr std::uint32_t kBlankFill = 0x8CAFD9, kBlankFill2 = 0x8CAFDB;
 constexpr std::uint32_t kHudChar3FE = 0xC43E94;  // nach den 0x150 Byte von $C4:3D44
 
 // Ausschnitt der ROM ab einer SNES-Adresse; wirft an der Extraktionsgrenze, wenn die ROM zu kurz ist.
@@ -93,7 +94,6 @@ BootData extract_boot(Bytes rom) {
     d.hud = read_hud_assets(rom);
     read_words<15>(rom, kObjPaletteA, d.obj_palette_a.data());
     read_words<15>(rom, kObjPaletteB, d.obj_palette_b.data());
-    d.oam_fill = rom_at(rom, kOamFill, 1)[0];
     const auto bytes = [&](std::uint32_t snes, std::size_t n) {
         const Bytes b = rom_at(rom, snes, n);
         return std::vector<std::uint8_t>(b.begin(), b.end());
@@ -104,7 +104,8 @@ BootData extract_boot(Bytes rom) {
     return d;
 }
 
-BootScene::BootScene(const BootData& data, Bytes rom) : d_(data), vm_(rom) {
+BootScene::BootScene(const BootData& data, Bytes rom, std::array<std::uint16_t, 4> rng_seed)
+    : d_(data), rom_(rom), vm_(rom), rng_seed_(rng_seed), sprites_(rom), obj_pal_(rom) {
     // Reset ($808020): Register belegen, VRAM und WRAM mit dem Byte an $808000 (0) füllen. CGRAM und OAM schreibt
     // der Reset nicht; bis zum ersten Schreiben gilt der Einschaltzustand, hier wie im Orakel 0.
     reset_registers();
@@ -305,6 +306,12 @@ void BootScene::title_load_map() {
     std::copy_n(bg3_.map().begin() + kVramBg3Map, 0x800, before.bank7f.begin() + kBank7fBg3);
     snes_.emplace(*field_, std::move(before), ppu_.vram);
     install_title_ops(vm_, *field_, sound_);
+    actors_.emplace(rom_, *field_);
+    actors_->reset(vm_, std::span(ppu_.cgram).subspan(128));
+    actors_->install(vm_);
+    std::copy(ppu_.cgram.begin() + 128, ppu_.cgram.end(), obj_pal_.cgram.begin());
+    for (std::size_t i = 0; i < rng_seed_.size(); ++i)
+        vm_.w16(static_cast<std::uint32_t>(script::kRng + 2 * i), rng_seed_[i]);
     script::init_game_variables(vm_, false);  // wie das Orakel: SRAM leer
     script::set_map_bounds(vm_, {0, 0, static_cast<std::uint16_t>(d_.title_room_data.width * 16),
                                  static_cast<std::uint16_t>(d_.title_room_data.height * 16)});
@@ -315,6 +322,7 @@ void BootScene::title_load_map() {
     vm_.start_map(d_.title_room);
     vm_.run_slots();
     vm_.w16(script::kSlotBase + script::kSlotState, static_cast<std::uint16_t>(script::SlotState::Free));
+    actors_->tick(vm_);
     field_->set_camera(vm_.r16(script::kScrollX), vm_.r16(script::kScrollY));
     snes_->fill(*field_);
     script::step_fade(vm_);
@@ -350,8 +358,18 @@ void BootScene::copy_map_vram() {
 
 void BootScene::title_tick(bool first, std::uint16_t pad_new) {
     // Ein Takt der Hauptschleife ($8EE417); im ersten Bild nach dem Laden zeigt das Bild noch den Ladetakt.
+    sprites_.begin_frame();  // $808F84 nach dem NMI
     if (!first) {
+        if (rng_source_) {
+            std::array<std::uint16_t, 4> rng{};
+            for (std::size_t i = 0; i < rng.size(); ++i)
+                rng[i] = vm_.r16(static_cast<std::uint32_t>(script::kRng + 2 * i));
+            if (rng_source_(vm_.r32(script::kTick) + 1, rng))
+                for (std::size_t i = 0; i < rng.size(); ++i)
+                    vm_.w16(static_cast<std::uint32_t>(script::kRng + 2 * i), rng[i]);
+        }
         vm_.tick();
+        actors_->tick(vm_);  // $8FAF5F
         field_->tick_objects();
         script::step_fade(vm_);
         sound_.tick();
@@ -374,12 +392,38 @@ void BootScene::title_tick(bool first, std::uint16_t pad_new) {
         sh_.vofs[i] = static_cast<std::uint16_t>(field_->layer_y[i] - 1);
     }
     // SNES-Ausgabe: Kachelanimation, Nachladen und Objektstempel überträgt die NMI; hier gleich ins VRAM.
-    field_->tick_animation();
+    const int tile_changes = field_->tick_animation();
+    title_sprites(first ? 0 : tile_changes);
     snes_->stream(*field_);
     snes_->stamp(*field_);
     snes_->sync(*field_);
     snes_->nmi();
     copy_map_vram();
+    title_sprites_nmi();
+}
+
+void BootScene::title_sprites(int tile_changes) {
+    // Reihenfolge eines Durchlaufs im Mitschnitt: Blitze direkt an sprite_compose ($91CA8D, im Figurendurchlauf),
+    // dann nimmt die Kachelanimation ihr Budget ($90A288), dann die Anzeigeliste ($8FC5B3/$8096BA), dann $808FED.
+    for (const SpriteDraw& d : actors_->bolt_draws) sprites_.compose(d);
+    constexpr int kTileUploads = 10;  // $90A1BF
+    sprites_.share_budget_with_tiles(static_cast<std::uint16_t>(kTileUploads - tile_changes));
+    ActorView view;
+    view.cam_x = vm_.r16(script::kScrollX);
+    view.cam_y = vm_.r16(script::kScrollY);
+    const std::vector<Actor> actors = actors_->actors(vm_);
+    for (const SpriteDraw& d : actor_draws(actors, view)) sprites_.compose(d);
+    sprites_.finalize();
+}
+
+void BootScene::title_sprites_nmi() {
+    // NMI: Sprite-Zeichen und OAM (nur nach finalize), CGRAM-Warteschlange der Paletten und Blenden.
+    color_uploads_ = actors_->take_uploads();
+    for (const ObjColorUpload& u : color_uploads_) obj_pal_.queue(u.first, u.colors);
+    sprites_.nmi();
+    obj_pal_.nmi();
+    sprites_.write(ppu_);
+    obj_pal_.write(ppu_);
 }
 
 void BootScene::step(std::uint16_t pad_new) {
@@ -396,7 +440,10 @@ void BootScene::step(std::uint16_t pad_new) {
     if (loop_end_ > 0 && f == loop_end_ + 2) sh_.inidisp = 0x8F;
 
     // Titelszene vor der NMI.
-    if (f == kTitleOam) std::fill(ppu_.oam.begin(), ppu_.oam.end(), d_.oam_fill);
+    if (f == kTitleOam) {  // $808E99: OAM-Schatten, Tabellen und OAM leer
+        sprites_.full_init();
+        sprites_.write(ppu_);
+    }
     if (f == kTitleSetup) {
         // Tonbefehle beim Aufbau (Port-Mitschnitt des Slice-Orakels, .local/apu/slice/ports.txt, Bilder 386/387).
         sound_.send(TitleSound::kPanning, 0);

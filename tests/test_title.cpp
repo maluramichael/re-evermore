@@ -11,6 +11,7 @@
 // nachbaut (BootScene::kLastFrame, kExactPalettes, kExactVram).
 #include <windows.h>
 
+#include <array>
 #include <cstdio>
 #include <format>
 #include <fstream>
@@ -23,6 +24,7 @@
 #include "rom/rom_check.h"
 #include "scene/boot.h"
 #include "scene/ppu_writer.h"
+#include "script/memory.h"
 #include "support.h"
 
 using namespace evermore;
@@ -137,6 +139,17 @@ struct Tally {
         last = frame;
         if (d.empty()) return;
         if (++bad <= 3) std::printf("     Bild %d %s: %s\n", frame, what, d.c_str());
+        if (!ranges.empty() && ranges.back().second == frame - 1)
+            ranges.back().second = frame;
+        else
+            ranges.emplace_back(frame, frame);
+    }
+    std::vector<std::pair<int, int>> ranges;  // verschiedene Bilder als Bereiche
+    std::string bad_frames() const {
+        std::string out;
+        for (const auto& [a, b] : ranges)
+            out += " " + (a == b ? std::to_string(a) : std::to_string(a) + "-" + std::to_string(b));
+        return out;
     }
 };
 
@@ -161,6 +174,45 @@ std::vector<SliceCheckpoint> slice_checkpoints(const std::string& root) {
         out.push_back({dir, fd.cFileName, std::atoi(text.c_str() + at + 8)});
     } while (FindNextFileA(h, &fd));
     FindClose(h);
+    return out;
+}
+
+// nmi.txt (Erzeugung in docs/title.md von secret-of-evermore-re): je Bild F der NMI davor.
+struct NmiInfo {
+    bool done = true;
+    int tick = 0, cgram_pending = 0;
+};
+std::map<int, NmiInfo> load_nmi(const std::string& path) {
+    std::map<int, NmiInfo> out;
+    std::ifstream in(path);
+    for (std::string line; std::getline(in, line);) {
+        std::istringstream s(line);
+        int f = 0, done = 0, tick = 0, pending = 0;
+        if (s >> f >> done >> tick >> pending) out[f] = {done != 0, tick, pending};
+    }
+    return out;
+}
+
+// Zufall am Anfang jedes Takts aus dem Skript-Mitschnitt (Spalte 2 Takt $0B19, rng= Bytes $0133-$013A).
+std::map<std::uint32_t, std::array<std::uint16_t, 4>> load_rng(const std::string& path) {
+    std::map<std::uint32_t, std::array<std::uint16_t, 4>> out;
+    std::ifstream in(path);
+    for (std::string line; std::getline(in, line);) {
+        std::istringstream s(line);
+        int frame = 0;
+        std::string tick, kv;
+        if (!(s >> frame >> tick)) continue;
+        while (s >> kv) {
+            if (kv.rfind("rng=", 0) != 0 || kv.size() < 4 + 16) continue;
+            std::array<std::uint16_t, 4> r{};
+            for (int w = 0; w < 4; ++w) {
+                const auto lo = std::stoul(kv.substr(4 + 4 * w, 2), nullptr, 16);
+                const auto hi = std::stoul(kv.substr(6 + 4 * w, 2), nullptr, 16);
+                r[static_cast<std::size_t>(w)] = static_cast<std::uint16_t>(lo | hi << 8);
+            }
+            out[static_cast<std::uint32_t>(std::stoul(tick, nullptr, 16))] = r;
+        }
+    }
     return out;
 }
 
@@ -201,63 +253,77 @@ EVERMORE_TEST_DATA(title_boot_matches_mesen) {
     std::map<int, bool> full;
     for (int f : checkpoints(dir)) full[f] = true;
 
-    // Takt für Takt (docs/plan.md): die Szene macht je Bild einen Takt der Hauptschleife. Das Original verliert ab
-    // dem Blitz Takte (Bild 1636 zeigt noch den Stand von 1635, VRAM-Abzug); ab dort wird Bild F des Orakels mit dem
-    // Szenenbild ticks(F) + 505 verglichen (ticks.txt: Durchläufe von $90A1B9 vor Bild F). Davor schwankt ticks.txt um
-    // einen Takt, weil ein Durchlauf den Bildanfang überspannen kann, Register und VRAM zeigen dort aber genau einen
-    // Takt je Bild.
-    std::map<int, int> ticks;
-    {
-        std::ifstream in(dir + "/ticks.txt");
-        for (int fr = 0, t = 0; in >> fr >> t;) ticks[fr] = t;
-    }
-    constexpr int kFirstLostTick = 1636, kTickToFrame = 505;
-    auto scene_frame = [&](int f) {
-        const auto it = ticks.find(f);
-        return f >= kFirstLostTick && it != ticks.end() ? it->second + kTickToFrame : f;
-    };
-
+    // Takt für Takt (docs/plan.md, "Verlorene Takte"): die Szene macht je Bild einen Takt der Hauptschleife. Das
+    // Original verliert ab dem Blitz Takte, und manche NMI fallen mitten in einen Durchlauf. nmi.txt nennt je Bild F
+    // den NMI davor: Takt t ($0B19), ob der Durchlauf fertig war (finalize, $D9 und $0F3C frei) und wie viele
+    // CGRAM-Aufträge er mitnahm. Bild F zeigt den Stand nach Takt t; bei einem NMI mitten im Takt t gelten OAM und
+    // Sprite-Zeichen von Takt t - 1 (Sprites gehen nur nach finalize hinaus), das CGRAM von t - 1 plus die
+    // mitgenommenen Aufträge, und das VRAM ist halb übertragen (nicht geprüft, gezählt). Den Zufall setzt der Test vor
+    // jedem Takt auf den Stand des Mitschnitts (script.txt), weil das Original ihn auch in der Leerlaufschleife zieht.
+    const auto nmi = load_nmi(dir + "/nmi.txt");
+    const auto rng = load_rng(rom_dir + "/../title/script/script.txt");
     BootScene scene(data, rom);
+    scene.set_rng_source([&rng](std::uint32_t tick, std::array<std::uint16_t, 4>& r) {
+        const auto it = rng.find(tick);
+        if (it == rng.end()) return false;
+        r = it->second;
+        return true;
+    });
+    const auto tick_of = [&scene] { return static_cast<int>(scene.script().r32(script::kTick)); };
     Tally regs{"Register"}, vram{"VRAM"}, cgram{"CGRAM"}, oam{"OAM"}, vfull{"VRAM ganz"};
+    int half = 0, frame_offset = 0;
+    PpuState prev, mid;
     for (int f = o.first; f <= last; ++f) {
-        while (scene.frame() < scene_frame(f)) scene.step();
+        const auto ni = nmi.find(f);
+        bool partial = false;
+        if (ni != nmi.end() && !scene.title_done()) {
+            const int t = ni->second.tick;
+            while (tick_of() < t - 1 && !scene.title_done()) scene.step();
+            prev = scene.state();
+            while (tick_of() < t && !scene.title_done()) scene.step();
+            partial = !ni->second.done;
+            frame_offset = f - scene.frame();
+            if (partial) {  // CGRAM: Stand von t - 1 plus die mitgenommenen Aufträge des Takts t
+                mid = prev;
+                const auto& ups = scene.color_uploads();
+                for (std::size_t k = 0; k < ups.size() && k < static_cast<std::size_t>(ni->second.cgram_pending); ++k)
+                    for (std::size_t c = 0; c < ups[k].colors.size(); ++c)
+                        mid.cgram[static_cast<std::size_t>(ups[k].first) + c] = ups[k].colors[c];
+            }
+        } else {
+            while (scene.frame() < f - frame_offset) scene.step();
+        }
         const PpuState& s = scene.state();
+        const PpuState& sprites = partial ? prev : s;
+        const PpuState& colors = partial ? mid : s;
         const int idx = f - o.first;
         regs.add(f, diff_regs(s.regs, o.regs[f]));
         const bool vram_defined = f <= 386 || f >= 507;  // 387-506: Ladebilder in der Zwangsaustastung
-        if (f >= kVramFrom && f <= BootScene::kExactVram && vram_defined && o.vram_hash.count(f))
+        if (partial) ++half;
+        if (f >= kVramFrom && vram_defined && !partial && o.vram_hash.count(f))
             vram.add(f, fnv1a(s.vram) == o.vram_hash[f] ? "" : "Prüfsumme verschieden");
-        if (f >= kCgramFrom && f <= BootScene::kExactPalettes && o.cgram.size() >= (idx + 1) * 512u) {
+        if (f >= kCgramFrom && o.cgram.size() >= (idx + 1) * 512u) {
             std::uint8_t mine[512];
             for (int i = 0; i < 256; ++i) {
-                mine[2 * i] = static_cast<std::uint8_t>(s.cgram[i]);
-                mine[2 * i + 1] = static_cast<std::uint8_t>(s.cgram[i] >> 8);
+                mine[2 * i] = static_cast<std::uint8_t>(colors.cgram[i]);
+                mine[2 * i + 1] = static_cast<std::uint8_t>(colors.cgram[i] >> 8);
             }
             cgram.add(f, diff_bytes(mine, o.cgram.data() + idx * 512, 512));
         }
-        if (f >= kOamFrom && f <= BootScene::kExactPalettes && o.oam.size() >= (idx + 1) * 544u)
-            oam.add(f, diff_bytes(s.oam.data(), o.oam.data() + idx * 544, 544));
-        if (full.count(f) && f <= BootScene::kExactVram && vram_defined) {
-            char name[32];
-            std::snprintf(name, sizeof name, "/f%05d_vram.bin", f);
-            const auto want = read_file(dir + name);
-            if (want.size() == s.vram.size()) vfull.add(f, diff_bytes(s.vram.data(), want.data(), want.size()));
-        }
-        // Nach Bild 1636 nur die Kartenebenen: Tilemaps BG1/BG2 ($0000-$0FFF, Titelschrift über die Kartenobjekte)
-        // und BG-Zeichen ($4000-$BFFF); die Sprites ab $C000 baut die Figuren-Engine. Noch offen (Stand: 1800, 1884,
-        // 2000, 2121 gleich; 1700 mitten im Stempeln der Titelschrift und 2300 ein Animationsbyte verschieden), daher
-        // nur gemeldet, nicht geprüft.
-        if (full.count(f) && f > BootScene::kExactVram && f <= last) {
+        if (f >= kOamFrom && o.oam.size() >= (idx + 1) * 544u)
+            oam.add(f, diff_bytes(sprites.oam.data(), o.oam.data() + idx * 544, 544));
+        if (full.count(f) && vram_defined) {
             char name[32];
             std::snprintf(name, sizeof name, "/f%05d_vram.bin", f);
             const auto want = read_file(dir + name);
             if (want.size() == s.vram.size()) {
-                std::string d = diff_bytes(s.vram.data(), want.data(), 0x1000);
-                if (d.empty()) d = diff_bytes(s.vram.data() + 0x4000, want.data() + 0x4000, 0x8000);
-                std::printf("     Bild %d Kartenebenen: %s\n", f, d.empty() ? "gleich" : d.c_str());
+                // Mitten im Takt: nur die Sprite-Zeichen ab $C000 (Stand t - 1), die Kartenebenen sind halb übertragen.
+                const std::size_t from = partial ? 0xC000 : 0;
+                vfull.add(f, diff_bytes(sprites.vram.data() + from, want.data() + from, want.size() - from));
             }
         }
     }
+    if (half) std::printf("     %d Bilder mit NMI mitten im Takt: VRAM-Prüfsumme dort nicht verglichen\n", half);
     // Zusätzlich die Prüfpunkte des Slice-Orakels, soweit die Szene reicht (ab Prüfpunkt 16 drückt es Start).
     Tally sl{"Slice-Prüfpunkt"};
     for (const SliceCheckpoint& cp : slice_checkpoints(rom_dir + "/../oracle")) {
@@ -285,6 +351,7 @@ EVERMORE_TEST_DATA(title_boot_matches_mesen) {
         std::string msg = std::string(t->what) + ": " + std::to_string(t->compared - t->bad) + " von " +
                           std::to_string(t->compared) + " Bildern gleich";
         if (t->compared > 0) msg += " (Bilder " + std::to_string(t->first) + " bis " + std::to_string(t->last) + ")";
+        if (t->bad) msg += ", verschieden:" + t->bad_frames();
         check(t->bad == 0, msg);
     }
     check(regs.compared > 0 && vram.compared > 0 && vfull.compared > 0, "Abzüge enthalten Register und VRAM");

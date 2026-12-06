@@ -145,14 +145,8 @@ void install_title_ops(Vm& vm, Field& field, TitleSound& sound) {
         if (v.mem[kHudFlagByte] & 0x80) v.mem[kHudShown] = 1;
         return true;
     });
-    install_operand_reader(vm, 0xC0, "");          // Junge und Hund anhalten ($8CDF0E)
-    install_operand_reader(vm, 0x2A, "S");         // Figur anhalten ($8CDF50)
-    install_operand_reader(vm, 0x43, "SSS");       // TP_ENT_SUB ($8CE40E)
-    install_operand_reader(vm, 0x78, "SWS");       // SET_SPRITE ($8CE4B1)
-    install_operand_reader(vm, 0x97, "SSSSSSS");   // Farbblende ($8CE8B2)
-    install_operand_reader(vm, 0x9B, "S");         // ?DEALLOC ($8CE134)
-    install_operand_reader(vm, 0xB5, "SSSSSSSS");  // Blitz ($8CEC1C)
-    install_operand_reader(vm, 0xBA, "BBB");       // LOAD_NPC_B ($8CE0DA)
+    // Junge und Hund anhalten ($8CDF0E): beide stehen in der Titelszene außerhalb des Bildes (title_script_actors.h).
+    install_operand_reader(vm, 0xC0, "");
 }
 
 }  // namespace evermore

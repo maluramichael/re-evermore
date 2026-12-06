@@ -10,6 +10,7 @@
 // Die Europa-ROM läuft mit 50 Hz (PAL), alle Bildzahlen sind PAL-Bilder. state() ist der Stand am Anfang von Bild F.
 #include <array>
 #include <cstdint>
+#include <functional>
 #include <optional>
 #include <vector>
 
@@ -20,7 +21,10 @@
 #include "scene/ppu_writer.h"
 #include "scene/snes_frame.h"
 #include "scene/title_script.h"
+#include "scene/title_script_actors.h"
 #include "script/vm.h"
+#include "sprite/obj_palette_snes.h"
+#include "sprite/sprite_snes.h"
 #include "world/room.h"
 
 namespace evermore {
@@ -44,7 +48,6 @@ struct BootData {
     HudAssets hud;                                  // $C4:3D44 Zeichen $3E9-$3FD, $C4:3EA4 Farben 8-15
     std::array<std::uint16_t, 15> obj_palette_a{};  // $90:AD72: Farben 1-15 einer Sprite-Zeile
     std::array<std::uint16_t, 15> obj_palette_b{};  // $90:AE12
-    std::uint8_t oam_fill = 0;                      // Byte an $808DB2, füllt OAM-Schatten und OAM ($808F0B)
     Room title_room_data;                           // Karte 97
     std::vector<std::uint8_t> hud_char_3fe;         // $C4:3E94, 16 Byte: Zeichen $3FE (die Titelszene lädt es mit)
     std::uint8_t blank_fill = 0, blank_fill2 = 0;   // Bytes an $8CAFD9/$8CAFDB: VRAM $3FF0 und $3FE0 (16 Byte)
@@ -55,8 +58,11 @@ BootData extract_boot(Bytes rom);
 
 class BootScene {
 public:
-    // rom: für die Skript-VM der Titelszene (Startskript von Karte 97).
-    BootScene(const BootData& data, Bytes rom);
+    // rom: für die Skript-VM der Titelszene (Startskript von Karte 97) und die Figuren. rng_seed: Zufall $0133-$0139
+    // beim Start der Titelszene (Bild 506). Auf echter Hardware hängt er von PPU-Zählern und offenem Bus beim
+    // Einschalten ab ($8081A1); Vorgabe ist der Stand im Orakel (Mesen2, RAM mit Nullen).
+    static constexpr std::array<std::uint16_t, 4> kOracleRngSeed = {0x75FA, 0xEF97, 0xB9C8, 0xB6CD};
+    BootScene(const BootData& data, Bytes rom, std::array<std::uint16_t, 4> rng_seed = kOracleRngSeed);
     // Die Handler der Skript-VM zeigen auf die eigene Karte: nicht kopieren, nicht verschieben.
     BootScene(const BootScene&) = delete;
     BootScene& operator=(const BootScene&) = delete;
@@ -87,14 +93,24 @@ public:
     const TitleSound& sound() const { return sound_; }
     // Übergabe an die nächste Karte (Bank $7F, Streaming-Puffer der Titelszene).
     FieldCarry carry() const { return snes_ ? snes_->carry() : FieldCarry{}; }
-    // Spielzustand der Titelszene (Skriptvariablen, Kamera, Helligkeit) im Speicher der VM.
+    // Spielzustand der Titelszene (Skriptvariablen, Kamera, Helligkeit, Figuren) im Speicher der VM.
     const script::Vm& script() const { return vm_; }
+    // Zufall ($0133-$0139): das Original zieht ihn außer in Skripten, Figurendurchlauf und Blitzen auch in der
+    // Leerlaufschleife $8F97C8, so oft die übrige CPU-Zeit des Bildes reicht (ein- bis viermal je Durchlauf). Das
+    // lässt sich ohne CPU-Zeitmodell nicht vorhersagen; die Szene zieht dort nicht. Vor jedem Takt darf der Aufrufer
+    // den Stand setzen (tick wie $0B19 nach dem Hochzählen; true = übernehmen), die Tests mit dem Stand des Orakels.
+    using RngSource = std::function<bool(std::uint32_t tick, std::array<std::uint16_t, 4>& rng)>;
+    void set_rng_source(RngSource source) { rng_source_ = std::move(source); }
+    // SNES-Ausgabe der Figuren (OAM-Schatten, Platzlisten) für Prüfungen.
+    const SpriteSnes& sprites() const { return sprites_; }
+    // CGRAM-Aufträge, die der NMI am Ende des letzten step() gesendet hat, in ihrer Reihenfolge.
+    const std::vector<ObjColorUpload>& color_uploads() const { return color_uploads_; }
 
     // Wie weit die Szene das Original nachbaut (Bilder mit Abzug geprüft, tests/test_title.cpp):
     //   Register bis kLastFrame, CGRAM und OAM bis kExactPalettes (danach Blitz und Copyright, offen),
     //   VRAM bis kExactVram, ohne die Ladebilder 387-506 in der Zwangsaustastung (Bild schwarz, die einzelnen
     //   Ladeschritte des Kartenladers sind dort nicht nachgebaut, erst ihr Ergebnis ab Bild 507).
-    static constexpr int kLastFrame = 2300;
+    static constexpr int kLastFrame = 2700;
     static constexpr int kExactPalettes = 1635;
     static constexpr int kExactVram = 1636;
 
@@ -115,8 +131,11 @@ private:
     void title_tick(bool first, std::uint16_t pad_new);
     void title_exit_fade();
     void copy_map_vram();
+    void title_sprites(int tile_changes);
+    void title_sprites_nmi();
 
     const BootData& d_;
+    Bytes rom_;
     PpuState ppu_;
     PpuRegWriter writer_;
     TilemapMirror bg3_;  // $7F:C800, BG3-Tilemap der Engine-Initialisierung
@@ -132,6 +151,12 @@ private:
     std::optional<Field> field_;
     std::optional<FieldSnes> snes_;
     TitleSound sound_;
+    std::array<std::uint16_t, 4> rng_seed_;
+    RngSource rng_source_;
+    SpriteSnes sprites_;
+    ObjPaletteSnes obj_pal_;
+    std::optional<TitleActors> actors_;
+    std::vector<ObjColorUpload> color_uploads_;
     bool start_taken_ = false;  // Flag $495 kam von Start ($8EE3FB), nicht vom Skript
     enum class ExitPhase : std::uint8_t { Running, Fading, Blank, Done };
     ExitPhase exit_phase_ = ExitPhase::Running;

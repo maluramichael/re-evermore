@@ -182,7 +182,8 @@ bool Vm::outside_op(std::uint8_t op) {
             return true;
         case 0x4B:  // $D0885F: $90CD7F mit dem Operanden (zwei Byte)
             outside(op);
-            skip(2);
+            if (op == 0x4B) tick.palette_request = word();
+            skip(op == 0x42 ? 1 : 2);
             return true;
         default:
             return false;

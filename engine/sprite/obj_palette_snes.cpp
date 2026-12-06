@@ -15,15 +15,20 @@ constexpr std::size_t kQueueEntries = 0xE0 / 7;
 void ObjPaletteSnes::load(int row, std::uint16_t ptr, bool forced_blank) {
     const int r = row & 7;
     loaded[static_cast<std::size_t>(r)] = ptr;
-    const Upload u{kObjFirstColor + 16 * r, rom_.obj_palette(ptr)};
-    if (!forced_blank) {
-        if (queue_.size() < kQueueEntries)
-            queue_.push_back(u);
-        else
-            ++dropped_;
+    const auto colors = rom_.obj_palette(ptr);
+    const int first = kObjFirstColor + 16 * r;
+    if (!forced_blank) return queue(first, colors);
+    std::copy(colors.begin(), colors.end(), cgram.begin() + (first - 128));
+}
+
+void ObjPaletteSnes::queue(int first, std::span<const std::uint16_t> colors) {
+    if (queue_.size() >= kQueueEntries || first < 128) {
+        ++dropped_;
         return;
     }
-    std::copy(u.colors.begin(), u.colors.end(), cgram.begin() + (u.first - 128));
+    const auto n = std::min<std::size_t>(colors.size(), static_cast<std::size_t>(256 - first));
+    queue_.push_back(
+        {first, std::vector<std::uint16_t>(colors.begin(), colors.begin() + static_cast<std::ptrdiff_t>(n))});
 }
 
 void ObjPaletteSnes::nmi() {
