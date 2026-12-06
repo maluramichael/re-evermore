@@ -22,6 +22,7 @@
 
 #include "check.h"
 #include "sprite/actor.h"
+#include "sprite/anim.h"
 #include "sprite/obj_palette_snes.h"
 #include "sprite/sprite_snes.h"
 #include "support.h"
@@ -371,4 +372,72 @@ EVERMORE_TEST_DATA(sprite_matches_oracle) {
     evermore::test::progress("sprite_checkpoints_cgram", score.cgram, score.checked);
     evermore::test::progress("sprite_checkpoints_actors", score.actors, score.actors_checked);
     evermore::test::progress("sprite_resume_from_wram", resumed_ok, resumed);
+}
+
+namespace {
+
+// Felder, die ein Takt der Animations-VM bestimmt: Zeiger, Bank, Schleifenmarke, Wartezähler, Metasprites (+$00 bis
+// +$0B), Taktzähler +$0E, Zustand +$10, Tempo +$16, +$44 und Zeichenart +$82.
+bool anim_fields_equal(const ActorBlock& a, const std::vector<std::uint8_t>& b, std::string& where) {
+    static constexpr std::pair<std::size_t, std::size_t> kRanges[] = {
+        {0x00, 0x0C}, {0x0E, 0x12}, {0x16, 0x18}, {0x44, 0x46}, {0x82, 0x84}};
+    for (const auto& [from, to] : kRanges)
+        for (std::size_t i = from; i < to; ++i)
+            if (a[i] != b[i]) {
+                char buf[64];
+                std::snprintf(buf, sizeof buf, "+$%02zX: %02X statt %02X", i, a[i], b[i]);
+                where = buf;
+                return false;
+            }
+    return true;
+}
+
+}  // namespace
+
+// Animations-VM (engine/sprite/anim) gegen die Spur tools/mesen/sprite_anim.lua (<orakel>/sprite/anim.txt): jeder
+// Aufruf des Verteilers $9080D2 bis zur ersten spielbaren Karte, Figurenblock vorher und nachher. Der eigene Takt
+// auf dem Block von vorher muss die Animationsfelder von nachher ergeben.
+EVERMORE_TEST_DATA(sprite_anim_matches_trace) {
+    const auto path = evermore::test::dump_dir(rom_dir, "EVERMORE_ORACLE", "oracle") / "sprite" / "anim.txt";
+    if (!evermore::test::require_dump(path, "Spur der Animations-VM (tools/mesen/sprite_anim.lua)")) return;
+    const std::vector<std::uint8_t> rom = evermore::test::load_europe_rom(rom_dir);
+    if (rom.empty()) return check(false, "Europa-ROM geladen");
+    const SpriteRom reader(rom);
+    std::ifstream in(path);
+    std::string line, first_bad;
+    int calls = 0, complete = 0, equal = 0, with_outside = 0, bad_shown = 0;
+    std::map<int, int> stopped;
+    while (std::getline(in, line)) {
+        std::istringstream ls(line);
+        std::string tag, before, ops, after;
+        int frame = 0;
+        unsigned entity = 0;
+        ls >> tag >> frame >> std::hex >> entity >> before >> ops >> after;
+        if (tag != "A" || after == "-" || before.size() != 2 * sizeof(ActorBlock)) continue;
+        ++calls;
+        ActorBlock block{};
+        const auto b = hex_bytes(before);
+        std::copy(b.begin(), b.end(), block.begin());
+        const AnimTick t = anim_tick(reader, block, static_cast<std::uint16_t>(entity));
+        if (!t.complete) {
+            ++stopped[t.stopped_at];
+            continue;
+        }
+        ++complete;
+        with_outside += !t.outside.empty();
+        std::string where;
+        if (anim_fields_equal(block, hex_bytes(after), where))
+            ++equal;
+        else if (++bad_shown <= 6)
+            first_bad += "; Bild " + std::to_string(frame) + ", Figur " + std::to_string(entity) + ", Opcodes " + ops +
+                         ": " + where;
+    }
+    if (calls == 0) return skip("keine Aufrufe in " + path.string());
+    check(equal == complete, "Animationsfelder nach dem Takt: " + std::to_string(equal) + " von " +
+                                 std::to_string(complete) + " gleich" + first_bad);
+    check(reader.misses() == 0, "Skriptzeiger in der ROM");
+    std::printf("  anim: %d Aufrufe, %d ganz nachgebaut, davon %d gleich, %d mit fremder Wirkung (Bewegung, Ton)\n",
+                calls, complete, equal, with_outside);
+    for (const auto& [op, n] : stopped) std::printf("  anim: Opcode $%02X nicht nachgebaut: %d Aufrufe\n", op, n);
+    evermore::test::progress("sprite_anim_calls", equal, calls);
 }

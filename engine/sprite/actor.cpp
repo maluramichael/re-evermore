@@ -118,27 +118,30 @@ std::vector<SpriteDraw> display_list(std::span<const Actor> actors, const ActorV
     return out;
 }
 
+Actor actor_from_bytes(std::span<const std::uint8_t> mem, std::size_t e) {
+    auto ptr24 = [&](std::size_t at) { return static_cast<std::uint32_t>(read_u16(mem, at) | mem[at + 2] << 16); };
+    Actor a;
+    a.x = read_u16(mem, e + kX);
+    a.y = read_u16(mem, e + kY);
+    a.height = read_u16(mem, e + kHeight);
+    a.level = read_u16(mem, e + kLevel) & 0x30;
+    a.feet = ptr24(e + kFeet);
+    a.body = ptr24(e + kBody);
+    const std::uint16_t flags = read_u16(mem, e + kFlags);
+    a.hide_feet = (flags & 0x4000) != 0;
+    a.hide_body = (flags & 0x8000) != 0;
+    a.palette = read_u16(mem, e + kPalette);
+    a.state = read_u16(mem, e + kState);
+    a.visibility = read_u16(mem, e + kVisibility);
+    a.draw_kind = read_u16(mem, e + kDrawKind);
+    return a;
+}
+
 std::vector<Actor> actors_from_wram(std::span<const std::uint8_t> wram) {
     std::vector<Actor> out;
-    auto ptr24 = [&](std::size_t at) { return static_cast<std::uint32_t>(read_u16(wram, at) | wram[at + 2] << 16); };
     for (std::size_t e = read_u16(wram, kWramActorHead); e != 0 && out.size() < kMaxActors;
-         e = read_u16(wram, e + kNext)) {
-        Actor a;
-        a.x = read_u16(wram, e + kX);
-        a.y = read_u16(wram, e + kY);
-        a.height = read_u16(wram, e + kHeight);
-        a.level = read_u16(wram, e + kLevel) & 0x30;
-        a.feet = ptr24(e + kFeet);
-        a.body = ptr24(e + kBody);
-        const std::uint16_t flags = read_u16(wram, e + kFlags);
-        a.hide_feet = (flags & 0x4000) != 0;
-        a.hide_body = (flags & 0x8000) != 0;
-        a.palette = read_u16(wram, e + kPalette);
-        a.state = read_u16(wram, e + kState);
-        a.visibility = read_u16(wram, e + kVisibility);
-        a.draw_kind = read_u16(wram, e + kDrawKind);
-        out.push_back(a);
-    }
+         e = read_u16(wram, e + kNext))
+        out.push_back(actor_from_bytes(wram, e));
     return out;
 }
 

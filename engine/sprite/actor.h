@@ -42,6 +42,8 @@ struct ActorView {
 // also weiter unten im Bild vorn; bei gleichem Schlüssel die später eingefügte Ebene zuerst.
 std::vector<SpriteDraw> display_list(std::span<const Actor> actors, const ActorView& view);
 
+// Figur aus einem Figurenblock ab Versatz at (WRAM-Abzug oder einzelner Block).
+Actor actor_from_bytes(std::span<const std::uint8_t> mem, std::size_t at);
 // Figurenkette und Bezug aus einem WRAM-Abzug (128 KB, $7E0000 bei 0).
 std::vector<Actor> actors_from_wram(std::span<const std::uint8_t> wram);
 ActorView actor_view_from_wram(std::span<const std::uint8_t> wram);
