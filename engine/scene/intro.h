@@ -51,8 +51,10 @@ public:
     // rom: Skripte, Texte (muss länger leben als die Szene), rooms: die Karten aus kMaps (ebenso). memory: Speicher der
     // VM beim Verlassen der Namenseingabe (128 KiB, $7E0000 bei 0), before: Bild dabei (VRAM-Reste, Farben).
     // load_frame: Bild, in dem das neue Spiel Karte 49 lädt; bis zum ersten Durchlauf bleibt das Bild abgeschaltet.
+    // carry: SNES-Ausgabe der Titelkarte (Bank $7F, Streaming-Puffer) getrennt vom Spielzustand; nullptr: aus memory
+    // (ein WRAM-Abzug enthält beides).
     IntroScene(Bytes rom, RoomLookup rooms, std::span<const std::uint8_t> memory, const PpuState& before,
-               int load_frame = kOracleLoadFrame);
+               int load_frame = kOracleLoadFrame, const FieldCarry* carry = nullptr);
     // Speicher der VM nach Titel und Namenseingabe, wenn kein Abzug vorliegt: Flag $492 ohne Spielstand, Kamera wie am
     // Ende der Titelszene (Abzug Prüfpunkt 20: $BF, $59, $242B = $200, $242F = $10).
     static std::vector<std::uint8_t> start_memory(bool save_present);

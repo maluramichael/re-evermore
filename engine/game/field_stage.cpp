@@ -1,10 +1,13 @@
 #include "game/field_stage.h"
 
 #include <algorithm>
+#include <vector>
 
 #include "core/bytes.h"
 #include "gfx/ppu.h"
 #include "scene/pad.h"
+#include "script/memory.h"
+#include "sprite/actor.h"
 
 namespace evermore::game {
 namespace {
@@ -78,6 +81,18 @@ FieldStage::FieldStage(const GameData& data, const Room& room, int frame, std::s
         sprites_->restore(wram, base.vram, base.oam);
     }
     compose();
+}
+
+std::unique_ptr<FieldStage> FieldStage::after_script(const GameData& data, const Room& room, int frame,
+                                                     std::span<const std::uint8_t> memory, const FieldCarry& carry,
+                                                     const PpuState& base) {
+    // Field und FieldSnes lesen ihren Stand wie aus einem WRAM-Abzug (Raster in Bank $7F, Streaming-Puffer); nur für
+    // dieses Lesen kommen Spielzustand und SNES-Ausgabe hier in ein Abbild.
+    std::vector<std::uint8_t> wram(memory.begin(), memory.end());
+    wram.resize(script::kWramSize, 0);
+    carry_to_wram(carry, wram);
+    if (!actor_chain_valid(wram)) return nullptr;
+    return std::make_unique<FieldStage>(data, room, frame, wram, base);
 }
 
 void FieldStage::step(std::uint16_t buttons) {

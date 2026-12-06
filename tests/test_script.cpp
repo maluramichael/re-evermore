@@ -256,7 +256,7 @@ EVERMORE_TEST_DATA(script_title_hands_over_to_name_entry) {
     std::ifstream in(want_path, std::ios::binary);
     const std::vector<std::uint8_t> want((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
     if (want.size() != 0x10000) return skip("kein Abzug " + want_path);
-    run_title_trace(rom_dir, "script_start2153", 2153, [&](const BootScene& scene) {
+    run_title_trace(rom_dir, "script_start2153", evermore::test::kSceneRunStartStep, [&](const BootScene& scene) {
         const PpuState& s = scene.state();
         check(s.regs.inidisp == 0x8F, "Übergabe: Bild abgeschaltet");
         int bad = 0;

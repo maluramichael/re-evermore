@@ -1,7 +1,10 @@
 #include "game/intro_stage.h"
 
+#include <cstdint>
+#include <memory>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include "core/log.h"
 #include "game/scene_carry.h"
@@ -14,10 +17,10 @@ namespace {
 // ersten schwarzen fertig (NameEntryState::step_brightness). Der erste Durchlauf des Vorspanns zählt vom Laden an.
 constexpr int kLoaderBeforeNameEnd = 1;
 
-// Startspeicher der Skript-VM: die Übergabe von Titel und Namenseingabe als WRAM-Abbild, ohne sie (Einstieg ohne
-// Titel) der Ersatz des Vorspanns.
+// Spielzustand für die Skript-VM: die Übergabe von Titel und Namenseingabe, ohne sie (Einstieg ohne Titel) der Ersatz
+// des Vorspanns.
 std::vector<std::uint8_t> start_memory(const GameData& data, const SceneCarry* carry) {
-    if (carry && !carry->memory.empty()) return wram_image(*carry);
+    if (carry && !carry->memory.empty()) return carry->memory;
     return IntroScene::start_memory(data.any_save());
 }
 
@@ -32,9 +35,10 @@ IntroStage::IntroStage(const GameData& data, int first_frame, int inherited_song
       carry_(std::move(carry)),
       scene_(std::make_unique<IntroScene>(
           data.rom(), [&data](int map) { return data.room(map); }, start_memory(data, carry_.get()), before_,
-          first_frame - kLoaderBeforeNameEnd)) {
-    // Die Bilder des Laders, die die Namenseingabe schon gezeigt hat (schwarz), holt der Vorspann ohne Anzeige nach.
-    while (scene_->frame() < first_frame) advance();
+          first_frame - kLoaderBeforeNameEnd, carry_ ? &carry_->field : nullptr)) {
+    // Die Bilder des Laders, die die Namenseingabe schon gezeigt hat (schwarz), holt der Vorspann ohne Anzeige nach:
+    // höchstens kLoaderBeforeNameEnd + 1 Schritte (die Szene steht nach dem Bau beim Bild vor dem Laden).
+    for (int i = 0; i <= kLoaderBeforeNameEnd && scene_->frame() < first_frame; ++i) advance();
 }
 
 void IntroStage::advance() {

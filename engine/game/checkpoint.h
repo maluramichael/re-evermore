@@ -19,6 +19,9 @@ std::filesystem::path oracle_root(const std::filesystem::path& rom_file);
 // Ordner des Prüfpunkts: genauer Name ("23-vorspann-podunk-einblenden") oder der Name ohne Nummer. Leer, wenn es
 // keinen gibt.
 std::filesystem::path find_checkpoint(const std::filesystem::path& root, const std::string& name);
+// "frame" aus state.json des Prüfpunkts (erstes Vorkommen, Bildnummer wie die Szenen sie zählen), -1 wenn es fehlt
+// oder keine Zahl ist.
+int checkpoint_frame(const std::filesystem::path& dir);
 // Baut die erste Szene; lädt dafür die Karte in data. nullptr mit Fehlertext, wenn der Prüfpunkt fehlt oder keine
 // Szene dazu passt.
 std::unique_ptr<Scene> scene_from_checkpoint(GameData& data, const std::filesystem::path& dir, std::string& error);

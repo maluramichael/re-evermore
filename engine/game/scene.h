@@ -32,8 +32,9 @@ struct SceneInfo {
 struct SceneCarry {
     // SNES-Ausgabe der letzten Karte: Bank $7F (Raster, Stempel, LZSS-Ring) und Streaming-Puffer (FieldSnes::carry).
     FieldCarry field;
-    // Spielzustand im WRAM, wie die Skript-VM ihn führt (128 KiB, $7E0000 bei 0): Variablen, Flags, Kamera, Slots,
-    // Palettenpuffer, Namen. Bank $7F steht hier nicht, sie ist SNES-Ausgabe (field).
+    // Spielzustand, wie die Skript-VM ihn führt (ihr Speicher, 128 KiB mit $7E0000 bei 0): Variablen, Flags, Kamera,
+    // Slots, Figurenblöcke, Palettenpuffer, Ton, Namen. Was dort in Bank $7F steht, gilt nicht; die nächste Szene nimmt
+    // Bank $7F und Puffer aus field.
     std::vector<std::uint8_t> memory;
 };
 

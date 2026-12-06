@@ -11,25 +11,25 @@
 #include "gfx/ppu_dump.h"
 #include "platform/win32_util.h"
 #include "scene/pad.h"
+#include "script/memory.h"
 
 namespace evermore::game {
 namespace {
 
-constexpr std::size_t kWramSize = 0x20000;
 constexpr std::size_t kWramMap = 0x0ADB;  // aktuelle Karte
 constexpr int kLogoMap = 0;
 constexpr int kTitleMap = 97;
 // START des Orakels (slice_oracle.lua): trace.csv zeigt ihn in den Bildern 2153 und 2154; das Spiel liest ihn jeweils
-// in der Austastlücke davor, also in den Schritten ab Bild 2152 und 2153 (tests/test_e2e.cpp, kTraceInputLead). So
-// blendet der Titel wie im Orakel ab Bild 2157 aus.
+// in der Austastlücke davor, also in den Schritten ab Bild 2152 und 2153 (Regel in tests/support.h, kSliceStartStep).
+// So blendet der Titel wie im Orakel ab Bild 2157 aus.
 constexpr int kOracleStartFrame = 2152;
 constexpr int kOracleStartHeld = 2;
 // Karten, deren Prüfpunkte tests/test_field.cpp mit der Kartenszene vergleicht (01 bis 73); andere gehen auch,
 // sind aber nicht geprüft.
 constexpr int kCheckedFieldMaps[] = {49, 2, 50, 3, 70};
 
-// "frame" aus state.json (erstes Vorkommen, Bildnummer wie die Szenen sie zählen), -1 wenn es fehlt oder keine
-// Zahl ist.
+}  // namespace
+
 int checkpoint_frame(const std::filesystem::path& dir) {
     std::vector<std::uint8_t> bytes;
     if (!read_file_bytes(dir / "state.json", bytes)) return -1;
@@ -43,6 +43,8 @@ int checkpoint_frame(const std::filesystem::path& dir) {
     const auto [end, ec] = std::from_chars(text.data() + at, text.data() + text.size(), frame);
     return ec == std::errc() && end != text.data() + at && frame >= 0 ? frame : -1;
 }
+
+namespace {
 
 bool checked_field_map(int map) {
     for (const int m : kCheckedFieldMaps)
@@ -87,7 +89,7 @@ std::unique_ptr<Scene> scene_from_checkpoint(GameData& data, const std::filesyst
     const std::string name = dir.filename().string();
     std::vector<std::uint8_t> wram;
     const int frame = checkpoint_frame(dir);
-    if (!read_file_bytes(dir / "wram.bin", wram) || wram.size() < kWramSize || frame < 0) {
+    if (!read_file_bytes(dir / "wram.bin", wram) || wram.size() < script::kWramSize || frame < 0) {
         error = "checkpoint " + name + ": wram.bin or state.json missing";
         return nullptr;
     }

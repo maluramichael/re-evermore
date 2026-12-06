@@ -45,6 +45,19 @@ using evermore::test::skip;
 
 namespace {
 
+// START im Titel als Testkanal -keys: in Schritt step gedrückt, so lange wie in den Mesen-Läufen (tests/support.h).
+std::string start_keys(int step) {
+    return std::format("{}:Enter:{}", step, evermore::test::kStartHeldSteps);
+}
+
+// Der Ablauf gegen den Slice-Lauf, ohne Ruckler (docs/plan.md): zwei Stellen, an denen das Original ein Bild mehr
+// braucht als der Ablauf. Nach START (Schritt kSliceStartStep) kommt der erste Tonbefehl ($28 F0) im Port-Mitschnitt
+// in Bild 2155, im Ablauf in 2154; die Helligkeit blendet dagegen Bild für Bild wie im Original aus
+// (tests/test_e2e.cpp, Takt BOOT). Vor der Namenseingabe zeigt das Original zwei schwarze Bilder (trace.csv: INIDISP
+// $8F in 2171 und 2172, BG-Modus 4 ab 2173), der Ablauf eins.
+constexpr int kSliceStartSoundLag = 1;
+constexpr int kSliceNameEntryLag = 1;
+
 constexpr std::uint16_t bits(Pad p) {
     return static_cast<std::uint16_t>(p);
 }
@@ -343,7 +356,8 @@ EVERMORE_TEST_DATA(game_flow_logo_to_intro) {
     Game game(*data, std::make_unique<BootStage>(*data), setup);
     game_ptr = &game;
     std::string err;
-    auto script = KeyScript::parse("2153:Enter:2,2300:Up,2310:S,2320:Enter", err);
+    // START wie im Slice-Orakel (Port-Mitschnitt apu/slice und trace.csv sind dieser Lauf).
+    auto script = KeyScript::parse(start_keys(evermore::test::kSliceStartStep) + ",2300:Up,2310:S,2320:Enter", err);
     if (!script) return check(false, "-keys gelesen: " + err);
     game.set_before_step([&](int frame) { script->send(w.hwnd(), frame); });
     const debug::KeyDown keys = [&w](int vk) { return w.key_down(vk); };
@@ -352,7 +366,8 @@ EVERMORE_TEST_DATA(game_flow_logo_to_intro) {
         game.update(keys, 1);
         if (!name_first && game.flow().scene().kind() == SceneKind::NameEntry) name_first = game.flow().scene().frame();
     }
-    check(name_first == 2173, "Namenseingabe ab Bild 2173 wie im Orakel, ist " + std::to_string(name_first));
+    check(name_first == 2173 - kSliceNameEntryLag,
+          "Namenseingabe im Takt des Orakels (dort ab Bild 2173), ist " + std::to_string(name_first));
     const Scene& intro = game.flow().scene();
     const int intro_first = intro.frame();
     check(intro.kind() == SceneKind::Intro && intro.info().map == kPrologueMap,
@@ -366,21 +381,23 @@ EVERMORE_TEST_DATA(game_flow_logo_to_intro) {
     for (int i = 0; i < 12000 && game.flow().scene().kind() == SceneKind::Intro; ++i) game.update(keys, 1);
     check(game.flow().scene().kind() == SceneKind::Field && game.flow().scene().info().map == kIntroEndMap,
           "nach dem Vorspann Karte 70, ab Bild " + std::to_string(game.flow().scene().frame()));
-    // Das Ausblenden des Titels schaltet die Musik ab (Bild 2171, $1A wie im Port-Mitschnitt), die Namenseingabe
-    // startet ihr Lied selbst.
-    const std::vector<std::pair<int, int>> want = {{1, 0}, {422, 1}, {2171, 0}, {2187, 22}};
+    // Das Ausblenden des Titels schaltet die Musik ab (im Port-Mitschnitt $1A in Bild 2169, Lied aus ab 2171), die
+    // Namenseingabe startet ihr Lied selbst (trace.csv: Lied 22 ab 2187); beides im Takt des Orakels.
+    const std::vector<std::pair<int, int>> want = {
+        {1, 0}, {422, 1}, {2171 - kSliceStartSoundLag, 0}, {2187 - kSliceNameEntryLag, 22}};
     check(
         songs.size() >= 5 && std::vector(songs.begin(), songs.begin() + 4) == want && songs[4].second == 29,
-        "Lieder: still, Titel ab 422, aus nach dem Ausblenden, Namenseingabe ab 2187, dann Lied 29 im Vorspann:" + [&] {
+        "Lieder: still, Titel ab 422, aus nach dem Ausblenden, Namenseingabe, dann Lied 29 im Vorspann:" + [&] {
             std::string t;
             for (const auto& [f, song] : songs) t += " " + std::to_string(song) + "@" + std::to_string(f);
             return t;
         }());
     check(!IsWindowVisible(w.hwnd()), "Fenster blieb unsichtbar");
-    // Befehle der Titelszene an den Ton gegen den Port-Mitschnitt desselben Laufs (START in Bild 2153), im Takt des
-    // Originals: der Ablauf baut keine Ruckler nach (docs/plan.md), ein Befehl eines Takts kommt darum um genau die
-    // Bilder früher, die das Original bis zu diesem Takt verloren hat. Die zählt nmi.txt des Titelorakels (Bild F,
-    // Takt t: F - t wächst um jeden verlorenen Takt; Befehle eines Takts tragen das Bild vor dem, das ihn zeigt).
+    // Befehle der Titelszene an den Ton gegen den Port-Mitschnitt desselben Laufs (START in Schritt kSliceStartStep),
+    // im Takt des Originals: der Ablauf baut keine Ruckler nach (docs/plan.md), ein Befehl eines Takts kommt darum um
+    // genau die Bilder früher, die das Original bis zu diesem Takt verloren hat. Die zählt bis START nmi.txt des
+    // Titelorakels (Bild F, Takt t: F - t wächst um jeden verlorenen Takt; Befehle eines Takts tragen das Bild vor dem,
+    // das ihn zeigt); danach zählt der Tastendruck mit kSliceStartSoundLag.
     const auto ports = evermore::test::load_port_commands(rom_dir + "/../apu/slice/ports.txt", 380, 2173);
     if (ports.empty()) return skip("kein Port-Mitschnitt unter " + rom_dir + "/../apu/slice");
     std::map<int, int> lag;  // Bild -> Bild - Takt
@@ -395,7 +412,8 @@ EVERMORE_TEST_DATA(game_flow_logo_to_intro) {
     const int lag0 = lag.begin()->second;
     const auto lost_before = [&](int frame) {  // verlorene Bilder bis zum Takt, dessen Befehle Bild frame tragen
         const auto it = lag.find(frame + 1);
-        return frame >= 2153 || it == lag.end() ? 0 : it->second - lag0;  // START und Ausblenden: per Tastendruck
+        if (frame > evermore::test::kSliceStartStep) return kSliceStartSoundLag;  // START und Ausblenden: per Taste
+        return it == lag.end() ? 0 : it->second - lag0;
     };
     bool same = title_sounds.size() == ports.size();
     std::string text;
@@ -408,7 +426,7 @@ EVERMORE_TEST_DATA(game_flow_logo_to_intro) {
     }
     check(same, std::to_string(title_sounds.size()) + " Tonbefehle der Titelszene wie im Mitschnitt (" +
                     std::to_string(ports.size()) + "), Bilder um die verlorenen Takte früher, Ausblenden $28 F0..10 " +
-                    "in Bild 2155-2169:" + text);
+                    "im Mitschnitt in Bild 2155-2169:" + text);
 }
 
 EVERMORE_TEST_DATA(game_flow_load_menu_new_game) {
@@ -427,7 +445,9 @@ EVERMORE_TEST_DATA(game_flow_load_menu_new_game) {
     for (int i = 0; i < 3000 && flow.scene().frame() < 2400; ++i) {
         const int f = flow.scene().frame();
         std::uint16_t b = 0;
-        if (f == 2153 || f == 2154) b = static_cast<std::uint16_t>(Pad::Start);
+        if (f >= evermore::test::kSceneRunStartStep &&
+            f < evermore::test::kSceneRunStartStep + evermore::test::kStartHeldSteps)
+            b = static_cast<std::uint16_t>(Pad::Start);
         if (f == 2300 || f == 2310 || f == 2320) b = static_cast<std::uint16_t>(Pad::Up);
         if (f == 2330) b = static_cast<std::uint16_t>(Pad::B);
         flow.step(b);
@@ -569,7 +589,8 @@ EVERMORE_TEST_DATA(game_flow_load_confirm) {
     Window w = hidden_window();
     Game game(*data, std::make_unique<BootStage>(*data), GameSetup{});
     std::string err;
-    auto script = KeyScript::parse("2153:Enter:2,2300:S,2345:Down,2355:S,2420:S,2470:S", err);
+    auto script = KeyScript::parse(
+        start_keys(evermore::test::kSceneRunStartStep) + ",2300:S,2345:Down,2355:S,2420:S,2470:S", err);
     if (!script) return check(false, "-keys gelesen: " + err);
     game.set_before_step([&](int frame) { script->send(w.hwnd(), frame); });
     const debug::KeyDown keys = [&w](int vk) { return w.key_down(vk); };
@@ -602,7 +623,7 @@ EVERMORE_TEST_DATA(game_flow_name_entry_fades) {
     Window w = hidden_window();
     Game game(*data, std::make_unique<BootStage>(*data), GameSetup{});
     std::string err;
-    auto script = KeyScript::parse("2153:Enter:2,2300:Up,2310:S,2320:Enter", err);
+    auto script = KeyScript::parse(start_keys(evermore::test::kSceneRunStartStep) + ",2300:Up,2310:S,2320:Enter", err);
     if (!script) return check(false, "-keys gelesen: " + err);
     game.set_before_step([&](int frame) { script->send(w.hwnd(), frame); });
     const debug::KeyDown keys = [&w](int vk) { return w.key_down(vk); };

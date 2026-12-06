@@ -11,6 +11,7 @@
 
 #include <algorithm>
 #include <cstdio>
+#include <format>
 #include <fstream>
 #include <map>
 #include <memory>
@@ -25,6 +26,7 @@
 #include "scene/load_confirm_snes.h"
 #include "scene/load_menu_snes.h"
 #include "scene/name_entry_snes.h"
+#include "support.h"
 
 using namespace evermore;
 using evermore::test::check;
@@ -33,9 +35,18 @@ namespace {
 
 constexpr int kNameFirst = 2173, kNameVramFrom = 2189;
 
-// Eingaben des Orakels (eine Taste je Bild, Bildnummer wie im Abzug), keine Spieldaten.
-const char* const kInputsBoy =
-    "2153:start,2154:start,2289:up,2290:up,2297:up,2298:up,2305:up,2306:left,2313:left,2314:left,2321:left,"
+// START im Titel wie in allen Szenenläufen (tests/support.h, Schritt kSceneRunStartStep, zwei Bilder).
+std::string start_keys() {
+    return std::format("{}:start,{}:start", evermore::test::kSceneRunStartStep,
+                       evermore::test::kSceneRunStartStep + evermore::test::kStartHeldSteps - 1);
+}
+
+// Eingaben des Orakels als Schritte des Szenenlaufs (eine Taste je Bild): die Zeilen von trace.csv als SOE_INPUT
+// eingespielt, der Lauf liegt deshalb ein Bild hinter dem Slice-Orakel (tests/support.h, kTraceInputLead). Keine
+// Spieldaten.
+const std::string kInputsBoy =
+    start_keys() +
+    ",2289:up,2290:up,2297:up,2298:up,2305:up,2306:left,2313:left,2314:left,2321:left,"
     "2322:left,2329:left,2330:left,2337:left,2338:left,2345:left,2346:left,2353:left,2354:left,2361:left,2362:left,"
     "2369:left,2370:left,2377:left,2378:left,2385:left,2386:left,2393:left,2394:left,2401:left,2402:left,2409:left,"
     "2410:left,2417:left,2418:left,2425:left,2426:b,2427:down,2428:down,2435:down,2436:right,2443:right,2444:right,"
@@ -48,7 +59,7 @@ const char* const kInputsBoy =
 // von OK auf A), drei Zeichen, zweimal Y, hoch mit Umlauf, 21-mal B bis der Name voll ist, mit dem Raster auf
 // "Löschen" und B, dann auf OK und B.
 std::string inputs_ext() {
-    std::string s = "2153:start,2154:start,2295:start";
+    std::string s = start_keys() + ",2295:start";
     for (int f = 2400; f <= 2440; ++f) s += "," + std::to_string(f) + ":right";
     s += ",2460:b,2470:b,2480:b,2490:y,2500:y,2510:up,2520:up,2530:left";
     for (int k = 0; k <= 20; ++k) s += "," + std::to_string(2540 + 6 * k) + ":b";
@@ -316,7 +327,7 @@ EVERMORE_TEST(menu_number_groups_thousands) {
 namespace {
 
 std::string inputs_menu() {
-    std::string s = "2153:start,2154:start,2300:up,2310:up,2320:up,2330:up,2340:down,2350:down,2360:down,2370:b";
+    std::string s = start_keys() + ",2300:up,2310:up,2320:up,2330:up,2340:down,2350:down,2360:down,2370:b";
     for (int f = 2400; f <= 2440; ++f) s += "," + std::to_string(f) + ":down";
     return s + ",2470:down,2490:b";
 }
@@ -398,7 +409,7 @@ EVERMORE_TEST_DATA(load_menu_load) {
     if (!load_menu_case(rom_dir, "menu_b", c)) return;
     Compare cmp{c.dump};
     ConfirmRun r;
-    if (!run_to_confirm_end(c, cmp, "2153:start,2154:start,2300:b", 2360, 9999, r)) return;
+    if (!run_to_confirm_end(c, cmp, start_keys() + ",2300:b", 2360, 9999, r)) return;
     check(r.confirm->choice() == LoadConfirmScene::Choice::None, "Ladefrage: ohne Taste keine Wahl");
     cmp.report("Lademenü und Ladefrage", "load_menu_frames_load");
 }
@@ -410,7 +421,7 @@ EVERMORE_TEST_DATA(load_confirm_no) {
     if (!load_menu_case(rom_dir, "menu_c", c)) return;
     Compare cmp{c.dump};
     ConfirmRun r;
-    if (!run_to_confirm_end(c, cmp, "2153:start,2154:start,2300:b,2345:down,2355:b", 2480, 2373, r)) return;
+    if (!run_to_confirm_end(c, cmp, start_keys() + ",2300:b,2345:down,2355:b", 2480, 2373, r)) return;
     check(r.confirm->done() && r.confirm->choice() == LoadConfirmScene::Choice::No && r.confirm->frame() == 2374,
           "Ladefrage: Nein, fertig in Bild 2374 (Stand " + std::to_string(r.confirm->frame()) + ")");
     LoadMenuScene again(*r.base, *r.menu, c.sram, r.confirm->state(), r.confirm->frame(), r.confirm->logic().slot());
@@ -429,7 +440,7 @@ EVERMORE_TEST_DATA(load_confirm_yes) {
     Compare cmp{c.dump};
     ConfirmRun r;
     // Ab 2368 schreibt schon das Laden (Register, Farben); dort zählt nur das Schwarz.
-    if (!run_to_confirm_end(c, cmp, "2153:start,2154:start,2300:b,2350:b", 2400, 2368, r, 2368)) return;
+    if (!run_to_confirm_end(c, cmp, start_keys() + ",2300:b,2350:b", 2400, 2368, r, 2368)) return;
     check(r.confirm->done() && r.confirm->choice() == LoadConfirmScene::Choice::Yes && r.confirm->frame() == 2369 &&
               r.confirm->state().regs.inidisp == 0x8F,
           "Ladefrage: Ja, schwarz, fertig in Bild 2369 (Stand " + std::to_string(r.confirm->frame()) + ")");

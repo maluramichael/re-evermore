@@ -561,7 +561,10 @@ void compare_title_sound(const std::vector<std::uint8_t>& rom, const std::string
 
 }  // namespace
 
-// Mit START in Bild 2153 wie im Slice-Orakel (.local/apu/slice/ports.txt) bis zur Namenseingabe in Bild 2173; ohne
+// Mit START gegen den Port-Mitschnitt des Slice-Orakels (.local/apu/slice/ports.txt) bis zur Namenseingabe in Bild
+// 2173. Gedrückt wird im Takt, in dem der Lauf script_start2153 (START in Schritt kSceneRunStartStep, tests/support.h)
+// Flag $495 setzt; das Slice-Orakel drückt einen Schritt früher, das Original setzt das Flag in beiden Läufen im
+// selben Takt (die Befehle stimmen Bild für Bild). Ohne
 // Eingabe (.local/apu/attract/ports.txt) bis Bild 2621, ab Bild 2622 blendet schon das Laden von Karte 49 aus. Zufall
 // und verlorene Takte kommen dabei aus den Mitschnitten, damit jeder Befehl im Bild des Originals liegt.
 EVERMORE_TEST_DATA(title_sound_commands_match_ports) {
@@ -570,7 +573,8 @@ EVERMORE_TEST_DATA(title_sound_commands_match_ports) {
     const std::string title = rom_dir + "/../title";
     // Die verlorenen Takte bis START sind in beiden Läufen dieselben (gleicher Kaltstart ohne Eingabe davor).
     compare_title_sound(rom, rom_dir + "/../apu/slice/ports.txt", 2173, title + "/script_start2153",
-                        title + "/oracle/passes.txt", 2153, BootScene::TitleExit::Start, "mit Start");
+                        title + "/oracle/passes.txt", evermore::test::kSceneRunStartStep, BootScene::TitleExit::Start,
+                        "mit Start");
     // Erwarteter Unterschied ohne Eingabe: das Ausblenden am Ende ($28 0, $1A, $1C in Bild 2619) kommt in der Szene
     // drei Bilder früher. Der letzte Takt ($809, HUD über CALL_ABS24b $23ED) braucht im Original diese Bilder länger,
     // ein Ruckler, und den baut die Szene nach der Entscheidung nicht nach (docs/plan.md, keine Ruckler); die

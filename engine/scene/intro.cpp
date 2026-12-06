@@ -11,6 +11,9 @@
 
 namespace evermore {
 
+using script::kApuCounter;
+using script::kPaletteBuffer;
+using script::kVolumeStep;
 using script::u16;
 using script::Vm;
 
@@ -20,12 +23,9 @@ constexpr std::uint32_t kStartScriptPacked = 0x0061D4;  // $93:E1D4: Skript des 
 constexpr std::uint32_t kSongTable = 0x8C87E0;          // $8C:87E0: Lied je Skriptwert ($8CDABF), negativ = keins
 constexpr std::uint16_t kRunnerGuard = 0x1438;
 constexpr std::uint16_t kPaletteHold = 0x22EB;
-constexpr std::uint16_t kApuCounter = 0x009F;                    // Zähler der Kommandos an den Soundtreiber ($8C84F1)
-constexpr std::uint16_t kVolume = 0x009A, kVolumeStep = 0x009B;  // Musiklautstärke und Schritt je Durchlauf
 constexpr std::uint16_t kSoundHandle = 0x243B;  // Parameter des Kommandos $30 vor jedem Klang ($8CDA90)
 constexpr std::uint16_t kLastSound = 0x0E51;
-constexpr std::uint32_t kSoundTable = 0x8C8700;   // Wort je Klangnummer (Byte-Abstand), negativ = keins
-constexpr std::uint16_t kPaletteBuffer = 0x6187;  // $7E:6187: Palettenpuffer, Quelle der Farbblende (Field::palette)
+constexpr std::uint32_t kSoundTable = 0x8C8700;  // Wort je Klangnummer (Byte-Abstand), negativ = keins
 constexpr std::uint16_t kParallaxX = 0x22FA, kParallaxY = 0x22FB, kParallaxSubX = 0x2417, kParallaxAddX = 0x241B;
 constexpr std::size_t kTextColors = 0x0424E4;  // $C4:24E4: CGRAM 0-3 der Textfenster (docs/text.md)
 
@@ -73,7 +73,7 @@ int measured(std::span<const Measured> table, std::uint32_t at) {
 }  // namespace
 
 std::vector<std::uint8_t> IntroScene::start_memory(bool save_present) {
-    std::vector<std::uint8_t> mem(0x20000, 0);
+    std::vector<std::uint8_t> mem(script::kWramSize, 0);
     constexpr std::uint16_t kTitleCameraX = 0x200, kTitleCameraSpeed = 0x10;
     const auto put = [&mem](std::uint16_t a, std::uint16_t v) {
         mem[a] = static_cast<std::uint8_t>(v);
@@ -86,7 +86,7 @@ std::vector<std::uint8_t> IntroScene::start_memory(bool save_present) {
 }
 
 IntroScene::IntroScene(Bytes rom, RoomLookup rooms, std::span<const std::uint8_t> memory, const PpuState& before,
-                       int load_frame)
+                       int load_frame, const FieldCarry* carry)
     : rom_(rom),
       vm_(rom),
       font_(read_font(rom, 0)),
@@ -101,9 +101,10 @@ IntroScene::IntroScene(Bytes rom, RoomLookup rooms, std::span<const std::uint8_t
     script::install_figure_ops(vm_, figures_);
     script::install_motion_ops(vm_);
     script::new_game(vm_);
-    // Bank $7F und Streaming-Puffer aus dem Speicher (Reste des Titels), VRAM wie die Namenseingabe es hinterlässt.
+    // Bank $7F und Streaming-Puffer (Reste des Titels) aus carry, sonst aus dem Speicher (Abzug); VRAM wie die
+    // Namenseingabe es hinterlässt.
     init_bg3(before);
-    load_map(kFirstMap, carry_from_wram(vm_.mem), before.vram);
+    load_map(kFirstMap, carry ? *carry : carry_from_wram(vm_.mem), before.vram);
     // Das neue Spiel stellt Junge und Hund beim Laden an (0, 0) ($8FC279, Mitschnitt Bild 2619).
     for (const std::uint16_t f : {script::kBoyEntity, script::kDogEntity}) script::Figures::place(vm_, f, 0, 0);
     // Das Skript des neuen Spiels kommt in den ersten freien Slot ($28FC), das Kartenskript dahinter. Der Slot des
@@ -346,7 +347,7 @@ void IntroScene::volume_step() {
     // $8C89B7: Musiklautstärke $9A um $9B weiter, als Kommando $28. Am oberen Ende $FF und Schluss; am unteren Ende
     // Kommandos $1A und $1C, dann landet der Zähler aus $8C84F1 in $9A und geht mit $1C im oberen Byte hinaus.
     std::uint8_t& step = vm_.mem[kVolumeStep];
-    std::uint8_t& volume = vm_.mem[kVolume];
+    std::uint8_t& volume = vm_.mem[script::kMusicVolume];
     if (step == 0) return;
     const int sum = volume + step;
     if (!(step & 0x80)) {

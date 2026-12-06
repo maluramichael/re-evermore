@@ -18,8 +18,8 @@ void BootStage::step(std::uint16_t buttons) {
     if (boot_->title_exit() == BootScene::TitleExit::Attract) return;
     inputs_.push_back(buttons);
     // Neu gedrückt wie $0104. Nach dem letzten Takt wartet das Spiel noch ein Bild, bevor es ausblendet
-    // (BootScene, ExitPhase::Waiting): START in Bild 2153 führt wie im Orakel zur Namenseingabe in Bild 2173
-    // (tests/test_game.cpp).
+    // (BootScene, ExitPhase::Waiting): START im Schritt ab Bild 2153 führt wie in den Mesen-Läufen der Szenen zur
+    // Namenseingabe in Bild 2173 (Regel für Eingaben und Bildnummern: tests/support.h, kTraceInputLead).
     const auto pressed_now = static_cast<std::uint16_t>(buttons & ~held_);
     held_ = buttons;
     boot_->step(pressed_now);

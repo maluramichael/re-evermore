@@ -15,6 +15,22 @@
 
 namespace evermore::test {
 
+// Eingaben und Bildnummern, eine Regel für alle Tests: Ein Szenenschritt ab Bild F (Scene::step, Flow::step,
+// BootScene::step) verarbeitet die Tasten, die das Spiel in der Austastlücke nach Bild F liest; danach zeigt die
+// Szene Bild F + 1.
+// - Mesen-Läufe der Szenen (title_dump.lua, text_name_dump.py, SOE_INPUT "F:taste"): setInput beim Abfragen in der
+//   Austastlücke nach Bild F, also Schritt F.
+// - Slice-Orakel (slice_oracle.lua): trace.csv nennt in Zeile F die Tasten, die am Ende von Bild F - 1 gesetzt und
+//   gleich danach gelesen wurden, also Schritt F - 1. Belegt an der Spalte pad ($0EC8, vom NMI danach geschrieben,
+//   abgelegt vor dem NMI von Bild F): START steht dort schon in Zeile 2153, und mit Schritt 2152 blendet der Titel im
+//   Ablauf Bild für Bild wie in Spalte inidisp aus (2157 bis 2170, tests/test_e2e.cpp).
+inline constexpr int kTraceInputLead = 1;
+// START im Titel, zwei Bilder gehalten. Die Szenenläufe (name/, title/, save/) haben ihn in Schritt 2153 (die Zahlen
+// aus trace.csv als SOE_INPUT eingespielt), das Slice-Orakel ein Bild früher.
+inline constexpr int kSceneRunStartStep = 2153;
+inline constexpr int kSliceStartStep = 2153 - kTraceInputLead;
+inline constexpr int kStartHeldSteps = 2;
+
 // Dateiname der unterstützten ROM im ROM-Ordner.
 inline constexpr char kEuropeRomName[] = "Secret of Evermore (Europe).sfc";
 

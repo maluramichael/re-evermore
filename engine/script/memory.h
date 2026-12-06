@@ -1,6 +1,7 @@
 #pragma once
 // Adressen im Arbeitsspeicher ($7E), die Skript-VM, Kamera und Szenen gemeinsam benutzen. Herleitung:
 // secret-of-evermore-re/docs/scripts.md und docs/memory-map.md.
+#include <cstddef>
 #include <cstdint>
 
 namespace evermore::script {
@@ -67,6 +68,19 @@ constexpr std::uint16_t kScrollMaxX = 0x08F6, kScrollMaxY = 0x08F8;
 constexpr std::uint16_t kCamFraction = 0x0F3A;
 constexpr std::uint16_t kCamView = 0x2401;    // links, rechts, oben, unten des Ausschnitts
 constexpr std::uint16_t kMapBounds = 0x23E9;  // links, oben, rechts, unten der Karte in Pixeln
+
+// Arbeitsspeicher als Ganzes: $7E0000 bei 0, $7F0000 bei 0x10000 (wie die WRAM-Abzüge des Orakels).
+constexpr std::size_t kWramSize = 0x20000;
+
+// Palettenpuffer $7E:6187 (Field::palette), Quelle der Farbblende; der Kartenlader füllt nur die Zeilen der eigenen
+// Palettenfamilien, die übrigen bleiben von der Karte davor.
+constexpr std::uint16_t kPaletteBuffer = 0x6187;
+
+// Ton ($8C84F1, $8C89B7): Musiklautstärke, Schritt je Durchlauf, Zähler der Kommandos an den Treiber (Port 2).
+constexpr std::uint16_t kMusicVolume = 0x009A, kVolumeStep = 0x009B, kApuCounter = 0x009F;
+
+// Namen aus der Namenseingabe (docs/slice.md, Abzug 20): ASCII mit 0 dahinter, Puffer bis zum nächsten Namen.
+constexpr std::uint16_t kBoyName = 0x2210, kDogName = 0x2234;
 
 // Helligkeit ($8EE5AE)
 constexpr std::uint16_t kBrightness = 0x0106;   // Schatten von INIDISP

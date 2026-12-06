@@ -43,6 +43,9 @@ Actor actor_from_bytes(std::span<const std::uint8_t> mem, std::size_t at, std::u
 // Figurenkette und Bezug aus einem WRAM-Abzug (128 KB, $7E0000 bei 0); wirft bei zu kurzem Abzug oder einer Kette
 // über 256 Figuren.
 std::vector<Actor> actors_from_wram(std::span<const std::uint8_t> wram);
+// Ohne zu werfen: true, wenn wram ein ganzer Abzug ist und die Figurenkette höchstens 256 Figuren hat, die ganz im
+// WRAM liegen. Für Übergaben im Spieltakt, bevor sie wie ein Abzug gelesen werden.
+bool actor_chain_valid(std::span<const std::uint8_t> wram);
 ActorView actor_view_from_wram(std::span<const std::uint8_t> wram);
 
 }  // namespace evermore

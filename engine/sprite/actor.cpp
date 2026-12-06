@@ -84,6 +84,15 @@ std::vector<Actor> actors_from_wram(std::span<const std::uint8_t> wram) {
     return out;
 }
 
+bool actor_chain_valid(std::span<const std::uint8_t> wram) {
+    if (wram.size() < kWramSize) return false;
+    std::size_t n = 0;
+    for (std::size_t e = peek_u16(wram, kWramActorHead); e != 0; e = peek_u16(wram, e + f::kNext)) {
+        if (++n > kMaxActors || e + f::kSize > wram.size()) return false;
+    }
+    return true;
+}
+
 ActorView actor_view_from_wram(std::span<const std::uint8_t> wram) {
     require_bytes(wram, 0, kWramSize);
     ActorView v;
