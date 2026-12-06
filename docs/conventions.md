@@ -8,6 +8,7 @@ Vorgabe vom 06.12.2026: "Der Code muss so clean und best practices wie möglich 
 - Spiellogik, Skript-VM, Figuren und Menüs halten Zustand mit Bedeutung (Karte, Kamera, Figur an x/y mit Animationsbild, Fenster, Cursor). Nur die SNES-Ausgabe macht daraus `PpuState` (VRAM, OAM, CGRAM, Register). Spiellogik fasst nie VRAM, OAM oder Register an (docs/plan.md, "Weg zur eigenen Engine").
 - Was nur der Byte-Gleichheit mit dem Original dient (Registerreste, Ringpuffer-Altlasten, Reihenfolge von Schreibzugriffen), steht in der SNES-Ausgabe und ist dort so kommentiert.
 - Die Grafikschicht ist austauschbar: Fenster und Szenen kennen nur die Schnittstelle `Presenter`.
+- Daten zur Laufzeit: Kein ROM-Code läuft. Bytecode (Ereignisskripte, Animationsskripte) und große Tabellen (Metasprites, Lieder) lesen VMs und Szenen über eine Datensicht (heute das geprüfte ROM-Abbild im Speicher, später die eigene Datendatei, M1b). Diese Sicht ist die einzige Stelle, die weiß, woher die Bytes kommen. Kleine Daten (Paletten, Fenstermuster, Schriften) holt die Extraktion vorab in eigene Strukturen.
 - Eine Aufgabe je Datei und je Funktion. Richtwerte: Funktion bis 60 Zeilen, Datei bis 800 Zeilen. Wer darüber liegt, begründet es oder teilt.
 - Kein doppelter Code: gemeinsame Helfer (Bytes lesen, ROM-Adressen umrechnen, BGR555) liegen einmal in `core` oder `codec`.
 
