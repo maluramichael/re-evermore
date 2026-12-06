@@ -16,7 +16,7 @@
 
 namespace evermore::game {
 
-// Ordner der Plätze: im Arbeitsbaum des Repos .local/devstates (erster Vorfahr des Exe-Ordners mit .local),
+// Ordner der Plätze: im Arbeitsbaum des Repos .local/devstates (erster Vorfahr des Exe-Ordners mit .local und .git),
 // sonst %LOCALAPPDATA%\re-evermore\devstates.
 std::filesystem::path devstate_dir(const std::filesystem::path& exe_dir);
 std::filesystem::path devstate_file(const std::filesystem::path& dir, int slot);

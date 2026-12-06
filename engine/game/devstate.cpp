@@ -23,7 +23,10 @@ std::filesystem::path local_appdata() {
 std::filesystem::path devstate_dir(const std::filesystem::path& exe_dir) {
     std::error_code ec;
     for (std::filesystem::path p = exe_dir; !p.empty(); p = p.parent_path()) {
-        if (std::filesystem::is_directory(p / ".local", ec)) return p / ".local" / "devstates";
+        // Nur ein Arbeitsbaum des Repos (.git ist im Hauptbaum ein Ordner, in Worktrees eine Datei): das
+        // Benutzerprofil hat oft selbst ein .local (z. B. ~/.local/bin von uv), dort gehören die Plätze nicht hin.
+        if (std::filesystem::is_directory(p / ".local", ec) && std::filesystem::exists(p / ".git", ec))
+            return p / ".local" / "devstates";
         if (p == p.parent_path()) break;
     }
     return local_appdata() / "re-evermore" / "devstates";

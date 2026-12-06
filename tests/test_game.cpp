@@ -27,6 +27,7 @@
 #include "gfx/ppu.h"
 #include "gfx/ppu_dump.h"
 #include "gfx/ppu_render.h"
+#include "options.h"
 #include "platform/window.h"
 #include "save/sram.h"
 #include "support.h"
@@ -219,6 +220,29 @@ EVERMORE_TEST(game_devstate_file_roundtrip) {
     std::filesystem::remove_all(dir, ec);
     const auto found = devstate_dir(evermore::test::exe_dir());
     check(found.filename() == "devstates", "Ordner der Plätze: " + found.string());
+    // Ein .local ohne .git daneben (wie ~/.local im Benutzerprofil) zählt nicht als Arbeitsbaum.
+    // Außerhalb des Repos (sonst fände die Suche dessen .local): eigener Unterordner im Temp-Ordner.
+    const std::filesystem::path fake =
+        std::filesystem::temp_directory_path() / ("re-evermore-test-devstate-" + std::to_string(GetCurrentProcessId()));
+    std::filesystem::create_directories(fake / ".local", ec);
+    std::filesystem::create_directories(fake / "bin", ec);
+    const auto outside = devstate_dir(fake / "bin");
+    check(outside.parent_path().filename() == "re-evermore" && outside.parent_path().parent_path() != fake,
+          ".local ohne .git: LOCALAPPDATA/re-evermore/devstates, ist " + outside.string());
+    std::filesystem::create_directories(fake / ".git", ec);
+    check(devstate_dir(fake / "bin") == fake / ".local" / "devstates", "mit .git: .local/devstates im Arbeitsbaum");
+    std::filesystem::remove_all(fake, ec);
+}
+
+EVERMORE_TEST(game_options_switches) {
+    check(!parse_options({}).room && parse_options({}).logic_hz == 60, "Vorgaben: ohne -room Einschalten, 60 Hz");
+    const Options o = parse_options({L"-rom", L"x.sfc", L"-hz", L"50", L"-start", L"name-junge", L"-sram", L"a.srm",
+                                     L"-keys", L"2153:Enter", L"-room", L"49"});
+    check(o.error.empty() && o.logic_hz == 50 && o.start == "name-junge" && o.sram == L"a.srm" &&
+              o.keys == "2153:Enter" && o.room == 49,
+          "-hz 50 -start -sram -keys -room gelesen");
+    check(!parse_options({L"-rom", L"x.sfc", L"-hz", L"55"}).error.empty(), "-hz nur 50 oder 60");
+    check(!parse_options({L"-start", L"x"}).error.empty(), "-start ohne -rom ist ein Fehler");
 }
 
 EVERMORE_TEST_DATA(game_flow_logo_to_field) {
@@ -386,5 +410,11 @@ EVERMORE_TEST_DATA(game_start_from_checkpoint) {
     load_oracle_checkpoint(title_dir.wstring(), want_title, static_frame, err);
     check(title->ppu().cgram == want_title.cgram && title->ppu().vram == want_title.vram,
           "Titel: VRAM und CGRAM gleich dem Abzug");
+    const auto name_dir = find_checkpoint(root, "name-junge");
+    if (!name_dir.empty()) {
+        auto name = scene_from_checkpoint(*data, name_dir, err);
+        check(name && name->kind() == SceneKind::NameEntry && name->frame() == 2287,
+              "19-name-junge: Namenseingabe in Bild 2287 (Ablauf mit START des Orakels nachgespielt)");
+    }
     check(find_checkpoint(root, "gibt-es-nicht").empty(), "unbekannter Prüfpunkt: nicht gefunden");
 }
