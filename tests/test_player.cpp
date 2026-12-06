@@ -9,6 +9,7 @@
 
 #include "check.h"
 #include "core/bytes.h"
+#include "scene/hud.h"
 #include "scene/player.h"
 #include "sprite/anim.h"
 #include "sprite/sprite_rom.h"
@@ -179,6 +180,26 @@ EVERMORE_TEST(player_phase_one_step_per_pass) {
         seen.push_back(wram[kPhase]);
     }
     check(seen == std::vector<int>{3, 1, 2, 0, 3, 1, 2, 0}, "ein Schritt je Durchlauf, Zyklus der Länge 4");
+}
+
+// HUD $8F8979: an und nicht gezeichnet -> zeichnen (einmal); fehlt der Hund ($2261 Bit 0), steht der Kasten des
+// Jungen in der Mitte (Spalte 11, $0B29 = $0B wie in Prüfpunkt 70); aus -> Fläche leeren (einmal).
+EVERMORE_TEST(hud_pass_layout) {
+    std::vector<std::uint8_t> w(0x20000, 0);
+    init_hud_boxes(w);
+    write_u16(w, 0x0F40, 0x4E89);
+    write_u16(w, 0x0F42, 0x4F37);
+    check(hud_pass(w) == HudDraw::None, "HUD aus, nie gezeichnet: nichts");
+    w[0x0B29] = 1;
+    check(hud_pass(w) == HudDraw::Draw && hud_pass(w) == HudDraw::None, "an: einmal zeichnen");
+    check(boy_hud(w).on && boy_hud(w).col == 3 && boy_hud(w).row == 25 && dog_hud(w).col == 19, "Seiten 3 und 19");
+    w[0x2261] = 1;  // Hund ausgeblendet
+    check(hud_pass(w) == HudDraw::Draw && w[0x0B29] == 0x0B && boy_hud(w).col == 11 && !dog_hud(w).on,
+          "ohne Hund neu zeichnen, Junge in der Mitte, $0B29 = $0B");
+    w[0x2261] = 0;
+    check(hud_pass(w) == HudDraw::Draw && w[0x0B29] == 0x03 && boy_hud(w).col == 3, "Hund zurück: wieder an die Seite");
+    w[0x0B29] &= 0xFE;
+    check(hud_pass(w) == HudDraw::Clear && hud_pass(w) == HudDraw::None, "aus: einmal leeren");
 }
 
 EVERMORE_TEST(player_talk_and_button) {
