@@ -208,7 +208,8 @@ void Vm::script_start() {
 // $D083B1 (Opcode $53): Schleife je nach Figurenzustand: zurück zur Marke, Ende melden oder fremde Logik.
 void Vm::loop_end() {
     if (e.word(f::kScriptCall) != 0) {
-        outside(0x53);  // $8CD3D9 mit +$8A, danach beide Felder 0
+        tick.wake_slot = e.word(f::kScriptCall);  // $8CD3D9 mit +$8A, danach beide Felder 0
+        tick.wake_bits = e.word(f::kScriptArg);
         e.set_word(f::kScriptCall, 0);
         e.set_word(f::kScriptArg, 0);
     }

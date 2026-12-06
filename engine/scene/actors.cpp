@@ -247,12 +247,12 @@ void ActorEngine::show(Vm& vm, std::uint16_t e) {
     // $8FC3A4 für eine neue Figur: noch nicht aktiv, +$2A gesetzt; mit Bit 3 bleibt sie verborgen, mit Bits 4-6 kommt
     // sie ohne Sichtprüfung in die Zeichenkette ($8FC446) und bekommt ihr Animationsskript aus Typ + $32.
     const std::uint16_t st = vm.r16(e + kState);
-    if (st & kStateActive) return vm.fail("Figur schon aktiv ($8FC3AE, nicht nachgebaut)");
-    if (vm.r16(e + kActive) == 0) return vm.fail("Figur ohne +$2A ($8FC3F8, nicht nachgebaut)");
+    if (st & kStateActive) return vm.fail("Figur schon aktiv ($8FC3AE) ohne Nachbau");
+    if (vm.r16(e + kActive) == 0) return vm.fail("Figur ohne +$2A ($8FC3F8) ohne Nachbau");
     if (st & kStateNoScriptMove) return;
-    if (!(st & 0x0070)) return vm.fail("Figur ohne Zustandsbits $70 ($8FC40F, nicht nachgebaut)");
+    if (!(st & 0x0070) && !visible_now(vm, e)) return;  // $8FC40F: wartet, bis sie eingeblendet wird
     const std::uint16_t rec = vm.r16(e + kRecord);
-    if (record_word(vm, rec, 0x07) & 1) return vm.fail("Figur mit Platz in $58AF ($8FC458)");
+    if (record_word(vm, rec, 0x07) & 1) return vm.fail("Figur mit Platz in $58AF ($8FC458) ohne Nachbau");
     vm.w16(kActiveCount, u16(vm.r16(kActiveCount) + 1));
     vm.w16(kWaitingCount, u16(vm.r16(kWaitingCount) - 1));
     vm.w16(e + kState, u16(st ^ kStateActiveToggle));
@@ -260,6 +260,17 @@ void ActorEngine::show(Vm& vm, std::uint16_t e) {
     for (const std::uint16_t f : {kSpeed, w(ActorWord::Field78), w(ActorWord::Body), u16(0x08), u16(0x0A)})
         vm.w16(u16(e + f), 0);
     start_animation(vm, e, record_word(vm, rec, 0x32));
+}
+
+bool ActorEngine::visible_now(const Vm& vm, std::uint16_t e) const {
+    // $8FC40F: ohne Bewegung, bei vielen aktiven Figuren ($1072 + 2 >= $1078) und ohne +$8C nur, wenn sie im
+    // Ausschnitt ($59, $5B) bis 16 Pixel davor liegt.
+    if (!negative(vm.r16(e + kPath6C))) return true;
+    if (u16(vm.r16(kActiveCount) + 2) < vm.r16(kActiveLimit)) return true;
+    if (vm.r16(e + w(ActorWord::Field8C)) != 0) return true;
+    const auto inside = [](std::uint16_t d) { return !cmp_negative(d, 0xFFF0) && cmp_negative(d, 0x0110); };
+    return inside(u16(vm.r16(e + kX) - vm.r16(script::kScrollX))) &&
+           inside(u16(vm.r16(e + kY) - vm.r16(script::kScrollY)));
 }
 
 void ActorEngine::start_animation(Vm& vm, std::uint16_t e, std::uint16_t entry) {
@@ -316,7 +327,7 @@ void ActorEngine::set_sprite(Vm& vm, std::uint16_t e, std::uint16_t action, std:
             vm.w16(e + kState, u16(vm.r16(e + kState) | 0x0001));
             break;
         default:
-            return vm.fail(std::format("SET_SPRITE mit Variante {} nicht nachgebaut", variant));
+            return vm.fail(std::format("SET_SPRITE mit Variante {} ohne Nachbau", variant));
     }
     // $8CE53A: Aktion -> Eintrag ($C4:42D2, mit Bit 15 aus dem Typ + $32).
     const std::uint16_t entry = (action & 0x8000) ? record_word(vm, vm.r16(e + kRecord), (action & 0x7FFFu) + 0x32u)
@@ -385,7 +396,7 @@ int ActorEngine::fx_palette(Vm& vm, std::uint16_t ptr) {
         load_palette(vm, row, ptr);
         return row;
     }
-    vm.fail("keine freie OBJ-Palettenzeile ($90CEB5, nicht nachgebaut)");
+    vm.fail("keine freie OBJ-Palettenzeile ($90CEB5) ohne Nachbau");
     return -1;
 }
 
@@ -400,18 +411,19 @@ void ActorEngine::load_palette(Vm& vm, int row, std::uint16_t ptr) {
 
 void ActorEngine::release(Vm& vm, std::uint16_t e) {
     // $8FB28F (DEALLOC nach dem Herunterzählen von +$3E).
-    if (vm.r16(e + kScript88) != 0) return vm.fail("Figur mit eigenem Skript freigeben ($8FB29D)");
-    if (!negative(vm.r16(e + kPath6C))) return vm.fail("Figur mit Wegsuche freigeben ($8FA89A)");
+    if (vm.r16(e + kScript88) != 0) return vm.fail("Figur mit eigenem Skript freigeben ($8FB29D) ohne Nachbau");
+    if (!negative(vm.r16(e + kPath6C))) return vm.fail("Figur mit Wegsuche freigeben ($8FA89A) ohne Nachbau");
     vm.w16(e + kState14, u16(vm.r16(e + kState14) & 0xF7FF));
     vm.w16(e + kActive, 0);
     if (vm.r16(e + kRefs) == 0) return free_npc(vm, e);
-    if (vm.r16(e + kState) & kStateActive) vm.fail("Figur mit Referenzen deaktivieren ($8FB2C4, nicht nachgebaut)");
+    if (vm.r16(e + kState) & kStateActive) vm.fail("Figur mit Referenzen deaktivieren ($8FB2C4) ohne Nachbau");
 }
 
 void ActorEngine::free_npc(Vm& vm, std::uint16_t e) {
-    // $8FB2CF: aus der Kette nehmen ($8FC4A9), Felder leeren, hinten an die Freiliste.
+    // $8FB2CF: Bewegungsblock frei, aus der Kette nehmen ($8FC4A9), Felder leeren, hinten an die Freiliste.
+    drop_motion(vm, e);
     if (vm.r16(e + kState) & kStateActive) {
-        if (!negative(vm.r16(e + kPath6A))) return vm.fail("Figur mit Wegsuche freigeben ($8FC4BD)");
+        if (!negative(vm.r16(e + kPath6A))) return vm.fail("Figur mit Wegsuche freigeben ($8FC4BD) ohne Nachbau");
         vm.w16(kActiveCount, u16(vm.r16(kActiveCount) - 1));
         vm.w16(kWaitingCount, u16(vm.r16(kWaitingCount) + 1));
         for (const std::uint16_t f : {w(ActorWord::Field78), kSpeed, kHeight, kHeight2}) vm.w16(u16(e + f), 0);
@@ -457,6 +469,10 @@ void ActorEngine::release_control(Vm& vm, std::uint16_t e) {
 
 void ActorEngine::stop_motion(Vm& vm, std::uint16_t e) {
     with_controls(vm, e, [](ControlBlocks& c, FigureRef& f) { c.stop_motion(f); });
+}
+
+void ActorEngine::drop_motion(Vm& vm, std::uint16_t e) {
+    with_controls(vm, e, [](ControlBlocks& c, FigureRef& f) { c.drop_motion(f); });
 }
 
 std::uint16_t ActorEngine::take_control(Vm& vm, std::uint16_t e) {
@@ -549,7 +565,7 @@ void set_npc_script(Vm& v, std::uint16_t who, std::uint16_t first, std::uint16_t
         return;
     }
     // NPC-Nummer n (1-5): $0EA4 + 2(n-1) = erstes Wort, $0EAE + 2(n-1) = zweites oder $FFFF, wenn das erste 0 ist.
-    if (who == 0 || who > kNpcSlots) return v.fail(std::format("SET_NPC_SCRIPT mit NPC-Nummer {}", who));
+    if (who == 0 || who > kNpcSlots) return v.fail(std::format("SET_NPC_SCRIPT mit NPC-Nummer {} ohne Nachbau", who));
     const std::uint16_t i = u16(2 * (who - 1));
     v.w16(kNpcScriptA + i, first);
     v.w16(kNpcScriptB + i, first ? second : 0xFFFF);
@@ -609,6 +625,17 @@ void install_actor_ops(Vm& vm, ActorEngine& engine) {
         const std::uint16_t e = v.expr(), action = v.fetch16(), kind = v.expr();
         a->set_sprite(v, e, action, kind);
         return true;
+    });
+    vm.set_op(0x79, [a](Vm& v) {  // SET_SPRITE2 ($8CE557): wie $78, dann wartet der Slot auf das Ende der Animation
+        const std::uint16_t e = v.expr(), action = v.fetch16(), kind = v.expr();
+        a->set_sprite(v, e, action, kind);
+        if (v.r16(e + kScript88) != 0) return false;
+        constexpr std::uint16_t kAnimEndBit = 0x20;  // Animationsbefehl $53 weckt mit +$8A
+        v.w16(e + kScript88, v.slot());
+        v.w16(e + w(ActorWord::ScriptArg), kAnimEndBit);
+        v.set_state(static_cast<std::uint16_t>(script::SlotState::WaitEvents), kAnimEndBit);
+        v.w16(v.slot() + script::kSlotEvents, 0);
+        return false;
     });
     vm.set_op(0x9B, [a](Vm& v) {  // ?DEALLOC ($8CE134)
         const std::uint16_t e = v.expr();

@@ -133,6 +133,7 @@ private:
     void step(ActorBlock& block, std::int8_t operand) override;
     void stop(ActorBlock& block) override;
 
+    void wake(const AnimTick& t);
     void prelude(ActorBlock& b);
     void control(std::uint16_t address, ActorBlock& b);
     void charge_partner(std::uint16_t address, ActorBlock& b);

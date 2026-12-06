@@ -136,6 +136,12 @@ void IntroScene::load_map(int map, FieldCarry carry, std::span<const std::uint8_
     vm_.w16(script::kMapCells + 2u, static_cast<std::uint16_t>(room_->height));
     script::set_map_bounds(
         vm_, {0, 0, static_cast<std::uint16_t>(room_->width * 16), static_cast<std::uint16_t>(room_->height * 16)});
+    // $908FDA: Figuren bleiben 14 Pixel vom linken und rechten, 7 vom oberen und unteren Kartenrand.
+    constexpr std::uint16_t kMarginX = 0x0E, kMarginY = 0x07;
+    vm_.w16(script::kMoveBounds, kMarginX);
+    vm_.w16(script::kMoveBounds + 2u, kMarginY);
+    vm_.w16(script::kMoveBounds + 4u, u16(room_->width * 16 - kMarginX));
+    vm_.w16(script::kMoveBounds + 6u, u16(room_->height * 16 - kMarginY));
     for (unsigned i = 0; i < 4; ++i) {
         vm_.mem[script::kMapLayers + i] = room_->header[4 + i];
         layers_[i] = room_->header[4 + i];  // der Lader schreibt sie auch in die Register ($90901E)
@@ -413,7 +419,10 @@ void IntroScene::set_layers(std::array<std::uint8_t, 4> v) {
 }
 
 void IntroScene::change_map(int map, std::uint16_t x, std::uint16_t y, std::function<void()> then) {
-    // Der Lader $908E95 rechnet im Original 20-29 Bilder ohne Durchlauf; verlorene Takte baut die Engine nicht nach.
+    // $8FB33F vor dem Lader $908E95; der Lader rechnet im Original 20-29 Bilder ohne Durchlauf, verlorene Takte baut
+    // die Engine nicht nach.
+    actors_.reset_figures(vm_);
+    if (!vm_.error.empty()) return;
     const FieldCarry carry = snes_->carry();
     const std::vector<std::uint8_t> vram = snes_->vram;
     // BG-Farben 0-127 der Karte zurück in den Palettenpuffer; die OBJ-Zeilen dort führt die Figuren-Engine.

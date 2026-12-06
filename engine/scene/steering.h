@@ -50,6 +50,8 @@ public:
     void release(FigureRef& f);
     // $8FA893: Bewegung (+$6C) beenden; wartet ein Skript darauf ($3C1A), bekommt dessen Slot die Bits.
     void stop_motion(FigureRef& f);
+    // Block aus +$6C frei ohne Wecken ($8FB2D5, $8FB3D8).
+    void drop_motion(FigureRef& f);
     // $8F98E8: Spur x auf die Zelle der Figur, dann $8FA6D4.
     void reset_follow(FigureRef& f, std::uint16_t x);
     // $8FA6D4: steht der letzte Punkt der Spur auf dem Ziel $3BF9, Bits 4-5 in $3C12, sonst Bit 4 aus.

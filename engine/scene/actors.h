@@ -93,6 +93,8 @@ public:
     // $8FB15D (neues Spiel, Titel): Effektlisten leer, Freiliste aller Blöcke in Reihenfolge, Zeichenkette $3DDF leer
     // (die wartende Liste $3DE1 bleibt), Zähler 0, Steuerblöcke frei; ein Zufallszug für den Zeitgeber $1466.
     void reset_new(script::Vm& vm);
+    // $8FB33F (CHANGE_MAP vor dem Lader): Junge und Hund stehen, Nebenfiguren frei, Effektlisten leer.
+    void reset_figures(script::Vm& vm);
     // $8FB1DA (Kartenlader $908E95): Zeichenkette Hund, Junge; benutzte Liste leer; Blöcke frei; Steuerblöcke frei.
     void reset_map(script::Vm& vm);
     // $90CBF4 (Kartenlader über $90CBCD): Merker der acht OBJ-Palettenzeilen ($127A) und die CGRAM-Warteschlange leer,
@@ -175,6 +177,11 @@ private:
     // Steuerblöcke für die Figur e im Abbild der VM; Zweige ohne Nachbau halten die VM an.
     template <class F>
     void with_controls(script::Vm& vm, std::uint16_t e, F&& f);
+    bool visible_now(const script::Vm& vm, std::uint16_t e) const;
+    // $8F98C7 auf +$6C ohne Wecken ($8FB2D5, $8FB3D8).
+    void drop_motion(script::Vm& vm, std::uint16_t e);
+    void clear_effects(script::Vm& vm);
+    void reset_party_member(script::Vm& vm, std::uint16_t e, std::uint16_t entry);
 
     SpriteRom rom_;
     ScriptSteering steering_;

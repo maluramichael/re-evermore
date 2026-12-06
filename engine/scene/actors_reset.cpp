@@ -12,12 +12,8 @@ namespace {
 constexpr std::uint16_t kNext = w(ActorWord::Next), kState = w(ActorWord::State);
 }  // namespace
 
-void ActorEngine::reset_new(Vm& vm) {
-    uploads_.clear();
-    // $8FB15D: Effektlisten frei ($90D7EE, $90DC44, $8FDEBE), Zähler 0, Heimat aus der Lage, Zeitgeber $1466 aus dem
-    // Zufall ($8FB23E), Zeichenkette leer, alle 30 Blöcke der Reihe nach in der Freiliste (Block 29 zuletzt, +$10 = 0
-    // für die Blöcke 0-28), NPC-Skripte leer, Steuerblöcke frei ($3BC7 = 0, $59, $B2, ..., zuletzt $FFFF). Die
-    // wartende Liste $3DE1 setzt $8FB15D nicht; das neue Spiel ($8F803C) schreibt sie selbst.
+void ActorEngine::clear_effects(Vm& vm) {
+    // $90D7EE, $90DC44, $8FDEBE (Bedeutung der Listen offen, actors.h).
     vm.w16(kFxStop, 0);
     for (int x = kFxClearLast; x >= 0; x -= kFxClearStep) vm.w16(u16(kFxClear + x), 0);
     vm.w16(kFxRing, kFxFirst);
@@ -29,6 +25,42 @@ void ActorEngine::reset_new(Vm& vm) {
     vm.w16(kListBRingA, kListBFirst);
     vm.w16(kListBRingB, kListBFirst);
     for (int k = 0; k < kListBCount; ++k) vm.w16(u16(kListBFirst + k * kListBSize + 0x0C), 0);
+}
+
+void ActorEngine::reset_figures(Vm& vm) {
+    // $8FB33F (CHANGE_MAP vor dem Lader): Junge und Hund stehen ($8FB385 mit ihrer Stehanimation $0A58 bzw.
+    // $0AA2), jede angelegte Nebenfigur wird frei ($8FB2CF), die Effektlisten leer.
+    constexpr std::uint16_t kPartnerHeld = 0x0F46, kBoyStand = 0x0A58, kDogStand = 0x0AA2;
+    vm.w16(kPartnerHeld, 0);
+    reset_party_member(vm, kBoy, vm.r16(kBoyStand));
+    reset_party_member(vm, kDog, vm.r16(kDogStand));
+    for (std::uint16_t e = kNpcFirst; e < kBoy && vm.error.empty(); e = u16(e + kNpcSize))
+        if (vm.r16(e + kState) & 0x0300) free_npc(vm, e);
+    clear_effects(vm);
+}
+
+void ActorEngine::reset_party_member(Vm& vm, std::uint16_t e, std::uint16_t entry) {
+    // $8FB385
+    start_animation(vm, e, entry);
+    vm.w16(e + kState, u16((vm.r16(e + kState) & 0xAFBE) | 0x0020));
+    vm.w16(e + w(ActorWord::Flags), vm.r16(e + w(ActorWord::Flags)) & 0x2886);
+    vm.w16(e + w(ActorWord::Flags14), vm.r16(e + w(ActorWord::Flags14)) & 0xF6DF);
+    for (const ActorWord f :
+         {ActorWord::SpawnArg, ActorWord::Partner, ActorWord::Timer, ActorWord::Timer2, ActorWord::ScriptCall,
+          ActorWord::ScriptArg, ActorWord::Talk, ActorWord::Height, ActorWord::Height2, ActorWord::Field76})
+        vm.w16(e + w(f), 0);
+    vm.w16(e + w(ActorWord::NpcScript), 0xFFFF);
+    release_control(vm, e);
+    drop_motion(vm, e);
+}
+
+void ActorEngine::reset_new(Vm& vm) {
+    uploads_.clear();
+    // $8FB15D: Effektlisten frei ($90D7EE, $90DC44, $8FDEBE), Zähler 0, Heimat aus der Lage, Zeitgeber $1466 aus dem
+    // Zufall ($8FB23E), Zeichenkette leer, alle 30 Blöcke der Reihe nach in der Freiliste (Block 29 zuletzt, +$10 = 0
+    // für die Blöcke 0-28), NPC-Skripte leer, Steuerblöcke frei ($3BC7 = 0, $59, $B2, ..., zuletzt $FFFF). Die
+    // wartende Liste $3DE1 setzt $8FB15D nicht; das neue Spiel ($8F803C) schreibt sie selbst.
+    clear_effects(vm);
     for (const std::uint16_t a : {kNpcCount2, kActiveCount, kWaitingCount, kSpawnField24}) vm.w16(a, 0);
     vm.w16(kSpawnHomeX, 0x8000);
     vm.w16(kSpawnHomeY, 0x8000);

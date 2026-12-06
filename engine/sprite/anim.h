@@ -44,6 +44,8 @@ struct AnimTick {
     std::uint8_t stopped_at = 0;  // der Opcode dazu ($FF: 256 Opcodes ohne Ende)
     std::string outside;          // ausgelöste, nicht nachgebaute Wirkungen, z. B. "41 2E "
     std::uint16_t palette_request = 0;  // $4B: Palette (Zeiger in Bank $90) für $90CD7F, 0 = keine
+    // $53 am Schleifenende mit +$88: Slot der Skript-VM (+$88) bekommt die Bits +$8A in +9 ($8CD3D9); 0 = keiner.
+    std::uint16_t wake_slot = 0, wake_bits = 0;
 };
 
 // Bewegung der Opcodes $41 und $42 ($D086AE, $D08671 über $8FAD02): braucht Karte und Figuren, deshalb führt sie die

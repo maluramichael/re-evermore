@@ -13,15 +13,15 @@ bool negative(std::uint16_t v) {
     return v & 0x8000;
 }
 // $3C12 + X
-constexpr std::uint16_t kFlagNear = 0x1000;     // Folge genügt ein Abstand unter 2 Zellen ($8FA6FF)
-constexpr std::uint16_t kFlagDirect = 0x0200;   // geradewegs aufs Ziel $3C1C/$3C1E ($8FAA84)
-constexpr std::uint16_t kFlagsWalk = 0x0230;    // $8FAA84: Bit 9 und die Ankunftsbits 4-5
-constexpr std::uint16_t kStateHeld = 0x0020;    // +$10 Bit 5: steht, die Steuerung geht nicht an Tasten
-constexpr std::uint16_t kStateSteered = 0x0800; // +$10 Bit 11: $8F9BC6
-constexpr std::uint16_t kRunClear = 0xF7FF;     // +$14 Bit 11 (rennen) aus ($8FA8B3)
-constexpr std::uint16_t kTrailPoint = 3;        // Zelle x, Zelle y, Ebene
-constexpr std::uint16_t kTrailBytes = 0x2D;     // $8F9E1C: höchstens 15 Punkte
-constexpr std::uint16_t kMaxStepShort = 0xFFF0; // $8F9DEC: kürzere Reste werden die Schrittweite
+constexpr std::uint16_t kFlagNear = 0x1000;      // Folge genügt ein Abstand unter 2 Zellen ($8FA6FF)
+constexpr std::uint16_t kFlagDirect = 0x0200;    // geradewegs aufs Ziel $3C1C/$3C1E ($8FAA84)
+constexpr std::uint16_t kFlagsWalk = 0x0230;     // $8FAA84: Bit 9 und die Ankunftsbits 4-5
+constexpr std::uint16_t kStateHeld = 0x0020;     // +$10 Bit 5: steht, die Steuerung geht nicht an Tasten
+constexpr std::uint16_t kStateSteered = 0x0800;  // +$10 Bit 11: $8F9BC6
+constexpr std::uint16_t kRunClear = 0xF7FF;      // +$14 Bit 11 (rennen) aus ($8FA8B3)
+constexpr std::uint16_t kTrailPoint = 3;         // Zelle x, Zelle y, Ebene
+constexpr std::uint16_t kTrailBytes = 0x2D;      // $8F9E1C: höchstens 15 Punkte
+constexpr std::uint16_t kMaxStepShort = 0xFFF0;  // $8F9DEC: kürzere Reste werden die Schrittweite
 }  // namespace
 
 void FigureRef::set(ActorWord w, std::uint16_t v) {
@@ -110,6 +110,13 @@ void ControlBlocks::release(FigureRef& f) {
     if (negative(x)) return;
     free_block(x);
     f.set(ActorWord::Attached1, 0xFFFF);
+}
+
+void ControlBlocks::drop_motion(FigureRef& f) {
+    const std::uint16_t x = f.get(ActorWord::Attached2);
+    if (negative(x)) return;
+    free_block(x);
+    f.set(ActorWord::Attached2, 0xFFFF);
 }
 
 void ControlBlocks::stop_motion(FigureRef& f) {

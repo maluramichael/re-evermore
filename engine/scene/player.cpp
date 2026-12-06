@@ -21,7 +21,7 @@ constexpr std::size_t kWramAttackLock = 0x23BF, kWramChargeMax = 0x0A52, kWramCh
 constexpr std::size_t kWramDogChargeRate = 0x0A9E, kWramBoyLevelTable = 0x0B0B, kWramDogLevelTable = 0x0B0F;
 constexpr std::size_t kWramDogPresent = 0x4F61;
 constexpr std::size_t kWramIdleA = 0x1462, kWramIdleB = 0x1464, kWramIdleTimer = 0x1466, kWramIdlePick = 0x1468;
-constexpr std::size_t kWramBounds = 0x0F4A;  // $0F4A x min, $0F4C y min, $0F4E x max, $0F50 y max
+constexpr std::size_t kWramBounds = script::kMoveBounds;
 constexpr std::size_t kWramStepCount = 0x1064, kWramStepList = 0x1066, kWramButtonCount = 0x1069;
 constexpr std::size_t kWramButtonList = 0x106B, kWramTriggerDx = 0x0F88, kWramTriggerDy = 0x0F8A;
 constexpr std::size_t kWramLastStep = 0x2429;
@@ -178,6 +178,7 @@ void FieldActors::animate(std::span<std::uint8_t> wram, const CollisionGrid& gri
     } else {
         store(address, before, b);
         if (t.palette_request) palette_requests_.push_back({address, t.palette_request});
+        wake(t);
     }
     grid_ = nullptr;
     wram_ = {};
@@ -233,6 +234,7 @@ void FieldActors::run_chain() {
         if (!t.complete) note("Animation nicht nachgebaut");
         if (t.complete && !outside.empty()) note("Animation mit fremder Wirkung: " + outside);
         if (t.complete && t.palette_request) palette_requests_.push_back({address, t.palette_request});
+        if (t.complete) wake(t);
         // Fortschritt der Steuerblöcke ($8FA784) erst, wenn der Takt ganz übernommen ist: ein verworfener Takt darf
         // nicht auf Steuerblöcke anderer wirken. Im Original läuft er gleich nach dem Schritt mitten im Takt.
         if (t.complete)
@@ -251,6 +253,13 @@ void FieldActors::run_chain() {
         turn(e, b);
         store(e, before, b);
     }
+}
+
+// $8CD3D9 aus dem Animationsbefehl $53: der Slot, der auf das Ende der Animation wartet, bekommt seine Bits.
+void FieldActors::wake(const AnimTick& t) {
+    if (t.wake_slot == 0) return;
+    const std::size_t events = static_cast<std::size_t>(t.wake_slot) + script::kSlotEvents;
+    w16(events, static_cast<std::uint16_t>(r16(events) | t.wake_bits));
 }
 
 // $8FAF96-$8FAFCD: Zellwort unter der Figur, Höhe ($1E mit Steigen $20), Zeitzähler $36/$38.
