@@ -18,17 +18,17 @@ Extraction | Decode map tile graphics | codec_tile_synthetic,room_slot_chr,room_
 Extraction | Decode sprite blocks | -
 Extraction | Decode all 127 maps from the ROM | room_all_decode
 Extraction | Decode fonts, menu text and map names | -
-Extraction | Decode story dialogue (Europe) | -
+Extraction | Decode story dialogue (Europe) | text_expand_synthetic,text_tokens_synthetic,text_all_match_python
 Extraction | Extract event scripts and animation scripts | -
 Extraction | Extract music sequences and BRR samples | -
 Extraction | Write and read the own data file on first start | -
-Graphics | Direct3D 11 renderer with WARP fallback | -
+Graphics | Direct3D 11 renderer with WARP fallback | display_d3d11_warp_readback,gfx_render_matches_mesen_dumps,gfx_render_matches_oracle
 Graphics | Draw a whole map from the extracted data | room_16_matches_reference,room_56_grass_counter
 Graphics | BG priorities and parallax of the front layer | -
-Graphics | Palettes and palette animation | -
+Graphics | Palettes and palette animation | field_matches_oracle,field_sequence_matches_capture
 Graphics | Scrolling camera, more map on wide screens | -
 Graphics | HUD anchored to the screen edge | -
-Graphics | Integer scale with 10 % rule and 25 % limit | -
+Graphics | Integer scale with 10 % rule and 25 % limit | display_scale_table
 Graphics | Blurred or black borders | -
 Graphics | Window, borderless, fullscreen, Alt+Enter | -
 Graphics | Mode 7 (Windwalker flight) | -
@@ -47,7 +47,7 @@ World | Dog follows and switches control | -
 World | Triggers and map transitions | -
 World | Mouse capture rules | -
 Scripts | Event script VM | -
-Scripts | Text boxes with the original font | -
+Scripts | Text boxes with the original font | text_fonts,text_window_synthetic,text_windows_match_oracle
 Scripts | Story flags | -
 Scripts | Cutscenes | -
 Scripts | Shops and trading in the markets | -
@@ -64,12 +64,12 @@ Menus | Ring menu | -
 Menus | Inventory, weapons, armor | -
 Menus | Alchemy selection | -
 Menus | Options and settings file | -
-Menus | Save and load | -
-Menus | Import SNES save files | -
-Sound | S-DSP with BRR samples, envelopes and echo | -
+Menus | Save and load | save_checksum_and_slots,save_matches_game,load_menu_matches_oracle
+Menus | Import SNES save files | save_matches_game
+Sound | S-DSP with BRR samples, envelopes and echo | dsp_brr_direct_gain,audio_oracle_matches_mesen
 Sound | Music sequencer of the sound driver | -
 Sound | Sound effects | -
-Sound | Silent in background mode | -
+Sound | Silent in background mode | audio_output_silent_in_background
 Game | Prehistoria | -
 Game | Antiqua | -
 Game | Gothica | -

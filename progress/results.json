@@ -4,12 +4,41 @@
   "app_rom_check_europe",
   "app_rom_exit_codes",
   "app_starts_invisible_and_quits",
+  "audio_driver_matches_original",
+  "audio_music_title_song",
+  "audio_oracle_matches_mesen",
+  "audio_output_silent_in_background",
+  "audio_song_from_rom_matches_original",
+  "audio_song_from_rom_matches_zero_ram_original",
   "codec_lzss_synthetic",
   "codec_tile_synthetic",
   "core_background_env",
   "core_sha1_vectors",
+  "display_choose_screen_mode",
+  "display_d3d11_hardware_readback",
+  "display_d3d11_warp_readback",
+  "display_mouse_back",
+  "display_scale_table",
+  "dsp_brr_direct_gain",
+  "field_matches_oracle",
+  "field_sequence_matches_capture",
+  "gfx_blank_and_brightness",
+  "gfx_color_conversion",
+  "gfx_color_math_and_window",
+  "gfx_overscan_and_lines",
+  "gfx_png_roundtrip",
+  "gfx_regs_text",
+  "gfx_render_matches_mesen_dumps",
+  "gfx_render_matches_oracle",
+  "gfx_room_ppu_matches_draw_room",
+  "gfx_room_state_matches_mesen",
+  "gfx_sprite_over_bg",
+  "gfx_tile_and_scroll",
   "launcher_plays_room",
   "launcher_starts_invisible_and_quits",
+  "load_menu_matches_oracle",
+  "name_entry_data",
+  "name_entry_matches_oracle",
   "rom_check_real_releases",
   "rom_check_synthetic",
   "rom_check_tempfile",
@@ -18,17 +47,101 @@
   "room_56_grass_counter",
   "room_all_decode",
   "room_slot_chr",
+  "save_checksum_and_slots",
+  "save_matches_game",
   "setup_rejects_bad_roms",
   "setup_rejects_unsupported_release",
+  "text_all_match_python",
+  "text_expand_synthetic",
+  "text_fonts",
+  "text_tokens_synthetic",
+  "text_window_synthetic",
+  "text_windows_match_oracle",
+  "title_boot_matches_mesen",
+  "title_ppu_writer_latches",
   "window_background_shows_behind",
   "window_fitting_scale",
   "window_invisible_lifecycle",
+  "window_modes_and_alt_enter",
+  "window_present_offscreen",
   "window_show_plan"
  ],
  "progress": {
+  "field_checkpoints_cgram": [
+   53,
+   53
+  ],
+  "field_checkpoints_chars": [
+   56,
+   56
+  ],
+  "field_checkpoints_hud": [
+   7,
+   7
+  ],
+  "field_checkpoints_regs": [
+   52,
+   52
+  ],
+  "field_checkpoints_tilemap": [
+   56,
+   56
+  ],
+  "field_sequence_map2": [
+   770,
+   770
+  ],
+  "field_sequence_map3": [
+   619,
+   619
+  ],
+  "field_sequence_map49": [
+   1981,
+   1981
+  ],
+  "field_sequence_map50": [
+   364,
+   364
+  ],
+  "field_sequence_map70": [
+   2455,
+   2455
+  ],
+  "load_menu_frames": [
+   527,
+   527
+  ],
+  "load_menu_frames_load": [
+   146,
+   146
+  ],
+  "name_entry_frames_oracle_boy": [
+   446,
+   446
+  ],
+  "name_entry_frames_oracle_ext": [
+   666,
+   666
+  ],
+  "oracle_pixel_exact": [
+   76,
+   76
+  ],
+  "ppu_dumps_pixel_exact": [
+   119,
+   119
+  ],
   "rooms_decoded": [
    127,
    127
+  ],
+  "text_windows_oracle": [
+   14,
+   14
+  ],
+  "texts_decoded": [
+   3080,
+   3080
   ]
  }
 }
