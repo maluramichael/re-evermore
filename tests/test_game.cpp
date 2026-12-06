@@ -106,7 +106,7 @@ namespace {
 // Szene ohne Bild, nur mit Ton-Kommandos (für SoundForward).
 class SoundScene final : public Scene {
 public:
-    std::vector<SoundCommand> list;
+    std::vector<game::SoundCommand> list;
     SceneKind kind() const override { return SceneKind::Intro; }
     const char* name() const override { return "SOUND"; }
     int frame() const override { return 0; }
@@ -114,7 +114,7 @@ public:
     const PpuState& ppu() const override { return ppu_; }
     SceneInfo info() const override { return {}; }
     int song() const override { return 0; }
-    std::span<const SoundCommand> sounds() const override { return list; }
+    std::span<const game::SoundCommand> sounds() const override { return list; }
     SceneExit exit() const override { return SceneExit::None; }
     std::unique_ptr<Scene> clone() const override { return std::make_unique<SoundScene>(*this); }
 
@@ -126,7 +126,7 @@ private:
 EVERMORE_TEST(game_sound_forward) {
     SoundScene s;
     std::vector<int> sent;
-    const auto send = [&sent](const SoundCommand& c) { sent.push_back(c.cmd); };
+    const auto send = [&sent](const game::SoundCommand& c) { sent.push_back(c.cmd); };
     SoundForward f;
     s.list = {{1, 0x30}, {1, 0x04}};
     f.sync(s, false, send);
