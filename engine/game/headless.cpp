@@ -18,7 +18,7 @@ WindowOptions hidden() {
 }  // namespace
 
 HeadlessRun::HeadlessRun(Game& game, const std::optional<KeyScript>& script)
-    : game_(game), script_(script), window_(hidden()) {
+    : game_(game), first_frame_(game.flow().scene().frame()), script_(script), window_(hidden()) {
     if (script_) game_.set_before_step([this](int frame) { script_->send(window_.hwnd(), frame); });
 }
 
@@ -27,6 +27,11 @@ HeadlessRun::~HeadlessRun() {
 }
 
 bool HeadlessRun::play_to(int frame) {
+    if (frame < first_frame_) {
+        log_line("Bild " + std::to_string(frame) + " liegt vor dem Stand, ab dem gespielt wird (Bild " +
+                 std::to_string(first_frame_) + ")");
+        return false;
+    }
     const debug::KeyDown keys = [this](int vk) { return window_.key_down(vk); };
     for (int step = 0; step < kMaxHeadlessSteps && game_.flow().scene().frame() < frame; ++step) {
         window_.pump();

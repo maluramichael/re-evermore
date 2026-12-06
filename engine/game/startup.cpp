@@ -1,5 +1,7 @@
 #include "game/startup.h"
 
+#include <algorithm>
+#include <cctype>
 #include <charconv>
 #include <string_view>
 
@@ -16,6 +18,12 @@ namespace {
 
 constexpr std::string_view kRoomStart = "room ";
 constexpr std::string_view kCheckpointStart = "checkpoint ";
+
+bool plain_folder_name(std::string_view name) {
+    return !name.empty() && std::all_of(name.begin(), name.end(), [](char c) {
+        return std::isalnum(static_cast<unsigned char>(c)) || c == '-' || c == '_';
+    });
+}
 
 // "1" bis "9": ein Platz. Alles andere ist ein Pfad (auch "slot1.txt").
 int slot_number(const std::wstring& what) {
@@ -57,16 +65,19 @@ bool find_load(const std::wstring& what, const std::filesystem::path& dir, LoadS
     return true;
 }
 
-void adopt_start(const std::string& start, std::optional<int>& room, std::string& checkpoint) {
+bool adopt_start(const std::string& start, std::optional<int>& room, std::string& checkpoint) {
     const std::string_view s = start;
     if (s.starts_with(kCheckpointStart)) {
-        checkpoint = s.substr(kCheckpointStart.size());
+        const std::string_view name = s.substr(kCheckpointStart.size());
+        if (!plain_folder_name(name)) return false;
+        checkpoint = name;
     } else if (s.starts_with(kRoomStart)) {
         int id = -1;
         const char* end = s.data() + s.size();
         const auto [p, ec] = std::from_chars(s.data() + kRoomStart.size(), end, id);
         if (ec == std::errc() && p == end && id >= 0 && id < kRoomCount) room = id;
     }
+    return true;
 }
 
 bool read_load(const LoadSource& source, const std::string& rom, const std::string& start,

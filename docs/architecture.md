@@ -72,7 +72,7 @@ Fast forward does not change a frame: the clock (`game/clock.h`) says how many t
 ## Starting somewhere else
 
 - `game/startup` builds the first scene (power-on, `-room`, `-start` from an oracle checkpoint) and reads the save state of `-load` (a slot or a slot file), checked against the ROM and the start like a slot loaded with F10.
-- `game/headless` (`HeadlessRun`) plays one frame per pass without clock and picture. Scripted keys go to a window of its own that is never shown, so the real keyboard and focus cannot change the run. `-shot-at`, `-shots` and `-goto` use this one loop.
+- `game/headless` (`HeadlessRun`) plays one frame per pass without clock and picture. Scripted keys go to a window of its own that is never shown, so the real keyboard and focus cannot change the run. `-shot-at`, `-shots` and `-goto` use this one loop. It refuses a target before the frame it starts at, and captures never skip a film.
 - `Session` applies `-load`, then `-goto`, before the visible window exists. During this jump the game is muted (`GameSetup::muted`) and no film is skipped. `Game::unmute` then starts the song of the new place; the audio clock counts from the first frame it sees, so it must not see any frame before. `-speed` takes effect when the window loop starts.
 
 ## Test seams
@@ -89,7 +89,7 @@ Tests drive the same classes the game uses, without a window, sound or real time
 ## Programs
 
 - `evermore.exe` (`app/`): command line (`options`), window, session. `-shot`, `-shot-at` and `-shots` save pictures and exit (`tools/shots.ps1` uses the first two for the README gallery).
-- `re-evermore-launcher.exe` (`launcher/`): ROM choice and a tab for every setting of the engine. Each setting is a switch of `evermore.exe`; `launcher/settings` builds that command line and holds the table of switches, controls and `launcher.ini` keys. `tests/test_launcher.cpp` reads `app/options.cpp` and fails for a switch without a control or a stated exception, `tests/test_app.cpp` feeds the command line to the engine's parser.
+- `re-evermore-launcher.exe` (`launcher/`): ROM choice and a tab for every setting of the engine. Each setting is a switch of `evermore.exe`; `launcher/settings` builds that command line (values escaped for `CommandLineToArgvW`) and holds the table of switches, controls and `launcher.ini` keys. Capture switches, `-quit` and `-background` are not saved. `tests/test_launcher.cpp` reads `app/options.cpp` and fails for a switch without a control or a stated exception, `tests/test_app.cpp` feeds the command line to the engine's parser.
 - `re-evermore-setup.exe` (`setup/`): per-user installer, asks for the ROM.
 
 Whoever adds a module, moves code between layers or adds a setting updates this file in the same commit.

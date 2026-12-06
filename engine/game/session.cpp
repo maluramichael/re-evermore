@@ -9,6 +9,7 @@
 #include "core/background.h"
 #include "core/log.h"
 #include "core/sha1.h"
+#include "core/utf8.h"
 #include "game/clock.h"
 #include "game/devstate.h"
 #include "game/headless.h"
@@ -73,7 +74,10 @@ std::unique_ptr<Session> Session::create(SessionOptions o, std::string& error) {
         if (!o.load.empty()) {
             load.emplace();
             if (!find_load(o.load, devstate_dir(o.exe_dir), *load, error)) return nullptr;
-            if (o.start.empty() && !o.room) adopt_start(load->start, o.room, o.start);
+            if (o.start.empty() && !o.room && !adopt_start(load->start, o.room, o.start)) {
+                error = "-load: " + narrow(load->file.wstring()) + " names no plain checkpoint folder";
+                return nullptr;
+            }
         }
         const Sram sram = o.sram.empty() ? Sram{} : load_sram(o.sram);
         s->data_ = std::make_unique<GameData>(std::move(o.rom), sram);
@@ -113,7 +117,8 @@ bool Session::jump(const std::optional<LoadSource>& load, int goto_frame, std::s
         game_->restore(inputs, load->slot);
     }
     if (goto_frame >= 0 && !HeadlessRun(*game_, script_).play_to(goto_frame)) {
-        error = "-goto: frame " + std::to_string(goto_frame) + " was not reached, see evermore.log";
+        error = "-goto: frame " + std::to_string(goto_frame) +
+                " was not reached (before the starting point or too far), see evermore.log";
         return false;
     }
     log_headless("Sprung", *game_, game_->flow().ticks(), logic_hz_, begin);

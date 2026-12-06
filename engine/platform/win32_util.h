@@ -33,6 +33,10 @@ bool read_file_bytes(const std::filesystem::path& path, std::vector<std::uint8_t
 // Ohne Leerzeichen und Anführungszeichen an beiden Enden (Pfade aus Eingabefeldern und Kommandozeilen).
 std::wstring trimmed(std::wstring s);
 
+// Ein Argument so in Anführungszeichen, dass CommandLineToArgvW (also command_line_args) genau value zurückgibt:
+// Anführungszeichen werden maskiert, Backslashes davor und vor dem schließenden Zeichen verdoppelt.
+std::wstring quote_argument(std::wstring_view value);
+
 // Argumente der Kommandozeile ohne den Programmnamen; leer (nullopt), wenn Windows sie nicht zerlegen kann.
 std::optional<std::vector<std::wstring>> command_line_args();
 

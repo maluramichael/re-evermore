@@ -20,13 +20,15 @@ struct Settings {
     bool integer = true;     // -integer
     int renderer = 0;        // -renderer: 0 d3d11, 1 warp
     // Reiter Developer.
-    int room = kNoRoom;       // -room
-    std::wstring start;       // -start: Prüfpunkt des Orakels, leer = keiner
-    int goto_frame = -1;      // -goto, -1 = keins
-    std::wstring keys_file;   // -keys @<datei>, leer = keine
-    int speed = 0;            // -speed: Index in debug::kSpeeds
-    int load = 0;             // -load: Platz 1 bis 9, 0 = keiner
-    std::wstring sram;        // -sram: Spielstände (.srm), leer = keine
+    int room = kNoRoom;      // -room
+    std::wstring start;      // -start: Prüfpunkt des Orakels, leer = keiner
+    int goto_frame = -1;     // -goto, -1 = keins
+    std::wstring keys_file;  // -keys @<datei>, leer = keine
+    int speed = 0;           // -speed: Index in debug::kSpeeds
+    int load = 0;            // -load: Platz 1 bis 9, 0 = keiner
+    std::wstring sram;       // -sram: Spielstände (.srm), leer = keine
+    // Ab hier nur für diesen Start, nicht in launcher.ini: eine gemerkte Aufnahme oder -quit ließe jeden späteren
+    // Start im Hintergrund laufen oder sich sofort beenden.
     std::wstring shot;        // -shot <datei.bmp>, leer = keine Aufnahme
     int shot_at = -1;         // -shot-at, -1 = keins
     std::wstring shots;       // -shots <bild,bild,...>
@@ -34,7 +36,7 @@ struct Settings {
     bool background = false;  // -background
 };
 
-// Schalter, Bedienelement (launcher_resource.h) und Schlüssel in launcher.ini.
+// Schalter, Bedienelement (launcher_resource.h) und Schlüssel in launcher.ini (nullptr: gilt nur für einen Start).
 struct SwitchControl {
     const wchar_t* name;
     int control;
@@ -55,16 +57,16 @@ inline constexpr SwitchControl kSwitchControls[] = {
     {L"-speed", IDC_SPEED, L"speed"},
     {L"-load", IDC_LOAD, L"load"},
     {L"-sram", IDC_SRAM, L"sram"},
-    {L"-shot", IDC_SHOT, L"shot"},
-    {L"-shot-at", IDC_SHOT_AT, L"shot_at"},
-    {L"-shots", IDC_SHOTS, L"shots"},
-    {L"-quit", IDC_QUIT, L"quit"},
-    {L"-background", IDC_BACKGROUND, L"background"},
+    {L"-shot", IDC_SHOT, nullptr},
+    {L"-shot-at", IDC_SHOT_AT, nullptr},
+    {L"-shots", IDC_SHOTS, nullptr},
+    {L"-quit", IDC_QUIT, nullptr},
+    {L"-background", IDC_BACKGROUND, nullptr},
 };
 
-// Kommandozeile für evermore.exe: jede Einstellung als eigener Schalter (die Engine kennt ihre Vorgaben nur ohne
-// Launcher). Beginnt mit einem Leerzeichen.
-std::wstring engine_args(const Settings& st);
+// Kommandozeile für evermore.exe: -rom und jede Einstellung als eigener Schalter (die Engine kennt ihre Vorgaben nur
+// ohne Launcher), Werte maskiert (quote_argument). Beginnt mit einem Leerzeichen.
+std::wstring engine_args(const std::wstring& rom, const Settings& st);
 
 // Vorgaben, überschrieben von [launcher] in der ini; Werte außerhalb ihres Bereichs zählen als Vorgabe.
 Settings read_settings(const std::wstring& ini);

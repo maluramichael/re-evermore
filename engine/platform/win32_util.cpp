@@ -52,6 +52,22 @@ std::wstring trimmed(std::wstring s) {
     return s;
 }
 
+std::wstring quote_argument(std::wstring_view value) {
+    std::wstring out = L"\"";
+    std::size_t backslashes = 0;
+    for (const wchar_t c : value) {
+        if (c == L'\\') {
+            ++backslashes;
+            continue;
+        }
+        out.append(c == L'"' ? backslashes * 2 + 1 : backslashes, L'\\');
+        out += c;
+        backslashes = 0;
+    }
+    out.append(backslashes * 2, L'\\');
+    return out + L"\"";
+}
+
 std::optional<std::vector<std::wstring>> command_line_args() {
     int argc = 0;
     const std::unique_ptr<wchar_t*, LocalFreer> argv(CommandLineToArgvW(GetCommandLineW(), &argc));

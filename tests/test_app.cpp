@@ -187,8 +187,7 @@ EVERMORE_TEST(launcher_switches_accepted) {
     st.shot_at = 3450;
     st.quit = L"2.5";
     st.background = true;
-    const std::wstring line = L" -rom x.sfc" + launcher::engine_args(st);
-    const std::vector<std::wstring> args = split_args(line);
+    const std::vector<std::wstring> args = split_args(launcher::engine_args(L"x.sfc", st));
     const Options o = parse_options(args);
     check(o.error.empty(), "keine Meldung der Engine");
     check(o.sram == st.sram && o.shot == st.shot && o.shot_at == 3450 && o.quit_after == 2.5 && o.background,
@@ -197,10 +196,10 @@ EVERMORE_TEST(launcher_switches_accepted) {
     launcher::Settings series;
     series.shot = L"a.bmp";
     series.shots = L"70,100";
-    const std::vector<std::wstring> series_args = split_args(L" -rom x.sfc" + launcher::engine_args(series));
+    const std::vector<std::wstring> series_args = split_args(launcher::engine_args(L"x.sfc", series));
     const Options s = parse_options(series_args);
     check(s.error.empty() && s.shots == std::vector<int>{70, 100}, "-shots angekommen");
-    // Jeder Schalter der Tabelle steht in einer der beiden Kommandozeilen (-rom setzt der Launcher davor).
+    // Jeder Schalter der Tabelle steht in einer der beiden Kommandozeilen.
     std::string missing;
     for (const launcher::SwitchControl& c : launcher::kSwitchControls) {
         const bool in_args = std::find(args.begin(), args.end(), c.name) != args.end() ||
@@ -214,10 +213,28 @@ EVERMORE_TEST(launcher_switches_accepted) {
     check(o.room == 3 && o.start == "72-erste-spielbare-karte" && o.goto_frame == 18500 &&
               o.keys_file == st.keys_file && o.speed == debug::kSpeeds[3] && o.load == L"9",
           "Reiter Developer angekommen: -room -start -goto -keys @ -speed -load");
-    const Options d = parse_options(split_args(L" -rom x.sfc" + launcher::engine_args(launcher::Settings{})));
+    const Options d = parse_options(split_args(launcher::engine_args(L"x.sfc", launcher::Settings{})));
     check(d.error.empty() && !d.room && d.start.empty() && d.goto_frame < 0 && d.keys_file.empty() && d.speed == 1 &&
               d.load.empty() && !d.mode,
           "Vorgaben des Launchers: kein Sprung, Tempo 1");
+}
+
+EVERMORE_TEST(launcher_escapes_values) {
+    // Backslash am Ende, Anführungszeichen und beides zusammen kommen unverändert bei der Engine an
+    // (CommandLineToArgvW-Regeln, platform/win32_util quote_argument).
+    const std::wstring rom = L"C:\\Spiele mit Leerzeichen\\";
+    launcher::Settings st;
+    st.start = L"a\\\"b";
+    st.keys_file = L"C:\\k\\\\";
+    st.sram = L"er sagt \"hallo\".srm";
+    st.shot = L"\\\\server\\freigabe\\";
+    st.shot_at = 5;
+    const Options o = parse_options(split_args(launcher::engine_args(rom, st)));
+    check(o.error.empty(), "keine Meldung der Engine");
+    check(o.rom == rom, "-rom mit Backslash am Ende");
+    check(o.start == "a\\\"b" && o.keys_file == st.keys_file && o.sram == st.sram && o.shot == st.shot,
+          "-start, -keys @, -sram, -shot unverändert");
+    check(o.shot_at == 5 && o.skip_intro == true && o.speed == 1, "die Schalter danach sind nicht verschluckt");
 }
 
 EVERMORE_TEST(app_starts_invisible_and_quits) {
@@ -308,6 +325,31 @@ EVERMORE_TEST_DATA(app_shots_series_like_single_shots) {
         pictures.push_back(a);
     }
     check(pictures[0].pixels != pictures[1].pixels, "die beiden Bilder sind verschieden");
+    std::filesystem::remove_all(dir, ec);
+}
+
+EVERMORE_TEST_DATA(app_shots_never_skip_or_go_back) {
+    const auto dir =
+        std::filesystem::path(evermore::test::exe_dir()) / ("test-shot-skip-" + std::to_string(GetCurrentProcessId()));
+    std::error_code ec;
+    std::filesystem::create_directories(dir, ec);
+    const std::wstring common = L"-rom \"" + evermore::test::rom_file(rom_dir).wstring() + L"\" ";
+    const auto shot = [&](const std::wstring& args, const wchar_t* name) {
+        return run_engine(common + args + L" -shot \"" + (dir / name).wstring() + L"\"", 15000).exit_code;
+    };
+    // Bild 1900 liegt vor "Press START" (Bild 2121): mit -skipintro on darf der Film trotzdem nicht springen.
+    check(shot(L"-shot-at 1900", L"plain.bmp") == 0 && shot(L"-skipintro on -shot-at 1900", L"skip.bmp") == 0 &&
+              shot(L"-skipintro on -shots 1900", L"series.bmp") == 0,
+          "drei Aufnahmen von Bild 1900");
+    Image plain, skipped, series;
+    check(load_bmp((dir / "plain.bmp").wstring(), plain) && load_bmp((dir / "skip.bmp").wstring(), skipped) &&
+              load_bmp((dir / "series-1900.bmp").wstring(), series) && skipped.pixels == plain.pixels &&
+              series.pixels == plain.pixels,
+          "-skipintro on ändert -shot-at und -shots nicht");
+    check(shot(L"-goto 2000 -shot-at 1000", L"back.bmp") == 1 && !std::filesystem::exists(dir / "back.bmp"),
+          "-shot-at vor dem Stand: Exitcode 1, keine Datei");
+    check(shot(L"-goto 2000 -shots 1000,2100", L"backs.bmp") == 1 && !std::filesystem::exists(dir / "backs-1000.bmp"),
+          "-shots mit Ziel vor dem Stand: Exitcode 1, kein Bild unter dieser Nummer");
     std::filesystem::remove_all(dir, ec);
 }
 

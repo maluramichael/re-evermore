@@ -29,8 +29,10 @@ struct LoadSource {
 // Fehlertext, wenn es die Datei nicht gibt oder sie keine Platzdatei ist.
 bool find_load(const std::wstring& what, const std::filesystem::path& dir, LoadSource& out, std::string& error);
 
-// Setzt room oder checkpoint so, wie der Platz begann: ohne -room und -start braucht -load keinen von beiden.
-void adopt_start(const std::string& start, std::optional<int>& room, std::string& checkpoint);
+// Setzt room oder checkpoint so, wie der Platz begann: ohne -room und -start braucht -load keinen von beiden. Der
+// Prüfpunkt kommt aus einer Datei und wird Teil eines Pfads, darum gilt nur ein einfacher Ordnername (Buchstaben,
+// Ziffern, '-' und '_': kein "..", kein Laufwerk, kein UNC, kein Trenner). false bei einem anderen, nichts gesetzt.
+bool adopt_start(const std::string& start, std::optional<int>& room, std::string& checkpoint);
 
 // Eingaben des Platzes. false mit Fehlertext, wenn er zu einer anderen ROM (SHA1 rom) oder einem anderen Start als
 // diesem Lauf gehört oder kaputt ist.

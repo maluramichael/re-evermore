@@ -72,11 +72,12 @@ evermore.exe -rom <file> -start 72-erste-spielbare-karte                  # star
 
 - `-keys` takes `<frame>:<key>[:<frames>]` entries: the key goes down at the start of that frame and stays down for the given number of frames (default 1). With `@<file>` the engine reads the list from a file, where line breaks separate entries like commas do.
 - `-goto <frame>` ends in the same state as playing there with the same keys. A film that contains the target is not skipped.
-- `-shots` writes the same pictures as one `-shot-at` run per frame.
+- `-shots` writes the same pictures as one `-shot-at` run per frame. Both never skip a film, whatever `-skipintro` says.
+- A target before the starting point (after `-load`, `-goto` or `-start`) is an error.
 - `-load` takes a slot (1 to 9) or a slot file and replays its inputs. Without `-room` and `-start` it uses the start the slot was saved from.
 - `-speed 1|2|4|8|16` sets the initial fast forward step (the keys + and - change it).
 
-The launcher offers every switch as a field or check box (the developer ones on its Developer tab), except `-check`, `-version` and `-help`.
+The launcher offers every switch as a field or check box (the developer ones on its Developer tab), except `-check`, `-version` and `-help`. It remembers them in `launcher.ini`, except `-shot`, `-shot-at`, `-shots`, `-quit` and `-background`, which apply to one start only.
 
 The game starts with "Skip the intro" on: the logo and title build-up run to "Press START", and the prologue after the name entry runs to the first playable map (Esc skips a running film even with the setting off). The skipped frames are played exactly as the original plays them, just without waiting and drawing, so the game state is the same.
 

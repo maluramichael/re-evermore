@@ -154,8 +154,11 @@ KeyMap load_key_map(const std::wstring& ini, std::vector<std::string>& errors) {
 }
 
 std::optional<std::string> read_key_list(const std::filesystem::path& file, std::string& error) {
+    // Größe vor dem Lesen: eine falsch gewählte Datei (Film, Abbild) wird gar nicht erst in den Speicher geholt.
+    std::error_code ec;
+    const std::uintmax_t size = std::filesystem::file_size(file, ec);
     std::vector<std::uint8_t> bytes;
-    if (!read_file_bytes(file, bytes) || bytes.empty() || bytes.size() > kMaxKeyListBytes) {
+    if (ec || size == 0 || size > kMaxKeyListBytes || !read_file_bytes(file, bytes)) {
         error = "-keys: cannot read a key list from " + narrow(file.wstring());
         return std::nullopt;
     }

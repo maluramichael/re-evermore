@@ -18,13 +18,18 @@ std::size_t speed_index(int index) {
     return static_cast<std::size_t>(std::clamp(index, 0, static_cast<int>(debug::kSpeeds.size()) - 1));
 }
 
-// Schalter des Reiters Developer; Texte in Anführungszeichen (Pfade mit Leerzeichen).
+// " -name wert" mit maskiertem Wert (Pfade mit Leerzeichen, Anführungszeichen, Backslash am Ende).
+std::wstring text_arg(const wchar_t* name, const std::wstring& value) {
+    return std::wstring(L" ") + name + L" " + quote_argument(value);
+}
+
+// Schalter des Reiters Developer.
 std::wstring developer_args(const Settings& st) {
     std::wstring a;
     if (st.room != kNoRoom) a += L" -room " + std::to_wstring(st.room);
-    if (!st.start.empty()) a += L" -start \"" + st.start + L"\"";
+    if (!st.start.empty()) a += text_arg(L"-start", st.start);
     if (st.goto_frame >= 0) a += L" -goto " + std::to_wstring(st.goto_frame);
-    if (!st.keys_file.empty()) a += L" -keys \"@" + st.keys_file + L"\"";
+    if (!st.keys_file.empty()) a += text_arg(L"-keys", L"@" + st.keys_file);
     if (st.load > 0) a += L" -load " + std::to_wstring(st.load);
     a += L" -speed " + std::to_wstring(debug::kSpeeds[speed_index(st.speed)]);
     return a;
@@ -33,11 +38,11 @@ std::wstring developer_args(const Settings& st) {
 // Spielstände und unbeaufsichtigte Läufe; die Engine prüft die Werte selbst.
 std::wstring capture_args(const Settings& st) {
     std::wstring a;
-    if (!st.sram.empty()) a += L" -sram \"" + st.sram + L"\"";
-    if (!st.shot.empty()) a += L" -shot \"" + st.shot + L"\"";
+    if (!st.sram.empty()) a += text_arg(L"-sram", st.sram);
+    if (!st.shot.empty()) a += text_arg(L"-shot", st.shot);
     if (st.shot_at >= 0) a += L" -shot-at " + std::to_wstring(st.shot_at);
-    if (!st.shots.empty()) a += L" -shots \"" + st.shots + L"\"";
-    if (!st.quit.empty()) a += L" -quit \"" + st.quit + L"\"";
+    if (!st.shots.empty()) a += text_arg(L"-shots", st.shots);
+    if (!st.quit.empty()) a += text_arg(L"-quit", st.quit);
     if (st.background) a += L" -background";
     return a;
 }
@@ -50,8 +55,8 @@ std::wstring ini_text(const std::wstring& ini, const wchar_t* key) {
 
 }  // namespace
 
-std::wstring engine_args(const Settings& st) {
-    std::wstring a = developer_args(st) + capture_args(st);
+std::wstring engine_args(const std::wstring& rom, const Settings& st) {
+    std::wstring a = text_arg(L"-rom", rom) + developer_args(st) + capture_args(st);
     a += st.skip_intro ? L" -skipintro on" : L" -skipintro off";
     a += st.hz == 1 ? L" -hz 50" : L" -hz 60";
     if (st.mode > 0 && st.mode <= static_cast<int>(std::size(kModeNames)))
@@ -80,11 +85,6 @@ Settings read_settings(const std::wstring& ini) {
     st.speed = static_cast<int>(speed_index(get(L"speed", 0)));
     st.load = std::clamp(get(L"load", 0), 0, debug::kDevSlots);
     st.sram = ini_text(ini, L"sram");
-    st.shot = ini_text(ini, L"shot");
-    st.shot_at = std::max(get(L"shot_at", -1), -1);
-    st.shots = ini_text(ini, L"shots");
-    st.quit = ini_text(ini, L"quit");
-    st.background = get(L"background", 0) != 0;
     return st;
 }
 
@@ -106,11 +106,6 @@ void save_settings(const std::wstring& ini, const std::wstring& rom, const Setti
     put(L"speed", std::to_wstring(st.speed));
     put(L"load", std::to_wstring(st.load));
     put(L"sram", st.sram);
-    put(L"shot", st.shot);
-    put(L"shot_at", std::to_wstring(st.shot_at));
-    put(L"shots", st.shots);
-    put(L"quit", st.quit);
-    put(L"background", st.background ? L"1" : L"0");
 }
 
 }  // namespace evermore::launcher

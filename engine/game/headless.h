@@ -22,12 +22,14 @@ public:
     HeadlessRun(const HeadlessRun&) = delete;
     HeadlessRun& operator=(const HeadlessRun&) = delete;
 
-    // Spielt, bis die Szene Bild frame erreicht hat (sofort true, wenn sie schon dort ist). false, wenn es in
-    // kMaxHeadlessSteps Durchläufen nicht kommt.
+    // Spielt, bis die Szene Bild frame erreicht hat (sofort true, wenn sie schon dort ist). false, wenn frame vor dem
+    // Bild liegt, bei dem dieser Lauf beginnt (nach -load, -goto, -start: das Bild gäbe es nur von einer anderen
+    // Stelle), oder wenn es in kMaxHeadlessSteps Durchläufen nicht kommt.
     bool play_to(int frame);
 
 private:
     Game& game_;
+    int first_frame_;
     std::optional<KeyScript> script_;
     Window window_;
 };

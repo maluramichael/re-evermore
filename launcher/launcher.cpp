@@ -170,7 +170,7 @@ bool play(HWND dlg) {
     if (exe.empty() || check_rom_file(rom).status != RomStatus::Supported) return false;
     const Settings st = read_controls(dlg);
     remember(rom, st);
-    std::wstring line = L"\"" + exe + L"\" -rom \"" + rom + L"\"" + engine_args(st);
+    std::wstring line = L"\"" + exe + L"\"" + engine_args(rom, st);
     if (background_mode()) line += L" -quit 1";  // Testlauf: Engine beendet sich selbst
     std::vector<wchar_t> buf(line.begin(), line.end());
     buf.push_back(0);

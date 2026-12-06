@@ -133,7 +133,8 @@ EVERMORE_TEST(launcher_covers_every_ini_key) {
 }
 
 EVERMORE_TEST(launcher_ini_has_every_control) {
-    // launcher.ini: je Bedienelement genau ein Schlüssel, und alle Werte überstehen Speichern und Lesen.
+    // launcher.ini: je Bedienelement genau ein Schlüssel und alle Werte überstehen Speichern und Lesen. Ausgenommen
+    // sind die Schalter, die nur für einen Start gelten.
     const auto file = std::filesystem::temp_directory_path() /
                       ("re-evermore-test-launcher-" + std::to_string(GetCurrentProcessId()) + ".ini");
     std::error_code ec;
@@ -158,10 +159,21 @@ EVERMORE_TEST(launcher_ini_has_every_control) {
     st.quit = L"1.5";
     st.background = true;
     launcher::save_settings(file.wstring(), L"C:\\rom.sfc", st);
-    std::set<std::wstring> expected;
-    for (const launcher::SwitchControl& c : launcher::kSwitchControls) expected.insert(c.ini_key);
+    std::set<std::wstring> expected, once;
+    for (const launcher::SwitchControl& c : launcher::kSwitchControls)
+        c.ini_key ? expected.insert(c.ini_key) : once.insert(c.name);
+    check(once == std::set<std::wstring>{L"-shot", L"-shot-at", L"-shots", L"-quit", L"-background"},
+          "nur für einen Start: -shot -shot-at -shots -quit -background");
     check(section_keys(file.wstring()) == expected, "Schlüssel in launcher.ini wie in der Schaltertabelle");
     const launcher::Settings back = launcher::read_settings(file.wstring());
-    check(launcher::engine_args(back) == launcher::engine_args(st), "gelesen wie gespeichert: gleiche Kommandozeile");
+    check(back.shot.empty() && back.shot_at < 0 && back.shots.empty() && back.quit.empty() && !back.background,
+          "Einmal-Felder sind beim nächsten Start leer");
+    st.shot.clear();
+    st.shot_at = -1;
+    st.shots.clear();
+    st.quit.clear();
+    st.background = false;
+    check(launcher::engine_args(L"x", back) == launcher::engine_args(L"x", st),
+          "alles andere gelesen wie gespeichert: gleiche Kommandozeile");
     std::filesystem::remove(file, ec);
 }

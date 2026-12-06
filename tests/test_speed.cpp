@@ -168,6 +168,17 @@ EVERMORE_TEST_DATA(speed_load_like_f10) {
     o.room = 16;
     refused = !Session::create(std::move(o), error);
     check(refused && error.find("room 49") != std::string::npos, "anderer Start, Meldung nennt den nötigen: " + error);
+    o = session_options(rom_dir, root);
+    o.load = L"3";
+    o.goto_frame = 0;  // liegt vor dem geladenen Stand
+    refused = !Session::create(std::move(o), error);
+    check(refused && error.find("-goto") == 0, "-goto vor dem Stand: " + error);
+    std::ofstream(root / "fremd.txt", std::ios::binary)
+        << "re-evermore devstate 3\nstart checkpoint ..\\..\\x\nrom " << setup.rom << "\ninputs 0\n";
+    o = session_options(rom_dir, root);
+    o.load = (root / "fremd.txt").wstring();
+    refused = !Session::create(std::move(o), error);
+    check(refused && error.find("plain checkpoint") != std::string::npos, "Pfad statt Prüfpunkt: " + error);
     std::error_code ec;
     std::filesystem::remove_all(root, ec);
 }
@@ -181,6 +192,8 @@ EVERMORE_TEST(speed_key_list_file_and_adopted_start) {
     check(list && list->find("10:Enter:2,20:Up") == 0 && list->find("30:S") != std::string::npos, "alle Einträge da");
     check(!read_key_list(root / "fehlt.txt", error) && error.find("fehlt.txt") != std::string::npos,
           "fehlende Datei: Fehler mit Pfad");
+    std::ofstream(root / "gross.txt", std::ios::binary) << std::string((1 << 20) + 1, ',');
+    check(!read_key_list(root / "gross.txt", error), "über 1 MiB: abgelehnt");
     std::optional<int> room;
     std::string checkpoint;
     adopt_start("room 16", room, checkpoint);
@@ -192,6 +205,10 @@ EVERMORE_TEST(speed_key_list_file_and_adopted_start) {
     adopt_start("boot", room, checkpoint);
     adopt_start("room 999", room, checkpoint);
     check(!room && checkpoint.empty(), "boot und unbekannte Karte: Einschalten");
+    for (const char* name : {"..", "..\\..\\x", "a/b", "a\\b", "C:x", "\\\\server\\freigabe", "x.", "x ", ""}) {
+        const bool refused = !adopt_start(std::string("checkpoint ") + name, room, checkpoint);
+        check(refused && checkpoint.empty() && !room, std::string("Prüfpunkt abgelehnt: \"") + name + "\"");
+    }
     std::error_code ec;
     std::filesystem::remove_all(root, ec);
 }
