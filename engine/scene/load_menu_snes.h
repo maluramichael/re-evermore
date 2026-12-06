@@ -47,6 +47,10 @@ public:
     LoadMenuScene(const NameEntryData& base, const LoadMenuData& data, const Sram& sram, const PpuState& start,
                   int first_frame)
         : state_(base, data, sram, first_frame), snes_(base, data, start) {}
+    // Neu aufgebaut nach "No" in der Ladefrage, Cursor auf dem gewählten Platz.
+    LoadMenuScene(const NameEntryData& base, const LoadMenuData& data, const Sram& sram, const PpuState& start,
+                  int first_frame, int cursor)
+        : state_(base, data, sram, first_frame, LoadMenuState::Entry::Rebuild, cursor), snes_(base, data, start) {}
     LoadMenuScene(NameEntryData&&, const LoadMenuData&, const Sram&, const PpuState&, int) = delete;
     LoadMenuScene(const NameEntryData&, LoadMenuData&&, const Sram&, const PpuState&, int) = delete;
 

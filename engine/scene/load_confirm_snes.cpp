@@ -80,7 +80,7 @@ void LoadConfirmSnes::render(const LoadConfirmState& st) {
     palettes_.nmi();
     sprites_.write(ppu_);
     palettes_.write(ppu_);
-    if (!st.blank()) sh_.inidisp = static_cast<std::uint8_t>(st.brightness());
+    sh_.inidisp = st.blank() ? std::uint8_t{0x8F} : static_cast<std::uint8_t>(st.brightness());
     if (f >= first + 1) sh_.write(ppu_.regs, writer_);
 }
 

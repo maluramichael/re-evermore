@@ -17,8 +17,10 @@ constexpr int kBorderRows[LoadMenuState::kLines] = {5, 5, 5, 5, 4};
 
 // Am Abzug gemessen: die Textpalette des Menüs kommt ein Bild nach dem Aufbau ($8DC6E1, CGRAM-DMA), der geleerte
 // OAM-Schatten (alles $E0) geht am Ende des Aufbaus wieder ins OAM (Bild 2181).
+// Neu aufgebaut nach "No" (menu_c): die Sprites der Ladefrage verschwinden mit dem Einblenden (Bild 2380).
 constexpr int kPaletteAfter = 1;
 constexpr int kOamClearAfter = 7;
+constexpr int kOamClearAfterRebuild = 5;
 
 }  // namespace
 
@@ -31,7 +33,7 @@ void LoadMenuSnes::border(int cursor, bool selected) {
 }
 
 void LoadMenuSnes::setup(const LoadMenuState& st) {
-    menu_base_setup(base_, ppu_, writer_);
+    if (st.entry() == LoadMenuState::Entry::Title) menu_base_setup(base_, ppu_, writer_);
     menu_scroll(sh_);
     // $8DC6B1: Spiegel mit $0FFF ($8CB3B2), fünf Rahmen, fünf Fenster.
     menu_fill_multiply(ppu_.regs, writer_);
@@ -50,12 +52,14 @@ void LoadMenuSnes::render(const LoadMenuState& st) {
     const int first = st.first_frame();
     if (f == first) setup(st);
     if (f == first + kPaletteAfter) put_palette(ppu_.cgram, 0, d_.pal_text);
-    if (f == first + kOamClearAfter) std::fill(ppu_.oam.begin(), ppu_.oam.begin() + 512, std::uint8_t{0xE0});
+    const bool title = st.entry() == LoadMenuState::Entry::Title;
+    if (f == first + (title ? kOamClearAfter : kOamClearAfterRebuild))
+        std::fill(ppu_.oam.begin(), ppu_.oam.begin() + 512, std::uint8_t{0xE0});
     if (upload_queued_) {
         mirror_.upload(ppu_.vram);
         upload_queued_ = false;
     }
-    if (f == first + LoadMenuState::kLoopAfter) {
+    if (f == first + st.loop_after()) {
         // $8DCA9D: Rahmen des Cursors hervorheben ($8DCBF1), Spiegel hochladen, sichtbar mit dem Einblenden.
         border(st.cursor(), true);
         mirror_.upload(ppu_.vram);

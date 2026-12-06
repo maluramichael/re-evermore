@@ -52,10 +52,19 @@ class LoadMenuState {
 public:
     enum class Choice : std::uint8_t { None, NewGame, Load };
     static constexpr int kLines = 1 + kSaveSlots;  // "New Game" und die Plätze
-    // Takt, am Orakel gemessen: die Schleife beginnt kLoopAfter Bilder nach dem Aufbau (Musik dazwischen).
+    // Woher: aus dem Titel ($808C2A, Grundlage $808CAD, Musik) oder neu aufgebaut nach "No" in der Ladefrage
+    // ($8DCB81: $8CB3B2, $8DC6B1, ohne Grundlage und Musik; der Cursor bleibt auf dem Platz).
+    enum class Entry : std::uint8_t { Title, Rebuild };
+    // Takt, am Orakel gemessen (menu_a, menu_c): die Schleife beginnt so viele Bilder nach dem Aufbau.
     static constexpr int kLoopAfter = 93;
+    static constexpr int kLoopAfterRebuild = 5;
+    static constexpr int kKeepCursor = -2;
 
-    LoadMenuState(const NameEntryData& base, const LoadMenuData& data, const Sram& sram, int first_frame);
+    // cursor: kKeepCursor nimmt den zuletzt benutzten Platz aus der SRAM ($808B73), sonst -1 bis 3.
+    LoadMenuState(const NameEntryData& base, const LoadMenuData& data, const Sram& sram, int first_frame,
+                  Entry entry = Entry::Title, int cursor = kKeepCursor);
+    Entry entry() const { return entry_; }
+    int loop_after() const { return entry_ == Entry::Title ? kLoopAfter : kLoopAfterRebuild; }
     void step(std::uint16_t buttons);
 
     int frame() const { return frame_; }
@@ -80,6 +89,7 @@ private:
 
     int frame_ = 0;
     int first_ = 0;
+    Entry entry_ = Entry::Title;
     std::array<TextWindow, kLines> windows_;
     std::array<bool, kSaveSlots> valid_{};
     int cursor_ = 0;

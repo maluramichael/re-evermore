@@ -56,8 +56,12 @@ SlotSummary slot_summary(const Sram& sram, int k) {
     return s;
 }
 
-LoadMenuState::LoadMenuState(const NameEntryData& base, const LoadMenuData& data, const Sram& sram, int first_frame)
-    : frame_(first_frame), first_(first_frame), cursor_(sram.last_slot()) {  // $808B73: $0B3B = $306001 & 7
+LoadMenuState::LoadMenuState(const NameEntryData& base, const LoadMenuData& data, const Sram& sram, int first_frame,
+                             Entry entry, int cursor)
+    : frame_(first_frame),
+      first_(first_frame),
+      entry_(entry),
+      cursor_(cursor == kKeepCursor ? sram.last_slot() : cursor) {  // $808B73: $0B3B = $306001 & 7
     build_windows(base, data, sram);
 }
 
@@ -134,7 +138,7 @@ void LoadMenuState::step(std::uint16_t buttons) {
     const int f = frame_;
     sound_ = 0;
     flash_step_ = 0;
-    if (f == first_ + kLoopAfter) {
+    if (f == first_ + loop_after()) {
         fade_in_ = 1;  // $808C5B Einblenden, dann $8DCA9D
         loop_on_ = true;
     } else if (flash_next_ > 0) {

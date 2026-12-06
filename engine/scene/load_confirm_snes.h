@@ -63,6 +63,7 @@ public:
         snes_.render(state_);
     }
     Choice choice() const { return state_.choice(); }
+    bool done() const { return state_.done(); }
 
 private:
     LoadConfirmState state_;

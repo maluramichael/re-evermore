@@ -77,7 +77,9 @@ public:
     int slot() const { return slot_; }
     const ConfirmSummary& summary() const { return sum_; }
     const std::array<TextWindow, kWins>& windows() const { return windows_; }
-    bool looping() const { return frame_ - 1 >= first_ + kLoopAfter; }
+    bool looping() const { return frame_ - 1 >= first_ + kLoopAfter && choice_ == Choice::None; }
+    // Fertig: nach der Wahl ausgeblendet; ein Bild nach dem ersten schwarzen, damit der Ablauf es noch zeigt.
+    bool done() const { return done_; }
     bool on_no() const { return no_; }
     int brightness() const { return brightness_; }
     bool blank() const { return blank_; }
@@ -95,6 +97,8 @@ private:
     int brightness_ = 0;
     bool blank_ = true;
     Choice choice_ = Choice::None;
+    int chosen_at_ = -1;
+    bool done_ = false;
     int sound_ = 0;
     std::uint16_t pending_ = 0;
 };

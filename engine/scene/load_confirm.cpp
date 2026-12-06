@@ -115,10 +115,18 @@ void LoadConfirmState::step(std::uint16_t buttons) {
         } else if (pressed(act, Pad::Y)) {
             choice_ = Choice::No;
         }
+        if (choice_ != Choice::None) chosen_at_ = f;
     }
     if (fade_in_ >= 0 && fade_in_ <= 15) {
         brightness_ = fade_in_++;
         blank_ = false;
+    }
+    // Ausblenden nach der Wahl wie im Lademenü ($8EE53B): 14 bis 1, dann schwarz (Orakel menu_c/menu_d: Taste in
+    // Bild B, ausgewertet in B+1, Helligkeit 14 in B+4, schwarz ab B+18).
+    if (chosen_at_ >= 0 && f >= chosen_at_ + 2) {
+        brightness_ = 14 - (f - chosen_at_ - 2);
+        blank_ = brightness_ < 1;
+        if (f == chosen_at_ + 17) done_ = true;
     }
     ++frame_;
 }

@@ -13,6 +13,7 @@
 #include <cstdio>
 #include <fstream>
 #include <map>
+#include <memory>
 #include <sstream>
 #include <stdexcept>
 #include <string>
@@ -348,31 +349,89 @@ EVERMORE_TEST_DATA(load_menu_new_game) {
 
 // Zweiter Abzug (save/menu_b): START, B in 2300 auf dem gültigen Platz 2, Ausblenden bis zur Ladefrage, die ab 2318
 // aufbaut (VRAM bis 2317 verglichen).
-EVERMORE_TEST_DATA(load_menu_load) {
-    MenuCase c;
-    if (!load_menu_case(rom_dir, "menu_b", c)) return;
-    const NameEntryData base = extract_name_entry(c.rom);
-    const LoadMenuData data = extract_load_menu(c.rom);
-    const auto inputs = parse_inputs("2153:start,2154:start,2300:b");
-    Compare cmp{c.dump};
-    LoadMenuScene load(base, data, c.sram, c.start, kNameFirst);
+namespace {
+
+// Titel mit Spielstand bis in die Ladefrage (B in 2300 auf Platz 2) und die Ladefrage selbst bis zu ihrem Ende oder
+// bis Bild `until`; verglichen wird Bild für Bild, das VRAM außer in den Aufbaubildern und ab `confirm_vram_end`.
+struct ConfirmRun {
+    std::unique_ptr<NameEntryData> base;
+    std::unique_ptr<LoadMenuData> menu;
+    std::unique_ptr<LoadConfirmData> confirm_data;
+    std::unique_ptr<LoadConfirmScene> confirm;
+};
+
+bool run_to_confirm_end(MenuCase& c, Compare& cmp, const std::string& input_list, int until, int confirm_vram_end,
+                        ConfirmRun& r, int compare_end = 99999) {
+    r.base = std::make_unique<NameEntryData>(extract_name_entry(c.rom));
+    r.menu = std::make_unique<LoadMenuData>(extract_load_menu(c.rom));
+    r.confirm_data = std::make_unique<LoadConfirmData>(extract_load_confirm(c.rom));
+    const auto inputs = parse_inputs(input_list);
+    auto input = [&](int f) { return inputs.count(f) ? inputs.at(f) : std::uint16_t{0}; };
+    LoadMenuScene load(*r.base, *r.menu, c.sram, c.start, kNameFirst);
     while (!load.done() && load.frame() < 2400) {
-        const int in_frame = load.frame();
-        load.step(inputs.count(in_frame) ? inputs.at(in_frame) : 0);
+        load.step(input(load.frame()));
         cmp.frame(load.frame(), load.state(), load.frame() >= 2182 && load.frame() < 2318);
     }
     check(load.done() && load.choice() == LoadMenuScene::Choice::Load && load.cursor() == 2 && load.frame() == 2319,
           "Lademenü: Platz 3 gewählt, Ladefrage ab Bild 2319 (Stand " + std::to_string(load.frame()) + ")");
-    // Ladefrage bis zum Ende des Abzugs; die Plätze der Sprite-Engine aus dem WRAM in 2320 (bis 2322 unbenutzt).
+    // Plätze der Sprite-Engine aus dem WRAM in 2320 (bis 2322 unbenutzt).
     const auto wram = slurp(c.dir + "/f02320_wram.bin");
-    if (wram.size() != 0x20000) return check(false, "Ladefrage: WRAM-Abzug f02320 vorhanden");
-    const LoadConfirmData cdata = extract_load_confirm(c.rom);
-    LoadConfirmScene confirm(base, cdata, c.rom, c.sram, load.cursor(), load.state(), load.frame());
-    confirm.restore_sprites(wram);
-    while (confirm.frame() < 2360) {
-        confirm.step(0);
-        cmp.frame(confirm.frame(), confirm.state(), confirm.frame() >= 2325);
+    if (wram.size() != 0x20000) {
+        check(false, "Ladefrage: WRAM-Abzug f02320 vorhanden");
+        return false;
     }
-    check(confirm.choice() == LoadConfirmScene::Choice::None, "Ladefrage: ohne Taste keine Wahl");
+    r.confirm = std::make_unique<LoadConfirmScene>(*r.base, *r.confirm_data, c.rom, c.sram, load.cursor(), load.state(),
+                                                   load.frame());
+    r.confirm->restore_sprites(wram);
+    while (!r.confirm->done() && r.confirm->frame() < until) {
+        r.confirm->step(input(r.confirm->frame()));
+        const int f = r.confirm->frame();
+        if (f < compare_end) cmp.frame(f, r.confirm->state(), f >= 2325 && f < confirm_vram_end);
+    }
+    return true;
+}
+
+}  // namespace
+
+EVERMORE_TEST_DATA(load_menu_load) {
+    MenuCase c;
+    if (!load_menu_case(rom_dir, "menu_b", c)) return;
+    Compare cmp{c.dump};
+    ConfirmRun r;
+    if (!run_to_confirm_end(c, cmp, "2153:start,2154:start,2300:b", 2360, 9999, r)) return;
+    check(r.confirm->choice() == LoadConfirmScene::Choice::None, "Ladefrage: ohne Taste keine Wahl");
     cmp.report("Lademenü und Ladefrage", "load_menu_frames_load");
+}
+
+// "No" (save/menu_c): runter in 2345, B in 2355, Ausblenden bis schwarz in 2373, das Menü baut neu auf (VRAM ab 2381
+// verglichen), Cursor bleibt auf Platz 2.
+EVERMORE_TEST_DATA(load_confirm_no) {
+    MenuCase c;
+    if (!load_menu_case(rom_dir, "menu_c", c)) return;
+    Compare cmp{c.dump};
+    ConfirmRun r;
+    if (!run_to_confirm_end(c, cmp, "2153:start,2154:start,2300:b,2345:down,2355:b", 2480, 2373, r)) return;
+    check(r.confirm->done() && r.confirm->choice() == LoadConfirmScene::Choice::No && r.confirm->frame() == 2374,
+          "Ladefrage: Nein, fertig in Bild 2374 (Stand " + std::to_string(r.confirm->frame()) + ")");
+    LoadMenuScene again(*r.base, *r.menu, c.sram, r.confirm->state(), r.confirm->frame(), r.confirm->logic().slot());
+    while (again.frame() < 2480) {
+        again.step(0);
+        cmp.frame(again.frame(), again.state(), again.frame() >= 2381);
+    }
+    check(again.cursor() == 2 && !again.done(), "Lademenü wieder da, Cursor auf Platz 2");
+    cmp.report("Ladefrage, Nein", "load_confirm_frames_no");
+}
+
+// "Yes" (save/menu_d): B in 2350, Ausblenden bis schwarz in 2368; danach lädt das Spiel die Karte des Spielstands.
+EVERMORE_TEST_DATA(load_confirm_yes) {
+    MenuCase c;
+    if (!load_menu_case(rom_dir, "menu_d", c)) return;
+    Compare cmp{c.dump};
+    ConfirmRun r;
+    // Ab 2368 schreibt schon das Laden (Register, Farben); dort zählt nur das Schwarz.
+    if (!run_to_confirm_end(c, cmp, "2153:start,2154:start,2300:b,2350:b", 2400, 2368, r, 2368)) return;
+    check(r.confirm->done() && r.confirm->choice() == LoadConfirmScene::Choice::Yes && r.confirm->frame() == 2369 &&
+              r.confirm->state().regs.inidisp == 0x8F,
+          "Ladefrage: Ja, schwarz, fertig in Bild 2369 (Stand " + std::to_string(r.confirm->frame()) + ")");
+    cmp.report("Ladefrage, Ja", "load_confirm_frames_yes");
 }
