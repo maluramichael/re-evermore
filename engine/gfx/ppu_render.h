@@ -3,10 +3,11 @@
 // Hardware. Maßstab für das Verhalten ist das Bild von Mesen2 (2.1.1), gegengeprüft an fullsnes und am SNESdev-Wiki;
 // getestet pixelgenau gegen Mesen-Abzüge (tests/test_gfx_dump.cpp).
 //
-// Gebaut und an Mesen-Bildern geprüft: Mode 1 (8x8- und 16x16-Kacheln, alle Tilemap-Größen, Scrollen, BG3-Priorität),
-// OBJ (alle OBSEL-Größen, Prioritäten, 32 OBJ und 34 Kacheln je Zeile), Farbmathematik mit Haupt- und Nebenbild,
-// Helligkeit und Austastung. Gebaut nach Mesens Verhalten, aber noch an keinem Bild des Spiels geprüft: Modes 0, 2,
-// 3, 4 (mit Offset pro Kachel), Mode 7 (Matrix, EXTBG, Direktfarbe), Fenster, Mosaik, zeilenweise Änderungen.
+// An Spielbildern aus Mesen geprüft (Demo und Slice-Orakel): Mode 1 (8x8- und 16x16-Kacheln, Scrollen,
+// BG3-Priorität), OBJ, Farbmathematik mit Haupt- und Nebenbild, Helligkeit und Austastung. An Mesen mit gesetzten
+// Registern geprüft, nicht an Spielbildern: Modes 0, 2, 3, 4 (Offset pro Kachel, Direktfarbe), Mode 7 (Matrix,
+// Spiegeln, Rand, EXTBG), Fenster mit allen Logiken, Clip/Verhindern, feste Farbe, Mosaik, alle OBSEL-Größen,
+// Tilemap-Größen, Overscan, OBJ-Prioritätsdrehung. Nur synthetisch geprüft: zeilenweise Änderungen (lines).
 // Noch nicht gebaut: Hochauflösung (Mode 5 und 6, Pseudo-Hires über SETINI Bit 3, Ausgabe wäre 512 breit) und
 // Zeilensprung (SETINI Bit 0 und 1); solche Zeilen bleiben schwarz.
 #include <cstdint>

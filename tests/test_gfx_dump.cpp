@@ -9,11 +9,23 @@
 // Reihen (Stand 06.12.2026, 119 Abzüge):
 //   attract  Einschalten ohne Eingabe, alle 150 Bilder bis 4500 (Logos, Demo auf den Karten 97, 24, 10, 25, 26 mit
 //            OBJ, HUD auf BG3, Nebenbild-Addition beim Boss, Abspann-Texte, Blenden, Austastung)
-//   mash     wie map_hijack.lua mit START/A/B, alle 100 Bilder bis 6000 (dieselbe Demo, andere Momente, Karten 16, 84)
-//   poke     Bild 3001 bis 3029 der Demo mit gesetzten Registern (SOE_POKES, Liste in ppu-dumps/poke.txt): Mosaik,
-//            Mode 0, 2, 3, 4 (Offset pro Kachel, Direktfarbe), Fenster mit allen Logiken, Clip/Verhindern, feste
-//            Farbe, alle OBSEL-Größen, Tilemap-Größen, Helligkeit, Mode 7 (Drehung, Spiegeln, Rand, EXTBG),
-//            Overscan, OBJ-Prioritätsdrehung, Mode 1 ohne BG3-Priorität und mit 8x8-Kacheln
+//   mash     alle 100 Bilder bis 6000, gedacht mit START/A/B, lief aber ohne Controller an Port 1 (Eingaben wirkungslos):
+//            eine zweite Stichprobe derselben Demo, andere Momente, dazu die Karten 16 und 84
+//   poke     Bild 3001 bis 3029 der Demo mit gesetzten Registern: Mosaik, Mode 0, 2, 3, 4 (Offset pro Kachel,
+//            Direktfarbe), Fenster mit allen Logiken, Clip/Verhindern, feste Farbe, alle OBSEL-Größen, Tilemap-Größen,
+//            Helligkeit, Mode 7 (Drehung, Spiegeln, Rand, EXTBG), Overscan, OBJ-Prioritätsdrehung, Mode 1 ohne
+//            BG3-Priorität und mit 8x8-Kacheln. Liste (Bild:Register=Wert in Hex, Register ab $2100):
+//   3001:06=33;3002:06=00,05=00;3003:05=F0;3004:05=02;3005:05=32;3006:05=03;3007:05=03,30=03;3008:30=02,05=04;
+//   3009:05=39,23=A3,24=0E,25=B2,26=30,27=C0,28=60,29=A0,2A=E4,2B=09,2E=17,2F=11,30=52,31=43;
+//   3010:30=92,31=A3,23=32,26=20,27=10,28=40,29=E0,25=E2,2E=03,2F=03,2A=00,2B=0C;3011:2E=00,2F=00,30=C2,31=82;
+//   3012:30=32,31=7F;3013:30=00,31=5F,32=E8,32=2F;3014:30=02,31=02,32=E0,01=23;3015:01=63;3016:01=A3;3017:01=C3;
+//   3018:01=E3;3019:01=03,07=03,08=05;3020:07=02,08=06;3021:07=00,08=04,00=05;
+//   3022:05=07,1A=00,1B=B5,1B=00,1C=4B,1C=FF,1D=B5,1D=00,1E=B5,1E=00,1F=80,1F=00,20=70,20=00,0D=10,0D=00,0E=20,0E=00;
+//   3023:1A=C3,1B=B5,1B=00,1C=4B,1C=FF,1D=B5,1D=00,1E=B5,1E=00,1F=80,1F=00,20=70,20=00,0D=10,0D=00,0E=20,0E=00;
+//   3024:1A=80,33=40,1B=00,1B=01,1C=00,1C=00,1D=00,1D=00,1E=00,1E=01,1F=00,1F=00,20=00,20=00,0D=00,0D=00,0E=00,0E=00;
+//   3025:05=39,33=04,1A=00;3026:33=00,02=10,03=80;3027:02=00,03=00,05=31;3028:05=09;3029:05=39
+//   (ohne Zeilenumbrüche als vierten Parameter an renderer_dump_run.py; die Abzüge entstanden vor dem Schalter
+//   ramPowerOnState=AllZeros, ein neuer Lauf kann um ein Bild versetzt liegen)
 // Der Aufruf setzt --snes.disableFrameSkipping=true als Vorsicht; gemessen auf 21 bewegten Bildern (600 bis 620)
 // ist screen.bin auch ohne den Schalter das Bild zu VRAM und Registern desselben Endes (alle pixelgleich).
 #include <windows.h>
