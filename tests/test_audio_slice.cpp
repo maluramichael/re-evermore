@@ -144,19 +144,51 @@ void check_entry(audio::Apu& apu, const std::string& dir, const Segment& s) {
         d.state[k + "stage2"] = std::to_string(apu.timer[t].stage2);
         d.state[k + "output"] = std::to_string(apu.timer[t].output);
     }
-    const std::vector<std::string> diff = test::diff_apu(apu, d);
-    std::string msg = "Ton der Engine beim " + label_of(s) + " gleich dem Original";
-    size_t shown = 0;  // Stimmen-Innenzustand zuletzt, er ist meist nur Folge
-    for (const std::string& line : diff)
-        if (line.find("voices[") == std::string::npos && shown++ < 12) msg += "\n       " + line;
-    for (const std::string& line : diff)
-        if (line.find("voices[") != std::string::npos && shown++ < 12) msg += "\n       " + line;
-    check(diff.empty(), msg);
-    char resync[4] = {};
-    if (GetEnvironmentVariableA("EVERMORE_AUDIO_RESYNC", resync, sizeof(resync)) > 0) {
-        audio::Apu tmp;
-        test::load_apu_state(d, tmp);
-        apu.dsp.s = tmp.dsp.s;
+    // Während des Hochladens dekodiert der DSP die ausgeklungenen Stimmen weiter aus dem Ton-RAM, das die SNES-CPU
+    // Byte für Byte überschreibt; die Engine schreibt die Lieddaten am Ende auf einmal. Puffer, BRR-Stand und ENDX
+    // der stillen Stimmen weichen deshalb ab; dass sie die Ausgabe nicht erreichen, prüft check_chain_pcm.
+    const auto upload_only = [](const std::string& line) {
+        for (const char* k : {"voices[", "brrHeader", "brrData", "voiceEndBuffer", "dsp[124]"})
+            if (line.find(k) != std::string::npos) return true;
+        return false;
+    };
+    std::string msg = "Ton der Engine beim " + label_of(s) + " gleich dem Original (ohne Stimmen-Innenzustand)";
+    bool same = true;
+    for (const std::string& line : test::diff_apu(apu, d))
+        if (!upload_only(line)) {
+            same = false;
+            msg += "\n       " + line;
+        }
+    check(same, msg);
+}
+
+}  // namespace
+
+namespace {
+
+// Ausgabe der Kette je Abschnitt gegen das Original (Referenz-APU ab dem Abzug des Einsprungs, gleiche Kommandos):
+// bit-gleich bis zum nächsten Hochladen.
+void check_chain_pcm(const std::string& dir, const std::vector<const Segment*>& order,
+                     const std::vector<std::size_t>& entry_sample, const std::vector<std::int16_t>& ours) {
+    for (size_t i = 0; i < order.size() && i < entry_sample.size(); ++i) {
+        const Segment& s = *order[i];
+        if (s.end <= static_cast<long long>(s.entry)) continue;
+        const auto n = static_cast<std::size_t>((s.end - static_cast<long long>(s.entry)) / 64);
+        test::ApuOracle o;
+        o.load(test::load_apu_dump(dir + "e" + std::to_string(s.n) + "_"));
+        o.set_port_log(s.writes);
+        o.run_samples(n);
+        const size_t from = entry_sample[i];
+        const size_t len = std::min({n * 2, o.apu.samples.size(), ours.size() - std::min(ours.size(), from)});
+        size_t first = len;
+        for (size_t k = 0; k < len; ++k)
+            if (ours[from + k] != o.apu.samples[k]) {
+                first = k;
+                break;
+            }
+        check(len == n * 2 && first == len,
+              "Ausgabe der Engine im " + label_of(s) + " bit-gleich (" + std::to_string(len / 2) + " Samples" +
+                  (first < len ? ", erster Unterschied bei Sample " + std::to_string(first / 2) : "") + ")");
     }
 }
 
@@ -201,19 +233,12 @@ EVERMORE_TEST_DATA(audio_sound_chain_matches_original) {
     std::vector<const Segment*> order;
     for (const Segment& s : segs)
         if (s.n >= first) order.push_back(&s);
+    std::vector<std::size_t> entry_sample;  // Index in snd.apu().samples bei jedem Einsprung
     snd.on_enter = [&] {
         if (next > 0 && next < order.size()) check_entry(snd.apu(), dir, *order[next]);
+        entry_sample.push_back(snd.apu().samples.size());
         ++next;
     };
-    char probe[16] = {};  // EVERMORE_AUDIO_PROBE=<bild>: Zustand beim Abzug f<bild> vergleichen (beim Eingrenzen)
-    if (GetEnvironmentVariableA("EVERMORE_AUDIO_PROBE", probe, sizeof(probe)) > 0) {
-        const test::ApuDump p = test::load_apu_dump(dir + "f" + probe + "_");
-        snd.run_until(static_cast<std::uint64_t>(p.num("spc.cycle")));
-        const std::vector<std::string> d = test::diff_apu(snd.apu(), p);
-        std::string msg = std::string("Zustand bei Bild ") + probe;
-        for (size_t i = 0; i < d.size() && i < 16; ++i) msg += "\n       " + d[i];
-        check(d.empty(), msg);
-    }
     if (!order.empty() && order.back()->end > 0)
         snd.run_until(static_cast<std::uint64_t>(order.back()->end));
     else if (!order.empty())
@@ -221,4 +246,5 @@ EVERMORE_TEST_DATA(audio_sound_chain_matches_original) {
     check(snd.unsupported_pc() == 0, "kein nicht nachgebauter Pfad");
     check(next == order.size(),
           "alle " + std::to_string(order.size()) + " Einsprünge erreicht (" + std::to_string(next) + ")");
+    check_chain_pcm(dir, order, entry_sample, snd.apu().samples);
 }
