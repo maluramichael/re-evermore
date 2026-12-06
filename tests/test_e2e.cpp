@@ -103,8 +103,7 @@ constexpr std::array<OpenCheckpoints, 6> kE2eOpen = {{
      "OBJ-Palettenpuffer $7E6287, im Nachbau fehlen Zeilen 0/1 (129-158, im Puffer schon vor 51) und 209-222; ein "
      "volles Hochladen beim Laden erklärt es nicht (Versuch: dann 157-158 und 193-206 anders), Ursache offen"},
     {55, 55, "Blitz aus dem Zufall der Leerlaufschleife; dazu OBJ-Farben, OBJ-Zeichen ab $E100 und OAM"},
-    {56, 58,
-     "wie 52 ohne CGRAM 209-222, dazu OAM-Größenbits $202-$208 und OBJ-Zeichen ab $E100; 58 BG-Zeichen ab $A4CA"},
+    {56, 58, "wie 52 ohne CGRAM 209-222, dazu OAM-Größenbits $202-$208 und OBJ-Zeichen ab $E100"},
     {59, 67, "OBJ-Farben und -Zeichen wie 56"},
     {68, 72,
      "OBJ-Farben und -Zeichen wie 59 (ab 70 auch die Kachel der HUD-Figur, OAM $002), OAM $207-$208; das Bild ist "

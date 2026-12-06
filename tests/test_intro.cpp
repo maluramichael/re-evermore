@@ -316,22 +316,6 @@ constexpr const char* kCheckpoints[] = {"21-vorspann-podunk-usa",
                                         "71-vorspann-und-jetzt",
                                         "72-erste-spielbare-karte"};
 
-// Die BG-Seite ist an jedem Prüfpunkt Pflicht außer in kBgOpen (Nummern, einschließlich, je mit dem, was abweicht).
-// Ein offener Prüfpunkt, der gleich geworden ist, ist rot, bis er aus kBgOpen genommen wird.
-struct BgOpen {
-    int first, last;
-    const char* why;
-};
-constexpr BgOpen kBgOpen[] = {
-    {58, 58, "BG-Zeichen ab $A4CA"},
-};
-
-const BgOpen* bg_open(int number) {
-    const auto it = std::find_if(std::begin(kBgOpen), std::end(kBgOpen),
-                                 [number](const BgOpen& o) { return number >= o.first && number <= o.last; });
-    return it == std::end(kBgOpen) ? nullptr : &*it;
-}
-
 int oracle_frame(const std::filesystem::path& dir) {
     std::ifstream in(dir / "state.json");
     const std::string s((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
@@ -499,6 +483,19 @@ EVERMORE_TEST(intro_map_load_keeps_window_tiles) {
           "nur $1700-$17FF kommen aus dem Bild davor");
 }
 
+// Liedwechsel in der Uhr (tests/support.h): bei abgeschaltetem NMI zeigt das Original bis zum nächsten Durchlauf das
+// Bild vom MUSIC-Befehl, so Prüfpunkt 58 (Takt $3518: MUSIC in Bild 15225, nächster Durchlauf erst in Bild 15311).
+EVERMORE_TEST(intro_clock_song_load) {
+    evermore::test::PassClock clock;
+    clock.add(15225, 0x3518);
+    clock.add(15311, 0x3519);
+    clock.add_song_load(0x3518, 15225);
+    evermore::test::PassClock::At held, next;
+    check(clock.at(15265, held) && held.tick == 0x3518 && held.frames_after == 0 && clock.at(15312, next) &&
+              next.tick == 0x3519 && next.frames_after == 1,
+          "Bilder im Liedwechsel stehen beim MUSIC-Befehl, der nächste Durchlauf zählt wieder");
+}
+
 EVERMORE_TEST_DATA(intro_bg_matches_oracle) {
     const auto oracle = evermore::test::dump_dir(rom_dir, "EVERMORE_ORACLE", "oracle");
     std::vector<std::uint8_t> wram;
@@ -555,14 +552,9 @@ EVERMORE_TEST_DATA(intro_bg_matches_oracle) {
         check(colors.empty(), std::format("{}: {}", name, colors.empty() ? "CGRAM gleich" : colors));
         const std::string diff = compare_bg(got, want);
         ++checked;
-        equal += diff.empty() && colors.empty();
-        const std::string line = std::format("{}: BG-Seite{}", name, diff.empty() ? " gleich" : diff);
-        if (const BgOpen* o = bg_open(std::atoi(name)))
-            check(!diff.empty(),
-                  line + (diff.empty() ? " (jetzt gleich: aus kBgOpen nehmen)" : std::format(" (offen: {})", o->why)));
-        else
-            check(diff.empty(), line);
-    });
+        equal += diff.empty();
+        check(diff.empty(), std::format("{} (Bild {}): BG-Seite{}", name, f, diff.empty() ? " gleich" : diff));
+    }
     if (checked == 0) return skip("keine Vorspann-Prüfpunkte unter " + oracle.string());
     evermore::test::progress("intro_checkpoints_bg", equal, std::size(kCheckpoints));
 }

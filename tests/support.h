@@ -88,7 +88,12 @@ public:
         return c;
     }
     // Uhr aus einem Durchlauf-Mitschnitt (Zeilen "Bild Takt-hex ...", z. B. intro/trace2/passes.txt); leer ohne Datei.
+    // Liegt ops.txt daneben (Zeilen "Bild Takt-hex Adresse Befehl Slot"), kennt die Uhr auch die Liedwechsel.
     static PassClock from_passes(const std::filesystem::path& path);
+    // Befehl MUSIC in Bild frame des Takts tick: während $8CDABF das Lied hochlädt, ist der NMI aus ($8CDAD7
+    // STZ $4200), das Bild bleibt auf dem Stand dieses Bilds, bis der Durchlauf fertig ist. Die Engine baut die
+    // Ladezeit nicht nach (docs/plan.md); at() nennt darum für alle Bilder danach nur die Bilder bis zum Befehl.
+    void add_song_load(std::uint32_t tick, int frame) { song_loads_[tick] = frame; }
     bool empty() const { return passes_.empty(); }
     std::uint32_t first_tick() const { return passes_.empty() ? 0 : passes_.front().tick; }
     int last_frame() const { return passes_.empty() ? 0 : passes_.back().frame; }
@@ -102,6 +107,8 @@ public:
             std::upper_bound(passes_.begin(), passes_.end(), frame, [](int f, const Pass& p) { return f < p.frame; });
         if (it == passes_.begin()) return false;
         out = {std::prev(it)->tick, frame - std::prev(it)->frame};
+        if (const auto load = song_loads_.find(out.tick); load != song_loads_.end() && frame > load->second)
+            out.frames_after = load->second - std::prev(it)->frame;
         return true;
     }
     // Bild, in dem der Durchlauf mit dem Zählerstand tick begonnen hat. Der Zähler wächst je Durchlauf um eins; vor dem
@@ -131,6 +138,7 @@ private:
         std::uint32_t tick;
     };
     std::vector<Pass> passes_;
+    std::map<std::uint32_t, int> song_loads_;  // Takt -> Bild des MUSIC-Befehls
 };
 
 }  // namespace evermore::test
