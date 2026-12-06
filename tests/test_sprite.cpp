@@ -1,0 +1,330 @@
+// Figuren-Ausgabe (engine/sprite) gegen das Slice-Orakel (docs/slice.md). Die Spur der Figurenaufrufe
+// (secret-of-evermore-re tools/mesen/sprite_trace.lua, abgelegt unter <orakel>/sprite/trace.txt) nennt Bild für
+// Bild, was die Spiellogik bei der Figurengrafik bestellt: Metasprite, Bildschirmposition und Attribut je Aufruf
+// von sprite_compose, Paletten, Bildwechsel und NMI. Positionen und Animationsstand kommen damit aus dem Original,
+// solange Skripte und Bewegung fehlen. Daraus baut die SNES-Ausgabe ab dem Einschalten alles selbst; an jedem
+// Prüfpunkt muss sie byte-genau gleich dem Orakel sein:
+//   - OAM (512 + 32 Byte)
+//   - Sprite-Zeichen VRAM $C000-$FFFF
+//   - OBJ-Paletten CGRAM 128-255
+// Fremde Schreibzugriffe in diese Bereiche (Überblendungen der Titelpaletten, das Löschen des VRAM beim
+// Einschalten) stehen als eigene Ereignisse in der Spur und werden übernommen.
+#include <windows.h>
+
+#include <algorithm>
+#include <cstdio>
+#include <cstdlib>
+#include <filesystem>
+#include <fstream>
+#include <map>
+#include <sstream>
+#include <string>
+#include <vector>
+
+#include "check.h"
+#include "rom/rom_check.h"
+#include "sprite/actor.h"
+#include "sprite/obj_palette_snes.h"
+#include "sprite/sprite_snes.h"
+
+using namespace evermore;
+using evermore::test::check;
+using evermore::test::skip;
+
+namespace {
+
+std::filesystem::path oracle_root(const std::string& rom_dir) {
+    char buf[MAX_PATH] = {};
+    const DWORD n = GetEnvironmentVariableA("EVERMORE_ORACLE", buf, MAX_PATH);
+    if (n > 0 && n < MAX_PATH) return std::filesystem::path(buf);
+    return std::filesystem::path(rom_dir).parent_path() / "oracle";
+}
+
+std::vector<std::uint8_t> read_file(const std::filesystem::path& p) {
+    std::ifstream f(p, std::ios::binary);
+    return std::vector<std::uint8_t>((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
+}
+
+std::vector<std::uint8_t> hex_bytes(const std::string& s) {
+    std::vector<std::uint8_t> out(s.size() / 2);
+    for (std::size_t i = 0; i < out.size(); ++i)
+        out[i] = static_cast<std::uint8_t>(std::stoi(s.substr(2 * i, 2), nullptr, 16));
+    return out;
+}
+
+struct Checkpoint {
+    std::string name;
+    std::filesystem::path dir;
+};
+
+// Prüfpunkte nach Bildnummer (state.json, "frame"), unabhängig von Nummern und Namen der Ordner.
+std::map<int, Checkpoint> checkpoints(const std::filesystem::path& root) {
+    std::map<int, Checkpoint> out;
+    std::error_code ec;
+    for (auto it = std::filesystem::directory_iterator(root, ec); !ec && it != std::filesystem::directory_iterator();
+         it.increment(ec)) {
+        const auto state = it->path() / "state.json";
+        if (!it->is_directory() || !std::filesystem::exists(it->path() / "oam.bin")) continue;
+        std::ifstream f(state);
+        std::string line;
+        while (std::getline(f, line)) {
+            const auto at = line.find("\"frame\":");
+            if (at == std::string::npos) continue;
+            out[std::atoi(line.c_str() + at + 8)] = {it->path().filename().string(), it->path()};
+            break;
+        }
+    }
+    return out;
+}
+
+std::string first_diff(const std::uint8_t* a, const std::uint8_t* b, std::size_t n, std::size_t base) {
+    for (std::size_t i = 0; i < n; ++i)
+        if (a[i] != b[i]) {
+            char buf[96];
+            std::snprintf(buf, sizeof buf, "erste Abweichung bei $%04zX: %02X statt %02X", base + i, a[i], b[i]);
+            return buf;
+        }
+    return "";
+}
+
+// Spielt die Ereignisse der Spur auf der eigenen SNES-Ausgabe ab (Format: Kopf von sprite_trace.lua).
+struct Replay {
+    explicit Replay(std::span<const std::uint8_t> rom) : snes(rom), pal(rom) {}
+    SpriteSnes snes;
+    ObjPaletteSnes pal;
+    int d9_mismatch = 0, unknown = 0, bad_draws = 0, first_bad_draw = -1;
+    int shadows = 0, shadows_ok = 0, first_bad_shadow = -1;
+    std::string first_bad_detail;
+    std::vector<std::uint8_t> trace_oam;   // "O": OAM des Spurlaufs am Prüfpunkt
+    std::vector<SpriteDraw> frame_walker;  // Aufträge der Anzeigeliste im laufenden Bild
+
+    void event(const std::string& line, int frame) {
+        std::istringstream in(line);
+        std::string tag;
+        in >> tag;
+        if (tag == "C" || tag == "W") return draw(in, tag == "W", frame);
+        if (tag == "I") return snes.full_init();
+        if (tag == "R") return expect_d9(in, [&] { snes.begin_frame(); });
+        if (tag == "Z") return snes.finalize();
+        if (tag == "N") return nmi(in);
+        if (tag == "S") return reserve(in);
+        if (tag == "U") return snes.unreserve();
+        if (tag == "B") {
+            unsigned left = 0;
+            in >> left;
+            return snes.share_budget_with_tiles(static_cast<std::uint16_t>(left));
+        }
+        if (tag == "P") return palette(in);
+        if (tag == "G") return colors(in);
+        if (tag == "V") return vram(in);
+        if (tag == "H") return shadow(in, frame);
+        if (tag == "O") {
+            std::string h;
+            in >> h;
+            trace_oam = hex_bytes(h);
+            return;
+        }
+        if (tag == "Q") return;  // OAM-DMA des NMI selbst, Fenster der Spur zu eng (Spuren vor dem 06.12.2026)
+        ++unknown;
+    }
+
+    void draw(std::istringstream& in, bool walker, int frame) {
+        unsigned x = 0, y = 0, a = 0, m = 0, ptr = 0, ret = 0, budget = 0x100, d3 = 0;
+        in >> std::hex >> x >> y >> a >> m >> ptr >> ret >> budget >> d3;
+        if (budget < 0x100 && (budget != static_cast<unsigned>(snes.load_budget()) || d3 != snes.oam_offset())) {
+            if (first_bad_draw < 0) first_bad_draw = frame;
+            ++bad_draws;
+        }
+        SpriteDraw d;
+        d.x = static_cast<std::uint16_t>(x);
+        d.y = static_cast<std::uint16_t>(y);
+        d.attr = static_cast<std::uint8_t>(a);
+        d.mask = walker ? static_cast<std::uint8_t>(m & 0xFE) : 0xCE;
+        d.metasprite = ptr;
+        snes.compose(d);
+        if (walker) frame_walker.push_back(d);
+    }
+    template <class F>
+    void expect_d9(std::istringstream& in, F f) {
+        int d9 = 0;
+        in >> d9;
+        if ((d9 != 0) != snes.nmi_ready()) ++d9_mismatch;
+        f();
+    }
+    void nmi(std::istringstream& in) {
+        int f3c = 0, d9 = 0, f3e = 0;
+        in >> f3c >> d9 >> f3e;
+        if ((d9 != 0) != snes.nmi_ready()) ++d9_mismatch;
+        if (f3c == 0) snes.nmi();
+        if (f3e == 0) pal.nmi();
+    }
+    void reserve(std::istringstream& in) {
+        unsigned a = 0, b = 0;
+        in >> std::hex >> a >> b;
+        snes.reserve(static_cast<std::uint16_t>(a), static_cast<std::uint16_t>(b));
+    }
+    void palette(std::istringstream& in) {
+        unsigned ptr = 0;
+        int x = 0, blank = 0;
+        in >> std::hex >> ptr >> std::dec >> x >> blank;
+        pal.load(x / 2, static_cast<std::uint16_t>(ptr), blank != 0);
+    }
+    void colors(std::istringstream& in) {
+        int idx = 0;
+        std::string h;
+        in >> idx >> h;
+        const auto b = hex_bytes(h);
+        for (std::size_t i = 0; i + 1 < b.size(); i += 2, ++idx)
+            if (idx >= 128 && idx < 256)
+                pal.cgram[static_cast<std::size_t>(idx - 128)] =
+                    static_cast<std::uint16_t>((b[i] | b[i + 1] << 8) & 0x7FFF);
+    }
+    // Byteweise wie die PPU: VMAIN Bit 7 erhöht nach dem hohen Byte, sonst nach dem niedrigen; Schritt 1/32/128.
+    void vram(std::istringstream& in) {
+        unsigned word = 0, vmain = 0;
+        int half = 0;
+        std::string h;
+        in >> std::hex >> word >> std::dec >> half >> std::hex >> vmain >> h;
+        static constexpr unsigned kStep[4] = {1, 32, 128, 128};
+        for (std::uint8_t v : hex_bytes(h)) {
+            snes.vram[(word * 2 + static_cast<unsigned>(half)) & 0xFFFF] = v;
+            const bool step = (half == 1) == ((vmain & 0x80) != 0);
+            if (step) word = (word + kStep[vmain & 3]) & 0x7FFF;
+            half = (half == 0 && !step) ? 1 : 0;
+        }
+    }
+    void shadow(std::istringstream& in, int frame) {
+        std::string h;
+        in >> h;
+        const auto want = hex_bytes(h);
+        const auto got = snes.shadow();
+        ++shadows;
+        if (std::equal(want.begin(), want.end(), got.begin(), got.end()))
+            ++shadows_ok;
+        else if (first_bad_shadow < 0) {
+            first_bad_shadow = frame;
+            first_bad_detail = first_diff(got.data(), want.data(), want.size(), 0);
+        }
+    }
+};
+
+struct Score {
+    int checked = 0, oam = 0, vram = 0, cgram = 0, actors_checked = 0, actors = 0;
+};
+
+std::string draw_text(const SpriteDraw& d) {
+    char buf[64];
+    std::snprintf(buf, sizeof buf, "%04X,%04X a%02X m%02X $%06X", d.x, d.y, d.attr, d.mask, d.metasprite);
+    return buf;
+}
+
+// Figurenschicht: die Anzeigeliste aus den Figuren im WRAM des Prüfpunkts muss genau die Aufträge ergeben, die das
+// Spiel im Durchlauf der Hauptschleife dieses Abzugs an sprite_compose gab (bis zum nächsten finalize; in
+// Bildern mit verlorenem Takt liegt der Durchlauf hinter dem Abzug). Ohne Aufträge zeichnet die Szene keine
+// Figuren (Namenseingabe); dann gibt es nichts zu vergleichen.
+void compare_actors(const Checkpoint& cp, const std::vector<SpriteDraw>& want, Score& score) {
+    if (want.empty()) return;
+    ++score.actors_checked;
+    const auto wram = read_file(cp.dir / "wram.bin");
+    if (wram.size() != 0x20000) return check(false, cp.name + ": WRAM-Abzug unvollständig");
+    const auto got = display_list(actors_from_wram(wram), actor_view_from_wram(wram));
+    std::string diff;
+    for (std::size_t i = 0; i < std::max(got.size(), want.size()) && diff.empty(); ++i) {
+        const std::string g = i < got.size() ? draw_text(got[i]) : "-";
+        const std::string w = i < want.size() ? draw_text(want[i]) : "-";
+        if (g != w) diff = "Auftrag " + std::to_string(i) + ": " + g + " statt " + w;
+    }
+    score.actors += diff.empty();
+    check(diff.empty(), cp.name + ": Anzeigeliste der Figuren " + diff);
+}
+
+void compare(const Checkpoint& cp, const Replay& r, Score& score) {
+    const auto oam = read_file(cp.dir / "oam.bin");
+    const auto vram = read_file(cp.dir / "vram.bin");
+    const auto cg = read_file(cp.dir / "cgram.bin");
+    if (oam.size() != 544 || vram.size() != 0x10000 || cg.size() != 512)
+        return check(false, cp.name + ": Abzug unvollständig");
+    ++score.checked;
+    const std::string d_oam = first_diff(r.snes.oam.data(), oam.data(), 544, 0);
+    const std::string d_vram = first_diff(r.snes.vram.data() + 0xC000, vram.data() + 0xC000, 0x4000, 0xC000);
+    std::vector<std::uint8_t> mine(256);
+    for (std::size_t i = 0; i < 128; ++i) {
+        mine[2 * i] = static_cast<std::uint8_t>(r.pal.cgram[i]);
+        mine[2 * i + 1] = static_cast<std::uint8_t>(r.pal.cgram[i] >> 8);
+    }
+    const std::string d_cg = first_diff(mine.data(), cg.data() + 256, 256, 256);
+    score.oam += d_oam.empty();
+    score.vram += d_vram.empty();
+    score.cgram += d_cg.empty();
+    check(d_oam.empty(), cp.name + ": OAM " + d_oam);
+    check(d_vram.empty(), cp.name + ": Sprite-VRAM " + d_vram);
+    check(d_cg.empty(), cp.name + ": OBJ-CGRAM (Byte im CGRAM) " + d_cg);
+}
+
+}  // namespace
+
+EVERMORE_TEST_DATA(sprite_matches_oracle) {
+    const auto root = oracle_root(rom_dir);
+    std::ifstream trace(root / "sprite" / "trace.txt");
+    if (!trace)
+        return skip("keine Figurenspur unter " + (root / "sprite").string() + " (tools/mesen/sprite_trace.lua)");
+    const auto cps = checkpoints(root);
+    if (cps.empty()) return skip("kein Orakel unter " + root.string());
+    std::vector<std::uint8_t> rom;
+    const std::string rom_path = rom_dir + "/Secret of Evermore (Europe).sfc";
+    load_rom(std::wstring(rom_path.begin(), rom_path.end()), rom);
+    if (rom.empty()) return check(false, "Europa-ROM geladen");
+
+    Replay r(rom);
+    Score score;
+    int frame = 0, stale = 0;
+    const Checkpoint* actors_due = nullptr;  // Prüfpunkt, dessen Durchlauf erst im nächsten Bild finalize erreicht
+    std::string line;
+    while (std::getline(trace, line)) {
+        if (line.empty()) continue;
+        // Der Durchlauf der Hauptschleife reicht bis finalize; ein neuer Bildbeginn (R) heißt, dass der Durchlauf
+        // des Abzugs keine Figuren gezeichnet hat.
+        if (line[0] == 'R') actors_due = nullptr;
+        if (line[0] == 'Z' && actors_due) {
+            compare_actors(*actors_due, r.frame_walker, score);
+            actors_due = nullptr;
+        }
+        if (line[0] != 'f') {
+            r.event(line, frame);
+            continue;
+        }
+        const int done = std::atoi(line.c_str() + 2);
+        frame = done + 1;
+        if (const auto it = cps.find(done); it != cps.end()) {
+            if (!r.trace_oam.empty() && r.trace_oam != read_file(it->second.dir / "oam.bin")) ++stale;
+            compare(it->second, r, score);
+            if (!r.frame_walker.empty() || r.snes.nmi_ready())
+                compare_actors(it->second, r.frame_walker, score);
+            else
+                actors_due = &it->second;
+        }
+        r.trace_oam.clear();
+        r.frame_walker.clear();
+    }
+    if (stale > 0)
+        return skip("Figurenspur passt nicht mehr zum Orakel (" + std::to_string(stale) +
+                    " Prüfpunkte), neu aufnehmen");
+    if (score.checked == 0) return skip("kein Prüfpunkt in der Figurenspur");
+    check(r.unknown == 0, "unbekannte Ereignisse in der Spur: " + std::to_string(r.unknown));
+    check(r.bad_draws == 0, "Ladebudget und OAM-Stand vor sprite_compose wie im Original (Abweichungen " +
+                                std::to_string(r.bad_draws) + ", erste in Bild " + std::to_string(r.first_bad_draw) +
+                                ")");
+    check(r.d9_mismatch == 0, "$D9 der Spur weicht vom eigenen Bildablauf ab: " + std::to_string(r.d9_mismatch));
+    check(r.snes.stray_accesses() == 0,
+          "Zugriffe außerhalb des nachgebildeten WRAM: " + std::to_string(r.snes.stray_accesses()));
+    check(r.shadows_ok == r.shadows, "OAM-Schatten nach finalize: " + std::to_string(r.shadows_ok) + " von " +
+                                         std::to_string(r.shadows) + " gleich, erste Abweichung in Bild " +
+                                         std::to_string(r.first_bad_shadow) + ", " + r.first_bad_detail);
+    std::printf("  sprite: %d Prüfpunkte, OAM %d, VRAM %d, CGRAM %d, Anzeigeliste %d gleich; Schatten %d/%d Bilder\n",
+                score.checked, score.oam, score.vram, score.cgram, score.actors, r.shadows_ok, r.shadows);
+    std::printf("  sprite: Anzeigeliste an %d Prüfpunkten mit Figuren geprüft\n", score.actors_checked);
+    evermore::test::progress("sprite_checkpoints_oam", score.oam, score.checked);
+    evermore::test::progress("sprite_checkpoints_vram", score.vram, score.checked);
+    evermore::test::progress("sprite_checkpoints_cgram", score.cgram, score.checked);
+    evermore::test::progress("sprite_checkpoints_actors", score.actors, score.actors_checked);
+}
