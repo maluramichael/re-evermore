@@ -5,6 +5,7 @@
 #include <stdexcept>
 
 #include "core/bytes.h"
+#include "script/vm.h"
 
 namespace evermore {
 namespace {
@@ -14,7 +15,7 @@ constexpr std::size_t kMaxActors = 256;  // Schutz gegen eine kaputte Kette im A
 
 // WRAM des Spiels (Bank $7E, Versatz im Abbild).
 constexpr std::size_t kWramChainHead = 0x3DDF, kWramControlled = 0x0F44, kWramPhase = 0x0F38;
-constexpr std::size_t kWramPadLatch = 0x0104, kWramPadHeld = 0x0EC8, kWramRng = 0x0133;
+constexpr std::size_t kWramPadLatch = 0x0104, kWramPadHeld = 0x0EC8;
 constexpr std::size_t kWramOldState = 0x0EB8, kWramOldFlags = 0x0EBA;  // $8FCBB3: Stand vor der Steuerung
 constexpr std::size_t kWramRunButton = 0x0B23, kWramAttackButton = 0x0B25, kWramRunFlags = 0x2262;
 constexpr std::size_t kWramAttackLock = 0x23BF, kWramChargeMax = 0x0A52, kWramChargeRate = 0x0A54;
@@ -142,64 +143,31 @@ std::uint16_t FieldActors::record(std::uint16_t stats, int offset) const {
 }
 
 std::uint16_t FieldActors::rng(bool carry_in, bool& carry_out) {
-    // $80859B: vier Wörter ($0133 = [0] bis $0139 = [3]), jedes rotiert und um das nächste erhöht.
-    bool carry = carry_in;
-    const auto word = [&](std::size_t i) { return kWramRng + 2 * i; };
-    auto step = [&](std::size_t src, std::size_t inc, std::size_t add) {
-        std::uint32_t a = r16(word(src));
-        const bool out = (a & 0x8000) != 0;
-        a = ((a << 1) | (carry ? 1u : 0u)) & 0xFFFF;
-        if (out) w16(word(inc), wrap16(r16(word(inc)) + 1));
-        a += r16(word(add)) + (out ? 1u : 0u);
-        carry = a > 0xFFFF;
-        w16(word(src), wrap16(static_cast<int>(a)));
-        return r16(word(src));
-    };
-    step(3, 2, 1);
-    step(2, 1, 0);
-    step(1, 0, 2);
-    const std::uint16_t r = step(0, 3, 3);
-    carry_out = carry;
-    return r;
+    carry_out = carry_in;
+    return script::random_step(wram_, carry_out);  // $80859B
 }
 
-void FieldActors::tick(std::span<std::uint8_t> wram, std::uint16_t held, const CollisionGrid& grid) {
+void FieldActors::attach(std::span<std::uint8_t> wram, const CollisionGrid& grid) {
     require_bytes(wram, 0, kWramSize);
     events_.clear();
+    palette_requests_.clear();
     wram_ = wram;
     grid_ = &grid;
     pad_.restore(r16(kWramPadHeld), r16(kWramPadLatch));
+}
+
+void FieldActors::pass(std::span<std::uint8_t> wram, const CollisionGrid& grid) {
+    attach(wram, grid);
+    run_chain();
+    grid_ = nullptr;
+    wram_ = {};
+}
+
+void FieldActors::tick(std::span<std::uint8_t> wram, std::uint16_t held, const CollisionGrid& grid) {
+    attach(wram, grid);
     pad_.update(held);  // NMI ($80847A)
-    wram_[kWramPhase] = next_phase(tables_, wram_[kWramPhase]);
-    const auto turn = [this](std::uint16_t address, ActorBlock& b) {
-        prelude(b);
-        const std::uint16_t state = b.get(ActorWord::State);
-        if (state & kStateSkip) return;
-        const std::uint16_t flags = b.get(ActorWord::Flags);
-        if (flags & (kFlagsSpecial8 | kFlagsSpecial40)) ++unsupported_;  // $8FC185, $8FC150
-        if (state & (kStateWake | kStateFrozen)) {
-            if (state & kStateFrozen) return;
-            b.set(ActorWord::State, wrap16((state | kStateFrozen) & ~kStateWake));
-        }
-        control(address, b);
-        pending_moved_.clear();
-        const AnimTick t = anim_tick(rom_, b, address, this);
-        if (!t.complete || !t.outside.empty()) ++unsupported_;
-        // Fortschritt der Steuerblöcke ($8FA784) erst, wenn der Takt ganz übernommen ist: ein verworfener Takt darf
-        // nicht auf Steuerblöcke anderer wirken. Im Original läuft er gleich nach dem Schritt mitten im Takt.
-        if (t.complete)
-            for (const std::uint16_t control : pending_moved_) steering_->moved(*this, address, b, control);
-        pending_moved_.clear();
-    };
-    std::size_t n = 0;
-    for (std::uint16_t e = r16(kWramChainHead); e != 0; e = r16(e + at(ActorWord::Next))) {
-        if (++n > kMaxActors) throw std::runtime_error("Figurenkette $7E3DDF länger als 256 Figuren");
-        current_ = e;
-        ActorBlock b = load(e);
-        const ActorBlock before = b;
-        turn(e, b);
-        store(e, before, b);
-    }
+    run_chain();
+    if (!palette_requests_.empty()) note("Effektpalette $4B ($90CD7F) in der Kartenszene");
     const std::uint16_t controlled = r16(kWramControlled);
     if (controlled != 0 && in_chain(wram_, controlled)) {  // $8FB01E
         const ActorBlock p = load(controlled);
@@ -216,6 +184,45 @@ void FieldActors::tick(std::span<std::uint8_t> wram, std::uint16_t held, const C
     w16(kWramPadLatch, pad_.latched());
     grid_ = nullptr;
     wram_ = {};
+}
+
+// $8FAF5F: Bildtakt, dann je Figur der Kette ihr Zug auf einem Arbeitsblock.
+void FieldActors::run_chain() {
+    wram_[kWramPhase] = next_phase(tables_, wram_[kWramPhase]);
+    const auto turn = [this](std::uint16_t address, ActorBlock& b) {
+        prelude(b);
+        const std::uint16_t state = b.get(ActorWord::State);
+        if (state & kStateSkip) return;
+        const std::uint16_t flags = b.get(ActorWord::Flags);
+        if (flags & (kFlagsSpecial8 | kFlagsSpecial40)) note("+$12 Bit 3/6 ($8FC185, $8FC150)");
+        if (state & (kStateWake | kStateFrozen)) {
+            if (state & kStateFrozen) return;
+            b.set(ActorWord::State, wrap16((state | kStateFrozen) & ~kStateWake));
+        }
+        control(address, b);
+        pending_moved_.clear();
+        const AnimTick t = anim_tick(rom_, b, address, this);
+        // $4B (Effektpalette) geht als Bitte an den Aufrufer (palette_requests), alles andere ohne Nachbau zählt.
+        std::string outside = t.outside;
+        for (std::size_t p = outside.find("4B "); p != std::string::npos; p = outside.find("4B ")) outside.erase(p, 3);
+        if (!t.complete) note("Animation nicht nachgebaut");
+        if (t.complete && !outside.empty()) note("Animation mit fremder Wirkung: " + outside);
+        if (t.complete && t.palette_request) palette_requests_.push_back({address, t.palette_request});
+        // Fortschritt der Steuerblöcke ($8FA784) erst, wenn der Takt ganz übernommen ist: ein verworfener Takt darf
+        // nicht auf Steuerblöcke anderer wirken. Im Original läuft er gleich nach dem Schritt mitten im Takt.
+        if (t.complete)
+            for (const std::uint16_t control : pending_moved_) steering_->moved(*this, address, b, control);
+        pending_moved_.clear();
+    };
+    std::size_t n = 0;
+    for (std::uint16_t e = r16(kWramChainHead); e != 0; e = r16(e + at(ActorWord::Next))) {
+        if (++n > kMaxActors) throw std::runtime_error("Figurenkette $7E3DDF länger als 256 Figuren");
+        current_ = e;
+        ActorBlock b = load(e);
+        const ActorBlock before = b;
+        turn(e, b);
+        store(e, before, b);
+    }
 }
 
 // $8FAF96-$8FAFCD: Zellwort unter der Figur, Höhe ($1E mit Steigen $20), Zeitzähler $36/$38.
@@ -269,7 +276,7 @@ void FieldActors::control(std::uint16_t address, ActorBlock& b) {
     }
     if (const std::uint16_t control = b.get(ActorWord::Attached2); !(control & 0x8000)) {  // $8FCCCA: Steuerblock
         if (!steering_) {
-            ++unsupported_;
+            note("Steuerblock +$6C ohne Steuerer ($8FCCCA)");
             return;
         }
         steering_->steer(*this, address, b, control);
@@ -278,7 +285,7 @@ void FieldActors::control(std::uint16_t address, ActorBlock& b) {
     }
     if (b.get(ActorWord::State) & kStateStand) return stand(b);
     if (address < kBoy && (b.get(ActorWord::Flags14) & kFlags14Attack)) {  // $8FD284
-        ++unsupported_;
+        note("Angriff einer Nebenfigur ($8FD284)");
         return;
     }
     // $8FCFF3: gesteuert über die Tasten; der Hund als Spielerfigur ($8FCE61) und alle anderen Ziele der
@@ -287,7 +294,7 @@ void FieldActors::control(std::uint16_t address, ActorBlock& b) {
     if (player_type && address == controlled && address == kBoy) return player_input(b);
     if (player_type && address != controlled && steering_)
         return steering_->partner(*this, address, b, b.get(ActorWord::Attached3));
-    ++unsupported_;
+    note("Steuerung nach Typ ($8FCB75)");
 }
 
 // $8FCC16-$8FCC66: der nicht gesteuerte Partner (Junge oder Hund, die Figur in Arbeit) lädt bis zur Grenze seiner
@@ -343,7 +350,7 @@ void FieldActors::player_input(ActorBlock& b) {
     if (r16(kWramOldFlags) & kFlagsCharging) {
         if (!(held & attack_button)) {
             if (b.get(ActorWord::Charge) >= kChargeFull + 1) {
-                ++unsupported_;  // geladener Angriff $8FCE31
+                note("geladener Angriff ($8FCE31)");  // geladener Angriff $8FCE31
                 return;
             }
             b.set(ActorWord::Flags, wrap16(b.get(ActorWord::Flags) & ~kFlagsCharging));
@@ -383,7 +390,7 @@ FieldActors::BPress FieldActors::press_b(ActorBlock& b) {
         if (((attr ^ kStrikeable) & kAttrCross) != 0) return BPress::Continue;
     }
     if (r16(kWramAttackLock) != 0) return BPress::Direction;
-    ++unsupported_;  // Angriff ($9082D8) ohne Nachbau
+    note("Angriff ($9082D8)");  // Angriff ($9082D8) ohne Nachbau
     return BPress::Done;
 }
 
@@ -552,7 +559,7 @@ void FieldActors::do_move(ActorBlock& b, int distance, int facing) {
         if (steering_) {
             pending_moved_.push_back(control);  // erst nach einem ganzen Takt (tick)
         } else {
-            ++unsupported_;
+            note("Steuerblock ohne Steuerer ($8FA784)");
         }
     }
 }
@@ -580,7 +587,8 @@ bool FieldActors::actor_free(const ActorBlock& self, int x, int y, std::uint16_t
         const ActorBlock o = load(address);
         if (!hits(o)) return false;
         // $8FB4DD: Berührung mit Wirkung nur, wenn eine Seite angreift (+$16 Bit 14/15); ohne Nachbau.
-        if ((self.get(ActorWord::Speed) | o.get(ActorWord::Speed)) & kSpeedDash) ++unsupported_;
+        if ((self.get(ActorWord::Speed) | o.get(ActorWord::Speed)) & kSpeedDash)
+            note("Berührung mit Angriff ($8FB4DD)");
         return true;
     };
     if (current_ < kBoy) {

@@ -14,6 +14,8 @@
 // (Schnappschüsse) ihr eigenes behalten. Daraus macht scene/player_snes OAM und Sprite-VRAM.
 #include <cstdint>
 #include <span>
+#include <string>
+#include <utility>
 #include <vector>
 
 #include "core/bytes.h"
@@ -88,6 +90,16 @@ public:
     void tick(std::span<std::uint8_t> wram, std::uint16_t held, const CollisionGrid& grid);
     const std::vector<FieldEvent>& events() const { return events_; }
     int unsupported() const { return unsupported_; }
+    const std::string& last_unsupported() const { return last_unsupported_; }  // Ort des letzten Zweigs ohne Nachbau
+
+    // $8FAF5F ohne Tasten, Auslöser und Kamera (Titel, Vorspann): Bildtakt $0F38 und je Figur der Kette Zellwort,
+    // Höhe, Zähler, Steuerung und Animationstakt. tick() ist pass() mit Tasten davor, Auslösern und Kamera danach.
+    void pass(std::span<std::uint8_t> wram, const CollisionGrid& grid);
+    // Paletten, um die Animationstakte des letzten Durchlaufs gebeten haben ($4B, für $90CD7F), in ihrer Reihenfolge.
+    struct PaletteRequest {
+        std::uint16_t actor = 0, palette = 0;
+    };
+    const std::vector<PaletteRequest>& palette_requests() const { return palette_requests_; }
 
     // Aus dem Abbild für die Ausgabe: Kamera der Karte ($59, $5B), Teilpixel $0F3A (auch Grundwert der Parallaxe,
     // Field), Figuren in Kettenfolge für die Anzeigeliste, Lage der Ebenen und die HUD-Figur.
@@ -103,6 +115,8 @@ private:
     void w16(std::size_t at, std::uint16_t v);
     ActorBlock load(std::uint16_t address) const;
     void store(std::uint16_t address, const ActorBlock& before, const ActorBlock& after);
+    void attach(std::span<std::uint8_t> wram, const CollisionGrid& grid);
+    void run_chain();
 
     void step(ActorBlock& block, std::int8_t operand) override;
     void stop(ActorBlock& block) override;
@@ -137,7 +151,13 @@ private:
     std::uint16_t saved_idle_ = 0;
 
     std::vector<FieldEvent> events_;
+    std::vector<PaletteRequest> palette_requests_;
     int unsupported_ = 0;
+    std::string last_unsupported_;
+    void note(std::string where) {
+        ++unsupported_;
+        last_unsupported_ = std::move(where);
+    }
     ActorSteering* steering_ = nullptr;
     std::vector<std::uint16_t> pending_moved_;  // Steuerblöcke des laufenden Takts für ActorSteering::moved
 };

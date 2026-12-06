@@ -66,22 +66,26 @@ std::uint32_t Vm::fetch24() {
     return lo | static_cast<std::uint32_t>(fetch8()) << 16;
 }
 
-std::uint16_t Vm::rand(bool carry) {
-    // $80859B: vier Wörter, jedes rotiert (mit dem Übertrag davor) und um das nächste erhöht.
-    const auto step = [&](std::uint16_t src, std::uint16_t inc, std::uint16_t add) {
-        std::uint32_t a = r16(kRng + src);
+std::uint16_t random_step(std::span<std::uint8_t> mem, bool& carry) {
+    const auto r = [&](unsigned at) { return read_u16(mem, kRng + at); };
+    const auto step = [&](unsigned src, unsigned inc, unsigned add) {
+        std::uint32_t a = r(src);
         const bool out = a & 0x8000;
         a = ((a << 1) | (carry ? 1u : 0u)) & 0xFFFF;
-        if (out) w16(kRng + inc, u16(r16(kRng + inc) + 1));
-        a += r16(kRng + add) + (out ? 1u : 0u);
+        if (out) write_u16(mem, kRng + inc, u16(r(inc) + 1));
+        a += r(add) + (out ? 1u : 0u);
         carry = a > 0xFFFF;
-        w16(kRng + src, u16(a));
+        write_u16(mem, kRng + src, u16(a));
         return u16(a);
     };
     step(6, 4, 2);
     step(4, 2, 0);
     step(2, 0, 4);
     return step(0, 6, 6);
+}
+
+std::uint16_t Vm::rand(bool carry) {
+    return random_step(mem, carry);
 }
 
 void Vm::set_state(std::uint16_t state, std::uint16_t arg) {

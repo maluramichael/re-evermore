@@ -14,6 +14,7 @@
 #include <array>
 #include <cstdint>
 #include <functional>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -21,6 +22,10 @@
 #include "script/memory.h"
 
 namespace evermore::script {
+
+// Zufall $80859B auf dem WRAM-Abbild mem ($0133-$013A): vier Wörter, jedes rotiert (mit dem Übertrag davor) und um das
+// nächste erhöht. carry: Übertrag hinein und heraus. Für die Skript-VM und den Figurendurchlauf (scene/player).
+std::uint16_t random_step(std::span<std::uint8_t> mem, bool& carry);
 
 class Vm {
 public:

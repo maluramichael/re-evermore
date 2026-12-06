@@ -14,6 +14,7 @@
 #include <vector>
 
 #include "codec/codecs.h"
+#include "scene/player.h"
 #include "script/host.h"
 #include "script/vm.h"
 #include "sprite/actor.h"
@@ -90,8 +91,9 @@ public:
     void stop_motion(script::Vm& vm, std::uint16_t e);
     void reset_follow(script::Vm& vm, std::uint16_t e, std::uint16_t x);
 
-    // Figurendurchlauf der Titelszene ($8FAF5F ohne Steuerung): Zufallszug, je Figur Zelle, Höhe, Zähler, Animation.
-    // frames: Bilder seit dem vorigen Durchlauf (Zähler $0100). Die Bewegung der Spielerszene läuft in FieldActors.
+    // Figurendurchlauf ohne Spielerfigur (Titel, Vorspann): Verzugszähler und Zufallszug ($8FDBFD, $8FDC7A), dann
+    // $8FAF5F aus FieldActors (dieselbe Schleife wie in der Spielerszene) auf dem Speicher der VM. frames: Bilder seit
+    // dem vorigen Durchlauf (Zähler $0100).
     void tick_standing(script::Vm& vm, int frames = 1);
 
     // Figuren der Zeichenkette in ihrer Reihenfolge, für die Anzeigeliste.
@@ -102,7 +104,6 @@ public:
 
 private:
     bool lag_carry(script::Vm& vm, int frames);
-    void update_standing(script::Vm& vm, std::uint16_t e);
     void move_between(script::Vm& vm, std::uint16_t e, std::uint16_t from, std::uint16_t to);
     void free_npc(script::Vm& vm, std::uint16_t e);
     void reclaim_palettes(script::Vm& vm);
@@ -112,6 +113,7 @@ private:
     void follow_check(script::Vm& vm, std::uint16_t x);
 
     SpriteRom rom_;
+    FieldActors pass_;
     std::vector<ObjColorUpload> uploads_;
 };
 

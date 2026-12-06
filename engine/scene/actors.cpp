@@ -1,7 +1,9 @@
 #include "scene/actors.h"
 
 #include <array>
+#include <exception>
 #include <format>
+#include <string>
 
 #include "script/memory.h"
 #include "script/ops.h"
@@ -25,7 +27,7 @@ constexpr std::uint16_t kFacing = w(ActorWord::Facing), kActive = w(ActorWord::H
 constexpr std::uint16_t kTimer36 = w(ActorWord::Timer), kTimer38 = w(ActorWord::Timer2);
 constexpr std::uint16_t kCell = w(ActorWord::Cell), kVis = w(ActorWord::CellAttr), kRefs = w(ActorWord::Refs);
 constexpr std::uint16_t kRecord = w(ActorWord::Stats), kCellXY = w(ActorWord::CellPos);
-constexpr std::uint16_t kField64 = w(ActorWord::MaxStep), kPath6A = w(ActorWord::Attached1);
+constexpr std::uint16_t kPath6A = w(ActorWord::Attached1);
 constexpr std::uint16_t kPath6C = w(ActorWord::Attached2), kFollow98 = w(ActorWord::Attached3);
 constexpr std::uint16_t kPalRow = w(ActorWord::Palette), kAttr = w(ActorWord::Attributes);
 constexpr std::uint16_t kScript88 = w(ActorWord::ScriptCall);
@@ -103,7 +105,7 @@ void flag_op(Vm& v, std::uint16_t e, std::uint16_t value) {
 
 }  // namespace
 
-ActorEngine::ActorEngine(Bytes rom) : rom_(rom) {}
+ActorEngine::ActorEngine(Bytes rom) : rom_(rom), pass_(rom) {}
 
 std::vector<ObjColorUpload> ActorEngine::take_uploads() {
     std::vector<ObjColorUpload> out;
@@ -562,58 +564,21 @@ bool ActorEngine::lag_carry(Vm& vm, int frames) {
     return carry;
 }
 
-void ActorEngine::update_standing(Vm& vm, std::uint16_t e) {
-    // $8FAF90: Sichtbarkeit aus der Zelle, Höhe, Zähler, dann ($8FCBB3) Bewegung und Animation ($9080D2).
-    const std::uint16_t x = vm.r16(e + kX), y = vm.r16(e + kY);
-    const CollisionGrid g = grid ? grid() : CollisionGrid{};
-    vm.w16(e + kCell, u16(2 * (((y & 0x0FF0) >> 4) * g.width + ((x & 0x0FF0) >> 4))));
-    vm.w16(e + kVis, attribute_at(x, y));
-    const int h = static_cast<std::int16_t>(vm.r16(e + kHeight2) - 1 + vm.r16(e + kHeight));
-    if (h <= 0) {
-        vm.w16(e + kHeight2, 0);
-        vm.w16(e + kHeight, 0);
-    } else {
-        vm.w16(e + kHeight, u16(h));
-        vm.w16(e + kHeight2, u16(vm.r16(e + kHeight2) - 1));
-    }
-    if (vm.r16(e + kTimer36) != 0 && static_cast<std::int16_t>(vm.r16(e + kTimer38) - 1) < 0) {
-        vm.w16(e + kTimer36, 0);
-        vm.w16(e + kTimer38, 0);
-    } else if (vm.r16(e + kTimer36) != 0) {
-        vm.w16(e + kTimer38, u16(vm.r16(e + kTimer38) - 1));
-    }
-    const std::uint16_t st = vm.r16(e + kState);
-    if (st & 0x1000) return;
-    if (vm.r16(e + kFlags) & 0x0048) return vm.fail("Figur mit +$12 Bit 3/6 ($8FC185/$8FC150)");
-    if (st & 0x2001) {
-        if (st & 0x0001) return;
-        vm.w16(e + kState, u16((st | 1) & 0xDFFF));
-    }
-    // $8FCBB3 für stehende Figuren: Merkbits löschen; die Bewegung selbst fehlt (+$16 bleibt 0).
-    vm.w16(e + kState, u16(vm.r16(e + kState) & 0xF7FF));
-    vm.w16(e + kFlags, u16(vm.r16(e + kFlags) & 0xFFF8));
-    vm.w16(e + kField64, (vm.r16(e + kFlags) & 0x1000) ? 0 : 5);
-    if (vm.r16(e + kSpeed) != 0) return vm.fail("Figur in Bewegung ($8FCBB3, nicht nachgebaut)");
-    ActorBlock b;
-    std::copy_n(vm.mem.begin() + e, ActorBlock::kSize, b.bytes.begin());
-    const AnimTick t = anim_tick(rom_, b, e);
-    if (!t.complete) return vm.fail(std::format("Animation ${:02X} nicht nachgebaut", t.stopped_at));
-    std::copy_n(b.bytes.begin(), ActorBlock::kSize, vm.mem.begin() + e);
-    if (t.palette_request) entity_palette(vm, e, t.palette_request);
-}
-
 void ActorEngine::tick_standing(Vm& vm, int frames) {
     const bool carry = lag_carry(vm, frames);
     // $8FDC7A: ein Zufallszug je Durchlauf; die Zelle neben dem Hund, die er auswählt, bleibt in der Titelszene
     // ohne Wirkung. Die seltenen Züge des Zeitgebers $0E9A davor ($8FDBE3) fehlen.
     vm.rand(carry);
-    int n = 0;
-    for (std::uint16_t e = vm.r16(kChain); e != 0 && vm.error.empty();) {  // $8FAF88
-        if (++n > kListLimit) return vm.fail("Kette $3DDF ohne Ende ($8FAF88)");
-        const std::uint16_t next = vm.r16(e + kNext);
-        update_standing(vm, e);
-        e = next;
+    // $8FAF5F für alle Szenen in FieldActors; Zweige ohne Nachbau halten die VM an, statt zu raten.
+    const int unsupported = pass_.unsupported();
+    try {
+        pass_.pass(vm.mem, grid ? grid() : CollisionGrid{});
+    } catch (const std::exception& e) {
+        return vm.fail(std::string("Figurendurchlauf: ") + e.what());
     }
+    if (pass_.unsupported() != unsupported)
+        return vm.fail(std::string("Figurendurchlauf ohne Nachbau: ") + pass_.last_unsupported());
+    for (const FieldActors::PaletteRequest& r : pass_.palette_requests()) entity_palette(vm, r.actor, r.palette);
 }
 
 std::vector<Actor> ActorEngine::actors(const Vm& vm) const {
