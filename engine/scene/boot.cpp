@@ -135,20 +135,7 @@ void BootScene::reset_registers() {
 }
 
 void BootScene::nmi_copy() {
-    // Reihenfolge wie im NMI-Handler $808256-$80838B.
-    PpuRegs& r = ppu_.regs;
-    writer_.write(r, 0x2100, sh_.inidisp);
-    writer_.write_pair(r, 0x2113, sh_.hofs[3]);
-    writer_.write_pair(r, 0x2114, sh_.vofs[3]);
-    writer_.write_pair(r, 0x2111, sh_.hofs[2]);
-    writer_.write_pair(r, 0x2112, sh_.vofs[2]);
-    writer_.write_pair(r, 0x210F, sh_.hofs[1]);
-    writer_.write_pair(r, 0x2110, sh_.vofs[1]);
-    writer_.write_pair(r, 0x210D, sh_.hofs[0]);
-    writer_.write_pair(r, 0x210E, sh_.vofs[0]);
-    writer_.write(r, 0x2123, sh_.w12sel);
-    writer_.write(r, 0x2124, sh_.w34sel);
-    writer_.write(r, 0x2125, sh_.wobjsel);
+    sh_.write(ppu_.regs, writer_);
 }
 
 void BootScene::logo_registers() {
@@ -290,12 +277,10 @@ void BootScene::title_vram() {
     // BG3-Tilemap aus dem Puffer $7FC800 ($8CB39C, $700 Byte), den $8CB3C5 mit $0FFF und dem HUD-Rechteck
     // ($8F87D4: x 3, y 24, 28 x 4) mit $23FF gefüllt hat.
     auto& v = ppu_.vram;
-    for (unsigned i = 0; i < 0x380; ++i) {
-        const unsigned row = i / 32, col = i % 32;
-        const std::uint16_t w = (row >= 24 && row < 28 && col >= 3 && col < 31) ? 0x23FF : 0x0FFF;
-        v[0x1000 + 2 * i] = static_cast<std::uint8_t>(w);
-        v[0x1000 + 2 * i + 1] = static_cast<std::uint8_t>(w >> 8);
-    }
+    bg3_.fill();
+    for (std::size_t row = 24; row < 28; ++row)
+        for (std::size_t col = 3; col < 31; ++col) write_u16(bg3_.map(), 0x1000 + 2 * (row * 32 + col), 0x23FF);
+    bg3_.upload(v);
     std::copy(d_.hud_map.begin(), d_.hud_map.end(), v.begin() + 0x1700);
     std::copy(d_.hud_chr1.begin(), d_.hud_chr1.end(), v.begin() + 0x3E80);
     std::copy(d_.hud.chars.begin(), d_.hud.chars.end(), v.begin() + 0x3E90);
@@ -311,7 +296,7 @@ void BootScene::title_load_map() {
     field_.emplace(d_.title_room_data);
     FieldCarry before;  // Bank $7F vor dem Lader: nur der BG3-Puffer $7FC800
     before.bank7f.assign(0x10000, 0);
-    std::copy_n(ppu_.vram.begin() + 0x1000, 0x700, before.bank7f.begin() + 0xC800);
+    std::copy_n(bg3_.map().begin() + 0x1000, 0x800, before.bank7f.begin() + 0xC800);
     snes_.emplace(*field_, std::move(before), ppu_.vram);
     install_title_ops(vm_, *field_);
     script::init_game_variables(vm_, false);  // wie das Orakel: SRAM leer

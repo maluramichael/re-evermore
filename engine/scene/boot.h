@@ -18,6 +18,7 @@
 #include "scene/field.h"
 #include "scene/field_snes.h"
 #include "scene/ppu_writer.h"
+#include "scene/snes_frame.h"
 #include "script/vm.h"
 #include "world/room.h"
 
@@ -86,14 +87,6 @@ public:
     static constexpr int kExactVram = 1636;
 
 private:
-    // Schattenregister im WRAM, die der NMI-Handler ($80823E) jedes Bild in die PPU kopiert.
-    struct Shadows {
-        std::uint8_t inidisp = 0x8F;                       // $0106
-        std::array<std::uint16_t, 4> hofs{};               // $010E, $0112, $0116, $011A
-        std::array<std::uint16_t, 4> vofs{};               // $0110, $0114, $0118, $011C
-        std::uint8_t w12sel = 0, w34sel = 0, wobjsel = 0;  // $0122-$0124
-    };
-
     void reset_registers();
     void nmi_copy();
     void logo_registers();
@@ -113,7 +106,8 @@ private:
     const BootData& d_;
     PpuState ppu_;
     PpuRegWriter writer_;
-    Shadows sh_;
+    TilemapMirror bg3_;  // $7F:C800, BG3-Tilemap der Engine-Initialisierung
+    NmiShadows sh_;      // Schattenregister im WRAM ($0106, $010E-$011D, $0122-$0124)
     int frame_ = 1;
     bool nmi_on_ = false;
     // Zustand der Logo-Schleife $80B66B (direkte Seite $02-$0E).
