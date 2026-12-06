@@ -581,16 +581,15 @@ void Driver::voice_setup(std::uint8_t a) {
     t(4);
     m(static_cast<std::uint16_t>(0x0246 + X)) &= 0xFE;
     t(5 + 2 + 6);
-    if (m(0x07) & 0x08) {
+    if (m(0x07) & 0x08) {  // BBS $07.3,$0F1C: Stimme ohne schnelles Ausklingen übernehmen
         t(7);
-        unsupported(0x0F1C);
-        return;
+    } else {
+        t(5);
+        A = m(static_cast<std::uint16_t>(0x07E7 + X));
+        t(5);
+        iow(4, 4, 0xF2, A);
+        iow(5, 5, 0xF3, 0x9F);
     }
-    t(5);
-    A = m(static_cast<std::uint16_t>(0x07E7 + X));
-    t(5);
-    iow(4, 4, 0xF2, A);
-    iow(5, 5, 0xF3, 0x9F);
     A = Y;
     t(2);
     m(static_cast<std::uint16_t>(0x0143 + X)) = A;
@@ -629,14 +628,15 @@ void Driver::voice_setup(std::uint8_t a) {
     t(4);
     A = m(0x59);
     t(3);
-    if (m(0x07) & 0x08) {
+    if (m(0x07) & 0x08) {  // BBS $07.3,$0F52: Stimme in $59 setzen statt löschen
         t(7);
-        unsupported(0x0F52);
-        return;
+        A |= m(static_cast<std::uint16_t>(0x0814 + X));
+        t(5);
+    } else {
+        t(5);
+        A &= m(static_cast<std::uint16_t>(0x081C + X));
+        t(5 + 4);
     }
-    t(5);
-    A &= m(static_cast<std::uint16_t>(0x081C + X));
-    t(5 + 4);
     m(0x59) = A;
     t(4);
     Y = 0;
@@ -651,38 +651,40 @@ void Driver::voice_setup(std::uint8_t a) {
     iow(5, 5, 0xF2, 0x2D);
     A &= 0x20;
     t(2);
-    if (!br(A == 0)) {
-        unsupported(0x0F66);
-        return;
-    }
-    t(5);  // AND $F3,$66: keine Tonhöhenmodulation
-    {
+    if (!br(A == 0)) {  // BEQ $0F6B: Bit 5 des Instruments schaltet die Tonhöhenmodulation (PMON) ein
+        t(5);
+        const std::uint8_t r = apu_.io_read(0xF3);
+        t(1);
+        apu_.io_write(0xF3, static_cast<std::uint8_t>(r | m(0x65)));
+        t(4);
+    } else {
+        t(5);
         const std::uint8_t r = apu_.io_read(0xF3);
         t(1);
         apu_.io_write(0xF3, static_cast<std::uint8_t>(r & m(0x66)));
     }
+    // BBS $07.3,$0FC1; BCS $0FC1: Echo-Einstellungen nur ohne $07.3 und ohne Übertrag aus $1063
+    bool skip_echo = true;
     if (m(0x07) & 0x08) {
         t(7);
-        unsupported(0x0FC1);
-        return;
-    }
-    t(5);
-    if (br(carry)) {
-        unsupported(0x0FC1);
-        return;
-    }
-    if (m(0x4F) & 0x10) {  // Echo-Einstellungen aus dem Instrument
+    } else {
         t(5);
-        if (m(0x08) & 0x01) {
+        skip_echo = br(carry);
+    }
+    if (skip_echo) {
+    } else if (m(0x4F) & 0x10) {  // Echo-Einstellungen aus dem Instrument
+        t(5);
+        if (m(0x08) & 0x01) {  // BBC $08.0,$0F7E: Echo-Satz fest aus $0106 (Kommando $40)
             t(5);
-            unsupported(0x0F79);
-            return;
+            A = m(0x0106);
+            t(4 + 4);
+        } else {
+            t(7);
+            Y = 5;
+            t(2);
+            A = m(static_cast<std::uint16_t>(ins + 5));
+            t(6);
         }
-        t(7);
-        Y = 5;
-        t(2);
-        A = m(static_cast<std::uint16_t>(ins + 5));
-        t(6);
         Y = 0x0C;
         t(2);
         t(8);
@@ -709,10 +711,10 @@ void Driver::voice_setup(std::uint8_t a) {
             if (store) {
                 m(static_cast<std::uint16_t>(0x0243 + Y)) = A;
                 t(6);
-                t(4);  // CMP A,$023B
-                if (!br(A < m(0x023B))) {
-                    unsupported(0x0FA4);
-                    return;
+                t(4);                      // CMP A,$023B
+                if (!br(A < m(0x023B))) {  // BCC $0FA7: höchstens die Echo-Lautstärke $023B
+                    A = m(0x023B);
+                    t(4);
                 }
                 keep = true;
             }
@@ -799,9 +801,10 @@ void Driver::voice_setup(std::uint8_t a) {
     t(3 + 2 + 2);
     m(0x2D) = A;
     t(4);
-    if (m(0x07) & 0x08) {
+    if (m(0x07) & 0x08) {  // BBS $07.3,$1060: nur Hüllkurven übernehmen, Stimme nicht neu anschlagen
         t(7);
-        unsupported(0x1060);
+        m(0x07) &= static_cast<std::uint8_t>(~0x08);
+        t(4 + 5);
         return;
     }
     t(5);
@@ -850,16 +853,24 @@ void Driver::voice_setup(std::uint8_t a) {
     t(2);
     A = m(static_cast<std::uint16_t>(ins + 2));
     t(6);
-    if (m(0x4F) & 0x02) {
+    if (m(0x4F) & 0x02) {  // BBS $4F.1,$104F: Sample-Folge (dritte Hüllkurve) aus dem Instrument
         t(7);
-        unsupported(0x104F);
-        return;
+        Y = 0x0A;
+        t(2);
+        t(8);
+        table_ptr(A, Y);
+        m(0x0D) = m(0x0E);
+        t(5);
+        t(8);
+        lfo_setup();
+        if (unsupported_) return;
+    } else {
+        t(5);
+        X = m(0x4E);
+        t(3);
+        m(static_cast<std::uint16_t>(0xFCEC + X)) = A;  // Sample
+        t(6 + 3);
     }
-    t(5);
-    X = m(0x4E);
-    t(3);
-    m(static_cast<std::uint16_t>(0xFCEC + X)) = A;  // Sample
-    t(6 + 3);
     m(0x5E) |= m(0x65);
     t(6);
     m(0x58) |= m(0x65);

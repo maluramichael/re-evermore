@@ -136,11 +136,20 @@ private:
     void cmd_enqueue_tail();                                   // $0C4B
     void cmd_02();                                             // $0C79
     void cmd_upload();                                         // $078C Kommando 0E
+    void cmd_fade(std::uint16_t target);                       // $0CF5, $0DA4, $0DA9
+    bool cmd_store(std::uint16_t target);                      // Kommandos, die nur Parameter ablegen
     void queue_run();                                          // $0B63 Warteschlange abarbeiten
     void queued(std::uint8_t cmd);                             // $0BA4 Sprungtabelle $1DFC
     std::uint8_t ramp();                                       // $074A Lautstärkerampe (Timer 2)
     void dsp_tick();                                           // $0830 DSP-Tick (Timer 0)
     void volume_target();                                      // $08EC
+    void dsp_voice_sample_switch();                            // $084A
+    void dsp_voice_pitch();                                    // $0962
+    void dsp_voice_envelope();                                 // $09D0
+    void dsp_voice_hold();                                     // $0ACB
+    bool hold_expired();                                       // $0ADF
+    void fade_step();                                          // $0B09
+    bool fade_limit();                                         // $0B18
     void init();                                               // $109F
     void ramp_reset();                                         // $10ED
     void ramp_settle();                                        // $10F7

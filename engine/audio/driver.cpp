@@ -364,48 +364,135 @@ void Driver::queued(std::uint8_t cmd) {
     const std::uint16_t target = w16(static_cast<std::uint16_t>(0x1DFC + cmd));
     if (target != 0x0D50 && target != 0x0D52) mark(target);  // diese beiden markieren sich selbst
     switch (target) {
-        case 0x0D1B:
+        case 0x0D1B:  // Kommando 06: Lied starten
             song_start();
-            break;    // Kommando 06: Lied starten
-        case 0x0D16:  // Kommando 04: Klang starten
+            return;
+        case 0x0D16:  // Kommando 04: Klang starten (Parameter aus Kommando 30)
             m(0x08) |= 0x10;
-            t(4);
-            t(3);
+            t(4 + 3);
             sfx_start(A);
-            break;
-        case 0x1D41:  // Kommando 28: Gesamtlautstärke der Musik
-            m(0x61) = A;
-            t(4 + 5);
-            break;
-        case 0x078C:
-            cmd_upload();
-            break;    // Kommando 0E: Hochladen
-        case 0x0CEB:  // Kommando 16
-            m(0x03A2) = A;
-            t(5 + 5);
-            break;
-        case 0x0D50:
-            voice_keyoff_music();
-            break;  // Kommando 1A: alle Stimmen aus (Musik und Klänge)
-        case 0x0D52:
-            voice_keyoff_all(Y);
-            break;  // Kommando 1C: Stimmen aus nach Y
-        case 0x1D47:
+            return;
+        case 0x0D07:  // Kommando 08: Klang mit eigener Priorität Y & $7F ($023E)
+            t(4 + 2 + 2);
+            m(0x023E) = static_cast<std::uint8_t>(Y & 0x7F);
+            t(5 + 4);
+            m(0x08) &= static_cast<std::uint8_t>(~0x10);
+            t(4 + 4 + 3);
+            sfx_start(A);
+            return;
+        case 0x0D13:  // Kommando 26: Klang mit Panorama-Versatz Y ($0240)
+            m(0x0240) = Y;
             t(5);
-            break;    // Kommando 2C: ohne Wirkung (RET)
-        case 0x1D4B:  // Kommando 2A: Sequenzer-Timer 1 ($FB) setzen
+            m(0x08) |= 0x10;
+            t(4 + 3);
+            sfx_start(A);
+            return;
+        case 0x078C:  // Kommando 0E: Hochladen
+            cmd_upload();
+            return;
+        case 0x0D50:  // Kommando 1A: alle Stimmen aus (Musik und Klänge)
+            voice_keyoff_music();
+            return;
+        case 0x0D52:  // Kommando 1C: Stimmen aus nach Y
+            voice_keyoff_all(Y);
+            return;
+        case 0x0CF5:  // Kommando 12: Einblenden
+        case 0x0DA4:  // Kommando 10: Ausblenden
+        case 0x0DA9:  // Kommando 24: Ausblenden, danach alle Stimmen aus
+            cmd_fade(target);
+            return;
+        default:
+            if (!cmd_store(target)) unsupported(target);
+            return;
+    }
+}
+
+// $0CF5/$0DA4/$0DA9: Ein- bzw. Ausblenden über fade_step(): A Ticks je Schritt, Schrittweite Y, Richtung X.
+void Driver::cmd_fade(std::uint16_t target) {
+    if (target == 0x0CF5) {
+        X = 0x01;
+        t(2);
+        m(0x07) &= static_cast<std::uint8_t>(~0x04);
+        t(4 + 4);
+    } else {
+        if (target == 0x0DA4)
+            m(0x07) &= static_cast<std::uint8_t>(~0x04);
+        else
+            m(0x07) |= 0x04;
+        t(4 + 3);
+        X = 0xFF;  // $0CFB
+        t(2);
+    }
+    m(0x0243) = A;  // $0CFD
+    t(5);
+    m(0xCF) = A;
+    t(4);
+    m(0xD1) = Y;
+    t(4);
+    m(0xD0) = X;
+    t(4 + 5);
+}
+
+// Kommandos, die nur Parameter ablegen. false, wenn target keins davon ist.
+bool Driver::cmd_store(std::uint16_t target) {
+    struct Store {
+        std::uint16_t handler, addr;
+        int cycles;  // Speicherbefehl samt RET
+    };
+    static constexpr Store kA[] = {
+        {0x1D41, 0x0061, 4 + 5},  // Kommando 28: Musiklautstärke
+        {0x1D44, 0x0062, 4 + 5},  // Kommando 2E
+        {0x0CEB, 0x03A2, 5 + 5},  // Kommando 16: festes Panorama
+        {0x1D60, 0x023F, 5 + 5},  // Kommando 34
+        {0x1D64, 0x0240, 5 + 5},  // Kommando 3C
+    };
+    for (const Store& st : kA)
+        if (st.handler == target) {
+            m(st.addr) = A;
+            t(st.cycles);
+            return true;
+        }
+    switch (target) {
+        case 0x1D47:  // Kommando 2C: ohne Wirkung (RET)
+            t(5);
+            return true;
+        case 0x1D4B:  // Kommando 2A: Sequenzer-Timer 1 ($FB)
             iow(4, 4, 0xFB, A);
             t(5);
-            break;
+            return true;
+        case 0x1D48:  // Kommando 38: $2E/$2F = YA
+            s16(0x2E, ya());
+            t(5 + 5);
+            return true;
+        case 0x1D4E:  // Kommando 32: Priorität für Klänge ($023E)
+            m(0x023E) = static_cast<std::uint8_t>(A & 0x7F);
+            t(2 + 5 + 5);
+            return true;
+        case 0x0CEF:  // Kommando 14: Ein-/Ausblenden abbrechen
+            A = 0;
+            t(2);
+            m(0x0243) = 0;
+            t(5 + 5);
+            return true;
+        case 0x1D54:  // Kommando 40: fester Echo-Satz ($0106, $FF = aus, $08.0)
+            m(0x08) &= static_cast<std::uint8_t>(~0x01);
+            t(4);
+            m(0x0106) = A;
+            t(5 + 2);
+            if (!br(A == 0xFF)) {
+                m(0x08) |= 0x01;
+                t(4);
+            }
+            t(5);
+            return true;
         case 0x1D68:  // Kommando 30: Parameter für den nächsten Klang
             m(0x0241) = A;
             t(5);
             m(0x0242) = Y;
             t(5 + 5);
-            break;
+            return true;
         default:
-            unsupported(target);
-            break;
+            return false;
     }
 }
 
@@ -650,6 +737,462 @@ void Driver::dsp_table(std::uint16_t table) {
     t(5);
 }
 
+// $084A: Stimme X: Sample-Wechsel bei Bedarf, KON-Bedarf
+void Driver::dsp_voice_sample_switch() {
+    m(0x28) = X;
+    t(4);
+    A = static_cast<std::uint8_t>(X + 0x10);
+    t(2 + 2 + 2);
+    m(0x2D) = A;
+    t(4);
+    A = m(static_cast<std::uint16_t>(0x0814 + X));
+    t(5);
+    m(0x4C) = A;
+    t(4);
+    A ^= 0xFF;
+    t(2);
+    m(0x4D) = A;
+    t(4);
+    A = m(static_cast<std::uint16_t>(0x67 + X));
+    t(4);
+    m(0x4F) = A;
+    t(4);
+    m(0x08) |= 0x20;
+    t(4);
+    if (m(0x4F) & 0x02) {  // BBS $4F.1,$086A: Sample aus der Sample-Folge (dritte Hüllkurve)
+        t(7);
+        Y = m(0x2D);
+        t(3);
+        A = m(static_cast<std::uint16_t>(0x04E3 + Y));
+        t(5);
+        if (!br(A != 0)) {  // BNE $0873: ohne Wiederholung kein Wechsel über $08.5
+            m(0x08) &= static_cast<std::uint8_t>(~0x20);
+            t(4);
+        }
+        t(8);
+        env_step();
+        if (unsupported_) return;
+        X = m(0x28);
+        t(3);
+    } else {
+        t(5);
+        A = m(static_cast<std::uint16_t>(0xFCEC + X));
+        t(5 + 3);
+    }
+    t(5);  // CMP A,$FCF4+X
+    if (!br(A != m(static_cast<std::uint16_t>(0xFCF4 + X)))) {
+        t(8);
+        voice_sample(X);
+        A = static_cast<std::uint8_t>(m(0x63) & m(0x5E) & m(0x4C));
+        t(3 + 3 + 3);
+        if (br(A != 0)) {
+            m(0x5D) |= m(0x4C);
+            t(6);
+        } else {
+            t(4);
+        }
+    } else {
+        mark(0x088A);
+        m(static_cast<std::uint16_t>(0xFCF4 + X)) = A;
+        t(6);
+        m(0x4B) |= m(0x4C);
+        t(6);
+        t(8);
+        voice_sample(X);
+        A = static_cast<std::uint8_t>(X << 1);
+        t(2 + 2);
+        X = A;
+        t(2);
+        A = m(0x0104);
+        t(4);
+        m(static_cast<std::uint16_t>(0x014B + X)) = A;
+        t(6);
+        A = m(0x0105);
+        t(4);
+        m(static_cast<std::uint16_t>(0x014C + X)) = A;
+        t(6);
+        X = m(0x28);
+        t(3);
+        A = static_cast<std::uint8_t>(m(0x64) & 0x20);
+        t(3 + 2);
+        if (!br(A == 0)) {
+            m(0x5B) &= m(0x4D);
+            t(6 + 4);
+        } else {
+            m(0x5B) |= m(0x4C);
+            t(6);
+        }
+        // Bit 6 des Sample-Kopfes ($64): Stimme in $63 (Anschlag beim Sample-Wechsel), nur mit $08.5
+        bool set63 = false;
+        if (m(0x08) & 0x20) {  // BBC $08.5,$08C0
+            t(5);
+            A = static_cast<std::uint8_t>(m(0x64) & 0x40);
+            t(3 + 2);
+            set63 = !br(A == 0);  // BEQ $08C0
+        } else {
+            t(7);
+        }
+        if (set63) {
+            m(0x63) |= m(0x4C);
+            t(6 + 4);
+        } else {
+            m(0x63) &= m(0x4D);
+            t(6);
+        }
+        A = static_cast<std::uint8_t>((m(0x63) | m(0x5E)) & m(0x4C));
+        t(3 + 3 + 3);
+        if (!br(A == 0)) {  // BEQ $08CE
+            m(0x5D) |= m(0x4C);
+            t(6);
+        }
+    }
+}
+
+// $0962: Stimme X: Tonhöhe aus Note, Feinstimmung und Tonhöhen-Hüllkurve
+void Driver::dsp_voice_pitch() {
+    m(0x28) = X;
+    t(4);
+    A = static_cast<std::uint8_t>(X + 0x08);
+    t(2 + 2 + 2);
+    m(0x2D) = A;
+    t(4);
+    A = m(static_cast<std::uint16_t>(0x67 + X));
+    t(4);
+    m(0x4F) = A;
+    t(4);
+    A = static_cast<std::uint8_t>(X << 1);
+    t(2 + 2);
+    X = A;
+    t(2);
+    A = m(static_cast<std::uint16_t>(0xFCD5 + X));
+    t(5);
+    m(0x4A) = A;
+    t(4);
+    A = m(static_cast<std::uint16_t>(0xFCD4 + X));
+    t(5);
+    m(0x49) = A;
+    t(4);
+    if (m(0x4F) & 0x04) {  // BBC $4F.2,$0993: Tonhöhen-Hüllkurve, Ergebnis - $04B0 zur Tonhöhe
+        t(5);
+        const std::uint8_t sx = X;
+        t(4);  // PUSH X
+        m(0x08) |= 0x04;
+        t(4);
+        t(8);
+        env_step();
+        m(0x08) &= static_cast<std::uint8_t>(~0x04);
+        t(4);
+        X = sx;
+        t(4);  // POP X
+        const std::uint16_t v = static_cast<std::uint16_t>(ya() + w16(0x49) - 0x04B0);
+        t(5 + 2 + 2);  // ADDW YA,$49; SETC; SBC A,#$B0
+        m(0x49) = static_cast<std::uint8_t>(v);
+        t(4 + 2 + 2);  // MOV $49,A; MOV A,Y; SBC A,#$04
+        m(0x4A) = static_cast<std::uint8_t>(v >> 8);
+        t(4);
+    } else {
+        t(7);
+    }
+    A = m(static_cast<std::uint16_t>(0x014C + X));
+    t(5);
+    Y = A;
+    t(2);
+    A = m(static_cast<std::uint16_t>(0x014B + X));
+    t(5);
+    set_ya(static_cast<std::uint16_t>(ya() + w16(0x49)));
+    t(5);
+    s16(0x3A, ya());
+    t(5);
+    Y = m(static_cast<std::uint16_t>(0xDB + X));
+    t(4);
+    A = m(static_cast<std::uint16_t>(0xDA + X));
+    t(4);
+    set_ya(static_cast<std::uint16_t>(ya() + w16(0x3A)));
+    t(5);
+    if (m(0x4F) & 0x40) {
+        t(7);
+        unsupported(0x09AA);
+        return;
+    }
+    t(5);
+    t(8);
+    pitch_calc();
+    s16(0x3A, ya());
+    t(5);
+    A = static_cast<std::uint8_t>(m(0x28) << 1);
+    t(3 + 2);
+    X = A;
+    t(2);
+    A = m(static_cast<std::uint16_t>(0x015C + X));
+    t(5);
+    Y = A;
+    t(2);
+    A = m(static_cast<std::uint16_t>(0x015B + X));
+    t(5);
+    set_ya(static_cast<std::uint16_t>(ya() + w16(0x3A)));
+    t(5);
+    X = m(0x28);
+    t(3);
+    m(static_cast<std::uint16_t>(0x0133 + X)) = A;
+    t(6);
+    A = Y;
+    t(2);
+    m(static_cast<std::uint16_t>(0x013B + X)) = A;
+    t(6);
+}
+
+// $09D0: Stimme X: Hüllkurve über GAIN, Lautstärke und Tonhöhe schreiben
+void Driver::dsp_voice_envelope() {
+    m(0x28) = X;
+    t(4);
+    A = X;
+    t(2 + 2 + 2);
+    m(0x2D) = A;
+    t(4);
+    A = m(static_cast<std::uint16_t>(0x0814 + X));
+    t(5);
+    m(0x4C) = A;
+    t(4);
+    A ^= 0xFF;
+    t(2);
+    m(0x4D) = A;
+    t(4);
+    A = m(static_cast<std::uint16_t>(0x67 + X));
+    t(4);
+    m(0x4F) = A;
+    t(4);
+    if (!(m(0x4F) & 0x01)) {
+        t(5);
+        A = m(static_cast<std::uint16_t>(0x0123 + X));
+        t(5);
+        Y = A;
+        t(2 + 3);
+    } else {
+        t(7);
+        t(8);
+        env_step();
+        Y = A;
+        t(2);
+        X = m(0x28);
+        t(3);
+        if (!(m(0x07) & 0x20)) {  // BBC $07.5,$09FC
+            t(7);
+        } else {
+            t(5);
+            A = 0;
+            t(2);
+            m(static_cast<std::uint16_t>(0x6F + X)) = A;
+            t(5);
+        }
+    }
+    mark(0x09FC);
+    A = 0x80;
+    t(2);
+    if (m(static_cast<std::uint16_t>(0x6F + X)) == A) {
+        t(6);
+        A = m(0x62);
+        t(3 + 4);
+    } else {
+        t(8);
+        A = m(0x61);
+        t(3);
+    }
+    mul_ya(A, Y);
+    t(9);
+    A = m(static_cast<std::uint16_t>(0x0392 + X));
+    t(5);
+    mul_ya(A, Y);
+    t(9);
+    A = Y;
+    t(2);
+    m(static_cast<std::uint16_t>(0x012B + X)) = A;
+    t(6);
+    m(0x39) = 0xC0;
+    t(5);
+    A = m(static_cast<std::uint16_t>(0x07DF + X));
+    t(5);
+    iow(4, 4, 0xF2, A);  // ENVX der Stimme
+    A = Y;
+    t(2 + 2);
+    const std::uint8_t envx = ior(3, 3, 0xF3);
+    const int diff = A - envx;
+    A = static_cast<std::uint8_t>(diff);
+    if (!br(diff >= 0)) {
+        m(0x39) = 0x80;
+        t(5);
+        A ^= 0xFF;
+        t(2);
+        ++A;
+        t(2);
+    }
+    m(0x3E) = A;
+    t(4);
+    A = static_cast<std::uint8_t>(m(0x4C) & m(0x59));
+    t(3 + 3);
+    if (br(A != 0)) {
+        unsupported(0x0A32);
+        return;
+    }
+    A = static_cast<std::uint8_t>(m(0x58) & m(0x4C));
+    t(3 + 3);
+    bool write_gain;
+    if (!br(A != 0)) {
+        mark(0x0A32);
+        A = m(0x3E);
+        t(3);
+        A >>= 1;
+        t(2);
+        bool direct = false;
+        if (!br(A != 0)) {
+            t(2);  // CMP Y,#$00
+            if (!br(Y != 0)) {
+                A = 0x82;
+                t(2 + 4);
+                direct = true;
+            }
+        }
+        if (!direct) {
+            Y = 0x15;
+            t(2);
+            for (;;) {
+                t(5);  // CMP A,$07B3+Y
+                if (br(A < m(static_cast<std::uint16_t>(0x07B3 + Y)))) break;
+                --Y;
+                if (!br(Y != 0, 4, 6)) break;
+            }
+            A = m(static_cast<std::uint16_t>(0x07C9 + Y));
+            t(5);
+            A |= m(0x39);
+            t(3);
+        }
+        t(5);  // CMP A,$FCCC+X
+        write_gain = !br(A == m(static_cast<std::uint16_t>(0xFCCC + X)));
+        if (write_gain) {
+            Y = A;
+            t(2 + 4);
+        }
+    } else {
+        mark(0x0A55);
+        m(0x39) = 0;
+        t(5);
+        A = m(0x3E);
+        t(3 + 2);
+        if (!br(A < 0x60)) {
+            t(2);
+            if (br(Y < 0x60)) {
+                unsupported(0x0A66);
+                return;
+            }
+            Y = 0xDF;
+            t(2 + 4);
+        }
+        write_gain = true;
+    }
+    if (write_gain) {
+        mark(0x0A6C);
+        m(0x58) &= m(0x4D);
+        t(6);
+        A = m(static_cast<std::uint16_t>(0x07FF + X));
+        t(5);
+        iow(4, 4, 0xF2, A);
+        A = m(static_cast<std::uint16_t>(0x0228 + X));
+        t(5 + 4);
+        const bool echo_vol = (m(0x4C) & m(0x59)) != 0;
+        t(3 + 3 + 4);
+        if (br(echo_vol)) {
+            unsupported(0x0A88);
+            return;
+        }
+        iow(4, 4, 0xF3, A);  // VOL L
+        t(3);                // INC $F2
+        {
+            const std::uint8_t r = apu_.io_read(0xF2);
+            t(1);
+            apu_.io_write(0xF2, static_cast<std::uint8_t>(r + 1));
+        }
+        A = m(static_cast<std::uint16_t>(0x0230 + X));
+        t(5);
+        iow(4, 4, 0xF3, A);  // VOL R
+        A = m(static_cast<std::uint16_t>(0x07E7 + X));
+        t(5);
+        iow(4, 4, 0xF2, A);
+        iow(4, 4, 0xF3, Y);  // GAIN
+        A = Y;
+        t(2);
+        m(static_cast<std::uint16_t>(0xFCCC + X)) = A;
+        t(6);
+    }
+    mark(0x0A93);
+    A = m(static_cast<std::uint16_t>(0x07F7 + X));
+    t(5);
+    iow(4, 4, 0xF2, A);
+    Y = A;
+    t(2);
+    A = m(static_cast<std::uint16_t>(0x0133 + X));
+    t(5);
+    iow(4, 4, 0xF3, A);  // PITCH L
+    ++Y;
+    t(2);
+    iow(4, 4, 0xF2, Y);
+    A = m(static_cast<std::uint16_t>(0x013B + X));
+    t(5);
+    iow(4, 4, 0xF3, A);  // PITCH H
+}
+
+// $0ACB: Stimme Y (X = 2 * Y): Haltezeit eines abgelaufenen Tons
+void Driver::dsp_voice_hold() {
+    A = m(static_cast<std::uint16_t>(0x006F + Y));
+    t(5);
+    if (!br(A == 0)) {  // BEQ $0B01: Stimme frei
+        A = m(static_cast<std::uint16_t>(0x0067 + Y));
+        t(5);
+        m(0x4F) = A;
+        t(4);
+        bool release = false;
+        if (m(0x4F) & 0x80) {  // BBC $4F.7,$0ADF: Instrument endet mit dem Sample (ENDX in $5A)
+            t(5);
+            A = static_cast<std::uint8_t>(m(static_cast<std::uint16_t>(0x0814 + Y)) & m(0x5A));
+            t(5 + 3);
+            release = br(A != 0);  // BNE $0AFC
+        } else {
+            t(7);
+        }
+        if (!release) release = hold_expired();
+        if (release) {  // $0AFC
+            A = 0;
+            t(2);
+            m(static_cast<std::uint16_t>(0x006F + Y)) = A;
+            t(6);
+        }
+    }
+    X = static_cast<std::uint8_t>(X - 2);
+    t(2 + 2);
+}
+
+// $0ADF: Haltezeit $78/$79+X eines Tons der Musik ($6F+Y = $80, nicht als Klang markiert) herunterzählen; true bei 0
+bool Driver::hold_expired() {
+    A = m(static_cast<std::uint16_t>(0x006F + Y));
+    t(5 + 2);
+    if (br(A != 0x80)) return false;  // BNE $0B01
+    A = static_cast<std::uint8_t>(m(static_cast<std::uint16_t>(0x0246 + Y)) & 0x02);
+    t(5 + 2);
+    if (br(A != 0)) return false;  // BNE $0B01
+    --m(static_cast<std::uint16_t>(0x78 + X));
+    t(5);
+    A = m(static_cast<std::uint16_t>(0x78 + X));
+    t(4);
+    if (A == m(0x05)) {  // CBNE $05,$0AF6: Übertrag ins obere Byte (bei $05 = $FF)
+        t(5);
+        --m(static_cast<std::uint16_t>(0x79 + X));
+        t(5);
+    } else {
+        t(7);
+    }
+    A = static_cast<std::uint8_t>(m(static_cast<std::uint16_t>(0x78 + X)) | m(static_cast<std::uint16_t>(0x79 + X)));
+    t(4 + 4);
+    return !br(A != 0);  // BNE $0B01
+}
+
 // $08EC: Ziel-Lautstärke links/rechts der Stimme X ($0228/$0230+X) aus Panorama (fest über Kommando 16 in $03A2,
 // sonst $FCE4+X oder Panorama-Hüllkurve), Panorama-Versatz $039A+X (Summe auf 0..100 begrenzt) und Lautstärke
 // $0143+X.
@@ -774,100 +1317,8 @@ void Driver::dsp_tick() {
         mark(0x0847);
         t(8);
         poll();
-        m(0x28) = X;
-        t(4);
-        A = static_cast<std::uint8_t>(X + 0x10);
-        t(2 + 2 + 2);
-        m(0x2D) = A;
-        t(4);
-        A = m(static_cast<std::uint16_t>(0x0814 + X));
-        t(5);
-        m(0x4C) = A;
-        t(4);
-        A ^= 0xFF;
-        t(2);
-        m(0x4D) = A;
-        t(4);
-        A = m(static_cast<std::uint16_t>(0x67 + X));
-        t(4);
-        m(0x4F) = A;
-        t(4);
-        m(0x08) |= 0x20;
-        t(4);
-        if (m(0x4F) & 0x02) {
-            t(7);
-            unsupported(0x086A);
-            return;
-        }
-        t(5);
-        A = m(static_cast<std::uint16_t>(0xFCEC + X));
-        t(5 + 3);
-        t(5);  // CMP A,$FCF4+X
-        if (!br(A != m(static_cast<std::uint16_t>(0xFCF4 + X)))) {
-            t(8);
-            voice_sample(X);
-            A = static_cast<std::uint8_t>(m(0x63) & m(0x5E) & m(0x4C));
-            t(3 + 3 + 3);
-            if (br(A != 0)) {
-                m(0x5D) |= m(0x4C);
-                t(6);
-            } else {
-                t(4);
-            }
-        } else {
-            mark(0x088A);
-            m(static_cast<std::uint16_t>(0xFCF4 + X)) = A;
-            t(6);
-            m(0x4B) |= m(0x4C);
-            t(6);
-            t(8);
-            voice_sample(X);
-            A = static_cast<std::uint8_t>(X << 1);
-            t(2 + 2);
-            X = A;
-            t(2);
-            A = m(0x0104);
-            t(4);
-            m(static_cast<std::uint16_t>(0x014B + X)) = A;
-            t(6);
-            A = m(0x0105);
-            t(4);
-            m(static_cast<std::uint16_t>(0x014C + X)) = A;
-            t(6);
-            X = m(0x28);
-            t(3);
-            A = static_cast<std::uint8_t>(m(0x64) & 0x20);
-            t(3 + 2);
-            if (!br(A == 0)) {
-                m(0x5B) &= m(0x4D);
-                t(6 + 4);
-            } else {
-                m(0x5B) |= m(0x4C);
-                t(6);
-            }
-            if (!(m(0x08) & 0x20)) {
-                t(7);
-                unsupported(0x08C0);
-                return;
-            }
-            t(5);
-            A = static_cast<std::uint8_t>(m(0x64) & 0x40);
-            t(3 + 2);
-            if (br(A == 0)) {
-                unsupported(0x08C0);
-                return;
-            }
-            m(0x63) |= m(0x4C);
-            t(6 + 4);
-            A = static_cast<std::uint8_t>((m(0x63) | m(0x5E)) & m(0x4C));
-            t(3 + 3 + 3);
-            if (br(A == 0)) {
-                unsupported(0x08CE);
-                return;
-            }
-            m(0x5D) |= m(0x4C);
-            t(6);
-        }
+        dsp_voice_sample_switch();
+        if (unsupported_) return;
         --X;
         t(2);
         if (br(X & 0x80)) break;
@@ -909,95 +1360,8 @@ void Driver::dsp_tick() {
         mark(0x095F);
         t(8);
         poll();
-        m(0x28) = X;
-        t(4);
-        A = static_cast<std::uint8_t>(X + 0x08);
-        t(2 + 2 + 2);
-        m(0x2D) = A;
-        t(4);
-        A = m(static_cast<std::uint16_t>(0x67 + X));
-        t(4);
-        m(0x4F) = A;
-        t(4);
-        A = static_cast<std::uint8_t>(X << 1);
-        t(2 + 2);
-        X = A;
-        t(2);
-        A = m(static_cast<std::uint16_t>(0xFCD5 + X));
-        t(5);
-        m(0x4A) = A;
-        t(4);
-        A = m(static_cast<std::uint16_t>(0xFCD4 + X));
-        t(5);
-        m(0x49) = A;
-        t(4);
-        if (m(0x4F) & 0x04) {  // BBC $4F.2,$0993: Tonhöhen-Hüllkurve, Ergebnis - $04B0 zur Tonhöhe
-            t(5);
-            const std::uint8_t sx = X;
-            t(4);  // PUSH X
-            m(0x08) |= 0x04;
-            t(4);
-            t(8);
-            env_step();
-            m(0x08) &= static_cast<std::uint8_t>(~0x04);
-            t(4);
-            X = sx;
-            t(4);  // POP X
-            const std::uint16_t v = static_cast<std::uint16_t>(ya() + w16(0x49) - 0x04B0);
-            t(5 + 2 + 2);  // ADDW YA,$49; SETC; SBC A,#$B0
-            m(0x49) = static_cast<std::uint8_t>(v);
-            t(4 + 2 + 2);  // MOV $49,A; MOV A,Y; SBC A,#$04
-            m(0x4A) = static_cast<std::uint8_t>(v >> 8);
-            t(4);
-        } else {
-            t(7);
-        }
-        A = m(static_cast<std::uint16_t>(0x014C + X));
-        t(5);
-        Y = A;
-        t(2);
-        A = m(static_cast<std::uint16_t>(0x014B + X));
-        t(5);
-        set_ya(static_cast<std::uint16_t>(ya() + w16(0x49)));
-        t(5);
-        s16(0x3A, ya());
-        t(5);
-        Y = m(static_cast<std::uint16_t>(0xDB + X));
-        t(4);
-        A = m(static_cast<std::uint16_t>(0xDA + X));
-        t(4);
-        set_ya(static_cast<std::uint16_t>(ya() + w16(0x3A)));
-        t(5);
-        if (m(0x4F) & 0x40) {
-            t(7);
-            unsupported(0x09AA);
-            return;
-        }
-        t(5);
-        t(8);
-        pitch_calc();
-        s16(0x3A, ya());
-        t(5);
-        A = static_cast<std::uint8_t>(m(0x28) << 1);
-        t(3 + 2);
-        X = A;
-        t(2);
-        A = m(static_cast<std::uint16_t>(0x015C + X));
-        t(5);
-        Y = A;
-        t(2);
-        A = m(static_cast<std::uint16_t>(0x015B + X));
-        t(5);
-        set_ya(static_cast<std::uint16_t>(ya() + w16(0x3A)));
-        t(5);
-        X = m(0x28);
-        t(3);
-        m(static_cast<std::uint16_t>(0x0133 + X)) = A;
-        t(6);
-        A = Y;
-        t(2);
-        m(static_cast<std::uint16_t>(0x013B + X)) = A;
-        t(6);
+        dsp_voice_pitch();
+        if (unsupported_) return;
         --X;
         t(2);
         if (!br(!(X & 0x80))) break;
@@ -1011,200 +1375,8 @@ void Driver::dsp_tick() {
         mark(0x09CD);
         t(8);
         poll();
-        m(0x28) = X;
-        t(4);
-        A = X;
-        t(2 + 2 + 2);
-        m(0x2D) = A;
-        t(4);
-        A = m(static_cast<std::uint16_t>(0x0814 + X));
-        t(5);
-        m(0x4C) = A;
-        t(4);
-        A ^= 0xFF;
-        t(2);
-        m(0x4D) = A;
-        t(4);
-        A = m(static_cast<std::uint16_t>(0x67 + X));
-        t(4);
-        m(0x4F) = A;
-        t(4);
-        if (!(m(0x4F) & 0x01)) {
-            t(5);
-            A = m(static_cast<std::uint16_t>(0x0123 + X));
-            t(5);
-            Y = A;
-            t(2 + 3);
-        } else {
-            t(7);
-            t(8);
-            env_step();
-            Y = A;
-            t(2);
-            X = m(0x28);
-            t(3);
-            if (!(m(0x07) & 0x20)) {  // BBC $07.5,$09FC
-                t(7);
-            } else {
-                t(5);
-                A = 0;
-                t(2);
-                m(static_cast<std::uint16_t>(0x6F + X)) = A;
-                t(5);
-            }
-        }
-        mark(0x09FC);
-        A = 0x80;
-        t(2);
-        if (m(static_cast<std::uint16_t>(0x6F + X)) == A) {
-            t(6);
-            A = m(0x62);
-            t(3 + 4);
-        } else {
-            t(8);
-            A = m(0x61);
-            t(3);
-        }
-        mul_ya(A, Y);
-        t(9);
-        A = m(static_cast<std::uint16_t>(0x0392 + X));
-        t(5);
-        mul_ya(A, Y);
-        t(9);
-        A = Y;
-        t(2);
-        m(static_cast<std::uint16_t>(0x012B + X)) = A;
-        t(6);
-        m(0x39) = 0xC0;
-        t(5);
-        A = m(static_cast<std::uint16_t>(0x07DF + X));
-        t(5);
-        iow(4, 4, 0xF2, A);  // ENVX der Stimme
-        A = Y;
-        t(2 + 2);
-        const std::uint8_t envx = ior(3, 3, 0xF3);
-        const int diff = A - envx;
-        A = static_cast<std::uint8_t>(diff);
-        if (!br(diff >= 0)) {
-            m(0x39) = 0x80;
-            t(5);
-            A ^= 0xFF;
-            t(2);
-            ++A;
-            t(2);
-        }
-        m(0x3E) = A;
-        t(4);
-        A = static_cast<std::uint8_t>(m(0x4C) & m(0x59));
-        t(3 + 3);
-        if (br(A != 0)) {
-            unsupported(0x0A32);
-            return;
-        }
-        A = static_cast<std::uint8_t>(m(0x58) & m(0x4C));
-        t(3 + 3);
-        bool write_gain;
-        if (!br(A != 0)) {
-            mark(0x0A32);
-            A = m(0x3E);
-            t(3);
-            A >>= 1;
-            t(2);
-            bool direct = false;
-            if (!br(A != 0)) {
-                t(2);  // CMP Y,#$00
-                if (!br(Y != 0)) {
-                    A = 0x82;
-                    t(2 + 4);
-                    direct = true;
-                }
-            }
-            if (!direct) {
-                Y = 0x15;
-                t(2);
-                for (;;) {
-                    t(5);  // CMP A,$07B3+Y
-                    if (br(A < m(static_cast<std::uint16_t>(0x07B3 + Y)))) break;
-                    --Y;
-                    if (!br(Y != 0, 4, 6)) break;
-                }
-                A = m(static_cast<std::uint16_t>(0x07C9 + Y));
-                t(5);
-                A |= m(0x39);
-                t(3);
-            }
-            t(5);  // CMP A,$FCCC+X
-            write_gain = !br(A == m(static_cast<std::uint16_t>(0xFCCC + X)));
-            if (write_gain) {
-                Y = A;
-                t(2 + 4);
-            }
-        } else {
-            mark(0x0A55);
-            m(0x39) = 0;
-            t(5);
-            A = m(0x3E);
-            t(3 + 2);
-            if (!br(A < 0x60)) {
-                t(2);
-                if (br(Y < 0x60)) {
-                    unsupported(0x0A66);
-                    return;
-                }
-                Y = 0xDF;
-                t(2 + 4);
-            }
-            write_gain = true;
-        }
-        if (write_gain) {
-            mark(0x0A6C);
-            m(0x58) &= m(0x4D);
-            t(6);
-            A = m(static_cast<std::uint16_t>(0x07FF + X));
-            t(5);
-            iow(4, 4, 0xF2, A);
-            A = m(static_cast<std::uint16_t>(0x0228 + X));
-            t(5 + 4);
-            const bool echo_vol = (m(0x4C) & m(0x59)) != 0;
-            t(3 + 3 + 4);
-            if (br(echo_vol)) {
-                unsupported(0x0A88);
-                return;
-            }
-            iow(4, 4, 0xF3, A);  // VOL L
-            t(3);                // INC $F2
-            {
-                const std::uint8_t r = apu_.io_read(0xF2);
-                t(1);
-                apu_.io_write(0xF2, static_cast<std::uint8_t>(r + 1));
-            }
-            A = m(static_cast<std::uint16_t>(0x0230 + X));
-            t(5);
-            iow(4, 4, 0xF3, A);  // VOL R
-            A = m(static_cast<std::uint16_t>(0x07E7 + X));
-            t(5);
-            iow(4, 4, 0xF2, A);
-            iow(4, 4, 0xF3, Y);  // GAIN
-            A = Y;
-            t(2);
-            m(static_cast<std::uint16_t>(0xFCCC + X)) = A;
-            t(6);
-        }
-        mark(0x0A93);
-        A = m(static_cast<std::uint16_t>(0x07F7 + X));
-        t(5);
-        iow(4, 4, 0xF2, A);
-        Y = A;
-        t(2);
-        A = m(static_cast<std::uint16_t>(0x0133 + X));
-        t(5);
-        iow(4, 4, 0xF3, A);  // PITCH L
-        ++Y;
-        t(2);
-        iow(4, 4, 0xF2, Y);
-        A = m(static_cast<std::uint16_t>(0x013B + X));
-        t(5);
-        iow(4, 4, 0xF3, A);  // PITCH H
+        dsp_voice_envelope();
+        if (unsupported_) return;
         --X;
         t(2);
         if (br(X & 0x80)) break;
@@ -1233,64 +1405,108 @@ void Driver::dsp_tick() {
         mark(0x0AC8);
         t(8);
         poll();
-        A = m(static_cast<std::uint16_t>(0x006F + Y));
-        t(5);
-        if (!br(A == 0)) {
-            A = m(static_cast<std::uint16_t>(0x0067 + Y));
-            t(5);
-            m(0x4F) = A;
-            t(4);
-            if (m(0x4F) & 0x80) {
-                t(5);
-                unsupported(0x0AD8);
-                return;
-            }
-            t(7);
-            A = m(static_cast<std::uint16_t>(0x006F + Y));
-            t(5 + 2);
-            if (!br(A != 0x80)) {
-                A = static_cast<std::uint8_t>(m(static_cast<std::uint16_t>(0x0246 + Y)) & 0x02);
-                t(5 + 2);
-                if (br(A != 0)) {
-                    unsupported(0x0B01);
-                    return;
-                }
-                --m(static_cast<std::uint16_t>(0x78 + X));
-                t(5);
-                A = m(static_cast<std::uint16_t>(0x78 + X));
-                t(4);
-                if (A == m(0x05)) {
-                    t(5);
-                    unsupported(0x0AF4);
-                    return;
-                }
-                t(7);
-                A = static_cast<std::uint8_t>(m(static_cast<std::uint16_t>(0x78 + X)) |
-                                              m(static_cast<std::uint16_t>(0x79 + X)));
-                t(4 + 4);
-                if (!br(A != 0)) {
-                    A = 0;
-                    t(2);
-                    m(static_cast<std::uint16_t>(0x006F + Y)) = A;
-                    t(6);
-                }
-            }
-        }
-        X = static_cast<std::uint8_t>(X - 2);
-        t(2 + 2);
+        dsp_voice_hold();
+        if (unsupported_) return;
         --Y;
         t(2);
         if (!br(!(Y & 0x80))) break;
     }
     t(8);
     poll();
+    fade_step();
+}
+
+// $0B09: Ausblenden bzw. Einblenden (Kommandos $10, $12, $24): alle $0243 Ticks die Echo-Lautstärke $023B um $D1
+// in Richtung $D0 verschieben, auf 0..$7F begrenzt; am Ende mit $07.2 alle Stimmen abschalten. Enthält das RET
+// von $0830.
+void Driver::fade_step() {
     Y = m(0x0243);
     t(4);
-    if (!br(Y == 0)) {
-        unsupported(0x0B0E);
+    if (br(Y == 0)) {  // BEQ $0B62
+        t(5);
         return;
     }
+    --m(0xCF);
+    if (br(m(0xCF) != 0, 5, 7)) {  // DBNZ $CF,$0B62
+        t(5);
+        return;
+    }
+    m(0xCF) = Y;
+    t(4);
+    A = m(0x023B);
+    t(4);
+    X = m(0xD0);
+    t(3);
+    if (fade_limit()) {  // $0B30: Ziel erreicht
+        Y = 0;
+        t(2);
+        m(0x0243) = Y;
+        t(5);
+    }
+    X = A;
+    t(2);
+    t(4);  // CMP A,!$0244
+    if (!br(A < m(0x0244))) {
+        A = m(0x0244);
+        t(4);
+    }
+    m(0x0238) = A;
     t(5);
+    A = X;
+    t(2);
+    m(0x023B) = A;
+    t(5);
+    m(0x023C) = A;
+    t(5);
+    t(4);  // CMP A,!$0245
+    if (!br(A < m(0x0245))) {
+        A = m(0x0245);
+        t(4);
+    }
+    m(0x0239) = A;
+    t(5);
+    A = m(0x0243);
+    t(4);
+    if (br(A != 0)) {  // BNE $0B62
+        t(5);
+        return;
+    }
+    t(4);                         // MOV1 C,$0007.2
+    if (br(!(m(0x07) & 0x04))) {  // BCC $0B62
+        t(5);
+        return;
+    }
+    Y = 0x80;
+    t(2);
+    t(3);  // JMP $0D52, dessen RET beendet $0830
+    voice_keyoff_all(Y);
+}
+
+// $0B18: einen Schritt verschieben (X = Richtung $D0); true, wenn die Grenze 0 bzw. $7F erreicht ist.
+bool Driver::fade_limit() {
+    if (!br(X & 0x80)) {  // BMI $0B27: aufwärts
+        const int sum = A + m(0xD1);
+        t(2 + 3);
+        if (br(sum > 0xFF)) {  // BCS $0B23
+            A = 0x7F;
+            t(2 + 4);
+            return true;
+        }
+        A = static_cast<std::uint8_t>(sum);
+        t(2);                            // CMP A,#$7F
+        if (br(A < 0x7F)) return false;  // BCC $0B35
+        A = 0x7F;
+        t(2 + 4);
+        return true;
+    }
+    const int diff = A - m(0xD1);  // abwärts
+    A = static_cast<std::uint8_t>(diff);
+    t(2 + 3);
+    if (br(A == 0)) return true;      // BEQ $0B30
+    if (br(diff >= 0)) return false;  // BCS $0B35
+    A = 0;
+    t(2);
+    return true;
 }
 
 // $143A: Sample der Stimme X umschalten (DIR-Platz $0200+4X neu belegen, dabei kurz SRCN 9 mit der alten
