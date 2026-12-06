@@ -37,9 +37,12 @@
   "gfx_tile_and_scroll",
   "launcher_plays_room",
   "launcher_starts_invisible_and_quits",
-  "load_menu_matches_oracle",
+  "load_menu_load",
+  "load_menu_new_game",
+  "menu_number_groups_thousands",
   "name_entry_data",
-  "name_entry_matches_oracle",
+  "name_entry_oracle_boy",
+  "name_entry_oracle_ext",
   "rom_check_real_releases",
   "rom_check_synthetic",
   "rom_check_tempfile",
@@ -49,9 +52,11 @@
   "room_all_decode",
   "room_slot_chr",
   "save_checksum_and_slots",
-  "save_matches_game",
+  "save_from_game_loads",
+  "save_ours_loads_in_game",
   "setup_rejects_bad_roms",
   "setup_rejects_unsupported_release",
+  "text_all_decode",
   "text_all_match_python",
   "text_expand_synthetic",
   "text_fonts",
@@ -125,8 +130,8 @@
    666
   ],
   "oracle_pixel_exact": [
-   102,
-   102
+   123,
+   123
   ],
   "ppu_dumps_pixel_exact": [
    119,
