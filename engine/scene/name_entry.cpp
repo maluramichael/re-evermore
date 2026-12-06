@@ -8,6 +8,29 @@
 namespace evermore {
 namespace {
 
+// ROM-Adressen der Namenseingabe (SNES-Adressen, HiROM).
+constexpr std::uint32_t kTitleText = 0xC52065;  // "Enter Character Name"
+constexpr std::uint32_t kHelpText = 0xC5207A;
+constexpr std::uint32_t kDefaultBoy = 0xC50711;
+constexpr std::uint32_t kDefaultDog = 0xC50712;
+constexpr std::uint32_t kPatternTiles = 0xC41FF4;   // Fenstermuster 0, 0xA0 Byte
+constexpr std::uint32_t kPatternTiles2 = 0xC42054;  // 0x10 Byte
+constexpr std::uint32_t kBorderTiles = 0xC42534;    // 0x80 Byte
+constexpr std::uint32_t kBg1Chr = 0xC425B4;         // 0x1000 Byte
+constexpr std::uint32_t kBg1Map = 0xC43634;         // 0x700 Byte
+constexpr std::uint32_t kPalText = 0xC424E4;
+constexpr std::uint32_t kPalPattern = 0xC424C4;
+constexpr std::uint32_t kPalBorder = 0xC4252C;
+constexpr std::uint32_t kPalBg1 = 0xC435B4;
+constexpr std::uint32_t kPalObj = 0x90A8D2;
+constexpr std::uint32_t kGridCursor = 0xCD335A;  // Metasprite
+constexpr std::uint32_t kNameCursor = 0xCD3353;  // Metasprite
+// Sprite-Grafikblöcke: Tabellen $D9:0000 (8x8) und $EE:0000 (16x16), 3 Byte je Block; Bank des Blocks = Byte 2
+// & 0x7F + 0x52 bzw. + 0x5A.
+constexpr std::uint32_t kBlockTable8 = 0xD90000;
+constexpr std::uint32_t kBlockTable16 = 0xEE0000;
+constexpr unsigned kBlockBank8 = 0x52, kBlockBank16 = 0x5A;
+
 // Metasprite: [count][dataoff], dann count Teile zu 5 Byte (flags, x, y, block).
 std::vector<SpriteChunk> metasprite(Bytes rom, std::uint32_t snes) {
     const std::size_t base = rom_offset(snes);
@@ -29,9 +52,10 @@ std::vector<SpriteChunk> metasprite(Bytes rom, std::uint32_t snes) {
 // 8x8 über $D90000 (Bank Byte2 & 0x7F + 0x52, 32 Byte), 16x16 über $EE0000 (+ 0x5A, 128 Byte); Bit 7 von Byte 2:
 // Nullwort-Codec, je Statusbyte 8 Wörter, gesetztes Bit = 0x0000, sonst zwei Bytes.
 std::vector<std::uint8_t> sprite_block(Bytes rom, std::uint16_t block, bool big) {
-    const std::size_t e = (big ? 0x2E0000u : 0x190000u) + 3u * block;
+    const std::size_t e = rom_offset(big ? kBlockTable16 : kBlockTable8) + 3u * block;
     const unsigned b2 = rom_u8(rom, e + 2);
-    const auto snes = static_cast<std::uint32_t>(((b2 & 0x7Fu) + (big ? 0x5Au : 0x52u)) << 16 | rom_u16(rom, e));
+    const auto snes =
+        static_cast<std::uint32_t>(((b2 & 0x7Fu) + (big ? kBlockBank16 : kBlockBank8)) << 16 | rom_u16(rom, e));
     const std::size_t addr = rom_offset(snes);
     const std::size_t n = big ? 128 : 32;
     if (!(b2 & 0x80)) return rom_bytes(rom, addr, n);
@@ -63,23 +87,23 @@ NameEntryData extract_name_entry(Bytes rom) {
     d.chars = name_chars(rom);
     if (d.chars.size() != kNameGridCells)
         throw std::runtime_error("Namenseingabe: Zeichenraster $8C:B9B9 hat nicht 72 Codes");
-    d.title_text = rom_cstr(rom, rom_offset(0xC52065), true);
-    d.help_text = rom_cstr(rom, rom_offset(0xC5207A), true);
-    d.default_boy = rom_cstr(rom, rom_offset(0xC50711));
-    d.default_dog = rom_cstr(rom, rom_offset(0xC50712));
+    d.title_text = rom_cstr(rom, rom_offset(kTitleText), true);
+    d.help_text = rom_cstr(rom, rom_offset(kHelpText), true);
+    d.default_boy = rom_cstr(rom, rom_offset(kDefaultBoy));
+    d.default_dog = rom_cstr(rom, rom_offset(kDefaultDog));
     d.win_pattern = window_pattern(rom);
-    d.pattern_tiles = rom_at(rom, 0xC41FF4, 0xA0);
-    d.pattern_tiles2 = rom_at(rom, 0xC42054, 0x10);
-    d.border_tiles = rom_at(rom, 0xC42534, 0x80);
-    d.bg1_chr = rom_at(rom, 0xC425B4, 0x1000);
-    d.bg1_map = rom_at(rom, 0xC43634, 0x700);
-    d.pal_text = rom_at(rom, 0xC424E4, 8);
-    d.pal_pattern = rom_at(rom, 0xC424C4, 8);
-    d.pal_border = rom_at(rom, 0xC4252C, 8);
-    d.pal_bg1 = rom_at(rom, 0xC435B4, 0x80);
-    d.pal_obj = rom_at(rom, 0x90A8D2, 0x1E);
-    d.grid_cursor = metasprite(rom, 0xCD335A);
-    d.name_cursor = metasprite(rom, 0xCD3353);
+    d.pattern_tiles = rom_at(rom, kPatternTiles, 0xA0);
+    d.pattern_tiles2 = rom_at(rom, kPatternTiles2, 0x10);
+    d.border_tiles = rom_at(rom, kBorderTiles, 0x80);
+    d.bg1_chr = rom_at(rom, kBg1Chr, 0x1000);
+    d.bg1_map = rom_at(rom, kBg1Map, 0x700);
+    d.pal_text = rom_at(rom, kPalText, 8);
+    d.pal_pattern = rom_at(rom, kPalPattern, 8);
+    d.pal_border = rom_at(rom, kPalBorder, 8);
+    d.pal_bg1 = rom_at(rom, kPalBg1, 0x80);
+    d.pal_obj = rom_at(rom, kPalObj, 0x1E);
+    d.grid_cursor = metasprite(rom, kGridCursor);
+    d.name_cursor = metasprite(rom, kNameCursor);
     if (d.grid_cursor.size() != 4 || d.name_cursor.size() != 1)
         throw std::runtime_error("Namenseingabe: Metasprites $CD:335A/$CD:3353 kaputt");
     for (const auto& c : d.grid_cursor) d.grid_blocks.push_back(sprite_block(rom, c.block, false));
@@ -87,7 +111,7 @@ NameEntryData extract_name_entry(Bytes rom) {
     return d;
 }
 
-TextWindow menu_window(const WindowPattern& pattern, int width, int height, int top, int line_gap) {
+TextWindow menu_window(int width, int height, int top, int line_gap) {
     TextWindow t;
     t.space = 4;
     t.spacing = 1;
@@ -96,7 +120,6 @@ TextWindow menu_window(const WindowPattern& pattern, int width, int height, int 
     t.top = top;
     t.width = width;
     t.height = height;
-    t.pattern = pattern;
     text_window_clear(t);
     return t;
 }
@@ -107,7 +130,7 @@ NameEntryState::NameEntryState(const NameEntryData& data, int first_frame, Who w
       frame_(first_frame),
       first_(first_frame),
       name_(who == Who::Boy ? data.default_boy : data.default_dog),
-      name_win_(menu_window(data.win_pattern, kNameWinWidth, kNameWinHeight, kNameWinTop, 1)) {
+      name_win_(menu_window(kNameWinWidth, kNameWinHeight, kNameWinTop, 1)) {
     if (!name_.empty()) {
         std::vector<std::uint8_t> nm = name_;
         nm.push_back(0);
@@ -192,8 +215,9 @@ void NameEntryState::add_char(std::uint8_t c) {
 }
 
 void NameEntryState::delete_char() {
-    // $8CBDA9: letztes Zeichen weg; Leerzeichen nur Cursor zurück, sonst Rechteck (Breite + 1) x (Höhe + 1) ab der
-    // neuen Position mit der Hintergrundkachel überschreiben ($8CACE6).
+    // $8CBDA9: letztes Zeichen weg; ein Leerzeichen setzt nur die Schreibposition zurück. Sonst überschreibt das Spiel
+    // das Rechteck (Breite + 1) x (Höhe + 1) ab der neuen Position mit der Hintergrundkachel ($8CACE6), genau Glyphe
+    // und Schatten des letzten Zeichens: dessen Eintrag fällt weg, die Schreibposition geht an seinen Anfang.
     if (name_.empty()) return;
     const std::uint8_t c = name_.back();
     name_.pop_back();
@@ -202,21 +226,9 @@ void NameEntryState::delete_char() {
         w.x -= w.space;
         return;
     }
-    const int g = glyph_index(c);
-    if (g < 0) return;  // add_char nimmt nur Zeichen mit Glyphe an
-    const int width = d_.font.glyphs[static_cast<std::size_t>(g)].width;
-    w.x = (w.x - w.spacing - width) & 0xFF;
-    const int hp = w.height * 8;
-    for (int yy = w.y; yy < w.y + d_.font.height + 1 && yy < hp; ++yy)
-        for (int xx = w.x; xx < w.x + width + 1 && xx < w.width * 8; ++xx) {
-            const std::size_t o =
-                static_cast<std::size_t>(xx >> 3) * static_cast<std::size_t>(hp) * 2 + static_cast<std::size_t>(yy) * 2;
-            const unsigned bit = 0x80u >> (xx & 7);
-            for (std::size_t p = 0; p < 2; ++p) {
-                const auto want = static_cast<std::uint8_t>(w.pattern[static_cast<std::size_t>(yy & 7) * 2 + p] & bit);
-                w.tiles[o + p] = static_cast<std::uint8_t>((w.tiles[o + p] & ~bit) | want);
-            }
-        }
+    if (w.glyphs.empty()) return;
+    w.x = w.glyphs.back().x;
+    w.glyphs.pop_back();
     ++name_revision_;
 }
 
@@ -247,8 +259,8 @@ void NameEntryState::step(std::uint16_t buttons) {
         // $8CBF53, ein Schritt pro Bild ($8CBA02), dann $8D824F zurück in die Eingabe ($8CBBE4 legt die Cursor
         // neu an, die Cursorposition bleibt).
         const int k = f - flash_frame_;
-        if (k >= 1 && k <= static_cast<int>(kMosaicFlash.size())) flash_step_ = k;
-        if (k == static_cast<int>(kMosaicFlash.size()) + 1) {
+        if (k >= 1 && k <= kMenuFlashSteps) flash_step_ = k;
+        if (k == kMenuFlashSteps + 1) {
             flash_frame_ = -1;
             create_cursors();
         }

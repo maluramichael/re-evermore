@@ -8,6 +8,11 @@ namespace evermore {
 namespace {
 
 constexpr std::uint32_t kMenuTextPalette = 0xC42524;  // $8DC6E1
+constexpr std::uint32_t kNewGameText = 0xC521F7;
+constexpr std::uint32_t kEmptyText = 0xC521F1;
+constexpr std::uint32_t kLvText = 0xC521E1;
+constexpr std::uint32_t kHpText = 0xC521E6;
+constexpr std::uint32_t kExpText = 0xC521EB;
 
 std::vector<std::uint8_t> terminated(std::vector<std::uint8_t> s) {
     s.push_back(0);
@@ -19,11 +24,11 @@ std::vector<std::uint8_t> terminated(std::vector<std::uint8_t> s) {
 LoadMenuData extract_load_menu(Bytes rom) {
     LoadMenuData d;
     d.pal_text = rom_bytes(rom, rom_offset(kMenuTextPalette), 8);
-    d.new_game = rom_cstr(rom, rom_offset(0xC521F7), true);
-    d.empty = rom_cstr(rom, rom_offset(0xC521F1), true);
-    d.lv = rom_cstr(rom, rom_offset(0xC521E1), true);
-    d.hp = rom_cstr(rom, rom_offset(0xC521E6), true);
-    d.exp = rom_cstr(rom, rom_offset(0xC521EB), true);
+    d.new_game = rom_cstr(rom, rom_offset(kNewGameText), true);
+    d.empty = rom_cstr(rom, rom_offset(kEmptyText), true);
+    d.lv = rom_cstr(rom, rom_offset(kLvText), true);
+    d.hp = rom_cstr(rom, rom_offset(kHpText), true);
+    d.exp = rom_cstr(rom, rom_offset(kExpText), true);
     return d;
 }
 
@@ -52,7 +57,7 @@ SlotSummary slot_summary(const Sram& sram, int k) {
 }
 
 LoadMenuState::LoadMenuState(const NameEntryData& base, const LoadMenuData& data, const Sram& sram, int first_frame)
-    : frame_(first_frame), first_(first_frame), cursor_((sram.bytes[1] & 7) / 2) {  // $808B73: $0B3B = $306001 & 7
+    : frame_(first_frame), first_(first_frame), cursor_(sram.last_slot()) {  // $808B73: $0B3B = $306001 & 7
     build_windows(base, data, sram);
 }
 
@@ -61,12 +66,12 @@ void LoadMenuState::build_windows(const NameEntryData& base, const LoadMenuData&
     // bei x = $70 "LV: " und LV, bei x = $A8 "HP: " und HP, neue Zeile ($8DCA1F: A = $0A, JSL $8CA761), Name des
     // Jungen, bei x = $70 "Exp: " und Exp. Ein leerer: "Empty" in Farbe 3.
     const Font& f = base.font;
-    windows_[0] = menu_window(base.win_pattern, 28, 2, 3, 0);
+    windows_[0] = menu_window(28, 2, 3, 0);
     windows_[0].flags |= kTextCenter;
     text_draw(windows_[0], f, d.new_game);
     for (int k = 0; k < kSaveSlots; ++k) {
         TextWindow& w = windows_[static_cast<std::size_t>(k) + 1];
-        w = menu_window(base.win_pattern, 28, 3, 0, -1);
+        w = menu_window(28, 3, 0, -1);
         const SlotSummary s = slot_summary(sram, k);
         valid_[static_cast<std::size_t>(k)] = s.valid;
         if (!s.valid) {
@@ -134,7 +139,7 @@ void LoadMenuState::step(std::uint16_t buttons) {
         loop_on_ = true;
     } else if (flash_next_ > 0) {
         flash_step_ = flash_next_;
-        flash_next_ = flash_next_ < static_cast<int>(kMosaicFlash.size()) ? flash_next_ + 1 : 0;
+        flash_next_ = flash_next_ < kMenuFlashSteps ? flash_next_ + 1 : 0;
     } else if (loop_on_ && choice_ == Choice::None) {
         handle(repeat_.update(buttons));
     }

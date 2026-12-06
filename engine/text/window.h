@@ -3,12 +3,12 @@
 // soe/fonts.py TextWindow, docs/text.md), ohne ROM-Code und ohne ROM-Zugriff zur Laufzeit.
 //
 // Das Spiel hält je Fenster eine Struktur ab $7E:034D (Felder unten mit ihrem Offset) und einen Kachelpuffer im
-// WRAM. TextWindow ist der Inhalt mit Bedeutung: Schreibposition, Abstände, Flags, Größe und das gezeichnete Bild
-// (2bpp-Kacheln spaltenweise, erst alle Zeilen der ersten Kachelspalte, dann die nächste, wie der Puffer des
-// Spiels). Wo das Fenster im VRAM und in der Tilemap liegt, steht in text/window_snes.h. Der Setzer $8CA198 misst
-// Wort für Wort, bricht um, wenn das Wort nicht mehr in die Zeile passt, und zeichnet die Zeile über
-// $8CA761/$8CA960: Glyphe in Farbe 1, Schatten einen Pixel rechts und einen tiefer in Farbe 2 (0x8F schaltet ihn
-// ab), mit Flag 8 Farbe 3, mit Flag 4 (0x98) Glyphe 2 und Schatten 1.
+// WRAM. TextWindow ist der Inhalt mit Bedeutung: Schreibposition, Abstände, Flags, Größe und die gesetzten Glyphen
+// mit Position, Farbe und Schatten. Die Kacheln im SNES-Format (2bpp, spaltenweise wie der Puffer des Spiels) und
+// die Lage im VRAM und in der Tilemap baut text/window_snes.h. Der Setzer $8CA198 misst Wort für Wort, bricht um,
+// wenn das Wort nicht mehr in die Zeile passt, und setzt die Zeile über $8CA761/$8CA960: Glyphe in Farbe 1,
+// Schatten einen Pixel rechts und einen tiefer in Farbe 2 (0x8F schaltet ihn ab), mit Flag 8 Farbe 3, mit Flag 4
+// (0x98) Glyphe 2 und Schatten 1.
 #include <array>
 #include <cstdint>
 #include <span>
@@ -31,9 +31,14 @@ constexpr unsigned kTextSlow = 0x40;
 constexpr unsigned kTextDone = 0x80;
 constexpr unsigned kTextNoWrap = 0x400;
 
-// Hintergrundkachel der Fenster ($26, Offset in Bank $C4); 0x1F64 ist das Muster 0 (16 Nullbytes, leer).
-constexpr std::uint16_t kWindowPattern0 = 0x1F64;
-using WindowPattern = std::array<std::uint8_t, 16>;
+// Eine gesetzte Glyphe: Bild, Lage in Pixeln im Fenster, Darstellung (kTextNoShadow, kTextInverted, kTextColor3
+// zum Zeitpunkt des Setzens). Fettdruck setzt dieselbe Glyphe zweimal, einen Pixel versetzt.
+struct PlacedGlyph {
+    Glyph glyph;
+    int height = 0, columns = 0;  // der Schrift
+    int x = 0, y = 0;
+    unsigned style = 0;
+};
 
 struct TextWindow {
     int x = 0;                        // $00 Schreibposition in Pixeln
@@ -46,14 +51,11 @@ struct TextWindow {
     unsigned flags = 0;               // $12, kText*
     int width = 0;                    // $1C Breite in Kacheln
     int height = 0;                   // $1E Höhe in Kacheln
-    WindowPattern pattern{};          // Hintergrundkachel (2bpp), bei der Extraktion aus Bank $C4 geholt
-    std::vector<std::uint8_t> tiles;  // gezeichnetes Bild, 16 * width * height Byte
+    std::vector<PlacedGlyph> glyphs;  // in der Reihenfolge des Setzens (spätere überdecken frühere)
 };
 
-// Hintergrundkachel an offset in Bank $C4 (Extraktion, wirft bei zu kurzer ROM).
-WindowPattern window_pattern(Bytes rom, std::uint16_t offset = kWindowPattern0);
-
-// Leert das Fenster wie $8CB2F2: jede Kachel wird die Hintergrundkachel, Schreibposition auf Rand und erste Zeile.
+// Leert das Fenster wie $8CB2F2 (alle Kacheln werden die Hintergrundkachel): keine Glyphen, Schreibposition auf
+// Rand und erste Zeile.
 void text_window_clear(TextWindow& w);
 
 // Wo der Setzer anhält.
@@ -109,7 +111,7 @@ private:
     bool clear_on_resume_ = false;
 };
 
-// Zeichnet Glyphe g an (x, y) in den Kachelpuffer wie $8CA960 (Schatten und Farben nach w.flags).
+// Setzt Glyphe g an (x, y) wie $8CA960, Darstellung nach w.flags.
 void text_blit(TextWindow& w, const Font& font, int glyph, int x, int y);
 
 // Neue Zeile wie $8CA761 mit 0x0A (direkter Aufruf, nicht über den Setzer): x auf den Rand, y um Zeilenhöhe und

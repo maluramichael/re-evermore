@@ -1,10 +1,14 @@
 #pragma once
-// SNES-Ausgabe der Textfenster: wo der Kachelpuffer eines TextWindow im VRAM liegt und wie die Tilemap auf ihn
-// zeigt (Felder $14, $16, $1A, $28 der Fensterstruktur), dazu die Rahmen. Spiellogik braucht das nicht; eine eigene
-// Ausgabe ohne SNES-Grenzen zeichnet TextWindow::tiles direkt.
+// SNES-Ausgabe der Textfenster: die Kacheln eines TextWindow im 2bpp-Format des Spiels (Hintergrundkachel, dann
+// die Glyphen wie $8CA960 sie in die Bitebenen schreibt), wo sie im VRAM liegen und wie die Tilemap auf sie zeigt
+// (Felder $14, $16, $1A, $26, $28 der Fensterstruktur), dazu die Rahmen. Spiellogik braucht das nicht; eine eigene
+// Ausgabe ohne SNES-Grenzen zeichnet TextWindow::glyphs direkt.
+#include <array>
 #include <cstdint>
 #include <span>
+#include <vector>
 
+#include "codec/codecs.h"
 #include "text/window.h"
 
 namespace evermore {
@@ -12,6 +16,16 @@ namespace evermore {
 constexpr int kTextMapWord = 0x0800;               // BG-Tilemap der Fenster im VRAM (Wortadresse), Spiegel $7F:C800
 constexpr std::uint16_t kBorderTile = 0x0BF0;      // Rahmen: 0BF0 links oben ... 0BF7 rechts unten, Palette 2
 constexpr std::uint16_t kBorderSelected = 0xCBF7;  // $8CBA8C: dieselben Kacheln gespiegelt, $CBF7 - Teil
+
+// Hintergrundkachel der Fenster ($26, Offset in Bank $C4); 0x1F64 ist das Muster 0 (16 Nullbytes, leer).
+constexpr std::uint16_t kWindowPattern0 = 0x1F64;
+using WindowPattern = std::array<std::uint8_t, 16>;
+
+// Hintergrundkachel an offset in Bank $C4 (Extraktion, wirft bei zu kurzer ROM).
+WindowPattern window_pattern(Bytes rom, std::uint16_t offset = kWindowPattern0);
+
+// Die Kacheln des Fensters wie der WRAM-Puffer des Spiels: 16 * width * height Byte, spaltenweise.
+std::vector<std::uint8_t> text_window_tiles(const TextWindow& w, const WindowPattern& pattern);
 
 struct WindowPlacement {
     int map_row = 0;         // $14 Tilemap-Zeile der linken oberen Kachel
@@ -21,7 +35,8 @@ struct WindowPlacement {
 };
 
 // Schreibt die Kacheln des Fensters an vram_word * 2 ins VRAM (64 KiB, Byteadressen).
-void text_window_upload(const TextWindow& w, const WindowPlacement& p, std::span<std::uint8_t> vram);
+void text_window_upload(const TextWindow& w, const WindowPattern& pattern, const WindowPlacement& p,
+                        std::span<std::uint8_t> vram);
 // Tilemap-Einträge des Fensters wie $8CB0A0: (vram_word >> 3 | 0x2000 | attr) + Spalte * Höhe + Zeile an
 // (map_row + Zeile, map_col + Spalte) der 32x32-Tilemap bei map_word.
 void text_window_tilemap(const TextWindow& w, const WindowPlacement& p, std::span<std::uint8_t> vram,

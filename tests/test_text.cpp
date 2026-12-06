@@ -245,11 +245,11 @@ EVERMORE_TEST(text_window_synthetic) {
     w.width = 2;
     w.height = 1;
     const WindowPlacement p{1, 3, 0x10, 0};
-    w.tiles.assign(32, 0);
     w.x = 3;
     w.y = 0;
     text_blit(w, f, 0x21, w.x, w.y);
-    check(w.tiles[0] == 0x1C && w.tiles[1] == 0x00 && w.tiles[2] == 0x00 && w.tiles[3] == 0x0E,
+    const auto tiles = text_window_tiles(w, WindowPattern{});
+    check(tiles.size() == 32 && tiles[0] == 0x1C && tiles[1] == 0x00 && tiles[2] == 0x00 && tiles[3] == 0x0E,
           "Glyphe Farbe 1, Schatten Farbe 2");
     std::vector<std::uint8_t> vram(0x10000, 0);
     text_window_tilemap(w, p, vram);
@@ -268,10 +268,8 @@ EVERMORE_TEST_DATA(text_windows_match_oracle) {
     for (const WindowCase& c : kWindowCases) {
         const auto vram = read_file(dir + c.dump + "_vram.bin");
         const auto wram = read_file(dir + c.dump + "_wram.bin");
-        if (vram.size() != 0x10000 || wram.size() != 0x20000) {
-            std::printf("  Hinweis: Abzug %s fehlt in %s (tools/text_probe.py), ausgelassen\n", c.dump, dir.c_str());
-            continue;
-        }
+        if (vram.size() != 0x10000 || wram.size() != 0x20000)
+            return evermore::test::skip(std::string("Abzug ") + c.dump + " fehlt in " + dir + " (tools/text_probe.py)");
         ++run;
         char name[64];
         std::snprintf(name, sizeof name, "%s $%04X", c.dump, c.wram);
@@ -284,7 +282,6 @@ EVERMORE_TEST_DATA(text_windows_match_oracle) {
                             f16(0x16) == p.map_col && f16(0x1A) == p.vram_word && f16(0x1C) == w.width &&
                             f16(0x1E) == w.height && f16(0x26) == kWindowPattern0 && f16(0x28) == p.attr;
         check(def_ok, std::string(name) + ": Fensterdefinition gleich der Struktur im WRAM");
-        w.pattern = window_pattern(rom);
         text_window_clear(w);
         if (c.grid) {
             const auto codes = name_chars(rom);
@@ -306,7 +303,8 @@ EVERMORE_TEST_DATA(text_windows_match_oracle) {
         // Kacheln
         const std::size_t base = static_cast<std::size_t>(p.vram_word) * 2;
         size_t eq = 0;
-        for (size_t i = 0; i < w.tiles.size(); ++i) eq += w.tiles[i] == vram[base + i] ? 1 : 0;
+        const auto tiles = text_window_tiles(w, window_pattern(rom));
+        for (size_t i = 0; i < tiles.size(); ++i) eq += tiles[i] == vram[base + i] ? 1 : 0;
         // Tilemap im Rechteck des Fensters, mit Rahmen
         std::vector<std::uint8_t> map(0x10000, 0);
         text_window_tilemap(w, p, map);
@@ -319,13 +317,12 @@ EVERMORE_TEST_DATA(text_windows_match_oracle) {
                 const std::size_t o = 0x1000 + static_cast<std::size_t>(r * 32 + col) * 2;
                 map_ok = map_ok && map[o] == vram[o] && map[o + 1] == vram[o + 1];
             }
-        const bool ok = eq == w.tiles.size() && map_ok;
+        const bool ok = eq == tiles.size() && map_ok;
         same += ok ? 1 : 0;
-        check(ok, std::string(name) + ": Kacheln " + std::to_string(eq) + "/" + std::to_string(w.tiles.size()) +
+        check(ok, std::string(name) + ": Kacheln " + std::to_string(eq) + "/" + std::to_string(tiles.size()) +
                       (map_ok ? ", Tilemap gleich" : ", Tilemap weicht ab"));
     }
-    if (run == 0) return evermore::test::skip("keine Textfenster-Abzüge in " + dir + " (tools/text_probe.py)");
     check(same == run,
           "alle Textfenster gleich dem Spiel (" + std::to_string(same) + " von " + std::to_string(run) + ")");
-    if (run) evermore::test::progress("text_windows_oracle", same, run);
+    evermore::test::progress("text_windows_oracle", same, run);
 }

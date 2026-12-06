@@ -39,7 +39,7 @@ void LoadMenuSnes::setup(const LoadMenuState& st) {
     for (int c = -1; c < kSaveSlots; ++c) border(c, false);
     for (std::size_t i = 0; i < st.windows().size(); ++i) {
         text_window_tilemap(st.windows()[i], kWin[i], mirror_.map());
-        text_window_upload(st.windows()[i], kWin[i], ppu_.vram);
+        text_window_upload(st.windows()[i], base_.win_pattern, kWin[i], ppu_.vram);
     }
     mirror_.upload(ppu_.vram);
     shown_cursor_ = st.cursor();

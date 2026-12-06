@@ -16,6 +16,9 @@ namespace evermore {
 class LoadMenuSnes {
 public:
     LoadMenuSnes(const NameEntryData& base, const LoadMenuData& data, const PpuState& start);
+    // hält Referenzen auf die Daten
+    LoadMenuSnes(NameEntryData&&, const LoadMenuData&, const PpuState&) = delete;
+    LoadMenuSnes(const NameEntryData&, LoadMenuData&&, const PpuState&) = delete;
     // Nach LoadMenuState::step: das Bild, das daraus entsteht.
     void render(const LoadMenuState& st);
     const PpuState& ppu() const { return ppu_; }
@@ -44,6 +47,8 @@ public:
     LoadMenuScene(const NameEntryData& base, const LoadMenuData& data, const Sram& sram, const PpuState& start,
                   int first_frame)
         : state_(base, data, sram, first_frame), snes_(base, data, start) {}
+    LoadMenuScene(NameEntryData&&, const LoadMenuData&, const Sram&, const PpuState&, int) = delete;
+    LoadMenuScene(const NameEntryData&, LoadMenuData&&, const Sram&, const PpuState&, int) = delete;
 
     int frame() const { return state_.frame(); }
     const PpuState& state() const { return snes_.ppu(); }

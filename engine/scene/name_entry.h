@@ -22,9 +22,10 @@
 #include <vector>
 
 #include "codec/codecs.h"
-#include "scene/snes_frame.h"
+#include "scene/pad.h"
 #include "text/font.h"
 #include "text/window.h"
+#include "text/window_snes.h"
 
 namespace evermore {
 
@@ -34,6 +35,9 @@ struct SpriteChunk {
     int x = 0, y = 0;
     std::uint16_t block = 0;
 };
+
+// $8CBF53: Bilder des Mosaik-Blinkens (leerer Name, leerer Platz im Lademenü).
+constexpr int kMenuFlashSteps = 10;
 
 constexpr int kNameGridCols = 18;
 constexpr int kNameGridCells = 72;
@@ -66,8 +70,8 @@ struct NameEntryData {
 NameEntryData extract_name_entry(Bytes rom);
 
 // Leeres Fenster mit der Fensterstruktur des Spiels: Größe in Kacheln, erste Textzeile, Zeilenabstand; Leerzeichen
-// 4, Abstand 1, Rand 0, Kacheln mit dem Fenstermuster gefüllt (gemeinsam mit dem Lademenü).
-TextWindow menu_window(const WindowPattern& pattern, int width, int height, int top, int line_gap);
+// 4, Abstand 1, Rand 0 (gemeinsam mit dem Lademenü).
+TextWindow menu_window(int width, int height, int top, int line_gap);
 
 class NameEntryState {
 public:
@@ -84,6 +88,7 @@ public:
     static constexpr int kNameWinWidth = 13, kNameWinHeight = 2, kNameWinTop = 2;
 
     NameEntryState(const NameEntryData& data, int first_frame, Who who, From from);
+    NameEntryState(NameEntryData&&, int, Who, From) = delete;  // hält eine Referenz auf die Daten
 
     // Ein Bild weiter; buttons: im laufenden Bild abgefragt.
     void step(std::uint16_t buttons);
@@ -95,7 +100,8 @@ public:
     // Eingegebener Name (Zeichencodes), wie im Puffer $7E:2210 bzw. $7E:2234.
     const std::vector<std::uint8_t>& name() const { return name_; }
     const TextWindow& name_window() const { return name_win_; }
-    // Zählt jede Änderung des Namensfensters (die Ausgabe lädt es dann neu).
+    // Zählt jede Änderung am Bild des Namensfensters (Glyphen; die Ausgabe lädt es dann neu). Ein gelöschtes
+    // Leerzeichen bewegt nur die Schreibposition und zählt nicht.
     int name_revision() const { return name_revision_; }
     int cursor() const { return cursor_; }  // Rasterzelle 0-71
     // Cursor-Sprites angelegt (ab dem Einblenden), sichtbar (nicht beim Blinken und nach dem Ende), Namenscursor
@@ -103,7 +109,7 @@ public:
     bool cursors_created() const { return cursors_created_; }
     bool cursors_visible() const { return cursors_created_ && flash_frame_ < 0 && finish_frame_ < 0; }
     bool name_cursor_on() const { return name_cursor_on_; }
-    // Mosaik-Blinken: Schritt 1-10, 0 = aus.
+    // Mosaik-Blinken: Schritt 1 bis kMenuFlashSteps, 0 = aus.
     int flash_step() const { return flash_step_; }
     // Helligkeit 0-15, blank: Zwangsaustastung.
     int brightness() const { return brightness_; }

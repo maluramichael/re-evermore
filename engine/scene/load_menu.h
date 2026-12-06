@@ -21,7 +21,7 @@
 #include "codec/codecs.h"
 #include "save/sram.h"
 #include "scene/name_entry.h"
-#include "scene/snes_frame.h"
+#include "scene/pad.h"
 #include "text/window.h"
 
 namespace evermore {

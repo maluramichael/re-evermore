@@ -7,6 +7,8 @@
 namespace evermore {
 namespace {
 
+static_assert(kMosaicFlash.size() == kMenuFlashSteps, "Mosaik-Tabelle und Schrittzahl des Zustands");
+
 // Fenster der Namenseingabe ($8D8000): Lage, Größe in Kacheln, erste Textzeile.
 struct WinDef {
     WindowPlacement at;
@@ -27,13 +29,14 @@ constexpr int kNameSlot = 0x104;
 constexpr std::uint16_t kSpriteAttr = 0x36;  // $9080D2 mit A = $36: Priorität 3, Palette 3
 constexpr std::size_t kObjChr = 0xC000;      // OBJ-Kacheln ab VRAM-Byte $C000 ($2101 = $03)
 
-TextWindow make_window(const WinDef& w, const NameEntryData& d) {
-    return menu_window(d.win_pattern, w.width, w.height, w.top, 1);
+TextWindow make_window(const WinDef& w) {
+    return menu_window(w.width, w.height, w.top, 1);
 }
 
-void draw_window(const TextWindow& w, const WindowPlacement& p, TilemapMirror& mirror, std::span<std::uint8_t> vram) {
+void draw_window(const TextWindow& w, const WindowPattern& pattern, const WindowPlacement& p, TilemapMirror& mirror,
+                 std::span<std::uint8_t> vram) {
     text_window_tilemap(w, p, mirror.map());
-    text_window_upload(w, p, vram);
+    text_window_upload(w, pattern, p, vram);
 }
 
 }  // namespace
@@ -89,16 +92,16 @@ void NameEntrySnes::setup(const NameEntryState& st) {
     text_border(mirror.map(), 1, 4, 15, 4);
     text_border(mirror.map(), 1, 8, 30, 10);
     text_border(mirror.map(), 1, 18, 30, 8);
-    TextWindow title = make_window(kTitleWin, d_);
-    TextWindow grid = make_window(kGridWin, d_);
-    TextWindow help = make_window(kHelpWin, d_);
+    TextWindow title = make_window(kTitleWin);
+    TextWindow grid = make_window(kGridWin);
+    TextWindow help = make_window(kHelpWin);
     text_draw(title, d_.font, d_.title_text);
     text_draw_grid(grid, d_.font, d_.chars, kNameGridCols);
     text_draw(help, d_.font, d_.help_text);
-    draw_window(title, kTitleWin.at, mirror, ppu_.vram);
-    draw_window(st.name_window(), kNameWin.at, mirror, ppu_.vram);
-    draw_window(grid, kGridWin.at, mirror, ppu_.vram);
-    draw_window(help, kHelpWin.at, mirror, ppu_.vram);
+    draw_window(title, d_.win_pattern, kTitleWin.at, mirror, ppu_.vram);
+    draw_window(st.name_window(), d_.win_pattern, kNameWin.at, mirror, ppu_.vram);
+    draw_window(grid, d_.win_pattern, kGridWin.at, mirror, ppu_.vram);
+    draw_window(help, d_.win_pattern, kHelpWin.at, mirror, ppu_.vram);
     mirror.upload(ppu_.vram);
     uploaded_revision_ = st.name_revision();
 }
@@ -154,7 +157,7 @@ void NameEntrySnes::render(const NameEntryState& st) {
     if (f == st.first_frame()) setup(st);
     if (st.cursors_created() && !cursor_graphics_) load_cursor_graphics();
     if (st.name_revision() != uploaded_revision_) {
-        text_window_upload(st.name_window(), kNameWin.at, ppu_.vram);
+        text_window_upload(st.name_window(), d_.win_pattern, kNameWin.at, ppu_.vram);
         uploaded_revision_ = st.name_revision();
     }
     if (cursor_graphics_) compose_cursors(st);

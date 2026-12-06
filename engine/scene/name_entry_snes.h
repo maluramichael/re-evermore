@@ -23,6 +23,7 @@ void menu_scroll(NmiShadows& sh);
 class NameEntrySnes {
 public:
     NameEntrySnes(const NameEntryData& data, const PpuState& start);
+    NameEntrySnes(NameEntryData&&, const PpuState&) = delete;  // hält eine Referenz auf die Daten
     // Nach NameEntryState::step: das Bild, das daraus entsteht.
     void render(const NameEntryState& st);
     const PpuState& ppu() const { return ppu_; }
@@ -54,6 +55,7 @@ public:
     NameEntryScene(const NameEntryData& data, const PpuState& start, int first_frame, Who who = Who::Boy,
                    From from = From::Title)
         : state_(data, first_frame, who, from), snes_(data, start) {}
+    NameEntryScene(NameEntryData&&, const PpuState&, int, Who = Who::Boy, From = From::Title) = delete;
 
     int frame() const { return state_.frame(); }
     const PpuState& state() const { return snes_.ppu(); }

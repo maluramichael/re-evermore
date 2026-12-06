@@ -24,17 +24,8 @@ bool is_name_code(std::uint8_t c) {
 
 }  // namespace
 
-WindowPattern window_pattern(Bytes rom, std::uint16_t offset) {
-    WindowPattern p{};
-    const auto b = rom_bytes(rom, kFontBank + offset, p.size());
-    std::copy(b.begin(), b.end(), p.begin());
-    return p;
-}
-
 void text_window_clear(TextWindow& w) {
-    const std::size_t n = 16 * static_cast<std::size_t>(w.width) * static_cast<std::size_t>(w.height);
-    w.tiles.resize(n);
-    for (std::size_t i = 0; i < n; ++i) w.tiles[i] = w.pattern[i & 15];
+    w.glyphs.clear();
     w.x = w.margin;
     w.y = w.top;
 }
@@ -42,64 +33,15 @@ void text_window_clear(TextWindow& w) {
 TextWriter::TextWriter(TextWindow& w, const Font& font, std::vector<std::uint8_t> raw,
                        std::array<std::string, 0x30> names)
     : w_(w), font_(font), names_(std::move(names)), src_(std::move(raw)) {
-    if (w_.tiles.size() != 16 * static_cast<std::size_t>(w_.width) * static_cast<std::size_t>(w_.height)) {
-        const int x = w_.x, y = w_.y;
-        text_window_clear(w_);
-        w_.x = x;
-        w_.y = y;
-    }
     line_w_ = w_.width * 8 - 2 * w_.margin;
     w_.flags &= ~kTextDone;
     lu_ = used();
 }
 
 void text_blit(TextWindow& w, const Font& font, int g, int x, int y) {
-    // $8CA960: Zeile für Zeile, je Glyphenspalte; der 16-Bit-Wert byte << (8 - x & 7) teilt sich auf die
-    // Kachelspalte (oberes Byte) und die nächste (unteres Byte). Schatten = Wert >> 1, eine Zeile tiefer.
     if (g < 0 || g >= static_cast<int>(font.glyphs.size())) return;
-    const int hp = w.height * 8;
-    const int width = font.glyphs[g].width;
-    const int shift = x & 7;
-    const int col = x >> 3;
-    const unsigned f = w.flags;
-    auto& b = w.tiles;
-    for (int c = 0; c < font.columns; ++c) {
-        if (c > 0 && c * 8 >= width) break;
-        for (int r = 0; r < font.height; ++r) {
-            const unsigned byte = (font.glyphs[g].rows[r] >> (8 - 8 * c)) & 0xFF;
-            const unsigned v = (byte << (8 - shift)) & 0xFFFF;
-            const unsigned sh = v >> 1;
-            for (int part = 0; part < 2; ++part) {
-                const int tc = col + c + part;
-                if (tc >= w.width) continue;
-                const auto gb = static_cast<std::uint8_t>(part ? v & 0xFF : v >> 8);
-                const auto sb = static_cast<std::uint8_t>(part ? sh & 0xFF : sh >> 8);
-                const std::size_t o = static_cast<std::size_t>(tc) * hp * 2 + static_cast<std::size_t>(y + r) * 2;
-                if (o + 1 >= b.size()) continue;
-                const bool row_below = o + 3 < b.size();
-                if (f & kTextInverted) {  // $8CAAA6: Schatten Farbe 1, Glyphe Farbe 2
-                    if (!(f & kTextNoShadow) && row_below) {
-                        b[o + 3] &= static_cast<std::uint8_t>(~sb);
-                        b[o + 2] |= sb;
-                    }
-                    b[o] &= static_cast<std::uint8_t>(~gb);
-                    b[o + 1] |= gb;
-                    continue;
-                }
-                if (!(f & kTextNoShadow) && row_below) {
-                    b[o + 2] &= static_cast<std::uint8_t>(~sb);
-                    b[o + 3] |= sb;
-                }
-                if (f & kTextColor3) {
-                    b[o + 1] |= gb;
-                    b[o] |= gb;
-                } else {
-                    b[o + 1] &= static_cast<std::uint8_t>(~gb);
-                    b[o] |= gb;
-                }
-            }
-        }
-    }
+    w.glyphs.push_back({font.glyphs[static_cast<std::size_t>(g)], font.height, font.columns, x, y,
+                        w.flags & (kTextNoShadow | kTextInverted | kTextColor3)});
 }
 
 void text_newline(TextWindow& w, const Font& font) {
