@@ -2,7 +2,8 @@
 // (game::GameAudio ohne Gerät), ein Abholer nimmt je Logikschritt dessen Samples aus dem Puffer. Nach jedem Durchlauf
 // liegen Tonzeit und Logikzeit seit dem letzten Sprung höchstens einen Schritt auseinander, und jedes verlangte Lied
 // ist innerhalb seiner Hochladezeit geladen: nach dem Überspringen, nach dem Laden aus Speicher und Datei, nach dem
-// Neustart, beim Szenenwechsel, mit 50 und 60 Hz und im Zeitraffer. Alles ohne Fenster, ohne Echtzeit, ohne Lautsprecher.
+// Neustart, beim Szenenwechsel, mit 50 und 60 Hz und im Zeitraffer. Alles ohne Fenster, ohne Echtzeit, ohne
+// Lautsprecher.
 #include <windows.h>
 
 #include <cmath>
@@ -19,6 +20,8 @@
 #include "core/sha1.h"
 #include "game/game.h"
 #include "game/game_audio.h"
+#include "game/headless.h"
+#include "game/input.h"
 #include "game/menu_stages.h"
 #include "game_support.h"
 #include "support.h"
@@ -231,8 +234,8 @@ EVERMORE_TEST_DATA(audio_power_on_keeps_original_timing) {
     const double frame = static_cast<double>(audio::kMasterPerFrame) * audio::kClockRatio;
     for (std::size_t i = 0; i < 3; ++i) {
         const double off = (static_cast<double>(entries[i]) - static_cast<double>(measured[i])) / frame;
-        check(std::abs(off) <= 0.34, "Einsprung " + std::to_string(i + 2) + " wie im Original, Abstand in Bildern " +
-                                         std::to_string(off));
+        check(std::abs(off) <= 0.34,
+              "Einsprung " + std::to_string(i + 2) + " wie im Original, Abstand in Bildern " + std::to_string(off));
     }
 }
 
@@ -241,7 +244,8 @@ EVERMORE_TEST_DATA(audio_follows_skip_and_scene_change) {
     if (!data) return check(false, "Europa-ROM geladen");
     for (const int hz : {kPalLogicHz, kDefaultLogicHz}) {
         Rig rig(*data, hz, skipping());
-        check(rig.probe.resets == 1 && rig.probe.wanted == kTitleSong, "Start mit übersprungenem Intro: Titellied sofort");
+        check(rig.probe.resets == 1 && rig.probe.wanted == kTitleSong,
+              "Start mit übersprungenem Intro: Titellied sofort");
         rig.expect_song(kTitleSong, "Intro übersprungen");
         rig.press(VK_RETURN);  // START: Ausblenden, Namenseingabe mit ihrem Lied
         rig.expect_song(kNameSong, "Szenenwechsel zur Namenseingabe");
@@ -263,11 +267,34 @@ EVERMORE_TEST_DATA(audio_follows_skip_and_scene_change) {
     rig.expect_song(kTitleSong, "Esc im Logo");
 }
 
+EVERMORE_TEST_DATA(audio_follows_goto_and_load_at_start) {
+    // -goto und -load wie in game::Session: stumm kopflos vorspielen bzw. Eingaben nachspielen, dann unmute().
+    const auto data = evermore::test::game_data(rom_dir);
+    if (!data) return check(false, "Europa-ROM geladen");
+    std::string error;
+    const auto script = KeyScript::parse("2152:Enter:2,2300:Up,2310:S,2320:Enter", error);
+    if (!script) return check(false, "-keys gelesen: " + error);
+    GameSetup muted;
+    muted.muted = true;
+    for (const int hz : {kPalLogicHz, kDefaultLogicHz}) {
+        Rig jump(*data, hz, muted);
+        check(HeadlessRun(*jump.game, script).play_to(4000), "-goto: Bild 4000 mitten im Vorspann erreicht");
+        check(jump.probe.resets == 0, "-goto: bis dahin nichts an den Ton");
+        jump.game->unmute();
+        jump.expect_song(jump.game->flow().scene().song(), "-goto");
+        Rig load(*data, hz, muted);
+        load.game->restore(jump.game->flow().inputs(), 0);
+        load.game->unmute();
+        check(load.probe.resets == 1, "-load: ein Neubeginn");
+        load.expect_song(load.game->flow().scene().song(), "-load");
+    }
+}
+
 EVERMORE_TEST_DATA(audio_follows_load_restart_and_fast_forward) {
     const auto data = evermore::test::game_data(rom_dir);
     if (!data) return check(false, "Europa-ROM geladen");
-    const auto dir = std::filesystem::path(evermore::test::exe_dir()) /
-                     ("test-audio-" + std::to_string(GetCurrentProcessId()));
+    const auto dir =
+        std::filesystem::path(evermore::test::exe_dir()) / ("test-audio-" + std::to_string(GetCurrentProcessId()));
     GameSetup setup = skipping();
     setup.devstate_dir = dir;
     setup.start = "boot";
