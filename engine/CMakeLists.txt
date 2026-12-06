@@ -14,7 +14,6 @@ add_library(evermore_engine STATIC
   scene/boot.cpp scene/boot.h
   scene/field.cpp scene/field.h scene/field_snes.cpp scene/field_snes.h
   scene/ppu_writer.cpp scene/ppu_writer.h
-  scene/title_map.cpp scene/title_map.h
   scene/name_entry.cpp scene/name_entry.h
   scene/name_entry_snes.cpp scene/name_entry_snes.h
   scene/snes_frame.cpp scene/snes_frame.h

@@ -10,40 +10,44 @@
 // Die Europa-ROM läuft mit 50 Hz (PAL), alle Bildzahlen sind PAL-Bilder. state() ist der Stand am Anfang von Bild F.
 #include <array>
 #include <cstdint>
+#include <optional>
 #include <vector>
 
 #include "codec/codecs.h"
 #include "gfx/ppu.h"
+#include "scene/field.h"
+#include "scene/field_snes.h"
 #include "scene/ppu_writer.h"
-#include "scene/title_map.h"
+#include "script/vm.h"
 #include "world/room.h"
 
 namespace evermore {
 
 // Daten des Squaresoft-Logos ($80B5B6), einmal aus der ROM gelesen.
 struct BootData {
-    std::vector<std::uint8_t> logo_chr;      // $C7:0100, LZSS, 0x1800 Byte, 4bpp für BG1/BG2 -> VRAM $8000
-    std::vector<std::uint8_t> logo_map;      // $C7:13A0, LZSS, 0x800 Byte, Tilemap BG1/BG2 -> VRAM $0000
-    std::vector<std::uint8_t> presents_chr;  // $C7:163B, LZSS, 0x1400 Byte, 2bpp für BG3 -> VRAM $4000
-    std::array<std::uint8_t, 0x60> presents_map{};  // $C7:1B2D, drei Tilemap-Zeilen zu 16 Einträgen ("PRESENTS")
-    std::array<std::uint16_t, 256> palette{};       // $C7:0000, ganze CGRAM
-    std::array<std::uint16_t, 4> palette_head{};    // $C7:1633, Farben 0-3
+    std::vector<std::uint8_t> logo_chr;                 // $C7:0100, LZSS, 0x1800 Byte, 4bpp für BG1/BG2 -> VRAM $8000
+    std::vector<std::uint8_t> logo_map;                 // $C7:13A0, LZSS, 0x800 Byte, Tilemap BG1/BG2 -> VRAM $0000
+    std::vector<std::uint8_t> presents_chr;             // $C7:163B, LZSS, 0x1400 Byte, 2bpp für BG3 -> VRAM $4000
+    std::array<std::uint8_t, 0x60> presents_map{};      // $C7:1B2D, drei Tilemap-Zeilen zu 16 Einträgen ("PRESENTS")
+    std::array<std::uint16_t, 256> palette{};           // $C7:0000, ganze CGRAM
+    std::array<std::uint16_t, 4> palette_head{};        // $C7:1633, Farben 0-3
     std::array<std::int16_t, 32> wobble1{}, wobble2{};  // $80B531, $80B551: Wellentabellen der Logo-Schleife
 
     // Titelszene: Karte 97 im normalen Kartenlader, dazu HUD- und Sprite-Paletten der Engine.
-    int title_room = 0;                              // $938006 (Kopf der Skripttabelle), 97
-    std::array<std::uint8_t, 4> title_screens{};      // Kopfbytes 4-7 der Karte: TM, TS, CGADSUB, CGWSEL ($90901E)
-    std::array<std::array<std::uint16_t, 16>, 7> room_palettes{};  // BG-Paletten 1-7 der Karte ($9D:C323 + 32 * Familie)
-    std::array<std::uint16_t, 8> hud_palette{};       // $C4:24E4, $C4:24C4: Farben 0-7
-    std::array<std::uint16_t, 8> hud_palette2{};      // $C4:3EA4, $C4:3EAC: Farben 8-15
-    std::array<std::uint16_t, 15> obj_palette_a{};    // $90:AD72: Farben 1-15 einer Sprite-Zeile
-    std::array<std::uint16_t, 15> obj_palette_b{};    // $90:AE12
-    std::uint8_t oam_fill = 0;                        // Byte an $808DB2, füllt OAM-Schatten und OAM ($808F0B)
-    MapScreenData title_map;                          // Karte 97: Raum, Stempelscheiben, Animationskanäle
-    std::vector<std::uint8_t> hud_map;                // $C4:1FF4, $A0 Byte -> VRAM $1700 (BG3-Zeilen 28 und 29)
-    std::vector<std::uint8_t> hud_chr1;               // $C4:2054, $10 Byte -> VRAM $3E80
-    std::vector<std::uint8_t> hud_chr2;               // $C4:3D44, $160 Byte -> VRAM $3E90
-    std::uint8_t blank_fill = 0, blank_fill2 = 0;     // Bytes an $8CAFD9/$8CAFDB: VRAM $3FF0 und $3FE0 (16 Byte)
+    int title_room = 0;                           // $938006 (Kopf der Skripttabelle), 97
+    std::array<std::uint8_t, 4> title_screens{};  // Kopfbytes 4-7 der Karte: TM, TS, CGADSUB, CGWSEL ($90901E)
+    std::array<std::array<std::uint16_t, 16>, 7>
+        room_palettes{};                            // BG-Paletten 1-7 der Karte ($9D:C323 + 32 * Familie)
+    std::array<std::uint16_t, 8> hud_palette{};     // $C4:24E4, $C4:24C4: Farben 0-7
+    std::array<std::uint16_t, 8> hud_palette2{};    // $C4:3EA4, $C4:3EAC: Farben 8-15
+    std::array<std::uint16_t, 15> obj_palette_a{};  // $90:AD72: Farben 1-15 einer Sprite-Zeile
+    std::array<std::uint16_t, 15> obj_palette_b{};  // $90:AE12
+    std::uint8_t oam_fill = 0;                      // Byte an $808DB2, füllt OAM-Schatten und OAM ($808F0B)
+    Room title_room_data;                           // Karte 97
+    std::vector<std::uint8_t> hud_map;              // $C4:1FF4, $A0 Byte -> VRAM $1700 (BG3-Zeilen 28 und 29)
+    std::vector<std::uint8_t> hud_chr1;             // $C4:2054, $10 Byte -> VRAM $3E80
+    std::vector<std::uint8_t> hud_chr2;             // $C4:3D44, $160 Byte -> VRAM $3E90
+    std::uint8_t blank_fill = 0, blank_fill2 = 0;   // Bytes an $8CAFD9/$8CAFDB: VRAM $3FF0 und $3FE0 (16 Byte)
 };
 
 // Liest die Daten aus der kopflosen Europa-ROM. Wirft bei zu kurzer oder falscher ROM.
@@ -51,7 +55,8 @@ BootData extract_boot(Bytes rom);
 
 class BootScene {
 public:
-    explicit BootScene(const BootData& data);
+    // rom: für die Skript-VM der Titelszene (Startskript von Karte 97).
+    BootScene(const BootData& data, Bytes rom);
 
     int frame() const { return frame_; }
     const PpuState& state() const { return ppu_; }
@@ -59,7 +64,9 @@ public:
     // Schattenregister, danach die Arbeit der Hauptschleife in der Austastlücke).
     void step();
     // Übergabe an die nächste Karte (Bank $7F, Streaming-Puffer der Titelszene).
-    FieldCarry carry() const { return map_.carry(); }
+    FieldCarry carry() const { return snes_ ? snes_->carry() : FieldCarry{}; }
+    // Spielzustand der Titelszene (Skriptvariablen, Kamera, Helligkeit) im Speicher der VM.
+    const script::Vm& script() const { return vm_; }
 
     // Wie weit die Szene das Original nachbaut (Bilder mit Abzug geprüft, tests/test_title.cpp):
     //   Register bis kLastFrame, CGRAM und OAM bis kExactPalettes (danach Blitz und Copyright, offen),
@@ -72,9 +79,9 @@ public:
 private:
     // Schattenregister im WRAM, die der NMI-Handler ($80823E) jedes Bild in die PPU kopiert.
     struct Shadows {
-        std::uint8_t inidisp = 0x8F;               // $0106
-        std::array<std::uint16_t, 4> hofs{};        // $010E, $0112, $0116, $011A
-        std::array<std::uint16_t, 4> vofs{};        // $0110, $0114, $0118, $011C
+        std::uint8_t inidisp = 0x8F;                       // $0106
+        std::array<std::uint16_t, 4> hofs{};               // $010E, $0112, $0116, $011A
+        std::array<std::uint16_t, 4> vofs{};               // $0110, $0114, $0118, $011C
         std::uint8_t w12sel = 0, w34sel = 0, wobjsel = 0;  // $0122-$0124
     };
 
@@ -90,6 +97,8 @@ private:
     void title_multiply(std::uint16_t value);
     void title_palettes(bool second);
     void title_vram();
+    void title_load_map();
+    void title_tick(bool first);
 
     const BootData& d_;
     PpuState ppu_;
@@ -101,9 +110,10 @@ private:
     std::uint16_t x1_ = 0, y1_ = 0, x2_ = 0, y2_ = 0, wobble_ = 0, fade_ = 0;
     bool loop_on_ = false;
     int loop_end_ = 0;  // letztes Bild der Schleife
-    // Kamera der Titelszene ($0059/$005B), BG1/BG2-Scroll = Kamera, VOFS = y - 1.
-    std::uint16_t cam_x_ = 0, cam_y_ = 0;
-    MapScreen map_;
+    // Titelszene: Skript, Karte (Zustand) und ihre SNES-Ausgabe, ab dem Laden von Karte 97.
+    script::Vm vm_;
+    std::optional<Field> field_;
+    std::optional<FieldSnes> snes_;
 };
 
 }  // namespace evermore

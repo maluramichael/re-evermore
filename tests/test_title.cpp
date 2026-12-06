@@ -38,7 +38,7 @@ std::vector<std::uint8_t> read_file(const std::string& path) {
 struct Oracle {
     std::map<int, std::vector<unsigned>> regs;  // Bild -> 44 Werte
     std::map<int, std::uint32_t> vram_hash;
-    std::vector<std::uint8_t> cgram, oam;       // ab Bild first, je Bild 512 bzw. 544 Byte
+    std::vector<std::uint8_t> cgram, oam;  // ab Bild first, je Bild 512 bzw. 544 Byte
     int first = 0, last = 0;
 };
 
@@ -69,18 +69,20 @@ bool load_oracle(const std::string& dir, Oracle& o) {
 
 std::vector<unsigned> regs_values(const PpuRegs& r) {
     auto u16 = [](std::int16_t v) { return static_cast<unsigned>(static_cast<std::uint16_t>(v)); };
-    return {r.inidisp, r.obsel, r.bgmode, r.mosaic, r.bgsc[0], r.bgsc[1], r.bgsc[2], r.bgsc[3], r.bg12nba, r.bg34nba,
-            r.hofs[0], r.hofs[1], r.hofs[2], r.hofs[3], r.vofs[0], r.vofs[1], r.vofs[2], r.vofs[3], r.m7sel,
-            u16(r.m7a), u16(r.m7b), u16(r.m7c), u16(r.m7d), u16(r.m7x), u16(r.m7y), u16(r.m7hofs), u16(r.m7vofs),
-            r.w12sel, r.w34sel, r.wobjsel, r.wh0, r.wh1, r.wh2, r.wh3, r.wbglog, r.wobjlog, r.tm, r.ts, r.tmw, r.tsw,
-            r.cgwsel, r.cgadsub, r.fixed_color, r.setini};
+    return {r.inidisp,  r.obsel,       r.bgmode,      r.mosaic,   r.bgsc[0],  r.bgsc[1],  r.bgsc[2],  r.bgsc[3],
+            r.bg12nba,  r.bg34nba,     r.hofs[0],     r.hofs[1],  r.hofs[2],  r.hofs[3],  r.vofs[0],  r.vofs[1],
+            r.vofs[2],  r.vofs[3],     r.m7sel,       u16(r.m7a), u16(r.m7b), u16(r.m7c), u16(r.m7d), u16(r.m7x),
+            u16(r.m7y), u16(r.m7hofs), u16(r.m7vofs), r.w12sel,   r.w34sel,   r.wobjsel,  r.wh0,      r.wh1,
+            r.wh2,      r.wh3,         r.wbglog,      r.wobjlog,  r.tm,       r.ts,       r.tmw,      r.tsw,
+            r.cgwsel,   r.cgadsub,     r.fixed_color, r.setini};
 }
 
-const char* const kRegNames[] = {"inidisp", "obsel", "bgmode", "mosaic", "bgsc0", "bgsc1", "bgsc2", "bgsc3",
-                                 "bg12nba", "bg34nba", "hofs0", "hofs1", "hofs2", "hofs3", "vofs0", "vofs1",
-                                 "vofs2", "vofs3", "m7sel", "m7a", "m7b", "m7c", "m7d", "m7x", "m7y", "m7hofs",
-                                 "m7vofs", "w12sel", "w34sel", "wobjsel", "wh0", "wh1", "wh2", "wh3", "wbglog",
-                                 "wobjlog", "tm", "ts", "tmw", "tsw", "cgwsel", "cgadsub", "fixed_color", "setini"};
+const char* const kRegNames[] = {"inidisp", "obsel",   "bgmode",      "mosaic",  "bgsc0",  "bgsc1",   "bgsc2", "bgsc3",
+                                 "bg12nba", "bg34nba", "hofs0",       "hofs1",   "hofs2",  "hofs3",   "vofs0", "vofs1",
+                                 "vofs2",   "vofs3",   "m7sel",       "m7a",     "m7b",    "m7c",     "m7d",   "m7x",
+                                 "m7y",     "m7hofs",  "m7vofs",      "w12sel",  "w34sel", "wobjsel", "wh0",   "wh1",
+                                 "wh2",     "wh3",     "wbglog",      "wobjlog", "tm",     "ts",      "tmw",   "tsw",
+                                 "cgwsel",  "cgadsub", "fixed_color", "setini"};
 
 std::uint32_t fnv1a(const std::vector<std::uint8_t>& d) {
     std::uint32_t h = 0x811C9DC5u;
@@ -193,16 +195,33 @@ EVERMORE_TEST_DATA(title_boot_matches_mesen) {
     const std::string dir = rom_dir + "/../title/oracle";
     Oracle o;
     if (!load_oracle(dir, o)) {
-        return evermore::test::skip("keine Mesen-Abzüge in " + dir + " (erzeugen: secret-of-evermore-re/docs/title.md)");
+        return evermore::test::skip("keine Mesen-Abzüge in " + dir +
+                                    " (erzeugen: secret-of-evermore-re/docs/title.md)");
     }
     const int last = std::min(o.last, BootScene::kLastFrame);
     std::map<int, bool> full;
     for (int f : checkpoints(dir)) full[f] = true;
 
-    BootScene scene(data);
+    // Takt für Takt (docs/plan.md): die Szene macht je Bild einen Takt der Hauptschleife. Das Original verliert ab
+    // dem Blitz Takte (Bild 1636 zeigt noch den Stand von 1635, VRAM-Abzug); ab dort wird Bild F des Orakels mit dem
+    // Szenenbild ticks(F) + 505 verglichen (ticks.txt: Durchläufe von $90A1B9 vor Bild F). Davor schwankt ticks.txt um
+    // einen Takt, weil ein Durchlauf den Bildanfang überspannen kann, Register und VRAM zeigen dort aber genau einen
+    // Takt je Bild.
+    std::map<int, int> ticks;
+    {
+        std::ifstream in(dir + "/ticks.txt");
+        for (int fr = 0, t = 0; in >> fr >> t;) ticks[fr] = t;
+    }
+    constexpr int kFirstLostTick = 1636, kTickToFrame = 505;
+    auto scene_frame = [&](int f) {
+        const auto it = ticks.find(f);
+        return f >= kFirstLostTick && it != ticks.end() ? it->second + kTickToFrame : f;
+    };
+
+    BootScene scene(data, rom);
     Tally regs{"Register"}, vram{"VRAM"}, cgram{"CGRAM"}, oam{"OAM"}, vfull{"VRAM ganz"};
     for (int f = o.first; f <= last; ++f) {
-        while (scene.frame() < f) scene.step();
+        while (scene.frame() < scene_frame(f)) scene.step();
         const PpuState& s = scene.state();
         const int idx = f - o.first;
         regs.add(f, diff_regs(s.regs, o.regs[f]));
@@ -230,7 +249,7 @@ EVERMORE_TEST_DATA(title_boot_matches_mesen) {
     Tally sl{"Slice-Prüfpunkt"};
     for (const SliceCheckpoint& cp : slice_checkpoints(rom_dir + "/../oracle")) {
         if (cp.frame < 1 || cp.frame > BootScene::kExactPalettes) continue;
-        BootScene sc(data);
+        BootScene sc(data, rom);
         while (sc.frame() < cp.frame) sc.step();
         const PpuState& s = sc.state();
         std::string d;

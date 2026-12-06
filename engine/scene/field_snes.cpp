@@ -23,6 +23,8 @@ constexpr std::uint16_t kHudDigitZero = 0x2BEC, kHudSlash = 0x2BF8, kHudBarRow =
 
 // WRAM-Adressen der SNES-Ausgabe (Versatz im 128-KB-Abzug).
 constexpr std::size_t kWramBank7F = 0x10000;
+constexpr std::size_t kLzssRing = 0xA000;     // $7F:A000
+constexpr std::size_t kGraphicList = 0xC300;  // $7F:C300
 constexpr std::size_t kWramStreamCol[2] = {0x0F92, 0x0F9A}, kWramStreamRow[2] = {0x0F8E, 0x0F96};
 constexpr std::size_t kWramRowBuffer[2] = {0x097A, 0x09BA}, kWramColBuffer[2] = {0x08FA, 0x093A};
 constexpr std::size_t kWramDmaRead = 0x013B, kWramDmaWrite = 0x013D, kWramDmaEntries = 0x013F;
@@ -43,6 +45,21 @@ void load_bank7f(const Room& room, std::vector<std::uint8_t>& bank) {
     // Der Rastercodec belegt den nächsten freien Satz vor: alle vier Wörter zeigen auf ihn selbst (Mesen-Abzüge).
     const std::size_t self = base + 8 * room.stamps.size();
     for (std::size_t j = 0; j < 4; ++j) put(self + 2 * j, static_cast<std::uint16_t>(self));
+    // Ring $7FA000 des LZSS-Entpackers (4 KB): erst die Grafikliste aus Block 1 als Differenzen, darüber Block 3;
+    // $90A0E5 schreibt die Grafik-IDs von Bild 0 der Kanäle an den Anfang. $7FC300: die Grafikliste als Summen.
+    // Gemessen an Karte 97 (WRAM-Abzüge der Titelszene).
+    const std::size_t block1 = room.graphics.size() - room.anims.size();
+    std::uint16_t prev = 0;
+    for (std::size_t k = 0; k < block1; ++k) {
+        const auto delta = static_cast<std::uint16_t>(room.graphics[k] - prev);
+        prev = room.graphics[k];
+        bank[kLzssRing + ((2 * k) & 0xFFF)] = static_cast<std::uint8_t>(delta);
+        bank[kLzssRing + ((2 * k + 1) & 0xFFF)] = static_cast<std::uint8_t>(delta >> 8);
+    }
+    for (std::size_t i = 0; i < room.planar.size(); ++i) bank[kLzssRing + (i & 0xFFF)] = room.planar[i];
+    for (std::size_t c = 0; c < room.anims.size(); ++c)
+        put(kLzssRing + 2 * c, room.anims[c].frames.empty() ? 0 : room.anims[c].frames[0].graphic);
+    for (std::size_t k = 0; k < block1; ++k) put(kGraphicList + 2 * k, room.graphics[k]);
 }
 
 // Scrollwerte im Format der PPU: die PPU zeigt in Zeile 0 die Bildzeile vofs + 1.
@@ -89,14 +106,28 @@ std::array<std::uint16_t, 30> hud_box(const HudAssets& hud, int hp, int max_hp) 
     return box;
 }
 
-FieldSnes::FieldSnes(const Field& field, FieldCarry carry)
+FieldSnes::FieldSnes(const Field& field, FieldCarry carry, std::span<const std::uint8_t> vram_before)
     : row_buffer(carry.row_buffer),
       col_buffer(carry.col_buffer),
       room_(field.room()),
       bank7f_(std::move(carry.bank7f)) {
     load_bank7f(room_, bank7f_);
-    const std::size_t n = std::min<std::size_t>(room_.chars.size(), 0x8000);
-    std::copy_n(room_.chars.begin(), n, vram.begin() + kChrByte);
+    if (vram_before.size() == vram.size()) {
+        // Der Lader entpackt Block 3 über VRAM $4000 und lädt dann nur die Slots; dazwischen bleibt Block 3 und
+        // davor der alte Inhalt stehen ($9091E2, Titelszene Bilder 507-1636).
+        std::copy(vram_before.begin(), vram_before.end(), vram.begin());
+        const std::size_t np = std::min<std::size_t>(room_.planar.size(), 0x8000);
+        std::copy_n(room_.planar.begin(), np, vram.begin() + kChrByte);
+        constexpr int kQuad[4] = {0, 1, 16, 17};
+        for (std::size_t slot = 0; slot < room_.graphics.size() && slot < 256; ++slot)
+            for (const int q : kQuad) {
+                const auto t = static_cast<std::size_t>(slot_chr(static_cast<int>(slot)) + q) * 32;
+                if (t + 32 <= room_.chars.size()) std::copy_n(room_.chars.begin() + t, 32, vram.begin() + kChrByte + t);
+            }
+    } else {
+        const std::size_t n = std::min<std::size_t>(room_.chars.size(), 0x8000);
+        std::copy_n(room_.chars.begin(), n, vram.begin() + kChrByte);
+    }
     cgram = field.colors;
     synced_colors_ = field.colors;
     shown_frame_.assign(field.anim.size(), 0);  // room.chars enthält Bild 0 jedes Kanals

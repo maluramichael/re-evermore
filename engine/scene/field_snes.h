@@ -48,8 +48,10 @@ std::array<std::uint16_t, 30> hud_box(const HudAssets& hud, int hp, int max_hp);
 
 class FieldSnes {
 public:
-    // carry: Stand der vorigen Karte (carry()), beim ersten Laden leer.
-    explicit FieldSnes(const Field& field, FieldCarry carry = {});
+    // carry: Stand der vorigen Karte (carry()), beim ersten Laden leer. vram_before (64 KB, optional): VRAM vor
+    // dem Laden; dann kommt wie im Original Block 3 als Zwischenspeicher nach $4000 und nur die Slots darüber,
+    // Lücken behalten Block 3 bzw. den alten Inhalt. Ohne vram_before: die Zeichen aus Room::chars, Lücken 0.
+    explicit FieldSnes(const Field& field, FieldCarry carry = {}, std::span<const std::uint8_t> vram_before = {});
     FieldCarry carry() const { return {bank7f_, row_buffer, col_buffer}; }
     void set_hud_assets(const HudAssets& hud) { hud_assets_ = hud; }
 

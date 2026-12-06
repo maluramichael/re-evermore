@@ -190,9 +190,19 @@ Room read_room(Bytes rom, int index) {
     read_graphics(rom, p, r);
     read_animations(rom, p, r);
     const std::size_t objects_at = p;  // Abschnitt 3, Objekte: n, dann n Versätze ab dem Ende von Block 3
-    p += 1 + 2 * read_u8(rom, p);
-    read_grid(rom, p, r);
-    read_stamps(rom, p, r);
+    p += 1 + 2 * u8(rom, p);
+    const unsigned grid_len = u16(rom, p);
+    // Abschnitt 4 (Gras) folgt auf Block 2; sein erstes Byte (Zahl der Grasquellen) startet den Stempelzähler.
+    const std::size_t cut = p + 2 + grid_len;
+    const unsigned fc4 = u16(rom, cut) ? u8(rom, cut + 2) : 0;
+    r.grid = grid_decompress(rom, p + 2, r.width, r.height, fc4);  // Block 2
+    p = cut;
+    p += 2 + u16(rom, p);      // Abschnitt 4, Gras
+    r.planar = block(rom, p);  // Block 3: drei Scheiben BG1, BG2, Kollision
+    const std::vector<std::uint8_t>& planar = r.planar;
+    const std::size_t n = planar.size() / 6;
+    auto word = [&](std::size_t i) { return static_cast<std::uint16_t>(planar[2 * i] | planar[2 * i + 1] << 8); };
+    for (std::size_t k = 0; k < n; ++k) r.stamps.push_back({word(k), word(n + k), word(2 * n + k)});
     r.objects = read_objects(rom, objects_at, p);
     load_chars(rom, r);
     load_palettes(rom, r);

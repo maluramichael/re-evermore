@@ -78,6 +78,9 @@ struct Room {
     std::vector<Stamp> stamps;
     std::vector<RoomObject> objects;
     std::vector<std::uint8_t> chars;  // BG-Zeichen wie im VRAM ab $4000: 1024 Kacheln zu 32 Byte (4bpp)
+    // Block 3 entpackt (Stempelscheiben BG1, BG2, Kollision). Der Lader entpackt ihn über den LZSS-Ring $7FA000
+    // und legt ihn als Zwischenspeicher ins VRAM ab $4000, bevor die Zeichen der Slots darüber kommen ($9091E2).
+    std::vector<std::uint8_t> planar;
     std::array<std::array<std::uint16_t, 16>, 8> cgram{};  // Zeile 0 (HUD) bleibt 0, Zeilen 1-7 aus den Familien
 
     const Stamp& stamp_at(int cell) const;

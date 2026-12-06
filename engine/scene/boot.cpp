@@ -1,5 +1,8 @@
 #include "scene/boot.h"
 
+#include "scene/title_script.h"
+#include "script/main_loop.h"
+
 #include <algorithm>
 #include <stdexcept>
 
@@ -7,7 +10,9 @@ namespace evermore {
 namespace {
 
 // Dateiversatz einer ROM-Adresse (HiROM ohne Kopierkopf, secret-of-evermore-re/docs/rom.md).
-constexpr std::size_t file(std::uint32_t snes) { return snes & 0x3FFFFF; }
+constexpr std::size_t file(std::uint32_t snes) {
+    return snes & 0x3FFFFF;
+}
 
 std::uint16_t le16(Bytes rom, std::size_t at) {
     if (at + 1 >= rom.size()) throw std::out_of_range("read past the end of the ROM");
@@ -29,14 +34,11 @@ constexpr int kLoopFirst = kDisplayOn + 0x18;
 
 // Titelszene, ebenso gemessen. Die Kamerafahrt (Start, ein Pixel pro Bild, 512 nach rechts, 528 nach oben) steuert
 // das Ereignisskript der Karte; bis es dekodiert ist, stehen die Bildzahlen hier (docs/title.md dort).
-constexpr int kTitleOam = 386;       // OAM mit dem Byte an $808DB2 gefüllt ($808F26)
-constexpr int kTitleSetup = 387;     // Register ($8EE08B, Lader $909010), erste Paletten, NMI wieder an
-constexpr int kTitleSecond = 420;    // zweiter Durchlauf der Engine-Initialisierung: Paletten, Multiplikator
-constexpr int kTitleFadeIn = 507;    // Helligkeit 1 bis 15 und Kamerafahrt beginnen
-constexpr int kTitleMap = 506;       // Ergebnis des Kartenladers im VRAM, BG1-Tilemap gefüllt ($909380)
-constexpr int kTitleMapBg2 = 507;    // BG2-Tilemap gefüllt; ab hier ein Takt der Hauptschleife je Bild
-constexpr int kPanRight = 512;       // Pixel nach rechts, ab Kamera (0, 528)
-constexpr int kPanUp = 528;          // Pixel nach oben
+constexpr int kTitleOam = 386;     // OAM mit dem Byte an $808DB2 gefüllt ($808F26)
+constexpr int kTitleSetup = 387;   // Register ($8EE08B, Lader $909010), erste Paletten, NMI wieder an
+constexpr int kTitleSecond = 420;  // zweiter Durchlauf der Engine-Initialisierung: Paletten, Multiplikator
+constexpr int kTitleFadeIn = 507;  // Helligkeit 1 bis 15 und Kamerafahrt beginnen
+constexpr int kTitleMap = 506;     // Ergebnis des Kartenladers im VRAM, BG1-Tilemap gefüllt ($909380)
 
 template <std::size_t N>
 void read_words(Bytes rom, std::uint32_t snes, std::uint16_t* out) {
@@ -64,7 +66,8 @@ BootData extract_boot(Bytes rom) {
     }
 
     d.title_room = rom.size() > file(0x938006) ? rom[file(0x938006)] : -1;
-    const Room room = read_room(rom, d.title_room);
+    d.title_room_data = read_room(rom, d.title_room);
+    const Room& room = d.title_room_data;
     const std::size_t head = room_offset(rom, d.title_room);
     for (std::size_t i = 0; i < 4; ++i) d.title_screens[i] = rom[head + 4 + i];
     for (std::size_t r = 0; r < 7; ++r) d.room_palettes[r] = room.cgram[r + 1];
@@ -75,7 +78,6 @@ BootData extract_boot(Bytes rom) {
     read_words<15>(rom, 0x90AD72, d.obj_palette_a.data());
     read_words<15>(rom, 0x90AE12, d.obj_palette_b.data());
     d.oam_fill = rom[file(0x808DB2)];
-    d.title_map = extract_map_screen(rom, d.title_room);
     auto bytes = [&](std::uint32_t snes, std::size_t n) {
         if (file(snes) + n > rom.size()) throw std::out_of_range("read past the end of the ROM");
         return std::vector<std::uint8_t>(rom.begin() + static_cast<std::ptrdiff_t>(file(snes)),
@@ -89,7 +91,7 @@ BootData extract_boot(Bytes rom) {
     return d;
 }
 
-BootScene::BootScene(const BootData& data) : d_(data), map_(data.title_map) {
+BootScene::BootScene(const BootData& data, Bytes rom) : d_(data), vm_(rom) {
     // Reset ($808020): Register belegen, VRAM und WRAM mit dem Byte an $808000 (0) füllen. CGRAM und OAM schreibt
     // der Reset nicht; bis zum ersten Schreiben gilt der Einschaltzustand, hier wie im Orakel 0.
     reset_registers();
@@ -148,10 +150,10 @@ void BootScene::logo_registers() {
     // $80B3B0: Mode 1, BG3 vorn, BG1 und BG2 mit 16x16-Kacheln auf derselben Tilemap, BG1 Haupt-, BG2 Nebenbild,
     // Farbmathematik halbe Addition auf BG1, BG2 und Hintergrund.
     PpuRegs& r = ppu_.regs;
-    const unsigned seq[][2] = {
-        {0x2101, 0x03}, {0x2107, 0x00}, {0x2108, 0x00}, {0x2109, 0x08}, {0x210B, 0x44}, {0x210C, 0x02},
-        {0x2105, 0x79}, {0x212C, 0x05}, {0x212D, 0x02}, {0x212E, 0x00}, {0x212F, 0x00}, {0x2123, 0x00},
-        {0x2124, 0x00}, {0x2125, 0x00}, {0x2131, 0x63}, {0x2130, 0x02}};
+    const unsigned seq[][2] = {{0x2101, 0x03}, {0x2107, 0x00}, {0x2108, 0x00}, {0x2109, 0x08},
+                               {0x210B, 0x44}, {0x210C, 0x02}, {0x2105, 0x79}, {0x212C, 0x05},
+                               {0x212D, 0x02}, {0x212E, 0x00}, {0x212F, 0x00}, {0x2123, 0x00},
+                               {0x2124, 0x00}, {0x2125, 0x00}, {0x2131, 0x63}, {0x2130, 0x02}};
     for (const auto& s : seq) writer_.write(r, s[0], static_cast<std::uint8_t>(s[1]));
     // Der Code setzt $0122 zweimal auf 0 und lässt $0123/$0124 stehen; nach dem Löschen des WRAM sind alle drei 0.
     sh_.w12sel = 0;
@@ -196,7 +198,8 @@ void BootScene::logo_upload_rest() {
 }
 
 void BootScene::logo_iteration_before_nmi() {
-    // $80B66B: BG1 und BG2 wandern zwei Zeilen pro Bild nach oben und ein Pixel nach links, mit Welle aus zwei Tabellen.
+    // $80B66B: BG1 und BG2 wandern zwei Zeilen pro Bild nach oben und ein Pixel nach links, mit Welle aus zwei
+    // Tabellen.
     const unsigned i = wobble_ >> 1;  // X ist ein Byteversatz in Viererschritten, die Tabellen sind Wörter
     x1_ = static_cast<std::uint16_t>(x1_ - 1);
     sh_.hofs[0] = static_cast<std::uint16_t>(x1_ + d_.wobble1[i]);
@@ -278,19 +281,73 @@ void BootScene::title_palettes(bool second) {
 }
 
 void BootScene::title_vram() {
-    // Ergebnis des Kartenladers und der Engine-Initialisierung (Bilder 386-505, Zwangsaustastung):
-    // HUD-Grafik ($8CAF6F, $8CAFB5), BG3-Tilemap aus dem Puffer $7FC800 ($8CB39C, $700 Byte), Kartengrafik.
+    // Ergebnis der Engine-Initialisierung (Bilder 386-505, Zwangsaustastung): HUD-Grafik ($8CAF6F, $8CAFB5) und
+    // BG3-Tilemap aus dem Puffer $7FC800 ($8CB39C, $700 Byte), den $8CB3C5 mit $0FFF und dem HUD-Rechteck
+    // ($8F87D4: x 3, y 24, 28 x 4) mit $23FF gefüllt hat.
     auto& v = ppu_.vram;
-    std::copy(map_.bank7f().begin() + 0xC800, map_.bank7f().begin() + 0xC800 + 0x700, v.begin() + 0x1000);
+    for (unsigned i = 0; i < 0x380; ++i) {
+        const unsigned row = i / 32, col = i % 32;
+        const std::uint16_t w = (row >= 24 && row < 28 && col >= 3 && col < 31) ? 0x23FF : 0x0FFF;
+        v[0x1000 + 2 * i] = static_cast<std::uint8_t>(w);
+        v[0x1000 + 2 * i + 1] = static_cast<std::uint8_t>(w >> 8);
+    }
     std::copy(d_.hud_map.begin(), d_.hud_map.end(), v.begin() + 0x1700);
     std::copy(d_.hud_chr1.begin(), d_.hud_chr1.end(), v.begin() + 0x3E80);
     std::copy(d_.hud_chr2.begin(), d_.hud_chr2.end(), v.begin() + 0x3E90);
     std::fill(v.begin() + 0x3FE0, v.begin() + 0x3FF0, d_.blank_fill2);  // DMA mit festem Quellbyte
     std::fill(v.begin() + 0x3FF0, v.begin() + 0x4000, d_.blank_fill);
-    map_.upload_graphics(ppu_);
-    // $909380 mit der Startkamera (0, 528): Schatten HOFS 0, VOFS 527.
-    map_.fill(ppu_, 0, 0, 527);
-    map_.start_stream(0, 527);
+    title_load_map();
+}
+
+void BootScene::title_load_map() {
+    // Kartenlader und Startskript von Karte 97 im ersten Takt der Hauptschleife (Bilder 421-506): das Skript läuft
+    // bis zu seinem ersten YIELD, Befehl $26 setzt die Kamera aufs Ziel (0, 528); damit füllt der Lader die Tilemaps.
+    field_.emplace(d_.title_room_data);
+    FieldCarry before;  // Bank $7F vor dem Lader: nur der BG3-Puffer $7FC800
+    before.bank7f.assign(0x10000, 0);
+    std::copy_n(ppu_.vram.begin() + 0x1000, 0x700, before.bank7f.begin() + 0xC800);
+    snes_.emplace(*field_, std::move(before), ppu_.vram);
+    install_title_ops(vm_, &*field_);
+    script::init_game_variables(vm_, false);  // wie das Orakel: SRAM leer
+    script::set_map_bounds(vm_, {0, 0, static_cast<std::uint16_t>(d_.title_room_data.width * 16),
+                                 static_cast<std::uint16_t>(d_.title_room_data.height * 16)});
+    vm_.mem[script::kBrightness] = sh_.inidisp;
+    vm_.w32(script::kTick, 1);
+    // Das Startskript $93:E1D4, das Karte 97 lädt, belegt Slot $28FC noch; das Kartenskript bekommt den nächsten.
+    vm_.w16(script::kSlotBase + script::kSlotState, static_cast<std::uint16_t>(script::SlotState::Run));
+    vm_.start_map(d_.title_room);
+    vm_.run_slots();
+    vm_.w16(script::kSlotBase + script::kSlotState, static_cast<std::uint16_t>(script::SlotState::Free));
+    field_->set_camera(vm_.r16(script::kScrollX), vm_.r16(script::kScrollY));
+    snes_->fill(*field_);
+    script::step_fade(vm_);
+    script::move_camera(vm_);
+    std::copy_n(snes_->vram.begin(), 0x1000, ppu_.vram.begin());
+    std::copy_n(snes_->vram.begin() + 0x4000, 0x8000, ppu_.vram.begin() + 0x4000);
+}
+
+void BootScene::title_tick(bool first) {
+    // Ein Takt der Hauptschleife ($8EE417); im ersten Bild nach dem Laden zeigt das Bild noch den Ladetakt.
+    if (!first) {
+        vm_.tick();
+        field_->tick_objects();
+        script::step_fade(vm_);
+        script::move_camera(vm_);
+    }
+    sh_.inidisp = vm_.mem[script::kBrightness];
+    field_->set_camera(vm_.r16(script::kScrollX), vm_.r16(script::kScrollY));
+    for (std::size_t i = 0; i < 2; ++i) {
+        sh_.hofs[i] = field_->layer_x[i];
+        sh_.vofs[i] = static_cast<std::uint16_t>(field_->layer_y[i] - 1);
+    }
+    // SNES-Ausgabe: Kachelanimation, Nachladen und Objektstempel überträgt die NMI; hier gleich ins VRAM.
+    field_->tick_animation();
+    snes_->stream(*field_);
+    snes_->stamp(*field_);
+    snes_->sync(*field_);
+    snes_->nmi();
+    std::copy_n(snes_->vram.begin(), 0x1000, ppu_.vram.begin());
+    std::copy_n(snes_->vram.begin() + 0x4000, 0x8000, ppu_.vram.begin() + 0x4000);
 }
 
 void BootScene::step() {
@@ -319,18 +376,7 @@ void BootScene::step() {
         title_multiply(0x23FF);
     }
     if (f == kTitleMap) title_vram();
-    if (f == kTitleMapBg2) map_.fill(ppu_, 1, 0, 527);
-    if (f >= kTitleFadeIn) {
-        const int t = f - kTitleFadeIn;  // Bilder seit Beginn
-        if (t < 15) sh_.inidisp = static_cast<std::uint8_t>(t + 1);
-        cam_x_ = static_cast<std::uint16_t>(std::min(t + 1, kPanRight));
-        cam_y_ = static_cast<std::uint16_t>(kPanUp - std::clamp(t + 1 - kPanRight, 0, kPanUp));
-        sh_.hofs[0] = sh_.hofs[1] = cam_x_;
-        sh_.vofs[0] = sh_.vofs[1] = static_cast<std::uint16_t>(cam_y_ - 1);
-        // Ein Takt der Hauptschleife: Kachelanimation, dann Nachladen; die NMI überträgt beides.
-        map_.tick_animation(ppu_);
-        map_.stream(ppu_, sh_.hofs[0], sh_.vofs[0]);
-    }
+    if (f >= kTitleFadeIn) title_tick(f == kTitleFadeIn);
 
     if (f == kFirstNmi) nmi_on_ = true;
     if (nmi_on_) nmi_copy();

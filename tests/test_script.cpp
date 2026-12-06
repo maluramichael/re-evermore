@@ -164,7 +164,7 @@ EVERMORE_TEST_DATA(script_title_matches_mesen) {
 
     const Room room = read_room(rom, 97);
     Vm vm(rom);
-    install_title_ops(vm);
+    install_title_ops(vm, nullptr);
     init_game_variables(vm, false);  // das Orakel löscht das SRAM
     set_map_bounds(vm,
                    {0, 0, static_cast<std::uint16_t>(room.width * 16), static_cast<std::uint16_t>(room.height * 16)});
