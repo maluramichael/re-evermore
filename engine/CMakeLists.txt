@@ -20,7 +20,9 @@ add_library(evermore_engine STATIC
   scene/snes_frame.cpp scene/snes_frame.h
   scene/pad.cpp scene/pad.h
   scene/load_menu.cpp scene/load_menu.h
-  scene/load_menu_snes.cpp scene/load_menu_snes.h
+  scene/title_script.cpp scene/title_script.h
+  script/vm.cpp script/expr.cpp script/vm.h script/memory.h
+  script/main_loop.cpp script/main_loop.h
   save/sram.cpp save/sram.h
   gfx/image.cpp gfx/image.h
   gfx/ppu.h

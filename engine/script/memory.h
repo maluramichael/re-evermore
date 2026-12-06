@@ -1,0 +1,67 @@
+#pragma once
+// Adressen im Arbeitsspeicher ($7E), die Skript-VM, Kamera und Szenen gemeinsam benutzen. Herleitung:
+// secret-of-evermore-re/docs/scripts.md und docs/memory-map.md.
+#include <cstdint>
+
+namespace evermore::script {
+
+// Variablen der Skripte
+constexpr std::uint16_t kVarsA = 0x2258;  // Flags und Wörter, Befehle *_2258
+constexpr std::uint16_t kVarsB = 0x2834;  // Flags und Wörter, Befehle *_2834
+constexpr std::uint16_t kArgs = 0x0E82;   // 10 Argumentwörter für den nächsten Slot ($8CD6FE)
+constexpr unsigned kArgCount = 10;
+
+// Slots ($28FC + n * $4F, 20 Stück) und ihre Felder
+constexpr std::uint16_t kSlotBase = 0x28FC;
+constexpr std::uint16_t kSlotSize = 0x4F;
+constexpr std::uint16_t kList = 0x2F28;  // Liste der laufenden Slots, mit 0 beendet
+enum SlotField : std::uint16_t {
+    kSlotPc = 0x00,      // 24 Bit
+    kSlotState = 0x03,   // SlotState
+    kSlotArg = 0x05,     // Weckzeit (32 Bit, +5/+7) oder Wartewert
+    kSlotEvents = 0x09,  // Ereignisbits für Zustand 6, auch zuletzt geladene Figur
+    kSlotParent = 0x0B,  // rufender Slot (CALL), 0 = keiner
+    kSlotEntity = 0x0D,  // Figur des Skripts
+    kSlotLocals = 0x0F,  // lokale Variablen bis +$4E
+};
+enum class SlotState : std::uint16_t {
+    Free = 0,
+    Run = 2,
+    Sleep = 4,         // bis $0B19 >= +5/+7
+    WaitEvents = 6,    // bis +5 & +9
+    WaitChange = 8,    // bis $2429 != +5
+    WaitFade = 0x0A,   // bis $1080,X == $10D0,X mit X = +5
+    WaitCamera = 0x0C  // bis die Kamera einen Durchlauf steht
+};
+
+// Spielzustand, den Ausdrücke und Befehle lesen
+constexpr std::uint16_t kTick = 0x0B19;                            // Zähler der Hauptschleife, 32 Bit
+constexpr std::uint16_t kRng = 0x0133;                             // Zufall, 4 Wörter
+constexpr std::uint16_t kBoy = 0x0F40;                             // Zeiger auf die Figur des Jungen
+constexpr std::uint16_t kDog = 0x0F42;                             // Zeiger auf den Hund
+constexpr std::uint16_t kPlayer = 0x0F44;                          // gesteuerte Figur
+constexpr std::uint16_t kLastNpc = 0x0341;                         // zuletzt geladene Figur
+constexpr std::uint16_t kEntityRefs = 0x3E;                        // Feld einer Figur: Zahl der Skripte, die sie halten
+constexpr std::uint16_t kBoyEntity = 0x4E89, kDogEntity = 0x4F37;  // feste Figurenblöcke ($8CF33F)
+constexpr std::uint16_t kWaitChange = 0x2429;
+constexpr std::uint16_t kFadeNow = 0x1080, kFadeGoal = 0x10D0;  // Blendkanäle, je ein Byte
+constexpr std::uint16_t kFadeChannels = 0x0FB0;                 // Zahl der Blendkanäle
+
+// Kamera ($909E98)
+constexpr std::uint16_t kCamTargetX = kVarsA + 0x1D3;          // $242B, negativ = folgt der Figur
+constexpr std::uint16_t kCamTargetY = kVarsA + 0x1D5;          // $242D
+constexpr std::uint16_t kCamSpeed = kVarsA + 0x1D7;            // $242F, 1/16 Pixel je Durchlauf
+constexpr std::uint16_t kCamX = 0x00BF, kCamY = 0x00C1;        // Kamera ohne Wackeln
+constexpr std::uint16_t kShakeX = 0x00C5, kShakeY = 0x00C7;    // Versatz (Beben)
+constexpr std::uint16_t kScrollX = 0x0059, kScrollY = 0x005B;  // sichtbarer Ausschnitt
+constexpr std::uint16_t kScrollMaxX = 0x08F6, kScrollMaxY = 0x08F8;
+constexpr std::uint16_t kCamFraction = 0x0F3A;
+constexpr std::uint16_t kCamView = 0x2401;    // links, rechts, oben, unten des Ausschnitts
+constexpr std::uint16_t kMapBounds = 0x23E9;  // links, oben, rechts, unten der Karte in Pixeln
+
+// Helligkeit ($8EE5AE)
+constexpr std::uint16_t kBrightness = 0x0106;   // Schatten von INIDISP
+constexpr std::uint16_t kFadeRequest = 0x0B83;  // Bit 15 = Blende läuft, unteres Byte = Ziel
+constexpr std::uint16_t kFadeMax = 0x0B8B;
+
+}  // namespace evermore::script

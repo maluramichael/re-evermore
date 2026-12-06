@@ -1,0 +1,105 @@
+#pragma once
+// Skript-VM der Ereignisskripte (Karten, Vorspann, Titel), nachgebaut aus dem Spielcode in Bank $8C.
+//
+// Herleitung mit Adressen: secret-of-evermore-re/docs/scripts.md, Abschnitt "Interpreter".
+//
+// Zustand: die VM arbeitet auf einem Abbild des Arbeitsspeichers (Bank $7E/$7F, 128 KiB), weil die Skripte ihre
+// Variablen über Adressen ansprechen: Flags und Wörter ab $2258 und $2834, Slots ab $28FC, Figurenfelder über
+// Zeiger wie $0F40. Das Abbild ist Spielzustand, kein PPU-Zustand: die VM liest und schreibt nie VRAM, OAM oder
+// Register. Was ein Befehl außerhalb der VM bewirkt (Figuren, Ton, Helligkeit), erledigt ein Handler, den die
+// Szene mit set_op() einträgt; er arbeitet ebenfalls nur auf Zustand.
+//
+// Ablauf wie im Spiel: tick() ist ein Durchlauf der Hauptschleife ($8EE417 zählt $0B19 hoch, $8CD3E2 lässt jeden
+// Slot der Liste $2F28 laufen, bis er abgibt).
+#include <array>
+#include <cstdint>
+#include <functional>
+#include <string>
+#include <vector>
+
+#include "codec/codecs.h"
+#include "script/memory.h"
+
+namespace evermore::script {
+
+class Vm {
+public:
+    // Handler eines Befehls (Opcode schon gelesen): liest seine Operanden mit fetch*/expr und gibt true zurück, wenn
+    // der Slot im selben Durchlauf weiterläuft (SEC im Original), false, wenn er abgibt (CLC).
+    using Op = std::function<bool(Vm&)>;
+
+    explicit Vm(Bytes rom);
+
+    std::vector<std::uint8_t> mem;  // Arbeitsspeicher $7E:0000-$7F:FFFF, beim Kaltstart null wie im Orakel
+    std::uint16_t r16(std::uint32_t addr) const;
+    std::uint32_t r32(std::uint32_t addr) const;
+    void w16(std::uint32_t addr, std::uint16_t value);
+    void w32(std::uint32_t addr, std::uint32_t value);
+
+    // Startskript einer Karte ($8CD27E): Slot mit dem Zeiger aus $93:801B + 5 * Karte, Figur = $0F44.
+    void start_map(int map);
+    // Neuer Slot mit gepacktem Skriptzeiger ($8CD2FD), hinten an die Liste gehängt ($8CD26B).
+    std::uint16_t spawn(std::uint32_t packed);
+    // Ein Durchlauf der Hauptschleife: $0B19 hochzählen, dann alle Slots.
+    void tick();
+    // Nur der Läufer $8CD3EB, ohne den Zähler.
+    void run_slots();
+
+    void set_op(std::uint8_t op, Op fn) { ops_[op] = std::move(fn); }
+
+    // Für Handler: Operanden des laufenden Befehls.
+    std::uint8_t fetch8();
+    std::uint16_t fetch16();
+    std::uint32_t fetch24();
+    std::uint16_t expr();  // Ausdruck ($8CEE44), Ergebnis wie das Original: das untere Wort
+    std::uint16_t slot() const { return slot_; }
+    std::uint32_t pc() const { return pc_; }
+    void set_state(std::uint16_t state, std::uint16_t arg);  // Slot wartet (+3 Zustand, +5 Wert)
+    std::uint16_t rand(bool carry = false);                  // Zufall $80859B über $0133-$013A
+    std::uint8_t rom8(std::uint32_t snes) const;
+
+    // Befehl oder Ausdrucksbyte ohne Nachbau: die VM hält an, error sagt wo. Im Takt wird nicht geworfen.
+    std::string error;
+    void fail(const std::string& what);
+
+    static std::uint32_t unpack(std::uint32_t packed);  // gepackter Skriptzeiger -> SNES-Adresse ($8CD2FD)
+
+private:
+    void install_control_ops();
+    void install_variable_ops();
+    void install_call_ops();
+    bool step();
+    void run_slot(std::uint16_t y);
+    bool slot_ready(std::uint16_t y);
+    void jump_rel(std::int16_t offset);
+    bool sleep(std::uint16_t ticks);
+    bool wait(std::uint16_t what);
+    bool end_slot();
+    std::uint16_t alloc(std::uint32_t packed);
+    void append(std::uint16_t slot);
+    void call(std::uint32_t packed);
+    bool call_relative(std::uint32_t op_addr, std::uint16_t offset);
+    void read_args();
+
+    // Ausdrucksteile (expr.cpp)
+    bool expr_load(std::uint8_t index);
+    bool expr_arith(std::uint8_t index);
+    bool expr_compare(std::uint8_t index);
+    bool expr_special(std::uint8_t index);
+    void expr_mul();
+    void expr_div();
+    void expr_shift(bool left);
+    std::uint16_t pop();
+
+    Bytes rom_;
+    std::array<Op, 256> ops_{};
+    std::uint16_t slot_ = 0;            // $7E
+    std::uint16_t index_ = 0;           // $80: Stelle in der Liste
+    std::uint32_t pc_ = 0;              // $82-$84
+    std::uint16_t list_end_ = 0;        // $86
+    bool save_pc_ = true;               // $83 != 0
+    std::uint16_t lo_ = 0, hi_ = 0;     // $02/$04: Wert des Ausdrucks, hi entscheidet über das Vorzeichen
+    std::vector<std::uint16_t> stack_;  // PHA/PLA der Ausdrücke
+};
+
+}  // namespace evermore::script

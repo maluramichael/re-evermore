@@ -1,0 +1,184 @@
+// Skript-VM (engine/script): Ausdrücke und Ablauf an einer Mini-ROM, dazu das Startskript der Titelszene (Karte 97)
+// Takt für Takt gegen den Mesen-Mitschnitt (secret-of-evermore-re/tools/mesen/title_script_trace.lua).
+#include <format>
+#include <fstream>
+#include <map>
+#include <sstream>
+#include <string>
+#include <vector>
+
+#include "check.h"
+#include "rom/rom_check.h"
+#include "scene/title_script.h"
+#include "script/main_loop.h"
+#include "script/vm.h"
+#include "world/room.h"
+
+using namespace evermore;
+using namespace evermore::script;
+using evermore::test::check;
+using evermore::test::skip;
+
+namespace {
+// Mini-ROM: Skript ab $93:8000 (gepackter Zeiger 0), Rest null.
+struct MiniRom {
+    std::vector<std::uint8_t> bytes = std::vector<std::uint8_t>(0x140000, 0);
+    void put(std::uint32_t snes, std::initializer_list<std::uint8_t> code) {
+        std::uint32_t at = snes & 0x3FFFFF;
+        for (const std::uint8_t b : code) bytes[at++] = b;
+    }
+};
+
+// Wert eines Ausdrucks über WRITE_W_2258 nach $2258 + 0
+std::uint16_t eval(std::initializer_list<std::uint8_t> e) {
+    MiniRom r;
+    std::vector<std::uint8_t> code = {0x18, 0x00, 0x00};
+    code.insert(code.end(), e.begin(), e.end());
+    code.push_back(0x00);
+    std::uint32_t at = 0x938000 & 0x3FFFFF;
+    for (const std::uint8_t b : code) r.bytes[at++] = b;
+    Vm vm(r.bytes);
+    vm.spawn(0);
+    vm.tick();
+    check(vm.error.empty(), "Ausdruck ohne Fehler: " + vm.error);
+    return vm.r16(kVarsA);
+}
+}  // namespace
+
+EVERMORE_TEST(script_expressions) {
+    check(eval({0x32, 0x29, 0x33, 0x9A}) == 5, "2 + 3");  // $29 legt ab, $1A addiert
+    check(eval({0x32, 0x29, 0x33, 0x29, 0x34, 0x1A, 0x97}) == 14, "2 * (3 + 4)");
+    check(eval({0x35, 0x29, 0x37, 0x9B}) == 0xFFFE, "5 - 7");
+    check(eval({0x41, 0x29, 0x31, 0x9E}) == 1, "-15 < 1 (hi = $FFFF)");
+    check(eval({0x04, 0xF1, 0xFF, 0x29, 0x31, 0x9E}) == 0, "$FFF1 < 1 ist falsch, wenn hi = 0");
+    check(eval({0x34, 0x29, 0x30, 0x9C}) == 0, "Schieben um 0 ergibt 0 wie $8CEF06");
+    check(eval({0x03, 0x00, 0x01, 0x29, 0x32, 0x98}) == 0x80, "256 / 2");
+    check(eval({0x30, 0x94}) == 1, "logisches Nicht");
+}
+
+EVERMORE_TEST(script_flow) {
+    MiniRom r;
+    // Rufer ab $93:8100: SET_TWO; CALL_16_REL auf $93:8080 (der Abstand ist im Original immer negativ gemeint);
+    // WRITE_W_2258 4 = 7; SLEEP 3; WRITE_W_2258 6 = 9; END
+    r.put(0x938100, {0x1B, 0x00, 0x00, 0x02, 0x00, 0x02, 0x03,  // $2258 = 16, $225A = 24
+                     0xA6, 0x79, 0xFF,                          // Kind: Befehl +7, Abstand -$87
+                     0x18, 0x04, 0x00, 0xB7,                    // $225C = 7
+                     0xA7, 0x03,                                // SLEEP 3
+                     0x18, 0x06, 0x00, 0xB9, 0x00});            // $225E = 9, END
+    r.put(0x938080, {0x18, 0x08, 0x00, 0xB1, 0x00});            // Kind: $2260 = 1, END
+    Vm vm(r.bytes);
+    vm.spawn(0x100);
+    vm.tick();
+    check(vm.error.empty(), "kein Fehler: " + vm.error);
+    check(vm.r16(kVarsA) == 16 && vm.r16(kVarsA + 2) == 24, "SET_TWO: Kachel mal 8");
+    check(vm.r16(kVarsA + 8) == 1 && vm.r16(kVarsA + 4) == 7, "Kind läuft im selben Durchlauf, dann der Rufer");
+    vm.tick();
+    check(vm.r16(kVarsA + 6) == 0, "SLEEP 3: im nächsten Durchlauf noch nicht");
+    vm.tick();
+    check(vm.r16(kVarsA + 6) == 9, "SLEEP 3: weiter, sobald $0B19 >= Start + 2");
+    check(vm.r16(kList) == 0, "END ohne Rufer leert die Liste");
+}
+
+namespace {
+// Eine Zeile des Mitschnitts: Stand am Anfang eines Takts (nach $0B19++, vor dem Läufer)
+struct TraceTick {
+    int frame = 0;
+    std::map<std::string, std::uint32_t> v;
+    std::string flags;  // $22EB-$22F3 als Hex
+};
+
+std::vector<TraceTick> load_trace(const std::string& path) {
+    std::vector<TraceTick> out;
+    std::ifstream in(path);
+    for (std::string line; std::getline(in, line);) {
+        std::istringstream s(line);
+        TraceTick t;
+        std::string tick, kv;
+        s >> t.frame >> tick;
+        while (s >> kv) {
+            const auto eq = kv.find('=');
+            if (eq == std::string::npos) continue;
+            if (kv.substr(0, eq) == "fl")
+                t.flags = kv.substr(eq + 1);
+            else
+                t.v[kv.substr(0, eq)] = std::stoul(kv.substr(eq + 1), nullptr, 16);
+        }
+        out.push_back(t);
+    }
+    return out;
+}
+
+std::map<std::string, std::uint32_t> engine_view(const Vm& vm) {
+    std::map<std::string, std::uint32_t> m = {{"tx", vm.r16(kCamTargetX)}, {"ty", vm.r16(kCamTargetY)},
+                                              {"sp", vm.r16(kCamSpeed)},   {"cx", vm.r16(kScrollX)},
+                                              {"cy", vm.r16(kScrollY)},    {"bf", vm.r16(kCamX)},
+                                              {"c1", vm.r16(kCamY)},       {"fr", vm.r16(kCamFraction)}};
+    if (const std::uint16_t s = vm.r16(kList)) {
+        m["slot"] = s;
+        m["pc"] = vm.r16(s + kSlotPc) | static_cast<std::uint32_t>(vm.mem[s + kSlotPc + 2u]) << 16;
+        m["st"] = vm.r16(s + kSlotState);
+    }
+    return m;
+}
+std::string engine_flags(const Vm& vm) {
+    std::string out;
+    for (std::uint16_t a = 0x22EB; a <= 0x22F3; ++a) out += std::format("{:02X}", vm.mem[a]);
+    return out;
+}
+
+// Erster Unterschied zwischen Engine und Mitschnitt, leer bei Gleichheit
+std::string compare_tick(const Vm& vm, const TraceTick& t) {
+    if (!vm.error.empty()) return vm.error;
+    const auto e = engine_view(vm);
+    for (const auto& [key, val] : t.v) {
+        if (key == "c5" || key == "c7" || key == "a5" || key == "a7" || key == "a9") continue;
+        const auto it = e.find(key);
+        if (it == e.end() || it->second != val)
+            return std::format("Bild {}: {} = {:X} statt {:X}", t.frame, key, it == e.end() ? 0u : it->second, val);
+    }
+    if (engine_flags(vm) != t.flags)
+        return std::format("Bild {}: Flags {} statt {}", t.frame, engine_flags(vm), t.flags);
+    return {};
+}
+}  // namespace
+
+EVERMORE_TEST_DATA(script_title_matches_mesen) {
+    std::vector<std::uint8_t> rom;
+    const std::string p = rom_dir + "/Secret of Evermore (Europe).sfc";
+    load_rom(std::wstring(p.begin(), p.end()), rom);
+    if (rom.empty()) {
+        skip("keine Europa-ROM");
+        return;
+    }
+    const std::string path = rom_dir + "/../title/script/script.txt";
+    const std::vector<TraceTick> trace = load_trace(path);
+    if (trace.size() < 3) return skip("kein Mitschnitt " + path + " (secret-of-evermore-re/docs/title.md)");
+
+    const Room room = read_room(rom, 97);
+    Vm vm(rom);
+    install_title_ops(vm);
+    init_game_variables(vm);
+    set_map_bounds(vm,
+                   {0, 0, static_cast<std::uint16_t>(room.width * 16), static_cast<std::uint16_t>(room.height * 16)});
+    vm.w32(kTick, 1);
+    vm.w16(kSlotBase + kSlotState, static_cast<std::uint16_t>(SlotState::Run));  // Startskript $93:E1D4 lädt noch
+    vm.start_map(97);
+    vm.run_slots();
+    vm.w16(kSlotBase + kSlotState, static_cast<std::uint16_t>(SlotState::Free));
+
+    std::size_t k = 1;
+    std::string bad;
+    for (; k < trace.size() && bad.empty(); ++k) {
+        if (k > 1) vm.tick();
+        step_fade(vm);
+        move_camera(vm);
+        if (vm.r16(kList) == 0) break;  // Skript der Karte zu Ende: Übergabe an die nächste Szene
+        bad = compare_tick(vm, trace[k]);
+    }
+    check(vm.error.empty(), "VM ohne Fehler: " + vm.error);
+    check(bad.empty(), "Skriptvariablen, Flags, Kamera und Slot je Takt gleich bis Takt " + std::to_string(k) +
+                           (bad.empty() ? "" : ": " + bad));
+    const bool ends_together = k < trace.size() && trace[k].v.count("pc") && trace[k].v.at("pc") == 0x93E1D4;
+    check(bad.empty() && ends_together, "das Skript endet im selben Takt wie im Original (Bild " +
+                                            std::to_string(k < trace.size() ? trace[k].frame : 0) + ")");
+}
