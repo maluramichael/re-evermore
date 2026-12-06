@@ -13,7 +13,7 @@ add_library(evermore_engine STATIC
   scene/boot.cpp scene/boot.h
   scene/field.cpp scene/field.h
   scene/ppu_writer.cpp scene/ppu_writer.h
-  scene/title_map.cpp scene/title_map.h
+  scene/name_entry.cpp scene/name_entry.h
   gfx/image.cpp gfx/image.h
   gfx/ppu.h
   gfx/ppu_render.cpp gfx/ppu_render.h

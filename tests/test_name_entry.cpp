@@ -1,0 +1,203 @@
+// Namenseingabe (engine/scene/name_entry): der PpuState der Szene Bild für Bild gegen einen Mesen-Abzug desselben
+// Laufs wie das Slice-Orakel (RAM mit Nullen, Controller an Port 1, SRAM leer, dieselben Eingaben: START im Titel,
+// "Boy" eintippen, START). Abzug: secret-of-evermore-re tools/text_name_dump.py (title_dump.lua mit den Eingaben
+// des Orakels), abgelegt unter <rom-ordner>/../name/oracle_boy/ (regs.txt, cgram.bin, oam.bin je Bild, vram.txt
+// mit FNV-1a je Bild, fNNNNN_*.bin an einzelnen Bildern). Die Szene startet mit dem Stand am Anfang von Bild 2173
+// (Ende des Titels) und läuft bis 2619 (danach übernimmt der Vorspann).
+// Verglichen werden je Bild Register, CGRAM und OAM ab 2174 und das VRAM ab 2189: in 2174-2188 zeichnet das Spiel
+// Fenster und Texte so schnell, wie die CPU rechnet (Zwangsaustastung, unsichtbar), die Szene schreibt den Endstand
+// im ersten Bild.
+#include <windows.h>
+
+#include <cstdio>
+#include <fstream>
+#include <map>
+#include <sstream>
+#include <string>
+#include <vector>
+
+#include "check.h"
+#include "rom/rom_check.h"
+#include "scene/name_entry.h"
+
+using namespace evermore;
+using evermore::test::check;
+
+namespace {
+
+constexpr int kNameFirst = 2173, kNameLast = 2619, kNameVramFrom = 2189;
+
+// Eingaben des Orakels (eine Taste je Bild, Bildnummer wie im Abzug), keine Spieldaten.
+const char* const kInputsBoy =
+    "2153:start,2154:start,2289:up,2290:up,2297:up,2298:up,2305:up,2306:left,2313:left,2314:left,2321:left,"
+    "2322:left,2329:left,2330:left,2337:left,2338:left,2345:left,2346:left,2353:left,2354:left,2361:left,2362:left,"
+    "2369:left,2370:left,2377:left,2378:left,2385:left,2386:left,2393:left,2394:left,2401:left,2402:left,2409:left,"
+    "2410:left,2417:left,2418:left,2425:left,2426:b,2427:down,2428:down,2435:down,2436:right,2443:right,2444:right,"
+    "2451:right,2452:right,2459:right,2460:right,2467:right,2468:right,2475:right,2476:right,2483:right,2484:right,"
+    "2491:right,2492:right,2499:right,2500:right,2507:right,2508:right,2515:right,2516:right,2523:right,2524:right,"
+    "2531:right,2532:b,2533:down,2534:left,2541:left,2542:left,2549:left,2550:left,2557:left,2558:left,2565:left,"
+    "2566:left,2573:left,2574:left,2581:left,2582:left,2589:left,2590:b,2600:start,2601:start";
+
+std::map<int, std::uint16_t> parse_inputs(const std::string& s) {
+    const std::map<std::string, unsigned> bits = {{"b", 0x8000},     {"y", 0x4000},    {"select", 0x2000},
+                                                       {"start", 0x1000}, {"up", 0x0800},   {"down", 0x0400},
+                                                       {"left", 0x0200},  {"right", 0x0100}, {"a", 0x0080},
+                                                       {"x", 0x0040},     {"l", 0x0020},    {"r", 0x0010}};
+    std::map<int, std::uint16_t> out;
+    std::stringstream in(s);
+    std::string item;
+    while (std::getline(in, item, ',')) {
+        const size_t c = item.find(':');
+        out[std::stoi(item.substr(0, c))] |= static_cast<std::uint16_t>(bits.at(item.substr(c + 1)));
+    }
+    return out;
+}
+
+std::vector<std::uint8_t> slurp(const std::string& path) {
+    std::ifstream f(path, std::ios::binary);
+    return std::vector<std::uint8_t>(std::istreambuf_iterator<char>(f), {});
+}
+
+struct NameDump {
+    std::map<int, std::vector<unsigned>> regs;
+    std::map<int, std::uint32_t> vram_hash;
+    std::vector<std::uint8_t> cgram, oam;  // ab Bild 1, je Bild 512 bzw. 544 Byte
+};
+
+bool load_dump(const std::string& dir, NameDump& o) {
+    std::ifstream regs(dir + "/regs.txt");
+    if (!regs) return false;
+    std::string line;
+    while (std::getline(regs, line)) {
+        std::istringstream in(line);
+        int f = 0;
+        if (!(in >> f)) continue;
+        std::vector<unsigned> v;
+        unsigned x = 0;
+        while (in >> std::hex >> x) v.push_back(x);
+        o.regs[f] = v;
+    }
+    std::ifstream vh(dir + "/vram.txt");
+    int f = 0;
+    unsigned h = 0;
+    while (vh >> std::dec >> f >> std::hex >> h) o.vram_hash[f] = h;
+    o.cgram = slurp(dir + "/cgram.bin");
+    o.oam = slurp(dir + "/oam.bin");
+    return !o.regs.empty();
+}
+
+std::vector<unsigned> reg_list(const PpuRegs& r) {
+    auto u16 = [](std::int16_t v) { return static_cast<unsigned>(static_cast<std::uint16_t>(v)); };
+    return {r.inidisp, r.obsel, r.bgmode, r.mosaic, r.bgsc[0], r.bgsc[1], r.bgsc[2], r.bgsc[3], r.bg12nba, r.bg34nba,
+            r.hofs[0], r.hofs[1], r.hofs[2], r.hofs[3], r.vofs[0], r.vofs[1], r.vofs[2], r.vofs[3], r.m7sel,
+            u16(r.m7a), u16(r.m7b), u16(r.m7c), u16(r.m7d), u16(r.m7x), u16(r.m7y), u16(r.m7hofs), u16(r.m7vofs),
+            r.w12sel, r.w34sel, r.wobjsel, r.wh0, r.wh1, r.wh2, r.wh3, r.wbglog, r.wobjlog, r.tm, r.ts, r.tmw, r.tsw,
+            r.cgwsel, r.cgadsub, r.fixed_color, r.setini};
+}
+
+PpuRegs regs_from(const std::vector<unsigned>& v) {
+    PpuRegs r;
+    size_t i = 0;
+    auto n = [&]() { return i < v.size() ? v[i++] : 0u; };
+    auto b = [&]() { return static_cast<std::uint8_t>(n()); };
+    auto s = [&]() { return static_cast<std::int16_t>(static_cast<std::uint16_t>(n())); };
+    r.inidisp = b(); r.obsel = b(); r.bgmode = b(); r.mosaic = b();
+    for (auto& x : r.bgsc) x = b();
+    r.bg12nba = b(); r.bg34nba = b();
+    for (auto& x : r.hofs) x = static_cast<std::uint16_t>(n());
+    for (auto& x : r.vofs) x = static_cast<std::uint16_t>(n());
+    r.m7sel = b();
+    r.m7a = s(); r.m7b = s(); r.m7c = s(); r.m7d = s(); r.m7x = s(); r.m7y = s(); r.m7hofs = s(); r.m7vofs = s();
+    r.w12sel = b(); r.w34sel = b(); r.wobjsel = b(); r.wh0 = b(); r.wh1 = b(); r.wh2 = b(); r.wh3 = b();
+    r.wbglog = b(); r.wobjlog = b(); r.tm = b(); r.ts = b(); r.tmw = b(); r.tsw = b(); r.cgwsel = b(); r.cgadsub = b();
+    r.fixed_color = static_cast<std::uint16_t>(n());
+    r.setini = b();
+    return r;
+}
+
+std::uint32_t fnv_hash(const std::vector<std::uint8_t>& d) {
+    std::uint32_t h = 0x811C9DC5u;
+    for (std::uint8_t c : d) h = (h ^ c) * 0x01000193u;
+    return h;
+}
+
+std::vector<std::uint8_t> load_rom_eu(const std::string& rom_dir) {
+    std::vector<std::uint8_t> rom;
+    const std::string p = rom_dir + "/Secret of Evermore (Europe).sfc";
+    load_rom(std::wstring(p.begin(), p.end()), rom);
+    return rom;
+}
+
+}  // namespace
+
+EVERMORE_TEST_DATA(name_entry_data) {
+    const auto rom = load_rom_eu(rom_dir);
+    if (rom.empty()) return check(false, "Europa-ROM geladen");
+    const NameEntryData d = extract_name_entry(rom);
+    check(d.chars.size() == 72 && d.chars[71] == 0x7E && d.chars[70] == 0x7F, "Zeichenraster: 72 Zeichen, Löschen, OK");
+    check(d.default_boy.empty() && d.default_dog.empty(), "Vorgabenamen leer (Titel und Skriptaufruf)");
+    check(d.grid_cursor.size() == 4 && d.name_cursor.size() == 1 && d.name_block.size() == 128, "Cursor-Metasprites");
+}
+
+EVERMORE_TEST_DATA(name_entry_matches_oracle) {
+    const auto rom = load_rom_eu(rom_dir);
+    if (rom.empty()) return check(false, "Europa-ROM geladen");
+    const std::string dir = rom_dir + "/../name/oracle_boy";
+    NameDump o;
+    if (!load_dump(dir, o)) {
+        std::printf("  Hinweis: Abzug %s fehlt (tools/text_name_dump.py), Vergleich ausgelassen\n", dir.c_str());
+        return;
+    }
+    char buf[64];
+    std::snprintf(buf, sizeof buf, "/f%05d_", kNameFirst);
+    PpuState start;
+    start.vram = slurp(dir + buf + "vram.bin");
+    const auto cg = slurp(dir + buf + "cgram.bin");
+    const auto oam = slurp(dir + buf + "oam.bin");
+    if (start.vram.size() != 0x10000 || cg.size() != 512 || oam.size() != 544 || !o.regs.count(kNameFirst))
+        return check(false, "Startzustand im Abzug vollständig");
+    for (int i = 0; i < 256; ++i) start.cgram[i] = static_cast<std::uint16_t>(cg[2 * i] | cg[2 * i + 1] << 8);
+    for (int i = 0; i < 544; ++i) start.oam[i] = oam[i];
+    start.regs = regs_from(o.regs[kNameFirst]);
+
+    const NameEntryData d = extract_name_entry(rom);
+    NameEntryScene scene(d, rom, start, kNameFirst);
+    const auto inputs = parse_inputs(kInputsBoy);
+    int bad_regs = 0, bad_cg = 0, bad_oam = 0, bad_vram = 0, frames = 0;
+    int first_bad = 0;
+    std::string first_what;
+    while (!scene.done() && scene.frame() <= kNameLast) {
+        const int in_frame = scene.frame();
+        scene.step(inputs.count(in_frame) ? inputs.at(in_frame) : 0);
+        const int f = scene.frame();
+        if (f > kNameLast) break;
+        ++frames;
+        const PpuState& s = scene.state();
+        auto note = [&](int& counter, const char* what) {
+            if (counter++ == 0 && !first_bad) {
+                first_bad = f;
+                first_what = what;
+            }
+        };
+        if (!o.regs.count(f) || reg_list(s.regs) != o.regs[f]) note(bad_regs, "Register");
+        const size_t co = static_cast<size_t>(f - 1) * 512, oo = static_cast<size_t>(f - 1) * 544;
+        bool cg_ok = co + 512 <= o.cgram.size(), oam_ok = oo + 544 <= o.oam.size();
+        for (int i = 0; cg_ok && i < 256; ++i)
+            cg_ok = (o.cgram[co + 2 * i] | o.cgram[co + 2 * i + 1] << 8) == s.cgram[i];
+        for (int i = 0; oam_ok && i < 544; ++i) oam_ok = o.oam[oo + i] == s.oam[i];
+        if (!cg_ok) note(bad_cg, "CGRAM");
+        if (!oam_ok) note(bad_oam, "OAM");
+        if (f >= kNameVramFrom && (!o.vram_hash.count(f) || fnv_hash(s.vram) != o.vram_hash[f])) note(bad_vram, "VRAM");
+    }
+    check(scene.done() && scene.frame() == kNameLast, "Szene endet mit Bild " + std::to_string(kNameLast) +
+                                                          " (Ausblenden fertig), Stand " + std::to_string(scene.frame()));
+    check(scene.name() == std::vector<std::uint8_t>{'B', 'o', 'y'}, "eingegebener Name: Boy");
+    check(bad_regs == 0, "Register gleich in allen Bildern (" + std::to_string(bad_regs) + " abweichend)");
+    check(bad_cg == 0, "CGRAM gleich in allen Bildern (" + std::to_string(bad_cg) + " abweichend)");
+    check(bad_oam == 0, "OAM gleich in allen Bildern (" + std::to_string(bad_oam) + " abweichend)");
+    check(bad_vram == 0, "VRAM gleich ab Bild " + std::to_string(kNameVramFrom) + " (" + std::to_string(bad_vram) +
+                             " abweichend)");
+    if (first_bad) std::printf("  erste Abweichung: Bild %d, %s\n", first_bad, first_what.c_str());
+    const int ok = frames - std::max({bad_regs, bad_cg, bad_oam, bad_vram});
+    evermore::test::progress("name_entry_frames", ok, frames);
+}
