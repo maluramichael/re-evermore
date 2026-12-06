@@ -30,6 +30,8 @@
 #include "script/vm.h"
 #include "text/font.h"
 #include "text/window.h"
+#include "text/window_snes.h"
+#include "gfx/ppu.h"
 #include "world/room.h"
 
 namespace evermore {
@@ -69,6 +71,10 @@ public:
     // Das Skript von Karte 70 ist zu Ende: der Spieler hat die Kontrolle (Prüfpunkt erste-spielbare-karte).
     bool done() const;
 
+    // SNES-Ausgabe des Bildes: Karte (FieldSnes), Textfenster auf BG3 (text/window_snes), Ebenen und Helligkeit aus
+    // dem Zustand. Figuren fehlen noch (engine/sprite).
+    void compose(PpuState& s) const;
+
     // Wird zu Beginn jedes Durchlaufs gerufen (nach $0B19++, vor dem Läufer), wie der Mitschnitt ihn aufnimmt.
     std::function<void(const IntroScene&)> on_pass;
 
@@ -81,6 +87,7 @@ public:
     bool object_at_target(int index) const override;
     void screen_off(std::function<void()> then) override;
     void wait_frame(std::function<void()> then) override;
+    void clear_window(int width, int height, std::function<void()> then) override;
     void text_box() override;
     void show_text(int id) override;
     void clear_text() override;
@@ -101,7 +108,8 @@ private:
     void continue_pass();
     void after_runner();
     void wait_frames(int n, bool nmi, std::function<void()> then);
-    bool advance_text();
+    enum class TextStep : std::uint8_t { Pass, Wait, Done };
+    TextStep advance_text();
     void sync_text_from_vm();
     void sync_text_to_vm();
     std::uint32_t op_address() const;
@@ -110,13 +118,17 @@ private:
     script::Vm vm_;
     script::Figures figures_;
     Font font_;
+    WindowPattern pattern_;                     // Hintergrundkachel der Fenster ($C4:1F64)
+    std::array<std::uint16_t, 4> text_colors_{};  // CGRAM 0-3 der Fenster ($C4:24E4)
     std::map<int, std::unique_ptr<Room>> rooms_;
-    std::unique_ptr<Room> room_;
+    const Room* room_ = nullptr;
     std::optional<Field> field_;
     std::optional<FieldSnes> snes_;
     TextWindow text_;
     std::optional<TextWriter> writer_;
     int pause_left_ = 0;
+    int clear_waits_ = 0;
+    TextStep text_step_ = TextStep::Done;
     bool text_open_ = false;
     std::vector<Wait> waits_;  // ausstehende Bildwarten, vorn das nächste
     bool nmi_ = true;

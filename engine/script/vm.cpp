@@ -230,6 +230,11 @@ void Vm::clear_slots() {
     w16(kList, 0);
 }
 
+void Vm::reset_list() {
+    list_end_ = 0;
+    w16(kList, 0);
+}
+
 void Vm::restart_list() {
     index_ = 0xFFFE;
     save_pc_ = false;

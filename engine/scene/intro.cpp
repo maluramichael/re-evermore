@@ -18,6 +18,10 @@ constexpr std::uint32_t kStartScriptPacked = 0x0061D4;  // $93:E1D4: Skript des 
 constexpr std::uint32_t kSongTable = 0x8C87E0;    // $8C:87E0: Lied je Skriptwert ($8CDABF), negativ = keins
 constexpr std::uint16_t kRunnerGuard = 0x1438;
 constexpr std::uint16_t kMapLayers = 0x0F82;
+constexpr std::uint16_t kPaletteHold = 0x22EB;
+constexpr std::uint16_t kParallaxX = 0x22FA, kParallaxY = 0x22FB;
+constexpr std::array<int, 5> kMaps = {49, 2, 50, 3, 70};
+constexpr std::size_t kTextColors = 0x0424E4;  // $C4:24E4: CGRAM 0-3 der Textfenster (docs/text.md)
 
 // Bilder vom MUSIC-Befehl bis zum nächsten Befehl (Lied hochladen mit abgeschaltetem NMI, $8CDABF), gemessen je
 // Befehl im Mitschnitt intro_trace.lua. Die Dauer hängt an der CPU-Zeit des Hochladens und der Lage im Bild.
@@ -25,15 +29,25 @@ struct Measured {
     std::uint32_t at;  // Adresse des Befehls bzw. Karte
     int frames;
 };
-constexpr std::array<Measured, 7> kMusicFrames = {{{0x93E8B8, 85},
-                                                   {0x93E9D9, 63},
-                                                   {0x93EBE4, 84},
-                                                   {0x9CE145, 76},
-                                                   {0x9CC56D, 63},
-                                                   {0x9CC5C2, 84},
-                                                   {0x9CC8F8, 75}}};
+constexpr std::array<Measured, 7> kMusicFrames = {{{0x93E8B8, 86},
+                                                   {0x93E9D9, 64},
+                                                   {0x93EBE4, 85},
+                                                   {0x9CE145, 77},
+                                                   {0x9CC56D, 64},
+                                                   {0x9CC5C2, 85},
+                                                   {0x9CC8F8, 76}}};
 // Bilder des Kartenladers $908E95 nach screen_off bis zum ersten Befehl des Kartenskripts, gemessen je Zielkarte.
-constexpr std::array<Measured, 4> kLoadFrames = {{{2, 21}, {50, 20}, {3, 25}, {70, 29}}};
+constexpr std::array<Measured, 4> kLoadFrames = {{{2, 22}, {50, 21}, {3, 26}, {70, 30}}};
+
+// Bilder, die das Original beim Setzen eines Texts ohne Wartestelle verliert (CPU-Zeit des Setzers, keine
+// Wartestelle im Code; Mitschnitt intro_wait_watch.lua: zwischen SHOW_TEXT und dem nächsten Befehl kein $80858C),
+// je Befehl gemessen. Die Engine wartet dort ebenso lange, damit die Bildnummern gleich bleiben.
+constexpr std::array<Measured, 1> kTextLagFrames = {{{0x93E96F, 2}}};
+
+// $8CB2F2: Breite * Höhe * 16 Byte Kacheln, je voller Block von $800 Byte ein Bild.
+int window_clear_frames(int width, int height) {
+    return (width * height * 16) >> 11;
+}
 
 int measured(std::span<const Measured> table, std::uint32_t at) {
     for (const auto& m : table)
@@ -44,15 +58,21 @@ int measured(std::span<const Measured> table, std::uint32_t at) {
 }  // namespace
 
 IntroScene::IntroScene(Bytes rom, std::span<const std::uint8_t> memory)
-    : rom_(rom), vm_(rom), font_(read_font(rom, 0)) {
+    : rom_(rom), vm_(rom), font_(read_font(rom, 0)), pattern_(window_pattern(rom)) {
+    // Extraktion vor dem Spieltakt (read_room wirft bei kaputten Daten): alle Karten des Vorspanns.
+    for (const int map : kMaps) rooms_.emplace(map, std::make_unique<Room>(read_room(rom, map)));
+    for (std::size_t i = 0; i < text_colors_.size(); ++i)
+        text_colors_[i] = read_u16(rom, kTextColors + 2 * i);
     std::copy_n(memory.begin(), std::min(memory.size(), vm_.mem.size()), vm_.mem.begin());
     script::install_common_ops(vm_, *this);
     script::install_figure_ops(vm_, figures_);
+    script::new_game(vm_);
     load_map(kFirstMap);
-    // Wie beim Titel: das Skript des neuen Spiels liegt in Slot $28FC, das Kartenskript kommt dahinter.
-    for (std::uint16_t x = script::kSlotBase; x < script::kList; x = u16(x + script::kSlotSize))
-        vm_.w16(x + script::kSlotState, 0);
-    vm_.w16(script::kList, 0);
+    // Das neue Spiel stellt Junge und Hund beim Laden an (0, 0) ($8FC279, Mitschnitt Bild 2619).
+    for (const std::uint16_t f : {script::kBoyEntity, script::kDogEntity}) script::Figures::place(vm_, f, 0, 0);
+    // Das Skript des neuen Spiels kommt in den ersten freien Slot ($28FC), das Kartenskript dahinter. Der Slot des
+    // Titelskripts ($294B, schlafend bei $93:E753) bleibt belegt, steht aber nicht mehr in der Liste (Abzug von
+    // Prüfpunkt 20 und erster Durchlauf im Mitschnitt).
     vm_.spawn(kStartScriptPacked);
     vm_.start_map(kFirstMap);
 }
@@ -63,7 +83,9 @@ void IntroScene::load_map(int map) {
     if (snes_) carry = snes_->carry();
     snes_.reset();
     field_.reset();
-    room_ = std::make_unique<Room>(read_room(rom_, map));
+    const auto it = rooms_.find(map);
+    if (it == rooms_.end()) return vm_.fail("Karte " + std::to_string(map) + " gehört nicht zum Vorspann");
+    room_ = it->second.get();
     field_.emplace(*room_);
     snes_.emplace(*field_, std::move(carry));
     vm_.w16(script::kMap, static_cast<std::uint16_t>(map));
@@ -73,6 +95,11 @@ void IntroScene::load_map(int map) {
     vm_.w16(script::kCamTargetX, 0xFFFF);
     vm_.w16(script::kCamTargetY, 0xFFFF);
     vm_.w16(script::kCamSpeed, 0x0080);
+    vm_.mem[script::kBrightness] = script::kForcedBlank | script::kFullBrightness;  // Lader in der Zwangsaustastung
+    // Parallaxe der Scrollarten 2 und 3 ($22FA/$22FB, Field::Parallax): Grundwert $14 ($909B4E), Skripte ändern ihn.
+    vm_.mem[kParallaxX] = 0x14;
+    vm_.mem[kParallaxY] = 0x14;
+    script::clear_map_variables(vm_);
     figures_.reset(vm_);
 }
 
@@ -85,7 +112,6 @@ bool IntroScene::done() const {
 // ---------------------------------------------------------------------------------------------------------------
 void IntroScene::step() {
     ++frame_;
-    if (nmi_) vm_.mem[script::kNmiSeen] = 1;  // NMI am Bildanfang
     if (!waits_.empty()) {
         const Wait w = std::move(waits_.front());
         waits_.erase(waits_.begin());
@@ -96,7 +122,9 @@ void IntroScene::step() {
         return;
     }
     if (writer_) {
-        if (advance_text()) return inner_pass();
+        text_step_ = advance_text();
+        if (text_step_ == TextStep::Pass) return inner_pass();
+        if (text_step_ == TextStep::Wait) return;
         writer_.reset();
         continue_pass();
         return;
@@ -115,7 +143,7 @@ void IntroScene::after_runner() {
     // Unterbrochen: bei einem Text ruft der Setzer gleich den ersten inneren Durchlauf, bei einer Wartestelle endet
     // das Bild hier. Sonst der Rest des Durchlaufs.
     if (vm_.suspended()) {
-        if (writer_ && waits_.empty()) inner_pass();
+        if (writer_ && waits_.empty() && text_step_ == TextStep::Pass) inner_pass();
         return;
     }
     end_pass();
@@ -140,8 +168,12 @@ void IntroScene::end_pass() {
     script::step_fade(vm_);
     field_->tick_objects();
     script::move_camera(vm_);
+    field_->parallax.mul_x = vm_.mem[kParallaxX];
+    field_->parallax.mul_y = vm_.mem[kParallaxY];
     field_->set_camera(vm_.r16(script::kScrollX), vm_.r16(script::kScrollY));
     field_->tick_animation();
+    // Farbzyklen $90D582, ausgesetzt, solange Bit 0 von $22EB steht ($90D58C).
+    if (!(vm_.mem[kPaletteHold] & 1)) field_->tick_palettes();
     snes_->stream(*field_);
     snes_->stamp(*field_);
     snes_->sync(*field_);
@@ -197,7 +229,6 @@ void IntroScene::screen_off(std::function<void()> then) {
     // $8085D8: Bild warten, $0106 = $8F, Bild warten, $72 = 0.
     waits_.push_back({true, [this] { vm_.mem[script::kBrightness] = 0x8F; }});
     waits_.push_back({true, [this, then] {
-                          vm_.mem[script::kNmiSeen] = 0;
                           then();
                       }});
     vm_.suspend();
@@ -256,10 +287,18 @@ void IntroScene::show_text(int id) {
     sync_text_from_vm();
     writer_.emplace(text_, font_, text_raw(rom_, id), std::array<std::string, 0x30>{}, true);
     pause_left_ = 0;
-    if (advance_text())
-        vm_.suspend();  // after_runner ruft den ersten inneren Durchlauf
-    else
-        writer_.reset();
+    clear_waits_ = 0;
+    const std::uint32_t at = (vm_.pc() & 0xFF0000) | u16((vm_.pc() & 0xFFFF) - 3);
+    text_step_ = advance_text();
+    if (text_step_ != TextStep::Done) return vm_.suspend();  // after_runner ruft den ersten inneren Durchlauf
+    writer_.reset();
+    if (const int lag = measured(kTextLagFrames, at); lag > 0) wait_frames(lag, true, {});
+}
+
+void IntroScene::clear_window(int width, int height, std::function<void()> then) {
+    const int frames = window_clear_frames(width, height);
+    if (frames == 0) return then();
+    wait_frames(frames, true, std::move(then));
 }
 
 void IntroScene::clear_text() {
@@ -267,26 +306,29 @@ void IntroScene::clear_text() {
     text_open_ = false;
 }
 
-bool IntroScene::advance_text() {
-    // true: der Setzer ruft jetzt einen Durchlauf (das Bild endet), false: Text fertig.
-    if (pause_left_ > 0 && --pause_left_ > 0) return true;
+IntroScene::TextStep IntroScene::advance_text() {
+    // Pass: der Setzer ruft jetzt einen Durchlauf, Wait: er wartet ein Bild ohne Durchlauf (Leeren), Done: fertig.
+    if (clear_waits_ > 0 && --clear_waits_ > 0) return TextStep::Wait;
+    if (pause_left_ > 0 && --pause_left_ > 0) return TextStep::Pass;
     for (;;) {
         const TextStop s = writer_->next();
         sync_text_to_vm();
         switch (s) {
             case TextStop::End:
-                return false;
+                return TextStep::Done;
             case TextStop::Pause:
                 pause_left_ = writer_->pause_frames();
-                if (pause_left_ > 0) return true;
+                if (pause_left_ > 0) return TextStep::Pass;
                 break;
             case TextStop::Frame:
-                return true;
-            case TextStop::Clear87:
+                return TextStep::Pass;
+            case TextStop::Clear87:  // $8CA6B5 leert das Fenster ($8CB2F2)
+                clear_waits_ = window_clear_frames(text_.width, text_.height);
+                if (clear_waits_ > 0) return TextStep::Wait;
                 break;
             default:  // Knopf: im Vorspann kommt keiner, der Setzer wartet je Bild einen Durchlauf
                 pause_left_ = 1 << 30;
-                return true;
+                return TextStep::Pass;
         }
     }
 }

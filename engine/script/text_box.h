@@ -11,7 +11,6 @@ namespace evermore::script {
 
 constexpr std::uint16_t kTextWindows = 0x034D;  // erste Fensterstruktur, $2C Byte je Fenster
 constexpr std::uint16_t kTextWindowSize = 0x2C;
-constexpr std::uint16_t kNmiSeen = 0x0072;  // $72: seit dem letzten Warten kam ein NMI ($8CB051 wartet dann)
 
 enum TextField : std::uint16_t {
     kTextX = 0x00,

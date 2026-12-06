@@ -36,4 +36,12 @@ bool title_exit_flags(const Vm& vm);
 // - Variable $2DD ($2535) = 1 ($808D15). Die Titelszene fragt Bit 0 und 1 ab ($93:E455), Bedeutung noch offen.
 void init_game_variables(Vm& vm, bool save_present);
 
+// Neues Spiel nach der Namenseingabe ($808CC1): Variablen $2258-$2558 leer bis auf die Flags $22E9 Bit 5, $22EA
+// Bit 2 (kein Spielstand) und $22EB Bits 1 und 2, Slotliste leer, $2535 = 1, Meldungszähler $0B2B/$0B2F/$0B31 = 0,
+// Zustand der Textfenster ($8CAED7, +$2A) = 0. Figuren setzt script::Figures::reset zurück.
+void new_game(Vm& vm);
+
+// Beim Betreten einer Karte ($808D81): Variablen $2834-$28FB leer (Mitschnitt: Bild 2647, PC $808DAF).
+void clear_map_variables(Vm& vm);
+
 }  // namespace evermore::script

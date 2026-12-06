@@ -93,11 +93,14 @@ struct Tally {
     std::map<std::string, int> bad;
     std::string first;
     bool detail = false;  // beim ersten abweichenden Durchlauf alle Felder melden
+    std::string first_frame;
 };
 
 void compare_pass(const IntroScene& scene, const TracePass& t, Tally& tally) {
     ++tally.passes;
     tally.frames_equal += scene.frame() == t.frame;
+    if (scene.frame() != t.frame && tally.first_frame.empty())
+        tally.first_frame = std::format(", erstes anderes Bild: Takt {:X} Bild {} statt {}", t.tick, scene.frame(), t.frame);
     const auto e = engine_view(scene);
     bool same = true;
     for (const char* k : kKeys) {
@@ -146,6 +149,6 @@ EVERMORE_TEST_DATA(intro_matches_mesen_trace) {
     for (const auto& [k, n] : tally.bad) bad += std::format(" {}:{}", k, n);
     check(tally.first.empty(), std::format("{} von {} Durchläufen gleich, Bild gleich in {}, bis Bild {}{}{}",
                                            tally.equal, tally.passes, tally.frames_equal, scene.frame(),
-                                           tally.first.empty() ? "" : ": " + tally.first, bad));
+                                           tally.first_frame + (tally.first.empty() ? "" : ": " + tally.first), bad));
     evermore::test::progress("intro_passes", tally.equal, static_cast<long long>(trace.size()));
 }

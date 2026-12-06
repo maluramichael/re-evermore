@@ -1,5 +1,8 @@
 #include "script/main_loop.h"
 
+#include <algorithm>
+#include <array>
+
 namespace evermore::script {
 
 namespace {
@@ -87,6 +90,27 @@ void init_game_variables(Vm& vm, bool save_present) {
     constexpr std::uint16_t kVar2DD = kVarsA + 0x2DD;
     if (!save_present) vm.mem[kVarsA + (kFlagNoSave >> 3)] |= 1u << (kFlagNoSave & 7);
     vm.w16(kVar2DD, 1);
+}
+
+void new_game(Vm& vm) {
+    constexpr std::uint16_t kFlags = 0x22E9;
+    constexpr std::uint16_t kVarsSize = 0x301;  // DMA $808D4C
+    constexpr std::uint16_t kVar2DD = kVarsA + 0x2DD;
+    constexpr std::array<std::uint16_t, 5> kWindowStates = {0x0377, 0x03A3, 0x03CF, 0x0407, 0x0433};  // $8CAF40
+    const std::uint8_t keep[3] = {static_cast<std::uint8_t>(vm.mem[kFlags] & 0x20),
+                                  static_cast<std::uint8_t>(vm.mem[kFlags + 1u] & 0x04),
+                                  static_cast<std::uint8_t>(vm.mem[kFlags + 2u] & 0x06)};
+    std::fill_n(vm.mem.begin() + kVarsA, kVarsSize, std::uint8_t{0});
+    vm.reset_list();
+    for (unsigned i = 0; i < 3; ++i) vm.mem[kFlags + i] |= keep[i];
+    vm.w16(kVar2DD, 1);
+    for (const std::uint16_t a : {std::uint16_t{0x0B2B}, std::uint16_t{0x0B2F}, std::uint16_t{0x0B31}}) vm.w16(a, 0);
+    for (const std::uint16_t a : kWindowStates) vm.w16(a, 0);
+}
+
+void clear_map_variables(Vm& vm) {
+    constexpr std::uint16_t kSize = 0xC8;  // DMA $808D81
+    std::fill_n(vm.mem.begin() + kVarsB, kSize, std::uint8_t{0});
 }
 
 void step_fade(Vm& vm) {

@@ -59,6 +59,8 @@ public:
     void call_packed(std::uint32_t packed);
     // $8CD2CE: alle Slots frei, Liste leer, Flag $4B0 aus, Halter von Junge und Hund auf $4000.
     void clear_slots();
+    // Liste leeren, Slots behalten ihren Zustand (Start eines neuen Spiels: der Titel-Slot bleibt belegt).
+    void reset_list();
     // Ende eines Kartenwechsels ($8CDF99): der laufende Slot speichert seinen Zeiger nicht, der Läufer fängt die
     // (neue) Liste im selben Durchlauf vorne an ($80 = $FFFE).
     void restart_list();

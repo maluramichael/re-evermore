@@ -35,7 +35,7 @@ void open_text_box(Vm& vm, ScriptHost& host, const TextBoxArgs& a) {
     vm.w16(y + kTextTop, 4);
     vm.w16(y + kTextMargin, 4);
     const auto build = [&vm, &host, y] {
-        // $8CB051: Kacheln leeren, Zeilenbreite, Schreibposition; $47 setzt danach "zentriert".
+        // $8CB051 nach dem Leeren ($8CB097): Zeilenbreite, Schreibposition; $47 setzt danach "zentriert".
         vm.w16(y + kTextLineWidth, u16(vm.r16(y + kTextWidth) * 8 - 2 * vm.r16(y + kTextMargin)));
         vm.w16(y + kTextX, vm.r16(y + kTextMargin));
         vm.w16(y + kTextY, vm.r16(y + kTextTop));
@@ -44,15 +44,14 @@ void open_text_box(Vm& vm, ScriptHost& host, const TextBoxArgs& a) {
         vm.w16(y + kTextFlags, 0x0010);
         host.text_box();
     };
-    if (!vm.mem[kNmiSeen]) return build();
-    vm.mem[kNmiSeen] = 0;
-    host.wait_frame(build);
+    // $8CB051 wartet vorher ein Bild, wenn $72 gesetzt ist; im Vorspann steht $72 an dieser Stelle nie (die Bildfolge
+    // im Mitschnitt erklären allein die Wartestellen beim Leeren). Wer $72 setzt, ist noch nicht verfolgt.
+    host.clear_window(a.width, a.height, build);
 }
 
 void close_text_box(Vm& vm, ScriptHost& host) {
     // $8CB1AC mit Y = $034D (Z gelöscht): $72 = 0, ein Bild warten, dann die Tilemap des Fensters zurücksetzen
     // (SNES-Ausgabe); $8CC920 löscht Bit 15 von $0B2B.
-    vm.mem[kNmiSeen] = 0;
     host.wait_frame([&vm, &host] {
         vm.w16(kMessageTimer, vm.r16(kMessageTimer) & 0x7FFF);
         host.clear_text();

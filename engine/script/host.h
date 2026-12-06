@@ -32,6 +32,10 @@ public:
     // $80858C: ein Bild warten (etwa $8CB1AC beim Schließen eines offenen Textfensters).
     virtual void wait_frame(std::function<void()> then) { then(); }
 
+    // $8CB2F2: Kacheln des Fensters leeren; die Übertragung ins VRAM wartet nach jedem vollen Block von $800 Byte
+    // ein Bild (Breite * Höhe * 16 Byte).
+    virtual void clear_window(int /*width*/, int /*height*/, std::function<void()> then) { then(); }
+
     // Textfenster $034D: Rahmen setzen ($47, Felder schon im Speicher der VM), Text setzen ($51, Text-ID), leeren
     // und schließen ($55).
     virtual void text_box() {}
