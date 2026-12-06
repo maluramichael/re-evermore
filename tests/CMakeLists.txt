@@ -2,7 +2,7 @@
 # wenn im Ordner "Secret of Evermore (Europe).sfc" liegt, sonst gelten sie als übersprungen (HANDBUCH.md Abschnitt 13).
 add_executable(evermore_test main.cpp check.h support.cpp support.h test_core.cpp test_rom.cpp test_window.cpp test_app.cpp test_room.cpp
                test_gfx.cpp test_gfx_dump.cpp test_field.cpp
-               test_title.cpp test_script.cpp test_intro.cpp test_text.cpp test_name_entry.cpp test_save.cpp test_game.cpp test_dev_slots.cpp game_support.cpp game_support.h test_e2e.cpp
+               test_title.cpp test_script.cpp test_intro.cpp test_text.cpp test_name_entry.cpp test_save.cpp test_game.cpp test_dev_slots.cpp game_support.cpp game_support.h test_e2e.cpp e2e_trace.cpp e2e_trace.h
                test_sprite.cpp test_movement.cpp test_player.cpp
                test_audio.cpp test_audio_slice.cpp audio_compare.cpp audio_compare.h audio_oracle.cpp audio_oracle.h
                ${CMAKE_SOURCE_DIR}/app/options.cpp)

@@ -37,6 +37,7 @@
 
 #include "check.h"
 #include "core/bytes.h"
+#include "e2e_trace.h"
 #include "game/checkpoint.h"
 #include "game/field_stage.h"
 #include "game/game.h"
@@ -55,7 +56,10 @@
 using namespace evermore;
 using namespace evermore::game;
 using evermore::test::check;
+using evermore::test::kOracleButtons;
+using evermore::test::read_trace;
 using evermore::test::skip;
+using evermore::test::Trace;
 
 namespace {
 
@@ -148,73 +152,6 @@ constexpr std::array<AllowedPixels, 2> kE2eAllowedPixels = {{
     {12, 88, 40, 208, 160, kWhyBolt},         // Blitz und der Schriftzug, den er gerade aufdeckt
     {17, 32, 152, 223, 167, kWhyTitlePhase},  // animierte Kacheln unten im Bild
 }};
-
-// Mesen-Bits der Spalte held (slice_oracle.lua, BTN) auf Pad-Bits.
-constexpr Pad kOracleButtons[] = {Pad::A,      Pad::B,     Pad::X,  Pad::Y,    Pad::L,    Pad::R,
-                                  Pad::Select, Pad::Start, Pad::Up, Pad::Down, Pad::Left, Pad::Right};
-
-// Aus trace.csv (eine Zeile je Bild, gut 27000): gehaltene Tasten und INIDISP am Bildende.
-struct Trace {
-    // Zustand am Bildende (Spalten boy_x, boy_y, cam_x, cam_y), -1 ohne Zeile
-    struct Row {
-        int inidisp = -1, boy_x = -1, boy_y = -1, cam_x = -1, cam_y = -1;
-    };
-    std::map<int, std::uint16_t> held;  // Bild -> Pad-Bits, nur Bilder mit Tasten
-    std::vector<Row> rows;              // je Bild
-    const Row* row(int frame) const {
-        return frame >= 0 && static_cast<std::size_t>(frame) < rows.size() &&
-                       rows[static_cast<std::size_t>(frame)].inidisp >= 0
-                   ? &rows[static_cast<std::size_t>(frame)]
-                   : nullptr;
-    }
-};
-
-int column(const std::string& header, std::string_view name) {
-    std::istringstream h(header);
-    std::string cell;
-    for (int i = 0; std::getline(h, cell, ','); ++i)
-        if (cell == name) return i;
-    return -1;
-}
-
-std::uint16_t pad_bits(int held) {
-    std::uint16_t pad = 0;
-    for (std::size_t b = 0; b < std::size(kOracleButtons); ++b)
-        if (held & (1 << b)) pad |= static_cast<std::uint16_t>(kOracleButtons[b]);
-    return pad;
-}
-
-bool read_trace(const std::filesystem::path& path, Trace& out) {
-    std::ifstream in(path);
-    std::string line;
-    if (!std::getline(in, line)) return false;
-    const int held_col = column(line, "held"), inidisp_col = column(line, "inidisp");
-    const int boy_x_col = column(line, "boy_x"), boy_y_col = column(line, "boy_y");
-    const int cam_x_col = column(line, "cam_x"), cam_y_col = column(line, "cam_y");
-    if (held_col <= 0 || inidisp_col <= 0 || boy_x_col <= 0 || boy_y_col <= 0 || cam_x_col <= 0 || cam_y_col <= 0)
-        return false;
-    while (std::getline(in, line)) {
-        std::istringstream s(line);
-        std::string cell;
-        int frame = -1, held = 0;
-        Trace::Row row;
-        for (int i = 0; std::getline(s, cell, ','); ++i) {
-            if (i == 0) frame = std::stoi(cell);
-            if (i == held_col) held = std::stoi(cell);
-            if (i == inidisp_col) row.inidisp = std::stoi(cell);
-            if (i == boy_x_col) row.boy_x = std::stoi(cell);
-            if (i == boy_y_col) row.boy_y = std::stoi(cell);
-            if (i == cam_x_col) row.cam_x = std::stoi(cell);
-            if (i == cam_y_col) row.cam_y = std::stoi(cell);
-            if (i >= std::max({held_col, inidisp_col, boy_x_col, boy_y_col, cam_x_col, cam_y_col})) break;
-        }
-        if (frame < 0) continue;
-        if (static_cast<std::size_t>(frame) >= out.rows.size()) out.rows.resize(frame + 1u);
-        out.rows[static_cast<std::size_t>(frame)] = row;
-        if (held != 0) out.held[frame] = pad_bits(held);
-    }
-    return true;
-}
 
 // Verlorene Bilder des Titels bis Bild F aus title/oracle/nmi.txt (je Bild: Bild, fertig, Takt): F - Takt wächst um
 // jeden verlorenen Takt. Bis Prüfpunkt 16 hat der Slice-Lauf dieselben Takte (WRAM $0B19 der Prüfpunkte 11 bis 16 =
