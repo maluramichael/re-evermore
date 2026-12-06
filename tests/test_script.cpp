@@ -192,6 +192,14 @@ void run_title_trace(const std::string& rom_dir, const std::string& trace_dir, i
         bad = compare_tick(scene.script(), trace[k]);
     }
     if (k == trace.size()) scene.step();  // der letzte Durchlauf steht im Mitschnitt nicht mehr
+    // Nach dem Verlassen: $8EE563 blendet je Bild eine Stufe aus, dann $8F (Abzug mit Start in Bild 2200: F, E .. 1,
+    // $8F).
+    std::string fade;
+    for (int i = 0; i < 20 && scene.title_done() && !scene.title_faded(); ++i) {
+        scene.step();
+        fade += std::format("{:X} ", scene.state().regs.inidisp);
+    }
+    if (start_frame >= 2200) check(fade == "F E D C B A 9 8 7 6 5 4 3 2 1 8F ", trace_dir + ": Ausblenden " + fade);
     const Vm& vm = scene.script();
     check(vm.error.empty(), "VM ohne Fehler: " + vm.error);
     check(bad.empty(), trace_dir + ": Skriptvariablen, Flags, Kamera und Slot je Takt gleich bis Takt " +

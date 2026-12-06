@@ -71,8 +71,8 @@ public:
     // $495). Ohne Start lädt das Spiel danach wieder die Startkarte (Skript $93:E1D4, Bild 2665), mit Start blendet
     // $8EE563 je Bild eine Stufe aus, dann folgt die Namenseingabe.
     bool title_done() const { return title_left_; }
-    // Ausblenden nach dem Verlassen fertig, das Bild ist schwarz.
-    bool title_faded() const { return title_left_ && exit_fade_ == 0; }
+    // Ausblenden nach dem Verlassen fertig, das Bild ist abgeschaltet ($8F); als Nächstes lädt die Namenseingabe.
+    bool title_faded() const { return title_left_ && exit_fade_ < 0; }
     // Übergabe an die nächste Karte (Bank $7F, Streaming-Puffer der Titelszene).
     FieldCarry carry() const { return snes_ ? snes_->carry() : FieldCarry{}; }
     // Spielzustand der Titelszene (Skriptvariablen, Kamera, Helligkeit) im Speicher der VM.
@@ -119,7 +119,7 @@ private:
     std::optional<Field> field_;
     std::optional<FieldSnes> snes_;
     bool title_left_ = false;
-    int exit_fade_ = 0;  // $0B7F in $8EE563
+    int exit_fade_ = 0;  // $0B7F in $8EE563, -1 = Bild abgeschaltet
 };
 
 }  // namespace evermore

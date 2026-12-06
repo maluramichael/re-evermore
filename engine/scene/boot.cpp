@@ -318,10 +318,15 @@ void BootScene::title_load_map() {
 }
 
 void BootScene::title_exit_fade() {
-    // $8EE563: je Bild Helligkeit = Zähler, dann Zähler - 1, bis er 0 wird (die Lautstärke folgt, engine/audio).
-    if (exit_fade_ <= 0) return;
-    sh_.inidisp = static_cast<std::uint8_t>((sh_.inidisp & 0x80) | exit_fade_);
-    --exit_fade_;
+    // $8EE563: je Bild Helligkeit = Zähler, dann Zähler - 1, bis er 0 wird (die Lautstärke folgt, engine/audio);
+    // danach schaltet $8085D8 das Bild ab ($8F). Abzug mit Start in Bild 2200: F, E bis 1, dann $8F.
+    if (exit_fade_ > 0) {
+        sh_.inidisp = static_cast<std::uint8_t>((sh_.inidisp & 0x80) | exit_fade_);
+        --exit_fade_;
+    } else if (exit_fade_ == 0) {
+        sh_.inidisp = 0x8F;
+        exit_fade_ = -1;
+    }
 }
 
 void BootScene::title_tick(bool first, std::uint16_t pad_new) {
