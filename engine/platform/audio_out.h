@@ -1,13 +1,14 @@
 #pragma once
 // Tonausgabe über XAudio2 (Windows 10+): ein Thread hält drei Puffer zu je 1024 Stereo-Samples in der Warteschlange
-// und holt neue Samples von der Quelle (z. B. Music::render). Im Hintergrundmodus (core/background.h) und damit in
-// allen Tests wird kein Gerät geöffnet: start() gibt false zurück, es ist nichts zu hören.
+// und holt neue Samples von der Quelle (z. B. Sound::render). Im Hintergrundmodus (core/background.h) und damit in
+// allen Tests wird kein Gerät geöffnet: start() gibt false zurück, es ist nichts zu hören. Fällt XAudio2 aus
+// (Gerät weg, Fehler beim Einreihen), endet der Thread und running() wird false.
 #include <atomic>
 #include <cstdint>
 #include <functional>
 #include <thread>
 
-namespace evermore::audio {
+namespace evermore {
 
 class AudioOut {
 public:
@@ -30,4 +31,4 @@ private:
     std::atomic<bool> quit_{false};
 };
 
-}  // namespace evermore::audio
+}  // namespace evermore

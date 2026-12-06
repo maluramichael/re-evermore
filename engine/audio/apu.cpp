@@ -2,6 +2,12 @@
 
 namespace evermore::audio {
 
+std::uint64_t port_visible_at(std::uint64_t& spc_pos, double target) {
+    const auto last = static_cast<std::int64_t>(target) - 1;
+    while (static_cast<std::int64_t>(spc_pos) < last) spc_pos += 2;
+    return target - static_cast<double>(spc_pos) <= 1.0 ? spc_pos : spc_pos + 2;
+}
+
 void ApuTimer::clock() {
     std::uint8_t cur = stage1;
     if (!timers_enabled) cur = 0;
@@ -37,7 +43,18 @@ std::uint8_t ApuTimer::read_output() {
     return v;
 }
 
-Apu::Apu() : dsp(ram) { timer[2].rate = 16; }
+Apu::Apu() : dsp(ram) {
+    timer[2].rate = 16;
+}
+
+std::uint8_t Apu::ipl_rom(std::uint16_t a) {
+    static constexpr std::uint8_t kBoot[64] = {
+        0xCD, 0xEF, 0xBD, 0xE8, 0x00, 0xC6, 0x1D, 0xD0, 0xFC, 0x8F, 0xAA, 0xF4, 0x8F, 0xBB, 0xF5, 0x78,
+        0xCC, 0xF4, 0xD0, 0xFB, 0x2F, 0x19, 0xEB, 0xF4, 0xD0, 0xFC, 0x7E, 0xF4, 0xD0, 0x0B, 0xE4, 0xF5,
+        0xCB, 0xF4, 0xD7, 0x00, 0xFC, 0xD0, 0xF3, 0xAB, 0x01, 0x10, 0xEF, 0x7E, 0xF4, 0x10, 0xEB, 0xBA,
+        0xF6, 0xDA, 0x00, 0xBA, 0xF4, 0xC4, 0xF4, 0xDD, 0x5D, 0xD0, 0xDB, 0x1F, 0x00, 0x00, 0xC0, 0xFF};
+    return kBoot[a & 0x3F];
+}
 
 void Apu::tick() {
     if (!pending_.empty()) {
@@ -67,61 +84,77 @@ void Apu::post_cpu_write(std::uint64_t at, int port, std::uint8_t value) {
 
 std::uint8_t Apu::io_read(std::uint16_t a) {
     switch (a) {
-    case 0xF2: return dsp_addr;
-    case 0xF3: return dsp.read(dsp_addr & 0x7F);
-    case 0xF4:
-    case 0xF5:
-    case 0xF6:
-    case 0xF7: return cpu_regs[a - 0xF4];
-    case 0xF8:
-    case 0xF9: return ram_regs[a - 0xF8];
-    case 0xFD:
-    case 0xFE:
-    case 0xFF: return timer[a - 0xFD].read_output();
-    case 0xF0:
-    case 0xF1:
-    case 0xFA:
-    case 0xFB:
-    case 0xFC: return 0;
-    default: return ram[a];
+        case 0xF2:
+            return dsp_addr;
+        case 0xF3:
+            return dsp.read(dsp_addr & 0x7F);
+        case 0xF4:
+        case 0xF5:
+        case 0xF6:
+        case 0xF7:
+            return cpu_regs[a - 0xF4];
+        case 0xF8:
+        case 0xF9:
+            return ram_regs[a - 0xF8];
+        case 0xFD:
+        case 0xFE:
+        case 0xFF:
+            return timer[a - 0xFD].read_output();
+        case 0xF0:
+        case 0xF1:
+        case 0xFA:
+        case 0xFB:
+        case 0xFC:
+            return 0;
+        default:
+            return ram[a];
     }
 }
 
 void Apu::io_write(std::uint16_t a, std::uint8_t v) {
     if (write_enabled) ram[a] = v;
     switch (a) {
-    case 0xF0: {
-        write_enabled = (v & 0x02) != 0;
-        const bool on = (v & 0x08) != 0 && (v & 0x01) == 0;
-        for (ApuTimer& t : timer) {
-            t.timers_enabled = on;
-            t.clock();
+        case 0xF0: {
+            write_enabled = (v & 0x02) != 0;
+            const bool on = (v & 0x08) != 0 && (v & 0x01) == 0;
+            for (ApuTimer& t : timer) {
+                t.timers_enabled = on;
+                t.clock();
+            }
+            break;
         }
-        break;
-    }
-    case 0xF1:
-        if (v & 0x10) cpu_regs[0] = cpu_regs[1] = 0;
-        if (v & 0x20) cpu_regs[2] = cpu_regs[3] = 0;
-        for (int t = 0; t < 3; ++t) timer[t].set_enabled((v >> t) & 1);
-        rom_enabled = (v & 0x80) != 0;
-        break;
-    case 0xF2: dsp_addr = v; break;
-    case 0xF3:
-        if (dsp_addr < 0x80) {
-            dsp.write(dsp_addr, v);
-            if (on_dsp_write) on_dsp_write(cycle, dsp_addr, v);
-        }
-        break;
-    case 0xF4:
-    case 0xF5:
-    case 0xF6:
-    case 0xF7: out_regs[a - 0xF4] = v; break;
-    case 0xF8:
-    case 0xF9: ram_regs[a - 0xF8] = v; break;
-    case 0xFA:
-    case 0xFB:
-    case 0xFC: timer[a - 0xFA].target = v; break;
-    default: break;
+        case 0xF1:
+            if (v & 0x10) cpu_regs[0] = cpu_regs[1] = 0;
+            if (v & 0x20) cpu_regs[2] = cpu_regs[3] = 0;
+            for (int t = 0; t < 3; ++t) timer[t].set_enabled((v >> t) & 1);
+            rom_enabled = (v & 0x80) != 0;
+            break;
+        case 0xF2:
+            dsp_addr = v;
+            break;
+        case 0xF3:
+            if (dsp_addr < 0x80) {
+                dsp.write(dsp_addr, v);
+                if (on_dsp_write) on_dsp_write(cycle, dsp_addr, v);
+            }
+            break;
+        case 0xF4:
+        case 0xF5:
+        case 0xF6:
+        case 0xF7:
+            out_regs[a - 0xF4] = v;
+            break;
+        case 0xF8:
+        case 0xF9:
+            ram_regs[a - 0xF8] = v;
+            break;
+        case 0xFA:
+        case 0xFB:
+        case 0xFC:
+            timer[a - 0xFA].target = v;
+            break;
+        default:
+            break;
     }
 }
 

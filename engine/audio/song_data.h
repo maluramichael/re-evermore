@@ -15,10 +15,12 @@
 
 namespace evermore::audio {
 
-constexpr std::uint32_t kDriverRomOffset = 0x0180E0;
+constexpr std::uint32_t kDriverRomOffset = 0x0180E0;  // $81:80E0 (HiROM, Datei 0x0180E0)
 constexpr std::uint32_t kDriverSize = 6112;
 constexpr std::uint16_t kDriverAram = 0x0700;
-constexpr std::uint32_t kSongTable = 0x019903;
+constexpr std::uint32_t kSongTable = 0x019903;  // $81:9903, 3 Byte je Lied
+// Lieder 0..70: Eintrag 71 zeigt nicht mehr in die Ladeskripte (Bänke $8A/$8B), dort beginnt eine andere Tabelle.
+constexpr int kSongCount = 71;
 
 struct UploadBlock {
     std::uint32_t src = 0;  // SNES-Adresse
@@ -28,6 +30,30 @@ struct UploadBlock {
 
 // Einträge des Ladeskripts von Lied n (leer bei Fehler, err beschreibt ihn).
 std::vector<UploadBlock> upload_script(const std::vector<std::uint8_t>& rom, int song, std::string& err);
+
+// Treiber-Abbild nach $0700 bzw. ein Block eines Ladeskripts ins Ton-RAM; written (optional) markiert die Bytes.
+bool load_driver_image(const std::vector<std::uint8_t>& rom, std::uint8_t* aram, std::string& err,
+                       std::vector<bool>* written = nullptr);
+bool copy_block(const std::vector<std::uint8_t>& rom, const UploadBlock& b, std::uint8_t* aram, std::string& err,
+                std::vector<bool>* written = nullptr);
+
+// Alle Tondaten, einmal bei der Extraktion aus der ROM geholt: zur Laufzeit liest die Engine die ROM nicht mehr.
+struct SongBank {
+    struct Block {
+        std::uint16_t dst = 0;           // Ziel im Ton-RAM
+        std::vector<std::uint8_t> data;  // Inhalt (aus den 32-KiB-Fenstern der ROM zusammengesetzt)
+    };
+    std::vector<std::uint8_t> driver;       // Treiber-Abbild für $0700
+    std::vector<std::vector<Block>> songs;  // je Lied die Blöcke seines Ladeskripts (leer: nicht ladbar)
+
+    // Treiber-Abbild bzw. Lied song ins Ton-RAM schreiben (wie der IPL-Lader des Spiels).
+    void load_driver(std::uint8_t* aram) const;
+    void load_song(int song, std::uint8_t* aram) const;
+};
+
+// Wirft std::runtime_error, wenn Treiber oder Skripttabelle nicht in der ROM liegen. Ein Lied, dessen Skript auf
+// Quellen hinter der ROM zeigt, bleibt leer.
+SongBank extract_songs(const std::vector<std::uint8_t>& rom);
 
 // Ton-RAM (64 KiB) für Lied n: Treiber-Abbild, Lied 0, Lied n; alles andere 0. written (optional) markiert die
 // geschriebenen Bytes.

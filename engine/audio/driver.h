@@ -73,17 +73,14 @@ private:
     Apu& apu_;
     std::uint8_t A = 0, X = 0, Y = 0;
     std::uint16_t unsupported_ = 0;
-    bool loader_ = false;
+    bool loader_ = true;  // vor dem ersten Einsprung läuft kein Treibercode (IPL-Lader des Tonchips)
 
     // Takte und Speicher
     void t(int n) { apu_.ticks(n); }
     std::uint8_t& m(std::uint16_t a) { return apu_.ram[a]; }
     // Lesen über den Bus des SPC700: bei eingeblendetem IPL-ROM liefern $FFC0-$FFFF dessen Bytes (der Treiber liest
     // dort z. B. den Kopf vor Sample 0, wenn dessen Eintrag in der Sample-Tabelle 0 ist).
-    std::uint8_t rd(std::uint16_t a) const {
-        return a >= 0xFFC0 && apu_.rom_enabled ? ipl_rom(a) : apu_.ram[a];
-    }
-    static std::uint8_t ipl_rom(std::uint16_t a);
+    std::uint8_t rd(std::uint16_t a) const { return a >= 0xFFC0 && apu_.rom_enabled ? Apu::ipl_rom(a) : apu_.ram[a]; }
     std::uint8_t ior(int at, int len, std::uint16_t a) {
         t(at);
         const std::uint8_t v = apu_.io_read(a);
@@ -116,7 +113,9 @@ private:
     void unsupported(std::uint16_t pc) {
         if (!unsupported_) unsupported_ = pc;
     }
-    std::uint16_t w16(std::uint16_t a) { return static_cast<std::uint16_t>(m(a) | (m(static_cast<std::uint16_t>(a + 1)) << 8)); }
+    std::uint16_t w16(std::uint16_t a) {
+        return static_cast<std::uint16_t>(m(a) | (m(static_cast<std::uint16_t>(a + 1)) << 8));
+    }
     void s16(std::uint16_t a, std::uint16_t v) {
         m(a) = static_cast<std::uint8_t>(v);
         m(static_cast<std::uint16_t>(a + 1)) = static_cast<std::uint8_t>(v >> 8);
@@ -127,63 +126,64 @@ private:
         Y = static_cast<std::uint8_t>(v >> 8);
     }
 
-    void entry();            // Rumpf von enter()
-    void main_loop();        // Rumpf von step()
+    void entry();      // Rumpf von enter()
+    void main_loop();  // Rumpf von step()
 
     // Routinen, benannt nach ihrer Originaladresse
-    void poll();             // $0BF3 Kommando-Port abfragen
-    void cmd_dispatch();     // $0C38 Kommando nach Nummer
-    void cmd_enqueue();      // $0C40 Kommando in die Warteschlange
-    void cmd_enqueue_tail(); // $0C4B
-    void cmd_02();           // $0C79
-    void cmd_upload();       // $078C Kommando 0E
-    void queue_run();        // $0B63 Warteschlange abarbeiten
-    void queued(std::uint8_t cmd);  // $0BA4 Sprungtabelle $1DFC
-    std::uint8_t ramp();     // $074A Lautstärkerampe (Timer 2)
-    void dsp_tick();         // $0830 DSP-Tick (Timer 0)
-    void volume_target();    // $08EC
-    void init();             // $109F
-    void ramp_reset();       // $10ED
-    void ramp_settle();      // $10F7
-    void echo_clear();       // $1112
-    void dsp_table(std::uint16_t table);  // $113A
-    void voice_keyoff_music();  // $0D50
-    void voice_keyoff_all(std::uint8_t y);  // $0D52
-    void song_start();       // $0D1B
-    void song_tracks();      // $1C91
-    void track_init();       // $1CC5
-    void track_slot_find(std::uint8_t a, std::uint8_t y);  // $1D7D
-    void sfx_start(std::uint8_t a);  // $0DAE
-    std::uint8_t voice_alloc_entry();  // $0E89
-    std::uint8_t voice_alloc();      // $0E92
-    bool voice_alloc_check();        // $0EB1
-    void voice_alloc_next();         // $0ED0
-    std::uint8_t voice_take();       // $0EF6
-    std::uint8_t voice_none();       // $0EEF
-    void voice_setup(std::uint8_t a);  // $0F04
-    void table_ptr(std::uint8_t a, std::uint8_t y);  // $1063
-    void lfo_setup();        // $11AC
-    void env_step();         // $127C
-    void env_hold();         // $12CC
-    void env_advance();      // $12B3
-    void env_release();      // $12E4
-    void env_loop();         // $1348
-    void env_tail();         // $134E
-    void env_finish();       // $13FF
-    void div16(std::uint8_t x);  // $140A
-    void voice_sample(std::uint8_t x);  // $143A
-    void pitch_calc();       // $14BC
-    void seq_tick();         // $16F0 Sequenzer (Timer 1)
-    void seq_priority();     // $176A
-    void seq_release(std::uint8_t x);  // $17B0
-    void seq_reduce(std::uint8_t a, std::uint8_t y);  // $171B
-    std::uint8_t seq_idx5(std::uint8_t a);  // $17D3
-    bool seq_command(std::uint16_t target);  // Sequenzbefehle ohne Wartezeit
-    void seq_track(std::uint8_t x);  // $1856 und folgende: Ereignisse einer Spur
-    std::uint8_t seq_byte();     // $1A27
-    std::uint8_t seq_byte_x();   // $1A2C
-    void seq_note(std::uint8_t dur);  // $18CB
-    void seq_note_on(std::uint8_t a);  // $18E9
+    void poll();                                               // $0BF3 Kommando-Port abfragen
+    void cmd_dispatch();                                       // $0C38 Kommando nach Nummer
+    void cmd_enqueue();                                        // $0C40 Kommando in die Warteschlange
+    void cmd_enqueue_tail();                                   // $0C4B
+    void cmd_02();                                             // $0C79
+    void cmd_upload();                                         // $078C Kommando 0E
+    void queue_run();                                          // $0B63 Warteschlange abarbeiten
+    void queued(std::uint8_t cmd);                             // $0BA4 Sprungtabelle $1DFC
+    std::uint8_t ramp();                                       // $074A Lautstärkerampe (Timer 2)
+    void dsp_tick();                                           // $0830 DSP-Tick (Timer 0)
+    void volume_target();                                      // $08EC
+    void init();                                               // $109F
+    void ramp_reset();                                         // $10ED
+    void ramp_settle();                                        // $10F7
+    void echo_clear();                                         // $1112
+    void dsp_table(std::uint16_t table);                       // $113A
+    void voice_keyoff_music();                                 // $0D50
+    void voice_keyoff_all(std::uint8_t y);                     // $0D52
+    void song_start();                                         // $0D1B
+    void song_tracks();                                        // $1C91
+    void track_init();                                         // $1CC5
+    void track_slot_find(std::uint8_t a, std::uint8_t y);      // $1D7D
+    void sfx_start(std::uint8_t a);                            // $0DAE
+    void sfx_voice(std::uint16_t p);                           // $0DDA
+    std::uint8_t voice_alloc_entry();                          // $0E89
+    std::uint8_t voice_alloc();                                // $0E92
+    bool voice_alloc_check();                                  // $0EB1
+    void voice_alloc_next();                                   // $0ED0
+    std::uint8_t voice_take();                                 // $0EF6
+    std::uint8_t voice_none();                                 // $0EEF
+    void voice_setup(std::uint8_t a);                          // $0F04
+    void table_ptr(std::uint8_t a, std::uint8_t y);            // $1063
+    void lfo_setup();                                          // $11AC
+    void env_step();                                           // $127C
+    void env_hold();                                           // $12CC
+    void env_advance();                                        // $12B3
+    void env_release();                                        // $12E4
+    void env_loop();                                           // $1348
+    void env_tail();                                           // $134E
+    void env_finish();                                         // $13FF
+    void div16(std::uint8_t x);                                // $140A
+    void voice_sample(std::uint8_t x);                         // $143A
+    void pitch_calc();                                         // $14BC
+    void seq_tick();                                           // $16F0 Sequenzer (Timer 1)
+    void seq_priority();                                       // $176A
+    void seq_release(std::uint8_t x);                          // $17B0
+    void seq_reduce(std::uint8_t a, std::uint8_t y);           // $171B
+    std::uint8_t seq_idx5(std::uint8_t a);                     // $17D3
+    bool seq_command(std::uint16_t target);                    // Sequenzbefehle ohne Wartezeit
+    void seq_track(std::uint8_t x);                            // $1856 und folgende: Ereignisse einer Spur
+    std::uint8_t seq_byte();                                   // $1A27
+    std::uint8_t seq_byte_x();                                 // $1A2C
+    void seq_note(std::uint8_t dur);                           // $18CB
+    void seq_note_on(std::uint8_t a);                          // $18E9
     std::uint16_t seq_mul_ya(std::uint8_t a, std::uint8_t y);  // $1A7F
 };
 

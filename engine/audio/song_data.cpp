@@ -1,12 +1,15 @@
 #include "audio/song_data.h"
 
 #include <algorithm>
+#include <stdexcept>
 
 namespace evermore::audio {
 namespace {
 
 // SNES-Adresse (HiROM, Bänke $80-$FF oder $C0-$FF gespiegelt) -> Dateiversatz.
-std::uint32_t file_offset(std::uint32_t bank, std::uint32_t addr) { return ((bank & 0x3F) << 16) | (addr & 0xFFFF); }
+std::uint32_t file_offset(std::uint32_t bank, std::uint32_t addr) {
+    return ((bank & 0x3F) << 16) | (addr & 0xFFFF);
+}
 
 }  // namespace
 
@@ -39,40 +42,85 @@ std::vector<UploadBlock> upload_script(const std::vector<std::uint8_t>& rom, int
     return out;
 }
 
-bool build_song_aram(const std::vector<std::uint8_t>& rom, int song, std::uint8_t* aram, std::string& err,
-                     std::vector<bool>* written) {
-    std::fill(aram, aram + 0x10000, std::uint8_t{0});
-    if (written) written->assign(0x10000, false);
+bool load_driver_image(const std::vector<std::uint8_t>& rom, std::uint8_t* aram, std::string& err,
+                       std::vector<bool>* written) {
     if (kDriverRomOffset + kDriverSize > rom.size()) {
         err = "ROM zu kurz";
         return false;
     }
-    auto put = [&](std::uint16_t dst, std::uint8_t v) {
-        aram[dst] = v;
+    std::copy_n(rom.begin() + kDriverRomOffset, kDriverSize, aram + kDriverAram);
+    if (written) std::fill_n(written->begin() + kDriverAram, kDriverSize, true);
+    return true;
+}
+
+bool copy_block(const std::vector<std::uint8_t>& rom, const UploadBlock& b, std::uint8_t* aram, std::string& err,
+                std::vector<bool>* written) {
+    std::uint32_t bank = b.src >> 16, addr = b.src & 0xFFFF;
+    for (std::uint32_t i = 0; i < b.len; ++i) {
+        const std::uint32_t off = file_offset(bank, addr);
+        if (off >= rom.size()) {
+            err = "Quelle außerhalb der ROM";
+            return false;
+        }
+        const auto dst = static_cast<std::uint16_t>(b.dst + i);
+        aram[dst] = rom[off];
         if (written) (*written)[dst] = true;
-    };
-    for (std::uint32_t i = 0; i < kDriverSize; ++i)
-        put(static_cast<std::uint16_t>(kDriverAram + i), rom[kDriverRomOffset + i]);
-    for (int s : {0, song}) {
-        const std::vector<UploadBlock> blocks = upload_script(rom, s, err);
-        if (blocks.empty()) return false;
-        for (const UploadBlock& b : blocks) {
-            std::uint32_t bank = b.src >> 16, addr = b.src & 0xFFFF;
-            for (std::uint32_t i = 0; i < b.len; ++i) {
-                const std::uint32_t off = file_offset(bank, addr);
-                if (off >= rom.size()) {
-                    err = "Quelle außerhalb der ROM";
-                    return false;
-                }
-                put(static_cast<std::uint16_t>(b.dst + i), rom[off]);
-                if (++addr > 0xFFFF) {  // nächstes 32-KiB-Fenster
-                    addr = 0x8000;
-                    ++bank;
-                }
-            }
+        if (++addr > 0xFFFF) {  // nächstes 32-KiB-Fenster
+            addr = 0x8000;
+            ++bank;
         }
     }
     return true;
+}
+
+bool build_song_aram(const std::vector<std::uint8_t>& rom, int song, std::uint8_t* aram, std::string& err,
+                     std::vector<bool>* written) {
+    std::fill(aram, aram + 0x10000, std::uint8_t{0});
+    if (written) written->assign(0x10000, false);
+    if (!load_driver_image(rom, aram, err, written)) return false;
+    for (int s : {0, song}) {
+        const std::vector<UploadBlock> blocks = upload_script(rom, s, err);
+        if (blocks.empty()) return false;
+        for (const UploadBlock& b : blocks)
+            if (!copy_block(rom, b, aram, err, written)) return false;
+    }
+    return true;
+}
+
+SongBank extract_songs(const std::vector<std::uint8_t>& rom) {
+    SongBank bank;
+    std::string err;
+    std::vector<std::uint8_t> aram(0x10000);
+    if (!load_driver_image(rom, aram.data(), err)) throw std::runtime_error("Treiber-Abbild $81:80E0: " + err);
+    bank.driver.assign(aram.begin() + kDriverAram, aram.begin() + kDriverAram + kDriverSize);
+    for (int song = 0; song < kSongCount; ++song) {
+        const std::vector<UploadBlock> blocks = upload_script(rom, song, err);
+        if (blocks.empty()) throw std::runtime_error("Ladeskript von Lied " + std::to_string(song) + ": " + err);
+        std::vector<SongBank::Block> out;
+        for (const UploadBlock& b : blocks) {
+            if (!copy_block(rom, b, aram.data(), err)) {
+                // Lied 58: das Skript nennt Quellen hinter dem Ende der ROM ($F4:0609, $FF:0100 ...); das Spiel lädt
+                // es nie (nicht in den Orakel-Läufen). Es bleibt leer statt geraten.
+                out.clear();
+                break;
+            }
+            SongBank::Block& blk = out.emplace_back();
+            blk.dst = b.dst;
+            for (std::uint32_t i = 0; i < b.len; ++i) blk.data.push_back(aram[static_cast<std::uint16_t>(b.dst + i)]);
+        }
+        bank.songs.push_back(std::move(out));
+    }
+    return bank;
+}
+
+void SongBank::load_driver(std::uint8_t* aram) const {
+    std::copy(driver.begin(), driver.end(), aram + kDriverAram);
+}
+
+void SongBank::load_song(int song, std::uint8_t* aram) const {
+    if (song < 0 || song >= static_cast<int>(songs.size())) return;
+    for (const Block& b : songs[static_cast<std::size_t>(song)])
+        for (std::size_t i = 0; i < b.data.size(); ++i) aram[static_cast<std::uint16_t>(b.dst + i)] = b.data[i];
 }
 
 }  // namespace evermore::audio

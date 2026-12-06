@@ -14,6 +14,15 @@
 
 namespace evermore::audio {
 
+// SPC-Halbtakte je Master-Takt der SNES (Mesen2 spc.clockRatio, PAL: 32040 Hz * 64 / 21281370 Hz * 2).
+constexpr double kClockRatio = 0.096354698969098;
+
+// Ab welchem Taktzählerstand ein Schreibzugriff der SNES-CPU auf einen Port für die SPC sichtbar ist. target ist der
+// Master-Takt des Zugriffs mal kClockRatio. Wie Mesen2 Spc::Run: die SPC holt vor dem Zugriff bis (int64)target - 1
+// auf (spc_pos, Taktzählerstand, auf dem sie danach steht; Anfangswert der aktuelle Takt); liegt der Wert noch im
+// selben Halbtakt (target - spc_pos <= 1), gilt er ab dem nächsten Buszugriff, sonst einen Takt später.
+std::uint64_t port_visible_at(std::uint64_t& spc_pos, double target);
+
 // Timer 0 und 1 zählen mit 8 kHz (Rate 128 in halben Takten), Timer 2 mit 64 kHz (Rate 16).
 struct ApuTimer {
     std::uint8_t rate = 128;
@@ -31,6 +40,9 @@ struct ApuTimer {
 class Apu {
 public:
     Apu();
+    // dsp zeigt auf das eigene ram: nicht kopierbar.
+    Apu(const Apu&) = delete;
+    Apu& operator=(const Apu&) = delete;
 
     // Ein SPC700-Takt: Port-Übernahme, DSP-Schritt, Timer.
     void tick();
@@ -42,8 +54,15 @@ public:
     std::uint8_t io_read(std::uint16_t a);
     void io_write(std::uint16_t a, std::uint8_t v);
 
+    // Buszugriffe des SPC700: IPL-ROM ($FFC0-$FFFF, solange eingeblendet), Register $F0-$FF, sonst Ton-RAM.
+    std::uint8_t read(std::uint16_t a) { return a >= 0xFFC0 && rom_enabled ? ipl_rom(a) : io_read(a); }
+    void write(std::uint16_t a, std::uint8_t v) { io_write(a, v); }
+    // Byte des IPL-ROMs (Lader der Hardware, 64 Byte ab $FFC0).
+    static std::uint8_t ipl_rom(std::uint16_t a);
+
     // Schreibzugriff der SNES-CPU auf Port p, für die SPC sichtbar ab dem Buszugriff nach Taktzähler at.
     void post_cpu_write(std::uint64_t at, int port, std::uint8_t value);
+    void clear_cpu_writes() { pending_.clear(); }
 
     std::uint64_t cycle = 0;  // halbe SPC700-Takte (Mesen-Einheit)
     std::uint8_t ram[0x10000] = {};

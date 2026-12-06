@@ -4,9 +4,8 @@ add_library(evermore_engine STATIC
   audio/apu.cpp audio/apu.h
   audio/driver.cpp audio/driver_voice.cpp audio/driver_seq.cpp audio/driver.h
   audio/song_data.cpp audio/song_data.h
-  audio/music.cpp audio/music.h
-  audio/audio_out.cpp audio/audio_out.h
-  core/background.h core/bytes.h core/color.h core/win_handle.h
+  audio/sound.cpp audio/sound.h audio/wav.cpp audio/wav.h
+  core/background.h
   core/log.cpp core/log.h
   core/utf8.cpp core/utf8.h
   core/sha1.cpp core/sha1.h
@@ -38,6 +37,7 @@ add_library(evermore_engine STATIC
   text/window.cpp text/window.h
   text/window_snes.cpp text/window_snes.h text/rom_read.h
   world/room.cpp world/room.h
+  platform/audio_out.cpp platform/audio_out.h
   platform/display.cpp platform/display.h
   platform/presenter.h platform/presenter_d3d11.cpp platform/presenter_d3d11.h
   platform/window.cpp platform/window.h
