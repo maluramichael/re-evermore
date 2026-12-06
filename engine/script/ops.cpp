@@ -223,10 +223,25 @@ void install_text(Vm& vm, ScriptHost& host) {
         h->show_text(v.fetch16() / 3);
         return true;
     });
-    vm.set_op(0x80, [](Vm& v) {  // UNHIDE_TEXT ($8CE604, $8CC920): Bit 15 von $0B2B aus
-        const std::uint16_t timer = v.r16(kMessageTimer) & 0x7FFF;
-        v.w16(kMessageTimer, timer);
-        if (timer) v.fail("UNHIDE_TEXT bei laufender Meldung ohne Nachbau");  // $8CC92B baut sie wieder auf
+    vm.set_op(0x80, [h](Vm& v) {  // UNHIDE_TEXT ($8CE604, $8CC920)
+        resume_messages(v, *h);
+        return true;
+    });
+    vm.set_op(0x52, [h](Vm& v) {  // SHOW_TEXT_UNWIN2 ($8CDD87): Meldung, Wort / 3 = Text-ID
+        queue_message(v, *h, u16(v.fetch16() / 3));
+        return true;
+    });
+    vm.set_op(0x5A, [h](Vm& v) {  // $8CE290: Meldungen weg und angehalten
+        drop_messages(v, *h);
+        return true;
+    });
+    vm.set_op(0x5B, [h](Vm& v) {  // $8CE296 ($8CC9CC): wieder frei, außer während das HUD gleitet
+        constexpr std::uint16_t kHudSlide = 0x0B79;
+        if (v.mem[kHudSlide] & 0x40) return true;
+        if (v.mem[kHudSlide] & 0x80)
+            v.fail("$5B während das HUD gleitet ($8CC9D4)");
+        else
+            resume_messages(v, *h);
         return true;
     });
     vm.set_op(0x55, [h](Vm& v) {  // CLEAR_TEXT ($8CDD71)

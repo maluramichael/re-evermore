@@ -16,7 +16,7 @@
 // Übergabe des regulär beendeten Vorspanns bekommt. Abweichungen in Bild und Speicher zählen außer in benannten
 // Bereichen (kE2eAllowed, kE2eAllowedPixels). Pflicht-Prüfpunkte, die noch nicht gleich sind, stehen mit Grund in
 // kE2eOpen; ein offener, der den Vergleich besteht, ist rot, bis er aus kE2eOpen genommen wird. Bei Abweichung liegt
-// das eigene Bild als <rom-ordner>/../e2e/<prüfpunkt>.png, mit EVERMORE_E2E_DUMP=1 dazu VRAM, CGRAM und OAM jedes
+// das eigene Bild als <rom-ordner>/../e2e/<prüfpunkt>.png, mit EVERMORE_E2E_DUMP=1 Bild, VRAM, CGRAM und OAM jedes
 // erreichten Prüfpunkts (.vram, .cgram, .oam) und der Spielzustand der Szene (.wram, scene_memory).
 #include <windows.h>
 
@@ -70,16 +70,15 @@ namespace {
 // Vorspann bis "Now what?" (72, das Skript von Karte 70 endet). Wächst mit jedem Schritt; dahinter wird nur berichtet.
 constexpr int kE2eReachedUpTo = 72;
 
-// Erste spielbare Karte nach dem Vorspann bis einschließlich dieser Nummer (74: der Junge steht beim Behälter, Bild
-// 19273, zwei Bilder vor dem Knopf): Pflicht, sobald Karte 70 die Übergabe des regulär beendeten Vorspanns bekommt
-// (FieldStage::handed_over); steht dort der Rückfall des Ablaufs (Flow::after_intro), nur Bericht. Ab 75 läuft das
-// Skript des Behälters, das die Kartenszene noch nicht startet.
-constexpr int kE2eFieldUpTo = 74;
+// Erste spielbare Karte nach dem Vorspann bis einschließlich dieser Nummer (74: der Junge beim Behälter, 75-78: dessen
+// Skript bis zum Beginn des Kampfs): Pflicht, sobald Karte 70 die Übergabe des regulär beendeten Vorspanns bekommt
+// (FieldStage::handed_over); steht dort der Rückfall des Ablaufs (Flow::after_intro), nur Bericht. Ab 79 das
+// Ringmenü.
+constexpr int kE2eFieldUpTo = 78;
 
 // Karte 70 Takt für Takt: Figur (boy_x, boy_y) und Kamera nach jedem Durchlauf gegen trace.csv, Pflicht bis zu diesem
-// Bild des Orakels. Dahinter (B vor dem Behälter in Bild 19275) startet das Original das Skript des Behälters, das die
-// Kartenszene noch nicht startet (FieldEvent::Button).
-constexpr int kE2eFieldTaktUntil = 19275;
+// Bild des Orakels (Prüfpunkt 78; ab 20157 das Ringmenü). Darin der Lauf des Jungen über die gesuchte Spur ($6C).
+constexpr int kE2eFieldTaktUntil = 20155;
 // Der Knopfauslöser des Behälters (B bei (518, 217), Skript $0AA4 aus der Knopfliste, movement.md) wird im selben Bild
 // erkannt, in dem das Original sein Skript startet (Mitschnitt ops.txt: Bild 19276 mit $9CC913, das Skript läuft ab
 // dem nächsten Durchlauf).
@@ -88,8 +87,8 @@ constexpr std::uint16_t kE2eContainerScript = 0x0AA4;
 
 // An diesen Prüfpunkten muss das Bild gleich sein, auch solange sie wegen VRAM, CGRAM oder OAM in kE2eOpen stehen:
 // die Übergabe an die Kartenszene samt Textanzeige (72: "Now what?" noch im Bild, 73: nach dem ersten NMI der
-// Kartenszene zu) und die Karte bis zum Behälter (74).
-constexpr int kE2ePixelsFrom = 72, kE2ePixelsTo = 74;
+// Kartenszene zu) und die Karte bis zum Beginn des Kampfs (74-78).
+constexpr int kE2ePixelsFrom = 72, kE2ePixelsTo = 78;
 
 // Pflicht-Prüfpunkte, die im Ablauf noch nicht gleich sind, je Bereich (Nummern, einschließlich) mit dem, was abweicht,
 // und der Ursache, soweit bekannt.
@@ -128,7 +127,11 @@ constexpr std::string_view kWhyIntroBolt =
     "hängen die Plätze der Sprite-Zeichen, die Reste in unbenutzten Plätzen und die hohen OAM-Bits hinter dem letzten "
     "Eintrag ab, dazu über das Beben die Zeile 3 der Tilemaps BG1/BG2 (Spaltenpuffer $0900/$0940, außerhalb des "
     "Bildes). Mit dem Zufall des Originals ist alles gleich (tests/test_intro.cpp, set_bolt_rng)";
-constexpr std::array<Allowed, 17> kE2eAllowed = {{
+constexpr std::string_view kWhyNoEffect =
+    "Effekt der Bazooka (Animationsbefehl $4C ab Bild 19519, $90DCC7, Effektliste $6387) fehlt: das Original lädt "
+    "seine "
+    "Zeichen in freie Plätze, die Figuren danach bekommen deshalb andere Plätze; das Bild ist gleich";
+constexpr std::array<Allowed, 25> kE2eAllowed = {{
     {Allowed::Where::Vram, 12, 12, 0x0800, 0x0C00, kWhyBolt},  // BG1-Tilemap des Schriftzugs
     {Allowed::Where::Oam, 12, 12, 0x0000, 0x0200, kWhyBolt},   // Blitz-Sprites
     // Zeichen der Blitz-Sprites, danach Reste in unbenutzten Plätzen, bis die Figuren des Vorspanns sie neu belegen
@@ -136,16 +139,24 @@ constexpr std::array<Allowed, 17> kE2eAllowed = {{
     {Allowed::Where::Vram, 12, 24, 0xD000, 0xD800, kWhyBolt},
     {Allowed::Where::Oam, 12, 20, 0x0200, 0x0220, kWhyBolt},  // Größenbits der Blitz-Sprites unter dem Bild
     {Allowed::Where::Vram, 17, 20, 0xAC8A, 0xB33D, kWhyTitlePhase},
-    {Allowed::Where::Vram, 21, 74, 0xB0A2, 0xB33D, kWhyTitleRemnant},
+    {Allowed::Where::Vram, 21, 78, 0xB0A2, 0xB33D, kWhyTitleRemnant},
     {Allowed::Where::Vram, 55, 74, 0xE100, 0xE6F0, kWhyIntroBolt},  // 16x16-Plätze der Blitzglieder
-    {Allowed::Where::Vram, 68, 74, 0xF180, 0xF400, kWhyIntroBolt},  // ab 68 in anderer Folge belegte Plätze
-    {Allowed::Where::Oam, 55, 55, 0x0000, 0x0034, kWhyIntroBolt},   // Blitz-Sprites
-    {Allowed::Where::Oam, 55, 55, 0x0200, 0x0203, kWhyIntroBolt},   // ihre Größenbits
-    {Allowed::Where::Oam, 56, 58, 0x0202, 0x0204, kWhyIntroBolt},   // Bits hinter dem letzten Eintrag
+    {Allowed::Where::Vram, 75, 78, 0xE100, 0xE740, kWhyIntroBolt},  // dazu die untere Hälfte des letzten Platzes
+    {Allowed::Where::Vram, 68, 78, 0xF180, 0xF400, kWhyIntroBolt},  // ab 68 in anderer Folge belegte Plätze
+    {Allowed::Where::Vram, 76, 78, 0xC000, 0xD000, kWhyNoEffect},
+    {Allowed::Where::Oam, 55, 55, 0x0000, 0x0034, kWhyIntroBolt},  // Blitz-Sprites
+    {Allowed::Where::Oam, 55, 55, 0x0200, 0x0203, kWhyIntroBolt},  // ihre Größenbits
+    {Allowed::Where::Oam, 56, 58, 0x0202, 0x0204, kWhyIntroBolt},  // Bits hinter dem letzten Eintrag
     {Allowed::Where::Oam, 56, 64, 0x0206, 0x0207, kWhyIntroBolt},
-    {Allowed::Where::Oam, 56, 74, 0x0207, 0x0209, kWhyIntroBolt},
-    {Allowed::Where::Oam, 68, 68, 0x003E, 0x003F, kWhyIntroBolt},   // Kachelnummer eines Eintrags: anderer Platz
-    {Allowed::Where::Oam, 70, 74, 0x0002, 0x0003, kWhyIntroBolt},   // Kachelnummer der HUD-Figur: anderer Platz
+    {Allowed::Where::Oam, 56, 78, 0x0207, 0x0209, kWhyIntroBolt},
+    {Allowed::Where::Oam, 76, 76, 0x0204, 0x0207, kWhyNoEffect},   // Bits hinter dem letzten Eintrag
+    {Allowed::Where::Oam, 68, 68, 0x003E, 0x003F, kWhyIntroBolt},  // Kachelnummer eines Eintrags: anderer Platz
+    {Allowed::Where::Oam, 70, 78, 0x0002, 0x0003, kWhyIntroBolt},  // Kachelnummer der HUD-Figur: anderer Platz
+    // Kachelnummern der Roboter (Einträge 2 und 3) und ihres Spiegelbilds (7 und 8)
+    {Allowed::Where::Oam, 77, 78, 0x000A, 0x000B, kWhyNoEffect},
+    {Allowed::Where::Oam, 77, 78, 0x000E, 0x000F, kWhyNoEffect},
+    {Allowed::Where::Oam, 77, 78, 0x001E, 0x001F, kWhyNoEffect},
+    {Allowed::Where::Oam, 77, 78, 0x0022, 0x0023, kWhyNoEffect},
     {Allowed::Where::Vram, 59, 67, 0x00C0, 0x0100, kWhyIntroBolt},  // Zeile 3 der BG1-Tilemap
     {Allowed::Where::Vram, 59, 67, 0x08C0, 0x0900, kWhyIntroBolt},  // und der BG2-Tilemap
 }};
@@ -311,7 +322,7 @@ Result compare(const PpuState& got, const Checkpoint& c, const std::filesystem::
     const std::filesystem::path base = out_dir / c.dir.filename();
     std::error_code ec;
     if (r.bad_pixels != 0 || dump_memory()) std::filesystem::create_directories(out_dir, ec);
-    if (r.bad_pixels != 0) save_png(img, std::filesystem::path(base).concat(".png").wstring());
+    if (r.bad_pixels != 0 || dump_memory()) save_png(img, std::filesystem::path(base).concat(".png").wstring());
     if (dump_memory()) {
         write_bytes(std::filesystem::path(base).concat(".vram"), std::as_bytes(std::span(got.vram)));
         write_bytes(std::filesystem::path(base).concat(".cgram"), std::as_bytes(std::span(got.cgram)));
@@ -375,7 +386,8 @@ class E2eRun {
 public:
     E2eRun(const GameData& data, const Trace& trace, IntroSeam seam)
         : trace_(trace),
-          game_(data, std::make_unique<BootStage>(data), setup(std::move(seam))),
+          game_(data, std::make_unique<BootStage>(data),
+                setup(std::move(seam), [this](script::Vm& vm) { feed_rng(vm); })),
           keys_(keys_for(map_, pad_)) {}
 
     // Bis die Szene bei Bild target steht; Bildgrenze gegen stehende Szenen (Ende von BootScene ohne START).
@@ -429,7 +441,27 @@ public:
         field_clock_ = clock && !clock->empty() && base_tick != 0 ? clock : nullptr;
         field_base_tick_ = base_tick;
         field_base_frame_ = scene().frame();
-        field_own_tick_.reset();
+        field_own_tick_ = peek_u32(scene_memory(scene()), script::kTick);
+        begun_tick_ = ~0u;
+    }
+    // Hat die Uhr der Karte das Bild? Dann zählt run_to_field Takte: Skripte warten Bilder ohne Durchlauf.
+    bool field_clock_covers(int oracle_frame) const {
+        return field_clock_ && oracle_frame <= field_clock_->last_frame();
+    }
+    bool run_to_field(int oracle_frame, int limit) {
+        evermore::test::PassClock::At at;
+        if (!field_clock_->at(oracle_frame, at)) return false;
+        const std::uint32_t want = at.tick - field_base_tick_;
+        while (scene().frame() < limit) {
+            if (field_ticks_run() > want) return true;
+            if (field_ticks_run() == want) {
+                if (begun_tick_ != want) begun_frame_ = scene().frame();
+                begun_tick_ = want;
+                if (scene().frame() >= begun_frame_ + at.frames_after) return true;
+            }
+            step();
+        }
+        return false;
     }
     int oracle_ahead() const { return oracle_ahead_; }
     // Bild des Orakels und Skript des ersten Knopfauslösers, den die Karte erkannt hat (-1 bis dahin).
@@ -456,12 +488,27 @@ public:
     }
 
 private:
+    // Durchläufe der Szene seit der Ausrichtung ($0B19) und das Bild, in dem das Original den n-ten davon begann.
+    std::uint32_t field_ticks_run() const { return peek_u32(scene_memory(scene()), script::kTick) - field_own_tick_; }
+    int oracle_frame_of_tick(std::uint32_t n) const { return field_clock_->frame_of(field_base_tick_ + n).value_or(0); }
+    // Figur und Kamera im Abbild der Karte, leer ohne sie.
+    std::optional<std::array<int, 4>> field_state() const {
+        if (!field_clock_ || scene().kind() != SceneKind::Field) return std::nullopt;
+        const Bytes w = static_cast<const FieldStage&>(scene()).wram();
+        if (w.empty()) return std::nullopt;
+        return std::array<int, 4>{peek_u16(w, kWramBoyX), peek_u16(w, kWramBoyY), peek_u16(w, kWramCamX),
+                                  peek_u16(w, kWramCamY)};
+    }
     void step() {
         const Scene& s = game_.flow().scene();
         const bool in_intro = s.kind() == SceneKind::Intro;
         if (s.kind() == SceneKind::NameEntry) name_carry_ = s.carry();
-        const auto it = trace_.held.find(oracle_frame_of(s.frame() + evermore::test::kTraceInputLead));
+        const int input = field_clock_ ? oracle_frame_of_tick(field_ticks_run() + evermore::test::kTraceInputLead)
+                                       : oracle_frame_of(s.frame() + evermore::test::kTraceInputLead);
+        const auto it = trace_.held.find(input);
         pad_ = it == trace_.held.end() ? 0 : it->second;
+        const std::optional<std::array<int, 4>> before = field_state();
+        const std::uint32_t pass = field_clock_ ? field_ticks_run() : 0;
         game_.update(keys_, 1);
         // Den Übergang sieht erst der Schritt, der ihn macht (Flow::step wechselt die Szene im selben Schritt).
         const Scene& now = game_.flow().scene();
@@ -470,33 +517,26 @@ private:
             intro_end_frame_ = now.frame();
         }
         takt_.check(now, trace_);
-        check_field_tick(now);
+        note_trigger(now);
+        // Beginnt mit diesem Schritt ein neuer Durchlauf, stand davor der Stand nach dem alten.
+        if (before && field_ticks_run() != pass) check_field_tick(*before, pass);
     }
-    // Figur und Kamera nach einem Durchlauf der Karte gegen trace.csv: nach Durchlauf n steht im Original, was am Ende
-    // des Bilds vor dem Beginn von Durchlauf n + 1 abgelegt ist.
-    void check_field_tick(const Scene& now) {
-        if (!field_clock_ || now.kind() != SceneKind::Field) return;
+    void note_trigger(const Scene& now) {
+        if (!field_clock_ || now.kind() != SceneKind::Field || trigger_frame_ >= 0) return;
         const auto& stage = static_cast<const FieldStage&>(now);
         if (!stage.actors()) return;
         for (const FieldEvent& e : stage.actors()->events())
-            if (e.kind == FieldEvent::Kind::Button && trigger_frame_ < 0) {
-                trigger_frame_ = oracle_frame_of(now.frame());
+            if (e.kind == FieldEvent::Kind::Button) {
+                trigger_frame_ = oracle_frame_of_tick(field_ticks_run());
                 trigger_script_ = e.script;
             }
-        const int frame = oracle_frame_of(now.frame() + 1) - 1;
+    }
+    // Figur und Kamera nach Durchlauf pass gegen trace.csv: im Original steht das am Ende des Bilds vor dem Beginn des
+    // nächsten Durchlaufs.
+    void check_field_tick(const std::array<int, 4>& got, std::uint32_t pass) {
+        const int frame = oracle_frame_of_tick(pass + 1) - 1;
         const Trace::Row* row = trace_.row(frame);
         if (!row || frame > kE2eFieldTaktUntil) return;
-        const Bytes w = stage.wram();
-        // engine_frame_at und oracle_frame_of setzen voraus, dass die Szene je Bild einen Durchlauf zählt ($0B19).
-        // Rechnet die Karte später Wartebilder ohne Durchlauf (Lied laden in einem Skript), muss die Uhr ihren Zähler
-        // nehmen.
-        const std::uint32_t own =
-            peek_u32(w, script::kTick) - static_cast<std::uint32_t>(now.frame() - field_base_frame_);
-        if (!field_own_tick_) field_own_tick_ = own;
-        if (own != *field_own_tick_ && !field_bad_++)
-            field_first_ = std::format("Bild {}: Szene ohne einen Durchlauf je Bild", frame);
-        const std::array<int, 4> got = {peek_u16(w, kWramBoyX), peek_u16(w, kWramBoyY), peek_u16(w, kWramCamX),
-                                        peek_u16(w, kWramCamY)};
         const std::array<int, 4> want = {row->boy_x, row->boy_y, row->cam_x, row->cam_y};
         ++field_ticks_;
         if (got == want) return;
@@ -504,10 +544,20 @@ private:
             field_first_ = std::format("Bild {}: Figur {}/{} Kamera {}/{} statt {}/{} {}/{}", frame, got[0], got[1],
                                        got[2], got[3], want[0], want[1], want[2], want[3]);
     }
-    static GameSetup setup(IntroSeam seam) {
+    // Zufall des Originals vor den Figuren eines Durchlaufs (er dreht ihn in der Leerlaufschleife weiter, davon hängen
+    // die Wege der Figuren ab): aus trace.csv der Stand, mit dem sie liefen. Wartet der Durchlauf Bilder, laufen sie im
+    // letzten Bild vor dem nächsten.
+    void feed_rng(script::Vm& vm) const {
+        if (!field_clock_) return;
+        const Trace::Row* row = trace_.row(oracle_frame_of_tick(vm.r32(script::kTick) - field_own_tick_ + 1) - 2);
+        if (!row || row->rng == 0) return;
+        for (unsigned i = 0; i < 8; ++i) vm.mem[script::kRng + i] = static_cast<std::uint8_t>(row->rng >> (56 - 8 * i));
+    }
+    static GameSetup setup(IntroSeam seam, PassSeam map_seam) {
         GameSetup s;
         s.logic_hz = 50;
         s.intro_seam = std::move(seam);
+        s.map_seam = std::move(map_seam);
         return s;
     }
     const Trace& trace_;
@@ -523,7 +573,7 @@ private:
     std::uint32_t field_base_tick_ = 0;
     int field_base_frame_ = 0;
     int field_ticks_ = 0, field_bad_ = 0;
-    std::optional<std::uint32_t> field_own_tick_;  // $0B19 der Szene minus Bilder seit der Übergabe
+    std::uint32_t field_own_tick_ = 0;  // $0B19 der Szene an der Ausrichtung
     int trigger_frame_ = -1;
     std::uint16_t trigger_script_ = 0;
     std::string field_first_;
@@ -650,6 +700,11 @@ bool run_to_checkpoint(E2eRun& run, const E2eData& d, const Checkpoint& c, int& 
         if (reached) run.align_to(c.frame, &d.field_clock, checkpoint_tick(c));
         return reached;
     }
+    if (run.field_clock_covers(c.frame)) {
+        const bool reached = run.run_to_field(c.frame, c.frame);
+        target = run.scene().frame();
+        return reached;
+    }
     target = run.engine_frame_at(target);
     run.run_to(target);
     return run.scene().frame() == target;
@@ -709,73 +764,4 @@ EVERMORE_TEST_DATA(e2e_flow_matches_oracle) {
             "tools/field/intro_trace.py, docs/slice.md)");
     check_field_clock(run);
     evermore::test::progress("e2e_checkpoints_pixel_exact", tally.exact, static_cast<long long>(d.cps.size()));
-}
-
-// Übergabe ohne Spieldaten (game/scene_carry.h): der Name landet im Puffer des Jungen bzw. Hundes mit 0 dahinter, der
-// Rest bleibt; ohne Übergabe bleibt es bei keiner. Bank $7F und Streaming-Puffer gehen getrennt weiter und lassen sich
-// verlustfrei in ein WRAM-Abbild schreiben und zurücklesen (FieldStage::after_script).
-EVERMORE_TEST(e2e_scene_carry) {
-    auto in = std::make_shared<SceneCarry>();
-    in->memory.assign(0x20000, 0xAA);
-    const std::vector<std::uint8_t> boy = {'B', 'o', 'y'};
-    const auto named = carry_with_name(in, false, boy);
-    const auto& m = named->memory;
-    check(m[0x2210] == 'B' && m[0x2211] == 'o' && m[0x2212] == 'y' && m[0x2213] == 0 && m[0x2214] == 0xAA &&
-              m[0x220F] == 0xAA && m[0x2234] == 0xAA,
-          "Name des Jungen ab $2210 mit 0 dahinter, Nachbarn unverändert");
-    const std::vector<std::uint8_t> long_name(40, 'x');
-    const auto dog = carry_with_name(in, true, long_name);
-    check(dog->memory[0x2234] == 'x' && dog->memory[0x2234 + 0x23] == 0 && dog->memory[0x2234 + 0x24] == 0xAA,
-          "zu langer Name des Hundes ab $2234 auf den Puffer gekürzt");
-    check(in->memory[0x2210] == 0xAA, "die Übergabe davor bleibt unverändert");
-    check(carry_with_name(nullptr, false, boy) == nullptr, "ohne Übergabe keine");
-    FieldCarry field;
-    field.bank7f.assign(0x10000, 0x5C);
-    field.row_buffer[1][3] = 0x1234;
-    field.col_buffer[0][31] = 0xBEEF;
-    std::vector<std::uint8_t> w(0x20000, 0xAA);
-    carry_to_wram(field, w);
-    check(w[0x10000] == 0x5C && w[0x1FFFF] == 0x5C && w[0x09BA + 6] == 0x34 && w[0x09BA + 7] == 0x12 &&
-              w[0x08FA + 62] == 0xEF && w[0x08FA + 63] == 0xBE && w[0x2210] == 0xAA,
-          "Bank $7F, Zeilen- und Spaltenpuffer ($09BA, $08FA) an ihren Stellen, sonst nichts");
-    const FieldCarry back = carry_from_wram(w);
-    check(back.bank7f == field.bank7f && back.row_buffer == field.row_buffer && back.col_buffer == field.col_buffer,
-          "carry_from_wram liest zurück, was carry_to_wram schreibt");
-}
-
-// Übergabe im Spieltakt wirft nicht (sprite/actor.h): eine Figurenkette im Kreis oder außerhalb des WRAM erkennt
-// actor_chain_valid, bevor die Kartenszene den Stand wie einen Abzug liest.
-EVERMORE_TEST(e2e_actor_chain_valid) {
-    std::vector<std::uint8_t> w(0x20000, 0);
-    check(actor_chain_valid(w), "leere Kette");
-    const auto put = [&w](std::size_t at, std::uint16_t v) {
-        w[at] = static_cast<std::uint8_t>(v);
-        w[at + 1] = static_cast<std::uint8_t>(v >> 8);
-    };
-    constexpr std::size_t kHead = 0x3DDF, kNext = 0x5E;
-    put(kHead, 0x4E89);
-    put(0x4E89 + kNext, 0x4F37);
-    check(actor_chain_valid(w), "Junge und Hund");
-    put(0x4F37 + kNext, 0x4E89);
-    check(!actor_chain_valid(w), "Kette im Kreis");
-    put(0x4F37 + kNext, 0xFFF0);
-    put(0xFFF0 + kNext, 0);
-    check(actor_chain_valid(w), "Figur am Ende von Bank $7E liegt noch im WRAM");
-    check(!actor_chain_valid(std::vector<std::uint8_t>(0x100, 0)), "zu kurzer Speicher");
-}
-
-// Uhr der Karte (tests/support.h, PassClock::frame_of): Bild, in dem ein Durchlauf begonnen hat; verlorene Takte sind
-// Lücken zwischen den Bildern, vor und nach dem Mitschnitt zählt jedes Bild einen Durchlauf.
-EVERMORE_TEST(e2e_pass_clock_frame_of) {
-    evermore::test::PassClock c;
-    c.add(10, 100);
-    c.add(11, 101);
-    c.add(14, 102);  // drei Bilder ohne Durchlauf
-    c.add(15, 103);
-    check(c.frame_of(101) == 11 && c.frame_of(102) == 14 && c.frame_of(103) == 15, "Durchläufe im Mitschnitt");
-    check(c.frame_of(99) == 9 && c.frame_of(98) == 8, "davor jedes Bild ein Durchlauf");
-    check(c.frame_of(105) == 17, "dahinter jedes Bild ein Durchlauf");
-    check(!evermore::test::PassClock{}.frame_of(100).has_value(), "leere Uhr: kein Bild");
-    evermore::test::PassClock::At at;
-    check(c.at(13, at) && at.tick == 101 && at.frames_after == 2, "Bild 13 liegt im Durchlauf, der in Bild 11 begann");
 }

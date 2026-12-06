@@ -43,6 +43,9 @@ public:
 
     // Startskript einer Karte ($8CD27E): Slot mit dem Zeiger aus $93:801B + 5 * Karte, Figur = $0F44.
     void start_map(int map);
+    // Skript eines Auslösers oder Gesprächs ($8CD241): Eintrag script der Tabelle ab $93:8000 für die Figur actor, die
+    // der Slot hält (+$3E). Läuft ab dem nächsten Durchlauf. 0, wenn kein Slot frei ist.
+    std::uint16_t start(std::uint16_t script, std::uint16_t actor);
     // Neuer Slot mit gepacktem Skriptzeiger ($8CD2FD), hinten an die Liste gehängt ($8CD26B).
     std::uint16_t spawn(std::uint32_t packed);
     // Ein Durchlauf der Hauptschleife: $0B19 hochzählen, dann alle Slots.

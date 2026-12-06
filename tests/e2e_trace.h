@@ -23,6 +23,7 @@ struct Trace {
     // Zustand am Bildende (Spalten boy_x, boy_y, cam_x, cam_y), -1 ohne Zeile
     struct Row {
         int inidisp = -1, boy_x = -1, boy_y = -1, cam_x = -1, cam_y = -1;
+        std::uint64_t rng = 0;  // Zufall $0133-$013A, $0133 im höchsten Byte; 0 ohne Spalte
     };
     std::map<int, std::uint16_t> held;  // Bild -> Pad-Bits, nur Bilder mit Tasten
     std::vector<Row> rows;              // je Bild

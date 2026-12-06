@@ -6,8 +6,10 @@
 #include "scene/hud.h"
 #include "scene/party.h"
 #include "scene/script_map.h"
+#include "scene/steering.h"
 #include "script/main_loop.h"
 #include "script/ops.h"
+#include "script/text_box.h"
 
 namespace evermore {
 
@@ -19,6 +21,9 @@ constexpr std::uint16_t kRunnerGuard = 0x1438;
 constexpr std::uint16_t kPaletteHold = 0x22EB;
 constexpr std::uint16_t kParallaxX = 0x22FA, kParallaxY = 0x22FB, kParallaxSubX = 0x2417, kParallaxAddX = 0x241B;
 constexpr std::uint16_t kSkipFigures = 0x143E;  // $FFFF: Durchlauf ohne Läufer und Figuren ($8EE41F)
+constexpr std::uint16_t kSlotLevel = 9, kTriggerLevel = 0x2427;
+// Sechs Steuerblöcke zu je acht Phasen ($8F97C8).
+constexpr int kSearchSteps = 48;
 }  // namespace
 
 ScriptMap::ScriptMap(Bytes rom, RoomLookup rooms, std::span<const std::uint8_t> memory, MapSnes out, int frame)
@@ -142,12 +147,27 @@ void ScriptMap::figure_pass() {
     // Figuren $8FAF5F (außer mit $143E = $FFFF, $8EE427). Der Verzug für den Zufallszug zählt die Bilder der Engine
     // seit dem vorigen Durchlauf; verlorene Takte des Originals gibt es hier nicht (docs/plan.md).
     if (vm_.r16(kSkipFigures) == 0xFFFF) return;
+    if (before_figures) before_figures(vm_);
     equip_party(vm_, actors_);
     const int frames = std::max(1, frame_ - last_figure_frame_);
     if (player_) {
         actors_.tick_player(vm_, buttons_, frames);
+        start_triggers();
     } else {
         actors_.tick_standing(vm_, frames);
+    }
+}
+
+void ScriptMap::start_triggers() {
+    // Tritt- und Knopfauslöser ($8CD241), Gespräch ($8CD232: Skript und Figur des Angesprochenen). Das Ringmenü fehlt.
+    for (const FieldEvent& e : actors_.figure_pass().events()) {
+        if (e.kind == FieldEvent::Kind::Ring) continue;
+        if (e.kind != FieldEvent::Kind::Talk) {
+            vm_.start(e.script, e.actor);
+            continue;
+        }
+        const std::uint16_t slot = vm_.start(vm_.r16(e.script + actors::w(ActorWord::NpcScript)), e.script);
+        if (slot) vm_.w16(slot + kSlotLevel, vm_.r16(kTriggerLevel));
     }
 }
 
@@ -209,6 +229,32 @@ void ScriptMap::finish_pass() {
     view.bg1_y = field_->layer_y[0];
     out_.apply_loader_output();
     out_.figures().compose(vm_.mem, view, Field::kAnimChangesPerTick - tile_changes, actors_.bolt_draws());
+    message_pass();
+}
+
+void ScriptMap::message_pass() {
+    // $8CC7F9; Aufbauen und Schließen warten ein Bild, danach geht der Durchlauf weiter.
+    const script::MessageStep step = script::step_messages(vm_);
+    if (step == script::MessageStep::None) return search_paths();
+    pass_rest_ = [this, step] {
+        if (step == script::MessageStep::Show) {
+            script::show_current_message(vm_, *this);
+        } else {
+            script::close_message_window(vm_, *this);
+        }
+        search_paths();
+    };
+}
+
+void ScriptMap::search_paths() {
+    // $8F97C8 in der Leerlaufschleife: das Original sucht, solange das Bild Zeit lässt; die Engine macht je Durchlauf
+    // eine volle Runde. Der Vorspann (kein Spieler) hat keine Wege.
+    if (!player_) return;
+    const CollisionGrid map = grid();
+    const PathContext path = actors_.figure_pass().path_context(map);
+    ControlBlocks control(vm_.mem, &path);
+    for (int i = 0; i < kSearchSteps; ++i) control.search_next();
+    if (!control.unsupported.empty()) actors_.figure_pass().note(control.unsupported);
 }
 
 void ScriptMap::sync_field_camera() {

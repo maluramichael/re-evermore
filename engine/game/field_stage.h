@@ -68,11 +68,14 @@ public:
     std::span<const std::uint8_t> wram() const;
     // Das Spiel mit seiner Skript-VM, nullptr in der Kartenansicht.
     const ScriptMap* script_map() const { return play_.get(); }
+    // Prüfnaht (scene/script_map.h), auch für Schnappschüsse.
+    void set_pass_seam(PassSeam seam);
     // Entstanden über after_script, also aus der Übergabe eines regulär beendeten Skripts (Ende des Vorspanns), nicht
     // aus einem Abzug oder als Rückfall des Ablaufs (Flow::after_intro).
     bool handed_over() const { return handed_over_; }
 
 private:
+    PassSeam pass_seam_;
     // Stand beim Eintritt ins Spiel, unveränderlich: daraus entsteht die Szene, und clone() spielt von dort nach.
     struct Entry {
         const GameData* data = nullptr;

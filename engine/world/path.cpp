@@ -153,8 +153,8 @@ bool PathWalker::walk(PathCell& at, int direction, int count, int* step_kind) co
     std::uint8_t nibble = block(cell, at.level);
     const std::size_t i = dir_index(direction);
     for (int n = 0; n < count; ++n) {
-        const int kind = (direction & 2) ? slant(cell, direction, at.level, nibble)
-                                         : cardinal(cell, direction, at.level, nibble);
+        const int kind =
+            (direction & 2) ? slant(cell, direction, at.level, nibble) : cardinal(cell, direction, at.level, nibble);
         if (kind < 0) return false;
         cell += kStepY[i] * grid_.width + kStepX[i];
         nibble = block(cell, at.level);  // $54: mit der Ebene vor dem Schritt

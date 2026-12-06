@@ -13,15 +13,15 @@ namespace {
 
 constexpr std::uint16_t kBoy = 0x4E89;
 constexpr std::size_t kChainHead = 0x3DDF, kControlled = 0x0F44, kTick = 0x0B19, kOldFlags = 0x0EBA;
-constexpr std::size_t kNarrow = 0x23C3;       // nicht 0: kurze Folgeabstände
-constexpr std::size_t kLimits = 0x146C;       // vier Wörter: weit, gehen, losgehen, nah (in Zellen)
-constexpr std::size_t kSight = 0x0B0D;        // Sichtstufe des Hundes für Ziele
+constexpr std::size_t kNarrow = 0x23C3;  // nicht 0: kurze Folgeabstände
+constexpr std::size_t kLimits = 0x146C;  // vier Wörter: weit, gehen, losgehen, nah (in Zellen)
+constexpr std::size_t kSight = 0x0B0D;   // Sichtstufe des Hundes für Ziele
 constexpr std::size_t kForcedTarget = 0x1451;
 // $1445-$144F: Aktionseinträge der Ausrüstung ($8F9441); $1455-$145B: ein Punkt, an den der Hund will.
 constexpr std::size_t kActStand = 0x1445, kActWalk = 0x1447, kActRest = 0x144B, kActStep = 0x144D;
 constexpr std::size_t kPointX = 0x1455, kPointY = 0x1457, kPointLevel = 0x1459, kPointSet = 0x145B;
 constexpr std::uint16_t kPadShoulder = 0x0030;
-constexpr std::uint16_t kStateFree = 0x0040;   // +$10: $90811B hält die Steuerung an
+constexpr std::uint16_t kStateFree = 0x0040;  // +$10: $90811B hält die Steuerung an
 constexpr std::uint16_t kTargetState = 0x0100, kTargetMask = 0x4106, kTargetHidden = 0x0040;
 constexpr std::uint16_t kFound = 0x0020, kPointPath = 0x1000;  // $3C12: Weg steht; Block aus $8F9855
 constexpr std::size_t kFlagsAt = 0x3C12;

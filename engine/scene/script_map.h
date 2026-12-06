@@ -47,6 +47,10 @@ struct MapHandover {
     PpuState shown;
 };
 
+// Prüfnaht vor den Figuren jedes Durchlaufs: das Original dreht den Zufall in der Leerlaufschleife weiter, so oft die
+// Rechenzeit reicht; Wege, Hund und Gegner hängen daran. Der Vergleich mit dem Orakel setzt ihn hier, das Spiel nie.
+using PassSeam = std::function<void(script::Vm&)>;
+
 class ScriptMap : public script::ScriptHost {
 public:
     using RoomLookup = std::function<const Room*(int map)>;
@@ -59,6 +63,7 @@ public:
     ScriptMap(const ScriptMap&) = delete;
     ScriptMap& operator=(const ScriptMap&) = delete;
 
+    PassSeam before_figures;  // leer im Spiel
     // Ein Bild weiter; buttons: Pad-Bits (scene/pad.h), nur mit Spielerfigur ausgewertet.
     void step(std::uint16_t buttons);
     int frame() const { return frame_; }
@@ -96,6 +101,7 @@ public:
     void text_box() override;
     void show_text(int id) override;
     void clear_text() override;
+    void show_message(int id) override;
     void set_layers(std::array<std::uint8_t, 4> v) override;
     void color_fade(const ColorFade& f) override;
     void change_map(int map, std::uint16_t x, std::uint16_t y, std::function<void()> then) override;
@@ -138,7 +144,10 @@ private:
     void begin_pass();
     void end_pass();
     void figure_pass();
+    void start_triggers();
     void finish_pass();
+    void message_pass();
+    void search_paths();
     void draw_hud_boxes(int next);
     void inner_pass();
     void continue_pass();

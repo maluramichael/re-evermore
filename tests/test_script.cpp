@@ -308,6 +308,7 @@ struct MockHost final : ScriptHost {
         vm->suspend();
     }
     void music(std::uint8_t id) override { log.push_back(std::format("music {}", id)); }
+    void show_message(int id) override { log.push_back(std::format("message {}", id)); }
     void sound(std::uint8_t id) override { log.push_back(std::format("sound {}", id)); }
     void screen_off(std::function<void()> then) override {
         log.push_back("screen_off");
@@ -551,11 +552,26 @@ EVERMORE_TEST(script_unhide_text) {
         vm.w16(kMessageTimer, timer);
         vm.spawn(0);
         vm.tick();
-        if (timer == 0x8000)
-            check(vm.error.empty() && vm.r16(kMessageTimer) == 0, "UNHIDE_TEXT löscht Bit 15");
-        else
-            check(!vm.error.empty(), "mit laufender Meldung ohne Nachbau: " + vm.error);
+        check(vm.error.empty() && vm.r16(kMessageTimer) == (timer & 0x7FFF), "UNHIDE_TEXT löscht Bit 15");
+        check(host.log.size() == (timer == 0x8000 ? 0u : 1u), "eine angehaltene Meldung kommt wieder");
     }
+}
+
+// Meldungen am unteren Rand ($52, $8CC7F9): anstellen, 120 Durchläufe zeigen, schließen, dann die nächste.
+EVERMORE_TEST(script_messages) {
+    MiniRom r;
+    Vm vm(r.bytes);
+    MockHost host;
+    host.vm = &vm;
+    queue_message(vm, host, 3004);
+    queue_message(vm, host, 3006);  // ersetzt die erste, noch nicht gezeigte
+    check(step_messages(vm) == MessageStep::Show && vm.r16(kMessageTimer) == 0x78, "erste Meldung, 120 Durchläufe");
+    show_current_message(vm, host);
+    check(host.log.back() == "message 3006", "$52 ohne offenes Fenster räumt die Warteschlange vorher ($8CC8B9)");
+    int quiet = 0;
+    while (step_messages(vm) == MessageStep::None && quiet < 500) ++quiet;
+    check(quiet == 0x77, "nach 119 stillen Durchläufen schließt sie");
+    check(step_messages(vm) == MessageStep::None, "Warteschlange leer");
 }
 
 // Beben ($9098AA) an zwei Durchläufen des Originals (secret-of-evermore-re tools/mesen/intro_rng_watch.lua, Bild

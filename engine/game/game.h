@@ -41,9 +41,7 @@ struct GameSetup {
     // mit false (statt das Menü der Plätze zu öffnen).
     bool skip_intro = false;
     IntroSeam intro_seam;  // nur Vergleich mit dem Orakel (game/flow.h), leer im Spiel
-    // Sprung beim Start (-goto, -load): bis unmute() geht nichts an den Ton, auch kein Bild. So rechnet der Ton seine
-    // Zeit erst ab der Zielstelle (game/game_audio.h).
-    bool muted = false;
+    PassSeam map_seam;     // ebenso (scene/script_map.h)
 };
 
 // Gibt die neuen Kommandos der laufenden Szene an den Ton weiter (Scene::sounds). Nach einem Sprung (Laden,

@@ -46,7 +46,21 @@ void open_text_box(Vm& vm, ScriptHost& host, const TextBoxArgs& a);
 // Textpuffer und VRAM-Kacheln der acht Fenster, Zustand +$2A = 0. Den VRAM-Teil (Kacheln $3FE/$3FF, Textfarben,
 // BG3-Spiegel) macht die SNES-Ausgabe der Szene.
 void reset_text_windows(Vm& vm);
-// CLEAR_TEXT $55 ($8CDD71, $8CB1AC): ein Bild warten, dann das Fenster schließen (host.clear_text()).
+// CLEAR_TEXT $55 ($8CDD71, $8CB1AC): ein Bild warten, dann das Fenster schließen (host.clear_text()); eine angehaltene
+// Meldung kommt danach wieder ($8CC920).
 void close_text_box(Vm& vm, ScriptHost& host);
+
+// Meldungen am unteren Bildrand (SHOW_TEXT_UNWIN2 $52): Warteschlange ab $0DFD (neun Einträge zu 3 Byte, Kopf $0B2F,
+// Ende $0B31), Restdauer in $0B2B. Das Original legt dort den aufgelösten Textzeiger ab ($8CD0F6), die Engine die
+// Text-ID.
+void queue_message(Vm& vm, ScriptHost& host, std::uint16_t id);  // $52 ($8CDD87)
+void drop_messages(Vm& vm, ScriptHost& host);                    // $5A ($8CC9A5): weg und angehalten (Bit 15)
+void resume_messages(Vm& vm, ScriptHost& host);                  // $8CC920 ($80, nach $55 und $5B)
+// $8CC7F9 am Ende jedes Durchlaufs. Show: das Original baut das Fenster der Meldung nach einem Bild Warten ($8CB051),
+// die Szene ruft dann show_current_message(). Close: nach einem Bild Warten close_message_window().
+enum class MessageStep : std::uint8_t { None, Show, Close };
+MessageStep step_messages(Vm& vm);
+void show_current_message(Vm& vm, ScriptHost& host);  // $8CC826: Fensterfelder, host.show_message(id)
+void close_message_window(Vm& vm, ScriptHost& host);  // $8CB1AC ab $8CB1B4
 
 }  // namespace evermore::script

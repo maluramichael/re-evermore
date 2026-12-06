@@ -183,6 +183,16 @@ void ScriptMap::show_text(int id) {
     writer_.reset();
 }
 
+void ScriptMap::show_message(int id) {
+    // $8CA198 aus $8CC7F9: der Text steht in einem Zug; Pausen und langsame Glyphen haben Meldungen nicht.
+    text_box();
+    TextWriter writer(text_.window, font_, text_raw(rom_, id), std::array<std::string, 0x30>{}, true);
+    TextStop stop = writer.next();
+    while (stop == TextStop::Pause && writer.pause_frames() == 0) stop = writer.next();
+    sync_text_to_vm();
+    if (stop != TextStop::End) vm_.fail("Meldung mit Pause oder Warten, ohne Nachbau");
+}
+
 void ScriptMap::clear_window(int width, int height, std::function<void()> then) {
     const int frames = window_clear_frames(width, height);
     if (frames == 0) return then();

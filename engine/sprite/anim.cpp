@@ -196,6 +196,10 @@ bool Vm::outside_op(std::uint8_t op) {
             tick.palette_request = word();
             skip(2);
             return true;
+        case 0x4C:  // $D0872A: Effekt an der Figur ($90DCC7): Art (zwei Byte), Versatz x, y und Höhe
+            outside(op);
+            skip(5);
+            return true;
         default:
             return false;
     }

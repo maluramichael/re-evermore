@@ -104,6 +104,11 @@ void FieldStage::start_play(std::shared_ptr<const Entry> entry) {
     handed_over_ = entry_->handed_over;
 }
 
+void FieldStage::set_pass_seam(PassSeam seam) {
+    pass_seam_ = std::move(seam);
+    if (play_) play_->before_figures = pass_seam_;
+}
+
 std::unique_ptr<FieldStage> FieldStage::after_script(const GameData& data, const Room& room, int frame,
                                                      const SceneCarry& carry, const PpuState& base) {
     // Der Spielzustand als WRAM-Abbild mit Bank $7F, für den Fall ohne Karte und zur Prüfung der Figuren.
@@ -176,6 +181,7 @@ std::span<const SoundCommand> FieldStage::sounds() const {
 std::unique_ptr<Scene> FieldStage::clone() const {
     if (!play_) return std::unique_ptr<Scene>(new FieldStage(*view_, start_, frame_));
     std::unique_ptr<FieldStage> copy(new FieldStage(entry_));
+    copy->set_pass_seam(pass_seam_);
     for (const std::uint16_t b : inputs_) copy->step(b);
     return copy;
 }

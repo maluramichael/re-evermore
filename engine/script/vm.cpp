@@ -132,6 +132,16 @@ std::uint16_t Vm::spawn(std::uint32_t packed) {
     return x;
 }
 
+std::uint16_t Vm::start(std::uint16_t script, std::uint16_t actor) {
+    const std::uint32_t t = 0x938000u + u16(script + rom16(0x938000));
+    const std::uint16_t x = alloc(rom16(t) | static_cast<std::uint32_t>(rom8(t + 2)) << 16);
+    if (!x) return 0;
+    w16(x + kSlotEntity, actor);
+    if (actor) w16(actor + kEntityRefs, u16(r16(actor + kEntityRefs) + 1));
+    append(x);
+    return x;
+}
+
 void Vm::start_map(int map) {
     // $8CD27E, ohne die Kartenvariablen ($23D3 usw.), die der Kartenlader setzt
     const std::uint32_t e = kMapScripts + 5u * static_cast<std::uint32_t>(map);

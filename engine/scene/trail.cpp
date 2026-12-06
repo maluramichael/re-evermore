@@ -80,8 +80,8 @@ void ControlBlocks::head_along(FigureRef& f, std::uint16_t x) {
     if (!path_) return note("Spur ohne Karte ($8F9BE4)");
     const std::uint16_t cell = f.get(ActorWord::CellPos);
     const PathCell next = point(x + kPoint);
-    const Heading to_next = heading(static_cast<std::uint8_t>(next.x - cell),
-                                    static_cast<std::uint8_t>(next.y - (cell >> 8)));
+    const Heading to_next =
+        heading(static_cast<std::uint8_t>(next.x - cell), static_cast<std::uint8_t>(next.y - (cell >> 8)));
     if (to_next.count == 0) return halt(f);
     f.set(ActorWord::Flags, u16(f.get(ActorWord::Flags) | kFlagsOnPath));
     PathCell at = point(x);

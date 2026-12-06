@@ -38,7 +38,7 @@ bool read_trace(const std::filesystem::path& path, Trace& out) {
     if (!std::getline(in, line)) return false;
     const int held_col = column(line, "held"), inidisp_col = column(line, "inidisp");
     const int boy_x_col = column(line, "boy_x"), boy_y_col = column(line, "boy_y");
-    const int cam_x_col = column(line, "cam_x"), cam_y_col = column(line, "cam_y");
+    const int cam_x_col = column(line, "cam_x"), cam_y_col = column(line, "cam_y"), rng_col = column(line, "rng");
     if (held_col <= 0 || inidisp_col <= 0 || boy_x_col <= 0 || boy_y_col <= 0 || cam_x_col <= 0 || cam_y_col <= 0)
         return false;
     while (std::getline(in, line)) {
@@ -54,7 +54,8 @@ bool read_trace(const std::filesystem::path& path, Trace& out) {
             if (i == boy_y_col) row.boy_y = std::stoi(cell);
             if (i == cam_x_col) row.cam_x = std::stoi(cell);
             if (i == cam_y_col) row.cam_y = std::stoi(cell);
-            if (i >= std::max({held_col, inidisp_col, boy_x_col, boy_y_col, cam_x_col, cam_y_col})) break;
+            if (i == rng_col) row.rng = std::stoull(cell, nullptr, 16);
+            if (i >= std::max({held_col, inidisp_col, boy_x_col, boy_y_col, cam_x_col, cam_y_col, rng_col})) break;
         }
         if (frame < 0) continue;
         if (static_cast<std::size_t>(frame) >= out.rows.size()) out.rows.resize(frame + 1u);

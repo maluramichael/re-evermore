@@ -29,6 +29,7 @@ Game::Game(const GameData& data, std::unique_ptr<Scene> first, GameSetup setup)
       setup_(std::move(setup)),
       flow_(std::make_unique<Flow>(data, std::move(first), setup_.intro_seam)),
       slots_(setup_.devstate_dir, setup_.start, setup_.rom) {
+    flow_->set_map_seam(setup_.map_seam);
     if (setup_.skip_intro) flow_->skip_film();
     sync_song();
     sync_sounds(true);

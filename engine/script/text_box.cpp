@@ -1,26 +1,57 @@
 #include "script/text_box.h"
 
 #include <array>
+#include <utility>
 
 namespace evermore::script {
 
 namespace {
 constexpr std::uint16_t kTextAux = 0x061F;   // von $8CB051 genullt
 constexpr std::uint16_t kPattern0 = 0x1F64;  // Hintergrundkachel 0 der Fenster in Bank $C4
+constexpr std::uint16_t kMessageHead = 0x0B2F, kMessageTail = 0x0B31, kMessageQueue = 0x0DFD;
+constexpr std::uint16_t kMessagesKept = 0x23D3;  // nicht 0: $52 räumt die laufende Meldung nicht ab
+constexpr std::uint16_t kHudSlide = 0x0B79;
+constexpr std::uint16_t kQueueLast = 0x18, kMessageShort = 0x3C, kMessageLong = 0x78;
 
 std::uint16_t window_at(int n) {
     return u16(kTextWindows + n * kTextWindowSize);
 }
-}  // namespace
 
-void open_text_box(Vm& vm, ScriptHost& host, const TextBoxArgs& a) {
+std::uint16_t next_entry(std::uint16_t i) {
+    return i == kQueueLast ? std::uint16_t{0} : u16(i + 3);
+}
+
+// $8CB051 nach dem Leeren ($8CB097): Zeilenbreite, Schreibposition; Skripte und Meldungen setzen danach "zentriert".
+void build_window(Vm& vm, std::uint16_t y) {
+    vm.w16(y + kTextLineWidth, u16(vm.r16(y + kTextWidth) * 8 - 2 * vm.r16(y + kTextMargin)));
+    vm.w16(y + kTextX, vm.r16(y + kTextMargin));
+    vm.w16(y + kTextY, vm.r16(y + kTextTop));
+    vm.w16(y + kTextState, vm.r16(y + kTextState) | 2);
+    vm.w16(kTextAux, 0);
+    vm.w16(y + kTextFlags, 0x0010);
+}
+
+// Läuft eine Meldung ($0B2B & $7FFF), schließt $8CB1AC ihr Fenster nach einem Bild; dann then().
+void close_running_message(Vm& vm, ScriptHost& host, std::function<void()> then) {
+    if (!(vm.r16(kMessageTimer) & 0x7FFF)) return then();
+    host.wait_frame([&vm, &host, then = std::move(then)] {
+        close_message_window(vm, host);
+        then();
+    });
+}
+
+// $8CC8B9: laufende Meldung weg, Warteschlange leer, nur Bit 15 bleibt.
+void empty_queue(Vm& vm, ScriptHost& host, std::function<void()> then) {
+    close_running_message(vm, host, [&vm, then = std::move(then)] {
+        vm.w16(kMessageHead, 0);
+        vm.w16(kMessageTail, 0);
+        vm.w16(kMessageTimer, vm.r16(kMessageTimer) & 0x8000);
+        then();
+    });
+}
+
+void open_box(Vm& vm, ScriptHost& host, const TextBoxArgs& a) {
     const std::uint16_t y = window_at(a.window);
-    // $8CC906: läuft gerade eine Meldung, schließt $8CB1AC deren Fenster (ein Bild warten); kommt im Vorspann nicht
-    // vor, die VM hält dann mit Fehler an.
-    if (vm.r16(kMessageTimer) & 0x7FFF) {
-        vm.fail("MSGBOX bei offener Meldung ohne Nachbau");
-        return;
-    }
     vm.w16(kMessageTimer, vm.r16(kMessageTimer) | 0x8000);
     vm.w16(y + kTextCol, u16(a.col));
     vm.w16(y + kTextRow, u16(a.row));
@@ -35,19 +66,18 @@ void open_text_box(Vm& vm, ScriptHost& host, const TextBoxArgs& a) {
     vm.w16(y + kTextSpace, 4);
     vm.w16(y + kTextTop, 4);
     vm.w16(y + kTextMargin, 4);
-    const auto build = [&vm, &host, y] {
-        // $8CB051 nach dem Leeren ($8CB097): Zeilenbreite, Schreibposition; $47 setzt danach "zentriert".
-        vm.w16(y + kTextLineWidth, u16(vm.r16(y + kTextWidth) * 8 - 2 * vm.r16(y + kTextMargin)));
-        vm.w16(y + kTextX, vm.r16(y + kTextMargin));
-        vm.w16(y + kTextY, vm.r16(y + kTextTop));
-        vm.w16(y + kTextState, vm.r16(y + kTextState) | 2);
-        vm.w16(kTextAux, 0);
-        vm.w16(y + kTextFlags, 0x0010);
-        host.text_box();
-    };
     // $8CB051 wartet vorher ein Bild, wenn $72 gesetzt ist; im Vorspann steht $72 an dieser Stelle nie (die Bildfolge
     // im Mitschnitt erklären allein die Wartestellen beim Leeren). Wer $72 setzt, ist noch nicht verfolgt.
-    host.clear_window(a.width, a.height, build);
+    host.clear_window(a.width, a.height, [&vm, &host, y] {
+        build_window(vm, y);
+        host.text_box();
+    });
+}
+}  // namespace
+
+void open_text_box(Vm& vm, ScriptHost& host, const TextBoxArgs& a) {
+    // $8CC906: eine laufende Meldung geht vorher zu.
+    close_running_message(vm, host, [&vm, &host, a] { open_box(vm, host, a); });
 }
 
 void reset_text_windows(Vm& vm) {
@@ -67,10 +97,85 @@ void close_text_box(Vm& vm, ScriptHost& host) {
     // $8CB1AC mit Y = $034D (Z gelöscht): $72 = 0, ein Bild warten, dann die Tilemap des Fensters zurücksetzen
     // (SNES-Ausgabe); $8CC920 löscht Bit 15 von $0B2B.
     host.wait_frame([&vm, &host] {
-        vm.w16(kMessageTimer, vm.r16(kMessageTimer) & 0x7FFF);
         vm.w16(window_at(0) + kTextState, 0);  // im Mitschnitt nach jedem CLEAR_TEXT 0 (Bild 7232)
         host.clear_text();
+        resume_messages(vm, host);
     });
+}
+
+void queue_message(Vm& vm, ScriptHost& host, std::uint16_t id) {
+    const auto append = [&vm, id] {  // $8CC8E4
+        const std::uint16_t tail = vm.r16(kMessageTail);
+        vm.w16(kMessageTail, next_entry(tail));
+        vm.w16(kMessageQueue + tail, id);
+        vm.mem[kMessageQueue + tail + 2u] = 0;
+    };
+    if (vm.r16(kMessagesKept) != 0 || (vm.r16(kMessageTimer) & 0x8000)) return append();
+    empty_queue(vm, host, append);
+}
+
+void drop_messages(Vm& vm, ScriptHost& host) {
+    close_running_message(vm, host, [&vm, &host] {
+        vm.w16(kMessageTimer, vm.r16(kMessageTimer) | 0x8000);
+        empty_queue(vm, host, [&vm] {
+            if (vm.mem[kHudSlide] & 0x40) vm.fail("$5A während das HUD gleitet ($8CC9BA)");
+        });
+    });
+}
+
+void resume_messages(Vm& vm, ScriptHost& host) {
+    const std::uint16_t left = vm.r16(kMessageTimer) & 0x7FFF;
+    vm.w16(kMessageTimer, left);
+    if (left) show_current_message(vm, host);  // $8CC92B baut die Meldung wieder auf
+}
+
+MessageStep step_messages(Vm& vm) {
+    const std::uint16_t head = vm.r16(kMessageHead), tail = vm.r16(kMessageTail);
+    const std::uint16_t timer = vm.r16(kMessageTimer);
+    if (head == tail || (timer & 0x8000)) return MessageStep::None;
+    if (timer == 0) {
+        // Mit Warteschlange kürzer: ab drei weiteren Einträgen. Der Abstand über den Umbruch rechnet wie $8CC83C.
+        int queued = tail - head;
+        if (queued < 0) queued += 23;
+        vm.w16(kMessageTimer, queued >= 9 ? kMessageShort : kMessageLong);
+        return MessageStep::Show;
+    }
+    vm.w16(kMessageTimer, u16(timer - 1));
+    if (timer != 1) return MessageStep::None;
+    vm.w16(kMessageHead, next_entry(head));
+    return MessageStep::Close;
+}
+
+void show_current_message(Vm& vm, ScriptHost& host) {
+    const std::uint16_t y = window_at(0);
+    struct Field {
+        std::uint16_t at, value;
+    };
+    constexpr std::array<Field, 13> kFields = {{
+        {kTextMargin, 0},
+        {kTextTop, 0},
+        {kTextSpace, 4},
+        {kTextSpacing, 1},
+        {kTextGap, 0},
+        {kTextCol, 1},
+        {kTextRow, 0x14},
+        {kTextWidth, 0x1E},
+        {kTextHeight, 2},
+        {kTextPixelHeight, 0x10},
+        {kTextAttr, 0},
+        {kTextPattern, kPattern0},
+        {kTextState, 1},
+    }};
+    for (const Field& f : kFields) vm.w16(y + f.at, f.value);
+    vm.w16(y + 0x24u, 0);
+    build_window(vm, y);
+    host.show_message(vm.r16(kMessageQueue + vm.r16(kMessageHead)));
+}
+
+void close_message_window(Vm& vm, ScriptHost& host) {
+    if (!(vm.r16(window_at(0) + kTextState) & 2)) return;
+    vm.w16(window_at(0) + kTextState, 0);
+    host.clear_text();
 }
 
 }  // namespace evermore::script
