@@ -104,7 +104,7 @@ std::unique_ptr<FieldStage> FieldStage::after_script(const GameData& data, const
     auto stage =
         same_map ? std::make_unique<FieldStage>(data, frame, wram, base, *carry.map, *carry.map_out, *carry.figures_out)
                  : std::make_unique<FieldStage>(data, room, frame, wram, base);
-    stage->handed_over_ = true;
+    stage->handed_over_ = same_map;  // nur eine echte Übergabe (Karte und Ausgabe weitergereicht) zählt als solche
     return stage;
 }
 
