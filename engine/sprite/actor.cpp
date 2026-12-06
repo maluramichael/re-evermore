@@ -1,159 +1,98 @@
 #include "sprite/actor.h"
 
-#include <algorithm>
-#include <optional>
+#include <stdexcept>
 
 #include "core/bytes.h"
+#include "sprite/actor_fields.h"
 
 namespace evermore {
 namespace {
 
+namespace f = actor_field;
+
 // WRAM der Figurenkette und des Bezugs.
+constexpr std::size_t kWramSize = 0x20000;
 constexpr std::size_t kWramActorHead = 0x3DDF;  // erste Figur, weiter über +$5E
-constexpr std::size_t kNext = 0x5E, kBody = 0x06, kFeet = 0x09, kPalette = 0x0C, kState = 0x10, kFlags = 0x12;
-constexpr std::size_t kLevel = 0x18, kX = 0x1A, kY = 0x1C, kHeight = 0x1E, kVisibility = 0x3C, kDrawKind = 0x82;
 constexpr std::size_t kWramCamX = 0x59, kWramCamY = 0x5B, kWramScrollMode = 0x241F, kWramBg1X = 0x010E;
 constexpr std::size_t kWramBg1Y = 0x0110, kWramPrioFlag = 0x23C1, kWramHighThreshold = 0x23C5;
-constexpr int kMaxActors = 256;  // Schutz gegen eine kaputte Kette im Abzug
+constexpr std::size_t kMaxActors = 256;  // Schutz gegen eine kaputte Kette im Abzug
 
-constexpr std::uint16_t kKeyFeet = 10;  // $CFC68F: untere Ebene 10 Schlüsselpunkte hinter der oberen
+// Bits des Figurenblocks.
+constexpr std::uint16_t kStateFront = 0x0400;  // +$10: vorn, solange $23C1 gesetzt ist
+constexpr std::uint16_t kVisMask = 0x0F00, kVisHidden = 0x0800, kVisSpecial = 0x0400, kVisFront = 0x1000;
+constexpr std::uint16_t kLevelBits = 0x30;
+constexpr std::uint16_t kHideFeet = 0x4000, kHideBody = 0x8000;
+constexpr std::uint16_t kAttrPalette = 0x000E, kAttrFlipX = 0x0040, kAttrFlipY = 0x0080;
 
-struct Node {
-    SpriteDraw draw;
-    std::uint16_t key = 0;
-    int order = 0;  // Einfügereihenfolge
-};
-
-// $8FC708: Attributwort ($06/$07) aus Ebene und Sichtbarkeit; leer, wenn die Figur nicht zu sehen ist.
-std::optional<std::uint16_t> attribute(const Actor& a, const ActorView& v) {
-    std::uint16_t base = 0;
-    if ((a.state & 0x0400) && v.prio_flag != 0) {
-        base = 0xCC30;
+// $8FC708 bis $CFC759: sichtbar und Priorität aus Zustand, Sichtbarkeit und Ebene der Figur.
+void appearance(Actor& a, std::uint16_t state, std::uint16_t vis, std::uint16_t level_bits, std::uint16_t prio_flag) {
+    if ((state & kStateFront) && prio_flag != 0) {
+        a.visible = true;
+        a.priority = 3;
+        return;
+    }
+    a.visible = ((vis ^ kVisHidden) & kVisMask) != 0;
+    const int want = vis & kLevelBits;
+    if (level_bits == want) {
+        const bool front = (vis & kVisFront) != 0;
+        a.priority = front ? 3 : 2;
+        a.own_priority = !front && ((vis ^ kVisSpecial) & kVisMask) == 0;
     } else {
-        const std::uint16_t vis = a.visibility;
-        if (((vis ^ 0x0800) & 0x0F00) == 0) return std::nullopt;
-        const int want = vis & 0x30, level = a.level & 0x30;
-        if (level == want) {
-            if (vis & 0x1000)
-                base = 0xCC30;
-            else
-                base = ((vis ^ 0x0400) & 0x0F00) != 0 ? 0xCC20 : 0xFC20;
-        } else {
-            base = level < want ? 0xCC30 : 0xCC20;
-        }
+        a.priority = level_bits < want ? 3 : 2;
     }
-    return static_cast<std::uint16_t>(base | (a.palette != 0 ? a.palette : 0x0200));
 }
 
-struct Placement {
-    std::uint16_t x, y, attr, key;
-};
-
-// $8FC708 ab $CFC765: Bildschirmlage und Sortierschlüssel (Bildzeile plus Ebenenzuschlag, $08).
-std::optional<Placement> place(const Actor& a, const ActorView& v) {
-    const auto attr = attribute(a, v);
-    if (!attr) return std::nullopt;
-    auto x = static_cast<std::uint16_t>(a.x - v.cam_x);
-    auto y = static_cast<std::uint16_t>(a.y - v.cam_y);
-    const std::uint16_t level = a.level & 0x30;
-    if (level == 0 && v.scroll_mode == 2) {
-        x = static_cast<std::uint16_t>(a.x - v.bg1_x);
-        y = static_cast<std::uint16_t>(a.y - v.bg1_y + 1);
-    }
-    const auto k = static_cast<std::uint16_t>(((level ^ 0x30) << 1) + 0x40 + y);
-    if (k & 0xFE00) return std::nullopt;
-    return Placement{x, y, *attr, static_cast<std::uint16_t>(k + 0x80)};
-}
-
-SpriteDraw draw_of(std::uint16_t x, std::uint16_t y, std::uint16_t attr, std::uint32_t ptr) {
-    SpriteDraw d;
-    d.x = x;
-    d.y = y;
-    d.attr = static_cast<std::uint8_t>(attr);
-    d.mask = static_cast<std::uint8_t>((attr >> 8) & 0xFE);  // $80903F löscht Bit 0
-    d.metasprite = ptr;
-    return d;
-}
-
-// $CFC662: untere Ebene, dann obere; eine Ebene ohne Zeiger (Bank und High-Byte 0) fehlt. Der Körper steht
-// height/16 Pixel höher; ab der Höhe $23C5 bekommt er Priorität 3 und die Maskenbits 4-5 fallen weg.
-void add_nodes(const Actor& a, const Placement& p, const ActorView& v, std::vector<Node>& nodes) {
-    if ((a.feet >> 8) != 0 && !a.hide_feet)
-        nodes.push_back({draw_of(p.x, p.y, p.attr, a.feet), static_cast<std::uint16_t>(p.key - kKeyFeet),
-                         static_cast<int>(nodes.size())});
-    if ((a.body >> 8) == 0 || a.hide_body) return;
-    const auto h = static_cast<std::int16_t>(a.height);
-    if (h < 0) return;
-    std::uint16_t attr = p.attr, y = p.y;
-    if (h > 0) {
-        if (static_cast<std::int16_t>(a.height - v.high_threshold) >= 0)
-            attr = static_cast<std::uint16_t>((attr & 0xCFFF) | 0x0030);
-        y = static_cast<std::uint16_t>(y - (a.height >> 4));
-    }
-    nodes.push_back({draw_of(p.x, y, attr, a.body), p.key, static_cast<int>(nodes.size())});
-}
-
-// $809609 sortiert in 16 Fächer nach Schlüssel-Bits 6-9 ein (Anker als Grenzen), innerhalb aufsteigend, ein neuer
-// Knoten über allen gleichen; $8096BA arbeitet vom höchsten Fach und Schlüssel abwärts ab. Gilt für Schlüssel
-// unter $8000 (Vergleiche teils mit, teils ohne Vorzeichen).
-bool walked_before(const Node& a, const Node& b) {
-    const int fa = (a.key & 0x3C0) >> 6, fb = (b.key & 0x3C0) >> 6;
-    if (fa != fb) return fa > fb;
-    if (a.key != b.key) return a.key > b.key;
-    return a.order > b.order;
+// $CFC75B: Attributwort +$0C; 0 heißt, die Stücke bringen ihre Palette mit (Maske $CE statt $CC).
+void attributes(Actor& a, std::uint16_t w) {
+    a.chunk_palette = w == 0;
+    a.palette = static_cast<std::uint8_t>((w & kAttrPalette) >> 1);
+    a.flip_x = (w & kAttrFlipX) != 0;
+    a.flip_y = (w & kAttrFlipY) != 0;
+    a.other_attributes = static_cast<std::uint16_t>(w & ~(kAttrPalette | kAttrFlipX | kAttrFlipY));
 }
 
 }  // namespace
 
-std::vector<SpriteDraw> display_list(std::span<const Actor> actors, const ActorView& view) {
-    std::vector<Node> nodes;
-    for (const Actor& a : actors) {
-        if (a.draw_kind != 0) continue;  // 2: nur Lage ($CFC6EF); 4: eigene Routine $8FC801, nicht nachgebaut
-        if (const auto p = place(a, view)) add_nodes(a, *p, view, nodes);
-    }
-    std::sort(nodes.begin(), nodes.end(), walked_before);
-    std::vector<SpriteDraw> out;
-    out.reserve(nodes.size());
-    for (const Node& n : nodes) out.push_back(n.draw);
-    return out;
-}
-
-Actor actor_from_bytes(std::span<const std::uint8_t> mem, std::size_t e) {
-    auto ptr24 = [&](std::size_t at) { return static_cast<std::uint32_t>(read_u16(mem, at) | mem[at + 2] << 16); };
+Actor actor_from_bytes(std::span<const std::uint8_t> mem, std::size_t at, std::uint16_t prio_flag) {
+    require_bytes(mem, at, f::kSize);
+    const auto b = mem.subspan(at, f::kSize);
     Actor a;
-    a.x = read_u16(mem, e + kX);
-    a.y = read_u16(mem, e + kY);
-    a.height = read_u16(mem, e + kHeight);
-    a.level = read_u16(mem, e + kLevel) & 0x30;
-    a.feet = ptr24(e + kFeet);
-    a.body = ptr24(e + kBody);
-    const std::uint16_t flags = read_u16(mem, e + kFlags);
-    a.hide_feet = (flags & 0x4000) != 0;
-    a.hide_body = (flags & 0x8000) != 0;
-    a.palette = read_u16(mem, e + kPalette);
-    a.state = read_u16(mem, e + kState);
-    a.visibility = read_u16(mem, e + kVisibility);
-    a.draw_kind = read_u16(mem, e + kDrawKind);
+    a.x = f::get16(b, f::kX);
+    a.y = f::get16(b, f::kY);
+    a.height = static_cast<std::int16_t>(f::get16(b, f::kHeight));
+    const std::uint16_t level_bits = f::get16(b, f::kLevel) & kLevelBits;
+    a.level = static_cast<std::uint8_t>(level_bits >> 4);
+    a.feet = f::get24(b, f::kFeet);
+    a.body = f::get24(b, f::kBody);
+    const std::uint16_t flags = f::get16(b, f::kFlags);
+    a.hide_feet = (flags & kHideFeet) != 0;
+    a.hide_body = (flags & kHideBody) != 0;
+    appearance(a, f::get16(b, f::kState), f::get16(b, f::kVisibility), level_bits, prio_flag);
+    attributes(a, f::get16(b, f::kAttributes));
+    a.draw_kind = f::get16(b, f::kDrawKind);
     return a;
 }
 
 std::vector<Actor> actors_from_wram(std::span<const std::uint8_t> wram) {
+    require_bytes(wram, 0, kWramSize);
+    const std::uint16_t prio_flag = f::get16(wram, kWramPrioFlag);
     std::vector<Actor> out;
-    for (std::size_t e = read_u16(wram, kWramActorHead); e != 0 && out.size() < kMaxActors;
-         e = read_u16(wram, e + kNext))
-        out.push_back(actor_from_bytes(wram, e));
+    for (std::size_t e = f::get16(wram, kWramActorHead); e != 0; e = f::get16(wram, e + f::kNext)) {
+        if (out.size() == kMaxActors) throw std::runtime_error("Figurenkette $7E3DDF länger als 256 Figuren");
+        out.push_back(actor_from_bytes(wram, e, prio_flag));
+    }
     return out;
 }
 
 ActorView actor_view_from_wram(std::span<const std::uint8_t> wram) {
+    require_bytes(wram, 0, kWramSize);
     ActorView v;
-    v.cam_x = read_u16(wram, kWramCamX);
-    v.cam_y = read_u16(wram, kWramCamY);
-    v.scroll_mode = read_u16(wram, kWramScrollMode);
-    v.bg1_x = read_u16(wram, kWramBg1X);
-    v.bg1_y = read_u16(wram, kWramBg1Y);
-    v.prio_flag = read_u16(wram, kWramPrioFlag);
-    v.high_threshold = read_u16(wram, kWramHighThreshold);
+    v.cam_x = f::get16(wram, kWramCamX);
+    v.cam_y = f::get16(wram, kWramCamY);
+    v.scroll_mode = f::get16(wram, kWramScrollMode);
+    v.bg1_x = f::get16(wram, kWramBg1X);
+    v.bg1_y = f::get16(wram, kWramBg1Y);
+    v.high_threshold = f::get16(wram, kWramHighThreshold);
     return v;
 }
 

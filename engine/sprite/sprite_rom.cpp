@@ -79,7 +79,7 @@ std::array<std::uint16_t, 15> SpriteRom::obj_palette(std::uint16_t ptr) const {
 LargeSlotTables read_large_slot_tables(std::span<const std::uint8_t> rom) {
     const SpriteRom r(rom);
     LargeSlotTables t;
-    for (std::uint32_t s = 0; s < 96; ++s) {
+    for (std::uint32_t s = 0; s < LargeSlotTables::kEntries; ++s) {
         t.name_table[s] = r.byte(kLargeNameTable + s);
         t.tile[s] = r.byte(kLargeTile + s);
         t.vram_word[s] = r.word(kLargeVramWord + 2 * s);

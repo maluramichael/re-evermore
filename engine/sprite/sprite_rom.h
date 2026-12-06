@@ -17,7 +17,9 @@ namespace evermore {
 using SmallBlock = std::array<std::uint8_t, 32>;
 using LargeBlock = std::array<std::uint8_t, 128>;
 
-// Lesen aus der ROM im Spiel-Takt, ohne Ausnahmen: SNES-Adressen (Bänke $C0-$FF und ihre Spiegel), außerhalb der
+// Datensicht für Bytecode und große Tabellen (docs/conventions.md "Daten zur Laufzeit"): heute das geprüfte
+// ROM-Abbild, später die eigene Datendatei (M1b); nur diese Klasse weiß, woher die Bytes kommen.
+// Lesen im Spiel-Takt ohne Ausnahmen: SNES-Adressen (Bänke $C0-$FF und ihre Spiegel), außerhalb der
 // ROM liest es 0 und zählt das in misses() (kaputter Zeiger; die Tests verlangen 0).
 class SpriteRom {
 public:
@@ -36,11 +38,14 @@ private:
 };
 
 // Tabellen der 16x16-Plätze in Bank $80: Bit 0 des Attributbytes (zweite Namenstabelle), Kachelnummer und
-// VRAM-Wortadresse je Platz ($809478, $8094D8, $809538).
+// VRAM-Wortadresse je Platz ($809478, $8094D8, $809538). Gültig sind die Plätze 0 bis $5F; der Platz kommt aber aus
+// einem 8-Bit-Register und aus WRAM-Resten, deshalb stehen alle 256 Einträge da, dahinter liegende ROM-Bytes
+// eingeschlossen, wie das Original sie lesen würde.
 struct LargeSlotTables {
-    std::array<std::uint8_t, 96> name_table{};
-    std::array<std::uint8_t, 96> tile{};
-    std::array<std::uint16_t, 96> vram_word{};
+    static constexpr std::size_t kEntries = 256;
+    std::array<std::uint8_t, kEntries> name_table{};
+    std::array<std::uint8_t, kEntries> tile{};
+    std::array<std::uint16_t, kEntries> vram_word{};
 };
 // An der Extraktionsgrenze: wirft std::runtime_error, wenn die ROM die Tabellen nicht enthält.
 LargeSlotTables read_large_slot_tables(std::span<const std::uint8_t> rom);

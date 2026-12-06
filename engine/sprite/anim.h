@@ -1,12 +1,12 @@
 #pragma once
-// Animations-VM der Figuren (Verteiler $9080D2, Sprungtabelle $908000, Europa-ROM; docs/sprites.md): ein Takt je
-// Figur und Bild setzt aus dem Animationsskript die Metasprite-Zeiger (+$06 Körper, +$09 Füße), Wartezähler,
-// Schleifenmarke und Tempo. Geprüft Aufruf für Aufruf gegen die Spur tools/mesen/sprite_anim.lua.
+// Animations-VM der Figuren (Verteiler $9080D2, Sprungtabelle $908000, Europa-ROM; secret-of-evermore-re
+// docs/sprites.md): ein Takt je Figur und Bild setzt aus dem Animationsskript die Metasprite-Zeiger, Wartezähler,
+// Schleifenmarke, Tempo und Zeichenart. Geprüft Aufruf für Aufruf gegen die Spur tools/mesen/sprite_anim.lua.
 //
-// Die VM arbeitet auf dem Figurenblock, wie er im WRAM steht (174 Byte), weil einzelne Opcodes ($32, $39)
-// beliebige Felder setzen; actor_from_block() liest daraus die Figur mit Bedeutung. Was die Opcodes außerhalb der
-// Animation auslösen (Bewegung $41/$42 über $8FAD02, Ton $2E, Paletten $4B, Skriptaufrufe in $53), ist nicht
-// nachgebaut: der Takt meldet es in AnimTick::outside, damit die Spiellogik es übernimmt.
+// Die VM arbeitet auf dem Figurenblock, wie er im WRAM steht, weil einzelne Opcodes ($32, $39) beliebige Felder
+// setzen. Nach außen gibt ActorBlock nur benannte Zugriffe (Lage, Richtung, Bild, Skriptstart); die Versätze kennt
+// nur engine/sprite. Was Opcodes außerhalb der Animation auslösen (Bewegung $41/$42 über $8FAD02, Ton $2E,
+// $4B, Skriptaufrufe in $53), baut die VM nicht nach: der Takt meldet es in AnimTick::outside.
 #include <array>
 #include <cstdint>
 #include <string>
@@ -16,18 +16,31 @@
 
 namespace evermore {
 
-using ActorBlock = std::array<std::uint8_t, 0xAE>;
+class ActorBlock {
+public:
+    static constexpr std::size_t kSize = 0xAE;
+    std::array<std::uint8_t, kSize> bytes{};  // wie im WRAM, für Einstieg und Prüfung
 
-struct AnimTick {
-    bool complete = true;         // false: ein Opcode, dessen Wirkung von fremdem Zustand abhängt ($1F Zufall, $54)
-    std::uint8_t stopped_at = 0;  // der Opcode dazu
-    std::string outside;          // ausgelöste, nicht nachgebaute Wirkungen, z. B. "41 2E"
+    std::uint16_t x() const;
+    std::uint16_t y() const;
+    void set_position(std::uint16_t x, std::uint16_t y);
+    std::uint8_t facing() const;              // Richtung * 4 (0 oben, 4 rechts, 8 unten, 12 links)
+    std::uint32_t body() const;               // Metasprite oben, 24 Bit
+    std::uint32_t feet() const;               // Metasprite unten
+    std::uint32_t script() const;             // Animationsskript: Bank und Zeiger
+    void start_script(std::uint32_t script);  // wie $90817B: Zeiger und Marke setzen, Warten 1
+    // Figur mit Bedeutung für die Anzeige (prio_flag wie actor_from_bytes).
+    Actor actor(std::uint16_t prio_flag) const;
 };
 
-// Ein Takt für die Figur am WRAM-Platz entity (die VM unterscheidet Figuren nach ihrer Adresse, $D083ED, $D08926).
-AnimTick anim_tick(const SpriteRom& rom, ActorBlock& block, std::uint16_t entity);
+struct AnimTick {
+    bool complete = true;         // false: der Takt wurde nicht übernommen (Opcode nicht nachgebaut oder kein Ende)
+    std::uint8_t stopped_at = 0;  // der Opcode dazu ($FF: 256 Opcodes ohne Ende)
+    std::string outside;          // ausgelöste, nicht nachgebaute Wirkungen, z. B. "41 2E "
+};
 
-// Felder mit Bedeutung aus dem Block (Versätze wie actors_from_wram).
-Actor actor_from_block(const ActorBlock& block);
+// Ein Takt für die Figur am WRAM-Platz entity (die VM unterscheidet Figuren nach ihrer Adresse, $D083ED,
+// $D08926). Nur bei complete ändert sich block.
+AnimTick anim_tick(const SpriteRom& rom, ActorBlock& block, std::uint16_t entity);
 
 }  // namespace evermore

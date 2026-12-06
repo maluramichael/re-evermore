@@ -21,7 +21,9 @@
 #include <vector>
 
 #include "check.h"
+#include "core/bytes.h"
 #include "sprite/actor.h"
+#include "sprite/actor_snes.h"
 #include "sprite/anim.h"
 #include "sprite/obj_palette_snes.h"
 #include "sprite/sprite_snes.h"
@@ -220,7 +222,7 @@ void compare_actors(const Checkpoint& cp, const std::vector<SpriteDraw>& want, S
     ++score.actors_checked;
     const auto wram = file_bytes(cp.dir / "wram.bin");
     if (wram.size() != 0x20000) return check(false, cp.name + ": WRAM-Abzug unvollständig");
-    const auto got = display_list(actors_from_wram(wram), actor_view_from_wram(wram));
+    const auto got = actor_draws(actors_from_wram(wram), actor_view_from_wram(wram));
     std::string diff;
     for (std::size_t i = 0; i < std::max(got.size(), want.size()) && diff.empty(); ++i) {
         const std::string g = i < got.size() ? draw_text(got[i]) : "-";
@@ -352,6 +354,7 @@ EVERMORE_TEST_DATA(sprite_matches_oracle) {
         r.frame_walker.clear();
     }
     if (score.checked == 0) return skip("kein Prüfpunkt in der Figurenspur");
+    check(resumed > 0, "Einstieg aus dem WRAM an mindestens einem Prüfpunkt geprüft");
     check(r.unknown == 0, "unbekannte Ereignisse in der Spur: " + std::to_string(r.unknown));
     check(r.bad_draws == 0, "Ladebudget und OAM-Stand vor sprite_compose wie im Original (Abweichungen " +
                                 std::to_string(r.bad_draws) + ", erste in Bild " + std::to_string(r.first_bad_draw) +
@@ -376,19 +379,28 @@ EVERMORE_TEST_DATA(sprite_matches_oracle) {
 
 namespace {
 
-// Felder, die ein Takt der Animations-VM bestimmt: Zeiger, Bank, Schleifenmarke, Wartezähler, Metasprites (+$00 bis
-// +$0B), Taktzähler +$0E, Zustand +$10, Tempo +$16, +$44 und Zeichenart +$82.
-bool anim_fields_equal(const ActorBlock& a, const std::vector<std::uint8_t>& b, std::string& where) {
-    static constexpr std::pair<std::size_t, std::size_t> kRanges[] = {
-        {0x00, 0x0C}, {0x0E, 0x12}, {0x16, 0x18}, {0x44, 0x46}, {0x82, 0x84}};
-    for (const auto& [from, to] : kRanges)
+// Ein Takt ohne Wirkung außerhalb der Animation muss den ganzen Figurenblock ergeben. Mit Bewegung, Ton oder
+// Skriptaufruf ändert fremder Code weitere Felder (Lage, Richtung, +$12, +$14); dann zählen die Felder, die die VM
+// schreibt und der fremde Code nicht: Zeiger, Bank, Marke, Warten, Metasprites (+$00 bis +$0B), +$0E, +$10, +$16,
+// +$2E, +$42, +$44, +$68, +$82, +$88, +$8A.
+bool anim_block_equal(const ActorBlock& a, const std::vector<std::uint8_t>& b, bool whole, std::string& where) {
+    static constexpr std::pair<std::size_t, std::size_t> kVmFields[] = {
+        {0x00, 0x0C}, {0x0E, 0x12}, {0x16, 0x18}, {0x2E, 0x30}, {0x42, 0x46}, {0x68, 0x6A}, {0x82, 0x84}, {0x88, 0x8C}};
+    auto differs = [&](std::size_t i) {
+        if (a.bytes[i] == b[i]) return false;
+        char buf[64];
+        std::snprintf(buf, sizeof buf, "+$%02zX: %02X statt %02X", i, a.bytes[i], b[i]);
+        where = buf;
+        return true;
+    };
+    if (whole) {
+        for (std::size_t i = 0; i < ActorBlock::kSize; ++i)
+            if (differs(i)) return false;
+        return true;
+    }
+    for (const auto& [from, to] : kVmFields)
         for (std::size_t i = from; i < to; ++i)
-            if (a[i] != b[i]) {
-                char buf[64];
-                std::snprintf(buf, sizeof buf, "+$%02zX: %02X statt %02X", i, a[i], b[i]);
-                where = buf;
-                return false;
-            }
+            if (differs(i)) return false;
     return true;
 }
 
@@ -405,7 +417,7 @@ EVERMORE_TEST_DATA(sprite_anim_matches_trace) {
     const SpriteRom reader(rom);
     std::ifstream in(path);
     std::string line, first_bad;
-    int calls = 0, complete = 0, equal = 0, with_outside = 0, bad_shown = 0;
+    int calls = 0, complete = 0, equal = 0, with_outside = 0, bad_shown = 0, malformed = 0, whole = 0;
     std::map<int, int> stopped;
     while (std::getline(in, line)) {
         std::istringstream ls(line);
@@ -413,11 +425,15 @@ EVERMORE_TEST_DATA(sprite_anim_matches_trace) {
         int frame = 0;
         unsigned entity = 0;
         ls >> tag >> frame >> std::hex >> entity >> before >> ops >> after;
-        if (tag != "A" || after == "-" || before.size() != 2 * sizeof(ActorBlock)) continue;
+        if (tag != "A" || after == "-") continue;
+        if (before.size() != 2 * ActorBlock::kSize || after.size() != before.size()) {
+            ++malformed;
+            continue;
+        }
         ++calls;
-        ActorBlock block{};
+        ActorBlock block;
         const auto b = hex_bytes(before);
-        std::copy(b.begin(), b.end(), block.begin());
+        std::copy(b.begin(), b.end(), block.bytes.begin());
         const AnimTick t = anim_tick(reader, block, static_cast<std::uint16_t>(entity));
         if (!t.complete) {
             ++stopped[t.stopped_at];
@@ -426,18 +442,174 @@ EVERMORE_TEST_DATA(sprite_anim_matches_trace) {
         ++complete;
         with_outside += !t.outside.empty();
         std::string where;
-        if (anim_fields_equal(block, hex_bytes(after), where))
+        whole += t.outside.empty();
+        if (anim_block_equal(block, hex_bytes(after), t.outside.empty(), where))
             ++equal;
         else if (++bad_shown <= 6)
             first_bad += "; Bild " + std::to_string(frame) + ", Figur " + std::to_string(entity) + ", Opcodes " + ops +
                          ": " + where;
     }
-    if (calls == 0) return skip("keine Aufrufe in " + path.string());
+    if (complete == 0) return skip("keine nachgebauten Aufrufe in " + path.string());
+    check(malformed == 0, "Zeilen der Spur mit falscher Länge: " + std::to_string(malformed));
     check(equal == complete, "Animationsfelder nach dem Takt: " + std::to_string(equal) + " von " +
                                  std::to_string(complete) + " gleich" + first_bad);
     check(reader.misses() == 0, "Skriptzeiger in der ROM");
-    std::printf("  anim: %d Aufrufe, %d ganz nachgebaut, davon %d gleich, %d mit fremder Wirkung (Bewegung, Ton)\n",
-                calls, complete, equal, with_outside);
+    std::printf("  anim: %d Aufrufe, %d ganz nachgebaut, davon %d gleich (%d ganzer Block, %d mit fremder Wirkung)\n",
+                calls, complete, equal, whole, with_outside);
     for (const auto& [op, n] : stopped) std::printf("  anim: Opcode $%02X nicht nachgebaut: %d Aufrufe\n", op, n);
     evermore::test::progress("sprite_anim_calls", equal, calls);
+}
+
+// --- Fälle ohne Spieldaten: eine künstliche ROM mit eigenen Tabellen -------------------------------------------
+
+namespace {
+
+constexpr std::size_t kFakeRomSize = 0x300000;
+constexpr std::size_t kFakeSmallTable = 0x190000, kFakeLargeTable = 0x2E0000;  // $D90000, $EE0000
+constexpr std::size_t kFakeSmallData = 0x220000;                               // Bank $E2 = $D2 + $10
+constexpr std::size_t kFakeLargeData = 0x1A0000;                               // Bank $DA = $DA + $00
+constexpr std::size_t kFakeMeta = 0x030000;                                    // Metasprites ab $C3:0000
+constexpr std::uint32_t kFakeMetaSnes = 0xC30000;
+constexpr std::size_t kNameTable = 0x9478, kTileTable = 0x94D8, kVramTable = 0x9538;  // $80:9478 ff.
+constexpr std::uint8_t kSmallBankByte = 0x10, kCompressed = 0x80;
+constexpr std::size_t kHighTable = 0x200;
+
+// 16x16-Platztabellen wie in der Europa-ROM und je Block eigene Grafik (jedes Byte = Blocknummer, 16x16 mit Bit 7).
+std::vector<std::uint8_t> fake_rom() {
+    std::vector<std::uint8_t> rom(kFakeRomSize, 0);
+    for (int s = 0; s < 96; ++s) {
+        const int q = s < 32 ? s : s - 32;
+        const int tile = (s < 32 ? 0x80 : 0) + (q & 7) * 2 + (q >> 3) * 32;
+        rom[kNameTable + s] = s < 32 ? 0 : 1;
+        rom[kTileTable + s] = static_cast<std::uint8_t>(tile);
+        write_u16(rom, kVramTable + 2 * s, static_cast<std::uint16_t>((s < 32 ? 0x6000 : 0x7000) + tile * 16));
+    }
+    for (int b = 0; b < 64; ++b) {
+        write_u16(rom, kFakeSmallTable + 3 * b, static_cast<std::uint16_t>(b * 32));
+        rom[kFakeSmallTable + 3 * b + 2] = kSmallBankByte;
+        std::fill_n(rom.begin() + kFakeSmallData + b * 32, 32, static_cast<std::uint8_t>(b));
+        write_u16(rom, kFakeLargeTable + 3 * b, static_cast<std::uint16_t>(b * 128));
+        std::fill_n(rom.begin() + kFakeLargeData + b * 128, 128, static_cast<std::uint8_t>(0x80 | b));
+    }
+    return rom;
+}
+
+struct Chunk {
+    std::uint8_t flags;
+    std::int8_t x, y;
+    std::uint16_t block;
+};
+
+// Metasprite an Versatz at in Bank $C3: Kopf mit Rahmen (links, oben, Breite, Höhe), dann die Stücke.
+std::uint32_t put_meta(std::vector<std::uint8_t>& rom, std::size_t at, const std::vector<Chunk>& chunks) {
+    std::uint8_t* p = &rom[kFakeMeta + at];
+    const std::uint8_t head[6] = {static_cast<std::uint8_t>(chunks.size()), 6, 0, 0, 32, 32};
+    std::copy(std::begin(head), std::end(head), p);
+    for (std::size_t i = 0; i < chunks.size(); ++i) {
+        std::uint8_t* c = p + 6 + 5 * i;
+        c[0] = chunks[i].flags;
+        c[1] = static_cast<std::uint8_t>(chunks[i].x);
+        c[2] = static_cast<std::uint8_t>(chunks[i].y);
+        write_u16(std::span<std::uint8_t>(c + 3, 2), 0, chunks[i].block);
+    }
+    return kFakeMetaSnes + static_cast<std::uint32_t>(at);
+}
+
+SpriteDraw draw_at(std::uint32_t meta, std::uint16_t x, std::uint16_t y) {
+    SpriteDraw d;
+    d.x = x;
+    d.y = y;
+    d.attr = 0x30;  // Priorität 3
+    d.metasprite = meta;
+    return d;
+}
+
+void run_frame(SpriteSnes& s, std::initializer_list<SpriteDraw> draws) {
+    s.begin_frame();
+    for (const SpriteDraw& d : draws) s.compose(d);
+    s.finalize();
+    s.nmi();
+}
+
+}  // namespace
+
+EVERMORE_TEST(sprite_block_codec) {
+    std::vector<std::uint8_t> rom = fake_rom();
+    // Block 5 komprimiert: Statusbyte $FE (Wort 0 aus dem Strom, Wörter 1-7 null), Statusbyte $00 (acht Wörter).
+    rom[kFakeSmallTable + 3 * 5 + 2] = kSmallBankByte | kCompressed;
+    std::uint8_t* src = &rom[kFakeSmallData + 5 * 32];
+    const std::uint8_t stream[4] = {0xFE, 0x11, 0x22, 0x00};
+    std::copy(std::begin(stream), std::end(stream), src);
+    for (int i = 0; i < 16; ++i) src[4 + i] = static_cast<std::uint8_t>(0x40 + i);
+    const SmallBlock b = SpriteRom(rom).small_block(5);
+    check(b[0] == 0x11 && b[1] == 0x22 && b[2] == 0 && b[15] == 0, "Statusbit 0 liest ein Wort, Bit 1 gibt Null");
+    check(b[16] == 0x40 && b[31] == 0x4F, "zweite Gruppe ganz aus dem Strom");
+    check(SpriteRom(rom).small_block(6)[0] == 6, "unkomprimierter Block roh");
+    const SpriteRom reader(rom);
+    check(reader.byte(0xFF0000) == 0 && reader.misses() == 1, "Lesen außerhalb der ROM gibt 0 und zählt");
+}
+
+EVERMORE_TEST(sprite_slot_lru) {
+    std::vector<std::uint8_t> rom = fake_rom();
+    const auto ab = put_meta(rom, 0x00, {{0x00, 0, 0, 1}, {0x00, 8, 0, 2}});
+    const auto c = put_meta(rom, 0x40, {{0x00, 0, 0, 3}});
+    const auto ad = put_meta(rom, 0x80, {{0x00, 0, 0, 1}, {0x00, 8, 0, 4}});
+    SpriteSnes s(rom);
+    s.full_init();
+    run_frame(s, {draw_at(ab, 16, 16)});
+    check(s.oam[2] == 0 && s.oam[6] == 1, "erste Blöcke auf den Plätzen 0 und 1");
+    check(s.vram[0xC000] == 1 && s.vram[0xC020] == 2, "Grafik im NMI an $C000 + 32 * Platz");
+    run_frame(s, {draw_at(c, 16, 16)});
+    check(s.oam[2] == 2, "neuer Block auf einem nie benutzten Platz, nicht auf dem des Vorbilds");
+    run_frame(s, {draw_at(ad, 16, 16)});
+    check(s.oam[2] == 0 && s.oam[6] == 3, "Treffer bleibt auf seinem Platz, der nächste neue nimmt Platz 3");
+    check(s.oam[8] == 0xE0 && s.stray_accesses() == 0, "Rest des Schattens leer, kein Fehlzugriff");
+}
+
+EVERMORE_TEST(sprite_emit_fast) {
+    std::vector<std::uint8_t> rom = fake_rom();
+    const auto m = put_meta(rom, 0x00, {{0x01, 0, 0, 1}, {0x01, 16, 0, 2}, {0x41, 0, 16, 3}});
+    SpriteSnes s(rom);
+    s.full_init();
+    run_frame(s, {});  // nach full_init steht $D5 auf $FFFF; erst finalize setzt die hohe Tabelle auf $200
+    run_frame(s, {draw_at(m, 0x20, 0x30)});
+    check(s.oam[0] == 0x20 && s.oam[1] == 0x30 && s.oam[4] == 0x30 && s.oam[9] == 0x40, "Lage als 8-Bit-Summen");
+    check(s.oam[2] == 0x80 && s.oam[3] == 0x30, "16x16-Platz 0: Kachel $80, erste Namenstabelle, Priorität 3");
+    check((s.oam[11] & 0x40) != 0, "Spiegelung aus den Stückflags");
+    check(s.oam[kHighTable] == 0x2A, "hohe Tabelle: Größenbit je Eintrag, X-Bit 8 null");
+}
+
+EVERMORE_TEST(sprite_reserve) {
+    std::vector<std::uint8_t> rom = fake_rom();
+    const auto a = put_meta(rom, 0x00, {{0x00, 0, 0, 1}});
+    const auto b = put_meta(rom, 0x40, {{0x00, 0, 0, 2}});
+    SpriteSnes s(rom);
+    s.full_init();
+    s.reserve(0x6000, 0x600F);  // 8x8-Platz 0
+    run_frame(s, {draw_at(a, 16, 16)});
+    check(s.oam[2] == 1, "reservierter Platz 0 wird übersprungen");
+    s.unreserve();
+    run_frame(s, {draw_at(b, 16, 16)});
+    check(s.oam[2] == 0, "nach dem Freigeben steht Platz 0 vorn in der freien Liste");
+}
+
+EVERMORE_TEST(sprite_actor_order) {
+    auto actor = [](std::uint16_t y, std::uint32_t feet, std::uint32_t body) {
+        Actor a;
+        a.x = 64;
+        a.y = y;
+        a.feet = feet;
+        a.body = body;
+        return a;
+    };
+    const std::vector<Actor> actors = {actor(100, 0, 0xC30100), actor(50, 0xC30200, 0xC30300), actor(100, 0, 0xC30400)};
+    const auto draws = actor_draws(actors, ActorView{});
+    std::vector<std::uint32_t> order;
+    for (const SpriteDraw& d : draws) order.push_back(d.metasprite);
+    check(order == std::vector<std::uint32_t>{0xC30400, 0xC30100, 0xC30300, 0xC30200},
+          "unten im Bild zuerst, bei gleichem Schlüssel die spätere Figur, Füße hinter dem Körper");
+    check(draws[0].mask == 0xCE && draws[0].attr == 0x20, "ohne eigene Palette Maske $CE, Priorität 2");
+    Actor hidden = actor(100, 0, 0xC30100);
+    hidden.visible = false;
+    check(actor_draws(std::vector<Actor>{hidden}, ActorView{}).empty(), "unsichtbare Figur zeichnet nichts");
 }

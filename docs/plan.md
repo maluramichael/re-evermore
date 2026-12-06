@@ -31,6 +31,7 @@ Abhängigkeiten nur von oben nach unten: `app`, `launcher` → `platform` → `s
 | `engine/text/` | `dialogue` (Europa-Texte: Zeigertabelle `$92:8000`, Nibble-Verfahren, Steuercodes), `font` (zwei Schriften mit variabler Breite), `window` (Textfenster setzen wie das Spiel) |
 | `engine/gfx/` | `ppu.h` (Vertrag: Bildzustand im SNES-Format), `ppu_render` (eigener Renderer, pixelgleich zu Mesen), `ppu_dump` (Mesen-Abzüge laden), `room_ppu` (Karte als PpuState), `image`, `png` (WIC), `room_draw` |
 | `engine/scene/` | `boot` (Einschalten bis Titel, Bild für Bild), `ppu_writer` (Schreib-Latches der PPU) |
+| `engine/sprite/` | Figuren: `actor` (Lage, Ebene, Bild, Palette, Sichtbarkeit), `anim` (Animations-VM `$9080D2` auf dem Figurenblock), `sprite_rom` (Datensicht: Metasprites, Blöcke, Paletten); SNES-Ausgabe: `actor_snes` (Anzeigeliste), `sprite_snes` (sprite_compose, Platzlisten, OAM, Uploads im NMI), `obj_palette_snes` (CGRAM 128-255) |
 | `engine/platform/` | `window` (Win32-Fenster, Startgröße, Hintergrundmodus, Fenstermodi, Alt+Enter), `presenter` (Direct3D 11 mit WARP als Rückfall), `display` (Skalierung, Ränder) |
 | `app/` | `evermore.exe`: `main.cpp`, `options` (Kommandozeile), Icon und Manifest (PerMonitorV2) |
 | `launcher/` | `re-evermore-launcher.exe`: ROM wählen und prüfen, Karte wählen, Play; `launcher.ini` neben der Exe |

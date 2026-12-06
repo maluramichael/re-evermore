@@ -29,6 +29,7 @@ constexpr SpriteSlotLists kSmall{0x7D51, 0x95AE, 0x96AE, 0x9730, 0x80, 0x80, 0x8
 constexpr SpriteSlotLists kLarge{0x97B2, 0xAABC, 0xAB7C, 0xABDE, 0x60, 0x60, 0x61, 7};  // $8096FD
 
 // WRAM für restore_from_wram.
+constexpr std::size_t kWramSize = 0x20000;
 constexpr std::size_t kWramCb = 0xCB, kWramCd = 0xCD, kWramCf = 0xCF, kWramD1 = 0xD1, kWramD3 = 0xD3;
 constexpr std::size_t kWramD5 = 0xD5, kWramD7 = 0xD7, kWramD8 = 0xD8, kWramD9 = 0xD9, kWramHighWater = 0x143A;
 constexpr std::size_t kWramSmallQueue = 0x15D8, kWramLargeQueue = 0x163E;
@@ -164,7 +165,7 @@ void SpriteSnes::load(const SpriteSlotLists& l, std::uint8_t s, std::uint16_t bl
         cf_ = add16(cf_, static_cast<std::uint16_t>(g.size()));
     } else {
         const std::size_t q = cd_ / 2u;
-        if (q < large_queue_.size()) large_queue_[q] = large_.vram_word[s % 96];
+        if (q < large_queue_.size()) large_queue_[q] = large_.vram_word[s];
         cd_ = add16(cd_, 2);
         const LargeBlock g = rom_.large_block(block);
         if (d1_ + g.size() <= large_buffer_.size()) std::copy(g.begin(), g.end(), large_buffer_.begin() + d1_);
@@ -204,15 +205,14 @@ void SpriteSnes::reset_body() {
 }
 
 void SpriteSnes::finalize() {
-    std::uint16_t x = d3_;
+    // Einträge von [$143A] abwärts bis $D3 leeren. Beide sind Vielfache von 4; ein Abstand, der es nicht ist
+    // (kaputter WRAM-Abzug), ließe das Original endlos laufen: hier endet es unter $D3 und zählt als Fehlzugriff.
     if (d3_ < high_water_) {
-        x = high_water_;
-        do {
-            x = static_cast<std::uint16_t>(x - 4);
-            for (int i = 0; i < 4; ++i) set(kShadow + x + static_cast<std::uint32_t>(i), kEmptyOam);
-        } while (x != d3_);
+        if ((high_water_ - d3_) % 4 != 0) ++stray_;
+        for (int x = high_water_ - 4; x >= d3_; x -= 4)
+            for (int i = 0; i < 4; ++i) set(kShadow + static_cast<std::uint32_t>(x + i), kEmptyOam);
     }
-    high_water_ = x;
+    high_water_ = d3_;
     // Ende der Warteschlangen; der Index ist hier ein 8-Bit-Register ($809013).
     if (const std::size_t i = (cb_ & 0xFFu) / 2u; i < small_queue_.size()) small_queue_[i] = 0;
     if (const std::size_t i = (cd_ & 0xFFu) / 2u; i < large_queue_.size()) large_queue_[i] = 0;
@@ -408,6 +408,7 @@ void SpriteSnes::unreserve() {
 // --- Ein- und Ausgabe --------------------------------------------------------------------------------------------
 
 void SpriteSnes::restore_from_wram(std::span<const std::uint8_t> wram) {
+    require_bytes(wram, 0, kWramSize);
     std::copy(wram.begin() + kMemBase, wram.begin() + kMemEnd, mem_.begin());
     cb_ = read_u16(wram, kWramCb);
     cd_ = read_u16(wram, kWramCd);
