@@ -23,7 +23,8 @@ add_library(evermore_engine STATIC
   save/sram.cpp save/sram.h
   gfx/image.cpp gfx/image.h
   gfx/ppu.h
-  gfx/ppu_render.cpp gfx/ppu_render.h
+  gfx/ppu_render.cpp gfx/ppu_render.h gfx/ppu_render_internal.h
+  gfx/ppu_render_bg.cpp gfx/ppu_render_obj.cpp gfx/ppu_render_math.cpp
   gfx/room_ppu.cpp gfx/room_ppu.h
   rom/rom_check.cpp rom/rom_check.h
   text/dialogue.cpp text/dialogue.h
