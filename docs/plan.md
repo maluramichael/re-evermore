@@ -91,7 +91,7 @@ Grundlagen, die der Slice unterwegs braucht (frühere Meilensteine, Karten 3369 
 
 Ton rückt nach vorn (S2 statt M8), weil schon das Titelbild Musik hat. Der Musiktreiber ist als C++-Nachbau des Square-Treibers gebaut (bit-genau, kein SPC700 zur Laufzeit), so auch öffentlich (Entscheidung 06.12.2026).
 
-Verlorene Takte: Wo das Original unter CPU-Last Hauptschleifen-Durchläufe verliert (z. B. Titel ab dem Blitz), prüfen die Tests Takt für Takt (Bild F des Orakels gegen den Szenenstand nach so vielen Takten, wie das Original bis F geschafft hat). Die Engine ruckelt nicht nach; die Ruckler ließen sich nur mit einem CPU-Zeitmodell vorhersagen.
+Verlorene Takte: Wo das Original unter CPU-Last Hauptschleifen-Durchläufe verliert (z. B. Titel ab dem Blitz), prüfen die Tests Takt für Takt (Bild F des Orakels gegen den Szenenstand nach so vielen Takten, wie das Original bis F geschafft hat). Die Engine ruckelt nicht nach; die Ruckler ließen sich nur mit einem CPU-Zeitmodell vorhersagen. Entscheidung (06.12.2026): "keine Ruckler nachbauen, alles verbessern". Ruckler und verlorene Takte des Originals werden nie nachgebaut, auch nicht als Option; die Engine läuft immer flüssig. Folge, die so gewollt ist: Wo das Original Takte verliert (z. B. Titel ab dem Blitz ohne Tastendruck), läuft unser Ablauf etwas früher weiter als eine Aufnahme des Originals; die Tests vergleichen dort Takt für Takt.
 
 Öffentlich auf GitHub geht das Repo mit dem ersten Bild aus der eigenen Extraktion (Entscheidung 05.12.2026), mit normaler History (HANDBUCH.md Abschnitt 15). Bis dahin nur auf dem eigenen Server.
 
