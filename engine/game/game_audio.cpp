@@ -5,6 +5,7 @@
 #include "audio/title_sound.h"
 #include "core/background.h"
 #include "core/log.h"
+#include "scene/sound_command.h"
 
 namespace evermore::game {
 namespace {
@@ -12,7 +13,6 @@ namespace {
 // Bis hierher reicht das Einschalten: Treiber und Lied 0 sind geladen (Einsprung 3 im Bild 377), Lied 1 folgt erst
 // mit Bild 422. Erste Szenen mit kleinerer Bildnummer gelten als Einschalten.
 constexpr int kBootDoneFrame = 380;
-constexpr std::uint8_t kCmdKeyOffAll = 0x1A;
 
 }  // namespace
 
@@ -39,7 +39,7 @@ void GameAudio::send(int frame, std::uint8_t cmd, std::uint8_t p0, std::uint8_t 
     if (!sound_) return;
     if (base_ < 0) start(frame);
     sound_->send(frame - base_, cmd, p0, p1);
-    if (cmd == kCmdKeyOffAll) playing_ = false;  // die Szene hat das Lied selbst beendet (Ausblenden)
+    if (cmd == kSoundKeyOffAll) playing_ = false;  // die Szene hat das Lied selbst beendet (Ausblenden)
 }
 
 void GameAudio::frame(int frame) {
@@ -53,7 +53,7 @@ void GameAudio::frame(int frame) {
         sound_->play_song_at(now, song);
         playing_ = true;
     } else if (playing_) {
-        sound_->send(now, kCmdKeyOffAll);
+        sound_->send(now, kSoundKeyOffAll);
         playing_ = false;
     } else {
         return;  // schon still (Einschalten, oder die Szene hat alle Stimmen selbst abgeschaltet)

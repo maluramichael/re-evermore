@@ -6,6 +6,16 @@
 
 namespace evermore {
 
+// Kommandos (Port 3) aus secret-of-evermore-re docs/audio.md, "Command protocol".
+constexpr std::uint8_t kSoundSfx = 0x04;        // Klang
+constexpr std::uint8_t kSoundPanning = 0x16;    // feste Stereolage
+constexpr std::uint8_t kSoundKeyOffAll = 0x1A;  // alle Stimmen aus
+constexpr std::uint8_t kSoundKeyOff = 0x1C;     // Stimmen aus nach Parameter
+constexpr std::uint8_t kSoundVolume = 0x28;     // Musiklautstärke
+constexpr std::uint8_t kSoundTempo = 0x2A;
+constexpr std::uint8_t kSoundNoop = 0x2C;
+constexpr std::uint8_t kSoundSfxParams = 0x30;  // Klangparameter
+
 struct SoundCommand {
     int frame = 0;
     std::uint8_t cmd = 0, p0 = 0, p1 = 0;

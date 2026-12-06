@@ -9,6 +9,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <format>
 #include <fstream>
 #include <string>
 #include <vector>
@@ -374,37 +375,68 @@ EVERMORE_TEST_DATA(audio_play_song_estimate) {
     check(snd.unsupported_pc() == 0, "kein nicht nachgebauter Pfad");
 }
 
-// Ton des Ablaufs (game::GameAudio) mit den Liedwünschen, wie sie die Szenen schicken (tests/test_game.cpp: still,
-// Titel ab 422, Namenseingabe ab 2187): bis zum ersten Befehl der Titelszene (Bild 386, den schickt die Szene selbst,
-// tests/test_game.cpp) bit-gleich zum Titelskript, danach die Lieder 1 und 22 hochgeladen und gestartet.
+// Ton des Ablaufs (game::GameAudio) wie im Spiel: Einschalten bis Bild 379 aus dem Titelskript, danach die Befehle
+// der Titelszene (hier aus dem Port-Mitschnitt mit START in Bild 2153, gleich denen der Szene laut
+// tests/test_title.cpp, title_sound_commands_match_ports) und die Liedwünsche der Szenen (Titel ab 422,
+// Namenseingabe ab 2187).
+//  1. Bis Bild 2187 bit-gleich zu einer Referenz, die dieselben Befehle und Lied 1 mit Sound::play_song_at bekommt:
+//     GameAudio reicht alles unverändert und in der Reihenfolge des Spiels weiter (ohne Toleranz, beide Seiten
+//     schätzen das Hochladen gleich).
+//  2. Gegen das gemessene Titelskript weicht davon nur die geschätzte Hochladezeit ab: Einsprung von Lied 1 höchstens
+//     kUploadEstimateTolerance daneben (sound.h: lineare Näherung über die 16 Liedwechsel, bis 0,34 Bilder).
 EVERMORE_TEST_DATA(audio_game_audio_follows_scenes) {
+    constexpr int kTitleSong = 1, kTitleSongFrame = 422, kNameSongFrame = 2187;  // Lieder wie in test_game.cpp
+    constexpr double kUploadEstimateTolerance = 0.34;                            // Bilder
     const std::vector<std::uint8_t> rom = test::load_europe_rom(rom_dir);
+    const auto ports = test::load_port_commands(rom_dir + "/../apu/slice/ports.txt", 380, kNameSongFrame);
+    if (ports.empty()) return skip("kein Port-Mitschnitt unter " + rom_dir + "/../apu/slice");
     game::GameAudio ga(rom, false);
     audio::Sound& snd = *ga.sound();
-    int entries = 0;
-    snd.on_enter = [&] { ++entries; };
+    std::vector<std::uint64_t> entries;
+    snd.on_enter = [&] { entries.push_back(snd.apu().cycle); };
+    audio::Sound ref(audio::extract_songs(rom));
+    audio::send_title_frames(ref, 0, 379);
     ga.play(0);
+    std::size_t k = 0;
     for (int f = 1; f <= 2400; ++f) {
-        if (f == game::kTitleSongFrame) ga.play(game::kTitleSong);
-        if (f == 2187) ga.play(game::kNameSong);
+        // Reihenfolge wie Game::update: erst die Befehle des Schritts, dann das Lied.
+        for (; k < ports.size() && ports[k].frame == f; ++k) {
+            ga.send(f, ports[k].cmd, ports[k].p0, ports[k].p1);
+            ref.send(f, ports[k].cmd, ports[k].p0, ports[k].p1);
+        }
+        if (f == kTitleSongFrame) {
+            ga.play(kTitleSong);
+            ref.play_song_at(f, kTitleSong);
+        }
+        if (f == kNameSongFrame) ga.play(game::kNameSong);
         ga.frame(f);
     }
-    const auto scene = static_cast<std::uint64_t>(static_cast<double>(audio::frame_master(386)) * audio::kClockRatio);
-    const auto change = static_cast<std::uint64_t>(static_cast<double>(audio::frame_master(2187)) * audio::kClockRatio);
+    const auto change =
+        static_cast<std::uint64_t>(static_cast<double>(audio::frame_master(kNameSongFrame)) * audio::kClockRatio);
     snd.run_until(change);
-    audio::Sound title(audio::extract_songs(rom));
-    audio::send_title_sound(title);
-    title.run_until(scene);
-    const auto n = static_cast<std::ptrdiff_t>(scene / 64 * 2);
+    ref.run_until(change);
+    const auto n = static_cast<std::ptrdiff_t>(change / 64 * 2);
     const std::vector<std::int16_t>& a = snd.apu().samples;
-    const std::vector<std::int16_t>& b = title.apu().samples;
+    const std::vector<std::int16_t>& b = ref.apu().samples;
     const bool long_enough = std::ssize(a) >= n && std::ssize(b) >= n;
     const auto first = long_enough ? std::mismatch(a.begin(), a.begin() + n, b.begin()).first - a.begin() : 0;
     check(long_enough && first == n,
-          "bis Bild 386 bit-gleich zum Titelskript (" + std::to_string(n / 2) + " Samples" +
+          "bis Bild 2187 bit-gleich zur Referenz mit denselben Befehlen (" + std::to_string(n / 2) + " Samples" +
               (first < n ? ", erster Unterschied bei " + std::to_string(first / 2) : std::string()) + ")");
+    audio::Sound title(audio::extract_songs(rom));
+    std::vector<std::uint64_t> measured;
+    title.on_enter = [&] { measured.push_back(title.apu().cycle); };
+    audio::send_title_sound(title);
+    title.run_until(change);
+    const double cycles_per_frame = static_cast<double>(audio::kMasterPerFrame) * audio::kClockRatio;
+    const double off = entries.size() >= 3 && measured.size() >= 3
+                           ? (static_cast<double>(entries[2]) - static_cast<double>(measured[2])) / cycles_per_frame
+                           : 99.0;
+    check(std::abs(off) <= kUploadEstimateTolerance,
+          std::format("Einsprung von Lied 1 {:+.3f} Bilder neben dem gemessenen (Toleranz {})", off,
+                      kUploadEstimateTolerance));
     snd.run_until(change + 100 * 41006);  // Hochladen von Lied 22: gut 75 Bilder
-    check(entries == 4, "Treiber, Lied 0, 1 und 22 geladen (" + std::to_string(entries) + " Einsprünge)");
+    check(entries.size() == 4, "Treiber, Lied 0, 1 und 22 geladen (" + std::to_string(entries.size()) + " Einsprünge)");
     check(snd.apu().ram[0xED] == 3, "Kommandos $02 und $06 nach dem Hochladen angenommen (Zähler 3 in $ED)");
     check(snd.unsupported_pc() == 0, "kein nicht nachgebauter Pfad");
 }

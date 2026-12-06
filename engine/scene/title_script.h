@@ -15,10 +15,11 @@ namespace evermore {
 // Ton der Titelszene als Zustand: Musiklautstärke $9A, Blendschritt $9B (je Durchlauf, mit Vorzeichen), das zuletzt
 // verlangte Lied und alle Befehle an den Treiber seit dem Einschalten (secret-of-evermore-re docs/audio.md, "Command
 // protocol": $04 Klang, $16 feste Stereolage, $1A alle Stimmen aus, $1C Stimmen aus nach Parameter, $28
-// Musiklautstärke, $2A Tempo, $30 Klangparameter), jeder mit dem Bild, in dem das Original ihn schickt.
+// Musiklautstärke, $2A Tempo, $30 Klangparameter), jeder mit seinem Bild im Takt des Originals (boot.h, sound).
 struct TitleSound {
-    static constexpr std::uint8_t kSfx = 0x04, kKeyOffAll = 0x1A, kKeyOff = 0x1C, kVolume = 0x28;
-    static constexpr std::uint8_t kPanning = 0x16, kTempo = 0x2A, kNoop = 0x2C, kSfxParams = 0x30;
+    static constexpr std::uint8_t kSfx = kSoundSfx, kKeyOffAll = kSoundKeyOffAll, kKeyOff = kSoundKeyOff;
+    static constexpr std::uint8_t kVolume = kSoundVolume, kPanning = kSoundPanning, kTempo = kSoundTempo;
+    static constexpr std::uint8_t kNoop = kSoundNoop, kSfxParams = kSoundSfxParams;
     std::uint8_t volume = 0;   // $9A
     std::uint8_t fade = 0;     // $9B, Bit 7 = leiser
     int song = -1;             // Lied aus MUSIC ($8C87E0, wie der Treiber zählt: Lied 1 = 0), -1 = keins

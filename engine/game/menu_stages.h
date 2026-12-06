@@ -15,9 +15,6 @@
 
 namespace evermore::game {
 
-// Titellied (Lied 1) ab Bild 422 (trace.csv: song wechselt von 0 auf 1).
-constexpr int kTitleSong = 1;
-constexpr int kTitleSongFrame = 422;
 // Lied der Namenseingabe (Lied 22) 14 Bilder nach ihrem Aufbau (trace.csv: 2187, Aufbau 2173).
 constexpr int kNameSong = 22;
 constexpr int kNameSongDelay = 2187 - 2173;
@@ -45,7 +42,7 @@ public:
         const TitleSound& s = boot_->sound();
         return s.song >= 0 && !s.faded_out ? s.song + 1 : 0;
     }
-    // Befehle der Titelszene an den Treiber (Lautstärke, Klänge, Ausblenden), je im Bild des Originals.
+    // Befehle der Titelszene an den Treiber (Lautstärke, Klänge, Ausblenden), im Takt des Originals (boot.h, sound).
     std::span<const SoundCommand> sounds() const override { return boot_->sound().out; }
     SceneExit exit() const override;
     std::unique_ptr<Scene> clone() const override;

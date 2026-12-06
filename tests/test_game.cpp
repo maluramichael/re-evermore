@@ -9,6 +9,8 @@
 #include <filesystem>
 #include <format>
 #include <fstream>
+#include <limits>
+#include <map>
 #include <memory>
 #include <string>
 #include <tuple>
@@ -374,11 +376,27 @@ EVERMORE_TEST_DATA(game_flow_logo_to_intro) {
             for (const auto& [f, song] : songs) t += " " + std::to_string(song) + "@" + std::to_string(f);
             return t;
         }());
-    // Befehle der Titelszene an den Ton gegen den Port-Mitschnitt desselben Laufs (START in Bild 2153): Folge gleich,
-    // Bilder gleich bis auf die Zeit zwischen dem ersten verlorenen Takt (Blitz, Bild 1635) und START, weil der Ablauf
-    // ohne Verzugsmodell keine Takte verliert (Bilder dort: tests/test_title.cpp, title_sound_commands_match_ports).
+    check(!IsWindowVisible(w.hwnd()), "Fenster blieb unsichtbar");
+    // Befehle der Titelszene an den Ton gegen den Port-Mitschnitt desselben Laufs (START in Bild 2153), im Takt des
+    // Originals: der Ablauf baut keine Ruckler nach (docs/plan.md), ein Befehl eines Takts kommt darum um genau die
+    // Bilder früher, die das Original bis zu diesem Takt verloren hat. Die zählt nmi.txt des Titelorakels (Bild F,
+    // Takt t: F - t wächst um jeden verlorenen Takt; Befehle eines Takts tragen das Bild vor dem, das ihn zeigt).
     const auto ports = evermore::test::load_port_commands(rom_dir + "/../apu/slice/ports.txt", 380, 2173);
     if (ports.empty()) return skip("kein Port-Mitschnitt unter " + rom_dir + "/../apu/slice");
+    std::map<int, int> lag;  // Bild -> Bild - Takt
+    {
+        std::ifstream in(rom_dir + "/../title/oracle/nmi.txt");
+        for (int f = 0, done = 0, tick = 0; in >> f >> done >> tick;) {
+            lag[f] = f - tick;
+            in.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
+        }
+    }
+    if (lag.empty()) return skip("kein nmi.txt unter " + rom_dir + "/../title/oracle");
+    const int lag0 = lag.begin()->second;
+    const auto lost_before = [&](int frame) {  // verlorene Bilder bis zum Takt, dessen Befehle Bild frame tragen
+        const auto it = lag.find(frame + 1);
+        return frame >= 2153 || it == lag.end() ? 0 : it->second - lag0;  // START und Ausblenden: per Tastendruck
+    };
     bool same = title_sounds.size() == ports.size();
     std::string text;
     for (std::size_t i = 0; i < title_sounds.size(); ++i) {
@@ -386,12 +404,11 @@ EVERMORE_TEST_DATA(game_flow_logo_to_intro) {
         text += std::format(" {}:{:02X}", c.frame, c.cmd);
         if (i >= ports.size()) continue;
         const SoundCommand& p = ports[i];
-        const bool lag = p.frame > 1635 && p.frame < 2153;
-        same = same && c.cmd == p.cmd && c.p0 == p.p0 && c.p1 == p.p1 && (lag || c.frame == p.frame);
+        same = same && c.cmd == p.cmd && c.p0 == p.p0 && c.p1 == p.p1 && c.frame == p.frame - lost_before(p.frame);
     }
     check(same, std::to_string(title_sounds.size()) + " Tonbefehle der Titelszene wie im Mitschnitt (" +
-                    std::to_string(ports.size()) + "), Ausblenden $28 F0..10 in Bild 2155-2169:" + text);
-    check(!IsWindowVisible(w.hwnd()), "Fenster blieb unsichtbar");
+                    std::to_string(ports.size()) + "), Bilder um die verlorenen Takte früher, Ausblenden $28 F0..10 " +
+                    "in Bild 2155-2169:" + text);
 }
 
 EVERMORE_TEST_DATA(game_flow_load_menu_new_game) {

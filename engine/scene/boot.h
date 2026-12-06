@@ -88,8 +88,9 @@ public:
         if (!title_faded()) return TitleExit::None;
         return start_taken_ ? TitleExit::Start : TitleExit::Attract;
     }
-    // Ton: alle Befehle an den Tontreiber bis zum laufenden Bild (out, je mit dem Bild des Originals), Lautstärke,
-    // Lied; nach dem Ausblenden ist die Musik aus (faded_out).
+    // Ton: alle Befehle an den Tontreiber bis zum laufenden Bild (out, je mit seinem Bild im Takt des Originals:
+    // Aufbau 386/387, Lader 422/505, Takte im Bild davor, Ausblenden zwei Bilder vor der Helligkeit; ohne Ruckler,
+    // außer rng_source liefert sie), Lautstärke, Lied; nach dem Ausblenden ist die Musik aus (faded_out).
     const TitleSound& sound() const { return sound_; }
     // Übergabe an die nächste Karte (Bank $7F, Streaming-Puffer der Titelszene).
     FieldCarry carry() const { return snes_ ? snes_->carry() : FieldCarry{}; }

@@ -447,7 +447,8 @@ void BootScene::title_sprites_nmi() {
 
 void BootScene::step(std::uint16_t pad_new) {
     const int f = ++frame_;
-    // Tonbefehle tragen das Bild des Originals: Bild f plus die Takte, die das Original bis hier länger brauchte.
+    // Tonbefehle im Takt des Originals: Bild f, mit rng_source plus die Bilder, die das Original bis hier länger
+    // brauchte (nur in den Tests; das Spiel baut keine Ruckler nach, docs/plan.md).
     sound_.release(f + lost_);
     sound_.frame = f + lost_;
 

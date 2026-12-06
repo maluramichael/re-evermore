@@ -369,6 +369,21 @@ PpuState with_uploads(const PpuState& prev, const std::vector<ObjColorUpload>& u
     return mid;
 }
 
+using RngLog = std::map<std::uint32_t, std::array<std::uint16_t, 4>>;
+using PassFrames = std::map<std::uint32_t, int>;
+
+// Zufall und Bilder je Takt wie im Original (BootScene::PassInput); rng und frames müssen länger leben als scene.
+void feed_oracle(BootScene& scene, const RngLog& rng, const PassFrames& frames) {
+    scene.set_rng_source([&rng, &frames](std::uint32_t tick, BootScene::PassInput& in) {
+        const auto it = rng.find(tick);
+        if (it == rng.end()) return false;
+        in.rng = it->second;
+        const auto fr = frames.find(tick);
+        if (fr != frames.end()) in.frames = fr->second;
+        return true;
+    });
+}
+
 // Ein Lauf des Titels gegen einen Abzug von title_dump.lua (dir) mit nmi.txt und passes.txt aus
 // tools/mesen/title_sprite_probe.lua und dem Skript-Mitschnitt desselben Laufs (script_dir, für den Zufall). Takt für
 // Takt (docs/plan.md, "Verlorene Takte"): die Szene macht je Bild einen Takt der Hauptschleife, das Original verliert
@@ -400,14 +415,7 @@ void compare_title_run(const std::vector<std::uint8_t>& rom, const BootData& dat
     for (int f : checkpoints(dir)) full[f] = true;
 
     BootScene scene(data, rom);
-    scene.set_rng_source([&rng, &frames](std::uint32_t tick, BootScene::PassInput& in) {
-        const auto it = rng.find(tick);
-        if (it == rng.end()) return false;
-        in.rng = it->second;
-        const auto fr = frames.find(tick);
-        if (fr != frames.end()) in.frames = fr->second;
-        return true;
-    });
+    feed_oracle(scene, rng, frames);
     const auto tick_of = [&scene] { return static_cast<int>(scene.script().r32(script::kTick)); };
     // Höchstens ein Schritt je Bild des Abzugs (die Szene verliert keine Takte) und keiner nach einem VM-Fehler: eine
     // Szene, die nicht weiterkommt, beendet den Lauf, statt endlos zu laufen.
@@ -509,26 +517,33 @@ std::string sound_text(std::span<const SoundCommand> list) {
 // vor Bild end bzw. bis zum abgeschalteten Bild, ohne was engine/audio zum Lied selbst schickt (load_port_commands).
 // Zufall und verlorene Takte wie im Original (script_dir, passes wie in compare_title_run), damit die Bilder stimmen.
 // start_frame > 0: START in diesem Bild wie im Mitschnitt; die Szene bekommt ihn vor dem Takt, in dem das Original
-// Flag $495 gesetzt hat.
+// Flag $495 gesetzt hat. shift: erwarteter Unterschied, Befehle des Mitschnitts ab Bild from kommen in der Szene um
+// frames Bilder versetzt (why steht in der Ausgabe).
+struct ExpectedShift {
+    int from = 0, frames = 0;
+    const char* why = "";
+};
 void compare_title_sound(const std::vector<std::uint8_t>& rom, const std::string& ports, int end,
                          const std::string& script_dir, const std::string& passes, int start_frame,
-                         BootScene::TitleExit exit, const std::string& label) {
-    const std::vector<SoundCommand> want = evermore::test::load_port_commands(ports, 380, end);
+                         BootScene::TitleExit exit, const std::string& label, ExpectedShift shift = {}) {
+    std::vector<SoundCommand> want = evermore::test::load_port_commands(ports, 380, end);
     if (want.empty()) return evermore::test::skip(label + ": keine Tonbefehle in " + ports);
+    int shifted = 0;
+    for (SoundCommand& c : want)
+        if (shift.frames != 0 && c.frame >= shift.from) {
+            c.frame += shift.frames;
+            ++shifted;
+        }
+    if (shifted)
+        std::printf("     %s: erwartet %d Befehle ab Bild %d um %d Bilder versetzt: %s\n", label.c_str(), shifted,
+                    shift.from, shift.frames, shift.why);
     const auto rng = load_rng(script_dir + "/script.txt");
     const auto frames = load_pass_frames(passes);
     if (rng.empty() || frames.empty()) return evermore::test::skip(label + ": kein Mitschnitt in " + script_dir);
     const int press_tick = start_frame > 0 ? find_press_tick(script_dir + "/script.txt", start_frame) : -1;
     const BootData data = extract_boot(rom);
     BootScene scene(data, rom);
-    scene.set_rng_source([&rng, &frames](std::uint32_t tick, BootScene::PassInput& in) {
-        const auto it = rng.find(tick);
-        if (it == rng.end()) return false;
-        in.rng = it->second;
-        const auto fr = frames.find(tick);
-        if (fr != frames.end()) in.frames = fr->second;
-        return true;
-    });
+    feed_oracle(scene, rng, frames);
     const auto tick_of = [&scene] { return static_cast<int>(scene.script().r32(script::kTick)); };
     // Höchstens ein Schritt je Bild des Originals (die Szene verliert keine Takte): Obergrenze gegen Hänger.
     for (int steps = 0; !scene.title_faded() && steps < end && scene.script().error.empty(); ++steps)
@@ -547,7 +562,8 @@ void compare_title_sound(const std::vector<std::uint8_t>& rom, const std::string
 }  // namespace
 
 // Mit START in Bild 2153 wie im Slice-Orakel (.local/apu/slice/ports.txt) bis zur Namenseingabe in Bild 2173; ohne
-// Eingabe (.local/apu/attract/ports.txt) bis Bild 2621, ab Bild 2622 blendet schon das Laden von Karte 49 aus.
+// Eingabe (.local/apu/attract/ports.txt) bis Bild 2621, ab Bild 2622 blendet schon das Laden von Karte 49 aus. Zufall
+// und verlorene Takte kommen dabei aus den Mitschnitten, damit jeder Befehl im Bild des Originals liegt.
 EVERMORE_TEST_DATA(title_sound_commands_match_ports) {
     const std::vector<std::uint8_t> rom = evermore::test::load_europe_rom(rom_dir);
     if (rom.empty()) return evermore::test::skip("keine Europa-ROM");
@@ -555,9 +571,12 @@ EVERMORE_TEST_DATA(title_sound_commands_match_ports) {
     // Die verlorenen Takte bis START sind in beiden Läufen dieselben (gleicher Kaltstart ohne Eingabe davor).
     compare_title_sound(rom, rom_dir + "/../apu/slice/ports.txt", 2173, title + "/script_start2153",
                         title + "/oracle/passes.txt", 2153, BootScene::TitleExit::Start, "mit Start");
-    // Ohne Eingabe bis zum Abschalten der Musik in Bild 2614: das Ausblenden danach ($28 0, $1A, $1C in Bild 2619)
-    // kommt in der Szene schon in Bild 2616, weil der letzte Takt ($809, HUD über CALL_ABS24b $23ED) im Original
-    // länger braucht; der fehlt noch (wie die Bilder 2617-2621 in title_boot_matches_mesen).
-    compare_title_sound(rom, rom_dir + "/../apu/attract/ports.txt", 2615, title + "/script",
-                        title + "/oracle/passes.txt", 0, BootScene::TitleExit::Attract, "ohne Eingabe");
+    // Erwarteter Unterschied ohne Eingabe: das Ausblenden am Ende ($28 0, $1A, $1C in Bild 2619) kommt in der Szene
+    // drei Bilder früher. Der letzte Takt ($809, HUD über CALL_ABS24b $23ED) braucht im Original diese Bilder länger,
+    // ein Ruckler, und den baut die Szene nach der Entscheidung nicht nach (docs/plan.md, keine Ruckler); die
+    // Bilder 2617-2621 in title_boot_matches_mesen fehlen aus demselben Grund.
+    constexpr ExpectedShift kAttractLastPass{2619, -3, "letzter Takt $809 im Original 3 Bilder länger (Ruckler)"};
+    compare_title_sound(rom, rom_dir + "/../apu/attract/ports.txt", 2622, title + "/script",
+                        title + "/oracle/passes.txt", 0, BootScene::TitleExit::Attract, "ohne Eingabe",
+                        kAttractLastPass);
 }
