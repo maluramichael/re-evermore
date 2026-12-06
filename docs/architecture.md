@@ -66,7 +66,7 @@ keys (window) -> KeyMap -> pad bits -> Flow::step -> current Scene::step
 
 ## Test seams
 
-Tests drive the same classes the game uses, without a window sound or real time:
+Tests drive the same classes the game uses, without a window, sound or real time:
 
 - `PassClock` and the trace of a Mesen run map oracle frames to engine ticks (`tests/support.h`).
 - `IntroSeam` lets the comparison with the oracle align one value that depends on when the player pressed START in the original. The game never sets it.
