@@ -22,14 +22,14 @@ void Driver::table_ptr(std::uint8_t a, std::uint8_t y) {
     t(5 + 4 + 3 + 5 + 4);
     Y = 1;
     t(2);
-    m(0x2A) = m(static_cast<std::uint16_t>(p + 1));
+    m(ram::kTable + 1) = m(static_cast<std::uint16_t>(p + 1));
     t(6 + 4);
     Y = 0;
     t(2);
-    m(0x29) = m(p);
+    m(ram::kTable) = m(p);
     t(6 + 4);
-    A = m(0x29);
-    Y = m(0x2A);
+    A = m(ram::kTable);
+    Y = m(ram::kTable + 1);
     t(3 + 5);
 }
 
@@ -242,9 +242,9 @@ void Driver::track_init() {
     t(2 + 6);
     m(ram::kState7) |= 0x40;
     t(4);
-    m(0x00) = 0x6F;
+    m(ram::kPtr) = 0x6F;
     t(5);
-    m(0x01) = 0x00;
+    m(ram::kPtr + 1) = 0x00;
     t(5);
     A = static_cast<std::uint8_t>(X | 0x80);
     t(2 + 2);
@@ -256,7 +256,7 @@ void Driver::track_init() {
 
 // $1D7D: Stimmen suchen, die noch zur Spur A gehören
 void Driver::track_slot_find(std::uint8_t a, std::uint8_t y) {
-    m(0x3A) = a;
+    m(ram::kTemp) = a;
     t(4);
     X = y;
     t(2 + 2);
@@ -266,11 +266,11 @@ void Driver::track_slot_find(std::uint8_t a, std::uint8_t y) {
     for (;;) {
         A = m(static_cast<std::uint16_t>(0x00D2 + Y));
         t(5);
-        if (A == m(0x3A)) {  // CBNE $3A,$1D8D: Stimme gehört zum Klang, Wert X in [$00]+Y
+        if (A == m(ram::kTemp)) {  // CBNE $3A,$1D8D: Stimme gehört zum Klang, Wert X in [$00]+Y
             t(5);
             A = X;
             t(2);
-            m(static_cast<std::uint16_t>(w16(0x00) + Y)) = A;
+            m(static_cast<std::uint16_t>(w16(ram::kPtr) + Y)) = A;
             t(7);
         } else {
             t(7);
@@ -291,17 +291,17 @@ void Driver::sfx_start(std::uint8_t a) {
     t(4);
     t(8);
     table_ptr(a, Y);
-    s16(0x22, ya());
+    s16(ram::kSfx, ya());
     t(5);
     Y = 0;
     t(2);
-    m(0x54) = m(w16(0x22));
+    m(0x54) = m(w16(ram::kSfx));
     t(6 + 4);
-    s16(0x22, static_cast<std::uint16_t>(w16(0x22) + 1));
+    s16(ram::kSfx, static_cast<std::uint16_t>(w16(ram::kSfx) + 1));
     t(6);
     for (;;) {
         mark(0x0DBF);
-        const std::uint16_t p = w16(0x22);
+        const std::uint16_t p = w16(ram::kSfx);
         Y = 7;
         t(2);
         m(0x55) = static_cast<std::uint8_t>(m(static_cast<std::uint16_t>(p + 7)) & m(0x0C));
@@ -324,11 +324,11 @@ void Driver::sfx_start(std::uint8_t a) {
             t(3);  // JMP $0E5B: kein Platz, Teil des Klangs entfällt
         }
         t(2);  // CLRC
-        const int sum = m(0x22) + 8;
-        m(0x22) = static_cast<std::uint8_t>(sum);
+        const int sum = m(ram::kSfx) + 8;
+        m(ram::kSfx) = static_cast<std::uint8_t>(sum);
         t(5);
         if (!br(sum < 0x100)) {  // BCC $0E63
-            ++m(0x23);
+            ++m(ram::kSfx + 1);
             t(4);
         }
         --m(0x54);
@@ -447,9 +447,9 @@ std::uint8_t Driver::voice_alloc() {
     if (br(m(0x0B) & 0x10, 5, 7)) return voice_none();  // BBS $0B.4,$0EEF
     Y = 7;
     t(2);
-    m(0x3A) = 0xFF;
+    m(ram::kTemp) = 0xFF;
     t(5);
-    m(0x3B) = 0xFF;
+    m(ram::kTemp + 1) = 0xFF;
     t(5);
     bool single = false;
     if (m(0x0B) & 0x08) {  // BBC $0B.3,$0EA8
@@ -480,7 +480,7 @@ std::uint8_t Driver::voice_alloc() {
         if (!br(!(Y & 0x80))) break;
     }
     if (br(m(0x0B) & 0x01, 5, 7)) {  // BBS $0B.0,$0EF2: beste Kandidatin
-        X = m(0x3A);
+        X = m(ram::kTemp);
         t(3);
         if (br(X & 0x80)) return voice_none();
         return voice_take();
@@ -505,11 +505,11 @@ bool Driver::voice_alloc_check() {
     t(7 + 4);
     if (br(A == prio) || br(A < prio)) return false;  // BEQ $0ED0; BCC $0ED0
     A = prio;
-    t(4 + 3);                 // MOV A,$12+X; CMP A,$3B
-    if (!br(A >= m(0x3B))) {  // BCS $0ED0
-        m(0x3B) = A;
+    t(4 + 3);                           // MOV A,$12+X; CMP A,$3B
+    if (!br(A >= m(ram::kTemp + 1))) {  // BCS $0ED0
+        m(ram::kTemp + 1) = A;
         t(4);
-        m(0x3A) = X;
+        m(ram::kTemp) = X;
         t(4);
     }
     return false;
@@ -705,7 +705,7 @@ void Driver::voice_setup_echo(bool carry) {
             A = m(static_cast<std::uint16_t>(0x0824 + Y));
             t(5);
             iow(4, 4, io::kDspAddr, A);
-            A = m(static_cast<std::uint16_t>(w16(0x29) + Y));
+            A = m(static_cast<std::uint16_t>(w16(ram::kTable) + Y));
             t(6);
             t(2);  // CMP Y,#$01
             bool store = br(Y == 1);
@@ -906,7 +906,7 @@ void Driver::lfo_setup() {
     poll();
     X = m(ram::kVoiceField);
     t(3);
-    const std::uint16_t p = w16(0x29);
+    const std::uint16_t p = w16(ram::kTable);
     Y = 7;
     t(2);
     m(static_cast<std::uint16_t>(0x04E3 + X)) = m(static_cast<std::uint16_t>(p + 7));
@@ -921,12 +921,12 @@ void Driver::lfo_setup() {
     Y = m(ram::kVoiceField);
     t(3);
     {
-        const int lo = m(0x29) + 8;
+        const int lo = m(ram::kTable) + 8;
         A = static_cast<std::uint8_t>(lo);
         t(3 + 2 + 2);
         m(static_cast<std::uint16_t>(0x0543 + Y)) = A;
         t(6);
-        A = static_cast<std::uint8_t>(m(0x2A) + (lo > 0xFF ? 1 : 0));
+        A = static_cast<std::uint8_t>(m(ram::kTable + 1) + (lo > 0xFF ? 1 : 0));
         t(3 + 2);
         m(static_cast<std::uint16_t>(0x0563 + Y)) = A;
         t(6);
@@ -940,22 +940,22 @@ void Driver::lfo_setup() {
     if (!br(Y == 0)) {  // BEQ $121A: Faktor $0D skaliert den Wert, (A * $0D) >> 5, höchstens $FF
         mul_ya(A, Y);
         t(9);
-        m(0x3A) = Y;
+        m(ram::kTemp) = Y;
         t(4);
-        m(0x3B) = A;
+        m(ram::kTemp + 1) = A;
         t(4);
         X = 5;
         t(2);
         do {
-            const bool c = m(0x3A) & 1;
-            m(0x3A) = static_cast<std::uint8_t>(m(0x3A) >> 1);
+            const bool c = m(ram::kTemp) & 1;
+            m(ram::kTemp) = static_cast<std::uint8_t>(m(ram::kTemp) >> 1);
             t(4);
             A = static_cast<std::uint8_t>(A >> 1 | (c ? 0x80 : 0));
             t(2);
             --X;
             t(2);
         } while (br(X != 0));
-        Y = m(0x3A);
+        Y = m(ram::kTemp);
         t(3 + 2);
         if (br(Y != 0)) {  // BNE $1212
             X = 1;
@@ -970,7 +970,7 @@ void Driver::lfo_setup() {
                 ++A;
                 t(2);
             } else {
-                X = m(0x3B);
+                X = m(ram::kTemp + 1);
                 t(3 + 4);
             }
         }
@@ -1349,7 +1349,7 @@ void Driver::env_tail() {
             return;
         }
         // Verlauf: Abstand zum Ziel durch die Schrittzahl teilen
-        s16(0x3A, ya());
+        s16(ram::kTemp, ya());
         t(5);
         Y = m(ram::kVoiceField);
         t(3);
@@ -1361,13 +1361,13 @@ void Driver::env_tail() {
         t(3);
         A = m(0x33);
         t(2);  // SETC
-        const std::uint16_t cur = ya(), sub = w16(0x3A);
+        const std::uint16_t cur = ya(), sub = w16(ram::kTemp);
         const bool nb = cur >= sub;
         s16(0x35, static_cast<std::uint16_t>(cur - sub));
         t(5 + 5);
         A = nb ? 1 : 0;
         t(2 + 2);
-        m(0x3A) = A;
+        m(ram::kTemp) = A;
         t(4);
         if (!br(A != 0)) {
             m(0x35) ^= 0xFF;
@@ -1393,7 +1393,7 @@ void Driver::env_tail() {
         m(0x36) = X;
         t(4);
         t(5);  // CMP $3A,#$01
-        if (!br(m(0x3A) != 0x01)) {
+        if (!br(m(ram::kTemp) != 0x01)) {
             m(0x35) ^= 0xFF;
             t(5);
             m(0x36) ^= 0xFF;

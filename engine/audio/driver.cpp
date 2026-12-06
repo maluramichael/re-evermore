@@ -541,9 +541,9 @@ std::uint8_t Driver::ramp() {
         t(2 + 5);
         return A;
     }
-    m(0x3B) = Y;
+    m(ram::kTemp + 1) = Y;
     t(4);
-    m(0x3A) = 0x00;
+    m(ram::kTemp) = 0x00;
     t(5);
     X = 0x14;
     t(2);
@@ -553,7 +553,7 @@ std::uint8_t Driver::ramp() {
             t(8);
             poll();
         }
-        Y = m(0x3B);
+        Y = m(ram::kTemp + 1);
         t(3);
         A = m(static_cast<std::uint16_t>(0x07FF + X));
         t(5);
@@ -576,7 +576,7 @@ std::uint8_t Driver::ramp() {
             --Y;
             t(2);
             if (!br(Y != 0)) {
-                ++m(0x3A);
+                ++m(ram::kTemp);
                 t(4 + 4);
                 break;
             }
@@ -586,7 +586,7 @@ std::uint8_t Driver::ramp() {
         t(2);
         if (!br(!(X & 0x80))) break;
     }
-    A = m(0x3A);
+    A = m(ram::kTemp);
     t(3 + 5);
     return A;
 }
@@ -611,7 +611,7 @@ void Driver::ramp_reset() {
 void Driver::ramp_settle() {
     for (;;) {
         mark(0x10F7);
-        m(0x3A) = 0x10;
+        m(ram::kTemp) = 0x10;
         t(5);
         Y = 0x10;
         t(2);
@@ -619,9 +619,9 @@ void Driver::ramp_settle() {
         const std::uint8_t left = ramp();
         t(2);  // CMP A,#$00
         if (br(left == 0)) break;
-        --m(0x3A);
+        --m(ram::kTemp);
         t(4);
-        if (!br(m(0x3A) != 0)) break;
+        if (!br(m(ram::kTemp) != 0)) break;
     }
     t(5);
 }
@@ -686,23 +686,23 @@ void Driver::echo_clear() {
         unsupported(0x1139);
         return;
     }
-    m(0x01) = A;
+    m(ram::kPtr + 1) = A;
     t(4);
     A = 0;
     t(2);
     Y = 0;
     t(2);
-    m(0x00) = 0;
+    m(ram::kPtr) = 0;
     t(4);
     for (;;) {
         do {
-            m(static_cast<std::uint16_t>((m(0x01) << 8 | m(0x00)) + Y)) = 0;
+            m(static_cast<std::uint16_t>((m(ram::kPtr + 1) << 8 | m(ram::kPtr)) + Y)) = 0;
             t(7);
             --Y;
         } while (br(Y != 0, 4, 6));
-        ++m(0x01);
+        ++m(ram::kPtr + 1);
         t(4 + 5);
-        if (!br(m(0x01) != 0xFC)) break;
+        if (!br(m(ram::kPtr + 1) != 0xFC)) break;
     }
     iow(5, 5, io::kDspAddr, dsp::kFlg);
     A = 0xDF;
@@ -714,22 +714,22 @@ void Driver::echo_clear() {
 
 // $113A: DSP-Register aus einer Tabelle (Paare Register, Wert; $FF beendet)
 void Driver::dsp_table(std::uint16_t table) {
-    m(0x00) = static_cast<std::uint8_t>(table);
+    m(ram::kPtr) = static_cast<std::uint8_t>(table);
     t(4);
-    m(0x01) = static_cast<std::uint8_t>(table >> 8);
+    m(ram::kPtr + 1) = static_cast<std::uint8_t>(table >> 8);
     t(4);
     Y = 0;
     t(2);
     // Der Zeiger wird bei jedem Zugriff aus $00/$01 gelesen wie im Original (MOV A,[$00]+Y): vor dem ersten Lied
     // steht ESA noch auf 0, und das Echo des DSP überschreibt die Nullseite samt Zeiger mitten in der Schleife.
     for (;;) {
-        A = load_ind_y(0x00);
+        A = load_ind_y(ram::kPtr);
         t(2);
         if (br(A == 0xFF)) break;
         iow(4, 4, io::kDspAddr, A);
         ++Y;
         t(2);
-        A = load_ind_y(0x00);
+        A = load_ind_y(ram::kPtr);
         iow(4, 4, io::kDspData, A);
         ++Y;
         t(2);
@@ -902,13 +902,13 @@ void Driver::dsp_voice_pitch() {
     t(5);
     set_ya(static_cast<std::uint16_t>(ya() + w16(0x49)));
     t(5);
-    s16(0x3A, ya());
+    s16(ram::kTemp, ya());
     t(5);
     Y = m(static_cast<std::uint16_t>(0xDB + X));
     t(4);
     A = m(static_cast<std::uint16_t>(0xDA + X));
     t(4);
-    set_ya(static_cast<std::uint16_t>(ya() + w16(0x3A)));
+    set_ya(static_cast<std::uint16_t>(ya() + w16(ram::kTemp)));
     t(5);
     if (m(ram::kInstrFlags) & 0x40) {
         t(7);
@@ -918,7 +918,7 @@ void Driver::dsp_voice_pitch() {
     t(5);
     t(8);
     pitch_calc();
-    s16(0x3A, ya());
+    s16(ram::kTemp, ya());
     t(5);
     A = static_cast<std::uint8_t>(m(ram::kVoice) << 1);
     t(3 + 2);
@@ -930,7 +930,7 @@ void Driver::dsp_voice_pitch() {
     t(2);
     A = m(static_cast<std::uint16_t>(0x015B + X));
     t(5);
-    set_ya(static_cast<std::uint16_t>(ya() + w16(0x3A)));
+    set_ya(static_cast<std::uint16_t>(ya() + w16(ram::kTemp)));
     t(5);
     X = m(ram::kVoice);
     t(3);
@@ -1267,7 +1267,7 @@ void Driver::volume_target() {
     t(3);
     if (m(ram::kInstrFlags) & 0x08) {  // BBC $4F.3,$094A: mit Panorama-Hüllkurve je nach $03C3+Y gespiegelt
         t(5);
-        m(0x3A) = A;
+        m(ram::kTemp) = A;
         t(4);
         const std::uint8_t sy = Y;
         t(4);  // PUSH Y
@@ -1276,20 +1276,20 @@ void Driver::volume_target() {
         Y = sy;
         t(4);              // POP Y
         if (br(A != 0)) {  // BNE $0945
-            A = static_cast<std::uint8_t>(m(0x3C) - m(0x3A));
+            A = static_cast<std::uint8_t>(m(0x3C) - m(ram::kTemp));
             t(3 + 2 + 3);
         } else {
-            A = m(0x3A);
+            A = m(ram::kTemp);
             t(3 + 4);
         }
     } else {
         t(7);
     }
-    m(0x3A) = A;
+    m(ram::kTemp) = A;
     t(4);
     m(static_cast<std::uint16_t>(tab::kVolTargetL + X)) = A;
     t(6);
-    A = static_cast<std::uint8_t>(m(0x3C) - m(0x3A));
+    A = static_cast<std::uint8_t>(m(0x3C) - m(ram::kTemp));
     t(3 + 2 + 3);
     m(static_cast<std::uint16_t>(tab::kVolTargetR + X)) = A;
     t(6);
@@ -1525,7 +1525,7 @@ void Driver::voice_sample(std::uint8_t xv) {
     t(9);
     set_ya(static_cast<std::uint16_t>(ya() + w16(0x24)));
     t(5);
-    s16(0x00, ya());
+    s16(ram::kPtr, ya());
     t(5);
     A = m(static_cast<std::uint16_t>(0x07EF + X));
     t(5);
@@ -1539,7 +1539,7 @@ void Driver::voice_sample(std::uint8_t xv) {
     m(0x0227) = m(static_cast<std::uint16_t>(0x0203 + X));
     t(5 + 5);
     iow(5, 5, io::kDspData, 0x09);
-    const std::uint16_t src = w16(0x00);
+    const std::uint16_t src = w16(ram::kPtr);
     for (int i = 0; i < 4; ++i) {
         m(static_cast<std::uint16_t>(0x0200 + X + i)) = rd(static_cast<std::uint16_t>(src + i));
         t(i == 0 ? 2 + 6 + 6 : 2 + 6 + 6);
@@ -1643,9 +1643,9 @@ void Driver::pitch_calc() {
         m(0x46) = A;
         t(4);
     }
-    m(0x3A) = m(static_cast<std::uint16_t>(0x1510 + Y));
+    m(ram::kTemp) = m(static_cast<std::uint16_t>(0x1510 + Y));
     t(5 + 4);
-    m(0x3B) = m(static_cast<std::uint16_t>(0x1600 + Y));
+    m(ram::kTemp + 1) = m(static_cast<std::uint16_t>(0x1600 + Y));
     t(5 + 4);
     A = static_cast<std::uint8_t>(0x0A - m(0x46));
     t(2 + 2 + 3);
@@ -1653,15 +1653,15 @@ void Driver::pitch_calc() {
         Y = A;
         t(2);
         for (;;) {
-            std::uint16_t v = w16(0x3A);
+            std::uint16_t v = w16(ram::kTemp);
             v >>= 1;
-            s16(0x3A, v);
+            s16(ram::kTemp, v);
             t(4 + 4);
             --Y;
             if (!br(Y != 0, 4, 6)) break;
         }
     }
-    set_ya(w16(0x3A));
+    set_ya(w16(ram::kTemp));
     t(5 + 5);
 }
 }  // namespace evermore::audio
