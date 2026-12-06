@@ -18,6 +18,7 @@
   "display_d3d11_hardware_readback",
   "display_d3d11_warp_readback",
   "display_mouse_back",
+  "display_presenter_factory",
   "display_scale_table",
   "dsp_brr_direct_gain",
   "field_matches_oracle",
@@ -68,44 +69,44 @@
  ],
  "progress": {
   "field_checkpoints_cgram": [
+   50,
+   50
+  ],
+  "field_checkpoints_chars": [
    53,
    53
   ],
-  "field_checkpoints_chars": [
-   56,
-   56
-  ],
   "field_checkpoints_hud": [
-   7,
-   7
+   4,
+   4
   ],
   "field_checkpoints_regs": [
-   52,
-   52
+   49,
+   49
   ],
   "field_checkpoints_tilemap": [
-   56,
-   56
+   53,
+   53
   ],
   "field_sequence_map2": [
    770,
    770
   ],
   "field_sequence_map3": [
-   619,
-   619
+   1819,
+   1819
   ],
   "field_sequence_map49": [
    1981,
    1981
   ],
   "field_sequence_map50": [
-   364,
-   364
+   974,
+   974
   ],
   "field_sequence_map70": [
-   2455,
-   2455
+   4588,
+   4588
   ],
   "load_menu_frames": [
    527,
@@ -124,8 +125,8 @@
    666
   ],
   "oracle_pixel_exact": [
-   76,
-   76
+   102,
+   102
   ],
   "ppu_dumps_pixel_exact": [
    119,
