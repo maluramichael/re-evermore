@@ -37,7 +37,8 @@ std::uint16_t CombatRom::hit_threshold(std::uint16_t evade, std::uint16_t chance
     return peek_u16(rom_, hirom_to_file(kHitCellBank) + cell);
 }
 
-FighterStats CombatRom::monster_stats(std::uint16_t record) const {
+std::optional<FighterStats> CombatRom::monster_stats(std::uint16_t record) const {
+    if (record < 0x8000) return std::nullopt;
     return parse_fighter_stats(rom_.subspan(hirom_to_file(kStatsBank) + record, kStatsSize));
 }
 

@@ -3,6 +3,7 @@
 // Trefferschwellen. Formate nach secret-of-evermore-re docs/combat.md ("Werteblock", "Trefferwurf").
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 
 #include "core/bytes.h"
 
@@ -34,9 +35,9 @@ public:
     // $8FB9BC-$8FBA24: Zeile nach dem Ausweichen des Ziels, Spalte nach der Trefferzahl des Angreifers (0 bis 100,
     // hit_chance). Liest wie das Original auch hinter der Tabelle weiter, wenn das Ausweichen über 102 liegt.
     std::uint16_t hit_threshold(std::uint16_t evade, std::uint16_t chance) const;
-    // Werteblock $8E:record eines Monsters. Nur record ab $8000 liegt in der ROM (darunter parse_fighter_stats auf
-    // dem WRAM).
-    FighterStats monster_stats(std::uint16_t record) const;
+    // Werteblock $8E:record eines Monsters. Leer unter $8000: dort liegt kein ROM, sondern das WRAM (Junge, Hund;
+    // dafür parse_fighter_stats auf dem Speicher der Szene).
+    std::optional<FighterStats> monster_stats(std::uint16_t record) const;
 
 private:
     Bytes rom_;

@@ -69,8 +69,9 @@ DamageEntry enter_damage(std::uint16_t damage, std::uint16_t state, std::uint16_
 
 // --- Beute, Geld, Erfahrung ($90855F) ----------------------------------------------------------------------------
 
-// $90856C: true heißt, das Monster stirbt mit Beute.
-bool roll_loot(std::uint8_t chance, RandomSource& random);
+// $90856C: true heißt, das Monster stirbt mit Beute. message_ring: $0B31 vor der Geldroutine; er zählt nur bei
+// Monstern, die 500 Geld oder mehr geben.
+bool roll_loot(const FighterStats& monster, std::uint16_t message_ring, RandomSource& random);
 
 // $8F8669: das Geld der gewählten Währung (32 Bit).
 std::uint32_t add_money(std::uint32_t money, std::uint16_t reward);

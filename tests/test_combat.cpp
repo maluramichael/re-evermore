@@ -85,6 +85,10 @@ void check_hit_rules() {
     check(hit_chance(monster, {true, false, false}) == 20, "Partnerabzug nur mit +$07 Bit 1");
     monster.flags = 0x0002;
     check(hit_chance(monster, {true, false, false}) == 0, "Partnerabzug: 20 - 29 wird 0");
+    monster.hit = 49;
+    check(hit_chance(monster, {true, false, false}) == 20, "Partnerabzug: 49 - 29 = 20");
+    monster.hit = 48;
+    check(hit_chance(monster, {true, false, false}) == 16, "Partnerabzug: 48 - 29 = 19, abgerundet 16");
     monster.hit = 500;
     check(hit_chance(monster, {}) == 100, "Trefferzahl höchstens 100");
     check(!immune_to_projectiles(monster), "ohne +$07 Bit 4 treffen Geschosse");
@@ -114,6 +118,8 @@ void check_power_and_damage() {
     check(roll_damage(2, 8, equal) == 0 && !equal.last_carry, "Stärke = Verteidigung / 4: Übertrag 0");
     FixedRandom high(0xFFFF);
     check(roll_damage(1250, 0, high) == 1562, "größter Wurf, ohne Deckel");
+    FixedRandom wide(0x8006);
+    check(roll_damage(0x7FFF, 0, wide) == 1, "der Übertrag des ASL ($8FC029) geht in die Addition ein");
 
     const DamageEntry capped = enter_damage(1170, 0, 0, 0);
     check(capped.amount == 999 && capped.flags == 0x0438, "Eintrag: höchstens 999");
@@ -125,10 +131,20 @@ void check_power_and_damage() {
 }
 
 void check_rewards() {
+    FighterStats monster;
+    monster.loot_chance = 8;
     FixedRandom six(6), eighty_five(85), high_bits(0x0F86);
-    check(roll_loot(8, six) && !six.last_carry, "Beutewert 6 unter 8: Beute");
-    check(!roll_loot(8, eighty_five), "Beutewert 85: keine Beute");
-    check(roll_loot(8, high_bits), "Beute: nur die unteren 7 Bit");
+    check(roll_loot(monster, 0, six) && !six.last_carry, "Beutewert 6 unter 8: Beute");
+    check(!roll_loot(monster, 0, eighty_five), "Beutewert 85: keine Beute");
+    check(roll_loot(monster, 0, high_bits), "Beute: nur die unteren 7 Bit");
+    monster.money = 499;
+    roll_loot(monster, 0x18, six);
+    check(!six.last_carry, "Beute: unter 500 Geld Übertrag 0");
+    monster.money = 500;
+    roll_loot(monster, 0x15, six);
+    check(!six.last_carry, "Beute: ab 500 Geld Übertrag 0 vor dem Ende des Meldungsrings");
+    roll_loot(monster, 0x18, six);
+    check(six.last_carry, "Beute: ab 500 Geld Übertrag 1 am Ende des Meldungsrings");
     check(add_money(0x0000FFFF, 2) == 0x00010001, "Geld mit Übertrag ins obere Wort");
 
     check(experience_recipients(0, 10).boy && experience_recipients(0, 10).dog, "beide bekommen Erfahrung");
@@ -227,8 +243,9 @@ void check_damage_vector(const FighterStats& robot, const DamageVector& v) {
 
 void check_loot_vector(const FighterStats& robot, const Words& words, int value, bool loot) {
     OracleRandom random(words);
-    const bool got = roll_loot(robot.loot_chance, random);
-    check(got == loot && (random.last & 0x7F) == value, "Beutewurf mit Wert " + std::to_string(value));
+    const bool got = roll_loot(robot, 0, random);
+    check(got == loot && (random.last & 0x7F) == value && !random.last_carry,
+          "Beutewurf mit Wert " + std::to_string(value));
 }
 
 // --- Läufe --------------------------------------------------------------------------------------------------------
@@ -353,7 +370,7 @@ private:
     std::uint16_t record_of(int frame, std::uint16_t figure) const { return run_.word(frame - 1, figure + 0x60u); }
     FighterStats stats(int frame, std::uint16_t figure) const {
         const std::uint16_t record = record_of(frame, figure);
-        if (record >= 0x8000) return rom_.monster_stats(record);
+        if (const auto monster = rom_.monster_stats(record)) return *monster;
         return parse_fighter_stats(run_.bytes(frame - 1, record, kStatsSize));
     }
     std::uint16_t threshold_of(const Event& e) const {
@@ -438,7 +455,10 @@ EVERMORE_TEST_DATA(combat_spec_vectors) {
     const auto bytes = evermore::test::load_europe_rom(rom_dir);
     if (bytes.empty()) return skip("Europa-ROM nicht lesbar");
     const CombatRom rom(bytes);
-    const FighterStats robot = rom.monster_stats(kGuardbotRecord);
+    check(!rom.monster_stats(0x0A26) && !rom.monster_stats(0x7FFF), "unter $8000 liegt kein Block in der ROM");
+    const auto record = rom.monster_stats(kGuardbotRecord);
+    if (!record) return check(false, "Guardbot: Werteblock in der ROM");
+    const FighterStats& robot = *record;
     check(robot.attack == 2 && robot.defense == 0 && robot.evade == 0 && robot.hit == 20 && robot.flags == 0,
           "Guardbot: Kampfwerte aus der ROM");
     check(robot.experience == 0 && robot.money == 0 && robot.loot_chance == 8, "Guardbot: Erfahrung, Geld, Beute");
@@ -457,10 +477,13 @@ EVERMORE_TEST_DATA(combat_oracle_runs) {
     const auto bytes = evermore::test::load_europe_rom(rom_dir);
     if (bytes.empty()) return skip("Europa-ROM nicht lesbar");
     const auto root = combat_runs_dir(rom_dir);
-    if (!evermore::test::require_dump(root / "run4" / "events.txt", "Kampfläufe")) return;
+    constexpr const char* kRuns[] = {"run2", "run3", "run4"};
+    for (const char* name : kRuns)
+        for (const char* file : {"events.txt", "rng.txt", "frames.bin"})
+            if (!evermore::test::require_dump(root / name / file, "Kampflauf")) return;
     const CombatRom rom(bytes);
     int hits = 0, damages = 0, entries = 0;
-    for (const char* name : {"run2", "run3", "run4"}) {
+    for (const char* name : kRuns) {
         CombatRun run(root / name);
         Replay replay(rom, run, name);
         replay.play();

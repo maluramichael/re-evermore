@@ -8,6 +8,8 @@ namespace {
 constexpr std::uint16_t kWeaponBazooka = 0x1A;  // $0ABA
 constexpr std::uint16_t kMaxDamage = 999;
 constexpr std::uint16_t kMaxLevel = 99;
+constexpr std::uint16_t kMoneyMessage = 500;      // $8F868D: ab so viel Geld kommt eine Meldung
+constexpr std::uint16_t kMessageRingLast = 0x18;  // $8CC8EB: letzter Platz des Meldungsrings
 
 // $80AD61: oberes Wort von n * Zufallswort, also eine Zahl in 0 bis n - 1.
 std::uint16_t scaled(std::uint16_t n, std::uint16_t value) {
@@ -60,7 +62,9 @@ std::uint16_t roll_damage(std::uint16_t power, std::uint16_t defense, RandomSour
     const bool carry = unclamped_base(power, defense) != 0;
     const std::uint16_t base = damage_base(power, defense);
     const std::uint16_t r = scaled(wrap16(base + 1), random.draw(carry));
-    return wrap16(3 * base + 2 * r) >> 2;
+    // $8FC026-$8FC02D: (r + Basis) * 2 + Basis, dann / 4. Das ADC nach dem ASL nimmt dessen Übertrag mit.
+    const std::uint16_t sum = wrap16(r + base);
+    return wrap16(wrap16(sum << 1) + base + (negative16(sum) ? 1 : 0)) >> 2;
 }
 
 DamageEntry enter_damage(std::uint16_t damage, std::uint16_t state, std::uint16_t flags14, std::uint16_t flags) {
@@ -71,10 +75,12 @@ DamageEntry enter_damage(std::uint16_t damage, std::uint16_t state, std::uint16_
     return {damage, 0x0438};
 }
 
-bool roll_loot(std::uint8_t chance, RandomSource& random) {
-    // Übertrag 0 aus CMP #500 der Geldroutine davor ($8F868D). Gibt ein Monster 500 oder mehr, geht sie einen anderen
-    // Weg (Meldung), dessen Übertrag nicht hergeleitet ist.
-    return (random.draw(false) & 0x7F) < chance;
+bool roll_loot(const FighterStats& monster, std::uint16_t message_ring, RandomSource& random) {
+    // Der Übertrag stammt aus der Geldroutine davor. Kurzer Weg: der von CMP #500 ($8F868D, Sprung mit BMI). Mit
+    // Meldung: $8CC8E4 lässt ihn nur gesetzt, wenn der Ringzeiger auf dem letzten Platz stand.
+    const bool quiet = cmp_negative(monster.money, kMoneyMessage);
+    const bool carry = quiet ? monster.money >= kMoneyMessage : message_ring == kMessageRingLast;
+    return (random.draw(carry) & 0x7F) < monster.loot_chance;
 }
 
 std::uint32_t add_money(std::uint32_t money, std::uint16_t reward) {
