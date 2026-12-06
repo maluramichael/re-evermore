@@ -10,8 +10,11 @@ A new engine for Secret of Evermore (Squaresoft, SNES, 1995), written in C++ for
 <!-- gallery:start -->
 | | |
 |---|---|
-| ![Glass hall of the castle (map 16)](docs/images/glass-hall.jpg)<br>Glass hall of the castle (map 16) | ![Thraxx's arena (map 24)](docs/images/thraxx.jpg)<br>Thraxx's arena (map 24) |
-| ![Jungle with the alchemist's hut (map 1)](docs/images/alchemist-hut.jpg)<br>Jungle with the alchemist's hut (map 1) | ![Lava paths (map 60)](docs/images/lava-paths.jpg)<br>Lava paths (map 60) |
+| ![Title screen](docs/images/title.jpg)<br>Title screen | ![Title sequence with the lightning, frame by frame like the original](docs/images/title-bolts.gif)<br>Title sequence with the lightning, frame by frame like the original |
+| ![Name entry](docs/images/name.jpg)<br>Name entry | ![Podunk, 1965: the intro runs on the game's own scripts](docs/images/podunk.jpg)<br>Podunk, 1965: the intro runs on the game's own scripts |
+| ![Boy and dog in front of the Bijou](docs/images/bijou.jpg)<br>Boy and dog in front of the Bijou | ![The professor's villa](docs/images/villa-gate.jpg)<br>The professor's villa |
+| ![Inside the villa](docs/images/villa-hall.jpg)<br>Inside the villa | ![The experiment, with the game's own text engine](docs/images/professor.jpg)<br>The experiment, with the game's own text engine |
+| ![Glass hall of the castle, whole map drawn from the ROM data (map 16)](docs/images/glass-hall.jpg)<br>Glass hall of the castle, whole map drawn from the ROM data (map 16) | ![Jungle with the alchemist's hut, whole map (map 1)](docs/images/alchemist-hut.jpg)<br>Jungle with the alchemist's hut, whole map (map 1) |
 <!-- gallery:end -->
 
 ## Status

@@ -86,6 +86,11 @@ EVERMORE_TEST(app_options) {
     o = parse_options({L"-rom", L"x.sfc", L"-check"});
     check(o.error.empty() && o.rom == L"x.sfc" && o.check_only, "-rom x.sfc -check");
     check(!parse_options({L"-check"}).error.empty(), "-check ohne -rom ist ein Fehler");
+    o = parse_options({L"-rom", L"x.sfc", L"-shot", L"a.bmp", L"-shot-at", L"2200"});
+    check(o.error.empty() && o.shot_at == 2200 && o.background, "-shot-at 2200 mit -shot");
+    check(!parse_options({L"-rom", L"x.sfc", L"-shot-at", L"5"}).error.empty(), "-shot-at ohne -shot ist ein Fehler");
+    check(!parse_options({L"-rom", L"x.sfc", L"-shot", L"a.bmp", L"-shot-at", L"-1"}).error.empty(),
+          "-shot-at nur ab 0");
     check(!parse_options({L"-quit", L"abc"}).error.empty(), "-quit ohne Zahl ist ein Fehler");
     check(!parse_options({L"-fullscreen"}).error.empty(), "unbekannte Option ist ein Fehler");
     check(parse_options({L"-background"}).background, "-background");

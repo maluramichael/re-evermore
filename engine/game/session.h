@@ -43,6 +43,9 @@ public:
     Image picture() const { return game_->picture(); }
     // Spielt im Fenster, bis es geschlossen wird oder quit_after Sekunden um sind (< 0: ohne Grenze).
     void run(Window& window, double quit_after);
+    // Spielt ohne Echtzeit bis zum Bild frame der Szene und gibt dessen Bild zurück (Galerie, -shot-at); leer, wenn
+    // das Fenster vorher zugeht oder das Bild in kMaxShotSteps Logikbildern nicht kommt.
+    std::optional<Image> shoot(Window& window, int frame);
 
 private:
     // Reihenfolge: das Spiel zuerst abbauen (es ruft den Ton), dann den Ton, dann die Daten.

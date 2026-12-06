@@ -17,6 +17,9 @@ struct Options {
     bool version = false;     // -version
     std::optional<int> room;  // -room <id>: Kartenansicht dieser Karte (0 bis 126) statt Einschalten
     std::wstring shot;        // -shot <datei.bmp>: ganze Karte als Bild speichern und beenden, setzt -background
+    // -shot-at <bild>: statt der ganzen Karte das Bild des Ablaufs (Einschalten, -start, -keys) bei diesem Bild
+    // aufnehmen, ohne Echtzeit so schnell wie möglich gespielt (Galerie, tools/shots.ps1).
+    int shot_at = -1;
     // Anzeige (HANDBUCH.md Abschnitt 5 bis 7). -mode window|borderless|exclusive: Startmodus und Ziel von Alt+Enter,
     // ohne -mode gilt der zuletzt gespeicherte; -borders blur|black; -integer on|off; -renderer d3d11|warp.
     std::optional<DisplayMode> mode;

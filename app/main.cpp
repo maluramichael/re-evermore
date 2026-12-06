@@ -1,5 +1,6 @@
 // evermore.exe: Engine für Secret of Evermore (Stand: Szenenablauf vom Logo bis zur ersten Karte, engine/game).
-//   evermore.exe [-rom <datei>] [-room <id>] [-shot <datei.bmp>] [-check] [-background] [-quit <s>] [-version]
+//   evermore.exe [-rom <datei>] [-room <id>] [-shot <datei.bmp>] [-shot-at <bild>] [-check] [-background] [-quit <s>]
+//   [-version]
 //                [-mode window|borderless|exclusive] [-borders blur|black] [-integer on|off]
 //                [-renderer d3d11|warp] [-start <prüfpunkt>] [-hz 50|60] [-sram <datei.srm>] [-keys <liste>]
 // Exitcodes: 0 ok, 1 Fehler, 2 ROM unbekannt oder nicht unterstützt, 3 ROM fehlt oder nicht lesbar.
@@ -48,7 +49,7 @@ int run(const Options& o) {
         if (c.status == RomStatus::Missing) return report(describe(c)), 3;
         if (c.status != RomStatus::Supported) return report(describe(c)), 2;
         if (o.check_only) return 0;
-        if (!o.shot.empty()) {
+        if (!o.shot.empty() && o.shot_at < 0) {
             const Room room = read_room(rom, o.room.value_or(kCathedralRoom));
             const Image whole = draw_room_ppu(room);  // ganze Karte über die PPU, Ausschnitt für Ausschnitt
             if (!save_bmp(whole, o.shot)) return report("Could not write " + narrow(o.shot)), 1;
@@ -70,6 +71,12 @@ int run(const Options& o) {
     wo.renderer = o.renderer;
     if (mode != DisplayMode::Window) wo.fullscreen = mode;  // Ziel von Alt+Enter
     Window window(wo);
+    if (session && o.shot_at >= 0) {
+        const std::optional<Image> img = session->shoot(window, o.shot_at);
+        if (!img || !save_bmp(*img, o.shot)) return report("No shot at frame " + std::to_string(o.shot_at)), 1;
+        log_line("shot: " + narrow(o.shot) + " bei Bild " + std::to_string(o.shot_at));
+        return 0;
+    }
     if (session) window.present(session->picture());  // das Fenster schreibt das Gerät ins Protokoll
     window.set_mode(mode);  // nach dem ersten Bild: exklusiv braucht das Gerät; im Hintergrundmodus wirkungslos
     const auto start = std::chrono::steady_clock::now();

@@ -3,14 +3,18 @@
 #   pwsh -File tools/shots.ps1 -Check                                  nur prüfen: Galerie im README passt zu
 #                                                                      docs/images/shots.txt, alle Bilder da
 # Vorlage: re-playbook/templates/tools/shots.ps1 (nach re-nfsu tools/shots.ps1; HANDBUCH.md Abschnitt 21).
-# Im Projekt nur den Block "Projekt" anpassen und docs/images/shots.txt schreiben.
 #
 # docs/images/shots.txt, je Zeile:  name | Bildunterschrift (englisch) | Argumente der Engine
-#   menu  | Main menu                  | -mode menu -shot-at 4
-#   chapel| The hero at the chapel     | -level 1 -cam 1200,800 -shot-at 6
-# Jede Aufnahme: Engine im Hintergrundmodus (minimiert, ohne Fokus, ohne Ton), feste Auflösung, Bild aus dem eigenen
-# Bildspeicher (-shot), dann als JPEG nach docs/images/<name>.jpg. Die Engine muss im Aufnahmemodus deterministisch
-# sein (feste Zeitschritte, fester Zufall), damit dieselbe Szene dasselbe Bild ergibt.
+#   glass-hall | Glass hall of the castle (map 16) | -room 16                      ganze Karte (-shot)
+#   title      | Title screen                      | -shot-at 1900                  Bild 1900 des Ablaufs
+#   intro      | Podunk, 1965                      | -keys @docs/images/keys-boy.txt -shot-at 3450
+#   bolts      | Title lightning                   | -gif 1560 1860 3               animiert
+# "@<pfad>" steht für den Inhalt der Datei (lange -keys-Listen). "-gif <von> <bis> <schritt>" nimmt die Bilder von..bis
+# mit -shot-at auf und macht daraus docs/images/<name>.gif in halber Breite (Pillow über uv, 60 Bilder je Sekunde
+# geteilt durch den Schritt).
+# Jede Aufnahme: Engine im Hintergrundmodus (minimiert, ohne Fokus, ohne Ton), Bild aus dem eigenen Bildspeicher
+# (-shot), dann als JPEG nach docs/images/<name>.jpg. Der Ablauf ist deterministisch (fester Logik-Takt, -shot-at
+# spielt ohne Echtzeit), dieselbe Zeile ergibt dasselbe Bild.
 # Danach steht die Galerie zwischen <!-- gallery:start --> und <!-- gallery:end --> im README (zwei Spalten).
 # -Copy legt die Bilder zusätzlich mit Zeitstempel als Beleg ab (z. B. <Bilderordner>/).
 param([string[]]$Only = @(), [string]$Copy = "", [switch]$Check)
@@ -23,6 +27,7 @@ $Fixed = @()                             # gilt für jede Aufnahme (-res und -mu
 $ShotAt = "-shot"                        # Schalter für die Bilddatei (BMP)
 $Limit = 120                             # Sekunden je Aufnahme
 $Width = 1024                            # Breite der JPEGs im Repo
+$GifWidth = 512                          # Breite der GIFs
 
 $repo = Split-Path -Parent $PSScriptRoot
 $images = Join-Path $repo "docs/images"
@@ -31,13 +36,23 @@ if (-not (Test-Path $list)) { throw "docs/images/shots.txt fehlt" }
 $shots = Get-Content $list -Encoding utf8 | Where-Object { $_.Trim() -and -not $_.TrimStart().StartsWith("#") } | ForEach-Object {
 	$name, $caption, $argLine = $_ -split "\|", 3 | ForEach-Object { $_.Trim() }
 	if ($name -notmatch '^[a-z0-9-]+$') { throw "Name '$name' in shots.txt: nur a-z, 0-9 und -" }
-	[pscustomobject]@{ Name = $name; Caption = $caption; Args = @(-split $argLine) }
+	$words = @(-split $argLine | ForEach-Object {
+			if ($_.StartsWith("@")) { (Get-Content (Join-Path $repo $_.Substring(1)) -Raw).Trim() } else { $_ }
+		})
+	$gif = $null
+	$i = [array]::IndexOf($words, "-gif")
+	if ($i -ge 0) {
+		$gif = @([int]$words[$i + 1], [int]$words[$i + 2], [int]$words[$i + 3])
+		$words = @($words | Select-Object -First $i) + @($words | Select-Object -Skip ($i + 4))
+	}
+	$ext = if ($gif) { "gif" } else { "jpg" }
+	[pscustomobject]@{ Name = $name; Caption = $caption; Args = $words; Gif = $gif; Ext = $ext }
 }
 
 function Get-Gallery {
 	$rows = @("| | |", "|---|---|")
 	for ($i = 0; $i -lt $shots.Count; $i += 2) {
-		$cells = foreach ($s in $shots[$i..([Math]::Min($i + 1, $shots.Count - 1))]) { "![$($s.Caption)](docs/images/$($s.Name).jpg)<br>$($s.Caption)" }
+		$cells = foreach ($s in $shots[$i..([Math]::Min($i + 1, $shots.Count - 1))]) { "![$($s.Caption)](docs/images/$($s.Name).$($s.Ext))<br>$($s.Caption)" }
 		if (@($cells).Count -eq 1) { $cells = @($cells) + "" }
 		$rows += "| $($cells -join ' | ') |"
 	}
@@ -54,7 +69,7 @@ $readmePath = Join-Path $repo "README.md"
 $readme = (Get-Content $readmePath -Raw -Encoding utf8) -replace "`r`n", "`n"
 
 if ($Check) {
-	$missing = @($shots | Where-Object { -not (Test-Path (Join-Path $images "$($_.Name).jpg")) } | ForEach-Object { "docs/images/$($_.Name).jpg" })
+	$missing = @($shots | Where-Object { -not (Test-Path (Join-Path $images "$($_.Name).$($_.Ext)")) } | ForEach-Object { "docs/images/$($_.Name).$($_.Ext)" })
 	$stale = (Set-Gallery $readme) -ne $readme
 	if ($missing.Count) { Write-Host "Bilder fehlen: $($missing -join ', ')" }
 	if ($stale) { Write-Host "Galerie im README passt nicht zu docs/images/shots.txt: pwsh -File tools/shots.ps1" }
@@ -73,31 +88,61 @@ $jpeg = [System.Drawing.Imaging.ImageCodecInfo]::GetImageEncoders() | Where-Obje
 $quality = [System.Drawing.Imaging.EncoderParameters]::new(1)
 $quality.Param[0] = [System.Drawing.Imaging.EncoderParameter]::new([System.Drawing.Imaging.Encoder]::Quality, [long]88)
 $stamp = Get-Date -Format "yyyyMMdd-HHmmss"
+
+# Ein Bild der Engine als BMP; $null, wenn keins kam.
+function Invoke-Shot([string[]]$argList, [string]$bmp) {
+	Remove-Item $bmp -ErrorAction SilentlyContinue
+	$argv = @("-rom", "`"$rom`"") + $Fixed + @($argList | ForEach-Object { if ($_ -match '\s') { "`"$_`"" } else { $_ } }) + @($ShotAt, "`"$bmp`"")
+	$p = Start-Process (Join-Path $bin $Exe) -ArgumentList $argv -WorkingDirectory $bin -WindowStyle Minimized -PassThru
+	if (-not $p.WaitForExit($Limit * 1000)) { $p.Kill(); Write-Host "$(Split-Path -Leaf $bmp): Zeitgrenze" }
+	if (Test-Path $bmp) { return $bmp }
+	Write-Host "$(Split-Path -Leaf $bmp): kein Bild (Exit $($p.ExitCode))"
+	return $null
+}
+
+# Pixelgrafik nächster Nachbar statt bikubisch, sonst verschwimmen die Kacheln (re-evermore).
+function Save-Scaled([string]$bmp, [string]$out, [int]$w, $format) {
+	$src = [System.Drawing.Image]::FromFile($bmp)
+	$h = [int][Math]::Round($src.Height * $w / $src.Width)
+	$dst = [System.Drawing.Bitmap]::new($w, $h)
+	$g = [System.Drawing.Graphics]::FromImage($dst)
+	$g.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::NearestNeighbor
+	$g.PixelOffsetMode = [System.Drawing.Drawing2D.PixelOffsetMode]::Half
+	$g.DrawImage($src, 0, 0, $w, $h)
+	$g.Dispose(); $src.Dispose()
+	if ($format) { $dst.Save($out, $format) } else { $dst.Save($out, $jpeg, $quality) }
+	$dst.Dispose()
+}
+
 $failed = @()
 foreach ($s in $shots) {
 	if ($Only.Count -and $Only -notcontains $s.Name) { continue }
-	$bmp = Join-Path $tmp "$($s.Name).bmp"
-	Remove-Item $bmp -ErrorAction SilentlyContinue
-	$argv = @("-rom", "`"$rom`"") + $Fixed + $s.Args + @($ShotAt, "`"$bmp`"")
-	$p = Start-Process (Join-Path $bin $Exe) -ArgumentList $argv -WorkingDirectory $bin -WindowStyle Minimized -PassThru
-	if (-not $p.WaitForExit($Limit * 1000)) { $p.Kill(); Write-Host "$($s.Name): Zeitgrenze" }
-	if (-not (Test-Path $bmp)) { Write-Host "$($s.Name): kein Bild (Exit $($p.ExitCode))"; $failed += $s.Name; continue }
-	$src = [System.Drawing.Image]::FromFile($bmp)
-	$h = [int][Math]::Round($src.Height * $Width / $src.Width)
-	$dst = [System.Drawing.Bitmap]::new($Width, $h)
-	$g = [System.Drawing.Graphics]::FromImage($dst)
-	# re-evermore: Pixelgrafik nächster Nachbar statt bikubisch, sonst verschwimmen die 16x16-Kacheln.
-	$g.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::NearestNeighbor
-	$g.PixelOffsetMode = [System.Drawing.Drawing2D.PixelOffsetMode]::Half
-	$g.DrawImage($src, 0, 0, $Width, $h)
-	$g.Dispose(); $src.Dispose()
-	$out = Join-Path $images "$($s.Name).jpg"
-	$dst.Save($out, $jpeg, $quality)
-	$dst.Dispose()
-	Remove-Item $bmp
+	$out = Join-Path $images "$($s.Name).$($s.Ext)"
+	if ($s.Gif) {
+		$dir = Join-Path $tmp $s.Name
+		Remove-Item $dir -Recurse -Force -ErrorAction SilentlyContinue
+		New-Item -ItemType Directory -Force $dir | Out-Null
+		$from, $to, $step = $s.Gif
+		$n = 0
+		for ($f = $from; $f -le $to; $f += $step) {
+			$bmp = Invoke-Shot ($s.Args + @("-shot-at", "$f")) (Join-Path $tmp "$($s.Name)-frame.bmp")
+			if (-not $bmp) { break }
+			Save-Scaled $bmp (Join-Path $dir ("{0:D5}.png" -f $n++)) $GifWidth ([System.Drawing.Imaging.ImageFormat]::Png)
+			Remove-Item $bmp
+		}
+		$ms = [int](1000 * $step / 60)
+		uv run --no-project --with "pillow==11.*" python -c "import glob,sys;from PIL import Image;fs=sorted(glob.glob(sys.argv[1]+'/*.png'));ims=[Image.open(f).convert('RGB') for f in fs];ims[0].save(sys.argv[2],save_all=True,append_images=ims[1:],duration=int(sys.argv[3]),loop=0,optimize=True)" $dir $out $ms
+		if ($LASTEXITCODE -ne 0 -or $n -eq 0) { $failed += $s.Name; continue }
+		Remove-Item $dir -Recurse -Force
+	} else {
+		$bmp = Invoke-Shot $s.Args (Join-Path $tmp "$($s.Name).bmp")
+		if (-not $bmp) { $failed += $s.Name; continue }
+		Save-Scaled $bmp $out $Width $null
+		Remove-Item $bmp
+	}
 	if ($Copy) {
 		New-Item -ItemType Directory -Force $Copy | Out-Null
-		Copy-Item $out (Join-Path $Copy "$stamp-$($s.Name).jpg")
+		Copy-Item $out (Join-Path $Copy "$stamp-$($s.Name).$($s.Ext)")
 	}
 	Write-Host "$($s.Name): $out"
 }

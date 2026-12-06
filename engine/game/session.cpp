@@ -19,6 +19,8 @@ namespace evermore::game {
 namespace {
 
 using Seconds = std::chrono::duration<double>;
+// Höchstens so viele Logikbilder spielt eine Aufnahme (-shot-at), gut 30 Minuten Spiel mit 60 Hz.
+constexpr int kMaxShotSteps = 120000;
 
 std::unique_ptr<Scene> first_scene(GameData& data, const SessionOptions& o, std::string& start, std::string& error) {
     if (!o.start.empty()) {
@@ -83,6 +85,20 @@ std::unique_ptr<Session> Session::create(SessionOptions o, std::string& error) {
         return nullptr;
     }
     return s;
+}
+
+std::optional<Image> Session::shoot(Window& window, int frame) {
+    if (script_) game_->set_before_step([this, hwnd = window.hwnd()](int f) { script_->send(hwnd, f); });
+    const debug::KeyDown keys = [&window](int vk) { return window.key_down(vk); };
+    // Ein Logikbild je Durchlauf, damit die Tasten des Testkanals vor ihrem Bild im Fenster ankommen.
+    for (int step = 0; step < kMaxShotSteps && window.pump(); ++step) {
+        if (game_->flow().scene().frame() >= frame) return game_->picture();
+        game_->update(keys, 1);
+    }
+    const Scene& end = game_->flow().scene();
+    log_line("shot: Bild " + std::to_string(frame) + " nicht erreicht, Ende in " + end.name() + " bei Bild " +
+             std::to_string(end.frame()));
+    return std::nullopt;
 }
 
 void Session::run(Window& window, double quit_after) {

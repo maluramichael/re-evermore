@@ -1,6 +1,14 @@
 # Galerie (HANDBUCH.md Abschnitt 21): name | Bildunterschrift (englisch) | Argumente der Engine
-# Jedes Bild ist eine ganze Karte, von evermore.exe aus der eigenen Extraktion gezeichnet (-shot), ohne Figuren.
-glass-hall | Glass hall of the castle (map 16) | -room 16
-thraxx | Thraxx's arena (map 24) | -room 24
-alchemist-hut | Jungle with the alchemist's hut (map 1) | -room 1
-lava-paths | Lava paths (map 60) | -room 60
+# Alles aus evermore.exe: -room zeichnet eine ganze Karte (ohne Figuren), -shot-at nimmt ein Bild des Spielablaufs
+# auf (Einschalten, Titel, Namenseingabe, Vorspann), -gif eine Folge davon. keys-boy.txt tippt "Boy" ein wie der
+# Lauf des Mesen-Orakels (aus dessen trace.csv, Spalte held).
+title | Title screen | -shot-at 1900
+title-bolts | Title sequence with the lightning, frame by frame like the original | -gif 1640 1880 3
+name | Name entry | -keys @docs/images/keys-boy.txt -shot-at 2596
+podunk | Podunk, 1965: the intro runs on the game's own scripts | -keys @docs/images/keys-boy.txt -shot-at 3450
+bijou | Boy and dog in front of the Bijou | -keys @docs/images/keys-boy.txt -shot-at 3950
+villa-gate | The professor's villa | -keys @docs/images/keys-boy.txt -shot-at 5450
+villa-hall | Inside the villa | -keys @docs/images/keys-boy.txt -shot-at 6200
+professor | The experiment, with the game's own text engine | -keys @docs/images/keys-boy.txt -shot-at 6450
+glass-hall | Glass hall of the castle, whole map drawn from the ROM data (map 16) | -room 16
+alchemist-hut | Jungle with the alchemist's hut, whole map (map 1) | -room 1

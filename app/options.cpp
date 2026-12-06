@@ -43,6 +43,11 @@ bool parse_base(const std::wstring& a, const std::wstring& v, Options& o) {
     } else if (a == L"-shot") {
         o.shot = v;
         o.background = true;  // unbeaufsichtigt (HANDBUCH.md Abschnitt 21)
+    } else if (a == L"-shot-at") {
+        wchar_t* end = nullptr;
+        const long n = std::wcstol(v.c_str(), &end, 10);
+        if (!end || *end || n < 0 || n > 1000000) o.error = L"-shot-at expects a frame 0 to 1000000";
+        o.shot_at = static_cast<int>(n);
     } else {
         return false;
     }
@@ -103,6 +108,7 @@ void check_needs_rom(Options& o) {
     if (!o.start.empty()) o.error = L"-start needs -rom <file>";
     if (!o.sram.empty()) o.error = L"-sram needs -rom <file>";
     if (!o.keys.empty()) o.error = L"-keys needs -rom <file>";
+    if (o.shot_at >= 0 && o.shot.empty()) o.error = L"-shot-at needs -shot <file.bmp>";
 }
 
 }  // namespace
