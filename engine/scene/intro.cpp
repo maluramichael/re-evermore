@@ -31,45 +31,9 @@ constexpr std::uint32_t kSoundTable = 0x8C8700;  // Wort je Klangnummer (Byte-Ab
 constexpr std::uint16_t kParallaxX = 0x22FA, kParallaxY = 0x22FB, kParallaxSubX = 0x2417, kParallaxAddX = 0x241B;
 constexpr std::size_t kTextColors = 0x0424E4;  // $C4:24E4: CGRAM 0-3 der Textfenster (docs/text.md)
 
-// Bilder vom MUSIC-Befehl bis zum nächsten Befehl (Lied hochladen mit abgeschaltetem NMI, $8CDABF), gemessen je
-// Befehl im Mitschnitt intro_trace.lua. Die Dauer hängt an der CPU-Zeit des Hochladens (Liedgröße) und der Lage im
-// Bild. Das Hochladen endet mitten im Bild; der Rest des Durchlaufs reicht dann bei allen Messpunkten über den
-// nächsten NMI, der nächste Durchlauf kommt ein Bild später (resume_lag_).
-struct Measured {
-    std::uint32_t at;  // Adresse des Befehls bzw. Karte
-    int frames;
-};
-constexpr std::array<Measured, 7> kMusicFrames = {
-    {{0x93E8B8, 85}, {0x93E9D9, 63}, {0x93EBE4, 84}, {0x9CE145, 76}, {0x9CC56D, 63}, {0x9CC5C2, 84}, {0x9CC8F8, 75}}};
-// Bilder des Kartenladers $908E95 nach screen_off bis zum ersten Befehl des Kartenskripts, gemessen je Zielkarte. Wie
-// beim Lied endet der Lader mitten im Bild und der Durchlauf danach reicht über den nächsten NMI (resume_lag_).
-constexpr std::array<Measured, 4> kMapLoadFrames = {{{2, 21}, {50, 20}, {3, 25}, {70, 29}}};
-
-// Bilder, die das Original beim Setzen eines Texts ohne Wartestelle verliert (CPU-Zeit des Setzers, keine
-// Wartestelle im Code; Mitschnitt intro_wait_watch.lua: zwischen SHOW_TEXT und dem nächsten Befehl kein $80858C),
-// je Befehl gemessen. Die Engine wartet dort ebenso lange, damit die Bildnummern gleich bleiben.
-constexpr std::array<Measured, 2> kTextLagFrames = {{{0x93E96F, 2}, {0x93EA16, 1}}};
-
-// Farbblende $97: gemessen mit intro_cost_watch.lua (Bildzeile je Befehl) kostet eine gemischte Farbe etwa 2,4
-// Bildzeilen, eine kopierte (Anteil 0 oder ab 256) etwa eine. Ob der Durchlauf damit ins nächste Bild läuft, hängt
-// auch an der übrigen Arbeit des Durchlaufs (Figuren, noch nicht nachgebaut): beim Blitz der Explosion reicht schon
-// das Kopieren von 143 Farben (Takt $1800), beim Zurückblenden nicht (Takt $1896). Deshalb je Stelle gemessen
-// (Adresse der letzten Blende im Durchlauf): Bilder ohne Durchlauf danach, mit und ohne Mischen.
-struct FadeLag {
-    std::uint32_t at;
-    int mixed, copied;
-};
-constexpr std::array<FadeLag, 2> kFadeLag = {{{0x93DB90, 1, 1}, {0x93DBCB, 1, 0}}};
-
 // $8CB2F2: Breite * Höhe * 16 Byte Kacheln, je voller Block von $800 Byte ein Bild.
 int window_clear_frames(int width, int height) {
     return (width * height * 16) >> 11;
-}
-
-int measured(std::span<const Measured> table, std::uint32_t at) {
-    for (const auto& m : table)
-        if (m.at == at) return m.frames;
-    return -1;
 }
 
 }  // namespace
@@ -96,7 +60,7 @@ IntroScene::IntroScene(Bytes rom, RoomLookup rooms, std::span<const std::uint8_t
       pattern_(window_pattern(rom)),
       rooms_(std::move(rooms)),
       frame_(load_frame - 1),
-      first_pass_frame_(load_frame + kLoadFrames) {
+      first_pass_frame_(load_frame + 1) {
     for (std::size_t i = 0; i < text_colors_.size(); ++i) text_colors_[i] = read_u16(rom, kTextColors + 2 * i);
     hud_ = read_hud_assets(rom);
     std::copy_n(memory.begin(), std::min(memory.size(), vm_.mem.size()), vm_.mem.begin());
@@ -183,10 +147,6 @@ void IntroScene::step() {
         compose(shown_);
     }
     if (frame_ < first_pass_frame_) return;  // Lader von Karte 49, Bild abgeschaltet
-    if (lag_frames_ > 0) {                   // der vorige Durchlauf rechnet noch (Farbblende)
-        --lag_frames_;
-        return;
-    }
     if (!waits_.empty()) {
         const Wait w = std::move(waits_.front());
         waits_.erase(waits_.begin());
@@ -241,11 +201,7 @@ void IntroScene::inner_pass() {
 void IntroScene::end_pass() {
     // Rest eines Durchlaufs nach dem Läufer: Figuren (fehlen noch), Blende $8EE5AE, Karte $90983E mit Kamera.
     script::step_fade(vm_);
-    // Nach dem Hochladen eines Lieds oder dem Kartenlader läuft dieser Teil schon im nächsten Bild (Port-Protokoll:
-    // das Kommando $28 aus $8C89B7 kommt ein Bild nach dem des Befehls).
-    tail_frame_ = resume_lag_ ? 1 : 0;
     volume_step();
-    tail_frame_ = 0;
     field_->tick_objects();
     script::move_camera(vm_);
     sync_field_camera();
@@ -255,18 +211,6 @@ void IntroScene::end_pass() {
     snes_->stream(*field_);
     snes_->stamp(*field_);
     snes_->sync(*field_);
-    if (fade_at_) {
-        const auto it =
-            std::find_if(kFadeLag.begin(), kFadeLag.end(), [this](const FadeLag& l) { return l.at == fade_at_; });
-        if (it == kFadeLag.end())
-            vm_.fail("Farbblende ohne gemessene Rechenzeit");
-        else
-            lag_frames_ = fade_mixed_ ? it->mixed : it->copied;
-    }
-    fade_at_ = 0;
-    fade_mixed_ = false;
-    if (resume_lag_) lag_frames_ = std::max(lag_frames_, 1);
-    resume_lag_ = false;
 }
 
 void IntroScene::sync_field_camera() {
@@ -288,11 +232,6 @@ void IntroScene::wait_frames(int n, bool nmi, std::function<void()> then) {
     vm_.suspend();
 }
 
-std::uint32_t IntroScene::op_address() const {
-    // Befehlsbyte des laufenden Befehls mit einem Byte Operand (pc steht dahinter)
-    return (vm_.pc() & 0xFF0000) | u16((vm_.pc() & 0xFFFF) - 2);
-}
-
 // ---------------------------------------------------------------------------------------------------------------
 // ScriptHost
 // ---------------------------------------------------------------------------------------------------------------
@@ -306,9 +245,8 @@ void IntroScene::music(std::uint8_t id) {
     const int song = vm_.rom16(t);
     if (!(song & 0x8000)) vm_.w16(kSong, u16(song + 1));
     vm_.mem[kApuCounter] = 3;  // ponytail: Lied 0 (ohne $06) kommt im Vorspann nicht vor
-    const int frames = measured(kMusicFrames, op_address());
-    if (frames < 0) return vm_.fail("MUSIC ohne gemessene Ladezeit");
-    wait_frames(frames, false, [this] { resume_lag_ = true; });
+    // Das Hochladen hält im Original die Hauptschleife an (NMI aus, je nach Lied 60-85 Bilder); verlorene Takte baut
+    // die Engine nicht nach (docs/plan.md), der Befehl ist sofort fertig.
 }
 
 void IntroScene::send_apu(std::uint8_t cmd, std::uint16_t param) {
@@ -317,8 +255,7 @@ void IntroScene::send_apu(std::uint8_t cmd, std::uint16_t param) {
     std::uint8_t& counter = vm_.mem[kApuCounter];
     counter = static_cast<std::uint8_t>(counter + 1);
     if (counter == 0) counter = 1;
-    apu_.push_back(
-        {frame_ + tail_frame_, cmd, static_cast<std::uint8_t>(param), static_cast<std::uint8_t>(param >> 8)});
+    apu_.push_back({frame_, cmd, static_cast<std::uint8_t>(param), static_cast<std::uint8_t>(param >> 8)});
 }
 
 void IntroScene::sound(std::uint8_t id) {
@@ -399,8 +336,6 @@ void IntroScene::color_fade(const ColorFade& f) {
         const auto n = static_cast<std::size_t>((f.first + i) & 0xFF);
         field_->colors[n] = script::fade_color(field_->palette[n], f);
     }
-    fade_at_ = f.at;
-    fade_mixed_ = fade_mixed_ || (f.factor > 0 && f.factor < 0x100 && f.count > 0);
 }
 
 void IntroScene::set_layers(std::array<std::uint8_t, 4> v) {
@@ -408,8 +343,7 @@ void IntroScene::set_layers(std::array<std::uint8_t, 4> v) {
 }
 
 void IntroScene::change_map(int map, std::uint16_t x, std::uint16_t y, std::function<void()> then) {
-    const int frames = measured(kMapLoadFrames, static_cast<std::uint32_t>(map));
-    if (frames < 0) return vm_.fail("Kartenwechsel ohne gemessene Ladezeit");
+    // Der Lader $908E95 rechnet im Original 20-29 Bilder ohne Durchlauf; verlorene Takte baut die Engine nicht nach.
     const FieldCarry carry = snes_->carry();
     const std::vector<std::uint8_t> vram = snes_->vram;
     for (std::size_t i = 0; i < field_->palette.size(); ++i)
@@ -420,10 +354,7 @@ void IntroScene::change_map(int map, std::uint16_t x, std::uint16_t y, std::func
     reset_bg3_map();
     for (const std::uint16_t p : {script::kBoy, script::kDog})
         if (const std::uint16_t f = vm_.r16(p)) actors_.place(vm_, f, x, y);
-    wait_frames(frames, true, [this, then] {
-        resume_lag_ = true;
-        then();
-    });
+    then();
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -464,11 +395,9 @@ void IntroScene::show_text(int id) {
     writer_.emplace(text_, font_, text_raw(rom_, id), std::array<std::string, 0x30>{}, true);
     pause_left_ = 0;
     clear_waits_ = 0;
-    const std::uint32_t at = (vm_.pc() & 0xFF0000) | u16((vm_.pc() & 0xFFFF) - 3);
     text_step_ = advance_text();
     if (text_step_ != TextStep::Done) return vm_.suspend();  // after_runner ruft den ersten inneren Durchlauf
     writer_.reset();
-    if (const int lag = measured(kTextLagFrames, at); lag > 0) wait_frames(lag, true, {});
 }
 
 void IntroScene::clear_window(int width, int height, std::function<void()> then) {

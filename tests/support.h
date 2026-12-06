@@ -6,8 +6,10 @@
 // und genauso lesen GetFileAttributesA, fopen und die Umgebungsvariablen. Deshalb gehen alle Pfade hier über
 // std::filesystem::path, das schmale Zeichenketten ebenfalls im ANSI-Zeichensatz nach UTF-16 umwandelt; nie Byte für
 // Byte (std::wstring(s.begin(), s.end()) zerlegt Umlaute).
+#include <algorithm>
 #include <cstdint>
 #include <filesystem>
+#include <iterator>
 #include <string>
 #include <vector>
 
@@ -54,5 +56,34 @@ bool require_dump(const std::filesystem::path& path, const std::string& what);
 // Schreibzugriff auf Port 3 eines, mit den zuletzt geschriebenen Ports 0 und 1, für Bilder from bis vor end. Ohne die
 // Kommandos, die engine/audio zu einem Lied selbst schickt (Hochladen $0E, $02, Start $06). Leer ohne Datei.
 std::vector<SoundCommand> load_port_commands(const std::filesystem::path& path, int from, int end);
+
+// Bild und Takt je Durchlauf (Mitschnitt des Originals oder Lauf der Engine), um Bilder in Takte umzurechnen: die
+// Engine baut verlorene Takte nicht nach (docs/plan.md), verglichen wird darum Takt für Takt. Ein Durchlauf beginnt
+// nach dem NMI seines Bildes; was in Bild F geschieht oder zu sehen ist, gehört zum letzten Durchlauf, der bis F
+// begonnen hat, frames_after Bilder nach seinem Beginn (Wartestellen im Durchlauf oder verlorene Takte danach).
+class PassClock {
+public:
+    void add(int frame, std::uint32_t tick) { passes_.push_back({frame, tick}); }  // in Laufreihenfolge
+    bool empty() const { return passes_.empty(); }
+    struct At {
+        std::uint32_t tick = 0;
+        int frames_after = 0;
+    };
+    // false, wenn bis frame noch kein Durchlauf begonnen hat.
+    bool at(int frame, At& out) const {
+        const auto it =
+            std::upper_bound(passes_.begin(), passes_.end(), frame, [](int f, const Pass& p) { return f < p.frame; });
+        if (it == passes_.begin()) return false;
+        out = {std::prev(it)->tick, frame - std::prev(it)->frame};
+        return true;
+    }
+
+private:
+    struct Pass {
+        int frame;
+        std::uint32_t tick;
+    };
+    std::vector<Pass> passes_;
+};
 
 }  // namespace evermore::test

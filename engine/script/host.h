@@ -51,7 +51,6 @@ public:
         int add_r = 0, add_g = 0, add_b = 0, factor = 0;
         std::uint16_t target = 0;
         int first = 0, count = 0;
-        std::uint32_t at = 0;  // Adresse des Befehls (die Szene misst daran die Rechenzeit)
     };
     virtual void color_fade(const ColorFade& /*f*/) {}
 

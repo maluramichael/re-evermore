@@ -104,7 +104,6 @@ void install_color_fade(Vm& vm, ScriptHost& host) {
     ScriptHost* h = &host;
     vm.set_op(0x97, [h](Vm& v) {  // ?OP_7SUB ($8CE8B2): Rot, Grün, Blau dazu, Anteil, Zielfarbe, erste Farbe, Anzahl
         ScriptHost::ColorFade f;
-        f.at = (v.pc() & 0xFF0000) | u16((v.pc() & 0xFFFF) - 1);
         f.add_r = static_cast<std::int16_t>(v.expr());
         f.add_g = static_cast<std::int16_t>(v.expr());
         f.add_b = static_cast<std::int16_t>(v.expr());

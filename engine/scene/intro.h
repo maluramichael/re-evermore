@@ -43,9 +43,9 @@ public:
     static constexpr std::array<int, 5> kMaps = {49, 2, 50, 3, 70};
     using RoomLookup = std::function<const Room*(int map)>;
     // Im Orakel lädt das Spiel Karte 49 in Bild 2619 (neues Spiel, Lader in der Zwangsaustastung); der erste
-    // Durchlauf der Hauptschleife ist Bild 2647. Die Ladezeit ist gemessen (CPU-Zeit des Laders).
+    // Durchlauf der Hauptschleife ist dort Bild 2647. Die Rechenzeit des Laders baut die Engine nicht nach
+    // (docs/plan.md, verlorene Takte): ihr erster Durchlauf ist das Bild nach load_frame.
     static constexpr int kOracleLoadFrame = 2619;
-    static constexpr int kLoadFrames = 2647 - 2619;
 
     // rom: Skripte, Texte (muss länger leben als die Szene), rooms: die Karten aus kMaps (ebenso). memory: Speicher der
     // VM beim Verlassen der Namenseingabe (128 KiB, $7E0000 bei 0), before: Bild dabei (VRAM-Reste, Farben).
@@ -130,7 +130,6 @@ private:
     TextStep advance_text();
     void sync_text_from_vm();
     void sync_text_to_vm();
-    std::uint32_t op_address() const;
     void send_apu(std::uint8_t cmd, std::uint16_t param);
     void volume_step();
 
@@ -148,11 +147,6 @@ private:
     TextWindow text_;
     std::optional<TextWriter> writer_;
     int pause_left_ = 0;
-    int lag_frames_ = 0;         // Bilder ohne Durchlauf, weil der vorige noch rechnet
-    std::uint32_t fade_at_ = 0;  // letzte Farbblende $97 im laufenden Durchlauf (Adresse), 0 = keine
-    bool fade_mixed_ = false;    // ... und ob eine davon gemischt hat
-    int tail_frame_ = 0;         // Kommandos des Durchlaufrests: Bild frame_ + tail_frame_
-    bool resume_lag_ = false;    // der Durchlauf setzt nach dem Hochladen eines Lieds fort (kMusicFrames)
     int clear_waits_ = 0;
     TextStep text_step_ = TextStep::Done;
     bool text_open_ = false;
