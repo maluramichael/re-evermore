@@ -1,7 +1,9 @@
 #pragma once
-// Kartenszene als Szene des Ablaufs: Field (Zustand) und FieldSnes (SNES-Ausgabe). Skripte und Figuren fehlen noch,
-// deshalb ist sie heute das saubere Ende des Ablaufs: eine Kartenansicht mit Kachelanimation und Farbzyklen, die
-// Kamera rollt mit den Pfeiltasten (mit B gehalten schneller).
+// Kartenszene als Szene des Ablaufs: Field (Zustand) und FieldSnes (SNES-Ausgabe). Mit Spielerfigur (Einstieg aus
+// einem Abzug, in dem kein Ereignisskript läuft, z. B. 72-erste-spielbare-karte) steuern die Tasten den Jungen
+// (FieldActors, scene/player) und die Figuren kommen aus der eigenen Figurenausgabe (PlayerSnes). Ohne
+// Spielerfigur ist sie eine Kartenansicht mit Kachelanimation und Farbzyklen, die Kamera rollt mit den Pfeiltasten
+// (mit B gehalten schneller). Skripte fehlen noch: Auslöser werden erkannt (FieldEvent), starten aber nichts.
 #include <cstdint>
 #include <memory>
 #include <optional>
@@ -11,6 +13,8 @@
 #include "game/scene.h"
 #include "scene/field.h"
 #include "scene/field_snes.h"
+#include "scene/player.h"
+#include "scene/player_snes.h"
 
 namespace evermore::game {
 
@@ -34,7 +38,7 @@ public:
     // Neu auf einer Karte (ohne Skripte): Kamera fest, Tilemaps gefüllt, kein HUD, keine Figuren.
     FieldStage(const Room& room, const Start& start);
     // Einstieg aus einem Orakel-Abzug (wie tests/test_field.cpp): Feldzustand aus dem WRAM, der Rest des Bildes
-    // (Register, BG3 mit Textfenstern, Figuren) bleibt so, wie base ihn zeigt.
+    // (Register, BG3 mit Textfenstern) bleibt so, wie base ihn zeigt; die Figuren auch, außer mit Spielerfigur.
     FieldStage(const GameData& data, const Room& room, int frame, std::span<const std::uint8_t> wram,
                const PpuState& base);
 
@@ -49,14 +53,19 @@ public:
     std::unique_ptr<Scene> clone() const override { return std::make_unique<FieldStage>(*this); }
 
     const Field& field() const { return field_; }
+    // Figuren mit Spielerfigur, nullptr in der Kartenansicht.
+    const FieldActors* actors() const { return actors_ ? &*actors_ : nullptr; }
 
 private:
     void scroll(std::uint16_t buttons);
+    void play(std::uint16_t buttons);
     void compose();
 
     const Room& room_;
     Field field_;
     FieldSnes out_;
+    std::optional<FieldActors> actors_;  // nur mit Spielerfigur
+    std::optional<PlayerSnes> sprites_;
     std::optional<PpuState> base_;  // nur aus einem Abzug: was die Kartenszene nicht schreibt (Register, BG3, OAM)
     PpuState ppu_;
     int frame_ = 0;

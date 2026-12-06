@@ -15,6 +15,9 @@
 
 #include "check.h"
 #include "core/bytes.h"
+#include "game/checkpoint.h"
+#include "game/field_stage.h"
+#include "game/game_data.h"
 #include "scene/field.h"
 #include "scene/player.h"
 #include "scene/player_snes.h"
@@ -323,4 +326,41 @@ EVERMORE_TEST_DATA(movement_matches_capture) {
     }
     if (runs == 0) return skip("keine Mitschnitte unter " + root.string());
     evermore::test::progress("movement_frames", equal, frames);
+}
+
+// Szenenablauf: FieldStage aus dem Prüfpunkt 72 (game/checkpoint wie -start) schaltet auf die Spielerfigur und
+// spielt die Tasten des Orakels bis vor den Knopfauslöser; Lage des Jungen, Kamera und OAM des Bildes wie im
+// Mitschnitt.
+EVERMORE_TEST_DATA(movement_field_stage_plays) {
+    const auto oracle = evermore::test::dump_dir(rom_dir, "EVERMORE_ORACLE", "oracle");
+    const auto run = oracle / "movement" / "oracle";
+    const auto cp = game::find_checkpoint(oracle, "erste-spielbare-karte");
+    if (!evermore::test::require_dump(run / "frames.bin", "Mitschnitt movement/oracle")) return;
+    if (cp.empty()) return skip("Prüfpunkt 72-erste-spielbare-karte fehlt unter " + oracle.string());
+    auto rom = evermore::test::load_europe_rom(rom_dir);
+    if (rom.empty()) return check(false, "Europa-ROM geladen");
+    game::GameData data(std::move(rom), Sram{});
+    std::string err;
+    const auto scene = game::scene_from_checkpoint(data, cp, err);
+    if (!scene) return check(false, "Kartenszene aus dem Prüfpunkt: " + err);
+    auto* stage = dynamic_cast<game::FieldStage*>(scene.get());
+    check(stage && stage->actors(), "72: Kartenszene mit Spielerfigur");
+    if (!stage || !stage->actors()) return;
+    std::ifstream in(run / "frames.bin", std::ios::binary);
+    Frame f;
+    int frames = 0, equal = 0, first_bad = -1;
+    while (in.read(reinterpret_cast<char*>(f.bytes.data()), static_cast<std::streamsize>(kRecord)) &&
+           static_cast<int>(f.rel()) < kOracleButtonFrame) {
+        stage->step(f.pad());
+        const ActorBlock* boy = stage->actors()->find(kBoyAddress);
+        const bool same = boy && boy->x() == f.wram16(kBoyAddress + 0x1A) && boy->y() == f.wram16(kBoyAddress + 0x1C) &&
+                          stage->info().camera_x == f.wram16(0x59) && stage->info().camera_y == f.wram16(0x5B) &&
+                          std::equal(stage->ppu().oam.begin(), stage->ppu().oam.end(), f.oam().begin());
+        ++frames;
+        equal += same;
+        if (!same && first_bad < 0) first_bad = static_cast<int>(f.rel());
+    }
+    std::printf("  movement Szene: %d von %d Bildern gleich (Junge, Kamera, OAM)\n", equal, frames);
+    check(frames > 0 && equal == frames,
+          "FieldStage mit Spielerfigur wie der Mitschnitt, erste Abweichung in Bild " + std::to_string(first_bad));
 }

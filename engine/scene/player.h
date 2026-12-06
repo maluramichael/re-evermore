@@ -63,9 +63,10 @@ public:
     std::uint16_t controlled() const { return controlled_; }  // $0F44, 0 = keine Spielerfigur
     std::uint8_t phase() const { return phase_; }
 
-    std::uint16_t camera_x() const { return view_x_; }  // $59
-    std::uint16_t camera_y() const { return view_y_; }  // $5B
-    std::vector<Actor> actors() const;                  // Figuren in Kettenfolge für die Anzeigeliste
+    std::uint16_t camera_x() const { return view_x_; }          // $59
+    std::uint16_t camera_y() const { return view_y_; }          // $5B
+    std::uint16_t camera_frac() const { return camera_.frac; }  // $0F3A, auch Grundwert der Parallaxe (Field)
+    std::vector<Actor> actors() const;                          // Figuren in Kettenfolge für die Anzeigeliste
     ActorView view() const;
     HudFigure hud_figure() const;
     const std::vector<FieldEvent>& events() const { return events_; }

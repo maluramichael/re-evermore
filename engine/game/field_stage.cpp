@@ -24,6 +24,13 @@ constexpr std::size_t kWramBoy = 0x4E89;                // Figur des Jungen
 constexpr std::size_t kBoyHp = 0x2A, kBoyStats = 0x60;  // Lebenspunkte, Zeiger auf den Werteblock
 constexpr std::size_t kStatsMaxHp = 0x0F;
 constexpr std::size_t kWramMask = 0x1FFF;
+// Spielerfigur ($0F44) und Liste der laufenden Ereignisskripte ($2F28, 0 = keins): ohne Skript steuert der Spieler
+// (in allen Prüfpunkten des Vorspanns läuft ein Skript, ab 72-erste-spielbare-karte keins).
+constexpr std::size_t kWramControlled = 0x0F44, kWramScriptSlots = 0x2F28;
+
+bool player_has_control(std::span<const std::uint8_t> wram) {
+    return read_u16(wram, kWramControlled) != 0 && read_u16(wram, kWramScriptSlots) == 0;
+}
 
 Field restored_field(const Room& room, std::span<const std::uint8_t> wram) {
     Field f(room);
@@ -64,11 +71,18 @@ FieldStage::FieldStage(const GameData& data, const Room& room, int frame, std::s
     out_.vram = base.vram;
     out_.restore_from_wram(field_, wram);
     out_.fill(field_);  // restore_from_wram füllt die Tilemaps nicht
+    if (player_has_control(wram)) {
+        actors_.emplace(data.rom());
+        actors_->restore_from_wram(wram);
+        sprites_.emplace(data.rom());
+        sprites_->restore(wram, base.vram, base.oam);
+    }
     compose();
 }
 
 void FieldStage::step(std::uint16_t buttons) {
     ++frame_;
+    if (actors_) return play(buttons);
     // Ablauf eines Feldbilds wie $90983E (scene/field_snes.h): erst die NMI-Übertragung des Vorbilds, dann die
     // Feldlogik, Nachladen und Abgleich der Warteschlangen.
     out_.nmi();
@@ -89,12 +103,33 @@ void FieldStage::scroll(std::uint16_t buttons) {
                       clamp_camera(field_.camera_y() + dy, room_.height, kSnesHeight));
 }
 
+// Ein Bild mit Spielerfigur in der Reihenfolge der Hauptschleife ($8EE3EF): NMI-Übertragungen, Figuren ($8FAF5F mit
+// Kamera $909E98), Feld ($90983E: Farbzyklen, Kachelanimation, Nachladen), Figurenausgabe ($8FC5B3, $808FED).
+void FieldStage::play(std::uint16_t buttons) {
+    out_.nmi();
+    sprites_->begin_frame();
+    const CollisionGrid grid{room_.width, room_.height, field_.cells, room_.stamps, field_.record_base()};
+    actors_->tick(buttons, grid);
+    field_.tick_palettes();
+    const int changes = field_.tick_animation();
+    field_.parallax.base = actors_->camera_frac();
+    field_.set_camera(actors_->camera_x(), actors_->camera_y());
+    out_.stream(field_);
+    out_.sync(field_);
+    ActorView view = actors_->view();
+    view.bg1_x = field_.layer_x[0];
+    view.bg1_y = field_.layer_y[0];
+    sprites_->compose(*actors_, view, Field::kAnimChangesPerTick - changes);
+    compose();
+}
+
 void FieldStage::compose() {
-    // Aus einem Abzug bleibt der Rest des Bildes (Register, BG3, Figuren) wie dort; sonst baut die SNES-Ausgabe das
-    // ganze Bild einer Kartenansicht.
+    // Aus einem Abzug bleibt der Rest des Bildes (Register, BG3, ohne Spielerfigur auch die Figuren) wie dort; sonst
+    // baut die SNES-Ausgabe das ganze Bild einer Kartenansicht.
     if (base_) {
         ppu_ = *base_;
         out_.write(field_, ppu_);
+        if (sprites_) sprites_->write(ppu_);
     } else {
         out_.write_view(field_, ppu_);
     }
