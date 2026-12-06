@@ -1,0 +1,104 @@
+#pragma once
+// SNES-Ausgabe der Kartenszene: macht aus dem Feldzustand (scene/field) VRAM, CGRAM und BG-Register so, wie das
+// Spiel sie hält. Alles hier dient der Byte-Gleichheit mit dem Original und gibt es in einer Ausgabe ohne SNES-
+// Grenzen nicht: Tilemaps als 32x32-Ringe mit Nachladen einer Zeile und Spalte je Bild ($9098FF) über WRAM-Puffer,
+// Bank $7F mit den Resten früherer Karten, die DMA- und Wortwarteschlangen bis zum NMI, das Tilemap-Budget der
+// Objektstempel.
+//
+// VRAM: BG-Zeichen ab Byte $4000, Tilemap BG1 ab $0000, BG2 ab $0800 (je 32x32 Einträge zu 16x16 Pixeln), HUD auf
+// BG3 (Tilemap $1000, Zeichen $3E9-$3FD). CGRAM: Zeilen 1 bis 7, mit HUD 8-15.
+#include <array>
+#include <cstdint>
+#include <optional>
+#include <span>
+#include <utility>
+#include <vector>
+
+#include "gfx/ppu.h"
+#include "scene/field.h"
+
+namespace evermore {
+
+// Was beim Kartenwechsel im WRAM stehen bleibt und in VRAM landet:
+// - Bank $7F: der Lader schreibt nur Zeigertabelle ($7F0000, w*h Wörter), Stempel (8-Byte-Sätze BG1, BG2,
+//   Kollision, 0) und einen vorbelegten Satz; am unteren Kartenrand lesen Füllen und Streaming über das Raster
+//   hinaus und bekommen Sätze früherer Karten.
+// - Die Streaming-Puffer: geschrieben wird immer die ganze Zeile bzw. Spalte, der Teil außerhalb der neuen
+//   Einträge ist alter Inhalt, auch von der vorigen Karte.
+// Die Kette beginnt beim Titel (Karte 97, gleiche Füll- und Streamingroutinen) mit Nullen (Mesen mit RAM-Startzustand
+// Nullen; die Hardware hat Zufall).
+struct FieldCarry {
+    std::vector<std::uint8_t> bank7f;  // leer = Nullen
+    std::array<std::array<std::uint16_t, 32>, 2> row_buffer{}, col_buffer{};
+};
+
+// HUD-Grafik: $CF86E6 lädt die Zeichen $3E9-$3FE nach VRAM $3E90 ($C4:3D44) und CGRAM 8-15 ($C4:3EA4); den Kasten
+// (10x3 Einträge, Vorlage $CF8000) zeichnet $CF9133. Zeichen $3FE überschreibt danach ein anderer Teil des Spiels
+// (in allen Prüfpunkten $00 oder $FF), er fehlt hier.
+struct HudAssets {
+    std::vector<std::uint8_t> chars;        // Zeichen $3E9-$3FD, 0x150 Byte, 2 bpp
+    std::array<std::uint16_t, 8> colors{};  // CGRAM 8-15 (BG3-Paletten 2 und 3)
+    std::array<std::uint16_t, 30> box{};    // Zeile für Zeile
+};
+HudAssets read_hud_assets(std::span<const std::uint8_t> rom);
+// Kasten mit Lebenspunkten wie $CF9150: hp rechtsbündig vor dem "/", max_hp linksbündig dahinter, Ziffern ohne
+// führende Nullen ($80870C). Geprüft sind zweistellige Werte (30/30). Die Mittelzeile zeigt $2BFF wie in den
+// Prüfpunkten; den Balken darunter zeichnen Sprites.
+std::array<std::uint16_t, 30> hud_box(const HudAssets& hud, int hp, int max_hp);
+
+class FieldSnes {
+public:
+    // carry: Stand der vorigen Karte (carry()), beim ersten Laden leer.
+    explicit FieldSnes(const Field& field, FieldCarry carry = {});
+    FieldCarry carry() const { return {bank7f_, row_buffer, col_buffer}; }
+    void set_hud_assets(const HudAssets& hud) { hud_assets_ = hud; }
+
+    // Ablauf eines Spielbilds wie im Original ($90983E): nmi() überträgt, was das vorige Bild in die Warteschlangen
+    // gestellt hat; dann die Feldlogik (Field::tick_*), stream(), stamp() und sync(). Am Ende eines Bilds zeigt die
+    // PPU also noch den Stand vor den Takten dieses Bilds.
+    void nmi();
+    // Tilemaps ganz neu ($90937E/$9093AF) bzw. eine Zeile und eine Spalte nachladen ($9098FF), nach der Lage der
+    // Ebenen im Feld.
+    void fill(const Field& field);
+    void stream(const Field& field);
+    // Laufenden Objektstempel weiterführen ($90A4AB): geänderte Zellen im Fenster kommen in die Wortwarteschlange,
+    // höchstens etwa elf Wörter je Bild ($1170).
+    void stamp(Field& field);
+    // Bildwechsel der Kachelanimation und geänderte Farben in die Warteschlangen stellen.
+    void sync(const Field& field);
+
+    // VRAM ($0000-$0FFF Tilemaps, $4000-$BFFF Zeichen), CGRAM 16-127 und die BG-Register; mit HUD dazu dessen
+    // Zeichen, CGRAM 8-15, die Kasten-Einträge der BG3-Tilemap und BG3 auf dem Hauptschirm. Den Rest von BG3
+    // (Textfenster) schreibt die Textanzeige.
+    void write(const Field& field, PpuState& s) const;
+
+    // Einstieg aus einem WRAM-Abzug (nach Field::restore_from_wram): Bank $7F, Streaming-Stand und -Puffer, Zeichen
+    // und CGRAM so, wie die PPU sie am Bildende zeigt (was noch in den Warteschlangen steht, kommt erst mit nmi()).
+    // Die Tilemaps füllt fill() nicht neu.
+    void restore_from_wram(const Field& field, std::span<const std::uint8_t> wram);
+
+    std::vector<std::uint8_t> vram = std::vector<std::uint8_t>(0x10000);
+    std::array<std::uint16_t, 256> cgram{};
+    // Zuletzt geschriebene Zelle oben links je Ebene ($0F92/$0F8E, $0F9A/$0F96) und die WRAM-Puffer.
+    std::array<int, 2> stream_col{}, stream_row{};
+    std::array<std::array<std::uint16_t, 32>, 2> row_buffer{}, col_buffer{};  // $097A/$09BA, $08FA/$093A
+
+private:
+    void sync_grid(const Field& field);
+    std::uint16_t bank_word(std::uint32_t byte) const;
+    std::uint16_t cell_word(int layer, std::uint32_t cell_byte) const;
+    void put_tilemap(int layer, int index, std::uint16_t v, bool queued);
+    void load_anim_graphic(const Field& field, std::size_t channel, int frame, bool queued);
+
+    const Room& room_;
+    std::vector<std::uint8_t> bank7f_;
+    std::vector<std::pair<int, std::uint8_t>> vram_queue_;    // DMA-Warteschlange ($013F): VRAM-Byte, Wert
+    std::vector<std::pair<int, std::uint16_t>> word_queue_;   // Objektstempel ($1176/$11F6): VRAM-Wort, Wert
+    std::vector<std::pair<int, std::uint16_t>> cgram_queue_;  // CGRAM-Warteschlange ($1294): Farbe, Wert
+    int stamp_budget_ = 10;                                   // $1170, im NMI auf 10
+    std::vector<std::uint8_t> shown_frame_;                   // Animationsbild je Kanal, das zuletzt in VRAM ging
+    std::array<std::uint16_t, 256> synced_colors_{};
+    std::optional<HudAssets> hud_assets_;
+};
+
+}  // namespace evermore

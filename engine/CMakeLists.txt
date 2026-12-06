@@ -6,12 +6,12 @@ add_library(evermore_engine STATIC
   audio/song_data.cpp audio/song_data.h
   audio/music.cpp audio/music.h
   audio/audio_out.cpp audio/audio_out.h
-  core/background.h
+  core/background.h core/bytes.h
   core/log.cpp core/log.h
   core/sha1.cpp core/sha1.h
   codec/codecs.cpp codec/codecs.h
   scene/boot.cpp scene/boot.h
-  scene/field.cpp scene/field.h
+  scene/field.cpp scene/field.h scene/field_snes.cpp scene/field_snes.h
   scene/ppu_writer.cpp scene/ppu_writer.h
   scene/title_map.cpp scene/title_map.h
   scene/name_entry.cpp scene/name_entry.h

@@ -17,7 +17,7 @@ constexpr std::size_t kRoomPointerTable = 0x20FDE4;  // $E0FDE4, 4 Byte je Raum:
 constexpr int kRoomCount = 127;
 constexpr std::size_t kTilePointerTable = 0x2F0000;  // $EF0000 (US $EE0000), 3 Byte je Grafik
 constexpr int kTileCount = 6708;
-constexpr std::size_t kPaletteBase = 0x1DC323;       // $9D:C323 + 32 * Familie (US $9C:C322), Lader $90D070
+constexpr std::size_t kPaletteBase = 0x1DC323;  // $9D:C323 + 32 * Familie (US $9C:C322), Lader $90D070
 
 struct Stamp {
     std::uint16_t bg1 = 0;        // Kachelwort der vorderen Ebene (Baumkronen, Dachkanten)
@@ -46,19 +46,37 @@ struct PaletteCycle {
     std::int8_t speed = 0;
 };
 
+// Abschnitt 3, Objekte (Türen und andere Zellen, die Skripte umstellen; Lader $909125, docs/maps.md in
+// secret-of-evermore-re). Ein Objekt hat die Zustände 0 bis steps.size(); Schritt s schaltet zwischen Zustand s und
+// s+1, indem er die Zeiger der betroffenen Zellen mit den Werten aus cells per XOR ändert.
+struct ObjectStep {
+    std::uint8_t delay = 0;     // Bilder bis zum nächsten Schritt einer laufenden Umstellung ($90A421)
+    int col = 0, row = 0;       // Zelle oben links
+    int width = 0, height = 0;  // Rechteck in Zellen; der Stempel geht es zeilenweise ab
+    struct Cell {
+        int dx = 0, dy = 0;
+        std::uint16_t xor_value = 0;
+    };
+    std::vector<Cell> cells;  // nur Zellen mit gesetztem Maskenbit, zeilenweise
+};
+struct RoomObject {
+    std::vector<ObjectStep> steps;
+};
+
 struct Room {
     int index = 0;
     std::array<std::uint8_t, 13> header{};  // +4 TM, +5 TS, +6 CGADSUB, +7 CGWSEL, +8 Scrollart ($7E241F)
     std::vector<PaletteCycle> cycles;
     std::vector<AnimChannel> anims;
     int anim_first_slot = 0;  // Slot des ersten Animationskanals (= Zahl der Grafiken aus Block 1)
-    int width = 0;   // in 16x16-Zellen
+    int width = 0;            // in 16x16-Zellen
     int height = 0;
-    std::vector<std::uint16_t> families;            // Palettenfamilien, BG-Paletten 1-7 sind die ersten sieben
-    std::vector<std::uint16_t> graphics;            // Grafik-IDs je Slot: Block 1, dann Bild 0 jedes Animationskanals
-    std::vector<std::uint16_t> grid;                // w*h Stempel-IDs (base + 8 * index)
+    std::vector<std::uint16_t> families;  // Palettenfamilien, BG-Paletten 1-7 sind die ersten sieben
+    std::vector<std::uint16_t> graphics;  // Grafik-IDs je Slot: Block 1, dann Bild 0 jedes Animationskanals
+    std::vector<std::uint16_t> grid;      // w*h Stempel-IDs (base + 8 * index)
     std::vector<Stamp> stamps;
-    std::vector<std::uint8_t> chars;                // BG-Zeichen wie im VRAM ab $4000: 1024 Kacheln zu 32 Byte (4bpp)
+    std::vector<RoomObject> objects;
+    std::vector<std::uint8_t> chars;  // BG-Zeichen wie im VRAM ab $4000: 1024 Kacheln zu 32 Byte (4bpp)
     std::array<std::array<std::uint16_t, 16>, 8> cgram{};  // Zeile 0 (HUD) bleibt 0, Zeilen 1-7 aus den Familien
 
     const Stamp& stamp_at(int cell) const;

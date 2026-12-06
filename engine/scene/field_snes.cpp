@@ -1,0 +1,316 @@
+#include "scene/field_snes.h"
+
+#include <algorithm>
+
+#include "core/bytes.h"
+
+namespace evermore {
+namespace {
+
+constexpr int kChrByte = 0x4000;               // BG-Zeichen im VRAM
+constexpr int kMapWord[2] = {0x0000, 0x0400};  // Tilemaps BG1, BG2 (Wortadressen, BGnSC $00 und $04)
+constexpr int kHudMapByte = 0x1000;            // BG3-Tilemap (BG3SC $08)
+constexpr int kHudCharByte = 0x3E90;           // HUD-Zeichen $3E9 (BG3-Zeichenbasis Wort $0000, 2 bpp)
+constexpr int kColumns = 17;                   // $0FAE im Feld
+constexpr int kRows = 15;
+constexpr int kStampBudget = 10;  // $1170, vom NMI je Bild gesetzt ($808427)
+
+constexpr std::size_t kHudChars = 0x043D44;   // $C4:3D44
+constexpr std::size_t kHudColors = 0x043EA4;  // $C4:3EA4
+constexpr std::size_t kHudBox = 0x0F8000;     // $CF:8000
+constexpr std::uint16_t kHudDigitZero = 0x2BEC, kHudSlash = 0x2BF8, kHudBarRow = 0x2BFF;
+
+// WRAM-Adressen der SNES-Ausgabe (Versatz im 128-KB-Abzug).
+constexpr std::size_t kWramBank7F = 0x10000;
+constexpr std::size_t kWramStreamCol[2] = {0x0F92, 0x0F9A}, kWramStreamRow[2] = {0x0F8E, 0x0F96};
+constexpr std::size_t kWramRowBuffer[2] = {0x097A, 0x09BA}, kWramColBuffer[2] = {0x08FA, 0x093A};
+constexpr std::size_t kWramDmaRead = 0x013B, kWramDmaWrite = 0x013D, kWramDmaEntries = 0x013F;
+
+// Was der Kartenlader in Bank $7F schreibt (siehe FieldCarry).
+void load_bank7f(const Room& room, std::vector<std::uint8_t>& bank) {
+    bank.resize(0x10000, 0);
+    auto put = [&](std::size_t a, std::uint16_t v) {
+        bank[a & 0xFFFF] = static_cast<std::uint8_t>(v);
+        bank[(a + 1) & 0xFFFF] = static_cast<std::uint8_t>(v >> 8);
+    };
+    const std::size_t base = room.grid.size() * 2;
+    for (std::size_t i = 0; i < room.grid.size(); ++i) put(2 * i, room.grid[i]);
+    for (std::size_t k = 0; k < room.stamps.size(); ++k) {
+        const std::uint16_t w[4] = {room.stamps[k].bg1, room.stamps[k].bg2, room.stamps[k].collision, 0};
+        for (std::size_t j = 0; j < 4; ++j) put(base + 8 * k + 2 * j, w[j]);
+    }
+    // Der Rastercodec belegt den nächsten freien Satz vor: alle vier Wörter zeigen auf ihn selbst (Mesen-Abzüge).
+    const std::size_t self = base + 8 * room.stamps.size();
+    for (std::size_t j = 0; j < 4; ++j) put(self + 2 * j, static_cast<std::uint16_t>(self));
+}
+
+// Scrollwerte im Format der PPU: die PPU zeigt in Zeile 0 die Bildzeile vofs + 1.
+std::uint16_t hofs(const Field& f, std::size_t layer) {
+    return f.layer_x[layer];
+}
+std::uint16_t vofs(const Field& f, std::size_t layer) {
+    return static_cast<std::uint16_t>(f.layer_y[layer] - 1);
+}
+
+}  // namespace
+
+HudAssets read_hud_assets(std::span<const std::uint8_t> rom) {
+    HudAssets h;
+    h.chars.assign(rom.begin() + kHudChars, rom.begin() + kHudChars + 0x150);
+    for (std::size_t i = 0; i < h.colors.size(); ++i) h.colors[i] = read_u16(rom, kHudColors + 2 * i);
+    for (std::size_t i = 0; i < h.box.size(); ++i) h.box[i] = read_u16(rom, kHudBox + 2 * i);
+    return h;
+}
+
+std::array<std::uint16_t, 30> hud_box(const HudAssets& hud, int hp, int max_hp) {
+    std::array<std::uint16_t, 30> box = hud.box;
+    std::fill(box.begin() + 11, box.begin() + 19, kHudBarRow);
+    auto digits = [](int v) {
+        std::vector<std::uint16_t> d;
+        do {
+            d.insert(d.begin(), static_cast<std::uint16_t>(kHudDigitZero + v % 10));
+            v /= 10;
+        } while (v > 0);
+        return d;
+    };
+    // Obere Zeile ab Spalte 2: sieben Plätze, vorbelegt mit der Kante; hp endet vor Platz 3, dort steht "/".
+    const auto h = digits(hp), m = digits(max_hp);
+    for (std::size_t i = 0; i < h.size() && i < 3; ++i) box[2 + 3 - h.size() + i] = h[i];
+    box[5] = kHudSlash;
+    for (std::size_t i = 0; i < m.size() && i < 3; ++i) box[6 + i] = m[i];
+    return box;
+}
+
+FieldSnes::FieldSnes(const Field& field, FieldCarry carry)
+    : row_buffer(carry.row_buffer),
+      col_buffer(carry.col_buffer),
+      room_(field.room()),
+      bank7f_(std::move(carry.bank7f)) {
+    load_bank7f(room_, bank7f_);
+    const std::size_t n = std::min<std::size_t>(room_.chars.size(), 0x8000);
+    std::copy_n(room_.chars.begin(), n, vram.begin() + kChrByte);
+    cgram = field.colors;
+    synced_colors_ = field.colors;
+    shown_frame_.assign(field.anim.size(), 0);  // room.chars enthält Bild 0 jedes Kanals
+}
+
+void FieldSnes::sync_grid(const Field& field) {
+    for (std::size_t i = 0; i < field.cells.size(); ++i) write_u16(bank7f_, 2 * i, field.cells[i]);
+}
+
+std::uint16_t FieldSnes::bank_word(std::uint32_t byte) const {
+    return static_cast<std::uint16_t>(bank7f_[byte & 0xFFFF] | bank7f_[(byte + 1) & 0xFFFF] << 8);
+}
+
+std::uint16_t FieldSnes::cell_word(int layer, std::uint32_t cell_byte) const {
+    return bank_word(static_cast<std::uint32_t>(bank_word(cell_byte)) + static_cast<std::uint32_t>(2 * layer));
+}
+
+void FieldSnes::put_tilemap(int layer, int index, std::uint16_t v, bool queued) {
+    const int o = (kMapWord[layer] + (index & 0x3FF)) * 2;
+    if (queued) {
+        vram_queue_.emplace_back(o, static_cast<std::uint8_t>(v));
+        vram_queue_.emplace_back(o + 1, static_cast<std::uint8_t>(v >> 8));
+        return;
+    }
+    write_u16(vram, static_cast<std::size_t>(o), v);
+}
+
+void FieldSnes::nmi() {
+    // $8083DD: DMA-Warteschlange, dann $808422 die Wörter der Objektstempel; CGRAM über $808393.
+    for (const auto& [o, v] : vram_queue_) vram[static_cast<std::size_t>(o)] = v;
+    for (const auto& [w, v] : word_queue_) write_u16(vram, static_cast<std::size_t>(w) * 2, v);
+    for (const auto& [i, v] : cgram_queue_) cgram[static_cast<std::size_t>(i)] = v;
+    vram_queue_.clear();
+    word_queue_.clear();
+    cgram_queue_.clear();
+    stamp_budget_ = kStampBudget;
+}
+
+void FieldSnes::fill(const Field& field) {
+    // $90937E/$9093AF: Tilemap löschen (Füllwort $808000 = 0), dann 15 Zeilen zu 17 Einträgen ab der Kamerazelle,
+    // ohne Prüfung des Kartenrands (dahinter liest das Spiel Bank $7F weiter, siehe FieldCarry).
+    sync_grid(field);
+    for (int layer = 0; layer < 2; ++layer) {
+        const auto l = static_cast<std::size_t>(layer);
+        const int col = (hofs(field, l) & 0x0FF0) >> 4;
+        const int row = (static_cast<std::uint16_t>(vofs(field, l) + 1) & 0x0FF0) >> 4;
+        stream_col[l] = col;
+        stream_row[l] = row;
+        for (int i = 0; i < 0x400; ++i) put_tilemap(layer, i, 0, false);
+        auto row_start = static_cast<std::uint32_t>((col + room_.width * (row & 0xFF)) * 2);
+        int addr = ((row & 0x1F) << 5) | (col & 0x1F);
+        const int wrap = std::max(0, (col & 0x1F) - 32 + kColumns);
+        for (int r = 0; r < kRows; ++r) {
+            std::uint32_t x_byte = row_start;
+            for (int k = 0; k < kColumns - wrap; ++k, x_byte += 2)
+                put_tilemap(layer, addr + k, cell_word(layer, x_byte), false);
+            for (int k = 0; k < wrap; ++k, x_byte += 2)
+                put_tilemap(layer, (addr & ~0x1F) + k, cell_word(layer, x_byte), false);
+            addr = (addr + 32) & 0x3FF;
+            row_start += static_cast<std::uint32_t>(room_.width * 2);
+        }
+    }
+}
+
+void FieldSnes::stream(const Field& field) {
+    // $9098FF: je Ebene höchstens eine neue Zeile (zuerst) und eine neue Spalte, immer über die ganzen WRAM-Puffer.
+    sync_grid(field);
+    for (int layer = 0; layer < 2; ++layer) {
+        const auto l = static_cast<std::size_t>(layer);
+        const int col = hofs(field, l) >> 4;
+        const int dx = static_cast<std::int16_t>(col - stream_col[l]);
+        stream_col[l] = col;
+        const int row = static_cast<std::uint16_t>(vofs(field, l) + 1) >> 4;
+        const int dy = static_cast<std::int16_t>(row - stream_row[l]);
+        stream_row[l] = row;
+        if (dy != 0) {
+            const int r = dy > 0 ? row + kRows - 1 : row;
+            auto x_byte = static_cast<std::uint32_t>((col + room_.width * (r & 0xFF)) * 2);
+            auto& buf = row_buffer[l];
+            for (int k = 0, i = col & 0x1F; k < kColumns; ++k, x_byte += 2, i = (i + 1) & 31)
+                buf[static_cast<std::size_t>(i)] = cell_word(layer, x_byte);
+            for (int k = 0; k < 32; ++k)
+                put_tilemap(layer, ((r & 0x1F) << 5) + k, buf[static_cast<std::size_t>(k)], true);
+        }
+        if (dx != 0) {
+            const int c = dx > 0 ? col + kColumns - 1 : col;
+            auto x_byte = static_cast<std::uint32_t>((c + room_.width * (row & 0xFF)) * 2);
+            auto& buf = col_buffer[l];
+            for (int k = 0, i = row & 0x1F; k < kRows; ++k, i = (i + 1) & 31) {
+                buf[static_cast<std::size_t>(i)] = cell_word(layer, x_byte);
+                x_byte += static_cast<std::uint32_t>(room_.width * 2);
+            }
+            for (int k = 0; k < 32; ++k)
+                put_tilemap(layer, (c & 0x1F) + 32 * k, buf[static_cast<std::size_t>(k)], true);
+        }
+    }
+}
+
+void FieldSnes::stamp(Field& field) {
+    // $90A4AB: eine Zelle bekommt ein Tilemap-Wort, wenn sich das Kachelwort der Ebene ändert und die Zelle im
+    // zuletzt gestreamten Fenster liegt; vor jeder Zelle hält der Stempel an, sobald das Budget negativ ist.
+    auto may_continue = [&] { return stamp_budget_ >= 0; };
+    auto changed = [&](int cell, std::uint16_t old, std::uint16_t now) {
+        write_u16(bank7f_, 2 * static_cast<std::size_t>(cell), now);
+        const int col = cell % room_.width, row = cell / room_.width;
+        for (int layer = 0; layer < 2; ++layer) {
+            const auto l = static_cast<std::size_t>(layer);
+            const std::uint16_t before = bank_word(old + 2u * static_cast<unsigned>(layer));
+            const std::uint16_t after = bank_word(now + 2u * static_cast<unsigned>(layer));
+            const bool inside = row >= stream_row[l] && row < stream_row[l] + kRows && col >= stream_col[l] &&
+                                col < stream_col[l] + kColumns;
+            if (before == after || !inside) continue;
+            word_queue_.emplace_back(kMapWord[layer] + ((col & 31) | (row & 31) << 5), after);
+            --stamp_budget_;
+        }
+    };
+    field.run_stamp(may_continue, changed);
+}
+
+void FieldSnes::load_anim_graphic(const Field& field, std::size_t channel, int frame, bool queued) {
+    const AnimChannel& ch = field.room().anims[channel];
+    if (ch.frames.empty()) return;
+    const AnimFrame& fr = ch.frames[static_cast<std::size_t>(frame) % ch.frames.size()];
+    const int c = slot_chr(room_.anim_first_slot + static_cast<int>(channel));
+    // Zwei DMAs zu 64 Byte: Zeichen c, c+1 und c+16, c+17 ($90A249).
+    for (int i = 0; i < 128; ++i) {
+        const int o = kChrByte + (i < 64 ? c * 32 + i : (c + 16) * 32 + i - 64);
+        if (queued) {
+            vram_queue_.emplace_back(o, fr.chars[static_cast<std::size_t>(i)]);
+        } else {
+            vram[static_cast<std::size_t>(o)] = fr.chars[static_cast<std::size_t>(i)];
+        }
+    }
+}
+
+void FieldSnes::sync(const Field& field) {
+    for (std::size_t x = 0; x < field.anim.size(); ++x) {
+        if (field.anim[x].frame == shown_frame_[x]) continue;
+        shown_frame_[x] = field.anim[x].frame;
+        load_anim_graphic(field, x, field.anim[x].frame, true);
+    }
+    for (std::size_t i = 16; i < 128; ++i)
+        if (field.colors[i] != synced_colors_[i]) cgram_queue_.emplace_back(static_cast<int>(i), field.colors[i]);
+    synced_colors_ = field.colors;
+}
+
+void FieldSnes::write(const Field& field, PpuState& s) const {
+    std::copy_n(vram.begin(), 0x1000, s.vram.begin());
+    std::copy_n(vram.begin() + kChrByte, 0x8000, s.vram.begin() + kChrByte);
+    std::copy(cgram.begin() + 16, cgram.begin() + 128, s.cgram.begin() + 16);
+    PpuRegs& r = s.regs;
+    r.bgmode = 0x39;  // Mode 1, BG3-Priorität, BG1 und BG2 mit 16x16-Kacheln
+    r.bgsc[0] = 0x00;
+    r.bgsc[1] = 0x04;
+    r.bg12nba = 0x22;
+    for (std::size_t i = 0; i < 2; ++i) {
+        r.hofs[i] = hofs(field, i) & 0x3FF;  // die PPU übernimmt 10 Bit (Werte nach den Schreib-Latches, ppu.h)
+        r.vofs[i] = vofs(field, i) & 0x3FF;
+    }
+    r.tm = room_.header[4];
+    r.ts = room_.header[5];
+    r.cgadsub = room_.header[6];
+    r.cgwsel = room_.header[7];
+    if (!field.hud.on || !hud_assets_) return;
+    std::copy(hud_assets_->chars.begin(), hud_assets_->chars.end(), s.vram.begin() + kHudCharByte);
+    std::copy(hud_assets_->colors.begin(), hud_assets_->colors.end(), s.cgram.begin() + 8);
+    const auto box = hud_box(*hud_assets_, field.hud.hp, field.hud.max_hp);
+    for (int y = 0; y < 3; ++y)
+        for (int x = 0; x < 10; ++x) {
+            const int idx = ((field.hud.row + y) & 31) * 32 + ((field.hud.col + x) & 31);
+            write_u16(s.vram, static_cast<std::size_t>(kHudMapByte + 2 * idx),
+                      box[static_cast<std::size_t>(y * 10 + x)]);
+        }
+    r.bgsc[2] = 0x08;  // BG3-Tilemap Wort $0800, 32x32
+    r.bg34nba = 0x00;  // BG3-Zeichen ab Wort $0000 (die HUD-Zeichen $3E9-$3FD liegen unter $4000)
+    r.hofs[2] = 0;     // Schatten $0116/$0118 im Feld: 0 und $FFFF
+    r.vofs[2] = 0x3FF;
+    r.tm |= 0x04;
+}
+
+void FieldSnes::restore_from_wram(const Field& field, std::span<const std::uint8_t> w) {
+    if (w.size() < 0x20000) return;
+    bank7f_.assign(w.begin() + kWramBank7F, w.begin() + kWramBank7F + 0x10000);
+    for (std::size_t l = 0; l < 2; ++l) {
+        stream_col[l] = read_u16(w, kWramStreamCol[l]);
+        stream_row[l] = read_u16(w, kWramStreamRow[l]);
+        for (std::size_t k = 0; k < 32; ++k) {
+            row_buffer[l][k] = read_u16(w, kWramRowBuffer[l] + 2 * k);
+            col_buffer[l][k] = read_u16(w, kWramColBuffer[l] + 2 * k);
+        }
+    }
+    vram_queue_.clear();
+    word_queue_.clear();
+    cgram_queue_.clear();
+    // Ein Kanal, dessen Bild noch in der VRAM-DMA-Warteschlange des NMI wartet (8-Byte-Einträge ab $013F, Ziel-
+    // Wortadresse bei +4, Leseindex $013B, Schreibindex $013D; $808650 schreibt, $8083DD liest), zeigt im VRAM noch
+    // das Bild davor.
+    std::vector<int> pending;
+    for (std::size_t i = read_u16(w, kWramDmaRead) & 0x1F8u; i != (read_u16(w, kWramDmaWrite) & 0x1F8u);
+         i = (i + 8) & 0x1F8u)
+        pending.push_back(read_u16(w, kWramDmaEntries + 4 + i));
+    shown_frame_.assign(field.anim.size(), 0);
+    for (std::size_t x = 0; x < field.anim.size(); ++x) {
+        const int frame = field.anim[x].frame, n = static_cast<int>(room_.anims[x].frames.size());
+        const int word = (kChrByte + slot_chr(room_.anim_first_slot + static_cast<int>(x)) * 32) / 2;
+        const bool waiting = std::find(pending.begin(), pending.end(), word) != pending.end();
+        load_anim_graphic(field, x, waiting ? (frame + n - 1) % std::max(n, 1) : frame, false);
+        if (waiting) load_anim_graphic(field, x, frame, true);
+        shown_frame_[x] = static_cast<std::uint8_t>(frame);
+    }
+    // Ein Zyklus, der in diesem Bild gedreht hat (Zähler = |speed|), steht in der CGRAM noch eine Drehung zurück.
+    cgram = field.palette;
+    for (const Field::CycleSlot& s : field.cycles) {
+        if (s.speed == 0) continue;
+        std::uint8_t a = s.a, b = s.b;
+        const bool just = s.counter == (s.speed > 0 ? s.speed : -s.speed);
+        if (just) cycle_unstep(s.speed, a, b);
+        apply_cycle(s, a, b, field.palette, cgram);
+    }
+    for (std::size_t i = 16; i < 128; ++i)
+        if (cgram[i] != field.colors[i]) cgram_queue_.emplace_back(static_cast<int>(i), field.colors[i]);
+    synced_colors_ = field.colors;
+}
+
+}  // namespace evermore
