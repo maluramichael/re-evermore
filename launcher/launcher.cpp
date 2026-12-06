@@ -1,16 +1,15 @@
 // re-evermore-launcher.exe: Startfenster für re-evermore (HANDBUCH.md Abschnitt 11, erste Fassung ohne Mods).
 //   re-evermore-launcher.exe [-rom <datei>] [-background] [-quit <s>] [-play]
 // ROM wählen und prüfen (derselbe Code wie Engine und Setup), "Play" startet evermore.exe aus demselben Ordner
-// (installiert: re-evermore.exe) mit dem Spiel ab dem Einschalten. Als Entwickler-Option lässt sich stattdessen eine
-// Karte wählen (0 bis 126, evermore.exe -room). Gemerkt in launcher.ini neben der Exe; ohne Eintrag dort
-// nimmt der Launcher die ROM aus dem Apps-Eintrag des Setups.
+// (installiert: re-evermore.exe) mit dem Spiel ab dem Einschalten. Der Reiter Developer wählt stattdessen eine Karte
+// oder einen Prüfpunkt und springt an eine Stelle (settings.h). Gemerkt in launcher.ini neben der Exe; ohne Eintrag
+// dort nimmt der Launcher die ROM aus dem Apps-Eintrag des Setups.
 // Testschalter: -background (unsichtbar angelegt, nie im Vordergrund, setzt EVERMORE_BACKGROUND), -quit <s>
 // (nach s Sekunden schließen), -play (sofort starten und schließen). Exitcodes: 0 ok, 1 Fehler.
 #include <windows.h>
 
 #include <commctrl.h>
 
-#include <algorithm>
 #include <cwchar>
 #include <initializer_list>
 #include <iterator>
@@ -19,9 +18,11 @@
 
 #include "core/background.h"
 #include "core/win_handle.h"
+#include "debug/debug_keys.h"
 #include "launcher_resource.h"
 #include "platform/win32_util.h"
 #include "rom/rom_check.h"
+#include "settings.h"
 #include "world/room.h"
 
 #ifndef EVERMORE_VERSION
@@ -29,12 +30,11 @@
 #endif
 
 using namespace evermore;
+using namespace evermore::launcher;
 
 namespace {
 
 const UINT_PTR kQuitTimer = 1;
-// Kartenwahl: Eintrag 0 heißt "ab dem Einschalten" (kein -room), Eintrag k + 1 ist Karte k.
-constexpr int kNoRoom = -1;
 
 // Zustand des Dialogs: aus der Kommandozeile, über lParam an den Dialog gereicht und dort unter DWLP_USER abgelegt.
 struct LauncherState {
@@ -63,66 +63,9 @@ std::wstring ini_path() {
     return exe_dir() + L"\\launcher.ini";
 }
 
-// Einstellungen der Reiter, wie sie in launcher.ini stehen und an evermore.exe gehen. Jede Einstellung der Engine hat
-// hier einen Haken oder ein Feld (06.12.2026): Wo ein Schalter dazukommt, kommt er in die Tabelle kPages.
-struct Settings {
-    bool skip_intro = true;  // -skipintro
-    int hz = 0;              // -hz: 0 = 60, 1 = 50 (wie die Europa-ROM)
-    int mode = 0;            // -mode: 0 = zuletzt benutzt (kein Schalter), 1 window, 2 borderless, 3 exclusive
-    int borders = 0;         // -borders: 0 blur, 1 black
-    bool integer = true;     // -integer
-    int renderer = 0;        // -renderer: 0 d3d11, 1 warp
-    int room = kNoRoom;      // -room (Entwickler)
-};
-
-constexpr const wchar_t* kModeNames[] = {L"window", L"borderless", L"exclusive"};
-
-Settings read_settings() {
-    Settings st;
-    if (background_mode()) return st;  // unbeaufsichtigte Läufe lesen keine ini
-    const std::wstring ini = ini_path();
-    const auto get = [&ini](const wchar_t* key, int fallback) {
-        return static_cast<int>(GetPrivateProfileIntW(L"launcher", key, fallback, ini.c_str()));
-    };
-    st.skip_intro = get(L"skip_intro", 1) != 0;
-    st.hz = get(L"hz", 0) == 1 ? 1 : 0;
-    st.mode = std::clamp(get(L"mode", 0), 0, 3);
-    st.borders = get(L"borders", 0) == 1 ? 1 : 0;
-    st.integer = get(L"integer", 1) != 0;
-    st.renderer = get(L"renderer", 0) == 1 ? 1 : 0;
-    st.room = get(L"room", kNoRoom);
-    return st;
-}
-
-// Einstellungen nur außerhalb des Hintergrundmodus schreiben (HANDBUCH.md Abschnitt 18).
-void save_settings(const std::wstring& rom, const Settings& st) {
-    if (background_mode()) return;
-    const std::wstring ini = ini_path();
-    const auto put = [&ini](const wchar_t* key, const std::wstring& v) {
-        WritePrivateProfileStringW(L"launcher", key, v.c_str(), ini.c_str());
-    };
-    put(L"rom", rom);
-    put(L"room", std::to_wstring(st.room));
-    put(L"skip_intro", st.skip_intro ? L"1" : L"0");
-    put(L"hz", std::to_wstring(st.hz));
-    put(L"mode", std::to_wstring(st.mode));
-    put(L"borders", std::to_wstring(st.borders));
-    put(L"integer", st.integer ? L"1" : L"0");
-    put(L"renderer", std::to_wstring(st.renderer));
-}
-
-// Kommandozeile für evermore.exe: jede Einstellung als eigener Schalter (die Engine kennt ihre Vorgaben nur ohne
-// Launcher).
-std::wstring engine_args(const Settings& st) {
-    std::wstring a;
-    if (st.room != kNoRoom) a += L" -room " + std::to_wstring(st.room);
-    a += st.skip_intro ? L" -skipintro on" : L" -skipintro off";
-    a += st.hz == 1 ? L" -hz 50" : L" -hz 60";
-    if (st.mode > 0) a += std::wstring(L" -mode ") + kModeNames[st.mode - 1];
-    a += st.borders == 1 ? L" -borders black" : L" -borders blur";
-    a += st.integer ? L" -integer on" : L" -integer off";
-    a += st.renderer == 1 ? L" -renderer warp" : L" -renderer d3d11";
-    return a;
+// Einstellungen nur außerhalb des Hintergrundmodus lesen und schreiben (HANDBUCH.md Abschnitt 18).
+void remember(const std::wstring& rom, const Settings& st) {
+    if (!background_mode()) save_settings(ini_path(), rom, st);
 }
 
 std::wstring engine_path() {
@@ -148,6 +91,14 @@ bool checked(HWND dlg, int id) {
     return IsDlgButtonChecked(dlg, id) == BST_CHECKED;
 }
 
+// Bildnummer aus dem Feld, -1 wenn leer oder keine Zahl.
+int goto_field(HWND dlg) {
+    const std::wstring text = trimmed(dialog_text(dlg, IDC_GOTO));
+    wchar_t* end = nullptr;
+    const long n = std::wcstol(text.c_str(), &end, 10);
+    return text.empty() || *end || n < 0 || n > 1000000 ? -1 : static_cast<int>(n);
+}
+
 Settings read_controls(HWND dlg) {
     Settings st;
     st.skip_intro = checked(dlg, IDC_SKIP);
@@ -157,6 +108,11 @@ Settings read_controls(HWND dlg) {
     st.integer = checked(dlg, IDC_INTEGER);
     st.renderer = selected(dlg, IDC_RENDERER);
     st.room = selected_room(dlg);
+    st.start = trimmed(dialog_text(dlg, IDC_START));
+    st.goto_frame = goto_field(dlg);
+    st.keys_file = trimmed(dialog_text(dlg, IDC_KEYFILE));
+    st.speed = selected(dlg, IDC_SPEED);
+    st.load = selected(dlg, IDC_LOAD);
     return st;
 }
 
@@ -167,9 +123,10 @@ struct PageItem {
 };
 constexpr const wchar_t* kTabNames[] = {L"Game", L"Graphics", L"Controls", L"Developer"};
 constexpr PageItem kPages[] = {
-    {IDC_SKIP, 0},      {IDC_L_HZ, 0},    {IDC_HZ, 0},      {IDC_L_MODE, 1},     {IDC_MODE, 1},
-    {IDC_L_BORDERS, 1}, {IDC_BORDERS, 1}, {IDC_INTEGER, 1}, {IDC_L_RENDERER, 1}, {IDC_RENDERER, 1},
-    {IDC_KEYS, 2},      {IDC_L_ROOM, 3},  {IDC_ROOM, 3},
+    {IDC_SKIP, 0},    {IDC_L_HZ, 0},    {IDC_HZ, 0},         {IDC_L_MODE, 1},   {IDC_MODE, 1}, {IDC_L_BORDERS, 1},
+    {IDC_BORDERS, 1}, {IDC_INTEGER, 1}, {IDC_L_RENDERER, 1}, {IDC_RENDERER, 1}, {IDC_KEYS, 2}, {IDC_L_ROOM, 3},
+    {IDC_ROOM, 3},    {IDC_L_START, 3}, {IDC_START, 3},      {IDC_L_GOTO, 3},   {IDC_GOTO, 3}, {IDC_L_KEYFILE, 3},
+    {IDC_KEYFILE, 3}, {IDC_L_SPEED, 3}, {IDC_SPEED, 3},      {IDC_L_LOAD, 3},   {IDC_LOAD, 3},
 };
 
 void show_page(HWND dlg, int page) {
@@ -199,7 +156,7 @@ bool play(HWND dlg) {
     const std::wstring rom = dialog_text(dlg, IDC_ROM), exe = engine_path();
     if (exe.empty() || check_rom_file(rom).status != RomStatus::Supported) return false;
     const Settings st = read_controls(dlg);
-    save_settings(rom, st);
+    remember(rom, st);
     std::wstring line = L"\"" + exe + L"\" -rom \"" + rom + L"\"" + engine_args(st);
     if (background_mode()) line += L" -quit 1";  // Testlauf: Engine beendet sich selbst
     std::vector<wchar_t> buf(line.begin(), line.end());
@@ -218,6 +175,30 @@ void fill_combo(HWND dlg, int id, std::initializer_list<const wchar_t*> items, i
     SendDlgItemMessageW(dlg, id, CB_SETCURSEL, current, 0);
 }
 
+// Felder des Reiters Developer.
+void fill_developer(HWND dlg, const Settings& s) {
+    SendDlgItemMessageW(dlg, IDC_ROOM, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"None: play from the start"));
+    for (int i = 0; i < kRoomCount; ++i) {
+        const std::wstring item = L"Map " + std::to_wstring(i) + (i == kCathedralRoom ? L" (cathedral)" : L"");
+        SendDlgItemMessageW(dlg, IDC_ROOM, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(item.c_str()));
+    }
+    SendDlgItemMessageW(dlg, IDC_ROOM, CB_SETCURSEL, (s.room >= 0 && s.room < kRoomCount) ? s.room + 1 : 0, 0);
+    SetDlgItemTextW(dlg, IDC_START, s.start.c_str());
+    SetDlgItemTextW(dlg, IDC_GOTO, s.goto_frame < 0 ? L"" : std::to_wstring(s.goto_frame).c_str());
+    SetDlgItemTextW(dlg, IDC_KEYFILE, s.keys_file.c_str());
+    for (const int speed : debug::kSpeeds) {
+        const std::wstring item = std::to_wstring(speed) + L"x";
+        SendDlgItemMessageW(dlg, IDC_SPEED, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(item.c_str()));
+    }
+    SendDlgItemMessageW(dlg, IDC_SPEED, CB_SETCURSEL, s.speed, 0);
+    SendDlgItemMessageW(dlg, IDC_LOAD, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"None"));
+    for (int slot = 1; slot <= debug::kDevSlots; ++slot) {
+        const std::wstring item = L"Slot " + std::to_wstring(slot);
+        SendDlgItemMessageW(dlg, IDC_LOAD, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(item.c_str()));
+    }
+    SendDlgItemMessageW(dlg, IDC_LOAD, CB_SETCURSEL, s.load, 0);
+}
+
 // ROM und Einstellungen: Kommandozeile vor launcher.ini vor dem Apps-Eintrag des Setups; im Hintergrundmodus ohne ini.
 void fill_controls(HWND dlg, const LauncherState& st) {
     std::wstring rom = st.rom_arg;
@@ -227,7 +208,7 @@ void fill_controls(HWND dlg, const LauncherState& st) {
         rom = buf;
     }
     if (rom.empty()) rom = read_user_registry(kUninstallKey, L"RomPath");
-    const Settings s = read_settings();
+    const Settings s = background_mode() ? Settings{} : read_settings(ini_path());
     SetDlgItemTextW(dlg, IDC_ROM, rom.c_str());
     CheckDlgButton(dlg, IDC_SKIP, s.skip_intro ? BST_CHECKED : BST_UNCHECKED);
     CheckDlgButton(dlg, IDC_INTEGER, s.integer ? BST_CHECKED : BST_UNCHECKED);
@@ -241,13 +222,7 @@ void fill_controls(HWND dlg, const LauncherState& st) {
         L"Esc: skip a running film, otherwise the save menu (nine slots)\r\n"
         L"F5 save, F10 load, Tab fast forward, F1 overlay\r\n"
         L"Changeable in evermore.ini under [keys].");
-    SendDlgItemMessageW(dlg, IDC_ROOM, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"None: play from the start"));
-    for (int i = 0; i < kRoomCount; ++i) {
-        const std::wstring item = L"Map " + std::to_wstring(i) + (i == kCathedralRoom ? L" (cathedral)" : L"");
-        SendDlgItemMessageW(dlg, IDC_ROOM, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(item.c_str()));
-    }
-    const int room = s.room;
-    SendDlgItemMessageW(dlg, IDC_ROOM, CB_SETCURSEL, (room >= 0 && room < kRoomCount) ? room + 1 : 0, 0);
+    fill_developer(dlg, s);
     HWND tabs = GetDlgItem(dlg, IDC_TABS);
     for (int i = 0; i < static_cast<int>(std::size(kTabNames)); ++i) {
         TCITEMW item = {};
@@ -298,7 +273,7 @@ INT_PTR CALLBACK dialog_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp) {
                     if (play(dlg)) close_dialog(dlg);
                     return TRUE;
                 case IDCANCEL:
-                    save_settings(dialog_text(dlg, IDC_ROM), read_controls(dlg));
+                    remember(dialog_text(dlg, IDC_ROM), read_controls(dlg));
                     close_dialog(dlg);
                     return TRUE;
             }

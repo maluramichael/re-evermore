@@ -68,6 +68,8 @@ add_library(evermore_engine STATIC
   game/replay.cpp game/replay.h
   game/dev_slots.cpp game/dev_slots.h
   game/checkpoint.cpp game/checkpoint.h
+  game/startup.cpp game/startup.h
+  game/headless.cpp game/headless.h
   game/game_audio.cpp game/game_audio.h
   game/game.cpp game/game.h
   game/session.cpp game/session.h

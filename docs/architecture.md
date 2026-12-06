@@ -67,6 +67,14 @@ keys (window) -> KeyMap -> pad bits -> Flow::step -> current Scene::step
 
 `Session` creates the data (`GameData`, read once from the ROM), the first scene, audio and `Game`, and runs the main loop on a fixed logic clock (60 Hz, or 50 Hz like the European original) separate from the display rate. `Game` adds the developer tools (pause, single step, fast forward, layer switches, nine save slots with preview, restart of a scene, skipping a running film). `Flow` owns the current scene, decides the next one when a scene exits (title, name entry or load menu, intro, field) and records all inputs. A save slot is a copy of the scene plus the input list; from a file it is replayed in slices over several loop passes.
 
+Fast forward does not change a frame: the clock (`game/clock.h`) says how many ticks are due, `logic_steps` multiplies them by the speed step, and only the last state of a loop pass is drawn.
+
+## Starting somewhere else
+
+- `game/startup` builds the first scene (power-on, `-room`, `-start` from an oracle checkpoint) and reads the save state of `-load` (a slot or a slot file), checked against the ROM and the start like a slot loaded with F10.
+- `game/headless` (`HeadlessRun`) plays one frame per pass without clock and picture. Scripted keys go to a window of its own that is never shown, so the real keyboard and focus cannot change the run. `-shot-at`, `-shots` and `-goto` use this one loop.
+- `Session` applies `-load`, then `-goto`, before the visible window exists. During this jump the game is muted (`GameSetup::muted`) and no film is skipped. `Game::unmute` then starts the song of the new place; the audio clock counts from the first frame it sees, so it must not see any frame before. `-speed` takes effect when the window loop starts.
+
 ## Test seams
 
 Tests drive the same classes the game uses, without a window, sound or real time:
@@ -75,14 +83,13 @@ Tests drive the same classes the game uses, without a window, sound or real time
 - On the first playable map (70) the original loses ticks when scripts load songs and in the menus. The E2E test reads a recording of its main-loop passes (`.local/field/trace-map70/passes.txt`, how to make it: [slice.md](slice.md)): step n after the hand-over is pass n of the original, keys and checkpoints of an oracle frame belong to the pass that had started by then, and after every pass the boy and the camera are compared with the trace. Without the recording the keys are fed by frame number and the test case counts as skipped.
 - `combat::RandomSource` lets a test set the four words of the random generator as recorded; `tests/test_combat.cpp` replays the hit and damage rolls of the combat runs of secret-of-evermore-re this way.
 - `IntroSeam` lets the comparison with the oracle align one value that depends on when the player pressed START in the original. The game never sets it.
-- `IntroScene::set_bolt_rng` feeds the recorded random state of the original into the lightning bolts of the intro. The original stirs it in its idle loop, and the shape of the bolts decides which sprite slots are used. The same random numbers set the screen shake, and with it which map cells the streaming writes.
-- `GameSetup::skip_intro` is off by default, so tests, the gallery and oracle comparisons play every film as the original.
+- `GameSetup::skip_intro` is off by default, so tests, the gallery and oracle comparisons play every film as the original. In background mode without switches nothing jumps and the speed is 1.
 - E2E tests (`tests/test_e2e.cpp`) compare the whole run against the checkpoints; checkpoints that still differ are listed with their reason, and the test turns red when one of them becomes equal.
 
 ## Programs
 
-- `evermore.exe` (`app/`): command line (`options`), window, session. `-shot` and `-shot-at` save a picture and exit (used by `tools/shots.ps1` for the README gallery).
-- `re-evermore-launcher.exe` (`launcher/`): ROM choice and a tab for every setting of the engine. Each setting is a switch of `evermore.exe`.
+- `evermore.exe` (`app/`): command line (`options`), window, session. `-shot`, `-shot-at` and `-shots` save pictures and exit (`tools/shots.ps1` uses the first two for the README gallery).
+- `re-evermore-launcher.exe` (`launcher/`): ROM choice and a tab for every setting of the engine. Each setting is a switch of `evermore.exe`; `launcher/settings` builds that command line and a test feeds it to the engine's parser.
 - `re-evermore-setup.exe` (`setup/`): per-user installer, asks for the ROM.
 
 Whoever adds a module, moves code between layers or adds a setting updates this file in the same commit.

@@ -32,6 +32,13 @@ struct Options {
     int logic_hz = 60;
     std::wstring sram;
     std::string keys;
+    // Schneller Einstieg zum Iterieren (engine/game/headless.h): alles kopflos, ohne Echtzeit, Bild und Ton.
+    std::wstring keys_file;  // -keys @<datei>: die Tastenliste aus einer Datei statt aus der Kommandozeile
+    int goto_frame = -1;     // -goto <bild>: bis zu diesem Bild vorspielen, dann normal im Fenster weiter
+    std::vector<int> shots;  // -shots <bild,...> mit -shot: je Bild <name>-<bild>.bmp in einem Lauf, aufsteigend
+    std::wstring load;       // -load <1 bis 9|datei>: mit diesem Entwickler-Spielstand beginnen (game/dev_slots.h)
+    int speed = 1;           // -speed 1|2|4|8|16: Startstufe des Zeitraffers (debug/debug_keys.h)
+    bool help = false;       // -help: Schalter ins Protokoll (ohne -background auch als Meldung)
     // -skipintro on|off: Logo, Titelaufbau und Vorspann überspringen (game/game.h). Ohne Angabe: an, im
     // Hintergrundmodus (Tests, Galerie) aus, damit der Ablauf wie im Original bleibt.
     std::optional<bool> skip_intro;
@@ -39,6 +46,11 @@ struct Options {
 };
 
 Options parse_options(const std::vector<std::wstring>& args);
+
+// Text zu -help: alle Schalter.
+const char* usage_text();
+// Dateiname eines Bildes der Reihe -shots: "a.bmp" und 70 ergeben "a-70.bmp".
+std::wstring shot_file(const std::wstring& shot, int frame);
 
 // Name eines Anzeigemodus wie auf der Kommandozeile und in evermore.ini ("window", "borderless", "exclusive").
 std::optional<DisplayMode> parse_display_mode(const std::wstring& v);

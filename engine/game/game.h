@@ -11,6 +11,7 @@
 #include <optional>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include "debug/debug_keys.h"
 #include "debug/overlay.h"
@@ -40,6 +41,9 @@ struct GameSetup {
     // mit false (statt das Menü der Plätze zu öffnen).
     bool skip_intro = false;
     IntroSeam intro_seam;  // nur Vergleich mit dem Orakel (game/flow.h), leer im Spiel
+    // Sprung beim Start (-goto, -load): bis unmute() geht nichts an den Ton, auch kein Bild. So rechnet der Ton seine
+    // Zeit erst ab der Zielstelle (game/game_audio.h).
+    bool muted = false;
 };
 
 // Gibt die neuen Kommandos der laufenden Szene an den Ton weiter (Scene::sounds). Nach einem Sprung (Laden,
@@ -81,6 +85,15 @@ public:
     }
     // Wird vor jedem Logikbild mit dessen Bildnummer gerufen (Testkanal -keys).
     void set_before_step(std::function<void(int frame)> f) { before_step_ = std::move(f); }
+    // Stufe des Zeitraffers wie mit + und - (eine der debug::kSpeeds).
+    void set_speed(int speed) { debug_.speed = speed; }
+    void set_skip_intro(bool on) { setup_.skip_intro = on; }
+    // Stellt den Stand aus gespeicherten Eingaben her (-load): wie das Laden aus der Datei, aber am Stück und ohne
+    // Anzeige. slot 1 bis 9 merkt ihn auch im Speicher und wählt ihn (F10 lädt dann sofort), 0: keiner.
+    void restore(const std::vector<std::uint16_t>& inputs, int slot);
+    // Ton ein nach dem Sprung (GameSetup::muted), wie nach skip_film: die Kommandos davor gelten als geschickt, das
+    // Lied der Stelle startet neu.
+    void unmute();
 
 private:
     // Laden eines Platzes aus der Datei: erst die Läufe lesen (reader), dann in einem eigenen Ablauf nachspielen

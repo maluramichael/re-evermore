@@ -3,43 +3,29 @@
 #include <algorithm>
 #include <chrono>
 #include <exception>
+#include <format>
 #include <utility>
 
 #include "core/background.h"
 #include "core/log.h"
 #include "core/sha1.h"
-#include "game/checkpoint.h"
 #include "game/clock.h"
 #include "game/devstate.h"
-#include "game/field_stage.h"
-#include "game/menu_stages.h"
+#include "game/headless.h"
 #include "save/sram.h"
 
 namespace evermore::game {
 namespace {
 
 using Seconds = std::chrono::duration<double>;
-// Höchstens so viele Logikbilder spielt eine Aufnahme (-shot-at), gut 30 Minuten Spiel mit 60 Hz.
-constexpr int kMaxShotSteps = 120000;
 
-std::unique_ptr<Scene> first_scene(GameData& data, const SessionOptions& o, std::string& start, std::string& error) {
-    if (!o.start.empty()) {
-        const auto root = oracle_root(o.rom_file);
-        const auto dir = find_checkpoint(root, o.start);
-        if (dir.empty()) {
-            error = "-start: checkpoint " + o.start + " not found under " + root.string();
-            return nullptr;
-        }
-        start = "checkpoint " + dir.filename().string();
-        return scene_from_checkpoint(data, dir, error);
-    }
-    if (o.room) {
-        data.load_room(*o.room);
-        start = "room " + std::to_string(*o.room);
-        return std::make_unique<FieldStage>(*data.room(*o.room), FieldStage::Start{});
-    }
-    start = "boot";
-    return std::make_unique<BootStage>(data);
+// Schluss eines kopflosen Laufs (HANDBUCH.md Abschnitt 29): Bild, Spielzeit und echte Dauer.
+void log_headless(const char* what, const Game& game, std::size_t ticks, int logic_hz,
+                  std::chrono::steady_clock::time_point begin) {
+    const Scene& at = game.flow().scene();
+    log_line(std::format("{}: {} bei Bild {}, {:.1f} s Spielzeit in {:.2f} s", what, at.name(), at.frame(),
+                         static_cast<double>(ticks) / (logic_hz > 0 ? logic_hz : kDefaultLogicHz),
+                         Seconds(std::chrono::steady_clock::now() - begin).count()));
 }
 
 // Tastenbelegung: unbeaufsichtigte Läufe lesen die ini nicht (HANDBUCH.md Abschnitt 10).
@@ -51,36 +37,67 @@ KeyMap key_map(const std::filesystem::path& exe_dir) {
     return m;
 }
 
+// Alles am Ablauf, was nicht an -goto und -load hängt: Takt, Tasten, Plätze und Ton.
+GameSetup game_setup(const SessionOptions& o, const GameData& data, GameAudio& audio) {
+    GameSetup setup;
+    setup.logic_hz = o.logic_hz;
+    setup.keys = key_map(o.exe_dir);
+    setup.devstate_dir = devstate_dir(o.exe_dir);
+    // Plätze gehören zur ROM: SHA1 der kopflosen Bytes, wie rom/rom_check ihn bildet.
+    setup.rom = sha1_hex(data.rom().data(), data.rom().size());
+    setup.play_song = [&audio](int song) { audio.play(song); };
+    setup.on_frame = [&audio](int frame) { audio.frame(frame); };
+    setup.send_sound = [&audio](const SoundCommand& c) { audio.send(c.frame, c.cmd, c.p0, c.p1); };
+    return setup;
+}
+
 }  // namespace
+
+bool Session::read_keys(const SessionOptions& o, std::string& error) {
+    std::string text = o.keys;
+    if (!o.keys_file.empty()) {
+        const auto list = read_key_list(o.keys_file, error);
+        if (!list) return false;
+        text = *list;
+    }
+    if (text.empty()) return true;
+    script_ = KeyScript::parse(text, error);
+    return script_.has_value();
+}
 
 std::unique_ptr<Session> Session::create(SessionOptions o, std::string& error) {
     auto s = std::make_unique<Session>(Key{});
     try {
-        if (!o.keys.empty()) {
-            s->script_ = KeyScript::parse(o.keys, error);
-            if (!s->script_) return nullptr;
+        if (!s->read_keys(o, error)) return nullptr;
+        std::optional<LoadSource> load;
+        if (!o.load.empty()) {
+            load.emplace();
+            if (!find_load(o.load, devstate_dir(o.exe_dir), *load, error)) return nullptr;
+            if (o.start.empty() && !o.room) adopt_start(load->start, o.room, o.start);
         }
         const Sram sram = o.sram.empty() ? Sram{} : load_sram(o.sram);
         s->data_ = std::make_unique<GameData>(std::move(o.rom), sram);
-        GameSetup setup;
-        auto first = first_scene(*s->data_, o, setup.start, error);
+        std::string start;
+        auto first = first_scene(*s->data_, o.rom_file, o.room, o.start, start, error);
         if (!first) return nullptr;
         s->audio_ = std::make_unique<GameAudio>(s->data_->rom());
-        setup.logic_hz = o.logic_hz;
-        setup.skip_intro = o.skip_intro;
-        setup.keys = key_map(o.exe_dir);
-        setup.devstate_dir = devstate_dir(o.exe_dir);
-        // Plätze gehören zur ROM: SHA1 der kopflosen Bytes, wie rom/rom_check ihn bildet.
-        setup.rom = sha1_hex(s->data_->rom().data(), s->data_->rom().size());
-        setup.play_song = [audio = s->audio_.get()](int song) { audio->play(song); };
-        setup.on_frame = [audio = s->audio_.get()](int frame) { audio->frame(frame); };
-        setup.send_sound = [audio = s->audio_.get()](const SoundCommand& c) {
-            audio->send(c.frame, c.cmd, c.p0, c.p1);
-        };
+        GameSetup setup = game_setup(o, *s->data_, *s->audio_);
+        setup.start = std::move(start);
+        // Beim Sprung kein Ton und kein Überspringen: Filme laufen dabei ohnehin ohne Bild, und ein Ziel darin darf
+        // nicht übersprungen werden.
+        const bool jumps = load.has_value() || o.goto_frame >= 0;
+        setup.muted = jumps;
+        setup.skip_intro = o.skip_intro && !jumps;
         s->logic_hz_ = o.logic_hz;
+        s->speed_ = o.speed;
         s->game_ = std::make_unique<Game>(*s->data_, std::move(first), std::move(setup));
         log_line(std::string("Ablauf: Start ") + s->game_->flow().scene().name() + ", Logik " +
                  std::to_string(o.logic_hz) + " Hz, Ton " + (s->audio_->audible() ? "an" : "aus"));
+        if (jumps) {
+            if (!s->jump(load, o.goto_frame, error)) return nullptr;
+            s->game_->set_skip_intro(o.skip_intro);
+            s->game_->unmute();
+        }
     } catch (const std::exception& e) {
         error = e.what();
         return nullptr;
@@ -88,21 +105,34 @@ std::unique_ptr<Session> Session::create(SessionOptions o, std::string& error) {
     return s;
 }
 
-std::optional<Image> Session::shoot(Window& window, int frame) {
-    if (script_) game_->set_before_step([this, hwnd = window.hwnd()](int f) { script_->send(hwnd, f); });
-    const debug::KeyDown keys = [&window](int vk) { return window.key_down(vk); };
-    // Ein Logikbild je Durchlauf, damit die Tasten des Testkanals vor ihrem Bild im Fenster ankommen.
-    for (int step = 0; step < kMaxShotSteps && window.pump(); ++step) {
-        if (game_->flow().scene().frame() >= frame) return game_->picture();
-        game_->update(keys, 1);
+bool Session::jump(const std::optional<LoadSource>& load, int goto_frame, std::string& error) {
+    const auto begin = std::chrono::steady_clock::now();
+    if (load) {
+        std::vector<std::uint16_t> inputs;
+        if (!read_load(*load, game_->slots().rom(), game_->slots().start(), inputs, error)) return false;
+        game_->restore(inputs, load->slot);
     }
-    const Scene& end = game_->flow().scene();
-    log_line("shot: Bild " + std::to_string(frame) + " nicht erreicht, Ende in " + end.name() + " bei Bild " +
-             std::to_string(end.frame()));
-    return std::nullopt;
+    if (goto_frame >= 0 && !HeadlessRun(*game_, script_).play_to(goto_frame)) {
+        error = "-goto: frame " + std::to_string(goto_frame) + " was not reached, see evermore.log";
+        return false;
+    }
+    log_headless("Sprung", *game_, game_->flow().ticks(), logic_hz_, begin);
+    return true;
+}
+
+bool Session::shoot(std::span<const int> frames, const std::function<bool(int frame, const Image&)>& save) {
+    const auto begin = std::chrono::steady_clock::now();
+    const std::size_t before = game_->flow().ticks();
+    HeadlessRun run(*game_, script_);
+    for (const int frame : frames)
+        if (!run.play_to(frame) || !save(frame, game_->picture())) return false;
+    log_headless("Aufnahme", *game_, game_->flow().ticks() - before, logic_hz_, begin);
+    return true;
 }
 
 void Session::run(Window& window, double quit_after) {
+    // Erst hier: kopflose Läufe (-goto, -shots) spielen immer ein Logikbild je Durchlauf.
+    game_->set_speed(speed_);
     if (script_) game_->set_before_step([this, hwnd = window.hwnd()](int frame) { script_->send(hwnd, frame); });
     FrameClock clock(logic_hz_);
     TickWaiter waiter;

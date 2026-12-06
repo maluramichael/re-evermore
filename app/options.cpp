@@ -1,6 +1,9 @@
 #include "options.h"
 
+#include <algorithm>
 #include <cwchar>
+
+#include "debug/debug_keys.h"
 
 namespace evermore {
 
@@ -15,7 +18,49 @@ const wchar_t* display_mode_name(DisplayMode m) {
     return m == DisplayMode::Window ? L"window" : m == DisplayMode::Borderless ? L"borderless" : L"exclusive";
 }
 
+std::wstring shot_file(const std::wstring& shot, int frame) {
+    std::wstring stem = shot;
+    if (stem.size() >= 4 && _wcsicmp(stem.c_str() + stem.size() - 4, L".bmp") == 0) stem.resize(stem.size() - 4);
+    return stem + L"-" + std::to_wstring(frame) + L".bmp";
+}
+
+const char* usage_text() {
+    return "evermore.exe [options]\n"
+           "-rom <file>  -check  -version  -help  -background  -quit <seconds>\n"
+           "-room <0..126>  -shot <file.bmp>  -shot-at <frame>  -shots <frame,frame,...>\n"
+           "-start <checkpoint>  -goto <frame>  -load <1..9|file>  -speed 1|2|4|8|16\n"
+           "-keys <frame>:<key>[:<frames>],...  or  -keys @<file>\n"
+           "-sram <file.srm>  -hz 50|60  -skipintro on|off\n"
+           "-mode window|borderless|exclusive  -borders blur|black  -integer on|off  -renderer d3d11|warp";
+}
+
 namespace {
+
+// Höchste Bildnummer, die -shot-at, -shots und -goto annehmen.
+constexpr long kMaxFrameArg = 1000000;
+
+bool parse_frame(const std::wstring& v, int& frame) {
+    wchar_t* end = nullptr;
+    const long n = std::wcstol(v.c_str(), &end, 10);
+    if (v.empty() || !end || *end || n < 0 || n > kMaxFrameArg) return false;
+    frame = static_cast<int>(n);
+    return true;
+}
+
+// "70,2200,100": aufsteigend und ohne Doppelte, damit ein Lauf die Bilder der Reihe nach erreicht.
+bool parse_frames(const std::wstring& v, std::vector<int>& frames) {
+    frames.clear();
+    for (std::size_t start = 0; start <= v.size();) {
+        const std::size_t end = std::min(v.find(L',', start), v.size());
+        int frame = 0;
+        if (!parse_frame(v.substr(start, end - start), frame)) return false;
+        frames.push_back(frame);
+        start = end + 1;
+    }
+    std::sort(frames.begin(), frames.end());
+    frames.erase(std::unique(frames.begin(), frames.end()), frames.end());
+    return true;
+}
 
 // Prüfpunktnamen und Tastenlisten sind ASCII (docs/slice.md); andere Zeichen werden zu '?'.
 std::string ascii(const std::wstring& w) {
@@ -44,10 +89,7 @@ bool parse_base(const std::wstring& a, const std::wstring& v, Options& o) {
         o.shot = v;
         o.background = true;  // unbeaufsichtigt (HANDBUCH.md Abschnitt 21)
     } else if (a == L"-shot-at") {
-        wchar_t* end = nullptr;
-        const long n = std::wcstol(v.c_str(), &end, 10);
-        if (!end || *end || n < 0 || n > 1000000) o.error = L"-shot-at expects a frame 0 to 1000000";
-        o.shot_at = static_cast<int>(n);
+        if (!parse_frame(v, o.shot_at)) o.error = L"-shot-at expects a frame 0 to 1000000";
     } else {
         return false;
     }
@@ -94,7 +136,11 @@ bool parse_game(const std::wstring& a, const std::wstring& v, Options& o) {
     } else if (a == L"-sram") {
         o.sram = v;
     } else if (a == L"-keys") {
-        o.keys = ascii(v);
+        // "@<datei>": der Pfad bleibt breit, die Datei liest erst die Sitzung (game/input.h, read_key_list).
+        const bool from_file = v.starts_with(L"@");
+        o.keys = from_file ? std::string() : ascii(v);
+        o.keys_file = from_file ? v.substr(1) : std::wstring();
+        if (v == L"@") o.error = L"-keys @ expects a file";
     } else if (a == L"-skipintro") {
         if (v == L"on" || v == L"off")
             o.skip_intro = v == L"on";
@@ -106,14 +152,43 @@ bool parse_game(const std::wstring& a, const std::wstring& v, Options& o) {
     return true;
 }
 
+// Schneller Einstieg zum Iterieren.
+bool parse_iterate(const std::wstring& a, const std::wstring& v, Options& o) {
+    if (a == L"-goto") {
+        if (!parse_frame(v, o.goto_frame)) o.error = L"-goto expects a frame 0 to 1000000";
+    } else if (a == L"-shots") {
+        if (!parse_frames(v, o.shots)) o.error = L"-shots expects frames 0 to 1000000, separated by commas";
+    } else if (a == L"-load") {
+        o.load = v;
+        if (v.empty()) o.error = L"-load expects a slot 1 to 9 or a file";
+    } else if (a == L"-speed") {
+        const auto s = std::find_if(debug::kSpeeds.begin(), debug::kSpeeds.end(),
+                                    [&v](int step) { return v == std::to_wstring(step); });
+        if (s != debug::kSpeeds.end())
+            o.speed = *s;
+        else
+            o.error = L"-speed expects 1, 2, 4, 8 or 16";
+    } else {
+        return false;
+    }
+    return true;
+}
+
 void check_needs_rom(Options& o) {
     if (o.shot_at >= 0 && o.shot.empty()) o.error = L"-shot-at needs -shot <file.bmp>";
+    if (!o.shots.empty() && o.shot.empty()) o.error = L"-shots needs -shot <file.bmp>";
+    if (!o.shots.empty() && o.shot_at >= 0) o.error = L"use either -shot-at or -shots";
+    // -shot allein zeichnet die ganze Karte: -goto und -load gingen dabei still verloren.
+    const bool whole_map = !o.shot.empty() && o.shot_at < 0 && o.shots.empty();
+    if (whole_map && (o.goto_frame >= 0 || !o.load.empty())) o.error = L"-goto and -load need -shot-at or -shots";
     if (!o.rom.empty()) return;
     if (o.check_only) o.error = L"-check needs -rom <file>";
     if (!o.shot.empty()) o.error = L"-shot needs -rom <file>";
     if (!o.start.empty()) o.error = L"-start needs -rom <file>";
     if (!o.sram.empty()) o.error = L"-sram needs -rom <file>";
-    if (!o.keys.empty()) o.error = L"-keys needs -rom <file>";
+    if (!o.keys.empty() || !o.keys_file.empty()) o.error = L"-keys needs -rom <file>";
+    if (o.goto_frame >= 0) o.error = L"-goto needs -rom <file>";
+    if (!o.load.empty()) o.error = L"-load needs -rom <file>";
 }
 
 }  // namespace
@@ -128,8 +203,10 @@ Options parse_options(const std::vector<std::wstring>& args) {
             o.check_only = true;
         } else if (a == L"-version") {
             o.version = true;
+        } else if (a == L"-help") {
+            o.help = true;
         } else if (i + 1 < args.size() && (parse_base(a, args[i + 1], o) || parse_display(a, args[i + 1], o) ||
-                                           parse_game(a, args[i + 1], o))) {
+                                           parse_game(a, args[i + 1], o) || parse_iterate(a, args[i + 1], o))) {
             ++i;
         } else {
             o.error = L"unknown option: " + a;

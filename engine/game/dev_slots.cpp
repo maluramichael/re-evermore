@@ -106,15 +106,19 @@ SlotErase DevSlots::remove(int slot) {
     return SlotErase::Erased;
 }
 
-SlotFile DevSlots::open_file(int slot, DevStateReader& reader) const {
-    if (dir_.empty()) return SlotFile::Missing;
-    const auto file = devstate_file(dir_, slot);
+SlotFile open_devstate(const std::filesystem::path& file, const std::string& rom, const std::string& start,
+                       DevStateReader& reader) {
     std::error_code ec;
     if (!std::filesystem::exists(file, ec)) return SlotFile::Missing;
     if (!reader.open(file)) return SlotFile::Broken;
-    if (reader.state().rom != rom_) return SlotFile::OtherRom;
-    if (reader.state().start != start_) return SlotFile::OtherStart;
+    if (reader.state().rom != rom) return SlotFile::OtherRom;
+    if (reader.state().start != start) return SlotFile::OtherStart;
     return SlotFile::Ok;
+}
+
+SlotFile DevSlots::open_file(int slot, DevStateReader& reader) const {
+    if (dir_.empty()) return SlotFile::Missing;
+    return open_devstate(devstate_file(dir_, slot), rom_, start_, reader);
 }
 
 SlotFile DevSlots::read_inputs(int slot, std::vector<std::uint16_t>& inputs) const {

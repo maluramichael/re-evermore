@@ -1,12 +1,18 @@
 // evermore.exe als Ganzes: Kommandozeile und ein echter Start im Hintergrundmodus, unsichtbar für den Benutzer.
 #include <windows.h>
 
+#include <shellapi.h>
+
 #include <filesystem>
+#include <fstream>
 #include <string>
 #include <vector>
 
 #include "check.h"
+#include "debug/debug_keys.h"
+#include "gfx/image.h"
 #include "options.h"
+#include "settings.h"
 #include "support.h"
 
 using namespace evermore;
@@ -91,12 +97,6 @@ EVERMORE_TEST(app_options) {
     check(!parse_options({L"-rom", L"x.sfc", L"-shot-at", L"5"}).error.empty(), "-shot-at ohne -shot ist ein Fehler");
     check(!parse_options({L"-rom", L"x.sfc", L"-shot", L"a.bmp", L"-shot-at", L"-1"}).error.empty(),
           "-shot-at nur ab 0");
-    // Alle Schalter, die der Launcher an die Engine gibt (launcher.cpp engine_args), nimmt die Engine an.
-    o = parse_options({L"-rom", L"x.sfc", L"-room", L"3", L"-skipintro", L"on", L"-hz", L"50", L"-mode", L"borderless",
-                       L"-borders", L"black", L"-integer", L"off", L"-renderer", L"warp"});
-    check(o.error.empty() && o.logic_hz == 50 && o.mode == DisplayMode::Borderless && !o.integer_scale &&
-              o.renderer == "warp" && o.room == 3 && o.skip_intro == true,
-          "Schalter des Launchers: -room -skipintro -hz -mode -borders -integer -renderer");
     o = parse_options({L"-skipintro", L"off"});
     check(o.error.empty() && o.skip_intro == false, "-skipintro off");
     check(parse_options({L"-skipintro", L"on"}).skip_intro == true, "-skipintro on");
@@ -116,6 +116,81 @@ EVERMORE_TEST(app_options) {
     check(!parse_options({L"-renderer", L"vulkan"}).error.empty(), "-renderer nur d3d11 oder warp");
     for (DisplayMode m : {DisplayMode::Window, DisplayMode::Borderless, DisplayMode::Exclusive})
         check(parse_display_mode(display_mode_name(m)) == m, "Modusname hin und zurück");
+}
+
+EVERMORE_TEST(app_options_iterate) {
+    const Options none = parse_options({});
+    check(none.goto_frame < 0 && none.shots.empty() && none.load.empty() && none.speed == 1 && none.keys_file.empty(),
+          "ohne Schalter: kein Sprung, keine Bildreihe, Tempo 1");
+    Options o = parse_options({L"-rom", L"x.sfc", L"-goto", L"3000", L"-load", L"4", L"-speed", L"16", L"-keys",
+                               L"@C:\\Ordner mit Umlaut ä\\k.txt"});
+    check(o.error.empty() && o.goto_frame == 3000 && o.load == L"4" && o.speed == 16 && o.keys.empty() &&
+              o.keys_file == L"C:\\Ordner mit Umlaut ä\\k.txt" && !o.background,
+          "-goto -load -speed -keys @datei (Pfad unverändert), ohne Hintergrundmodus");
+    o = parse_options({L"-rom", L"x.sfc", L"-shot", L"a.bmp", L"-shots", L"200,70,200,100"});
+    check(o.error.empty() && o.shots == std::vector<int>{70, 100, 200} && o.background,
+          "-shots: aufsteigend, ohne Doppelte, im Hintergrund");
+    check(shot_file(L"x\\a.BMP", 70) == L"x\\a-70.bmp" && shot_file(L"a", 5) == L"a-5.bmp", "<name>-<bild>.bmp");
+    const std::vector<std::vector<std::wstring>> bad = {
+        {L"-rom", L"x", L"-shots", L"1,2"},
+        {L"-rom", L"x", L"-shot", L"a", L"-shots", L"1,,2"},
+        {L"-rom", L"x", L"-shot", L"a", L"-shots", L"1,x"},
+        {L"-rom", L"x", L"-shot", L"a", L"-shots", L"1", L"-shot-at", L"2"},
+        {L"-rom", L"x", L"-goto", L"-1"},
+        {L"-rom", L"x", L"-speed", L"3"},
+        {L"-rom", L"x", L"-keys", L"@"},
+        {L"-rom", L"x", L"-shot", L"a", L"-goto", L"5"},
+        {L"-rom", L"x", L"-shot", L"a", L"-load", L"1"},
+        {L"-goto", L"5"},
+        {L"-load", L"1"},
+        {L"-keys", L"@a.txt"},
+    };
+    for (std::size_t i = 0; i < bad.size(); ++i)
+        check(!parse_options(bad[i]).error.empty(), "abgelehnt: Fall " + std::to_string(i));
+    check(parse_options({L"-help"}).help && std::string(usage_text()).find("-goto") != std::string::npos, "-help");
+}
+
+namespace {
+
+// Die Kommandozeile des Launchers so zerlegt, wie Windows sie der Engine gibt.
+std::vector<std::wstring> split_args(const std::wstring& line) {
+    int argc = 0;
+    wchar_t** argv = CommandLineToArgvW((L"evermore.exe" + line).c_str(), &argc);
+    std::vector<std::wstring> args;
+    for (int i = 1; argv && i < argc; ++i) args.emplace_back(argv[i]);
+    LocalFree(argv);
+    return args;
+}
+
+}  // namespace
+
+EVERMORE_TEST(launcher_switches_accepted) {
+    // Alle Schalter, die der Launcher an die Engine gibt (launcher/settings.cpp), nimmt die Engine an.
+    launcher::Settings st;
+    st.skip_intro = true;
+    st.hz = 1;
+    st.mode = 2;
+    st.borders = 1;
+    st.integer = false;
+    st.renderer = 1;
+    st.room = 3;
+    st.start = L"72-erste-spielbare-karte";
+    st.goto_frame = 18500;
+    st.keys_file = L"C:\\Meine Spiele\\keys boy.txt";
+    st.speed = 3;
+    st.load = 9;
+    const Options o = parse_options(split_args(L" -rom x.sfc" + launcher::engine_args(st)));
+    check(o.error.empty(), "keine Meldung der Engine");
+    check(o.logic_hz == 50 && o.mode == DisplayMode::Borderless && o.border == BorderMode::Black && !o.integer_scale &&
+              o.renderer == "warp" && o.skip_intro == true,
+          "Reiter Game und Graphics angekommen");
+    check(o.room == 3 && o.start == "72-erste-spielbare-karte" && o.goto_frame == 18500 &&
+              o.keys_file == st.keys_file && o.speed == debug::kSpeeds[3] && o.load == L"9",
+          "Reiter Developer angekommen: -room -start -goto -keys @ -speed -load");
+    const Options d = parse_options(split_args(L" -rom x.sfc" + launcher::engine_args(launcher::Settings{})));
+    check(d.error.empty() && !d.room && d.start.empty() && d.goto_frame < 0 && d.keys_file.empty() && d.speed == 1 &&
+              d.load.empty() && !d.mode,
+          "Vorgaben des Launchers: kein Sprung, Tempo 1");
 }
 
 EVERMORE_TEST(app_starts_invisible_and_quits) {
@@ -179,6 +254,42 @@ EVERMORE_TEST_DATA(setup_rejects_unsupported_release) {
 EVERMORE_TEST_DATA(app_rom_check_europe) {
     const std::wstring eu = evermore::test::rom_file(rom_dir).wstring();
     check(run_engine(L"-rom \"" + eu + L"\" -check", 15000).exit_code == 0, "Europa-ROM: Exitcode 0");
+}
+
+EVERMORE_TEST_DATA(app_shots_series_like_single_shots) {
+    // -shots in einem Lauf liefert dieselben Bilder wie je ein Lauf mit -shot-at, mit Tasten aus -keys @datei.
+    const auto dir =
+        std::filesystem::path(evermore::test::exe_dir()) / ("test-shots-" + std::to_string(GetCurrentProcessId()));
+    std::error_code ec;
+    std::filesystem::create_directories(dir, ec);
+    std::ofstream(dir / "keys.txt") << "2152:Enter:2\n2300:Up\n2310:S\n";
+    const std::wstring common = L"-rom \"" + evermore::test::rom_file(rom_dir).wstring() + L"\" -keys \"@" +
+                                (dir / "keys.txt").wstring() + L"\" ";
+    const Run series = run_engine(common + L"-shots 2400,1900 -shot \"" + (dir / "s.bmp").wstring() + L"\"", 15000);
+    check(series.exit_code == 0, "-shots: Exitcode 0, ist " + std::to_string(series.exit_code));
+    std::vector<Image> pictures;
+    for (const int frame : {1900, 2400}) {
+        const auto single = dir / ("one-" + std::to_string(frame) + ".bmp");
+        check(
+            run_engine(common + L"-shot-at " + std::to_wstring(frame) + L" -shot \"" + single.wstring() + L"\"", 15000)
+                    .exit_code == 0,
+            "-shot-at " + std::to_string(frame) + ": Exitcode 0");
+        Image a, b;
+        check(load_bmp(single.wstring(), a) && load_bmp((dir / ("s-" + std::to_string(frame) + ".bmp")).wstring(), b) &&
+                  a.width == b.width && a.pixels == b.pixels,
+              "Bild " + std::to_string(frame) + " aus -shots gleich dem aus -shot-at");
+        pictures.push_back(a);
+    }
+    check(pictures[0].pixels != pictures[1].pixels, "die beiden Bilder sind verschieden");
+    std::filesystem::remove_all(dir, ec);
+}
+
+EVERMORE_TEST_DATA(app_goto_then_runs_in_window) {
+    // -goto spielt kopflos vor, danach läuft das Spiel im Fenster weiter (hier unbeaufsichtigt mit -quit).
+    const Run r =
+        run_engine(L"-rom \"" + evermore::test::rom_file(rom_dir).wstring() + L"\" -goto 1000 -speed 4 -quit 1", 15000);
+    check(r.exit_code == 0 && r.window_seen && !r.window_foreground,
+          "-goto 1000 -quit 1: Exitcode 0, Fenster nie im Vordergrund, ist " + std::to_string(r.exit_code));
 }
 
 EVERMORE_TEST_DATA(app_rom_check_usa) {

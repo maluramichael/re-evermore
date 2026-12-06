@@ -26,8 +26,18 @@ BEGIN
     LTEXT           "Renderer:", IDC_L_RENDERER, 152, 120, 120, 9
     COMBOBOX        IDC_RENDERER, 152, 130, 120, 100, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
     LTEXT           "", IDC_KEYS, 22, 92, 250, 70
-    LTEXT           "Developer option: open a map instead of the game:", IDC_L_ROOM, 22, 92, 250, 10
-    COMBOBOX        IDC_ROOM, 22, 104, 140, 200, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+    LTEXT           "Open a map:", IDC_L_ROOM, 22, 89, 120, 9
+    COMBOBOX        IDC_ROOM, 22, 99, 120, 200, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+    LTEXT           "Start at checkpoint (-start):", IDC_L_START, 152, 89, 130, 9
+    EDITTEXT        IDC_START, 152, 99, 126, 13, ES_AUTOHSCROLL
+    LTEXT           "Jump to frame (-goto):", IDC_L_GOTO, 22, 114, 120, 9
+    EDITTEXT        IDC_GOTO, 22, 124, 120, 13, ES_AUTOHSCROLL | ES_NUMBER
+    LTEXT           "Key list file, full path (-keys @):", IDC_L_KEYFILE, 152, 114, 130, 9
+    EDITTEXT        IDC_KEYFILE, 152, 124, 126, 13, ES_AUTOHSCROLL
+    LTEXT           "Game speed:", IDC_L_SPEED, 22, 139, 120, 9
+    COMBOBOX        IDC_SPEED, 22, 149, 120, 100, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+    LTEXT           "Load save slot (-load):", IDC_L_LOAD, 152, 139, 130, 9
+    COMBOBOX        IDC_LOAD, 152, 149, 126, 160, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
     DEFPUSHBUTTON   "Play", IDOK, 172, 172, 56, 16
     PUSHBUTTON      "Exit", IDCANCEL, 232, 172, 56, 16
 END

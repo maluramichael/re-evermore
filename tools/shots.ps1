@@ -9,7 +9,8 @@
 #   title      | Title screen                      | -shot-at 1900                  Bild 1900 des Ablaufs
 #   intro      | Podunk, 1965                      | -keys @docs/images/keys-boy.txt -shot-at 3450
 #   bolts      | Title lightning                   | -gif 1560 1860 3               animiert
-# "@<pfad>" steht für den Inhalt der Datei (lange -keys-Listen). "-gif <von> <bis> <schritt>" nimmt die Bilder von..bis
+# "@<pfad>" (relativ zum Repo) ist eine Tastendatei, die die Engine selbst liest (-keys @<datei>); hier wird nur der
+# Pfad absolut, weil die Engine in .local/bin läuft. "-gif <von> <bis> <schritt>" nimmt die Bilder von..bis
 # mit -shot-at auf und macht daraus docs/images/<name>.gif in halber Breite (Pillow über uv, 60 Bilder je Sekunde
 # geteilt durch den Schritt).
 # Jede Aufnahme: Engine im Hintergrundmodus (minimiert, ohne Fokus, ohne Ton), Bild aus dem eigenen Bildspeicher
@@ -37,7 +38,7 @@ $shots = Get-Content $list -Encoding utf8 | Where-Object { $_.Trim() -and -not $
 	$name, $caption, $argLine = $_ -split "\|", 3 | ForEach-Object { $_.Trim() }
 	if ($name -notmatch '^[a-z0-9-]+$') { throw "Name '$name' in shots.txt: nur a-z, 0-9 und -" }
 	$words = @(-split $argLine | ForEach-Object {
-			if ($_.StartsWith("@")) { (Get-Content (Join-Path $repo $_.Substring(1)) -Raw).Trim() } else { $_ }
+			if ($_.StartsWith("@")) { "@" + (Join-Path $repo $_.Substring(1)) } else { $_ }
 		})
 	$gif = $null
 	$i = [array]::IndexOf($words, "-gif")

@@ -3,8 +3,10 @@
 // aus evermore.ini und die Hauptschleife mit festem Logik-Takt. app/main.cpp legt nur das Fenster an und ruft das.
 #include <cstdint>
 #include <filesystem>
+#include <functional>
 #include <memory>
 #include <optional>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -12,6 +14,7 @@
 #include "game/game_audio.h"
 #include "game/game_data.h"
 #include "game/input.h"
+#include "game/startup.h"
 #include "gfx/image.h"
 #include "platform/window.h"
 
@@ -27,6 +30,11 @@ struct SessionOptions {
     std::string keys;               // -keys: Testkanal
     bool skip_intro = false;        // -skipintro: Logo, Titelaufbau und Vorspann überspringen (game/game.h)
     std::filesystem::path exe_dir;  // evermore.ini und Plätze
+    // Schneller Einstieg (nur Entwicklung).
+    std::filesystem::path keys_file;  // -keys @<datei>: Testkanal aus einer Datei statt aus keys
+    std::wstring load;                // -load: Platz 1 bis 9 oder Platzdatei (game/startup.h)
+    int goto_frame = -1;              // -goto: bis zu diesem Bild kopflos vorspielen
+    int speed = 1;                    // -speed: Startstufe des Zeitraffers
 };
 
 class Session {
@@ -42,19 +50,24 @@ public:
     Session& operator=(const Session&) = delete;
 
     Image picture() const { return game_->picture(); }
+    const Game& game() const { return *game_; }
     // Spielt im Fenster, bis es geschlossen wird oder quit_after Sekunden um sind (< 0: ohne Grenze).
     void run(Window& window, double quit_after);
-    // Spielt ohne Echtzeit bis zum Bild frame der Szene und gibt dessen Bild zurück (Galerie, -shot-at); leer, wenn
-    // das Fenster vorher zugeht oder das Bild in kMaxShotSteps Logikbildern nicht kommt.
-    std::optional<Image> shoot(Window& window, int frame);
+    // Spielt kopflos (game/headless.h) nacheinander bis zu jedem Bild in frames (aufsteigend) und gibt dessen Bild an
+    // save (-shot-at, -shots). false, wenn eins nicht kommt oder save false meldet.
+    bool shoot(std::span<const int> frames, const std::function<bool(int frame, const Image&)>& save);
 
 private:
+    bool read_keys(const SessionOptions& o, std::string& error);
+    // -load und -goto, in dieser Reihenfolge, stumm und ohne Bild.
+    bool jump(const std::optional<LoadSource>& load, int goto_frame, std::string& error);
     // Reihenfolge: das Spiel zuerst abbauen (es ruft den Ton), dann den Ton, dann die Daten.
     std::unique_ptr<GameData> data_;
     std::unique_ptr<GameAudio> audio_;
     std::unique_ptr<Game> game_;
     std::optional<KeyScript> script_;
     int logic_hz_ = 60;
+    int speed_ = 1;
 };
 
 }  // namespace evermore::game

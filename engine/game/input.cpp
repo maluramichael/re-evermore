@@ -5,6 +5,9 @@
 #include <cctype>
 #include <charconv>
 
+#include "core/utf8.h"
+#include "platform/win32_util.h"
+
 namespace evermore::game {
 namespace {
 
@@ -43,7 +46,9 @@ constexpr DefaultBinding kDefaults[] = {
 
 constexpr int kFirstPadBit = 4;  // Pad::R = 0x0010
 constexpr int kMaxFunctionKey = 12;
-constexpr int kMaxScriptFrame = 1 << 24;  // gut 93 Stunden mit 50 Hz
+constexpr int kMaxScriptFrame = 1 << 24;           // gut 93 Stunden mit 50 Hz
+constexpr std::size_t kMaxKeyListBytes = 1 << 20;  // gut 90000 Einträge, mehr ist keine Tastenliste
+constexpr std::string_view kUtf8Bom = "\xEF\xBB\xBF";
 
 std::string lower(std::string_view s) {
     std::string out(s);
@@ -146,6 +151,18 @@ KeyMap load_key_map(const std::wstring& ini, std::vector<std::string>& errors) {
         if (!m.bind(p.pad, value, error)) errors.push_back("[keys] " + std::string(p.name) + ": " + error);
     }
     return m;
+}
+
+std::optional<std::string> read_key_list(const std::filesystem::path& file, std::string& error) {
+    std::vector<std::uint8_t> bytes;
+    if (!read_file_bytes(file, bytes) || bytes.empty() || bytes.size() > kMaxKeyListBytes) {
+        error = "-keys: cannot read a key list from " + narrow(file.wstring());
+        return std::nullopt;
+    }
+    std::string text(bytes.begin(), bytes.end());
+    if (text.starts_with(kUtf8Bom)) text.erase(0, kUtf8Bom.size());
+    std::replace(text.begin(), text.end(), '\n', ',');
+    return text;
 }
 
 std::optional<KeyScript> KeyScript::parse(std::string_view text, std::string& error) {

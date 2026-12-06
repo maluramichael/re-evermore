@@ -33,6 +33,11 @@ enum class SlotFile : std::uint8_t { Ok, Missing, Broken, OtherStart, OtherRom }
 enum class SlotSave : std::uint8_t { Saved, NoFile, TooLong };
 enum class SlotErase : std::uint8_t { Erased, Empty, Failed };
 
+// Öffnet eine Platzdatei zum Nachspielen und prüft Kopf, ROM und Start (Plätze und -load, game/startup.h); die
+// Eingaben liest reader danach in Portionen (Broken kann dann noch beim Lesen der Läufe kommen).
+SlotFile open_devstate(const std::filesystem::path& file, const std::string& rom, const std::string& start,
+                       DevStateReader& reader);
+
 class DevSlots {
 public:
     // dir leer: Plätze nur im Speicher. start: Start dieses Laufs (boot, room 49, checkpoint ...). rom: SHA1 der
@@ -50,8 +55,7 @@ public:
     SlotSave save(int slot, Snapshot snap, const DevStateMeta& meta, Image preview);
     // Löscht Speicher, Datei und Vorschaubild. Failed: die Datei ließ sich nicht löschen, der Platz bleibt belegt.
     SlotErase remove(int slot);
-    // Öffnet die Platzdatei zum Nachspielen und prüft Kopf, ROM und Start; die Eingaben liest reader danach in
-    // Portionen (Broken kann dann noch beim Lesen der Läufe kommen).
+    // open_devstate für die Datei des Platzes mit ROM und Start dieses Laufs.
     SlotFile open_file(int slot, DevStateReader& reader) const;
     // Dasselbe am Stück.
     SlotFile read_inputs(int slot, std::vector<std::uint16_t>& inputs) const;

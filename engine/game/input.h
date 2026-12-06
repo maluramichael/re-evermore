@@ -13,6 +13,7 @@
 
 #include <array>
 #include <cstdint>
+#include <filesystem>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -48,6 +49,10 @@ private:
 // Vorgaben, überschrieben von [keys] in der ini (fehlende Schlüssel behalten die Vorgabe). Fehler (unbekannte
 // Tastennamen) kommen nach errors.
 KeyMap load_key_map(const std::wstring& ini, std::vector<std::string>& errors);
+
+// Tastenliste für -keys @<datei>: derselbe Text wie auf der Kommandozeile, Zeilenumbrüche trennen wie Kommas, ein
+// UTF-8-BOM zählt nicht. Leer mit Fehlertext, wenn die Datei fehlt, leer oder zu groß ist.
+std::optional<std::string> read_key_list(const std::filesystem::path& file, std::string& error);
 
 // Testkanal -keys "<bild>:<taste>[:<bilder>],...": die Taste geht am Anfang von Bild F (Bildnummer wie im Orakel)
 // herunter und nach <bilder> Bildern (Vorgabe 1) wieder hoch, als WM_KEYDOWN/WM_KEYUP an das Fenster, also über

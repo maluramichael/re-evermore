@@ -55,7 +55,28 @@ evermore.exe -rom <file> -room 24 -shot map.bmp                # save the whole 
 evermore.exe -rom <file> -shot frame.bmp -shot-at 3450         # picture of the running game at frame 3450 and exit
 evermore.exe -rom <file> -check                                # check the ROM and exit
 evermore.exe -background -quit 2                               # unattended run: never takes focus
+evermore.exe -help                                             # list every switch (in evermore.log)
 ```
+
+### Iterating quickly
+
+These switches are for development. Everything before the window opens runs headless: no waiting, no drawing, no sound.
+
+```
+evermore.exe -rom <file> -keys @docs\images\keys-boy.txt -goto 18500    # play to frame 18500, then continue in the window
+evermore.exe -rom <file> -keys @<file> -shots 3450,8100,18500 -shot s.bmp  # one run, saves s-3450.bmp, s-8100.bmp, s-18500.bmp
+evermore.exe -rom <file> -load 2                                          # start from developer save slot 2 (F5 saved it)
+evermore.exe -rom <file> -load <path to slot file> -speed 8              # start from a slot file, 8 times the speed
+evermore.exe -rom <file> -start 72-erste-spielbare-karte                  # start at a checkpoint of the oracle recordings
+```
+
+- `-keys` takes `<frame>:<key>[:<frames>]` entries: the key goes down at the start of that frame and stays down for the given number of frames (default 1). With `@<file>` the engine reads the list from a file, where line breaks separate entries like commas do.
+- `-goto <frame>` ends in the same state as playing there with the same keys. A film that contains the target is not skipped.
+- `-shots` writes the same pictures as one `-shot-at` run per frame.
+- `-load` takes a slot (1 to 9) or a slot file and replays its inputs. Without `-room` and `-start` it uses the start the slot was saved from.
+- `-speed 1|2|4|8|16` sets the initial fast forward step (the keys + and - change it).
+
+The launcher has the same settings on its Developer tab.
 
 The game starts with "Skip the intro" on: the logo and title build-up run to "Press START", and the prologue after the name entry runs to the first playable map (Esc skips a running film even with the setting off). The skipped frames are played exactly as the original plays them, just without waiting and drawing, so the game state is the same.
 

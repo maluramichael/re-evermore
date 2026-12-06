@@ -1,0 +1,42 @@
+#include "game/headless.h"
+
+#include <string>
+
+#include "core/log.h"
+
+namespace evermore::game {
+namespace {
+
+WindowOptions hidden() {
+    WindowOptions o;
+    o.visible = false;
+    o.client_w = kSnesWidth;
+    o.client_h = kSnesHeight;
+    return o;
+}
+
+}  // namespace
+
+HeadlessRun::HeadlessRun(Game& game, const std::optional<KeyScript>& script)
+    : game_(game), script_(script), window_(hidden()) {
+    if (script_) game_.set_before_step([this](int frame) { script_->send(window_.hwnd(), frame); });
+}
+
+HeadlessRun::~HeadlessRun() {
+    game_.set_before_step({});
+}
+
+bool HeadlessRun::play_to(int frame) {
+    const debug::KeyDown keys = [this](int vk) { return window_.key_down(vk); };
+    for (int step = 0; step < kMaxHeadlessSteps && game_.flow().scene().frame() < frame; ++step) {
+        window_.pump();
+        game_.update(keys, 1);
+    }
+    const Scene& end = game_.flow().scene();
+    if (end.frame() >= frame) return true;
+    log_line("Bild " + std::to_string(frame) + " nicht erreicht, Ende in " + end.name() + " bei Bild " +
+             std::to_string(end.frame()));
+    return false;
+}
+
+}  // namespace evermore::game

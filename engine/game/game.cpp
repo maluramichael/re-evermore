@@ -218,7 +218,25 @@ void Game::set_message(std::string text) {
     message_ttl_ = kMessageSeconds * (setup_.logic_hz > 0 ? setup_.logic_hz : kDefaultLogicHz);
 }
 
+void Game::restore(const std::vector<std::uint16_t>& inputs, int slot) {
+    flow_->replay(inputs);
+    if (slot > 0) {
+        slots_.keep(slot, flow_->save());
+        debug_.slot = slot;
+    }
+    sync_sounds(true);
+    sync_song();
+}
+
+void Game::unmute() {
+    setup_.muted = false;
+    song_ = -1;
+    sync_sounds(true);
+    sync_song();
+}
+
 void Game::sync_song() {
+    if (setup_.muted) return;
     const int want = flow_->scene().song();
     if (want != song_) {
         song_ = want;
@@ -238,7 +256,8 @@ void SoundForward::sync(const Scene& s, bool jumped, const std::function<void(co
 }
 
 void Game::sync_sounds(bool jumped) {
-    sounds_.sync(flow_->scene(), jumped, setup_.send_sound);
+    const std::function<void(const SoundCommand&)> silent;
+    sounds_.sync(flow_->scene(), jumped, setup_.muted ? silent : setup_.send_sound);
 }
 
 debug::OverlayInfo Game::overlay_info() const {
