@@ -1,5 +1,9 @@
 #include "game/intro_stage.h"
 
+#include <string>
+
+#include "core/log.h"
+
 namespace evermore::game {
 
 IntroStage::IntroStage(const GameData& data, int first_frame, int inherited_song, const PpuState& before)
@@ -7,13 +11,21 @@ IntroStage::IntroStage(const GameData& data, int first_frame, int inherited_song
       first_frame_(first_frame),
       inherited_song_(inherited_song),
       before_(before),
-      scene_(std::make_unique<IntroScene>(data.rom(), IntroScene::start_memory(data.any_save()), before_,
-                                          first_frame + 1)) {}
+      scene_(std::make_unique<IntroScene>(
+          data.rom(), [&data](int map) { return data.room(map); }, IntroScene::start_memory(data.any_save()), before_,
+          first_frame + 1)) {}
 
 void IntroStage::step(std::uint16_t /*buttons*/) {
     // Der Vorspann wertet keine Tasten aus; Ton geht über song() an den Ablauf.
     scene_->step();
     ++steps_;
+    if (const std::string& e = scene_->script().error; !e.empty() && !logged_)
+        log_line("Vorspann: Nachbau endet in Bild " + std::to_string(scene_->frame()) + ": " + e);
+    logged_ = !scene_->script().error.empty();
+}
+
+SceneExit IntroStage::exit() const {
+    return scene_->done() || !scene_->script().error.empty() ? SceneExit::Field : SceneExit::None;
 }
 
 SceneInfo IntroStage::info() const {

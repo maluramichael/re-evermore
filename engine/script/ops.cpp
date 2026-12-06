@@ -10,7 +10,6 @@ namespace {
 constexpr std::uint32_t kSubScripts = 0x938008;  // $93:8008: Versatz der Unterskripttabelle für $A3 ($8CD789)
 constexpr std::uint16_t kHudShown = 0x0B29;      // Bit 0: HUD sichtbar, folgt Flag $497 ($8CE648)
 constexpr std::uint16_t kHudFlagByte = kVarsA + (0x497 >> 3);
-constexpr std::uint16_t kMapLayers = 0x0F82;     // TM, TS, CGADSUB, CGWSEL aus dem Kartenkopf ($90901E)
 constexpr std::uint16_t kScriptLayers = 0x235B;  // dieselben vier aus Skriptvariablen ($2258 + $103)
 
 void install_variable_writes(Vm& vm) {
@@ -76,7 +75,7 @@ void install_brightness(Vm& vm, ScriptHost& host) {
         return true;
     });
     vm.set_op(0x91, [dark_then](Vm& v) {
-        const std::uint16_t level = v.expr() & 0x0F;
+        const std::uint16_t level = u16(v.expr() & 0x0F);
         dark_then(v, [&v, level] {
             v.w16(kFadeMax, level);
             v.w16(kBrightness, level);
@@ -105,6 +104,7 @@ void install_color_fade(Vm& vm, ScriptHost& host) {
     ScriptHost* h = &host;
     vm.set_op(0x97, [h](Vm& v) {  // ?OP_7SUB ($8CE8B2): Rot, Grün, Blau dazu, Anteil, Zielfarbe, erste Farbe, Anzahl
         ScriptHost::ColorFade f;
+        f.at = (v.pc() & 0xFF0000) | u16((v.pc() & 0xFFFF) - 1);
         f.add_r = static_cast<std::int16_t>(v.expr());
         f.add_g = static_cast<std::int16_t>(v.expr());
         f.add_b = static_cast<std::int16_t>(v.expr());

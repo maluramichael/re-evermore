@@ -25,6 +25,7 @@
 #include "game/game.h"
 #include "game/game_data.h"
 #include "game/input.h"
+#include "game/intro_stage.h"
 #include "game/menu_stages.h"
 #include "gfx/ppu.h"
 #include "gfx/ppu_dump.h"
@@ -314,6 +315,10 @@ EVERMORE_TEST_DATA(game_flow_logo_to_intro) {
     check(game.flow().scene().info().camera_x == kPrologueCameraX &&
               game.flow().scene().info().camera_y == kPrologueCameraY,
           "Kamera aus dem Skript auf (120, 8)");
+    // Nach dem Vorspann, oder wo sein Nachbau endet, geht es auf Karte 70 weiter, statt stehen zu bleiben.
+    for (int i = 0; i < 12000 && game.flow().scene().kind() == SceneKind::Intro; ++i) game.update(keys, 1);
+    check(game.flow().scene().kind() == SceneKind::Field && game.flow().scene().info().map == kIntroEndMap,
+          "nach dem Vorspann Karte 70, ab Bild " + std::to_string(game.flow().scene().frame()));
     const std::vector<std::pair<int, int>> want = {{1, 0}, {422, 1}, {2187, 22}};
     check(
         songs.size() >= 4 && std::vector(songs.begin(), songs.begin() + 3) == want && songs[3].second == 29,
@@ -510,7 +515,7 @@ EVERMORE_TEST_DATA(game_flow_name_entry_fades) {
     // Vorgabe vom 06.12.2026: der Übergang aus der Namenseingabe soll ein- und ausblenden wie das Original. Über den
     // Testkanal -keys mit der Belegung aus input.h (Enter = START, S = B): Namenseingabe ab 2173, ein Zeichen, Enter.
     // Erwartet wie im Orakel (.local/name/oracle_boy): schwarz bis zum Einblenden, Helligkeit 1 bis 15 Bild für Bild,
-    // nach dem Ende 14 bis 1 Bild für Bild, ein schwarzes Bild, erst dann wechselt der Ablauf auf die Karte.
+    // nach dem Ende 14 bis 1 Bild für Bild, ein schwarzes Bild, erst dann wechselt der Ablauf in den Vorspann.
     const auto data = game_data(rom_dir);
     if (!data) return check(false, "Europa-ROM geladen");
     Window w = hidden_window();
@@ -522,14 +527,14 @@ EVERMORE_TEST_DATA(game_flow_name_entry_fades) {
     const debug::KeyDown keys = [&w](int vk) { return w.key_down(vk); };
     std::vector<std::uint8_t> steps;  // Helligkeit der Namenseingabe, Läufe gleicher Werte zusammengefasst
     std::uint8_t last_before_field = 0;
-    for (int i = 0; i < 4000 && game.flow().scene().kind() != SceneKind::Field; ++i) {
+    for (int i = 0; i < 4000 && game.flow().scene().kind() != SceneKind::Intro; ++i) {
         const bool was_name = game.flow().scene().kind() == SceneKind::NameEntry;
         const std::uint8_t before = game.flow().scene().ppu().regs.inidisp;
         game.update(keys, 1);
         const SceneKind now = game.flow().scene().kind();
         const std::uint8_t v = game.flow().scene().ppu().regs.inidisp;
         if (now == SceneKind::NameEntry && (steps.empty() || steps.back() != v)) steps.push_back(v);
-        if (was_name && now == SceneKind::Field) last_before_field = before;
+        if (was_name && now == SceneKind::Intro) last_before_field = before;
     }
     std::vector<std::uint8_t> want = {0x8F};
     for (int b = 1; b <= 15; ++b) want.push_back(static_cast<std::uint8_t>(b));
@@ -538,6 +543,6 @@ EVERMORE_TEST_DATA(game_flow_name_entry_fades) {
     std::string seen;
     for (std::uint8_t v : steps) seen += " " + std::to_string(v);
     check(steps == want, "Namenseingabe: schwarz, einblenden 1-15, ausblenden 14-1, schwarz:" + seen);
-    check(game.flow().scene().kind() == SceneKind::Field && last_before_field == 0x8F,
-          "Wechsel auf die Karte erst im schwarzen Bild");
+    check(game.flow().scene().kind() == SceneKind::Intro && last_before_field == 0x8F,
+          "Wechsel in den Vorspann erst im schwarzen Bild");
 }

@@ -1,6 +1,7 @@
 #include "scene/intro.h"
 
 #include <algorithm>
+#include <utility>
 
 #include "script/main_loop.h"
 #include "script/ops.h"
@@ -17,10 +18,9 @@ namespace {
 constexpr std::uint32_t kStartScriptPacked = 0x0061D4;  // $93:E1D4: Skript des neuen Spiels in Slot $28FC
 constexpr std::uint32_t kSongTable = 0x8C87E0;          // $8C:87E0: Lied je Skriptwert ($8CDABF), negativ = keins
 constexpr std::uint16_t kRunnerGuard = 0x1438;
-constexpr std::uint16_t kMapLayers = 0x0F82;
 constexpr std::uint16_t kPaletteHold = 0x22EB;
+constexpr std::uint16_t kPaletteBuffer = 0x6187;  // $7E:6187: Palettenpuffer, Quelle der Farbblende (Field::palette)
 constexpr std::uint16_t kParallaxX = 0x22FA, kParallaxY = 0x22FB, kParallaxSubX = 0x2417, kParallaxAddX = 0x241B;
-constexpr std::array<int, 5> kMaps = {49, 2, 50, 3, 70};
 constexpr std::size_t kTextColors = 0x0424E4;  // $C4:24E4: CGRAM 0-3 der Textfenster (docs/text.md)
 
 // Bilder vom MUSIC-Befehl bis zum nächsten Befehl (Lied hochladen mit abgeschaltetem NMI, $8CDABF), gemessen je
@@ -30,19 +30,25 @@ struct Measured {
     int frames;
 };
 constexpr std::array<Measured, 7> kMusicFrames = {
-    {{0x93E8B8, 86}, {0x93E9D9, 64}, {0x93EBE4, 85}, {0x9CE145, 77}, {0x9CC56D, 64}, {0x9CC5C2, 85}, {0x9CC8F8, 76}}};
+    {{0x93E8B8, 86}, {0x93E9D9, 63}, {0x93EBE4, 85}, {0x9CE145, 77}, {0x9CC56D, 64}, {0x9CC5C2, 85}, {0x9CC8F8, 76}}};
 // Bilder des Kartenladers $908E95 nach screen_off bis zum ersten Befehl des Kartenskripts, gemessen je Zielkarte.
 constexpr std::array<Measured, 4> kMapLoadFrames = {{{2, 22}, {50, 21}, {3, 26}, {70, 30}}};
 
 // Bilder, die das Original beim Setzen eines Texts ohne Wartestelle verliert (CPU-Zeit des Setzers, keine
 // Wartestelle im Code; Mitschnitt intro_wait_watch.lua: zwischen SHOW_TEXT und dem nächsten Befehl kein $80858C),
 // je Befehl gemessen. Die Engine wartet dort ebenso lange, damit die Bildnummern gleich bleiben.
-// Die Farbblende $97 mischt je Farbe drei Kanäle mit der Multiplikationseinheit. Im Mitschnitt dauert ein Durchlauf
-// mit drei Blenden über zusammen 143 gemischte Farben (Blitz der Explosion, $93DB6C, und des Teleports) zwei Bilder,
-// Blenden ohne Mischung (Anteil 0 oder ab 256, nur Kopieren) ein Bild. Weitere Messpunkte gibt es im Vorspann nicht.
-constexpr int kMixedColorsPerLagFrame = 143;
+constexpr std::array<Measured, 2> kTextLagFrames = {{{0x93E96F, 2}, {0x93EA16, 1}}};
 
-constexpr std::array<Measured, 1> kTextLagFrames = {{{0x93E96F, 2}}};
+// Farbblende $97: gemessen mit intro_cost_watch.lua (Bildzeile je Befehl) kostet eine gemischte Farbe etwa 2,4
+// Bildzeilen, eine kopierte (Anteil 0 oder ab 256) etwa eine. Ob der Durchlauf damit ins nächste Bild läuft, hängt
+// auch an der übrigen Arbeit des Durchlaufs (Figuren, noch nicht nachgebaut): beim Blitz der Explosion reicht schon
+// das Kopieren von 143 Farben (Takt $1800), beim Zurückblenden nicht (Takt $1896). Deshalb je Stelle gemessen
+// (Adresse der letzten Blende im Durchlauf): Bilder ohne Durchlauf danach, mit und ohne Mischen.
+struct FadeLag {
+    std::uint32_t at;
+    int mixed, copied;
+};
+constexpr std::array<FadeLag, 2> kFadeLag = {{{0x93DB90, 1, 1}, {0x93DBCB, 1, 0}}};
 
 // $8CB2F2: Breite * Höhe * 16 Byte Kacheln, je voller Block von $800 Byte ein Bild.
 int window_clear_frames(int width, int height) {
@@ -85,21 +91,20 @@ std::vector<std::uint8_t> IntroScene::start_memory(bool save_present) {
         mem[a + 1u] = static_cast<std::uint8_t>(v >> 8);
     };
     if (!save_present) mem[script::kVarsA + (0x492 >> 3)] |= 1u << (0x492 & 7);
-    put(script::kVarsA + 0x2DD, 1);
     for (const std::uint16_t a : {script::kCamX, script::kScrollX, script::kCamTargetX}) put(a, kTitleCameraX);
     put(script::kCamSpeed, kTitleCameraSpeed);
     return mem;
 }
 
-IntroScene::IntroScene(Bytes rom, std::span<const std::uint8_t> memory, const PpuState& before, int load_frame)
+IntroScene::IntroScene(Bytes rom, RoomLookup rooms, std::span<const std::uint8_t> memory, const PpuState& before,
+                       int load_frame)
     : rom_(rom),
       vm_(rom),
       font_(read_font(rom, 0)),
       pattern_(window_pattern(rom)),
+      rooms_(std::move(rooms)),
       frame_(load_frame - 1),
       first_pass_frame_(load_frame + kLoadFrames) {
-    // Extraktion vor dem Spieltakt (read_room wirft bei kaputten Daten): alle Karten des Vorspanns.
-    for (const int map : kMaps) rooms_.emplace(map, std::make_unique<Room>(read_room(rom, map)));
     for (std::size_t i = 0; i < text_colors_.size(); ++i) text_colors_[i] = read_u16(rom, kTextColors + 2 * i);
     hud_ = read_hud_assets(rom);
     std::copy_n(memory.begin(), std::min(memory.size(), vm_.mem.size()), vm_.mem.begin());
@@ -121,16 +126,19 @@ IntroScene::IntroScene(Bytes rom, std::span<const std::uint8_t> memory, const Pp
 
 void IntroScene::load_map(int map, FieldCarry carry, std::span<const std::uint8_t> vram_before) {
     // Ergebnis des Laders $908E95, soweit Skripte und Kamera es lesen.
-    const auto it = rooms_.find(map);
-    if (it == rooms_.end()) return vm_.fail("Karte " + std::to_string(map) + " gehört nicht zum Vorspann");
-    room_ = it->second.get();
+    room_ = rooms_(map);
+    if (!room_) return vm_.fail("Karte " + std::to_string(map) + " nicht geladen");
     field_.emplace(*room_);
+    // Der Lader füllt im Palettenpuffer nur die Zeilen der Palettenfamilien der Karte; die übrigen behalten, was
+    // vorher dort stand (Abzug Prüfpunkt 32: Zeile 7 noch vom Titel), die Farben im CGRAM nicht.
+    for (std::size_t i = 16 * (1 + std::min<std::size_t>(room_->families.size(), 7)); i < 128; ++i)
+        field_->palette[i] = vm_.r16(kPaletteBuffer + 2 * static_cast<std::uint32_t>(i));
     snes_.emplace(*field_, std::move(carry), vram_before);
     vm_.w16(script::kMap, static_cast<std::uint16_t>(map));
     script::set_map_bounds(
         vm_, {0, 0, static_cast<std::uint16_t>(room_->width * 16), static_cast<std::uint16_t>(room_->height * 16)});
     for (unsigned i = 0; i < 4; ++i) {
-        vm_.mem[kMapLayers + i] = room_->header[4 + i];
+        vm_.mem[script::kMapLayers + i] = room_->header[4 + i];
         layers_[i] = room_->header[4 + i];  // der Lader schreibt sie auch in die Register ($90901E)
     }
     for (const std::uint16_t a : {kParallaxSubX, u16(kParallaxSubX + 2), kParallaxAddX, u16(kParallaxAddX + 2)})
@@ -235,8 +243,16 @@ void IntroScene::end_pass() {
     snes_->stream(*field_);
     snes_->stamp(*field_);
     snes_->sync(*field_);
-    lag_frames_ = mixed_colors_ / kMixedColorsPerLagFrame;
-    mixed_colors_ = 0;
+    if (fade_at_) {
+        const auto it =
+            std::find_if(kFadeLag.begin(), kFadeLag.end(), [this](const FadeLag& l) { return l.at == fade_at_; });
+        if (it == kFadeLag.end())
+            vm_.fail("Farbblende ohne gemessene Rechenzeit");
+        else
+            lag_frames_ = fade_mixed_ ? it->mixed : it->copied;
+    }
+    fade_at_ = 0;
+    fade_mixed_ = false;
 }
 
 void IntroScene::sync_field_camera() {
@@ -249,6 +265,10 @@ void IntroScene::sync_field_camera() {
 }
 
 void IntroScene::wait_frames(int n, bool nmi, std::function<void()> then) {
+    if (n <= 0) {
+        if (then) then();
+        return;
+    }
     for (int i = 0; i < n; ++i) waits_.push_back({nmi, i + 1 == n ? then : std::function<void()>{}});
     nmi_ = waits_.front().nmi;
     vm_.suspend();
@@ -317,7 +337,8 @@ void IntroScene::color_fade(const ColorFade& f) {
         const auto n = static_cast<std::size_t>((f.first + i) & 0xFF);
         field_->colors[n] = fade_color(field_->palette[n], f);
     }
-    if (f.factor > 0 && f.factor < 0x100) mixed_colors_ += f.count;
+    fade_at_ = f.at;
+    fade_mixed_ = fade_mixed_ || (f.factor > 0 && f.factor < 0x100 && f.count > 0);
 }
 
 void IntroScene::set_layers(std::array<std::uint8_t, 4> v) {
@@ -329,6 +350,8 @@ void IntroScene::change_map(int map, std::uint16_t x, std::uint16_t y, std::func
     if (frames < 0) return vm_.fail("Kartenwechsel ohne gemessene Ladezeit");
     const FieldCarry carry = snes_->carry();
     const std::vector<std::uint8_t> vram = snes_->vram;
+    for (std::size_t i = 0; i < field_->palette.size(); ++i)
+        vm_.w16(kPaletteBuffer + 2 * static_cast<std::uint32_t>(i), field_->palette[i]);
     snes_.reset();
     field_.reset();
     load_map(map, carry, vram);
@@ -416,9 +439,11 @@ IntroScene::TextStep IntroScene::advance_text() {
                 clear_waits_ = window_clear_frames(text_.width, text_.height);
                 if (clear_waits_ > 0) return TextStep::Wait;
                 break;
-            default:  // Knopf: im Vorspann kommt keiner, der Setzer wartet je Bild einen Durchlauf
-                pause_left_ = 1 << 30;
-                return TextStep::Pass;
+            case TextStop::Wait85:
+            case TextStop::Page86:
+            case TextStop::Full:  // Warten auf einen Knopf: kommt im Vorspann nicht vor, der Nachbau endet hier
+                vm_.fail("Text wartet auf einen Knopf, im Vorspann ohne Nachbau");
+                return TextStep::Done;
         }
     }
 }

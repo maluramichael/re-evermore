@@ -68,7 +68,9 @@ void IntroScene::compose(PpuState& s) {
     r.bg34nba = 0x00;
     r.hofs[2] = 0;
     r.vofs[2] = kBg3Vofs;
-    std::copy(text_colors_.begin(), text_colors_.end(), s.cgram.begin());
+    // CGRAM 1-3 sind die Textfarben; Farbe 0 (Hintergrund) setzt auch die Farbblende ($97 mit erster Farbe 0).
+    s.cgram[0] = field_->colors[0];
+    std::copy(text_colors_.begin() + 1, text_colors_.end(), s.cgram.begin() + 1);
     if (window_built_) text_window_upload(text_, pattern_, placement(), bg3_);
     std::copy(bg3_.begin() + kBg3MapByte, bg3_.begin() + kHudCharsByte, s.vram.begin() + kBg3MapByte);
 }

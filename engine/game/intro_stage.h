@@ -11,6 +11,8 @@
 
 namespace evermore::game {
 
+constexpr int kIntroEndMap = 70;  // Omnitopia: hier steuert der Spieler nach dem Vorspann den Jungen
+
 class IntroStage final : public Scene {
 public:
     // first_frame: letztes Bild der vorigen Szene; im nächsten lädt das neue Spiel Karte 49.
@@ -25,7 +27,9 @@ public:
     const PpuState& ppu() const override { return scene_->ppu(); }
     SceneInfo info() const override;
     int song() const override;
-    SceneExit exit() const override { return SceneExit::None; }
+    // Nach dem Vorspann (IntroScene::done) oder wo der Nachbau endet (Befehl ohne Nachbau, Vm::error) geht es auf
+    // Karte 70 weiter (kIntroEndMap), statt dass das Bild still stehen bleibt.
+    SceneExit exit() const override;
     std::unique_ptr<Scene> clone() const override;
 
     const IntroScene& scene() const { return *scene_; }
@@ -33,6 +37,7 @@ public:
 private:
     const GameData& data_;
     int first_frame_ = 0, inherited_song_ = 0, steps_ = 0;
+    bool logged_ = false;  // Ende des Nachbaus schon im Protokoll
     PpuState before_;
     std::unique_ptr<IntroScene> scene_;
 };

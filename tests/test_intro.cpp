@@ -202,6 +202,20 @@ bool read_start(const std::filesystem::path& oracle, std::vector<std::uint8_t>& 
     return evermore::test::read_file(dir / "wram.bin", wram) && wram.size() == 0x20000 &&
            load_oracle_checkpoint(dir.wstring(), before, still, err);
 }
+
+// Karten des Vorspanns vor dem Spieltakt lesen, wie GameData es tut.
+std::map<int, Room> read_intro_rooms(const std::vector<std::uint8_t>& rom) {
+    std::map<int, Room> rooms;
+    for (const int map : IntroScene::kMaps) rooms.emplace(map, read_room(rom, map));
+    return rooms;
+}
+
+IntroScene::RoomLookup lookup(const std::map<int, Room>& rooms) {
+    return [&rooms](int map) -> const Room* {
+        const auto it = rooms.find(map);
+        return it == rooms.end() ? nullptr : &it->second;
+    };
+}
 }  // namespace
 
 EVERMORE_TEST_DATA(intro_bg_matches_oracle) {
@@ -211,7 +225,8 @@ EVERMORE_TEST_DATA(intro_bg_matches_oracle) {
     if (!read_start(oracle, wram, before)) return skip("kein WRAM/VRAM von Prüfpunkt 20 unter " + oracle.string());
     const std::vector<std::uint8_t> rom = evermore::test::load_europe_rom(rom_dir);
     if (rom.empty()) return check(false, "Europa-ROM geladen");
-    IntroScene scene(rom, wram, before);
+    const std::map<int, Room> rooms = read_intro_rooms(rom);
+    IntroScene scene(rom, lookup(rooms), wram, before);
     int equal = 0, checked = 0;
     for (const char* name : kCheckpoints) {
         const auto dir = oracle / name;
@@ -245,7 +260,8 @@ EVERMORE_TEST_DATA(intro_matches_mesen_trace) {
     std::map<std::uint32_t, std::size_t> by_tick;
     for (std::size_t i = 0; i < trace.size(); ++i) by_tick.emplace(trace[i].tick, i);
 
-    IntroScene scene(rom, wram, before);
+    const std::map<int, Room> rooms = read_intro_rooms(rom);
+    IntroScene scene(rom, lookup(rooms), wram, before);
     Tally tally;
     std::uint32_t last_tick = 0;
     scene.on_pass = [&](const IntroScene& s) {

@@ -1,5 +1,6 @@
 // Skript-VM (engine/script): Ausdrücke und Ablauf an einer Mini-ROM, dazu das Startskript der Titelszene (Karte 97)
 // Takt für Takt gegen den Mesen-Mitschnitt (secret-of-evermore-re/tools/mesen/title_script_trace.lua).
+#include <algorithm>
 #include <format>
 #include <fstream>
 #include <functional>
@@ -12,8 +13,13 @@
 #include "rom/rom_check.h"
 #include "scene/boot.h"
 #include "script/main_loop.h"
+#include "script/memory.h"
+#include "script/ops.h"
+#include "script/text_box.h"
 #include "script/vm.h"
 #include "support.h"
+#include "text/font.h"
+#include "text/window.h"
 
 using namespace evermore;
 using namespace evermore::script;
@@ -284,4 +290,140 @@ EVERMORE_TEST(script_guards) {
         vm.tick();
         check(!vm.error.empty(), "mehr als 10 Argumente halten die VM an: " + vm.error);
     }
+}
+
+namespace {
+// Wirt für die gemeinsamen Befehle ohne ROM: schreibt mit, was die Befehle verlangen; Wartestellen halten den Läufer
+// an, bis der Test pending() ruft und fortsetzt.
+struct MockHost final : ScriptHost {
+    Vm* vm = nullptr;
+    std::function<void()> pending;
+    std::vector<std::string> log;
+    ColorFade fade;
+    void hold(std::function<void()> then) {
+        pending = std::move(then);
+        vm->suspend();
+    }
+    void music(std::uint8_t id) override { log.push_back(std::format("music {}", id)); }
+    void sound(std::uint8_t id) override { log.push_back(std::format("sound {}", id)); }
+    void screen_off(std::function<void()> then) override {
+        log.push_back("screen_off");
+        hold(std::move(then));
+    }
+    void wait_frame(std::function<void()> then) override {
+        log.push_back("wait_frame");
+        hold(std::move(then));
+    }
+    void clear_window(int w, int h, std::function<void()> then) override {
+        log.push_back(std::format("clear_window {}x{}", w, h));
+        then();
+    }
+    void text_box() override { log.push_back("text_box"); }
+    void show_text(int id) override { log.push_back(std::format("show_text {}", id)); }
+    void clear_text() override { log.push_back("clear_text"); }
+    void color_fade(const ColorFade& f) override { fade = f; }
+    void set_layers(std::array<std::uint8_t, 4> v) override {
+        log.push_back(std::format("layers {:02X} {:02X} {:02X} {:02X}", v[0], v[1], v[2], v[3]));
+    }
+    void change_map(int map, std::uint16_t x, std::uint16_t y, std::function<void()>) override {
+        log.push_back(std::format("change_map {} {} {}", map, x, y));
+    }
+};
+
+bool logged(const MockHost& h, const std::string& line) {
+    return std::find(h.log.begin(), h.log.end(), line) != h.log.end();
+}
+}  // namespace
+
+// Unterbrechen und Fortsetzen (Vm::suspend/resume): der Befehl mit Wartestelle macht nach dem Bild weiter, danach der
+// Rest seines Slots und der Rest der Liste.
+EVERMORE_TEST(script_suspend_resume) {
+    MiniRom r;
+    r.put(0x938000, {0x55, 0x18, 0x00, 0x00, 0xB1, 0x00});  // CLEAR_TEXT; $2258 = 1; END
+    r.put(0x938100, {0x18, 0x02, 0x00, 0xB2, 0x00});        // zweiter Slot: $225A = 2; END
+    Vm vm(r.bytes);
+    MockHost host;
+    host.vm = &vm;
+    install_common_ops(vm, host);
+    vm.spawn(0);
+    vm.spawn(0x100);
+    vm.tick();
+    check(vm.error.empty(), "kein Fehler: " + vm.error);
+    check(vm.suspended() && logged(host, "wait_frame") && !logged(host, "clear_text"),
+          "CLEAR_TEXT wartet ein Bild ($80858C)");
+    check(vm.r16(kVarsA) == 0 && vm.r16(kVarsA + 2) == 0, "angehalten: weder der Rest des Slots noch Slot 2");
+    host.pending();
+    vm.resume();
+    check(!vm.suspended() && logged(host, "clear_text"), "nach dem Bild schließt das Fenster");
+    check(vm.r16(kVarsA) == 1 && vm.r16(kVarsA + 2) == 2, "fortgesetzt: Rest des Slots, dann Slot 2");
+}
+
+// Gemeinsame Befehle an kleinem Bytecode: was beim Wirt ankommt und was im Speicher steht.
+EVERMORE_TEST(script_common_ops) {
+    MiniRom r;
+    r.put(0x938000, {0x33, 0x05,                                      // MUSIC 5
+                     0x30, 0x07,                                      // SFX 7
+                     0x97, 0xB1, 0xB2, 0xB3, 0xB4, 0xB5, 0xB6, 0xB7,  // Farbblende
+                     0x47, 0x00, 0x02, 0x03, 0x14, 0x04,              // MSGBOX Fenster 0 an (2, 3), 20x4
+                     0x51, 0x09, 0x00,                                // SHOW_TEXT 9 / 3
+                     0x82,                                            // Ebenen aus $235B
+                     0x22, 0x04, 0x05, 0x32, 0x00});                  // CHANGE_MAP x 4, y 5, Karte 50
+    Vm vm(r.bytes);
+    MockHost host;
+    host.vm = &vm;
+    install_common_ops(vm, host);
+    for (unsigned i = 0; i < 4; ++i) vm.mem[0x235B + i] = static_cast<std::uint8_t>(0x11 * (i + 1));
+    vm.spawn(0);
+    vm.tick();
+    check(vm.error.empty(), "kein Fehler: " + vm.error);
+    check(logged(host, "music 5") && logged(host, "sound 7"), "MUSIC und SFX an den Ton");
+    const auto& f = host.fade;
+    check(
+        f.add_r == 1 && f.add_g == 2 && f.add_b == 3 && f.factor == 4 && f.target == 5 && f.first == 6 && f.count == 7,
+        "Farbblende: sieben Ausdrücke in der Reihenfolge des Originals");
+    check(logged(host, "clear_window 20x4") && logged(host, "text_box"), "MSGBOX leert erst, dann baut es auf");
+    check(vm.r16(kTextWindows + kTextCol) == 2 && vm.r16(kTextWindows + kTextRow) == 3 &&
+              vm.r16(kTextWindows + kTextWidth) == 20 && vm.r16(kTextWindows + kTextHeight) == 4 &&
+              vm.r16(kTextWindows + kTextFlags) == 0x10,
+          "MSGBOX: Felder der Struktur $034D");
+    check(logged(host, "show_text 3"), "SHOW_TEXT: Wort / 3 ist die Text-ID");
+    check(logged(host, "layers 11 22 33 44"), "$82: Ebenen aus den Skriptvariablen");
+    check(vm.suspended() && logged(host, "screen_off") && !logged(host, "change_map 50 32 40"),
+          "CHANGE_MAP schaltet erst das Bild ab");
+    host.pending();
+    vm.resume();
+    check(vm.error.empty(), "kein Fehler nach dem Kartenwechsel: " + vm.error);
+    check(logged(host, "change_map 50 32 40") && vm.r16(kMap) == 50, "CHANGE_MAP: Karte, Lage in Pixeln, $0ADB");
+}
+
+// Setzer mit Halt (timed): Pause 0x80 nn tt und langsame Schrift 0x96 halten an, ohne timed läuft alles durch.
+EVERMORE_TEST(script_text_stops) {
+    Font f;
+    f.height = 2;
+    f.columns = 1;
+    f.glyphs.resize(kFontGlyphs);
+    f.glyphs[0x21].width = 3;
+    f.glyphs[0x21].rows[0] = 0xE000;
+    const std::vector<std::uint8_t> raw = {'A', 0x80, 0x10, 0x00, 'A', 0x96, 'A', 'A', 0x00};
+    const auto fresh = [] {
+        TextWindow w;
+        w.width = 10;
+        w.height = 2;
+        return w;
+    };
+    TextWindow w = fresh();
+    TextWriter timed(w, f, raw, {}, true);
+    const TextStop first = timed.next();
+    check(first == TextStop::Pause && timed.pause_frames() == 8, "Pause: ($0010 >> 1) Durchläufe");
+    check(w.glyphs.size() == 1, "vor der Pause steht eine Glyphe");
+    std::vector<TextStop> rest;
+    for (TextStop s = timed.next(); s != TextStop::End; s = timed.next()) rest.push_back(s);
+    // Der Wechsel nach $8CA6C4 folgt auf jedes Zeichen der Zeile, auch auf 0x96 selbst: Halt nach 0x96 und nach dem
+    // zweiten Zeichen danach.
+    check(rest == std::vector<TextStop>{TextStop::Frame, TextStop::Frame},
+          "langsame Schrift: ein Durchlauf je zweitem Zeichen");
+    check(w.glyphs.size() == 4, "alle Glyphen gesetzt");
+    TextWindow u = fresh();
+    TextWriter plain(u, f, raw);
+    check(plain.next() == TextStop::End && u.glyphs.size() == 4, "ohne timed kein Halt");
 }

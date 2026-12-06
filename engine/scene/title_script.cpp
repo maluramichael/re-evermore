@@ -1,5 +1,6 @@
 #include "scene/title_script.h"
 
+#include <string>
 #include <string_view>
 
 #include "script/ops.h"
@@ -41,6 +42,28 @@ int TitleHost::object_count() const {
 bool TitleHost::object_at_target(int index) const {
     const auto& o = field_.objects[static_cast<std::size_t>(index)];
     return o.state == o.target;
+}
+
+void TitleHost::unsupported(const char* what) const {
+    vm_.fail(std::string(what) + " in der Titelszene ohne Nachbau");
+}
+void TitleHost::wait_frame(std::function<void()>) {
+    unsupported("Bildwarten");
+}
+void TitleHost::clear_window(int, int, std::function<void()>) {
+    unsupported("Textfenster leeren");
+}
+void TitleHost::text_box() {
+    unsupported("Textfenster");
+}
+void TitleHost::show_text(int) {
+    unsupported("Text");
+}
+void TitleHost::clear_text() {
+    unsupported("Text schließen");
+}
+void TitleHost::change_map(int, std::uint16_t, std::uint16_t, std::function<void()>) {
+    unsupported("Kartenwechsel");
 }
 
 void install_title_ops(Vm& vm, TitleHost& host) {

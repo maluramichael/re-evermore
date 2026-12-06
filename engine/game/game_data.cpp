@@ -2,6 +2,8 @@
 
 #include <utility>
 
+#include "scene/intro.h"
+
 namespace evermore::game {
 
 GameData::GameData(std::vector<std::uint8_t> rom, const Sram& sram)
@@ -13,6 +15,7 @@ GameData::GameData(std::vector<std::uint8_t> rom, const Sram& sram)
       load_confirm_(extract_load_confirm(rom_)),
       hud_(read_hud_assets(rom_)) {
     load_room(kPrologueMap);
+    for (const int map : IntroScene::kMaps) load_room(map);
     // Karten der gültigen Spielstände, für "Yes" in der Ladefrage.
     for (int k = 0; k < kSaveSlots; ++k)
         if (sram_.slot_valid(k)) {

@@ -13,13 +13,24 @@ namespace evermore {
 
 class TitleHost final : public script::ScriptHost {
 public:
-    explicit TitleHost(Field& field) : field_(field) {}
+    TitleHost(Field& field, script::Vm& vm) : field_(field), vm_(vm) {}
     void set_object(int index, std::uint16_t target, bool immediate) override;
     int object_count() const override;
     bool object_at_target(int index) const override;
+    // Was das Titelskript nicht braucht, hält die VM an (Vm::error), statt still weiterzulaufen. Was es braucht,
+    // bleibt bei den Vorgaben: Ebenen ($82/$83) und Bild abschalten (Übergabe an die Namenseingabe, $93:E77A) baut
+    // die Titelszene selbst (boot.cpp), dort laufen sie sofort weiter.
+    void wait_frame(std::function<void()> then) override;
+    void clear_window(int width, int height, std::function<void()> then) override;
+    void text_box() override;
+    void show_text(int id) override;
+    void clear_text() override;
+    void change_map(int map, std::uint16_t x, std::uint16_t y, std::function<void()> then) override;
 
 private:
+    void unsupported(const char* what) const;
     Field& field_;
+    script::Vm& vm_;
 };
 
 // host muss länger leben als die VM-Handler.
