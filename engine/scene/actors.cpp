@@ -645,6 +645,16 @@ void install_actor_ops(Vm& vm, ActorEngine& engine) {
         a->create(v, a->rom().word(kNpcRecords + 2u * type), x, y);
         return true;
     });
+    vm.set_op(0x3C, [a](Vm& v) {  // LOAD_NPC ($8CE0ED): Versatz in der Typtabelle, Zustandsbits (DP $08), x, y
+        const std::uint16_t offset = v.fetch16(), flags = v.fetch16();
+        const std::uint16_t x = tiles(v), y = tiles(v);
+        if (flags & 0x8000) {
+            v.fail("LOAD_NPC mit Bit 15 ($8FDE42) ohne Nachbau");
+            return false;
+        }
+        a->create(v, a->rom().word(kNpcRecords + offset), x, y, flags);
+        return true;
+    });
     vm.set_op(0x78, [a](Vm& v) {  // SET_SPRITE ($8CE4B1): Figur, Aktion, Art
         const std::uint16_t e = v.expr(), action = v.fetch16(), kind = v.expr();
         a->set_sprite(v, e, action, kind);
