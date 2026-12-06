@@ -12,20 +12,28 @@
 
 namespace evermore {
 
-// ROM-Byte an einer SNES-Adresse (Bänke $C0-$FF und ihre Spiegel). Lesen außerhalb der ROM wirft
-// std::runtime_error mit der Adresse.
-std::uint8_t rom_byte(std::span<const std::uint8_t> rom, std::uint32_t snes);
-std::uint16_t rom_word(std::span<const std::uint8_t> rom, std::uint32_t snes);
-
 // Grafik eines Blocks: 8x8 (32 Byte, eine 4bpp-Kachel) oder 16x16 (128 Byte, vier Kacheln oben links, oben
 // rechts, unten links, unten rechts), wie der Lader $80A4B4 bzw. $8096FD sie in den Puffer schreibt.
 using SmallBlock = std::array<std::uint8_t, 32>;
 using LargeBlock = std::array<std::uint8_t, 128>;
-SmallBlock read_small_block(std::span<const std::uint8_t> rom, std::uint16_t block);
-LargeBlock read_large_block(std::span<const std::uint8_t> rom, std::uint16_t block);
 
-// OBJ-Palette ab $90:ptr: Farben 1 bis 15 (Farbe 0 schreibt der Lader $90CF5D nicht).
-std::array<std::uint16_t, 15> read_obj_palette(std::span<const std::uint8_t> rom, std::uint16_t ptr);
+// Lesen aus der ROM im Spiel-Takt, ohne Ausnahmen: SNES-Adressen (Bänke $C0-$FF und ihre Spiegel), außerhalb der
+// ROM liest es 0 und zählt das in misses() (kaputter Zeiger; die Tests verlangen 0).
+class SpriteRom {
+public:
+    explicit SpriteRom(std::span<const std::uint8_t> rom) : rom_(rom) {}
+    std::uint8_t byte(std::uint32_t snes) const;
+    std::uint16_t word(std::uint32_t snes) const;  // zweites Byte in derselben Bank
+    SmallBlock small_block(std::uint16_t block) const;
+    LargeBlock large_block(std::uint16_t block) const;
+    // OBJ-Palette ab $90:ptr: Farben 1 bis 15 (Farbe 0 schreibt der Lader $90CF5D nicht), 15 Bit wie im CGRAM.
+    std::array<std::uint16_t, 15> obj_palette(std::uint16_t ptr) const;
+    int misses() const { return misses_; }
+
+private:
+    std::span<const std::uint8_t> rom_;
+    mutable int misses_ = 0;
+};
 
 // Tabellen der 16x16-Plätze in Bank $80: Bit 0 des Attributbytes (zweite Namenstabelle), Kachelnummer und
 // VRAM-Wortadresse je Platz ($809478, $8094D8, $809538).
@@ -34,6 +42,7 @@ struct LargeSlotTables {
     std::array<std::uint8_t, 96> tile{};
     std::array<std::uint16_t, 96> vram_word{};
 };
+// An der Extraktionsgrenze: wirft std::runtime_error, wenn die ROM die Tabellen nicht enthält.
 LargeSlotTables read_large_slot_tables(std::span<const std::uint8_t> rom);
 
 }  // namespace evermore

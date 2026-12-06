@@ -17,6 +17,7 @@
 #include <filesystem>
 #include <fstream>
 #include <map>
+#include <memory>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -95,7 +96,7 @@ struct Replay {
     int d9_mismatch = 0, unknown = 0, bad_draws = 0, first_bad_draw = -1;
     int shadows = 0, shadows_ok = 0, first_bad_shadow = -1;
     std::string first_bad_detail;
-    std::vector<std::uint8_t> trace_oam;   // "O": OAM des Spurlaufs am Prüfpunkt
+    std::map<unsigned, int> direct_calls;  // sprite_compose direkt ($809032) je Rücksprungadresse
     std::vector<SpriteDraw> frame_walker;  // Aufträge der Anzeigeliste im laufenden Bild
 
     void event(const std::string& line, int frame) {
@@ -118,13 +119,8 @@ struct Replay {
         if (tag == "G") return colors(in);
         if (tag == "V") return vram(in);
         if (tag == "H") return shadow(in, frame);
-        if (tag == "O") {
-            std::string h;
-            in >> h;
-            trace_oam = hex_bytes(h);
-            return;
-        }
-        if (tag == "Q") return;  // OAM-DMA des NMI selbst, Fenster der Spur zu eng (Spuren vor dem 06.12.2026)
+        // O: PPU-OAM des Spurlaufs (Prüfung siehe trace_matches_oracle); Q: OAM-DMA des full_init.
+        if (tag == "O" || tag == "Q") return;
         ++unknown;
     }
 
@@ -142,7 +138,10 @@ struct Replay {
         d.mask = walker ? static_cast<std::uint8_t>(m & 0xFE) : 0xCE;
         d.metasprite = ptr;
         snes.compose(d);
-        if (walker) frame_walker.push_back(d);
+        if (walker)
+            frame_walker.push_back(d);
+        else
+            ++direct_calls[ret];
     }
     template <class F>
     void expect_d9(std::istringstream& in, F f) {
@@ -261,23 +260,74 @@ void compare(const Checkpoint& cp, const Replay& r, Score& score) {
     check(d_cg.empty(), cp.name + ": OBJ-CGRAM (Byte im CGRAM) " + d_cg);
 }
 
+// Passt die Spur zum Orakel? An jedem Prüfpunkt nach finalize ($D9 = 1) muss der zuletzt in der Spur abgelegte
+// OAM-Schatten gleich dem Schatten im WRAM-Abzug sein. Sonst ist die Spur veraltet (andere Eingaben im Orakel).
+bool trace_matches_oracle(const std::filesystem::path& trace_path, const std::map<int, Checkpoint>& cps) {
+    std::ifstream trace(trace_path);
+    std::string line, last_shadow;
+    while (std::getline(trace, line)) {
+        if (line.rfind("H ", 0) == 0) last_shadow = line.substr(2);
+        if (line.rfind("f ", 0) != 0) continue;
+        const auto it = cps.find(std::atoi(line.c_str() + 2));
+        if (it == cps.end() || last_shadow.empty()) continue;
+        const auto wram = read_file(it->second.dir / "wram.bin");
+        if (wram.size() != 0x20000 || wram[0xD9] != 1) continue;
+        if (hex_bytes(last_shadow) != std::vector<std::uint8_t>(wram.begin() + 0xAC42, wram.begin() + 0xAC42 + 544))
+            return false;
+    }
+    return true;
+}
+
+// Einstieg mitten im Spiel: SpriteSnes aus dem WRAM eines Prüfpunkts (nach finalize), VRAM und OAM aus dessen
+// Abzug, dann die Spur bis zum nächsten Prüfpunkt weiter; dort muss es gleich dem Orakel sein.
+struct Resume {
+    std::unique_ptr<Replay> replay;
+    std::string from;
+};
+
+void start_resume(Resume& res, const Checkpoint& cp, std::span<const std::uint8_t> rom) {
+    res.replay.reset();
+    const auto wram = read_file(cp.dir / "wram.bin");
+    const auto vram = read_file(cp.dir / "vram.bin");
+    const auto oam = read_file(cp.dir / "oam.bin");
+    if (wram.size() != 0x20000 || vram.size() != 0x10000 || oam.size() != 544 || wram[0xD9] != 1) return;
+    res.replay = std::make_unique<Replay>(rom);
+    res.replay->snes.restore_from_wram(wram);
+    res.replay->snes.vram = vram;
+    std::copy(oam.begin(), oam.end(), res.replay->snes.oam.begin());
+    res.from = cp.name;
+}
+
+bool resume_matches(const Resume& res, const Checkpoint& cp) {
+    const auto oam = read_file(cp.dir / "oam.bin");
+    const auto vram = read_file(cp.dir / "vram.bin");
+    const SpriteSnes& s = res.replay->snes;
+    const bool ok = oam.size() == 544 && vram.size() == 0x10000 && std::equal(oam.begin(), oam.end(), s.oam.begin()) &&
+                    std::equal(vram.begin() + 0xC000, vram.end(), s.vram.begin() + 0xC000);
+    check(ok, "Einstieg bei " + res.from + ", weiter bis " + cp.name + ": OAM und Sprite-VRAM");
+    return ok;
+}
+
 }  // namespace
 
 EVERMORE_TEST_DATA(sprite_matches_oracle) {
     const auto root = oracle_root(rom_dir);
-    std::ifstream trace(root / "sprite" / "trace.txt");
+    const auto trace_path = root / "sprite" / "trace.txt";
+    std::ifstream trace(trace_path);
     if (!trace)
         return skip("keine Figurenspur unter " + (root / "sprite").string() + " (tools/mesen/sprite_trace.lua)");
     const auto cps = checkpoints(root);
     if (cps.empty()) return skip("kein Orakel unter " + root.string());
+    if (!trace_matches_oracle(trace_path, cps)) return skip("Figurenspur passt nicht mehr zum Orakel, neu aufnehmen");
     std::vector<std::uint8_t> rom;
     const std::string rom_path = rom_dir + "/Secret of Evermore (Europe).sfc";
     load_rom(std::wstring(rom_path.begin(), rom_path.end()), rom);
     if (rom.empty()) return check(false, "Europa-ROM geladen");
 
     Replay r(rom);
+    Resume res;
     Score score;
-    int frame = 0, stale = 0;
+    int frame = 0, resumed = 0, resumed_ok = 0;
     const Checkpoint* actors_due = nullptr;  // Prüfpunkt, dessen Durchlauf erst im nächsten Bild finalize erreicht
     std::string line;
     while (std::getline(trace, line)) {
@@ -291,40 +341,44 @@ EVERMORE_TEST_DATA(sprite_matches_oracle) {
         }
         if (line[0] != 'f') {
             r.event(line, frame);
+            if (res.replay) res.replay->event(line, frame);
             continue;
         }
         const int done = std::atoi(line.c_str() + 2);
         frame = done + 1;
         if (const auto it = cps.find(done); it != cps.end()) {
-            if (!r.trace_oam.empty() && r.trace_oam != read_file(it->second.dir / "oam.bin")) ++stale;
             compare(it->second, r, score);
             if (!r.frame_walker.empty() || r.snes.nmi_ready())
                 compare_actors(it->second, r.frame_walker, score);
             else
                 actors_due = &it->second;
+            if (res.replay) {
+                ++resumed;
+                resumed_ok += resume_matches(res, it->second);
+            }
+            start_resume(res, it->second, rom);
         }
-        r.trace_oam.clear();
         r.frame_walker.clear();
     }
-    if (stale > 0)
-        return skip("Figurenspur passt nicht mehr zum Orakel (" + std::to_string(stale) +
-                    " Prüfpunkte), neu aufnehmen");
     if (score.checked == 0) return skip("kein Prüfpunkt in der Figurenspur");
     check(r.unknown == 0, "unbekannte Ereignisse in der Spur: " + std::to_string(r.unknown));
     check(r.bad_draws == 0, "Ladebudget und OAM-Stand vor sprite_compose wie im Original (Abweichungen " +
                                 std::to_string(r.bad_draws) + ", erste in Bild " + std::to_string(r.first_bad_draw) +
                                 ")");
     check(r.d9_mismatch == 0, "$D9 der Spur weicht vom eigenen Bildablauf ab: " + std::to_string(r.d9_mismatch));
-    check(r.snes.stray_accesses() == 0,
-          "Zugriffe außerhalb des nachgebildeten WRAM: " + std::to_string(r.snes.stray_accesses()));
+    check(r.snes.stray_accesses() == 0 && r.pal.rom_misses() == 0,
+          "Zugriffe außerhalb des nachgebildeten WRAM oder der ROM: " + std::to_string(r.snes.stray_accesses()));
     check(r.shadows_ok == r.shadows, "OAM-Schatten nach finalize: " + std::to_string(r.shadows_ok) + " von " +
                                          std::to_string(r.shadows) + " gleich, erste Abweichung in Bild " +
                                          std::to_string(r.first_bad_shadow) + ", " + r.first_bad_detail);
-    std::printf("  sprite: %d Prüfpunkte, OAM %d, VRAM %d, CGRAM %d, Anzeigeliste %d gleich; Schatten %d/%d Bilder\n",
-                score.checked, score.oam, score.vram, score.cgram, score.actors, r.shadows_ok, r.shadows);
-    std::printf("  sprite: Anzeigeliste an %d Prüfpunkten mit Figuren geprüft\n", score.actors_checked);
+    std::printf("  sprite: %d Prüfpunkte, OAM %d, VRAM %d, CGRAM %d gleich; Schatten %d/%d Bilder\n", score.checked,
+                score.oam, score.vram, score.cgram, r.shadows_ok, r.shadows);
+    std::printf("  sprite: Anzeigeliste %d von %d Prüfpunkten mit Figuren gleich, Einstieg aus dem WRAM %d von %d\n",
+                score.actors, score.actors_checked, resumed_ok, resumed);
+    for (const auto& [ret, n] : r.direct_calls) std::printf("  sprite: direkt aus $%06X: %d Aufrufe\n", ret, n);
     evermore::test::progress("sprite_checkpoints_oam", score.oam, score.checked);
     evermore::test::progress("sprite_checkpoints_vram", score.vram, score.checked);
     evermore::test::progress("sprite_checkpoints_cgram", score.cgram, score.checked);
     evermore::test::progress("sprite_checkpoints_actors", score.actors, score.actors_checked);
+    evermore::test::progress("sprite_resume_from_wram", resumed_ok, resumed);
 }

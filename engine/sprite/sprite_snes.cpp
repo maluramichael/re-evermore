@@ -159,14 +159,14 @@ void SpriteSnes::load(const SpriteSlotLists& l, std::uint8_t s, std::uint16_t bl
         const std::size_t q = cb_ / 2u;
         if (q < small_queue_.size()) small_queue_[q] = static_cast<std::uint16_t>(kSmallVramWord + 16 * s);
         cb_ = add16(cb_, 2);
-        const SmallBlock g = read_small_block(rom_, block);
+        const SmallBlock g = rom_.small_block(block);
         if (cf_ + g.size() <= small_buffer_.size()) std::copy(g.begin(), g.end(), small_buffer_.begin() + cf_);
         cf_ = add16(cf_, static_cast<std::uint16_t>(g.size()));
     } else {
         const std::size_t q = cd_ / 2u;
         if (q < large_queue_.size()) large_queue_[q] = large_.vram_word[s % 96];
         cd_ = add16(cd_, 2);
-        const LargeBlock g = read_large_block(rom_, block);
+        const LargeBlock g = rom_.large_block(block);
         if (d1_ + g.size() <= large_buffer_.size()) std::copy(g.begin(), g.end(), large_buffer_.begin() + d1_);
         d1_ = add16(d1_, static_cast<std::uint16_t>(g.size()));
     }
@@ -246,10 +246,10 @@ void SpriteSnes::nmi() {
 // $809049 ff.: ab drei Stücken prüft ein Rahmen im Kopf (links, oben, Breite, Höhe), ob das Metasprite ganz
 // außerhalb liegt (nichts), ganz im Bild (schneller Weg ohne Einzelprüfung, 8-Bit-Additionen) oder am Rand.
 void SpriteSnes::compose(const SpriteDraw& d) {
-    const int count = rom_byte(rom_, d.metasprite);
+    const int count = rom_.byte(d.metasprite);
     if (count == 0) return;
     if (count < 3) return compose_chunks(d, count, false);
-    auto hdr = [&](std::uint32_t i) { return rom_byte(rom_, d.metasprite + i); };
+    auto hdr = [&](std::uint32_t i) { return rom_.byte(d.metasprite + i); };
     const std::uint16_t left = add16(sign_extend(hdr(2)), d.x);
     bool fast_x = false;
     if (left < 0x100) {
@@ -265,10 +265,10 @@ void SpriteSnes::compose(const SpriteDraw& d) {
 
 // Stück für Stück ab dataoff ($8090F7 / $8092EC); der Stückzeiger ist ein 8-Bit-Index.
 void SpriteSnes::compose_chunks(const SpriteDraw& d, int count, bool fast) {
-    std::uint8_t off = rom_byte(rom_, d.metasprite + 1);
+    std::uint8_t off = rom_.byte(d.metasprite + 1);
     for (int left = count; left > 0; --left, off = static_cast<std::uint8_t>(off + 5)) {
         if (d3_ & kOamFull) return;
-        const std::uint8_t flags = rom_byte(rom_, d.metasprite + off);
+        const std::uint8_t flags = rom_.byte(d.metasprite + off);
         if (fast)
             emit_fast(d, flags, off);
         else
@@ -300,12 +300,12 @@ void SpriteSnes::put_entry(std::uint8_t x, std::uint8_t y, std::uint8_t tile, st
 void SpriteSnes::emit_slow(const SpriteDraw& d, std::uint8_t flags, std::uint8_t off) {
     const bool large = flags & 1;
     const std::uint32_t xo = static_cast<std::uint8_t>(off + 1);
-    const std::uint16_t x = add16(sign_extend(rom_byte(rom_, d.metasprite + xo)), d.x);
+    const std::uint16_t x = add16(sign_extend(rom_.byte(d.metasprite + xo)), d.x);
     const int edge = large ? 0xFFF1 : 0xFFF9;  // -15 bzw. -7
     if (negative(x - edge) || !negative(x - 0x100)) return;
-    const std::uint16_t y = add16(sign_extend(rom_byte(rom_, d.metasprite + xo + 1)), d.y);
+    const std::uint16_t y = add16(sign_extend(rom_.byte(d.metasprite + xo + 1)), d.y);
     if (negative(y - edge) || !negative(y - 0xE0)) return;
-    const std::uint16_t block = rom_word(rom_, d.metasprite + xo + 2);
+    const std::uint16_t block = rom_.word(d.metasprite + xo + 2);
     const int slot = allocate(large ? kLarge : kSmall, block);
     if (slot < 0) return;
     const auto attr = static_cast<std::uint8_t>((flags & d.mask) + d.attr);
@@ -334,9 +334,9 @@ void SpriteSnes::emit_fast(const SpriteDraw& d, std::uint8_t flags, std::uint8_t
     const bool large = flags & 1;
     const auto xo = static_cast<std::uint8_t>(off + 1);
     const auto yo = static_cast<std::uint8_t>(off + 2);
-    const auto x = static_cast<std::uint8_t>(rom_byte(rom_, d.metasprite + xo) + d.x);
-    const auto y = static_cast<std::uint8_t>(rom_byte(rom_, d.metasprite + yo) + d.y);
-    const std::uint16_t block = rom_word(rom_, d.metasprite + yo + 1u);
+    const auto x = static_cast<std::uint8_t>(rom_.byte(d.metasprite + xo) + d.x);
+    const auto y = static_cast<std::uint8_t>(rom_.byte(d.metasprite + yo) + d.y);
+    const std::uint16_t block = rom_.word(d.metasprite + yo + 1u);
     const int slot = allocate(large ? kLarge : kSmall, block);
     if (slot < 0) return;
     const auto attr = static_cast<std::uint8_t>((flags & d.mask) + d.attr);

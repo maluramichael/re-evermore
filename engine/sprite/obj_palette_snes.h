@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "gfx/ppu.h"
+#include "sprite/sprite_rom.h"
 
 namespace evermore {
 
@@ -25,13 +26,14 @@ public:
     std::array<std::uint16_t, 128> cgram{};  // CGRAM-Farben 128 bis 255, wie die PPU sie hat
 
     void write(PpuState& s) const;
+    int rom_misses() const { return rom_.misses(); }
 
 private:
     struct Upload {
         int first;  // CGRAM-Farbe
         std::array<std::uint16_t, 15> colors;
     };
-    std::span<const std::uint8_t> rom_;
+    SpriteRom rom_;
     std::vector<Upload> queue_;
 };
 

@@ -70,8 +70,9 @@ public:
     std::span<const std::uint8_t> shadow() const;
     std::uint16_t small_slot_block(int slot) const;
     std::uint16_t large_slot_block(int slot) const;
-    // Zugriffe auf WRAM außerhalb des nachgebildeten Bereichs (große Blocknummern, Überläufe); sollte 0 bleiben.
-    int stray_accesses() const { return stray_; }
+    // Zugriffe auf WRAM außerhalb des nachgebildeten Bereichs (große Blocknummern, Überläufe) und ROM-Lesungen
+    // außerhalb der ROM; sollte 0 bleiben.
+    int stray_accesses() const { return stray_ + rom_.misses(); }
 
 private:
     std::uint8_t mem(std::uint32_t addr);
@@ -92,7 +93,7 @@ private:
     void put_entry(std::uint8_t x, std::uint8_t y, std::uint8_t tile, std::uint8_t attr);
     void reserve_range(const SpriteSlotLists& l, std::uint8_t first, std::uint8_t end, bool check_first);
 
-    std::span<const std::uint8_t> rom_;
+    SpriteRom rom_;
     LargeSlotTables large_;
     std::vector<std::uint8_t> mem_;  // WRAM $7E7D51-$7EAE61
     // Direktseite und Zähler: Warteschlangenlängen in Byte ($CB, $CD), Pufferstand ($CF, $D1), OAM-Byte ($D3),
