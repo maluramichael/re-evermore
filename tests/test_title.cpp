@@ -206,7 +206,8 @@ EVERMORE_TEST_DATA(title_boot_matches_mesen) {
         const PpuState& s = scene.state();
         const int idx = f - o.first;
         regs.add(f, diff_regs(s.regs, o.regs[f]));
-        if (f >= kVramFrom && f <= BootScene::kExactVram && o.vram_hash.count(f))
+        const bool vram_defined = f <= 386 || f >= 507;  // 387-506: Ladebilder in der Zwangsaustastung
+        if (f >= kVramFrom && f <= BootScene::kExactVram && vram_defined && o.vram_hash.count(f))
             vram.add(f, fnv1a(s.vram) == o.vram_hash[f] ? "" : "Prüfsumme verschieden");
         if (f >= kCgramFrom && f <= BootScene::kExactPalettes && o.cgram.size() >= (idx + 1) * 512u) {
             std::uint8_t mine[512];
@@ -218,7 +219,7 @@ EVERMORE_TEST_DATA(title_boot_matches_mesen) {
         }
         if (f >= kOamFrom && f <= BootScene::kExactPalettes && o.oam.size() >= (idx + 1) * 544u)
             oam.add(f, diff_bytes(s.oam.data(), o.oam.data() + idx * 544, 544));
-        if (full.count(f) && f <= BootScene::kExactVram) {
+        if (full.count(f) && f <= BootScene::kExactVram && vram_defined) {
             char name[32];
             std::snprintf(name, sizeof name, "/f%05d_vram.bin", f);
             const auto want = read_file(dir + name);
@@ -241,7 +242,7 @@ EVERMORE_TEST_DATA(title_boot_matches_mesen) {
         }
         if (cg.size() == 512) d = diff_bytes(mine, cg.data(), 512);
         if (d.empty() && ob.size() == 544) d = diff_bytes(s.oam.data(), ob.data(), 544);
-        if (d.empty() && cp.frame <= BootScene::kExactVram) {
+        if (d.empty() && cp.frame <= BootScene::kExactVram && (cp.frame <= 386 || cp.frame >= 507)) {
             const auto vr = read_file(cp.dir + "/vram.bin");
             if (vr.size() == s.vram.size()) d = diff_bytes(s.vram.data(), vr.data(), vr.size());
         }

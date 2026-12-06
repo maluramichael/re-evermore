@@ -12,6 +12,7 @@ add_library(evermore_engine STATIC
   codec/codecs.cpp codec/codecs.h
   scene/boot.cpp scene/boot.h
   scene/ppu_writer.cpp scene/ppu_writer.h
+  scene/title_map.cpp scene/title_map.h
   gfx/image.cpp gfx/image.h
   gfx/ppu.h
   gfx/ppu_render.cpp gfx/ppu_render.h

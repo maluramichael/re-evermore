@@ -15,6 +15,7 @@
 #include "codec/codecs.h"
 #include "gfx/ppu.h"
 #include "scene/ppu_writer.h"
+#include "scene/title_map.h"
 #include "world/room.h"
 
 namespace evermore {
@@ -38,6 +39,11 @@ struct BootData {
     std::array<std::uint16_t, 15> obj_palette_a{};    // $90:AD72: Farben 1-15 einer Sprite-Zeile
     std::array<std::uint16_t, 15> obj_palette_b{};    // $90:AE12
     std::uint8_t oam_fill = 0;                        // Byte an $808DB2, füllt OAM-Schatten und OAM ($808F0B)
+    MapScreenData title_map;                          // Karte 97: Raum, Stempelscheiben, Animationskanäle
+    std::vector<std::uint8_t> hud_map;                // $C4:1FF4, $A0 Byte -> VRAM $1700 (BG3-Zeilen 28 und 29)
+    std::vector<std::uint8_t> hud_chr1;               // $C4:2054, $10 Byte -> VRAM $3E80
+    std::vector<std::uint8_t> hud_chr2;               // $C4:3D44, $160 Byte -> VRAM $3E90
+    std::uint8_t blank_fill = 0, blank_fill2 = 0;     // Bytes an $8CAFD9/$8CAFDB: VRAM $3FF0 und $3FE0 (16 Byte)
 };
 
 // Liest die Daten aus der kopflosen Europa-ROM. Wirft bei zu kurzer oder falscher ROM.
@@ -55,10 +61,11 @@ public:
 
     // Wie weit die Szene das Original nachbaut (Bilder mit Abzug geprüft, tests/test_title.cpp):
     //   Register bis kLastFrame, CGRAM und OAM bis kExactPalettes (danach Blitz und Copyright, offen),
-    //   VRAM bis kExactVram (ab 387 lädt der Kartenlader Karte 97, Kachelanimation und Tilemap-Nachladen offen).
+    //   VRAM bis kExactVram, ohne die Ladebilder 387-506 in der Zwangsaustastung (Bild schwarz, die einzelnen
+    //   Ladeschritte des Kartenladers sind dort nicht nachgebaut, erst ihr Ergebnis ab Bild 507).
     static constexpr int kLastFrame = 2300;
     static constexpr int kExactPalettes = 1635;
-    static constexpr int kExactVram = 386;
+    static constexpr int kExactVram = 1636;
 
 private:
     // Schattenregister im WRAM, die der NMI-Handler ($80823E) jedes Bild in die PPU kopiert.
@@ -80,6 +87,7 @@ private:
     void title_registers();
     void title_multiply(std::uint16_t value);
     void title_palettes(bool second);
+    void title_vram();
 
     const BootData& d_;
     PpuState ppu_;
@@ -93,6 +101,7 @@ private:
     int loop_end_ = 0;  // letztes Bild der Schleife
     // Kamera der Titelszene ($0059/$005B), BG1/BG2-Scroll = Kamera, VOFS = y - 1.
     std::uint16_t cam_x_ = 0, cam_y_ = 0;
+    MapScreen map_;
 };
 
 }  // namespace evermore
