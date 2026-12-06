@@ -23,7 +23,9 @@ struct Registry {
 };
 
 struct Registrar {
-    Registrar(const char* name, TestFn fn, bool needs_data = false) { Registry::all().push_back({name, fn, needs_data}); }
+    Registrar(const char* name, TestFn fn, bool needs_data = false) {
+        Registry::all().push_back({name, fn, needs_data});
+    }
 };
 
 void check(bool ok, const std::string& what);
@@ -41,12 +43,12 @@ std::string exe_dir();
 
 }  // namespace evermore::test
 
-#define EVERMORE_TEST(name)                                                       \
-    static void name(const std::string& rom_dir);                                \
-    static ::evermore::test::Registrar name##_registrar(#name, &name);           \
+#define EVERMORE_TEST(name)                                            \
+    static void name(const std::string& rom_dir);                      \
+    static ::evermore::test::Registrar name##_registrar(#name, &name); \
     static void name([[maybe_unused]] const std::string& rom_dir)
 
-#define EVERMORE_TEST_DATA(name)                                                  \
-    static void name(const std::string& rom_dir);                                \
-    static ::evermore::test::Registrar name##_registrar(#name, &name, true);     \
+#define EVERMORE_TEST_DATA(name)                                             \
+    static void name(const std::string& rom_dir);                            \
+    static ::evermore::test::Registrar name##_registrar(#name, &name, true); \
     static void name([[maybe_unused]] const std::string& rom_dir)

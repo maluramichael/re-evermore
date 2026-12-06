@@ -1,6 +1,7 @@
 #include "core/sha1.h"
 
 #include <windows.h>
+
 #include <bcrypt.h>
 
 namespace evermore {

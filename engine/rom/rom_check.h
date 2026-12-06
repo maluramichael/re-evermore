@@ -10,9 +10,9 @@
 namespace evermore {
 
 struct KnownRom {
-    const char* sha1;   // SHA1 ohne 512-Byte-Kopierkopf, kleingeschrieben
-    const char* name;   // wie in No-Intro, z. B. "Secret of Evermore (Europe)"
-    bool supported;     // nimmt die Engine diese Fassung an?
+    const char* sha1;  // SHA1 ohne 512-Byte-Kopierkopf, kleingeschrieben
+    const char* name;  // wie in No-Intro, z. B. "Secret of Evermore (Europe)"
+    bool supported;    // nimmt die Engine diese Fassung an?
 };
 
 const std::vector<KnownRom>& known_roms();
@@ -26,10 +26,10 @@ enum class RomStatus {
 
 struct RomCheck {
     RomStatus status = RomStatus::Missing;
-    std::string sha1;              // der kopflosen Daten, leer bei Missing
-    std::string name;              // Name der bekannten Fassung, sonst leer
-    bool copier_header = false;    // 512-Byte-Kopf gefunden und abgezogen
-    std::uint64_t size = 0;        // Größe der Datei in Byte
+    std::string sha1;            // der kopflosen Daten, leer bei Missing
+    std::string name;            // Name der bekannten Fassung, sonst leer
+    bool copier_header = false;  // 512-Byte-Kopf gefunden und abgezogen
+    std::uint64_t size = 0;      // Größe der Datei in Byte
 };
 
 // Zieht einen 512-Byte-Kopierkopf ab (Größe % 1024 == 512) und vergleicht den SHA1 mit known_roms().

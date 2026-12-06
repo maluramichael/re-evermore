@@ -28,6 +28,8 @@ inline bool background_mode() {
 }
 
 // Für -background: setzt die Variable im eigenen Prozess, Kindprozesse erben sie.
-inline void set_background_mode(bool on) { SetEnvironmentVariableA("EVERMORE_BACKGROUND", on ? "1" : nullptr); }
+inline void set_background_mode(bool on) {
+    SetEnvironmentVariableA("EVERMORE_BACKGROUND", on ? "1" : nullptr);
+}
 
 }  // namespace evermore
