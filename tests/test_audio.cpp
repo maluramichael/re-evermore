@@ -66,7 +66,7 @@ EVERMORE_TEST(dsp_brr_direct_gain) {
     check(dsp.s.voice[0].env == 0x7F0, "direkte Hüllkurve 0x7F0");
     // Gleichwert 0x1000 nach Gauß (Summe der vier Gewichte 2048 -> etwa 0x1000), Hüllkurve 0x7F0/0x800,
     // Stimmen- und Hauptlautstärke je 127/128: etwa 0x1000 * 0.99 * 0.99 * 0.99
-    const int last = out.back();
+    const int last = out.empty() ? 0 : out.back();
     check(last > 0xF00 && last < 0x1000, "stetiger Ausgang nach dem Einschwingen: " + std::to_string(last));
 }
 

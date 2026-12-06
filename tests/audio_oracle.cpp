@@ -4,8 +4,10 @@
 #include "audio/apu.h"
 #include "support.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <fstream>
 #include <sstream>
 
@@ -92,13 +94,11 @@ std::vector<PortWrite> load_port_log(const std::string& path) {
     return out;
 }
 
-ApuOracle::ApuOracle() {
-    spc = spc_init(this, oracle_read, oracle_write, oracle_idle);
+void ApuOracle::SpcFree::operator()(Spc* s) const {
+    spc_free(s);
 }
 
-ApuOracle::~ApuOracle() {
-    spc_free(spc);
-}
+ApuOracle::ApuOracle() : spc(spc_init(this, oracle_read, oracle_write, oracle_idle)) {}
 
 std::uint16_t ApuOracle::pc() const {
     return spc->pc;
@@ -230,19 +230,20 @@ void ApuOracle::set_port_log(const std::vector<PortWrite>& writes) {
 void ApuOracle::run_until(std::uint64_t c) {
     while (apu.cycle < c) {
         if (on_exec) on_exec(spc->pc);
-        spc_runOpcode(spc);
+        spc_runOpcode(spc.get());
     }
 }
 
 void ApuOracle::run_samples(std::size_t n) {
     while (apu.samples.size() < n * 2) {
         if (on_exec) on_exec(spc->pc);
-        spc_runOpcode(spc);
+        spc_runOpcode(spc.get());
     }
 }
 
 std::vector<std::string> diff_apu(const audio::Apu& apu, const ApuDump& d) {
     std::vector<std::string> out;
+    if (!d.ok) return {"Abzug unvollständig (aram.bin, dsp.bin oder state.txt)"};
     auto add = [&](const std::string& what, long long ours, long long theirs) {
         if (ours != theirs && out.size() < 40)
             out.push_back(what + ": ist " + std::to_string(ours) + ", Mesen " + std::to_string(theirs));

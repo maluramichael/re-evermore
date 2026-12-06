@@ -60,7 +60,9 @@ public:
     // Byte des IPL-ROMs (Lader der Hardware, 64 Byte ab $FFC0).
     static std::uint8_t ipl_rom(std::uint16_t a);
 
-    // Schreibzugriff der SNES-CPU auf Port p, für die SPC sichtbar ab dem Buszugriff nach Taktzähler at.
+    // Schreibzugriff der SNES-CPU auf Port p, für die SPC sichtbar ab dem Buszugriff nach Taktzähler at. Mehrere
+    // Zugriffe auf denselben Port bis zum selben Takt: der letzte gilt, wie an der Hardware (der Port hält nur einen
+    // Wert). Kommandos gehen deshalb über Sound, das sie erst nach der Annahme des vorigen abschickt.
     void post_cpu_write(std::uint64_t at, int port, std::uint8_t value);
     void clear_cpu_writes() { pending_.clear(); }
 

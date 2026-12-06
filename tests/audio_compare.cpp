@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <cstdio>
+#include <cstdlib>
 #include <utility>
 
 #include "audio/apu.h"
@@ -59,7 +60,9 @@ Run run_port(const std::string& label, const ApuDump& start, const std::vector<P
              const CompareOptions& opt, std::vector<bool>& marked, bool& supported) {
     Run r;
     audio::Apu apu;
-    load_apu_state(start, apu);
+    const bool loaded = load_apu_state(start, apu);
+    check(loaded, label + ": Abzug in die Engine-APU übernommen");
+    if (!loaded) return r;
     if (opt.aram) std::copy_n(opt.aram, 0x10000, apu.ram);
     post_port_log(apu, writes);
     apu.on_dsp_write = [&](std::uint64_t c, std::uint8_t reg, std::uint8_t v) { r.writes.push_back({c, reg, v}); };

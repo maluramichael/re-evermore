@@ -9,6 +9,7 @@
 #include <cstdint>
 #include <functional>
 #include <map>
+#include <memory>
 #include <optional>
 #include <string>
 #include <vector>
@@ -55,7 +56,6 @@ std::vector<std::string> diff_apu(const audio::Apu& apu, const ApuDump& d);
 class ApuOracle {
 public:
     ApuOracle();
-    ~ApuOracle();
     ApuOracle(const ApuOracle&) = delete;
     ApuOracle& operator=(const ApuOracle&) = delete;
 
@@ -75,7 +75,10 @@ public:
     std::vector<std::string> diff(const ApuDump& d) const;
 
     audio::Apu apu;
-    Spc* spc = nullptr;
+    struct SpcFree {
+        void operator()(Spc* s) const;  // spc_free
+    };
+    std::unique_ptr<Spc, SpcFree> spc;
     std::function<void(std::uint16_t)> on_exec;  // vor jedem Befehl mit dem PC (optional)
     // Jeder Buszugriff: Art ('R', 'W', 'I' für Leertakt), Adresse (bei 'I' 0), für die Zeitanalyse des Treibers.
     std::function<void(char, std::uint16_t)> on_access;

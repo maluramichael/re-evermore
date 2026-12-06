@@ -3,8 +3,10 @@
 namespace evermore::audio {
 
 std::uint64_t port_visible_at(std::uint64_t& spc_pos, double target) {
+    // Aufholen in Schritten von 2 bis last, ohne Schleife (target kann weit voraus liegen).
     const auto last = static_cast<std::int64_t>(target) - 1;
-    while (static_cast<std::int64_t>(spc_pos) < last) spc_pos += 2;
+    const auto pos = static_cast<std::int64_t>(spc_pos);
+    if (pos < last) spc_pos += static_cast<std::uint64_t>((last - pos + 1) / 2 * 2);
     return target - static_cast<double>(spc_pos) <= 1.0 ? spc_pos : spc_pos + 2;
 }
 

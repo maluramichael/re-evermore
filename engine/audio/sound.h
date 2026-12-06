@@ -8,8 +8,10 @@
 // Tempo des Originals, unabhängig davon, wie schnell die Spiellogik läuft (docs/audio.md, 50/60 Hz).
 #include <array>
 #include <cstdint>
+#include <deque>
 #include <functional>
 #include <mutex>
+#include <optional>
 #include <utility>
 #include <vector>
 
@@ -24,13 +26,23 @@ constexpr int kSampleRate = 32040;
 // PAL-Bild: 312 Zeilen zu 1364 Master-Takten.
 constexpr std::uint64_t kMasterPerFrame = 425568;
 // Bild F beginnt mit dem Ende von Bild F - 1, wie das Orakel zählt (docs/slice.md): Beginn der Austastlücke in
-// Zeile 225. Geprüft an den Port-Protokollen des Slice-Laufs ab dem Einschalten: jeder Schreibzugriff von Bild F
-// liegt in [frame_master(F), frame_master(F + 1)) (tests/test_audio_slice.cpp).
+// Zeile 225. Geprüft an den Port-Protokollen des Slice-Laufs bis Einsprung 8: jeder Schreibzugriff von Bild F liegt
+// in [frame_master(F), frame_master(F + 1)) (tests/test_audio_slice.cpp). Bild 0 beginnt beim Einschalten.
 constexpr std::uint64_t kVblankMaster = 225 * 1364;
 
 constexpr std::uint64_t frame_master(int frame) {
-    return static_cast<std::uint64_t>(frame - 1) * kMasterPerFrame + kVblankMaster;
+    return frame < 1 ? 0 : static_cast<std::uint64_t>(frame - 1) * kMasterPerFrame + kVblankMaster;
 }
+
+// Dauer des Hochladens eines Liedes (Kommando $0E bis Einsprung $0700) in Master-Takten, lineare Näherung über die
+// 16 Liedwechsel des Slice-Laufs (Einsprung 4 bis 19): 1003 je Byte plus 8530447 (20 Bilder). Abweichung bis 0,34
+// Bilder, weil die SNES-CPU dabei von NMI und Bildaufbau unterbrochen wird; die Pause ist still, sie verschiebt nur
+// den Liedanfang (audio_play_song_estimate).
+constexpr std::uint64_t kUploadMasterPerByte = 1003;
+constexpr std::uint64_t kUploadMasterBase = 8530447;
+// Kommando $02 nach dem Einsprung, in halben SPC-Takten (Titelbild, Mesen2-Abzug s1). Im Slice-Lauf kommt es 0 bis 12
+// halbe Takte später, nach Lied 23 (Einsprung 9) 511.
+constexpr std::uint64_t kCommand02Delay = 41616;
 
 class Sound {
 public:
@@ -38,7 +50,9 @@ public:
     explicit Sound(SongBank songs) : songs_(std::move(songs)) { apu_.dsp.reset(); }
 
     // Ein Kommando der SNES-CPU wie $8C8527: Parameter auf Port 0 und 1, der laufende Zähler auf Port 2, das
-    // Kommando auf Port 3, beginnend zum Master-Takt mc. Der Zähler beginnt nach jedem Hochladen bei 2.
+    // Kommando auf Port 3, beginnend zum Master-Takt mc. Der Zähler beginnt nach jedem Hochladen bei 2. Kommandos
+    // gehen in der Reihenfolge der Aufrufe hinaus: pünktliche zu ihrem Takt wie im Original, verspätete (mc schon
+    // vorbei) erst, wenn der Treiber das vorige angenommen hat (Zähler in $ED), dann sofort. Siehe release_commands.
     // offsets: Master-Takte der vier Schreibzugriffe nach mc (Standard wie meist beim Spiel, $8C8527: 0, 42, 96, 102;
     // je nach Aufrufer auch 0, 42, 136, 142 oder 0, 82, 136, 142).
     using PortOffsets = std::array<std::uint16_t, 4>;
@@ -55,15 +69,18 @@ public:
     void upload_done(std::uint64_t cycle, int song);
 
     // Lied song wie das Spiel ($8C8581) zum Master-Takt mc: Kommando $0E, Hochladen, danach Kommando $02. Die Dauer
-    // des Hochladens hängt am Programm der SNES-CPU und ist hier geschätzt (song_upload_master()); mit genauen Zeiten
-    // aus der Spiellogik upload_done() und command() einzeln verwenden.
-    void play_song(std::uint64_t mc, int song);
+    // des Hochladens hängt am Programm der SNES-CPU und ist hier geschätzt (upload_master()); mit genauen Zeiten
+    // aus der Spiellogik upload_done() und command() einzeln verwenden. Voraussetzung: der Treiber ist geladen
+    // (upload_done(cycle, -1) vorher); sonst false und ein Eintrag im Protokoll, nichts geplant.
+    bool play_song(std::uint64_t mc, int song);
+    // Geschätzte Dauer des Hochladens von Lied song in Master-Takten (kUploadMasterBase, kUploadMasterPerByte).
+    std::uint64_t upload_master(int song) const;
 
     // Für Szenen: Kommando bzw. Lied im Bild F (offset: Master-Takte nach Bildanfang, wo die Spiellogik sendet).
     void send(int frame, std::uint8_t cmd, std::uint8_t p0 = 0, std::uint8_t p1 = 0, std::uint64_t offset = 0) {
         command(frame_master(frame) + offset, cmd, p0, p1);
     }
-    void play_song_at(int frame, int song) { play_song(frame_master(frame), song); }
+    bool play_song_at(int frame, int song) { return play_song(frame_master(frame), song); }
 
     // frames Stereo-Samples (L, R) erzeugen.
     void render(std::int16_t* lr, std::size_t frames);
@@ -83,21 +100,33 @@ private:
         std::uint64_t cycle;
         int song;
     };
+    struct Command {
+        std::uint64_t mc;
+        std::uint8_t values[4];  // Port 0..3
+        PortOffsets offsets;
+    };
 
+    void queue_command(std::uint64_t mc, std::uint8_t cmd, std::uint8_t p0, std::uint8_t p1, PortOffsets offsets);
+    void queue_upload(std::uint64_t cycle, int song);
+    void post_port(double target, int port, std::uint8_t value);
+    void release_commands();
     void enter(const Entry& e);
     void boot_loader_copy();
     void boot_leftovers();
     void step_until(std::uint64_t cycle);
-    std::uint64_t song_upload_master(int song) const;
 
     const SongBank songs_;
     Apu apu_;
     Driver driver_{apu_};
-    std::vector<Entry> entries_;  // ausstehende Enden des Hochladens, nach Takt sortiert
-    std::uint64_t spc_pos_ = 0;   // Aufholstand der SPC für die Port-Zeitpunkte (port_visible_at)
-    std::uint8_t counter_ = 1;    // zuletzt gesendeter Zähler
-    std::size_t read_ = 0;        // schon abgeholte Samples in apu_.samples
-    bool reported_ = false;       // nicht nachgebauter Pfad schon protokolliert
+    std::vector<Entry> entries_;           // ausstehende Enden des Hochladens, nach Takt sortiert
+    std::deque<Command> commands_;         // noch nicht an die Ports gegebene Kommandos, in Aufrufreihenfolge
+    std::optional<std::uint8_t> awaited_;  // Zähler des zuletzt hinausgegebenen Kommandos, bis der Treiber ihn annimmt
+    std::uint64_t awaited_since_ = 0;      // Taktzählerstand, ab dem awaited_ gilt
+    bool driver_queued_ = false;           // upload_done(…, -1) schon aufgerufen
+    std::uint64_t spc_pos_ = 0;            // Aufholstand der SPC für die Port-Zeitpunkte (port_visible_at)
+    std::uint8_t counter_ = 1;             // zuletzt gesendeter Zähler
+    std::size_t read_ = 0;                 // schon abgeholte Samples in apu_.samples
+    bool reported_ = false;                // nicht nachgebauter Pfad schon protokolliert
     std::mutex mutex_;
 };
 

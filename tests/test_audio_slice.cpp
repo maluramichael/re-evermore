@@ -5,6 +5,7 @@
 #include <windows.h>
 
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -74,8 +75,11 @@ std::string label_of(const Segment& s) {
            std::to_string(s.song) + ")";
 }
 
-// Je Abschnitt ab first der Nachbau gegen den echten Treiber, bis zum Sprung in den Lader (sonst 60 s).
-void check_segments(const std::string& dir, int first, int& exact, int& total) {
+// Je Abschnitt ab first der Nachbau gegen den echten Treiber, bis zum Sprung in den Lader (sonst 60 s). Fehlt das
+// Protokoll, ist der Fall übersprungen; sonst müssen es mindestens expected Abschnitte sein.
+void check_segments(const std::string& dir, int first, int expected, int& exact, int& total) {
+    if (!test::require_dump(dir + "ports.txt", "Port-Protokoll")) return;
+    const std::vector<Segment> segs = load_segments(dir);
     char only[16] = {};  // EVERMORE_AUDIO_SEGMENT=<n>: nur diesen Abschnitt (beim Nachbauen)
     const int only_n = GetEnvironmentVariableA("EVERMORE_AUDIO_SEGMENT", only, sizeof(only)) > 0 ? std::atoi(only) : 0;
     char cov_path[MAX_PATH] = {};  // EVERMORE_AUDIO_COVERAGE=<datei>: Befehlsadressen des Originals
@@ -83,17 +87,18 @@ void check_segments(const std::string& dir, int first, int& exact, int& total) {
     std::vector<std::uint32_t> hits(coverage ? 0x10000 : 0, 0);
     test::CompareOptions opt;
     if (coverage) opt.coverage = &hits;
-    for (const Segment& s : load_segments(dir)) {
+    for (const Segment& s : segs) {
         if (only_n ? s.n != only_n : s.n < first) continue;
         const test::ApuDump start = test::load_apu_dump(dir + "e" + std::to_string(s.n) + "_");
-        if (!start.ok) {
-            return skip("Abzug e" + std::to_string(s.n) + " fehlt oder ist unvollständig in " + dir);
-        }
+        if (!start.ok) return skip("Abzug e" + std::to_string(s.n) + " fehlt oder ist unvollständig in " + dir);
         const auto from = static_cast<long long>(s.entry);
         const auto n = static_cast<std::size_t>(s.end > from ? (s.end - from) / 64 : 32040 * 60);
         ++total;
         if (test::compare_driver(label_of(s), start, s.writes, n, opt)) ++exact;
     }
+    if (!only_n)
+        check(total >= expected,
+              std::to_string(total) + " von mindestens " + std::to_string(expected) + " Abschnitten im Protokoll");
     if (FILE* fc = coverage ? std::fopen(cov_path, "wb") : nullptr) {
         for (size_t pc = 0; pc < hits.size(); ++pc)
             if (hits[pc]) std::fprintf(fc, "%04zX %u\n", pc, hits[pc]);
@@ -113,7 +118,7 @@ EVERMORE_TEST_DATA(audio_slice_matches_original) {
     const std::string dir = apu_dir(rom_dir) + "slice/";
     if (!test::require_dump(dir + "e2_aram.bin", "Slice-Abzug (soe.spc_slice)")) return;
     int exact = 0, total = 0;
-    check_segments(dir, 2, exact, total);
+    check_segments(dir, 2, 18, exact, total);
     char only[4] = {};  // mit EVERMORE_AUDIO_SEGMENT nur ein Teil: keine Fortschrittszahl
     if (GetEnvironmentVariableA("EVERMORE_AUDIO_SEGMENT", only, sizeof(only)) == 0)
         progress("audio_slice_segments", exact, total);
@@ -125,7 +130,7 @@ EVERMORE_TEST_DATA(audio_attract_matches_original) {
     const std::string dir = apu_dir(rom_dir) + "attract/";
     if (!test::require_dump(dir + "e5_aram.bin", "Abzug ohne Eingabe (soe.spc_slice --attract)")) return;
     int exact = 0, total = 0;
-    check_segments(dir, 4, exact, total);
+    check_segments(dir, 4, 2, exact, total);
 }
 
 namespace {
@@ -139,6 +144,7 @@ bool cleared_by_driver(int a) {
 // Zustand der Engine-APU beim Einsprung gegen den Abzug des Originals an derselben Stelle.
 void check_entry(audio::Apu& apu, const std::string& dir, const Segment& s) {
     test::ApuDump d = test::load_apu_dump(dir + "e" + std::to_string(s.n) + "_");
+    if (!d.ok) return skip("Abzug e" + std::to_string(s.n) + " fehlt oder ist unvollständig in " + dir);
     for (int a = 0; a < 0x10000; ++a)
         if (cleared_by_driver(a)) d.aram[static_cast<size_t>(a)] = apu.ram[a];
     // Zähler und Ausgang der Timer bleiben stehen, sobald der Lader die Timer abschaltet (wann, hängt am Hochladen
@@ -215,6 +221,7 @@ void check_chain_pcm(const std::string& dir, const std::vector<const Segment*>& 
 EVERMORE_TEST_DATA(audio_sound_chain_matches_original) {
     const std::string dir = apu_dir(rom_dir) + "slice/";
     if (!test::require_dump(dir + "e3_aram.bin", "Slice-Abzug (soe.spc_slice)")) return;
+    if (!test::require_dump(dir + "ports.txt", "Port-Protokoll")) return;
     const std::vector<Segment> segs = load_segments(dir);
     char from_env[8] = {};  // EVERMORE_AUDIO_CHAIN_FROM=<n>: Kette erst ab Einsprung n (beim Eingrenzen)
     const int first =
@@ -243,15 +250,17 @@ EVERMORE_TEST_DATA(audio_sound_chain_matches_original) {
     std::vector<const Segment*> order;
     for (const Segment& s : segs)
         if (s.n >= first) order.push_back(&s);
+    if (order.empty()) return skip("Port-Protokoll ohne Einsprung " + std::to_string(first) + " in " + dir);
+    if (first == 3) check(order.size() >= 17, "Einsprung 3 bis 19 im Protokoll (" + std::to_string(order.size()) + ")");
     std::vector<std::size_t> entry_sample;  // Index in snd.apu().samples bei jedem Einsprung
     snd.on_enter = [&] {
         if (next > 0 && next < order.size()) check_entry(snd.apu(), dir, *order[next]);
         entry_sample.push_back(snd.apu().samples.size());
         ++next;
     };
-    if (!order.empty() && order.back()->end > 0)
+    if (order.back()->end > 0)
         snd.run_until(static_cast<std::uint64_t>(order.back()->end));
-    else if (!order.empty())
+    else
         snd.run_until(order.back()->entry + 64ull * 32040 * 61);
     check(snd.unsupported_pc() == 0, "kein nicht nachgebauter Pfad");
     check(next == order.size(),
@@ -271,6 +280,7 @@ EVERMORE_TEST_DATA(audio_title_sound_matches_original) {
     const std::vector<Segment> segs = load_segments(dir);
     for (const Segment& s : segs)
         if (s.n >= 2) order.push_back(&s);
+    if (order.size() != 4) return skip("Port-Protokoll ohne Einsprung 2 bis 5 in " + dir);
     const Segment& last = *order.back();  // Lied 37
     std::vector<std::size_t> entry_sample;
     snd.on_enter = [&] {
@@ -282,4 +292,67 @@ EVERMORE_TEST_DATA(audio_title_sound_matches_original) {
     check(snd.unsupported_pc() == 0, "kein nicht nachgebauter Pfad");
     check(entry_sample.size() == order.size(), "alle Einsprünge erreicht");
     check_chain_pcm(dir, order, entry_sample, snd.apu().samples);
+}
+
+namespace {
+
+// target des Port-0-Zugriffs zum ersten (last = false) bzw. letzten Kommando cmd im Abschnitt, -1 wenn keins.
+double command_target(const Segment& s, std::uint8_t cmd, bool last) {
+    double found = -1;
+    double port0 = -1;
+    for (const test::PortWrite& w : s.writes) {
+        if (w.port == 0) port0 = w.target;
+        if (w.port == 3 && w.value == cmd) {
+            found = port0;
+            if (!last) break;
+        }
+    }
+    return found;
+}
+
+}  // namespace
+
+// play_song plant ohne genaue Zeiten aus der Spiellogik: Hochladen geschätzt (upload_master), Kommando $02
+// kCommand02Delay nach dem Einsprung. Beides gegen jeden Liedwechsel des Slice-Laufs, dazu der Ablauf selbst.
+EVERMORE_TEST_DATA(audio_play_song_estimate) {
+    const std::string dir = apu_dir(rom_dir) + "slice/";
+    if (!test::require_dump(dir + "ports.txt", "Port-Protokoll")) return;
+    const std::vector<Segment> segs = load_segments(dir);
+    if (segs.size() < 4) return skip("Port-Protokoll ohne Liedwechsel in " + dir);
+    audio::Sound snd(audio::extract_songs(test::load_europe_rom(rom_dir)));
+    const double frame = static_cast<double>(audio::kMasterPerFrame) * audio::kClockRatio;
+    double worst_upload = 0, worst_02 = 0;
+    int uploads = 0;
+    for (size_t i = 1; i < segs.size(); ++i) {
+        const Segment& s = segs[i];
+        if (s.n < 4) continue;  // ab Lied 1; Treiber und Lied 0 lädt das Spiel beim Einschalten
+        const double cmd0e = command_target(segs[i - 1], 0x0E, true);
+        const double cmd02 = command_target(s, 0x02, false);
+        if (cmd0e < 0 || cmd02 < 0) continue;
+        const double estimate = cmd0e + static_cast<double>(snd.upload_master(s.song)) * audio::kClockRatio;
+        worst_upload = std::max(worst_upload, std::abs(estimate - static_cast<double>(s.entry)) / frame);
+        worst_02 = std::max(
+            worst_02, std::abs(cmd02 - static_cast<double>(s.entry) - static_cast<double>(audio::kCommand02Delay)));
+        ++uploads;
+    }
+    check(uploads >= 16, std::to_string(uploads) + " Liedwechsel mit $0E und $02 im Protokoll");
+    check(worst_upload <= 0.35,
+          "geschätztes Hochladen höchstens 0,35 Bilder daneben (" + std::to_string(worst_upload) + ")");
+    check(worst_02 <= 512, "Kommando $02 kCommand02Delay nach dem Einsprung, höchstens 8 Samples daneben (" +
+                               std::to_string(worst_02) + " halbe Takte)");
+
+    // Ablauf: ohne Treiber nichts geplant; mit Treiber $0E, Einsprung zur Schätzung, $02 angenommen.
+    check(!snd.play_song(audio::frame_master(400), 0), "play_song ohne geladenen Treiber abgelehnt");
+    snd.upload_done(segs[1].entry, -1);  // Treiber wie beim Einschalten (Einsprung 2)
+    const std::uint64_t mc = audio::frame_master(326);
+    check(snd.play_song(mc, 0), "play_song mit geladenem Treiber");
+    std::vector<std::uint64_t> entries;
+    snd.on_enter = [&] { entries.push_back(snd.apu().cycle); };
+    const auto expected =
+        static_cast<std::uint64_t>(static_cast<double>(mc + snd.upload_master(0)) * audio::kClockRatio);
+    snd.run_until(expected + 2 * static_cast<std::uint64_t>(frame));
+    check(entries.size() == 2 && entries[1] >= expected && entries[1] < expected + 64,
+          "Einsprung von Lied 0 zur geschätzten Zeit");
+    check(snd.apu().ram[0xED] == 2, "Kommando $02 nach dem Hochladen angenommen (Zähler 2 in $ED)");
+    check(snd.unsupported_pc() == 0, "kein nicht nachgebauter Pfad");
 }
