@@ -24,6 +24,19 @@
   "dsp_brr_direct_gain",
   "field_matches_oracle",
   "field_sequence_matches_capture",
+  "game_debug_keys",
+  "game_devstate_file_roundtrip",
+  "game_field_snapshot_replay",
+  "game_flow_load_menu_new_game",
+  "game_flow_logo_to_field",
+  "game_frame_clock",
+  "game_key_map",
+  "game_key_script_through_window",
+  "game_logic_steps",
+  "game_options_switches",
+  "game_overlay_draws_into_picture",
+  "game_pause_step_and_snapshot",
+  "game_start_from_checkpoint",
   "gfx_blank_and_brightness",
   "gfx_color_conversion",
   "gfx_color_math_and_window",
@@ -66,6 +79,13 @@
   "script_title_start_on_press_start_matches_mesen",
   "setup_rejects_bad_roms",
   "setup_rejects_unsupported_release",
+  "sprite_actor_order",
+  "sprite_anim_matches_trace",
+  "sprite_block_codec",
+  "sprite_emit_fast",
+  "sprite_matches_oracle",
+  "sprite_reserve",
+  "sprite_slot_lru",
   "text_all_decode",
   "text_all_match_python",
   "text_expand_synthetic",
@@ -150,6 +170,30 @@
   "rooms_decoded": [
    127,
    127
+  ],
+  "sprite_anim_calls": [
+   60523,
+   60524
+  ],
+  "sprite_checkpoints_actors": [
+   56,
+   56
+  ],
+  "sprite_checkpoints_cgram": [
+   73,
+   73
+  ],
+  "sprite_checkpoints_oam": [
+   73,
+   73
+  ],
+  "sprite_checkpoints_vram": [
+   73,
+   73
+  ],
+  "sprite_resume_from_wram": [
+   60,
+   60
   ],
   "text_windows_oracle": [
    14,
