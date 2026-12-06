@@ -54,36 +54,56 @@ FieldStage::FieldStage(const Room& room, const Start& start)
 FieldStage::FieldStage(const GameData& data, const Room& room, int frame, std::span<const std::uint8_t> wram,
                        const PpuState& base)
     : room_(room), field_(restored_field(room, wram)), out_(field_), base_(base), frame_(frame) {
-    start_.first_frame = frame;
-    start_.camera_x = field_.camera_x();
-    start_.camera_y = field_.camera_y();
-    start_.song = wram[kWramSong];
-    start_.inherited_song = start_.song;
-    out_.set_hud_assets(data.hud());
     // Zeichen wie im Abzug: dort liegen neben den Grafikslots der Karte auch Vorspann-Texte und Figurengrafik, die
     // FieldSnes nicht kennt; die Animationskanäle setzt restore_from_wram danach selbst.
     out_.vram = base.vram;
     out_.restore_from_wram(field_, wram);
     out_.fill(field_);  // restore_from_wram füllt die Tilemaps nicht
+    take_over(data, wram, base, nullptr);
+}
+
+FieldStage::FieldStage(const GameData& data, int frame, std::span<const std::uint8_t> wram, const PpuState& base,
+                       const Field& map, const FieldSnes& map_out, const PlayerSnes& figures_out)
+    : room_(map.room()), field_(map), out_(map_out), base_(base), frame_(frame) {
+    // Das HUD zeichnet die Szene davor selbst (Vorspann: ins BG3-VRAM); hier führt es die Kartenausgabe.
+    if (const Field::Hud boy = boy_hud(wram); boy.on) field_.hud = boy;
+    take_over(data, wram, base, &figures_out);
+}
+
+// figures_out: SNES-Ausgabe der Figuren aus der Szene davor; ohne sie aus den Tabellen im WRAM und OAM/VRAM des Abzugs.
+void FieldStage::take_over(const GameData& data, std::span<const std::uint8_t> wram, const PpuState& base,
+                           const PlayerSnes* figures_out) {
+    start_.first_frame = frame_;
+    start_.camera_x = field_.camera_x();
+    start_.camera_y = field_.camera_y();
+    start_.song = wram[kWramSong];
+    start_.inherited_song = start_.song;
+    out_.set_hud_assets(data.hud());
     if (player_has_control(wram)) {
         wram_.assign(wram.begin(), wram.end());
         actors_.emplace(data.rom());
-        sprites_.emplace(data.rom());
-        sprites_->restore(wram, base.vram, base.oam);
+        if (figures_out) {
+            sprites_.emplace(*figures_out);
+        } else {
+            sprites_.emplace(data.rom());
+            sprites_->restore(wram, base.vram, base.oam);
+        }
     }
     compose();
 }
 
 std::unique_ptr<FieldStage> FieldStage::after_script(const GameData& data, const Room& room, int frame,
-                                                     std::span<const std::uint8_t> memory, const FieldCarry& carry,
-                                                     const PpuState& base) {
-    // Field und FieldSnes lesen ihren Stand wie aus einem WRAM-Abzug (Raster in Bank $7F, Streaming-Puffer); nur für
-    // dieses Lesen kommen Spielzustand und SNES-Ausgabe hier in ein Abbild.
-    std::vector<std::uint8_t> wram(memory.begin(), memory.end());
+                                                     const SceneCarry& carry, const PpuState& base) {
+    // Die Figuren lesen ihren Stand wie aus einem WRAM-Abzug (Raster in Bank $7F); nur dafür kommen Spielzustand und
+    // SNES-Ausgabe hier in ein Abbild.
+    std::vector<std::uint8_t> wram(carry.memory.begin(), carry.memory.end());
     wram.resize(script::kWramSize, 0);
-    carry_to_wram(carry, wram);
+    carry_to_wram(carry.field, wram);
     if (!actor_chain_valid(wram)) return nullptr;
-    auto stage = std::make_unique<FieldStage>(data, room, frame, wram, base);
+    const bool same_map = carry.map && carry.map_out && carry.figures_out && &carry.map->room() == &room;
+    auto stage =
+        same_map ? std::make_unique<FieldStage>(data, frame, wram, base, *carry.map, *carry.map_out, *carry.figures_out)
+                 : std::make_unique<FieldStage>(data, room, frame, wram, base);
     stage->handed_over_ = true;
     return stage;
 }

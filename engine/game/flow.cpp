@@ -54,9 +54,7 @@ std::unique_ptr<Scene> Flow::after_intro(const Scene& s) const {
     // Regulär zu Ende: Karte 70 übernimmt Zustand und Bild des Vorspanns wie aus einem Abzug (Figuren, Kamera, HUD,
     // Textfenster), die Spielerfigur steuert der Spieler.
     if (const auto carry = s.carry(); carry && s.info().map == kIntroEndMap)
-        if (auto field =
-                FieldStage::after_script(data_, *room, s.next_first_frame(), carry->memory, carry->field, s.ppu()))
-            return field;
+        if (auto field = FieldStage::after_script(data_, *room, s.next_first_frame(), *carry, s.ppu())) return field;
     // Rückfall, wo der Nachbau des Vorspanns vorher endet: sichtbar an der Stelle, an der das Original den Spieler
     // übernimmt (Prüfpunkt 72-erste-spielbare-karte), mit dem Lied der Karte sofort, statt schwarz und still
     // weiterzumachen.

@@ -82,14 +82,12 @@ constexpr std::array<OpenCheckpoints, 7> kE2eOpen = {{
     {59, 67,
      "Tilemaps BG1/BG2 in Zeile 3 auf Karte 70 ($00C0-$00FF, $08C0-$08FF), Fensterkacheln $20CD, OBJ-Farben und "
      "-Zeichen wie 56; 66-67 BG3-Fensterrand in Spalte 0"},
-    {68, 71,
-     "BG3-Fensterrand $10C1/$1301, OBJ-Farben und -Zeichen wie 59 (ab 70 auch die Kachel der HUD-Figur, OAM $002), OAM "
-     "$207-$208; 68 dazu BG1/BG2 "
-     "$04C9/$0CC9; das Bild ist gleich"},
-    {72, 73,
-     "Übergabe an Karte 70: die Kartenszene zeichnet Tilemaps BG1-BG3, BG-Zeichen und Farben anders als der Vorspann "
-     "sie hinterlässt; 73 dazu Takt (verglichen im Bild des Orakels, ohne die Takte, die das Original im Vorspann "
-     "verloren hat)"},
+    {68, 72,
+     "BG3-Fensterrand $10C1/$1301, OBJ-Farben und -Zeichen wie 59 (ab 70 auch die Kachel der HUD-Figur, OAM $002), "
+     "OAM $207-$208; 68 dazu BG1/BG2 $04C9/$0CC9; das Bild ist gleich (72 schon in der Kartenszene)"},
+    {73, 73,
+     "das Textfenster \"Now what?\" schließt im Original, nachdem der Spieler übernommen hat; die Kartenszene schließt "
+     "keine Fenster (S6); sonst wie 72"},
 }};
 
 // Benannte Abweichungen an Pflicht-Prüfpunkten, je mit Grund: Speicherbereiche (Byteadressen bzw. Farbindizes,
@@ -463,13 +461,19 @@ public:
     // Übergabe der Namenseingabe an den Vorspann (Spielzustand), nullptr, solange es keine gab.
     const SceneCarry* name_carry() const { return name_carry_.get(); }
     void report() const;
+    // Nach dem Vorspann: das Original ist um die Takte, die es dort verloren hat, später dran. Die Uhr richtet sich am
+    // letzten Prüfpunkt des Vorspanns aus (oracle_frame = Bild des Orakels, das die Szene jetzt zeigt); danach gelten
+    // Prüfpunkte und Tasten aus trace.csv um so viele Bilder früher. Taktverluste nach dem Vorspann sind darin nicht
+    // berücksichtigt (von 72 bis 74 verliert das Original keine: Bild - $0B19 bleibt gleich).
+    void align_to(int oracle_frame) { oracle_ahead_ = oracle_frame - scene().frame(); }
+    int oracle_ahead() const { return oracle_ahead_; }
 
 private:
     void step() {
         const Scene& s = game_.flow().scene();
         const bool in_intro = s.kind() == SceneKind::Intro;
         if (s.kind() == SceneKind::NameEntry) name_carry_ = s.carry();
-        const auto it = trace_.held.find(s.frame() + evermore::test::kTraceInputLead);
+        const auto it = trace_.held.find(s.frame() + oracle_ahead_ + evermore::test::kTraceInputLead);
         pad_ = it == trace_.held.end() ? 0 : it->second;
         game_.update(keys_, 1);
         // Den Übergang sieht erst der Schritt, der ihn macht (Flow::step wechselt die Szene im selben Schritt).
@@ -494,6 +498,7 @@ private:
     Takt takt_;
     enum class IntroEnd : std::uint8_t { Running, HandedOver, Fallback } intro_end_ = IntroEnd::Running;
     int intro_end_frame_ = 0;
+    int oracle_ahead_ = 0;
     std::shared_ptr<const SceneCarry> name_carry_;
     bool intro_seen_ = false;
     std::uint32_t begun_tick_ = ~0u;
@@ -596,7 +601,9 @@ EVERMORE_TEST_DATA(e2e_flow_matches_oracle) {
         if (!intro_clock.empty() && c.frame <= intro_clock.last_frame() && intro_clock.at(c.frame, at)) {
             reached_here = run.run_to_intro(at, intro_clock.first_tick(), target);
             target = run.scene().frame();
+            if (reached_here) run.align_to(c.frame);
         } else {
+            target -= run.oracle_ahead();
             run.run_to(target);
         }
         const Scene& s = run.scene();

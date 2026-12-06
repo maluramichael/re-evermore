@@ -42,12 +42,15 @@ public:
     // (Register, BG3 mit Textfenstern) bleibt so, wie base ihn zeigt; die Figuren auch, außer mit Spielerfigur.
     FieldStage(const GameData& data, const Room& room, int frame, std::span<const std::uint8_t> wram,
                const PpuState& base);
-    // Übernahme nach einem Skript im Spieltakt (Ende des Vorspanns): Spielzustand (Speicher der VM) und SNES-Ausgabe
-    // der Karte (FieldCarry) getrennt, gelesen wie ein Abzug. nullptr, wenn der Zustand nicht lesbar ist (Figurenkette
-    // kaputt); im Spieltakt wird nicht geworfen.
+    // Weiter mit Karte und Kartenausgabe einer anderen Szene (map, map_out: Field und FieldSnes, wie sie stehen), der
+    // Rest wie aus einem Abzug.
+    FieldStage(const GameData& data, int frame, std::span<const std::uint8_t> wram, const PpuState& base,
+               const Field& map, const FieldSnes& map_out, const PlayerSnes& figures_out);
+    // Übernahme nach einem Skript im Spieltakt (Ende des Vorspanns): Spielzustand (Speicher der VM), Karte und
+    // Kartenausgabe aus carry; ohne Karte darin wie aus einem Abzug gelesen. nullptr, wenn der Zustand nicht lesbar
+    // ist (Figurenkette kaputt); im Spieltakt wird nicht geworfen.
     static std::unique_ptr<FieldStage> after_script(const GameData& data, const Room& room, int frame,
-                                                    std::span<const std::uint8_t> memory, const FieldCarry& carry,
-                                                    const PpuState& base);
+                                                    const SceneCarry& carry, const PpuState& base);
 
     SceneKind kind() const override { return SceneKind::Field; }
     const char* name() const override { return "FIELD"; }
@@ -73,6 +76,8 @@ private:
     void scroll(std::uint16_t buttons);
     void play(std::uint16_t buttons);
     void compose();
+    void take_over(const GameData& data, std::span<const std::uint8_t> wram, const PpuState& base,
+                   const PlayerSnes* figures_out);
 
     const Room& room_;
     Field field_;

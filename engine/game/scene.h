@@ -7,11 +7,14 @@
 // ihrer Eingaben), ein Laden ersetzt den Zeiger, nie eine Zuweisung.
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <span>
 #include <vector>
 
 #include "gfx/ppu.h"
+#include "scene/field.h"
 #include "scene/field_snes.h"
+#include "scene/player_snes.h"
 #include "scene/sound_command.h"
 
 namespace evermore::game {
@@ -37,6 +40,11 @@ struct SceneCarry {
     // Slots, Figurenblöcke, Palettenpuffer, Ton, Namen. Was dort in Bank $7F steht, gilt nicht; die nächste Szene nimmt
     // Bank $7F und Puffer aus field.
     std::vector<std::uint8_t> memory;
+    // Karte am Ende eines Skripts (Vorspann): ihr Zustand und ihre SNES-Ausgabe, wie sie stehen; die Kartenszene macht
+    // damit weiter, statt beides aus dem Speicher neu aufzubauen. Leer bei Titel und Namenseingabe.
+    std::optional<Field> map;
+    std::optional<FieldSnes> map_out;
+    std::optional<PlayerSnes> figures_out;  // SNES-Ausgabe der Figuren (Platztabellen, OAM, Sprite-Zeichen)
 };
 
 // Kommando an den Soundtreiber, das eine Szene in Bild frame schickt (Klänge, Lautstärke); Lieder laufen über song().

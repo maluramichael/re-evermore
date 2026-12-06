@@ -75,6 +75,7 @@ public:
     int map() const { return vm_.r16(script::kMap); }
     const Field& field() const { return *field_; }
     const FieldSnes& field_snes() const { return *snes_; }
+    const PlayerSnes& figure_output() const { return sprites_; }
     const TextWindow& text() const { return text_; }
     bool text_shown() const { return text_open_; }
     // Figuren der Zeichenkette $3DDF (Adresse) in ihrer Reihenfolge.
