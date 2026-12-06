@@ -11,6 +11,8 @@ add_library(evermore_engine STATIC
   gfx/ppu.h
   gfx/room_draw.cpp gfx/room_draw.h
   rom/rom_check.cpp rom/rom_check.h
+  text/dialogue.cpp text/dialogue.h
+  text/font.cpp text/font.h
   world/room.cpp world/room.h
   platform/window.cpp platform/window.h
 )
