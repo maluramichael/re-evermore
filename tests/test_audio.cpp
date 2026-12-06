@@ -7,6 +7,8 @@
 #include <cmath>
 #include <cstdlib>
 #include <cstdio>
+#include <cstring>
+#include <fstream>
 #include <string>
 #include <vector>
 
@@ -23,6 +25,8 @@
 
 using namespace evermore;
 using evermore::test::check;
+using evermore::test::progress;
+using evermore::test::skip;
 
 namespace {
 
@@ -117,22 +121,21 @@ std::string hex(unsigned v, int w) {
 
 }  // namespace
 
-// Der Nachbau des Soundtreibers (engine/audio/driver) gegen den echten Treiber in der Referenz-APU, beide ab dem
-// Abzug beim Einsprung nach dem Hochladen von Lied 1 und mit denselben Kommandos der SNES-CPU: gleiche Ablaufpunkte
-// zum gleichen Takt, gleiche DSP-Schreibzugriffe (Takt, Register, Wert) und bit-gleiche 32-kHz-Ausgabe über 30 s.
-EVERMORE_TEST_DATA(audio_driver_matches_original) {
-    const std::string dir = apu_dir(rom_dir);
-    if (!have_file(dir + "s1_aram.bin")) {
-        check(false, "APU-Abzüge fehlen in " + dir);
-        return;
-    }
-    const test::ApuDump start = test::load_apu_dump(dir + "s1_");
-    constexpr std::size_t kSamples = 32040 * 30;
+namespace {
 
-    // Nachbau
+// Nachbau gegen den echten Treiber in der Referenz-APU, beide ab dem Abzug start (Einsprung in den Treiber) und mit
+// denselben Kommandos der SNES-CPU: gleiche Ablaufpunkte zum gleichen Takt, gleiche DSP-Schreibzugriffe (Takt,
+// Register, Wert) und bit-gleiche 32-kHz-Ausgabe über n Samples. ref bekommt auf Wunsch die Ausgabe des Originals.
+// Gibt true zurück, wenn alles gleich ist.
+// Abdeckung für den Nachbau: welche Befehlsadressen der echte Treiber ausführt (EVERMORE_AUDIO_COVERAGE=<datei>,
+// geschrieben von audio_slice_matches_original).
+std::vector<std::uint32_t> g_coverage;
+
+bool compare_driver(const std::string& label, const test::ApuDump& start, std::vector<test::PortWrite> writes,
+                    std::size_t n, std::vector<std::int16_t>* ref = nullptr) {
     test::ApuOracle o;
-    o.load(start);
-    o.set_port_log(test::load_port_log(dir + "s1_ports.txt"));
+    const bool silent = o.load(start);
+    o.set_port_log(std::move(writes));
     audio::Apu apu;
     copy_state(o, apu);
     std::vector<DspWrite> ours, theirs;
@@ -145,16 +148,18 @@ EVERMORE_TEST_DATA(audio_driver_matches_original) {
         marked[pc] = true;
     };
     drv.enter();
-    drv.run_samples(kSamples);
-    check(drv.unsupported_pc() == 0, "kein nicht nachgebauter Pfad (erster: $" + hex(drv.unsupported_pc(), 4) + ")");
+    drv.run_samples(n);
+    const bool supported = drv.unsupported_pc() == 0;
+    check(supported, label + ": kein nicht nachgebauter Pfad (erster: $" + hex(drv.unsupported_pc(), 4) + ")");
 
-    // Original
     std::vector<std::pair<std::uint16_t, std::uint64_t>> trace;
     o.on_dsp_write = [&](std::uint64_t c, std::uint8_t r, std::uint8_t v) { theirs.push_back({c, r, v}); };
     o.on_exec = [&](std::uint16_t pc) {
         if (marked[pc]) trace.emplace_back(pc, o.cycle);
+        if (!g_coverage.empty()) ++g_coverage[pc];
     };
-    o.run_samples(kSamples);
+    o.run_samples(n);
+    if (ref) *ref = o.samples;
 
     // Beide Läufe enden nicht auf demselben Takt (der Nachbau läuft ganze Schleifendurchgänge): nur bis zum
     // früheren Ende vergleichen.
@@ -170,11 +175,10 @@ EVERMORE_TEST_DATA(audio_driver_matches_original) {
     cut_writes(ours);
     cut_writes(theirs);
 
-    // Ablaufpunkte
-    size_t n = std::min(marks.size(), trace.size()), i = 0;
-    while (i < n && marks[i] == trace[i]) ++i;
+    size_t m = std::min(marks.size(), trace.size()), i = 0;
+    while (i < m && marks[i] == trace[i]) ++i;
     std::string where;
-    if (i < n || marks.size() != trace.size()) {
+    if (i < m || marks.size() != trace.size()) {
         where = " erster Unterschied bei Nr. " + std::to_string(i);
         for (size_t k = i >= 12 ? i - 12 : 0; k < i + 3 && k < std::max(marks.size(), trace.size()); ++k) {
             where += "\n       Nachbau " +
@@ -183,14 +187,13 @@ EVERMORE_TEST_DATA(audio_driver_matches_original) {
                      (k < trace.size() ? "$" + hex(trace[k].first, 4) + " @" + std::to_string(trace[k].second) : "-");
         }
     }
-    check(where.empty(), "Ablaufpunkte gleich (" + std::to_string(marks.size()) + ")" + where);
+    check(where.empty(), label + ": Ablaufpunkte gleich (" + std::to_string(marks.size()) + ")" + where);
 
-    // DSP-Schreibzugriffe
-    n = std::min(ours.size(), theirs.size());
+    m = std::min(ours.size(), theirs.size());
     i = 0;
-    while (i < n && ours[i] == theirs[i]) ++i;
+    while (i < m && ours[i] == theirs[i]) ++i;
     std::string dw;
-    if (i < n || ours.size() != theirs.size()) {
+    if (i < m || ours.size() != theirs.size()) {
         dw = " erster Unterschied bei Nr. " + std::to_string(i);
         for (size_t k = i >= 2 ? i - 2 : 0; k < i + 3 && k < std::max(ours.size(), theirs.size()); ++k) {
             auto f = [](const std::vector<DspWrite>& v, size_t j) {
@@ -200,14 +203,8 @@ EVERMORE_TEST_DATA(audio_driver_matches_original) {
             dw += "\n       Nachbau " + f(ours, k) + "   Original " + f(theirs, k);
         }
     }
-    check(dw.empty(), "DSP-Schreibzugriffe gleich (" + std::to_string(ours.size()) + ")" + dw);
+    check(dw.empty(), label + ": DSP-Schreibzugriffe gleich (" + std::to_string(ours.size()) + ")" + dw);
 
-    // Ausgabe des echten Treibers zum Anhören (EVERMORE_AUDIO_REF_WAV=<datei>, nicht im Repo)
-    wchar_t ref_wav[MAX_PATH] = {};
-    if (GetEnvironmentVariableW(L"EVERMORE_AUDIO_REF_WAV", ref_wav, MAX_PATH) > 0)
-        audio::write_wav(ref_wav, o.samples, audio::kSampleRate);
-
-    // PCM
     const size_t len = std::min(apu.samples.size(), o.samples.size());
     size_t first = len;
     for (size_t k = 0; k < len; ++k)
@@ -215,9 +212,29 @@ EVERMORE_TEST_DATA(audio_driver_matches_original) {
             first = k;
             break;
         }
-    check(len >= kSamples * 2 && first == len,
-          "PCM bit-gleich über " + std::to_string(len / 2) + " Samples (" + std::to_string(len / 2 / 32040) +
-              " s)" + (first < len ? ", erster Unterschied bei Sample " + std::to_string(first / 2) : ""));
+    const bool pcm = len >= n * 2 && first == len;
+    check(pcm, label + ": PCM bit-gleich über " + std::to_string(len / 2) + " Samples (" +
+                   std::to_string(len / 2 / 32040) + " s)" +
+                   (first < len ? ", erster Unterschied bei Sample " + std::to_string(first / 2) : "") +
+                   (silent ? "" : ", Abzug mit klingender Stimme (Hüllkurvenphase angenommen)"));
+    return supported && where.empty() && dw.empty() && pcm;
+}
+
+}  // namespace
+
+// Der Nachbau des Soundtreibers (engine/audio/driver) gegen den echten Treiber in der Referenz-APU, beide ab dem
+// Abzug beim Einsprung nach dem Hochladen von Lied 1 und mit denselben Kommandos der SNES-CPU (Titelbild samt
+// Klang $0A): gleiche Ablaufpunkte, gleiche DSP-Schreibzugriffe und bit-gleiche 32-kHz-Ausgabe über 30 s.
+EVERMORE_TEST_DATA(audio_driver_matches_original) {
+    const std::string dir = apu_dir(rom_dir);
+    if (!have_file(dir + "s1_aram.bin")) return skip("APU-Abzüge fehlen in " + dir);
+    std::vector<std::int16_t> ref;
+    compare_driver("Lied 1", test::load_apu_dump(dir + "s1_"), test::load_port_log(dir + "s1_ports.txt"), 32040 * 30,
+                   &ref);
+    // Ausgabe des echten Treibers zum Anhören (EVERMORE_AUDIO_REF_WAV=<datei>, nicht im Repo)
+    wchar_t ref_wav[MAX_PATH] = {};
+    if (GetEnvironmentVariableW(L"EVERMORE_AUDIO_REF_WAV", ref_wav, MAX_PATH) > 0)
+        audio::write_wav(ref_wav, ref, audio::kSampleRate);
 }
 
 // Die Referenz-APU (LakeSnes-SPC700 + eigener DSP + Timer und Ports wie Mesen2) muss den echten Treiber genauso
@@ -440,4 +457,91 @@ EVERMORE_TEST_DATA(audio_song_from_rom_matches_zero_ram_original) {
           "Lied 1 nur aus der ROM: 30 s PCM bit-gleich zum Original mit gelöschtem RAM" +
               (first < kSamples * 2 ? " (erster Unterschied bei Sample " + std::to_string(first / 2) + ")"
                                     : std::string()));
+}
+
+namespace {
+
+// Abschnitt des Slice-Laufs (tools/mesen/apu_slice.lua): Abzug beim n-ten Einsprung in den Treiber und die
+// Kommandos der SNES-CPU bis zum nächsten Sprung in den Lader ($0000), end = dessen Takt (-1: Lauf endet vorher).
+struct Segment {
+    test::ApuDump start;
+    std::vector<test::PortWrite> writes;
+    long long end = -1;
+    int frame = 0, song = 0;
+};
+
+Segment load_segment(const std::string& dir, int n) {
+    Segment s;
+    s.start = test::load_apu_dump(dir + "e" + std::to_string(n) + "_");
+    std::ifstream f(dir + "ports.txt");
+    std::string line;
+    int cur = 0;
+    auto field = [&line](const char* key) {
+        const size_t p = line.find(key);
+        return p == std::string::npos ? std::string() : line.substr(p + std::strlen(key));
+    };
+    while (std::getline(f, line)) {
+        if (line.rfind("entry ", 0) == 0) {
+            cur = std::atoi(field("n=").c_str());
+            if (cur == n) {
+                s.frame = std::atoi(field("frame=").c_str());
+                s.song = std::atoi(field("song=").c_str());
+            }
+        } else if (line.rfind("upload ", 0) == 0) {
+            if (cur == n) s.end = std::atoll(field("spccycle=").c_str());
+            cur = 0;
+        } else if (cur == n) {
+            test::PortWrite w;
+            w.port = std::atoi(field("port=").c_str()) & 3;
+            w.value = static_cast<std::uint8_t>(std::atoi(field("value=").c_str()));
+            w.target = std::strtod(field("target=").c_str(), nullptr);
+            s.writes.push_back(w);
+        }
+    }
+    return s;
+}
+
+}  // namespace
+
+// Alle Lieder und Klänge des Slices in Spielreihenfolge (docs/slice.md): je Einsprung in den Treiber nach einem
+// Hochladen der Nachbau gegen den echten Treiber bis zum nächsten Hochladen, mit den Kommandos, die das Spiel im
+// Slice-Lauf schickt (Mesen2 mit gelöschtem RAM, Eingaben wie im Orakel). Abzüge: <rom-ordner>/../apu/slice/
+// (soe.spc_slice in secret-of-evermore-re).
+EVERMORE_TEST_DATA(audio_slice_matches_original) {
+    const std::string dir = apu_dir(rom_dir) + "slice/";
+    if (!have_file(dir + "e1_aram.bin")) return skip("Slice-Abzüge fehlen in " + dir);
+    int total = 0, exact = 0;
+    // EVERMORE_AUDIO_SEGMENT=<n>: nur diesen Abschnitt (beim Nachbauen)
+    char only[16] = {};
+    const int only_n = GetEnvironmentVariableA("EVERMORE_AUDIO_SEGMENT", only, sizeof(only)) > 0 ? std::atoi(only) : 0;
+    char cov_path[MAX_PATH] = {};
+    const bool coverage = GetEnvironmentVariableA("EVERMORE_AUDIO_COVERAGE", cov_path, MAX_PATH) > 0;
+    if (coverage) g_coverage.assign(0x10000, 0);
+    // Der erste Sprung nach $0700 (Bild 311) führt den 212-Byte-Lader aus, der vor dem Treiber hochgeladen wird; der
+    // Treiber selbst beginnt mit dem zweiten.
+    for (int n = 2; have_file(dir + "e" + std::to_string(n) + "_aram.bin"); ++n) {
+        if (only_n && n != only_n) continue;
+        Segment s = load_segment(dir, n);
+        if (!s.start.ok) {
+            check(false, "Abzug e" + std::to_string(n) + " unvollständig");
+            continue;
+        }
+        // bis zum Sprung in den Lader, für den letzten Abschnitt 60 s
+        const long long start = s.start.num("spc.cycle");
+        const std::size_t n_samples =
+            s.end > start ? static_cast<std::size_t>((s.end - start) / 64) : static_cast<std::size_t>(32040 * 60);
+        const std::string label = "Einsprung " + std::to_string(n) + " (Bild " + std::to_string(s.frame) + ", Lied " +
+                                  std::to_string(s.song) + ")";
+        ++total;
+        if (compare_driver(label, s.start, std::move(s.writes), n_samples)) ++exact;
+    }
+    if (coverage) {
+        if (FILE* fc = std::fopen(cov_path, "wb")) {
+            for (size_t pc = 0; pc < 0x10000; ++pc)
+                if (g_coverage[pc]) std::fprintf(fc, "%04zX %u\n", pc, g_coverage[pc]);
+            std::fclose(fc);
+        }
+        g_coverage.clear();
+    }
+    if (!only_n) progress("audio_slice_segments", exact, total);
 }

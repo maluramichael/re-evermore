@@ -74,6 +74,20 @@ std::vector<PortWrite> load_port_log(const std::string& path) {
         port = std::atoi(line.c_str() + p + 5);
         value = std::atoi(line.c_str() + v + 6);
         w.target = std::strtod(line.c_str() + t + 7, nullptr);
+        // Mesen2 gibt den Master-Takt in emu.getState() nur mit 32 Bit aus (nach etwa 10000 PAL-Bildern läuft er
+        // über). Dann den Überlauf über den mitgeschriebenen SPC-Takt zurückrechnen; das Taktverhältnis steht in
+        // jedem Abzug als spc.clockRatio (PAL).
+        const size_t m = line.find("mc="), c = line.find("spccycle=");
+        if (m != std::string::npos && c != std::string::npos) {
+            constexpr double kRatio = 0.096354698969098;
+            constexpr double kWrap = 4294967296.0;
+            const double mc = std::strtod(line.c_str() + m + 3, nullptr);
+            const double spc = std::strtod(line.c_str() + c + 9, nullptr);
+            if (std::fabs(w.target - spc) > 1e5) {
+                const double k = std::round((spc / kRatio - mc) / kWrap);
+                w.target = (mc + k * kWrap) * kRatio;
+            }
+        }
         w.port = port & 3;
         w.value = static_cast<std::uint8_t>(value);
         out.push_back(w);

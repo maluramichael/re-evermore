@@ -111,48 +111,54 @@ void Driver::song_tracks() {
     t(5);
 }
 
-// $0D52: alle Stimmen abschalten (Y=$FF: Musik und Klänge)
+// $0D52: Stimmen abschalten. Y=$80: alle Stimmen ohne Prüfung (vor dem Hochladen), Y=$FF: alle belegten (Musik und
+// Klänge), Y=0: nur die Stimmen, deren Klang ($011B+X) gleich A ist, sonst die Stimmen der Musik ($D2+X positiv).
+// Bei Y=$80 und Y=$FF wird außerdem die Musik angehalten ($07.4).
 void Driver::voice_keyoff_all(std::uint8_t y) {
     mark(0x0D52);
     X = 7;
     t(2);
     t(2);                            // CMP Y,#$80
-    if (br(y == 0x80)) {
-        unsupported(0x0D5C);
-        return;
+    bool all = br(y == 0x80);        // BEQ $0D5C
+    if (!all) {
+        t(2);                        // CMP Y,#$FF
+        all = !br(y != 0xFF);        // BNE $0D64
     }
-    t(2);                            // CMP Y,#$FF
-    if (br(y != 0xFF)) {
-        unsupported(0x0D64);
-        return;
+    if (all) {                       // $0D5C
+        m(0x07) |= 0x10;
+        t(4);
+        m(0x89) = 0;
+        t(5);
+        m(0x0C) = 0xFF;
+        t(5);
     }
-    m(0x07) |= 0x10;
-    t(4);
-    m(0x89) = 0;
-    t(5);
-    m(0x0C) = 0xFF;
-    t(5);
-    m(0x77) = A;
+    m(0x77) = A;                     // $0D64
     t(4);
     for (;;) {
         t(2);                        // CMP Y,#$80
-        if (br(y == 0x80)) {
-            unsupported(0x0D85);
-            return;
+        bool off = br(y == 0x80);    // BEQ $0D85
+        if (!off) {
+            A = m(static_cast<std::uint16_t>(0xD2 + X));
+            t(4 + 2);                // MOV A,$D2+X; CMP A,#$FF
+            if (!br(A == 0xFF)) {    // BEQ $0DA0: Stimme frei
+                t(2);                // CMP A,#$00
+                if (br(!(A & 0x80))) {   // BPL $0D7A
+                    t(2);            // CMP Y,#$00
+                    if (br(y != 0)) {    // BNE $0D85
+                        off = true;
+                    } else {
+                        A = m(static_cast<std::uint16_t>(0x011B + X));
+                        t(5 + 3);    // MOV A,!$011B+X; CMP A,$77
+                        off = !br(A != m(0x77));  // BNE $0DA0
+                    }
+                } else {
+                    t(2);            // CMP Y,#$FF
+                    off = br(y == 0xFF);  // BEQ $0D85
+                    if (!off) t(4);  // BRA $0DA0
+                }
+            }
         }
-        A = m(static_cast<std::uint16_t>(0xD2 + X));
-        t(4 + 2);
-        if (!br(A == 0xFF)) {
-            t(2);                    // CMP A,#$00
-            if (!br(!(A & 0x80))) {
-                unsupported(0x0D74);
-                return;
-            }
-            t(2);                    // CMP Y,#$00
-            if (!br(y != 0)) {
-                unsupported(0x0D7E);
-                return;
-            }
+        if (off) {                   // $0D85
             A = m(static_cast<std::uint16_t>(0x07E7 + X));
             t(5);
             iow(4, 4, 0xF2, A);
@@ -172,7 +178,7 @@ void Driver::voice_keyoff_all(std::uint8_t y) {
             m(0x5E) = A;
             t(4);
         }
-        --X;
+        --X;                         // $0DA0
         t(2);
         if (!br(!(X & 0x80))) break;
     }
@@ -724,12 +730,28 @@ void Driver::voice_setup(std::uint8_t a) {
     t(3 + 2 + 2);
     m(0x2D) = A;
     t(4);
-    if (m(0x4F) & 0x04) {
+    if (m(0x4F) & 0x04) {            // BBC $4F.2,$0FFF: zweite Hüllkurve (Tonhöhe) aus dem Instrument
         t(5);
-        unsupported(0x0FEC);
-        return;
+        Y = 3;
+        t(2);
+        A = m(static_cast<std::uint16_t>(w16(0x20) + 3));
+        t(6);
+        Y = 6;
+        t(2);
+        t(8);
+        table_ptr(A, Y);
+        m(0x0D) = m(0x10);
+        t(5);
+        m(0x08) |= 0x04;
+        t(4);
+        t(8);
+        lfo_setup();
+        if (unsupported_) return;
+        m(0x08) &= static_cast<std::uint8_t>(~0x04);
+        t(4);
+    } else {
+        t(7);
     }
-    t(7);
     A = static_cast<std::uint8_t>(m(0x4E) + 0x18);
     t(3 + 2 + 2);
     m(0x2D) = A;
@@ -816,11 +838,45 @@ void Driver::lfo_setup() {
     t(5);
     X = 0;
     t(2);
-    const std::uint8_t y0d = m(0x0D);
+    Y = m(0x0D);
     t(3);
-    if (!br(y0d == 0)) {
-        unsupported(0x11F7);
-        return;
+    if (!br(Y == 0)) {               // BEQ $121A: Faktor $0D skaliert den Wert, (A * $0D) >> 5, höchstens $FF
+        mul_ya(A, Y);
+        t(9);
+        m(0x3A) = Y;
+        t(4);
+        m(0x3B) = A;
+        t(4);
+        X = 5;
+        t(2);
+        do {
+            const bool c = m(0x3A) & 1;
+            m(0x3A) = static_cast<std::uint8_t>(m(0x3A) >> 1);
+            t(4);
+            A = static_cast<std::uint8_t>(A >> 1 | (c ? 0x80 : 0));
+            t(2);
+            --X;
+            t(2);
+        } while (br(X != 0));
+        Y = m(0x3A);
+        t(3 + 2);
+        if (br(Y != 0)) {            // BNE $1212
+            X = 1;
+            t(2);
+            A = 0xFF;
+            t(2 + 4);
+        } else {
+            t(2);                    // CMP A,#$00
+            if (br(A == 0)) {        // BEQ $1218
+                X = A;
+                t(2);
+                ++A;
+                t(2);
+            } else {
+                X = m(0x3B);
+                t(3 + 4);
+            }
+        }
     }
     Y = m(0x2D);
     t(3);
@@ -864,12 +920,10 @@ void Driver::lfo_setup() {
         const bool nb = ya() >= sub;
         set_ya(static_cast<std::uint16_t>(ya() - sub));
         t(5);
-        if (br(nb)) {
-            unsupported(0x1249);
-            return;
+        if (!br(nb)) {               // BCS $1249
+            set_ya(w16(0x50));
+            t(5);
         }
-        set_ya(w16(0x50));
-        t(5);
         m(0x48) = Y;
         t(4);
     }
@@ -883,9 +937,9 @@ void Driver::lfo_setup() {
     t(6);
     A = static_cast<std::uint8_t>(m(static_cast<std::uint16_t>(0x0423 + Y)) + 1);
     t(5 + 2);
-    if (!br(A != 0)) {
-        unsupported(0x125B);
-        return;
+    if (!br(A != 0)) {               // BNE $125C: höchstens $FF
+        --A;
+        t(2);
     }
     m(static_cast<std::uint16_t>(0x0503 + Y)) = A;
     t(6);

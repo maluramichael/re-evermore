@@ -59,6 +59,10 @@ public:
     // Läuft, bis mindestens n Stereo-Samples erzeugt sind.
     void run_samples(std::size_t n);
 
+    // Der Treiber ist mit Kommando $0E in den Lader gesprungen ($0000) und wartet auf das Hochladen. step() lässt
+    // dann nur die APU weiterlaufen (der Lader schreibt weder DSP noch Timer), bis enter() den Treiber neu startet.
+    bool in_loader() const { return loader_; }
+
     // Erste Originaladresse eines nicht nachgebauten Pfades (0 = keiner).
     std::uint16_t unsupported_pc() const { return unsupported_; }
 
@@ -69,6 +73,7 @@ private:
     Apu& apu_;
     std::uint8_t A = 0, X = 0, Y = 0;
     std::uint16_t unsupported_ = 0;
+    bool loader_ = false;
 
     // Takte und Speicher
     void t(int n) { apu_.ticks(n); }
@@ -112,11 +117,16 @@ private:
         Y = static_cast<std::uint8_t>(v >> 8);
     }
 
+    void entry();            // Rumpf von enter()
+    void main_loop();        // Rumpf von step()
+
     // Routinen, benannt nach ihrer Originaladresse
     void poll();             // $0BF3 Kommando-Port abfragen
     void cmd_dispatch();     // $0C38 Kommando nach Nummer
     void cmd_enqueue();      // $0C40 Kommando in die Warteschlange
+    void cmd_enqueue_tail(); // $0C4B
     void cmd_02();           // $0C79
+    void cmd_upload();       // $078C Kommando 0E
     void queue_run();        // $0B63 Warteschlange abarbeiten
     void queued(std::uint8_t cmd);  // $0BA4 Sprungtabelle $1DFC
     std::uint8_t ramp();     // $074A Lautstärkerampe (Timer 2)

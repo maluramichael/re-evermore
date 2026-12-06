@@ -11,6 +11,13 @@
 #include <initializer_list>
 
 namespace evermore::audio {
+namespace {
+
+// Der Sprung in den Lader ($0000) kehrt im Original nie zurück, egal aus welcher Tiefe (Kommandos werden auch in der
+// Rampe und im DSP-Tick angenommen). Im Nachbau rollt diese Ausnahme den Aufrufstapel bis step()/enter() ab.
+struct LoaderJump {};
+
+}  // namespace
 
 // IPL-ROM des SPC700 (64 Byte ab $FFC0, Lader der Hardware; hier nur als Daten, die der Treiber lesen kann).
 std::uint8_t Driver::ipl_rom(std::uint16_t a) {
@@ -24,6 +31,14 @@ std::uint8_t Driver::ipl_rom(std::uint16_t a) {
 
 // $0700: Einsprung nach dem Hochladen
 void Driver::enter() {
+    loader_ = false;
+    try {
+        entry();
+    } catch (const LoaderJump&) {
+    }
+}
+
+void Driver::entry() {
     mark(0x0700);
     t(2 + 2 + 2);                // CLRP; MOV X,#$FF; MOV SP,X
     iow(5, 5, 0xFA, 0xA0);       // Timer 0: 8 kHz / 160 = 50 Hz
@@ -42,6 +57,17 @@ void Driver::enter() {
 }
 
 void Driver::step() {
+    if (loader_) {                   // im Lader: nur APU-Takte, der Treibercode läuft nicht
+        t(32);
+        return;
+    }
+    try {
+        main_loop();
+    } catch (const LoaderJump&) {
+    }
+}
+
+void Driver::main_loop() {
     mark(0x071E);
     t(8);
     poll();
@@ -113,9 +139,9 @@ void Driver::poll() {
             return;
         }
         t(7);
-        if (a == m(0xED)) {          // CBNE $ED,$0C08
+        if (a == m(0xED)) {          // CBNE $ED,$0C08: Zähler schon bekannt
             t(5);
-            unsupported(0x0C06);
+            t(4 + 5);                // POP A; RET
             return;
         }
         t(7);
@@ -183,6 +209,10 @@ void Driver::cmd_dispatch() {
     switch (target) {
     case 0x0C40: cmd_enqueue(); break;
     case 0x0C79: cmd_02(); break;
+    case 0x078C:                       // Kommando 0E, direkt beim Annehmen
+        mark(0x078C);
+        cmd_upload();
+        break;
     default: unsupported(target); break;
     }
 }
@@ -190,23 +220,25 @@ void Driver::cmd_dispatch() {
 // $0C40: Kommando bestätigen und in die Warteschlange stellen
 void Driver::cmd_enqueue() {
     mark(0x0C40);
-    if (m(0x08) & 0x02) {
-        t(7);
-        unsupported(0x0C4B);
+    if (!br(m(0x08) & 0x02, 5, 7)) {  // BBS $08.1,$0C4B: Warteschlange voll
+        A = ior(3, 3, 0xF6);
+        iow(5, 5, 0xF1, 0xB7);       // Ports löschen
+        iow(4, 4, 0xF6, A);          // Zähler zurückmelden
+        A = X;
+        t(2);
+    }
+    cmd_enqueue_tail();
+}
+
+// $0C4B: Kommando A mit Parameter $31/Y anhängen; ist die Warteschlange voll, den Zähler zurücknehmen ($0C73)
+void Driver::cmd_enqueue_tail() {
+    if (br(m(0x08) & 0x02, 5, 7)) {  // BBS $08.1,$0C73
+        m(0xED) = m(0xEE);
+        t(5);
+        m(0x09) &= static_cast<std::uint8_t>(~0x02);
+        t(4 + 5);
         return;
     }
-    t(5);
-    A = ior(3, 3, 0xF6);
-    iow(5, 5, 0xF1, 0xB7);           // Ports löschen
-    iow(4, 4, 0xF6, A);              // Zähler zurückmelden
-    A = X;
-    t(2);
-    if (m(0x08) & 0x02) {
-        t(7);
-        unsupported(0x0C73);
-        return;
-    }
-    t(5);
     X = m(0xEB);
     t(3);
     m(static_cast<std::uint16_t>(0x1087 + X)) = A;
@@ -221,9 +253,9 @@ void Driver::cmd_enqueue() {
     t(6);
     ++X;
     t(2 + 2);
-    if (!br(X != 0x18)) {
-        unsupported(0x0C61);
-        return;
+    if (!br(X != 0x18)) {            // BNE $0C63
+        X = 0;
+        t(2);
     }
     m(0xEB) = X;
     t(4);
@@ -231,9 +263,11 @@ void Driver::cmd_enqueue() {
     t(3 + 2);
     m(0xEA) = A;
     t(4 + 2);
-    if (!br(A != 0x18)) {
-        unsupported(0x0C6E);
-        return;
+    if (!br(A != 0x18)) {            // BNE $0C78
+        m(0x08) |= 0x02;             // voll
+        t(4);
+        m(0x09) &= static_cast<std::uint8_t>(~0x02);
+        t(4);
     }
     t(5);                            // RET
 }
@@ -305,9 +339,9 @@ void Driver::queue_run() {
         t(4);
         ++X;
         t(2 + 2);
-        if (!br(X != 0x18)) {
-            unsupported(0x0B8A);
-            return;
+        if (!br(X != 0x18)) {        // BNE $0B8C
+            X = 0;
+            t(2);
         }
         m(0xEC) = X;
         t(4);
@@ -350,6 +384,7 @@ void Driver::queued(std::uint8_t cmd) {
         m(0x61) = A;
         t(4 + 5);
         break;
+    case 0x078C: cmd_upload(); break;  // Kommando 0E: Hochladen
     case 0x1D68:                       // Kommando 30: Parameter für den nächsten Klang
         m(0x0241) = A;
         t(5);
@@ -358,6 +393,40 @@ void Driver::queued(std::uint8_t cmd) {
         break;
     default: unsupported(target); break;
     }
+}
+
+// $078C: Kommando 0E: alle Stimmen aus, Lautstärken auf 0 rampen, FLG = $3F, den Lader ($FE80, $61 Byte) nach
+// $0000 kopieren und dorthin springen. Der Lader nimmt danach die Daten der SNES-CPU über die Ports an; im Nachbau
+// übernimmt das der Aufrufer (in_loader(), danach enter()).
+void Driver::cmd_upload() {
+    m(0x08) &= static_cast<std::uint8_t>(~0x80);
+    t(4);
+    m(0x08) &= static_cast<std::uint8_t>(~0x08);
+    t(4);
+    Y = 0x80;
+    t(2);
+    t(8);
+    voice_keyoff_all(Y);
+    t(8);
+    ramp_reset();
+    iow(5, 5, 0xF2, 0x6C);
+    iow(5, 5, 0xF3, 0x3F);           // FLG: kein Reset, nicht stumm, Echo-Schreiben aus, Rauschen 31
+    if (br(m(0x08) & 0x80, 5, 7)) {  // BBS $08.7,$07B0: Neustart ohne Hochladen ($0788)
+        unsupported(0x07B0);
+        return;
+    }
+    X = 0;
+    t(2);
+    do {
+        A = m(static_cast<std::uint16_t>(0xFE80 + X));
+        t(5);
+        m(X) = A;                    // MOV (X)+,A
+        ++X;
+        t(4 + 2);
+    } while (br(X < 0x61));          // BCC $07A3
+    t(3);                            // JMP !$0000
+    loader_ = true;
+    throw LoaderJump{};              // kein Rücksprung: zurück bis step()/enter()
 }
 
 // $074A: Lautstärkerampe auf 2 kHz. Führt VOL L/R aller Stimmen, Echo- und Hauptlautstärke je bis zu Y Schritte
