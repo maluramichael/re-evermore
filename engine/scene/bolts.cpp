@@ -1,4 +1,4 @@
-#include "scene/title_script_fx.h"
+#include "scene/bolts.h"
 
 #include <algorithm>
 
@@ -22,8 +22,8 @@ std::uint16_t direction_step(const SpriteRom& rom, std::uint16_t small, std::uin
 
 }  // namespace
 
-std::uint16_t title_direction(const SpriteRom& rom, std::int16_t dx, std::int16_t dy, std::uint16_t& adx,
-                              std::uint16_t& ady) {
+std::uint16_t bolt_direction(const SpriteRom& rom, std::int16_t dx, std::int16_t dy, std::uint16_t& adx,
+                             std::uint16_t& ady) {
     // Acht Oktanten wie $80AEAB; der Vergleich der Beträge ist ein 16-Bit-CMP mit Blick auf das Vorzeichenbit.
     const auto below = [](std::uint16_t a, std::uint16_t b) { return static_cast<std::int16_t>(a - b) < 0; };
     adx = static_cast<std::uint16_t>(dx >= 0 ? dx : -dx);
@@ -46,27 +46,27 @@ std::uint16_t title_direction(const SpriteRom& rom, std::int16_t dx, std::int16_
     return static_cast<std::uint16_t>(-0x40 - direction_step(rom, adx, ady));
 }
 
-void TitleBolts::clear() {
+void Bolts::clear() {
     slots_ = {};
     next_ = 0;
 }
 
-void TitleBolts::spawn(const TitleBolt& b) {
+void Bolts::spawn(const Bolt& b) {
     slots_[static_cast<std::size_t>(next_)] = b;
     slots_[static_cast<std::size_t>(next_)].active = true;
     next_ = (next_ + 1) % kSlots;
 }
 
-unsigned TitleBolts::palette_rows_in_use() const {
+unsigned Bolts::palette_rows_in_use() const {
     unsigned rows = 0;
-    for (const TitleBolt& b : slots_)
+    for (const Bolt& b : slots_)
         if (b.active) rows |= 1u << b.palette;
     return rows;
 }
 
-void TitleBolts::tick(const SpriteRom& rom, script::Vm& vm, std::uint16_t cam_x, std::uint16_t cam_y,
-                      std::vector<SpriteDraw>& out) {
-    for (TitleBolt& b : slots_) {
+void Bolts::tick(const SpriteRom& rom, script::Vm& vm, std::uint16_t cam_x, std::uint16_t cam_y,
+                 std::vector<SpriteDraw>& out) {
+    for (Bolt& b : slots_) {
         if (!b.active) continue;
         if (--b.life < 0) {
             b.active = false;  // $90DE9E
@@ -81,7 +81,7 @@ void TitleBolts::tick(const SpriteRom& rom, script::Vm& vm, std::uint16_t cam_x,
         for (int n = 0;; ++n) {
             std::uint16_t adx = 0, ady = 0;
             const std::uint16_t dir =
-                title_direction(rom, static_cast<std::int16_t>(tx - x), static_cast<std::int16_t>(ty - y), adx, ady);
+                bolt_direction(rom, static_cast<std::int16_t>(tx - x), static_cast<std::int16_t>(ty - y), adx, ady);
             if (std::max(adx, ady) < kSegmentStop) break;
             if (n == kMaxSegments) {
                 b.active = false;

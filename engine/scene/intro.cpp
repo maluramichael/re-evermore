@@ -279,7 +279,7 @@ void IntroScene::end_pass() {
     view.bg1_x = field_->layer_x[0];
     view.bg1_y = field_->layer_y[0];
     apply_loader_output();
-    sprites_.compose(vm_.mem, view, Field::kAnimChangesPerTick - tile_changes);
+    sprites_.compose(vm_.mem, view, Field::kAnimChangesPerTick - tile_changes, actors_.bolt_draws());
 }
 
 void IntroScene::sync_field_camera() {

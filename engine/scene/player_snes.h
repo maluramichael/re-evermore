@@ -27,8 +27,10 @@ public:
     // Bildanfang: was das vorige Bild bestellt hat, geht an die PPU; dann die Plätze altern.
     void begin_frame();
     // Nach Figurenlogik (FieldActors::tick auf wram) und Kachelanimation (tiles_left: Restzähler $90A1B9,
-    // 10 - Bildwechsel).
-    void compose(std::span<const std::uint8_t> wram, const ActorView& view, int tiles_left);
+    // 10 - Bildwechsel). effects: direkt gezeichnete Glieder aus dem Figurendurchlauf (Blitze, $91CA8D), vor dem
+    // Budget der Kachelanimation.
+    void compose(std::span<const std::uint8_t> wram, const ActorView& view, int tiles_left,
+                 std::span<const SpriteDraw> effects = {});
     // OAM und Sprite-Zeichen ($C000-$FFFF) in den Bildzustand.
     void write(PpuState& s) const { sprites_.write(s); }
     const SpriteSnes& sprites() const { return sprites_; }

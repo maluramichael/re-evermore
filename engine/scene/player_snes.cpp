@@ -24,7 +24,9 @@ void PlayerSnes::begin_frame() {
     sprites_.begin_frame();
 }
 
-void PlayerSnes::compose(std::span<const std::uint8_t> wram, const ActorView& view, int tiles_left) {
+void PlayerSnes::compose(std::span<const std::uint8_t> wram, const ActorView& view, int tiles_left,
+                         std::span<const SpriteDraw> effects) {
+    for (const SpriteDraw& d : effects) sprites_.compose(d);
     sprites_.share_budget_with_tiles(static_cast<std::uint16_t>(tiles_left));
     if (const HudFigure h = FieldActors::hud_figure(wram); h.visible) {
         SpriteDraw d;

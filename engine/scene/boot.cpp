@@ -424,7 +424,7 @@ void BootScene::title_tick(bool first, std::uint16_t pad_new) {
 void BootScene::title_sprites(int tile_changes) {
     // Reihenfolge eines Durchlaufs im Mitschnitt: Blitze direkt an sprite_compose ($91CA8D, im Figurendurchlauf),
     // dann nimmt die Kachelanimation ihr Budget ($90A288), dann die Anzeigeliste ($8FC5B3/$8096BA), dann $808FED.
-    for (const SpriteDraw& d : actors_->bolt_draws) sprites_.compose(d);
+    for (const SpriteDraw& d : actors_->bolt_draws()) sprites_.compose(d);
     constexpr int kTileUploads = 10;  // $90A1BF
     sprites_.share_budget_with_tiles(static_cast<std::uint16_t>(kTileUploads - tile_changes));
     ActorView view;

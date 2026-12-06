@@ -35,11 +35,13 @@ constexpr std::uint16_t kScript88 = w(ActorWord::ScriptCall);
 // ROM
 constexpr std::uint32_t kNpcRecords = 0x8EB55A;  // Zeiger je Figurennummer in Bank $8E
 constexpr std::uint32_t kRecordBank = 0x8E0000;
-constexpr std::uint16_t kRamRecords = 0x2000;     // Bank $8E darunter: WRAM-Spiegel
-constexpr std::uint32_t kActions = 0xC40000;      // 3 Byte je Eintrag: Skript (16 Bit), Bank/Kennbits
-constexpr std::uint32_t kActionIndex = 0xC442D2;  // Aktion -> Eintrag ($8CE53D)
-constexpr std::uint32_t kFacingStep = 0x90815B;   // $908130: Eintrag je Blickrichtung
-constexpr std::uint32_t kRowMask = 0x80A8A0;      // Palettenzeile * 2 -> Bitmaske
+constexpr std::uint16_t kRamRecords = 0x2000;                     // Bank $8E darunter: WRAM-Spiegel
+constexpr std::uint32_t kActions = 0xC40000;                      // 3 Byte je Eintrag: Skript (16 Bit), Bank/Kennbits
+constexpr std::uint32_t kActionIndex = 0xC442D2;                  // Aktion -> Eintrag ($8CE53D)
+constexpr std::uint32_t kFacingStep = 0x90815B;                   // $908130: Eintrag je Blickrichtung
+constexpr std::uint32_t kRowMask = 0x80A8A0;                      // Palettenzeile * 2 -> Bitmaske
+constexpr std::uint32_t kFxTypes = 0x90D9A9, kFxBank = 0x900000;  // Effektsatz je Typ ($90DCE3)
+constexpr std::uint16_t kFxLightning = 0xDB19;                    // Satz des Blitzes, Verteiler $0C -> $90DD49
 
 // Suchfolge der Palettenzeilen für Effekte ($90CDA3) und die freien Zeilen danach ($90CDD2).
 constexpr int kFxRowsSearch[] = {4, 5, 0, 1, 2};
@@ -532,6 +534,28 @@ void ActorEngine::tick_standing(Vm& vm, int frames) {
     if (pass_.unsupported() != unsupported)
         return vm.fail(std::string("Figurendurchlauf ohne Nachbau: ") + pass_.last_unsupported());
     for (const FieldActors::PaletteRequest& r : pass_.palette_requests()) entity_palette(vm, r.actor, r.palette);
+    bolt_draws_.clear();
+    bolts_.tick(rom_, vm, vm.r16(script::kScrollX), vm.r16(script::kScrollY), bolt_draws_);
+}
+
+void ActorEngine::spawn_bolt(Vm& vm) {
+    std::uint16_t p[8];
+    for (std::uint16_t& v : p) v = vm.expr();
+    const std::uint16_t type = rom_.word(kFxTypes + p[0]);
+    if (type != kFxLightning) return vm.fail(std::format("Effekt-Typ ${:04X} ($90DCE3) ohne Nachbau", type));
+    const auto r = [&](unsigned off) { return rom_.word(kFxBank | u16(type + off)); };
+    if (r(0x00) != 0 || r(0x0A) != 0x000C) return vm.fail("Blitzsatz $90:DB19 unerwartet");
+    Bolt b;
+    b.owner = p[1];
+    b.x = p[2];
+    b.y = p[3];
+    b.target_x = p[5];
+    b.target_y = p[6];
+    b.life = static_cast<std::int16_t>(p[7]);
+    const int row = r(0x02) ? fx_palette(vm, r(0x02)) : static_cast<int>((vm.r16(p[1] + kAttr) >> 1) & 7);
+    if (row < 0) return;
+    b.palette = static_cast<std::uint8_t>(row);
+    bolts_.spawn(b);
 }
 
 std::vector<Actor> ActorEngine::actors(const Vm& vm) const {
@@ -671,6 +695,10 @@ void install_actor_ops(Vm& vm, ActorEngine& engine) {
             return true;
         });
     }
+    vm.set_op(0xB5, [a](Vm& v) {  // Blitz ($8CEC1C)
+        a->spawn_bolt(v);
+        return true;
+    });
     install_moves(vm, a);
     install_walk_ops(vm, engine);
 }

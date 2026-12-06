@@ -13,7 +13,8 @@ constexpr std::uint16_t kNext = w(ActorWord::Next), kState = w(ActorWord::State)
 }  // namespace
 
 void ActorEngine::clear_effects(Vm& vm) {
-    // $90D7EE, $90DC44, $8FDEBE (Bedeutung der Listen offen, actors.h).
+    // $90D7EE, $90DC44 (mit den Blitzen), $8FDEBE (Bedeutung der übrigen Listen offen, actors.h).
+    bolts_.clear();
     vm.w16(kFxStop, 0);
     for (int x = kFxClearLast; x >= 0; x -= kFxClearStep) vm.w16(u16(kFxClear + x), 0);
     vm.w16(kFxRing, kFxFirst);

@@ -14,6 +14,7 @@
 #include <vector>
 
 #include "codec/codecs.h"
+#include "scene/bolts.h"
 #include "scene/player.h"
 #include "scene/steering.h"
 #include "script/host.h"
@@ -155,9 +156,15 @@ public:
     std::uint16_t wait_bits(script::Vm& vm, std::uint16_t e);
 
     // Figurendurchlauf ohne Spielerfigur (Titel, Vorspann): Verzugszähler und Zufallszug ($8FDBFD, $8FDC7A), dann
-    // $8FAF5F aus FieldActors (dieselbe Schleife wie in der Spielerszene) auf dem Speicher der VM. frames: Bilder seit
-    // dem vorigen Durchlauf (Zähler $0100).
+    // $8FAF5F aus FieldActors (dieselbe Schleife wie in der Spielerszene) auf dem Speicher der VM, an dessen Ende die
+    // Blitze ($90DE81, bolt_draws). frames: Bilder seit dem vorigen Durchlauf (Zähler $0100).
     void tick_standing(script::Vm& vm, int frames = 1);
+
+    // Blitz $B5 ($8CEC1C): acht Ausdrücke (Typ, Figur, Start x/y/Höhe, Ziel x/y, Lebensdauer); nur Typ $1A.
+    void spawn_bolt(script::Vm& vm);
+    // Blitze am Ende des letzten Figurendurchlaufs ($90DE81) als Zeichenaufträge, vor der Anzeigeliste zu zeichnen.
+    const std::vector<SpriteDraw>& bolt_draws() const { return bolt_draws_; }
+    const Bolts& bolts() const { return bolts_; }
 
     // Figuren der Zeichenkette in ihrer Reihenfolge, für die Anzeigeliste.
     std::vector<Actor> actors(const script::Vm& vm) const;
@@ -186,6 +193,8 @@ private:
     SpriteRom rom_;
     ScriptSteering steering_;
     FieldActors pass_;
+    Bolts bolts_;
+    std::vector<SpriteDraw> bolt_draws_;
     std::vector<ObjColorUpload> uploads_;
 };
 

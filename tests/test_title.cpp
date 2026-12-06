@@ -242,8 +242,8 @@ EVERMORE_TEST(title_bolt_segments_bounded) {
     const std::vector<std::uint8_t> none;
     script::Vm vm{Bytes(none)};
     const SpriteRom rom(none);
-    TitleBolts bolts;
-    TitleBolt b;
+    Bolts bolts;
+    Bolt b;
     b.target_x = 200;
     b.life = 2;
     bolts.spawn(b);
