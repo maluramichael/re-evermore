@@ -11,8 +11,12 @@
 
 namespace evermore::game {
 
-// Titelszene am Ende: Speicher ihrer Skript-VM, Palettenpuffer ihrer Karte und die SNES-Ausgabe der Karte.
+// Titelszene am Ende: Speicher ihrer Skript-VM, Palettenpuffer ihrer Karte, Lautstärke und Kommandozähler des Tons
+// und die SNES-Ausgabe der Karte.
 std::shared_ptr<const SceneCarry> carry_from_title(const BootScene& boot);
+
+// Palettenpuffer einer Karte (Field::palette) an seine Stelle im WRAM ($7E:6187).
+void write_palette_buffer(const Field& field, std::span<std::uint8_t> wram);
 
 // Die Namenseingabe legt den Namen im Puffer ab ($7E2210 Junge, $7E2234 Hund, mit 0 dahinter); sonst bleibt alles,
 // wie es die Szene davor hinterlassen hat. in == nullptr (keine Übergabe, z. B. Einstieg mitten im Slice): nullptr.

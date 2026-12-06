@@ -44,11 +44,15 @@ namespace {
 // Prüfpunkte bis einschließlich dieser Nummer erreicht der Ablauf heute pixelgleich (Logo, Titel, Namenseingabe,
 // Vorspann bis "Thirty years later"). Wächst mit jedem Schritt; dahinter wird nur berichtet.
 constexpr int kE2eReachedUpTo = 34;
-// Prüfpunkte bis kE2eReachedUpTo, die im Ablauf noch nicht gleich sind (Name ohne Nummer), mit dem Grund. Alle sind es
-// auch im Szenentest aus dem Abzug nicht; die Übergabe fügt keine Abweichung hinzu.
+// Prüfpunkte bis kE2eReachedUpTo, die im Ablauf noch nicht gleich sind (Name ohne Nummer), mit dem Grund. Die
+// Übergabe fügt keine Abweichung hinzu.
 constexpr std::array<std::string_view, 10> kE2eOpen = {
-    // Titel nach dem Blitz (BootScene::kSliceChecked = 1635): Blitz, Schriftzug und Copyright-Sprites, BG-Zeichen des
-    // Schriftzugs ab VRAM $A98A, Ausblenden mit Sprites (scene/boot).
+    // Titel nach dem Blitz (ab Bild 1636, BootScene::kSliceChecked): das Original verliert dort unter CPU-Last Takte
+    // und
+    // zieht Zufall in der Leerlaufschleife. tests/test_title.cpp ist Takt für Takt gleich, weil es Zufall und Bilder je
+    // Takt aus dem Mitschnitt einspeist (BootScene::set_rng_source); der Ablauf hat beides nicht, ohne CPU-Zeitmodell
+    // liegen Blitz, Schriftzug (BG-Zeichen ab VRAM $A98A), Logo-Sprites und Copyright Bild für Bild daneben
+    // (docs/plan.md, "Verlorene Takte"). Die VRAM-Reste bleiben unsichtbar bis in den Vorspann stehen.
     "titel-blitz-mitte",
     "titel-logo",
     "titel-copyright",

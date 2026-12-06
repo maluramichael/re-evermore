@@ -19,8 +19,10 @@ constexpr std::size_t kWramSize = 0x20000;
 constexpr std::size_t kWramMap = 0x0ADB;  // aktuelle Karte
 constexpr int kLogoMap = 0;
 constexpr int kTitleMap = 97;
-// START des Orakels (slice_oracle.lua, wie tests/test_name_entry.cpp): in den Bildern 2153 und 2154 gedrückt.
-constexpr int kOracleStartFrame = 2153;
+// START des Orakels (slice_oracle.lua): trace.csv zeigt ihn in den Bildern 2153 und 2154; das Spiel liest ihn jeweils
+// in der Austastlücke davor, also in den Schritten ab Bild 2152 und 2153 (tests/test_e2e.cpp, kTraceInputLead). So
+// blendet der Titel wie im Orakel ab Bild 2157 aus.
+constexpr int kOracleStartFrame = 2152;
 constexpr int kOracleStartHeld = 2;
 // Karten, deren Prüfpunkte tests/test_field.cpp mit der Kartenszene vergleicht (01 bis 73); andere gehen auch,
 // sind aber nicht geprüft.

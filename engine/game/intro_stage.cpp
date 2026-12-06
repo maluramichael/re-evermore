@@ -63,6 +63,9 @@ std::shared_ptr<const SceneCarry> IntroStage::carry() const {
     auto c = std::make_shared<SceneCarry>();
     c->field = scene_->field_snes().carry();
     c->memory = scene_->script().mem;
+    // Den Palettenpuffer führt die Karte (Field::palette); im Speicher der VM steht er nur bis zum letzten
+    // Kartenwechsel.
+    write_palette_buffer(scene_->field(), c->memory);
     return c;
 }
 
