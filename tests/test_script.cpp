@@ -3,6 +3,7 @@
 #include <filesystem>
 #include <format>
 #include <fstream>
+#include <functional>
 #include <map>
 #include <sstream>
 #include <string>
@@ -162,7 +163,8 @@ bool start_flag(const TraceTick& t) {
 // Mitschnitts ist der Stand am Anfang von Takt k + 1, also nach Takt k: in der Szene Bild k + 506. Start in Bild F
 // des Mitschnitts (SOE_INPUT) setzt Flag $495 am Anfang eines Durchlaufs (Zeile k); in der Szene ist das das Ende
 // des Schritts zu Bild k + 506.
-void run_title_trace(const std::string& rom_dir, const std::string& trace_dir, int start_frame) {
+void run_title_trace(const std::string& rom_dir, const std::string& trace_dir, int start_frame,
+                     const std::function<void(const BootScene&)>& at_handover = {}) {
     std::vector<std::uint8_t> rom;
     load_rom((std::filesystem::path(rom_dir) / "Secret of Evermore (Europe).sfc").wstring(), rom);
     if (rom.empty()) return skip("keine Europa-ROM");
@@ -200,6 +202,7 @@ void run_title_trace(const std::string& rom_dir, const std::string& trace_dir, i
         fade += std::format("{:X} ", scene.state().regs.inidisp);
     }
     if (start_frame >= 2200) check(fade == "F E D C B A 9 8 7 6 5 4 3 2 1 8F ", trace_dir + ": Ausblenden " + fade);
+    if (at_handover && scene.title_faded()) at_handover(scene);
     const Vm& vm = scene.script();
     check(vm.error.empty(), "VM ohne Fehler: " + vm.error);
     check(bad.empty(), trace_dir + ": Skriptvariablen, Flags, Kamera und Slot je Takt gleich bis Takt " +
@@ -229,4 +232,24 @@ EVERMORE_TEST_DATA(script_title_start_in_copyright_matches_mesen) {
 
 EVERMORE_TEST_DATA(script_title_start_on_press_start_matches_mesen) {
     run_title_trace(rom_dir, "script_start2200", 2200);
+}
+
+// Übergabe an die Namenseingabe: der Abzug des Text-Agents (name/oracle_boy, Start in Bild 2153) zeigt in Bild 2172
+// zum ersten Mal $8F; ab 2173 läuft die Namenseingabe (tests/test_name_entry.cpp, kNameFirst). Die Titelszene muss im
+// Bild mit $8F denselben Stand haben: Register und die Kartenebenen im VRAM (Sprites und ihre Farben baut die
+// Figuren-Engine).
+EVERMORE_TEST_DATA(script_title_hands_over_to_name_entry) {
+    const std::string want_path = rom_dir + "/../name/oracle_boy/f02172_vram.bin";
+    std::ifstream in(want_path, std::ios::binary);
+    const std::vector<std::uint8_t> want((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    if (want.size() != 0x10000) return skip("kein Abzug " + want_path);
+    run_title_trace(rom_dir, "script_start2153", 2153, [&](const BootScene& scene) {
+        const PpuState& s = scene.state();
+        check(s.regs.inidisp == 0x8F, "Übergabe: Bild abgeschaltet");
+        int bad = 0;
+        for (std::size_t a = 0; a < 0x1800; ++a) bad += s.vram[a] != want[a];
+        for (std::size_t a = 0x4000; a < 0xC000; ++a) bad += s.vram[a] != want[a];
+        check(bad == 0,
+              "Übergabe: Tilemaps BG1-BG3 und BG-Zeichen gleich dem Abzug (" + std::to_string(bad) + " Bytes anders)");
+    });
 }

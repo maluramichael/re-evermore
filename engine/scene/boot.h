@@ -74,7 +74,8 @@ public:
     // $495). Ohne Start lädt das Spiel danach wieder die Startkarte (Skript $93:E1D4, Bild 2665), mit Start blendet
     // $8EE563 je Bild eine Stufe aus, dann folgt die Namenseingabe.
     bool title_done() const { return title_left_; }
-    // Ausblenden nach dem Verlassen fertig, das Bild ist abgeschaltet ($8F); als Nächstes lädt die Namenseingabe.
+    // Ausblenden nach dem Verlassen fertig, das Bild ist abgeschaltet ($8F); als Nächstes lädt die Namenseingabe:
+    // NameEntryScene mit state() als Startzustand im nächsten Bild (geprüft gegen name/oracle_boy, Bilder 2172/2173).
     bool title_faded() const { return title_left_ && exit_fade_ < 0; }
     // Übergabe an die nächste Karte (Bank $7F, Streaming-Puffer der Titelszene).
     FieldCarry carry() const { return snes_ ? snes_->carry() : FieldCarry{}; }
