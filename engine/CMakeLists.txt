@@ -6,7 +6,7 @@ add_library(evermore_engine STATIC
   audio/song_data.cpp audio/song_data.h
   audio/music.cpp audio/music.h
   audio/audio_out.cpp audio/audio_out.h
-  core/background.h core/bytes.h core/win_handle.h
+  core/background.h core/bytes.h core/color.h core/win_handle.h
   core/log.cpp core/log.h
   core/sha1.cpp core/sha1.h
   codec/codecs.cpp codec/codecs.h
@@ -24,9 +24,6 @@ add_library(evermore_engine STATIC
   gfx/image.cpp gfx/image.h
   gfx/ppu.h
   gfx/ppu_render.cpp gfx/ppu_render.h
-  gfx/ppu_dump.cpp gfx/ppu_dump.h
-  gfx/png.cpp gfx/png.h
-  gfx/room_draw.cpp gfx/room_draw.h
   gfx/room_ppu.cpp gfx/room_ppu.h
   rom/rom_check.cpp rom/rom_check.h
   text/dialogue.cpp text/dialogue.h
@@ -42,4 +39,14 @@ add_library(evermore_engine STATIC
 )
 target_include_directories(evermore_engine PUBLIC ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_SOURCE_DIR}/third_party/snes_dsp)
 target_compile_definitions(evermore_engine PUBLIC EVERMORE_VERSION="${EVERMORE_VERSION}")
-target_link_libraries(evermore_engine PUBLIC bcrypt user32 gdi32 ole32 windowscodecs d3d11 dxgi d3dcompiler xaudio2 shell32 comdlg32)
+target_link_libraries(evermore_engine PUBLIC bcrypt user32 gdi32 ole32 d3d11 dxgi d3dcompiler xaudio2 shell32 comdlg32)
+
+# Nur für Tests: Mesen-Abzüge laden, PNG über WIC, das alte Software-Zeichnen der Karten (Vergleich mit dem PPU-Weg)
+# und die Wahl des Monitormodus, die die Engine noch nicht nutzt. Nur evermore_test linkt das, nie die Exe der Engine.
+add_library(evermore_testsupport STATIC
+  gfx/ppu_dump.cpp gfx/ppu_dump.h
+  gfx/png.cpp gfx/png.h
+  gfx/room_draw.cpp gfx/room_draw.h
+  platform/screen_mode.cpp platform/screen_mode.h
+)
+target_link_libraries(evermore_testsupport PUBLIC evermore_engine windowscodecs)

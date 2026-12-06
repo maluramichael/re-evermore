@@ -4,19 +4,19 @@
 
 namespace evermore {
 
-std::uint32_t bgr555_to_argb(std::uint16_t c) {
-    const unsigned r = c & 31, g = (c >> 5) & 31, b = (c >> 10) & 31;
-    const unsigned r8 = r << 3 | r >> 2, g8 = g << 3 | g >> 2, b8 = b << 3 | b >> 2;
-    return 0xFF000000u | r8 << 16 | g8 << 8 | b8;
-}
-
 bool save_bmp(const Image& img, const std::wstring& path) {
     FILE* f = nullptr;
     if (_wfopen_s(&f, path.c_str(), L"wb") != 0 || !f) return false;
     const int row = (img.width * 3 + 3) & ~3;
     const std::uint32_t data_size = static_cast<std::uint32_t>(row * img.height);
-    auto put16 = [&](std::uint16_t v) { std::fputc(v & 0xFF, f); std::fputc(v >> 8, f); };
-    auto put32 = [&](std::uint32_t v) { put16(static_cast<std::uint16_t>(v)); put16(static_cast<std::uint16_t>(v >> 16)); };
+    auto put16 = [&](std::uint16_t v) {
+        std::fputc(v & 0xFF, f);
+        std::fputc(v >> 8, f);
+    };
+    auto put32 = [&](std::uint32_t v) {
+        put16(static_cast<std::uint16_t>(v));
+        put16(static_cast<std::uint16_t>(v >> 16));
+    };
     std::fputc('B', f);
     std::fputc('M', f);
     put32(54 + data_size);

@@ -2,11 +2,11 @@
 
 #include <algorithm>
 #include <cmath>
-#include <cstdlib>
 
 namespace evermore {
 
-float display_scale(int screen_w, int screen_h, int virt_w, int virt_h, bool integer, bool allow_crop, float max_scale) {
+float display_scale(int screen_w, int screen_h, int virt_w, int virt_h, bool integer, bool allow_crop,
+                    float max_scale) {
     if (screen_w <= 0 || screen_h <= 0 || virt_w <= 0 || virt_h <= 0) return 1.0f;
     float s = std::min(static_cast<float>(screen_w) / static_cast<float>(virt_w),
                        static_cast<float>(screen_h) / static_cast<float>(virt_h));
@@ -92,22 +92,6 @@ Image compose(const Image& frame, int target_w, int target_h, const Rect& r, Bor
         }
     }
     return out;
-}
-
-int choose_screen_mode(const std::vector<ScreenMode>& modes, int w, int h) {
-    int best = -1;
-    long long best_diff = 0;
-    for (std::size_t i = 0; i < modes.size(); ++i) {
-        const ScreenMode& m = modes[i];
-        const long long diff = std::llabs(static_cast<long long>(m.w) * m.h - static_cast<long long>(w) * h) +
-                               std::llabs(static_cast<long long>(m.w - w)) + std::llabs(static_cast<long long>(m.h - h));
-        if (best < 0 || diff < best_diff ||
-            (diff == best_diff && m.refresh > modes[static_cast<std::size_t>(best)].refresh)) {
-            best = static_cast<int>(i);
-            best_diff = diff;
-        }
-    }
-    return best;
 }
 
 }  // namespace evermore

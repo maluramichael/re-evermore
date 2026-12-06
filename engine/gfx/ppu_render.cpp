@@ -513,8 +513,8 @@ void Renderer::color_math(const Cfg& c, Line& ln) const {
 
 Image Renderer::run() {
     const Cfg first = decode(s_.regs);
-    const int height = first.overscan ? kPpuHeightOverscan : kPpuHeight;
-    Image img(kPpuWidth, height, 0xFF000000u);
+    const int height = first.overscan ? kSnesHeightOverscan : kSnesHeight;
+    Image img(kSnesWidth, height, 0xFF000000u);
 
     // Register je Zeile: s_.regs am Bildanfang, ab lines[k].line die Werte daraus.
     std::size_t next = 0;
@@ -606,7 +606,7 @@ Image Renderer::run() {
                               bb = ((p >> 10) & 31) * c.brightness / 15;
                     p = static_cast<std::uint16_t>(rr | (gg << 5) | (bb << 10));
                 }
-                img.at(x, row) = ppu_color(p);
+                img.at(x, row) = bgr555_to_argb(p);
             }
         }
         // Ende der Zeile: OBJ der nächsten Zeile mit den Registern dieser Zeile auswerten, dann die Änderungen der
@@ -624,11 +624,6 @@ Image Renderer::run() {
 }
 
 }  // namespace
-
-std::uint32_t ppu_color(std::uint16_t c) {
-    const unsigned r = c & 31, g = (c >> 5) & 31, b = (c >> 10) & 31;
-    return 0xFF000000u | (r << 3 | r >> 2) << 16 | (g << 3 | g >> 2) << 8 | (b << 3 | b >> 2);
-}
 
 Image render(const PpuState& state) {
     return Renderer(state).run();

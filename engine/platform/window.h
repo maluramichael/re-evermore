@@ -11,15 +11,12 @@
 #include <string>
 
 #include "gfx/image.h"
+#include "gfx/ppu.h"  // kSnesWidth, kSnesHeight
 #include "platform/display.h"
 
 namespace evermore {
 
 class Presenter;
-
-// SNES-Bildfläche, virtuelle Fläche der Engine.
-constexpr int kSnesWidth = 256;
-constexpr int kSnesHeight = 224;
 
 // Größtes ganzes k >= 1, mit dem k*virt plus Rahmen in die Arbeitsfläche passt. Reine Funktion, getestet.
 int fitting_scale(int work_w, int work_h, int frame_w, int frame_h, int virt_w = kSnesWidth, int virt_h = kSnesHeight);

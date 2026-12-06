@@ -41,10 +41,11 @@ PpuState scene() {
 }  // namespace
 
 EVERMORE_TEST(gfx_color_conversion) {
-    check(ppu_color(0x7FFF) == 0xFFFFFFFFu, "Weiß: 31 wird 255");
-    check(ppu_color(0x001F) == 0xFFFF0000u && ppu_color(0x03E0) == 0xFF00FF00u && ppu_color(0x7C00) == 0xFF0000FFu,
+    check(bgr555_to_argb(0x7FFF) == 0xFFFFFFFFu, "Weiß: 31 wird 255");
+    check(bgr555_to_argb(0x001F) == 0xFFFF0000u && bgr555_to_argb(0x03E0) == 0xFF00FF00u &&
+              bgr555_to_argb(0x7C00) == 0xFF0000FFu,
           "BGR555: Rot in Bit 0-4, Blau in Bit 10-14");
-    check(ppu_color(0x0010) == 0xFF840000u, "16 wird 132 ((v << 3) | (v >> 2))");
+    check(bgr555_to_argb(0x0010) == 0xFF840000u, "16 wird 132 ((v << 3) | (v >> 2))");
 }
 
 EVERMORE_TEST(gfx_blank_and_brightness) {
@@ -56,24 +57,25 @@ EVERMORE_TEST(gfx_blank_and_brightness) {
     s.regs.inidisp = 0x07;
     Image b = render(s);
     // Rot 16 bei Helligkeit 7: 16 * 7 / 15 = 7.
-    check(b.at(0, 0) == ppu_color(7), "Helligkeit 7: Farbe * 7 / 15");
+    check(b.at(0, 0) == bgr555_to_argb(7), "Helligkeit 7: Farbe * 7 / 15");
 }
 
 EVERMORE_TEST(gfx_tile_and_scroll) {
     PpuState s = scene();
     Image a = render(s);
-    check(a.at(0, 0) == ppu_color(0x0010) && a.at(7, 7) == ppu_color(0x0010), "Kachel bei (0,0) bis (7,7)");
-    check(a.at(8, 0) == ppu_color(0) && a.at(0, 8) == ppu_color(0), "daneben Hintergrundfarbe");
+    check(a.at(0, 0) == bgr555_to_argb(0x0010) && a.at(7, 7) == bgr555_to_argb(0x0010), "Kachel bei (0,0) bis (7,7)");
+    check(a.at(8, 0) == bgr555_to_argb(0) && a.at(0, 8) == bgr555_to_argb(0), "daneben Hintergrundfarbe");
     s.regs.hofs[0] = 4;
     s.regs.vofs[0] = 2;  // Bildzeile 0 zeigt BG-Zeile 3
     Image b = render(s);
-    check(b.at(3, 0) == ppu_color(0x0010) && b.at(4, 0) == ppu_color(0), "waagerecht um 4 verschoben");
-    check(b.at(0, 4) == ppu_color(0x0010) && b.at(0, 5) == ppu_color(0), "senkrecht: VOFS 2 zeigt ab BG-Zeile 3");
+    check(b.at(3, 0) == bgr555_to_argb(0x0010) && b.at(4, 0) == bgr555_to_argb(0), "waagerecht um 4 verschoben");
+    check(b.at(0, 4) == bgr555_to_argb(0x0010) && b.at(0, 5) == bgr555_to_argb(0),
+          "senkrecht: VOFS 2 zeigt ab BG-Zeile 3");
     s.regs.hofs[0] = 0;
     s.regs.vofs[0] = 0x3FF;
     s.regs.bgmode = 0x11;  // BG1 mit 16x16-Kacheln: Kachel 1, 2, 17, 18; nur 1 ist gefüllt
     Image c = render(s);
-    check(c.at(7, 7) == ppu_color(0x0010) && c.at(8, 0) == ppu_color(0) && c.at(15, 15) == ppu_color(0),
+    check(c.at(7, 7) == bgr555_to_argb(0x0010) && c.at(8, 0) == bgr555_to_argb(0) && c.at(15, 15) == bgr555_to_argb(0),
           "16x16: oben links Kachel 1, Rest leer");
 }
 
@@ -87,11 +89,12 @@ EVERMORE_TEST(gfx_sprite_over_bg) {
     s.oam[3] = 0x30;      // Priorität 3, Palette 0
     s.cgram[128 + 1] = 0x7C00;
     Image a = render(s);
-    check(a.at(4, 2) == ppu_color(0x7C00) && a.at(11, 9) == ppu_color(0x7C00), "OBJ bei (4,2) bis (11,9) vor BG1");
-    check(a.at(3, 2) == ppu_color(0x0010) && a.at(4, 1) == ppu_color(0x0010), "daneben BG1");
+    check(a.at(4, 2) == bgr555_to_argb(0x7C00) && a.at(11, 9) == bgr555_to_argb(0x7C00),
+          "OBJ bei (4,2) bis (11,9) vor BG1");
+    check(a.at(3, 2) == bgr555_to_argb(0x0010) && a.at(4, 1) == bgr555_to_argb(0x0010), "daneben BG1");
     s.oam[3] = 0x00;  // Priorität 0: hinter BG1 (Mode 1: OBJ 0 unter BG1 mit Kachelpriorität 0)
     Image b = render(s);
-    check(b.at(4, 2) == ppu_color(0x0010) && b.at(10, 9) == ppu_color(0x7C00),
+    check(b.at(4, 2) == bgr555_to_argb(0x0010) && b.at(10, 9) == bgr555_to_argb(0x7C00),
           "Priorität 0 hinter BG1, daneben sichtbar");
 }
 
@@ -101,22 +104,22 @@ EVERMORE_TEST(gfx_color_math_and_window) {
     s.regs.cgadsub = 0x41;  // halbe Addition auf BG1
     s.regs.fixed_color = 0x0008;
     Image a = render(s);
-    check(a.at(0, 0) == ppu_color(12), "(16 + 8) / 2 = 12");
-    check(a.at(8, 0) == ppu_color(0), "Hintergrund ohne Mathematik");
+    check(a.at(0, 0) == bgr555_to_argb(12), "(16 + 8) / 2 = 12");
+    check(a.at(8, 0) == bgr555_to_argb(0), "Hintergrund ohne Mathematik");
     s.regs.cgadsub = 0x81;  // Subtraktion
-    check(render(s).at(0, 0) == ppu_color(8), "16 - 8 = 8");
+    check(render(s).at(0, 0) == bgr555_to_argb(8), "16 - 8 = 8");
     s.regs.cgadsub = 0x00;
     s.regs.w12sel = 0x02;  // BG1: Fenster 1, innen
     s.regs.wh0 = 2;
     s.regs.wh1 = 5;
     s.regs.tmw = 0x01;
     Image b = render(s);
-    check(b.at(1, 0) == ppu_color(0x0010) && b.at(2, 0) == ppu_color(0) && b.at(5, 0) == ppu_color(0) &&
-              b.at(6, 0) == ppu_color(0x0010),
+    check(b.at(1, 0) == bgr555_to_argb(0x0010) && b.at(2, 0) == bgr555_to_argb(0) && b.at(5, 0) == bgr555_to_argb(0) &&
+              b.at(6, 0) == bgr555_to_argb(0x0010),
           "Fenster 2..5 blendet BG1 aus");
     s.regs.w12sel = 0x03;  // umgekehrt
     Image c = render(s);
-    check(c.at(1, 0) == ppu_color(0) && c.at(3, 0) == ppu_color(0x0010), "umgekehrtes Fenster");
+    check(c.at(1, 0) == bgr555_to_argb(0) && c.at(3, 0) == bgr555_to_argb(0x0010), "umgekehrtes Fenster");
 }
 
 EVERMORE_TEST(gfx_overscan_and_lines) {
@@ -128,7 +131,7 @@ EVERMORE_TEST(gfx_overscan_and_lines) {
     lc.regs.inidisp = 0x80;
     s.lines.push_back(lc);
     Image a = render(s);
-    check(a.at(0, 3) == ppu_color(0x0010) && a.at(0, 4) == 0xFF000000u, "ab Zeile 4 ausgetastet");
+    check(a.at(0, 3) == bgr555_to_argb(0x0010) && a.at(0, 4) == 0xFF000000u, "ab Zeile 4 ausgetastet");
 }
 
 EVERMORE_TEST(gfx_regs_text) {

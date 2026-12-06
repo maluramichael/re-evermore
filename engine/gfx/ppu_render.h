@@ -17,14 +17,8 @@
 
 namespace evermore {
 
-// Bildgröße: 256 x 224, mit Overscan (SETINI Bit 2 am Bildanfang) 256 x 239. Zeile 0 ist Scanline 1.
-constexpr int kPpuWidth = 256;
-constexpr int kPpuHeight = 224;
-constexpr int kPpuHeightOverscan = 239;
-
+// Bild in kSnesWidth x kSnesHeight (gfx/ppu.h), mit Overscan (SETINI Bit 2 am Bildanfang) kSnesHeightOverscan Zeilen.
+// Zeile 0 ist Scanline 1. Farben über bgr555_to_argb (core/color.h).
 Image render(const PpuState& state);
-
-// 15-Bit-Farbe (BGR555) wie Mesen nach 0xFFRRGGBB: 5 Bit auf 8 Bit als (v << 3) | (v >> 2).
-std::uint32_t ppu_color(std::uint16_t bgr555);
 
 }  // namespace evermore

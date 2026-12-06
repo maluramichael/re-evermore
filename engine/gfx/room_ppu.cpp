@@ -72,13 +72,13 @@ PpuState room_view_state(const Room& room, int x, int y) {
 Image draw_room_ppu(const Room& room) {
     const int w = room.width * 16, h = room.height * 16;
     Image out(w, h);
-    for (int vy = 0; vy < h; vy += kPpuHeight) {
-        for (int vx = 0; vx < w; vx += kPpuWidth) {
-            const int x = w >= kPpuWidth ? std::min(vx, w - kPpuWidth) : 0;
-            const int y = h >= kPpuHeight ? std::min(vy, h - kPpuHeight) : 0;
+    for (int vy = 0; vy < h; vy += kSnesHeight) {
+        for (int vx = 0; vx < w; vx += kSnesWidth) {
+            const int x = w >= kSnesWidth ? std::min(vx, w - kSnesWidth) : 0;
+            const int y = h >= kSnesHeight ? std::min(vy, h - kSnesHeight) : 0;
             const Image view = render(room_view_state(room, x, y));
-            for (int py = 0; py < kPpuHeight && y + py < h; ++py)
-                for (int px = 0; px < kPpuWidth && x + px < w; ++px) out.at(x + px, y + py) = view.at(px, py);
+            for (int py = 0; py < kSnesHeight && y + py < h; ++py)
+                for (int px = 0; px < kSnesWidth && x + px < w; ++px) out.at(x + px, y + py) = view.at(px, py);
         }
     }
     return out;

@@ -1,9 +1,8 @@
 #pragma once
 // Anzeige-Rechnung ohne Windows-Header: Skalierung (HANDBUCH.md Abschnitt 5), Bildlage, Maus zurück, Ränder
-// (Abschnitt 6) und die Wahl des exklusiven Vollbildmodus (Abschnitt 7). Reine Funktionen, getestet in
+// (Abschnitt 6). Reine Funktionen, getestet in
 // tests/test_window.cpp; der Direct3D-11-Pfad (presenter) und die Software-Referenz zeichnen nach denselben Zahlen.
 #include <cstdint>
-#include <vector>
 
 #include "gfx/image.h"
 
@@ -40,12 +39,5 @@ Image border_source(const Image& frame);
 // Software-Referenz des Zeichnens: Bild nächster Nachbar in r, Rest schwarz bzw. unscharf. Gleiche Pixelformel wie
 // der Shader: Quelle = (Ziel - r.xy) * Bildgröße / r.wh, ganzzahlig.
 Image compose(const Image& frame, int target_w, int target_h, const Rect& r, BorderMode border);
-
-// Exklusiver Vollbildmodus: der vorhandene Modus, der w x h am nächsten kommt (kleinste Abweichung der Fläche),
-// bei Gleichstand die höchste Bildwiederholrate. -1 wenn die Liste leer ist.
-struct ScreenMode {
-    int w = 0, h = 0, refresh = 0;
-};
-int choose_screen_mode(const std::vector<ScreenMode>& modes, int w, int h);
 
 }  // namespace evermore

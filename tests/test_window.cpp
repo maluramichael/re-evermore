@@ -15,6 +15,7 @@
 #include "core/background.h"
 #include "platform/display.h"
 #include "platform/presenter.h"
+#include "platform/screen_mode.h"
 #include "platform/window.h"
 
 using namespace evermore;
