@@ -1,0 +1,88 @@
+#include "scene/hud.h"
+
+#include "core/bytes.h"
+#include "script/memory.h"
+
+namespace evermore {
+namespace {
+
+constexpr std::size_t kHudFlags = 0x0B29;
+constexpr std::uint16_t kHudOn = 0x0001, kHudDrawn = 0x0002, kBoyBoxOff = 0x0004, kDogBoxOff = 0x0008;
+constexpr std::size_t kHidden = 0x2261;  // Bit 1 Junge, Bit 0 Hund ausgeblendet
+constexpr std::uint16_t kBoyHidden = 0x0002, kDogHidden = 0x0001;
+constexpr std::size_t kBoyCol = 0x051D, kBoyRow = 0x051F, kDogCol = 0x0561, kDogRow = 0x0563;
+constexpr std::uint16_t kSideCol = 3, kDogSideCol = 0x13, kCenterCol = 0x0B, kBoxRow = 0x19;
+// Lebenspunkte im Figurenblock (+$2A) und der Höchstwert im Werteblock (Zeiger +$60, dort +$0F).
+constexpr std::size_t kHpField = 0x2A, kStatsField = 0x60, kStatsMaxHp = 0x0F, kWramMask = 0x1FFF;
+
+std::uint16_t flags(std::span<const std::uint8_t> w) {
+    return peek_u16(w, kHudFlags);
+}
+
+void set_flags(std::span<std::uint8_t> w, std::uint16_t v) {
+    write_u16(w, kHudFlags, v);
+}
+
+// Ein Kasten aus ($2261-Bit gesetzt): sein Bit in $0B29 an, beim Wechsel neu zeichnen, die andere Figur in die Mitte.
+// Sonst: Bit aus, beim Wechsel neu zeichnen, die andere Figur an ihre Seite ($8F898A-$8F89EB).
+void layout(std::span<std::uint8_t> w, bool hidden, std::uint16_t off_bit, std::size_t other_col,
+            std::uint16_t other_side) {
+    const std::uint16_t f = flags(w);
+    if (hidden) {
+        set_flags(w, static_cast<std::uint16_t>(f | off_bit));
+        if (f & off_bit) return;
+        write_u16(w, other_col, kCenterCol);
+        set_flags(w, static_cast<std::uint16_t>((f | off_bit) & ~kHudDrawn));
+        return;
+    }
+    write_u16(w, other_col, other_side);
+    set_flags(w, static_cast<std::uint16_t>(f & ~off_bit));
+    if (f & off_bit) set_flags(w, static_cast<std::uint16_t>(f & ~off_bit & ~kHudDrawn));
+}
+
+Field::Hud figure_hud(std::span<const std::uint8_t> w, std::uint16_t holder, std::uint16_t off_bit, std::size_t col,
+                      std::size_t row) {
+    Field::Hud h;
+    const std::uint16_t figure = peek_u16(w, holder);
+    h.on = (flags(w) & kHudOn) && !(flags(w) & off_bit) && figure != 0;
+    h.col = peek_u16(w, col);
+    h.row = peek_u16(w, row);
+    if (figure == 0) return h;
+    h.hp = peek_u16(w, figure + kHpField);
+    h.max_hp = peek_u16(w, (peek_u16(w, figure + kStatsField) + kStatsMaxHp) & kWramMask);
+    return h;
+}
+
+}  // namespace
+
+void init_hud_boxes(std::span<std::uint8_t> wram) {
+    write_u16(wram, kBoyRow, kBoxRow);
+    write_u16(wram, kDogRow, kBoxRow);
+    write_u16(wram, kBoyCol, kSideCol);
+    write_u16(wram, kDogCol, kDogSideCol);
+}
+
+HudDraw hud_pass(std::span<std::uint8_t> wram) {
+    const std::uint16_t f = flags(wram);
+    if (!(f & kHudOn)) {  // $8F8A20
+        if (!(f & kHudDrawn)) return HudDraw::None;
+        set_flags(wram, static_cast<std::uint16_t>(f & ~kHudDrawn));
+        return HudDraw::Clear;
+    }
+    const std::uint16_t hidden = peek_u16(wram, kHidden);
+    layout(wram, hidden & kBoyHidden, kBoyBoxOff, kDogCol, kDogSideCol);
+    layout(wram, hidden & kDogHidden, kDogBoxOff, kBoyCol, kSideCol);
+    const std::uint16_t now = flags(wram);
+    set_flags(wram, static_cast<std::uint16_t>(now | kHudDrawn));
+    return now & kHudDrawn ? HudDraw::None : HudDraw::Draw;
+}
+
+Field::Hud boy_hud(std::span<const std::uint8_t> wram) {
+    return figure_hud(wram, script::kBoy, kBoyBoxOff, kBoyCol, kBoyRow);
+}
+
+Field::Hud dog_hud(std::span<const std::uint8_t> wram) {
+    return figure_hud(wram, script::kDog, kDogBoxOff, kDogCol, kDogRow);
+}
+
+}  // namespace evermore

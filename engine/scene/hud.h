@@ -1,0 +1,31 @@
+#pragma once
+// HUD der Gruppe unten im Bild: je ein Kasten für Junge und Hund auf BG3 ($8F86E6, $8F8979, $8F87D4). Der Zustand steht
+// wie im Original im Spielzustand: $0B29 (Bit 0 an, Bit 1 gezeichnet, Bit 2 Kasten des Jungen aus, Bit 3 Kasten des
+// Hundes aus), Spalte und Zeile je Kasten ($051D/$051F Junge, $0561/$0563 Hund), ausgeblendete Figuren in $2261 (Bit 1
+// Junge, Bit 0 Hund; fehlt eine, steht der Kasten der anderen in der Mitte). Zeichnen ist Sache der SNES-Ausgabe
+// (hud_box in scene/field_snes.h).
+#include <cstdint>
+#include <span>
+
+#include "scene/field.h"
+
+namespace evermore {
+
+// Feste Lage der Kästen aus $8F8728-$8F87CD (Teil von $8F86E6, im Original beim Laden der Titelkarte): Junge Spalte
+// 3, Hund Spalte 19, beide Zeile 25. Die Kachelwörter der Kästen dort ($0521-$0533, $0545-$0551 und beim Hund) braucht
+// die Ausgabe nicht, sie zeichnet aus der Vorlage $CF8000.
+void init_hud_boxes(std::span<std::uint8_t> wram);
+
+// Was ein Durchlauf von $8F8979 an der BG3-Fläche tut: nichts, die Zeilen 24-27 leeren ($8F8A20, HUD aus) oder leeren
+// und die Kästen neu zeichnen ($8F87D4, HUD an und noch nicht gezeichnet).
+enum class HudDraw : std::uint8_t { None, Clear, Draw };
+
+// $8F8979: Bits 1-3 von $0B29 und die Spalten nach $2261, dann was zu zeichnen ist.
+HudDraw hud_pass(std::span<std::uint8_t> wram);
+
+// Kasten einer Figur (Junge oder Hund, nach Lage der Figur im Speicher) mit Spalte, Zeile und Lebenspunkten; on, wenn
+// das HUD an ist, die Figur existiert und ihr Kasten nicht aus ist.
+Field::Hud boy_hud(std::span<const std::uint8_t> wram);
+Field::Hud dog_hud(std::span<const std::uint8_t> wram);
+
+}  // namespace evermore

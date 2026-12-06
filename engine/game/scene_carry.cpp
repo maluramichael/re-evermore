@@ -4,6 +4,7 @@
 #include <cstddef>
 
 #include "core/bytes.h"
+#include "scene/hud.h"
 #include "script/memory.h"
 
 namespace evermore::game {
@@ -21,6 +22,12 @@ std::shared_ptr<const SceneCarry> carry_from_title(const BootScene& boot) {
     // Der Palettenpuffer gehört zum Zustand der Karte (Field), nicht zum Speicher der VM; die nächste Karte lädt nur
     // die Zeilen ihrer eigenen Palettenfamilien neu (Abzug 20: Zeile 7 noch vom Titel).
     if (const Field* f = boot.title_field()) write_palette_buffer(*f, c->memory);
+    // Was das Original seit dem Einschalten und beim Laden der Titelkarte (Bild 386) im Spielzustand hinterlässt und
+    // die Titelszene, die Startcode und Lader nicht nachbaut, nicht führt: BG3-Versatz, Lage der HUD-Kästen ($8F86E6)
+    // und den Ladezähler ($8EE4D6).
+    write_u16(c->memory, script::kBg3Scroll, script::kBg3ScrollAtBoot);
+    init_hud_boxes(c->memory);
+    write_u16(c->memory, script::kMainLoads, 1);
     // Ton: Musiklautstärke und Zähler der Kommandos an den Treiber führt die Titelszene außerhalb der VM (TitleSound).
     c->memory[script::kMusicVolume] = boot.sound().volume;
     c->memory[script::kVolumeStep] = boot.sound().fade;

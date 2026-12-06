@@ -306,7 +306,7 @@ constexpr BgOpen kBgOpen[] = {
      "58 dazu BG-Zeichen ab $A4CA"},
     {59, 65, "Fensterkacheln $20CD wie 44-58; Tilemaps BG1/BG2 in Zeile 3 auf Karte 70 ab $00C0"},
     {66, 68, "Tilemaps BG1/BG2 in Zeile 3 auf Karte 70; BG3-Fensterrand in Spalte 0 ($1140, ab 68 $10C1)"},
-    {69, 72, "BG3-Fensterrand in Spalte 0 ($10C1), ab 70 das HUD"},
+    {69, 72, "BG3-Fensterrand in Spalte 0 ($10C1/$1301)"},
 };
 
 const BgOpen* bg_open(int number) {

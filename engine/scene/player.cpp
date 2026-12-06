@@ -31,8 +31,7 @@ constexpr std::size_t kWramViewMax = 0x08F6, kWramCamSpeed = 0x242F, kWramCamFor
 constexpr std::size_t kWramCamLock = 0x0F86, kWramCamLockY = 0x0617, kWramShake = 0x00C5;
 constexpr std::size_t kWramSecondTarget = 0x143C, kWramView = 0x0059;
 constexpr std::size_t kWramPrioFlag = 0x23C1, kWramHighThreshold = 0x23C5, kWramScrollMode = 0x241F;
-constexpr std::size_t kWramBg1 = 0x010E, kWramHudOn = 0x0B77, kWramHudFlags = 0x0B29, kWramPartyFlags = 0x2261;
-constexpr std::size_t kWramBg3Scroll = 0x011E;
+constexpr std::size_t kWramBg1 = 0x010E, kWramHudFlags = 0x0B29, kWramPartyFlags = 0x2261;
 
 constexpr std::uint16_t kBoy = 0x4E89, kDog = 0x4F37;
 constexpr std::uint32_t kRomStats = 0x8E0000;            // +$60 zeigt in Bank $8E: unter $2000 WRAM, sonst ROM
@@ -702,7 +701,7 @@ ActorView FieldActors::view(Bytes wram) {
 // $8FC5CD-$8FC615: Figur des Jungen im HUD, Lage aus seinem HUD-Platz (+$8E zeigt auf Spalte und Zeile).
 HudFigure FieldActors::hud_figure(Bytes wram) {
     HudFigure h;
-    if (!in_chain(wram, kBoy) || w(wram, kWramHudOn) == 0 || !(w(wram, kWramHudFlags) & 1) ||
+    if (!in_chain(wram, kBoy) || w(wram, script::kMainLoads) == 0 || !(w(wram, kWramHudFlags) & 1) ||
         (w(wram, kWramPartyFlags) & 2))
         return h;
     const auto boy = [&](ActorWord f) { return w(wram, kBoy + at(f)); };
@@ -713,7 +712,7 @@ HudFigure FieldActors::hud_figure(Bytes wram) {
     h.x = wrap16((w(wram, slot) - 2) * 8);
     const std::uint16_t row = wrap16(w(wram, slot + 2) * 8);
     // SEP #$21: 8 Bit abziehen mit gesetztem Übertrag, das obere Byte bleibt.
-    h.y = wrap16((row & 0xFF00) | ((row - w(wram, kWramBg3Scroll)) & 0xFF));
+    h.y = wrap16((row & 0xFF00) | ((row - w(wram, script::kBg3Scroll)) & 0xFF));
     h.attr = static_cast<std::uint8_t>(boy(ActorWord::Attributes) | 0x30);
     return h;
 }

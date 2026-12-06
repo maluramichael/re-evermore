@@ -102,6 +102,16 @@ void IntroScene::compose(PpuState& s) {
     std::copy(bg3_.begin() + kBg3MapByte, bg3_.begin() + kHudCharsByte, s.vram.begin() + kBg3MapByte);
 }
 
+void IntroScene::put_hud_box(const Field::Hud& box) {
+    // $8F87D4 schreibt die Kästen nur ins VRAM (nicht in den Spiegel); bg3_ steht hier für das VRAM.
+    const auto entries = hud_box(hud_, box.hp, box.max_hp);
+    for (int y = 0; y < 3; ++y)
+        for (int x = 0; x < 10; ++x)
+            write_u16(bg3_,
+                      kBg3MapByte + 2 * static_cast<std::size_t>(((box.row + y) & 31) * 32 + ((box.col + x) & 31)),
+                      entries[static_cast<std::size_t>(y * 10 + x)]);
+}
+
 void IntroScene::fill_bg3_map(int row0, int rows, int col0, int cols, std::uint16_t entry) {
     for (int row = row0; row < row0 + rows; ++row)
         for (int col = col0; col < col0 + cols; ++col)

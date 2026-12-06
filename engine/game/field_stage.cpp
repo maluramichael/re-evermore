@@ -5,6 +5,7 @@
 
 #include "core/bytes.h"
 #include "gfx/ppu.h"
+#include "scene/hud.h"
 #include "scene/pad.h"
 #include "script/memory.h"
 #include "sprite/actor.h"
@@ -21,12 +22,6 @@ static_assert(kFastScrollSpeed <= kCellPixels);
 
 // WRAM des Spiels (Bank $7E, Versatz im Abzug), wie tests/test_field.cpp.
 constexpr std::size_t kWramSong = 0x0E4D;
-constexpr std::size_t kWramHudFlags = 0x0B29;  // Bit 0: HUD an ($CF9139)
-constexpr std::size_t kWramHudCol = 0x051D, kWramHudRow = 0x051F;
-constexpr std::size_t kWramBoy = 0x4E89;                // Figur des Jungen
-constexpr std::size_t kBoyHp = 0x2A, kBoyStats = 0x60;  // Lebenspunkte, Zeiger auf den Werteblock
-constexpr std::size_t kStatsMaxHp = 0x0F;
-constexpr std::size_t kWramMask = 0x1FFF;
 // Spielerfigur ($0F44) und Liste der laufenden Ereignisskripte ($2F28, 0 = keins): ohne Skript steuert der Spieler
 // (in allen Prüfpunkten des Vorspanns läuft ein Skript, ab 72-erste-spielbare-karte keins).
 constexpr std::size_t kWramControlled = 0x0F44, kWramScriptSlots = 0x2F28;
@@ -38,11 +33,7 @@ bool player_has_control(std::span<const std::uint8_t> wram) {
 Field restored_field(const Room& room, std::span<const std::uint8_t> wram) {
     Field f(room);
     f.restore_from_wram(wram);
-    if (wram[kWramHudFlags] & 1) {
-        const std::size_t stats = (read_u16(wram, kWramBoy + kBoyStats) + kStatsMaxHp) & kWramMask;
-        f.hud = {true, read_u16(wram, kWramHudCol), read_u16(wram, kWramHudRow), read_u16(wram, kWramBoy + kBoyHp),
-                 read_u16(wram, stats)};
-    }
+    if (const Field::Hud boy = boy_hud(wram); boy.on) f.hud = boy;
     return f;
 }
 

@@ -88,6 +88,14 @@ constexpr std::uint16_t kPaletteBuffer = 0x6187;
 // Ton ($8C84F1, $8C89B7): Musiklautstärke, Schritt je Durchlauf, Zähler der Kommandos an den Treiber (Port 2).
 constexpr std::uint16_t kMusicVolume = 0x009A, kVolumeStep = 0x009B, kApuCounter = 0x009F;
 
+// Zähler, den $8EE4C1 nach jedem Laden einer Karte aus der Hauptschleife erhöht (Titelkarte 1, neues Spiel 2; die
+// Kartenwechsel der Skripte gehen nicht darüber). Bedeutung offen; die HUD-Figur ($8FC5CD) zeichnet nur, wenn er nicht
+// 0 ist.
+constexpr std::uint16_t kMainLoads = 0x0B77;
+// BG3-Versatz, den die HUD-Figur von ihrer Zeile abzieht ($8FC5CD); seit dem Einschalten $00FF (alle Prüfpunkte).
+constexpr std::uint16_t kBg3Scroll = 0x011E;
+constexpr std::uint16_t kBg3ScrollAtBoot = 0x00FF;
+
 // Namen aus der Namenseingabe (docs/slice.md, Abzug 20): ASCII mit 0 dahinter, Puffer bis zum nächsten Namen.
 constexpr std::uint16_t kBoyName = 0x2210, kDogName = 0x2234;
 

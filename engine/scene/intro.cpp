@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <utility>
 
+#include "scene/hud.h"
 #include "scene/party.h"
 #include "script/main_loop.h"
 #include "script/ops.h"
@@ -27,8 +28,9 @@ constexpr std::uint16_t kSoundHandle = 0x243B;  // Parameter des Kommandos $30 v
 constexpr std::uint16_t kLastSound = 0x0E51;
 constexpr std::uint32_t kSoundTable = 0x8C8700;  // Wort je Klangnummer (Byte-Abstand), negativ = keins
 constexpr std::uint16_t kParallaxX = 0x22FA, kParallaxY = 0x22FB, kParallaxSubX = 0x2417, kParallaxAddX = 0x241B;
-constexpr std::uint16_t kHudFlags = 0x0B29;  // Bit 0: HUD an ($8F8979 zeichnet es beim Laden)
-constexpr int kLoaderHudWaits = 2;
+// Fläche der HUD-Kästen auf BG3, die $8F87D4 und $8F8A20 im Spiegel $7F:C800 leeren (Zeilen 24-27, Spalten 3-30).
+constexpr int kHudAreaRow = 24, kHudAreaRows = 4, kHudAreaCol = 3, kHudAreaCols = 28;
+constexpr std::uint16_t kHudAreaEntry = 0x23FF;
 constexpr std::uint16_t kSkipFigures = 0x143E;  // $FFFF: Durchlauf ohne Läufer und Figuren ($8EE41F)
 constexpr std::size_t kObjColors = 128;         // erste OBJ-Farbe im CGRAM
 constexpr std::size_t kTextColors = 0x0424E4;   // $C4:24E4: CGRAM 0-3 der Textfenster (docs/text.md)
@@ -69,10 +71,6 @@ IntroScene::IntroScene(Bytes rom, RoomLookup rooms, std::span<const std::uint8_t
     hud_ = read_hud_assets(rom);
     std::copy_n(memory.begin(), std::min(memory.size(), vm_.mem.size()), vm_.mem.begin());
     first_pass_tick_ = vm_.r32(script::kTick) + 1;
-    // HUD-Zeichnen im Lader ($8F8979 -> $8F87D4): zwei Bilder Warten, solange $0B29 Bit 0 steht.
-    // ponytail: die Einzelbedingungen in $8F87D4 ($0F40/$0F42, $2261, $0B29 Bit 2/3) fehlen; im Vorspann wartet es
-    // immer beide Male (Mitschnitt Bild 2645 und 2646).
-    if (vm_.mem[kHudFlags] & 1) first_pass_frame_ += kLoaderHudWaits;
     script::install_common_ops(vm_, *this);
     // Bank $7F und Streaming-Puffer (Reste des Titels) aus carry, sonst aus dem Speicher (Abzug).
     FieldCarry first = carry ? *carry : carry_from_wram(vm_.mem);
@@ -86,10 +84,16 @@ IntroScene::IntroScene(Bytes rom, RoomLookup rooms, std::span<const std::uint8_t
     script::new_game(vm_);
     actors_.reset_new(vm_);
     new_party(vm_, actors_);
+    // Der Lader ruft das HUD ($8F8979): ist es an, zeichnet $8F87D4 die Kästen und wartet nach jedem ein Bild
+    // (Mitschnitt Bild 2645 und 2646). Die Fläche $23FF der Zeilen 24-27 steht danach im Spiegel (init_bg3), die
+    // Kästen nur im VRAM, bis der erste Durchlauf das HUD wieder abschaltet ($83) und die Fläche neu hochlädt.
+    if (hud_pass(vm_.mem) == HudDraw::Draw)
+        first_pass_frame_ += static_cast<int>(boy_hud(vm_.mem).on) + static_cast<int>(dog_hud(vm_.mem).on);
     // VRAM und OBJ-Farben wie die Namenseingabe sie hinterlässt.
     init_obj_output(before);
     init_bg3(before);
     load_map(kFirstMap, std::move(first), before.vram);
+    vm_.w16(script::kMainLoads, u16(vm_.r16(script::kMainLoads) + 1));  // $8EE4D6 nach dem Lader
     // Das Skript des neuen Spiels kommt in den ersten freien Slot ($28FC), das Kartenskript dahinter. Der Slot des
     // Titelskripts ($294B, schlafend bei $93:E753) bleibt belegt, steht aber nicht mehr in der Liste (Abzug von
     // Prüfpunkt 20 und erster Durchlauf im Mitschnitt).
@@ -203,6 +207,12 @@ void IntroScene::step() {
         compose(shown_);
     }
     if (frame_ < first_pass_frame_) return;  // Lader von Karte 49, Bild abgeschaltet
+    if (pass_rest_) {
+        const std::function<void()> rest = std::move(pass_rest_);
+        pass_rest_ = nullptr;
+        rest();
+        return;
+    }
     if (!waits_.empty()) {
         const Wait w = std::move(waits_.front());
         waits_.erase(waits_.begin());
@@ -265,6 +275,34 @@ void IntroScene::end_pass() {
     last_figure_frame_ = frame_;
     script::step_fade(vm_);
     volume_step();
+    // HUD $8F8979: aus, wenn es gezeichnet war, die Fläche leeren; an und noch nicht gezeichnet, $8F87D4.
+    switch (hud_pass(vm_.mem)) {
+        case HudDraw::None:
+            break;
+        case HudDraw::Clear:
+            fill_bg3_map(kHudAreaRow, kHudAreaRows, kHudAreaCol, kHudAreaCols, kHudAreaEntry);
+            break;
+        case HudDraw::Draw:
+            fill_bg3_map(kHudAreaRow, kHudAreaRows, kHudAreaCol, kHudAreaCols, kHudAreaEntry);
+            return draw_hud_boxes(0);
+    }
+    finish_pass();
+}
+
+void IntroScene::draw_hud_boxes(int next) {
+    // $8F87D4: je Kasten (Junge, dann Hund) drei Zeilen aus der Vorlage, dann ein Bild Warten ($80858C); danach geht
+    // der Durchlauf weiter.
+    for (; next < 2; ++next) {
+        const Field::Hud box = next == 0 ? boy_hud(vm_.mem) : dog_hud(vm_.mem);
+        if (!box.on) continue;
+        put_hud_box(box);
+        pass_rest_ = [this, next] { draw_hud_boxes(next + 1); };
+        return;
+    }
+    finish_pass();
+}
+
+void IntroScene::finish_pass() {
     field_->tick_objects();
     // Den Übertrag aus $90A6F4 in den Zufall baut die Engine nicht nach; der Zufall selbst hängt hier ohnehin an der
     // Leerlaufarbeit des Originals ($8F97C8, tests/test_intro.cpp).

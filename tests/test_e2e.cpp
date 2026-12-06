@@ -73,7 +73,7 @@ struct OpenCheckpoints {
     int first, last;
     std::string_view why;
 };
-constexpr std::array<OpenCheckpoints, 8> kE2eOpen = {{
+constexpr std::array<OpenCheckpoints, 7> kE2eOpen = {{
     {43, 51, "Fensterkacheln $20CD-$20DB (43 auch ab $205A): Reste eines Textfensters, das Bild ist gleich"},
     {52, 54, "wie 44-51, dazu OBJ-Farben (CGRAM 129-158 und 209-222)"},
     {55, 55, "Blitz aus dem Zufall der Leerlaufschleife; dazu OBJ-Farben, OBJ-Zeichen ab $E100 und OAM"},
@@ -82,8 +82,10 @@ constexpr std::array<OpenCheckpoints, 8> kE2eOpen = {{
     {59, 67,
      "Tilemaps BG1/BG2 in Zeile 3 auf Karte 70 ($00C0-$00FF, $08C0-$08FF), Fensterkacheln $20CD, OBJ-Farben und "
      "-Zeichen wie 56; 66-67 BG3-Fensterrand in Spalte 0"},
-    {68, 69, "BG1/BG2 $04C9/$0CC9, BG3-Fensterrand $10C1/$1301, OBJ wie 59"},
-    {70, 71, "HUD: BG3 $1607-$16FD und Bild y 200-217, OAM der HUD-Ziffern; OBJ-Farben und -Zeichen wie 68"},
+    {68, 71,
+     "BG3-Fensterrand $10C1/$1301, OBJ-Farben und -Zeichen wie 59 (ab 70 auch die Kachel der HUD-Figur, OAM $002), OAM "
+     "$207-$208; 68 dazu BG1/BG2 "
+     "$04C9/$0CC9; das Bild ist gleich"},
     {72, 73,
      "Übergabe an Karte 70: die Kartenszene zeichnet Tilemaps BG1-BG3, BG-Zeichen und Farben anders als der Vorspann "
      "sie hinterlässt; 73 dazu Takt (verglichen im Bild des Orakels, ohne die Takte, die das Original im Vorspann "

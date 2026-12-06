@@ -134,6 +134,9 @@ private:
     void send_obj_colors();
     void begin_pass();
     void end_pass();
+    void finish_pass();
+    void draw_hud_boxes(int next);
+    void put_hud_box(const Field::Hud& box);
     void inner_pass();
     void continue_pass();
     void after_runner();
@@ -171,6 +174,8 @@ private:
     TextStep text_step_ = TextStep::Done;
     bool text_open_ = false;
     std::vector<Wait> waits_;  // ausstehende Bildwarten, vorn das nächste
+    // Rest eines Durchlaufs nach einem Bildwarten außerhalb des Läufers (HUD-Kästen, $8F87D4 -> $80858C).
+    std::function<void()> pass_rest_;
     bool nmi_ = true;
     std::array<std::uint8_t, 4> layers_{};
     std::vector<SoundCommand> apu_;
