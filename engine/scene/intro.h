@@ -44,8 +44,11 @@ public:
     static constexpr std::array<int, 5> kMaps = {49, 2, 50, 3, 70};
     using RoomLookup = std::function<const Room*(int map)>;
     // Im Orakel lädt das Spiel Karte 49 in Bild 2619 (neues Spiel, Lader in der Zwangsaustastung); der erste
-    // Durchlauf der Hauptschleife ist dort Bild 2647. Die Rechenzeit des Laders baut die Engine nicht nach
-    // (docs/plan.md, verlorene Takte): ihr erster Durchlauf ist das Bild nach load_frame.
+    // Durchlauf der Hauptschleife ist dort Bild 2647. Gemessen (secret-of-evermore-re
+    // tools/mesen/intro_loader_waits.lua): bis Bild 2645 nur Rechenzeit, die baut die Engine nicht nach (docs/plan.md,
+    // verlorene Takte); danach zwei echte Wartestellen ($80858C aus $8F889E und $8F894C): das HUD-Zeichnen $8F8979 im
+    // Lader, weil $0B29 Bit 0 von der Namenseingabe noch steht. Die späteren Lader (Karten 2, 50, 3, 70) warten nicht
+    // selbst; Ausschalten und Bildwarten danach gehören zu Skriptbefehlen.
     static constexpr int kOracleLoadFrame = 2619;
 
     // rom: Skripte, Texte (muss länger leben als die Szene), rooms: die Karten aus kMaps (ebenso). memory: Speicher der

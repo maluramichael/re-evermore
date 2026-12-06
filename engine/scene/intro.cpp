@@ -26,6 +26,8 @@ constexpr std::uint16_t kSoundHandle = 0x243B;  // Parameter des Kommandos $30 v
 constexpr std::uint16_t kLastSound = 0x0E51;
 constexpr std::uint32_t kSoundTable = 0x8C8700;  // Wort je Klangnummer (Byte-Abstand), negativ = keins
 constexpr std::uint16_t kParallaxX = 0x22FA, kParallaxY = 0x22FB, kParallaxSubX = 0x2417, kParallaxAddX = 0x241B;
+constexpr std::uint16_t kHudFlags = 0x0B29;  // Bit 0: HUD an ($8F8979 zeichnet es beim Laden)
+constexpr int kLoaderHudWaits = 2;
 constexpr std::size_t kTextColors = 0x0424E4;  // $C4:24E4: CGRAM 0-3 der Textfenster (docs/text.md)
 
 // $8CB2F2: Breite * Höhe * 16 Byte Kacheln, je voller Block von $800 Byte ein Bild.
@@ -62,6 +64,10 @@ IntroScene::IntroScene(Bytes rom, RoomLookup rooms, std::span<const std::uint8_t
     hud_ = read_hud_assets(rom);
     std::copy_n(memory.begin(), std::min(memory.size(), vm_.mem.size()), vm_.mem.begin());
     first_pass_tick_ = vm_.r32(script::kTick) + 1;
+    // HUD-Zeichnen im Lader ($8F8979 -> $8F87D4): zwei Bilder Warten, solange $0B29 Bit 0 steht.
+    // ponytail: die Einzelbedingungen in $8F87D4 ($0F40/$0F42, $2261, $0B29 Bit 2/3) fehlen; im Vorspann wartet es
+    // immer beide Male (Mitschnitt Bild 2645 und 2646).
+    if (vm_.mem[kHudFlags] & 1) first_pass_frame_ += kLoaderHudWaits;
     script::install_common_ops(vm_, *this);
     actors_.grid = [this] {
         return CollisionGrid{room_->width, room_->height, field_->cells, room_->stamps, field_->record_base()};
