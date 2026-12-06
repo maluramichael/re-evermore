@@ -12,7 +12,7 @@ Eigene Engine für Secret of Evermore (Squaresoft, SNES, 1995). Herleitung, Quel
 - **Bauen:** `pwsh -File tools/build.ps1` (höchstens 4 parallele Jobs, Test im Hintergrundmodus gegen `.local/roms`). `tools/build-setup.ps1 [-Version x.y.z]` baut wie die CI und testet ohne ROM.
 - **Compiler-Optionen:** `/W4 /WX /utf-8 /EHsc /permissive- /Zc:__cplusplus /MP4`, Definitionen `WIN32_LEAN_AND_MEAN NOMINMAX _WIN32_WINNT=0x0A00 UNICODE`.
 - **Grafik (ab M2):** Direct3D 11 mit WARP als Rückfall statt D3D9 plus GDI. WARP ist der Software-Rasterer von Direct3D 11, auf jedem Windows ab 10 vorhanden, und zeichnet auch auf dem GitHub-Runner; damit laufen Bildtests in der CI. Virtuelle Fläche 256x224, ganzzahlig skaliert nach HANDBUCH.md Abschnitt 5, mehr Karte auf breiten Schirmen, Status-Streifen am unteren Rand verankert.
-- **Ton (ab M8):** Sequenzer des Square-Treibers und ein S-DSP (BRR, ADSR, Gauß-Interpolation, Echo) als eigener Code oder LakeSnes-DSP (MIT), Ausgabe über XAudio2 oder WASAPI. Kein SPC700 zur Laufzeit.
+- **Ton (ab S2):** Sequenzer des Square-Treibers und ein S-DSP (BRR, ADSR, Gauß-Interpolation, Echo) als eigener Code oder LakeSnes-DSP (MIT), Ausgabe über XAudio2 oder WASAPI. Kein SPC700 zur Laufzeit.
 - **Takt:** Spiellogik mit festen 60 Hz wie die US-Fassung, Tempo der Europa-Daten angepasst; Anzeige frei.
 - **Fehler des Originals:** treu nachgebaut, jede Behebung als eigene Option.
 - **ROM:** Erkennung über SHA1 der kopflosen Datei, alle sechs Verkaufsfassungen mit Namen, angenommen nur Europa (US folgt früh). Daten aus der ROM landen später in einer eigenen Datendatei unter `%LOCALAPPDATA%\re-evermore` (Formatversion und ROM-Hash im Kopf).
@@ -48,21 +48,38 @@ re-evermore-launcher.exe [-rom <datei>] [-background] [-quit <s>] [-play]
 
 Setup still: `re-evermore-setup.exe /S /rom <datei> [/desktop] [/force]`, `/S /uninstall`; Exitcodes 0 ok, 1 Fehler, 2 ROM unbekannt oder nicht unterstützt, 3 ROM fehlt. Protokoll `%TEMP%\re-evermore-setup.log`.
 
-## Meilensteine
+## Meilensteine: Slice 1 in Spielreihenfolge
 
-| Nr | Inhalt | Fertig, wenn | Stand |
+Vorgabe vom 06.12.2026: "Mir ist ultra wichtig, dass wir einen sauberen Slice von Anfang an haben. [...] Also wir fangen wirklich ganz vorne an. Das Menü muss perfekt sein, die Musik muss perfekt sein, die Auswahl muss perfekt sein, man muss richtig seinen Account erstellen können, laden, speichern [...] die Intro-Sequenz, dann das erste Level richtig rendern, rumlaufen, die ersten beiden Gegner besiegen [...] das Radialmenü, alle Menüpunkte müssen richtig aussehen und dann steigt man in den Jet, Crash Landing und dann kann man im Dschungel rumlaufen [...] Nicht einfach so random irgendwas bauen, sondern es muss komplett von Anfang an korrekt sein."
+
+Daraus folgt: Gebaut wird in der Reihenfolge, in der das Spiel abläuft, und jeder Schritt ist erst fertig, wenn er gleich dem Original ist. "Gleich" heißt: Bild und Zustand am Prüfpunkt des Orakels stimmen (Bild pixelgleich im 256x224-Ausschnitt, bei Musik die Ausgabe gegen den APU-Abzug desselben Moments). `evermore.exe` startet wie das Spiel beim Einschalten; die Kartenwahl im Launcher bleibt ein Entwicklerwerkzeug.
+
+**Orakel:** ein Mesen2-Lauf ab dem Einschalten mit festen Eingaben (`secret-of-evermore-re/tools/mesen/slice_oracle.lua`), der an jedem Prüfpunkt Bild, VRAM, CGRAM, OAM, WRAM, PPU-Register und APU-Zustand ablegt und Spielstände für den Einstieg mitten im Slice speichert. Er legt auch fest, welche Karten, Skripte, Lieder und Grafiken der Slice braucht (`docs/slice.md`). Mesen läuft nur über `soe.mesen.run` (eine Instanz je Rechner).
+
+| Nr | Schritt (Namen aus der Erinnerung, das Orakel bestätigt sie) | Fertig, wenn | Stand |
 |---|---|---|---|
-| 0 | Gerüst nach Playbook ohne XP-Teile, ROM-Prüfung, Hintergrundmodus, Icon, Setup, CI, `features.txt` | leeres Fenster startet unsichtbar im Test, CI baut das Setup, ROM-Prüfung für alle sechs Fassungen getestet | fertig (#3369) |
-| 1a | Formatlücken schließen (Kachel-Index-Tabelle, Palettenwahl, Opcode 7, Datensätze, Europa-Dialoge), Ergebnis in `secret-of-evermore-re` | alle 127 Karten rein aus der ROM byte-genau gleich den Emulator-Dumps, Europa-Dialoge lesbar | in Arbeit (#3370): Kacheltabelle `$EF0000`, Paletten `$9D:C323`, Datensätze (drei Scheiben in Block 3), Grafikliste (Block 1) und der Startzähler des Rasters sind gefunden; Karten 1, 16, 24, 56, 97 gegen Dumps geprüft; offen: alle 127 im Vergleich, Europa-Dialoge |
-| 1b | Extraktion in C++, eigene Datendatei | Engine erzeugt die Datendatei aus der Europa-ROM, Test gegen die Python-Ausgabe | in Arbeit (#3371): Codecs und Raumparser in C++, alle 127 Karten dekodiert, Karten 16 und 56 pixelgleich zur Referenz; die Datendatei auf der Platte fehlt noch |
-| 2 | Karten zeichnen, Anzeige nach Playbook | alle 127 Karten pixelgleich zum Emulator-Bild im 256x224-Ausschnitt | in Arbeit (#3372): Karte in Software gezeichnet (GDI), `-shot`, Galerie, Launcher; offen: D3D11-Renderer, Prioritäten, Parallaxe der vorderen Ebene, Paletten- und Kachelanimation, Kamera |
-| 3 | Figuren und Animation | Junge und Hund laufen mit dem Takt des Originals | offen |
-| 4 | Steuerung und Welt | durch Podunk und den ersten Dschungel laufen | offen |
-| 5 | Skript-VM | Vorspann bis zur Übergabe an den Spieler aus Skripten | offen |
-| 6 | Kampf | Thraxx besiegbar, Formeln gegen Emulator-Werte getestet | offen |
-| 7 | Menüs und Speichern | speichern, laden, SNES-Spielstand importieren | offen |
-| 8 | Ton | Musik aller Gebiete gleich dem SPC-Abzug | offen |
-| 9 | Ganzes Spiel | vom Titel bis zum Abspann | offen |
+| S0 | Orakel ab dem Einschalten, Prüfpunkte, `docs/slice.md` | alle Prüfpunkte bis zur ersten spielbaren Karte reproduzierbar abgelegt | offen |
+| S1 | Einschalten: Logos, Vorspann bis zum Titel | jedes Bild gleich dem Orakel, gleicher Takt | offen |
+| S2 | Titelbild mit Titelmusik | Bild gleich, Musik gleich dem APU-Abzug | offen |
+| S3 | Titelmenü: neues Spiel, laden | Bilder und Ablauf gleich | offen |
+| S4 | Namen eingeben, Spielstände anlegen, speichern, laden (SRAM-Format, Import echter Spielstände) | Spielstand des Originals lädt, eigener Spielstand lädt im Emulator | offen |
+| S5 | Vorspann (Podunk 1965) aus den Skripten des Spiels | jedes Bild am Prüfpunkt gleich | offen |
+| S6 | Erste spielbare Karte: laufen, Kamera, Kollision, Hund | Bild gleich, Bewegung gleich bei gleichen Eingaben | offen |
+| S7 | Erster Kampf: die beiden Roboter | gleiche Treffer und Schäden bei gleichen Eingaben, besiegbar | offen |
+| S8 | Ringmenü mit allen Menüpunkten | jedes Menübild gleich | offen |
+| S9 | Jet und Bruchlandung | Bilder gleich | offen |
+| S10 | Dschungel: rumlaufen | Bild und Bewegung gleich | offen |
+
+Grundlagen, die der Slice unterwegs braucht (frühere Meilensteine, Karten 3369 bis 3372):
+
+| Nr | Inhalt | Stand |
+|---|---|---|
+| M0 | Gerüst, ROM-Prüfung, Hintergrundmodus, Icon, Setup, CI | fertig (#3369) |
+| M1a | Formatlücken: Karten | alle 127 Karten in Raster und Stempeln byte-genau gleich dem Lader des Spiels (`secret-of-evermore-re/tools/verify_rooms.py`, Commit 047144c); offen: CHR und Paletten genau beim Rücksprung des Laders, Europa-Dialoge (#3370) |
+| M1b | Extraktion in C++, eigene Datendatei | Codecs und Raumparser in C++; Datendatei fehlt (#3371) |
+| M2 | Zeichnen | Software-Zeichnen, `-shot`, Galerie; offen: D3D11 mit WARP, Prioritäten, Parallaxe, Animation, Kamera, Anzeige-Tests (#3372) |
+
+Ton rückt nach vorn (S2 statt M8), weil schon das Titelbild Musik hat.
 
 Öffentlich auf GitHub geht das Repo mit dem ersten Bild aus der eigenen Extraktion (Entscheidung 05.12.2026), mit normaler History (HANDBUCH.md Abschnitt 15). Bis dahin nur auf dem eigenen Server.
 

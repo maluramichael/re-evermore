@@ -6,6 +6,7 @@ add_library(evermore_engine STATIC
   core/sha1.cpp core/sha1.h
   codec/codecs.cpp codec/codecs.h
   gfx/image.cpp gfx/image.h
+  gfx/ppu.h
   gfx/room_draw.cpp gfx/room_draw.h
   rom/rom_check.cpp rom/rom_check.h
   world/room.cpp world/room.h
