@@ -15,7 +15,7 @@
 
 #include "codec/codecs.h"
 #include "gfx/ppu.h"
-#include "scene/field.h"
+#include "scene/field_snes.h"
 #include "world/room.h"
 
 namespace evermore {
