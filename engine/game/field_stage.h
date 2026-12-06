@@ -43,9 +43,9 @@ public:
     FieldStage(const GameData& data, const Room& room, int frame, std::span<const std::uint8_t> wram,
                const PpuState& base);
     // Weiter mit Karte und Kartenausgabe einer anderen Szene (map, map_out: Field und FieldSnes, wie sie stehen), der
-    // Rest wie aus einem Abzug.
+    // Rest wie aus einem Abzug; text: die Textanzeige der Szene davor, wie sie am Ende ihres letzten Durchlaufs steht.
     FieldStage(const GameData& data, int frame, std::span<const std::uint8_t> wram, const PpuState& base,
-               const Field& map, const FieldSnes& map_out, const PlayerSnes& figures_out);
+               const Field& map, const FieldSnes& map_out, const PlayerSnes& figures_out, const TextScreen* text);
     // Übernahme nach einem Skript im Spieltakt (Ende des Vorspanns): Spielzustand (Speicher der VM), Karte und
     // Kartenausgabe aus carry; ohne Karte darin wie aus einem Abzug gelesen. nullptr, wenn der Zustand nicht lesbar
     // ist (Figurenkette kaputt); im Spieltakt wird nicht geworfen.
@@ -85,6 +85,11 @@ private:
     std::optional<FieldActors> actors_;  // nur mit Spielerfigur
     std::vector<std::uint8_t> wram_;     // nur mit Spielerfigur
     std::optional<PlayerSnes> sprites_;
+    // Textanzeige (BG3) der Szene davor: ihr Stand am Ende des letzten Durchlaufs ist erst nach dem NMI des ersten
+    // Bilds hier im Bild (text_live_), wie ein Fenster, das ein Skript im letzten Durchlauf schloss.
+    std::optional<TextScreen> text_;
+    WindowPlacement text_place_;  // Lage des Fensters, aus dem Spielzustand der Übergabe
+    bool text_live_ = false;
     std::optional<PpuState> base_;  // nur aus einem Abzug: was die Kartenszene nicht schreibt (Register, BG3, OAM)
     PpuState ppu_;
     int frame_ = 0;

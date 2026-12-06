@@ -12,7 +12,9 @@
 
 #include "check.h"
 #include "codec/codecs.h"
+#include "core/bytes.h"
 #include "rom/rom_check.h"
+#include "scene/text_screen.h"
 #include "text/dialogue.h"
 #include "text/font.h"
 #include "text/window.h"
@@ -325,4 +327,43 @@ EVERMORE_TEST_DATA(text_windows_match_oracle) {
     check(same == run,
           "alle Textfenster gleich dem Spiel (" + std::to_string(same) + " von " + std::to_string(run) + ")");
     evermore::test::progress("text_windows_oracle", same, run);
+}
+
+// Textanzeige der Skripte (scene/text_screen.h): Schließen setzt das Fenster samt einer Kachel Rand auf $03FF und lässt
+// den Rest der Tilemap; im Bild steht erst, was write() aus dem Abbild übernimmt.
+EVERMORE_TEST_DATA(text_screen_close) {
+    const auto rom = load_europe(rom_dir);
+    if (rom.empty()) return check(false, "Europa-ROM geladen");
+    TextScreen screen(rom);
+    screen.window.width = 10;
+    screen.window.height = 3;
+    constexpr int kRow = 5, kCol = 4;
+    const WindowPlacement place{kRow, kCol, 0x0C00, 0x2000};
+    screen.fill(0, 28, 0, 32, kBg3BlankEntry);
+    screen.place(place);
+    const auto entry = [&](int row, int col) {
+        return read_u16(screen.vram, kBg3MapByte + 2 * static_cast<std::size_t>(row * 32 + col));
+    };
+    check(entry(kRow, kCol) != kBg3BlankEntry && entry(kRow + 2, kCol + 9) != kBg3BlankEntry, "Fenster eingetragen");
+
+    PpuState shown;
+    screen.write(shown, place);
+    check(read_u16(shown.vram, kBg3MapByte + 2 * (kRow * 32 + kCol)) == entry(kRow, kCol),
+          "write übernimmt die Tilemap ins Bild");
+    check(shown.cgram[1] != 0 || shown.cgram[2] != 0, "Textfarben 1-3 im Bild");
+
+    screen.close(place);
+    bool closed = true, outside = true;
+    for (int row = 0; row < 28; ++row)
+        for (int col = 0; col < 32; ++col) {
+            const bool inside = row >= kRow - 1 && row <= kRow + 3 && col >= kCol - 1 && col <= kCol + 10;
+            if (inside && entry(row, col) != kBg3ClosedEntry) closed = false;
+            if (!inside && entry(row, col) != kBg3BlankEntry) outside = false;
+        }
+    check(closed, "Fenster und ein Rand Kachel ringsum auf $03FF");
+    check(outside, "übrige Tilemap bleibt");
+    check(read_u16(shown.vram, kBg3MapByte + 2 * (kRow * 32 + kCol)) != kBg3ClosedEntry,
+          "das Bild zeigt das Fenster, bis write() es übernimmt");
+    screen.write(shown, place);
+    check(read_u16(shown.vram, kBg3MapByte + 2 * (kRow * 32 + kCol)) == kBg3ClosedEntry, "danach ist es zu");
 }

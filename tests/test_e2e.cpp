@@ -73,7 +73,7 @@ struct OpenCheckpoints {
     int first, last;
     std::string_view why;
 };
-constexpr std::array<OpenCheckpoints, 7> kE2eOpen = {{
+constexpr std::array<OpenCheckpoints, 6> kE2eOpen = {{
     {43, 51, "Fensterkacheln $20CD-$20DB (43 auch ab $205A): Reste eines Textfensters, das Bild ist gleich"},
     {52, 54,
      "wie 44-51, dazu OBJ-Farben: nach dem Laden von Karte 70 (Bild 12552) steht im Original CGRAM 128-255 gleich dem "
@@ -85,12 +85,9 @@ constexpr std::array<OpenCheckpoints, 7> kE2eOpen = {{
     {59, 67,
      "Tilemaps BG1/BG2 in Zeile 3 auf Karte 70 ($00C0-$00FF, $08C0-$08FF), Fensterkacheln $20CD, OBJ-Farben und "
      "-Zeichen wie 56; 66-67 BG3-Fensterrand in Spalte 0"},
-    {68, 72,
+    {68, 73,
      "BG3-Fensterrand $10C1/$1301, OBJ-Farben und -Zeichen wie 59 (ab 70 auch die Kachel der HUD-Figur, OAM $002), "
-     "OAM $207-$208; 68 dazu BG1/BG2 $04C9/$0CC9; das Bild ist gleich (72 schon in der Kartenszene)"},
-    {73, 73,
-     "das Textfenster \"Now what?\" schließt im Original, nachdem der Spieler übernommen hat; die Kartenszene schließt "
-     "keine Fenster (S6); sonst wie 72"},
+     "OAM $207-$208; 68 dazu BG1/BG2 $04C9/$0CC9; das Bild ist gleich (72 und 73 schon in der Kartenszene)"},
 }};
 
 // Benannte Abweichungen an Pflicht-Prüfpunkten, je mit Grund: Speicherbereiche (Byteadressen bzw. Farbindizes,
@@ -123,7 +120,7 @@ constexpr std::array<Allowed, 6> kE2eAllowed = {{
     {Allowed::Where::Vram, 12, 24, 0xD000, 0xD800, kWhyBolt},
     {Allowed::Where::Oam, 12, 20, 0x0200, 0x0220, kWhyBolt},  // Größenbits der Blitz-Sprites unter dem Bild
     {Allowed::Where::Vram, 17, 20, 0xAC8A, 0xB33D, kWhyTitlePhase},
-    {Allowed::Where::Vram, 21, 72, 0xB0A2, 0xB33D, kWhyTitleRemnant},
+    {Allowed::Where::Vram, 21, 73, 0xB0A2, 0xB33D, kWhyTitleRemnant},
 }};
 
 // Bildbereiche (Pixel, einschließlich), in denen ein Pflicht-Prüfpunkt abweichen darf; außerhalb muss das Bild gleich

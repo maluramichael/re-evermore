@@ -28,6 +28,7 @@
 #include "scene/field_snes.h"
 #include "scene/player_snes.h"
 #include "scene/sound_command.h"
+#include "scene/text_screen.h"
 #include "script/host.h"
 #include "script/vm.h"
 #include "sprite/obj_palette_snes.h"
@@ -76,8 +77,11 @@ public:
     const Field& field() const { return *field_; }
     const FieldSnes& field_snes() const { return *snes_; }
     const PlayerSnes& figure_output() const { return sprites_; }
-    const TextWindow& text() const { return text_; }
+    const TextWindow& text() const { return screen_.window; }
     bool text_shown() const { return text_open_; }
+    // Textanzeige (BG3) am Ende des letzten Durchlaufs, vor dem NMI, der sie ins Bild bringt: wer die Szene fortsetzt,
+    // führt sie weiter (game/scene.h, SceneCarry).
+    const TextScreen& text_screen() const { return screen_; }
     // Figuren der Zeichenkette $3DDF (Adresse) in ihrer Reihenfolge.
     std::vector<std::uint16_t> figures() const;
     const std::vector<SoundCommand>& apu_commands() const { return apu_; }
@@ -122,11 +126,7 @@ private:
     };
     void compose(PpuState& s);
     void init_bg3(const PpuState& before);
-    WindowPlacement placement() const;
-    void place_window();
-    void fill_bg3_map(int row0, int rows, int col0, int cols, std::uint16_t entry);
-    void clear_window_map();
-    void reset_bg3_map();
+    WindowPlacement placement() const { return window_placement(vm_.mem); }
     void keep_previous_grid(std::span<const std::uint8_t> bank7f);
     void load_map(int map, FieldCarry carry, std::span<const std::uint8_t> vram_before);
     void sync_field_camera();
@@ -156,9 +156,8 @@ private:
     ObjPaletteSnes obj_pal_;      // CGRAM 128-255
     bool loader_output_ = false;  // Auftrag des Kartenladers an die Ausgabe (apply_loader_output)
     Font font_;
-    WindowPattern pattern_;                       // Hintergrundkachel der Fenster ($C4:1F64)
-    std::array<std::uint16_t, 4> text_colors_{};  // CGRAM 0-3 der Fenster ($C4:24E4)
-    HudAssets hud_;                               // HUD-Zeichen und -Farben ($CF86E6), auch ohne sichtbares HUD im VRAM
+    TextScreen screen_;  // Textfenster der Skripte und BG3
+    HudAssets hud_;      // HUD-Zeichen und -Farben ($CF86E6), auch ohne sichtbares HUD im VRAM
     RoomLookup rooms_;
     // Kollisionsraster der Karte vor dem Vorspann (Titel), nur bis zum ersten Lader: das neue Spiel stellt Junge und
     // Hund darauf an (0, 0) ($8FB055 liest die Ebene aus $7F:0000).
@@ -168,7 +167,6 @@ private:
     const Room* room_ = nullptr;
     std::optional<Field> field_;
     std::optional<FieldSnes> snes_;
-    TextWindow text_;
     std::optional<TextWriter> writer_;
     int pause_left_ = 0;
     int clear_waits_ = 0;
@@ -185,9 +183,7 @@ private:
     int last_figure_frame_ = 0;  // Bild des vorigen Figurendurchlaufs (Verzug für ActorEngine::tick_standing)
     std::uint32_t first_pass_tick_ = 0;
     PpuState shown_;
-    PpuState before_;                // Bild beim Verlassen der Namenseingabe
-    std::vector<std::uint8_t> bg3_;  // BG3-Tilemap wie der Spiegel $7F:C800 (VRAM-Bytes $1000-$16FF gültig)
-    bool window_built_ = false;      // Fenster $034D einmal aufgebaut: Kacheln und Einträge stehen im VRAM
+    PpuState before_;  // Bild beim Verlassen der Namenseingabe
 };
 
 }  // namespace evermore

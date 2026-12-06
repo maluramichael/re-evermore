@@ -8,14 +8,10 @@
 namespace evermore {
 
 namespace {
-constexpr std::uint8_t kBg3Map = 0x08;          // BG3SC: Tilemap Wort $0800, 32x32 (Prüfpunkt 21)
-constexpr std::uint16_t kBg3Vofs = 0x3FF;       // Schatten $0118 im Feld
-constexpr std::size_t kBg3MapByte = 0x1000;     // VRAM-Byte der BG3-Tilemap
-constexpr std::size_t kBg3MirrorBytes = 0x700;  // $8CB397 lädt die Zeilen 0-27 hoch, 28-31 bleiben
-constexpr std::size_t kHudCharsByte = 0x3E90;
+constexpr std::uint8_t kBg3Map = 0x08;     // BG3SC: Tilemap Wort $0800, 32x32 (Prüfpunkt 21)
+constexpr std::uint16_t kBg3Vofs = 0x3FF;  // Schatten $0118 im Feld
 constexpr std::size_t kHudColor = 8;
 constexpr std::size_t kObjFirstColor = 128;
-constexpr std::uint16_t kBlankEntry = 0x0FFF;  // Leerkachel $3FF der Fenster
 }  // namespace
 
 void IntroScene::init_bg3(const PpuState& before) {
@@ -27,7 +23,7 @@ void IntroScene::init_bg3(const PpuState& before) {
     before_ = before;
     // Das neue Spiel lädt die HUD-Grafik ($CF86E6: Zeichen $3E9-$3FD nach VRAM $3E90, Farben nach CGRAM 8-15), auch
     // wenn das HUD noch nicht zu sehen ist (Abzug Prüfpunkt 21).
-    std::copy(hud_.chars.begin(), hud_.chars.end(), before_.vram.begin() + kHudCharsByte);
+    std::copy(hud_.chars.begin(), hud_.chars.end(), before_.vram.begin() + kBg3HudCharsByte);
     std::copy(hud_.colors.begin(), hud_.colors.end(), before_.cgram.begin() + kHudColor);
     // Das Fenstersystem ($8CAED7) füllt per DMA Kachel $3FE mit $FF und die Leerkachel $3FF mit 0 (VRAM-Wort $1FF0
     // und $1FF8, je 16 Byte); die Fenster und der leere Spiegel stehen auf $3FF.
@@ -35,13 +31,12 @@ void IntroScene::init_bg3(const PpuState& before) {
     std::fill_n(before_.vram.begin() + kSolidTile, kTileBytes, std::uint8_t{0xFF});
     std::fill_n(before_.vram.begin() + kBlankTile, kTileBytes, std::uint8_t{0x00});
     // Die Fensterkacheln liegen im VRAM von $1800 an; was ein Fenster nicht überschreibt, bleibt stehen.
-    bg3_.assign(0x10000, 0);
-    std::copy(before_.vram.begin() + kBg3MapByte + kBg3MirrorBytes, before_.vram.begin() + kHudCharsByte,
-              bg3_.begin() + kBg3MapByte + kBg3MirrorBytes);
+    std::copy(before_.vram.begin() + kBg3MapByte + kBg3MirrorBytes, before_.vram.begin() + kBg3HudCharsByte,
+              screen_.vram.begin() + kBg3MapByte + kBg3MirrorBytes);
     for (int row = 0; row < 28; ++row)
         for (int col = 0; col < 32; ++col) {
             const bool box = row >= kBoxRow && row < kBoxRow + kBoxRows && col >= kBoxCol && col < kBoxCol + kBoxCols;
-            write_u16(bg3_, kBg3MapByte + 2 * static_cast<std::size_t>(row * 32 + col), box ? kBox : kBlankEntry);
+            screen_.put_entry(row, col, box ? kBox : kBg3BlankEntry);
         }
 }
 
@@ -67,16 +62,6 @@ void IntroScene::send_obj_colors() {
     obj_pal_.nmi();
 }
 
-WindowPlacement IntroScene::placement() const {
-    using namespace script;
-    WindowPlacement p;
-    p.map_row = vm_.r16(kTextWindows + kTextRow);
-    p.map_col = vm_.r16(kTextWindows + kTextCol);
-    p.vram_word = vm_.r16(kTextWindows + kTextVram);
-    p.attr = vm_.r16(kTextWindows + kTextAttr);
-    return p;
-}
-
 void IntroScene::compose(PpuState& s) {
     // Was die Szene nicht schreibt, bleibt wie nach der vorigen Szene (VRAM-Reste, CGRAM 0-15 außer den
     // Textfarben, Register ohne Bedeutung im Feld).
@@ -95,50 +80,17 @@ void IntroScene::compose(PpuState& s) {
     r.bg34nba = 0x00;
     r.hofs[2] = 0;
     r.vofs[2] = kBg3Vofs;
-    // CGRAM 1-3 sind die Textfarben; Farbe 0 (Hintergrund) setzt auch die Farbblende ($97 mit erster Farbe 0).
+    // Farbe 0 (Hintergrund) setzt auch die Farbblende ($97 mit erster Farbe 0); CGRAM 1-3 sind die Textfarben.
     s.cgram[0] = field_->colors[0];
-    std::copy(text_colors_.begin() + 1, text_colors_.end(), s.cgram.begin() + 1);
-    if (window_built_) text_window_upload(text_, pattern_, placement(), bg3_);
-    std::copy(bg3_.begin() + kBg3MapByte, bg3_.begin() + kHudCharsByte, s.vram.begin() + kBg3MapByte);
+    screen_.write(s, placement());
 }
 
 void IntroScene::put_hud_box(const Field::Hud& box) {
-    // $8F87D4 schreibt die Kästen nur ins VRAM (nicht in den Spiegel); bg3_ steht hier für das VRAM.
+    // $8F87D4 schreibt die Kästen nur ins VRAM (nicht in den Spiegel); screen_.vram steht hier für das VRAM.
     const auto entries = hud_box(hud_, box.hp, box.max_hp);
     for (int y = 0; y < 3; ++y)
         for (int x = 0; x < 10; ++x)
-            write_u16(bg3_,
-                      kBg3MapByte + 2 * static_cast<std::size_t>(((box.row + y) & 31) * 32 + ((box.col + x) & 31)),
-                      entries[static_cast<std::size_t>(y * 10 + x)]);
-}
-
-void IntroScene::fill_bg3_map(int row0, int rows, int col0, int cols, std::uint16_t entry) {
-    for (int row = row0; row < row0 + rows; ++row)
-        for (int col = col0; col < col0 + cols; ++col)
-            write_u16(bg3_, kBg3MapByte + 2 * static_cast<std::size_t>((row & 31) * 32 + (col & 31)), entry);
-}
-
-void IntroScene::clear_window_map() {
-    // $8CB1AC (Fenster der Skripte, +$2A Bit 0: ohne Schließ-Animation) setzt das Fenster samt einer Kachel Rand auf
-    // $03FF (Leerkachel ohne Priorität, Abzug Prüfpunkt 32).
-    constexpr std::uint16_t kClosedEntry = 0x03FF;
-    const WindowPlacement p = placement();
-    fill_bg3_map(p.map_row - 1, text_.height + 2, p.map_col - 1, text_.width + 2, kClosedEntry);
-}
-
-void IntroScene::reset_bg3_map() {
-    // Beim Laden einer Karte steht der Spiegel danach ganz auf der Leerkachel (Abzug Prüfpunkt 27). Die Zeilen 28-31
-    // im VRAM sind danach wieder die der Namenseingabe, auch wo ein Fensterrand sie überschrieben hatte (Abzüge
-    // Prüfpunkt 42 und 43; welche Übertragung des Laders das macht, ist nicht verfolgt).
-    fill_bg3_map(0, 28, 0, 32, kBlankEntry);
-    std::copy(before_.vram.begin() + kBg3MapByte + kBg3MirrorBytes, before_.vram.begin() + kHudCharsByte,
-              bg3_.begin() + kBg3MapByte + kBg3MirrorBytes);
-}
-
-void IntroScene::place_window() {
-    // $8CB097: Tilemap-Einträge des Fensters in den Spiegel $7F:C800; sie bleiben nach CLEAR_TEXT stehen.
-    text_window_tilemap(text_, placement(), bg3_);
-    window_built_ = true;
+            screen_.put_entry(box.row + y, box.col + x, entries[static_cast<std::size_t>(y * 10 + x)]);
 }
 
 }  // namespace evermore

@@ -33,7 +33,6 @@ constexpr int kHudAreaRow = 24, kHudAreaRows = 4, kHudAreaCol = 3, kHudAreaCols 
 constexpr std::uint16_t kHudAreaEntry = 0x23FF;
 constexpr std::uint16_t kSkipFigures = 0x143E;  // $FFFF: Durchlauf ohne Läufer und Figuren ($8EE41F)
 constexpr std::size_t kObjColors = 128;         // erste OBJ-Farbe im CGRAM
-constexpr std::size_t kTextColors = 0x0424E4;   // $C4:24E4: CGRAM 0-3 der Textfenster (docs/text.md)
 
 // $8CB2F2: Breite * Höhe * 16 Byte Kacheln, je voller Block von $800 Byte ein Bild.
 int window_clear_frames(int width, int height) {
@@ -63,11 +62,10 @@ IntroScene::IntroScene(Bytes rom, RoomLookup rooms, std::span<const std::uint8_t
       sprites_(rom),
       obj_pal_(rom),
       font_(read_font(rom, 0)),
-      pattern_(window_pattern(rom)),
+      screen_(rom),
       rooms_(std::move(rooms)),
       frame_(load_frame - 1),
       first_pass_frame_(load_frame + 1) {
-    for (std::size_t i = 0; i < text_colors_.size(); ++i) text_colors_[i] = read_u16(rom, kTextColors + 2 * i);
     hud_ = read_hud_assets(rom);
     std::copy_n(memory.begin(), std::min(memory.size(), vm_.mem.size()), vm_.mem.begin());
     first_pass_tick_ = vm_.r32(script::kTick) + 1;
@@ -280,10 +278,10 @@ void IntroScene::end_pass() {
         case HudDraw::None:
             break;
         case HudDraw::Clear:
-            fill_bg3_map(kHudAreaRow, kHudAreaRows, kHudAreaCol, kHudAreaCols, kHudAreaEntry);
+            screen_.fill(kHudAreaRow, kHudAreaRows, kHudAreaCol, kHudAreaCols, kHudAreaEntry);
             break;
         case HudDraw::Draw:
-            fill_bg3_map(kHudAreaRow, kHudAreaRows, kHudAreaCol, kHudAreaCols, kHudAreaEntry);
+            screen_.fill(kHudAreaRow, kHudAreaRows, kHudAreaCol, kHudAreaCols, kHudAreaEntry);
             return draw_hud_boxes(0);
     }
     finish_pass();
@@ -473,7 +471,7 @@ void IntroScene::change_map(int map, std::uint16_t x, std::uint16_t y, std::func
     snes_.reset();
     field_.reset();
     load_map(map, carry, vram);
-    reset_bg3_map();
+    screen_.reset_map(before_.vram);
     actors_.teleport_party(vm_, x, y);  // $8FB3E5 aus $8CDF91
     then();
 }
@@ -484,36 +482,36 @@ void IntroScene::change_map(int map, std::uint16_t x, std::uint16_t y, std::func
 void IntroScene::sync_text_from_vm() {
     using namespace script;
     const auto f = [this](std::uint16_t field) { return static_cast<std::int16_t>(vm_.r16(kTextWindows + field)); };
-    text_.x = f(kTextX);
-    text_.y = f(kTextY);
-    text_.space = f(kTextSpace);
-    text_.spacing = f(kTextSpacing);
-    text_.line_gap = f(kTextGap);
-    text_.margin = f(kTextMargin);
-    text_.top = f(kTextTop);
-    text_.flags = vm_.r16(kTextWindows + kTextFlags);
-    text_.width = f(kTextWidth);
-    text_.height = f(kTextHeight);
+    screen_.window.x = f(kTextX);
+    screen_.window.y = f(kTextY);
+    screen_.window.space = f(kTextSpace);
+    screen_.window.spacing = f(kTextSpacing);
+    screen_.window.line_gap = f(kTextGap);
+    screen_.window.margin = f(kTextMargin);
+    screen_.window.top = f(kTextTop);
+    screen_.window.flags = vm_.r16(kTextWindows + kTextFlags);
+    screen_.window.width = f(kTextWidth);
+    screen_.window.height = f(kTextHeight);
 }
 
 void IntroScene::sync_text_to_vm() {
     using namespace script;
-    vm_.w16(kTextWindows + kTextX, u16(text_.x));
-    vm_.w16(kTextWindows + kTextY, u16(text_.y));
-    vm_.w16(kTextWindows + kTextFlags, u16(text_.flags));
+    vm_.w16(kTextWindows + kTextX, u16(screen_.window.x));
+    vm_.w16(kTextWindows + kTextY, u16(screen_.window.y));
+    vm_.w16(kTextWindows + kTextFlags, u16(screen_.window.flags));
 }
 
 void IntroScene::text_box() {
     sync_text_from_vm();
-    text_window_clear(text_);
+    text_window_clear(screen_.window);
     text_open_ = true;
-    place_window();
+    screen_.place(placement());
 }
 
 void IntroScene::show_text(int id) {
     // $8CA198: der Setzer läuft im Befehl; je Pause und langsamer Glyphe ein innerer Durchlauf.
     sync_text_from_vm();
-    writer_.emplace(text_, font_, text_raw(rom_, id), std::array<std::string, 0x30>{}, true);
+    writer_.emplace(screen_.window, font_, text_raw(rom_, id), std::array<std::string, 0x30>{}, true);
     pause_left_ = 0;
     clear_waits_ = 0;
     text_step_ = advance_text();
@@ -531,7 +529,7 @@ void IntroScene::clear_text() {
     // $8CB1AC setzt nur die Tilemap des Fensters zurück; die Kacheln mit dem letzten Text bleiben im VRAM stehen
     // (Abzug Prüfpunkt 27), bis MSGBOX sie wieder leert.
     text_open_ = false;
-    clear_window_map();
+    screen_.close(placement());
 }
 
 IntroScene::TextStep IntroScene::advance_text() {
@@ -551,7 +549,7 @@ IntroScene::TextStep IntroScene::advance_text() {
             case TextStop::Frame:
                 return TextStep::Pass;
             case TextStop::Clear87:  // $8CA6B5 leert das Fenster ($8CB2F2)
-                clear_waits_ = window_clear_frames(text_.width, text_.height);
+                clear_waits_ = window_clear_frames(screen_.window.width, screen_.window.height);
                 if (clear_waits_ > 0) return TextStep::Wait;
                 break;
             case TextStop::Wait85:
