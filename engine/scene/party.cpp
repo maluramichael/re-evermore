@@ -122,8 +122,20 @@ void equip_boy(Vm& vm, ActorEngine& engine) {
         vm.w16(at, add ? u16(vm.r16(at) | bits) : u16(vm.r16(at) & ~bits));
         vm.w16(slot, 0xFFFF);
     }
-    if (const std::uint16_t x = vm.r16(kWeaponNew); x != 0) {
-        if (x & 0x8000) return vm.fail("Waffe ablegen ($8F9250) ohne Nachbau");
+    constexpr std::uint16_t kNoWeapon = 0x23BF;
+    if (const std::uint16_t x = vm.r16(kWeaponNew); x & 0x8000) {
+        // $8F9250: alle Waffenbits aus (Einträge 1-13 der Tabellen), keine Waffe ($23BF = 1).
+        constexpr unsigned kWeaponEntries = 0x1A;
+        for (unsigned k = 2; k <= kWeaponEntries; k += 2) {
+            const std::uint16_t at = rom.word(kWeaponFlagAddr + k);
+            vm.w16(at, u16(vm.r16(at) & ~rom.word(kWeaponFlagBits + k)));
+        }
+        vm.mem[kWeaponByte] = 0;
+        vm.mem[kWeaponKindNow] = 0;
+        vm.mem[kNoWeapon] = 1;
+        vm.w16(kWeaponNew, 0);
+        vm.w16(kWeapon, 0);
+    } else if (x != 0) {
         vm.w16(kWeaponShown, 0xFFFF);
         put24(vm, kWeaponPointer, kWeaponPointerValue);
         vm.mem[kWeaponKindNow] = rom.byte(kWeaponKind + x);
@@ -133,7 +145,6 @@ void equip_boy(Vm& vm, ActorEngine& engine) {
         vm.mem[kWeaponByte] = static_cast<std::uint8_t>(x);
         vm.w16(kWeaponNew, 0);
     }
-    constexpr std::uint16_t kNoWeapon = 0x23BF;
     if (vm.r16(kNoWeapon) != 0) return boy_without_weapon(vm, engine);
     const std::uint16_t w = vm.r16(kWeapon);
     if (w == vm.r16(kWeaponShown)) return;

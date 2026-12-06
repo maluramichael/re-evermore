@@ -648,6 +648,13 @@ void install_actor_ops(Vm& vm, ActorEngine& engine) {
         flag_op(v, e, v.expr());
         return true;
     });
+    vm.set_op(0x3D, [](Vm& v) {  // SET_NPC_TALK ($8CE14C): Figur, Skriptnummer; ansprechbar (+$68 = Bit 6)
+        const std::uint16_t e = v.expr();
+        v.w16(e + w(ActorWord::NpcScript), v.fetch16());
+        constexpr std::uint16_t kTalkable = 0x0040;
+        v.w16(e + w(ActorWord::Talk), kTalkable);
+        return true;
+    });
     // SET_NPC_SCRIPT ($8CE161): Figur oder NPC-Nummer, dann zwei Wörter. Ist bei einer NPC-Nummer das erste 0,
     // überspringt das Original das zweite ungelesen ($8CE1A5); hier wird es gelesen und verworfen, der Zeiger steht
     // danach gleich.
