@@ -464,8 +464,9 @@ EVERMORE_TEST_DATA(movement_matches_capture) {
 }
 
 // Hund als Begleiter im Dschungel (tools/field/dog_capture.py, replay_dog oben): Lage, Richtung und Zustand von Junge
-// und Hund je Durchlauf. Für sich läuft die Engine gleich, bis die Wegsuche zum Schnüffelpunkt abweicht (ihr Zufall
-// dreht im Original zwischen den Suchschritten weiter); Schritt für Schritt ist jeder Durchlauf gleich.
+// und Hund je Durchlauf. Für sich läuft die Engine gleich, bis die Wegsuche zum Schnüffelpunkt abweicht (wie oft und
+// mit welchem Zufall das Original sie je Bild laufen lässt, hängt an seiner Leerlaufzeit, $8F97C8); Schritt für Schritt
+// ist jeder Durchlauf gleich.
 EVERMORE_TEST_DATA(movement_dog_follows) {
     const auto root = evermore::test::dump_dir(rom_dir, "EVERMORE_ORACLE", "oracle") / "dog";
     if (!evermore::test::require_dump(root, "Hundemitschnitte (tools/field/dog_capture.py)")) return;

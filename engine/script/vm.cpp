@@ -133,7 +133,7 @@ std::uint16_t Vm::spawn(std::uint32_t packed) {
 }
 
 std::uint16_t Vm::start(std::uint16_t script, std::uint16_t actor) {
-    const std::uint32_t t = 0x938000u + u16(script + rom16(0x938000));
+    const std::uint32_t t = kScripts + u16(script + rom16(kScripts));
     const std::uint16_t x = alloc(rom16(t) | static_cast<std::uint32_t>(rom8(t + 2)) << 16);
     if (!x) return 0;
     w16(x + kSlotEntity, actor);
