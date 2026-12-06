@@ -7,6 +7,14 @@
 
 A new engine for Secret of Evermore (Squaresoft, SNES, 1995), written in C++ for Windows. It needs your own ROM of the game: on first start it converts the ROM once into its own data and then runs on that data alone. No emulator and no code from the ROM run at runtime. This repository contains no game data.
 
+## Status
+
+<!-- status:start -->
+**Features: 28 of 70 (40 %).** Foundation 6/7, Extraction 6/9, Graphics 5/11, Characters 2/7, World 1/6, Scripts 2/5, Combat 0/8, Menus 3/7, Sound 3/4, Game 0/6. As of 2026-12-06 20:00, details in [docs/progress.md](docs/progress.md).
+
+![Progress](docs/progress.svg)
+<!-- status:end -->
+
 <!-- gallery:start -->
 | | |
 |---|---|
@@ -18,14 +26,6 @@ A new engine for Secret of Evermore (Squaresoft, SNES, 1995), written in C++ for
 | ![Arrival in Omnitopia](docs/images/omnitopia.jpg)<br>Arrival in Omnitopia | !["Now what?": the first playable map, handed over from the intro](docs/images/first-map.jpg)<br>"Now what?": the first playable map, handed over from the intro |
 | ![Glass hall of the castle, whole map drawn from the ROM data (map 16)](docs/images/glass-hall.jpg)<br>Glass hall of the castle, whole map drawn from the ROM data (map 16) | ![Jungle with the alchemist's hut, whole map (map 1)](docs/images/alchemist-hut.jpg)<br>Jungle with the alchemist's hut, whole map (map 1) |
 <!-- gallery:end -->
-
-## Status
-
-<!-- status:start -->
-**Features: 28 of 70 (40 %).** Foundation 6/7, Extraction 6/9, Graphics 5/11, Characters 2/7, World 1/6, Scripts 2/5, Combat 0/8, Menus 3/7, Sound 3/4, Game 0/6. As of 2026-12-06 20:00, details in [docs/progress.md](docs/progress.md).
-
-![Progress](docs/progress.svg)
-<!-- status:end -->
 
 The engine recognizes all six retail releases of the game and accepts the English Europe release (SHA1 `ae17166919fdfdf26cc5771f83cfd19eaf71806c`). It decodes all 127 maps from the ROM (graphics list, tile graphics, palettes, the compressed cell grid and the stamp dictionary) and draws a map from that data; the gallery above shows maps drawn this way. The intro from the logo to the first playable map runs frame for frame like the original, including the music driver. Combat, ring menu, the jet and the jungle follow. The plan is in [docs/plan.md](docs/plan.md) (German).
 
