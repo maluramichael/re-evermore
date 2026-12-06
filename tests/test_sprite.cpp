@@ -593,6 +593,22 @@ EVERMORE_TEST(sprite_reserve) {
     check(s.oam[2] == 0, "nach dem Freigeben steht Platz 0 vorn in der freien Liste");
 }
 
+// Kartenlader $90D043: je Palettenfamilie 16 Farben ab CGRAM 16 aus dem Puffer, ab der achten also in die OBJ-Zeilen
+// (Karte 70 mit 14 Familien: 128-239); alles andere ab 128 ist nach dem Laden leer ($90CBCD).
+EVERMORE_TEST(sprite_palette_map_load) {
+    check(ObjPaletteSnes::map_load_colors(3) == 0 && ObjPaletteSnes::map_load_colors(7) == 0 &&
+              ObjPaletteSnes::map_load_colors(8) == 16 && ObjPaletteSnes::map_load_colors(14) == 112 &&
+              ObjPaletteSnes::map_load_colors(40) == 128,
+          "Farben ab 128 nach der Zahl der Familien");
+    const std::vector<std::uint8_t> rom(16);
+    ObjPaletteSnes pal(rom);
+    pal.cgram.fill(0x1111);
+    const std::vector<std::uint16_t> buffer(ObjPaletteSnes::map_load_colors(14), 0x2222);
+    pal.map_load(buffer);
+    check(pal.cgram[0] == 0x2222 && pal.cgram[111] == 0x2222 && pal.cgram[112] == 0 && pal.cgram[127] == 0,
+          "Puffer ab Farbe 128, der Rest leer");
+}
+
 EVERMORE_TEST(sprite_actor_order) {
     auto actor = [](std::uint16_t y, std::uint32_t feet, std::uint32_t body) {
         Actor a;

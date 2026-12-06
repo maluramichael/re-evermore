@@ -199,10 +199,11 @@ void IntroScene::load_map(int map, FieldCarry carry, std::span<const std::uint8_
     actors_.reset_map(vm_);
     vm_.w16(actors::kActiveLimit, 6);  // $908EB8
     request_gear_again(vm_);           // $908F3E
-    // $90CBCD (aus $908F64): Merker der OBJ-Paletten leer. CGRAM-Füllung ($90CBCD) und Sprite-Tabellen ($808E99 aus
-    // $9092A5) macht die SNES-Ausgabe, bevor sie das nächste Mal Figuren oder Farben schreibt (apply_loader_output).
+    // $90CBCD (aus $908F64): Merker der OBJ-Paletten leer. CGRAM-Füllung ($90CBCD), Palettenladen ($90D043) und
+    // Sprite-Tabellen ($808E99 aus $9092A5) macht die SNES-Ausgabe, bevor sie das nächste Mal Figuren oder Farben
+    // schreibt (apply_loader_output). Den Puffer liest sie jetzt, vor den Paletten der Gruppe.
     actors_.reset_palettes(vm_);
-    loader_output_ = true;
+    request_loader_output();
     load_party_palettes(vm_, actors_);  // $90CC1F aus $9092A9 am Ende des Laders
 }
 

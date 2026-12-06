@@ -98,20 +98,18 @@ struct OpenCheckpoints {
     std::string_view why;
 };
 constexpr std::array<OpenCheckpoints, 6> kE2eOpen = {{
-    {43, 51, "Fensterkacheln $20CD-$20DB (43 auch ab $205A): Reste eines Textfensters, das Bild ist gleich"},
-    {52, 54,
-     "wie 44-51, dazu OBJ-Farben: nach dem Laden von Karte 70 (Bild 12552) steht im Original CGRAM 128-255 gleich dem "
-     "OBJ-Palettenpuffer $7E6287, im Nachbau fehlen Zeilen 0/1 (129-158, im Puffer schon vor 51) und 209-222; ein "
-     "volles Hochladen beim Laden erklärt es nicht (Versuch: dann 157-158 und 193-206 anders), Ursache offen"},
-    {55, 55, "Blitz aus dem Zufall der Leerlaufschleife; dazu OBJ-Farben, OBJ-Zeichen ab $E100 und OAM"},
-    {56, 58,
-     "wie 52 ohne CGRAM 209-222, dazu OAM-Größenbits $202-$208 und OBJ-Zeichen ab $E100; 58 BG-Zeichen ab $A4CA"},
+    {43, 54, "Fensterkacheln $20CD-$20DB (43 auch ab $205A): Reste eines Textfensters, das Bild ist gleich"},
+    {55, 55, "Blitz aus dem Zufall der Leerlaufschleife; dazu OBJ-Zeichen ab $E100 und OAM"},
+    {56, 58, "wie 44-54, dazu OAM-Größenbits $202-$208 und OBJ-Zeichen ab $E100; 58 BG-Zeichen ab $A4CA"},
     {59, 67,
-     "Tilemaps BG1/BG2 in Zeile 3 auf Karte 70 ($00C0-$00FF, $08C0-$08FF), Fensterkacheln $20CD, OBJ-Farben und "
-     "-Zeichen wie 56; 66-67 BG3-Fensterrand in Spalte 0"},
-    {68, 74,
-     "BG3-Fensterrand $10C1/$1301, OBJ-Farben und -Zeichen wie 59 (ab 70 auch die Kachel der HUD-Figur, OAM $002), "
-     "OAM $207-$208; 68 dazu BG1/BG2 $04C9/$0CC9; das Bild ist gleich (ab 72 schon in der Kartenszene)"},
+     "Tilemaps BG1/BG2 in Zeile 3 auf Karte 70 ($00C0-$00FF, $08C0-$08FF), Fensterkacheln $20CD, OBJ-Zeichen wie 56; "
+     "66-67 BG3-Fensterrand in Spalte 0"},
+    {68, 72,
+     "BG3-Fensterrand $10C1/$1301, OBJ-Zeichen wie 59 (ab 70 auch die Kachel der HUD-Figur, OAM $002), OAM $207-$208; "
+     "68 dazu BG1/BG2 $04C9/$0CC9; das Bild ist gleich (72 schon in der Kartenszene)"},
+    {73, 73,
+     "das Textfenster \"Now what?\" schließt im Original, nachdem der Spieler übernommen hat; die Kartenszene schließt "
+     "keine Fenster (S6); sonst wie 72"},
 }};
 
 // Benannte Abweichungen an Pflicht-Prüfpunkten, je mit Grund: Speicherbereiche (Byteadressen bzw. Farbindizes,

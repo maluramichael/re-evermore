@@ -4,7 +4,9 @@
 // erzwungenen Austasten geht die Palette sofort per DMA ins CGRAM, sonst in die CGRAM-Warteschlange ($7E1294),
 // die der NMI leert, solange $0F3E frei ist ($808393). Andere Teile des Spiels (Blitze, Überblendungen) schreiben
 // dieselben Zeilen über cgram.
+#include <algorithm>
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <span>
 #include <vector>
@@ -24,6 +26,17 @@ public:
     // 255), in der Reihenfolge des Spiels.
     void queue(int first, std::span<const std::uint16_t> colors);
     void nmi();
+
+    // Kartenlader in der Zwangsaustastung: $90CBCD füllt CGRAM 16-255 mit 0, danach lädt $90D043 (aus $90908D) je
+    // Palettenfamilie der Karte 16 Farben ab Farbe 16 per DMA ($8085FA) aus dem Palettenpuffer. Ab der achten Familie
+    // reicht das in die OBJ-Zeilen, im Puffer steht dort noch, was vorher hineingeschrieben wurde. Anzahl der Farben ab
+    // 128, die so ins CGRAM kommen (die Figuren laden ihre Paletten erst danach):
+    static constexpr std::size_t map_load_colors(std::size_t families) {
+        constexpr std::size_t kBgRows = 7, kRowColors = 16, kObjColors = 128;
+        return families <= kBgRows ? 0 : std::min((families - kBgRows) * kRowColors, kObjColors);
+    }
+    // buffer: diese Farben aus dem Palettenpuffer ($7E6287 = Farbe 128).
+    void map_load(std::span<const std::uint16_t> buffer);
 
     std::array<std::uint16_t, 8> loaded{};   // Zeiger je Zeile, zuletzt geladen
     std::array<std::uint16_t, 128> cgram{};  // CGRAM-Farben 128 bis 255, wie die PPU sie hat

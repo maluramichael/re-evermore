@@ -133,6 +133,7 @@ private:
     void load_map(int map, FieldCarry carry, std::span<const std::uint8_t> vram_before);
     void sync_field_camera();
     void init_obj_output(const PpuState& before);
+    void request_loader_output();
     void apply_loader_output();
     void send_obj_colors();
     void begin_pass();
@@ -154,9 +155,10 @@ private:
     Bytes rom_;
     script::Vm vm_;
     ActorEngine actors_;
-    PlayerSnes sprites_;          // OAM und Sprite-Zeichen aus den Figuren (SNES-Ausgabe)
-    ObjPaletteSnes obj_pal_;      // CGRAM 128-255
-    bool loader_output_ = false;  // Auftrag des Kartenladers an die Ausgabe (apply_loader_output)
+    PlayerSnes sprites_;      // OAM und Sprite-Zeichen aus den Figuren (SNES-Ausgabe)
+    ObjPaletteSnes obj_pal_;  // CGRAM 128-255
+    // Auftrag des Kartenladers an die Ausgabe (apply_loader_output): die OBJ-Farben, die er aus dem Puffer lädt.
+    std::optional<std::vector<std::uint16_t>> loader_output_;
     Font font_;
     TextScreenSnes text_out_;  // BG3: Tilemap, Fensterkacheln, Textfarben
     TextScreen text_;          // Textfenster der Skripte

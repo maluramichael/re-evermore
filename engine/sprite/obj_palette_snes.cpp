@@ -36,6 +36,11 @@ void ObjPaletteSnes::nmi() {
     queue_.clear();
 }
 
+void ObjPaletteSnes::map_load(std::span<const std::uint16_t> buffer) {
+    cgram.fill(0);
+    std::copy_n(buffer.begin(), std::min(buffer.size(), cgram.size()), cgram.begin());
+}
+
 void ObjPaletteSnes::write(PpuState& s) const {
     std::copy(cgram.begin(), cgram.end(), s.cgram.begin() + 128);
 }

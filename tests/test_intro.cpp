@@ -322,7 +322,8 @@ int oracle_frame(const std::filesystem::path& dir) {
     return p == std::string::npos ? -1 : std::stoi(s.substr(p + 8));
 }
 
-// BG-Seite am Prüfpunkt: Tilemaps BG1-BG3, BG-Zeichen, CGRAM 0-127, Helligkeit, Schirme, Scrollwerte BG1/BG2.
+// BG-Seite am Prüfpunkt: Tilemaps BG1-BG3, BG-Zeichen, Helligkeit, Schirme, Scrollwerte BG1/BG2, dazu das ganze CGRAM
+// (auch die OBJ-Farben: ihre Zeilen lädt zum Teil der Kartenlader, $90D043).
 std::string compare_bg(const PpuState& got, const PpuState& want) {
     std::string out;
     const auto bytes = [&](const char* what, std::size_t from, std::size_t to) {
@@ -338,8 +339,8 @@ std::string compare_bg(const PpuState& got, const PpuState& want) {
     bytes("Fensterkacheln", 0x1800, 0x4000);
     bytes("BG-Zeichen", 0x4000, 0xC000);
     int cg = 0;
-    for (std::size_t i = 0; i < 128; ++i) cg += got.cgram[i] != want.cgram[i];
-    for (std::size_t i = 0; i < 128 && cg; ++i)
+    for (std::size_t i = 0; i < got.cgram.size(); ++i) cg += got.cgram[i] != want.cgram[i];
+    for (std::size_t i = 0; i < got.cgram.size() && cg; ++i)
         if (got.cgram[i] != want.cgram[i]) {
             out +=
                 std::format(" CGRAM {} Farben anders (ab {}: {:04X} statt {:04X})", cg, i, got.cgram[i], want.cgram[i]);

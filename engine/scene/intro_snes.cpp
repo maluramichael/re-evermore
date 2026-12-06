@@ -47,12 +47,19 @@ void IntroScene::init_obj_output(const PpuState& before) {
     sprites_.inherit(before.vram, before.oam);
 }
 
+void IntroScene::request_loader_output() {
+    std::vector<std::uint16_t> colors(ObjPaletteSnes::map_load_colors(room_->families.size()));
+    for (std::size_t i = 0; i < colors.size(); ++i)
+        colors[i] = vm_.r16(script::kPaletteBuffer + 2 * static_cast<std::uint32_t>(kObjFirstColor + i));
+    loader_output_ = std::move(colors);
+}
+
 void IntroScene::apply_loader_output() {
-    // Kartenlader in der Zwangsaustastung: $90CBCD füllt CGRAM 16-255 per DMA mit dem Byte an $80:8000 (0; die
-    // BG-Seite führt FieldSnes), $808E99 setzt Sprite-Tabellen, Schatten und OAM neu.
+    // Kartenlader in der Zwangsaustastung: CGRAM-Füllung und Palettenladen (ObjPaletteSnes::map_load; die BG-Seite
+    // führt FieldSnes), $808E99 setzt Sprite-Tabellen, Schatten und OAM neu.
     if (!loader_output_) return;
-    loader_output_ = false;
-    obj_pal_.cgram.fill(0);
+    obj_pal_.map_load(*loader_output_);
+    loader_output_.reset();
     sprites_.full_init();
 }
 
