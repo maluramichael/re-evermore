@@ -45,6 +45,7 @@ private:
     };
     std::vector<Pending> queue_;
     std::uint8_t last_counter_ = 0;
+    bool reported_ = false;  // nicht nachgebauter Pfad schon protokolliert
     void send_ready();
 };
 

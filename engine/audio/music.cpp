@@ -3,6 +3,7 @@
 #include <cstdio>
 
 #include "audio/song_data.h"
+#include "core/log.h"
 
 namespace evermore::audio {
 namespace {
@@ -32,6 +33,7 @@ bool Music::play(int song, std::string& err) {
     apu_->dsp.write(0x6C, 0x3F);
     drv_ = std::make_unique<Driver>(*apu_);
     read_ = 0;
+    reported_ = false;
     queue_.clear();
     last_counter_ = 0;
     const std::uint64_t base = apu_->cycle;
@@ -65,6 +67,13 @@ void Music::render(std::int16_t* lr, std::size_t frames) {
     while (s.size() - read_ < frames * 2 && !drv_->unsupported_pc()) {
         send_ready();
         drv_->step();
+    }
+    if (drv_->unsupported_pc() && !reported_) {
+        reported_ = true;
+        char b[96];
+        std::snprintf(b, sizeof(b), "Ton: Treiberpfad $%04X ist noch nicht nachgebaut, Musik schweigt",
+                      drv_->unsupported_pc());
+        log_line(b);
     }
     const std::size_t have = std::min(frames * 2, s.size() - read_);
     std::copy(s.begin() + static_cast<std::ptrdiff_t>(read_), s.begin() + static_cast<std::ptrdiff_t>(read_ + have), lr);

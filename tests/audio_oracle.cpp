@@ -383,6 +383,27 @@ std::vector<std::string> ApuOracle::diff(const ApuDump& d) const {
     add(dk + "keyOn", s.key_on, d.num(dk + "keyOn"));
     add(dk + "newKeyOn", s.new_key_on, d.num(dk + "newKeyOn"));
     add(dk + "everyOtherSample", s.every_other_sample, d.num(dk + "everyOtherSample"));
+    add(dk + "outSamples0", s.out_samples[0], d.num(dk + "outSamples0"));
+    add(dk + "outSamples1", s.out_samples[1], d.num(dk + "outSamples1"));
+    add(dk + "voiceOutput", s.voice_output, d.num(dk + "voiceOutput"));
+    add(dk + "echoIn0", s.echo_in[0], d.num(dk + "echoIn0"));
+    add(dk + "echoIn1", s.echo_in[1], d.num(dk + "echoIn1"));
+    add(dk + "echoOut0", s.echo_out[0], d.num(dk + "echoOut0"));
+    add(dk + "echoOut1", s.echo_out[1], d.num(dk + "echoOut1"));
+    for (int i = 0; i < 16; ++i)
+        add(dk + "echoHistory" + std::to_string(i), s.echo_history[i / 2][i % 2], d.num(dk + "echoHistory" + std::to_string(i)));
+    add(dk + "pitch", s.pitch, d.num(dk + "pitch"));
+    add(dk + "brrHeader", s.brr_header, d.num(dk + "brrHeader"));
+    add(dk + "brrData", s.brr_data, d.num(dk + "brrData"));
+    add(dk + "looped", s.looped, d.num(dk + "looped"));
+    add(dk + "adsr1", s.adsr1, d.num(dk + "adsr1"));
+    add(dk + "brrNextAddress", s.brr_next_address, d.num(dk + "brrNextAddress"));
+    add(dk + "sampleAddress", s.sample_address, d.num(dk + "sampleAddress"));
+    add(dk + "envRegBuffer", s.env_reg_buffer, d.num(dk + "envRegBuffer"));
+    add(dk + "outRegBuffer", s.out_reg_buffer, d.num(dk + "outRegBuffer"));
+    add(dk + "voiceEndBuffer", s.voice_end_buffer, d.num(dk + "voiceEndBuffer"));
+    add(dk + "echoPointer", s.echo_pointer, d.num(dk + "echoPointer"));
+    add(dk + "echoLength", s.echo_length, d.num(dk + "echoLength"));
     for (int v = 0; v < 8; ++v) {
         const snes_dsp::Voice& vc = s.voice[v];
         const std::string vk = dk + "voices[" + std::to_string(v) + "].";
@@ -391,6 +412,9 @@ std::vector<std::string> ApuOracle::diff(const ApuDump& d) const {
         add(vk + "brrAddress", vc.brr_address, d.num(vk + "brrAddress"));
         add(vk + "brrOffset", vc.brr_offset, d.num(vk + "brrOffset"));
         add(vk + "bufferPos", vc.buffer_pos, d.num(vk + "bufferPos"));
+        add(vk + "envOut", vc.env_out, d.num(vk + "envOut"));
+        add(vk + "prevCalculatedEnv", vc.prev_env, d.num(vk + "prevCalculatedEnv"));
+        add(vk + "keyOnDelay", vc.key_on_delay, d.num(vk + "keyOnDelay"));
         for (int i = 0; i < 12; ++i)
             add(vk + "sampleBuffer" + std::to_string(i), vc.buffer[i], d.num(vk + "sampleBuffer" + std::to_string(i)));
     }
