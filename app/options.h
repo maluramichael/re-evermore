@@ -22,7 +22,7 @@ struct Options {
     BorderMode border = BorderMode::Blur;
     bool integer_scale = true;
     std::string renderer = "d3d11";  // -renderer d3d11|warp (platform/presenter.h)
-    std::wstring error;       // nicht leer: Aufruf fehlerhaft
+    std::wstring error;              // nicht leer: Aufruf fehlerhaft
 };
 
 Options parse_options(const std::vector<std::wstring>& args);

@@ -184,7 +184,9 @@ PresenterD3D11::~PresenterD3D11() {
     if (d_ && d_->swap && d_->exclusive) d_->swap->SetFullscreenState(FALSE, nullptr);
 }
 
-std::string PresenterD3D11::name() const { return d_->warp ? "Direct3D 11 WARP (Software)" : "Direct3D 11 Hardware"; }
+std::string PresenterD3D11::name() const {
+    return d_->warp ? "Direct3D 11 WARP (Software)" : "Direct3D 11 Hardware";
+}
 
 std::string PresenterD3D11::describe() const {
     std::string s = d_->warp ? "Direct3D 11 WARP (Software)" : "Direct3D 11 Hardware";
@@ -245,7 +247,9 @@ bool PresenterD3D11::draw(const Image& frame, int target_w, int target_h, const 
     return true;
 }
 
-bool PresenterD3D11::lost() const { return d_->lost; }
+bool PresenterD3D11::lost() const {
+    return d_->lost;
+}
 
 bool PresenterD3D11::read_back(Image& out) {
     Impl& d = *d_;
@@ -285,6 +289,8 @@ std::unique_ptr<Presenter> make_presenter(const std::string& name, HWND hwnd) {
     throw std::runtime_error("unknown renderer: " + name);
 }
 
-bool known_presenter(const std::string& name) { return name == "d3d11" || name == "warp" || name == "hardware"; }
+bool known_presenter(const std::string& name) {
+    return name == "d3d11" || name == "warp" || name == "hardware";
+}
 
 }  // namespace evermore

@@ -1,8 +1,9 @@
 #pragma once
 // Win32-Fenster der Engine: Hintergrundmodus (HANDBUCH.md Abschnitt 18), Startgröße nach Abschnitt 4 (größtes ganzes
 // Vielfaches der SNES-Fläche 256x224, das samt Rahmen auf die Arbeitsfläche passt), Ausgabe über Direct3D 11 mit
-// WARP als Rückfall (über die Schnittstelle platform/presenter, Abschnitt 3), Skalierung und Ränder nach Abschnitt 5 und 6, Fenster,
-// randlos und exklusives Vollbild mit Alt+Enter nach Abschnitt 7. Geht Direct3D gar nicht, zeichnet GDI.
+// WARP als Rückfall (über die Schnittstelle platform/presenter, Abschnitt 3), Skalierung und Ränder nach Abschnitt 5
+// und 6, Fenster, randlos und exklusives Vollbild mit Alt+Enter nach Abschnitt 7. Geht Direct3D gar nicht, zeichnet
+// GDI.
 #include <windows.h>
 
 #include <array>

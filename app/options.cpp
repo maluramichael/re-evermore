@@ -41,21 +41,30 @@ Options parse_options(const std::vector<std::wstring>& args) {
             o.background = true;  // unbeaufsichtigt (HANDBUCH.md Abschnitt 21)
         } else if (a == L"-mode" && has_value) {
             const std::wstring& v = args[++i];
-            if (const auto m = parse_display_mode(v)) o.mode = m;
-            else o.error = L"-mode expects window, borderless or exclusive";
+            if (const auto m = parse_display_mode(v))
+                o.mode = m;
+            else
+                o.error = L"-mode expects window, borderless or exclusive";
         } else if (a == L"-borders" && has_value) {
             const std::wstring& v = args[++i];
-            if (v == L"blur") o.border = BorderMode::Blur;
-            else if (v == L"black") o.border = BorderMode::Black;
-            else o.error = L"-borders expects blur or black";
+            if (v == L"blur")
+                o.border = BorderMode::Blur;
+            else if (v == L"black")
+                o.border = BorderMode::Black;
+            else
+                o.error = L"-borders expects blur or black";
         } else if (a == L"-integer" && has_value) {
             const std::wstring& v = args[++i];
-            if (v == L"on" || v == L"off") o.integer_scale = v == L"on";
-            else o.error = L"-integer expects on or off";
+            if (v == L"on" || v == L"off")
+                o.integer_scale = v == L"on";
+            else
+                o.error = L"-integer expects on or off";
         } else if (a == L"-renderer" && has_value) {
             const std::wstring& v = args[++i];
-            if (v == L"d3d11" || v == L"warp") o.renderer = v == L"d3d11" ? "d3d11" : "warp";
-            else o.error = L"-renderer expects d3d11 or warp";
+            if (v == L"d3d11" || v == L"warp")
+                o.renderer = v == L"d3d11" ? "d3d11" : "warp";
+            else
+                o.error = L"-renderer expects d3d11 or warp";
         } else if (a == L"-version") {
             o.version = true;
         } else {

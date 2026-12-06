@@ -5,8 +5,8 @@
 // Exitcodes: 0 ok, 1 Fehler, 2 ROM unbekannt oder nicht unterstützt, 3 ROM fehlt oder nicht lesbar.
 // Protokoll: evermore.log neben der Exe. Der Anzeigemodus beim Beenden (Alt+Enter) steht in evermore.ini daneben
 // und gilt beim nächsten Start, wenn -mode fehlt.
-#include <windows.h>
 #include <shellapi.h>
+#include <windows.h>
 
 #include <chrono>
 #include <exception>
@@ -15,10 +15,10 @@
 
 #include "core/background.h"
 #include "core/log.h"
-#include "options.h"
-#include "platform/window.h"
 #include "gfx/ppu_render.h"
 #include "gfx/room_ppu.h"
+#include "options.h"
+#include "platform/window.h"
 #include "rom/rom_check.h"
 #include "world/room.h"
 
@@ -101,7 +101,8 @@ int run(const Options& o) {
             break;
         MsgWaitForMultipleObjects(0, nullptr, FALSE, 16, QS_ALLINPUT);
     }
-    if (!background_mode()) WritePrivateProfileStringW(L"display", L"mode", display_mode_name(window.mode()), ini.c_str());
+    if (!background_mode())
+        WritePrivateProfileStringW(L"display", L"mode", display_mode_name(window.mode()), ini.c_str());
     return 0;
 }
 

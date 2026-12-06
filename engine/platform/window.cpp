@@ -71,17 +71,17 @@ Window::Window(const WindowOptions& options) : options_(options) {
     if (!hwnd_) throw std::runtime_error("CreateWindowExW failed");
     plan_ = show_plan(options.visible, background);
     switch (plan_) {
-    case ShowPlan::Hidden:
-        break;
-    case ShowPlan::Normal:
-        ShowWindow(hwnd_, SW_SHOWNORMAL);
-        UpdateWindow(hwnd_);
-        break;
-    case ShowPlan::BottomNoActivate:
-        // Nicht ShowWindow: das erste ShowWindow eines Prozesses ersetzt Windows durch die Startangabe des
-        // Aufrufers (aus der Shell SW_SHOWNORMAL) und aktiviert dann doch (HANDBUCH.md Abschnitt 18).
-        SetWindowPos(hwnd_, HWND_BOTTOM, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW);
-        break;
+        case ShowPlan::Hidden:
+            break;
+        case ShowPlan::Normal:
+            ShowWindow(hwnd_, SW_SHOWNORMAL);
+            UpdateWindow(hwnd_);
+            break;
+        case ShowPlan::BottomNoActivate:
+            // Nicht ShowWindow: das erste ShowWindow eines Prozesses ersetzt Windows durch die Startangabe des
+            // Aufrufers (aus der Shell SW_SHOWNORMAL) und aktiviert dann doch (HANDBUCH.md Abschnitt 18).
+            SetWindowPos(hwnd_, HWND_BOTTOM, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW);
+            break;
     }
     if (options.start_mode != DisplayMode::Window) set_mode(options.start_mode);
 }
@@ -237,54 +237,54 @@ LRESULT CALLBACK Window::static_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) 
 
 LRESULT Window::proc(UINT msg, WPARAM wp, LPARAM lp) {
     switch (msg) {
-    case WM_CLOSE:
-        closed_ = true;
-        return 0;
-    case WM_ERASEBKGND:
-        return 1;
-    case WM_SIZE:
-        if (wp != SIZE_MINIMIZED) redraw();
-        return 0;
-    case WM_PAINT: {
-        if (presenter_) {
-            redraw();
-            ValidateRect(hwnd_, nullptr);
+        case WM_CLOSE:
+            closed_ = true;
             return 0;
-        }
-        PAINTSTRUCT ps;
-        HDC dc = BeginPaint(hwnd_, &ps);
-        paint_gdi(dc);
-        EndPaint(hwnd_, &ps);
-        return 0;
-    }
-    case WM_SYSKEYDOWN:
-        if (wp == VK_RETURN && (lp & (1 << 29))) {
-            // Alt+Enter: umschalten, aber keine Taste setzen (sonst bestätigt ein Menü), nie an DefWindowProc.
-            if (alt_enter_toggles(wp, lp, !modes_allowed())) {
-                set_mode(mode_ == DisplayMode::Window ? options_.fullscreen : DisplayMode::Window);
-                ++toggles_;
+        case WM_ERASEBKGND:
+            return 1;
+        case WM_SIZE:
+            if (wp != SIZE_MINIMIZED) redraw();
+            return 0;
+        case WM_PAINT: {
+            if (presenter_) {
+                redraw();
+                ValidateRect(hwnd_, nullptr);
+                return 0;
             }
+            PAINTSTRUCT ps;
+            HDC dc = BeginPaint(hwnd_, &ps);
+            paint_gdi(dc);
+            EndPaint(hwnd_, &ps);
             return 0;
         }
-        if (wp < 256) keys_[wp] = true;
-        break;  // Alt+F4 und das Systemmenü bleiben bei DefWindowProc
-    case WM_SYSCHAR:
-        if (wp == VK_RETURN) return 0;  // sonst Warnton
-        break;
-    case WM_KEYDOWN:
-        if (wp < 256) keys_[wp] = true;
-        return 0;
-    case WM_KEYUP:
-    case WM_SYSKEYUP:
-        if (wp < 256) keys_[wp] = false;
-        if (msg == WM_KEYUP) return 0;
-        break;
-    case WM_KILLFOCUS:
-        keys_.fill(false);
-        break;
-    case WM_ACTIVATE:
-        if (LOWORD(wp) == WA_INACTIVE) keys_.fill(false);
-        break;
+        case WM_SYSKEYDOWN:
+            if (wp == VK_RETURN && (lp & (1 << 29))) {
+                // Alt+Enter: umschalten, aber keine Taste setzen (sonst bestätigt ein Menü), nie an DefWindowProc.
+                if (alt_enter_toggles(wp, lp, !modes_allowed())) {
+                    set_mode(mode_ == DisplayMode::Window ? options_.fullscreen : DisplayMode::Window);
+                    ++toggles_;
+                }
+                return 0;
+            }
+            if (wp < 256) keys_[wp] = true;
+            break;  // Alt+F4 und das Systemmenü bleiben bei DefWindowProc
+        case WM_SYSCHAR:
+            if (wp == VK_RETURN) return 0;  // sonst Warnton
+            break;
+        case WM_KEYDOWN:
+            if (wp < 256) keys_[wp] = true;
+            return 0;
+        case WM_KEYUP:
+        case WM_SYSKEYUP:
+            if (wp < 256) keys_[wp] = false;
+            if (msg == WM_KEYUP) return 0;
+            break;
+        case WM_KILLFOCUS:
+            keys_.fill(false);
+            break;
+        case WM_ACTIVATE:
+            if (LOWORD(wp) == WA_INACTIVE) keys_.fill(false);
+            break;
     }
     return DefWindowProcW(hwnd_, msg, wp, lp);
 }

@@ -104,7 +104,8 @@ EVERMORE_TEST(display_scale_table) {
     check(display_scale(1920, 1080, 256, 224, true, false) == 4.0f, "ohne Aufrunden (HUD im Bild): 1080p Faktor 4");
     check(display_scale(1920, 1080, 256, 224, true, true, 3.0f) == 3.0f, "Obergrenze max_scale");
     const Rect r = display_rect(1920, 1080, 256, 224, 5.0f);
-    check(r.x == 320 && r.y == -20 && r.w == 1280 && r.h == 1120, "Faktor 5 bei 1080p: oben und unten je 20 Zeilen weg");
+    check(r.x == 320 && r.y == -20 && r.w == 1280 && r.h == 1120,
+          "Faktor 5 bei 1080p: oben und unten je 20 Zeilen weg");
 }
 
 EVERMORE_TEST(display_mouse_back) {
@@ -194,8 +195,12 @@ void presenter_case(const char* renderer, const char* name) {
 
 }  // namespace
 
-EVERMORE_TEST(display_d3d11_warp_readback) { presenter_case("warp", "WARP"); }
-EVERMORE_TEST(display_d3d11_hardware_readback) { presenter_case("hardware", "Hardware"); }
+EVERMORE_TEST(display_d3d11_warp_readback) {
+    presenter_case("warp", "WARP");
+}
+EVERMORE_TEST(display_d3d11_hardware_readback) {
+    presenter_case("hardware", "Hardware");
+}
 
 EVERMORE_TEST(display_presenter_factory) {
     check(known_presenter("d3d11") && known_presenter("warp") && !known_presenter("vulkan"), "Namen der Fabrik");
