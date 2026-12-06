@@ -116,6 +116,7 @@ void ScriptMap::screen_off(std::function<void()> then) {
 void ScriptMap::camera_placed() {
     // $9094B0 mit $90937E/$9093AF: Tilemaps ganz neu nach der Lage der Ebenen.
     sync_field_camera();
+    out_.map().set_window_mirror(out_.text().mirror_rows());
     out_.map().fill(*field_);
 }
 

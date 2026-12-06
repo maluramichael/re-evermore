@@ -239,6 +239,7 @@ void ScriptMap::finish_pass() {
     // Farbzyklen $90D582, ausgesetzt, solange Bit 0 von $22EB steht ($90D58C).
     if (!(vm_.mem[kPaletteHold] & 1)) field_->tick_palettes();
     FieldSnes& map_out = out_.map();
+    map_out.set_window_mirror(out_.text().mirror_rows());  // Zellen unter dem Kartenrand lesen den BG3-Spiegel
     map_out.stream(*field_);
     map_out.stamp(*field_);
     map_out.sync(*field_);
