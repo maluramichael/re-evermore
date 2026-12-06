@@ -20,7 +20,7 @@ void PpuRegWriter::write(PpuRegs& r, unsigned addr, std::uint8_t v) {
         r.hofs[n] = static_cast<std::uint16_t>(((v << 8) | (bg_latch_ & ~7u) | (h_latch_ & 7u)) & 0x3FF);
         bg_latch_ = h_latch_ = v;
         if (addr == 0x210D) {
-            r.m7hofs = static_cast<std::int16_t>(((v << 8) | m7_latch_) & 0x1FFF);
+            r.m7hofs = static_cast<std::int16_t>((v << 8) | m7_latch_);
             m7_latch_ = v;
         }
         break;
@@ -30,7 +30,7 @@ void PpuRegWriter::write(PpuRegs& r, unsigned addr, std::uint8_t v) {
         r.vofs[n] = static_cast<std::uint16_t>(((v << 8) | bg_latch_) & 0x3FF);
         bg_latch_ = v;
         if (addr == 0x210E) {
-            r.m7vofs = static_cast<std::int16_t>(((v << 8) | m7_latch_) & 0x1FFF);
+            r.m7vofs = static_cast<std::int16_t>((v << 8) | m7_latch_);
             m7_latch_ = v;
         }
         break;

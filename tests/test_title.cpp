@@ -5,10 +5,10 @@
 //   regs.txt    je Bild: F und die rohen Register (Reihenfolge wie PpuRegs)
 //   cgram.bin   je Bild 512 Byte, oam.bin je Bild 544 Byte, vram.txt je Bild F und FNV-1a 32 des VRAM
 //   fNNNNN_vram.bin, _cgram.bin, _oam.bin: ganze Abzüge an Prüfpunkten
-// Verglichen wird alles, was das Spiel definiert: Register ab Bild 1, VRAM ab Bild 2 (der Reset löscht es),
-// CGRAM ab Bild 30 (erste volle Palette), OAM ab Bild 389 (erste OAM-Übertragung; bis dahin ist OBJ aus). Davor sind
-// die Inhalte vom Einschalten zufällig. Nach hinten reicht der Vergleich so weit, wie die Szene nachbaut
-// (BootScene::kLastFrame, kExactPalettes, kExactVram).
+// Der Abzug entsteht wie das Slice-Orakel (docs/slice.md) mit RAM-Einschaltzustand Nullen, Controller an Port 1 und
+// leerem SRAM; mit Zufalls-RAM verschiebt sich die Titelszene von Lauf zu Lauf. Verglichen wird daher ab Bild 1 alles
+// (VRAM, CGRAM und OAM sind bis zum ersten Schreiben 0). Nach hinten reicht der Vergleich so weit, wie die Szene
+// nachbaut (BootScene::kLastFrame, kExactPalettes, kExactVram).
 #include <windows.h>
 
 #include <cstdio>
@@ -28,7 +28,7 @@ using evermore::test::check;
 
 namespace {
 
-constexpr int kVramFrom = 2, kCgramFrom = 30, kOamFrom = 389;
+constexpr int kVramFrom = 1, kCgramFrom = 1, kOamFrom = 1;
 
 std::vector<std::uint8_t> read_file(const std::string& path) {
     std::ifstream f(path, std::ios::binary);
@@ -136,6 +136,30 @@ struct Tally {
     }
 };
 
+// Prüfpunkte des Slice-Orakels (docs/slice.md): Ordner mit state.json ("frame": N), vram.bin, cgram.bin, oam.bin.
+struct SliceCheckpoint {
+    std::string dir, name;
+    int frame = -1;
+};
+
+std::vector<SliceCheckpoint> slice_checkpoints(const std::string& root) {
+    std::vector<SliceCheckpoint> out;
+    WIN32_FIND_DATAA fd;
+    HANDLE h = FindFirstFileA((root + "\\*").c_str(), &fd);
+    if (h == INVALID_HANDLE_VALUE) return out;
+    do {
+        if (!(fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) || fd.cFileName[0] == '.') continue;
+        const std::string dir = root + "/" + fd.cFileName;
+        const auto js = read_file(dir + "/state.json");
+        const std::string text(js.begin(), js.end());
+        const size_t at = text.find("\"frame\":");
+        if (at == std::string::npos) continue;
+        out.push_back({dir, fd.cFileName, std::atoi(text.c_str() + at + 8)});
+    } while (FindNextFileA(h, &fd));
+    FindClose(h);
+    return out;
+}
+
 }  // namespace
 
 EVERMORE_TEST(title_ppu_writer_latches) {
@@ -143,7 +167,9 @@ EVERMORE_TEST(title_ppu_writer_latches) {
     PpuRegWriter w;
     w.write_pair(r, 0x210D, 0x0128);  // BG1HOFS: erst niedriges, dann hohes Byte
     check(r.hofs[0] == 0x128, "HOFS aus zwei Schreibzugriffen");
-    check(r.m7hofs == 0x128, "$210D setzt auch M7HOFS (13 Bit)");
+    check(r.m7hofs == 0x128, "$210D setzt auch M7HOFS");
+    w.write_pair(r, 0x210E, 0xFFFF);
+    check(r.m7vofs == -1 && r.vofs[0] == 0x3FF, "M7VOFS als 16-Bit-Wort wie geschrieben, VOFS 10 Bit");
     w.write_pair(r, 0x2110, 0xFFC7);
     check(r.vofs[1] == 0x3C7, "VOFS auf 10 Bit");
     w.write(r, 0x211B, 0xFF);
@@ -201,7 +227,30 @@ EVERMORE_TEST_DATA(title_boot_matches_mesen) {
             if (want.size() == s.vram.size()) vfull.add(f, diff_bytes(s.vram.data(), want.data(), want.size()));
         }
     }
-    for (const Tally* t : {&regs, &vram, &cgram, &oam, &vfull}) {
+    // Zusätzlich die Prüfpunkte des Slice-Orakels, soweit die Szene reicht (ab Prüfpunkt 16 drückt es Start).
+    Tally sl{"Slice-Prüfpunkt"};
+    for (const SliceCheckpoint& cp : slice_checkpoints(rom_dir + "/../oracle")) {
+        if (cp.frame < 1 || cp.frame > BootScene::kExactPalettes) continue;
+        BootScene sc(data);
+        while (sc.frame() < cp.frame) sc.step();
+        const PpuState& s = sc.state();
+        std::string d;
+        const auto cg = read_file(cp.dir + "/cgram.bin"), ob = read_file(cp.dir + "/oam.bin");
+        std::uint8_t mine[512];
+        for (int i = 0; i < 256; ++i) {
+            mine[2 * i] = static_cast<std::uint8_t>(s.cgram[i]);
+            mine[2 * i + 1] = static_cast<std::uint8_t>(s.cgram[i] >> 8);
+        }
+        if (cg.size() == 512) d = diff_bytes(mine, cg.data(), 512);
+        if (d.empty() && ob.size() == 544) d = diff_bytes(s.oam.data(), ob.data(), 544);
+        if (d.empty() && cp.frame <= BootScene::kExactVram) {
+            const auto vr = read_file(cp.dir + "/vram.bin");
+            if (vr.size() == s.vram.size()) d = diff_bytes(s.vram.data(), vr.data(), vr.size());
+        }
+        sl.add(cp.frame, d.empty() ? d : cp.name + ": " + d);
+    }
+    if (sl.compared == 0) std::printf("     keine Slice-Prüfpunkte unter %s/../oracle\n", rom_dir.c_str());
+    for (const Tally* t : {&regs, &vram, &cgram, &oam, &vfull, &sl}) {
         std::string msg = std::string(t->what) + ": " + std::to_string(t->compared - t->bad) + " von " +
                           std::to_string(t->compared) + " Bildern gleich";
         if (t->compared > 0) msg += " (Bilder " + std::to_string(t->first) + " bis " + std::to_string(t->last) + ")";

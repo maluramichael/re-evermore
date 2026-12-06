@@ -55,10 +55,10 @@ public:
 
     // Wie weit die Szene das Original nachbaut (Bilder mit Abzug geprüft, tests/test_title.cpp):
     //   Register bis kLastFrame, CGRAM und OAM bis kExactPalettes (danach Blitz und Copyright, offen),
-    //   VRAM bis kExactVram (ab 389 lädt der Kartenlader Karte 97, Kachelanimation und Tilemap-Nachladen offen).
+    //   VRAM bis kExactVram (ab 387 lädt der Kartenlader Karte 97, Kachelanimation und Tilemap-Nachladen offen).
     static constexpr int kLastFrame = 2300;
-    static constexpr int kExactPalettes = 1637;
-    static constexpr int kExactVram = 388;
+    static constexpr int kExactPalettes = 1635;
+    static constexpr int kExactVram = 386;
 
 private:
     // Schattenregister im WRAM, die der NMI-Handler ($80823E) jedes Bild in die PPU kopiert.

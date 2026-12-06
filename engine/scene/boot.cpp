@@ -15,7 +15,8 @@ std::uint16_t le16(Bytes rom, std::size_t at) {
 }
 
 // Bildzahlen, die von CPU-Zeit abhängen statt von Daten, gemessen mit Mesen2 2.1.1 (Europa-ROM, Kaltstart,
-// tools/mesen/title_dump.lua): ab hier gilt der Zustand am Bildanfang.
+// tools/mesen/title_dump.lua mit den Schaltern des Slice-Orakels: RAM mit Nullen, Controller an Port 1, SRAM leer;
+// docs/slice.md): ab hier gilt der Zustand am Bildanfang. Mit Zufalls-RAM verschiebt sich die Titelszene um Bilder.
 constexpr int kFirstNmi = 4;         // erste Kopie der Schattenregister (nach der Toninitialisierung $8C8300)
 constexpr int kLogoRegisters = 7;    // $80B3B0 schreibt die Register des Logos
 constexpr int kBlank = 8;            // INIDISP-Schatten $80 (Zwangsaustastung zum Laden)
@@ -28,10 +29,10 @@ constexpr int kLoopFirst = kDisplayOn + 0x18;
 
 // Titelszene, ebenso gemessen. Die Kamerafahrt (Start, ein Pixel pro Bild, 512 nach rechts, 528 nach oben) steuert
 // das Ereignisskript der Karte; bis es dekodiert ist, stehen die Bildzahlen hier (docs/title.md dort).
-constexpr int kTitleOam = 389;       // OAM mit dem Byte an $808DB2 gefüllt ($808F26)
-constexpr int kTitleSetup = 390;     // Register ($8EE08B, Lader $909010), erste Paletten, NMI wieder an
-constexpr int kTitleSecond = 423;    // zweiter Durchlauf der Engine-Initialisierung: Paletten, Multiplikator
-constexpr int kTitleFadeIn = 509;    // Helligkeit 1 bis 15 und Kamerafahrt beginnen
+constexpr int kTitleOam = 386;       // OAM mit dem Byte an $808DB2 gefüllt ($808F26)
+constexpr int kTitleSetup = 387;     // Register ($8EE08B, Lader $909010), erste Paletten, NMI wieder an
+constexpr int kTitleSecond = 420;    // zweiter Durchlauf der Engine-Initialisierung: Paletten, Multiplikator
+constexpr int kTitleFadeIn = 507;    // Helligkeit 1 bis 15 und Kamerafahrt beginnen
 constexpr int kPanRight = 512;       // Pixel nach rechts, ab Kamera (0, 528)
 constexpr int kPanUp = 528;          // Pixel nach oben
 
@@ -77,7 +78,7 @@ BootData extract_boot(Bytes rom) {
 
 BootScene::BootScene(const BootData& data) : d_(data) {
     // Reset ($808020): Register belegen, VRAM und WRAM mit dem Byte an $808000 (0) füllen. CGRAM und OAM schreibt
-    // der Reset nicht, ihr Inhalt ist bis zum ersten Schreiben unbestimmt (Mesen2 würfelt ihn); hier bleiben sie 0.
+    // der Reset nicht; bis zum ersten Schreiben gilt der Einschaltzustand, hier wie im Orakel 0.
     reset_registers();
     // Schatten nach dem Löschen des WRAM: $0106 = $8F, die VOFS-Schatten $0110, $0114, $0118, $011C = $00FF ($808175).
     sh_.vofs = {0x00FF, 0x00FF, 0x00FF, 0x00FF};
