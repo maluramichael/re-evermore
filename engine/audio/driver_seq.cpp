@@ -420,107 +420,219 @@ bool Driver::seq_command(std::uint16_t target) {
 }
 
 // $1856 und folgende: Ereignisse der Spur X lesen, bis eine Note oder Pause die Spur warten lässt
+// $1AC6: Befehl $F5, Instrument der Spur X (in Schleifen nur beim ersten Durchgang); false, wenn der Pfad nicht
+// nachgebaut ist.
+bool Driver::seq_instrument() {
+    t(8);
+    A = seq_byte();
+    m(static_cast<std::uint16_t>(0x05D7 + X)) = A;
+    t(6);
+    A = m(static_cast<std::uint16_t>(0x024E + X));
+    t(5 + 2);
+    if (!br(A == 0x05)) {
+        t(8);
+        seq_idx5(A);
+        m(0x00) = m(static_cast<std::uint16_t>(0xFD98 + Y));
+        t(5 + 4);
+        m(0x01) = m(static_cast<std::uint16_t>(0xFD34 + Y));
+        t(5 + 4);
+        A = m(static_cast<std::uint16_t>(0xFC04 + Y));
+        t(5);
+        Y = 9;
+        t(2 + 6);  // CMP A,[$00]+Y
+        if (!br(A < m(static_cast<std::uint16_t>(w16(0x00) + 9)))) {
+            A = 0;
+            t(2);
+        }
+        ++A;
+        t(2);
+        Y = m(0x02);
+        t(3);
+        m(static_cast<std::uint16_t>(0xFC04 + Y)) = A;
+        t(6);
+        A = static_cast<std::uint8_t>(A + 9);
+        t(2 + 2);
+        Y = A;
+        t(2);
+        A = m(static_cast<std::uint16_t>(w16(0x00) + Y));
+        t(6 + 2);
+        if (!br(A == 0xFF)) {
+            unsupported(0x1AFB);
+            return false;
+        }
+    }
+    t(3);
+    return true;
+}
+
+// $1B01: Befehl $F6, Schleifenanfang der Spur X; false, wenn der Pfad nicht nachgebaut ist.
+bool Driver::seq_loop_start() {
+    A = static_cast<std::uint8_t>(m(static_cast<std::uint16_t>(0x024E + X)) - 1);
+    t(5 + 2);
+    m(static_cast<std::uint16_t>(0x024E + X)) = A;
+    t(6);
+    t(8);
+    seq_idx5(A);
+    m(static_cast<std::uint16_t>(0xFD98 + Y)) = m(static_cast<std::uint16_t>(tab::kTrackPtrLo + X));
+    t(4 + 6);
+    m(static_cast<std::uint16_t>(0xFD34 + Y)) = m(static_cast<std::uint16_t>(tab::kTrackPtrHi + X));
+    t(4 + 6);
+    A = 0;
+    t(2);
+    m(static_cast<std::uint16_t>(0xFC68 + Y)) = 0;
+    t(6);
+    t(8);
+    const std::uint8_t b0 = seq_byte();
+    t(4);
+    t(8);
+    const std::uint8_t b1 = seq_byte_x();
+    t(4);
+    for (int i = 0; i < 4; ++i) {
+        t(8);
+        seq_byte_x();
+    }
+    Y = A;
+    t(2);
+    t(8);
+    const std::uint8_t b6 = seq_byte_x();
+    t(4);
+    A = Y;
+    t(2 + 2);
+    const int s0 = A + m(static_cast<std::uint16_t>(0x063B + X));
+    m(static_cast<std::uint16_t>(0x063B + X)) = static_cast<std::uint8_t>(s0);
+    t(5 + 6);
+    A = b6;
+    t(4);
+    const int s1 = A + m(static_cast<std::uint16_t>(0x064F + X)) + (s0 > 0xFF ? 1 : 0);
+    m(static_cast<std::uint16_t>(0x064F + X)) = static_cast<std::uint8_t>(s1);
+    t(5 + 6);
+    A = m(static_cast<std::uint16_t>(tab::kTrackVolume + X));
+    t(5);
+    Y = m(0x02);
+    t(3);
+    m(static_cast<std::uint16_t>(0xFE00 + Y)) = A;
+    t(6);
+    t(8);
+    A = static_cast<std::uint8_t>(seq_mul_ya(A, 0));
+    if (unsupported_) return false;
+    m(static_cast<std::uint16_t>(tab::kTrackVolume + X)) = A;
+    t(6);
+    Y = m(0x02);
+    t(3);
+    A = 0;
+    t(2);
+    m(static_cast<std::uint16_t>(0xFC04 + Y)) = 0;
+    t(6);
+    m(static_cast<std::uint16_t>(tab::kTrackPtrHi + X)) = b1;
+    t(4 + 5);
+    m(static_cast<std::uint16_t>(tab::kTrackPtrLo + X)) = b0;
+    t(4 + 5 + 3);
+    return true;
+}
+
+// $1858: Schleife der Spur X am Ende? true: zurück an den Schleifenanfang bzw. hinter die Schleife (weiter bei
+// $1856), false: nächstes Ereignis lesen ($187D).
+bool Driver::seq_loop_check() {
+    X = m(ram::kTrack);
+    t(3);
+    A = m(static_cast<std::uint16_t>(0x024E + X));
+    t(5 + 2);
+    if (!br(A == 0x05)) {  // in einer Schleife: Ende erreicht?
+        t(8);
+        seq_idx5(A);
+        m(0x00) = m(static_cast<std::uint16_t>(0xFD98 + Y));
+        t(5 + 4);
+        m(0x01) = m(static_cast<std::uint16_t>(0xFD34 + Y));
+        t(5 + 4);
+        Y = 2;
+        t(2);
+        A = m(static_cast<std::uint16_t>(w16(0x00) + 2));
+        t(6);
+        if (A == m(static_cast<std::uint16_t>(tab::kTrackPtrLo + X))) {
+            t(6);
+            Y = 3;
+            t(2);
+            A = m(static_cast<std::uint16_t>(w16(0x00) + 3));
+            t(6);
+            if (A != m(static_cast<std::uint16_t>(tab::kTrackPtrHi + X))) {  // CBNE $A3+X,$187D
+                t(8);
+                return false;
+            }
+            t(6 + 3);
+            // $1B60: Schleifenende
+            mark(0x1B60);
+            Y = m(0x02);
+            t(3);
+            A = static_cast<std::uint8_t>(m(static_cast<std::uint16_t>(0xFC68 + Y)) + 1);
+            t(5 + 2);
+            m(static_cast<std::uint16_t>(0xFC68 + Y)) = A;
+            t(6);
+            Y = 4;
+            t(2);
+            A = m(static_cast<std::uint16_t>(w16(0x00) + 4));
+            t(6);
+            bool again = br(A == 0);  // BEQ $1B76: Zahl 0 heißt endlos
+            if (!again) {
+                Y = m(0x02);
+                t(3 + 5);
+                again = !br(A == m(static_cast<std::uint16_t>(0xFC68 + Y)));
+            }
+            if (again) {
+                // noch einmal: zurück an den Schleifenanfang
+                Y = 0;
+                t(2);
+                m(static_cast<std::uint16_t>(tab::kTrackPtrLo + X)) = m(w16(0x00));
+                t(6 + 5);
+                Y = 1;
+                t(2);
+                m(static_cast<std::uint16_t>(tab::kTrackPtrHi + X)) = m(static_cast<std::uint16_t>(w16(0x00) + 1));
+                t(6 + 5 + 3);
+                return false;
+            }
+            // Schleife fertig: Verschiebung zurücknehmen, hinter die Schleife springen
+            mark(0x1B85);
+            const std::uint16_t lp = w16(0x00);
+            const int d0 = m(static_cast<std::uint16_t>(0x063B + X)) - m(static_cast<std::uint16_t>(lp + 5));
+            m(static_cast<std::uint16_t>(0x063B + X)) = static_cast<std::uint8_t>(d0);
+            t(5 + 2 + 2 + 6 + 6);
+            const int d1 =
+                m(static_cast<std::uint16_t>(0x064F + X)) - m(static_cast<std::uint16_t>(lp + 6)) - (d0 < 0 ? 1 : 0);
+            m(static_cast<std::uint16_t>(0x064F + X)) = static_cast<std::uint8_t>(d1);
+            t(5 + 2 + 6 + 6);
+            Y = m(0x02);
+            t(3);
+            m(static_cast<std::uint16_t>(tab::kTrackVolume + X)) = m(static_cast<std::uint16_t>(0xFE00 + Y));
+            t(5 + 6);
+            const int l0 = m(0x00) + 0x0A;
+            m(static_cast<std::uint16_t>(tab::kTrackPtrLo + X)) = static_cast<std::uint8_t>(l0);
+            t(3 + 2 + 2 + 5);
+            m(static_cast<std::uint16_t>(tab::kTrackPtrHi + X)) =
+                static_cast<std::uint8_t>(m(0x01) + (l0 > 0xFF ? 1 : 0));
+            t(3 + 2 + 5);
+            Y = 9;
+            t(2);
+            const int l1 = m(static_cast<std::uint16_t>(lp + 9)) + m(static_cast<std::uint16_t>(tab::kTrackPtrLo + X));
+            m(static_cast<std::uint16_t>(tab::kTrackPtrLo + X)) = static_cast<std::uint8_t>(l1);
+            t(6 + 2 + 4 + 5);
+            m(static_cast<std::uint16_t>(tab::kTrackPtrHi + X)) =
+                static_cast<std::uint8_t>(m(static_cast<std::uint16_t>(tab::kTrackPtrHi + X)) + (l1 > 0xFF ? 1 : 0));
+            t(4 + 2 + 5);
+            ++m(static_cast<std::uint16_t>(0x024E + X));
+            t(5 + 2 + 6 + 3);
+            return true;
+        }
+        t(8);
+    }
+    return false;
+}
+
 void Driver::seq_track(std::uint8_t) {
     std::uint16_t pc = 0x1856;
     for (;;) {
         if (unsupported_) return;
         if (pc == 0x1856) {
             mark(0x1856);
-            X = m(ram::kTrack);
-            t(3);
-            A = m(static_cast<std::uint16_t>(0x024E + X));
-            t(5 + 2);
-            if (!br(A == 0x05)) {  // in einer Schleife: Ende erreicht?
-                t(8);
-                seq_idx5(A);
-                m(0x00) = m(static_cast<std::uint16_t>(0xFD98 + Y));
-                t(5 + 4);
-                m(0x01) = m(static_cast<std::uint16_t>(0xFD34 + Y));
-                t(5 + 4);
-                Y = 2;
-                t(2);
-                A = m(static_cast<std::uint16_t>(w16(0x00) + 2));
-                t(6);
-                if (A == m(static_cast<std::uint16_t>(tab::kTrackPtrLo + X))) {
-                    t(6);
-                    Y = 3;
-                    t(2);
-                    A = m(static_cast<std::uint16_t>(w16(0x00) + 3));
-                    t(6);
-                    if (A != m(static_cast<std::uint16_t>(tab::kTrackPtrHi + X))) {  // CBNE $A3+X,$187D
-                        t(8);
-                        pc = 0x187D;
-                        continue;
-                    }
-                    t(6 + 3);
-                    // $1B60: Schleifenende
-                    mark(0x1B60);
-                    Y = m(0x02);
-                    t(3);
-                    A = static_cast<std::uint8_t>(m(static_cast<std::uint16_t>(0xFC68 + Y)) + 1);
-                    t(5 + 2);
-                    m(static_cast<std::uint16_t>(0xFC68 + Y)) = A;
-                    t(6);
-                    Y = 4;
-                    t(2);
-                    A = m(static_cast<std::uint16_t>(w16(0x00) + 4));
-                    t(6);
-                    bool again = br(A == 0);  // BEQ $1B76: Zahl 0 heißt endlos
-                    if (!again) {
-                        Y = m(0x02);
-                        t(3 + 5);
-                        again = !br(A == m(static_cast<std::uint16_t>(0xFC68 + Y)));
-                    }
-                    if (again) {
-                        // noch einmal: zurück an den Schleifenanfang
-                        Y = 0;
-                        t(2);
-                        m(static_cast<std::uint16_t>(tab::kTrackPtrLo + X)) = m(w16(0x00));
-                        t(6 + 5);
-                        Y = 1;
-                        t(2);
-                        m(static_cast<std::uint16_t>(tab::kTrackPtrHi + X)) =
-                            m(static_cast<std::uint16_t>(w16(0x00) + 1));
-                        t(6 + 5 + 3);
-                        pc = 0x187D;
-                        continue;
-                    }
-                    // Schleife fertig: Verschiebung zurücknehmen, hinter die Schleife springen
-                    mark(0x1B85);
-                    const std::uint16_t lp = w16(0x00);
-                    const int d0 = m(static_cast<std::uint16_t>(0x063B + X)) - m(static_cast<std::uint16_t>(lp + 5));
-                    m(static_cast<std::uint16_t>(0x063B + X)) = static_cast<std::uint8_t>(d0);
-                    t(5 + 2 + 2 + 6 + 6);
-                    const int d1 = m(static_cast<std::uint16_t>(0x064F + X)) - m(static_cast<std::uint16_t>(lp + 6)) -
-                                   (d0 < 0 ? 1 : 0);
-                    m(static_cast<std::uint16_t>(0x064F + X)) = static_cast<std::uint8_t>(d1);
-                    t(5 + 2 + 6 + 6);
-                    Y = m(0x02);
-                    t(3);
-                    m(static_cast<std::uint16_t>(tab::kTrackVolume + X)) = m(static_cast<std::uint16_t>(0xFE00 + Y));
-                    t(5 + 6);
-                    const int l0 = m(0x00) + 0x0A;
-                    m(static_cast<std::uint16_t>(tab::kTrackPtrLo + X)) = static_cast<std::uint8_t>(l0);
-                    t(3 + 2 + 2 + 5);
-                    m(static_cast<std::uint16_t>(tab::kTrackPtrHi + X)) =
-                        static_cast<std::uint8_t>(m(0x01) + (l0 > 0xFF ? 1 : 0));
-                    t(3 + 2 + 5);
-                    Y = 9;
-                    t(2);
-                    const int l1 =
-                        m(static_cast<std::uint16_t>(lp + 9)) + m(static_cast<std::uint16_t>(tab::kTrackPtrLo + X));
-                    m(static_cast<std::uint16_t>(tab::kTrackPtrLo + X)) = static_cast<std::uint8_t>(l1);
-                    t(6 + 2 + 4 + 5);
-                    m(static_cast<std::uint16_t>(tab::kTrackPtrHi + X)) = static_cast<std::uint8_t>(
-                        m(static_cast<std::uint16_t>(tab::kTrackPtrHi + X)) + (l1 > 0xFF ? 1 : 0));
-                    t(4 + 2 + 5);
-                    ++m(static_cast<std::uint16_t>(0x024E + X));
-                    t(5 + 2 + 6 + 3);
-                    pc = 0x1856;
-                    continue;
-                }
-                t(8);
-            }
+            if (seq_loop_check()) continue;
             pc = 0x187D;
         }
         // $187D: Ereignis lesen
@@ -607,113 +719,14 @@ void Driver::seq_track(std::uint8_t) {
                     m(static_cast<std::uint16_t>(tab::kTrackState + X)) = A;
                     t(6 + 5 + 3);
                     return;
-                case 0x1AC6: {  // $F5: Instrument
-                    t(8);
-                    A = seq_byte();
-                    m(static_cast<std::uint16_t>(0x05D7 + X)) = A;
-                    t(6);
-                    A = m(static_cast<std::uint16_t>(0x024E + X));
-                    t(5 + 2);
-                    if (!br(A == 0x05)) {
-                        t(8);
-                        seq_idx5(A);
-                        m(0x00) = m(static_cast<std::uint16_t>(0xFD98 + Y));
-                        t(5 + 4);
-                        m(0x01) = m(static_cast<std::uint16_t>(0xFD34 + Y));
-                        t(5 + 4);
-                        A = m(static_cast<std::uint16_t>(0xFC04 + Y));
-                        t(5);
-                        Y = 9;
-                        t(2 + 6);  // CMP A,[$00]+Y
-                        if (!br(A < m(static_cast<std::uint16_t>(w16(0x00) + 9)))) {
-                            A = 0;
-                            t(2);
-                        }
-                        ++A;
-                        t(2);
-                        Y = m(0x02);
-                        t(3);
-                        m(static_cast<std::uint16_t>(0xFC04 + Y)) = A;
-                        t(6);
-                        A = static_cast<std::uint8_t>(A + 9);
-                        t(2 + 2);
-                        Y = A;
-                        t(2);
-                        A = m(static_cast<std::uint16_t>(w16(0x00) + Y));
-                        t(6 + 2);
-                        if (!br(A == 0xFF)) {
-                            unsupported(0x1AFB);
-                            return;
-                        }
-                    }
-                    t(3);
+                case 0x1AC6:  // $F5: Instrument
+                    if (!seq_instrument()) return;
                     pc = 0x1856;
                     continue;
-                }
-                case 0x1B01: {  // $F6: Schleifenanfang
-                    A = static_cast<std::uint8_t>(m(static_cast<std::uint16_t>(0x024E + X)) - 1);
-                    t(5 + 2);
-                    m(static_cast<std::uint16_t>(0x024E + X)) = A;
-                    t(6);
-                    t(8);
-                    seq_idx5(A);
-                    m(static_cast<std::uint16_t>(0xFD98 + Y)) = m(static_cast<std::uint16_t>(tab::kTrackPtrLo + X));
-                    t(4 + 6);
-                    m(static_cast<std::uint16_t>(0xFD34 + Y)) = m(static_cast<std::uint16_t>(tab::kTrackPtrHi + X));
-                    t(4 + 6);
-                    A = 0;
-                    t(2);
-                    m(static_cast<std::uint16_t>(0xFC68 + Y)) = 0;
-                    t(6);
-                    t(8);
-                    const std::uint8_t b0 = seq_byte();
-                    t(4);
-                    t(8);
-                    const std::uint8_t b1 = seq_byte_x();
-                    t(4);
-                    for (int i = 0; i < 4; ++i) {
-                        t(8);
-                        seq_byte_x();
-                    }
-                    Y = A;
-                    t(2);
-                    t(8);
-                    const std::uint8_t b6 = seq_byte_x();
-                    t(4);
-                    A = Y;
-                    t(2 + 2);
-                    const int s0 = A + m(static_cast<std::uint16_t>(0x063B + X));
-                    m(static_cast<std::uint16_t>(0x063B + X)) = static_cast<std::uint8_t>(s0);
-                    t(5 + 6);
-                    A = b6;
-                    t(4);
-                    const int s1 = A + m(static_cast<std::uint16_t>(0x064F + X)) + (s0 > 0xFF ? 1 : 0);
-                    m(static_cast<std::uint16_t>(0x064F + X)) = static_cast<std::uint8_t>(s1);
-                    t(5 + 6);
-                    A = m(static_cast<std::uint16_t>(tab::kTrackVolume + X));
-                    t(5);
-                    Y = m(0x02);
-                    t(3);
-                    m(static_cast<std::uint16_t>(0xFE00 + Y)) = A;
-                    t(6);
-                    t(8);
-                    A = static_cast<std::uint8_t>(seq_mul_ya(A, 0));
-                    if (unsupported_) return;
-                    m(static_cast<std::uint16_t>(tab::kTrackVolume + X)) = A;
-                    t(6);
-                    Y = m(0x02);
-                    t(3);
-                    A = 0;
-                    t(2);
-                    m(static_cast<std::uint16_t>(0xFC04 + Y)) = 0;
-                    t(6);
-                    m(static_cast<std::uint16_t>(tab::kTrackPtrHi + X)) = b1;
-                    t(4 + 5);
-                    m(static_cast<std::uint16_t>(tab::kTrackPtrLo + X)) = b0;
-                    t(4 + 5 + 3);
+                case 0x1B01:  // $F6: Schleifenanfang
+                    if (!seq_loop_start()) return;
                     pc = 0x1856;
                     continue;
-                }
                 default:
                     if (!seq_command(target)) return;
                     pc = 0x1856;

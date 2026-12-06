@@ -196,6 +196,9 @@ private:
     std::uint8_t seq_idx5(std::uint8_t a);                     // $17D3
     bool seq_command(std::uint16_t target);                    // Sequenzbefehle ohne Wartezeit
     void seq_track(std::uint8_t x);                            // $1856 und folgende: Ereignisse einer Spur
+    bool seq_loop_check();                                     // $1858
+    bool seq_instrument();                                     // $1AC6
+    bool seq_loop_start();                                     // $1B01
     std::uint8_t seq_byte();                                   // $1A27
     std::uint8_t seq_byte_x();                                 // $1A2C
     void seq_note(std::uint8_t dur);                           // $18CB
