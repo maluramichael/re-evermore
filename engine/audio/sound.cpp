@@ -112,4 +112,16 @@ void Sound::render(std::int16_t* lr, std::size_t frames) {
     }
 }
 
+void send_title_sound(Sound& sound) {
+    sound.upload_done(static_cast<std::uint64_t>(static_cast<double>(frame_master(325)) * kClockRatio), -1);
+    sound.play_song_at(326, 0);
+    sound.play_song_at(423, 1);
+    sound.send(505, 0x06);
+    sound.send(505, 0x28, 0xFF, 0x00, 5000);
+    for (const int frame : {1635, 1698}) {
+        sound.send(frame, 0x30);
+        sound.send(frame, 0x04, 0x0A, 0x00, 4000);
+    }
+}
+
 }  // namespace evermore::audio

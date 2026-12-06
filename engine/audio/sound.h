@@ -52,6 +52,12 @@ public:
     // aus der Spiellogik upload_done() und command() einzeln verwenden.
     void play_song(std::uint64_t mc, int song);
 
+    // Für Szenen: Kommando bzw. Lied im Bild F (offset: Master-Takte nach Bildanfang, wo die Spiellogik sendet).
+    void send(int frame, std::uint8_t cmd, std::uint8_t p0 = 0, std::uint8_t p1 = 0, std::uint64_t offset = 0) {
+        command(frame_master(frame) + offset, cmd, p0, p1);
+    }
+    void play_song_at(int frame, int song) { play_song(frame_master(frame), song); }
+
     // frames Stereo-Samples (L, R) erzeugen.
     void render(std::int16_t* lr, std::size_t frames);
 
@@ -85,5 +91,10 @@ private:
     bool reported_ = false;       // nicht nachgebauter Pfad schon protokolliert
     std::mutex mutex_;
 };
+
+// Ton vom Einschalten bis zum Titelbild, wie ihn das Spiel ohne Eingabe schickt (Bilder aus dem Slice-Orakel,
+// docs/audio.md): Treiber in Bild 325, Lied 0 ab Bild 326, Lied 1 ab Bild 423, Kommandos 06 und 28 in Bild 505,
+// Klang $0A in Bild 1635 und 1698. Bis die Szenen den Ton selbst schicken.
+void send_title_sound(Sound& sound);
 
 }  // namespace evermore::audio

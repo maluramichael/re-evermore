@@ -169,16 +169,12 @@ EVERMORE_TEST_DATA(audio_song_from_rom_matches_zero_ram_original) {
     test::compare_driver("Lied 1 nur aus der ROM", start, test::load_port_log(dir + "s1z_ports.txt"), 32040 * 30, opt);
 }
 
-// Ton der Engine (audio/sound) ohne Abzug, nur mit den extrahierten Daten: Treiber laden, Lied 0 und Lied 1 hochladen
-// wie beim Einschalten (Zeiten des Titelbilds, Hochladen geschätzt), Lied starten, 90 s erzeugen. Kein nicht
+// Ton der Engine (audio/sound) ohne Abzug, nur mit den extrahierten Daten: wie evermore.exe vom Einschalten bis zum
+// Titelbild (send_title_sound, Hochladen geschätzt), 90 s erzeugen. Kein nicht
 // nachgebauter Pfad, hörbarer Pegel. EVERMORE_AUDIO_WAV=<datei> schreibt das Ergebnis (zum Anhören, nicht im Repo).
 EVERMORE_TEST_DATA(audio_sound_title_from_rom) {
     audio::Sound snd(audio::extract_songs(load_europe_rom(rom_dir)));
-    snd.upload_done(static_cast<std::uint64_t>(static_cast<double>(audio::frame_master(325)) * audio::kClockRatio), -1);
-    snd.play_song(audio::frame_master(326), 0);
-    snd.play_song(audio::frame_master(423), 1);
-    snd.command(audio::frame_master(505), 0x06);
-    snd.command(audio::frame_master(505) + 5000, 0x28, 0xFF);
+    audio::send_title_sound(snd);
     std::vector<std::int16_t> pcm(static_cast<size_t>(audio::kSampleRate) * 90 * 2);
     snd.render(pcm.data(), pcm.size() / 2);
     check(snd.unsupported_pc() == 0,

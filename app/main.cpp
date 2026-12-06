@@ -10,15 +10,18 @@
 #include <chrono>
 #include <exception>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
+#include "audio/song_data.h"
+#include "audio/sound.h"
 #include "core/background.h"
 #include "core/log.h"
 #include "game/session.h"
 #include "gfx/room_ppu.h"
 #include "options.h"
-#include "platform/win32_util.h"
+#include "platform/audio_out.h"
 #include "platform/window.h"
 #include "rom/rom_check.h"
 #include "world/room.h"
@@ -38,9 +41,10 @@ int run(const Options& o) {
         log_line("re-evermore " EVERMORE_VERSION);
         return 0;
     }
-    // Aus der eigenen Extraktion: ROM einmal lesen und in eigene Daten umsetzen, danach arbeitet die Engine nur
-    // noch mit diesen Daten. Eine Datendatei auf der Platte folgt mit M1b.
-    std::unique_ptr<game::Session> session;
+    // Karte aus der eigenen Extraktion: ROM einmal lesen und in Room umsetzen, danach zeichnet die Engine nur noch
+    // aus diesen Daten (world/room, gfx/room_ppu, gfx/ppu_render). Eine Datendatei auf der Platte folgt mit M1b.
+    Image view;
+    std::optional<audio::SongBank> songs;  // Tondaten aus der Extraktion
     if (!o.rom.empty()) {
         std::vector<std::uint8_t> rom;
         const RomCheck c = load_rom(o.rom, rom);
@@ -48,6 +52,12 @@ int run(const Options& o) {
         if (c.status == RomStatus::Missing) return report(describe(c)), 3;
         if (c.status != RomStatus::Supported) return report(describe(c)), 2;
         if (o.check_only) return 0;
+        const Room room = read_room(rom, o.room);
+        songs = audio::extract_songs(rom);
+        rom.clear();
+        log_line("room " + std::to_string(room.index) + ": " + std::to_string(room.width) + "x" +
+                 std::to_string(room.height) + " cells, " + std::to_string(room.graphics.size()) + " graphics, " +
+                 std::to_string(room.stamps.size()) + " stamps");
         if (!o.shot.empty()) {
             const Room room = read_room(rom, o.room.value_or(kCathedralRoom));
             const Image whole = draw_room_ppu(room);  // ganze Karte über die PPU, Ausschnitt für Ausschnitt
@@ -72,6 +82,15 @@ int run(const Options& o) {
     Window window(wo);
     if (session) window.present(session->picture());  // das Fenster schreibt das Gerät ins Protokoll
     window.set_mode(mode);  // nach dem ersten Bild: exklusiv braucht das Gerät; im Hintergrundmodus wirkungslos
+    // Ton: Nachbau des Treibers über XAudio2 (im Hintergrundmodus und in Tests ohne Gerät). Bis die Szenen laufen,
+    // spielt er den Ton vom Einschalten bis zum Titelbild. sound lebt länger als out (Tonthread liest daraus).
+    std::unique_ptr<audio::Sound> sound;
+    AudioOut out;
+    if (songs) {
+        sound = std::make_unique<audio::Sound>(std::move(*songs));
+        audio::send_title_sound(*sound);
+        out.start([&sound](std::int16_t* lr, std::size_t n) { sound->render(lr, n); }, audio::kSampleRate);
+    }
     const auto start = std::chrono::steady_clock::now();
     if (session) session->run(window, o.quit_after);
     while (!session && window.pump()) {
