@@ -37,7 +37,7 @@ constexpr std::size_t kWramSecondTarget = 0x143C, kWramView = 0x0059;
 constexpr std::size_t kWramPrioFlag = 0x23C1, kWramHighThreshold = 0x23C5, kWramScrollMode = 0x241F;
 constexpr std::size_t kWramBg1 = 0x010E, kWramHudFlags = 0x0B29, kWramPartyFlags = 0x2261;
 
-constexpr std::uint16_t kBoy = 0x4E89, kDog = 0x4F37;
+constexpr std::uint16_t kBoy = script::kBoyEntity, kDog = script::kDogEntity;
 constexpr std::uint32_t kRomStats = 0x8E0000;            // +$60 zeigt in Bank $8E: unter $2000 WRAM, sonst ROM
 constexpr std::uint32_t kActionTable = 0xC40000;         // Einträge der Aktionsskripte ($908124)
 constexpr std::uint32_t kPartnerChargeTable = 0x8FDD5D;  // $8FCC26: Ladegrenzen je Stufe

@@ -3,15 +3,13 @@
 #include <algorithm>
 
 #include "core/bytes.h"
+#include "script/memory.h"
 
 namespace evermore {
 namespace {
 
 // WRAM-Adressen des Feldzustands (Bank $7E, Versatz im Abzug).
 constexpr std::size_t kWramCameraX = 0x0059, kWramCameraY = 0x005B;
-constexpr std::size_t kWramParallaxMulX = 0x22FA, kWramParallaxMulY = 0x22FB, kWramParallaxSubX = 0x2417,
-                      kWramParallaxSubY = 0x2419, kWramParallaxBase = 0x0F3A, kWramParallaxAddX = 0x241B,
-                      kWramParallaxAddY = 0x241D;
 constexpr std::size_t kWramAnimTimer = 0x5018, kWramAnimFrame = 0x4FE6, kWramAnimCount = 0x504A;
 constexpr std::size_t kWramCycleFirst = 0x1374, kWramCycleA = 0x1394, kWramCycleB = 0x13B4, kWramCycleSpeed = 0x13D4,
                       kWramCycleCounter = 0x13F4;
@@ -237,9 +235,13 @@ void Field::restore_from_wram(std::span<const std::uint8_t> w) {
     if (w.size() < 0x20000) return;
     cam_x_ = read_u16(w, kWramCameraX);
     cam_y_ = read_u16(w, kWramCameraY);
-    parallax = {w[kWramParallaxMulX],           w[kWramParallaxMulY],           read_u16(w, kWramParallaxSubX),
-                read_u16(w, kWramParallaxSubY), read_u16(w, kWramParallaxBase), read_u16(w, kWramParallaxAddX),
-                read_u16(w, kWramParallaxAddY)};
+    parallax = {w[script::kParallaxX],
+                w[script::kParallaxY],
+                read_u16(w, script::kParallaxSubX),
+                read_u16(w, script::kParallaxSubY),
+                read_u16(w, script::kCamFraction),
+                read_u16(w, script::kParallaxAddX),
+                read_u16(w, script::kParallaxAddY)};
     layer_positions();
     for (std::size_t i = 0; i < cells.size(); ++i) cells[i] = read_u16(w, kWramBank7F + 2 * i);
     for (std::size_t x = 0; x < anim.size(); ++x)

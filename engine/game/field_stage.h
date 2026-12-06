@@ -70,12 +70,16 @@ public:
     const ScriptMap* script_map() const { return play_.get(); }
     // Prüfnaht (scene/script_map.h), auch für Schnappschüsse.
     void set_pass_seam(PassSeam seam);
+    // Bilder, die clone() nachspielen muss: seit dem Eintritt oder der letzten gemerkten Kopie.
+    std::size_t replay_length() const { return inputs_.size(); }
+    static constexpr std::size_t kSnapshotEvery = 600;
     // Entstanden über after_script, also aus der Übergabe eines regulär beendeten Skripts (Ende des Vorspanns), nicht
     // aus einem Abzug oder als Rückfall des Ablaufs (Flow::after_intro).
     bool handed_over() const { return handed_over_; }
 
 private:
     PassSeam pass_seam_;
+    std::shared_ptr<const ScriptMap> base_;  // letzte gemerkte Kopie des Spiels, leer: nur der Eintritt
     // Stand beim Eintritt ins Spiel, unveränderlich: daraus entsteht die Szene, und clone() spielt von dort nach.
     struct Entry {
         const GameData* data = nullptr;

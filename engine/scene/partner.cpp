@@ -6,13 +6,13 @@
 #include <cstdlib>
 
 #include "core/bytes.h"
+#include "scene/actors.h"
 #include "script/vm.h"
 
 namespace evermore {
 namespace {
 
-constexpr std::uint16_t kBoy = 0x4E89;
-constexpr std::size_t kChainHead = 0x3DDF, kControlled = 0x0F44, kTick = 0x0B19, kOldFlags = 0x0EBA;
+constexpr std::size_t kOldFlags = 0x0EBA;
 constexpr std::size_t kNarrow = 0x23C3;  // nicht 0: kurze Folgeabstände
 constexpr std::size_t kLimits = 0x146C;  // vier Wörter: weit, gehen, losgehen, nah (in Zellen)
 constexpr std::size_t kSight = 0x0B0D;   // Sichtstufe des Hundes für Ziele
@@ -97,11 +97,11 @@ bool follow(Dog& d) {
 
 // $8FD731: steht eine angreifbare Figur in Sichtweite um die Spielerfigur?
 bool target_in_sight(Dog& d, std::uint16_t range) {
-    const std::uint16_t player = d.r16(kControlled);
+    const std::uint16_t player = d.r16(script::kPlayer);
     const int px = d.r16(player + static_cast<std::size_t>(ActorWord::X));
     const int py = d.r16(player + static_cast<std::size_t>(ActorWord::Y));
     int guard = 0;
-    for (std::uint16_t e = d.r16(kChainHead); e != 0 && ++guard < 256;
+    for (std::uint16_t e = d.r16(actors::kChain); e != 0 && ++guard < 256;
          e = d.r16(e + static_cast<std::size_t>(ActorWord::Next))) {
         const auto word = [&](ActorWord f) { return d.r16(e + static_cast<std::size_t>(f)); };
         if (word(ActorWord::Hp) == 0 || ((word(ActorWord::State) ^ kTargetState) & kTargetMask)) continue;
@@ -115,7 +115,7 @@ bool target_in_sight(Dog& d, std::uint16_t range) {
 
 // $8FD0E8: stehen, umdrehen, ein paar Schritte, jeweils nach Zufall.
 void rest(Dog& d) {
-    const std::uint16_t tick = d.r16(kTick);
+    const std::uint16_t tick = d.r16(script::kTick);
     const std::uint16_t until = d.block.get(ActorWord::Field7A);
     const bool due = (wrap16(until - tick) & 0x8000) != 0;
     bool carry = false;
@@ -178,7 +178,7 @@ void ScriptSteering::partner(FieldActors& actors, std::uint16_t actor, ActorBloc
     ControlBlocks c(actors.wram(), &path);
     FigureRef figure(actors.wram(), actor, &block);
     Dog d{actors, block, c, figure, control};
-    c.aim_at(FigureRef(actors.wram(), kBoy), control);
+    c.aim_at(FigureRef(actors.wram(), actors::kBoy), control);
     if (block.get(ActorWord::Hp) == 0) return actors.note("Hund ohne KP ($8FD236)");
     const bool shoulder = (actors.pad_held() & kPadShoulder) != 0;
     if (shoulder && d.r16(kNarrow) == 0) return actors.note("Hund mit L oder R ($8FCFAD)");

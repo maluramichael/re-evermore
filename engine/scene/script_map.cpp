@@ -19,7 +19,6 @@ using script::Vm;
 namespace {
 constexpr std::uint16_t kRunnerGuard = 0x1438;
 constexpr std::uint16_t kPaletteHold = 0x22EB;
-constexpr std::uint16_t kParallaxX = 0x22FA, kParallaxY = 0x22FB, kParallaxSubX = 0x2417, kParallaxAddX = 0x241B;
 constexpr std::uint16_t kSkipFigures = 0x143E;  // $FFFF: Durchlauf ohne Läufer und Figuren ($8EE41F)
 constexpr std::uint16_t kSlotLevel = 9, kTriggerLevel = 0x2427;
 // Sechs Steuerblöcke zu je acht Phasen ($8F97C8).
@@ -69,6 +68,26 @@ MapHandover ScriptMap::handover() const {
     MapHandover h{*field_, out_, text_, shown_};
     h.out.queue_colors(actors_.pending_uploads());  // sonst käme mit dem nächsten NMI der folgenden Szene nichts an
     return h;
+}
+
+std::unique_ptr<ScriptMap> ScriptMap::copy() const {
+    if (!waits_.empty() || writer_ || pass_rest_ || vm_.suspended() || !field_) return nullptr;
+    std::unique_ptr<ScriptMap> c(new ScriptMap(rom_, rooms_, vm_.mem, out_, frame_));
+    c->vm_.copy_state(vm_);
+    c->actors_.copy_state(actors_);
+    c->grid_before_ = grid_before_;
+    c->first_pass_frame_ = first_pass_frame_;
+    c->text_ = text_;
+    c->room_ = room_;
+    c->field_.emplace(*field_);
+    c->nmi_ = nmi_;
+    c->player_ = player_;
+    c->buttons_ = buttons_;
+    c->apu_ = apu_;
+    c->last_figure_frame_ = last_figure_frame_;
+    c->shown_ = shown_;
+    c->before_figures = before_figures;
+    return c;
 }
 
 void ScriptMap::compose() {
@@ -260,9 +279,9 @@ void ScriptMap::search_paths() {
 void ScriptMap::sync_field_camera() {
     // Parallaxe aus den Variablen, die Skripte und Lader setzen ($22FA/$22FB, $2417/$2419 = $2258 + $1BF/$1C1,
     // Grundwert $0F3A, Zuschlag $241B/$241D), dann die Lage der Ebenen zum Ausschnitt $59/$5B.
-    field_->parallax = {vm_.mem[kParallaxX],         vm_.mem[kParallaxY],           vm_.r16(kParallaxSubX),
-                        vm_.r16(kParallaxSubX + 2u), vm_.r16(script::kCamFraction), vm_.r16(kParallaxAddX),
-                        vm_.r16(kParallaxAddX + 2u)};
+    field_->parallax = {vm_.mem[script::kParallaxX],    vm_.mem[script::kParallaxY],   vm_.r16(script::kParallaxSubX),
+                        vm_.r16(script::kParallaxSubY), vm_.r16(script::kCamFraction), vm_.r16(script::kParallaxAddX),
+                        vm_.r16(script::kParallaxAddY)};
     field_->set_camera(vm_.r16(script::kScrollX), vm_.r16(script::kScrollY));
 }
 

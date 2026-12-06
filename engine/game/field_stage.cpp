@@ -129,6 +129,12 @@ void FieldStage::step(std::uint16_t buttons) {
     if (play_) {
         inputs_.push_back(buttons);
         play_->step(buttons);
+        // Alle kSnapshotEvery Bilder eine Kopie, sobald nichts aussteht: sonst spielte clone() die ganze Zeit nach.
+        if (inputs_.size() >= kSnapshotEvery)
+            if (std::unique_ptr<ScriptMap> c = play_->copy()) {
+                base_ = std::move(c);
+                inputs_.clear();
+            }
         if (const std::string& e = play_->script().error; !e.empty() && !logged_) {
             log_line("Karte: Skript hält in Bild " + std::to_string(frame_) + " an: " + e);
             logged_ = true;
@@ -181,6 +187,11 @@ std::span<const SoundCommand> FieldStage::sounds() const {
 std::unique_ptr<Scene> FieldStage::clone() const {
     if (!play_) return std::unique_ptr<Scene>(new FieldStage(*view_, start_, frame_));
     std::unique_ptr<FieldStage> copy(new FieldStage(entry_));
+    if (base_) {
+        copy->play_ = base_->copy();
+        copy->base_ = base_;
+        copy->frame_ = base_->frame();
+    }
     copy->set_pass_seam(pass_seam_);
     for (const std::uint16_t b : inputs_) copy->step(b);
     return copy;

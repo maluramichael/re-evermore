@@ -36,7 +36,7 @@ struct ObjColorUpload {
 
 namespace actors {
 constexpr std::uint16_t kNpcFirst = 0x3DE5, kNpcSize = 0x8E, kNpcCount = 30;
-constexpr std::uint16_t kBoy = 0x4E89, kDog = 0x4F37;
+constexpr std::uint16_t kBoy = script::kBoyEntity, kDog = script::kDogEntity;
 constexpr std::uint16_t kAnchorActive = 0x3D81;   // +$5E = $3DDF: Zeichenkette
 constexpr std::uint16_t kAnchorWaiting = 0x3D83;  // +$5E = $3DE1: angelegt, noch nicht eingeblendet
 constexpr std::uint16_t kAnchorFree = 0x3D85;     // +$5E = $3DE3: frei
@@ -182,6 +182,14 @@ public:
     const std::vector<ObjColorUpload>& pending_uploads() const { return uploads_; }
 
     const SpriteRom& rom() const { return rom_; }
+    // Stand einer anderen Engine auf derselben ROM (Figurendurchlauf, Blitze, Farbaufträge): für Kopien einer Szene.
+    void copy_state(const ActorEngine& from) {
+        pass_ = from.pass_;
+        pass_.set_steering(&steering_);
+        bolts_ = from.bolts_;
+        bolt_draws_ = from.bolt_draws_;
+        uploads_ = from.uploads_;
+    }
 
 private:
     bool lag_carry(script::Vm& vm, int frames);

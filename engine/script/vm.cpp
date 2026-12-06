@@ -132,6 +132,21 @@ std::uint16_t Vm::spawn(std::uint32_t packed) {
     return x;
 }
 
+void Vm::copy_state(const Vm& from) {
+    mem = from.mem;
+    error = from.error;
+    slot_ = from.slot_;
+    index_ = from.index_;
+    pc_ = from.pc_;
+    list_end_ = from.list_end_;
+    save_pc_ = from.save_pc_;
+    suspended_ = from.suspended_;
+    continue_slot_ = from.continue_slot_;
+    lo_ = from.lo_;
+    hi_ = from.hi_;
+    stack_ = from.stack_;
+}
+
 std::uint16_t Vm::start(std::uint16_t script, std::uint16_t actor) {
     const std::uint32_t t = kScripts + u16(script + rom16(kScripts));
     const std::uint16_t x = alloc(rom16(t) | static_cast<std::uint32_t>(rom8(t + 2)) << 16);

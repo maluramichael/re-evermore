@@ -21,7 +21,6 @@ constexpr std::uint16_t kFlagDirectWalk = 0x0230, kFlagOnTarget = 0x0010, kFlagF
 constexpr std::uint16_t kCornerA = 0x3C03, kCornerB = 0x3C06, kCornerC = 0x3C09;
 constexpr std::uint16_t kLegA = 0x3C0C, kLegB = 0x3C0E, kLegC = 0x3C10;
 constexpr std::uint16_t kSearchBlock = 0x3BC3, kSearchPhase = 0x3BC5;
-constexpr std::uint16_t kRngWord = 0x0133;
 }  // namespace
 
 void ControlBlocks::search_next() {
@@ -82,7 +81,7 @@ void ControlBlocks::greedy(FigureRef& f, std::uint16_t x) {
         const PathCell before = at;
         const auto dx = static_cast<std::uint8_t>(tx - at.x), dy = static_cast<std::uint8_t>(ty - at.y);
         // Sind beide offen, entscheidet ein Zufallsbit, womit es anfängt.
-        const bool slant = (open & 1) && !((open & 2) && (m_[kRngWord] & 2));
+        const bool slant = (open & 1) && !((open & 2) && (m_[script::kRng] & 2));
         open &= slant ? ~1u : ~2u;
         const std::uint8_t count = slant ? short_side(dx, dy) : side_difference(dx, dy);
         if (count == 0) continue;
@@ -104,7 +103,7 @@ void ControlBlocks::greedy(FigureRef& f, std::uint16_t x) {
 void ControlBlocks::follow_wall(FigureRef& f, std::uint16_t x, PathCell at) {
     // $8FA5EC: an der Wand entlang drehen, bis ein Schritt geht; die Drehfolge hängt am Block oder am Zufall.
     const std::uint16_t flags = r16(kFollowFlags + x);
-    const unsigned table = (flags & 0x0400) ? 1u : (flags & 0x0800) ? 0u : (r16(kRngWord) & 0x8000) ? 2u : 3u;
+    const unsigned table = (flags & 0x0400) ? 1u : (flags & 0x0800) ? 0u : (r16(script::kRng) & 0x8000) ? 2u : 3u;
     const auto& turns = path_->path.turns[table];
     const PathWalker ways = walker(f.address());
     unsigned direction = flags & 0x0E;

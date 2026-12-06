@@ -17,8 +17,6 @@ using script::Vm;
 
 namespace {
 
-constexpr std::uint16_t kParallaxX = 0x22FA, kParallaxY = 0x22FB, kParallaxSubX = 0x2417, kParallaxAddX = 0x241B;
-
 // Die Schreibzugriffe des Laders $908E95 in den Spielzustand, nach Themen.
 // Größe der Karte in Zellen ($08EE/$08F0), Kartengrenzen und der Raum der Figuren; die Zuschläge der Parallaxe auf 0.
 void write_map_extent(Vm& vm, const Room& room) {
@@ -32,7 +30,8 @@ void write_map_extent(Vm& vm, const Room& room) {
     vm.w16(script::kMoveBounds + 2u, kMarginY);
     vm.w16(script::kMoveBounds + 4u, u16(room.width * 16 - kMarginX));
     vm.w16(script::kMoveBounds + 6u, u16(room.height * 16 - kMarginY));
-    for (const std::uint16_t a : {kParallaxSubX, u16(kParallaxSubX + 2), kParallaxAddX, u16(kParallaxAddX + 2)})
+    for (const std::uint16_t a :
+         {script::kParallaxSubX, script::kParallaxSubY, script::kParallaxAddX, script::kParallaxAddY})
         vm.w16(a, 0);  // $908FFB
 }
 
@@ -65,8 +64,8 @@ bool write_parallax_start(Vm& vm, const Room& room) {
     constexpr std::array<std::uint8_t, 4> kParallaxStart = {0x10, 0x10, 0x14, 0x0C};
     const int mode = room.header[8];
     if (mode >= static_cast<int>(kParallaxStart.size())) return false;
-    vm.mem[kParallaxX] = kParallaxStart[static_cast<std::size_t>(mode)];
-    vm.mem[kParallaxY] = kParallaxStart[static_cast<std::size_t>(mode)];
+    vm.mem[script::kParallaxX] = kParallaxStart[static_cast<std::size_t>(mode)];
+    vm.mem[script::kParallaxY] = kParallaxStart[static_cast<std::size_t>(mode)];
     vm.w16(script::kCamFraction, 0);  // $0F3A: im Mitschnitt nach jedem Laden 0
     return true;
 }
@@ -114,6 +113,12 @@ void ScriptMap::request_loader_output() {
 }
 
 void ScriptMap::change_map(int map, std::uint16_t x, std::uint16_t y, std::function<void()> then) {
+    // Gibt es die Karte nicht, bleibt die alte stehen, wieder sichtbar, und die VM hält an: nichts wird abgebaut.
+    if (!rooms_(map)) {
+        vm_.w16(script::kMap, static_cast<std::uint16_t>(room_->index));
+        vm_.mem[script::kBrightness] = script::kFullBrightness;
+        return vm_.fail("Karte " + std::to_string(map) + " nicht geladen");
+    }
     // $8FB33F vor dem Lader $908E95; der Lader rechnet im Original 20-29 Bilder ohne Durchlauf, verlorene Takte baut
     // die Engine nicht nach.
     actors_.reset_figures(vm_);

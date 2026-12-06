@@ -41,6 +41,8 @@ public:
     void w16(std::uint32_t addr, std::uint16_t value);
     void w32(std::uint32_t addr, std::uint32_t value);
 
+    // Übernimmt den Stand einer anderen VM (Speicher, Läufer, Fehler), nicht ihre Befehle: für Kopien einer Szene.
+    void copy_state(const Vm& from);
     // Startskript einer Karte ($8CD27E): Slot mit dem Zeiger aus $93:801B + 5 * Karte, Figur = $0F44.
     void start_map(int map);
     // Skript eines Auslösers oder Gesprächs ($8CD241): Eintrag script der Tabelle ab $93:8000 für die Figur actor, die

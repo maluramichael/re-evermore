@@ -16,6 +16,7 @@
 #include <array>
 #include <cstdint>
 #include <functional>
+#include <memory>
 #include <optional>
 #include <span>
 #include <vector>
@@ -86,6 +87,9 @@ public:
     const PpuState& ppu() const { return shown_; }
     // Karte, Ausgabe und Textanzeige am Ende des letzten Durchlaufs, vor dem NMI, der ihn ins Bild bringt.
     MapHandover handover() const;
+    // Gleiche Szene noch einmal, nullptr, solange ein Befehl auf Bilder wartet oder ein Text läuft: was dann noch
+    // aussteht, zeigt auf diese Szene.
+    std::unique_ptr<ScriptMap> copy() const;
 
     // ScriptHost
     void music(std::uint8_t id) override;

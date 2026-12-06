@@ -75,6 +75,8 @@ constexpr int kE2eReachedUpTo = 72;
 // (FieldStage::handed_over); steht dort der Rückfall des Ablaufs (Flow::after_intro), nur Bericht. Ab 79 das
 // Ringmenü.
 constexpr int kE2eFieldUpTo = 78;
+// Ohne den Mitschnitt der Durchläufe (field/trace-map70) laufen Tasten nach Bildnummer: Pflicht nur bis vor dem Skript.
+constexpr int kE2eFieldUpToWithoutClock = 74;
 
 // Karte 70 Takt für Takt: Figur (boy_x, boy_y) und Kamera nach jedem Durchlauf gegen trace.csv, Pflicht bis zu diesem
 // Bild des Orakels (Prüfpunkt 78; ab 20157 das Ringmenü). Darin der Lauf des Jungen über die gesuchte Spur ($6C).
@@ -131,7 +133,7 @@ constexpr std::string_view kWhyNoEffect =
     "Effekt der Bazooka (Animationsbefehl $4C ab Bild 19519, $90DCC7, Effektliste $6387) fehlt: das Original lädt "
     "seine "
     "Zeichen in freie Plätze, die Figuren danach bekommen deshalb andere Plätze; das Bild ist gleich";
-constexpr std::array<Allowed, 25> kE2eAllowed = {{
+constexpr std::array<Allowed, 24> kE2eAllowed = {{
     {Allowed::Where::Vram, 12, 12, 0x0800, 0x0C00, kWhyBolt},  // BG1-Tilemap des Schriftzugs
     {Allowed::Where::Oam, 12, 12, 0x0000, 0x0200, kWhyBolt},   // Blitz-Sprites
     // Zeichen der Blitz-Sprites, danach Reste in unbenutzten Plätzen, bis die Figuren des Vorspanns sie neu belegen
@@ -444,6 +446,7 @@ public:
         field_own_tick_ = peek_u32(scene_memory(scene()), script::kTick);
         begun_tick_ = ~0u;
     }
+    bool has_field_clock() const { return field_clock_ != nullptr; }
     // Hat die Uhr der Karte das Bild? Dann zählt run_to_field Takte: Skripte warten Bilder ohne Durchlauf.
     bool field_clock_covers(int oracle_frame) const {
         return field_clock_ && oracle_frame <= field_clock_->last_frame();
@@ -634,7 +637,8 @@ IntroSeam title_phase_seam(std::uint8_t phase) {
 
 // Was ein Prüfpunkt bedeutet: Pflicht (rot bei jeder Abweichung außer in kE2eOpen) oder nur Bericht.
 bool required(const Checkpoint& c, const E2eRun& run) {
-    return c.number <= kE2eReachedUpTo || (c.number <= kE2eFieldUpTo && run.intro_handed_over());
+    const int field_up_to = run.has_field_clock() ? kE2eFieldUpTo : kE2eFieldUpToWithoutClock;
+    return c.number <= kE2eReachedUpTo || (c.number <= field_up_to && run.intro_handed_over());
 }
 
 void judge(const Checkpoint& c, const E2eRun& run, int target, const Result& r, const std::string& scene_name) {

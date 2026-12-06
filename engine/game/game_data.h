@@ -39,7 +39,8 @@ public:
 
     // Karte lesen (vor dem Spieltakt: read_room wirft bei kaputten Daten). Mehrfach aufrufbar.
     void load_room(int map);
-    // Geladene Karte, nullptr wenn load_room(map) fehlt.
+    // Die Karte, beim ersten Mal gelesen (auch beim Kartenwechsel eines Skripts, deshalb ohne Ausnahme); nullptr, wenn
+    // es sie nicht gibt oder ihre Daten kaputt sind.
     const Room* room(int map) const;
 
 private:
@@ -50,7 +51,7 @@ private:
     LoadMenuData load_menu_;
     LoadConfirmData load_confirm_;
     HudAssets hud_;
-    std::map<int, std::unique_ptr<Room>> rooms_;
+    mutable std::map<int, std::unique_ptr<Room>> rooms_;  // Zwischenspeicher, leerer Eintrag: nicht lesbar
 };
 
 }  // namespace evermore::game

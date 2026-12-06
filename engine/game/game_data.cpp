@@ -1,7 +1,10 @@
 #include "game/game_data.h"
 
+#include <exception>
+#include <string>
 #include <utility>
 
+#include "core/log.h"
 #include "scene/intro.h"
 
 namespace evermore::game {
@@ -31,12 +34,21 @@ bool GameData::any_save() const {
 }
 
 void GameData::load_room(int map) {
-    if (!rooms_.count(map)) rooms_[map] = std::make_unique<Room>(read_room(rom_, map));
+    if (std::unique_ptr<Room>& slot = rooms_[map]; !slot) slot = std::make_unique<Room>(read_room(rom_, map));
 }
 
 const Room* GameData::room(int map) const {
-    const auto it = rooms_.find(map);
-    return it == rooms_.end() ? nullptr : it->second.get();
+    auto it = rooms_.find(map);
+    if (it == rooms_.end()) {
+        std::unique_ptr<Room> read;
+        try {  // Extraktionsgrenze: die Ausnahme endet hier, nicht im Spieltakt
+            read = std::make_unique<Room>(read_room(rom_, map));
+        } catch (const std::exception& e) {
+            log_line("Karte " + std::to_string(map) + " nicht lesbar: " + e.what());
+        }
+        it = rooms_.emplace(map, std::move(read)).first;
+    }
+    return it->second.get();
 }
 
 }  // namespace evermore::game
