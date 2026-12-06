@@ -113,7 +113,9 @@ EVERMORE_TEST_DATA(audio_slice_matches_original) {
     if (!have_file(dir + "e3_aram.bin")) return skip("Slice-Abzüge fehlen in " + dir);
     int exact = 0, total = 0;
     check_segments(dir, 3, exact, total);
-    progress("audio_slice_segments", exact, total);
+    char only[4] = {};  // mit EVERMORE_AUDIO_SEGMENT nur ein Teil: keine Fortschrittszahl
+    if (GetEnvironmentVariableA("EVERMORE_AUDIO_SEGMENT", only, sizeof(only)) == 0)
+        progress("audio_slice_segments", exact, total);
 }
 
 // Ohne Eingabe läuft das Titelbild aus, danach Lied 37 (Einsprung 5 des Laufs ohne Eingabe; 1 bis 4 wie im Slice).
