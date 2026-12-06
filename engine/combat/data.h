@@ -1,0 +1,45 @@
+#pragma once
+// Daten der Kampfregeln: die Werteblöcke der Kämpfer (74 Byte, Zeiger in Figur +$60) und die Tabelle der
+// Trefferschwellen. Formate nach secret-of-evermore-re docs/combat.md ("Werteblock", "Trefferwurf").
+#include <cstddef>
+#include <cstdint>
+
+#include "core/bytes.h"
+
+namespace evermore::combat {
+
+inline constexpr std::size_t kStatsSize = 0x4A;
+
+// Die Felder eines Werteblocks, die die Kampfregeln lesen.
+struct FighterStats {
+    std::uint16_t flags = 0;       // +$07: $0002 Trefferabzug gegen den Partner, $0010 immun gegen Geschosse
+    std::uint16_t attack = 0;      // +$19
+    std::uint16_t defense = 0;     // +$1B
+    std::uint16_t evade = 0;       // +$1F Ausweichen
+    std::uint16_t hit = 0;         // +$21 Treffsicherheit
+    std::uint32_t experience = 0;  // +$23: was ein besiegtes Monster gibt
+    std::uint16_t money = 0;       // +$27
+    std::uint8_t loot_chance = 0;  // +$29, in 128steln
+};
+
+// Ein Layout für beide Herkünfte: Monsterblöcke stehen in der ROM, die von Junge ($0A26) und Hund ($0A70) im WRAM
+// (Bank $8E spiegelt dort den unteren Speicher). Wirft std::runtime_error, wenn block kürzer als kStatsSize ist.
+FighterStats parse_fighter_stats(Bytes block);
+
+// Datensicht der Kampfregeln auf die geprüfte ROM (docs/conventions.md, "Daten zur Laufzeit"). Der Konstruktor ist
+// die Extraktionsgrenze und wirft, wenn die Bänke fehlen; danach liest die Sicht ohne Ausnahmen.
+class CombatRom {
+public:
+    explicit CombatRom(Bytes rom);
+    // $8FB9BC-$8FBA24: Zeile nach dem Ausweichen des Ziels, Spalte nach der Trefferzahl des Angreifers (0 bis 100,
+    // hit_chance). Liest wie das Original auch hinter der Tabelle weiter, wenn das Ausweichen über 102 liegt.
+    std::uint16_t hit_threshold(std::uint16_t evade, std::uint16_t chance) const;
+    // Werteblock $8E:record eines Monsters. Nur record ab $8000 liegt in der ROM (darunter parse_fighter_stats auf
+    // dem WRAM).
+    FighterStats monster_stats(std::uint16_t record) const;
+
+private:
+    Bytes rom_;
+};
+
+}  // namespace evermore::combat

@@ -1,0 +1,102 @@
+#include "combat/rules.h"
+
+#include "core/bytes.h"
+
+namespace evermore::combat {
+namespace {
+
+constexpr std::uint16_t kWeaponBazooka = 0x1A;  // $0ABA
+constexpr std::uint16_t kMaxDamage = 999;
+constexpr std::uint16_t kMaxLevel = 99;
+
+// $80AD61: oberes Wort von n * Zufallswort, also eine Zahl in 0 bis n - 1.
+std::uint16_t scaled(std::uint16_t n, std::uint16_t value) {
+    return static_cast<std::uint16_t>((static_cast<std::uint32_t>(n) * value) >> 16);
+}
+
+// $8FC00B-$8FC010: Stärke minus Verteidigung / 4, noch ohne die Untergrenze.
+std::uint16_t unclamped_base(std::uint16_t power, std::uint16_t defense) {
+    return wrap16(power - (defense >> 2));
+}
+
+}  // namespace
+
+std::uint16_t hit_chance(const FighterStats& attacker, const HitContext& context) {
+    const bool partner = context.target_is_partner && (attacker.flags & 0x0002) != 0;
+    std::uint16_t chance = wrap16(partner ? attacker.hit - 29 : attacker.hit + 1);
+    if (!context.attacker_in_party && context.monster_penalty) chance = wrap16(chance - 10);
+    if (negative16(chance)) chance = 0;
+    if (!cmp_negative(chance, 100)) chance = 100;
+    return chance & 0xFFFC;
+}
+
+bool roll_hit(std::uint16_t threshold, RandomSource& random) {
+    if (threshold == 0) return false;
+    return (random.draw(false) & 0x7FFF) < threshold;
+}
+
+bool immune_to_projectiles(const FighterStats& target) {
+    return (target.flags & 0x0010) != 0;
+}
+
+std::uint16_t attack_power(const AttackSource& source) {
+    const bool butt = source.is_boy && source.weapon == kWeaponBazooka;
+    const std::uint16_t power = butt ? source.butt_power : source.attack;
+    if (cmp_negative(source.charge, 0x200)) return power >> 2;
+    if (cmp_negative(source.charge, 0x400)) return power >> 1;
+    if (cmp_negative(source.charge, 0x800)) return power;
+    if (cmp_negative(source.charge, 0xC00)) return wrap16(power << 1);
+    return wrap16(power << 2);
+}
+
+std::uint16_t damage_base(std::uint16_t power, std::uint16_t defense) {
+    const std::uint16_t base = unclamped_base(power, defense);
+    return cmp_negative(base, 1) ? std::uint16_t{1} : base;
+}
+
+std::uint16_t roll_damage(std::uint16_t power, std::uint16_t defense, RandomSource& random) {
+    // Der Übertrag stammt aus CMP #1 ($8FC013) vor der Untergrenze: er fehlt nur, wenn Stärke und Verteidigung / 4
+    // gleich sind.
+    const bool carry = unclamped_base(power, defense) != 0;
+    const std::uint16_t base = damage_base(power, defense);
+    const std::uint16_t r = scaled(wrap16(base + 1), random.draw(carry));
+    return wrap16(3 * base + 2 * r) >> 2;
+}
+
+DamageEntry enter_damage(std::uint16_t damage, std::uint16_t state, std::uint16_t flags14, std::uint16_t flags) {
+    if ((state & 0x4000) != 0 || (flags14 & 0x010D) != 0) return {};
+    if ((flags14 & 0x0002) != 0) return {0, 0x0080};  // geblockt
+    if ((flags & 0x2000) != 0) damage >>= 1;          // halbiert
+    if (damage > kMaxDamage) damage = kMaxDamage;
+    return {damage, 0x0438};
+}
+
+bool roll_loot(std::uint8_t chance, RandomSource& random) {
+    // Übertrag 0 aus CMP #500 der Geldroutine davor ($8F868D). Gibt ein Monster 500 oder mehr, geht sie einen anderen
+    // Weg (Meldung), dessen Übertrag nicht hergeleitet ist.
+    return (random.draw(false) & 0x7F) < chance;
+}
+
+std::uint32_t add_money(std::uint32_t money, std::uint16_t reward) {
+    return money + reward;
+}
+
+ExperienceRecipients experience_recipients(std::uint16_t flags2261, std::uint16_t dog_hp) {
+    return {(flags2261 & 0x0002) == 0, dog_hp != 0 && (flags2261 & 0x0001) == 0};
+}
+
+ExperienceGain gain_experience(PartyMember who, const Experience& now, std::uint32_t reward) {
+    if (!cmp_negative(now.level, kMaxLevel)) return {now.total, false};
+    const std::uint32_t total = now.total + reward;
+    const std::uint16_t high = static_cast<std::uint16_t>(total >> 16);
+    const std::uint16_t next_high = static_cast<std::uint16_t>(now.next_level >> 16);
+    if (cmp_negative(high, next_high)) return {total, false};
+    if (high != next_high) return {total, true};
+    const std::uint16_t low = static_cast<std::uint16_t>(total);
+    const std::uint16_t next_low = static_cast<std::uint16_t>(now.next_level);
+    // Junge und Hund vergleichen das untere Wort verschieden: $8F82B4 ohne Vorzeichen (BCC), $8F82F6 mit (BMI).
+    const bool below = who == PartyMember::Boy ? low < next_low : cmp_negative(low, next_low);
+    return {total, !below};
+}
+
+}  // namespace evermore::combat

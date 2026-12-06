@@ -20,6 +20,7 @@ app/ launcher/ setup/          programs: evermore.exe, launcher, installer
   engine/scene  engine/debug   scenes (boot, name entry, load menu, intro, field), overlay and slot menu
   engine/script engine/sprite  script VM, actors, animation VM, sprite output
   engine/text   engine/world   text and windows, maps, movement and collision
+  engine/combat                combat rules, no state of their own
   engine/gfx    engine/audio   PPU renderer, sound driver port (APU)
   engine/platform              window, Direct3D 11 presenter, audio out
   engine/codec  engine/rom  engine/save  engine/core
@@ -31,6 +32,7 @@ app/ launcher/ setup/          programs: evermore.exe, launcher, installer
 | `rom` | recognizes the six retail releases, loads the ROM, strips a copier header |
 | `codec` | LZSS, the 2D word codec of the map grid, the 16-mode tile codec |
 | `world` | map blobs (header, triggers, families, blocks, animation), collision, step width, camera |
+| `combat` | the rules of a fight as pure functions (hit roll, attack strength, damage, loot, money, experience) and the data view of stat records and the hit threshold table (`CombatRom`). Depends on `core` only, draws nothing, random numbers come in through `RandomSource`. No scene calls it yet |
 | `text` | the game's text engine: dialogue tables, two variable-width fonts, windows |
 | `script` | the event script VM (`vm`, `ops`, `expr`), the main-loop pieces the scripts rely on |
 | `sprite` | actors (position, layer, frame, palette), the animation VM, the data view of metasprites, and the SNES output (display list, OAM, sprite character uploads, OBJ palettes) |
@@ -69,8 +71,8 @@ keys (window) -> KeyMap -> pad bits -> Flow::step -> current Scene::step
 
 Tests drive the same classes the game uses, without a window, sound or real time:
 
-- `PassClock` and the trace of a Mesen run map oracle frames to engine ticks (`tests/support.h`). While the original loads a song its NMI is off, so the clock keeps those frames on the picture of the music command.
-- On the first playable map (70) the original loses ticks when scripts load songs and in the menus. The E2E test reads a recording of its main-loop passes (`.local/field/trace-map70/passes.txt`, how to make it: [slice.md](slice.md)): step n after the hand-over is pass n of the original, keys and checkpoints of an oracle frame belong to the pass that had started by then, and after every pass the boy and the camera are compared with the trace. Without the recording the keys are fed by frame number and the test case counts as skipped.
+- `PassClock` and the trace of a Mesen run map oracle frames to engine ticks (`tests/support.h`).
+- `combat::RandomSource` lets a test set the four words of the random generator as recorded; `tests/test_combat.cpp` replays the hit and damage rolls of the combat runs of secret-of-evermore-re this way.
 - `IntroSeam` lets the comparison with the oracle align one value that depends on when the player pressed START in the original. The game never sets it.
 - `IntroScene::set_bolt_rng` feeds the recorded random state of the original into the lightning bolts of the intro. The original stirs it in its idle loop, and the shape of the bolts decides which sprite slots are used. The same random numbers set the screen shake, and with it which map cells the streaming writes.
 - `GameSetup::skip_intro` is off by default, so tests, the gallery and oracle comparisons play every film as the original.
