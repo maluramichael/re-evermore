@@ -12,16 +12,29 @@
 // CGRAM: Zeilen 1 bis 7 aus den Palettenfamilien; Farbzyklen drehen Abschnitte davon ($90D582).
 // Register: Mode 1, BG1/BG2 16x16, TM/TS/CGADSUB/CGWSEL aus dem Raumkopf, Scrollwerte aus der Kamera nach der
 // Scrollart des Raums (Kopfbyte 8, $7E241F).
-// Noch nicht nachgebaut: HUD (BG3), Objekte aus Abschnitt 3 (Türen, die Skripte stempeln), Kameragrenzen, die
+// HUD: Kasten der Lebenspunkte auf BG3 (draw_hud).
+// Noch nicht nachgebaut: Objekte aus Abschnitt 3 (Türen, die Skripte stempeln), Kameragrenzen, die
 // Scrollarten 1, 4 und 5.
 #include <array>
 #include <cstdint>
+#include <optional>
+#include <span>
 #include <vector>
 
 #include "gfx/ppu.h"
 #include "world/room.h"
 
 namespace evermore {
+
+// HUD auf BG3: Kasten mit Lebenspunkten je Figur. Grafik und Farben lädt $CF86E6 (Zeichen $3E9-$3FE nach VRAM
+// $3E90 aus $C4:3D44, CGRAM 8-15 aus $C4:3EA4), den Kasten (10x3 Einträge, Vorlage $CF8000) zeichnet $CF9133.
+// Zeichen $3FE überschreibt danach ein anderer Teil des Spiels (in allen Prüfpunkten $00 oder $FF), er fehlt hier.
+struct HudAssets {
+    std::vector<std::uint8_t> chars;        // Zeichen $3E9-$3FD, 0x150 Byte, 2 bpp
+    std::array<std::uint16_t, 8> colors{};  // CGRAM 8-15 (BG3-Paletten 2 und 3)
+    std::array<std::uint16_t, 30> box{};    // Zeile für Zeile
+};
+HudAssets read_hud_assets(std::span<const std::uint8_t> rom);
 
 // Was beim Kartenwechsel im WRAM stehen bleibt und in VRAM landet:
 // - Bank $7F: der Lader schreibt nur Zeigertabelle ($7F0000, w*h Wörter), Stempel (8-Byte-Sätze BG1, BG2,
@@ -73,7 +86,15 @@ public:
     // den Takten dieses Bildes. nmi() überträgt die Warteschlange (zu Beginn jedes Spielbilds aufrufen).
     void nmi();
 
-    // Schreibt VRAM ($0000-$0FFF Tilemaps, $4000-$BFFF Zeichen), CGRAM-Zeilen 1 bis 7 und die BG-Register.
+    // HUD-Kasten einer Figur an Spalte col, Zeile row der BG3-Tilemap ($051D/$051F je Figur) mit Lebenspunkten
+    // hp von max_hp ($CF9150: hp rechtsbündig vor dem "/", max_hp linksbündig dahinter, Ziffern ohne führende Nullen
+    // wie $80870C). Geprüft sind zweistellige Werte (Prüfpunkte 70 bis 73: 30/30). Die Mittelzeile zeigt $2BFF wie in
+    // den Prüfpunkten; den Balken darunter zeichnen Sprites.
+    void draw_hud(const HudAssets& hud, int col, int row, int hp, int max_hp);
+
+    // Schreibt VRAM ($0000-$0FFF Tilemaps, $4000-$BFFF Zeichen), CGRAM-Zeilen 1 bis 7 und die BG-Register; mit HUD
+    // dazu dessen Zeichen, CGRAM 8-15, die Kasten-Einträge der BG3-Tilemap ($1000) und BG3 auf dem Hauptschirm.
+    // Den Rest von BG3 (Textfenster) schreibt die Textanzeige.
     void write(PpuState& s) const;
 
     // Einstieg mitten im Spiel aus einem WRAM-Abzug (128 KB, $7E0000 bei 0): Kamera, Parallaxe, Animations- und
@@ -114,6 +135,8 @@ private:
     std::vector<std::pair<int, std::uint8_t>> vram_queue_;   // VRAM-Byteadresse, Wert
     std::vector<std::pair<int, std::uint16_t>> cgram_queue_;  // Farbnummer, Wert
     std::vector<std::uint8_t> grid_;  // Bank $7F (64 KB), siehe load_bank7f
+    std::optional<HudAssets> hud_;
+    std::vector<std::pair<int, std::uint16_t>> hud_cells_;  // Index in der BG3-Tilemap, Eintrag
     int cam_x_ = 0, cam_y_ = 0;
     int columns_ = 17;  // $0FAE
 };

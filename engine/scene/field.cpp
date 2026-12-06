@@ -365,6 +365,51 @@ void FieldScene::write(PpuState& s) const {
     r.ts = room_.header[5];
     r.cgadsub = room_.header[6];
     r.cgwsel = room_.header[7];
+    if (!hud_) return;
+    std::copy(hud_->chars.begin(), hud_->chars.end(), s.vram.begin() + 0x3E90);
+    for (std::size_t i = 0; i < 8; ++i) s.cgram[8 + i] = hud_->colors[i];
+    for (const auto& [idx, v] : hud_cells_) {
+        s.vram[0x1000 + 2 * static_cast<std::size_t>(idx)] = static_cast<std::uint8_t>(v);
+        s.vram[0x1000 + 2 * static_cast<std::size_t>(idx) + 1] = static_cast<std::uint8_t>(v >> 8);
+    }
+    r.bgsc[2] = 0x08;  // BG3-Tilemap Wort $0800, 32x32
+    r.bg34nba = 0x00;  // BG3-Zeichen ab Wort $0000 (die HUD-Zeichen $3E9-$3FE liegen unter $4000)
+    r.hofs[2] = 0;     // Schatten $0116/$0118 im Feld: 0 und $FFFF
+    r.vofs[2] = 0x3FF;
+    r.tm |= 0x04;
+}
+
+HudAssets read_hud_assets(std::span<const std::uint8_t> rom) {
+    // HiROM: $C4:3D44 liegt in der Datei bei 0x043D44, $CF:8000 bei 0x0F8000.
+    auto u16 = [&](std::size_t o) { return static_cast<std::uint16_t>(rom[o] | rom[o + 1] << 8); };
+    HudAssets h;
+    h.chars.assign(rom.begin() + 0x043D44, rom.begin() + 0x043D44 + 0x150);
+    for (std::size_t i = 0; i < 8; ++i) h.colors[i] = u16(0x043EA4 + 2 * i);
+    for (std::size_t i = 0; i < 30; ++i) h.box[i] = u16(0x0F8000 + 2 * i);
+    return h;
+}
+
+void FieldScene::draw_hud(const HudAssets& hud, int col, int row, int hp, int max_hp) {
+    hud_ = hud;
+    std::array<std::uint16_t, 30> box = hud.box;
+    for (int i = 11; i < 19; ++i) box[static_cast<std::size_t>(i)] = 0x2BFF;  // Mittelzeile wie in den Prüfpunkten
+    auto digits = [](int v) {
+        std::vector<std::uint16_t> d;
+        do {
+            d.insert(d.begin(), static_cast<std::uint16_t>(0x2BEC + v % 10));  // Ziffer 0 ist Zeichen $3EC
+            v /= 10;
+        } while (v > 0);
+        return d;
+    };
+    // Obere Zeile ab Spalte 2: sieben Plätze, vorbelegt mit der Kante $2BE9; hp endet vor Platz 3 ("/" $2BF8).
+    const auto h = digits(hp), m = digits(max_hp);
+    for (std::size_t i = 0; i < h.size() && i < 3; ++i) box[2 + 3 - h.size() + i] = h[i];
+    box[5] = 0x2BF8;
+    for (std::size_t i = 0; i < m.size() && i < 3; ++i) box[6 + i] = m[i];
+    hud_cells_.clear();
+    for (int r = 0; r < 3; ++r)
+        for (int c = 0; c < 10; ++c)
+            hud_cells_.emplace_back(((row + r) & 31) * 32 + ((col + c) & 31), box[static_cast<std::size_t>(r * 10 + c)]);
 }
 
 }  // namespace evermore

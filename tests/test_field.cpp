@@ -76,6 +76,8 @@ EVERMORE_TEST_DATA(field_matches_oracle) {
     load_rom(std::wstring(rom_path.begin(), rom_path.end()), rom);
     if (rom.empty()) return check(false, "Europa-ROM geladen");
     std::map<int, std::unique_ptr<Room>> rooms;
+    const HudAssets hud = read_hud_assets(rom);
+    int hud_checked = 0, hud_ok = 0;
     int checked = 0, chars_ok = 0, cg_ok = 0, cg_checked = 0, regs_ok = 0, regs_checked = 0, map_ok = 0;
     for (const auto& dir : dirs) {
         std::vector<std::uint8_t> wram;
@@ -107,6 +109,12 @@ EVERMORE_TEST_DATA(field_matches_oracle) {
             fresh.vofs[l] = full(word(wram, 0x0110 + 4 * static_cast<std::size_t>(l)), want.regs.vofs[l]);
         }
         fresh.fill_tilemaps();
+        // HUD: an, wenn $0B29 Bit 0 gesetzt ist ($CF9139); Lage, Lebenspunkte und Stufe des Jungen (Figur $4E89)
+        // aus dem WRAM; den Höchstwert liest $CF91B1 über den Zeiger bei Figur+$60 (Werteblock im WRAM) an +$0F.
+        const bool hud_on = (wram[0x0B29] & 1) != 0;
+        if (hud_on)
+            field.draw_hud(hud, word(wram, 0x051D), word(wram, 0x051F), word(wram, 0x4E89 + 0x2A),
+                           word(wram, (word(wram, 0x4E89 + 0x60) + 0x0F) & 0x1FFF));
         PpuState got = want;
         field.write(got);
         const std::string name = dir.filename().string();
@@ -180,11 +188,37 @@ EVERMORE_TEST_DATA(field_matches_oracle) {
                       regs ? "gleich" : "anders", field.hofs[0], field.hofs[1], field.vofs[0], field.vofs[1],
                       word(wram, 0x010E), word(wram, 0x0112), word(wram, 0x0110), word(wram, 0x0114), head, header ? "gleich" : "anders", bad_map, cells);
         check(bad_chars == 0 && bad_cg == 0 && regs && header && bad_map == 0, msg);
+        if (hud_on) {
+            // Kasten (3 x 10 Einträge), HUD-Zeichen, CGRAM 8-15, BG3-Register und BG3 auf dem Hauptschirm.
+            int bad = 0;
+            const int col = word(wram, 0x051D), row = word(wram, 0x051F);
+            for (int r = 0; r < 3; ++r)
+                for (int c = 0; c < 10; ++c) {
+                    const std::size_t o = 0x1000 + 2 * static_cast<std::size_t>(((row + r) & 31) * 32 + ((col + c) & 31));
+                    bad += word(got.vram, o) != word(want.vram, o);
+                }
+            const int cells_bad = bad;
+            const bool chars_same =
+                std::equal(got.vram.begin() + 0x3E90, got.vram.begin() + 0x3FE0, want.vram.begin() + 0x3E90);
+            int colors_bad = 0;
+            for (std::size_t i = 8; i < 16; ++i) colors_bad += got.cgram[i] != want.cgram[i];
+            const bool bg3 = g.bgsc[2] == w.bgsc[2] && g.bg34nba == w.bg34nba && g.hofs[2] == w.hofs[2] &&
+                             g.vofs[2] == w.vofs[2] && (g.tm & 4) == (w.tm & 4);
+            bad += !chars_same + colors_bad + !bg3;
+            if (bad) std::printf("     %s HUD: Kasten %d anders, Zeichen %s, CGRAM 8-15 %d anders, BG3 %s (bgsc %02X/%02X nba %02X/%02X "
+                        "hofs %u/%u vofs %u/%u)\n",
+                        name.c_str(), cells_bad, chars_same ? "gleich" : "anders", colors_bad, bg3 ? "gleich" : "anders",
+                        g.bgsc[2], w.bgsc[2], g.bg34nba, w.bg34nba, g.hofs[2], w.hofs[2], g.vofs[2], w.vofs[2]);
+            ++hud_checked;
+            hud_ok += bad == 0;
+            check(bad == 0, name + ": HUD " + std::to_string(bad) + " Abweichungen (Kasten, Zeichen, CGRAM 8-15, BG3)");
+        }
     }
     evermore::test::progress("field_checkpoints_chars", chars_ok, checked);
     evermore::test::progress("field_checkpoints_cgram", cg_ok, cg_checked);
     evermore::test::progress("field_checkpoints_regs", regs_ok, regs_checked);
     evermore::test::progress("field_checkpoints_tilemap", map_ok, checked);
+    evermore::test::progress("field_checkpoints_hud", hud_ok, hud_checked);
 }
 
 // Bildfolge: Mesen-Aufnahme desselben Laufs wie das Orakel (secret-of-evermore-re/tools/field/capture.py,
