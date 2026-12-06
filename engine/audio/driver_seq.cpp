@@ -6,6 +6,7 @@
 // nachgebauten: $EF Note mit eigenem Tonhöhenbyte, $F0 Spurende, $F2 Lautstärke, $F3 Priorität, $F5 Instrument,
 // $F6 Schleifenanfang, $F8/$FD/$FF feste Pausen, $FA Tempo-Schritt, $FB Panorama).
 #include "audio/driver.h"
+#include "audio/driver_ram.h"
 
 namespace evermore::audio {
 
@@ -25,7 +26,7 @@ void Driver::seq_tick() {
     }
     A = static_cast<std::uint8_t>(m(0x88) - 1);
     t(3 + 2);
-    m(0x8B) = A;
+    m(ram::kTrack) = A;
     t(4);
     for (;;) {
         mark(0x16FF);
@@ -41,9 +42,9 @@ void Driver::seq_tick() {
         }
         X = A;
         t(2);
-        m(0x8B) = A;
+        m(ram::kTrack) = A;
         t(4);
-        A = m(static_cast<std::uint16_t>(0x0366 + X));
+        A = m(static_cast<std::uint16_t>(tab::kTrackState + X));
         t(5);
         X = A;
         t(2);
@@ -53,14 +54,14 @@ void Driver::seq_tick() {
             mark(0x1746);
             t(8);
             poll();
-            X = m(0x8B);
+            X = m(ram::kTrack);
             t(3);
-            --m(static_cast<std::uint16_t>(0xB7 + X));
+            --m(static_cast<std::uint16_t>(tab::kTrackWait + X));
             t(5);
-            if (!br(m(static_cast<std::uint16_t>(0xB7 + X)) != 0)) {
+            if (!br(m(static_cast<std::uint16_t>(tab::kTrackWait + X)) != 0)) {
                 A = 4;
                 t(2);
-                m(static_cast<std::uint16_t>(0x0366 + X)) = A;
+                m(static_cast<std::uint16_t>(tab::kTrackState + X)) = A;
                 t(6 + 3);
                 seq_track(X);
             }
@@ -82,13 +83,13 @@ void Driver::seq_tick() {
 // $176A: Spuren nach Priorität ($02B2+X) in die Liste $0107 einsortieren, wenn sich etwas geändert hat
 void Driver::seq_priority() {
     mark(0x176A);
-    if (!(m(0x07) & 0x40)) {
+    if (!(m(ram::kState7) & 0x40)) {
         t(7);
         t(5);
         return;
     }
     t(5);
-    m(0x07) &= static_cast<std::uint8_t>(~0x40);
+    m(ram::kState7) &= static_cast<std::uint8_t>(~0x40);
     t(4);
     X = m(0x88);
     t(3);
@@ -176,9 +177,9 @@ void Driver::seq_release(std::uint8_t xv) {
         t(5);
         return;
     }
-    A = static_cast<std::uint8_t>(0x01 | m(static_cast<std::uint16_t>(0x0246 + Y)));
+    A = static_cast<std::uint8_t>(0x01 | m(static_cast<std::uint16_t>(tab::kVoiceCtl + Y)));
     t(2 + 5);
-    m(static_cast<std::uint16_t>(0x0246 + Y)) = A;
+    m(static_cast<std::uint16_t>(tab::kVoiceCtl + Y)) = A;
     t(6);
     A = 1;
     t(2);
@@ -193,13 +194,13 @@ void Driver::seq_release(std::uint8_t xv) {
 void Driver::seq_reduce(std::uint8_t a, std::uint8_t y) {
     m(0x3A) = a;
     t(4);
-    A = static_cast<std::uint8_t>(m(static_cast<std::uint16_t>(0x0067 + y)) & 0x80);
+    A = static_cast<std::uint8_t>(m(static_cast<std::uint16_t>(tab::kVoiceFlags + y)) & 0x80);
     t(5 + 2);
     if (!br(A == 0)) {
         unsupported(0x1724);
         return;
     }
-    A = m(static_cast<std::uint16_t>(0x006F + y));
+    A = m(static_cast<std::uint16_t>(tab::kVoiceState + y));
     t(5 + 3);
     if (!br(A != m(0x3A))) {
         A = static_cast<std::uint8_t>(m(static_cast<std::uint16_t>(0x0012 + y)) >> 1);
@@ -233,27 +234,27 @@ std::uint8_t Driver::seq_idx5(std::uint8_t a) {
 std::uint8_t Driver::seq_byte() {
     t(8);
     poll();
-    X = m(0x8B);
+    X = m(ram::kTrack);
     t(3);
     return seq_byte_x();
 }
 
 // $1A2C: liest über einen selbstverändernden Befehl bei $1A36 (die Adresse wird nach $1A37/$1A38 geschrieben)
 std::uint8_t Driver::seq_byte_x() {
-    A = m(static_cast<std::uint16_t>(0x8F + X));
+    A = m(static_cast<std::uint16_t>(tab::kTrackPtrLo + X));
     t(4);
     m(0x1A37) = A;
     t(5);
-    A = m(static_cast<std::uint16_t>(0xA3 + X));
+    A = m(static_cast<std::uint16_t>(tab::kTrackPtrHi + X));
     t(4);
     m(0x1A38) = A;
     t(5);
     A = m(w16(0x1A37));
     t(4);
-    ++m(static_cast<std::uint16_t>(0x8F + X));
+    ++m(static_cast<std::uint16_t>(tab::kTrackPtrLo + X));
     t(5);
-    if (!br(m(static_cast<std::uint16_t>(0x8F + X)) != 0)) {
-        ++m(static_cast<std::uint16_t>(0xA3 + X));
+    if (!br(m(static_cast<std::uint16_t>(tab::kTrackPtrLo + X)) != 0)) {
+        ++m(static_cast<std::uint16_t>(tab::kTrackPtrHi + X));
         t(5);
     }
     t(5);
@@ -383,19 +384,19 @@ bool Driver::seq_command(std::uint16_t target) {
             t(4 + 4 + 3);
             return true;
         case 0x1A74:  // $F1: Lautstärke der Spur mit 16-Bit-Faktor skalieren
-            A = m(static_cast<std::uint16_t>(0x05C3 + X));
+            A = m(static_cast<std::uint16_t>(tab::kTrackVolume + X));
             t(5);
             t(8);
             A = static_cast<std::uint8_t>(seq_mul_ya(A, 0));
-            m(static_cast<std::uint16_t>(0x05C3 + X)) = A;
+            m(static_cast<std::uint16_t>(tab::kTrackVolume + X)) = A;
             t(6 + 4 + 3);
             return true;
         case 0x1C02:  // $FC: $07.3
-            m(0x07) |= 0x08;
+            m(ram::kState7) |= 0x08;
             t(4 + 4 + 3);
             return true;
         case 0x1C06:  // $F4: $07.7
-            m(0x07) |= 0x80;
+            m(ram::kState7) |= 0x80;
             t(4 + 4 + 3);
             return true;
         case 0x1BC8:  // $EA: Note der Spur loslassen
@@ -425,7 +426,7 @@ void Driver::seq_track(std::uint8_t) {
         if (unsupported_) return;
         if (pc == 0x1856) {
             mark(0x1856);
-            X = m(0x8B);
+            X = m(ram::kTrack);
             t(3);
             A = m(static_cast<std::uint16_t>(0x024E + X));
             t(5 + 2);
@@ -440,13 +441,13 @@ void Driver::seq_track(std::uint8_t) {
                 t(2);
                 A = m(static_cast<std::uint16_t>(w16(0x00) + 2));
                 t(6);
-                if (A == m(static_cast<std::uint16_t>(0x8F + X))) {
+                if (A == m(static_cast<std::uint16_t>(tab::kTrackPtrLo + X))) {
                     t(6);
                     Y = 3;
                     t(2);
                     A = m(static_cast<std::uint16_t>(w16(0x00) + 3));
                     t(6);
-                    if (A != m(static_cast<std::uint16_t>(0xA3 + X))) {  // CBNE $A3+X,$187D
+                    if (A != m(static_cast<std::uint16_t>(tab::kTrackPtrHi + X))) {  // CBNE $A3+X,$187D
                         t(8);
                         pc = 0x187D;
                         continue;
@@ -474,11 +475,12 @@ void Driver::seq_track(std::uint8_t) {
                         // noch einmal: zurück an den Schleifenanfang
                         Y = 0;
                         t(2);
-                        m(static_cast<std::uint16_t>(0x8F + X)) = m(w16(0x00));
+                        m(static_cast<std::uint16_t>(tab::kTrackPtrLo + X)) = m(w16(0x00));
                         t(6 + 5);
                         Y = 1;
                         t(2);
-                        m(static_cast<std::uint16_t>(0xA3 + X)) = m(static_cast<std::uint16_t>(w16(0x00) + 1));
+                        m(static_cast<std::uint16_t>(tab::kTrackPtrHi + X)) =
+                            m(static_cast<std::uint16_t>(w16(0x00) + 1));
                         t(6 + 5 + 3);
                         pc = 0x187D;
                         continue;
@@ -495,20 +497,22 @@ void Driver::seq_track(std::uint8_t) {
                     t(5 + 2 + 6 + 6);
                     Y = m(0x02);
                     t(3);
-                    m(static_cast<std::uint16_t>(0x05C3 + X)) = m(static_cast<std::uint16_t>(0xFE00 + Y));
+                    m(static_cast<std::uint16_t>(tab::kTrackVolume + X)) = m(static_cast<std::uint16_t>(0xFE00 + Y));
                     t(5 + 6);
                     const int l0 = m(0x00) + 0x0A;
-                    m(static_cast<std::uint16_t>(0x8F + X)) = static_cast<std::uint8_t>(l0);
+                    m(static_cast<std::uint16_t>(tab::kTrackPtrLo + X)) = static_cast<std::uint8_t>(l0);
                     t(3 + 2 + 2 + 5);
-                    m(static_cast<std::uint16_t>(0xA3 + X)) = static_cast<std::uint8_t>(m(0x01) + (l0 > 0xFF ? 1 : 0));
+                    m(static_cast<std::uint16_t>(tab::kTrackPtrHi + X)) =
+                        static_cast<std::uint8_t>(m(0x01) + (l0 > 0xFF ? 1 : 0));
                     t(3 + 2 + 5);
                     Y = 9;
                     t(2);
-                    const int l1 = m(static_cast<std::uint16_t>(lp + 9)) + m(static_cast<std::uint16_t>(0x8F + X));
-                    m(static_cast<std::uint16_t>(0x8F + X)) = static_cast<std::uint8_t>(l1);
+                    const int l1 =
+                        m(static_cast<std::uint16_t>(lp + 9)) + m(static_cast<std::uint16_t>(tab::kTrackPtrLo + X));
+                    m(static_cast<std::uint16_t>(tab::kTrackPtrLo + X)) = static_cast<std::uint8_t>(l1);
                     t(6 + 2 + 4 + 5);
-                    m(static_cast<std::uint16_t>(0xA3 + X)) =
-                        static_cast<std::uint8_t>(m(static_cast<std::uint16_t>(0xA3 + X)) + (l1 > 0xFF ? 1 : 0));
+                    m(static_cast<std::uint16_t>(tab::kTrackPtrHi + X)) = static_cast<std::uint8_t>(
+                        m(static_cast<std::uint16_t>(tab::kTrackPtrHi + X)) + (l1 > 0xFF ? 1 : 0));
                     t(4 + 2 + 5);
                     ++m(static_cast<std::uint16_t>(0x024E + X));
                     t(5 + 2 + 6 + 3);
@@ -533,7 +537,7 @@ void Driver::seq_track(std::uint8_t) {
             t(2 + 2 + 2);
             Y = A;
             t(2);
-            m(0x189C) = m(static_cast<std::uint16_t>(0x1C51 + Y));
+            m(0x189C) = m(static_cast<std::uint16_t>(drv::kOpcodes + Y));
             t(5 + 5);
             m(0x189D) = m(static_cast<std::uint16_t>(0x1C52 + Y));
             t(5 + 5);
@@ -554,7 +558,7 @@ void Driver::seq_track(std::uint8_t) {
                     seq_release(X);
                     A = 0;
                     t(2);
-                    m(static_cast<std::uint16_t>(0x0366 + X)) = 0;
+                    m(static_cast<std::uint16_t>(tab::kTrackState + X)) = 0;
                     t(6);
                     --m(0x89);
                     t(4 + 3);
@@ -562,7 +566,7 @@ void Driver::seq_track(std::uint8_t) {
                 case 0x1AA0:  // $F2: Lautstärke der Spur
                     t(8);
                     A = seq_byte();
-                    m(static_cast<std::uint16_t>(0x05C3 + X)) = A;
+                    m(static_cast<std::uint16_t>(tab::kTrackVolume + X)) = A;
                     t(6 + 3);
                     pc = 0x1856;
                     continue;
@@ -571,7 +575,7 @@ void Driver::seq_track(std::uint8_t) {
                     A = seq_byte();
                     m(static_cast<std::uint16_t>(0x02B2 + X)) = A;
                     t(6);
-                    m(0x07) |= 0x40;
+                    m(ram::kState7) |= 0x40;
                     t(4 + 4 + 3);
                     pc = 0x1856;
                     continue;
@@ -595,12 +599,12 @@ void Driver::seq_track(std::uint8_t) {
                 case 0x1ABE:  // $FE: Pause 128
                     A = target == 0x1AB6 ? 0x40 : target == 0x1ABA ? 0x20 : target == 0x1ABE ? 0x80 : 0x00;
                     t(2 + 4);
-                    m(static_cast<std::uint16_t>(0xB7 + X)) = A;
+                    m(static_cast<std::uint16_t>(tab::kTrackWait + X)) = A;
                     t(5);
                     t(8);  // CALL $1C0A
                     A = 2;
                     t(2);
-                    m(static_cast<std::uint16_t>(0x0366 + X)) = A;
+                    m(static_cast<std::uint16_t>(tab::kTrackState + X)) = A;
                     t(6 + 5 + 3);
                     return;
                 case 0x1AC6: {  // $F5: Instrument
@@ -653,9 +657,9 @@ void Driver::seq_track(std::uint8_t) {
                     t(6);
                     t(8);
                     seq_idx5(A);
-                    m(static_cast<std::uint16_t>(0xFD98 + Y)) = m(static_cast<std::uint16_t>(0x8F + X));
+                    m(static_cast<std::uint16_t>(0xFD98 + Y)) = m(static_cast<std::uint16_t>(tab::kTrackPtrLo + X));
                     t(4 + 6);
-                    m(static_cast<std::uint16_t>(0xFD34 + Y)) = m(static_cast<std::uint16_t>(0xA3 + X));
+                    m(static_cast<std::uint16_t>(0xFD34 + Y)) = m(static_cast<std::uint16_t>(tab::kTrackPtrHi + X));
                     t(4 + 6);
                     A = 0;
                     t(2);
@@ -686,7 +690,7 @@ void Driver::seq_track(std::uint8_t) {
                     const int s1 = A + m(static_cast<std::uint16_t>(0x064F + X)) + (s0 > 0xFF ? 1 : 0);
                     m(static_cast<std::uint16_t>(0x064F + X)) = static_cast<std::uint8_t>(s1);
                     t(5 + 6);
-                    A = m(static_cast<std::uint16_t>(0x05C3 + X));
+                    A = m(static_cast<std::uint16_t>(tab::kTrackVolume + X));
                     t(5);
                     Y = m(0x02);
                     t(3);
@@ -695,7 +699,7 @@ void Driver::seq_track(std::uint8_t) {
                     t(8);
                     A = static_cast<std::uint8_t>(seq_mul_ya(A, 0));
                     if (unsupported_) return;
-                    m(static_cast<std::uint16_t>(0x05C3 + X)) = A;
+                    m(static_cast<std::uint16_t>(tab::kTrackVolume + X)) = A;
                     t(6);
                     Y = m(0x02);
                     t(3);
@@ -703,9 +707,9 @@ void Driver::seq_track(std::uint8_t) {
                     t(2);
                     m(static_cast<std::uint16_t>(0xFC04 + Y)) = 0;
                     t(6);
-                    m(static_cast<std::uint16_t>(0xA3 + X)) = b1;
+                    m(static_cast<std::uint16_t>(tab::kTrackPtrHi + X)) = b1;
                     t(4 + 5);
-                    m(static_cast<std::uint16_t>(0x8F + X)) = b0;
+                    m(static_cast<std::uint16_t>(tab::kTrackPtrLo + X)) = b0;
                     t(4 + 5 + 3);
                     pc = 0x1856;
                     continue;
@@ -728,12 +732,12 @@ void Driver::seq_track(std::uint8_t) {
                 if (unsupported_) return;
                 A = len;
                 t(4);
-                m(static_cast<std::uint16_t>(0xB7 + X)) = A;
+                m(static_cast<std::uint16_t>(tab::kTrackWait + X)) = A;
                 t(5);
                 t(8);
                 A = 2;
                 t(2);
-                m(static_cast<std::uint16_t>(0x0366 + X)) = A;
+                m(static_cast<std::uint16_t>(tab::kTrackState + X)) = A;
                 t(6 + 5 + 3);
                 return;
             }
@@ -779,11 +783,11 @@ void Driver::seq_note(std::uint8_t dur) {
     t(6);
     m(0x8C) = 0x01;
     t(5);
-    if (br(m(0x07) & 0x80, 7, 5)) {  // BBC $07.7,$18E0: nach Befehl $F4 ohne neuen Anschlag
+    if (br(m(ram::kState7) & 0x80, 7, 5)) {  // BBC $07.7,$18E0: nach Befehl $F4 ohne neuen Anschlag
         --m(0x8C);
         t(4);
     }
-    m(0x07) &= static_cast<std::uint8_t>(~0x80);
+    m(ram::kState7) &= static_cast<std::uint8_t>(~0x80);
     t(4);
     A = dur;
     t(4);
@@ -795,12 +799,12 @@ void Driver::seq_note(std::uint8_t dur) {
 // $18E9: Note anschlagen: Dauer A, Stimme nach Priorität vergeben, Instrument und Tonhöhe setzen
 void Driver::seq_note_on(std::uint8_t a) {
     mark(0x18E9);
-    m(static_cast<std::uint16_t>(0xB7 + X)) = a;
+    m(static_cast<std::uint16_t>(tab::kTrackWait + X)) = a;
     t(5);
     t(8);  // CALL $1C0A
     A = 2;
     t(2);
-    m(static_cast<std::uint16_t>(0x0366 + X)) = A;
+    m(static_cast<std::uint16_t>(tab::kTrackState + X)) = A;
     t(6 + 5);
     A = static_cast<std::uint8_t>(m(static_cast<std::uint16_t>(0x037A + X)) & 0x01);
     t(5 + 2);
@@ -817,7 +821,7 @@ void Driver::seq_note_on(std::uint8_t a) {
     t(8);
     seq_release(X);
     if (unsupported_) return;
-    if (m(0x07) & 0x08) {
+    if (m(ram::kState7) & 0x08) {
         t(5);
         unsupported(0x18FF);
         return;
@@ -856,7 +860,7 @@ void Driver::seq_note_on(std::uint8_t a) {
         mark(0x1A22);
         ++m(0x8C);
         t(4);
-        m(0x07) &= static_cast<std::uint8_t>(~0x08);
+        m(ram::kState7) &= static_cast<std::uint8_t>(~0x08);
         t(4 + 5);
         return;
     }
@@ -882,7 +886,7 @@ void Driver::seq_note_on(std::uint8_t a) {
     t(2);
     Y = A;
     t(2);
-    X = m(0x8B);
+    X = m(ram::kTrack);
     t(3);
     m(static_cast<std::uint16_t>(0x0627 + X)) = A;
     t(6);
@@ -896,7 +900,7 @@ void Driver::seq_note_on(std::uint8_t a) {
     t(4);
     A = 1;
     t(2);
-    m(static_cast<std::uint16_t>(0x006F + Y)) = A;
+    m(static_cast<std::uint16_t>(tab::kVoiceState + Y)) = A;
     t(6);
     A = m(static_cast<std::uint16_t>(0x02B2 + X));
     t(5);
@@ -943,7 +947,7 @@ void Driver::seq_note_on(std::uint8_t a) {
         unsupported(0x19BA);
         return;
     }
-    A = m(static_cast<std::uint16_t>(0x05C3 + X));
+    A = m(static_cast<std::uint16_t>(tab::kTrackVolume + X));
     t(5);
     if (!br(!(A & 0x80))) {
         unsupported(0x19D2);
@@ -957,7 +961,7 @@ void Driver::seq_note_on(std::uint8_t a) {
     t(2);
     A = 0;
     t(2);
-    m(0x07) &= static_cast<std::uint8_t>(~0x01);
+    m(ram::kState7) &= static_cast<std::uint8_t>(~0x01);
     t(4);
     m(static_cast<std::uint16_t>(0x00DA + Y)) = 0;
     t(6);
@@ -967,9 +971,9 @@ void Driver::seq_note_on(std::uint8_t a) {
     t(3);
     Y = A;
     t(2);
-    A = static_cast<std::uint8_t>(m(static_cast<std::uint16_t>(0x0246 + Y)) | 0x02);
+    A = static_cast<std::uint8_t>(m(static_cast<std::uint16_t>(tab::kVoiceCtl + Y)) | 0x02);
     t(5 + 2);
-    m(static_cast<std::uint16_t>(0x0246 + Y)) = A;
+    m(static_cast<std::uint16_t>(tab::kVoiceCtl + Y)) = A;
     t(6);
     A = 0xFF;
     t(2);
@@ -1003,7 +1007,7 @@ void Driver::seq_note_on(std::uint8_t a) {
     mark(0x1A22);
     ++m(0x8C);
     t(4);
-    m(0x07) &= static_cast<std::uint8_t>(~0x08);
+    m(ram::kState7) &= static_cast<std::uint8_t>(~0x08);
     t(4 + 5);
 }
 

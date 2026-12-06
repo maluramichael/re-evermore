@@ -2,7 +2,7 @@
 # core und rom brauchen keine Fensterfunktionen und laufen ohne Fenster im Test.
 add_library(evermore_engine STATIC
   audio/apu.cpp audio/apu.h
-  audio/driver.cpp audio/driver_voice.cpp audio/driver_seq.cpp audio/driver.h
+  audio/driver.cpp audio/driver_voice.cpp audio/driver_seq.cpp audio/driver.h audio/driver_ram.h
   audio/song_data.cpp audio/song_data.h
   audio/sound.cpp audio/sound.h audio/wav.cpp audio/wav.h
   core/background.h

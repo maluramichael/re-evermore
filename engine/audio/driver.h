@@ -71,11 +71,15 @@ public:
 
 private:
     Apu& apu_;
+    // Register des SPC700 (Akkumulator, Index X, Index Y). Bewusst mit den Namen des Originals, damit jede Routine
+    // Zeile für Zeile neben der Disassemblierung lesbar bleibt (Kommentare nennen die Befehle).
     std::uint8_t A = 0, X = 0, Y = 0;
     std::uint16_t unsupported_ = 0;
     bool loader_ = true;  // vor dem ersten Einsprung läuft kein Treibercode (IPL-Lader des Tonchips)
 
-    // Takte und Speicher
+    // t(n): n SPC700-Takte vergehen lassen (DSP und Timer laufen mit). Die Zahlen hinter den Schritten sind die
+    // Taktzahlen der Originalbefehle in Programmreihenfolge, z. B. t(5 + 4) für MOV A,!abs; MOV dp,A.
+    // m(a): Byte a im Ton-RAM (Variablen des Treibers, Namen in audio/driver_ram.h).
     void t(int n) { apu_.ticks(n); }
     std::uint8_t& m(std::uint16_t a) { return apu_.ram[a]; }
     // Lesen über den Bus des SPC700: bei eingeblendetem IPL-ROM liefern $FFC0-$FFFF dessen Bytes (der Treiber liest
@@ -170,6 +174,9 @@ private:
     std::uint8_t voice_take();                                 // $0EF6
     std::uint8_t voice_none();                                 // $0EEF
     void voice_setup(std::uint8_t a);                          // $0F04
+    void voice_setup_echo(bool carry);                         // $0F6E
+    void voice_setup_envelopes();                              // $0FC1
+    void voice_setup_sound();                                  // $0FFF
     void table_ptr(std::uint8_t a, std::uint8_t y);            // $1063
     void lfo_setup();                                          // $11AC
     void env_step();                                           // $127C
