@@ -2,8 +2,6 @@
 // Europa-ROM alle 127 Karten und ein Pixelvergleich von Karte 16 mit dem Bild aus secret-of-evermore-re
 // (soe/room.py), das dort byte-genau gegen den Mesen2-Dump des Spiels geprüft ist (Raster, Stempel, Paletten,
 // Zeichen).
-#include <windows.h>
-
 #include <string>
 #include <vector>
 
@@ -12,7 +10,7 @@
 #include "core/sha1.h"
 #include "gfx/image.h"
 #include "gfx/room_draw.h"
-#include "rom/rom_check.h"
+#include "support.h"
 #include "world/room.h"
 
 using namespace evermore;
@@ -32,13 +30,6 @@ std::string bin(unsigned v, int n) {
     std::string s;
     for (int i = n - 1; i >= 0; --i) s += ((v >> i) & 1) ? '1' : '0';
     return s;
-}
-
-std::vector<std::uint8_t> load_europe(const std::string& rom_dir) {
-    std::vector<std::uint8_t> rom;
-    const std::string p = rom_dir + "/Secret of Evermore (Europe).sfc";
-    load_rom(std::wstring(p.begin(), p.end()), rom);
-    return rom;
 }
 
 std::string rgb_sha1(const Image& img) {
@@ -98,7 +89,7 @@ EVERMORE_TEST(room_slot_chr) {
 }
 
 EVERMORE_TEST_DATA(room_16_matches_reference) {
-    const auto rom = load_europe(rom_dir);
+    const auto rom = evermore::test::load_europe_rom(rom_dir);
     check(!rom.empty(), "Europa-ROM geladen");
     if (rom.empty()) return;
     const Room r = read_room(rom, 16);
@@ -114,15 +105,16 @@ EVERMORE_TEST_DATA(room_16_matches_reference) {
 EVERMORE_TEST_DATA(room_56_grass_counter) {
     // Karte 56 hat schneidbares Gras: der Rastercodec startet mit der Zahl der Grasquellen (fc4). Raster,
     // Stempel, Paletten und Zeichen des Python-Decoders sind dort gegen den Mesen2-Dump geprüft.
-    const auto rom = load_europe(rom_dir);
+    const auto rom = evermore::test::load_europe_rom(rom_dir);
     if (rom.empty()) return check(false, "Europa-ROM geladen");
     const Room r = read_room(rom, 56);
     check(r.width == 83 && r.height == 91 && r.stamps.size() == 1352, "Karte 56: 83x91 Zellen, 1352 Stempel");
-    check(rgb_sha1(draw_room(r)) == "5a031987d3832409f4552826fc4d12216be3ec02", "Karte 56 pixelgleich zum Referenzbild");
+    check(rgb_sha1(draw_room(r)) == "5a031987d3832409f4552826fc4d12216be3ec02",
+          "Karte 56 pixelgleich zum Referenzbild");
 }
 
 EVERMORE_TEST_DATA(room_all_decode) {
-    const auto rom = load_europe(rom_dir);
+    const auto rom = evermore::test::load_europe_rom(rom_dir);
     if (rom.empty()) return check(false, "Europa-ROM geladen");
     int ok = 0;
     for (int i = 0; i < kRoomCount; ++i) {

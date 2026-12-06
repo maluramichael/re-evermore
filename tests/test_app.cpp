@@ -1,17 +1,26 @@
 // evermore.exe als Ganzes: Kommandozeile und ein echter Start im Hintergrundmodus, unsichtbar für den Benutzer.
 #include <windows.h>
 
+#include <filesystem>
 #include <string>
 #include <vector>
 
 #include "check.h"
 #include "options.h"
+#include "support.h"
 
 using namespace evermore;
 using evermore::test::check;
 using evermore::test::skip;
 
 namespace {
+
+constexpr char kUsaRomName[] = "Secret of Evermore (USA).sfc";
+
+// Programm neben evermore_test.exe (tools/build.ps1 legt alle Exe in .local/bin).
+std::wstring sibling_exe(const wchar_t* name) {
+    return (std::filesystem::path(evermore::test::exe_dir()) / name).wstring();
+}
 
 struct Run {
     bool started = false;
@@ -37,9 +46,7 @@ BOOL CALLBACK find_window(HWND hwnd, LPARAM lp) {
 // beobachtet dabei das Fenster des Kindprozesses.
 Run run_engine(const std::wstring& args, DWORD timeout_ms) {
     Run r;
-    const std::string dir = evermore::test::exe_dir();
-    std::wstring exe(dir.begin(), dir.end());
-    exe += L"\\evermore.exe";
+    const std::wstring exe = sibling_exe(L"evermore.exe");
     std::wstring line = L"\"" + exe + L"\" " + args;
     std::vector<wchar_t> buf(line.begin(), line.end());
     buf.push_back(0);
@@ -114,9 +121,7 @@ namespace {
 // Startet re-evermore-setup.exe still; nur Aufrufe, die ablehnen und nichts installieren (sonst fasst der Test
 // Startmenü und Apps-Einträge des Benutzers an).
 DWORD run_setup(const std::wstring& args) {
-    const std::string dir = evermore::test::exe_dir();
-    std::wstring exe(dir.begin(), dir.end());
-    exe += L"\\re-evermore-setup.exe";
+    const std::wstring exe = sibling_exe(L"re-evermore-setup.exe");
     std::wstring line = L"\"" + exe + L"\" " + args;
     std::vector<wchar_t> buf(line.begin(), line.end());
     buf.push_back(0);
@@ -150,18 +155,20 @@ EVERMORE_TEST(setup_rejects_bad_roms) {
 }
 
 EVERMORE_TEST_DATA(setup_rejects_unsupported_release) {
-    const std::wstring us = std::wstring(rom_dir.begin(), rom_dir.end()) + L"\\Secret of Evermore (USA).sfc";
+    const std::wstring us = evermore::test::rom_file(rom_dir, kUsaRomName).wstring();
     if (GetFileAttributesW(us.c_str()) == INVALID_FILE_ATTRIBUTES) return skip("keine US-ROM im ROM-Ordner");
     check(run_setup(L"/S /rom \"" + us + L"\"") == 2, "Setup: US-ROM (noch) abgelehnt, Exitcode 2");
 }
 
 EVERMORE_TEST_DATA(app_rom_check_europe) {
-    const std::wstring dir(rom_dir.begin(), rom_dir.end());
-    check(run_engine(L"-rom \"" + dir + L"\\Secret of Evermore (Europe).sfc\" -check", 15000).exit_code == 0,
-          "Europa-ROM: Exitcode 0");
-    const std::wstring us = dir + L"\\Secret of Evermore (USA).sfc";
-    if (GetFileAttributesW(us.c_str()) != INVALID_FILE_ATTRIBUTES)
-        check(run_engine(L"-rom \"" + us + L"\" -check", 15000).exit_code == 2, "US-ROM (noch) abgelehnt: Exitcode 2");
+    const std::wstring eu = evermore::test::rom_file(rom_dir).wstring();
+    check(run_engine(L"-rom \"" + eu + L"\" -check", 15000).exit_code == 0, "Europa-ROM: Exitcode 0");
+}
+
+EVERMORE_TEST_DATA(app_rom_check_usa) {
+    const std::wstring us = evermore::test::rom_file(rom_dir, kUsaRomName).wstring();
+    if (GetFileAttributesW(us.c_str()) == INVALID_FILE_ATTRIBUTES) return skip("keine US-ROM im ROM-Ordner");
+    check(run_engine(L"-rom \"" + us + L"\" -check", 15000).exit_code == 2, "US-ROM (noch) abgelehnt: Exitcode 2");
 }
 
 namespace {
@@ -187,9 +194,7 @@ BOOL CALLBACK find_dialog(HWND hwnd, LPARAM lp) {
 
 LauncherRun run_launcher(const std::wstring& args) {
     LauncherRun r;
-    const std::string dir = evermore::test::exe_dir();
-    std::wstring exe(dir.begin(), dir.end());
-    exe += L"\\re-evermore-launcher.exe";
+    const std::wstring exe = sibling_exe(L"re-evermore-launcher.exe");
     std::wstring line = L"\"" + exe + L"\" " + args;
     std::vector<wchar_t> buf(line.begin(), line.end());
     buf.push_back(0);
@@ -229,8 +234,8 @@ EVERMORE_TEST(launcher_starts_invisible_and_quits) {
 EVERMORE_TEST_DATA(launcher_plays_room) {
     // -play mit gültiger ROM startet die Engine (im Hintergrundmodus mit -quit 1) und beendet sich mit 0;
     // mit fehlender ROM startet nichts und der Exitcode ist 1.
-    const std::wstring dir(rom_dir.begin(), rom_dir.end());
-    const LauncherRun ok = run_launcher(L"-play -rom \"" + dir + L"\\Secret of Evermore (Europe).sfc\"");
+    const std::wstring eu = evermore::test::rom_file(rom_dir).wstring();
+    const LauncherRun ok = run_launcher(L"-play -rom \"" + eu + L"\"");
     check(ok.exit_code == 0, "Launcher -play mit Europa-ROM: Exitcode 0");
     const LauncherRun bad = run_launcher(L"-play -rom \"Z:\\missing.sfc\"");
     check(bad.exit_code == 1, "Launcher -play ohne ROM: Exitcode 1");

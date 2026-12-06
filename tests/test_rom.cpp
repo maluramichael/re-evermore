@@ -9,33 +9,10 @@
 #include "check.h"
 #include "core/sha1.h"
 #include "rom/rom_check.h"
+#include "support.h"
 
 using namespace evermore;
 using evermore::test::check;
-
-namespace {
-
-std::wstring widen(const std::string& s) {
-    const int n = MultiByteToWideChar(CP_UTF8, 0, s.c_str(), -1, nullptr, 0);
-    std::wstring w(static_cast<size_t>(n > 0 ? n - 1 : 0), L'\0');
-    if (n > 1) MultiByteToWideChar(CP_UTF8, 0, s.c_str(), -1, w.data(), n);
-    return w;
-}
-
-std::vector<std::uint8_t> read_all(const std::string& path) {
-    std::vector<std::uint8_t> data;
-    FILE* f = nullptr;
-    if (_wfopen_s(&f, widen(path).c_str(), L"rb") || !f) return data;
-    std::fseek(f, 0, SEEK_END);
-    data.resize(static_cast<size_t>(std::ftell(f)));
-    std::fseek(f, 0, SEEK_SET);
-    const size_t got = std::fread(data.data(), 1, data.size(), f);
-    std::fclose(f);
-    data.resize(got);
-    return data;
-}
-
-}  // namespace
 
 EVERMORE_TEST(rom_known_table) {
     const auto& roms = known_roms();
@@ -96,10 +73,10 @@ EVERMORE_TEST_DATA(rom_check_real_releases) {
     // Jede vorhandene Fassung unter .local/roms wird mit Namen erkannt, nur Europa angenommen.
     int found = 0;
     for (const KnownRom& r : known_roms()) {
-        const std::string path = rom_dir + "/" + r.name + ".sfc";
-        if (GetFileAttributesW(widen(path).c_str()) == INVALID_FILE_ATTRIBUTES) continue;
+        const std::wstring path = evermore::test::rom_file(rom_dir, std::string(r.name) + ".sfc").wstring();
+        if (GetFileAttributesW(path.c_str()) == INVALID_FILE_ATTRIBUTES) continue;
         ++found;
-        const RomCheck c = check_rom_file(widen(path));
+        const RomCheck c = check_rom_file(path);
         check(c.name == r.name, std::string("erkannt: ") + r.name);
         check(c.status == (r.supported ? RomStatus::Supported : RomStatus::Unsupported),
               std::string(r.supported ? "angenommen: " : "abgelehnt: ") + r.name);
@@ -108,7 +85,8 @@ EVERMORE_TEST_DATA(rom_check_real_releases) {
     check(found >= 1, "mindestens die Europa-Fassung vorhanden (" + std::to_string(found) + " gefunden)");
 
     // Dieselbe ROM mit vorangestelltem Kopierkopf wird weiter erkannt.
-    std::vector<std::uint8_t> eu = read_all(rom_dir + "/Secret of Evermore (Europe).sfc");
+    std::vector<std::uint8_t> eu;
+    check(evermore::test::read_file(evermore::test::rom_file(rom_dir), eu), "Europa-ROM gelesen");
     std::vector<std::uint8_t> headed(512, 0);
     headed.insert(headed.end(), eu.begin(), eu.end());
     const RomCheck h = check_rom_bytes(headed.data(), headed.size());

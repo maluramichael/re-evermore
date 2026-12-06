@@ -8,8 +8,6 @@
 //   - Tilemaps BG1/BG2 im gestreamten Fenster (17 x 15 Zellen ab der Kamera); was außerhalb steht, hängt vom
 //     Weg der Kamera ab und prüft der Bildfolgen-Test
 // Orakel: <rom-ordner>/../oracle/<nn>-<name>/ oder EVERMORE_ORACLE.
-#include <windows.h>
-
 #include <algorithm>
 #include <cstdio>
 #include <cstdlib>
@@ -21,10 +19,11 @@
 #include <vector>
 
 #include "check.h"
+#include "core/bytes.h"
 #include "gfx/ppu_dump.h"
-#include "rom/rom_check.h"
 #include "scene/field.h"
 #include "scene/field_snes.h"
+#include "support.h"
 #include "world/room.h"
 
 using namespace evermore;
@@ -33,27 +32,14 @@ using evermore::test::skip;
 
 namespace {
 
-std::filesystem::path oracle_root(const std::string& rom_dir) {
-    char buf[MAX_PATH] = {};
-    const DWORD n = GetEnvironmentVariableA("EVERMORE_ORACLE", buf, MAX_PATH);
-    if (n > 0 && n < MAX_PATH) return std::filesystem::path(buf);
-    return std::filesystem::path(rom_dir).parent_path() / "oracle";
-}
+using evermore::test::read_file;
 
-bool read_all(const std::filesystem::path& p, std::vector<std::uint8_t>& out) {
-    FILE* f = nullptr;
-    if (_wfopen_s(&f, p.wstring().c_str(), L"rb") != 0 || !f) return false;
-    std::fseek(f, 0, SEEK_END);
-    const long n = std::ftell(f);
-    std::fseek(f, 0, SEEK_SET);
-    out.resize(n > 0 ? static_cast<std::size_t>(n) : 0);
-    const bool ok = out.empty() || std::fread(out.data(), 1, out.size(), f) == out.size();
-    std::fclose(f);
-    return ok;
+std::filesystem::path oracle_root(const std::string& rom_dir) {
+    return evermore::test::dump_dir(rom_dir, "EVERMORE_ORACLE", "oracle");
 }
 
 std::uint16_t word(const std::vector<std::uint8_t>& v, std::size_t byte) {
-    return static_cast<std::uint16_t>(v[byte] | v[byte + 1] << 8);
+    return read_u16(v, byte);
 }
 
 // Prüfpunkte, die die Feldszene schon abdeckt: Vorspann und erste spielbare Karte (01 bis 73). Danach folgen Kampf,
@@ -84,9 +70,7 @@ EVERMORE_TEST_DATA(field_matches_oracle) {
     if (dirs.empty()) {
         return skip("kein Orakel unter " + root.string());
     }
-    std::vector<std::uint8_t> rom;
-    const std::string rom_path = rom_dir + "/Secret of Evermore (Europe).sfc";
-    load_rom(std::wstring(rom_path.begin(), rom_path.end()), rom);
+    const std::vector<std::uint8_t> rom = evermore::test::load_europe_rom(rom_dir);
     if (rom.empty()) return check(false, "Europa-ROM geladen");
     std::map<int, std::unique_ptr<Room>> rooms;
     const HudAssets hud = read_hud_assets(rom);
@@ -94,7 +78,7 @@ EVERMORE_TEST_DATA(field_matches_oracle) {
     int checked = 0, chars_ok = 0, cg_ok = 0, cg_checked = 0, regs_ok = 0, regs_checked = 0, map_ok = 0;
     for (const auto& dir : dirs) {
         std::vector<std::uint8_t> wram;
-        if (!read_all(dir / "wram.bin", wram) || wram.size() < 0x20000) continue;
+        if (!read_file(dir / "wram.bin", wram) || wram.size() < 0x20000) continue;
         const int map = wram[0x0ADB];
         if (!field_map(map)) continue;
         PpuState want;
@@ -254,15 +238,10 @@ EVERMORE_TEST_DATA(field_matches_oracle) {
 // muss am Ende jedes Bildes dieselben BG-Zeichen, Tilemaps und CGRAM-Zeilen haben.
 // Aufnahme: <rom-ordner>/../field/cap5 oder EVERMORE_FIELD_CAPTURE.
 EVERMORE_TEST_DATA(field_sequence_matches_capture) {
-    std::filesystem::path dir;
-    {
-        char buf[MAX_PATH] = {};
-        const DWORD n = GetEnvironmentVariableA("EVERMORE_FIELD_CAPTURE", buf, MAX_PATH);
-        dir = n > 0 && n < MAX_PATH ? std::filesystem::path(buf)
-                                    : std::filesystem::path(rom_dir).parent_path() / "field" / "cap5";
-    }
+    const std::filesystem::path dir =
+        evermore::test::dump_dir(rom_dir, "EVERMORE_FIELD_CAPTURE", std::filesystem::path("field") / "cap5");
     std::vector<std::uint8_t> bin, ev;
-    if (!read_all(dir / "frames.bin", bin) || !read_all(dir / "events.txt", ev)) {
+    if (!read_file(dir / "frames.bin", bin) || !read_file(dir / "events.txt", ev)) {
         return skip("keine Feldaufnahme unter " + dir.string());
     }
     constexpr std::size_t kCg = 34, kMaps = kCg + 512, kChars = kMaps + 0x1800, kW0 = kChars + 0x8000,
@@ -293,9 +272,7 @@ EVERMORE_TEST_DATA(field_sequence_matches_capture) {
             p = e + 1;
         }
     }
-    std::vector<std::uint8_t> rom;
-    const std::string rom_path = rom_dir + "/Secret of Evermore (Europe).sfc";
-    load_rom(std::wstring(rom_path.begin(), rom_path.end()), rom);
+    const std::vector<std::uint8_t> rom = evermore::test::load_europe_rom(rom_dir);
     if (rom.empty()) return check(false, "Europa-ROM geladen");
 
     std::unique_ptr<Room> room;
@@ -349,7 +326,7 @@ EVERMORE_TEST_DATA(field_sequence_matches_capture) {
                 // Bank $7F beim Füllen gegen den Abzug, bis $A000 (dahinter legen andere Teile des Spiels Daten ab)
                 std::vector<std::uint8_t> want;
                 const std::vector<std::uint8_t> bank = out->carry().bank7f;
-                if (read_all(dir / ("bank7f_" + std::to_string(e.frame) + ".bin"), want) && want.size() == 0x10000) {
+                if (read_file(dir / ("bank7f_" + std::to_string(e.frame) + ".bin"), want) && want.size() == 0x10000) {
                     ++bank_checked;
                     const bool same = std::equal(bank.begin(), bank.begin() + 0xA000, want.begin());
                     bank_ok += same;

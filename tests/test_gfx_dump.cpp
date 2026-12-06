@@ -9,7 +9,8 @@
 // Reihen (Stand 06.12.2026, 119 Abzüge):
 //   attract  Einschalten ohne Eingabe, alle 150 Bilder bis 4500 (Logos, Demo auf den Karten 97, 24, 10, 25, 26 mit
 //            OBJ, HUD auf BG3, Nebenbild-Addition beim Boss, Abspann-Texte, Blenden, Austastung)
-//   mash     alle 100 Bilder bis 6000, gedacht mit START/A/B, lief aber ohne Controller an Port 1 (Eingaben wirkungslos):
+//   mash     alle 100 Bilder bis 6000, gedacht mit START/A/B, lief aber ohne Controller an Port 1 (Eingaben
+//   wirkungslos):
 //            eine zweite Stichprobe derselben Demo, andere Momente, dazu die Karten 16 und 84
 //   poke     Bild 3001 bis 3029 der Demo mit gesetzten Registern: Mosaik, Mode 0, 2, 3, 4 (Offset pro Kachel,
 //            Direktfarbe), Fenster mit allen Logiken, Clip/Verhindern, feste Farbe, alle OBSEL-Größen, Tilemap-Größen,
@@ -28,12 +29,9 @@
 //   ramPowerOnState=AllZeros, ein neuer Lauf kann um ein Bild versetzt liegen)
 // Der Aufruf setzt --snes.disableFrameSkipping=true als Vorsicht; gemessen auf 21 bewegten Bildern (600 bis 620)
 // ist screen.bin auch ohne den Schalter das Bild zu VRAM und Registern desselben Endes (alle pixelgleich).
-#include <windows.h>
-
 #include <algorithm>
 #include <cstdio>
 #include <cstdlib>
-#include <cstring>
 #include <filesystem>
 #include <string>
 #include <vector>
@@ -44,19 +42,17 @@
 #include "gfx/ppu_render.h"
 #include "gfx/room_draw.h"
 #include "gfx/room_ppu.h"
-#include "rom/rom_check.h"
+#include "support.h"
 #include "world/room.h"
 
 using namespace evermore;
 using evermore::test::check;
+using evermore::test::skip;
 
 namespace {
 
 std::filesystem::path dumps_root(const std::string& rom_dir) {
-    char buf[MAX_PATH] = {};
-    const DWORD n = GetEnvironmentVariableA("EVERMORE_PPU_DUMPS", buf, MAX_PATH);
-    if (n > 0 && n < MAX_PATH) return std::filesystem::path(buf);
-    return std::filesystem::path(rom_dir).parent_path() / "ppu-dumps";
+    return evermore::test::dump_dir(rom_dir, "EVERMORE_PPU_DUMPS", "ppu-dumps");
 }
 
 std::vector<std::filesystem::path> find_dumps(const std::filesystem::path& root) {
@@ -75,11 +71,10 @@ std::vector<std::filesystem::path> find_dumps(const std::filesystem::path& root)
 EVERMORE_TEST_DATA(gfx_render_matches_mesen_dumps) {
     const auto root = dumps_root(rom_dir);
     const auto dumps = find_dumps(root);
-    if (dumps.empty()) {
-        std::printf("     übersprungen: keine PPU-Abzüge unter %s\n", root.string().c_str());
-        return;
-    }
-    int exact = 0, compared = 0;
+    if (dumps.empty()) return skip("keine PPU-Abzüge unter " + root.string());
+    // Abzüge, die im Bild Register schreiben, kann render() ohne zeilenweise Register nicht nachzeichnen: sie zählen
+    // im Fortschritt als nicht pixelgleich nachgewiesen, statt still herauszufallen.
+    int exact = 0, compared = 0, mid_frame = 0;
     for (const auto& dir : dumps) {
         const std::string name = dir.parent_path().filename().string() + "/" + dir.filename().string();
         PpuState s;
@@ -89,7 +84,9 @@ EVERMORE_TEST_DATA(gfx_render_matches_mesen_dumps) {
             continue;
         }
         if (const int line = dump_mid_frame_writes((dir / "writes.txt").wstring())) {
-            std::printf("     übersprungen: %s schreibt Register in Scanline %d (zeilenweise Änderungen)\n", name.c_str(), line);
+            std::printf("     nicht verglichen: %s schreibt Register in Scanline %d (zeilenweise Änderungen)\n",
+                        name.c_str(), line);
+            ++mid_frame;
             continue;
         }
         Image want;
@@ -121,25 +118,22 @@ EVERMORE_TEST_DATA(gfx_render_matches_mesen_dumps) {
         }
     }
     check(compared > 0, "mindestens ein Abzug verglichen (" + std::to_string(compared) + ")");
-    evermore::test::progress("ppu_dumps_pixel_exact", exact, compared);
+    evermore::test::progress("ppu_dumps_pixel_exact", exact, compared + mid_frame);
 }
 
 // Renderer gegen das Slice-Orakel (docs/slice.md): jeder Prüfpunkt unter <rom-ordner>/../oracle/ mit
 // Register aus state.json, verglichen mit screen.png (über WIC gelesen). Prüfpunkte mit zeilenweisen Änderungen
-// werden übersprungen und genannt.
+// werden genannt und zählen im Fortschritt als nicht nachgewiesen.
 EVERMORE_TEST_DATA(gfx_render_matches_oracle) {
-    const auto root = std::filesystem::path(rom_dir).parent_path() / "oracle";
+    const auto root = evermore::test::dump_dir(rom_dir, "EVERMORE_ORACLE", "oracle");
     std::vector<std::filesystem::path> dirs;
     std::error_code ec;
     for (auto it = std::filesystem::directory_iterator(root, ec); !ec && it != std::filesystem::directory_iterator();
          it.increment(ec))
         if (it->is_directory() && std::filesystem::exists(it->path() / "state.json")) dirs.push_back(it->path());
     std::sort(dirs.begin(), dirs.end());
-    if (dirs.empty()) {
-        std::printf("     übersprungen: keine Orakel-Prüfpunkte unter %s\n", root.string().c_str());
-        return;
-    }
-    int exact = 0, compared = 0;
+    if (dirs.empty()) return skip("keine Orakel-Prüfpunkte unter " + root.string());
+    int exact = 0, compared = 0, not_static = 0;
     for (const auto& dir : dirs) {
         const std::string name = dir.filename().string();
         PpuState s;
@@ -150,7 +144,8 @@ EVERMORE_TEST_DATA(gfx_render_matches_oracle) {
             continue;
         }
         if (!static_frame) {
-            std::printf("     übersprungen: %s wechselt im Bild (HDMA oder Schreibzugriffe)\n", name.c_str());
+            std::printf("     nicht verglichen: %s wechselt im Bild (HDMA oder Schreibzugriffe)\n", name.c_str());
+            ++not_static;
             continue;
         }
         Image want;
@@ -170,7 +165,8 @@ EVERMORE_TEST_DATA(gfx_render_matches_oracle) {
             check(false, name + ": " + std::to_string(bad) + " Pixel anders (render.png im Ordner)");
         }
     }
-    evermore::test::progress("oracle_pixel_exact", exact, compared);
+    check(compared > 0, "mindestens ein Prüfpunkt verglichen (" + std::to_string(compared) + ")");
+    evermore::test::progress("oracle_pixel_exact", exact, compared + not_static);
 }
 
 // Kartenzustand aus der eigenen Extraktion (gfx/room_ppu) gegen die Demo-Abzüge: beide mit nur BG1 und BG2, ohne
@@ -179,9 +175,8 @@ EVERMORE_TEST_DATA(gfx_render_matches_oracle) {
 // 512 (die Tilemap rollt um); geprüft wird die beste Lage.
 EVERMORE_TEST_DATA(gfx_room_state_matches_mesen) {
     const auto root = dumps_root(rom_dir) / "attract";
-    std::vector<std::uint8_t> rom;
-    const std::string rom_path = rom_dir + "/Secret of Evermore (Europe).sfc";
-    load_rom(std::wstring(rom_path.begin(), rom_path.end()), rom);
+    if (!evermore::test::require_dump(root, "Demo-Abzüge")) return;
+    const std::vector<std::uint8_t> rom = evermore::test::load_europe_rom(rom_dir);
     if (rom.empty()) return check(false, "Europa-ROM geladen");
     int compared = 0;
     for (const auto& dir : find_dumps(root)) {
@@ -189,13 +184,11 @@ EVERMORE_TEST_DATA(gfx_room_state_matches_mesen) {
         std::string err;
         if (!load_ppu_dump(dir.wstring(), s, err) || (s.regs.inidisp & 0x80)) continue;
         if (s.regs.hofs[0] != s.regs.hofs[1] || s.regs.vofs[0] != s.regs.vofs[1]) continue;  // Parallaxe
-        FILE* f = nullptr;
-        if (_wfopen_s(&f, (dir / "info.txt").wstring().c_str(), L"rb") != 0 || !f) continue;
-        char line[256] = {};
-        const bool got_line = std::fgets(line, sizeof(line), f) != nullptr;
-        std::fclose(f);
-        const char* m = got_line ? std::strstr(line, "map=") : nullptr;
-        const int map = m ? std::atoi(m + 4) : -1;
+        std::vector<std::uint8_t> info;
+        if (!evermore::test::read_file(dir / "info.txt", info)) continue;
+        const std::string text(info.begin(), info.end());
+        const std::size_t m = text.substr(0, text.find('\n')).find("map=");
+        const int map = m == std::string::npos ? -1 : std::atoi(text.c_str() + m + 4);
         if (map <= 0 || map >= kRoomCount || map == 97) continue;  // 97: Vorspann mit eigener Grafik
         const Room room = read_room(rom, map);
         auto plain = [](PpuState& p) {
@@ -228,16 +221,14 @@ EVERMORE_TEST_DATA(gfx_room_state_matches_mesen) {
         // Kartendaten, sondern aus dem Kampf; dort zählt nur, dass die Arena drumherum stimmt.
         check(best[1] >= (map == 24 ? 90.0 : 99.0), msg);
     }
-    if (!compared) std::printf("     übersprungen: keine passenden Kartenabzüge unter %s\n", root.string().c_str());
+    if (!compared) return skip("keine passenden Kartenabzüge unter " + root.string());
 }
 
 // Ganze Karte über die PPU (draw_room_ppu, Grundlage von -shot) gegen das alte Software-Zeichnen (draw_room): gleich
 // bis auf die Pixel, an denen BG2 mit Kachelpriorität vor BG1 ohne liegt (die PPU zeichnet das richtig, draw_room
 // legt BG1 immer oben auf).
 EVERMORE_TEST_DATA(gfx_room_ppu_matches_draw_room) {
-    std::vector<std::uint8_t> rom;
-    const std::string rom_path = rom_dir + "/Secret of Evermore (Europe).sfc";
-    load_rom(std::wstring(rom_path.begin(), rom_path.end()), rom);
+    const std::vector<std::uint8_t> rom = evermore::test::load_europe_rom(rom_dir);
     if (rom.empty()) return check(false, "Europa-ROM geladen");
     for (int map : {16, 24, 1, 60, 56}) {
         const Room room = read_room(rom, map);
