@@ -40,6 +40,10 @@
 
 namespace evermore {
 
+// SNES-Ausgabe, Teil des Kartenladers: die Zeilen 28-31 der BG3-Tilemap ($1700-$17FF), die $8CB397 nie hochlädt,
+// kommen aus vram_before; die Fensterkacheln dahinter bleiben stehen. bg3 und vram_before sind VRAM-Abbilder.
+void restore_bg3_hidden_rows(std::span<const std::uint8_t> vram_before, std::span<std::uint8_t> bg3);
+
 class IntroScene final : public script::ScriptHost {
 public:
     static constexpr int kFirstMap = 49;

@@ -8,8 +8,12 @@
 namespace evermore {
 
 namespace {
-constexpr std::uint8_t kBg3Map = 0x08;     // BG3SC: Tilemap Wort $0800, 32x32 (Prüfpunkt 21)
-constexpr std::uint16_t kBg3Vofs = 0x3FF;  // Schatten $0118 im Feld
+constexpr std::uint8_t kBg3Map = 0x08;          // BG3SC: Tilemap Wort $0800, 32x32 (Prüfpunkt 21)
+constexpr std::uint16_t kBg3Vofs = 0x3FF;       // Schatten $0118 im Feld
+constexpr std::size_t kBg3MapByte = 0x1000;     // VRAM-Byte der BG3-Tilemap
+constexpr std::size_t kBg3MirrorBytes = 0x700;  // $8CB397 lädt die Zeilen 0-27 hoch, 28-31 bleiben
+constexpr std::size_t kBg3MapBytes = 0x800;     // ganze 32x32-Tilemap, dahinter liegen die Fensterkacheln
+constexpr std::size_t kHudCharsByte = 0x3E90;
 constexpr std::size_t kHudColor = 8;
 }  // namespace
 
@@ -96,7 +100,44 @@ void IntroScene::put_hud_box(const Field::Hud& box) {
     const auto entries = hud_box(hud_, box.hp, box.max_hp);
     for (int y = 0; y < 3; ++y)
         for (int x = 0; x < 10; ++x)
-            text_out_.put_entry(box.row + y, box.col + x, entries[static_cast<std::size_t>(y * 10 + x)]);
+            write_u16(bg3_,
+                      kBg3MapByte + 2 * static_cast<std::size_t>(((box.row + y) & 31) * 32 + ((box.col + x) & 31)),
+                      entries[static_cast<std::size_t>(y * 10 + x)]);
+}
+
+void IntroScene::fill_bg3_map(int row0, int rows, int col0, int cols, std::uint16_t entry) {
+    for (int row = row0; row < row0 + rows; ++row)
+        for (int col = col0; col < col0 + cols; ++col)
+            write_u16(bg3_, kBg3MapByte + 2 * static_cast<std::size_t>((row & 31) * 32 + (col & 31)), entry);
+}
+
+void IntroScene::clear_window_map() {
+    // $8CB1AC (Fenster der Skripte, +$2A Bit 0: ohne Schließ-Animation) setzt das Fenster samt einer Kachel Rand auf
+    // $03FF (Leerkachel ohne Priorität, Abzug Prüfpunkt 32).
+    constexpr std::uint16_t kClosedEntry = 0x03FF;
+    const WindowPlacement p = placement();
+    fill_bg3_map(p.map_row - 1, text_.height + 2, p.map_col - 1, text_.width + 2, kClosedEntry);
+}
+
+void restore_bg3_hidden_rows(std::span<const std::uint8_t> vram_before, std::span<std::uint8_t> bg3) {
+    constexpr std::size_t kFrom = kBg3MapByte + kBg3MirrorBytes, kTo = kBg3MapByte + kBg3MapBytes;
+    if (vram_before.size() < kTo || bg3.size() < kTo) return;
+    std::copy(vram_before.begin() + kFrom, vram_before.begin() + kTo, bg3.begin() + kFrom);
+}
+
+void IntroScene::reset_bg3_map() {
+    // Beim Laden einer Karte steht der Spiegel danach ganz auf der Leerkachel (Abzug Prüfpunkt 27). Die Zeilen 28-31
+    // im VRAM sind danach wieder die der Namenseingabe, auch wo ein Fensterrand sie überschrieben hatte (Abzüge
+    // Prüfpunkt 42 und 43; welche Übertragung des Laders das macht, ist nicht verfolgt). Die Fensterkacheln ab $1800
+    // fasst der Lader nicht an (Orakel: an 26/27, 34/35 und 42/43 über den Kartenwechsel Byte für Byte gleich).
+    fill_bg3_map(0, 28, 0, 32, kBlankEntry);
+    restore_bg3_hidden_rows(before_.vram, bg3_);
+}
+
+void IntroScene::place_window() {
+    // $8CB097: Tilemap-Einträge des Fensters in den Spiegel $7F:C800; sie bleiben nach CLEAR_TEXT stehen.
+    text_window_tilemap(text_, placement(), bg3_);
+    window_built_ = true;
 }
 
 }  // namespace evermore

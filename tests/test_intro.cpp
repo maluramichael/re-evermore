@@ -302,12 +302,8 @@ struct BgOpen {
     const char* why;
 };
 constexpr BgOpen kBgOpen[] = {
-    {43, 58,
-     "Fensterkacheln: Reste eines Textfensters ab $205A (43) bzw. $20CD, die der Nachbau nicht so hinterlässt; "
-     "58 dazu BG-Zeichen ab $A4CA"},
-    {59, 65,
-     "Fensterkacheln $20CD wie 44-58; Tilemaps BG1/BG2 in Zeile 3 auf Karte 70 ab $00C0 (hängen am Zufall: gleich in "
-     "intro_obj_matches_oracle)"},
+    {58, 58, "BG-Zeichen ab $A4CA"},
+    {59, 65, "Tilemaps BG1/BG2 in Zeile 3 auf Karte 70 ab $00C0"},
     {66, 68, "Tilemaps BG1/BG2 in Zeile 3 auf Karte 70; BG3-Fensterrand in Spalte 0 ($1140, ab 68 $10C1)"},
     {69, 72, "BG3-Fensterrand in Spalte 0 ($10C1/$1301)"},
 };
@@ -472,10 +468,33 @@ IntroScene::RoomLookup lookup(const std::map<int, Room>& rooms) {
         return it == rooms.end() ? nullptr : &it->second;
     };
 }
-// Alle Prüfpunkte des Vorspanns der Reihe nach: das Bild der Szene im Takt des Prüfpunkts und der Abzug.
-using CheckpointVisitor = std::function<void(const char* name, const PpuState& got, const PpuState& want)>;
-void each_checkpoint(const std::filesystem::path& oracle, const evermore::test::PassClock& clock, TickRunner& runner,
-                     const CheckpointVisitor& visit) {
+}  // namespace
+
+// Kartenlader des Vorspanns: von der Namenseingabe kommen nur die Zeilen 28-31 der BG3-Tilemap ($1700-$17FF) zurück,
+// die Fensterkacheln ab $1800 behalten ihre Reste (Abzüge 42/43: die Spalte 19 des Kinofensters übersteht den Wechsel).
+EVERMORE_TEST(intro_map_load_keeps_window_tiles) {
+    const std::vector<std::uint8_t> before(0x10000, 0x22);
+    std::vector<std::uint8_t> bg3(0x10000, 0x11);
+    restore_bg3_hidden_rows(before, bg3);
+    check(bg3[0x16FF] == 0x11 && bg3[0x1700] == 0x22 && bg3[0x17FF] == 0x22 && bg3[0x1800] == 0x11 &&
+              bg3[0x205A] == 0x11 && bg3[0x3E8F] == 0x11,
+          "nur $1700-$17FF kommen aus dem Bild davor");
+}
+
+EVERMORE_TEST_DATA(intro_bg_matches_oracle) {
+    const auto oracle = evermore::test::dump_dir(rom_dir, "EVERMORE_ORACLE", "oracle");
+    std::vector<std::uint8_t> wram;
+    PpuState before;
+    if (!read_start(oracle, wram, before)) return skip("kein WRAM/VRAM von Prüfpunkt 20 unter " + oracle.string());
+    const std::vector<std::uint8_t> rom = evermore::test::load_europe_rom(rom_dir);
+    if (rom.empty()) return check(false, "Europa-ROM geladen");
+    std::vector<TracePass> trace;
+    evermore::test::PassClock clock;
+    if (!load_trace(rom_dir, trace, clock)) return;
+    const std::map<int, Room> rooms = read_intro_rooms(rom);
+    IntroScene scene(rom, lookup(rooms), wram, before);
+    TickRunner runner(scene);
+    int equal = 0, checked = 0;
     for (const char* name : kCheckpoints) {
         const auto dir = oracle / name;
         const int f = oracle_frame(dir);
