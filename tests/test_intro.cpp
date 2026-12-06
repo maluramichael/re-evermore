@@ -82,17 +82,16 @@ std::map<std::string, std::string> engine_view(const IntroScene& s) {
     }
     m["list"] = list;
     std::string ent;
-    for (const auto& f : s.figures())
-        ent += std::format("{}{:04X}:{:04X}/{:04X}", ent.empty() ? "" : ",", f.addr, f.x, f.y);
+    for (const std::uint16_t f : s.figures())
+        ent += std::format("{}{:04X}:{:04X}/{:04X}", ent.empty() ? "" : ",", f, vm.r16(f + 0x1Au), vm.r16(f + 0x1Cu));
     m["ent"] = ent;
     // Ganze Figurenfelder wie im Mitschnitt: x/y/+$3C/+$06 (24 Bit)/+$09 (24 Bit)/+$10/+$12/+$22.
     std::string fig;
     const auto r24 = [&vm](std::uint16_t a) { return vm.r16(a) | vm.mem[a + 2u] << 16; };
-    for (const auto& f : s.figures())
+    for (const std::uint16_t f : s.figures())
         fig += std::format("{}{:04X}:{:04X}/{:04X}/{:04X}/{:06X}/{:06X}/{:04X}/{:04X}/{:04X}", fig.empty() ? "" : ",",
-                           f.addr, f.x, f.y, vm.r16(f.addr + 0x3Cu), r24(script::u16(f.addr + 6)),
-                           r24(script::u16(f.addr + 9)), vm.r16(f.addr + 0x10u), vm.r16(f.addr + 0x12u),
-                           vm.r16(f.addr + 0x22u));
+                           f, vm.r16(f + 0x1Au), vm.r16(f + 0x1Cu), vm.r16(f + 0x3Cu), r24(script::u16(f + 6)),
+                           r24(script::u16(f + 9)), vm.r16(f + 0x10u), vm.r16(f + 0x12u), vm.r16(f + 0x22u));
     m["fig"] = fig;
     return m;
 }

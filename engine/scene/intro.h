@@ -3,8 +3,8 @@
 // Labor und Omnitopia (70) bis "Now what?", gesteuert von den Skripten des Spiels in der Skript-VM.
 //
 // Zustand mit Bedeutung: Speicher der VM (Variablen, Slots, Kamera, Helligkeit, Textfensterstruktur, Figurenblöcke),
-// Karte (Field), Textfenster (TextWindow), Figuren (script::Figures), Ton als Befehle mit Bildnummer. Die SNES-Ausgabe
-// der Karte macht FieldSnes; Textfenster auf BG3 und Figuren (engine/sprite) fehlen dort noch.
+// Karte (Field), Textfenster (TextWindow), Figuren (ActorEngine, scene/actors.h), Ton als Befehle mit Bildnummer. Die
+// SNES-Ausgabe der Karte macht FieldSnes; Textfenster auf BG3 und Figuren (engine/sprite) fehlen dort noch.
 //
 // Takt wie im Original: ein Bild ist ein Durchlauf der Hauptschleife ($8EE3EF). Befehle, die im Original selbst auf
 // Bilder warten, unterbrechen den Läufer (script::ScriptHost): Bildwarten ($80858C, $8085D8), Texte (je Pause und
@@ -23,10 +23,9 @@
 
 #include "codec/codecs.h"
 #include "gfx/ppu.h"
+#include "scene/actors.h"
 #include "scene/field.h"
 #include "scene/field_snes.h"
-#include "scene/sound_command.h"
-#include "script/figures.h"
 #include "script/host.h"
 #include "script/vm.h"
 #include "text/font.h"
@@ -70,8 +69,9 @@ public:
     const FieldSnes& field_snes() const { return *snes_; }
     const TextWindow& text() const { return text_; }
     bool text_shown() const { return text_open_; }
-    std::vector<script::FigureView> figures() const { return figures_.chain(vm_); }
-    const std::vector<SoundCommand>& apu_commands() const { return apu_; }
+    // Figuren der Zeichenkette $3DDF (Adresse) in ihrer Reihenfolge.
+    std::vector<std::uint16_t> figures() const;
+    const std::vector<ApuCommand>& apu_commands() const { return apu_; }
     std::array<std::uint8_t, 4> layers() const { return layers_; }
     // Lied, das gerade läuft (Nummer der .spc wie $0E4D), 0 = keins.
     int song() const { return vm_.r16(kSong); }
@@ -120,7 +120,6 @@ private:
     void reset_bg3_map();
     void load_map(int map, FieldCarry carry, std::span<const std::uint8_t> vram_before);
     void sync_field_camera();
-    void sync_map_grid();
     void begin_pass();
     void end_pass();
     void inner_pass();
@@ -137,7 +136,7 @@ private:
 
     Bytes rom_;
     script::Vm vm_;
-    script::Figures figures_;
+    ActorEngine actors_;
     Font font_;
     WindowPattern pattern_;                       // Hintergrundkachel der Fenster ($C4:1F64)
     std::array<std::uint16_t, 4> text_colors_{};  // CGRAM 0-3 der Fenster ($C4:24E4)

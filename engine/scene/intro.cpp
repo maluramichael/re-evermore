@@ -4,7 +4,6 @@
 #include <utility>
 
 #include "script/main_loop.h"
-#include "script/motion.h"
 #include "script/ops.h"
 #include "script/text_box.h"
 #include "text/dialogue.h"
@@ -23,6 +22,9 @@ constexpr std::uint32_t kStartScriptPacked = 0x0061D4;  // $93:E1D4: Skript des 
 constexpr std::uint32_t kSongTable = 0x8C87E0;          // $8C:87E0: Lied je Skriptwert ($8CDABF), negativ = keins
 constexpr std::uint16_t kRunnerGuard = 0x1438;
 constexpr std::uint16_t kPaletteHold = 0x22EB;
+constexpr std::uint16_t kMapCells = 0x08EE;                      // Breite der Karte in Zellen (Wort), $08F0 die Höhe
+constexpr std::uint16_t kApuCounter = 0x009F;                    // Zähler der Kommandos an den Soundtreiber ($8C84F1)
+constexpr std::uint16_t kVolume = 0x009A, kVolumeStep = 0x009B;  // Musiklautstärke und Schritt je Durchlauf
 constexpr std::uint16_t kSoundHandle = 0x243B;  // Parameter des Kommandos $30 vor jedem Klang ($8CDA90)
 constexpr std::uint16_t kLastSound = 0x0E51;
 constexpr std::uint32_t kSoundTable = 0x8C8700;  // Wort je Klangnummer (Byte-Abstand), negativ = keins
@@ -89,6 +91,7 @@ IntroScene::IntroScene(Bytes rom, RoomLookup rooms, std::span<const std::uint8_t
                        int load_frame, const FieldCarry* carry)
     : rom_(rom),
       vm_(rom),
+      actors_(rom),
       font_(read_font(rom, 0)),
       pattern_(window_pattern(rom)),
       rooms_(std::move(rooms)),
@@ -98,15 +101,17 @@ IntroScene::IntroScene(Bytes rom, RoomLookup rooms, std::span<const std::uint8_t
     hud_ = read_hud_assets(rom);
     std::copy_n(memory.begin(), std::min(memory.size(), vm_.mem.size()), vm_.mem.begin());
     script::install_common_ops(vm_, *this);
-    script::install_figure_ops(vm_, figures_);
-    script::install_motion_ops(vm_);
+    actors_.grid = [this] {
+        return CollisionGrid{room_->width, room_->height, field_->cells, room_->stamps, field_->record_base()};
+    };
+    install_actor_ops(vm_, actors_);
     script::new_game(vm_);
     // Bank $7F und Streaming-Puffer (Reste des Titels) aus carry, sonst aus dem Speicher (Abzug); VRAM wie die
     // Namenseingabe es hinterlässt.
     init_bg3(before);
     load_map(kFirstMap, carry ? *carry : carry_from_wram(vm_.mem), before.vram);
     // Das neue Spiel stellt Junge und Hund beim Laden an (0, 0) ($8FC279, Mitschnitt Bild 2619).
-    for (const std::uint16_t f : {script::kBoyEntity, script::kDogEntity}) script::Figures::place(vm_, f, 0, 0);
+    for (const std::uint16_t f : {script::kBoyEntity, script::kDogEntity}) actors_.place(vm_, f, 0, 0);
     // Das Skript des neuen Spiels kommt in den ersten freien Slot ($28FC), das Kartenskript dahinter. Der Slot des
     // Titelskripts ($294B, schlafend bei $93:E753) bleibt belegt, steht aber nicht mehr in der Liste (Abzug von
     // Prüfpunkt 20 und erster Durchlauf im Mitschnitt).
@@ -126,19 +131,9 @@ void IntroScene::load_map(int map, FieldCarry carry, std::span<const std::uint8_
         field_->palette[i] = vm_.r16(kPaletteBuffer + 2 * static_cast<std::uint32_t>(i));
     snes_.emplace(*field_, std::move(carry), vram_before);
     vm_.w16(script::kMap, static_cast<std::uint16_t>(map));
-    // Zellraster und Stempel in $7F:0000 (Figuren lesen dort Kollisionswörter, $90981A), Größe in $08EE/$08F0.
-    vm_.w16(script::kMapCells, static_cast<std::uint16_t>(room_->width));
-    vm_.w16(script::kMapCells + 2u, static_cast<std::uint16_t>(room_->height));
-    for (std::size_t k = 0; k < room_->stamps.size(); ++k) {
-        const std::uint32_t a =
-            script::kMapGrid + 2u * static_cast<std::uint32_t>(room_->grid.size()) + 8u * static_cast<std::uint32_t>(k);
-        if (a + 8 > vm_.mem.size()) break;
-        vm_.w16(a, room_->stamps[k].bg1);
-        vm_.w16(a + 2, room_->stamps[k].bg2);
-        vm_.w16(a + 4, room_->stamps[k].collision);
-        vm_.w16(a + 6, 0);
-    }
-    sync_map_grid();
+    // Größe der Karte in Zellen ($08EE/$08F0); die Kollisionswörter lesen die Figuren aus der Karte (actors_.grid).
+    vm_.w16(kMapCells, static_cast<std::uint16_t>(room_->width));
+    vm_.w16(kMapCells + 2u, static_cast<std::uint16_t>(room_->height));
     script::set_map_bounds(
         vm_, {0, 0, static_cast<std::uint16_t>(room_->width * 16), static_cast<std::uint16_t>(room_->height * 16)});
     for (unsigned i = 0; i < 4; ++i) {
@@ -161,7 +156,15 @@ void IntroScene::load_map(int map, FieldCarry carry, std::span<const std::uint8_
     vm_.w16(script::kCamFraction, 0);  // $0F3A: im Mitschnitt nach jedem Laden 0
     script::clear_map_variables(vm_);
     script::reset_text_windows(vm_);
-    figures_.reset(vm_);
+    actors_.reset_map(vm_);
+}
+
+std::vector<std::uint16_t> IntroScene::figures() const {
+    std::vector<std::uint16_t> out;
+    for (std::uint16_t f = vm_.r16(actors::kChain); f != 0 && out.size() < actors::kNpcCount + 2u;
+         f = vm_.r16(f + actors::w(ActorWord::Next)))
+        out.push_back(f);
+    return out;
 }
 
 bool IntroScene::done() const {
@@ -244,7 +247,6 @@ void IntroScene::end_pass() {
     volume_step();
     tail_frame_ = 0;
     field_->tick_objects();
-    sync_map_grid();
     script::move_camera(vm_);
     sync_field_camera();
     field_->tick_animation();
@@ -265,12 +267,6 @@ void IntroScene::end_pass() {
     fade_mixed_ = false;
     if (resume_lag_) lag_frames_ = std::max(lag_frames_, 1);
     resume_lag_ = false;
-}
-
-void IntroScene::sync_map_grid() {
-    // Kartenobjekte ändern Zellen; das Original schreibt sie ins Raster $7F:0000.
-    for (std::size_t i = 0; i < field_->cells.size(); ++i)
-        vm_.w16(script::kMapGrid + 2u * static_cast<std::uint32_t>(i), field_->cells[i]);
 }
 
 void IntroScene::sync_field_camera() {
@@ -368,7 +364,6 @@ void IntroScene::volume_step() {
 
 void IntroScene::set_object(int index, std::uint16_t target, bool immediate) {
     field_->set_object(index, target, immediate);
-    if (immediate) sync_map_grid();
 }
 
 int IntroScene::object_count() const {
@@ -424,7 +419,7 @@ void IntroScene::change_map(int map, std::uint16_t x, std::uint16_t y, std::func
     load_map(map, carry, vram);
     reset_bg3_map();
     for (const std::uint16_t p : {script::kBoy, script::kDog})
-        if (const std::uint16_t f = vm_.r16(p)) script::Figures::place(vm_, f, x, y);
+        if (const std::uint16_t f = vm_.r16(p)) actors_.place(vm_, f, x, y);
     wait_frames(frames, true, [this, then] {
         resume_lag_ = true;
         then();

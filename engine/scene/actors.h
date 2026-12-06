@@ -1,0 +1,122 @@
+#pragma once
+// Figuren-Engine aller Szenen mit Karte (Titel, Vorspann, Spielerszene): Figurenblöcke im WRAM-Abbild der Szene
+// (Speicher ihrer Skript-VM, $7E0000 bei 0), Nebenfiguren zu $8E Byte ab $7E3DE5 mit Freiliste $3DE3, wartender
+// Liste $3DE1 und Zeichenkette $3DDF, Junge $4E89 und Hund $4F37 zu $AE Byte; Palettenzeilen $127A, Palettenpuffer
+// $7E6187. Nachgebaut aus dem Spielcode (Adressen an den Funktionen); Zweige ohne Nachbau gehen an fail (die Szene
+// hält ihre VM damit an), statt zu raten. Herleitung: secret-of-evermore-re docs/sprites.md, docs/movement.md.
+//
+// Zustand mit Bedeutung liegt im WRAM-Abbild (eine Wahrheit für Skripte, Figurendurchlauf und Anzeige). Hier stehen
+// nur die Aufträge an die SNES-Ausgabe (CGRAM-Uploads) und der Zugang zur Karte (Kollisionswörter).
+#include <cstdint>
+#include <functional>
+#include <span>
+#include <string>
+#include <vector>
+
+#include "codec/codecs.h"
+#include "script/host.h"
+#include "script/vm.h"
+#include "sprite/actor.h"
+#include "sprite/actor_word.h"
+#include "sprite/sprite_rom.h"
+#include "world/movement.h"
+
+namespace evermore {
+
+// Farben für die CGRAM-Warteschlange ($8085FA): Palette laden ($90CF5D) oder Farbblende ($97), in der Reihenfolge
+// des Spiels.
+struct ObjColorUpload {
+    int first = 0;
+    std::vector<std::uint16_t> colors;
+};
+
+namespace actors {
+constexpr std::uint16_t kNpcFirst = 0x3DE5, kNpcSize = 0x8E, kNpcCount = 30;
+constexpr std::uint16_t kBoy = 0x4E89, kDog = 0x4F37;
+constexpr std::uint16_t kAnchorActive = 0x3D81;   // +$5E = $3DDF: Zeichenkette
+constexpr std::uint16_t kAnchorWaiting = 0x3D83;  // +$5E = $3DE1: angelegt, noch nicht eingeblendet
+constexpr std::uint16_t kAnchorFree = 0x3D85;     // +$5E = $3DE3: frei
+constexpr std::uint16_t kChain = 0x3DDF, kWaiting = 0x3DE1, kFree = 0x3DE3;
+constexpr std::uint16_t kLastNpc = 0x0341;
+constexpr std::uint16_t w(ActorWord f) {
+    return static_cast<std::uint16_t>(f);
+}
+}  // namespace actors
+
+class ActorEngine {
+public:
+    explicit ActorEngine(Bytes rom);
+
+    // Karte der Szene für Kollisionswörter ($90981A); die Szene setzt es, sobald ihre Karte steht.
+    std::function<CollisionGrid()> grid;
+
+    // $8FB15D (neues Spiel, Titel): Freiliste aller Blöcke in Reihenfolge, Ketten leer, Zähler wie nach dem ersten
+    // Durchlauf der Karte; obj_cgram: Farben 128-255 als Palettenpuffer.
+    void reset_new(script::Vm& vm, std::span<const std::uint16_t> obj_cgram);
+    // $8FB1DA (Kartenlader $908E95): Zeichenkette Hund, Junge; benutzte Liste leer; Blöcke frei; Steuerblöcke frei.
+    void reset_map(script::Vm& vm);
+
+    // LOAD_NPC_B ($8CE0DA): Block aus der Freiliste ($8FB26F), Felder aus dem Typ ($8FB055), Lage ($8FC279),
+    // eingeblendet ($8FC3A4), Paletten ($90CD19); $0341 = Block. flags: DP $08 ($3C: Operand, $BA: 0).
+    std::uint16_t create(script::Vm& vm, std::uint16_t record, std::uint16_t x, std::uint16_t y,
+                         std::uint16_t flags = 0);
+    // $8FB055: Felder eines Blocks aus dem Typ (record in Bank $8E), Heimat aus $23DF/$23E1 oder (x, y).
+    void init_fields(script::Vm& vm, std::uint16_t e, std::uint16_t record, std::uint16_t x, std::uint16_t y,
+                     std::uint16_t flags);
+    // $8FC266: Ebene aus der alten und dem Kollisionswort am Ziel ($8FA8C5), dann set_position.
+    void place(script::Vm& vm, std::uint16_t e, std::uint16_t x, std::uint16_t y);
+    // $8FC279: Ebene, Lage und Zellfelder (+$62, +$3A, +$3C).
+    void set_position(script::Vm& vm, std::uint16_t e, std::uint16_t level, std::uint16_t x, std::uint16_t y);
+    // $8FC3A4 für eine neue Figur: in die Zeichenkette und Animation aus Typ + $32.
+    void show(script::Vm& vm, std::uint16_t e);
+    // SET_SPRITE ($8CE4B1): Aktion action mit Art kind.
+    void set_sprite(script::Vm& vm, std::uint16_t e, std::uint16_t action, std::uint16_t kind);
+    // $908124: Eintrag der Aktionstabelle $C4:0000 mit Richtungsvariante; läuft das Skript schon, bleibt es.
+    void set_animation(script::Vm& vm, std::uint16_t e, std::uint16_t entry);
+    // $90817B: Animationsskript des Eintrags starten.
+    void start_animation(script::Vm& vm, std::uint16_t e, std::uint16_t entry);
+    // $90CD19: Paletten aus dem Typ; $90CD7F eine Effektzeile für die Figur.
+    void npc_palette(script::Vm& vm, std::uint16_t e);
+    void entity_palette(script::Vm& vm, std::uint16_t e, std::uint16_t ptr);
+    // $90CDA3: Palettenzeile für ptr (vorhanden oder frei geladen), -1 bei voller Tabelle.
+    int fx_palette(script::Vm& vm, std::uint16_t ptr);
+    // ?DEALLOC $9B ($8CE134): Halter herunter, dann $8FB28F.
+    void release(script::Vm& vm, std::uint16_t e);
+    // Farbblende $97 für die OBJ-Farben: Ergebnis nach $7E65F1 und in die CGRAM-Aufträge.
+    void color_fade(script::Vm& vm, const script::ScriptHost::ColorFade& f);
+
+    // Steuerblöcke ($3BC9 + X): $8F98AF, $8FA893, $8F98E8/$8FA6D4.
+    void release_control(script::Vm& vm, std::uint16_t e);
+    void stop_motion(script::Vm& vm, std::uint16_t e);
+    void reset_follow(script::Vm& vm, std::uint16_t e, std::uint16_t x);
+
+    // Figurendurchlauf der Titelszene ($8FAF5F ohne Steuerung): Zufallszug, je Figur Zelle, Höhe, Zähler, Animation.
+    // frames: Bilder seit dem vorigen Durchlauf (Zähler $0100). Die Bewegung der Spielerszene läuft in FieldActors.
+    void tick_standing(script::Vm& vm, int frames = 1);
+
+    // Figuren der Zeichenkette in ihrer Reihenfolge, für die Anzeigeliste.
+    std::vector<Actor> actors(const script::Vm& vm) const;
+    std::vector<ObjColorUpload> take_uploads();
+
+    const SpriteRom& rom() const { return rom_; }
+
+private:
+    bool lag_carry(script::Vm& vm, int frames);
+    void update_standing(script::Vm& vm, std::uint16_t e);
+    void move_between(script::Vm& vm, std::uint16_t e, std::uint16_t from, std::uint16_t to);
+    void free_npc(script::Vm& vm, std::uint16_t e);
+    void reclaim_palettes(script::Vm& vm);
+    void load_palette(script::Vm& vm, int row, std::uint16_t ptr);
+    std::uint16_t attribute_at(std::uint16_t x, std::uint16_t y) const;
+    void free_motion_block(script::Vm& vm, std::uint16_t x);
+    void follow_check(script::Vm& vm, std::uint16_t x);
+
+    SpriteRom rom_;
+    std::vector<ObjColorUpload> uploads_;
+};
+
+// Skriptbefehle der Figuren an der Engine: $20, $2A, $2B, $3F, $42, $43, $74-$77, $78, $9B, $A9, $BA, $C0. engine muss
+// länger leben als die Handler.
+void install_actor_ops(script::Vm& vm, ActorEngine& engine);
+
+}  // namespace evermore
