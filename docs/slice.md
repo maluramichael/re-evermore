@@ -16,9 +16,10 @@ uv run python -m soe.slice                 # ganzer Lauf ab dem Einschalten, ers
 uv run python -m soe.slice 19              # bis einschließlich Prüfpunkt 19 (Nummer oder Name)
 uv run python -m soe.slice 30 --from 19    # ab dem Spielstand von Prüfpunkt 19 weiter bis 30
 uv run python -m soe.slice --shots 10      # zusätzlich alle 10 Frames ein Bild nach trace/ (Erkundung)
+uv run python -m soe.slice --watch 9CCC3A  # Erkundung: jedes Lesen/Ausführen der Adresse nach watch.csv (Frame, Position, Karte)
 ```
 
-Mesen läuft dabei nur über `soe.mesen.run`, das eine rechnerweite Sperre hält (nie zwei Emulatoren gleichzeitig) und Mesen ohne Fenster mit niedriger Priorität startet. Ein Lauf bis zur Namenseingabe dauert etwa eine Minute, der ganze Slice bis zur ersten spielbaren Karte etwa zehn Minuten (der Rechner arbeitet nebenher, Mesen läuft mit niedriger Priorität). Mesen beendet sich nach `--timeout` Sekunden selbst (Standard im Treiber 1800). Lua-Fehler landen in `error.txt` und beenden den Lauf, das Mesen-Protokoll steht in `mesen.log`.
+Mesen läuft dabei nur über `soe.mesen.run`, das eine rechnerweite Sperre hält (nie zwei Emulatoren gleichzeitig) und Mesen ohne Fenster mit niedriger Priorität startet. Ein Lauf bis zur Namenseingabe dauert etwa eine Minute, der ganze Slice bis in den Dschungel etwa 15 Minuten (der Rechner arbeitet nebenher, Mesen läuft mit niedriger Priorität). Mesen beendet sich nach `--timeout` Sekunden selbst (Standard im Treiber 1800). Lua-Fehler landen in `error.txt` und beenden den Lauf, das Mesen-Protokoll steht in `mesen.log`.
 
 Der Treiber setzt drei Mesen-Schalter, ohne die der Lauf nicht reproduzierbar ist (nur über die Kommandozeile, die portable `settings.json` bleibt unverändert):
 
@@ -70,11 +71,11 @@ Prüfpunkte am besten über den Namen ansprechen: die Nummern verschieben sich, 
 | `checkpoint`, `index`, `name`, `note` | Prüfpunkt |
 | `frame`, `mesen_frame_count` | Framezahl (beide gleich, zweite direkt aus `emu.getState`) |
 | `frames_since_previous_checkpoint` | Abstand zum vorigen Prüfpunkt, für den Takt |
-| `vars` | Spielvariablen aus dem WRAM: `map` (`$0ADB`), `song` (`$0E4D`), `cam_x`/`cam_y` (`$0059`/`$005B`), `script` (Cursor der Event-Skript-VM, DP `$82`-`$84`), `pal` (Bytesumme des Palettenpuffers `$7E6187`), `cg` (Bytesumme des CGRAM), `oam` (Sprites mit Y unter 224 im OAM-Schatten `$7EAC42`), `pad` (Joypad, wie das Spiel es sieht, `$0EC8`), `boy_x`/`boy_y` (Position des Jungen in Kartenpixeln, `$4EA3`/`$4EA5`) |
-| `ppu_regs` | PPU-Register am Bildanfang, Felder und Reihenfolge wie `PpuRegs` in `engine/gfx/ppu.h` |
+| `vars` | Spielvariablen aus dem WRAM: `map` (`$0ADB`), `song` (`$0E4D`), `cam_x`/`cam_y` (`$0059`/`$005B`), `script` (Cursor der Event-Skript-VM, DP `$82`-`$84`), `pal` (Bytesumme des Palettenpuffers `$7E6187`), `cg` (Bytesumme des CGRAM), `oam` (Sprites mit Y unter 224 im OAM-Schatten `$7EAC42`), `pad` (Joypad, wie das Spiel es sieht, `$0EC8`), `boy_x`/`boy_y` (Position des Jungen in Kartenpixeln, `$4EA3`/`$4EA5`), `boy_hp` (`$4EB3`, Junge +`$2A`), `e2_hp`/`e3_hp` (Monster-Slots 2 und 3, die beiden Roboter des ersten Kampfs, `$3F2B`/`$3FB9`), `rng` (die vier Wörter `$0133`-`$0139` als Hex-Text), `rng_calls` (Aufrufe des Zufallsschritts `$80859B` in diesem Frame) |
+| `ppu_regs` | PPU-Register am Bildanfang, Felder und Reihenfolge wie `PpuRegs` in `engine/gfx/ppu.h` (seit Runde 2 mit `oamaddl`/`oamaddh` hinter `obsel`) |
 | `ppu_regs_end` | dieselben Register am Bildende |
-| `ppu_regs_extra` | `oamaddl`/`oamaddh` (`$2102`/`$2103`), fehlen in `PpuRegs` |
 | `ppu_written` | zuletzt geschriebenes Byte je Register `$2100` bis `$2133` (52 Werte, -1 = nie geschrieben) |
+| `hits` | Treffer seit dem vorigen Prüfpunkt: `{frame, who, entity, hp_before, hp_after, damage, rng, rng_calls}` (alle Treffer des Laufs zusätzlich in `hits.csv`, siehe Kampf) |
 | `midframe_writes` | Schreibzugriffe auf Anzeigeregister während des sichtbaren Bildes, `[adresse, wert]` in Reihenfolge (ohne VRAM-, CGRAM- und OAM-Datenports) |
 | `hdmaen`, `hdmaen_frame` | HDMAEN `$420C` zuletzt geschrieben und ODER aller Werte im Frame |
 | `hdma`, `lines` | nur bei HDMA: Tabellen der aktiven Kanäle und je geänderter Bildzeile ein vollständiger `PpuRegs`-Satz (`{line, regs}`, wie `PpuState::LineChange`) |
@@ -88,11 +89,13 @@ Prüfpunkte am besten über den Namen ansprechen: die Nummern verschieben sich, 
 
 Register roh: Das Orakel verfolgt jeden Schreibzugriff auf `$2100` bis `$2133` (CPU und DMA, alle Bänke `$00-$3F` und `$80-$BF`) und bildet die Zwischenspeicher der doppelt beschriebenen Register nach, wie Mesen2 sie hat (`SnesPpu::Write`): BG-Scroll mit zwei Latches (`HOFS = (d << 8) | (hv & ~7) | (h & 7)`, `VOFS = (d << 8) | hv`), Mode 7 mit eigenem Latch (`$210D`/`$210E` schreiben auch `m7hofs`/`m7vofs`), `$2132` setzt die Farbkanäle einzeln in `fixed_color`. Mode-7-Werte (`m7a` bis `m7vofs`) stehen als vorzeichenbehaftetes 16-Bit-Wort, wie geschrieben; die Hardware nutzt von `m7x`, `m7y`, `m7hofs`, `m7vofs` nur die unteren 13 Bit. `emu.getState` liefert nur dekodierte Felder; `soe.slice` vergleicht beide an jedem Prüfpunkt (Modus, Scroll, Tilemap- und Zeichenadressen, Helligkeit, Ebenen, Mode 7, Fixfarbe, Fenster, OBJ, Mosaik, Farbmathematik, SETINI). Bisher stimmen alle Prüfpunkte überein.
 
-Zeilenweise Änderungen: HDMA ist bis zur ersten spielbaren Karte nie eingeschaltet (`hdmaen_frame` 0), und es gibt keine Schreibzugriffe mitten im Bild; `lines` ist überall leer. Für spätere Prüfpunkte liest das Orakel bei eingeschaltetem HDMA die Tabellen (Kanalregister aus `emu.getState`, Tabellenbytes über den nebenwirkungsfreien Debug-Bus) und spielt die Übertragungen auf dem Registerstand vom Bildanfang nach (ungeprüft, siehe Offen).
+Zeilenweise Änderungen: HDMA ist im ganzen Slice (bis in den Dschungel) nie eingeschaltet (`hdmaen_frame` 0), und es gibt keine Schreibzugriffe mitten im Bild; `lines` ist überall leer. Für spätere Prüfpunkte liest das Orakel bei eingeschaltetem HDMA die Tabellen (Kanalregister aus `emu.getState`, Tabellenbytes über den nebenwirkungsfreien Debug-Bus) und spielt die Übertragungen auf dem Registerstand vom Bildanfang nach (ungeprüft, siehe Offen).
 
 ## Prüfpunkte
 
-Stand: Lauf vom 06.12.2026, 73 Prüfpunkte vom Einschalten bis zur ersten spielbaren Karte (Frame 19233, gut 6 Minuten 25 Sekunden Spielzeit). Die Namen der Szenen stammen aus dem Lauf: Texte stehen so, wie sie im Bild zu lesen sind. "Karte" ist `$0ADB`, "Lied" `$0E4D`, "BG-Modus" die unteren 3 Bit von `$2105` am Bildanfang. Frame-Angaben gelten für diesen Lauf mit genau diesen Eingaben.
+Stand: Lauf vom 06.12.2026 (Runde 2), 123 Prüfpunkte vom Einschalten bis zu den ersten Schritten im Dschungel (Frame 27328, gut 9 Minuten Spielzeit). Die Namen der Szenen stammen aus dem Lauf: Texte stehen so, wie sie im Bild zu lesen sind. "Karte" ist `$0ADB`, "Lied" `$0E4D`, "BG-Modus" die unteren 3 Bit von `$2105` am Bildanfang. Frame-Angaben gelten für genau diese Eingaben.
+
+Prüfpunkte am besten über den Namen ansprechen: die Nummern verschieben sich, sobald ein Prüfpunkt eingefügt wird (in Runde 2 haben sich nur die Nummern ab 74 und die Namen `vorspann-podunk-totale`, `vorspann-blitz`, `vorspann-30-jahre`, `vorspann-eingang-offen`, `vorspann-teleport-blitz`, `vorspann-ankunft` geändert; Frames bis Prüfpunkt 73 sind gleich geblieben). Die Namen sind ASCII-Bezeichner für Ordner und vermeiden deshalb Wörter mit Umlaut oder ß. Ab 100 sind die Nummern dreistellig; `soe.slice` sortiert numerisch.
 
 | Prüfpunkt | Frame | seit vorigem | Karte | Lied | BG-Modus | INIDISP | Inhalt |
 |---|---|---|---|---|---|---|---|
@@ -119,7 +122,7 @@ Stand: Lauf vom 06.12.2026, 73 Prüfpunkte vom Einschalten bis zur ersten spielb
 | `21-vorspann-podunk-usa` | 2934 | 336 | 49 | 29 | 1 | `0F` | Text "Podunk, U.S.A." |
 | `22-vorspann-herbst-1965` | 3228 | 294 | 49 | 29 | 1 | `0F` | Text "Fall, 1965" |
 | `23-vorspann-podunk-einblenden` | 3407 | 179 | 49 | 29 | 1 | `07` | Straße in Podunk (Sepia) blendet ein |
-| `24-vorspann-podunk-strasse` | 3432 | 25 | 49 | 29 | 1 | `0F` | Straße, volle Helligkeit |
+| `24-vorspann-podunk-totale` | 3432 | 25 | 49 | 29 | 1 | `0F` | Straße, volle Helligkeit |
 | `25-vorspann-podunk-schwenk` | 4065 | 633 | 49 | 29 | 1 | `0F` | Kamera fährt nach rechts zum Kino |
 | `26-vorspann-experiment` | 5041 | 976 | 49 | 29 | 1 | `0F` | Text "An experiment is about to conclude..." |
 | `27-vorspann-villa-schwenk` | 5271 | 230 | 2 | 29 | 1 | `0F` | Villa (Karte 2), Kamera fährt nach oben |
@@ -128,8 +131,8 @@ Stand: Lauf vom 06.12.2026, 73 Prüfpunkte vom Einschalten bis zur ersten spielb
 | `30-vorspann-professor-knopf` | 6963 | 293 | 2 | 29 | 1 | `0F` | "With a twist of a knob here... and a flip of a switch there..." |
 | `31-vorspann-professor-panne` | 7174 | 211 | 2 | 29 | 1 | `0F` | "Wait a minute... that's not right." |
 | `32-vorspann-explosion` | 7305 | 131 | 2 | 40 | 1 | `0F` | Lied 40 beginnt |
-| `33-vorspann-blitz-weiss` | 7452 | 147 | 2 | 40 | 1 | `0F` | weißer Blitz |
-| `34-vorspann-dreissig-jahre` | 7700 | 248 | 2 | 40 | 1 | `0F` | Text "Thirty years later..." |
+| `33-vorspann-blitz` | 7452 | 147 | 2 | 40 | 1 | `0F` | weißer Blitz |
+| `34-vorspann-30-jahre` | 7700 | 248 | 2 | 40 | 1 | `0F` | Text "Thirty years later..." |
 | `35-vorspann-kino-einblenden` | 7902 | 202 | 50 | 38 | 1 | `0F` | Kino Bijou (Karte 50) blendet ein |
 | `36-vorspann-kino` | 8051 | 149 | 50 | 38 | 1 | `0F` | Kino, volle Helligkeit |
 | `37-vorspann-kino-klassiker` | 8247 | 196 | 50 | 38 | 1 | `0F` | "What a classic!" |
@@ -140,7 +143,7 @@ Stand: Lauf vom 06.12.2026, 73 Prüfpunkte vom Einschalten bis zur ersten spielb
 | `42-vorspann-warte-auf-mich` | 9222 | 118 | 50 | 38 | 1 | `0F` | "Wait for me!" vor Doughead Software |
 | `43-vorspann-villa-garten` | 9399 | 177 | 3 | 38 | 1 | `0F` | Villengarten (Karte 3) |
 | `44-vorspann-wo-ist-er-hin` | 9699 | 300 | 3 | 38 | 1 | `0F` | "Now, where did he go?" |
-| `45-vorspann-tuer-offen` | 10165 | 466 | 3 | 38 | 1 | `0F` | "Hmmm... the door is open." |
+| `45-vorspann-eingang-offen` | 10165 | 466 | 3 | 38 | 1 | `0F` | "Hmmm... the door is open." |
 | `46-vorspann-mal-nachsehen` | 10370 | 205 | 3 | 38 | 1 | `0F` | "I'd better take a look inside." |
 | `47-vorspann-da-bist-du` | 10748 | 378 | 3 | 38 | 1 | `0F` | "There you are! You know, I think that cat is long gone!" |
 | `48-vorspann-wohin-gehst-du` | 10919 | 171 | 3 | 38 | 1 | `0F` | "Hey! Where are you going?" |
@@ -152,8 +155,8 @@ Stand: Lauf vom 06.12.2026, 73 Prüfpunkte vom Einschalten bis zur ersten spielb
 | `54-vorspann-ob-er-geht` | 13493 | 191 | 70 | 23 | 1 | `0F` | "I wonder if it works!" |
 | `55-vorspann-raus-hier` | 14243 | 750 | 70 | 23 | 1 | `0F` | "We should get out of here before something goes terribly wrong!" |
 | `56-vorspann-teleport` | 14989 | 746 | 70 | 40 | 1 | `0F` | Lied 40, die Maschine springt an |
-| `57-vorspann-teleport-weiss` | 15130 | 141 | 70 | 40 | 1 | `0F` | weißer Blitz |
-| `58-vorspann-ankunft-weiss` | 15265 | 135 | 70 | 29 | 1 | `0F` | Lied 29, noch weiß |
+| `57-vorspann-teleport-blitz` | 15130 | 141 | 70 | 40 | 1 | `0F` | weißer Blitz |
+| `58-vorspann-ankunft` | 15265 | 135 | 70 | 29 | 1 | `0F` | Lied 29, Bild noch weiß |
 | `59-vorspann-was-haben-wir-hier` | 15738 | 473 | 70 | 29 | 1 | `0F` | Omnitopia: "What have we here?" |
 | `60-vorspann-eindringling` | 15965 | 227 | 70 | 29 | 1 | `0F` | "What have we here? An intruder, I fear!" |
 | `61-vorspann-wer-bist-du` | 16533 | 568 | 70 | 29 | 1 | `0F` | "Who... who are you?" |
@@ -169,18 +172,99 @@ Stand: Lauf vom 06.12.2026, 73 Prüfpunkte vom Einschalten bis zur ersten spielb
 | `71-vorspann-und-jetzt` | 19171 | 207 | 70 | 23 | 1 | `0F` | "Now what?" |
 | `72-erste-spielbare-karte` | 19182 | 11 | 70 | 23 | 1 | `0F` | Skript zu Ende, Spieler hat die Kontrolle (Textbox noch sichtbar) |
 | `73-erste-spielbare-karte-ruhe` | 19233 | 51 | 70 | 23 | 1 | `0F` | 50 Frames ohne Eingabe, Textbox weg |
+| `74-bazooka-kugel` | 19273 | 40 | 70 | 23 | 1 | `0F` | Junge neben dem Behälter rechts der Plattform |
+| `75-bazooka-erhalten` | 19471 | 198 | 70 | 61 | 1 | `0F` | "Received Bazooka", Lied 61 |
+| `76-kampf-musik` | 19739 | 268 | 70 | 45 | 1 | `0F` | Lied 45, die Bodenklappen gehen auf |
+| `77-kampf-roboter-erscheinen` | 19909 | 170 | 70 | 45 | 1 | `0F` | zwei Guardbots aus den Klappen, "This does not look good!" |
+| `78-kampf-beginn` | 20155 | 246 | 70 | 45 | 1 | `0F` | Skript zu Ende, Kampf beginnt (Roboter in den Monster-Slots 2 und 3) |
+| `79-ring-player-status` | 20203 | 48 | 70 | 45 | 1 | `0F` | Ringmenü (Y), Statusring, Eintrag Player Status |
+| `80-ring-seite-player-status` | 20267 | 64 | 70 | 45 | 4 | `0F` | Seite "Boy's Stats" (BG-Modus 4) |
+| `81-ring-weapon-skill` | 20396 | 129 | 70 | 45 | 1 | `0F` | Eintrag Weapon Skill |
+| `82-ring-seite-weapon-skill-swords` | 20452 | 56 | 70 | 45 | 4 | `0F` | Seite Weapon Skill: Swords |
+| `83-ring-seite-weapon-skill-axes` | 20493 | 41 | 70 | 45 | 4 | `0F` | Seite Weapon Skill: Axes (R) |
+| `84-ring-seite-weapon-skill-spears` | 20534 | 41 | 70 | 45 | 4 | `0F` | Seite Weapon Skill: Spears (R) |
+| `85-ring-targeting` | 20662 | 128 | 70 | 45 | 1 | `0F` | Eintrag Targeting |
+| `86-ring-seite-targeting` | 20684 | 22 | 70 | 45 | 1 | `0F` | Zielwahl auf einem Guardbot |
+| `87-ring-window-edit` | 20792 | 108 | 70 | 45 | 1 | `0F` | Eintrag Window Edit |
+| `88-ring-seite-window-edit` | 20852 | 60 | 70 | 45 | 4 | `0F` | Seite "Window Prefs" |
+| `89-ring-control-prefs` | 20981 | 129 | 70 | 45 | 1 | `0F` | Eintrag Control Prefs |
+| `90-ring-seite-control-prefs` | 21042 | 61 | 70 | 45 | 4 | `0F` | Seite "Control Prefs", Configuration 1 |
+| `91-ring-waffe-bazooka` | 21183 | 141 | 70 | 45 | 1 | `0F` | Waffenring (unten), Bazooka |
+| `92-ring-seite-bazooka-munition` | 21209 | 26 | 70 | 45 | 1 | `0F` | Munition "Thunder Ball x100", 200 auf 200 |
+| `93-kampf-roboter-1-besiegt` | 21581 | 372 | 70 | 45 | 1 | `0F` | Treffer auf Roboter 1 (Slot 2), HP 0, siehe hits |
+| `94-kampf-roboter-2-besiegt` | 22228 | 647 | 70 | 45 | 1 | `0F` | Roboter 2 (Slot 3) besiegt |
+| `95-kampf-sieg` | 22390 | 162 | 70 | 26 | 1 | `0F` | Lied 26, der Junge hält die Bazooka hoch |
+| `96-roboter-welle-2` | 22608 | 218 | 70 | 46 | 1 | `0F` | Lied 46, weitere Guardbots |
+| `97-fluchtkapsel-weg-raus` | 22875 | 267 | 70 | 46 | 1 | `0F` | "This looks like a way out." |
+| `98-fluchtkapsel-buddy` | 23120 | 245 | 70 | 46 | 1 | `0F` | "Is that you, Buddy?" |
+| `99-fluchtkapsel-dunkel` | 23326 | 206 | 70 | 46 | 1 | `0F` | "I can't see very well. It's dark in here!" |
+| `100-fluchtkapsel-kapsel` | 23577 | 251 | 70 | 46 | 1 | `0F` | "Hey! I think this is some sort of futuristic escape pod!" |
+| `101-fluchtkapsel-steuerpad` | 23837 | 260 | 70 | 46 | 1 | `0F` | "Oops! There goes the Control Pad!" |
+| `102-flug-einblenden` | 24337 | 500 | 70 | 39 | 7 | `01` | Flug der Kapsel über die Landschaft, BG-Modus 7, Lied 39, Helligkeit 1 |
+| `103-flug` | 24417 | 80 | 70 | 39 | 7 | `0E` | Flug, Helligkeit steht (14) |
+| `104-flug-mitte` | 24618 | 201 | 70 | 39 | 7 | `0E` | Flug, Anker + 200 Frames |
+| `105-absturz` | 24846 | 228 | 70 | 40 | 1 | `8F` | Lied 40, Bild ausgetastet |
+| `106-dschungel-einblenden` | 25081 | 235 | 56 | 9 | 1 | `01` | Karte 56, Lied 9, Helligkeit 1 |
+| `107-dschungel` | 25097 | 16 | 56 | 9 | 1 | `0F` | Dschungel, volle Helligkeit |
+| `108-dschungel-landung-text` | 25453 | 356 | 56 | 9 | 1 | `0F` | "Whoa! That was some landing! I think the pod and bazooka are shot!" |
+| `109-dschungel-wo-bin-ich` | 25601 | 148 | 56 | 9 | 1 | `0F` | "Wh... Where am I, anyway? And, where's my dog?" |
+| `110-dschungel-hier-buddy` | 25749 | 148 | 56 | 9 | 1 | `0F` | "Here, buddy!" |
+| `111-dschungel-hier-pupster` | 25897 | 148 | 56 | 9 | 1 | `0F` | "Here, pupster! Where are you, boy?" |
+| `112-dschungel-bist-du-das` | 26045 | 148 | 56 | 9 | 1 | `0F` | "Wow! Is that really you?" (der Hund als Wolf) |
+| `113-dschungel-anders` | 26193 | 148 | 56 | 9 | 1 | `0F` | "You've changed!" |
+| `114-dschungel-hmmm` | 26341 | 148 | 56 | 9 | 1 | `0F` | "Hmmm..." |
+| `115-dschungel-stock` | 26489 | 148 | 56 | 9 | 1 | `0F` | "If you're really my dog, you'll fetch this stick." |
+| `116-dschungel-hol-es` | 26637 | 148 | 56 | 9 | 1 | `0F` | "OK! Go get it!" |
+| `117-dschungel-hund-rennt-los` | 26785 | 148 | 56 | 9 | 1 | `0F` | ohne Textbox: der Hund rennt los |
+| `118-dschungel-hund-bringt-knochen` | 26933 | 148 | 56 | 9 | 1 | `0F` | ohne Textbox: der Hund kommt mit einem Knochen zurück |
+| `119-dschungel-knochen` | 27081 | 148 | 56 | 9 | 1 | `0F` | "Well, this isn't the stick. But it'll do!" |
+| `120-dschungel-schauen-wir-uns-um` | 27229 | 148 | 56 | 9 | 1 | `0F` | "C'mon buddy, let's look around." |
+| `121-dschungel-kontrolle` | 27236 | 7 | 56 | 9 | 1 | `0F` | Skript zu Ende, Spieler hat die Kontrolle |
+| `122-dschungel-schritte-1` | 27254 | 18 | 56 | 9 | 1 | `0F` | Junge bei (552, 1080) |
+| `123-dschungel-schritte-2` | 27328 | 74 | 56 | 9 | 1 | `0F` | Junge bei (552, 968), Kamera nach oben gescrollt |
 
-Prüfpunkte innerhalb einer Textbox liegen eine gemessene Zahl von Frames nach dem Beginn des Skript-Abschnitts (Spalte "seit vorigem" und die Liste `STEPS`), wenn der Text vollständig dasteht. Die übrigen Prüfpunkte hängen an Zuständen: Palettensumme (Squaresoft), Karte, Helligkeit, Kameraposition, Cursor der Event-Skript-VM (DP `$82`-`$84`), Cursor der Namenseingabe.
+Prüfpunkte innerhalb einer Textbox liegen eine gemessene Zahl von Frames nach dem Beginn des Skript-Abschnitts, wenn der Text vollständig dasteht. Im Dschungel warten die Textboxen auf einen Knopf; dort drückt das Orakel alle 148 Frames B und legt den Prüfpunkt kurz vor jedem Druck ab. Die übrigen Prüfpunkte hängen an Zuständen: Palettensumme (Squaresoft), Karte, Lied, Helligkeit, Kameraposition, Position des Jungen, Cursor der Event-Skript-VM (DP `$82`-`$84`), Cursor der Namenseingabe, Text des Menütitels (`$7E05B1`), HP der Gegner.
 
 ## Eingaben
 
-Alle Eingaben stehen in `STEPS`. Bis zur ersten spielbaren Karte sind es nur diese (Frames, in denen der Knopf gedrückt ist):
+Alle Eingaben stehen in `STEPS` (`trace.csv`, Spalte `held`, zeigt sie je Frame). Bis zur ersten spielbaren Karte:
 
 - Frame 2153-2154: START im Titel, 30 Frames nachdem "Press START" steht (Skript `$93E753`). Ohne Eingabe blendet der Titel ab Frame 2615 aus und die Demo (Karte 49, Lied 37) beginnt.
 - Frame 2289-2590: Name "Boy" in der Namenseingabe. Das Raster hat 18 Spalten, der Cursor steht in `$7E03DB` (Zeile * 18 + Spalte, Start auf "Ok" = 71), der Name als ASCII ab `$7E2210`. Das Orakel tippt das Steuerkreuz 2 Frames an, bis der Cursor auf dem Buchstaben steht, dann B, bis der Buchstabe im Puffer steht. Ein leerer Name wird mit START nicht angenommen.
 - Frame 2600-2601: START beendet die Namenseingabe.
 
-Danach läuft der ganze Vorspann ohne Eingabe, auch alle Textboxen. Einen Namen für den Hund fragt das Spiel bis zur ersten spielbaren Karte nicht ab.
+Danach läuft der Vorspann ohne Eingabe, auch alle Textboxen. Ab der ersten spielbaren Karte (Runde 2):
+
+- Frame 19235-19273: zum Behälter rechts der Plattform laufen (oben, dann rechts, `walkTo`), Frame 19275-19276 B: "Received Bazooka". Danach läuft ein Skript (Probeschuss "Cool!", Kampfmusik, Bodenklappen, zwei Guardbots, "This does not look good!") bis Frame 20154 ohne Eingabe.
+- Frame 20157-21218: Ringmenü. Y öffnet den Ring, links/rechts drehen, unten wechselt zum Waffenring, B öffnet die Seite des Eintrags, R blättert in Weapon Skill, Y schließt. Das Orakel erkennt Ring und Seite am Menütitel `$7E05B1` (ASCII, zum Beispiel "Player Status", "Swords", "Guardbot", "Bazooka") und an DP `$09` (1, solange der Ring selbst offen ist); Seiten sind BG-Modus 4.
+- Frame 21219-22228: Kampf. Das Orakel stellt sich in eine Linie mit dem Roboter (Abstand auf einer Achse höchstens 10 Pixel), schaut ihn an und schießt mit B höchstens alle 40 Frames.
+- Ab Frame 22229 läuft wieder alles von selbst: Sieg, zweite Welle, Fluchtkapsel, Flug, Absturz, Dschungel bis zur ersten Textbox.
+- Frame 25455-27232: B alle 148 Frames für die 13 Textboxen im Dschungel.
+- Frame 27238-27328: die ersten zwei Wegpunkte der Route Richtung Ausgang (links, dann oben).
+
+## Kampf
+
+Der erste Kampf (Karte 70, Lied 45) beginnt bei Frame 20155, wenn das Skript endet (DP `$82` = `$1E`). Die beiden Guardbots liegen in den Monster-Slots 2 und 3 der Tabelle ab `$7E3DE5` (Einträge `$8E` = 142 Byte, Position X/Y bei +`$1A`/+`$1C`, HP bei +`$2A`, wie beim Jungen ab `$7E4E89`). Beide haben 30 HP, der Junge 30.
+
+Treffer erkennt das Orakel daran, dass ein HP-Wert (Junge, Hund `$7E4F37`, Monster-Slots 0-29) gegenüber dem Vorframe sinkt. Jeder Treffer steht mit den vier Wörtern des Zufallsgenerators (`$0133`-`$0139`, Schrittroutine `$80859B`: Rotieren und Addieren, Bezeichnung in `labels.md` noch mit Fragezeichen) und der Zahl der Zufallsschritte im selben Frame in `hits.csv` und unter `hits` im nächsten Prüfpunkt. Im Lauf:
+
+| Frame | Wer | HP vorher | HP nachher | Schaden | rng | Schritte |
+|---|---|---|---|---|---|---|
+| 21421 | Junge | 30 | 29 | 1 | `CBA1D764B0EFCE81` | 3 |
+| 21581 | Roboter 1 (Slot 2) | 30 | 0 | 30 | `4194F52F603F68EE` | 5 |
+| 21948 | Roboter 2 (Slot 3) | 30 | 26 | 4 | `BD70A1137A83E242` | 4 |
+| 21988 | Roboter 2 | 26 | 23 | 3 | `7DF172877AF2AAC8` | 4 |
+| 22028 | Roboter 2 | 23 | 18 | 5 | `B1010B3327FBE39D` | 4 |
+| 22068 | Roboter 2 | 18 | 14 | 4 | `287AA2221ECD8A49` | 5 |
+| 22148 | Roboter 2 | 14 | 6 | 8 | `E21CD724AB1FDF35` | 4 |
+| 22188 | Roboter 2 | 6 | 2 | 4 | `4B8225CCD7F80E77` | 5 |
+| 22228 | Roboter 2 | 2 | 0 | 2 | `4939CF9B2C638DBF` | 4 |
+
+Der erste Schuss traf mit voller Ladeleiste; das Spiel zeigt dabei eine dreistellige Schadenszahl (in einem Erkundungslauf "156"), das HP-Feld fällt aber nur bis 0. Die übrigen Schüsse kamen alle 40 Frames bei halb voller Ladeleiste. `hits.csv` enthält außerdem Einträge mit `hp_before` 1 außerhalb des Kampfs (Frames 1751, 8790, 9375, 23686): Objekte der Zwischenszenen, die entfernt werden, keine Treffer. Während der Zwangsaustastung zählt das Orakel nicht (Kartenwechsel setzen die Slots zurück). Ob die vier Wörter wirklich der einzige Zufall im Schaden sind, ist nicht geprüft; geprüft ist nur, dass sie und die Zahl der Schritte bei gleichen Eingaben gleich bleiben.
+
+## Ringmenü
+
+Bisher gibt es zwei Ringe: den Statusring (Player Status, Weapon Skill, Targeting, Window Edit, Control Prefs) und den Waffenring mit der Bazooka. Jede Seite hat einen Prüfpunkt (`ring-*` für den Ring mit dem gewählten Eintrag, `ring-seite-*` für die Seite). Seiten sind BG-Modus 4 und werden in der Austastung aufgebaut; das Orakel wartet, bis Modus 4 und volle Helligkeit 20 Frames lang stehen. Weapon Skill hat drei Seiten (Swords, Axes, Spears, mit R), Player Status zeigt "R OTHER PLAYER", der Hund fehlt aber noch. Targeting ist keine eigene Seite, sondern ein Zielcursor auf dem Feld (Titel "Guardbot"). Die Roboter stehen, solange der Ring offen ist, und bewegen sich zwischen den Seiten weiter; HDMA, IRQs oder Registerwechsel mitten im Bild gibt es auch im Menü nicht.
 
 ## Takt
 
@@ -200,9 +284,15 @@ Aus `timeline.csv` (zusammenhängende Abschnitte) und `trace.csv`, Frames bei 50
 | Villa 1995 (Karte 3) | 9264-12551 | 3288 |
 | Labor (Karte 70, Lied 23 ab 12581), Teleport mit Lied 40 ab 14989 | 12552-15224 | 2673 |
 | Omnitopia (Karte 70, Lied 29 ab 15225), allein mit Lied 23 ab 18964 | 15225-19181 | 3957 |
-| erste spielbare Karte, Spieler hat die Kontrolle | ab 19182 | |
+| erste spielbare Karte bis zum Behälter, Bazooka mit Lied 61 ab 19291 | 19182-19738 | 557 |
+| Kampfmusik (Lied 45) ab 19739, Roboter, Kampf mit Ringmenü-Rundgang | 19739-22289 | 2551 |
+| Sieg (Lied 26) | 22290-22607 | 318 |
+| zweite Welle (Lied 46), Fluchtkapsel mit Textboxen | 22608-24180 | 1573 |
+| Flug: Austastung und Aufbau 24181-24336 (Lied 39), sichtbar 24337-24832, Ausblenden bis 24845 | 24181-24845 | 665 |
+| Absturz: Lied 40, Austastung, Karte 56 geladen ab 24941, Lied 9 ab 25002 | 24846-25080 | 235 |
+| Dschungel (Karte 56): Einblenden ab 25081, Textboxen, Kontrolle ab 27236 | 25081-27328 | 2248 |
 
-Die Helligkeitsrampen laufen über INIDISP (`ppu_regs.inidisp`), das Squaresoft-Logo dagegen über die Palette bei voller Helligkeit.
+Die Helligkeitsrampen laufen über INIDISP (`ppu_regs.inidisp`), das Squaresoft-Logo dagegen über die Palette bei voller Helligkeit. Der Flug erreicht nur Helligkeit 14.
 
 ## Was der Slice braucht
 
@@ -215,30 +305,39 @@ Karten (Debugnamen aus `assets/maps/map_names.json`; die Zuordnung Name zu Numme
 | 2 | Alias Mansion b/w | Villa 1965 | `$93E97F` |
 | 50 | Intro color | Kino und Straße 1995 | `$948119` |
 | 3 | Alias Mansion color | Villa 1995 | `$9482D5` |
-| 70 | METRO INTRO | Labor, Omnitopia, erste spielbare Karte | `$9CE126` |
+| 70 | METRO INTRO | Labor, Omnitopia, erste spielbare Karte, erster Kampf, Fluchtkapsel, Flug (`$0ADB` bleibt beim Flug 70) | `$9CE126` |
+| 56 | LANDING | Dschungel nach dem Absturz | `$948902` |
 
-Das Squaresoft-Logo ist keine Karte (`$0ADB` ist dort noch 0): drei Blöcke aus Bank `$C7` (`$C70100`, `$C713A0`, `$C7163B`, Codec 3, nach `$7F0000`) und Paletten per DMA aus `$C70000` und `$C71633`. Die Namenseingabe ist BG-Modus 4 auf Karte 97; ihre Grafik kommt per DMA direkt aus der ROM (`$C425B4`, 4096 Byte nach VRAM-Wort `$2000`, und `$C43634`, 1792 Byte nach VRAM-Wort `$0000`, Frame 2173).
+Das Squaresoft-Logo ist keine Karte (`$0ADB` ist dort noch 0): drei Blöcke aus Bank `$C7` (`$C70100`, `$C713A0`, `$C7163B`, Codec 3, nach `$7F0000`) und Paletten per DMA aus `$C70000` und `$C71633`. Die Namenseingabe ist BG-Modus 4 auf Karte 97; ihre Grafik kommt per DMA direkt aus der ROM (`$C425B4`, 4096 Byte nach VRAM-Wort `$2000`, und `$C43634`, 1792 Byte nach VRAM-Wort `$0000`, Frame 2173). Der Flug ist BG-Modus 7 ohne HDMA; seine Daten kommen aus vier Blöcken in Bank `$C6` (`$C637DC`, `$C6555C` Codec 0, `$C65761`, `$C61800`, Frames 24236-24285). Karte 56 lädt aus `$9F80E9`, `$9F8267`, `$9F9976`.
 
-Lieder (`$0E4D`, dieselben Nummern wie die `.spc`-Dateien aus `soe.soundcall`): 1 (Titel), 22 (Namenseingabe), 29 (Podunk 1965 und Omnitopia), 40 (Explosion, Teleport), 38 (Podunk 1995), 23 (Labor, Omnitopia allein, erste spielbare Karte). Dass `$0E4D` das aktuelle Lied ist, stammt aus der Disassemblierung (`secret-of-evermore-re/docs/audio.md`, `$8C8581`). Am APU-Inhalt geprüft ist nur: jeder Wechsel von `$0E4D` fällt bis zum nächsten Prüfpunkt mit einem großen Umbau des ARAM zusammen (24 000 bis 40 000 geänderte Bytes, sonst rund 10 000 zwischen zwei Prüfpunkten); `$0E4D` wird vor dem Hochladen gesetzt. Dass die Lieddaten aus der ROM-Tabelle im ARAM stehen, ist nicht geprüft (die Einträge der Tabelle `$819903` zeigen auf Kopfdaten, deren Bytes im ARAM nicht direkt vorkommen). Die APU steht an jedem Prüfpunkt in `aram.bin`, `dsp.bin`, `iplrom.bin` und `state.json` (`spc`). Daraus lässt sich eine `.spc`-Datei bauen; ob sie abspielbar ist, ist nicht geprüft (`spc_rip.lua` wartet aus diesem Grund auf einen Hüllkurven-Höhepunkt, weil Abzüge zu festen Frames stumm sein können).
+Lieder (`$0E4D`, dieselben Nummern wie die `.spc`-Dateien aus `soe.soundcall`): 1 (Titel), 22 (Namenseingabe), 29 (Podunk 1965 und Omnitopia), 40 (Explosion, Teleport, Absturz), 38 (Podunk 1995), 23 (Labor, Omnitopia allein, erste spielbare Karte), 61 (Bazooka erhalten), 45 (erster Kampf), 26 (Sieg), 46 (zweite Welle, Fluchtkapsel), 39 (Flug), 9 (Dschungel). Dass `$0E4D` das aktuelle Lied ist, stammt aus der Disassemblierung (`secret-of-evermore-re/docs/audio.md`, `$8C8581`). Am APU-Inhalt geprüft ist nur: jeder Wechsel von `$0E4D` bis Prüfpunkt 73 fällt bis zum nächsten Prüfpunkt mit einem großen Umbau des ARAM zusammen (24 000 bis 40 000 geänderte Bytes, sonst rund 10 000 zwischen zwei Prüfpunkten); `$0E4D` wird vor dem Hochladen gesetzt. Dass die Lieddaten aus der ROM-Tabelle im ARAM stehen, ist nicht geprüft (die Einträge der Tabelle `$819903` zeigen auf Kopfdaten, deren Bytes im ARAM nicht direkt vorkommen). Die APU steht an jedem Prüfpunkt in `aram.bin`, `dsp.bin`, `iplrom.bin` und `state.json` (`spc`). Daraus lässt sich eine `.spc`-Datei bauen; ob sie abspielbar ist, ist nicht geprüft (`spc_rip.lua` wartet aus diesem Grund auf einen Hüllkurven-Höhepunkt, weil Abzüge zu festen Frames stumm sein können).
 
-Event-Skripte: beobachtete Werte des Skript-Cursors (DP `$82`-`$84`), auf denen das Orakel wartet. Titel `$93E4AC`-`$93E753`, Podunk 1965 `$93E7D5`-`$93E97E`, Villa 1965 `$93E999`-`$93EA28`, Kino `$93EAD3`-`$93ECD3`, Villa 1995 `$948194`-`$948428`, Labor und Omnitopia `$9CE147`, `$9CC20D`-`$9CC907`. Danach steht der Cursor auf `$000078` (kein Skript aktiv). DP `$82` wird auch anders genutzt (zwischendurch Werte wie `$000032`); als Bedingung taugt er nur zusammen mit der Karte.
+Event-Skripte: beobachtete Werte des Skript-Cursors (DP `$82`-`$84`), auf denen das Orakel wartet. Titel `$93E4AC`-`$93E753`, Podunk 1965 `$93E7D5`-`$93E97E`, Villa 1965 `$93E999`-`$93EA28`, Kino `$93EAD3`-`$93ECD3`, Villa 1995 `$948194`-`$948428`, Labor und Omnitopia `$9CE147`, `$9CC20D`-`$9CC907`, Bazooka bis Flug `$9CC965`-`$9CCC21`, Dschungel `$948A8F`, `$94879E`-`$9488BE`. Ohne laufendes Skript steht der Cursor auf `$000078` (Karte 70) bzw. `$0000F0` (Karte 56), im Kampf auf `$00001E`. DP `$82` wird auch anders genutzt; als Bedingung taugt er nur zusammen mit der Karte.
 
-Grafik und Daten: `assets.csv` im Ablageordner listet jeden Aufruf des Dekompressors `$8C9C22` (Quelle, Ziel, Parameter, Codec) und jede DMA mit ROM-Quelle (Ziel-Register, Größe, VRAM-Wortadresse bzw. CGRAM-Index) mit Framezahl. Im Slice sind das 21 Dekompressionen (Logo und die Kartenlader der Karten 97, 49, 2, 50, 3, 70) und rund 100 000 kleine DMAs, fast alle Sprite-Kacheln (Banks `$D6`, `$D9`, `$DA`, `$DB`, `$DD`, `$E0`, je 32 oder 64 Byte pro Frame) und Paletten (Banks `$90`, `$C4`, `$C7`). Kachelsätze der Karten kommen über den Kartenlader aus dem WRAM-Puffer und stehen deshalb nicht als ROM-DMA in der Liste.
+Grafik und Daten: `assets.csv` im Ablageordner listet jeden Aufruf des Dekompressors `$8C9C22` (Quelle, Ziel, Parameter, Codec) und jede DMA mit ROM-Quelle (Ziel-Register, Größe, VRAM-Wortadresse bzw. CGRAM-Index) mit Framezahl. Kachelsätze der Karten kommen über den Kartenlader aus dem WRAM-Puffer und stehen deshalb nicht als ROM-DMA in der Liste. Beim Öffnen und Schließen jeder Ringmenü-Seite lädt das Spiel die Anordnung von Karte 70 neu (`$A7EB9F` nach `$7FC300`).
+
+## Speicherpunkt und Hund (noch nicht erreicht)
+
+Bis zum Dschungel gibt es keinen Speicherpunkt, und der Hund bekommt keinen Namen (er heißt bis dahin "The Dog", siehe `secret-of-evermore-re/docs/save.md`). Aus den Skripten und Texten des Spiels:
+
+- Karte 56 hat einen Ausgang bei den Zellen (16-18, 64-68), 16 Pixel je Zelle: Skript `$948429` wechselt zu Karte 92 ("Raptor"), wenn das Ereignis-Flag `$3E` nicht gesetzt ist, sonst zu Karte 37 ("FE VILLAGE"). Eine Breitensuche über das Kollisions-Nibble der Karte (`$7F0000`, Wort 2 & `$0F` = 0) findet einen Weg von der Landestelle (Zelle 36/67) dorthin über 104 Zellen. Das Orakel geht die ersten zwei Abschnitte; am dritten (nach rechts bei Zelle 35/60) bleibt der Junge hängen, und im Dschungel greifen Gegner an (Junge in einem Erkundungslauf 29 auf 22 HP). Das Nibble allein beschreibt die Kollision also nicht vollständig (Objekte aus `LOAD_NPC_B` im Einstiegsskript, Teilzellen).
+- Speichern: Text 789 ("Well, now that you're both safe in our friendly village... you can save your game! OK? Sure. / No") steht bei `$95D877`, nach den Texten 783-788 ("Are you OK, kid? You took quite a beating out there!", "The raptors got you!", "That's my dog!"). Das ist das Dorf von Fire Eyes nach der Szene mit den Raptoren.
+- Hund benennen: Texte 856-859 ("What's his name?", "His name? It's...", Name, "That's... original.") mit dem Befehl `NAME_INPUT` (`$7F`, Argument 3) direkt nach Text 857 bei `$95DD4F`, ebenfalls im Dorf.
+
+Beides ist der nächste Schritt für das Orakel. Ein Titelmenü mit Spielstand gibt es erst danach; der Speicher-Agent hat das Menü mit einem künstlich geschriebenen Spielstand bereits geprüft (`docs/save.md`, `engine/scene/load_menu.cpp`).
 
 ## Geprüft
 
-- Reproduzierbarkeit: zwei ganze Läufe ergeben byte-gleiche VRAM-, CGRAM-, OAM-, WRAM-, ARAM-, DSP- und SRAM-Abzüge an allen 73 Prüfpunkten; mit `--snes.disableFrameSkipping=true` auch byte-gleiche Bilder (ein Lauf bis Prüfpunkt 30 gegen den ganzen Lauf: 240 Dateien gleich).
+- Reproduzierbarkeit: zwei ganze Läufe ergeben byte-gleiche VRAM-, CGRAM-, OAM-, WRAM-, ARAM-, DSP- und SRAM-Abzüge an allen 73 Prüfpunkten der Runde 1; mit `--snes.disableFrameSkipping=true` auch byte-gleiche Bilder (ein Lauf bis Prüfpunkt 30 gegen den ganzen Lauf: 240 Dateien gleich). In Runde 2 erreichten der Lauf ab dem Einschalten und die Läufe ab Spielständen (`--from erste-spielbare-karte-ruhe`, `--from roboter-welle-2`, `--from dschungel-landung-text`) dieselben Prüfpunkte bei denselben Frames.
 - Einstieg über Spielstand: `--from 16` bis 20 ergibt dieselben Dateien wie der Lauf ab dem Einschalten (Bild und alle Speicher der Prüfpunkte 17 bis 20 byte-gleich).
 - Bild und Register gehören zum selben Frame: in den Überblendungen (Prüfpunkte 17 und 23) erklären die CGRAM-Farben mit der Helligkeit desselben Frames alle Pixel, mit der des Nachbarframes nicht. Mesen rechnet die Helligkeit als `c5 * b / 15` (abgerundet).
-- Farbkanäle: in allen 73 Bildern hat jeder Kanalwert die Form `(c << 3) | (c >> 2)`.
-- Register: `regs_check` ist an allen Prüfpunkten leer. HDMA ist im ganzen Slice bis zur ersten spielbaren Karte aus, es gibt keine Registerwechsel mitten im Bild und keine IRQs.
+- Farbkanäle: in allen 73 Bildern der Runde 1 hat jeder Kanalwert die Form `(c << 3) | (c >> 2)`.
+- Register: `regs_check` ist an allen 123 Prüfpunkten leer. HDMA ist im ganzen Slice aus, auch im Mode-7-Flug und im Ringmenü; es gibt keine Registerwechsel mitten im Bild und keine IRQs.
 
 ## Offen
 
-- **Titelmenü mit Spielstand, Spielstand-Auswahl, Laden und Speichern:** das Spiel schreibt bis zur ersten spielbaren Karte nur ein Byte ins SRAM (`$00` = 1, zwischen Frame 298 und 507, also beim Laden des Titels); einen Spielstand legt es nicht an. Ein Lauf mit diesem SRAM als Startabbild (`--sram`) ergibt an den Prüfpunkten 16 bis 19 byte-gleiche Bilder und WRAM wie mit Nullen, also ebenfalls kein Menü. Mit leerem SRAM geht START im Titel direkt zur Namenseingabe, ein Menü erscheint nicht (Spur: der Titel blendet 2157-2170 aus, 2171-2272 ist das Bild ausgetastet, ab 2273 blendet die Namenseingabe ein). Für Menü und Auswahl braucht es einen gültigen Spielstand. Weg: das Orakel speichert an einem Speicherpunkt im Spiel, dann ein zweiter Lauf mit `--sram <sram.bin dieses Prüfpunkts>`. Ein Speicherpunkt liegt nicht vor der ersten spielbaren Karte; nicht erreicht.
-- **Namenseingabe Hund:** kommt bis zur ersten spielbaren Karte nicht vor.
-- **Erster Kampf, Ringmenü, Jet, Bruchlandung, Dschungel:** nicht erreicht. Von der ersten spielbaren Karte aus nach unten läuft der Junge in den Gang (Karte 70, Position 496/418), verschwindet dort, und das Spiel zeigt keine Reaktion (DP `$82` steht auf `$0082`). Versucht: Steuerkreuz unten weiter gehalten, rund 900 Frames ohne Eingabe gewartet, einige Male B gedrückt; A und die anderen Richtungen noch nicht. Nach oben endet der Weg an der Plattform (496/171) ohne Ereignis. Der nächste Schritt ist, die Trigger von Karte 70 (`soe.script._map_triggers`: Ereignisse bei Zellen 30-31/49-51, 34-35/49-51, 43-44/49-51, 47-48/49-51, 46-47/62-64, B-Trigger bei 16-18/52-54, 13-15/49-51, 47-48/44-46; Einheit der Koordinaten im Vergleich zur Position in Pixeln noch unklar) mit der Bewegung abzugleichen.
-- **HDMA-Zeilen:** der Dekoder (`decodeHdma` im Lua-Skript, schreibt `hdma` und `lines` in `state.json`) ist eingebaut, aber ungeprüft, weil der Slice bisher kein HDMA nutzt. "Ab Bildzeile `line`" (Übertragung k wirkt ab sichtbarer Zeile k) ist eine Annahme, nicht am Bild verifiziert.
-- **Mitten-im-Bild-Schreibzugriffe** sind nur in Reihenfolge erfasst, ohne Zeile (die Zeile ließe sich nur über die Zähler `$2137`/`$213D` lesen, das hätte Nebenwirkungen).
-- Die Lua-API-Beschreibung stammt aus der Doku des Mesen2-Quellstands, nicht aus 2.1.1. Geprüft auf 2.1.1 ist alles, was das Orakel benutzt (Lauf oben); die Feldnamen von `emu.getState` können sich mit Mesen-Versionen ändern.
-- `$2102`/`$2103` (OAM-Adresse, wichtig für die OBJ-Prioritätsrotation) fehlen in `PpuRegs`; sie stehen in `ppu_regs_extra`. Vorschlag an den Integrator, sie in `ppu.h` aufzunehmen.
+- **Speicherpunkt, Titelmenü mit Spielstand, Laden, Hund benennen:** nicht erreicht, siehe oben. Weg dorthin: Route über Karte 56 zum Ausgang nach Karte 92 mit besserer Kollision (Objekte) und Kampf gegen die Dschungel-Gegner, dann Karte 92 und das Dorf (Karte 37).
+- **HDMA-Zeilen:** der Dekoder (`decodeHdma`) ist eingebaut, aber ungeprüft, weil der Slice kein HDMA nutzt. "Ab Bildzeile `line`" ist eine Annahme.
+- **Mitten-im-Bild-Schreibzugriffe** sind nur in Reihenfolge erfasst, ohne Zeile.
+- **Zufall im Kampf:** die Rolle von `$0133`-`$0139` im Schaden ist nicht geprüft.
+- Die Lua-API-Beschreibung stammt aus der Doku des Mesen2-Quellstands, nicht aus 2.1.1; die Feldnamen von `emu.getState` können sich mit Mesen-Versionen ändern.
