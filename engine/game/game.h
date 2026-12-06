@@ -34,6 +34,7 @@ struct GameSetup {
     std::string rom;  // SHA1 der geladenen ROM, für die Platz-Dateien (Plätze anderer ROMs lädt das Spiel nicht)
     // Zeit je Durchlauf für das Nachspielen eines Platzes aus einer Datei; 0: ein Logikbild je Durchlauf (Tests).
     double replay_budget_ms = 10.0;
+    IntroSeam intro_seam;  // nur Vergleich mit dem Orakel (game/flow.h), leer im Spiel
 };
 
 // Gibt die neuen Kommandos der laufenden Szene an den Ton weiter (Scene::sounds). Nach einem Sprung (Laden,

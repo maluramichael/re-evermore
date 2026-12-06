@@ -36,6 +36,7 @@
 #include <vector>
 
 #include "check.h"
+#include "core/bytes.h"
 #include "game/checkpoint.h"
 #include "game/field_stage.h"
 #include "game/game.h"
@@ -46,8 +47,10 @@
 #include "gfx/png.h"
 #include "gfx/ppu_dump.h"
 #include "gfx/ppu_render.h"
+#include "script/memory.h"
 #include "sprite/actor.h"
 #include "support.h"
+#include "world/movement.h"
 
 using namespace evermore;
 using namespace evermore::game;
@@ -70,28 +73,21 @@ struct OpenCheckpoints {
     int first, last;
     std::string_view why;
 };
-constexpr std::array<OpenCheckpoints, 9> kE2eOpen = {{
-    {41, 43,
-     "Zustand, nicht Takt: im Kino endet das Warten des Skripts bei $93EC27 einen Durchlauf später als im Original "
-     "(relativer Takt $141D), danach liegen Kamera und Figuren einen Durchlauf zurück; die Übergabe von Titel und "
-     "Namenseingabe hat Junge, Hund, $0B29 und die Steuerblöcke auf 0, wo das Original Reste der Titelszene hat (der "
-     "Mitschnitt-Test startet aus Prüfpunkt 20 und sieht das nicht); OBJ-Zeichen $CB20-$CBBF; 43 dazu Fensterkacheln "
-     "ab $205A"},
-    {44, 51, "Fensterkacheln $20CD-$20DB (Reste eines Textfensters) und OBJ-Zeichen $CB20-$CBBF, das Bild ist gleich"},
+constexpr std::array<OpenCheckpoints, 8> kE2eOpen = {{
+    {43, 51, "Fensterkacheln $20CD-$20DB (43 auch ab $205A): Reste eines Textfensters, das Bild ist gleich"},
     {52, 54, "wie 44-51, dazu OBJ-Farben (CGRAM 129-158 und 209-222)"},
     {55, 55, "Blitz aus dem Zufall der Leerlaufschleife; dazu OBJ-Farben, OBJ-Zeichen ab $E100 und OAM"},
     {56, 58,
      "wie 52 ohne CGRAM 209-222, dazu OAM-Größenbits $202-$208 und OBJ-Zeichen ab $E100; 58 BG-Zeichen ab $A4CA"},
     {59, 67,
-     "Tilemaps BG1/BG2 in Zeile 3 auf Karte 70 ($08C1-$08FF), Fensterkacheln $20CD, OBJ-Farben und -Zeichen wie 56; "
-     "66-67 BG3-Fensterrand in Spalte 0"},
-    {68, 69,
-     "BG1/BG2 $04C9/$0CC9, BG3-Fensterrand $10C1/$1301, OBJ wie 59; 69 Scroll BG1/BG2, vermutlich derselbe "
-     "Zustandsversatz wie 41 (nicht geprüft)"},
-    {70, 72, "HUD: BG3 $1607-$16FD und Bild y 200-217, OAM der HUD-Ziffern; OBJ-Farben und -Zeichen wie 68"},
-    {73, 73,
-     "Takt: verglichen im Bild des Orakels, ohne die Takte, die das Original im Vorspann verloren hat (der Ablauf ist "
-     "rund 720 Bilder früher auf Karte 70); dazu alles von 70-72"},
+     "Tilemaps BG1/BG2 in Zeile 3 auf Karte 70 ($00C0-$00FF, $08C0-$08FF), Fensterkacheln $20CD, OBJ-Farben und "
+     "-Zeichen wie 56; 66-67 BG3-Fensterrand in Spalte 0"},
+    {68, 69, "BG1/BG2 $04C9/$0CC9, BG3-Fensterrand $10C1/$1301, OBJ wie 59"},
+    {70, 71, "HUD: BG3 $1607-$16FD und Bild y 200-217, OAM der HUD-Ziffern; OBJ-Farben und -Zeichen wie 68"},
+    {72, 73,
+     "Übergabe an Karte 70: die Kartenszene zeichnet Tilemaps BG1-BG3, BG-Zeichen und Farben anders als der Vorspann "
+     "sie hinterlässt; 73 dazu Takt (verglichen im Bild des Orakels, ohne die Takte, die das Original im Vorspann "
+     "verloren hat)"},
 }};
 
 // Benannte Abweichungen an Pflicht-Prüfpunkten, je mit Grund: Speicherbereiche (Byteadressen bzw. Farbindizes,
@@ -103,6 +99,8 @@ struct Allowed {
     std::size_t from, to;
     std::string_view why;
 };
+constexpr std::size_t kWramFigurePhase = 0x0F38;  // Bildtakt der Figurenschleife ($8FAF7B)
+
 constexpr std::string_view kWhyBolt =
     "Blitz der Titelszene: Form, Größe und welche Zeichen er aufdeckt zieht das Original aus dem Zufall, den es in der "
     "Leerlaufschleife weiterdreht, so oft die Rechenzeit reicht; mit dem Zufall des Mitschnitts ist die Szene Takt für "
@@ -418,8 +416,10 @@ debug::KeyDown keys_for(const KeyMap& map, const std::uint16_t& pad) {
 // Der Ablauf mit den Eingaben des Orakels, Bild für Bild bis zu einem Ziel.
 class E2eRun {
 public:
-    E2eRun(const GameData& data, const Trace& trace)
-        : trace_(trace), game_(data, std::make_unique<BootStage>(data), setup()), keys_(keys_for(map_, pad_)) {}
+    E2eRun(const GameData& data, const Trace& trace, IntroSeam seam)
+        : trace_(trace),
+          game_(data, std::make_unique<BootStage>(data), setup(std::move(seam))),
+          keys_(keys_for(map_, pad_)) {}
 
     // Bis die Szene bei Bild target steht; Bildgrenze gegen stehende Szenen (Ende von BootScene ohne START).
     void run_to(int target) {
@@ -427,8 +427,9 @@ public:
     }
     // Im Vorspann Takt für Takt (die Engine verliert dort keine Takte, docs/plan.md): bis der Takt, der im Mitschnitt
     // at.tick ist (gezählt ab dessen erstem Durchlauf first_tick), begonnen hat, und at.frames_after Bilder danach,
-    // höchstens bis der nächste Durchlauf beginnt (dessen NMI zeigt den Stand nach at.tick). false, wenn der Ablauf den
-    // Vorspann vorher verlässt oder bis Bild limit nicht hinkommt.
+    // höchstens bis der nächste Durchlauf beginnt (dessen NMI zeigt den Stand nach at.tick). Endet der Vorspann nach
+    // at.tick, bevor at.frames_after Bilder um sind (sein letzter Takt), zählen die Bilder in der Karte weiter. false,
+    // wenn der Ablauf den Vorspann vor at.tick verlässt oder bis Bild limit nicht hinkommt.
     bool run_to_intro(const evermore::test::PassClock::At& at, std::uint32_t first_tick, int limit) {
         const std::uint32_t want = at.tick - first_tick;
         while (scene().frame() < limit) {
@@ -446,7 +447,8 @@ public:
                     if (s.frame() >= begun_frame_ + at.frames_after) return true;
                 }
             } else if (intro_seen_) {
-                return false;  // Vorspann verlassen
+                if (begun_tick_ != want) return false;  // Vorspann vor dem Takt verlassen
+                if (s.frame() >= begun_frame_ + at.frames_after) return true;
             }
             step();
         }
@@ -456,12 +458,15 @@ public:
     // Karte 70 hat die Übergabe des regulär beendeten Vorspanns bekommen (FieldStage::handed_over), nicht den
     // Rückfall des Ablaufs.
     bool intro_handed_over() const { return intro_end_ == IntroEnd::HandedOver; }
+    // Übergabe der Namenseingabe an den Vorspann (Spielzustand), nullptr, solange es keine gab.
+    const SceneCarry* name_carry() const { return name_carry_.get(); }
     void report() const;
 
 private:
     void step() {
         const Scene& s = game_.flow().scene();
         const bool in_intro = s.kind() == SceneKind::Intro;
+        if (s.kind() == SceneKind::NameEntry) name_carry_ = s.carry();
         const auto it = trace_.held.find(s.frame() + evermore::test::kTraceInputLead);
         pad_ = it == trace_.held.end() ? 0 : it->second;
         game_.update(keys_, 1);
@@ -473,9 +478,10 @@ private:
         }
         takt_.check(now, trace_);
     }
-    static GameSetup setup() {
+    static GameSetup setup(IntroSeam seam) {
         GameSetup s;
         s.logic_hz = 50;
+        s.intro_seam = std::move(seam);
         return s;
     }
     const Trace& trace_;
@@ -486,6 +492,7 @@ private:
     Takt takt_;
     enum class IntroEnd : std::uint8_t { Running, HandedOver, Fallback } intro_end_ = IntroEnd::Running;
     int intro_end_frame_ = 0;
+    std::shared_ptr<const SceneCarry> name_carry_;
     bool intro_seen_ = false;
     std::uint32_t begun_tick_ = ~0u;
     int begun_frame_ = 0;
@@ -498,6 +505,34 @@ void E2eRun::report() const {
     else
         std::printf("     Vorspann endet in Bild %d: %s\n", intro_end_frame_,
                     intro_handed_over() ? "Übergabe an Karte 70" : "Rückfall des Ablaufs auf Karte 70");
+}
+
+// Bildtakt der Figurenschleife $0F38 beim Verlassen der Namenseingabe: Der Titel des Originals verliert Takte, der
+// Ablauf nicht (docs/plan.md); jeder Takt des Titels stellt den Bildtakt einen Schritt weiter ($8FAF7B, Zyklus über
+// $8F:B041). Im Ablauf steht er darum genau so viele Schritte weiter, wie er mehr Takte gerechnet hat ($0B19), und
+// sonst nirgends anders: mit dem Bildtakt des Originals läuft der ganze Vorspann aus dieser Übergabe Takt für Takt wie
+// der Mitschnitt. Der Versatz ändert die Schrittweiten ((Operand + $0F38) >> 2) und damit, wann Figuren ankommen; er
+// hängt im Original an der Spielereingabe (wann START kommt), darum gleicht ihn die Prüfnaht an (title_phase_seam).
+// Geprüft wird die Übergabe vor der Naht.
+void check_title_phase(const E2eRun& run, std::span<const std::uint8_t> want, Bytes rom) {
+    const SceneCarry* carry = run.name_carry();
+    if (!carry || carry->memory.size() < script::kWramSize) return check(false, "Übergabe der Namenseingabe");
+    const auto ticks = [](std::span<const std::uint8_t> m) { return peek_u32(m, script::kTick); };
+    const std::uint32_t extra = ticks(carry->memory) - ticks(want);
+    const MovementTables tables = read_movement_tables(rom);
+    std::uint8_t phase = want[kWramFigurePhase];
+    for (std::uint32_t i = 0; i < extra % 4; ++i) phase = next_phase(tables, phase);
+    check(carry->memory[kWramFigurePhase] == phase,
+          std::format("Bildtakt $0F38 der Übergabe {} = Original {} um {} mehr gerechnete Takte des Titels weiter",
+                      carry->memory[kWramFigurePhase], want[kWramFigurePhase], extra));
+}
+
+// Prüfnaht (game/flow.h, IntroSeam): der Vorspann bekommt den Bildtakt $0F38 des Originals an Prüfpunkt 20, sonst
+// alles aus der eigenen Übergabe.
+IntroSeam title_phase_seam(std::uint8_t phase) {
+    return [phase](SceneCarry& c) {
+        if (c.memory.size() > kWramFigurePhase) c.memory[kWramFigurePhase] = phase;
+    };
 }
 
 // Was ein Prüfpunkt bedeutet: Pflicht (rot bei jeder Abweichung außer in kE2eOpen) oder nur Bericht.
@@ -544,8 +579,12 @@ EVERMORE_TEST_DATA(e2e_flow_matches_oracle) {
     if (lag.clock.empty()) return skip("title/oracle/nmi.txt fehlt (verlorene Takte des Titels)");
     auto rom = evermore::test::load_europe_rom(rom_dir);
     if (rom.empty()) return skip("keine Europa-ROM unter " + rom_dir);
+    std::vector<std::uint8_t> name_wram;  // Prüfpunkt 20: Name eingegeben, gleich danach beginnt der Vorspann
+    if (!evermore::test::read_file(oracle / "20-name-junge-eingegeben" / "wram.bin", name_wram) ||
+        name_wram.size() < script::kWramSize)
+        return skip("WRAM von Prüfpunkt 20 fehlt unter " + oracle.string());
     const GameData data(std::move(rom), Sram{});
-    E2eRun run(data, trace);
+    E2eRun run(data, trace, title_phase_seam(name_wram[kWramFigurePhase]));
     const auto out_dir = std::filesystem::path(rom_dir).parent_path() / "e2e";
     int exact = 0, reached = 0;
     for (const Checkpoint& c : cps) {
@@ -572,6 +611,7 @@ EVERMORE_TEST_DATA(e2e_flow_matches_oracle) {
         judge(c, run, target, r, s.name());
     }
     run.report();
+    check_title_phase(run, name_wram, data.rom());
     std::printf("     erreicht: %d von %zu Prüfpunkten\n", reached, cps.size());
     evermore::test::progress("e2e_checkpoints_pixel_exact", exact, static_cast<long long>(cps.size()));
 }

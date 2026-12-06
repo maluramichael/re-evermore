@@ -162,6 +162,25 @@ EVERMORE_TEST(player_actor_collision) {
     check(a.unsupported() == 0, "keine Zweige ohne Nachbau");
 }
 
+// Bildtakt $0F38 ($8FAF7B): genau ein Schritt je Durchlauf der Figurenschleife über $8F:B041 (0 -> 3 -> 1 -> 2 -> 0).
+// Darauf baut die Prüfnaht des Ablaufs (game/flow.h, IntroSeam): der Titel steht um so viele Schritte weiter, wie er
+// mehr Takte gerechnet hat als das Original (tests/test_e2e.cpp, check_title_phase).
+EVERMORE_TEST(player_phase_one_step_per_pass) {
+    const auto rom = fake_rom();
+    FieldActors a(rom);
+    auto wram = fake_wram(100, 100, 300, 300, false);
+    const TestMap map;
+    const CollisionGrid g = map.grid();
+    constexpr std::size_t kPhase = 0x0F38;
+    wram[kPhase] = 0;
+    std::vector<int> seen;
+    for (int i = 0; i < 8; ++i) {
+        a.pass(wram, g);
+        seen.push_back(wram[kPhase]);
+    }
+    check(seen == std::vector<int>{3, 1, 2, 0, 3, 1, 2, 0}, "ein Schritt je Durchlauf, Zyklus der Länge 4");
+}
+
 EVERMORE_TEST(player_talk_and_button) {
     const auto rom = fake_rom();
     const TestMap map;

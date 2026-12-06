@@ -15,8 +15,8 @@ static_assert(std::is_copy_constructible_v<NameStage>);
 static_assert(std::is_copy_constructible_v<LoadMenuStage>);
 static_assert(std::is_copy_constructible_v<FieldStage>);
 
-Flow::Flow(const GameData& data, std::unique_ptr<Scene> first)
-    : data_(data), origin_(first->clone()), scene_(std::move(first)), entry_(scene_->clone()) {}
+Flow::Flow(const GameData& data, std::unique_ptr<Scene> first, IntroSeam seam)
+    : data_(data), seam_(std::move(seam)), origin_(first->clone()), scene_(std::move(first)), entry_(scene_->clone()) {}
 
 std::unique_ptr<Scene> Flow::next_scene() const {
     const Scene& s = *scene_;
@@ -33,11 +33,19 @@ std::unique_ptr<Scene> Flow::next_scene() const {
         case SceneExit::Field:
             // Nach der Namenseingabe beginnt das neue Spiel mit dem Vorspann; nach dem Vorspann geht es auf Karte 70.
             if (s.kind() == SceneKind::NameEntry)
-                return std::make_unique<IntroStage>(data_, s.next_first_frame(), s.song(), s.ppu(), s.carry());
+                return std::make_unique<IntroStage>(data_, s.next_first_frame(), s.song(), s.ppu(), intro_carry(s));
             if (s.kind() == SceneKind::Intro) return after_intro(s);
             return field_scene(s);
     }
     return nullptr;
+}
+
+std::shared_ptr<const SceneCarry> Flow::intro_carry(const Scene& s) const {
+    auto carry = s.carry();
+    if (!seam_ || !carry) return carry;
+    auto aligned = std::make_shared<SceneCarry>(*carry);
+    seam_(*aligned);
+    return aligned;
 }
 
 std::unique_ptr<Scene> Flow::after_intro(const Scene& s) const {

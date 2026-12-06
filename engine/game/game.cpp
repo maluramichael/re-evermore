@@ -25,7 +25,7 @@ std::string slot_text(int slot) {
 Game::Game(const GameData& data, std::unique_ptr<Scene> first, GameSetup setup)
     : data_(data),
       setup_(std::move(setup)),
-      flow_(std::make_unique<Flow>(data, std::move(first))),
+      flow_(std::make_unique<Flow>(data, std::move(first), setup_.intro_seam)),
       slots_(setup_.devstate_dir, setup_.start, setup_.rom) {
     sync_song();
     sync_sounds(true);
@@ -136,7 +136,8 @@ bool Game::load_slot() {
             break;
     }
     load_ = std::make_unique<PendingLoad>(
-        PendingLoad{slot, std::make_unique<Flow>(data_, flow_->origin().clone()), std::move(reader), std::nullopt});
+        PendingLoad{slot, std::make_unique<Flow>(data_, flow_->origin().clone(), setup_.intro_seam), std::move(reader),
+                    std::nullopt});
     debug_.loading = true;
     debug_.menu = false;
     set_message("LOADING " + slot_text(slot));
