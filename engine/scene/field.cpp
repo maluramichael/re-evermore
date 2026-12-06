@@ -18,7 +18,6 @@ constexpr std::size_t kWramCycleFirst = 0x1374, kWramCycleA = 0x1394, kWramCycle
 constexpr std::size_t kWramObjectTarget = 0x1080, kWramObjectState = 0x10D0, kWramObjectTimer = 0x1120,
                       kWramObjectsActive = 0x0FB2;
 constexpr std::size_t kWramBank7F = 0x10000;  // $7F0000 im 128-KB-Abzug
-constexpr int kAnimChangesPerTick = 10;       // $90A1BF
 constexpr std::uint8_t kTimerIdle = 0xFF;
 
 // PPU-Multiplikation wie $211B/$211C/$2135: 16 Bit mit Vorzeichen mal 8 Bit mit Vorzeichen, Bits 8 bis 23.
@@ -83,7 +82,7 @@ void Field::layer_positions() {
     layer_y[layer] = static_cast<std::uint16_t>(ppu_mul_high(my, static_cast<std::uint8_t>(p.mul_y)) + p.add_y);
 }
 
-void Field::tick_animation() {
+int Field::tick_animation() {
     // $90A1B9: Zeitzähler je Kanal herunter; läuft er unter 0, kommt das nächste Bild. Höchstens 10 Bildwechsel je
     // Takt, danach zählen die übrigen Kanäle nur noch herunter ($90A278).
     int budget = kAnimChangesPerTick;
@@ -99,6 +98,7 @@ void Field::tick_animation() {
         if (st.count != 0xFF) --st.count;
         --budget;
     }
+    return kAnimChangesPerTick - budget;
 }
 
 void cycle_step(std::int8_t speed, std::uint8_t& a, std::uint8_t& b) {

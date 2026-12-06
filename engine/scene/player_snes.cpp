@@ -1,0 +1,38 @@
+#include "scene/player_snes.h"
+
+#include <algorithm>
+
+#include "sprite/actor_snes.h"
+
+namespace evermore {
+
+void PlayerSnes::restore(std::span<const std::uint8_t> wram, std::span<const std::uint8_t> vram,
+                         std::span<const std::uint8_t> oam) {
+    sprites_.restore_from_wram(wram);
+    std::copy(vram.begin(), vram.begin() + static_cast<std::ptrdiff_t>(std::min(vram.size(), sprites_.vram.size())),
+              sprites_.vram.begin());
+    std::copy(oam.begin(), oam.begin() + static_cast<std::ptrdiff_t>(std::min(oam.size(), sprites_.oam.size())),
+              sprites_.oam.begin());
+}
+
+void PlayerSnes::begin_frame() {
+    sprites_.nmi();
+    sprites_.begin_frame();
+}
+
+void PlayerSnes::compose(const FieldActors& actors, const ActorView& view, int tiles_left) {
+    sprites_.share_budget_with_tiles(static_cast<std::uint16_t>(tiles_left));
+    if (const HudFigure h = actors.hud_figure(); h.visible) {
+        SpriteDraw d;
+        d.x = h.x;
+        d.y = h.y;
+        d.attr = h.attr;
+        d.metasprite = h.metasprite;
+        sprites_.compose(d);
+    }
+    const auto list = actors.actors();
+    for (const SpriteDraw& d : actor_draws(list, view)) sprites_.compose(d);
+    sprites_.finalize();
+}
+
+}  // namespace evermore

@@ -1,0 +1,34 @@
+#pragma once
+// SNES-Ausgabe der Figuren einer Karte mit Spielerfigur: macht aus FieldActors (Figuren, HUD-Figur, Kamera) je Bild
+// die Aufträge an sprite_snes in der Reihenfolge des Originals: Übertragung im NMI, Platzalter ($808F84), Anteil der
+// Kachelanimation am Ladebudget ($90A288), die HUD-Figur direkt ($8FC615 -> $809032), die Anzeigeliste ($8FC5B3 ->
+// $8096BA) und der Abschluss ($808FED). Geprüft Bild für Bild gegen Mesen-Mitschnitte (tests/test_movement.cpp).
+// Eine Ausgabe ohne SNES-Grenzen zeichnet dieselben Figuren direkt.
+#include <cstdint>
+#include <span>
+
+#include "gfx/ppu.h"
+#include "scene/player.h"
+#include "sprite/sprite_snes.h"
+
+namespace evermore {
+
+class PlayerSnes {
+public:
+    explicit PlayerSnes(std::span<const std::uint8_t> rom) : sprites_(rom) {}
+    // Einstieg aus einem Abzug: Tabellen aus dem WRAM, PPU-Seite (OAM, Sprite-VRAM) aus OAM- und VRAM-Abzug.
+    void restore(std::span<const std::uint8_t> wram, std::span<const std::uint8_t> vram,
+                 std::span<const std::uint8_t> oam);
+    // Bildanfang: was das vorige Bild bestellt hat, geht an die PPU; dann die Plätze altern.
+    void begin_frame();
+    // Nach Figurenlogik und Kachelanimation (tiles_left: Restzähler $90A1B9, 10 - Bildwechsel).
+    void compose(const FieldActors& actors, const ActorView& view, int tiles_left);
+    // OAM und Sprite-Zeichen ($C000-$FFFF) in den Bildzustand.
+    void write(PpuState& s) const { sprites_.write(s); }
+    const SpriteSnes& sprites() const { return sprites_; }
+
+private:
+    SpriteSnes sprites_;
+};
+
+}  // namespace evermore

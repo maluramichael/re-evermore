@@ -32,6 +32,7 @@ struct Vm {
     std::uint32_t bank;
     std::uint16_t cur;  // DP $5D: hinter dem laufenden Opcode
     AnimTick& tick;
+    AnimMotion* motion;
 
     std::uint8_t byte() const { return rom.byte(bank | cur); }
     std::uint16_t word(int ahead = 0) const { return rom.word(bank | static_cast<std::uint16_t>(cur + ahead)); }
@@ -46,6 +47,14 @@ struct Vm {
     void jump(std::uint16_t to) {
         cur = to;
         set16(f::kAnimCursor, cur);
+    }
+    // Der Handler sieht den Block des Takts als ActorBlock; Zeiger und Bank des Skripts bleiben Sache der VM.
+    template <typename Fn>
+    void with_block(Fn fn) {
+        ActorBlock b;
+        b.bytes = e;
+        fn(b);
+        e = b.bytes;
     }
     void outside(std::uint8_t op) {
         char buf[4];
@@ -171,9 +180,21 @@ bool Vm::outside_op(std::uint8_t op) {
             skip(1);
             return true;
         case 0x41:  // $D086AE: Bewegung stoppen ($8FAD02, wenn +$3C Bit 13)
-            outside(op);
+            if (motion) {
+                with_block([&](ActorBlock& b) { motion->stop(b); });
+            } else {
+                outside(op);
+            }
             return true;
         case 0x42:  // $D08671: Bewegung um den Operanden
+            if (!motion) {
+                outside(op);
+            } else {
+                const auto operand = static_cast<std::int8_t>(byte());
+                with_block([&](ActorBlock& b) { motion->step(b, operand); });
+            }
+            skip(1);
+            return true;
         case 0x4B:  // $D0885F: $90CD7F mit dem Operanden (zwei Byte)
             outside(op);
             skip(op == 0x42 ? 1 : 2);
@@ -223,10 +244,10 @@ void Vm::loop_end() {
 // $9080D2: Opcodes bis zu einem mit Bit 7; dann Wartezähler herunter, und erst bei 0 rückt der gespeicherte Zeiger
 // vor (bis dahin laufen die Opcodes hinter dem Warten in jedem Bild erneut, z. B. ein Schritt). Gearbeitet wird
 // auf einer Kopie, übernommen nur ein ganzer Takt.
-AnimTick anim_tick(const SpriteRom& rom, ActorBlock& block, std::uint16_t entity) {
+AnimTick anim_tick(const SpriteRom& rom, ActorBlock& block, std::uint16_t entity, AnimMotion* motion) {
     AnimTick tick;
     Block e = block.bytes;
-    Vm vm{rom, e, entity, static_cast<std::uint32_t>(e[f::kAnimBank]) << 16, 0, tick};
+    Vm vm{rom, e, entity, static_cast<std::uint32_t>(e[f::kAnimBank]) << 16, 0, tick, motion};
     vm.set16(f::kAnimTicks, static_cast<std::uint16_t>(vm.get16(f::kAnimTicks) + 1));
     vm.cur = vm.get16(f::kAnimCursor);
     bool ended = false;
@@ -254,6 +275,12 @@ AnimTick anim_tick(const SpriteRom& rom, ActorBlock& block, std::uint16_t entity
     return tick;
 }
 
+std::uint16_t ActorBlock::get(ActorWord w) const {
+    return f::get16(bytes, static_cast<std::size_t>(w));
+}
+void ActorBlock::set(ActorWord w, std::uint16_t v) {
+    write_u16(bytes, static_cast<std::size_t>(w), v);
+}
 std::uint16_t ActorBlock::x() const {
     return f::get16(bytes, f::kX);
 }

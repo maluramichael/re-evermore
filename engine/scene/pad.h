@@ -63,6 +63,13 @@ public:
         latch_ = static_cast<std::uint16_t>(latch_ & ~got);
         return got;
     }
+    std::uint16_t held() const { return prev_; }      // $0EC8
+    std::uint16_t latched() const { return latch_; }  // $0104, ohne abzuholen
+    // Einstieg aus einem WRAM-Abzug.
+    void restore(std::uint16_t held, std::uint16_t latch) {
+        prev_ = held;
+        latch_ = latch;
+    }
 
 private:
     std::uint16_t prev_ = 0;   // $0EC8
