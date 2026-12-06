@@ -11,10 +11,11 @@ namespace evermore::game {
 namespace {
 
 constexpr std::size_t kNameBuffer = script::kDogName - script::kBoyName;
+constexpr std::uint32_t kDefaultDogName = 0xC50713;  // "The Dog", mit 0 abgeschlossen
 
 }  // namespace
 
-std::shared_ptr<const SceneCarry> carry_from_title(const BootScene& boot) {
+std::shared_ptr<const SceneCarry> carry_from_title(const BootScene& boot, Bytes rom) {
     auto c = std::make_shared<SceneCarry>();
     c->field = boot.carry();
     c->memory = boot.script().mem;
@@ -28,6 +29,13 @@ std::shared_ptr<const SceneCarry> carry_from_title(const BootScene& boot) {
     write_u16(c->memory, script::kBg3Scroll, script::kBg3ScrollAtBoot);
     init_hud_boxes(c->memory);
     write_u16(c->memory, script::kMainLoads, 1);
+    // Das neue Spiel benennt den Hund beim Verlassen des Titels (Orakel: $7E2234 leer an Prüfpunkt 17, gesetzt an 18);
+    // wer einen Spielstand lädt, bekommt dessen Namen.
+    for (std::size_t i = 0; i + 1 < kNameBuffer; ++i) {
+        const std::uint8_t ch = read_u8(rom, hirom_to_file(kDefaultDogName) + i);
+        c->memory[script::kDogName + i] = ch;
+        if (ch == 0) break;
+    }
     // Ton: Musiklautstärke und Zähler der Kommandos an den Treiber führt die Titelszene außerhalb der VM (TitleSound).
     c->memory[script::kMusicVolume] = boot.sound().volume;
     c->memory[script::kVolumeStep] = boot.sound().fade;

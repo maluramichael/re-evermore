@@ -5,6 +5,7 @@
 #include <memory>
 #include <span>
 
+#include "core/bytes.h"
 #include "game/scene.h"
 #include "scene/boot.h"
 #include "scene/field.h"
@@ -12,8 +13,8 @@
 namespace evermore::game {
 
 // Titelszene am Ende: Speicher ihrer Skript-VM, Palettenpuffer ihrer Karte, Lautstärke und Kommandozähler des Tons;
-// dazu getrennt die SNES-Ausgabe der Karte (Bank $7F, Streaming-Puffer).
-std::shared_ptr<const SceneCarry> carry_from_title(const BootScene& boot);
+// dazu getrennt die SNES-Ausgabe der Karte (Bank $7F, Streaming-Puffer) und der Name, den der Hund aus der rom bekommt.
+std::shared_ptr<const SceneCarry> carry_from_title(const BootScene& boot, Bytes rom);
 
 // Palettenpuffer einer Karte (Field::palette) an seine Stelle im Spielzustand ($7E:6187).
 void write_palette_buffer(const Field& field, std::span<std::uint8_t> wram);

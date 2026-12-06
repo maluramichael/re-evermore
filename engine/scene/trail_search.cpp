@@ -86,8 +86,8 @@ void ControlBlocks::greedy(FigureRef& f, std::uint16_t x) {
         open &= slant ? ~1u : ~2u;
         const std::uint8_t count = slant ? short_side(dx, dy) : side_difference(dx, dy);
         if (count == 0) continue;
-        turn = u16((slant ? diagonal(dx, dy) : long_axis(dx, dy)) | count << 8);
-        ways.walk(at, turn & 0xFF, count);
+        turn = slant ? diagonal(dx, dy) : long_axis(dx, dy);  // nur die Richtung ($0E, in 8 Bit)
+        ways.walk(at, turn, count);
         if (at.x == before.x && at.y == before.y) continue;
         append(end, at);
         open |= slant ? 2u : 1u;

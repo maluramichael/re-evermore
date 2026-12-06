@@ -6,9 +6,12 @@
 // Figurenblöcke (Lage, Richtung, Zellwort, Animationsstand), Bildtakt $0F38, Kamera und das Bild der Figuren (OAM,
 // Sprite-VRAM). Ohne Mitschnitte gilt der Fall als übersprungen. Dazu Fälle ohne Spieldaten für die Rechnung.
 #include <algorithm>
+#include <array>
 #include <cstdio>
 #include <filesystem>
+#include <format>
 #include <fstream>
+#include <functional>
 #include <span>
 #include <string>
 #include <vector>
@@ -22,6 +25,7 @@
 #include "scene/field.h"
 #include "scene/player.h"
 #include "scene/player_snes.h"
+#include "script/memory.h"
 #include "support.h"
 #include "world/movement.h"
 #include "world/room.h"
@@ -176,6 +180,7 @@ constexpr std::size_t kSlotSize = 0x8E;
 constexpr std::size_t kSortKey = 0x84;
 constexpr std::size_t kSpriteVramBase = 0xC000, kBg2Tilemap = 0x0800;
 constexpr int kOracleButtonFrame = 93;
+constexpr int kDogFreeRun = 568;
 // Sichtbares Fenster der 32x32-Tilemaps in 16x16-Zellen (wie tests/test_field.cpp): was außerhalb steht, hängt vom
 // Weg der Kamera ab.
 constexpr int kWindowCols = 17, kWindowRows = 15, kRing = 32;
@@ -332,6 +337,84 @@ RunScore replay_run(const std::filesystem::path& dir, game::GameData& data) {
     return s;
 }
 
+// Felder von Junge und Hund, die der Hundelauf vergleicht: Lage, Richtung, Zustand +$78.
+std::array<int, 8> party_state(const std::function<std::uint16_t(std::size_t)>& word) {
+    std::array<int, 8> out{};
+    std::size_t i = 0;
+    for (const std::size_t who : {std::size_t{kBoyAddress}, std::size_t{0x4F37}})
+        for (const std::size_t field : {0x1A, 0x1C, 0x22, 0x78}) out[i++] = word(who + field);
+    return out;
+}
+
+// Was die Naht dem Original abnimmt: der Stand am Ende des Bilds davor.
+struct DogSeed {
+    std::vector<std::uint8_t> wram;    // Zufall, Schnüffelpunkt, Junge und Hund
+    std::vector<std::uint8_t> blocks;  // Steuerblöcke ab $3BC0, je Bild
+};
+constexpr std::size_t kSniffPoint = 0x1455, kBlocksFrom = 0x3BC0, kBlocksBytes = 0x21F, kDogAddress = 0x4F37;
+
+// Ein Lauf ab dem WRAM des Mitschnitts. each_pass false: nur Zufall und Schnüffelpunkt ($1455-$145C; wer ihn setzt, ist
+// nicht nachgebaut) kommen vom Original, sonst läuft die Engine für sich. true: dazu vor jedem Durchlauf Junge, Hund
+// und Steuerblöcke, geprüft ist dann jeder Schritt einzeln. Gibt die Zahl der gleichen Durchläufe vor der ersten
+// Abweichung, in passes alle verglichenen.
+int replay_dog(const std::filesystem::path& dir, game::GameData& data, bool each_pass, int& passes,
+               std::string& first) {
+    std::vector<std::uint8_t> wram, all_blocks;
+    std::ifstream cp_name(dir / "checkpoint.txt");
+    std::string cp, err;
+    std::getline(cp_name, cp);
+    PpuState base;
+    bool static_frame = false;
+    passes = 0;
+    if (!evermore::test::read_file(dir / "init_wram.bin", wram) || wram.size() != 0x20000 ||
+        !evermore::test::read_file(dir / "blocks.bin", all_blocks) ||
+        !load_oracle_checkpoint((dir.parent_path().parent_path() / cp).wstring(), base, static_frame, err))
+        return 0;
+    const int map = wram[0x0ADB];
+    data.load_room(map);
+    game::FieldStage stage(data, *data.room(map), 0, wram, base);
+    if (!stage.actors()) return 0;
+    DogSeed seed{wram, {wram.begin() + kBlocksFrom, wram.begin() + kBlocksFrom + kBlocksBytes}};
+    stage.set_pass_seam([&seed, each_pass](script::Vm& vm) {
+        const auto copy = [&](std::size_t at, std::size_t n) {
+            std::copy_n(seed.wram.begin() + at, n, vm.mem.begin() + at);
+        };
+        copy(script::kRng, 8);
+        copy(kSniffPoint, 8);
+        if (!each_pass) return;
+        copy(kBoyAddress, ActorBlock::kSize);
+        copy(kDogAddress, ActorBlock::kSize);
+        std::copy(seed.blocks.begin(), seed.blocks.end(), vm.mem.begin() + kBlocksFrom);
+    });
+    std::ifstream in(dir / "frames.bin", std::ios::binary);
+    Frame f;
+    std::uint16_t tick = read_u16(wram, script::kTick);
+    int equal = 0;
+    for (std::size_t n = 0; in.read(reinterpret_cast<char*>(f.bytes.data()), kRecord) && f.valid(); ++n) {
+        if (f.wram16(script::kTick) != tick) {
+            tick = f.wram16(script::kTick);
+            stage.step(f.pad());
+            const auto mine = stage.wram();
+            const auto got = party_state([&mine](std::size_t a) { return read_u16(mine, a); });
+            const auto want = party_state([&f](std::size_t a) { return f.wram16(a); });
+            if (got == want && equal == passes) ++equal;
+            if (got != want && first.empty())
+                first = std::format("; zuerst Bild {}: Hund {}/{} Richtung {} Zustand {} statt {}/{} {} {}", f.rel(),
+                                    got[4], got[5], got[6], got[7], want[4], want[5], want[6], want[7]);
+            ++passes;
+        }
+        for (std::size_t i = 0; i < 8; ++i) {
+            seed.wram[script::kRng + i] = f.wram8(script::kRng + i);
+            seed.wram[kSniffPoint + i] = f.wram8(kSniffPoint + i);
+        }
+        for (const std::uint16_t who : {kBoyAddress, std::uint16_t{kDogAddress}})
+            std::copy_n(f.block(who).begin(), ActorBlock::kSize, seed.wram.begin() + who);
+        if ((n + 1) * kBlocksBytes <= all_blocks.size())
+            std::copy_n(all_blocks.begin() + n * kBlocksBytes, kBlocksBytes, seed.blocks.begin());
+    }
+    return equal;
+}
+
 }  // namespace
 
 // Alle Läufe durch FieldStage. Verglichen werden je Bild: Figurenblöcke, Bildtakt, Kamera, OAM, Sprite-VRAM,
@@ -378,6 +461,27 @@ EVERMORE_TEST_DATA(movement_matches_capture) {
     }
     if (runs == 0) return skip("keine Mitschnitte unter " + root.string());
     evermore::test::progress("movement_frames", equal, frames);
+}
+
+// Hund als Begleiter im Dschungel (tools/field/dog_capture.py, replay_dog oben): Lage, Richtung und Zustand von Junge
+// und Hund je Durchlauf. Für sich läuft die Engine gleich, bis die Wegsuche zum Schnüffelpunkt abweicht (ihr Zufall
+// dreht im Original zwischen den Suchschritten weiter); Schritt für Schritt ist jeder Durchlauf gleich.
+EVERMORE_TEST_DATA(movement_dog_follows) {
+    const auto root = evermore::test::dump_dir(rom_dir, "EVERMORE_ORACLE", "oracle") / "dog";
+    if (!evermore::test::require_dump(root, "Hundemitschnitte (tools/field/dog_capture.py)")) return;
+    auto rom = evermore::test::load_europe_rom(rom_dir);
+    if (rom.empty()) return check(false, "Europa-ROM geladen");
+    game::GameData data(std::move(rom), Sram{});
+    const auto dir = root / "folgen";
+    int passes = 0, steps = 0;
+    std::string first, first_step;
+    const int free_run = replay_dog(dir, data, false, passes, first);
+    check(passes > 1000 && free_run >= kDogFreeRun,
+          std::format("Hund folgt für sich: {} Durchläufe gleich von {} (Pflicht {}){}", free_run, passes, kDogFreeRun,
+                      first));
+    replay_dog(dir, data, true, steps, first_step);
+    check(steps > 1000 && first_step.empty(),
+          std::format("Hund Schritt für Schritt: {} Durchläufe{}", steps, first_step.empty() ? " gleich" : first_step));
 }
 
 // -start 72: game/checkpoint schaltet auf die Spielerfigur, weil im Abzug kein Ereignisskript läuft.

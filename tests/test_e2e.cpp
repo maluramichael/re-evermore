@@ -595,6 +595,15 @@ void E2eRun::report() const {
                     intro_handed_over() ? "Übergabe an Karte 70" : "Rückfall des Ablaufs auf Karte 70");
 }
 
+// Name des Hundes ($2234) wie an Prüfpunkt 20 des Originals.
+void check_dog_name(const E2eRun& run, std::span<const std::uint8_t> want) {
+    constexpr std::size_t kDogName = 0x2234, kBytes = 8;  // "The Dog" mit 0
+    const SceneCarry* carry = run.name_carry();
+    check(carry && carry->memory.size() > kDogName + kBytes &&
+              std::equal(want.begin() + kDogName, want.begin() + kDogName + kBytes, carry->memory.begin() + kDogName),
+          "Name des Hundes ab $2234 wie im Original");
+}
+
 // Bildtakt der Figurenschleife $0F38 beim Verlassen der Namenseingabe: Der Titel des Originals verliert Takte, der
 // Ablauf nicht (docs/plan.md); jeder Takt des Titels stellt den Bildtakt einen Schritt weiter ($8FAF7B, Zyklus über
 // $8F:B041). Im Ablauf steht er darum genau so viele Schritte weiter, wie er mehr Takte gerechnet hat ($0B19), und
@@ -756,6 +765,7 @@ EVERMORE_TEST_DATA(e2e_flow_matches_oracle) {
     for (const Checkpoint& c : d.cps) visit(run, d, c, out_dir, tally);
     run.report();
     check_title_phase(run, d.name_wram, data.rom());
+    check_dog_name(run, d.name_wram);
     check(run.intro_handed_over(), "Karte 70 bekommt die Übergabe des Vorspanns (Karte, Figuren, Textanzeige)");
     std::printf("     erreicht: %d von %zu Prüfpunkten\n", tally.reached, d.cps.size());
     if (d.field_clock.empty())

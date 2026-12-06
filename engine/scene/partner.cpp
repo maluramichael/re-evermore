@@ -46,9 +46,9 @@ struct Dog {
     }
 };
 
-// $8FD20A bzw. $8FD222: neu losgehen; die Lenkung nimmt dabei Block 0.
+// $8FD20A (rennen, gibt +$6A frei) bzw. $8FD222 (gehen): neu losgehen; die Lenkung nimmt dabei Block 0.
 void set_off(Dog& d, std::uint16_t mode) {
-    d.control.release(d.figure);
+    if (mode == kRun) d.control.release(d.figure);
     d.state(mode);
     d.block.set(ActorWord::SpawnArg, 0);
     d.control.steer(d.figure, 0);

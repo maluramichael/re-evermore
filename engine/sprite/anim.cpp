@@ -175,6 +175,12 @@ bool Vm::outside_op(std::uint8_t op) {
             outside(op);
             skip(1);
             return true;
+        case 0x2F:  // $D08953: wie $2E, der Ton nur zu drei Vierteln ($80859B & $C000, Übertrag aus dem ASL davor)
+            if (entity >= kSoundFirst && entity < kSoundEnd && (e.bytes[f::kState14] & kSoundMuted)) return true;
+            if (motion) motion->random(false);
+            outside(op);
+            skip(1);
+            return true;
         case 0x41:  // $D086AE: Bewegung stoppen ($8FAD02, wenn +$3C Bit 13)
             if (motion) {
                 motion->stop(e);

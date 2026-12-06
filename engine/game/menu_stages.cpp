@@ -26,7 +26,7 @@ void BootStage::step(std::uint16_t buttons) {
 }
 
 std::shared_ptr<const SceneCarry> BootStage::carry() const {
-    return carry_from_title(*boot_);
+    return carry_from_title(*boot_, data_.rom());
 }
 
 std::shared_ptr<const SceneCarry> NameStage::carry() const {
