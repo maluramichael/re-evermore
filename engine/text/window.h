@@ -96,6 +96,10 @@ private:
 // Zeichnet Glyphe g an (x, y) in den Kachelpuffer wie $8CA960 (Schatten und Farben nach w.flags).
 void text_blit(TextWindow& w, const Font& font, int glyph, int x, int y);
 
+// Neue Zeile wie $8CA761 mit 0x0A (direkter Aufruf, nicht über den Setzer): x auf den Rand, y um Zeilenhöhe und
+// Abstand weiter, samt Übertrag der Addition.
+void text_newline(TextWindow& w, const Font& font);
+
 // Einfache Form: Text bis zum n-ten Halt in das Fenster setzen.
 TextStop text_draw(TextWindow& w, const Font& font, Bytes rom, const std::vector<std::uint8_t>& raw, int stops = 1 << 30);
 
@@ -111,8 +115,10 @@ void text_window_upload(const TextWindow& w, std::span<std::uint8_t> vram);
 // Tilemap-Einträge des Fensters wie $8CB0A0: (vram_word >> 3 | 0x2000 | attr) + Spalte * Höhe + Zeile an
 // (map_row + Zeile, map_col + Spalte) der 32x32-Tilemap bei map_word.
 void text_window_tilemap(const TextWindow& w, std::span<std::uint8_t> vram, int map_word = kTextMapWord);
-// Rahmen wie $8CBA0E um das Rechteck (col, row, cols, rows), Rahmen eingeschlossen.
-void text_border(std::span<std::uint8_t> vram, int col, int row, int cols, int rows, int map_word = kTextMapWord);
+// Rahmen wie $8CBA0E um das Rechteck (col, row, cols, rows), Rahmen eingeschlossen. selected: hervorgehobener
+// Rahmen wie $8CBA8C (Lademenü), dieselben Kacheln gespiegelt und vertauscht, Eintrag $CBF7 - Teil statt $0BF0 + Teil.
+void text_border(std::span<std::uint8_t> vram, int col, int row, int cols, int rows, int map_word = kTextMapWord,
+                 bool selected = false);
 // Rahmen genau um das Fenster (eine Kachel außen herum).
 void text_window_border(const TextWindow& w, std::span<std::uint8_t> vram, int map_word = kTextMapWord);
 

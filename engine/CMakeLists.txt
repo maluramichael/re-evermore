@@ -14,6 +14,7 @@ add_library(evermore_engine STATIC
   scene/field.cpp scene/field.h
   scene/ppu_writer.cpp scene/ppu_writer.h
   scene/name_entry.cpp scene/name_entry.h
+  scene/load_menu.cpp scene/load_menu.h
   save/sram.cpp save/sram.h
   gfx/image.cpp gfx/image.h
   gfx/ppu.h

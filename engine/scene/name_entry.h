@@ -62,13 +62,30 @@ struct NameEntryData {
 // Liest die Daten aus der kopflosen Europa-ROM. Wirft bei zu kurzer oder kaputter ROM.
 NameEntryData extract_name_entry(Bytes rom);
 
+// Gemeinsam mit dem Lademenü (scene/load_menu): beide Bilder baut das Spiel auf derselben Grundlage ($808CAD).
+// Grundlage: Fenstersystem $8CAED7 (Kacheln $3FE/$3FF, Textfarben, Fenstermuster) und Menübild $8CBB0A (Register,
+// BG1-Hintergrund, Rahmenkacheln, Paletten).
+void menu_base_setup(const NameEntryData& d, PpuState& ppu, PpuRegWriter& w);
+// $8CB3B2 füllt den Tilemap-Spiegel über die Mode-7-Multiplikation und hinterlässt diese Registerwerte.
+void menu_fill_multiply(PpuRegs& r, PpuRegWriter& w);
+// Leeres Fenster mit der Fensterstruktur des Spiels: Tilemap-Zeile, -Spalte, Größe in Kacheln, VRAM-Wort, erste
+// Textzeile, Zeilenabstand; Leerzeichen 4, Abstand 1, Rand 0, Kacheln mit dem Fenstermuster gefüllt.
+TextWindow menu_window(const NameEntryData& d, int row, int col, int width, int height, int vram_word, int top,
+                       int line_gap);
+
 class NameEntryScene {
 public:
     enum class Who : std::uint8_t { Boy, Dog };
 
     // first_frame: Bild, in dem das Spiel die Namenseingabe aufbaut (nach dem Titel: das Bild nach dem
     // Ausblenden, im Orakel 2173). start: Bildzustand am Anfang dieses Bildes (Ende der vorigen Szene).
-    NameEntryScene(const NameEntryData& data, Bytes rom, const PpuState& start, int first_frame, Who who = Who::Boy);
+    // Woher: aus dem Titel ($808C02: Grundlage $808CAD, $8D8000, Musik, Sprites und Einblenden kSpritesAfter Bilder
+    // nach dem Aufbau) oder aus dem Lademenü mit "New Game" ($8DCBB3: nur $8CB3B2 und $8D8000, die Grundlage und
+    // die Textpalette des Menüs bleiben, keine Musik, kSpritesAfterMenu).
+    enum class From : std::uint8_t { Title, LoadMenu };
+
+    NameEntryScene(const NameEntryData& data, Bytes rom, const PpuState& start, int first_frame, Who who = Who::Boy,
+                   From from = From::Title);
 
     int frame() const { return frame_; }
     const PpuState& state() const { return ppu_; }
@@ -86,6 +103,7 @@ public:
     // Takt, gemessen am Orakel (Mesen, Europa-ROM, PAL): der Aufbau läuft im ersten Bild, Sprites und Einblenden
     // folgen kSpritesAfter Bilder später (das Spiel lädt dazwischen die Musik), Ausblenden nach dem Ende.
     static constexpr int kSpritesAfter = 100;
+    static constexpr int kSpritesAfterMenu = 13;
 
 private:
     struct Shadows {
@@ -111,7 +129,7 @@ private:
     Shadows sh_;
     int frame_ = 0;
     int first_ = 0;
-    bool nmi_on_ = false;
+    From from_ = From::Title;
 
     TextWindow name_win_;
     std::vector<std::uint8_t> name_;

@@ -100,6 +100,14 @@ void text_blit(TextWindow& w, const Font& font, int g, int x, int y) {
 
 void TextWriter::blit(int g, int x, int y) { text_blit(w_, font_, g, x, y); }
 
+void text_newline(TextWindow& w, const Font& font) {
+    // $8CA8BC: LDA $0B3D / CLC / ADC Zeilenabstand / ADC y, ohne CLC dazwischen: der Übertrag der ersten Addition
+    // geht in die zweite ein (Abstand -1 ergibt +12 statt +11, Lademenü).
+    const unsigned first = static_cast<unsigned>(font.height) + (static_cast<unsigned>(w.line_gap) & 0xFFFFu);
+    w.x = w.margin;
+    w.y = static_cast<std::int16_t>((static_cast<unsigned>(w.y) + first + (first >> 16)) & 0xFFFFu);
+}
+
 void TextWriter::draw(std::uint8_t c) {
     // $8CA761 und $8CA8BC.
     if (c == 0) return;
@@ -121,8 +129,7 @@ void TextWriter::draw(std::uint8_t c) {
     }
     const int code = c >= 0xC0 ? c - 0x39 : c;
     if (code == 0x0A) {
-        w_.x = w_.margin;
-        w_.y += font_.height + w_.line_gap;
+        text_newline(w_, font_);
     } else if (code == 0x09) {
         w_.x = tab_stop(w_.x - w_.margin) + w_.margin;
     } else if (code == 0x20) {
@@ -370,11 +377,11 @@ void text_window_tilemap(const TextWindow& w, std::span<std::uint8_t> vram, int 
         }
 }
 
-void text_border(std::span<std::uint8_t> vram, int col, int row, int cols, int rows, int map_word) {
+void text_border(std::span<std::uint8_t> vram, int col, int row, int cols, int rows, int map_word, bool selected) {
     auto put = [&](int r, int c, int t) {
         if (r < 0 || r >= 32 || c < 0 || c >= 32) return;
         put16(vram, static_cast<std::size_t>(map_word) * 2 + static_cast<std::size_t>(r * 32 + c) * 2,
-              static_cast<std::uint16_t>(kBorderTile + t));
+              static_cast<std::uint16_t>(selected ? 0xCBF7 - t : kBorderTile + t));
     };
     for (int c = 0; c < cols; ++c) {
         put(row, col + c, c == 0 ? 0 : c == cols - 1 ? 2 : 1);

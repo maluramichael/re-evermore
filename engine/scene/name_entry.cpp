@@ -94,25 +94,61 @@ constexpr int kNameSlot = 0x104;
 constexpr std::uint16_t kSpriteAttr = 0x36;  // $9080D2 mit A = $36: Priorität 3, Palette 3
 
 TextWindow make_window(const WinDef& w, const NameEntryData& d) {
+    return menu_window(d, w.row, w.col, w.width, w.height, w.vram_word, w.top, 1);
+}
+
+}  // namespace
+
+TextWindow menu_window(const NameEntryData& d, int row, int col, int width, int height, int vram_word, int top,
+                       int line_gap) {
     TextWindow t;
     t.space = 4;
     t.spacing = 1;
-    t.line_gap = 1;
+    t.line_gap = line_gap;
     t.margin = 0;
-    t.top = w.top;
-    t.map_row = w.row;
-    t.map_col = w.col;
-    t.vram_word = w.vram_word;
-    t.width = w.width;
-    t.height = w.height;
-    t.tiles.assign(16 * static_cast<std::size_t>(w.width * w.height), 0);
+    t.top = top;
+    t.map_row = row;
+    t.map_col = col;
+    t.vram_word = vram_word;
+    t.width = width;
+    t.height = height;
+    t.tiles.assign(16 * static_cast<std::size_t>(width * height), 0);
     for (std::size_t i = 0; i < t.tiles.size(); ++i) t.tiles[i] = d.win_pattern[i & 15];
     t.x = t.margin;
     t.y = t.top;
     return t;
 }
 
-}  // namespace
+void menu_fill_multiply(PpuRegs& r, PpuRegWriter& w) {
+    w.write(r, 0x211B, 0xFF);
+    w.write(r, 0x211B, 0x0F);
+    w.write(r, 0x211C, 0x01);
+}
+
+void menu_base_setup(const NameEntryData& d, PpuState& ppu, PpuRegWriter& w) {
+    PpuRegs& r = ppu.regs;
+    auto& v = ppu.vram;
+    // $8CAED7, Fenstersystem: Kachel $3FF leer, $3FE voll (feste DMA aus $8C:AFD9 / $8C:AFDB), Textfarben,
+    // Fenstermuster 0 ($0B17 = 0), Tilemap-Spiegel mit $0FFF gefüllt ($8CB3B2 über die Mode-7-Multiplikation).
+    std::fill(v.begin() + 0x3FF0, v.begin() + 0x4000, std::uint8_t{0});
+    std::fill(v.begin() + 0x3FE0, v.begin() + 0x3FF0, std::uint8_t{0xFF});
+    put_cg(ppu.cgram, 0, d.pal_text);
+    put_cg(ppu.cgram, 4, d.pal_pattern);
+    put(v, 0x0B80 * 2, d.pattern_tiles);
+    put(v, 0x1F40 * 2, d.pattern_tiles2);
+    menu_fill_multiply(r, w);
+    // $8CBB0A, Menübild: Mode 4, BG1 8bpp-Hintergrund, BG2 Text, Farbmathematik halbe Addition von BG2 auf BG1.
+    const unsigned seq[][2] = {{0x2100, 0x8F}, {0x2101, 0x03}, {0x2107, 0x00}, {0x2108, 0x08}, {0x210B, 0x02},
+                               {0x2105, 0x04}, {0x212C, 0x13}, {0x212D, 0x02}, {0x2131, 0x41}, {0x2130, 0x02},
+                               {0x2106, 0x00}};
+    for (const auto& q : seq) w.write(r, q[0], static_cast<std::uint8_t>(q[1]));
+    put_cg(ppu.cgram, 0x20, d.pal_bg1);
+    put_cg(ppu.cgram, 0, d.pal_text);
+    put_cg(ppu.cgram, 8, d.pal_border);
+    put(v, 0x1F80 * 2, d.border_tiles);
+    put(v, 0x2000 * 2, d.bg1_chr);
+    put(v, 0x0000 * 2, d.bg1_map);
+}
 
 NameEntryData extract_name_entry(Bytes rom) {
     NameEntryData d;
@@ -144,8 +180,9 @@ NameEntryData extract_name_entry(Bytes rom) {
     return d;
 }
 
-NameEntryScene::NameEntryScene(const NameEntryData& data, Bytes rom, const PpuState& start, int first_frame, Who who)
-    : d_(data), rom_(rom), who_(who), ppu_(start), frame_(first_frame), first_(first_frame) {
+NameEntryScene::NameEntryScene(const NameEntryData& data, Bytes rom, const PpuState& start, int first_frame, Who who,
+                               From from)
+    : d_(data), rom_(rom), who_(who), ppu_(start), frame_(first_frame), first_(first_frame), from_(from) {
     const PpuRegs& r = ppu_.regs;
     sh_.inidisp = r.inidisp;
     sh_.hofs = r.hofs;
@@ -174,38 +211,13 @@ void NameEntryScene::nmi_copy() {
 }
 
 void NameEntryScene::setup_frame() {
-    PpuRegs& r = ppu_.regs;
     auto& v = ppu_.vram;
-    // $8CAED7, Fenstersystem: Kachel $3FF leer, $3FE voll (feste DMA aus $8C:AFD9 / $8C:AFDB), Textfarben,
-    // Fenstermuster 0 ($0B17 = 0), Tilemap-Spiegel mit $0FFF gefüllt ($8CB3B2 über die Mode-7-Multiplikation).
-    std::fill(v.begin() + 0x3FF0, v.begin() + 0x4000, std::uint8_t{0});
-    std::fill(v.begin() + 0x3FE0, v.begin() + 0x3FF0, std::uint8_t{0xFF});
-    put_cg(ppu_.cgram, 0, d_.pal_text);
-    put_cg(ppu_.cgram, 4, d_.pal_pattern);
-    put(v, 0x0B80 * 2, d_.pattern_tiles);
-    put(v, 0x1F40 * 2, d_.pattern_tiles2);
-    auto fill_multiply = [&] {
-        writer_.write(r, 0x211B, 0xFF);
-        writer_.write(r, 0x211B, 0x0F);
-        writer_.write(r, 0x211C, 0x01);
-    };
-    fill_multiply();
-    // $8CBB0A, Menübild: Mode 4, BG1 8bpp-Hintergrund, BG2 Text, Farbmathematik halbe Addition von BG2 auf BG1.
-    const unsigned seq[][2] = {{0x2100, 0x8F}, {0x2101, 0x03}, {0x2107, 0x00}, {0x2108, 0x08}, {0x210B, 0x02},
-                               {0x2105, 0x04}, {0x212C, 0x13}, {0x212D, 0x02}, {0x2131, 0x41}, {0x2130, 0x02},
-                               {0x2106, 0x00}};
-    for (const auto& s : seq) writer_.write(r, s[0], static_cast<std::uint8_t>(s[1]));
+    if (from_ == From::Title) menu_base_setup(d_, ppu_, writer_);
     sh_.vofs[0] = sh_.vofs[1] = sh_.vofs[2] = 0xFFFF;
     sh_.hofs[0] = sh_.hofs[1] = sh_.hofs[2] = 0;
-    put_cg(ppu_.cgram, 0x20, d_.pal_bg1);
-    put_cg(ppu_.cgram, 0, d_.pal_text);
-    put_cg(ppu_.cgram, 8, d_.pal_border);
-    put(v, 0x1F80 * 2, d_.border_tiles);
-    put(v, 0x2000 * 2, d_.bg1_chr);
-    put(v, 0x0000 * 2, d_.bg1_map);
     // $8D8000: Rahmen in den Spiegel, vier Fenster, Texte und Raster. Das Spiel zeichnet über mehrere Bilder (so
     // lange rechnet die CPU, alles in der Zwangsaustastung); hier entsteht der Endstand in einem Bild.
-    fill_multiply();
+    menu_fill_multiply(ppu_.regs, writer_);
     std::vector<std::uint8_t> map(0x10000, 0);
     for (int i = 0; i < 1024; ++i) {
         map[0x1000 + 2 * i] = 0xFF;
@@ -335,7 +347,7 @@ void NameEntryScene::step(std::uint16_t buttons) {
     pending_ = buttons;
 
     if (f == first_) setup_frame();
-    const int sprites_at = first_ + kSpritesAfter;
+    const int sprites_at = first_ + (from_ == From::Title ? kSpritesAfter : kSpritesAfterMenu);
     if (f == sprites_at) {
         create_sprites();
         fade_in_ = 1;

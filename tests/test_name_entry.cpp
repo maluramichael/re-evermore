@@ -9,15 +9,19 @@
 // im ersten Bild.
 #include <windows.h>
 
+#include <algorithm>
 #include <cstdio>
 #include <fstream>
 #include <map>
 #include <sstream>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
 #include "check.h"
 #include "rom/rom_check.h"
+#include "save/sram.h"
+#include "scene/load_menu.h"
 #include "scene/name_entry.h"
 
 using namespace evermore;
@@ -154,39 +158,14 @@ EVERMORE_TEST_DATA(name_entry_data) {
 
 namespace {
 
-void run_case(const std::string& rom_dir, const std::vector<std::uint8_t>& rom, const std::string& name,
-              const std::string& input_list, int last, const std::string& expect) {
-    const std::string dir = rom_dir + "/../name/" + name;
-    NameDump o;
-    if (!load_dump(dir, o)) {
-        std::printf("  Hinweis: Abzug %s fehlt (tools/text_name_dump.py), Vergleich ausgelassen\n", dir.c_str());
-        return;
-    }
-    char buf[64];
-    std::snprintf(buf, sizeof buf, "/f%05d_", kNameFirst);
-    PpuState start;
-    start.vram = slurp(dir + buf + "vram.bin");
-    const auto cg = slurp(dir + buf + "cgram.bin");
-    const auto oam = slurp(dir + buf + "oam.bin");
-    if (start.vram.size() != 0x10000 || cg.size() != 512 || oam.size() != 544 || !o.regs.count(kNameFirst))
-        return check(false, name + ": Startzustand im Abzug vollständig");
-    for (int i = 0; i < 256; ++i) start.cgram[i] = static_cast<std::uint16_t>(cg[2 * i] | cg[2 * i + 1] << 8);
-    for (int i = 0; i < 544; ++i) start.oam[i] = oam[i];
-    start.regs = regs_from(o.regs[kNameFirst]);
-
-    const NameEntryData d = extract_name_entry(rom);
-    NameEntryScene scene(d, rom, start, kNameFirst);
-    const auto inputs = parse_inputs(input_list);
-    int bad_regs = 0, bad_cg = 0, bad_oam = 0, bad_vram = 0, frames = 0;
-    int first_bad = 0;
+// Vergleicht Bild für Bild mit einem Abzug und zählt Abweichungen je Art.
+struct Compare {
+    NameDump& o;
+    int frames = 0, bad_regs = 0, bad_cg = 0, bad_oam = 0, bad_vram = 0, first_bad = 0;
     std::string first_what;
-    while (!scene.done() && scene.frame() <= last) {
-        const int in_frame = scene.frame();
-        scene.step(inputs.count(in_frame) ? inputs.at(in_frame) : 0);
-        const int f = scene.frame();
-        if (f > last) break;
+
+    void frame(int f, const PpuState& s, bool vram) {
         ++frames;
-        const PpuState& s = scene.state();
         auto note = [&](int& counter, const char* what) {
             if (counter++ == 0 && !first_bad) {
                 first_bad = f;
@@ -201,19 +180,60 @@ void run_case(const std::string& rom_dir, const std::vector<std::uint8_t>& rom, 
         for (int i = 0; oam_ok && i < 544; ++i) oam_ok = o.oam[oo + i] == s.oam[i];
         if (!cg_ok) note(bad_cg, "CGRAM");
         if (!oam_ok) note(bad_oam, "OAM");
-        if (f >= kNameVramFrom && (!o.vram_hash.count(f) || fnv_hash(s.vram) != o.vram_hash[f])) note(bad_vram, "VRAM");
+        if (vram && (!o.vram_hash.count(f) || fnv_hash(s.vram) != o.vram_hash[f])) note(bad_vram, "VRAM");
+    }
+
+    void report(const std::string& name, const std::string& progress_key) {
+        check(bad_regs == 0, name + ": Register gleich in allen Bildern (" + std::to_string(bad_regs) + " abweichend)");
+        check(bad_cg == 0, name + ": CGRAM gleich in allen Bildern (" + std::to_string(bad_cg) + " abweichend)");
+        check(bad_oam == 0, name + ": OAM gleich in allen Bildern (" + std::to_string(bad_oam) + " abweichend)");
+        check(bad_vram == 0, name + ": VRAM gleich in den verglichenen Bildern (" + std::to_string(bad_vram) +
+                                 " abweichend)");
+        if (first_bad) std::printf("  erste Abweichung: Bild %d, %s\n", first_bad, first_what.c_str());
+        const int ok = frames - std::max({bad_regs, bad_cg, bad_oam, bad_vram});
+        evermore::test::progress(progress_key, ok, frames);
+    }
+};
+
+// Stand am Anfang von Bild `at` aus den Einzelabzügen fNNNNN_*.bin.
+bool start_state(const std::string& dir, NameDump& o, int at, PpuState& start) {
+    char buf[64];
+    std::snprintf(buf, sizeof buf, "/f%05d_", at);
+    start.vram = slurp(dir + buf + "vram.bin");
+    const auto cg = slurp(dir + buf + "cgram.bin");
+    const auto oam = slurp(dir + buf + "oam.bin");
+    if (start.vram.size() != 0x10000 || cg.size() != 512 || oam.size() != 544 || !o.regs.count(at)) return false;
+    for (int i = 0; i < 256; ++i) start.cgram[i] = static_cast<std::uint16_t>(cg[2 * i] | cg[2 * i + 1] << 8);
+    for (int i = 0; i < 544; ++i) start.oam[i] = oam[i];
+    start.regs = regs_from(o.regs[at]);
+    return true;
+}
+
+void run_case(const std::string& rom_dir, const std::vector<std::uint8_t>& rom, const std::string& name,
+              const std::string& input_list, int last, const std::string& expect) {
+    const std::string dir = rom_dir + "/../name/" + name;
+    NameDump o;
+    if (!load_dump(dir, o)) {
+        std::printf("  Hinweis: Abzug %s fehlt (tools/text_name_dump.py), Vergleich ausgelassen\n", dir.c_str());
+        return;
+    }
+    PpuState start;
+    if (!start_state(dir, o, kNameFirst, start)) return check(false, name + ": Startzustand im Abzug vollständig");
+    const NameEntryData d = extract_name_entry(rom);
+    NameEntryScene scene(d, rom, start, kNameFirst);
+    const auto inputs = parse_inputs(input_list);
+    Compare cmp{o};
+    while (!scene.done() && scene.frame() <= last) {
+        const int in_frame = scene.frame();
+        scene.step(inputs.count(in_frame) ? inputs.at(in_frame) : 0);
+        const int f = scene.frame();
+        if (f > last) break;
+        cmp.frame(f, scene.state(), f >= kNameVramFrom);
     }
     check(scene.done() && scene.frame() == last,
           name + ": Szene endet mit Bild " + std::to_string(last) + ", Stand " + std::to_string(scene.frame()));
     check(scene.name() == std::vector<std::uint8_t>(expect.begin(), expect.end()), name + ": eingegebener Name " + expect);
-    check(bad_regs == 0, name + ": Register gleich in allen Bildern (" + std::to_string(bad_regs) + " abweichend)");
-    check(bad_cg == 0, name + ": CGRAM gleich in allen Bildern (" + std::to_string(bad_cg) + " abweichend)");
-    check(bad_oam == 0, name + ": OAM gleich in allen Bildern (" + std::to_string(bad_oam) + " abweichend)");
-    check(bad_vram == 0, name + ": VRAM gleich ab Bild " + std::to_string(kNameVramFrom) + " (" +
-                             std::to_string(bad_vram) + " abweichend)");
-    if (first_bad) std::printf("  erste Abweichung: Bild %d, %s\n", first_bad, first_what.c_str());
-    const int ok = frames - std::max({bad_regs, bad_cg, bad_oam, bad_vram});
-    evermore::test::progress("name_entry_frames_" + name, ok, frames);
+    cmp.report(name, "name_entry_frames_" + name);
 }
 
 }  // namespace
@@ -223,4 +243,56 @@ EVERMORE_TEST_DATA(name_entry_matches_oracle) {
     if (rom.empty()) return check(false, "Europa-ROM geladen");
     run_case(rom_dir, rom, "oracle_boy", kInputsBoy, 2619, "Boy");
     run_case(rom_dir, rom, "oracle_ext", inputs_ext(), 2839, "Gfffffffffffffff");
+}
+
+// Lademenü (engine/scene/load_menu) und weiter in die Namenseingabe: Titel mit zwei gültigen Plätzen (0 und 2,
+// zuletzt benutzt 2, Platz 0 mit LV 12, HP 345, Exp 67890). Abzug: tools/text_name_dump.py --sram menu_a.srm mit
+// inputs_menu(), abgelegt unter <rom-ordner>/../save/menu_a/. Wege: hoch mit Umlauf, runter, B auf leerem Platz
+// (Mosaik), RUNTER 41 Bilder gehalten, runter auf "New Game", B. Das Menü baut in 2172-2181 auf (VRAM ab 2182
+// verglichen), die Namenseingabe in 2508-2522 (VRAM ab 2523).
+std::string inputs_menu() {
+    std::string s = "2153:start,2154:start,2300:up,2310:up,2320:up,2330:up,2340:down,2350:down,2360:down,2370:b";
+    for (int f = 2400; f <= 2440; ++f) s += "," + std::to_string(f) + ":down";
+    return s + ",2470:down,2490:b";
+}
+
+EVERMORE_TEST_DATA(load_menu_matches_oracle) {
+    const auto rom = load_rom_eu(rom_dir);
+    if (rom.empty()) return check(false, "Europa-ROM geladen");
+    const std::string dir = rom_dir + "/../save/menu_a";
+    NameDump o;
+    Sram sram;
+    try {
+        sram = load_sram(rom_dir + "/../save/menu_a.srm");
+    } catch (const std::runtime_error&) {
+    }
+    if (!load_dump(dir, o) || !sram.slot_valid(0)) {
+        std::printf("  Hinweis: Abzug %s oder menu_a.srm fehlt, Vergleich ausgelassen\n", dir.c_str());
+        return;
+    }
+    check(menu_number(0) == std::vector<std::uint8_t>{'0'} && menu_number(67890).size() == 6 &&
+              menu_number(67890)[2] == ',' && menu_number(1234567)[1] == ',' && menu_number(999).size() == 3,
+          "Zahlen mit Komma alle drei Stellen");
+    PpuState start;
+    if (!start_state(dir, o, kNameFirst, start)) return check(false, "Lademenü: Startzustand im Abzug vollständig");
+    const NameEntryData base = extract_name_entry(rom);
+    const LoadMenuData data = extract_load_menu(rom);
+    const auto inputs = parse_inputs(inputs_menu());
+    Compare cmp{o};
+    LoadMenuScene menu(base, data, rom, sram, start, kNameFirst);
+    check(menu.cursor() == 2, "Lademenü: Cursor beginnt auf dem zuletzt benutzten Platz");
+    while (!menu.done() && menu.frame() < 2600) {
+        const int in_frame = menu.frame();
+        menu.step(inputs.count(in_frame) ? inputs.at(in_frame) : 0);
+        cmp.frame(menu.frame(), menu.state(), menu.frame() >= 2182 && menu.frame() < 2508);
+    }
+    check(menu.done() && menu.choice() == LoadMenuScene::Choice::NewGame && menu.frame() == 2509,
+          "Lademenü: \"New Game\" gewählt, Namenseingabe ab Bild 2509 (Stand " + std::to_string(menu.frame()) + ")");
+    NameEntryScene name(base, rom, menu.state(), menu.frame(), NameEntryScene::Who::Boy,
+                        NameEntryScene::From::LoadMenu);
+    while (name.frame() < 2700) {
+        name.step(0);
+        cmp.frame(name.frame(), name.state(), name.frame() >= 2523);
+    }
+    cmp.report("Lademenü und Namenseingabe", "load_menu_frames");
 }
