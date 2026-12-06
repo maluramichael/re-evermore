@@ -101,6 +101,22 @@ void install_layers(Vm& vm, ScriptHost& host) {
     vm.set_op(0x83, layers(kMapLayers));
 }
 
+void install_color_fade(Vm& vm, ScriptHost& host) {
+    ScriptHost* h = &host;
+    vm.set_op(0x97, [h](Vm& v) {  // ?OP_7SUB ($8CE8B2): Rot, Grün, Blau dazu, Anteil, Zielfarbe, erste Farbe, Anzahl
+        ScriptHost::ColorFade f;
+        f.add_r = static_cast<std::int16_t>(v.expr());
+        f.add_g = static_cast<std::int16_t>(v.expr());
+        f.add_b = static_cast<std::int16_t>(v.expr());
+        f.factor = v.expr();
+        f.target = v.expr();
+        f.first = v.expr();
+        f.count = v.expr();
+        h->color_fade(f);
+        return true;
+    });
+}
+
 void install_audio(Vm& vm, ScriptHost& host) {
     ScriptHost* h = &host;
     vm.set_op(0x33, [h](Vm& v) {  // MUSIC ($8CDABF)
@@ -191,6 +207,7 @@ void install_common_ops(Vm& vm, ScriptHost& host) {
     install_brightness(vm, host);
     install_layers(vm, host);
     install_audio(vm, host);
+    install_color_fade(vm, host);
     install_objects(vm, host);
     install_text(vm, host);
     install_calls(vm, host);

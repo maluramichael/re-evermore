@@ -44,6 +44,16 @@ public:
     virtual void show_text(int /*id*/) {}
     virtual void clear_text() {}
 
+    // Farbblende $97 ($8CE8B2, $90D36F): count Farben ab first aus dem Palettenpuffer $7E6187, je Kanal
+    // (c * (256 - factor) + target * factor) >> 8 (factor 0: unverändert, ab 256: target), dann + add je Kanal,
+    // begrenzt auf 0-31; das Ergebnis geht in die CGRAM ($8085FA), nicht in den Puffer.
+    struct ColorFade {
+        int add_r = 0, add_g = 0, add_b = 0, factor = 0;
+        std::uint16_t target = 0;
+        int first = 0, count = 0;
+    };
+    virtual void color_fade(const ColorFade& /*f*/) {}
+
     // Hauptschirm, Nebenschirm, CGADSUB, CGWSEL ($82, $83 schreiben sie direkt in die Register).
     virtual void set_layers(std::array<std::uint8_t, 4> /*tm_ts_cgadsub_cgwsel*/) {}
 

@@ -102,6 +102,7 @@ public:
     void show_text(int id) override;
     void clear_text() override;
     void set_layers(std::array<std::uint8_t, 4> v) override;
+    void color_fade(const ColorFade& f) override;
     void change_map(int map, std::uint16_t x, std::uint16_t y, std::function<void()> then) override;
 
     static constexpr std::uint16_t kSong = 0x0E4D;
@@ -146,6 +147,8 @@ private:
     TextWindow text_;
     std::optional<TextWriter> writer_;
     int pause_left_ = 0;
+    int lag_frames_ = 0;    // Bilder ohne Durchlauf, weil der vorige noch rechnet
+    int mixed_colors_ = 0;  // im laufenden Durchlauf von $97 gemischte Farben
     int clear_waits_ = 0;
     TextStep text_step_ = TextStep::Done;
     bool text_open_ = false;

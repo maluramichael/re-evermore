@@ -37,11 +37,36 @@ constexpr std::array<Measured, 4> kMapLoadFrames = {{{2, 22}, {50, 21}, {3, 26},
 // Bilder, die das Original beim Setzen eines Texts ohne Wartestelle verliert (CPU-Zeit des Setzers, keine
 // Wartestelle im Code; Mitschnitt intro_wait_watch.lua: zwischen SHOW_TEXT und dem nächsten Befehl kein $80858C),
 // je Befehl gemessen. Die Engine wartet dort ebenso lange, damit die Bildnummern gleich bleiben.
+// Die Farbblende $97 mischt je Farbe drei Kanäle mit der Multiplikationseinheit. Im Mitschnitt dauert ein Durchlauf
+// mit drei Blenden über zusammen 143 gemischte Farben (Blitz der Explosion, $93DB6C, und des Teleports) zwei Bilder,
+// Blenden ohne Mischung (Anteil 0 oder ab 256, nur Kopieren) ein Bild. Weitere Messpunkte gibt es im Vorspann nicht.
+constexpr int kMixedColorsPerLagFrame = 143;
+
 constexpr std::array<Measured, 1> kTextLagFrames = {{{0x93E96F, 2}}};
 
 // $8CB2F2: Breite * Höhe * 16 Byte Kacheln, je voller Block von $800 Byte ein Bild.
 int window_clear_frames(int width, int height) {
     return (width * height * 16) >> 11;
+}
+
+// Eine Farbe der Farbblende $97: Mischung $90D36F (8x8-Multiplikation je Kanal), dann die Zuschläge mit den
+// Grenzen von $8CE92B. Blau prüft nur das Vorzeichen des 16-Bit-Werts: ein Überlauf über $7FFF ergibt 0.
+std::uint16_t fade_color(std::uint16_t c, const script::ScriptHost::ColorFade& f) {
+    const auto mix = [&](int shift) {
+        const int a = (c >> shift) & 0x1F, t = (f.target >> shift) & 0x1F;
+        if (f.factor == 0) return a;
+        if (f.factor >= 0x100) return t;
+        return ((a * ((256 - f.factor) & 0xFF) + t * (f.factor & 0xFF)) >> 8) & 0x1F;
+    };
+    const auto channel = [](int base, int add, int top, int max_value) {
+        const auto v = static_cast<std::int16_t>(static_cast<std::uint16_t>(base + add));
+        if (v < 0) return 0;
+        return v >= top ? max_value : static_cast<int>(v);
+    };
+    const int r = channel(mix(0), f.add_r, 0x20, 0x1F);
+    const int g = channel(mix(5) << 5, f.add_g << 5, 0x400, 0x3E0);
+    const int b = channel(mix(10) << 10, f.add_b << 10, 0x8000, 0x7C00);
+    return static_cast<std::uint16_t>(r | g | b);
 }
 
 int measured(std::span<const Measured> table, std::uint32_t at) {
@@ -143,6 +168,10 @@ void IntroScene::step() {
         compose(shown_);
     }
     if (frame_ < first_pass_frame_) return;  // Lader von Karte 49, Bild abgeschaltet
+    if (lag_frames_ > 0) {                   // der vorige Durchlauf rechnet noch (Farbblende)
+        --lag_frames_;
+        return;
+    }
     if (!waits_.empty()) {
         const Wait w = std::move(waits_.front());
         waits_.erase(waits_.begin());
@@ -206,6 +235,8 @@ void IntroScene::end_pass() {
     snes_->stream(*field_);
     snes_->stamp(*field_);
     snes_->sync(*field_);
+    lag_frames_ = mixed_colors_ / kMixedColorsPerLagFrame;
+    mixed_colors_ = 0;
 }
 
 void IntroScene::sync_field_camera() {
@@ -277,6 +308,16 @@ void IntroScene::camera_placed() {
 
 void IntroScene::wait_frame(std::function<void()> then) {
     wait_frames(1, true, std::move(then));
+}
+
+void IntroScene::color_fade(const ColorFade& f) {
+    // Quelle ist der Palettenpuffer (Field::palette, $7E6187), Ziel die sichtbaren Farben; die Farbzyklen schreiben
+    // danach nur ihre eigenen Plätze neu.
+    for (int i = 0; i < f.count; ++i) {
+        const auto n = static_cast<std::size_t>((f.first + i) & 0xFF);
+        field_->colors[n] = fade_color(field_->palette[n], f);
+    }
+    if (f.factor > 0 && f.factor < 0x100) mixed_colors_ += f.count;
 }
 
 void IntroScene::set_layers(std::array<std::uint8_t, 4> v) {
