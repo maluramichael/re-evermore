@@ -53,6 +53,10 @@ public:
     const TitleBolts& bolts() const { return bolts_; }
 
 private:
+    bool lag_carry(script::Vm& vm, int frames);
+    void update_entity(script::Vm& vm, std::uint16_t e);
+    bool sprite_op(script::Vm& vm);
+    bool teleport_op(script::Vm& vm);
     std::uint16_t load_npc(script::Vm& vm, std::uint8_t id, std::uint16_t x, std::uint16_t y);
     void init_npc(script::Vm& vm, std::uint16_t e, std::uint16_t rec, std::uint16_t x, std::uint16_t y);
     void place(script::Vm& vm, std::uint16_t e, std::uint16_t x, std::uint16_t y, std::uint16_t level);

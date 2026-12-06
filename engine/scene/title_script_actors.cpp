@@ -397,6 +397,67 @@ void TitleActors::color_fade(Vm& vm) {
     if (!u.colors.empty()) uploads.push_back(std::move(u));
 }
 
+bool TitleActors::teleport_op(Vm& vm) {
+    // TP_ENT_SUB ($8CE40E): Figur an (x, y), Ebene aus $23DB oder der Kollision der Zielzelle.
+    const std::uint16_t e = vm.expr(), x = vm.expr(), y = vm.expr();
+    if (vm.r16(e + kState) & 0x0008) return true;
+    std::uint16_t level = vm.r16(kSpawnLevel);
+    if (level & 0x8000) {  // $8FC266: Ebene aus der Kollision der Zielzelle ($8FA8C5)
+        const std::uint16_t c = collision(vm, x, y), old = vm.r16(e + kLevel);
+        if (!(c & 0x2040))
+            level = u16(c & 0x30);
+        else if (!(c & 0x40))
+            level = u16((c & 0x30) | 0x40);
+        else
+            level = u16(old & ~0x40);
+    } else {
+        vm.w16(kSpawnLevel, 0xFFFF);
+    }
+    place(vm, e, x, y, level);
+    return true;
+}
+
+bool TitleActors::sprite_op(Vm& vm) {
+    // SET_SPRITE ($8CE4B1): Figur, Aktion, Variante ($8CE501).
+    const std::uint16_t e = vm.expr();
+    const std::uint16_t action = vm.fetch16();
+    const std::uint16_t variant = vm.expr();
+    const bool npc = e < script::kBoyEntity;
+    if (npc && vm.r16(e + kActive) == 0 && ((vm.r16(e + kState) & 0x0008) || vm.r16(kActionGate) == 0)) {
+        vm.w16(kActionGate, 0);
+        return true;
+    }
+    vm.w16(kActionGate, 0);
+    vm.w16(e + kDir, 0x0400);
+    vm.w16(e + kState, u16((vm.r16(e + kState) | 0x0040) & 0xDFFE));
+    vm.w16(e + kFlags, u16(vm.r16(e + kFlags) & 0xFCFF));
+    switch (variant) {  // $8CE501
+        case 0:
+            break;
+        case 2:
+            vm.w16(e + kFlags, u16(vm.r16(e + kFlags) | 0x0200));
+            break;
+        case 4:
+            vm.w16(e + kFlags, u16(vm.r16(e + kFlags) | 0x0100));
+            break;
+        case 6:
+            vm.w16(e + kState, u16(vm.r16(e + kState) | 0x2000));
+            break;
+        case 8:
+            vm.w16(e + 0x03, 0);
+            vm.w16(e + 0x01, 0);
+            break;
+        case 10:
+            vm.w16(e + kState, u16(vm.r16(e + kState) | 0x0001));
+            break;
+        default:
+            vm.fail(std::format("SET_SPRITE mit Variante {} nicht nachgebaut", variant));
+            return true;
+    }
+    set_action(vm, e, action);
+    return true;
+}
+
 void TitleActors::install(Vm& vm) {
     TitleActors* self = this;
     vm.set_op(0xBA, [self](Vm& v) {  // LOAD_NPC_B ($8CE0DA): Figur, x/8, y/8
@@ -410,64 +471,9 @@ void TitleActors::install(Vm& vm) {
         v.w16(e + kState, u16(v.r16(e + kState) | 0x0020));
         return true;
     });
-    vm.set_op(0x43, [self](Vm& v) {  // TP_ENT_SUB ($8CE40E): Figur an (x, y)
-        const std::uint16_t e = v.expr(), x = v.expr(), y = v.expr();
-        if (v.r16(e + kState) & 0x0008) return true;
-        std::uint16_t level = v.r16(kSpawnLevel);
-        if (level & 0x8000) {  // $8FC266: Ebene aus der Kollision der Zielzelle ($8FA8C5)
-            const std::uint16_t c = self->collision(v, x, y), old = v.r16(e + kLevel);
-            if (!(c & 0x2040))
-                level = u16(c & 0x30);
-            else if (!(c & 0x40))
-                level = u16((c & 0x30) | 0x40);
-            else
-                level = u16(old & ~0x40);
-        } else {
-            v.w16(kSpawnLevel, 0xFFFF);
-        }
-        self->place(v, e, x, y, level);
-        return true;
-    });
-    vm.set_op(0x78, [self](Vm& v) {  // SET_SPRITE ($8CE4B1): Figur, Aktion, Variante
-        const std::uint16_t e = v.expr();
-        const std::uint16_t action = v.fetch16();
-        const std::uint16_t variant = v.expr();
-        const bool npc = e < script::kBoyEntity;
-        if (npc && v.r16(e + kActive) == 0 && ((v.r16(e + kState) & 0x0008) || v.r16(kActionGate) == 0)) {
-            v.w16(kActionGate, 0);
-            return true;
-        }
-        v.w16(kActionGate, 0);
-        v.w16(e + kDir, 0x0400);
-        v.w16(e + kState, u16((v.r16(e + kState) | 0x0040) & 0xDFFE));
-        v.w16(e + kFlags, u16(v.r16(e + kFlags) & 0xFCFF));
-        switch (variant) {  // $8CE501
-            case 0:
-                break;
-            case 2:
-                v.w16(e + kFlags, u16(v.r16(e + kFlags) | 0x0200));
-                break;
-            case 4:
-                v.w16(e + kFlags, u16(v.r16(e + kFlags) | 0x0100));
-                break;
-            case 6:
-                v.w16(e + kState, u16(v.r16(e + kState) | 0x2000));
-                break;
-            case 8:
-                v.w16(e + 0x03, 0);
-                v.w16(e + 0x01, 0);
-                break;
-            case 10:
-                v.w16(e + kState, u16(v.r16(e + kState) | 0x0001));
-                break;
-            default:
-                v.fail(std::format("SET_SPRITE mit Variante {} nicht nachgebaut", variant));
-                return true;
-        }
-        self->set_action(v, e, action);
-        return true;
-    });
-    vm.set_op(0x9B, [self](Vm& v) {  // ?DEALLOC ($8CE134)
+    vm.set_op(0x43, [self](Vm& v) { return self->teleport_op(v); });  // TP_ENT_SUB ($8CE40E)
+    vm.set_op(0x78, [self](Vm& v) { return self->sprite_op(v); });    // SET_SPRITE ($8CE4B1)
+    vm.set_op(0x9B, [self](Vm& v) {                                   // ?DEALLOC ($8CE134)
         const std::uint16_t e = v.expr();
         v.w16(e + kRefs, u16(v.r16(e + kRefs) - 1));
         self->release(v, e);
@@ -483,8 +489,7 @@ void TitleActors::install(Vm& vm) {
     });
 }
 
-void TitleActors::tick(Vm& vm, int frames) {
-    bolt_draws.clear();
+bool TitleActors::lag_carry(Vm& vm, int frames) {
     // $8FDBFD: Durchläufe ohne und mit Verzug zählen; der Übertrag der letzten Prüfung geht in den Zufallszug
     // $8FDCCF ($8FDC7A). Beim dritten Durchlauf mit Verzug in Folge setzt das Spiel die Grenze $1078 auf die Zahl
     // der aktiven Figuren, sobald es mindestens fünf sind (in der Titelszene Pass $4D0, Bild 1750).
@@ -506,53 +511,63 @@ void TitleActors::tick(Vm& vm, int frames) {
             if (active < vm.r16(kActiveLimit) && active >= 5) vm.w16(kActiveLimit, active);
         }
     }
+    return carry;
+}
+
+void TitleActors::update_entity(Vm& vm, std::uint16_t e) {
+    // $8FAF90: Sichtbarkeit aus der Zelle, Höhe, Zähler, dann ($8FCBB3) Bewegung und Animation ($9080D2).
+    const std::uint16_t x = vm.r16(e + kX), y = vm.r16(e + kY);
+    vm.w16(e + kCell, cell_of(x, y));
+    vm.w16(e + kVis, collision(vm, x, y));
+    const int h = static_cast<std::int16_t>(vm.r16(e + kHeight2) - 1 + vm.r16(e + kHeight));
+    if (h <= 0) {
+        vm.w16(e + kHeight2, 0);
+        vm.w16(e + kHeight, 0);
+    } else {
+        vm.w16(e + kHeight, u16(h));
+        vm.w16(e + kHeight2, u16(vm.r16(e + kHeight2) - 1));
+    }
+    if (vm.r16(e + kTimer36) != 0 && static_cast<std::int16_t>(vm.r16(e + kTimer38) - 1) < 0) {
+        vm.w16(e + kTimer36, 0);
+        vm.w16(e + kTimer38, 0);
+    } else if (vm.r16(e + kTimer36) != 0) {
+        vm.w16(e + kTimer38, u16(vm.r16(e + kTimer38) - 1));
+    }
+    const std::uint16_t st = vm.r16(e + kState);
+    if (!(st & 0x1000)) {
+        if (vm.r16(e + kFlags) & 0x0048) return vm.fail("Figur mit +$12 Bit 3/6 ($8FC185/$8FC150)");
+        bool run = true;
+        if (st & 0x2001) {
+            if (st & 0x0001)
+                run = false;
+            else
+                vm.w16(e + kState, u16((st | 1) & 0xDFFF));
+        }
+        if (run) {
+            // $8FCBB3 für stehende Figuren: Merkbits löschen; die Bewegung selbst fehlt (+$16 bleibt 0).
+            vm.w16(e + kState, u16(vm.r16(e + kState) & 0xF7FF));
+            vm.w16(e + kFlags, u16(vm.r16(e + kFlags) & 0xFFF8));
+            vm.w16(e + kField64, (vm.r16(e + kFlags) & 0x1000) ? 0 : 5);
+            if (vm.r16(e + kSpeed) != 0) return vm.fail("Figur in Bewegung ($8FCBB3, nicht nachgebaut)");
+            ActorBlock b;
+            std::copy_n(vm.mem.begin() + e, ActorBlock::kSize, b.bytes.begin());
+            const AnimTick t = anim_tick(rom_, b, e);
+            if (!t.complete) return vm.fail(std::format("Animation ${:02X} nicht nachgebaut", t.stopped_at));
+            std::copy_n(b.bytes.begin(), ActorBlock::kSize, vm.mem.begin() + e);
+            if (t.palette_request) entity_palette(vm, e, t.palette_request);
+        }
+    }
+}
+
+void TitleActors::tick(Vm& vm, int frames) {
+    bolt_draws.clear();
+    const bool carry = lag_carry(vm, frames);
     // $8FDC7A: ein Zufallszug je Durchlauf; die Zelle neben dem Hund, die er auswählt, bleibt in der Titelszene
     // ohne Wirkung. Die seltenen Züge des Zeitgebers $0E9A davor ($8FDBE3, außerhalb der Blitze) fehlen.
     vm.rand(carry);
-    // $8FAF88: je Figur der Kette.
-    for (std::uint16_t e = vm.r16(kAnchorActive + kNext); e != 0 && vm.error.empty();) {
+    for (std::uint16_t e = vm.r16(kAnchorActive + kNext); e != 0 && vm.error.empty();) {  // $8FAF88
         const std::uint16_t next = vm.r16(e + kNext);
-        const std::uint16_t x = vm.r16(e + kX), y = vm.r16(e + kY);
-        vm.w16(e + kCell, cell_of(x, y));
-        vm.w16(e + kVis, collision(vm, x, y));
-        const int h = static_cast<std::int16_t>(vm.r16(e + kHeight2) - 1 + vm.r16(e + kHeight));
-        if (h <= 0) {
-            vm.w16(e + kHeight2, 0);
-            vm.w16(e + kHeight, 0);
-        } else {
-            vm.w16(e + kHeight, u16(h));
-            vm.w16(e + kHeight2, u16(vm.r16(e + kHeight2) - 1));
-        }
-        if (vm.r16(e + kTimer36) != 0 && static_cast<std::int16_t>(vm.r16(e + kTimer38) - 1) < 0) {
-            vm.w16(e + kTimer36, 0);
-            vm.w16(e + kTimer38, 0);
-        } else if (vm.r16(e + kTimer36) != 0) {
-            vm.w16(e + kTimer38, u16(vm.r16(e + kTimer38) - 1));
-        }
-        const std::uint16_t st = vm.r16(e + kState);
-        if (!(st & 0x1000)) {
-            if (vm.r16(e + kFlags) & 0x0048) return vm.fail("Figur mit +$12 Bit 3/6 ($8FC185/$8FC150)");
-            bool run = true;
-            if (st & 0x2001) {
-                if (st & 0x0001)
-                    run = false;
-                else
-                    vm.w16(e + kState, u16((st | 1) & 0xDFFF));
-            }
-            if (run) {
-                // $8FCBB3 für stehende Figuren: Merkbits löschen; die Bewegung selbst fehlt (+$16 bleibt 0).
-                vm.w16(e + kState, u16(vm.r16(e + kState) & 0xF7FF));
-                vm.w16(e + kFlags, u16(vm.r16(e + kFlags) & 0xFFF8));
-                vm.w16(e + kField64, (vm.r16(e + kFlags) & 0x1000) ? 0 : 5);
-                if (vm.r16(e + kSpeed) != 0) return vm.fail("Figur in Bewegung ($8FCBB3, nicht nachgebaut)");
-                ActorBlock b;
-                std::copy_n(vm.mem.begin() + e, ActorBlock::kSize, b.bytes.begin());
-                const AnimTick t = anim_tick(rom_, b, e);
-                if (!t.complete) return vm.fail(std::format("Animation ${:02X} nicht nachgebaut", t.stopped_at));
-                std::copy_n(b.bytes.begin(), ActorBlock::kSize, vm.mem.begin() + e);
-                if (t.palette_request) entity_palette(vm, e, t.palette_request);
-            }
-        }
+        update_entity(vm, e);
         e = next;
     }
     bolts_.tick(rom_, vm, vm.r16(script::kScrollX), vm.r16(script::kScrollY), bolt_draws);
