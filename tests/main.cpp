@@ -4,6 +4,7 @@
 #include <windows.h>
 
 #include <cstdio>
+#include <cwchar>
 #include <exception>
 #include <filesystem>
 #include <map>
@@ -80,8 +81,26 @@ void progress(const std::string& key, long long done, long long total) {
 
 }  // namespace evermore::test
 
+// Harte Speichergrenze für den Testlauf (Job Object, gilt auch für gestartete Kindprozesse): Ein Test hat einmal
+// 105 GB belegt, während der Auftraggeber auf dem Rechner spielte. Vorgabe 4 GB, mit EVERMORE_TEST_MEM_MB änderbar. Der
+// Job lebt bis zum Prozessende, der Griff wird absichtlich nicht geschlossen.
+void limit_test_memory() {
+    std::size_t mb = 4096;
+    if (const std::wstring v = evermore::environment_variable(L"EVERMORE_TEST_MEM_MB"); !v.empty())
+        mb = static_cast<std::size_t>(std::wcstoull(v.c_str(), nullptr, 10));
+    HANDLE job = CreateJobObjectW(nullptr, nullptr);
+    if (!job || mb == 0) return;
+    JOBOBJECT_EXTENDED_LIMIT_INFORMATION info{};
+    info.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_PROCESS_MEMORY;
+    info.ProcessMemoryLimit = mb * 1024 * 1024;
+    if (!SetInformationJobObject(job, JobObjectExtendedLimitInformation, &info, sizeof(info)) ||
+        !AssignProcessToJobObject(job, GetCurrentProcess()))
+        std::printf("     Hinweis: Speichergrenze nicht gesetzt (Fehler %lu)\n", GetLastError());
+}
+
 int main(int argc, char** argv) {
     using namespace evermore::test;
+    limit_test_memory();
     const std::string game = argc > 1 ? argv[1] : ".local/roms";
     const std::string filter = argc > 2 ? argv[2] : "";
     // ROM vorhanden? Ohne sie laufen nur die Fälle, die keine brauchen (EVERMORE_TEST_DATA, check.h).
