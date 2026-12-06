@@ -2,11 +2,12 @@
 // Spielstände: die 8 KiB Batterie-RAM ($30:6000-$30:7FFF) der Europa-ROM, gleich der .srm-Datei von Emulatoren.
 // Herleitung am Spielcode (secret-of-evermore-re docs/save.md, soe/save.py):
 //   $306000   Klangoption 0/1: Select im Optionsmenü schaltet um ($8D9E5C), geht als Befehl $16 mit Y aus
-//             $C5:0008 an den Tontreiber ($808C2E); ist der zuletzt benutzte Platz ungültig, setzt der Start 1 ($808B87)
+//             $C5:0008 an den Tontreiber ($808C2E); ist kein Platz gültig, setzt der Start 1 ($808B87)
 //   $306001   zuletzt benutzter Platz * 2 (Laden $8DCB9E, Speichern $8DD125, gelesen beim Start $808B6C)
 //   Plätze    vier, Anfang aus der Tabelle $C5:0000: $6002, $6333, $6664, $6995, je 0x331 Byte
 //   Platz     +0 Prüfsumme (u16), +2 815 Byte Daten; geschrieben von $8DAF89, gelesen von $8DB2B1
-//   gültig    Prüfsumme stimmt ($8DC663); ein leerer Platz (lauter Nullen) hat die Summe $C5BF, ist also ungültig
+//   gültig    Prüfsumme stimmt ($8DC663 prüft alle vier, Bit n je gültigem Platz); ein leerer Platz (lauter
+//             Nullen) hat die Summe $C5BF, ist also ungültig
 //
 // Die Daten eines Platzes bleiben hier ein Byteblock: was in welchem Feld steht, listet soe/save.py FIELDS (Quelle
 // im WRAM je Feld, gegen einen vom Spiel geschriebenen Stand geprüft). Benannt sind nur die drei Zeichenketten.
