@@ -5,8 +5,9 @@
 // Exitcodes: 0 ok, 1 Fehler, 2 ROM unbekannt oder nicht unterstützt, 3 ROM fehlt oder nicht lesbar.
 // Protokoll: evermore.log neben der Exe. Der Anzeigemodus beim Beenden (Alt+Enter) steht in evermore.ini daneben
 // und gilt beim nächsten Start, wenn -mode fehlt.
-#include <shellapi.h>
 #include <windows.h>
+
+#include <shellapi.h>  // nach windows.h, braucht dessen Typen
 
 #include <chrono>
 #include <exception>
