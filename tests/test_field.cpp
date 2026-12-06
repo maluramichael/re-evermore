@@ -76,7 +76,7 @@ EVERMORE_TEST_DATA(field_matches_oracle) {
     load_rom(std::wstring(rom_path.begin(), rom_path.end()), rom);
     if (rom.empty()) return check(false, "Europa-ROM geladen");
     std::map<int, std::unique_ptr<Room>> rooms;
-    int checked = 0, chars_ok = 0, cg_ok = 0, cg_checked = 0, regs_ok = 0, map_ok = 0;
+    int checked = 0, chars_ok = 0, cg_ok = 0, cg_checked = 0, regs_ok = 0, regs_checked = 0, map_ok = 0;
     for (const auto& dir : dirs) {
         std::vector<std::uint8_t> wram;
         if (!read_all(dir / "wram.bin", wram) || wram.size() < 0x20000) continue;
@@ -148,6 +148,15 @@ EVERMORE_TEST_DATA(field_matches_oracle) {
                             field.hofs[1] == word(wram, 0x0112) && field.vofs[1] == word(wram, 0x0114);
         const bool regs = g.bgmode == w.bgmode && g.bgsc[0] == w.bgsc[0] && g.bgsc[1] == w.bgsc[1] &&
                           g.bg12nba == w.bg12nba && scroll;
+        // Kopfbytes für Hauptschirm, Unterschirm und Farbmathematik; BG3 (HUD, Textfenster) setzt nicht die Karte.
+        char head[96];
+        std::snprintf(head, sizeof(head), " TM %02X/%02X TS %02X/%02X CGWSEL %02X/%02X CGADSUB %02X/%02X", g.tm, w.tm, g.ts,
+                      w.ts, g.cgwsel, w.cgwsel, g.cgadsub, w.cgadsub);
+        // Texttafeln des Vorspanns (nur BG3 auf dem Hauptschirm) stellt das Skript selbst ein.
+        const bool card = w.tm == 0x04;
+        const bool header = card || ((g.tm & ~4) == (w.tm & ~4) && (g.ts & ~4) == (w.ts & ~4) &&
+                                     g.cgwsel == w.cgwsel && g.cgadsub == w.cgadsub);
+        if (card) std::snprintf(head, sizeof(head), " Texttafel (nur BG3, Skript)");
         int bad_map = 0, cells = 0;
         for (int layer = 0; layer < 2; ++layer)
             for (int r = 0; r < 15; ++r)
@@ -160,20 +169,21 @@ EVERMORE_TEST_DATA(field_matches_oracle) {
         chars_ok += bad_chars == 0;
         cg_ok += !flash && bad_cg == 0;
         cg_checked += !flash;
-        regs_ok += regs;
+        regs_ok += regs && header && !card;
+        regs_checked += !card;
         map_ok += bad_map == 0;
         char msg[600];
         std::snprintf(msg, sizeof(msg),
                       "%s Karte %d: Slots %d anders%s, CGRAM %d Farben anders%s, Register %s (hofs %u/%u vofs %u/%u, "
-                      "Schatten %u/%u %u/%u), Tilemap-Fenster %d von %d anders",
+                      "Schatten %u/%u %u/%u),%s Kopf %s, Tilemap-Fenster %d von %d anders",
                       name.c_str(), map, bad_chars, slots.empty() ? "" : (" (" + slots + ")").c_str(), bad_cg, colors.c_str(),
                       regs ? "gleich" : "anders", field.hofs[0], field.hofs[1], field.vofs[0], field.vofs[1],
-                      word(wram, 0x010E), word(wram, 0x0112), word(wram, 0x0110), word(wram, 0x0114), bad_map, cells);
-        check(bad_chars == 0 && bad_cg == 0 && regs && bad_map == 0, msg);
+                      word(wram, 0x010E), word(wram, 0x0112), word(wram, 0x0110), word(wram, 0x0114), head, header ? "gleich" : "anders", bad_map, cells);
+        check(bad_chars == 0 && bad_cg == 0 && regs && header && bad_map == 0, msg);
     }
     evermore::test::progress("field_checkpoints_chars", chars_ok, checked);
     evermore::test::progress("field_checkpoints_cgram", cg_ok, cg_checked);
-    evermore::test::progress("field_checkpoints_regs", regs_ok, checked);
+    evermore::test::progress("field_checkpoints_regs", regs_ok, regs_checked);
     evermore::test::progress("field_checkpoints_tilemap", map_ok, checked);
 }
 
@@ -228,18 +238,18 @@ EVERMORE_TEST_DATA(field_sequence_matches_capture) {
     std::unique_ptr<FieldScene> field;
     FieldCarry carry;  // Bank $7F und Streaming-Puffer über alle Karten des Laufs
     bool filled = false, objects = false;
-    int objects_frames = 0;
+    int objects_frames = 0, advances = 0, steps = 0;  // Animationswechsel, Zyklusschritte
     int bank_checked = 0, bank_ok = 0;
     int map = -1, frames = 0, ok_chars = 0, ok_maps = 0, ok_cg = 0, cg_frames = 0, map_frames = 0;
     int first_bad_chars = -1, first_bad_maps = -1, first_bad_cg = -1;
     auto finish = [&]() {
         if (!field || frames == 0) return;
-        char msg[300];
+        char msg[400];
         std::snprintf(msg, sizeof(msg),
-                      "Karte %d, %d Bilder: Zeichen gleich in %d (erstes anders %d), Tilemaps in %d von %d (erstes "
+                      "Karte %d, %d Bilder, %d Animationswechsel, %d Zyklusschritte: Zeichen gleich in %d (erstes anders %d), Tilemaps in %d von %d (erstes "
                       "anders %d, %d Bilder nach Objektstempeln nicht verglichen), CGRAM-Zeilen 1-7 in %d von %d "
                       "(erstes anders %d)",
-                      map, frames, ok_chars, first_bad_chars, ok_maps, map_frames, first_bad_maps, objects_frames, ok_cg,
+                      map, frames, advances, steps, ok_chars, first_bad_chars, ok_maps, map_frames, first_bad_maps, objects_frames, ok_cg,
                       cg_frames, first_bad_cg);
         check(ok_chars == frames && ok_maps == map_frames && ok_cg == cg_frames, msg);
         evermore::test::progress("field_sequence_map" + std::to_string(map), ok_chars + ok_maps + ok_cg,
@@ -258,7 +268,7 @@ EVERMORE_TEST_DATA(field_sequence_matches_capture) {
                 frames = ok_chars = ok_maps = ok_cg = cg_frames = map_frames = 0;
                 first_bad_chars = first_bad_maps = first_bad_cg = -1;
                 filled = objects = false;
-                objects_frames = 0;
+                objects_frames = advances = steps = 0;
                 map = e.arg[0];
                 // Auch der Titel (Karte 97) füllt und streamt mit denselben Routinen; er läuft hier mit, damit Bank
                 // $7F und Puffer so an Karte 49 übergehen wie im Spiel. Verglichen werden nur die Feldkarten.
@@ -287,8 +297,16 @@ EVERMORE_TEST_DATA(field_sequence_matches_capture) {
             // $90A372 um, die Feldroutine stempelt dann andere Zellen. Nicht nachgebaut; ab hier keine Tilemaps.
             if (e.name == "objs") objects = true;
             if (e.name == "nmi") field->nmi();
-            else if (e.name == "anim") field->tick_animation();
-            else if (e.name == "pal") field->tick_palettes();
+            else if (e.name == "anim") {
+                const auto before = field->anim;
+                field->tick_animation();
+                for (std::size_t k = 0; k < before.size(); ++k) advances += before[k].frame != field->anim[k].frame;
+            } else if (e.name == "pal") {
+                const auto before = field->cycles;
+                field->tick_palettes();
+                for (std::size_t k = 0; k < before.size(); ++k)
+                    steps += before[k].a != field->cycles[k].a || before[k].b != field->cycles[k].b;
+            }
             else if (e.name == "fill" || e.name == "stream") {
                 // Scrollschatten $010E/$0110/$0112/$0114 im Moment des Aufrufs (aus der Aufnahme)
                 field->hofs[0] = static_cast<std::uint16_t>(e.arg[0]);
