@@ -112,6 +112,11 @@ int run(const Options& o) {
 int WINAPI wWinMain(HINSTANCE, HINSTANCE, LPWSTR, int) {
     int argc = 0;
     wchar_t** argv = CommandLineToArgvW(GetCommandLineW(), &argc);
+    if (!argv) {
+        log_open(exe_dir() + L"\\evermore.log");
+        report("Command line could not be read");
+        return 1;
+    }
     std::vector<std::wstring> args(argv + 1, argv + argc);
     LocalFree(argv);
     const Options o = parse_options(args);

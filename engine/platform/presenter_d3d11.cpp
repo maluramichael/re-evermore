@@ -44,6 +44,18 @@ struct Params {
     float tg[4];
 };
 
+std::string hr_text(HRESULT hr) {
+    char buf[16];
+    std::snprintf(buf, sizeof(buf), "0x%08lX", static_cast<unsigned long>(hr));
+    return buf;
+}
+
+// Nur beim Anlegen (Konstruktor, aufgerufen aus make_presenter): dort darf geworfen werden, das Fenster fängt es und
+// zeichnet dann mit GDI. Im Zeichenpfad (draw) wird nicht geworfen.
+void check_hr(HRESULT hr, const char* what) {
+    if (FAILED(hr)) throw std::runtime_error(std::string(what) + " failed (" + hr_text(hr) + ")");
+}
+
 ComPtr<ID3DBlob> compile(const char* entry, const char* target) {
     ComPtr<ID3DBlob> code, errors;
     const HRESULT hr = D3DCompile(kShader, sizeof(kShader) - 1, "presenter", nullptr, nullptr, entry, target,
@@ -85,15 +97,14 @@ struct PresenterD3D11::Impl {
             hr = D3D11CreateDevice(nullptr, type, nullptr, D3D11_CREATE_DEVICE_BGRA_SUPPORT, levels + 1, 3,
                                    D3D11_SDK_VERSION, &dev, nullptr, &ctx);
         if (FAILED(hr)) {
-            char buf[64];
-            std::snprintf(buf, sizeof(buf), "0x%08lX", static_cast<unsigned long>(hr));
-            why += std::string(type == D3D_DRIVER_TYPE_WARP ? "WARP" : "Hardware") + " fehlgeschlagen (" + buf + "); ";
+            why += std::string(type == D3D_DRIVER_TYPE_WARP ? "WARP" : "Hardware") + " fehlgeschlagen (" + hr_text(hr) +
+                   "); ";
             return false;
         }
         return true;
     }
 
-    void make_texture(int w, int h, bool render_target, ComPtr<ID3D11Texture2D>& tex) {
+    HRESULT make_texture(int w, int h, bool render_target, ComPtr<ID3D11Texture2D>& tex) {
         D3D11_TEXTURE2D_DESC td = {};
         td.Width = static_cast<UINT>(w);
         td.Height = static_cast<UINT>(h);
@@ -103,28 +114,40 @@ struct PresenterD3D11::Impl {
         td.SampleDesc.Count = 1;
         td.Usage = D3D11_USAGE_DEFAULT;
         td.BindFlags = render_target ? D3D11_BIND_RENDER_TARGET : D3D11_BIND_SHADER_RESOURCE;
-        if (FAILED(dev->CreateTexture2D(&td, nullptr, &tex))) throw std::runtime_error("CreateTexture2D failed");
+        return dev->CreateTexture2D(&td, nullptr, &tex);
     }
 
-    void ensure_frame(int w, int h) {
-        if (frame_tex && frame_w == w && frame_h == h) return;
+    // Bildtextur in der Größe des Bildes; false, wenn Direct3D sie nicht anlegt (dann bleibt sie leer).
+    bool ensure_frame(int w, int h) {
+        if (frame_tex && frame_w == w && frame_h == h) return true;
         frame_srv.Reset();
         frame_tex.Reset();
-        make_texture(w, h, false, frame_tex);
-        dev->CreateShaderResourceView(frame_tex.Get(), nullptr, &frame_srv);
+        frame_w = frame_h = 0;
+        if (FAILED(make_texture(w, h, false, frame_tex)) ||
+            FAILED(dev->CreateShaderResourceView(frame_tex.Get(), nullptr, &frame_srv))) {
+            frame_tex.Reset();
+            return false;
+        }
         frame_w = w;
         frame_h = h;
+        return true;
     }
 
-    void ensure_target(int w, int h) {
-        if (target && target_w == w && target_h == h) return;
+    // Zeichenziel in der Größe der Zeichenfläche; false wie bei ensure_frame.
+    bool ensure_target(int w, int h) {
+        if (target && target_w == w && target_h == h) return true;
         target_rtv.Reset();
         target.Reset();
         staging.Reset();
-        make_texture(w, h, true, target);
-        dev->CreateRenderTargetView(target.Get(), nullptr, &target_rtv);
+        target_w = target_h = 0;
+        if (FAILED(make_texture(w, h, true, target)) ||
+            FAILED(dev->CreateRenderTargetView(target.Get(), nullptr, &target_rtv))) {
+            target.Reset();
+            return false;
+        }
         target_w = w;
         target_h = h;
+        return true;
     }
 };
 
@@ -139,20 +162,22 @@ PresenterD3D11::PresenterD3D11(HWND hwnd, Driver driver) : d_(std::make_unique<I
     if (!ok) throw std::runtime_error("Direct3D 11: " + d_->why);
 
     const ComPtr<ID3DBlob> vs = compile("vs_main", "vs_4_0"), ps = compile("ps_main", "ps_4_0");
-    d_->dev->CreateVertexShader(vs->GetBufferPointer(), vs->GetBufferSize(), nullptr, &d_->vs);
-    d_->dev->CreatePixelShader(ps->GetBufferPointer(), ps->GetBufferSize(), nullptr, &d_->ps);
+    check_hr(d_->dev->CreateVertexShader(vs->GetBufferPointer(), vs->GetBufferSize(), nullptr, &d_->vs),
+             "CreateVertexShader");
+    check_hr(d_->dev->CreatePixelShader(ps->GetBufferPointer(), ps->GetBufferSize(), nullptr, &d_->ps),
+             "CreatePixelShader");
     D3D11_BUFFER_DESC bd = {};
     bd.ByteWidth = sizeof(Params);
     bd.Usage = D3D11_USAGE_DEFAULT;
     bd.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
-    d_->dev->CreateBuffer(&bd, nullptr, &d_->params);
+    check_hr(d_->dev->CreateBuffer(&bd, nullptr, &d_->params), "CreateBuffer");
     D3D11_SAMPLER_DESC sd = {};
     sd.Filter = D3D11_FILTER_MIN_MAG_MIP_LINEAR;
     sd.AddressU = sd.AddressV = sd.AddressW = D3D11_TEXTURE_ADDRESS_CLAMP;
     sd.MaxLOD = D3D11_FLOAT32_MAX;
-    d_->dev->CreateSamplerState(&sd, &d_->sampler);
-    d_->make_texture(kBorderW, kBorderH, false, d_->blur_tex);
-    d_->dev->CreateShaderResourceView(d_->blur_tex.Get(), nullptr, &d_->blur_srv);
+    check_hr(d_->dev->CreateSamplerState(&sd, &d_->sampler), "CreateSamplerState");
+    check_hr(d_->make_texture(kBorderW, kBorderH, false, d_->blur_tex), "CreateTexture2D");
+    check_hr(d_->dev->CreateShaderResourceView(d_->blur_tex.Get(), nullptr, &d_->blur_srv), "CreateShaderResourceView");
 
     if (hwnd) {
         ComPtr<IDXGIDevice> dxgi_dev;
@@ -197,8 +222,14 @@ std::string PresenterD3D11::describe() const {
 bool PresenterD3D11::draw(const Image& frame, int target_w, int target_h, const Rect& r, BorderMode border) {
     if (target_w <= 0 || target_h <= 0 || frame.width <= 0 || frame.height <= 0) return false;
     Impl& d = *d_;
-    d.ensure_frame(frame.width, frame.height);
-    d.ensure_target(target_w, target_h);
+    // Fehlschlag: verloren ist das Gerät nur, wenn es einen Entfernungsgrund meldet (Treiberwechsel, -absturz, TDR).
+    // Sonst (z. B. zu wenig Speicher für eine Textur) bleibt es; das Fenster legt es dann nicht bei jedem WM_PAINT neu
+    // an. Geworfen wird hier nie: draw läuft aus der WndProc.
+    auto fail = [&]() {
+        d.lost = d.dev->GetDeviceRemovedReason() != S_OK;
+        return false;
+    };
+    if (!d.ensure_frame(frame.width, frame.height) || !d.ensure_target(target_w, target_h)) return fail();
     d.ctx->UpdateSubresource(d.frame_tex.Get(), 0, nullptr, frame.pixels.data(), static_cast<UINT>(frame.width * 4), 0);
     if (border == BorderMode::Blur) {
         const Image src = border_source(frame);
@@ -226,11 +257,6 @@ bool PresenterD3D11::draw(const Image& frame, int target_w, int target_h, const 
     d.ctx->Draw(3, 0);
 
     if (!d.swap) return true;
-    // Fehlschlag: verloren ist das Gerät, wenn es einen Entfernungsgrund meldet (Treiberwechsel, -absturz, TDR).
-    auto fail = [&]() {
-        d.lost = d.dev->GetDeviceRemovedReason() != S_OK;
-        return false;
-    };
     if (d.swap_w != target_w || d.swap_h != target_h) {
         d.ctx->OMSetRenderTargets(0, nullptr, nullptr);
         if (FAILED(d.swap->ResizeBuffers(0, static_cast<UINT>(target_w), static_cast<UINT>(target_h),

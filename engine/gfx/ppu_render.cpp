@@ -128,10 +128,14 @@ bool masked(const Cfg& c, int layer, int count, int x) {
     if (count == 2) {
         const bool a = window_pixel(c, 0, layer, x), b = window_pixel(c, 1, layer, x);
         switch (c.logic[layer]) {
-        case 0: return a || b;
-        case 1: return a && b;
-        case 2: return a != b;
-        default: return a == b;
+            case 0:
+                return a || b;
+            case 1:
+                return a && b;
+            case 2:
+                return a != b;
+            default:
+                return a == b;
         }
     }
     return false;
@@ -175,7 +179,9 @@ void Renderer::evaluate_sprites(const Cfg& c, int scanline, SpriteLine& out) con
     if (c.blank) return;
     static constexpr std::uint8_t kW[16] = {8, 8, 8, 16, 16, 32, 16, 16, 16, 32, 64, 32, 64, 64, 32, 32};
     static constexpr std::uint8_t kH[16] = {8, 8, 8, 16, 16, 32, 32, 32, 16, 32, 64, 32, 64, 64, 64, 32};
-    struct Pos { int x, y, w, h; };
+    struct Pos {
+        int x, y, w, h;
+    };
     auto pos = [&](int i) {
         const int high = s_.oam[static_cast<std::size_t>(0x200 | (i >> 2))] >> ((i << 1) & 6);
         Pos p;
@@ -276,8 +282,8 @@ void Renderer::draw_sprites(const Cfg& c, const SpriteLine& spr, const std::uint
     }
 }
 
-void Renderer::draw_bg(const Cfg& c, int layer, int bpp, int lo, int hi, int pal_base, int scanline,
-                       int mosaic_counter, Line& ln) const {
+void Renderer::draw_bg(const Cfg& c, int layer, int bpp, int lo, int hi, int pal_base, int scanline, int mosaic_counter,
+                       Line& ln) const {
     const bool main = (c.tm >> layer) & 1, sub = (c.ts >> layer) & 1;
     if (!main && !sub) return;
     const int mc = window_count(c, layer, (c.tmw >> layer) & 1), sc = window_count(c, layer, (c.tsw >> layer) & 1);
@@ -321,14 +327,16 @@ void Renderer::draw_bg(const Cfg& c, int layer, int bpp, int lo, int hi, int pal
         const int v_screen = l.tall ? ((row & 0x20) << (l.wide ? 6 : 5)) : 0;
         int column = col + (hs >> 3);
         if (l.large) column >>= 1;
-        const int addr = l.tilemap + v_screen + ((row & 0x1F) << 5) + (column & 0x1F) + (l.wide ? (column & 0x20) << 5 : 0);
+        const int addr =
+            l.tilemap + v_screen + ((row & 0x1F) << 5) + (column & 0x1F) + (l.wide ? (column & 0x20) << 5 : 0);
         Tile& t = tiles[col];
         t.map = vram(static_cast<std::uint32_t>(addr));
         const bool vflip = (t.map & 0x8000) != 0, hflip = (t.map & 0x4000) != 0;
         int tile = t.map & 0x3FF;
         if (l.large) {
             const bool second = (((col << 3) + l.hofs) & 8) != 0;  // rechte Hälfte, mit dem Scrollwert ohne Offset
-            tile = (tile + ((yy & 8) ? (vflip ? 0 : 16) : (vflip ? 16 : 0)) + (second ? (hflip ? 0 : 1) : (hflip ? 1 : 0))) &
+            tile = (tile + ((yy & 8) ? (vflip ? 0 : 16) : (vflip ? 16 : 0)) +
+                    (second ? (hflip ? 0 : 1) : (hflip ? 1 : 0))) &
                    0x3FF;
         }
         const std::uint16_t start = static_cast<std::uint16_t>(l.chr + tile * 4 * bpp);
@@ -401,10 +409,15 @@ void Renderer::draw_mode7(const Cfg& c, const PpuRegs& r, int layer, int lo, int
     const bool mosaic = ((c.mosaic_on >> layer) & 1) && c.mosaic_size > 1;
     int real_y = static_cast<std::uint16_t>(vmirror ? 255 - scanline : scanline);
     if (mosaic) real_y = static_cast<std::uint16_t>(real_y - (c.mosaic_size - mosaic_counter));
-    const int a = r.m7a, b = r.m7b, cc = r.m7c, d = r.m7d;
-    int xv = ((a * clip(hscroll - cx)) & ~63) + ((b * real_y) & ~63) + ((b * clip(vscroll - cy)) & ~63) + (cx << 8);
-    int yv = ((cc * clip(hscroll - cx)) & ~63) + ((d * real_y) & ~63) + ((d * clip(vscroll - cy)) & ~63) + (cy << 8);
-    int xs = a, ys = cc;
+    // In 64 Bit gerechnet: mit Mosaik läuft real_y auf bis zu 0xFFFF, dann passt b * real_y nicht mehr in int (UB).
+    // Die Lage nimmt die unteren 32 Bit vorzeichenbehaftet (wrap32), also denselben Umlauf wie die Rechnung in int.
+    const std::int64_t a = r.m7a, b = r.m7b, cc = r.m7c, d = r.m7d;
+    std::int64_t xv =
+        ((a * clip(hscroll - cx)) & ~63) + ((b * real_y) & ~63) + ((b * clip(vscroll - cy)) & ~63) + (cx << 8);
+    std::int64_t yv =
+        ((cc * clip(hscroll - cx)) & ~63) + ((d * real_y) & ~63) + ((d * clip(vscroll - cy)) & ~63) + (cy << 8);
+    std::int64_t xs = a, ys = cc;
+    auto wrap32 = [](std::int64_t v) { return static_cast<std::int32_t>(static_cast<std::uint32_t>(v)); };
     if (hmirror) {
         xv += xs * 255;
         yv += ys * 255;
@@ -414,7 +427,7 @@ void Renderer::draw_mode7(const Cfg& c, const PpuRegs& r, int layer, int lo, int
     int mosaic_count = 0, keep_color = 0, keep_prio = 0;
     const std::uint8_t math = ((c.math_on >> layer) & 1) ? kMath : 0;
     for (int x = 0; x < 256; ++x, xv += xs, yv += ys) {
-        int xo = xv >> 8, yo = yv >> 8;
+        int xo = wrap32(xv) >> 8, yo = wrap32(yv) >> 8;
         int tile;
         if (!large_map) {
             xo &= 0x3FF;
@@ -531,51 +544,51 @@ Image Renderer::run() {
         if (!c.blank && !hires) {
             Line ln;
             switch (c.mode) {
-            case 0: {
-                static constexpr std::uint8_t p[4] = {3, 6, 9, 12};
-                draw_sprites(c, spr, p, ln);
-                draw_bg(c, 0, 2, 8, 11, 0, scanline, mosaic, ln);
-                draw_bg(c, 1, 2, 7, 10, 32, scanline, mosaic, ln);
-                draw_bg(c, 2, 2, 2, 5, 64, scanline, mosaic, ln);
-                draw_bg(c, 3, 2, 1, 4, 96, scanline, mosaic, ln);
-                break;
-            }
-            case 1: {
-                static constexpr std::uint8_t p[4] = {2, 4, 7, 10};
-                draw_sprites(c, spr, p, ln);
-                draw_bg(c, 0, 4, 6, 9, 0, scanline, mosaic, ln);
-                draw_bg(c, 1, 4, 5, 8, 0, scanline, mosaic, ln);
-                draw_bg(c, 2, 2, 1, c.bg3_high ? 11 : 3, 0, scanline, mosaic, ln);
-                break;
-            }
-            case 2: {
-                static constexpr std::uint8_t p[4] = {2, 4, 6, 8};
-                draw_sprites(c, spr, p, ln);
-                draw_bg(c, 0, 4, 3, 7, 0, scanline, mosaic, ln);
-                draw_bg(c, 1, 4, 1, 5, 0, scanline, mosaic, ln);
-                break;
-            }
-            case 3: {
-                static constexpr std::uint8_t p[4] = {2, 4, 6, 8};
-                draw_sprites(c, spr, p, ln);
-                draw_bg(c, 0, 8, 3, 7, 0, scanline, mosaic, ln);
-                draw_bg(c, 1, 4, 1, 5, 0, scanline, mosaic, ln);
-                break;
-            }
-            case 4: {
-                static constexpr std::uint8_t p[4] = {2, 4, 6, 8};
-                draw_sprites(c, spr, p, ln);
-                draw_bg(c, 0, 8, 3, 7, 0, scanline, mosaic, ln);
-                draw_bg(c, 1, 2, 1, 5, 0, scanline, mosaic, ln);
-                break;
-            }
-            default: {  // 7
-                static constexpr std::uint8_t p[4] = {2, 4, 6, 7};
-                draw_sprites(c, spr, p, ln);
-                draw_mode7(c, *cur, 0, 3, 3, scanline, mosaic, ln);
-                if (c.extbg) draw_mode7(c, *cur, 1, 1, 5, scanline, mosaic, ln);
-                break;
-            }
+                case 0: {
+                    static constexpr std::uint8_t p[4] = {3, 6, 9, 12};
+                    draw_sprites(c, spr, p, ln);
+                    draw_bg(c, 0, 2, 8, 11, 0, scanline, mosaic, ln);
+                    draw_bg(c, 1, 2, 7, 10, 32, scanline, mosaic, ln);
+                    draw_bg(c, 2, 2, 2, 5, 64, scanline, mosaic, ln);
+                    draw_bg(c, 3, 2, 1, 4, 96, scanline, mosaic, ln);
+                    break;
+                }
+                case 1: {
+                    static constexpr std::uint8_t p[4] = {2, 4, 7, 10};
+                    draw_sprites(c, spr, p, ln);
+                    draw_bg(c, 0, 4, 6, 9, 0, scanline, mosaic, ln);
+                    draw_bg(c, 1, 4, 5, 8, 0, scanline, mosaic, ln);
+                    draw_bg(c, 2, 2, 1, c.bg3_high ? 11 : 3, 0, scanline, mosaic, ln);
+                    break;
+                }
+                case 2: {
+                    static constexpr std::uint8_t p[4] = {2, 4, 6, 8};
+                    draw_sprites(c, spr, p, ln);
+                    draw_bg(c, 0, 4, 3, 7, 0, scanline, mosaic, ln);
+                    draw_bg(c, 1, 4, 1, 5, 0, scanline, mosaic, ln);
+                    break;
+                }
+                case 3: {
+                    static constexpr std::uint8_t p[4] = {2, 4, 6, 8};
+                    draw_sprites(c, spr, p, ln);
+                    draw_bg(c, 0, 8, 3, 7, 0, scanline, mosaic, ln);
+                    draw_bg(c, 1, 4, 1, 5, 0, scanline, mosaic, ln);
+                    break;
+                }
+                case 4: {
+                    static constexpr std::uint8_t p[4] = {2, 4, 6, 8};
+                    draw_sprites(c, spr, p, ln);
+                    draw_bg(c, 0, 8, 3, 7, 0, scanline, mosaic, ln);
+                    draw_bg(c, 1, 2, 1, 5, 0, scanline, mosaic, ln);
+                    break;
+                }
+                default: {  // 7
+                    static constexpr std::uint8_t p[4] = {2, 4, 6, 7};
+                    draw_sprites(c, spr, p, ln);
+                    draw_mode7(c, *cur, 0, 3, 3, scanline, mosaic, ln);
+                    if (c.extbg) draw_mode7(c, *cur, 1, 1, 5, scanline, mosaic, ln);
+                    break;
+                }
             }
             // Hintergrundfarbe: CGRAM 0, wo Haupt- oder Nebenbild leer ist.
             for (std::size_t i = 0; i < 256; ++i) {
@@ -617,6 +630,8 @@ std::uint32_t ppu_color(std::uint16_t c) {
     return 0xFF000000u | (r << 3 | r >> 2) << 16 | (g << 3 | g >> 2) << 8 | (b << 3 | b >> 2);
 }
 
-Image render(const PpuState& state) { return Renderer(state).run(); }
+Image render(const PpuState& state) {
+    return Renderer(state).run();
+}
 
 }  // namespace evermore

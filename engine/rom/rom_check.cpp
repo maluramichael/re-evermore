@@ -5,6 +5,7 @@
 #include <utility>
 
 #include "core/sha1.h"
+#include "core/win_handle.h"
 
 namespace evermore {
 
@@ -51,22 +52,20 @@ RomCheck check_rom_file(const std::wstring& path) {
 RomCheck load_rom(const std::wstring& path, std::vector<std::uint8_t>& rom) {
     rom.clear();
     RomCheck c;
-    HANDLE f = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL,
-                           nullptr);
-    if (f == INVALID_HANDLE_VALUE) return c;
+    const UniqueHandle f(CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING,
+                                     FILE_ATTRIBUTE_NORMAL, nullptr));
+    if (!f) return c;
     LARGE_INTEGER size = {};
     // Größer als 16 MiB ist keine SNES-ROM; das schützt vor versehentlich gewählten großen Dateien.
-    if (!GetFileSizeEx(f, &size) || size.QuadPart > (16 << 20)) {
-        CloseHandle(f);
+    if (!GetFileSizeEx(f.get(), &size) || size.QuadPart > (16 << 20)) {
         c.size = static_cast<std::uint64_t>(size.QuadPart);
         if (c.size) c.status = RomStatus::Unknown;
         return c;
     }
     std::vector<std::uint8_t> data(static_cast<std::size_t>(size.QuadPart));
     DWORD read = 0;
-    const bool ok = data.empty() || (ReadFile(f, data.data(), static_cast<DWORD>(data.size()), &read, nullptr) &&
+    const bool ok = data.empty() || (ReadFile(f.get(), data.data(), static_cast<DWORD>(data.size()), &read, nullptr) &&
                                      read == data.size());
-    CloseHandle(f);
     if (!ok) return c;
     c = check_rom_bytes(data.data(), data.size());
     if (c.status == RomStatus::Supported) {
@@ -78,15 +77,15 @@ RomCheck load_rom(const std::wstring& path, std::vector<std::uint8_t>& rom) {
 
 std::string describe(const RomCheck& c) {
     switch (c.status) {
-    case RomStatus::Missing:
-        return "ROM file not found or not readable.";
-    case RomStatus::Unknown:
-        return "Unknown ROM (SHA1 " + (c.sha1.empty() ? std::string("not computed") : c.sha1) +
-               "). re-evermore needs Secret of Evermore (Europe).";
-    case RomStatus::Unsupported:
-        return c.name + " is not supported yet. re-evermore needs Secret of Evermore (Europe).";
-    case RomStatus::Supported:
-        return c.name + (c.copier_header ? " (copier header ignored)" : "") + ", supported.";
+        case RomStatus::Missing:
+            return "ROM file not found or not readable.";
+        case RomStatus::Unknown:
+            return "Unknown ROM (SHA1 " + (c.sha1.empty() ? std::string("not computed") : c.sha1) +
+                   "). re-evermore needs Secret of Evermore (Europe).";
+        case RomStatus::Unsupported:
+            return c.name + " is not supported yet. re-evermore needs Secret of Evermore (Europe).";
+        case RomStatus::Supported:
+            return c.name + (c.copier_header ? " (copier header ignored)" : "") + ", supported.";
     }
     return {};
 }

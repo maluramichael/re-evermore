@@ -6,6 +6,7 @@
 // Testschalter: -background (unsichtbar angelegt, nie im Vordergrund, setzt EVERMORE_BACKGROUND), -quit <s>
 // (nach s Sekunden schließen), -play (sofort starten und schließen). Exitcodes: 0 ok, 1 Fehler.
 #include <windows.h>
+
 #include <commctrl.h>
 #include <commdlg.h>
 #include <shellapi.h>
@@ -53,7 +54,9 @@ std::wstring exe_dir() {
     return cut == std::wstring::npos ? L"." : p.substr(0, cut);
 }
 
-std::wstring ini_path() { return exe_dir() + L"\\launcher.ini"; }
+std::wstring ini_path() {
+    return exe_dir() + L"\\launcher.ini";
+}
 
 std::wstring widen(const std::string& s) {
     if (s.empty()) return {};
@@ -158,55 +161,55 @@ bool play(HWND dlg) {
 
 INT_PTR CALLBACK dialog_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM) {
     switch (msg) {
-    case WM_INITDIALOG: {
-        SetWindowTextW(dlg, (L"re-evermore " + widen(EVERMORE_VERSION)).c_str());
-        HICON icon = LoadIconW(GetModuleHandleW(nullptr), MAKEINTRESOURCEW(1));
-        SendMessageW(dlg, WM_SETICON, ICON_BIG, reinterpret_cast<LPARAM>(icon));
-        SendMessageW(dlg, WM_SETICON, ICON_SMALL, reinterpret_cast<LPARAM>(icon));
-        wchar_t buf[MAX_PATH] = {};
-        std::wstring rom = g_rom_arg;
-        int room = 16;
-        if (!background_mode()) {
-            GetPrivateProfileStringW(L"launcher", L"rom", L"", buf, MAX_PATH, ini_path().c_str());
-            if (rom.empty()) rom = buf;
-            room = static_cast<int>(GetPrivateProfileIntW(L"launcher", L"room", 16, ini_path().c_str()));
+        case WM_INITDIALOG: {
+            SetWindowTextW(dlg, (L"re-evermore " + widen(EVERMORE_VERSION)).c_str());
+            HICON icon = LoadIconW(GetModuleHandleW(nullptr), MAKEINTRESOURCEW(1));
+            SendMessageW(dlg, WM_SETICON, ICON_BIG, reinterpret_cast<LPARAM>(icon));
+            SendMessageW(dlg, WM_SETICON, ICON_SMALL, reinterpret_cast<LPARAM>(icon));
+            wchar_t buf[MAX_PATH] = {};
+            std::wstring rom = g_rom_arg;
+            int room = 16;
+            if (!background_mode()) {
+                GetPrivateProfileStringW(L"launcher", L"rom", L"", buf, MAX_PATH, ini_path().c_str());
+                if (rom.empty()) rom = buf;
+                room = static_cast<int>(GetPrivateProfileIntW(L"launcher", L"room", 16, ini_path().c_str()));
+            }
+            if (rom.empty()) rom = setup_rom();
+            SetDlgItemTextW(dlg, IDC_ROM, rom.c_str());
+            for (int i = 0; i < 127; ++i) {
+                const std::wstring item = L"Map " + std::to_wstring(i) + (i == 16 ? L" (cathedral)" : L"");
+                SendDlgItemMessageW(dlg, IDC_ROOM, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(item.c_str()));
+            }
+            SendDlgItemMessageW(dlg, IDC_ROOM, CB_SETCURSEL, (room >= 0 && room < 127) ? room : 16, 0);
+            refresh(dlg);
+            if (g_quit_after >= 0) SetTimer(dlg, kQuitTimer, static_cast<UINT>(g_quit_after * 1000), nullptr);
+            if (g_play_now) {
+                if (!play(dlg)) g_exit = 1;
+                close_dialog(dlg);
+            }
+            // FALSE: kein Fokus setzen; im Hintergrundmodus wird der Dialog nach dem Anlegen ohne Aktivierung gezeigt.
+            return background_mode() ? FALSE : TRUE;
         }
-        if (rom.empty()) rom = setup_rom();
-        SetDlgItemTextW(dlg, IDC_ROM, rom.c_str());
-        for (int i = 0; i < 127; ++i) {
-            const std::wstring item = L"Map " + std::to_wstring(i) + (i == 16 ? L" (cathedral)" : L"");
-            SendDlgItemMessageW(dlg, IDC_ROOM, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(item.c_str()));
-        }
-        SendDlgItemMessageW(dlg, IDC_ROOM, CB_SETCURSEL, (room >= 0 && room < 127) ? room : 16, 0);
-        refresh(dlg);
-        if (g_quit_after >= 0) SetTimer(dlg, kQuitTimer, static_cast<UINT>(g_quit_after * 1000), nullptr);
-        if (g_play_now) {
-            if (!play(dlg)) g_exit = 1;
-            close_dialog(dlg);
-        }
-        // FALSE: kein Fokus setzen; im Hintergrundmodus wird der Dialog nach dem Anlegen ohne Aktivierung gezeigt.
-        return background_mode() ? FALSE : TRUE;
-    }
-    case WM_TIMER:
-        if (wp == kQuitTimer) close_dialog(dlg);
-        return TRUE;
-    case WM_COMMAND:
-        switch (LOWORD(wp)) {
-        case IDC_ROM:
-            if (HIWORD(wp) == EN_CHANGE) refresh(dlg);
+        case WM_TIMER:
+            if (wp == kQuitTimer) close_dialog(dlg);
             return TRUE;
-        case IDC_BROWSE:
-            browse(dlg);
-            return TRUE;
-        case IDOK:
-            if (play(dlg)) close_dialog(dlg);
-            return TRUE;
-        case IDCANCEL:
-            save_settings(dialog_text(dlg, IDC_ROM), selected_room(dlg));
-            close_dialog(dlg);
-            return TRUE;
-        }
-        break;
+        case WM_COMMAND:
+            switch (LOWORD(wp)) {
+                case IDC_ROM:
+                    if (HIWORD(wp) == EN_CHANGE) refresh(dlg);
+                    return TRUE;
+                case IDC_BROWSE:
+                    browse(dlg);
+                    return TRUE;
+                case IDOK:
+                    if (play(dlg)) close_dialog(dlg);
+                    return TRUE;
+                case IDCANCEL:
+                    save_settings(dialog_text(dlg, IDC_ROM), selected_room(dlg));
+                    close_dialog(dlg);
+                    return TRUE;
+            }
+            break;
     }
     return FALSE;
 }
@@ -216,11 +219,15 @@ INT_PTR CALLBACK dialog_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM) {
 int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, LPWSTR, int) {
     int argc = 0;
     wchar_t** argv = CommandLineToArgvW(GetCommandLineW(), &argc);
+    if (!argv) return 1;
     for (int i = 1; i < argc; ++i) {
         const std::wstring a = argv[i];
-        if (a == L"-rom" && i + 1 < argc) g_rom_arg = trimmed(argv[++i]);
-        else if (a == L"-background") set_background_mode(true);
-        else if (a == L"-play") g_play_now = true;
+        if (a == L"-rom" && i + 1 < argc)
+            g_rom_arg = trimmed(argv[++i]);
+        else if (a == L"-background")
+            set_background_mode(true);
+        else if (a == L"-play")
+            g_play_now = true;
         else if (a == L"-quit" && i + 1 < argc) {
             g_quit_after = std::wcstod(argv[++i], nullptr);
             set_background_mode(true);

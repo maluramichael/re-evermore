@@ -8,6 +8,7 @@
 // Installiert wird nur für den angemeldeten Benutzer nach %LOCALAPPDATA%\Programs\re-evermore, ohne Adminrechte.
 // Protokoll: %TEMP%\re-evermore-setup.log.
 #include <windows.h>
+
 #include <commdlg.h>
 #include <shellapi.h>
 #include <shlobj.h>
@@ -30,7 +31,7 @@ namespace {
 const wchar_t kUninstallKey[] = L"Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\re-evermore";
 const wchar_t kExeName[] = L"re-evermore.exe";
 const wchar_t kSetupName[] = L"re-evermore-setup.exe";
-const wchar_t kLinkName[] = L"re-evermore.lnk";            // zeigt auf den Launcher
+const wchar_t kLinkName[] = L"re-evermore.lnk";  // zeigt auf den Launcher
 const wchar_t kLauncherName[] = L"re-evermore-launcher.exe";
 
 std::wstring widen(const std::string& s) {
@@ -61,9 +62,15 @@ std::wstring folder(const KNOWNFOLDERID& id) {
     return out;
 }
 
-std::wstring install_dir() { return folder(FOLDERID_LocalAppData) + L"\\Programs\\re-evermore"; }
-std::wstring start_menu_dir() { return folder(FOLDERID_Programs) + L"\\re-evermore"; }
-std::wstring desktop_link() { return folder(FOLDERID_Desktop) + L"\\" + kLinkName; }
+std::wstring install_dir() {
+    return folder(FOLDERID_LocalAppData) + L"\\Programs\\re-evermore";
+}
+std::wstring start_menu_dir() {
+    return folder(FOLDERID_Programs) + L"\\re-evermore";
+}
+std::wstring desktop_link() {
+    return folder(FOLDERID_Desktop) + L"\\" + kLinkName;
+}
 
 std::wstring self_path() {
     wchar_t buf[MAX_PATH] = {};
@@ -71,7 +78,9 @@ std::wstring self_path() {
     return buf;
 }
 
-bool exists(const std::wstring& p) { return GetFileAttributesW(p.c_str()) != INVALID_FILE_ATTRIBUTES; }
+bool exists(const std::wstring& p) {
+    return GetFileAttributesW(p.c_str()) != INVALID_FILE_ATTRIBUTES;
+}
 
 std::wstring trimmed(std::wstring s) {
     while (!s.empty() && (s.back() == L' ' || s.back() == L'"')) s.pop_back();
@@ -89,13 +98,14 @@ std::wstring reg_get(const wchar_t* name) {
     return r == ERROR_SUCCESS && type == REG_SZ ? buf : L"";
 }
 
-void reg_set(HKEY key, const wchar_t* name, const std::wstring& value) {
-    RegSetValueExW(key, name, 0, REG_SZ, reinterpret_cast<const BYTE*>(value.c_str()),
-                   static_cast<DWORD>((value.size() + 1) * sizeof(wchar_t)));
+bool reg_set(HKEY key, const wchar_t* name, const std::wstring& value) {
+    return RegSetValueExW(key, name, 0, REG_SZ, reinterpret_cast<const BYTE*>(value.c_str()),
+                          static_cast<DWORD>((value.size() + 1) * sizeof(wchar_t))) == ERROR_SUCCESS;
 }
 
-void reg_set(HKEY key, const wchar_t* name, DWORD value) {
-    RegSetValueExW(key, name, 0, REG_DWORD, reinterpret_cast<const BYTE*>(&value), sizeof(value));
+bool reg_set(HKEY key, const wchar_t* name, DWORD value) {
+    return RegSetValueExW(key, name, 0, REG_DWORD, reinterpret_cast<const BYTE*>(&value), sizeof(value)) ==
+           ERROR_SUCCESS;
 }
 
 bool write_payload(int id, const std::wstring& path) {
@@ -130,7 +140,6 @@ bool make_link(const std::wstring& lnk, const std::wstring& target, const std::w
     sl->Release();
     return ok;
 }
-
 
 // Installiert re-evermore, merkt sich die ROM (darf leer sein, dann fragt später die Engine). Fehlertext in err.
 bool install(const std::wstring& rom, bool desktop, std::wstring& err) {
@@ -167,20 +176,23 @@ bool install(const std::wstring& rom, bool desktop, std::wstring& err) {
         err = L"Could not create the desktop shortcut.";
         return false;
     }
+    // Apps-Eintrag: ohne ihn findet der Launcher die ROM nicht und Windows kann nicht deinstallieren.
     HKEY key;
-    if (RegCreateKeyExW(HKEY_CURRENT_USER, kUninstallKey, 0, nullptr, 0, KEY_WRITE, nullptr, &key, nullptr) ==
+    if (RegCreateKeyExW(HKEY_CURRENT_USER, kUninstallKey, 0, nullptr, 0, KEY_WRITE, nullptr, &key, nullptr) !=
         ERROR_SUCCESS) {
-        reg_set(key, L"DisplayName", L"re-evermore");
-        reg_set(key, L"DisplayVersion", widen(EVERMORE_VERSION));
-        reg_set(key, L"Publisher", L"re-evermore");
-        reg_set(key, L"DisplayIcon", exe);
-        reg_set(key, L"InstallLocation", dir);
-        reg_set(key, L"UninstallString", L"\"" + setup + L"\" /uninstall");
-        reg_set(key, L"QuietUninstallString", L"\"" + setup + L"\" /S /uninstall");
-        reg_set(key, L"RomPath", rom);
-        reg_set(key, L"NoModify", 1);
-        reg_set(key, L"NoRepair", 1);
-        RegCloseKey(key);
+        err = L"Could not create the Apps entry in the registry.";
+        return false;
+    }
+    const bool registered =
+        reg_set(key, L"DisplayName", L"re-evermore") && reg_set(key, L"DisplayVersion", widen(EVERMORE_VERSION)) &&
+        reg_set(key, L"Publisher", L"re-evermore") && reg_set(key, L"DisplayIcon", exe) &&
+        reg_set(key, L"InstallLocation", dir) && reg_set(key, L"UninstallString", L"\"" + setup + L"\" /uninstall") &&
+        reg_set(key, L"QuietUninstallString", L"\"" + setup + L"\" /S /uninstall") && reg_set(key, L"RomPath", rom) &&
+        reg_set(key, L"NoModify", 1) && reg_set(key, L"NoRepair", 1);
+    RegCloseKey(key);
+    if (!registered) {
+        err = L"Could not write the Apps entry in the registry.";
+        return false;
     }
     note(L"installiert: \"" + launcher + L"\", Engine \"" + exe + L"\", ROM " + rom);
     return true;
@@ -194,7 +206,8 @@ bool uninstall(std::wstring& err) {
     for (const wchar_t* name : {kExeName, kLauncherName}) {
         const std::wstring exe = dir + L"\\" + name;
         if (exists(exe) && !DeleteFileW(exe.c_str())) {
-            err = L"Could not remove " + exe + L". Is re-evermore or its launcher still running? Close it and try again.";
+            err =
+                L"Could not remove " + exe + L". Is re-evermore or its launcher still running? Close it and try again.";
             return false;
         }
     }
@@ -229,15 +242,15 @@ bool uninstall(std::wstring& err) {
 std::wstring status_text(const RomCheck& c, const std::wstring& rom) {
     if (rom.empty()) return L"Choose your Secret of Evermore ROM file (Europe release, .sfc or .smc).";
     switch (c.status) {
-    case RomStatus::Missing:
-        return L"This file cannot be read. Choose your Secret of Evermore ROM file.";
-    case RomStatus::Unknown:
-        return L"This is not a known Secret of Evermore ROM. re-evermore needs the Europe release.\r\nSHA1 " +
-               widen(c.sha1);
-    case RomStatus::Unsupported:
-        return widen(c.name) + L" is not supported yet. re-evermore needs Secret of Evermore (Europe).";
-    case RomStatus::Supported:
-        return L"Found " + widen(c.name) + L". Ready to install. The ROM stays where it is.";
+        case RomStatus::Missing:
+            return L"This file cannot be read. Choose your Secret of Evermore ROM file.";
+        case RomStatus::Unknown:
+            return L"This is not a known Secret of Evermore ROM. re-evermore needs the Europe release.\r\nSHA1 " +
+                   widen(c.sha1);
+        case RomStatus::Unsupported:
+            return widen(c.name) + L" is not supported yet. re-evermore needs Secret of Evermore (Europe).";
+        case RomStatus::Supported:
+            return L"Found " + widen(c.name) + L". Ready to install. The ROM stays where it is.";
     }
     return L"";
 }
@@ -281,11 +294,12 @@ void on_install(HWND dlg) {
         return;
     }
     refresh(dlg);
-    if (MessageBoxW(dlg,
-                    (L"re-evermore " + widen(EVERMORE_VERSION) +
-                     L" is installed. Start it from the Start menu (re-evermore) or the desktop shortcut.\n\nStart it now?")
-                        .c_str(),
-                    L"re-evermore Setup", MB_YESNO | MB_ICONINFORMATION) == IDYES) {
+    if (MessageBoxW(
+            dlg,
+            (L"re-evermore " + widen(EVERMORE_VERSION) +
+             L" is installed. Start it from the Start menu (re-evermore) or the desktop shortcut.\n\nStart it now?")
+                .c_str(),
+            L"re-evermore Setup", MB_YESNO | MB_ICONINFORMATION) == IDYES) {
         ShellExecuteW(dlg, nullptr, (install_dir() + L"\\" + kLauncherName).c_str(), nullptr, install_dir().c_str(),
                       SW_SHOWNORMAL);
         EndDialog(dlg, 0);
@@ -307,34 +321,35 @@ void on_uninstall(HWND dlg) {
 
 INT_PTR CALLBACK dialog_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM) {
     switch (msg) {
-    case WM_INITDIALOG:
-        SetWindowTextW(dlg, (L"re-evermore " + widen(EVERMORE_VERSION) + L" Setup").c_str());
-        SendMessageW(dlg, WM_SETICON, ICON_BIG,
-                     reinterpret_cast<LPARAM>(LoadIconW(GetModuleHandleW(nullptr), MAKEINTRESOURCEW(1))));
-        SetDlgItemTextW(dlg, IDC_ROM, reg_get(L"RomPath").c_str());
-        SetDlgItemTextW(dlg, IDC_TARGET, (L"re-evermore will be installed for you only, to " + install_dir()).c_str());
-        CheckDlgButton(dlg, IDC_DESKTOP, BST_CHECKED);
-        refresh(dlg);
-        return TRUE;
-    case WM_COMMAND:
-        switch (LOWORD(wp)) {
-        case IDC_ROM:
-            if (HIWORD(wp) == EN_CHANGE) refresh(dlg);
+        case WM_INITDIALOG:
+            SetWindowTextW(dlg, (L"re-evermore " + widen(EVERMORE_VERSION) + L" Setup").c_str());
+            SendMessageW(dlg, WM_SETICON, ICON_BIG,
+                         reinterpret_cast<LPARAM>(LoadIconW(GetModuleHandleW(nullptr), MAKEINTRESOURCEW(1))));
+            SetDlgItemTextW(dlg, IDC_ROM, reg_get(L"RomPath").c_str());
+            SetDlgItemTextW(dlg, IDC_TARGET,
+                            (L"re-evermore will be installed for you only, to " + install_dir()).c_str());
+            CheckDlgButton(dlg, IDC_DESKTOP, BST_CHECKED);
+            refresh(dlg);
             return TRUE;
-        case IDC_BROWSE:
-            browse(dlg);
-            return TRUE;
-        case IDOK:
-            on_install(dlg);
-            return TRUE;
-        case IDC_UNINSTALL:
-            on_uninstall(dlg);
-            return TRUE;
-        case IDCANCEL:
-            EndDialog(dlg, 0);
-            return TRUE;
-        }
-        break;
+        case WM_COMMAND:
+            switch (LOWORD(wp)) {
+                case IDC_ROM:
+                    if (HIWORD(wp) == EN_CHANGE) refresh(dlg);
+                    return TRUE;
+                case IDC_BROWSE:
+                    browse(dlg);
+                    return TRUE;
+                case IDOK:
+                    on_install(dlg);
+                    return TRUE;
+                case IDC_UNINSTALL:
+                    on_uninstall(dlg);
+                    return TRUE;
+                case IDCANCEL:
+                    EndDialog(dlg, 0);
+                    return TRUE;
+            }
+            break;
     }
     return FALSE;
 }
@@ -356,15 +371,25 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, LPWSTR, int) {
     if (FAILED(CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED))) return 1;
     int argc = 0;
     wchar_t** argv = CommandLineToArgvW(GetCommandLineW(), &argc);
+    if (!argv) {
+        note(L"Kommandozeile nicht lesbar");
+        CoUninitialize();
+        return 1;
+    }
     std::wstring rom;
     bool quiet = false, desktop = false, force = false, remove = false;
     for (int i = 1; i < argc; ++i) {
         const std::wstring a = argv[i];
-        if (lstrcmpiW(a.c_str(), L"/S") == 0) quiet = true;
-        else if (lstrcmpiW(a.c_str(), L"/uninstall") == 0) remove = true;
-        else if (lstrcmpiW(a.c_str(), L"/desktop") == 0) desktop = true;
-        else if (lstrcmpiW(a.c_str(), L"/force") == 0) force = true;
-        else if (lstrcmpiW(a.c_str(), L"/rom") == 0 && i + 1 < argc) rom = trimmed(argv[++i]);
+        if (lstrcmpiW(a.c_str(), L"/S") == 0)
+            quiet = true;
+        else if (lstrcmpiW(a.c_str(), L"/uninstall") == 0)
+            remove = true;
+        else if (lstrcmpiW(a.c_str(), L"/desktop") == 0)
+            desktop = true;
+        else if (lstrcmpiW(a.c_str(), L"/force") == 0)
+            force = true;
+        else if (lstrcmpiW(a.c_str(), L"/rom") == 0 && i + 1 < argc)
+            rom = trimmed(argv[++i]);
     }
     LocalFree(argv);
     note(L"re-evermore-setup " + widen(EVERMORE_VERSION) + L" gestartet");

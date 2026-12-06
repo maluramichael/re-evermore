@@ -6,7 +6,7 @@ add_library(evermore_engine STATIC
   audio/song_data.cpp audio/song_data.h
   audio/music.cpp audio/music.h
   audio/audio_out.cpp audio/audio_out.h
-  core/background.h core/bytes.h
+  core/background.h core/bytes.h core/win_handle.h
   core/log.cpp core/log.h
   core/sha1.cpp core/sha1.h
   codec/codecs.cpp codec/codecs.h

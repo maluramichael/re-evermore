@@ -51,43 +51,80 @@ bool parse_ppu_regs(const std::string& text, PpuRegs& r, std::string& error) {
             return true;
         };
         std::size_t i = 0;
-        if (key == "inidisp") r.inidisp = u8;
-        else if (key == "obsel") r.obsel = u8;
-        else if (key == "oamaddl") r.oamaddl = u8;
-        else if (key == "oamaddh") r.oamaddh = u8;
-        else if (key == "bgmode") r.bgmode = u8;
-        else if (key == "mosaic") r.mosaic = u8;
-        else if (indexed("bgsc", i)) r.bgsc[i] = u8;
-        else if (key == "bg12nba") r.bg12nba = u8;
-        else if (key == "bg34nba") r.bg34nba = u8;
-        else if (indexed("hofs", i)) r.hofs[i] = u16;
-        else if (indexed("vofs", i)) r.vofs[i] = u16;
-        else if (key == "m7sel") r.m7sel = u8;
-        else if (key == "m7a") r.m7a = s16;
-        else if (key == "m7b") r.m7b = s16;
-        else if (key == "m7c") r.m7c = s16;
-        else if (key == "m7d") r.m7d = s16;
-        else if (key == "m7x") r.m7x = s16;
-        else if (key == "m7y") r.m7y = s16;
-        else if (key == "m7hofs") r.m7hofs = s16;
-        else if (key == "m7vofs") r.m7vofs = s16;
-        else if (key == "w12sel") r.w12sel = u8;
-        else if (key == "w34sel") r.w34sel = u8;
-        else if (key == "wobjsel") r.wobjsel = u8;
-        else if (key == "wh0") r.wh0 = u8;
-        else if (key == "wh1") r.wh1 = u8;
-        else if (key == "wh2") r.wh2 = u8;
-        else if (key == "wh3") r.wh3 = u8;
-        else if (key == "wbglog") r.wbglog = u8;
-        else if (key == "wobjlog") r.wobjlog = u8;
-        else if (key == "tm") r.tm = u8;
-        else if (key == "ts") r.ts = u8;
-        else if (key == "tmw") r.tmw = u8;
-        else if (key == "tsw") r.tsw = u8;
-        else if (key == "cgwsel") r.cgwsel = u8;
-        else if (key == "cgadsub") r.cgadsub = u8;
-        else if (key == "fixed_color") r.fixed_color = u16;
-        else if (key == "setini") r.setini = u8;
+        if (key == "inidisp")
+            r.inidisp = u8;
+        else if (key == "obsel")
+            r.obsel = u8;
+        else if (key == "oamaddl")
+            r.oamaddl = u8;
+        else if (key == "oamaddh")
+            r.oamaddh = u8;
+        else if (key == "bgmode")
+            r.bgmode = u8;
+        else if (key == "mosaic")
+            r.mosaic = u8;
+        else if (indexed("bgsc", i))
+            r.bgsc[i] = u8;
+        else if (key == "bg12nba")
+            r.bg12nba = u8;
+        else if (key == "bg34nba")
+            r.bg34nba = u8;
+        else if (indexed("hofs", i))
+            r.hofs[i] = u16;
+        else if (indexed("vofs", i))
+            r.vofs[i] = u16;
+        else if (key == "m7sel")
+            r.m7sel = u8;
+        else if (key == "m7a")
+            r.m7a = s16;
+        else if (key == "m7b")
+            r.m7b = s16;
+        else if (key == "m7c")
+            r.m7c = s16;
+        else if (key == "m7d")
+            r.m7d = s16;
+        else if (key == "m7x")
+            r.m7x = s16;
+        else if (key == "m7y")
+            r.m7y = s16;
+        else if (key == "m7hofs")
+            r.m7hofs = s16;
+        else if (key == "m7vofs")
+            r.m7vofs = s16;
+        else if (key == "w12sel")
+            r.w12sel = u8;
+        else if (key == "w34sel")
+            r.w34sel = u8;
+        else if (key == "wobjsel")
+            r.wobjsel = u8;
+        else if (key == "wh0")
+            r.wh0 = u8;
+        else if (key == "wh1")
+            r.wh1 = u8;
+        else if (key == "wh2")
+            r.wh2 = u8;
+        else if (key == "wh3")
+            r.wh3 = u8;
+        else if (key == "wbglog")
+            r.wbglog = u8;
+        else if (key == "wobjlog")
+            r.wobjlog = u8;
+        else if (key == "tm")
+            r.tm = u8;
+        else if (key == "ts")
+            r.ts = u8;
+        else if (key == "tmw")
+            r.tmw = u8;
+        else if (key == "tsw")
+            r.tsw = u8;
+        else if (key == "cgwsel")
+            r.cgwsel = u8;
+        else if (key == "cgadsub")
+            r.cgadsub = u8;
+        else if (key == "fixed_color")
+            r.fixed_color = u16;
+        else if (key == "setini")
+            r.setini = u8;
         else {
             error = "regs.txt: unbekannter Schlüssel " + key;
             return false;
@@ -108,11 +145,15 @@ bool load_ppu_dump(const std::wstring& dir, PpuState& out, std::string& error) {
 
 bool load_ppu_memory(const std::wstring& dir, PpuState& s, std::string& error) {
     std::vector<std::uint8_t> vram, cgram, oam;
-    if (!read_file(dir + L"\\vram.bin", vram) || vram.size() != 0x10000) return error = "vram.bin fehlt oder hat nicht 64 KB: " + narrow_path(dir), false;
-    if (!read_file(dir + L"\\cgram.bin", cgram) || cgram.size() != 512) return error = "cgram.bin fehlt oder hat nicht 512 Byte", false;
-    if (!read_file(dir + L"\\oam.bin", oam) || oam.size() != 544) return error = "oam.bin fehlt oder hat nicht 544 Byte", false;
+    if (!read_file(dir + L"\\vram.bin", vram) || vram.size() != 0x10000)
+        return error = "vram.bin fehlt oder hat nicht 64 KB: " + narrow_path(dir), false;
+    if (!read_file(dir + L"\\cgram.bin", cgram) || cgram.size() != 512)
+        return error = "cgram.bin fehlt oder hat nicht 512 Byte", false;
+    if (!read_file(dir + L"\\oam.bin", oam) || oam.size() != 544)
+        return error = "oam.bin fehlt oder hat nicht 544 Byte", false;
     s.vram = std::move(vram);
-    for (std::size_t i = 0; i < 256; ++i) s.cgram[i] = static_cast<std::uint16_t>(cgram[2 * i] | (cgram[2 * i + 1] << 8));
+    for (std::size_t i = 0; i < 256; ++i)
+        s.cgram[i] = static_cast<std::uint16_t>(cgram[2 * i] | (cgram[2 * i + 1] << 8));
     for (std::size_t i = 0; i < 544; ++i) s.oam[i] = oam[i];
     return true;
 }
@@ -137,7 +178,9 @@ std::string json_to_regs(const std::string& text) {
         const std::size_t e = obj.find('"', p + 1);
         if (e == std::string::npos) break;
         const std::string key = obj.substr(p + 1, e - p - 1);
-        std::size_t v = obj.find(':', e) + 1;
+        const std::size_t colon = obj.find(':', e);
+        if (colon == std::string::npos) break;  // Schlüssel ohne Wert: kein weiteres Paar
+        std::size_t v = colon + 1;
         while (v < obj.size() && obj[v] == ' ') ++v;
         if (v < obj.size() && obj[v] == '[') {
             const std::size_t close = obj.find(']', v);
