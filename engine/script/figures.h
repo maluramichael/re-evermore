@@ -43,7 +43,7 @@ struct FigureView {
 
 class Figures {
 public:
-    // $8FB15D (beim Laden einer Karte): alle 30 Blöcke frei und der Reihe nach verkettet, Zeichenkette Hund, Junge.
+    // $8FB1DA (beim Laden einer Karte): Zeichenkette Hund, Junge; alle 30 Blöcke frei; Steuerblöcke frei.
     void reset(Vm& vm);
     // LOAD_NPC_B ($8CE0DA, $8FB045, $8FB055): Block aus der Freiliste in die benutzte Liste, Felder aus dem Typ
     // (Bank $8E), Lage, dann eingeblendet (Zeichenkette, Animationsskript) und Paletten; $0341 = Block.
@@ -54,6 +54,8 @@ public:
     static void set_position(Vm& vm, std::uint16_t fig, std::uint16_t level, std::uint16_t x, std::uint16_t y);
     // $90817B: Animationsskript aus der Tabelle $C4:0000 + entry starten.
     static void start_animation(Vm& vm, std::uint16_t fig, std::uint16_t entry);
+    // $908124: wie start_animation, mit Richtungseintrag; läuft das Skript schon, bleibt es.
+    static void set_animation(Vm& vm, std::uint16_t fig, std::uint16_t entry);
     // OBJ-Paletten, die Figuren verlangt haben (Zeile, Zeiger in Bank $90), für die SNES-Ausgabe; in Reihenfolge.
     struct PaletteLoad {
         int row;
@@ -73,6 +75,8 @@ private:
 
 // Figurenbefehle der Skripte ($20, $3F, $43, $78, $A9, $BA; anhalten und Gesichter in script/motion.h). figures muss
 // länger leben als die VM-Handler.
+// SET_SPRITE ($8CE4B1): Aktion action mit Art kind für die Figur.
+void set_sprite(Vm& vm, std::uint16_t fig, std::uint16_t action, std::uint16_t kind);
 void install_figure_ops(Vm& vm, Figures& figures);
 
 }  // namespace evermore::script

@@ -11,6 +11,7 @@ constexpr std::uint16_t kPlaceLevel = 0x23DB;     // nicht negativ: Ebene für d
 constexpr std::uint16_t kFlagNoScriptMove = 0x0008;
 constexpr std::uint16_t kNpcScriptEntity = 0x2000;  // $3F: Werte ab hier sind Figurenblöcke, darunter NPC-Nummern
 constexpr std::uint16_t kNpcScriptA = 0x0EA4, kNpcScriptB = 0x0EAE;
+constexpr std::uint16_t kForceSprite = 0x23D9;  // SET_SPRITE auch für verborgene Figuren, danach 0
 
 // ?OP_2SUB $A9 ($8CEAEB, Tabelle $8CEAF9): Wert 0-$0E ist die Blickrichtung, die übrigen setzen oder löschen Bits in
 // +$10, +$12 oder +$14. $12 und $14 setzen außerdem +$76 = 0 und löschen Bits in +$12 ($8CEB3B, $8CEB53).
@@ -48,17 +49,32 @@ void flag_op(Vm& v, std::uint16_t fig, std::uint16_t value) {
 }  // namespace
 
 void Figures::reset(Vm& vm) {
+    // $8FB1DA (Kartenlader $908E95): Zeichenkette Hund, Junge; benutzte Liste leer; alle 30 Blöcke frei und der Reihe
+    // nach verkettet; Steuerblöcke $59, $B2, $10B, $164, $1BD frei (Block 0 bleibt dem Hund, +$98).
+    vm.w16(kFiguresLoaded, 2);
+    vm.w16(0x1072, 2);
+    vm.w16(kFiguresMade, 0);
+    vm.w16(kDrawChain, kDogEntity);
+    vm.w16(kDogEntity + kFigNext, kBoyEntity);
+    vm.w16(kBoyEntity + kFigNext, 0);
+    vm.w16(kUsedFigures, 0);
+    vm.w16(0x4E59, 0);
+    vm.w16(0x4E0B, 0);
     vm.w16(kFreeFigures, kFigureBase);
     for (unsigned n = 0; n < kFigureCount - 1; ++n) {
         const std::uint16_t f = u16(kFigureBase + n * kFigureSize);
         vm.w16(f + kFigNext, u16(f + kFigureSize));
         vm.w16(f + kFigFlags, 0);
     }
-    // Im Mitschnitt hängen neue Figuren vor Hund und Junge, und die Kette ab $3DDF ist die benutzte Liste.
-    vm.w16(kUsedFigures, kDogEntity);
-    vm.w16(kDrawChain, kDogEntity);
-    vm.w16(kDogEntity + kFigNext, kBoyEntity);
-    vm.w16(kBoyEntity + kFigNext, 0);
+    constexpr std::uint16_t kControlStep = 0x59;
+    vm.w16(0x3BC7, kControlStep);
+    std::uint16_t x = kControlStep;
+    for (int k = 0; k < 4; ++k, x = u16(x + kControlStep)) {
+        vm.w16(u16(0x3BC9 + x), u16(x + kControlStep));
+        vm.w16(u16(0x3C14 + x), 0);
+    }
+    vm.w16(u16(0x3BC9 + x), 0xFFFF);
+    vm.w16(u16(0x3C14 + x), 0);
     for (auto& a : actions_) a = 0;
 }
 
@@ -159,6 +175,20 @@ void Figures::show(Vm& vm, std::uint16_t f) {
     start_animation(vm, f, rom16(0x8E0032u + record));
 }
 
+void Figures::set_animation(Vm& vm, std::uint16_t f, std::uint16_t entry) {
+    // $908124: Einträge mit Bit 15 im Bankwort haben je Richtung einen Eintrag (Abstand 2 * +$22), mit Bit 14 einen
+    // aus der Tabelle $90815B; läuft dasselbe Skript schon (Marke +$03 und Bank +$02), bleibt es.
+    const auto rom16 = [&vm](std::uint32_t a) { return u16(vm.rom8(a) | vm.rom8(a + 1) << 8); };
+    const std::uint16_t facing = vm.r16(f + kFigFacing);
+    const std::uint16_t w = rom16(0xC40002u + entry);
+    if (w & 0x8000)
+        entry = u16(entry + 2 * facing);
+    else if (w & 0x4000)
+        entry = u16(entry + rom16(0x90815Bu + facing));
+    if (rom16(0xC40000u + entry) == vm.r16(f + 0x03u) && vm.rom8(0xC40002u + entry) == vm.mem[f + 0x02u]) return;
+    start_animation(vm, f, entry);
+}
+
 void Figures::start_animation(Vm& vm, std::uint16_t f, std::uint16_t entry) {
     // $90817B: Skriptzeiger (Wort) und Bank aus $C4:0000 + entry, Marke = Zeiger, +$0E = 0, Warten 1.
     const std::uint32_t a = 0xC40000u + entry;
@@ -248,6 +278,46 @@ std::vector<FigureView> Figures::chain(const Vm& vm) const {
     return out;
 }
 
+void set_sprite(Vm& v, std::uint16_t fig, std::uint16_t action, std::uint16_t kind) {
+    // $8CE4B1: eine verborgene Figur (unter $4E89, +$2A = 0) übernimmt die Aktion nur mit $23D9 und ohne +$10 Bit 3.
+    const bool force = v.r16(kForceSprite) != 0;
+    v.w16(kForceSprite, 0);
+    if (fig < kBoyEntity && v.r16(fig + 0x2Au) == 0 && ((v.r16(fig + kFigFlags) & 0x0008) || !force)) return;
+    v.w16(fig + 0x2Eu, 0x0400);
+    v.w16(fig + kFigFlags, u16((v.r16(fig + kFigFlags) | 0x0040) & 0xDFFE));
+    const std::uint16_t flags2 = v.r16(fig + kFigFlags2) & 0xFCFF;
+    v.w16(fig + kFigFlags2, flags2);
+    // Art (Sprungtabelle $8CE501): 2 und 4 setzen Bits 9 bzw. 8 in +$12, 6 Bit 13 und $0A Bit 0 in +$10, 8 löscht
+    // +$01-$04.
+    switch (kind) {
+        case 0:
+            break;
+        case 2:
+            v.w16(fig + kFigFlags2, flags2 | 0x0200);
+            break;
+        case 4:
+            v.w16(fig + kFigFlags2, flags2 | 0x0100);
+            break;
+        case 6:
+            v.w16(fig + kFigFlags, v.r16(fig + kFigFlags) | 0x2000);
+            break;
+        case 8:
+            v.w16(fig + 0x01u, 0);
+            v.w16(fig + 0x03u, 0);
+            break;
+        case 0x0A:
+            v.w16(fig + kFigFlags, v.r16(fig + kFigFlags) | 0x0001);
+            break;
+        default:
+            return v.fail(std::format("SET_SPRITE mit Art {} ohne Nachbau", kind));
+    }
+    // Aktion: nicht negativ = Eintrag aus $C4:42D2, negativ = Eintrag des Typs (+$60) + (Aktion & $7FFF) + $32.
+    const auto rom16 = [&v](std::uint32_t a) { return u16(v.rom8(a) | v.rom8(a + 1) << 8); };
+    const std::uint16_t entry = (action & 0x8000) ? rom16(0x8E0032u + u16((action & 0x7FFF) + v.r16(fig + kFigRecord)))
+                                                  : rom16(0xC442D2u + action);
+    Figures::set_animation(v, fig, entry);
+}
+
 void install_figure_ops(Vm& vm, Figures& figures) {
     Figures* fs = &figures;
     vm.set_op(0xBA, [fs](Vm& v) {  // LOAD_NPC_B: Typ, x, y in Kacheln
@@ -283,9 +353,9 @@ void install_figure_ops(Vm& vm, Figures& figures) {
         return true;
     });
     vm.set_op(0x78, [fs](Vm& v) {  // SET_SPRITE ($8CE4B1): Figur, Aktion, Art
-        const std::uint16_t fig = v.expr(), action = v.fetch16();
-        v.expr();
+        const std::uint16_t fig = v.expr(), action = v.fetch16(), kind = v.expr();
         fs->set_action(fig, action);
+        set_sprite(v, fig, action, kind);
         return true;
     });
     vm.set_op(0xA9, [](Vm& v) {  // ?OP_2SUB ($8CEAEB): Figur, Wert
