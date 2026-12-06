@@ -1,5 +1,7 @@
 #include "game/menu_stages.h"
 
+#include "game/scene_carry.h"
+
 namespace evermore::game {
 namespace {
 
@@ -21,6 +23,14 @@ void BootStage::step(std::uint16_t buttons) {
     const auto pressed_now = static_cast<std::uint16_t>(buttons & ~held_);
     held_ = buttons;
     boot_->step(pressed_now);
+}
+
+std::shared_ptr<const SceneCarry> BootStage::carry() const {
+    return carry_from_title(*boot_);
+}
+
+std::shared_ptr<const SceneCarry> NameStage::carry() const {
+    return carry_with_name(carry_in_, false, scene_.name());
 }
 
 SceneInfo BootStage::info() const {

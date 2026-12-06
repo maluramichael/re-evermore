@@ -347,6 +347,16 @@ FieldCarry carry_from_wram(std::span<const std::uint8_t> w) {
     return c;
 }
 
+void carry_to_wram(const FieldCarry& c, std::span<std::uint8_t> w) {
+    if (w.size() < 0x20000) return;
+    if (c.bank7f.size() == 0x10000) std::copy(c.bank7f.begin(), c.bank7f.end(), w.begin() + kWramBank7F);
+    for (std::size_t l = 0; l < 2; ++l)
+        for (std::size_t k = 0; k < 32; ++k) {
+            write_u16(w, kWramRowBuffer[l] + 2 * k, c.row_buffer[l][k]);
+            write_u16(w, kWramColBuffer[l] + 2 * k, c.col_buffer[l][k]);
+        }
+}
+
 void FieldSnes::restore_from_wram(const Field& field, std::span<const std::uint8_t> w) {
     if (w.size() < 0x20000) return;
     bank7f_.assign(w.begin() + kWramBank7F, w.begin() + kWramBank7F + 0x10000);

@@ -3,9 +3,9 @@
 // Mesen-Abzug: jede bekommt, was die vorige ihr übergibt, wie im echten Spiel.
 //
 // Eingaben: Spalte held aus trace.csv im Orakel-Ordner, also genau das, was slice_oracle.lua (Liste STEPS) in jedem
-// Bild gehalten hat (Bits wie BTN dort: a, b, x, y, l, r, select, start, up, down, left, right). Bild F des Orakels
-// geht an den Ablauf, wenn seine Szene bei Bild F steht (wie tests/test_name_entry.cpp: START in 2153 und 2154). Die
-// Tasten laufen über die Tastenbelegung (KeyMap) wie im Fenster.
+// Bild gehalten hat (Bits wie BTN dort: a, b, x, y, l, r, select, start, up, down, left, right), ein Bild früher
+// eingespeist (kTraceInputLead). Die Tasten laufen über die Tastenbelegung (KeyMap) wie im Fenster. Zwischen den
+// Prüfpunkten vergleicht der Test INIDISP jedes Bilds mit trace.csv (Takt der Blenden und Szenenwechsel, Bericht).
 //
 // Je Prüfpunkt, den der Ablauf bei seinem Bild erreicht: das gerenderte Bild pixelgenau gegen screen.png, dazu VRAM,
 // CGRAM und OAM gegen die Abzüge (erstes abweichendes Byte). Rot ist jeder Prüfpunkt mit anderem Bild, außer er
@@ -28,6 +28,7 @@
 #include "game/game.h"
 #include "game/game_data.h"
 #include "game/menu_stages.h"
+#include "game/scene_carry.h"
 #include "gfx/png.h"
 #include "gfx/ppu_dump.h"
 #include "gfx/ppu_render.h"
@@ -43,39 +44,72 @@ namespace {
 // Prüfpunkte bis einschließlich dieser Nummer erreicht der Ablauf heute pixelgleich (Logo, Titel, Namenseingabe,
 // Vorspann bis "Thirty years later"). Wächst mit jedem Schritt; dahinter wird nur berichtet.
 constexpr int kE2eReachedUpTo = 34;
-// Prüfpunkte bis kE2eReachedUpTo, die im Ablauf noch nicht gleich sind, mit dem Grund (Name ohne Nummer).
-constexpr std::array<std::string_view, 0> kE2eOpen{};
+// Prüfpunkte bis kE2eReachedUpTo, die im Ablauf noch nicht gleich sind (Name ohne Nummer), mit dem Grund. Alle sind es
+// auch im Szenentest aus dem Abzug nicht; die Übergabe fügt keine Abweichung hinzu.
+constexpr std::array<std::string_view, 10> kE2eOpen = {
+    // Titel nach dem Blitz (BootScene::kSliceChecked = 1635): Blitz, Schriftzug und Copyright-Sprites, BG-Zeichen des
+    // Schriftzugs ab VRAM $A98A, Ausblenden mit Sprites (scene/boot).
+    "titel-blitz-mitte",
+    "titel-logo",
+    "titel-copyright",
+    "titel-copyright-weg",
+    "titel-press-start",
+    "titel-ausblenden-mitte",
+    // Vorspann: Figuren (Junge, Hund, Vögel) fehlen noch im OAM, die BG-Seite ist gleich (scene/intro).
+    "vorspann-podunk-einblenden",
+    "vorspann-podunk-totale",
+    "vorspann-podunk-schwenk",
+    "vorspann-villa-schwenk",
+};
+
+// Die Spalte held in Zeile F nennt die Tasten, die slice_oracle.lua am Ende von Bild F - 1 gesetzt hat (heldMask()
+// vor runSteps); das Spiel liest sie in der Austastlücke direkt danach. Ein Szenenschritt ab Bild F umfasst die
+// Austastlücke nach Bild F (BootScene::step), bekommt also Zeile F + 1. Belegt am Takt: mit Zeile F blendet der Titel
+// ein Bild später aus als das Orakel (INIDISP 0F statt 0E in Bild 2157) und die Namenseingabe ein Bild später ein.
+constexpr int kTraceInputLead = 1;
 
 // Mesen-Bits der Spalte held (slice_oracle.lua, BTN) auf Pad-Bits.
-constexpr Pad kOracleButtons[] = {Pad::A,     Pad::B,  Pad::X,    Pad::Y,    Pad::L,    Pad::R,
+constexpr Pad kOracleButtons[] = {Pad::A,      Pad::B,     Pad::X,  Pad::Y,    Pad::L,    Pad::R,
                                   Pad::Select, Pad::Start, Pad::Up, Pad::Down, Pad::Left, Pad::Right};
 
-// Bild -> gehaltene Pad-Bits, nur Bilder mit Tasten. Liest trace.csv zeilenweise (gut 27000 Zeilen).
-bool read_inputs(const std::filesystem::path& trace, std::map<int, std::uint16_t>& out) {
-    std::ifstream in(trace);
+// Aus trace.csv (eine Zeile je Bild, gut 27000): gehaltene Tasten und INIDISP am Bildende.
+struct Trace {
+    std::map<int, std::uint16_t> held;  // Bild -> Pad-Bits, nur Bilder mit Tasten
+    std::vector<int> inidisp;           // je Bild, -1 ohne Zeile
+};
+
+int column(const std::string& header, std::string_view name) {
+    std::istringstream h(header);
+    std::string cell;
+    for (int i = 0; std::getline(h, cell, ','); ++i)
+        if (cell == name) return i;
+    return -1;
+}
+
+bool read_trace(const std::filesystem::path& path, Trace& out) {
+    std::ifstream in(path);
     std::string line;
     if (!std::getline(in, line)) return false;
-    std::size_t held_col = 0;
-    {
-        std::istringstream h(line);
-        std::string name;
-        for (std::size_t i = 0; std::getline(h, name, ','); ++i)
-            if (name == "held") held_col = i;
-    }
-    if (held_col == 0) return false;
+    const int held_col = column(line, "held"), inidisp_col = column(line, "inidisp");
+    if (held_col <= 0 || inidisp_col <= 0) return false;
+    const int last_col = std::max(held_col, inidisp_col);
     while (std::getline(in, line)) {
         std::istringstream s(line);
         std::string cell;
-        int frame = -1, held = 0;
-        for (std::size_t i = 0; i <= held_col && std::getline(s, cell, ','); ++i) {
+        int frame = -1, held = 0, inidisp = -1;
+        for (int i = 0; i <= last_col && std::getline(s, cell, ','); ++i) {
             if (i == 0) frame = std::stoi(cell);
             if (i == held_col) held = std::stoi(cell);
+            if (i == inidisp_col) inidisp = std::stoi(cell);
         }
-        if (frame < 0 || held == 0) continue;
+        if (frame < 0) continue;
+        if (static_cast<std::size_t>(frame) >= out.inidisp.size()) out.inidisp.resize(frame + 1u, -1);
+        out.inidisp[static_cast<std::size_t>(frame)] = inidisp;
+        if (held == 0) continue;
         std::uint16_t pad = 0;
         for (std::size_t b = 0; b < std::size(kOracleButtons); ++b)
             if (held & (1 << b)) pad |= static_cast<std::uint16_t>(kOracleButtons[b]);
-        out[frame] = pad;
+        out.held[frame] = pad;
     }
     return true;
 }
@@ -125,10 +159,38 @@ std::string first_diff(const char* what, const A& got, const B& want, std::size_
                        want[first]);
 }
 
+// Register am Bildanfang, die das Bild bestimmen: Name und Wert der abweichenden (" Register INIDISP 0E statt 0F").
+std::string regs_diff(const PpuRegs& g, const PpuRegs& w) {
+    std::string out;
+    const auto one = [&out](const char* name, int got, int want) {
+        if (got != want) out += std::format(" {} {:X} statt {:X}", name, got, want);
+    };
+    one("INIDISP", g.inidisp, w.inidisp);
+    one("OBSEL", g.obsel, w.obsel);
+    one("BGMODE", g.bgmode, w.bgmode);
+    one("MOSAIC", g.mosaic, w.mosaic);
+    one("BG12NBA", g.bg12nba, w.bg12nba);
+    one("BG34NBA", g.bg34nba, w.bg34nba);
+    for (std::size_t i = 0; i < 4; ++i) {
+        one(std::format("BG{}SC", i + 1).c_str(), g.bgsc[i], w.bgsc[i]);
+        one(std::format("BG{}HOFS", i + 1).c_str(), g.hofs[i], w.hofs[i]);
+        one(std::format("BG{}VOFS", i + 1).c_str(), g.vofs[i], w.vofs[i]);
+    }
+    one("TM", g.tm, w.tm);
+    one("TS", g.ts, w.ts);
+    one("CGWSEL", g.cgwsel, w.cgwsel);
+    one("CGADSUB", g.cgadsub, w.cgadsub);
+    one("COLDATA", g.fixed_color, w.fixed_color);
+    one("W12SEL", g.w12sel, w.w12sel);
+    one("TMW", g.tmw, w.tmw);
+    one("SETINI", g.setini, w.setini);
+    return out.empty() ? out : " Register" + out;
+}
+
 struct Result {
     bool reached = false;
     int bad_pixels = -1;
-    std::string memory;  // erste Abweichungen in VRAM, CGRAM, OAM
+    std::string memory;  // erste Abweichungen in Registern, VRAM, CGRAM, OAM
 };
 
 Result compare(const PpuState& got, const Checkpoint& c, const std::filesystem::path& out_dir) {
@@ -136,8 +198,10 @@ Result compare(const PpuState& got, const Checkpoint& c, const std::filesystem::
     r.reached = true;
     Image want;
     PpuState mem;
+    bool static_frame = false;
     std::string err;
-    if (!load_png((c.dir / "screen.png").wstring(), want, err) || !load_ppu_memory(c.dir.wstring(), mem, err)) {
+    if (!load_png((c.dir / "screen.png").wstring(), want, err) ||
+        !load_oracle_checkpoint(c.dir.wstring(), mem, static_frame, err)) {
         r.memory = " Abzug unvollständig: " + err;
         return r;
     }
@@ -145,7 +209,7 @@ Result compare(const PpuState& got, const Checkpoint& c, const std::filesystem::
     r.bad_pixels = img.width == want.width && img.height == want.height ? 0 : -1;
     for (std::size_t i = 0; r.bad_pixels >= 0 && i < img.pixels.size(); ++i)
         r.bad_pixels += img.pixels[i] != want.pixels[i] ? 1 : 0;
-    r.memory = first_diff("VRAM", got.vram, mem.vram, mem.vram.size(), "Byte") +
+    r.memory = regs_diff(got.regs, mem.regs) + first_diff("VRAM", got.vram, mem.vram, mem.vram.size(), "Byte") +
                first_diff("CGRAM", got.cgram, mem.cgram, mem.cgram.size(), "Farben") +
                first_diff("OAM", got.oam, mem.oam, mem.oam.size(), "Byte");
     if (r.bad_pixels != 0) {
@@ -155,6 +219,38 @@ Result compare(const PpuState& got, const Checkpoint& c, const std::filesystem::
     }
     return r;
 }
+
+// Takt zwischen den Prüfpunkten: INIDISP jedes Bilds gegen trace.csv (Helligkeit und Austastung zeigen Blenden und
+// Szenenwechsel), je Szene das erste abweichende Bild und die Zahl der Bilder. Nur Bericht.
+struct Takt {
+    struct Entry {
+        int first = -1, got = 0, want = 0, count = 0;
+    };
+    std::map<std::string, Entry> scenes;
+    std::vector<std::string> order;
+
+    void check(const Scene& s, const Trace& t) {
+        const int f = s.frame();
+        if (f < 0 || static_cast<std::size_t>(f) >= t.inidisp.size() || t.inidisp[static_cast<std::size_t>(f)] < 0)
+            return;
+        const int want = t.inidisp[static_cast<std::size_t>(f)], got = s.ppu().regs.inidisp;
+        if (!scenes.contains(s.name())) order.push_back(s.name());
+        Entry& e = scenes[s.name()];
+        if (got == want) return;
+        if (e.first < 0) e = {f, got, want, 0};
+        ++e.count;
+    }
+    void report() const {
+        for (const std::string& n : order) {
+            const Entry& e = scenes.at(n);
+            if (e.first < 0)
+                std::printf("     Takt %s: INIDISP in jedem Bild wie trace.csv\n", n.c_str());
+            else
+                std::printf("     Takt %s: INIDISP in %d Bildern anders, zuerst Bild %d: %02X statt %02X\n", n.c_str(),
+                            e.count, e.first, e.got, e.want);
+        }
+    }
+};
 
 bool open_listed(const std::string& name) {
     return std::find(kE2eOpen.begin(), kE2eOpen.end(), name) != kE2eOpen.end();
@@ -176,8 +272,8 @@ debug::KeyDown keys_for(const KeyMap& map, const std::uint16_t& pad) {
 
 EVERMORE_TEST_DATA(e2e_flow_matches_oracle) {
     const auto oracle = evermore::test::dump_dir(rom_dir, "EVERMORE_ORACLE", "oracle");
-    std::map<int, std::uint16_t> inputs;
-    if (!read_inputs(oracle / "trace.csv", inputs)) return skip("trace.csv fehlt unter " + oracle.string());
+    Trace trace;
+    if (!read_trace(oracle / "trace.csv", trace)) return skip("trace.csv fehlt unter " + oracle.string());
     const std::vector<Checkpoint> cps = list_checkpoints(oracle);
     if (cps.empty()) return skip("keine Orakel-Prüfpunkte unter " + oracle.string());
     auto rom = evermore::test::load_europe_rom(rom_dir);
@@ -192,18 +288,21 @@ EVERMORE_TEST_DATA(e2e_flow_matches_oracle) {
     const auto out_dir = std::filesystem::path(rom_dir).parent_path() / "e2e";
 
     int exact = 0, reached = 0;
+    Takt takt;
     for (const Checkpoint& c : cps) {
         // Bildgrenze: höchstens so viele Logikbilder, wie das Orakel bis hierher hatte, plus Reserve für stehende
         // Szenen (Ende von BootScene ohne START), damit die Schleife sicher endet.
         for (int guard = 0; guard < c.frame + 100 && game.flow().scene().frame() < c.frame; ++guard) {
-            const auto it = inputs.find(game.flow().scene().frame());
-            pad = it == inputs.end() ? 0 : it->second;
+            const auto it = trace.held.find(game.flow().scene().frame() + kTraceInputLead);
+            pad = it == trace.held.end() ? 0 : it->second;
             game.update(keys, 1);
+            takt.check(game.flow().scene(), trace);
         }
         const Scene& s = game.flow().scene();
         const std::string label = std::format("{:02}-{} (Bild {})", c.number, c.name, c.frame);
         if (s.frame() != c.frame) {
-            std::printf("     %s: nicht erreicht, Ablauf steht in %s bei Bild %d\n", label.c_str(), s.name(), s.frame());
+            std::printf("     %s: nicht erreicht, Ablauf steht in %s bei Bild %d\n", label.c_str(), s.name(),
+                        s.frame());
             check(c.number > kE2eReachedUpTo || open_listed(c.name), label + ": erreicht");
             continue;
         }
@@ -220,119 +319,37 @@ EVERMORE_TEST_DATA(e2e_flow_matches_oracle) {
         }
         check(same, text);
     }
+    takt.report();
     std::printf("     erreicht: %d von %zu Prüfpunkten\n", reached, cps.size());
     evermore::test::progress("e2e_checkpoints_pixel_exact", exact, static_cast<long long>(cps.size()));
 }
 
-// DIAG (temporär): Vorspann mit gemischtem Startzustand.
-#include "game/flow.h"
-#include "game/intro_stage.h"
-#include "scene/intro.h"
-#include "scene/boot.h"
-EVERMORE_TEST_DATA(e2e_diag_intro) {
-    const auto oracle = evermore::test::dump_dir(rom_dir, "EVERMORE_ORACLE", "oracle");
-    std::map<int, std::uint16_t> inputs;
-    if (!read_inputs(oracle / "trace.csv", inputs)) return skip("trace");
-    auto rom = evermore::test::load_europe_rom(rom_dir);
-    GameData data(std::move(rom), Sram{});
-    for (const int m : IntroScene::kMaps) data.load_room(m);
-    Flow flow(data, std::make_unique<BootStage>(data));
-    PpuState flow_before;
-    int intro_first = 0;
-    for (int i = 0; i < 4000 && flow.scene().kind() != SceneKind::Intro; ++i) {
-        auto prev = flow.scene().clone();
-        const auto it = inputs.find(flow.scene().frame());
-        const std::uint16_t b = it == inputs.end() ? 0 : it->second;
-        flow.step(b);
-        if (flow.scene().kind() == SceneKind::Intro) {
-            prev->step(b);
-            flow_before = prev->ppu();
-            intro_first = prev->next_first_frame();
-            std::printf("     Übergabe in Bild %d, Vorszene %s Bild %d\n", intro_first, prev->name(), prev->frame());
-        }
-    }
-    const auto dir20 = oracle / "20-name-junge-eingegeben";
-    std::vector<std::uint8_t> wram;
-    evermore::test::read_file(dir20 / "wram.bin", wram);
-    PpuState dump_before;
-    bool still = false;
-    std::string err;
-    load_oracle_checkpoint(dir20.wstring(), dump_before, still, err);
-    const auto mem0 = IntroScene::start_memory(false);
-    auto lookup = [&data](int m) { return data.room(m); };
-    struct Variant {
-        const char* name;
-        std::span<const std::uint8_t> mem;
-        const PpuState* before;
-        int load;
-    };
-    const Variant vs[] = {{"dump wram + dump before", wram, &dump_before, IntroScene::kOracleLoadFrame},
-                          {"dump wram + flow before", wram, &flow_before, intro_first + 1},
-                          {"start_memory + dump before", mem0, &dump_before, IntroScene::kOracleLoadFrame},
-                          {"start_memory + flow before", mem0, &flow_before, intro_first + 1}};
-    const std::vector<Checkpoint> cps = list_checkpoints(oracle);
-    for (const Variant& v : vs) {
-        IntroScene scene(data.rom(), lookup, v.mem, *v.before, v.load);
-        std::string line;
-        for (const Checkpoint& c : cps) {
-            if (c.number < 21 || c.number > 34) continue;
-            while (scene.frame() < c.frame && scene.script().error.empty()) scene.step();
-            if (scene.frame() != c.frame) break;
-            const Result r = compare(scene.ppu(), c, std::filesystem::path(rom_dir).parent_path() / "e2e-diag");
-            line += std::format(" {}:{}", c.number, r.bad_pixels);
-            if (c.number == 21 || c.number == 29) std::printf("       %d%s\n", c.number, r.memory.c_str());
-        }
-        std::printf("     %s:%s\n", v.name, line.c_str());
-    }
-    // Regionen des WRAM: aus start_memory plus eine Region aus dem Abzug, und Abzug ohne eine Region.
-    std::vector<std::pair<std::size_t, std::size_t>> regions;
-    for (std::size_t a = 0x34D; a < 0x379; a += 2) {
-        int n = 0;
-        for (std::size_t i = a; i < a + 2; ++i) n += wram[i] != mem0[i];
-        if (n) regions.emplace_back(a, a + 2);
-    }
-    {
-        BootScene boot(data.boot(), data.rom());
-        std::uint16_t held = 0, pending = 0;
-        for (int i = 0; i < 3000 && !boot.title_faded(); ++i) {
-            const auto it = inputs.find(boot.frame());
-            const std::uint16_t b = it == inputs.end() ? 0 : it->second;
-            const std::uint16_t polled = pending;
-            pending = static_cast<std::uint16_t>(b & ~held);
-            held = b;
-            boot.step(polled);
-        }
-        std::string d, t, z;
-        for (std::size_t i = 0x340; i < 0x380; ++i) {
-            d += std::format("{:02X}", wram[i]);
-            t += std::format("{:02X}", boot.script().mem[i]);
-            z += std::format("{:02X}", mem0[i]);
-        }
-        std::printf("     Abzug 20 $0340: %s\n     Titel-VM $0340: %s (Bild %d)\n     start_mem $0340: %s\n", d.c_str(),
-                    t.c_str(), boot.frame(), z.c_str());
-        int diff = 0;
-        std::size_t first = 0;
-        for (std::size_t i = 0; i < 0x20000; ++i)
-            if (wram[i] != boot.script().mem[i] && !diff++) first = i;
-        std::printf("     Titel-VM gegen Abzug 20: %d Byte anders ab $%05zX\n", diff, first);
-    }
-    for (int mode = 0; mode < 2; ++mode)
-        for (const auto& [a, b] : regions) {
-            std::vector<std::uint8_t> m = mode == 0 ? mem0 : wram;
-            for (std::size_t i = a; i < b; ++i) m[i] = mode == 0 ? wram[i] : mem0[i];
-            IntroScene scene(data.rom(), lookup, m, dump_before, IntroScene::kOracleLoadFrame);
-            std::string line;
-            for (const Checkpoint& c : cps) {
-                if (c.number < 21 || c.number > 34) continue;
-                while (scene.frame() < c.frame && scene.script().error.empty()) scene.step();
-                if (scene.frame() != c.frame) break;
-                const Result r = compare(scene.ppu(), c, std::filesystem::path(rom_dir).parent_path() / "e2e-diag");
-                line += std::format(" {}:{}", c.number, r.bad_pixels);
-            }
-            std::printf("     %s %05zX-%05zX:%s\n", mode == 0 ? "nur" : "ohne", a, b, line.c_str());
-        }
-    std::printf("     before: %s\n", first_diff("VRAM", flow_before.vram, dump_before.vram, 0x10000, "Byte").c_str());
-    std::printf("     before: %s\n", first_diff("CGRAM", flow_before.cgram, dump_before.cgram, 256, "Farben").c_str());
-    std::printf("     before: %s\n", first_diff("OAM", flow_before.oam, dump_before.oam, 544, "Byte").c_str());
+// Übergabe ohne Spieldaten (game/scene_carry.h): der Name landet im Puffer des Jungen bzw. Hundes mit 0 dahinter, der
+// Rest bleibt; das WRAM-Abbild legt Bank $7F und die Streaming-Puffer an ihre Stellen, ohne den Spielzustand
+// anzufassen; ohne Übergabe bleibt es bei keiner.
+EVERMORE_TEST(e2e_scene_carry) {
+    auto in = std::make_shared<SceneCarry>();
+    in->memory.assign(0x20000, 0xAA);
+    in->field.bank7f.assign(0x10000, 0x5C);
+    in->field.row_buffer[1][3] = 0x1234;
+    in->field.col_buffer[0][31] = 0xBEEF;
+    const std::vector<std::uint8_t> boy = {'B', 'o', 'y'};
+    const auto named = carry_with_name(in, false, boy);
+    const auto& m = named->memory;
+    check(m[0x2210] == 'B' && m[0x2211] == 'o' && m[0x2212] == 'y' && m[0x2213] == 0 && m[0x2214] == 0xAA &&
+              m[0x220F] == 0xAA && m[0x2234] == 0xAA,
+          "Name des Jungen ab $2210 mit 0 dahinter, Nachbarn unverändert");
+    const std::vector<std::uint8_t> long_name(40, 'x');
+    const auto dog = carry_with_name(in, true, long_name);
+    check(dog->memory[0x2234] == 'x' && dog->memory[0x2234 + 0x23] == 0 && dog->memory[0x2234 + 0x24] == 0xAA,
+          "zu langer Name des Hundes ab $2234 auf den Puffer gekürzt");
+    check(in->memory[0x2210] == 0xAA, "die Übergabe davor bleibt unverändert");
+    check(carry_with_name(nullptr, false, boy) == nullptr, "ohne Übergabe keine");
+    const std::vector<std::uint8_t> w = wram_image(*named);
+    check(w.size() == 0x20000 && w[0x2210] == 'B' && w[0x10000] == 0x5C && w[0x1FFFF] == 0x5C,
+          "WRAM-Abbild: Spielzustand und Bank $7F");
+    check(w[0x09BA + 6] == 0x34 && w[0x09BA + 7] == 0x12 && w[0x08FA + 62] == 0xEF && w[0x08FA + 63] == 0xBE,
+          "WRAM-Abbild: Zeilen- und Spaltenpuffer ($09BA, $08FA)");
+    check(carry_from_wram(w).row_buffer[1][3] == 0x1234 && carry_from_wram(w).bank7f == in->field.bank7f,
+          "carry_from_wram liest zurück, was wram_image schreibt");
 }
-

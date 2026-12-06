@@ -57,7 +57,7 @@ add_library(evermore_engine STATIC
   game/game_data.cpp game/game_data.h
   game/menu_stages.cpp game/menu_stages.h
   game/field_stage.cpp game/field_stage.h
-  game/intro_stage.cpp game/intro_stage.h
+  game/intro_stage.cpp game/intro_stage.h game/scene_carry.cpp game/scene_carry.h
   game/flow.cpp game/flow.h
   game/input.cpp game/input.h
   game/clock.cpp game/clock.h

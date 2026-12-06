@@ -44,6 +44,8 @@ public:
 
 private:
     std::unique_ptr<Scene> next_scene() const;
+    std::unique_ptr<Scene> after_intro(const Scene& s) const;
+    std::unique_ptr<Scene> field_scene(const Scene& s) const;
     void enter(std::unique_ptr<Scene> next);
 
     const GameData& data_;

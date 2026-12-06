@@ -4,6 +4,7 @@
 // .local/oracle/trace.csv, Spalten song und map).
 #include <memory>
 #include <optional>
+#include <utility>
 #include <vector>
 
 #include "game/game_data.h"
@@ -45,6 +46,8 @@ public:
     // Befehle der Titelszene an den Treiber (Lautstärke, Klänge, Ausblenden), im Takt des Originals (boot.h, sound).
     std::span<const SoundCommand> sounds() const override { return boot_->sound().out; }
     SceneExit exit() const override;
+    // Speicher der Titel-VM, Palettenpuffer und Bank $7F der Titelkarte (game/scene_carry.h).
+    std::shared_ptr<const SceneCarry> carry() const override;
     std::unique_ptr<Scene> clone() const override;
 
 private:
@@ -57,11 +60,13 @@ private:
 class NameStage final : public Scene {
 public:
     // start, first_frame: Ende der vorigen Szene. inherited_song: Lied der vorigen Szene, es läuft weiter, bis
-    // die Namenseingabe ihr eigenes startet (nur aus dem Titel; aus dem Lademenü startet sie keins).
+    // die Namenseingabe ihr eigenes startet (nur aus dem Titel; aus dem Lademenü startet sie keins). carry: Übergabe
+    // der vorigen Szene, die Namenseingabe reicht sie mit dem Namen weiter.
     NameStage(const GameData& data, const PpuState& start, int first_frame, NameEntryScene::From from,
-              int inherited_song)
+              int inherited_song, std::shared_ptr<const SceneCarry> carry = nullptr)
         : scene_(data.name_entry(), start, first_frame, NameEntryScene::Who::Boy, from),
-          inherited_song_(inherited_song) {}
+          inherited_song_(inherited_song),
+          carry_in_(std::move(carry)) {}
 
     SceneKind kind() const override { return SceneKind::NameEntry; }
     const char* name() const override { return "NAME ENTRY"; }
@@ -71,6 +76,7 @@ public:
     SceneInfo info() const override { return {}; }
     int song() const override;
     SceneExit exit() const override { return scene_.done() ? SceneExit::Field : SceneExit::None; }
+    std::shared_ptr<const SceneCarry> carry() const override;
     std::unique_ptr<Scene> clone() const override { return std::make_unique<NameStage>(*this); }
 
     const NameEntryScene& scene() const { return scene_; }
@@ -78,6 +84,7 @@ public:
 private:
     NameEntryScene scene_;
     int inherited_song_ = 0;
+    std::shared_ptr<const SceneCarry> carry_in_;
 };
 
 // Lademenü mit Ladefrage: B auf einem gültigen Platz zeigt "Load this game?" (LoadConfirmScene), "No" baut das Menü
@@ -86,11 +93,14 @@ class LoadMenuStage final : public Scene {
 public:
     // Das Lied des Lademenüs ist noch nicht am Orakel bestimmt (docs/save.md nennt nur "starts the music"): bis
     // dahin läuft das Lied der vorigen Szene weiter.
-    LoadMenuStage(const GameData& data, const PpuState& start, int first_frame, int inherited_song)
-        : data_(data), inherited_song_(inherited_song) {
+    // carry: Übergabe des Titels, das Lademenü reicht sie unverändert an die Namenseingabe weiter.
+    LoadMenuStage(const GameData& data, const PpuState& start, int first_frame, int inherited_song,
+                  std::shared_ptr<const SceneCarry> carry = nullptr)
+        : data_(data), inherited_song_(inherited_song), carry_(std::move(carry)) {
         menu_.emplace(data.name_entry(), data.load_menu(), data.sram(), start, first_frame);
     }
-    LoadMenuStage(GameData&&, const PpuState&, int, int) = delete;  // hält eine Referenz auf die Daten
+    LoadMenuStage(GameData&&, const PpuState&, int, int,
+                  std::shared_ptr<const SceneCarry> = nullptr) = delete;  // hält eine Referenz auf die Daten
 
     SceneKind kind() const override { return SceneKind::LoadSelect; }
     const char* name() const override { return confirm_ ? "LOAD CONFIRM" : "LOAD MENU"; }
@@ -100,6 +110,7 @@ public:
     SceneInfo info() const override;
     int song() const override { return inherited_song_; }
     SceneExit exit() const override;
+    std::shared_ptr<const SceneCarry> carry() const override { return carry_; }
     std::unique_ptr<Scene> clone() const override { return std::make_unique<LoadMenuStage>(*this); }
 
 private:
@@ -107,6 +118,7 @@ private:
     std::optional<LoadMenuScene> menu_;
     std::optional<LoadConfirmScene> confirm_;
     int inherited_song_ = 0;
+    std::shared_ptr<const SceneCarry> carry_;
 };
 
 }  // namespace evermore::game

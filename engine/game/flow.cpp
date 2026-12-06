@@ -7,6 +7,7 @@
 #include "game/field_stage.h"
 #include "game/intro_stage.h"
 #include "game/menu_stages.h"
+#include "game/scene_carry.h"
 
 namespace evermore::game {
 
@@ -26,41 +27,52 @@ std::unique_ptr<Scene> Flow::next_scene() const {
         case SceneExit::NameEntry: {
             const auto from =
                 s.kind() == SceneKind::LoadSelect ? NameEntryScene::From::LoadMenu : NameEntryScene::From::Title;
-            return std::make_unique<NameStage>(data_, s.ppu(), s.next_first_frame(), from, s.song());
+            return std::make_unique<NameStage>(data_, s.ppu(), s.next_first_frame(), from, s.song(), s.carry());
         }
         case SceneExit::LoadSelect:
-            return std::make_unique<LoadMenuStage>(data_, s.ppu(), s.next_first_frame(), s.song());
-        case SceneExit::Field: {
+            return std::make_unique<LoadMenuStage>(data_, s.ppu(), s.next_first_frame(), s.song(), s.carry());
+        case SceneExit::Field:
             // Nach der Namenseingabe beginnt das neue Spiel mit dem Vorspann; nach dem Vorspann geht es auf Karte 70.
             if (s.kind() == SceneKind::NameEntry)
-                return std::make_unique<IntroStage>(data_, s.next_first_frame(), s.song(), s.ppu());
-            const bool after_intro = s.kind() == SceneKind::Intro;
-            // Aus dem Lademenü ("Yes") die Karte des Spielstands, sonst der Vorspann.
-            const int map = after_intro                                              ? kIntroEndMap
-                            : s.kind() == SceneKind::LoadSelect && s.info().map >= 0 ? s.info().map
-                                                                                     : kPrologueMap;
-            const Room* room = data_.room(map);
-            if (!room) return nullptr;  // GameData lädt den Vorspann und die Karten gültiger Spielstände; Plätze mit
-            // unbekannter Karte gelten im Lademenü als leer (slot_summary), ohne Karte bliebe die Szene stehen
-            FieldStage::Start start;
-            start.first_frame = s.next_first_frame();
-            start.inherited_song = s.song();
-            if (after_intro) {
-                // Kamera des Vorspanns, wenn er bis Karte 70 kam; Figuren und Skripte der Karte baut die Kartenszene.
-                if (s.info().map == kIntroEndMap) {
-                    start.camera_x = s.info().camera_x;
-                    start.camera_y = s.info().camera_y;
-                }
-                return std::make_unique<FieldStage>(*room, start);
-            }
-            start.camera_x = kPrologueCameraX;
-            start.camera_y = kPrologueCameraY;
-            start.song = kPrologueSong;
-            start.song_delay = kPrologueSongDelay;
-            return std::make_unique<FieldStage>(*room, start);
-        }
+                return std::make_unique<IntroStage>(data_, s.next_first_frame(), s.song(), s.ppu(), s.carry());
+            if (s.kind() == SceneKind::Intro) return after_intro(s);
+            return field_scene(s);
     }
     return nullptr;
+}
+
+std::unique_ptr<Scene> Flow::after_intro(const Scene& s) const {
+    const Room* room = data_.room(kIntroEndMap);
+    if (!room) return nullptr;  // GameData lädt die Karten des Vorspanns immer
+    // Regulär zu Ende: Karte 70 übernimmt Zustand und Bild des Vorspanns wie aus einem Abzug (Figuren, Kamera, HUD,
+    // Textfenster), die Spielerfigur steuert der Spieler.
+    if (const auto carry = s.carry(); carry && s.info().map == kIntroEndMap)
+        return std::make_unique<FieldStage>(data_, *room, s.next_first_frame(), wram_image(*carry), s.ppu());
+    // Rückfall, wo der Nachbau des Vorspanns vorher endet: sichtbar an der Stelle, an der das Original den Spieler
+    // übernimmt (Prüfpunkt 72-erste-spielbare-karte), mit dem Lied der Karte sofort, statt schwarz und still
+    // weiterzumachen.
+    FieldStage::Start start;
+    start.first_frame = s.next_first_frame();
+    start.camera_x = kIntroEndCameraX;
+    start.camera_y = kIntroEndCameraY;
+    start.song = kIntroEndSong;
+    return std::make_unique<FieldStage>(*room, start);
+}
+
+std::unique_ptr<Scene> Flow::field_scene(const Scene& s) const {
+    // Aus dem Lademenü ("Yes") die Karte des Spielstands, sonst der Vorspann.
+    const int map = s.kind() == SceneKind::LoadSelect && s.info().map >= 0 ? s.info().map : kPrologueMap;
+    const Room* room = data_.room(map);
+    if (!room) return nullptr;  // GameData lädt den Vorspann und die Karten gültiger Spielstände; Plätze mit
+    // unbekannter Karte gelten im Lademenü als leer (slot_summary), ohne Karte bliebe die Szene stehen
+    FieldStage::Start start;
+    start.first_frame = s.next_first_frame();
+    start.inherited_song = s.song();
+    start.camera_x = kPrologueCameraX;
+    start.camera_y = kPrologueCameraY;
+    start.song = kPrologueSong;
+    start.song_delay = kPrologueSongDelay;
+    return std::make_unique<FieldStage>(*room, start);
 }
 
 void Flow::enter(std::unique_ptr<Scene> next) {

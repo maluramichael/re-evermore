@@ -1,26 +1,53 @@
 #include "game/intro_stage.h"
 
 #include <string>
+#include <utility>
 
 #include "core/log.h"
+#include "game/scene_carry.h"
 
 namespace evermore::game {
+namespace {
 
-IntroStage::IntroStage(const GameData& data, int first_frame, int inherited_song, const PpuState& before)
+// Das erste schwarze Bild der Namenseingabe ist schon die Zwangsaustastung des Laders von Karte 49: im Orakel
+// Helligkeit 1 in Bild 2618, Karte 49 ($0ADB) und $8F ab 2619 (trace.csv). Die Namenseingabe ist ein Bild nach ihrem
+// ersten schwarzen fertig (NameEntryState::step_brightness). Der erste Durchlauf des Vorspanns zählt vom Laden an.
+constexpr int kLoaderBeforeNameEnd = 1;
+
+// Startspeicher der Skript-VM: die Übergabe von Titel und Namenseingabe als WRAM-Abbild, ohne sie (Einstieg ohne
+// Titel) der Ersatz des Vorspanns.
+std::vector<std::uint8_t> start_memory(const GameData& data, const SceneCarry* carry) {
+    if (carry && !carry->memory.empty()) return wram_image(*carry);
+    return IntroScene::start_memory(data.any_save());
+}
+
+}  // namespace
+
+IntroStage::IntroStage(const GameData& data, int first_frame, int inherited_song, const PpuState& before,
+                       std::shared_ptr<const SceneCarry> carry)
     : data_(data),
       first_frame_(first_frame),
       inherited_song_(inherited_song),
       before_(before),
+      carry_(std::move(carry)),
       scene_(std::make_unique<IntroScene>(
-          data.rom(), [&data](int map) { return data.room(map); }, IntroScene::start_memory(data.any_save()), before_,
-          first_frame + 1)) {}
+          data.rom(), [&data](int map) { return data.room(map); }, start_memory(data, carry_.get()), before_,
+          first_frame - kLoaderBeforeNameEnd)) {
+    // Die Bilder des Laders, die die Namenseingabe schon gezeigt hat (schwarz), holt der Vorspann ohne Anzeige nach.
+    while (scene_->frame() < first_frame) advance();
+}
+
+void IntroStage::advance() {
+    scene_->step();
+    const auto& apu = scene_->apu_commands();
+    for (std::size_t i = sounds_.size(); i < apu.size(); ++i)
+        sounds_.push_back({apu[i].frame, apu[i].cmd, apu[i].p0, apu[i].p1});
+}
 
 void IntroStage::step(std::uint16_t /*buttons*/) {
     // Der Vorspann wertet keine Tasten aus; Ton geht über song() an den Ablauf.
-    scene_->step();
+    advance();
     ++steps_;
-    const auto& apu = scene_->apu_commands();
-    for (std::size_t i = sounds_.size(); i < apu.size(); ++i) sounds_.push_back(apu[i]);
     if (const std::string& e = scene_->script().error; !e.empty() && !logged_)
         log_line("Vorspann: Nachbau endet in Bild " + std::to_string(scene_->frame()) + ": " + e);
     logged_ = !scene_->script().error.empty();
@@ -28,6 +55,15 @@ void IntroStage::step(std::uint16_t /*buttons*/) {
 
 SceneExit IntroStage::exit() const {
     return scene_->done() || !scene_->script().error.empty() ? SceneExit::Field : SceneExit::None;
+}
+
+std::shared_ptr<const SceneCarry> IntroStage::carry() const {
+    // Nur am regulären Ende: wo der Nachbau abbricht, ist der Stand nicht der des Originals (Rückfall im Ablauf).
+    if (!scene_->done()) return nullptr;
+    auto c = std::make_shared<SceneCarry>();
+    c->field = scene_->field_snes().carry();
+    c->memory = scene_->script().mem;
+    return c;
 }
 
 SceneInfo IntroStage::info() const {
@@ -45,10 +81,10 @@ int IntroStage::song() const {
 }
 
 std::unique_ptr<Scene> IntroStage::clone() const {
-    auto copy = std::make_unique<IntroStage>(data_, first_frame_, inherited_song_, before_);
-    for (int i = 0; i < steps_; ++i) copy->scene_->step();
+    auto copy = std::make_unique<IntroStage>(data_, first_frame_, inherited_song_, before_, carry_);
+    for (int i = 0; i < steps_; ++i) copy->advance();
     copy->steps_ = steps_;
-    copy->sounds_ = sounds_;
+    copy->logged_ = logged_;
     return copy;
 }
 

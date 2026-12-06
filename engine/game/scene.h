@@ -8,9 +8,10 @@
 #include <cstdint>
 #include <memory>
 #include <span>
+#include <vector>
 
 #include "gfx/ppu.h"
-#include "scene/sound_command.h"
+#include "scene/field_snes.h"
 
 namespace evermore::game {
 
@@ -23,6 +24,17 @@ struct SceneInfo {
     int map = -1;  // Karte ($0ADB), -1 ohne Karte
     bool has_camera = false;
     int camera_x = 0, camera_y = 0;
+};
+
+// Was eine Szene der nächsten hinterlässt, außer ihrem Bild (ppu(): VRAM, CGRAM, OAM, Register): Beim Szenenwechsel
+// räumt das Original nichts auf, die nächste Szene baut auf den Resten auf und überschreibt nur, was sie selbst
+// schreibt. SNES-Ausgabe und Spielzustand bleiben getrennt (docs/conventions.md).
+struct SceneCarry {
+    // SNES-Ausgabe der letzten Karte: Bank $7F (Raster, Stempel, LZSS-Ring) und Streaming-Puffer (FieldSnes::carry).
+    FieldCarry field;
+    // Spielzustand im WRAM, wie die Skript-VM ihn führt (128 KiB, $7E0000 bei 0): Variablen, Flags, Kamera, Slots,
+    // Palettenpuffer, Namen. Bank $7F steht hier nicht, sie ist SNES-Ausgabe (field).
+    std::vector<std::uint8_t> memory;
 };
 
 // Kommando an den Soundtreiber, das eine Szene in Bild frame schickt (Klänge, Lautstärke); Lieder laufen über song().
@@ -49,6 +61,8 @@ public:
     // Alle Kommandos an den Soundtreiber seit Beginn der Szene, in Reihenfolge (der Ablauf schickt die neuen weiter).
     virtual std::span<const SoundCommand> sounds() const { return {}; }
     virtual SceneExit exit() const = 0;
+    // Übergabe an die nächste Szene, wenn exit() sie verlangt; nullptr: nichts (Einschaltzustand).
+    virtual std::shared_ptr<const SceneCarry> carry() const { return nullptr; }
     virtual std::unique_ptr<Scene> clone() const = 0;
 
 protected:

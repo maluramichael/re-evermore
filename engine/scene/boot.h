@@ -94,6 +94,8 @@ public:
     const TitleSound& sound() const { return sound_; }
     // Übergabe an die nächste Karte (Bank $7F, Streaming-Puffer der Titelszene).
     FieldCarry carry() const { return snes_ ? snes_->carry() : FieldCarry{}; }
+    // Karte der Titelszene (Zustand mit Palettenpuffer $7E6187), nullptr vor dem Laden; Übergabe an die nächste Szene.
+    const Field* title_field() const { return field_ ? &*field_ : nullptr; }
     // Spielzustand der Titelszene (Skriptvariablen, Kamera, Helligkeit, Figuren) im Speicher der VM.
     const script::Vm& script() const { return vm_; }
     // Was ein Durchlauf des Originals von der CPU-Zeit übernimmt: den Zufall ($0133-$0139), den das Spiel auch in der

@@ -12,13 +12,20 @@
 namespace evermore::game {
 
 constexpr int kIntroEndMap = 70;  // Omnitopia: hier steuert der Spieler nach dem Vorspann den Jungen
+// Wo das Original den Spieler übernimmt (Prüfpunkt 72-erste-spielbare-karte: cam_x 368, cam_y 128, Lied 23).
+constexpr int kIntroEndCameraX = 368;
+constexpr int kIntroEndCameraY = 128;
+constexpr int kIntroEndSong = 23;
 
 class IntroStage final : public Scene {
 public:
-    // first_frame: letztes Bild der vorigen Szene; im nächsten lädt das neue Spiel Karte 49.
-    // before: Bild der vorigen Szene (VRAM-Reste und Farben bleiben wie im Original).
-    IntroStage(const GameData& data, int first_frame, int inherited_song, const PpuState& before);
-    IntroStage(GameData&&, int, int, const PpuState&) = delete;  // hält eine Referenz auf die Daten
+    // first_frame: letztes Bild der vorigen Szene (Namenseingabe fertig, der Lader von Karte 49 läuft schon seit dem
+    // Bild davor). before: Bild der vorigen Szene (VRAM-Reste und Farben bleiben wie im Original). carry: Übergabe von
+    // Titel und Namenseingabe (Speicher der VM, Palettenpuffer, Bank $7F); nullptr: IntroScene::start_memory.
+    IntroStage(const GameData& data, int first_frame, int inherited_song, const PpuState& before,
+               std::shared_ptr<const SceneCarry> carry = nullptr);
+    IntroStage(GameData&&, int, int, const PpuState&,
+               std::shared_ptr<const SceneCarry> = nullptr) = delete;  // hält eine Referenz auf die Daten
 
     SceneKind kind() const override { return SceneKind::Intro; }
     const char* name() const override { return "INTRO"; }
@@ -31,16 +38,21 @@ public:
     // Nach dem Vorspann (IntroScene::done) oder wo der Nachbau endet (Befehl ohne Nachbau, Vm::error) geht es auf
     // Karte 70 weiter (kIntroEndMap), statt dass das Bild still stehen bleibt.
     SceneExit exit() const override;
+    // Am Ende des Vorspanns: Speicher der VM und Bank $7F der Karte 70 (für die Kartenszene als WRAM-Abbild).
+    std::shared_ptr<const SceneCarry> carry() const override;
     std::unique_ptr<Scene> clone() const override;
 
     const IntroScene& scene() const { return *scene_; }
 
 private:
+    void advance();
+
     const GameData& data_;
     int first_frame_ = 0, inherited_song_ = 0, steps_ = 0;
     std::vector<SoundCommand> sounds_;  // Kommandos der Szene (IntroScene::apu_commands), gespiegelt
     bool logged_ = false;               // Ende des Nachbaus schon im Protokoll
     PpuState before_;
+    std::shared_ptr<const SceneCarry> carry_;
     std::unique_ptr<IntroScene> scene_;
 };
 
