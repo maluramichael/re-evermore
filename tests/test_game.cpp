@@ -466,3 +466,39 @@ EVERMORE_TEST_DATA(game_start_from_checkpoint) {
           "19-name-junge: Namenseingabe in Bild 2287 (Ablauf mit START des Orakels nachgespielt)");
     check(find_checkpoint(root, "gibt-es-nicht").empty(), "unbekannter Prüfpunkt: nicht gefunden");
 }
+
+EVERMORE_TEST_DATA(game_flow_name_entry_fades) {
+    // Vorgabe vom 06.12.2026: der Übergang aus der Namenseingabe soll ein- und ausblenden wie das Original. Über den
+    // Testkanal -keys mit der Belegung aus input.h (Enter = START, S = B): Namenseingabe ab 2173, ein Zeichen, Enter.
+    // Erwartet wie im Orakel (.local/name/oracle_boy): schwarz bis zum Einblenden, Helligkeit 1 bis 15 Bild für Bild,
+    // nach dem Ende 14 bis 1 Bild für Bild, ein schwarzes Bild, erst dann wechselt der Ablauf auf die Karte.
+    const auto data = game_data(rom_dir);
+    if (!data) return check(false, "Europa-ROM geladen");
+    Window w = hidden_window();
+    Game game(*data, std::make_unique<BootStage>(*data), GameSetup{});
+    std::string err;
+    auto script = KeyScript::parse("2153:Enter:2,2300:Up,2310:S,2320:Enter", err);
+    if (!script) return check(false, "-keys gelesen: " + err);
+    game.set_before_step([&](int frame) { script->send(w.hwnd(), frame); });
+    const debug::KeyDown keys = [&w](int vk) { return w.key_down(vk); };
+    std::vector<std::uint8_t> steps;  // Helligkeit der Namenseingabe, Läufe gleicher Werte zusammengefasst
+    std::uint8_t last_before_field = 0;
+    for (int i = 0; i < 4000 && game.flow().scene().kind() != SceneKind::Field; ++i) {
+        const bool was_name = game.flow().scene().kind() == SceneKind::NameEntry;
+        const std::uint8_t before = game.flow().scene().ppu().regs.inidisp;
+        game.update(keys, 1);
+        const SceneKind now = game.flow().scene().kind();
+        const std::uint8_t v = game.flow().scene().ppu().regs.inidisp;
+        if (now == SceneKind::NameEntry && (steps.empty() || steps.back() != v)) steps.push_back(v);
+        if (was_name && now == SceneKind::Field) last_before_field = before;
+    }
+    std::vector<std::uint8_t> want = {0x8F};
+    for (int b = 1; b <= 15; ++b) want.push_back(static_cast<std::uint8_t>(b));
+    for (int b = 14; b >= 1; --b) want.push_back(static_cast<std::uint8_t>(b));
+    want.push_back(0x8F);
+    std::string seen;
+    for (std::uint8_t v : steps) seen += " " + std::to_string(v);
+    check(steps == want, "Namenseingabe: schwarz, einblenden 1-15, ausblenden 14-1, schwarz:" + seen);
+    check(game.flow().scene().kind() == SceneKind::Field && last_before_field == 0x8F,
+          "Wechsel auf die Karte erst im schwarzen Bild");
+}

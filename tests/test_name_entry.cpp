@@ -247,17 +247,19 @@ void run_case(const std::string& rom_dir, const std::string& name, const std::st
     NameEntryScene scene(d, start, kNameFirst);
     const auto inputs = parse_inputs(input_list);
     Compare cmp{o};
-    while (!scene.done() && scene.frame() < last) {
+    std::uint8_t black = 0;  // Helligkeit im letzten Bild
+    while (!scene.done() && scene.frame() <= last) {
         const int in_frame = scene.frame();
         scene.step(inputs.count(in_frame) ? inputs.at(in_frame) : 0);
         const int f = scene.frame();
-        if (f >= last) break;  // im letzten Bild schreibt schon die nächste Szene; dort zählt nur das Schwarz
+        if (f == last) black = scene.state().regs.inidisp;
+        if (f >= last) continue;  // im letzten Bild schreibt schon die nächste Szene; dort zählt nur das Schwarz
         cmp.frame(f, scene.state(), f >= kNameVramFrom);
     }
-    check(scene.state().regs.inidisp == 0x8F && o.regs.count(last) && !o.regs[last].empty() && o.regs[last][0] == 0x8F,
-          name + ": letztes Bild schwarz (Zwangsaustastung) wie im Orakel");
-    check(scene.done() && scene.frame() == last,
-          name + ": Szene endet mit Bild " + std::to_string(last) + ", Stand " + std::to_string(scene.frame()));
+    check(black == 0x8F && o.regs.count(last) && !o.regs[last].empty() && o.regs[last][0] == 0x8F,
+          name + ": Bild " + std::to_string(last) + " schwarz (Zwangsaustastung) wie im Orakel");
+    check(scene.done() && scene.frame() == last + 1,
+          name + ": fertig ein Bild danach (" + std::to_string(last + 1) + "), Stand " + std::to_string(scene.frame()));
     check(scene.name() == std::vector<std::uint8_t>(expect.begin(), expect.end()),
           name + ": eingegebener Name " + expect);
     cmp.report(name, "name_entry_frames_" + name);
