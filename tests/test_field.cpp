@@ -525,6 +525,7 @@ EVERMORE_TEST_DATA(field_sequence_matches_capture) {
     }
     replay.finish();
     if (replay.total_frames() == 0) return skip("kein Bild der Aufnahme auf einer Feldkarte verglichen");
+    if (replay.bank_checked() == 0) return skip("keine Abzüge von Bank $7F beim Füllen in der Aufnahme");
     check(replay.bank_ok() == replay.bank_checked(), "Bank $7F bis $A000 beim Füllen gleich in " +
                                                          std::to_string(replay.bank_ok()) + " von " +
                                                          std::to_string(replay.bank_checked()) + " Abzügen");
