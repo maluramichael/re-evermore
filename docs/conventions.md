@@ -1,0 +1,38 @@
+# Code-Regeln
+
+Vorgabe vom 06.12.2026: "Der Code muss so clean und best practices wie möglich sein." Diese Regeln gelten für jeden Commit, auch für Agents. Was ein Werkzeug prüft, steht dabei.
+
+## Aufbau
+
+- Abhängigkeiten nur von oben nach unten (docs/plan.md, Aufbau). Keine Kreise, kein Rückgriff von `core`, `codec`, `world` auf Fenster, Grafik oder Szenen.
+- Spiellogik, Skript-VM, Figuren und Menüs halten Zustand mit Bedeutung (Karte, Kamera, Figur an x/y mit Animationsbild, Fenster, Cursor). Nur die SNES-Ausgabe macht daraus `PpuState` (VRAM, OAM, CGRAM, Register). Spiellogik fasst nie VRAM, OAM oder Register an (docs/plan.md, "Weg zur eigenen Engine").
+- Was nur der Byte-Gleichheit mit dem Original dient (Registerreste, Ringpuffer-Altlasten, Reihenfolge von Schreibzugriffen), steht in der SNES-Ausgabe und ist dort so kommentiert.
+- Die Grafikschicht ist austauschbar: Fenster und Szenen kennen nur die Schnittstelle `Presenter`.
+- Eine Aufgabe je Datei und je Funktion. Richtwerte: Funktion bis 60 Zeilen, Datei bis 800 Zeilen. Wer darüber liegt, begründet es oder teilt.
+- Kein doppelter Code: gemeinsame Helfer (Bytes lesen, ROM-Adressen umrechnen, BGR555) liegen einmal in `core` oder `codec`.
+
+## C++
+
+- C++20, `/W4 /WX /permissive-`, keine Warnung abschalten außer in `third_party`.
+- RAII für jede Ressource (Handles, COM über `Microsoft::WRL::ComPtr`), kein rohes `new`/`delete`, kein `malloc`.
+- Sichten als `std::span`/`std::string_view`, Besitz als Wert, `std::vector` oder `std::unique_ptr`.
+- `const` überall, wo es geht; `enum class` statt loser Zahlen; `constexpr` für Tabellen und Konstanten.
+- Keine globalen veränderlichen Variablen. Makros nur für Testregistrierung, Ressourcen-IDs (.rc) und Build-Schalter.
+- Fehler: Ladefehler der ROM und kaputte Daten werfen an der Extraktionsgrenze (`std::runtime_error` mit Adresse im Text); im Spiel-Takt wird nicht geworfen.
+- Namen: Typen `PascalCase`, Funktionen und Variablen `snake_case`, Member mit `_` am Ende, Konstanten `kName`.
+- ROM-Adressen als benannte Konstanten mit der SNES-Adresse im Namen oder Kommentar (`$92:8000`), keine nackten Zahlen im Code.
+
+## Form
+
+- Formatierung: `.clang-format`, Werkzeug `pwsh -File tools/format.ps1` (prüfen mit `-Check`). Neue und geänderte Dateien vor dem Commit formatieren.
+- Kommentare deutsch mit echten Umlauten, keine Em-Dashes (U+2014). Sie sagen, warum etwas so ist und woher es kommt (Adresse, Abzug, Quelle), nicht, was die nächste Zeile tut.
+- Doppelte Typnamen zwischen Modulen prüft `tools/check-names.ps1` (läuft in `build.ps1`).
+
+## Tests
+
+- Jede nicht triviale Logik hat einen Test. Gleichheit mit dem Original wird gegen Orakel-Abzüge geprüft; ohne Spieldaten gilt der Fall als übersprungen (`skip()`), nie als bestanden.
+- Tests laufen unsichtbar im Hintergrundmodus und ohne Ton.
+
+## Review
+
+- Jeder Agent-Branch wird vor dem Merge gegen diese Regeln und auf Fehler geprüft (Review-Agent auf dem Diff). Funde werden vor dem Merge behoben oder als Ticket festgehalten.
