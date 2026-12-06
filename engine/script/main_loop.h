@@ -23,8 +23,10 @@ void place_camera(Vm& vm);
 // $0106 je Durchlauf eine Stufe auf das Ziel im unteren Byte zu (höchstens $0B8B).
 void step_fade(Vm& vm);
 
-// Spielstand-Grundwerte ($808CC1), soweit Skripte sie lesen: Variable $2DD ($2535) = 1. Die Titelszene fragt
-// Bit 0 und 1 davon ab ($93:E455); die Bedeutung ist noch offen.
-void init_game_variables(Vm& vm);
+// Grundwerte beim Einschalten, soweit Skripte sie lesen:
+// - Flag $492 = kein gültiger Spielstand im SRAM ($808B76 nach der Prüfung $8DC663). Die Titelszene führt damit
+//   von "Press START" direkt zur Namenseingabe statt ins Ladmenü.
+// - Variable $2DD ($2535) = 1 ($808D15). Die Titelszene fragt Bit 0 und 1 ab ($93:E455), Bedeutung noch offen.
+void init_game_variables(Vm& vm, bool save_present);
 
 }  // namespace evermore::script

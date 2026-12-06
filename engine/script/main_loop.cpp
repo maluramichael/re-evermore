@@ -74,8 +74,10 @@ void place_camera(Vm& vm) {
     vm.w16(kScrollY, y);
 }
 
-void init_game_variables(Vm& vm) {
-    constexpr std::uint16_t kVar2DD = kVarsA + 0x2DD;  // $808D15
+void init_game_variables(Vm& vm, bool save_present) {
+    constexpr std::uint16_t kFlagNoSave = 0x492;
+    constexpr std::uint16_t kVar2DD = kVarsA + 0x2DD;
+    if (!save_present) vm.mem[kVarsA + (kFlagNoSave >> 3)] |= 1u << (kFlagNoSave & 7);
     vm.w16(kVar2DD, 1);
 }
 

@@ -84,7 +84,8 @@ namespace {
 struct TraceTick {
     int frame = 0;
     std::map<std::string, std::uint32_t> v;
-    std::string flags;  // $22EB-$22F3 als Hex
+    std::string flags;  // $22E9-$22F3 als Hex
+    std::string rng;    // $0133-$013A als Hex
 };
 
 std::vector<TraceTick> load_trace(const std::string& path) {
@@ -98,10 +99,13 @@ std::vector<TraceTick> load_trace(const std::string& path) {
         while (s >> kv) {
             const auto eq = kv.find('=');
             if (eq == std::string::npos) continue;
-            if (kv.substr(0, eq) == "fl")
+            const std::string key = kv.substr(0, eq);
+            if (key == "fl")
                 t.flags = kv.substr(eq + 1);
+            else if (key == "rng")
+                t.rng = kv.substr(eq + 1);
             else
-                t.v[kv.substr(0, eq)] = std::stoul(kv.substr(eq + 1), nullptr, 16);
+                t.v[key] = std::stoul(kv.substr(eq + 1), nullptr, 16);
         }
         out.push_back(t);
     }
@@ -120,11 +124,13 @@ std::map<std::string, std::uint32_t> engine_view(const Vm& vm) {
     }
     return m;
 }
-std::string engine_flags(const Vm& vm) {
+// Bytes first..last des Speichers als Hex, wie im Mitschnitt
+std::string hex_bytes(const Vm& vm, std::uint16_t first, std::uint16_t last) {
     std::string out;
-    for (std::uint16_t a = 0x22EB; a <= 0x22F3; ++a) out += std::format("{:02X}", vm.mem[a]);
+    for (std::uint32_t a = first; a <= last; ++a) out += std::format("{:02X}", vm.mem[a]);
     return out;
 }
+constexpr std::uint16_t kFlagsFirst = kVarsA + 0x91, kFlagsLast = kVarsA + 0x9B;  // Flags $488-$4DF
 
 // Erster Unterschied zwischen Engine und Mitschnitt, leer bei Gleichheit
 std::string compare_tick(const Vm& vm, const TraceTick& t) {
@@ -136,8 +142,10 @@ std::string compare_tick(const Vm& vm, const TraceTick& t) {
         if (it == e.end() || it->second != val)
             return std::format("Bild {}: {} = {:X} statt {:X}", t.frame, key, it == e.end() ? 0u : it->second, val);
     }
-    if (engine_flags(vm) != t.flags)
-        return std::format("Bild {}: Flags {} statt {}", t.frame, engine_flags(vm), t.flags);
+    const std::string flags = hex_bytes(vm, kFlagsFirst, kFlagsLast);
+    if (flags != t.flags) return std::format("Bild {}: Flags {} statt {}", t.frame, flags, t.flags);
+    // Den Zufall ($0133-$013A) ziehen im Original je Takt auch Figuren und Karte, ein- bis viermal (Mitschnitt,
+    // rng=). Die VM allein kann ihn daher nicht treffen; der Blitz bekommt ihn als Parameter.
     return {};
 }
 }  // namespace
@@ -157,7 +165,7 @@ EVERMORE_TEST_DATA(script_title_matches_mesen) {
     const Room room = read_room(rom, 97);
     Vm vm(rom);
     install_title_ops(vm);
-    init_game_variables(vm);
+    init_game_variables(vm, false);  // das Orakel löscht das SRAM
     set_map_bounds(vm,
                    {0, 0, static_cast<std::uint16_t>(room.width * 16), static_cast<std::uint16_t>(room.height * 16)});
     vm.w32(kTick, 1);
