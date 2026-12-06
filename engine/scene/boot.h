@@ -1,0 +1,78 @@
+#pragma once
+// Einschalten bis zum Titelbild als Szene (Slice 1, Schritte S1 und S2, docs/plan.md).
+//
+// Die Szene baut Bild für Bild den PpuState so, wie ihn das Spiel ab dem Einschalten (Kaltstart, ohne Eingabe)
+// aufbaut: dieselben Registerschreibungen in derselben Reihenfolge, dieselben VRAM- und CGRAM-Inhalte, derselbe
+// Takt. Kein ROM-Code läuft: Grafik, Paletten, Tilemaps und Tabellen kommen über extract_boot() aus der ROM, die
+// Abläufe sind aus dem Spielcode nachgebaut (Herleitung mit Adressen: secret-of-evermore-re/docs/title.md).
+//
+// Bildnummer F wie im Orakel: ppu.frameCount von Mesen2 am Bildanfang, das erste Bild nach dem Einschalten ist F = 1.
+// Die Europa-ROM läuft mit 50 Hz (PAL), alle Bildzahlen sind PAL-Bilder. state() ist der Stand am Anfang von Bild F.
+#include <array>
+#include <cstdint>
+#include <vector>
+
+#include "codec/codecs.h"
+#include "gfx/ppu.h"
+#include "scene/ppu_writer.h"
+
+namespace evermore {
+
+// Daten des Squaresoft-Logos ($80B5B6), einmal aus der ROM gelesen.
+struct BootData {
+    std::vector<std::uint8_t> logo_chr;      // $C7:0100, LZSS, 0x1800 Byte, 4bpp für BG1/BG2 -> VRAM $8000
+    std::vector<std::uint8_t> logo_map;      // $C7:13A0, LZSS, 0x800 Byte, Tilemap BG1/BG2 -> VRAM $0000
+    std::vector<std::uint8_t> presents_chr;  // $C7:163B, LZSS, 0x1400 Byte, 2bpp für BG3 -> VRAM $4000
+    std::array<std::uint8_t, 0x60> presents_map{};  // $C7:1B2D, drei Tilemap-Zeilen zu 16 Einträgen ("PRESENTS")
+    std::array<std::uint16_t, 256> palette{};       // $C7:0000, ganze CGRAM
+    std::array<std::uint16_t, 4> palette_head{};    // $C7:1633, Farben 0-3
+    std::array<std::int16_t, 32> wobble1{}, wobble2{};  // $80B531, $80B551: Wellentabellen der Logo-Schleife
+};
+
+// Liest die Daten aus der kopflosen Europa-ROM. Wirft bei zu kurzer oder falscher ROM.
+BootData extract_boot(Bytes rom);
+
+class BootScene {
+public:
+    explicit BootScene(const BootData& data);
+
+    int frame() const { return frame_; }
+    const PpuState& state() const { return ppu_; }
+    // Ein Bild weiter: führt aus, was das Spiel zwischen dem Anfang von Bild F und dem von F + 1 tut (NMI-Kopie der
+    // Schattenregister, danach die Arbeit der Hauptschleife in der Austastlücke).
+    void step();
+
+    // Letztes Bild, das die Szene bisher nachbaut (danach beginnt der Aufbau des Titels mit Karte 97).
+    static constexpr int kLastFrame = 388;
+
+private:
+    // Schattenregister im WRAM, die der NMI-Handler ($80823E) jedes Bild in die PPU kopiert.
+    struct Shadows {
+        std::uint8_t inidisp = 0x8F;               // $0106
+        std::array<std::uint16_t, 4> hofs{};        // $010E, $0112, $0116, $011A
+        std::array<std::uint16_t, 4> vofs{};        // $0110, $0114, $0118, $011C
+        std::uint8_t w12sel = 0, w34sel = 0, wobjsel = 0;  // $0122-$0124
+    };
+
+    void reset_registers();
+    void nmi_copy();
+    void logo_registers();
+    void logo_upload_presents();
+    void logo_upload_rest();
+    void logo_iteration_before_nmi();
+    void logo_iteration_after_nmi();
+    void vram_copy(unsigned byte_addr, const std::uint8_t* src, std::size_t n);
+
+    const BootData& d_;
+    PpuState ppu_;
+    PpuRegWriter writer_;
+    Shadows sh_;
+    int frame_ = 1;
+    bool nmi_on_ = false;
+    // Zustand der Logo-Schleife $80B66B (direkte Seite $02-$0E).
+    std::uint16_t x1_ = 0, y1_ = 0, x2_ = 0, y2_ = 0, wobble_ = 0, fade_ = 0;
+    bool loop_on_ = false;
+    int loop_end_ = 0;  // letztes Bild der Schleife
+};
+
+}  // namespace evermore

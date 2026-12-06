@@ -5,6 +5,8 @@ add_library(evermore_engine STATIC
   core/log.cpp core/log.h
   core/sha1.cpp core/sha1.h
   codec/codecs.cpp codec/codecs.h
+  scene/boot.cpp scene/boot.h
+  scene/ppu_writer.cpp scene/ppu_writer.h
   gfx/image.cpp gfx/image.h
   gfx/ppu.h
   gfx/room_draw.cpp gfx/room_draw.h
