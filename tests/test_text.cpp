@@ -16,6 +16,7 @@
 #include "text/dialogue.h"
 #include "text/font.h"
 #include "text/window.h"
+#include "text/window_snes.h"
 
 using namespace evermore;
 using evermore::test::check;
@@ -50,7 +51,9 @@ EVERMORE_TEST(text_expand_synthetic) {
     // Folgetabelle mit "Hello!": prev 0 Nibble 1 -> 'H', danach Eintrag 0 (Nibble 14 einmal, 15 zweimal),
     // ein ausgerichtetes Literal 'o', Nibble 3 -> '!', ein Literal 0 beendet.
     std::vector<std::uint8_t> rom(kTextFollowTable + 256 * 14 + 0x100, 0);
-    auto f = [&](unsigned prev, unsigned slot, char c) { rom[kTextFollowTable + 14 * prev + slot] = static_cast<std::uint8_t>(c); };
+    auto f = [&](unsigned prev, unsigned slot, char c) {
+        rom[kTextFollowTable + 14 * prev + slot] = static_cast<std::uint8_t>(c);
+    };
     f(0, 1, 'H');
     f('H', 0, 'e');
     f('e', 0, 'l');
@@ -78,23 +81,26 @@ EVERMORE_TEST(text_tokens_synthetic) {
           "Leerzeichen und Name des Jungen");
     check(text_readable(raw) == "{SLOW}Hi{PAUSE:1F} {NAME:Boy}{BR}é…{END}", "lesbare Form");
     check(glyph_index('A') == 0x21 && glyph_index(0xC0) == 0x67 && glyph_index(0xF3) == 0x9A, "Glyphenindex");
-    check(text_pause_frames(0x3D, 0x80) == 0x1E && text_pause_frames(0x69, 0x81) == 180, "Pausenlänge mit drittem Byte");
+    check(text_pause_frames(0x3D, 0x80) == 0x1E && text_pause_frames(0x69, 0x81) == 180,
+          "Pausenlänge mit drittem Byte");
 }
 
 EVERMORE_TEST_DATA(text_fonts) {
     const auto rom = load_europe(rom_dir);
     if (rom.empty()) return check(false, "Europa-ROM geladen");
     const Font f0 = read_font(rom, 0), f1 = read_font(rom, 1);
-    check(f0.height == 12 && f0.columns == 2 && f1.height == 12 && f1.columns == 2, "zwei Schriften, 12 Zeilen, 2 Spalten");
+    check(f0.height == 12 && f0.columns == 2 && f1.height == 12 && f1.columns == 2,
+          "zwei Schriften, 12 Zeilen, 2 Spalten");
     const Glyph& a = f0.glyphs[glyph_index('A')];
     check(a.width == 6 && a.rows[1] == 0x7800 && a.rows[2] == 0xCC00, "Schrift 0: 'A' 6 Pixel breit");
     check(f0.glyphs[glyph_index('W')].width == 10 && f1.glyphs[glyph_index('i')].width == 1, "Breiten aus der Tabelle");
 }
 
-EVERMORE_TEST_DATA(text_all_match_python) {
-    const auto rom = load_europe(rom_dir);
-    if (rom.empty()) return check(false, "Europa-ROM geladen");
-    int decoded = 0;
+namespace {
+
+// Alle Texte entpacken; Fehler werden als Prüfung gemeldet.
+std::vector<std::vector<std::uint8_t>> decode_all(const std::vector<std::uint8_t>& rom, int& decoded) {
+    decoded = 0;
     std::vector<std::vector<std::uint8_t>> raws(kTextCount);
     for (int i = 0; i < kTextCount; ++i) {
         try {
@@ -104,16 +110,35 @@ EVERMORE_TEST_DATA(text_all_match_python) {
             check(false, "Text " + std::to_string(i) + ": " + e.what());
         }
     }
+    return raws;
+}
+
+}  // namespace
+
+EVERMORE_TEST_DATA(text_all_decode) {
+    const auto rom = load_europe(rom_dir);
+    if (rom.empty()) return check(false, "Europa-ROM geladen");
+    int decoded = 0;
+    const auto raws = decode_all(rom, decoded);
     check(decoded == kTextCount, "alle 3080 Texte entpackt (" + std::to_string(decoded) + ")");
     check(text_readable(raws[533]).find("That was some landing!") != std::string::npos, "Text 533: Bruchlandung");
+    // Der Setzer endet bei 0x88, 0x89, 0x95, wo das Spiel hängen bliebe (text/window.cpp); kein Text enthält sie.
+    int hang = 0;
+    for (const auto& raw : raws)
+        for (const TextToken& t : text_tokens(raw))
+            hang += t.kind == TextTokenKind::Control && (t.code == 0x88 || t.code == 0x89 || t.code == 0x95);
+    check(hang == 0, "kein Text mit 0x88, 0x89 oder 0x95 (" + std::to_string(hang) + ")");
+}
 
-    // Vergleich mit der Python-Ausgabe (Bytes und lesbare Form), nur wenn die lokale Referenz da ist.
+// Vergleich mit der Python-Ausgabe (Bytes und lesbare Form), nur mit der lokalen Referenz.
+EVERMORE_TEST_DATA(text_all_match_python) {
     const std::string ref = rom_dir + "/../text/dialogue_ref.txt";
     std::ifstream in(ref, std::ios::binary);
-    if (!in) {
-        std::printf("  Hinweis: %s fehlt (tools/text_dump.py --ref), Vergleich mit Python ausgelassen\n", ref.c_str());
-        return;
-    }
+    if (!in) return evermore::test::skip(ref + " fehlt (tools/text_dump.py --ref)");
+    const auto rom = load_europe(rom_dir);
+    if (rom.empty()) return check(false, "Europa-ROM geladen");
+    int decoded = 0;
+    const auto raws = decode_all(rom, decoded);
     int same = 0, lines = 0;
     std::string line;
     while (std::getline(in, line)) {
@@ -123,9 +148,12 @@ EVERMORE_TEST_DATA(text_all_match_python) {
         const int id = std::stoi(line.substr(0, t1));
         ++lines;
         if (id < 0 || id >= kTextCount) continue;
-        const bool ok = line.substr(t1 + 1, t2 - t1 - 1) == hex(raws[id]) && line.substr(t2 + 1) == text_readable(raws[id]);
-        if (ok) ++same;
-        else if (lines - same <= 3) check(false, "Text " + std::to_string(id) + " weicht von Python ab");
+        const bool ok =
+            line.substr(t1 + 1, t2 - t1 - 1) == hex(raws[id]) && line.substr(t2 + 1) == text_readable(raws[id]);
+        if (ok)
+            ++same;
+        else if (lines - same <= 3)
+            check(false, "Text " + std::to_string(id) + " weicht von Python ab");
     }
     check(lines == kTextCount && same == kTextCount,
           "alle Texte gleich der Python-Ausgabe (" + std::to_string(same) + " von " + std::to_string(lines) + ")");
@@ -137,20 +165,20 @@ namespace {
 // Ein Textfenster an einem Prüfpunkt: die Fensterdefinition, wie das Spiel sie anlegt (aus der Fensterstruktur im
 // WRAM des Abzugs abgelesen und dort geprüft), und was hineingeschrieben wird. Nur IDs und Offsets, kein Spieltext.
 struct TextPiece {
-    int id;            // Text-ID, oder -1 für einen unkomprimierten String am Dateioffset off
+    int id;  // Text-ID, oder -1 für einen unkomprimierten String am Dateioffset off
     std::size_t off;
     int font;
 };
 
 struct WindowCase {
-    const char* dump;        // .local/text/oracle/<dump>_{vram,wram}.bin
-    unsigned wram;           // Fensterstruktur im WRAM ($7E:xxxx)
+    const char* dump;  // .local/text/oracle/<dump>_{vram,wram}.bin
+    unsigned wram;     // Fensterstruktur im WRAM ($7E:xxxx)
     int map_row, map_col, vram_word, width, height, margin, top, line_gap;
-    unsigned flags;          // Flags vor dem ersten Text (0x10: der Aufrufer zentriert)
+    unsigned flags;  // Flags vor dem ersten Text (0x10: der Aufrufer zentriert)
     std::vector<TextPiece> texts;
-    int stops;               // letzter Text bis zu diesem Halt (0: bis zum Ende)
-    bool grid;               // Zeichenraster der Namenseingabe statt Text
-    bool border;             // Rahmen um das Fenster
+    int stops;    // letzter Text bis zu diesem Halt (0: bis zum Ende)
+    bool grid;    // Zeichenraster der Namenseingabe statt Text
+    bool border;  // Rahmen um das Fenster
 };
 
 // Namenseingabe (START im Titel, leerer Spielstand), Abspann im Vorspann, Untertitel im Vorspann (Podunk 1965).
@@ -159,7 +187,21 @@ const std::vector<WindowCase> kWindowCases = {
     {"name_entry", 0x379, 5, 2, 0x0E80, 13, 2, 0, 2, 1, 0, {}, 0, false, true},
     {"name_entry", 0x3A5, 9, 2, 0x1100, 28, 8, 0, 4, 1, 0, {}, 0, true, true},
     {"name_entry", 0x435, 19, 2, 0x1880, 28, 6, 0, 4, 1, 0, {{-1, 0x5207A, 0}}, 0, false, true},
-    {"credits_1", 0x34D, 4, 4, 0x0C00, 24, 20, 4, 4, 0, 0, {{418, 0, 1}, {419, 0, 0}, {420, 0, 1}, {421, 0, 0}}, 0, false, false},
+    {"credits_1",
+     0x34D,
+     4,
+     4,
+     0x0C00,
+     24,
+     20,
+     4,
+     4,
+     0,
+     0,
+     {{418, 0, 1}, {419, 0, 0}, {420, 0, 1}, {421, 0, 0}},
+     0,
+     false,
+     false},
     {"intro_494", 0x34D, 10, 4, 0x0C00, 24, 6, 4, 4, 0, 0x10, {{494, 0, 0}}, 0, false, false},
     {"intro_495", 0x34D, 10, 4, 0x0C00, 24, 6, 4, 4, 0, 0x10, {{495, 0, 0}}, 0, false, false},
     {"intro_498", 0x34D, 21, 6, 0x0C00, 20, 6, 4, 4, 0, 0, {{498, 0, 0}}, 1, false, false},
@@ -179,12 +221,13 @@ TextWindow make_window(const WindowCase& c) {
     w.margin = c.margin;
     w.top = c.top;
     w.flags = c.flags;
-    w.map_row = c.map_row;
-    w.map_col = c.map_col;
-    w.vram_word = c.vram_word;
     w.width = c.width;
     w.height = c.height;
     return w;
+}
+
+WindowPlacement make_placement(const WindowCase& c) {
+    return {c.map_row, c.map_col, c.vram_word, 0};
 }
 
 }  // namespace
@@ -201,19 +244,18 @@ EVERMORE_TEST(text_window_synthetic) {
     TextWindow w;
     w.width = 2;
     w.height = 1;
-    w.vram_word = 0x10;
-    w.map_row = 1;
-    w.map_col = 3;
+    const WindowPlacement p{1, 3, 0x10, 0};
     w.tiles.assign(32, 0);
     w.x = 3;
     w.y = 0;
     text_blit(w, f, 0x21, w.x, w.y);
-    check(w.tiles[0] == 0x1C && w.tiles[1] == 0x00 && w.tiles[2] == 0x00 && w.tiles[3] == 0x0E, "Glyphe Farbe 1, Schatten Farbe 2");
+    check(w.tiles[0] == 0x1C && w.tiles[1] == 0x00 && w.tiles[2] == 0x00 && w.tiles[3] == 0x0E,
+          "Glyphe Farbe 1, Schatten Farbe 2");
     std::vector<std::uint8_t> vram(0x10000, 0);
-    text_window_tilemap(w, vram);
+    text_window_tilemap(w, p, vram);
     const std::size_t m = 0x1000 + (1 * 32 + 3) * 2;
     check(vram[m] == 0x02 && vram[m + 1] == 0x20 && vram[m + 2] == 0x03, "Tilemap: Kachel vram_word / 8, Priorität");
-    text_window_border(w, vram);
+    text_window_border(w, p, vram);
     check(vram[0x1000 + (0 * 32 + 2) * 2] == 0xF0 && vram[0x1000 + (2 * 32 + 5) * 2] == 0xF7, "Rahmen um das Fenster");
 }
 
@@ -234,14 +276,16 @@ EVERMORE_TEST_DATA(text_windows_match_oracle) {
         char name[64];
         std::snprintf(name, sizeof name, "%s $%04X", c.dump, c.wram);
         TextWindow w = make_window(c);
+        const WindowPlacement p = make_placement(c);
         // Die Definition muss der Fensterstruktur im WRAM des Abzugs entsprechen.
         auto f16 = [&](int o) { return wram[c.wram + o] | wram[c.wram + o + 1] << 8; };
         const bool def_ok = f16(0x04) == w.space && f16(0x06) == w.spacing && f16(0x08) == w.line_gap &&
-                            f16(0x0A) == w.margin && f16(0x0C) == w.top && f16(0x14) == w.map_row &&
-                            f16(0x16) == w.map_col && f16(0x1A) == w.vram_word && f16(0x1C) == w.width &&
-                            f16(0x1E) == w.height && f16(0x26) == w.pattern && f16(0x28) == w.attr;
+                            f16(0x0A) == w.margin && f16(0x0C) == w.top && f16(0x14) == p.map_row &&
+                            f16(0x16) == p.map_col && f16(0x1A) == p.vram_word && f16(0x1C) == w.width &&
+                            f16(0x1E) == w.height && f16(0x26) == kWindowPattern0 && f16(0x28) == p.attr;
         check(def_ok, std::string(name) + ": Fensterdefinition gleich der Struktur im WRAM");
-        text_window_clear(w, rom);
+        w.pattern = window_pattern(rom);
+        text_window_clear(w);
         if (c.grid) {
             const auto codes = name_chars(rom);
             text_draw_grid(w, fonts[0], codes, f16(0x2E));
@@ -249,25 +293,26 @@ EVERMORE_TEST_DATA(text_windows_match_oracle) {
         for (size_t i = 0; i < c.texts.size(); ++i) {
             const TextPiece& t = c.texts[i];
             std::vector<std::uint8_t> raw;
-            if (t.id >= 0) raw = text_raw(rom, t.id);
+            if (t.id >= 0)
+                raw = text_raw(rom, t.id);
             else
                 for (std::size_t o = t.off;; ++o) {
                     raw.push_back(rom[o]);
                     if (!rom[o]) break;
                 }
             const bool last = i + 1 == c.texts.size();
-            text_draw(w, fonts[t.font], rom, raw, last && c.stops ? c.stops : 1 << 30);
+            text_draw(w, fonts[t.font], raw, last && c.stops ? c.stops : 1 << 30);
         }
         // Kacheln
-        const std::size_t base = static_cast<std::size_t>(w.vram_word) * 2;
+        const std::size_t base = static_cast<std::size_t>(p.vram_word) * 2;
         size_t eq = 0;
         for (size_t i = 0; i < w.tiles.size(); ++i) eq += w.tiles[i] == vram[base + i] ? 1 : 0;
         // Tilemap im Rechteck des Fensters, mit Rahmen
         std::vector<std::uint8_t> map(0x10000, 0);
-        text_window_tilemap(w, map);
-        if (c.border) text_window_border(w, map);
-        const int r0 = w.map_row - (c.border ? 1 : 0), c0 = w.map_col - (c.border ? 1 : 0);
-        const int r1 = w.map_row + w.height + (c.border ? 1 : 0), c1 = w.map_col + w.width + (c.border ? 1 : 0);
+        text_window_tilemap(w, p, map);
+        if (c.border) text_window_border(w, p, map);
+        const int r0 = p.map_row - (c.border ? 1 : 0), c0 = p.map_col - (c.border ? 1 : 0);
+        const int r1 = p.map_row + w.height + (c.border ? 1 : 0), c1 = p.map_col + w.width + (c.border ? 1 : 0);
         bool map_ok = true;
         for (int r = r0; r < r1; ++r)
             for (int col = c0; col < c1; ++col) {
@@ -280,6 +325,7 @@ EVERMORE_TEST_DATA(text_windows_match_oracle) {
                       (map_ok ? ", Tilemap gleich" : ", Tilemap weicht ab"));
     }
     if (run == 0) return evermore::test::skip("keine Textfenster-Abzüge in " + dir + " (tools/text_probe.py)");
-    check(same == run, "alle Textfenster gleich dem Spiel (" + std::to_string(same) + " von " + std::to_string(run) + ")");
+    check(same == run,
+          "alle Textfenster gleich dem Spiel (" + std::to_string(same) + " von " + std::to_string(run) + ")");
     if (run) evermore::test::progress("text_windows_oracle", same, run);
 }

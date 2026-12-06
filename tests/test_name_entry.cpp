@@ -21,8 +21,8 @@
 #include "check.h"
 #include "rom/rom_check.h"
 #include "save/sram.h"
-#include "scene/load_menu.h"
-#include "scene/name_entry.h"
+#include "scene/load_menu_snes.h"
+#include "scene/name_entry_snes.h"
 
 using namespace evermore;
 using evermore::test::check;
@@ -56,10 +56,9 @@ std::string inputs_ext() {
 }
 
 std::map<int, std::uint16_t> parse_inputs(const std::string& s) {
-    const std::map<std::string, unsigned> bits = {{"b", 0x8000},     {"y", 0x4000},    {"select", 0x2000},
-                                                       {"start", 0x1000}, {"up", 0x0800},   {"down", 0x0400},
-                                                       {"left", 0x0200},  {"right", 0x0100}, {"a", 0x0080},
-                                                       {"x", 0x0040},     {"l", 0x0020},    {"r", 0x0010}};
+    const std::map<std::string, unsigned> bits = {
+        {"b", 0x8000},    {"y", 0x4000},     {"select", 0x2000}, {"start", 0x1000}, {"up", 0x0800}, {"down", 0x0400},
+        {"left", 0x0200}, {"right", 0x0100}, {"a", 0x0080},      {"x", 0x0040},     {"l", 0x0020},  {"r", 0x0010}};
     std::map<int, std::uint16_t> out;
     std::stringstream in(s);
     std::string item;
@@ -105,11 +104,12 @@ bool load_dump(const std::string& dir, NameDump& o) {
 
 std::vector<unsigned> reg_list(const PpuRegs& r) {
     auto u16 = [](std::int16_t v) { return static_cast<unsigned>(static_cast<std::uint16_t>(v)); };
-    return {r.inidisp, r.obsel, r.bgmode, r.mosaic, r.bgsc[0], r.bgsc[1], r.bgsc[2], r.bgsc[3], r.bg12nba, r.bg34nba,
-            r.hofs[0], r.hofs[1], r.hofs[2], r.hofs[3], r.vofs[0], r.vofs[1], r.vofs[2], r.vofs[3], r.m7sel,
-            u16(r.m7a), u16(r.m7b), u16(r.m7c), u16(r.m7d), u16(r.m7x), u16(r.m7y), u16(r.m7hofs), u16(r.m7vofs),
-            r.w12sel, r.w34sel, r.wobjsel, r.wh0, r.wh1, r.wh2, r.wh3, r.wbglog, r.wobjlog, r.tm, r.ts, r.tmw, r.tsw,
-            r.cgwsel, r.cgadsub, r.fixed_color, r.setini};
+    return {r.inidisp,  r.obsel,       r.bgmode,      r.mosaic,   r.bgsc[0],  r.bgsc[1],  r.bgsc[2],  r.bgsc[3],
+            r.bg12nba,  r.bg34nba,     r.hofs[0],     r.hofs[1],  r.hofs[2],  r.hofs[3],  r.vofs[0],  r.vofs[1],
+            r.vofs[2],  r.vofs[3],     r.m7sel,       u16(r.m7a), u16(r.m7b), u16(r.m7c), u16(r.m7d), u16(r.m7x),
+            u16(r.m7y), u16(r.m7hofs), u16(r.m7vofs), r.w12sel,   r.w34sel,   r.wobjsel,  r.wh0,      r.wh1,
+            r.wh2,      r.wh3,         r.wbglog,      r.wobjlog,  r.tm,       r.ts,       r.tmw,      r.tsw,
+            r.cgwsel,   r.cgadsub,     r.fixed_color, r.setini};
 }
 
 PpuRegs regs_from(const std::vector<unsigned>& v) {
@@ -118,15 +118,39 @@ PpuRegs regs_from(const std::vector<unsigned>& v) {
     auto n = [&]() { return i < v.size() ? v[i++] : 0u; };
     auto b = [&]() { return static_cast<std::uint8_t>(n()); };
     auto s = [&]() { return static_cast<std::int16_t>(static_cast<std::uint16_t>(n())); };
-    r.inidisp = b(); r.obsel = b(); r.bgmode = b(); r.mosaic = b();
+    r.inidisp = b();
+    r.obsel = b();
+    r.bgmode = b();
+    r.mosaic = b();
     for (auto& x : r.bgsc) x = b();
-    r.bg12nba = b(); r.bg34nba = b();
+    r.bg12nba = b();
+    r.bg34nba = b();
     for (auto& x : r.hofs) x = static_cast<std::uint16_t>(n());
     for (auto& x : r.vofs) x = static_cast<std::uint16_t>(n());
     r.m7sel = b();
-    r.m7a = s(); r.m7b = s(); r.m7c = s(); r.m7d = s(); r.m7x = s(); r.m7y = s(); r.m7hofs = s(); r.m7vofs = s();
-    r.w12sel = b(); r.w34sel = b(); r.wobjsel = b(); r.wh0 = b(); r.wh1 = b(); r.wh2 = b(); r.wh3 = b();
-    r.wbglog = b(); r.wobjlog = b(); r.tm = b(); r.ts = b(); r.tmw = b(); r.tsw = b(); r.cgwsel = b(); r.cgadsub = b();
+    r.m7a = s();
+    r.m7b = s();
+    r.m7c = s();
+    r.m7d = s();
+    r.m7x = s();
+    r.m7y = s();
+    r.m7hofs = s();
+    r.m7vofs = s();
+    r.w12sel = b();
+    r.w34sel = b();
+    r.wobjsel = b();
+    r.wh0 = b();
+    r.wh1 = b();
+    r.wh2 = b();
+    r.wh3 = b();
+    r.wbglog = b();
+    r.wobjlog = b();
+    r.tm = b();
+    r.ts = b();
+    r.tmw = b();
+    r.tsw = b();
+    r.cgwsel = b();
+    r.cgadsub = b();
     r.fixed_color = static_cast<std::uint16_t>(n());
     r.setini = b();
     return r;
@@ -187,8 +211,8 @@ struct Compare {
         check(bad_regs == 0, name + ": Register gleich in allen Bildern (" + std::to_string(bad_regs) + " abweichend)");
         check(bad_cg == 0, name + ": CGRAM gleich in allen Bildern (" + std::to_string(bad_cg) + " abweichend)");
         check(bad_oam == 0, name + ": OAM gleich in allen Bildern (" + std::to_string(bad_oam) + " abweichend)");
-        check(bad_vram == 0, name + ": VRAM gleich in den verglichenen Bildern (" + std::to_string(bad_vram) +
-                                 " abweichend)");
+        check(bad_vram == 0,
+              name + ": VRAM gleich in den verglichenen Bildern (" + std::to_string(bad_vram) + " abweichend)");
         if (first_bad) std::printf("  erste Abweichung: Bild %d, %s\n", first_bad, first_what.c_str());
         const int ok = frames - std::max({bad_regs, bad_cg, bad_oam, bad_vram});
         evermore::test::progress(progress_key, ok, frames);
@@ -209,18 +233,17 @@ bool start_state(const std::string& dir, NameDump& o, int at, PpuState& start) {
     return true;
 }
 
-void run_case(const std::string& rom_dir, const std::vector<std::uint8_t>& rom, const std::string& name,
-              const std::string& input_list, int last, const std::string& expect) {
+void run_case(const std::string& rom_dir, const std::string& name, const std::string& input_list, int last,
+              const std::string& expect) {
     const std::string dir = rom_dir + "/../name/" + name;
     NameDump o;
-    if (!load_dump(dir, o)) {
-        std::printf("  Hinweis: Abzug %s fehlt (tools/text_name_dump.py), Vergleich ausgelassen\n", dir.c_str());
-        return;
-    }
+    if (!load_dump(dir, o)) return evermore::test::skip("Abzug " + dir + " fehlt (tools/text_name_dump.py)");
     PpuState start;
     if (!start_state(dir, o, kNameFirst, start)) return check(false, name + ": Startzustand im Abzug vollständig");
+    const auto rom = load_rom_eu(rom_dir);
+    if (rom.empty()) return check(false, "Europa-ROM geladen");
     const NameEntryData d = extract_name_entry(rom);
-    NameEntryScene scene(d, rom, start, kNameFirst);
+    NameEntryScene scene(d, start, kNameFirst);
     const auto inputs = parse_inputs(input_list);
     Compare cmp{o};
     while (!scene.done() && scene.frame() <= last) {
@@ -232,54 +255,76 @@ void run_case(const std::string& rom_dir, const std::vector<std::uint8_t>& rom, 
     }
     check(scene.done() && scene.frame() == last,
           name + ": Szene endet mit Bild " + std::to_string(last) + ", Stand " + std::to_string(scene.frame()));
-    check(scene.name() == std::vector<std::uint8_t>(expect.begin(), expect.end()), name + ": eingegebener Name " + expect);
+    check(scene.name() == std::vector<std::uint8_t>(expect.begin(), expect.end()),
+          name + ": eingegebener Name " + expect);
     cmp.report(name, "name_entry_frames_" + name);
+}
+
+// Lademenü: Titel mit zwei gültigen Plätzen (0 und 2, zuletzt benutzt 2, Platz 0 mit LV 12, HP 345, Exp 67890),
+// <rom-ordner>/../save/menu_a.srm. Abzüge: tools/text_name_dump.py --sram menu_a.srm mit den Eingaben des Falls.
+struct MenuCase {
+    std::string dir;
+    Sram sram;
+    NameDump dump;
+    PpuState start;
+    std::vector<std::uint8_t> rom;
+};
+
+// Lädt Abzug, Stand und ROM; false mit skip(), wenn Daten fehlen.
+bool load_menu_case(const std::string& rom_dir, const std::string& dump, MenuCase& c) {
+    c.dir = rom_dir + "/../save/" + dump;
+    try {
+        c.sram = load_sram(rom_dir + "/../save/menu_a.srm");
+    } catch (const std::runtime_error&) {
+        evermore::test::skip(rom_dir + "/../save/menu_a.srm fehlt");
+        return false;
+    }
+    if (!load_dump(c.dir, c.dump) || !start_state(c.dir, c.dump, kNameFirst, c.start)) {
+        evermore::test::skip("Abzug " + c.dir + " fehlt (tools/text_name_dump.py --sram)");
+        return false;
+    }
+    c.rom = load_rom_eu(rom_dir);
+    if (c.rom.empty()) check(false, "Europa-ROM geladen");
+    return !c.rom.empty();
 }
 
 }  // namespace
 
-EVERMORE_TEST_DATA(name_entry_matches_oracle) {
-    const auto rom = load_rom_eu(rom_dir);
-    if (rom.empty()) return check(false, "Europa-ROM geladen");
-    run_case(rom_dir, rom, "oracle_boy", kInputsBoy, 2619, "Boy");
-    run_case(rom_dir, rom, "oracle_ext", inputs_ext(), 2839, "Gfffffffffffffff");
+EVERMORE_TEST_DATA(name_entry_oracle_boy) {
+    run_case(rom_dir, "oracle_boy", kInputsBoy, 2619, "Boy");
 }
 
-// Lademenü (engine/scene/load_menu) und weiter in die Namenseingabe: Titel mit zwei gültigen Plätzen (0 und 2,
-// zuletzt benutzt 2, Platz 0 mit LV 12, HP 345, Exp 67890). Abzug: tools/text_name_dump.py --sram menu_a.srm mit
-// inputs_menu(), abgelegt unter <rom-ordner>/../save/menu_a/. Wege: hoch mit Umlauf, runter, B auf leerem Platz
-// (Mosaik), RUNTER 41 Bilder gehalten, runter auf "New Game", B. Das Menü baut in 2172-2181 auf (VRAM ab 2182
-// verglichen), die Namenseingabe in 2508-2522 (VRAM ab 2523).
+EVERMORE_TEST_DATA(name_entry_oracle_ext) {
+    run_case(rom_dir, "oracle_ext", inputs_ext(), 2839, "Gfffffffffffffff");
+}
+
+EVERMORE_TEST(menu_number_groups_thousands) {
+    check(menu_number(0) == std::vector<std::uint8_t>{'0'}, "0 als \"0\"");
+    check(menu_number(67890) == std::vector<std::uint8_t>{'6', '7', ',', '8', '9', '0'}, "67,890");
+    check(menu_number(1234567)[1] == ',' && menu_number(999).size() == 3, "Komma alle drei Stellen");
+}
+
+// Wege (save/menu_a): hoch mit Umlauf, runter, B auf leerem Platz (Mosaik), RUNTER 41 Bilder gehalten, runter auf
+// "New Game", B, weiter in die Namenseingabe. Das Menü baut in 2172-2181 auf (VRAM ab 2182 verglichen), die
+// Namenseingabe in 2508-2522 (VRAM ab 2523).
+namespace {
+
 std::string inputs_menu() {
     std::string s = "2153:start,2154:start,2300:up,2310:up,2320:up,2330:up,2340:down,2350:down,2360:down,2370:b";
     for (int f = 2400; f <= 2440; ++f) s += "," + std::to_string(f) + ":down";
     return s + ",2470:down,2490:b";
 }
 
-EVERMORE_TEST_DATA(load_menu_matches_oracle) {
-    const auto rom = load_rom_eu(rom_dir);
-    if (rom.empty()) return check(false, "Europa-ROM geladen");
-    const std::string dir = rom_dir + "/../save/menu_a";
-    NameDump o;
-    Sram sram;
-    try {
-        sram = load_sram(rom_dir + "/../save/menu_a.srm");
-    } catch (const std::runtime_error&) {
-    }
-    if (!load_dump(dir, o) || !sram.slot_valid(0)) {
-        std::printf("  Hinweis: Abzug %s oder menu_a.srm fehlt, Vergleich ausgelassen\n", dir.c_str());
-        return;
-    }
-    check(menu_number(0) == std::vector<std::uint8_t>{'0'} && menu_number(67890).size() == 6 &&
-              menu_number(67890)[2] == ',' && menu_number(1234567)[1] == ',' && menu_number(999).size() == 3,
-          "Zahlen mit Komma alle drei Stellen");
-    PpuState start;
-    if (!start_state(dir, o, kNameFirst, start)) return check(false, "Lademenü: Startzustand im Abzug vollständig");
-    const NameEntryData base = extract_name_entry(rom);
-    const LoadMenuData data = extract_load_menu(rom);
+}  // namespace
+
+EVERMORE_TEST_DATA(load_menu_new_game) {
+    MenuCase c;
+    if (!load_menu_case(rom_dir, "menu_a", c)) return;
+    const NameEntryData base = extract_name_entry(c.rom);
+    const LoadMenuData data = extract_load_menu(c.rom);
     const auto inputs = parse_inputs(inputs_menu());
-    Compare cmp{o};
-    LoadMenuScene menu(base, data, rom, sram, start, kNameFirst);
+    Compare cmp{c.dump};
+    LoadMenuScene menu(base, data, c.sram, c.start, kNameFirst);
     check(menu.cursor() == 2, "Lademenü: Cursor beginnt auf dem zuletzt benutzten Platz");
     while (!menu.done() && menu.frame() < 2600) {
         const int in_frame = menu.frame();
@@ -288,32 +333,30 @@ EVERMORE_TEST_DATA(load_menu_matches_oracle) {
     }
     check(menu.done() && menu.choice() == LoadMenuScene::Choice::NewGame && menu.frame() == 2509,
           "Lademenü: \"New Game\" gewählt, Namenseingabe ab Bild 2509 (Stand " + std::to_string(menu.frame()) + ")");
-    NameEntryScene name(base, rom, menu.state(), menu.frame(), NameEntryScene::Who::Boy,
-                        NameEntryScene::From::LoadMenu);
+    NameEntryScene name(base, menu.state(), menu.frame(), NameEntryScene::Who::Boy, NameEntryScene::From::LoadMenu);
     while (name.frame() < 2700) {
         name.step(0);
         cmp.frame(name.frame(), name.state(), name.frame() >= 2523);
     }
     cmp.report("Lademenü und Namenseingabe", "load_menu_frames");
+}
 
-    // Zweiter Abzug (save/menu_b): START, B in 2300 auf dem gültigen Platz 2, Ausblenden bis zur Ladefrage, die
-    // ab 2318 aufbaut (VRAM bis 2317 verglichen).
-    const std::string dir_b = rom_dir + "/../save/menu_b";
-    NameDump ob;
-    PpuState start_b;
-    if (!load_dump(dir_b, ob) || !start_state(dir_b, ob, kNameFirst, start_b)) {
-        std::printf("  Hinweis: Abzug %s fehlt, Weg \"Laden\" nicht verglichen\n", dir_b.c_str());
-        return;
-    }
-    const auto inputs_b = parse_inputs("2153:start,2154:start,2300:b");
-    Compare cmp_b{ob};
-    LoadMenuScene load(base, data, rom, sram, start_b, kNameFirst);
+// Zweiter Abzug (save/menu_b): START, B in 2300 auf dem gültigen Platz 2, Ausblenden bis zur Ladefrage, die ab 2318
+// aufbaut (VRAM bis 2317 verglichen).
+EVERMORE_TEST_DATA(load_menu_load) {
+    MenuCase c;
+    if (!load_menu_case(rom_dir, "menu_b", c)) return;
+    const NameEntryData base = extract_name_entry(c.rom);
+    const LoadMenuData data = extract_load_menu(c.rom);
+    const auto inputs = parse_inputs("2153:start,2154:start,2300:b");
+    Compare cmp{c.dump};
+    LoadMenuScene load(base, data, c.sram, c.start, kNameFirst);
     while (!load.done() && load.frame() < 2400) {
         const int in_frame = load.frame();
-        load.step(inputs_b.count(in_frame) ? inputs_b.at(in_frame) : 0);
-        cmp_b.frame(load.frame(), load.state(), load.frame() >= 2182 && load.frame() < 2318);
+        load.step(inputs.count(in_frame) ? inputs.at(in_frame) : 0);
+        cmp.frame(load.frame(), load.state(), load.frame() >= 2182 && load.frame() < 2318);
     }
     check(load.done() && load.choice() == LoadMenuScene::Choice::Load && load.cursor() == 2 && load.frame() == 2319,
           "Lademenü: Platz 3 gewählt, Ladefrage ab Bild 2319 (Stand " + std::to_string(load.frame()) + ")");
-    cmp_b.report("Lademenü, Weg Laden", "load_menu_frames_load");
+    cmp.report("Lademenü, Weg Laden", "load_menu_frames_load");
 }

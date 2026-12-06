@@ -1,24 +1,17 @@
 #include "text/font.h"
 
+#include "text/rom_read.h"
+
 #include <stdexcept>
 
 namespace evermore {
-namespace {
-
-std::uint8_t at(Bytes rom, std::size_t i) {
-    if (i >= rom.size()) throw std::out_of_range("read past the end of the ROM");
-    return rom[i];
-}
-
-}  // namespace
-
 Font read_font(Bytes rom, int index) {
     if (index < 0 || index >= kFontCount) throw std::out_of_range("font index out of range");
     const std::size_t t = kFontOffsetTable + 2 * static_cast<std::size_t>(index);
-    const std::size_t base = kFontBank + (at(rom, t) | at(rom, t + 1) << 8);
+    const std::size_t base = kFontBank + rom_u16(rom, t);
     Font f;
-    f.height = at(rom, base);
-    f.columns = at(rom, base + 1);
+    f.height = rom_u8(rom, base);
+    f.columns = rom_u8(rom, base + 1);
     if (f.height < 1 || f.height > 16 || f.columns < 1 || f.columns > 2) throw std::runtime_error("font header broken");
     const std::size_t per_glyph = static_cast<std::size_t>(f.height) * static_cast<std::size_t>(f.columns);
     const std::size_t glyphs = base + 2;
@@ -26,10 +19,10 @@ Font read_font(Bytes rom, int index) {
     f.glyphs.resize(kFontGlyphs);
     for (int g = 0; g < kFontGlyphs; ++g) {
         Glyph& gl = f.glyphs[g];
-        gl.width = at(rom, widths + g);
+        gl.width = rom_u8(rom, widths + g);
         for (int c = 0; c < f.columns; ++c)
             for (int r = 0; r < f.height; ++r) {
-                const unsigned v = at(rom, glyphs + g * per_glyph + static_cast<std::size_t>(c * f.height + r));
+                const unsigned v = rom_u8(rom, glyphs + g * per_glyph + static_cast<std::size_t>(c * f.height + r));
                 gl.rows[r] = static_cast<std::uint16_t>(gl.rows[r] | v << (8 - 8 * c));
             }
     }

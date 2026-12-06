@@ -69,20 +69,20 @@ void Sram::put_slot(int k, const SaveSlot& s) {
     bytes[o + 1] = static_cast<std::uint8_t>(c >> 8);
 }
 
-Sram load_sram(const std::string& path) {
+Sram load_sram(const std::filesystem::path& path) {
     std::ifstream f(path, std::ios::binary);
-    if (!f) throw std::runtime_error("Spielstand: " + path + " nicht lesbar");
+    if (!f) throw std::runtime_error("Spielstand: " + path.string() + " nicht lesbar");
     const std::vector<char> d((std::istreambuf_iterator<char>(f)), {});
-    if (d.size() != kSramSize) throw std::runtime_error("Spielstand: " + path + " ist nicht 8 KiB groß");
+    if (d.size() != kSramSize) throw std::runtime_error("Spielstand: " + path.string() + " ist nicht 8 KiB groß");
     Sram s;
     std::transform(d.begin(), d.end(), s.bytes.begin(), [](char c) { return static_cast<std::uint8_t>(c); });
     return s;
 }
 
-void save_sram(const std::string& path, const Sram& sram) {
+void save_sram(const std::filesystem::path& path, const Sram& sram) {
     std::ofstream f(path, std::ios::binary | std::ios::trunc);
     f.write(reinterpret_cast<const char*>(sram.bytes.data()), static_cast<std::streamsize>(sram.bytes.size()));
-    if (!f) throw std::runtime_error("Spielstand: " + path + " nicht schreibbar");
+    if (!f) throw std::runtime_error("Spielstand: " + path.string() + " nicht schreibbar");
 }
 
 }  // namespace evermore

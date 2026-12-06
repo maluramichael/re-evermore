@@ -13,19 +13,19 @@
 
 namespace evermore {
 
-constexpr std::size_t kFontBank = 0x040000;          // $C4:0000
-constexpr std::size_t kFontOffsetTable = 0x0CEAE7;   // $8C:EAE7, zwei Wörter
+constexpr std::size_t kFontBank = 0x040000;         // $C4:0000
+constexpr std::size_t kFontOffsetTable = 0x0CEAE7;  // $8C:EAE7, zwei Wörter
 constexpr int kFontCount = 2;
 constexpr int kFontGlyphs = 160;
 
 struct Glyph {
-    std::uint8_t width = 0;               // Vorschub in Pixeln (ohne Zeichenabstand des Fensters)
-    std::array<std::uint16_t, 16> rows{}; // Bit 15 = linkes Pixel, Höhe Zeilen gültig
+    std::uint8_t width = 0;                // Vorschub in Pixeln (ohne Zeichenabstand des Fensters)
+    std::array<std::uint16_t, 16> rows{};  // Bit 15 = linkes Pixel, Höhe Zeilen gültig
 };
 
 struct Font {
-    int height = 0;    // Zeilen je Glyphe ($0B3D)
-    int columns = 0;   // 8-Pixel-Spalten je Glyphe ($0B43)
+    int height = 0;   // Zeilen je Glyphe ($0B3D)
+    int columns = 0;  // 8-Pixel-Spalten je Glyphe ($0B43)
     std::vector<Glyph> glyphs;
 };
 

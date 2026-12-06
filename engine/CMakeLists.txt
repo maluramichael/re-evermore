@@ -15,7 +15,10 @@ add_library(evermore_engine STATIC
   scene/ppu_writer.cpp scene/ppu_writer.h
   scene/title_map.cpp scene/title_map.h
   scene/name_entry.cpp scene/name_entry.h
+  scene/name_entry_snes.cpp scene/name_entry_snes.h
+  scene/snes_frame.cpp scene/snes_frame.h
   scene/load_menu.cpp scene/load_menu.h
+  scene/load_menu_snes.cpp scene/load_menu_snes.h
   save/sram.cpp save/sram.h
   gfx/image.cpp gfx/image.h
   gfx/ppu.h
@@ -28,6 +31,7 @@ add_library(evermore_engine STATIC
   text/dialogue.cpp text/dialogue.h
   text/font.cpp text/font.h
   text/window.cpp text/window.h
+  text/window_snes.cpp text/window_snes.h text/rom_read.h
   world/room.cpp world/room.h
   platform/display.cpp platform/display.h
   platform/presenter.h platform/presenter_d3d11.cpp platform/presenter_d3d11.h

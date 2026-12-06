@@ -1,48 +1,60 @@
 #pragma once
 // Textfenster von Secret of Evermore: Text setzen und zeichnen wie das Spiel (secret-of-evermore-re
-// soe/fonts.py TextWindow, docs/text.md), ohne ROM-Code.
+// soe/fonts.py TextWindow, docs/text.md), ohne ROM-Code und ohne ROM-Zugriff zur Laufzeit.
 //
 // Das Spiel hält je Fenster eine Struktur ab $7E:034D (Felder unten mit ihrem Offset) und einen Kachelpuffer im
-// WRAM, den es unverändert ins VRAM kopiert: 2bpp-Kacheln spaltenweise (erst alle Zeilen der ersten
-// Kachelspalte, dann die nächste), ab der Kachel vram_word / 8. Der Setzer $8CA198 misst Wort für Wort, bricht
-// um, wenn das Wort nicht mehr in die Zeile passt, und zeichnet die Zeile über $8CA761/$8CA960: Glyphe in Farbe
-// 1, Schatten einen Pixel rechts und einen tiefer in Farbe 2 (0x8F schaltet ihn ab), mit Flag 8 Farbe 3, mit
-// Flag 4 (0x98) Glyphe 2 und Schatten 1. Die Tilemap baut $8CB0A0, den Rahmen $8CBA0E.
+// WRAM. TextWindow ist der Inhalt mit Bedeutung: Schreibposition, Abstände, Flags, Größe und das gezeichnete Bild
+// (2bpp-Kacheln spaltenweise, erst alle Zeilen der ersten Kachelspalte, dann die nächste, wie der Puffer des
+// Spiels). Wo das Fenster im VRAM und in der Tilemap liegt, steht in text/window_snes.h. Der Setzer $8CA198 misst
+// Wort für Wort, bricht um, wenn das Wort nicht mehr in die Zeile passt, und zeichnet die Zeile über
+// $8CA761/$8CA960: Glyphe in Farbe 1, Schatten einen Pixel rechts und einen tiefer in Farbe 2 (0x8F schaltet ihn
+// ab), mit Flag 8 Farbe 3, mit Flag 4 (0x98) Glyphe 2 und Schatten 1.
 #include <array>
 #include <cstdint>
 #include <span>
 #include <string>
 #include <vector>
 
+#include "codec/codecs.h"
 #include "text/font.h"
 
 namespace evermore {
 
-constexpr int kTextMapWord = 0x0800;               // BG-Tilemap der Fenster im VRAM (Wortadresse), Spiegel $7F:C800
-constexpr std::uint16_t kBorderTile = 0x0BF0;      // Rahmen: 0BF0 links oben ... 0BF7 rechts unten, Palette 2
+// Flags der Fensterstruktur ($12).
+constexpr unsigned kTextNoShadow = 0x01;
+constexpr unsigned kTextBold = 0x02;
+constexpr unsigned kTextInverted = 0x04;
+constexpr unsigned kTextColor3 = 0x08;
+constexpr unsigned kTextCenter = 0x10;
+constexpr unsigned kTextRight = 0x20;
+constexpr unsigned kTextSlow = 0x40;
+constexpr unsigned kTextDone = 0x80;
+constexpr unsigned kTextNoWrap = 0x400;
+
+// Hintergrundkachel der Fenster ($26, Offset in Bank $C4); 0x1F64 ist das Muster 0 (16 Nullbytes, leer).
+constexpr std::uint16_t kWindowPattern0 = 0x1F64;
+using WindowPattern = std::array<std::uint8_t, 16>;
 
 struct TextWindow {
-    int x = 0;                 // $00 Schreibposition in Pixeln
-    int y = 0;                 // $02
-    int space = 4;             // $04 Breite des Leerzeichens
-    int spacing = 1;           // $06 Abstand nach jeder Glyphe
-    int line_gap = 1;          // $08 zusätzliche Zeilen zwischen zwei Textzeilen
-    int margin = 0;            // $0A linker Rand
-    int top = 0;               // $0C erste Textzeile
-    unsigned flags = 0;        // $12: 1 ohne Schatten, 2 fett, 4 invertiert, 8 Farbe 3, 0x10 zentriert,
-                               //      0x20 rechtsbündig, 0x40 langsam, 0x80 Text fertig, 0x400 kein Umbruch
-    int map_row = 0;           // $14 Tilemap-Zeile der linken oberen Kachel
-    int map_col = 0;           // $16 Tilemap-Spalte
-    int vram_word = 0;         // $1A Wortadresse der ersten Kachel
-    int width = 0;             // $1C Breite in Kacheln
-    int height = 0;            // $1E Höhe in Kacheln
-    int pattern = 0x1F64;      // $26 Hintergrundkachel, Offset in Bank $C4 (0x1F64: 16 Nullbytes, leer)
-    std::uint16_t attr = 0;    // $28 zusätzliche Bits der Tilemap-Einträge (Palette, Spiegelung)
-    std::vector<std::uint8_t> tiles;  // Kachelpuffer, 16 * width * height Byte, so wie im VRAM
+    int x = 0;                        // $00 Schreibposition in Pixeln
+    int y = 0;                        // $02
+    int space = 4;                    // $04 Breite des Leerzeichens
+    int spacing = 1;                  // $06 Abstand nach jeder Glyphe
+    int line_gap = 1;                 // $08 zusätzliche Zeilen zwischen zwei Textzeilen
+    int margin = 0;                   // $0A linker Rand
+    int top = 0;                      // $0C erste Textzeile
+    unsigned flags = 0;               // $12, kText*
+    int width = 0;                    // $1C Breite in Kacheln
+    int height = 0;                   // $1E Höhe in Kacheln
+    WindowPattern pattern{};          // Hintergrundkachel (2bpp), bei der Extraktion aus Bank $C4 geholt
+    std::vector<std::uint8_t> tiles;  // gezeichnetes Bild, 16 * width * height Byte
 };
 
+// Hintergrundkachel an offset in Bank $C4 (Extraktion, wirft bei zu kurzer ROM).
+WindowPattern window_pattern(Bytes rom, std::uint16_t offset = kWindowPattern0);
+
 // Leert das Fenster wie $8CB2F2: jede Kachel wird die Hintergrundkachel, Schreibposition auf Rand und erste Zeile.
-void text_window_clear(TextWindow& w, Bytes rom);
+void text_window_clear(TextWindow& w);
 
 // Wo der Setzer anhält.
 enum class TextStop : std::uint8_t {
@@ -58,7 +70,7 @@ enum class TextStop : std::uint8_t {
 class TextWriter {
 public:
     // raw: entpackte Textbytes (text_raw). names: Ersatztexte für 0x81/0x82 (Junge, Hund) und 0xA1-0xA8.
-    TextWriter(TextWindow& w, const Font& font, Bytes rom, std::vector<std::uint8_t> raw,
+    TextWriter(TextWindow& w, const Font& font, std::vector<std::uint8_t> raw,
                std::array<std::string, 0x30> names = {});
     // Läuft bis zum nächsten Halt. Nach End bleibt es bei End.
     TextStop next();
@@ -71,24 +83,28 @@ private:
         std::size_t pos;
     };
     enum class Phase : std::uint8_t { Measure, Render, AfterLine, Done };
+    enum class Copy : std::uint8_t { WordDone, LineDone, Resume };
 
     std::uint8_t at(std::size_t i) const { return i < src_.size() ? src_[i] : 0; }
-    int used() const { return (w_.flags & 0x30) ? 0 : w_.x - w_.margin; }
+    int used() const { return (w_.flags & (kTextCenter | kTextRight)) ? 0 : w_.x - w_.margin; }
+    int measure_word();
+    Copy copy_word();
+    bool measure_and_copy();
+    bool render_line(TextStop& stop);
+    bool after_line(TextStop& stop);
     void draw(std::uint8_t c);
-    void blit(int glyph, int x, int y);
 
     TextWindow& w_;
     const Font& font_;
-    Bytes rom_;
     std::array<std::string, 0x30> names_;
     std::vector<std::uint8_t> src_;
     std::size_t pos_ = 0;
     std::vector<Frame> stack_;
     std::vector<std::uint8_t> line_;
-    std::size_t k_ = 0;          // Position im Zeilenpuffer beim Zeichnen
-    int line_w_ = 0;             // $0E
-    int lu_ = 0;                 // $0C belegte Breite der Zeile
-    int pending_ = 0;            // $02 Leerraum vor dem nächsten Wort
+    std::size_t k_ = 0;  // Position im Zeilenpuffer beim Zeichnen
+    int line_w_ = 0;     // $0E
+    int lu_ = 0;         // $0C belegte Breite der Zeile
+    int pending_ = 0;    // $02 Leerraum vor dem nächsten Wort
     Phase phase_ = Phase::Measure;
     bool clear_on_resume_ = false;
 };
@@ -101,25 +117,13 @@ void text_blit(TextWindow& w, const Font& font, int glyph, int x, int y);
 void text_newline(TextWindow& w, const Font& font);
 
 // Einfache Form: Text bis zum n-ten Halt in das Fenster setzen.
-TextStop text_draw(TextWindow& w, const Font& font, Bytes rom, const std::vector<std::uint8_t>& raw, int stops = 1 << 30);
+TextStop text_draw(TextWindow& w, const Font& font, const std::vector<std::uint8_t>& raw, int stops = 1 << 30);
 
 // $8CBE83: eine Glyphe je Zelle, zentriert in Zellen von Zeilenbreite / cols Pixeln, Zeilenabstand
-// (Höhe - top) / 4 (Zeichenraster der Namenseingabe, name_chars).
+// (Höhe - top) / 4 (Zeichenraster der Namenseingabe, name_chars). Ohne Spalten zeichnet es nichts.
 void text_draw_grid(TextWindow& w, const Font& font, std::span<const std::uint8_t> codes, int cols);
 
-// Zeichensatz der Namenseingabe ($8C:B9B9, 72 Codes in Rasterreihenfolge, 18 je Zeile).
+// Zeichensatz der Namenseingabe ($8C:B9B9, 72 Codes in Rasterreihenfolge, 18 je Zeile). Extraktion.
 std::vector<std::uint8_t> name_chars(Bytes rom);
-
-// Schreibt die Kacheln des Fensters an vram_word * 2 ins VRAM (64 KiB, Byteadressen).
-void text_window_upload(const TextWindow& w, std::span<std::uint8_t> vram);
-// Tilemap-Einträge des Fensters wie $8CB0A0: (vram_word >> 3 | 0x2000 | attr) + Spalte * Höhe + Zeile an
-// (map_row + Zeile, map_col + Spalte) der 32x32-Tilemap bei map_word.
-void text_window_tilemap(const TextWindow& w, std::span<std::uint8_t> vram, int map_word = kTextMapWord);
-// Rahmen wie $8CBA0E um das Rechteck (col, row, cols, rows), Rahmen eingeschlossen. selected: hervorgehobener
-// Rahmen wie $8CBA8C (Lademenü), dieselben Kacheln gespiegelt und vertauscht, Eintrag $CBF7 - Teil statt $0BF0 + Teil.
-void text_border(std::span<std::uint8_t> vram, int col, int row, int cols, int rows, int map_word = kTextMapWord,
-                 bool selected = false);
-// Rahmen genau um das Fenster (eine Kachel außen herum).
-void text_window_border(const TextWindow& w, std::span<std::uint8_t> vram, int map_word = kTextMapWord);
 
 }  // namespace evermore

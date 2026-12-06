@@ -13,6 +13,7 @@
 // im WRAM je Feld, gegen einen vom Spiel geschriebenen Stand geprüft). Benannt sind nur die drei Zeichenketten.
 #include <array>
 #include <cstdint>
+#include <filesystem>
 #include <string>
 #include <vector>
 
@@ -63,7 +64,7 @@ struct Sram {
 };
 
 // .srm-Datei lesen und schreiben (genau 8 KiB). load_sram wirft, wenn die Datei fehlt oder eine andere Größe hat.
-Sram load_sram(const std::string& path);
-void save_sram(const std::string& path, const Sram& sram);
+Sram load_sram(const std::filesystem::path& path);
+void save_sram(const std::filesystem::path& path, const Sram& sram);
 
 }  // namespace evermore

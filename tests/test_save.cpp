@@ -24,7 +24,9 @@ using namespace evermore;
 
 namespace {
 
-std::vector<std::uint8_t> bytes_of(const std::string& s) { return std::vector<std::uint8_t>(s.begin(), s.end()); }
+std::vector<std::uint8_t> bytes_of(const std::string& s) {
+    return std::vector<std::uint8_t>(s.begin(), s.end());
+}
 
 std::vector<std::uint8_t> slurp(const std::string& path) {
     std::ifstream f(path, std::ios::binary);
@@ -56,7 +58,8 @@ EVERMORE_TEST(save_checksum_and_slots) {
     const std::vector<std::uint8_t> zeros(kSlotData, 0);
     check(save_checksum(zeros) == 0xC5BF, "Prüfsumme eines leeren Platzes ist $C5BF");
     Sram sram;
-    for (int k = 0; k < kSaveSlots; ++k) check(!sram.slot_valid(k), "leere SRAM: Platz " + std::to_string(k) + " ungültig");
+    for (int k = 0; k < kSaveSlots; ++k)
+        check(!sram.slot_valid(k), "leere SRAM: Platz " + std::to_string(k) + " ungültig");
     SaveSlot s;
     s.set_boy(bytes_of("Boy"));
     s.set_dog(bytes_of("The Dog"));
@@ -77,35 +80,48 @@ EVERMORE_TEST(save_checksum_and_slots) {
     check(sram.bytes[1] == 6 && sram.last_slot() == 3, "zuletzt benutzter Platz als Index * 2");
 }
 
-EVERMORE_TEST_DATA(save_matches_game) {
-    const std::string dir = rom_dir + "/../save/";
-    Sram emu;
+namespace {
+
+// Vom Spiel geschriebener Stand (soe.save make-save); false mit skip(), wenn er fehlt.
+bool load_game_save(const std::string& rom_dir, Sram& emu) {
+    const std::string path = rom_dir + "/../save/emu1/sram.bin";
     try {
-        emu = load_sram(dir + "emu1/sram.bin");
+        emu = load_sram(path);
+        return true;
     } catch (const std::runtime_error&) {
-        std::printf("  Hinweis: %semu1/sram.bin fehlt (soe.save make-save), Vergleich ausgelassen\n", dir.c_str());
-        return;
+        evermore::test::skip(path + " fehlt (soe.save make-save)");
+        return false;
     }
-    // 1. Ein vom Spiel geschriebener Stand lädt bei uns.
+}
+
+}  // namespace
+
+// Ein vom Spiel geschriebener Stand lädt bei uns.
+EVERMORE_TEST_DATA(save_from_game_loads) {
+    Sram emu;
+    if (!load_game_save(rom_dir, emu)) return;
     check(emu.slot_valid(1), "Spiel-Stand: Platz 1 gültig, unsere Prüfsumme gleich der des Spiels");
     check(!emu.slot_valid(0) && !emu.slot_valid(2) && !emu.slot_valid(3), "Spiel-Stand: andere Plätze leer");
     const SaveSlot s = emu.slot(1);
     check(s.boy() == bytes_of("Boy") && s.dog() == bytes_of("The Dog") && s.location() == bytes_of("Probe"),
           "Spiel-Stand: Namen und Ort");
     check(emu.last_slot() == 1, "Spiel-Stand: zuletzt benutzter Platz 1");
+}
 
-    // 2. Ein von uns geschriebener Stand lädt im Spiel.
+// Ein von uns geschriebener Stand lädt im Spiel: der Test schreibt ours.srm, der Mesen-Lauf (soe.save run-sram)
+// legt ours_load/ an.
+EVERMORE_TEST_DATA(save_ours_loads_in_game) {
+    Sram emu;
+    if (!load_game_save(rom_dir, emu)) return;
+    const std::string dir = rom_dir + "/../save/";
     const Sram ours = our_save(emu);
     save_sram(dir + "ours.srm", ours);
     check(load_sram(dir + "ours.srm").bytes == ours.bytes && ours.slot_valid(2), "unser Stand: Datei geschrieben");
     const std::string load_dir = dir + "ours_load/";
     const auto wram = slurp(load_dir + "f03000_wram.bin");
     const auto sram_seen = slurp(load_dir + "f03000_sram.bin");
-    if (wram.size() != 0x20000 || sram_seen.size() != kSramSize) {
-        std::printf("  Hinweis: %s fehlt (soe.save run-sram mit ours.srm), Laden im Spiel nicht geprüft\n",
-                    load_dir.c_str());
-        return;
-    }
+    if (wram.size() != 0x20000 || sram_seen.size() != kSramSize)
+        return evermore::test::skip(load_dir + " fehlt (soe.save run-sram mit ours.srm)");
     check(std::equal(ours.bytes.begin(), ours.bytes.end(), sram_seen.begin()),
           "Spiel lud genau unseren Stand (SRAM im Abzug gleich ours.srm)");
     check(c_string(wram, 0x2210) == bytes_of("Rex") && c_string(wram, 0x2234) == bytes_of("Fido"),

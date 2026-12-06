@@ -46,7 +46,9 @@ struct TextToken {
 
 // Bilder einer Pause 0x80 nn tt ($8CA5D1): ((tt << 8 | nn) >> 1) & 0x3FFF; meist tt = 0x80, für längere
 // Pausen 0x81 oder 0x82. Ein Knopfdruck beendet sie vorher.
-constexpr int text_pause_frames(std::uint8_t nn, std::uint8_t tt) { return ((tt << 8 | nn) >> 1) & 0x3FFF; }
+constexpr int text_pause_frames(std::uint8_t nn, std::uint8_t tt) {
+    return ((tt << 8 | nn) >> 1) & 0x3FFF;
+}
 
 // Zerlegt die Bytes bis zur ersten 0x00 (die als Control 0x00 mitkommt).
 std::vector<TextToken> text_tokens(const std::vector<std::uint8_t>& raw);

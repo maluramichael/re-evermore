@@ -1,0 +1,37 @@
+#pragma once
+// SNES-Ausgabe der Textfenster: wo der Kachelpuffer eines TextWindow im VRAM liegt und wie die Tilemap auf ihn
+// zeigt (Felder $14, $16, $1A, $28 der Fensterstruktur), dazu die Rahmen. Spiellogik braucht das nicht; eine eigene
+// Ausgabe ohne SNES-Grenzen zeichnet TextWindow::tiles direkt.
+#include <cstdint>
+#include <span>
+
+#include "text/window.h"
+
+namespace evermore {
+
+constexpr int kTextMapWord = 0x0800;               // BG-Tilemap der Fenster im VRAM (Wortadresse), Spiegel $7F:C800
+constexpr std::uint16_t kBorderTile = 0x0BF0;      // Rahmen: 0BF0 links oben ... 0BF7 rechts unten, Palette 2
+constexpr std::uint16_t kBorderSelected = 0xCBF7;  // $8CBA8C: dieselben Kacheln gespiegelt, $CBF7 - Teil
+
+struct WindowPlacement {
+    int map_row = 0;         // $14 Tilemap-Zeile der linken oberen Kachel
+    int map_col = 0;         // $16 Tilemap-Spalte
+    int vram_word = 0;       // $1A Wortadresse der ersten Kachel
+    std::uint16_t attr = 0;  // $28 zusätzliche Bits der Tilemap-Einträge (Palette, Spiegelung)
+};
+
+// Schreibt die Kacheln des Fensters an vram_word * 2 ins VRAM (64 KiB, Byteadressen).
+void text_window_upload(const TextWindow& w, const WindowPlacement& p, std::span<std::uint8_t> vram);
+// Tilemap-Einträge des Fensters wie $8CB0A0: (vram_word >> 3 | 0x2000 | attr) + Spalte * Höhe + Zeile an
+// (map_row + Zeile, map_col + Spalte) der 32x32-Tilemap bei map_word.
+void text_window_tilemap(const TextWindow& w, const WindowPlacement& p, std::span<std::uint8_t> vram,
+                         int map_word = kTextMapWord);
+// Rahmen wie $8CBA0E um das Rechteck (col, row, cols, rows), Rahmen eingeschlossen; selected wie $8CBA8C
+// (hervorgehoben im Lademenü).
+void text_border(std::span<std::uint8_t> vram, int col, int row, int cols, int rows, int map_word = kTextMapWord,
+                 bool selected = false);
+// Rahmen genau um das Fenster (eine Kachel außen herum).
+void text_window_border(const TextWindow& w, const WindowPlacement& p, std::span<std::uint8_t> vram,
+                        int map_word = kTextMapWord);
+
+}  // namespace evermore
