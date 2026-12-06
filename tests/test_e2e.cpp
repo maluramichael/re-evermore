@@ -17,7 +17,7 @@
 // Bereichen (kE2eAllowed, kE2eAllowedPixels). Pflicht-Prüfpunkte, die noch nicht gleich sind, stehen mit Grund in
 // kE2eOpen; ein offener, der den Vergleich besteht, ist rot, bis er aus kE2eOpen genommen wird. Bei Abweichung liegt
 // das eigene Bild als <rom-ordner>/../e2e/<prüfpunkt>.png, mit EVERMORE_E2E_DUMP=1 dazu VRAM, CGRAM und OAM jedes
-// erreichten Prüfpunkts (.vram, .cgram, .oam).
+// erreichten Prüfpunkts (.vram, .cgram, .oam) und der Spielzustand der Szene (.wram, scene_memory).
 #include <windows.h>
 
 #include <algorithm>
@@ -72,8 +72,11 @@ struct OpenCheckpoints {
 };
 constexpr std::array<OpenCheckpoints, 9> kE2eOpen = {{
     {41, 43,
-     "Takt: der Ablauf misst die Prüfpunkte des Vorspanns anders als der Mitschnitt-Test (Scroll BG1/BG2 und Lage der "
-     "Figuren); OBJ-Zeichen $CB20-$CBBF; 43 dazu Fensterkacheln ab $205A"},
+     "Zustand, nicht Takt: im Kino endet das Warten des Skripts bei $93EC27 einen Durchlauf später als im Original "
+     "(relativer Takt $141D), danach liegen Kamera und Figuren einen Durchlauf zurück; die Übergabe von Titel und "
+     "Namenseingabe hat Junge, Hund, $0B29 und die Steuerblöcke auf 0, wo das Original Reste der Titelszene hat (der "
+     "Mitschnitt-Test startet aus Prüfpunkt 20 und sieht das nicht); OBJ-Zeichen $CB20-$CBBF; 43 dazu Fensterkacheln "
+     "ab $205A"},
     {44, 51, "Fensterkacheln $20CD-$20DB (Reste eines Textfensters) und OBJ-Zeichen $CB20-$CBBF, das Bild ist gleich"},
     {52, 54, "wie 44-51, dazu OBJ-Farben (CGRAM 129-158 und 209-222)"},
     {55, 55, "Blitz aus dem Zufall der Leerlaufschleife; dazu OBJ-Farben, OBJ-Zeichen ab $E100 und OAM"},
@@ -82,7 +85,9 @@ constexpr std::array<OpenCheckpoints, 9> kE2eOpen = {{
     {59, 67,
      "Tilemaps BG1/BG2 in Zeile 3 auf Karte 70 ($08C1-$08FF), Fensterkacheln $20CD, OBJ-Farben und -Zeichen wie 56; "
      "66-67 BG3-Fensterrand in Spalte 0"},
-    {68, 69, "BG1/BG2 $04C9/$0CC9, BG3-Fensterrand $10C1/$1301, OBJ wie 59; 69 Scroll BG1/BG2 (Takt wie 41)"},
+    {68, 69,
+     "BG1/BG2 $04C9/$0CC9, BG3-Fensterrand $10C1/$1301, OBJ wie 59; 69 Scroll BG1/BG2, vermutlich derselbe "
+     "Zustandsversatz wie 41 (nicht geprüft)"},
     {70, 72, "HUD: BG3 $1607-$16FD und Bild y 200-217, OAM der HUD-Ziffern; OBJ-Farben und -Zeichen wie 68"},
     {73, 73,
      "Takt: verglichen im Bild des Orakels, ohne die Takte, die das Original im Vorspann verloren hat (der Ablauf ist "
@@ -324,6 +329,13 @@ void write_bytes(const std::filesystem::path& path, std::span<const std::byte> b
     out.write(reinterpret_cast<const char*>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
 }
 
+// Spielzustand der Szene als WRAM-Abbild, soweit sie einen führt (Vorspann: Speicher der VM, Karte mit Spielerfigur).
+std::span<const std::uint8_t> scene_memory(const Scene& s) {
+    if (s.kind() == SceneKind::Intro) return static_cast<const IntroStage&>(s).scene().script().mem;
+    if (s.kind() == SceneKind::Field) return static_cast<const FieldStage&>(s).wram();
+    return {};
+}
+
 Result compare(const PpuState& got, const Checkpoint& c, const std::filesystem::path& out_dir) {
     Result r;
     Image want;
@@ -555,6 +567,7 @@ EVERMORE_TEST_DATA(e2e_flow_matches_oracle) {
         }
         ++reached;
         const Result r = compare(s.ppu(), c, out_dir);
+        if (dump_memory()) write_bytes(out_dir / (c.dir.filename().string() + ".wram"), std::as_bytes(scene_memory(s)));
         exact += r.bad_pixels == 0;
         judge(c, run, target, r, s.name());
     }
