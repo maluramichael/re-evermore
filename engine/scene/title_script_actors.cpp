@@ -21,12 +21,11 @@ TitleActors::TitleActors(Bytes rom, Field& field) : engine_(rom) {
 void TitleActors::reset(Vm& vm, std::span<const std::uint16_t> obj_cgram) {
     engine_.reset_new(vm);
     // Zähler nach dem ersten Durchlauf der Karte (WRAM-Abzug von Bild 507): Junge und Hund aktiv, Grenze 6, ein
-    // Durchlauf ohne Verzug. Den Kartenlader dahinter baut die Titelszene nicht Schritt für Schritt nach.
-    constexpr std::uint16_t kActiveCount = 0x1072, kNpcCount = 0x1076, kActiveLimit = 0x1078;
-    constexpr std::uint16_t kLagPasses = 0x107C, kSmoothPasses = 0x107E, kSpawnLevel = 0x23DB, kSpawnField40 = 0x23DD;
-    constexpr std::uint16_t kPalBuffer = 0x6187;
+    // Durchlauf ohne Verzug; $23DB/$23DD = $FFFF wie im Kartenlader ($908F24). Den Kartenlader baut die Titelszene
+    // nicht Schritt für Schritt nach.
+    using namespace actors;
     vm.w16(kActiveCount, 2);
-    vm.w16(kNpcCount, 2);
+    vm.w16(kNpcCount2, 2);
     vm.w16(kActiveLimit, 6);
     vm.w16(kLagPasses, 0);
     vm.w16(kSmoothPasses, 0);

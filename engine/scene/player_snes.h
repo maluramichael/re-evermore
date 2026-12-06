@@ -19,6 +19,9 @@ public:
     // Einstieg aus einem Abzug: Tabellen aus dem WRAM, PPU-Seite (OAM, Sprite-VRAM) aus OAM- und VRAM-Abzug.
     void restore(std::span<const std::uint8_t> wram, std::span<const std::uint8_t> vram,
                  std::span<const std::uint8_t> oam);
+    // Übergabe aus der vorigen Szene: Sprite-Zeichen und OAM, wie die PPU sie hat (Reste bleiben stehen, bis eine
+    // Figur den Platz neu belegt).
+    void inherit(std::span<const std::uint8_t> vram, std::span<const std::uint8_t> oam);
     // Kartenlader ($808E99 aus $9092A5): Platztabellen, Schatten und OAM neu.
     void full_init() { sprites_.full_init(); }
     // Bildanfang: was das vorige Bild bestellt hat, geht an die PPU; dann die Plätze altern.

@@ -29,11 +29,9 @@ constexpr std::uint32_t kSoundTable = 0x8C8700;  // Wort je Klangnummer (Byte-Ab
 constexpr std::uint16_t kParallaxX = 0x22FA, kParallaxY = 0x22FB, kParallaxSubX = 0x2417, kParallaxAddX = 0x241B;
 constexpr std::uint16_t kHudFlags = 0x0B29;  // Bit 0: HUD an ($8F8979 zeichnet es beim Laden)
 constexpr int kLoaderHudWaits = 2;
-constexpr std::uint16_t kActiveLimit = 0x1078;  // Grenze aktiver Figuren (ActorEngine::tick_standing)
-constexpr std::uint16_t kSkipFigures = 0x143E;
-constexpr std::size_t kObjColors =
-    128;  // erste OBJ-Farbe im CGRAM  // $FFFF: Durchlauf ohne Läufer und Figuren ($8EE41F)
-constexpr std::size_t kTextColors = 0x0424E4;  // $C4:24E4: CGRAM 0-3 der Textfenster (docs/text.md)
+constexpr std::uint16_t kSkipFigures = 0x143E;  // $FFFF: Durchlauf ohne Läufer und Figuren ($8EE41F)
+constexpr std::size_t kObjColors = 128;         // erste OBJ-Farbe im CGRAM
+constexpr std::size_t kTextColors = 0x0424E4;   // $C4:24E4: CGRAM 0-3 der Textfenster (docs/text.md)
 
 // $8CB2F2: Breite * Höhe * 16 Byte Kacheln, je voller Block von $800 Byte ein Bild.
 int window_clear_frames(int width, int height) {
@@ -89,7 +87,7 @@ IntroScene::IntroScene(Bytes rom, RoomLookup rooms, std::span<const std::uint8_t
     actors_.reset_new(vm_);
     new_party(vm_, actors_);
     // VRAM und OBJ-Farben wie die Namenseingabe sie hinterlässt.
-    std::copy(before.cgram.begin() + kObjColors, before.cgram.end(), obj_pal_.cgram.begin());
+    init_obj_output(before);
     init_bg3(before);
     load_map(kFirstMap, std::move(first), before.vram);
     // Das Skript des neuen Spiels kommt in den ersten freien Slot ($28FC), das Kartenskript dahinter. Der Slot des
@@ -97,6 +95,7 @@ IntroScene::IntroScene(Bytes rom, RoomLookup rooms, std::span<const std::uint8_t
     // Prüfpunkt 20 und erster Durchlauf im Mitschnitt).
     vm_.spawn(kStartScriptPacked);
     vm_.start_map(kFirstMap);
+    apply_loader_output();
     compose(shown_);
 }
 
@@ -145,6 +144,10 @@ void IntroScene::load_map(int map, FieldCarry carry, std::span<const std::uint8_
         vm_.w16(a, 0);  // $908FFB
     vm_.w16(script::kCamTargetX, 0xFFFF);
     vm_.w16(script::kCamTargetY, 0xFFFF);
+    vm_.w16(actors::kSpawnLevel, 0xFFFF);  // $908F24: Ebene und Feld +$40 der nächsten Figur wieder aus der Karte
+    vm_.w16(actors::kSpawnField40, 0xFFFF);
+    for (std::uint16_t n = 1; n < actors::kNpcSlots; ++n)  // $908F2C: Zweitskripte der NPCs 2-5 leer
+        vm_.w16(u16(actors::kNpcScriptB + 2 * n), 0xFFFF);
     vm_.w16(script::kCamSpeed, 0x0080);
     vm_.mem[script::kBrightness] = script::kForcedBlank | script::kFullBrightness;  // Lader in der Zwangsaustastung
     // Parallaxe ($22FA/$22FB, Field::Parallax): der Lader setzt 0, dann die Anfangsroutine der Scrollart (Kopfbyte 8,
@@ -158,15 +161,13 @@ void IntroScene::load_map(int map, FieldCarry carry, std::span<const std::uint8_
     script::clear_map_variables(vm_);
     script::reset_text_windows(vm_);
     actors_.reset_map(vm_);
-    vm_.w16(kActiveLimit, 6);  // $908EB8
-    request_gear_again(vm_);   // $908F3E
-    // $90CBCD (aus $908F64): CGRAM 16-255 mit dem Byte an $80:8000 (0) gefüllt; die BG-Seite führt FieldSnes.
-    obj_pal_.cgram.fill(0);
-    // $90CBCD (aus $908F64): Merker der OBJ-Paletten leer; die Farben im CGRAM bleiben.
+    vm_.w16(actors::kActiveLimit, 6);  // $908EB8
+    request_gear_again(vm_);           // $908F3E
+    // $90CBCD (aus $908F64): Merker der OBJ-Paletten leer. CGRAM-Füllung ($90CBCD) und Sprite-Tabellen ($808E99 aus
+    // $9092A5) macht die SNES-Ausgabe, bevor sie das nächste Mal Figuren oder Farben schreibt (apply_loader_output).
     actors_.reset_palettes(vm_);
-    sprites_.full_init();               // $808E99 aus $9092A5
+    loader_output_ = true;
     load_party_palettes(vm_, actors_);  // $90CC1F aus $9092A9 am Ende des Laders
-    send_obj_colors();                  // in der Zwangsaustastung direkt ins CGRAM
 }
 
 std::vector<std::uint16_t> IntroScene::figures() const {
@@ -190,6 +191,7 @@ void IntroScene::step() {
     // die Register; das ist das Bild F. Beim Lied laden ist der NMI aus, die PPU behält das alte Bild.
     if (nmi_) {
         snes_->nmi();
+        apply_loader_output();
         sprites_.begin_frame();
         send_obj_colors();
         compose(shown_);
@@ -270,13 +272,8 @@ void IntroScene::end_pass() {
     ActorView view = FieldActors::view(vm_.mem);
     view.bg1_x = field_->layer_x[0];
     view.bg1_y = field_->layer_y[0];
+    apply_loader_output();
     sprites_.compose(vm_.mem, view, Field::kAnimChangesPerTick - tile_changes);
-}
-
-void IntroScene::send_obj_colors() {
-    // CGRAM-Warteschlange der OBJ-Farben ($8085FA): Paletten und Blenden des vorigen Durchlaufs, im NMI.
-    for (const ObjColorUpload& u : actors_.take_uploads()) obj_pal_.queue(u.first, u.colors);
-    obj_pal_.nmi();
 }
 
 void IntroScene::sync_field_camera() {

@@ -38,7 +38,7 @@ constexpr std::uint32_t kWeaponIndex = 0xC43EB4, kWeaponIndexAlt = 0xC43ECE, kWe
 constexpr std::uint32_t kDogGearIndex = 0x8F9433, kDogGearBank = 0x8F0000;
 constexpr std::uint16_t kWeaponAlt = 0x1A, kWeaponAltSelect = 0x2349;
 constexpr std::uint16_t kBoyPaletteOverride = 0x23CD, kDogPaletteOverride = 0x23CF, kPaletteOverrideBase = 0xA7D0;
-constexpr std::uint16_t kPalCache = 0x127A;
+using actors::kPalCache;
 constexpr int kBoyPaletteRow = 6, kDogPaletteRow = 7;
 
 // Felder der Figurenblöcke, die $8F803C selbst setzt (Versatz im Block).
@@ -194,11 +194,11 @@ void request_gear_again(Vm& vm) {
 }
 
 void load_party_palettes(Vm& vm, ActorEngine& engine) {
-    constexpr std::uint16_t kRowLast = 0x62A5, kRowStep = 0x20, kPalKeep = 0x1434;  // Farbe 15 der OBJ-Zeile 0
-    constexpr std::uint16_t kGlowColor = 0x6303, kGlowSource = 0x0F52;              // Farbe 190
+    constexpr std::uint16_t kRowLast = 0x62A5, kRowStep = 0x20;         // Farbe 15 der OBJ-Zeile 0
+    constexpr std::uint16_t kGlowColor = 0x6303, kGlowSource = 0x0F52;  // Farbe 190
     constexpr int kGlowIndex = 190;
     for (std::uint16_t r = 0; r < 8; ++r) vm.w16(u16(kRowLast + kRowStep * r), 0);
-    vm.w16(kPalKeep, 0);
+    vm.w16(actors::kPalKeep, 0);
     for (std::uint16_t r = 0; r < kBoyPaletteRow; ++r) vm.w16(u16(kPalCache + 2 * r), 0);
     for (const auto& [row, record] : {std::pair{kBoyPaletteRow, kBoyRecord}, std::pair{kDogPaletteRow, kDogRecord}}) {
         const std::uint16_t pal = vm.r16(u16(record + 0x09));

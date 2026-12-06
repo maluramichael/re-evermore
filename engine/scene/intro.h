@@ -129,6 +129,8 @@ private:
     void keep_previous_grid(std::span<const std::uint8_t> bank7f);
     void load_map(int map, FieldCarry carry, std::span<const std::uint8_t> vram_before);
     void sync_field_camera();
+    void init_obj_output(const PpuState& before);
+    void apply_loader_output();
     void send_obj_colors();
     void begin_pass();
     void end_pass();
@@ -146,8 +148,9 @@ private:
     Bytes rom_;
     script::Vm vm_;
     ActorEngine actors_;
-    PlayerSnes sprites_;      // OAM und Sprite-Zeichen aus den Figuren (SNES-Ausgabe)
-    ObjPaletteSnes obj_pal_;  // CGRAM 128-255
+    PlayerSnes sprites_;          // OAM und Sprite-Zeichen aus den Figuren (SNES-Ausgabe)
+    ObjPaletteSnes obj_pal_;      // CGRAM 128-255
+    bool loader_output_ = false;  // Auftrag des Kartenladers an die Ausgabe (apply_loader_output)
     Font font_;
     WindowPattern pattern_;                       // Hintergrundkachel der Fenster ($C4:1F64)
     std::array<std::uint16_t, 4> text_colors_{};  // CGRAM 0-3 der Fenster ($C4:24E4)

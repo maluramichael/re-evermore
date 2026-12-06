@@ -82,19 +82,14 @@ constexpr std::string_view kWhyTitlePhase =
     "animierte Zeichen der Titelkarte: nach START zählt der Tastendruck, der Ablauf hat bis dahin aber die Takte mehr "
     "gerechnet, die das Original verloren hat (Ruckler, docs/plan.md), die Animation steht in einer anderen Phase; ab "
     "der Namenseingabe unsichtbare Reste";
-constexpr std::string_view kWhyIntroFigures =
-    "Figuren des Vorspanns fehlen noch (scene/intro: OAM, Figurenzeichen, OBJ-Farben); an diesen Prüfpunkten ist keine "
-    "Figur zu sehen: 21, 22 und 26 mit TM = $04 (nur BG3), 28 bis 34 ohne Figur mit Y unter 224 (state.json vars.oam "
-    "= 0)";
-constexpr std::array<Allowed, 8> kE2eAllowed = {{
+constexpr std::array<Allowed, 5> kE2eAllowed = {{
     {Allowed::Where::Vram, 12, 12, 0x0800, 0x0C00, kWhyBolt},  // BG1-Tilemap des Schriftzugs
     {Allowed::Where::Oam, 12, 12, 0x0000, 0x0200, kWhyBolt},   // Blitz-Sprites
-    {Allowed::Where::Vram, 12, 22, 0xD000, 0xD800, kWhyBolt},  // Zeichen der Blitz-Sprites, danach Reste
-    {Allowed::Where::Oam, 12, 20, 0x0200, 0x0220, kWhyBolt},   // Größenbits der Blitz-Sprites unter dem Bild
+    // Zeichen der Blitz-Sprites, danach Reste in unbenutzten Plätzen, bis die Figuren des Vorspanns sie neu belegen
+    // (an 23 und 24 noch $D140-$D67F, ab 25 gleich)
+    {Allowed::Where::Vram, 12, 24, 0xD000, 0xD800, kWhyBolt},
+    {Allowed::Where::Oam, 12, 20, 0x0200, 0x0220, kWhyBolt},  // Größenbits der Blitz-Sprites unter dem Bild
     {Allowed::Where::Vram, 17, 34, 0xAC80, 0xB340, kWhyTitlePhase},
-    {Allowed::Where::Vram, 21, 34, 0xC000, 0x10000, kWhyIntroFigures},
-    {Allowed::Where::Cgram, 21, 34, 0x80, 0x100, kWhyIntroFigures},
-    {Allowed::Where::Oam, 21, 34, 0x0000, 0x0220, kWhyIntroFigures},
 }};
 
 // Bildbereiche (Pixel, einschließlich), in denen ein Pflicht-Prüfpunkt abweichen darf; außerhalb muss das Bild gleich

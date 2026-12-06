@@ -16,6 +16,7 @@
 #include "codec/codecs.h"
 #include "scene/player.h"
 #include "script/host.h"
+#include "script/memory.h"
 #include "script/vm.h"
 #include "sprite/actor.h"
 #include "sprite/actor_word.h"
@@ -42,6 +43,38 @@ constexpr std::uint16_t kLastNpc = 0x0341;
 constexpr std::uint16_t w(ActorWord f) {
     return static_cast<std::uint16_t>(f);
 }
+
+// Spielvariablen
+constexpr std::uint16_t kActiveCount = 0x1072, kWaitingCount = 0x1074, kNpcCount2 = 0x1076, kActiveLimit = 0x1078;
+constexpr std::uint16_t kLagPasses = 0x107C, kSmoothPasses = 0x107E;
+constexpr std::uint16_t kPalCache = 0x127A, kPalKeep = 0x1434;
+constexpr std::uint16_t kPalBuffer = script::kPaletteBuffer,
+                        kFadeBuffer = 0x65F1;  // $7E6187: Farbe 0; $7E65F1: Blendziel
+constexpr std::uint16_t kSpawnLevel = 0x23DB, kSpawnHomeX = 0x23DF, kSpawnHomeY = 0x23E1, kSpawnField40 = 0x23DD;
+constexpr std::uint16_t kSpawnField24 = 0x2533, kActionGate = 0x23D9;
+constexpr std::uint16_t kPrioFlag = 0x23C1;
+constexpr std::uint16_t kSpawnClearA = 0x15D4, kSpawnClearB = 0x08EA;  // $8FB0F4/$8FB0F7: beim Anlegen 0
+constexpr std::uint16_t kNpcScriptA = 0x0EA4, kNpcScriptB = 0x0EAE, kNpcSlots = 5;
+constexpr std::uint16_t kNpcScriptCursor = 0x0EBE;  // $8FB18B: = $3DE5 (Bedeutung offen)
+constexpr std::uint16_t kIdleTimer = 0x1466;        // Zeitgeber, $8FB23E aus dem Zufall
+// Listen, die $8FB15D leert: $90D7EE (vier Wörter ab $0ECC im Abstand $1B, $0F36), $90DC44 (Effekte $6387-$64E6 zu $2C
+// Byte, Ring $0EC4), $8FDEBE (60 Plätze zu $10 Byte ab $5DC3, Ringe $0EC0/$0EC2, Zähler $2431-$2433 und $6183/$6185;
+// Bedeutung offen).
+constexpr std::uint16_t kFxStop = 0x0F36, kFxClear = 0x0ECC;
+constexpr int kFxClearLast = 0x51, kFxClearStep = 0x1B;
+constexpr std::uint16_t kFxRing = 0x0EC4, kFxFirst = 0x6387, kFxEnd = 0x64E7, kFxSize = 0x2C;
+constexpr std::uint16_t kListBTimerA = 0x2433, kListBTimerB = 0x2431, kListBCountA = 0x6183, kListBCountB = 0x6185;
+constexpr std::uint16_t kListBRingA = 0x0EC0, kListBRingB = 0x0EC2, kListBFirst = 0x5DC3, kListBSize = 0x10;
+constexpr int kListBCount = 60;
+constexpr std::uint16_t kLastBlockNext = kNpcFirst + (kNpcCount - 1) * kNpcSize + w(ActorWord::Next);    // $4E59
+constexpr std::uint16_t kLastBlockState = kNpcFirst + (kNpcCount - 1) * kNpcSize + w(ActorWord::State);  // $4E0B
+
+// Steuerblöcke ($3BC9 + X) und die Spur des Hundes
+constexpr std::uint16_t kControlFree = 0x3BC7, kControlLink = 0x3BC9, kControlUsed = 0x3C14, kControlStep = 0x59;
+constexpr std::uint16_t kMotionWaitSlot = 0x3C18, kMotionWaitBits = 0x3C1A;
+constexpr std::uint16_t kFollowRead = 0x3BFF, kFollowWrite = 0x3C01, kFollowLast = 0x3BFC, kFollowCount = 0x3C10;
+constexpr std::uint16_t kFollowFlags = 0x3C12, kFollowAt = 0x3BF9, kTrailPrev = 0x3BC6, kTrailLevel = 0x3BCA;
+constexpr std::uint16_t kSlotWake = 0x09;  // Slot: Bits, auf die das Skript wartet ($8CD3D9)
 }  // namespace actors
 
 class ActorEngine {
@@ -51,8 +84,8 @@ public:
     // Karte der Szene für Kollisionswörter ($90981A); die Szene setzt es, sobald ihre Karte steht.
     std::function<CollisionGrid()> grid;
 
-    // $8FB15D (neues Spiel, Titel): Effektlisten leer, Freiliste aller Blöcke in Reihenfolge, Zeichenkette leer,
-    // Zähler 0, Steuerblöcke frei; ein Zufallszug für den Zeitgeber $1466.
+    // $8FB15D (neues Spiel, Titel): Effektlisten leer, Freiliste aller Blöcke in Reihenfolge, Zeichenkette $3DDF leer
+    // (die wartende Liste $3DE1 bleibt), Zähler 0, Steuerblöcke frei; ein Zufallszug für den Zeitgeber $1466.
     void reset_new(script::Vm& vm);
     // $8FB1DA (Kartenlader $908E95): Zeichenkette Hund, Junge; benutzte Liste leer; Blöcke frei; Steuerblöcke frei.
     void reset_map(script::Vm& vm);
@@ -126,6 +159,7 @@ private:
     void free_npc(script::Vm& vm, std::uint16_t e);
     void reclaim_palettes(script::Vm& vm);
     std::uint16_t attribute_at(std::uint16_t x, std::uint16_t y) const;
+    std::uint16_t level_at(std::uint16_t x, std::uint16_t y) const;
     // Wort eines Typsatzes in Bank $8E (rec + offset): unter $2000 aus dem WRAM, sonst aus der ROM.
     std::uint16_t record_word(const script::Vm& vm, std::uint16_t rec, unsigned offset) const;
     void free_motion_block(script::Vm& vm, std::uint16_t x);

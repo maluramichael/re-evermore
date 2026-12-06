@@ -9,6 +9,10 @@ namespace evermore {
 void PlayerSnes::restore(std::span<const std::uint8_t> wram, std::span<const std::uint8_t> vram,
                          std::span<const std::uint8_t> oam) {
     sprites_.restore_from_wram(wram);
+    inherit(vram, oam);
+}
+
+void PlayerSnes::inherit(std::span<const std::uint8_t> vram, std::span<const std::uint8_t> oam) {
     std::copy(vram.begin(), vram.begin() + static_cast<std::ptrdiff_t>(std::min(vram.size(), sprites_.vram.size())),
               sprites_.vram.begin());
     std::copy(oam.begin(), oam.begin() + static_cast<std::ptrdiff_t>(std::min(oam.size(), sprites_.oam.size())),

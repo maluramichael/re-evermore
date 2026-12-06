@@ -14,6 +14,7 @@ constexpr std::size_t kBg3MapByte = 0x1000;     // VRAM-Byte der BG3-Tilemap
 constexpr std::size_t kBg3MirrorBytes = 0x700;  // $8CB397 lädt die Zeilen 0-27 hoch, 28-31 bleiben
 constexpr std::size_t kHudCharsByte = 0x3E90;
 constexpr std::size_t kHudColor = 8;
+constexpr std::size_t kObjFirstColor = 128;
 constexpr std::uint16_t kBlankEntry = 0x0FFF;  // Leerkachel $3FF der Fenster
 }  // namespace
 
@@ -42,6 +43,28 @@ void IntroScene::init_bg3(const PpuState& before) {
             const bool box = row >= kBoxRow && row < kBoxRow + kBoxRows && col >= kBoxCol && col < kBoxCol + kBoxCols;
             write_u16(bg3_, kBg3MapByte + 2 * static_cast<std::size_t>(row * 32 + col), box ? kBox : kBlankEntry);
         }
+}
+
+void IntroScene::init_obj_output(const PpuState& before) {
+    // OBJ-Farben (CGRAM 128-255), Sprite-Zeichen und OAM wie die Namenseingabe sie hinterlässt; was keine Figur neu
+    // belegt, bleibt als Rest stehen wie im Original.
+    std::copy(before.cgram.begin() + kObjFirstColor, before.cgram.end(), obj_pal_.cgram.begin());
+    sprites_.inherit(before.vram, before.oam);
+}
+
+void IntroScene::apply_loader_output() {
+    // Kartenlader in der Zwangsaustastung: $90CBCD füllt CGRAM 16-255 per DMA mit dem Byte an $80:8000 (0; die
+    // BG-Seite führt FieldSnes), $808E99 setzt Sprite-Tabellen, Schatten und OAM neu.
+    if (!loader_output_) return;
+    loader_output_ = false;
+    obj_pal_.cgram.fill(0);
+    sprites_.full_init();
+}
+
+void IntroScene::send_obj_colors() {
+    // CGRAM-Warteschlange der OBJ-Farben ($8085FA): Paletten und Blenden des vorigen Durchlaufs, im NMI.
+    for (const ObjColorUpload& u : actors_.take_uploads()) obj_pal_.queue(u.first, u.colors);
+    obj_pal_.nmi();
 }
 
 WindowPlacement IntroScene::placement() const {

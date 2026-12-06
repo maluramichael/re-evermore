@@ -479,6 +479,25 @@ EVERMORE_TEST(script_figure_create) {
     check(vm.r16(actors::kLastNpc) == f && engine.take_uploads().empty(), "$0341, keine Palette verlangt");
 }
 
+// Typsätze unter $2000 liegen in Bank $8E im WRAM-Spiegel (Junge $0A26, Hund $0A70): Felder kommen aus dem Speicher
+// der VM, nicht aus der ROM.
+EVERMORE_TEST(script_figure_create_wram_record) {
+    FigureWorld world;
+    constexpr std::uint16_t kRec = 0x1000;
+    world.rom.put(0x8E0000 + kRec + 0x0F, {0x55, 0x00});  // dieselbe Adresse in der ROM: darf nicht gelesen werden
+    Vm vm(world.rom.bytes);
+    ActorEngine engine(world.rom.bytes);
+    world.attach(engine, vm);
+    vm.w16(kRec + 0x05, 0x0020);
+    vm.w16(kRec + 0x0F, 0x0007);
+    vm.w16(kRec + 0x32, 0x0100);
+    const std::uint16_t f = engine.create(vm, kRec, 24, 40);
+    check(vm.error.empty(), "kein Fehler: " + vm.error);
+    check(vm.r16(f + w(ActorWord::Hp)) == 7, "+$2A aus dem WRAM-Satz (+$0F)");
+    check(vm.r16(f + w(ActorWord::State)) == 0x0120, "Zustand aus dem WRAM-Satz (+$05)");
+    check(vm.r16(f + 0x00u) == 0x1234 && vm.mem[f + 2] == 0xC9, "Animation aus dem WRAM-Satz (+$32)");
+}
+
 EVERMORE_TEST(script_set_sprite) {
     FigureWorld world;
     Vm vm(world.rom.bytes);

@@ -32,37 +32,6 @@ constexpr std::uint16_t kPath6C = w(ActorWord::Attached2), kFollow98 = w(ActorWo
 constexpr std::uint16_t kPalRow = w(ActorWord::Palette), kAttr = w(ActorWord::Attributes);
 constexpr std::uint16_t kScript88 = w(ActorWord::ScriptCall);
 
-// Spielvariablen
-constexpr std::uint16_t kActiveCount = 0x1072, kWaitingCount = 0x1074, kNpcCount2 = 0x1076, kActiveLimit = 0x1078;
-constexpr std::uint16_t kLagPasses = 0x107C, kSmoothPasses = 0x107E;
-constexpr std::uint16_t kPalCache = 0x127A, kPalKeep = 0x1434;
-constexpr std::uint16_t kPalBuffer = 0x6187, kFadeBuffer = 0x65F1;  // $7E6187: Farbe 0; $7E65F1: Blendziel
-constexpr std::uint16_t kSpawnLevel = 0x23DB, kSpawnHomeX = 0x23DF, kSpawnHomeY = 0x23E1, kSpawnField40 = 0x23DD;
-constexpr std::uint16_t kSpawnField24 = 0x2533, kActionGate = 0x23D9;
-constexpr std::uint16_t kPrioFlag = 0x23C1;
-constexpr std::uint16_t kSpawnClearA = 0x15D4, kSpawnClearB = 0x08EA;  // $8FB0F4/$8FB0F7: beim Anlegen 0
-constexpr std::uint16_t kNpcScriptA = 0x0EA4, kNpcScriptB = 0x0EAE, kNpcSlots = 5;
-constexpr std::uint16_t kNpcScriptCursor = 0x0EBE;  // $8FB18B: = $3DE5 (Bedeutung offen)
-constexpr std::uint16_t kIdleTimer = 0x1466;        // Zeitgeber, $8FB23E aus dem Zufall
-// Listen, die $8FB15D leert: $90D7EE (vier Wörter ab $0ECC im Abstand $1B, $0F36), $90DC44 (Effekte $6387-$64E6 zu $2C
-// Byte, Ring $0EC4), $8FDEBE (60 Plätze zu $10 Byte ab $5DC3, Ringe $0EC0/$0EC2, Zähler $2431-$2433 und $6183/$6185;
-// Bedeutung offen).
-constexpr std::uint16_t kFxStop = 0x0F36, kFxClear = 0x0ECC;
-constexpr int kFxClearLast = 0x51, kFxClearStep = 0x1B;
-constexpr std::uint16_t kFxRing = 0x0EC4, kFxFirst = 0x6387, kFxEnd = 0x64E7, kFxSize = 0x2C;
-constexpr std::uint16_t kListBTimerA = 0x2433, kListBTimerB = 0x2431, kListBCountA = 0x6183, kListBCountB = 0x6185;
-constexpr std::uint16_t kListBRingA = 0x0EC0, kListBRingB = 0x0EC2, kListBFirst = 0x5DC3, kListBSize = 0x10;
-constexpr int kListBCount = 60;
-constexpr std::uint16_t kLastBlockNext = kNpcFirst + (kNpcCount - 1) * kNpcSize + kNext;    // $4E59
-constexpr std::uint16_t kLastBlockState = kNpcFirst + (kNpcCount - 1) * kNpcSize + kState;  // $4E0B
-
-// Steuerblöcke ($3BC9 + X) und die Spur des Hundes
-constexpr std::uint16_t kControlFree = 0x3BC7, kControlLink = 0x3BC9, kControlUsed = 0x3C14, kControlStep = 0x59;
-constexpr std::uint16_t kMotionWaitSlot = 0x3C18, kMotionWaitBits = 0x3C1A;
-constexpr std::uint16_t kFollowRead = 0x3BFF, kFollowWrite = 0x3C01, kFollowLast = 0x3BFC, kFollowCount = 0x3C10;
-constexpr std::uint16_t kFollowFlags = 0x3C12, kFollowAt = 0x3BF9, kTrailPrev = 0x3BC6, kTrailLevel = 0x3BCA;
-constexpr std::uint16_t kSlotWake = 0x09;  // Slot: Bits, auf die das Skript wartet ($8CD3D9)
-
 // ROM
 constexpr std::uint32_t kNpcRecords = 0x8EB55A;  // Zeiger je Figurennummer in Bank $8E
 constexpr std::uint32_t kRecordBank = 0x8E0000;
@@ -127,87 +96,10 @@ std::uint16_t ActorEngine::attribute_at(std::uint16_t x, std::uint16_t y) const 
     return grid ? grid().attribute_at(x, y) : 0;
 }
 
-void ActorEngine::reset_new(Vm& vm) {
-    uploads_.clear();
-    // $8FB15D: Effektlisten frei ($90D7EE, $90DC44, $8FDEBE), Zähler 0, Heimat aus der Lage, Zeitgeber $1466 aus dem
-    // Zufall ($8FB23E), Zeichenkette leer, alle 30 Blöcke der Reihe nach in der Freiliste (Block 29 zuletzt, +$10 = 0
-    // für die Blöcke 0-28), NPC-Skripte leer, Steuerblöcke frei ($3BC7 = 0, $59, $B2, ..., zuletzt $FFFF).
-    vm.w16(kFxStop, 0);
-    for (int x = kFxClearLast; x >= 0; x -= kFxClearStep) vm.w16(u16(kFxClear + x), 0);
-    vm.w16(kFxRing, kFxFirst);
-    for (std::uint16_t x = kFxFirst; x < kFxEnd; x = u16(x + kFxSize)) vm.w16(u16(x + 0x10), 0);
-    vm.w16(kListBTimerA, 1);
-    vm.w16(kListBTimerB, 0x0258);
-    vm.w16(kListBCountA, 0);
-    vm.w16(kListBCountB, 0);
-    vm.w16(kListBRingA, kListBFirst);
-    vm.w16(kListBRingB, kListBFirst);
-    for (int k = 0; k < kListBCount; ++k) vm.w16(u16(kListBFirst + k * kListBSize + 0x0C), 0);
-    for (const std::uint16_t a : {kNpcCount2, kActiveCount, kWaitingCount, kSpawnField24}) vm.w16(a, 0);
-    vm.w16(kSpawnHomeX, 0x8000);
-    vm.w16(kSpawnHomeY, 0x8000);
-    bool carry = false;  // aus der letzten Addition in $8FDEBE
-    const std::uint16_t r = script::random_step(vm.mem, carry);
-    vm.w16(kIdleTimer, u16((r & 0x07FF) + 0x04B0 + (carry ? 1 : 0)));
-    vm.w16(kChain, 0);
-    vm.w16(kNpcScriptCursor, kNpcFirst);
-    vm.w16(kNpcScriptA, 0);
-    vm.w16(kNpcScriptB, 0xFFFF);
-    vm.w16(kLastBlockNext, 0);
-    vm.w16(kLastBlockState, 0);
-    vm.w16(kFree, kNpcFirst);
-    for (unsigned n = 0; n < kNpcCount - 1; ++n) {
-        const std::uint16_t e = u16(kNpcFirst + n * kNpcSize);
-        vm.w16(e + kNext, u16(e + kNpcSize));
-        vm.w16(e + kState, 0);
-    }
-    vm.w16(kControlFree, 0);
-    std::uint16_t x = 0;
-    for (int k = 0; k < 5; ++k, x = u16(x + kControlStep)) {
-        vm.w16(u16(kControlLink + x), u16(x + kControlStep));
-        vm.w16(u16(kControlUsed + x), 0);
-    }
-    vm.w16(u16(kControlLink + x), 0xFFFF);
-    vm.w16(u16(kControlUsed + x), 0);
-}
-
-void ActorEngine::reset_map(Vm& vm) {
-    uploads_.clear();  // CGRAM-Aufträge der vorigen Karte gehen nicht mehr hinaus
-    // $8FB1DA (Kartenlader $908E95): Zeichenkette Hund, Junge; benutzte Liste leer; Blöcke 0-28 frei und der Reihe
-    // nach verkettet, Block 29 mit Verkettung 0 ($4E59) und Zustand 0 ($4E0B); Steuerblöcke $59, $B2, $10B, $164,
-    // $1BD frei (Block 0 bleibt dem Hund, +$98).
-    vm.w16(kNpcCount2, 2);
-    vm.w16(kActiveCount, 2);
-    vm.w16(kWaitingCount, 0);
-    vm.w16(kChain, kDog);
-    vm.w16(kDog + kNext, kBoy);
-    vm.w16(kBoy + kNext, 0);
-    vm.w16(kWaiting, 0);
-    vm.w16(kLastBlockNext, 0);
-    vm.w16(kLastBlockState, 0);
-    vm.w16(kFree, kNpcFirst);
-    for (unsigned n = 0; n < kNpcCount - 1; ++n) {
-        const std::uint16_t e = u16(kNpcFirst + n * kNpcSize);
-        vm.w16(e + kNext, u16(e + kNpcSize));
-        vm.w16(e + kState, 0);
-    }
-    vm.w16(kControlFree, kControlStep);
-    std::uint16_t x = kControlStep;
-    for (int k = 0; k < 4; ++k, x = u16(x + kControlStep)) {
-        vm.w16(u16(kControlLink + x), u16(x + kControlStep));
-        vm.w16(u16(kControlUsed + x), 0);
-    }
-    vm.w16(u16(kControlLink + x), 0xFFFF);
-    vm.w16(u16(kControlUsed + x), 0);
-}
-
-void ActorEngine::reset_palettes(Vm& vm) {
-    constexpr std::uint16_t kQueueA = 0x1290, kQueueB = 0x1292, kCleared = 0x13D4, kClearedEnd = 0x13F4;
-    uploads_.clear();
-    vm.w16(kQueueA, 0);
-    vm.w16(kQueueB, 0);
-    for (std::uint16_t row = 0; row < 8; ++row) vm.w16(u16(kPalCache + 2 * row), 0);
-    for (std::uint16_t a = kCleared; a < kClearedEnd; a = u16(a + 2)) vm.w16(a, 0);
+std::uint16_t ActorEngine::level_at(std::uint16_t x, std::uint16_t y) const {
+    // $90981A, $8FA8EC: Ebene aus dem Kollisionswort, mit Bit 13 zusätzlich Bit 6.
+    const std::uint16_t c = attribute_at(x, y);
+    return u16((c & 0x2000) ? ((c & 0x30) | 0x40) : (c & 0x30));
 }
 
 void ActorEngine::move_between(Vm& vm, std::uint16_t e, std::uint16_t from, std::uint16_t to) {
@@ -248,8 +140,7 @@ void ActorEngine::spawn(Vm& vm, std::uint16_t e, std::uint16_t record, std::uint
                         std::uint16_t flags) {
     // $8FB055: Ebene aus dem Kollisionswort am Ziel ($90981A, $8FA8EC), Felder, Lage ($8FC279), eingeblendet
     // ($8FC3A4), Paletten ($90CD19).
-    const std::uint16_t c = attribute_at(x, y);
-    const auto level = u16((c & 0x2000) ? ((c & 0x30) | 0x40) : (c & 0x30));
+    const std::uint16_t level = level_at(x, y);
     init_fields(vm, e, record, x, y, flags);
     set_position(vm, e, level, x, y);
     show(vm, e);
@@ -311,8 +202,7 @@ void ActorEngine::set_position(Vm& vm, std::uint16_t e, std::uint16_t level, std
 void ActorEngine::teleport_party(Vm& vm, std::uint16_t x, std::uint16_t y) {
     // $8FB3E5: Ebene aus dem Kollisionswort am Ziel ($8FA8EC), dann Junge und Hund ($0F40, $0F42) dorthin ($8FC279)
     // mit dem Animationsskript ihres Typs + $32, das gleich einen Takt läuft ($9080CE).
-    const std::uint16_t c = attribute_at(x, y);
-    const auto level = u16((c & 0x2000) ? ((c & 0x30) | 0x40) : (c & 0x30));
+    const std::uint16_t level = level_at(x, y);
     for (const std::uint16_t holder : {script::kBoy, script::kDog}) {
         const std::uint16_t e = vm.r16(holder);
         if (e == 0) continue;
