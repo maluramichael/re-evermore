@@ -167,22 +167,12 @@ bool read_trace(const std::filesystem::path& path, Trace& out) {
 // jeden verlorenen Takt. Bis Prüfpunkt 16 hat der Slice-Lauf dieselben Takte (WRAM $0B19 der Prüfpunkte 11 bis 16 =
 // Takt in nmi.txt + 1); nach START zählt der Tastendruck (0).
 struct TitleLag {
-    std::map<int, int> lag;  // Bild -> Bild - Takt
-    int lost(int frame) const {
-        if (lag.empty() || frame >= evermore::test::kSliceStartStep) return 0;
-        const auto it = lag.find(frame);
-        return it == lag.end() ? 0 : it->second - lag.begin()->second;
-    }
+    evermore::test::PassClock clock;
+    int lost(int frame) const { return frame >= evermore::test::kSliceStartStep ? 0 : clock.lost(frame); }
 };
 
 TitleLag read_title_lag(const std::filesystem::path& path) {
-    TitleLag t;
-    std::ifstream in(path);
-    for (int f = 0, done = 0, tick = 0; in >> f >> done >> tick;) {
-        t.lag[f] = f - tick;
-        in.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
-    }
-    return t;
+    return {evermore::test::PassClock::from_nmi(evermore::test::load_nmi(path))};
 }
 
 struct Checkpoint {
@@ -388,14 +378,34 @@ public:
 
     // Bis die Szene bei Bild target steht; Bildgrenze gegen stehende Szenen (Ende von BootScene ohne START).
     void run_to(int target) {
-        for (int guard = 0; guard < target + 100 && game_.flow().scene().frame() < target; ++guard) {
-            const Scene& s = game_.flow().scene();
-            if (s.kind() == SceneKind::Intro) intro_done_ = static_cast<const IntroStage&>(s).scene().done();
-            const auto it = trace_.held.find(s.frame() + evermore::test::kTraceInputLead);
-            pad_ = it == trace_.held.end() ? 0 : it->second;
-            game_.update(keys_, 1);
-            takt_.check(game_.flow().scene(), trace_);
+        for (int guard = 0; guard < target + 100 && game_.flow().scene().frame() < target; ++guard) step();
+    }
+    // Im Vorspann Takt für Takt (die Engine verliert dort keine Takte, docs/plan.md): bis der Takt, der im Mitschnitt
+    // at.tick ist (gezählt ab dessen erstem Durchlauf first_tick), begonnen hat, und at.frames_after Bilder danach,
+    // höchstens bis der nächste Durchlauf beginnt (dessen NMI zeigt den Stand nach at.tick). false, wenn der Ablauf den
+    // Vorspann vorher verlässt oder bis Bild limit nicht hinkommt.
+    bool run_to_intro(const evermore::test::PassClock::At& at, std::uint32_t first_tick, int limit) {
+        const std::uint32_t want = at.tick - first_tick;
+        while (scene().frame() < limit) {
+            const Scene& s = scene();
+            if (s.kind() == SceneKind::Intro) {
+                const IntroScene& intro = static_cast<const IntroStage&>(s).scene();
+                intro_seen_ = true;
+                // Takte ab dem ersten Durchlauf des Vorspanns; vor ihm (Lader) ist tick - first_pass_tick negativ.
+                const auto rel = static_cast<std::int64_t>(intro.script().r32(script::kTick)) -
+                                 static_cast<std::int64_t>(intro.first_pass_tick());
+                if (rel > static_cast<std::int64_t>(want)) return true;
+                if (rel == static_cast<std::int64_t>(want)) {
+                    if (begun_tick_ != want) begun_frame_ = s.frame();
+                    begun_tick_ = want;
+                    if (s.frame() >= begun_frame_ + at.frames_after) return true;
+                }
+            } else if (intro_seen_) {
+                return false;  // Vorspann verlassen
+            }
+            step();
         }
+        return false;
     }
     const Scene& scene() const { return game_.flow().scene(); }
     // Der Vorspann ist regulär zu Ende gegangen (IntroScene::done), nicht am Ende seines Nachbaus.
@@ -403,6 +413,14 @@ public:
     void report() const { takt_.report(); }
 
 private:
+    void step() {
+        const Scene& s = game_.flow().scene();
+        if (s.kind() == SceneKind::Intro) intro_done_ = static_cast<const IntroStage&>(s).scene().done();
+        const auto it = trace_.held.find(s.frame() + evermore::test::kTraceInputLead);
+        pad_ = it == trace_.held.end() ? 0 : it->second;
+        game_.update(keys_, 1);
+        takt_.check(game_.flow().scene(), trace_);
+    }
     static GameSetup setup() {
         GameSetup s;
         s.logic_hz = 50;
@@ -415,6 +433,9 @@ private:
     debug::KeyDown keys_;
     Takt takt_;
     bool intro_done_ = false;
+    bool intro_seen_ = false;
+    std::uint32_t begun_tick_ = ~0u;
+    int begun_frame_ = 0;
 };
 
 // Was ein Prüfpunkt bedeutet: Pflicht (rot bei jeder Abweichung) oder nur Bericht.
@@ -455,8 +476,12 @@ EVERMORE_TEST_DATA(e2e_flow_matches_oracle) {
     if (!read_trace(oracle / "trace.csv", trace)) return skip("trace.csv fehlt unter " + oracle.string());
     const std::vector<Checkpoint> cps = list_checkpoints(oracle);
     if (cps.empty()) return skip("keine Orakel-Prüfpunkte unter " + oracle.string());
+    // Vorspann: Takt für Takt über den Durchlauf-Mitschnitt (wie tests/test_intro.cpp); ohne ihn nach Bildern.
+    const auto intro_clock = evermore::test::PassClock::from_passes(
+        evermore::test::dump_dir(rom_dir, "EVERMORE_INTRO_TRACE", std::filesystem::path("intro") / "trace1") /
+        "passes.txt");
     const TitleLag lag = read_title_lag(std::filesystem::path(rom_dir).parent_path() / "title" / "oracle" / "nmi.txt");
-    if (lag.lag.empty()) return skip("title/oracle/nmi.txt fehlt (verlorene Takte des Titels)");
+    if (lag.clock.empty()) return skip("title/oracle/nmi.txt fehlt (verlorene Takte des Titels)");
     auto rom = evermore::test::load_europe_rom(rom_dir);
     if (rom.empty()) return skip("keine Europa-ROM unter " + rom_dir);
     const GameData data(std::move(rom), Sram{});
@@ -464,10 +489,17 @@ EVERMORE_TEST_DATA(e2e_flow_matches_oracle) {
     const auto out_dir = std::filesystem::path(rom_dir).parent_path() / "e2e";
     int exact = 0, reached = 0;
     for (const Checkpoint& c : cps) {
-        const int target = c.frame - lag.lost(c.frame);
-        run.run_to(target);
+        int target = c.frame - lag.lost(c.frame);
+        evermore::test::PassClock::At at;
+        bool reached_here = true;
+        if (!intro_clock.empty() && c.frame <= intro_clock.last_frame() && intro_clock.at(c.frame, at)) {
+            reached_here = run.run_to_intro(at, intro_clock.first_tick(), target);
+            target = run.scene().frame();
+        } else {
+            run.run_to(target);
+        }
         const Scene& s = run.scene();
-        if (s.frame() != target) {
+        if (!reached_here || s.frame() != target) {
             std::printf("     %02d-%s: nicht erreicht, Ablauf steht in %s bei Bild %d\n", c.number, c.name.c_str(),
                         s.name(), s.frame());
             check(!required(c, run), c.name + ": erreicht");

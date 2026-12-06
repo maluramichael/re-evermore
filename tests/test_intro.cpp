@@ -154,7 +154,7 @@ bool load_trace(const std::string& rom_dir, std::vector<TracePass>& trace, everm
         evermore::test::dump_dir(rom_dir, "EVERMORE_INTRO_TRACE", std::filesystem::path("intro") / "trace1");
     if (!evermore::test::require_dump(dir / "passes.txt", "Vorspann-Mitschnitt")) return false;
     trace = load_passes(dir / "passes.txt");
-    for (const TracePass& p : trace) clock.add(p.frame, p.tick);
+    clock = evermore::test::PassClock::from_passes(dir / "passes.txt");
     return !trace.empty();
 }
 

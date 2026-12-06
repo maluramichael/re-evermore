@@ -5,6 +5,7 @@
 #include <cstdio>
 #include <fstream>
 #include <memory>
+#include <sstream>
 
 #include "check.h"
 #include "rom/rom_check.h"
@@ -66,6 +67,32 @@ std::vector<SoundCommand> load_port_commands(const std::filesystem::path& path, 
         if (p != 3 || f < from || f >= end) continue;
         if (v == 0x0E || v == 0x02 || v == 0x06) continue;  // Lied: Hochladen, danach $02 und Start
         out.push_back({f, port[3], port[0], port[1]});
+    }
+    return out;
+}
+
+PassClock PassClock::from_passes(const std::filesystem::path& path) {
+    PassClock c;
+    std::ifstream in(path);
+    for (std::string line; std::getline(in, line);) {
+        std::istringstream s(line);
+        int f = 0;
+        std::string tick;
+        if (s >> f >> tick) c.add(f, static_cast<std::uint32_t>(std::stoul(tick, nullptr, 16)));
+    }
+    return c;
+}
+
+std::map<int, NmiLine> load_nmi(const std::filesystem::path& path) {
+    std::map<int, NmiLine> out;
+    std::ifstream in(path);
+    for (std::string line; std::getline(in, line);) {
+        std::istringstream s(line);
+        int f = 0, done = 0, pending = 0;
+        std::uint32_t tick = 0;
+        if (!(s >> f >> done >> tick)) continue;
+        s >> pending;  // ältere Abzüge ohne die Spalte: 0
+        out[f] = {f, done != 0, tick, pending};
     }
     return out;
 }

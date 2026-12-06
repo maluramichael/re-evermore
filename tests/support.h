@@ -10,6 +10,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <iterator>
+#include <map>
 #include <string>
 #include <vector>
 
@@ -57,6 +58,17 @@ bool require_dump(const std::filesystem::path& path, const std::string& what);
 // Kommandos, die engine/audio zu einem Lied selbst schickt (Hochladen $0E, $02, Start $06). Leer ohne Datei.
 std::vector<SoundCommand> load_port_commands(const std::filesystem::path& path, int from, int end);
 
+// nmi.txt eines Titel-Abzugs (secret-of-evermore-re docs/title.md, "Lost ticks"): je Bild F der NMI davor, Takt t
+// ($0B19), ob der Durchlauf da fertig war (finalize, $D9 und $0F3C frei) und wie viele CGRAM-Aufträge er mitnahm.
+// Nach Bild geordnet; leer ohne Datei.
+struct NmiLine {
+    int frame = 0;
+    bool done = true;
+    std::uint32_t tick = 0;
+    int cgram_pending = 0;
+};
+std::map<int, NmiLine> load_nmi(const std::filesystem::path& path);
+
 // Bild und Takt je Durchlauf (Mitschnitt des Originals oder Lauf der Engine), um Bilder in Takte umzurechnen: die
 // Engine baut verlorene Takte nicht nach (docs/plan.md), verglichen wird darum Takt für Takt. Ein Durchlauf beginnt
 // nach dem NMI seines Bildes; was in Bild F geschieht oder zu sehen ist, gehört zum letzten Durchlauf, der bis F
@@ -64,7 +76,17 @@ std::vector<SoundCommand> load_port_commands(const std::filesystem::path& path, 
 class PassClock {
 public:
     void add(int frame, std::uint32_t tick) { passes_.push_back({frame, tick}); }  // in Laufreihenfolge
+    // Uhr aus nmi.txt: Bild F zeigt den Stand von Takt t.
+    static PassClock from_nmi(const std::map<int, NmiLine>& nmi) {
+        PassClock c;
+        for (const auto& [f, line] : nmi) c.add(f, line.tick);
+        return c;
+    }
+    // Uhr aus einem Durchlauf-Mitschnitt (Zeilen "Bild Takt-hex ...", z. B. intro/trace1/passes.txt); leer ohne Datei.
+    static PassClock from_passes(const std::filesystem::path& path);
     bool empty() const { return passes_.empty(); }
+    std::uint32_t first_tick() const { return passes_.empty() ? 0 : passes_.front().tick; }
+    int last_frame() const { return passes_.empty() ? 0 : passes_.back().frame; }
     struct At {
         std::uint32_t tick = 0;
         int frames_after = 0;
@@ -76,6 +98,13 @@ public:
         if (it == passes_.begin()) return false;
         out = {std::prev(it)->tick, frame - std::prev(it)->frame};
         return true;
+    }
+    // Bilder, die das Original bis Bild frame mehr gebraucht hat als Takte (Bild - Takt, ab dem ersten Eintrag):
+    // verlorene Takte und Wartestellen. 0 vor dem ersten und nach dem letzten Eintrag.
+    int lost(int frame) const {
+        At a;
+        if (!at(frame, a) || frame > passes_.back().frame) return 0;
+        return (frame - passes_.front().frame) - static_cast<int>(a.tick - passes_.front().tick);
     }
 
 private:

@@ -180,22 +180,6 @@ std::vector<SliceCheckpoint> slice_checkpoints(const std::string& root) {
     return out;
 }
 
-// nmi.txt (Erzeugung in docs/title.md von secret-of-evermore-re): je Bild F der NMI davor.
-struct NmiInfo {
-    bool done = true;
-    int tick = 0, cgram_pending = 0;
-};
-std::map<int, NmiInfo> load_nmi(const std::string& path) {
-    std::map<int, NmiInfo> out;
-    std::ifstream in(path);
-    for (std::string line; std::getline(in, line);) {
-        std::istringstream s(line);
-        int f = 0, done = 0, tick = 0, pending = 0;
-        if (s >> f >> done >> tick >> pending) out[f] = {done != 0, tick, pending};
-    }
-    return out;
-}
-
 // passes.txt: je Durchlauf ($0B19) die Bilder seit dem vorigen (NMI zwischen den Lesungen von $0100 in $8FDBFD).
 std::map<std::uint32_t, int> load_pass_frames(const std::string& path) {
     std::map<std::uint32_t, int> out;
@@ -399,7 +383,7 @@ void compare_title_run(const std::vector<std::uint8_t>& rom, const BootData& dat
                        const std::string& script_dir, int last_frame, int start_frame, const std::string& label) {
     Oracle o;
     if (!load_oracle(dir, o)) return evermore::test::skip(label + ": keine Mesen-Abzüge in " + dir);
-    const auto nmi = load_nmi(dir + "/nmi.txt");
+    const auto nmi = evermore::test::load_nmi(dir + "/nmi.txt");
     // Ohne nmi.txt (älterer Abzug) gilt ein Takt je Bild: das stimmt bis zum Blitz (Bild 1635).
     if (nmi.empty()) {
         std::printf("     %s: kein nmi.txt in %s, Vergleich nur bis Bild %d\n", label.c_str(), dir.c_str(),
@@ -433,7 +417,7 @@ void compare_title_run(const std::vector<std::uint8_t>& rom, const BootData& dat
         const auto ni = nmi.find(f);
         bool partial = false;
         if (ni != nmi.end() && !scene.title_done()) {
-            const int t = ni->second.tick;
+            const int t = static_cast<int>(ni->second.tick);
             while (tick_of() < t - 1 && !scene.title_done() && running()) step();
             prev = scene.state();
             while (tick_of() < t && !scene.title_done() && running()) step();

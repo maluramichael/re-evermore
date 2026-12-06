@@ -22,9 +22,6 @@ constexpr std::uint32_t kStartScriptPacked = 0x0061D4;  // $93:E1D4: Skript des 
 constexpr std::uint32_t kSongTable = 0x8C87E0;          // $8C:87E0: Lied je Skriptwert ($8CDABF), negativ = keins
 constexpr std::uint16_t kRunnerGuard = 0x1438;
 constexpr std::uint16_t kPaletteHold = 0x22EB;
-constexpr std::uint16_t kMapCells = 0x08EE;                      // Breite der Karte in Zellen (Wort), $08F0 die Höhe
-constexpr std::uint16_t kApuCounter = 0x009F;                    // Zähler der Kommandos an den Soundtreiber ($8C84F1)
-constexpr std::uint16_t kVolume = 0x009A, kVolumeStep = 0x009B;  // Musiklautstärke und Schritt je Durchlauf
 constexpr std::uint16_t kSoundHandle = 0x243B;  // Parameter des Kommandos $30 vor jedem Klang ($8CDA90)
 constexpr std::uint16_t kLastSound = 0x0E51;
 constexpr std::uint32_t kSoundTable = 0x8C8700;  // Wort je Klangnummer (Byte-Abstand), negativ = keins
@@ -64,6 +61,7 @@ IntroScene::IntroScene(Bytes rom, RoomLookup rooms, std::span<const std::uint8_t
     for (std::size_t i = 0; i < text_colors_.size(); ++i) text_colors_[i] = read_u16(rom, kTextColors + 2 * i);
     hud_ = read_hud_assets(rom);
     std::copy_n(memory.begin(), std::min(memory.size(), vm_.mem.size()), vm_.mem.begin());
+    first_pass_tick_ = vm_.r32(script::kTick) + 1;
     script::install_common_ops(vm_, *this);
     actors_.grid = [this] {
         return CollisionGrid{room_->width, room_->height, field_->cells, room_->stamps, field_->record_base()};
@@ -96,8 +94,8 @@ void IntroScene::load_map(int map, FieldCarry carry, std::span<const std::uint8_
     snes_.emplace(*field_, std::move(carry), vram_before);
     vm_.w16(script::kMap, static_cast<std::uint16_t>(map));
     // Größe der Karte in Zellen ($08EE/$08F0); die Kollisionswörter lesen die Figuren aus der Karte (actors_.grid).
-    vm_.w16(kMapCells, static_cast<std::uint16_t>(room_->width));
-    vm_.w16(kMapCells + 2u, static_cast<std::uint16_t>(room_->height));
+    vm_.w16(script::kMapCells, static_cast<std::uint16_t>(room_->width));
+    vm_.w16(script::kMapCells + 2u, static_cast<std::uint16_t>(room_->height));
     script::set_map_bounds(
         vm_, {0, 0, static_cast<std::uint16_t>(room_->width * 16), static_cast<std::uint16_t>(room_->height * 16)});
     for (unsigned i = 0; i < 4; ++i) {

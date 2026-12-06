@@ -400,20 +400,12 @@ EVERMORE_TEST_DATA(game_flow_logo_to_intro) {
     // das ihn zeigt); danach zählt der Tastendruck mit kSliceStartSoundLag.
     const auto ports = evermore::test::load_port_commands(rom_dir + "/../apu/slice/ports.txt", 380, 2173);
     if (ports.empty()) return skip("kein Port-Mitschnitt unter " + rom_dir + "/../apu/slice");
-    std::map<int, int> lag;  // Bild -> Bild - Takt
-    {
-        std::ifstream in(rom_dir + "/../title/oracle/nmi.txt");
-        for (int f = 0, done = 0, tick = 0; in >> f >> done >> tick;) {
-            lag[f] = f - tick;
-            in.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
-        }
-    }
-    if (lag.empty()) return skip("kein nmi.txt unter " + rom_dir + "/../title/oracle");
-    const int lag0 = lag.begin()->second;
+    const auto clock =
+        evermore::test::PassClock::from_nmi(evermore::test::load_nmi(rom_dir + "/../title/oracle/nmi.txt"));
+    if (clock.empty()) return skip("kein nmi.txt unter " + rom_dir + "/../title/oracle");
     const auto lost_before = [&](int frame) {  // verlorene Bilder bis zum Takt, dessen Befehle Bild frame tragen
-        const auto it = lag.find(frame + 1);
         if (frame > evermore::test::kSliceStartStep) return kSliceStartSoundLag;  // START und Ausblenden: per Taste
-        return it == lag.end() ? 0 : it->second - lag0;
+        return clock.lost(frame + 1);
     };
     bool same = title_sounds.size() == ports.size();
     std::string text;

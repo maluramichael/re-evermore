@@ -26,6 +26,7 @@
 #include "scene/actors.h"
 #include "scene/field.h"
 #include "scene/field_snes.h"
+#include "scene/sound_command.h"
 #include "script/host.h"
 #include "script/vm.h"
 #include "text/font.h"
@@ -63,6 +64,8 @@ public:
     // Ein Bild weiter.
     void step();
     int frame() const { return frame_; }
+    // Takt ($0B19) des ersten Durchlaufs: der Zähler aus dem übergebenen Speicher plus eins.
+    std::uint32_t first_pass_tick() const { return first_pass_tick_; }
     const script::Vm& script() const { return vm_; }
     int map() const { return vm_.r16(script::kMap); }
     const Field& field() const { return *field_; }
@@ -71,7 +74,7 @@ public:
     bool text_shown() const { return text_open_; }
     // Figuren der Zeichenkette $3DDF (Adresse) in ihrer Reihenfolge.
     std::vector<std::uint16_t> figures() const;
-    const std::vector<ApuCommand>& apu_commands() const { return apu_; }
+    const std::vector<SoundCommand>& apu_commands() const { return apu_; }
     std::array<std::uint8_t, 4> layers() const { return layers_; }
     // Lied, das gerade läuft (Nummer der .spc wie $0E4D), 0 = keins.
     int song() const { return vm_.r16(kSong); }
@@ -156,6 +159,7 @@ private:
     std::vector<SoundCommand> apu_;
     int frame_ = 0;
     int first_pass_frame_ = 0;
+    std::uint32_t first_pass_tick_ = 0;
     PpuState shown_;
     PpuState before_;                // Bild beim Verlassen der Namenseingabe
     std::vector<std::uint8_t> bg3_;  // BG3-Tilemap wie der Spiegel $7F:C800 (VRAM-Bytes $1000-$16FF gültig)

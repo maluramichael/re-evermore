@@ -68,6 +68,7 @@ constexpr std::uint16_t kScrollMaxX = 0x08F6, kScrollMaxY = 0x08F8;
 constexpr std::uint16_t kCamFraction = 0x0F3A;
 constexpr std::uint16_t kCamView = 0x2401;    // links, rechts, oben, unten des Ausschnitts
 constexpr std::uint16_t kMapBounds = 0x23E9;  // links, oben, rechts, unten der Karte in Pixeln
+constexpr std::uint16_t kMapCells = 0x08EE;   // Breite der Karte in Zellen (Wort), $08F0 die Höhe
 
 // Arbeitsspeicher als Ganzes: $7E0000 bei 0, $7F0000 bei 0x10000 (wie die WRAM-Abzüge des Orakels).
 constexpr std::size_t kWramSize = 0x20000;
