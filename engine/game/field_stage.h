@@ -4,6 +4,7 @@
 // Kamera rollt mit den Pfeiltasten (mit B gehalten schneller).
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <span>
 
 #include "game/game_data.h"
@@ -56,11 +57,10 @@ private:
     const Room& room_;
     Field field_;
     FieldSnes out_;
-    PpuState base_;  // was die Kartenszene nicht schreibt (Register, BG3, OAM)
+    std::optional<PpuState> base_;  // nur aus einem Abzug: was die Kartenszene nicht schreibt (Register, BG3, OAM)
     PpuState ppu_;
     int frame_ = 0;
     Start start_;
-    bool from_dump_ = false;
 };
 
 }  // namespace evermore::game

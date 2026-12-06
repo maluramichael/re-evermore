@@ -3,6 +3,8 @@
 #include <commdlg.h>
 #include <shellapi.h>  // nach windows.h, braucht dessen Typen
 
+#include <fstream>
+
 namespace evermore {
 namespace {
 
@@ -22,6 +24,26 @@ std::wstring exe_dir() {
     const std::wstring p = exe_path();
     const std::size_t cut = p.find_last_of(L"\\/");
     return cut == std::wstring::npos ? L"." : p.substr(0, cut);
+}
+
+std::wstring environment_variable(const wchar_t* name) {
+    const DWORD n = GetEnvironmentVariableW(name, nullptr, 0);  // Länge samt 0, 0 wenn sie fehlt
+    if (n == 0) return {};
+    std::wstring v(n, L'\0');
+    const DWORD got = GetEnvironmentVariableW(name, v.data(), n);
+    if (got == 0 || got >= n) return {};
+    v.resize(got);
+    return v;
+}
+
+bool read_file_bytes(const std::filesystem::path& path, std::vector<std::uint8_t>& out) {
+    std::ifstream f(path, std::ios::binary | std::ios::ate);
+    if (!f) return false;
+    const std::streamoff size = f.tellg();
+    if (size < 0) return false;
+    out.resize(static_cast<std::size_t>(size));
+    f.seekg(0);
+    return out.empty() || static_cast<bool>(f.read(reinterpret_cast<char*>(out.data()), size));
 }
 
 std::wstring trimmed(std::wstring s) {

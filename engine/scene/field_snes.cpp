@@ -14,6 +14,12 @@ constexpr int kHudMapByte = 0x1000;            // BG3-Tilemap (BG3SC $08)
 constexpr int kHudCharByte = 0x3E90;           // HUD-Zeichen $3E9 (BG3-Zeichenbasis Wort $0000, 2 bpp)
 constexpr int kColumns = 17;                   // $0FAE im Feld
 constexpr int kRows = 15;
+// Kartenansicht ohne Skripte (write_view): keine Austastung bei voller Helligkeit, Sprites unter dem Bild (Y $F0),
+// auf den Schirmen nur BG1 und BG2.
+constexpr std::uint8_t kViewInidisp = 0x0F;
+constexpr std::size_t kOamSprites = 128;
+constexpr std::uint8_t kSpriteOffscreenY = 0xF0;
+constexpr std::uint8_t kScreenBg12 = 0x03;
 constexpr int kStampBudget = 10;  // $1170, vom NMI je Bild gesetzt ($808427)
 
 constexpr std::size_t kHudChars = 0x043D44;   // $C4:3D44
@@ -307,6 +313,18 @@ void FieldSnes::write(const Field& field, PpuState& s) const {
     r.hofs[2] = 0;     // Schatten $0116/$0118 im Feld: 0 und $FFFF
     r.vofs[2] = 0x3FF;
     r.tm |= 0x04;
+}
+
+void FieldSnes::write_view(const Field& field, PpuState& s) const {
+    s = PpuState{};
+    s.regs.inidisp = kViewInidisp;
+    for (std::size_t i = 0; i < kOamSprites; ++i) s.oam[4 * i + 1] = kSpriteOffscreenY;
+    std::copy(room_.cgram[0].begin(), room_.cgram[0].end(), s.cgram.begin());
+    write(field, s);
+    if (!field.hud.on) {
+        s.regs.tm &= kScreenBg12;
+        s.regs.ts &= kScreenBg12;
+    }
 }
 
 void FieldSnes::restore_from_wram(const Field& field, std::span<const std::uint8_t> w) {

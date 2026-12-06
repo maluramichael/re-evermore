@@ -1,9 +1,10 @@
 #pragma once
 // Musik des Ablaufs: wechselt das Lied, wenn die Szene ein anderes verlangt (Scene::song), und gibt es über
-// XAudio2 aus. Music ist nicht threadfest; AudioOut holt die Samples auf einem eigenen Thread, deshalb liegt
-// beides hinter einem Mutex. Im Hintergrundmodus (und damit in allen Tests) bleibt alles stumm: es wird kein Gerät
-// geöffnet und kein Lied aufgebaut.
+// XAudio2 aus. Music ist nicht threadfest; AudioOut holt die Samples auf einem eigenen Thread. Ein neues Lied wird
+// deshalb ohne Sperre in einem eigenen Music-Objekt aufgebaut, unter dem Mutex wird nur der Zeiger getauscht. Im
+// Hintergrundmodus (und damit in allen Tests) bleibt alles stumm: es wird kein Gerät geöffnet und kein Lied aufgebaut.
 #include <cstdint>
+#include <memory>
 #include <mutex>
 #include <vector>
 
@@ -27,9 +28,9 @@ public:
 private:
     void fill(std::int16_t* lr, std::size_t frames);
 
+    const std::vector<std::uint8_t>& rom_;
     std::mutex mutex_;
-    audio::Music music_;
-    bool playing_ = false;
+    std::unique_ptr<audio::Music> music_;  // nullptr = still
     bool audible_ = false;
     audio::AudioOut out_;  // zuletzt: wird zuerst zerstört und hält vorher den Ausgabethread an
 };

@@ -41,6 +41,7 @@ constexpr DefaultBinding kDefaults[] = {
 
 constexpr int kFirstPadBit = 4;  // Pad::R = 0x0010
 constexpr int kMaxFunctionKey = 12;
+constexpr int kMaxScriptFrame = 1 << 24;  // gut 93 Stunden mit 50 Hz
 
 std::string lower(std::string_view s) {
     std::string out(s);
@@ -153,7 +154,10 @@ std::optional<KeyScript> KeyScript::parse(std::string_view text, std::string& er
         const auto frame = f.size() >= 2 ? parse_int(f[0]) : std::nullopt;
         const int vk = f.size() >= 2 ? key_code(f[1]) : -1;
         const auto hold = f.size() >= 3 ? parse_int(f[2]) : std::optional<int>(1);
-        if (!frame || vk < 0 || !hold || *hold < 1 || f.size() > 3) {
+        // Bildnummer und Dauer begrenzt, damit frame + hold nicht überläuft.
+        const bool in_range =
+            frame && hold && *frame >= 0 && *frame <= kMaxScriptFrame && *hold >= 1 && *hold <= kMaxScriptFrame;
+        if (!in_range || vk < 0 || f.size() > 3) {
             error = "-keys expects <frame>:<key>[:<frames>], got " + std::string(item);
             return std::nullopt;
         }

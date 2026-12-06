@@ -4,8 +4,10 @@
 #include <windows.h>
 
 #include <algorithm>
+#include <chrono>
 #include <cstdio>
 #include <filesystem>
+#include <fstream>
 #include <memory>
 #include <string>
 #include <tuple>
@@ -59,15 +61,8 @@ Window hidden_window() {
     return Window(o);
 }
 
-std::vector<std::uint8_t> load_rom_eu(const std::string& rom_dir) {
-    std::vector<std::uint8_t> rom;
-    const std::string p = rom_dir + "/Secret of Evermore (Europe).sfc";
-    load_rom(std::wstring(p.begin(), p.end()), rom);
-    return rom;
-}
-
 std::unique_ptr<GameData> game_data(const std::string& rom_dir, const Sram& sram = {}) {
-    auto rom = load_rom_eu(rom_dir);
+    auto rom = evermore::test::load_europe_rom(rom_dir);
     if (rom.empty()) return nullptr;
     return std::make_unique<GameData>(std::move(rom), sram);
 }
@@ -113,6 +108,21 @@ EVERMORE_TEST(game_logic_steps) {
     check(logic_steps(true, true, false, 0) == 1, "Pause mit Punkt: genau ein Bild, auch ohne fälligen Takt");
     check(logic_steps(false, false, true, 2) == 2 * kFastForward, "Tab: das kFastForward-fache");
     check(logic_steps(true, false, true, 2) == 0, "Pause schlägt schnellen Vorlauf");
+}
+
+EVERMORE_TEST(game_frame_clock) {
+    // Echte Uhr, aber nur Schranken, die auf einem belasteten Rechner halten: nach 300 ms Warten mit 60 Hz sind
+    // mindestens 4 Takte fällig, ausgegeben werden höchstens kMaxCatchUp; der Rückstand ist danach verworfen.
+    FrameClock clock(kDefaultLogicHz);
+    check(clock.due() == 0, "sofort nach dem Anlegen: nichts fällig");
+    check(clock.ms_to_next() <= 1000.0 / kDefaultLogicHz + 1, "nächster Takt höchstens ein Takt entfernt");
+    Sleep(300);
+    check(clock.due() == kMaxCatchUp, "nach 300 ms: genau kMaxCatchUp Takte (Aufholgrenze)");
+    check(clock.due() == 0, "Rückstand verworfen: danach nichts mehr fällig");
+    FrameClock pal(kPalLogicHz);
+    Sleep(70);
+    const int n = pal.due();
+    check(n >= 3 && n <= kMaxCatchUp, "50 Hz: nach 70 ms 3 oder mehr Takte, ist " + std::to_string(n));
 }
 
 EVERMORE_TEST(game_key_map) {
@@ -216,10 +226,32 @@ EVERMORE_TEST(game_devstate_file_roundtrip) {
     check(load_devstate(file, start, back) && start == "checkpoint 23-x" && back == inputs,
           "zurückgelesen: Start und Eingaben gleich");
     check(!load_devstate(devstate_file(dir, 9), start, back), "fehlende Datei: false");
+    // Defekte Plätze: falsche Kennung, zu lange Läufe (auch solche, die size_t überlaufen ließen), Müll, Bits über 16.
+    const char* const broken[] = {
+        "kein devstate\nstart boot\ninputs 1\n1 0\n",
+        "re-evermore devstate 1\nstart boot\ninputs 3\n2 0\n2 0\n",
+        "re-evermore devstate 1\nstart boot\ninputs 3\n18446744073709551615 0\n",
+        "re-evermore devstate 1\nstart boot\ninputs 2\n1 0\nxyz\n",
+        "re-evermore devstate 1\nstart boot\ninputs 1\n1 1ffff\n",
+        "re-evermore devstate 1\nstart boot\ninputs 99999999\n",
+    };
+    for (std::size_t k = 0; k < std::size(broken); ++k) {
+        {
+            std::ofstream out(file, std::ios::binary | std::ios::trunc);
+            out << broken[k];
+        }
+        start = "unverändert";
+        back = {1};
+        check(!load_devstate(file, start, back) && start == "unverändert" && back == std::vector<std::uint16_t>{1},
+              "defekter Platz " + std::to_string(k + 1) + " abgelehnt, Ausgabe unverändert");
+    }
     std::error_code ec;
     std::filesystem::remove_all(dir, ec);
-    const auto found = devstate_dir(evermore::test::exe_dir());
-    check(found.filename() == "devstates", "Ordner der Plätze: " + found.string());
+    // Das Testprogramm liegt nach tools/build.ps1 in <arbeitsbaum>/.local/bin: dann .local/devstates daneben.
+    const std::filesystem::path exe = evermore::test::exe_dir();
+    const auto found = devstate_dir(exe);
+    if (exe.parent_path().filename() == ".local")
+        check(found == exe.parent_path() / "devstates", "Ordner der Plätze im Arbeitsbaum: " + found.string());
     // Ein .local ohne .git daneben (wie ~/.local im Benutzerprofil) zählt nicht als Arbeitsbaum.
     // Außerhalb des Repos (sonst fände die Suche dessen .local): eigener Unterordner im Temp-Ordner.
     const std::filesystem::path fake =
@@ -243,6 +275,10 @@ EVERMORE_TEST(game_options_switches) {
           "-hz 50 -start -sram -keys -room gelesen");
     check(!parse_options({L"-rom", L"x.sfc", L"-hz", L"55"}).error.empty(), "-hz nur 50 oder 60");
     check(!parse_options({L"-start", L"x"}).error.empty(), "-start ohne -rom ist ein Fehler");
+    check(!parse_options({L"-keys", L"1:Enter"}).error.empty() && !parse_options({L"-sram", L"a.srm"}).error.empty(),
+          "-keys und -sram ohne -rom sind Fehler");
+    check(!parse_options({L"-quit", L"nan"}).error.empty() && !parse_options({L"-quit", L"-1"}).error.empty(),
+          "-quit nan und -quit -1 abgelehnt");
 }
 
 EVERMORE_TEST_DATA(game_flow_logo_to_field) {
@@ -276,8 +312,13 @@ EVERMORE_TEST_DATA(game_flow_logo_to_field) {
     check(game.flow().scene().info().camera_x == kPrologueCameraX + 20,
           "D zehn Bilder: Kamera 20 Pixel weiter rechts, ist " + std::to_string(game.flow().scene().info().camera_x));
     const std::vector<std::pair<int, int>> want = {{1, 0}, {422, 1}, {2187, 22}};
-    check(songs.size() >= 4 && std::vector(songs.begin(), songs.begin() + 3) == want && songs[3].second == 29,
-          "Lieder: still, Titel ab 422, Namenseingabe ab 2187, dann Lied 29 auf der Karte");
+    check(
+        songs.size() >= 4 && std::vector(songs.begin(), songs.begin() + 3) == want && songs[3].second == 29,
+        "Lieder: still, Titel ab 422, Namenseingabe ab 2187, dann Lied 29 auf der Karte:" + [&] {
+            std::string t;
+            for (const auto& [f, song] : songs) t += " " + std::to_string(song) + "@" + std::to_string(f);
+            return t;
+        }());
     check(!IsWindowVisible(w.hwnd()), "Fenster blieb unsichtbar");
 }
 
@@ -285,7 +326,7 @@ EVERMORE_TEST_DATA(game_flow_load_menu_new_game) {
     // Mit gültigem Spielstand führt START ins Lademenü; dreimal hoch auf "New Game", B: Namenseingabe.
     Sram sram;
     try {
-        sram = load_sram(rom_dir + "/../save/menu_a.srm");
+        sram = load_sram(evermore::test::rom_file(rom_dir, "../save/menu_a.srm"));
     } catch (const std::runtime_error&) {
         return skip(rom_dir + "/../save/menu_a.srm fehlt");
     }
@@ -377,14 +418,20 @@ EVERMORE_TEST_DATA(game_field_snapshot_replay) {
     Flow replayed(*data, std::make_unique<FieldStage>(room, FieldStage::Start{}));
     replayed.replay(inputs);
     check(same_ppu(replayed.scene().ppu(), saved), "nachgespielt aus den Eingaben: derselbe PpuState");
+    // Zeitbedarf des Nachspielens (Grundlage der Obergrenze beim Laden aus Dateien, game.cpp kMaxReplaySteps).
+    const auto t0 = std::chrono::steady_clock::now();
+    replayed.replay(std::vector<std::uint16_t>(3000, 0));
+    const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
+    std::printf("     Nachspielen: 3000 Kartenbilder in %.0f ms\n", ms);
 }
 
 EVERMORE_TEST_DATA(game_start_from_checkpoint) {
-    const std::filesystem::path rom_file = rom_dir + "/Secret of Evermore (Europe).sfc";
-    const auto root = oracle_root(rom_file);
+    const auto root = oracle_root(evermore::test::rom_file(rom_dir));
     const auto field_dir = find_checkpoint(root, "vorspann-podunk-einblenden");
     const auto title_dir = find_checkpoint(root, "titel-schwenk-mitte");
-    if (field_dir.empty() || title_dir.empty()) return skip("kein Orakel unter " + root.string());
+    const auto name_dir = find_checkpoint(root, "name-junge");
+    if (field_dir.empty() || title_dir.empty() || name_dir.empty())
+        return skip("Prüfpunkte 09, 19 und 23 des Orakels fehlen unter " + root.string());
     auto data = game_data(rom_dir);
     if (!data) return check(false, "Europa-ROM geladen");
     std::string err;
@@ -396,7 +443,8 @@ EVERMORE_TEST_DATA(game_start_from_checkpoint) {
           "Kamera (120, 8) und Lied 29 aus dem WRAM");
     PpuState want;
     bool static_frame = false;
-    check(load_oracle_checkpoint(field_dir.wstring(), want, static_frame, err), "Abzug geladen");
+    if (!load_oracle_checkpoint(field_dir.wstring(), want, static_frame, err))
+        return check(false, "Abzug 23 geladen: " + err);
     const PpuState& got = field->ppu();
     bool cg = true;
     for (std::size_t i = 16; i < 128; ++i) cg = cg && got.cgram[i] == want.cgram[i];
@@ -407,14 +455,12 @@ EVERMORE_TEST_DATA(game_start_from_checkpoint) {
     if (!title) return check(false, "Titel aus dem Prüfpunkt: " + err);
     check(title->kind() == SceneKind::Boot && title->frame() == 1281, "09-titel-schwenk-mitte: Titel in Bild 1281");
     PpuState want_title;
-    load_oracle_checkpoint(title_dir.wstring(), want_title, static_frame, err);
+    if (!load_oracle_checkpoint(title_dir.wstring(), want_title, static_frame, err))
+        return check(false, "Abzug 09 geladen: " + err);
     check(title->ppu().cgram == want_title.cgram && title->ppu().vram == want_title.vram,
           "Titel: VRAM und CGRAM gleich dem Abzug");
-    const auto name_dir = find_checkpoint(root, "name-junge");
-    if (!name_dir.empty()) {
-        auto name = scene_from_checkpoint(*data, name_dir, err);
-        check(name && name->kind() == SceneKind::NameEntry && name->frame() == 2287,
-              "19-name-junge: Namenseingabe in Bild 2287 (Ablauf mit START des Orakels nachgespielt)");
-    }
+    auto name = scene_from_checkpoint(*data, name_dir, err);
+    check(name && name->kind() == SceneKind::NameEntry && name->frame() == 2287,
+          "19-name-junge: Namenseingabe in Bild 2287 (Ablauf mit START des Orakels nachgespielt)");
     check(find_checkpoint(root, "gibt-es-nicht").empty(), "unbekannter Prüfpunkt: nicht gefunden");
 }

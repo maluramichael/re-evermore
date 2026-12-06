@@ -1,5 +1,6 @@
 #include "game/session.h"
 
+#include <algorithm>
 #include <chrono>
 #include <exception>
 #include <utility>
@@ -96,8 +97,10 @@ void Session::run(Window& window, double quit_after) {
             ++presented;
         }
         if (const double span = Seconds(now - window_start).count(); span >= 1.0) {
+            // Vorzeichenbehaftet: nach F8 oder F9 kann der Zähler kleiner sein als zu Beginn des Fensters.
             const auto ticks = game_->flow().ticks();
-            game_->set_rates(presented / span, static_cast<double>(ticks - ticks_at_window) / span);
+            const auto done = static_cast<long long>(ticks) - static_cast<long long>(ticks_at_window);
+            game_->set_rates(presented / span, static_cast<double>(std::max(0LL, done)) / span);
             presented = 0;
             ticks_at_window = ticks;
             window_start = now;

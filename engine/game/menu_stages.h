@@ -3,6 +3,7 @@
 // (NameEntryScene) und Lademenü (LoadMenuScene). Die Takte stammen aus dem Slice-Orakel (docs/slice.md,
 // .local/oracle/trace.csv, Spalten song und map).
 #include <memory>
+#include <vector>
 
 #include "game/game_data.h"
 #include "game/scene.h"
@@ -15,37 +16,38 @@ namespace evermore::game {
 // Titellied (Lied 1) ab Bild 422 (trace.csv: song wechselt von 0 auf 1).
 constexpr int kTitleSong = 1;
 constexpr int kTitleSongFrame = 422;
-// Prüfpunkt 16-titel-press-start: ab hier wartet das Titelskript auf START.
-constexpr int kTitleWaitsForStart = 2121;
-// START in Bild 2153, die Namenseingabe baut in Bild 2173 auf (Orakel und tests/test_name_entry.cpp). Das
-// Ausblenden des Titels dazwischen ist noch nicht nachgebaut: die Szene läuft so lange ohne Ausblenden weiter.
-constexpr int kTitleExitFrames = 2173 - 2153;
 // Lied der Namenseingabe (Lied 22) 14 Bilder nach ihrem Aufbau (trace.csv: 2187, Aufbau 2173).
 constexpr int kNameSong = 22;
 constexpr int kNameSongDelay = 2187 - 2173;
 
+// Logo und Titel. START reicht die Stufe als neu gedrückte Taste an die Szene durch; den Ausstieg mit Ausblenden
+// macht die Szene selbst (BootScene::title_faded). BootScene ist nicht kopierbar (die Skript-VM zeigt auf die eigene
+// Karte): ein Schnappschuss spielt die Eingaben seit dem Einschalten in einer neuen Szene nach.
 class BootStage final : public Scene {
 public:
-    explicit BootStage(const GameData& data) : data_(data), boot_(data.boot()) {}
+    explicit BootStage(const GameData& data)
+        : data_(data), boot_(std::make_unique<BootScene>(data.boot(), data.rom())) {}
     BootStage(GameData&&) = delete;  // hält eine Referenz auf die Daten
 
     SceneKind kind() const override { return SceneKind::Boot; }
     const char* name() const override { return "BOOT"; }
-    int frame() const override { return boot_.frame(); }
+    int frame() const override { return boot_->frame(); }
+    // Die nächste Szene baut im Bild nach dem abgeschalteten auf (boot.h, title_faded).
+    int next_first_frame() const override { return boot_->frame() + 1; }
     void step(std::uint16_t buttons) override;
-    const PpuState& ppu() const override { return boot_.state(); }
+    const PpuState& ppu() const override { return boot_->state(); }
     SceneInfo info() const override;
-    int song() const override { return boot_.frame() >= kTitleSongFrame ? kTitleSong : 0; }
+    int song() const override { return boot_->frame() >= kTitleSongFrame ? kTitleSong : 0; }
     SceneExit exit() const override;
-    std::unique_ptr<Scene> clone() const override { return std::make_unique<BootStage>(*this); }
-
-    // Ohne Eingabe bis Bild frame vorspulen (höchstens BootScene::kLastFrame), z. B. für -start.
-    void run_to(int frame);
+    std::unique_ptr<Scene> clone() const override;
 
 private:
     const GameData& data_;
-    BootScene boot_;
-    int exit_at_ = 0;  // Bild, in dem die nächste Szene übernimmt, 0 = START noch nicht gedrückt
+    std::unique_ptr<BootScene> boot_;
+    std::vector<std::uint16_t> inputs_;  // Tasten je Schritt seit dem Einschalten, für clone()
+    std::uint16_t held_ = 0;             // Tasten des vorigen Schritts, für die neu gedrückten
+    std::uint16_t pending_ = 0;          // im vorigen Schritt neu gedrückt, wertet die Szene jetzt aus
+    bool start_pressed_ = false;
 };
 
 class NameStage final : public Scene {

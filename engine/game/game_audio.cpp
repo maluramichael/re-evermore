@@ -8,7 +8,7 @@
 
 namespace evermore::game {
 
-GameAudio::GameAudio(const std::vector<std::uint8_t>& rom) : music_(rom) {
+GameAudio::GameAudio(const std::vector<std::uint8_t>& rom) : rom_(rom) {
     if (background_mode()) return;  // Hintergrundmodus: kein Ton (HANDBUCH.md Abschnitt 18)
     audible_ = out_.start([this](std::int16_t* lr, std::size_t frames) { fill(lr, frames); }, audio::kSampleRate);
 }
@@ -19,18 +19,26 @@ GameAudio::~GameAudio() {
 
 void GameAudio::play(int song) {
     if (!audible_) return;
-    const std::lock_guard<std::mutex> lock(mutex_);
-    playing_ = false;
-    if (song <= 0) return;
-    std::string err;
-    playing_ = music_.play(song, err);
-    if (!playing_) log_line("Ton: Lied " + std::to_string(song) + " nicht abspielbar: " + err);
+    std::unique_ptr<audio::Music> next;
+    if (song > 0) {
+        next = std::make_unique<audio::Music>(rom_);
+        std::string err;
+        if (!next->play(song, err)) {
+            log_line("Ton: Lied " + std::to_string(song) + " nicht abspielbar: " + err);
+            next.reset();
+        }
+    }
+    {
+        const std::lock_guard<std::mutex> lock(mutex_);
+        music_.swap(next);
+    }
+    // next hält jetzt das alte Lied und wird hier abgebaut, außerhalb der Sperre.
 }
 
 void GameAudio::fill(std::int16_t* lr, std::size_t frames) {
     const std::lock_guard<std::mutex> lock(mutex_);
-    if (playing_) {
-        music_.render(lr, frames);
+    if (music_) {
+        music_->render(lr, frames);
     } else {
         std::fill(lr, lr + 2 * frames, std::int16_t{0});
     }

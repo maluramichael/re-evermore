@@ -1,7 +1,8 @@
 // re-evermore-launcher.exe: Startfenster für re-evermore (HANDBUCH.md Abschnitt 11, erste Fassung ohne Mods).
 //   re-evermore-launcher.exe [-rom <datei>] [-background] [-quit <s>] [-play]
-// ROM wählen und prüfen (derselbe Code wie Engine und Setup), Karte wählen (0 bis 126), "Play" startet evermore.exe
-// aus demselben Ordner (installiert: re-evermore.exe). Gemerkt in launcher.ini neben der Exe; ohne Eintrag dort
+// ROM wählen und prüfen (derselbe Code wie Engine und Setup), "Play" startet evermore.exe aus demselben Ordner
+// (installiert: re-evermore.exe) mit dem Spiel ab dem Einschalten. Als Entwickler-Option lässt sich stattdessen eine
+// Karte wählen (0 bis 126, evermore.exe -room). Gemerkt in launcher.ini neben der Exe; ohne Eintrag dort
 // nimmt der Launcher die ROM aus dem Apps-Eintrag des Setups.
 // Testschalter: -background (unsichtbar angelegt, nie im Vordergrund, setzt EVERMORE_BACKGROUND), -quit <s>
 // (nach s Sekunden schließen), -play (sofort starten und schließen). Exitcodes: 0 ok, 1 Fehler.
@@ -29,6 +30,8 @@ using namespace evermore;
 namespace {
 
 const UINT_PTR kQuitTimer = 1;
+// Kartenwahl: Eintrag 0 heißt "ab dem Einschalten" (kein -room), Eintrag k + 1 ist Karte k.
+constexpr int kNoRoom = -1;
 
 // Zustand des Dialogs: aus der Kommandozeile, über lParam an den Dialog gereicht und dort unter DWLP_USER abgelegt.
 struct LauncherState {
@@ -72,9 +75,10 @@ std::wstring engine_path() {
     return L"";
 }
 
+// Gewählte Karte oder kNoRoom (Spiel ab dem Einschalten).
 int selected_room(HWND dlg) {
     const LRESULT i = SendDlgItemMessageW(dlg, IDC_ROOM, CB_GETCURSEL, 0, 0);
-    return i == CB_ERR ? kCathedralRoom : static_cast<int>(i);
+    return i == CB_ERR || i == 0 ? kNoRoom : static_cast<int>(i) - 1;
 }
 
 void refresh(HWND dlg) {
@@ -101,7 +105,8 @@ bool play(HWND dlg) {
     if (exe.empty() || check_rom_file(rom).status != RomStatus::Supported) return false;
     const int room = selected_room(dlg);
     save_settings(rom, room);
-    std::wstring line = L"\"" + exe + L"\" -rom \"" + rom + L"\" -room " + std::to_wstring(room);
+    std::wstring line = L"\"" + exe + L"\" -rom \"" + rom + L"\"";
+    if (room != kNoRoom) line += L" -room " + std::to_wstring(room);
     if (background_mode()) line += L" -quit 1";  // Testlauf: Engine beendet sich selbst
     std::vector<wchar_t> buf(line.begin(), line.end());
     buf.push_back(0);
@@ -117,20 +122,21 @@ bool play(HWND dlg) {
 // ROM und Karte: Kommandozeile vor launcher.ini vor dem Apps-Eintrag des Setups; im Hintergrundmodus ohne ini.
 void fill_controls(HWND dlg, const LauncherState& st) {
     std::wstring rom = st.rom_arg;
-    int room = kCathedralRoom;
+    int room = kNoRoom;
     if (!background_mode()) {
         wchar_t buf[MAX_PATH] = {};
         GetPrivateProfileStringW(L"launcher", L"rom", L"", buf, MAX_PATH, ini_path().c_str());
         if (rom.empty()) rom = buf;
-        room = static_cast<int>(GetPrivateProfileIntW(L"launcher", L"room", kCathedralRoom, ini_path().c_str()));
+        room = static_cast<int>(GetPrivateProfileIntW(L"launcher", L"room", kNoRoom, ini_path().c_str()));
     }
     if (rom.empty()) rom = read_user_registry(kUninstallKey, L"RomPath");
     SetDlgItemTextW(dlg, IDC_ROM, rom.c_str());
+    SendDlgItemMessageW(dlg, IDC_ROOM, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"None: play from the start"));
     for (int i = 0; i < kRoomCount; ++i) {
         const std::wstring item = L"Map " + std::to_wstring(i) + (i == kCathedralRoom ? L" (cathedral)" : L"");
         SendDlgItemMessageW(dlg, IDC_ROOM, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(item.c_str()));
     }
-    SendDlgItemMessageW(dlg, IDC_ROOM, CB_SETCURSEL, (room >= 0 && room < kRoomCount) ? room : kCathedralRoom, 0);
+    SendDlgItemMessageW(dlg, IDC_ROOM, CB_SETCURSEL, (room >= 0 && room < kRoomCount) ? room + 1 : 0, 0);
 }
 
 INT_PTR init_dialog(HWND dlg, LauncherState& st) {

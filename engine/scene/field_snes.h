@@ -73,6 +73,11 @@ public:
     // Zeichen, CGRAM 8-15, die Kasten-Einträge der BG3-Tilemap und BG3 auf dem Hauptschirm. Den Rest von BG3
     // (Textfenster) schreibt die Textanzeige.
     void write(const Field& field, PpuState& s) const;
+    // Ganzes Bild einer Kartenansicht ohne Skripte, Figuren und Textanzeige (Entwicklerablauf, engine/game): wie
+    // write(), dazu Anzeige an mit voller Helligkeit, alle Sprites unter dem Bild, Farbzeile 0 der Karte und ohne HUD
+    // nur BG1 und BG2 auf den Schirmen (BG3 hätte keinen gültigen Inhalt). Nicht gegen das Orakel geprüft: im Spiel
+    // gibt es diese Ansicht nicht.
+    void write_view(const Field& field, PpuState& s) const;
 
     // Einstieg aus einem WRAM-Abzug (nach Field::restore_from_wram): Bank $7F, Streaming-Stand und -Puffer, Zeichen
     // und CGRAM so, wie die PPU sie am Bildende zeigt (was noch in den Warteschlangen steht, kommt erst mit nmi()).

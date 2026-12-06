@@ -1,10 +1,7 @@
 #include "game/checkpoint.h"
 
-#include <windows.h>
-
-#include <cstdlib>
-#include <fstream>
-#include <iterator>
+#include <charconv>
+#include <string_view>
 #include <vector>
 
 #include "core/log.h"
@@ -12,6 +9,7 @@
 #include "game/flow.h"
 #include "game/menu_stages.h"
 #include "gfx/ppu_dump.h"
+#include "platform/win32_util.h"
 #include "scene/pad.h"
 
 namespace evermore::game {
@@ -28,18 +26,20 @@ constexpr int kOracleStartHeld = 2;
 // sind aber nicht geprüft.
 constexpr int kCheckedFieldMaps[] = {49, 2, 50, 3, 70};
 
-std::vector<std::uint8_t> read_file(const std::filesystem::path& p) {
-    std::ifstream f(p, std::ios::binary);
-    return std::vector<std::uint8_t>(std::istreambuf_iterator<char>(f), {});
-}
-
-// "frame" aus state.json (erstes Vorkommen, Bildnummer wie die Szenen sie zählen), -1 wenn es fehlt.
+// "frame" aus state.json (erstes Vorkommen, Bildnummer wie die Szenen sie zählen), -1 wenn es fehlt oder keine
+// Zahl ist.
 int checkpoint_frame(const std::filesystem::path& dir) {
-    const std::vector<std::uint8_t> bytes = read_file(dir / "state.json");
-    const std::string text(bytes.begin(), bytes.end());
-    const std::string key = "\"frame\":";
-    const std::size_t at = text.find(key);
-    return at == std::string::npos ? -1 : std::atoi(text.c_str() + at + key.size());
+    std::vector<std::uint8_t> bytes;
+    if (!read_file_bytes(dir / "state.json", bytes)) return -1;
+    const std::string_view text(reinterpret_cast<const char*>(bytes.data()), bytes.size());
+    constexpr std::string_view kKey = "\"frame\":";
+    std::size_t at = text.find(kKey);
+    if (at == std::string_view::npos) return -1;
+    at += kKey.size();
+    while (at < text.size() && text[at] == ' ') ++at;
+    int frame = -1;
+    const auto [end, ec] = std::from_chars(text.data() + at, text.data() + text.size(), frame);
+    return ec == std::errc() && end != text.data() + at && frame >= 0 ? frame : -1;
 }
 
 bool checked_field_map(int map) {
@@ -63,9 +63,8 @@ std::unique_ptr<Scene> replay_boot(const GameData& data, int frame) {
 }  // namespace
 
 std::filesystem::path oracle_root(const std::filesystem::path& rom_file) {
-    wchar_t buf[MAX_PATH] = {};
-    const DWORD n = GetEnvironmentVariableW(L"EVERMORE_ORACLE", buf, MAX_PATH);
-    if (n > 0 && n < MAX_PATH) return std::filesystem::path(buf);
+    const std::wstring env = environment_variable(L"EVERMORE_ORACLE");
+    if (!env.empty()) return std::filesystem::path(env);
     return rom_file.parent_path().parent_path() / "oracle";
 }
 
@@ -84,9 +83,9 @@ std::filesystem::path find_checkpoint(const std::filesystem::path& root, const s
 
 std::unique_ptr<Scene> scene_from_checkpoint(GameData& data, const std::filesystem::path& dir, std::string& error) {
     const std::string name = dir.filename().string();
-    const std::vector<std::uint8_t> wram = read_file(dir / "wram.bin");
+    std::vector<std::uint8_t> wram;
     const int frame = checkpoint_frame(dir);
-    if (wram.size() < kWramSize || frame < 0) {
+    if (!read_file_bytes(dir / "wram.bin", wram) || wram.size() < kWramSize || frame < 0) {
         error = "checkpoint " + name + ": wram.bin or state.json missing";
         return nullptr;
     }

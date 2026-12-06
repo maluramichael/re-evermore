@@ -8,6 +8,12 @@
 #include "gfx/ppu_render.h"
 
 namespace evermore::game {
+namespace {
+// Höchstens so viele Logikbilder spielt das Laden eines Platzes aus einer Datei nach (zehn Minuten Spiel mit 50 Hz):
+// das Nachspielen läuft im Spieltakt und darf das Fenster nur kurz anhalten (gemessen: 3000 Kartenbilder in 14 ms,
+// tests/test_game.cpp; die Titelszene mit Skript-VM ist teurer, dauert aber nur gut 2700 Bilder).
+constexpr std::size_t kMaxReplaySteps = 30000;
+}  // namespace
 
 Game::Game(const GameData& data, std::unique_ptr<Scene> first, GameSetup setup)
     : flow_(data, std::move(first)), setup_(std::move(setup)) {
@@ -62,6 +68,11 @@ void Game::load_slot() {
     std::vector<std::uint16_t> inputs;
     if (setup_.devstate_dir.empty() || !load_devstate(devstate_file(setup_.devstate_dir, slot), start, inputs)) {
         message_ = "SLOT " + std::to_string(slot) + " EMPTY";
+        return;
+    }
+    if (inputs.size() > kMaxReplaySteps) {
+        // Nachspielen läuft im Spieltakt; was länger dauern würde, lädt hier nicht (das Fenster hinge).
+        message_ = "SLOT " + std::to_string(slot) + " TOO LONG TO REPLAY (" + std::to_string(inputs.size()) + ")";
         return;
     }
     if (start != setup_.start) {

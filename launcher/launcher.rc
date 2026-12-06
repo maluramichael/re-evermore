@@ -14,7 +14,7 @@ BEGIN
     EDITTEXT        IDC_ROM, 12, 22, 222, 14, ES_AUTOHSCROLL
     PUSHBUTTON      "Browse...", IDC_BROWSE, 240, 21, 48, 16
     LTEXT           "", IDC_STATUS, 12, 42, 276, 24
-    LTEXT           "Map to show (the engine draws maps so far, play follows):", -1, 12, 70, 276, 10
+    LTEXT           "Developer option: open a map instead of the game:", -1, 12, 70, 276, 10
     COMBOBOX        IDC_ROOM, 12, 82, 140, 200, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
     DEFPUSHBUTTON   "Play", IDOK, 172, 110, 56, 16
     PUSHBUTTON      "Exit", IDCANCEL, 232, 110, 56, 16

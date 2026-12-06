@@ -135,7 +135,7 @@ struct PpuSpriteLine {
 
 class PpuRenderer {
 public:
-    explicit PpuRenderer(const PpuState& s) : s_(s) {}
+    PpuRenderer(const PpuState& s, std::uint8_t hidden) : s_(s), hidden_(hidden) {}
     Image run();
 
 private:
@@ -170,7 +170,11 @@ private:
     // ppu_render_math.cpp
     void color_math(const PpuLineConfig& c, PpuLinePixels& ln) const;
 
+    // decode_line_config ohne die ausgeblendeten Ebenen (render, hidden_layers).
+    PpuLineConfig line_config(const PpuRegs& r) const;
+
     const PpuState& s_;
+    std::uint8_t hidden_ = 0;
 };
 
 }  // namespace evermore::ppu_internal

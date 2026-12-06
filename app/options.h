@@ -32,9 +32,6 @@ struct Options {
     std::wstring error;  // nicht leer: Aufruf fehlerhaft
 };
 
-// Kartennummer für -shot ohne -room: die Kathedrale.
-constexpr int kDefaultShotRoom = 16;
-
 Options parse_options(const std::vector<std::wstring>& args);
 
 // Name eines Anzeigemodus wie auf der Kommandozeile und in evermore.ini ("window", "borderless", "exclusive").

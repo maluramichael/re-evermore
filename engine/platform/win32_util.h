@@ -3,6 +3,8 @@
 // Kommandozeile, Dialogtexte, ROM-Auswahl und der Apps-Eintrag des Setups. Eine Stelle statt je einer Kopie.
 #include <windows.h>
 
+#include <cstdint>
+#include <filesystem>
 #include <memory>
 #include <optional>
 #include <string>
@@ -21,6 +23,12 @@ inline constexpr wchar_t kUninstallKey[] = L"Software\\Microsoft\\Windows\\Curre
 // Voller Pfad der laufenden Exe und ihr Ordner (ohne abschließenden Backslash; "." wenn er nicht zu ermitteln ist).
 std::wstring exe_path();
 std::wstring exe_dir();
+
+// Wert einer Umgebungsvariable; leer, wenn sie fehlt (oder länger als 32767 Zeichen wäre).
+std::wstring environment_variable(const wchar_t* name);
+
+// Ganze Datei als Bytes; false, wenn sie fehlt oder nicht ganz lesbar ist.
+bool read_file_bytes(const std::filesystem::path& path, std::vector<std::uint8_t>& out);
 
 // Ohne Leerzeichen und Anführungszeichen an beiden Enden (Pfade aus Eingabefeldern und Kommandozeilen).
 std::wstring trimmed(std::wstring s);

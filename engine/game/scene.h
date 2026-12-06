@@ -2,8 +2,9 @@
 // Szenen-Schnittstelle des Ablaufs (engine/game/flow.h): jede Szene geht mit den Tasten eines Bildes einen Schritt
 // weiter, liefert ihren PpuState, Namen und Debug-Angaben und kann sich für Schnappschüsse kopieren.
 //
-// Die Szenen aus engine/scene halten Referenzen auf ihre Daten (GameData) und sind deshalb kopierbar, aber nicht
-// zuweisbar: ein Schnappschuss ist eine Kopie (clone), ein Laden ersetzt den Zeiger, nie eine Zuweisung.
+// Die Szenen aus engine/scene halten Referenzen auf ihre Daten (GameData) und sind deshalb höchstens kopierbar, aber
+// nicht zuweisbar: ein Schnappschuss ist clone() (eine Kopie oder, wo die Szene nicht kopierbar ist, das Nachspielen
+// ihrer Eingaben), ein Laden ersetzt den Zeiger, nie eine Zuweisung.
 #include <cstdint>
 #include <memory>
 
@@ -31,6 +32,8 @@ public:
     virtual const char* name() const = 0;
     // Bild F wie im Orakel (ppu.frameCount am Bildanfang, PAL).
     virtual int frame() const = 0;
+    // Bild, in dem die nächste Szene aufbaut, wenn exit() sie verlangt (meist dieses).
+    virtual int next_first_frame() const { return frame(); }
     // Ein Bild weiter; buttons: Pad-Bits (scene/pad.h), die im laufenden Bild abgefragt wurden.
     virtual void step(std::uint16_t buttons) = 0;
     virtual const PpuState& ppu() const = 0;

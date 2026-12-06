@@ -49,7 +49,7 @@ int run(const Options& o) {
         if (c.status != RomStatus::Supported) return report(describe(c)), 2;
         if (o.check_only) return 0;
         if (!o.shot.empty()) {
-            const Room room = read_room(rom, o.room.value_or(kDefaultShotRoom));
+            const Room room = read_room(rom, o.room.value_or(kCathedralRoom));
             const Image whole = draw_room_ppu(room);  // ganze Karte über die PPU, Ausschnitt für Ausschnitt
             if (!save_bmp(whole, o.shot)) return report("Could not write " + narrow(o.shot)), 1;
             log_line("shot: " + narrow(o.shot));

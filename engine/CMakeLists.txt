@@ -38,6 +38,7 @@ add_library(evermore_engine STATIC
   platform/display.cpp platform/display.h
   platform/presenter.h platform/presenter_d3d11.cpp platform/presenter_d3d11.h
   platform/window.cpp platform/window.h
+  platform/win32_util.cpp platform/win32_util.h
   debug/debug_text.cpp debug/debug_text.h
   debug/debug_keys.cpp debug/debug_keys.h
   debug/overlay.cpp debug/overlay.h

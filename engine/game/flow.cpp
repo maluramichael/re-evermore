@@ -9,8 +9,7 @@
 
 namespace evermore::game {
 
-// Schnappschüsse sind Kopien der Szenen (clone): jede Szene muss kopierbar sein.
-static_assert(std::is_copy_constructible_v<BootStage>);
+// Schnappschüsse sind Kopien der Szenen (clone); BootStage spielt stattdessen nach (menu_stages.h).
 static_assert(std::is_copy_constructible_v<NameStage>);
 static_assert(std::is_copy_constructible_v<LoadMenuStage>);
 static_assert(std::is_copy_constructible_v<FieldStage>);
@@ -26,15 +25,15 @@ std::unique_ptr<Scene> Flow::next_scene() const {
         case SceneExit::NameEntry: {
             const auto from =
                 s.kind() == SceneKind::LoadSelect ? NameEntryScene::From::LoadMenu : NameEntryScene::From::Title;
-            return std::make_unique<NameStage>(data_, s.ppu(), s.frame(), from, s.song());
+            return std::make_unique<NameStage>(data_, s.ppu(), s.next_first_frame(), from, s.song());
         }
         case SceneExit::LoadSelect:
-            return std::make_unique<LoadMenuStage>(data_, s.ppu(), s.frame(), s.song());
+            return std::make_unique<LoadMenuStage>(data_, s.ppu(), s.next_first_frame(), s.song());
         case SceneExit::Field: {
             const Room* room = data_.room(kPrologueMap);
             if (!room) return nullptr;  // GameData lädt die Karte immer; ohne sie bleibt die Szene stehen
             FieldStage::Start start;
-            start.first_frame = s.frame();
+            start.first_frame = s.next_first_frame();
             start.camera_x = kPrologueCameraX;
             start.camera_y = kPrologueCameraY;
             start.song = kPrologueSong;
