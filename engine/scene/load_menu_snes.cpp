@@ -36,7 +36,7 @@ void LoadMenuSnes::setup(const LoadMenuState& st) {
     if (st.entry() == LoadMenuState::Entry::Title) menu_base_setup(base_, ppu_, writer_);
     menu_scroll(sh_);
     // $8DC6B1: Spiegel mit $0FFF ($8CB3B2), fünf Rahmen, fünf Fenster.
-    menu_fill_multiply(ppu_.regs, writer_);
+    fill_multiply(ppu_.regs, writer_, kMirrorFill);
     mirror_.fill();
     for (int c = -1; c < kSaveSlots; ++c) border(c, false);
     for (std::size_t i = 0; i < st.windows().size(); ++i) {

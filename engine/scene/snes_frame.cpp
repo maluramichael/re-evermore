@@ -2,6 +2,8 @@
 
 #include <algorithm>
 
+#include "text/rom_read.h"
+
 namespace evermore {
 
 NmiShadows NmiShadows::from(const PpuRegs& r) {
@@ -39,6 +41,23 @@ void TilemapMirror::fill() {
 
 void TilemapMirror::upload(std::span<std::uint8_t> vram) const {
     std::copy(mem_.begin() + 0x1000, mem_.begin() + 0x1700, vram.begin() + 0x1000);
+}
+
+WindowBaseData read_window_base(std::span<const std::uint8_t> rom) {
+    constexpr std::uint32_t kPatternTiles = 0xC41FF4, kPatternTiles2 = 0xC42054;
+    constexpr std::uint32_t kPalText = 0xC424E4, kPalPattern = 0xC424C4;
+    WindowBaseData d;
+    d.pattern_tiles = rom_bytes(rom, rom_offset(kPatternTiles), 0xA0);
+    d.pattern_tiles2 = rom_bytes(rom, rom_offset(kPatternTiles2), 0x10);
+    d.pal_text = rom_bytes(rom, rom_offset(kPalText), 8);
+    d.pal_pattern = rom_bytes(rom, rom_offset(kPalPattern), 8);
+    return d;
+}
+
+void fill_multiply(PpuRegs& r, PpuRegWriter& w, std::uint16_t value) {
+    w.write(r, 0x211B, static_cast<std::uint8_t>(value));
+    w.write(r, 0x211B, static_cast<std::uint8_t>(value >> 8));
+    w.write(r, 0x211C, 0x01);
 }
 
 void put_palette(std::array<std::uint16_t, 256>& cgram, int first, std::span<const std::uint8_t> colors) {

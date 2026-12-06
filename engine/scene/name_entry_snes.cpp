@@ -41,12 +41,6 @@ void draw_window(const TextWindow& w, const WindowPattern& pattern, const Window
 
 }  // namespace
 
-void menu_fill_multiply(PpuRegs& r, PpuRegWriter& w) {
-    w.write(r, 0x211B, 0xFF);
-    w.write(r, 0x211B, 0x0F);
-    w.write(r, 0x211C, 0x01);
-}
-
 void menu_scroll(NmiShadows& sh) {
     sh.vofs[0] = sh.vofs[1] = sh.vofs[2] = 0xFFFF;
     sh.hofs[0] = sh.hofs[1] = sh.hofs[2] = 0;
@@ -59,18 +53,18 @@ void menu_base_setup(const NameEntryData& d, PpuState& ppu, PpuRegWriter& w) {
     // Fenstermuster 0 ($0B17 = 0), Tilemap-Spiegel mit $0FFF gefüllt ($8CB3B2 über die Mode-7-Multiplikation).
     std::fill(v.begin() + 0x3FF0, v.begin() + 0x4000, std::uint8_t{0});
     std::fill(v.begin() + 0x3FE0, v.begin() + 0x3FF0, std::uint8_t{0xFF});
-    put_palette(ppu.cgram, 0, d.pal_text);
-    put_palette(ppu.cgram, 4, d.pal_pattern);
-    put_vram(v, 0x0B80 * 2, d.pattern_tiles);
-    put_vram(v, 0x1F40 * 2, d.pattern_tiles2);
-    menu_fill_multiply(r, w);
+    put_palette(ppu.cgram, 0, d.window_base.pal_text);
+    put_palette(ppu.cgram, 4, d.window_base.pal_pattern);
+    put_vram(v, kVramPatternTiles, d.window_base.pattern_tiles);
+    put_vram(v, kVramPatternTiles2, d.window_base.pattern_tiles2);
+    fill_multiply(r, w, kMirrorFill);
     // $8CBB0A, Menübild: Mode 4, BG1 8bpp-Hintergrund, BG2 Text, Farbmathematik halbe Addition von BG2 auf BG1.
     constexpr unsigned kSeq[][2] = {{0x2100, 0x8F}, {0x2101, 0x03}, {0x2107, 0x00}, {0x2108, 0x08},
                                     {0x210B, 0x02}, {0x2105, 0x04}, {0x212C, 0x13}, {0x212D, 0x02},
                                     {0x2131, 0x41}, {0x2130, 0x02}, {0x2106, 0x00}};
     for (const auto& q : kSeq) w.write(r, q[0], static_cast<std::uint8_t>(q[1]));
     put_palette(ppu.cgram, 0x20, d.pal_bg1);
-    put_palette(ppu.cgram, 0, d.pal_text);
+    put_palette(ppu.cgram, 0, d.window_base.pal_text);
     put_palette(ppu.cgram, 8, d.pal_border);
     put_vram(v, 0x1F80 * 2, d.border_tiles);
     put_vram(v, 0x2000 * 2, d.bg1_chr);
@@ -86,7 +80,7 @@ void NameEntrySnes::setup(const NameEntryState& st) {
     menu_scroll(sh_);
     // $8D8000: Rahmen in den Spiegel, vier Fenster, Texte und Raster. Das Spiel zeichnet über mehrere Bilder (so
     // lange rechnet die CPU, alles in der Zwangsaustastung); hier entsteht der Endstand in einem Bild.
-    menu_fill_multiply(ppu_.regs, writer_);
+    fill_multiply(ppu_.regs, writer_, kMirrorFill);
     TilemapMirror mirror;
     mirror.fill();
     text_border(mirror.map(), 1, 4, 15, 4);

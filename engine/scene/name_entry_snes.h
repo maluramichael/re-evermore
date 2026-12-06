@@ -15,8 +15,6 @@ namespace evermore {
 // Grundlage der Menübilder ($808CAD), gemeinsam mit dem Lademenü: Fenstersystem $8CAED7 (Kacheln $3FE/$3FF,
 // Textfarben, Fenstermuster) und Menübild $8CBB0A (Register, BG1-Hintergrund, Rahmenkacheln, Paletten).
 void menu_base_setup(const NameEntryData& d, PpuState& ppu, PpuRegWriter& w);
-// $8CB3B2 füllt den Tilemap-Spiegel über die Mode-7-Multiplikation und hinterlässt diese Registerwerte.
-void menu_fill_multiply(PpuRegs& r, PpuRegWriter& w);
 // $8CBB0A: BG1 bis BG3 ungerollt (vofs $FFFF wegen der ersten Zeile).
 void menu_scroll(NmiShadows& sh);
 

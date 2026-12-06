@@ -23,6 +23,7 @@
 
 #include "codec/codecs.h"
 #include "scene/pad.h"
+#include "scene/snes_frame.h"
 #include "text/font.h"
 #include "text/window.h"
 #include "text/window_snes.h"
@@ -50,14 +51,10 @@ struct NameEntryData {
     std::vector<std::uint8_t> default_boy;               // $C5:0711 (leer)
     std::vector<std::uint8_t> default_dog;               // $C5:0712 (leer, Skriptaufruf); "The Dog" steht bei $C5:0713
     WindowPattern win_pattern{};                         // Hintergrundkachel der Fenster, $C4:1F64
-    std::vector<std::uint8_t> pattern_tiles;             // $C4:1FF4, 0xA0 Byte -> VRAM-Wort $0B80 (Fenstermuster 0)
-    std::vector<std::uint8_t> pattern_tiles2;            // $C4:2054, 0x10 Byte -> VRAM-Wort $1F40
+    WindowBaseData window_base;                          // Fenstermuster 0 und Textfarben (scene/snes_frame.h)
     std::vector<std::uint8_t> border_tiles;              // $C4:2534, 0x80 Byte -> VRAM-Wort $1F80 (Kacheln $3F0-$3F7)
     std::vector<std::uint8_t> bg1_chr;                   // $C4:25B4, 0x1000 Byte -> VRAM-Wort $2000 (8bpp)
     std::vector<std::uint8_t> bg1_map;                   // $C4:3634, 0x700 Byte -> VRAM-Wort $0000
-    std::vector<std::uint8_t> pal_text;                  // $C4:24E4, Farben 0-3
-    std::vector<std::uint8_t> pal_menu_text;             // $C4:2524, Farben 0-3 im Lademenü und in der Ladefrage
-    std::vector<std::uint8_t> pal_pattern;               // $C4:24C4, Farben 4-7 ($8C:B03B[0])
     std::vector<std::uint8_t> pal_border;                // $C4:252C, Farben 8-11
     std::vector<std::uint8_t> pal_bg1;                   // $C4:35B4, Farben 32-95
     std::vector<std::uint8_t> pal_obj;                   // $90:A8D2, Farben 0xB1-0xBF (OBJ-Palette 3, $90CFDB)

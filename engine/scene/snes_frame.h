@@ -1,5 +1,5 @@
 #pragma once
-// Gemeinsames Grundgerüst der SNES-Ausgabe der Menüszenen (Namenseingabe, Lademenü; der Titel folgt):
+// Gemeinsames Grundgerüst der SNES-Ausgabe der Menüszenen (Titel, Namenseingabe, Lademenü):
 // Schattenregister des NMI, Tilemap-Spiegel, Paletten laden, Mosaik-Blinken. Die Eingabe steht in scene/pad.h.
 #include <array>
 #include <cstdint>
@@ -39,6 +39,22 @@ public:
 private:
     std::vector<std::uint8_t> mem_;
 };
+
+// Grundlage des Fenstersystems ($8CAED7), die Titel und Menüs gleich laden: Fenstermuster 0 und die Textfarben.
+struct WindowBaseData {
+    std::vector<std::uint8_t> pattern_tiles;   // $C4:1FF4, 0xA0 Byte -> VRAM-Wort $0B80
+    std::vector<std::uint8_t> pattern_tiles2;  // $C4:2054, 0x10 Byte -> VRAM-Wort $1F40
+    std::vector<std::uint8_t> pal_text;        // $C4:24E4, Farben 0-3
+    std::vector<std::uint8_t> pal_pattern;     // $C4:24C4, Farben 4-7 ($8C:B03B[0])
+};
+// Wirft an der Extraktionsgrenze, wenn die ROM zu kurz ist.
+WindowBaseData read_window_base(std::span<const std::uint8_t> rom);
+constexpr std::size_t kVramPatternTiles = 0x0B80 * 2, kVramPatternTiles2 = 0x1F40 * 2;  // Byteadressen
+
+// $8CB3C5: das Füllwort des Tilemap-Spiegels kommt aus dem Mode-7-Multiplikator (value * 1 über $2134); die
+// Register behalten die geschriebenen Bytes.
+void fill_multiply(PpuRegs& r, PpuRegWriter& w, std::uint16_t value);
+constexpr std::uint16_t kMirrorFill = 0x0FFF;  // leerer Eintrag des Spiegels ($8CB3B2)
 
 // Farben (BGR555, zwei Byte je Farbe) ab Farbe first ins CGRAM.
 void put_palette(std::array<std::uint16_t, 256>& cgram, int first, std::span<const std::uint8_t> colors);
