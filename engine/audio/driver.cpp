@@ -46,22 +46,21 @@ void Driver::step() {
     t(2);
     t(8);
     ramp();
-    if (m(0x07) & 0x10) {        // BBS $07.4,$0741
+    if (m(0x07) & 0x10) {        // BBS $07.4,$0741: kein Lied aktiv, Sequenzer auslassen
         t(7);
-        unsupported(0x072C);
-        return;
-    }
-    t(5);
-    A = ior(3, 3, 0xFE);         // Timer 1
-    if (!br(A == 0)) {
-        A = m(0xCD);
-        t(3);
-        if (!br(A == 0)) {       // Tempo-Akkumulator $CE += $CD
-            unsupported(0x0737);
-            return;
+    } else {
+        t(5);
+        A = ior(3, 3, 0xFE);     // Timer 1
+        if (!br(A == 0)) {
+            A = m(0xCD);
+            t(3);
+            if (!br(A == 0)) {   // Tempo-Akkumulator $CE += $CD
+                unsupported(0x0737);
+                return;
+            }
+            t(8);
+            seq_tick();
         }
-        t(8);
-        seq_tick();
     }
     mark(0x0741);
     A = ior(3, 3, 0xFD);         // Timer 0
@@ -135,7 +134,7 @@ void Driver::poll() {
         t(4);
         t(2);                        // CMP A,#$4D
         if (br(a >= 0x4D)) {
-            unsupported(0x0C31);
+            unsupported(0x0C23);
             return;
         }
         t(3);                        // MOVW YA,$F4
@@ -149,7 +148,7 @@ void Driver::poll() {
         const std::uint8_t cnt = apu_.io_read(0xF6);
         t(3);
         if (br(m(0xED) != cnt)) {
-            unsupported(0x0C31);
+            unsupported(0x0C2C);
             return;
         }
         t(8);

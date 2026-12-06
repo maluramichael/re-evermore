@@ -4,12 +4,19 @@
 #include <windows.h>
 
 #include <algorithm>
+#include <cmath>
+#include <cstdlib>
 #include <cstdio>
 #include <string>
 #include <vector>
 
 #include "audio/apu.h"
+#include "audio/audio_out.h"
 #include "audio/driver.h"
+#include "audio/music.h"
+#include "audio/song_data.h"
+#include "core/background.h"
+#include "rom/rom_check.h"
 #include "audio_oracle.h"
 #include "check.h"
 #include "snes_dsp.h"
@@ -195,6 +202,11 @@ EVERMORE_TEST_DATA(audio_driver_matches_original) {
     }
     check(dw.empty(), "DSP-Schreibzugriffe gleich (" + std::to_string(ours.size()) + ")" + dw);
 
+    // Ausgabe des echten Treibers zum Anhören (EVERMORE_AUDIO_REF_WAV=<datei>, nicht im Repo)
+    wchar_t ref_wav[MAX_PATH] = {};
+    if (GetEnvironmentVariableW(L"EVERMORE_AUDIO_REF_WAV", ref_wav, MAX_PATH) > 0)
+        audio::write_wav(ref_wav, o.samples, audio::kSampleRate);
+
     // PCM
     const size_t len = std::min(apu.samples.size(), o.samples.size());
     size_t first = len;
@@ -276,4 +288,118 @@ EVERMORE_TEST_DATA(audio_oracle_matches_mesen) {
             std::fclose(fc);
         }
     }
+}
+
+namespace {
+
+std::vector<std::uint8_t> load_europe_rom(const std::string& rom_dir) {
+    std::vector<std::uint8_t> rom;
+    const std::string p = rom_dir + "/Secret of Evermore (Europe).sfc";
+    load_rom(std::wstring(p.begin(), p.end()), rom);
+    return rom;
+}
+
+}  // namespace
+
+// Ton-RAM von Lied 1 aus den Ladeskripten der ROM (audio/song_data) gegen den Mesen-Abzug nach dem Hochladen, dann
+// der Nachbau mit diesem Ton-RAM (statt des Abzugs) gegen den echten Treiber: 30 s PCM bit-gleich. Damit ist der
+// Weg ROM -> eigene Daten -> Ton ohne Emulator-Abzug belegt.
+EVERMORE_TEST_DATA(audio_song_from_rom_matches_original) {
+    const std::string dir = apu_dir(rom_dir);
+    if (!have_file(dir + "s1_aram.bin")) {
+        check(false, "APU-Abzüge fehlen in " + dir);
+        return;
+    }
+    const std::vector<std::uint8_t> rom = load_europe_rom(rom_dir);
+    check(!rom.empty(), "Europa-ROM geladen");
+    std::string err;
+    const std::vector<audio::UploadBlock> s0 = audio::upload_script(rom, 0, err), s1 = audio::upload_script(rom, 1, err);
+    check(s0.size() == 407 && s1.size() == 34, "Ladeskripte: Lied 0 mit 407, Lied 1 mit 34 Blöcken (" +
+                                                   std::to_string(s0.size()) + ", " + std::to_string(s1.size()) + ")");
+    static std::uint8_t aram[0x10000];
+    std::vector<bool> written;
+    check(audio::build_song_aram(rom, 1, aram, err, &written), "Ton-RAM für Lied 1 gebaut " + err);
+    const test::ApuDump start = test::load_apu_dump(dir + "s1_");
+    int count = 0, diff = 0;
+    for (int a = 0; a < 0x10000; ++a) {
+        if (!written[static_cast<size_t>(a)]) continue;
+        ++count;
+        // $1087-$108E liegen im Treiber-Abbild, sind aber die Kommando-Warteschlange (Laufzeitdaten)
+        if (a >= 0x1087 && a <= 0x108E) continue;
+        if (aram[a] != start.aram[static_cast<size_t>(a)]) ++diff;
+    }
+    check(diff == 0, "alle " + std::to_string(count) + " geladenen Bytes gleich dem Abzug (" + std::to_string(diff) +
+                         " Unterschiede)");
+
+    constexpr std::size_t kSamples = 32040 * 30;
+    test::ApuOracle o;
+    o.load(start);
+    o.set_port_log(test::load_port_log(dir + "s1_ports.txt"));
+    audio::Apu apu;
+    copy_state(o, apu);
+    std::copy(aram, aram + 0x10000, apu.ram);  // eigene Daten statt des Abzugs
+    // Der Treiber liest beim Liedstart für stille Stimmen den Eintrag von Sample 0 ($1F00) und den Kopf davor
+    // (Rauschflag, Rauschfrequenz). Kein Ladeskript schreibt diesen Eintrag: im Original steht dort, was beim
+    // Einschalten im Ton-RAM lag (in Mesen2 zufällig, je Lauf anders). Hat der Kopf das Rauschflag, setzt der
+    // Treiber die Rauschfrequenz im FLG-Register, und das Rauschen späterer Instrumente klingt anders. Für den
+    // Vergleich werden genau diese 7 Byte aus dem Abzug übernommen; die Engine selbst beginnt mit Nullen.
+    for (std::uint16_t a = 0x1F00; a < 0x1F04; ++a) apu.ram[a] = start.aram[a];
+    const std::uint16_t s0start = static_cast<std::uint16_t>(apu.ram[0x1F00] | apu.ram[0x1F01] << 8);
+    for (int k = 3; k >= 1; --k) {
+        const auto a = static_cast<std::uint16_t>(s0start - k);
+        if (!written[a]) apu.ram[a] = start.aram[a];
+    }
+    audio::Driver drv(apu);
+    drv.enter();
+    drv.run_samples(kSamples);
+    o.run_samples(kSamples);
+    size_t first = kSamples * 2;
+    for (size_t k = 0; k < kSamples * 2; ++k)
+        if (apu.samples[k] != o.samples[k]) {
+            first = k;
+            break;
+        }
+    check(drv.unsupported_pc() == 0 && first == kSamples * 2,
+          "Lied 1 aus der ROM: 30 s PCM bit-gleich zum echten Treiber" +
+              (first < kSamples * 2 ? " (erster Unterschied bei Sample " + std::to_string(first / 2) + ")"
+                                    : std::string()));
+}
+
+// Musik der Engine (audio/music) ohne Abzug, nur aus der ROM: Lied 1 wie beim Titelbild starten und 90 s erzeugen.
+// Kein nicht nachgebauter Pfad, hörbarer Pegel. Mit EVERMORE_AUDIO_WAV=<datei> wird das Ergebnis als WAV
+// geschrieben (zum Anhören, nicht im Repo).
+EVERMORE_TEST_DATA(audio_music_title_song) {
+    const std::vector<std::uint8_t> rom = load_europe_rom(rom_dir);
+    audio::Music music(rom);
+    std::string err;
+    check(music.play(1, err), "Lied 1 gestartet " + err);
+    std::vector<std::int16_t> pcm(static_cast<size_t>(audio::kSampleRate) * 90 * 2);
+    music.render(pcm.data(), pcm.size() / 2);
+    check(music.unsupported_pc() == 0,
+          "90 s ohne nicht nachgebauten Treiberpfad (erster: $" + hex(music.unsupported_pc(), 4) + ")");
+    double sum = 0;
+    int peak = 0;
+    for (std::int16_t v : pcm) {
+        sum += static_cast<double>(v) * v;
+        peak = std::max(peak, std::abs(static_cast<int>(v)));
+    }
+    const double rms = std::sqrt(sum / static_cast<double>(pcm.size()));
+    check(rms > 300, "Pegel: RMS " + std::to_string(static_cast<int>(rms)) + ", Spitze " + std::to_string(peak));
+    wchar_t wav[MAX_PATH] = {};
+    if (GetEnvironmentVariableW(L"EVERMORE_AUDIO_WAV", wav, MAX_PATH) > 0)
+        check(audio::write_wav(wav,
+                               std::vector<std::int16_t>(pcm.begin(), pcm.begin() + audio::kSampleRate * 32 * 2),
+                               audio::kSampleRate),
+              "WAV geschrieben (32 s, das Lied endet nach etwa 28 s)");
+}
+
+// Im Hintergrundmodus (alle Testläufe) öffnet die Tonausgabe kein Gerät.
+EVERMORE_TEST(audio_output_silent_in_background) {
+    const bool was = background_mode();
+    set_background_mode(true);
+    audio::AudioOut out;
+    const bool started = out.start(
+        [](std::int16_t* lr, std::size_t n) { std::fill(lr, lr + n * 2, std::int16_t{0}); }, audio::kSampleRate);
+    check(!started && !out.running(), "Hintergrundmodus: keine Tonausgabe");
+    set_background_mode(was);
 }

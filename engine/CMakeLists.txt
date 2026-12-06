@@ -3,6 +3,9 @@
 add_library(evermore_engine STATIC
   audio/apu.cpp audio/apu.h
   audio/driver.cpp audio/driver_voice.cpp audio/driver_seq.cpp audio/driver.h
+  audio/song_data.cpp audio/song_data.h
+  audio/music.cpp audio/music.h
+  audio/audio_out.cpp audio/audio_out.h
   core/background.h
   core/log.cpp core/log.h
   core/sha1.cpp core/sha1.h
@@ -28,4 +31,4 @@ add_library(evermore_engine STATIC
 )
 target_include_directories(evermore_engine PUBLIC ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_SOURCE_DIR}/third_party/snes_dsp)
 target_compile_definitions(evermore_engine PUBLIC EVERMORE_VERSION="${EVERMORE_VERSION}")
-target_link_libraries(evermore_engine PUBLIC bcrypt user32 gdi32 ole32 windowscodecs d3d11 dxgi d3dcompiler)
+target_link_libraries(evermore_engine PUBLIC bcrypt user32 gdi32 xaudio2 ole32)
