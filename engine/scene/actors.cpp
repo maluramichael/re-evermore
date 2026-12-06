@@ -5,6 +5,7 @@
 #include <format>
 #include <string>
 
+#include "core/bytes.h"
 #include "script/memory.h"
 #include "script/ops.h"
 #include "sprite/actor_fields.h"
@@ -51,9 +52,6 @@ constexpr std::uint16_t kStateWaiting = 0x0200, kStateActiveToggle = 0x0300, kSt
 constexpr std::uint16_t kStateNoScriptMove = 0x0008;
 
 using script::u16;
-bool negative(std::uint16_t v) {
-    return v & 0x8000;
-}
 
 // ?OP_2SUB $A9 ($8CEAEB, Tabelle $8CEAF9): Wert 0-$0E ist die Blickrichtung, die übrigen setzen oder löschen Bits in
 // +$10, +$12 oder +$14. $12 und $14 setzen außerdem +$76 = 0 und löschen Bits in +$12 ($8CEB3B, $8CEB53).
@@ -181,7 +179,7 @@ void ActorEngine::init_fields(Vm& vm, std::uint16_t e, std::uint16_t rec, std::u
     vm.w16(e + kActive, r(0x0F));
     vm.w16(e + w(ActorWord::Field2C), r(0x11));
     vm.w16(e + w(ActorWord::Field40), r(0x17));
-    if (!negative(vm.r16(kSpawnField40))) vm.w16(e + w(ActorWord::Field40), vm.r16(kSpawnField40));
+    if (!negative16(vm.r16(kSpawnField40))) vm.w16(e + w(ActorWord::Field40), vm.r16(kSpawnField40));
     // $8FB129: Heimat aus $23DF/$23E1, wenn gesetzt, sonst die Lage.
     if (vm.r16(kSpawnHomeX) != 0x8000) {
         vm.w16(e + w(ActorWord::HomeX), vm.r16(kSpawnHomeX));
@@ -211,7 +209,7 @@ void ActorEngine::set_position(Vm& vm, std::uint16_t e, std::uint16_t level, std
     for (const std::uint16_t field : {kPath6A, kPath6C, kFollow98}) {
         if (field == kFollow98 && e < kBoy) continue;
         const std::uint16_t block = vm.r16(e + field);
-        if (negative(block)) continue;
+        if (negative16(block)) continue;
         with_controls(vm, e, [block](ControlBlocks& c, FigureRef& f) { c.moved(f, block); });
     }
 }
@@ -267,7 +265,7 @@ void ActorEngine::show(Vm& vm, std::uint16_t e) {
 bool ActorEngine::visible_now(const Vm& vm, std::uint16_t e) const {
     // $8FC40F: ohne Bewegung, bei vielen aktiven Figuren ($1072 + 2 >= $1078) und ohne +$8C nur, wenn sie im
     // Ausschnitt ($59, $5B) bis 16 Pixel davor liegt.
-    if (!negative(vm.r16(e + kPath6C))) return true;
+    if (!negative16(vm.r16(e + kPath6C))) return true;
     if (u16(vm.r16(kActiveCount) + 2) < vm.r16(kActiveLimit)) return true;
     if (vm.r16(e + w(ActorWord::Field8C)) != 0) return true;
     const auto inside = [](std::uint16_t d) { return !cmp_negative(d, 0xFFF0) && cmp_negative(d, 0x0110); };
@@ -414,7 +412,7 @@ void ActorEngine::load_palette(Vm& vm, int row, std::uint16_t ptr) {
 void ActorEngine::release(Vm& vm, std::uint16_t e) {
     // $8FB28F (DEALLOC nach dem Herunterzählen von +$3E).
     if (vm.r16(e + kScript88) != 0) return vm.fail("Figur mit eigenem Skript freigeben ($8FB29D) ohne Nachbau");
-    if (!negative(vm.r16(e + kPath6C))) return vm.fail("Figur mit Wegsuche freigeben ($8FA89A) ohne Nachbau");
+    if (!negative16(vm.r16(e + kPath6C))) return vm.fail("Figur mit Wegsuche freigeben ($8FA89A) ohne Nachbau");
     vm.w16(e + kState14, u16(vm.r16(e + kState14) & 0xF7FF));
     vm.w16(e + kActive, 0);
     if (vm.r16(e + kRefs) == 0) return free_npc(vm, e);
@@ -425,7 +423,7 @@ void ActorEngine::free_npc(Vm& vm, std::uint16_t e) {
     // $8FB2CF: Bewegungsblock frei, aus der Kette nehmen ($8FC4A9), Felder leeren, hinten an die Freiliste.
     drop_motion(vm, e);
     if (vm.r16(e + kState) & kStateActive) {
-        if (!negative(vm.r16(e + kPath6A))) return vm.fail("Figur mit Wegsuche freigeben ($8FC4BD) ohne Nachbau");
+        if (!negative16(vm.r16(e + kPath6A))) return vm.fail("Figur mit Wegsuche freigeben ($8FC4BD) ohne Nachbau");
         vm.w16(kActiveCount, u16(vm.r16(kActiveCount) - 1));
         vm.w16(kWaitingCount, u16(vm.r16(kWaitingCount) + 1));
         for (const std::uint16_t f : {w(ActorWord::Field78), kSpeed, kHeight, kHeight2}) vm.w16(u16(e + f), 0);
@@ -575,7 +573,7 @@ std::uint16_t tiles(Vm& v) {
 void teleport(Vm& v, ActorEngine& a, std::uint16_t e, std::uint16_t x, std::uint16_t y) {
     if (v.r16(e + kState) & kStateNoScriptMove) return;
     const std::uint16_t level = v.r16(kSpawnLevel);
-    if (negative(level)) return a.place(v, e, x, y);
+    if (negative16(level)) return a.place(v, e, x, y);
     v.w16(kSpawnLevel, 0xFFFF);
     a.set_position(v, e, level, x, y);
 }
@@ -622,7 +620,7 @@ void install_moves(Vm& vm, ActorEngine* a) {
         v.w16(e + kState, v.r16(e + kState) & 0xDFDE);
         v.w16(e + kFlags, v.r16(e + kFlags) & 0xFCFF);
         v.w16(e + w(ActorWord::Field78), 0);
-        if (e >= kBoy && !negative(v.r16(e + kFollow98))) a->reset_follow(v, e, v.r16(e + kFollow98));
+        if (e >= kBoy && !negative16(v.r16(e + kFollow98))) a->reset_follow(v, e, v.r16(e + kFollow98));
     };
     vm.set_op(0x2A, [hold](Vm& v) {  // Figur anhalten ($8CDF50)
         hold(v, v.expr());
@@ -651,10 +649,9 @@ void install_moves(Vm& vm, ActorEngine* a) {
             return true;
         });
 }
-}  // namespace
 
-void install_actor_ops(Vm& vm, ActorEngine& engine) {
-    ActorEngine* a = &engine;
+// Figuren anlegen und freigeben, Blitz.
+void install_spawn_ops(Vm& vm, ActorEngine* a) {
     vm.set_op(0xBA, [a](Vm& v) {  // LOAD_NPC_B ($8CE0DA): Typ, x, y in Kacheln
         const std::uint8_t type = v.fetch8();
         const std::uint16_t x = tiles(v), y = tiles(v);
@@ -671,6 +668,20 @@ void install_actor_ops(Vm& vm, ActorEngine& engine) {
         a->create(v, a->rom().word(kNpcRecords + offset), x, y, flags);
         return true;
     });
+    vm.set_op(0x9B, [a](Vm& v) {  // ?DEALLOC ($8CE134)
+        const std::uint16_t e = v.expr();
+        v.w16(e + kRefs, u16(v.r16(e + kRefs) - 1));
+        a->release(v, e);
+        return true;
+    });
+    vm.set_op(0xB5, [a](Vm& v) {  // Blitz ($8CEC1C)
+        a->spawn_bolt(v);
+        return true;
+    });
+}
+
+// Bild, Flags, Gespräch und Blickrichtung einer Figur.
+void install_look_ops(Vm& vm, ActorEngine* a) {
     vm.set_op(0x78, [a](Vm& v) {  // SET_SPRITE ($8CE4B1): Figur, Aktion, Art
         const std::uint16_t e = v.expr(), action = v.fetch16(), kind = v.expr();
         a->set_sprite(v, e, action, kind);
@@ -686,12 +697,6 @@ void install_actor_ops(Vm& vm, ActorEngine& engine) {
         v.set_state(static_cast<std::uint16_t>(script::SlotState::WaitEvents), kAnimEndBit);
         v.w16(v.slot() + script::kSlotEvents, 0);
         return false;
-    });
-    vm.set_op(0x9B, [a](Vm& v) {  // ?DEALLOC ($8CE134)
-        const std::uint16_t e = v.expr();
-        v.w16(e + kRefs, u16(v.r16(e + kRefs) - 1));
-        a->release(v, e);
-        return true;
     });
     vm.set_op(0xA9, [](Vm& v) {  // ?OP_2SUB ($8CEAEB): Figur, Wert
         const std::uint16_t e = v.expr();
@@ -721,11 +726,13 @@ void install_actor_ops(Vm& vm, ActorEngine& engine) {
             return true;
         });
     }
-    vm.set_op(0xB5, [a](Vm& v) {  // Blitz ($8CEC1C)
-        a->spawn_bolt(v);
-        return true;
-    });
-    install_moves(vm, a);
+}
+}  // namespace
+
+void install_actor_ops(Vm& vm, ActorEngine& engine) {
+    install_spawn_ops(vm, &engine);
+    install_look_ops(vm, &engine);
+    install_moves(vm, &engine);
     install_walk_ops(vm, engine);
 }
 

@@ -9,9 +9,6 @@ using namespace actors;
 using script::u16;
 
 namespace {
-bool negative(std::uint16_t v) {
-    return v & 0x8000;
-}
 // $3C12 + X
 constexpr std::uint16_t kFlagNear = 0x1000;      // Folge genügt ein Abstand unter 2 Zellen ($8FA6FF)
 constexpr std::uint16_t kFlagDirect = 0x0200;    // geradewegs aufs Ziel $3C1C/$3C1E ($8FAA84)
@@ -58,8 +55,8 @@ std::uint16_t ControlBlocks::claim(FigureRef& f, ActorWord slot, std::uint16_t x
 
 std::uint16_t ControlBlocks::take_motion(FigureRef& f) {
     // $8F9866
-    if (const std::uint16_t own = f.get(ActorWord::Attached2); !negative(own)) return own;
-    if (const std::uint16_t x = r16(kControlFree); !negative(x)) return claim(f, ActorWord::Attached2, x, true);
+    if (const std::uint16_t own = f.get(ActorWord::Attached2); !negative16(own)) return own;
+    if (const std::uint16_t x = r16(kControlFree); !negative16(x)) return claim(f, ActorWord::Attached2, x, true);
     // $8F988F: kein freier Block; genommen wird der erste, den sein Halter als +$6A führt (der verliert ihn).
     for (std::uint16_t x = 0; x != kControlBlocksEnd; x = u16(x + kControlStep)) {
         const std::uint16_t holder = r16(kControlUsed + x);
@@ -72,9 +69,9 @@ std::uint16_t ControlBlocks::take_motion(FigureRef& f) {
 
 std::uint16_t ControlBlocks::take_path(FigureRef& f) {
     // $8F9828
-    if (const std::uint16_t own = f.get(ActorWord::Attached1); !negative(own)) return own;
+    if (const std::uint16_t own = f.get(ActorWord::Attached1); !negative16(own)) return own;
     const std::uint16_t x = r16(kControlFree);
-    if (negative(x)) return 0xFFFF;
+    if (negative16(x)) return 0xFFFF;
     return claim(f, ActorWord::Attached1, x, true);
 }
 
@@ -82,7 +79,7 @@ void ControlBlocks::walk_to(FigureRef& f, std::uint16_t slot, std::uint16_t tx, 
     // $8FAA84 mit $44 = 0 (Ebene des Ziels), dann $8FA75B: Ziel in Pixeln und als Zelle ($3BF9 Wort, $3BFA und
     // $3BFB als Byte darüber), $3C16 = 0, $8FA6D4.
     const std::uint16_t x = take_motion(f);
-    if (negative(x)) return;
+    if (negative16(x)) return;
     w16(kMotionWaitBits + x, 0);
     w16(kMotionWaitSlot + x, slot);
     w16(kTargetX + x, tx);
@@ -107,25 +104,22 @@ void ControlBlocks::free_block(std::uint16_t x) {
 void ControlBlocks::release(FigureRef& f) {
     // $8F98AF
     const std::uint16_t x = f.get(ActorWord::Attached1);
-    if (negative(x)) return;
+    if (negative16(x)) return;
     free_block(x);
     f.set(ActorWord::Attached1, 0xFFFF);
 }
 
 void ControlBlocks::drop_motion(FigureRef& f) {
     const std::uint16_t x = f.get(ActorWord::Attached2);
-    if (negative(x)) return;
+    if (negative16(x)) return;
     free_block(x);
     f.set(ActorWord::Attached2, 0xFFFF);
 }
 
 void ControlBlocks::stop_motion(FigureRef& f) {
-    // $8FA893, das Wecken über $8CD3D9 (Bits in Slot +9).
-    if (const std::uint16_t x = f.get(ActorWord::Attached2); !negative(x)) {
-        if (const std::uint16_t bits = r16(kMotionWaitBits + x)) {
-            const std::uint16_t slot = r16(kMotionWaitSlot + x);
-            w16(slot + kSlotWake, u16(r16(slot + kSlotWake) | bits));
-        }
+    // $8FA893, das Wecken über $8CD3D9.
+    if (const std::uint16_t x = f.get(ActorWord::Attached2); !negative16(x)) {
+        if (const std::uint16_t bits = r16(kMotionWaitBits + x)) script::wake_slot(m_, r16(kMotionWaitSlot + x), bits);
         free_block(x);
         f.set(ActorWord::Attached2, 0xFFFF);
     }
@@ -231,11 +225,11 @@ void ControlBlocks::aim(FigureRef& f, std::uint16_t tx, std::uint16_t ty) {
     // Achse bzw. der kleinere der beiden; unter 16 Pixeln wird er die Schrittweite +$64. Am Ziel +$64 = 0.
     const std::uint16_t dx = u16(tx - f.get(ActorWord::X));
     const std::uint16_t dy = u16(ty - f.get(ActorWord::Y));
-    const auto abs16 = [](std::uint16_t v) { return negative(v) ? u16(0x10000 - v) : v; };
+    const auto abs16 = [](std::uint16_t v) { return negative16(v) ? u16(0x10000 - v) : v; };
     if (dx == 0 && dy == 0) return f.set(ActorWord::MaxStep, 0);
     // Richtung je Lage: Zeile dx (negativ, 0, positiv), Spalte dy (negativ, 0, positiv).
     constexpr std::uint16_t kFacing[3][3] = {{0x0E, 0x0C, 0x0A}, {0x00, 0x00, 0x08}, {0x02, 0x04, 0x06}};
-    const auto sign = [](std::uint16_t v) { return v == 0 ? 1 : (negative(v) ? 0 : 2); };
+    const auto sign = [](std::uint16_t v) { return v == 0 ? 1 : (negative16(v) ? 0 : 2); };
     f.set(ActorWord::Facing, kFacing[sign(dx)][sign(dy)]);
     const std::uint16_t ax = abs16(dx), ay = abs16(dy);
     std::uint16_t rest;
@@ -251,7 +245,7 @@ void ControlBlocks::aim(FigureRef& f, std::uint16_t tx, std::uint16_t ty) {
 std::uint16_t ControlBlocks::wait_bits(FigureRef& f, std::uint16_t slot) {
     // $8CD636: auf die eigene Bewegung der Figur (Bit 4 aus $8FA893), sonst auf das Ende ihrer Animation (Bit 5 über
     // +$88/+$8A, Animationsbefehl $53), wenn sie eine hat und kein Skript darauf wartet.
-    if (const std::uint16_t x = f.get(ActorWord::Attached2); !negative(x) && r16(kMotionWaitSlot + x) == slot) {
+    if (const std::uint16_t x = f.get(ActorWord::Attached2); !negative16(x) && r16(kMotionWaitSlot + x) == slot) {
         constexpr std::uint16_t kMotionBit = 0x10;
         w16(kMotionWaitBits + x, kMotionBit);
         return kMotionBit;

@@ -1,8 +1,9 @@
 // Vorspann (engine/scene/intro): Takt für Takt gegen den Mesen-Mitschnitt secret-of-evermore-re
 // tools/mesen/intro_trace.lua (gleiche Eingaben wie das Slice-Orakel, ab dem Spielstand von Prüfpunkt 20). Je Durchlauf
-// der Hauptschleife: Bild, Zähler, Läufersperre, Karte, Helligkeit, Blende, Kamera, Lied, Flags, Variablen $2834, die
-// Fensterstruktur $034D, die Slotliste (Zeiger, Zustand, Weckzeit, Rufer, Figur) und die Figurenkette (Adresse, Lage).
-// Mitschnitt: <rom-ordner>/../intro/trace1 oder EVERMORE_INTRO_TRACE; Startzustand: WRAM von Prüfpunkt 20 im Orakel.
+// der Hauptschleife: Bild, Zähler, Läufersperre, Karte, Helligkeit, Blende, Kamera, Lied, Beben, Flags, Variablen
+// $2834, die Fensterstruktur $034D, die Slotliste (Zeiger, Zustand, Weckzeit, Rufer, Figur) und die Figurenkette
+// (Adresse, Lage). Mitschnitt: <rom-ordner>/../intro/trace2 oder EVERMORE_INTRO_TRACE; Startzustand: WRAM von
+// Prüfpunkt 20 im Orakel.
 // Die Engine baut verlorene Takte nicht nach (docs/plan.md): Prüfpunkte und Tonbefehle des Originals gehen über Bild
 // und Takt je Durchlauf (PassClock) auf den Takt, in dem sie liegen, und werden dort verglichen.
 #include <algorithm>
@@ -76,6 +77,7 @@ std::map<std::string, std::string> engine_view(const IntroScene& s) {
                                             {"cy", w(0x5B)},
                                             {"fr", w(0x0F3A)},
                                             {"so", w(0x0E4D)},
+                                            {"sh", w(script::kShakeOn)},
                                             {"fl", hex_bytes(vm, 0x22E9, 0x2300)},
                                             {"vb", hex_bytes(vm, 0x2834, 0x2873)},
                                             {"tw", hex_bytes(vm, 0x034D, 0x0378)}};
@@ -112,8 +114,8 @@ std::string trace_figures(const std::string& ent) {
 }
 
 // Felder, die verglichen werden, mit Namen für die Meldung.
-constexpr const char* kKeys[] = {"g",  "m",  "b",  "fd", "tx", "ty", "sp", "bf",   "c1",
-                                 "cx", "cy", "fr", "so", "fl", "vb", "tw", "list", "ent"};
+constexpr const char* kKeys[] = {"g",  "m",  "b",  "fd", "tx", "ty", "sp", "bf",   "c1", "cx",
+                                 "cy", "fr", "so", "sh", "fl", "vb", "tw", "list", "ent"};
 
 struct Tally {
     int passes = 0, equal = 0, figures_equal = 0;
@@ -128,12 +130,14 @@ struct Tally {
 // Benannte Ausnahme: beim Beben ($C3 != 0) zieht das Spiel den Versatz $C5/$C7 aus dem Zufall ($9098AA). Den Zufall
 // verbraucht das Original auch in seiner Leerlaufschleife ($8F97C8 nach $808FED: Wegsuche der Steuerblöcke, bis der
 // Bildzähler $0100 weiterspringt), also abhängig von der CPU-Zeit; das baut die Engine nicht nach (docs/plan.md,
-// verlorene Takte). Dann gilt der Ausschnitt cx/cy als gleich, wenn die Kamera bf/c1 gleich ist (strikt verglichen)
-// und beide Versätze im Ausschlag $2409/$240B liegen.
+// verlorene Takte). Nur wenn beide in diesem Durchlauf beben (Schlüssel sh, strikt verglichen), gilt der Ausschnitt
+// cx/cy als gleich, wenn die Kamera bf/c1 gleich ist (strikt verglichen) und beide Versätze im Ausschlag $2409/$240B
+// liegen. Ein Mitschnitt ohne sh kennt das Beben des Originals nicht: dann keine Ausnahme.
 bool shake_only(const IntroScene& scene, const TracePass& t, const std::map<std::string, std::string>& e,
                 const std::string& k) {
     const script::Vm& vm = scene.script();
     if (vm.r16(script::kShakeOn) == 0 || (k != "cx" && k != "cy")) return false;
+    if (const auto sh = t.v.find("sh"); sh == t.v.end() || sh->second != e.at("sh")) return false;
     const std::string base = k == "cx" ? "bf" : "c1";
     const auto it = t.v.find(base);
     if (it == t.v.end()) return false;
@@ -184,8 +188,7 @@ void compare_pass(const IntroScene& scene, const TracePass& t, Tally& tally) {
 
 // Mitschnitt des Vorspanns (passes.txt) und seine Uhr; false ohne Mitschnitt.
 bool load_trace(const std::string& rom_dir, std::vector<TracePass>& trace, evermore::test::PassClock& clock) {
-    const auto dir =
-        evermore::test::dump_dir(rom_dir, "EVERMORE_INTRO_TRACE", std::filesystem::path("intro") / "trace1");
+    const auto dir = evermore::test::intro_trace_dir(rom_dir);
     if (!evermore::test::require_dump(dir / "passes.txt", "Vorspann-Mitschnitt")) return false;
     trace = load_passes(dir / "passes.txt");
     clock = evermore::test::PassClock::from_passes(dir / "passes.txt");
@@ -291,9 +294,26 @@ constexpr const char* kCheckpoints[] = {"21-vorspann-podunk-usa",
                                         "71-vorspann-und-jetzt",
                                         "72-erste-spielbare-karte"};
 
-// Bis hierher ist die BG-Seite Pflicht; danach offen (Fensterzeichen-Reste ab Karte 3, Kartenobjekte und
-// Fensterränder auf Karte 70), gezählt über progress().
-constexpr int kBgRequiredUpTo = 42;
+// Die BG-Seite ist an jedem Prüfpunkt Pflicht außer in kBgOpen (Nummern, einschließlich, je mit dem, was abweicht).
+// Ein offener Prüfpunkt, der gleich geworden ist, ist rot, bis er aus kBgOpen genommen wird.
+struct BgOpen {
+    int first, last;
+    const char* why;
+};
+constexpr BgOpen kBgOpen[] = {
+    {43, 58,
+     "Fensterkacheln: Reste eines Textfensters ab $205A (43) bzw. $20CD, die der Nachbau nicht so hinterlässt; "
+     "58 dazu BG-Zeichen ab $A4CA"},
+    {59, 65, "Fensterkacheln $20CD wie 44-58; Tilemaps BG1/BG2 in Zeile 3 auf Karte 70 ab $00C0"},
+    {66, 68, "Tilemaps BG1/BG2 in Zeile 3 auf Karte 70; BG3-Fensterrand in Spalte 0 ($1140, ab 68 $10C1)"},
+    {69, 72, "BG3-Fensterrand in Spalte 0 ($10C1), ab 70 das HUD"},
+};
+
+const BgOpen* bg_open(int number) {
+    const auto it = std::find_if(std::begin(kBgOpen), std::end(kBgOpen),
+                                 [number](const BgOpen& o) { return number >= o.first && number <= o.last; });
+    return it == std::end(kBgOpen) ? nullptr : &*it;
+}
 
 int oracle_frame(const std::filesystem::path& dir) {
     std::ifstream in(dir / "state.json");
@@ -449,10 +469,11 @@ EVERMORE_TEST_DATA(intro_bg_matches_oracle) {
         ++checked;
         equal += diff.empty();
         const std::string line = std::format("{} (Bild {}): BG-Seite{}", name, f, diff.empty() ? " gleich" : diff);
-        if (std::atoi(name) <= kBgRequiredUpTo)
+        if (const BgOpen* o = bg_open(std::atoi(name)))
+            check(!diff.empty(),
+                  line + (diff.empty() ? " (jetzt gleich: aus kBgOpen nehmen)" : std::format(" (offen: {})", o->why)));
+        else
             check(diff.empty(), line);
-        else if (!diff.empty())
-            std::printf("     offen: %s\n", line.c_str());
     }
     if (checked == 0) return skip("keine Vorspann-Prüfpunkte unter " + oracle.string());
     evermore::test::progress("intro_checkpoints_bg", equal, std::size(kCheckpoints));

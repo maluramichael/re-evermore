@@ -496,10 +496,13 @@ EVERMORE_TEST_DATA(game_flow_logo_to_intro) {
     check(game.flow().scene().info().camera_x == kPrologueCameraX &&
               game.flow().scene().info().camera_y == kPrologueCameraY,
           "Kamera aus dem Skript auf (120, 8)");
-    // Nach dem Vorspann, oder wo sein Nachbau endet, geht es auf Karte 70 weiter, statt stehen zu bleiben.
+    // Der Vorspann endet regulär (IntroScene::done): Karte 70 bekommt seine Übergabe (FieldStage::after_script), nicht
+    // den Rückfall des Ablaufs, und der Spieler steuert den Jungen.
     for (int i = 0; i < 20000 && game.flow().scene().kind() == SceneKind::Intro; ++i) game.update(keys, 1);
-    check(game.flow().scene().kind() == SceneKind::Field && game.flow().scene().info().map == kIntroEndMap,
-          "nach dem Vorspann Karte 70, ab Bild " + std::to_string(game.flow().scene().frame()));
+    const auto* field = dynamic_cast<const FieldStage*>(&game.flow().scene());
+    check(field && field->info().map == kIntroEndMap && field->handed_over() && field->actors(),
+          "nach dem Vorspann Karte 70 mit seiner Übergabe und Spielerfigur, ab Bild " +
+              std::to_string(game.flow().scene().frame()));
     // Das Ausblenden des Titels schaltet die Musik ab (im Port-Mitschnitt $1A in Bild 2169, Lied aus ab 2171), die
     // Namenseingabe startet ihr Lied selbst (trace.csv: Lied 22 ab 2187); beides im Takt des Orakels.
     const std::vector<std::pair<int, int>> want = {

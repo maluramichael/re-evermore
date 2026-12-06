@@ -258,9 +258,7 @@ void FieldActors::run_chain() {
 
 // $8CD3D9 aus dem Animationsbefehl $53: der Slot, der auf das Ende der Animation wartet, bekommt seine Bits.
 void FieldActors::wake(const AnimTick& t) {
-    if (t.wake_slot == 0) return;
-    const std::size_t events = static_cast<std::size_t>(t.wake_slot) + script::kSlotEvents;
-    w16(events, static_cast<std::uint16_t>(r16(events) | t.wake_bits));
+    if (t.wake_slot != 0) script::wake_slot(wram_, t.wake_slot, t.wake_bits);
 }
 
 // $8FAF96-$8FAFCD: Zellwort unter der Figur, Höhe ($1E mit Steigen $20), Zeitzähler $36/$38.

@@ -52,6 +52,7 @@ std::unique_ptr<Scene> Flow::after_intro(const Scene& s) const {
     // Rückfall, wo der Nachbau des Vorspanns vorher endet: sichtbar an der Stelle, an der das Original den Spieler
     // übernimmt (Prüfpunkt 72-erste-spielbare-karte), mit dem Lied der Karte sofort, statt schwarz und still
     // weiterzumachen.
+    log_line("Vorspann: Karte 70 ohne Übergabe (Rückfall)");
     FieldStage::Start start;
     start.first_frame = s.next_first_frame();
     start.camera_x = kIntroEndCameraX;

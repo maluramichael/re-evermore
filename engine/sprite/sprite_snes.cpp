@@ -38,9 +38,6 @@ constexpr std::size_t kWramSmallBuffer = 0x6C91, kWramLargeBuffer = 0x72D1;
 std::uint16_t sign_extend(std::uint8_t v) {
     return static_cast<std::uint16_t>(static_cast<std::int8_t>(v));
 }
-bool negative(int v) {
-    return (v & 0x8000) != 0;
-}
 std::uint16_t add16(std::uint16_t a, std::uint16_t b) {
     return static_cast<std::uint16_t>(a + b);
 }
@@ -254,12 +251,12 @@ void SpriteSnes::compose(const SpriteDraw& d) {
     bool fast_x = false;
     if (left < 0x100) {
         fast_x = left + hdr(4) < 0x100;
-    } else if (!negative(left - 0x100) || negative(left + hdr(4))) {
+    } else if (!negative16(left - 0x100) || negative16(left + hdr(4))) {
         return;
     }
     const std::uint16_t top = add16(sign_extend(hdr(3)), d.y);
     const bool top_in = top < 0xE0;
-    if (!top_in && (!negative(top - 0xE0) || negative(top + hdr(5)))) return;
+    if (!top_in && (!negative16(top - 0xE0) || negative16(top + hdr(5)))) return;
     compose_chunks(d, count, fast_x && top_in && top + hdr(5) < 0xE0);
 }
 
@@ -302,9 +299,9 @@ void SpriteSnes::emit_slow(const SpriteDraw& d, std::uint8_t flags, std::uint8_t
     const std::uint32_t xo = static_cast<std::uint8_t>(off + 1);
     const std::uint16_t x = add16(sign_extend(rom_.byte(d.metasprite + xo)), d.x);
     const int edge = large ? 0xFFF1 : 0xFFF9;  // -15 bzw. -7
-    if (negative(x - edge) || !negative(x - 0x100)) return;
+    if (negative16(x - edge) || !negative16(x - 0x100)) return;
     const std::uint16_t y = add16(sign_extend(rom_.byte(d.metasprite + xo + 1)), d.y);
-    if (negative(y - edge) || !negative(y - 0xE0)) return;
+    if (negative16(y - edge) || !negative16(y - 0xE0)) return;
     const std::uint16_t block = rom_.word(d.metasprite + xo + 2);
     const int slot = allocate(large ? kLarge : kSmall, block);
     if (slot < 0) return;

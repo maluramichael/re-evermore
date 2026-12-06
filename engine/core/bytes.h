@@ -56,8 +56,11 @@ inline std::uint32_t peek_u32(Bytes b, std::size_t at) {
 constexpr std::uint16_t wrap16(int v) {
     return static_cast<std::uint16_t>(v);
 }
+constexpr bool negative16(int v) {  // Bit 15, wie BMI nach LDA
+    return (v & 0x8000) != 0;
+}
 constexpr bool cmp_negative(int a, int b) {
-    return (wrap16(a - b) & 0x8000) != 0;
+    return negative16(wrap16(a - b));
 }
 
 inline void write_u16(std::span<std::uint8_t> b, std::size_t at, std::uint16_t v) {

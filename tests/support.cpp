@@ -48,6 +48,10 @@ std::filesystem::path dump_dir(const std::string& rom_dir, const char* env, cons
     return std::filesystem::path(rom_dir).parent_path() / sub;
 }
 
+std::filesystem::path intro_trace_dir(const std::string& rom_dir) {
+    return dump_dir(rom_dir, "EVERMORE_INTRO_TRACE", std::filesystem::path("intro") / "trace2");
+}
+
 bool require_dump(const std::filesystem::path& path, const std::string& what) {
     std::error_code ec;
     if (std::filesystem::exists(path, ec)) return true;

@@ -78,7 +78,6 @@ constexpr std::uint16_t kFollowRead = 0x3BFF, kFollowWrite = 0x3C01, kFollowLast
 constexpr std::uint16_t kFollowFlags = 0x3C12, kFollowAt = 0x3BF9, kTrailPrev = 0x3BC6, kTrailLevel = 0x3BCA;
 constexpr std::uint16_t kTargetX = 0x3C1C, kTargetY = 0x3C1E, kMotionStep = 0x3C16;  // Ziel der Skriptlenkung
 constexpr std::uint16_t kControlBlocksEnd = 6 * kControlStep;                        // $8F989E: sechs Blöcke
-constexpr std::uint16_t kSlotWake = 0x09;  // Slot: Bits, auf die das Skript wartet ($8CD3D9)
 }  // namespace actors
 
 class ActorEngine {

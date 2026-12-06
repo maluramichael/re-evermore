@@ -92,7 +92,9 @@ std::unique_ptr<FieldStage> FieldStage::after_script(const GameData& data, const
     wram.resize(script::kWramSize, 0);
     carry_to_wram(carry, wram);
     if (!actor_chain_valid(wram)) return nullptr;
-    return std::make_unique<FieldStage>(data, room, frame, wram, base);
+    auto stage = std::make_unique<FieldStage>(data, room, frame, wram, base);
+    stage->handed_over_ = true;
+    return stage;
 }
 
 void FieldStage::step(std::uint16_t buttons) {

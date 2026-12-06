@@ -12,10 +12,14 @@
 // F - verlorene Bilder; nach START zählt der Tastendruck, nicht der Takt.
 //
 // Je Prüfpunkt, den der Ablauf erreicht: das gerenderte Bild pixelgenau gegen screen.png, dazu Register, VRAM, CGRAM
-// und OAM gegen die Abzüge. Pflicht ist alles bis kE2eReachedUpTo außer kE2eOpen, und Karte 70 (kE2eAfterIntro),
-// sobald der Vorspann regulär endet. Abweichungen in Bild und Speicher zählen außer in benannten Bereichen
-// (kE2eAllowed, kE2eAllowedPixels). Ein offener Prüfpunkt, der gleich geworden ist, ist rot, bis er aus kE2eOpen
-// genommen wird. Bei Abweichung liegt das eigene Bild als <rom-ordner>/../e2e/<prüfpunkt>.png.
+// und OAM gegen die Abzüge. Pflicht ist alles bis kE2eReachedUpTo und Karte 70 (kE2eAfterIntro), sobald sie die
+// Übergabe des regulär beendeten Vorspanns bekommt. Abweichungen in Bild und Speicher zählen außer in benannten
+// Bereichen (kE2eAllowed, kE2eAllowedPixels). Pflicht-Prüfpunkte, die noch nicht gleich sind, stehen mit Grund in
+// kE2eOpen; ein offener, der den Vergleich besteht, ist rot, bis er aus kE2eOpen genommen wird. Bei Abweichung liegt
+// das eigene Bild als <rom-ordner>/../e2e/<prüfpunkt>.png, mit EVERMORE_E2E_DUMP=1 dazu VRAM, CGRAM und OAM jedes
+// erreichten Prüfpunkts (.vram, .cgram, .oam).
+#include <windows.h>
+
 #include <algorithm>
 #include <array>
 #include <cstdio>
@@ -25,6 +29,7 @@
 #include <limits>
 #include <map>
 #include <memory>
+#include <span>
 #include <sstream>
 #include <string>
 #include <string_view>
@@ -32,6 +37,7 @@
 
 #include "check.h"
 #include "game/checkpoint.h"
+#include "game/field_stage.h"
 #include "game/game.h"
 #include "game/game_data.h"
 #include "game/intro_stage.h"
@@ -50,20 +56,38 @@ using evermore::test::skip;
 
 namespace {
 
-// Prüfpunkte bis einschließlich dieser Nummer erreicht der Ablauf heute (Logo, Titel, Namenseingabe, Vorspann bis
-// "Where are you going, buddy?" im Kino). Wächst mit jedem Schritt; dahinter wird nur berichtet.
-constexpr int kE2eReachedUpTo = 40;
+// Prüfpunkte bis einschließlich dieser Nummer erreicht der Ablauf heute: Logo, Titel, Namenseingabe und der ganze
+// Vorspann bis "Now what?" (72, das Skript von Karte 70 endet). Wächst mit jedem Schritt; dahinter wird nur berichtet.
+constexpr int kE2eReachedUpTo = 72;
 
-// Prüfpunkte bis kE2eReachedUpTo, deren Bild im Ablauf noch nicht gleich ist, je mit Grund.
-struct OpenCheckpoint {
-    std::string_view name;  // ohne Nummer
+// Erste spielbare Karte nach dem Vorspann: Pflicht, sobald Karte 70 die Übergabe des regulär beendeten Vorspanns
+// bekommt (FieldStage::handed_over); steht dort der Rückfall des Ablaufs (Flow::after_intro), nur Bericht.
+constexpr std::string_view kE2eAfterIntro = "erste-spielbare-karte-ruhe";
+
+// Pflicht-Prüfpunkte, die im Ablauf noch nicht gleich sind, je Bereich (Nummern, einschließlich) mit dem, was abweicht,
+// und der Ursache, soweit bekannt.
+struct OpenCheckpoints {
+    int first, last;
     std::string_view why;
 };
-constexpr std::array<OpenCheckpoint, 0> kE2eOpen = {};  // zuletzt leer geworden: Figuren des Vorspanns (scene/intro)
-
-// Erste spielbare Karte: Pflicht, sobald der Vorspann regulär endet und Karte 70 seine Übergabe bekommt; bis dahin
-// steht dort der Rückfall des Ablaufs (Flow::after_intro), und die Prüfpunkte werden nur berichtet.
-constexpr std::array<std::string_view, 2> kE2eAfterIntro = {"erste-spielbare-karte", "erste-spielbare-karte-ruhe"};
+constexpr std::array<OpenCheckpoints, 9> kE2eOpen = {{
+    {41, 43,
+     "Takt: der Ablauf misst die Prüfpunkte des Vorspanns anders als der Mitschnitt-Test (Scroll BG1/BG2 und Lage der "
+     "Figuren); OBJ-Zeichen $CB20-$CBBF; 43 dazu Fensterkacheln ab $205A"},
+    {44, 51, "Fensterkacheln $20CD-$20DB (Reste eines Textfensters) und OBJ-Zeichen $CB20-$CBBF, das Bild ist gleich"},
+    {52, 54, "wie 44-51, dazu OBJ-Farben (CGRAM 129-158 und 209-222)"},
+    {55, 55, "Blitz aus dem Zufall der Leerlaufschleife; dazu OBJ-Farben, OBJ-Zeichen ab $E100 und OAM"},
+    {56, 58,
+     "wie 52 ohne CGRAM 209-222, dazu OAM-Größenbits $202-$208 und OBJ-Zeichen ab $E100; 58 BG-Zeichen ab $A4CA"},
+    {59, 67,
+     "Tilemaps BG1/BG2 in Zeile 3 auf Karte 70 ($08C1-$08FF), Fensterkacheln $20CD, OBJ-Farben und -Zeichen wie 56; "
+     "66-67 BG3-Fensterrand in Spalte 0"},
+    {68, 69, "BG1/BG2 $04C9/$0CC9, BG3-Fensterrand $10C1/$1301, OBJ wie 59; 69 Scroll BG1/BG2 (Takt wie 41)"},
+    {70, 72, "HUD: BG3 $1607-$16FD und Bild y 200-217, OAM der HUD-Ziffern; OBJ-Farben und -Zeichen wie 68"},
+    {73, 73,
+     "Takt: verglichen im Bild des Orakels, ohne die Takte, die das Original im Vorspann verloren hat (der Ablauf ist "
+     "rund 720 Bilder früher auf Karte 70); dazu alles von 70-72"},
+}};
 
 // Benannte Abweichungen an Pflicht-Prüfpunkten, je mit Grund: Speicherbereiche (Byteadressen bzw. Farbindizes,
 // halboffen) und Bildbereiche. Zwei Arten: was der Ablauf ohne Ruckler und ohne den Zufall der Leerlaufschleife nicht
@@ -82,14 +106,18 @@ constexpr std::string_view kWhyTitlePhase =
     "animierte Zeichen der Titelkarte: nach START zählt der Tastendruck, der Ablauf hat bis dahin aber die Takte mehr "
     "gerechnet, die das Original verloren hat (Ruckler, docs/plan.md), die Animation steht in einer anderen Phase; ab "
     "der Namenseingabe unsichtbare Reste";
-constexpr std::array<Allowed, 5> kE2eAllowed = {{
+constexpr std::string_view kWhyTitleRemnant =
+    "Zeichen der Titelkarte in der Phase von kWhyTitlePhase, die der Vorspann nie überschreibt: an jedem Prüfpunkt ab "
+    "21 dieselben 72 Byte wie an Prüfpunkt 20, im Original wie im Ablauf (EVERMORE_E2E_DUMP); das Bild ist gleich";
+constexpr std::array<Allowed, 6> kE2eAllowed = {{
     {Allowed::Where::Vram, 12, 12, 0x0800, 0x0C00, kWhyBolt},  // BG1-Tilemap des Schriftzugs
     {Allowed::Where::Oam, 12, 12, 0x0000, 0x0200, kWhyBolt},   // Blitz-Sprites
     // Zeichen der Blitz-Sprites, danach Reste in unbenutzten Plätzen, bis die Figuren des Vorspanns sie neu belegen
     // (an 23 und 24 noch $D140-$D67F, ab 25 gleich)
     {Allowed::Where::Vram, 12, 24, 0xD000, 0xD800, kWhyBolt},
     {Allowed::Where::Oam, 12, 20, 0x0200, 0x0220, kWhyBolt},  // Größenbits der Blitz-Sprites unter dem Bild
-    {Allowed::Where::Vram, 17, 40, 0xAC80, 0xB340, kWhyTitlePhase},
+    {Allowed::Where::Vram, 17, 20, 0xAC8A, 0xB33D, kWhyTitlePhase},
+    {Allowed::Where::Vram, 21, 72, 0xB0A2, 0xB33D, kWhyTitleRemnant},
 }};
 
 // Bildbereiche (Pixel, einschließlich), in denen ein Pflicht-Prüfpunkt abweichen darf; außerhalb muss das Bild gleich
@@ -285,6 +313,17 @@ void count_pixels(Result& r, int cp, const Image& got, const Image& want) {
         }
 }
 
+// EVERMORE_E2E_DUMP=1: Speicher jedes erreichten Prüfpunkts ablegen (Untersuchung von Abweichungen).
+bool dump_memory() {
+    char v[4] = {};
+    return GetEnvironmentVariableA("EVERMORE_E2E_DUMP", v, sizeof(v)) > 0 && v[0] == '1';
+}
+
+void write_bytes(const std::filesystem::path& path, std::span<const std::byte> bytes) {
+    std::ofstream out(path, std::ios::binary);
+    out.write(reinterpret_cast<const char*>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
+}
+
 Result compare(const PpuState& got, const Checkpoint& c, const std::filesystem::path& out_dir) {
     Result r;
     Image want;
@@ -302,10 +341,14 @@ Result compare(const PpuState& got, const Checkpoint& c, const std::filesystem::
     diff_seq(r.memory, "VRAM", Allowed::Where::Vram, c.number, got.vram, dump.vram, dump.vram.size());
     diff_seq(r.memory, "CGRAM", Allowed::Where::Cgram, c.number, got.cgram, dump.cgram, dump.cgram.size());
     diff_seq(r.memory, "OAM", Allowed::Where::Oam, c.number, got.oam, dump.oam, dump.oam.size());
-    if (r.bad_pixels != 0) {
-        std::error_code ec;
-        std::filesystem::create_directories(out_dir, ec);
-        save_png(img, (out_dir / (c.dir.filename().string() + ".png")).wstring());
+    const std::filesystem::path base = out_dir / c.dir.filename();
+    std::error_code ec;
+    if (r.bad_pixels != 0 || dump_memory()) std::filesystem::create_directories(out_dir, ec);
+    if (r.bad_pixels != 0) save_png(img, std::filesystem::path(base).concat(".png").wstring());
+    if (dump_memory()) {
+        write_bytes(std::filesystem::path(base).concat(".vram"), std::as_bytes(std::span(got.vram)));
+        write_bytes(std::filesystem::path(base).concat(".cgram"), std::as_bytes(std::span(got.cgram)));
+        write_bytes(std::filesystem::path(base).concat(".oam"), std::as_bytes(std::span(got.oam)));
     }
     return r;
 }
@@ -342,9 +385,9 @@ struct Takt {
     }
 };
 
-const OpenCheckpoint* open_entry(const std::string& name) {
-    const auto it =
-        std::find_if(kE2eOpen.begin(), kE2eOpen.end(), [&](const OpenCheckpoint& o) { return o.name == name; });
+const OpenCheckpoints* open_entry(int number) {
+    const auto it = std::find_if(kE2eOpen.begin(), kE2eOpen.end(),
+                                 [number](const OpenCheckpoints& o) { return number >= o.first && number <= o.last; });
     return it == kE2eOpen.end() ? nullptr : &*it;
 }
 
@@ -398,18 +441,25 @@ public:
         return false;
     }
     const Scene& scene() const { return game_.flow().scene(); }
-    // Der Vorspann ist regulär zu Ende gegangen (IntroScene::done), nicht am Ende seines Nachbaus.
-    bool intro_done() const { return intro_done_; }
-    void report() const { takt_.report(); }
+    // Karte 70 hat die Übergabe des regulär beendeten Vorspanns bekommen (FieldStage::handed_over), nicht den
+    // Rückfall des Ablaufs.
+    bool intro_handed_over() const { return intro_end_ == IntroEnd::HandedOver; }
+    void report() const;
 
 private:
     void step() {
         const Scene& s = game_.flow().scene();
-        if (s.kind() == SceneKind::Intro) intro_done_ = static_cast<const IntroStage&>(s).scene().done();
+        const bool in_intro = s.kind() == SceneKind::Intro;
         const auto it = trace_.held.find(s.frame() + evermore::test::kTraceInputLead);
         pad_ = it == trace_.held.end() ? 0 : it->second;
         game_.update(keys_, 1);
-        takt_.check(game_.flow().scene(), trace_);
+        // Den Übergang sieht erst der Schritt, der ihn macht (Flow::step wechselt die Szene im selben Schritt).
+        const Scene& now = game_.flow().scene();
+        if (in_intro && now.kind() == SceneKind::Field) {
+            intro_end_ = static_cast<const FieldStage&>(now).handed_over() ? IntroEnd::HandedOver : IntroEnd::Fallback;
+            intro_end_frame_ = now.frame();
+        }
+        takt_.check(now, trace_);
     }
     static GameSetup setup() {
         GameSetup s;
@@ -422,17 +472,25 @@ private:
     Game game_;
     debug::KeyDown keys_;
     Takt takt_;
-    bool intro_done_ = false;
+    enum class IntroEnd : std::uint8_t { Running, HandedOver, Fallback } intro_end_ = IntroEnd::Running;
+    int intro_end_frame_ = 0;
     bool intro_seen_ = false;
     std::uint32_t begun_tick_ = ~0u;
     int begun_frame_ = 0;
 };
 
-// Was ein Prüfpunkt bedeutet: Pflicht (rot bei jeder Abweichung) oder nur Bericht.
+void E2eRun::report() const {
+    takt_.report();
+    if (intro_end_ == IntroEnd::Running)
+        std::printf("     Vorspann bis zum letzten Prüfpunkt nicht verlassen\n");
+    else
+        std::printf("     Vorspann endet in Bild %d: %s\n", intro_end_frame_,
+                    intro_handed_over() ? "Übergabe an Karte 70" : "Rückfall des Ablaufs auf Karte 70");
+}
+
+// Was ein Prüfpunkt bedeutet: Pflicht (rot bei jeder Abweichung außer in kE2eOpen) oder nur Bericht.
 bool required(const Checkpoint& c, const E2eRun& run) {
-    if (std::find(kE2eAfterIntro.begin(), kE2eAfterIntro.end(), c.name) != kE2eAfterIntro.end())
-        return run.intro_done();
-    return c.number <= kE2eReachedUpTo && !open_entry(c.name);
+    return c.number <= kE2eReachedUpTo || (c.name == kE2eAfterIntro && run.intro_handed_over());
 }
 
 void judge(const Checkpoint& c, const E2eRun& run, int target, const Result& r, const std::string& scene_name) {
@@ -447,15 +505,16 @@ void judge(const Checkpoint& c, const E2eRun& run, int target, const Result& r, 
                    r.counted_pixels == r.bad_pixels ? std::string() : std::format(" (gezählt {})", r.counted_pixels));
     const std::string text =
         label + " in " + scene_name + ": " + pixels + (r.memory.text.empty() ? "" : ";" + r.memory.text);
-    if (const OpenCheckpoint* o = c.number <= kE2eReachedUpTo ? open_entry(c.name) : nullptr) {
-        check(!same, text + (same ? " (jetzt gleich: aus kE2eOpen nehmen)" : std::format(" (offen: {})", o->why)));
-        return;
-    }
+    const bool passes = r.counted_pixels == 0 && !r.memory.counted;
     if (!required(c, run)) {
-        std::printf("     offen: %s\n", text.c_str());
+        if (!passes) std::printf("     nicht Pflicht: %s\n", text.c_str());
         return;
     }
-    check(r.counted_pixels == 0 && !r.memory.counted, text);
+    if (const OpenCheckpoints* o = open_entry(c.number)) {
+        check(!passes, text + (passes ? " (jetzt gleich: aus kE2eOpen nehmen)" : std::format(" (offen: {})", o->why)));
+        return;
+    }
+    check(passes, text);
 }
 
 }  // namespace
@@ -467,9 +526,8 @@ EVERMORE_TEST_DATA(e2e_flow_matches_oracle) {
     const std::vector<Checkpoint> cps = list_checkpoints(oracle);
     if (cps.empty()) return skip("keine Orakel-Prüfpunkte unter " + oracle.string());
     // Vorspann: Takt für Takt über den Durchlauf-Mitschnitt (wie tests/test_intro.cpp); ohne ihn nach Bildern.
-    const auto intro_clock = evermore::test::PassClock::from_passes(
-        evermore::test::dump_dir(rom_dir, "EVERMORE_INTRO_TRACE", std::filesystem::path("intro") / "trace1") /
-        "passes.txt");
+    const auto intro_clock =
+        evermore::test::PassClock::from_passes(evermore::test::intro_trace_dir(rom_dir) / "passes.txt");
     const TitleLag lag = read_title_lag(std::filesystem::path(rom_dir).parent_path() / "title" / "oracle" / "nmi.txt");
     if (lag.clock.empty()) return skip("title/oracle/nmi.txt fehlt (verlorene Takte des Titels)");
     auto rom = evermore::test::load_europe_rom(rom_dir);

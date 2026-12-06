@@ -65,6 +65,9 @@ public:
     FieldActors* actors() { return actors_ ? &*actors_ : nullptr; }  // z. B. für set_steering (Skripte)
     // WRAM-Abbild der Szene mit Spielerfigur (aus dem Abzug, danach von FieldActors fortgeschrieben), sonst leer.
     std::span<const std::uint8_t> wram() const { return wram_; }
+    // Entstanden über after_script, also aus der Übergabe eines regulär beendeten Skripts (Ende des Vorspanns), nicht
+    // aus einem Abzug oder als Rückfall des Ablaufs (Flow::after_intro).
+    bool handed_over() const { return handed_over_; }
 
 private:
     void scroll(std::uint16_t buttons);
@@ -81,6 +84,7 @@ private:
     PpuState ppu_;
     int frame_ = 0;
     Start start_;
+    bool handed_over_ = false;
 };
 
 }  // namespace evermore::game

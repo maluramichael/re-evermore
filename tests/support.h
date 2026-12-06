@@ -49,6 +49,10 @@ bool read_file(const std::filesystem::path& path, std::vector<std::uint8_t>& out
 // Ordner mit lokalen Abzügen: die Umgebungsvariable env, wenn gesetzt, sonst <rom_dir>/../<sub>.
 std::filesystem::path dump_dir(const std::string& rom_dir, const char* env, const std::filesystem::path& sub);
 
+// Durchlauf-Mitschnitt des Vorspanns (secret-of-evermore-re tools/field/intro_trace.py, passes.txt mit Beben sh):
+// EVERMORE_INTRO_TRACE, sonst <rom_dir>/../intro/trace2.
+std::filesystem::path intro_trace_dir(const std::string& rom_dir);
+
 // true, wenn path existiert. Sonst meldet es den laufenden Fall mit skip() als übersprungen (what und Pfad im Text)
 // und gibt false; der Fall kehrt dann zurück: if (!require_dump(p, "PPU-Abzüge")) return;
 bool require_dump(const std::filesystem::path& path, const std::string& what);
@@ -82,7 +86,7 @@ public:
         for (const auto& [f, line] : nmi) c.add(f, line.tick);
         return c;
     }
-    // Uhr aus einem Durchlauf-Mitschnitt (Zeilen "Bild Takt-hex ...", z. B. intro/trace1/passes.txt); leer ohne Datei.
+    // Uhr aus einem Durchlauf-Mitschnitt (Zeilen "Bild Takt-hex ...", z. B. intro/trace2/passes.txt); leer ohne Datei.
     static PassClock from_passes(const std::filesystem::path& path);
     bool empty() const { return passes_.empty(); }
     std::uint32_t first_tick() const { return passes_.empty() ? 0 : passes_.front().tick; }
