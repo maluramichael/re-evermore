@@ -5,10 +5,12 @@
 //   regs.txt    je Bild: F und die rohen Register (Reihenfolge wie PpuRegs)
 //   cgram.bin   je Bild 512 Byte, oam.bin je Bild 544 Byte, vram.txt je Bild F und FNV-1a 32 des VRAM
 //   fNNNNN_vram.bin, _cgram.bin, _oam.bin: ganze Abzüge an Prüfpunkten
+//   nmi.txt, passes.txt: je Bild der NMI davor, je Takt die Bilder seit dem vorigen (tools/mesen/title_sprite_probe.lua
+//               mit tools/title_passes.py dort, docs/title.md "Lost ticks")
 // Der Abzug entsteht wie das Slice-Orakel (docs/slice.md) mit RAM-Einschaltzustand Nullen, Controller an Port 1 und
 // leerem SRAM; mit Zufalls-RAM verschiebt sich die Titelszene von Lauf zu Lauf. Verglichen wird daher ab Bild 1 alles
 // (VRAM, CGRAM und OAM sind bis zum ersten Schreiben 0). Nach hinten reicht der Vergleich so weit, wie die Szene
-// nachbaut (BootScene::kLastFrame, kExactPalettes, kExactVram).
+// nachbaut (BootScene::kLastFrame). Zufall je Takt aus dem Skript-Mitschnitt (<rom-ordner>/../title/script).
 #include <windows.h>
 
 #include <array>
@@ -193,6 +195,19 @@ std::map<int, NmiInfo> load_nmi(const std::string& path) {
     return out;
 }
 
+// passes.txt: je Durchlauf ($0B19) die Bilder seit dem vorigen (NMI zwischen den Lesungen von $0100 in $8FDBFD).
+std::map<std::uint32_t, int> load_pass_frames(const std::string& path) {
+    std::map<std::uint32_t, int> out;
+    std::ifstream in(path);
+    for (std::string line; std::getline(in, line);) {
+        std::istringstream s(line);
+        std::uint32_t tick = 0;
+        int frames = 0;
+        if (s >> tick >> frames) out[tick] = frames;
+    }
+    return out;
+}
+
 // Zufall am Anfang jedes Takts aus dem Skript-Mitschnitt (Spalte 2 Takt $0B19, rng= Bytes $0133-$013A).
 std::map<std::uint32_t, std::array<std::uint16_t, 4>> load_rng(const std::string& path) {
     std::map<std::uint32_t, std::array<std::uint16_t, 4>> out;
@@ -237,39 +252,58 @@ EVERMORE_TEST(title_ppu_writer_latches) {
     check(r.fixed_color == ((3 << 10) | (9 << 5) | 3), "Fixfarbe kanalweise");
 }
 
-EVERMORE_TEST_DATA(title_boot_matches_mesen) {
-    const std::vector<std::uint8_t> rom = evermore::test::load_europe_rom(rom_dir);
-    if (rom.empty()) return evermore::test::skip("keine Europa-ROM");
-    const BootData data = extract_boot(rom);
-    check(data.logo_chr.size() == 0x1800 && data.presents_chr.size() == 0x1400, "Logo-Daten aus der ROM");
+namespace {
 
-    const std::string dir = rom_dir + "/../title/oracle";
+// Ein Lauf des Titels gegen einen Abzug von title_dump.lua (dir) mit nmi.txt und passes.txt aus
+// tools/mesen/title_sprite_probe.lua und dem Skript-Mitschnitt desselben Laufs (script_dir, für den Zufall). Takt für
+// Takt (docs/plan.md, "Verlorene Takte"): die Szene macht je Bild einen Takt der Hauptschleife, das Original verliert
+// ab dem Blitz Takte, und manche NMI fallen mitten in einen Durchlauf. nmi.txt nennt je Bild F den NMI davor: Takt t
+// ($0B19), ob der Durchlauf fertig war (finalize, $D9 und $0F3C frei) und wie viele CGRAM-Aufträge er mitnahm. Bild F
+// zeigt den Stand nach Takt t; bei einem NMI mitten im Takt t gelten OAM und Sprite-Zeichen von Takt t - 1 (Sprites
+// gehen nur nach finalize hinaus), das CGRAM von t - 1 plus die mitgenommenen Aufträge, und das VRAM ist halb
+// übertragen (nicht geprüft, gezählt). Vor jedem Takt setzt der Test Zufall und Bilder seit dem vorigen Takt auf den
+// Stand des Originals (BootScene::PassInput). Nach dem Verlassen der Kartenschleife zählt die Szene Bilder.
+// start_frame > 0: Start in diesem Bild (wie SOE_INPUT); die Szene bekommt den Druck vor dem Takt, in dem das Original
+// Flag $495 gesetzt hat.
+void compare_title_run(const std::vector<std::uint8_t>& rom, const BootData& data, const std::string& dir,
+                       const std::string& script_dir, int last_frame, int start_frame, const std::string& label) {
     Oracle o;
-    if (!load_oracle(dir, o)) {
-        return evermore::test::skip("keine Mesen-Abzüge in " + dir +
-                                    " (erzeugen: secret-of-evermore-re/docs/title.md)");
+    if (!load_oracle(dir, o)) return evermore::test::skip(label + ": keine Mesen-Abzüge in " + dir);
+    const auto nmi = load_nmi(dir + "/nmi.txt");
+    if (nmi.empty()) return evermore::test::skip(label + ": kein nmi.txt in " + dir);
+    const auto rng = load_rng(script_dir + "/script.txt");
+    const auto frames = load_pass_frames(dir + "/passes.txt");
+    int press_tick = -1;
+    if (start_frame > 0) {
+        std::ifstream in(script_dir + "/script.txt");
+        for (std::string line; std::getline(in, line) && press_tick < 0;) {
+            std::istringstream ls(line);
+            int frame = 0;
+            std::string tick, kv;
+            ls >> frame >> tick;
+            while (ls >> kv)
+                if (frame >= start_frame && kv.rfind("fl=", 0) == 0 && kv.size() >= 7 &&
+                    (std::stoul(kv.substr(5, 2), nullptr, 16) & 0x20))
+                    press_tick = static_cast<int>(std::stoul(tick, nullptr, 16));
+        }
+        check(press_tick > 0, label + ": Start-Flag $495 im Mitschnitt gefunden");
     }
-    const int last = std::min(o.last, BootScene::kLastFrame);
+    const int last = std::min(o.last, last_frame);
     std::map<int, bool> full;
     for (int f : checkpoints(dir)) full[f] = true;
 
-    // Takt für Takt (docs/plan.md, "Verlorene Takte"): die Szene macht je Bild einen Takt der Hauptschleife. Das
-    // Original verliert ab dem Blitz Takte, und manche NMI fallen mitten in einen Durchlauf. nmi.txt nennt je Bild F
-    // den NMI davor: Takt t ($0B19), ob der Durchlauf fertig war (finalize, $D9 und $0F3C frei) und wie viele
-    // CGRAM-Aufträge er mitnahm. Bild F zeigt den Stand nach Takt t; bei einem NMI mitten im Takt t gelten OAM und
-    // Sprite-Zeichen von Takt t - 1 (Sprites gehen nur nach finalize hinaus), das CGRAM von t - 1 plus die
-    // mitgenommenen Aufträge, und das VRAM ist halb übertragen (nicht geprüft, gezählt). Den Zufall setzt der Test vor
-    // jedem Takt auf den Stand des Mitschnitts (script.txt), weil das Original ihn auch in der Leerlaufschleife zieht.
-    const auto nmi = load_nmi(dir + "/nmi.txt");
-    const auto rng = load_rng(rom_dir + "/../title/script/script.txt");
     BootScene scene(data, rom);
-    scene.set_rng_source([&rng](std::uint32_t tick, std::array<std::uint16_t, 4>& r) {
+    scene.set_rng_source([&rng, &frames](std::uint32_t tick, BootScene::PassInput& in) {
         const auto it = rng.find(tick);
         if (it == rng.end()) return false;
-        r = it->second;
+        in.rng = it->second;
+        const auto fr = frames.find(tick);
+        if (fr != frames.end()) in.frames = fr->second;
         return true;
     });
     const auto tick_of = [&scene] { return static_cast<int>(scene.script().r32(script::kTick)); };
+    // poll_start am Ende des Schritts, der Takt press_tick - 1 ausführt, setzt das Flag für Takt press_tick.
+    const auto step = [&] { scene.step(tick_of() + 2 == press_tick ? BootScene::kPadStart : 0); };
     Tally regs{"Register"}, vram{"VRAM"}, cgram{"CGRAM"}, oam{"OAM"}, vfull{"VRAM ganz"};
     int half = 0, frame_offset = 0;
     PpuState prev, mid;
@@ -278,9 +312,9 @@ EVERMORE_TEST_DATA(title_boot_matches_mesen) {
         bool partial = false;
         if (ni != nmi.end() && !scene.title_done()) {
             const int t = ni->second.tick;
-            while (tick_of() < t - 1 && !scene.title_done()) scene.step();
+            while (tick_of() < t - 1 && !scene.title_done()) step();
             prev = scene.state();
-            while (tick_of() < t && !scene.title_done()) scene.step();
+            while (tick_of() < t && !scene.title_done()) step();
             partial = !ni->second.done;
             frame_offset = f - scene.frame();
             if (partial) {  // CGRAM: Stand von t - 1 plus die mitgenommenen Aufträge des Takts t
@@ -291,7 +325,10 @@ EVERMORE_TEST_DATA(title_boot_matches_mesen) {
                         mid.cgram[static_cast<std::size_t>(ups[k].first) + c] = ups[k].colors[c];
             }
         } else {
-            while (scene.frame() < f - frame_offset) scene.step();
+            while (scene.frame() < f - frame_offset && !scene.title_faded()) step();
+            // Im abgeschalteten Bild beginnt schon die nächste Szene zu schreiben (mit Start in Bild 2200: TS und VRAM
+            // der Namenseingabe in Bild 2219); den Stand übergibt die Szene, geprüft in test_script.cpp.
+            if (scene.title_faded()) break;
         }
         const PpuState& s = scene.state();
         const PpuState& sprites = partial ? prev : s;
@@ -324,10 +361,29 @@ EVERMORE_TEST_DATA(title_boot_matches_mesen) {
         }
     }
     if (half) std::printf("     %d Bilder mit NMI mitten im Takt: VRAM-Prüfsumme dort nicht verglichen\n", half);
+    for (const Tally* t : {&regs, &vram, &cgram, &oam, &vfull}) {
+        std::string msg = label + ", " + t->what + ": " + std::to_string(t->compared - t->bad) + " von " +
+                          std::to_string(t->compared) + " Bildern gleich";
+        if (t->compared > 0) msg += " (Bilder " + std::to_string(t->first) + " bis " + std::to_string(t->last) + ")";
+        if (t->bad) msg += ", verschieden:" + t->bad_frames();
+        check(t->bad == 0, msg);
+    }
+    check(regs.compared > 0 && vram.compared > 0, label + ": Abzüge enthalten Register und VRAM");
+}
+
+}  // namespace
+
+EVERMORE_TEST_DATA(title_boot_matches_mesen) {
+    const std::vector<std::uint8_t> rom = evermore::test::load_europe_rom(rom_dir);
+    if (rom.empty()) return evermore::test::skip("keine Europa-ROM");
+    const BootData data = extract_boot(rom);
+    check(data.logo_chr.size() == 0x1800 && data.presents_chr.size() == 0x1400, "Logo-Daten aus der ROM");
+    compare_title_run(rom, data, rom_dir + "/../title/oracle", rom_dir + "/../title/script", BootScene::kLastFrame, 0,
+                      "ohne Eingabe");
     // Zusätzlich die Prüfpunkte des Slice-Orakels, soweit die Szene reicht (ab Prüfpunkt 16 drückt es Start).
     Tally sl{"Slice-Prüfpunkt"};
     for (const SliceCheckpoint& cp : slice_checkpoints(rom_dir + "/../oracle")) {
-        if (cp.frame < 1 || cp.frame > BootScene::kExactPalettes) continue;
+        if (cp.frame < 1 || cp.frame > BootScene::kSliceChecked) continue;
         BootScene sc(data, rom);
         while (sc.frame() < cp.frame) sc.step();
         const PpuState& s = sc.state();
@@ -340,21 +396,25 @@ EVERMORE_TEST_DATA(title_boot_matches_mesen) {
         }
         if (cg.size() == 512) d = diff_bytes(mine, cg.data(), 512);
         if (d.empty() && ob.size() == 544) d = diff_bytes(s.oam.data(), ob.data(), 544);
-        if (d.empty() && cp.frame <= BootScene::kExactVram && (cp.frame <= 386 || cp.frame >= 507)) {
+        if (d.empty() && (cp.frame <= 386 || cp.frame >= 507)) {
             const auto vr = read_file(cp.dir + "/vram.bin");
             if (vr.size() == s.vram.size()) d = diff_bytes(s.vram.data(), vr.data(), vr.size());
         }
         sl.add(cp.frame, d.empty() ? d : cp.name + ": " + d);
     }
-    if (sl.compared == 0) std::printf("     keine Slice-Prüfpunkte unter %s/../oracle\n", rom_dir.c_str());
-    for (const Tally* t : {&regs, &vram, &cgram, &oam, &vfull, &sl}) {
-        std::string msg = std::string(t->what) + ": " + std::to_string(t->compared - t->bad) + " von " +
-                          std::to_string(t->compared) + " Bildern gleich";
-        if (t->compared > 0) msg += " (Bilder " + std::to_string(t->first) + " bis " + std::to_string(t->last) + ")";
-        if (t->bad) msg += ", verschieden:" + t->bad_frames();
-        check(t->bad == 0, msg);
-    }
-    check(regs.compared > 0 && vram.compared > 0 && vfull.compared > 0, "Abzüge enthalten Register und VRAM");
+    if (sl.compared == 0) std::printf("     keine Slice-Prüfpunkte\n");
+    check(sl.bad == 0, "Slice-Prüfpunkte: " + std::to_string(sl.compared - sl.bad) + " von " +
+                           std::to_string(sl.compared) + " gleich");
+}
+
+// Start in Bild 2200 bei "Press START" (Abzug .local/title/dump_start2200, Skript-Mitschnitt script_start2200): bis
+// zum abgeschalteten Bild vor der Namenseingabe.
+EVERMORE_TEST_DATA(title_start_matches_mesen) {
+    const std::vector<std::uint8_t> rom = evermore::test::load_europe_rom(rom_dir);
+    if (rom.empty()) return evermore::test::skip("keine Europa-ROM");
+    const BootData data = extract_boot(rom);
+    compare_title_run(rom, data, rom_dir + "/../title/dump_start2200", rom_dir + "/../title/script_start2200", 100000,
+                      2200, "Start in Bild 2200");
 }
 
 // Tonbefehle der Titelszene gegen den Port-Mitschnitt des Slice-Orakels (.local/apu/slice/ports.txt, docs/audio.md

@@ -40,8 +40,10 @@ public:
     // Skriptbefehle $BA, $2A, $43, $78, $9B, $B5, $97; der Handler hält die Referenz auf dieses Objekt.
     void install(script::Vm& vm);
     // Figurendurchlauf $8FAF5F nach den Skripten: ein Zufallszug ($8FDCCF), je Figur der Kette $3DDF Sichtbarkeit,
-    // Höhe und Animation, danach die Blitze ($90DE81). Leert vorher bolt_draws.
-    void tick(script::Vm& vm);
+    // Höhe und Animation, danach die Blitze ($90DE81). Leert vorher bolt_draws. frames: Bilder seit dem vorigen
+    // Durchlauf (Zähler $0100); das Spiel zählt Durchläufe, die länger als ein Bild brauchten ($8FDBFD), und davon
+    // hängt der Übertrag des Zufallszugs ab.
+    void tick(script::Vm& vm, int frames = 1);
     // Figuren der Kette in ihrer Reihenfolge, für die Anzeigeliste.
     std::vector<Actor> actors(const script::Vm& vm) const;
 

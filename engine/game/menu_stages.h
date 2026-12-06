@@ -52,7 +52,6 @@ private:
     std::unique_ptr<BootScene> boot_;
     std::vector<std::uint16_t> inputs_;  // Tasten je Schritt seit dem Einschalten, für clone()
     std::uint16_t held_ = 0;             // Tasten des vorigen Schritts, für die neu gedrückten
-    std::uint16_t pending_ = 0;          // im vorigen Schritt neu gedrückt, wertet die Szene jetzt aus
 };
 
 class NameStage final : public Scene {

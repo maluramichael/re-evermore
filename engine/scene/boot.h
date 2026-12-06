@@ -95,24 +95,32 @@ public:
     FieldCarry carry() const { return snes_ ? snes_->carry() : FieldCarry{}; }
     // Spielzustand der Titelszene (Skriptvariablen, Kamera, Helligkeit, Figuren) im Speicher der VM.
     const script::Vm& script() const { return vm_; }
-    // Zufall ($0133-$0139): das Original zieht ihn außer in Skripten, Figurendurchlauf und Blitzen auch in der
-    // Leerlaufschleife $8F97C8, so oft die übrige CPU-Zeit des Bildes reicht (ein- bis viermal je Durchlauf). Das
-    // lässt sich ohne CPU-Zeitmodell nicht vorhersagen; die Szene zieht dort nicht. Vor jedem Takt darf der Aufrufer
-    // den Stand setzen (tick wie $0B19 nach dem Hochzählen; true = übernehmen), die Tests mit dem Stand des Orakels.
-    using RngSource = std::function<bool(std::uint32_t tick, std::array<std::uint16_t, 4>& rng)>;
+    // Was ein Durchlauf des Originals von der CPU-Zeit übernimmt: den Zufall ($0133-$0139), den das Spiel auch in der
+    // Leerlaufschleife $8F97C8 zieht, so oft die übrige Zeit des Bildes reicht (ein- bis viermal), und die Zahl der
+    // Bilder seit dem vorigen Durchlauf ($0100, mehr als 1 unter Last ab dem Blitz). Beides lässt sich ohne
+    // CPU-Zeitmodell nicht vorhersagen; die Szene zieht in der Leerlaufschleife nicht und braucht ein Bild je Takt.
+    // Vor jedem Takt darf der Aufrufer beides setzen (tick wie $0B19 nach dem Hochzählen; true = übernehmen), die Tests
+    // mit dem Stand des Orakels.
+    struct PassInput {
+        std::array<std::uint16_t, 4> rng{};
+        int frames = 1;
+    };
+    using RngSource = std::function<bool(std::uint32_t tick, PassInput& in)>;
     void set_rng_source(RngSource source) { rng_source_ = std::move(source); }
     // SNES-Ausgabe der Figuren (OAM-Schatten, Platzlisten) für Prüfungen.
     const SpriteSnes& sprites() const { return sprites_; }
     // CGRAM-Aufträge, die der NMI am Ende des letzten step() gesendet hat, in ihrer Reihenfolge.
     const std::vector<ObjColorUpload>& color_uploads() const { return color_uploads_; }
+    // Figuren und Blitze der Titelszene (ab dem Laden der Karte), für Prüfungen.
+    const TitleActors* title_actors() const { return actors_ ? &*actors_ : nullptr; }
 
-    // Wie weit die Szene das Original nachbaut (Bilder mit Abzug geprüft, tests/test_title.cpp):
-    //   Register bis kLastFrame, CGRAM und OAM bis kExactPalettes (danach Blitz und Copyright, offen),
-    //   VRAM bis kExactVram, ohne die Ladebilder 387-506 in der Zwangsaustastung (Bild schwarz, die einzelnen
-    //   Ladeschritte des Kartenladers sind dort nicht nachgebaut, erst ihr Ergebnis ab Bild 507).
-    static constexpr int kLastFrame = 2700;
-    static constexpr int kExactPalettes = 1635;
-    static constexpr int kExactVram = 1636;
+    // Wie weit die Szene das Original nachbaut (tests/test_title.cpp, Takt für Takt mit nmi.txt): Register, VRAM,
+    // CGRAM und OAM in jedem Bild bis kLastFrame (ohne Eingabe; die Ladebilder 387-506 in der Zwangsaustastung nur in
+    // den Registern, und das VRAM nicht in Bildern, in denen der NMI mitten in einen Takt fiel). Danach (letzter Takt
+    // $809 mit dem HUD aus UPD_LAYERS, Übergang zur Vorführung) offen. Mit Start bis zum abgeschalteten Bild.
+    // kSliceChecked: bis hier auch die Prüfpunkte des Slice-Orakels einzeln (dahinter verliert das Original Takte).
+    static constexpr int kLastFrame = 2616;
+    static constexpr int kSliceChecked = 1635;
 
 private:
     void reset_registers();
@@ -158,7 +166,7 @@ private:
     std::optional<TitleActors> actors_;
     std::vector<ObjColorUpload> color_uploads_;
     bool start_taken_ = false;  // Flag $495 kam von Start ($8EE3FB), nicht vom Skript
-    enum class ExitPhase : std::uint8_t { Running, Fading, Blank, Done };
+    enum class ExitPhase : std::uint8_t { Running, Waiting, Fading, Blank, Done };
     ExitPhase exit_phase_ = ExitPhase::Running;
     int exit_counter_ = 0;  // $0B7F in $8EE563
 };

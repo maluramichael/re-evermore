@@ -15,12 +15,12 @@ void BootStage::step(std::uint16_t buttons) {
     // nicht mit jedem Bild länger nachspielt.
     if (boot_->title_exit() == BootScene::TitleExit::Attract) return;
     inputs_.push_back(buttons);
-    // Was der Controller in diesem Bild neu meldet, wertet das Spiel im nächsten aus (wie in der Namenseingabe): so
-    // führt START in Bild 2153 wie im Orakel zur Namenseingabe in Bild 2173 (tests/test_game.cpp).
-    const std::uint16_t polled = pending_;
-    pending_ = static_cast<std::uint16_t>(buttons & ~held_);
+    // Neu gedrückt wie $0104. Nach dem letzten Takt wartet das Spiel noch ein Bild, bevor es ausblendet
+    // (BootScene, ExitPhase::Waiting): START in Bild 2153 führt wie im Orakel zur Namenseingabe in Bild 2173
+    // (tests/test_game.cpp).
+    const auto pressed_now = static_cast<std::uint16_t>(buttons & ~held_);
     held_ = buttons;
-    boot_->step(polled);
+    boot_->step(pressed_now);
 }
 
 SceneInfo BootStage::info() const {

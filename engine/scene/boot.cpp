@@ -335,7 +335,11 @@ void BootScene::title_exit_fade() {
     // $8EE563: je Bild Lautstärke ($28, Zähler * 16) und Helligkeit = Zähler, dann Zähler - 1; bei 0 oder darunter
     // alle Stimmen aus ($1A, $1C), dann schaltet $8085D8 im nächsten Bild das Bild ab ($8F). Abzug mit Start in Bild
     // 2200: F, E bis 1, dann $8F; ohne Start (Bild 2624) dasselbe bei abgeschaltetem Bild: 8F, 8E bis 81, 8F.
-    if (exit_phase_ == ExitPhase::Fading) {
+    if (exit_phase_ == ExitPhase::Waiting) {
+        // Nach dem letzten Durchlauf wartet die Leerlaufschleife $8F97C8 auf den NMI, dann $8EE563 ($80858C) auf den
+        // nächsten: erst danach kommt die erste Stufe (Abzug mit Start in Bild 2200: E in Bild 2205).
+        exit_phase_ = ExitPhase::Fading;
+    } else if (exit_phase_ == ExitPhase::Fading) {
         sound_.send(TitleSound::kVolume, static_cast<std::uint16_t>(exit_counter_ << 4));
         sh_.inidisp = static_cast<std::uint8_t>((sh_.inidisp & 0x80) | exit_counter_);
         if (--exit_counter_ <= 0) {
@@ -360,23 +364,21 @@ void BootScene::title_tick(bool first, std::uint16_t pad_new) {
     // Ein Takt der Hauptschleife ($8EE417); im ersten Bild nach dem Laden zeigt das Bild noch den Ladetakt.
     sprites_.begin_frame();  // $808F84 nach dem NMI
     if (!first) {
-        if (rng_source_) {
-            std::array<std::uint16_t, 4> rng{};
-            for (std::size_t i = 0; i < rng.size(); ++i)
-                rng[i] = vm_.r16(static_cast<std::uint32_t>(script::kRng + 2 * i));
-            if (rng_source_(vm_.r32(script::kTick) + 1, rng))
-                for (std::size_t i = 0; i < rng.size(); ++i)
-                    vm_.w16(static_cast<std::uint32_t>(script::kRng + 2 * i), rng[i]);
-        }
+        PassInput in;
+        for (std::size_t i = 0; i < in.rng.size(); ++i)
+            in.rng[i] = vm_.r16(static_cast<std::uint32_t>(script::kRng + 2 * i));
+        if (rng_source_ && rng_source_(vm_.r32(script::kTick) + 1, in))
+            for (std::size_t i = 0; i < in.rng.size(); ++i)
+                vm_.w16(static_cast<std::uint32_t>(script::kRng + 2 * i), in.rng[i]);
         vm_.tick();
-        actors_->tick(vm_);  // $8FAF5F
+        actors_->tick(vm_, in.frames);  // $8FAF5F
         field_->tick_objects();
         script::step_fade(vm_);
         sound_.tick();
         script::move_camera(vm_);
     }
     if (script::title_exit_flags(vm_)) {
-        exit_phase_ = ExitPhase::Fading;
+        exit_phase_ = ExitPhase::Waiting;
         exit_counter_ = vm_.mem[script::kBrightness] & 0x0F;
     }
     // Anfang des nächsten Durchlaufs ($8EE3FB): Start setzt dort Flag $495, bevor dessen Skripte laufen.

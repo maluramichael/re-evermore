@@ -25,7 +25,8 @@ constexpr std::uint16_t kTimer38 = 0x38, kCell = 0x3A, kVis = 0x3C, kRefs = 0x3E
 constexpr std::uint16_t kField64 = 0x64, kPath6A = 0x6A, kPath6C = 0x6C, kPalRow = 0x74, kScript88 = 0x88;
 
 // Spielvariablen
-constexpr std::uint16_t kActiveCount = 0x1072, kWaitingCount = 0x1074, kNpcCount2 = 0x1076;
+constexpr std::uint16_t kActiveCount = 0x1072, kWaitingCount = 0x1074, kNpcCount2 = 0x1076, kActiveLimit = 0x1078;
+constexpr std::uint16_t kLagPasses = 0x107C, kSmoothPasses = 0x107E;
 constexpr std::uint16_t kPalCache = 0x127A, kPalKeep = 0x1434;
 constexpr std::uint16_t kPalBuffer = 0x6187, kFadeBuffer = 0x65F1;  // $7E6187: Farbe 0; $7E65F1: Blendziel
 constexpr std::uint16_t kSpawnLevel = 0x23DB, kSpawnHomeX = 0x23DF, kSpawnHomeY = 0x23E1, kSpawnField40 = 0x23DD;
@@ -71,7 +72,15 @@ void TitleActors::reset(Vm& vm, std::span<const std::uint16_t> obj_cgram) {
     vm.w16(kAnchorFree + kNext, kNpcFirst);
     vm.w16(kAnchorActive + kNext, 0);
     vm.w16(kAnchorWaiting + kNext, 0);
-    for (const std::uint16_t a : {kActiveCount, kWaitingCount, kNpcCount2, kSpawnField24}) vm.w16(a, 0);
+    // Zähler nach dem ersten Durchlauf der Karte (WRAM-Abzug von Bild 507): Junge und Hund aktiv, Grenze 6, ein
+    // Durchlauf ohne Verzug. Den Kartenlader dahinter baut die Titelszene nicht Schritt für Schritt nach.
+    vm.w16(kActiveCount, 2);
+    vm.w16(kWaitingCount, 0);
+    vm.w16(kNpcCount2, 2);
+    vm.w16(kActiveLimit, 6);
+    vm.w16(kLagPasses, 0);
+    vm.w16(kSmoothPasses, 0);
+    vm.w16(kSpawnField24, 0);
     vm.w16(kSpawnHomeX, 0x8000);
     vm.w16(kSpawnHomeY, 0x8000);
     vm.w16(kSpawnLevel, 0xFFFF);
@@ -474,11 +483,32 @@ void TitleActors::install(Vm& vm) {
     });
 }
 
-void TitleActors::tick(Vm& vm) {
+void TitleActors::tick(Vm& vm, int frames) {
     bolt_draws.clear();
-    // $8FDBDE -> $8FDC7A: ein Zufallszug je Durchlauf (mit gelöschtem Übertrag); die Zelle neben dem Hund, die er
-    // auswählt, bleibt in der Titelszene ohne Wirkung. Die seltenen Züge des Zeitgebers $0E9A daneben fehlen.
-    vm.rand(false);
+    // $8FDBFD: Durchläufe ohne und mit Verzug zählen; der Übertrag der letzten Prüfung geht in den Zufallszug
+    // $8FDCCF ($8FDC7A). Beim dritten Durchlauf mit Verzug in Folge setzt das Spiel die Grenze $1078 auf die Zahl
+    // der aktiven Figuren, sobald es mindestens fünf sind (in der Titelszene Pass $4D0, Bild 1750).
+    bool carry = false;
+    if (frames == 1) {
+        vm.w16(kLagPasses, 0);
+        vm.w16(kSmoothPasses, u16(vm.r16(kSmoothPasses) + 1));
+        if (vm.r16(kSmoothPasses) >= 0x0708) {
+            carry = vm.r16(kActiveLimit) >= 6;
+            if (!carry) vm.w16(kActiveLimit, u16(vm.r16(kActiveLimit) + 1));
+        }
+    } else {
+        vm.w16(kLagPasses, u16(vm.r16(kLagPasses) + 1));
+        if (vm.r16(kLagPasses) >= 3) {
+            vm.w16(kSmoothPasses, 0);
+            vm.w16(kLagPasses, 0);
+            const std::uint16_t active = vm.r16(kActiveCount);
+            carry = active >= vm.r16(kActiveLimit) || active >= 5;
+            if (active < vm.r16(kActiveLimit) && active >= 5) vm.w16(kActiveLimit, active);
+        }
+    }
+    // $8FDC7A: ein Zufallszug je Durchlauf; die Zelle neben dem Hund, die er auswählt, bleibt in der Titelszene
+    // ohne Wirkung. Die seltenen Züge des Zeitgebers $0E9A davor ($8FDBE3, außerhalb der Blitze) fehlen.
+    vm.rand(carry);
     // $8FAF88: je Figur der Kette.
     for (std::uint16_t e = vm.r16(kAnchorActive + kNext); e != 0 && vm.error.empty();) {
         const std::uint16_t next = vm.r16(e + kNext);
