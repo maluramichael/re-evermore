@@ -29,7 +29,7 @@ constexpr int kLastOracleCheckpoint = 95;
 constexpr int kJungleMap = 56;
 // Höchstens so viele Bilder ab dort (das Original braucht 4850 bis zur Kontrolle, Prüfpunkt 121).
 constexpr int kMaxFrames = 12000;
-// Im Dschungel B antippen, alle so viele Bilder zwei lang (das Original drückt alle 148).
+// Im Dschungel, solange ein Skript läuft, B antippen, alle so viele Bilder zwei lang (das Original drückt alle 148).
 constexpr int kTapEvery = 60, kTapFrames = 2;
 // So lange muss ohne Skript Ruhe sein, dann zählt es als Kontrolle; danach so lange nach links.
 constexpr int kQuietFrames = 120, kWalkFrames = 30;
@@ -56,7 +56,9 @@ std::string play_to_control(E2eRun& run) {
         const ScriptMap* map = map_of(run);
         if (!map) return "der Ablauf hat die Karte verlassen";
         const bool jungle = map->map() == kJungleMap;
-        run.step_with(jungle && i % kTapEvery < kTapFrames ? static_cast<std::uint16_t>(Pad::B) : std::uint16_t{0});
+        // Nur antippen, solange ein Skript läuft: ein B danach wäre schon der erste Angriff des freien Jungen.
+        const bool tap = jungle && peek_u16(map->script().mem, script::kList) != 0 && i % kTapEvery < kTapFrames;
+        run.step_with(tap ? static_cast<std::uint16_t>(Pad::B) : std::uint16_t{0});
         const ScriptMap* now = map_of(run);
         quiet = now && jungle && peek_u16(now->script().mem, script::kList) == 0 ? quiet + 1 : 0;
         if (quiet >= kQuietFrames) return {};
