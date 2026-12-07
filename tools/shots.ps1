@@ -9,6 +9,7 @@
 #   title      | Title screen                      | -shot-at 1900                  Bild 1900 des Ablaufs
 #   intro      | Podunk, 1965                      | -keys @docs/images/keys-boy.txt -shot-at 3450
 #   bolts      | Title lightning                   | -gif 1560 1860 3               animiert
+#   flight     | The escape pod                    | -autopilot ../../tests/playthrough -pick 06-flug   Bild "shot flug" der Route (Pfad ab .local/bin)
 # "@<pfad>" (relativ zum Repo) ist eine Tastendatei, die die Engine selbst liest (-keys @<datei>); hier wird nur der
 # Pfad absolut, weil die Engine in .local/bin läuft. "-gif <von> <bis> <schritt>" nimmt die Bilder von..bis
 # mit -shot-at auf und macht daraus docs/images/<name>.gif in halber Breite (Pillow über uv, 60 Bilder je Sekunde
@@ -46,8 +47,14 @@ $shots = Get-Content $list -Encoding utf8 | Where-Object { $_.Trim() -and -not $
 		$gif = @([int]$words[$i + 1], [int]$words[$i + 2], [int]$words[$i + 3])
 		$words = @($words | Select-Object -First $i) + @($words | Select-Object -Skip ($i + 4))
 	}
+	$pick = $null
+	$i = [array]::IndexOf($words, "-pick")
+	if ($i -ge 0) {
+		$pick = $words[$i + 1]
+		$words = @($words | Select-Object -First $i) + @($words | Select-Object -Skip ($i + 2))
+	}
 	$ext = if ($gif) { "gif" } else { "jpg" }
-	[pscustomobject]@{ Name = $name; Caption = $caption; Args = $words; Gif = $gif; Ext = $ext }
+	[pscustomobject]@{ Name = $name; Caption = $caption; Args = $words; Gif = $gif; Ext = $ext; Pick = $pick }
 }
 
 function Get-Gallery {
@@ -139,7 +146,14 @@ foreach ($s in $shots) {
 		if ($LASTEXITCODE -ne 0 -or $n -eq 0) { $failed += $s.Name; continue }
 		Move-Item $dir (Join-Path $keep "$($s.Name)-frames") -Force
 	} else {
-		$bmp = Invoke-Shot $s.Args (Join-Path $tmp "$($s.Name).bmp")
+		$bmp = Join-Path $tmp "$($s.Name).bmp"
+		if ($s.Pick) {
+			# Der Autopilot schreibt je "shot" der Route <ziel>-<abschnitt>-<name>.bmp, nie <ziel> selbst.
+			$picked = Join-Path $tmp "$($s.Name)-$($s.Pick).bmp"
+			if (Test-Path $picked) { Move-Item $picked (Join-Path $keep ("alt-" + (Split-Path -Leaf $picked))) -Force }
+			$null = Invoke-Shot $s.Args $bmp
+			$bmp = if (Test-Path $picked) { $picked } else { $null }
+		} else { $bmp = Invoke-Shot $s.Args $bmp }
 		if (-not $bmp) { $failed += $s.Name; continue }
 		Save-Scaled $bmp $out $Width $null
 		Move-Item $bmp (Join-Path $keep "$($s.Name).bmp") -Force

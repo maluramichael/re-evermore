@@ -25,6 +25,7 @@ A new engine for Secret of Evermore (Squaresoft, SNES, 1995), written in C++ for
 | ![Inside the villa](docs/images/mummy.jpg)<br>Inside the villa | ![The lab: the teleporter powers up](docs/images/lab.gif)<br>The lab: the teleporter powers up |
 | ![Arrival in Omnitopia](docs/images/omnitopia.jpg)<br>Arrival in Omnitopia | ![The first playable map, handed over from the intro](docs/images/first-map.jpg)<br>The first playable map, handed over from the intro |
 | ![The first fight: the guard robots attack](docs/images/robots.jpg)<br>The first fight: the guard robots attack | ![The ring menu](docs/images/ring.jpg)<br>The ring menu |
+| ![The escape pod flies out of the fortress](docs/images/flight.jpg)<br>The escape pod flies out of the fortress | ![The jungle after the crash, with the dog](docs/images/jungle.jpg)<br>The jungle after the crash, with the dog |
 | ![Glass hall of the castle, whole map drawn from the ROM data (map 16)](docs/images/glass-hall.jpg)<br>Glass hall of the castle, whole map drawn from the ROM data (map 16) | ![Jungle with the alchemist's hut, whole map (map 1)](docs/images/alchemist-hut.jpg)<br>Jungle with the alchemist's hut, whole map (map 1) |
 <!-- gallery:end -->
 

@@ -16,5 +16,7 @@ omnitopia | Arrival in Omnitopia | -keys @docs/images/keys-boy.txt -shot-at 1530
 first-map | The first playable map, handed over from the intro | -keys @docs/images/keys-boy.txt -shot-at 18500
 robots        | The first fight: the guard robots attack | -start 78-kampf-beginn -shot-at 20350
 ring          | The ring menu | -start 78-kampf-beginn -keys 20160:A:2 -shot-at 20230
+flight        | The escape pod flies out of the fortress | -autopilot ../../tests/playthrough -pick 06-flug
+jungle        | The jungle after the crash, with the dog | -autopilot ../../tests/playthrough -pick 06-dschungel-schritte
 glass-hall | Glass hall of the castle, whole map drawn from the ROM data (map 16) | -room 16
 alchemist-hut | Jungle with the alchemist's hut, whole map (map 1) | -room 1
