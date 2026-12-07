@@ -29,11 +29,10 @@ public:
     // Nach Figurenlogik (FieldActors::tick auf wram) und Kachelanimation (tiles_left: Restzähler $90A1B9,
     // 10 - Bildwechsel). effects: direkt gezeichnete Glieder aus dem Figurendurchlauf (Blitze, $91CA8D), vor dem
     // Budget der Kachelanimation. shots: die Geschosse stellt nur die Hauptschleife in die Anzeigeliste ($90DBC1 aus
-    // $8EE469); im Ringmenü sind sie nicht zu sehen.
+    // $8EE469); im Ringmenü sind sie nicht zu sehen. numbers: die Schadenszahlen, direkt gezeichnet nach der HUD-Figur
+    // und vor der Anzeigeliste ($90D800 aus $8EE46D).
     void compose(std::span<const std::uint8_t> wram, const ActorView& view, int tiles_left,
-                 std::span<const SpriteDraw> effects = {}, bool shots = true);
-    // Ein Durchgang eines Menübilds: nur diese Figuren, ohne HUD-Figur und Figuren der Karte.
-    void compose_menu(std::span<const SpriteDraw> draws);
+                 std::span<const SpriteDraw> effects = {}, bool shots = true, std::span<const SpriteDraw> numbers = {});
     // OAM und Sprite-Zeichen ($C000-$FFFF) in den Bildzustand.
     void write(PpuState& s) const { sprites_.write(s); }
     const SpriteSnes& sprites() const { return sprites_; }

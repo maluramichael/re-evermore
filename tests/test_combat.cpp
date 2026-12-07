@@ -17,6 +17,7 @@
 
 #include "check.h"
 #include "combat/data.h"
+#include "combat/party_values.h"
 #include "combat/rules.h"
 #include "core/bytes.h"
 #include "script/memory.h"
@@ -543,6 +544,32 @@ EVERMORE_TEST_DATA(combat_spec_vectors) {
     // Zustände vor den Zügen $908575 aus rng.txt von Lauf 2, Bilder 21581 und 22228.
     check_loot_vector(robot, {0x2034, 0xFE96, 0x7DF0, 0xBF42}, 6, true);
     check_loot_vector(robot, {0x35AE, 0xB0B1, 0xCF06, 0xD1E2}, 85, false);
+}
+
+// $8F8388 und $8F855D: die Sätze an den Prüfpunkten 21 (Stufe 1 mit der ersten Waffe), 52 (ohne Waffe) und 75
+// (Bazooka mit Thunder Ball) des Slice-Orakels.
+EVERMORE_TEST_DATA(combat_party_values) {
+    const auto bytes = evermore::test::load_europe_rom(rom_dir);
+    if (bytes.empty()) return skip("Europa-ROM nicht lesbar");
+    const CombatRom rom(bytes);
+    PartyGear gear;
+    gear.level = 1;
+    const auto is = [](const PartyValues& v, std::array<std::uint16_t, 6> want) {
+        return std::array<std::uint16_t, 6>{v.max_hp, v.attack, v.defense, v.magic_defense, v.evade, v.hit} == want;
+    };
+    gear.weapon = 2;
+    check(is(party_values(PartyMember::Boy, gear, rom), {30, 17, 5, 5, 34, 30}), "Junge mit der ersten Waffe");
+    gear.weapon = 0;
+    const PartyValues bare = party_values(PartyMember::Boy, gear, rom);
+    check(is(bare, {30, 5, 5, 5, 34, 30}) && !bare.butt_power, "Junge ohne Waffe");
+    gear.weapon = 0x1A;
+    gear.flags2261 = 0x0001;
+    const PartyValues bazooka = party_values(PartyMember::Boy, gear, rom);
+    check(is(bazooka, {30, 200, 5, 5, 34, 30}) && bazooka.butt_power == 23, "Bazooka: Angriff 200, Kolbenschlag 23");
+    PartyGear dog;
+    dog.level = 1;
+    dog.dog_collar = 2;
+    check(is(party_values(PartyMember::Dog, dog, rom), {36, 17, 10, 4, 38, 33}), "Hund");
 }
 
 EVERMORE_TEST_DATA(combat_oracle_runs) {

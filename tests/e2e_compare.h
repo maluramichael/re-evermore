@@ -21,6 +21,7 @@ struct Result {
     int bad_pixels = -1;                   // alle abweichenden Pixel
     int counted_pixels = -1;               // davon außerhalb von kE2eAllowedPixels
     int x0 = 0, y0 = 0, x1 = -1, y1 = -1;  // Rechteck um die abweichenden Pixel
+    int hud_bytes = -1;                    // abweichende Byte der HP- und Ladezeile (BG3, Zeilen 25 und 26)
     Diff memory;
 };
 

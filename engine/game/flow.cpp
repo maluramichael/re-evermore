@@ -55,7 +55,7 @@ std::unique_ptr<Scene> Flow::after_intro(const Scene& s) const {
     // Textfenster), die Spielerfigur steuert der Spieler.
     if (const auto carry = s.carry(); carry && s.info().map == kIntroEndMap)
         if (auto field = FieldStage::after_script(data_, *room, s.next_first_frame(), *carry, s.ppu())) {
-            field->set_pass_seam(map_seam_);
+            field->set_pass_seam(map_seam_, search_seam_);
             return field;
         }
     // Rückfall, wo der Nachbau des Vorspanns vorher endet: sichtbar an der Stelle, an der das Original den Spieler

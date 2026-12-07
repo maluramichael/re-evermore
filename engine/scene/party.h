@@ -5,12 +5,8 @@
 // 2619 (secret-of-evermore-re tools/mesen/intro_write_watch.lua) und dem WRAM-Abzug davor und danach
 // (tools/mesen/intro_wram_dump.lua).
 //
-// Die Werte nach Stufe und Ausrüstung rechnet recompute_boy_stats/recompute_dog_stats (party_stats.cpp). Nicht
-// nachgebaut, weil der Vorspann es nicht braucht: die Zahlen im HUD-Puffer ($8F911A); sie bleiben, wie sie im Speicher
-// stehen.
-#include <cstdint>
-#include <span>
-
+// Die Werte nach Stufe und Ausrüstung ($8F8388, $8F855D, z. B. $0A3F-$0A43 und $0A89-$0A8D) rechnet
+// combat/party_values; ohne die Kampfbänke (Testdaten) bleiben sie, wie sie im Speicher stehen.
 #include "scene/actors.h"
 #include "script/vm.h"
 
@@ -20,7 +16,8 @@ void new_party(script::Vm& vm, ActorEngine& engine);
 
 // Ausrüstung übernehmen ($8F91E6, $8F9441): im neuen Spiel und am Anfang jedes Figurendurchlaufs ($8FAF65); Skripte
 // wechseln so etwa den Hund ($2443). Ohne neue Werte ($2441/$2443 = 0, $243D/$243F negativ) ohne Wirkung.
-void equip_party(script::Vm& vm, ActorEngine& engine);
+// true: die HP-Zahlen im HUD sind neu zu schreiben ($8F911A nach Gegenstand dazu oder weg).
+bool equip_party(script::Vm& vm, ActorEngine& engine);
 
 // Kartenlader $908F3E: gezeigte Waffe vergessen ($1436 = $FFFF), Waffe ($235F) und Hund ($2363) neu anfordern, wenn
 // keine Anforderung offen ist; der nächste Figurendurchlauf übernimmt sie (equip_party).

@@ -3,7 +3,9 @@
 #include <algorithm>
 #include <utility>
 
+#include "scene/charge_glow.h"
 #include "scene/hud.h"
+#include "scene/numbers.h"
 #include "scene/party.h"
 #include "scene/script_map.h"
 #include "scene/steering.h"
@@ -23,6 +25,9 @@ constexpr std::uint16_t kSkipFigures = 0x143E;  // $FFFF: Durchlauf ohne Läufer
 constexpr std::uint16_t kSlotLevel = 9, kTriggerLevel = 0x2427;
 // Sechs Steuerblöcke zu je acht Phasen ($8F97C8).
 constexpr int kSearchSteps = 48;
+constexpr std::uint16_t kNmiCount = 0x0100;  // zählt der NMI; Zahlen und andere lesen sein unterstes Bit
+// Stufe eines Skripts aus $8CD232 (Slot +9): der Anlass.
+constexpr std::uint16_t kStruckLevel = 0x0100, kDeathLevel = 0x0200;
 }  // namespace
 
 ScriptMap::ScriptMap(Bytes rom, RoomLookup rooms, std::span<const std::uint8_t> memory, MapSnes out, int frame)
@@ -114,6 +119,7 @@ void ScriptMap::step(std::uint16_t buttons) {
     // NMI am Bildanfang: was das vorige Bild in die Warteschlangen gestellt hat, geht ins VRAM, die Schatten in
     // die Register; das ist das Bild F. Beim Lied laden ist der NMI aus, die PPU behält das alte Bild.
     if (nmi_) {
+        vm_.w16(kNmiCount, u16(vm_.r16(kNmiCount) + 1));
         out_.queue_colors(actors_.take_uploads());
         out_.nmi();
         compose();
@@ -182,7 +188,10 @@ void ScriptMap::figure_pass() {
     // seit dem vorigen Durchlauf; verlorene Takte des Originals gibt es hier nicht (docs/plan.md).
     if (vm_.r16(kSkipFigures) == 0xFFFF) return;
     if (before_figures) before_figures(vm_);
-    equip_party(vm_, actors_);
+    if (equip_party(vm_, actors_)) {
+        redraw_hp(script::kBoyEntity);
+        redraw_hp(script::kDogEntity);
+    }
     const int frames = std::max(1, frame_ - last_figure_frame_);
     if (player_) {
         actors_.tick_player(vm_, buttons_, frames);
@@ -196,17 +205,60 @@ void ScriptMap::figure_pass() {
 void ScriptMap::start_triggers() {
     // Tritt- und Knopfauslöser ($8CD241), Gespräch ($8CD232: Skript und Figur des Angesprochenen). Y und X fordern
     // das Ringmenü für den Anfang des nächsten Durchlaufs an.
-    for (const FieldEvent& e : actors_.figure_pass().events()) {
-        if (e.kind == FieldEvent::Kind::Ring) {
-            FieldRing::request(vm_.mem, e.actor);
-            continue;
-        }
-        if (e.kind != FieldEvent::Kind::Talk) {
+    for (const FieldEvent& e : actors_.figure_pass().events()) start_event(e);
+}
+
+void ScriptMap::start_event(const FieldEvent& e) {
+    // $8CD232: ein Skript der Figur, im Slot +9 der Anlass.
+    const auto start = [this](std::uint16_t script, std::uint16_t actor, std::uint16_t level) {
+        const std::uint16_t slot = vm_.start(script, actor);
+        if (slot) vm_.w16(slot + kSlotLevel, level);
+    };
+    switch (e.kind) {
+        case FieldEvent::Kind::Step:
+        case FieldEvent::Kind::Button:
             vm_.start(e.script, e.actor);
-            continue;
-        }
-        const std::uint16_t slot = vm_.start(vm_.r16(e.script + actors::w(ActorWord::NpcScript)), e.script);
-        if (slot) vm_.w16(slot + kSlotLevel, vm_.r16(kTriggerLevel));
+            break;
+        case FieldEvent::Kind::Talk:
+            start(vm_.r16(e.script + actors::w(ActorWord::NpcScript)), e.script, vm_.r16(kTriggerLevel));
+            break;
+        case FieldEvent::Kind::Ring:
+            FieldRing::request(vm_.mem, e.actor);
+            break;
+        case FieldEvent::Kind::Struck:
+            start(e.script, e.actor, kStruckLevel);
+            break;
+        case FieldEvent::Kind::Death:
+            start(e.script, e.actor, kDeathLevel);
+            break;
+        case FieldEvent::Kind::Removed:
+            actors_.release(vm_, e.actor);
+            break;
+        case FieldEvent::Kind::HudHp:
+            redraw_hp(e.actor);
+            break;
+    }
+}
+
+void ScriptMap::redraw_hp(std::uint16_t figure) {
+    const Field::Hud box = figure == script::kBoyEntity ? boy_hud(vm_.mem) : dog_hud(vm_.mem);
+    if (box.on) out_.put_hud_hp(box);
+}
+
+// $8F950B (nicht in Durchläufen ohne Figuren, $8EE427).
+void ScriptMap::glow_pass() {
+    if (vm_.r16(kSkipFigures) == 0xFFFF) return;
+    ChargeGlow glow = charge_glow(vm_.mem, actors_.rom());
+    if (glow.colors) actors_.queue_colors(std::move(*glow.colors));
+    if (glow.full_sound) play_sound(kChargeFullSound);
+}
+
+// $8F89FA-$8F8A1E: die Ladezeilen der sichtbaren Kästen.
+void ScriptMap::charge_rows() {
+    for (const std::uint16_t figure : {script::kBoyEntity, script::kDogEntity}) {
+        const Field::Hud box = figure == script::kBoyEntity ? boy_hud(vm_.mem) : dog_hud(vm_.mem);
+        if (!box.on) continue;
+        if (const auto row = charge_row(vm_.mem, figure)) out_.put_hud_charge(box, row->solid, row->percent);
     }
 }
 
@@ -214,6 +266,7 @@ void ScriptMap::end_pass() {
     // Rest eines Durchlaufs nach dem Läufer: Figuren, Blende $8EE5AE, Lautstärke, HUD, Karte $90983E mit Kamera.
     figure_pass();
     last_figure_frame_ = frame_;
+    glow_pass();
     script::step_fade(vm_);
     volume_step();
     // HUD $8F8979: aus, wenn es gezeichnet war, die Fläche leeren; an und noch nicht gezeichnet, $8F87D4.
@@ -227,6 +280,7 @@ void ScriptMap::end_pass() {
             out_.clear_hud_area();
             return draw_hud_boxes(0);
     }
+    charge_rows();
     finish_pass();
 }
 
@@ -240,6 +294,7 @@ void ScriptMap::draw_hud_boxes(int next) {
         pass_rest_ = [this, next] { draw_hud_boxes(next + 1); };
         return;
     }
+    charge_rows();
     finish_pass();
 }
 
@@ -270,7 +325,11 @@ void ScriptMap::finish_pass() {
     view.bg1_x = field_->layer_x[0];
     view.bg1_y = field_->layer_y[0];
     out_.apply_loader_output();
-    out_.figures().compose(vm_.mem, view, Field::kAnimChangesPerTick - tile_changes, actors_.bolt_draws());
+    std::vector<SpriteDraw> numbers;  // Schadenszahlen $90D800
+    if (const auto color = tick_numbers(vm_.mem, actors_.rom(), numbers))
+        actors_.queue_color(kNumberColorIndex, *color);
+    out_.figures().compose(vm_.mem, view, Field::kAnimChangesPerTick - tile_changes, actors_.bolt_draws(), true,
+                           numbers);
     message_pass();
 }
 // NOLINTEND(bugprone-unchecked-optional-access)

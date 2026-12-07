@@ -4,7 +4,7 @@ add_executable(evermore_test main.cpp check.h support.cpp support.h test_core.cp
                test_gfx.cpp test_gfx_dump.cpp test_field.cpp
                test_title.cpp test_script.cpp test_intro.cpp test_text.cpp test_name_entry.cpp test_save.cpp test_game.cpp test_dev_slots.cpp game_support.cpp game_support.h test_e2e.cpp e2e_compare.cpp e2e_compare.h e2e_trace.cpp e2e_trace.h test_e2e_units.cpp test_field_play.cpp
                test_sprite.cpp test_movement.cpp test_player.cpp
-               test_combat.cpp test_fight.cpp
+               test_combat.cpp test_fight.cpp fight_frames.h e2e_fight.cpp e2e_fight.h
                test_audio.cpp test_audio_slice.cpp test_audio_game.cpp audio_compare.cpp audio_compare.h audio_oracle.cpp audio_oracle.h
                test_speed.cpp test_launcher.cpp
                test_ring.cpp test_ring_oracle.cpp test_ring_field.cpp test_ring_pages.cpp ring_run.cpp ring_run.h

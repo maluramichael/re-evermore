@@ -38,7 +38,9 @@
 #include "check.h"
 #include "core/bytes.h"
 #include "e2e_compare.h"
+#include "e2e_fight.h"
 #include "e2e_trace.h"
+#include "fight_frames.h"
 #include "game/field_stage.h"
 #include "game/game.h"
 #include "game/game_data.h"
@@ -92,6 +94,13 @@ constexpr std::uint16_t kE2eContainerScript = 0x0AA4;
 // die Übergabe an die Kartenszene samt Textanzeige (72: "Now what?" noch im Bild, 73: nach dem ersten NMI der
 // Kartenszene zu), die Karte bis zum Beginn des Kampfs (74-78) und das Ringmenü (79-92).
 constexpr int kE2ePixelsFrom = 72, kE2ePixelsTo = 92;
+
+// Der erste Kampf: Bild Pflicht, an 93 und 94 dazu die HP- und die Ladezeile Byte für Byte. Der übrige Speicher trägt
+// dieselben Reste der fehlenden Ringseiten wie die Ringbilder und wird nur berichtet. Pflicht nur mit dem Mitschnitt
+// des Kampfs (fight/s7, tests/test_fight.cpp): er führt die Wegsuche der Leerlaufschleife.
+constexpr std::array<int, 5> kE2eFightPixels = {93, 94, 95, 96, 97};  // 96, 97: die Siegesszene läuft weiter
+constexpr int kE2eFightStart = 21239;  // erstes Bild des Mitschnitts mit Durchlauf nach dem Ringmenü
+constexpr int kE2eHudRowsUpTo = 94;    // ab 95 ist das HUD aus
 
 // Pflicht-Prüfpunkte, die im Ablauf noch nicht gleich sind, je Bereich (Nummern, einschließlich) mit dem, was abweicht,
 // und der Ursache, soweit bekannt.
@@ -177,10 +186,15 @@ debug::KeyDown keys_for(const KeyMap& map, const std::uint16_t& pad) {
 // Der Ablauf mit den Eingaben des Orakels, Bild für Bild bis zu einem Ziel.
 class E2eRun {
 public:
-    E2eRun(const GameData& data, const Trace& trace, IntroSeam seam)
+    E2eRun(const GameData& data, const Trace& trace, const evermore::test::FightFrames& fight,
+           evermore::test::FirstFightCheck& first_fight, IntroSeam seam)
         : trace_(trace),
+          fight_(fight),
+          first_fight_(first_fight),
           game_(data, std::make_unique<BootStage>(data),
-                setup(std::move(seam), [this](script::Vm& vm) { feed_rng(vm); })),
+                setup(
+                    std::move(seam), [this](script::Vm& vm) { feed_rng(vm); },
+                    [this](std::span<const std::uint8_t> wram, int done) { return search(wram, done); })),
           keys_(keys_for(map_, pad_)) {}
 
     // Bis die Szene bei Bild target steht; Bildgrenze gegen stehende Szenen (Ende von BootScene ohne START).
@@ -238,6 +252,7 @@ public:
         begun_tick_ = ~0u;
     }
     bool has_field_clock() const { return field_clock_ != nullptr; }
+    bool has_fight() const { return fight_.at(kE2eFightStart) != nullptr; }
     // Hat die Uhr der Karte das Bild? Dann zählt run_to_field Takte: Skripte warten Bilder ohne Durchlauf.
     bool field_clock_covers(int oracle_frame) const {
         return field_clock_ && oracle_frame <= field_clock_->last_frame();
@@ -301,6 +316,8 @@ private:
         const auto it = trace_.held.find(input);
         pad_ = it == trace_.held.end() ? 0 : it->second;
         const std::optional<std::array<int, 4>> before = field_state();
+        const std::vector<std::uint32_t> watched =
+            before ? evermore::test::FirstFightCheck::watch(scene_memory(scene())) : std::vector<std::uint32_t>{};
         const std::uint32_t pass = field_clock_ ? field_ticks_run() : 0;
         game_.update(keys_, 1);
         // Den Übergang sieht erst der Schritt, der ihn macht (Flow::step wechselt die Szene im selben Schritt).
@@ -311,11 +328,18 @@ private:
         }
         takt_.check(now, trace_);
         note_trigger(now);
-        if (!field_clock_ || field_ticks_run() == pass) return;
-        pass_frame_ = now.frame();
+        const bool new_pass = field_clock_ && field_ticks_run() != pass;
+        if (new_pass) pass_frame_ = now.frame();
+        // Tonbefehle der Karte mit dem Bild des Originals, in dem der laufende Durchlauf begann.
+        if (field_clock_ && now.kind() == SceneKind::Field)
+            first_fight_.sounds(static_cast<const FieldStage&>(now).sounds(), oracle_frame_of_tick(field_ticks_run()),
+                                pass_frame_);
+        if (!new_pass || !before) return;
         // Beginnt mit diesem Schritt ein neuer Durchlauf, stand davor der Stand nach dem alten.
-        if (before) check_field_tick(*before, pass);
+        check_field_tick(*before, pass);
+        first_fight_.pass(oracle_frame_of_tick(pass + 1) - 1, watched);
     }
+
     // Bild des Orakels, dessen Tasten der nächste Schritt liest. Im Ringmenü gibt es keine Durchläufe: ein Schritt
     // ist ein Videobild, gezählt ab dem letzten Durchlauf.
     int input_frame(const Scene& s) const {
@@ -358,14 +382,27 @@ private:
         if (!row || row->rng == 0) return;
         test::set_trace_rng(vm, row->rng);
     }
-    static GameSetup setup(IntroSeam seam, PassSeam map_seam) {
+    // Wegsuche der Leerlaufschleife: so weit wie im Original, wo der Mitschnitt des Kampfs das Bild hat, sonst wie im
+    // Spiel eine Runde.
+    bool search(std::span<const std::uint8_t> wram, int done) const {
+        if (field_clock_) {
+            const std::uint32_t pass = peek_u32(wram, script::kTick) - field_own_tick_;
+            if (const auto* want = fight_.at(oracle_frame_of_tick(pass + 1) - 1))
+                return evermore::test::search_on(*want, wram, done);
+        }
+        return done < evermore::test::kSearchRound;
+    }
+    static GameSetup setup(IntroSeam seam, PassSeam map_seam, SearchSeam search_seam) {
         GameSetup s;
         s.logic_hz = 50;
         s.intro_seam = std::move(seam);
         s.map_seam = std::move(map_seam);
+        s.search_seam = std::move(search_seam);
         return s;
     }
     const Trace& trace_;
+    const evermore::test::FightFrames& fight_;
+    evermore::test::FirstFightCheck& first_fight_;
     const KeyMap map_ = KeyMap::defaults();
     std::uint16_t pad_ = 0;
     Game game_;
@@ -430,11 +467,15 @@ void check_title_phase(const E2eRun& run, std::span<const std::uint8_t> want, By
                       carry->memory[kWramFigurePhase], want[kWramFigurePhase], extra));
 }
 
-// Prüfnaht (game/flow.h, IntroSeam): der Vorspann bekommt den Bildtakt $0F38 des Originals an Prüfpunkt 20, sonst
-// alles aus der eigenen Übergabe.
-IntroSeam title_phase_seam(std::uint8_t phase) {
-    return [phase](SceneCarry& c) {
-        if (c.memory.size() > kWramFigurePhase) c.memory[kWramFigurePhase] = phase;
+// Prüfnaht (game/flow.h, IntroSeam): der Vorspann bekommt Bildtakt $0F38 und Durchlaufzähler $0B19 des Originals an
+// Prüfpunkt 20, sonst alles aus der eigenen Übergabe. Den Zähler liest auf Karte 70 das Blinken beim Laden ($8F953F).
+IntroSeam title_phase_seam(std::span<const std::uint8_t> original) {
+    const std::uint8_t phase = original[kWramFigurePhase];
+    const std::uint32_t tick = peek_u32(original, script::kTick);
+    return [phase, tick](SceneCarry& c) {
+        if (c.memory.size() < script::kWramSize) return;
+        c.memory[kWramFigurePhase] = phase;
+        write_u32(c.memory, script::kTick, tick);
     };
 }
 
@@ -442,6 +483,16 @@ IntroSeam title_phase_seam(std::uint8_t phase) {
 bool required(const Checkpoint& c, const E2eRun& run) {
     const int field_up_to = run.has_field_clock() ? kE2eFieldUpTo : kE2eFieldUpToWithoutClock;
     return c.number <= kE2eReachedUpTo || (c.number <= field_up_to && run.intro_handed_over());
+}
+
+bool ring_picture_required(const Checkpoint& c, const E2eRun& run) {
+    return run.has_field_clock() && run.intro_handed_over() &&
+           std::find(kE2eRingPixels.begin(), kE2eRingPixels.end(), c.number) != kE2eRingPixels.end();
+}
+
+bool fight_picture_required(const Checkpoint& c, const E2eRun& run) {
+    return run.has_fight() && run.has_field_clock() && run.intro_handed_over() &&
+           std::find(kE2eFightPixels.begin(), kE2eFightPixels.end(), c.number) != kE2eFightPixels.end();
 }
 
 void judge(const Checkpoint& c, const E2eRun& run, int target, const Result& r, const std::string& scene_name) {
@@ -459,6 +510,10 @@ void judge(const Checkpoint& c, const E2eRun& run, int target, const Result& r, 
     const bool passes = r.counted_pixels == 0 && !r.memory.counted;
     if (!required(c, run)) {
         if (!passes) std::printf("     nicht Pflicht: %s\n", text.c_str());
+        if (ring_picture_required(c, run) || fight_picture_required(c, run))
+            check(r.counted_pixels == 0, label + ": Bild pixelgleich, Pflicht");
+        if (fight_picture_required(c, run) && c.number <= kE2eHudRowsUpTo)
+            check(r.hud_bytes == 0, std::format("{}: HP- und Ladezeile byte-gleich ({} anders)", label, r.hud_bytes));
         return;
     }
     if (c.number >= kE2ePixelsFrom && c.number <= kE2ePixelsTo)
@@ -479,7 +534,9 @@ struct E2eData {
     evermore::test::PassClock field_clock;  // Durchläufe von Karte 70 ab Prüfpunkt 72 (docs/slice.md)
     TitleLag lag;
     std::vector<std::uint8_t> rom;
-    std::vector<std::uint8_t> name_wram;  // Prüfpunkt 20: Name eingegeben, gleich danach beginnt der Vorspann
+    std::vector<std::uint8_t> name_wram;          // Prüfpunkt 20: Name eingegeben, gleich danach beginnt der Vorspann
+    evermore::test::FightFrames fight;            // Mitschnitt des ersten Kampfs (fight/s7), darf fehlen
+    evermore::test::FirstFightCheck first_fight;  // Mitschnitt ab Prüfpunkt 73 (fight/p5), darf fehlen
 };
 
 // false mit skip(), wenn etwas Nötiges fehlt.
@@ -503,6 +560,11 @@ bool load_e2e_data(const std::string& rom_dir, E2eData& d) {
     if (!evermore::test::read_file(oracle / "20-name-junge-eingegeben" / "wram.bin", d.name_wram) ||
         d.name_wram.size() < script::kWramSize)
         return missing("WRAM von Prüfpunkt 20 fehlt unter " + oracle.string());
+    const auto fight =
+        evermore::test::dump_dir(rom_dir, "EVERMORE_FIGHT", std::filesystem::path("fight") / "s7") / "frames.bin";
+    if (!d.fight.load(fight)) skip("Prüfpunkte 93 bis 97 nicht Pflicht, " + fight.string() + " fehlt");
+    const auto first = evermore::test::dump_dir(rom_dir, "EVERMORE_FIRST_FIGHT", std::filesystem::path("fight") / "p5");
+    if (!d.first_fight.load(first)) skip("erster Kampf nicht je Durchlauf geprüft, " + first.string() + " fehlt");
     return true;
 }
 
@@ -566,7 +628,7 @@ EVERMORE_TEST_DATA(e2e_flow_matches_oracle) {
     E2eData d;
     if (!load_e2e_data(rom_dir, d)) return;
     const GameData data(std::move(d.rom), Sram{});
-    E2eRun run(data, d.trace, title_phase_seam(d.name_wram[kWramFigurePhase]));
+    E2eRun run(data, d.trace, d.fight, d.first_fight, title_phase_seam(d.name_wram));
     const auto out_dir = std::filesystem::path(rom_dir).parent_path() / "e2e";
     Tally tally;
     for (const Checkpoint& c : d.cps) visit(run, d, c, out_dir, tally);
@@ -580,5 +642,6 @@ EVERMORE_TEST_DATA(e2e_flow_matches_oracle) {
             "field/trace-map70/passes.txt fehlt: Karte 70 nicht Takt für Takt geprüft (secret-of-evermore-re "
             "tools/field/intro_trace.py, docs/slice.md)");
     check_field_clock(run);
+    if (d.first_fight.loaded()) d.first_fight.report();
     evermore::test::progress("e2e_checkpoints_pixel_exact", tally.exact, static_cast<long long>(d.cps.size()));
 }

@@ -111,6 +111,17 @@ void MapSnes::put_hud_box(const Field::Hud& box) {
             text_.put_entry(box.row + y, box.col + x, entries[static_cast<std::size_t>(y * 10 + x)]);
 }
 
+void MapSnes::put_hud_hp(const Field::Hud& box) {
+    // $8F911A schreibt sieben Einträge ab Spalte 2 der oberen Zeile.
+    const auto entries = hud_box(hud_, box.hp, box.max_hp);
+    for (int x = 2; x < 9; ++x) text_.put_entry(box.row, box.col + x, entries[static_cast<std::size_t>(x)]);
+}
+
+void MapSnes::put_hud_charge(const Field::Hud& box, bool solid, int percent) {
+    const auto entries = hud_charge_entries(solid, percent);
+    for (int x = 0; x < 8; ++x) text_.put_entry(box.row + 1, box.col + 1 + x, entries[static_cast<std::size_t>(x)]);
+}
+
 void MapSnes::compose(const Field& field, std::uint8_t inidisp, const TextScreen& text, const WindowPlacement& place,
                       PpuState& out) {
     // Was die Szene nicht schreibt, bleibt wie nach der vorigen Szene (VRAM-Reste, CGRAM 0-15 außer den

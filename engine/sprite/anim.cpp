@@ -308,11 +308,11 @@ void Vm::loop_end() {
     if (flags & kLoopStop)
         return e.set_word(f::kState, static_cast<std::uint16_t>(e.word(f::kState) | kStateLoopStopped));
     if (e.word(f::kEnded) == 0) {
-        if (e.word(f::kField68) & kField68Pending) {
-            e.set_word(f::kField68, static_cast<std::uint16_t>(e.word(f::kField68) & ~kField68Pending));
-            outside(0x53);  // $8CD232
-        }
-        if (entity < kBoyEntity) return outside(0x53);  // $8FB28F
+        const bool script = (e.word(f::kField68) & kField68Pending) != 0;
+        if (script) e.set_word(f::kField68, static_cast<std::uint16_t>(e.word(f::kField68) & ~kField68Pending));
+        const bool monster = entity < kBoyEntity;
+        if ((script || monster) && (!host || !host->gone(e, script, monster))) outside(0x53);
+        if (monster) return;
     }
     e.set_word(f::kState, static_cast<std::uint16_t>(e.word(f::kState) & ~kStateAnimating));
 }

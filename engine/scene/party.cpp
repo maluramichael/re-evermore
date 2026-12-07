@@ -2,6 +2,7 @@
 
 #include <cstdint>
 
+#include "combat/party_values.h"
 #include "core/bytes.h"
 
 namespace evermore {
@@ -43,6 +44,15 @@ constexpr std::uint16_t kBoyPaletteOverride = 0x23CD, kDogPaletteOverride = 0x23
 using actors::kPalCache;
 constexpr int kBoyPaletteRow = 6, kDogPaletteRow = 7;
 
+// Werte nach Stufe und Ausrüstung: Stufe $0A50/$0A9A, Rüstung $0ABE-$0AC4, Flags $2261-$2263; im Figurenblock die
+// Zuschläge ab +$A0 und die HP +$2A, im Satz die Felder +$0F und +$19 bis +$21.
+constexpr std::uint16_t kBoyLevel = 0x0A50, kDogLevel = 0x0A9A, kDogArmor = 0x0ABE, kBoyArmor = 0x0AC0;
+constexpr std::uint16_t kFlags2261 = 0x2261, kAmmoKind = 0x2349;
+constexpr std::uint16_t kFigureHp = 0x2A, kAttackBonus = 0xA0, kDefenseBonus = 0xA2, kEvadeBonus = 0xA4;
+constexpr std::uint16_t kHitBonus = 0xA6, kMagicBonus = 0xA8, kButtPower = 0x146A;
+constexpr std::uint16_t kRecMaxHp = 0x0F, kRecAttack = 0x19, kRecDefense = 0x1B, kRecMagic = 0x1D;
+constexpr std::uint16_t kRecEvade = 0x1F, kRecHit = 0x21;
+
 // Felder der Figurenblöcke, die $8F803C selbst setzt (Versatz im Block).
 constexpr std::uint16_t kNext = 0x5E, kState = 0x10, kAttr = 0x0C, kPalRows = 0x74, kField3E = 0x3E;
 constexpr std::uint16_t kControl6A = 0x6A, kFollow98 = 0x98, kField9A = 0x9A, kField9C = 0x9C, kField9E = 0x9E;
@@ -58,6 +68,48 @@ struct FieldFrom {
 struct WordAt {
     std::uint16_t at, value;
 };
+
+combat::PartyGear gear_of(const Vm& vm, combat::PartyMember who) {
+    const bool boy = who == combat::PartyMember::Boy;
+    const std::uint16_t figure = boy ? script::kBoyEntity : script::kDogEntity;
+    combat::PartyGear g;
+    g.level = vm.r16(boy ? kBoyLevel : kDogLevel);
+    g.flags2261 = vm.r16(kFlags2261);
+    g.flags2262 = vm.r16(kFlags2261 + 1u);
+    g.flags2263 = vm.r16(kFlags2261 + 2u);
+    g.attack_bonus = vm.r16(figure + kAttackBonus);
+    g.defense_bonus = vm.r16(figure + kDefenseBonus);
+    g.evade_bonus = vm.r16(figure + kEvadeBonus);
+    g.hit_bonus = vm.r16(figure + kHitBonus);
+    g.magic_defense_bonus = vm.r16(figure + kMagicBonus);
+    if (boy) {
+        g.weapon = vm.r16(kWeapon);
+        g.ammo_kind = vm.mem[kAmmoKind];
+        g.armor = {vm.r16(kBoyArmor), vm.r16(kBoyArmor + 2u), vm.r16(kBoyArmor + 4u)};
+    } else {
+        g.armor = {vm.r16(kDogArmor), 0, 0};
+        g.dog_collar = vm.r16(kDogGear);
+    }
+    return g;
+}
+
+// $8F8388 (Junge) bzw. $8F855D (Hund): Werte in den Satz, die HP auf das neue Höchstmaß begrenzt.
+void refresh_values(Vm& vm, ActorEngine& engine, combat::PartyMember who) {
+    const combat::CombatRom* rom = engine.figure_pass().combat_rom();
+    if (!rom) return;
+    const bool boy = who == combat::PartyMember::Boy;
+    const std::uint16_t record = boy ? kBoyRecord : kDogRecord;
+    const std::uint16_t hp = u16((boy ? script::kBoyEntity : script::kDogEntity) + kFigureHp);
+    const combat::PartyValues v = combat::party_values(who, gear_of(vm, who), *rom);
+    vm.w16(record + kRecMaxHp, v.max_hp);
+    if (cmp_negative(v.max_hp, vm.r16(hp))) vm.w16(hp, v.max_hp);
+    vm.w16(record + kRecAttack, v.attack);
+    vm.w16(record + kRecDefense, v.defense);
+    vm.w16(record + kRecMagic, v.magic_defense);
+    vm.w16(record + kRecHit, v.hit);
+    vm.w16(record + kRecEvade, v.evade);
+    if (v.butt_power) vm.w16(kButtPower, *v.butt_power);
+}
 
 // $8F81C9: Felder und Palette der Waffe x des Jungen.
 void boy_weapon(Vm& vm, ActorEngine& engine, std::uint16_t x) {
@@ -108,9 +160,10 @@ void boy_without_weapon(Vm& vm, ActorEngine& engine) {
     engine.load_palette(vm, kBoyPaletteRow, pal);
 }
 
-// $8F91E6 ohne die Neuberechnung der HUD-Zahlen ($8F911A).
-void equip_boy(Vm& vm, ActorEngine& engine) {
+// $8F91E6-$8F9248: Gegenstand dazu und weg, danach die Werte beider neu. true, wenn einer dabei war (HUD-Zahlen).
+bool change_items(Vm& vm, ActorEngine& engine) {
     const SpriteRom& rom = engine.rom();
+    bool changed = false;
     for (const bool add : {true, false}) {
         const std::uint16_t slot = add ? kItemAdd : kItemRemove;
         const std::uint16_t x = vm.r16(slot);
@@ -118,9 +171,16 @@ void equip_boy(Vm& vm, ActorEngine& engine) {
         const std::uint16_t at = rom.word(kItemFlagAddr + x), bits = rom.word(kItemFlagBits + x);
         vm.w16(at, add ? u16(vm.r16(at) | bits) : u16(vm.r16(at) & ~bits));
         vm.w16(slot, 0xFFFF);
-        recompute_boy_stats(vm.mem, rom);
-        recompute_dog_stats(vm.mem, rom);
+        refresh_values(vm, engine, combat::PartyMember::Boy);
+        refresh_values(vm, engine, combat::PartyMember::Dog);
+        changed = true;
     }
+    return changed;
+}
+
+// $8F9249-$8F9440.
+void equip_weapon(Vm& vm, ActorEngine& engine) {
+    const SpriteRom& rom = engine.rom();
     constexpr std::uint16_t kNoWeapon = 0x23BF;
     if (const std::uint16_t x = vm.r16(kWeaponNew); x & 0x8000) {
         // $8F9250: alle Waffenbits aus (Einträge 1-13 der Tabellen), keine Waffe ($23BF = 1).
@@ -134,7 +194,7 @@ void equip_boy(Vm& vm, ActorEngine& engine) {
         vm.mem[kNoWeapon] = 1;
         vm.w16(kWeaponNew, 0);
         vm.w16(kWeapon, 0);
-        recompute_boy_stats(vm.mem, rom);
+        refresh_values(vm, engine, combat::PartyMember::Boy);
     } else if (x != 0) {
         vm.w16(kWeaponShown, 0xFFFF);
         write_u24(vm.mem, kWeaponPointer, kWeaponPointerValue);
@@ -144,7 +204,7 @@ void equip_boy(Vm& vm, ActorEngine& engine) {
         vm.w16(kWeapon, x);
         vm.mem[kWeaponByte] = static_cast<std::uint8_t>(x);
         vm.w16(kWeaponNew, 0);
-        recompute_boy_stats(vm.mem, rom);
+        refresh_values(vm, engine, combat::PartyMember::Boy);
     }
     if (vm.r16(kNoWeapon) != 0) return boy_without_weapon(vm, engine);
     const std::uint16_t w = vm.r16(kWeapon);
@@ -174,7 +234,7 @@ void equip_dog(Vm& vm, ActorEngine& engine) {
     vm.w16(kDogRecord + 0x09u, pal);
     vm.w16(kPalCache + 2 * kDogPaletteRow, pal);
     engine.load_palette(vm, kDogPaletteRow, pal);
-    recompute_dog_stats(vm.mem, rom);  // $8F9506
+    refresh_values(vm, engine, combat::PartyMember::Dog);
 }
 
 // Felder vor $8FB055 ($8F80AF-$8F80F5 bzw. $8F8132-$8F817D).
@@ -195,9 +255,11 @@ void prepare(Vm& vm, std::uint16_t e, std::uint16_t record, std::uint16_t field8
 
 }  // namespace
 
-void equip_party(Vm& vm, ActorEngine& engine) {
-    equip_boy(vm, engine);
+bool equip_party(Vm& vm, ActorEngine& engine) {
+    const bool items = change_items(vm, engine);
+    equip_weapon(vm, engine);
     equip_dog(vm, engine);
+    return items;
 }
 
 void request_gear_again(Vm& vm) {

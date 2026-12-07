@@ -4,6 +4,7 @@
 #include <optional>
 
 #include "core/bytes.h"
+#include "scene/numbers.h"
 #include "script/memory.h"
 #include "script/vm.h"
 #include "sprite/actor_word.h"
@@ -31,7 +32,11 @@ constexpr std::uint16_t kFlags14Charged = 0x0200, kFlags14Hurt = 0x0400;      //
 constexpr std::uint16_t kFlagsLoop = 0x0300;                                  // +$12
 constexpr std::uint16_t kHitScript = 0x0100, kDeathScript = 0x0200;           // +$68
 constexpr std::size_t kMessageRing = 0x0B31, kLootTalk = 0x0EA4, kLootScript = 0x0EAE;
-constexpr std::uint16_t kWaitFrames = 20;  // +$38 nach einem Wurf
+// Belohnung: Erfahrung (32 Bit) und Stufe je Satz, nächste Stufe und HP im Figurenblock; Geld je Währung ($2348).
+constexpr std::size_t kBoyExperience = 0x0A49, kBoyLevel = 0x0A50, kDogExperience = 0x0A93, kDogLevel = 0x0A9A;
+constexpr std::size_t kNextLevel = 0x94, kHidden = 0x2261, kMoney = 0x0AC6, kCurrency = 0x2348;
+constexpr std::uint16_t kMoneyMessage = 500;  // ab so viel meldet das Original das Geld in einem Fenster
+constexpr std::uint16_t kWaitFrames = 20;     // +$38 nach einem Wurf
 
 // Felder des Figurenblocks mit ihrer Bedeutung im Kampf.
 constexpr std::size_t at(ActorWord w) {
@@ -72,21 +77,46 @@ std::uint16_t Fight::power(std::uint16_t address, const ActorBlock& block) const
     return combat::attack_power(source);
 }
 
-std::uint16_t Fight::die(std::uint16_t address, ActorBlock& block) {
+Death Fight::die(std::uint16_t address, ActorBlock& block) {
+    Death death;
     if (block.get(ActorWord::Talk) & kDeathScript) {
         block.set(ActorWord::Talk, wrap16(block.get(ActorWord::Talk) & ~kDeathScript));
-        unsupported_ = "Todesskript ($8CD232 aus $9084D7)";
+        death.script = block.get(ActorWord::NpcScript);  // vor der Beute, die +$66 ersetzt
     }
     if (address >= kBoy) {
         unsupported_ = "Tod von Junge oder Hund ($9084E4)";
-        return 0;
+        return death;
     }
     const combat::FighterStats monster = stats(block.get(ActorWord::Stats));
-    if (monster.experience != 0 || monster.money != 0) unsupported_ = "Erfahrung und Geld ($8F827A, $8F8669)";
-    if (!combat::roll_loot(monster, r16(kMessageRing), *this)) return monster.death;
+    reward(monster);
+    if (!combat::roll_loot(monster, r16(kMessageRing), *this)) {
+        death.action = monster.death;
+        return death;
+    }
     block.set(ActorWord::Talk, r16(kLootTalk));  // $908580: die Leiche bleibt ansprechbar
     block.set(ActorWord::NpcScript, r16(kLootScript));
-    return monster.death_with_loot;
+    death.action = monster.death_with_loot;
+    return death;
+}
+
+// $8F827A und $8F8669.
+void Fight::reward(const combat::FighterStats& monster) {
+    const combat::ExperienceRecipients who = combat::experience_recipients(r16(kHidden), r16(kDog + at(ActorWord::Hp)));
+    if (who.boy) gain(combat::PartyMember::Boy, monster.experience);
+    if (who.dog) gain(combat::PartyMember::Dog, monster.experience);
+    const std::size_t money = kMoney + wram_[kCurrency];
+    write_u32(wram_, money, combat::add_money(peek_u32(wram_, money), monster.money));
+    if (monster.money >= kMoneyMessage) unsupported_ = "Meldung zum Geld ($8F8692)";
+}
+
+void Fight::gain(combat::PartyMember who, std::uint32_t reward) {
+    const bool boy = who == combat::PartyMember::Boy;
+    const std::size_t total = boy ? kBoyExperience : kDogExperience, figure = boy ? kBoy : kDog;
+    const combat::Experience now{peek_u32(wram_, total), r16(boy ? kBoyLevel : kDogLevel),
+                                 peek_u32(wram_, figure + kNextLevel)};
+    const combat::ExperienceGain gained = combat::gain_experience(who, now, reward);
+    write_u32(wram_, total, gained.total);
+    if (gained.level_up) unsupported_ = "Stufenaufstieg ($8F8310, $8F84E5)";
 }
 
 std::uint16_t Fight::attack(ActorBlock& block) {
@@ -220,7 +250,8 @@ void Fight::notice(std::uint16_t attacker, std::uint16_t attacker_record, std::u
             w16(e + at(ActorWord::Target), attacker);
 }
 
-std::uint16_t Fight::suffer(std::uint16_t address, ActorBlock& block) {
+Suffered Fight::suffer(std::uint16_t address, ActorBlock& block) {
+    Suffered out;
     combat::Wound w;
     w.hp = block.get(ActorWord::Hp);
     w.damage = block.get(kPending);
@@ -228,17 +259,17 @@ std::uint16_t Fight::suffer(std::uint16_t address, ActorBlock& block) {
     w.speed = block.get(ActorWord::Speed);
     w.state = block.get(ActorWord::State);
     if (w.hp != 0 && (w.flags & combat::kHitDelay) && (block.get(ActorWord::Talk) & kHitScript))
-        unsupported_ = "Treffer-Skript ($8CD232 aus $8FC1B0)";
+        out.script = block.get(ActorWord::NpcScript);  // $8FC1B0
     const combat::WoundResult r = combat::suffer(w);
     block.set(ActorWord::Hp, r.hp);
     block.set(kPending, r.damage);
     block.set(ActorWord::Flags, r.flags);
+    if (r.number) show_number(wram_, w.damage, kDamageColor, address);
     if (r.applied && address >= kBoy) {
         block.set(ActorWord::LastDamage, w.damage);
-        if (block.get(ActorWord::HudSlot) != 0) unsupported_ = "HP im HUD ($8F911A)";
+        out.hud = block.get(ActorWord::HudSlot) != 0;
     }
-    if (r.number) unsupported_ = "Schadenszahl ($90D87B)";
-    if (!r.react) return 0;
+    if (!r.react) return out;
     // $8FC225: Blick zum Angreifer, ohne Steuerung, Aktion aus dem Werteblock.
     if (const std::uint16_t from = block.get(kLastAttacker))
         block.set(ActorWord::Facing, r16(from + at(ActorWord::Facing)) ^ 0x0008);
@@ -246,14 +277,15 @@ std::uint16_t Fight::suffer(std::uint16_t address, ActorBlock& block) {
     block.set(ActorWord::Flags, wrap16(block.get(ActorWord::Flags) & ~kFlagsLoop));
     if (address >= kBoy) block.set(ActorWord::Flags14, block.get(ActorWord::Flags14) | kFlags14Hurt);
     block.set(ActorWord::Behaviour, 0);
-    return stats(block.get(ActorWord::Stats)).reaction;
+    out.action = stats(block.get(ActorWord::Stats)).reaction;
+    return out;
 }
 
-std::uint16_t Fight::evade(ActorBlock& block) {
+std::uint16_t Fight::evade(std::uint16_t address, ActorBlock& block) {
     block.set(ActorWord::Flags, wrap16(block.get(ActorWord::Flags) & ~combat::kHitMissed));
     const combat::Evasion dodge =
         combat::evasion(block.get(ActorWord::Speed), block.get(ActorWord::Hp), stats(block.get(ActorWord::Stats)));
-    if (dodge.miss_sign) unsupported_ = "Anzeige daneben ($90D87B)";
+    if (dodge.miss_sign) show_number(wram_, kMissNumber, kDamageColor, address);
     if (dodge.action == 0) return 0;
     block.set(ActorWord::Behaviour, 0);
     block.set(ActorWord::State, block.get(ActorWord::State) | kStateAction);  // $90811B

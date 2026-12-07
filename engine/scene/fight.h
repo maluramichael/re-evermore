@@ -10,6 +10,7 @@
 // Die Figur, deren Zug läuft, gibt der Aufrufer als Arbeitsblock; alle anderen Figuren liest und schreibt Fight im
 // Abbild. Ein Objekt lebt nur für einen Aufruf oder Durchlauf (wie ControlBlocks).
 #include <cstdint>
+#include <optional>
 #include <span>
 #include <string>
 
@@ -29,6 +30,20 @@ struct Blow {
     std::uint16_t power = 0;
 };
 
+// Was ein Treffer beim Ziel auslöst: die Reaktion, die der Aufrufer startet, ein Skript der Figur (+$68 Bit 8) und
+// neue HP-Zahlen im HUD ($8F911A).
+struct Suffered {
+    std::uint16_t action = 0;  // Eintrag der Aktionstabelle, 0 = keiner
+    std::optional<std::uint16_t> script;
+    bool hud = false;
+};
+
+// Was der Tod auslöst: die Todesanimation und das Todesskript (+$68 Bit 9, Nummer aus +$66).
+struct Death {
+    std::uint16_t action = 0;  // 0 = keine
+    std::optional<std::uint16_t> script;
+};
+
 class Fight final : private combat::RandomSource {
 public:
     // wram: 128 KiB, $7E0000 bei 0. tables: nullptr ohne die Kampfbänke (Testdaten), dann trifft nichts.
@@ -45,14 +60,13 @@ public:
     // $8FB5A3: blow gegen alle Figuren der Kette; attacker ist der Block des Angreifers (bei Geschossen sein
     // Besitzer). true, wenn der Angriff verbraucht ist (ein Geschoss hat getroffen).
     bool resolve(const Blow& blow, ActorBlock& attacker);
-    // $8FC185 für eine Figur mit anstehendem Schaden: HP, Flags und Reaktion. Gibt den Eintrag der Reaktion, die der
-    // Aufrufer startet, 0 = keine.
-    std::uint16_t suffer(std::uint16_t address, ActorBlock& block);
-    // $8FC150 nach einem Fehlschlag: Eintrag der Ausweich-Animation, 0 = keine.
-    std::uint16_t evade(ActorBlock& block);
-    // $9084C4 (Befehl $4F bei HP 0) für ein Monster: Beutewurf, mit Beute wird es ansprechbar. Gibt den Eintrag der
-    // Todesanimation, 0 = keine. Todesskript, Erfahrung und Geld fehlen; Junge und Hund sterben ohne Nachbau.
-    std::uint16_t die(std::uint16_t address, ActorBlock& block);
+    // $8FC185 für eine Figur mit anstehendem Schaden: HP, Zahl über dem Kopf, Flags und Reaktion.
+    Suffered suffer(std::uint16_t address, ActorBlock& block);
+    // $8FC150 nach einem Fehlschlag: Eintrag der Ausweich-Animation, 0 = keine; ohne sie steht "daneben" über ihr.
+    std::uint16_t evade(std::uint16_t address, ActorBlock& block);
+    // $9084C4 (Befehl $4F bei HP 0): Todesskript, dann für ein Monster Erfahrung, Geld und Beutewurf (mit Beute wird
+    // es ansprechbar). Junge und Hund sterben ohne Nachbau.
+    Death die(std::uint16_t address, ActorBlock& block);
     // $8FBFC0: Stärke eines Hiebs oder Schusses dieser Figur nach ihrer Ladung.
     std::uint16_t power(std::uint16_t address, const ActorBlock& block) const;
 
@@ -67,6 +81,8 @@ private:
     bool target_of(const Blow& blow, const ActorBlock& attacker, std::uint16_t target) const;
     bool apply(const Blow& blow, ActorBlock& attacker, std::uint16_t target);
     bool roll(const Blow& blow, ActorBlock& attacker, std::uint16_t target);
+    void reward(const combat::FighterStats& monster);
+    void gain(combat::PartyMember who, std::uint32_t reward);
     void wound(const Blow& blow, const ActorBlock& attacker, std::uint16_t target, std::uint16_t power);
     void notice(std::uint16_t attacker, std::uint16_t attacker_record, std::uint16_t target);
 

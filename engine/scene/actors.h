@@ -136,10 +136,12 @@ public:
     void load_palette(script::Vm& vm, int row, std::uint16_t ptr);
     // Eine Farbe über die CGRAM-Warteschlange ($8085FA), index 0-255.
     void queue_color(int index, std::uint16_t color) { uploads_.push_back({index, {color}}); }
+    void queue_colors(ObjColorUpload upload) { uploads_.push_back(std::move(upload)); }
     // $8F9828: Steuerblock der Figur (+$6A, sonst einer aus der Freiliste $3BC7 mit Halter e), Folge zurückgesetzt
     // ($8F98E8); $FFFF, wenn keiner frei ist.
     std::uint16_t take_control(script::Vm& vm, std::uint16_t e);
-    // ?DEALLOC $9B ($8CE134): Halter herunter, dann $8FB28F.
+    // $8FB28F: Figur weg. Mit Haltern (+$3E) verlässt sie nur die Zeichenkette. Nach ?DEALLOC $9B ($8CE134, Halter
+    // herunter) und wenn ein besiegtes Monster seine Todesanimation beendet.
     void release(script::Vm& vm, std::uint16_t e);
     // Farbblende $97 für die OBJ-Farben: Ergebnis nach $7E65F1 und in die CGRAM-Aufträge.
     void color_fade(script::Vm& vm, const script::ScriptHost::ColorFade& f);
@@ -209,6 +211,8 @@ private:
     bool visible_now(const script::Vm& vm, std::uint16_t e) const;
     // $8F98C7 auf +$6C ohne Wecken ($8FB2D5, $8FB3D8).
     void drop_motion(script::Vm& vm, std::uint16_t e);
+    // $8FC4A9: aus der Zeichenkette in die wartende Liste.
+    void deactivate(script::Vm& vm, std::uint16_t e);
     void clear_effects(script::Vm& vm);
     void reset_party_member(script::Vm& vm, std::uint16_t e, std::uint16_t entry);
 

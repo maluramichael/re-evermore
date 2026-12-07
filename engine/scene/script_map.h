@@ -56,6 +56,8 @@ struct MapHandover {
 // Prüfnaht vor den Figuren jedes Durchlaufs: das Original dreht den Zufall in der Leerlaufschleife weiter, so oft die
 // Rechenzeit reicht; Wege, Hund und Gegner hängen daran. Der Vergleich mit dem Orakel setzt ihn hier, das Spiel nie.
 using PassSeam = std::function<void(script::Vm&)>;
+// Prüfnaht der Wegsuche in der Leerlaufschleife (FieldActors::idle_search), ebenso nur für Tests.
+using SearchSeam = std::function<bool(std::span<const std::uint8_t> wram, int done)>;
 
 class ScriptMap : public script::ScriptHost {
 public:
@@ -162,6 +164,10 @@ private:
     void end_pass();
     void figure_pass();
     void start_triggers();
+    void start_event(const FieldEvent& event);
+    void glow_pass();
+    void charge_rows();
+    void redraw_hp(std::uint16_t figure);
     void finish_pass();
     // Ringmenü (script_map_ring.cpp): true, wenn dieses Bild dem Ring gehört.
     bool ring_pass();

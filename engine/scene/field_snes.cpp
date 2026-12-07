@@ -115,6 +115,22 @@ std::array<std::uint16_t, 30> hud_box(const HudAssets& hud, int hp, int max_hp) 
     return box;
 }
 
+std::array<std::uint16_t, 8> hud_charge_entries(bool solid, int percent) {
+    constexpr std::uint16_t kEdge = 0x2BE9, kOpen = 0x2BF6, kClose = 0x2BF7;
+    std::array<std::uint16_t, 8> row = {kEdge, kOpen, kEdge, kEdge, kEdge, kEdge, kClose, kEdge};
+    if (solid) {
+        row.fill(kHudBarRow);
+        return row;
+    }
+    int rest = std::clamp(percent, 0, 999);
+    for (std::size_t at = 5; at >= 3; --at) {
+        row[at] = static_cast<std::uint16_t>(kHudDigitZero + rest % 10);
+        rest /= 10;
+        if (rest == 0) break;
+    }
+    return row;
+}
+
 FieldSnes::FieldSnes(const Field& field, FieldCarry carry, std::span<const std::uint8_t> vram_before)
     : row_buffer(carry.row_buffer),
       col_buffer(carry.col_buffer),

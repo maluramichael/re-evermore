@@ -196,6 +196,10 @@ Result compare(const PpuState& got, const Checkpoint& c, const std::filesystem::
     }
     const Image img = render(got);
     count_pixels(r, c.number, img, want);
+    // BG3-Tilemap ab Byte $1000, 64 Byte je Zeile.
+    constexpr std::size_t kHudRows = 0x1000 + 25 * 64, kHudBytes = 2 * 64;
+    r.hud_bytes = 0;
+    for (std::size_t i = kHudRows; i < kHudRows + kHudBytes; ++i) r.hud_bytes += got.vram[i] != dump.vram[i];
     diff_regs(r.memory, got.regs, dump.regs);
     diff_seq(r.memory, "VRAM", Allowed::Where::Vram, c.number, got.vram, dump.vram, dump.vram.size());
     diff_seq(r.memory, "CGRAM", Allowed::Where::Cgram, c.number, got.cgram, dump.cgram, dump.cgram.size());

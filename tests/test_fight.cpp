@@ -7,8 +7,13 @@
 //     CMB_STATE=21238,21321,21325,21531,21579,21581
 //     CMB_DUMP=0000-01FF,0A00-0BFF,0E00-0FFF,2200-29FF,3364-3DE4,3DE5-4E88,4E89-50A6,6387-66FF
 //     CMB_EXEC=8FB99B,8FBA2C,8FBA37,8FBA39,8FC021,8FC02E
-// (CMB_DUMP wie kRanges). Daraus state_21238_*.bin (Einstieg), frames.bin (WRAM je Bild), rng.txt, snd.txt,
-// oracle/trace.csv (Tasten und Zufall) und oracle/hits.csv.
+// (CMB_DUMP wie die Bereiche in tests/fight_frames.h). Daraus state_21238_*.bin (Einstieg), frames.bin (WRAM je Bild),
+// rng.txt, snd.txt, oracle/trace.csv (Tasten und Zufall) und oracle/hits.csv.
+//
+// Die Bilder der Schadenszahlen und der Lauf ab Prüfpunkt 73 (auch für tests/e2e_fight.cpp) liegen daneben in fight/p5:
+//   uv run python tools/field/combat_probe.py <re-evermore>/.local/fight/p5 <re-evermore>/.local/oracle
+//     73-erste-spielbare-karte-ruhe kampf-sieg CMB_FROM=19233 CMB_TO=22400 CMB_STATE=21238,21535,21600,21965
+//     CMB_DUMP=(wie oben),1460-146F
 //
 // Die Roboter denken, laufen und schießen in der Engine selbst. Aus dem Mitschnitt kommt nur, was am Original an der
 // freien Rechenzeit hängt (docs/architecture.md, Punkt 6):
@@ -33,11 +38,10 @@
 #include "check.h"
 #include "core/bytes.h"
 #include "e2e_trace.h"
+#include "fight_frames.h"
 #include "game/field_stage.h"
 #include "game/game_data.h"
-#include "gfx/png.h"
 #include "gfx/ppu_dump.h"
-#include "gfx/ppu_render.h"
 #include "scene/player.h"
 #include "script/memory.h"
 #include "script/vm.h"
@@ -53,56 +57,18 @@ constexpr int kStartMap = 70;
 // Einstieg am Ende von Bild 21238. Die Spezifikation nennt 21219, doch bis 21238 schließt noch das Ringmenü ohne
 // Takt und schreibt dabei die Paletten der Roboter (+$0C) und VRAM/OAM zurück; das gehört zu S8.
 constexpr int kStateFrame = 21238, kFirstPass = 21239;
-constexpr int kLastFrame = 22228;  // der Tod des zweiten Roboters; danach Siegesszene (P5)
+// Der zweite Roboter stirbt bei 22228, verschwindet bei 22258 aus der Kette, und bis hier zählt jedes Bild: bei 22290
+// lädt das Original das Siegeslied und verliert Bilder (den Rest vergleicht tests/test_e2e.cpp).
+constexpr int kLastFrame = 22289;
 // Bis hierher reicht allein der Zufall: ab Bild 21761 läuft Roboter 3 die früher geglättete Spur.
 constexpr int kLastRandomOnly = 21760;
-constexpr std::size_t kSearchBlock = 0x3BC3, kSearchPhase = 0x3BC5, kRngBytes = 8;
-constexpr int kSearchRound = 48;  // sechs Steuerblöcke in acht Phasen
-
-// WRAM-Bereiche je Bild in frames.bin (CMB_DUMP des Laufs).
-constexpr std::array<std::array<std::size_t, 2>, 8> kRanges = {{{0x0000, 0x01FF},
-                                                                {0x0A00, 0x0BFF},
-                                                                {0x0E00, 0x0FFF},
-                                                                {0x2200, 0x29FF},
-                                                                {0x3364, 0x3DE4},
-                                                                {0x3DE5, 0x4E88},
-                                                                {0x4E89, 0x50A6},
-                                                                {0x6387, 0x66FF}}};
 
 constexpr std::uint16_t kBoy = 0x4E89, kRobot2 = 0x3F01, kRobot3 = 0x3F8F;
 // Prüfpunkt 78: das Bild, ab dem der Kampf frei läuft, und wie lange der Lauf ohne Nähte spielt (60 s).
 constexpr int kFirstFreeFrame = 20155, kPlayFrames = 3000;
 constexpr std::uint16_t kAttacking = 7;  // +$78
 constexpr std::size_t kAmmo = 0x2345, kEffects = 0x6387, kEffectSize = 0x2C, kRing = 0x0EC4;
-
-// Ein Bild aus frames.bin als Abbild mit den aufgezeichneten Bereichen, der Rest 0.
-class Frames {
-public:
-    bool load(const std::filesystem::path& path) {
-        std::vector<std::uint8_t> data;
-        if (!evermore::test::read_file(path, data)) return false;
-        std::size_t body = 0;
-        for (const auto& r : kRanges) body += r[1] - r[0] + 1;
-        for (std::size_t at = 0; at + 4 + body <= data.size(); at += 4 + body) {
-            std::vector<std::uint8_t> wram(script::kWramSize, 0);
-            std::size_t from = at + 4;
-            for (const auto& r : kRanges) {
-                std::copy_n(data.begin() + static_cast<std::ptrdiff_t>(from), r[1] - r[0] + 1,
-                            wram.begin() + static_cast<std::ptrdiff_t>(r[0]));
-                from += r[1] - r[0] + 1;
-            }
-            frames_[static_cast<int>(peek_u32(data, at))] = std::move(wram);
-        }
-        return !frames_.empty();
-    }
-    const std::vector<std::uint8_t>* at(int frame) const {
-        const auto it = frames_.find(frame);
-        return it == frames_.end() ? nullptr : &it->second;
-    }
-
-private:
-    std::map<int, std::vector<std::uint8_t>> frames_;
-};
+constexpr std::size_t kDefeated = 0x2865;  // Skriptvariable: besiegte Roboter
 
 struct Hit {
     int frame = 0;
@@ -127,7 +93,7 @@ std::vector<Hit> load_hits(const std::filesystem::path& path) {
     return out;
 }
 
-// Klangkommandos $04 der Animationen im Mitschnitt, ohne "Ladung voll" ($18, kommt mit P7).
+// Klangkommandos $04 des Mitschnitts: Animationen und "Ladung voll" ($18).
 std::vector<std::pair<int, int>> load_sounds(const std::filesystem::path& path) {
     std::vector<std::pair<int, int>> out;
     std::ifstream in(path);
@@ -136,14 +102,14 @@ std::vector<std::pair<int, int>> load_sounds(const std::filesystem::path& path) 
         int frame = 0;
         std::string pc, cmd, p0;
         s >> frame >> pc >> cmd >> p0;
-        if (frame < kFirstPass || frame > kLastFrame || cmd != "04" || p0 == "18") continue;
+        if (frame < kFirstPass || frame > kLastFrame || cmd != "04") continue;
         out.emplace_back(frame, static_cast<int>(std::stoul(p0, nullptr, 16)));
     }
     return out;
 }
 
 struct FightData {
-    Frames frames;
+    test::FightFrames frames;
     test::Trace trace;
     PpuState regs;  // Register des Prüfpunkts 78: derselbe Schirm wie im Kampf
     std::filesystem::path dir;
@@ -229,17 +195,10 @@ public:
     const FieldActors& actors() const { return *stage_.actors(); }
 
 private:
-    // Weiter, bis der Zeiger der Suche und der Zufall stehen wie am Ende dieses Bildes. Trifft der Zufall in zwei
-    // Runden nicht, genügt der Zeiger.
+    // Weiter, bis der Zeiger der Suche und der Zufall stehen wie am Ende dieses Bildes (tests/fight_frames.h).
     bool searches(std::span<const std::uint8_t> wram, int done) const {
         const auto* want = d_.frames.at(now_);
-        if (!want) return done < kSearchRound;
-        const bool cursor = peek_u16(wram, kSearchBlock) == peek_u16(*want, kSearchBlock) &&
-                            peek_u16(wram, kSearchPhase) == peek_u16(*want, kSearchPhase);
-        const bool dice = std::equal(want->begin() + script::kRng, want->begin() + script::kRng + kRngBytes,
-                                     wram.begin() + script::kRng);
-        if (cursor && (dice || done >= 2 * kSearchRound)) return false;
-        return done < 3 * kSearchRound;
+        return want ? test::search_on(*want, wram, done) : done < test::kSearchRound;
     }
 
     const FightData& d_;
@@ -299,6 +258,14 @@ void compare_effects(Tallies& t, int frame, Bytes got, const std::vector<std::ui
     }
 }
 
+bool in_chain(Bytes wram, std::uint16_t figure) {
+    constexpr std::size_t kChain = 0x3DDF, kNext = 0x5E;
+    std::uint16_t e = peek_u16(wram, kChain);
+    for (int n = 0; e != 0 && n < 40; ++n, e = peek_u16(wram, e + kNext))
+        if (e == figure) return true;
+    return false;
+}
+
 void compare_hits(std::vector<Hit>& hits, int frame, Bytes got, std::array<int, 3>& hp) {
     constexpr std::array<std::uint16_t, 3> kWho = {kBoy, kRobot2, kRobot3};
     for (std::size_t i = 0; i < kWho.size(); ++i) {
@@ -308,43 +275,22 @@ void compare_hits(std::vector<Hit>& hits, int frame, Bytes got, std::array<int, 
     }
 }
 
-// Sprites eines Bilds gegen den Abzug: OAM und die Sprite-Zeichen $C000-$FFFF.
-void compare_sprites(int frame, const PpuState& got, const std::filesystem::path& dir, bool required) {
+// Ein Bild gegen den Abzug: OAM, Sprite-Zeichen $C000-$FFFF, die HP- und die Ladezeile (BG3, Zeilen 25 und 26) und
+// die Farbe der Zahlen (190) und der Gruppe (224-255, Blinken beim Laden). Die übrigen OBJ-Zeilen schließt der Einstieg
+// nicht ein: das Ringmenü gibt den Robotern ihre Farben erst nach Bild 21238 zurück (CGRAM-Warteschlange).
+void compare_screen(int frame, const PpuState& got, const std::filesystem::path& dir) {
     PpuState want;
-    if (!load_state(dir, frame, want)) return check(false, std::format("state_{} fehlt", frame));
-    int oam = 0, vram = 0;
+    if (!load_state(dir, frame, want)) return skip(std::format("state_{} fehlt unter {}", frame, dir.string()));
+    constexpr std::size_t kHudRows = 0x1000 + 25 * 64, kHudBytes = 2 * 64;
+    int oam = 0, vram = 0, hud = 0, colors = 0;
     for (std::size_t i = 0; i < want.oam.size(); ++i) oam += got.oam[i] != want.oam[i];
     for (std::size_t i = 0xC000; i < want.vram.size(); ++i) vram += got.vram[i] != want.vram[i];
-    const std::string text =
-        std::format("Bild {}: OAM {} Byte anders, Sprite-Zeichen {} Byte anders", frame, oam, vram);
-    if (required)
-        check(oam == 0 && vram == 0, text);
-    else
-        std::printf("     %s\n", text.c_str());
-}
-
-// Ein Prüfpunkt des Slice-Orakels im Kampf: Bild und Speicher, als Bericht, und das eigene Bild als PNG.
-void report_checkpoint(const std::string& rom_dir, const char* name, const PpuState& got) {
-    const auto cp = test::dump_dir(rom_dir, "EVERMORE_ORACLE", "oracle") / name;
-    Image want;
-    PpuState dump;
-    bool static_frame = false;
-    std::string err;
-    if (!load_png((cp / "screen.png").wstring(), want, err) ||
-        !load_oracle_checkpoint(cp.wstring(), dump, static_frame, err))
-        return;
-    const Image img = render(got);
-    int pixels = 0, vram = 0, cgram = 0, oam = 0;
-    for (int y = 0; y < img.height; ++y)
-        for (int x = 0; x < img.width; ++x) pixels += img.at(x, y) != want.at(x, y);
-    for (std::size_t i = 0; i < dump.vram.size(); ++i) vram += got.vram[i] != dump.vram[i];
-    for (std::size_t i = 0; i < dump.cgram.size(); ++i) cgram += got.cgram[i] != dump.cgram[i];
-    for (std::size_t i = 0; i < dump.oam.size(); ++i) oam += got.oam[i] != dump.oam[i];
-    std::printf("     %s: %d Pixel, VRAM %d, CGRAM %d, OAM %d anders\n", name, pixels, vram, cgram, oam);
-    const auto out = std::filesystem::path(rom_dir).parent_path() / "fight" / "bilder";
-    std::error_code ec;
-    std::filesystem::create_directories(out, ec);
-    save_png(img, (out / (std::string(name) + ".png")).wstring());
+    for (std::size_t i = kHudRows; i < kHudRows + kHudBytes; ++i) hud += got.vram[i] != want.vram[i];
+    colors += got.cgram[190] != want.cgram[190];
+    for (std::size_t i = 224; i < want.cgram.size(); ++i) colors += got.cgram[i] != want.cgram[i];
+    check(oam == 0 && vram == 0 && hud == 0 && colors == 0,
+          std::format("Bild {}: OAM {} Byte anders, Sprite-Zeichen {}, HUD-Zeilen {}, Farben {}", frame, oam, vram, hud,
+                      colors));
 }
 
 }  // namespace
@@ -359,6 +305,7 @@ EVERMORE_TEST_DATA(fight_matches_recording) {
     const game::GameData data(std::move(rom), Sram{});
     FightRun run(data, d, kStateFrame, entry);
     if (!run.playable()) return check(false, "Spiel auf Karte 70 ab Bild 21238");
+    const auto numbers = d.dir.parent_path() / "p5";  // Abzüge der Zahlenbilder, Lauf ab Prüfpunkt 73
     Tallies tallies;
     std::vector<Hit> hits;
     std::array<int, 3> hp = {30, 30, 30};
@@ -370,42 +317,24 @@ EVERMORE_TEST_DATA(fight_matches_recording) {
         compare_figures(tallies, f, run.wram(), *want);
         compare_effects(tallies, f, run.wram(), *want);
         compare_hits(hits, f, run.wram(), hp);
-        // Roboterschüsse vor der ersten Schadenszahl: danach belegen die Zahlen (P6) Sprite-Plätze.
-        if (f == 21321 || f == 21325) compare_sprites(f, run.ppu(), d.dir, true);
-        if (f == 21581) report_checkpoint(rom_dir, "93-kampf-roboter-1-besiegt", run.ppu());
-        if (f == kLastFrame) report_checkpoint(rom_dir, "94-kampf-roboter-2-besiegt", run.ppu());
+        // Roboterschüsse (21321, 21325), Schuss und Treffer der Bazooka (21579, 21581); dazu die Zahlen in ihrem
+        // Ende (21535), die große des Todesschusses (21600) und die eines Schlags (21965).
+        if (f == 21321 || f == 21325 || f == 21579 || f == 21581) compare_screen(f, run.ppu(), d.dir);
+        if (f == 21535 || f == 21600 || f == 21965) compare_screen(f, run.ppu(), numbers);
+        if (f == 22229) check(peek_u16(run.wram(), kDefeated) == 2, "$2865 = 2 nach dem zweiten Tod");
+        if (f == 22258) check(!in_chain(run.wram(), kRobot3), "Slot 3 bei 22258 aus der Kette");
     }
     tallies.report();
     const std::vector<Hit> want = load_hits(d.dir / "oracle" / "hits.csv");
     check(!want.empty() && hits == want, std::format("Treffer wie hits.csv: {} von {}", hits.size(), want.size()));
     std::vector<std::pair<int, int>> sounds;
     for (const SoundCommand& s : run.sounds())
-        if (s.cmd == kSoundSfx && s.p0 != 0x18) sounds.emplace_back(s.frame, s.p0);
+        if (s.cmd == kSoundSfx) sounds.emplace_back(s.frame, s.p0);
     std::string heard;
     for (const auto& [f, p] : sounds) heard += std::format(" {}:{:02X}", f, p);
-    check(sounds == load_sounds(d.dir / "snd.txt"), "Klänge der Animationen mit Bild wie snd.txt:" + heard);
+    check(sounds == load_sounds(d.dir / "snd.txt"), "Klänge mit Bild wie snd.txt:" + heard);
     std::printf("     Zweige ohne Nachbau: %d, zuletzt %s\n", run.actors().unsupported(),
                 run.actors().last_unsupported().c_str());
-}
-
-// Der Schuss der Bazooka (21579) und sein Treffer (21581): Einstieg bei 21531, nach der ersten Schadenszahl. Die
-// Zahlen (P6) belegen im Original Sprite-Plätze, die der Lauf ab 21238 deshalb später anders vergibt; ab hier stehen
-// Figuren und Geschosse wieder in denselben Plätzen wie im Original.
-EVERMORE_TEST_DATA(fight_shot_sprites_match) {
-    FightData d;
-    Entry entry;
-    auto rom = test::load_europe_rom(rom_dir);
-    if (rom.empty()) return skip("keine Europa-ROM unter " + rom_dir);
-    if (!load_fight(rom_dir, d)) return;
-    constexpr int kAfterNumber = 21531;
-    if (!load_entry(d, kAfterNumber, entry)) return skip("state_21531_*.bin fehlt unter " + d.dir.string());
-    const game::GameData data(std::move(rom), Sram{});
-    FightRun run(data, d, kAfterNumber, entry);
-    if (!run.playable()) return check(false, "Spiel auf Karte 70 ab Bild 21531");
-    while (run.frame() < 21581) {
-        run.step();
-        if (run.frame() == 21579 || run.frame() == 21581) compare_sprites(run.frame(), run.ppu(), d.dir, true);
-    }
 }
 
 // Nur der Zufall aus dem Mitschnitt, die Wegsuche läuft wie im Spiel: Gegnerlogik, Lage, Blick und Ziel beider Roboter

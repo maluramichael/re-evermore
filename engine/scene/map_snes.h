@@ -73,6 +73,9 @@ public:
     // HUD-Kästen auf BG3: Fläche leeren ($8F8A20, Zeilen 24-27) und einen Kasten zeichnen ($8F87D4).
     void clear_hud_area();
     void put_hud_box(const Field::Hud& box);
+    // Nur die Zahlen "HP/max" eines Kastens ($8F911A) und seine Ladezeile ($8F8ABA).
+    void put_hud_hp(const Field::Hud& box);
+    void put_hud_charge(const Field::Hud& box, bool solid, int percent);
 
     // Bild im SNES-Format: Reste der vorigen Szene, Karte, Figuren, OBJ-Farben, Schirme, Textanzeige.
     void compose(const Field& field, std::uint8_t inidisp, const TextScreen& text, const WindowPlacement& place,

@@ -52,6 +52,9 @@ HudAssets read_hud_assets(std::span<const std::uint8_t> rom);
 // Prüfpunkten; den Balken darunter zeichnen Sprites.
 std::array<std::uint16_t, 30> hud_box(const HudAssets& hud, int hp, int max_hp);
 
+// Die acht Einträge der Ladezeile ($8F8AC1-$8F8B99): Rahmen mit rechtsbündigen Prozent, oder voll durchgezogen.
+std::array<std::uint16_t, 8> hud_charge_entries(bool solid, int percent);
+
 class FieldSnes {
 public:
     // carry: Stand der vorigen Karte (carry()), beim ersten Laden leer. vram_before (64 KB, optional): VRAM vor

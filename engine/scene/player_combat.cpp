@@ -15,19 +15,36 @@ void FieldActors::attack(std::uint16_t address, ActorBlock& b) {
 // $8FAFD8-$8FAFEE: anstehender Schaden ($8FC185), dann ein Fehlschlag ($8FC150).
 void FieldActors::hit_reactions(std::uint16_t address, ActorBlock& b) {
     Fight f = fight();
-    if (b.get(ActorWord::Flags) & combat::kHitPending)
-        if (const std::uint16_t action = f.suffer(address, b)) start_action(b, action);
+    if (b.get(ActorWord::Flags) & combat::kHitPending) {
+        const Suffered hit = f.suffer(address, b);
+        if (hit.script) events_.push_back({FieldEvent::Kind::Struck, *hit.script, address});
+        if (hit.hud) events_.push_back({FieldEvent::Kind::HudHp, 0, address});
+        if (hit.action) start_action(b, hit.action);
+    }
     if (b.get(ActorWord::Flags) & combat::kHitMissed)
-        if (const std::uint16_t action = f.evade(b)) start_action(b, action);
+        if (const std::uint16_t action = f.evade(address, b)) start_action(b, action);
     if (!f.unsupported().empty()) note(f.unsupported());
 }
 
 // $908597: die Todesanimation startet ohne Richtungswahl ($908139) und läuft im selben Takt weiter.
 bool FieldActors::die(ActorBlock& block) {
     Fight f = fight();
-    const std::uint16_t entry = f.die(current_, block);
+    const Death death = f.die(current_, block);
     if (!f.unsupported().empty()) note(f.unsupported());
-    return entry != 0 && block.switch_script(action_script(rom_, entry));
+    if (death.script) defer({FieldEvent::Kind::Death, *death.script, current_});
+    return death.action != 0 && block.switch_script(action_script(rom_, death.action));
+}
+
+// $9083D8-$9083F2 (Befehl $53 bei HP 0): ein Todesskript, das noch aussteht, und ein Monster geht aus der Kette.
+bool FieldActors::gone(ActorBlock& block, bool script, bool monster) {
+    if (script) defer({FieldEvent::Kind::Death, block.get(ActorWord::NpcScript), current_});
+    if (monster) defer({FieldEvent::Kind::Removed, 0, current_});
+    return true;
+}
+
+// Wie die übrigen Wirkungen eines Takts erst, wenn er ganz übernommen ist.
+void FieldActors::defer(const FieldEvent& event) {
+    pending_effects_.emplace_back([this, event](ActorBlock&) { events_.push_back(event); });
 }
 
 // $47, $4C und $2E wirken außerhalb der Figur: gemerkt mit der Lage zum Zeitpunkt des Befehls, ausgeführt von

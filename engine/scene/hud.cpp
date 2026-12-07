@@ -14,6 +14,8 @@ constexpr std::size_t kBoyCol = 0x051D, kBoyRow = 0x051F, kDogCol = 0x0561, kDog
 constexpr std::uint16_t kSideCol = 3, kDogSideCol = 0x13, kCenterCol = 0x0B, kBoxRow = 0x19;
 // Lebenspunkte im Figurenblock (+$2A) und der Höchstwert im Werteblock (Zeiger +$60, dort +$0F).
 constexpr std::size_t kHpField = 0x2A, kStatsField = 0x60, kStatsMaxHp = 0x0F, kWramMask = 0x1FFF;
+constexpr std::size_t kChargeField = 0x2E, kBoyFullCount = 0x0B4D, kDogFullCount = 0x0B4F;
+constexpr std::uint16_t kChargeFull = 0x0400, kFullCount = 15;
 
 std::uint16_t flags(std::span<const std::uint8_t> w) {
     return peek_u16(w, kHudFlags);
@@ -75,6 +77,22 @@ HudDraw hud_pass(std::span<std::uint8_t> wram) {
     const std::uint16_t now = flags(wram);
     set_flags(wram, static_cast<std::uint16_t>(now | kHudDrawn));
     return now & kHudDrawn ? HudDraw::None : HudDraw::Draw;
+}
+
+std::optional<ChargeRow> charge_row(std::span<std::uint8_t> wram, std::uint16_t figure) {
+    const std::size_t count_at = figure == script::kBoyEntity ? kBoyFullCount : kDogFullCount;
+    const std::uint16_t charge = peek_u16(wram, figure + kChargeField);
+    if (charge == kChargeFull) {  // $8F8B00
+        const std::uint16_t left = wrap16(peek_u16(wram, count_at) - 1);
+        if (left & 0x8000) return ChargeRow{true, 0};
+        write_u16(wram, count_at, left);
+        if (left == kFullCount - 1) return ChargeRow{false, 100};
+        return std::nullopt;
+    }
+    if (!cmp_negative(charge, kChargeFull)) return std::nullopt;
+    const int percent = (((charge >> 2) & 0xFF) * 100) >> 8;
+    if (percent == 0) write_u16(wram, count_at, kFullCount);
+    return ChargeRow{false, percent};
 }
 
 Field::Hud boy_hud(std::span<const std::uint8_t> wram) {

@@ -33,6 +33,8 @@ constexpr std::uint16_t kPath6A = w(ActorWord::Attached1);
 constexpr std::uint16_t kPath6C = w(ActorWord::Attached2), kFollow98 = w(ActorWord::Attached3);
 constexpr std::uint16_t kPalRow = w(ActorWord::Palette), kAttr = w(ActorWord::Attributes);
 constexpr std::uint16_t kScript88 = w(ActorWord::ScriptCall);
+constexpr std::uint16_t kLink86 = 0x86;       // $8FC4B1: Zeiger auf ein Wort, das beim Entfernen 0 wird
+constexpr std::uint16_t kStateGone = 0x0008;  // $8FB2C4: besiegt, nur noch von Haltern gebraucht
 
 // ROM
 constexpr std::uint32_t kNpcRecords = 0x8EB55A;  // Zeiger je Figurennummer in Bank $8E
@@ -407,26 +409,37 @@ void ActorEngine::load_palette(Vm& vm, int row, std::uint16_t ptr) {
 }
 
 void ActorEngine::release(Vm& vm, std::uint16_t e) {
-    // $8FB28F (DEALLOC nach dem Herunterzählen von +$3E).
-    if (vm.r16(e + kScript88) != 0) return vm.fail("Figur mit eigenem Skript freigeben ($8FB29D) ohne Nachbau");
-    if (!negative16(vm.r16(e + kPath6C))) return vm.fail("Figur mit Wegsuche freigeben ($8FA89A) ohne Nachbau");
-    vm.w16(e + kState14, u16(vm.r16(e + kState14) & 0xF7FF));
+    // $8FB28F: wartende Skripte wecken (+$88, und die der Bewegung in $8FA893), HP 0.
+    if (const std::uint16_t slot = vm.r16(e + kScript88)) {
+        script::wake_slot(vm.mem, slot, vm.r16(e + kScript88 + 2));
+        vm.w16(e + kScript88, 0);
+        vm.w16(e + kScript88 + 2, 0);
+    }
+    stop_motion(vm, e);
     vm.w16(e + kActive, 0);
     if (vm.r16(e + kRefs) == 0) return free_npc(vm, e);
-    if (vm.r16(e + kState) & kStateActive) vm.fail("Figur mit Referenzen deaktivieren ($8FB2C4) ohne Nachbau");
+    if (!(vm.r16(e + kState) & kStateActive)) return;
+    vm.w16(e + kState, u16(vm.r16(e + kState) | kStateGone));
+    deactivate(vm, e);
+}
+
+void ActorEngine::deactivate(Vm& vm, std::uint16_t e) {
+    vm.w16(kActiveCount, u16(vm.r16(kActiveCount) - 1));
+    vm.w16(kWaitingCount, u16(vm.r16(kWaitingCount) + 1));
+    if (const std::uint16_t link = vm.r16(e + kLink86)) {
+        vm.w16(link, 0);
+        vm.w16(e + kLink86, 0);
+    }
+    release_control(vm, e);  // +$6A
+    for (const std::uint16_t f : {w(ActorWord::Behaviour), kSpeed, kHeight, kHeight2}) vm.w16(u16(e + f), 0);
+    vm.w16(e + kState, u16(vm.r16(e + kState) ^ kStateActiveToggle));
+    move_between(vm, e, kAnchorActive, kAnchorWaiting);
 }
 
 void ActorEngine::free_npc(Vm& vm, std::uint16_t e) {
     // $8FB2CF: Bewegungsblock frei, aus der Kette nehmen ($8FC4A9), Felder leeren, hinten an die Freiliste.
     drop_motion(vm, e);
-    if (vm.r16(e + kState) & kStateActive) {
-        if (!negative16(vm.r16(e + kPath6A))) return vm.fail("Figur mit Wegsuche freigeben ($8FC4BD) ohne Nachbau");
-        vm.w16(kActiveCount, u16(vm.r16(kActiveCount) - 1));
-        vm.w16(kWaitingCount, u16(vm.r16(kWaitingCount) + 1));
-        for (const std::uint16_t f : {w(ActorWord::Behaviour), kSpeed, kHeight, kHeight2}) vm.w16(u16(e + f), 0);
-        vm.w16(e + kState, u16(vm.r16(e + kState) ^ kStateActiveToggle));
-        move_between(vm, e, kAnchorActive, kAnchorWaiting);
-    }
+    if (vm.r16(e + kState) & kStateActive) deactivate(vm, e);
     vm.w16(kWaitingCount, u16(vm.r16(kWaitingCount) - 1));
     vm.w16(kNpcCount2, u16(vm.r16(kNpcCount2) - 1));
     for (const std::uint16_t f :

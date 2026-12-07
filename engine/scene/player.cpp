@@ -57,6 +57,8 @@ constexpr std::uint16_t kFlags14Run = 0x0800;  // $8FCCD2: gelenkte Figur rennt
 constexpr std::uint16_t kSpeedNoCharge = 0x0018, kSpeedPartner = 0x0010, kSpeedRunning = 0x0008;
 constexpr std::uint16_t kSpeedDash = 0xC000;
 constexpr std::uint16_t kChargeFull = 0x0400;
+constexpr std::size_t kWramChargeTimer = 0x0B47;
+constexpr std::uint16_t kChargeFlash = 15;
 constexpr std::uint16_t kStrikeable = 0x0900;  // Bits 8-11 = 9: B schlägt nach dem Auslöser zu
 constexpr std::uint16_t kTalkable = 0x0040;    // +$68
 constexpr int kStepMax = 5;                    // $8FCBD3
@@ -329,8 +331,9 @@ void FieldActors::control(std::uint16_t address, ActorBlock& b) {
         const std::uint16_t charge = b.get(ActorWord::Charge);
         if (cmp_negative(charge, kChargeFull)) {
             const std::uint16_t c = wrap16(charge + record(b.get(ActorWord::Stats), kRecCharge));
-            b.set(ActorWord::Charge,
-                  cmp_negative(c, kChargeFull) ? c : kChargeFull);  // $0B47 (Ton) beim Vollwerden fehlt
+            // $8FCC00: wird die gesteuerte Figur voll, zählen Blitz und Klang los (scene/charge_glow).
+            if (!cmp_negative(c, kChargeFull) && address == r16(kWramControlled)) w16(kWramChargeTimer, kChargeFlash);
+            b.set(ActorWord::Charge, cmp_negative(c, kChargeFull) ? c : kChargeFull);
         }
     }
     const std::uint16_t controlled = r16(kWramControlled);

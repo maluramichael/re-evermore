@@ -79,6 +79,9 @@ public:
     virtual bool sound(std::uint16_t /*command*/) { return false; }                             // $2E ($8C8662)
     // $4F bei HP 0 ($9084C4): true, wenn die Figur jetzt ein anderes Skript hat; der Takt läuft dann darin weiter.
     virtual bool die(ActorBlock& /*block*/) { return false; }
+    // $53 bei HP 0 ($9083D8): script: das Todesskript +$66 steht noch aus; monster: die Figur geht aus der Kette
+    // ($8FB28F). Ohne Szene meldet der Takt den Befehl in outside.
+    virtual bool gone(ActorBlock& /*block*/, bool /*script*/, bool /*monster*/) { return false; }
     // Wort der Partnerfigur +$80 für $54; ohne Szene leer.
     virtual std::optional<std::uint16_t> partner_word(std::uint16_t /*partner*/, ActorWord /*field*/) {
         return std::nullopt;
