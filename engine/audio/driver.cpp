@@ -910,14 +910,13 @@ void Driver::dsp_voice_pitch() {
     t(4);
     set_ya(static_cast<std::uint16_t>(ya() + w16(ram::kTemp)));
     t(5);
-    if (m(ram::kInstrFlags) & 0x40) {
+    if (m(ram::kInstrFlags) & 0x40) {  // BBS $4F.6,$09AA: Instrument ohne die Umrechnung $14BC
         t(7);
-        unsupported(0x09AA);
-        return;
+    } else {
+        t(5);
+        t(8);
+        pitch_calc();
     }
-    t(5);
-    t(8);
-    pitch_calc();
     s16(ram::kTemp, ya());
     t(5);
     A = static_cast<std::uint8_t>(m(ram::kVoice) << 1);

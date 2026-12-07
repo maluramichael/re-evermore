@@ -7,6 +7,8 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
+#include <format>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -85,6 +87,34 @@ EVERMORE_TEST_DATA(audio_driver_matches_original) {
     wchar_t ref_wav[MAX_PATH] = {};
     if (GetEnvironmentVariableW(L"EVERMORE_AUDIO_REF_WAV", ref_wav, MAX_PATH) > 0)
         audio::write_wav(ref_wav, ref, audio::kSampleRate);
+}
+
+// Bit 6 eines Instruments überspringt die Umrechnung der Tonhöhe ($09A4: BBS $4F.6,$09AA). Die Abzüge enthalten kein
+// solches Instrument, der Vorspann im Spiel erreicht es aber (Autopilot, Bild 7240): hier bekommen alle Instrumente
+// von Lied 1 das Bit, und Nachbau und echter Treiber müssen gleich bleiben.
+EVERMORE_TEST_DATA(audio_instrument_without_pitch_conversion) {
+    const std::string dir = apu_dir(rom_dir);
+    if (!test::require_dump(dir + "s1_aram.bin", "APU-Abzug")) return;
+    test::ApuDump d = test::load_apu_dump(dir + "s1_");
+    const std::vector<test::PortWrite> writes = test::load_port_log(dir + "s1_ports.txt");
+    constexpr std::size_t kSamples = 32040 * 10;
+    // Wo die Instrumente liegen, sagt der Treiber selbst: $0F59 liest das erste Byte über den Zeiger in $20/$21.
+    test::ApuOracle probe;
+    if (!probe.load(d)) return check(false, "Abzug s1_ gelesen");
+    probe.set_port_log(writes);
+    std::set<int> records;
+    probe.on_exec = [&probe, &records](std::uint16_t pc) {
+        if (pc == 0x0F59) records.insert(probe.apu.ram[0x20] | probe.apu.ram[0x21] << 8);
+    };
+    probe.run_samples(kSamples);
+    for (const int at : records) d.aram[static_cast<std::size_t>(at)] |= 0x40;
+    std::vector<std::uint32_t> coverage(0x10000);
+    test::CompareOptions opt;
+    opt.coverage = &coverage;
+    test::compare_driver("Lied 1 ohne Tonhöhenumrechnung", d, writes, kSamples, opt);
+    const std::uint32_t taken = coverage[0x09A4] - coverage[0x09A7];  // BBS ausgeführt, CALL danach nicht
+    check(!records.empty() && taken > 0,
+          std::format("{} Instrumente geändert, Zweig {} Mal genommen", records.size(), taken));
 }
 
 // Die Referenz-APU (LakeSnes-SPC700 am Bus der Engine-APU) muss den echten Treiber genauso weiterlaufen lassen wie
