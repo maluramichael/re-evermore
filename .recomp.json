@@ -1,0 +1,17 @@
+{
+  "$schema": "https://recomp.fyi/schema/v1.json",
+  "game": "Secret of Evermore",
+  "wikidata": "Q958761",
+  "system": "SNES",
+  "type": "port",
+  "original": { "region": "Europe", "sha1": "ae17166919fdfdf26cc5771f83cfd19eaf71806c" },
+  "project": "re-evermore",
+  "status": "in-progress",
+  "targets": ["Windows"],
+  "approach": "Own C++ engine rebuilt from the reverse-engineered data formats and game logic; reads the player's own copy of the game.",
+  "maintainers": [{ "name": "maluramichael", "link": "https://github.com/maluramichael" }],
+  "links": [{ "label": "Website", "url": "https://malura.de/projekte/re-evermore" }],
+  "help": ["playtesting", "bug reports"],
+  "tags": ["rpg", "engine-reimplementation"],
+  "notes": "Plays from power-on through the intro, the first fight and the escape pod flight into the jungle, compared frame by frame against the original. The monsters in the jungle do not act yet."
+}
