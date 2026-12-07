@@ -19,3 +19,6 @@
 *.dmp
 *.pdb
 __pycache__/
+
+# graphify (lokaler Wissensgraph, per Hook aktuell)
+graphify-out/
