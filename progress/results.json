@@ -10,6 +10,8 @@
   "app_shots_never_skip_or_go_back",
   "app_shots_series_like_single_shots",
   "app_starts_invisible_and_quits",
+  "attacks_of_flyers_match_recording",
+  "attacks_of_plant_and_dog_match_recording",
   "audio_attract_matches_original",
   "audio_command_after_song_start_keeps_song",
   "audio_commands_of_one_step_all_arrive",
@@ -65,6 +67,7 @@
   "dsp_brr_direct_gain",
   "e2e_actor_chain_valid",
   "e2e_flow_matches_oracle",
+  "e2e_jungle_exit_matches_oracle",
   "e2e_pass_clock_frame_of",
   "e2e_scene_carry",
   "escape_anim_jump_and_sound_params",
@@ -212,6 +215,7 @@
   "script_title_start_in_pan_matches_mesen",
   "script_title_start_on_press_start_matches_mesen",
   "script_unhide_text",
+  "setup_carries_license_texts",
   "setup_rejects_bad_roms",
   "setup_rejects_unsupported_release",
   "shake_offsets_like_original",
@@ -259,8 +263,8 @@
    18
   ],
   "e2e_checkpoints_pixel_exact": [
-   120,
-   123
+   130,
+   133
   ],
   "field_checkpoints_cgram": [
    50,
