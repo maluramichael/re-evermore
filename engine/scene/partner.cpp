@@ -1,7 +1,7 @@
 // Der Hund als Begleiter ($8FD03D, Typ 6): Ziel seiner Spur (+$98) ist der Junge; je nach Länge der Spur läuft, geht
 // oder rennt er ($8FD169); mit einem Ziel in Sicht kämpft er ($8FD07F), sonst ruht er: stehen, sich umsehen, ein
-// paar Schritte ($8FD0A1). Ohne KP bleibt er liegen und kommt nur nach, wenn der Junge weit weg ist ($8FD236).
-// Nicht nachgebaut: L oder R gehalten; das meldet sich.
+// paar Schritte ($8FD0A1). Ohne KP bleibt er liegen und kommt nur nach, wenn der Junge weit weg ist ($8FD236). Mit L
+// oder R wittert er ($8FCFAD).
 #include "scene/figure_ram.h"
 #include "scene/steering.h"
 
@@ -207,25 +207,51 @@ void rest(Dog& d) {
     d.actors.start_action(d.block, d.r16(kActRest));
 }
 
+// $8F9855 und $8FA75B: ein Weg zum Witterpunkt. Negativ: kein Block frei.
+std::uint16_t path_to_point(Dog& d) {
+    const std::uint16_t x = d.control.take_path(d.figure);
+    if (x & 0x8000) return x;
+    d.w16(kFlagsAt + x, wrap16(d.r16(kFlagsAt + x) | kPointPath));
+    d.control.aim_point(x, d.r16(figure_ram::kSniffX), d.r16(figure_ram::kSniffY),
+                        static_cast<std::uint8_t>(d.r16(figure_ram::kSniffLevel)));
+    return x;
+}
+
+// $908260: gehen, ohne Schrittweite stehen.
+void walk_on(Dog& d) {
+    const bool still = (d.block.get(ActorWord::MaxStep) & 0xFF) == 0;
+    d.actors.start_action(d.block, d.r16(still ? kActStand : kActWalk));
+}
+
 // $8FD0A1: kein Anlass zu folgen. Ist ein Punkt gesetzt, geht er dorthin.
 void idle(Dog& d) {
     if (d.r16(figure_ram::kSniffSet) != 0) {
-        const std::uint16_t x = d.control.take_path(d.figure);
-        if (!(x & 0x8000)) {  // $8F9855
-            d.w16(kFlagsAt + x, wrap16(d.r16(kFlagsAt + x) | kPointPath));
-            d.control.aim_point(x, d.r16(figure_ram::kSniffX), d.r16(figure_ram::kSniffY),
-                                static_cast<std::uint8_t>(d.r16(figure_ram::kSniffLevel)));
+        const std::uint16_t x = path_to_point(d);
+        if (!(x & 0x8000)) {
             if (d.r16(kFlagsAt + x) & kFound) {
                 d.control.steer(d.figure, x);
                 d.state(figure_ram::kDogToSniff);
-                const bool still = (d.block.get(ActorWord::MaxStep) & 0xFF) == 0;
-                return d.actors.start_action(d.block, d.r16(still ? kActStand : kActWalk));
+                return walk_on(d);
             }
             return rest(d);
         }
     }
     d.control.release(d.figure);
     rest(d);
+}
+
+// $8FCFAD: L oder R gehalten. Er wittert: zum Witterpunkt, ohne Punkt oder Weg bleibt er stehen. Anders als beim
+// Ruhen lenkt er auch ohne fertigen Weg schon dorthin ($8F9BD5 vor der Prüfung) und lässt seinen Block belegt.
+void sniff(Dog& d) {
+    d.state(figure_ram::kDogToSniff);
+    if (d.r16(figure_ram::kSniffSet) != 0) {
+        const std::uint16_t x = path_to_point(d);
+        if (!(x & 0x8000)) {
+            d.control.follow_trail(d.figure, x);
+            if (d.r16(kFlagsAt + x) & kFound) return walk_on(d);
+        }
+    }
+    d.actors.start_action(d.block, d.r16(kActStand));
 }
 
 // $8FD236: ohne KP. Er gibt seinen Weg frei und liegt (Eintrag $1449), außer der Junge ist ihm weit voraus.
@@ -251,11 +277,15 @@ void ScriptSteering::partner(FieldActors& actors, std::uint16_t actor, ActorBloc
         if (!c.unsupported.empty()) actors.note(c.unsupported);
         return;
     }
+    // L oder R: in engen Räumen folgt er erst und wittert dann ($8FD05C), sonst wittert er gleich ($8FD071).
     const bool shoulder = (actors.pad_held() & kPadShoulder) != 0;
-    if (shoulder && d.r16(kNarrow) == 0) return actors.note("Hund mit L oder R ($8FCFAD)");
-    if (!follow(d, kWideLimits)) {
-        if (shoulder) return actors.note("Hund mit L oder R ($8FCFAD)");
-        if (!fight(d, actors)) idle(d);
+    if (shoulder && d.r16(kNarrow) == 0) {
+        sniff(d);
+    } else if (!follow(d, kWideLimits)) {
+        if (shoulder)
+            sniff(d);
+        else if (!fight(d, actors))
+            idle(d);
     }
     if (!c.unsupported.empty()) actors.note(c.unsupported);
 }
