@@ -315,15 +315,16 @@ bool Vm::outside_op(std::uint8_t op) {
     }
 }
 
-// $D084AC (Opcode $4F): ohne HP stirbt die Figur und der Takt läuft im neuen Skript weiter; sonst fallen die
-// Trefferflags, wenn kein Schaden mehr ansteht.
+// $D084AC (Opcode $4F): ohne HP stirbt die Figur und der Takt läuft im neuen Skript weiter; sonst (und für Junge und
+// Hund nach ihrem Tod, $9084B1) fallen die Trefferflags, wenn kein Schaden mehr ansteht.
 void Vm::reaction_end() {
     if (e.word(f::kEnded) == 0) {
         if (host && host->die(e)) {
             bank = static_cast<std::uint32_t>(e.bytes[f::kAnimBank]) << 16;
             cur = e.word(f::kAnimCursor);
+            return;
         }
-        return;
+        if (entity < kBoyEntity) return;
     }
     if (e.word(f::kField76) == 0) e.set_word(f::kFlags, static_cast<std::uint16_t>(e.word(f::kFlags) & kFlags4FMask));
 }

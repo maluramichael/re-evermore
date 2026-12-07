@@ -105,8 +105,8 @@ BootData extract_boot(Bytes rom) {
     return d;
 }
 
-BootScene::BootScene(const BootData& data, Bytes rom, std::array<std::uint16_t, 4> rng_seed)
-    : d_(data), rom_(rom), vm_(rom), rng_seed_(rng_seed), sprites_(rom), obj_pal_(rom) {
+BootScene::BootScene(const BootData& data, Bytes rom, std::array<std::uint16_t, 4> rng_seed, Kind kind)
+    : d_(data), rom_(rom), vm_(rom), kind_(kind), rng_seed_(rng_seed), sprites_(rom), obj_pal_(rom) {
     // Reset ($808020): Register belegen, VRAM und WRAM mit dem Byte an $808000 (0) füllen. CGRAM und OAM schreibt
     // der Reset nicht; bis zum ersten Schreiben gilt der Einschaltzustand, hier wie im Orakel 0.
     reset_registers();
@@ -448,7 +448,32 @@ void BootScene::title_sprites_nmi() {
 }
 // NOLINTEND(bugprone-unchecked-optional-access)
 
+void BootScene::restart_logo(std::uint16_t pad_new) {
+    constexpr std::uint16_t kSkipButtons = 0xF0F0;  // $0E6B ($80B5B1)
+    constexpr int kBlackBeforeTitle = 5;            // Mitschnitt: Karte 97 fünf Bilder nach dem Ende des Logos
+    if (kind_ != Kind::Restart) return;
+    // Ohne Knopf endet das Logo von selbst; beim Einschalten lädt dann der Treiber, hier nicht.
+    if (!skipped_ && loop_end_ > 0 && frame_ == loop_end_ + 3) frame_ = kTitleOam - kBlackBeforeTitle;
+    if (skip_fade_ == 0) {  // $8085D8, dann der Titel
+        sh_.inidisp = 0x8F;
+        skip_fade_ = -1;
+        frame_ = kTitleOam - kBlackBeforeTitle;
+        return;
+    }
+    if (skip_fade_ > 0) {  // $8EE53B: je Bild eine Stufe dunkler
+        sh_.inidisp = static_cast<std::uint8_t>(skip_fade_--);
+        return;
+    }
+    if (skipped_ || !(pad_new & kSkipButtons) || frame_ < kDisplayOn || (loop_end_ > 0 && !loop_on_)) return;
+    skipped_ = true;
+    // In der Standzeit gleich abschalten ($80B647), in der Schleife erst ausblenden.
+    skip_fade_ = loop_on_ ? sh_.inidisp & 0x0F : 0;
+    loop_on_ = false;
+    loop_end_ = 0;
+}
+
 void BootScene::step(std::uint16_t pad_new) {
+    restart_logo(pad_new);
     const int f = ++frame_;
     // Tonbefehle im Takt des Originals: Bild f, mit rng_source plus die Bilder, die das Original bis hier länger
     // brauchte (nur in den Tests; das Spiel baut keine Ruckler nach, docs/plan.md).
@@ -458,7 +483,7 @@ void BootScene::step(std::uint16_t pad_new) {
     // Hauptschleife vor der NMI.
     if (f == kBlank) sh_.inidisp = 0x80;
     if (f == kDisplayOn) logo_upload_rest();
-    if (f == kLoopFirst) loop_on_ = true;
+    if (f == kLoopFirst && !skipped_) loop_on_ = true;
     const bool iterate = loop_on_;
     if (iterate) logo_iteration_before_nmi();
     // Nach der Schleife ($80B718): $8085D8 wartet ein Bild, setzt $0106 = $8F, wartet; dann $80858C und NMI aus.

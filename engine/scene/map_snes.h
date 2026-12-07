@@ -3,6 +3,7 @@
 // OBJ-Farben, Textanzeige auf BG3 mit den HUD-Kästen und die Schirme. Ein Wert: die Übergabe an die nächste Szene nimmt
 // ihn als Ganzes mit, wie im Original dieselbe Hauptschleife auf denselben Resten weiterläuft. Alles hier dient der
 // Gleichheit mit dem Original; eine Ausgabe ohne SNES-Grenzen zeichnet Karte, Textfenster und Figuren direkt.
+#include <algorithm>
 #include <array>
 #include <cstdint>
 #include <optional>
@@ -54,6 +55,10 @@ public:
     void apply_loader_output();
     // Palette ptr (Bank $90) in OBJ-Zeile row ($90CFDB, Ringmenü), mit dem nächsten NMI im CGRAM.
     void load_obj_palette(int row, std::uint16_t ptr) { obj_colors_.load(row, ptr, false); }
+    // HUD-Farben (CGRAM 8-15), wenn die Szene sie ändert (Game Over).
+    void set_hud_colors(const std::array<std::uint16_t, 8>& colors) {
+        std::copy(colors.begin(), colors.end(), before_.cgram.begin() + 8);
+    }
     // CGRAM-Farben 128 bis 255, wie die PPU sie hat.
     const std::array<std::uint16_t, 128>& obj_colors() const { return obj_colors_.cgram; }
     // CGRAM-Warteschlange der OBJ-Farben ($8085FA): kommt mit dem nächsten NMI ins CGRAM.

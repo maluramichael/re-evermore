@@ -126,6 +126,9 @@ public:
     void set_animation(script::Vm& vm, std::uint16_t e, std::uint16_t entry);
     // $90817B: Animationsskript des Eintrags starten.
     void start_animation(script::Vm& vm, std::uint16_t e, std::uint16_t entry);
+    // Game Over ($8EE2B9-$8EE2EA): Steuerung ruht (+$10 Bit 6), die Animation wiederholt sich (+$12 Bit 8), Eintrag
+    // entry wie set_animation und gleich ein Takt ($9080D2).
+    void pose(script::Vm& vm, std::uint16_t e, std::uint16_t entry);
     // $90CD19: Paletten aus dem Typ; $90CD7F eine Effektzeile für die Figur.
     void npc_palette(script::Vm& vm, std::uint16_t e);
     void entity_palette(script::Vm& vm, std::uint16_t e, std::uint16_t ptr);

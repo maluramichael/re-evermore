@@ -231,6 +231,17 @@ void ActorEngine::teleport_party(Vm& vm, std::uint16_t x, std::uint16_t y) {
     }
 }
 
+void ActorEngine::pose(Vm& vm, std::uint16_t e, std::uint16_t entry) {
+    constexpr std::uint16_t kNoControl = 0x0040, kRepeat = 0x0100;
+    vm.w16(e + kState, u16(vm.r16(e + kState) | kNoControl));
+    vm.w16(e + kFlags, u16(vm.r16(e + kFlags) | kRepeat));
+    set_animation(vm, e, entry);
+    const int unsupported = pass_.unsupported();
+    pass_.animate(vm.mem, grid ? grid() : CollisionGrid{}, e);
+    if (pass_.unsupported() != unsupported) return vm.fail(pass_.last_unsupported());
+    apply_palette_requests(vm);
+}
+
 void ActorEngine::place(Vm& vm, std::uint16_t e, std::uint16_t x, std::uint16_t y) {
     // $8FC266: Ebene aus der alten (+$18) und dem Kollisionswort am Ziel ($8FA8C5).
     std::uint16_t level = vm.r16(e + kLevel);

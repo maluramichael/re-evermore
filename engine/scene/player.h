@@ -54,6 +54,7 @@ struct FieldEvent {
         Death,    // Todesskript der Figur ($9084D7, $8CD232)
         Removed,  // ein besiegtes Monster geht aus der Kette ($8FB28F)
         HudHp,    // die HP der Figur haben sich geändert ($8F911A)
+        Down,     // Junge oder Hund ist gefallen: Palette der Figur neu ($90CDFF)
     };
     Kind kind = Kind::Step;
     std::uint16_t script = 0;  // Skriptnummer (Auslöserliste bzw. +$66), bei Talk/Ring die Figur

@@ -56,7 +56,10 @@ public:
     SceneInfo info() const override;
     int song() const override;
     std::span<const SoundCommand> sounds() const override;
-    SceneExit exit() const override { return SceneExit::None; }
+    // Nur nach dem Game Over: Neustart oder Namenseingabe mit neuem Spiel.
+    SceneExit exit() const override;
+    // Nur für Retry: Spielzustand und SNES-Ausgabe für Namenseingabe und neues Spiel (game/scene_carry.h).
+    std::shared_ptr<const SceneCarry> carry() const override;
     // Die Kartenansicht kopiert sich; das Spiel spielt seine Eingaben vom Eintritt an nach (die Skriptbefehle zeigen
     // auf die Szene).
     std::unique_ptr<Scene> clone() const override;

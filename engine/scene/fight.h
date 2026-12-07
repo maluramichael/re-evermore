@@ -43,7 +43,11 @@ struct Suffered {
 struct Death {
     std::uint16_t action = 0;  // 0 = keine
     std::optional<std::uint16_t> script;
+    bool down = false;  // Junge oder Hund ist gefallen: ihre Palette lädt die Szene neu ($90CDFF)
 };
+
+// $143E: nicht 0 und nicht $FFFF: der Junge ist gefallen, der nächste Durchlauf beginnt das Game Over ($8EE41F).
+inline constexpr std::size_t kGameOverRequest = 0x143E;
 
 class Fight final : private combat::RandomSource {
 public:
@@ -67,7 +71,9 @@ public:
     // $8FC150 nach einem Fehlschlag: Eintrag der Ausweich-Animation, 0 = keine; ohne sie steht "daneben" über ihr.
     std::uint16_t evade(std::uint16_t address, ActorBlock& block);
     // $9084C4 (Befehl $4F bei HP 0): Todesskript, dann für ein Monster Erfahrung, Geld und Beutewurf (mit Beute wird
-    // es ansprechbar). Junge und Hund sterben ohne Nachbau.
+    // es ansprechbar). Junge und Hund: mit Todesskript tut das Original sonst nichts (das Skript entscheidet, auf Karte
+    // 70 heilt es), ohne Skript fallen sie: der Hund bleibt liegen (scene/partner), mit dem Jungen endet das Spiel
+    // (kGameOverRequest).
     Death die(std::uint16_t address, ActorBlock& block);
     // $8FBFC0: Stärke eines Hiebs oder Schusses dieser Figur nach ihrer Ladung.
     std::uint16_t power(std::uint16_t address, const ActorBlock& block) const;
@@ -83,6 +89,7 @@ private:
     bool target_of(const Blow& blow, const ActorBlock& attacker, std::uint16_t target) const;
     bool apply(const Blow& blow, ActorBlock& attacker, std::uint16_t target);
     bool roll(const Blow& blow, ActorBlock& attacker, std::uint16_t target);
+    void fall(std::uint16_t address, ActorBlock& block, Death& death);
     void reward(const combat::FighterStats& monster);
     void gain(combat::PartyMember who, std::uint32_t reward);
     void wound(const Blow& blow, const ActorBlock& attacker, std::uint16_t target, std::uint16_t power);

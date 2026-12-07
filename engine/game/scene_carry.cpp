@@ -4,8 +4,10 @@
 #include <cstddef>
 
 #include "core/bytes.h"
+#include "scene/fight.h"
 #include "scene/hud.h"
 #include "script/memory.h"
+#include "script/text_box.h"
 
 namespace evermore::game {
 namespace {
@@ -47,6 +49,22 @@ std::shared_ptr<const SceneCarry> carry_from_title(const BootScene& boot, Bytes 
     c->memory[script::kMusicVolume] = boot.sound().volume;
     c->memory[script::kVolumeStep] = boot.sound().fade;
     c->memory[script::kApuCounter] = boot.sound().counter;
+    return c;
+}
+
+std::shared_ptr<const SceneCarry> carry_for_retry(const ScriptMap& map) {
+    constexpr std::size_t kRetryByte = script::kVarsA + (0x499 >> 3);
+    constexpr std::uint8_t kRetryBit = 1 << (0x499 & 7);
+    constexpr std::size_t kMessageHead = 0x0B2F, kMessageTail = 0x0B31;
+    auto c = std::make_shared<SceneCarry>();
+    c->field = map.field_snes().carry();
+    c->memory = map.script().mem;
+    c->memory.resize(script::kWramSize, 0);
+    write_palette_buffer(map.field(), c->memory);
+    c->memory[kRetryByte] |= kRetryBit;
+    for (const std::size_t a : {std::size_t{script::kMessageTimer}, kMessageHead, kMessageTail, kGameOverRequest})
+        write_u16(c->memory, a, 0);
+    c->memory[script::kVolumeStep] = 0;
     return c;
 }
 

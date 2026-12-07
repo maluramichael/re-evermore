@@ -30,6 +30,8 @@
 #include "scene/field_target.h"
 #include "scene/flight.h"
 #include "scene/flight_snes.h"
+#include "scene/game_over.h"
+#include "scene/game_over_snes.h"
 #include "scene/map_snes.h"
 #include "scene/page_snes.h"
 #include "scene/ring_snes.h"
@@ -85,6 +87,8 @@ public:
     bool flying() const { return flight_.has_value(); }
     // Der laufende Flug, sonst nullptr.
     const Flight* flight() const { return flight_ ? &*flight_ : nullptr; }
+    // Das Game Over nach dem Tod des Jungen, sonst nullptr; mit Phase Done ist die Karte zu Ende.
+    const GameOver* game_over() const { return over_ ? &*over_ : nullptr; }
     const script::Vm& script() const { return vm_; }
     int map() const { return vm_.r16(script::kMap); }
     const Field& field() const { return *field_; }
@@ -199,6 +203,12 @@ private:
     void leave_flight();
     void restore_after_flight(int box);
     void search_paths();
+    // Tod (script_map_death.cpp): Heilbefehl $95, Beginn und je Bild ein Schritt des Game Over.
+    void install_heal_op();
+    void start_game_over();
+    void lay_down();
+    void game_over_frame();
+    void play_figure_sounds();
     void draw_hud_boxes(int next);
     void inner_pass();
     void continue_pass();
@@ -243,6 +253,8 @@ private:
     const FlightData* flight_data_ = nullptr;  // nur mit Spielerfigur
     std::optional<Flight> flight_;
     std::optional<FlightSnes> flight_out_;  // mit flight_ gesetzt
+    std::optional<GameOver> over_;
+    std::optional<GameOverSnes> over_out_;  // mit over_ gesetzt, außer ohne Bild beim Tod
     int clear_waits_ = 0;
     TextStep text_step_ = TextStep::Done;
     std::vector<Wait> waits_;  // ausstehende Bildwarten, vorn das nächste

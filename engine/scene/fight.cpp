@@ -1,5 +1,6 @@
 #include "scene/fight.h"
 
+#include <array>
 #include <format>
 #include <optional>
 
@@ -37,6 +38,7 @@ constexpr std::size_t kBoyExperience = 0x0A49, kBoyLevel = 0x0A50, kDogExperienc
 constexpr std::size_t kNextLevel = 0x94, kHidden = 0x2261, kMoney = 0x0AC6, kCurrency = 0x2348;
 constexpr std::uint16_t kMoneyMessage = 500;  // ab so viel meldet das Original das Geld in einem Fenster
 constexpr std::uint16_t kWaitFrames = 20;     // +$38 nach einem Wurf
+constexpr std::array<std::size_t, 4> kStatusSlots = {0x46, 0x4C, 0x52, 0x58};  // Junge und Hund
 
 // Felder des Figurenblocks mit ihrer Bedeutung im Kampf.
 constexpr std::size_t at(ActorWord w) {
@@ -84,7 +86,7 @@ Death Fight::die(std::uint16_t address, ActorBlock& block) {
         death.script = block.get(ActorWord::NpcScript);  // vor der Beute, die +$66 ersetzt
     }
     if (address >= kBoy) {
-        unsupported_ = "Tod von Junge oder Hund ($9084E4)";
+        if (!death.script) fall(address, block, death);  // $9084DB: mit Skript geht es ohne weiteres zurück
         return death;
     }
     const combat::FighterStats monster = stats(block.get(ActorWord::Stats));
@@ -97,6 +99,23 @@ Death Fight::die(std::uint16_t address, ActorBlock& block) {
     block.set(ActorWord::NpcScript, r16(kLootScript));
     death.action = monster.death_with_loot;
     return death;
+}
+
+// $9084E4-$90855C.
+void Fight::fall(std::uint16_t address, ActorBlock& block, Death& death) {
+    if (block.get(ActorWord::Revive) != 0) {
+        unsupported_ = "Wiederbelebung ($9084F0)";  // kommt aus der Alchemie, die es noch nicht gibt
+        return;
+    }
+    // $91BA16: Palettenzeile wieder die der Figur ($90CDFF: +$75 nach +$0C und +$74), die vier Plätze der Zustände
+    // ($FFFF = frei) leer.
+    const auto row = static_cast<std::uint8_t>(block.get(ActorWord::Palette) >> 8);
+    block.set(ActorWord::Attributes, wrap16((block.get(ActorWord::Attributes) & 0xFF00) | row));
+    block.set(ActorWord::Palette, wrap16(row * 0x0101));
+    for (const std::size_t slot : kStatusSlots)
+        if (block.word(slot) != 0xFFFF) unsupported_ = "Zustände beim Tod ($91BA16)";
+    death.down = true;
+    if (address != kDog) w16(kGameOverRequest, address);  // $908559
 }
 
 // $8F827A und $8F8669.

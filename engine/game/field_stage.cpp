@@ -7,6 +7,7 @@
 
 #include "core/bytes.h"
 #include "core/log.h"
+#include "game/scene_carry.h"
 #include "gfx/ppu.h"
 #include "scene/hud.h"
 #include "scene/pad.h"
@@ -191,6 +192,17 @@ void FieldStage::compose_view() {
     } else {
         v.out.write_view(v.field, v.ppu);
     }
+}
+
+SceneExit FieldStage::exit() const {
+    const GameOver* over = play_ ? play_->game_over() : nullptr;
+    if (!over || over->phase != GameOver::Phase::Done) return SceneExit::None;
+    return over->end == GameOver::End::NewGame ? SceneExit::Retry : SceneExit::Title;
+}
+
+std::shared_ptr<const SceneCarry> FieldStage::carry() const {
+    if (exit() != SceneExit::Retry) return nullptr;
+    return carry_for_retry(*play_);
 }
 
 std::span<const std::uint8_t> FieldStage::wram() const {

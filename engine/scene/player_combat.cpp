@@ -33,6 +33,7 @@ bool FieldActors::die(ActorBlock& block) {
     const Death death = f.die(current_, block);
     if (!f.unsupported().empty()) note(f.unsupported());
     if (death.script) defer({FieldEvent::Kind::Death, *death.script, current_});
+    if (death.down) defer({FieldEvent::Kind::Down, 0, current_});
     return death.action != 0 && block.switch_script(action_script(rom_, death.action));
 }
 

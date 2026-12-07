@@ -21,8 +21,9 @@ namespace evermore::game {
 
 enum class SceneKind : std::uint8_t { Boot, NameEntry, LoadSelect, Intro, Field };
 
-// Wohin der Ablauf nach dieser Szene geht.
-enum class SceneExit : std::uint8_t { None, NameEntry, LoadSelect, Field };
+// Wohin der Ablauf nach dieser Szene geht. Title und Retry kommen aus dem Game Over: Neustart mit Logo und Titel,
+// bzw. Namenseingabe und neues Spiel, das gleich wieder im Dschungel beginnt (scene/game_over.h).
+enum class SceneExit : std::uint8_t { None, NameEntry, LoadSelect, Field, Title, Retry };
 
 struct SceneInfo {
     int map = -1;  // Karte ($0ADB), -1 ohne Karte

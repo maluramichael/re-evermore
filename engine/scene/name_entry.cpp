@@ -122,12 +122,15 @@ TextWindow menu_window(int width, int height, int top, int line_gap) {
     return t;
 }
 
-NameEntryState::NameEntryState(const NameEntryData& data, int first_frame, Who who, From from)
+NameEntryState::NameEntryState(const NameEntryData& data, int first_frame, Who who, From from,
+                               const std::vector<std::uint8_t>& name)
     : d_(data),
       from_(from),
       frame_(first_frame),
       first_(first_frame),
-      name_(who == Who::Boy ? data.default_boy : data.default_dog),
+      name_(!name.empty()     ? name
+            : who == Who::Boy ? data.default_boy
+                              : data.default_dog),
       name_win_(menu_window(kNameWinWidth, kNameWinHeight, kNameWinTop, 1)) {
     if (!name_.empty()) {
         std::vector<std::uint8_t> nm = name_;

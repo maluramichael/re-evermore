@@ -59,6 +59,7 @@ enum class ActorWord : std::uint8_t {
     HudSlot = 0x8E,
     Attached3 = 0x98,
     LastDamage = 0xAA,  // Junge und Hund: letzter Schaden ($8FC1F5)
+    Revive = 0xAC,      // Junge und Hund: nicht 0 = die Figur steht beim nächsten Tod wieder auf ($9084EB)
 };
 
 }  // namespace evermore

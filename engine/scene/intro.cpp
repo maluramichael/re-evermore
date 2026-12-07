@@ -81,7 +81,10 @@ void IntroScene::keep_previous_grid(std::span<const std::uint8_t> bank7f) {
 }
 
 bool IntroScene::done() const {
-    return map() == 70 && vm_.r16(script::kList) == 0 && !vm_.suspended();
+    constexpr std::uint16_t kRetryByte = script::kVarsA + (0x499 >> 3);
+    const bool retry = (vm_.mem[kRetryByte] & (1u << (0x499 & 7))) != 0;
+    const int end = retry ? kRetryMap : 70;
+    return map() == end && vm_.r16(script::kList) == 0 && !vm_.suspended();
 }
 
 }  // namespace evermore

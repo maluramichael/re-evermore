@@ -31,6 +31,9 @@ void request_gear_again(script::Vm& vm);
 // Kolbenschlag auch $146A), die HP der Figur auf das neue Höchstmaß begrenzt.
 void refresh_party_values(std::span<std::uint8_t> wram, const combat::CombatRom& rom, combat::PartyMember who);
 
+// $90CDFF (Tod): die Palette der gefallenen Figur (Junge oder Hund) neu in ihre Zeile.
+void restore_party_palette(script::Vm& vm, ActorEngine& engine, std::uint16_t figure);
+
 // $90CC1F (Ende jedes Kartenladers): Farbe 15 der OBJ-Zeilen im Palettenpuffer 0, Merker der Zeilen 0-5 leer, Zeile 6
 // und 7 neu aus den Paletten von Junge ($0A2F) und Hund ($0A79), Farbe 190 aus $0F52.
 void load_party_palettes(script::Vm& vm, ActorEngine& engine);

@@ -47,7 +47,7 @@ SceneExit BootStage::exit() const {
 }
 
 std::unique_ptr<Scene> BootStage::clone() const {
-    auto copy = std::make_unique<BootStage>(data_);
+    auto copy = std::make_unique<BootStage>(data_, restarted_);
     for (const std::uint16_t b : inputs_) copy->step(b);
     return copy;
 }

@@ -267,6 +267,14 @@ void request_gear_again(Vm& vm) {
     if (vm.r16(kDogGearNew) == 0) vm.w16(kDogGearNew, vm.r16(kDogGear));
 }
 
+void restore_party_palette(Vm& vm, ActorEngine& engine, std::uint16_t figure) {
+    const bool boy = figure == script::kBoyEntity;
+    const int row = boy ? kBoyPaletteRow : kDogPaletteRow;
+    const std::uint16_t palette = vm.r16(u16((boy ? kBoyRecord : kDogRecord) + 0x09));
+    vm.w16(u16(kPalCache + 2 * row), palette);
+    engine.load_palette(vm, row, palette);
+}
+
 void load_party_palettes(Vm& vm, ActorEngine& engine) {
     constexpr std::uint16_t kRowLast = 0x62A5, kRowStep = 0x20;         // Farbe 15 der OBJ-Zeile 0
     constexpr std::uint16_t kGlowColor = 0x6303, kGlowSource = 0x0F52;  // Farbe 190

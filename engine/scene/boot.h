@@ -62,7 +62,11 @@ public:
     // beim Start der Titelszene (Bild 506). Auf echter Hardware hängt er von PPU-Zählern und offenem Bus beim
     // Einschalten ab ($8081A1); Vorgabe ist der Stand im Orakel (Mesen2, RAM mit Nullen).
     static constexpr std::array<std::uint16_t, 4> kOracleRngSeed = {0x75FA, 0xEF97, 0xB9C8, 0xB6CD};
-    BootScene(const BootData& data, Bytes rom, std::array<std::uint16_t, 4> rng_seed = kOracleRngSeed);
+    // Restart: der Neustart nach dem Game Over ($8084C9, Bootart 1): das Logo ($80B5B1) beenden B, Y, Select, Start,
+    // A, X, L oder R, und nach dem Logo folgt gleich der Titel (der Treiber wird nicht neu hochgeladen).
+    enum class Kind : std::uint8_t { PowerOn, Restart };
+    BootScene(const BootData& data, Bytes rom, std::array<std::uint16_t, 4> rng_seed = kOracleRngSeed,
+              Kind kind = Kind::PowerOn);
     // Die Handler der Skript-VM zeigen auf die eigene Karte: nicht kopieren, nicht verschieben.
     BootScene(const BootScene&) = delete;
     BootScene& operator=(const BootScene&) = delete;
@@ -127,6 +131,8 @@ public:
 
 private:
     void reset_registers();
+    // Neustart: Knopf im Logo und der Sprung vom Ende des Logos zum Aufbau des Titels.
+    void restart_logo(std::uint16_t pad_new);
     void nmi_copy();
     void logo_registers();
     void logo_upload_presents();
@@ -152,6 +158,9 @@ private:
     PpuRegWriter writer_;
     TilemapMirror bg3_;  // $7F:C800, BG3-Tilemap der Engine-Initialisierung
     NmiShadows sh_;      // Schattenregister im WRAM ($0106, $010E-$011D, $0122-$0124)
+    Kind kind_ = Kind::PowerOn;
+    int skip_fade_ = -1;  // Stufen bis zum Abschalten nach einem Knopf im Logo ($80B708), -1 = keiner
+    bool skipped_ = false;
     int frame_ = 1;
     int lost_ = 0;  // Bilder, die das Original länger brauchte (PassInput::frames, nur mit rng_source)
     bool nmi_on_ = false;

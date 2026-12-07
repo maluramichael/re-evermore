@@ -25,8 +25,12 @@ constexpr int kNameSongDelay = 2187 - 2173;
 // Karte): ein Schnappschuss spielt die Eingaben seit dem Einschalten in einer neuen Szene nach.
 class BootStage final : public Scene {
 public:
-    explicit BootStage(const GameData& data)
-        : data_(data), boot_(std::make_unique<BootScene>(data.boot(), data.rom())) {}
+    // restarted: Neustart nach dem Game Over (Logo überspringbar, BootScene::Kind::Restart) statt Einschalten.
+    explicit BootStage(const GameData& data, bool restarted = false)
+        : data_(data),
+          restarted_(restarted),
+          boot_(std::make_unique<BootScene>(data.boot(), data.rom(), BootScene::kOracleRngSeed,
+                                            restarted ? BootScene::Kind::Restart : BootScene::Kind::PowerOn)) {}
     BootStage(GameData&&) = delete;  // hält eine Referenz auf die Daten
 
     SceneKind kind() const override { return SceneKind::Boot; }
@@ -53,6 +57,7 @@ public:
 
 private:
     const GameData& data_;
+    bool restarted_ = false;
     std::unique_ptr<BootScene> boot_;
     std::vector<std::uint16_t> inputs_;  // Tasten je Schritt seit dem Einschalten, für clone()
     std::uint16_t held_ = 0;             // Tasten des vorigen Schritts, für die neu gedrückten
@@ -63,9 +68,11 @@ public:
     // start, first_frame: Ende der vorigen Szene. inherited_song: Lied der vorigen Szene, es läuft weiter, bis
     // die Namenseingabe ihr eigenes startet (nur aus dem Titel; aus dem Lademenü startet sie keins). carry: Übergabe
     // der vorigen Szene, die Namenseingabe reicht sie mit dem Namen weiter.
+    // name: Vorgabe im Namensfeld (nach dem Game Over der bisherige Name), leer wie nach dem Titel.
     NameStage(const GameData& data, const PpuState& start, int first_frame, NameEntryScene::From from,
-              int inherited_song, std::shared_ptr<const SceneCarry> carry = nullptr)
-        : scene_(data.name_entry(), start, first_frame, NameEntryScene::Who::Boy, from),
+              int inherited_song, std::shared_ptr<const SceneCarry> carry = nullptr,
+              const std::vector<std::uint8_t>& name = {})
+        : scene_(data.name_entry(), start, first_frame, NameEntryScene::Who::Boy, from, name),
           inherited_song_(inherited_song),
           carry_in_(std::move(carry)) {}
 

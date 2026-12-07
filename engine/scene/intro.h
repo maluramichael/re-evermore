@@ -22,6 +22,9 @@ public:
     // Karten des Vorspanns in der Reihenfolge der Kartenwechsel; der Aufrufer liest sie vor dem Spieltakt (read_room
     // wirft bei kaputten Daten) und reicht sie über RoomLookup herein.
     static constexpr std::array<int, 5> kMaps = {49, 2, 50, 3, 70};
+    // Nach einem Game Over mit Flag $499 springt das Startskript von Karte 49 gleich in den Dschungel (Karte 56), dort
+    // endet der Film.
+    static constexpr int kRetryMap = 56;
     // Im Orakel lädt das Spiel Karte 49 in Bild 2619 (neues Spiel, Lader in der Zwangsaustastung); der erste
     // Durchlauf der Hauptschleife ist dort Bild 2647. Gemessen (secret-of-evermore-re
     // tools/mesen/intro_loader_waits.lua): bis Bild 2645 nur Rechenzeit, die baut die Engine nicht nach (docs/plan.md,
@@ -45,7 +48,8 @@ public:
     void step(std::uint16_t buttons = 0) { ScriptMap::step(buttons); }
     // Takt ($0B19) des ersten Durchlaufs: der Zähler aus dem übergebenen Speicher plus eins.
     std::uint32_t first_pass_tick() const { return first_pass_tick_; }
-    // Das Skript von Karte 70 ist zu Ende: der Spieler hat die Kontrolle (Prüfpunkt erste-spielbare-karte).
+    // Das Skript von Karte 70 (nach einem Game Over: des Dschungels) ist zu Ende: der Spieler hat die Kontrolle
+    // (Prüfpunkt erste-spielbare-karte).
     bool done() const;
 
     // Wird zu Beginn jedes Durchlaufs gerufen (nach $0B19++, vor dem Läufer), wie der Mitschnitt ihn aufnimmt.

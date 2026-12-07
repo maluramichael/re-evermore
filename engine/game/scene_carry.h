@@ -9,8 +9,14 @@
 #include "game/scene.h"
 #include "scene/boot.h"
 #include "scene/field.h"
+#include "scene/script_map.h"
 
 namespace evermore::game {
+
+// Nach einem Game Over mit Flag $496 ($808C02 ff.): der Spielzustand der Karte, wie er steht (der Hund heißt danach
+// "his dog"), mit Flag $499 ($808C9A), an dem das Startskript des neuen Spiels in den Dschungel springt; ohne
+// Meldungen und ohne die Anforderung des Game Over ($808CC1: $8CAED7, STZ $143E).
+std::shared_ptr<const SceneCarry> carry_for_retry(const ScriptMap& map);
 
 // Titelszene am Ende: Speicher ihrer Skript-VM, Palettenpuffer ihrer Karte, Lautstärke und Kommandozähler des Tons;
 // dazu getrennt die SNES-Ausgabe der Karte (Bank $7F, Streaming-Puffer) und der Name, den der Hund aus der rom bekommt.

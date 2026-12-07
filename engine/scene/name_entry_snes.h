@@ -53,9 +53,10 @@ public:
     // first_frame: Bild, in dem das Spiel die Namenseingabe aufbaut (nach dem Titel 2173). start: Bildzustand am
     // Anfang dieses Bildes (Ende der vorigen Szene).
     NameEntryScene(const NameEntryData& data, const PpuState& start, int first_frame, Who who = Who::Boy,
-                   From from = From::Title)
-        : state_(data, first_frame, who, from), snes_(data, start) {}
-    NameEntryScene(NameEntryData&&, const PpuState&, int, Who = Who::Boy, From = From::Title) = delete;
+                   From from = From::Title, const std::vector<std::uint8_t>& name = {})
+        : state_(data, first_frame, who, from, name), snes_(data, start) {}
+    NameEntryScene(NameEntryData&&, const PpuState&, int, Who = Who::Boy, From = From::Title,
+                   const std::vector<std::uint8_t>& = {}) = delete;
 
     int frame() const { return state_.frame(); }
     const PpuState& state() const { return snes_.ppu(); }

@@ -1,6 +1,7 @@
 // Der Hund als Begleiter ($8FD03D, Typ 6): Ziel seiner Spur (+$98) ist der Junge; je nach Länge der Spur läuft, geht
 // oder rennt er ($8FD169); mit einem Ziel in Sicht kämpft er ($8FD07F), sonst ruht er: stehen, sich umsehen, ein
-// paar Schritte ($8FD0A1). Nicht nachgebaut: KP 0 und L oder R gehalten; sie melden sich.
+// paar Schritte ($8FD0A1). Ohne KP bleibt er liegen und kommt nur nach, wenn der Junge weit weg ist ($8FD236).
+// Nicht nachgebaut: L oder R gehalten; das meldet sich.
 #include "scene/figure_ram.h"
 #include "scene/steering.h"
 
@@ -17,7 +18,7 @@ constexpr std::size_t kLimits = 0x146C;  // vier Wörter: weit, gehen, losgehen,
 constexpr std::size_t kSight = 0x0B0D;   // Sichtstufe des Hundes für Ziele
 constexpr std::size_t kForcedTarget = 0x1451;
 // $1445-$144F: Aktionseinträge der Ausrüstung ($8F9441).
-constexpr std::size_t kActStand = 0x1445, kActWalk = 0x1447, kActRest = 0x144B, kActStep = 0x144D;
+constexpr std::size_t kActStand = 0x1445, kActWalk = 0x1447, kActDown = 0x1449, kActRest = 0x144B, kActStep = 0x144D;
 constexpr std::size_t kDogChargeNow = 0x4F65;
 constexpr std::uint16_t kPadShoulder = 0x0030;
 constexpr std::uint16_t kTargetState = 0x0100, kTargetMask = 0x4106, kTargetHidden = 0x0040;
@@ -25,7 +26,13 @@ constexpr std::uint16_t kTargetListed = 0x0300;                // aktiv oder war
 constexpr std::uint16_t kFound = 0x0020, kPointPath = 0x1000;  // $3C12: Weg steht; Block aus $8F9855
 constexpr std::size_t kFlagsAt = 0x3C12;
 // +$78 des Hundes
-constexpr std::uint16_t kRun = 1, kWalk = 2, kRest = 0x0B, kStep = 0x0C, kTurn = 0x0D;
+constexpr std::uint16_t kRun = 1, kWalk = 2, kDown = 0x0A, kRest = 0x0B, kStep = 0x0C, kTurn = 0x0D;
+
+// Folgeabstände in Zellen: weit, gehen, losgehen, nah ($8FD169, ohne KP $8FD236); in engen Räumen ($23C3) eigene.
+struct Limits {
+    std::uint16_t far, walking, start, near;
+};
+constexpr Limits kNarrowLimits{4, 3, 3, 1}, kWideLimits{10, 6, 8, 3}, kDownLimits{13, 10, 8, 4};
 
 struct Dog {
     FieldActors& actors;
@@ -51,10 +58,9 @@ void set_off(Dog& d, std::uint16_t mode) {
     d.actors.walk(d.block);
 }
 
-// $8FD169: true, wenn der Hund diesen Takt der Spur folgt.
-bool follow(Dog& d) {
-    const bool narrow = d.r16(kNarrow) != 0;
-    const std::uint16_t far = narrow ? 4 : 10, walking = narrow ? 3 : 6, start = narrow ? 3 : 8, near = narrow ? 1 : 3;
+// $8FD1A0: true, wenn der Hund diesen Takt der Spur folgt; wide sind die Abstände außerhalb enger Räume.
+bool follow(Dog& d, const Limits& wide) {
+    const auto [far, walking, start, near] = d.r16(kNarrow) != 0 ? kNarrowLimits : wide;
     d.w16(kLimits, far);
     d.w16(kLimits + 2, walking);
     d.w16(kLimits + 4, start);
@@ -222,6 +228,14 @@ void idle(Dog& d) {
     rest(d);
 }
 
+// $8FD236: ohne KP. Er gibt seinen Weg frei und liegt (Eintrag $1449), außer der Junge ist ihm weit voraus.
+void down(Dog& d) {
+    d.control.release(d.figure);
+    if (follow(d, kDownLimits)) return;
+    d.state(kDown);
+    d.actors.start_action(d.block, d.r16(kActDown));
+}
+
 }  // namespace
 
 void ScriptSteering::partner(FieldActors& actors, std::uint16_t actor, ActorBlock& block, std::uint16_t control) {
@@ -232,10 +246,14 @@ void ScriptSteering::partner(FieldActors& actors, std::uint16_t actor, ActorBloc
     Dog d{actors, block, c, figure, control};
     c.use(control);  // $8FD048
     c.aim_at(FigureRef(actors.wram(), actors::kBoy), control);
-    if (block.get(ActorWord::Hp) == 0) return actors.note("Hund ohne KP ($8FD236)");
+    if (block.get(ActorWord::Hp) == 0) {
+        down(d);
+        if (!c.unsupported.empty()) actors.note(c.unsupported);
+        return;
+    }
     const bool shoulder = (actors.pad_held() & kPadShoulder) != 0;
     if (shoulder && d.r16(kNarrow) == 0) return actors.note("Hund mit L oder R ($8FCFAD)");
-    if (!follow(d)) {
+    if (!follow(d, kWideLimits)) {
         if (shoulder) return actors.note("Hund mit L oder R ($8FCFAD)");
         if (!fight(d, actors)) idle(d);
     }

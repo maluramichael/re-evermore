@@ -27,6 +27,7 @@ add_library(evermore_engine STATIC
   scene/load_menu.cpp scene/load_menu.h
   scene/title_script.cpp scene/title_script.h scene/title_script_actors.cpp scene/title_script_actors.h
   scene/effects.cpp scene/effects.h scene/fight.cpp scene/fight.h scene/numbers.cpp scene/numbers.h
+  scene/game_over.h scene/game_over_snes.cpp scene/game_over_snes.h scene/script_map_death.cpp
   scene/charge_glow.cpp scene/charge_glow.h
   scene/intro.cpp scene/intro.h scene/text_screen.h scene/text_screen_snes.cpp scene/text_screen_snes.h
   scene/script_map.cpp scene/script_map_load.cpp scene/script_map_host.cpp scene/script_map.h

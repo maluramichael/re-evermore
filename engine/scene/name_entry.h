@@ -86,8 +86,11 @@ public:
     // Namensfenster $7E:0379: 13x2 Kacheln, erste Textzeile 2.
     static constexpr int kNameWinWidth = 13, kNameWinHeight = 2, kNameWinTop = 2;
 
-    NameEntryState(const NameEntryData& data, int first_frame, Who who, From from);
-    NameEntryState(NameEntryData&&, int, Who, From) = delete;  // hält eine Referenz auf die Daten
+    // name: was schon im Namensfeld steht (nach dem Game Over der bisherige Name), leer: die Vorgabe der ROM.
+    NameEntryState(const NameEntryData& data, int first_frame, Who who, From from,
+                   const std::vector<std::uint8_t>& name = {});
+    NameEntryState(NameEntryData&&, int, Who, From,
+                   const std::vector<std::uint8_t>& = {}) = delete;  // hält eine Referenz auf die Daten
 
     // Ein Bild weiter; buttons: im laufenden Bild abgefragt.
     void step(std::uint16_t buttons);

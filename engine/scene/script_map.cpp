@@ -22,7 +22,7 @@ using script::Vm;
 namespace {
 constexpr std::uint16_t kRunnerGuard = 0x1438;
 constexpr std::uint16_t kPaletteHold = 0x22EB;
-constexpr std::uint16_t kSkipFigures = 0x143E;  // $FFFF: Durchlauf ohne Läufer und Figuren ($8EE41F)
+constexpr std::uint16_t kSkipFigures = kGameOverRequest;  // $FFFF: Durchlauf ohne Läufer und Figuren ($8EE41F)
 constexpr std::uint16_t kSlotLevel = 9, kTriggerLevel = 0x2427;
 // Sechs Steuerblöcke zu je acht Phasen ($8F97C8).
 constexpr int kSearchSteps = 48;
@@ -43,6 +43,7 @@ ScriptMap::ScriptMap(Bytes rom, RoomLookup rooms, std::span<const std::uint8_t> 
     std::copy_n(memory.begin(), std::min(memory.size(), vm_.mem.size()), vm_.mem.begin());
     script::install_common_ops(vm_, *this);
     install_actor_ops(vm_, actors_);
+    install_heal_op();
     actors_.grid = [this] { return grid(); };
 }
 
@@ -81,8 +82,9 @@ MapHandover ScriptMap::handover() const {
 }
 
 std::unique_ptr<ScriptMap> ScriptMap::copy() const {
-    // Ein Flug unterbricht den Läufer ebenfalls (vm_.suspended()).
-    if (!waits_.empty() || writer_ || pass_rest_ || page_ || target_ || vm_.suspended() || !field_) return nullptr;
+    // Ein Flug unterbricht den Läufer ebenfalls (vm_.suspended()). Das Game Over spielt FieldStage nach.
+    if (!waits_.empty() || writer_ || pass_rest_ || page_ || target_ || over_ || vm_.suspended() || !field_)
+        return nullptr;
     std::unique_ptr<ScriptMap> c(new ScriptMap(rom_, rooms_, vm_.mem, out_, frame_));
     c->vm_.copy_state(vm_);
     c->actors_.copy_state(actors_);
@@ -135,6 +137,7 @@ void ScriptMap::step(std::uint16_t buttons) {
         compose();
     }
     if (frame_ < first_pass_frame_) return;  // Lader des neuen Spiels, Bild abgeschaltet
+    if (over_) return game_over_frame();
     if (flight_) return flight_frame();
     if (pass_rest_) {
         const std::function<void()> rest = std::move(pass_rest_);
@@ -163,6 +166,7 @@ void ScriptMap::step(std::uint16_t buttons) {
     }
     if (ring_pass()) return;
     begin_pass();
+    if (over_) return game_over_frame();
     vm_.run_slots();
     after_runner();
 }
@@ -170,6 +174,9 @@ void ScriptMap::step(std::uint16_t buttons) {
 void ScriptMap::begin_pass() {
     vm_.count_tick();
     pass_begins();
+    // $8EE41F: der Junge ist im vorigen Durchlauf gefallen.
+    const std::uint16_t down = vm_.r16(kGameOverRequest);
+    if (!over_ && down != 0 && down != 0xFFFF) start_game_over();
 }
 
 void ScriptMap::after_runner() {
@@ -212,6 +219,10 @@ void ScriptMap::figure_pass() {
     } else {
         actors_.tick_standing(vm_, frames);
     }
+    play_figure_sounds();
+}
+
+void ScriptMap::play_figure_sounds() {
     for (const AnimSound& s : actors_.figure_pass().take_sounds()) {
         if (s.params)
             send_apu(kSoundSfxParams, s.value);
@@ -254,6 +265,9 @@ void ScriptMap::start_event(const FieldEvent& e) {
             break;
         case FieldEvent::Kind::HudHp:
             redraw_hp(e.actor);
+            break;
+        case FieldEvent::Kind::Down:
+            restore_party_palette(vm_, actors_, e.actor);
             break;
     }
 }

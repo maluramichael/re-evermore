@@ -8,6 +8,7 @@
 #include "game/field_stage.h"
 #include "game/intro_stage.h"
 #include "game/menu_stages.h"
+#include "script/memory.h"
 
 namespace evermore::game {
 
@@ -54,6 +55,17 @@ std::unique_ptr<Scene> Flow::next_scene() const {
                 return std::make_unique<IntroStage>(data_, s.next_first_frame(), s.song(), s.ppu(), intro_carry(s));
             if (s.kind() == SceneKind::Intro) return after_intro(s);
             return field_scene(s);
+        case SceneExit::Title:
+            return std::make_unique<BootStage>(data_, true);
+        case SceneExit::Retry: {
+            const auto carry = s.carry();
+            std::vector<std::uint8_t> name;
+            if (carry)
+                for (std::size_t i = script::kBoyName; i < script::kDogName && carry->memory[i] != 0; ++i)
+                    name.push_back(carry->memory[i]);
+            return std::make_unique<NameStage>(data_, s.ppu(), s.next_first_frame(), NameEntryScene::From::Title, 0,
+                                               carry, name);
+        }
     }
     return nullptr;
 }
@@ -67,11 +79,13 @@ std::shared_ptr<const SceneCarry> Flow::intro_carry(const Scene& s) const {
 }
 
 std::unique_ptr<Scene> Flow::after_intro(const Scene& s) const {
-    const Room* room = data_.room(kIntroEndMap);
-    if (!room) return nullptr;  // GameData lädt die Karten des Vorspanns immer
-    // Regulär zu Ende: Karte 70 übernimmt Zustand und Bild des Vorspanns wie aus einem Abzug (Figuren, Kamera, HUD,
+    // Nach einem Game Over springt das Startskript an den Dschungel (kRetryMap), sonst endet der Vorspann auf Karte 70.
+    const int end = s.info().map == IntroScene::kRetryMap ? IntroScene::kRetryMap : kIntroEndMap;
+    const Room* room = data_.room(end);
+    if (!room) return nullptr;  // GameData lädt die Karten des Vorspanns immer, den Dschungel beim ersten Zugriff
+    // Regulär zu Ende: die Karte übernimmt Zustand und Bild des Vorspanns wie aus einem Abzug (Figuren, Kamera, HUD,
     // Textfenster), die Spielerfigur steuert der Spieler.
-    if (const auto carry = s.carry(); carry && s.info().map == kIntroEndMap)
+    if (const auto carry = s.carry(); carry && s.info().map == end)
         if (auto field = FieldStage::after_script(data_, *room, s.next_first_frame(), *carry, s.ppu())) {
             field->set_pass_seam(map_seam_, search_seam_);
             return field;
