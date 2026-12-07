@@ -1,9 +1,7 @@
 # Siegesszene, zweite Welle, Flucht zur Kapsel, Flug, Absturz, Dschungel. Bis zur Karte 56 ohne Eingaben, dort
 # mit B durch die Textfenster, bis der Spieler wieder steuert, dann ein paar Schritte.
 #
-# Bekannte Lücken des Spiels in diesem Stand (S9 Teil 1, S10 offen):
-# der Mode-7-Flug ist bewusst ein schwarzes Ersatzbild,
-gap ESCAPE POD FLIGHT NOT BUILT YET
+# Bekannte Lücken des Spiels in diesem Stand (S10 offen):
 # die Wesen im Dschungel handeln noch nicht,
 gap Steuerung nach Typ ($8FCB75)
 # und ein Effekt dort fehlt.

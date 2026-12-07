@@ -11,7 +11,7 @@ Der Weg in Spielreihenfolge, so weit die Engine ihn hat. Beleg je Schritt: **gef
 | 5 | Zwei Guardbots steigen aus den Bodenklappen (Lied 45); abwarten, bis die Kontrolle zurück ist | gefahren |
 | 6 | Wer will: Statusring (Y) mit Player Status, Weapon Skill, Targeting, Window Edit, Control Prefs; Waffenring, Bazooka, Munition | gefahren |
 | 7 | Beide Guardbots besiegen: auf eine Linie mit ihnen laufen, hinsehen, B. Danach Siegesszene (Lied 26) | gefahren, Komplettlösung |
-| 8 | Weitere Guardbots, Flucht zur Kapsel, Flug (noch schwarz), Absturz: alles ohne Eingaben bis in den Dschungel | gefahren |
+| 8 | Weitere Guardbots, Flucht zur Kapsel, Flug, Absturz: alles ohne Eingaben bis in den Dschungel | gefahren |
 | 9 | Im Dschungel die Textfenster mit B weiterschalten, bis der Spieler wieder steuert; loslaufen | gefahren |
 | 10 | Südlicher Dschungel: nach Norden, dann Nordosten zum Ausgang des Walds; mit L und R wittert der Hund Zutaten | Komplettlösung, noch nicht gebaut |
 
