@@ -530,8 +530,8 @@ bool Driver::seq_loop_start() {
     return true;
 }
 
-// $1858: Schleife der Spur X am Ende? true: zurück an den Schleifenanfang bzw. hinter die Schleife (weiter bei
-// $1856), false: nächstes Ereignis lesen ($187D).
+// $1858: Schleife der Spur X am Ende? true: fertig, hinter die Schleife ($1BC5 JMP $1856, dort neu prüfen), false:
+// nächstes Ereignis lesen ($187D), auch nach dem Rücksprung an den Schleifenanfang ($1B82 JMP $187D).
 bool Driver::seq_loop_check() {
     X = m(ram::kTrack);
     t(3);
@@ -633,7 +633,9 @@ void Driver::seq_track(std::uint8_t) {
         if (pc == 0x1856) {
             mark(0x1856);
             if (seq_loop_check()) continue;
-            // Jeder Weg zurück an den Schleifenkopf setzt pc neu, der Wert hält nur die Adresse des Treibers fest.
+            // Kein Befehl springt nach $187D zurück, alle nach $1856 ($1754, $1A50, $1AA6, $1AFE, $1B5D, $1BC5, $1BD0);
+            // nach $187D führen nur $185D, $1870, $1877 und $1B82, alle in seq_loop_check. Der Wert wird deshalb nie
+            // gelesen und hält nur die Adresse des Treibers fest.
             // NOLINTNEXTLINE(clang-analyzer-deadcode.DeadStores)
             pc = 0x187D;
         }
