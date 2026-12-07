@@ -4,6 +4,9 @@
 // Menü (Esc), Laden aus Dateien verteilt über mehrere Durchläufe und Neustart der Szene. Tasten: debug/debug_keys.h.
 // Die Uhr steht außerhalb: update() bekommt, wie viele Logikbilder fällig sind, damit Tests den Ablauf ohne Echtzeit
 // durchspielen.
+//
+// Ton (game/sound_sink.h): jedes Logikbild treibt ihn um eine Taktlänge, mit den Kommandos und dem Lied der Szene aus
+// diesem Bild. Jeder Sprung (Start, Überspringen, Laden, Neustart, -goto, -load) geht über Game::jumped().
 #include <cstdint>
 #include <filesystem>
 #include <functional>
@@ -20,6 +23,7 @@
 #include "game/flow.h"
 #include "game/input.h"
 #include "game/replay.h"
+#include "game/sound_sink.h"
 #include "gfx/image.h"
 
 namespace evermore::game {
@@ -27,11 +31,9 @@ namespace evermore::game {
 struct GameSetup {
     int logic_hz = 60;
     KeyMap keys = KeyMap::defaults();
-    std::function<void(int song)> play_song;  // leer: stumm
-    std::function<void(int frame)> on_frame;  // nach jedem Durchlauf mit dem Bild der Szene (Ton), leer: nichts
-    std::function<void(const SoundCommand&)> send_sound;  // Kommando der Szene an den Ton, leer: keins
-    std::filesystem::path devstate_dir;                   // leer: Plätze nur im Speicher
-    std::string start;                                    // womit der Ablauf beginnt, für die Platz-Dateien
+    SoundSink* sound = nullptr;          // Ton, nullptr: stumm; muss länger leben als das Game
+    std::filesystem::path devstate_dir;  // leer: Plätze nur im Speicher
+    std::string start;                   // womit der Ablauf beginnt, für die Platz-Dateien
     std::string rom;  // SHA1 der geladenen ROM, für die Platz-Dateien (Plätze anderer ROMs lädt das Spiel nicht)
     // Zeit je Durchlauf für das Nachspielen eines Platzes aus einer Datei; 0: ein Logikbild je Durchlauf (Tests).
     double replay_budget_ms = 10.0;
@@ -42,8 +44,7 @@ struct GameSetup {
     bool skip_intro = false;
     IntroSeam intro_seam;  // nur Vergleich mit dem Orakel (game/flow.h), leer im Spiel
     PassSeam map_seam;     // ebenso (scene/script_map.h)
-    // Sprung beim Start (-goto, -load): bis unmute() geht nichts an den Ton, auch kein Bild. So rechnet der Ton seine
-    // Zeit erst ab der Zielstelle (game/game_audio.h).
+    // Sprung beim Start (-goto, -load): bis unmute() geht nichts an den Ton, auch kein Logikbild.
     bool muted = false;
 };
 
@@ -92,8 +93,7 @@ public:
     // Stellt den Stand aus gespeicherten Eingaben her (-load): wie das Laden aus der Datei, aber am Stück und ohne
     // Anzeige. slot 1 bis 9 merkt ihn auch im Speicher und wählt ihn (F10 lädt dann sofort), 0: keiner.
     void restore(const std::vector<std::uint16_t>& inputs, int slot);
-    // Ton ein nach dem Sprung (GameSetup::muted), wie nach skip_film: die Kommandos davor gelten als geschickt, das
-    // Lied der Stelle startet neu.
+    // Ton ein nach dem Sprung beim Start (GameSetup::muted).
     void unmute();
 
 private:
@@ -120,8 +120,13 @@ private:
     void continue_load(const debug::KeyDown& keys);
     void end_load(std::string message);
     void set_message(std::string text);
+    // Nach jedem Sprung des Ablaufs, die einzige Stelle dafür: der Ton beginnt neu (SoundSink::reset), die Kommandos
+    // davor gelten als geschickt, das Lied der Stelle startet.
+    void jumped();
+    // Der Ton, wenn er gerade etwas bekommen soll, sonst nullptr.
+    SoundSink* sink() const { return setup_.muted ? nullptr : setup_.sound; }
+    // Lied und neue Kommandos der Szene an den Ton; nach einem Sprung gelten die vorhandenen Kommandos als geschickt.
     void sync_song();
-    // Neue Kommandos der Szene an den Ton; nach Laden und Neustart gelten die schon vorhandenen als geschickt.
     void sync_sounds(bool jumped);
     debug::OverlayInfo overlay_info() const;
     debug::SlotMenuView menu_view() const;
@@ -137,7 +142,7 @@ private:
     int message_ttl_ = 0;         // fällige Takte, die die Meldung noch zu sehen ist
     bool hold_pad_ = false;       // nach Menü oder Laden: beim nächsten Logikbild gehaltene Pad-Tasten merken
     std::uint16_t held_pad_ = 0;  // diese gehen erst nach dem Loslassen wieder ans Spiel
-    int song_ = -1;               // läuft gerade (-1: noch keins gestartet)
+    int song_ = -1;               // dem Ton zuletzt gemeldet (-1: noch keins)
     SoundForward sounds_;
     bool fast_ = false;
     bool esc_down_ = false;      // Esc im letzten Durchlauf unten (Flanke)

@@ -513,13 +513,11 @@ EVERMORE_TEST_DATA(game_flow_logo_to_intro) {
     if (!data) return check(false, "Europa-ROM geladen");
     Window w = hidden_window();
     std::vector<std::pair<int, int>> songs;  // Bild, Lied
+    evermore::test::SoundLog sound;
     GameSetup setup;
     Game* game_ptr = nullptr;
-    setup.play_song = [&](int song) { songs.emplace_back(game_ptr ? game_ptr->flow().scene().frame() : 1, song); };
-    std::vector<SoundCommand> title_sounds;  // Befehle der Szenen an den Ton bis zur Namenseingabe
-    setup.send_sound = [&](const SoundCommand& c) {
-        if (c.frame < 2173) title_sounds.push_back(c);
-    };
+    sound.on_song = [&](int song) { songs.emplace_back(game_ptr ? game_ptr->flow().scene().frame() : 1, song); };
+    setup.sound = &sound;
     Game game(*data, std::make_unique<BootStage>(*data), setup);
     game_ptr = &game;
     std::string err;
@@ -563,7 +561,8 @@ EVERMORE_TEST_DATA(game_flow_logo_to_intro) {
             return t;
         }());
     check(!IsWindowVisible(w.hwnd()), "Fenster blieb unsichtbar");
-    check_title_sounds(rom_dir, title_sounds);
+    std::erase_if(sound.commands, [](const SoundCommand& c) { return c.frame >= 2173; });  // bis zur Namenseingabe
+    check_title_sounds(rom_dir, sound.commands);
 }
 
 EVERMORE_TEST_DATA(game_flow_load_menu_new_game) {

@@ -5,6 +5,7 @@ add_library(evermore_engine STATIC
   audio/driver.cpp audio/driver_voice.cpp audio/driver_seq.cpp audio/driver.h audio/driver_ram.h
   audio/song_data.cpp audio/song_data.h
   audio/sound.cpp audio/sound.h audio/title_sound.cpp audio/title_sound.h audio/wav.cpp audio/wav.h
+  audio/sample_buffer.cpp audio/sample_buffer.h
   core/background.h core/bytes.h core/color.h core/win_handle.h
   combat/data.cpp combat/data.h combat/rules.cpp combat/rules.h
   core/log.cpp core/log.h
@@ -74,7 +75,7 @@ add_library(evermore_engine STATIC
   game/checkpoint.cpp game/checkpoint.h
   game/startup.cpp game/startup.h
   game/headless.cpp game/headless.h
-  game/game_audio.cpp game/game_audio.h
+  game/game_audio.cpp game/game_audio.h game/sound_sink.h
   game/game.cpp game/game.h
   game/session.cpp game/session.h
   gfx/ppu_dump.cpp gfx/ppu_dump.h  # Orakel-Abzüge: Tests und -start (game/checkpoint, nur Entwicklung)

@@ -1,53 +1,69 @@
 #pragma once
-// Ton des Ablaufs: der Nachbau des Soundtreibers (audio::Sound) über XAudio2. Die Szenen melden über Game, welches
-// Lied sie verlangen (Scene::song) und in welchem Bild sie stehen; daraus werden Kommandos zum Bild F.
+// Ton des Ablaufs: der Nachbau des Soundtreibers (audio::Sound) über XAudio2.
 //
-// Beim Einschalten läuft der Ton des Originals bis zum Titel nach (audio/title_sound bis Bild 379: Treiber und Lied
-// 0, bit-gleich geprüft). Ab dem Titel schicken die Szenen ihre Befehle selbst (send, Scene::sounds), Lieder starten
-// wie im Spiel mit Sound::play_song_at (Hochladen geschätzt). Beginnt der Ablauf
-// nicht beim Einschalten (-room, -start), lädt der Ton erst Treiber und Lied 0 und verschiebt die Bildnummern so,
-// dass das Lied der ersten Szene gleich danach beginnt.
+// Eine Zeitquelle, die Logik (HANDBUCH.md Abschnitt 28): Der Tonchip geht nur mit step() weiter, je Logikschritt um
+// genau eine Taktlänge (audio::steps_master: bei 50 Hz ein PAL-Bild, bei 60 Hz ein Sechzigstel Sekunde), und was die
+// Szene in einem Schritt schickt, gilt ab diesem Schritt. Eigene Bildnummern führt der Ton nicht, er zählt nur die
+// Schritte seit dem letzten reset(). Pause, Menü und Laden machen keinen Schritt und sind deshalb still.
 //
-// Der Ton zählt Bilder mit 50 Hz (Master-Takt der PAL-SNES). Läuft die Logik mit 60 Hz, erreicht sie Bild F früher,
-// als der Ton dort ist: Liedwechsel und Klänge kommen dann gegenüber dem Bild verzögert, im Tempo des Originals.
-// Läuft die Logik dem Ton hinterher, gehen verspätete Kommandos sofort hinaus, verloren geht keins (Sound::command).
+// reset() kennt zwei Stände, beide einmal beim Start vorbereitet und danach nur noch kopiert. Beim Einschalten (Ablauf
+// am Anfang des Logos) lädt der Ton Treiber und Lied 0 im Lauf der ersten Bilder wie das Original (audio/title_sound
+// bis Bild 379, bit-gleich geprüft). Nach einem Sprung mitten hinein ist das schon geschehen (Schnappschuss).
+//
+// Threads: Alle Methoden ruft der Logik-Thread; nur er fasst den Tonchip an. Der Ausgabethread liest ausschließlich
+// aus dem begrenzten Puffer (audio/sample_buffer.h, selbst gesperrt).
 //
 // Im Hintergrundmodus (und damit in allen Tests) bleibt alles stumm: kein Gerät, keine Tondaten.
 #include <cstdint>
 #include <memory>
-#include <optional>
 #include <vector>
 
+#include "audio/sample_buffer.h"
 #include "audio/sound.h"
+#include "game/clock.h"
+#include "game/sound_sink.h"
 #include "platform/audio_out.h"
 
 namespace evermore::game {
 
-class GameAudio {
+class GameAudio final : public SoundSink {
 public:
     // Holt die Tondaten einmal aus der ROM (audio::extract_songs); danach liest der Ton die ROM nicht mehr.
-    // device = false (Tests): Ton ohne Ausgabegerät, auch im Hintergrundmodus, abzuholen über sound().
-    explicit GameAudio(const std::vector<std::uint8_t>& rom, bool device = true);
-    ~GameAudio();
+    // device = false (Tests): Ton ohne Ausgabegerät, auch im Hintergrundmodus, abzuholen über samples().
+    // logic_hz: Logikschritte je Sekunde, wie der Ablauf sie rechnet (-hz).
+    explicit GameAudio(const std::vector<std::uint8_t>& rom, bool device = true, int logic_hz = kDefaultLogicHz);
+    ~GameAudio() override;
     GameAudio(const GameAudio&) = delete;
     GameAudio& operator=(const GameAudio&) = delete;
 
-    // Die Szene verlangt Lied song (0 = still); wirksam mit dem nächsten frame().
-    void play(int song) { pending_ = song; }
-    // Die Szene steht in Bild frame (Bildnummer wie im Orakel).
-    void frame(int frame);
-    // Kommando einer Szene an den Treiber zum Bild frame (Klänge, Lautstärke); stumm: nichts.
-    void send(int frame, std::uint8_t cmd, std::uint8_t p0, std::uint8_t p1);
+    // Neu gebaut steht der Ton wie nach reset(true).
+    void reset(bool power_on) override;
+    void command(const SoundCommand& c) override;
+    void song(int song) override;
+    void step(bool hushed) override;
+
     bool audible() const { return audible_; }
-    audio::Sound* sound() { return sound_.get(); }
+    audio::Sound* sound() { return sound_.get(); }  // nullptr: stumm
+    audio::SampleBuffer& samples() { return buffer_; }
+    // Tonzeit seit reset(): Stereo-Samples, die die Schritte geliefert haben (auch die stummen im Zeitraffer).
+    std::uint64_t delivered() const { return delivered_; }
 
 private:
-    void start(int frame);
+    // Master-Takt des laufenden Logikschritts: seine Kommandos gehen dann hinaus. Er liegt einen Schritt vor dem
+    // Tonchip, damit sie pünktlich sind wie im Original.
+    std::uint64_t now() const;
 
-    std::unique_ptr<audio::Sound> sound_;  // nullptr: stumm
-    std::optional<int> pending_;
-    int base_ = -1;         // Tonbild = Szenenbild - base_ (-1: noch kein Bild gesehen)
-    bool playing_ = false;  // ein Lied läuft
+    const int hz_;
+    std::unique_ptr<audio::Sound> power_on_;  // Stand beim Einschalten, wird nie gespielt
+    std::unique_ptr<audio::Sound> loaded_;    // Schnappschuss nach dem Hochladen, wird nie weitergespielt
+    std::unique_ptr<audio::Sound> sound_;     // nullptr: stumm
+    audio::SampleBuffer buffer_;
+    std::vector<std::int16_t> step_samples_;  // Samples eines Schritts auf dem Weg in den Puffer
+    std::uint64_t steps_ = 0;                 // Logikschritte seit reset()
+    int loaded_frame_ = 0;                    // PAL-Bild, bei dem loaded_ steht
+    int start_frame_ = 0;                     // PAL-Bild, ab dem steps_ zählt
+    std::uint64_t delivered_ = 0;             // Stereo-Samples seit reset()
+    bool playing_ = false;                    // ein Lied läuft
     bool audible_ = false;
     AudioOut out_;  // zuletzt: wird zuerst zerstört und hält vorher den Ausgabethread an
 };

@@ -17,6 +17,8 @@ namespace {
 constexpr int kMessageSeconds = 2;
 // Anteil des Lesens an der Ladeanzeige in Prozent, der Rest ist das Nachspielen.
 constexpr int kReadShare = 20;
+// Erstes Bild der Logo-Szene, direkt nach dem Einschalten.
+constexpr int kFirstBootFrame = 1;
 
 std::string slot_text(int slot) {
     return "SLOT " + std::to_string(slot);
@@ -31,15 +33,13 @@ Game::Game(const GameData& data, std::unique_ptr<Scene> first, GameSetup setup)
       slots_(setup_.devstate_dir, setup_.start, setup_.rom) {
     flow_->set_map_seam(setup_.map_seam);
     if (setup_.skip_intro) flow_->skip_film();
-    sync_song();
-    sync_sounds(true);
+    jumped();
 }
 
 void Game::update(const debug::KeyDown& keys, int due) {
     message_ttl_ = message_ttl_ > due ? message_ttl_ - due : 0;
     if (load_) {
         continue_load(keys);
-        sync_song();
         return;
     }
     if (film_skip_requested(keys)) {
@@ -51,25 +51,24 @@ void Game::update(const debug::KeyDown& keys, int due) {
     fast_ = a.fast;
     if (a.menu_closed) hold_pad_ = true;
     // Laden und Neustart zeigen genau den geladenen Stand: in diesem Durchlauf kein Logikbild mehr.
-    const bool jumped = apply(a);
-    if (jumped) sync_sounds(true);
-    const bool still = jumped || debug_.menu || load_;
+    const bool moved = apply(a);
+    if (moved) jumped();
+    const bool still = moved || debug_.menu || load_;
     run_steps(keys, still ? 0 : logic_steps(debug_.paused, a.step, a.fast, debug_.speed, due));
-    sync_song();
 }
 
 bool Game::apply(const debug::DebugActions& a) {
     if (a.save) save_slot();
     if (a.remove) remove_slot();
-    bool jumped = a.load && load_slot();
+    bool moved = a.load && load_slot();
     // Enter im Menü auf einen leeren, kaputten oder fremden Platz: Menü bleibt offen, die Meldung steht im Titel.
-    if (a.load && a.menu_closed && !jumped && !load_) debug_.menu = true;
+    if (a.load && a.menu_closed && !moved && !load_) debug_.menu = true;
     if (a.restart && !load_) {
         flow_->restart_scene();
         set_message(std::string("RESTART ") + flow_->scene().name());
-        jumped = true;
+        moved = true;
     }
-    return jumped;
+    return moved;
 }
 
 bool Game::film_skip_requested(const debug::KeyDown& keys) {
@@ -82,11 +81,18 @@ bool Game::film_skip_requested(const debug::KeyDown& keys) {
     return true;
 }
 
-// Nach dem Überspringen gilt der Ton wie nach einem Sprung (Laden): das Lied der neuen Stelle startet neu (sync_song),
-// die Kommandos des übersprungenen Films gelten als geschickt.
 void Game::skip_film() {
     flow_->skip_film();
+    jumped();
+}
+
+void Game::jumped() {
     sync_sounds(true);
+    // Am Anfang des Logos (Start ohne Überspringen, Neustart dort) schaltet der Ton neu ein wie das Original.
+    const Scene& at = flow_->scene();
+    if (SoundSink* s = sink()) s->reset(at.kind() == SceneKind::Boot && at.frame() == kFirstBootFrame);
+    song_ = -1;
+    sync_song();
 }
 
 void Game::run_steps(const debug::KeyDown& keys, int steps) {
@@ -95,10 +101,14 @@ void Game::run_steps(const debug::KeyDown& keys, int steps) {
         const SceneKind before = flow_->scene().kind();
         flow_->step(pad(keys));
         // Ein neuer Film beginnt (Namenseingabe -> Vorspann): mit der Einstellung gleich zu Ende spielen.
-        if (setup_.skip_intro && flow_->scene().kind() != before && flow_->film_running())
+        if (setup_.skip_intro && flow_->scene().kind() != before && flow_->film_running()) {
             skip_film();
-        else
-            sync_sounds(false);
+            continue;
+        }
+        // Reihenfolge wie im Original: erst die Kommandos des Bildes, dann ein neues Lied, dann läuft der Ton weiter.
+        sync_sounds(false);
+        sync_song();
+        if (SoundSink* s = sink()) s->step(fast_ || debug_.speed > 1);
     }
 }
 
@@ -195,7 +205,7 @@ void Game::continue_load(const debug::KeyDown& keys) {
     if (!load_->replay->advance([&f](std::uint16_t b) { f.step(b); }, stop)) return;
     flow_ = std::move(load_->flow);
     slots_.keep(slot, flow_->save());  // das nächste Laden ist sofort
-    sync_sounds(true);
+    jumped();
     log_line("Platz " + std::to_string(slot) + " nachgespielt: " + std::to_string(flow_->ticks()) + " Logikbilder");
     end_load("LOADED " + slot_text(slot) + " FROM FILE");
 }
@@ -227,25 +237,19 @@ void Game::restore(const std::vector<std::uint16_t>& inputs, int slot) {
         slots_.keep(slot, flow_->save());
         debug_.slot = slot;
     }
-    sync_sounds(true);
-    sync_song();
+    jumped();
 }
 
 void Game::unmute() {
     setup_.muted = false;
-    song_ = -1;
-    sync_sounds(true);
-    sync_song();
+    jumped();
 }
 
 void Game::sync_song() {
-    if (setup_.muted) return;
     const int want = flow_->scene().song();
-    if (want != song_) {
-        song_ = want;
-        if (setup_.play_song) setup_.play_song(want);
-    }
-    if (setup_.on_frame) setup_.on_frame(flow_->scene().frame());
+    if (want == song_) return;
+    song_ = want;
+    if (SoundSink* s = sink()) s->song(want);
 }
 
 void SoundForward::sync(const Scene& s, bool jumped, const std::function<void(const SoundCommand&)>& send) {
@@ -259,8 +263,9 @@ void SoundForward::sync(const Scene& s, bool jumped, const std::function<void(co
 }
 
 void Game::sync_sounds(bool jumped) {
-    const std::function<void(const SoundCommand&)> silent;
-    sounds_.sync(flow_->scene(), jumped, setup_.muted ? silent : setup_.send_sound);
+    std::function<void(const SoundCommand&)> send;  // leer ohne Ton; die Kommandos zählen trotzdem als geschickt
+    if (SoundSink* s = sink()) send = [s](const SoundCommand& c) { s->command(c); };
+    sounds_.sync(flow_->scene(), jumped, send);
 }
 
 debug::OverlayInfo Game::overlay_info() const {
