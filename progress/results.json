@@ -52,6 +52,8 @@
   "field_play_exit_changes_map",
   "field_sequence_matches_capture",
   "field_streams_window_mirror",
+  "fight_matches_recording",
+  "fight_shot_sprites_match",
   "game_bmp_roundtrip_and_texts",
   "game_debug_keys",
   "game_debug_keys_loading_and_speed",
@@ -127,9 +129,16 @@
   "name_entry_oracle_boy",
   "name_entry_oracle_ext",
   "player_actor_collision",
+  "player_anim_effects",
   "player_anim_motion",
   "player_phase_one_step_per_pass",
   "player_talk_and_button",
+  "ring_geometry_arithmetic",
+  "ring_lists_checkpoint",
+  "ring_oracle_tour",
+  "ring_rom_limits",
+  "ring_set_runs",
+  "ring_state_machine",
   "rom_check_real_releases",
   "rom_check_synthetic",
   "rom_check_tempfile",
@@ -306,6 +315,14 @@
   "ppu_dumps_pixel_exact": [
    119,
    119
+  ],
+  "ring_cursor_positions": [
+   252,
+   252
+  ],
+  "ring_icon_positions": [
+   2306,
+   2306
   ],
   "rooms_decoded": [
    127,
