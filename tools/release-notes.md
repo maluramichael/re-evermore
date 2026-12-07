@@ -1,13 +1,12 @@
-The first fight is playable. This build of re-evermore plays the whole opening of Secret of Evermore from your own ROM (English Europe release) up to the victory over the two guard robots.
+From power-on to the jungle. This build of re-evermore plays the start of Secret of Evermore from your own ROM (English Europe release): logo and title, name entry, the 1965 prologue, the first map in Omnitopia, the fight against the two guard robots, the escape pod flight and the crash into the jungle.
 
-**New since v0.1.0:**
-- The dog follows, triggers and event scripts run on the playable map.
-- The first fight: the guard robots move and shoot on their own, bazooka and melee hits, damage numbers, defeat and reward.
-- The ring menu with the target selection and the status pages.
-- "Skip the intro" setting, save slots, fast forward, jump to any frame (`-goto`, `-load`), launcher tabs for every setting.
-- Sound now runs on the same clock as the game, so it stays in sync after skipping or loading.
+**New since v0.2.0:**
+- Fixed: the game no longer stops responding after the victory over the robots.
+- The escape pod flight (Mode 7) with its sounds, the crash and the jungle.
+- Fixed: the sound went silent from the prologue on.
+- An autopilot plays the whole stretch with controller input only; watch it with "Watch the autopilot" in the launcher or `-showcase`.
 
-**Known limit:** after the victory scene the game stops responding (a script command that is not built yet). Load a save slot or restart the scene (F8). The jet and the jungle come next.
+**Known limits:** the monsters in the jungle do not act yet.
 
 **Install:** download `re-evermore-setup.exe`, run it, choose your ROM, start re-evermore from the Start menu or desktop shortcut. Per-user install without admin rights; the setup is not signed, so Windows SmartScreen warns on first start.
 
