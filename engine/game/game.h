@@ -43,6 +43,7 @@ struct GameSetup {
     // mit false (statt das Menü der Plätze zu öffnen).
     bool skip_intro = false;
     IntroSeam intro_seam;  // nur Vergleich mit dem Orakel (game/flow.h), leer im Spiel
+    PassSeam map_seam;     // ebenso (scene/script_map.h)
     // Sprung beim Start (-goto, -load): bis unmute() geht nichts an den Ton, auch kein Logikbild.
     bool muted = false;
 };
