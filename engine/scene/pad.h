@@ -1,6 +1,10 @@
 #pragma once
 // Eingabe der Szenen: Tasten wie der Controller sie liefert und die Tastenwiederholung des Spiels.
+#include <cstddef>
 #include <cstdint>
+#include <span>
+
+#include "core/bytes.h"
 
 namespace evermore {
 
@@ -75,5 +79,22 @@ private:
     std::uint16_t prev_ = 0;   // $0EC8
     std::uint16_t latch_ = 0;  // $0104
 };
+
+// $0104 und $0EC8 im Spielzustand ($7E).
+constexpr std::size_t kPadLatchAddress = 0x0104, kPadHeldAddress = 0x0EC8;
+
+// $0104 aus dem Abbild nach dem NMI eines Bildes mit den Tasten held ($80847A).
+inline PadLatch read_pad_latch(std::span<const std::uint8_t> wram, std::uint16_t held) {
+    PadLatch latch;
+    latch.restore(peek_u16(wram, kPadHeldAddress), peek_u16(wram, kPadLatchAddress));
+    latch.update(held);
+    return latch;
+}
+
+inline void store_pad_latch(std::span<std::uint8_t> wram, const PadLatch& latch) {
+    if (wram.size() <= kPadHeldAddress + 1) return;
+    write_u16(wram, kPadHeldAddress, latch.held());
+    write_u16(wram, kPadLatchAddress, latch.latched());
+}
 
 }  // namespace evermore

@@ -72,10 +72,10 @@ namespace {
 constexpr int kE2eReachedUpTo = 72;
 
 // Erste spielbare Karte nach dem Vorspann bis einschließlich dieser Nummer (74: der Junge beim Behälter, 75-78: dessen
-// Skript bis zum Beginn des Kampfs): Pflicht, sobald Karte 70 die Übergabe des regulär beendeten Vorspanns bekommt
-// (FieldStage::handed_over); steht dort der Rückfall des Ablaufs (Flow::after_intro), nur Bericht. 79 ist der
-// Statusring. Offen (nur Bericht): 80, 82-84, 88, 90 sind Seiten und 86 die Zielwahl (beide fehlen).
-constexpr int kE2eFieldUpTo = 79;
+// Skript bis zum Beginn des Kampfs, 79-92: Ringmenü mit Seiten und Zielwahl): Pflicht, sobald Karte 70 die Übergabe
+// des regulär beendeten Vorspanns bekommt (FieldStage::handed_over); steht dort der Rückfall des Ablaufs
+// (Flow::after_intro), nur Bericht.
+constexpr int kE2eFieldUpTo = 92;
 // Ohne den Mitschnitt der Durchläufe (field/trace-map70) laufen Tasten nach Bildnummer: Pflicht nur bis vor dem Skript.
 constexpr int kE2eFieldUpToWithoutClock = 74;
 
@@ -90,11 +90,8 @@ constexpr std::uint16_t kE2eContainerScript = 0x0AA4;
 
 // An diesen Prüfpunkten muss das Bild gleich sein, auch solange sie wegen VRAM, CGRAM oder OAM in kE2eOpen stehen:
 // die Übergabe an die Kartenszene samt Textanzeige (72: "Now what?" noch im Bild, 73: nach dem ersten NMI der
-// Kartenszene zu), die Karte bis zum Beginn des Kampfs (74-78) und der Statusring (79).
-constexpr int kE2ePixelsFrom = 72, kE2ePixelsTo = 79;
-// Ringbilder nach einer Seite: das Bild ist Pflicht. VRAM und OAM weichen ab, weil der Rückweg der Seiten aufs Feld
-// fehlt ($9092CC, $8CAED7: Tilemaps, Reihenfolge der Sprite-Plätze); sie werden nur berichtet.
-constexpr std::array<int, 6> kE2eRingPixels = {81, 85, 87, 89, 91, 92};
+// Kartenszene zu), die Karte bis zum Beginn des Kampfs (74-78) und das Ringmenü (79-92).
+constexpr int kE2ePixelsFrom = 72, kE2ePixelsTo = 92;
 
 // Pflicht-Prüfpunkte, die im Ablauf noch nicht gleich sind, je Bereich (Nummern, einschließlich) mit dem, was abweicht,
 // und der Ursache, soweit bekannt.
@@ -447,11 +444,6 @@ bool required(const Checkpoint& c, const E2eRun& run) {
     return c.number <= kE2eReachedUpTo || (c.number <= field_up_to && run.intro_handed_over());
 }
 
-bool ring_picture_required(const Checkpoint& c, const E2eRun& run) {
-    return run.has_field_clock() && run.intro_handed_over() &&
-           std::find(kE2eRingPixels.begin(), kE2eRingPixels.end(), c.number) != kE2eRingPixels.end();
-}
-
 void judge(const Checkpoint& c, const E2eRun& run, int target, const Result& r, const std::string& scene_name) {
     const bool same = r.bad_pixels == 0;
     const std::string label =
@@ -467,7 +459,6 @@ void judge(const Checkpoint& c, const E2eRun& run, int target, const Result& r, 
     const bool passes = r.counted_pixels == 0 && !r.memory.counted;
     if (!required(c, run)) {
         if (!passes) std::printf("     nicht Pflicht: %s\n", text.c_str());
-        if (ring_picture_required(c, run)) check(r.counted_pixels == 0, label + ": Bild pixelgleich, Pflicht");
         return;
     }
     if (c.number >= kE2ePixelsFrom && c.number <= kE2ePixelsTo)
@@ -546,7 +537,7 @@ void visit(E2eRun& run, const E2eData& d, const Checkpoint& c, const std::filesy
     if (!reached || s.frame() != target) {
         std::printf("     %02d-%s: nicht erreicht, Ablauf steht in %s bei Bild %d\n", c.number, c.name.c_str(),
                     s.name(), s.frame());
-        check(!required(c, run) && !ring_picture_required(c, run), c.name + ": erreicht");
+        check(!required(c, run), c.name + ": erreicht");
         return;
     }
     ++tally.reached;

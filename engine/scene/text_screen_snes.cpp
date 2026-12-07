@@ -61,6 +61,13 @@ void TextScreenSnes::reset_map(std::span<const std::uint8_t> before) {
               vram.begin() + kBg3MapByte + kBg3MirrorBytes);
 }
 
+void TextScreenSnes::reset_after_menu(std::span<const std::uint8_t> menu_vram) {
+    if (menu_vram.size() == vram.size())
+        std::copy(menu_vram.begin() + kBg3MapByte, menu_vram.begin() + kBg3HudCharsByte, vram.begin() + kBg3MapByte);
+    fill(0, 28, 0, kMapRing, kBg3BlankEntry);
+    built_ = false;
+}
+
 void TextScreenSnes::write(PpuState& s, const TextWindow& window, const WindowPlacement& p) {
     // CGRAM 1-3 sind die Textfarben; Farbe 0 (Hintergrund) setzt die Szene mit der Farbblende.
     std::copy(text_colors_.begin() + 1, text_colors_.end(), s.cgram.begin() + 1);

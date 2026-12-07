@@ -17,7 +17,6 @@ using menu::RingKeys;
 using menu::RingOutcome;
 using menu::RingOwner;
 
-constexpr std::size_t kPadLatch = 0x0104, kPadHeld = 0x0EC8;
 constexpr std::size_t kRequestFigure = 0x05A7, kRequest = 0x05A9;
 constexpr std::uint16_t kRequestBoy = 0x0002, kRequestDog = 0x0004, kRequestBlocked = 0x0001, kRingRan = 0x8000;
 constexpr std::uint8_t kMinBrightness = 8;
@@ -68,19 +67,6 @@ menu::RingActors ring_actors(Bytes wram) {
     return {figure(actors::kBoy), figure(actors::kDog)};
 }
 
-// $0104 aus dem Abbild nach dem NMI dieses Bildes ($80847A).
-PadLatch latch_of(Bytes wram, std::uint16_t held) {
-    PadLatch latch;
-    latch.restore(word(wram, kPadHeld), word(wram, kPadLatch));
-    latch.update(held);
-    return latch;
-}
-
-void store(std::span<std::uint8_t> wram, const PadLatch& latch) {
-    write_word(wram, kPadHeld, latch.held());
-    write_word(wram, kPadLatch, latch.latched());
-}
-
 // Alle Nebenfiguren-Plätze, auch freie: so laufen $90CCD8 und $90CC8C.
 template <class F>
 void for_each_npc_block(F&& f) {
@@ -122,7 +108,7 @@ std::optional<RingOwner> FieldRing::take_request(std::span<std::uint8_t> wram) {
 }
 
 menu::RingStep FieldRing::open(RingOwner owner, std::span<std::uint8_t> wram, std::uint16_t held) {
-    store(wram, latch_of(wram, held));
+    store_pad_latch(wram, read_pad_latch(wram, held));
     gray_monsters(wram);
     write_word(wram, kRequest, static_cast<std::uint16_t>(word(wram, kRequest) | kRingRan));
     // Die gemerkte Ringart steht im Figurenblock (+$90), auch nach Übergaben und Abzügen.
@@ -133,11 +119,11 @@ menu::RingStep FieldRing::open(RingOwner owner, std::span<std::uint8_t> wram, st
 }
 
 menu::RingStep FieldRing::step(std::span<std::uint8_t> wram, std::uint16_t held) {
-    PadLatch latch = latch_of(wram, held);
+    PadLatch latch = read_pad_latch(wram, held);
     const menu::RingInventory inventory = menu::read_ring_inventory(*tables_, wram);
     menu::RingStep out;
     if (ring_.suspended()) {
-        // Zielwahl, Gegenstand und Formel fehlen: Y führt zurück in den Ring, B schließt ihn ($8EAD67).
+        // Gegenstand und Formel fehlen: Y führt zurück in den Ring, B schließt ihn ($8EAD67).
         if (latch.take(static_cast<std::uint16_t>(Pad::Y)))
             out = ring_.resume();
         else if (latch.take(static_cast<std::uint16_t>(Pad::B)))
@@ -146,7 +132,7 @@ menu::RingStep FieldRing::step(std::span<std::uint8_t> wram, std::uint16_t held)
         out = ring_.step(ring_keys(latch.latched()), inventory);
         latch.take(pad_mask(out.consumed));
     }
-    store(wram, latch);
+    store_pad_latch(wram, latch);
     return after(out, wram);
 }
 

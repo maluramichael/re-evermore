@@ -32,6 +32,8 @@ public:
     // $8EE469); im Ringmenü sind sie nicht zu sehen.
     void compose(std::span<const std::uint8_t> wram, const ActorView& view, int tiles_left,
                  std::span<const SpriteDraw> effects = {}, bool shots = true);
+    // Ein Durchgang eines Menübilds: nur diese Figuren, ohne HUD-Figur und Figuren der Karte.
+    void compose_menu(std::span<const SpriteDraw> draws);
     // OAM und Sprite-Zeichen ($C000-$FFFF) in den Bildzustand.
     void write(PpuState& s) const { sprites_.write(s); }
     const SpriteSnes& sprites() const { return sprites_; }

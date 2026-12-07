@@ -61,6 +61,15 @@ public:
     // NMI am Bildanfang: was das vorige Bild bestellt hat, geht an die PPU.
     void nmi();
 
+    // Figuren und OBJ-Farben auf ein Bild, das nicht die Karte ist (Statusseiten).
+    void write_sprites(PpuState& s) const {
+        figures_.write(s);
+        obj_colors_.write(s);
+    }
+    // Rückweg aus einem Menübild ($8EE08B, $9092CC, $8CAED7) auf dem, was es hinterlässt: Kartengrafik und Tilemaps
+    // neu, Fenstersystem neu mit dem Rahmenstil style, HUD-Grafik; die Kästen zeichnet danach put_hud_box.
+    void return_from_menu(const Field& field, const PpuState& menu, std::uint16_t style);
+
     // HUD-Kästen auf BG3: Fläche leeren ($8F8A20, Zeilen 24-27) und einen Kasten zeichnen ($8F87D4).
     void clear_hud_area();
     void put_hud_box(const Field::Hud& box);
@@ -70,6 +79,7 @@ public:
                  PpuState& out);
 
 private:
+    Bytes rom_;
     std::optional<FieldSnes> map_;
     PlayerSnes figures_;
     ObjPaletteSnes obj_colors_;

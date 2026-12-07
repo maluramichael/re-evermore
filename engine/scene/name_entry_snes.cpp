@@ -46,6 +46,22 @@ void menu_scroll(NmiShadows& sh) {
     sh.hofs[0] = sh.hofs[1] = sh.hofs[2] = 0;
 }
 
+void menu_screen_setup(const NameEntryData& d, PpuState& ppu, PpuRegWriter& w) {
+    // $8CBB0A, Menübild: Mode 4, BG1 8bpp-Hintergrund, BG2 Text, Farbmathematik halbe Addition von BG2 auf BG1.
+    PpuRegs& r = ppu.regs;
+    auto& v = ppu.vram;
+    constexpr unsigned kSeq[][2] = {{0x2100, 0x8F}, {0x2101, 0x03}, {0x2107, 0x00}, {0x2108, 0x08},
+                                    {0x210B, 0x02}, {0x2105, 0x04}, {0x212C, 0x13}, {0x212D, 0x02},
+                                    {0x2131, 0x41}, {0x2130, 0x02}, {0x2106, 0x00}};
+    for (const auto& q : kSeq) w.write(r, q[0], static_cast<std::uint8_t>(q[1]));
+    put_palette(ppu.cgram, 0x20, d.pal_bg1);
+    put_palette(ppu.cgram, 0, d.window_base.pal_text);
+    put_palette(ppu.cgram, 8, d.pal_border);
+    put_vram(v, 0x1F80 * 2, d.border_tiles);
+    put_vram(v, 0x2000 * 2, d.bg1_chr);
+    put_vram(v, 0x0000 * 2, d.bg1_map);
+}
+
 void menu_base_setup(const NameEntryData& d, PpuState& ppu, PpuRegWriter& w) {
     PpuRegs& r = ppu.regs;
     auto& v = ppu.vram;
@@ -58,17 +74,7 @@ void menu_base_setup(const NameEntryData& d, PpuState& ppu, PpuRegWriter& w) {
     put_vram(v, kVramPatternTiles, d.window_base.pattern_tiles);
     put_vram(v, kVramPatternTiles2, d.window_base.pattern_tiles2);
     fill_multiply(r, w, kMirrorFill);
-    // $8CBB0A, Menübild: Mode 4, BG1 8bpp-Hintergrund, BG2 Text, Farbmathematik halbe Addition von BG2 auf BG1.
-    constexpr unsigned kSeq[][2] = {{0x2100, 0x8F}, {0x2101, 0x03}, {0x2107, 0x00}, {0x2108, 0x08},
-                                    {0x210B, 0x02}, {0x2105, 0x04}, {0x212C, 0x13}, {0x212D, 0x02},
-                                    {0x2131, 0x41}, {0x2130, 0x02}, {0x2106, 0x00}};
-    for (const auto& q : kSeq) w.write(r, q[0], static_cast<std::uint8_t>(q[1]));
-    put_palette(ppu.cgram, 0x20, d.pal_bg1);
-    put_palette(ppu.cgram, 0, d.window_base.pal_text);
-    put_palette(ppu.cgram, 8, d.pal_border);
-    put_vram(v, 0x1F80 * 2, d.border_tiles);
-    put_vram(v, 0x2000 * 2, d.bg1_chr);
-    put_vram(v, 0x0000 * 2, d.bg1_map);
+    menu_screen_setup(d, ppu, w);
 }
 
 NameEntrySnes::NameEntrySnes(const NameEntryData& data, const PpuState& start)

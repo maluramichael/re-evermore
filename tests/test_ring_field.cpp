@@ -319,6 +319,72 @@ EVERMORE_TEST_DATA(ring_on_the_field_remembers_its_ring) {
           "der Ring öffnet mit der gemerkten Ringart");
 }
 
+namespace {
+
+// Helligkeiten ohne Wiederholungen: wie lange das Original im Schwarzen rechnet und wo ihm beim Einblenden ein Bild
+// fehlt, baut die Engine nicht nach, die Stufen und ihre Reihenfolge schon.
+void note_brightness(std::vector<int>& steps, int value) {
+    if (steps.empty() || steps.back() != value) steps.push_back(value);
+}
+
+// Abweichungen zweier Folgen als Text; leer, wenn gleich.
+template <typename Sequence>
+std::string differences(const Sequence& got, const Sequence& want) {
+    std::string out;
+    int bad = 0;
+    for (std::size_t i = 0; i < got.size() && i < want.size(); ++i) {
+        if (got[i] == want[i]) continue;
+        if (++bad <= 6) out += std::format(" ${:04X}={:X}/{:X}", i, got[i], want[i]);
+    }
+    return bad ? std::format("{} anders:{}", bad, out) : std::string();
+}
+
+void compare_state(const RingData& d, int frame, const PpuState& got, const std::string& what) {
+    PpuState want = d.base;
+    if (!load_state(d.dir, frame, want)) return skip("state_" + std::to_string(frame) + " fehlt");
+    const auto report = [&](const char* memory, const std::string& diff) {
+        check(diff.empty(), std::format("{}: {} wie state_{} {}", what, memory, frame, diff));
+    };
+    report("VRAM", differences(got.vram, want.vram));
+    report("CGRAM", differences(got.cgram, want.cgram));
+    report("OAM", differences(got.oam, want.oam));
+}
+
+}  // namespace
+
+// Erste Seite (Player Status) und Rückweg: B in Bild 20205, Y in Bild 20269. Die Engine braucht im Schwarzen weniger
+// Bilder als das Original; verglichen wird das Feld nach gleich vielen Durchläufen (state_20318). Die stehenden
+// Seiten selbst prüft der Ablauftest (Prüfpunkte 80 bis 90).
+EVERMORE_TEST_DATA(ring_page_and_way_back_match_recording) {
+    auto bytes = test::load_europe_rom(rom_dir);
+    if (bytes.empty()) return skip("Europa-ROM nicht lesbar");
+    RingData d;
+    if (!load(rom_dir, d)) return;
+    const game::GameData data(std::move(bytes), Sram{});
+    Run run(data, d);
+    if (!run.playable()) return check(false, "Karte 70 aus dem Abzug ist spielbar");
+    constexpr int kPageKey = 20205, kLeaveKey = 20269, kFieldAgain = 20318;
+    constexpr std::uint32_t kPassesAgain = 16;  // Durchläufe von 20302 bis 20318, ohne den verlorenen
+    std::uint32_t standing = 0;
+    std::vector<int> engine, original;
+    int f = kRequest;
+    for (; f <= kFieldAgain; ++f) {
+        if (f > kOpen && f < kPageKey && !d.run.steps(f)) continue;
+        // Nach der Rückkehr keine Tasten mehr: die Engine ist früher zurück als das Original, dessen nächstes Y
+        // beim Einblenden verloren geht ($8EA091).
+        run.step(f, f <= kLeaveKey + 1 ? d.trace.held[f] : std::uint16_t{0});
+        if (f == kRequest) standing = run.tick();
+        if (f >= kPageKey) note_brightness(engine, run.ppu().regs.inidisp);
+        if (f > kLeaveKey && run.tick() >= standing + kPassesAgain) break;
+    }
+    check(run.tick() == standing + kPassesAgain, std::format("zurück auf dem Feld bis Bild {}", f));
+    compare_state(d, kFieldAgain, run.ppu(), "zurück auf dem Feld");
+    for (int frame = kPageKey; frame <= kFieldAgain; ++frame)
+        if (const test::Trace::Row* row = d.trace.row(frame)) note_brightness(original, row->inidisp);
+    check(engine == original,
+          std::format("Blenden in {} Stufen wie das Original ({})", engine.size(), original.size()));
+}
+
 EVERMORE_TEST(ring_requests_are_taken_one_at_a_time) {
     std::vector<std::uint8_t> wram(script::kWramSize, 0);
     wram[script::kBrightness] = 0x0F;

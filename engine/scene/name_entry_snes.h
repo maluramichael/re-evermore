@@ -12,8 +12,10 @@
 
 namespace evermore {
 
+// $8CBB0A: Menübild (Register, BG1-Hintergrund, Rahmenkacheln, Paletten); auch die Statusseiten des Ringmenüs.
+void menu_screen_setup(const NameEntryData& d, PpuState& ppu, PpuRegWriter& w);
 // Grundlage der Menübilder ($808CAD), gemeinsam mit dem Lademenü: Fenstersystem $8CAED7 (Kacheln $3FE/$3FF,
-// Textfarben, Fenstermuster) und Menübild $8CBB0A (Register, BG1-Hintergrund, Rahmenkacheln, Paletten).
+// Textfarben, Fenstermuster) und Menübild $8CBB0A.
 void menu_base_setup(const NameEntryData& d, PpuState& ppu, PpuRegWriter& w);
 // $8CBB0A: BG1 bis BG3 ungerollt (vofs $FFFF wegen der ersten Zeile).
 void menu_scroll(NmiShadows& sh);

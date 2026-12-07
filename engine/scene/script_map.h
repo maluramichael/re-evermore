@@ -25,8 +25,11 @@
 #include "gfx/ppu.h"
 #include "scene/actors.h"
 #include "scene/field.h"
+#include "scene/field_page.h"
 #include "scene/field_ring.h"
+#include "scene/field_target.h"
 #include "scene/map_snes.h"
+#include "scene/page_snes.h"
 #include "scene/ring_snes.h"
 #include "scene/sound_command.h"
 #include "scene/text_screen.h"
@@ -60,10 +63,10 @@ public:
     static constexpr std::uint16_t kSong = 0x0E4D;
 
     // Spiel auf einer Karte: memory ist der Spielzustand (128 KiB, $7E0000 bei 0, ohne laufendes Skript), from Karte
-    // und Ausgabe, wie die vorige Szene sie hinterlässt. rom, die Karten aus rooms und die Tabellen des Ringmenüs
-    // müssen länger leben.
+    // und Ausgabe, wie die vorige Szene sie hinterlässt. rom, die Karten aus rooms, die Tabellen des Ringmenüs und
+    // das Menübild seiner Seiten müssen länger leben.
     ScriptMap(Bytes rom, RoomLookup rooms, std::span<const std::uint8_t> memory, const MapHandover& from, int frame,
-              const menu::RingRom& ring_tables);
+              const menu::RingRom& ring_tables, const NameEntryData& menu_screen);
     // Die Skriptbefehle zeigen auf die Szene: nicht kopierbar (game/field_stage spielt für Schnappschüsse nach).
     ScriptMap(const ScriptMap&) = delete;
     ScriptMap& operator=(const ScriptMap&) = delete;
@@ -85,8 +88,10 @@ public:
     FieldActors& actors() { return actors_.figure_pass(); }
     const std::vector<SoundCommand>& apu_commands() const { return apu_; }
     std::array<std::uint8_t, 4> layers() const { return out_.layers; }
-    // Ringmenü offen oder angefordert: Videobilder ohne Durchlauf der Hauptschleife.
-    bool in_ring() const { return (ring_ && ring_->active()) || ring_after_message_ || FieldRing::requested(vm_.mem); }
+    // Ringmenü offen, angefordert oder eine seiner Seiten: Videobilder ohne Durchlauf der Hauptschleife.
+    bool in_ring() const {
+        return (ring_ && ring_->active()) || page_ || ring_after_message_ || FieldRing::requested(vm_.mem);
+    }
     // nullptr ohne Spielerfigur (Film).
     const FieldRing* ring() const { return ring_ ? &*ring_ : nullptr; }
     // Lied, das gerade läuft (Nummer der .spc wie $0E4D), 0 = keins.
@@ -162,8 +167,16 @@ private:
     bool ring_pass();
     void open_ring(menu::RingOwner owner);
     void ring_frame(const menu::RingStep& step, bool opened);
+    // Ein Bild ohne Durchlauf: Kamera, Streaming und, mit compose_figures, draws, HUD-Figur und Figuren.
+    void standing_frame(std::span<const SpriteDraw> draws, bool compose_figures);
     void open_ring_title();
     void close_ring();
+    void start_target();
+    void target_frame();
+    void show_target(bool title);
+    // Ein Bild einer Statusseite; false, wenn sie in diesem Bild aufs Feld zurückgekehrt ist.
+    bool page_frame();
+    void leave_page();
     void message_pass();
     void search_paths();
     void draw_hud_boxes(int next);
@@ -182,6 +195,9 @@ private:
     TextScreen text_;                // Textfenster der Skripte
     std::optional<FieldRing> ring_;  // nur mit Spielerfigur
     RingSnes ring_out_;
+    std::optional<FieldTarget> target_;  // Zielwahl, solange der Ring dafür ruht
+    std::optional<FieldPage> page_;      // Statusseite nach dem Ring
+    std::optional<PageSnes> page_out_;   // mit ring_ gesetzt
     // Ring, der auf das Bild wartet, in dem eine laufende Meldung zugeht ($8CC906).
     std::optional<menu::RingOwner> ring_after_message_;
     bool ring_window_closing_ = false;  // das Titelfenster geht mit dem nächsten Bild aus der Tilemap

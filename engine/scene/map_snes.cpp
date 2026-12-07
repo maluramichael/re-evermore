@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <utility>
 
+#include "scene/page_snes.h"
+
 namespace evermore {
 
 namespace {
@@ -15,7 +17,7 @@ constexpr std::uint16_t kHudAreaEntry = 0x23FF;
 constexpr int kBg3Rows = 28, kBg3Cols = 32;
 }  // namespace
 
-MapSnes::MapSnes(Bytes rom) : figures_(rom), obj_colors_(rom), text_(rom), hud_(read_hud_assets(rom)) {}
+MapSnes::MapSnes(Bytes rom) : rom_(rom), figures_(rom), obj_colors_(rom), text_(rom), hud_(read_hud_assets(rom)) {}
 
 void MapSnes::new_game(const PpuState& before) {
     before_ = before;
@@ -78,6 +80,22 @@ void MapSnes::nmi() {
     apply_loader_output();
     figures_.begin_frame();
     obj_colors_.nmi();
+}
+
+void MapSnes::return_from_menu(const Field& field, const PpuState& menu, std::uint16_t style) {
+    // Was die Karte nicht selbst schreibt, bleibt wie im Menü (VRAM-Reste, CGRAM); die Register der Karte gelten
+    // weiter ($8EE08B).
+    before_.vram = menu.vram;
+    before_.cgram = menu.cgram;
+    std::copy(hud_.chars.begin(), hud_.chars.end(), before_.vram.begin() + kBg3HudCharsByte);  // $8F86E6
+    std::copy(hud_.colors.begin(), hud_.colors.end(), before_.cgram.begin() + kHudColor);
+    text_.reset_after_menu(menu.vram);
+    load_frame_style(rom_, style, text_.vram, before_.cgram);
+    // NOLINTNEXTLINE(bugprone-unchecked-optional-access): map_ ab load_map gesetzt.
+    map_->set_window_mirror(text_.mirror_rows());
+    // NOLINTNEXTLINE(bugprone-unchecked-optional-access)
+    map_->reload(field, menu.vram);
+    clear_hud_area();
 }
 
 void MapSnes::clear_hud_area() {

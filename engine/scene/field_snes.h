@@ -69,6 +69,9 @@ public:
     // und Streaming lesen ihn mit, wo eine Zelle unter dem Kartenrand dorthin zeigt (Karte 70: Zelle (36, 51) auf
     // $7F:CC60). Vor fill() und stream() aufrufen.
     void set_window_mirror(std::span<const std::uint8_t> rows);
+    // Rückweg aus einem Menübild ($9092CC) auf dessen VRAM: Grafikslots und laufende Kachelbilder neu ($909350,
+    // $90A146), Tilemaps ganz neu. Zwischen den Slots bleiben die Zeichen des Menüs stehen.
+    void reload(const Field& field, std::span<const std::uint8_t> menu_vram);
     // Tilemaps ganz neu ($90937E/$9093AF) bzw. eine Zeile und eine Spalte nachladen ($9098FF), nach der Lage der
     // Ebenen im Feld.
     void fill(const Field& field);
@@ -108,6 +111,7 @@ public:
     std::array<std::array<std::uint16_t, 32>, 2> row_buffer{}, col_buffer{};  // $097A/$09BA, $08FA/$093A
 
 private:
+    void load_graphic_slots();
     void sync_grid(const Field& field);
     std::uint16_t bank_word(std::uint32_t byte) const;
     std::uint16_t cell_word(int layer, std::uint32_t cell_byte) const;

@@ -127,12 +127,7 @@ FieldSnes::FieldSnes(const Field& field, FieldCarry carry, std::span<const std::
         std::copy(vram_before.begin(), vram_before.end(), vram.begin());
         const std::size_t np = std::min<std::size_t>(room_.planar.size(), 0x8000);
         std::copy_n(room_.planar.begin(), np, vram.begin() + kChrByte);
-        constexpr int kQuad[4] = {0, 1, 16, 17};
-        for (std::size_t slot = 0; slot < room_.graphics.size() && slot < 256; ++slot)
-            for (const int q : kQuad) {
-                const auto t = static_cast<std::size_t>(slot_chr(static_cast<int>(slot)) + q) * 32;
-                if (t + 32 <= room_.chars.size()) std::copy_n(room_.chars.begin() + t, 32, vram.begin() + kChrByte + t);
-            }
+        load_graphic_slots();
     } else {
         const std::size_t n = std::min<std::size_t>(room_.chars.size(), 0x8000);
         std::copy_n(room_.chars.begin(), n, vram.begin() + kChrByte);
@@ -140,6 +135,29 @@ FieldSnes::FieldSnes(const Field& field, FieldCarry carry, std::span<const std::
     cgram = field.colors;
     synced_colors_ = field.colors;
     shown_frame_.assign(field.anim.size(), 0);  // room.chars enthält Bild 0 jedes Kanals
+}
+
+// Je Grafikslot vier 8x8-Zeichen ($909350).
+void FieldSnes::load_graphic_slots() {
+    constexpr int kQuad[4] = {0, 1, 16, 17};
+    for (std::size_t slot = 0; slot < room_.graphics.size() && slot < 256; ++slot)
+        for (const int q : kQuad) {
+            const auto t = static_cast<std::size_t>(slot_chr(static_cast<int>(slot)) + q) * 32;
+            if (t + 32 <= room_.chars.size()) std::copy_n(room_.chars.begin() + t, 32, vram.begin() + kChrByte + t);
+        }
+}
+
+void FieldSnes::reload(const Field& field, std::span<const std::uint8_t> menu_vram) {
+    if (menu_vram.size() == vram.size()) std::copy_n(menu_vram.begin() + kChrByte, 0x8000, vram.begin() + kChrByte);
+    load_graphic_slots();
+    for (std::size_t x = 0; x < field.anim.size() && x < shown_frame_.size(); ++x) {
+        load_anim_graphic(field, x, field.anim[x].frame, false);
+        shown_frame_[x] = field.anim[x].frame;
+    }
+    vram_queue_.clear();
+    word_queue_.clear();
+    cgram_queue_.clear();
+    fill(field);
 }
 
 void FieldSnes::set_window_mirror(std::span<const std::uint8_t> rows) {

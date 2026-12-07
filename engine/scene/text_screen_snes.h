@@ -50,6 +50,9 @@ public:
     // im VRAM sind wieder die der Namenseingabe (before: deren VRAM, Abzüge Prüfpunkt 42 und 43). Die Fensterkacheln
     // ab $1800 fasst der Lader nicht an (Orakel: an 26/27, 34/35 und 42/43 über den Wechsel Byte für Byte gleich).
     void reset_map(std::span<const std::uint8_t> before);
+    // Fenstersystem neu nach einem Menübild ($8CAED7): VRAM-Reste des Menüs, der Spiegel auf der Leerkachel, kein
+    // Fenster mehr, dessen Kacheln nachgeladen würden.
+    void reset_after_menu(std::span<const std::uint8_t> menu_vram);
     // Der Teil des Spiegels, den die Kartenausgabe beim Streaming mitliest (FieldSnes::set_window_mirror).
     std::span<const std::uint8_t> mirror_rows() const {
         return std::span<const std::uint8_t>(vram).subspan(kBg3MapByte, kBg3PlainBytes);

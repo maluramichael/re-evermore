@@ -43,4 +43,9 @@ void PlayerSnes::compose(std::span<const std::uint8_t> wram, const ActorView& vi
     sprites_.finalize();
 }
 
+void PlayerSnes::compose_menu(std::span<const SpriteDraw> draws) {
+    for (const SpriteDraw& d : draws) sprites_.compose(d);
+    sprites_.finalize();
+}
+
 }  // namespace evermore

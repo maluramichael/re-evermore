@@ -5,8 +5,8 @@
 // scene/ring_snes Sprites, Farben und Rahmen. Solange ein Ring offen ist, läuft die Hauptschleife nicht; ein Schritt
 // ist ein Videobild. Herleitung: secret-of-evermore-re docs/ring-menu.md.
 //
-// Seiten (Statusseiten, Weapon Skill, Window und Control Prefs, Action) und die Zielwahl fehlen noch: eine Seite
-// schließt den Ring, aus der Zielwahl führt Y zurück in den Ring, B schließt ihn.
+// Seiten führt scene/field_page, die Zielwahl scene/field_target. Gegenstände und Formeln fehlen: aus ihrer Zielwahl
+// führt Y zurück in den Ring, B schließt ihn.
 #include <array>
 #include <cstdint>
 #include <optional>
@@ -36,6 +36,9 @@ public:
     // Ein Videobild: öffnen bzw. ein Schritt mit den Tasten held (Bits wie Pad).
     menu::RingStep open(menu::RingOwner owner, std::span<std::uint8_t> wram, std::uint16_t held);
     menu::RingStep step(std::span<std::uint8_t> wram, std::uint16_t held);
+    // Nach einem Zwischenspiel (Zielwahl): zurück in den Ring, oder sofort zu ($8EAD67).
+    menu::RingStep resume(std::span<std::uint8_t> wram) { return after(ring_.resume(), wram); }
+    menu::RingStep close_now(std::span<std::uint8_t> wram) { return after(ring_.close_now(), wram); }
     // $8EA39E, nachdem der Ring zu ist: graue Gegner zurück, Ringart nach +$90, $143C frei.
     void leave(std::span<std::uint8_t> wram) const;
 

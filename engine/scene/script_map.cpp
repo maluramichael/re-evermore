@@ -42,9 +42,10 @@ ScriptMap::ScriptMap(Bytes rom, RoomLookup rooms, std::span<const std::uint8_t> 
 }
 
 ScriptMap::ScriptMap(Bytes rom, RoomLookup rooms, std::span<const std::uint8_t> memory, const MapHandover& from,
-                     int frame, const menu::RingRom& ring_tables)
+                     int frame, const menu::RingRom& ring_tables, const NameEntryData& menu_screen)
     : ScriptMap(rom, std::move(rooms), memory, from.out, frame) {
     ring_.emplace(ring_tables, rom);
+    page_out_.emplace(menu_screen, rom);
     room_ = &from.field.room();
     field_.emplace(from.field);
     text_ = from.text;
@@ -73,7 +74,7 @@ MapHandover ScriptMap::handover() const {
 }
 
 std::unique_ptr<ScriptMap> ScriptMap::copy() const {
-    if (!waits_.empty() || writer_ || pass_rest_ || vm_.suspended() || !field_) return nullptr;
+    if (!waits_.empty() || writer_ || pass_rest_ || page_ || target_ || vm_.suspended() || !field_) return nullptr;
     std::unique_ptr<ScriptMap> c(new ScriptMap(rom_, rooms_, vm_.mem, out_, frame_));
     c->vm_.copy_state(vm_);
     c->actors_.copy_state(actors_);
@@ -91,12 +92,19 @@ std::unique_ptr<ScriptMap> ScriptMap::copy() const {
     c->before_figures = before_figures;
     c->ring_ = ring_;
     c->ring_out_ = ring_out_;
+    c->page_out_ = page_out_;
     c->ring_window_closing_ = ring_window_closing_;
     c->ring_after_message_ = ring_after_message_;
     return c;
 }
 
 void ScriptMap::compose() {
+    if (page_ && page_->on_menu_screen()) {
+        // NOLINTNEXTLINE(bugprone-unchecked-optional-access): page_out_ ist mit ring_ gesetzt, nur sie öffnet Seiten.
+        page_out_->compose(vm_.mem[script::kBrightness], shown_);
+        out_.write_sprites(shown_);
+        return;
+    }
     out_.compose(*field_, vm_.mem[script::kBrightness], text_, placement(), shown_);
 }
 

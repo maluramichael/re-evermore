@@ -100,7 +100,7 @@ void FieldStage::start_play(std::shared_ptr<const Entry> entry) {
     const GameData& data = *entry_->data;
     play_ = std::make_unique<ScriptMap>(
         data.rom(), [&data](int map) { return data.room(map); }, entry_->memory, entry_->map, entry_->frame,
-        data.ring_tables());
+        data.ring_tables(), data.name_entry());
     start_.song = start_.inherited_song = entry_->inherited_song;
     handed_over_ = entry_->handed_over;
 }

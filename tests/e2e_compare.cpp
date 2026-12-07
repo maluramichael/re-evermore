@@ -42,7 +42,7 @@ constexpr std::string_view kWhyIntroBolt =
     "hängen die Plätze der Sprite-Zeichen, die Reste in unbenutzten Plätzen und die hohen OAM-Bits hinter dem letzten "
     "Eintrag ab, dazu über das Beben die Zeile 3 der Tilemaps BG1/BG2 (Spaltenpuffer $0900/$0940, außerhalb des "
     "Bildes). Mit dem Zufall des Originals ist alles gleich (tests/test_intro.cpp, set_bolt_rng)";
-constexpr std::array<Allowed, 19> kE2eAllowed = {{
+constexpr std::array<Allowed, 25> kE2eAllowed = {{
     {Allowed::Where::Vram, 12, 12, 0x0800, 0x0C00, kWhyBolt},  // BG1-Tilemap des Schriftzugs
     {Allowed::Where::Oam, 12, 12, 0x0000, 0x0200, kWhyBolt},   // Blitz-Sprites
     // Zeichen der Blitz-Sprites, danach Reste in unbenutzten Plätzen, bis die Figuren des Vorspanns sie neu belegen
@@ -50,16 +50,23 @@ constexpr std::array<Allowed, 19> kE2eAllowed = {{
     {Allowed::Where::Vram, 12, 24, 0xD000, 0xD800, kWhyBolt},
     {Allowed::Where::Oam, 12, 20, 0x0200, 0x0220, kWhyBolt},  // Größenbits der Blitz-Sprites unter dem Bild
     {Allowed::Where::Vram, 17, 20, 0xAC8A, 0xB33D, kWhyTitlePhase},
-    {Allowed::Where::Vram, 21, 79, 0xB0A2, 0xB33D, kWhyTitleRemnant},
+    {Allowed::Where::Vram, 21, 92, 0xB0A2, 0xB33D, kWhyTitleRemnant},
     {Allowed::Where::Vram, 55, 74, 0xE100, 0xE6F0, kWhyIntroBolt},  // 16x16-Plätze der Blitzglieder
-    {Allowed::Where::Vram, 75, 79, 0xE100, 0xE740, kWhyIntroBolt},  // dazu die untere Hälfte des letzten Platzes
-    {Allowed::Where::Vram, 68, 79, 0xF180, 0xF400, kWhyIntroBolt},  // ab 68 in anderer Folge belegte Plätze
+    {Allowed::Where::Vram, 75, 92, 0xE100, 0xE740, kWhyIntroBolt},  // dazu die untere Hälfte des letzten Platzes
+    {Allowed::Where::Vram, 68, 92, 0xF180, 0xF400, kWhyIntroBolt},  // ab 68 in anderer Folge belegte Plätze
     {Allowed::Where::Oam, 55, 55, 0x0000, 0x0034, kWhyIntroBolt},   // Blitz-Sprites
     {Allowed::Where::Oam, 55, 55, 0x0200, 0x0203, kWhyIntroBolt},   // ihre Größenbits
     {Allowed::Where::Oam, 56, 58, 0x0202, 0x0204, kWhyIntroBolt},   // Bits hinter dem letzten Eintrag
     {Allowed::Where::Oam, 56, 64, 0x0206, 0x0207, kWhyIntroBolt},
     {Allowed::Where::Oam, 56, 78, 0x0207, 0x0209, kWhyIntroBolt},
-    {Allowed::Where::Oam, 79, 79, 0x002A, 0x002B, kWhyIntroBolt},   // HUD-Figur hinter Cursor und Symbolen
+    // Ringmenü: Kachelnummern von HUD-Figur und Seitenfiguren in vertauschten Plätzen, je Eintrag dasselbe Bild
+    {Allowed::Where::Oam, 79, 89, 0x002A, 0x002B, kWhyIntroBolt},  // HUD-Figur hinter Cursor und Symbolen
+    {Allowed::Where::Oam, 80, 80, 0x002E, 0x002F, kWhyIntroBolt},
+    {Allowed::Where::Oam, 80, 80, 0x0036, 0x0037, kWhyIntroBolt},
+    {Allowed::Where::Oam, 86, 86, 0x000A, 0x000B, kWhyIntroBolt},
+    {Allowed::Where::Oam, 91, 91, 0x001A, 0x001B, kWhyIntroBolt},
+    {Allowed::Where::Oam, 92, 92, 0x0012, 0x0013, kWhyIntroBolt},
+    {Allowed::Where::Oam, 92, 92, 0x0016, 0x0017, kWhyIntroBolt},
     {Allowed::Where::Oam, 68, 68, 0x003E, 0x003F, kWhyIntroBolt},   // Kachelnummer eines Eintrags: anderer Platz
     {Allowed::Where::Oam, 70, 78, 0x0002, 0x0003, kWhyIntroBolt},   // Kachelnummer der HUD-Figur: anderer Platz
     {Allowed::Where::Vram, 59, 67, 0x00C0, 0x0100, kWhyIntroBolt},  // Zeile 3 der BG1-Tilemap
