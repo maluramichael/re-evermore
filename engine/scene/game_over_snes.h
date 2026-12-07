@@ -4,6 +4,7 @@
 // mehr als im CGRAM. Gemischt wird zurück in den Puffer, deshalb drehen die Farbzyklen der Karte die gedimmten Farben.
 #include <array>
 #include <cstdint>
+#include <span>
 
 #include "core/bytes.h"
 #include "scene/actors.h"
@@ -19,11 +20,12 @@ class GameOverSnes {
 public:
     // Puffer beim Beginn: Karte (field.palette) und die OBJ-Farben im WRAM. hud: die HUD-Farben der ROM ($C4:3EA4).
     GameOverSnes(const Field& field, Bytes wram, const HudAssets& hud);
-    // Farben 16-223 (Karte und die OBJ-Zeilen 0-5).
-    void scene(int light, Field& field, ActorEngine& actors) const;
+    // Farben 16-223 (Karte und die OBJ-Zeilen 0-5). Wie $90D36F landet das Ergebnis im Puffer (field.palette, wram).
+    void scene(int light, Field& field, ActorEngine& actors, std::span<std::uint8_t> wram) const;
     // Junge, Hund (OBJ-Zeilen 6 und 7) und das HUD; hud_out sind die Farben 8-15 des Bilds. Wie $8EE39E gehen die
     // übrigen OBJ-Farben mit, jetzt schwarz.
-    void party(int light, ActorEngine& actors, std::array<std::uint16_t, 8>& hud_out) const;
+    void party(int light, ActorEngine& actors, std::span<std::uint8_t> wram,
+               std::array<std::uint16_t, 8>& hud_out) const;
 
 private:
     std::array<std::uint16_t, 256> saved_{};

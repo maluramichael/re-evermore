@@ -22,7 +22,8 @@ std::shared_ptr<const SceneCarry> carry_for_retry(const ScriptMap& map);
 // dazu getrennt die SNES-Ausgabe der Karte (Bank $7F, Streaming-Puffer) und der Name, den der Hund aus der rom bekommt.
 std::shared_ptr<const SceneCarry> carry_from_title(const BootScene& boot, Bytes rom);
 
-// Palettenpuffer einer Karte (Field::palette) an seine Stelle im Spielzustand ($7E:6187).
+// BG-Farben einer Karte (Field::palette 0-127) an ihre Stelle im Palettenpuffer des Spielzustands ($7E:6187). Die
+// OBJ-Farben dort führt die Figuren-Engine; Field kennt sie nicht und darf sie nicht überschreiben.
 void write_palette_buffer(const Field& field, std::span<std::uint8_t> wram);
 
 // Die Namenseingabe legt den Namen im Puffer ab ($7E2210 Junge, $7E2234 Hund, mit 0 dahinter); sonst bleibt alles,

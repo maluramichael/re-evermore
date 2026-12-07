@@ -7,7 +7,7 @@
 //               DTH_KEYS=22200-22201:b DTH_STATE=21300,21900,22100 DTH_SHOT=21900-21900/1,22100-22100/1
 //   jungle-boy  121-dschungel-kontrolle 29100 DTH_REPLAY=27250 DTH_POKE=27260:4EB3:1,27260:4EFF:1
 //               DTH_OR=27260:4E9B:38 "DTH_KEYS=27850-27851:b;28800-28801:start"
-//               DTH_STATE=27250,27720,27780,29040 DTH_SHOT=27720-27720/1,27780-27780/1
+//               DTH_STATE=27250,27720,27780,29040,29090 DTH_SHOT=27720-27720/1,27780-27780/1,29090-29090/1
 //   jungle-dog  121-dschungel-kontrolle 28200 DTH_REPLAY=27238 DTH_POKE=27260:4F61:1,27260:4FAD:1
 //               DTH_OR=27260:4F49:38 "DTH_KEYS=27400-27440:left;27460-27600:up;27700-27850:down;27900-27960:right"
 //               DTH_STATE=27250,27400,27780,28200
@@ -48,6 +48,7 @@
 #include "gfx/ppu_dump.h"
 #include "gfx/ppu_render.h"
 #include "scene/game_over.h"
+#include "scene/game_over_snes.h"
 #include "scene/pad.h"
 #include "scene/player.h"
 #include "script/memory.h"
@@ -63,6 +64,7 @@ namespace {
 constexpr std::uint16_t kBoy = script::kBoyEntity, kDog = script::kDogEntity;
 constexpr std::size_t kTick = 0x0B19, kOver = 0x143E, kSongAt = 0x0E4D, kEndFlags = 0x22EA, kRing = 0x05A9;
 constexpr std::size_t kHp = 0x2A, kFlags = 0x12, kPending = 0x76, kTalk = 0x68, kX = 0x1A, kY = 0x1C;
+constexpr std::size_t kDeathScript = 0x66;
 constexpr std::uint16_t kHit = 0x0038;  // +$12: Schaden steht an, Zahl zeigen, Reaktion
 constexpr int kMaxHpBoy = 30, kMaxHpDog = 36, kJungle = 56;
 
@@ -238,7 +240,11 @@ class Compare {
 public:
     void add(const Run& run) {
         const auto* want = run.want();
-        if (!want) return;
+        if (!want) {
+            ++missing_;
+            return;
+        }
+        ++passes_;
         constexpr std::array<std::size_t, 9> kFields = {0x00, 0x10, 0x12, 0x1A, 0x1C, 0x2A, 0x68, 0x76, 0x78};
         for (const std::uint16_t who : {kBoy, kDog}) {
             // Beim Game Over steht die Szene; ihre Figuren vergleicht der Fall nur in Lage und Pose.
@@ -252,7 +258,11 @@ public:
         note("Lied", run, word(run.wram(), kSongAt), word(*want, kSongAt));
         note("Flags $22EA", run, run.wram()[kEndFlags], (*want)[kEndFlags]);
     }
-    void report(const std::string& what) const {
+    // passes: so viele Durchläufe müssen verglichen sein, und keiner darf im Mitschnitt fehlen.
+    void report(const std::string& what, int passes) const {
+        check(
+            passes_ == passes && missing_ == 0,
+            std::format("{}: {} Durchläufe verglichen (erwartet {}), {} ohne Abzug", what, passes_, passes, missing_));
         int bad = 0, seen = 0;
         for (const auto& [name, t] : fields_) {
             bad += t.bad;
@@ -270,6 +280,7 @@ private:
             t.first = std::format("zuerst Takt {:04X}: {:X} statt {:X}", run.tick(), got, want);
     }
     std::map<std::string, Tally> fields_;
+    int passes_ = 0, missing_ = 0;
 };
 
 // Sprites, die anders sind. Versteckte (y 224) dürfen in Größe und neuntem x-Bit abweichen: die Bits stammen von
@@ -300,6 +311,19 @@ void compare_picture(const std::filesystem::path& dir, int frame, const PpuState
     for (std::size_t i = 0; i < want.cgram.size(); ++i) colors += got.cgram[i] != want.cgram[i];
     check(pixels == 0 && oam == 0 && colors == 0,
           std::format("Bild {}: {} Pixel anders, {} Sprites, CGRAM {} Farben", frame, pixels, oam, colors));
+}
+
+// Das Bild ohne Sprites: Karte, Farben und HUD. Wo der Hund nach dem Neuversuch gerade läuft, entscheidet der Zufall.
+void compare_background(const std::filesystem::path& dir, int frame, const PpuState& got) {
+    PpuState mine = got, want = got;
+    if (!load_state(dir, frame, want)) return check(false, std::format("state_{} fehlt", frame));
+    for (PpuState* s : {&mine, &want}) s->regs.tm &= 0x0F, s->regs.ts &= 0x0F;
+    const Image a = render(mine), b = render(want);
+    int pixels = 0, colors = 0;
+    for (std::size_t i = 0; i < a.pixels.size(); ++i) pixels += a.pixels[i] != b.pixels[i];
+    for (std::size_t i = 0; i < want.cgram.size(); ++i) colors += got.cgram[i] != want.cgram[i];
+    check(pixels == 0 && colors == 0,
+          std::format("Bild {} ohne Sprites: {} Pixel anders, CGRAM {} Farben", frame, pixels, colors));
 }
 
 // Farben 8-255 ohne Wiederholungen hintereinander: die Stufen der Blenden, ohne die verlorenen Bilder des Originals.
@@ -462,23 +486,33 @@ bool play_intro(const std::string& rom_dir, Playable& p) {
     return p.carry != nullptr;
 }
 
+// Ein tödlicher Treffer gegen eine Figur, wie die Pokes der Mitschnitte.
+void strike(script::Vm& vm, std::uint16_t figure) {
+    vm.w16(figure + kHp, 1);
+    vm.w16(figure + kPending, 1);
+    vm.w16(figure + kFlags, static_cast<std::uint16_t>(vm.r16(figure + kFlags) | kHit));
+}
+
 // Naht der Tests: vor den Figuren der nächsten hits Durchläufe ein tödlicher Treffer gegen den Jungen.
 struct Hitter {
-    int hits = 0;
+    int hits = 0, dog_hits = 0;
     bool retry = false;  // dazu Flag $496 und ein Name, wie im Dschungel
-    void arm(game::FieldStage& stage) {
-        stage.set_pass_seam([this](script::Vm& vm) {
+    PassSeam seam() {
+        return [this](script::Vm& vm) {
+            if (dog_hits > 0) {
+                --dog_hits;
+                strike(vm, kDog);
+            }
             if (hits <= 0) return;
             --hits;
-            vm.w16(kBoy + kHp, 1);
-            vm.w16(kBoy + kPending, 1);
-            vm.w16(kBoy + kFlags, static_cast<std::uint16_t>(vm.r16(kBoy + kFlags) | kHit));
+            strike(vm, kBoy);
             if (!retry) return;
             vm.mem[kEndFlags] |= 0x40;
             const char name[] = "Boy";
             std::copy_n(name, sizeof name, vm.mem.begin() + script::kBoyName);
-        });
+        };
     }
+    void arm(game::FieldStage& stage) { stage.set_pass_seam(seam()); }
 };
 
 constexpr std::uint16_t pad(Pad p) {
@@ -524,6 +558,73 @@ bool wait_for_button(game::FieldStage& stage) {
 bool flow_to(game::Flow& flow, game::SceneKind kind, int limit, std::uint16_t tap = 0) {
     for (int i = 0; i < limit && flow.scene().kind() != kind; ++i) flow.step(i % 20 < 2 ? tap : 0);
     return flow.scene().kind() == kind;
+}
+
+// Farben ab first bis vor end halb ausgeblendet gegenüber dem Bild beim Tod; zählt die geprüften. Farbe 190 trägt die
+// Schadenszahl.
+int half_faded(const std::array<std::uint16_t, 256>& at_death, const PpuState& now, std::size_t first,
+               std::size_t end) {
+    int checked = 0, wrong = 0;
+    for (std::size_t i = first; i < end; ++i) {
+        if (i == 190 || i % 16 == 0 || at_death[i] == 0) continue;
+        ++checked;
+        wrong += now.cgram[i] != dim_color(at_death[i], 128);
+    }
+    check(wrong == 0, std::format("halbe Blende: {} von {} Farben ({} bis {}) falsch", wrong, checked, first, end - 1));
+    return checked;
+}
+
+// Das Game Over im Ablauf bis zum Warten auf den Knopf: Figuren und Gruppe blenden aus ihren Farben, nicht aus
+// Schwarz, und das Lied des Game Over läuft.
+bool game_over_runs(game::Flow& flow) {
+    std::array<std::uint16_t, 256> at_death{};
+    int figures = 0, party = 0;
+    for (int i = 0; i < 2000; ++i) {
+        const ScriptMap* map = map_of(flow.scene());
+        if (!map) return false;
+        if (const GameOver* over = map->game_over()) {
+            const PpuState& now = flow.scene().ppu();
+            if (over->phase == GameOver::Phase::Dim && over->step == 1) at_death = now.cgram;
+            // Das Bild zeigt die Farben des vorigen Schritts: bei Schritt 17 den Anteil 128.
+            if (over->phase == GameOver::Phase::Dim && over->step == 17) figures = half_faded(at_death, now, 129, 224);
+            if (over->phase == GameOver::Phase::Hide && over->step == 17) party = half_faded(at_death, now, 225, 256);
+            if (over->phase == GameOver::Phase::Wait) {
+                check(figures > 0 && party >= 20 && flow.scene().song() == 24,
+                      std::format("Game Over mit {} Figurenfarben, {} Farben der Gruppe, Lied {}", figures, party,
+                                  flow.scene().song()));
+                return true;
+            }
+        }
+        flow.step(0);
+    }
+    return false;
+}
+
+// Das Game Over mit button beenden; die Taste bleibt gedrückt, bis die nächste Szene steht.
+bool leave_game_over(game::Flow& flow, std::uint16_t button) {
+    for (int i = 0; i < 20; ++i) flow.step(0);
+    for (int i = 0; i < 100 && flow.scene().kind() == game::SceneKind::Field; ++i) flow.step(button);
+    return flow.scene().kind() != game::SceneKind::Field;
+}
+
+// Neuversuch: Namenseingabe (die noch gehaltene Taste wirkt nicht), START, Vorspann, Dschungel.
+bool retry_into_jungle(game::Flow& flow, std::uint16_t held) {
+    if (flow.scene().kind() != game::SceneKind::NameEntry) return false;
+    for (int i = 0; i < 200; ++i) flow.step(held);
+    const auto* name = dynamic_cast<const game::NameStage*>(&flow.scene());
+    check(name && name->scene().name() == std::vector<std::uint8_t>{'B', 'o', 'y'},
+          "eine durchgehend gehaltene Taste ändert und bestätigt den Namen nicht");
+    for (int i = 0; i < 5; ++i) flow.step(0);
+    if (!flow_to(flow, game::SceneKind::Intro, 300, pad(Pad::Start))) return false;
+    flow.skip_film();
+    const ScriptMap* map = map_of(flow.scene());
+    if (!map || map->map() != kJungle) return false;
+    const Bytes wram = map->script().mem;
+    check(word(wram, kBoy + kHp) == kMaxHpBoy && word(wram, kDog + kHp) == kMaxHpDog && word(wram, kOver) == 0 &&
+              (word(wram, kBoy + kTalk) & 0x0200) != 0 && word(wram, kBoy + kDeathScript) != 0,
+          std::format("Dschungel: Junge {} KP mit Todesskript, Hund {} KP", word(wram, kBoy + kHp),
+                      word(wram, kDog + kHp)));
+    return true;
 }
 
 }  // namespace
@@ -627,6 +728,88 @@ EVERMORE_TEST_DATA(death_with_retry_flag_starts_again_in_the_jungle) {
     check(flow.report().halt.empty(), "kein Halt: " + flow.report().halt);
 }
 
+EVERMORE_TEST_DATA(death_again_after_a_retry) {
+    Playable p;
+    if (!play_intro(rom_dir, p)) return;
+    auto stage = p.field();
+    if (!stage) return check(false, "Karte 70 nach dem Vorspann");
+    Hitter hitter;
+    hitter.arm(*stage);
+    game::Flow flow(*p.data, std::move(stage));
+    flow.set_map_seam(hitter.seam());
+    for (int i = 0; i < 60; ++i) flow.step(0);
+    hitter.hits = 1;
+    for (int i = 0; i < 200; ++i) flow.step(0);
+    hitter.retry = true;
+    hitter.hits = 1;
+    check(game_over_runs(flow), "Game Over auf Karte 70");
+    check(leave_game_over(flow, pad(Pad::Start)), "START beendet es");
+    check(retry_into_jungle(flow, pad(Pad::Start)), "Neuversuch");
+
+    // Im Dschungel erst der Hund, dann der Junge: das Todesskript dort setzt Flag $496 selbst.
+    hitter.retry = false;
+    for (int i = 0; i < 100; ++i) flow.step(0);
+    hitter.dog_hits = 1;
+    for (int i = 0; i < 200; ++i) flow.step(0);
+    const ScriptMap* map = map_of(flow.scene());
+    check(map && word(map->script().mem, kDog + kHp) == 0 && !map->game_over(), "der Hund liegt");
+    hitter.hits = 1;
+    check(game_over_runs(flow), "zweites Game Over");
+    check(leave_game_over(flow, pad(Pad::B)), "B beendet es");
+    check(retry_into_jungle(flow, pad(Pad::B)), "zweiter Neuversuch, der Hund ist wieder da");
+    map = map_of(flow.scene());
+    if (!map) return;
+    const std::uint16_t x = word(map->script().mem, kBoy + kX);
+    for (int i = 0; i < 20; ++i) flow.step(pad(Pad::Left));
+    check(word(map_of(flow.scene())->script().mem, kBoy + kX) < x, "und der Junge läuft");
+    check(flow.report().halt.empty(), "kein Halt: " + flow.report().halt);
+}
+
+EVERMORE_TEST_DATA(death_again_after_a_restart) {
+    Playable p;
+    if (!play_intro(rom_dir, p)) return;
+    auto stage = p.field();
+    if (!stage) return check(false, "Karte 70 nach dem Vorspann");
+    Hitter hitter;
+    hitter.arm(*stage);
+    game::Flow flow(*p.data, std::move(stage));
+    flow.set_map_seam(hitter.seam());
+    for (int round = 1; round <= 2; ++round) {
+        for (int i = 0; i < 60; ++i) flow.step(0);
+        hitter.hits = 1;
+        for (int i = 0; i < 200; ++i) flow.step(0);
+        const ScriptMap* map = map_of(flow.scene());
+        check(map && word(map->script().mem, kBoy + kHp) == kMaxHpBoy && !map->game_over(),
+              std::format("Runde {}: der erste Tod heilt", round));
+        hitter.hits = 1;
+        check(game_over_runs(flow), std::format("Runde {}: Game Over", round));
+        check(leave_game_over(flow, pad(Pad::B)) && flow.scene().kind() == game::SceneKind::Boot, "Neustart");
+        // Die gehaltene Taste überspringt das Logo nicht.
+        int to_song = 0;
+        for (; to_song < 1000 && flow.scene().song() != 1; ++to_song) flow.step(pad(Pad::B));
+        check(to_song >= 340 && to_song <= 353,
+              std::format("mit gehaltener Taste kommt das Titellied trotzdem erst nach {} Bildern", to_song));
+        if (round == 2) break;
+        flow.step(0);
+        flow.skip_film();
+        check(flow_to(flow, game::SceneKind::NameEntry, 400, pad(Pad::Start)), "START im Titel");
+        for (int i = 0; i < 300; ++i) flow.step(0);
+        // Der Cursor steht auf "Ok": einmal rechts ist "A".
+        for (const Pad key : {Pad::Right, Pad::B}) {
+            for (int i = 0; i < 3; ++i) flow.step(pad(key));
+            for (int i = 0; i < 10; ++i) flow.step(0);
+        }
+        check(flow_to(flow, game::SceneKind::Intro, 300, pad(Pad::Start)), "neues Spiel");
+        flow.skip_film();
+        map = map_of(flow.scene());
+        if (!map) return check(false, "wieder auf der Karte");
+        check(map->map() == game::kIntroEndMap && word(map->script().mem, kDog + kHp) == kMaxHpDog &&
+                  word(map->script().mem, kBoy + kHp) == kMaxHpBoy && word(map->script().mem, kOver) == 0,
+              std::format("Karte {} mit vollen KP", map->map()));
+    }
+    check(flow.report().halt.empty(), "kein Halt: " + flow.report().halt);
+}
+
 // Derselbe Weg über Game, wie evermore.exe ihn geht: mit "Intro überspringen" (dort die Vorgabe) und Ton.
 EVERMORE_TEST_DATA(death_through_the_game_with_skip_intro) {
     Playable p;
@@ -718,7 +901,7 @@ EVERMORE_TEST_DATA(death_dog_matches_recording) {
             ++picture;
         }
     }
-    compare.report("der Hund stirbt, liegt und kommt dem Jungen nach");
+    compare.report("der Hund stirbt, liegt und kommt dem Jungen nach", 949);
     check(word(run.wram(), kDog + kHp) == 0 && !run.over(), "der Hund bleibt tot, das Spiel läuft");
     report_gaps(run.stage().report());
 }
@@ -733,7 +916,7 @@ EVERMORE_TEST_DATA(death_boy_in_jungle_matches_recording) {
     GameOverSeen seen;
     check(run_to_wait(run, l.rec, compare, {27720, 27780}, seen), "Game Over bis zum Warten auf den Knopf");
     if (!run.over()) return;
-    compare.report("der Junge stirbt, der Hund lebt");
+    compare.report("der Junge stirbt, der Hund lebt", 435);
     compare_game_over(l.rec, 27339, 27849, seen);
     check_phases(seen, 261);
     report_gaps(run.stage().report());
@@ -761,6 +944,20 @@ EVERMORE_TEST_DATA(death_boy_in_jungle_matches_recording) {
         check(word(got, at) == expected,
               std::format("neues Spiel ${:04X}: {:X}, Original {:X}", at, word(got, at), expected));
     }
+    // Das neue Spiel sieht aus wie im Original: Todesskript wieder an der Figur, Palettenpuffer, Farben und Bild.
+    for (const std::size_t at : {kBoy + kDeathScript, kBoy + kTalk, kDog + kTalk})
+        check(word(got, at) == word(want, at),
+              std::format("neues Spiel ${:04X}: {:X}, Original {:X}", at, word(got, at), word(want, at)));
+    for (int i = 0; i < 40; ++i) flow.step(0);
+    map = map_of(flow.scene());
+    std::vector<std::uint8_t> there;
+    if (!map || !test::read_file(l.rec.dir / "state_29090_wram.bin", there)) return check(false, "Zustand 29090");
+    int buffer = 0;
+    for (std::size_t i = 16; i < 256; ++i)
+        buffer +=
+            word(map->script().mem, script::kPaletteBuffer + 2 * i) != word(there, script::kPaletteBuffer + 2 * i);
+    check(buffer == 0, std::format("Palettenpuffer nach dem Neuversuch: {} Farben anders als im Original", buffer));
+    compare_background(l.rec.dir, 29090, flow.scene().ppu());
     check(flow.report().halt.empty(), "kein Halt: " + flow.report().halt);
 }
 
@@ -775,7 +972,7 @@ EVERMORE_TEST_DATA(death_both_matches_recording) {
     GameOverSeen seen;
     check(run_to_wait(run, l.rec, compare, {27920, 27980}, seen), "Game Over bis zum Warten auf den Knopf");
     if (!run.over()) return;
-    compare.report("erst der Hund, dann der Junge");
+    compare.report("erst der Hund, dann der Junge", 635);
     compare_game_over(l.rec, 27539, 28050, seen);
     check_phases(seen, 261);
     report_gaps(run.stage().report());
@@ -794,16 +991,48 @@ EVERMORE_TEST_DATA(death_boy_in_first_fight_matches_recording) {
     Compare compare;
     GameOverSeen seen;
     // Der erste Schuss (21421) trifft tödlich, das Todesskript heilt; der nächste (21537) beendet das Spiel.
-    while (run.tick() < l.rec.tick_of.at(21430)) {
+    for (int i = 0; i < 400 && run.tick() < l.rec.tick_of.at(21430); ++i) {
         run.step(run.keys());
         compare.add(run);
     }
+    check(run.tick() >= l.rec.tick_of.at(21430), "der Takt erreicht Bild 21430 in 400 Bildern");
     check(word(run.wram(), kBoy + kHp) == kMaxHpBoy && !run.over(), "nach dem ersten Tod 30 KP und weiter im Kampf");
     check(run_to_wait(run, l.rec, compare, {21900, 22100}, seen), "Game Over bis zum Warten auf den Knopf");
     if (!run.over()) return;
-    compare.report("der Junge stirbt im ersten Kampf");
+    compare.report("der Junge stirbt im ersten Kampf", 705);
     compare_game_over(l.rec, 21538, 22199, seen);
     check_phases(seen, 261);
     report_gaps(run.stage().report());
     finish(run, GameOver::End::Title, game::SceneExit::Title);
+}
+
+// Der Junge fällt, während der letzte Gegner stirbt oder das Siegesskript schon läuft: das Game Over kommt mit dem
+// nächsten Durchlauf ($8EE41F), auch aus Texten und Skripten heraus; nichts bleibt mit 0 KP stehen. Ohne Vergleich mit
+// dem Original, der Mitschnitt liefert nur den Kampf.
+EVERMORE_TEST_DATA(death_with_the_last_enemy_does_not_hang) {
+    const Case c{"boy", "78-kampf-beginn", game::kIntroEndMap, 21300, {}};
+    Loaded l;
+    if (!load_case(rom_dir, c, l)) return;
+    constexpr int kHeal = 5, kRobots = 20;  // Durchläufe: erster Tod (geheilt), beide Roboter
+    // Zweiter Treffer gleich nach den Robotern und an mehreren Stellen der Siegesszene bis in den Dschungel.
+    for (const int second : {kRobots + 2, 100, 400, 900, 1500, 2500}) {
+        game::FieldStage stage(*l.data, *l.data->room(c.map), c.entry, l.wram, l.base);
+        int pass = 0;
+        stage.set_pass_seam([&pass, second](script::Vm& vm) {
+            ++pass;
+            if (pass == kHeal || pass == second) strike(vm, kBoy);
+            if (pass == kRobots)
+                for (const std::uint16_t robot : {std::uint16_t{0x3F01}, std::uint16_t{0x3F8F}}) strike(vm, robot);
+        });
+        int frames = 0, fallen = -1, over = -1;
+        for (; frames < 8000 && stage.exit() == game::SceneExit::None; ++frames) {
+            stage.step(frames % 40 < 2 ? pad(Pad::B) : std::uint16_t{0});
+            if (fallen < 0 && pass >= second && word(stage.wram(), kBoy + kHp) == 0) fallen = frames;
+            if (over < 0 && stage.script_map()->game_over()) over = frames;
+        }
+        check(stage.exit() != game::SceneExit::None && fallen >= 0 && over >= fallen && over - fallen < 200,
+              std::format("Treffer im Durchlauf {}: gefallen in Bild {}, Game Over ab {}, zu Ende nach {}", second,
+                          fallen, over, frames));
+        check(stage.report().halt.empty(), "kein Halt: " + stage.report().halt);
+    }
 }

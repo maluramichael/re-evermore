@@ -26,6 +26,8 @@ constexpr int kNameSongDelay = 2187 - 2173;
 class BootStage final : public Scene {
 public:
     // restarted: Neustart nach dem Game Over (Logo überspringbar, BootScene::Kind::Restart) statt Einschalten.
+    // Eine beim Wechsel noch gehaltene Taste überspringt das Logo nicht: sie ist nur im ersten Schritt neu, und da ist
+    // das Bild noch aus (BootScene::restart_logo). Das Original holt sie vor dem Logo ab ($80B5D7: LDA $0104, TRB).
     explicit BootStage(const GameData& data, bool restarted = false)
         : data_(data),
           restarted_(restarted),
@@ -68,18 +70,23 @@ public:
     // start, first_frame: Ende der vorigen Szene. inherited_song: Lied der vorigen Szene, es läuft weiter, bis
     // die Namenseingabe ihr eigenes startet (nur aus dem Titel; aus dem Lademenü startet sie keins). carry: Übergabe
     // der vorigen Szene, die Namenseingabe reicht sie mit dem Namen weiter.
-    // name: Vorgabe im Namensfeld (nach dem Game Over der bisherige Name), leer wie nach dem Titel.
+    // name: Vorgabe im Namensfeld (nach dem Game Over der bisherige Name), leer wie nach dem Titel. Mit Vorgabe zählen
+    // beim Wechsel noch gehaltene Tasten erst nach dem Loslassen: das Game Over hat sie abgeholt (TRB $0104).
     NameStage(const GameData& data, const PpuState& start, int first_frame, NameEntryScene::From from,
               int inherited_song, std::shared_ptr<const SceneCarry> carry = nullptr,
               const std::vector<std::uint8_t>& name = {})
         : scene_(data.name_entry(), start, first_frame, NameEntryScene::Who::Boy, from, name),
           inherited_song_(inherited_song),
-          carry_in_(std::move(carry)) {}
+          carry_in_(std::move(carry)),
+          taken_(name.empty() ? 0 : 0xFFFF) {}
 
     SceneKind kind() const override { return SceneKind::NameEntry; }
     const char* name() const override { return "NAME ENTRY"; }
     int frame() const override { return scene_.frame(); }
-    void step(std::uint16_t buttons) override { scene_.step(buttons); }
+    void step(std::uint16_t buttons) override {
+        taken_ &= buttons;
+        scene_.step(static_cast<std::uint16_t>(buttons & ~taken_));
+    }
     const PpuState& ppu() const override { return scene_.state(); }
     SceneInfo info() const override { return {}; }
     int song() const override;
@@ -93,6 +100,7 @@ private:
     NameEntryScene scene_;
     int inherited_song_ = 0;
     std::shared_ptr<const SceneCarry> carry_in_;
+    std::uint16_t taken_ = 0;  // abgeholt und noch gehalten
 };
 
 // Lademenü mit Ladefrage: B auf einem gültigen Platz zeigt "Load this game?" (LoadConfirmScene), "No" baut das Menü

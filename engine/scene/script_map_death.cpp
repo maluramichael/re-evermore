@@ -154,7 +154,7 @@ void ScriptMap::game_over_frame() {
         case GameOver::Phase::Dim:
             ++over.step;
             // NOLINTNEXTLINE(bugprone-unchecked-optional-access): mit Bild beim Tod gesetzt, field_ ab dem Laden.
-            over_out_->scene(over.scene_light(), *field_, actors_);
+            over_out_->scene(over.scene_light(), *field_, actors_, vm_.mem);
             inner_pass();
             if (over.step < GameOver::kFadeSteps) return;
             lay_down();  // $8EE22C, noch vor dem ersten Durchlauf des Textsetzers
@@ -179,7 +179,7 @@ void ScriptMap::game_over_frame() {
             ++over.step;
             std::array<std::uint16_t, 8> hud{};
             // NOLINTNEXTLINE(bugprone-unchecked-optional-access)
-            over_out_->party(over.party_light(), actors_, hud);
+            over_out_->party(over.party_light(), actors_, vm_.mem, hud);
             out_.set_hud_colors(hud);
             inner_pass();
             if (over.step < GameOver::kFadeSteps) return;

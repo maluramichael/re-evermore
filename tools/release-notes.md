@@ -2,7 +2,7 @@ From power-on to the jungle. This build of re-evermore plays the start of Secret
 
 **New since v0.4.0:**
 - The boy and the dog can die. A fallen dog lies down and trails after the boy.
-- When the boy falls, the game over plays as in the original. In the jungle you confirm your name and start again there; elsewhere the game restarts at the logo. In the first fight the first death heals the boy, as in the original.
+- When the boy falls, the screen fades to the original's game over text. In the jungle you confirm your name and start again there; elsewhere the game restarts at the logo. In the first fight the first death heals the boy, as in the original.
 
 **Known limits:**
 - Level-ups, the message for money drops and the L and R buttons for the dog are not built.
