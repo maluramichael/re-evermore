@@ -13,6 +13,7 @@
 #include "autopilot/route.h"
 #include "autopilot/showcase.h"
 #include "check.h"
+#include "game/field_stage.h"
 #include "game/game.h"
 #include "game_support.h"
 #include "gfx/png.h"
@@ -159,6 +160,9 @@ EVERMORE_TEST_DATA(autopilot_plays_the_slice) {
     bool snapshot_equal = false;
     o.finished = [&snapshot_equal](const game::Game& game, const autopilot::Result&) {
         const game::Scene& now = game.flow().scene();
+        if (now.kind() == game::SceneKind::Field)
+            std::printf("     Schnappschuss: %zu Bilder nachgespielt\n",
+                        static_cast<const game::FieldStage&>(now).replay_length());
         const auto copy = now.clone();
         snapshot_equal = copy->info().map == now.info().map && copy->frame() == now.frame() &&
                          copy->ppu().vram == now.ppu().vram && copy->ppu().cgram == now.ppu().cgram &&

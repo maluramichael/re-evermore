@@ -123,8 +123,8 @@ constexpr std::array<OpenCheckpoints, 2> kE2eOpen = {{
     {127, 128,
      "Angriffsart $0E der Flieger ($8FB65F) fehlt: ab Takt 5DBA weicht der Hund ab, danach eine Pflanze (#3589)"},
     {129, 133,
-     "Bild gleich; im VRAM Reste der Sprite-Zeichen aus dem Weg davor (ab 128 für sich ganz gleich, "
-     "e2e_jungle_exit_matches_oracle)"},
+     "Bild gleich, VRAM ab $C0A0 anders; ab dem Abzug von 128 ganz gleich (e2e_jungle_exit_matches_oracle), also aus "
+     "dem Weg davor geerbt"},
 }};
 
 const OpenCheckpoints* open_entry(int number) {

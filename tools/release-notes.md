@@ -3,7 +3,7 @@ From power-on out of the southern jungle. This build of re-evermore plays the st
 **New since v0.5.0:**
 - Hold L or R and the dog sniffs for a spot with something to find.
 - The north-east exit of the southern jungle works: the screen fades, the next map loads and the boy and the dog walk in, then you control them again.
-- The health boxes at the bottom come back after a change of map.
+- The dog's sniffing spots can be searched with B and report what you found (not yet compared with the original).
 
 **Known limits:**
 - Walking further north on the new map starts the raptor ambush, which is not built; the village behind it is not reachable.

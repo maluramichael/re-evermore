@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cstdio>
 #include <format>
+#include <iterator>
 #include <utility>
 
 #include "check.h"
@@ -47,7 +48,7 @@ std::filesystem::path field_passes(const std::string& rom_dir) {
 
 // Zufall und Wegsuche im Dschungel (combat_probe.py ab Prüfpunkt 105): bis auf Karte 92, sonst bis in den Dschungel.
 std::filesystem::path jungle_probe(const std::string& rom_dir) {
-    const auto s11 = dump_dir(rom_dir, "EVERMORE_JUNGLE", std::filesystem::path("fight") / "jungle-s11");
+    auto s11 = dump_dir(rom_dir, "EVERMORE_JUNGLE", std::filesystem::path("fight") / "jungle-s11");
     std::error_code ec;
     if (std::filesystem::exists(s11 / "frames.bin", ec)) return s11;
     return dump_dir(rom_dir, "EVERMORE_JUNGLE", std::filesystem::path("fight") / "jungle-s10");
@@ -57,11 +58,12 @@ std::filesystem::path jungle_probe(const std::string& rom_dir) {
 // trace.csv. Ein ganzer Lauf ab dem Einschalten hat sie schon im Orakel selbst.
 void add_continuation(const std::filesystem::path& oracle, E2eData& d) {
     const auto more = oracle / "s11";
-    std::error_code ec;
-    if (!std::filesystem::is_directory(more, ec) || !read_trace(more / "trace.csv", d.trace)) return;
     const int last = d.cps.back().number;
-    for (Checkpoint& c : list_checkpoints(more))
-        if (c.number > last) d.cps.push_back(std::move(c));
+    std::vector<Checkpoint> added = list_checkpoints(more);
+    std::erase_if(added, [last](const Checkpoint& c) { return c.number <= last; });
+    // Nur dann die Zeilen anhängen: sonst überschriebe ein alter Rest die Eingaben eines neueren ganzen Laufs.
+    if (added.empty() || !read_trace(more / "trace.csv", d.trace)) return;
+    std::move(added.begin(), added.end(), std::back_inserter(d.cps));
 }
 
 }  // namespace
