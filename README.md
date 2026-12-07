@@ -32,7 +32,7 @@ The engine recognizes all six retail releases of the game and accepts the Englis
 
 ## Trying it
 
-There is no release yet. Once there is one, download `re-evermore-setup.exe` from the latest release, run it and choose your ROM file; the Start menu and desktop shortcuts open the launcher. It installs for your user only, without admin rights. The setup is not signed, so Windows SmartScreen warns on first start.
+Download `re-evermore-setup.exe` from the [latest release](https://github.com/maluramichael/re-evermore/releases/latest), run it and choose your ROM file; the Start menu and desktop shortcuts open the launcher. It installs for your user only, without admin rights. The setup is not signed, so Windows SmartScreen warns on first start.
 
 ## Building
 
@@ -98,7 +98,7 @@ The architecture (layers, modules, data flow) is described in [docs/architecture
 ## Layout
 
 ```
-engine/   engine library (core, rom, codec, world, gfx, platform, game, autopilot)
+engine/   engine library (see docs/architecture.md for the modules)
 app/      evermore.exe
 launcher/ re-evermore-launcher.exe
 setup/    re-evermore-setup.exe
