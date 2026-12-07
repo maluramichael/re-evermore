@@ -65,6 +65,11 @@ int formula_uses(const RingRom& rom, const RingInventory& inventory, std::uint16
 
 // Platz, den ein Ausrüstungsstück mit diesem Parameter belegt ($8E9254).
 GearSlot gear_slot(std::uint16_t parameter);
+// Markierung eines Eintrags ($8EB44D-$8EB4C9): die angelegte Waffe oder das angelegte Stück; das Halsband hat eigene
+// Varianten. flags sind die des Rings.
+enum class RingMark : std::uint8_t { None, Equipped, Collar };
+RingMark ring_mark(const RingRom& rom, const RingInventory& inventory, std::uint16_t flags, std::uint16_t parameter);
+
 // $8E922B: legt das Stück an, oder ab, wenn es schon angelegt ist. Die Werte der Figur rechnet der Aufrufer neu.
 void toggle_gear(RingInventory& inventory, const RingRom& rom, std::uint16_t parameter);
 

@@ -55,7 +55,10 @@ void close_text_box(Vm& vm, ScriptHost& host);
 // Text-ID.
 void queue_message(Vm& vm, ScriptHost& host, std::uint16_t id);  // $52 ($8CDD87)
 void drop_messages(Vm& vm, ScriptHost& host);                    // $5A ($8CC9A5): weg und angehalten (Bit 15)
-void resume_messages(Vm& vm, ScriptHost& host);                  // $8CC920 ($80, nach $55 und $5B)
+void resume_messages(Vm& vm, ScriptHost& host);                  // $8CC920 ($80, nach $55, $5B und dem Ringmenü)
+// $8CC906 (vor dem Ringmenü): eine laufende Meldung geht zu, Bit 15 hält die Meldungen an. Das eine Bild, das das
+// Original beim Schließen wartet ($8CB1AC), wartet der Aufrufer.
+void hold_messages(Vm& vm, ScriptHost& host);
 // $8CC7F9 am Ende jedes Durchlaufs. Show: das Original baut das Fenster der Meldung nach einem Bild Warten ($8CB051),
 // die Szene ruft dann show_current_message(). Close: nach einem Bild Warten close_message_window().
 enum class MessageStep : std::uint8_t { None, Show, Close };

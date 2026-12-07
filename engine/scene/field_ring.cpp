@@ -96,8 +96,6 @@ void gray_monsters(std::span<std::uint8_t> wram) {
 
 }  // namespace
 
-FieldRing::FieldRing(Bytes rom) : tables_(std::make_shared<const menu::RingRom>(rom)), ring_(*tables_), rom_(rom) {}
-
 void FieldRing::request(std::span<std::uint8_t> wram, std::uint16_t figure) {
     write_word(wram, kRequestFigure, figure);
     const std::uint16_t bit = figure == actors::kDog ? kRequestDog : kRequestBoy;
@@ -110,19 +108,25 @@ bool FieldRing::requested(Bytes wram) {
 
 std::optional<RingOwner> FieldRing::take_request(std::span<std::uint8_t> wram) {
     const std::uint16_t request = word(wram, kRequest);
-    if (!(request & (kRequestBoy | kRequestDog))) return std::nullopt;
-    write_word(wram, kRequest, static_cast<std::uint16_t>(request & ~(kRequestBoy | kRequestDog)));
+    const std::uint16_t bit = (request & kRequestBoy) ? kRequestBoy : request & kRequestDog;
+    if (bit == 0) return std::nullopt;
+    const RingOwner owner = bit == kRequestBoy ? RingOwner::Boy : RingOwner::Dog;
+    write_word(wram, kRequest, static_cast<std::uint16_t>(request & ~bit));
+    write_word(wram, kRequestFigure, owner == RingOwner::Boy ? actors::kBoy : actors::kDog);
     const std::uint8_t brightness = script::kBrightness < wram.size() ? wram[script::kBrightness] : 0;
     // Während einer Blende ist die Taste verloren: die Spielerroutine hat sie schon abgeholt.
     if ((brightness & script::kForcedBlank) || brightness < kMinBrightness || (request & kRequestBlocked))
         return std::nullopt;
-    return (request & kRequestBoy) ? RingOwner::Boy : RingOwner::Dog;
+    return owner;
 }
 
 menu::RingStep FieldRing::open(RingOwner owner, std::span<std::uint8_t> wram, std::uint16_t held) {
     store(wram, latch_of(wram, held));
     gray_monsters(wram);
     write_word(wram, kRequest, static_cast<std::uint16_t>(word(wram, kRequest) | kRingRan));
+    // Die gemerkte Ringart steht im Figurenblock (+$90), auch nach Übergaben und Abzügen.
+    ring_.remember(RingOwner::Boy, word(wram, actors::kBoy + kRememberedRing) / 2);
+    ring_.remember(RingOwner::Dog, word(wram, actors::kDog + kRememberedRing) / 2);
     const menu::RingInventory inventory = menu::read_ring_inventory(*tables_, wram);
     return after(ring_.open(owner, ring_actors(wram), inventory), wram);
 }

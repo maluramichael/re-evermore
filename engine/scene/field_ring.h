@@ -9,7 +9,6 @@
 // schließt den Ring, aus der Zielwahl führt Y zurück in den Ring, B schließt ihn.
 #include <array>
 #include <cstdint>
-#include <memory>
 #include <optional>
 #include <span>
 
@@ -23,14 +22,15 @@ namespace evermore {
 
 class FieldRing {
 public:
-    // rom muss länger leben; wirft bei kaputten Ringtabellen (Extraktionsgrenze, menu::RingRom).
-    explicit FieldRing(Bytes rom);
+    // tables (game::GameData, an der Extraktionsgrenze gelesen) und rom müssen länger leben.
+    FieldRing(const menu::RingRom& tables, Bytes rom) : tables_(&tables), ring_(tables), rom_(rom) {}
 
     bool active() const { return ring_.active(); }
     // Y oder X der Spielerroutine: die Anforderung für den Anfang des nächsten Durchlaufs ($05A7, $05A9).
     static void request(std::span<std::uint8_t> wram, std::uint16_t figure);
     static bool requested(Bytes wram);
-    // $8EE4D9: holt die Anforderung ab. Leer, wenn keine da ist oder das Bild noch nicht hell ist ($8EA091).
+    // $8EE4D9: holt eine Anforderung ab, erst die des Jungen; die andere bleibt für den nächsten Durchlauf. Leer, wenn
+    // keine da ist oder das Bild noch nicht hell ist ($8EA091).
     static std::optional<menu::RingOwner> take_request(std::span<std::uint8_t> wram);
 
     // Ein Videobild: öffnen bzw. ein Schritt mit den Tasten held (Bits wie Pad).
@@ -55,7 +55,7 @@ private:
     void animate_icons();
     void apply_outcome(const menu::RingStep& step, std::span<std::uint8_t> wram) const;
 
-    std::shared_ptr<const menu::RingRom> tables_;  // geteilt mit Kopien der Szene: ring_ zeigt hinein
+    const menu::RingRom* tables_;
     menu::Ring ring_;
     SpriteRom rom_;
     std::array<ActorBlock, menu::RingList::kMax> icons_{};

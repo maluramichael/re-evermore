@@ -12,7 +12,7 @@ constexpr std::uint16_t kHalfColor = 0x3DEF;  // je Kanal ohne das oberste Bit n
 constexpr std::uint32_t kCursorSprite = 0xCD32C9;
 constexpr std::uint8_t kCursorAttr = 0x3C, kIconAttr = 0x30;
 constexpr std::uint32_t kMarkerSprites = 0xC500DB, kMarkerAttrs = 0x8EB506, kCollarMarkers = 0x8EB512;
-constexpr std::size_t kEquippedWeapon = 0x0ABA, kCollarStyle = 0x2363;
+constexpr std::size_t kCollarStyle = 0x2363;
 // $90CC8C: Farbe $BE (OBJ-Zeile 3, Farbe 14) kommt aus $0F52.
 constexpr std::size_t kChargeColor = 0x0F52, kChargeColorIndex = 0xBE;
 
@@ -56,32 +56,24 @@ void RingSnes::load_palettes(const FieldRing& ring, MapSnes& out) {
     }
 }
 
-// $8EB44D-$8EB4C9: angelegte Waffe oder angelegtes Ausrüstungsstück; marker ist der Versatz in den Markierungstabellen.
-bool RingSnes::equipped(const FieldRing& ring, Bytes wram, std::uint16_t parameter, std::size_t& marker) const {
-    marker = 0;
-    const std::uint16_t flags = ring.menu().flags();
-    if (flags & menu::kRingMarksWeapon) return peek_u16(wram, kEquippedWeapon) == parameter;
-    if (!(flags & menu::kRingMarksGear)) return false;
-    const std::uint16_t record = ring.tables().gear_record(parameter);
-    for (const menu::GearSlot slot : {menu::GearSlot::Armor, menu::GearSlot::Gloves, menu::GearSlot::Helmet})
-        if (peek_u16(wram, menu::kGearAddress[static_cast<std::size_t>(slot)]) == record) return true;
-    if (peek_u16(wram, menu::kGearAddress[static_cast<std::size_t>(menu::GearSlot::Collar)]) != record) return false;
-    marker = peek_u16(rom_, hirom_to_file(kCollarMarkers) + peek_u16(wram, kCollarStyle));
-    return true;
-}
-
 std::vector<SpriteDraw> RingSnes::draws(const FieldRing& ring, Bytes wram, bool cursor,
                                         std::uint16_t frame_counter) const {
     const menu::Ring& menu = ring.menu();
     const menu::RingPoint camera{FieldActors::camera_x(wram), FieldActors::camera_y(wram)};
+    const menu::RingInventory inventory = menu::read_ring_inventory(ring.tables(), wram);
     std::vector<SpriteDraw> out;
     if (cursor)
         out.push_back(draw_at(menu::ring_screen_point(menu.cursor_point(), camera), kCursorAttr, kCursorSprite));
     for (int i = 0; i < menu.list().count; ++i) {
         const auto n = static_cast<std::size_t>(i);
         const menu::RingPoint at = menu::ring_screen_point(menu.icon_point(i), camera);
-        std::size_t marker = 0;
-        if (equipped(ring, wram, ring.tables().entry(menu.list().ids[n]).parameter, marker)) {
+        const std::uint16_t parameter = ring.tables().entry(menu.list().ids[n]).parameter;
+        const menu::RingMark mark = menu::ring_mark(ring.tables(), inventory, menu.flags(), parameter);
+        if (mark != menu::RingMark::None) {
+            // Versatz in den Markierungstabellen, beim Halsband nach seiner Art ($2363).
+            std::size_t marker = 0;
+            if (mark == menu::RingMark::Collar)
+                marker = peek_u16(rom_, hirom_to_file(kCollarMarkers) + peek_u16(wram, kCollarStyle));
             const auto attr =
                 static_cast<std::uint8_t>(peek_u16(rom_, hirom_to_file(kMarkerAttrs) + marker) | kIconAttr);
             out.push_back(draw_at(at, attr, peek_u24(rom_, hirom_to_file(kMarkerSprites) + marker)));

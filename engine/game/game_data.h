@@ -7,6 +7,7 @@
 #include <memory>
 #include <vector>
 
+#include "menu/ring_rom.h"
 #include "save/sram.h"
 #include "scene/boot.h"
 #include "scene/field_snes.h"
@@ -33,6 +34,7 @@ public:
     const LoadMenuData& load_menu() const { return load_menu_; }
     const LoadConfirmData& load_confirm() const { return load_confirm_; }
     const HudAssets& hud() const { return hud_; }
+    const menu::RingRom& ring_tables() const { return ring_; }
     const Sram& sram() const { return sram_; }
     // Mindestens ein gültiger Spielstand: START im Titel führt dann ins Lademenü statt in die Namenseingabe.
     bool any_save() const;
@@ -51,6 +53,7 @@ private:
     LoadMenuData load_menu_;
     LoadConfirmData load_confirm_;
     HudAssets hud_;
+    menu::RingRom ring_;
     mutable std::map<int, std::unique_ptr<Room>> rooms_;  // Zwischenspeicher, leerer Eintrag: nicht lesbar
 };
 

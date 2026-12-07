@@ -60,8 +60,10 @@ public:
     static constexpr std::uint16_t kSong = 0x0E4D;
 
     // Spiel auf einer Karte: memory ist der Spielzustand (128 KiB, $7E0000 bei 0, ohne laufendes Skript), from Karte
-    // und Ausgabe, wie die vorige Szene sie hinterlässt. rom und die Karten aus rooms müssen länger leben.
-    ScriptMap(Bytes rom, RoomLookup rooms, std::span<const std::uint8_t> memory, const MapHandover& from, int frame);
+    // und Ausgabe, wie die vorige Szene sie hinterlässt. rom, die Karten aus rooms und die Tabellen des Ringmenüs
+    // müssen länger leben.
+    ScriptMap(Bytes rom, RoomLookup rooms, std::span<const std::uint8_t> memory, const MapHandover& from, int frame,
+              const menu::RingRom& ring_tables);
     // Die Skriptbefehle zeigen auf die Szene: nicht kopierbar (game/field_stage spielt für Schnappschüsse nach).
     ScriptMap(const ScriptMap&) = delete;
     ScriptMap& operator=(const ScriptMap&) = delete;
@@ -86,8 +88,9 @@ public:
     const std::vector<SoundCommand>& apu_commands() const { return apu_; }
     std::array<std::uint8_t, 4> layers() const { return out_.layers; }
     // Ringmenü offen oder angefordert: Videobilder ohne Durchlauf der Hauptschleife.
-    bool in_ring() const { return ring_.active() || FieldRing::requested(vm_.mem); }
-    const FieldRing& ring() const { return ring_; }
+    bool in_ring() const { return (ring_ && ring_->active()) || ring_after_message_ || FieldRing::requested(vm_.mem); }
+    // nullptr ohne Spielerfigur (Film).
+    const FieldRing* ring() const { return ring_ ? &*ring_ : nullptr; }
     // Lied, das gerade läuft (Nummer der .spc wie $0E4D), 0 = keins.
     int song() const { return vm_.r16(kSong); }
     // Bild F im SNES-Format (am NMI gebaut, MapSnes::compose).
@@ -159,6 +162,7 @@ private:
     void finish_pass();
     // Ringmenü (script_map_ring.cpp): true, wenn dieses Bild dem Ring gehört.
     bool ring_pass();
+    void open_ring(menu::RingOwner owner);
     void ring_frame(const menu::RingStep& step, bool opened);
     void open_ring_title();
     void close_ring();
@@ -177,9 +181,11 @@ private:
     void volume_step();
 
     Font font_;
-    TextScreen text_;  // Textfenster der Skripte
-    FieldRing ring_;
+    TextScreen text_;                // Textfenster der Skripte
+    std::optional<FieldRing> ring_;  // nur mit Spielerfigur
     RingSnes ring_out_;
+    // Ring, der auf das Bild wartet, in dem eine laufende Meldung zugeht ($8CC906).
+    std::optional<menu::RingOwner> ring_after_message_;
     bool ring_window_closing_ = false;  // das Titelfenster geht mit dem nächsten Bild aus der Tilemap
     RoomLookup rooms_;
     const Room* room_ = nullptr;

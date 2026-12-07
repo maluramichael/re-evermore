@@ -30,8 +30,6 @@ public:
     void restore(const Field& field, Bytes wram, MapSnes& out) const;
 
 private:
-    bool equipped(const FieldRing& ring, Bytes wram, std::uint16_t parameter, std::size_t& marker) const;
-
     Bytes rom_;
     // OBJ-Farben vor dem Ring. Das Original lädt sie aus seinem Palettenpuffer ($7E6289) zurück; die Engine führt
     // dort nicht alle Zeilen, im CGRAM stehen sie aber.

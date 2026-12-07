@@ -189,6 +189,15 @@ GearSlot gear_slot(std::uint16_t parameter) {
     return GearSlot::Armor;
 }
 
+RingMark ring_mark(const RingRom& rom, const RingInventory& inventory, std::uint16_t flags, std::uint16_t parameter) {
+    if (flags & kRingMarksWeapon) return inventory.equipped_weapon == parameter ? RingMark::Equipped : RingMark::None;
+    if (!(flags & kRingMarksGear)) return RingMark::None;
+    const std::uint16_t record = rom.gear_record(parameter);
+    for (const GearSlot slot : {GearSlot::Armor, GearSlot::Gloves, GearSlot::Helmet})
+        if (inventory.worn[static_cast<std::size_t>(slot)] == record) return RingMark::Equipped;
+    return inventory.worn[static_cast<std::size_t>(GearSlot::Collar)] == record ? RingMark::Collar : RingMark::None;
+}
+
 void toggle_gear(RingInventory& inventory, const RingRom& rom, std::uint16_t parameter) {
     std::uint16_t& worn = inventory.worn[static_cast<std::size_t>(gear_slot(parameter))];
     const std::uint16_t record = rom.gear_record(parameter);

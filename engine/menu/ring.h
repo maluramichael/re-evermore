@@ -102,6 +102,8 @@ public:
     RingPoint center() const { return center_; }      // $0615, $0617
     std::optional<int> marked() const;                // mit dem ersten B markierter Eintrag ($0BFB), blinkt
     int remembered(RingOwner owner) const { return remembered_[static_cast<std::size_t>(owner)]; }
+    // Gemerkter Platz im Stapel, wie der Spielzustand ihn führt (+$90 / 2); außerhalb des Stapels gilt 0.
+    void remember(RingOwner owner, int slot) { remembered_[static_cast<std::size_t>(owner)] = slot; }
 
     RingPoint icon_point(int index) const;  // Welt, Mitte des Symbols
     RingPoint cursor_point() const { return ring_cursor_point(center_, radius_); }

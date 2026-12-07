@@ -16,18 +16,15 @@
 // Je Prüfpunkt, den der Ablauf erreicht: das gerenderte Bild pixelgenau gegen screen.png, dazu Register, VRAM, CGRAM
 // und OAM gegen die Abzüge. Pflicht ist alles bis kE2eReachedUpTo und Karte 70 bis kE2eFieldUpTo, sobald sie die
 // Übergabe des regulär beendeten Vorspanns bekommt. Abweichungen in Bild und Speicher zählen außer in benannten
-// Bereichen (kE2eAllowed, kE2eAllowedPixels). Pflicht-Prüfpunkte, die noch nicht gleich sind, stehen mit Grund in
-// kE2eOpen; ein offener, der den Vergleich besteht, ist rot, bis er aus kE2eOpen genommen wird. Bei Abweichung liegt
-// das eigene Bild als <rom-ordner>/../e2e/<prüfpunkt>.png, mit EVERMORE_E2E_DUMP=1 Bild, VRAM, CGRAM und OAM jedes
-// erreichten Prüfpunkts (.vram, .cgram, .oam) und der Spielzustand der Szene (.wram, scene_memory).
-#include <windows.h>
-
+// Bereichen (tests/e2e_compare.cpp: kE2eAllowed, kE2eAllowedPixels). Pflicht-Prüfpunkte, die noch nicht gleich sind,
+// stehen mit Grund in kE2eOpen; ein offener, der den Vergleich besteht, ist rot, bis er aus kE2eOpen genommen wird. Bei
+// Abweichung liegt das eigene Bild als <rom-ordner>/../e2e/<prüfpunkt>.png, mit EVERMORE_E2E_DUMP=1 Bild, VRAM, CGRAM
+// und OAM jedes erreichten Prüfpunkts (.vram, .cgram, .oam) und der Spielzustand der Szene (.wram, scene_memory).
 #include <algorithm>
 #include <array>
 #include <cstdio>
 #include <filesystem>
 #include <format>
-#include <fstream>
 #include <limits>
 #include <map>
 #include <memory>
@@ -40,6 +37,7 @@
 
 #include "check.h"
 #include "core/bytes.h"
+#include "e2e_compare.h"
 #include "e2e_trace.h"
 #include "game/field_stage.h"
 #include "game/game.h"
@@ -47,9 +45,6 @@
 #include "game/intro_stage.h"
 #include "game/menu_stages.h"
 #include "game/scene_carry.h"
-#include "gfx/png.h"
-#include "gfx/ppu_dump.h"
-#include "gfx/ppu_render.h"
 #include "script/memory.h"
 #include "sprite/actor.h"
 #include "support.h"
@@ -60,11 +55,15 @@ using namespace evermore::game;
 using evermore::test::check;
 using evermore::test::Checkpoint;
 using evermore::test::checkpoint_tick;
+using evermore::test::compare;
+using evermore::test::dump_memory;
 using evermore::test::kOracleButtons;
 using evermore::test::list_checkpoints;
 using evermore::test::read_trace;
+using evermore::test::Result;
 using evermore::test::skip;
 using evermore::test::Trace;
+using evermore::test::write_bytes;
 
 namespace {
 
@@ -106,71 +105,9 @@ struct OpenCheckpoints {
 };
 constexpr std::array<OpenCheckpoints, 0> kE2eOpen = {};
 
-// Benannte Abweichungen an Pflicht-Prüfpunkten, je mit Grund: Speicherbereiche (Byteadressen bzw. Farbindizes,
-// halboffen) und Bildbereiche. Zwei Arten: was der Ablauf ohne Ruckler und ohne den Zufall der Leerlaufschleife nicht
-// gleich haben kann (docs/plan.md), und Reste, die nachweislich nicht zu sehen sind (das Bild ist gleich).
-struct Allowed {
-    enum class Where : std::uint8_t { Vram, Cgram, Oam } where;
-    int first_cp, last_cp;  // Prüfpunktnummern
-    std::size_t from, to;
-    std::string_view why;
-};
 constexpr std::size_t kWramFigurePhase = 0x0F38;  // Bildtakt der Figurenschleife ($8FAF7B)
 // Figur des Jungen ($4EA3, $4EA5 = Block $4E89 + $1A, + $1C; Spalten boy_x, boy_y in trace.csv) und Kamera ($59, $5B).
 constexpr std::size_t kWramBoyX = 0x4EA3, kWramBoyY = 0x4EA5, kWramCamX = 0x0059, kWramCamY = 0x005B;
-
-constexpr std::string_view kWhyBolt =
-    "Blitz der Titelszene: Form, Größe und welche Zeichen er aufdeckt zieht das Original aus dem Zufall, den es in der "
-    "Leerlaufschleife weiterdreht, so oft die Rechenzeit reicht; mit dem Zufall des Mitschnitts ist die Szene Takt für "
-    "Takt gleich (tests/test_title.cpp, set_rng_source)";
-constexpr std::string_view kWhyTitlePhase =
-    "animierte Zeichen der Titelkarte: nach START zählt der Tastendruck, der Ablauf hat bis dahin aber die Takte mehr "
-    "gerechnet, die das Original verloren hat (Ruckler, docs/plan.md), die Animation steht in einer anderen Phase; ab "
-    "der Namenseingabe unsichtbare Reste";
-constexpr std::string_view kWhyTitleRemnant =
-    "Zeichen der Titelkarte in der Phase von kWhyTitlePhase, die der Vorspann nie überschreibt: an jedem Prüfpunkt ab "
-    "21 dieselben 72 Byte wie an Prüfpunkt 20, im Original wie im Ablauf (EVERMORE_E2E_DUMP); das Bild ist gleich";
-constexpr std::string_view kWhyIntroBolt =
-    "Blitze auf Karte 70 (ab Bild 13552): ihre Form zieht das Original aus dem Zufall der Leerlaufschleife; davon "
-    "hängen die Plätze der Sprite-Zeichen, die Reste in unbenutzten Plätzen und die hohen OAM-Bits hinter dem letzten "
-    "Eintrag ab, dazu über das Beben die Zeile 3 der Tilemaps BG1/BG2 (Spaltenpuffer $0900/$0940, außerhalb des "
-    "Bildes). Mit dem Zufall des Originals ist alles gleich (tests/test_intro.cpp, set_bolt_rng)";
-constexpr std::array<Allowed, 19> kE2eAllowed = {{
-    {Allowed::Where::Vram, 12, 12, 0x0800, 0x0C00, kWhyBolt},  // BG1-Tilemap des Schriftzugs
-    {Allowed::Where::Oam, 12, 12, 0x0000, 0x0200, kWhyBolt},   // Blitz-Sprites
-    // Zeichen der Blitz-Sprites, danach Reste in unbenutzten Plätzen, bis die Figuren des Vorspanns sie neu belegen
-    // (an 23 und 24 noch $D140-$D67F, ab 25 gleich)
-    {Allowed::Where::Vram, 12, 24, 0xD000, 0xD800, kWhyBolt},
-    {Allowed::Where::Oam, 12, 20, 0x0200, 0x0220, kWhyBolt},  // Größenbits der Blitz-Sprites unter dem Bild
-    {Allowed::Where::Vram, 17, 20, 0xAC8A, 0xB33D, kWhyTitlePhase},
-    {Allowed::Where::Vram, 21, 79, 0xB0A2, 0xB33D, kWhyTitleRemnant},
-    {Allowed::Where::Vram, 55, 74, 0xE100, 0xE6F0, kWhyIntroBolt},  // 16x16-Plätze der Blitzglieder
-    {Allowed::Where::Vram, 75, 79, 0xE100, 0xE740, kWhyIntroBolt},  // dazu die untere Hälfte des letzten Platzes
-    {Allowed::Where::Vram, 68, 79, 0xF180, 0xF400, kWhyIntroBolt},  // ab 68 in anderer Folge belegte Plätze
-    {Allowed::Where::Oam, 55, 55, 0x0000, 0x0034, kWhyIntroBolt},   // Blitz-Sprites
-    {Allowed::Where::Oam, 55, 55, 0x0200, 0x0203, kWhyIntroBolt},   // ihre Größenbits
-    {Allowed::Where::Oam, 56, 58, 0x0202, 0x0204, kWhyIntroBolt},   // Bits hinter dem letzten Eintrag
-    {Allowed::Where::Oam, 56, 64, 0x0206, 0x0207, kWhyIntroBolt},
-    {Allowed::Where::Oam, 56, 78, 0x0207, 0x0209, kWhyIntroBolt},
-    {Allowed::Where::Oam, 79, 79, 0x002A, 0x002B, kWhyIntroBolt},   // HUD-Figur hinter Cursor und Symbolen
-    {Allowed::Where::Oam, 68, 68, 0x003E, 0x003F, kWhyIntroBolt},   // Kachelnummer eines Eintrags: anderer Platz
-    {Allowed::Where::Oam, 70, 78, 0x0002, 0x0003, kWhyIntroBolt},   // Kachelnummer der HUD-Figur: anderer Platz
-    {Allowed::Where::Vram, 59, 67, 0x00C0, 0x0100, kWhyIntroBolt},  // Zeile 3 der BG1-Tilemap
-    {Allowed::Where::Vram, 59, 67, 0x08C0, 0x0900, kWhyIntroBolt},  // und der BG2-Tilemap
-}};
-
-// Bildbereiche (Pixel, einschließlich), in denen ein Pflicht-Prüfpunkt abweichen darf; außerhalb muss das Bild gleich
-// sein.
-struct AllowedPixels {
-    int cp;
-    int x0, y0, x1, y1;
-    std::string_view why;
-};
-constexpr std::array<AllowedPixels, 3> kE2eAllowedPixels = {{
-    {12, 88, 40, 208, 160, kWhyBolt},         // Blitz und der Schriftzug, den er gerade aufdeckt
-    {17, 32, 152, 223, 167, kWhyTitlePhase},  // animierte Kacheln unten im Bild
-    {55, 109, 49, 145, 71, kWhyIntroBolt},    // die Blitze selbst
-}};
 
 // Verlorene Bilder des Titels bis Bild F aus title/oracle/nmi.txt (je Bild: Bild, fertig, Takt): F - Takt wächst um
 // jeden verlorenen Takt. Bis Prüfpunkt 16 hat der Slice-Lauf dieselben Takte (WRAM $0B19 der Prüfpunkte 11 bis 16 =
@@ -184,149 +121,11 @@ TitleLag read_title_lag(const std::filesystem::path& path) {
     return {evermore::test::PassClock::from_nmi(evermore::test::load_nmi(path))};
 }
 
-bool allowed(Allowed::Where where, int cp, std::size_t at) {
-    return std::any_of(kE2eAllowed.begin(), kE2eAllowed.end(), [&](const Allowed& i) {
-        return i.where == where && cp >= i.first_cp && cp <= i.last_cp && at >= i.from && at < i.to;
-    });
-}
-
-// Abweichungen einer Folge: alle und die außerhalb der benannten Bereiche (" VRAM 12 Byte anders ab $1234 ...").
-struct Diff {
-    std::string text;
-    bool counted = false;  // eine Abweichung außerhalb von kE2eAllowed
-};
-
-template <typename A, typename B>
-void diff_seq(Diff& d, const char* what, Allowed::Where where, int cp, const A& got, const B& want, std::size_t count) {
-    int bad = 0, counted = 0;
-    std::size_t first = count;
-    std::string spans;  // gezählte Abweichungen als Bereiche, Lücken bis 16 zusammengefasst, höchstens 6
-    std::size_t span_from = count, span_to = 0;
-    int span_count = 0;
-    const auto flush = [&] {
-        if (span_from == count) return;
-        if (++span_count <= 6) spans += std::format("{}${:04X}-${:04X}", spans.empty() ? "" : ",", span_from, span_to);
-        span_from = count;
-    };
-    for (std::size_t i = 0; i < count; ++i) {
-        if (got[i] == want[i]) continue;
-        ++bad;
-        if (allowed(where, cp, i)) continue;
-        if (!counted++) first = i;
-        if (span_from != count && i > span_to + 16) flush();
-        if (span_from == count) span_from = i;
-        span_to = i;
-    }
-    flush();
-    if (!bad) return;
-    d.counted = d.counted || counted > 0;
-    d.text += std::format(" {} {} anders", what, bad);
-    if (counted)
-        d.text += std::format(" (gezählt {} in {}{}: ab ${:04X} {:04X} statt {:04X})", counted, spans,
-                              span_count > 6 ? ",..." : "", first, static_cast<unsigned>(got[first]),
-                              static_cast<unsigned>(want[first]));
-}
-
-// Register am Bildanfang, die das Bild bestimmen (" Register INIDISP 0E statt 0F").
-void diff_regs(Diff& d, const PpuRegs& g, const PpuRegs& w) {
-    std::string out;
-    const auto one = [&out](std::string_view name, int got, int want) {
-        if (got != want) out += std::format(" {} {:X} statt {:X}", name, got, want);
-    };
-    one("INIDISP", g.inidisp, w.inidisp);
-    one("OBSEL", g.obsel, w.obsel);
-    one("BGMODE", g.bgmode, w.bgmode);
-    one("MOSAIC", g.mosaic, w.mosaic);
-    one("BG12NBA", g.bg12nba, w.bg12nba);
-    one("BG34NBA", g.bg34nba, w.bg34nba);
-    for (std::size_t i = 0; i < 4; ++i) {
-        one(std::format("BG{}SC", i + 1), g.bgsc[i], w.bgsc[i]);
-        one(std::format("BG{}HOFS", i + 1), g.hofs[i], w.hofs[i]);
-        one(std::format("BG{}VOFS", i + 1), g.vofs[i], w.vofs[i]);
-    }
-    one("TM", g.tm, w.tm);
-    one("TS", g.ts, w.ts);
-    one("CGWSEL", g.cgwsel, w.cgwsel);
-    one("CGADSUB", g.cgadsub, w.cgadsub);
-    one("COLDATA", g.fixed_color, w.fixed_color);
-    one("W12SEL", g.w12sel, w.w12sel);
-    one("TMW", g.tmw, w.tmw);
-    one("SETINI", g.setini, w.setini);
-    if (out.empty()) return;
-    d.text += " Register" + out;
-    d.counted = true;
-}
-
-struct Result {
-    int bad_pixels = -1;                   // alle abweichenden Pixel
-    int counted_pixels = -1;               // davon außerhalb von kE2eAllowedPixels
-    int x0 = 0, y0 = 0, x1 = -1, y1 = -1;  // Rechteck um die abweichenden Pixel
-    Diff memory;
-};
-
-bool allowed_pixel(int cp, int x, int y) {
-    return std::any_of(kE2eAllowedPixels.begin(), kE2eAllowedPixels.end(), [&](const AllowedPixels& a) {
-        return a.cp == cp && x >= a.x0 && x <= a.x1 && y >= a.y0 && y <= a.y1;
-    });
-}
-
-void count_pixels(Result& r, int cp, const Image& got, const Image& want) {
-    if (got.width != want.width || got.height != want.height) return;
-    r.bad_pixels = r.counted_pixels = 0;
-    for (int y = 0; y < got.height; ++y)
-        for (int x = 0; x < got.width; ++x) {
-            if (got.at(x, y) == want.at(x, y)) continue;
-            if (!r.bad_pixels++) r.x0 = r.x1 = x, r.y0 = r.y1 = y;
-            r.x0 = std::min(r.x0, x), r.x1 = std::max(r.x1, x), r.y1 = y;
-            r.counted_pixels += allowed_pixel(cp, x, y) ? 0 : 1;
-        }
-}
-
-// EVERMORE_E2E_DUMP=1: Speicher jedes erreichten Prüfpunkts ablegen (Untersuchung von Abweichungen).
-bool dump_memory() {
-    char v[4] = {};
-    return GetEnvironmentVariableA("EVERMORE_E2E_DUMP", v, sizeof(v)) > 0 && v[0] == '1';
-}
-
-void write_bytes(const std::filesystem::path& path, std::span<const std::byte> bytes) {
-    std::ofstream out(path, std::ios::binary);
-    out.write(reinterpret_cast<const char*>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
-}
-
 // Spielzustand der Szene als WRAM-Abbild, soweit sie einen führt (Vorspann: Speicher der VM, Karte mit Spielerfigur).
 std::span<const std::uint8_t> scene_memory(const Scene& s) {
     if (s.kind() == SceneKind::Intro) return static_cast<const IntroStage&>(s).scene().script().mem;
     if (s.kind() == SceneKind::Field) return static_cast<const FieldStage&>(s).wram();
     return {};
-}
-
-Result compare(const PpuState& got, const Checkpoint& c, const std::filesystem::path& out_dir) {
-    Result r;
-    Image want;
-    PpuState dump;
-    bool static_frame = false;
-    std::string err;
-    if (!load_png((c.dir / "screen.png").wstring(), want, err) ||
-        !load_oracle_checkpoint(c.dir.wstring(), dump, static_frame, err)) {
-        r.memory = {" Abzug unvollständig: " + err, true};
-        return r;
-    }
-    const Image img = render(got);
-    count_pixels(r, c.number, img, want);
-    diff_regs(r.memory, got.regs, dump.regs);
-    diff_seq(r.memory, "VRAM", Allowed::Where::Vram, c.number, got.vram, dump.vram, dump.vram.size());
-    diff_seq(r.memory, "CGRAM", Allowed::Where::Cgram, c.number, got.cgram, dump.cgram, dump.cgram.size());
-    diff_seq(r.memory, "OAM", Allowed::Where::Oam, c.number, got.oam, dump.oam, dump.oam.size());
-    const std::filesystem::path base = out_dir / c.dir.filename();
-    std::error_code ec;
-    if (r.bad_pixels != 0 || dump_memory()) std::filesystem::create_directories(out_dir, ec);
-    if (r.bad_pixels != 0 || dump_memory()) save_png(img, std::filesystem::path(base).concat(".png").wstring());
-    if (dump_memory()) {
-        write_bytes(std::filesystem::path(base).concat(".vram"), std::as_bytes(std::span(got.vram)));
-        write_bytes(std::filesystem::path(base).concat(".cgram"), std::as_bytes(std::span(got.cgram)));
-        write_bytes(std::filesystem::path(base).concat(".oam"), std::as_bytes(std::span(got.oam)));
-    }
-    return r;
 }
 
 // Takt zwischen den Prüfpunkten: INIDISP jedes Bilds gegen trace.csv (Helligkeit und Austastung zeigen Blenden und
@@ -443,6 +242,7 @@ public:
         begun_tick_ = ~0u;
     }
     bool has_field_clock() const { return field_clock_ != nullptr; }
+    bool has_ring_robots() const { return ring_wram_.size() >= script::kWramSize; }
     // Hat die Uhr der Karte das Bild? Dann zählt run_to_field Takte: Skripte warten Bilder ohne Durchlauf.
     bool field_clock_covers(int oracle_frame) const {
         return field_clock_ && oracle_frame <= field_clock_->last_frame();
@@ -652,7 +452,8 @@ IntroSeam title_phase_seam(std::uint8_t phase) {
 
 // Was ein Prüfpunkt bedeutet: Pflicht (rot bei jeder Abweichung außer in kE2eOpen) oder nur Bericht.
 bool required(const Checkpoint& c, const E2eRun& run) {
-    const int field_up_to = run.has_field_clock() ? kE2eFieldUpTo : kE2eFieldUpToWithoutClock;
+    int field_up_to = run.has_field_clock() ? kE2eFieldUpTo : kE2eFieldUpToWithoutClock;
+    if (!run.has_ring_robots()) field_up_to = std::min(field_up_to, kE2eFieldUpTo - 1);
     return c.number <= kE2eReachedUpTo || (c.number <= field_up_to && run.intro_handed_over());
 }
 
@@ -716,8 +517,8 @@ bool load_e2e_data(const std::string& rom_dir, E2eData& d) {
     if (!evermore::test::read_file(oracle / "20-name-junge-eingegeben" / "wram.bin", d.name_wram) ||
         d.name_wram.size() < script::kWramSize)
         return missing("WRAM von Prüfpunkt 20 fehlt unter " + oracle.string());
-    if (!evermore::test::read_file(oracle / "79-ring-player-status" / "wram.bin", d.ring_wram))
-        return missing("WRAM von Prüfpunkt 79 fehlt unter " + oracle.string());
+    // Ohne den Abzug von Prüfpunkt 79 fehlen nur die Roboter des Statusrings: 79 ist dann nicht Pflicht.
+    if (!evermore::test::read_file(oracle / "79-ring-player-status" / "wram.bin", d.ring_wram)) d.ring_wram.clear();
     return true;
 }
 
@@ -789,6 +590,7 @@ EVERMORE_TEST_DATA(e2e_flow_matches_oracle) {
     check_title_phase(run, d.name_wram, data.rom());
     check_dog_name(run, d.name_wram);
     check(run.intro_handed_over(), "Karte 70 bekommt die Übergabe des Vorspanns (Karte, Figuren, Textanzeige)");
+    if (!run.has_ring_robots()) skip("WRAM von Prüfpunkt 79 fehlt: der Statusring ist nicht Pflicht");
     std::printf("     erreicht: %d von %zu Prüfpunkten\n", tally.reached, d.cps.size());
     if (d.field_clock.empty())
         return skip(

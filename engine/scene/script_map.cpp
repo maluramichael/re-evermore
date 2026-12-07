@@ -31,7 +31,6 @@ ScriptMap::ScriptMap(Bytes rom, RoomLookup rooms, std::span<const std::uint8_t> 
       actors_(rom),
       out_(std::move(out)),
       font_(read_font(rom, 0)),
-      ring_(rom),
       ring_out_(rom),
       rooms_(std::move(rooms)),
       frame_(frame),
@@ -43,8 +42,9 @@ ScriptMap::ScriptMap(Bytes rom, RoomLookup rooms, std::span<const std::uint8_t> 
 }
 
 ScriptMap::ScriptMap(Bytes rom, RoomLookup rooms, std::span<const std::uint8_t> memory, const MapHandover& from,
-                     int frame)
+                     int frame, const menu::RingRom& ring_tables)
     : ScriptMap(rom, std::move(rooms), memory, from.out, frame) {
+    ring_.emplace(ring_tables, rom);
     room_ = &from.field.room();
     field_.emplace(from.field);
     text_ = from.text;
@@ -93,6 +93,7 @@ std::unique_ptr<ScriptMap> ScriptMap::copy() const {
     c->ring_ = ring_;
     c->ring_out_ = ring_out_;
     c->ring_window_closing_ = ring_window_closing_;
+    c->ring_after_message_ = ring_after_message_;
     return c;
 }
 

@@ -6,6 +6,9 @@
 // $0B19, dazu CGRAM und VRAM an Bild 20182 und die Klänge. Das Schließen mit Y hat an dieser Stelle keinen Abzug:
 // dort zählt, dass Farben, Fenster, Gegner und Zähler zurückkommen, in den Bildern aus docs/ring-menu.md.
 //
+// Dazu: Y während einer Meldung ($8CC906, $8CC920), die gemerkte Ringart (+$90) und die Reihenfolge der beiden
+// Anforderungen ($8EE4D9).
+//
 // Prüfnaht wie tests/test_fight.cpp: die Gegnerlogik fehlt, die Roboter bekommen im Durchlauf 20157 ihre Blöcke aus
 // dem Mitschnitt.
 #include <algorithm>
@@ -23,6 +26,7 @@
 #include "gfx/ppu_dump.h"
 #include "gfx/ppu_render.h"
 #include "ring_run.h"
+#include "scene/field_ring.h"
 #include "script/memory.h"
 #include "script/vm.h"
 #include "support.h"
@@ -42,8 +46,13 @@ constexpr int kLastRingFrame = 20204;  // B bei 20205 verlässt den Ring für ei
 constexpr int kDumpFrame = 20182;      // state_20182: Fensterrahmen, Cursor, Name noch im Puffer
 constexpr std::size_t kShadow = 0xAC42;
 constexpr std::size_t kRadius = 0x0619, kAngle = 0x061B, kRingFigure = 0x143C;
-constexpr std::array<std::size_t, 3> kRobots = {0x3E73, 0x3F01, 0x3F8F};
-constexpr std::size_t kBlock = 0x8E, kAttributes = 0x0C;
+constexpr std::size_t kRobot = 0x3F01, kAttributes = 0x0C, kPalette = 0x74;
+// Meldungen: Warteschlange $0DFD, Ende $0B31, Restdauer $0B2B; Text 3004 ist eine Meldung der Skripte.
+constexpr std::size_t kMessageQueue = 0x0DFD, kMessageTail = 0x0B31, kMessageTimer = 0x0B2B;
+constexpr std::uint16_t kMessageText = 3004, kHeld = 0x8000;
+// BG3-Zeilen 19 bis 22 (Meldung mit Rand) und ihre Kacheln.
+constexpr std::size_t kMessageRows = 0x1000 + 64 * 19, kMessageRowsEnd = 0x1000 + 64 * 23;
+constexpr std::size_t kWindowTiles = 0x1800, kWindowTilesEnd = 0x1800 + 30 * 2 * 16;
 
 struct RingData {
     test::RingRun run;
@@ -86,12 +95,14 @@ public:
     Run(const game::GameData& data, RingData& d) : d_(d), stage_(data, *data.room(kMap), kStart, d.wram, d.base) {
         stage_.set_pass_seam({}, [this](script::Vm& vm) {
             if (now_ != kRequest) return;
-            const std::vector<std::uint8_t>& after = d_.run.wram(kRequest);
-            for (const std::size_t r : kRobots)
-                std::copy_n(after.begin() + static_cast<std::ptrdiff_t>(r), kBlock,
-                            vm.mem.begin() + static_cast<std::ptrdiff_t>(r));
+            test::set_recorded_robots(vm, d_.run.wram(kRequest));
+            if (message_ == 0) return;
+            vm.w16(kMessageQueue, message_);
+            vm.w16(kMessageTail, 3);
         });
     }
+    // Stellt im Durchlauf der Anforderung eine Meldung in die Warteschlange.
+    void queue_message(std::uint16_t text) { message_ = text; }
     bool playable() const { return stage_.script_map() != nullptr; }
     // Schritt, der zum Bild oracle_frame des Originals gehört.
     void step(int oracle_frame, std::uint16_t held) {
@@ -112,6 +123,7 @@ public:
 private:
     RingData& d_;
     int now_ = kStart;
+    std::uint16_t message_ = 0;
     FieldStage stage_;
 };
 
@@ -154,7 +166,7 @@ void compare_pass(Tally& t, RingData& d, const Run& run, int f) {
     }
     if (f > kLastRingFrame) return;
     ++t.states;
-    const menu::Ring& ring = run.map().ring().menu();
+    const menu::Ring& ring = run.map().ring()->menu();
     t.note(ring.active() && ring.radius() == d.run.word(f, kRadius) && ring.angle() == d.run.word(f, kAngle) &&
                run.word(kRingFigure) == d.run.word(f, kRingFigure),
            t.bad_states, std::format("Bild {}: Radius, Winkel oder $143C", f));
@@ -221,14 +233,14 @@ EVERMORE_TEST_DATA(ring_on_the_field_closes) {
         run.take_sounds();
         if (f == kRequest) {
             standing = run.tick();
-            robot_row = peek_u16(d.run.wram(kRequest), kRobots[1] + kAttributes);
+            robot_row = peek_u16(d.run.wram(kRequest), kRobot + kAttributes);
         }
     }
-    check(!run.map().ring().menu().active() && run.tick() == standing && run.word(kRingFigure) == 0,
+    check(!run.map().ring()->menu().active() && run.tick() == standing && run.word(kRingFigure) == 0,
           "21 Bilder nach Y ist der Ring zu, noch ohne Durchlauf");
-    check(run.word(kRobots[1] + kAttributes) == (peek_u16(d.run.wram(kRequest), kRobots[1] + 0x74) & 0x0E) &&
-              robot_row != 8,
-          "die Gegner tragen wieder ihre eigene Palettenzeile");
+    check(
+        run.word(kRobot + kAttributes) == (peek_u16(d.run.wram(kRequest), kRobot + kPalette) & 0x0E) && robot_row != 8,
+        "die Gegner tragen wieder ihre eigene Palettenzeile");
     check(run.sounds == std::vector<std::pair<int, int>>{{kOpen, 0x01}, {kBack, 0x02}}, "Klänge $01 und $02");
     run.step(kClosed + 1, 0);
     check(run.tick() == standing + 1, "der nächste Durchlauf läuft");
@@ -240,4 +252,82 @@ EVERMORE_TEST_DATA(ring_on_the_field_closes) {
     check(peek_u16(run.ppu().vram, title_row) != 0x03FF, "das Titelfenster steht in diesem Bild noch");
     run.step(kClosed + 2, 0);
     check(peek_u16(run.ppu().vram, title_row) == 0x03FF, "und ist im Bild danach weg");
+}
+
+namespace {
+
+std::vector<std::uint8_t> part(const std::vector<std::uint8_t>& v, std::size_t from, std::size_t to) {
+    return {v.begin() + static_cast<std::ptrdiff_t>(from), v.begin() + static_cast<std::ptrdiff_t>(to)};
+}
+
+bool blank_rows(const PpuState& s) {
+    for (std::size_t at = kMessageRows; at < kMessageRowsEnd; at += 2)
+        if (peek_u16(s.vram, at) != 0x03FF) return false;
+    return true;
+}
+
+}  // namespace
+
+EVERMORE_TEST_DATA(ring_on_the_field_holds_messages) {
+    auto bytes = test::load_europe_rom(rom_dir);
+    if (bytes.empty()) return skip("Europa-ROM nicht lesbar");
+    RingData d;
+    if (!load(rom_dir, d)) return;
+    const game::GameData data(std::move(bytes), Sram{});
+    Run run(data, d);
+    if (!run.playable()) return check(false, "Karte 70 aus dem Abzug ist spielbar");
+    run.queue_message(kMessageText);
+    constexpr int kAsk = 20162, kBack = 20200, kClosed = kBack + 22;
+    constexpr auto kY = static_cast<std::uint16_t>(Pad::Y);
+    for (int f = kRequest; f <= kAsk; ++f) run.step(f, f == kAsk ? kY : std::uint16_t{0});
+    const PpuState before = run.ppu();
+    const std::uint16_t timer = run.word(kMessageTimer);
+    const std::uint32_t standing = run.tick();
+    check(timer > 0 && timer < kHeld && !blank_rows(before), "die Meldung steht, als Y kommt");
+    run.step(kAsk + 1, 0);
+    check(!run.map().ring()->menu().active() && run.map().in_ring() && run.tick() == standing,
+          "ein Bild Warten, solange die Meldung zugeht");
+    run.step(kAsk + 2, 0);
+    check(run.map().ring()->menu().active() && run.word(kMessageTimer) == (timer | kHeld),
+          "dann öffnet der Ring, die Meldung ist angehalten (Bit 15)");
+    run.step(kAsk + 3, 0);
+    check(blank_rows(run.ppu()), "die Meldung ist aus dem Bild");
+    for (int f = kAsk + 4; f < kClosed; ++f) run.step(f, f == kBack ? kY : std::uint16_t{0});
+    check(!run.map().ring()->menu().active() && run.tick() == standing, "der Ring ist zu");
+    run.step(kClosed, 0);
+    check(run.word(kMessageTimer) < kHeld && run.word(kMessageTimer) > 0, "die Meldung läuft weiter");
+    run.step(kClosed + 1, 0);
+    check(part(run.ppu().vram, kMessageRows, kMessageRowsEnd) == part(before.vram, kMessageRows, kMessageRowsEnd),
+          "ihr Fenster steht wieder in der Tilemap");
+    check(part(run.ppu().vram, kWindowTiles, kWindowTilesEnd) == part(before.vram, kWindowTiles, kWindowTilesEnd),
+          "mit ihren Kacheln statt der Titelzeile");
+}
+
+EVERMORE_TEST_DATA(ring_on_the_field_remembers_its_ring) {
+    auto bytes = test::load_europe_rom(rom_dir);
+    if (bytes.empty()) return skip("Europa-ROM nicht lesbar");
+    RingData d;
+    if (!load(rom_dir, d)) return;
+    // +$90 des Jungen: Platz 2 im Stapel (Waffenring), wie nach einem früheren Schließen.
+    write_u16(d.wram, 0x4E89 + 0x90, 4);
+    const game::GameData data(std::move(bytes), Sram{});
+    Run run(data, d);
+    if (!run.playable()) return check(false, "Karte 70 aus dem Abzug ist spielbar");
+    run.step(kRequest, static_cast<std::uint16_t>(Pad::Y));
+    run.step(kOpen, 0);
+    check(run.map().ring()->menu().active() && run.map().ring()->menu().kind() == menu::RingKind::Weapons,
+          "der Ring öffnet mit der gemerkten Ringart");
+}
+
+EVERMORE_TEST(ring_requests_are_taken_one_at_a_time) {
+    std::vector<std::uint8_t> wram(script::kWramSize, 0);
+    wram[script::kBrightness] = 0x0F;
+    FieldRing::request(wram, 0x4F37);
+    FieldRing::request(wram, 0x4E89);
+    check(FieldRing::take_request(wram) == menu::RingOwner::Boy && FieldRing::requested(wram),
+          "erst der Junge, die Anforderung des Hundes bleibt");
+    check(FieldRing::take_request(wram) == menu::RingOwner::Dog && !FieldRing::requested(wram), "dann der Hund");
+    FieldRing::request(wram, 0x4E89);
+    wram[script::kBrightness] = 0x07;
+    check(!FieldRing::take_request(wram) && !FieldRing::requested(wram), "im Dunkeln ist die Taste verloren");
 }

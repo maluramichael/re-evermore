@@ -123,6 +123,11 @@ void drop_messages(Vm& vm, ScriptHost& host) {
     });
 }
 
+void hold_messages(Vm& vm, ScriptHost& host) {
+    if (vm.r16(kMessageTimer) & 0x7FFF) close_message_window(vm, host);
+    vm.w16(kMessageTimer, vm.r16(kMessageTimer) | 0x8000);
+}
+
 void resume_messages(Vm& vm, ScriptHost& host) {
     const std::uint16_t left = vm.r16(kMessageTimer) & 0x7FFF;
     vm.w16(kMessageTimer, left);
