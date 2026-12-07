@@ -65,7 +65,7 @@ void ScriptMap::ring_frame(const menu::RingStep& step, bool opened) {
     view.bg1_y = field_->layer_y[0];
     // Den Bildzähler $0100 führt die Engine nicht: das markierte Symbol blinkt nach der eigenen Bildnummer.
     const auto draws = ring_out_.draws(*ring_, vm_.mem, step.cursor, static_cast<std::uint16_t>(frame_));
-    out_.figures().compose(vm_.mem, view, Field::kAnimChangesPerTick, draws);
+    out_.figures().compose(vm_.mem, view, Field::kAnimChangesPerTick, draws, false);  // ohne Geschosse
 }
 
 void ScriptMap::open_ring_title() {

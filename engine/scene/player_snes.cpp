@@ -26,7 +26,7 @@ void PlayerSnes::begin_frame() {
 }
 
 void PlayerSnes::compose(std::span<const std::uint8_t> wram, const ActorView& view, int tiles_left,
-                         std::span<const SpriteDraw> effects) {
+                         std::span<const SpriteDraw> effects, bool shots) {
     for (const SpriteDraw& d : effects) sprites_.compose(d);
     sprites_.share_budget_with_tiles(static_cast<std::uint16_t>(tiles_left));
     if (const HudFigure h = FieldActors::hud_figure(wram); h.visible) {
@@ -38,8 +38,8 @@ void PlayerSnes::compose(std::span<const std::uint8_t> wram, const ActorView& vi
         sprites_.compose(d);
     }
     const auto list = FieldActors::actors(wram);
-    const auto shots = projectile_sprites(wram);
-    for (const SpriteDraw& d : actor_draws(list, view, shots)) sprites_.compose(d);
+    const auto flying = shots ? projectile_sprites(wram) : std::vector<ShotSprite>{};
+    for (const SpriteDraw& d : actor_draws(list, view, flying)) sprites_.compose(d);
     sprites_.finalize();
 }
 

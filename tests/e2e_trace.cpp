@@ -71,18 +71,6 @@ void set_trace_rng(script::Vm& vm, std::uint64_t rng) {
         vm.w16(static_cast<std::uint16_t>(script::kRng + 2 * i), static_cast<std::uint16_t>(rng >> (48 - 16 * i)));
 }
 
-void set_recorded_robots(script::Vm& vm, std::span<const std::uint8_t> wram) {
-    constexpr std::size_t kBlock = 0x8E, kAttributes = 0x0C;
-    for (const std::size_t robot : {std::size_t{0x3F01}, std::size_t{0x3F8F}}) {
-        if (robot + kBlock > wram.size()) return;
-        const auto attributes = static_cast<std::uint16_t>(robot + kAttributes);
-        const std::uint16_t own = vm.r16(attributes);
-        std::copy_n(wram.begin() + static_cast<std::ptrdiff_t>(robot), kBlock,
-                    vm.mem.begin() + static_cast<std::ptrdiff_t>(robot));
-        vm.w16(attributes, own);
-    }
-}
-
 std::vector<Checkpoint> list_checkpoints(const std::filesystem::path& root) {
     std::vector<Checkpoint> out;
     std::error_code ec;

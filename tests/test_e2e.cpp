@@ -74,9 +74,7 @@ constexpr int kE2eReachedUpTo = 72;
 // Erste spielbare Karte nach dem Vorspann bis einschließlich dieser Nummer (74: der Junge beim Behälter, 75-78: dessen
 // Skript bis zum Beginn des Kampfs): Pflicht, sobald Karte 70 die Übergabe des regulär beendeten Vorspanns bekommt
 // (FieldStage::handed_over); steht dort der Rückfall des Ablaufs (Flow::after_intro), nur Bericht. 79 ist der
-// Statusring. Offen (nur Bericht): 80, 82-84, 88, 90 sind Seiten und 86 die Zielwahl (beide fehlen). In 81, 85, 87,
-// 89, 91, 92 weichen im Bild nur die Roboter ab (Gegnerlogik fehlt), im VRAM dazu die Reste, die der Rückweg einer
-// Seite aufs Feld ($9092CC, $8CAED7) anders hinterlässt.
+// Statusring. Offen (nur Bericht): 80, 82-84, 88, 90 sind Seiten und 86 die Zielwahl (beide fehlen).
 constexpr int kE2eFieldUpTo = 79;
 // Ohne den Mitschnitt der Durchläufe (field/trace-map70) laufen Tasten nach Bildnummer: Pflicht nur bis vor dem Skript.
 constexpr int kE2eFieldUpToWithoutClock = 74;
@@ -89,13 +87,14 @@ constexpr int kE2eFieldTaktUntil = 20155;
 // dem nächsten Durchlauf).
 constexpr int kE2eContainerFrame = 19275;
 constexpr std::uint16_t kE2eContainerScript = 0x0AA4;
-// Durchlauf, in dem Y das Ringmenü anfordert (Prüfnaht für die Roboter in E2eRun::setup).
-constexpr int kE2eRingRequestFrame = 20157;
 
 // An diesen Prüfpunkten muss das Bild gleich sein, auch solange sie wegen VRAM, CGRAM oder OAM in kE2eOpen stehen:
 // die Übergabe an die Kartenszene samt Textanzeige (72: "Now what?" noch im Bild, 73: nach dem ersten NMI der
 // Kartenszene zu), die Karte bis zum Beginn des Kampfs (74-78) und der Statusring (79).
 constexpr int kE2ePixelsFrom = 72, kE2ePixelsTo = 79;
+// Ringbilder nach einer Seite: das Bild ist Pflicht. VRAM und OAM weichen ab, weil der Rückweg der Seiten aufs Feld
+// fehlt ($9092CC, $8CAED7: Tilemaps, Reihenfolge der Sprite-Plätze); sie werden nur berichtet.
+constexpr std::array<int, 6> kE2eRingPixels = {81, 85, 87, 89, 91, 92};
 
 // Pflicht-Prüfpunkte, die im Ablauf noch nicht gleich sind, je Bereich (Nummern, einschließlich) mit dem, was abweicht,
 // und der Ursache, soweit bekannt.
@@ -181,10 +180,10 @@ debug::KeyDown keys_for(const KeyMap& map, const std::uint16_t& pad) {
 // Der Ablauf mit den Eingaben des Orakels, Bild für Bild bis zu einem Ziel.
 class E2eRun {
 public:
-    E2eRun(const GameData& data, const Trace& trace, IntroSeam seam, Bytes ring_wram)
+    E2eRun(const GameData& data, const Trace& trace, IntroSeam seam)
         : trace_(trace),
-          ring_wram_(ring_wram),
-          game_(data, std::make_unique<BootStage>(data), setup(std::move(seam))),
+          game_(data, std::make_unique<BootStage>(data),
+                setup(std::move(seam), [this](script::Vm& vm) { feed_rng(vm); })),
           keys_(keys_for(map_, pad_)) {}
 
     // Bis die Szene bei Bild target steht; Bildgrenze gegen stehende Szenen (Ende von BootScene ohne START).
@@ -242,7 +241,6 @@ public:
         begun_tick_ = ~0u;
     }
     bool has_field_clock() const { return field_clock_ != nullptr; }
-    bool has_ring_robots() const { return ring_wram_.size() >= script::kWramSize; }
     // Hat die Uhr der Karte das Bild? Dann zählt run_to_field Takte: Skripte warten Bilder ohne Durchlauf.
     bool field_clock_covers(int oracle_frame) const {
         return field_clock_ && oracle_frame <= field_clock_->last_frame();
@@ -363,21 +361,14 @@ private:
         if (!row || row->rng == 0) return;
         test::set_trace_rng(vm, row->rng);
     }
-    GameSetup setup(IntroSeam seam) {
+    static GameSetup setup(IntroSeam seam, PassSeam map_seam) {
         GameSetup s;
         s.logic_hz = 50;
         s.intro_seam = std::move(seam);
-        s.map_seam = [this](script::Vm& vm) { feed_rng(vm); };
-        // Gegnerlogik fehlt: im Durchlauf, in dem Y den Ring anfordert, setzen sich die Roboter in Bewegung; sie
-        // bekommen ihre Blöcke aus dem Abzug von Prüfpunkt 79.
-        s.map_after_seam = [this](script::Vm& vm) {
-            if (field_clock_ && oracle_frame_of_tick(vm.r32(script::kTick) - field_own_tick_) == kE2eRingRequestFrame)
-                test::set_recorded_robots(vm, ring_wram_);
-        };
+        s.map_seam = std::move(map_seam);
         return s;
     }
     const Trace& trace_;
-    const Bytes ring_wram_;  // WRAM von Prüfpunkt 79
     const KeyMap map_ = KeyMap::defaults();
     std::uint16_t pad_ = 0;
     Game game_;
@@ -452,9 +443,13 @@ IntroSeam title_phase_seam(std::uint8_t phase) {
 
 // Was ein Prüfpunkt bedeutet: Pflicht (rot bei jeder Abweichung außer in kE2eOpen) oder nur Bericht.
 bool required(const Checkpoint& c, const E2eRun& run) {
-    int field_up_to = run.has_field_clock() ? kE2eFieldUpTo : kE2eFieldUpToWithoutClock;
-    if (!run.has_ring_robots()) field_up_to = std::min(field_up_to, kE2eFieldUpTo - 1);
+    const int field_up_to = run.has_field_clock() ? kE2eFieldUpTo : kE2eFieldUpToWithoutClock;
     return c.number <= kE2eReachedUpTo || (c.number <= field_up_to && run.intro_handed_over());
+}
+
+bool ring_picture_required(const Checkpoint& c, const E2eRun& run) {
+    return run.has_field_clock() && run.intro_handed_over() &&
+           std::find(kE2eRingPixels.begin(), kE2eRingPixels.end(), c.number) != kE2eRingPixels.end();
 }
 
 void judge(const Checkpoint& c, const E2eRun& run, int target, const Result& r, const std::string& scene_name) {
@@ -472,6 +467,7 @@ void judge(const Checkpoint& c, const E2eRun& run, int target, const Result& r, 
     const bool passes = r.counted_pixels == 0 && !r.memory.counted;
     if (!required(c, run)) {
         if (!passes) std::printf("     nicht Pflicht: %s\n", text.c_str());
+        if (ring_picture_required(c, run)) check(r.counted_pixels == 0, label + ": Bild pixelgleich, Pflicht");
         return;
     }
     if (c.number >= kE2ePixelsFrom && c.number <= kE2ePixelsTo)
@@ -493,7 +489,6 @@ struct E2eData {
     TitleLag lag;
     std::vector<std::uint8_t> rom;
     std::vector<std::uint8_t> name_wram;  // Prüfpunkt 20: Name eingegeben, gleich danach beginnt der Vorspann
-    std::vector<std::uint8_t> ring_wram;  // Prüfpunkt 79: Statusring offen
 };
 
 // false mit skip(), wenn etwas Nötiges fehlt.
@@ -517,8 +512,6 @@ bool load_e2e_data(const std::string& rom_dir, E2eData& d) {
     if (!evermore::test::read_file(oracle / "20-name-junge-eingegeben" / "wram.bin", d.name_wram) ||
         d.name_wram.size() < script::kWramSize)
         return missing("WRAM von Prüfpunkt 20 fehlt unter " + oracle.string());
-    // Ohne den Abzug von Prüfpunkt 79 fehlen nur die Roboter des Statusrings: 79 ist dann nicht Pflicht.
-    if (!evermore::test::read_file(oracle / "79-ring-player-status" / "wram.bin", d.ring_wram)) d.ring_wram.clear();
     return true;
 }
 
@@ -553,7 +546,7 @@ void visit(E2eRun& run, const E2eData& d, const Checkpoint& c, const std::filesy
     if (!reached || s.frame() != target) {
         std::printf("     %02d-%s: nicht erreicht, Ablauf steht in %s bei Bild %d\n", c.number, c.name.c_str(),
                     s.name(), s.frame());
-        check(!required(c, run), c.name + ": erreicht");
+        check(!required(c, run) && !ring_picture_required(c, run), c.name + ": erreicht");
         return;
     }
     ++tally.reached;
@@ -582,7 +575,7 @@ EVERMORE_TEST_DATA(e2e_flow_matches_oracle) {
     E2eData d;
     if (!load_e2e_data(rom_dir, d)) return;
     const GameData data(std::move(d.rom), Sram{});
-    E2eRun run(data, d.trace, title_phase_seam(d.name_wram[kWramFigurePhase]), d.ring_wram);
+    E2eRun run(data, d.trace, title_phase_seam(d.name_wram[kWramFigurePhase]));
     const auto out_dir = std::filesystem::path(rom_dir).parent_path() / "e2e";
     Tally tally;
     for (const Checkpoint& c : d.cps) visit(run, d, c, out_dir, tally);
@@ -590,7 +583,6 @@ EVERMORE_TEST_DATA(e2e_flow_matches_oracle) {
     check_title_phase(run, d.name_wram, data.rom());
     check_dog_name(run, d.name_wram);
     check(run.intro_handed_over(), "Karte 70 bekommt die Übergabe des Vorspanns (Karte, Figuren, Textanzeige)");
-    if (!run.has_ring_robots()) skip("WRAM von Prüfpunkt 79 fehlt: der Statusring ist nicht Pflicht");
     std::printf("     erreicht: %d von %zu Prüfpunkten\n", tally.reached, d.cps.size());
     if (d.field_clock.empty())
         return skip(

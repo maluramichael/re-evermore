@@ -69,8 +69,6 @@ public:
     ScriptMap& operator=(const ScriptMap&) = delete;
 
     PassSeam before_figures;  // leer im Spiel
-    // Prüfnaht nach den Figuren, vor der Anzeige: führt, was die Engine noch nicht rechnet (Gegner). Im Spiel leer.
-    PassSeam after_figures;
     // Ein Bild weiter; buttons: Pad-Bits (scene/pad.h), nur mit Spielerfigur ausgewertet.
     void step(std::uint16_t buttons);
     int frame() const { return frame_; }

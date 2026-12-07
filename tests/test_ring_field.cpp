@@ -9,8 +9,8 @@
 // Dazu: Y während einer Meldung ($8CC906, $8CC920), die gemerkte Ringart (+$90) und die Reihenfolge der beiden
 // Anforderungen ($8EE4D9).
 //
-// Prüfnaht wie tests/test_fight.cpp: die Gegnerlogik fehlt, die Roboter bekommen im Durchlauf 20157 ihre Blöcke aus
-// dem Mitschnitt.
+// Prüfnaht wie im Ablauftest: vor den Figuren der Zufall des Originals aus trace.csv. Die Roboter führt die Engine
+// selbst.
 #include <algorithm>
 #include <cstdio>
 #include <filesystem>
@@ -89,14 +89,14 @@ bool load(const std::string& rom_dir, RingData& d) {
     return ok;
 }
 
-// Karte 70 ab dem Abzug; die Roboter bekommen im Durchlauf der Anforderung ihre Blöcke aus dem Mitschnitt.
+// Karte 70 ab dem Abzug.
 class Run {
 public:
     Run(const game::GameData& data, RingData& d) : d_(d), stage_(data, *data.room(kMap), kStart, d.wram, d.base) {
-        stage_.set_pass_seam({}, [this](script::Vm& vm) {
-            if (now_ != kRequest) return;
-            test::set_recorded_robots(vm, d_.run.wram(kRequest));
-            if (message_ == 0) return;
+        stage_.set_pass_seam([this](script::Vm& vm) {
+            if (const test::Trace::Row* row = d_.trace.row(now_ - 1); row && row->rng != 0)
+                test::set_trace_rng(vm, row->rng);
+            if (now_ != kRequest || message_ == 0) return;
             vm.w16(kMessageQueue, message_);
             vm.w16(kMessageTail, 3);
         });

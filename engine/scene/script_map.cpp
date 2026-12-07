@@ -89,7 +89,6 @@ std::unique_ptr<ScriptMap> ScriptMap::copy() const {
     c->last_figure_frame_ = last_figure_frame_;
     c->shown_ = shown_;
     c->before_figures = before_figures;
-    c->after_figures = after_figures;
     c->ring_ = ring_;
     c->ring_out_ = ring_out_;
     c->ring_window_closing_ = ring_window_closing_;
@@ -184,7 +183,6 @@ void ScriptMap::figure_pass() {
         actors_.tick_standing(vm_, frames);
     }
     for (const std::uint16_t command : actors_.figure_pass().take_sounds()) play_sound(command);
-    if (after_figures) after_figures(vm_);
 }
 
 void ScriptMap::start_triggers() {

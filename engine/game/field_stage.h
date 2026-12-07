@@ -70,8 +70,8 @@ public:
     std::span<const std::uint8_t> wram() const;
     // Das Spiel mit seiner Skript-VM, nullptr in der Kartenansicht.
     const ScriptMap* script_map() const { return play_.get(); }
-    // Prüfnähte (scene/script_map.h), auch für Schnappschüsse.
-    void set_pass_seam(PassSeam before, PassSeam after = {});
+    // Prüfnaht (scene/script_map.h), auch für Schnappschüsse.
+    void set_pass_seam(PassSeam seam);
     // Bilder, die clone() nachspielen muss: seit dem Eintritt oder der letzten gemerkten Kopie.
     std::size_t replay_length() const { return inputs_.size(); }
     static constexpr std::size_t kSnapshotEvery = 600;
@@ -80,7 +80,7 @@ public:
     bool handed_over() const { return handed_over_; }
 
 private:
-    PassSeam pass_seam_, after_seam_;
+    PassSeam pass_seam_;
     std::shared_ptr<const ScriptMap> base_;  // letzte gemerkte Kopie des Spiels, leer: nur der Eintritt
     // Stand beim Eintritt ins Spiel, unveränderlich: daraus entsteht die Szene, und clone() spielt von dort nach.
     struct Entry {
