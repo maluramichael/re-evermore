@@ -121,8 +121,9 @@ public:
     // Erste Originaladresse eines nicht nachgebauten Treiberpfades (0 = keiner).
     std::uint16_t unsupported_pc() const { return driver_.unsupported_pc(); }
 
-    // Für Tests: Zustand des Tonchips und Lauf bis zu einem Taktzählerstand.
+    // Für Tests: Zustand des Tonchips, noch nicht hinausgegebene Kommandos und Lauf bis zu einem Taktzählerstand.
     Apu& apu() { return apu_; }
+    std::size_t queued_commands() const { return commands_.size(); }
     Driver& driver() { return driver_; }
     void run_until(std::uint64_t cycle);
     // Für Tests: nach dem Hochladen, unmittelbar vor dem Einsprung des Treibers (Ton-RAM komplett, Takt = Ende).
@@ -137,9 +138,12 @@ private:
         std::uint64_t mc;
         std::uint8_t values[4];  // Port 0..3
         PortOffsets offsets;
+        bool starts_song;  // mit seiner Annahme läuft ein Lied: das nächste wartet darauf
     };
 
-    void queue_command(std::uint64_t mc, std::uint8_t cmd, std::uint8_t p0, std::uint8_t p1, PortOffsets offsets);
+    void queue_command(std::uint64_t mc, std::uint8_t cmd, std::uint8_t p0, std::uint8_t p1, PortOffsets offsets,
+                       bool starts_song = false);
+    bool previous_accepted();  // der Treiber hat das vorige angenommen (Zähler in $ED) oder schweigt zu lange
     void queue_upload(std::uint64_t cycle, int song);
     void post_port(double target, int port, std::uint8_t value);
     void release_commands();
@@ -157,6 +161,7 @@ private:
     std::optional<std::uint8_t> awaited_;  // Zähler des zuletzt hinausgegebenen Kommandos, bis der Treiber ihn annimmt
     std::uint64_t awaited_since_ = 0;      // Taktzählerstand, ab dem awaited_ gilt
     double written_until_ = 0;             // Takt des letzten Port-Zugriffs des zuletzt hinausgegebenen Kommandos
+    bool after_song_start_ = false;        // das zuletzt hinausgegebene startet ein Lied
     std::uint64_t loader_free_ = 0;        // Master-Takt, ab dem das zuletzt verlangte Lied gestartet ist
     bool driver_queued_ = false;           // upload_done(…, -1) schon aufgerufen
     std::uint64_t spc_pos_ = 0;            // Aufholstand der SPC für die Port-Zeitpunkte (port_visible_at)

@@ -13,6 +13,9 @@ namespace {
 // Nimmt der Treiber ein Kommando so lange nicht an (zwei Bilder in halben SPC-Takten), geht das nächste trotzdem
 // hinaus und das Protokoll vermerkt es: kein Stillstand der Warteschlange.
 constexpr std::uint64_t kAckTimeout = 2 * 41006;
+// Länger nach dem Start eines Liedes: der Treiber löscht dann noch den Echopuffer am Stück (bis 30 KiB, etwa 20 Bilder)
+// und fragt die Ports erst danach ab.
+constexpr std::uint64_t kSongStartTimeout = 50 * 41006;
 
 constexpr std::uint8_t kCmdUploadMode = 0x0E;
 constexpr std::uint8_t kCmdAfterUpload = 0x02;
@@ -39,9 +42,11 @@ void Sound::command(std::uint64_t mc, std::uint8_t cmd, std::uint8_t p0, std::ui
     queue_command(mc, cmd, p0, p1, offsets);
 }
 
-void Sound::queue_command(std::uint64_t mc, std::uint8_t cmd, std::uint8_t p0, std::uint8_t p1, PortOffsets offsets) {
+void Sound::queue_command(std::uint64_t mc, std::uint8_t cmd, std::uint8_t p0, std::uint8_t p1, PortOffsets offsets,
+                          bool starts_song) {
+    if (driver_.unsupported_pc()) return;  // der Ton steht und schweigt, die Warteschlange wüchse nur
     counter_ = cmd == kCmdAfterUpload ? kCounterAfterUpload : static_cast<std::uint8_t>(counter_ + 1);
-    commands_.push_back(Command{mc, {p0, p1, counter_, cmd}, offsets});
+    commands_.push_back(Command{mc, {p0, p1, counter_, cmd}, offsets, starts_song});
 }
 
 // Kommandos an die Ports geben. Pünktliche wie die SNES-CPU sofort zu ihrem Takt, ohne auf die Annahme des vorigen zu
@@ -49,23 +54,19 @@ void Sound::queue_command(std::uint64_t mc, std::uint8_t cmd, std::uint8_t p0, s
 // verspätetes Kommando (Takt schon vorbei) geht erst hinaus, wenn der Treiber das vorige angenommen hat und nicht im
 // Lader steht, dann als Ganzes auf den aktuellen Takt gerückt. Ebenso eins, dessen Takt nicht nach den Zugriffen des
 // vorigen liegt: pünktlich geschickt überschriebe es dessen Ports. Es wartet, bis sein Takt und der des vorigen vorbei
-// sind, und zählt dann als verspätet.
+// sind, und zählt dann als verspätet. Nach dem Start eines Liedes geht auch ein pünktliches erst hinaus, wenn der
+// Treiber den Start angenommen hat, sonst bliebe das Lied stumm; ist sein Takt dann noch nicht da, geht es zu ihm.
 void Sound::release_commands() {
     while (!commands_.empty()) {
         const Command c = commands_.front();
         const double own = static_cast<double>(c.mc) * kClockRatio;
         const double now = static_cast<double>(apu_.cycle);
         if (written_until_ > 0 && own <= written_until_ && (own >= now || now < written_until_)) return;
-        if (own < now) {
-            if (driver_.in_loader()) return;
-            if (awaited_ && apu_.ram[ram::kCounter] != *awaited_) {
-                if (apu_.cycle < awaited_since_ + kAckTimeout) return;
-                char b[80];
-                std::snprintf(b, sizeof(b), "Ton: Treiber hat Kommando mit Zähler %u nicht angenommen", *awaited_);
-                log_line(b);
-            }
+        if (own < now || after_song_start_) {
+            if (now < written_until_ || driver_.in_loader() || !previous_accepted()) return;
         }
         commands_.pop_front();
+        after_song_start_ = c.starts_song;
         const double shift = std::max(0.0, now - own);
         for (int p = 0; p < 4; ++p)
             post_port(static_cast<double>(c.mc + c.offsets[p]) * kClockRatio + shift, p, c.values[p]);
@@ -73,6 +74,15 @@ void Sound::release_commands() {
         awaited_since_ = static_cast<std::uint64_t>(own + shift);
         written_until_ = static_cast<double>(c.mc + c.offsets[3]) * kClockRatio + shift;
     }
+}
+
+bool Sound::previous_accepted() {
+    if (!awaited_ || apu_.ram[ram::kCounter] == *awaited_) return true;
+    if (apu_.cycle < awaited_since_ + (after_song_start_ ? kSongStartTimeout : kAckTimeout)) return false;
+    char b[80];
+    std::snprintf(b, sizeof(b), "Ton: Treiber hat Kommando mit Zähler %u nicht angenommen", *awaited_);
+    log_line(b);
+    return true;
 }
 
 void Sound::upload_done(std::uint64_t cycle, int song) {
@@ -110,9 +120,11 @@ bool Sound::play_song(std::uint64_t mc, int song) {
     const std::uint64_t entry = apu_cycle(mc + upload_master(song));
     queue_upload(entry, song);
     const auto cmd02 = static_cast<std::uint64_t>(static_cast<double>(entry + kCommand02Delay) / kClockRatio);
-    queue_command(cmd02, kCmdAfterUpload, 0, 0, kPortOffsets);  // $0C79 liest keine Parameter
+    // Mit $06 (bei Lied 0 schon mit $02) ist das Lied gestartet. $0C79 liest keine Parameter.
+    queue_command(cmd02, kCmdAfterUpload, 0, 0, kPortOffsets, song < 1);
     if (song >= 1)
-        queue_command(cmd02 + kCommand06Delay, kCmdStartSong, static_cast<std::uint8_t>(song - 1), 0, kPortOffsets);
+        queue_command(cmd02 + kCommand06Delay, kCmdStartSong, static_cast<std::uint8_t>(song - 1), 0, kPortOffsets,
+                      true);
     loader_free_ = cmd02 + (song >= 1 ? kCommand06Delay : 0) + kPortOffsets[3];
     return true;
 }
@@ -213,6 +225,7 @@ void Sound::load_state(const Sound& from) {
     commands_ = from.commands_;
     awaited_ = from.awaited_;
     awaited_since_ = from.awaited_since_;
+    after_song_start_ = from.after_song_start_;
     written_until_ = from.written_until_;
     loader_free_ = from.loader_free_;
     driver_queued_ = from.driver_queued_;

@@ -18,6 +18,7 @@
 #include "audio/title_sound.h"
 #include "check.h"
 #include "core/sha1.h"
+#include "game/field_stage.h"
 #include "game/game.h"
 #include "game/game_audio.h"
 #include "game/headless.h"
@@ -103,6 +104,10 @@ public:
     // Schritte vom Liedwunsch bis zum Einsprung, -1: noch keiner.
     int entry_after() const { return entry_step_ < 0 ? -1 : entry_step_ - song_step_; }
     double rms() const { return loud_samples_ ? std::sqrt(squares_ / static_cast<double>(loud_samples_)) : 0; }
+    void listen() {  // die Lautstärke ab hier messen
+        squares_ = 0;
+        loud_samples_ = 0;
+    }
 
     int resets = 0;
     int wanted = 0;          // zuletzt verlangtes Lied seit dem letzten Sprung
@@ -213,6 +218,72 @@ EVERMORE_TEST_DATA(audio_commands_of_one_step_all_arrive) {
     check(ga.sound()->unsupported_pc() == 0, "kein nicht nachgebauter Pfad");
 }
 
+namespace {
+
+// Treiber und Lied 0 geladen wie nach einem Sprung, dann Lied song und offset Master-Takte nach $06 ein folgenloses
+// Kommando (0: keins). Ergebnis: RMS von 30 bis 90 PAL-Bilder nach $06.
+double rms_after_song_start(const audio::SongBank& songs, int song, std::uint64_t offset) {
+    audio::Sound s(songs);
+    audio::send_title_frames(s, 0, 379);
+    const std::uint64_t mc = audio::frame_master(390);
+    s.play_song(mc, song);
+    // Der Takt von $06, wie play_song ihn rechnet.
+    const std::uint64_t entry = audio::apu_cycle(mc + s.upload_master(song));
+    const std::uint64_t start06 =
+        static_cast<std::uint64_t>(static_cast<double>(entry + audio::kCommand02Delay) / audio::kClockRatio) +
+        audio::kCommand06Delay;
+    if (offset) s.command(start06 + offset, kSoundNoop);
+    std::vector<std::int16_t> pcm;
+    s.run_until(audio::apu_cycle(start06 + 30 * audio::kMasterPerFrame));
+    s.take_samples(pcm, s.apu().cycle);  // der Anfang zählt nicht
+    s.run_until(audio::apu_cycle(start06 + 90 * audio::kMasterPerFrame));
+    s.take_samples(pcm, s.apu().cycle);
+    double squares = 0;
+    for (const std::int16_t v : pcm) squares += static_cast<double>(v) * v;
+    return pcm.empty() ? 0 : std::sqrt(squares / static_cast<double>(pcm.size()));
+}
+
+}  // namespace
+
+EVERMORE_TEST_DATA(audio_command_after_song_start_keeps_song) {
+    // Ein Kommando der Szene kurz nach $06 darf dieses an den Ports nicht überschreiben, bevor der Treiber es
+    // angenommen hat (er ist womöglich noch mit dem Echopuffer beschäftigt): sonst bleibt das Lied stumm. Abstände von
+    // gleich nach den Zugriffen bis zu mehreren Bildern.
+    const audio::SongBank songs = audio::extract_songs(evermore::test::load_europe_rom(rom_dir));
+    for (const int song : {kTitleSong, kNameSong, kPrologueSong, kFieldSong}) {
+        const double alone = rms_after_song_start(songs, song, 0);
+        int silent = 0;
+        std::uint64_t first_silent = 0;
+        for (const std::uint64_t offset : {200u, 1000u, 5000u, 20000u, 100000u, 425568u})
+            if (rms_after_song_start(songs, song, offset) < alone / 2 && !silent++) first_silent = offset;
+        check(alone > kLoudRms && !silent,
+              "Lied " + std::to_string(song) + " spielt trotz Kommando nach dem Start (stumm bei " +
+                  std::to_string(silent) + " Abständen, zuerst " + std::to_string(first_silent) + " Master-Takte)");
+    }
+}
+
+EVERMORE_TEST_DATA(audio_unsupported_path_does_not_pile_up_commands) {
+    // Nach einem nicht nachgebauten Treiberpfad steht der Ton: weitere Kommandos dürfen sich nicht ansammeln.
+    GameAudio ga(evermore::test::load_europe_rom(rom_dir), false, kPalLogicHz);
+    // Die erste Kommandonummer, deren Weg im Treiber nicht nachgebaut ist (angenommen werden Nummern bis $4C).
+    int open = -1;
+    for (int cmd = 0x08; cmd < 0x4D && open < 0; cmd += 2) {
+        ga.reset(false);
+        ga.command({0, static_cast<std::uint8_t>(cmd), 0, 0});
+        for (int i = 0; i < 5; ++i) ga.step(false);
+        if (ga.sound()->unsupported_pc()) open = cmd;
+    }
+    // Wird je jede Nummer nachgebaut, kann dieser Zustand nicht mehr entstehen: dann ist der Fall übersprungen.
+    if (open < 0) return evermore::test::skip("kein nicht nachgebautes Kommando mehr");
+    const std::size_t before = ga.sound()->queued_commands();
+    for (int i = 0; i < 100; ++i) {
+        ga.command({0, kSoundNoop, 0, 0});
+        ga.step(false);
+    }
+    check(ga.sound()->queued_commands() == before,
+          "Warteschlange wächst nicht (" + std::to_string(ga.sound()->queued_commands()) + ")");
+}
+
 EVERMORE_TEST_DATA(audio_power_on_keeps_original_timing) {
     // Der echte Ablauf vom Einschalten ohne Überspringen, mit 50 Hz: Treiber, Lied 0 und das Titellied werden zur Zeit
     // des Originals geladen (Titelskript, am Original gemessen; beim Titellied zählt die geschätzte Hochladezeit).
@@ -309,15 +380,17 @@ EVERMORE_TEST_DATA(audio_follows_load_restart_and_fast_forward) {
         rig.expect_song(kTitleSong, "Laden aus dem Speicher");
         tap(*rig.game, rig.keys, VK_F8);
         check(rig.probe.resets == 3, "Neustart der Szene: Neubeginn");
-        rig.run(5);
-        // Zeitraffer: Ton läuft mit, ist aber still; danach wieder zu hören.
+        rig.expect_song(kTitleSong, "Neustart der Szene");  // das Logo von vorn, das Lied kommt wieder mit dem Titel
+        // Zeitraffer, während das Lied spielt: der Ton läuft mit, ist aber still; danach wieder zu hören.
         rig.game->set_speed(16);
         const std::size_t before = rig.probe.pulled;
         rig.run(20);
         check(rig.probe.pulled == before && rig.worst <= 1.0, "Zeitraffer: stumm und ausgerichtet");
         rig.game->set_speed(1);
-        rig.run(20);
-        check(rig.probe.pulled > before && rig.worst <= 1.0, "danach wieder Ton, ausgerichtet");
+        rig.probe.listen();
+        rig.run(60);
+        check(rig.probe.rms() > kLoudRms && rig.worst <= 1.0,
+              "danach wieder das Lied, ausgerichtet, RMS " + std::to_string(static_cast<int>(rig.probe.rms())));
         // Pause: kein Schritt, kein Ton.
         tap(*rig.game, rig.keys, 'P');
         const std::uint64_t paused_at = rig.probe.cycle();
