@@ -23,6 +23,7 @@
 #include "game/game_data.h"
 #include "gfx/ppu_dump.h"
 #include "scene/field.h"
+#include "scene/figure_ram.h"
 #include "scene/player.h"
 #include "scene/player_snes.h"
 #include "script/memory.h"
@@ -338,12 +339,14 @@ RunScore replay_run(const std::filesystem::path& dir, game::GameData& data) {
     return s;
 }
 
-// Felder von Junge und Hund, die der Hundelauf vergleicht: Lage, Richtung, Zustand +$78.
-std::array<int, 8> party_state(const std::function<std::uint16_t(std::size_t)>& word) {
-    std::array<int, 8> out{};
+// Felder, die der Hundelauf vergleicht: von Junge und Hund Lage, Richtung und Zustand +$78, dazu der Schnüffelpunkt
+// $1455-$145E (Lage, Ebene, gesetzt, Zelle).
+std::array<int, 13> party_state(const std::function<std::uint16_t(std::size_t)>& word) {
+    std::array<int, 13> out{};
     std::size_t i = 0;
     for (const std::size_t who : {std::size_t{kBoyAddress}, std::size_t{0x4F37}})
         for (const std::size_t field : {0x1A, 0x1C, 0x22, 0x78}) out[i++] = word(who + field);
+    for (std::size_t at = figure_ram::kSniffX; at <= figure_ram::kSniffCell; at += 2) out[i++] = word(at);
     return out;
 }
 
@@ -398,8 +401,10 @@ int replay_dog(const std::filesystem::path& dir, game::GameData& data, bool each
             const auto want = party_state([&f](std::size_t a) { return f.wram16(a); });
             if (got == want && equal == passes) ++equal;
             if (got != want && first.empty())
-                first = std::format("; zuerst Bild {}: Hund {}/{} Richtung {} Zustand {} statt {}/{} {} {}", f.rel(),
-                                    got[4], got[5], got[6], got[7], want[4], want[5], want[6], want[7]);
+                first = std::format(
+                    "; zuerst Bild {}: Hund {}/{} Richtung {} Zustand {} statt {}/{} {} {}, Punkt {}/{} statt {}/{}",
+                    f.rel(), got[4], got[5], got[6], got[7], want[4], want[5], want[6], want[7], got[8], got[9],
+                    want[8], want[9]);
             ++passes;
         }
         for (std::size_t i = 0; i < 8; ++i) seed.wram[script::kRng + i] = f.wram8(script::kRng + i);

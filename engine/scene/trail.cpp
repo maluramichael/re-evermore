@@ -1,5 +1,6 @@
 // Steuern entlang der Spur eines Steuerblocks ($8F9BD5/$8F9BE4, $8FAB43) und das Maß ihrer Länge ($8FAABC). Die Spur
 // selbst baut und glättet die Wegsuche (trail_search.cpp).
+#include "scene/figure_ram.h"
 #include "scene/steering.h"
 
 #include "core/bytes.h"
@@ -16,10 +17,10 @@ constexpr std::uint16_t kFlagDirect = 0x0200, kFlagFound = 0x0020;  // $3C12: ge
 constexpr std::uint16_t kStateSteered = 0x0800;                     // +$10 Bit 11
 constexpr std::uint16_t kFlagsOnPath = 0x0004;                      // +$12 Bit 2: keine Zellwirkung
 constexpr std::uint16_t kSpeedAlwaysTurn = 0x0004;                  // +$16
-constexpr std::uint16_t kOldFlags = 0x0EBA;                         // +$12 vor der Steuerung
-constexpr std::uint16_t kTurnBits = 0x0E96;                         // Zufallsbits des geraden Laufs ($8FAB4D)
-constexpr std::size_t kAnimWait = 0x0E;                             // +$0E: Wartezähler der Animation
-constexpr unsigned kPoint = 3;                                      // Zelle x, Zelle y, Ebene
+using figure_ram::kOldFlags;
+constexpr std::uint16_t kTurnBits = 0x0E96;  // Zufallsbits des geraden Laufs ($8FAB4D)
+constexpr std::size_t kAnimWait = 0x0E;      // +$0E: Wartezähler der Animation
+constexpr unsigned kPoint = 3;               // Zelle x, Zelle y, Ebene
 
 // $8F9CD3: Richtung eines schrägen Wegstücks zum Zielpunkt; ein Rest entlang einer Achse wird gerade gegangen.
 std::uint8_t slant_aim(std::uint8_t dx, std::uint8_t dy) {

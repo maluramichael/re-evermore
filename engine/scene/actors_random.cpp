@@ -3,6 +3,7 @@
 // Überträge zählen: sie verschieben die Würfe aller Figuren danach. Deshalb läuft hier auch der Ring der Brutplätze
 // ($8FDD65) mit: aus ihm kommt der Übertrag in den Zeitgeber.
 #include "scene/actors.h"
+#include "scene/figure_ram.h"
 
 #include "core/bytes.h"
 #include "script/memory.h"
@@ -13,15 +14,12 @@ namespace evermore {
 using script::u16;
 using script::Vm;
 using namespace actors;
+using namespace figure_ram;
 
 namespace {
 
 constexpr std::uint16_t kTimerWait = 0x0E9A, kTimerValue = 0x0E98;
-// Schnüffelpunkt des Hundes: Lage, Ebene, gesetzt; $145D der Byteversatz seiner Zelle.
-constexpr std::uint16_t kPointX = 0x1455, kPointY = 0x1457, kPointLevel = 0x1459, kPointSet = 0x145B;
-constexpr std::uint16_t kPointCell = 0x145D;
 constexpr std::uint16_t kPointReach = 0x80;  // weiter weg als das gibt der Hund den Punkt auf
-constexpr std::uint16_t kDogToPoint = 9;     // +$78 des Hundes: auf dem Weg zum Punkt
 constexpr std::uint16_t kScent = 0x8000;     // Kollisionswort ohne Bits 8-11: Bit 15
 constexpr std::uint16_t kScentCross = 0x0200;
 constexpr int kSpawnersPerPass = 10;            // $8FDD68
@@ -33,28 +31,29 @@ bool sniffable(std::uint16_t attr) {
     return ((attr ^ kScentCross) & kAttrCross) == 0;
 }
 
-// $8FDC7A bis $8FDCCC: gilt der gesetzte Punkt noch? Gibt false, wenn der Hund auf dem Weg dorthin ist (dann kein
-// Zug), sonst den Übertrag in den Zug.
-bool keeps_point(Vm& vm, const CollisionGrid& map, bool& carry) {
-    if (vm.r16(kPointSet) == 0) return false;
-    if (!sniffable(map.attribute(vm.r16(kPointCell) / 2))) {
-        vm.w16(kPointSet, 0);
+// $8FDC7A bis $8FDCCC: einen gesetzten Punkt, an dem nichts mehr zu schnüffeln ist oder der zu weit weg liegt, gibt
+// der Hund auf. true: er ist auf dem Weg zum Punkt, dann gibt es keinen Zug. Sonst steht in carry der Übertrag in den
+// Zug.
+bool on_the_way(Vm& vm, const CollisionGrid& map, bool& carry) {
+    if (vm.r16(kSniffSet) == 0) return false;
+    if (!sniffable(map.attribute(vm.r16(kSniffCell) / 2))) {
+        vm.w16(kSniffSet, 0);
         return false;
     }
-    for (const auto& [word, point] : {std::pair{ActorWord::X, kPointX}, std::pair{ActorWord::Y, kPointY}}) {
+    for (const auto& [word, point] : {std::pair{ActorWord::X, kSniffX}, std::pair{ActorWord::Y, kSniffY}}) {
         const std::uint16_t gap = abs16(u16(vm.r16(kDog + w(word)) - vm.r16(point)));
         carry = gap >= kPointReach;
         if (!cmp_negative(gap, kPointReach)) {
-            vm.w16(kPointSet, 0);
+            vm.w16(kSniffSet, 0);
             return false;
         }
     }
     const std::uint16_t behaviour = vm.r16(kDog + w(ActorWord::Behaviour));
-    carry = behaviour >= kDogToPoint;
-    return behaviour == kDogToPoint;
+    carry = behaviour >= kDogToSniff;
+    return behaviour == kDogToSniff;
 }
 
-// $8FDCD3: eine Zelle höchstens 8 links und rechts, bis 8 über und 23 unter dem Hund; taugt sie, wird sie der Punkt.
+// $8FDCD3: eine Zelle höchstens 8 Zellen waagerecht und senkrecht vom Hund; taugt sie, wird sie der Punkt.
 void pick_point(Vm& vm, const CollisionGrid& map, std::uint16_t roll, bool carry) {
     const std::uint16_t cell = vm.r16(kDog + w(ActorWord::CellPos));
     // 8-Bit-Additionen mit den Überträgen des Zugs, von LSR und der ersten Addition.
@@ -72,12 +71,12 @@ void pick_point(Vm& vm, const CollisionGrid& map, std::uint16_t roll, bool carry
     const std::uint16_t attr = map.attribute(static_cast<int>(index));
     if (!sniffable(attr)) return;
     const std::uint16_t px = u16(x * 16 + 8), py = u16(y * 16 + 8);
-    vm.w16(kPointCell, u16(index * 2));
-    vm.w16(kPointX, px);
-    vm.w16(kPointY, py);
+    vm.w16(kSniffCell, u16(index * 2));
+    vm.w16(kSniffX, px);
+    vm.w16(kSniffY, py);
     // Das Original liest die Ebene hier an dem Punkt, der noch in DP $46/$48 steht; die Engine nimmt die des Punkts.
-    vm.w16(kPointLevel, cell_level(attr));
-    vm.w16(kPointSet, 1);
+    vm.w16(kSniffLevel, cell_level(attr));
+    vm.w16(kSniffSet, 1);
 }
 
 }  // namespace
@@ -147,7 +146,7 @@ void ActorEngine::timer_random(Vm& vm) {
 void ActorEngine::pass_random(Vm& vm, int frames) {
     bool carry = lag_carry(vm, frames);
     const CollisionGrid map = grid ? grid() : CollisionGrid{};
-    if (keeps_point(vm, map, carry)) return;
+    if (on_the_way(vm, map, carry)) return;
     const std::uint16_t roll = script::random_step(vm.mem, carry);  // $8FDCCF
     pick_point(vm, map, roll, carry);
 }

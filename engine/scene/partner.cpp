@@ -1,6 +1,7 @@
 // Der Hund als Begleiter ($8FD03D, Typ 6): Ziel seiner Spur (+$98) ist der Junge; je nach Länge der Spur läuft, geht
 // oder rennt er ($8FD169), sonst ruht er: stehen, sich umsehen, ein paar Schritte ($8FD0A1). Nicht nachgebaut sind
 // seine Kampfzweige (KP 0, Ziel in Reichweite, L oder R gehalten); sie melden sich.
+#include "scene/figure_ram.h"
 #include "scene/steering.h"
 
 #include <cstdlib>
@@ -12,20 +13,19 @@
 namespace evermore {
 namespace {
 
-constexpr std::size_t kOldFlags = 0x0EBA;
+using figure_ram::kOldFlags;
 constexpr std::size_t kNarrow = 0x23C3;  // nicht 0: kurze Folgeabstände
 constexpr std::size_t kLimits = 0x146C;  // vier Wörter: weit, gehen, losgehen, nah (in Zellen)
 constexpr std::size_t kSight = 0x0B0D;   // Sichtstufe des Hundes für Ziele
 constexpr std::size_t kForcedTarget = 0x1451;
-// $1445-$144F: Aktionseinträge der Ausrüstung ($8F9441); $1455-$145B: ein Punkt, an den der Hund will.
+// $1445-$144F: Aktionseinträge der Ausrüstung ($8F9441).
 constexpr std::size_t kActStand = 0x1445, kActWalk = 0x1447, kActRest = 0x144B, kActStep = 0x144D;
-constexpr std::size_t kPointX = 0x1455, kPointY = 0x1457, kPointLevel = 0x1459, kPointSet = 0x145B;
 constexpr std::uint16_t kPadShoulder = 0x0030;
 constexpr std::uint16_t kTargetState = 0x0100, kTargetMask = 0x4106, kTargetHidden = 0x0040;
 constexpr std::uint16_t kFound = 0x0020, kPointPath = 0x1000;  // $3C12: Weg steht; Block aus $8F9855
 constexpr std::size_t kFlagsAt = 0x3C12;
 // +$78 des Hundes
-constexpr std::uint16_t kRun = 1, kWalk = 2, kToPoint = 9, kRest = 0x0B, kStep = 0x0C, kTurn = 0x0D;
+constexpr std::uint16_t kRun = 1, kWalk = 2, kRest = 0x0B, kStep = 0x0C, kTurn = 0x0D;
 
 struct Dog {
     FieldActors& actors;
@@ -147,14 +147,15 @@ void rest(Dog& d) {
 
 // $8FD0A1: kein Anlass zu folgen. Ist ein Punkt gesetzt, geht er dorthin.
 void idle(Dog& d) {
-    if (d.r16(kPointSet) != 0) {
+    if (d.r16(figure_ram::kSniffSet) != 0) {
         const std::uint16_t x = d.control.take_path(d.figure);
         if (!(x & 0x8000)) {  // $8F9855
             d.w16(kFlagsAt + x, wrap16(d.r16(kFlagsAt + x) | kPointPath));
-            d.control.aim_point(x, d.r16(kPointX), d.r16(kPointY), static_cast<std::uint8_t>(d.r16(kPointLevel)));
+            d.control.aim_point(x, d.r16(figure_ram::kSniffX), d.r16(figure_ram::kSniffY),
+                                static_cast<std::uint8_t>(d.r16(figure_ram::kSniffLevel)));
             if (d.r16(kFlagsAt + x) & kFound) {
                 d.control.steer(d.figure, x);
-                d.state(kToPoint);
+                d.state(figure_ram::kDogToSniff);
                 const bool still = (d.block.get(ActorWord::MaxStep) & 0xFF) == 0;
                 return d.actors.start_action(d.block, d.r16(still ? kActStand : kActWalk));
             }

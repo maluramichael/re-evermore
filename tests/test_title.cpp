@@ -523,14 +523,16 @@ EVERMORE_TEST_DATA(title_bolt_slots_match_oracle) {
     const std::vector<std::uint8_t> rom = evermore::test::load_europe_rom(rom_dir);
     if (rom.empty()) return evermore::test::skip("keine Europa-ROM");
     const BootData data = extract_boot(rom);
-    int slots = 0, bad = 0;
+    int dumps = 0, slots = 0, bad = 0;
     std::string first;
     for (const SliceCheckpoint& cp : slice_checkpoints(rom_dir + "/../oracle")) {
         if (cp.name.find("titel-blitz") == std::string::npos) continue;
         const auto want = read_file(cp.dir + "/wram.bin");
         if (want.size() != script::kWramSize) continue;
+        ++dumps;
         BootScene sc(data, rom);
         while (sc.frame() < cp.frame && sc.script().error.empty()) sc.step();
+        check(sc.script().error.empty(), cp.name + ": Skript-VM ohne Fehler: " + sc.script().error);
         const auto mine = [&sc](std::size_t at) { return sc.script().r16(static_cast<std::uint16_t>(at)); };
         for (int n = 0; n < effect_list::kSlots; ++n) {
             const std::size_t slot = effect_list::kFirst + n * std::size_t{effect_list::kSize};
@@ -544,8 +546,8 @@ EVERMORE_TEST_DATA(title_bolt_slots_match_oracle) {
             }
         }
     }
-    if (slots == 0) return evermore::test::skip("keine Prüfpunkte mit Blitzen unter " + rom_dir + "/../oracle");
-    check(bad == 0, std::format("{} Blitzplätze wie im Original{}", slots, first));
+    if (dumps == 0) return evermore::test::skip("keine Prüfpunkte mit Blitzen unter " + rom_dir + "/../oracle");
+    check(slots > 0 && bad == 0, std::format("{} Blitzplätze verglichen, {} Felder anders{}", slots, bad, first));
 }
 
 // Start in Bild 2200 bei "Press START" (Abzug .local/title/dump_start2200, Skript-Mitschnitt script_start2200): bis

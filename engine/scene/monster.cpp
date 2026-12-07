@@ -3,6 +3,7 @@
 // seiner Animation oder ohne Zustand; sonst folgt er seinem Weg oder wartet, bis er angestoßen ist. Wege und
 // Wegsuche sind dieselben Steuerblöcke wie beim Hund (scene/steering). Herleitung: secret-of-evermore-re
 // docs/combat.md, "Gegner-KI".
+#include "scene/figure_ram.h"
 #include "scene/steering.h"
 
 #include "core/bytes.h"
@@ -12,8 +13,8 @@
 namespace evermore {
 namespace {
 
-constexpr std::size_t kOldState = 0x0EB8, kOldFlags = 0x0EBA;  // +$10 und +$12 vor der Steuerung ($8FCBB3)
-constexpr std::uint8_t kOpDecide = 0x21;                       // Befehl der Animation, an dem neu entschieden wird
+using figure_ram::kOldFlags, figure_ram::kOldState;
+constexpr std::uint8_t kOpDecide = 0x21;  // Befehl der Animation, an dem neu entschieden wird
 // +$78
 constexpr std::uint16_t kEvade = 3, kStand = 4, kWander = 5, kHome = 6, kAttack = 7, kApproach = 8;
 constexpr std::uint16_t kBumped = 0x0001, kBumpedAside = 0x0005;       // $0EBA (+$12): angestoßen, auf einem Weg

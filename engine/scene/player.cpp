@@ -5,6 +5,7 @@
 #include <format>
 
 #include "core/bytes.h"
+#include "scene/figure_ram.h"
 #include "scene/steering.h"
 #include "script/vm.h"
 
@@ -17,7 +18,6 @@ constexpr std::size_t kMaxActors = 256;  // Schutz gegen eine kaputte Kette im A
 // WRAM des Spiels (Bank $7E, Versatz im Abbild).
 constexpr std::size_t kWramChainHead = 0x3DDF, kWramControlled = 0x0F44, kWramPhase = 0x0F38;
 constexpr std::size_t kWramPadLatch = 0x0104, kWramPadHeld = 0x0EC8;
-constexpr std::size_t kWramOldState = 0x0EB8, kWramOldFlags = 0x0EBA;  // $8FCBB3: Stand vor der Steuerung
 constexpr std::size_t kWramRunButton = script::kRunButton, kWramAttackButton = script::kAttackButton,
                       kWramRunFlags = 0x2262;
 constexpr std::size_t kWramAttackLock = 0x23BF, kWramChargeMax = 0x0A52, kWramChargeRate = 0x0A54;
@@ -316,10 +316,10 @@ void FieldActors::prelude(ActorBlock& b) {
 // $8FCBB3: Steuerung einer Figur.
 void FieldActors::control(std::uint16_t address, ActorBlock& b) {
     const std::uint16_t old_state = b.get(ActorWord::State);
-    w16(kWramOldState, old_state);
+    w16(figure_ram::kOldState, old_state);
     b.set(ActorWord::State, wrap16(old_state & ~kStateHeld));
     const std::uint16_t old_flags = b.get(ActorWord::Flags);
-    w16(kWramOldFlags, old_flags);
+    w16(figure_ram::kOldFlags, old_flags);
     const std::uint16_t flags = wrap16(old_flags & kFlagsClear);
     b.set(ActorWord::Flags, flags);
     b.set(ActorWord::MaxStep, (flags & kFlagsNoStep) ? 0 : kStepMax);
@@ -387,7 +387,7 @@ void FieldActors::player_input(ActorBlock& b) {
     w16(kWramIdleTimer, wrap16((r & kIdleMask) + kIdleBase + (carry ? 1 : 0)));
     const std::uint16_t held = pad_.held();
     const std::uint16_t attack_button = r16(kWramAttackButton);
-    if ((r16(kWramOldFlags) & kFlagsCharging) && (attack_button & held) &&
+    if ((r16(figure_ram::kOldFlags) & kFlagsCharging) && (attack_button & held) &&
         !cmp_negative(b.get(ActorWord::Charge), kChargeFull)) {
         std::uint16_t c = wrap16(b.get(ActorWord::Charge) + r16(kWramChargeRate) - 3);
         const std::uint16_t max = r16(kWramChargeMax);
@@ -414,7 +414,7 @@ void FieldActors::player_input(ActorBlock& b) {
                 break;
         }
     }
-    if (r16(kWramOldFlags) & kFlagsCharging) {
+    if (r16(figure_ram::kOldFlags) & kFlagsCharging) {
         if (!(held & attack_button)) {
             if (b.get(ActorWord::Charge) >= kChargeFull + 1) {  // geladener Angriff $8FCE31
                 if (r16(kWramAttackLock) != 0) return directions(b);
