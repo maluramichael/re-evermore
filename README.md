@@ -23,7 +23,7 @@ A new engine for Secret of Evermore (Squaresoft, SNES, 1995), written in C++ for
 | ![Boy and dog in front of the Bijou, 1965](docs/images/bijou.jpg)<br>Boy and dog in front of the Bijou, 1965 | ![The experiment, with the game's own text engine](docs/images/professor.jpg)<br>The experiment, with the game's own text engine |
 | ![Thirty years later](docs/images/cinema.jpg)<br>Thirty years later | ![Following the dog into the villa garden](docs/images/garden.jpg)<br>Following the dog into the villa garden |
 | ![Inside the villa](docs/images/mummy.jpg)<br>Inside the villa | ![The lab: the teleporter powers up](docs/images/lab.gif)<br>The lab: the teleporter powers up |
-| ![Arrival in Omnitopia](docs/images/omnitopia.jpg)<br>Arrival in Omnitopia | !["Now what?": the first playable map, handed over from the intro](docs/images/first-map.jpg)<br>"Now what?": the first playable map, handed over from the intro |
+| ![Arrival in Omnitopia](docs/images/omnitopia.jpg)<br>Arrival in Omnitopia | ![The first playable map, handed over from the intro](docs/images/first-map.jpg)<br>The first playable map, handed over from the intro |
 | ![Glass hall of the castle, whole map drawn from the ROM data (map 16)](docs/images/glass-hall.jpg)<br>Glass hall of the castle, whole map drawn from the ROM data (map 16) | ![Jungle with the alchemist's hut, whole map (map 1)](docs/images/alchemist-hut.jpg)<br>Jungle with the alchemist's hut, whole map (map 1) |
 <!-- gallery:end -->
 

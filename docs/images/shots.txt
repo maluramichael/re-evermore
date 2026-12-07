@@ -13,6 +13,6 @@ garden | Following the dog into the villa garden | -keys @docs/images/keys-boy.t
 mummy | Inside the villa | -keys @docs/images/keys-boy.txt -shot-at 11300
 lab | The lab: the teleporter powers up | -keys @docs/images/keys-boy.txt -gif 13150 13550 4
 omnitopia | Arrival in Omnitopia | -keys @docs/images/keys-boy.txt -shot-at 15300
-first-map | "Now what?": the first playable map, handed over from the intro | -keys @docs/images/keys-boy.txt -shot-at 18500
+first-map | The first playable map, handed over from the intro | -keys @docs/images/keys-boy.txt -shot-at 18500
 glass-hall | Glass hall of the castle, whole map drawn from the ROM data (map 16) | -room 16
 alchemist-hut | Jungle with the alchemist's hut, whole map (map 1) | -room 1
