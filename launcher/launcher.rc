@@ -56,7 +56,7 @@ BEGIN
     LTEXT           "Watch window x,y,w,h (-showcase-window):", IDC_L_SHOWCASE_WINDOW, 22, 265, 130, 9
     EDITTEXT        IDC_SHOWCASE_WINDOW, 22, 275, 120, 13, ES_AUTOHSCROLL
     LTEXT           "Watch speed (-showcase-speed):", IDC_L_SHOWCASE_SPEED, 152, 265, 130, 9
-    EDITTEXT        IDC_SHOWCASE_SPEED, 152, 275, 40, 13, ES_AUTOHSCROLL | ES_NUMBER
+    EDITTEXT        IDC_SHOWCASE_SPEED, 152, 275, 40, 13, ES_AUTOHSCROLL
     AUTOCHECKBOX    "Sound (-showcase-sound)", IDC_SHOWCASE_SOUND, 198, 277, 84, 10
     AUTOCHECKBOX    "Keep window open (-showcase-hold)", IDC_SHOWCASE_HOLD, 152, 289, 130, 10
     DEFPUSHBUTTON   "Play", IDOK, 172, 300, 56, 16

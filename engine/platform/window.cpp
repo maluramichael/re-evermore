@@ -296,6 +296,11 @@ LRESULT Window::proc(UINT msg, WPARAM wp, LPARAM lp) {
             if (wp < 256) keys_[wp] = false;
             if (msg == WM_KEYUP || is_plain_f10(wp, lp)) return 0;
             break;
+        case WM_LBUTTONDOWN:
+            // Das Zuschauerfenster nimmt nie selbst den Fokus (WS_EX_NOACTIVATE): erst ein Klick holt ihn, für Esc, +
+            // und -.
+            if (options_.spectator) SetForegroundWindow(hwnd_);
+            break;
         case WM_KILLFOCUS:
             keys_.fill(false);
             break;

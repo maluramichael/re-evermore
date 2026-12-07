@@ -3,9 +3,11 @@
 // Das Fenster nimmt nie den Fokus, bleibt nicht oben, kennt kein Vollbild und liest keine ini; echte Eingaben ändern
 // den Lauf nicht, Esc und Schließen beenden ihn. Oben rechts stehen der Schritt des Wegs (step in der Route,
 // docs/plan.md) und die Zahl der Hilfen, am Ende "fertig, Hilfen: n" für kShowcaseLinger Sekunden, dann endet der
-// Lauf von selbst (mit hold erst beim Schließen). Jedes Logikbild wird gezeichnet, auch im Zeitraffer. Ton nur auf
+// Lauf von selbst (mit hold erst beim Schließen). Ton nur auf
 // ausdrücklichen Wunsch. Filme (Logo, Titel, Vorspann) laufen ohne Ton im Zeitraffer, damit man gleich das Spielen
-// sieht (07.12.2026); die Takte bleiben dieselben.
+// sieht (07.12.2026); die Takte bleiben dieselben. Nach einem Klick ins Fenster (nur er holt den Fokus)
+// verdoppeln + und halbieren - das Tempo, über kMaxShowcaseSpeed läuft er ungebremst ("max"). Bis 2x wird jedes
+// Logikbild gezeichnet, darüber höchstens rund 140 je Sekunde, damit das Zeichnen den Zeitraffer nicht bremst.
 #include <windows.h>
 
 #include <functional>
@@ -17,13 +19,14 @@
 
 namespace evermore::autopilot {
 
-constexpr int kMaxShowcaseSpeed = 64;
-constexpr int kShowcaseFilmSpeed = 16;  // Mindesttempo in Filmen: der Vorspann in rund 20 s
-constexpr double kShowcaseLinger = 10;  // Sekunden Schlussbild
+constexpr int kMaxShowcaseSpeed = 128;
+constexpr int kShowcaseUnlocked = 2 * kMaxShowcaseSpeed;  // die Stufe darüber: ungebremst
+constexpr int kShowcaseFilmSpeed = 16;                    // Mindesttempo in Filmen: der Vorspann in rund 20 s
+constexpr double kShowcaseLinger = 10;                    // Sekunden Schlussbild
 
 struct ShowcaseOptions {
     std::optional<Rect> window;  // Außenmaß in echten Pixeln, leer: Startgröße der Engine
-    int speed = 1;               // 1 = Echtzeit, bis kMaxShowcaseSpeed
+    int speed = 1;               // 1 = Echtzeit, bis kMaxShowcaseSpeed; kShowcaseUnlocked
     bool sound = false;          // nur mit speed 1: schneller liefe der Ton davon
     bool visible = true;         // false: Fenster bleibt versteckt (Tests)
     bool hold = false;           // am Ende offen bis Esc oder Schließen
@@ -35,6 +38,10 @@ struct ShowcaseOptions {
 
 // Sekunden je Logikbild; film: es läuft gerade eine Filmszene (game::Flow::film_running).
 double showcase_frame_seconds(int logic_hz, const ShowcaseOptions& watch, bool film);
+// Tempo nach + (direction > 0) bzw. -: verdoppelt oder halbiert, 1 bis kMaxShowcaseSpeed und darüber ungebremst.
+int showcase_speed_step(int speed, int direction);
+// "4x" bzw. "max".
+std::string speed_caption(int speed);
 // Ob das Schlussbild since Sekunden nach dem Ende noch steht. Versteckt kann niemand schließen: hold zählt dort nicht.
 bool lingering(const ShowcaseOptions& watch, double since);
 // Das gezeigte Bild: Spielbild mit der Einblendung oben rechts.

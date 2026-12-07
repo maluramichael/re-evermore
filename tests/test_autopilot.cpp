@@ -131,6 +131,16 @@ EVERMORE_TEST_DATA(autopilot_showcase_hidden) {
     check(autopilot::showcase_frame_seconds(60, film, false) == 1.0 / 60 &&
               autopilot::showcase_frame_seconds(60, film, true) == 1.0 / (60 * autopilot::kShowcaseFilmSpeed),
           "Filme im Zeitraffer, das Spiel im Originaltempo");
+    using autopilot::showcase_speed_step;
+    int speed = 1;
+    std::string steps;
+    for (int i = 0; i < 9; ++i, speed = showcase_speed_step(speed, 1)) steps += autopilot::speed_caption(speed) + " ";
+    check(steps == "1x 2x 4x 8x 16x 32x 64x 128x max " && showcase_speed_step(speed, 1) == speed,
+          "+ verdoppelt bis 128x, dann max: " + steps);
+    check(showcase_speed_step(speed, -1) == 128 && showcase_speed_step(1, -1) == 1, "- halbiert, nie unter 1x");
+    film.speed = autopilot::kShowcaseUnlocked;
+    check(autopilot::showcase_frame_seconds(60, film, false) == 0.0, "max: ohne Warten");
+    film.speed = 1;
     film.sound = true;
     check(autopilot::showcase_frame_seconds(60, film, true) == 1.0 / 60, "mit Ton kein Zeitraffer im Film");
 }

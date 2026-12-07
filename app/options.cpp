@@ -39,7 +39,7 @@ const char* usage_text() {
            "-sram <file.srm>  -hz 50|60  -skipintro on|off  -godmode on|off\n"
            "-autopilot <route folder>  (headless run from power-on, pictures with -shot <file.bmp>)\n"
            "-showcase  (the same run in a window)  -showcase-window <x>,<y>,<w>,<h>\n"
-           "-showcase-speed 1..64  -showcase-sound  -showcase-hold  (keep the window)\n"
+           "-showcase-speed 1..128|max  (+ and - in the window)  -showcase-sound  -showcase-hold  (keep the window)\n"
            "-mode window|borderless|exclusive  -borders blur|black  -integer on|off  -renderer d3d11|warp";
 }
 
@@ -108,9 +108,10 @@ bool parse_showcase(const std::wstring& a, const std::wstring& v, Options& o) {
             o.error = L"-showcase-window expects x,y,w,h (x, y -32768..32767, w, h 64..16384)";
     } else if (a == L"-showcase-speed") {
         wchar_t* end = nullptr;
-        const long n = std::wcstol(v.c_str(), &end, 10);
-        if (v.empty() || *end || n < 1 || n > autopilot::kMaxShowcaseSpeed)
-            o.error = L"-showcase-speed expects 1 to 64";
+        const bool unlocked = v == L"max";
+        const long n = unlocked ? autopilot::kShowcaseUnlocked : std::wcstol(v.c_str(), &end, 10);
+        if (!unlocked && (v.empty() || *end || n < 1 || n > autopilot::kMaxShowcaseSpeed))
+            o.error = L"-showcase-speed expects 1 to 128 or max";
         else
             o.showcase_speed = static_cast<int>(n);
     } else {

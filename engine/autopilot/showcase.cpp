@@ -15,6 +15,8 @@ constexpr std::uint32_t kCaptionColor = 0xFFFFE060u;
 // So weit darf das Zeichnen hinter der Uhr liegen, bevor sie nachgestellt wird (Fenster verschoben, Rechner voll).
 constexpr double kMaxLag = 0.1;
 constexpr double kIdleMs = 50;
+// Frühestens nach so vielen Sekunden das nächste Bild: bis 2x jedes Logikbild (60 Hz), darüber ausgelassen.
+constexpr double kPresentGap = 0.007;
 
 WindowOptions window_options(const ShowcaseOptions& watch) {
     WindowOptions o;
@@ -25,7 +27,7 @@ WindowOptions window_options(const ShowcaseOptions& watch) {
     return o;
 }
 
-// Zuschauer: zeichnet jedes Logikbild im Takt und beendet den Lauf bei Esc, Schließen oder nach quit_after.
+// Zuschauer: zeichnet im Takt, nimmt + und - und beendet den Lauf bei Esc, Schließen oder nach quit_after.
 class Screen {
 public:
     Screen(const ShowcaseOptions& watch, int logic_hz) : watch_(watch), window_(window_options(watch)), hz_(logic_hz) {
@@ -34,7 +36,10 @@ public:
 
     // Nach jedem Logikbild. false: abbrechen.
     bool show(const game::Game& game, const std::string& caption) {
-        window_.present(showcase_picture(game, caption));
+        if (seconds() - shown_ >= kPresentGap) {
+            shown_ = seconds();
+            window_.present(showcase_picture(game, caption + " " + speed_caption(watch_.speed)));
+        }
         due_ += showcase_frame_seconds(hz_, watch_, game.flow().film_running());
         if (seconds() - due_ > kMaxLag) due_ = seconds();
         while (open()) {
@@ -56,22 +61,44 @@ private:
     double seconds() const { return std::chrono::duration<double>(std::chrono::steady_clock::now() - begin_).count(); }
     bool open() {
         if (!window_.pump() || window_.key_down(VK_ESCAPE)) return false;
+        speed_keys();
         return watch_.quit_after < 0 || seconds() < watch_.quit_after;
     }
 
-    const ShowcaseOptions& watch_;
+    // Nur beim Drücken. Mit Ton bleibt das Originaltempo, schneller liefe er davon.
+    void speed_keys() {
+        const bool up = window_.key_down(VK_OEM_PLUS) || window_.key_down(VK_ADD);
+        const bool down = window_.key_down(VK_OEM_MINUS) || window_.key_down(VK_SUBTRACT);
+        const int direction = static_cast<int>(up) - static_cast<int>(down);
+        if (direction != held_ && direction != 0 && !watch_.sound)
+            watch_.speed = showcase_speed_step(watch_.speed, direction);
+        held_ = direction;
+    }
+
+    ShowcaseOptions watch_;
     Window window_;
     game::TickWaiter waiter_;
     const std::chrono::steady_clock::time_point begin_ = std::chrono::steady_clock::now();
     const int hz_;    // Logikbilder je Sekunde im Originaltempo
     double due_ = 0;  // wann das nächste dran ist, ab begin_
+    double shown_ = -1;
+    int held_ = 0;  // gedrückte Tempotaste: 1 schneller, -1 langsamer
 };
 
 }  // namespace
 
 double showcase_frame_seconds(int logic_hz, const ShowcaseOptions& watch, bool film) {
-    const bool fast = film && !watch.sound;
-    return 1.0 / (logic_hz * (fast ? std::max(watch.speed, kShowcaseFilmSpeed) : watch.speed));
+    const int speed = film && !watch.sound ? std::max(watch.speed, kShowcaseFilmSpeed) : watch.speed;
+    return speed >= kShowcaseUnlocked ? 0.0 : 1.0 / (logic_hz * speed);
+}
+
+int showcase_speed_step(int speed, int direction) {
+    if (direction > 0) return speed * 2 > kMaxShowcaseSpeed ? kShowcaseUnlocked : speed * 2;
+    return speed >= kShowcaseUnlocked ? kMaxShowcaseSpeed : std::max(speed / 2, 1);
+}
+
+std::string speed_caption(int speed) {
+    return speed >= kShowcaseUnlocked ? "max" : std::to_string(speed) + "x";
 }
 
 bool lingering(const ShowcaseOptions& watch, double since) {
@@ -96,8 +123,10 @@ std::string end_caption(const Result& result) {
 }
 
 Result showcase(const game::GameData& data, Options options, const ShowcaseOptions& watch) {
-    Screen screen(watch, options.logic_hz);
     options.sound_device = watch.sound && watch.speed == 1;
+    ShowcaseOptions run = watch;
+    run.sound = options.sound_device;  // ohne Tongerät auch Zeitraffer und Tempotasten
+    Screen screen(run, options.logic_hz);
     options.shown = [&screen](const game::Game& game, int step) {
         return screen.show(game, step_caption(step, game.flow().report().spared));
     };

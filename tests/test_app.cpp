@@ -10,6 +10,7 @@
 #include <string>
 #include <vector>
 
+#include "autopilot/showcase.h"
 #include "check.h"
 #include "core/utf8.h"
 #include "debug/debug_keys.h"
@@ -272,9 +273,11 @@ EVERMORE_TEST(app_options_showcase_limits) {
     for (const wchar_t* bad : {L"-32769,0,64,64", L"0,32768,64,64", L"0,0,63,64", L"0,0,64,16385", L"0,0,64",
                                L"0,0,64,64,1", L"a,0,64,64", L"0,0,64,", L""})
         check(!parse(L"-showcase-window", bad).error.empty(), "abgelehnt: -showcase-window " + narrow(bad));
-    check(parse(L"-showcase-speed", L"1").showcase_speed == 1 && parse(L"-showcase-speed", L"64").showcase_speed == 64,
-          "-showcase-speed 1 und 64");
-    for (const wchar_t* bad : {L"0", L"65", L"-1", L"2x", L""})
+    check(parse(L"-showcase-speed", L"1").showcase_speed == 1 &&
+              parse(L"-showcase-speed", L"128").showcase_speed == 128 &&
+              parse(L"-showcase-speed", L"max").showcase_speed == evermore::autopilot::kShowcaseUnlocked,
+          "-showcase-speed 1, 128 und max");
+    for (const wchar_t* bad : {L"0", L"129", L"-1", L"2x", L""})
         check(!parse(L"-showcase-speed", bad).error.empty(), "abgelehnt: -showcase-speed " + narrow(bad));
     check(!parse_options({L"-rom", L"x", L"-showcase-sound"}).error.empty(), "-showcase-sound ohne -showcase");
     check(!parse_options({L"-showcase"}).error.empty(), "-showcase ohne -rom");
