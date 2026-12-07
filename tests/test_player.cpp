@@ -230,6 +230,7 @@ struct Recorder : AnimMotion {
     int stops = 0, steps = 0, last = 0;
     void step(ActorBlock&, std::int8_t operand) override {
         ++steps;
+        // NOLINTNEXTLINE(bugprone-signed-char-misuse): der Operand ist vorzeichenbehaftet.
         last = operand;
     }
     void stop(ActorBlock&) override { ++stops; }

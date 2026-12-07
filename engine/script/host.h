@@ -28,14 +28,17 @@ public:
     virtual bool object_at_target(int /*index*/) const { return true; }
 
     // $8085D8: ein Bild warten, Bild abschalten ($0106 = $8F), noch ein Bild warten.
+    // NOLINTNEXTLINE(performance-unnecessary-value-param): Überschreibungen behalten then, deshalb als Wert.
     virtual void screen_off(std::function<void()> then) { then(); }
     // $9094B0 hat Kamera und Ausschnitt aufs Ziel gesetzt; der Lader füllt dabei die Tilemaps ganz neu ($90937E).
     virtual void camera_placed() {}
     // $80858C: ein Bild warten (etwa $8CB1AC beim Schließen eines offenen Textfensters).
+    // NOLINTNEXTLINE(performance-unnecessary-value-param): Überschreibungen behalten then, deshalb als Wert.
     virtual void wait_frame(std::function<void()> then) { then(); }
 
     // $8CB2F2: Kacheln des Fensters leeren; die Übertragung ins VRAM wartet nach jedem vollen Block von $800 Byte
     // ein Bild (Breite * Höhe * 16 Byte).
+    // NOLINTNEXTLINE(performance-unnecessary-value-param): Überschreibungen behalten then, deshalb als Wert.
     virtual void clear_window(int /*width*/, int /*height*/, std::function<void()> then) { then(); }
 
     // Textfenster $034D: Rahmen setzen ($47, Felder schon im Speicher der VM), Text setzen ($51, Text-ID), leeren
@@ -61,6 +64,7 @@ public:
 
     // Kartenwechsel ($8CDF5A): nach screen_off lädt das Spiel die Karte ($908E95), setzt die Figuren zurück
     // ($8FB33F), stellt Junge und Hund an (x, y) ($8FB3E5); then() startet das Kartenskript.
+    // NOLINTNEXTLINE(performance-unnecessary-value-param): Überschreibungen behalten then, deshalb als Wert.
     virtual void change_map(int /*map*/, std::uint16_t /*x*/, std::uint16_t /*y*/, std::function<void()> then) {
         then();
     }

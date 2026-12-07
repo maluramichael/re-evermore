@@ -73,6 +73,7 @@ void MapSnes::queue_colors(const std::vector<ObjColorUpload>& uploads) {
 }
 
 void MapSnes::nmi() {
+    // NOLINTNEXTLINE(bugprone-unchecked-optional-access): map_ ab load_map gesetzt.
     map_->nmi();
     apply_loader_output();
     figures_.begin_frame();
@@ -88,6 +89,7 @@ void MapSnes::put_hud_box(const Field::Hud& box) {
     const auto entries = hud_box(hud_, box.hp, box.max_hp);
     for (int y = 0; y < 3; ++y)
         for (int x = 0; x < 10; ++x)
+            // NOLINTNEXTLINE(bugprone-misplaced-widening-cast): höchstens 29.
             text_.put_entry(box.row + y, box.col + x, entries[static_cast<std::size_t>(y * 10 + x)]);
 }
 
@@ -96,6 +98,7 @@ void MapSnes::compose(const Field& field, std::uint8_t inidisp, const TextScreen
     // Was die Szene nicht schreibt, bleibt wie nach der vorigen Szene (VRAM-Reste, CGRAM 0-15 außer den
     // Textfarben, Register ohne Bedeutung im Feld).
     out = before_;
+    // NOLINTNEXTLINE(bugprone-unchecked-optional-access): map_ ab load_map gesetzt.
     map_->write(field, out);
     figures_.write(out);
     obj_colors_.write(out);

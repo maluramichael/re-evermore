@@ -279,7 +279,7 @@ INT_PTR init_dialog(HWND dlg, LauncherState& st) {
 }
 
 INT_PTR CALLBACK dialog_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp) {
-    switch (msg) {
+    switch (msg) {  // NOLINT(bugprone-switch-missing-default-case): Rest: FALSE
         case WM_INITDIALOG:
             return init_dialog(dlg, *reinterpret_cast<LauncherState*>(lp));
         case WM_TIMER:
@@ -290,7 +290,7 @@ INT_PTR CALLBACK dialog_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp) {
                 show_page(dlg, TabCtrl_GetCurSel(GetDlgItem(dlg, IDC_TABS)));
             return TRUE;
         case WM_COMMAND:
-            switch (LOWORD(wp)) {
+            switch (LOWORD(wp)) {  // NOLINT(bugprone-switch-missing-default-case): Rest: FALSE
                 case IDC_ROM:
                     if (HIWORD(wp) == EN_CHANGE) refresh(dlg);
                     return TRUE;

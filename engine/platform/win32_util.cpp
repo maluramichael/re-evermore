@@ -9,6 +9,7 @@ namespace evermore {
 namespace {
 
 struct LocalFreer {
+    // NOLINTNEXTLINE(bugprone-multi-level-implicit-pointer-conversion): LocalFree nimmt void*.
     void operator()(wchar_t** p) const { LocalFree(p); }
 };
 

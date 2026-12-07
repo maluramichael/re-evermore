@@ -37,8 +37,11 @@ std::vector<SpriteChunk> metasprite(Bytes rom, std::uint32_t snes) {
         const std::size_t c = base + static_cast<std::size_t>(dataoff) + 5 * static_cast<std::size_t>(i);
         SpriteChunk ch;
         ch.flags = rom_u8(rom, c);
+        // die Versätze sind vorzeichenbehaftet, Vorzeichen erweitern ist gewollt.
+        // NOLINTBEGIN(bugprone-signed-char-misuse)
         ch.x = static_cast<std::int8_t>(rom_u8(rom, c + 1));
         ch.y = static_cast<std::int8_t>(rom_u8(rom, c + 2));
+        // NOLINTEND(bugprone-signed-char-misuse)
         ch.block = rom_u16(rom, c + 3);
         out.push_back(ch);
     }

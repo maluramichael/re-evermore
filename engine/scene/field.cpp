@@ -132,6 +132,7 @@ void Field::tick_palettes() {
     // $90D582: Plätze 31 bis 0 paarweise; ein Platz dreht seinen Farbabschnitt alle |speed| Takte um eins.
     for (int x = 30; x >= 0; x -= 2) {
         for (int j = 0; j < 2; ++j) {
+            // NOLINTNEXTLINE(bugprone-misplaced-widening-cast): höchstens 31.
             CycleSlot& s = cycles[static_cast<std::size_t>(x + j)];
             if (s.speed == 0 || --s.counter != 0) continue;
             s.counter = static_cast<std::uint8_t>(s.speed > 0 ? s.speed : -s.speed);
@@ -154,12 +155,15 @@ void Field::run_stamp(const std::function<bool()>& may_continue,
         room_.objects[static_cast<std::size_t>(stamp_object_)].steps[static_cast<std::size_t>(stamp_step_)];
     // $90A4AB geht das ganze Rechteck ab und fragt vor jeder Zelle das Budget, auch vor Zellen ohne Änderung.
     auto next = std::find_if(st.cells.begin(), st.cells.end(), [&](const ObjectStep::Cell& c) {
+        // Maße des Stempelrechtecks sind Bytes.
+        // NOLINTBEGIN(bugprone-misplaced-widening-cast)
         return static_cast<std::size_t>(c.dy * st.width + c.dx) >= stamp_cell_;
     });
     const auto area = static_cast<std::size_t>(st.width * st.height);
     for (; stamp_cell_ < area; ++stamp_cell_) {
         if (!may_continue()) return;
         if (next == st.cells.end() || static_cast<std::size_t>(next->dy * st.width + next->dx) != stamp_cell_) continue;
+        // NOLINTEND(bugprone-misplaced-widening-cast)
         const int cell = (st.row + next->dy) * room_.width + st.col + next->dx;
         if (cell >= 0 && static_cast<std::size_t>(cell) < cells.size()) {
             const std::uint16_t old = cells[static_cast<std::size_t>(cell)];
@@ -217,6 +221,7 @@ void Field::tick_objects() {
         ObjectState& o = objects[static_cast<std::size_t>(x)];
         if (o.timer & 0x80) continue;
         ++objects_active_;
+        // NOLINTNEXTLINE(bugprone-inc-dec-in-conditions): && legt die Reihenfolge fest, das Herunterzählen ist Absicht.
         if (o.timer != 0 && --o.timer != 0) continue;
         const bool up = static_cast<std::int8_t>(o.state - o.target) < 0;
         if (up) {

@@ -142,6 +142,7 @@ int compare_tilemap_window(const Room& room, std::span<const std::uint8_t> wram,
         for (int r = 0; r < 15; ++r)
             for (int c = 0; c < 17; ++c) {
                 const int idx = (((fresh.stream_row[layer] + r) & 31) << 5) | ((fresh.stream_col[layer] + c) & 31);
+                // NOLINTNEXTLINE(bugprone-misplaced-widening-cast): höchstens 0x800 + 2046.
                 const std::size_t o = static_cast<std::size_t>(layer * 0x800 + idx * 2);
                 ++cells;
                 bad += word(fresh.vram, o) != word(want.vram, o) ? 1 : 0;

@@ -143,6 +143,8 @@ void FieldStage::step(std::uint16_t buttons) {
     }
     // Ablauf eines Feldbilds wie $90983E (scene/field_snes.h): erst die NMI-Übertragung des Vorbilds, dann die
     // Feldlogik, Nachladen und Abgleich der Warteschlangen.
+    // Konstruktoren setzen genau play_ oder view_. Hier ohne play_.
+    // NOLINTBEGIN(bugprone-unchecked-optional-access)
     view_->out.nmi();
     view_->field.tick_animation();
     view_->field.tick_palettes();
@@ -161,6 +163,7 @@ void FieldStage::scroll(std::uint16_t buttons) {
     field.set_camera(clamp_camera(field.camera_x() + dx, view_->room->width, kSnesWidth),
                      clamp_camera(field.camera_y() + dy, view_->room->height, kSnesHeight));
 }
+// NOLINTEND(bugprone-unchecked-optional-access)
 
 void FieldStage::compose_view() {
     // Aus einem Abzug bleibt der Rest des Bildes (Register, BG3, Figuren) wie dort; sonst baut die SNES-Ausgabe das
@@ -199,6 +202,7 @@ std::unique_ptr<Scene> FieldStage::clone() const {
 
 SceneInfo FieldStage::info() const {
     SceneInfo i;
+    // NOLINTNEXTLINE(bugprone-unchecked-optional-access): Konstruktoren setzen genau play_ oder view_.
     i.map = play_ ? play_->map() : view_->room->index;
     i.has_camera = true;
     i.camera_x = field().camera_x();

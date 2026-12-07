@@ -262,6 +262,7 @@ constexpr int kStartFlag = 0x495;
 // Takt ($0B19), in dem das Original nach Bild start_frame das Start-Flag gesetzt hat; -1, wenn nie.
 int find_press_tick(const std::string& script_path, int start_frame) {
     const int byte = script::kVarsA + (kStartFlag >> 3) - kTraceFlagsFrom;
+    // NOLINTNEXTLINE(bugprone-misplaced-widening-cast): kleine Konstante.
     const auto pos = static_cast<std::size_t>(3 + 2 * byte);
     const unsigned mask = 1u << (kStartFlag & 7);
     std::ifstream in(script_path);

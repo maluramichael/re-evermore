@@ -223,6 +223,8 @@ void ScriptMap::draw_hud_boxes(int next) {
     finish_pass();
 }
 
+// field_ ab load_map gesetzt, change_map prüft vorher.
+// NOLINTBEGIN(bugprone-unchecked-optional-access)
 void ScriptMap::finish_pass() {
     field_->tick_objects();
     // Den Übertrag aus $90A6F4 in den Zufall baut die Engine nicht nach; der Zufall selbst hängt hier ohnehin an der
@@ -251,6 +253,7 @@ void ScriptMap::finish_pass() {
     out_.figures().compose(vm_.mem, view, Field::kAnimChangesPerTick - tile_changes, actors_.bolt_draws());
     message_pass();
 }
+// NOLINTEND(bugprone-unchecked-optional-access)
 
 void ScriptMap::message_pass() {
     // $8CC7F9; Aufbauen und Schließen warten ein Bild, danach geht der Durchlauf weiter.
@@ -277,6 +280,8 @@ void ScriptMap::search_paths() {
     if (!control.unsupported.empty()) actors_.figure_pass().note(control.unsupported);
 }
 
+// field_ ab load_map gesetzt, change_map prüft vorher.
+// NOLINTBEGIN(bugprone-unchecked-optional-access)
 void ScriptMap::sync_field_camera() {
     // Parallaxe aus den Variablen, die Skripte und Lader setzen ($22FA/$22FB, $2417/$2419 = $2258 + $1BF/$1C1,
     // Grundwert $0F3A, Zuschlag $241B/$241D), dann die Lage der Ebenen zum Ausschnitt $59/$5B.
@@ -285,6 +290,7 @@ void ScriptMap::sync_field_camera() {
                         vm_.r16(script::kParallaxAddY)};
     field_->set_camera(vm_.r16(script::kScrollX), vm_.r16(script::kScrollY));
 }
+// NOLINTEND(bugprone-unchecked-optional-access)
 
 void ScriptMap::wait_frames(int n, bool nmi, std::function<void()> then) {
     if (n <= 0) {

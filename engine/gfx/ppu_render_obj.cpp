@@ -17,8 +17,11 @@ struct SpritePos {
 SpritePos sprite_pos(const PpuState& s, const PpuLineConfig& c, int i) {
     const int high = s.oam[static_cast<std::size_t>(0x200 | (i >> 2))] >> ((i << 1) & 6);
     SpritePos p;
+    // i < 128 (OAM).
+    // NOLINTBEGIN(bugprone-misplaced-widening-cast)
     p.x = static_cast<std::int16_t>(((high & 1) ? 0xFF00 : 0) | s.oam[static_cast<std::size_t>(i << 2)]);
     p.y = s.oam[static_cast<std::size_t>((i << 2) + 1)];
+    // NOLINTEND(bugprone-misplaced-widening-cast)
     const int size = c.obj_size | ((high & 2) << 2);
     p.w = kObjWidth[size];
     p.h = kObjHeight[size];
@@ -55,8 +58,11 @@ void PpuRenderer::fetch_sprite_tiles(const PpuLineConfig& c, int i, int scanline
     const int columns = p.w / 8;
     int column_offset = columns;
     if (p.x <= -8 && p.x != -256) column_offset += p.x / 8;  // links verdeckte Kacheln überspringen
+    // i < 128 (OAM).
+    // NOLINTBEGIN(bugprone-misplaced-widening-cast)
     const std::uint8_t tile_byte = s_.oam[static_cast<std::size_t>((i << 2) + 2)];
     const std::uint8_t flags = s_.oam[static_cast<std::size_t>((i << 2) + 3)];
+    // NOLINTEND(bugprone-misplaced-widening-cast)
     const bool second_table = (flags & 1) != 0;
     const std::uint8_t palette = (flags >> 1) & 7, priority = (flags >> 4) & 3;
     const bool hflip = (flags & 0x40) != 0, vflip = (flags & 0x80) != 0;

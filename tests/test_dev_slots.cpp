@@ -66,7 +66,7 @@ constexpr char kRomB[] = "rom-b";
 
 Snapshot snapshot_of(const CountScene& s, std::vector<std::uint16_t> inputs) {
     return {s.clone(), s.clone(), std::move(inputs), 0};
-}
+}  // NOLINT(clang-analyzer-cplusplus.NewDeleteLeaks): unique_ptr besitzt
 
 // Eigener Ordner neben dem Testprogramm, vorher leer.
 std::filesystem::path own_dir(const std::string& name) {

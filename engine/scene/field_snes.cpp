@@ -319,8 +319,11 @@ void FieldSnes::write(const Field& field, PpuState& s) const {
     for (int y = 0; y < 3; ++y)
         for (int x = 0; x < 10; ++x) {
             const int idx = ((field.hud.row + y) & 31) * 32 + ((field.hud.col + x) & 31);
+            // 32x32-Tilemap und 30 Kästchenfelder.
+            // NOLINTBEGIN(bugprone-misplaced-widening-cast)
             write_u16(s.vram, static_cast<std::size_t>(kHudMapByte + 2 * idx),
                       box[static_cast<std::size_t>(y * 10 + x)]);
+            // NOLINTEND(bugprone-misplaced-widening-cast)
         }
     r.bgsc[2] = 0x08;  // BG3-Tilemap Wort $0800, 32x32
     r.bg34nba = 0x00;  // BG3-Zeichen ab Wort $0000 (die HUD-Zeichen $3E9-$3FD liegen unter $4000)

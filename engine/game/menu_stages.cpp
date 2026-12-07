@@ -58,6 +58,8 @@ int NameStage::song() const {
     return inherited_song_;
 }
 
+// menu_ setzt der Konstruktor und leert es nie; confirm_ nur nach Prüfung.
+// NOLINTBEGIN(bugprone-unchecked-optional-access)
 void LoadMenuStage::step(std::uint16_t buttons) {
     if (confirm_) {
         confirm_->step(buttons);
@@ -87,5 +89,6 @@ SceneExit LoadMenuStage::exit() const {
                                                                                        : SceneExit::None;
     return menu_->done() && menu_->choice() == LoadMenuScene::Choice::NewGame ? SceneExit::NameEntry : SceneExit::None;
 }
+// NOLINTEND(bugprone-unchecked-optional-access)
 
 }  // namespace evermore::game

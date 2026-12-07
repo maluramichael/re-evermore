@@ -127,6 +127,7 @@ void ScriptMap::change_map(int map, std::uint16_t x, std::uint16_t y, std::funct
     const std::vector<std::uint8_t> vram = out_.map().vram;
     // BG-Farben 0-127 der Karte zurück in den Palettenpuffer; die OBJ-Zeilen dort führt die Figuren-Engine.
     for (std::size_t i = 0; i < ObjPaletteSnes::kFirstColor; ++i)
+        // NOLINTNEXTLINE(bugprone-unchecked-optional-access): field_ ab load_map gesetzt, change_map prüft vorher.
         vm_.w16(kPaletteBuffer + 2 * static_cast<std::uint32_t>(i), field_->palette[i]);
     out_.drop_map();
     field_.reset();

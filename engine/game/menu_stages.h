@@ -103,10 +103,13 @@ public:
                   std::shared_ptr<const SceneCarry> = nullptr) = delete;  // hält eine Referenz auf die Daten
 
     SceneKind kind() const override { return SceneKind::LoadSelect; }
+    // menu_ setzt der Konstruktor und leert es nie.
+    // NOLINTBEGIN(bugprone-unchecked-optional-access)
     const char* name() const override { return confirm_ ? "LOAD CONFIRM" : "LOAD MENU"; }
     int frame() const override { return confirm_ ? confirm_->frame() : menu_->frame(); }
     void step(std::uint16_t buttons) override;
     const PpuState& ppu() const override { return confirm_ ? confirm_->state() : menu_->state(); }
+    // NOLINTEND(bugprone-unchecked-optional-access)
     SceneInfo info() const override;
     int song() const override { return inherited_song_; }
     SceneExit exit() const override;

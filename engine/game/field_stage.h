@@ -51,6 +51,7 @@ public:
     const char* name() const override { return "FIELD"; }
     int frame() const override { return frame_; }
     void step(std::uint16_t buttons) override;
+    // NOLINTNEXTLINE(bugprone-unchecked-optional-access): Konstruktoren setzen genau play_ oder view_.
     const PpuState& ppu() const override { return play_ ? play_->ppu() : view_->ppu; }
     SceneInfo info() const override;
     int song() const override;
@@ -60,6 +61,7 @@ public:
     // auf die Szene).
     std::unique_ptr<Scene> clone() const override;
 
+    // NOLINTNEXTLINE(bugprone-unchecked-optional-access): Konstruktoren setzen genau play_ oder view_.
     const Field& field() const { return play_ ? play_->field() : view_->field; }
     // Figuren mit Spielerfigur, nullptr in der Kartenansicht; ihr Zustand steht in wram().
     const FieldActors* actors() const { return play_ ? &play_->actors() : nullptr; }

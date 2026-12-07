@@ -240,7 +240,7 @@ LRESULT CALLBACK Window::static_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) 
 }
 
 LRESULT Window::proc(UINT msg, WPARAM wp, LPARAM lp) {
-    switch (msg) {
+    switch (msg) {  // NOLINT(bugprone-switch-missing-default-case): Rest unten an DefWindowProcW
         case WM_CLOSE:
             closed_ = true;
             return 0;

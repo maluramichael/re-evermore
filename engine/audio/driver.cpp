@@ -25,7 +25,7 @@ void Driver::enter() {
     loader_ = false;
     try {
         entry();
-    } catch (const LoaderJump&) {
+    } catch (const LoaderJump&) {  // NOLINT(bugprone-empty-catch): Ausstieg in den Lader
     }
 }
 
@@ -54,7 +54,7 @@ void Driver::step() {
     }
     try {
         main_loop();
-    } catch (const LoaderJump&) {
+    } catch (const LoaderJump&) {  // NOLINT(bugprone-empty-catch): Ausstieg in den Lader
     }
 }
 

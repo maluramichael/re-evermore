@@ -161,6 +161,7 @@ std::vector<std::wstring> split_args(const std::wstring& line) {
     wchar_t** argv = CommandLineToArgvW((L"evermore.exe" + line).c_str(), &argc);
     std::vector<std::wstring> args;
     for (int i = 1; argv && i < argc; ++i) args.emplace_back(argv[i]);
+    // NOLINTNEXTLINE(bugprone-multi-level-implicit-pointer-conversion): LocalFree nimmt void*.
     LocalFree(argv);
     return args;
 }

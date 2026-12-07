@@ -130,6 +130,7 @@ EVERMORE_TEST_DATA(room_all_decode) {
     for (int i = 0; i < kRoomCount; ++i) {
         try {
             const Room r = read_room(rom, i);
+            // NOLINTNEXTLINE(bugprone-misplaced-widening-cast): Kartenmaße sind Bytes.
             bool valid = r.grid.size() == static_cast<size_t>(r.width * r.height) && !r.stamps.empty();
             for (int c = 0; valid && c < r.width * r.height; ++c) r.stamp_at(c);
             ok += valid ? 1 : 0;

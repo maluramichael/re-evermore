@@ -43,6 +43,8 @@ std::string exe_dir();
 
 }  // namespace evermore::test
 
+// name ist ein Bezeichner, kein Ausdruck.
+// NOLINTBEGIN(bugprone-macro-parentheses)
 #define EVERMORE_TEST(name)                                            \
     static void name(const std::string& rom_dir);                      \
     static ::evermore::test::Registrar name##_registrar(#name, &name); \
@@ -52,3 +54,4 @@ std::string exe_dir();
     static void name(const std::string& rom_dir);                            \
     static ::evermore::test::Registrar name##_registrar(#name, &name, true); \
     static void name([[maybe_unused]] const std::string& rom_dir)
+// NOLINTEND(bugprone-macro-parentheses)

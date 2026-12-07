@@ -93,6 +93,8 @@ void ScriptMap::volume_step() {
     send_apu(0x28, u16(0x1C00 | volume));
 }
 
+// field_ ab load_map gesetzt, change_map prüft vorher.
+// NOLINTBEGIN(bugprone-unchecked-optional-access)
 void ScriptMap::set_object(int index, std::uint16_t target, bool immediate) {
     field_->set_object(index, target, immediate);
 }
@@ -105,6 +107,7 @@ bool ScriptMap::object_at_target(int index) const {
     const auto& o = field_->objects[static_cast<std::size_t>(index)];
     return o.state == o.target;
 }
+// NOLINTEND(bugprone-unchecked-optional-access)
 
 void ScriptMap::screen_off(std::function<void()> then) {
     // $8085D8: Bild warten, $0106 = $8F, Bild warten, $72 = 0.
@@ -129,6 +132,7 @@ void ScriptMap::color_fade(const ColorFade& f) {
     // danach nur ihre eigenen Plätze neu.
     for (int i = 0; i < f.count; ++i) {
         const auto n = static_cast<std::size_t>((f.first + i) & 0xFF);
+        // NOLINTNEXTLINE(bugprone-unchecked-optional-access): field_ ab load_map gesetzt, change_map prüft vorher.
         field_->colors[n] = script::fade_color(field_->palette[n], f);
     }
     // Die OBJ-Farben rechnet die Figuren-Engine aus ihrem Teil des Palettenpuffers.
@@ -209,15 +213,20 @@ void ScriptMap::clear_text() {
 
 ScriptMap::TextStep ScriptMap::advance_text() {
     // Pass: der Setzer ruft jetzt einen Durchlauf, Wait: er wartet ein Bild ohne Durchlauf (Leeren), Done: fertig.
+    // && legt die Reihenfolge fest, das Herunterzählen ist Absicht.
+    // NOLINTBEGIN(bugprone-inc-dec-in-conditions)
     if (clear_waits_ > 0 && --clear_waits_ > 0) return TextStep::Wait;
     if (pause_left_ > 0 && --pause_left_ > 0) return TextStep::Pass;
+    // NOLINTEND(bugprone-inc-dec-in-conditions)
     for (;;) {
+        // NOLINTNEXTLINE(bugprone-unchecked-optional-access): advance_text läuft nur mit gesetztem writer_.
         const TextStop s = writer_->next();
         sync_text_to_vm();
         switch (s) {
             case TextStop::End:
                 return TextStep::Done;
             case TextStop::Pause:
+                // NOLINTNEXTLINE(bugprone-unchecked-optional-access): advance_text läuft nur mit gesetztem writer_.
                 pause_left_ = writer_->pause_frames();
                 if (pause_left_ > 0) return TextStep::Pass;
                 break;

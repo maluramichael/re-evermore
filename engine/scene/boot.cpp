@@ -327,6 +327,8 @@ void BootScene::title_load_script() {
     vm_.w16(script::kSlotBase + script::kSlotState, static_cast<std::uint16_t>(script::SlotState::Free));
 }
 
+// step() ruft diese erst, wenn field_ und actors_ (Bild 422) und snes_ (Bild 506) stehen.
+// NOLINTBEGIN(bugprone-unchecked-optional-access)
 void BootScene::title_load_map() {
     // Ende des Laders: Rest des ersten Takts ($8FAF5F bis $8C89B7) und die Tilemaps nach der Kamera des Skripts.
     FieldCarry before;  // Bank $7F vor dem Lader: nur der BG3-Puffer $7FC800
@@ -444,6 +446,7 @@ void BootScene::title_sprites_nmi() {
     sprites_.write(ppu_);
     obj_pal_.write(ppu_);
 }
+// NOLINTEND(bugprone-unchecked-optional-access)
 
 void BootScene::step(std::uint16_t pad_new) {
     const int f = ++frame_;

@@ -40,9 +40,12 @@ bool save_bmp(const Image& img, const std::wstring& path) {
     for (int y = img.height - 1; y >= 0; --y) {
         for (int x = 0; x < img.width; ++x) {
             const std::uint32_t p = img.at(x, y);
+            // x < Bildbreite eines Bilds im Speicher.
+            // NOLINTBEGIN(bugprone-misplaced-widening-cast)
             line[static_cast<std::size_t>(3 * x)] = static_cast<std::uint8_t>(p);
             line[static_cast<std::size_t>(3 * x + 1)] = static_cast<std::uint8_t>(p >> 8);
             line[static_cast<std::size_t>(3 * x + 2)] = static_cast<std::uint8_t>(p >> 16);
+            // NOLINTEND(bugprone-misplaced-widening-cast)
         }
         std::fwrite(line.data(), 1, line.size(), f);
     }

@@ -272,7 +272,7 @@ void on_uninstall(HWND dlg) {
 }
 
 INT_PTR CALLBACK dialog_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM) {
-    switch (msg) {
+    switch (msg) {  // NOLINT(bugprone-switch-missing-default-case): Rest: FALSE
         case WM_INITDIALOG:
             SetWindowTextW(dlg, (L"re-evermore " + widen(EVERMORE_VERSION) + L" Setup").c_str());
             SendMessageW(dlg, WM_SETICON, ICON_BIG,
@@ -284,7 +284,7 @@ INT_PTR CALLBACK dialog_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM) {
             refresh(dlg);
             return TRUE;
         case WM_COMMAND:
-            switch (LOWORD(wp)) {
+            switch (LOWORD(wp)) {  // NOLINT(bugprone-switch-missing-default-case): Rest: FALSE
                 case IDC_ROM:
                     if (HIWORD(wp) == EN_CHANGE) refresh(dlg);
                     return TRUE;

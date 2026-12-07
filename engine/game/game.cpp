@@ -173,7 +173,7 @@ bool Game::load_slot() {
     debug_.menu = false;
     set_message("LOADING " + slot_text(slot));
     return false;
-}
+}  // NOLINT(clang-analyzer-cplusplus.NewDeleteLeaks): unique_ptr besitzt
 
 void Game::continue_load(const debug::KeyDown& keys) {
     const debug::DebugActions a = debug_input_.update(keys, debug_);
@@ -191,6 +191,7 @@ void Game::continue_load(const debug::KeyDown& keys) {
         if (stop()) return;
     }
     Flow& f = *load_->flow;
+    // NOLINTNEXTLINE(bugprone-unchecked-optional-access): der Block darüber legt replay an oder kehrt zurück.
     if (!load_->replay->advance([&f](std::uint16_t b) { f.step(b); }, stop)) return;
     flow_ = std::move(load_->flow);
     slots_.keep(slot, flow_->save());  // das nächste Laden ist sofort
@@ -210,6 +211,7 @@ void Game::end_load(std::string message) {
 
 int Game::load_percent() const {
     if (!load_) return 100;
+    // NOLINTNEXTLINE(bugprone-unchecked-optional-access): dieselbe Zeile prüft replay.
     if (load_->replay) return kReadShare + load_->replay->percent() * (100 - kReadShare) / 100;
     return load_->reader->percent() * kReadShare / 100;
 }

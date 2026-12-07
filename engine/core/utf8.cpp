@@ -4,6 +4,8 @@
 
 namespace evermore {
 
+// die Länge geht ausdrücklich mit, eine Null braucht es nicht.
+// NOLINTBEGIN(bugprone-suspicious-stringview-data-usage)
 std::wstring widen(std::string_view utf8) {
     if (utf8.empty()) return {};
     const int len = static_cast<int>(utf8.size());
@@ -21,5 +23,6 @@ std::string narrow(std::wstring_view utf16) {
     WideCharToMultiByte(CP_UTF8, 0, utf16.data(), len, s.data(), n, nullptr, nullptr);
     return s;
 }
+// NOLINTEND(bugprone-suspicious-stringview-data-usage)
 
 }  // namespace evermore

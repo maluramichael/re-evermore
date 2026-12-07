@@ -57,6 +57,7 @@ struct TestMap {
     std::vector<Stamp> stamps{{0, 0, 0x0010}, {0, 0, 0x001F}};
     TestMap() : cells(static_cast<std::size_t>(w * h), static_cast<std::uint16_t>(w * h * 2)) {}
     void solid(int col, int row) {
+        // NOLINTNEXTLINE(bugprone-misplaced-widening-cast): Testkarte 8x8.
         cells[static_cast<std::size_t>(row * w + col)] = static_cast<std::uint16_t>(w * h * 2 + 8);
     }
     CollisionGrid grid() const { return {w, h, cells, stamps, w * h * 2}; }

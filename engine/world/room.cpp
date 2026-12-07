@@ -145,6 +145,7 @@ void load_chars(Bytes rom, Room& r) {
         for (int q = 0; q < 4; ++q) {
             const std::size_t dst = static_cast<std::size_t>(c + quad[q]) * 32;
             if (dst + 32 <= r.chars.size())
+                // NOLINTNEXTLINE(bugprone-misplaced-widening-cast): höchstens 127.
                 for (int i = 0; i < 32; ++i) r.chars[dst + i] = tile[static_cast<std::size_t>(32 * q + i)];
         }
     }
