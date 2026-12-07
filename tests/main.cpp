@@ -1,7 +1,8 @@
 // evermore_test.exe <rom-ordner> [filter]: führt alle registrierten Fälle aus (optional nur Namen mit filter).
 // Ohne Filter schreibt der Lauf test-results.json neben die Exe: Ergebnis je Fall und die Fortschrittszahlen
 // (progress), Grundlage für tools/progress.py. Läuft kein Fall (Filter ohne Treffer, nichts gelinkt), ist das ein
-// Fehler; die Schlusszeile nennt die Zahl der gelaufenen Fälle.
+// Fehler; die Schlusszeile nennt die Zahl der gelaufenen Fälle. Hängt ein Fall länger als EVERMORE_TEST_TIMEOUT_S
+// Sekunden (Vorgabe 1800, 0 aus), endet der Prozess mit 124.
 #include <windows.h>
 
 #ifdef _DEBUG
@@ -45,10 +46,14 @@ std::string exe_dir() {
     return std::filesystem::path(evermore::exe_dir()).string();
 }
 
+std::string results_file() {
+    return exe_dir() + "\\test-results.json";
+}
+
 namespace {
 
 void write_results(const std::vector<std::pair<std::string, bool>>& cases, const std::vector<std::string>& skipped) {
-    const std::string path = exe_dir() + "\\test-results.json";
+    const std::string path = results_file();
     FILE* f = std::fopen(path.c_str(), "wb");
     if (!f) return;
     std::fprintf(f, "{\n  \"failures\": %d,\n  \"cases\": {", g_failures);
@@ -119,6 +124,20 @@ void quiet_crt() {
 #endif
 }
 
+// Zeitgrenze je Fall wie in common/src/test_main.cpp: ein hängender Fall hielte sonst Build und Pre-Push auf. Die
+// letzte Zeile "== <fall>" nennt den Schuldigen.
+void CALLBACK time_up(void*, BOOLEAN) {
+    std::fputs("FAIL Zeitgrenze überschritten\n", stdout);
+    std::fflush(stdout);
+    TerminateProcess(GetCurrentProcess(), 124);
+}
+
+unsigned long timeout_ms() {
+    const std::wstring v = evermore::environment_variable(L"EVERMORE_TEST_TIMEOUT_S");
+    const unsigned long seconds = v.empty() ? 1800 : std::wcstoul(v.c_str(), nullptr, 10);
+    return seconds > 4000000 ? 4000000000UL : seconds * 1000;
+}
+
 int main(int argc, char** argv) {
     using namespace evermore::test;
     quiet_crt();
@@ -131,6 +150,9 @@ int main(int argc, char** argv) {
     if (!have_data) std::printf("Keine ROM in %s: Fälle mit ROM-Daten werden übersprungen\n", game.c_str());
     std::vector<std::pair<std::string, bool>> cases;
     std::vector<std::string> skipped;
+    // Vor einem vollen Lauf das alte Ergebnis löschen: nach einem Abbruch darf kein alter Stand aufgezeichnet werden.
+    if (filter.empty()) std::remove(results_file().c_str());
+    const unsigned long limit = timeout_ms();
     for (const Registry::Entry& e : Registry::all()) {
         if (!filter.empty() && std::string(e.name).find(filter) == std::string::npos) continue;
         if (e.needs_data && !have_data) {
@@ -139,6 +161,9 @@ int main(int argc, char** argv) {
             continue;
         }
         std::printf("== %s\n", e.name);
+        std::fflush(stdout);
+        HANDLE timer = nullptr;
+        if (limit) CreateTimerQueueTimer(&timer, nullptr, time_up, nullptr, limit, 0, WT_EXECUTEONLYONCE);
         const int before = g_failures;
         // Im Leck-Build (tools/check.ps1 -Only leak) läuft jeder Fall zweimal: er muss wiederholbar sein.
         const long long leaked = re::leaked_bytes([&] {
@@ -150,6 +175,7 @@ int main(int argc, char** argv) {
             }
         });
         if (leaked > 0) check(false, std::string(e.name) + ": Speicherleck, " + std::to_string(leaked) + " Byte");
+        if (timer) DeleteTimerQueueTimer(nullptr, timer, nullptr);
         if (g_skip && g_failures == before) {
             skipped.push_back(e.name);
             continue;
