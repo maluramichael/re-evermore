@@ -2,6 +2,7 @@
 
 #include <string>
 
+#include "text/number.h"
 #include "text/rom_read.h"
 #include "world/room.h"
 
@@ -32,13 +33,8 @@ std::vector<std::uint8_t> with_zero(std::vector<std::uint8_t> s) {
 }
 
 std::vector<std::uint8_t> menu_number(std::uint32_t n) {
-    const std::string digits = std::to_string(n);
-    std::vector<std::uint8_t> out;
-    for (std::size_t i = 0; i < digits.size(); ++i) {
-        if (i && (digits.size() - i) % 3 == 0) out.push_back(',');
-        out.push_back(static_cast<std::uint8_t>(digits[i]));
-    }
-    return out;
+    const std::string text = game_number(n);
+    return {text.begin(), text.end()};
 }
 
 SlotSummary slot_summary(const Sram& sram, int k) {

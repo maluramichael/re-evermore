@@ -9,7 +9,6 @@
 // Außerhalb des Rings liegende Teile (Öffnen auf Y/X, Zielwahl, Gegenstände) stellt der Test.
 #include <algorithm>
 #include <cstdio>
-#include <cstdlib>
 #include <map>
 #include <string>
 #include <vector>
@@ -252,11 +251,15 @@ void compare_log(const std::string& name, const Replay& replay, const test::Ring
     check(same == run.sounds.size() && replay.sounds.size() == run.sounds.size(),
           name + ": " + std::to_string(run.sounds.size()) + " Klänge mit Bild und Nummer, gleich bis " +
               std::to_string(same));
-    // Ein Durchgang zählt ab seiner ersten Zeichnung. Läuft er über ein Bildende, steht der Text im Bild davor oder
-    // danach: verglichen wird die Folge der Texte, das Bild auf eines genau.
+    // Ein Durchgang zählt ab seiner ersten Zeichnung, die Titelzeile schreibt das Original davor: ihr Text steht im
+    // selben Bild oder, wenn das Schreiben über das Bildende läuft, im Bild davor.
     std::size_t text = 0;
+    const auto in_time = [&](std::size_t i) {
+        const int early = run.texts[i].frame - replay.texts[i].frame;
+        return early == 0 || early == -1;
+    };
     while (text < replay.texts.size() && text < run.texts.size() && replay.texts[text].text == run.texts[text].text &&
-           std::abs(run.texts[text].frame - replay.texts[text].frame) <= 1)
+           in_time(text))
         ++text;
     check(text == run.texts.size() && replay.texts.size() == run.texts.size(),
           name + ": " + std::to_string(run.texts.size()) + " Texte der Titelzeile, gleich bis " + std::to_string(text));
@@ -269,17 +272,32 @@ bool load_run(test::RingRun& run, const std::filesystem::path& dir) {
     return false;
 }
 
-void replay_scripted(const RingRom& rom, const std::filesystem::path& root, const char* name, const char* keys) {
+// Sollzahlen der freien Läufe: gemessen an den Abzügen, damit ein verkürzter Lauf nicht als bestanden gilt.
+struct SetRun {
+    const char* name;
+    const char* keys;
+    int sessions, states, icons, cursors;
+    std::size_t sounds, texts;
+};
+constexpr SetRun kSetRuns[] = {{"run2", kRun2Keys, 4, 751, 2201, 534, 14, 19},
+                               {"run3", kRun3Keys, 5, 1182, 5663, 796, 21, 25},
+                               {"run4", kRun4Keys, 4, 308, 1806, 209, 10, 10}};
+
+void replay_scripted(const RingRom& rom, const std::filesystem::path& root, const SetRun& want) {
     test::RingRun run;
-    if (!load_run(run, root / name)) return;
+    if (!load_run(run, root / want.name)) return;
+    const std::string name = want.name;
     Replay replay(rom, run, name);
-    replay.play(scripted_keys(keys));
-    check(replay.mismatches == 0, std::string(name) + ": " + std::to_string(replay.sessions) + " Sitzungen, " +
-                                      std::to_string(replay.states) + " Bilder mit offenem Ring, " +
-                                      std::to_string(replay.icons) + " Symbole und " + std::to_string(replay.cursors) +
-                                      " Cursor, " + std::to_string(replay.mismatches) + " Abweichungen");
-    check(replay.icons == run.icon_draws && replay.cursors == run.cursor_draws,
-          std::string(name) + ": jede Zeichnung des Laufs verglichen");
+    replay.play(scripted_keys(want.keys));
+    check(replay.mismatches == 0, name + ": " + std::to_string(replay.mismatches) + " Abweichungen");
+    check(replay.sessions == want.sessions && replay.states == want.states,
+          name + ": " + std::to_string(replay.sessions) + " Sitzungen, " + std::to_string(replay.states) +
+              " Bilder mit offenem Ring");
+    check(replay.icons == want.icons && replay.cursors == want.cursors && run.icon_draws == want.icons &&
+              run.cursor_draws == want.cursors,
+          name + ": jede Zeichnung verglichen, " + std::to_string(replay.icons) + " Symbole und " +
+              std::to_string(replay.cursors) + " Cursor");
+    check(run.sounds.size() == want.sounds && run.texts.size() == want.texts, name + ": Klänge und Texte im Lauf");
     compare_log(name, replay, run);
 }
 
@@ -337,7 +355,5 @@ EVERMORE_TEST_DATA(ring_set_runs) {
     if (bytes.empty()) return skip("Europa-ROM nicht lesbar");
     const auto root = test::ring_runs_dir(rom_dir);
     const RingRom rom(bytes);
-    replay_scripted(rom, root, "run2", kRun2Keys);
-    replay_scripted(rom, root, "run3", kRun3Keys);
-    replay_scripted(rom, root, "run4", kRun4Keys);
+    for (const SetRun& want : kSetRuns) replay_scripted(rom, root, want);
 }

@@ -2,8 +2,10 @@
 // Datensicht des Ringmenüs auf die geprüfte Europa-ROM: Ringarten und Stapel, Eintragssätze, Sinustabelle und die
 // Tabellen, mit denen die Ringlisten und die Titelzeile aus dem Inventar entstehen. Formate nach
 // secret-of-evermore-re docs/ring-menu.md ("Ringe und Einträge"). Der Konstruktor ist die Extraktionsgrenze und
-// wirft, wenn die Bänke fehlen; danach liest die Sicht ohne Ausnahmen.
+// wirft, wenn die Bänke fehlen oder ein Ringstapel nicht zu den Tabellen passt; danach liest die Sicht ohne
+// Ausnahmen.
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <span>
 #include <string_view>
@@ -27,6 +29,9 @@ enum class RingKind : std::uint8_t {
     Collars = 0x1E,
     Ammo = 0x22,
 };
+
+// Zahl der Ringarten in den Tabellen $8E9920 bis $8E9968 (Index Art / 2, Arten $00 bis $22).
+inline constexpr std::size_t kRingKinds = 18;
 
 enum class RingStackId : std::uint8_t { Boy, Dog, Equipment, Ammo };
 
@@ -95,6 +100,7 @@ public:
 
 private:
     std::uint16_t word(std::uint32_t snes) const { return peek_u16(rom_, hirom_to_file(snes)); }
+    RingStack read_stack(std::uint32_t snes) const;  // wirft bei Anzahl oder Ringart außerhalb der Tabellen
 
     Bytes rom_;
     std::array<RingStack, 4> stacks_{};

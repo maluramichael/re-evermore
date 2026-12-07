@@ -1,6 +1,5 @@
 #pragma once
 // $80B21F: Zahl als Dezimaltext mit Komma alle drei Stellen ("67,890"), 0 als "0".
-// ponytail: scene/load_menu.cpp (menu_number) hat noch seine eigene Fassung und soll auf diese umziehen.
 #include <cstdint>
 #include <string>
 

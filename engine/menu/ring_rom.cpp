@@ -1,6 +1,7 @@
 #include "menu/ring_rom.h"
 
-#include <algorithm>
+#include <cstdio>
+#include <stdexcept>
 
 namespace evermore::menu {
 namespace {
@@ -31,19 +32,32 @@ constexpr std::uint32_t kFormulaCosts = 0xC50685;
 // Jeder Zugriff liegt in einer der Bänke $80, $8C, $8E, $C4, $C5 samt höchstens einer Bank dahinter.
 constexpr std::size_t kRingRomSize = 0x100000;
 
+[[noreturn]] void bad_stack(const char* what, unsigned value, std::uint32_t snes) {
+    char text[96];
+    std::snprintf(text, sizeof text, "ROM: Ringstapel mit %s %u bei $%06X", what, value, static_cast<unsigned>(snes));
+    throw std::runtime_error(text);
+}
+
 }  // namespace
+
+RingStack RingRom::read_stack(std::uint32_t snes) const {
+    RingStack stack;
+    const std::uint16_t count = word(snes);
+    if (count == 0 || count > stack.kinds.size()) bad_stack("Anzahl", count, snes);
+    stack.count = count;
+    for (std::size_t k = 0; k < count; ++k) {
+        const std::uint32_t at = snes + 2u + 2u * static_cast<std::uint32_t>(k);
+        const std::uint16_t kind = word(at);
+        if ((kind & 1) != 0 || kind / 2u >= kRingKinds) bad_stack("Ringart", kind, at);
+        stack.kinds[k] = static_cast<RingKind>(kind);
+    }
+    return stack;
+}
 
 RingRom::RingRom(Bytes rom) : rom_(rom) {
     require_bytes(rom_, 0, kRingRomSize);
     constexpr std::array<std::uint32_t, 4> kStacks = {kStackBoy, kStackDog, kStackEquipment, kStackAmmo};
-    for (std::size_t i = 0; i < kStacks.size(); ++i) {
-        RingStack& s = stacks_[i];
-        s.count = std::min<int>(word(kStacks[i]), static_cast<int>(s.kinds.size()));
-        for (int k = 0; k < s.count; ++k) {
-            const std::uint32_t at = kStacks[i] + 2u + 2u * static_cast<std::uint32_t>(k);
-            s.kinds[static_cast<std::size_t>(k)] = static_cast<RingKind>(word(at));
-        }
-    }
+    for (std::size_t i = 0; i < kStacks.size(); ++i) stacks_[i] = read_stack(kStacks[i]);
     for (std::size_t i = 0; i < sine_.size(); ++i)
         sine_[i] = static_cast<std::int16_t>(word(kSineTable + static_cast<std::uint32_t>(2 * i)));
 }

@@ -48,10 +48,15 @@ bool any_set(Bytes bytes) {
     return std::any_of(bytes.begin(), bytes.end(), [](std::uint8_t b) { return b != 0; });
 }
 
+// Die Adressen kommen aus ROM-Tabellen: an $FFFF passt in 64 KiB nur noch das untere Byte.
+std::uint16_t flag_word(Bytes wram, std::uint16_t address) {
+    return address + 1u < wram.size() ? peek_u16(wram, address) : wram[address];
+}
+
 bool read_pouch(const RingRom& rom, Bytes wram) {
     for (int i = 0; i < RingRom::kPouchFlags; ++i) {
         const RamFlag flag = rom.pouch_flag(i);
-        if ((peek_u16(wram, flag.address) & flag.mask) != 0) return true;
+        if ((flag_word(wram, flag.address) & flag.mask) != 0) return true;
     }
     std::uint16_t sum = 0;
     for (int i = 0; i < kPouchWordCount; ++i)
@@ -123,7 +128,7 @@ RingInventory read_ring_inventory(const RingRom& rom, Bytes wram) {
     if (wram.size() < kInventoryWram) return inv;
     for (std::uint16_t x = 2; x <= 2 * kWeaponCount; x = wrap16(x + 2)) {
         const RamFlag flag = rom.weapon_owned(x);
-        if ((peek_u16(wram, flag.address) & flag.mask) != 0)
+        if ((flag_word(wram, flag.address) & flag.mask) != 0)
             inv.weapons = static_cast<std::uint16_t>(inv.weapons | 1u << (x / 2 - 1));
     }
     inv.equipped_weapon = peek_u16(wram, kEquippedWeapon);

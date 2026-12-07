@@ -3,6 +3,7 @@
 // den Pokes der Läufe run2 und run3. Die Läufe selbst: test_ring_oracle.cpp.
 #include <cmath>
 #include <numbers>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -205,6 +206,36 @@ void check_partner() {
           "X ohne verfügbare Figur wirkt nicht");
 }
 
+// Kaputte Tabellen: der Konstruktor wirft mit der Adresse, Adressen am Ende der Bank bleiben im Speicher.
+std::string rom_error(const std::vector<std::uint8_t>& bytes) {
+    try {
+        const RingRom rom(bytes);
+    } catch (const std::runtime_error& e) {
+        return e.what();
+    }
+    return "";
+}
+
+void check_rom_limits() {
+    const auto broken = [](std::uint32_t at, int value) {
+        auto bytes = made_rom();
+        put(bytes, at, value);
+        return rom_error(bytes);
+    };
+    check(rom_error(made_rom()).empty(), "heile Tabellen: keine Ausnahme");
+    check(broken(0x8E998C, 0).find("$8E998C") != std::string::npos, "Stapel ohne Ring wirft mit Adresse");
+    check(broken(0x8E998C, 6).find("$8E998C") != std::string::npos, "mehr als fünf Ringe werfen");
+    check(broken(0x8E999A, 0x24).find("$8E999A") != std::string::npos, "Ringart hinter den Tabellen wirft");
+    check(broken(0x8E99C8, 0x03).find("$8E99C8") != std::string::npos, "ungerade Ringart wirft");
+
+    auto bytes = made_rom();
+    put(bytes, 0xC5000A + 0x0C, 0xFFFF);  // Besitzwort der Waffe $0C am letzten Byte
+    put(bytes, 0xC50026 + 0x0C, 0x01);
+    std::vector<std::uint8_t> wram(0x10000);
+    wram[0xFFFF] = 0x01;
+    check(read_ring_inventory(RingRom(bytes), wram).weapons == 1u << 5, "Wort an $FFFF: nur das untere Byte");
+}
+
 // --- Mit ROM -----------------------------------------------------------------------------------------------------
 
 std::vector<std::uint16_t> ids(const RingList& list) {
@@ -283,6 +314,10 @@ EVERMORE_TEST(ring_state_machine) {
     check_commands();
     check_two_step_and_sub_ring();
     check_partner();
+}
+
+EVERMORE_TEST(ring_rom_limits) {
+    check_rom_limits();
 }
 
 EVERMORE_TEST_DATA(ring_lists_checkpoint) {

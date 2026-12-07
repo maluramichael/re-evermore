@@ -50,7 +50,7 @@ public:
 
 private:
     static std::size_t index(RingKind kind) { return static_cast<std::uint8_t>(kind) / 2u; }
-    std::array<RingList, 18> lists_{};
+    std::array<RingList, kRingKinds> lists_{};
 };
 
 // Beim Öffnen: Waffen ($8E99D2), Gegenstände ($8E9B6F), Alchemie ($8E9B3A), beide Statusringe ($8E9A86).
