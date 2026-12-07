@@ -69,6 +69,8 @@
   "fight_matches_recording",
   "fight_robots_attack_in_play",
   "fight_robots_with_random_only",
+  "fight_steering_without_block_reads_bank_7f",
+  "fight_thrown_projectile_falls",
   "flight_path_sound_and_picture_without_data",
   "flight_state_matches_oracle",
   "game_bmp_roundtrip_and_texts",
@@ -246,7 +248,7 @@
    18
   ],
   "e2e_checkpoints_pixel_exact": [
-   103,
+   120,
    123
   ],
   "field_checkpoints_cgram": [
