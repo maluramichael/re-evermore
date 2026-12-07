@@ -35,6 +35,8 @@ void TitleActors::install(Vm& vm) {
 
 void TitleActors::tick(Vm& vm, int frames) {
     engine_.tick_standing(vm, frames);
+    // Die Titelszene spielt keine Animationsklänge ($2E); käme einer, zählt er, statt sich zu sammeln.
+    if (!engine_.figure_pass().take_sounds().empty()) engine_.figure_pass().note("Animationsklang im Titel ($2E)");
 }
 
 }  // namespace evermore
