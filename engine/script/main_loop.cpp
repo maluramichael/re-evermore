@@ -73,15 +73,22 @@ void set_map_bounds(Vm& vm, const MapBounds& b) {
 }
 
 void place_camera(Vm& vm) {
-    // Der Zweig mit negativem $242B (Figur in die Mitte) fehlt wie in move_camera.
-    if (vm.r16(kCamTargetX) & 0x8000) return;
+    // $9094B0: mit negativem $242B steht die gesteuerte Figur ($0F44) in der Mitte, sonst das Ziel; beides begrenzt auf
+    // die Kartenränder.
+    std::uint16_t want_x = vm.r16(kCamTargetX), want_y = vm.r16(kCamTargetY);
+    if (want_x & 0x8000) {
+        const std::uint16_t figure = vm.r16(kPlayer);
+        if (figure == 0) return;  // ohne Figur (Titel) bliebe im Original zufälliger Speicher
+        want_x = u16(vm.r16(figure + kEntityX) - 0x80);
+        want_y = u16(vm.r16(figure + kEntityY) - 0x70);
+    }
     const auto fit = [&](std::uint16_t pos, std::uint16_t lo, std::uint16_t hi, std::uint16_t size) {
         if (u16(pos - lo) & 0x8000) return lo;
         if (!(u16(pos + size - hi) & 0x8000)) return u16(hi - size);
         return pos;
     };
-    const std::uint16_t x = fit(vm.r16(kCamTargetX), vm.r16(kMapBounds), vm.r16(kMapBounds + 4u), 0x100);
-    const std::uint16_t y = fit(vm.r16(kCamTargetY), vm.r16(kMapBounds + 2u), vm.r16(kMapBounds + 6u), 0xE0);
+    const std::uint16_t x = fit(want_x, vm.r16(kMapBounds), vm.r16(kMapBounds + 4u), 0x100);
+    const std::uint16_t y = fit(want_y, vm.r16(kMapBounds + 2u), vm.r16(kMapBounds + 6u), 0xE0);
     vm.w16(kCamX, x);
     vm.w16(kScrollX, x);
     vm.w16(kCamY, y);

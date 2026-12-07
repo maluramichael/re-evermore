@@ -1,13 +1,11 @@
-// Wirt der Skriptbefehle (script::ScriptHost) einer Karte: Ton, Kartenobjekte, Bildwarten, Farbblende, Schirme und
-// Textfenster. Kartenwechsel: script_map_load.cpp.
+// Wirt der Skriptbefehle (script::ScriptHost) einer Karte: Ton, Kartenobjekte, Bildwarten, Farbblende und Schirme.
+// Textfenster: script_map_text.cpp, Kartenwechsel: script_map_load.cpp, Flug: script_map_flight.cpp.
 #include <algorithm>
 #include <string>
 #include <utility>
 
 #include "scene/script_map.h"
 #include "script/ops.h"
-#include "script/text_box.h"
-#include "text/dialogue.h"
 
 namespace evermore {
 
@@ -21,11 +19,6 @@ constexpr std::uint32_t kSongTable = 0x8C87E0;  // $8C:87E0: Lied je Skriptwert 
 constexpr std::uint16_t kSoundHandle = 0x243B;  // Parameter des Kommandos $30 vor jedem Klang ($8CDA90)
 constexpr std::uint16_t kLastSound = 0x0E51;
 constexpr std::uint32_t kSoundTable = 0x8C8700;  // Wort je Klangnummer (Byte-Abstand), negativ = keins
-
-// $8CB2F2: Breite * Höhe * 16 Byte Kacheln, je voller Block von $800 Byte ein Bild.
-int window_clear_frames(int width, int height) {
-    return (width * height * 16) >> 11;
-}
 
 }  // namespace
 
@@ -150,103 +143,6 @@ void ScriptMap::color_fade(const ColorFade& f) {
 
 void ScriptMap::set_layers(std::array<std::uint8_t, 4> v) {
     out_.layers = v;
-}
-
-void ScriptMap::sync_text_from_vm() {
-    using namespace script;
-    const auto f = [this](std::uint16_t field) { return static_cast<std::int16_t>(vm_.r16(kTextWindows + field)); };
-    text_.window.x = f(kTextX);
-    text_.window.y = f(kTextY);
-    text_.window.space = f(kTextSpace);
-    text_.window.spacing = f(kTextSpacing);
-    text_.window.line_gap = f(kTextGap);
-    text_.window.margin = f(kTextMargin);
-    text_.window.top = f(kTextTop);
-    text_.window.flags = vm_.r16(kTextWindows + kTextFlags);
-    text_.window.width = f(kTextWidth);
-    text_.window.height = f(kTextHeight);
-}
-
-void ScriptMap::sync_text_to_vm() {
-    using namespace script;
-    vm_.w16(kTextWindows + kTextX, u16(text_.window.x));
-    vm_.w16(kTextWindows + kTextY, u16(text_.window.y));
-    vm_.w16(kTextWindows + kTextFlags, u16(text_.window.flags));
-}
-
-void ScriptMap::text_box() {
-    sync_text_from_vm();
-    text_window_clear(text_.window);
-    text_.open = true;
-    out_.text().place(text_.window, placement());
-}
-
-void ScriptMap::show_text(int id) {
-    // $8CA198: der Setzer läuft im Befehl; je Pause und langsamer Glyphe ein innerer Durchlauf.
-    sync_text_from_vm();
-    writer_.emplace(text_.window, font_, text_raw(rom_, id), std::array<std::string, 0x30>{}, true);
-    pause_left_ = 0;
-    clear_waits_ = 0;
-    text_step_ = advance_text();
-    if (text_step_ != TextStep::Done) return vm_.suspend();  // after_runner ruft den ersten inneren Durchlauf
-    writer_.reset();
-}
-
-void ScriptMap::show_message(int id) {
-    // $8CA198 aus $8CC7F9: der Text steht in einem Zug; Pausen und langsame Glyphen haben Meldungen nicht.
-    text_box();
-    TextWriter writer(text_.window, font_, text_raw(rom_, id), std::array<std::string, 0x30>{}, true);
-    TextStop stop = writer.next();
-    while (stop == TextStop::Pause && writer.pause_frames() == 0) stop = writer.next();
-    sync_text_to_vm();
-    if (stop != TextStop::End) vm_.fail("Meldung mit Pause oder Warten, ohne Nachbau");
-}
-
-void ScriptMap::clear_window(int width, int height, std::function<void()> then) {
-    const int frames = window_clear_frames(width, height);
-    if (frames == 0) return then();
-    wait_frames(frames, true, then);
-}
-
-void ScriptMap::clear_text() {
-    // $8CB1AC setzt nur die Tilemap des Fensters zurück; die Kacheln mit dem letzten Text bleiben im VRAM stehen
-    // (Abzug Prüfpunkt 27), bis MSGBOX sie wieder leert.
-    text_.open = false;
-    out_.text().close(text_.window, placement());
-}
-
-ScriptMap::TextStep ScriptMap::advance_text() {
-    // Pass: der Setzer ruft jetzt einen Durchlauf, Wait: er wartet ein Bild ohne Durchlauf (Leeren), Done: fertig.
-    // && legt die Reihenfolge fest, das Herunterzählen ist Absicht.
-    // NOLINTBEGIN(bugprone-inc-dec-in-conditions)
-    if (clear_waits_ > 0 && --clear_waits_ > 0) return TextStep::Wait;
-    if (pause_left_ > 0 && --pause_left_ > 0) return TextStep::Pass;
-    // NOLINTEND(bugprone-inc-dec-in-conditions)
-    for (;;) {
-        // NOLINTNEXTLINE(bugprone-unchecked-optional-access): advance_text läuft nur mit gesetztem writer_.
-        const TextStop s = writer_->next();
-        sync_text_to_vm();
-        switch (s) {
-            case TextStop::End:
-                return TextStep::Done;
-            case TextStop::Pause:
-                // NOLINTNEXTLINE(bugprone-unchecked-optional-access): advance_text läuft nur mit gesetztem writer_.
-                pause_left_ = writer_->pause_frames();
-                if (pause_left_ > 0) return TextStep::Pass;
-                break;
-            case TextStop::Frame:
-                return TextStep::Pass;
-            case TextStop::Clear87:  // $8CA6B5 leert das Fenster ($8CB2F2)
-                clear_waits_ = window_clear_frames(text_.window.width, text_.window.height);
-                if (clear_waits_ > 0) return TextStep::Wait;
-                break;
-            case TextStop::Wait85:
-            case TextStop::Page86:
-            case TextStop::Full:  // Warten auf einen Knopf: kommt im Slice bisher nicht vor, der Nachbau endet hier
-                vm_.fail("Text wartet auf einen Knopf, ohne Nachbau");
-                return TextStep::Done;
-        }
-    }
 }
 
 }  // namespace evermore

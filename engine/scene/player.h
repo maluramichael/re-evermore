@@ -35,6 +35,13 @@
 
 namespace evermore {
 
+// Klang einer Animation: Kommandowort für $8C8662, oder mit params der Wert für Kommando $30 davor.
+struct AnimSound {
+    std::uint16_t value = 0;
+    bool params = false;
+    bool operator==(const AnimSound&) const = default;
+};
+
 // Was die Figuren in einem Bild an Ablauf auslösen; Skripte startet die Szene ($8CD241, $8CD232).
 struct FieldEvent {
     enum class Kind : std::uint8_t {
@@ -134,16 +141,15 @@ public:
     // $9080D2 außerhalb des Durchlaufs (z. B. nach $9080CE): ein Animationstakt der Figur address auf wram. Ein Takt
     // ohne Nachbau wird verworfen und zählt unsupported().
     void animate(std::span<std::uint8_t> wram, const CollisionGrid& grid, std::uint16_t address);
-    // Paletten, um die Animationstakte des letzten Durchlaufs gebeten haben ($4B, für $90CD7F; $49 mit fester Zeile,
-    // $90CE9B), in ihrer Reihenfolge.
+    // Paletten, um die Animationstakte des letzten Durchlaufs gebeten haben ($4B, für $90CD7F; $49 und $4A mit fester
+    // Zeile, $90CE9B und $90CEB5), in ihrer Reihenfolge.
     struct PaletteRequest {
         std::uint16_t actor = 0, palette = 0;
-        bool fixed_row = false;
+        int row = -1;  // feste OBJ-Zeile, -1: eine freie suchen
     };
     const std::vector<PaletteRequest>& palette_requests() const { return palette_requests_; }
-    // Klänge der Animationen ($2E) seit der letzten Abholung, auch die von animate(): Kommandowörter für $8C8662, in
-    // ihrer Reihenfolge.
-    std::vector<std::uint16_t> take_sounds() { return std::exchange(sounds_, {}); }
+    // Klänge der Animationen ($2E, $3F, $40) seit der letzten Abholung, auch die von animate(), in ihrer Reihenfolge.
+    std::vector<AnimSound> take_sounds() { return std::exchange(sounds_, {}); }
 
     // $9082D8: Angriff der Figur address (Munition, Blickrichtung, Aktion), auf ihrem Arbeitsblock; nur im Durchlauf.
     void attack(std::uint16_t address, ActorBlock& b);
@@ -182,6 +188,8 @@ private:
     bool strike(ActorBlock& attacker, const AnimStrike& box) override;
     bool launch(ActorBlock& owner, const AnimLaunch& shot) override;
     bool sound(std::uint16_t command) override;
+    bool sound_params(std::uint16_t value) override;
+    std::optional<bool> end_on_ground(ActorBlock& block) override;
     bool die(ActorBlock& block) override;
     bool gone(ActorBlock& block, bool script, bool monster) override;
     void defer(const FieldEvent& event);
@@ -227,7 +235,7 @@ private:
     std::optional<combat::CombatRom> combat_;
     std::vector<FieldEvent> events_;
     std::vector<PaletteRequest> palette_requests_;
-    std::vector<std::uint16_t> sounds_;
+    std::vector<AnimSound> sounds_;
     int unsupported_ = 0;
     std::string last_unsupported_;
     std::string error_;

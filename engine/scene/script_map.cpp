@@ -199,7 +199,12 @@ void ScriptMap::figure_pass() {
     } else {
         actors_.tick_standing(vm_, frames);
     }
-    for (const std::uint16_t command : actors_.figure_pass().take_sounds()) play_sound(command);
+    for (const AnimSound& s : actors_.figure_pass().take_sounds()) {
+        if (s.params)
+            send_apu(kSoundSfxParams, s.value);
+        else
+            play_sound(s.value);
+    }
 }
 
 void ScriptMap::start_triggers() {

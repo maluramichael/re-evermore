@@ -197,6 +197,7 @@ private:
     void timer_random(script::Vm& vm);
     void pass_random(script::Vm& vm, int frames);
     void apply_palette_requests(script::Vm& vm);
+    void leave_row(script::Vm& vm, int row, std::uint16_t keeper);
     void after_figures(script::Vm& vm);
     void move_between(script::Vm& vm, std::uint16_t e, std::uint16_t from, std::uint16_t to);
     void free_npc(script::Vm& vm, std::uint16_t e);

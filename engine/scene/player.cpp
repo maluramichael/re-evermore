@@ -285,8 +285,9 @@ void FieldActors::run_chain() {
 }
 
 void FieldActors::request_palettes(std::uint16_t address, const AnimTick& t) {
-    if (t.palette_request) palette_requests_.push_back({address, t.palette_request, false});
-    if (t.row_palette) palette_requests_.push_back({address, t.row_palette, true});
+    if (t.palette_request) palette_requests_.push_back({address, t.palette_request, -1});
+    if (t.row_palette) palette_requests_.push_back({address, t.row_palette, 3});
+    if (t.row2_palette) palette_requests_.push_back({address, t.row2_palette, 2});
 }
 
 // $8CD3D9 aus dem Animationsbefehl $53: der Slot, der auf das Ende der Animation wartet, bekommt seine Bits.

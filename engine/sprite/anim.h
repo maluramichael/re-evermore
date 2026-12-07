@@ -48,6 +48,7 @@ struct AnimTick {
     std::string outside;          // ausgelöste, nicht nachgebaute Wirkungen, z. B. "41 2E "
     std::uint16_t palette_request = 0;  // $4B: Palette (Zeiger in Bank $90) für $90CD7F, 0 = keine
     std::uint16_t row_palette = 0;      // $49: Palette für die OBJ-Zeile 3 ($90CE9B), 0 = keine
+    std::uint16_t row2_palette = 0;     // $4A: Palette für die OBJ-Zeile 2 ($90CEB5), 0 = keine
     // $53 am Schleifenende mit +$88: Slot der Skript-VM (+$88) bekommt die Bits +$8A in +9 ($8CD3D9); 0 = keiner.
     std::uint16_t wake_slot = 0, wake_bits = 0;
 };
@@ -77,6 +78,11 @@ public:
     virtual bool strike(ActorBlock& /*attacker*/, const AnimStrike& /*box*/) { return false; }  // $47 ($8FB597)
     virtual bool launch(ActorBlock& /*owner*/, const AnimLaunch& /*shot*/) { return false; }    // $4C ($90DCC7)
     virtual bool sound(std::uint16_t /*command*/) { return false; }                             // $2E ($8C8662)
+    // $3F, $40 ($9088C1, $9088F8): Kommando $30 mit value, die Parameter des nächsten Klangs.
+    virtual bool sound_params(std::uint16_t /*value*/) { return false; }
+    // $48 ($908815): die Figur steht auf Grund, der die Aktion beendet ($8FB885); true: sie hat jetzt ihr Standbild,
+    // der Takt läuft an ihrem gespeicherten Zeiger weiter. Ohne Szene leer.
+    virtual std::optional<bool> end_on_ground(ActorBlock& /*block*/) { return std::nullopt; }
     // $4F bei HP 0 ($9084C4): true, wenn die Figur jetzt ein anderes Skript hat; der Takt läuft dann darin weiter.
     virtual bool die(ActorBlock& /*block*/) { return false; }
     // $53 bei HP 0 ($9083D8): script: das Todesskript +$66 steht noch aus; monster: die Figur geht aus der Kette

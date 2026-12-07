@@ -58,6 +58,7 @@ constexpr std::uint16_t kDog = 0x0F42;                             // Zeiger auf
 constexpr std::uint16_t kPlayer = 0x0F44;                          // gesteuerte Figur
 constexpr std::uint16_t kLastNpc = 0x0341;                         // zuletzt geladene Figur
 constexpr std::uint16_t kEntityRefs = 0x3E;                        // Feld einer Figur: Zahl der Skripte, die sie halten
+constexpr std::uint16_t kEntityX = 0x1A, kEntityY = 0x1C;          // Lage eines Figurenblocks
 constexpr std::uint16_t kBoyEntity = 0x4E89, kDogEntity = 0x4F37;  // feste Figurenblöcke ($8CF33F)
 constexpr std::uint16_t kWaitChange = 0x2429;
 constexpr std::uint16_t kMap = 0x0ADB;        // laufende Karte

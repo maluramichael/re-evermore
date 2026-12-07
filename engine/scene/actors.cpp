@@ -44,7 +44,6 @@ constexpr std::uint32_t kActionIndex = 0xC442D2;                  // Aktion -> E
 constexpr std::uint32_t kRowMask = 0x80A8A0;                      // Palettenzeile * 2 -> Bitmaske
 constexpr std::uint32_t kFxTypes = 0x90D9A9, kFxBank = 0x900000;  // Effektsatz je Typ ($90DCE3)
 constexpr std::uint16_t kFxLightning = 0xDB19;                    // Satz des Blitzes, Verteiler $0C -> $90DD49
-constexpr int kRow3 = 3;                                          // $90CE9B: OBJ-Zeile des Befehls $49
 
 // Suchfolge der Palettenzeilen für Effekte ($90CDA3) und die freien Zeilen danach ($90CDD2).
 constexpr int kFxRowsSearch[] = {4, 5, 0, 1, 2};
@@ -528,14 +527,31 @@ void ActorEngine::tick_player(Vm& vm, std::uint16_t held, int frames) {
     after_figures(vm);
 }
 
+// $90CED9: Figuren beider Ketten, die gerade in Zeile row stehen (+$74), gehen zurück in ihre eigene (+$75). Die
+// bittende Figure keeper hat die Zeile eben erst bekommen und bleibt.
+void ActorEngine::leave_row(Vm& vm, int row, std::uint16_t keeper) {
+    for (const std::uint16_t anchor : {kAnchorActive, kAnchorWaiting}) {
+        int n = 0;
+        for (std::uint16_t e = vm.r16(anchor + kNext); e != 0; e = vm.r16(e + kNext)) {
+            if (++n > kListLimit) return vm.fail("Figurenliste ohne Ende ($90CEF9)");
+            if (e == keeper || vm.mem[e + kPalRow] != 2 * row) continue;
+            vm.mem[e + kPalRow] = vm.mem[e + kPalRow + 1u];
+            vm.mem[e + kAttr] = vm.mem[e + kPalRow + 1u];
+        }
+    }
+}
+
 void ActorEngine::apply_palette_requests(Vm& vm) {
     for (const FieldActors::PaletteRequest& r : pass_.palette_requests()) {
-        if (!r.fixed_row) {
+        if (r.row < 0) {
             entity_palette(vm, r.actor, r.palette);
-        } else if (vm.r16(kPalCache + 2 * kRow3) != r.palette) {  // $90CE9B (Befehl $49)
-            vm.w16(kPalCache + 2 * kRow3, r.palette);
-            load_palette(vm, kRow3, r.palette);
+            continue;
         }
+        const auto cache = static_cast<std::uint16_t>(kPalCache + 2 * r.row);
+        if (vm.r16(cache) == r.palette) continue;
+        if (r.row == 2) leave_row(vm, r.row, r.actor);  // $90CED9 (Befehl $4A)
+        vm.w16(cache, r.palette);
+        load_palette(vm, r.row, r.palette);
     }
 }
 
@@ -671,15 +687,25 @@ void install_spawn_ops(Vm& vm, ActorEngine* a) {
         a->create(v, a->rom().word(kNpcRecords + 2u * type), x, y);
         return true;
     });
-    vm.set_op(0x3C, [a](Vm& v) {  // LOAD_NPC ($8CE0ED): Versatz in der Typtabelle, Zustandsbits (DP $08), x, y
-        const std::uint16_t offset = v.fetch16(), flags = v.fetch16();
-        const std::uint16_t x = tiles(v), y = tiles(v);
+    // LOAD_NPC ($8CE0ED) und SPAWN_NPC ($8CE09B) enden beide in $8CE11A: Versatz in der Typtabelle, Zustandsbits
+    // (DP $08), x, y; $3C nennt die Lage als Bytes in Kacheln, $A2 als Ausdrücke in Pixeln.
+    const auto load = [a](Vm& v, std::uint16_t offset, std::uint16_t flags, std::uint16_t x, std::uint16_t y) {
         if (flags & 0x8000) {
-            v.fail("LOAD_NPC mit Bit 15 ($8FDE42) ohne Nachbau");
+            v.fail("Figur anlegen mit Bit 15 ($8FDE42) ohne Nachbau");
             return false;
         }
         a->create(v, a->rom().word(kNpcRecords + offset), x, y, flags);
         return true;
+    };
+    vm.set_op(0x3C, [load](Vm& v) {
+        const std::uint16_t offset = v.fetch16(), flags = v.fetch16();
+        const std::uint16_t x = tiles(v), y = tiles(v);
+        return load(v, offset, flags, x, y);
+    });
+    vm.set_op(0xA2, [load](Vm& v) {
+        const std::uint16_t offset = v.fetch16(), flags = v.fetch16();
+        const std::uint16_t x = v.expr(), y = v.expr();
+        return load(v, offset, flags, x, y);
     });
     vm.set_op(0x9B, [a](Vm& v) {  // ?DEALLOC ($8CE134)
         const std::uint16_t e = v.expr();

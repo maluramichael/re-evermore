@@ -11,6 +11,8 @@ constexpr std::uint16_t kPattern0 = 0x1F64;  // Hintergrundkachel 0 der Fenster 
 constexpr std::uint16_t kMessageHead = 0x0B2F, kMessageTail = 0x0B31, kMessageQueue = 0x0DFD;
 constexpr std::uint16_t kMessagesKept = 0x23D3;  // nicht 0: $52 räumt die laufende Meldung nicht ab
 constexpr std::uint16_t kHudSlide = 0x0B79;
+constexpr std::uint16_t kUserPattern = 0x0B15;  // Hintergrund der gerahmten Fenster (Window Prefs)
+constexpr std::uint16_t kFlagCentered = 0x0010;
 constexpr std::uint16_t kQueueLast = 0x18, kMessageShort = 0x3C, kMessageLong = 0x78;
 
 std::uint16_t window_at(int n) {
@@ -21,14 +23,14 @@ std::uint16_t next_entry(std::uint16_t i) {
     return i == kQueueLast ? std::uint16_t{0} : u16(i + 3);
 }
 
-// $8CB051 nach dem Leeren ($8CB097): Zeilenbreite, Schreibposition; Skripte und Meldungen setzen danach "zentriert".
-void build_window(Vm& vm, std::uint16_t y) {
+// $8CB051 nach dem Leeren ($8CB097): Zeilenbreite, Schreibposition, dann die Flags des Aufrufers (+$12).
+void build_window(Vm& vm, std::uint16_t y, std::uint16_t flags) {
     vm.w16(y + kTextLineWidth, u16(vm.r16(y + kTextWidth) * 8 - 2 * vm.r16(y + kTextMargin)));
     vm.w16(y + kTextX, vm.r16(y + kTextMargin));
     vm.w16(y + kTextY, vm.r16(y + kTextTop));
     vm.w16(y + kTextState, vm.r16(y + kTextState) | 2);
     vm.w16(kTextAux, 0);
-    vm.w16(y + kTextFlags, 0x0010);
+    vm.w16(y + kTextFlags, flags);
 }
 
 // Läuft eine Meldung ($0B2B & $7FFF), schließt $8CB1AC ihr Fenster nach einem Bild; dann then().
@@ -59,8 +61,8 @@ void open_box(Vm& vm, ScriptHost& host, const TextBoxArgs& a) {
     vm.w16(y + kTextHeight, u16(a.height));
     vm.w16(y + kTextPixelHeight, u16(a.height * 8));
     vm.w16(y + kTextAttr, 0);
-    vm.w16(y + kTextPattern, kPattern0);  // nur $47; $44-$46 nehmen $0B15
-    vm.w16(y + kTextState, 1);
+    vm.w16(y + kTextPattern, a.framed ? vm.r16(kUserPattern) : kPattern0);
+    vm.w16(y + kTextState, a.framed ? 0 : 1);
     vm.w16(y + kTextSpacing, 1);
     vm.w16(y + kTextGap, 0);
     vm.w16(y + kTextSpace, 4);
@@ -68,8 +70,9 @@ void open_box(Vm& vm, ScriptHost& host, const TextBoxArgs& a) {
     vm.w16(y + kTextMargin, 4);
     // $8CB051 wartet vorher ein Bild, wenn $72 gesetzt ist; im Vorspann steht $72 an dieser Stelle nie (die Bildfolge
     // im Mitschnitt erklären allein die Wartestellen beim Leeren). Wer $72 setzt, ist noch nicht verfolgt.
-    host.clear_window(a.width, a.height, [&vm, &host, y] {
-        build_window(vm, y);
+    const std::uint16_t flags = a.framed ? 0 : kFlagCentered;
+    host.clear_window(a.width, a.height, [&vm, &host, y, flags] {
+        build_window(vm, y, flags);
         host.text_box();
     });
 }
@@ -123,6 +126,10 @@ void drop_messages(Vm& vm, ScriptHost& host) {
     });
 }
 
+void hide_messages(Vm& vm, ScriptHost& host) {
+    close_running_message(vm, host, [&vm] { vm.w16(kMessageTimer, vm.r16(kMessageTimer) | 0x8000); });
+}
+
 void hold_messages(Vm& vm, ScriptHost& host) {
     if (vm.r16(kMessageTimer) & 0x7FFF) close_message_window(vm, host);
     vm.w16(kMessageTimer, vm.r16(kMessageTimer) | 0x8000);
@@ -173,7 +180,7 @@ void show_current_message(Vm& vm, ScriptHost& host) {
     }};
     for (const Field& f : kFields) vm.w16(y + f.at, f.value);
     vm.w16(y + 0x24u, 0);
-    build_window(vm, y);
+    build_window(vm, y, kFlagCentered);
     host.show_message(vm.r16(kMessageQueue + vm.r16(kMessageHead)));
 }
 

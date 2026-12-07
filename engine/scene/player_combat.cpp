@@ -70,7 +70,38 @@ bool FieldActors::launch(ActorBlock& owner, const AnimLaunch& shot) {
 }
 
 bool FieldActors::sound(std::uint16_t command) {
-    pending_effects_.emplace_back([this, command](ActorBlock&) { sounds_.push_back(command); });
+    pending_effects_.emplace_back([this, command](ActorBlock&) { sounds_.push_back({command}); });
+    return true;
+}
+
+bool FieldActors::sound_params(std::uint16_t value) {
+    pending_effects_.emplace_back([this, value](ActorBlock&) { sounds_.push_back({value, true}); });
+    return true;
+}
+
+// $8FB885: Hat die Metasprite oben die Art 6, beschreibt sie dahinter einen Kasten (x, y mit Vorzeichen, Breite,
+// Höhe). Die Aktion läuft weiter, solange keine der vier Zellen, eine innerhalb seiner Ränder, die Grundart 1 hat
+// (Kollisionswort Bits 8-11); sonst Klang $2C und Standbild ($90828E).
+std::optional<bool> FieldActors::end_on_ground(ActorBlock& block) {
+    constexpr std::uint8_t kBoxKind = 6;
+    constexpr std::uint16_t kGroundMask = 0x0F00, kGroundEnds = 0x0100;
+    constexpr std::uint32_t kLandSound = 0x8C872C;  // $8C:8700 + $2C
+    if (!grid_) return std::nullopt;
+    const std::uint32_t body = block.body();
+    if ((body >> 8) == 0 || rom_.byte(body + 1) != kBoxKind) return false;
+    const auto offset = [this, body](std::uint32_t at) { return static_cast<std::int8_t>(rom_.byte(body + at)); };
+    const auto cell = [](std::uint16_t pixel, int step) { return ((pixel & 0x07F0) >> 4) + step; };
+    const auto left = static_cast<std::uint16_t>(block.x() + offset(2));
+    const auto top = static_cast<std::uint16_t>(block.y() + offset(3));
+    const auto right = static_cast<std::uint16_t>(left + rom_.byte(body + 4));
+    const auto bottom = static_cast<std::uint16_t>(top + rom_.byte(body + 5));
+    bool ends = false;
+    for (const int col : {cell(left, 1), cell(right, -1)})
+        for (const int row : {cell(top, 1), cell(bottom, -1)})
+            ends = ends || (grid_->attribute_at(col * 16, row * 16) & kGroundMask) == kGroundEnds;
+    if (!ends) return false;
+    if (const std::uint16_t command = rom_.word(kLandSound); !negative16(command)) sound(command);
+    stand(block);
     return true;
 }
 

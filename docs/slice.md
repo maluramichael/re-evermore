@@ -303,7 +303,7 @@ $env:MESEN = "<Repo-Ordner>/.local/tools/mesen/Mesen.exe"
 uv run python tools/field/intro_trace.py <re-evermore>/.local/field/trace-map70 <re-evermore>/.local/oracle 101 72-erste-spielbare-karte
 ```
 
-(Das Orakel läuft ab dem Spielstand von Prüfpunkt 72 mit denselben Eingaben bis Prüfpunkt 101, den letzten auf Karte 70, eine Mesen-Instanz, gut eine Minute.) Die Engine ruckelt nie: verglichen wird Durchlauf für Durchlauf über den Zähler `$0B19` beider Seiten (ein Skriptbefehl, der ein Bild wartet, bringt ein Bild ohne Durchlauf), Tasten und Prüfpunkte aus dem Bild F des Orakels gehören zu dem Durchlauf, der bis F begonnen hat (`tests/test_e2e.cpp`, `E2eRun::run_to_field`). Den Zufall vor den Figuren jedes Durchlaufs setzt der Vergleich aus `trace.csv` (`GameSetup::map_seam`). Ohne den Mitschnitt sind die Prüfpunkte ab 75 nur Bericht.
+(Das Orakel läuft ab dem Spielstand von Prüfpunkt 72 mit denselben Eingaben bis Prüfpunkt 101, den letzten auf Karte 70, eine Mesen-Instanz, gut eine Minute.) Derselbe Aufruf mit `trace-slice` als Ordner und `123` statt `101` zeichnet die Durchläufe bis in den Dschungel auf (gut zwei Minuten); die Tests nehmen `field/trace-slice`, wenn es sie gibt. Die Engine ruckelt nie: verglichen wird Durchlauf für Durchlauf über den Zähler `$0B19` beider Seiten (ein Skriptbefehl, der ein Bild wartet, bringt ein Bild ohne Durchlauf), Tasten und Prüfpunkte aus dem Bild F des Orakels gehören zu dem Durchlauf, der bis F begonnen hat (`tests/test_e2e.cpp`, `E2eRun::run_to_field`). Den Zufall vor den Figuren jedes Durchlaufs setzt der Vergleich aus `trace.csv` (`GameSetup::map_seam`). Ohne den Mitschnitt sind die Prüfpunkte ab 75 nur Bericht.
 
 ## Was der Slice braucht
 

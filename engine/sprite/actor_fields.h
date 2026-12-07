@@ -20,6 +20,7 @@ constexpr std::size_t kAnimWait = 0x05;  // Wartezähler (Byte)
 constexpr std::size_t kBody = at(ActorWord::Body), kBodyBank = 0x08;
 constexpr std::size_t kFeet = 0x09;  // Metasprite unten (24 Bit)
 constexpr std::size_t kAttributes = at(ActorWord::Attributes);
+constexpr std::size_t kPaletteRow = at(ActorWord::Palette);  // +$74 Zeile jetzt, +$75 die eigene (Bytes)
 constexpr std::size_t kAnimTicks = at(ActorWord::AnimTicks);
 constexpr std::size_t kState = at(ActorWord::State);
 constexpr std::size_t kFlags = at(ActorWord::Flags);

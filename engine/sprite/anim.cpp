@@ -26,6 +26,7 @@ constexpr std::uint16_t kFlags4FMask = 0xFB87;
 constexpr std::uint16_t kField44Start = 0xFFF0;    // $D08478
 constexpr std::uint32_t kSoundTable = 0x8C8700;    // $8C:8700: Kommandowort je Klangnummer, negativ = keiner
 constexpr std::uint16_t kRow3Attributes = 0x0006;  // $90CEB0: OBJ-Zeile 3 im Attributwort
+constexpr std::uint8_t kRow2 = 0x04;               // $90CEC0: OBJ-Zeile 2 als Attribut- und Zeilenbyte
 
 struct Vm {
     const SpriteRom& rom;
@@ -55,8 +56,11 @@ struct Vm {
     bool field_op(std::uint8_t op);
     bool outside_op(std::uint8_t op);
     void sound(std::uint8_t op);
+    bool sound_params(std::uint8_t op);
+    bool muted() const { return entity >= kSoundFirst && entity < kSoundEnd && (e.bytes[f::kState14] & kSoundMuted); }
     void attack(std::uint8_t op);
     bool partner_jump();
+    bool ground_jump();
     void reaction_end();
     void loop_end();
     void script_start();
@@ -131,6 +135,11 @@ bool Vm::flow_op(std::uint8_t op) {
             return true;
         case 0x54:
             return partner_jump();
+        case 0x3B:  // $D08BBA: Sprung zum Ziel (Wort in derselben Bank)
+            cur = word();
+            return true;
+        case 0x48:
+            return ground_jump();
         default:
             return false;
     }
@@ -152,6 +161,12 @@ bool Vm::field_op(std::uint8_t op) {
         case 0x49:  // $D08832: Palette in OBJ-Zeile 3 ($90CE9B), Attributwort der Figur auf diese Zeile
             tick.row_palette = word();
             e.set_word(f::kAttributes, kRow3Attributes);
+            skip(2);
+            return true;
+        case 0x4A:  // $D08848: Palette in OBJ-Zeile 2 ($90CEB5), Attribut und Zeilenbyte der Figur auf diese Zeile
+            tick.row2_palette = word();
+            e.bytes[f::kAttributes] = kRow2;
+            e.bytes[f::kPaletteRow] = kRow2;
             skip(2);
             return true;
         case 0x43:  // $D086C8: in der Luft Wartezeit verlängern (16-Bit-Erhöhung)
@@ -184,7 +199,7 @@ bool Vm::field_op(std::uint8_t op) {
 // $D08926 (Opcode $2E) und $D08953 ($2F): Klang aus der Tabelle $8C:8700; Figuren mit Tonsperre lesen den Operanden
 // nicht. $2F spielt ihn nur zu drei Vierteln ($80859B & $C000, Übertrag aus dem ASL davor).
 void Vm::sound(std::uint8_t op) {
-    if (entity >= kSoundFirst && entity < kSoundEnd && (e.bytes[f::kState14] & kSoundMuted)) return;
+    if (muted()) return;
     const std::uint16_t command = rom.word(kSoundTable + 2u * byte());
     skip(1);
     const bool wanted = op == 0x2E || (host && (host->random(false) & 0xC000) != 0);
@@ -193,6 +208,24 @@ void Vm::sound(std::uint8_t op) {
         return;
     }
     if (!host || !host->sound(command)) outside(op);
+}
+
+// $D088C1 ($3F) und $D088F8 ($40): Parameter für den nächsten Klang, Kommando $30. $40 nimmt das Wort des Skripts, $3F
+// bei einem Wort ungleich 0 das Komplement der Ladung des Jungen / 4; 0 schickt nichts. Mit Tonsperre bleibt das Wort
+// ungelesen.
+bool Vm::sound_params(std::uint8_t op) {
+    if (muted()) return true;
+    std::uint16_t value = word();
+    skip(2);
+    if (value == 0) return true;
+    if (op == 0x3F) {
+        if (!host) return false;  // fremder Block ohne Szene
+        const std::optional<std::uint16_t> charge = host->partner_word(kBoyEntity, ActorWord::Charge);
+        if (!charge) return false;
+        value = static_cast<std::uint16_t>(~(*charge >> 2));
+    }
+    if (!host || !host->sound_params(value)) outside(op);
+    return true;
 }
 
 // $D087BF ($47, Hieb) und $D0872A ($4C, Geschoss).
@@ -230,6 +263,18 @@ bool Vm::partner_jump() {
     return true;
 }
 
+// $D08815 (Opcode $48).
+bool Vm::ground_jump() {
+    if (!host) return false;
+    const std::optional<bool> ended = host->end_on_ground(e);
+    if (!ended) return false;
+    if (*ended) {
+        bank = static_cast<std::uint32_t>(e.bytes[f::kAnimBank]) << 16;
+        cur = e.word(f::kAnimCursor);
+    }
+    return true;
+}
+
 // Wirkungen außerhalb der Animation: der Operand wird verbraucht, ausführen tut sie die Szene.
 bool Vm::outside_op(std::uint8_t op) {
     switch (op) {
@@ -237,6 +282,9 @@ bool Vm::outside_op(std::uint8_t op) {
         case 0x2F:
             sound(op);
             return true;
+        case 0x3F:
+        case 0x40:
+            return sound_params(op);
         case 0x41:  // $D086AE: Bewegung stoppen ($8FAD02, wenn +$3C Bit 13)
             if (host) {
                 host->stop(e);

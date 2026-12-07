@@ -124,6 +124,7 @@ public:
     void set_layers(std::array<std::uint8_t, 4> v) override;
     void color_fade(const ColorFade& f) override;
     void change_map(int map, std::uint16_t x, std::uint16_t y, std::function<void()> then) override;
+    void mode7_flight() override;
 
 protected:
     // Noch ohne Karte: wer so beginnt, lädt sie mit load_map (Vorspann, neues Spiel).
@@ -191,6 +192,12 @@ private:
     void after_runner();
     void wait_frames(int n, bool nmi, const std::function<void()>& then);
     TextStep advance_text();
+    TextStep run_writer();
+    // Warten auf einen Knopf im Text ($8CA605, $8CA66A).
+    TextStep wait_for_button();
+    bool take_confirm();
+    bool framed_window() const;
+    void more_mark(bool shown);
     void sync_text_from_vm();
     void sync_text_to_vm();
     void send_apu(std::uint8_t cmd, std::uint16_t param);
@@ -212,6 +219,7 @@ private:
     std::optional<Field> field_;
     std::optional<TextWriter> writer_;
     int pause_left_ = 0;
+    std::optional<TextStop> button_wait_;  // der Text wartet auf einen Knopf
     int clear_waits_ = 0;
     TextStep text_step_ = TextStep::Done;
     std::vector<Wait> waits_;  // ausstehende Bildwarten, vorn das nächste

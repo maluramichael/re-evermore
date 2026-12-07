@@ -279,6 +279,6 @@ EVERMORE_TEST(player_anim_effects) {
     check(a.take_sounds().empty() && a.unsupported() == 1, "verworfener Takt: kein Klang");
     play(kSoundScript);
     play(kSoundScript);
-    check(a.take_sounds() == std::vector<std::uint16_t>{kSoundCommand, kSoundCommand}, "zwei Klänge außerhalb");
+    check(a.take_sounds() == std::vector<AnimSound>{{kSoundCommand}, {kSoundCommand}}, "zwei Klänge außerhalb");
     check(a.take_sounds().empty(), "abgeholt ist abgeholt");
 }

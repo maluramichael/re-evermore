@@ -28,6 +28,11 @@ void install_variable_writes(Vm& vm) {
             return true;
         };
     };
+    vm.set_op(0x17, [](Vm& v) {  // SET_WORD_FAST ($8CDB86): Wort ab $2258 + Wort = Wort
+        const std::uint32_t a = u16(kVarsA + v.fetch16());
+        v.w16(a, v.fetch16());
+        return true;
+    });
     vm.set_op(0x10, write_byte(kVarsA));
     vm.set_op(0x14, write_byte(kVarsA));
     vm.set_op(0x11, write_byte(kVarsB));
@@ -203,20 +208,34 @@ void install_objects(Vm& vm, ScriptHost& host) {
         h->set_object(index, target, (target & 0x8000) || (v.mem[kBrightness] & kForcedBlank));
         return true;
     });
+    vm.set_op(0x5D, [h](Vm& v) {  // UNLOAD_OBJ_IF ($8CE200): Ziel $7F, wenn das Flag steht, sonst 0
+        const std::uint16_t index = v.expr();
+        const std::uint16_t flag = v.fetch16();
+        const bool set = v.mem[u16(kVarsA + (flag >> 3u))] & v.rom8(kBitMask + (flag & 7u));
+        h->set_object(index, set ? 0x7F : 0, v.mem[kBrightness] & kForcedBlank);
+        return true;
+    });
     vm.object_count = [h] { return h->object_count(); };
     vm.object_at_target = [h](int i) { return h->object_at_target(i); };
 }
 
 void install_text(Vm& vm, ScriptHost& host) {
     ScriptHost* h = &host;
-    vm.set_op(0x47, [h](Vm& v) {  // MSGBOX ($8CDC79) für das Fenster $034D + Byte * $2C
-        TextBoxArgs a;
-        a.window = v.fetch8();
-        a.col = v.fetch8();
-        a.row = v.fetch8();
-        a.width = v.fetch8();
-        a.height = v.fetch8();
-        open_text_box(v, *h, a);
+    for (const std::uint8_t op : {std::uint8_t{0x44}, std::uint8_t{0x45}, std::uint8_t{0x46}, std::uint8_t{0x47}}) {
+        vm.set_op(op, [h, op](Vm& v) {  // MSGBOX ($8CDC79) für das Fenster $034D + Byte * $2C
+            TextBoxArgs a;
+            a.window = v.fetch8();
+            a.col = v.fetch8();
+            a.row = v.fetch8();
+            a.width = v.fetch8();
+            a.height = v.fetch8();
+            a.framed = op != 0x47;
+            open_text_box(v, *h, a);
+            return true;
+        });
+    }
+    vm.set_op(0x81, [h](Vm& v) {  // HIDE_TEXT ($8CE60A)
+        hide_messages(v, *h);
         return true;
     });
     vm.set_op(0x51, [h](Vm& v) {  // SHOW_TEXT ($8CDDF3): Wort / 3 = Text-ID
@@ -246,6 +265,19 @@ void install_text(Vm& vm, ScriptHost& host) {
     });
     vm.set_op(0x55, [h](Vm& v) {  // CLEAR_TEXT ($8CDD71)
         close_text_box(v, *h);
+        return true;
+    });
+}
+
+void install_flight(Vm& vm, ScriptHost& host) {
+    ScriptHost* h = &host;
+    vm.set_op(0x99, [h](Vm& v) {  // MODE7_MAP ($8CEA70): sechs Ausdrücke nach $0E72-$0E7B, dann der Flug $80BC00
+        constexpr std::uint16_t kMode = 0x0E72, kBytes = 0x0E76, kHeading = 0x0E7A;
+        v.w16(kMode, v.expr());
+        for (std::uint16_t i = 0; i < 4; ++i) v.mem[kBytes + i] = static_cast<std::uint8_t>(v.expr());
+        const std::uint16_t last = v.expr();
+        v.w16(kHeading, u16((last << 8) | (last >> 8)));  // XBA
+        h->mode7_flight();
         return true;
     });
 }
@@ -284,6 +316,7 @@ void install_common_ops(Vm& vm, ScriptHost& host) {
     install_objects(vm, host);
     install_text(vm, host);
     install_calls(vm, host);
+    install_flight(vm, host);
 }
 
 }  // namespace evermore::script

@@ -62,6 +62,10 @@ public:
     // Hauptschirm, Nebenschirm, CGADSUB, CGWSEL ($82, $83 schreiben sie direkt in die Register).
     virtual void set_layers(std::array<std::uint8_t, 4> /*tm_ts_cgadsub_cgwsel*/) {}
 
+    // Mode-7-Flug ($99, $8CEA70 -> $80BC00): eine eigene Schleife des Spiels mit eigenem Lied; der Befehl hat die
+    // Argumente schon ab $0E72 abgelegt. Wer den Flug zeigt, hält den Läufer an, bis er vorbei ist.
+    virtual void mode7_flight() {}
+
     // Kartenwechsel ($8CDF5A): nach screen_off lädt das Spiel die Karte ($908E95), setzt die Figuren zurück
     // ($8FB33F), stellt Junge und Hund an (x, y) ($8FB3E5); then() startet das Kartenskript.
     // NOLINTNEXTLINE(performance-unnecessary-value-param): Überschreibungen behalten then, deshalb als Wert.

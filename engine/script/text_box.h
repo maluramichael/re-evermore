@@ -32,15 +32,17 @@ enum TextField : std::uint16_t {
     kTextPixelHeight = 0x20,
     kTextPattern = 0x26,
     kTextAttr = 0x28,
-    kTextState = 0x2A,  // Bit 0: Fenster der Skripte, Bit 1: aufgebaut
+    kTextState = 0x2A,  // Bit 0: Fenster ohne Rahmen ($47, Meldungen), Bit 1: aufgebaut
 };
 
 struct TextBoxArgs {
     int window = 0, col = 0, row = 0, width = 0, height = 0;
+    bool framed = false;  // $44-$46: mit Zierrahmen, Muster aus $0B15, linksbündig
 };
 
-// MSGBOX $47 ($8CDC79, $8CB051): Felder setzen, Fenster aufbauen (leer, Schreibposition auf Rand und erste Zeile),
-// zentriert. Wartet ein Bild, wenn seit dem letzten Warten ein NMI kam ($72); danach host.text_box().
+// MSGBOX $44-$47 ($8CDC79, $8CB051): Felder setzen, Fenster aufbauen (leer, Schreibposition auf Rand und erste
+// Zeile); $47 zentriert und ohne Rahmen. Wartet ein Bild, wenn seit dem letzten Warten ein NMI kam ($72); danach
+// host.text_box().
 void open_text_box(Vm& vm, ScriptHost& host, const TextBoxArgs& a);
 // Fenstersystem neu ($8CAED7, beim neuen Spiel und beim Laden einer Karte): Meldungszähler $0B2B/$0B2F/$0B31 = 0,
 // Textpuffer und VRAM-Kacheln der acht Fenster, Zustand +$2A = 0. Den VRAM-Teil (Kacheln $3FE/$3FF, Textfarben,
@@ -55,6 +57,7 @@ void close_text_box(Vm& vm, ScriptHost& host);
 // Text-ID.
 void queue_message(Vm& vm, ScriptHost& host, std::uint16_t id);  // $52 ($8CDD87)
 void drop_messages(Vm& vm, ScriptHost& host);                    // $5A ($8CC9A5): weg und angehalten (Bit 15)
+void hide_messages(Vm& vm, ScriptHost& host);                    // $81 ($8CC906): laufende zu, angehalten
 void resume_messages(Vm& vm, ScriptHost& host);                  // $8CC920 ($80, nach $55, $5B und dem Ringmenü)
 // $8CC906 (vor dem Ringmenü): eine laufende Meldung geht zu, Bit 15 hält die Meldungen an. Das eine Bild, das das
 // Original beim Schließen wartet ($8CB1AC), wartet der Aufrufer.
