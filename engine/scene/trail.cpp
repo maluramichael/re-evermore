@@ -42,7 +42,8 @@ std::uint8_t slant_aim(std::uint8_t dx, std::uint8_t dy) {
 }  // namespace
 
 PathCell ControlBlocks::point(unsigned at) const {
-    const auto byte = [this](unsigned a) { return m_[u16(kControlLink + a)]; };
+    // Bit 16 bleibt: absolute,X reicht über die Bankgrenze (follow_trail ohne Block).
+    const auto byte = [this](unsigned a) { return m_[(kControlLink + a) & 0x1FFFF]; };
     return {byte(at), byte(at + 1), byte(at + 2)};
 }
 
@@ -63,17 +64,20 @@ void ControlBlocks::halt(FigureRef& f) {
 
 void ControlBlocks::follow_trail(FigureRef& f, std::uint16_t x) {
     use(x);
-    const std::uint16_t flags = r16(kFollowFlags + x);
+    // Ohne Maske wie absolute,X im Original: mit x = $FFFF (kein Block, nur über DP $4E, $8FDAAD) liegen die Felder in
+    // den Kartensätzen in Bank $7F.
+    const auto field = [this, x](std::size_t at) { return peek_u16(m_, at + x); };
+    const std::uint16_t flags = field(kFollowFlags);
     if (flags & kFlagDirect) {  // $8F9D57
-        face_point(f, r16(kTargetX + x), r16(kTargetY + x));
+        face_point(f, field(kTargetX), field(kTargetY));
         if (f.get(ActorWord::MaxStep) == 0) stop_motion(f);
         return;
     }
     if (!(flags & kFlagFound)) {
         f.set(ActorWord::State, u16(f.get(ActorWord::State) & ~kStateSteered));
-        return head_open(f, r16(kTargetX + x), r16(kTargetY + x));
+        return head_open(f, field(kTargetX), field(kTargetY));
     }
-    if (u16(x + kPoint) >= r16(kFollowRead + x)) return halt(f);
+    if (u16(x + kPoint) >= field(kFollowRead)) return halt(f);
     head_along(f, x);
 }
 

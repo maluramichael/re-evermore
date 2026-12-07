@@ -42,6 +42,11 @@ constexpr std::string_view kWhyIntroBolt =
     "hängen die Plätze der Sprite-Zeichen, die Reste in unbenutzten Plätzen und die hohen OAM-Bits hinter dem letzten "
     "Eintrag ab, dazu über das Beben die Zeile 3 der Tilemaps BG1/BG2 (Spaltenpuffer $0900/$0940, außerhalb des "
     "Bildes). Mit dem Zufall des Originals ist alles gleich (tests/test_intro.cpp, set_bolt_rng)";
+constexpr std::string_view kWhyColumnBuffer =
+    "Spaltenpuffer $0900 (Tilemap-Zeile 3): das Original beschreibt ihn im Vorspann zwischen Prüfpunkt 58 und 59 mit "
+    "$E800 und behält den Wert bis in den Dschungel, im Ablauf steht dort noch $2A2A, der Wert davor, und diese Wörter "
+    "stehen an 112 bis 122 in der Tilemap; welcher Schreibzugriff dem Ablauf fehlt und ob er mit den Blitzen zu tun "
+    "hat, ist nicht nachgewiesen; das Bild ist gleich";
 constexpr std::string_view kWhyFlightRemnant =
     "Sprite-Plätze von Karte 70, die der Flug nicht belegt: dieselben Bytes wie an Prüfpunkt 101 (Blitze und Kampf), "
     "im Original wie im Ablauf unverändert (EVERMORE_E2E_DUMP); alles, was der Flug schreibt, ist gleich";
@@ -79,8 +84,7 @@ constexpr std::array<Allowed, 31> kE2eAllowed = {{
     {Allowed::Where::Vram, 102, 104, 0xE300, 0xE3C0, kWhyFlightRemnant},
     {Allowed::Where::Vram, 102, 104, 0xF181, 0xF200, kWhyFlightRemnant},
     {Allowed::Where::Vram, 102, 104, 0xF380, 0xF400, kWhyFlightRemnant},
-    // Dschungel: Spalten 16-19 der Zeile 3 aus dem Spaltenpuffer $0900, dessen Rest seit dem Beben im Vorspann steht
-    {Allowed::Where::Vram, 112, 123, 0x00E0, 0x00E8, kWhyIntroBolt},
+    {Allowed::Where::Vram, 112, 122, 0x00E0, 0x00E8, kWhyColumnBuffer},  // Spalten 16-19 der Zeile 3, BG1
 }};
 
 // Bildbereiche (Pixel, einschließlich), in denen ein Pflicht-Prüfpunkt abweichen darf; außerhalb muss das Bild gleich

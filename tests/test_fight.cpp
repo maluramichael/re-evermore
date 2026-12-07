@@ -44,6 +44,7 @@
 #include "gfx/ppu_dump.h"
 #include "scene/effects.h"
 #include "scene/player.h"
+#include "scene/steering.h"
 #include "script/memory.h"
 #include "script/vm.h"
 #include "support.h"
@@ -400,6 +401,21 @@ EVERMORE_TEST_DATA(fight_robots_attack_in_play) {
     check(shots > 0 && hp < 30, std::format("der Junge wird getroffen: {} KP", hp));
     std::printf("     Zweige ohne Nachbau: %d, zuletzt %s\n", stage.actors()->unsupported(),
                 stage.actors()->last_unsupported().c_str());
+}
+
+// $8FDAAD mit DP $4E = $FFFF (kein Steuerblock frei): $3C12,X ist $7F:3C11. Dort stehen hier die Werte von Karte 56
+// (kein fertiger Weg); in Bank $7E läge an derselben Stelle "geradewegs" ($0200).
+EVERMORE_TEST(fight_steering_without_block_reads_bank_7f) {
+    constexpr std::uint16_t kFigure = 0x40AB, kSteered = 0x0800;
+    std::vector<std::uint8_t> wram(0x20000, 0);
+    write_u16(wram, 0x3C11, 0x0200);
+    write_u16(wram, 0x13C11, 0x4800);
+    wram[kFigure + 0x0E] = 1;  // Wartezähler der Animation: in diesem Takt kein Würfeln
+    FigureRef figure(wram, kFigure);
+    figure.set(ActorWord::MaxStep, 5);
+    ControlBlocks(wram).steer(figure, 0xFFFF);
+    check((figure.get(ActorWord::State) & kSteered) == 0, "kein fertiger Weg: +$10 Bit 11 wieder aus");
+    check(figure.get(ActorWord::MaxStep) == 0, "geradeaus ohne Wurf: Schritt 0");
 }
 
 // Das geworfene Geschoss der Fluggegner im Dschungel ($90:D9E1, Takt $90DEBF): es fliegt gerade, steigt mit 24 und

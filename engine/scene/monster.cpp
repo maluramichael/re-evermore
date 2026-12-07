@@ -187,8 +187,10 @@ bool leashed(Monster& m) {
     if (cmp_negative(m.distance(home_x, home_y), limit)) return false;
     std::uint16_t x = 0;
     if (m.get(ActorWord::State) & kStateNoPath) {
-        // $8FDA8A springt am Setzen des Ziels vorbei: $8F9BC6 lenkt dann nach dem Block in DP $4E. Welcher dort steht,
-        // hängt im Original auch an der Leerlaufschleife (Rechenzeit); die Engine nimmt ihren letzten.
+        // $8FDA8A springt am Setzen des Ziels vorbei: $8F9BC6 (LDX $4E) lenkt dann nach dem Block in DP $4E, ungeprüft,
+        // auch nach dem einer anderen Figur oder nach $FFFF ($8F9852, kein Block frei; follow_trail liest dann Bank
+        // $7F). Welcher dort steht, hängt im Original auch an der Leerlaufschleife (Rechenzeit); die Engine nimmt ihren
+        // letzten.
         x = m.r16(figure_ram::kDpControl);
     } else {
         x = m.control.take_path(m.figure);

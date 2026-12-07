@@ -78,7 +78,9 @@ void JungleCheck::pass(std::uint32_t tick, Bytes wram_before) {
     ++passes_;
     const std::string got = figures(wram_before);
     if (got == it->second) return;
-    if (!bad_++) first_ = std::format("Takt {:04X}: {} statt {}", tick, got, it->second);
+    if (bad_++) return;
+    first_tick_ = tick;
+    first_ = std::format("Takt {:04X}: {} statt {}", tick, got, it->second);
 }
 
 }  // namespace evermore::test

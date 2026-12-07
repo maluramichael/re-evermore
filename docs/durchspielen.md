@@ -40,7 +40,15 @@ Der ganze Lauf braucht rund 10 Sekunden, auf einem voll ausgelasteten Rechner me
 
 ## Bekannte Lücken
 
-Zurzeit keine.
+Auf dem Weg des Autopiloten zurzeit keine. Das sagt nur etwas über diesen Weg: daneben fehlen Zweige, die er nie betritt.
+
+| Fehlt | Folge heute |
+|---|---|
+| Tod von Junge und Hund (`$9084E4`) | bei 0 KP bleibt der Junge steuerbar und die Gegner zielen weiter auf ihn; der Hund bleibt für immer stehen (`$8FD236`) |
+| Stufenaufstieg (`$8F8310`, `$8F84E5`) | wird als Zweig ohne Nachbau gemeldet |
+| Meldung zum Geld (`$8F8692`) | wird als Zweig ohne Nachbau gemeldet |
+| L oder R beim Hund (`$8FCFAD`) | der Hund tut in diesen Takten nichts |
+| der Weg aus dem Dschungel | der Slice endet im südlichen Dschungel |
 
 ## Gefunden
 

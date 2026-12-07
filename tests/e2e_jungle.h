@@ -1,5 +1,6 @@
 #pragma once
-// Der Dschungel (Karte 56) Takt für Takt im Ablauftest (tests/test_e2e.cpp): nach jedem Durchlauf die Figuren der
+// Der Dschungel (Karte 56) Takt für Takt im Ablauftest (tests/test_e2e.cpp, Untergrenze dort): nach jedem Durchlauf
+// die Figuren der
 // Zeichenkette gegen den Mitschnitt der Durchläufe (field/trace-slice/passes.txt, Format in
 // secret-of-evermore-re tools/mesen/intro_trace.lua): Lage, Zellwort, Metasprites, +$10, +$12 und Blick. Dazu der
 // Zufall vor den Figuren jedes Durchlaufs aus rng.txt des Mitschnitts fight/jungle-s10 (combat_probe.py): die
@@ -28,12 +29,14 @@ public:
     void pass(std::uint32_t tick, Bytes wram_before);
     int passes() const { return passes_; }
     int bad() const { return bad_; }
+    std::uint32_t first_tick() const { return first_tick_; }  // erster abweichender Takt, nur mit bad() > 0
     const std::string& first() const { return first_; }
 
 private:
     std::map<std::uint32_t, std::string> want_;  // Takt -> Feld ent= der Zeile
     std::map<int, std::uint64_t> rng_;           // Bild -> Zufall vor den Figuren
     int passes_ = 0, bad_ = 0;
+    std::uint32_t first_tick_ = 0;
     std::string first_;
 };
 

@@ -13,5 +13,5 @@
   "links": [{ "label": "Website", "url": "https://malura.de/projekte/re-evermore" }],
   "help": ["playtesting", "bug reports"],
   "tags": ["rpg", "engine-reimplementation"],
-  "notes": "Plays from power-on through the intro, the first fight and the escape pod flight into the jungle, compared frame by frame against the original. The monsters in the jungle do not act yet."
+  "notes": "Plays from power-on through the intro, the first fight and the escape pod flight into the jungle, compared frame by frame against the original. Dying, level-ups and the way out of the jungle are not built yet."
 }

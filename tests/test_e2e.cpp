@@ -23,7 +23,8 @@
 // der Szene (.wram, scene_memory).
 //
 // Dschungel (ab 106): Pflicht mit den Mitschnitten der Durchläufe, des ersten Kampfs und des Dschungels
-// (field/trace-slice, fight/s7, fight/jungle-s10).
+// (field/trace-slice, fight/s7, fight/jungle-s10). Die Prüfpunkte müssen ganz gleich sein; je Durchlauf ist noch nicht
+// alles gleich, dort ist der heutige Stand die Untergrenze (kE2eJunglePassesAtLeast, kE2eJungleSameBefore).
 #include <algorithm>
 #include <array>
 #include <cstdio>
@@ -101,6 +102,10 @@ constexpr int kE2eHudRowsUpTo = 94;  // ab 95 ist das HUD aus
 
 // Der Dschungel nach dem Absturz: Bild, Register, VRAM, CGRAM und OAM.
 constexpr int kE2eJungleFrom = 106, kE2eJungleTo = 123;
+// Je Durchlauf (e2e_jungle.h): so viele Durchläufe sind heute mindestens gleich, und vor diesem Takt weicht keiner ab.
+// Ab dort fliegt ein Flieger außer Sicht anders heim (docs/plan.md, S10). Beides nur anheben.
+constexpr int kE2eJunglePassesAtLeast = 1773;
+constexpr std::uint32_t kE2eJungleSameBefore = 0x594C;
 
 // Pflicht-Prüfpunkte, die im Ablauf noch nicht gleich sind, je Bereich (Nummern, einschließlich) mit dem, was abweicht,
 // und der Ursache, soweit bekannt.
@@ -199,6 +204,17 @@ struct Tally {
     int exact = 0, reached = 0;
 };
 
+// Die Lenkung ohne Steuerblock liest Kartensätze in Bank $7F (trail.cpp, follow_trail): dort steht, was der Lader des
+// Originals hinlegt.
+void check_map_records(const Checkpoint& c, const Scene& s) {
+    constexpr std::size_t kFrom = 0x13C11, kTo = 0x13C1F;  // $7F:3C11 bis $7F:3C1E
+    std::vector<std::uint8_t> want;
+    const std::span<const std::uint8_t> got = scene_memory(s);
+    check(evermore::test::read_file(c.dir / "wram.bin", want) && want.size() >= kTo && got.size() >= kTo &&
+              std::equal(want.begin() + kFrom, want.begin() + kTo, got.begin() + kFrom),
+          c.name + ": Kartensätze ab $7F:3C11 wie im Original");
+}
+
 void visit(E2eRun& run, const E2eData& d, const Checkpoint& c, const std::filesystem::path& out_dir, Tally& tally) {
     int target = 0;
     const bool reached = run_to_checkpoint(run, d, c, target);
@@ -216,6 +232,7 @@ void visit(E2eRun& run, const E2eData& d, const Checkpoint& c, const std::filesy
     if (dump_memory()) write_bytes(out_dir / (c.dir.filename().string() + ".wram"), std::as_bytes(scene_memory(s)));
     tally.exact += r.bad_pixels == 0;
     judge(c, run, target, r, s.name());
+    if (c.number == kE2eJungleTo && jungle_required(c, run)) check_map_records(c, s);
 }
 
 // Karte 70 Takt für Takt (nur mit dem Mitschnitt der Durchläufe).
@@ -227,6 +244,19 @@ void check_field_clock(const E2eRun& run) {
     check(run.trigger_frame() == kE2eContainerFrame && run.trigger_script() == kE2eContainerScript,
           std::format("Knopfauslöser des Behälters in Bild {} mit Skript ${:04X} erkannt (Orakel: {}, ${:04X})",
                       run.trigger_frame(), run.trigger_script(), kE2eContainerFrame, kE2eContainerScript));
+}
+
+// Dschungel Takt für Takt: Rückschritt gegen den heutigen Stand ist rot.
+void check_jungle_clock(const E2eRun& run, const evermore::test::JungleCheck& jungle) {
+    if (!jungle.loaded()) return;
+    const int same = jungle.passes() - jungle.bad();
+    const std::string text = std::format("Dschungel Takt für Takt: {} von {} Durchläufen wie passes.txt{}", same,
+                                         jungle.passes(), jungle.bad() ? "; zuerst " + jungle.first() : "");
+    if (!run.has_fight() || !run.has_jungle() || !run.intro_handed_over()) {
+        std::printf("     nicht Pflicht: %s\n", text.c_str());
+        return;
+    }
+    check(same >= kE2eJunglePassesAtLeast && (!jungle.bad() || jungle.first_tick() >= kE2eJungleSameBefore), text);
 }
 
 }  // namespace
@@ -253,10 +283,7 @@ EVERMORE_TEST_DATA(e2e_flow_matches_oracle) {
             "field/trace-map70/passes.txt fehlt: Karte 70 nicht Takt für Takt geprüft (secret-of-evermore-re "
             "tools/field/intro_trace.py, docs/slice.md)");
     check_field_clock(run);
-    if (d.jungle.loaded())
-        std::printf("     Dschungel Takt für Takt: %d von %d Durchläufen wie passes.txt%s\n",
-                    d.jungle.passes() - d.jungle.bad(), d.jungle.passes(),
-                    d.jungle.bad() ? ("; zuerst " + d.jungle.first()).c_str() : "");
+    check_jungle_clock(run, d.jungle);
     if (d.first_fight.loaded()) d.first_fight.report();
     evermore::test::progress("e2e_checkpoints_pixel_exact", tally.exact, static_cast<long long>(d.cps.size()));
 }
