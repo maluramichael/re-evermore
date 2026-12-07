@@ -127,6 +127,12 @@ EVERMORE_TEST_DATA(autopilot_showcase_hidden) {
     check(autopilot::lingering(end, 3600), "-showcase-hold: offen bis zum Schließen");
     end.visible = false;
     check(!autopilot::lingering(end, 10.1), "versteckt hält nichts offen");
+    autopilot::ShowcaseOptions film;
+    check(autopilot::showcase_frame_seconds(60, film, false) == 1.0 / 60 &&
+              autopilot::showcase_frame_seconds(60, film, true) == 1.0 / (60 * autopilot::kShowcaseFilmSpeed),
+          "Filme im Zeitraffer, das Spiel im Originaltempo");
+    film.sound = true;
+    check(autopilot::showcase_frame_seconds(60, film, true) == 1.0 / 60, "mit Ton kein Zeitraffer im Film");
 }
 
 EVERMORE_TEST_DATA(autopilot_plays_the_slice) {

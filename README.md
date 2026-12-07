@@ -91,7 +91,7 @@ The autopilot plays the part of the game that exists so far in one run, from pow
 
 ```
 evermore.exe -rom <file> -autopilot tests\playthrough     # headless, silent, a few seconds, exit code 0 or 1
-evermore.exe -rom <file> -showcase -showcase-speed 4       # watch the same run in a window that never takes focus; closes after 10 s (-showcase-hold keeps it)
+evermore.exe -rom <file> -showcase -showcase-speed 4       # watch the same run in a window that never takes focus, films fast-forwarded; closes after 10 s (-showcase-hold keeps it)
 ```
 
 The architecture (layers, modules, data flow) is described in [docs/architecture.md](docs/architecture.md).

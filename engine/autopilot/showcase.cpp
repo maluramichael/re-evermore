@@ -1,5 +1,6 @@
 #include "autopilot/showcase.h"
 
+#include <algorithm>
 #include <chrono>
 
 #include "debug/debug_text.h"
@@ -27,15 +28,14 @@ WindowOptions window_options(const ShowcaseOptions& watch) {
 // Zuschauer: zeichnet jedes Logikbild im Takt und beendet den Lauf bei Esc, Schließen oder nach quit_after.
 class Screen {
 public:
-    Screen(const ShowcaseOptions& watch, int logic_hz)
-        : watch_(watch), window_(window_options(watch)), frame_(1.0 / (logic_hz * watch.speed)) {
+    Screen(const ShowcaseOptions& watch, int logic_hz) : watch_(watch), window_(window_options(watch)), hz_(logic_hz) {
         if (watch_.opened) watch_.opened(window_.hwnd());
     }
 
     // Nach jedem Logikbild. false: abbrechen.
     bool show(const game::Game& game, const std::string& caption) {
         window_.present(showcase_picture(game, caption));
-        due_ += frame_;
+        due_ += showcase_frame_seconds(hz_, watch_, game.flow().film_running());
         if (seconds() - due_ > kMaxLag) due_ = seconds();
         while (open()) {
             const double wait = due_ - seconds();
@@ -63,11 +63,16 @@ private:
     Window window_;
     game::TickWaiter waiter_;
     const std::chrono::steady_clock::time_point begin_ = std::chrono::steady_clock::now();
-    const double frame_;  // Sekunden je Logikbild
-    double due_ = 0;      // wann das nächste dran ist, ab begin_
+    const int hz_;    // Logikbilder je Sekunde im Originaltempo
+    double due_ = 0;  // wann das nächste dran ist, ab begin_
 };
 
 }  // namespace
+
+double showcase_frame_seconds(int logic_hz, const ShowcaseOptions& watch, bool film) {
+    const bool fast = film && !watch.sound;
+    return 1.0 / (logic_hz * (fast ? std::max(watch.speed, kShowcaseFilmSpeed) : watch.speed));
+}
 
 bool lingering(const ShowcaseOptions& watch, double since) {
     return (watch.hold && watch.visible) || since < watch.linger;

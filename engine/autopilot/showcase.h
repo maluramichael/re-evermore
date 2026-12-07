@@ -4,7 +4,8 @@
 // den Lauf nicht, Esc und Schließen beenden ihn. Oben rechts stehen der Schritt des Wegs (step in der Route,
 // docs/plan.md) und die Zahl der Hilfen, am Ende "fertig, Hilfen: n" für kShowcaseLinger Sekunden, dann endet der
 // Lauf von selbst (mit hold erst beim Schließen). Jedes Logikbild wird gezeichnet, auch im Zeitraffer. Ton nur auf
-// ausdrücklichen Wunsch.
+// ausdrücklichen Wunsch. Filme (Logo, Titel, Vorspann) laufen ohne Ton im Zeitraffer, damit man gleich das Spielen
+// sieht (07.12.2026); die Takte bleiben dieselben.
 #include <windows.h>
 
 #include <functional>
@@ -17,6 +18,7 @@
 namespace evermore::autopilot {
 
 constexpr int kMaxShowcaseSpeed = 64;
+constexpr int kShowcaseFilmSpeed = 16;  // Mindesttempo in Filmen: der Vorspann in rund 20 s
 constexpr double kShowcaseLinger = 10;  // Sekunden Schlussbild
 
 struct ShowcaseOptions {
@@ -31,6 +33,8 @@ struct ShowcaseOptions {
     std::function<void(HWND)> opened;
 };
 
+// Sekunden je Logikbild; film: es läuft gerade eine Filmszene (game::Flow::film_running).
+double showcase_frame_seconds(int logic_hz, const ShowcaseOptions& watch, bool film);
 // Ob das Schlussbild since Sekunden nach dem Ende noch steht. Versteckt kann niemand schließen: hold zählt dort nicht.
 bool lingering(const ShowcaseOptions& watch, double since);
 // Das gezeigte Bild: Spielbild mit der Einblendung oben rechts.
