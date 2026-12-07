@@ -22,6 +22,10 @@ constexpr Tables kDogTables = {{0x8C98AA, 0x8C98B4}, {0x8C9A66, 0x8C9A70}, {0x8C
                                {0x8C9B44, 0x8C9B4E}, {0x8C9454, 0x8C945E}, {0x8C9376, 0x8C9380}};
 
 constexpr std::uint16_t kMaxHitPoints = 999, kMaxChance = 99;
+// Bits, die die zweite Tabelle wählen: in $2261 (maximale HP), $2262 (Verteidigung, Treffsicherheit) und $2263
+// (Angriff, Ausweichen, magische Verteidigung).
+constexpr std::uint16_t kOtherMaxHp = 0x0040, kOtherDefense = 0x0080, kOtherHit = 0x0001;
+constexpr std::uint16_t kOtherAttack = 0x0001, kOtherEvade = 0x0002, kOtherMagic = 0x0004;
 constexpr std::uint16_t kBazooka = 0x1A, kButtBonus = 0x12, kArmorBoost = 0x0020;
 constexpr std::uint16_t kStrongCollar = 0x000C, kCollarAttack = 0x0050, kCollarDefense = 0x00FA;
 // Waffendaten: Zeiger je Waffe ($C4:3EB4) und je Munitionssorte ($C4:3ECE) in Bank $C4, Art je Waffe ($C5:0042).
@@ -61,12 +65,12 @@ PartyValues party_values(PartyMember who, const PartyGear& gear, const CombatRom
         return rom.word((other ? table.other : table.base) + 2u * gear.level);
     };
     PartyValues v;
-    v.max_hp = capped(row(t.max_hp, (gear.flags2261 & 0x0040) != 0), kMaxHitPoints);
-    v.attack = wrap16(row(t.attack, (gear.flags2263 & 0x0001) != 0) + gear.attack_bonus);
-    v.defense = wrap16(row(t.defense, (gear.flags2262 & 0x0080) != 0) + gear.defense_bonus);
-    v.magic_defense = wrap16(row(t.magic_defense, (gear.flags2263 & 0x0004) != 0) + gear.magic_defense_bonus);
-    v.hit = capped(wrap16(row(t.hit, (gear.flags2262 & 0x0001) != 0) + gear.hit_bonus), kMaxChance);
-    v.evade = capped(wrap16(row(t.evade, (gear.flags2263 & 0x0002) != 0) + gear.evade_bonus), kMaxChance);
+    v.max_hp = capped(row(t.max_hp, (gear.flags2261 & kOtherMaxHp) != 0), kMaxHitPoints);
+    v.attack = wrap16(row(t.attack, (gear.flags2263 & kOtherAttack) != 0) + gear.attack_bonus);
+    v.defense = wrap16(row(t.defense, (gear.flags2262 & kOtherDefense) != 0) + gear.defense_bonus);
+    v.magic_defense = wrap16(row(t.magic_defense, (gear.flags2263 & kOtherMagic) != 0) + gear.magic_defense_bonus);
+    v.hit = capped(wrap16(row(t.hit, (gear.flags2262 & kOtherHit) != 0) + gear.hit_bonus), kMaxChance);
+    v.evade = capped(wrap16(row(t.evade, (gear.flags2263 & kOtherEvade) != 0) + gear.evade_bonus), kMaxChance);
     if (who == PartyMember::Boy) add_weapon(gear, rom, v);
     v.defense = wrap16(v.defense + armor_bonus(gear, rom));
     if (who == PartyMember::Dog && gear.dog_collar == kStrongCollar) {

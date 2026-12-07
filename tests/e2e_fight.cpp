@@ -21,8 +21,9 @@ struct Watched {
     int bytes;
 };
 // Lied $0E4D, Waffe $0ABA, Angriff $0A3F, Kolbenschlag $146A, Munition $2345, besiegte Roboter $2865, Erfahrung des
-// Jungen $0A49, Geld $0AC6, HP von Junge und Robotern.
-constexpr std::array<Watched, 11> kWatched = {{{"Lied $0E4D", 0x0E4D, 1},
+// Jungen $0A49, Geld $0AC6, HP von Junge und Robotern; von den Robotern auch Zustand +$10, Ladung +$2E und Leine +$40
+// (ihre Startwerte, wenn das Skript sie anlegt).
+constexpr std::array<Watched, 17> kWatched = {{{"Lied $0E4D", 0x0E4D, 1},
                                                {"Waffe $0ABA", 0x0ABA, 2},
                                                {"Angriff $0A3F", 0x0A3F, 2},
                                                {"Kolbenschlag $146A", 0x146A, 2},
@@ -32,7 +33,13 @@ constexpr std::array<Watched, 11> kWatched = {{{"Lied $0E4D", 0x0E4D, 1},
                                                {"Geld $0AC6", 0x0AC6, 4},
                                                {"HP Junge", 0x4EB3, 2},
                                                {"HP Roboter 2", 0x3F2B, 2},
-                                               {"HP Roboter 3", 0x3FB9, 2}}};
+                                               {"HP Roboter 3", 0x3FB9, 2},
+                                               {"Zustand Roboter 2", 0x3F11, 2},
+                                               {"Zustand Roboter 3", 0x3F9F, 2},
+                                               {"Ladung Roboter 2", 0x3F2F, 2},
+                                               {"Ladung Roboter 3", 0x3FBD, 2},
+                                               {"Leine Roboter 2", 0x3F41, 2},
+                                               {"Leine Roboter 3", 0x3FCF, 2}}};
 constexpr std::size_t kChain = 0x3DDF, kNext = 0x5E;
 constexpr int kChainWatched = 8;
 

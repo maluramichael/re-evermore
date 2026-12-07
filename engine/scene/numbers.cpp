@@ -20,6 +20,9 @@ constexpr std::size_t kPass = 0x0B19, kNmiCount = 0x0100, kCameraX = 0x0059, kCa
 // Skripte in Bank $90: Paare (Routine, Bilder) ab Zeiger + 4. Ab $D68E nimmt eine Zahl nichts mehr dazu.
 constexpr std::uint32_t kScriptBank = 0x900000, kGlyphTable = 0x90D640, kGlyphBank = 0xCD0000;
 constexpr std::uint16_t kNumberScript = 0xD67A, kMissScript = 0xD69E, kOldFrom = 0xD68E;
+// Die Routinen der Schritte ($90:D6B0-$90:D766). Die ersten vier ($90:D6B2 bis $90:D706) stellen nur die Farbblende.
+constexpr std::uint16_t kOwnColor = 0xD6B2, kFadeBlack = 0xD6E7, kFlashWhite = 0xD6F5, kFlashBack = 0xD706;
+constexpr std::uint16_t kWait = 0xD6B0, kSpread = 0xD70E, kFly = 0xD71C, kGather = 0xD755;
 constexpr std::uint8_t kMissGlyph = 0x1E, kMissRise = 0x14;
 constexpr std::uint8_t kFirstRise[kMaxDigits] = {0x12, 0x14, 0x16, 0x11, 0x15};
 // Große Werte haben größere Ziffern ($90D945).
@@ -111,7 +114,7 @@ bool color_routine(std::span<std::uint8_t> w, std::size_t s, std::uint16_t routi
         return true;
     };
     switch (routine) {
-        case 0xD6B2: {  // eigene Farbe; Zahlen anderer Farbe verschwinden
+        case kOwnColor: {  // eigene Farbe; Zahlen anderer Farbe verschwinden
             const std::uint16_t color = r16(w, s + kColor);
             if (color != r16(w, kFrom)) {
                 w16(w, kFrom, color);
@@ -120,11 +123,11 @@ bool color_routine(std::span<std::uint8_t> w, std::size_t s, std::uint16_t routi
             }
             return fade(color, 1, 0xFFFF);
         }
-        case 0xD6E7:
+        case kFadeBlack:
             return fade(0, 0, 8);
-        case 0xD6F5:
+        case kFlashWhite:
             return fade(0x7FFF, 0, 0x0010);
-        case 0xD706:
+        case kFlashBack:
             w16(w, kStep, 0xFFF0);
             return true;
         default:
@@ -136,20 +139,20 @@ bool color_routine(std::span<std::uint8_t> w, std::size_t s, std::uint16_t routi
 void frame_routine(std::span<std::uint8_t> w, const SpriteRom& rom, std::size_t s, std::uint16_t routine,
                    std::vector<SpriteDraw>& draws) {
     switch (routine) {
-        case 0xD6B0:  // warten
+        case kWait:
             return;
-        case 0xD70E:  // die Ziffern gehen auseinander, in jedem zweiten Durchlauf einen Punkt
+        case kSpread:  // die Ziffern gehen auseinander, in jedem zweiten Durchlauf einen Punkt
             if (!(r16(w, kPass) & 1)) ++w[s + kSpacing];
             break;
-        case 0xD71C:
+        case kFly:
             break;
-        case 0xD755:  // sie laufen zusammen, in jedem zweiten Bild ($0100 zählt die NMIs); dann ist der Platz frei
+        case kGather:  // sie laufen zusammen, in jedem zweiten Bild ($0100 zählt die NMIs); dann ist der Platz frei
             if (!(w[kNmiCount] & 1)) {
                 --w[s + kSpacing];
                 if (w[s + kSpacing] & 0x80) return w16(w, s + kScript, 0);
             }
             return draw(w, rom, s, draws);
-        default:  // $D766 und Unbekanntes: frei
+        default:  // $90:D766 und Unbekanntes: frei
             return w16(w, s + kScript, 0);
     }
     bounce(w, s);
