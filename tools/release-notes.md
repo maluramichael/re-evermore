@@ -1,11 +1,10 @@
 From power-on to the jungle. This build of re-evermore plays the start of Secret of Evermore from your own ROM (English Europe release): logo and title, name entry, the 1965 prologue, the first map in Omnitopia, the fight against the two guard robots, the escape pod flight and the crash into the jungle.
 
-**New since v0.3.0:**
-- The creatures in the jungle act: they walk around, flying ones and rooted plants included, and attack. The dog joins the fight.
-- The jungle up to the point where you take control and walk on matches the original at every recorded checkpoint, and framed text windows roll up when they close.
+**New since v0.4.0:**
+- The boy and the dog can die. A fallen dog lies down and trails after the boy.
+- When the boy falls, the game over plays as in the original. In the jungle you confirm your name and start again there; elsewhere the game restarts at the logo. In the first fight the first death heals the boy, as in the original.
 
 **Known limits:**
-- Nobody dies. At 0 HP the boy can still be steered and enemies keep attacking him; a dog at 0 HP stays where it is for good.
 - Level-ups, the message for money drops and the L and R buttons for the dog are not built.
 - The way out of the jungle is not built, so the game ends in the southern jungle.
 - The attacks of the jungle creatures and of the dog follow the original code but have not been compared with the original in play.

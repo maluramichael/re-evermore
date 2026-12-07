@@ -262,6 +262,26 @@ Treffer erkennt das Orakel daran, dass ein HP-Wert (Junge, Hund `$7E4F37`, Monst
 
 Der erste Schuss traf mit voller Ladeleiste; das Spiel zeigt dabei eine dreistellige Schadenszahl (in einem Erkundungslauf "156"), das HP-Feld fällt aber nur bis 0. Die übrigen Schüsse kamen alle 40 Frames bei halb voller Ladeleiste. `hits.csv` enthält außerdem Einträge mit `hp_before` 1 außerhalb des Kampfs (Frames 1751, 8790, 9375, 23686): Objekte der Zwischenszenen, die entfernt werden, keine Treffer. Während der Zwangsaustastung zählt das Orakel nicht (Kartenwechsel setzen die Slots zurück). Ob die vier Wörter wirklich der einzige Zufall im Schaden sind, ist nicht geprüft; geprüft ist nur, dass sie und die Zahl der Schritte bei gleichen Eingaben gleich bleiben.
 
+## Tod
+
+Der Orakellauf stirbt nie. Die Mitschnitte macht `tools/oracle/death_probe.py` (re-evermore) ab einem Prüfpunkt: das Lua-Skript setzt KP im WRAM auf 1, ein Roboter trifft (Karte 70) oder das Skript setzt den Treffer selbst (Dschungel). Ablage `.local/death/<Fall>`, Kommandos im Kopf von `tests/test_death.cpp`.
+
+**Wenn eine Figur auf 0 KP fällt** (Opcode `$4F` der Reaktionsfolge, `$9084AC`):
+
+- Hat die Figur ein Todesskript (`+$68` Bit `$0200`, Adresse `+$66`), läuft nur das Skript, und das Bit ist weg. Auf Karte 70 heilt es den Jungen um 30 (`$1B6C`, Opcode `$95`, `$8FC03A`): der erste Tod im ersten Kampf ist keiner. Im Dschungel (Karte 56, `$17AC`) setzt es Flag `$496`.
+- Die Folge ruft `$4F` ein zweites Mal. Ohne Skript (`$9084E4`) folgt der Tod: Wiederbelebung, wenn `+$AC` gesetzt ist (`$919759`), sonst Palette zurück und Zustände weg (`$91BA16`). Der Junge schreibt `$143E` (`$908559`).
+- Der Hund bleibt liegen (`$8FD236`: Verhalten `$0A`, Aktion `$1449`) und läuft dem Jungen nach, wenn der weit weg ist, mit den Abständen 13/10/8/4 (enge Räume 4/3/3/1). Er bleibt tot.
+
+**Game Over** (`$8EE124`, beginnt mit dem nächsten Durchlauf, `$8EE41F`; ohne sichtbares Bild gleich der Neustart):
+
+1. HUD, Meldungen und Beben weg, ein Hund ohne eigenen Namen heißt "his dog", die Musik blendet aus.
+2. 32 Schritte lang Farben 16 bis 223 nach Schwarz, gerechnet aus einer Kopie des Palettenpuffers (`$7FB400`) zurück in den Puffer. Läufer und Figuren stehen.
+3. Nur BG3 und Sprites, Lied `$17`, Junge und Hund liegen, Text `$C50723` "Sadly, ... never came back...".
+4. 32 Schritte lang Junge, Hund und HUD-Farben nach Schwarz, dann Warten auf einen Knopf, dann dunkel (`$8EE53B`).
+5. Mit Flag `$496`: Flags `$493` bis `$495`, Namenseingabe mit dem alten Namen (`$808C02`), neues Spiel mit Flag `$499`, das gleich wieder im Dschungel beginnt. Sonst Neustart (`$8084C9`): Logo, mit Knopf überspringbar, Titel.
+
+Stirbt erst der Hund und dann der Junge, ist es dasselbe Game Over.
+
 ## Ringmenü
 
 Bisher gibt es zwei Ringe: den Statusring (Player Status, Weapon Skill, Targeting, Window Edit, Control Prefs) und den Waffenring mit der Bazooka. Jede Seite hat einen Prüfpunkt (`ring-*` für den Ring mit dem gewählten Eintrag, `ring-seite-*` für die Seite). Seiten sind BG-Modus 4 und werden in der Austastung aufgebaut; das Orakel wartet, bis Modus 4 und volle Helligkeit 20 Frames lang stehen. Weapon Skill hat drei Seiten (Swords, Axes, Spears, mit R), Player Status zeigt "R OTHER PLAYER", der Hund fehlt aber noch. Targeting ist keine eigene Seite, sondern ein Zielcursor auf dem Feld (Titel "Guardbot"). Die Roboter stehen, solange der Ring offen ist, und bewegen sich zwischen den Seiten weiter; HDMA, IRQs oder Registerwechsel mitten im Bild gibt es auch im Menü nicht.
