@@ -82,7 +82,8 @@ function Invoke-Tests([string]$mode) {
 	$gated = $gate.WaitOne(1800000)
 	if (-not $gated) { Write-Host "nach 30 min noch zwei andere Builds, baue trotzdem" }
 	# -k 0: alle Fehler eines Laufs zeigen, nicht nur den ersten.
-	$target = if (@($BuildTarget).Count) { @("--target") + @($BuildTarget) } else { @() }
+	$targets = @($BuildTarget | Where-Object { $_ })   # auch "" aus einem älteren Projektblock heißt: alles
+	$target = if ($targets.Count) { @("--target") + $targets } else { @() }
 	try { & $script:cmakeExe --build $dir -j 4 @target -- -k 0 | Out-Host; $built = $LASTEXITCODE }
 	finally {
 		if ($gated) { $null = $gate.Release() }; $gate.Dispose()
