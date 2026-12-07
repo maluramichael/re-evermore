@@ -2,7 +2,7 @@
 
 Das Orakel ist der Maßstab für Slice 1 (`docs/plan.md`, Schritt S0): ein Mesen2-Lauf ab dem Einschalten mit festen, frame-genauen Eingaben, der an benannten Prüfpunkten den kompletten Zustand der Maschine ablegt. Jeder Schritt S1 bis S10 gilt als fertig, wenn Bild und Zustand am Prüfpunkt gleich dem Orakel sind.
 
-- Lua-Skript mit den Eingaben: `secret-of-evermore-re/tools/mesen/slice_oracle.lua` (Liste `STEPS` am Ende)
+- Lua-Skript mit den Eingaben: `secret-of-evermore-re/tools/mesen/slice_oracle.lua` (Liste `STEPS` am Ende; bis Prüfpunkt 133, auf Karte 92 vor dem Hinterhalt der Raptoren)
 - Treiber: `secret-of-evermore-re/soe/slice.py`
 - Ablage: `re-evermore/.local/oracle/` (nicht im Repo, enthält Spieldaten)
 
@@ -222,6 +222,22 @@ Prüfpunkte am besten über den Namen ansprechen: die Nummern verschieben sich, 
 | `121-dschungel-kontrolle` | 27236 | 7 | 56 | 9 | 1 | `0F` | Skript zu Ende, Spieler hat die Kontrolle |
 | `122-dschungel-schritte-1` | 27254 | 18 | 56 | 9 | 1 | `0F` | Junge bei (552, 1080) |
 | `123-dschungel-schritte-2` | 27328 | 74 | 56 | 9 | 1 | `0F` | Junge bei (552, 968), Kamera nach oben gescrollt |
+| `124-dschungel-wittern` | 27429 | 101 | 56 | 9 | 1 | `0F` | L gehalten: der Hund wittert |
+| `125-dschungel-wittern-r` | 27490 | 61 | 56 | 9 | 1 | `0F` | R gehalten |
+| `126-dschungel-weg-west` | 27895 | 405 | 56 | 9 | 1 | `0F` | Weg zum Ausgang, Junge bei (520, 728), ein Flieger greift den Hund an |
+| `127-dschungel-weg-mitte` | 28200 | 305 | 56 | 9 | 1 | `0F` | Junge bei (696, 432) |
+| `128-dschungel-ausgang` | 28632 | 432 | 56 | 9 | 1 | `0F` | unterhalb des Ausgangs |
+| `129-raptor-einblenden` | 28728 | 96 | 92 | 9 | 1 | `01` | Karte 92, Helligkeit 1 |
+| `130-raptor-karte` | 28742 | 14 | 92 | 9 | 1 | `0F` | volle Helligkeit |
+| `131-raptor-szene` | 28803 | 61 | 92 | 9 | 1 | `0F` | Junge und Hund sind hereingelaufen |
+| `132-raptor-kontrolle` | 28952 | 149 | 92 | 9 | 1 | `0F` | Skriptliste leer, der Spieler steuert |
+| `133-raptor-schritte` | 28979 | 27 | 92 | 9 | 1 | `0F` | Junge bei (232, 321), vor dem Hinterhalt (Auslöser y 240 bis 255) |
+
+Die Prüfpunkte 124 bis 133 stammen aus einem Lauf ab dem Spielstand von Prüfpunkt 123 (`soe.slice --from dschungel-schritte-2`). Weil jeder `--from`-Lauf `trace.csv` neu schreibt, liegt er in einem eigenen Ordner und seine Ablage unter `.local/oracle/s11/` (Prüfpunkte, `trace.csv`, `hits.csv`); der Ablauftest hängt sie an. Ein ganzer Lauf ab dem Einschalten legt alle 133 direkt in `.local/oracle/`.
+
+```
+uv run python -m soe.slice --from dschungel-schritte-2 --out <re-evermore>/.local/oracle-s11   # vorher 123-dschungel-schritte-2 dorthin kopieren
+```
 
 Prüfpunkte innerhalb einer Textbox liegen eine gemessene Zahl von Frames nach dem Beginn des Skript-Abschnitts, wenn der Text vollständig dasteht. Im Dschungel warten die Textboxen auf einen Knopf; dort drückt das Orakel alle 148 Frames B und legt den Prüfpunkt kurz vor jedem Druck ab. Die übrigen Prüfpunkte hängen an Zuständen: Palettensumme (Squaresoft), Karte, Lied, Helligkeit, Kameraposition, Position des Jungen, Cursor der Event-Skript-VM (DP `$82`-`$84`), Cursor der Namenseingabe, Text des Menütitels (`$7E05B1`), HP der Gegner.
 
@@ -241,6 +257,9 @@ Danach läuft der Vorspann ohne Eingabe, auch alle Textboxen. Ab der ersten spie
 - Ab Frame 22229 läuft wieder alles von selbst: Sieg, zweite Welle, Fluchtkapsel, Flug, Absturz, Dschungel bis zur ersten Textbox.
 - Frame 25455-27232: B alle 148 Frames für die 13 Textboxen im Dschungel.
 - Frame 27238-27328: die ersten zwei Wegpunkte der Route Richtung Ausgang (links, dann oben).
+- Frame 27329-27490: L 100 Bilder halten, dann R 60 (der Hund wittert, kein anderer Effekt).
+- Ab Frame 27510: zwölf Wegpunkte zum Ausgang im Nordosten (`walkTo`, die Punkte stehen in `STEPS`), dann nach oben, bis Karte 92 lädt. Die Punkte stammen aus einer Suche mit dem Bewegungscode der Engine, die die Pflanzen meidet. Unterwegs verliert der Junge einmal 6 HP; der Lauf kämpft nicht.
+- Auf Karte 92 ohne Eingaben, bis die Skriptliste 30 Bilder leer ist, dann nach oben bis y 320.
 
 ## Kampf
 
@@ -335,10 +354,12 @@ uv run python tools/field/intro_trace.py <re-evermore>/.local/field/trace-map70 
 
 (Das Orakel läuft ab dem Spielstand von Prüfpunkt 72 mit denselben Eingaben bis Prüfpunkt 101, den letzten auf Karte 70, eine Mesen-Instanz, gut eine Minute.) Derselbe Aufruf mit `trace-slice` als Ordner und `123` statt `101` zeichnet die Durchläufe bis in den Dschungel auf (gut zwei Minuten); die Tests nehmen `field/trace-slice`, wenn es sie gibt. Die Engine ruckelt nie: verglichen wird Durchlauf für Durchlauf über den Zähler `$0B19` beider Seiten (ein Skriptbefehl, der ein Bild wartet, bringt ein Bild ohne Durchlauf), Tasten und Prüfpunkte aus dem Bild F des Orakels gehören zu dem Durchlauf, der bis F begonnen hat (`tests/test_e2e.cpp`, `E2eRun::run_to_field`). Den Zufall vor den Figuren jedes Durchlaufs setzt der Vergleich aus `trace.csv` (`GameSetup::map_seam`). Ohne den Mitschnitt sind die Prüfpunkte ab 75 nur Bericht.
 
-Im Dschungel (106 bis 123) braucht der Vergleich dazu den Zufall vor den Figuren (`rng.txt`) und die Weite der Wegsuche (`frames.bin`) aus `.local/fight/jungle-s10`, im Ordner `secret-of-evermore-re` erzeugt mit:
+Bis auf Karte 92 (Prüfpunkt 133) heißt der Ordner `field/trace-s11`: derselbe Aufruf mit `raptor-schritte` statt `101`.
+
+Im Dschungel (106 bis 133) braucht der Vergleich dazu den Zufall vor den Figuren (`rng.txt`) und die Weite der Wegsuche (`frames.bin`) aus `.local/fight/jungle-s11`, im Ordner `secret-of-evermore-re` erzeugt mit:
 
 ```
-uv run python tools/field/combat_probe.py <re-evermore>/.local/fight/jungle-s10 <re-evermore>/.local/oracle 105-absturz dschungel-schritte-2 CMB_FROM=24939 CMB_TO=27330 CMB_DUMP=0000-01FF,0A00-0BFF,0E00-0FFF,2200-29FF,3364-3DE4,3DE5-4E88,4E89-50A6,6387-66FF,1460-146F
+uv run python tools/field/combat_probe.py <re-evermore>/.local/fight/jungle-s11 <re-evermore>/.local/oracle 105-absturz raptor-schritte CMB_FROM=24939 CMB_TO=28982 CMB_DUMP=0000-01FF,0A00-0BFF,0E00-0FFF,2200-29FF,3364-3DE4,3DE5-4E88,4E89-50A6,6387-66FF,1460-146F
 ```
 
 ## Was der Slice braucht
@@ -367,7 +388,8 @@ Grafik und Daten: `assets.csv` im Ablageordner listet jeden Aufruf des Dekompres
 
 Bis zum Dschungel gibt es keinen Speicherpunkt, und der Hund bekommt keinen Namen (er heißt bis dahin "The Dog", siehe `secret-of-evermore-re/docs/save.md`). Aus den Skripten und Texten des Spiels:
 
-- Karte 56 hat einen Ausgang bei den Zellen (16-18, 64-68), 16 Pixel je Zelle: Skript `$948429` wechselt zu Karte 92 ("Raptor"), wenn das Ereignis-Flag `$3E` nicht gesetzt ist, sonst zu Karte 37 ("FE VILLAGE"). Eine Breitensuche über das Kollisions-Nibble der Karte (`$7F0000`, Wort 2 & `$0F` = 0) findet einen Weg von der Landestelle (Zelle 36/67) dorthin über 104 Zellen. Das Orakel geht die ersten zwei Abschnitte; am dritten (nach rechts bei Zelle 35/60) bleibt der Junge hängen, und im Dschungel greifen Gegner an (Junge in einem Erkundungslauf 29 auf 22 HP). Das Nibble allein beschreibt die Kollision also nicht vollständig (Objekte aus `LOAD_NPC_B` im Einstiegsskript, Teilzellen).
+- Karte 56 hat ihren Ausgang im Nordosten, Kartenpixel x 752 bis 815, y 80 bis 111 (Auslösereinträge sind {y0, x0, y1, x1}, minus den Versatz aus den Kopfbytes 0 und 1, `$8FAC7F`): Skript `$948429` wechselt zu Karte 92 ("Raptor"), wenn das Ereignis-Flag `$3E` nicht gesetzt ist, sonst zu Karte 37 ("FE VILLAGE"). Der zweite Ausgang am Westrand führt zur Hütte des Alchemisten (Karte 51).
+- Karte 92: Eintritt unten bei (232, 408). Wer nach y 240 bis 255 läuft, löst den Hinterhalt der Raptoren aus (Skript `$948B88`: vier Raptoren, Kampf, danach Geld); der Ausgang oben setzt Flag `$3E` und führt ins Dorf. Stirbt der Junge im Hinterhalt, wechselt sein Todesskript (`$94941B`) auf Karte 81 statt ins Game Over.
 - Speichern: Text 789 ("Well, now that you're both safe in our friendly village... you can save your game! OK? Sure. / No") steht bei `$95D877`, nach den Texten 783-788 ("Are you OK, kid? You took quite a beating out there!", "The raptors got you!", "That's my dog!"). Das ist das Dorf von Fire Eyes nach der Szene mit den Raptoren.
 - Hund benennen: Texte 856-859 ("What's his name?", "His name? It's...", Name, "That's... original.") mit dem Befehl `NAME_INPUT` (`$7F`, Argument 3) direkt nach Text 857 bei `$95DD4F`, ebenfalls im Dorf.
 
@@ -383,7 +405,7 @@ Beides ist der nächste Schritt für das Orakel. Ein Titelmenü mit Spielstand g
 
 ## Offen
 
-- **Speicherpunkt, Titelmenü mit Spielstand, Laden, Hund benennen:** nicht erreicht, siehe oben. Weg dorthin: Route über Karte 56 zum Ausgang nach Karte 92 mit besserer Kollision (Objekte) und Kampf gegen die Dschungel-Gegner, dann Karte 92 und das Dorf (Karte 37).
+- **Speicherpunkt, Titelmenü mit Spielstand, Laden, Hund benennen:** nicht erreicht, siehe oben. Weg dorthin: der Hinterhalt der Raptoren auf Karte 92, dann das Dorf (Karte 37).
 - **HDMA-Zeilen:** der Dekoder (`decodeHdma`) ist eingebaut, aber ungeprüft, weil der Slice kein HDMA nutzt. "Ab Bildzeile `line`" ist eine Annahme.
 - **Mitten-im-Bild-Schreibzugriffe** sind nur in Reihenfolge erfasst, ohne Zeile.
 - **Zufall im Kampf:** die Rolle von `$0133`-`$0139` im Schaden ist nicht geprüft.

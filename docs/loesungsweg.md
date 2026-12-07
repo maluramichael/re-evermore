@@ -13,10 +13,13 @@ Der Weg in Spielreihenfolge, so weit die Engine ihn hat. Beleg je Schritt: **gef
 | 7 | Beide Guardbots besiegen: auf eine Linie mit ihnen laufen, hinsehen, B. Danach Siegesszene (Lied 26) | gefahren, Komplettlösung |
 | 8 | Weitere Guardbots, Flucht zur Kapsel, Flug, Absturz: alles ohne Eingaben bis in den Dschungel | gefahren |
 | 9 | Im Dschungel die Textfenster mit B weiterschalten, bis der Spieler wieder steuert; loslaufen | gefahren |
-| 10 | Südlicher Dschungel: nach Norden, dann Nordosten zum Ausgang des Walds; mit L und R wittert der Hund Zutaten | Komplettlösung, noch nicht gebaut |
+| 10 | Südlicher Dschungel: mit gehaltenem L oder R läuft der Hund zu einer Stelle, an der es etwas zu finden gibt (Knopf B davor) | Orakel (Hund), Skript (Fundstellen) |
+| 11 | Nach Norden, dann Nordosten zum Ausgang (Kartenpixel x 752 bis 815, y 80 bis 111). Pflanzen lassen sich umgehen, Fliegern kaum. Der Ausgang am Westrand führt nur zur Hütte des Alchemisten | gefahren, Komplettlösung, Skript |
+| 12 | Karte der Raptoren (92): kurze Szene, dann steuert der Spieler wieder | gefahren |
+| 13 | Nach Norden: Hinterhalt von vier Raptoren, danach oben hinaus ins Dorf | Skript, noch nicht gebaut |
 
 ## Quellen
 
-- RPGClassics, Secret of Evermore Walkthrough: <http://shrines.rpgclassics.com/snes/soe/walkthrough.shtml> (gelesen am 07.12.2026). Zum Anfang knapp: die Bazooka aus dem bronzenen Behälter, die Guardbots besiegen; danach der südliche Dschungel (Schritt 10).
+- RPGClassics, Secret of Evermore Walkthrough: <http://shrines.rpgclassics.com/snes/soe/walkthrough.shtml> (gelesen am 07.12.2026). Zum Anfang knapp: die Bazooka aus dem bronzenen Behälter, die Guardbots besiegen; danach der südliche Dschungel (Schritte 10 und 11).
 - Die Anleitungen auf GameFAQs, Neoseeker und RPGamer lehnten den automatischen Abruf ab (HTTP 403) und sind nicht ausgewertet.
 - Alles Genauere (Kartenpixel, Lieder, Reihenfolge der Szenen) stammt aus dem Mesen-Lauf ([slice.md](slice.md)) und aus den Skripten.
