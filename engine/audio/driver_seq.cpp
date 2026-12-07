@@ -633,6 +633,8 @@ void Driver::seq_track(std::uint8_t) {
         if (pc == 0x1856) {
             mark(0x1856);
             if (seq_loop_check()) continue;
+            // Jeder Weg zurück an den Schleifenkopf setzt pc neu, der Wert hält nur die Adresse des Treibers fest.
+            // NOLINTNEXTLINE(clang-analyzer-deadcode.DeadStores)
             pc = 0x187D;
         }
         // $187D: Ereignis lesen

@@ -153,6 +153,8 @@ constexpr TitleCommand kTitleCommands[] = {
 // Ende der vier Hochladevorgänge als Taktzählerstand der APU (Einsprung des Treibers bei $0700, gleicher Abzug) und
 // das Bild, in dem das Spiel sie anstößt (Kommando $0E; der Treiber kommt beim Einschalten): Treiber (Einsprung im
 // Bild 325), Lied 0 (377), Lied 1 (497), Lied 37 (2740).
+// Feldreihenfolge wie die Tabelle (Bild, Takt, Lied); bei vier Einträgen zählt das Füllen nicht.
+// NOLINTNEXTLINE(clang-analyzer-optin.performance.Padding)
 struct TitleUpload {
     int frame;
     std::uint64_t cycle;
