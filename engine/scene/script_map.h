@@ -74,9 +74,13 @@ public:
     ScriptMap& operator=(const ScriptMap&) = delete;
 
     PassSeam before_figures;  // leer im Spiel
-    // Ein Bild weiter; buttons: Pad-Bits (scene/pad.h), nur mit Spielerfigur ausgewertet.
+    // Ein Bild weiter; buttons: Pad-Bits (scene/pad.h). Ohne Spielerfigur beenden sie nur Pausen und Knopfwarten im
+    // Text.
     void step(std::uint16_t buttons);
     int frame() const { return frame_; }
+    // Der Ersatz des Mode-7-Flugs läuft ($99, scene/script_map_flight.cpp): schwarz bis flight_until().
+    bool flying() const { return frame_ < flight_until_; }
+    int flight_until() const { return flight_until_; }
     const script::Vm& script() const { return vm_; }
     int map() const { return vm_.r16(script::kMap); }
     const Field& field() const { return *field_; }
@@ -220,6 +224,7 @@ private:
     std::optional<TextWriter> writer_;
     int pause_left_ = 0;
     std::optional<TextStop> button_wait_;  // der Text wartet auf einen Knopf
+    int flight_until_ = 0;                 // Ende des Flug-Ersatzes
     int clear_waits_ = 0;
     TextStep text_step_ = TextStep::Done;
     std::vector<Wait> waits_;  // ausstehende Bildwarten, vorn das nächste

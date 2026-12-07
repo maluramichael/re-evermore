@@ -3,7 +3,8 @@
 // Labor und Omnitopia (70) bis "Now what?", gesteuert von den Skripten des Spiels in der Skript-VM.
 //
 // Die Hauptschleife, den Wirt der Skriptbefehle und die SNES-Ausgabe teilt er mit der Kartenszene (scene/script_map);
-// hier steht nur das neue Spiel, mit dem er beginnt, und woran er endet. Er läuft als Film ohne Tasten.
+// hier steht nur das neue Spiel, mit dem er beginnt, und woran er endet. Er läuft als Film ohne Spielerfigur; Tasten
+// beenden wie im Original Pausen und Knopfwarten im Text.
 #include <array>
 #include <cstdint>
 #include <functional>
@@ -41,7 +42,7 @@ public:
     static std::vector<std::uint8_t> start_memory(bool save_present);
 
     // Ein Bild weiter.
-    void step() { ScriptMap::step(0); }
+    void step(std::uint16_t buttons = 0) { ScriptMap::step(buttons); }
     // Takt ($0B19) des ersten Durchlaufs: der Zähler aus dem übergebenen Speicher plus eins.
     std::uint32_t first_pass_tick() const { return first_pass_tick_; }
     // Das Skript von Karte 70 ist zu Ende: der Spieler hat die Kontrolle (Prüfpunkt erste-spielbare-karte).

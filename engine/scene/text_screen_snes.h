@@ -46,6 +46,9 @@ public:
     void close(const TextWindow& window, const WindowPlacement& p);
     // Zierrahmen um das Fenster (Titelfenster des Ringmenüs, +$2A ohne Bit 0).
     void frame(const TextWindow& window, const WindowPlacement& p);
+    // Marke "es geht weiter" der gerahmten Fenster ($8CB922 an, $8CB96B aus): zwei Zellen vor dem rechten Rand in
+    // der Zeile unter dem Text.
+    void more_mark(const TextWindow& window, const WindowPlacement& p, bool shown);
     // Beim Laden einer Karte steht der Spiegel danach ganz auf der Leerkachel (Abzug Prüfpunkt 27); die Zeilen 28-31
     // im VRAM sind wieder die der Namenseingabe (before: deren VRAM, Abzüge Prüfpunkt 42 und 43). Die Fensterkacheln
     // ab $1800 fasst der Lader nicht an (Orakel: an 26/27, 34/35 und 42/43 über den Wechsel Byte für Byte gleich).

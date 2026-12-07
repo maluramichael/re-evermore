@@ -25,6 +25,7 @@ void ScriptMap::mode7_flight() {
     vm_.mem[script::kApuCounter] = 3;  // wie nach jedem Hochladen eines Lieds (ScriptMap::music)
     vm_.mem[script::kBrightness] = script::kForcedBlank | script::kFullBrightness;  // das Ende $8085D8 lässt es so
     wait_frames(kFlightFrames, true, {});
+    flight_until_ = frame_ + kFlightFrames;  // die Stage meldet den Ersatz im Log und im Bild
 }
 
 }  // namespace evermore

@@ -3,6 +3,7 @@
 #include <algorithm>
 
 #include "core/bytes.h"
+#include "script/memory.h"
 #include "sprite/actor_word.h"
 
 namespace evermore {
@@ -15,7 +16,7 @@ constexpr int kMaxDigits = 5;
 // Farbblende der Ziffern: Ausgangs- und Zielfarbe, Anteil und Schritt je Durchlauf; $0F52 ist die gezeigte Farbe.
 constexpr std::size_t kShownColor = 0x0F52, kFrom = 0x0F54, kTo = 0x0F56, kAmount = 0x0F58, kStep = 0x0F5A;
 constexpr std::uint16_t kFullAmount = 0x0100;
-constexpr std::size_t kPass = 0x0B19, kNmiCount = 0x0100, kCameraX = 0x0059, kCameraY = 0x005B;
+constexpr std::size_t kPass = 0x0B19, kCameraX = 0x0059, kCameraY = 0x005B;
 
 // Skripte in Bank $90: Paare (Routine, Bilder) ab Zeiger + 4. Ab $D68E nimmt eine Zahl nichts mehr dazu.
 constexpr std::uint32_t kScriptBank = 0x900000, kGlyphTable = 0x90D640, kGlyphBank = 0xCD0000;
@@ -147,7 +148,7 @@ void frame_routine(std::span<std::uint8_t> w, const SpriteRom& rom, std::size_t 
         case kFly:
             break;
         case kGather:  // sie laufen zusammen, in jedem zweiten Bild ($0100 zählt die NMIs); dann ist der Platz frei
-            if (!(w[kNmiCount] & 1)) {
+            if (!(w[script::kNmiCount] & 1)) {
                 --w[s + kSpacing];
                 if (w[s + kSpacing] & 0x80) return w16(w, s + kScript, 0);
             }

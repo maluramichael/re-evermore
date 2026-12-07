@@ -57,6 +57,8 @@ public:
     virtual const char* name() const = 0;
     // Bild F wie im Orakel (ppu.frameCount am Bildanfang, PAL).
     virtual int frame() const = 0;
+    // Hinweis der Engine über dem Bild (etwas ist noch nicht gebaut), nicht Teil des Spielbilds; leer: keiner.
+    virtual std::string_view notice() const { return {}; }
     // Bild, in dem die nächste Szene aufbaut, wenn exit() sie verlangt (meist dieses).
     virtual int next_first_frame() const { return frame(); }
     // Ein Bild weiter; buttons: Pad-Bits (scene/pad.h), die im laufenden Bild abgefragt wurden.

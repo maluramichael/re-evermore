@@ -97,4 +97,11 @@ inline void store_pad_latch(std::span<std::uint8_t> wram, const PadLatch& latch)
     write_u16(wram, kPadLatchAddress, latch.latched());
 }
 
+// $808597 (TRB $0104): die Bits aus mask abholen, die im Abbild anliegen.
+inline std::uint16_t take_buttons(std::span<std::uint8_t> wram, std::uint16_t mask) {
+    const std::uint16_t latch = peek_u16(wram, kPadLatchAddress);
+    write_u16(wram, kPadLatchAddress, static_cast<std::uint16_t>(latch & ~mask));
+    return static_cast<std::uint16_t>(latch & mask);
+}
+
 }  // namespace evermore

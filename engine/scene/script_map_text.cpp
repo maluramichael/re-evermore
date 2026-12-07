@@ -18,9 +18,6 @@ namespace {
 
 // Tasten, die Pausen und Wartestellen im Text beenden ($8CA5EF, $8CA608).
 constexpr std::uint16_t kConfirmButtons = Pad::B | Pad::Y | Pad::Start | Pad::A | Pad::X;
-// Marke "es geht weiter" der gerahmten Fenster ($8CB922 an, $8CB96B aus): Tilemap-Wort unten rechts im Rahmen.
-constexpr std::uint16_t kMoreMark = 0x27E8, kMoreGone = 0xE572;
-constexpr std::uint16_t kNmiCount = 0x0100;
 
 // $8CB2F2: Breite * Höhe * 16 Byte Kacheln, je voller Block von $800 Byte ein Bild.
 int window_clear_frames(int width, int height) {
@@ -100,25 +97,19 @@ void ScriptMap::clear_text() {
 }
 
 bool ScriptMap::take_confirm() {
-    // $0104 führt die Figurenschleife je Durchlauf; abgeholt wird mit $808597.
-    const std::uint16_t got = vm_.r16(kPadLatchAddress) & kConfirmButtons;
-    vm_.w16(kPadLatchAddress, u16(vm_.r16(kPadLatchAddress) & ~got));
-    return got != 0;
+    return take_buttons(vm_.mem, kConfirmButtons) != 0;
 }
 
 void ScriptMap::more_mark(bool shown) {
-    // Nur gerahmte Fenster zeigen sie ($8CB925), zwei Zellen vor dem rechten Rand in der Zeile unter dem Text.
-    if (!framed_window()) return;
-    const WindowPlacement p = placement();
-    out_.text().put_entry(p.map_row + text_.window.height, p.map_col + text_.window.width - 2,
-                          shown ? kMoreMark : kMoreGone);
+    // Nur gerahmte Fenster zeigen sie ($8CB925).
+    if (framed_window()) out_.text().more_mark(text_.window, placement(), shown);
 }
 
 ScriptMap::TextStep ScriptMap::wait_for_button() {
     // $8CA60F/$8CA674: je 32 Bilder die Marke an und nach 16 aus, ein Durchlauf, bis eine Taste kommt. Bei vollem
     // Fenster ($8CA73D) ohne Marke.
     if (button_wait_ != TextStop::Full) {
-        const unsigned phase = vm_.r16(kNmiCount) & 0x1F;
+        const unsigned phase = vm_.r16(script::kNmiCount) & 0x1F;
         if (phase == 0) more_mark(true);
         if (phase == 0x10) more_mark(false);
     }

@@ -6,6 +6,7 @@
 #include "scene/charge_glow.h"
 #include "scene/hud.h"
 #include "scene/numbers.h"
+#include "scene/pad.h"
 #include "scene/party.h"
 #include "scene/script_map.h"
 #include "scene/steering.h"
@@ -25,7 +26,6 @@ constexpr std::uint16_t kSkipFigures = 0x143E;  // $FFFF: Durchlauf ohne Läufer
 constexpr std::uint16_t kSlotLevel = 9, kTriggerLevel = 0x2427;
 // Sechs Steuerblöcke zu je acht Phasen ($8F97C8).
 constexpr int kSearchSteps = 48;
-constexpr std::uint16_t kNmiCount = 0x0100;  // zählt der NMI; Zahlen und andere lesen sein unterstes Bit
 // Stufe eines Skripts aus $8CD232 (Slot +9): der Anlass.
 constexpr std::uint16_t kStruckLevel = 0x0100, kDeathLevel = 0x0200;
 }  // namespace
@@ -89,6 +89,7 @@ std::unique_ptr<ScriptMap> ScriptMap::copy() const {
     c->room_ = room_;
     c->field_.emplace(*field_);
     c->nmi_ = nmi_;
+    c->flight_until_ = flight_until_;
     c->player_ = player_;
     c->buttons_ = buttons_;
     c->apu_ = apu_;
@@ -119,7 +120,8 @@ void ScriptMap::step(std::uint16_t buttons) {
     // NMI am Bildanfang: was das vorige Bild in die Warteschlangen gestellt hat, geht ins VRAM, die Schatten in
     // die Register; das ist das Bild F. Beim Lied laden ist der NMI aus, die PPU behält das alte Bild.
     if (nmi_) {
-        vm_.w16(kNmiCount, u16(vm_.r16(kNmiCount) + 1));
+        vm_.w16(script::kNmiCount, u16(vm_.r16(script::kNmiCount) + 1));
+        store_pad_latch(vm_.mem, read_pad_latch(vm_.mem, buttons));  // Joypad-Abfrage $80847A
         out_.queue_colors(actors_.take_uploads());
         out_.nmi();
         compose();

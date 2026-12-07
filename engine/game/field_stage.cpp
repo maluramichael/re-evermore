@@ -132,7 +132,11 @@ void FieldStage::step(std::uint16_t buttons) {
     ++frame_;
     if (play_) {
         inputs_.push_back(buttons);
+        const bool flew = play_->flying();
         play_->step(buttons);
+        if (!flew && play_->flying())
+            log_line("Karte: Mode-7-Flug ist nicht nachgebaut, das Bild bleibt mit Absicht schwarz bis Bild " +
+                     std::to_string(play_->flight_until()) + " (kein Hänger)");
         // Alle kSnapshotEvery Bilder eine Kopie, sobald nichts aussteht: sonst spielte clone() die ganze Zeit nach.
         if (inputs_.size() >= kSnapshotEvery)
             if (std::unique_ptr<ScriptMap> c = play_->copy()) {

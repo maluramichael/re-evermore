@@ -38,19 +38,19 @@ IntroStage::IntroStage(const GameData& data, int first_frame, int inherited_song
           first_frame - kLoaderBeforeNameEnd, carry_ ? &carry_->field : nullptr)) {
     // Die Bilder des Laders, die die Namenseingabe schon gezeigt hat (schwarz), holt der Vorspann ohne Anzeige nach:
     // höchstens kLoaderBeforeNameEnd + 1 Schritte (die Szene steht nach dem Bau beim Bild vor dem Laden).
-    for (int i = 0; i <= kLoaderBeforeNameEnd && scene_->frame() < first_frame; ++i) advance();
+    for (int i = 0; i <= kLoaderBeforeNameEnd && scene_->frame() < first_frame; ++i) advance(0);
 }
 
-void IntroStage::advance() {
-    scene_->step();
+void IntroStage::advance(std::uint16_t buttons) {
+    scene_->step(buttons);
     const auto& apu = scene_->apu_commands();
     for (std::size_t i = sounds_.size(); i < apu.size(); ++i) sounds_.push_back(apu[i]);
 }
 
-void IntroStage::step(std::uint16_t /*buttons*/) {
-    // Der Vorspann wertet keine Tasten aus; Ton geht über song() an den Ablauf.
-    advance();
-    ++steps_;
+void IntroStage::step(std::uint16_t buttons) {
+    // Ton geht über song() an den Ablauf.
+    advance(buttons);
+    inputs_.push_back(buttons);
     if (const std::string& e = scene_->script().error; !e.empty() && !logged_)
         log_line("Vorspann: Nachbau endet in Bild " + std::to_string(scene_->frame()) + ": " + e);
     logged_ = !scene_->script().error.empty();
@@ -89,8 +89,8 @@ int IntroStage::song() const {
 
 std::unique_ptr<Scene> IntroStage::clone() const {
     auto copy = std::make_unique<IntroStage>(data_, first_frame_, inherited_song_, before_, carry_);
-    for (int i = 0; i < steps_; ++i) copy->advance();
-    copy->steps_ = steps_;
+    for (const std::uint16_t b : inputs_) copy->advance(b);
+    copy->inputs_ = inputs_;
     copy->logged_ = logged_;
     return copy;
 }

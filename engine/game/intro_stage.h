@@ -1,6 +1,6 @@
 #pragma once
-// Vorspann als Szene des Ablaufs (scene/intro.h): folgt auf die Namenseingabe, läuft ohne Eingaben. Die Szene ist
-// nicht kopierbar (die Skriptbefehle zeigen auf sie); ein Schnappschuss spielt deshalb wie BootStage nach.
+// Vorspann als Szene des Ablaufs (scene/intro.h): folgt auf die Namenseingabe. Die Szene ist nicht kopierbar (die
+// Skriptbefehle zeigen auf sie); ein Schnappschuss spielt deshalb wie BootStage die Eingaben nach.
 #include <cstdint>
 #include <memory>
 #include <vector>
@@ -45,12 +45,13 @@ public:
     const IntroScene& scene() const { return *scene_; }
 
 private:
-    void advance();
+    void advance(std::uint16_t buttons);
 
     const GameData& data_;
-    int first_frame_ = 0, inherited_song_ = 0, steps_ = 0;
-    std::vector<SoundCommand> sounds_;  // Kommandos der Szene (IntroScene::apu_commands), gespiegelt
-    bool logged_ = false;               // Ende des Nachbaus schon im Protokoll
+    int first_frame_ = 0, inherited_song_ = 0;
+    std::vector<std::uint16_t> inputs_;  // Tasten je Schritt, für clone()
+    std::vector<SoundCommand> sounds_;   // Kommandos der Szene (IntroScene::apu_commands), gespiegelt
+    bool logged_ = false;                // Ende des Nachbaus schon im Protokoll
     PpuState before_;
     std::shared_ptr<const SceneCarry> carry_;
     std::unique_ptr<IntroScene> scene_;

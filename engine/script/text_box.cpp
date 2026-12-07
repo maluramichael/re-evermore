@@ -11,7 +11,6 @@ constexpr std::uint16_t kPattern0 = 0x1F64;  // Hintergrundkachel 0 der Fenster 
 constexpr std::uint16_t kMessageHead = 0x0B2F, kMessageTail = 0x0B31, kMessageQueue = 0x0DFD;
 constexpr std::uint16_t kMessagesKept = 0x23D3;  // nicht 0: $52 räumt die laufende Meldung nicht ab
 constexpr std::uint16_t kHudSlide = 0x0B79;
-constexpr std::uint16_t kUserPattern = 0x0B15;  // Hintergrund der gerahmten Fenster (Window Prefs)
 constexpr std::uint16_t kFlagCentered = 0x0010;
 constexpr std::uint16_t kQueueLast = 0x18, kMessageShort = 0x3C, kMessageLong = 0x78;
 
@@ -61,7 +60,7 @@ void open_box(Vm& vm, ScriptHost& host, const TextBoxArgs& a) {
     vm.w16(y + kTextHeight, u16(a.height));
     vm.w16(y + kTextPixelHeight, u16(a.height * 8));
     vm.w16(y + kTextAttr, 0);
-    vm.w16(y + kTextPattern, a.framed ? vm.r16(kUserPattern) : kPattern0);
+    vm.w16(y + kTextPattern, a.framed ? vm.r16(kWindowPatternOption) : kPattern0);
     vm.w16(y + kTextState, a.framed ? 0 : 1);
     vm.w16(y + kTextSpacing, 1);
     vm.w16(y + kTextGap, 0);

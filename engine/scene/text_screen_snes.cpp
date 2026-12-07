@@ -55,6 +55,11 @@ void TextScreenSnes::frame(const TextWindow& window, const WindowPlacement& p) {
     text_window_frame(window, p, vram);
 }
 
+void TextScreenSnes::more_mark(const TextWindow& window, const WindowPlacement& p, bool shown) {
+    constexpr std::uint16_t kMoreMark = 0x27E8, kMoreGone = 0xE572;  // Tilemap-Wörter im Rahmen
+    put_entry(p.map_row + window.height, p.map_col + window.width - 2, shown ? kMoreMark : kMoreGone);
+}
+
 void TextScreenSnes::reset_map(std::span<const std::uint8_t> before) {
     fill(0, 28, 0, kMapRing, kBg3BlankEntry);
     std::copy(before.begin() + kBg3MapByte + kBg3MirrorBytes, before.begin() + kBg3MapByte + kBg3MapBytes,

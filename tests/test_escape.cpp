@@ -1,11 +1,12 @@
 // Was Siegesskript, Fluchtkapsel und Dschungel neu brauchen, ohne Spieldaten: Skriptbefehle $17, $5D, $81 und $99,
-// die Kamera auf der gesteuerten Figur und die Animationsbefehle $3B und $40. Den Ablauf selbst prüft
-// tests/test_playthrough.cpp mit den Daten.
+// die Kamera auf der gesteuerten Figur, die Animationsbefehle $3B und $40 und die Tasten des
+// Knopfwartens ($0104). Den Ablauf selbst prüft tests/test_playthrough.cpp mit den Daten.
 #include <cstdint>
 #include <initializer_list>
 #include <vector>
 
 #include "check.h"
+#include "scene/pad.h"
 #include "script/host.h"
 #include "script/main_loop.h"
 #include "script/memory.h"
@@ -104,4 +105,18 @@ EVERMORE_TEST(escape_anim_jump_and_sound_params) {
     const AnimTick t = anim_tick(reader, b, kBoyEntity, &host);
     check(t.complete && host.params == std::vector<std::uint16_t>{0x1234}, "$40 gibt das Wort als Klangparameter");
     check(static_cast<std::uint16_t>(b.script()) == 0x8011, "$3B springt, der Takt endet am Ziel");
+}
+
+EVERMORE_TEST(escape_button_wait_takes_only_new_presses) {
+    std::vector<std::uint8_t> wram(kWramSize, 0);
+    const auto b = static_cast<std::uint16_t>(Pad::B);
+    const auto nmi = [&wram](std::uint16_t held) { store_pad_latch(wram, read_pad_latch(wram, held)); };
+    nmi(b);
+    check(take_buttons(wram, b) == b, "eine gedrückte Taste liegt nach dem NMI an");
+    nmi(b);
+    check(take_buttons(wram, b) == 0, "gehalten zählt sie nicht noch einmal");
+    nmi(0);
+    nmi(b);
+    nmi(b);  // zweite Abfrage im selben Bild (Figurenschleife, Ringmenü) ändert nichts
+    check(take_buttons(wram, b) == b, "losgelassen und neu gedrückt zählt sie");
 }
