@@ -99,9 +99,10 @@ void close_text_box(Vm& vm, ScriptHost& host) {
     // $8CB1AC mit Y = $034D (Z gelöscht): $72 = 0, ein Bild warten, dann die Tilemap des Fensters zurücksetzen
     // (SNES-Ausgabe); $8CC920 löscht Bit 15 von $0B2B.
     host.wait_frame([&vm, &host] {
-        vm.w16(window_at(0) + kTextState, 0);  // im Mitschnitt nach jedem CLEAR_TEXT 0 (Bild 7232)
-        host.clear_text();
-        resume_messages(vm, host);
+        host.close_window([&vm, &host] {
+            vm.w16(window_at(0) + kTextState, 0);  // im Mitschnitt nach jedem CLEAR_TEXT 0 (Bild 7232)
+            resume_messages(vm, host);
+        });
     });
 }
 

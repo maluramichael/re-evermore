@@ -129,14 +129,25 @@ bool E2eRun::field_clock_covers(int oracle_frame) const {
 
 bool E2eRun::run_to_field(int oracle_frame, int limit) {
     PassClock::At at;
+    held_.reset();
     if (!field_clock_->at(oracle_frame, at)) return false;
     const std::uint32_t want = at.tick - field_base_tick_;
+    // Dauert ein Durchlauf des Originals viel länger als der eigene (Kartenlader), zählt kurz vor seinem Ende der
+    // Abstand zum Beginn des nächsten: dort baut die Engine wie das Original die HUD-Kästen Bild für Bild ($8F87D4).
+    const int before_next = oracle_frame_of_tick(want + 1) - oracle_frame;
+    std::deque<PpuState> last;
     while (scene().frame() < limit) {
-        if (field_ticks_run() > want) return true;
+        if (field_ticks_run() > want) {
+            if (before_next <= kE2eNearNextPass && last.size() >= static_cast<std::size_t>(before_next))
+                held_ = last[last.size() - static_cast<std::size_t>(before_next)];
+            return true;
+        }
         if (field_ticks_run() == want) {
             if (begun_tick_ != want) begun_frame_ = scene().frame();
             begun_tick_ = want;
             if (scene().frame() >= begun_frame_ + at.frames_after) return true;
+            last.push_back(scene().ppu());
+            if (last.size() > kE2eNearNextPass) last.pop_front();
         }
         step();
     }
@@ -198,6 +209,12 @@ void E2eRun::advance() {
     const std::vector<std::uint32_t> watched =
         before ? FirstFightCheck::watch(scene_memory(scene())) : std::vector<std::uint32_t>{};
     const std::uint32_t pass = field_clock_ ? field_ticks_run() : 0;
+    std::vector<std::uint8_t> jungle_before;
+    if (jungle && field_clock_) {
+        const std::span<const std::uint8_t> memory = scene_memory(scene());
+        if (memory.size() >= script::kWramSize && peek_u16(memory, script::kMap) == kE2eJungleMap)
+            jungle_before.assign(memory.begin(), memory.end());
+    }
     game_.update(keys_, 1);
     // Den Übergang sieht erst der Schritt, der ihn macht (Flow::step wechselt die Szene im selben Schritt).
     const Scene& now = game_.flow().scene();
@@ -217,15 +234,22 @@ void E2eRun::advance() {
     if (!new_pass || !before) return;
     // Beginnt mit diesem Schritt ein neuer Durchlauf, stand davor der Stand nach dem alten.
     check_field_tick(*before, pass);
+    if (!jungle_before.empty()) jungle->pass(field_base_tick_ + pass, jungle_before);
     first_fight_.pass(oracle_frame_of_tick(pass + 1) - 1, watched);
 }
 
 int E2eRun::input_frame(const Scene& s) const {
     if (!field_clock_) return oracle_frame_of(s.frame() + kTraceInputLead);
+    // Bilder ohne neuen Durchlauf (Warten im Text, Fenster, HUD-Kästen) baut die Engine eins zu eins nach: ein Schritt
+    // liest die Tasten so viele Bilder nach dem Beginn des letzten Durchlaufs, wie die Engine dort schon steht.
+    const std::uint32_t pass = field_ticks_run();
+    const int frame = oracle_frame_of_tick(pass) + s.frame() - pass_frame_ + kTraceInputLead;
     if (s.kind() == SceneKind::Field)
         if (const ScriptMap* map = static_cast<const FieldStage&>(s).script_map(); map && map->in_ring())
-            return oracle_frame_of_tick(field_ticks_run()) + s.frame() - pass_frame_ + kTraceInputLead;
-    return oracle_frame_of_tick(field_ticks_run() + kTraceInputLead);
+            return frame;  // im Ringmenü gibt es keine Durchläufe
+    // Höchstens bis zum Beginn des nächsten. Wo das Original dazwischen Takte verliert (Lader, Lied), sieht die Engine
+    // ein früheres Bild; im Slice liegt dort keine Eingabe.
+    return std::min(frame, oracle_frame_of_tick(pass + 1));
 }
 
 void E2eRun::note_trigger(const Scene& now) {
@@ -255,6 +279,9 @@ void E2eRun::feed_rng(script::Vm& vm) const {
     if (!field_clock_) return;
     // Beim Start des Flugs ($0E72 = 4) läuft die Naht einmal: der Weg des Flugs hängt am Bildzähler.
     if (vm.r16(0x0E72) == 4) return vm.w16(script::kNmiCount, kE2eFlightNmiCount);
+    if (vm.r16(script::kMap) == kE2eJungleMap)
+        vm.w16(script::kNmiCount, static_cast<std::uint16_t>(
+                                      oracle_frame_of_tick(vm.r32(script::kTick) - field_own_tick_) - kE2eJungleNmiLag));
     const Trace::Row* row = trace_.row(oracle_frame_of_tick(vm.r32(script::kTick) - field_own_tick_ + 1) - 2);
     if (!row || row->rng == 0) return;
     test::set_trace_rng(vm, row->rng);
@@ -327,6 +354,9 @@ bool load_e2e_data(const std::string& rom_dir, E2eData& d) {
         d.name_wram.size() < script::kWramSize)
         return missing("WRAM von Prüfpunkt 20 fehlt unter " + oracle.string());
     const auto fight = dump_dir(rom_dir, "EVERMORE_FIGHT", std::filesystem::path("fight") / "s7") / "frames.bin";
+    if (!d.jungle.load(dump_dir(rom_dir, "EVERMORE_FIELD_TRACE", std::filesystem::path("field") / "trace-slice") /
+                       "passes.txt"))
+        skip("Dschungel nicht je Durchlauf geprüft, field/trace-slice fehlt");
     if (!d.fight.load(fight)) skip("Prüfpunkte 93 bis 97 nicht Pflicht, " + fight.string() + " fehlt");
     const auto first = dump_dir(rom_dir, "EVERMORE_FIRST_FIGHT", std::filesystem::path("fight") / "p5");
     if (!d.first_fight.load(first)) skip("erster Kampf nicht je Durchlauf geprüft, " + first.string() + " fehlt");

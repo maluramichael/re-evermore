@@ -5,6 +5,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <deque>
 #include <filesystem>
 #include <map>
 #include <memory>
@@ -15,6 +16,7 @@
 
 #include "core/bytes.h"
 #include "e2e_fight.h"
+#include "e2e_jungle.h"
 #include "e2e_trace.h"
 #include "fight_frames.h"
 #include "game/game.h"
@@ -36,6 +38,11 @@ inline constexpr std::size_t kWramFigurePhase = 0x0F38;  // Bildtakt der Figuren
 // (Bild 24846) zählt Bild für Bild ab dem Start des Flugs.
 inline constexpr int kE2eFlightFirstPass = 24328, kE2eFlightUntil = 24846;
 inline constexpr std::uint16_t kE2eFlightNmiCount = 0x5B51;
+// Im Dschungel steht der Bildzähler $0100 des Originals um so viel hinter dem Bild (Prüfpunkte 106 bis 123): er zählt
+// beim Laden von Liedern und Karten nicht. Das Blinken der Weiter-Marke in den Texten hängt daran ($8CA60F).
+inline constexpr int kE2eJungleNmiLag = 1066, kE2eJungleMap = 56;
+// So kurz vor dem nächsten Durchlauf zählt ein Prüfpunkt von dessen Beginn aus (E2eRun::run_to_field).
+inline constexpr int kE2eNearNextPass = 4;
 // Figur des Jungen ($4EA3, $4EA5 = Block $4E89 + $1A, + $1C; Spalten boy_x, boy_y in trace.csv) und Kamera ($59, $5B).
 inline constexpr std::size_t kWramBoyX = 0x4EA3, kWramBoyY = 0x4EA5, kWramCamX = 0x0059, kWramCamY = 0x005B;
 
@@ -71,6 +78,9 @@ public:
     // Ein Bild mit eigenen Tasten statt denen des Orakels (hinter dem Mitschnitt, tests/test_playthrough.cpp).
     void step_with(std::uint16_t pad);
 
+    // Prüfung je Durchlauf im Dschungel, nullptr ohne.
+    JungleCheck* jungle = nullptr;
+
     // Erster Halt einer Skript-VM (Vorspann oder Karte) mit Bild, leer ohne Halt: ab da läuft kein Skript mehr.
     const std::string& halt() const { return halt_; }
 
@@ -83,6 +93,8 @@ public:
     // wenn der Ablauf den Vorspann vor at.tick verlässt oder bis Bild limit nicht hinkommt.
     bool run_to_intro(const PassClock::At& at, std::uint32_t first_tick, int limit);
     const evermore::game::Scene& scene() const { return game_.flow().scene(); }
+    // Bild des zuletzt angelaufenen Prüfpunkts: das der Szene, oder ein früheres (run_to_field).
+    const evermore::PpuState& picture() const { return held_ ? *held_ : scene().ppu(); }
     // Karte 70 hat die Übergabe des regulär beendeten Vorspanns bekommen (FieldStage::handed_over), nicht den
     // Rückfall des Ablaufs.
     bool intro_handed_over() const { return intro_end_ == IntroEnd::HandedOver; }
@@ -164,6 +176,7 @@ private:
     bool intro_seen_ = false;
     std::uint32_t begun_tick_ = ~0u;
     int flight_start_ = -1;
+    std::optional<evermore::PpuState> held_;
     int begun_frame_ = 0;
 };
 
@@ -178,6 +191,7 @@ struct E2eData {
     std::vector<std::uint8_t> name_wram;  // Prüfpunkt 20: Name eingegeben, gleich danach beginnt der Vorspann
     FightFrames fight;                    // Mitschnitt des ersten Kampfs (fight/s7), darf fehlen
     FirstFightCheck first_fight;          // Mitschnitt ab Prüfpunkt 73 (fight/p5), darf fehlen
+    JungleCheck jungle;                   // Durchläufe im Dschungel (field/trace-slice), darf fehlen
 };
 
 // false mit skip(), wenn etwas Nötiges fehlt.

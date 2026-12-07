@@ -199,7 +199,7 @@ void visit(E2eRun& run, const E2eData& d, const Checkpoint& c, const std::filesy
     ++tally.reached;
     if (c.number == evermore::test::kSongLoadCheckpoint && !d.intro_clock.knows_song_loads())
         return skip(c.name + ": liegt in einem Liedwechsel, ops.txt neben passes.txt fehlt");
-    const Result r = compare(s.ppu(), c, out_dir);
+    const Result r = compare(run.picture(), c, out_dir);
     if (dump_memory()) write_bytes(out_dir / (c.dir.filename().string() + ".wram"), std::as_bytes(scene_memory(s)));
     tally.exact += r.bad_pixels == 0;
     judge(c, run, target, r, s.name());
@@ -223,7 +223,9 @@ EVERMORE_TEST_DATA(e2e_flow_matches_oracle) {
     if (!load_e2e_data(rom_dir, d)) return;
     const GameData data(std::move(d.rom), Sram{});
     E2eRun run(data, d.trace, d.fight, d.first_fight, title_phase_seam(d.name_wram));
-    const auto out_dir = std::filesystem::path(rom_dir).parent_path() / "e2e";
+    run.jungle = &d.jungle;
+    // EVERMORE_E2E_OUT: eigener Ordner, wenn mehrere Arbeitsbäume gleichzeitig gegen dieselben Abzüge laufen.
+    const auto out_dir = evermore::test::dump_dir(rom_dir, "EVERMORE_E2E_OUT", "e2e");
     Tally tally;
     for (const Checkpoint& c : d.cps) visit(run, d, c, out_dir, tally);
     run.report();
@@ -237,6 +239,10 @@ EVERMORE_TEST_DATA(e2e_flow_matches_oracle) {
             "field/trace-map70/passes.txt fehlt: Karte 70 nicht Takt für Takt geprüft (secret-of-evermore-re "
             "tools/field/intro_trace.py, docs/slice.md)");
     check_field_clock(run);
+    if (d.jungle.loaded())
+        std::printf("     Dschungel Takt für Takt: %d von %d Durchläufen wie passes.txt%s\n",
+                    d.jungle.passes() - d.jungle.bad(), d.jungle.passes(),
+                    d.jungle.bad() ? ("; zuerst " + d.jungle.first()).c_str() : "");
     if (d.first_fight.loaded()) d.first_fight.report();
     evermore::test::progress("e2e_checkpoints_pixel_exact", tally.exact, static_cast<long long>(d.cps.size()));
 }

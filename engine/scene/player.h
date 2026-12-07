@@ -72,6 +72,11 @@ struct HudFigure {
 class FieldActors;
 struct PathContext;  // scene/steering.h
 
+// Steuertypen der Gegner (Charakterblock +$03 als Versatz in der Sprungtabelle $8FCB75).
+inline constexpr std::uint8_t kEnemyWalker = 0x00;  // $8FD2F5: läuft und greift an (Guardbots)
+inline constexpr std::uint8_t kEnemyRooted = 0x08;  // $8FD6A5: festgewachsen, greift in Reichweite an
+inline constexpr std::uint8_t kEnemyFlyer = 0x0C;   // $8FD4A5: schwebt, sonst wie $8FD2F5
+
 // Steuerer außer den Tasten: Skripte (WALK_REL $8FAA33/$8FAA84, WAIT_DEST) und die Hundefolge ($8F98E8, $8FA6D4)
 // lenken Figuren über Steuerblöcke im WRAM ($3BC9 + X, Index in +$6A, +$6C, +$98; z. B. Flags $3C12+X, Ziel
 // $3C1C/$3C1E+X). FieldActors ruft sie an den Stellen des Originals; Schritt, Teilpixel, Kollision und Anstoßen
@@ -89,8 +94,9 @@ public:
     // $8FD03D: der nicht gesteuerte Hund (Typ 6) mit Steuerblock +$98, die ganze Steuerung (Folgen, Ruhen); er
     // startet seine Skripte selbst über walk/run_script/start_action.
     virtual void partner(FieldActors& actors, std::uint16_t actor, ActorBlock& block, std::uint16_t control) = 0;
-    // $8FD2F5: die Logik eines Gegners (Typ 0). opcode ist der Befehl am Zeiger seiner Animation ($8FCCBE).
-    virtual void monster(FieldActors& actors, std::uint16_t actor, ActorBlock& block, std::uint8_t opcode) = 0;
+    // Die Logik eines Gegners vom Typ type (kEnemy...). opcode ist der Befehl am Zeiger seiner Animation ($8FCCBE).
+    virtual void enemy(FieldActors& actors, std::uint16_t actor, ActorBlock& block, std::uint8_t type,
+                       std::uint8_t opcode) = 0;
 };
 
 class FieldActors final : private AnimHost {

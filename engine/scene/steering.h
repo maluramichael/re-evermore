@@ -139,7 +139,8 @@ public:
     void moved(FieldActors& actors, std::uint16_t actor, ActorBlock& block, std::uint16_t control) override;
     void partner(FieldActors& actors, std::uint16_t actor, ActorBlock& block, std::uint16_t control) override;
     // Die Gegnerlogik (scene/monster.cpp).
-    void monster(FieldActors& actors, std::uint16_t actor, ActorBlock& block, std::uint8_t opcode) override;
+    void enemy(FieldActors& actors, std::uint16_t actor, ActorBlock& block, std::uint8_t type,
+               std::uint8_t opcode) override;
 };
 
 }  // namespace evermore

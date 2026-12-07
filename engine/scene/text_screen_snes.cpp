@@ -51,6 +51,13 @@ void TextScreenSnes::close(const TextWindow& window, const WindowPlacement& p) {
     text_window_close_map(window, p, vram);
 }
 
+void TextScreenSnes::roll_up(const TextWindow& window, const WindowPlacement& p, int height) {
+    fill(p.map_row + height + 1, 1, p.map_col - 1, window.width + 2, kBg3ClosedEntry);
+    TextWindow shorter = window;
+    shorter.height = height;
+    text_window_frame(shorter, p, vram);
+}
+
 void TextScreenSnes::frame(const TextWindow& window, const WindowPlacement& p) {
     text_window_frame(window, p, vram);
 }

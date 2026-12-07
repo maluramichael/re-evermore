@@ -1,7 +1,8 @@
 // Die Zufallszüge, die jeder Figurendurchlauf vor den Figuren macht: Zeitgeber $0E9A ($8FDBDE), der Zähler der
 // Durchläufe mit Verzug ($8FDBFD) und der Zug $8FDC7A, der dem Hund einen Schnüffelpunkt sucht. Reihenfolge und
 // Überträge zählen: sie verschieben die Würfe aller Figuren danach. Deshalb läuft hier auch der Ring der Brutplätze
-// ($8FDD65) mit: aus ihm kommt der Übertrag in den Zeitgeber.
+// ($8FDD65) mit: aus ihm kommt der Übertrag in den Zeitgeber. Am Ende prüft jeder Durchlauf sechs Nebenfiguren auf
+// Sicht ($8FDC4F).
 #include "scene/actors.h"
 #include "scene/figure_ram.h"
 
@@ -24,6 +25,9 @@ constexpr std::uint16_t kScent = 0x8000;     // Kollisionswort ohne Bits 8-11: B
 constexpr std::uint16_t kScentCross = 0x0200;
 constexpr int kSpawnersPerPass = 10;            // $8FDD68
 constexpr std::uint16_t kSpawnerActive = 0x0C;  // Wort eines Brutplatzes: nicht 0 = belegt
+constexpr int kSightsPerPass = 6;               // $8FDC4F
+// +$10: in der Zeichenkette, in der wartenden Liste, bleibt auch außer Sicht
+constexpr std::uint16_t kListActive = 0x0100, kListWaiting = 0x0200, kStayActive = 0x0030;
 
 // $8FDC82, $8FDD0D: hier gibt es etwas zu schnüffeln.
 bool sniffable(std::uint16_t attr) {
@@ -143,12 +147,50 @@ void ActorEngine::timer_random(Vm& vm) {
     vm.w16(kTimerValue, u16((second & 0x01F0) + 0x0100 + (carry ? 1 : 0)));
 }
 
-void ActorEngine::pass_random(Vm& vm, int frames) {
+void ActorEngine::sniff_random(Vm& vm, int frames) {
     bool carry = lag_carry(vm, frames);
     const CollisionGrid map = grid ? grid() : CollisionGrid{};
     if (on_the_way(vm, map, carry)) return;
     const std::uint16_t roll = script::random_step(vm.mem, carry);  // $8FDCCF
     pick_point(vm, map, roll, carry);
+}
+
+void ActorEngine::pass_random(Vm& vm, int frames) {
+    sniff_random(vm, frames);
+    sight_ring(vm);
+}
+
+// $8FDC4F-$8FDC76: je Durchlauf sechs Nebenfiguren ab dem Zeiger $0EBE auf Sicht prüfen ($8FC3A4).
+void ActorEngine::sight_ring(Vm& vm) {
+    std::uint16_t e = vm.r16(kSightCursor);
+    if (e < kNpcFirst || e >= kBoy) return;  // Liste nie angelegt
+    for (int i = 0; i < kSightsPerPass; ++i) {
+        if (vm.r16(e + w(ActorWord::State)) & (kListActive | kListWaiting)) check_sight(vm, e);
+        e = u16(e + kNpcSize);
+        if (e >= kBoy) e = kNpcFirst;
+    }
+    vm.w16(kSightCursor, e);
+}
+
+// $8FC3A4: eine wartende Figur kommt in den Ausschnitt in die Zeichenkette (eine tote ohne Halter wird frei); eine
+// aktive geht, wenn die Grenze $1078 erreicht ist und sie weiter als 48 Pixel außerhalb steht, zurück in die wartende
+// Liste.
+void ActorEngine::check_sight(Vm& vm, std::uint16_t e) {
+    const std::uint16_t state = vm.r16(e + w(ActorWord::State));
+    const std::uint16_t hp = vm.r16(e + w(ActorWord::Hp));
+    if (!(state & kListActive)) {
+        if (hp != 0) return show(vm, e);
+        if (vm.r16(e + w(ActorWord::Refs)) == 0) free_npc(vm, e);
+        return;
+    }
+    if ((state & kStayActive) || hp == 0 || vm.r16(kActiveCount) < vm.r16(kActiveLimit)) return;
+    if (!negative16(vm.r16(e + w(ActorWord::Attached2)))) return;
+    const auto inside = [](std::uint16_t d) { return !cmp_negative(d, 0xFFD0) && cmp_negative(d, 0x0130); };
+    if (inside(u16(vm.r16(e + w(ActorWord::X)) - vm.r16(script::kScrollX))) &&
+        inside(u16(vm.r16(e + w(ActorWord::Y)) - vm.r16(script::kScrollY))))
+        return;
+    if (vm.r16(e + w(ActorWord::Field8C)) != 0) return pass_.note("Figur mit +$8C außer Sicht ($8FDEEB)");
+    deactivate(vm, e);
 }
 
 }  // namespace evermore

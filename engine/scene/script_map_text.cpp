@@ -90,10 +90,36 @@ void ScriptMap::clear_window(int width, int height, std::function<void()> then) 
 
 void ScriptMap::clear_text() {
     // $8CB1AC setzt nur die Tilemap des Fensters zurück; die Kacheln mit dem letzten Text bleiben im VRAM stehen
-    // (Abzug Prüfpunkt 27), bis MSGBOX sie wieder leert. Gerahmte Fenster fährt das Original dabei Zeile für Zeile
-    // zu (je ein Durchlauf, $8CB280); die Engine schließt sie in einem Zug (offen, docs/plan.md S9).
+    // (Abzug Prüfpunkt 27), bis MSGBOX sie wieder leert.
     text_.open = false;
     out_.text().close(text_.window, placement());
+}
+
+void ScriptMap::close_window(std::function<void()> then) {
+    // $8CB27B: nur offene gerahmte Fenster fahren zu, bei abgeschaltetem Bild ohne Durchläufe ($8CB29A).
+    const std::uint16_t state = vm_.r16(script::kTextWindows + script::kTextState);
+    if (!framed_window() || !(state & 2) || (vm_.mem[script::kBrightness] & script::kForcedBlank)) {
+        clear_text();
+        return then();
+    }
+    closing_ = Closing{text_.window.height, std::move(then)};
+    vm_.suspend();
+}
+
+void ScriptMap::close_pass() {
+    // $8CB247-$8CB2B6: solange mindestens drei Zeilen stehen, je eine weniger und ein Durchlauf; dann der Rest auf
+    // einmal und der Befehl kehrt zurück.
+    // NOLINTNEXTLINE(bugprone-unchecked-optional-access): nur mit closing_ gerufen.
+    Closing& c = *closing_;
+    if (c.rows >= 3) {
+        out_.text().roll_up(text_.window, placement(), --c.rows);
+        return inner_pass();
+    }
+    const std::function<void()> then = std::move(c.then);
+    closing_.reset();
+    clear_text();
+    then();
+    continue_pass();
 }
 
 bool ScriptMap::take_confirm() {

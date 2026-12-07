@@ -1,4 +1,5 @@
-// Die Gegnerlogik (Steuertyp 0, $8FD2F5), je Bild im Zug des Gegners. Zustand +$78: 3 beim Nachladen ausweichen,
+// Die Gegnerlogik, je Bild im Zug des Gegners: festgewachsene (Typ 8, $8FD6A5) greifen nur an, fliegende (Typ $0C,
+// $8FD4A5) schweben und folgen dann der Logik der laufenden (Typ 0, $8FD2F5). Zustand +$78: 3 beim Nachladen ausweichen,
 // 4 stehen, 5 umherlaufen, 6 zurück zur Heimat, 7 Angriff, 8 auf das Ziel zu. Neu entschieden wird am Befehl $21
 // seiner Animation oder ohne Zustand; sonst folgt er seinem Weg oder wartet, bis er angestoßen ist. Wege und
 // Wegsuche sind dieselben Steuerblöcke wie beim Hund (scene/steering). Herleitung: secret-of-evermore-re
@@ -29,6 +30,9 @@ constexpr std::uint16_t kHeightReach = 0x140;  // Höhenabstand für einen Schus
 constexpr std::uint16_t kChargeFull = 0x0400;
 constexpr std::size_t kAnimTicks = 0x0E;
 constexpr int kRecRadius = 0x0D, kRecRange = 0x13, kRecWalk = 0x34;  // Charakterblock (+$60)
+constexpr int kRecChance = 0x15;  // Typ 8: Angriff, wenn der Zufall (8 Bit) darunter liegt
+constexpr std::uint16_t kFlutterBits = 0x0E96;  // Schieberegister aller Fluggegner ($8FD4B5)
+constexpr std::uint16_t kFlightLow = 0x50, kFlightHigh = 0x280, kFlightStep = 0x10;
 
 struct Monster {
     FieldActors& actors;
@@ -177,14 +181,17 @@ bool leashed(Monster& m) {
     if (m.state() == kHome) limit >>= 1;
     const std::uint16_t home_x = m.get(ActorWord::HomeX), home_y = m.get(ActorWord::HomeY);
     if (cmp_negative(m.distance(home_x, home_y), limit)) return false;
+    std::uint16_t x = 0;
     if (m.get(ActorWord::State) & kStateNoPath) {
-        m.actors.note("Heimweg ohne Steuerblock ($8FDA8A)");
-        return true;
+        // $8FDA8A springt am Setzen des Ziels vorbei: $8F9BC6 lenkt dann nach dem Block in DP $4E. Welcher dort steht,
+        // hängt im Original auch an der Leerlaufschleife (Rechenzeit); die Engine nimmt ihren letzten.
+        x = m.r16(figure_ram::kDpControl);
+    } else {
+        x = m.control.take_path(m.figure);
+        if (negative16(x)) return false;
+        const auto level = static_cast<std::uint8_t>(cell_level(m.path.grid.attribute_at(home_x, home_y)));
+        m.control.aim_point(x, home_x, home_y, level);
     }
-    const std::uint16_t x = m.control.take_path(m.figure);
-    if (negative16(x)) return false;
-    const auto level = static_cast<std::uint8_t>(cell_level(m.path.grid.attribute_at(home_x, home_y)));
-    m.control.aim_point(x, home_x, home_y, level);
     m.state(kHome);
     m.control.steer(m.figure, x);
     m.actors.walk(m.block);
@@ -220,14 +227,60 @@ void think(Monster& m, std::uint8_t opcode) {
     engage(m);
 }
 
+// $8FD6A5 mit $8FD645: festgewachsen. Geladen würfelt er gegen +$15 seines Satzes und greift den Jungen ($0F40),
+// sonst den Hund ($0F42) an, der waagerecht und senkrecht näher als +$13 steht; sonst steht er.
+void rooted(Monster& m) {
+    if (cmp_negative(m.get(ActorWord::Charge), kChargeFull)) return m.actors.stand(m.block);
+    bool carry = true;  // CMP #$0400 ging gleich oder größer aus
+    const std::uint16_t stats = m.get(ActorWord::Stats);
+    const std::uint16_t roll = m.random(carry) & 0xFF;
+    if (!cmp_negative(roll, m.actors.record(stats, kRecChance))) return m.actors.stand(m.block);
+    const std::uint16_t range = m.actors.record(stats, kRecRange);
+    for (const std::uint16_t holder : {script::kBoy, script::kDog}) {
+        const std::uint16_t target = m.r16(holder);
+        if (target == 0 || m.of(target, ActorWord::Hp) == 0) continue;
+        m.dx = wrap16(m.of(target, ActorWord::X) - m.get(ActorWord::X));
+        m.dy = wrap16(m.of(target, ActorWord::Y) - m.get(ActorWord::Y));
+        if (abs16(m.dx) >= range || abs16(m.dy) >= range) continue;
+        m.set(ActorWord::Target, target);
+        return attack(m);
+    }
+    m.actors.stand(m.block);
+}
+
+// $8FD4A5: vor der Gegnerlogik 16 Einheiten auf oder ab, zwischen den Grenzen nach dem nächsten Bit von $0E96.
+void flutter(Monster& m) {
+    const std::uint16_t height = m.get(ActorWord::Height);
+    bool down = height >= kFlightHigh;
+    if (height >= kFlightLow && height < kFlightHigh) {
+        std::uint16_t bits = m.r16(kFlutterBits);
+        down = (bits & 1) != 0;  // LSR
+        bits >>= 1;
+        if (bits == 0) {
+            bool carry = down;
+            const std::uint16_t r = m.random(carry);
+            down = (r & 1) != 0;  // SEC, ROR: das nächste Bit ist gleich verbraucht
+            bits = wrap16((r >> 1) | 0x8000);
+        }
+        m.w16(kFlutterBits, bits);
+    }
+    m.set(ActorWord::Height, wrap16(down ? height - kFlightStep : height + kFlightStep));
+}
+
 }  // namespace
 
-void ScriptSteering::monster(FieldActors& actors, std::uint16_t actor, ActorBlock& block, std::uint8_t opcode) {
+void ScriptSteering::enemy(FieldActors& actors, std::uint16_t actor, ActorBlock& block, std::uint8_t type,
+                           std::uint8_t opcode) {
     const PathContext path = actors.path_context();
     ControlBlocks c(actors.wram(), &path);
     FigureRef figure(actors.wram(), actor, &block);
     Monster m{actors, actor, block, c, figure, path};
-    think(m, opcode);
+    if (type == kEnemyRooted) {
+        rooted(m);
+    } else {
+        if (type == kEnemyFlyer) flutter(m);
+        think(m, opcode);
+    }
     if (!c.unsupported.empty()) actors.note(c.unsupported);
 }
 

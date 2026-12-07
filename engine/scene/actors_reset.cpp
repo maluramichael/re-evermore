@@ -67,7 +67,7 @@ void ActorEngine::reset_new(Vm& vm) {
     const std::uint16_t r = script::random_step(vm.mem, carry);
     vm.w16(kIdleTimer, u16((r & 0x07FF) + 0x04B0 + (carry ? 1 : 0)));
     vm.w16(kChain, 0);
-    vm.w16(kNpcScriptCursor, kNpcFirst);
+    vm.w16(kSightCursor, kNpcFirst);
     vm.w16(kNpcScriptA, 0);
     vm.w16(kNpcScriptB, 0xFFFF);
     vm.w16(kLastBlockNext, 0);

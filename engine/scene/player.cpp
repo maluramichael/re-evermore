@@ -13,10 +13,10 @@ namespace evermore {
 namespace {
 
 constexpr std::size_t kWramSize = 0x20000;
-constexpr std::size_t kMaxActors = 256;  // Schutz gegen eine kaputte Kette im Abbild
 
 // WRAM des Spiels (Bank $7E, Versatz im Abbild).
-constexpr std::size_t kWramChainHead = 0x3DDF, kWramControlled = 0x0F44, kWramPhase = 0x0F38;
+using figure_ram::in_chain, figure_ram::kMaxActors;
+constexpr std::size_t kWramChainHead = figure_ram::kChainHead, kWramControlled = 0x0F44, kWramPhase = 0x0F38;
 constexpr std::size_t kWramPadLatch = 0x0104, kWramPadHeld = 0x0EC8;
 constexpr std::size_t kWramRunButton = script::kRunButton, kWramAttackButton = script::kAttackButton,
                       kWramRunFlags = 0x2262;
@@ -44,7 +44,6 @@ constexpr std::size_t kRamRecords = 0x2000;
 
 // Charakterblock (+$60): Typ (Sprungtabelle $8FCB75), Radius, Ladetempo, Skripteinträge.
 constexpr int kRecType = 0x03, kRecRadius = 0x0D, kRecCharge = 0x2E, kRecStand = 0x32, kRecWalk = 0x34, kRecRun = 0x36;
-constexpr std::uint16_t kTypeMonster = 0;  // $8FD2F5: Gegner wie die Guardbots
 constexpr std::uint16_t kTypePlayer = 4;   // $8FCFF3: der Junge, gesteuert über $8FCD1D
 constexpr std::uint16_t kTypeDog = 6;      // $8FD03D: der Hund, als Begleiter über seine Spur
 
@@ -80,36 +79,6 @@ MoverKind kind_of(std::uint16_t address) {
 }
 
 constexpr char kChainBroken[] = "Figurenkette $7E3DDF ohne Ende (über 256 Figuren)";
-
-// Steht address in der Kette ab $3DDF? Eine Kette ohne Ende meldet run_chain als Fehler; hier zählt sie als nein.
-bool in_chain(Bytes wram, std::uint16_t address) {
-    std::size_t n = 0;
-    for (std::uint16_t e = w(wram, kWramChainHead); e != 0 && ++n <= kMaxActors; e = w(wram, e + at(ActorWord::Next)))
-        if (e == address) return true;
-    return false;
-}
-
-CameraRules camera_rules_from_wram(Bytes wram) {
-    CameraRules r;
-    r.left = w(wram, kWramCamNear);
-    r.right = w(wram, kWramCamNear + 2);
-    r.top = w(wram, kWramCamNear + 4);
-    r.bottom = w(wram, kWramCamNear + 6);
-    r.min_x = w(wram, kWramCamWindow);
-    r.min_y = w(wram, kWramCamWindow + 2);
-    r.max_x = w(wram, kWramCamWindow + 4);
-    r.max_y = w(wram, kWramCamWindow + 6);
-    r.view_max_x = w(wram, kWramViewMax);
-    r.view_max_y = w(wram, kWramViewMax + 2);
-    r.speed = w(wram, kWramCamSpeed);
-    r.forced_x = w(wram, kWramCamForced);
-    r.forced_y = w(wram, kWramCamForced + 2);
-    r.lock_flags = w(wram, kWramCamLock);
-    r.lock_y = w(wram, kWramCamLockY);
-    r.shake_x = static_cast<std::int16_t>(w(wram, kWramShake));
-    r.shake_y = static_cast<std::int16_t>(w(wram, kWramShake + 2));
-    return r;
-}
 
 }  // namespace
 
@@ -205,13 +174,6 @@ void FieldActors::tick(std::span<std::uint8_t> wram, std::uint16_t held, const C
     if (!error_.empty()) return;
     if (!palette_requests_.empty()) note("Effektpalette $4B ($90CD7F) in der Kartenszene");
     camera(wram);
-}
-
-void FieldActors::camera(std::span<std::uint8_t> wram) {
-    if (!error_.empty() || wram.size() < kWramSize) return;
-    wram_ = wram;
-    follow_camera();
-    wram_ = {};
 }
 
 void FieldActors::figures(std::span<std::uint8_t> wram, std::uint16_t held, const CollisionGrid& grid) {
@@ -350,6 +312,7 @@ void FieldActors::control(std::uint16_t address, ActorBlock& b) {
             note("Steuerblock +$6C ohne Steuerer ($8FCCCA)");
             return;
         }
+        w16(figure_ram::kDpControl, control);
         steering_->steer(*this, address, b, control);
         if (b.get(ActorWord::Flags14) & kFlags14Run) return run_script(b);
         return walk(b);
@@ -361,9 +324,9 @@ void FieldActors::control(std::uint16_t address, ActorBlock& b) {
     }
     // $8FCFF3: gesteuert über die Tasten; der Hund als Spielerfigur ($8FCE61) und alle anderen Ziele der Sprungtabelle
     // $8FCB75 fehlen.
-    const std::uint16_t type = record(b.get(ActorWord::Stats), kRecType) & 0xFF;
-    if (type == kTypeMonster && address < kBoy && steering_)
-        return steering_->monster(*this, address, b, rom_.byte(b.script()));
+    const auto type = static_cast<std::uint8_t>(record(b.get(ActorWord::Stats), kRecType));
+    if ((type == kEnemyWalker || type == kEnemyRooted || type == kEnemyFlyer) && address < kBoy && steering_)
+        return steering_->enemy(*this, address, b, type, rom_.byte(b.script()));
     if (type == kTypePlayer && address == controlled && address == kBoy) return player_input(b);
     if (type == kTypeDog && address != controlled && steering_)
         return steering_->partner(*this, address, b, b.get(ActorWord::Attached3));
@@ -704,93 +667,6 @@ bool FieldActors::actor_free(const ActorBlock& self, int x, int y, std::uint16_t
         if (e < kBoy && blocked_by(e)) return false;
     }
     return true;
-}
-
-void FieldActors::follow_camera() {
-    std::array<std::array<std::uint16_t, 2>, 2> targets{};
-    std::size_t n = 0;
-    for (const std::uint16_t a : {r16(kWramControlled), r16(kWramSecondTarget)}) {
-        if (a == 0 || !in_chain(wram_, a)) continue;
-        targets[n++] = {r16(a + at(ActorWord::X)), r16(a + at(ActorWord::Y))};
-    }
-    CameraFollow camera;
-    camera.x = r16(kWramCamTarget);
-    camera.y = r16(kWramCamTarget + 2);
-    camera.frac = r16(kWramCamFrac);
-    const auto v = camera.step(camera_rules_from_wram(wram_), std::span(targets.data(), n));
-    w16(kWramCamTarget, camera.x);
-    w16(kWramCamTarget + 2, camera.y);
-    w16(kWramCamFrac, camera.frac);
-    w16(kWramView, v[0]);
-    w16(kWramView + 2, v[1]);
-    // $2401-$2407: Ränder des Ausschnitts für Figuren und Auslöser
-    w16(script::kCamView, camera.x);
-    w16(script::kCamView + 2, wrap16(camera.x + 0x100));
-    w16(script::kCamView + 4, camera.y);
-    w16(script::kCamView + 6, wrap16(camera.y + 0xE0));
-}
-
-std::uint16_t FieldActors::camera_x(Bytes wram) {
-    return w(wram, kWramView);
-}
-
-std::uint16_t FieldActors::camera_y(Bytes wram) {
-    return w(wram, kWramView + 2);
-}
-
-std::uint16_t FieldActors::camera_frac(Bytes wram) {
-    return w(wram, kWramCamFrac);
-}
-
-std::vector<Actor> FieldActors::actors(Bytes wram) {
-    std::vector<Actor> out;
-    const std::uint16_t prio = w(wram, kWramPrioFlag);
-    if (wram.size() < kWramSize) return out;
-    // Eine Kette ohne Ende hat run_chain schon als Fehler gemeldet; gezeigt werden höchstens 256 Figuren.
-    for (std::uint16_t e = w(wram, kWramChainHead); e != 0 && out.size() < kMaxActors;
-         e = w(wram, e + at(ActorWord::Next)))
-        out.push_back(actor_from_bytes(wram.subspan(e, ActorBlock::kSize), 0, prio));
-    return out;
-}
-
-ActorView FieldActors::view(Bytes wram) {
-    ActorView v;
-    v.scroll_mode = w(wram, kWramScrollMode);
-    v.bg1_x = w(wram, kWramBg1);
-    v.bg1_y = w(wram, kWramBg1 + 2);
-    v.high_threshold = w(wram, kWramHighThreshold);
-    v.cam_x = camera_x(wram);
-    v.cam_y = camera_y(wram);
-    return v;
-}
-
-// $8FC5CD-$8FC657: Figuren im HUD, Lage aus dem HUD-Platz der Figur (+$8E zeigt auf Spalte und Zeile), der Junge
-// zwei Spalten links davon, der Hund zehn rechts. Sein Bit in $2261 blendet die Figur aus.
-std::array<HudFigure, 2> FieldActors::hud_figures(Bytes wram) {
-    std::array<HudFigure, 2> out{};
-    if (w(wram, script::kMainLoads) == 0 || !(w(wram, kWramHudFlags) & 1)) return out;
-    struct Side {
-        std::uint16_t figure, hidden_bit;
-        int columns;
-    };
-    constexpr std::array<Side, 2> kSides = {{{kBoy, 2, -2}, {kDog, 1, 10}}};
-    for (std::size_t i = 0; i < kSides.size(); ++i) {
-        const Side& side = kSides[i];
-        if (!in_chain(wram, side.figure) || (w(wram, kWramPartyFlags) & side.hidden_bit)) continue;
-        const auto word = [&](ActorWord f) { return w(wram, side.figure + at(f)); };
-        const std::size_t slot = word(ActorWord::HudSlot);
-        if (slot + 3 >= kRamRecords) continue;
-        HudFigure& h = out[i];
-        h.visible = true;
-        h.metasprite = word(ActorWord::HudSprite) | static_cast<std::uint32_t>(word(ActorWord::HudSpriteBank) & 0xFF)
-                                                        << 16;
-        h.x = wrap16((w(wram, slot) + side.columns) * 8);
-        const std::uint16_t row = wrap16(w(wram, slot + 2) * 8);
-        // SEP #$21: 8 Bit abziehen mit gesetztem Übertrag, das obere Byte bleibt.
-        h.y = wrap16((row & 0xFF00) | ((row - w(wram, script::kBg3Scroll)) & 0xFF));
-        h.attr = static_cast<std::uint8_t>(word(ActorWord::Attributes) | 0x30);
-    }
-    return out;
 }
 
 }  // namespace evermore

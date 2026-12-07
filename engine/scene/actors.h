@@ -57,7 +57,7 @@ constexpr std::uint16_t kSpawnField24 = 0x2533, kActionGate = 0x23D9;
 constexpr std::uint16_t kPrioFlag = 0x23C1;
 constexpr std::uint16_t kSpawnClearA = 0x15D4, kSpawnClearB = 0x08EA;  // $8FB0F4/$8FB0F7: beim Anlegen 0
 constexpr std::uint16_t kNpcScriptA = 0x0EA4, kNpcScriptB = 0x0EAE, kNpcSlots = 5;
-constexpr std::uint16_t kNpcScriptCursor = 0x0EBE;  // $8FB18B: = $3DE5 (Bedeutung offen)
+constexpr std::uint16_t kSightCursor = 0x0EBE;  // $8FDC4F: Zeiger der Sichtprüfung, anfangs $3DE5
 constexpr std::uint16_t kIdleTimer = 0x1466;        // Zeitgeber, $8FB23E aus dem Zufall
 // Listen, die $8FB15D leert: $90D7EE (vier Wörter ab $0ECC im Abstand $1B, $0F36), $90DC44 (Effektliste,
 // scene/effects), $8FDEBE (60 Plätze zu $10 Byte ab $5DC3, Ringe $0EC0/$0EC2, Zähler $2431-$2433 und $6183/$6185;
@@ -195,7 +195,11 @@ private:
     bool lag_carry(script::Vm& vm, int frames);
     bool spawner_ring(script::Vm& vm);
     void timer_random(script::Vm& vm);
+    void sniff_random(script::Vm& vm, int frames);
     void pass_random(script::Vm& vm, int frames);
+    // Sichtprüfung nach den Zufallszügen ($8FDC4F, $8FC3A4).
+    void sight_ring(script::Vm& vm);
+    void check_sight(script::Vm& vm, std::uint16_t e);
     void apply_palette_requests(script::Vm& vm);
     void leave_row(script::Vm& vm, int row, std::uint16_t keeper);
     void after_figures(script::Vm& vm);

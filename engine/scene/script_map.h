@@ -128,6 +128,7 @@ public:
     void text_box() override;
     void show_text(int id) override;
     void clear_text() override;
+    void close_window(std::function<void()> then) override;
     void show_message(int id) override;
     void set_layers(std::array<std::uint8_t, 4> v) override;
     void color_fade(const ColorFade& f) override;
@@ -203,6 +204,8 @@ private:
     void continue_pass();
     void after_runner();
     void wait_frames(int n, bool nmi, const std::function<void()>& then);
+    // Ein Schritt des Zufahrens eines gerahmten Fensters (script_map_text.cpp).
+    void close_pass();
     TextStep advance_text();
     TextStep run_writer();
     // Warten auf einen Knopf im Text ($8CA605, $8CA66A).
@@ -232,6 +235,11 @@ private:
     std::optional<TextWriter> writer_;
     int pause_left_ = 0;
     std::optional<TextStop> button_wait_;      // der Text wartet auf einen Knopf
+    struct Closing {
+        int rows;  // so hoch steht das Fenster noch
+        std::function<void()> then;
+    };
+    std::optional<Closing> closing_;  // ein gerahmtes Fenster fährt zu
     const FlightData* flight_data_ = nullptr;  // nur mit Spielerfigur
     std::optional<Flight> flight_;
     std::optional<FlightSnes> flight_out_;  // mit flight_ gesetzt

@@ -148,9 +148,11 @@ void ScriptMap::step(std::uint16_t buttons) {
         nmi_ = waits_.empty() || waits_.front().nmi;
         if (w.after) w.after();
         if (!waits_.empty()) return;
+        if (closing_) return close_pass();
         continue_pass();
         return;
     }
+    if (closing_) return close_pass();
     if (writer_) {
         text_step_ = advance_text();
         if (text_step_ == TextStep::Pass) return inner_pass();

@@ -44,6 +44,9 @@ public:
     void place(const TextWindow& window, const WindowPlacement& p);
     // $8CB1AC (Fenster der Skripte, +$2A Bit 0: ohne Schließ-Animation): das Fenster samt einer Kachel Rand auf $03FF.
     void close(const TextWindow& window, const WindowPlacement& p);
+    // Ein Schritt des Zufahrens gerahmter Fenster ($8CB247-$8CB280): die untere Rahmenzeile leer, der Rahmen neu um
+    // height Zeilen ($8CB426).
+    void roll_up(const TextWindow& window, const WindowPlacement& p, int height);
     // Zierrahmen um das Fenster (Titelfenster des Ringmenüs, +$2A ohne Bit 0).
     void frame(const TextWindow& window, const WindowPlacement& p);
     // Marke "es geht weiter" der gerahmten Fenster ($8CB922 an, $8CB96B aus): zwei Zellen vor dem rechten Rand in
