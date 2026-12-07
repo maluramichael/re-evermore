@@ -45,11 +45,11 @@ public:
         return false;
     }
 
-    // Das letzte Bild stehen lassen, bis jemand das Fenster schließt.
-    void hold(const Image& picture) {
-        if (!watch_.visible) return;
+    // Das Schlussbild stehen lassen (lingering); Esc und Schließen beenden sofort.
+    void finish(const Image& picture) {
         window_.present(picture);
-        while (open()) waiter_.wait(kIdleMs);
+        const double end = seconds();
+        while (open() && lingering(watch_, seconds() - end)) waiter_.wait(kIdleMs);
     }
 
 private:
@@ -68,6 +68,10 @@ private:
 };
 
 }  // namespace
+
+bool lingering(const ShowcaseOptions& watch, double since) {
+    return (watch.hold && watch.visible) || since < watch.linger;
+}
 
 Image showcase_picture(const game::Game& game, const std::string& caption) {
     Image img = game.picture();
@@ -93,7 +97,7 @@ Result showcase(const game::GameData& data, Options options, const ShowcaseOptio
         return screen.show(game, step_caption(step, game.flow().report().spared));
     };
     options.finished = [&screen](const game::Game& game, const Result& result) {
-        if (!result.stopped) screen.hold(showcase_picture(game, end_caption(result)));
+        if (!result.stopped) screen.finish(showcase_picture(game, end_caption(result)));
     };
     return play(data, options);
 }

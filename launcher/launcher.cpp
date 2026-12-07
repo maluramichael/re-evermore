@@ -119,6 +119,7 @@ void read_developer(HWND dlg, Settings& st) {
     st.showcase_window = trimmed(dialog_text(dlg, IDC_SHOWCASE_WINDOW));
     st.showcase_speed = trimmed(dialog_text(dlg, IDC_SHOWCASE_SPEED));
     st.showcase_sound = checked(dlg, IDC_SHOWCASE_SOUND);
+    st.showcase_hold = checked(dlg, IDC_SHOWCASE_HOLD);
 }
 
 Settings read_controls(HWND dlg) {
@@ -183,6 +184,7 @@ constexpr PageItem kPages[] = {
     {IDC_L_SHOWCASE_SPEED, 3},
     {IDC_SHOWCASE_SPEED, 3},
     {IDC_SHOWCASE_SOUND, 3},
+    {IDC_SHOWCASE_HOLD, 3},
 };
 
 void show_page(HWND dlg, int page) {
@@ -249,6 +251,7 @@ void fill_capture(HWND dlg, const Settings& s) {
     SetDlgItemTextW(dlg, IDC_SHOWCASE_WINDOW, s.showcase_window.c_str());
     SetDlgItemTextW(dlg, IDC_SHOWCASE_SPEED, s.showcase_speed.c_str());
     CheckDlgButton(dlg, IDC_SHOWCASE_SOUND, s.showcase_sound ? BST_CHECKED : BST_UNCHECKED);
+    CheckDlgButton(dlg, IDC_SHOWCASE_HOLD, s.showcase_hold ? BST_CHECKED : BST_UNCHECKED);
 }
 
 // Felder des Reiters Developer.

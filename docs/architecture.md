@@ -108,7 +108,7 @@ What the scenes cannot do they report through `Scene::report` (`SceneReport`): a
 
 God mode (`GameSetup::god_mode`, `-godmode on`) is the only help: a hit that would kill the boy or the dog leaves them 1 HP (`combat::suffer` is unchanged, `Fight::suffer` applies it), and each time is counted.
 
-`autopilot/showcase` (`-showcase`) is the same run with a window: a spectator window (`WindowOptions::spectator`: never activated, not topmost, no full screen, no vertical sync so that fast forward draws every frame) on the tile given by `-showcase-window`, with the step of the route and the number of helps in the corner. It does not set background mode, reads and writes no ini, and plays sound only with `-showcase-sound` at speed 1.
+`autopilot/showcase` (`-showcase`) is the same run with a window: a spectator window (`WindowOptions::spectator`: never activated, not topmost, no full screen, no vertical sync so that fast forward draws every frame) on the tile given by `-showcase-window`, with the step of the route and the number of helps in the corner. It does not set background mode, reads and writes no ini, and plays sound only with `-showcase-sound` at speed 1. The final picture stays for ten seconds, then the program ends; `-showcase-hold` keeps the window until it is closed.
 
 ## Test seams
 

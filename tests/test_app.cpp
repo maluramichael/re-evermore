@@ -166,12 +166,47 @@ std::vector<std::wstring> split_args(const std::wstring& line) {
     return args;
 }
 
+// Kommandozeile des Launchers an die Engine; die Argumente sammeln sich in seen (Abdeckung der Schaltertabelle).
+Options accept(const launcher::Settings& st, std::vector<std::wstring>& seen) {
+    const std::vector<std::wstring> args = split_args(launcher::engine_args(L"x.sfc", st));
+    seen.insert(seen.end(), args.begin(), args.end());
+    return parse_options(args);
+}
+
+// -autopilot und das Schaufenster spielen ab dem Einschalten: gemerkte Einstiege gehen dabei nicht mit.
+void check_autopilot_switches(std::vector<std::wstring>& seen) {
+    launcher::Settings fly;
+    fly.autopilot = L"C:\\Meine Spiele\\route";
+    fly.shot = L"a.bmp";
+    const Options a = accept(fly, seen);
+    check(a.error.empty() && a.autopilot == fly.autopilot && a.background && !a.god_mode,
+          "-autopilot angekommen, im Hintergrund");
+    launcher::Settings watch;
+    watch.showcase = watch.showcase_sound = watch.showcase_hold = true;
+    watch.showcase_window = L"-1280,0,640,560";
+    watch.showcase_speed = L"4";
+    const Options w = accept(watch, seen);
+    check(w.error.empty() && w.showcase && w.showcase_window == Rect{-1280, 0, 640, 560} && w.showcase_speed == 4 &&
+              w.showcase_sound && w.showcase_hold && !w.background,
+          "-showcase mit Kachel, Tempo, Ton und offenem Ende angekommen, ohne Hintergrundmodus");
+    watch.room = 3;
+    watch.start = L"72-erste-spielbare-karte";
+    watch.goto_frame = 5;
+    watch.keys_file = L"k.txt";
+    watch.load = 1;
+    watch.sram = L"a.srm";
+    watch.shot_at = 7;
+    watch.shots = L"1,2";
+    const Options kept = parse_options(split_args(launcher::engine_args(L"x.sfc", watch)));
+    check(kept.error.empty() && kept.showcase && !kept.room && kept.goto_frame < 0 && kept.load.empty(),
+          "gemerkte Einstiege lassen den Start nicht scheitern");
+}
+
 }  // namespace
 
 EVERMORE_TEST(launcher_switches_accepted) {
     // Alle Schalter, die der Launcher an die Engine gibt (launcher/settings.cpp), nimmt die Engine an.
     launcher::Settings st;
-    st.skip_intro = true;
     st.hz = 1;
     st.mode = 2;
     st.borders = 1;
@@ -187,60 +222,32 @@ EVERMORE_TEST(launcher_switches_accepted) {
     st.shot = L"C:\\Meine Spiele\\bild.bmp";
     st.shot_at = 3450;
     st.quit = L"2.5";
-    st.background = true;
-    st.god_mode = true;
-    const std::vector<std::wstring> args = split_args(launcher::engine_args(L"x.sfc", st));
-    const Options o = parse_options(args);
+    st.background = st.god_mode = true;
+    std::vector<std::wstring> seen;
+    const Options o = accept(st, seen);
     check(o.error.empty(), "keine Meldung der Engine");
     check(o.sram == st.sram && o.shot == st.shot && o.shot_at == 3450 && o.quit_after == 2.5 && o.background,
           "Spielstände und Aufnahme angekommen: -sram -shot -shot-at -quit -background");
+    check(o.logic_hz == 50 && o.mode == DisplayMode::Borderless && o.border == BorderMode::Black && !o.integer_scale &&
+              o.renderer == "warp" && o.skip_intro == true && o.god_mode,
+          "Reiter Game und Graphics angekommen, -godmode");
+    check(o.room == 3 && o.start == "72-erste-spielbare-karte" && o.goto_frame == 18500 &&
+              o.keys_file == st.keys_file && o.speed == debug::kSpeeds[3] && o.load == L"9",
+          "Reiter Developer angekommen: -room -start -goto -keys @ -speed -load");
     // -shots schließt -shot-at aus, und beim Aufnehmen der ganzen Karte gibt es weder -goto noch -load.
     launcher::Settings series;
     series.shot = L"a.bmp";
     series.shots = L"70,100";
-    const std::vector<std::wstring> series_args = split_args(launcher::engine_args(L"x.sfc", series));
-    const Options s = parse_options(series_args);
+    const Options s = accept(series, seen);
     check(s.error.empty() && s.shots == std::vector<int>{70, 100}, "-shots angekommen");
-    // -autopilot spielt ab dem Einschalten: ohne Einstieg und andere Eingaben.
-    launcher::Settings fly;
-    fly.autopilot = L"C:\\Meine Spiele\\route";
-    fly.shot = L"a.bmp";
-    const std::vector<std::wstring> fly_args = split_args(launcher::engine_args(L"x.sfc", fly));
-    const Options a = parse_options(fly_args);
-    check(a.error.empty() && a.autopilot == fly.autopilot && a.background, "-autopilot angekommen, im Hintergrund");
-    fly.goto_frame = 5;
-    check(!parse_options(split_args(launcher::engine_args(L"x.sfc", fly))).error.empty(),
-          "-autopilot mit -goto wird abgelehnt");
-    check(o.god_mode && !a.god_mode, "-godmode angekommen");
-    launcher::Settings watch;
-    watch.showcase = true;
-    watch.showcase_window = L"-1280,0,640,560";
-    watch.showcase_speed = L"4";
-    watch.showcase_sound = true;
-    const std::vector<std::wstring> watch_args = split_args(launcher::engine_args(L"x.sfc", watch));
-    const Options w = parse_options(watch_args);
-    check(w.error.empty() && w.showcase && w.showcase_window == Rect{-1280, 0, 640, 560} && w.showcase_speed == 4 &&
-              w.showcase_sound && !w.background,
-          "-showcase mit Kachel, Tempo und Ton angekommen, ohne Hintergrundmodus");
-    // Jeder Schalter der Tabelle steht in einer der vier Kommandozeilen.
+    check_autopilot_switches(seen);
     std::string missing;
-    for (const launcher::SwitchControl& c : launcher::kSwitchControls) {
-        const bool in_args = std::find(args.begin(), args.end(), c.name) != args.end() ||
-                             std::find(series_args.begin(), series_args.end(), c.name) != series_args.end() ||
-                             std::find(fly_args.begin(), fly_args.end(), c.name) != fly_args.end() ||
-                             std::find(watch_args.begin(), watch_args.end(), c.name) != watch_args.end();
-        if (!in_args) missing += " " + narrow(c.name);
-    }
+    for (const launcher::SwitchControl& c : launcher::kSwitchControls)
+        if (std::find(seen.begin(), seen.end(), c.name) == seen.end()) missing += " " + narrow(c.name);
     check(missing.empty(), "jeder Schalter der Tabelle geht an die Engine" + missing);
-    check(o.logic_hz == 50 && o.mode == DisplayMode::Borderless && o.border == BorderMode::Black && !o.integer_scale &&
-              o.renderer == "warp" && o.skip_intro == true,
-          "Reiter Game und Graphics angekommen");
-    check(o.room == 3 && o.start == "72-erste-spielbare-karte" && o.goto_frame == 18500 &&
-              o.keys_file == st.keys_file && o.speed == debug::kSpeeds[3] && o.load == L"9",
-          "Reiter Developer angekommen: -room -start -goto -keys @ -speed -load");
     const Options d = parse_options(split_args(launcher::engine_args(L"x.sfc", launcher::Settings{})));
     check(d.error.empty() && !d.room && d.start.empty() && d.goto_frame < 0 && d.keys_file.empty() && d.speed == 1 &&
-              d.load.empty() && !d.mode,
+              d.load.empty() && !d.mode && !d.god_mode,
           "Vorgaben des Launchers: kein Sprung, Tempo 1");
 }
 
@@ -261,6 +268,9 @@ EVERMORE_TEST(app_options_showcase_limits) {
     check(!parse_options({L"-rom", L"x", L"-showcase-sound"}).error.empty(), "-showcase-sound ohne -showcase");
     check(!parse_options({L"-showcase"}).error.empty(), "-showcase ohne -rom");
     check(!parse_options({L"-rom", L"x", L"-showcase", L"-load", L"1"}).error.empty(), "-showcase mit -load");
+    check(!parse_options({L"-rom", L"x", L"-autopilot", L"r", L"-goto", L"5"}).error.empty(), "-autopilot mit -goto");
+    check(!parse_options({L"-rom", L"x", L"-showcase-hold"}).error.empty(), "-showcase-hold ohne -showcase");
+    check(parse_options({L"-rom", L"x", L"-showcase", L"-showcase-hold"}).showcase_hold, "-showcase-hold");
 }
 
 EVERMORE_TEST(launcher_escapes_values) {

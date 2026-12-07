@@ -105,6 +105,7 @@ EVERMORE_TEST_DATA(autopilot_showcase_hidden) {
     watch.visible = false;
     watch.speed = autopilot::kMaxShowcaseSpeed;
     watch.window = Rect{40, 50, 640, 560};
+    watch.linger = 0;
     bool seen = false;
     watch.opened = [&seen](HWND window) {
         seen = true;
@@ -120,6 +121,12 @@ EVERMORE_TEST_DATA(autopilot_showcase_hidden) {
     check(seen && r.arrived() && r.frames > 2000, std::format("erster Abschnitt gezeigt: {} Bilder", r.frames));
     check(autopilot::step_caption(7, 2) == "Schritt S7, Hilfen: 2" && autopilot::end_caption(r) == "fertig, Hilfen: 0",
           "Einblendung: Schritt und Hilfen, am Ende fertig");
+    autopilot::ShowcaseOptions end;
+    check(autopilot::lingering(end, 9.9) && !autopilot::lingering(end, 10.1), "Schlussbild rund 10 s, dann Ende");
+    end.hold = true;
+    check(autopilot::lingering(end, 3600), "-showcase-hold: offen bis zum Schließen");
+    end.visible = false;
+    check(!autopilot::lingering(end, 10.1), "versteckt hält nichts offen");
 }
 
 EVERMORE_TEST_DATA(autopilot_plays_the_slice) {
@@ -135,4 +142,5 @@ EVERMORE_TEST_DATA(autopilot_plays_the_slice) {
     check(r.arrived(), "der Autopilot kommt an" + (r.arrived() ? std::string() : ": " + r.failure + "\n" + r.state));
     check(r.gaps.empty(), std::format("kein neuer Zweig ohne Nachbau auf dem Weg ({} gemeldet)", r.gaps.size()));
     check(r.stale.empty(), "jede bekannte Lücke der Route kommt noch vor");
+    check(r.spared == 0, std::format("ohne Hilfe durchgekommen, god_mode griff {} Mal ein", r.spared));
 }

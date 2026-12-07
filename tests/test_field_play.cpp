@@ -12,9 +12,11 @@
 #include "check.h"
 #include "core/bytes.h"
 #include "game/field_stage.h"
+#include "game/flow.h"
 #include "game/game_data.h"
 #include "gfx/ppu_dump.h"
 #include "scene/pad.h"
+#include "scene/player.h"
 #include "scene/script_map.h"
 #include "script/memory.h"
 #include "support.h"
@@ -126,4 +128,25 @@ EVERMORE_TEST_DATA(field_play_clone_keeps_state) {
     check(copies > 0 && bad == 0, std::format("{} Kopien unterwegs untereinander gleich, {} nicht", copies, bad));
     check(longest < 2 * game::FieldStage::kSnapshotEvery,
           std::format("clone spielt höchstens {} Bilder nach (von {})", longest, kFrames));
+}
+
+// -godmode gilt auch, nachdem die Szene neu begonnen, nachgespielt oder aus einem Platz geladen wurde.
+EVERMORE_TEST_DATA(field_play_god_mode_survives_restart) {
+    Start s;
+    auto rom = evermore::test::load_europe_rom(rom_dir);
+    if (rom.empty() || !load_start(rom_dir, s)) return skip("ROM oder Prüfpunkt 72 fehlt");
+    game::GameData data(std::move(rom), Sram{});
+    game::Flow flow(data, std::make_unique<game::FieldStage>(data, *data.room(kStartMap), 0, s.wram, s.base));
+    const auto immortal = [&flow] {
+        const FieldActors* a = static_cast<const game::FieldStage&>(flow.scene()).actors();
+        return a && a->god_mode;
+    };
+    const game::Snapshot before = flow.save();
+    flow.set_god_mode(true);
+    flow.restart_scene();
+    check(immortal(), "nach dem Neustart der Szene");
+    flow.replay({0, 0});
+    check(immortal(), "nach dem Nachspielen");
+    flow.load(before);
+    check(immortal(), "nach dem Laden eines Stands ohne god mode");
 }

@@ -14,7 +14,6 @@ constexpr int kNoRoom = -1;
 
 struct Settings {
     bool skip_intro = true;  // -skipintro
-    bool god_mode = false;   // -godmode (Reiter Developer, wird gespeichert)
     int hz = 0;              // -hz: 0 = 60, 1 = 50 (wie die Europa-ROM)
     int mode = 0;            // -mode: 0 = zuletzt benutzt (kein Schalter), 1 window, 2 borderless, 3 exclusive
     int borders = 0;         // -borders: 0 blur, 1 black
@@ -35,8 +34,10 @@ struct Settings {
     std::wstring shots;            // -shots <bild,bild,...>
     std::wstring quit;             // -quit <s>, leer = nicht
     bool background = false;       // -background
+    bool god_mode = false;         // -godmode: auch nur für diesen Start, sonst spielte man später unbemerkt damit
     bool showcase = false;         // -showcase; Fenster, Tempo und Ton gehen nur mit ihm an die Engine
     bool showcase_sound = false;   // -showcase-sound
+    bool showcase_hold = false;    // -showcase-hold
     std::wstring autopilot;        // -autopilot: Ordner der Route, leer = nicht
     std::wstring showcase_window;  // -showcase-window <x>,<y>,<b>,<h>
     std::wstring showcase_speed;   // -showcase-speed
@@ -63,7 +64,7 @@ inline constexpr SwitchControl kSwitchControls[] = {
     {L"-speed", IDC_SPEED, L"speed"},
     {L"-load", IDC_LOAD, L"load"},
     {L"-sram", IDC_SRAM, L"sram"},
-    {L"-godmode", IDC_GODMODE, L"godmode"},
+    {L"-godmode", IDC_GODMODE, nullptr},
     {L"-shot", IDC_SHOT, nullptr},
     {L"-shot-at", IDC_SHOT_AT, nullptr},
     {L"-shots", IDC_SHOTS, nullptr},
@@ -74,6 +75,7 @@ inline constexpr SwitchControl kSwitchControls[] = {
     {L"-showcase-window", IDC_SHOWCASE_WINDOW, nullptr},
     {L"-showcase-speed", IDC_SHOWCASE_SPEED, nullptr},
     {L"-showcase-sound", IDC_SHOWCASE_SOUND, nullptr},
+    {L"-showcase-hold", IDC_SHOWCASE_HOLD, nullptr},
 };
 
 // Kommandozeile für evermore.exe: -rom und jede Einstellung als eigener Schalter (die Engine kennt ihre Vorgaben nur

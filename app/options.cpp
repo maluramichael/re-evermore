@@ -39,7 +39,7 @@ const char* usage_text() {
            "-sram <file.srm>  -hz 50|60  -skipintro on|off  -godmode on|off\n"
            "-autopilot <route folder>  (headless run from power-on, pictures with -shot <file.bmp>)\n"
            "-showcase  (the same run in a window)  -showcase-window <x>,<y>,<w>,<h>\n"
-           "-showcase-speed 1..64  -showcase-sound\n"
+           "-showcase-speed 1..64  -showcase-sound  -showcase-hold  (keep the window)\n"
            "-mode window|borderless|exclusive  -borders blur|black  -integer on|off  -renderer d3d11|warp";
 }
 
@@ -235,8 +235,8 @@ bool parse_iterate(const std::wstring& a, const std::wstring& v, Options& o) {
 
 // Der Autopilot spielt ab dem Einschalten ein neues Spiel: kein anderer Einstieg, keine anderen Eingaben.
 void check_autopilot(Options& o) {
-    if (!o.showcase && (o.showcase_window || o.showcase_speed != 1 || o.showcase_sound))
-        o.error = L"-showcase-window, -showcase-speed and -showcase-sound need -showcase";
+    if (!o.showcase && (o.showcase_window || o.showcase_speed != 1 || o.showcase_sound || o.showcase_hold))
+        o.error = L"-showcase-window, -showcase-speed, -showcase-sound and -showcase-hold need -showcase";
     if (o.autopilot.empty() && !o.showcase) return;
     const bool elsewhere = o.room || !o.start.empty() || o.goto_frame >= 0 || !o.load.empty() || !o.sram.empty();
     const bool other_input = !o.keys.empty() || !o.keys_file.empty() || o.shot_at >= 0 || !o.shots.empty();
@@ -275,6 +275,8 @@ Options parse_options(const std::vector<std::wstring>& args) {
             o.showcase = true;
         } else if (a == L"-showcase-sound") {
             o.showcase_sound = true;
+        } else if (a == L"-showcase-hold") {
+            o.showcase_hold = true;
         } else if (a == L"-check") {
             o.check_only = true;
         } else if (a == L"-version") {

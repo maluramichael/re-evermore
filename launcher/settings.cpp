@@ -23,26 +23,39 @@ std::wstring text_arg(const wchar_t* name, const std::wstring& value) {
     return std::wstring(L" ") + name + L" " + quote_argument(value);
 }
 
-// Schalter des Reiters Developer.
-std::wstring developer_args(const Settings& st) {
+// Der Autopilot spielt ab dem Einschalten (app/options.cpp, check_autopilot): gemerkte Einstiege, Spielstände und
+// andere Eingaben gehen dann nicht mit, sonst lehnte die Engine den Start ab.
+bool plays_itself(const Settings& st) {
+    return st.showcase || !st.autopilot.empty();
+}
+
+// Wo das Spiel beginnt und womit es gespielt wird.
+std::wstring entry_args(const Settings& st) {
     std::wstring a;
+    if (plays_itself(st)) return a;
+    if (!st.sram.empty()) a += text_arg(L"-sram", st.sram);
+    if (st.shot_at >= 0) a += L" -shot-at " + std::to_wstring(st.shot_at);
+    if (!st.shots.empty()) a += text_arg(L"-shots", st.shots);
     if (st.room != kNoRoom) a += L" -room " + std::to_wstring(st.room);
     if (!st.start.empty()) a += text_arg(L"-start", st.start);
     if (st.goto_frame >= 0) a += L" -goto " + std::to_wstring(st.goto_frame);
     if (!st.keys_file.empty()) a += text_arg(L"-keys", L"@" + st.keys_file);
     if (st.load > 0) a += L" -load " + std::to_wstring(st.load);
+    return a;
+}
+
+// Schalter des Reiters Developer.
+std::wstring developer_args(const Settings& st) {
+    std::wstring a = entry_args(st);
     if (st.god_mode) a += L" -godmode on";
     a += L" -speed " + std::to_wstring(debug::kSpeeds[speed_index(st.speed)]);
     return a;
 }
 
-// Spielstände und unbeaufsichtigte Läufe; die Engine prüft die Werte selbst.
+// Aufnahmen und unbeaufsichtigte Läufe; die Engine prüft die Werte selbst.
 std::wstring capture_args(const Settings& st) {
     std::wstring a;
-    if (!st.sram.empty()) a += text_arg(L"-sram", st.sram);
     if (!st.shot.empty()) a += text_arg(L"-shot", st.shot);
-    if (st.shot_at >= 0) a += L" -shot-at " + std::to_wstring(st.shot_at);
-    if (!st.shots.empty()) a += text_arg(L"-shots", st.shots);
     if (!st.quit.empty()) a += text_arg(L"-quit", st.quit);
     if (st.background) a += L" -background";
     if (!st.autopilot.empty()) a += text_arg(L"-autopilot", st.autopilot);
@@ -51,6 +64,7 @@ std::wstring capture_args(const Settings& st) {
     if (!st.showcase_window.empty()) a += text_arg(L"-showcase-window", st.showcase_window);
     if (!st.showcase_speed.empty()) a += text_arg(L"-showcase-speed", st.showcase_speed);
     if (st.showcase_sound) a += L" -showcase-sound";
+    if (st.showcase_hold) a += L" -showcase-hold";
     return a;
 }
 
@@ -92,7 +106,6 @@ Settings read_settings(const std::wstring& ini) {
     st.speed = static_cast<int>(speed_index(get(L"speed", 0)));
     st.load = std::clamp(get(L"load", 0), 0, debug::kDevSlots);
     st.sram = ini_text(ini, L"sram");
-    st.god_mode = get(L"godmode", 0) != 0;
     return st;
 }
 
@@ -114,7 +127,6 @@ void save_settings(const std::wstring& ini, const std::wstring& rom, const Setti
     put(L"speed", std::to_wstring(st.speed));
     put(L"load", std::to_wstring(st.load));
     put(L"sram", st.sram);
-    put(L"godmode", st.god_mode ? L"1" : L"0");
 }
 
 }  // namespace evermore::launcher

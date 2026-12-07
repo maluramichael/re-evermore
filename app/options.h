@@ -14,9 +14,11 @@ struct Options {
     bool god_mode = false;    // -godmode on|off: Junge und Hund sterben nicht (game/game.h)
     // Schaufenster (HANDBUCH.md Abschnitt 31, engine/autopilot/showcase.h): -showcase spielt die Route sichtbar in
     // einem Fenster ohne Fokus; die Route ist die neben dem Programm oder die von -autopilot.
-    // -showcase-window <x>,<y>,<b>,<h>: Außenmaß in echten Pixeln; -showcase-speed 1..64; -showcase-sound: Ton.
+    // -showcase-window <x>,<y>,<b>,<h>: Außenmaß in echten Pixeln; -showcase-speed 1..64; -showcase-sound: Ton;
+    // -showcase-hold: am Ende offen lassen (sonst endet der Lauf nach rund 10 s).
     bool showcase = false;
     bool showcase_sound = false;
+    bool showcase_hold = false;
     bool hidden = false;      // -background ausdrücklich: auch das Schaufenster bleibt versteckt
     double quit_after = -1;   // -quit <s>: nach s Sekunden beenden (unbeaufsichtigte Läufe), setzt -background
     std::wstring rom;         // -rom <datei>: ROM prüfen; mit -check nur prüfen und beenden

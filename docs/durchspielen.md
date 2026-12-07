@@ -9,6 +9,7 @@ pwsh -File tools/build.ps1 -Filter autopilot                      # bauen und du
 evermore.exe -rom <rom> -autopilot tests\playthrough              # kopflos, ohne Ton, Exitcode 0 oder 1
 evermore.exe -rom <rom> -autopilot tests\playthrough -shot a.bmp  # dazu je Wegmarke a-<marke>.bmp
 evermore.exe -rom <rom> -showcase -showcase-speed 4               # zuschauen (Abschnitt 31), nur der Auftraggeber
+                                                                  # endet 10 s nach dem Ziel, mit -showcase-hold erst beim Schließen
 ```
 
 Im Test: `EVERMORE_PLAY_SHOTS=<ordner>` legt die Bilder der Wegmarken dorthin (sonst `.local/bin/autopilot`), `EVERMORE_PLAY_TO=<n>` spielt nur die ersten n Abschnitte. Einen Einstieg in der Mitte gibt es nicht: er bräuchte einen geladenen Stand.

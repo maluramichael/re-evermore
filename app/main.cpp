@@ -79,6 +79,7 @@ int fly(const Options& o, std::vector<std::uint8_t> rom) {
     watch.window = o.showcase_window;
     watch.speed = o.showcase_speed;
     watch.sound = o.showcase_sound;
+    watch.hold = o.showcase_hold;
     watch.visible = !o.hidden;
     watch.quit_after = o.quit_after;
     const autopilot::Result r = o.showcase ? autopilot::showcase(data, a, watch) : autopilot::play(data, a);

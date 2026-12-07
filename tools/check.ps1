@@ -76,11 +76,14 @@ function Invoke-Tests([string]$mode) {
 	if ($BuildLock) {
 		$mutex = [System.Threading.Mutex]::new($false, $BuildLock)
 		try { $locked = $mutex.WaitOne(300000) } catch [System.Threading.AbandonedMutexException] { $locked = $true }
-		if (-not $locked) { Write-Host "Build-Sperre $BuildLock nach 5 min noch belegt, baue trotzdem" }
+		if (-not $locked) { throw "Build-Sperre $BuildLock nach 5 min noch belegt: ein anderer Build läuft. Nichts gebaut, später erneut starten." }
 	}
 	$gate = [System.Threading.Semaphore]::new(2, 2, "re-build")
 	$gated = $gate.WaitOne(1800000)
-	if (-not $gated) { Write-Host "nach 30 min noch zwei andere Builds, baue trotzdem" }
+	if (-not $gated) {
+		if ($locked) { $mutex.ReleaseMutex() }
+		throw "nach 30 min noch zwei andere Builds auf dem Rechner. Nichts gebaut, später erneut starten."
+	}
 	# -k 0: alle Fehler eines Laufs zeigen, nicht nur den ersten.
 	$targets = @($BuildTarget | Where-Object { $_ })   # auch "" aus einem älteren Projektblock heißt: alles
 	$target = if ($targets.Count) { @("--target") + $targets } else { @() }

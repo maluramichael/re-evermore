@@ -159,15 +159,18 @@ void Flow::load(const Snapshot& s) {
     entry_ = s.entry->clone();
     inputs_ = s.inputs;
     entry_ticks_ = s.entry_ticks;
+    apply_god_mode(*scene_, god_mode_);
 }
 
 void Flow::restart_scene() {
     scene_ = entry_->clone();
+    apply_god_mode(*scene_, god_mode_);
     inputs_.resize(entry_ticks_);
 }
 
 void Flow::replay(const std::vector<std::uint16_t>& inputs) {
     scene_ = origin_->clone();
+    apply_god_mode(*scene_, god_mode_);
     entry_ = scene_->clone();
     inputs_.clear();
     entry_ticks_ = 0;

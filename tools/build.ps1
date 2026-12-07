@@ -8,13 +8,13 @@ param([switch]$NoTest, [string]$Roms = "", [string]$Version = "", [string]$Filte
 $ErrorActionPreference = "Stop"
 # Drosselung (der Auftraggeber spielt nebenher): Build und Test mit niedriger Priorität (Kindprozesse erben sie) und höchstens
 # ein Build samt Test zur Zeit auf dem Rechner, auch über mehrere Worktrees und Agents. Die Sperre gibt Windows frei,
-# wenn dieser Prozess endet; ein Abbruch hinterlässt sie verlassen, das wird abgefangen. Nie unbegrenzt warten (wie
-# tools/check.ps1): der Pre-Push-Hook ruft dieses Skript, wer die Sperre nie freigibt, hinge ihn für immer.
+# wenn dieser Prozess endet; ein Abbruch hinterlässt sie verlassen, das wird abgefangen. Nie unbegrenzt warten (der
+# Pre-Push-Hook ruft dieses Skript) und nie ohne die Sperre bauen: nach der Wartezeit Abbruch.
 (Get-Process -Id $PID).PriorityClass = 'BelowNormal'
 $buildLock = [System.Threading.Mutex]::new($false, 'Global\re-evermore-build')
 $locked = $true
 try { $locked = $buildLock.WaitOne(600000) } catch [System.Threading.AbandonedMutexException] { }
-if (-not $locked) { Write-Host "Build-Sperre nach 10 min noch belegt, baue trotzdem" }
+if (-not $locked) { throw "Build-Sperre Global\re-evermore-build nach 10 min noch belegt: ein anderer Build läuft. Nichts gebaut, später erneut starten." }
 $repo = Split-Path -Parent $PSScriptRoot
 # ROMs: eigene .local/roms, sonst die des Hauptarbeitsbaums (Worktrees haben keine Kopie).
 if (-not $Roms) {

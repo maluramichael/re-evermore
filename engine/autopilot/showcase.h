@@ -2,8 +2,9 @@
 // Schaufenster (HANDBUCH.md Abschnitt 31, -showcase): derselbe Lauf wie autopilot::play, sichtbar in einer Kachel.
 // Das Fenster nimmt nie den Fokus, bleibt nicht oben, kennt kein Vollbild und liest keine ini; echte Eingaben ändern
 // den Lauf nicht, Esc und Schließen beenden ihn. Oben rechts stehen der Schritt des Wegs (step in der Route,
-// docs/plan.md) und die Zahl der Hilfen, am Ende "fertig, Hilfen: n", bis jemand das Fenster schließt. Jedes
-// Logikbild wird gezeichnet, auch im Zeitraffer. Ton nur auf ausdrücklichen Wunsch.
+// docs/plan.md) und die Zahl der Hilfen, am Ende "fertig, Hilfen: n" für kShowcaseLinger Sekunden, dann endet der
+// Lauf von selbst (mit hold erst beim Schließen). Jedes Logikbild wird gezeichnet, auch im Zeitraffer. Ton nur auf
+// ausdrücklichen Wunsch.
 #include <windows.h>
 
 #include <functional>
@@ -16,17 +17,22 @@
 namespace evermore::autopilot {
 
 constexpr int kMaxShowcaseSpeed = 64;
+constexpr double kShowcaseLinger = 10;  // Sekunden Schlussbild
 
 struct ShowcaseOptions {
     std::optional<Rect> window;  // Außenmaß in echten Pixeln, leer: Startgröße der Engine
     int speed = 1;               // 1 = Echtzeit, bis kMaxShowcaseSpeed
     bool sound = false;          // nur mit speed 1: schneller liefe der Ton davon
-    bool visible = true;         // false: Fenster bleibt versteckt und der Lauf endet ohne Warten (Tests)
-    double quit_after = -1;      // nach so vielen Sekunden abbrechen, < 0: ohne Grenze
+    bool visible = true;         // false: Fenster bleibt versteckt (Tests)
+    bool hold = false;           // am Ende offen bis Esc oder Schließen
+    double linger = kShowcaseLinger;
+    double quit_after = -1;  // nach so vielen Sekunden abbrechen, < 0: ohne Grenze
     // Prüfnaht: das Fenster, nachdem es steht.
     std::function<void(HWND)> opened;
 };
 
+// Ob das Schlussbild since Sekunden nach dem Ende noch steht. Versteckt kann niemand schließen: hold zählt dort nicht.
+bool lingering(const ShowcaseOptions& watch, double since);
 // Das gezeigte Bild: Spielbild mit der Einblendung oben rechts.
 Image showcase_picture(const game::Game& game, const std::string& caption);
 // Einblendung während des Laufs und an seinem Ende (result nennt, ob er ankam).
