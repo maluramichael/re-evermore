@@ -88,4 +88,15 @@ LargeSlotTables read_large_slot_tables(std::span<const std::uint8_t> rom) {
     return t;
 }
 
+std::uint16_t facing_entry(const SpriteRom& rom, std::uint16_t entry, std::uint16_t facing) {
+    const std::uint16_t flags = rom.word(kActionTable + entry + 2u);
+    if (flags & kActionEightWay) return wrap16(entry + 2 * facing);
+    if (flags & kActionFourWay) return wrap16(entry + rom.word(kFourWayFacing + (facing & 0x0E)));
+    return entry;
+}
+
+std::uint32_t action_script(const SpriteRom& rom, std::uint16_t entry) {
+    return rom.word(kActionTable + entry) | static_cast<std::uint32_t>(rom.byte(kActionTable + entry + 2u)) << 16;
+}
+
 }  // namespace evermore

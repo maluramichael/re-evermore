@@ -23,6 +23,8 @@ namespace {
 
 constexpr std::size_t kRomSize = 0x300000;
 constexpr std::uint32_t kStandScript = 0xC81000, kWalkScript = 0xC81010, kTestScript = 0xC81020;
+constexpr std::uint32_t kSoundScript = 0xC81030, kBrokenScript = 0xC81040;
+constexpr std::uint16_t kSoundCommand = 0x0042;
 constexpr std::uint16_t kStandEntry = 0x2000, kWalkEntry = 0x2004;  // Aktionstabelle in Bank $C4
 constexpr std::uint32_t kButtonList = 0xE70000;
 constexpr std::uint16_t kButtonScript = 0x1234;
@@ -62,6 +64,10 @@ std::vector<std::uint8_t> fake_rom() {
     put(rom, kStandScript, {0xC1, 0x2D});
     put(rom, kWalkScript, {0x08, 0xC2, 0x06, 0x2D});
     put(rom, kTestScript, {0x41, 0xC2, 0xFA});
+    // Klang 0 ($2E), dann stoppen bzw. ein Opcode ohne Nachbau.
+    put(rom, kSoundScript, {0x2E, 0x00, 0xC1});
+    put(rom, kBrokenScript, {0x2E, 0x00, 0xFF});
+    put16(rom, 0x8C8700, kSoundCommand);
     put16(rom, 0xC40000 | kStandEntry, static_cast<std::uint16_t>(kStandScript));
     put(rom, (0xC40000 | kStandEntry) + 2, {0xC8, 0x00});
     put16(rom, 0xC40000 | kWalkEntry, static_cast<std::uint16_t>(kWalkScript));
@@ -253,4 +259,26 @@ EVERMORE_TEST(player_anim_motion) {
     c.start_script(kTestScript);
     const AnimTick u = anim_tick(reader, c, kBoy);
     check(u.complete && u.outside == "41 42 ", "ohne Handler: $41 und $42 in outside");
+}
+
+EVERMORE_TEST(player_anim_effects) {
+    // $2E wirkt nur mit einem ganzen Takt und bleibt außerhalb des Durchlaufs stehen, bis ihn jemand abholt.
+    const auto rom = fake_rom();
+    const TestMap map;
+    const CollisionGrid g = map.grid();
+    FieldActors a(rom);
+    auto wram = fake_wram(100, 100, 300, 300, false);
+    const auto play = [&](std::uint32_t script) {
+        ActorBlock b;
+        std::copy_n(wram.begin() + kNpc, ActorBlock::kSize, b.bytes.begin());
+        b.start_script(script);
+        std::copy_n(b.bytes.begin(), ActorBlock::kSize, wram.begin() + kNpc);
+        a.animate(wram, g, kNpc);
+    };
+    play(kBrokenScript);
+    check(a.take_sounds().empty() && a.unsupported() == 1, "verworfener Takt: kein Klang");
+    play(kSoundScript);
+    play(kSoundScript);
+    check(a.take_sounds() == std::vector<std::uint16_t>{kSoundCommand, kSoundCommand}, "zwei Klänge außerhalb");
+    check(a.take_sounds().empty(), "abgeholt ist abgeholt");
 }

@@ -168,6 +168,23 @@ void check_attack_rules() {
     check(!choose_attack(boy, 0x7FF).charged && choose_attack(boy, 0x800).charged, "ab $800 als geladen markiert");
     check(costs_ammo(0x480A) && costs_ammo(0x4839) && !costs_ammo(0x483A) && !costs_ammo(kButtStrike),
           "nur die Schüsse $480A-$4839 kosten Munition");
+    check(load_ammo(0x480A, 3).ammo == 2 && load_ammo(0x480A, 0).action == kButtStrike &&
+              load_ammo(kButtStrike, 0).ammo == 0,
+          "ein Stück je Schuss, ohne Munition der Kolbenschlag");
+    const AttackKind shot = attack_kind(0x02).value_or(AttackKind{});
+    const AttackKind pierce = attack_kind(0x04).value_or(AttackKind{});
+    check(shot.spent_on_hit && pierce.projectile && !pierce.spent_on_hit && attack_kind(0x00).has_value() &&
+              !attack_kind(0x06),
+          "Geschoss verbraucht, durchschlagendes nicht, Art $06 ohne Nachbau");
+    PracticeHit hit{true, false, 0x02, 10, 10};
+    check(trains_weapon(hit), "tödlicher Treffer des Jungen übt");
+    hit.target_hp = 11;
+    check(!trains_weapon(hit), "nicht tödlich: keine Übung");
+    hit = {true, false, 0x1A, 10, 10};
+    check(!trains_weapon(hit), "die Bazooka übt nicht");
+    FighterStats target;
+    check(evasion(0, 5, target).miss_sign && !evasion(1, 5, target).miss_sign && !evasion(0, 0, target).miss_sign,
+          "ohne Ausweichaktion die Anzeige, nicht während einer Reaktion oder ohne HP");
 }
 
 // Maße aus dem Kampf: Trefferkasten 16 x 16 eines Geschosses gegen einen Guardbot mit Radius 10.

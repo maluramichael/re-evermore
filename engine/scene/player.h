@@ -131,8 +131,9 @@ public:
         bool fixed_row = false;
     };
     const std::vector<PaletteRequest>& palette_requests() const { return palette_requests_; }
-    // Klänge der Animationen ($2E) des letzten Durchlaufs: Kommandowörter für $8C8662, in ihrer Reihenfolge.
-    const std::vector<std::uint16_t>& sounds() const { return sounds_; }
+    // Klänge der Animationen ($2E) seit der letzten Abholung, auch die von animate(): Kommandowörter für $8C8662, in
+    // ihrer Reihenfolge.
+    std::vector<std::uint16_t> take_sounds() { return std::exchange(sounds_, {}); }
 
     // $9082D8: Angriff der Figur address (Munition, Blickrichtung, Aktion), auf ihrem Arbeitsblock; nur im Durchlauf.
     void attack(std::uint16_t address, ActorBlock& b);
@@ -174,6 +175,8 @@ private:
     std::optional<std::uint16_t> partner_word(std::uint16_t partner, ActorWord field) override;
     Fight fight() { return {wram_, rom_, combat_rom()}; }
     void hit_reactions(std::uint16_t address, ActorBlock& b);
+    // Gemerkte Wirkungen des Takts ausführen; ein verworfener Takt (complete false) verwirft sie.
+    void finish_effects(bool complete, ActorBlock& b);
 
     void request_palettes(std::uint16_t address, const AnimTick& t);
     void wake(const AnimTick& t);
@@ -218,6 +221,7 @@ private:
     std::string error_;
     ActorSteering* steering_ = nullptr;
     std::vector<std::uint16_t> pending_moved_;  // Steuerblöcke des laufenden Takts für ActorSteering::moved
+    std::vector<std::function<void(ActorBlock&)>> pending_effects_;  // $47, $4C, $2E des laufenden Takts
 };
 
 }  // namespace evermore

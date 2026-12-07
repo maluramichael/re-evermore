@@ -36,6 +36,8 @@ public:
     std::uint32_t feet() const;               // Metasprite unten
     std::uint32_t script() const;             // Animationsskript: Bank und Zeiger
     void start_script(std::uint32_t script);  // wie $90817B: Zeiger und Marke setzen, Warten 1
+    // $908124: wie start_script, aber ein Skript, das schon läuft (Marke und Bank gleich), bleibt. true: neu.
+    bool switch_script(std::uint32_t script);
     // Figur mit Bedeutung für die Anzeige (prio_flag wie actor_from_bytes).
     Actor actor(std::uint16_t prio_flag) const;
 };

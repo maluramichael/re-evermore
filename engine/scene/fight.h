@@ -38,8 +38,10 @@ public:
     // $9082D8: Angriff der Figur in block. Zieht die Munition ab, setzt Blick und +$10 und gibt den Eintrag der
     // Aktionstabelle, den der Aufrufer startet ($908124); 0 = kein Angriff.
     std::uint16_t attack(ActorBlock& block);
-    // $8FB597 (Befehl $47): Hieb der Figur address, deren Arbeitsblock block ist.
-    void strike(std::uint16_t address, ActorBlock& block, const AnimStrike& box);
+    // $8FB597 (Befehl $47): der Hieb der Figur address mit der Lage, die ihr Block jetzt hat.
+    Blow aim(std::uint16_t address, const ActorBlock& block, const AnimStrike& box) const;
+    // Der Hieb gegen die Ziele; block ist der Arbeitsblock des Angreifers.
+    void strike(const Blow& blow, ActorBlock& block);
     // $8FB5A3: blow gegen alle Figuren der Kette; attacker ist der Block des Angreifers (bei Geschossen sein
     // Besitzer). true, wenn der Angriff verbraucht ist (ein Geschoss hat getroffen).
     bool resolve(const Blow& blow, ActorBlock& attacker);

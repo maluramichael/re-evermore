@@ -390,6 +390,12 @@ std::uint32_t ActorBlock::script() const {
     return static_cast<std::uint32_t>(bytes[f::kAnimBank]) << 16 | word(f::kAnimCursor);
 }
 // $90817B: Zeiger und Schleifenmarke auf den Anfang, Taktzähler 0, Bank, Warten 1.
+bool ActorBlock::switch_script(std::uint32_t s) {
+    if (static_cast<std::uint16_t>(s) == get(ActorWord::AnimLoop) && (s >> 16) == (script() >> 16)) return false;
+    start_script(s);
+    return true;
+}
+
 void ActorBlock::start_script(std::uint32_t s) {
     write_u16(bytes, f::kAnimLoop, static_cast<std::uint16_t>(s));
     write_u16(bytes, f::kAnimCursor, static_cast<std::uint16_t>(s));

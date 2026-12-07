@@ -1,6 +1,7 @@
 #include "scene/fight.h"
 
 #include <format>
+#include <optional>
 
 #include "core/bytes.h"
 #include "script/memory.h"
@@ -11,6 +12,9 @@ namespace evermore {
 namespace {
 
 constexpr std::uint16_t kBoy = script::kBoyEntity, kDog = script::kDogEntity;
+// Das Original findet mit Block ^ $01BE die andere Figur der Gruppe.
+constexpr std::uint16_t kPartyToggle = kBoy ^ kDog;
+static_assert(kPartyToggle == 0x01BE);
 constexpr std::size_t kMaxActors = 256;  // Schutz gegen eine kaputte Kette im Abbild
 
 // WRAM (Bank $7E).
@@ -20,24 +24,14 @@ constexpr std::size_t kWeapon = 0x0ABA, kButtPower = 0x146A, kHitFlags = 0x2262;
 constexpr std::size_t kAmmo = 0x2345, kAmmoKind = 0x2349;  // ein Byte je Sorte; gewählte Sorte * 2
 constexpr std::uint16_t kRamRecords = 0x2000;              // Werteblöcke darunter liegen im WRAM (Junge, Hund)
 constexpr std::uint16_t kBoyRecord = 0x0A26, kDogRecord = 0x0A70;
-constexpr std::uint16_t kWeaponBazooka = 0x1A;
-
-// ROM
-constexpr std::uint32_t kActionFlags = 0xC40002;  // Kennwort je Eintrag der Aktionstabelle ($C4)
-constexpr std::uint32_t kFourWay = 0x90815B;      // $90834F: Blickrichtung auf vier Richtungen
-constexpr std::uint16_t kFourWayEntry = 0x4000;
 
 constexpr std::uint16_t kStateAction = 0x0040, kStateReactionClear = 0xDFFE;  // +$10
-constexpr std::uint16_t kSpeedStruck = 0x0010, kSpeedReaction = 0x0001;       // +$16
+constexpr std::uint16_t kSpeedStruck = 0x0010;                                // +$16
 constexpr std::uint16_t kFlags14Charged = 0x0200, kFlags14Hurt = 0x0400;      // +$14
 constexpr std::uint16_t kFlagsLoop = 0x0300;                                  // +$12
 constexpr std::uint16_t kHitScript = 0x0100, kDeathScript = 0x0200;           // +$68
 constexpr std::size_t kMessageRing = 0x0B31, kLootTalk = 0x0EA4, kLootScript = 0x0EAE;
 constexpr std::uint16_t kWaitFrames = 20;  // +$38 nach einem Wurf
-
-// Angriffsarten (Sprungtabelle $8FB65F).
-constexpr std::uint16_t kKindStrike = 0x00, kKindShot = 0x02, kKindPiercingShot = 0x04, kKindBoyStrike = 0x08,
-                        kKindDogStrike = 0x0A;
 
 // Felder des Figurenblocks mit ihrer Bedeutung im Kampf.
 constexpr std::size_t at(ActorWord w) {
@@ -101,22 +95,19 @@ std::uint16_t Fight::attack(ActorBlock& block) {
     const combat::AttackChoice choice =
         combat::choose_attack(stats(block.get(ActorWord::Stats)), block.get(ActorWord::Charge));
     if (choice.charged) block.set(ActorWord::Flags14, block.get(ActorWord::Flags14) | kFlags14Charged);
-    std::uint16_t action = choice.action;
-    if (action == 0) return 0;
-    if (combat::costs_ammo(action)) {  // $908323: die Munition sinkt beim Start des Angriffs
-        const std::size_t slot = kAmmo + ((r16(kAmmoKind) & 0xFE) >> 1);
-        if (wram_[slot] == 0)
-            action = combat::kButtStrike;
-        else
-            --wram_[slot];
-    }
-    if (rom_.word(kActionFlags + action) & kFourWayEntry)
-        block.set(ActorWord::Facing, rom_.word(kFourWay + block.get(ActorWord::Facing)));
+    if (choice.action == 0) return 0;
+    // $908323: die Munition sinkt beim Start des Angriffs.
+    const std::size_t slot = kAmmo + ((r16(kAmmoKind) & 0xFE) >> 1);
+    const combat::LoadedAttack loaded = combat::load_ammo(choice.action, wram_[slot]);
+    wram_[slot] = loaded.ammo;
+    const std::uint16_t action = loaded.action;
+    if (rom_.word(kActionTable + action + 2u) & kActionFourWay)  // $90834F: nur vier Blickrichtungen
+        block.set(ActorWord::Facing, rom_.word(kFourWayFacing + block.get(ActorWord::Facing)));
     block.set(ActorWord::State, block.get(ActorWord::State) | kStateAction);  // $90811B
     return action;
 }
 
-void Fight::strike(std::uint16_t address, ActorBlock& block, const AnimStrike& box) {
+Blow Fight::aim(std::uint16_t address, const ActorBlock& block, const AnimStrike& box) const {
     Blow blow;
     blow.attacker = address;
     blow.area.x = wrap16(block.get(ActorWord::X) + box.dx);
@@ -126,6 +117,10 @@ void Fight::strike(std::uint16_t address, ActorBlock& block, const AnimStrike& b
     blow.area.level = block.get(ActorWord::Level);
     blow.area.z = block.get(ActorWord::Height);
     blow.kind = stats(block.get(ActorWord::Stats)).strike;  // $8FB59C
+    return blow;
+}
+
+void Fight::strike(const Blow& blow, ActorBlock& block) {
     w16(kAttackKind, blow.kind);
     resolve(blow, block);
 }
@@ -163,24 +158,21 @@ bool Fight::target_of(const Blow& blow, const ActorBlock& attacker, std::uint16_
 
 // Die Handler der Angriffsarten; true beendet die Suche nach Zielen.
 bool Fight::apply(const Blow& blow, ActorBlock& attacker, std::uint16_t target) {
-    const bool projectile = blow.kind == kKindShot || blow.kind == kKindPiercingShot;
-    const bool melee = blow.kind == kKindStrike || blow.kind == kKindBoyStrike || blow.kind == kKindDogStrike;
-    if (!projectile && !melee) {
+    const std::optional<combat::AttackKind> kind = combat::attack_kind(blow.kind);
+    if (!kind) {
         unsupported_ = std::format("Angriffsart ${:02X} ($8FB65F)", blow.kind);
         return false;
     }
     // $8FB98D: ein immunes Ziel bekommt vom Geschoss keinen Wurf und keinen Fehlschlag.
-    if (projectile && combat::immune_to_projectiles(stats(r16(target + at(ActorWord::Stats))))) return false;
+    if (kind->projectile && combat::immune_to_projectiles(stats(r16(target + at(ActorWord::Stats))))) return false;
     if (!roll(blow, attacker, target)) return false;
-    const std::uint16_t strength = projectile ? blow.power : power(blow.attacker, attacker);
-    if (projectile) w16(kShotPower, strength);
+    const std::uint16_t strength = kind->projectile ? blow.power : power(blow.attacker, attacker);
+    if (kind->projectile) w16(kShotPower, strength);
     wound(blow, attacker, target, strength);
-    // $8F9714/$8F9787: Waffenübung bei einem tödlichen Treffer; die Bazooka ist ausgenommen.
-    const std::uint16_t dealt = r16(kLastDamage);
-    const bool kill = dealt != 0 && !cmp_negative(dealt, r16(target + at(ActorWord::Hp)));
-    const bool trains = blow.attacker == kBoy ? r16(kWeapon) != kWeaponBazooka : blow.attacker == kDog;
-    if (kill && trains && blow.kind != kKindStrike) unsupported_ = "Waffenübung ($8F9714)";
-    return blow.kind == kKindShot;
+    const combat::PracticeHit hit{blow.attacker == kBoy, blow.attacker == kDog, r16(kWeapon), r16(kLastDamage),
+                                  r16(target + at(ActorWord::Hp))};
+    if (kind->practice && combat::trains_weapon(hit)) unsupported_ = "Waffenübung ($8F9714)";
+    return kind->spent_on_hit;
 }
 
 // $8FB99B: Trefferwurf; auch ein Fehlschlag sperrt den Angreifer für dieses Ziel 20 Bilder lang.
@@ -191,7 +183,7 @@ bool Fight::roll(const Blow& blow, ActorBlock& attacker, std::uint16_t target) {
     w16(target + at(kAttackerWait), kWaitFrames);
     const std::uint16_t record = attacker.get(ActorWord::Stats);
     combat::HitContext context;
-    context.target_is_partner = (target ^ 0x01BE) == r16(kControlled);
+    context.target_is_partner = (target ^ kPartyToggle) == r16(kControlled);
     context.attacker_in_party = record == kBoyRecord || record == kDogRecord;
     context.monster_penalty = (r16(kHitFlags) & 0x0020) != 0;
     const std::uint16_t threshold = tables_->hit_threshold(stats(r16(target + at(ActorWord::Stats))).evade,
@@ -260,15 +252,13 @@ std::uint16_t Fight::suffer(std::uint16_t address, ActorBlock& block) {
 
 std::uint16_t Fight::evade(ActorBlock& block) {
     block.set(ActorWord::Flags, wrap16(block.get(ActorWord::Flags) & ~combat::kHitMissed));
-    if ((block.get(ActorWord::Speed) & kSpeedReaction) || block.get(ActorWord::Hp) == 0) return 0;
-    const std::uint16_t action = stats(block.get(ActorWord::Stats)).evasion;
-    if (action == 0) {
-        unsupported_ = "Anzeige daneben ($90D87B)";
-        return 0;
-    }
+    const combat::Evasion dodge =
+        combat::evasion(block.get(ActorWord::Speed), block.get(ActorWord::Hp), stats(block.get(ActorWord::Stats)));
+    if (dodge.miss_sign) unsupported_ = "Anzeige daneben ($90D87B)";
+    if (dodge.action == 0) return 0;
     block.set(kBehaviour, 0);
     block.set(ActorWord::State, block.get(ActorWord::State) | kStateAction);  // $90811B
-    return action;
+    return dodge.action;
 }
 
 }  // namespace evermore

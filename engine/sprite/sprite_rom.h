@@ -37,6 +37,17 @@ private:
     mutable int misses_ = 0;
 };
 
+// Aktionstabelle ($908124): 4 Byte je Eintrag (Zeiger, Bank, Kennbits). Kennbits im Wort ab +2: Bit 15 acht, Bit 14
+// vier Richtungsvarianten hintereinander.
+inline constexpr std::uint32_t kActionTable = 0xC40000;
+inline constexpr std::uint16_t kActionEightWay = 0x8000, kActionFourWay = 0x4000;
+// $90815B: Blickrichtung (0, 2 bis 14) auf eine von vier (0, 4, 8, 12), zugleich der Versatz in der Aktionstabelle.
+inline constexpr std::uint32_t kFourWayFacing = 0x90815B;
+// Eintrag zur Blickrichtung ($908124, $90819A).
+std::uint16_t facing_entry(const SpriteRom& rom, std::uint16_t entry, std::uint16_t facing);
+// Skript (24 Bit) des Eintrags, wie er steht ($908139).
+std::uint32_t action_script(const SpriteRom& rom, std::uint16_t entry);
+
 // Tabellen der 16x16-Plätze in Bank $80: Bit 0 des Attributbytes (zweite Namenstabelle), Kachelnummer und
 // VRAM-Wortadresse je Platz ($809478, $8094D8, $809538). Gültig sind die Plätze 0 bis $5F; der Platz kommt aber aus
 // einem 8-Bit-Register und aus WRAM-Resten, deshalb stehen alle 256 Einträge da, dahinter liegende ROM-Bytes

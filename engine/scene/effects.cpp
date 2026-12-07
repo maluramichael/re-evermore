@@ -26,9 +26,6 @@ constexpr std::uint16_t kAnyLevel = 0x40;
 
 constexpr std::size_t kControlled = 0x0F44, kBoyAttack = 0x0A3F, kAttackKind = 0x0E9C, kShotPower = 0x0E9E;
 
-constexpr std::uint32_t kActionTable = 0xC40000;
-constexpr std::uint32_t kFourWayStep = 0x90815B, kEightWayStep = 0x90816B;  // $90819A: Eintrag je Blickrichtung
-
 constexpr std::uint32_t kDirectionTable = 0x808B25;  // Anteil kleiner/großer Betrag * 64 -> Stufe (0 bis $20)
 constexpr std::uint32_t kSineTable = 0x8088A3;       // 256 Richtungen, vorzeichenbehaftet, Betrag bis $100
 constexpr std::uint32_t kBoltSegments = 0xC9060A;    // je 7 Byte: Metasprite (24 Bit), dx, dy
@@ -55,18 +52,10 @@ std::uint16_t take_slot(std::span<std::uint8_t> wram) {
 
 // $90819A: Animation des Geschosses nach der Blickrichtung des Besitzers.
 void start_slot_animation(std::span<std::uint8_t> wram, const SpriteRom& rom, std::uint16_t slot, std::uint16_t entry) {
-    const std::uint16_t flags = rom.word(kActionTable + entry + 2u);
-    const std::uint16_t facing = r16(wram, slot + kFacing);
-    if (flags & 0x8000)
-        entry = wrap16(entry + rom.word(kEightWayStep + facing));
-    else if (flags & 0x4000)
-        entry = wrap16(entry + rom.word(kFourWayStep + facing));
-    const std::uint16_t script = rom.word(kActionTable + entry);
-    write_u16(wram, slot + kAnimLoop, script);
-    write_u16(wram, slot + 0u, script);
-    write_u16(wram, slot + kAnimTicks, 0);
-    wram[slot + kAnimBank] = rom.byte(kActionTable + entry + 2u);
-    wram[slot + kAnimWait] = 1;
+    ActorBlock b;
+    std::copy_n(wram.begin() + slot, kSize, b.bytes.begin());
+    b.start_script(action_script(rom, facing_entry(rom, entry, r16(wram, slot + kFacing))));
+    std::copy_n(b.bytes.begin(), kSize, wram.begin() + slot);
 }
 
 // $90DDD5-$90DDCA (Sprungtabelle $90DDAB): gerade in Blickrichtung, schräg mit dem vollen Tempo je Achse.

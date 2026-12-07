@@ -38,9 +38,7 @@ constexpr std::uint16_t kScript88 = w(ActorWord::ScriptCall);
 constexpr std::uint32_t kNpcRecords = 0x8EB55A;  // Zeiger je Figurennummer in Bank $8E
 constexpr std::uint32_t kRecordBank = 0x8E0000;
 constexpr std::uint16_t kRamRecords = 0x2000;                     // Bank $8E darunter: WRAM-Spiegel
-constexpr std::uint32_t kActions = 0xC40000;                      // 3 Byte je Eintrag: Skript (16 Bit), Bank/Kennbits
 constexpr std::uint32_t kActionIndex = 0xC442D2;                  // Aktion -> Eintrag ($8CE53D)
-constexpr std::uint32_t kFacingStep = 0x90815B;                   // $908130: Eintrag je Blickrichtung
 constexpr std::uint32_t kRowMask = 0x80A8A0;                      // Palettenzeile * 2 -> Bitmaske
 constexpr std::uint32_t kFxTypes = 0x90D9A9, kFxBank = 0x900000;  // Effektsatz je Typ ($90DCE3)
 constexpr std::uint16_t kFxLightning = 0xDB19;                    // Satz des Blitzes, Verteiler $0C -> $90DD49
@@ -282,20 +280,17 @@ void ActorEngine::start_animation(Vm& vm, std::uint16_t e, std::uint16_t entry) 
     // $90817B über ActorBlock::start_script: Zeiger und Marke, +$0E = 0, Bank, Warten 1.
     ActorBlock b;
     std::copy_n(vm.mem.begin() + e, ActorBlock::kSize, b.bytes.begin());
-    b.start_script(rom_.word(kActions + entry) | static_cast<std::uint32_t>(rom_.byte(kActions + entry + 2u)) << 16);
+    b.start_script(action_script(rom_, entry));
     std::copy_n(b.bytes.begin(), ActorBlock::kSize, vm.mem.begin() + e);
 }
 
 void ActorEngine::set_animation(Vm& vm, std::uint16_t e, std::uint16_t x) {
     // $908124: Richtungsvarianten (Bankwort Bit 15: 2 * +$22, Bit 14: Tabelle $90815B); nur neu starten, wenn Skript
     // oder Bank sich ändern.
-    const std::uint16_t flags = rom_.word(kActions + x + 2u);
-    if (flags & 0x8000)
-        x = u16(x + 2 * vm.r16(e + kFacing));
-    else if (flags & 0x4000)
-        x = u16(x + rom_.word(kFacingStep + vm.r16(e + kFacing)));
-    const std::uint16_t ptr = rom_.word(kActions + x);
-    const std::uint8_t bank = rom_.byte(kActions + x + 2u);
+    x = facing_entry(rom_, x, vm.r16(e + kFacing));
+    const std::uint32_t script = action_script(rom_, x);
+    const auto ptr = static_cast<std::uint16_t>(script);
+    const auto bank = static_cast<std::uint8_t>(script >> 16);
     if (ptr == vm.r16(u16(e + actor_field::kAnimLoop)) && bank == vm.mem[e + actor_field::kAnimBank]) return;
     start_animation(vm, e, x);
 }

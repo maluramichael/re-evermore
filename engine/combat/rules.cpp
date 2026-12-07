@@ -46,6 +46,38 @@ bool costs_ammo(std::uint16_t action) {
     return action >= 0x480A && action < 0x483A;
 }
 
+LoadedAttack load_ammo(std::uint16_t action, std::uint8_t ammo) {
+    if (!costs_ammo(action)) return {action, ammo};
+    if (ammo == 0) return {kButtStrike, 0};
+    return {action, static_cast<std::uint8_t>(ammo - 1)};
+}
+
+std::optional<AttackKind> attack_kind(std::uint16_t kind) {
+    switch (kind) {
+        case 0x00:
+            return AttackKind{false, false, false};  // Hieb eines Monsters
+        case 0x02:
+            return AttackKind{true, true, true};  // Geschoss
+        case 0x04:
+            return AttackKind{true, false, true};  // durchschlagendes Geschoss
+        case 0x08:                                 // Hieb des Jungen
+        case 0x0A:                                 // Hieb des Hundes
+            return AttackKind{false, false, true};
+        default:
+            return std::nullopt;
+    }
+}
+
+bool trains_weapon(const PracticeHit& hit) {
+    const bool lethal = hit.damage != 0 && !cmp_negative(hit.damage, hit.target_hp);
+    return lethal && (hit.boy ? hit.weapon != kWeaponBazooka : hit.dog);
+}
+
+Evasion evasion(std::uint16_t speed, std::uint16_t hp, const FighterStats& target) {
+    if ((speed & 0x0001) != 0 || hp == 0) return {};
+    return {target.evasion, target.evasion == 0};
+}
+
 bool strikes(const StrikeSide& attacker, const StrikeArea& area, const StrikeTarget& t) {
     // $8FB5AD-$8FB5C2: Seite = Bit 2 des Angreifers, umgedreht; Monster treffen nichts, was ein Skript hält.
     const std::uint16_t side = (attacker.state ^ 0x0004) & 0x0004;

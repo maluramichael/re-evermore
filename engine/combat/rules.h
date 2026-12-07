@@ -6,6 +6,7 @@
 //
 // Zahlen sind 16 Bit wie im Original; Vergleiche, die dort über das N-Flag laufen, bleiben so (core/bytes.h).
 #include <cstdint>
+#include <optional>
 
 #include "combat/data.h"
 
@@ -35,6 +36,43 @@ AttackChoice choose_attack(const FighterStats& attacker, std::uint16_t charge);
 // der Kolbenschlag.
 bool costs_ammo(std::uint16_t action);
 inline constexpr std::uint16_t kButtStrike = 0x452E;
+
+struct LoadedAttack {
+    std::uint16_t action = 0;
+    std::uint8_t ammo = 0;  // Vorrat der gewählten Sorte danach
+};
+LoadedAttack load_ammo(std::uint16_t action, std::uint8_t ammo);
+
+// --- Angriffsarten (Sprungtabelle $8FB65F) -----------------------------------------------------------------------
+
+struct AttackKind {
+    bool projectile = false;    // Stärke vom Geschoss; ein immunes Ziel bekommt keinen Wurf
+    bool spent_on_hit = false;  // der erste Treffer verbraucht den Angriff (sonst schlägt er durch)
+    bool practice = false;      // ein tödlicher Treffer kann die Waffe üben
+};
+
+// Leer: eine Art ohne Nachbau.
+std::optional<AttackKind> attack_kind(std::uint16_t kind);
+
+struct PracticeHit {
+    bool boy = false, dog = false;  // wer getroffen hat
+    std::uint16_t weapon = 0;       // $0ABA
+    std::uint16_t damage = 0;       // $0EA2
+    std::uint16_t target_hp = 0;    // vor dem Abzug
+};
+
+// $8F9714, $8F9787: Waffenübung gibt ein tödlicher Treffer des Hundes oder des Jungen, mit der Bazooka nicht.
+bool trains_weapon(const PracticeHit& hit);
+
+// --- Fehlschlag beim Ziel ($8FC150) ------------------------------------------------------------------------------
+
+struct Evasion {
+    std::uint16_t action = 0;  // Ausweichen: Eintrag der Aktionstabelle, 0 = keines
+    bool miss_sign = false;    // statt dessen die Anzeige "daneben"
+};
+
+// Nur ohne laufende Reaktion (+$16 Bit 0) und mit HP.
+Evasion evasion(std::uint16_t speed, std::uint16_t hp, const FighterStats& target);
 
 // --- Wen ein Hieb oder Geschoss trifft ($8FB5C6) -----------------------------------------------------------------
 

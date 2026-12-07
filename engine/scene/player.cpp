@@ -39,7 +39,6 @@ constexpr std::size_t kWramBg1 = 0x010E, kWramHudFlags = 0x0B29, kWramPartyFlags
 
 constexpr std::uint16_t kBoy = script::kBoyEntity, kDog = script::kDogEntity;
 constexpr std::uint32_t kRomStats = 0x8E0000;            // +$60 zeigt in Bank $8E: unter $2000 WRAM, sonst ROM
-constexpr std::uint32_t kActionTable = 0xC40000;         // Einträge der Aktionsskripte ($908124)
 constexpr std::uint32_t kPartnerChargeTable = 0x8FDD5D;  // $8FCC26: Ladegrenzen je Stufe
 constexpr std::size_t kRamRecords = 0x2000;
 
@@ -170,7 +169,6 @@ bool FieldActors::attach(std::span<std::uint8_t> wram, const CollisionGrid& grid
     }
     events_.clear();
     palette_requests_.clear();
-    sounds_.clear();
     wram_ = wram;
     grid_ = &grid;
     pad_.restore(r16(kWramPadHeld), r16(kWramPadLatch));
@@ -190,7 +188,9 @@ void FieldActors::animate(std::span<std::uint8_t> wram, const CollisionGrid& gri
     ActorBlock b = load(address);
     const ActorBlock before = b;
     const AnimTick t = anim_tick(rom_, b, address, this);
-    if (!t.complete || !t.outside.empty()) {
+    const bool taken = t.complete && t.outside.empty();
+    finish_effects(taken, b);
+    if (!taken) {
         note("Animation ohne Nachbau ($9080D2 außerhalb des Durchlaufs)");
     } else {
         store(address, before, b);
@@ -262,6 +262,7 @@ void FieldActors::run_chain() {
         for (std::size_t p = outside.find("4B "); p != std::string::npos; p = outside.find("4B ")) outside.erase(p, 3);
         if (!t.complete) note(std::format("Animation nicht nachgebaut (Opcode ${:02X})", t.stopped_at));
         if (t.complete && !outside.empty()) note("Animation mit fremder Wirkung: " + outside);
+        finish_effects(t.complete, b);
         if (t.complete) request_palettes(address, t);
         if (t.complete) wake(t);
         // Fortschritt der Steuerblöcke ($8FA784) erst, wenn der Takt ganz übernommen ist: ein verworfener Takt darf
@@ -584,21 +585,9 @@ void FieldActors::run_script(ActorBlock& b) {  // $908279
     start_action(b, record(b.get(ActorWord::Stats), kRecRun));
 }
 
-// $908124: Eintrag der Aktionstabelle in Bank $C4 (Zeiger, Bank, Flags); Bit 15 acht Richtungen, Bit 14 vier.
-// Läuft das Skript schon (Schleifenmarke und Bank gleich), bleibt es.
+// $908124: Eintrag der Aktionstabelle zur Blickrichtung; ein schon laufendes Skript bleibt.
 void FieldActors::start_action(ActorBlock& b, std::uint16_t entry) {
-    std::uint32_t a = entry;
-    const std::uint16_t flags = rom_.word(kActionTable | static_cast<std::uint16_t>(a + 2));
-    const std::uint16_t facing = b.get(ActorWord::Facing);
-    if (flags & 0x8000) {
-        a = wrap16(static_cast<int>(a) + 2 * facing);
-    } else if (flags & 0x4000) {
-        a = wrap16(static_cast<int>(a) + tables_.four_way[(facing >> 1) & 7]);
-    }
-    const std::uint16_t ptr = rom_.word(kActionTable | a);
-    const std::uint8_t bank = rom_.byte(kActionTable | static_cast<std::uint16_t>(a + 2));
-    if (ptr == b.get(ActorWord::AnimLoop) && bank == (b.script() >> 16)) return;
-    b.start_script(static_cast<std::uint32_t>(bank) << 16 | ptr);
+    b.switch_script(action_script(rom_, facing_entry(rom_, entry, b.get(ActorWord::Facing))));
 }
 
 // Opcode $42 ($D08671).

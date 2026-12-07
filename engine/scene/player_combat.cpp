@@ -5,9 +5,6 @@
 #include "scene/player.h"
 
 namespace evermore {
-namespace {
-constexpr std::uint32_t kActionTable = 0xC40000;  // Einträge der Aktionsskripte
-}
 
 void FieldActors::attack(std::uint16_t address, ActorBlock& b) {
     if (address != current_ || wram_.empty()) return;
@@ -30,34 +27,40 @@ bool FieldActors::die(ActorBlock& block) {
     Fight f = fight();
     const std::uint16_t entry = f.die(current_, block);
     if (!f.unsupported().empty()) note(f.unsupported());
-    if (entry == 0) return false;
-    const std::uint32_t script =
-        rom_.word(kActionTable + entry) | static_cast<std::uint32_t>(rom_.byte(kActionTable + entry + 2u)) << 16;
-    if (script == (static_cast<std::uint32_t>(block.script() & 0xFF0000) | block.get(ActorWord::AnimLoop)))
-        return false;
-    block.start_script(script);
-    return true;
+    return entry != 0 && block.switch_script(action_script(rom_, entry));
 }
 
+// $47, $4C und $2E wirken außerhalb der Figur: gemerkt mit der Lage zum Zeitpunkt des Befehls, ausgeführt von
+// finish_effects. Im Original wirken sie mitten im Takt.
 bool FieldActors::strike(ActorBlock& attacker, const AnimStrike& box) {
-    Fight f = fight();
-    f.strike(current_, attacker, box);
-    if (!f.unsupported().empty()) note(f.unsupported());
+    const Blow blow = fight().aim(current_, attacker, box);
+    pending_effects_.emplace_back([this, blow](ActorBlock& b) {
+        Fight f = fight();
+        f.strike(blow, b);
+        if (!f.unsupported().empty()) note(f.unsupported());
+    });
     return true;
 }
 
 bool FieldActors::launch(ActorBlock& owner, const AnimLaunch& shot) {
-    const combat::CombatRom* tables = combat_rom();
-    if (!tables) return false;
-    std::string unsupported;
-    launch_projectile(wram_, rom_, *tables, fight(), current_, owner, shot, unsupported);
-    if (!unsupported.empty()) note(unsupported);
+    if (!combat_rom()) return false;
+    pending_effects_.emplace_back([this, from = owner, shot](ActorBlock&) {
+        std::string unsupported;
+        launch_projectile(wram_, rom_, *combat_rom(), fight(), current_, from, shot, unsupported);
+        if (!unsupported.empty()) note(unsupported);
+    });
     return true;
 }
 
 bool FieldActors::sound(std::uint16_t command) {
-    sounds_.push_back(command);
+    pending_effects_.emplace_back([this, command](ActorBlock&) { sounds_.push_back(command); });
     return true;
+}
+
+void FieldActors::finish_effects(bool complete, ActorBlock& b) {
+    if (complete)
+        for (const auto& effect : pending_effects_) effect(b);
+    pending_effects_.clear();
 }
 
 std::optional<std::uint16_t> FieldActors::partner_word(std::uint16_t partner, ActorWord field) {
