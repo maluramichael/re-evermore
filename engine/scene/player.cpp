@@ -44,8 +44,8 @@ constexpr std::size_t kRamRecords = 0x2000;
 
 // Charakterblock (+$60): Typ (Sprungtabelle $8FCB75), Radius, Ladetempo, Skripteinträge.
 constexpr int kRecType = 0x03, kRecRadius = 0x0D, kRecCharge = 0x2E, kRecStand = 0x32, kRecWalk = 0x34, kRecRun = 0x36;
-constexpr std::uint16_t kTypePlayer = 4;   // $8FCFF3: der Junge, gesteuert über $8FCD1D
-constexpr std::uint16_t kTypeDog = 6;      // $8FD03D: der Hund, als Begleiter über seine Spur
+constexpr std::uint16_t kTypePlayer = 4;  // $8FCFF3: der Junge, gesteuert über $8FCD1D
+constexpr std::uint16_t kTypeDog = 6;     // $8FD03D: der Hund, als Begleiter über seine Spur
 
 // Bits des Figurenblocks.
 constexpr std::uint16_t kStateSkip = 0x1000, kStateFrozen = 0x0001, kStateWake = 0x2000, kStateHeld = 0x0800;
@@ -122,6 +122,10 @@ std::uint16_t FieldActors::record(std::uint16_t stats, int offset) const {
     const int a = stats + offset;
     if (a + 1 < static_cast<int>(kRamRecords)) return r16(static_cast<std::size_t>(a));
     return rom_.word(kRomStats | static_cast<std::uint16_t>(a));
+}
+
+std::uint16_t FieldActors::partner_charge_limit(std::uint16_t address) const {
+    return rom_.word(kPartnerChargeTable + r16(address == kDog ? kWramDogLevelTable : kWramBoyLevelTable));
 }
 
 std::uint16_t FieldActors::rng(bool carry_in, bool& carry_out) {
@@ -312,7 +316,6 @@ void FieldActors::control(std::uint16_t address, ActorBlock& b) {
             note("Steuerblock +$6C ohne Steuerer ($8FCCCA)");
             return;
         }
-        w16(figure_ram::kDpControl, control);
         steering_->steer(*this, address, b, control);
         if (b.get(ActorWord::Flags14) & kFlags14Run) return run_script(b);
         return walk(b);
@@ -338,8 +341,7 @@ void FieldActors::control(std::uint16_t address, ActorBlock& b) {
 void FieldActors::charge_partner(std::uint16_t address, ActorBlock& b) {
     const std::uint16_t charge = b.get(ActorWord::Charge);
     if (cmp_negative(charge, kChargeFull)) return;
-    const std::uint16_t level = r16(address == kDog ? kWramDogLevelTable : kWramBoyLevelTable);
-    const std::uint16_t limit = rom_.word(kPartnerChargeTable + level);
+    const std::uint16_t limit = partner_charge_limit(address);
     if (!cmp_negative(charge, limit)) return;
     const std::uint16_t rate = r16(address == kDog ? kWramDogChargeRate : kWramChargeRate);
     const std::uint16_t c = wrap16(charge + rate - 3);

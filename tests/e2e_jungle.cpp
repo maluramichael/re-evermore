@@ -1,7 +1,9 @@
 #include "e2e_jungle.h"
 
+#include <algorithm>
 #include <format>
 #include <fstream>
+#include <iterator>
 #include <sstream>
 
 #include "script/memory.h"
@@ -12,6 +14,8 @@ namespace {
 constexpr std::uint16_t kJungleMap = 56;
 constexpr std::size_t kChain = 0x3DDF, kNext = 0x5E;
 constexpr int kMaxFigures = 40;
+// Züge in rng.txt, mit denen die Figuren eines Durchlaufs beginnen: Zeitgeber ($8FDBE3), Schnüffelpunkt ($8FDCCF).
+constexpr std::string_view kFirstDraws[] = {"8FDBE3", "8FDCCF"};
 }  // namespace
 
 bool JungleCheck::load(const std::filesystem::path& passes) {
@@ -27,6 +31,31 @@ bool JungleCheck::load(const std::filesystem::path& passes) {
         want_[tick] = line.substr(at + 5);
     }
     return loaded();
+}
+
+void JungleCheck::load_rng(const std::filesystem::path& rng) {
+    std::ifstream in(rng);
+    // Zeilen "Bild PC c=Übertrag w0 w1 w2 w3 s=...": die Wörter beim Aufruf, $0133 zuerst.
+    for (std::string line; std::getline(in, line);) {
+        std::istringstream fields(line);
+        int frame = 0;
+        std::string pc, carry;
+        std::uint64_t words = 0, word = 0;
+        fields >> frame >> pc >> carry >> std::hex;
+        for (int i = 0; i < 4; ++i) {
+            fields >> word;
+            words = words << 16 | (word & 0xFFFF);
+        }
+        if (fields && std::ranges::find(kFirstDraws, pc) != std::end(kFirstDraws)) rng_.emplace(frame, words);
+    }
+}
+
+std::optional<std::uint64_t> JungleCheck::rng_before(int from, int to) const {
+    // Die Figuren eines Durchlaufs laufen im letzten Bild vor dem nächsten, davor warten manche noch.
+    const auto end = rng_.lower_bound(to);
+    if (end == rng_.begin()) return std::nullopt;
+    const auto& [frame, words] = *std::prev(end);
+    return frame < from ? std::nullopt : std::optional(words);
 }
 
 std::string JungleCheck::figures(Bytes wram) {

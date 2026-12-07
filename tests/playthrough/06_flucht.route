@@ -1,15 +1,11 @@
 # Siegesszene, zweite Welle, Flucht zur Kapsel, Flug, Absturz, Dschungel. Bis zur Karte 56 ohne Eingaben, dort
 # mit B durch die Textfenster, bis der Spieler wieder steuert, dann ein paar Schritte.
-#
-# Bekannte Lücken des Spiels in diesem Stand (S10 offen):
-# die Wesen im Dschungel handeln noch nicht,
-gap Steuerung nach Typ ($8FCB75)
-# und ein Effekt dort fehlt.
-gap Effektsatz $90:D9E1 ($90DCC7)
 step 9
 wait map 56 limit=9000
 step 10
 press b until control limit=12000
 shot dschungel-kontrolle
-walk 560 1080 limit=300
+walk 552 1080 x limit=300
+# die letzten Schritte des Slice (Orakel: Prüfpunkt 123)
+walk 552 968 y limit=600
 shot dschungel-schritte

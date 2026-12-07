@@ -234,12 +234,12 @@ private:
     std::optional<Field> field_;
     std::optional<TextWriter> writer_;
     int pause_left_ = 0;
-    std::optional<TextStop> button_wait_;      // der Text wartet auf einen Knopf
+    std::optional<TextStop> button_wait_;  // der Text wartet auf einen Knopf
     struct Closing {
         int rows;  // so hoch steht das Fenster noch
         std::function<void()> then;
     };
-    std::optional<Closing> closing_;  // ein gerahmtes Fenster fährt zu
+    std::optional<Closing> closing_;           // ein gerahmtes Fenster fährt zu
     const FlightData* flight_data_ = nullptr;  // nur mit Spielerfigur
     std::optional<Flight> flight_;
     std::optional<FlightSnes> flight_out_;  // mit flight_ gesetzt

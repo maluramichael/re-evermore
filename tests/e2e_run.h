@@ -43,6 +43,7 @@ inline constexpr std::uint16_t kE2eFlightNmiCount = 0x5B51;
 inline constexpr int kE2eJungleNmiLag = 1066, kE2eJungleMap = 56;
 // So kurz vor dem nächsten Durchlauf zählt ein Prüfpunkt von dessen Beginn aus (E2eRun::run_to_field).
 inline constexpr int kE2eNearNextPass = 4;
+inline constexpr int kE2eJungleFirstPass = 25083;  // erster Durchlauf nach dem Laden der Karte
 // Figur des Jungen ($4EA3, $4EA5 = Block $4E89 + $1A, + $1C; Spalten boy_x, boy_y in trace.csv) und Kamera ($59, $5B).
 inline constexpr std::size_t kWramBoyX = 0x4EA3, kWramBoyY = 0x4EA5, kWramCamX = 0x0059, kWramCamY = 0x005B;
 
@@ -78,8 +79,9 @@ public:
     // Ein Bild mit eigenen Tasten statt denen des Orakels (hinter dem Mitschnitt, tests/test_playthrough.cpp).
     void step_with(std::uint16_t pad);
 
-    // Prüfung je Durchlauf im Dschungel, nullptr ohne.
+    // Prüfung je Durchlauf und Mitschnitt der Wegsuche im Dschungel, nullptr ohne.
     JungleCheck* jungle = nullptr;
+    const FightFrames* jungle_search = nullptr;
 
     // Erster Halt einer Skript-VM (Vorspann oder Karte) mit Bild, leer ohne Halt: ab da läuft kein Skript mehr.
     const std::string& halt() const { return halt_; }
@@ -109,6 +111,8 @@ public:
     void align_to(int oracle_frame, const PassClock* clock, std::uint32_t base_tick);
     bool has_field_clock() const { return field_clock_ != nullptr; }
     bool has_fight() const { return fight_.at(kE2eFightStart) != nullptr; }
+    // Der Mitschnitt des Dschungels (Zufall und Wegsuche) liegt vor.
+    bool has_jungle() const { return jungle_search && jungle_search->at(kE2eJungleFirstPass) != nullptr; }
     // Hat die Uhr der Karte das Bild? Dann zählt run_to_field Takte: Skripte warten Bilder ohne Durchlauf.
     bool field_clock_covers(int oracle_frame) const;
     bool run_to_field(int oracle_frame, int limit);
@@ -192,6 +196,7 @@ struct E2eData {
     FightFrames fight;                    // Mitschnitt des ersten Kampfs (fight/s7), darf fehlen
     FirstFightCheck first_fight;          // Mitschnitt ab Prüfpunkt 73 (fight/p5), darf fehlen
     JungleCheck jungle;                   // Durchläufe im Dschungel (field/trace-slice), darf fehlen
+    FightFrames jungle_frames;            // WRAM je Bild im Dschungel (fight/jungle), für die Wegsuche, darf fehlen
 };
 
 // false mit skip(), wenn etwas Nötiges fehlt.

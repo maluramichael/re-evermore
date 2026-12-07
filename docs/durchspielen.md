@@ -34,16 +34,13 @@ Eine **bekannte Lücke** steht in der Routendatei ihres Abschnitts (`gap <meldun
 | `03_bazooka` | Behälter, Bazooka, die Roboter erscheinen | S6, S7 | 19342 |
 | `04_ringmenue` | fünf Einträge des Statusrings, Waffe und Munition | S8 | 20786 |
 | `05_kampf` | beide Guardbots, Siegesszene | S7 | 22103 |
-| `06_flucht` | zweite Welle, Fluchtkapsel, Flug, Absturz, Dschungel, ein paar Schritte | S9, S10 | 25629 |
+| `06_flucht` | zweite Welle, Fluchtkapsel, Flug, Absturz, Dschungel, ein paar Schritte | S9, S10 | 25734 |
 
 Der ganze Lauf braucht rund 10 Sekunden, auf einem voll ausgelasteten Rechner mehrere Minuten. Hilfen: keine. God-Mode ist im Test eingeschaltet und hat nie eingegriffen.
 
 ## Bekannte Lücken
 
-| Meldung | Wo | Bedeutung |
-|---|---|---|
-| `Steuerung nach Typ ($8FCB75)` | Bild 24289 | Wesen im Dschungel handeln noch nicht (S10) |
-| `Effektsatz $90:D9E1 ($90DCC7)` | Bild 25067 | ein Effekt im Dschungel fehlt (S10) |
+Zurzeit keine.
 
 ## Gefunden
 

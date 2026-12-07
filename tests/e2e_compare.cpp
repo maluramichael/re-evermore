@@ -45,7 +45,7 @@ constexpr std::string_view kWhyIntroBolt =
 constexpr std::string_view kWhyFlightRemnant =
     "Sprite-Plätze von Karte 70, die der Flug nicht belegt: dieselben Bytes wie an Prüfpunkt 101 (Blitze und Kampf), "
     "im Original wie im Ablauf unverändert (EVERMORE_E2E_DUMP); alles, was der Flug schreibt, ist gleich";
-constexpr std::array<Allowed, 30> kE2eAllowed = {{
+constexpr std::array<Allowed, 31> kE2eAllowed = {{
     {Allowed::Where::Vram, 12, 12, 0x0800, 0x0C00, kWhyBolt},  // BG1-Tilemap des Schriftzugs
     {Allowed::Where::Oam, 12, 12, 0x0000, 0x0200, kWhyBolt},   // Blitz-Sprites
     // Zeichen der Blitz-Sprites, danach Reste in unbenutzten Plätzen, bis die Figuren des Vorspanns sie neu belegen
@@ -79,6 +79,8 @@ constexpr std::array<Allowed, 30> kE2eAllowed = {{
     {Allowed::Where::Vram, 102, 104, 0xE300, 0xE3C0, kWhyFlightRemnant},
     {Allowed::Where::Vram, 102, 104, 0xF181, 0xF200, kWhyFlightRemnant},
     {Allowed::Where::Vram, 102, 104, 0xF380, 0xF400, kWhyFlightRemnant},
+    // Dschungel: Spalten 16-19 der Zeile 3 aus dem Spaltenpuffer $0900, dessen Rest seit dem Beben im Vorspann steht
+    {Allowed::Where::Vram, 112, 123, 0x00E0, 0x00E8, kWhyIntroBolt},
 }};
 
 // Bildbereiche (Pixel, einschließlich), in denen ein Pflicht-Prüfpunkt abweichen darf; außerhalb muss das Bild gleich

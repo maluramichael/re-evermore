@@ -1,10 +1,8 @@
 // Der Hund als Begleiter ($8FD03D, Typ 6): Ziel seiner Spur (+$98) ist der Junge; je nach Länge der Spur läuft, geht
-// oder rennt er ($8FD169), sonst ruht er: stehen, sich umsehen, ein paar Schritte ($8FD0A1). Nicht nachgebaut sind
-// seine Kampfzweige (KP 0, Ziel in Reichweite, L oder R gehalten); sie melden sich.
+// oder rennt er ($8FD169); mit einem Ziel in Sicht kämpft er ($8FD07F), sonst ruht er: stehen, sich umsehen, ein
+// paar Schritte ($8FD0A1). Nicht nachgebaut: KP 0 und L oder R gehalten; sie melden sich.
 #include "scene/figure_ram.h"
 #include "scene/steering.h"
-
-#include <cstdlib>
 
 #include "core/bytes.h"
 #include "scene/actors.h"
@@ -20,8 +18,10 @@ constexpr std::size_t kSight = 0x0B0D;   // Sichtstufe des Hundes für Ziele
 constexpr std::size_t kForcedTarget = 0x1451;
 // $1445-$144F: Aktionseinträge der Ausrüstung ($8F9441).
 constexpr std::size_t kActStand = 0x1445, kActWalk = 0x1447, kActRest = 0x144B, kActStep = 0x144D;
+constexpr std::size_t kDogChargeNow = 0x4F65;
 constexpr std::uint16_t kPadShoulder = 0x0030;
 constexpr std::uint16_t kTargetState = 0x0100, kTargetMask = 0x4106, kTargetHidden = 0x0040;
+constexpr std::uint16_t kTargetListed = 0x0300;                // aktiv oder wartend
 constexpr std::uint16_t kFound = 0x0020, kPointPath = 0x1000;  // $3C12: Weg steht; Block aus $8F9855
 constexpr std::size_t kFlagsAt = 0x3C12;
 // +$78 des Hundes
@@ -90,22 +90,78 @@ bool follow(Dog& d) {
     return true;
 }
 
-// $8FD731: steht eine angreifbare Figur in Sichtweite um die Spielerfigur?
-bool target_in_sight(Dog& d, std::uint16_t range) {
+// $8FD7D9: ist e angreifbar und waagerecht wie senkrecht näher als reach an der Figur from? Dann der Abstand.
+bool reachable(Dog& d, std::uint16_t e, std::uint16_t from, std::uint16_t reach, Engagement& out) {
+    const auto word = [&](std::uint16_t figure, ActorWord f) { return d.r16(figure + static_cast<std::size_t>(f)); };
+    if (word(e, ActorWord::Hp) == 0 || ((word(e, ActorWord::State) ^ kTargetState) & kTargetMask)) return false;
+    if (word(e, ActorWord::Flags14) & kTargetHidden) return false;
+    out.dx = wrap16(word(e, ActorWord::X) + word(e, ActorWord::Field42) - word(from, ActorWord::X));
+    if (abs16(out.dx) >= reach) return false;
+    out.dy = wrap16(word(e, ActorWord::Y) + 0x10 + word(e, ActorWord::Field44) - word(from, ActorWord::Y));
+    return abs16(out.dy) < reach;
+}
+
+// Das nächste Ziel um die Spielerfigur ($8FD797): jeder Treffer zieht die Grenze auf seinen senkrechten Abstand.
+std::uint16_t nearest_to_player(Dog& d, std::uint16_t reach) {
     const std::uint16_t player = d.r16(script::kPlayer);
-    const int px = d.r16(player + static_cast<std::size_t>(ActorWord::X));
-    const int py = d.r16(player + static_cast<std::size_t>(ActorWord::Y));
+    std::uint16_t best = 0;
     int guard = 0;
     for (std::uint16_t e = d.r16(actors::kChain); e != 0 && ++guard < 256;
          e = d.r16(e + static_cast<std::size_t>(ActorWord::Next))) {
-        const auto word = [&](ActorWord f) { return d.r16(e + static_cast<std::size_t>(f)); };
-        if (word(ActorWord::Hp) == 0 || ((word(ActorWord::State) ^ kTargetState) & kTargetMask)) continue;
-        if (word(ActorWord::Flags14) & kTargetHidden) continue;
-        const int dx = static_cast<std::int16_t>(wrap16(word(ActorWord::X) + word(ActorWord::Field42) - px));
-        const int dy = static_cast<std::int16_t>(wrap16(word(ActorWord::Y) + 0x10 + word(ActorWord::Field44) - py));
-        if (std::abs(dx) < range && std::abs(dy) < range) return true;
+        Engagement at;
+        if (!reachable(d, e, player, reach, at)) continue;
+        reach = abs16(at.dy);
+        best = e;
     }
-    return false;
+    return best;
+}
+
+// $8FD731: das befohlene Ziel ($1451), sein Angreifer (+$80), das alte (+$24), sonst das nächste um die Spielerfigur.
+// 0 = keins; out: Abstand vom Hund.
+std::uint16_t find_target(Dog& d, std::uint16_t reach, Engagement& out) {
+    const std::uint16_t dog = d.figure.address();
+    const auto word = [&](std::uint16_t figure, ActorWord f) { return d.r16(figure + static_cast<std::size_t>(f)); };
+    const auto delta = [&](std::uint16_t e, std::uint16_t dx, std::uint16_t dy) {
+        out.dx = wrap16(word(e, ActorWord::X) + dx - d.block.get(ActorWord::X));
+        out.dy = wrap16(word(e, ActorWord::Y) + dy - d.block.get(ActorWord::Y));
+        d.block.set(ActorWord::Target, e);
+        return e;
+    };
+    if (const std::uint16_t forced = d.r16(kForcedTarget)) {
+        const std::uint16_t state = word(forced, ActorWord::State);
+        if (word(forced, ActorWord::Hp) == 0 || !(state & kTargetListed))
+            d.w16(kForcedTarget, 0);
+        else if (state & kTargetState)
+            return delta(forced, word(forced, ActorWord::Field42), wrap16(0x10 + word(forced, ActorWord::Field44)));
+    }
+    if (const std::uint16_t attacker = d.block.get(ActorWord::Partner))
+        if (reachable(d, attacker, dog, reach, out)) {
+            d.block.set(ActorWord::Target, attacker);
+            return attacker;
+        }
+    if (const std::uint16_t old = d.block.get(ActorWord::Target))
+        if (reachable(d, old, dog, reach, out)) return old;
+    const std::uint16_t best = nearest_to_player(d, reach);
+    if (best == 0) {
+        d.block.set(ActorWord::Target, 0);
+        return 0;
+    }
+    return delta(best, 0, 0);
+}
+
+// $8FD07F-$8FD09E: mit Sichtstufe $0B0D und Ziel kämpft er wie ein Gegner. false: er hat keins.
+bool fight(Dog& d, FieldActors& actors) {
+    const std::uint16_t sight = d.r16(kSight);
+    if (sight == 0) {
+        d.block.set(ActorWord::Target, 0);
+        return false;
+    }
+    Engagement e;
+    if (find_target(d, actors.path_context().path.dog_sight[sight & 7], e) == 0) return false;
+    // $8FD087: bis zu seiner Ladegrenze weicht er aus.
+    e.charged = !cmp_negative(d.r16(kDogChargeNow), actors.partner_charge_limit(actors::kDog));
+    engage_target(actors, d.figure.address(), d.block, d.control, e);
+    return true;
 }
 
 // $8FD0E8: stehen, umdrehen, ein paar Schritte, jeweils nach Zufall.
@@ -174,21 +230,14 @@ void ScriptSteering::partner(FieldActors& actors, std::uint16_t actor, ActorBloc
     ControlBlocks c(actors.wram(), &path);
     FigureRef figure(actors.wram(), actor, &block);
     Dog d{actors, block, c, figure, control};
+    c.use(control);  // $8FD048
     c.aim_at(FigureRef(actors.wram(), actors::kBoy), control);
     if (block.get(ActorWord::Hp) == 0) return actors.note("Hund ohne KP ($8FD236)");
     const bool shoulder = (actors.pad_held() & kPadShoulder) != 0;
     if (shoulder && d.r16(kNarrow) == 0) return actors.note("Hund mit L oder R ($8FCFAD)");
     if (!follow(d)) {
         if (shoulder) return actors.note("Hund mit L oder R ($8FCFAD)");
-        const std::uint16_t sight = d.r16(kSight);
-        if (d.r16(kForcedTarget) != 0 || block.get(ActorWord::Partner) != 0)
-            actors.note("Hund mit Ziel ($8FD745)");
-        else if (sight != 0 && target_in_sight(d, path.path.dog_sight[sight & 7]))
-            actors.note("Hund greift an ($8FD085)");
-        else {
-            block.set(ActorWord::Target, 0);
-            idle(d);
-        }
+        if (!fight(d, actors)) idle(d);
     }
     if (!c.unsupported.empty()) actors.note(c.unsupported);
 }

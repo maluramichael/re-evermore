@@ -2,7 +2,6 @@
 // Hindernissen entlang drehen) und glätten ($8F9918, $8F9A77: gleiche Richtungen zusammenfassen, Ecken abschneiden).
 // Die Adressen im Block X: Punkte ab $3BC9 + X, Ende $3BFF, Zeiger der Glättung $3C01, gemerkte Ecken $3C03-$3C0B,
 // ihre Schenkel (Richtung, Länge) $3C0C, $3C0E, $3C10.
-#include "scene/figure_ram.h"
 #include "scene/steering.h"
 
 #include "core/bytes.h"
@@ -34,7 +33,7 @@ void ControlBlocks::search_next() {
     if (r16(kFollowFlags + x) & 0x0200) return;
     const std::uint16_t holder = r16(kControlUsed + x);
     if (holder == 0) return;
-    w16(figure_ram::kDpControl, x);  // $8F9804
+    use(x);  // $8F9804
     if (!path_) return note("Wegsuche ohne Karte ($8F97C8)");
     FigureRef f(m_, holder);
     // Tabelle $8F9818: Phasen 0, 3 und 6 verlängern, die übrigen glätten.

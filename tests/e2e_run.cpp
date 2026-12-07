@@ -279,10 +279,13 @@ void E2eRun::feed_rng(script::Vm& vm) const {
     if (!field_clock_) return;
     // Beim Start des Flugs ($0E72 = 4) läuft die Naht einmal: der Weg des Flugs hängt am Bildzähler.
     if (vm.r16(0x0E72) == 4) return vm.w16(script::kNmiCount, kE2eFlightNmiCount);
-    if (vm.r16(script::kMap) == kE2eJungleMap)
-        vm.w16(script::kNmiCount, static_cast<std::uint16_t>(
-                                      oracle_frame_of_tick(vm.r32(script::kTick) - field_own_tick_) - kE2eJungleNmiLag));
-    const Trace::Row* row = trace_.row(oracle_frame_of_tick(vm.r32(script::kTick) - field_own_tick_ + 1) - 2);
+    const std::uint32_t pass = vm.r32(script::kTick) - field_own_tick_;
+    const int begun = oracle_frame_of_tick(pass), next = oracle_frame_of_tick(pass + 1);
+    const bool in_jungle = vm.r16(script::kMap) == kE2eJungleMap;
+    if (in_jungle) vm.w16(script::kNmiCount, static_cast<std::uint16_t>(begun - kE2eJungleNmiLag));
+    if (in_jungle && jungle)
+        if (const auto rng = jungle->rng_before(begun, next)) return test::set_trace_rng(vm, *rng);
+    const Trace::Row* row = trace_.row(next - 2);
     if (!row || row->rng == 0) return;
     test::set_trace_rng(vm, row->rng);
 }
@@ -290,7 +293,10 @@ void E2eRun::feed_rng(script::Vm& vm) const {
 bool E2eRun::search(std::span<const std::uint8_t> wram, int done) const {
     if (field_clock_) {
         const std::uint32_t pass = peek_u32(wram, script::kTick) - field_own_tick_;
-        if (const auto* want = fight_.at(oracle_frame_of_tick(pass + 1) - 1)) return search_on(*want, wram, done);
+        const int frame = oracle_frame_of_tick(pass + 1) - 1;
+        if (const auto* want = fight_.at(frame)) return search_on(*want, wram, done);
+        if (jungle_search)
+            if (const auto* want = jungle_search->at(frame)) return search_on(*want, wram, done);
     }
     return done < kSearchRound;
 }
@@ -357,6 +363,12 @@ bool load_e2e_data(const std::string& rom_dir, E2eData& d) {
     if (!d.jungle.load(dump_dir(rom_dir, "EVERMORE_FIELD_TRACE", std::filesystem::path("field") / "trace-slice") /
                        "passes.txt"))
         skip("Dschungel nicht je Durchlauf geprüft, field/trace-slice fehlt");
+    d.jungle.load_rng(dump_dir(rom_dir, "EVERMORE_JUNGLE", std::filesystem::path("fight") / "jungle-s10") / "rng.txt");
+    // combat_probe.py ab Prüfpunkt 105 bis dschungel-schritte-2, CMB_FROM=24939 CMB_TO=27330, CMB_DUMP wie fight/p5.
+    const std::array<FightFrames::Range, 1> extra = {{{0x1460, 0x146F}}};
+    const auto jungle = dump_dir(rom_dir, "EVERMORE_JUNGLE", std::filesystem::path("fight") / "jungle-s10");
+    if (!d.jungle_frames.load(jungle / "frames.bin", extra))
+        skip("Wegsuche im Dschungel ohne Mitschnitt, " + jungle.string() + " fehlt");
     if (!d.fight.load(fight)) skip("Prüfpunkte 93 bis 97 nicht Pflicht, " + fight.string() + " fehlt");
     const auto first = dump_dir(rom_dir, "EVERMORE_FIRST_FIGHT", std::filesystem::path("fight") / "p5");
     if (!d.first_fight.load(first)) skip("erster Kampf nicht je Durchlauf geprüft, " + first.string() + " fehlt");

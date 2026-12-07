@@ -18,8 +18,12 @@
 // Übergabe des regulär beendeten Vorspanns bekommt. Abweichungen in Bild und Speicher zählen außer in benannten
 // Bereichen (tests/e2e_compare.cpp: kE2eAllowed, kE2eAllowedPixels). Pflicht-Prüfpunkte, die noch nicht gleich sind,
 // stehen mit Grund in kE2eOpen; ein offener, der den Vergleich besteht, ist rot, bis er aus kE2eOpen genommen wird. Bei
-// Abweichung liegt das eigene Bild als <rom-ordner>/../e2e/<prüfpunkt>.png, mit EVERMORE_E2E_DUMP=1 Bild, VRAM, CGRAM
-// und OAM jedes erreichten Prüfpunkts (.vram, .cgram, .oam) und der Spielzustand der Szene (.wram, scene_memory).
+// Abweichung liegt das eigene Bild als <rom-ordner>/../e2e/<prüfpunkt>.png (anderer Ordner: EVERMORE_E2E_OUT), mit
+// EVERMORE_E2E_DUMP=1 Bild, VRAM, CGRAM und OAM jedes erreichten Prüfpunkts (.vram, .cgram, .oam) und der Spielzustand
+// der Szene (.wram, scene_memory).
+//
+// Dschungel (ab 106): Pflicht mit den Mitschnitten der Durchläufe, des ersten Kampfs und des Dschungels
+// (field/trace-slice, fight/s7, fight/jungle-s10).
 #include <algorithm>
 #include <array>
 #include <cstdio>
@@ -95,6 +99,9 @@ constexpr std::array<int, 9> kE2eFightPixels = {93, 94, 95, 96, 97, 98, 99, 100,
 constexpr int kE2eFlightFrom = 102, kE2eFlightTo = 104, kE2eBlackAfterFlight = 105;
 constexpr int kE2eHudRowsUpTo = 94;  // ab 95 ist das HUD aus
 
+// Der Dschungel nach dem Absturz: Bild, Register, VRAM, CGRAM und OAM.
+constexpr int kE2eJungleFrom = 106, kE2eJungleTo = 123;
+
 // Pflicht-Prüfpunkte, die im Ablauf noch nicht gleich sind, je Bereich (Nummern, einschließlich) mit dem, was abweicht,
 // und der Ursache, soweit bekannt.
 struct OpenCheckpoints {
@@ -151,6 +158,11 @@ bool fight_picture_required(const Checkpoint& c, const E2eRun& run) {
     return listed && run.has_fight() && run.has_field_clock() && run.intro_handed_over();
 }
 
+bool jungle_required(const Checkpoint& c, const E2eRun& run) {
+    return c.number >= kE2eJungleFrom && c.number <= kE2eJungleTo && run.has_fight() && run.has_jungle() &&
+           run.intro_handed_over() && run.field_clock_covers(c.frame);
+}
+
 void judge(const Checkpoint& c, const E2eRun& run, int target, const Result& r, const std::string& scene_name) {
     const bool same = r.bad_pixels == 0;
     const std::string label =
@@ -164,6 +176,7 @@ void judge(const Checkpoint& c, const E2eRun& run, int target, const Result& r, 
     const std::string text =
         label + " in " + scene_name + ": " + pixels + (r.memory.text.empty() ? "" : ";" + r.memory.text);
     const bool passes = r.counted_pixels == 0 && !r.memory.counted;
+    if (jungle_required(c, run)) return check(passes, text + (passes ? ", Pflicht" : ""));
     if (!required(c, run)) {
         if (!passes) std::printf("     nicht Pflicht: %s\n", text.c_str());
         if (fight_picture_required(c, run)) check(r.counted_pixels == 0, label + ": Bild pixelgleich, Pflicht");
@@ -193,7 +206,7 @@ void visit(E2eRun& run, const E2eData& d, const Checkpoint& c, const std::filesy
     if (!reached || s.frame() != target) {
         std::printf("     %02d-%s: nicht erreicht, Ablauf steht in %s bei Bild %d\n", c.number, c.name.c_str(),
                     s.name(), s.frame());
-        check(!required(c, run) && !fight_picture_required(c, run), c.name + ": erreicht");
+        check(!required(c, run) && !fight_picture_required(c, run) && !jungle_required(c, run), c.name + ": erreicht");
         return;
     }
     ++tally.reached;
@@ -224,6 +237,7 @@ EVERMORE_TEST_DATA(e2e_flow_matches_oracle) {
     const GameData data(std::move(d.rom), Sram{});
     E2eRun run(data, d.trace, d.fight, d.first_fight, title_phase_seam(d.name_wram));
     run.jungle = &d.jungle;
+    run.jungle_search = &d.jungle_frames;
     // EVERMORE_E2E_OUT: eigener Ordner, wenn mehrere Arbeitsbäume gleichzeitig gegen dieselben Abzüge laufen.
     const auto out_dir = evermore::test::dump_dir(rom_dir, "EVERMORE_E2E_OUT", "e2e");
     Tally tally;

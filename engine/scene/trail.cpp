@@ -62,6 +62,7 @@ void ControlBlocks::halt(FigureRef& f) {
 }
 
 void ControlBlocks::follow_trail(FigureRef& f, std::uint16_t x) {
+    use(x);
     const std::uint16_t flags = r16(kFollowFlags + x);
     if (flags & kFlagDirect) {  // $8F9D57
         face_point(f, r16(kTargetX + x), r16(kTargetY + x));

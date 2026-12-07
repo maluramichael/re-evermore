@@ -2,6 +2,7 @@
 
 #include "core/bytes.h"
 #include "scene/actors.h"
+#include "scene/figure_ram.h"
 
 namespace evermore {
 
@@ -53,9 +54,14 @@ std::uint16_t ControlBlocks::claim(FigureRef& f, ActorWord slot, std::uint16_t x
     return x;
 }
 
+std::uint16_t ControlBlocks::use(std::uint16_t x) {
+    w16(figure_ram::kDpControl, x);
+    return x;
+}
+
 std::uint16_t ControlBlocks::take_motion(FigureRef& f) {
     // $8F9866
-    if (const std::uint16_t own = f.get(ActorWord::Attached2); !negative16(own)) return own;
+    if (const std::uint16_t own = f.get(ActorWord::Attached2); !negative16(own)) return use(own);
     if (const std::uint16_t x = r16(kControlFree); !negative16(x)) return claim(f, ActorWord::Attached2, x, true);
     // $8F988F: kein freier Block; genommen wird der erste, den sein Halter als +$6A führt (der verliert ihn).
     for (std::uint16_t x = 0; x != kControlBlocksEnd; x = u16(x + kControlStep)) {
@@ -69,9 +75,9 @@ std::uint16_t ControlBlocks::take_motion(FigureRef& f) {
 
 std::uint16_t ControlBlocks::take_path(FigureRef& f) {
     // $8F9828
-    if (const std::uint16_t own = f.get(ActorWord::Attached1); !negative16(own)) return own;
+    if (const std::uint16_t own = f.get(ActorWord::Attached1); !negative16(own)) return use(own);
     const std::uint16_t x = r16(kControlFree);
-    if (negative16(x)) return 0xFFFF;
+    if (negative16(x)) return use(0xFFFF);
     return claim(f, ActorWord::Attached1, x, true);
 }
 
@@ -174,7 +180,8 @@ void ControlBlocks::arrive(FigureRef& f, std::uint16_t x) {
 }
 
 void ControlBlocks::moved(FigureRef& f, std::uint16_t x) {
-    // $8FA784
+    // $8FA784, davor $8FC2E4: DP $4E = x
+    use(x);
     if (r16(kFollowFlags + x) & kFlagDirect) {
         if (r16(kTargetX + x) == f.get(ActorWord::X) && r16(kTargetY + x) == f.get(ActorWord::Y)) arrive(f, x);
         return;

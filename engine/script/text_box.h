@@ -48,8 +48,8 @@ void open_text_box(Vm& vm, ScriptHost& host, const TextBoxArgs& a);
 // Textpuffer und VRAM-Kacheln der acht Fenster, Zustand +$2A = 0. Den VRAM-Teil (Kacheln $3FE/$3FF, Textfarben,
 // BG3-Spiegel) macht die SNES-Ausgabe der Szene.
 void reset_text_windows(Vm& vm);
-// CLEAR_TEXT $55 ($8CDD71, $8CB1AC): ein Bild warten, dann das Fenster schließen (host.close_window()); eine angehaltene
-// Meldung kommt danach wieder ($8CC920).
+// CLEAR_TEXT $55 ($8CDD71, $8CB1AC): ein Bild warten, dann das Fenster schließen (host.close_window()); eine
+// angehaltene Meldung kommt danach wieder ($8CC920).
 void close_text_box(Vm& vm, ScriptHost& host);
 
 // Meldungen am unteren Bildrand (SHOW_TEXT_UNWIN2 $52): Warteschlange ab $0DFD (neun Einträge zu 3 Byte, Kopf $0B2F,

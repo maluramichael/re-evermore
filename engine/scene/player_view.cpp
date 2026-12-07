@@ -102,8 +102,7 @@ std::vector<Actor> FieldActors::actors(Bytes wram) {
     const std::uint16_t prio = w(wram, kWramPrioFlag);
     if (wram.size() < kWramSize) return out;
     // Eine Kette ohne Ende hat run_chain schon als Fehler gemeldet; gezeigt werden höchstens 256 Figuren.
-    for (std::uint16_t e = w(wram, kChainHead); e != 0 && out.size() < kMaxActors;
-         e = w(wram, e + at(ActorWord::Next)))
+    for (std::uint16_t e = w(wram, kChainHead); e != 0 && out.size() < kMaxActors; e = w(wram, e + at(ActorWord::Next)))
         out.push_back(actor_from_bytes(wram.subspan(e, ActorBlock::kSize), 0, prio));
     return out;
 }

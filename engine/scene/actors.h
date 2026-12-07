@@ -58,7 +58,7 @@ constexpr std::uint16_t kPrioFlag = 0x23C1;
 constexpr std::uint16_t kSpawnClearA = 0x15D4, kSpawnClearB = 0x08EA;  // $8FB0F4/$8FB0F7: beim Anlegen 0
 constexpr std::uint16_t kNpcScriptA = 0x0EA4, kNpcScriptB = 0x0EAE, kNpcSlots = 5;
 constexpr std::uint16_t kSightCursor = 0x0EBE;  // $8FDC4F: Zeiger der Sichtprüfung, anfangs $3DE5
-constexpr std::uint16_t kIdleTimer = 0x1466;        // Zeitgeber, $8FB23E aus dem Zufall
+constexpr std::uint16_t kIdleTimer = 0x1466;    // Zeitgeber, $8FB23E aus dem Zufall
 // Listen, die $8FB15D leert: $90D7EE (vier Wörter ab $0ECC im Abstand $1B, $0F36), $90DC44 (Effektliste,
 // scene/effects), $8FDEBE (60 Plätze zu $10 Byte ab $5DC3, Ringe $0EC0/$0EC2, Zähler $2431-$2433 und $6183/$6185;
 // Bedeutung offen).

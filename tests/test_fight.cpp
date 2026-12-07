@@ -42,6 +42,7 @@
 #include "game/field_stage.h"
 #include "game/game_data.h"
 #include "gfx/ppu_dump.h"
+#include "scene/effects.h"
 #include "scene/player.h"
 #include "script/memory.h"
 #include "script/vm.h"
@@ -399,4 +400,41 @@ EVERMORE_TEST_DATA(fight_robots_attack_in_play) {
     check(shots > 0 && hp < 30, std::format("der Junge wird getroffen: {} KP", hp));
     std::printf("     Zweige ohne Nachbau: %d, zuletzt %s\n", stage.actors()->unsupported(),
                 stage.actors()->last_unsupported().c_str());
+}
+
+// Das geworfene Geschoss der Fluggegner im Dschungel ($90:D9E1, Takt $90DEBF): es fliegt gerade, steigt mit 24 und
+// verliert je Takt eins, und verschwindet, wenn die Höhe unter den Boden fiele (nach 24k - k(k+1)/2 < 0, k = 48).
+EVERMORE_TEST_DATA(fight_thrown_projectile_falls) {
+    const std::vector<std::uint8_t> rom_bytes = test::load_europe_rom(rom_dir);
+    if (rom_bytes.empty()) return skip("keine Europa-ROM unter " + rom_dir);
+    script::Vm vm{Bytes(rom_bytes)};
+    const SpriteRom rom(rom_bytes);
+    const combat::CombatRom tables(rom_bytes);
+    constexpr std::uint16_t kOwner = 0x3DE5, kRecord = 0xD9E1, kFacingRight = 4, kStart = 0x200;
+    vm.w16(kOwner + static_cast<std::size_t>(ActorWord::X), kStart);
+    vm.w16(kOwner + static_cast<std::size_t>(ActorWord::Y), kStart);
+    ActorBlock owner;
+    owner.set(ActorWord::X, kStart);
+    owner.set(ActorWord::Y, kStart);
+    owner.set(ActorWord::Facing, kFacingRight);
+    clear_effect_list(vm.mem);
+    Fight fight(vm.mem, rom, &tables);
+    std::string unsupported;
+    launch_projectile(vm.mem, rom, tables, fight, kOwner, owner, AnimLaunch{kRecord, 0, 0, 0}, unsupported);
+    check(unsupported.empty(), "der Satz ist nachgebaut: " + unsupported);
+    constexpr std::size_t kSlot = effect_list::kFirst, kSlotOwner = 0x10, kSlotX = 0x14, kSlotHeight = 0x18;
+    int ticks = 0, peak = 0;
+    std::uint16_t x = 0;
+    std::vector<SpriteDraw> draws;
+    while (vm.r16(kSlot + kSlotOwner) != 0 && ticks < 200) {
+        x = vm.r16(kSlot + kSlotX);
+        EffectTick tick{draws};
+        tick_effects(vm.mem, rom, fight, tick);
+        unsupported += tick.error + tick.unsupported;
+        peak = std::max<int>(peak, vm.r16(kSlot + kSlotHeight));
+        ++ticks;
+    }
+    check(unsupported.empty() && ticks == 48 && peak == 276,
+          std::format("48 Takte, Scheitel 276: {} Takte, Scheitel {} {}", ticks, peak, unsupported));
+    check((x >> 4) == kStart + 47 * 4, std::format("je Takt vier Pixel nach rechts: bei {}", x >> 4));
 }

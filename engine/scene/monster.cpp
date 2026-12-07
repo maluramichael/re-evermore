@@ -1,7 +1,7 @@
 // Die Gegnerlogik, je Bild im Zug des Gegners: festgewachsene (Typ 8, $8FD6A5) greifen nur an, fliegende (Typ $0C,
-// $8FD4A5) schweben und folgen dann der Logik der laufenden (Typ 0, $8FD2F5). Zustand +$78: 3 beim Nachladen ausweichen,
-// 4 stehen, 5 umherlaufen, 6 zurück zur Heimat, 7 Angriff, 8 auf das Ziel zu. Neu entschieden wird am Befehl $21
-// seiner Animation oder ohne Zustand; sonst folgt er seinem Weg oder wartet, bis er angestoßen ist. Wege und
+// $8FD4A5) schweben und folgen dann der Logik der laufenden (Typ 0, $8FD2F5). Zustand +$78: 3 beim Nachladen
+// ausweichen, 4 stehen, 5 umherlaufen, 6 zurück zur Heimat, 7 Angriff, 8 auf das Ziel zu. Neu entschieden wird am
+// Befehl $21 seiner Animation oder ohne Zustand; sonst folgt er seinem Weg oder wartet, bis er angestoßen ist. Wege und
 // Wegsuche sind dieselben Steuerblöcke wie beim Hund (scene/steering). Herleitung: secret-of-evermore-re
 // docs/combat.md, "Gegner-KI".
 #include "scene/figure_ram.h"
@@ -30,7 +30,7 @@ constexpr std::uint16_t kHeightReach = 0x140;  // Höhenabstand für einen Schus
 constexpr std::uint16_t kChargeFull = 0x0400;
 constexpr std::size_t kAnimTicks = 0x0E;
 constexpr int kRecRadius = 0x0D, kRecRange = 0x13, kRecWalk = 0x34;  // Charakterblock (+$60)
-constexpr int kRecChance = 0x15;  // Typ 8: Angriff, wenn der Zufall (8 Bit) darunter liegt
+constexpr int kRecChance = 0x15;                // Typ 8: Angriff, wenn der Zufall (8 Bit) darunter liegt
 constexpr std::uint16_t kFlutterBits = 0x0E96;  // Schieberegister aller Fluggegner ($8FD4B5)
 constexpr std::uint16_t kFlightLow = 0x50, kFlightHigh = 0x280, kFlightStep = 0x10;
 
@@ -168,10 +168,14 @@ void approach(Monster& m) {
 }
 
 // $8FD965: mit Ziel: nachladen, angreifen oder näher heran.
-void engage(Monster& m) {
-    if (m.get(ActorWord::Charge) < kChargeFull) return evade(m);
+void engage(Monster& m, bool charged) {
+    if (!charged) return evade(m);
     if (in_line(m)) return attack(m);
     approach(m);
+}
+
+void engage(Monster& m) {
+    engage(m, m.get(ActorWord::Charge) >= kChargeFull);
 }
 
 // $8FDA51: zu weit von der Heimat? Dann zurück (der Rückweg endet erst bei der halben Leine). true: geht heim.
@@ -268,6 +272,14 @@ void flutter(Monster& m) {
 }
 
 }  // namespace
+
+void engage_target(FieldActors& actors, std::uint16_t actor, ActorBlock& block, ControlBlocks& control,
+                   const Engagement& e) {
+    const PathContext path = actors.path_context();
+    FigureRef figure(actors.wram(), actor, &block);
+    Monster m{actors, actor, block, control, figure, path, e.dx, e.dy};
+    engage(m, e.charged);
+}
 
 void ScriptSteering::enemy(FieldActors& actors, std::uint16_t actor, ActorBlock& block, std::uint8_t type,
                            std::uint8_t opcode) {

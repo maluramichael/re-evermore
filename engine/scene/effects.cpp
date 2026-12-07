@@ -20,7 +20,7 @@ constexpr unsigned kPower = 0x28, kKind = 0x2A;
 
 // Arten des Anlegens (Satz +$08) und des Takts (+$0C), Sprungtabelle $90D98A.
 constexpr std::uint16_t kLaunchBoy = 0x02, kLaunchStraight = 0x04, kLaunchAimed = 0x18;
-constexpr std::uint16_t kFlightAnyLevel = 0x12, kFlightBolt = 0x14, kFlightOwnerLevel = 0x1A;
+constexpr std::uint16_t kFlightLob = 0x0E, kFlightAnyLevel = 0x12, kFlightBolt = 0x14, kFlightOwnerLevel = 0x1A;
 constexpr std::uint16_t kHitBox = 0x10;  // $90DEF8: 16 x 16
 constexpr std::uint16_t kAnyLevel = 0x40;
 
@@ -101,16 +101,36 @@ void animate_slot(std::span<std::uint8_t> wram, const SpriteRom& rom, std::uint1
     std::copy_n(b.bytes.begin(), kSize, wram.begin() + slot);
 }
 
-// $90DEA3/$90DEAB: Restbilder, Bild, Schritt und Treffertest.
+bool flies_as_projectile(std::uint16_t flight) {
+    return flight == kFlightLob || flight == kFlightAnyLevel || flight == kFlightOwnerLevel;
+}
+
+// Bild und Ende des Flugs: gerade Geschosse zählen Restbilder herunter ($90DEAF), geworfene fallen ($90DEBF: Steigen
+// +$24 nimmt je Takt um eins ab, am Boden sind sie weg). false: der Platz ist frei.
+bool still_flying(std::span<std::uint8_t> wram, const SpriteRom& rom, std::uint16_t slot, EffectTick& out) {
+    if (r16(wram, slot + kFlight) != kFlightLob) {
+        const std::uint16_t life = wrap16(r16(wram, slot + kLife) - 1);
+        write_u16(wram, slot + kLife, life);
+        if (negative16(life)) return false;
+        animate_slot(wram, rom, slot, out.unsupported);
+        return true;
+    }
+    animate_slot(wram, rom, slot, out.unsupported);
+    const std::uint16_t rise = wrap16(r16(wram, slot + kRise) - 1);
+    write_u16(wram, slot + kRise, rise);
+    const std::uint16_t height = wrap16(rise + r16(wram, slot + kHeight));
+    if (negative16(height)) return false;
+    write_u16(wram, slot + kHeight, height);
+    return true;
+}
+
+// $90DEA3-$90DF11: Flug, Schritt und Treffertest.
 void tick_projectile(std::span<std::uint8_t> wram, const SpriteRom& rom, Fight& fight, std::uint16_t slot,
                      EffectTick& out) {
-    const std::uint16_t life = wrap16(r16(wram, slot + kLife) - 1);
-    write_u16(wram, slot + kLife, life);
-    if (negative16(life)) return write_u16(wram, slot + kOwner, 0);  // $90DE9E
     const std::uint16_t owner = r16(wram, slot + kOwner);
     const std::uint16_t level =
-        r16(wram, slot + kFlight) == kFlightAnyLevel ? kAnyLevel : r16(wram, owner + actor_at(ActorWord::Level));
-    animate_slot(wram, rom, slot, out.unsupported);
+        r16(wram, slot + kFlight) == kFlightOwnerLevel ? r16(wram, owner + actor_at(ActorWord::Level)) : kAnyLevel;
+    if (!still_flying(wram, rom, slot, out)) return write_u16(wram, slot + kOwner, 0);  // $90DE9E
     const std::uint16_t x = wrap16(r16(wram, slot + kVx) + r16(wram, slot + kX));
     const std::uint16_t y = wrap16(r16(wram, slot + kVy) + r16(wram, slot + kY));
     write_u16(wram, slot + kX, x);
@@ -207,7 +227,7 @@ void launch_projectile(std::span<std::uint8_t> wram, const SpriteRom& rom, const
                        std::string& unsupported) {
     const combat::ProjectileSpec spec = tables.projectile(shot.record);
     const bool known = (spec.launch == kLaunchBoy || spec.launch == kLaunchStraight || spec.launch == kLaunchAimed) &&
-                       (spec.flight == kFlightAnyLevel || spec.flight == kFlightOwnerLevel) && spec.palette == 0;
+                       flies_as_projectile(spec.flight) && spec.palette == 0;
     if (!known) {
         unsupported = std::format("Effektsatz $90:{:04X} ($90DCC7)", shot.record);
         return;
@@ -256,7 +276,7 @@ void tick_effects(std::span<std::uint8_t> wram, const SpriteRom& rom, Fight& fig
         const std::uint16_t flight = r16(wram, slot + kFlight);
         if (flight == kFlightBolt)
             tick_bolt(wram, rom, slot, out);
-        else if (flight == kFlightAnyLevel || flight == kFlightOwnerLevel)
+        else if (flies_as_projectile(flight))
             tick_projectile(wram, rom, fight, slot, out);
         else
             out.unsupported = std::format("Effekt mit Taktart ${:02X} ($90DE81)", flight);

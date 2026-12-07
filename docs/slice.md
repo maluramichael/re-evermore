@@ -307,6 +307,12 @@ uv run python tools/field/intro_trace.py <re-evermore>/.local/field/trace-map70 
 
 (Das Orakel läuft ab dem Spielstand von Prüfpunkt 72 mit denselben Eingaben bis Prüfpunkt 101, den letzten auf Karte 70, eine Mesen-Instanz, gut eine Minute.) Derselbe Aufruf mit `trace-slice` als Ordner und `123` statt `101` zeichnet die Durchläufe bis in den Dschungel auf (gut zwei Minuten); die Tests nehmen `field/trace-slice`, wenn es sie gibt. Die Engine ruckelt nie: verglichen wird Durchlauf für Durchlauf über den Zähler `$0B19` beider Seiten (ein Skriptbefehl, der ein Bild wartet, bringt ein Bild ohne Durchlauf), Tasten und Prüfpunkte aus dem Bild F des Orakels gehören zu dem Durchlauf, der bis F begonnen hat (`tests/test_e2e.cpp`, `E2eRun::run_to_field`). Den Zufall vor den Figuren jedes Durchlaufs setzt der Vergleich aus `trace.csv` (`GameSetup::map_seam`). Ohne den Mitschnitt sind die Prüfpunkte ab 75 nur Bericht.
 
+Im Dschungel (106 bis 123) braucht der Vergleich dazu den Zufall vor den Figuren (`rng.txt`) und die Weite der Wegsuche (`frames.bin`) aus `.local/fight/jungle-s10`, im Ordner `secret-of-evermore-re` erzeugt mit:
+
+```
+uv run python tools/field/combat_probe.py <re-evermore>/.local/fight/jungle-s10 <re-evermore>/.local/oracle 105-absturz dschungel-schritte-2 CMB_FROM=24939 CMB_TO=27330 CMB_DUMP=0000-01FF,0A00-0BFF,0E00-0FFF,2200-29FF,3364-3DE4,3DE5-4E88,4E89-50A6,6387-66FF,1460-146F
+```
+
 ## Was der Slice braucht
 
 Karten (Debugnamen aus `assets/maps/map_names.json`; die Zuordnung Name zu Nummer ist laut `soe/maps.py` nicht verifiziert, passt hier aber zu den Bildern):

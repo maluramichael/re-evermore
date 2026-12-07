@@ -116,6 +116,8 @@ public:
     void start_held(ActorBlock& b, std::uint16_t entry);
     // Wort des Charakterblocks +$60 (Bank $8E: unter $2000 aus dem Abbild, sonst aus der ROM). Für Steuerer.
     std::uint16_t record(std::uint16_t stats, int offset) const;
+    // $8FDD5D: bis hierhin lädt der nicht gesteuerte Junge (Stufe $0B0B) bzw. Hund ($0B0F) von selbst.
+    std::uint16_t partner_charge_limit(std::uint16_t address) const;
     // Das Abbild des laufenden tick(), leer außerhalb. Für Steuerer.
     std::span<std::uint8_t> wram() const { return wram_; }
     std::uint16_t pad_held() const { return pad_.held(); }  // $0EC8 dieses Bilds; für Steuerer

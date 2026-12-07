@@ -65,6 +65,8 @@ public:
     void drop_motion(FigureRef& f);
     // $8F98E8: Spur x auf die Zelle der Figur, dann $8FA6D4.
     void reset_follow(FigureRef& f, std::uint16_t x);
+    // Merkt x als zuletzt benutzten Block in DP $4E (figure_ram::kDpControl) und gibt ihn zurück.
+    std::uint16_t use(std::uint16_t x);
     // $8FA6D4: steht der letzte Punkt der Spur auf dem Ziel $3BF9, Bits 4-5 in $3C12, sonst Bit 4 aus.
     void follow_check(std::uint16_t x);
     // $8FA784: nach einem Schritt der Figur (und nach $8FC279) für jeden ihrer Blöcke.
@@ -130,6 +132,15 @@ private:
     std::span<std::uint8_t> m_;
     const PathContext* path_ = nullptr;
 };
+
+// Eine Figur mit Ziel (+$24) im Kampf, in (dx, dy) von ihr aus: nachladen ($8FDB76), in Linie angreifen ($8FD97B,
+// $8FD9F5), sonst näher heran ($8FDA17). Gegner (scene/monster.cpp) und der Hund ($8FD087) teilen das.
+struct Engagement {
+    std::uint16_t dx = 0, dy = 0;
+    bool charged = false;
+};
+void engage_target(FieldActors& actors, std::uint16_t actor, ActorBlock& block, ControlBlocks& control,
+                   const Engagement& e);
 
 // Steuerer für den Figurendurchlauf (FieldActors::set_steering) aus den Steuerblöcken, samt der Steuerung des Hundes
 // als Begleiter ($8FD03D, scene/partner.cpp) und der Gegner ($8FD2F5, scene/monster.cpp).
