@@ -1,0 +1,4 @@
+{
+  "description": "A new engine for Secret of Evermore (Squaresoft, SNES, 1995), written in C++ for Windows. It needs your own ROM of the game: on first start it converts the ROM once into its own data and then runs on that data alone. No emulator and no code from the ROM run at runtime. This repository contains no game data.",
+  "discord": "https://discord.gg/uquETQfWzK"
+}
