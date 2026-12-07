@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <map>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -41,6 +42,10 @@ bool read_trace(const std::filesystem::path& path, Trace& out);
 
 // Setzt den Zufall der Szene auf den Wert einer Zeile (Spalte rng).
 void set_trace_rng(script::Vm& vm, std::uint64_t rng);
+
+// Gegnerlogik fehlt: setzt die beiden Roboter des ersten Kampfs ($3F01, $3F8F) auf ihre Blöcke aus einem Abzug, ohne
+// das Attributwort (dort steht ein Abzug aus dem Ringmenü grau).
+void set_recorded_robots(script::Vm& vm, std::span<const std::uint8_t> wram);
 
 struct Checkpoint {
     int number = 0;

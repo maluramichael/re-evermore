@@ -7,7 +7,7 @@ add_executable(evermore_test main.cpp check.h support.cpp support.h test_core.cp
                test_combat.cpp test_fight.cpp
                test_audio.cpp test_audio_slice.cpp test_audio_game.cpp audio_compare.cpp audio_compare.h audio_oracle.cpp audio_oracle.h
                test_speed.cpp test_launcher.cpp
-               test_ring.cpp test_ring_oracle.cpp ring_run.cpp ring_run.h
+               test_ring.cpp test_ring_oracle.cpp test_ring_field.cpp ring_run.cpp ring_run.h
                ${CMAKE_SOURCE_DIR}/app/options.cpp ${CMAKE_SOURCE_DIR}/launcher/settings.cpp)
 target_include_directories(evermore_test PRIVATE ${CMAKE_SOURCE_DIR}/app ${CMAKE_SOURCE_DIR}/launcher)
 target_link_libraries(evermore_test PRIVATE evermore_testsupport)

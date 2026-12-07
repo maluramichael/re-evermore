@@ -17,6 +17,8 @@ constexpr int kTextMapWord = 0x0800;               // BG-Tilemap der Fenster im 
 constexpr std::uint16_t kBorderTile = 0x0BF0;      // Rahmen: 0BF0 links oben ... 0BF7 rechts unten, Palette 2
 constexpr std::uint16_t kBorderSelected = 0xCBF7;  // $8CBA8C: dieselben Kacheln gespiegelt, $CBF7 - Teil
 
+constexpr std::uint16_t kFrameTile = 0x2570;  // Zierrahmen: Zeichen $170-$175, Palette 1, Vorrang
+
 constexpr std::uint16_t kBg3ClosedEntry = 0x03FF;  // Leerkachel ohne Priorität, wie $8CB1AC ein Fenster schließt
 
 // Hintergrundkachel der Fenster ($26, Offset in Bank $C4); 0x1F64 ist das Muster 0 (16 Nullbytes, leer).
@@ -30,10 +32,11 @@ WindowPattern window_pattern(Bytes rom, std::uint16_t offset = kWindowPattern0);
 std::vector<std::uint8_t> text_window_tiles(const TextWindow& w, const WindowPattern& pattern);
 
 struct WindowPlacement {
-    int map_row = 0;         // $14 Tilemap-Zeile der linken oberen Kachel
-    int map_col = 0;         // $16 Tilemap-Spalte
-    int vram_word = 0;       // $1A Wortadresse der ersten Kachel
-    std::uint16_t attr = 0;  // $28 zusätzliche Bits der Tilemap-Einträge (Palette, Spiegelung)
+    int map_row = 0;                          // $14 Tilemap-Zeile der linken oberen Kachel
+    int map_col = 0;                          // $16 Tilemap-Spalte
+    int vram_word = 0;                        // $1A Wortadresse der ersten Kachel
+    std::uint16_t attr = 0;                   // $28 zusätzliche Bits der Tilemap-Einträge (Palette, Spiegelung)
+    std::uint16_t pattern = kWindowPattern0;  // $26 Hintergrundkachel in Bank $C4
 };
 
 // Schreibt die Kacheln des Fensters an vram_word * 2 ins VRAM (64 KiB, Byteadressen).
@@ -54,5 +57,10 @@ void text_border(std::span<std::uint8_t> vram, int col, int row, int cols, int r
 // Rahmen genau um das Fenster (eine Kachel außen herum).
 void text_window_border(const TextWindow& w, const WindowPlacement& p, std::span<std::uint8_t> vram,
                         int map_word = kTextMapWord);
+
+// Zierrahmen eines Fensters ohne Bit 0 in +$2A ($8CB426, Titelfenster des Ringmenüs), eine Kachel außen herum, mit
+// den Zeichen des eingestellten Rahmenstils. Belegt an geraden Breiten (28).
+void text_window_frame(const TextWindow& w, const WindowPlacement& p, std::span<std::uint8_t> vram,
+                       int map_word = kTextMapWord);
 
 }  // namespace evermore

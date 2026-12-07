@@ -116,4 +116,24 @@ void text_window_border(const TextWindow& w, const WindowPlacement& p, std::span
     text_border(vram, p.map_col - 1, p.map_row - 1, w.width + 2, w.height + 2, map_word);
 }
 
+void text_window_frame(const TextWindow& w, const WindowPlacement& p, std::span<std::uint8_t> vram, int map_word) {
+    constexpr std::uint16_t kMirrorX = 0x4000, kMirrorY = 0x8000;
+    const int last = w.width + 1;  // rechte Spalte des Rahmens
+    // Obere Zeile: Ecke, Ansatz, Leiste, Mittelstück; die rechte Hälfte ist die linke gespiegelt.
+    for (int i = 0; i <= last; ++i) {
+        const int from_edge = std::min(i, last - i);
+        const int part = from_edge < 2 ? from_edge : from_edge == w.width / 2 ? 3 : 2;
+        const auto top = static_cast<std::uint16_t>((kFrameTile + part) | (i > last / 2 ? kMirrorX : 0));
+        put_map(vram, map_word, p.map_row - 1, p.map_col - 1 + i, top);
+        put_map(vram, map_word, p.map_row + w.height, p.map_col - 1 + i, static_cast<std::uint16_t>(top | kMirrorY));
+    }
+    for (int r = 0; r < w.height; ++r) {
+        const bool end = r == 0 || r == w.height - 1;
+        auto left = static_cast<std::uint16_t>(kFrameTile + (end ? 4 : 5));
+        if (end && r != 0) left = static_cast<std::uint16_t>(left | kMirrorY);
+        put_map(vram, map_word, p.map_row + r, p.map_col - 1, left);
+        put_map(vram, map_word, p.map_row + r, p.map_col + w.width, static_cast<std::uint16_t>(left | kMirrorX));
+    }
+}
+
 }  // namespace evermore

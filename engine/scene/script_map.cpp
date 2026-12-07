@@ -31,6 +31,8 @@ ScriptMap::ScriptMap(Bytes rom, RoomLookup rooms, std::span<const std::uint8_t> 
       actors_(rom),
       out_(std::move(out)),
       font_(read_font(rom, 0)),
+      ring_(rom),
+      ring_out_(rom),
       rooms_(std::move(rooms)),
       frame_(frame),
       last_figure_frame_(frame) {
@@ -87,6 +89,10 @@ std::unique_ptr<ScriptMap> ScriptMap::copy() const {
     c->last_figure_frame_ = last_figure_frame_;
     c->shown_ = shown_;
     c->before_figures = before_figures;
+    c->after_figures = after_figures;
+    c->ring_ = ring_;
+    c->ring_out_ = ring_out_;
+    c->ring_window_closing_ = ring_window_closing_;
     return c;
 }
 
@@ -128,6 +134,7 @@ void ScriptMap::step(std::uint16_t buttons) {
         continue_pass();
         return;
     }
+    if (ring_pass()) return;
     begin_pass();
     vm_.run_slots();
     after_runner();
@@ -176,12 +183,17 @@ void ScriptMap::figure_pass() {
         actors_.tick_standing(vm_, frames);
     }
     for (const std::uint16_t command : actors_.figure_pass().take_sounds()) play_sound(command);
+    if (after_figures) after_figures(vm_);
 }
 
 void ScriptMap::start_triggers() {
-    // Tritt- und Knopfauslöser ($8CD241), Gespräch ($8CD232: Skript und Figur des Angesprochenen). Das Ringmenü fehlt.
+    // Tritt- und Knopfauslöser ($8CD241), Gespräch ($8CD232: Skript und Figur des Angesprochenen). Y und X fordern
+    // das Ringmenü für den Anfang des nächsten Durchlaufs an.
     for (const FieldEvent& e : actors_.figure_pass().events()) {
-        if (e.kind == FieldEvent::Kind::Ring) continue;
+        if (e.kind == FieldEvent::Kind::Ring) {
+            FieldRing::request(vm_.mem, e.actor);
+            continue;
+        }
         if (e.kind != FieldEvent::Kind::Talk) {
             vm_.start(e.script, e.actor);
             continue;

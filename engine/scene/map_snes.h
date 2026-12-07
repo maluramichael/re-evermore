@@ -52,6 +52,10 @@ public:
     // Palettenpuffer lädt. Wirksam mit apply_loader_output(), bevor die Ausgabe wieder Figuren oder Farben schreibt.
     void request_loader_output(std::vector<std::uint16_t> colors) { loader_colors_ = std::move(colors); }
     void apply_loader_output();
+    // Palette ptr (Bank $90) in OBJ-Zeile row ($90CFDB, Ringmenü), mit dem nächsten NMI im CGRAM.
+    void load_obj_palette(int row, std::uint16_t ptr) { obj_colors_.load(row, ptr, false); }
+    // CGRAM-Farben 128 bis 255, wie die PPU sie hat.
+    const std::array<std::uint16_t, 128>& obj_colors() const { return obj_colors_.cgram; }
     // CGRAM-Warteschlange der OBJ-Farben ($8085FA): kommt mit dem nächsten NMI ins CGRAM.
     void queue_colors(const std::vector<ObjColorUpload>& uploads);
     // NMI am Bildanfang: was das vorige Bild bestellt hat, geht an die PPU.

@@ -287,6 +287,11 @@ void FieldSnes::sync(const Field& field) {
     synced_colors_ = field.colors;
 }
 
+void FieldSnes::queue_colors(int first, std::span<const std::uint16_t> colors) {
+    for (std::size_t i = 0; i < colors.size() && first + i < cgram.size(); ++i)
+        cgram_queue_.emplace_back(static_cast<int>(first + i), colors[i]);
+}
+
 void FieldSnes::latch_scroll(const Field& field) {
     latched_scroll_ = std::array<std::uint16_t, 4>{hofs(field, 0), vofs(field, 0), hofs(field, 1), vofs(field, 1)};
 }

@@ -104,9 +104,12 @@ void FieldStage::start_play(std::shared_ptr<const Entry> entry) {
     handed_over_ = entry_->handed_over;
 }
 
-void FieldStage::set_pass_seam(PassSeam seam) {
-    pass_seam_ = std::move(seam);
-    if (play_) play_->before_figures = pass_seam_;
+void FieldStage::set_pass_seam(PassSeam before, PassSeam after) {
+    pass_seam_ = std::move(before);
+    after_seam_ = std::move(after);
+    if (!play_) return;
+    play_->before_figures = pass_seam_;
+    play_->after_figures = after_seam_;
 }
 
 std::unique_ptr<FieldStage> FieldStage::after_script(const GameData& data, const Room& room, int frame,
@@ -195,7 +198,7 @@ std::unique_ptr<Scene> FieldStage::clone() const {
         copy->base_ = base_;
         copy->frame_ = base_->frame();
     }
-    copy->set_pass_seam(pass_seam_);
+    copy->set_pass_seam(pass_seam_, after_seam_);
     for (const std::uint16_t b : inputs_) copy->step(b);
     return copy;
 }

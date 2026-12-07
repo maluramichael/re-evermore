@@ -43,7 +43,10 @@ public:
     Flow(GameData&&, std::unique_ptr<Scene>, IntroSeam = {}) = delete;  // hält eine Referenz auf die Daten
 
     // Karte nach dem Vorspann: Prüfnaht je Durchlauf (scene/script_map.h), leer im Spiel.
-    void set_map_seam(PassSeam seam) { map_seam_ = std::move(seam); }
+    void set_map_seam(PassSeam before, PassSeam after = {}) {
+        map_seam_ = std::move(before);
+        map_after_seam_ = std::move(after);
+    }
     void step(std::uint16_t buttons);
     const Scene& scene() const { return *scene_; }
     // Logikbilder seit dem Start des Ablaufs.
@@ -77,7 +80,7 @@ private:
 
     const GameData& data_;
     IntroSeam seam_;
-    PassSeam map_seam_;
+    PassSeam map_seam_, map_after_seam_;
     std::unique_ptr<Scene> origin_;  // erster Stand, für replay
     std::unique_ptr<Scene> scene_;
     std::unique_ptr<Scene> entry_;

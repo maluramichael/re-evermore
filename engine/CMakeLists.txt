@@ -30,6 +30,7 @@ add_library(evermore_engine STATIC
   scene/intro.cpp scene/intro.h scene/text_screen.h scene/text_screen_snes.cpp scene/text_screen_snes.h
   scene/script_map.cpp scene/script_map_load.cpp scene/script_map_host.cpp scene/script_map.h
   scene/map_snes.cpp scene/map_snes.h
+  scene/field_ring.cpp scene/field_ring.h scene/ring_snes.cpp scene/ring_snes.h scene/script_map_ring.cpp
   script/vm.cpp script/expr.cpp script/vm.h script/memory.h
   script/main_loop.cpp script/main_loop.h
   script/host.h script/ops.cpp script/ops.h script/text_box.cpp script/text_box.h

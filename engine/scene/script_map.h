@@ -25,7 +25,9 @@
 #include "gfx/ppu.h"
 #include "scene/actors.h"
 #include "scene/field.h"
+#include "scene/field_ring.h"
 #include "scene/map_snes.h"
+#include "scene/ring_snes.h"
 #include "scene/sound_command.h"
 #include "scene/text_screen.h"
 #include "script/host.h"
@@ -65,6 +67,8 @@ public:
     ScriptMap& operator=(const ScriptMap&) = delete;
 
     PassSeam before_figures;  // leer im Spiel
+    // Prüfnaht nach den Figuren, vor der Anzeige: führt, was die Engine noch nicht rechnet (Gegner). Im Spiel leer.
+    PassSeam after_figures;
     // Ein Bild weiter; buttons: Pad-Bits (scene/pad.h), nur mit Spielerfigur ausgewertet.
     void step(std::uint16_t buttons);
     int frame() const { return frame_; }
@@ -81,6 +85,9 @@ public:
     FieldActors& actors() { return actors_.figure_pass(); }
     const std::vector<SoundCommand>& apu_commands() const { return apu_; }
     std::array<std::uint8_t, 4> layers() const { return out_.layers; }
+    // Ringmenü offen oder angefordert: Videobilder ohne Durchlauf der Hauptschleife.
+    bool in_ring() const { return ring_.active() || FieldRing::requested(vm_.mem); }
+    const FieldRing& ring() const { return ring_; }
     // Lied, das gerade läuft (Nummer der .spc wie $0E4D), 0 = keins.
     int song() const { return vm_.r16(kSong); }
     // Bild F im SNES-Format (am NMI gebaut, MapSnes::compose).
@@ -150,6 +157,11 @@ private:
     void figure_pass();
     void start_triggers();
     void finish_pass();
+    // Ringmenü (script_map_ring.cpp): true, wenn dieses Bild dem Ring gehört.
+    bool ring_pass();
+    void ring_frame(const menu::RingStep& step, bool opened);
+    void open_ring_title();
+    void close_ring();
     void message_pass();
     void search_paths();
     void draw_hud_boxes(int next);
@@ -166,6 +178,9 @@ private:
 
     Font font_;
     TextScreen text_;  // Textfenster der Skripte
+    FieldRing ring_;
+    RingSnes ring_out_;
+    bool ring_window_closing_ = false;  // das Titelfenster geht mit dem nächsten Bild aus der Tilemap
     RoomLookup rooms_;
     const Room* room_ = nullptr;
     std::optional<Field> field_;

@@ -7,6 +7,8 @@
 // eingespeist (Regel in tests/support.h, kTraceInputLead). Die Tasten laufen über die Tastenbelegung (KeyMap) wie im
 // Fenster. Zwischen den Prüfpunkten vergleicht der Test INIDISP jedes Bilds mit trace.csv (Bericht).
 //
+// Ringmenü: solange es offen ist, steht $0B19; die Tasten laufen dann je Videobild ab dem letzten Durchlauf weiter.
+//
 // Takt: Der Ablauf baut keine Ruckler nach (docs/plan.md). Wo das Original bis zu einem Prüfpunkt Takte verloren hat
 // (Titel ab dem Blitz, title/oracle/nmi.txt), vergleicht der Test das Bild des Prüfpunkts F mit dem eigenen Bild
 // F - verlorene Bilder; nach START zählt der Tastendruck, nicht der Takt.
@@ -72,9 +74,11 @@ constexpr int kE2eReachedUpTo = 72;
 
 // Erste spielbare Karte nach dem Vorspann bis einschließlich dieser Nummer (74: der Junge beim Behälter, 75-78: dessen
 // Skript bis zum Beginn des Kampfs): Pflicht, sobald Karte 70 die Übergabe des regulär beendeten Vorspanns bekommt
-// (FieldStage::handed_over); steht dort der Rückfall des Ablaufs (Flow::after_intro), nur Bericht. Ab 79 das
-// Ringmenü.
-constexpr int kE2eFieldUpTo = 78;
+// (FieldStage::handed_over); steht dort der Rückfall des Ablaufs (Flow::after_intro), nur Bericht. 79 ist der
+// Statusring. Offen (nur Bericht): 80, 82-84, 88, 90 sind Seiten und 86 die Zielwahl (beide fehlen). In 81, 85, 87,
+// 89, 91, 92 weichen im Bild nur die Roboter ab (Gegnerlogik fehlt), im VRAM dazu die Reste, die der Rückweg einer
+// Seite aufs Feld ($9092CC, $8CAED7) anders hinterlässt.
+constexpr int kE2eFieldUpTo = 79;
 // Ohne den Mitschnitt der Durchläufe (field/trace-map70) laufen Tasten nach Bildnummer: Pflicht nur bis vor dem Skript.
 constexpr int kE2eFieldUpToWithoutClock = 74;
 
@@ -86,11 +90,13 @@ constexpr int kE2eFieldTaktUntil = 20155;
 // dem nächsten Durchlauf).
 constexpr int kE2eContainerFrame = 19275;
 constexpr std::uint16_t kE2eContainerScript = 0x0AA4;
+// Durchlauf, in dem Y das Ringmenü anfordert (Prüfnaht für die Roboter in E2eRun::setup).
+constexpr int kE2eRingRequestFrame = 20157;
 
 // An diesen Prüfpunkten muss das Bild gleich sein, auch solange sie wegen VRAM, CGRAM oder OAM in kE2eOpen stehen:
 // die Übergabe an die Kartenszene samt Textanzeige (72: "Now what?" noch im Bild, 73: nach dem ersten NMI der
-// Kartenszene zu) und die Karte bis zum Beginn des Kampfs (74-78).
-constexpr int kE2ePixelsFrom = 72, kE2ePixelsTo = 78;
+// Kartenszene zu), die Karte bis zum Beginn des Kampfs (74-78) und der Statusring (79).
+constexpr int kE2ePixelsFrom = 72, kE2ePixelsTo = 79;
 
 // Pflicht-Prüfpunkte, die im Ablauf noch nicht gleich sind, je Bereich (Nummern, einschließlich) mit dem, was abweicht,
 // und der Ursache, soweit bekannt.
@@ -129,7 +135,7 @@ constexpr std::string_view kWhyIntroBolt =
     "hängen die Plätze der Sprite-Zeichen, die Reste in unbenutzten Plätzen und die hohen OAM-Bits hinter dem letzten "
     "Eintrag ab, dazu über das Beben die Zeile 3 der Tilemaps BG1/BG2 (Spaltenpuffer $0900/$0940, außerhalb des "
     "Bildes). Mit dem Zufall des Originals ist alles gleich (tests/test_intro.cpp, set_bolt_rng)";
-constexpr std::array<Allowed, 18> kE2eAllowed = {{
+constexpr std::array<Allowed, 19> kE2eAllowed = {{
     {Allowed::Where::Vram, 12, 12, 0x0800, 0x0C00, kWhyBolt},  // BG1-Tilemap des Schriftzugs
     {Allowed::Where::Oam, 12, 12, 0x0000, 0x0200, kWhyBolt},   // Blitz-Sprites
     // Zeichen der Blitz-Sprites, danach Reste in unbenutzten Plätzen, bis die Figuren des Vorspanns sie neu belegen
@@ -137,15 +143,16 @@ constexpr std::array<Allowed, 18> kE2eAllowed = {{
     {Allowed::Where::Vram, 12, 24, 0xD000, 0xD800, kWhyBolt},
     {Allowed::Where::Oam, 12, 20, 0x0200, 0x0220, kWhyBolt},  // Größenbits der Blitz-Sprites unter dem Bild
     {Allowed::Where::Vram, 17, 20, 0xAC8A, 0xB33D, kWhyTitlePhase},
-    {Allowed::Where::Vram, 21, 78, 0xB0A2, 0xB33D, kWhyTitleRemnant},
+    {Allowed::Where::Vram, 21, 79, 0xB0A2, 0xB33D, kWhyTitleRemnant},
     {Allowed::Where::Vram, 55, 74, 0xE100, 0xE6F0, kWhyIntroBolt},  // 16x16-Plätze der Blitzglieder
-    {Allowed::Where::Vram, 75, 78, 0xE100, 0xE740, kWhyIntroBolt},  // dazu die untere Hälfte des letzten Platzes
-    {Allowed::Where::Vram, 68, 78, 0xF180, 0xF400, kWhyIntroBolt},  // ab 68 in anderer Folge belegte Plätze
+    {Allowed::Where::Vram, 75, 79, 0xE100, 0xE740, kWhyIntroBolt},  // dazu die untere Hälfte des letzten Platzes
+    {Allowed::Where::Vram, 68, 79, 0xF180, 0xF400, kWhyIntroBolt},  // ab 68 in anderer Folge belegte Plätze
     {Allowed::Where::Oam, 55, 55, 0x0000, 0x0034, kWhyIntroBolt},   // Blitz-Sprites
     {Allowed::Where::Oam, 55, 55, 0x0200, 0x0203, kWhyIntroBolt},   // ihre Größenbits
     {Allowed::Where::Oam, 56, 58, 0x0202, 0x0204, kWhyIntroBolt},   // Bits hinter dem letzten Eintrag
     {Allowed::Where::Oam, 56, 64, 0x0206, 0x0207, kWhyIntroBolt},
     {Allowed::Where::Oam, 56, 78, 0x0207, 0x0209, kWhyIntroBolt},
+    {Allowed::Where::Oam, 79, 79, 0x002A, 0x002B, kWhyIntroBolt},   // HUD-Figur hinter Cursor und Symbolen
     {Allowed::Where::Oam, 68, 68, 0x003E, 0x003F, kWhyIntroBolt},   // Kachelnummer eines Eintrags: anderer Platz
     {Allowed::Where::Oam, 70, 78, 0x0002, 0x0003, kWhyIntroBolt},   // Kachelnummer der HUD-Figur: anderer Platz
     {Allowed::Where::Vram, 59, 67, 0x00C0, 0x0100, kWhyIntroBolt},  // Zeile 3 der BG1-Tilemap
@@ -375,10 +382,10 @@ debug::KeyDown keys_for(const KeyMap& map, const std::uint16_t& pad) {
 // Der Ablauf mit den Eingaben des Orakels, Bild für Bild bis zu einem Ziel.
 class E2eRun {
 public:
-    E2eRun(const GameData& data, const Trace& trace, IntroSeam seam)
+    E2eRun(const GameData& data, const Trace& trace, IntroSeam seam, Bytes ring_wram)
         : trace_(trace),
-          game_(data, std::make_unique<BootStage>(data),
-                setup(std::move(seam), [this](script::Vm& vm) { feed_rng(vm); })),
+          ring_wram_(ring_wram),
+          game_(data, std::make_unique<BootStage>(data), setup(std::move(seam))),
           keys_(keys_for(map_, pad_)) {}
 
     // Bis die Szene bei Bild target steht; Bildgrenze gegen stehende Szenen (Ende von BootScene ohne START).
@@ -495,8 +502,7 @@ private:
         const Scene& s = game_.flow().scene();
         const bool in_intro = s.kind() == SceneKind::Intro;
         if (s.kind() == SceneKind::NameEntry) name_carry_ = s.carry();
-        const int input = field_clock_ ? oracle_frame_of_tick(field_ticks_run() + evermore::test::kTraceInputLead)
-                                       : oracle_frame_of(s.frame() + evermore::test::kTraceInputLead);
+        const int input = input_frame(s);
         const auto it = trace_.held.find(input);
         pad_ = it == trace_.held.end() ? 0 : it->second;
         const std::optional<std::array<int, 4>> before = field_state();
@@ -510,8 +516,20 @@ private:
         }
         takt_.check(now, trace_);
         note_trigger(now);
+        if (!field_clock_ || field_ticks_run() == pass) return;
+        pass_frame_ = now.frame();
         // Beginnt mit diesem Schritt ein neuer Durchlauf, stand davor der Stand nach dem alten.
-        if (before && field_ticks_run() != pass) check_field_tick(*before, pass);
+        if (before) check_field_tick(*before, pass);
+    }
+    // Bild des Orakels, dessen Tasten der nächste Schritt liest. Im Ringmenü gibt es keine Durchläufe: ein Schritt
+    // ist ein Videobild, gezählt ab dem letzten Durchlauf.
+    int input_frame(const Scene& s) const {
+        if (!field_clock_) return oracle_frame_of(s.frame() + evermore::test::kTraceInputLead);
+        if (s.kind() == SceneKind::Field)
+            if (const ScriptMap* map = static_cast<const FieldStage&>(s).script_map(); map && map->in_ring())
+                return oracle_frame_of_tick(field_ticks_run()) + s.frame() - pass_frame_ +
+                       evermore::test::kTraceInputLead;
+        return oracle_frame_of_tick(field_ticks_run() + evermore::test::kTraceInputLead);
     }
     void note_trigger(const Scene& now) {
         if (!field_clock_ || now.kind() != SceneKind::Field || trigger_frame_ >= 0) return;
@@ -545,14 +563,21 @@ private:
         if (!row || row->rng == 0) return;
         test::set_trace_rng(vm, row->rng);
     }
-    static GameSetup setup(IntroSeam seam, PassSeam map_seam) {
+    GameSetup setup(IntroSeam seam) {
         GameSetup s;
         s.logic_hz = 50;
         s.intro_seam = std::move(seam);
-        s.map_seam = std::move(map_seam);
+        s.map_seam = [this](script::Vm& vm) { feed_rng(vm); };
+        // Gegnerlogik fehlt: im Durchlauf, in dem Y den Ring anfordert, setzen sich die Roboter in Bewegung; sie
+        // bekommen ihre Blöcke aus dem Abzug von Prüfpunkt 79.
+        s.map_after_seam = [this](script::Vm& vm) {
+            if (field_clock_ && oracle_frame_of_tick(vm.r32(script::kTick) - field_own_tick_) == kE2eRingRequestFrame)
+                test::set_recorded_robots(vm, ring_wram_);
+        };
         return s;
     }
     const Trace& trace_;
+    const Bytes ring_wram_;  // WRAM von Prüfpunkt 79
     const KeyMap map_ = KeyMap::defaults();
     std::uint16_t pad_ = 0;
     Game game_;
@@ -564,6 +589,7 @@ private:
     const evermore::test::PassClock* field_clock_ = nullptr;
     std::uint32_t field_base_tick_ = 0;
     int field_base_frame_ = 0;
+    int pass_frame_ = 0;  // eigenes Bild, in dem der letzte Durchlauf begann
     int field_ticks_ = 0, field_bad_ = 0;
     std::uint32_t field_own_tick_ = 0;  // $0B19 der Szene an der Ausrichtung
     int trigger_frame_ = -1;
@@ -666,6 +692,7 @@ struct E2eData {
     TitleLag lag;
     std::vector<std::uint8_t> rom;
     std::vector<std::uint8_t> name_wram;  // Prüfpunkt 20: Name eingegeben, gleich danach beginnt der Vorspann
+    std::vector<std::uint8_t> ring_wram;  // Prüfpunkt 79: Statusring offen
 };
 
 // false mit skip(), wenn etwas Nötiges fehlt.
@@ -689,6 +716,8 @@ bool load_e2e_data(const std::string& rom_dir, E2eData& d) {
     if (!evermore::test::read_file(oracle / "20-name-junge-eingegeben" / "wram.bin", d.name_wram) ||
         d.name_wram.size() < script::kWramSize)
         return missing("WRAM von Prüfpunkt 20 fehlt unter " + oracle.string());
+    if (!evermore::test::read_file(oracle / "79-ring-player-status" / "wram.bin", d.ring_wram))
+        return missing("WRAM von Prüfpunkt 79 fehlt unter " + oracle.string());
     return true;
 }
 
@@ -752,7 +781,7 @@ EVERMORE_TEST_DATA(e2e_flow_matches_oracle) {
     E2eData d;
     if (!load_e2e_data(rom_dir, d)) return;
     const GameData data(std::move(d.rom), Sram{});
-    E2eRun run(data, d.trace, title_phase_seam(d.name_wram[kWramFigurePhase]));
+    E2eRun run(data, d.trace, title_phase_seam(d.name_wram[kWramFigurePhase]), d.ring_wram);
     const auto out_dir = std::filesystem::path(rom_dir).parent_path() / "e2e";
     Tally tally;
     for (const Checkpoint& c : d.cps) visit(run, d, c, out_dir, tally);

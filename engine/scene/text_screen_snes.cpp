@@ -8,8 +8,9 @@
 namespace evermore {
 
 namespace {
-constexpr std::size_t kTextColors = 0x0424E4;  // $C4:24E4: CGRAM 0-3 der Textfenster (docs/text.md)
-constexpr int kMapRing = 32;                   // Zeilen und Spalten der Tilemap
+constexpr std::size_t kTextColors = 0x0424E4;   // $C4:24E4: CGRAM 0-3 der Textfenster (docs/text.md)
+constexpr int kMapRing = 32;                    // Zeilen und Spalten der Tilemap
+constexpr std::uint16_t kLastPattern = 0x1FE4;  // neun Muster zu 16 Byte ab kWindowPattern0
 }  // namespace
 
 WindowPlacement window_placement(std::span<const std::uint8_t> memory) {
@@ -19,10 +20,14 @@ WindowPlacement window_placement(std::span<const std::uint8_t> memory) {
     p.map_col = peek_u16(memory, kTextWindows + kTextCol);
     p.vram_word = peek_u16(memory, kTextWindows + kTextVram);
     p.attr = peek_u16(memory, kTextWindows + kTextAttr);
+    // Ein Wert außerhalb der neun Muster (noch kein Fenster gesetzt) gilt als Muster 0.
+    const std::uint16_t pattern = peek_u16(memory, kTextWindows + kTextPattern);
+    if (pattern >= kWindowPattern0 && pattern <= kLastPattern) p.pattern = pattern;
     return p;
 }
 
-TextScreenSnes::TextScreenSnes(Bytes rom) : pattern_(window_pattern(rom)) {
+TextScreenSnes::TextScreenSnes(Bytes rom) : rom_(rom) {
+    window_pattern(rom, kLastPattern);  // Extraktionsgrenze: alle Muster liegen in der ROM
     for (std::size_t i = 0; i < text_colors_.size(); ++i) text_colors_[i] = read_u16(rom, kTextColors + 2 * i);
 }
 
@@ -46,6 +51,10 @@ void TextScreenSnes::close(const TextWindow& window, const WindowPlacement& p) {
     text_window_close_map(window, p, vram);
 }
 
+void TextScreenSnes::frame(const TextWindow& window, const WindowPlacement& p) {
+    text_window_frame(window, p, vram);
+}
+
 void TextScreenSnes::reset_map(std::span<const std::uint8_t> before) {
     fill(0, 28, 0, kMapRing, kBg3BlankEntry);
     std::copy(before.begin() + kBg3MapByte + kBg3MirrorBytes, before.begin() + kBg3MapByte + kBg3MapBytes,
@@ -55,7 +64,7 @@ void TextScreenSnes::reset_map(std::span<const std::uint8_t> before) {
 void TextScreenSnes::write(PpuState& s, const TextWindow& window, const WindowPlacement& p) {
     // CGRAM 1-3 sind die Textfarben; Farbe 0 (Hintergrund) setzt die Szene mit der Farbblende.
     std::copy(text_colors_.begin() + 1, text_colors_.end(), s.cgram.begin() + 1);
-    if (built_) text_window_upload(window, pattern_, p, vram);
+    if (built_) text_window_upload(window, window_pattern(rom_, p.pattern), p, vram);
     std::copy(vram.begin() + kBg3MapByte, vram.begin() + kBg3HudCharsByte, s.vram.begin() + kBg3MapByte);
 }
 

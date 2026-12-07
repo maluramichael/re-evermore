@@ -78,6 +78,8 @@ public:
     void stamp(Field& field);
     // Bildwechsel der Kachelanimation und geänderte Farben in die Warteschlangen stellen.
     void sync(const Field& field);
+    // Andere BG-Farben (Ringmenü: abgedunkelt und zurück) ab Farbe first in die CGRAM-Warteschlange.
+    void queue_colors(int first, std::span<const std::uint16_t> colors);
     // Scrollregister wie im NMI aus den Schatten übernehmen (vor den Takten des Bildes aufrufen): write() zeigt dann
     // den Stand vom Bildanfang, passend zu den Tilemaps, die das Nachladen des Vorbilds im NMI geschrieben hat. Ohne
     // Aufruf zeigt write() den Stand nach den Takten (Titel, Vorspann). Geprüft mit der Spielerfigur
