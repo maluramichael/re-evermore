@@ -85,9 +85,8 @@ public:
     // Ein Bild mit eigenen Tasten statt denen des Orakels (hinter dem Mitschnitt, tests/test_playthrough.cpp).
     void step_with(std::uint16_t pad);
 
-    // Prüfung je Durchlauf und Mitschnitt der Wegsuche im Dschungel, nullptr ohne.
+    // Prüfung je Durchlauf samt Zufall und Wegsuche im Dschungel, nullptr ohne.
     JungleCheck* jungle = nullptr;
-    const FightFrames* jungle_search = nullptr;
 
     // Erster Halt einer Skript-VM (Vorspann oder Karte) mit Bild, leer ohne Halt: ab da läuft kein Skript mehr.
     const std::string& halt() const { return halt_; }
@@ -118,7 +117,7 @@ public:
     bool has_field_clock() const { return field_clock_ != nullptr; }
     bool has_fight() const { return fight_.at(kE2eFightStart) != nullptr; }
     // Der Mitschnitt des Dschungels (Zufall und Wegsuche) liegt vor.
-    bool has_jungle() const { return jungle_search && jungle_search->at(kE2eJungleFirstPass) != nullptr; }
+    bool has_jungle() const { return jungle && jungle->search(kE2eJungleFirstPass).has_value(); }
     // Hat die Uhr der Karte das Bild? Dann zählt run_to_field Takte: Skripte warten Bilder ohne Durchlauf.
     bool field_clock_covers(int oracle_frame) const;
     bool run_to_field(int oracle_frame, int limit);
@@ -156,9 +155,11 @@ private:
     // Zufall des Originals vor den Figuren eines Durchlaufs (er dreht ihn in der Leerlaufschleife weiter, davon hängen
     // die Wege der Figuren ab): aus trace.csv der Stand, mit dem sie liefen. Wartet der Durchlauf Bilder, laufen sie im
     // letzten Bild vor dem nächsten.
-    void feed_rng(script::Vm& vm) const;
-    // Wegsuche der Leerlaufschleife: so weit wie im Original, wo der Mitschnitt des Kampfs das Bild hat, sonst wie im
-    // Spiel eine Runde.
+    // Im Dschungel kommt dazu einmal der Stand des Zeitgebers $0E9A: sein Ablauf zieht zweimal ($8FDBE3, $8FDBF0)
+    // vor den Figuren. Offen: bis zum Dschungel zählt die Engine ihn anders als das Original (docs/architecture.md).
+    void feed_rng(script::Vm& vm);
+    // Wegsuche der Leerlaufschleife: so weit wie im Original, wo der Mitschnitt des Kampfs das Bild hat, im Dschungel
+    // so oft wie dort gezählt, sonst wie im Spiel eine Runde.
     bool search(std::span<const std::uint8_t> wram, int done) const;
     static evermore::game::GameSetup setup(evermore::game::IntroSeam seam, PassSeam map_seam, SearchSeam search_seam);
     evermore::game::GameSetup own_setup(evermore::game::IntroSeam seam);
@@ -185,6 +186,7 @@ private:
     std::string field_first_;
     std::shared_ptr<const evermore::game::SceneCarry> name_carry_;
     std::string halt_;
+    bool timer_set_ = false;
     bool intro_seen_ = false;
     std::uint32_t begun_tick_ = ~0u;
     int flight_start_ = -1;
@@ -203,8 +205,7 @@ struct E2eData {
     std::vector<std::uint8_t> name_wram;  // Prüfpunkt 20: Name eingegeben, gleich danach beginnt der Vorspann
     FightFrames fight;                    // Mitschnitt des ersten Kampfs (fight/s7), darf fehlen
     FirstFightCheck first_fight;          // Mitschnitt ab Prüfpunkt 73 (fight/p5), darf fehlen
-    JungleCheck jungle;                   // Durchläufe im Dschungel (field/trace-slice), darf fehlen
-    FightFrames jungle_frames;            // WRAM je Bild im Dschungel (fight/jungle), für die Wegsuche, darf fehlen
+    JungleCheck jungle;                   // Dschungel (field/trace-s11, fight/jungle-s11), darf fehlen
 };
 
 // false mit skip(), wenn etwas Nötiges fehlt.

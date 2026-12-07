@@ -277,7 +277,16 @@ void E2eRun::advance() {
     if (!new_pass || !before) return;
     // Beginnt mit diesem Schritt ein neuer Durchlauf, stand davor der Stand nach dem alten.
     check_field_tick(*before, pass);
-    if (!jungle_before.empty()) jungle->pass(field_base_tick_ + pass, jungle_before);
+    if (!jungle_before.empty()) {
+        jungle->pass(field_base_tick_ + pass, jungle_before);
+        // Gegen den Abzug am Bildende: nur Durchläufe, die ein eigenes Bild haben (beim Auffahren eines Fensters
+        // laufen zwei in einem).
+        const int next = oracle_frame_of_tick(pass + 1);
+        if (next > oracle_frame_of_tick(pass)) {
+            jungle->refs(next - 1, jungle_before);
+            jungle->shots(next - 1, jungle_before);
+        }
+    }
     first_fight_.pass(oracle_frame_of_tick(pass + 1) - 1, watched);
 }
 
@@ -318,7 +327,7 @@ void E2eRun::check_field_tick(const std::array<int, 4>& got, std::uint32_t pass)
                                    got[3], want[0], want[1], want[2], want[3]);
 }
 
-void E2eRun::feed_rng(script::Vm& vm) const {
+void E2eRun::feed_rng(script::Vm& vm) {
     if (!field_clock_) return;
     // Beim Start des Flugs ($0E72 = 4) läuft die Naht einmal: der Weg des Flugs hängt am Bildzähler.
     if (vm.r16(0x0E72) == 4) return vm.w16(script::kNmiCount, kE2eFlightNmiCount);
@@ -326,8 +335,20 @@ void E2eRun::feed_rng(script::Vm& vm) const {
     const int begun = oracle_frame_of_tick(pass), next = oracle_frame_of_tick(pass + 1);
     const bool in_jungle = e2e_jungle_map(vm.r16(script::kMap));
     if (in_jungle) vm.w16(script::kNmiCount, static_cast<std::uint16_t>(begun - kE2eJungleNmiLag));
-    if (in_jungle && jungle)
+    if (in_jungle && jungle) {
+        // Beim Laden der Karte zählt das Original den Zeitgeber nicht: erst ab dessen erstem Durchlauf.
+        if (!timer_set_ && next - 1 >= kE2eJungleFirstPass)
+            if (const auto t = jungle->timer(next - 2)) {
+                vm.w16(0x0E9A, *t);
+                timer_set_ = true;
+            }
+        // Die Leerlaufschleife dieses Durchlaufs beginnt auf dem Block und in der Phase des Originals.
+        if (const auto s = jungle->search(next - 1); s && s->rounds > 0) {
+            vm.w16(kWramSearchBlock, s->block);
+            vm.w16(kWramSearchPhase, s->phase);
+        }
         if (const auto rng = jungle->rng_before(begun, next)) return test::set_trace_rng(vm, *rng);
+    }
     const Trace::Row* row = trace_.row(next - 2);
     if (!row || row->rng == 0) return;
     test::set_trace_rng(vm, row->rng);
@@ -338,8 +359,8 @@ bool E2eRun::search(std::span<const std::uint8_t> wram, int done) const {
         const std::uint32_t pass = peek_u32(wram, script::kTick) - field_own_tick_;
         const int frame = oracle_frame_of_tick(pass + 1) - 1;
         if (const auto* want = fight_.at(frame)) return search_on(*want, wram, done);
-        if (jungle_search)
-            if (const auto* want = jungle_search->at(frame)) return search_on(*want, wram, done);
+        if (jungle && e2e_jungle_map(peek_u16(wram, script::kMap)))
+            if (const auto s = jungle->search(frame)) return done < s->rounds;
     }
     return done < kSearchRound;
 }
@@ -406,12 +427,15 @@ bool load_e2e_data(const std::string& rom_dir, E2eData& d) {
         return missing("WRAM von Prüfpunkt 20 fehlt unter " + oracle.string());
     const auto fight = dump_dir(rom_dir, "EVERMORE_FIGHT", std::filesystem::path("fight") / "s7") / "frames.bin";
     if (!d.jungle.load(passes)) skip("Dschungel nicht je Durchlauf geprüft, field/trace-s11 fehlt");
+    // combat_probe.py und search_count.py ab Prüfpunkt 105 bis raptor-schritte, Bilder 24939 bis 28982.
     const auto jungle = jungle_probe(rom_dir);
     d.jungle.load_rng(jungle / "rng.txt");
-    // combat_probe.py ab Prüfpunkt 105 bis raptor-schritte, CMB_FROM=24939 CMB_TO=28982, CMB_DUMP wie fight/p5.
-    const std::array<FightFrames::Range, 1> extra = {{{0x1460, 0x146F}}};
-    if (!d.jungle_frames.load(jungle / "frames.bin", extra))
-        skip("Wegsuche im Dschungel ohne Mitschnitt, " + jungle.string() + " fehlt");
+    d.jungle.load_search(jungle / "search.txt");
+    if (!d.jungle.search(kE2eJungleFirstPass))
+        skip("Dschungel nicht Pflicht, " + (jungle / "search.txt").string() + " fehlt");
+    if (!d.jungle.load_frames(jungle / "frames.bin"))
+        skip("Halter des Jungen und geworfenes Geschoss nicht verglichen, " + (jungle / "frames.bin").string() +
+             " fehlt");
     if (!d.fight.load(fight)) skip("Prüfpunkte 93 bis 97 nicht Pflicht, " + fight.string() + " fehlt");
     const auto first = dump_dir(rom_dir, "EVERMORE_FIRST_FIGHT", std::filesystem::path("fight") / "p5");
     if (!d.first_fight.load(first)) skip("erster Kampf nicht je Durchlauf geprüft, " + first.string() + " fehlt");

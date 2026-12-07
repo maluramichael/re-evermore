@@ -92,7 +92,8 @@ private:
     void fall(std::uint16_t address, ActorBlock& block, Death& death);
     void reward(const combat::FighterStats& monster);
     void gain(combat::PartyMember who, std::uint32_t reward);
-    void wound(const Blow& blow, const ActorBlock& attacker, std::uint16_t target, std::uint16_t power);
+    void wound(const Blow& blow, const ActorBlock& attacker, std::uint16_t target, std::uint16_t power, bool sting);
+    void practise(bool boy);  // Waffenübung nach einem tödlichen Treffer
     void notice(std::uint16_t attacker, std::uint16_t attacker_record, std::uint16_t target);
 
     std::span<std::uint8_t> wram_;

@@ -63,9 +63,20 @@ std::optional<AttackKind> attack_kind(std::uint16_t kind) {
         case 0x08:                                 // Hieb des Jungen
         case 0x0A:                                 // Hieb des Hundes
             return AttackKind{false, false, true};
+        case 0x0E:  // Stich eines Fliegers
+            return AttackKind{false, false, false, true};
         default:
             return std::nullopt;
     }
+}
+
+std::uint16_t practise(std::uint16_t value, bool boy) {
+    if (!cmp_negative(value, 0x0300)) return value;
+    return wrap16(value + (boy && value < 0x0200 ? 4 : 2));
+}
+
+bool practice_level_up(std::uint16_t before, std::uint16_t after) {
+    return ((before ^ after) & 0xFF00) != 0;
 }
 
 bool trains_weapon(const PracticeHit& hit) {
@@ -162,6 +173,11 @@ DamageEntry enter_damage(std::uint16_t damage, std::uint16_t state, std::uint16_
     if ((flags & 0x2000) != 0) damage >>= 1;          // halbiert
     if (damage > kMaxDamage) damage = kMaxDamage;
     return {damage, 0x0438};
+}
+
+DamageEntry enter_sting(std::uint16_t damage, std::uint16_t state, std::uint16_t flags14) {
+    if ((state & 0x4000) != 0 || (flags14 & 0x0109) != 0) return {};
+    return {damage, 0x0418};
 }
 
 bool roll_loot(const FighterStats& monster, std::uint16_t message_ring, RandomSource& random) {

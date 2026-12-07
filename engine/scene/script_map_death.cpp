@@ -101,6 +101,7 @@ void ScriptMap::start_game_over() {
     writer_.reset();
     button_wait_.reset();
     closing_.reset();
+    opening_.reset();
     waits_.clear();
     pass_rest_ = nullptr;
     pause_left_ = 0;

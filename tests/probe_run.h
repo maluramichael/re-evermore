@@ -1,0 +1,162 @@
+#pragma once
+// Die Engine neben einem Mitschnitt von tools/oracle/death_watch.lua (tests/test_death.cpp, tests/test_attacks.cpp):
+// Einstieg aus dem Zustand eines Bilds, dann Durchlauf für Durchlauf über den Zähler $0B19. Aus dem Mitschnitt kommen
+// Tasten, Pokes, der Zufall vor den Figuren und die Weite der Wegsuche (docs/architecture.md, Punkt 6).
+#include <algorithm>
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <filesystem>
+#include <fstream>
+#include <map>
+#include <memory>
+#include <span>
+#include <sstream>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "core/bytes.h"
+#include "e2e_trace.h"
+#include "fight_frames.h"
+#include "game/field_stage.h"
+#include "game/game_data.h"
+#include "gfx/ppu.h"
+#include "scene/game_over.h"
+#include "script/memory.h"
+#include "script/vm.h"
+#include "support.h"
+
+namespace evermore::test {
+
+struct Recording {
+    std::filesystem::path dir;
+    Trace trace;
+    FightFrames frames;
+    std::map<int, std::uint16_t> tick_of;        // Bild -> $0B19 am Ende
+    std::map<std::uint16_t, int> first, last;    // Takt -> erstes und letztes Bild
+    std::map<std::uint16_t, std::uint64_t> rng;  // Takt -> Zufall vor den Figuren
+    std::map<int, std::array<std::uint16_t, 256>> cgram;
+    std::map<int, IdleSearch> search;  // Bild -> Leerlaufschleife; ältere Mitschnitte haben keine
+
+    bool load(const std::filesystem::path& from) {
+        dir = from;
+        constexpr std::array<FightFrames::Range, 1> kExtra = {{{0x1400, 0x147F}}};
+        if (!read_trace(dir / "trace.csv", trace) || !frames.load(dir / "frames.bin", kExtra)) return false;
+        std::ifstream in(dir / "trace.csv");
+        std::string line;
+        std::getline(in, line);  // Kopf, der Takt steht in der letzten Spalte
+        while (std::getline(in, line)) {
+            const int frame = std::stoi(line);
+            const auto tick = static_cast<std::uint16_t>(std::stoul(line.substr(line.rfind(',') + 1)));
+            tick_of[frame] = tick;
+            first.try_emplace(tick, frame);
+            last[tick] = frame;
+        }
+        std::ifstream figures(dir / "figures.txt");
+        for (int frame = 0; std::getline(figures, line);) {
+            std::istringstream s(line);
+            std::string tick, words;
+            s >> frame >> tick >> words;
+            rng[static_cast<std::uint16_t>(std::stoul(tick, nullptr, 16))] = std::stoull(words, nullptr, 16);
+        }
+        std::vector<std::uint8_t> data;
+        if (read_file(dir / "cgram.bin", data))
+            for (std::size_t at = 0; at + 4 + 512 <= data.size(); at += 4 + 512)
+                for (std::size_t i = 0; i < 256; ++i)
+                    cgram[static_cast<int>(peek_u32(data, at))][i] = peek_u16(data, at + 4 + 2 * i);
+        search = load_idle_search(dir / "search.txt");
+        return !tick_of.empty() && !rng.empty() && !cgram.empty();
+    }
+};
+
+// state_<frame>_{vram,cgram,oam}.bin über s.
+inline bool load_recorded_state(const std::filesystem::path& dir, int frame, PpuState& s) {
+    const std::string stem = "state_" + std::to_string(frame) + "_";
+    std::vector<std::uint8_t> vram, cgram, oam;
+    if (!read_file(dir / (stem + "vram.bin"), vram) || !read_file(dir / (stem + "cgram.bin"), cgram) ||
+        !read_file(dir / (stem + "oam.bin"), oam) || vram.size() != s.vram.size() || cgram.size() != 512 ||
+        oam.size() != s.oam.size())
+        return false;
+    s.vram = vram;
+    for (std::size_t i = 0; i < s.cgram.size(); ++i) s.cgram[i] = peek_u16(cgram, 2 * i);
+    std::copy(oam.begin(), oam.end(), s.oam.begin());
+    return true;
+}
+
+struct Poke {
+    int frame;  // am Ende dieses Bilds im Original
+    std::size_t at;
+    std::uint16_t value;
+    bool combine;  // verodern
+};
+
+// Der Lauf: die Karte map ab dem Zustand wram/base am Ende von Bild entry.
+class ProbeRun {
+public:
+    ProbeRun(const game::GameData& data, const Recording& rec, int map, int entry, std::vector<Poke> pokes,
+             std::span<const std::uint8_t> wram, const PpuState& base)
+        : rec_(rec),
+          pokes_(std::move(pokes)),
+          stage_(std::make_unique<game::FieldStage>(data, *data.room(map), entry, wram, base)) {
+        stage_->set_pass_seam([this](script::Vm& vm) { before_figures(vm); },
+                              [this](std::span<const std::uint8_t> w, int done) { return searches(w, done); });
+    }
+    bool playable() const { return stage_->actors() != nullptr; }
+    game::FieldStage& stage() { return *stage_; }
+    std::unique_ptr<game::FieldStage> release() { return std::move(stage_); }
+    Bytes wram() const { return stage_->wram(); }
+    std::uint16_t tick() const { return peek_u16(wram(), script::kTick); }
+    const GameOver* over() const { return stage_->script_map()->game_over(); }
+    // Die Tasten des Bilds, in dem der Durchlauf des nächsten Takts im Original begann.
+    std::uint16_t keys() const {
+        const auto it = rec_.first.find(static_cast<std::uint16_t>(tick() + 1));
+        if (it == rec_.first.end()) return 0;
+        const auto held = rec_.trace.held.find(it->second);
+        return held == rec_.trace.held.end() ? 0 : held->second;
+    }
+    void step(std::uint16_t buttons) { stage_->step(buttons); }
+    // Das WRAM des Originals am Ende des Durchlaufs mit dem Takt der Engine.
+    const std::vector<std::uint8_t>* want() const {
+        const auto it = rec_.last.find(tick());
+        return it == rec_.last.end() ? nullptr : rec_.frames.at(it->second);
+    }
+
+private:
+    const IdleSearch* search_of(std::uint16_t tick) const {
+        const auto frame = rec_.last.find(tick);
+        if (frame == rec_.last.end()) return nullptr;
+        const auto it = rec_.search.find(frame->second);
+        return it == rec_.search.end() ? nullptr : &it->second;
+    }
+    // So viele Runden wie im Original; ohne search.txt, bis Zeiger und Zufall stehen wie am Bildende.
+    bool searches(std::span<const std::uint8_t> wram, int done) const {
+        const std::uint16_t tick = peek_u16(wram, script::kTick);
+        if (const IdleSearch* s = search_of(tick)) return done < s->rounds;
+        const auto it = rec_.last.find(tick);
+        const auto* want = it == rec_.last.end() ? nullptr : rec_.frames.at(it->second);
+        return want ? search_on(*want, wram, done) : done < kSearchRound;
+    }
+    void before_figures(script::Vm& vm) {
+        const std::uint16_t now = vm.r16(script::kTick);
+        if (const auto it = rec_.rng.find(now); it != rec_.rng.end()) set_trace_rng(vm, it->second);
+        if (const IdleSearch* s = search_of(now); s && s->rounds > 0) {
+            vm.w16(kWramSearchBlock, s->block);
+            vm.w16(kWramSearchPhase, s->phase);
+        }
+        const auto started = rec_.first.find(now);
+        if (started == rec_.first.end()) return;
+        std::erase_if(pokes_, [&](const Poke& p) {
+            if (started->second <= p.frame) return false;
+            const auto at = static_cast<std::uint32_t>(p.at);
+            vm.w16(at, p.combine ? static_cast<std::uint16_t>(vm.r16(at) | p.value) : p.value);
+            return true;
+        });
+    }
+
+    const Recording& rec_;
+    std::vector<Poke> pokes_;
+    std::unique_ptr<game::FieldStage> stage_;
+};
+
+}  // namespace evermore::test

@@ -132,6 +132,7 @@ public:
     void camera_placed() override;
     void clear_window(int width, int height, std::function<void()> then) override;
     void text_box() override;
+    void open_window() override;
     void show_text(int id) override;
     void clear_text() override;
     void close_window(std::function<void()> then) override;
@@ -217,8 +218,9 @@ private:
     void continue_pass();
     void after_runner();
     void wait_frames(int n, bool nmi, const std::function<void()>& then);
-    // Ein Schritt des Zufahrens eines gerahmten Fensters (script_map_text.cpp).
+    // Ein Schritt des Zufahrens bzw. Auffahrens eines gerahmten Fensters (script_map_text.cpp).
     void close_pass();
+    void open_pass();
     TextStep advance_text();
     TextStep run_writer();
     // Warten auf einen Knopf im Text ($8CA605, $8CA66A).
@@ -253,6 +255,7 @@ private:
         std::function<void()> then;
     };
     std::optional<Closing> closing_;           // ein gerahmtes Fenster fährt zu
+    std::optional<int> opening_;               // ein gerahmtes Fenster fährt auf: so viele Zeilen kommen als nächste
     const FlightData* flight_data_ = nullptr;  // nur mit Spielerfigur
     std::optional<Flight> flight_;
     std::optional<FlightSnes> flight_out_;  // mit flight_ gesetzt

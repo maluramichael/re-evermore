@@ -53,6 +53,10 @@ void write_map_defaults(Vm& vm) {
     vm.w16(script::kCamTargetY, 0xFFFF);
     vm.w16(script::kCamSpeed, 0x0080);
     for (std::uint16_t i = 0; i < 4; ++i) vm.w16(u16(script::kCamNear + 2 * i), script::kCamNearDefault[i]);
+    // $908EEE-$908EFE: ab der Höhe $23C5 steht ein Körper vor allem (sprite/actor_snes.cpp); ohne den Wert hatte jede
+    // schwebende Figur Priorität 3. Dazu $23C1 (Figuren vorn), $23C3 und $23BF auf 0.
+    vm.w16(0x23C5, 0x2000);
+    for (const int a : {0x23C1, 0x23C3, 0x23BF}) vm.w16(u16(a), 0);
     vm.w16(actors::kSpawnLevel, 0xFFFF);  // $908F24: Ebene und Feld +$40 der nächsten Figur wieder aus der Karte
     vm.w16(actors::kSpawnField40, 0xFFFF);
     for (std::uint16_t n = 1; n < actors::kNpcSlots; ++n)  // $908F2C: Zweitskripte der NPCs 2-5 leer

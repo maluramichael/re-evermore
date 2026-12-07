@@ -72,7 +72,7 @@ void open_box(Vm& vm, ScriptHost& host, const TextBoxArgs& a) {
     const std::uint16_t flags = a.framed ? 0 : kFlagCentered;
     host.clear_window(a.width, a.height, [&vm, &host, y, flags] {
         build_window(vm, y, flags);
-        host.text_box();
+        host.open_window();
     });
 }
 }  // namespace

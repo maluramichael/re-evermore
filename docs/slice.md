@@ -356,11 +356,23 @@ uv run python tools/field/intro_trace.py <re-evermore>/.local/field/trace-map70 
 
 Bis auf Karte 92 (Prüfpunkt 133) heißt der Ordner `field/trace-s11`: derselbe Aufruf mit `raptor-schritte` statt `101`.
 
-Im Dschungel (106 bis 133) braucht der Vergleich dazu den Zufall vor den Figuren (`rng.txt`) und die Weite der Wegsuche (`frames.bin`) aus `.local/fight/jungle-s11`, im Ordner `secret-of-evermore-re` erzeugt mit:
+Im Dschungel (106 bis 133) braucht der Vergleich dazu aus `.local/fight/jungle-s11` den Zufall vor den Figuren (`rng.txt`), die Runden der Leerlaufschleife (`search.txt`, ohne sie sind 106 bis 133 nur Bericht und der Fall zählt als übersprungen) und die WRAM-Abzüge je Bild (`frames.bin`: einmal der Zeitgeber `$0E9A`, Halter des Jungen, geworfener Stock), im Ordner `secret-of-evermore-re` erzeugt mit:
 
 ```
 uv run python tools/field/combat_probe.py <re-evermore>/.local/fight/jungle-s11 <re-evermore>/.local/oracle 105-absturz raptor-schritte CMB_FROM=24939 CMB_TO=28982 CMB_DUMP=0000-01FF,0A00-0BFF,0E00-0FFF,2200-29FF,3364-3DE4,3DE5-4E88,4E89-50A6,6387-66FF,1460-146F
+uv run python <re-evermore>/tools/oracle/search_count.py <re-evermore>/.local/fight/jungle-s11 <re-evermore>/.local/oracle 105-absturz raptor-schritte
 ```
+
+Die Leerlaufschleife `$8F97C8` kommt im Dschungel bis zu 540 Runden je Bild weit. Mit weniger Runden steht in den Steuerblöcken etwas anderes, und DP `$4E` zeigt auf einen anderen Block: Gegner ohne eigenen Block fliegen dann anders heim (`$8FDAAD`). Gezählt wird je Aufruf der Schleife (`tools/oracle/idle_loop.lua`), nicht je Bild: ihre letzte Runde kann nach dem Bildende beginnen.
+
+## Angriffe im Dschungel
+
+Der Orakellauf greift niemanden an. Zwei Mitschnitte ab Prüfpunkt 123 (`tools/oracle/death_probe.py`, Kommandos im Kopf von `tests/test_attacks.cpp`, Ablage `.local/attacks/<Fall>`):
+
+- `plant`: der Junge steht neben der Pflanze. Sie trifft ihn (`$8FD6A5`), der Hund greift sie an (`$8FD07F`) und besiegt sie.
+- `flyers`: dazu zwei Flieger, deren Lage und Leine das Lua-Skript so setzt, dass sie neben dem Jungen stehen (`$8FD4A5`). Ihr Stich ist die Angriffsart `$0E` (`$8FB788`): Schaden ohne Reaktion (`$8FC0D8`).
+
+`tests/test_attacks.cpp` vergleicht je Durchlauf alle Figuren der Kette Wort für Wort (außer `+$84`), die belegten Geschossplätze, Erfahrung und Geld, dazu die Klänge. Das geworfene Geschoss (`$90DEBF`) ist der Stock, den der Junge im Orakellauf wirft; seine 58 Durchläufe vergleicht `tests/test_e2e.cpp`. Die anderen Wurfsätze (`$90:D9F9`, `$90:DA11`, `$90:DA59`) kommen bis dahin nicht vor und sind nur aus dem Code.
 
 ## Was der Slice braucht
 

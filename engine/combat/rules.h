@@ -49,6 +49,7 @@ struct AttackKind {
     bool projectile = false;    // Stärke vom Geschoss; ein immunes Ziel bekommt keinen Wurf
     bool spent_on_hit = false;  // der erste Treffer verbraucht den Angriff (sonst schlägt er durch)
     bool practice = false;      // ein tödlicher Treffer kann die Waffe üben
+    bool sting = false;         // Stich ($8FB788): Eintrag ohne Reaktion (enter_sting), nicht bei $2261 Bit 7
 };
 
 // Leer: eine Art ohne Nachbau.
@@ -63,6 +64,11 @@ struct PracticeHit {
 
 // $8F9714, $8F9787: Waffenübung gibt ein tödlicher Treffer des Hundes oder des Jungen, mit der Bazooka nicht.
 bool trains_weapon(const PracticeHit& hit);
+
+// Neuer Übungsstand der Waffe (Junge: $0ADD + Waffe, Hund: $0B07): bis $300 um 2, beim Jungen unter $200 um 4. Mit
+// jedem neuen oberen Byte beginnt eine Stufe (practice_level_up).
+std::uint16_t practise(std::uint16_t value, bool boy);
+bool practice_level_up(std::uint16_t before, std::uint16_t after);
 
 // --- Fehlschlag beim Ziel ($8FC150) ------------------------------------------------------------------------------
 
@@ -150,6 +156,8 @@ struct DamageEntry {
 
 // Was ein Treffer beim Ziel einträgt. state, flags14, flags: Figur +$10, +$14, +$12.
 DamageEntry enter_damage(std::uint16_t damage, std::uint16_t state, std::uint16_t flags14, std::uint16_t flags);
+// Dasselbe für den Stich der Flieger ($8FC0D8): ohne Reaktion, Blocken, Halbieren und Deckel.
+DamageEntry enter_sting(std::uint16_t damage, std::uint16_t state, std::uint16_t flags14);
 
 // --- Wirkung beim Ziel ($8FC185) ---------------------------------------------------------------------------------
 

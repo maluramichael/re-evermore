@@ -185,6 +185,14 @@ void check_attack_rules() {
     check(!trains_weapon(hit), "nicht tödlich: keine Übung");
     hit = {true, false, 0x1A, 10, 10};
     check(!trains_weapon(hit), "die Bazooka übt nicht");
+    check(practise(0x01FC, true) == 0x0200 && practise(0x0200, true) == 0x0202 && practise(0x0010, false) == 0x0012 &&
+              practise(0x0300, true) == 0x0300,
+          "Übung: Junge um 4 bis $200, sonst um 2, ab $300 nichts");
+    check(practice_level_up(0x00FE, 0x0102) && !practice_level_up(0x0100, 0x0104), "neue Stufe je oberes Byte");
+    check(attack_kind(0x0E).value_or(AttackKind{}).sting && enter_sting(7, 0, 0).flags == 0x0418 &&
+              enter_sting(7, 0, 0x0002).amount == 7 && enter_sting(7, 0x4000, 0).amount == 0 &&
+              enter_sting(7, 0, 0x0100).amount == 0,
+          "Stich: Schaden ohne Reaktion, auch gegen Blocken");
     FighterStats target;
     check(evasion(0, 5, target).miss_sign && !evasion(1, 5, target).miss_sign && !evasion(0, 0, target).miss_sign,
           "ohne Ausweichaktion die Anzeige, nicht während einer Reaktion oder ohne HP");

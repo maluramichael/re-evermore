@@ -23,6 +23,9 @@ constexpr std::size_t kMaxActors = 256;  // Schutz gegen eine kaputte Kette im A
 constexpr std::size_t kChain = 0x3DDF, kControlled = 0x0F44;
 constexpr std::size_t kAttackKind = 0x0E9C, kShotPower = 0x0E9E, kLastDamage = 0x0EA2;
 constexpr std::size_t kWeapon = 0x0ABA, kButtPower = 0x146A, kHitFlags = 0x2262;
+constexpr std::size_t kNoSting = 0x2261;  // Bit 7: Stiche treffen nicht ($8FB788)
+// Übungsstand der Waffe (Junge je Waffe, Hund) und die Ladegrenze, die eine Stufe hebt.
+constexpr std::size_t kBoyPractice = 0x0ADD, kDogPractice = 0x0B07, kBoyChargeCap = 0x0A52, kDogChargeCap = 0x0A9C;
 constexpr std::size_t kAmmo = 0x2345, kAmmoKind = 0x2349;  // ein Byte je Sorte; gewählte Sorte * 2
 constexpr std::uint16_t kRamRecords = 0x2000;              // Werteblöcke darunter liegen im WRAM (Junge, Hund)
 constexpr std::uint16_t kBoyRecord = 0x0A26, kDogRecord = 0x0A70;
@@ -212,14 +215,25 @@ bool Fight::apply(const Blow& blow, ActorBlock& attacker, std::uint16_t target) 
     }
     // $8FB98D: ein immunes Ziel bekommt vom Geschoss keinen Wurf und keinen Fehlschlag.
     if (kind->projectile && combat::immune_to_projectiles(stats(r16(target + at(ActorWord::Stats))))) return false;
+    if (kind->sting && (r16(kNoSting) & 0x0080)) return false;
     if (!roll(blow, attacker, target)) return false;
     const std::uint16_t strength = kind->projectile ? blow.power : power(blow.attacker, attacker);
     if (kind->projectile) w16(kShotPower, strength);
-    wound(blow, attacker, target, strength);
+    wound(blow, attacker, target, strength, kind->sting);
     const combat::PracticeHit hit{blow.attacker == kBoy, blow.attacker == kDog, r16(kWeapon), r16(kLastDamage),
                                   r16(target + at(ActorWord::Hp))};
-    if (kind->practice && combat::trains_weapon(hit)) unsupported_ = "Waffenübung ($8F9714)";
+    if (kind->practice && combat::trains_weapon(hit)) practise(hit.boy);
     return kind->spent_on_hit;
+}
+
+// $8F9714, $8F9787. Eine neue Stufe hebt die Ladegrenze ($0A52, $0A9C); ihre Meldung ist nicht nachgebaut.
+void Fight::practise(bool boy) {
+    const std::size_t at = boy ? kBoyPractice + r16(kWeapon) : kDogPractice;
+    const std::uint16_t before = r16(at), after = combat::practise(before, boy);
+    w16(at, after);
+    if (!combat::practice_level_up(before, after)) return;
+    w16(boy ? kBoyChargeCap : kDogChargeCap, wrap16((after & 0xFF00) << 2));
+    unsupported_ = "Meldung zur Waffenstufe ($8F973A)";
 }
 
 // $8FB99B: Trefferwurf; auch ein Fehlschlag sperrt den Angreifer für dieses Ziel 20 Bilder lang.
@@ -242,12 +256,14 @@ bool Fight::roll(const Blow& blow, ActorBlock& attacker, std::uint16_t target) {
 }
 
 // $8FC002, $8FC068, $8FC114: Schaden würfeln und beim Ziel eintragen.
-void Fight::wound(const Blow& blow, const ActorBlock& attacker, std::uint16_t target, std::uint16_t strength) {
+void Fight::wound(const Blow& blow, const ActorBlock& attacker, std::uint16_t target, std::uint16_t strength,
+                  bool sting) {
     const std::uint16_t defense = stats(r16(target + at(ActorWord::Stats))).defense;
     const std::uint16_t damage = combat::roll_damage(strength, defense, *this);
     const std::size_t flags = target + at(ActorWord::Flags), pending = target + at(kPending);
-    const combat::DamageEntry entry = combat::enter_damage(damage, r16(target + at(ActorWord::State)),
-                                                           r16(target + at(ActorWord::Flags14)), r16(flags));
+    const std::uint16_t state = r16(target + at(ActorWord::State)), flags14 = r16(target + at(ActorWord::Flags14));
+    const combat::DamageEntry entry =
+        sting ? combat::enter_sting(damage, state, flags14) : combat::enter_damage(damage, state, flags14, r16(flags));
     w16(kLastDamage, entry.amount);
     w16(flags, r16(flags) | entry.flags);
     w16(pending, wrap16(r16(pending) + entry.amount));

@@ -19,7 +19,6 @@ constexpr std::size_t kSight = 0x0B0D;   // Sichtstufe des Hundes für Ziele
 constexpr std::size_t kForcedTarget = 0x1451;
 // $1445-$144F: Aktionseinträge der Ausrüstung ($8F9441).
 constexpr std::size_t kActStand = 0x1445, kActWalk = 0x1447, kActDown = 0x1449, kActRest = 0x144B, kActStep = 0x144D;
-constexpr std::size_t kDogChargeNow = 0x4F65;
 constexpr std::uint16_t kPadShoulder = 0x0030;
 constexpr std::uint16_t kTargetState = 0x0100, kTargetMask = 0x4106, kTargetHidden = 0x0040;
 constexpr std::uint16_t kTargetListed = 0x0300;                // aktiv oder wartend
@@ -164,8 +163,8 @@ bool fight(Dog& d, FieldActors& actors) {
     }
     Engagement e;
     if (find_target(d, actors.path_context().path.dog_sight[sight & 7], e) == 0) return false;
-    // $8FD087: bis zu seiner Ladegrenze weicht er aus.
-    e.charged = !cmp_negative(d.r16(kDogChargeNow), actors.partner_charge_limit(actors::kDog));
+    // $8FD087: bis zu seiner Ladegrenze weicht er aus. Die Ladung dieses Takts steht schon im Block ($4F65 = +$2E).
+    e.charged = !cmp_negative(d.block.get(ActorWord::Charge), actors.partner_charge_limit(actors::kDog));
     engage_target(actors, d.figure.address(), d.block, d.control, e);
     return true;
 }

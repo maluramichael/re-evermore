@@ -45,10 +45,12 @@ void ControlBlocks::note(const char* where) {
 }
 
 std::uint16_t ControlBlocks::claim(FigureRef& f, ActorWord slot, std::uint16_t x, bool from_free) {
-    // $8F987C: aus der Freiliste ausgehängt, Halter und Feld der Figur gesetzt, Merker leer, Folge auf die Figur.
+    // $8F987C ($8F983B): aus der Freiliste ausgehängt, Halter und Feld der Figur gesetzt, DP $4E = x ($8F9884,
+    // $8F9846), Merker leer, Folge auf die Figur.
     if (from_free) w16(kControlFree, r16(kControlLink + x));
     w16(kControlUsed + x, f.address());
     f.set(slot, x);
+    use(x);
     w16(kFollowFlags + x, 0);
     reset_follow(f, x);
     return x;

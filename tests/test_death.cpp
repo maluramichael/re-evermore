@@ -47,6 +47,7 @@
 #include "game_support.h"
 #include "gfx/ppu_dump.h"
 #include "gfx/ppu_render.h"
+#include "probe_run.h"
 #include "scene/game_over.h"
 #include "scene/game_over_snes.h"
 #include "scene/pad.h"
@@ -60,6 +61,9 @@ using evermore::test::check;
 using evermore::test::skip;
 
 namespace {
+
+using test::Poke, test::Recording;
+using Run = test::ProbeRun;
 
 constexpr std::uint16_t kBoy = script::kBoyEntity, kDog = script::kDogEntity;
 constexpr std::size_t kTick = 0x0B19, kOver = 0x143E, kSongAt = 0x0E4D, kEndFlags = 0x22EA, kRing = 0x05A9;
@@ -77,66 +81,7 @@ const ScriptMap* map_of(const game::Scene& s) {
     return static_cast<const game::FieldStage&>(s).script_map();
 }
 
-// ---- Mitschnitt -------------------------------------------------------------------------------------------------
-
-struct Recording {
-    std::filesystem::path dir;
-    test::Trace trace;
-    test::FightFrames frames;
-    std::map<int, std::uint16_t> tick_of;        // Bild -> $0B19 am Ende
-    std::map<std::uint16_t, int> first, last;    // Takt -> erstes und letztes Bild
-    std::map<std::uint16_t, std::uint64_t> rng;  // Takt -> Zufall vor den Figuren
-    std::map<int, std::array<std::uint16_t, 256>> cgram;
-
-    bool load(const std::filesystem::path& from) {
-        dir = from;
-        constexpr std::array<test::FightFrames::Range, 1> kExtra = {{{0x1400, 0x147F}}};
-        if (!test::read_trace(dir / "trace.csv", trace) || !frames.load(dir / "frames.bin", kExtra)) return false;
-        std::ifstream in(dir / "trace.csv");
-        std::string line;
-        std::getline(in, line);  // Kopf, der Takt steht in der letzten Spalte
-        while (std::getline(in, line)) {
-            const int frame = std::stoi(line);
-            const auto tick = static_cast<std::uint16_t>(std::stoul(line.substr(line.rfind(',') + 1)));
-            tick_of[frame] = tick;
-            first.try_emplace(tick, frame);
-            last[tick] = frame;
-        }
-        std::ifstream figures(dir / "figures.txt");
-        for (int frame = 0; std::getline(figures, line);) {
-            std::istringstream s(line);
-            std::string tick, words;
-            s >> frame >> tick >> words;
-            rng[static_cast<std::uint16_t>(std::stoul(tick, nullptr, 16))] = std::stoull(words, nullptr, 16);
-        }
-        std::vector<std::uint8_t> data;
-        if (test::read_file(dir / "cgram.bin", data))
-            for (std::size_t at = 0; at + 4 + 512 <= data.size(); at += 4 + 512)
-                for (std::size_t i = 0; i < 256; ++i)
-                    cgram[static_cast<int>(peek_u32(data, at))][i] = peek_u16(data, at + 4 + 2 * i);
-        return !tick_of.empty() && !rng.empty() && !cgram.empty();
-    }
-};
-
-bool load_state(const std::filesystem::path& dir, int frame, PpuState& s) {
-    const std::string stem = "state_" + std::to_string(frame) + "_";
-    std::vector<std::uint8_t> vram, cgram, oam;
-    if (!test::read_file(dir / (stem + "vram.bin"), vram) || !test::read_file(dir / (stem + "cgram.bin"), cgram) ||
-        !test::read_file(dir / (stem + "oam.bin"), oam) || vram.size() != s.vram.size() || cgram.size() != 512 ||
-        oam.size() != s.oam.size())
-        return false;
-    s.vram = vram;
-    for (std::size_t i = 0; i < s.cgram.size(); ++i) s.cgram[i] = peek_u16(cgram, 2 * i);
-    std::copy(oam.begin(), oam.end(), s.oam.begin());
-    return true;
-}
-
-struct Poke {
-    int frame;  // am Ende dieses Bilds im Original
-    std::size_t at;
-    std::uint16_t value;
-    bool combine;  // verodern
-};
+// ---- Mitschnitt und Lauf (probe_run.h) ---------------------------------------------------------------------------
 
 struct Case {
     std::string name, checkpoint;
@@ -149,61 +94,6 @@ std::vector<Poke> deadly_hit(int frame, std::uint16_t figure) {
     return {
         {frame, figure + kHp, 1, false}, {frame, figure + kPending, 1, false}, {frame, figure + kFlags, kHit, true}};
 }
-
-// ---- Lauf der Engine neben dem Mitschnitt ------------------------------------------------------------------------
-
-class Run {
-public:
-    Run(const game::GameData& data, const Recording& rec, const Case& c, std::span<const std::uint8_t> wram,
-        const PpuState& base)
-        : rec_(rec),
-          pokes_(c.pokes),
-          stage_(std::make_unique<game::FieldStage>(data, *data.room(c.map), c.entry, wram, base)) {
-        stage_->set_pass_seam([this](script::Vm& vm) { before_figures(vm); },
-                              [this](std::span<const std::uint8_t> w, int done) {
-                                  const auto it = rec_.last.find(word(w, kTick));
-                                  const auto* want = it == rec_.last.end() ? nullptr : rec_.frames.at(it->second);
-                                  return want ? test::search_on(*want, w, done) : done < test::kSearchRound;
-                              });
-    }
-    bool playable() const { return stage_->actors() != nullptr; }
-    game::FieldStage& stage() { return *stage_; }
-    std::unique_ptr<game::FieldStage> release() { return std::move(stage_); }
-    Bytes wram() const { return stage_->wram(); }
-    std::uint16_t tick() const { return word(wram(), kTick); }
-    const GameOver* over() const { return stage_->script_map()->game_over(); }
-    // Die Tasten des Bilds, in dem der Durchlauf des nächsten Takts im Original begann.
-    std::uint16_t keys() const {
-        const auto it = rec_.first.find(static_cast<std::uint16_t>(tick() + 1));
-        if (it == rec_.first.end()) return 0;
-        const auto held = rec_.trace.held.find(it->second);
-        return held == rec_.trace.held.end() ? 0 : held->second;
-    }
-    void step(std::uint16_t buttons) { stage_->step(buttons); }
-    // Das WRAM des Originals am Ende des Durchlaufs mit dem Takt der Engine.
-    const std::vector<std::uint8_t>* want() const {
-        const auto it = rec_.last.find(tick());
-        return it == rec_.last.end() ? nullptr : rec_.frames.at(it->second);
-    }
-
-private:
-    void before_figures(script::Vm& vm) {
-        const std::uint16_t now = vm.r16(kTick);
-        if (const auto it = rec_.rng.find(now); it != rec_.rng.end()) test::set_trace_rng(vm, it->second);
-        const auto started = rec_.first.find(now);
-        if (started == rec_.first.end()) return;
-        std::erase_if(pokes_, [&](const Poke& p) {
-            if (started->second <= p.frame) return false;
-            const auto at = static_cast<std::uint32_t>(p.at);
-            vm.w16(at, p.combine ? static_cast<std::uint16_t>(vm.r16(at) | p.value) : p.value);
-            return true;
-        });
-    }
-
-    const Recording& rec_;
-    std::vector<Poke> pokes_;
-    std::unique_ptr<game::FieldStage> stage_;
-};
 
 struct Loaded {
     Recording rec;
@@ -220,7 +110,7 @@ bool load_case(const std::string& rom_dir, const Case& c, Loaded& out) {
     bool static_frame = false;
     std::string err;
     if (rom.empty() || !out.rec.load(dir) || !load_oracle_checkpoint(cp.wstring(), out.base, static_frame, err) ||
-        !load_state(dir, c.entry, out.base) ||
+        !test::load_recorded_state(dir, c.entry, out.base) ||
         !test::read_file(dir / std::format("state_{}_wram.bin", c.entry), out.wram) ||
         out.wram.size() != script::kWramSize) {
         skip("Todes-Mitschnitt fehlt unter " + dir.string() + " (Kopf von tests/test_death.cpp)");
@@ -299,7 +189,7 @@ int oam_differs(const PpuState& got, const PpuState& want) {
 void compare_picture(const std::filesystem::path& dir, int frame, const PpuState& got) {
     PpuState want = got;
     std::vector<std::uint8_t> rgb;
-    if (!load_state(dir, frame, want) || !test::read_file(dir / std::format("shot_{}.rgb", frame), rgb))
+    if (!test::load_recorded_state(dir, frame, want) || !test::read_file(dir / std::format("shot_{}.rgb", frame), rgb))
         return check(false, std::format("state_{0} und shot_{0} liegen unter {1}", frame, dir.string()));
     const Image image = render(got);
     int pixels = 0, colors = 0;
@@ -316,7 +206,7 @@ void compare_picture(const std::filesystem::path& dir, int frame, const PpuState
 // Das Bild ohne Sprites: Karte, Farben und HUD. Wo der Hund nach dem Neuversuch gerade läuft, entscheidet der Zufall.
 void compare_background(const std::filesystem::path& dir, int frame, const PpuState& got) {
     PpuState mine = got, want = got;
-    if (!load_state(dir, frame, want)) return check(false, std::format("state_{} fehlt", frame));
+    if (!test::load_recorded_state(dir, frame, want)) return check(false, std::format("state_{} fehlt", frame));
     for (PpuState* s : {&mine, &want}) s->regs.tm &= 0x0F, s->regs.ts &= 0x0F;
     const Image a = render(mine), b = render(want);
     int pixels = 0, colors = 0;
@@ -436,7 +326,7 @@ void finish(Run& run, GameOver::End end, game::SceneExit exit) {
 // OAM, Sprite-Zeichen, HUD-Zeilen und die Farben der Gruppe gegen den Abzug.
 void compare_figures_picture(const std::filesystem::path& dir, int frame, const PpuState& got) {
     PpuState want = got;
-    if (!load_state(dir, frame, want)) return check(false, std::format("state_{} fehlt", frame));
+    if (!test::load_recorded_state(dir, frame, want)) return check(false, std::format("state_{} fehlt", frame));
     constexpr std::size_t kHudRows = 0x1000 + 25 * 64, kHudBytes = 2 * 64;
     int vram = 0, hud = 0, colors = 0;
     const int oam = oam_differs(got, want);
@@ -895,7 +785,7 @@ EVERMORE_TEST_DATA(death_dog_matches_recording) {
     const Case c{"jungle-dog", "121-dschungel-kontrolle", kJungle, 27250, deadly_hit(27260, kDog)};
     Loaded l;
     if (!load_case(rom_dir, c, l)) return;
-    Run run(*l.data, l.rec, c, l.wram, l.base);
+    Run run(*l.data, l.rec, c.map, c.entry, c.pokes, l.wram, l.base);
     if (!run.playable()) return check(false, "Spiel im Dschungel");
     Compare compare;
     std::size_t picture = 0;
@@ -917,7 +807,7 @@ EVERMORE_TEST_DATA(death_boy_in_jungle_matches_recording) {
     const Case c{"jungle-boy", "121-dschungel-kontrolle", kJungle, 27250, deadly_hit(27260, kBoy)};
     Loaded l;
     if (!load_case(rom_dir, c, l)) return;
-    Run run(*l.data, l.rec, c, l.wram, l.base);
+    Run run(*l.data, l.rec, c.map, c.entry, c.pokes, l.wram, l.base);
     if (!run.playable()) return check(false, "Spiel im Dschungel");
     Compare compare;
     GameOverSeen seen;
@@ -974,7 +864,7 @@ EVERMORE_TEST_DATA(death_both_matches_recording) {
     for (const Poke& poke : deadly_hit(27450, kBoy)) c.pokes.push_back(poke);
     Loaded l;
     if (!load_case(rom_dir, c, l)) return;
-    Run run(*l.data, l.rec, c, l.wram, l.base);
+    Run run(*l.data, l.rec, c.map, c.entry, c.pokes, l.wram, l.base);
     if (!run.playable()) return check(false, "Spiel im Dschungel");
     Compare compare;
     GameOverSeen seen;
@@ -994,7 +884,7 @@ EVERMORE_TEST_DATA(death_boy_in_first_fight_matches_recording) {
                  {{21400, kBoy + kHp, 1, false}, {21520, kBoy + kHp, 1, false}}};
     Loaded l;
     if (!load_case(rom_dir, c, l)) return;
-    Run run(*l.data, l.rec, c, l.wram, l.base);
+    Run run(*l.data, l.rec, c.map, c.entry, c.pokes, l.wram, l.base);
     if (!run.playable()) return check(false, "Spiel auf Karte 70");
     Compare compare;
     GameOverSeen seen;

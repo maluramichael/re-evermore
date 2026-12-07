@@ -152,10 +152,12 @@ void ScriptMap::step(std::uint16_t buttons) {
         if (w.after) w.after();
         if (!waits_.empty()) return;
         if (closing_) return close_pass();
+        if (opening_) return open_pass();
         continue_pass();
         return;
     }
     if (closing_) return close_pass();
+    if (opening_) return open_pass();
     if (writer_) {
         text_step_ = advance_text();
         if (text_step_ == TextStep::Pass) return inner_pass();
@@ -185,10 +187,11 @@ void ScriptMap::begin_pass() {
 }
 
 void ScriptMap::after_runner() {
-    // Unterbrochen: bei einem Text ruft der Setzer gleich den ersten inneren Durchlauf, bei einer Wartestelle endet
-    // das Bild hier. Sonst der Rest des Durchlaufs.
+    // Unterbrochen: bei einem Text ruft der Setzer gleich den ersten inneren Durchlauf, ebenso ein auffahrendes
+    // Fenster; bei einer Wartestelle endet das Bild hier. Sonst der Rest des Durchlaufs.
     if (vm_.suspended()) {
         if (writer_ && waits_.empty() && text_step_ == TextStep::Pass) inner_pass();
+        if (opening_ && waits_.empty()) open_pass();
         return;
     }
     end_pass();

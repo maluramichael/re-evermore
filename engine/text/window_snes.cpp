@@ -85,10 +85,11 @@ void text_window_upload(const TextWindow& w, const WindowPattern& pattern, const
     for (std::size_t i = 0; i < tiles.size() && base + i < vram.size(); ++i) vram[base + i] = tiles[i];
 }
 
-void text_window_tilemap(const TextWindow& w, const WindowPlacement& p, std::span<std::uint8_t> vram, int map_word) {
+void text_window_tilemap(const TextWindow& w, const WindowPlacement& p, std::span<std::uint8_t> vram, int map_word,
+                         int rows) {
     const auto first = static_cast<std::uint16_t>((p.vram_word >> 3) | 0x2000 | p.attr);
     for (int c = 0; c < w.width; ++c)
-        for (int r = 0; r < w.height; ++r)
+        for (int r = 0; r < (rows > 0 ? rows : w.height); ++r)
             put_map(vram, map_word, p.map_row + r, p.map_col + c, static_cast<std::uint16_t>(first + c * w.height + r));
 }
 

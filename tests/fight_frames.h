@@ -6,8 +6,11 @@
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
+#include <fstream>
 #include <map>
 #include <span>
+#include <sstream>
+#include <string>
 #include <vector>
 
 #include "core/bytes.h"
@@ -57,6 +60,27 @@ private:
                                                       {0x6387, 0x66FF}}};
     std::map<int, std::vector<std::uint8_t>> frames_;
 };
+
+// Die Leerlaufschleife $8F97C8 in einem Bild des Originals (search.txt: tools/oracle/search_count.py und
+// death_watch.lua): ihre Runden und der Block und die Phase, mit denen sie darin beginnt ($3BC3, $3BC5).
+struct IdleSearch {
+    int rounds = 0;
+    std::uint16_t block = 0, phase = 0;
+};
+inline constexpr std::uint16_t kWramSearchBlock = 0x3BC3, kWramSearchPhase = 0x3BC5;
+
+// Bild -> Leerlaufschleife, leer ohne Datei. Zeilen "Bild Runden Block Phase", Block und Phase hexadezimal.
+inline std::map<int, IdleSearch> load_idle_search(const std::filesystem::path& path) {
+    std::map<int, IdleSearch> out;
+    std::ifstream in(path);
+    for (std::string line; std::getline(in, line);) {
+        std::istringstream fields(line);
+        int frame = 0;
+        IdleSearch s;
+        if (fields >> frame >> s.rounds >> std::hex >> s.block >> s.phase) out[frame] = s;
+    }
+    return out;
+}
 
 // Ein Schritt der Wegsuche je Durchlauf, wie das Spiel ihn ohne Naht macht: sechs Steuerblöcke in acht Phasen.
 inline constexpr int kSearchRound = 48;

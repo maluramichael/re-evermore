@@ -6,11 +6,14 @@
 #include <iterator>
 #include <sstream>
 
+#include "scene/effects.h"
 #include "script/memory.h"
 
 namespace evermore::test {
 
 namespace {
+constexpr std::size_t kShotOwner = 0x10;  // Platz belegt: Besitzer (scene/effects.h)
+constexpr std::size_t kTimerWait = 0x0E9A;
 constexpr std::size_t kChain = 0x3DDF, kNext = 0x5E;
 constexpr int kMaxFigures = 40;
 // Züge in rng.txt, mit denen die Figuren eines Durchlaufs beginnen: Zeitgeber ($8FDBE3), Schnüffelpunkt ($8FDCCF).
@@ -49,6 +52,50 @@ void JungleCheck::load_rng(const std::filesystem::path& rng) {
     }
 }
 
+std::optional<IdleSearch> JungleCheck::search(int frame) const {
+    const auto it = search_.find(frame);
+    return it == search_.end() ? std::nullopt : std::optional(it->second);
+}
+
+bool JungleCheck::load_frames(const std::filesystem::path& frames) {
+    // CMB_DUMP des Mitschnitts: die gemeinsamen Bereiche und dahinter der Zeitgeber des Jungen.
+    const std::array<FightFrames::Range, 1> extra = {{{0x1460, 0x146F}}};
+    return frames_.load(frames, extra);
+}
+
+std::optional<std::uint16_t> JungleCheck::timer(int frame) const {
+    const std::vector<std::uint8_t>* want = frames_.at(frame);
+    return want ? std::optional(peek_u16(*want, kTimerWait)) : std::nullopt;
+}
+
+void JungleCheck::refs(int frame, Bytes wram_before) {
+    const std::vector<std::uint8_t>* want = frames_.at(frame);
+    if (!want || wram_before.size() < script::kWramSize) return;
+    constexpr std::size_t kBoyRefs = script::kBoyEntity + script::kEntityRefs;
+    ++ref_passes_;
+    const std::uint16_t got = peek_u16(wram_before, kBoyRefs), then = peek_u16(*want, kBoyRefs);
+    if (got != then && !ref_bad_++) ref_first_ = std::format("Bild {}: {:04X} statt {:04X}", frame, got, then);
+}
+
+void JungleCheck::shots(int frame, Bytes wram_before) {
+    const std::vector<std::uint8_t>* want = frames_.at(frame);
+    if (!want || wram_before.size() < script::kWramSize) return;
+    bool live = false;
+    std::string differs;
+    for (std::size_t slot = effect_list::kFirst; slot < effect_list::kEnd; slot += effect_list::kSize) {
+        const std::size_t owner = slot + kShotOwner;
+        if (peek_u16(wram_before, owner) == 0 && peek_u16(*want, owner) == 0) continue;
+        live = true;
+        for (std::size_t i = 0; i < effect_list::kSize && differs.empty(); i += 2)
+            if (peek_u16(wram_before, slot + i) != peek_u16(*want, slot + i))
+                differs = std::format("Bild {}: Platz ${:04X} +${:02X} {:04X} statt {:04X}", frame, slot, i,
+                                      peek_u16(wram_before, slot + i), peek_u16(*want, slot + i));
+    }
+    if (!live) return;
+    ++shot_passes_;
+    if (!differs.empty() && !shot_bad_++) shot_first_ = differs;
+}
+
 std::optional<std::uint64_t> JungleCheck::rng_before(int from, int to) const {
     // Die Figuren eines Durchlaufs laufen im letzten Bild vor dem nächsten, davor warten manche noch.
     const auto end = rng_.lower_bound(to);
@@ -78,7 +125,6 @@ void JungleCheck::pass(std::uint32_t tick, Bytes wram_before) {
     const std::string got = figures(wram_before);
     if (got == it->second) return;
     if (bad_++) return;
-    first_tick_ = tick;
     first_ = std::format("Takt {:04X}: {} statt {}", tick, got, it->second);
 }
 

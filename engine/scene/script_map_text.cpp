@@ -60,6 +60,28 @@ void ScriptMap::text_box() {
     if (framed_window()) out_.text().frame(text_.window, placement());
 }
 
+void ScriptMap::open_window() {
+    // $8CB097: zwei Zeilen sofort, dann je Durchlauf eine ($8CB165-$8CB1A4), bei abgeschaltetem Bild alle auf einmal
+    // ($8CB184).
+    sync_text_from_vm();
+    const bool rolls =
+        framed_window() && !(vm_.mem[script::kBrightness] & script::kForcedBlank) && text_.window.height > 2;
+    if (!rolls) return text_box();
+    text_window_clear(text_.window);
+    text_.open = true;
+    opening_ = 2;
+    vm_.suspend();
+}
+
+void ScriptMap::open_pass() {
+    // NOLINTNEXTLINE(bugprone-unchecked-optional-access): nur mit opening_ gerufen.
+    const int rows = (*opening_)++;
+    out_.text().roll_down(text_.window, placement(), rows);
+    if (rows < text_.window.height) return inner_pass();  // ein Game Over daraus bricht das Auffahren ab
+    opening_.reset();
+    continue_pass();
+}
+
 void ScriptMap::show_text(int id) {
     // $8CA198: der Setzer läuft im Befehl; je Pause, langsamer Glyphe und Bild im Warten ein innerer Durchlauf.
     sync_text_from_vm();

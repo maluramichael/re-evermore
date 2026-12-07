@@ -18,6 +18,7 @@
 --                4E89-50A6,6387-66FF,1400-147F (the ranges of tests/fight_frames.h plus the last one)
 --   cgram.bin    per frame: u32 frame, then CGRAM
 --   figures.txt  "<frame> <tick> <rng 4 words>" before the figures of every pass ($8FAF5F)
+--   search.txt   the idle loop $8F97C8 of every pass (format of idle_loop.lua; DTH_IDLE is the path of that file)
 --   events.txt   "<frame> <label> <tick> over=<$143E> bright=<$0106>" at the addresses of the death path
 --   snd.txt      every sound command ($2143): "<frame> <pc> <cmd> <p0> <p1>"
 local function env(n, d) return os.getenv(n) or d end
@@ -160,6 +161,9 @@ emu.addMemoryCallback(function()
   figures:write(string.format("%d %04X %s\n", frame + 1, w16(0x0B19), rng()))
 end, emu.callbackType.exec, 0x8FAF5F, 0x8FAF5F)
 
+dofile(env("DTH_IDLE", ""))
+local close_search = idle_loop(OUT .. "search.txt", function() return frame + 1 end)
+
 local port = { [0] = 0, 0, 0 }
 local function onPort(addr, value)
   local r = addr & 3
@@ -205,7 +209,7 @@ emu.addEventCallback(function()
   mask = maskFor(frame + 1)
   if frame % 200 == 0 then trace:flush(); bin:flush(); cg:flush(); figures:flush(); snd:flush() end
   if frame >= END then
-    trace:close(); bin:close(); cg:close(); figures:close(); events:close(); snd:close()
+    trace:close(); bin:close(); cg:close(); figures:close(); events:close(); snd:close(); close_search()
     emu.stop(0)
   end
 end, emu.eventType.endFrame)

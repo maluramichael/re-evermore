@@ -58,6 +58,14 @@ void TextScreenSnes::roll_up(const TextWindow& window, const WindowPlacement& p,
     text_window_frame(shorter, p, vram);
 }
 
+void TextScreenSnes::roll_down(const TextWindow& window, const WindowPlacement& p, int rows) {
+    text_window_tilemap(window, p, vram, kTextMapWord, rows);
+    TextWindow shorter = window;
+    shorter.height = rows;
+    text_window_frame(shorter, p, vram);
+    built_ = true;
+}
+
 void TextScreenSnes::frame(const TextWindow& window, const WindowPlacement& p) {
     text_window_frame(window, p, vram);
 }

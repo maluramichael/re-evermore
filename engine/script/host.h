@@ -47,6 +47,9 @@ public:
     // Textfenster $034D: Rahmen setzen ($47, Felder schon im Speicher der VM), Text setzen ($51, Text-ID), leeren
     // und schließen ($55).
     virtual void text_box() {}
+    // $8CB051 aus MSGBOX: gerahmte Fenster fährt das Original Zeile für Zeile auf ($8CB165, je ein Durchlauf der
+    // Hauptschleife), der Befehl kehrt erst danach zurück. Wer Bilder zählt, hält dafür den Läufer an.
+    virtual void open_window() { text_box(); }
     virtual void show_text(int /*id*/) {}
     virtual void clear_text() {}
     // $8CB1AC aus CLEAR_TEXT: gerahmte Fenster fährt das Original Zeile für Zeile zu (je ein Durchlauf der

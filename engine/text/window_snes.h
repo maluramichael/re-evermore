@@ -45,8 +45,9 @@ void text_window_upload(const TextWindow& w, const WindowPattern& pattern, const
 // Tilemap-Einträge des Fensters wie $8CB0A0: (vram_word >> 3 | 0x2000 | attr) + Spalte * Höhe + Zeile an
 // (map_row + Zeile, map_col + Spalte) der 32x32-Tilemap bei map_word. Fenster und Rahmen laufen wie im Original
 // fortlaufend durch die Tilemap: rechts über Spalte 31 hinaus folgt Spalte 0 der nächsten Zeile.
+// rows: nur die ersten so vielen Zeilen (Auffahren), 0 alle.
 void text_window_tilemap(const TextWindow& w, const WindowPlacement& p, std::span<std::uint8_t> vram,
-                         int map_word = kTextMapWord);
+                         int map_word = kTextMapWord, int rows = 0);
 // Schließen wie $8CB1AC: das Fenster samt einer Kachel Rand auf die Leerkachel $03FF.
 void text_window_close_map(const TextWindow& w, const WindowPlacement& p, std::span<std::uint8_t> vram,
                            int map_word = kTextMapWord);

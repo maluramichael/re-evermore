@@ -24,6 +24,7 @@ env = {"DTH_OUT": out.as_posix() + "/", "DTH_MSS": (oracle / start / "savestate.
        "DTH_FRAME": frame, "DTH_TRACE": (oracle / "trace.csv").as_posix(), "DTH_END": end}
 env |= dict(e.split("=", 1) for e in sys.argv[5:])
 script = Path(__file__).resolve().with_name("death_watch.lua")
+env["DTH_IDLE"] = script.with_name("idle_loop.lua").as_posix()
 check = out / "lua_check.txt"
 run(SOE / "tools" / "mesen" / "lua_check.lua", timeout=60,
     env={"CHK_FILE": script.as_posix(), "CHK_OUT": check.as_posix()})

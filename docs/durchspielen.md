@@ -34,21 +34,21 @@ Eine **bekannte Lücke** steht in der Routendatei ihres Abschnitts (`gap <meldun
 | `03_bazooka` | Behälter, Bazooka, die Roboter erscheinen | S6, S7 | 19342 |
 | `04_ringmenue` | fünf Einträge des Statusrings, Waffe und Munition | S8 | 20786 |
 | `05_kampf` | beide Guardbots, Siegesszene | S7 | 22103 |
-| `06_flucht` | zweite Welle, Fluchtkapsel, Flug, Absturz, Dschungel, ein paar Schritte | S9, S10 | 25734 |
-| `07_raptoren` | Weg aus dem südlichen Dschungel, Karte der Raptoren bis zur Kontrolle | S11 | 27209 |
+| `06_flucht` | zweite Welle, Fluchtkapsel, Flug, Absturz, Dschungel, ein paar Schritte | S9, S10 | 25754 |
+| `07_raptoren` | Weg aus dem südlichen Dschungel, Karte der Raptoren bis zur Kontrolle | S11 | 27093 |
 
 Der ganze Lauf braucht rund 10 Sekunden, auf einem voll ausgelasteten Rechner mehrere Minuten. Hilfen: keine. God-Mode ist im Test eingeschaltet und hat nie eingegriffen.
 
 ## Bekannte Lücken
 
-Auf dem Weg des Autopiloten eine: der Angriff der Flieger im Dschungel (Angriffsart `$0E`, `$8FB65F`) ist nicht nachgebaut, er trifft deshalb nicht. Das sagt nur etwas über diesen Weg: daneben fehlen Zweige, die er nie betritt.
+Auf dem Weg des Autopiloten keine. Das sagt nur etwas über diesen Weg: daneben fehlen Zweige, die er nie betritt.
 
 | Fehlt | Folge heute |
 |---|---|
-| Angriffsart `$0E` der Flieger | wird als Zweig ohne Nachbau gemeldet, die Flieger richten nichts an |
+| Meldung zur neuen Waffenstufe (`$8F973A`) | wird als Zweig ohne Nachbau gemeldet |
 | Stufenaufstieg (`$8F8310`, `$8F84E5`) | wird als Zweig ohne Nachbau gemeldet |
 | Meldung zum Geld (`$8F8692`) | wird als Zweig ohne Nachbau gemeldet |
-| Hinterhalt der Raptoren auf Karte 92 | der Kampf beginnt, aber Animationsbefehl `$45` fehlt; hinaus ins Dorf kommt man nicht verlässlich |
+| Hinterhalt der Raptoren auf Karte 92 | der Kampf beginnt, aber Animationsbefehl `$45` fehlt; das Dorf dahinter ist nicht gebaut |
 
 ## Gefunden
 

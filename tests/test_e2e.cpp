@@ -23,9 +23,8 @@
 // der Szene (.wram, scene_memory).
 //
 // Dschungel (ab 106): Pflicht mit den Mitschnitten der Durchläufe, des ersten Kampfs und des Dschungels
-// (field/trace-s11, fight/s7, fight/jungle-s11). Die Prüfpunkte müssen ganz gleich sein oder mit Grund in kE2eOpen
-// stehen; je Durchlauf ist noch nicht alles gleich, dort ist der heutige Stand die Untergrenze
-// (kE2eJunglePassesAtLeast, kE2eJungleSameBefore). Die Prüfpunkte ab 124 liegen in oracle/s11 (docs/slice.md).
+// (field/trace-s11, fight/s7, fight/jungle-s11 samt search.txt). Die Prüfpunkte müssen ganz gleich sein, und die
+// Figuren in jedem der kE2eJunglePasses Durchläufe. Die Prüfpunkte ab 124 liegen in oracle/s11 (docs/slice.md).
 #include <algorithm>
 #include <array>
 #include <cstdio>
@@ -106,12 +105,11 @@ constexpr int kE2eHudRowsUpTo = 94;  // ab 95 ist das HUD aus
 // 128 der Weg zum Ausgang, ab 129 die Karte der Raptoren bis vor ihren Hinterhalt.
 constexpr int kE2eJungleFrom = 106, kE2eJungleTo = 133;
 constexpr int kE2eMapRecordsAt = 123;
-// Ab hier muss das Bild gleich sein, auch solange sie wegen VRAM in kE2eOpen stehen.
-constexpr int kE2eRaptorFrom = 129;
-// Je Durchlauf (e2e_jungle.h): so viele Durchläufe sind heute mindestens gleich, und vor diesem Takt weicht keiner ab.
-// Ab dort fliegt ein Flieger außer Sicht anders heim (docs/plan.md, S10). Beides nur anheben.
-constexpr int kE2eJunglePassesAtLeast = 2198;
-constexpr std::uint32_t kE2eJungleSameBefore = 0x594C;
+// Je Durchlauf (e2e_jungle.h): so viele Durchläufe werden verglichen, und keiner weicht ab.
+constexpr int kE2eJunglePasses = 3855;
+constexpr int kE2eJungleRefPasses = 3855;  // davon die mit eigenem Bild
+constexpr int kE2eJungleShotPasses = 58;   // so lange fliegt der Stock (Bilder 26502 bis 26559)
+constexpr int kE2eExitPasses = 325;        // im Ausgangstest ab Prüfpunkt 128
 
 // Pflicht-Prüfpunkte, die im Ablauf noch nicht gleich sind, je Bereich (Nummern, einschließlich) mit dem, was abweicht,
 // und der Ursache, soweit bekannt.
@@ -119,13 +117,7 @@ struct OpenCheckpoints {
     int first, last;
     std::string_view why;
 };
-constexpr std::array<OpenCheckpoints, 2> kE2eOpen = {{
-    {127, 128,
-     "Angriffsart $0E der Flieger ($8FB65F) fehlt: ab Takt 5DBA weicht der Hund ab, danach eine Pflanze (#3589)"},
-    {129, 133,
-     "Bild gleich, VRAM ab $C0A0 anders; ab dem Abzug von 128 ganz gleich (e2e_jungle_exit_matches_oracle), also aus "
-     "dem Weg davor geerbt"},
-}};
+constexpr std::array<OpenCheckpoints, 0> kE2eOpen = {};
 
 const OpenCheckpoints* open_entry(int number) {
     const auto it = std::find_if(kE2eOpen.begin(), kE2eOpen.end(),
@@ -194,7 +186,6 @@ void judge(const Checkpoint& c, const E2eRun& run, int target, const Result& r, 
         label + " in " + scene_name + ": " + pixels + (r.memory.text.empty() ? "" : ";" + r.memory.text);
     const bool passes = r.counted_pixels == 0 && !r.memory.counted;
     const bool jungle = jungle_required(c, run);
-    if (jungle && c.number >= kE2eRaptorFrom) check(r.counted_pixels == 0, label + ": Bild pixelgleich, Pflicht");
     if (jungle && !open_entry(c.number)) return check(passes, text + (passes ? ", Pflicht" : ""));
     if (!jungle && !required(c, run)) {
         if (!passes) std::printf("     nicht Pflicht: %s\n", text.c_str());
@@ -260,24 +251,33 @@ void check_field_clock(const E2eRun& run) {
                       run.trigger_frame(), run.trigger_script(), kE2eContainerFrame, kE2eContainerScript));
 }
 
-// Dschungel Takt für Takt: Rückschritt gegen den heutigen Stand ist rot.
-void check_jungle_clock(const E2eRun& run, const evermore::test::JungleCheck& jungle) {
+// Dschungel Takt für Takt.
+void check_jungle_clock(const E2eRun& run, const evermore::test::JungleCheck& jungle, bool complete) {
     if (!jungle.loaded()) return;
     const int same = jungle.passes() - jungle.bad();
     const std::string text = std::format("Dschungel Takt für Takt: {} von {} Durchläufen wie passes.txt{}", same,
                                          jungle.passes(), jungle.bad() ? "; zuerst " + jungle.first() : "");
-    if (!run.has_fight() || !run.has_jungle() || !run.intro_handed_over()) {
+    if (!complete) skip("Dschungel je Durchlauf nicht Pflicht: Prüfpunkte oder field/trace-s11 bis 133 fehlen");
+    if (!complete || !run.has_fight() || !run.has_jungle() || !run.intro_handed_over()) {
         std::printf("     nicht Pflicht: %s\n", text.c_str());
         return;
     }
-    check(same >= kE2eJunglePassesAtLeast && (!jungle.bad() || jungle.first_tick() >= kE2eJungleSameBefore), text);
+    check(jungle.passes() == kE2eJunglePasses && jungle.bad() == 0, text);
+    check(jungle.ref_passes() == kE2eJungleRefPasses && jungle.ref_bad() == 0,
+          std::format("Halter des Jungen (+$3E) in {} von {} Durchläufen wie frames.bin{}",
+                      jungle.ref_passes() - jungle.ref_bad(), jungle.ref_passes(),
+                      jungle.ref_bad() ? "; zuerst " + jungle.ref_first() : ""));
+    check(jungle.shot_passes() == kE2eJungleShotPasses && jungle.shot_bad() == 0,
+          std::format("Geworfener Stock ($90DEBF): Effektliste in {} von {} Durchläufen wie frames.bin{}",
+                      jungle.shot_passes() - jungle.shot_bad(), jungle.shot_passes(),
+                      jungle.shot_bad() ? "; zuerst " + jungle.shot_first() : ""));
 }
 
 }  // namespace
 
 // Der Ausgang des Dschungels und die Karte der Raptoren (129 bis 133) für sich: Einstieg aus dem Abzug von Prüfpunkt
-// 128 (der Junge unter dem Ausgang), dann Takt für Takt mit Tasten, Zufall und Wegsuche des Mitschnitts. So hängen
-// diese Prüfpunkte nicht an dem, was auf dem Weg davor noch abweicht (kE2eOpen).
+// 128 (der Junge unter dem Ausgang), dann Takt für Takt mit Tasten, Zufall und Wegsuche des Mitschnitts. So prüft er
+// den Weg auf Karte 92 auch ohne den Lauf davor.
 EVERMORE_TEST_DATA(e2e_jungle_exit_matches_oracle) {
     constexpr int kEntry = 128;
     E2eData d;
@@ -296,7 +296,6 @@ EVERMORE_TEST_DATA(e2e_jungle_exit_matches_oracle) {
     if (!stage->actors()) return check(false, "Prüfpunkt 128 ist eine spielbare Karte");
     E2eRun run(data, d.trace, d.fight, d.first_fight, std::move(stage));
     run.jungle = &d.jungle;
-    run.jungle_search = &d.jungle_frames;
     if (!run.has_jungle()) return skip("fight/jungle-s11 fehlt (docs/slice.md)");
     run.align_to(entry->frame, &d.field_clock, evermore::test::checkpoint_tick(*entry));
     const auto out_dir = evermore::test::dump_dir(rom_dir, "EVERMORE_E2E_OUT", "e2e") / "exit";
@@ -312,8 +311,9 @@ EVERMORE_TEST_DATA(e2e_jungle_exit_matches_oracle) {
     }
     check(compared == kE2eJungleTo - kEntry, std::format("{} Prüfpunkte nach 128 verglichen", compared));
     check(run.halt().empty(), "keine Skript-VM hält an: " + run.halt());
-    check(d.jungle.bad() == 0, std::format("{} Durchläufe, davon {} anders; zuerst {}", d.jungle.passes(),
-                                           d.jungle.bad(), d.jungle.first()));
+    check(d.jungle.passes() == kE2eExitPasses && d.jungle.bad() == 0,
+          std::format("{} Durchläufe (verlangt {}), davon {} anders; zuerst {}", d.jungle.passes(), kE2eExitPasses,
+                      d.jungle.bad(), d.jungle.first()));
 }
 
 EVERMORE_TEST_DATA(e2e_flow_matches_oracle) {
@@ -322,26 +322,26 @@ EVERMORE_TEST_DATA(e2e_flow_matches_oracle) {
     const GameData data(std::move(d.rom), Sram{});
     E2eRun run(data, d.trace, d.fight, d.first_fight, title_phase_seam(d.name_wram));
     run.jungle = &d.jungle;
-    run.jungle_search = &d.jungle_frames;
     // EVERMORE_E2E_OUT: eigener Ordner, wenn mehrere Arbeitsbäume gleichzeitig gegen dieselben Abzüge laufen.
     const auto out_dir = evermore::test::dump_dir(rom_dir, "EVERMORE_E2E_OUT", "e2e");
     Tally tally;
     for (const Checkpoint& c : d.cps) visit(run, d, c, out_dir, tally);
-    if (d.cps.back().number < kE2eJungleTo)
-        skip(std::format("Prüfpunkte {} bis {} fehlen (secret-of-evermore-re soe.slice, docs/slice.md)",
-                         d.cps.back().number + 1, kE2eJungleTo));
     run.report();
     check(run.halt().empty(), "keine Skript-VM hält an: " + run.halt());
     check_title_phase(run, d.name_wram, data.rom());
     check_dog_name(run, d.name_wram);
     check(run.intro_handed_over(), "Karte 70 bekommt die Übergabe des Vorspanns (Karte, Figuren, Textanzeige)");
+    if (d.cps.back().number < kE2eJungleTo)
+        skip(std::format("Prüfpunkte {} bis {} fehlen (secret-of-evermore-re soe.slice, docs/slice.md)",
+                         d.cps.back().number + 1, kE2eJungleTo));
     std::printf("     erreicht: %d von %zu Prüfpunkten\n", tally.reached, d.cps.size());
     if (d.field_clock.empty())
         return skip(
             "field/trace-map70/passes.txt fehlt: Karte 70 nicht Takt für Takt geprüft (secret-of-evermore-re "
             "tools/field/intro_trace.py, docs/slice.md)");
     check_field_clock(run);
-    check_jungle_clock(run, d.jungle);
+    check_jungle_clock(run, d.jungle,
+                       d.cps.back().number >= kE2eJungleTo && run.field_clock_covers(d.cps.back().frame));
     if (d.first_fight.loaded()) d.first_fight.report();
     evermore::test::progress("e2e_checkpoints_pixel_exact", tally.exact, static_cast<long long>(d.cps.size()));
 }

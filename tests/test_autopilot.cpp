@@ -169,7 +169,7 @@ EVERMORE_TEST_DATA(autopilot_plays_the_slice) {
                          copy->ppu().oam == now.ppu().oam;
     };
     const autopilot::Result r = autopilot::play(*data, o);
-    check(o.last_section != 0 || snapshot_equal, "ein Schnappschuss am Ziel zeigt dasselbe Bild");
+    if (o.last_section == 0) check(snapshot_equal, "ein Schnappschuss am Ziel zeigt dasselbe Bild");
     std::printf("     %lld Bilder in %.1f s, god_mode hat %d Mal den Tod verhindert, %zu Bilder in %s\n", r.frames,
                 r.seconds, r.spared, pictures.size(), picture_folder().string().c_str());
     for (const std::string& gap : r.gaps) std::printf("     ohne Nachbau: %s\n", gap.c_str());
@@ -179,4 +179,5 @@ EVERMORE_TEST_DATA(autopilot_plays_the_slice) {
     check(r.gaps.empty(), std::format("kein neuer Zweig ohne Nachbau auf dem Weg ({} gemeldet)", r.gaps.size()));
     check(r.stale.empty(), "jede bekannte Lücke der Route kommt noch vor");
     check(r.spared == 0, std::format("ohne Hilfe durchgekommen, god_mode griff {} Mal ein", r.spared));
+    if (o.last_section != 0) skip("EVERMORE_PLAY_TO: Schnappschuss am Ziel nur beim ganzen Lauf geprüft");
 }
