@@ -11,7 +11,6 @@
 namespace evermore::test {
 
 namespace {
-constexpr std::uint16_t kJungleMap = 56;
 constexpr std::size_t kChain = 0x3DDF, kNext = 0x5E;
 constexpr int kMaxFigures = 40;
 // Züge in rng.txt, mit denen die Figuren eines Durchlaufs beginnen: Zeitgeber ($8FDBE3), Schnüffelpunkt ($8FDCCF).
@@ -21,7 +20,7 @@ constexpr std::string_view kFirstDraws[] = {"8FDBE3", "8FDCCF"};
 bool JungleCheck::load(const std::filesystem::path& passes) {
     std::ifstream in(passes);
     for (std::string line; std::getline(in, line);) {
-        if (line.find(" m=0038 ") == std::string::npos) continue;
+        if (line.find(" m=0038 ") == std::string::npos && line.find(" m=005C ") == std::string::npos) continue;
         const std::size_t at = line.find(" ent=");
         if (at == std::string::npos) continue;
         std::istringstream head(line);
@@ -72,7 +71,7 @@ std::string JungleCheck::figures(Bytes wram) {
 }
 
 void JungleCheck::pass(std::uint32_t tick, Bytes wram_before) {
-    if (wram_before.size() < script::kWramSize || peek_u16(wram_before, script::kMap) != kJungleMap) return;
+    if (wram_before.size() < script::kWramSize || !e2e_jungle_map(peek_u16(wram_before, script::kMap))) return;
     const auto it = want_.find(tick + 1);
     if (it == want_.end()) return;
     ++passes_;

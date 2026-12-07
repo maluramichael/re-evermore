@@ -33,14 +33,35 @@ debug::KeyDown keys_for(const KeyMap& map, const std::uint16_t& pad) {
     };
 }
 
-// Durchläufe ab Prüfpunkt 72: der Mitschnitt bis in den Dschungel (field/trace-slice), sonst der von Karte 70 bis
-// Prüfpunkt 101 (field/trace-map70).
-PassClock load_field_clock(const std::string& rom_dir) {
-    PassClock slice = PassClock::from_passes(
-        dump_dir(rom_dir, "EVERMORE_FIELD_TRACE", std::filesystem::path("field") / "trace-slice") / "passes.txt");
-    if (!slice.empty()) return slice;
-    return PassClock::from_passes(
-        dump_dir(rom_dir, "EVERMORE_FIELD_TRACE", std::filesystem::path("field") / "trace-map70") / "passes.txt");
+// Mitschnitt der Durchläufe ab Prüfpunkt 72: bis auf Karte 92 (field/trace-s11), sonst bis in den Dschungel
+// (field/trace-slice), sonst der von Karte 70 bis Prüfpunkt 101 (field/trace-map70).
+std::filesystem::path field_passes(const std::string& rom_dir) {
+    std::filesystem::path path;
+    for (const char* folder : {"trace-s11", "trace-slice", "trace-map70"}) {
+        path = dump_dir(rom_dir, "EVERMORE_FIELD_TRACE", std::filesystem::path("field") / folder) / "passes.txt";
+        std::error_code ec;
+        if (std::filesystem::exists(path, ec)) break;
+    }
+    return path;
+}
+
+// Zufall und Wegsuche im Dschungel (combat_probe.py ab Prüfpunkt 105): bis auf Karte 92, sonst bis in den Dschungel.
+std::filesystem::path jungle_probe(const std::string& rom_dir) {
+    const auto s11 = dump_dir(rom_dir, "EVERMORE_JUNGLE", std::filesystem::path("fight") / "jungle-s11");
+    std::error_code ec;
+    if (std::filesystem::exists(s11 / "frames.bin", ec)) return s11;
+    return dump_dir(rom_dir, "EVERMORE_JUNGLE", std::filesystem::path("fight") / "jungle-s10");
+}
+
+// Prüfpunkte ab 124 aus einem Lauf, der ab Prüfpunkt 123 weitergeht (soe.slice --from): <orakel>/s11 mit eigener
+// trace.csv. Ein ganzer Lauf ab dem Einschalten hat sie schon im Orakel selbst.
+void add_continuation(const std::filesystem::path& oracle, E2eData& d) {
+    const auto more = oracle / "s11";
+    std::error_code ec;
+    if (!std::filesystem::is_directory(more, ec) || !read_trace(more / "trace.csv", d.trace)) return;
+    const int last = d.cps.back().number;
+    for (Checkpoint& c : list_checkpoints(more))
+        if (c.number > last) d.cps.push_back(std::move(c));
 }
 
 }  // namespace
@@ -78,11 +99,31 @@ E2eRun::E2eRun(const GameData& data, const Trace& trace, const FightFrames& figh
     : trace_(trace),
       fight_(fight),
       first_fight_(first_fight),
-      game_(data, std::make_unique<BootStage>(data),
-            setup(
-                std::move(seam), [this](script::Vm& vm) { feed_rng(vm); },
-                [this](std::span<const std::uint8_t> wram, int done) { return search(wram, done); })),
+      game_(data, std::make_unique<BootStage>(data), own_setup(std::move(seam))),
       keys_(keys_for(map_, pad_)) {}
+
+E2eRun::E2eRun(const GameData& data, const Trace& trace, const FightFrames& fight, FirstFightCheck& first_fight,
+               std::unique_ptr<FieldStage> first)
+    : trace_(trace),
+      fight_(fight),
+      first_fight_(first_fight),
+      game_(data, seamed(std::move(first)), own_setup({})),
+      keys_(keys_for(map_, pad_)) {
+    pass_frame_ = scene().frame();
+    intro_end_ = IntroEnd::HandedOver;  // diesen Einstieg gibt es hinter dem Vorspann
+}
+
+GameSetup E2eRun::own_setup(IntroSeam seam) {
+    return setup(
+        std::move(seam), [this](script::Vm& vm) { feed_rng(vm); },
+        [this](std::span<const std::uint8_t> wram, int done) { return search(wram, done); });
+}
+
+std::unique_ptr<Scene> E2eRun::seamed(std::unique_ptr<FieldStage> stage) {
+    stage->set_pass_seam([this](script::Vm& vm) { feed_rng(vm); },
+                         [this](std::span<const std::uint8_t> wram, int done) { return search(wram, done); });
+    return stage;
+}
 
 void E2eRun::run_to(int target) {
     for (int guard = 0; guard < target + 100 && game_.flow().scene().frame() < target; ++guard) step();
@@ -212,7 +253,7 @@ void E2eRun::advance() {
     std::vector<std::uint8_t> jungle_before;
     if (jungle && field_clock_) {
         const std::span<const std::uint8_t> memory = scene_memory(scene());
-        if (memory.size() >= script::kWramSize && peek_u16(memory, script::kMap) == kE2eJungleMap)
+        if (memory.size() >= script::kWramSize && e2e_jungle_map(peek_u16(memory, script::kMap)))
             jungle_before.assign(memory.begin(), memory.end());
     }
     game_.update(keys_, 1);
@@ -281,7 +322,7 @@ void E2eRun::feed_rng(script::Vm& vm) const {
     if (vm.r16(0x0E72) == 4) return vm.w16(script::kNmiCount, kE2eFlightNmiCount);
     const std::uint32_t pass = vm.r32(script::kTick) - field_own_tick_;
     const int begun = oracle_frame_of_tick(pass), next = oracle_frame_of_tick(pass + 1);
-    const bool in_jungle = vm.r16(script::kMap) == kE2eJungleMap;
+    const bool in_jungle = e2e_jungle_map(vm.r16(script::kMap));
     if (in_jungle) vm.w16(script::kNmiCount, static_cast<std::uint16_t>(begun - kE2eJungleNmiLag));
     if (in_jungle && jungle)
         if (const auto rng = jungle->rng_before(begun, next)) return test::set_trace_rng(vm, *rng);
@@ -350,8 +391,10 @@ bool load_e2e_data(const std::string& rom_dir, E2eData& d) {
     if (!read_trace(oracle / "trace.csv", d.trace)) return missing("trace.csv fehlt unter " + oracle.string());
     d.cps = list_checkpoints(oracle);
     if (d.cps.empty()) return missing("keine Orakel-Prüfpunkte unter " + oracle.string());
+    add_continuation(oracle, d);
     d.intro_clock = PassClock::from_passes(intro_trace_dir(rom_dir) / "passes.txt");
-    d.field_clock = load_field_clock(rom_dir);
+    const auto passes = field_passes(rom_dir);
+    d.field_clock = PassClock::from_passes(passes);
     d.lag = read_title_lag(std::filesystem::path(rom_dir).parent_path() / "title" / "oracle" / "nmi.txt");
     if (d.lag.clock.empty()) return missing("title/oracle/nmi.txt fehlt (verlorene Takte des Titels)");
     d.rom = load_europe_rom(rom_dir);
@@ -360,13 +403,11 @@ bool load_e2e_data(const std::string& rom_dir, E2eData& d) {
         d.name_wram.size() < script::kWramSize)
         return missing("WRAM von Prüfpunkt 20 fehlt unter " + oracle.string());
     const auto fight = dump_dir(rom_dir, "EVERMORE_FIGHT", std::filesystem::path("fight") / "s7") / "frames.bin";
-    if (!d.jungle.load(dump_dir(rom_dir, "EVERMORE_FIELD_TRACE", std::filesystem::path("field") / "trace-slice") /
-                       "passes.txt"))
-        skip("Dschungel nicht je Durchlauf geprüft, field/trace-slice fehlt");
-    d.jungle.load_rng(dump_dir(rom_dir, "EVERMORE_JUNGLE", std::filesystem::path("fight") / "jungle-s10") / "rng.txt");
-    // combat_probe.py ab Prüfpunkt 105 bis dschungel-schritte-2, CMB_FROM=24939 CMB_TO=27330, CMB_DUMP wie fight/p5.
+    if (!d.jungle.load(passes)) skip("Dschungel nicht je Durchlauf geprüft, field/trace-s11 fehlt");
+    const auto jungle = jungle_probe(rom_dir);
+    d.jungle.load_rng(jungle / "rng.txt");
+    // combat_probe.py ab Prüfpunkt 105 bis raptor-schritte, CMB_FROM=24939 CMB_TO=28982, CMB_DUMP wie fight/p5.
     const std::array<FightFrames::Range, 1> extra = {{{0x1460, 0x146F}}};
-    const auto jungle = dump_dir(rom_dir, "EVERMORE_JUNGLE", std::filesystem::path("fight") / "jungle-s10");
     if (!d.jungle_frames.load(jungle / "frames.bin", extra))
         skip("Wegsuche im Dschungel ohne Mitschnitt, " + jungle.string() + " fehlt");
     if (!d.fight.load(fight)) skip("Prüfpunkte 93 bis 97 nicht Pflicht, " + fight.string() + " fehlt");

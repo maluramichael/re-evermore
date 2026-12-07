@@ -1,9 +1,8 @@
 #pragma once
-// Der Dschungel (Karte 56) Takt für Takt im Ablauftest (tests/test_e2e.cpp, Untergrenze dort): nach jedem Durchlauf
-// die Figuren der
-// Zeichenkette gegen den Mitschnitt der Durchläufe (field/trace-slice/passes.txt, Format in
+// Der Dschungel (Karten 56 und 92) Takt für Takt im Ablauftest (tests/test_e2e.cpp, Untergrenze dort): nach jedem
+// Durchlauf die Figuren der Zeichenkette gegen den Mitschnitt der Durchläufe (field/trace-s11/passes.txt, Format in
 // secret-of-evermore-re tools/mesen/intro_trace.lua): Lage, Zellwort, Metasprites, +$10, +$12 und Blick. Dazu der
-// Zufall vor den Figuren jedes Durchlaufs aus rng.txt des Mitschnitts fight/jungle-s10 (combat_probe.py): die
+// Zufall vor den Figuren jedes Durchlaufs aus rng.txt des Mitschnitts fight/jungle-s11 (combat_probe.py): die
 // Leerlaufschleife dreht ihn noch nach dem Bildende weiter, trace.csv reicht hier nicht.
 #include <cstdint>
 #include <filesystem>
@@ -14,6 +13,11 @@
 #include "core/bytes.h"
 
 namespace evermore::test {
+
+// Die Karten mit diesen Nähten: der südliche Dschungel (56) und die Karte der Raptoren dahinter (92).
+constexpr bool e2e_jungle_map(int map) {
+    return map == 56 || map == 92;
+}
 
 class JungleCheck {
 public:

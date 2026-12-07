@@ -23,8 +23,9 @@
 // der Szene (.wram, scene_memory).
 //
 // Dschungel (ab 106): Pflicht mit den Mitschnitten der Durchläufe, des ersten Kampfs und des Dschungels
-// (field/trace-slice, fight/s7, fight/jungle-s10). Die Prüfpunkte müssen ganz gleich sein; je Durchlauf ist noch nicht
-// alles gleich, dort ist der heutige Stand die Untergrenze (kE2eJunglePassesAtLeast, kE2eJungleSameBefore).
+// (field/trace-s11, fight/s7, fight/jungle-s11). Die Prüfpunkte müssen ganz gleich sein oder mit Grund in kE2eOpen
+// stehen; je Durchlauf ist noch nicht alles gleich, dort ist der heutige Stand die Untergrenze
+// (kE2eJunglePassesAtLeast, kE2eJungleSameBefore). Die Prüfpunkte ab 124 liegen in oracle/s11 (docs/slice.md).
 #include <algorithm>
 #include <array>
 #include <cstdio>
@@ -42,6 +43,7 @@
 #include "e2e_trace.h"
 #include "game/game_data.h"
 #include "game/scene_carry.h"
+#include "gfx/ppu_dump.h"
 #include "script/memory.h"
 #include "support.h"
 #include "world/movement.h"
@@ -100,11 +102,15 @@ constexpr std::array<int, 9> kE2eFightPixels = {93, 94, 95, 96, 97, 98, 99, 100,
 constexpr int kE2eFlightFrom = 102, kE2eFlightTo = 104, kE2eBlackAfterFlight = 105;
 constexpr int kE2eHudRowsUpTo = 94;  // ab 95 ist das HUD aus
 
-// Der Dschungel nach dem Absturz: Bild, Register, VRAM, CGRAM und OAM.
-constexpr int kE2eJungleFrom = 106, kE2eJungleTo = 123;
+// Der Dschungel nach dem Absturz: Bild, Register, VRAM, CGRAM und OAM. 124 und 125 der witternde Hund (L, R), 126 bis
+// 128 der Weg zum Ausgang, ab 129 die Karte der Raptoren bis vor ihren Hinterhalt.
+constexpr int kE2eJungleFrom = 106, kE2eJungleTo = 133;
+constexpr int kE2eMapRecordsAt = 123;
+// Ab hier muss das Bild gleich sein, auch solange sie wegen VRAM in kE2eOpen stehen.
+constexpr int kE2eRaptorFrom = 129;
 // Je Durchlauf (e2e_jungle.h): so viele Durchläufe sind heute mindestens gleich, und vor diesem Takt weicht keiner ab.
 // Ab dort fliegt ein Flieger außer Sicht anders heim (docs/plan.md, S10). Beides nur anheben.
-constexpr int kE2eJunglePassesAtLeast = 1773;
+constexpr int kE2eJunglePassesAtLeast = 2198;
 constexpr std::uint32_t kE2eJungleSameBefore = 0x594C;
 
 // Pflicht-Prüfpunkte, die im Ablauf noch nicht gleich sind, je Bereich (Nummern, einschließlich) mit dem, was abweicht,
@@ -113,7 +119,13 @@ struct OpenCheckpoints {
     int first, last;
     std::string_view why;
 };
-constexpr std::array<OpenCheckpoints, 0> kE2eOpen = {};
+constexpr std::array<OpenCheckpoints, 2> kE2eOpen = {{
+    {127, 128,
+     "Angriffsart $0E der Flieger ($8FB65F) fehlt: ab Takt 5DBA weicht der Hund ab, danach eine Pflanze (#3589)"},
+    {129, 133,
+     "Bild gleich; im VRAM Reste der Sprite-Zeichen aus dem Weg davor (ab 128 für sich ganz gleich, "
+     "e2e_jungle_exit_matches_oracle)"},
+}};
 
 const OpenCheckpoints* open_entry(int number) {
     const auto it = std::find_if(kE2eOpen.begin(), kE2eOpen.end(),
@@ -181,8 +193,10 @@ void judge(const Checkpoint& c, const E2eRun& run, int target, const Result& r, 
     const std::string text =
         label + " in " + scene_name + ": " + pixels + (r.memory.text.empty() ? "" : ";" + r.memory.text);
     const bool passes = r.counted_pixels == 0 && !r.memory.counted;
-    if (jungle_required(c, run)) return check(passes, text + (passes ? ", Pflicht" : ""));
-    if (!required(c, run)) {
+    const bool jungle = jungle_required(c, run);
+    if (jungle && c.number >= kE2eRaptorFrom) check(r.counted_pixels == 0, label + ": Bild pixelgleich, Pflicht");
+    if (jungle && !open_entry(c.number)) return check(passes, text + (passes ? ", Pflicht" : ""));
+    if (!jungle && !required(c, run)) {
         if (!passes) std::printf("     nicht Pflicht: %s\n", text.c_str());
         if (fight_picture_required(c, run)) check(r.counted_pixels == 0, label + ": Bild pixelgleich, Pflicht");
         if (fight_picture_required(c, run) && c.number >= kE2eFlightFrom && c.number <= kE2eFlightTo)
@@ -232,7 +246,7 @@ void visit(E2eRun& run, const E2eData& d, const Checkpoint& c, const std::filesy
     if (dump_memory()) write_bytes(out_dir / (c.dir.filename().string() + ".wram"), std::as_bytes(scene_memory(s)));
     tally.exact += r.bad_pixels == 0;
     judge(c, run, target, r, s.name());
-    if (c.number == kE2eJungleTo && jungle_required(c, run)) check_map_records(c, s);
+    if (c.number == kE2eMapRecordsAt && jungle_required(c, run)) check_map_records(c, s);
 }
 
 // Karte 70 Takt für Takt (nur mit dem Mitschnitt der Durchläufe).
@@ -261,6 +275,47 @@ void check_jungle_clock(const E2eRun& run, const evermore::test::JungleCheck& ju
 
 }  // namespace
 
+// Der Ausgang des Dschungels und die Karte der Raptoren (129 bis 133) für sich: Einstieg aus dem Abzug von Prüfpunkt
+// 128 (der Junge unter dem Ausgang), dann Takt für Takt mit Tasten, Zufall und Wegsuche des Mitschnitts. So hängen
+// diese Prüfpunkte nicht an dem, was auf dem Weg davor noch abweicht (kE2eOpen).
+EVERMORE_TEST_DATA(e2e_jungle_exit_matches_oracle) {
+    constexpr int kEntry = 128;
+    E2eData d;
+    if (!load_e2e_data(rom_dir, d)) return;
+    const auto entry = std::find_if(d.cps.begin(), d.cps.end(), [](const Checkpoint& c) { return c.number == kEntry; });
+    std::vector<std::uint8_t> wram;
+    PpuState base;
+    bool static_frame = false;
+    std::string error;
+    if (entry == d.cps.end() || !evermore::test::read_file(entry->dir / "wram.bin", wram) ||
+        !load_oracle_checkpoint(entry->dir.wstring(), base, static_frame, error) || d.field_clock.empty())
+        return skip("Prüfpunkt 128 oder field/trace-s11 fehlt (docs/slice.md)");
+    const GameData data(std::move(d.rom), Sram{});
+    const int map = wram[script::kMap];
+    auto stage = std::make_unique<FieldStage>(data, *data.room(map), entry->frame, wram, base);
+    if (!stage->actors()) return check(false, "Prüfpunkt 128 ist eine spielbare Karte");
+    E2eRun run(data, d.trace, d.fight, d.first_fight, std::move(stage));
+    run.jungle = &d.jungle;
+    run.jungle_search = &d.jungle_frames;
+    if (!run.has_jungle()) return skip("fight/jungle-s11 fehlt (docs/slice.md)");
+    run.align_to(entry->frame, &d.field_clock, evermore::test::checkpoint_tick(*entry));
+    const auto out_dir = evermore::test::dump_dir(rom_dir, "EVERMORE_E2E_OUT", "e2e") / "exit";
+    std::filesystem::create_directories(out_dir);
+    int compared = 0;
+    for (auto c = entry + 1; c != d.cps.end() && c->number <= kE2eJungleTo; ++c, ++compared) {
+        int target = 0;
+        if (!run_to_checkpoint(run, d, *c, target)) return check(false, c->name + ": erreicht");
+        const Result r = compare(run.picture(), *c, out_dir);
+        check(r.counted_pixels == 0 && !r.memory.counted,
+              std::format("{:02}-{} ab Prüfpunkt 128: {} Pixel anders;{}", c->number, c->name, r.counted_pixels,
+                          r.memory.text));
+    }
+    check(compared == kE2eJungleTo - kEntry, std::format("{} Prüfpunkte nach 128 verglichen", compared));
+    check(run.halt().empty(), "keine Skript-VM hält an: " + run.halt());
+    check(d.jungle.bad() == 0, std::format("{} Durchläufe, davon {} anders; zuerst {}", d.jungle.passes(),
+                                           d.jungle.bad(), d.jungle.first()));
+}
+
 EVERMORE_TEST_DATA(e2e_flow_matches_oracle) {
     E2eData d;
     if (!load_e2e_data(rom_dir, d)) return;
@@ -272,6 +327,9 @@ EVERMORE_TEST_DATA(e2e_flow_matches_oracle) {
     const auto out_dir = evermore::test::dump_dir(rom_dir, "EVERMORE_E2E_OUT", "e2e");
     Tally tally;
     for (const Checkpoint& c : d.cps) visit(run, d, c, out_dir, tally);
+    if (d.cps.back().number < kE2eJungleTo)
+        skip(std::format("Prüfpunkte {} bis {} fehlen (secret-of-evermore-re soe.slice, docs/slice.md)",
+                         d.cps.back().number + 1, kE2eJungleTo));
     run.report();
     check(run.halt().empty(), "keine Skript-VM hält an: " + run.halt());
     check_title_phase(run, d.name_wram, data.rom());

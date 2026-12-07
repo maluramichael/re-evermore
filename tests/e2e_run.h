@@ -19,6 +19,7 @@
 #include "e2e_jungle.h"
 #include "e2e_trace.h"
 #include "fight_frames.h"
+#include "game/field_stage.h"
 #include "game/game.h"
 #include "game/game_data.h"
 #include "game/scene_carry.h"
@@ -38,9 +39,10 @@ inline constexpr std::size_t kWramFigurePhase = 0x0F38;  // Bildtakt der Figuren
 // (Bild 24846) zählt Bild für Bild ab dem Start des Flugs.
 inline constexpr int kE2eFlightFirstPass = 24328, kE2eFlightUntil = 24846;
 inline constexpr std::uint16_t kE2eFlightNmiCount = 0x5B51;
-// Im Dschungel steht der Bildzähler $0100 des Originals um so viel hinter dem Bild (Prüfpunkte 106 bis 123): er zählt
-// beim Laden von Liedern und Karten nicht. Das Blinken der Weiter-Marke in den Texten hängt daran ($8CA60F).
-inline constexpr int kE2eJungleNmiLag = 1066, kE2eJungleMap = 56;
+// Im Dschungel steht der Bildzähler $0100 des Originals um so viel hinter dem Bild (Prüfpunkte 106 bis 133): er zählt
+// beim Laden von Liedern nicht, beim Wechsel auf Karte 92 läuft er weiter. Das Blinken der Weiter-Marke in den Texten
+// hängt daran ($8CA60F).
+inline constexpr int kE2eJungleNmiLag = 1066;
 // So kurz vor dem nächsten Durchlauf zählt ein Prüfpunkt von dessen Beginn aus (E2eRun::run_to_field).
 inline constexpr int kE2eNearNextPass = 4;
 inline constexpr int kE2eJungleFirstPass = 25083;  // erster Durchlauf nach dem Laden der Karte
@@ -76,6 +78,10 @@ class E2eRun {
 public:
     E2eRun(const evermore::game::GameData& data, const Trace& trace, const FightFrames& fight,
            FirstFightCheck& first_fight, evermore::game::IntroSeam seam);
+    // Einstieg mitten im Ablauf: die erste Szene ist die Karte aus dem Abzug eines Prüfpunkts, mit denselben Nähten.
+    // Danach align_to mit dessen Bild und Takt.
+    E2eRun(const evermore::game::GameData& data, const Trace& trace, const FightFrames& fight,
+           FirstFightCheck& first_fight, std::unique_ptr<evermore::game::FieldStage> first);
     // Ein Bild mit eigenen Tasten statt denen des Orakels (hinter dem Mitschnitt, tests/test_playthrough.cpp).
     void step_with(std::uint16_t pad);
 
@@ -155,6 +161,8 @@ private:
     // Spiel eine Runde.
     bool search(std::span<const std::uint8_t> wram, int done) const;
     static evermore::game::GameSetup setup(evermore::game::IntroSeam seam, PassSeam map_seam, SearchSeam search_seam);
+    evermore::game::GameSetup own_setup(evermore::game::IntroSeam seam);
+    std::unique_ptr<evermore::game::Scene> seamed(std::unique_ptr<evermore::game::FieldStage> stage);
     const Trace& trace_;
     const FightFrames& fight_;
     FirstFightCheck& first_fight_;
