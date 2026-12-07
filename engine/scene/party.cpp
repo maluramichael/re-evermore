@@ -108,7 +108,7 @@ void boy_without_weapon(Vm& vm, ActorEngine& engine) {
     engine.load_palette(vm, kBoyPaletteRow, pal);
 }
 
-// $8F91E6 ohne die Neuberechnung der Werte ($8F8388, $8F855D) und der HUD-Zahlen ($8F911A).
+// $8F91E6 ohne die Neuberechnung der HUD-Zahlen ($8F911A).
 void equip_boy(Vm& vm, ActorEngine& engine) {
     const SpriteRom& rom = engine.rom();
     for (const bool add : {true, false}) {
@@ -118,6 +118,8 @@ void equip_boy(Vm& vm, ActorEngine& engine) {
         const std::uint16_t at = rom.word(kItemFlagAddr + x), bits = rom.word(kItemFlagBits + x);
         vm.w16(at, add ? u16(vm.r16(at) | bits) : u16(vm.r16(at) & ~bits));
         vm.w16(slot, 0xFFFF);
+        recompute_boy_stats(vm.mem, rom);
+        recompute_dog_stats(vm.mem, rom);
     }
     constexpr std::uint16_t kNoWeapon = 0x23BF;
     if (const std::uint16_t x = vm.r16(kWeaponNew); x & 0x8000) {
@@ -132,6 +134,7 @@ void equip_boy(Vm& vm, ActorEngine& engine) {
         vm.mem[kNoWeapon] = 1;
         vm.w16(kWeaponNew, 0);
         vm.w16(kWeapon, 0);
+        recompute_boy_stats(vm.mem, rom);
     } else if (x != 0) {
         vm.w16(kWeaponShown, 0xFFFF);
         write_u24(vm.mem, kWeaponPointer, kWeaponPointerValue);
@@ -141,6 +144,7 @@ void equip_boy(Vm& vm, ActorEngine& engine) {
         vm.w16(kWeapon, x);
         vm.mem[kWeaponByte] = static_cast<std::uint8_t>(x);
         vm.w16(kWeaponNew, 0);
+        recompute_boy_stats(vm.mem, rom);
     }
     if (vm.r16(kNoWeapon) != 0) return boy_without_weapon(vm, engine);
     const std::uint16_t w = vm.r16(kWeapon);
@@ -149,7 +153,7 @@ void equip_boy(Vm& vm, ActorEngine& engine) {
     boy_weapon(vm, engine, w);
 }
 
-// $8F9441 ohne die Neuberechnung der Werte ($8F855D).
+// $8F9441.
 void equip_dog(Vm& vm, ActorEngine& engine) {
     const std::uint16_t x = vm.r16(kDogGearNew);
     if (x == 0) return;
@@ -170,6 +174,7 @@ void equip_dog(Vm& vm, ActorEngine& engine) {
     vm.w16(kDogRecord + 0x09u, pal);
     vm.w16(kPalCache + 2 * kDogPaletteRow, pal);
     engine.load_palette(vm, kDogPaletteRow, pal);
+    recompute_dog_stats(vm.mem, rom);  // $8F9506
 }
 
 // Felder vor $8FB055 ($8F80AF-$8F80F5 bzw. $8F8132-$8F817D).

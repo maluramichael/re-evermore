@@ -622,23 +622,15 @@ constexpr WramRange kWramRanges[] = {{"Zufall $0133", 0x0133, 0x013B},
                                      {"Junge $4E89", 0x4E89, 0x4F37},
                                      {"Hund $4F37", 0x4F37, 0x4FE5},
                                      {"OBJ-Palettenpuffer $6287", 0x6287, 0x6387}};
-// Offen, mit Grund (scene/party.h): Werte nach Stufe und Ausrüstung ($8F8388, $8F855D) baut das neue Spiel nicht nach;
-// mit dem Abzug als Start stehen dort die alten Werte, die Kopie aus der ROM überschreibt sie mit 0.
-constexpr WramRange kWramOpen[] = {{"Werte des Jungen", 0x0A3F, 0x0A45}, {"Werte des Hundes", 0x0A89, 0x0A8F}};
-
 // strict: jede Abweichung ist ein Fehler; sonst nur gemeldet. Rückgabe: gleiche Bereiche.
 int compare_wram(const std::string& at, std::span<const std::uint8_t> got, std::span<const std::uint8_t> want,
                  bool strict) {
     int same = 0;
-    const auto open = [](std::size_t a) {
-        return std::any_of(std::begin(kWramOpen), std::end(kWramOpen),
-                           [a](const WramRange& o) { return a >= o.from && a < o.to; });
-    };
     for (const WramRange& r : kWramRanges) {
         std::string diff;
         int bad = 0;
         for (std::size_t a = r.from; a < r.to; ++a) {
-            if (got[a] == want[a] || open(a)) continue;
+            if (got[a] == want[a]) continue;
             if (++bad <= 8) diff += std::format(" ${:04X}={:02X}/{:02X}", a, got[a], want[a]);
         }
         const std::string line = std::format("{} {}: {} Byte anders (Engine/Original){}", at, r.what, bad, diff);

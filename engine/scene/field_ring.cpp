@@ -6,6 +6,7 @@
 #include "core/bytes.h"
 #include "scene/actors.h"
 #include "scene/pad.h"
+#include "scene/party.h"
 #include "script/memory.h"
 #include "script/text_box.h"
 
@@ -187,11 +188,13 @@ void FieldRing::apply_outcome(const menu::RingStep& step, std::span<std::uint8_t
             write_word(wram, kAmmoReset, 0xFFFF);
             write_word(wram, kWeaponRequest, menu::kBazooka);
             break;
-        case RingOutcome::ToggleGear: {  // $8E922B; die Werte der Figur ($8F8388, $8F855D) fehlen noch
+        case RingOutcome::ToggleGear: {  // $8E922B
             menu::RingInventory inventory = menu::read_ring_inventory(*tables_, wram);
             menu::toggle_gear(inventory, *tables_, step.parameter);
             for (std::size_t i = 0; i < menu::kGearAddress.size(); ++i)
                 write_word(wram, menu::kGearAddress[i], inventory.worn[i]);
+            recompute_boy_stats(wram, rom_);
+            recompute_dog_stats(wram, rom_);
             break;
         }
         default:
