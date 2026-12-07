@@ -20,7 +20,7 @@ constexpr std::size_t kBoyName = 0x2210, kBoy = 0x4E89;
 constexpr std::array<std::size_t, 4> kMoney = {0x0AC6, 0x0AC9, 0x0ACC, 0x0ACF};  // je 24 Bit
 constexpr std::array<std::size_t, 5> kValues = {0x0A3F, 0x0A41, 0x0A43, 0x0A45, 0x0A47};
 constexpr std::size_t kHpField = 0x2A, kNextLevelExp = 0x94, kStatsField = 0x60;
-constexpr std::size_t kStatsMaxHp = 0x0F, kStatsLevel = 0x2A;
+constexpr std::size_t kStatsMaxHp = 0x0F, kStatsExperience = 0x23, kStatsLevel = 0x2A;
 constexpr std::size_t kExpTotal = 0x0A49, kLevelNow = 0x0A50, kWeapon = 0x0ABA;
 constexpr std::array<std::size_t, 3> kGear = {0x0AC0, 0x0AC2, 0x0AC4};
 constexpr std::uint16_t kMaxLevel = 99;
@@ -113,7 +113,7 @@ private:
         page_newline(c, w);
         page_print(c, w, game_number(word(c.wram, stats + kStatsLevel)));
         page_newline(c, w);
-        page_print(c, w, game_number(peek_u32(c.wram, stats + 0x23)));
+        page_print(c, w, game_number(peek_u32(c.wram, stats + kStatsExperience)));
         page_newline(c, w);
         if (word(c.wram, kLevelNow) >= kMaxLevel)
             page_print(c, w, page_rom_text(c.rom, kMaxLevelText));
