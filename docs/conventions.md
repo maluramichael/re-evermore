@@ -1,6 +1,6 @@
 # Code-Regeln
 
-Vorgabe vom 06.12.2026: "Der Code muss so clean und best practices wie möglich sein." Diese Regeln gelten für jeden Commit, auch für Agents. Was ein Werkzeug prüft, steht dabei.
+Vorgabe vom 06.12.2026: Der Code soll so sauber wie möglich sein und den üblichen Regeln folgen. Diese Regeln gelten für jeden Commit, auch für Agents. Was ein Werkzeug prüft, steht dabei.
 
 ## Aufbau
 

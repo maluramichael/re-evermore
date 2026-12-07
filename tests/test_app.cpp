@@ -350,7 +350,7 @@ EVERMORE_TEST(setup_carries_license_texts) {
     check(setup != nullptr, "Setup als Datei geladen");
     if (!setup) return;
     const std::pair<int, std::string_view> texts[] = {
-        {2002, "Apache License"}, {2003, "credit Michael Malura"}, {2004, "ares team"}};
+        {2002, "Apache License"}, {2003, "keep this notice"}, {2004, "ares team"}};
     for (const auto& [id, needle] : texts) {
         const HRSRC found = FindResourceW(setup, MAKEINTRESOURCEW(id), MAKEINTRESOURCEW(10));  // RT_RCDATA
         const HGLOBAL res = found ? LoadResource(setup, found) : nullptr;

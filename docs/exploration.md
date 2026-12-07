@@ -9,7 +9,7 @@ Kennzeichnung: **geprüft** heißt in dieser Session selbst nachgesehen (Lauf, D
 - **Es gibt schon Ports, aber keinen wie diesen.** Seit Oktober 2026 sind drei statische Recompilierungen auf Basis von snesrecomp entstanden. Evertopia (US-ROM) ist spielbar und veröffentlicht, mit Widescreen, für Windows x64, Linux und Android. Alle drei führen übersetzten 65816-Code des Originals und eine emulierte PPU/APU aus und stehen unter PolyForm Noncommercial. Eine Godot-Engine (glitchbunny0, seit 03.12.2026) verfolgt dieselbe Idee wie re-evermore (ROM einmal importieren, eigene Engine), kann aber nur den Vorspann und hat keine Lizenz. Eine datengetriebene C++-Engine für das ganze Spiel oder für PAL gibt es nicht.
 - **Die wichtigste fremde Quelle ist MIT:** r-bin/everscript-vscode (Zweig `develop`) mit 273 Disassembly-Dokumenten, 519 rekonstruierten C-Dateien, einem ROM-Zerleger und Doku zu Kampf, Skript-VM, Animation, Ton und Speicherständen. Ein Haken: Die Rekonstruktion bezieht sich auf die US-ROM und deckt laut eigenem Fortschrittsbericht rund 10 % der Code-Bytes ab.
 - **Der eigene Stand trägt die Formate, aber noch keine Extraktion ohne Emulator.** Die Python-Extraktion aus `secret-of-evermore-re` läuft rein aus der ROM in 7 Sekunden durch, liefert dabei aber nur Texte, Schriften, Paletten, BRR-Samples und Kartenkennungen. Fertige Karten kommen bisher nur über Mesen2. Vor dem ersten Engine-Bild müssen fünf Formatlücken zu (Abschnitt "Was fehlt").
-- **Empfehlung:** eigene, datengetriebene Engine (Weg C unten). Skripte und Animationen laufen als Bytecode aus der ROM in eigenen Interpretern, Grafik über einen eigenen Renderer nach Playbook, Spiellogik von Hand nachgebaut. Mesen2 bleibt Werkzeug zur Entwicklung (Orakel für Tests), nie Teil der Engine. der Auftraggeber hat den Weg am 05.12.2026 bestätigt, seine Entscheidungen stehen in Abschnitt 7.
+- **Empfehlung:** eigene, datengetriebene Engine (Weg C unten). Skripte und Animationen laufen als Bytecode aus der ROM in eigenen Interpretern, Grafik über einen eigenen Renderer nach Playbook, Spiellogik von Hand nachgebaut. Mesen2 bleibt Werkzeug zur Entwicklung (Orakel für Tests), nie Teil der Engine. Der Weg ist seit dem 05.12.2026 bestätigt, die Entscheidungen stehen in Abschnitt 7.
 
 ## 1. Eigener Stand: secret-of-evermore-re
 
@@ -179,7 +179,7 @@ Folgen:
 - **Grafik:** eigener Renderer. Weil es kein XP-Ziel gibt (Abschnitt 7), Direct3D 11 statt D3D9 plus GDI; als Rückfall WARP, der Software-Rasterer von Direct3D 11, der auf jedem Windows ab 10 da ist und auch auf dem GitHub-Runner ohne Grafikkarte zeichnet, damit Bildtests dort laufen. Die genaue Wahl begründet M0. Virtuelle Fläche 256x224, ganzzahlig skaliert nach Abschnitt 5. Die Welt wird aus der ganzen Karte gezeichnet, breitere Fenster zeigen mehr Karte, der HUD-Streifen (laut Evertopia Zeilen 192 bis 223) gehört nicht zur skalierten Fläche, sondern wird an den unteren Schirmrand verankert (Playbook Abschnitt 5, "Aufrunden schneidet ab": bei 1920x1080 schneidet Faktor 5 sonst 40 Zeilen ab). Kartenränder, Parallax-Karten und Räume mit dunklen Trennwänden brauchen Regeln (Evertopia hat dafür eine Liste je Karte gebraucht).
 - **Ton:** Square-Treiber als eigener Sequenzer in C++ nachgebaut, dazu ein S-DSP (BRR, ADSR, Gauß-Interpolation, Echo), eigener Code oder LakeSnes-DSP (MIT). Ausgabe über XAudio2 oder WASAPI (ab Windows 10 vorhanden, Wahl in M8). Kein SPC700 zur Laufzeit.
 - **Takt:** Spiellogik in festen Schritten mit 60 Hz wie die US-Fassung, das Tempo der Europa-Daten wird angepasst (wo die PAL-ROM für 50 Hz andere Werte hat, gelten die der US-ROM). Die Anzeige läuft frei mit der Bildwiederholrate.
-- **Plattform:** nur modernes Windows (ab 10), 64 Bit, aktuelle Toolchain (Visual Studio 2022, C++20), kein v141_xp. Bewusste Abweichung vom Playbook (Abschnitte 1 und 20), Entscheidung 05.12.2026.
+- **Plattform:** nur modernes Windows (ab 10), 64 Bit, aktuelle Toolchain (Visual Studio 2022, C++20), kein v141_xp. Bewusste Abweichung vom Playbook (Abschnitte 1 und 20), Entscheidung vom 05.12.2026.
 - **Fehler des Originals:** treu nachgebaut, jede Behebung (z. B. aus den assassin17-Patches) als eigene Option in der Einstellungsdatei.
 - **Fremdes Material:** everscript-vscode und everscript (MIT) dürfen mit Namensnennung in `THIRD_PARTY.md` genutzt werden; r-bin wird nicht angesprochen, nur dort genannt. GPL-, PolyForm- und unlizenzierte Projekte nur lesen, nichts kopieren.
 
@@ -207,7 +207,7 @@ Reihenfolge und Parallelität: 1a ist der Engpass und kommt zuerst. Das Gerüst 
 
 ## 7. Entscheidungen (05.12.2026)
 
-Die offenen Fragen dieser Exploration hat der Auftraggeber am 05.12.2026 beantwortet (Kommentar an #3366):
+Die offenen Fragen dieser Exploration sind seit dem 05.12.2026 beantwortet (#3366):
 
 1. **Weg C:** eigene datengetriebene Engine, ja, trotz der Recomps.
 2. **Region:** Europa (englisch) zuerst, US früh dazu. Deutsch später.
@@ -218,4 +218,4 @@ Die offenen Fragen dieser Exploration hat der Auftraggeber am 05.12.2026 beantwo
 7. **Kein XP-Ziel:** nur modernes Windows, Toolchain und Bibliotheken frei, kein v141_xp. Weicht bewusst vom Playbook ab (Abschnitte 1, 3 und 20).
 8. **Remake des Kumpels:** re-evermore bleibt davon unabhängig.
 
-ROM-Ort ist geklärt (05.12.2026): Die ROMs liegen auf dem Netzlaufwerk, die Kopie für die Arbeit unter `.local/roms`, der Pfad steht in `.local/machine.json`.
+ROM-Ort ist geklärt (05.12.2026): Die Arbeitskopie liegt unter `.local/roms`, der Pfad steht in `.local/machine.json`.

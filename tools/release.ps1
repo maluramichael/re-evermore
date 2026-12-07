@@ -1,4 +1,4 @@
-# Release: setzt auf den aktuellen Stand von master das Tag v<version> und pusht es (eigener Server und GitHub).
+# Release: setzt auf den aktuellen Stand von master das Tag v<version> und pusht es an beide Push-Adressen.
 # Den Rest macht .github/workflows/build.yml: baut das Setup aus genau diesem Stand und legt das GitHub-Release an.
 #   pwsh -File tools/release.ps1 -Version 0.3.0 [-DryRun]
 # Vorlage: re-playbook/templates/tools/release.ps1 (HANDBUCH.md Abschnitt 13, nach re-silver tools/release.ps1).

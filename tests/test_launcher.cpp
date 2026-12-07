@@ -1,7 +1,7 @@
-// Jeder Startschalter und jeder ini-Schlüssel der Engine hat ein Bedienelement im Launcher (Vorgabe vom 06.12.2026,
-// HANDBUCH.md Abschnitt 11; Vorbild re-nfsu tests/test_launcher.cpp). Der Test liest die Quellen neben dem
-// Testprogramm: ein neuer Schalter in app/options.cpp ohne Eintrag in launcher/settings.h macht den Lauf rot. Dass die
-// Kommandozeile des Launchers bei der Engine ankommt und die Bedienelemente im Dialog stehen, prüft tests/test_app.cpp.
+// Jeder Startschalter und jeder ini-Schlüssel der Engine hat ein Bedienelement im Launcher (// HANDBUCH.md Abschnitt
+// 11; Vorbild re-nfsu tests/test_launcher.cpp). Der Test liest die Quellen neben dem Testprogramm: ein neuer Schalter
+// in app/options.cpp ohne Eintrag in launcher/settings.h macht den Lauf rot. Dass die Kommandozeile des Launchers bei
+// der Engine ankommt und die Bedienelemente im Dialog stehen, prüft tests/test_app.cpp.
 #include <windows.h>
 
 #include <algorithm>

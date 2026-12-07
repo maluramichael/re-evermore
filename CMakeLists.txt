@@ -1,6 +1,6 @@
 # re-evermore: eigene Engine für Secret of Evermore (SNES). Bauen: pwsh -File tools/build.ps1
 # Nur modernes Windows (ab 10), x64, Visual Studio 2022 (Toolset v143), C++20, statische Runtime.
-# Kein XP-Ziel (Entscheidung 05.12.2026, docs/plan.md, HANDBUCH.md Abschnitt 1 "Projekte ohne XP-Ziel").
+# Kein XP-Ziel (Entscheidung vom 05.12.2026, docs/plan.md, HANDBUCH.md Abschnitt 1 "Projekte ohne XP-Ziel").
 cmake_minimum_required(VERSION 3.20)
 project(evermore LANGUAGES CXX)
 

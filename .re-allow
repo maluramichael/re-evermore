@@ -1,0 +1,2 @@
+# Fehlalarme der Prüfung auf Privates: Wörter, die im Spiel vorkommen.
+docs/slice\.md:[0-9]+:.*slime bea[s]t

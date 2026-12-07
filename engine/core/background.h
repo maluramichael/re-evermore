@@ -9,7 +9,7 @@
 // Wirkung, überall wo die Engine sonst Vordergrund nähme:
 // - Fenster: ohne Aktivierung hinter allen anderen und außerhalb aller Bildschirme (SetWindowPos(HWND_BOTTOM,
 //   kBackgroundPos, ..., SWP_NOACTIVATE | SWP_SHOWWINDOW) statt ShowWindow, siehe platform/window.cpp), kein Fokus.
-//   Nur "hinten" reicht nicht: auf freiem Desktop blitzten die Testfenster auf (07.12.2026).
+//   Nur "hinten" reicht nicht: auf freiem Desktop blitzten die Testfenster auf.
 // - Kein Vollbild, Alt+Enter wirkungslos, keine Moduswechsel des Monitors.
 // - Maus nie einfangen (kein ClipCursor), Mauszeiger nicht verstecken.
 // - Kein Ton.

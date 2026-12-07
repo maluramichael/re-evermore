@@ -37,7 +37,7 @@ struct DefaultBinding {
     std::string_view keys;
 };
 constexpr DefaultBinding kDefaults[] = {
-    // Vorgabe (06.12.2026): Pfeiltasten Steuerkreuz, WASD wie die Tastenraute des SNES-Pads (X oben, Y links,
+    // Vorgabe: Pfeiltasten Steuerkreuz, WASD wie die Tastenraute des SNES-Pads (X oben, Y links,
     // B unten, A rechts), Q/E Schultertasten.
     {Pad::Up, "Up"}, {Pad::Down, "Down"}, {Pad::Left, "Left"},   {Pad::Right, "Right"},
     {Pad::X, "W"},   {Pad::Y, "A"},       {Pad::B, "S"},         {Pad::A, "D"},

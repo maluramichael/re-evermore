@@ -1,6 +1,6 @@
 #pragma once
 // Einstellungen der Reiter, wie sie in launcher.ini stehen und an evermore.exe gehen. Jeder Startschalter der Engine
-// hat im Launcher einen Haken oder ein Feld (Vorgabe vom 06.12.2026, HANDBUCH.md Abschnitt 11): Wo ein Schalter dazukommt,
+// hat im Launcher einen Haken oder ein Feld (HANDBUCH.md Abschnitt 11): Wo ein Schalter dazukommt,
 // kommt er in Settings, in die Tabelle kSwitchControls und in kPages (launcher.cpp). Das hält tests/test_launcher.cpp:
 // ein Schalter aus app/options.cpp ohne Eintrag macht den Lauf rot.
 #include <string>

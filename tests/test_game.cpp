@@ -763,7 +763,7 @@ EVERMORE_TEST_DATA(game_flow_load_confirm) {
 }
 
 EVERMORE_TEST_DATA(game_flow_name_entry_fades) {
-    // Vorgabe vom 06.12.2026: der Übergang aus der Namenseingabe soll ein- und ausblenden wie das Original. Über den
+    // Vorgabe: der Übergang aus der Namenseingabe soll ein- und ausblenden wie das Original. Über den
     // Testkanal -keys mit der Belegung aus input.h (Enter = START, S = B): Namenseingabe ab 2173, ein Zeichen, Enter.
     // Erwartet wie im Orakel (.local/name/oracle_boy): schwarz bis zum Einblenden, Helligkeit 1 bis 15 Bild für Bild,
     // nach dem Ende 14 bis 1 Bild für Bild, ein schwarzes Bild, erst dann wechselt der Ablauf in den Vorspann.

@@ -18,7 +18,7 @@
 # (-shot), dann als JPEG nach docs/images/<name>.jpg. Der Ablauf ist deterministisch (fester Logik-Takt, -shot-at
 # spielt ohne Echtzeit), dieselbe Zeile ergibt dasselbe Bild.
 # Danach steht die Galerie zwischen <!-- gallery:start --> und <!-- gallery:end --> im README (zwei Spalten).
-# -Copy legt die Bilder zusätzlich mit Zeitstempel als Beleg ab (z. B. <Bilderordner>/).
+# -Copy legt die Bilder zusätzlich mit Zeitstempel als Beleg ab (z. B. ein Bilderordner außerhalb des Repos).
 param([string[]]$Only = @(), [string]$Copy = "", [switch]$Check)
 $ErrorActionPreference = "Stop"
 
@@ -96,7 +96,7 @@ $jpeg = [System.Drawing.Imaging.ImageCodecInfo]::GetImageEncoders() | Where-Obje
 $quality = [System.Drawing.Imaging.EncoderParameters]::new(1)
 $quality.Param[0] = [System.Drawing.Imaging.EncoderParameter]::new([System.Drawing.Imaging.Encoder]::Quality, [long]88)
 $stamp = Get-Date -Format "yyyyMMdd-HHmmss"
-# Bilder nie löschen (06.12.2026): Rohbilder und GIF-Einzelbilder wandern in den Screenshot-Ordner.
+# Bilder nie löschen: Rohbilder und GIF-Einzelbilder wandern nach .local/screenshots.
 $keep = Join-Path $repo ".local/screenshots/galerie/$stamp"
 New-Item -ItemType Directory -Force $keep | Out-Null
 

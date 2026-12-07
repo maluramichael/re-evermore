@@ -5,7 +5,7 @@
 // docs/plan.md) und die Zahl der Hilfen, am Ende "fertig, Hilfen: n" für kShowcaseLinger Sekunden, dann endet der
 // Lauf von selbst (mit hold erst beim Schließen). Ton nur auf
 // ausdrücklichen Wunsch. Filme (Logo, Titel, Vorspann) laufen ohne Ton im Zeitraffer, damit man gleich das Spielen
-// sieht (07.12.2026); die Takte bleiben dieselben. Nach einem Klick ins Fenster (nur er holt den Fokus)
+// sieht; die Takte bleiben dieselben. Nach einem Klick ins Fenster (nur er holt den Fokus)
 // verdoppeln + und halbieren - das Tempo, über kMaxShowcaseSpeed läuft er ungebremst ("max"). Bis 2x wird jedes
 // Logikbild gezeichnet, darüber höchstens rund 140 je Sekunde, damit das Zeichnen den Zeitraffer nicht bremst.
 #include <windows.h>

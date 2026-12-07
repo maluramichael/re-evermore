@@ -93,7 +93,7 @@ void progress(const std::string& key, long long done, long long total) {
 }  // namespace evermore::test
 
 // Harte Speichergrenze für den Testlauf (Job Object, gilt auch für gestartete Kindprozesse): Ein Test hat einmal
-// 105 GB belegt, während der Auftraggeber auf dem Rechner spielte. Vorgabe 4 GB, mit EVERMORE_TEST_MEM_MB änderbar. Der
+// 105 GB belegt, während auf dem Rechner gearbeitet wurde. Vorgabe 4 GB, mit EVERMORE_TEST_MEM_MB änderbar. Der
 // Job lebt bis zum Prozessende, der Griff wird absichtlich nicht geschlossen.
 void limit_test_memory() {
     std::size_t mb = 4096;
