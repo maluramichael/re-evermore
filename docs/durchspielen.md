@@ -1,0 +1,50 @@
+# Durchspielen: der Autopilot
+
+Der Autopilot spielt den Slice in einem Lauf vom Einschalten bis zum Ende (Playbook, HANDBUCH.md Abschnitt 30). Ins Spiel gehen nur Controller-Tasten auf demselben Weg wie von der Tastatur; er lädt keinen Stand, springt nicht und schreibt nichts in den Spielzustand. Lesen darf er ihn, um Tasten zu wählen. Der Weg steht in [loesungsweg.md](loesungsweg.md), die Ziele in `tests/playthrough/*.route` (Grammatik: `engine/autopilot/route.h`).
+
+## Aufruf
+
+```
+pwsh -File tools/build.ps1 -Filter autopilot                      # bauen und durchspielen (auch im Pre-Push-Hook)
+evermore.exe -rom <rom> -autopilot tests\playthrough              # kopflos, ohne Ton, Exitcode 0 oder 1
+evermore.exe -rom <rom> -autopilot tests\playthrough -shot a.bmp  # dazu je Wegmarke a-<marke>.bmp
+evermore.exe -rom <rom> -showcase -showcase-speed 4               # zuschauen (Abschnitt 31), nur der Auftraggeber
+```
+
+Im Test: `EVERMORE_PLAY_SHOTS=<ordner>` legt die Bilder der Wegmarken dorthin (sonst `.local/bin/autopilot`), `EVERMORE_PLAY_TO=<n>` spielt nur die ersten n Abschnitte. Einen Einstieg in der Mitte gibt es nicht: er bräuchte einen geladenen Stand.
+
+## Rot wird der Lauf, wenn
+
+- ein Ziel in seiner Zeitgrenze (Spielbilder) nicht erreicht ist,
+- eine Skript-VM anhält,
+- die Engine einen Zweig ohne Nachbau meldet (Figuren, Kampf, Tontreiber; der Tonchip rechnet stumm mit) oder der Vorspann ohne Übergabe endet,
+- eine bekannte Lücke nicht mehr vorkommt (dann aus der Route streichen).
+
+Beim Abbruch stehen Szene, Figuren, laufende Skripte und Inventar im Bericht, dazu ein Bild.
+
+Eine **bekannte Lücke** steht in der Routendatei ihres Abschnitts (`gap <meldung>`, mit Begründung). Sie wird bei jedem Lauf gemeldet, macht ihn aber nicht rot; jede andere Meldung tut das.
+
+## Stand je Abschnitt (07.12.2026)
+
+| Abschnitt | Inhalt | Slice-Schritte | Ende bei Spielbild |
+|---|---|---|---|
+| `01_start` | Logo, Titel, START, Name "Boy" | S1, S2, S4 | 2689 |
+| `02_vorspann` | Vorspann bis zur Kontrolle im Labor | S5, S6 | 18560 |
+| `03_bazooka` | Behälter, Bazooka, die Roboter erscheinen | S6, S7 | 19342 |
+| `04_ringmenue` | fünf Einträge des Statusrings, Waffe und Munition | S8 | 20786 |
+| `05_kampf` | beide Guardbots, Siegesszene | S7 | 22103 |
+| `06_flucht` | zweite Welle, Fluchtkapsel, Flug, Absturz, Dschungel, ein paar Schritte | S9, S10 | 25620 |
+
+Der ganze Lauf braucht rund 13 Sekunden. Hilfen: keine. God-Mode ist im Test eingeschaltet und hat nie eingegriffen.
+
+## Bekannte Lücken
+
+| Meldung | Wo | Bedeutung |
+|---|---|---|
+| `ESCAPE POD FLIGHT NOT BUILT YET` | Bild 23740 | der Mode-7-Flug ist ein schwarzes Ersatzbild (S9) |
+| `Steuerung nach Typ ($8FCB75)` | Bild 24280 | Wesen im Dschungel handeln noch nicht (S10) |
+| `Effektsatz $90:D9E1 ($90DCC7)` | Bild 25058 | ein Effekt im Dschungel fehlt (S10) |
+
+## Gefunden
+
+- Tontreiber, Zweig `$09A4` (`BBS $4F.6,$09AA`): im Spiel erreichte ihn der Vorspann bei Bild 7240, und der Ton blieb danach stumm. Die Abzüge enthalten kein solches Instrument, deshalb hatte es kein Test gemerkt. Nachgebaut, `audio_instrument_without_pitch_conversion` vergleicht mit dem echten Treiber.

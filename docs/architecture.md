@@ -17,6 +17,7 @@ Dependencies point downwards only.
 
 ```
 app/ launcher/ setup/          programs: evermore.exe, launcher, installer
+  engine/autopilot             plays a route with controller buttons, headless or in a viewing window
   engine/game                  session, game loop, flow of scenes, save slots, dev tools
   engine/scene  engine/debug   scenes (boot, name entry, load menu, intro, field), overlay and slot menu
   engine/script engine/sprite  script VM, actors, animation VM, sprite output
@@ -45,6 +46,7 @@ app/ launcher/ setup/          programs: evermore.exe, launcher, installer
 | `game` | session, `Game`, `Flow`, stages, save slots, input, clock |
 | `debug` | overlay, key help, slot menu (developer tools, not part of the game) |
 | `platform` | Win32 window, display modes and Alt+Enter, presenter, audio output |
+| `autopilot` | the route (`route`, goals read from text files), the pilot that chooses the buttons for the next frame from what it sees (`pilot`), the run with its limits and findings (`autopilot`), the state dump (`report`) and the viewing window (`showcase`) |
 
 ## Scenes
 
@@ -98,6 +100,16 @@ The logic is the only clock for picture and sound. `FrameClock` says how many lo
 - `game/headless` (`HeadlessRun`) plays one frame per pass without clock and picture. Scripted keys go to a window of its own that is never shown, so the real keyboard and focus cannot change the run. `-shot-at`, `-shots` and `-goto` use this one loop. It refuses a target before the frame it starts at, and captures never skip a film.
 - `Session` applies `-load`, then `-goto`, before the visible window exists. During this jump the game is muted (`GameSetup::muted`) and no film is skipped, so the sound chip does not run at all. `Game::unmute` then does the same as after any other jump. `-speed` takes effect when the window loop starts.
 
+## Autopilot
+
+`engine/autopilot` sits on top of `game` and uses only its public interface: it builds a `Game` from power-on, reads the running scene (`Flow::scene`, `FieldStage::script_map`, the name entry state, the ring) and answers with pad bits that go in as a keyboard state through `Game::update`, the same way real keys do. It never writes into a scene, loads no slot and jumps nowhere; there is no autopilot code in the scenes. The route is a list of goals per section in `tests/playthrough/NN_name.route` (grammar in `autopilot/route.h`), read at run time. Every goal has a limit in game frames.
+
+What the scenes cannot do they report through `Scene::report` (`SceneReport`): a halted script VM, the paths not rebuilt (`FieldActors::gaps`) and how often god mode prevented a death. `Flow::report` keeps the reports of the scenes it has left, and records the fallback after the prologue. The sound chip runs along without a device, so a driver path that is missing shows up too, and a notice the engine puts over the picture (`Scene::notice`) counts the same. The run fails on a limit, a halt or any such report, except the gaps a route section declares (`gap <message>`); those are listed on every run, and the run fails once one of them no longer appears.
+
+God mode (`GameSetup::god_mode`, `-godmode on`) is the only help: a hit that would kill the boy or the dog leaves them 1 HP (`combat::suffer` is unchanged, `Fight::suffer` applies it), and each time is counted.
+
+`autopilot/showcase` (`-showcase`) is the same run with a window: a spectator window (`WindowOptions::spectator`: never activated, not topmost, no full screen, no vertical sync so that fast forward draws every frame) on the tile given by `-showcase-window`, with the step of the route and the number of helps in the corner. It does not set background mode, reads and writes no ini, and plays sound only with `-showcase-sound` at speed 1.
+
 ## Test seams
 
 Tests drive the same classes the game uses, without a window, sound or real time:
@@ -121,8 +133,8 @@ Tests drive the same classes the game uses, without a window, sound or real time
 
 ## Programs
 
-- `evermore.exe` (`app/`): command line (`options`), window, session. `-shot`, `-shot-at` and `-shots` save pictures and exit (`tools/shots.ps1` uses the first two for the README gallery).
-- `re-evermore-launcher.exe` (`launcher/`): ROM choice and a tab for every setting of the engine. Each setting is a switch of `evermore.exe`; `launcher/settings` builds that command line (values escaped for `CommandLineToArgvW`) and holds the table of switches, controls and `launcher.ini` keys. Capture switches, `-quit` and `-background` are not saved. `tests/test_launcher.cpp` reads `app/options.cpp` and fails for a switch without a control or a stated exception, `tests/test_app.cpp` feeds the command line to the engine's parser.
+- `evermore.exe` (`app/`): command line (`options`), window, session. `-shot`, `-shot-at` and `-shots` save pictures and exit (`tools/shots.ps1` uses the first two for the README gallery). `-autopilot` and `-showcase` run the autopilot instead of a session; both refuse every other way to start or to feed keys.
+- `re-evermore-launcher.exe` (`launcher/`): ROM choice and a tab for every setting of the engine. Each setting is a switch of `evermore.exe`; `launcher/settings` builds that command line (values escaped for `CommandLineToArgvW`) and holds the table of switches, controls and `launcher.ini` keys. Capture switches, `-quit`, `-background`, `-autopilot` and the `-showcase` switches are not saved. `tests/test_launcher.cpp` reads `app/options.cpp` and fails for a switch without a control or a stated exception, `tests/test_app.cpp` feeds the command line to the engine's parser.
 - `re-evermore-setup.exe` (`setup/`): per-user installer, asks for the ROM.
 
 Whoever adds a module, moves code between layers or adds a setting updates this file in the same commit.

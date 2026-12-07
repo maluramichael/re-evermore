@@ -47,7 +47,12 @@ public:
         map_seam_ = std::move(seam);
         search_seam_ = std::move(search);
     }
+    // -godmode für jede Karte dieses Ablaufs (game/field_stage.h).
+    void set_god_mode(bool on);
     void step(std::uint16_t buttons);
+    // Was die laufende Szene und die verlassenen davor gemeldet haben (Scene::report); nur Diagnose, kein Teil
+    // eines Schnappschusses.
+    SceneReport report() const;
     const Scene& scene() const { return *scene_; }
     // Logikbilder seit dem Start des Ablaufs.
     std::size_t ticks() const { return inputs_.size(); }
@@ -87,6 +92,8 @@ private:
     std::unique_ptr<Scene> entry_;
     std::vector<std::uint16_t> inputs_;
     std::size_t entry_ticks_ = 0;
+    bool god_mode_ = false;
+    SceneReport past_;  // verlassene Szenen
 };
 
 }  // namespace evermore::game

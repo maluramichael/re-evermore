@@ -78,18 +78,27 @@ evermore.exe -rom <file> -start 72-erste-spielbare-karte                  # star
 - `-load` takes a slot (1 to 9) or a slot file and replays its inputs. Without `-room` and `-start` it uses the start the slot was saved from.
 - `-speed 1|2|4|8|16` sets the initial fast forward step (the keys + and - change it).
 
-The launcher offers every switch as a field or check box (the developer ones on its Developer tab), except `-check`, `-version` and `-help`. It remembers them in `launcher.ini`, except `-shot`, `-shot-at`, `-shots`, `-quit` and `-background`, which apply to one start only.
+The launcher offers every switch as a field or check box (the developer ones on its Developer tab), except `-check`, `-version` and `-help`. It remembers them in `launcher.ini`, except `-shot`, `-shot-at`, `-shots`, `-quit`, `-background`, `-autopilot` and the `-showcase` switches, which apply to one start only.
 
 The game starts with "Skip the intro" on: the logo and title build-up run to "Press START", and the prologue after the name entry runs to the first playable map (Esc skips a running film even with the setting off). The skipped frames are played exactly as the original plays them, just without waiting and drawing, so the game state is the same.
 
 Keys: arrows = D-pad, W = X, A = Y, S = B, D = A, Q/E = L/R, Enter = Start, Backspace = Select (changeable in `evermore.ini`). Developer keys for quick iteration: F1 overlay, P pause, Tab fast forward, + and - speed, F5 save and F10 load into the selected slot (1 to 9), Esc menu of the nine slots with preview image.
+
+### Autopilot
+
+The autopilot plays the part of the game that exists so far in one run, from power-on until the boy walks in the jungle again, using controller buttons only: no save states, no jumps, no changed game state. It fails when it does not arrive in time, when an event script stops or when the engine reports a path it has not rebuilt yet. The one gap it knows about and tolerates is the Mode 7 flight of the escape pod, which is still a black screen. Helps used: none. A god mode (`-godmode on`, nobody dies) is allowed for this RPG and is switched on in the test, but the run has not needed it. Details in [docs/durchspielen.md](docs/durchspielen.md) (German).
+
+```
+evermore.exe -rom <file> -autopilot tests\playthrough     # headless, silent, a few seconds, exit code 0 or 1
+evermore.exe -rom <file> -showcase -showcase-speed 4       # watch the same run in a window that never takes focus
+```
 
 The architecture (layers, modules, data flow) is described in [docs/architecture.md](docs/architecture.md).
 
 ## Layout
 
 ```
-engine/   engine library (core, rom, codec, world, gfx, platform)
+engine/   engine library (core, rom, codec, world, gfx, platform, game, autopilot)
 app/      evermore.exe
 launcher/ re-evermore-launcher.exe
 setup/    re-evermore-setup.exe

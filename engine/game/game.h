@@ -45,6 +45,7 @@ struct GameSetup {
     IntroSeam intro_seam;  // nur Vergleich mit dem Orakel (game/flow.h), leer im Spiel
     PassSeam map_seam;     // ebenso (scene/script_map.h)
     SearchSeam search_seam;
+    bool god_mode = false;  // -godmode: Junge und Hund sterben nicht (scene/player.h)
     // Sprung beim Start (-goto, -load): bis unmute() geht nichts an den Ton, auch kein Logikbild.
     bool muted = false;
 };

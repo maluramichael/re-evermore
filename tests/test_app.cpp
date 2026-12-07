@@ -188,6 +188,7 @@ EVERMORE_TEST(launcher_switches_accepted) {
     st.shot_at = 3450;
     st.quit = L"2.5";
     st.background = true;
+    st.god_mode = true;
     const std::vector<std::wstring> args = split_args(launcher::engine_args(L"x.sfc", st));
     const Options o = parse_options(args);
     check(o.error.empty(), "keine Meldung der Engine");
@@ -200,11 +201,34 @@ EVERMORE_TEST(launcher_switches_accepted) {
     const std::vector<std::wstring> series_args = split_args(launcher::engine_args(L"x.sfc", series));
     const Options s = parse_options(series_args);
     check(s.error.empty() && s.shots == std::vector<int>{70, 100}, "-shots angekommen");
-    // Jeder Schalter der Tabelle steht in einer der beiden Kommandozeilen.
+    // -autopilot spielt ab dem Einschalten: ohne Einstieg und andere Eingaben.
+    launcher::Settings fly;
+    fly.autopilot = L"C:\\Meine Spiele\\route";
+    fly.shot = L"a.bmp";
+    const std::vector<std::wstring> fly_args = split_args(launcher::engine_args(L"x.sfc", fly));
+    const Options a = parse_options(fly_args);
+    check(a.error.empty() && a.autopilot == fly.autopilot && a.background, "-autopilot angekommen, im Hintergrund");
+    fly.goto_frame = 5;
+    check(!parse_options(split_args(launcher::engine_args(L"x.sfc", fly))).error.empty(),
+          "-autopilot mit -goto wird abgelehnt");
+    check(o.god_mode && !a.god_mode, "-godmode angekommen");
+    launcher::Settings watch;
+    watch.showcase = true;
+    watch.showcase_window = L"-1280,0,640,560";
+    watch.showcase_speed = L"4";
+    watch.showcase_sound = true;
+    const std::vector<std::wstring> watch_args = split_args(launcher::engine_args(L"x.sfc", watch));
+    const Options w = parse_options(watch_args);
+    check(w.error.empty() && w.showcase && w.showcase_window == Rect{-1280, 0, 640, 560} && w.showcase_speed == 4 &&
+              w.showcase_sound && !w.background,
+          "-showcase mit Kachel, Tempo und Ton angekommen, ohne Hintergrundmodus");
+    // Jeder Schalter der Tabelle steht in einer der vier Kommandozeilen.
     std::string missing;
     for (const launcher::SwitchControl& c : launcher::kSwitchControls) {
         const bool in_args = std::find(args.begin(), args.end(), c.name) != args.end() ||
-                             std::find(series_args.begin(), series_args.end(), c.name) != series_args.end();
+                             std::find(series_args.begin(), series_args.end(), c.name) != series_args.end() ||
+                             std::find(fly_args.begin(), fly_args.end(), c.name) != fly_args.end() ||
+                             std::find(watch_args.begin(), watch_args.end(), c.name) != watch_args.end();
         if (!in_args) missing += " " + narrow(c.name);
     }
     check(missing.empty(), "jeder Schalter der Tabelle geht an die Engine" + missing);
@@ -218,6 +242,25 @@ EVERMORE_TEST(launcher_switches_accepted) {
     check(d.error.empty() && !d.room && d.start.empty() && d.goto_frame < 0 && d.keys_file.empty() && d.speed == 1 &&
               d.load.empty() && !d.mode,
           "Vorgaben des Launchers: kein Sprung, Tempo 1");
+}
+
+// Die Zahlen des Schaufensters an ihren Grenzen.
+EVERMORE_TEST(app_options_showcase_limits) {
+    const auto parse = [](const wchar_t* name, const wchar_t* value) {
+        return parse_options({L"-rom", L"x", L"-showcase", name, value});
+    };
+    for (const wchar_t* ok : {L"-32768,-32768,64,64", L"32767,32767,16384,16384", L"0,0,640,560"})
+        check(parse(L"-showcase-window", ok).error.empty(), "-showcase-window " + narrow(ok));
+    for (const wchar_t* bad : {L"-32769,0,64,64", L"0,32768,64,64", L"0,0,63,64", L"0,0,64,16385", L"0,0,64",
+                               L"0,0,64,64,1", L"a,0,64,64", L"0,0,64,", L""})
+        check(!parse(L"-showcase-window", bad).error.empty(), "abgelehnt: -showcase-window " + narrow(bad));
+    check(parse(L"-showcase-speed", L"1").showcase_speed == 1 && parse(L"-showcase-speed", L"64").showcase_speed == 64,
+          "-showcase-speed 1 und 64");
+    for (const wchar_t* bad : {L"0", L"65", L"-1", L"2x", L""})
+        check(!parse(L"-showcase-speed", bad).error.empty(), "abgelehnt: -showcase-speed " + narrow(bad));
+    check(!parse_options({L"-rom", L"x", L"-showcase-sound"}).error.empty(), "-showcase-sound ohne -showcase");
+    check(!parse_options({L"-showcase"}).error.empty(), "-showcase ohne -rom");
+    check(!parse_options({L"-rom", L"x", L"-showcase", L"-load", L"1"}).error.empty(), "-showcase mit -load");
 }
 
 EVERMORE_TEST(launcher_escapes_values) {

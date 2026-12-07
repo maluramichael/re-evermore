@@ -7,10 +7,14 @@
 
 #include <chrono>
 #include <exception>
+#include <filesystem>
+#include <format>
 #include <memory>
 #include <string>
 #include <vector>
 
+#include "autopilot/autopilot.h"
+#include "autopilot/showcase.h"
 #include "core/background.h"
 #include "core/log.h"
 #include "game/session.h"
@@ -18,6 +22,7 @@
 #include "options.h"
 #include "platform/win32_util.h"
 #include "platform/window.h"
+#include "re/mem_limit.h"
 #include "rom/rom_check.h"
 #include "world/room.h"
 
@@ -25,10 +30,11 @@ using namespace evermore;
 
 namespace {
 
-// Fehler sichtbar machen: im Hintergrundmodus nur ins Log (keine MessageBox, HANDBUCH.md Abschnitt 18).
-void report(const std::string& text) {
+// Fehler sichtbar machen: im Hintergrundmodus und im Schaufenster nur ins Log (keine MessageBox, HANDBUCH.md
+// Abschnitte 18 und 31).
+void report(const std::string& text, bool quiet = false) {
     log_line(text);
-    if (!background_mode()) MessageBoxW(nullptr, widen(text).c_str(), L"re-evermore", MB_OK | MB_ICONWARNING);
+    if (!quiet && !background_mode()) MessageBoxW(nullptr, widen(text).c_str(), L"re-evermore", MB_OK | MB_ICONWARNING);
 }
 
 // -shot ohne -shot-at und -shots: die ganze Karte über die PPU, Ausschnitt für Ausschnitt.
@@ -53,6 +59,41 @@ int shoot_frames(const Options& o, game::Session& session) {
     return ok ? 0 : 1;
 }
 
+// -autopilot: ohne Fenster und Tongerät; -showcase: derselbe Lauf im Zuschauerfenster. Bericht ins Protokoll.
+// Keiner liest oder schreibt eine ini.
+int fly(const Options& o, std::vector<std::uint8_t> rom) {
+    re::limit_memory("EVERMORE_TEST_MEM_MB");  // Speichergrenze wie bei Tests (HANDBUCH.md Abschnitte 18 und 31)
+    const game::GameData data(std::move(rom), Sram{});
+    autopilot::Options a;
+    a.route = o.autopilot.empty() ? autopilot::default_route(exe_dir()) : std::filesystem::path(o.autopilot);
+    if (a.route.empty()) return report("No route folder next to the program (playthrough)", true), 1;
+    a.god_mode = o.god_mode;
+    a.logic_hz = o.logic_hz;
+    a.log = [](const std::string& line) { log_line("Autopilot: " + line); };
+    if (!o.shot.empty())
+        a.picture = [&o](const std::string& name, const Image& img) {
+            const std::wstring file = shot_file(o.shot, widen(name));
+            if (!save_bmp(img, file)) log_line("Could not write " + narrow(file));
+        };
+    autopilot::ShowcaseOptions watch;
+    watch.window = o.showcase_window;
+    watch.speed = o.showcase_speed;
+    watch.sound = o.showcase_sound;
+    watch.visible = !o.hidden;
+    watch.quit_after = o.quit_after;
+    const autopilot::Result r = o.showcase ? autopilot::showcase(data, a, watch) : autopilot::play(data, a);
+    for (const std::string& gap : r.gaps) log_line("Autopilot: ohne Nachbau: " + gap);
+    for (const std::string& gap : r.known) log_line("Autopilot: bekannte Lücke: " + gap);
+    for (const std::string& gap : r.stale) log_line("Autopilot: Lücke geschlossen, aus der Route streichen: " + gap);
+    if (!r.failure.empty()) log_line("Autopilot: " + r.failure + "\n" + r.state);
+    log_line(std::format("Autopilot: {} nach {} Bildern in {:.1f} s, god mode griff {} Mal ein",
+                         r.stopped   ? "abgebrochen"
+                         : r.clean() ? "durchgespielt"
+                                     : "nicht bestanden",
+                         r.frames, r.seconds, r.spared));
+    return r.stopped || r.clean() ? 0 : 1;
+}
+
 game::SessionOptions session_options(const Options& o, std::vector<std::uint8_t> rom) {
     game::SessionOptions s;
     s.rom = std::move(rom);
@@ -66,6 +107,7 @@ game::SessionOptions session_options(const Options& o, std::vector<std::uint8_t>
     s.load = o.load;
     s.goto_frame = o.goto_frame;
     s.speed = o.speed;
+    s.god_mode = o.god_mode;
     // Standard: Film überspringen; unbeaufsichtigte Läufe spielen wie das Original (Tests, Galerie). Aufnahmen zählen
     // Bilder des Ablaufs und überspringen nie, auch nicht mit -skipintro on (der Launcher gibt es mit).
     const bool capture = o.shot_at >= 0 || !o.shots.empty();
@@ -113,10 +155,11 @@ int run(const Options& o) {
     std::vector<std::uint8_t> rom;
     const RomCheck c = load_rom(o.rom, rom);
     log_line("ROM " + narrow(o.rom) + ": " + describe(c));
-    if (c.status == RomStatus::Missing) return report(describe(c)), 3;
-    if (c.status != RomStatus::Supported) return report(describe(c)), 2;
+    if (c.status == RomStatus::Missing) return report(describe(c), o.showcase), 3;
+    if (c.status != RomStatus::Supported) return report(describe(c), o.showcase), 2;
     if (o.check_only) return 0;
     const bool frame_shots = o.shot_at >= 0 || !o.shots.empty();
+    if (o.showcase || !o.autopilot.empty()) return fly(o, std::move(rom));
     if (!o.shot.empty() && !frame_shots) return shoot_room(o, rom);
     std::string err;
     const auto session = game::Session::create(session_options(o, std::move(rom)), err);
@@ -138,13 +181,13 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, LPWSTR, int) {
     log_open(exe_dir() + L"\\evermore.log");
     log_line("re-evermore " EVERMORE_VERSION);
     if (!o.error.empty()) {
-        report("Command line: " + narrow(o.error));
+        report("Command line: " + narrow(o.error), o.showcase);
         return 1;
     }
     try {
         return run(o);
     } catch (const std::exception& e) {
-        report(std::string("Error: ") + e.what());
+        report(std::string("Error: ") + e.what(), o.showcase);
         return 1;
     }
 }

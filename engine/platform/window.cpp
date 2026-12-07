@@ -39,8 +39,9 @@ int fitting_scale(int work_w, int work_h, int frame_w, int frame_h, int virt_w, 
     return std::max(1, std::min(kw, kh));
 }
 
-ShowPlan show_plan(bool visible, bool background) {
+ShowPlan show_plan(bool visible, bool background, bool spectator) {
     if (!visible) return ShowPlan::Hidden;
+    if (spectator) return ShowPlan::TopNoActivate;
     return background ? ShowPlan::BottomNoActivate : ShowPlan::Normal;
 }
 
@@ -70,10 +71,13 @@ Window::Window(const WindowOptions& options) : options_(options) {
     }
     RECT r = {0, 0, cw, ch};
     AdjustWindowRectExForDpi(&r, kWindowStyle, FALSE, 0, GetDpiForSystem());
-    hwnd_ = CreateWindowExW(0, kClassName, options.title.c_str(), kWindowStyle, CW_USEDEFAULT, CW_USEDEFAULT,
-                            r.right - r.left, r.bottom - r.top, nullptr, nullptr, GetModuleHandleW(nullptr), this);
+    // WS_EX_APPWINDOW: ohne ihn fehlt ein Fenster mit WS_EX_NOACTIVATE in der Taskleiste.
+    const DWORD extended = options.spectator ? WS_EX_NOACTIVATE | WS_EX_APPWINDOW : 0;
+    const Rect outer = options.bounds.value_or(Rect{CW_USEDEFAULT, CW_USEDEFAULT, r.right - r.left, r.bottom - r.top});
+    hwnd_ = CreateWindowExW(extended, kClassName, options.title.c_str(), kWindowStyle, outer.x, outer.y, outer.w,
+                            outer.h, nullptr, nullptr, GetModuleHandleW(nullptr), this);
     if (!hwnd_) throw std::runtime_error("CreateWindowExW failed");
-    plan_ = show_plan(options.visible, background);
+    plan_ = show_plan(options.visible, background, options.spectator);
     switch (plan_) {
         case ShowPlan::Hidden:
             break;
@@ -85,6 +89,9 @@ Window::Window(const WindowOptions& options) : options_(options) {
             // Nicht ShowWindow: das erste ShowWindow eines Prozesses ersetzt Windows durch die Startangabe des
             // Aufrufers (aus der Shell SW_SHOWNORMAL) und aktiviert dann doch (HANDBUCH.md Abschnitt 18).
             SetWindowPos(hwnd_, HWND_BOTTOM, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW);
+            break;
+        case ShowPlan::TopNoActivate:
+            SetWindowPos(hwnd_, HWND_TOP, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW);
             break;
     }
     if (options.start_mode != DisplayMode::Window) set_mode(options.start_mode);
@@ -109,6 +116,7 @@ std::string Window::renderer() const {
 
 bool Window::modes_allowed() const {
     // Im Hintergrundmodus nie Vollbild (Abschnitt 18); unsichtbare Testfenster dürfen es durchspielen.
+    if (options_.spectator) return false;
     return !background_mode() || (options_.test_modes && !IsWindowVisible(hwnd_));
 }
 
@@ -160,6 +168,7 @@ void Window::redraw() {
     auto create = [&]() {
         try {
             presenter_ = make_presenter(options_.renderer, hwnd_);
+            presenter_->set_vsync(!options_.spectator);
             log_line("Anzeige: " + presenter_->describe());
         } catch (const std::exception& e) {
             presenter_failed_ = true;

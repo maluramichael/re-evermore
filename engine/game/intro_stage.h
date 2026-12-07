@@ -41,6 +41,7 @@ public:
     // Am Ende des Vorspanns: Speicher der VM und Bank $7F der Karte 70 (für die Kartenszene als WRAM-Abbild).
     std::shared_ptr<const SceneCarry> carry() const override;
     std::unique_ptr<Scene> clone() const override;
+    SceneReport report() const override;
 
     const IntroScene& scene() const { return *scene_; }
 

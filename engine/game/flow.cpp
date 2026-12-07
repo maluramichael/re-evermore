@@ -1,5 +1,6 @@
 #include "game/flow.h"
 
+#include <algorithm>
 #include <type_traits>
 #include <utility>
 
@@ -14,6 +15,23 @@ namespace evermore::game {
 // stattdessen nach.
 static_assert(std::is_copy_constructible_v<NameStage>);
 static_assert(std::is_copy_constructible_v<LoadMenuStage>);
+
+namespace {
+
+constexpr const char* kNoHandover = "Vorspann: Karte 70 ohne Übergabe (Rückfall)";
+
+void merge(SceneReport& into, const SceneReport& from) {
+    if (into.halt.empty()) into.halt = from.halt;
+    for (const std::string& gap : from.gaps)
+        if (std::find(into.gaps.begin(), into.gaps.end(), gap) == into.gaps.end()) into.gaps.push_back(gap);
+    into.spared += from.spared;
+}
+
+void apply_god_mode(Scene& s, bool on) {
+    if (s.kind() == SceneKind::Field) static_cast<FieldStage&>(s).set_god_mode(on);
+}
+
+}  // namespace
 
 Flow::Flow(const GameData& data, std::unique_ptr<Scene> first, IntroSeam seam)
     : data_(data), seam_(std::move(seam)), origin_(first->clone()), scene_(std::move(first)), entry_(scene_->clone()) {}
@@ -61,7 +79,7 @@ std::unique_ptr<Scene> Flow::after_intro(const Scene& s) const {
     // Rückfall, wo der Nachbau des Vorspanns vorher endet: sichtbar an der Stelle, an der das Original den Spieler
     // übernimmt (Prüfpunkt 72-erste-spielbare-karte), mit dem Lied der Karte sofort, statt schwarz und still
     // weiterzumachen.
-    log_line("Vorspann: Karte 70 ohne Übergabe (Rückfall)");
+    log_line(kNoHandover);
     FieldStage::Start start;
     start.first_frame = s.next_first_frame();
     start.camera_x = kIntroEndCameraX;
@@ -86,7 +104,23 @@ std::unique_ptr<Scene> Flow::field_scene(const Scene& s) const {
     return std::make_unique<FieldStage>(*room, start);
 }
 
+void Flow::set_god_mode(bool on) {
+    god_mode_ = on;
+    apply_god_mode(*scene_, on);
+}
+
+SceneReport Flow::report() const {
+    SceneReport r = past_;
+    merge(r, scene_->report());
+    return r;
+}
+
 void Flow::enter(std::unique_ptr<Scene> next) {
+    merge(past_, scene_->report());
+    if (scene_->kind() == SceneKind::Intro && next->kind() == SceneKind::Field &&
+        !static_cast<const FieldStage&>(*next).handed_over())
+        merge(past_, {{}, {kNoHandover}, 0});
+    apply_god_mode(*next, god_mode_);
     log_line(std::string("Szene ") + next->name() + " ab Bild " + std::to_string(next->frame()));
     scene_ = std::move(next);
     entry_ = scene_->clone();
@@ -137,6 +171,7 @@ void Flow::replay(const std::vector<std::uint16_t>& inputs) {
     entry_ = scene_->clone();
     inputs_.clear();
     entry_ticks_ = 0;
+    past_ = {};
     for (const std::uint16_t b : inputs) step(b);
 }
 

@@ -60,6 +60,12 @@ SceneExit IntroStage::exit() const {
     return scene_->done() || !scene_->script().error.empty() ? SceneExit::Field : SceneExit::None;
 }
 
+SceneReport IntroStage::report() const {
+    const FieldActors& figures = scene_->actors();
+    const std::string& halt = scene_->script().error.empty() ? figures.error() : scene_->script().error;
+    return {halt, figures.gaps(), 0};
+}
+
 std::shared_ptr<const SceneCarry> IntroStage::carry() const {
     // Nur am regulären Ende: wo der Nachbau abbricht, ist der Stand nicht der des Originals (Rückfall im Ablauf).
     if (!scene_->done()) return nullptr;

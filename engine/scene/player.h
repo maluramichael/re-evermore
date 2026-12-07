@@ -15,6 +15,7 @@
 // steht es still) und nur während eines Aufrufs Abbild, Karte, Tastenstand, Figur in Arbeit und Merkwerte. Das Abbild
 // kommt mit jedem Aufruf, damit Kopien der Szene (Schnappschüsse) ihr eigenes behalten. Daraus macht
 // scene/player_snes OAM und Sprite-VRAM. Kein Aufruf wirft: eine kaputte Figurenkette hält an wie eine VM.
+#include <algorithm>
 #include <cstdint>
 #include <functional>
 #include <optional>
@@ -128,11 +129,18 @@ public:
     const std::vector<FieldEvent>& events() const { return events_; }
     int unsupported() const { return unsupported_; }
     const std::string& last_unsupported() const { return last_unsupported_; }
+    // Alle verschiedenen Orte seit Beginn der Szene, in der Reihenfolge des ersten Auftretens.
+    const std::vector<std::string>& gaps() const { return gaps_; }
+    // Schalter für Tests und Entwicklung (-godmode, Autopilot): ein Treffer, der Junge oder Hund töten würde,
+    // lässt ihnen 1 KP. Sonst ändert er nichts. spared() zählt diese Treffer.
+    bool god_mode = false;
+    int spared() const { return spared_; }
     // Fehler im Abbild (Kette ohne Ende, Abbild zu kurz); danach machen tick() und pass() nichts mehr.
     const std::string& error() const { return error_; }  // Ort des letzten Zweigs ohne Nachbau
     // Zweig ohne Nachbau zählen (unsupported(), last_unsupported()); auch für Steuerer.
     void note(std::string where) {
         ++unsupported_;
+        if (std::find(gaps_.begin(), gaps_.end(), where) == gaps_.end()) gaps_.push_back(where);
         last_unsupported_ = std::move(where);
     }
 
@@ -241,6 +249,8 @@ private:
     std::vector<AnimSound> sounds_;
     int unsupported_ = 0;
     std::string last_unsupported_;
+    std::vector<std::string> gaps_;
+    int spared_ = 0;
     std::string error_;
     ActorSteering* steering_ = nullptr;
     std::vector<std::uint16_t> pending_moved_;  // Steuerblöcke des laufenden Takts für ActorSteering::moved

@@ -87,6 +87,7 @@ struct PresenterD3D11::Impl {
     int frame_w = 0, frame_h = 0, target_w = 0, target_h = 0, swap_w = 0, swap_h = 0;
     bool exclusive = false;
     bool lost = false;
+    bool vsync = true;
 
     bool make_device(D3D_DRIVER_TYPE type) {
         static const D3D_FEATURE_LEVEL levels[] = {D3D_FEATURE_LEVEL_11_1, D3D_FEATURE_LEVEL_11_0,
@@ -269,8 +270,12 @@ bool PresenterD3D11::draw(const Image& frame, int target_w, int target_h, const 
     if (FAILED(d.swap->GetBuffer(0, IID_PPV_ARGS(&back)))) return fail();
     d.ctx->CopyResource(back.Get(), d.target.Get());
     // Im Hintergrundmodus ohne Warten auf den Bildwechsel, damit Tests nicht am Monitor hängen.
-    if (FAILED(d.swap->Present(background_mode() ? 0 : 1, 0))) return fail();
+    if (FAILED(d.swap->Present(background_mode() || !d.vsync ? 0 : 1, 0))) return fail();
     return true;
+}
+
+void PresenterD3D11::set_vsync(bool on) {
+    d_->vsync = on;
 }
 
 bool PresenterD3D11::lost() const {

@@ -32,6 +32,7 @@ Game::Game(const GameData& data, std::unique_ptr<Scene> first, GameSetup setup)
       flow_(std::make_unique<Flow>(data, std::move(first), setup_.intro_seam)),
       slots_(setup_.devstate_dir, setup_.start, setup_.rom) {
     flow_->set_map_seam(setup_.map_seam, setup_.search_seam);
+    flow_->set_god_mode(setup_.god_mode);
     if (setup_.skip_intro) flow_->skip_film();
     jumped();
 }
@@ -179,6 +180,7 @@ bool Game::load_slot() {
     load_ = std::make_unique<PendingLoad>(
         PendingLoad{slot, std::make_unique<Flow>(data_, flow_->origin().clone(), setup_.intro_seam), std::move(reader),
                     std::nullopt});
+    load_->flow->set_god_mode(setup_.god_mode);
     debug_.loading = true;
     debug_.menu = false;
     set_message("LOADING " + slot_text(slot));

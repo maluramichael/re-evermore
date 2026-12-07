@@ -31,7 +31,9 @@ public:
     // Holt die Tondaten einmal aus der ROM (audio::extract_songs); danach liest der Ton die ROM nicht mehr.
     // device = false (Tests): Ton ohne Ausgabegerät, auch im Hintergrundmodus, abzuholen über samples().
     // logic_hz: Logikschritte je Sekunde, wie der Ablauf sie rechnet (-hz).
-    explicit GameAudio(const std::vector<std::uint8_t>& rom, bool device = true, int logic_hz = kDefaultLogicHz);
+    // demanded: das Gerät auch im Hintergrundmodus öffnen (-showcase-sound).
+    explicit GameAudio(const std::vector<std::uint8_t>& rom, bool device = true, int logic_hz = kDefaultLogicHz,
+                       bool demanded = false);
     ~GameAudio() override;
     GameAudio(const GameAudio&) = delete;
     GameAudio& operator=(const GameAudio&) = delete;

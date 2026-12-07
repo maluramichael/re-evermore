@@ -37,6 +37,8 @@ EVERMORE_TEST(window_show_plan) {
     check(show_plan(false, true) == ShowPlan::Hidden, "unsichtbar auch im Hintergrundmodus");
     check(show_plan(true, false) == ShowPlan::Normal, "sichtbar ohne Hintergrundmodus: normal");
     check(show_plan(true, true) == ShowPlan::BottomNoActivate, "Hintergrundmodus: hinten, ohne Aktivierung");
+    check(show_plan(true, false, true) == ShowPlan::TopNoActivate && show_plan(false, false, true) == ShowPlan::Hidden,
+          "Zuschauerfenster: vorn ohne Aktivierung, versteckt bleibt versteckt");
 }
 
 EVERMORE_TEST(window_invisible_lifecycle) {

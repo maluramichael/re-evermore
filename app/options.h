@@ -11,6 +11,13 @@ namespace evermore {
 
 struct Options {
     bool background = false;  // -background: Hintergrundmodus, setzt EVERMORE_BACKGROUND für Kindprozesse
+    bool god_mode = false;    // -godmode on|off: Junge und Hund sterben nicht (game/game.h)
+    // Schaufenster (HANDBUCH.md Abschnitt 31, engine/autopilot/showcase.h): -showcase spielt die Route sichtbar in
+    // einem Fenster ohne Fokus; die Route ist die neben dem Programm oder die von -autopilot.
+    // -showcase-window <x>,<y>,<b>,<h>: Außenmaß in echten Pixeln; -showcase-speed 1..64; -showcase-sound: Ton.
+    bool showcase = false;
+    bool showcase_sound = false;
+    bool hidden = false;      // -background ausdrücklich: auch das Schaufenster bleibt versteckt
     double quit_after = -1;   // -quit <s>: nach s Sekunden beenden (unbeaufsichtigte Läufe), setzt -background
     std::wstring rom;         // -rom <datei>: ROM prüfen; mit -check nur prüfen und beenden
     bool check_only = false;  // -check
@@ -30,11 +37,13 @@ struct Options {
     // -sram <datei.srm> Spielstände, -keys "<bild>:<taste>[:<bilder>],..." Testkanal für Tasten.
     std::string start;
     int logic_hz = 60;
+    int showcase_speed = 1;
     std::wstring sram;
     std::string keys;
     // Schneller Einstieg zum Iterieren (engine/game/headless.h): alles kopflos, ohne Echtzeit, Bild und Ton.
     std::wstring keys_file;  // -keys @<datei>: die Tastenliste aus einer Datei statt aus der Kommandozeile
     int goto_frame = -1;     // -goto <bild>: bis zu diesem Bild vorspielen, dann normal im Fenster weiter
+    std::optional<Rect> showcase_window;
     std::vector<int> shots;  // -shots <bild,...> mit -shot: je Bild <name>-<bild>.bmp in einem Lauf, aufsteigend
     std::wstring load;       // -load <1 bis 9|datei>: mit diesem Entwickler-Spielstand beginnen (game/dev_slots.h)
     int speed = 1;           // -speed 1|2|4|8|16: Startstufe des Zeitraffers (debug/debug_keys.h)
@@ -42,6 +51,10 @@ struct Options {
     // -skipintro on|off: Logo, Titelaufbau und Vorspann überspringen (game/game.h). Ohne Angabe: an, im
     // Hintergrundmodus (Tests, Galerie) aus, damit der Ablauf wie im Original bleibt.
     std::optional<bool> skip_intro;
+    // -autopilot <ordner>: die Route dieses Ordners (tests/playthrough) ab dem Einschalten kopflos durchspielen und
+    // beenden (engine/autopilot), Exitcode 0 nur ohne Abbruch und ohne Zweig ohne Nachbau. Setzt -background; mit
+    // -shot <datei.bmp> je Wegmarke <name>-<marke>.bmp.
+    std::wstring autopilot;
     std::wstring error;  // nicht leer: Aufruf fehlerhaft
 };
 
@@ -51,6 +64,8 @@ Options parse_options(const std::vector<std::wstring>& args);
 const char* usage_text();
 // Dateiname eines Bildes der Reihe -shots: "a.bmp" und 70 ergeben "a-70.bmp".
 std::wstring shot_file(const std::wstring& shot, int frame);
+// Ebenso mit einem Namen: "a.bmp" und "02-labor" ergeben "a-02-labor.bmp".
+std::wstring shot_file(const std::wstring& shot, const std::wstring& tag);
 
 // Name eines Anzeigemodus wie auf der Kommandozeile und in evermore.ini ("window", "borderless", "exclusive").
 std::optional<DisplayMode> parse_display_mode(const std::wstring& v);

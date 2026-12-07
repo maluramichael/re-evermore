@@ -35,6 +35,7 @@ struct SessionOptions {
     std::wstring load;                // -load: Platz 1 bis 9 oder Platzdatei (game/startup.h)
     int goto_frame = -1;              // -goto: bis zu diesem Bild kopflos vorspielen
     int speed = 1;                    // -speed: Startstufe des Zeitraffers
+    bool god_mode = false;            // -godmode (game/game.h)
 };
 
 class Session {

@@ -31,6 +31,7 @@ std::wstring developer_args(const Settings& st) {
     if (st.goto_frame >= 0) a += L" -goto " + std::to_wstring(st.goto_frame);
     if (!st.keys_file.empty()) a += text_arg(L"-keys", L"@" + st.keys_file);
     if (st.load > 0) a += L" -load " + std::to_wstring(st.load);
+    if (st.god_mode) a += L" -godmode on";
     a += L" -speed " + std::to_wstring(debug::kSpeeds[speed_index(st.speed)]);
     return a;
 }
@@ -44,6 +45,12 @@ std::wstring capture_args(const Settings& st) {
     if (!st.shots.empty()) a += text_arg(L"-shots", st.shots);
     if (!st.quit.empty()) a += text_arg(L"-quit", st.quit);
     if (st.background) a += L" -background";
+    if (!st.autopilot.empty()) a += text_arg(L"-autopilot", st.autopilot);
+    if (!st.showcase) return a;
+    a += L" -showcase";
+    if (!st.showcase_window.empty()) a += text_arg(L"-showcase-window", st.showcase_window);
+    if (!st.showcase_speed.empty()) a += text_arg(L"-showcase-speed", st.showcase_speed);
+    if (st.showcase_sound) a += L" -showcase-sound";
     return a;
 }
 
@@ -85,6 +92,7 @@ Settings read_settings(const std::wstring& ini) {
     st.speed = static_cast<int>(speed_index(get(L"speed", 0)));
     st.load = std::clamp(get(L"load", 0), 0, debug::kDevSlots);
     st.sram = ini_text(ini, L"sram");
+    st.god_mode = get(L"godmode", 0) != 0;
     return st;
 }
 
@@ -106,6 +114,7 @@ void save_settings(const std::wstring& ini, const std::wstring& rom, const Setti
     put(L"speed", std::to_wstring(st.speed));
     put(L"load", std::to_wstring(st.load));
     put(L"sram", st.sram);
+    put(L"godmode", st.god_mode ? L"1" : L"0");
 }
 
 }  // namespace evermore::launcher

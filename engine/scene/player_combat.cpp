@@ -16,7 +16,8 @@ void FieldActors::attack(std::uint16_t address, ActorBlock& b) {
 void FieldActors::hit_reactions(std::uint16_t address, ActorBlock& b) {
     Fight f = fight();
     if (b.get(ActorWord::Flags) & combat::kHitPending) {
-        const Suffered hit = f.suffer(address, b);
+        const Suffered hit = f.suffer(address, b, god_mode);
+        spared_ += hit.spared;
         if (hit.script) events_.push_back({FieldEvent::Kind::Struck, *hit.script, address});
         if (hit.hud) events_.push_back({FieldEvent::Kind::HudHp, 0, address});
         if (hit.action) start_action(b, hit.action);

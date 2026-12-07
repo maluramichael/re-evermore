@@ -1,0 +1,10 @@
+# Einschalten, Logo und Titel ansehen, START, Namen eingeben.
+step 1
+wait press-start limit=2500
+step 2
+shot press-start
+press start until name-entry limit=600
+step 4
+wait frames 150
+shot name-eingabe
+name Boy limit=900

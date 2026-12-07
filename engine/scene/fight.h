@@ -36,6 +36,7 @@ struct Suffered {
     std::uint16_t action = 0;  // Eintrag der Aktionstabelle, 0 = keiner
     std::optional<std::uint16_t> script;
     bool hud = false;
+    bool spared = false;  // immortal hat den Tod verhindert
 };
 
 // Was der Tod auslöst: die Todesanimation und das Todesskript (+$68 Bit 9, Nummer aus +$66).
@@ -61,7 +62,8 @@ public:
     // Besitzer). true, wenn der Angriff verbraucht ist (ein Geschoss hat getroffen).
     bool resolve(const Blow& blow, ActorBlock& attacker);
     // $8FC185 für eine Figur mit anstehendem Schaden: HP, Zahl über dem Kopf, Flags und Reaktion.
-    Suffered suffer(std::uint16_t address, ActorBlock& block);
+    // immortal (god mode): Junge und Hund behalten mindestens 1 KP.
+    Suffered suffer(std::uint16_t address, ActorBlock& block, bool immortal = false);
     // $8FC150 nach einem Fehlschlag: Eintrag der Ausweich-Animation, 0 = keine; ohne sie steht "daneben" über ihr.
     std::uint16_t evade(std::uint16_t address, ActorBlock& block);
     // $9084C4 (Befehl $4F bei HP 0): Todesskript, dann für ein Monster Erfahrung, Geld und Beutewurf (mit Beute wird

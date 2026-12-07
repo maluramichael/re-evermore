@@ -60,6 +60,9 @@ public:
     // Die Kartenansicht kopiert sich; das Spiel spielt seine Eingaben vom Eintritt an nach (die Skriptbefehle zeigen
     // auf die Szene).
     std::unique_ptr<Scene> clone() const override;
+    SceneReport report() const override;
+    // -godmode (FieldActors::god_mode), auch für Schnappschüsse; ohne Wirkung in der Kartenansicht.
+    void set_god_mode(bool on);
 
     // NOLINTNEXTLINE(bugprone-unchecked-optional-access): Konstruktoren setzen genau play_ oder view_.
     const Field& field() const { return play_ ? play_->field() : view_->field; }
@@ -81,6 +84,7 @@ public:
 
 private:
     PassSeam pass_seam_;
+    bool god_mode_ = false;
     SearchSeam search_seam_;
     std::shared_ptr<const ScriptMap> base_;  // letzte gemerkte Kopie des Spiels, leer: nur der Eintritt
     // Stand beim Eintritt ins Spiel, unveränderlich: daraus entsteht die Szene, und clone() spielt von dort nach.

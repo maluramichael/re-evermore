@@ -42,6 +42,7 @@ KeyMap key_map(const std::filesystem::path& exe_dir) {
 GameSetup game_setup(const SessionOptions& o, const GameData& data, GameAudio& audio) {
     GameSetup setup;
     setup.logic_hz = o.logic_hz;
+    setup.god_mode = o.god_mode;
     setup.keys = key_map(o.exe_dir);
     setup.devstate_dir = devstate_dir(o.exe_dir);
     // Plätze gehören zur ROM: SHA1 der kopflosen Bytes, wie rom/rom_check ihn bildet.

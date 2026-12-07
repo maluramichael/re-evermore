@@ -1,8 +1,10 @@
 #include "options.h"
 
 #include <algorithm>
+#include <array>
 #include <cwchar>
 
+#include "autopilot/showcase.h"
 #include "debug/debug_keys.h"
 
 namespace evermore {
@@ -19,9 +21,13 @@ const wchar_t* display_mode_name(DisplayMode m) {
 }
 
 std::wstring shot_file(const std::wstring& shot, int frame) {
+    return shot_file(shot, std::to_wstring(frame));
+}
+
+std::wstring shot_file(const std::wstring& shot, const std::wstring& tag) {
     std::wstring stem = shot;
     if (stem.size() >= 4 && _wcsicmp(stem.c_str() + stem.size() - 4, L".bmp") == 0) stem.resize(stem.size() - 4);
-    return stem + L"-" + std::to_wstring(frame) + L".bmp";
+    return stem + L"-" + tag + L".bmp";
 }
 
 const char* usage_text() {
@@ -30,7 +36,10 @@ const char* usage_text() {
            "-room <0..126>  -shot <file.bmp>  -shot-at <frame>  -shots <frame,frame,...>\n"
            "-start <checkpoint>  -goto <frame>  -load <1..9|file>  -speed 1|2|4|8|16\n"
            "-keys <frame>:<key>[:<frames>],...  or  -keys @<file>\n"
-           "-sram <file.srm>  -hz 50|60  -skipintro on|off\n"
+           "-sram <file.srm>  -hz 50|60  -skipintro on|off  -godmode on|off\n"
+           "-autopilot <route folder>  (headless run from power-on, pictures with -shot <file.bmp>)\n"
+           "-showcase  (the same run in a window)  -showcase-window <x>,<y>,<w>,<h>\n"
+           "-showcase-speed 1..64  -showcase-sound\n"
            "-mode window|borderless|exclusive  -borders blur|black  -integer on|off  -renderer d3d11|warp";
 }
 
@@ -67,6 +76,47 @@ std::string ascii(const std::wstring& w) {
     std::string s;
     for (const wchar_t c : w) s += c < 128 ? static_cast<char>(c) : '?';
     return s;
+}
+
+// Grenzen für -showcase-window: Lage wie Windows sie führt (16 Bit), Größe von winzig bis weit über jeden Schirm.
+constexpr long kMinPosition = -32768, kMaxPosition = 32767;
+constexpr long kMinWindow = 64, kMaxWindow = 16384;
+
+// "<x>,<y>,<b>,<h>", vier ganze Zahlen in ihren Grenzen.
+bool parse_window(const std::wstring& v, Rect& out) {
+    std::array<long, 4> n{};
+    const wchar_t* at = v.c_str();
+    for (std::size_t i = 0; i < n.size(); ++i) {
+        wchar_t* end = nullptr;
+        n[i] = std::wcstol(at, &end, 10);
+        if (end == at || *end != (i + 1 < n.size() ? L',' : L'\0')) return false;
+        at = end + 1;
+        const long low = i < 2 ? kMinPosition : kMinWindow, high = i < 2 ? kMaxPosition : kMaxWindow;
+        if (n[i] < low || n[i] > high) return false;
+    }
+    out = {static_cast<int>(n[0]), static_cast<int>(n[1]), static_cast<int>(n[2]), static_cast<int>(n[3])};
+    return true;
+}
+
+// Schaufenster (HANDBUCH.md Abschnitt 31).
+bool parse_showcase(const std::wstring& a, const std::wstring& v, Options& o) {
+    if (a == L"-showcase-window") {
+        Rect r;
+        if (parse_window(v, r))
+            o.showcase_window = r;
+        else
+            o.error = L"-showcase-window expects x,y,w,h (x, y -32768..32767, w, h 64..16384)";
+    } else if (a == L"-showcase-speed") {
+        wchar_t* end = nullptr;
+        const long n = std::wcstol(v.c_str(), &end, 10);
+        if (v.empty() || *end || n < 1 || n > autopilot::kMaxShowcaseSpeed)
+            o.error = L"-showcase-speed expects 1 to 64";
+        else
+            o.showcase_speed = static_cast<int>(n);
+    } else {
+        return false;
+    }
+    return true;
 }
 
 // Liest die Option a mit Wert v (Grundfunktionen: ROM, Prüfen, Karte, Bild, unbeaufsichtigt). false, wenn a keine
@@ -141,6 +191,11 @@ bool parse_game(const std::wstring& a, const std::wstring& v, Options& o) {
         o.keys = from_file ? std::string() : ascii(v);
         o.keys_file = from_file ? v.substr(1) : std::wstring();
         if (v == L"@") o.error = L"-keys @ expects a file";
+    } else if (a == L"-godmode") {
+        if (v == L"on" || v == L"off")
+            o.god_mode = v == L"on";
+        else
+            o.error = L"-godmode expects on or off";
     } else if (a == L"-skipintro") {
         if (v == L"on" || v == L"off")
             o.skip_intro = v == L"on";
@@ -158,6 +213,10 @@ bool parse_iterate(const std::wstring& a, const std::wstring& v, Options& o) {
         if (!parse_frame(v, o.goto_frame)) o.error = L"-goto expects a frame 0 to 1000000";
     } else if (a == L"-shots") {
         if (!parse_frames(v, o.shots)) o.error = L"-shots expects frames 0 to 1000000, separated by commas";
+    } else if (a == L"-autopilot") {
+        o.autopilot = v;
+        o.background = true;  // unbeaufsichtigt: kein Fenster, kein Ton
+        if (v.empty()) o.error = L"-autopilot expects the folder of a route";
     } else if (a == L"-load") {
         o.load = v;
         if (v.empty()) o.error = L"-load expects a slot 1 to 9 or a file";
@@ -172,6 +231,18 @@ bool parse_iterate(const std::wstring& a, const std::wstring& v, Options& o) {
         return false;
     }
     return true;
+}
+
+// Der Autopilot spielt ab dem Einschalten ein neues Spiel: kein anderer Einstieg, keine anderen Eingaben.
+void check_autopilot(Options& o) {
+    if (!o.showcase && (o.showcase_window || o.showcase_speed != 1 || o.showcase_sound))
+        o.error = L"-showcase-window, -showcase-speed and -showcase-sound need -showcase";
+    if (o.autopilot.empty() && !o.showcase) return;
+    const bool elsewhere = o.room || !o.start.empty() || o.goto_frame >= 0 || !o.load.empty() || !o.sram.empty();
+    const bool other_input = !o.keys.empty() || !o.keys_file.empty() || o.shot_at >= 0 || !o.shots.empty();
+    if (elsewhere || other_input)
+        o.error = L"the autopilot plays from power-on: no -room, -start, -goto, -load, -sram, -keys, -shot-at, -shots";
+    if (o.rom.empty()) o.error = L"-autopilot and -showcase need -rom <file>";
 }
 
 void check_needs_rom(Options& o) {
@@ -199,6 +270,11 @@ Options parse_options(const std::vector<std::wstring>& args) {
         const std::wstring& a = args[i];
         if (a == L"-background") {
             o.background = true;
+            o.hidden = true;
+        } else if (a == L"-showcase") {
+            o.showcase = true;
+        } else if (a == L"-showcase-sound") {
+            o.showcase_sound = true;
         } else if (a == L"-check") {
             o.check_only = true;
         } else if (a == L"-version") {
@@ -206,13 +282,15 @@ Options parse_options(const std::vector<std::wstring>& args) {
         } else if (a == L"-help") {
             o.help = true;
         } else if (i + 1 < args.size() && (parse_base(a, args[i + 1], o) || parse_display(a, args[i + 1], o) ||
-                                           parse_game(a, args[i + 1], o) || parse_iterate(a, args[i + 1], o))) {
+                                           parse_game(a, args[i + 1], o) || parse_iterate(a, args[i + 1], o) ||
+                                           parse_showcase(a, args[i + 1], o))) {
             ++i;
         } else {
             o.error = L"unknown option: " + a;
         }
     }
     check_needs_rom(o);
+    check_autopilot(o);
     return o;
 }
 

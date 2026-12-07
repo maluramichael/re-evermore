@@ -1,0 +1,8 @@
+# Alle nachgebauten Einträge des Statusrings einmal öffnen und verlassen, dann die Bazooka im Waffenring wählen.
+step 8
+ring player-status
+ring weapon-skill
+ring targeting
+ring window-prefs
+ring control-prefs
+weapon bazooka

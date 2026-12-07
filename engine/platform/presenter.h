@@ -31,6 +31,8 @@ public:
     virtual bool read_back(Image& out) = 0;
     // Exklusives Vollbild (nur außerhalb des Hintergrundmodus); false, wenn die Umsetzung es nicht kann.
     virtual bool set_exclusive(bool on) = 0;
+    // Auf den Bildwechsel warten (Vorgabe) oder nicht; im Hintergrundmodus nie.
+    virtual void set_vsync(bool on) = 0;
     // Gerät verloren: dann den Presenter verwerfen und über die Fabrik neu anlegen.
     virtual bool lost() const = 0;
 };

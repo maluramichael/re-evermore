@@ -1,0 +1,6 @@
+# Beide Guardbots besiegen, bis die Siegesszene beginnt (Lied 26).
+step 7
+fight until song 26 limit=3000
+expect word 2865 2
+wait frames 100
+shot sieg

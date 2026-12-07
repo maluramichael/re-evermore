@@ -1,0 +1,10 @@
+# Zum Behälter rechts der Plattform, B: die Bazooka. Danach kommen zwei Guardbots aus den Bodenklappen.
+walk 520 215 y limit=900
+shot behaelter
+press b until song 61 limit=600
+wait frames 180
+shot bazooka-erhalten
+wait song 45 limit=2000
+step 7
+wait control limit=2000
+shot roboter

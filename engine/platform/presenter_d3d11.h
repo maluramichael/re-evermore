@@ -28,6 +28,7 @@ public:
     bool draw(const Image& frame, int target_w, int target_h, const Rect& r, BorderMode border) override;
     bool read_back(Image& out) override;   // Kopie über eine Staging-Textur
     bool set_exclusive(bool on) override;  // über DXGI
+    void set_vsync(bool on) override;
     bool lost() const override;
 
 private:

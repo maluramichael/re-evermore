@@ -9,6 +9,7 @@
 #include <memory>
 #include <optional>
 #include <span>
+#include <string>
 #include <vector>
 
 #include "gfx/ppu.h"
@@ -48,6 +49,14 @@ struct SceneCarry {
 // Kommando an den Soundtreiber, das eine Szene in Bild frame schickt (Klänge, Lautstärke); Lieder laufen über song().
 using evermore::SoundCommand;
 
+// Wo der Nachbau an eine Grenze gestoßen ist, für Autopilot und Tests: Halt der Skript-VM (ab da läuft kein
+// Skript mehr), Zweige ohne Nachbau (je einmal) und wie oft god mode den Tod verhindert hat.
+struct SceneReport {
+    std::string halt;
+    std::vector<std::string> gaps;
+    int spared = 0;
+};
+
 class Scene {
 public:
     virtual ~Scene() = default;
@@ -74,6 +83,7 @@ public:
     // Übergabe an die nächste Szene, wenn exit() sie verlangt; nullptr: nichts (Einschaltzustand).
     virtual std::shared_ptr<const SceneCarry> carry() const { return nullptr; }
     virtual std::unique_ptr<Scene> clone() const = 0;
+    virtual SceneReport report() const { return {}; }
 
 protected:
     Scene() = default;

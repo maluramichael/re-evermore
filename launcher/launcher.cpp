@@ -113,6 +113,12 @@ void read_developer(HWND dlg, Settings& st) {
     st.shots = trimmed(dialog_text(dlg, IDC_SHOTS));
     st.quit = trimmed(dialog_text(dlg, IDC_QUIT));
     st.background = checked(dlg, IDC_BACKGROUND);
+    st.autopilot = trimmed(dialog_text(dlg, IDC_AUTOPILOT));
+    st.god_mode = checked(dlg, IDC_GODMODE);
+    st.showcase = checked(dlg, IDC_SHOWCASE);
+    st.showcase_window = trimmed(dialog_text(dlg, IDC_SHOWCASE_WINDOW));
+    st.showcase_speed = trimmed(dialog_text(dlg, IDC_SHOWCASE_SPEED));
+    st.showcase_sound = checked(dlg, IDC_SHOWCASE_SOUND);
 }
 
 Settings read_controls(HWND dlg) {
@@ -134,12 +140,49 @@ struct PageItem {
 };
 constexpr const wchar_t* kTabNames[] = {L"Game", L"Graphics", L"Controls", L"Developer"};
 constexpr PageItem kPages[] = {
-    {IDC_SKIP, 0},    {IDC_L_HZ, 0},    {IDC_HZ, 0},         {IDC_L_MODE, 1},     {IDC_MODE, 1}, {IDC_L_BORDERS, 1},
-    {IDC_BORDERS, 1}, {IDC_INTEGER, 1}, {IDC_L_RENDERER, 1}, {IDC_RENDERER, 1},   {IDC_KEYS, 2}, {IDC_L_ROOM, 3},
-    {IDC_ROOM, 3},    {IDC_L_START, 3}, {IDC_START, 3},      {IDC_L_GOTO, 3},     {IDC_GOTO, 3}, {IDC_L_KEYFILE, 3},
-    {IDC_KEYFILE, 3}, {IDC_L_SPEED, 3}, {IDC_SPEED, 3},      {IDC_L_LOAD, 3},     {IDC_LOAD, 3}, {IDC_L_SRAM, 3},
-    {IDC_SRAM, 3},    {IDC_L_QUIT, 3},  {IDC_QUIT, 3},       {IDC_L_SHOT, 3},     {IDC_SHOT, 3}, {IDC_L_SHOT_AT, 3},
-    {IDC_SHOT_AT, 3}, {IDC_L_SHOTS, 3}, {IDC_SHOTS, 3},      {IDC_BACKGROUND, 3},
+    {IDC_SKIP, 0},
+    {IDC_L_HZ, 0},
+    {IDC_HZ, 0},
+    {IDC_L_MODE, 1},
+    {IDC_MODE, 1},
+    {IDC_L_BORDERS, 1},
+    {IDC_BORDERS, 1},
+    {IDC_INTEGER, 1},
+    {IDC_L_RENDERER, 1},
+    {IDC_RENDERER, 1},
+    {IDC_KEYS, 2},
+    {IDC_L_ROOM, 3},
+    {IDC_ROOM, 3},
+    {IDC_L_START, 3},
+    {IDC_START, 3},
+    {IDC_L_GOTO, 3},
+    {IDC_GOTO, 3},
+    {IDC_L_KEYFILE, 3},
+    {IDC_KEYFILE, 3},
+    {IDC_L_SPEED, 3},
+    {IDC_SPEED, 3},
+    {IDC_L_LOAD, 3},
+    {IDC_LOAD, 3},
+    {IDC_L_SRAM, 3},
+    {IDC_SRAM, 3},
+    {IDC_L_QUIT, 3},
+    {IDC_QUIT, 3},
+    {IDC_L_SHOT, 3},
+    {IDC_SHOT, 3},
+    {IDC_L_SHOT_AT, 3},
+    {IDC_SHOT_AT, 3},
+    {IDC_L_SHOTS, 3},
+    {IDC_SHOTS, 3},
+    {IDC_BACKGROUND, 3},
+    {IDC_L_AUTOPILOT, 3},
+    {IDC_AUTOPILOT, 3},
+    {IDC_GODMODE, 3},
+    {IDC_SHOWCASE, 3},
+    {IDC_L_SHOWCASE_WINDOW, 3},
+    {IDC_SHOWCASE_WINDOW, 3},
+    {IDC_L_SHOWCASE_SPEED, 3},
+    {IDC_SHOWCASE_SPEED, 3},
+    {IDC_SHOWCASE_SOUND, 3},
 };
 
 void show_page(HWND dlg, int page) {
@@ -200,6 +243,12 @@ void fill_capture(HWND dlg, const Settings& s) {
     set_frame_field(dlg, IDC_SHOT_AT, s.shot_at);
     SetDlgItemTextW(dlg, IDC_SHOTS, s.shots.c_str());
     CheckDlgButton(dlg, IDC_BACKGROUND, s.background ? BST_CHECKED : BST_UNCHECKED);
+    SetDlgItemTextW(dlg, IDC_AUTOPILOT, s.autopilot.c_str());
+    CheckDlgButton(dlg, IDC_GODMODE, s.god_mode ? BST_CHECKED : BST_UNCHECKED);
+    CheckDlgButton(dlg, IDC_SHOWCASE, s.showcase ? BST_CHECKED : BST_UNCHECKED);
+    SetDlgItemTextW(dlg, IDC_SHOWCASE_WINDOW, s.showcase_window.c_str());
+    SetDlgItemTextW(dlg, IDC_SHOWCASE_SPEED, s.showcase_speed.c_str());
+    CheckDlgButton(dlg, IDC_SHOWCASE_SOUND, s.showcase_sound ? BST_CHECKED : BST_UNCHECKED);
 }
 
 // Felder des Reiters Developer.

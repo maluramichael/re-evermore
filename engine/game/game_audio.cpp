@@ -40,9 +40,9 @@ int output_rate(int hz) {
 
 }  // namespace
 
-GameAudio::GameAudio(const std::vector<std::uint8_t>& rom, bool device, int logic_hz)
+GameAudio::GameAudio(const std::vector<std::uint8_t>& rom, bool device, int logic_hz, bool demanded)
     : hz_(logic_hz > 0 ? logic_hz : kDefaultLogicHz), buffer_(kOutputCapacity, device ? kOutputPrime : 0) {
-    if (device && background_mode()) return;  // Hintergrundmodus: kein Ton (HANDBUCH.md Abschnitt 18)
+    if (device && !demanded && background_mode()) return;  // Hintergrundmodus: kein Ton (HANDBUCH.md Abschnitt 18)
     const audio::SongBank songs = audio::extract_songs(rom);
     power_on_ = std::make_unique<audio::Sound>(songs);
     audio::send_title_frames(*power_on_, 0, kBootDoneFrame - 1);

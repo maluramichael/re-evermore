@@ -250,7 +250,7 @@ void Fight::notice(std::uint16_t attacker, std::uint16_t attacker_record, std::u
             w16(e + at(ActorWord::Target), attacker);
 }
 
-Suffered Fight::suffer(std::uint16_t address, ActorBlock& block) {
+Suffered Fight::suffer(std::uint16_t address, ActorBlock& block, bool immortal) {
     Suffered out;
     combat::Wound w;
     w.hp = block.get(ActorWord::Hp);
@@ -260,7 +260,11 @@ Suffered Fight::suffer(std::uint16_t address, ActorBlock& block) {
     w.state = block.get(ActorWord::State);
     if (w.hp != 0 && (w.flags & combat::kHitDelay) && (block.get(ActorWord::Talk) & kHitScript))
         out.script = block.get(ActorWord::NpcScript);  // $8FC1B0
-    const combat::WoundResult r = combat::suffer(w);
+    combat::WoundResult r = combat::suffer(w);
+    if (immortal && address >= kBoy && w.hp != 0 && r.hp == 0) {
+        r.hp = 1;
+        out.spared = true;
+    }
     block.set(ActorWord::Hp, r.hp);
     block.set(kPending, r.damage);
     block.set(ActorWord::Flags, r.flags);

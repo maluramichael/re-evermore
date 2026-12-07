@@ -1,4 +1,4 @@
-# Engine-Bibliothek. Abhängigkeiten nur von oben nach unten: game -> platform, debug -> scene -> sprite, save -> gfx, text, audio -> world, combat -> codec, rom -> core.
+# Engine-Bibliothek. Abhängigkeiten nur von oben nach unten: autopilot -> game -> platform, debug -> scene -> sprite, save -> gfx, text, audio -> world, combat -> codec, rom -> core.
 # core und rom brauchen keine Fensterfunktionen und laufen ohne Fenster im Test.
 # menu (Ringmenü, reiner Zustand) liegt über text und braucht nur text und core.
 add_library(evermore_engine STATIC
@@ -87,6 +87,9 @@ add_library(evermore_engine STATIC
   game/game_audio.cpp game/game_audio.h game/sound_sink.h
   game/game.cpp game/game.h
   game/session.cpp game/session.h
+  autopilot/autopilot.cpp autopilot/autopilot.h autopilot/pilot.cpp autopilot/pilot.h
+  autopilot/route.cpp autopilot/route.h autopilot/report.cpp autopilot/report.h
+  autopilot/showcase.cpp autopilot/showcase.h
   gfx/ppu_dump.cpp gfx/ppu_dump.h  # Orakel-Abzüge: Tests und -start (game/checkpoint, nur Entwicklung)
   ${CMAKE_SOURCE_DIR}/third_party/snes_dsp/snes_dsp.cpp ${CMAKE_SOURCE_DIR}/third_party/snes_dsp/snes_dsp.h
 )

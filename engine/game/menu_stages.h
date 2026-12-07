@@ -49,6 +49,7 @@ public:
     // Speicher der Titel-VM, Palettenpuffer und Bank $7F der Titelkarte (game/scene_carry.h).
     std::shared_ptr<const SceneCarry> carry() const override;
     std::unique_ptr<Scene> clone() const override;
+    SceneReport report() const override { return {boot_->script().error, {}, 0}; }
 
 private:
     const GameData& data_;

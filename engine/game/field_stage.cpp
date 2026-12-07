@@ -113,6 +113,18 @@ void FieldStage::set_pass_seam(PassSeam seam, SearchSeam search) {
     play_->actors().idle_search = search_seam_;
 }
 
+void FieldStage::set_god_mode(bool on) {
+    god_mode_ = on;
+    if (play_) play_->actors().god_mode = on;
+}
+
+SceneReport FieldStage::report() const {
+    if (!play_) return {};
+    const FieldActors& figures = play_->actors();
+    const std::string& halt = play_->script().error.empty() ? figures.error() : play_->script().error;
+    return {halt, figures.gaps(), figures.spared()};
+}
+
 std::unique_ptr<FieldStage> FieldStage::after_script(const GameData& data, const Room& room, int frame,
                                                      const SceneCarry& carry, const PpuState& base) {
     // Der Spielzustand als WRAM-Abbild mit Bank $7F, für den Fall ohne Karte und zur Prüfung der Figuren.
@@ -200,6 +212,7 @@ std::unique_ptr<Scene> FieldStage::clone() const {
         copy->frame_ = base_->frame();
     }
     copy->set_pass_seam(pass_seam_, search_seam_);
+    copy->set_god_mode(god_mode_);
     for (const std::uint16_t b : inputs_) copy->step(b);
     return copy;
 }

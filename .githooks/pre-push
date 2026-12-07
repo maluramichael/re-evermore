@@ -14,6 +14,9 @@
 #    erzeugt tools/shots.ps1 (braucht Spieldaten), das gehört zum Ende jeder Welle, die etwas Sichtbares ändert.
 # 5. tools/check.ps1: Format, Lint der geänderten Dateien, Tests mit AddressSanitizer (Abschnitt 26).
 #    RE_CHECK_SKIP=1 git push überspringt das, nur wenn der Rechner gerade nicht bauen darf; die CI prüft trotzdem.
+# 6. Der Autopilot spielt den Slice einmal durch (HANDBUCH.md Abschnitt 30, docs/durchspielen.md): build.ps1 baut und
+#    lässt nur die Fälle autopilot_* laufen, gut eine halbe Minute. Die CI hat keine ROM, er läuft also nur hier;
+#    ohne ROM gelten die Fälle als übersprungen. Auch RE_CHECK_SKIP=1 überspringt ihn.
 cd "$(git rev-parse --show-toplevel)" || exit 1
 if [ -f tools/progress.py ] && grep -q -- '--record' tools/progress.py; then
   uv run --no-project python -I tools/progress.py --record < /dev/null > /dev/null 2>&1 || uv run --no-project python -I tools/progress.py < /dev/null > /dev/null
@@ -31,6 +34,9 @@ if [ -f tools/shots.ps1 ] && [ -f docs/images/shots.txt ]; then
 fi
 if [ -f tools/check.ps1 ] && [ "${RE_CHECK_SKIP:-0}" != 1 ]; then
   pwsh -NoProfile -File tools/check.ps1 < /dev/null >&2 || { echo "pre-push: tools/check.ps1 fehlgeschlagen" >&2; exit 1; }
+fi
+if [ -f tests/test_autopilot.cpp ] && [ "${RE_CHECK_SKIP:-0}" != 1 ]; then
+  pwsh -NoProfile -File tools/build.ps1 -Filter autopilot < /dev/null >&2 || { echo "pre-push: der Autopilot kommt nicht durch" >&2; exit 1; }
 fi
 global=$(git config --global --path core.hooksPath)
 if [ -n "$global" ] && [ -x "$global/pre-push" ]; then exec "$global/pre-push" "$@"; fi

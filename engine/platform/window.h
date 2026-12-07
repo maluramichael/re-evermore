@@ -8,6 +8,7 @@
 
 #include <array>
 #include <memory>
+#include <optional>
 #include <string>
 
 #include "gfx/image.h"
@@ -26,8 +27,9 @@ enum class ShowPlan {
     Hidden,            // gar nicht zeigen (Tests mit visible = false)
     Normal,            // normal zeigen und aktivieren
     BottomNoActivate,  // Hintergrundmodus: hinter allen anderen, ohne Aktivierung
+    TopNoActivate,     // Zuschauerfenster: vorn, aber nicht dauerhaft, ohne Aktivierung
 };
-ShowPlan show_plan(bool visible, bool background);
+ShowPlan show_plan(bool visible, bool background, bool spectator = false);
 
 // Was Alt+Enter tun soll: true = zwischen Fenster und Vollbild umschalten. Nur beim ersten Druck (lParam Bit 30
 // = Wiederholung), nur mit Alt (Bit 29), nie im Hintergrundmodus. Reine Funktion, getestet.
@@ -52,6 +54,11 @@ struct WindowOptions {
     // Nur für unsichtbare Testfenster: Moduswechsel auch im Hintergrundmodus anwenden (unsichtbar, kein exklusives
     // Vollbild, das wird dann randlos durchgespielt).
     bool test_modes = false;
+    // Zuschauerfenster (HANDBUCH.md Abschnitt 31): nimmt nie den Fokus, kein Vollbild, Alt+Enter wirkungslos,
+    // zeichnet ohne Warten auf den Bildwechsel.
+    bool spectator = false;
+    // Lage und Außenmaß (mit Rahmen) in echten Pixeln; leer: client_w und client_h an der Stelle von Windows.
+    std::optional<Rect> bounds;
 };
 
 class Window {

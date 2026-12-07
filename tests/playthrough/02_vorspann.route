@@ -1,0 +1,12 @@
+# Der Vorspann läuft ohne Eingaben, vom Herbst 1965 bis ins Labor, in dem der Spieler den Jungen übernimmt.
+step 5
+wait map 49 limit=2000
+wait frames 800
+shot podunk
+wait map 70 limit=14000
+wait frames 400
+shot labor
+wait control limit=9000
+step 6
+expect map 70
+shot erste-karte

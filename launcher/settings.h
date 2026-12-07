@@ -14,6 +14,7 @@ constexpr int kNoRoom = -1;
 
 struct Settings {
     bool skip_intro = true;  // -skipintro
+    bool god_mode = false;   // -godmode (Reiter Developer, wird gespeichert)
     int hz = 0;              // -hz: 0 = 60, 1 = 50 (wie die Europa-ROM)
     int mode = 0;            // -mode: 0 = zuletzt benutzt (kein Schalter), 1 window, 2 borderless, 3 exclusive
     int borders = 0;         // -borders: 0 blur, 1 black
@@ -29,11 +30,16 @@ struct Settings {
     std::wstring sram;       // -sram: Spielstände (.srm), leer = keine
     // Ab hier nur für diesen Start, nicht in launcher.ini: eine gemerkte Aufnahme oder -quit ließe jeden späteren
     // Start im Hintergrund laufen oder sich sofort beenden.
-    std::wstring shot;        // -shot <datei.bmp>, leer = keine Aufnahme
-    int shot_at = -1;         // -shot-at, -1 = keins
-    std::wstring shots;       // -shots <bild,bild,...>
-    std::wstring quit;        // -quit <s>, leer = nicht
-    bool background = false;  // -background
+    std::wstring shot;             // -shot <datei.bmp>, leer = keine Aufnahme
+    int shot_at = -1;              // -shot-at, -1 = keins
+    std::wstring shots;            // -shots <bild,bild,...>
+    std::wstring quit;             // -quit <s>, leer = nicht
+    bool background = false;       // -background
+    bool showcase = false;         // -showcase; Fenster, Tempo und Ton gehen nur mit ihm an die Engine
+    bool showcase_sound = false;   // -showcase-sound
+    std::wstring autopilot;        // -autopilot: Ordner der Route, leer = nicht
+    std::wstring showcase_window;  // -showcase-window <x>,<y>,<b>,<h>
+    std::wstring showcase_speed;   // -showcase-speed
 };
 
 // Schalter, Bedienelement (launcher_resource.h) und Schlüssel in launcher.ini (nullptr: gilt nur für einen Start).
@@ -57,11 +63,17 @@ inline constexpr SwitchControl kSwitchControls[] = {
     {L"-speed", IDC_SPEED, L"speed"},
     {L"-load", IDC_LOAD, L"load"},
     {L"-sram", IDC_SRAM, L"sram"},
+    {L"-godmode", IDC_GODMODE, L"godmode"},
     {L"-shot", IDC_SHOT, nullptr},
     {L"-shot-at", IDC_SHOT_AT, nullptr},
     {L"-shots", IDC_SHOTS, nullptr},
     {L"-quit", IDC_QUIT, nullptr},
     {L"-background", IDC_BACKGROUND, nullptr},
+    {L"-autopilot", IDC_AUTOPILOT, nullptr},
+    {L"-showcase", IDC_SHOWCASE, nullptr},
+    {L"-showcase-window", IDC_SHOWCASE_WINDOW, nullptr},
+    {L"-showcase-speed", IDC_SHOWCASE_SPEED, nullptr},
+    {L"-showcase-sound", IDC_SHOWCASE_SOUND, nullptr},
 };
 
 // Kommandozeile für evermore.exe: -rom und jede Einstellung als eigener Schalter (die Engine kennt ihre Vorgaben nur

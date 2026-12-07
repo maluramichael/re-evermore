@@ -1,0 +1,337 @@
+#include "autopilot/pilot.h"
+
+#include <algorithm>
+#include <cstdlib>
+#include <vector>
+
+#include "core/bytes.h"
+#include "game/field_stage.h"
+#include "game/menu_stages.h"
+#include "scene/actors.h"
+#include "script/memory.h"
+#include "sprite/actor_word.h"
+
+namespace evermore::autopilot {
+namespace {
+
+constexpr std::uint16_t kIdle = 0;  // nichts gedrückt
+constexpr int kTapFrames = 2;
+// So lange muss etwas gelten, bis es zählt: Blenden und Skriptpausen gehen durch kurze ruhige Bilder.
+constexpr int kSteadyFrames = 30;
+constexpr int kReach = 2;      // so nah gilt eine Kartenstelle als erreicht
+constexpr int kStuck = 6;      // Bilder ohne Bewegung, dann quer
+constexpr int kSidestep = 10;  // so lange quer
+constexpr int kAimWidth = 10;  // so nah an einer Achse zählt als Linie mit dem Gegner
+constexpr int kShootEvery = 40, kShootFrames = 3;
+// Eine Seite ist eingeblendet und lässt sich ansehen.
+constexpr int kPageSettles = 60;
+constexpr int kMenuRest = 20;
+// Werteblock einer Figur (+$60): Zeiger in Bank $8E, unter $2000 im Arbeitsspeicher; Byte +3 ist die Steuerart
+// (scene/player.cpp: 0 Gegner).
+constexpr std::uint32_t kRecordBank = 0x8E0000;
+constexpr unsigned kRamRecords = 0x2000, kRecordType = 0x03;
+constexpr std::uint8_t kTypeMonster = 0;
+
+using Buttons = std::optional<std::uint16_t>;
+
+constexpr std::uint16_t bits(Pad p) {
+    return static_cast<std::uint16_t>(p);
+}
+
+std::uint16_t word_of(const ScriptMap& map, std::uint16_t figure, ActorWord field) {
+    return peek_u16(map.script().mem, static_cast<std::size_t>(figure) + static_cast<std::size_t>(field));
+}
+
+const ScriptMap* map_of(const game::Scene& scene) {
+    if (scene.kind() != game::SceneKind::Field) return nullptr;
+    return static_cast<const game::FieldStage&>(scene).script_map();
+}
+
+// Der Spieler steuert: kein Ereignisskript läuft, eine Figur gehört ihm, das Bild ist hell, kein Menü ist offen.
+bool in_control(const ScriptMap& map) {
+    const Bytes mem = map.script().mem;
+    return peek_u16(mem, script::kList) == 0 && peek_u16(mem, script::kPlayer) != 0 && !map.in_ring() &&
+           mem[script::kBrightness] == script::kFullBrightness;
+}
+
+// Ein Gegner, der noch steht.
+bool is_enemy(const game::GameData& data, const ScriptMap& map, std::uint16_t figure) {
+    if (figure >= actors::kBoy || word_of(map, figure, ActorWord::Hp) == 0) return false;
+    const unsigned at = (word_of(map, figure, ActorWord::Stats) + kRecordType) & 0xFFFF;
+    const std::size_t file = hirom_to_file(kRecordBank | at);
+    if (at >= kRamRecords) return file < data.rom().size() && data.rom()[file] == kTypeMonster;
+    return map.script().mem[at] == kTypeMonster;
+}
+
+}  // namespace
+
+void Pilot::begin(const Goal& goal) {
+    goal_ = goal;
+    failure_.clear();
+    picture_.clear();
+    frames_ = steady_ = 0;
+    tap_hold_ = tap_rest_ = 0;
+    still_ = side_left_ = 0;
+    flip_ = false;
+    phase_ = inside_ = pages_ = 0;
+    since_shot_ = kShootEvery;
+}
+
+void Pilot::tap(std::uint16_t buttons, int rest) {
+    tap_buttons_ = buttons;
+    tap_hold_ = kTapFrames;
+    tap_rest_ = rest;
+}
+
+Buttons Pilot::tapping() {
+    if (tap_hold_ > 0) return --tap_hold_, tap_buttons_;
+    if (tap_rest_ > 0) return --tap_rest_, std::uint16_t{0};
+    return std::nullopt;
+}
+
+bool Pilot::holds(const Condition& c, const game::Flow& flow) const {
+    const game::Scene& scene = flow.scene();
+    const ScriptMap* map = map_of(scene);
+    switch (c.kind) {
+        case Condition::Kind::PressStart:
+            return scene.kind() == game::SceneKind::Boot && !flow.film_running();
+        case Condition::Kind::NameEntry:
+            return scene.kind() == game::SceneKind::NameEntry;
+        case Condition::Kind::Control:
+            return map && in_control(*map);
+        case Condition::Kind::Map:
+            return scene.info().map == c.value;
+        case Condition::Kind::Song:
+            return scene.song() == c.value;
+        case Condition::Kind::Word:
+            return map && peek_u16(map->script().mem, c.address) == c.value;
+        case Condition::Kind::Frames:
+            return frames_ >= c.value;
+    }
+    return false;
+}
+
+// Kontrolle zählt erst, wenn sie eine Weile anhält; alles andere sofort.
+bool Pilot::reached(const Condition& c, const game::Flow& flow) {
+    if (c.kind != Condition::Kind::Control) return holds(c, flow);
+    steady_ = holds(c, flow) ? steady_ + 1 : 0;
+    return steady_ >= kSteadyFrames;
+}
+
+Buttons Pilot::drive(const game::Flow& flow) {
+    ++frames_;
+    switch (goal_.verb) {
+        case Verb::Wait:
+            return reached(goal_.condition, flow) ? Buttons{} : Buttons{kIdle};
+        case Verb::Press: {
+            if (reached(goal_.condition, flow)) return std::nullopt;
+            if (const Buttons held = tapping()) return held;
+            // Beim Warten auf die Kontrolle nur tippen, solange ein Skript läuft: danach wäre es schon ein Angriff.
+            if (goal_.condition.kind == Condition::Kind::Control && holds(goal_.condition, flow)) return kIdle;
+            tap(bits(goal_.button), kMenuRest);
+            return tapping();
+        }
+        case Verb::Name:
+            return name_entry(flow);
+        case Verb::Walk:
+            return walk(flow);
+        case Verb::Ring:
+            return ring(flow);
+        case Verb::Weapon:
+            return weapon(flow);
+        case Verb::Fight:
+            return fight(flow);
+        case Verb::Expect:
+        case Verb::Shot:
+        case Verb::Step:
+            return std::nullopt;  // der Aufrufer erledigt sie ohne Bild
+    }
+    return std::nullopt;
+}
+
+// Cursor im Raster zum Zeichen fahren, B setzt es, am Ende START (scene/name_entry.h).
+Buttons Pilot::name_entry(const game::Flow& flow) {
+    if (flow.scene().kind() != game::SceneKind::NameEntry) {
+        if (phase_ == 0) failure_ = "die Namenseingabe ist nicht offen";
+        return std::nullopt;
+    }
+    const NameEntryState& state = static_cast<const game::NameStage&>(flow.scene()).scene().logic();
+    if (const Buttons held = tapping()) return held;
+    if (!state.cursors_visible()) return kIdle;
+    const std::vector<std::uint8_t>& typed = state.name();
+    const std::string& want = goal_.name;
+    if (typed.size() > want.size() || !std::equal(typed.begin(), typed.end(), want.begin())) {
+        failure_ = "im Namensfeld steht etwas anderes als " + want;
+        return std::nullopt;
+    }
+    if (typed.size() == want.size()) {
+        phase_ = 1;
+        tap(bits(Pad::Start), kMenuRest);
+        return tapping();
+    }
+    const std::vector<std::uint8_t>& grid = data_.name_entry().chars;
+    const auto found = std::find(grid.begin(), grid.end(), static_cast<std::uint8_t>(want[typed.size()]));
+    if (found == grid.end()) {
+        failure_ = "das Zeichenraster hat nicht jedes Zeichen von " + want;
+        return std::nullopt;
+    }
+    const int index = static_cast<int>(found - grid.begin()), cursor = state.cursor();
+    const int row = index / kNameGridCols, at_row = cursor / kNameGridCols;
+    const int col = index % kNameGridCols, at_col = cursor % kNameGridCols;
+    if (row != at_row)
+        tap(bits(row > at_row ? Pad::Down : Pad::Up), 6);
+    else if (col != at_col)
+        tap(bits(col > at_col ? Pad::Right : Pad::Left), 6);
+    else
+        tap(bits(Pad::B), 10);
+    return tapping();
+}
+
+std::uint16_t Pilot::move(const ScriptMap& map, Pad direction) {
+    const std::uint16_t player = peek_u16(map.script().mem, script::kPlayer);
+    const std::uint16_t x = word_of(map, player, ActorWord::X), y = word_of(map, player, ActorWord::Y);
+    still_ = x == last_x_ && y == last_y_ ? still_ + 1 : 0;
+    last_x_ = x;
+    last_y_ = y;
+    if (side_left_ > 0) return --side_left_, bits(side_);
+    if (still_ < kStuck) return bits(direction);
+    // Ecke eines Hindernisses oder der Hund im Weg: abwechselnd zur einen und zur anderen Seite.
+    flip_ = !flip_;
+    const bool horizontal = direction == Pad::Left || direction == Pad::Right;
+    side_ = horizontal ? (flip_ ? Pad::Up : Pad::Down) : (flip_ ? Pad::Left : Pad::Right);
+    side_left_ = kSidestep;
+    still_ = 0;
+    return bits(side_);
+}
+
+Buttons Pilot::walk(const game::Flow& flow) {
+    const ScriptMap* map = map_of(flow.scene());
+    if (!map) {
+        failure_ = "laufen ohne Karte mit Spielerfigur";
+        return std::nullopt;
+    }
+    const std::uint16_t player = peek_u16(map->script().mem, script::kPlayer);
+    const int dx = goal_.x - word_of(*map, player, ActorWord::X);
+    const int dy = goal_.y - word_of(*map, player, ActorWord::Y);
+    const bool off_x = std::abs(dx) > kReach, off_y = std::abs(dy) > kReach;
+    if (!off_x && !off_y) return std::nullopt;
+    const bool along_x = goal_.x_first ? off_x : !off_y;
+    if (along_x) return move(*map, dx > 0 ? Pad::Right : Pad::Left);
+    return move(*map, dy > 0 ? Pad::Down : Pad::Up);
+}
+
+bool Pilot::turn_to(const ScriptMap& map, menu::RingKind kind, std::uint16_t parameter) {
+    const menu::Ring& ring = map.ring()->menu();
+    if (ring.kind() != kind) return tap(bits(Pad::Down), kMenuRest), false;  // nächste Ringart
+    if (data_.ring_tables().entry(ring.list().current()).parameter != parameter)
+        return tap(bits(Pad::Right), kMenuRest), false;
+    return true;
+}
+
+// phase_ 0: mit Y öffnen, zum Eintrag drehen, B. 1: die Seite bzw. die Zielwahl benutzen und mit Y zurück aufs Feld.
+Buttons Pilot::ring(const game::Flow& flow) {
+    const ScriptMap* map = map_of(flow.scene());
+    if (!map || !map->ring()) {
+        failure_ = "kein Ringmenü ohne Spielerfigur";
+        return std::nullopt;
+    }
+    const menu::Ring& menu = map->ring()->menu();
+    const bool targeting = goal_.entry == menu::RingCommand::Targeting;
+    const bool opened = map->in_ring() && (targeting ? menu.suspended() : !menu.active());
+    inside_ = opened ? inside_ + 1 : 0;
+    if (const Buttons held = tapping()) return held;
+    if (phase_ == 0) {
+        if (!map->in_ring())
+            tap(bits(Pad::Y), kMenuRest);
+        else if (menu.active() && turn_to(*map, menu::RingKind::Status, static_cast<std::uint16_t>(goal_.entry))) {
+            tap(bits(Pad::B), kMenuRest);
+            phase_ = 1;
+        }
+        return tapping().value_or(kIdle);
+    }
+    if (phase_ == 1) {
+        // Ein B, während der Ring noch fliegt, geht wie bei einem Spieler verloren: dann noch einmal.
+        if (!opened && menu.active()) phase_ = 0;
+        if (inside_ < kPageSettles) return kIdle;
+        // Weapon Skill: mit R durch die Waffenarten. Zielwahl: einmal zum nächsten Ziel.
+        const int turns = goal_.entry == menu::RingCommand::WeaponSkill ? 2 : (targeting ? 1 : 0);
+        if (pages_ < turns) {
+            ++pages_;
+            inside_ = 0;
+            tap(bits(targeting ? Pad::Right : Pad::R), kMenuRest);
+            return tapping();
+        }
+        picture_ = "ring-" + goal_.name;
+        phase_ = 2;
+        return kIdle;
+    }
+    steady_ = map->in_ring() ? 0 : steady_ + 1;
+    if (steady_ >= kSteadyFrames) return std::nullopt;
+    if (map->in_ring()) tap(bits(Pad::Y), 2 * kMenuRest);
+    return tapping().value_or(kIdle);
+}
+
+// Waffenring: Bazooka (B öffnet den Munitionsring), dort B lädt die gewählte Munition und schließt.
+Buttons Pilot::weapon(const game::Flow& flow) {
+    const ScriptMap* map = map_of(flow.scene());
+    if (!map || !map->ring()) {
+        failure_ = "kein Ringmenü ohne Spielerfigur";
+        return std::nullopt;
+    }
+    const menu::Ring& menu = map->ring()->menu();
+    if (const Buttons held = tapping()) return held;
+    if (phase_ == 2 && menu.active() && menu.kind() == menu::RingKind::Ammo) phase_ = 1;  // B ging verloren
+    if (phase_ == 2) {
+        steady_ = map->in_ring() ? 0 : steady_ + 1;
+        return steady_ >= kSteadyFrames ? Buttons{} : Buttons{kIdle};
+    }
+    if (!map->in_ring()) {
+        tap(bits(Pad::Y), kMenuRest);
+    } else if (!menu.active()) {
+        return kIdle;
+    } else if (phase_ == 1 && menu.kind() == menu::RingKind::Ammo) {
+        picture_ = "ring-munition";
+        tap(bits(Pad::B), kMenuRest);
+        phase_ = 2;
+        return kIdle;  // das Bild vor dem Druck
+    } else if (menu.kind() != menu::RingKind::Ammo && turn_to(*map, menu::RingKind::Weapons, menu::kBazooka)) {
+        picture_ = "ring-waffe";
+        tap(bits(Pad::B), kMenuRest);
+        phase_ = 1;
+        return kIdle;
+    }
+    return tapping().value_or(kIdle);
+}
+
+// Wie ein Spieler mit der Bazooka: auf eine Linie mit dem nächsten Gegner laufen, hinsehen, schießen.
+Buttons Pilot::fight(const game::Flow& flow) {
+    if (reached(goal_.condition, flow)) return std::nullopt;
+    const ScriptMap* map = map_of(flow.scene());
+    if (!map) {
+        failure_ = "kämpfen ohne Karte mit Spielerfigur";
+        return std::nullopt;
+    }
+    const std::uint16_t player = peek_u16(map->script().mem, script::kPlayer);
+    const int px = word_of(*map, player, ActorWord::X), py = word_of(*map, player, ActorWord::Y);
+    int dx = 0, dy = 0, best = -1;
+    for (const std::uint16_t figure : map->figures()) {
+        if (!is_enemy(data_, *map, figure)) continue;
+        const int x = word_of(*map, figure, ActorWord::X) - px, y = word_of(*map, figure, ActorWord::Y) - py;
+        if (best >= 0 && std::abs(x) + std::abs(y) >= best) continue;
+        best = std::abs(x) + std::abs(y);
+        dx = x;
+        dy = y;
+    }
+    ++since_shot_;
+    if (best < 0) return kIdle;
+    const bool row = std::abs(dy) <= kAimWidth, column = std::abs(dx) <= kAimWidth;
+    if (row || column) {
+        const Pad face = row ? (dx > 0 ? Pad::Right : Pad::Left) : (dy > 0 ? Pad::Down : Pad::Up);
+        if (since_shot_ >= kShootEvery) since_shot_ = 0;
+        return static_cast<std::uint16_t>(bits(face) | (since_shot_ < kShootFrames ? bits(Pad::B) : 0));
+    }
+    if (std::abs(dy) < std::abs(dx)) return move(*map, dy > 0 ? Pad::Down : Pad::Up);
+    return move(*map, dx > 0 ? Pad::Right : Pad::Left);
+}
+
+}  // namespace evermore::autopilot
