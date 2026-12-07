@@ -50,6 +50,10 @@
   "e2e_flow_matches_oracle",
   "e2e_pass_clock_frame_of",
   "e2e_scene_carry",
+  "escape_anim_jump_and_sound_params",
+  "escape_button_wait_takes_only_new_presses",
+  "escape_camera_on_figure",
+  "escape_script_ops",
   "field_matches_oracle",
   "field_play_clone_keeps_state",
   "field_play_exit_changes_map",
@@ -135,8 +139,10 @@
   "player_actor_collision",
   "player_anim_effects",
   "player_anim_motion",
+  "player_idle_pick_takes_carry",
   "player_phase_one_step_per_pass",
   "player_talk_and_button",
+  "playthrough_from_victory_to_jungle",
   "ring_control_prefs_toggle_buttons",
   "ring_geometry_arithmetic",
   "ring_lists_checkpoint",
@@ -231,7 +237,7 @@
    18
   ],
   "e2e_checkpoints_pixel_exact": [
-   94,
+   99,
    123
   ],
   "field_checkpoints_cgram": [
