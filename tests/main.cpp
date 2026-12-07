@@ -1,9 +1,14 @@
 // evermore_test.exe <rom-ordner> [filter]: führt alle registrierten Fälle aus (optional nur Namen mit filter).
 // Ohne Filter schreibt der Lauf test-results.json neben die Exe: Ergebnis je Fall und die Fortschrittszahlen
-// (progress), Grundlage für tools/progress.py.
+// (progress), Grundlage für tools/progress.py. Läuft kein Fall (Filter ohne Treffer, nichts gelinkt), ist das ein
+// Fehler; die Schlusszeile nennt die Zahl der gelaufenen Fälle.
 #include <windows.h>
 
+#ifdef _DEBUG
+#include <crtdbg.h>
+#endif
 #include <cstdio>
+#include <cstdlib>
 #include <cwchar>
 #include <exception>
 #include <filesystem>
@@ -98,8 +103,24 @@ void limit_test_memory() {
         std::printf("     Hinweis: Speichergrenze nicht gesetzt (Fehler %lu)\n", GetLastError());
 }
 
+// CRT-Meldungen (assert, Iteratorprüfung, /RTC1, abort, Absturz) nach stderr statt in ein Fenster: ein Dialog hielte
+// den unbeaufsichtigten Lauf an und käme in den Vordergrund (HANDBUCH.md Abschnitte 18 und 26, wie quiet_crt in
+// common/src/test_main.cpp).
+void quiet_crt() {
+    SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX);
+    _set_error_mode(_OUT_TO_STDERR);
+    _set_abort_behavior(0, _WRITE_ABORT_MSG | _CALL_REPORTFAULT);
+#ifdef _DEBUG
+    for (const int kind : {_CRT_ERROR, _CRT_ASSERT}) {
+        _CrtSetReportMode(kind, _CRTDBG_MODE_FILE);
+        _CrtSetReportFile(kind, _CRTDBG_FILE_STDERR);
+    }
+#endif
+}
+
 int main(int argc, char** argv) {
     using namespace evermore::test;
+    quiet_crt();
     limit_test_memory();
     const std::string game = argc > 1 ? argv[1] : ".local/roms";
     const std::string filter = argc > 2 ? argv[2] : "";
@@ -130,8 +151,10 @@ int main(int argc, char** argv) {
         }
         cases.emplace_back(e.name, g_failures == before);
     }
-    std::printf("%s (%d Fehler, %zu übersprungen)\n", g_failures ? "FEHLGESCHLAGEN" : "BESTANDEN", g_failures,
-                skipped.size());
+    // Ein Lauf, in dem nichts lief, ist kein grüner Lauf.
+    if (cases.empty() && skipped.empty()) check(false, "kein Testfall lief");
+    std::printf("%s (%zu Fälle gelaufen, %d Fehler, %zu übersprungen)\n", g_failures ? "FEHLGESCHLAGEN" : "BESTANDEN",
+                cases.size(), g_failures, skipped.size());
     if (filter.empty()) write_results(cases, skipped);
     return g_failures ? 1 : 0;
 }
