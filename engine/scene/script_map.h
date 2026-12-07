@@ -156,7 +156,7 @@ private:
     void inner_pass();
     void continue_pass();
     void after_runner();
-    void wait_frames(int n, bool nmi, std::function<void()> then);
+    void wait_frames(int n, bool nmi, const std::function<void()>& then);
     TextStep advance_text();
     void sync_text_from_vm();
     void sync_text_to_vm();

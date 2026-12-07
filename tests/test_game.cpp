@@ -36,6 +36,7 @@
 #include "gfx/ppu_dump.h"
 #include "gfx/ppu_render.h"
 #include "options.h"
+#include "platform/win32_util.h"
 #include "platform/window.h"
 #include "rom/rom_check.h"
 #include "save/sram.h"
@@ -371,7 +372,7 @@ EVERMORE_TEST(game_devstate_limit_and_load_time) {
     const auto t0 = std::chrono::steady_clock::now();
     const bool ok = load_devstate(file, back);
     const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
-    std::printf("     Lesen: 2 Mio Läufe (%ju Byte) in %.0f ms\n", std::filesystem::file_size(file, ec), ms);
+    std::printf("     Lesen: 2 Mio Läufe (%llu Byte) in %.0f ms\n", file_bytes(file).value_or(0), ms);
     check(ok && back.inputs == worst.inputs, "2 Mio Läufe gelesen und gleich");
     // Im Spieltakt in Portionen (game/game.h): hier je 100000 Zeilen, dasselbe Ergebnis.
     DevStateReader reader;

@@ -1,5 +1,6 @@
 #include "game/game_audio.h"
 
+#include <cmath>
 #include <string>
 
 #include "audio/title_sound.h"
@@ -34,7 +35,7 @@ constexpr double kCyclesPerSample = 64;
 // überläuft. Bei 50 Hz etwas unter kSampleRate, weil ein Schritt ein PAL-Bild ist und nicht genau 20 ms.
 int output_rate(int hz) {
     const std::uint64_t second = audio::steps_master(hz, static_cast<std::uint64_t>(hz));
-    return static_cast<int>(static_cast<double>(second) * audio::kClockRatio / kCyclesPerSample + 0.5);
+    return static_cast<int>(std::lround(static_cast<double>(second) * audio::kClockRatio / kCyclesPerSample));
 }
 
 }  // namespace

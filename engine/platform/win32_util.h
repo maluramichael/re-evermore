@@ -29,6 +29,9 @@ std::wstring environment_variable(const wchar_t* name);
 
 // Ganze Datei als Bytes; false, wenn sie fehlt oder nicht ganz lesbar ist.
 bool read_file_bytes(const std::filesystem::path& path, std::vector<std::uint8_t>& out);
+// Größe der Datei in Bytes, leer, wenn sie sich nicht öffnen lässt. Nicht std::filesystem::file_size: sein MSVC-Header
+// löst im Lint eine Falschmeldung aus (clang-analyzer EnumCastOutOfRange).
+std::optional<std::uint64_t> file_bytes(const std::filesystem::path& path);
 
 // Ohne Leerzeichen und Anführungszeichen an beiden Enden (Pfade aus Eingabefeldern und Kommandozeilen).
 std::wstring trimmed(std::wstring s);

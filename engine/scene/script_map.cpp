@@ -292,7 +292,7 @@ void ScriptMap::sync_field_camera() {
 }
 // NOLINTEND(bugprone-unchecked-optional-access)
 
-void ScriptMap::wait_frames(int n, bool nmi, std::function<void()> then) {
+void ScriptMap::wait_frames(int n, bool nmi, const std::function<void()>& then) {
     if (n <= 0) {
         if (then) then();
         return;

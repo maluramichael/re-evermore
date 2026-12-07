@@ -41,9 +41,9 @@ void write_runs(std::ostream& out, const std::vector<std::uint16_t>& inputs) {
 
 // Höchstens max Bytes vom Anfang der Datei; mit whole muss die ganze Datei hineinpassen.
 bool read_bytes(const std::filesystem::path& file, std::size_t max, bool whole, std::string& out) {
-    std::error_code ec;
-    const std::uintmax_t size = std::filesystem::file_size(file, ec);
-    if (ec || (whole && size > max)) return false;
+    const auto found = file_bytes(file);
+    if (!found || (whole && *found > max)) return false;
+    const std::uint64_t size = *found;
     std::ifstream in(file, std::ios::binary);
     if (!in) return false;
     out.resize(static_cast<std::size_t>(size < max ? size : max));

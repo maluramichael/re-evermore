@@ -227,7 +227,13 @@ void compare_actors(const Checkpoint& cp, const std::vector<SpriteDraw>& want, S
     for (std::size_t i = 0; i < std::max(got.size(), want.size()) && diff.empty(); ++i) {
         const std::string g = i < got.size() ? draw_text(got[i]) : "-";
         const std::string w = i < want.size() ? draw_text(want[i]) : "-";
-        if (g != w) diff = "Auftrag " + std::to_string(i) + ": " + g + " statt " + w;
+        if (g != w) {
+            diff = "Auftrag ";
+            diff += std::to_string(i) + ": ";
+            diff += g;
+            diff += " statt ";
+            diff += w;
+        }
     }
     score.actors += diff.empty();
     check(diff.empty(), cp.name + ": Anzeigeliste der Figuren " + diff);
@@ -445,9 +451,13 @@ EVERMORE_TEST_DATA(sprite_anim_matches_trace) {
         whole += t.outside.empty();
         if (anim_block_equal(block, hex_bytes(after), t.outside.empty(), where))
             ++equal;
-        else if (++bad_shown <= 6)
-            first_bad += "; Bild " + std::to_string(frame) + ", Figur " + std::to_string(entity) + ", Opcodes " + ops +
-                         ": " + where;
+        else if (++bad_shown <= 6) {
+            first_bad += "; Bild ";
+            first_bad += std::to_string(frame) + ", Figur " + std::to_string(entity) + ", Opcodes ";
+            first_bad += ops;
+            first_bad += ": ";
+            first_bad += where;
+        }
     }
     if (complete == 0) return skip("keine nachgebauten Aufrufe in " + path.string());
     check(malformed == 0, "Zeilen der Spur mit falscher Länge: " + std::to_string(malformed));
@@ -621,6 +631,7 @@ EVERMORE_TEST(sprite_actor_order) {
     const std::vector<Actor> actors = {actor(100, 0, 0xC30100), actor(50, 0xC30200, 0xC30300), actor(100, 0, 0xC30400)};
     const auto draws = actor_draws(actors, ActorView{});
     std::vector<std::uint32_t> order;
+    order.reserve(draws.size());
     for (const SpriteDraw& d : draws) order.push_back(d.metasprite);
     check(order == std::vector<std::uint32_t>{0xC30400, 0xC30100, 0xC30300, 0xC30200},
           "unten im Bild zuerst, bei gleichem Schlüssel die spätere Figur, Füße hinter dem Körper");

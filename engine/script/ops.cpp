@@ -55,7 +55,7 @@ void install_brightness(Vm& vm, ScriptHost& host) {
     // $26 ($8CE007) und $91 ($8CE051): ist das Bild aus oder schwarz, erst $8085D8 (nur wenn es nicht schon
     // abgeschaltet ist), dann Kamera aufs Ziel und Helligkeit 0. $26 blendet danach auf 15 ein, $91 setzt die
     // Helligkeit sofort auf den Ausdruck.
-    const auto dark_then = [h](Vm& v, std::function<void()> then) {
+    const auto dark_then = [h](Vm& v, const std::function<void()>& then) {
         const std::uint8_t b = v.mem[kBrightness];
         if (!(b & kForcedBlank) && (b & kFullBrightness) != 0) return then();
         const auto place = [&v, h, then] {

@@ -20,12 +20,12 @@ public:
     AudioOut& operator=(const AudioOut&) = delete;
 
     // Startet die Ausgabe mit rate Hz. false im Hintergrundmodus oder ohne Audiogerät.
-    bool start(Source source, int rate);
+    bool start(const Source& source, int rate);
     void stop();
     bool running() const { return running_; }
 
 private:
-    void run(Source source, int rate);
+    void run(const Source& source, int rate);
     std::thread thread_;
     std::atomic<bool> running_{false};
     std::atomic<bool> quit_{false};

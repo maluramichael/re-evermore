@@ -37,6 +37,14 @@ std::wstring environment_variable(const wchar_t* name) {
     return v;
 }
 
+std::optional<std::uint64_t> file_bytes(const std::filesystem::path& path) {
+    WIN32_FILE_ATTRIBUTE_DATA data = {};
+    if (!GetFileAttributesExW(path.c_str(), GetFileExInfoStandard, &data) ||
+        (data.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY))
+        return std::nullopt;
+    return (static_cast<std::uint64_t>(data.nFileSizeHigh) << 32) | data.nFileSizeLow;
+}
+
 bool read_file_bytes(const std::filesystem::path& path, std::vector<std::uint8_t>& out) {
     std::ifstream f(path, std::ios::binary | std::ios::ate);
     if (!f) return false;

@@ -124,7 +124,7 @@ void ScriptMap::camera_placed() {
 }
 
 void ScriptMap::wait_frame(std::function<void()> then) {
-    wait_frames(1, true, std::move(then));
+    wait_frames(1, true, then);
 }
 
 void ScriptMap::color_fade(const ColorFade& f) {
@@ -201,7 +201,7 @@ void ScriptMap::show_message(int id) {
 void ScriptMap::clear_window(int width, int height, std::function<void()> then) {
     const int frames = window_clear_frames(width, height);
     if (frames == 0) return then();
-    wait_frames(frames, true, std::move(then));
+    wait_frames(frames, true, then);
 }
 
 void ScriptMap::clear_text() {

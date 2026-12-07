@@ -200,7 +200,7 @@ bool load_trace(const std::string& rom_dir, std::vector<TracePass>& trace, everm
 // weitergereicht), clock ist die Uhr des Laufs der Engine.
 class TickRunner {
 public:
-    explicit TickRunner(IntroScene& scene, std::function<void(const IntroScene&)> extra = {}) : scene_(scene) {
+    explicit TickRunner(IntroScene& scene, const std::function<void(const IntroScene&)>& extra = {}) : scene_(scene) {
         scene_.on_pass = [this, extra](const IntroScene& s) {
             const std::uint32_t t = s.script().r32(script::kTick);
             clock.add(s.frame(), t);

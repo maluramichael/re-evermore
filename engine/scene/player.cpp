@@ -377,15 +377,13 @@ void FieldActors::player_input(ActorBlock& b) {
     saved_idle_ = r16(kWramIdleTimer);
     const std::uint16_t r = rng(true, carry);  // Übertrag aus CPY $0F44 (gleich)
     w16(kWramIdleTimer, wrap16((r & kIdleMask) + kIdleBase + (carry ? 1 : 0)));
-    carry = false;
     const std::uint16_t held = pad_.held();
     const std::uint16_t attack_button = r16(kWramAttackButton);
     if ((r16(kWramOldFlags) & kFlagsCharging) && (attack_button & held) &&
         !cmp_negative(b.get(ActorWord::Charge), kChargeFull)) {
         std::uint16_t c = wrap16(b.get(ActorWord::Charge) + r16(kWramChargeRate) - 3);
         const std::uint16_t max = r16(kWramChargeMax);
-        carry = c >= max;
-        if (carry) c = max;
+        if (c >= max) c = max;
         b.set(ActorWord::Charge, c);
     }
     if (const int pad = (pad_.latched() >> 8) & 0xF) {

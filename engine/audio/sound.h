@@ -64,6 +64,8 @@ constexpr std::uint64_t kUploadMasterBase = 8530447;
 constexpr std::uint64_t kCommand06Delay = 3072572;
 constexpr std::uint64_t kCommand02Delay = 41616;
 
+// Feldreihenfolge nach Zusammenhang statt nach Größe, die paar Füllbytes eines einzelnen Objekts sind egal.
+// NOLINTNEXTLINE(clang-analyzer-optin.performance.Padding)
 class Sound {
 public:
     // Tonchip im Zustand nach dem Einschalten (Ton-RAM 0, DSP zurückgesetzt: FLG wirkt wie $E0).

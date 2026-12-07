@@ -60,7 +60,7 @@ WAVEFORMATEX pcm_format(int rate) {
 
 }  // namespace
 
-bool AudioOut::start(Source source, int rate) {
+bool AudioOut::start(const Source& source, int rate) {
     stop();
     if (background_mode()) return false;  // Hintergrundmodus: kein Ton
     quit_ = false;
@@ -75,7 +75,7 @@ void AudioOut::stop() {
     running_ = false;
 }
 
-void AudioOut::run(Source source, int rate) {
+void AudioOut::run(const Source& source, int rate) {
     const ComInit com;
     BufferEvents events;
     ComPtr<IXAudio2> xa;
