@@ -205,6 +205,7 @@ std::uint16_t Pilot::move(const ScriptMap& map, Pad direction) {
 }
 
 Buttons Pilot::walk(const game::Flow& flow) {
+    if (goal_.until && reached(goal_.condition, flow)) return std::nullopt;
     const ScriptMap* map = map_of(flow.scene());
     if (!map) {
         failure_ = "laufen ohne Karte mit Spielerfigur";
@@ -214,7 +215,7 @@ Buttons Pilot::walk(const game::Flow& flow) {
     const int dx = goal_.x - word_of(*map, player, ActorWord::X);
     const int dy = goal_.y - word_of(*map, player, ActorWord::Y);
     const bool off_x = std::abs(dx) > kReach, off_y = std::abs(dy) > kReach;
-    if (!off_x && !off_y) return std::nullopt;
+    if (!off_x && !off_y) return goal_.until ? Buttons{kIdle} : Buttons{};
     const bool along_x = goal_.x_first ? off_x : !off_y;
     if (along_x) return move(*map, dx > 0 ? Pad::Right : Pad::Left);
     return move(*map, dy > 0 ? Pad::Down : Pad::Up);

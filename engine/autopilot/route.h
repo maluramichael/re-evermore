@@ -6,7 +6,9 @@
 //   wait <bedingung>                  nichts drücken, bis die Bedingung gilt
 //   press <taste> until <bedingung>   die Taste antippen, bis die Bedingung gilt
 //   name <text>                       Namen im Zeichenraster eingeben und mit START bestätigen
-//   walk <x> <y> [x|y]                den Jungen zu den Kartenpixeln laufen, zuerst auf dieser Achse
+//   walk <x> <y> [x|y] [until <bedingung>]
+//                                     den Jungen zu den Kartenpixeln laufen, zuerst auf dieser Achse; mit until
+//                                     ist das Ziel erreicht, sobald die Bedingung gilt (ein Ausgang der Karte)
 //   ring <eintrag>                    Ringmenü: Eintrag des Statusrings öffnen und wieder verlassen
 //                                     (player-status, weapon-skill, targeting, window-prefs, control-prefs)
 //   weapon bazooka                    Ringmenü: Bazooka wählen und Munition laden
@@ -50,8 +52,9 @@ struct Goal {
     int x = 0, y = 0;  // walk
     int value = 0;     // step
     bool x_first = true;
+    bool until = false;                                      // walk ... until: die Bedingung beendet das Laufen
     Pad button = Pad::B;                                     // press
-    Condition condition;                                     // wait, press, fight, expect
+    Condition condition;                                     // wait, press, fight, expect, walk ... until
     menu::RingCommand entry = menu::RingCommand::BoyStatus;  // ring
     int limit = kDefaultLimit;
 };

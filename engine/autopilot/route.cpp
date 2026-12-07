@@ -63,10 +63,12 @@ bool condition(const Words& words, std::size_t at, Condition& c) {
 }
 
 bool walk(const Words& w, Goal& g) {
-    if (w.size() < 3 || w.size() > 4 || !number(w[1], g.x) || !number(w[2], g.y)) return false;
-    if (w.size() == 4 && w[3] != "x" && w[3] != "y") return false;
-    g.x_first = w.size() == 3 || w[3] == "x";
-    return true;
+    if (w.size() < 3 || !number(w[1], g.x) || !number(w[2], g.y)) return false;
+    std::size_t at = 3;
+    if (at < w.size() && (w[at] == "x" || w[at] == "y")) g.x_first = w[at++] == "x";
+    if (at == w.size()) return true;
+    g.until = true;
+    return w[at] == "until" && condition(w, at + 1, g.condition);
 }
 
 bool ring_entry(const Words& w, Goal& g) {

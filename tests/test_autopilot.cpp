@@ -13,6 +13,7 @@
 #include "autopilot/route.h"
 #include "autopilot/showcase.h"
 #include "check.h"
+#include "game/game.h"
 #include "game_support.h"
 #include "gfx/png.h"
 #include "platform/win32_util.h"
@@ -60,8 +61,12 @@ EVERMORE_TEST(autopilot_route_lines) {
     check(good->goals[1].condition.value == 61 && good->goals[1].limit == autopilot::kDefaultLimit,
           "press mit Bedingung, ohne limit die Vorgabe");
     check(good->goals[2].condition.address == 0x2865, "word mit Adresse hexadezimal");
-    for (const char* bad : {"teleport 1 2", "walk 1", "press b song 61", "wait word 2865", "fight", "fight until",
-                            "ring alchemy", "walk 1 2 limit=0", "limit=5"})
+    const auto exit = autopilot::parse_section("t", "walk 776 90 until map 92 limit=900\n", error);
+    check(exit && exit->goals.size() == 1 && exit->goals[0].until && exit->goals[0].condition.value == 92,
+          "walk mit until: die Bedingung beendet das Laufen: " + error);
+    for (const char* bad :
+         {"teleport 1 2", "walk 1", "press b song 61", "wait word 2865", "fight", "fight until", "ring alchemy",
+          "walk 1 2 limit=0", "limit=5", "walk 1 2 until", "walk 1 2 z", "walk 1 2 y map 92"})
         check(!autopilot::parse_section("t", bad, error), std::string("abgelehnt: ") + bad);
     const auto gaps = autopilot::parse_section("t", "# warum\ngap Steuerung nach Typ ($8FCB75)\n", error);
     check(gaps && gaps->goals.empty() && gaps->known_gaps == std::vector<std::string>{"Steuerung nach Typ ($8FCB75)"},
@@ -149,7 +154,18 @@ EVERMORE_TEST_DATA(autopilot_plays_the_slice) {
     const auto data = test::game_data(rom_dir);
     if (!data) return skip("keine Europa-ROM unter " + rom_dir);
     std::vector<std::string> pictures;
-    const autopilot::Result r = autopilot::play(*data, options(pictures));
+    autopilot::Options o = options(pictures);
+    // Ein Schnappschuss (Slots, F5/F10) am Ziel: die Karte spielt ihre Eingaben samt der Kartenwechsel nach.
+    bool snapshot_equal = false;
+    o.finished = [&snapshot_equal](const game::Game& game, const autopilot::Result&) {
+        const game::Scene& now = game.flow().scene();
+        const auto copy = now.clone();
+        snapshot_equal = copy->info().map == now.info().map && copy->frame() == now.frame() &&
+                         copy->ppu().vram == now.ppu().vram && copy->ppu().cgram == now.ppu().cgram &&
+                         copy->ppu().oam == now.ppu().oam;
+    };
+    const autopilot::Result r = autopilot::play(*data, o);
+    check(o.last_section != 0 || snapshot_equal, "ein Schnappschuss am Ziel zeigt dasselbe Bild");
     std::printf("     %lld Bilder in %.1f s, god_mode hat %d Mal den Tod verhindert, %zu Bilder in %s\n", r.frames,
                 r.seconds, r.spared, pictures.size(), picture_folder().string().c_str());
     for (const std::string& gap : r.gaps) std::printf("     ohne Nachbau: %s\n", gap.c_str());
