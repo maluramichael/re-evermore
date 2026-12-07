@@ -22,6 +22,7 @@ app/ launcher/ setup/          programs: evermore.exe, launcher, installer
   engine/script engine/sprite  script VM, actors, animation VM, sprite output
   engine/text   engine/world   text and windows, maps, movement and collision
   engine/combat                combat rules, no state of their own
+  engine/menu                  ring menu state, next to text, not yet called by a scene
   engine/gfx    engine/audio   PPU renderer, sound driver port (APU)
   engine/platform              window, Direct3D 11 presenter, audio out
   engine/codec  engine/rom  engine/save  engine/core
@@ -34,7 +35,8 @@ app/ launcher/ setup/          programs: evermore.exe, launcher, installer
 | `codec` | LZSS, the 2D word codec of the map grid, the 16-mode tile codec |
 | `world` | map blobs (header, triggers, families, blocks, animation), collision, step width, camera |
 | `combat` | the rules of a fight as pure functions (hit roll, attack strength, damage, loot, money, experience) and the data view of stat records and the hit threshold table (`CombatRom`). Depends on `core` only, draws nothing, random numbers come in through `RandomSource`. No scene calls it yet |
-| `text` | the game's text engine: dialogue tables, two variable-width fonts, windows |
+| `text` | the game's text engine: dialogue tables, two variable-width fonts, windows, number format |
+| `menu` | the ring menu as state with a meaning: the data view of its tables (`RingRom`), the inventory it reads and the ring lists built from it (`ring_lists`), the title line (`ring_title`), the geometry of icons and cursor, and the state machine (`Ring`: open, turn, switch rings, sub-rings, two-press confirm, close), one step per video frame. Takes keys as `RingKeys`, reports sounds, title writes and what the caller has to do (`RingOutcome`). Depends on `core` and `text/number.h` only, draws nothing. No scene calls it yet |
 | `script` | the event script VM (`vm`, `ops`, `expr`), the main-loop pieces the scripts rely on |
 | `sprite` | actors (position, layer, frame, palette), the animation VM, the data view of metasprites, and the SNES output (display list, OAM, sprite character uploads, OBJ palettes) |
 | `gfx` | `PpuState` (the contract), the renderer (pixel-equal to Mesen), dump loader, map drawing |
@@ -97,6 +99,7 @@ Tests drive the same classes the game uses, without a window, sound or real time
 
 - `PassClock` and the trace of a Mesen run map oracle frames to engine ticks (`tests/support.h`). While the original loads a song its NMI is off, so the clock keeps those frames on the picture of the music command.
 - On the first playable map (70) the original loses ticks when scripts load songs and in the menus. The E2E test reads a recording of its main-loop passes (`.local/field/trace-map70/passes.txt`, how to make it: [slice.md](slice.md)): passes are counted on both sides (a script command that waits for a frame adds a frame without a pass), keys and checkpoints of an oracle frame belong to the pass that had started by then, and after every pass the boy and the camera are compared with the trace. Without the recording the keys are fed by frame number and the test case counts as skipped.
+- `tests/test_ring_oracle.cpp` replays the ring menu runs of secret-of-evermore-re: one engine step per pass of the original's ring loop (the original loses a video frame after some title lines), and in every frame with an open ring the state, the keys left in `$0104`, every icon and cursor position, every sound and title text are compared.
 - `combat::RandomSource` lets a test set the four words of the random generator as recorded; `tests/test_combat.cpp` replays the hit and damage rolls of the combat runs of secret-of-evermore-re this way.
 - `GameSetup::map_seam` runs before the figures of every pass on the map. The E2E test feeds it the random state of the original from `trace.csv`: the original stirs it in its idle loop, and the path search that scripted walks use depends on it. The game never sets it.
 - The dog test (`tests/test_movement.cpp`) uses the same seam to feed the random state and the sniffing point of the original (`$1455`, its source is not rebuilt), and once more with boy, dog and control blocks before every pass, so that each step of the follower is compared on its own.

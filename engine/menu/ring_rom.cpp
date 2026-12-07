@@ -1,0 +1,119 @@
+#include "menu/ring_rom.h"
+
+#include <algorithm>
+
+namespace evermore::menu {
+namespace {
+
+constexpr std::uint32_t kSineTable = 0x8088A3;
+constexpr std::uint32_t kEntryTable = 0x8E8000;  // Wort je ID: Zeiger auf den Eintragssatz in Bank $8E
+constexpr std::uint32_t kEntryBank = 0x8E0000;
+constexpr std::uint32_t kFlagTable = 0x8E9968;  // Index Ringart / 2
+constexpr std::uint32_t kStackBoy = 0x8E998C;   // Anzahl, dann Ringarten
+constexpr std::uint32_t kStackDog = 0x8E9998;
+constexpr std::uint32_t kStackEquipment = 0x8E99B4;
+constexpr std::uint32_t kStackAmmo = 0x8E99C6;
+constexpr std::uint32_t kPouchAddress = 0x8CBF91;
+constexpr std::uint32_t kPouchMask = 0x8CBFB9;
+constexpr std::uint32_t kStatsBank = 0xC40000;  // Werte der Waffen und der Ausrüstung
+constexpr std::uint32_t kWeaponEntryField = 0xC4001E;
+constexpr std::uint32_t kWeaponRecords = 0xC43EB4;
+constexpr std::uint32_t kAmmoRecords = 0xC43ECE;
+constexpr std::uint32_t kGearRecords = 0xC43ED4;
+constexpr std::uint32_t kNameBank = 0xC50000;
+constexpr std::uint32_t kWeaponAddress = 0xC5000A;
+constexpr std::uint32_t kWeaponMask = 0xC50026;
+constexpr std::uint32_t kItemEntries = 0xC50114;
+constexpr std::uint32_t kGearEntries = 0xC50124;
+constexpr std::uint32_t kFormulaEntries = 0xC50215;
+constexpr std::uint32_t kFormulaCosts = 0xC50685;
+
+// Jeder Zugriff liegt in einer der Bänke $80, $8C, $8E, $C4, $C5 samt höchstens einer Bank dahinter.
+constexpr std::size_t kRingRomSize = 0x100000;
+
+}  // namespace
+
+RingRom::RingRom(Bytes rom) : rom_(rom) {
+    require_bytes(rom_, 0, kRingRomSize);
+    constexpr std::array<std::uint32_t, 4> kStacks = {kStackBoy, kStackDog, kStackEquipment, kStackAmmo};
+    for (std::size_t i = 0; i < kStacks.size(); ++i) {
+        RingStack& s = stacks_[i];
+        s.count = std::min<int>(word(kStacks[i]), static_cast<int>(s.kinds.size()));
+        for (int k = 0; k < s.count; ++k) {
+            const std::uint32_t at = kStacks[i] + 2u + 2u * static_cast<std::uint32_t>(k);
+            s.kinds[static_cast<std::size_t>(k)] = static_cast<RingKind>(word(at));
+        }
+    }
+    for (std::size_t i = 0; i < sine_.size(); ++i)
+        sine_[i] = static_cast<std::int16_t>(word(kSineTable + static_cast<std::uint32_t>(2 * i)));
+}
+
+std::uint16_t RingRom::flags(RingKind kind) const {
+    return word(kFlagTable + static_cast<std::uint8_t>(kind));
+}
+
+RingEntry RingRom::entry(std::uint16_t id) const {
+    const std::uint32_t at = kEntryBank + word(kEntryTable + id);
+    return {word(at), word(at + 2), word(at + 4), word(at + 6)};
+}
+
+std::string_view RingRom::name(const RingEntry& entry) const {
+    const std::size_t at = hirom_to_file(kNameBank + entry.name);
+    std::size_t end = at;
+    while (end < rom_.size() && rom_[end] != 0) ++end;
+    return {reinterpret_cast<const char*>(rom_.data() + at), end - at};
+}
+
+RamFlag RingRom::weapon_owned(std::uint16_t x) const {
+    return {word(kWeaponAddress + x), word(kWeaponMask + x)};
+}
+
+std::uint16_t RingRom::weapon_record(std::uint16_t x) const {
+    return word(kWeaponRecords + x);
+}
+
+std::uint16_t RingRom::weapon_entry(std::uint16_t x) const {
+    return word(kWeaponEntryField + weapon_record(x));
+}
+
+std::uint16_t RingRom::ammo_record(std::uint16_t param) const {
+    return word(kAmmoRecords + param);
+}
+
+std::uint16_t RingRom::gear_record(std::uint16_t param) const {
+    return word(kGearRecords + param);
+}
+
+std::uint16_t RingRom::gear_entry(std::uint16_t param) const {
+    return word(kGearEntries + param);
+}
+
+std::uint16_t RingRom::attack(std::uint16_t record) const {
+    return word(kStatsBank + record);
+}
+
+std::uint16_t RingRom::defense(std::uint16_t record) const {
+    return word(kStatsBank + 2 + record);
+}
+
+std::uint16_t RingRom::formula_entry(std::uint8_t value) const {
+    return word(kFormulaEntries + value);
+}
+
+FormulaCost RingRom::formula_cost(std::uint16_t parameter) const {
+    const std::uint32_t at = kFormulaCosts + 2u * parameter;
+    const std::uint16_t ingredients = word(at), amounts = word(at + 2);
+    return {{static_cast<std::uint8_t>(ingredients), static_cast<std::uint8_t>(ingredients >> 8)},
+            {static_cast<std::uint8_t>(amounts), static_cast<std::uint8_t>(amounts >> 8)}};
+}
+
+std::uint16_t RingRom::item_entry(int n) const {
+    return word(kItemEntries + 2u * static_cast<std::uint32_t>(n));
+}
+
+RamFlag RingRom::pouch_flag(int i) const {
+    const std::uint32_t at = 2u * static_cast<std::uint32_t>(i);
+    return {word(kPouchAddress + at), word(kPouchMask + at)};
+}
+
+}  // namespace evermore::menu

@@ -1,5 +1,6 @@
 # Engine-Bibliothek. Abhängigkeiten nur von oben nach unten: game -> platform, debug -> scene -> sprite, save -> gfx, text, audio -> world, combat -> codec, rom -> core.
 # core und rom brauchen keine Fensterfunktionen und laufen ohne Fenster im Test.
+# menu (Ringmenü, reiner Zustand) liegt neben text und braucht nur text und core.
 add_library(evermore_engine STATIC
   audio/apu.cpp audio/apu.h
   audio/driver.cpp audio/driver_voice.cpp audio/driver_seq.cpp audio/driver.h audio/driver_ram.h
@@ -52,6 +53,8 @@ add_library(evermore_engine STATIC
   world/room.cpp world/room.h
   world/movement.cpp world/movement.h
   world/path.cpp world/path.h
+  menu/ring_rom.cpp menu/ring_rom.h menu/ring_lists.cpp menu/ring_lists.h menu/ring_title.cpp menu/ring_title.h
+  menu/ring_geometry.cpp menu/ring_geometry.h menu/ring.cpp menu/ring_input.cpp menu/ring.h text/number.h
   platform/audio_out.cpp platform/audio_out.h
   platform/display.cpp platform/display.h
   platform/presenter.h platform/presenter_d3d11.cpp platform/presenter_d3d11.h
