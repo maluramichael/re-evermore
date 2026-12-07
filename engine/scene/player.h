@@ -59,7 +59,8 @@ struct FieldEvent {
     std::uint16_t actor = 0;   // auslösende bzw. betroffene Figur (WRAM-Platz)
 };
 
-// HUD-Figur unten links ($8FC5DD): Metasprite und Bildschirmlage, direkt gezeichnet vor der Anzeigeliste.
+// HUD-Figur unten ($8FC5DD Junge links, $8FC619 Hund rechts): Metasprite und Bildschirmlage, direkt gezeichnet vor
+// der Anzeigeliste.
 struct HudFigure {
     bool visible = false;
     std::uint32_t metasprite = 0;
@@ -168,7 +169,8 @@ public:
     static std::uint16_t camera_frac(Bytes wram);
     static std::vector<Actor> actors(Bytes wram);
     static ActorView view(Bytes wram);
-    static HudFigure hud_figure(Bytes wram);
+    // Junge, dann Hund.
+    static std::array<HudFigure, 2> hud_figures(Bytes wram);
 
 private:
     std::uint16_t r16(std::size_t at) const;

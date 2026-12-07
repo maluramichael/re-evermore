@@ -42,7 +42,10 @@ constexpr std::string_view kWhyIntroBolt =
     "hängen die Plätze der Sprite-Zeichen, die Reste in unbenutzten Plätzen und die hohen OAM-Bits hinter dem letzten "
     "Eintrag ab, dazu über das Beben die Zeile 3 der Tilemaps BG1/BG2 (Spaltenpuffer $0900/$0940, außerhalb des "
     "Bildes). Mit dem Zufall des Originals ist alles gleich (tests/test_intro.cpp, set_bolt_rng)";
-constexpr std::array<Allowed, 25> kE2eAllowed = {{
+constexpr std::string_view kWhyFlightRemnant =
+    "Sprite-Plätze von Karte 70, die der Flug nicht belegt: dieselben Bytes wie an Prüfpunkt 101 (Blitze und Kampf), "
+    "im Original wie im Ablauf unverändert (EVERMORE_E2E_DUMP); alles, was der Flug schreibt, ist gleich";
+constexpr std::array<Allowed, 30> kE2eAllowed = {{
     {Allowed::Where::Vram, 12, 12, 0x0800, 0x0C00, kWhyBolt},  // BG1-Tilemap des Schriftzugs
     {Allowed::Where::Oam, 12, 12, 0x0000, 0x0200, kWhyBolt},   // Blitz-Sprites
     // Zeichen der Blitz-Sprites, danach Reste in unbenutzten Plätzen, bis die Figuren des Vorspanns sie neu belegen
@@ -71,6 +74,11 @@ constexpr std::array<Allowed, 25> kE2eAllowed = {{
     {Allowed::Where::Oam, 70, 78, 0x0002, 0x0003, kWhyIntroBolt},   // Kachelnummer der HUD-Figur: anderer Platz
     {Allowed::Where::Vram, 59, 67, 0x00C0, 0x0100, kWhyIntroBolt},  // Zeile 3 der BG1-Tilemap
     {Allowed::Where::Vram, 59, 67, 0x08C0, 0x0900, kWhyIntroBolt},  // und der BG2-Tilemap
+    {Allowed::Where::Vram, 102, 104, 0xB0A2, 0xB33D, kWhyTitleRemnant},
+    {Allowed::Where::Vram, 102, 104, 0xE101, 0xE1C0, kWhyFlightRemnant},
+    {Allowed::Where::Vram, 102, 104, 0xE300, 0xE3C0, kWhyFlightRemnant},
+    {Allowed::Where::Vram, 102, 104, 0xF181, 0xF200, kWhyFlightRemnant},
+    {Allowed::Where::Vram, 102, 104, 0xF380, 0xF400, kWhyFlightRemnant},
 }};
 
 // Bildbereiche (Pixel, einschließlich), in denen ein Pflicht-Prüfpunkt abweichen darf; außerhalb muss das Bild gleich

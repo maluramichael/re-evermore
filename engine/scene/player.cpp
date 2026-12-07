@@ -764,23 +764,33 @@ ActorView FieldActors::view(Bytes wram) {
     return v;
 }
 
-// $8FC5CD-$8FC615: Figur des Jungen im HUD, Lage aus seinem HUD-Platz (+$8E zeigt auf Spalte und Zeile).
-HudFigure FieldActors::hud_figure(Bytes wram) {
-    HudFigure h;
-    if (!in_chain(wram, kBoy) || w(wram, script::kMainLoads) == 0 || !(w(wram, kWramHudFlags) & 1) ||
-        (w(wram, kWramPartyFlags) & 2))
-        return h;
-    const auto boy = [&](ActorWord f) { return w(wram, kBoy + at(f)); };
-    const std::size_t slot = boy(ActorWord::HudSlot);
-    if (slot + 3 >= kRamRecords) return h;
-    h.visible = true;
-    h.metasprite = boy(ActorWord::HudSprite) | static_cast<std::uint32_t>(boy(ActorWord::HudSpriteBank) & 0xFF) << 16;
-    h.x = wrap16((w(wram, slot) - 2) * 8);
-    const std::uint16_t row = wrap16(w(wram, slot + 2) * 8);
-    // SEP #$21: 8 Bit abziehen mit gesetztem Übertrag, das obere Byte bleibt.
-    h.y = wrap16((row & 0xFF00) | ((row - w(wram, script::kBg3Scroll)) & 0xFF));
-    h.attr = static_cast<std::uint8_t>(boy(ActorWord::Attributes) | 0x30);
-    return h;
+// $8FC5CD-$8FC657: Figuren im HUD, Lage aus dem HUD-Platz der Figur (+$8E zeigt auf Spalte und Zeile), der Junge
+// zwei Spalten links davon, der Hund zehn rechts. Sein Bit in $2261 blendet die Figur aus.
+std::array<HudFigure, 2> FieldActors::hud_figures(Bytes wram) {
+    std::array<HudFigure, 2> out{};
+    if (w(wram, script::kMainLoads) == 0 || !(w(wram, kWramHudFlags) & 1)) return out;
+    struct Side {
+        std::uint16_t figure, hidden_bit;
+        int columns;
+    };
+    constexpr std::array<Side, 2> kSides = {{{kBoy, 2, -2}, {kDog, 1, 10}}};
+    for (std::size_t i = 0; i < kSides.size(); ++i) {
+        const Side& side = kSides[i];
+        if (!in_chain(wram, side.figure) || (w(wram, kWramPartyFlags) & side.hidden_bit)) continue;
+        const auto word = [&](ActorWord f) { return w(wram, side.figure + at(f)); };
+        const std::size_t slot = word(ActorWord::HudSlot);
+        if (slot + 3 >= kRamRecords) continue;
+        HudFigure& h = out[i];
+        h.visible = true;
+        h.metasprite = word(ActorWord::HudSprite) | static_cast<std::uint32_t>(word(ActorWord::HudSpriteBank) & 0xFF)
+                                                        << 16;
+        h.x = wrap16((w(wram, slot) + side.columns) * 8);
+        const std::uint16_t row = wrap16(w(wram, slot + 2) * 8);
+        // SEP #$21: 8 Bit abziehen mit gesetztem Übertrag, das obere Byte bleibt.
+        h.y = wrap16((row & 0xFF00) | ((row - w(wram, script::kBg3Scroll)) & 0xFF));
+        h.attr = static_cast<std::uint8_t>(word(ActorWord::Attributes) | 0x30);
+    }
+    return out;
 }
 
 }  // namespace evermore

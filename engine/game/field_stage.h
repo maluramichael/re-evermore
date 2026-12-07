@@ -50,9 +50,6 @@ public:
     SceneKind kind() const override { return SceneKind::Field; }
     const char* name() const override { return "FIELD"; }
     int frame() const override { return frame_; }
-    std::string_view notice() const override {
-        return play_ && play_->flying() ? "ESCAPE POD FLIGHT NOT BUILT YET" : "";
-    }
     void step(std::uint16_t buttons) override;
     // NOLINTNEXTLINE(bugprone-unchecked-optional-access): Konstruktoren setzen genau play_ oder view_.
     const PpuState& ppu() const override { return play_ ? play_->ppu() : view_->ppu; }

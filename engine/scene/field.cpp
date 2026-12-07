@@ -33,22 +33,7 @@ Field::Field(const Room& room) : cells(room.grid), room_(room) {
     anim.assign(room.anims.size(), AnimState{});
     objects.assign(room.objects.size(), ObjectState{});
 
-    // Farbzyklen registrieren wie $90D532: Platz 2*Zeile, bei Belegung der Nachbar darüber oder darunter.
-    for (const PaletteCycle& pc : room.cycles) {
-        int x = ((pc.b0 & 0x70) >> 4) * 2;
-        const auto first = static_cast<std::uint8_t>(x * 8 + (pc.b0 & 0x0F));
-        auto at = [&](int i) -> CycleSlot& { return cycles[static_cast<std::size_t>(i & 31)]; };
-        if (at(x).speed != 0 && at(x).first != first) {
-            ++x;
-            if (at(x).first != first && at(x).speed != 0) x -= 2;
-        }
-        CycleSlot& s = at(x);
-        s.first = first;
-        s.speed = pc.speed;
-        s.counter = static_cast<std::uint8_t>(pc.speed >= 0 ? pc.speed : -pc.speed);
-        s.a = pc.speed >= 0 ? 0 : pc.length;
-        s.b = pc.speed >= 0 ? pc.length : 0;
-    }
+    for (const PaletteCycle& pc : room.cycles) register_cycle(cycles, pc.b0, pc.speed, pc.length);
 }
 
 std::uint16_t Field::tile(int layer, int cell) const {
@@ -128,18 +113,40 @@ void apply_cycle(const Field::CycleSlot& s, std::uint8_t a, std::uint8_t b,
     for (int k = 0; k < b; ++k) colors[at(s.first + a + k)] = palette[at(s.first + k)];
 }
 
-void Field::tick_palettes() {
+void register_cycle(std::array<Field::CycleSlot, 32>& slots, std::uint8_t b0, std::int8_t speed, std::uint8_t length) {
+    // $90D532: Platz 2 * Zeile, bei Belegung der Nachbar darüber oder darunter.
+    int x = ((b0 & 0x70) >> 4) * 2;
+    const auto first = static_cast<std::uint8_t>(x * 8 + (b0 & 0x0F));
+    auto at = [&](int i) -> Field::CycleSlot& { return slots[static_cast<std::size_t>(i & 31)]; };
+    if (at(x).speed != 0 && at(x).first != first) {
+        ++x;
+        if (at(x).first != first && at(x).speed != 0) x -= 2;
+    }
+    Field::CycleSlot& s = at(x);
+    s.first = first;
+    s.speed = speed;
+    s.counter = static_cast<std::uint8_t>(speed >= 0 ? speed : -speed);
+    s.a = speed >= 0 ? 0 : length;
+    s.b = speed >= 0 ? length : 0;
+}
+
+void tick_cycles(std::array<Field::CycleSlot, 32>& slots, const std::array<std::uint16_t, 256>& palette,
+                 std::array<std::uint16_t, 256>& colors) {
     // $90D582: Plätze 31 bis 0 paarweise; ein Platz dreht seinen Farbabschnitt alle |speed| Takte um eins.
     for (int x = 30; x >= 0; x -= 2) {
         for (int j = 0; j < 2; ++j) {
             // NOLINTNEXTLINE(bugprone-misplaced-widening-cast): höchstens 31.
-            CycleSlot& s = cycles[static_cast<std::size_t>(x + j)];
+            Field::CycleSlot& s = slots[static_cast<std::size_t>(x + j)];
             if (s.speed == 0 || --s.counter != 0) continue;
             s.counter = static_cast<std::uint8_t>(s.speed > 0 ? s.speed : -s.speed);
             cycle_step(s.speed, s.a, s.b);
             apply_cycle(s, s.a, s.b, palette, colors);
         }
     }
+}
+
+void Field::tick_palettes() {
+    tick_cycles(cycles, palette, colors);
 }
 
 void Field::start_stamp(int object, int step) {

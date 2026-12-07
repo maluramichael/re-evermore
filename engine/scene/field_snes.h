@@ -53,6 +53,8 @@ HudAssets read_hud_assets(std::span<const std::uint8_t> rom);
 std::array<std::uint16_t, 30> hud_box(const HudAssets& hud, int hp, int max_hp);
 
 // Die acht Einträge der Ladezeile ($8F8AC1-$8F8B99): Rahmen mit rechtsbündigen Prozent, oder voll durchgezogen.
+// Der Kasten ohne Lebenspunkte, mit leerer Ladezeile.
+std::array<std::uint16_t, 30> hud_frame(const HudAssets& hud);
 std::array<std::uint16_t, 8> hud_charge_entries(bool solid, int percent);
 
 class FieldSnes {
@@ -75,6 +77,9 @@ public:
     // Rückweg aus einem Menübild ($9092CC) auf dessen VRAM: Grafikslots und laufende Kachelbilder neu ($909350,
     // $90A146), Tilemaps ganz neu. Zwischen den Slots bleiben die Zeichen des Menüs stehen.
     void reload(const Field& field, std::span<const std::uint8_t> menu_vram);
+    // Der Flug hat das ganze VRAM ($80BC5A) und CGRAM ab Farbe 16 ($90CBCD) gelöscht; was noch zur Übertragung
+    // anstand, ist verworfen.
+    void clear_for_flight();
     // Tilemaps ganz neu ($90937E/$9093AF) bzw. eine Zeile und eine Spalte nachladen ($9098FF), nach der Lage der
     // Ebenen im Feld.
     void fill(const Field& field);

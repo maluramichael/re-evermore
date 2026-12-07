@@ -89,9 +89,10 @@ constexpr int kE2ePixelsFrom = 72, kE2ePixelsTo = 92;
 // Sprite-Plätze ab $E100 und $F180, an 93 bis 97 auch Zeile 3 der BG-Tilemaps) und an 93 bis 96 ein OAM-Byte ab; ob die
 // Plätze ab $E100 nur Reste sind wie bis 79, ist nicht nachgewiesen. Pflicht nur mit dem Mitschnitt des Kampfs
 // (fight/s7, tests/test_fight.cpp): er führt die Wegsuche der Leerlaufschleife.
-// 105 ist das schwarze Bild nach dem Flug (Pflicht nur mit der Uhr bis in den Dschungel, field/trace-slice).
+// 102 bis 104 sind der Flug der Fluchtkapsel, 105 das schwarze Bild danach (Pflicht nur mit der Uhr bis in den
+// Dschungel, field/trace-slice); an 102 bis 104 müssen auch Register, VRAM, CGRAM und OAM gleich sein.
 constexpr std::array<int, 9> kE2eFightPixels = {93, 94, 95, 96, 97, 98, 99, 100, 101};
-constexpr int kE2eBlackAfterFlight = 105;
+constexpr int kE2eFlightFrom = 102, kE2eFlightTo = 104, kE2eBlackAfterFlight = 105;
 constexpr int kE2eHudRowsUpTo = 94;  // ab 95 ist das HUD aus
 
 // Pflicht-Prüfpunkte, die im Ablauf noch nicht gleich sind, je Bereich (Nummern, einschließlich) mit dem, was abweicht,
@@ -144,8 +145,9 @@ bool required(const Checkpoint& c, const E2eRun& run) {
 }
 
 bool fight_picture_required(const Checkpoint& c, const E2eRun& run) {
-    const bool listed = std::find(kE2eFightPixels.begin(), kE2eFightPixels.end(), c.number) != kE2eFightPixels.end() ||
-                        (c.number == kE2eBlackAfterFlight && run.field_clock_covers(c.frame));
+    const bool listed =
+        std::find(kE2eFightPixels.begin(), kE2eFightPixels.end(), c.number) != kE2eFightPixels.end() ||
+        (c.number >= kE2eFlightFrom && c.number <= kE2eBlackAfterFlight && run.field_clock_covers(c.frame));
     return listed && run.has_fight() && run.has_field_clock() && run.intro_handed_over();
 }
 
@@ -165,6 +167,8 @@ void judge(const Checkpoint& c, const E2eRun& run, int target, const Result& r, 
     if (!required(c, run)) {
         if (!passes) std::printf("     nicht Pflicht: %s\n", text.c_str());
         if (fight_picture_required(c, run)) check(r.counted_pixels == 0, label + ": Bild pixelgleich, Pflicht");
+        if (fight_picture_required(c, run) && c.number >= kE2eFlightFrom && c.number <= kE2eFlightTo)
+            check(!r.memory.counted, label + ": Register, VRAM, CGRAM und OAM gleich, Pflicht");
         if (fight_picture_required(c, run) && c.number <= kE2eHudRowsUpTo)
             check(r.hud_bytes == 0, std::format("{}: HP- und Ladezeile byte-gleich ({} anders)", label, r.hud_bytes));
         return;

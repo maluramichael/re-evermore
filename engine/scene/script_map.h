@@ -28,6 +28,8 @@
 #include "scene/field_page.h"
 #include "scene/field_ring.h"
 #include "scene/field_target.h"
+#include "scene/flight.h"
+#include "scene/flight_snes.h"
 #include "scene/map_snes.h"
 #include "scene/page_snes.h"
 #include "scene/ring_snes.h"
@@ -66,21 +68,23 @@ public:
 
     // Spiel auf einer Karte: memory ist der Spielzustand (128 KiB, $7E0000 bei 0, ohne laufendes Skript), from Karte
     // und Ausgabe, wie die vorige Szene sie hinterlässt. rom, die Karten aus rooms, die Tabellen des Ringmenüs und
-    // das Menübild seiner Seiten müssen länger leben.
+    // das Menübild seiner Seiten und die Daten des Flugs müssen länger leben.
     ScriptMap(Bytes rom, RoomLookup rooms, std::span<const std::uint8_t> memory, const MapHandover& from, int frame,
-              const menu::RingRom& ring_tables, const NameEntryData& menu_screen);
+              const menu::RingRom& ring_tables, const NameEntryData& menu_screen, const FlightData& flight_data);
     // Die Skriptbefehle zeigen auf die Szene: nicht kopierbar (game/field_stage spielt für Schnappschüsse nach).
     ScriptMap(const ScriptMap&) = delete;
     ScriptMap& operator=(const ScriptMap&) = delete;
 
-    PassSeam before_figures;  // leer im Spiel
+    // Leer im Spiel. Läuft auch einmal beim Start eines Flugs ($0E72 = Art), vor dessen Aufbau.
+    PassSeam before_figures;
     // Ein Bild weiter; buttons: Pad-Bits (scene/pad.h). Ohne Spielerfigur beenden sie nur Pausen und Knopfwarten im
     // Text.
     void step(std::uint16_t buttons);
     int frame() const { return frame_; }
-    // Der Ersatz des Mode-7-Flugs läuft ($99, scene/script_map_flight.cpp): schwarz bis flight_until().
-    bool flying() const { return frame_ < flight_until_; }
-    int flight_until() const { return flight_until_; }
+    // Der Flug der Fluchtkapsel läuft ($99, scene/script_map_flight.cpp): die Karte steht, je Bild ein Durchlauf.
+    bool flying() const { return flight_.has_value(); }
+    // Der laufende Flug, sonst nullptr.
+    const Flight* flight() const { return flight_ ? &*flight_ : nullptr; }
     const script::Vm& script() const { return vm_; }
     int map() const { return vm_.r16(script::kMap); }
     const Field& field() const { return *field_; }
@@ -189,6 +193,10 @@ private:
     bool page_frame();
     void leave_page();
     void message_pass();
+    // Flug (script_map_flight.cpp): ein Durchlauf seiner Schleife und der Weg zurück.
+    void flight_frame();
+    void leave_flight();
+    void restore_after_flight(int box);
     void search_paths();
     void draw_hud_boxes(int next);
     void inner_pass();
@@ -223,8 +231,10 @@ private:
     std::optional<Field> field_;
     std::optional<TextWriter> writer_;
     int pause_left_ = 0;
-    std::optional<TextStop> button_wait_;  // der Text wartet auf einen Knopf
-    int flight_until_ = 0;                 // Ende des Flug-Ersatzes
+    std::optional<TextStop> button_wait_;      // der Text wartet auf einen Knopf
+    const FlightData* flight_data_ = nullptr;  // nur mit Spielerfigur
+    std::optional<Flight> flight_;
+    std::optional<FlightSnes> flight_out_;  // mit flight_ gesetzt
     int clear_waits_ = 0;
     TextStep text_step_ = TextStep::Done;
     std::vector<Wait> waits_;  // ausstehende Bildwarten, vorn das nächste

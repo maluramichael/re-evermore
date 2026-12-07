@@ -29,7 +29,8 @@ void PlayerSnes::compose(std::span<const std::uint8_t> wram, const ActorView& vi
                          std::span<const SpriteDraw> effects, bool shots, std::span<const SpriteDraw> numbers) {
     for (const SpriteDraw& d : effects) sprites_.compose(d);
     sprites_.share_budget_with_tiles(static_cast<std::uint16_t>(tiles_left));
-    if (const HudFigure h = FieldActors::hud_figure(wram); h.visible) {
+    for (const HudFigure& h : FieldActors::hud_figures(wram)) {
+        if (!h.visible) continue;
         SpriteDraw d;
         d.x = h.x;
         d.y = h.y;

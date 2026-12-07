@@ -103,4 +103,21 @@ Field::Hud dog_hud(std::span<const std::uint8_t> wram) {
     return figure_hud(wram, script::kDog, kDogBoxOff, kDogCol, kDogRow);
 }
 
+void reset_hud(std::span<std::uint8_t> wram) {
+    init_hud_boxes(wram);
+    set_flags(wram, kHudOn);
+}
+
+void mark_hud_drawn(std::span<std::uint8_t> wram) {
+    set_flags(wram, static_cast<std::uint16_t>(flags(wram) | kHudDrawn));
+}
+
+Field::Hud rebuilt_hud_box(std::span<const std::uint8_t> wram, int box) {
+    Field::Hud h = box == 0 ? boy_hud(wram) : dog_hud(wram);
+    const std::uint16_t figure = peek_u16(wram, box == 0 ? script::kBoy : script::kDog);
+    h.on = figure != 0 && !(flags(wram) & (box == 0 ? kBoyBoxOff : kDogBoxOff)) &&
+           !(peek_u16(wram, kHidden) & (box == 0 ? kBoyHidden : kDogHidden));
+    return h;
+}
+
 }  // namespace evermore

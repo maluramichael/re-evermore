@@ -17,7 +17,8 @@ GameData::GameData(std::vector<std::uint8_t> rom, const Sram& sram)
       load_menu_(extract_load_menu(rom_)),
       load_confirm_(extract_load_confirm(rom_)),
       hud_(read_hud_assets(rom_)),
-      ring_(rom_) {
+      ring_(rom_),
+      flight_(read_flight_data(rom_)) {
     load_room(kPrologueMap);
     for (const int map : IntroScene::kMaps) load_room(map);
     // Karten der gültigen Spielstände, für "Yes" in der Ladefrage.

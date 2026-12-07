@@ -48,6 +48,8 @@ public:
     // Plätze für fremde Grafik sperren und wieder freigeben ($808DB4, $808E51), VRAM-Wortbereich wie DP $2E/$30.
     void reserve(std::uint16_t first_word, std::uint16_t last_word);
     void unreserve();
+    // Bytes direkt in den OAM-Schatten ab Versatz at (Radar des Flugs, $80D856); über das Ende hinaus ohne Wirkung.
+    void write_shadow(std::size_t at, std::span<const std::uint8_t> bytes);
     // Die Kachelanimation der Karte ($90A288) teilt sich die Übertragungszeit mit den Figuren: je BG-Kachelbild,
     // das sie in diesem Bild hochlädt, 12 Punkte weniger Ladebudget. tiles_left ist ihr Restzähler (10 - Uploads).
     void share_budget_with_tiles(std::uint16_t tiles_left);

@@ -292,6 +292,8 @@ Aus `timeline.csv` (zusammenhängende Abschnitte) und `trace.csv`, Frames bei 50
 | Absturz: Lied 40, Austastung, Karte 56 geladen ab 24941, Lied 9 ab 25002 | 24846-25080 | 235 |
 | Dschungel (Karte 56): Einblenden ab 25081, Textboxen, Kontrolle ab 27236 | 25081-27328 | 2248 |
 
+Den Flug selbst (jeder Durchlauf, DMA, Tonports, VRAM und WRAM in den Bildern 24181 bis 25090) hat ein eigener Mitschnitt ab Prüfpunkt 101 aufgezeichnet: `.local/field/flight/` (`run_trace.py`, `flight_trace.lua`). Die Flugschleife `$80C284` läuft ab Bild 24328 einmal je Bild, ohne HDMA: eine flache Mode-7-Ebene je Bild.
+
 Die Helligkeitsrampen laufen über INIDISP (`ppu_regs.inidisp`), das Squaresoft-Logo dagegen über die Palette bei voller Helligkeit. Der Flug erreicht nur Helligkeit 14.
 
 ### Durchläufe der ersten Karte (Uhr von 72 bis 101)

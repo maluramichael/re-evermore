@@ -73,7 +73,7 @@ EVERMORE_TEST_DATA(field_play_exit_changes_map) {
     game::FieldStage before(data, *data.room(kStartMap), 0, s.wram, s.base);
     ScriptMap without(
         data.rom(), [&data](int m) { return m == kExitMap ? nullptr : data.room(m); }, before.wram(),
-        before.script_map()->handover(), 0, data.ring_tables(), data.name_entry());
+        before.script_map()->handover(), 0, data.ring_tables(), data.name_entry(), data.flight());
     for (int i = 0; i < kExitFrames && without.script().error.empty(); ++i) without.step(held(Pad::Up));
     for (int i = 0; i < 60; ++i) without.step(held(Pad::Up));
     check(!without.script().error.empty() && without.map() == kStartMap &&

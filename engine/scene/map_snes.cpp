@@ -15,6 +15,14 @@ constexpr std::size_t kHudColor = 8;
 constexpr int kHudAreaRow = 24, kHudAreaRows = 4, kHudAreaCol = 3, kHudAreaCols = 28;
 constexpr std::uint16_t kHudAreaEntry = 0x23FF;
 constexpr int kBg3Rows = 28, kBg3Cols = 32;
+
+// Das Fenstersystem ($8CAED7) füllt per DMA Kachel $3FE mit $FF und die Leerkachel $3FF mit 0 (VRAM-Wort $1FF0 und
+// $1FF8, je 16 Byte); die Fenster und der leere Spiegel stehen auf $3FF.
+void put_window_fill_tiles(std::vector<std::uint8_t>& vram) {
+    constexpr std::size_t kSolidTile = 0x3FE0, kBlankTile = 0x3FF0, kTileBytes = 16;
+    std::fill_n(vram.begin() + kSolidTile, kTileBytes, std::uint8_t{0xFF});
+    std::fill_n(vram.begin() + kBlankTile, kTileBytes, std::uint8_t{0x00});
+}
 }  // namespace
 
 MapSnes::MapSnes(Bytes rom) : rom_(rom), figures_(rom), obj_colors_(rom), text_(rom), hud_(read_hud_assets(rom)) {}
@@ -29,11 +37,7 @@ void MapSnes::new_game(const PpuState& before) {
     // wenn das HUD noch nicht zu sehen ist (Abzug Prüfpunkt 21).
     std::copy(hud_.chars.begin(), hud_.chars.end(), before_.vram.begin() + kBg3HudCharsByte);
     std::copy(hud_.colors.begin(), hud_.colors.end(), before_.cgram.begin() + kHudColor);
-    // Das Fenstersystem ($8CAED7) füllt per DMA Kachel $3FE mit $FF und die Leerkachel $3FF mit 0 (VRAM-Wort $1FF0
-    // und $1FF8, je 16 Byte); die Fenster und der leere Spiegel stehen auf $3FF.
-    constexpr std::size_t kSolidTile = 0x3FE0, kBlankTile = 0x3FF0, kTileBytes = 16;
-    std::fill_n(before_.vram.begin() + kSolidTile, kTileBytes, std::uint8_t{0xFF});
-    std::fill_n(before_.vram.begin() + kBlankTile, kTileBytes, std::uint8_t{0x00});
+    put_window_fill_tiles(before_.vram);
     // Die Fensterkacheln liegen im VRAM von $1800 an; was ein Fenster nicht überschreibt, bleibt stehen.
     std::copy(before_.vram.begin() + kBg3MapByte + kBg3MirrorBytes, before_.vram.begin() + kBg3HudCharsByte,
               text_.vram.begin() + kBg3MapByte + kBg3MirrorBytes);
@@ -98,6 +102,28 @@ void MapSnes::return_from_menu(const Field& field, const PpuState& menu, std::ui
     clear_hud_area();
 }
 
+void MapSnes::return_from_flight(std::uint16_t style) {
+    constexpr std::size_t kFirstCleared = 16;  // $90CBCD
+    std::fill(before_.vram.begin(), before_.vram.end(), std::uint8_t{0});
+    std::fill(before_.cgram.begin() + kFirstCleared, before_.cgram.end(), std::uint16_t{0});
+    obj_colors_.cgram.fill(0);
+    figures_.full_init();
+    SpriteSnes& sprites = figures_.sprites();
+    std::fill(sprites.vram.begin(), sprites.vram.end(), std::uint8_t{0});
+    // NOLINTNEXTLINE(bugprone-unchecked-optional-access): map_ ab load_map gesetzt.
+    map_->clear_for_flight();
+    layers = {0x17, 0x11, 0x42, 0x02};  // TM, TS, CGADSUB, CGWSEL aus $8EE08B
+    std::copy(hud_.chars.begin(), hud_.chars.end(), before_.vram.begin() + kBg3HudCharsByte);  // $8F86E6
+    std::copy(hud_.colors.begin(), hud_.colors.end(), before_.cgram.begin() + kHudColor);
+    // $8CAED7: Füllkacheln und Rahmenzeichen neu; die nächste Karte baut ihre Fenster darauf.
+    put_window_fill_tiles(before_.vram);
+    load_frame_style(rom_, style, before_.vram, before_.cgram);
+    text_.reset_after_menu(before_.vram);
+    // NOLINTNEXTLINE(bugprone-unchecked-optional-access)
+    map_->set_window_mirror(text_.mirror_rows());
+    clear_hud_area();
+}
+
 void MapSnes::clear_hud_area() {
     text_.fill(kHudAreaRow, kHudAreaRows, kHudAreaCol, kHudAreaCols, kHudAreaEntry);
 }
@@ -105,6 +131,14 @@ void MapSnes::clear_hud_area() {
 void MapSnes::put_hud_box(const Field::Hud& box) {
     // $8F87D4 schreibt die Kästen nur ins VRAM (nicht in den Spiegel); text_.vram steht hier für das VRAM.
     const auto entries = hud_box(hud_, box.hp, box.max_hp);
+    for (int y = 0; y < 3; ++y)
+        for (int x = 0; x < 10; ++x)
+            // NOLINTNEXTLINE(bugprone-misplaced-widening-cast): höchstens 29.
+            text_.put_entry(box.row + y, box.col + x, entries[static_cast<std::size_t>(y * 10 + x)]);
+}
+
+void MapSnes::put_hud_frame(const Field::Hud& box) {
+    const auto entries = hud_frame(hud_);
     for (int y = 0; y < 3; ++y)
         for (int x = 0; x < 10; ++x)
             // NOLINTNEXTLINE(bugprone-misplaced-widening-cast): höchstens 29.

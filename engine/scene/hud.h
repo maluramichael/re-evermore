@@ -29,6 +29,15 @@ HudDraw hud_pass(std::span<std::uint8_t> wram);
 Field::Hud boy_hud(std::span<const std::uint8_t> wram);
 Field::Hud dog_hud(std::span<const std::uint8_t> wram);
 
+// Neuaufbau nach einem Bildschirm, der die BG3-Fläche gelöscht hat: $8F86E6 stellt die Kästen an ihren Platz und
+// schaltet das HUD an ($0B29 = 1), nach dem Zeichnen setzt $8F87D4 "gezeichnet".
+void reset_hud(std::span<std::uint8_t> wram);
+void mark_hud_drawn(std::span<std::uint8_t> wram);
+
+// Kasten, wie $8F87D4 ihn beim Neuaufbau zeichnet (box 0 Junge, 1 Hund): on, wenn die Figur existiert, nicht
+// ausgeblendet ($2261) und ihr Kasten nicht aus ist. Ob das HUD an ist ($0B29 Bit 0), fragt die Routine nicht.
+Field::Hud rebuilt_hud_box(std::span<const std::uint8_t> wram, int box);
+
 // Ladezeile unter den HP ($8F8ABA): Prozent der Ladung, oder voll durchgezogen.
 struct ChargeRow {
     bool solid = false;

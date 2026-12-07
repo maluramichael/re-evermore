@@ -92,9 +92,14 @@ HudAssets read_hud_assets(std::span<const std::uint8_t> rom) {
     return h;
 }
 
-std::array<std::uint16_t, 30> hud_box(const HudAssets& hud, int hp, int max_hp) {
+std::array<std::uint16_t, 30> hud_frame(const HudAssets& hud) {
     std::array<std::uint16_t, 30> box = hud.box;
     std::fill(box.begin() + 11, box.begin() + 19, kHudBarRow);
+    return box;
+}
+
+std::array<std::uint16_t, 30> hud_box(const HudAssets& hud, int hp, int max_hp) {
+    std::array<std::uint16_t, 30> box = hud_frame(hud);
     auto digits = [](int v) {
         std::vector<std::uint16_t> d;
         do {
@@ -174,6 +179,14 @@ void FieldSnes::reload(const Field& field, std::span<const std::uint8_t> menu_vr
     word_queue_.clear();
     cgram_queue_.clear();
     fill(field);
+}
+
+void FieldSnes::clear_for_flight() {
+    std::fill(vram.begin(), vram.end(), std::uint8_t{0});
+    std::fill(cgram.begin() + 16, cgram.end(), std::uint16_t{0});
+    vram_queue_.clear();
+    word_queue_.clear();
+    cgram_queue_.clear();
 }
 
 void FieldSnes::set_window_mirror(std::span<const std::uint8_t> rows) {

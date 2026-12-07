@@ -11,6 +11,7 @@
 #include "save/sram.h"
 #include "scene/boot.h"
 #include "scene/field_snes.h"
+#include "scene/flight.h"
 #include "scene/load_confirm.h"
 #include "scene/load_menu.h"
 #include "scene/name_entry.h"
@@ -35,6 +36,7 @@ public:
     const LoadConfirmData& load_confirm() const { return load_confirm_; }
     const HudAssets& hud() const { return hud_; }
     const menu::RingRom& ring_tables() const { return ring_; }
+    const FlightData& flight() const { return flight_; }
     const Sram& sram() const { return sram_; }
     // Mindestens ein gültiger Spielstand: START im Titel führt dann ins Lademenü statt in die Namenseingabe.
     bool any_save() const;
@@ -54,6 +56,7 @@ private:
     LoadConfirmData load_confirm_;
     HudAssets hud_;
     menu::RingRom ring_;
+    FlightData flight_;
     mutable std::map<int, std::unique_ptr<Room>> rooms_;  // Zwischenspeicher, leerer Eintrag: nicht lesbar
 };
 

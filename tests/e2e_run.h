@@ -31,6 +31,11 @@ inline constexpr int kE2eFieldTaktUntil = 20155;
 inline constexpr int kE2eFightStart = 21239;  // erstes Bild des Mitschnitts mit Durchlauf nach dem Ringmenü
 
 inline constexpr std::size_t kWramFigurePhase = 0x0F38;  // Bildtakt der Figurenschleife ($8FAF7B)
+// Flug der Fluchtkapsel (Mesen-Mitschnitt ab Prüfpunkt 101): erster Durchlauf der Flugschleife $80C284 in Bild 24328,
+// der Bildzähler $0100 stand beim Aufbau auf $5B51 (das Original zählt ihn beim Lied laden nicht). Bis Prüfpunkt 105
+// (Bild 24846) zählt Bild für Bild ab dem Start des Flugs.
+inline constexpr int kE2eFlightFirstPass = 24328, kE2eFlightUntil = 24846;
+inline constexpr std::uint16_t kE2eFlightNmiCount = 0x5B51;
 // Figur des Jungen ($4EA3, $4EA5 = Block $4E89 + $1A, + $1C; Spalten boy_x, boy_y in trace.csv) und Kamera ($59, $5B).
 inline constexpr std::size_t kWramBoyX = 0x4EA3, kWramBoyY = 0x4EA5, kWramCamX = 0x0059, kWramCamY = 0x005B;
 
@@ -95,6 +100,8 @@ public:
     // Hat die Uhr der Karte das Bild? Dann zählt run_to_field Takte: Skripte warten Bilder ohne Durchlauf.
     bool field_clock_covers(int oracle_frame) const;
     bool run_to_field(int oracle_frame, int limit);
+    // Bild des Orakels im Flug: läuft bis zu dessen Start und dann Bild für Bild; false, wenn bis limit keiner beginnt.
+    bool run_to_flight(int oracle_frame, int limit);
     int oracle_ahead() const { return oracle_ahead_; }
     // Bild des Orakels und Skript des ersten Knopfauslösers, den die Karte erkannt hat (-1 bis dahin).
     int trigger_frame() const { return trigger_frame_; }
@@ -156,6 +163,7 @@ private:
     std::string halt_;
     bool intro_seen_ = false;
     std::uint32_t begun_tick_ = ~0u;
+    int flight_start_ = -1;
     int begun_frame_ = 0;
 };
 

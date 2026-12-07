@@ -143,6 +143,18 @@ bool E2eRun::run_to_field(int oracle_frame, int limit) {
     return false;
 }
 
+bool E2eRun::run_to_flight(int oracle_frame, int limit) {
+    while (flight_start_ < 0 && scene().frame() < limit) {
+        step();
+        if (scene().kind() != SceneKind::Field) continue;
+        if (const ScriptMap* map = static_cast<const FieldStage&>(scene()).script_map(); map && map->flying())
+            flight_start_ = scene().frame();
+    }
+    if (flight_start_ < 0) return false;
+    run_to(flight_start_ + oracle_frame - kE2eFlightFirstPass + 1);
+    return true;
+}
+
 int E2eRun::engine_frame_at(int oracle_frame) const {
     PassClock::At at;
     if (!field_clock_ || !field_clock_->at(oracle_frame, at)) return oracle_frame - oracle_ahead_;
@@ -241,6 +253,8 @@ void E2eRun::check_field_tick(const std::array<int, 4>& got, std::uint32_t pass)
 
 void E2eRun::feed_rng(script::Vm& vm) const {
     if (!field_clock_) return;
+    // Beim Start des Flugs ($0E72 = 4) läuft die Naht einmal: der Weg des Flugs hängt am Bildzähler.
+    if (vm.r16(0x0E72) == 4) return vm.w16(script::kNmiCount, kE2eFlightNmiCount);
     const Trace::Row* row = trace_.row(oracle_frame_of_tick(vm.r32(script::kTick) - field_own_tick_ + 1) - 2);
     if (!row || row->rng == 0) return;
     test::set_trace_rng(vm, row->rng);
@@ -326,6 +340,11 @@ bool run_to_checkpoint(E2eRun& run, const E2eData& d, const Checkpoint& c, int& 
         const bool reached = run.run_to_intro(at, d.intro_clock.first_tick(), target);
         target = run.scene().frame();
         if (reached) run.align_to(c.frame, &d.field_clock, checkpoint_tick(c));
+        return reached;
+    }
+    if (run.has_field_clock() && c.frame >= kE2eFlightFirstPass && c.frame <= kE2eFlightUntil) {
+        const bool reached = run.run_to_flight(c.frame, c.frame);
+        target = run.scene().frame();
         return reached;
     }
     if (run.field_clock_covers(c.frame)) {

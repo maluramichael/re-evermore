@@ -74,6 +74,10 @@ void SpriteSnes::set16(std::uint32_t addr, std::uint16_t v) {
 std::span<const std::uint8_t> SpriteSnes::shadow() const {
     return std::span<const std::uint8_t>(mem_).subspan(kShadow - kMemBase, kOamSize);
 }
+void SpriteSnes::write_shadow(std::size_t at, std::span<const std::uint8_t> bytes) {
+    for (std::size_t i = 0; i < bytes.size() && at + i < kOamSize; ++i)
+        set(static_cast<std::uint32_t>(kShadow + at + i), bytes[i]);
+}
 std::uint16_t SpriteSnes::small_slot_block(int slot) const {
     return read_u16(mem_, kSmall.slot_block - kMemBase + 2 * static_cast<std::size_t>(slot));
 }

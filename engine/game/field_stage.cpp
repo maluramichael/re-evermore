@@ -100,7 +100,7 @@ void FieldStage::start_play(std::shared_ptr<const Entry> entry) {
     const GameData& data = *entry_->data;
     play_ = std::make_unique<ScriptMap>(
         data.rom(), [&data](int map) { return data.room(map); }, entry_->memory, entry_->map, entry_->frame,
-        data.ring_tables(), data.name_entry());
+        data.ring_tables(), data.name_entry(), data.flight());
     start_.song = start_.inherited_song = entry_->inherited_song;
     handed_over_ = entry_->handed_over;
 }
@@ -132,11 +132,7 @@ void FieldStage::step(std::uint16_t buttons) {
     ++frame_;
     if (play_) {
         inputs_.push_back(buttons);
-        const bool flew = play_->flying();
         play_->step(buttons);
-        if (!flew && play_->flying())
-            log_line("Karte: Mode-7-Flug ist nicht nachgebaut, das Bild bleibt mit Absicht schwarz bis Bild " +
-                     std::to_string(play_->flight_until()) + " (kein Hänger)");
         // Alle kSnapshotEvery Bilder eine Kopie, sobald nichts aussteht: sonst spielte clone() die ganze Zeit nach.
         if (inputs_.size() >= kSnapshotEvery)
             if (std::unique_ptr<ScriptMap> c = play_->copy()) {

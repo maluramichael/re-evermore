@@ -38,6 +38,8 @@ public:
     // OAM und Sprite-Zeichen ($C000-$FFFF) in den Bildzustand.
     void write(PpuState& s) const { sprites_.write(s); }
     const SpriteSnes& sprites() const { return sprites_; }
+    // Der Flug (scene/flight_snes) baut sein Bild mit denselben Plätzen und demselben Schatten.
+    SpriteSnes& sprites() { return sprites_; }
 
 private:
     SpriteSnes sprites_;

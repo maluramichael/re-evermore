@@ -47,8 +47,10 @@ ScriptMap::ScriptMap(Bytes rom, RoomLookup rooms, std::span<const std::uint8_t> 
 }
 
 ScriptMap::ScriptMap(Bytes rom, RoomLookup rooms, std::span<const std::uint8_t> memory, const MapHandover& from,
-                     int frame, const menu::RingRom& ring_tables, const NameEntryData& menu_screen)
+                     int frame, const menu::RingRom& ring_tables, const NameEntryData& menu_screen,
+                     const FlightData& flight_data)
     : ScriptMap(rom, std::move(rooms), memory, from.out, frame) {
+    flight_data_ = &flight_data;
     ring_.emplace(ring_tables, rom);
     page_out_.emplace(menu_screen, rom);
     room_ = &from.field.room();
@@ -79,6 +81,7 @@ MapHandover ScriptMap::handover() const {
 }
 
 std::unique_ptr<ScriptMap> ScriptMap::copy() const {
+    // Ein Flug unterbricht den Läufer ebenfalls (vm_.suspended()).
     if (!waits_.empty() || writer_ || pass_rest_ || page_ || target_ || vm_.suspended() || !field_) return nullptr;
     std::unique_ptr<ScriptMap> c(new ScriptMap(rom_, rooms_, vm_.mem, out_, frame_));
     c->vm_.copy_state(vm_);
@@ -89,7 +92,7 @@ std::unique_ptr<ScriptMap> ScriptMap::copy() const {
     c->room_ = room_;
     c->field_.emplace(*field_);
     c->nmi_ = nmi_;
-    c->flight_until_ = flight_until_;
+    c->flight_data_ = flight_data_;
     c->player_ = player_;
     c->buttons_ = buttons_;
     c->apu_ = apu_;
@@ -105,6 +108,11 @@ std::unique_ptr<ScriptMap> ScriptMap::copy() const {
 }
 
 void ScriptMap::compose() {
+    if (flight_) {
+        // NOLINTNEXTLINE(bugprone-unchecked-optional-access): mit flight_ gesetzt.
+        flight_out_->compose(*flight_, vm_.mem[script::kBrightness], out_.figures().sprites(), shown_);
+        return;
+    }
     if (page_ && page_->on_menu_screen()) {
         // NOLINTNEXTLINE(bugprone-unchecked-optional-access): page_out_ ist mit ring_ gesetzt, nur sie öffnet Seiten.
         page_out_->compose(vm_.mem[script::kBrightness], shown_);
@@ -127,6 +135,7 @@ void ScriptMap::step(std::uint16_t buttons) {
         compose();
     }
     if (frame_ < first_pass_frame_) return;  // Lader des neuen Spiels, Bild abgeschaltet
+    if (flight_) return flight_frame();
     if (pass_rest_) {
         const std::function<void()> rest = std::move(pass_rest_);
         pass_rest_ = nullptr;
@@ -292,15 +301,17 @@ void ScriptMap::end_pass() {
 }
 
 void ScriptMap::draw_hud_boxes(int next) {
-    // $8F87D4: je Kasten (Junge, dann Hund) drei Zeilen aus der Vorlage, dann ein Bild Warten ($80858C); danach geht
-    // der Durchlauf weiter.
+    // $8F87D4: je Kasten (Junge, dann Hund) drei Zeilen aus der Vorlage, dann ein Bild Warten ($80858C); danach die
+    // Zahlen beider Kästen und der Durchlauf geht weiter.
     for (; next < 2; ++next) {
         const Field::Hud box = next == 0 ? boy_hud(vm_.mem) : dog_hud(vm_.mem);
         if (!box.on) continue;
-        out_.put_hud_box(box);
+        out_.put_hud_frame(box);
         pass_rest_ = [this, next] { draw_hud_boxes(next + 1); };
         return;
     }
+    redraw_hp(script::kBoyEntity);
+    redraw_hp(script::kDogEntity);
     charge_rows();
     finish_pass();
 }

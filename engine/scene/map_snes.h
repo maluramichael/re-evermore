@@ -70,9 +70,16 @@ public:
     // neu, Fenstersystem neu mit dem Rahmenstil style, HUD-Grafik; die Kästen zeichnet danach put_hud_box.
     void return_from_menu(const Field& field, const PpuState& menu, std::uint16_t style);
 
+    // Ende des Flugs ($80BC26-$80BC72, dann $8EE08B und $8CAED7): VRAM leer, CGRAM ab Farbe 16 leer, Sprite-Tabellen
+    // neu, Register der Karte, HUD-Grafik und Fenstersystem mit dem Rahmenstil style; die Kästen zeichnet danach
+    // put_hud_box. Die Kartengrafik lädt das Original nicht neu, das tut erst der nächste Kartenwechsel.
+    void return_from_flight(std::uint16_t style);
+
     // HUD-Kästen auf BG3: Fläche leeren ($8F8A20, Zeilen 24-27) und einen Kasten zeichnen ($8F87D4).
     void clear_hud_area();
     void put_hud_box(const Field::Hud& box);
+    // Der Kasten ohne Zahlen: so zeichnet ihn $8F87D4, die Zahlen folgen erst nach beiden Kästen (put_hud_hp).
+    void put_hud_frame(const Field::Hud& box);
     // Nur die Zahlen "HP/max" eines Kastens ($8F911A) und seine Ladezeile ($8F8ABA).
     void put_hud_hp(const Field::Hud& box);
     void put_hud_charge(const Field::Hud& box, bool solid, int percent);
