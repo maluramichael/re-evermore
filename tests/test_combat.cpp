@@ -160,6 +160,58 @@ void check_rewards() {
     check(!gain_experience(PartyMember::Dog, {0, 5, 0x1000}, 0x9000).level_up, "Hund: unteres Wort mit Vorzeichen");
 }
 
+void check_attack_rules() {
+    FighterStats boy;
+    boy.attacks = {kButtStrike, 0x480A, 0x480A, 0x480A};
+    check(choose_attack(boy, 0x3FF).action == kButtStrike && choose_attack(boy, 0x400).action == 0x480A,
+          "unter voller Ladung der Kolbenschlag, voll der Schuss");
+    check(!choose_attack(boy, 0x7FF).charged && choose_attack(boy, 0x800).charged, "ab $800 als geladen markiert");
+    check(costs_ammo(0x480A) && costs_ammo(0x4839) && !costs_ammo(0x483A) && !costs_ammo(kButtStrike),
+          "nur die Schüsse $480A-$4839 kosten Munition");
+}
+
+// Maße aus dem Kampf: Trefferkasten 16 x 16 eines Geschosses gegen einen Guardbot mit Radius 10.
+void check_strike_area() {
+    const StrikeSide boy{0x0104, false}, robot{0x0100, true};
+    const StrikeArea area{200, 116, 16, 16, 0x40, 0xD0};
+    StrikeTarget t;
+    t.state = 0x0100;
+    t.hp = 30;
+    t.x = 200;
+    t.y = 116;
+    t.dy = 0xFFF0;  // Versatz -16 nach dem Skriptanfang: Körpermitte auf der Fußzeile
+    t.radius = 10;
+    check(strikes(boy, area, t), "Junge trifft den Roboter in der Mitte des Kastens");
+    check(!strikes(robot, area, t), "Monster treffen keine Monster");
+    StrikeTarget side = t;
+    side.x = 217;
+    check(strikes(boy, area, side), "2 * (17 - 10) < 16");
+    side.x = 218;
+    check(!strikes(boy, area, side), "2 * (18 - 10) = 16 liegt außerhalb");
+    StrikeTarget held = t;
+    held.state |= 0x0020;
+    check(strikes(boy, area, held), "der Junge trifft auch vom Skript gehaltene Monster");
+    StrikeTarget waits = t;
+    waits.attacker_waits = true;
+    StrikeTarget gone = t;
+    gone.hp = 0;
+    check(!strikes(boy, area, waits) && !strikes(boy, area, gone), "kein Ziel nach dem Wurf und ohne HP");
+}
+
+void check_suffering() {
+    // Der Treffer vom Bild 21419: erst fällt der Verzug, im nächsten Durchlauf sinken die HP.
+    const WoundResult first = suffer({30, 1, 0x0438, 0x0004, 0x0104});
+    check(first.hp == 30 && first.flags == 0x0038 && !first.applied && !first.react, "ein Durchlauf Verzug");
+    const WoundResult second = suffer({30, 1, first.flags, 0x0004, 0x0104});
+    check(second.hp == 29 && second.damage == 0 && second.flags == 0 && second.react && second.number,
+          "dann Schaden, Zahl und Reaktion");
+    const WoundResult again = suffer({26, 3, 0x0038, 0x0001, 0x0140});
+    check(again.hp == 23 && !again.react, "zweiter Treffer während der Reaktion startet keine neue");
+    const WoundResult fall = suffer({2, 4, 0x0038, 0x0001, 0x0140});
+    check(fall.hp == 0 && fall.react, "wer fällt, reagiert immer");
+    check(suffer({0, 5, 0x0438, 0, 0}).damage == 0, "ohne HP verfällt der Schaden");
+}
+
 // --- Testvektoren der Spezifikation ------------------------------------------------------------------------------
 
 constexpr std::uint16_t kGuardbotRecord = 0xCA20;  // $8E:CA20
@@ -441,6 +493,9 @@ EVERMORE_TEST(combat_rules_arithmetic) {
     check_hit_rules();
     check_power_and_damage();
     check_rewards();
+    check_attack_rules();
+    check_strike_area();
+    check_suffering();
     const std::vector<std::uint8_t> short_rom(0x100000);
     bool threw = false;
     try {

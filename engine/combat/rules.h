@@ -21,6 +21,52 @@ protected:
     ~RandomSource() = default;
 };
 
+// --- Angriff ($9082D8) -------------------------------------------------------------------------------------------
+
+struct AttackChoice {
+    std::uint16_t action = 0;  // Eintrag der Aktionstabelle, 0 = kein Angriff
+    bool charged = false;      // ab Ladung $800: Figur +$14 Bit 9
+};
+
+// Aktion je Ladestufe: unter $400, unter $800, unter $C00, darüber.
+AttackChoice choose_attack(const FighterStats& attacker, std::uint16_t charge);
+
+// Schüsse ($480A bis $4839) kosten beim Start des Angriffs ein Stück Munition ($908340); ohne Munition wird daraus
+// der Kolbenschlag.
+bool costs_ammo(std::uint16_t action);
+inline constexpr std::uint16_t kButtStrike = 0x452E;
+
+// --- Wen ein Hieb oder Geschoss trifft ($8FB5C6) -----------------------------------------------------------------
+
+// Der Angreifer: sein Zustand (+$10) bestimmt die Seite; Monster ist, wer weder Junge noch Hund ist.
+struct StrikeSide {
+    std::uint16_t state = 0;
+    bool monster = false;
+};
+
+// Trefferkasten: Mitte, Breite und Höhe in Kartenpixeln, Ebene und die Höhe des Angriffs über dem Boden.
+struct StrikeArea {
+    std::uint16_t x = 0, y = 0;
+    std::uint16_t width = 0, height = 0;
+    std::uint16_t level = 0;  // Bit 6: jede Ebene
+    std::uint16_t z = 0;
+};
+
+struct StrikeTarget {
+    std::uint16_t state = 0;       // +$10
+    std::uint16_t hp = 0;          // +$2A
+    std::uint16_t speed = 0;       // +$16
+    std::uint16_t flags14 = 0;     // +$14
+    bool attacker_waits = false;   // +$36 nennt diesen Angreifer: er wirft erst nach 20 Bildern wieder
+    std::uint16_t x = 0, y = 0;    // +$1A, +$1C
+    std::uint16_t dx = 0, dy = 0;  // +$42, +$44: Versatz der Körpermitte
+    std::uint16_t z = 0;           // +$1E
+    std::uint16_t level = 0;       // +$18
+    std::uint16_t radius = 0;      // Werteblock +$0D
+};
+
+bool strikes(const StrikeSide& attacker, const StrikeArea& area, const StrikeTarget& target);
+
 // --- Trefferwurf ($8FB99B) ---------------------------------------------------------------------------------------
 
 struct HitContext {
@@ -66,6 +112,30 @@ struct DamageEntry {
 
 // Was ein Treffer beim Ziel einträgt. state, flags14, flags: Figur +$10, +$14, +$12.
 DamageEntry enter_damage(std::uint16_t damage, std::uint16_t state, std::uint16_t flags14, std::uint16_t flags);
+
+// --- Wirkung beim Ziel ($8FC185) ---------------------------------------------------------------------------------
+
+// Figur +$12 (Trefferflags).
+inline constexpr std::uint16_t kHitPending = 0x0008, kHitNumber = 0x0010, kHitReaction = 0x0020, kHitMissed = 0x0040;
+inline constexpr std::uint16_t kHitDelay = 0x0400;  // ein Durchlauf Verzug
+
+struct Wound {
+    std::uint16_t hp = 0;      // +$2A
+    std::uint16_t damage = 0;  // +$76
+    std::uint16_t flags = 0;   // +$12
+    std::uint16_t speed = 0;   // +$16, Bit 0: Reaktion läuft
+    std::uint16_t state = 0;   // +$10, Bit 6: ohne Steuerung
+};
+
+struct WoundResult {
+    std::uint16_t hp = 0, damage = 0, flags = 0;
+    bool applied = false;  // der Schaden ging jetzt ab (+$AA, HUD)
+    bool number = false;   // mit der Zahl über dem Ziel
+    bool react = false;    // Reaktion starten: Blick zum Angreifer, Aktion Werteblock +$40
+};
+
+// Ein Durchlauf der Figurenschleife für eine Figur mit anstehendem Schaden (+$12 Bit 3).
+WoundResult suffer(const Wound& wound);
 
 // --- Beute, Geld, Erfahrung ($90855F) ----------------------------------------------------------------------------
 

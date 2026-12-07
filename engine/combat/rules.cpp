@@ -21,7 +21,64 @@ std::uint16_t unclamped_base(std::uint16_t power, std::uint16_t defense) {
     return wrap16(power - (defense >> 2));
 }
 
+// $8FB5FB: Betrag wie der Code (v oder ~(v - 1)).
+std::uint16_t magnitude(std::uint16_t v) {
+    return negative16(v) ? wrap16(-static_cast<int>(v)) : v;
+}
+
+// Mitte des Kastens gegen die Lage der Figur: getroffen, wenn 2 * (Abstand - Radius) < Ausdehnung (N-Flag).
+bool within(std::uint16_t position, std::uint16_t center, std::uint16_t radius, std::uint16_t extent) {
+    const std::uint16_t gap = wrap16(magnitude(wrap16(position - center)) - radius);
+    return cmp_negative(wrap16(gap << 1), extent);
+}
+
 }  // namespace
+
+AttackChoice choose_attack(const FighterStats& attacker, std::uint16_t charge) {
+    // $9082E0-$908317: Vergleiche ohne Vorzeichen (BCC).
+    if (charge < 0x400) return {attacker.attacks[0], false};
+    if (charge < 0x800) return {attacker.attacks[1], false};
+    if (charge < 0xC00) return {attacker.attacks[2], true};
+    return {attacker.attacks[3], true};
+}
+
+bool costs_ammo(std::uint16_t action) {
+    return action >= 0x480A && action < 0x483A;
+}
+
+bool strikes(const StrikeSide& attacker, const StrikeArea& area, const StrikeTarget& t) {
+    // $8FB5AD-$8FB5C2: Seite = Bit 2 des Angreifers, umgedreht; Monster treffen nichts, was ein Skript hält.
+    const std::uint16_t side = (attacker.state ^ 0x0004) & 0x0004;
+    const std::uint16_t excluded = attacker.monster ? 0x5026 : 0x5006;
+    if (((t.state ^ side) & excluded) != 0 || t.hp == 0 || (t.speed & 0x0020) != 0) return false;
+    if (t.attacker_waits || (t.flags14 & 0x070D) != 0) return false;
+    if (!within(wrap16(t.y + 16 + t.dy), area.y, t.radius, area.height)) return false;
+    if (!within(wrap16(t.x + t.dx), area.x, t.radius, area.width)) return false;
+    // $8FB5A5, $8FB625: Höhe des Ziels plus ($280 - Höhe des Angriffs), ohne Vorzeichen unter $460.
+    if (wrap16(t.z + wrap16(0x280 - area.z)) >= 0x460) return false;
+    return (area.level & 0x40) != 0 || (t.level & 0x40) != 0 || t.level == area.level;
+}
+
+WoundResult suffer(const Wound& w) {
+    if (w.hp == 0) return {0, 0, static_cast<std::uint16_t>(w.flags & 0xFB87)};
+    WoundResult r{w.hp, w.damage, w.flags};
+    if ((w.flags & kHitDelay) != 0) {  // $8FC1A0: im ersten Durchlauf fällt nur der Verzug
+        r.flags = static_cast<std::uint16_t>(w.flags & ~kHitDelay);
+        return r;
+    }
+    r.flags = w.flags & 0xFB87;
+    const bool reacting = (w.speed & 0x0001) != 0;
+    if (reacting && w.damage == 0) return r;
+    const std::uint16_t left = wrap16(w.hp - w.damage);
+    r.hp = negative16(left) ? std::uint16_t{0} : left;
+    r.damage = 0;
+    r.applied = true;
+    r.number = (w.flags & kHitNumber) != 0;
+    // $8FC206-$8FC222: wer fällt, reagiert immer; sonst nur ohne laufende Reaktion und mit Bit 5.
+    const bool busy = reacting && (w.state & 0x0040) != 0;
+    r.react = r.hp == 0 || (!busy && (w.flags & kHitReaction) != 0);
+    return r;
+}
 
 std::uint16_t hit_chance(const FighterStats& attacker, const HitContext& context) {
     const bool partner = context.target_is_partner && (attacker.flags & 0x0002) != 0;

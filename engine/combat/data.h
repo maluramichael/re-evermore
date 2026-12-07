@@ -1,6 +1,7 @@
 #pragma once
 // Daten der Kampfregeln: die Werteblöcke der Kämpfer (74 Byte, Zeiger in Figur +$60) und die Tabelle der
 // Trefferschwellen. Formate nach secret-of-evermore-re docs/combat.md ("Werteblock", "Trefferwurf").
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
@@ -21,6 +22,26 @@ struct FighterStats {
     std::uint32_t experience = 0;  // +$23: was ein besiegtes Monster gibt
     std::uint16_t money = 0;       // +$27
     std::uint8_t loot_chance = 0;  // +$29, in 128steln
+    std::uint16_t radius = 0;      // +$0D
+    std::uint16_t strike = 0;      // +$30: Angriffsart der Hiebe (Index in $8FB65F)
+    // +$38 bis +$3E: Eintrag der Aktionstabelle ($C4) für den Angriff je Ladestufe.
+    std::array<std::uint16_t, 4> attacks{};
+    std::uint16_t reaction = 0;                    // +$40: Treffer-Reaktion
+    std::uint16_t evasion = 0;                     // +$48: Ausweichen bei einem Fehlschlag, 0 = keine Animation
+    std::uint16_t death = 0, death_with_loot = 0;  // +$42, +$44: Todesanimation
+};
+
+// Satz eines Geschosses in Bank $90, den der Animationsbefehl $4C nennt (docs/combat.md, "Geschosse").
+struct ProjectileSpec {
+    std::uint16_t action = 0;   // +$00: Eintrag der Aktionstabelle für seine Animation
+    std::uint16_t palette = 0;  // +$02: eigene Palette, 0 = die des Besitzers
+    std::uint16_t launch = 0;   // +$08: Art des Anlegens (Index in $90D98A)
+    std::uint16_t flight = 0;   // +$0C: Takt (Index in $90D98A)
+    std::uint16_t speed = 0;    // +$0E, Pixel * 16 je Bild
+    std::uint16_t life = 0;     // +$10, Bilder
+    std::uint16_t rise = 0;     // +$12: kommt nach Platz +$24
+    std::uint16_t attack = 0;   // +$14: Angriffsart (Index in $8FB65F)
+    std::uint16_t power = 0;    // +$16: Stärke, 0 = nach der Ladung des Besitzers
 };
 
 // Ein Layout für beide Herkünfte: Monsterblöcke stehen in der ROM, die von Junge ($0A26) und Hund ($0A70) im WRAM
@@ -32,6 +53,10 @@ FighterStats parse_fighter_stats(Bytes block);
 class CombatRom {
 public:
     explicit CombatRom(Bytes rom);
+    // Reicht rom für die Bänke der Sicht? Szenen mit Testdaten fragen hier, statt die Ausnahme zu fangen.
+    static bool covers(Bytes rom);
+    // Geschoss-Satz $90:record.
+    ProjectileSpec projectile(std::uint16_t record) const;
     // $8FB9BC-$8FBA24: Zeile nach dem Ausweichen des Ziels, Spalte nach der Trefferzahl des Angreifers (0 bis 100,
     // hit_chance). Liest wie das Original auch hinter der Tabelle weiter, wenn das Ausweichen über 102 liegt.
     std::uint16_t hit_threshold(std::uint16_t evade, std::uint16_t chance) const;
