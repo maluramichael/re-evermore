@@ -158,7 +158,7 @@ EVERMORE_TEST_DATA(ring_status_values_match_recording) {
         return skip("WRAM von Prüfpunkt 80 fehlt");
     std::vector<std::uint8_t> got = want;
     for (const std::size_t at : {0x0A35, 0x0A3F, 0x0A41, 0x0A43, 0x0A45, 0x0A47, 0x146A}) write_u16(got, at, 0);
-    recompute_boy_stats(got, SpriteRom(d.rom));
+    refresh_party_values(got, combat::CombatRom(d.rom), combat::PartyMember::Boy);
     for (const std::size_t at : {0x0A35, 0x0A3F, 0x0A41, 0x0A43, 0x0A45, 0x0A47, 0x146A})
         check(peek_u16(got, at) == peek_u16(want, at),
               std::format("${:04X} = {} wie das Original ({})", at, peek_u16(got, at), peek_u16(want, at)));

@@ -7,9 +7,7 @@
 #include "script/text_box.h"
 
 namespace evermore {
-namespace {
-constexpr std::uint16_t kFrameStyle = 0x0B17;
-}  // namespace
+namespace {}  // namespace
 
 // field_ ab load_map gesetzt; ring_ nur auf einer Karte mit Spielerfigur, und nur sie fordert den Ring an.
 // NOLINTBEGIN(bugprone-unchecked-optional-access)
@@ -135,7 +133,7 @@ bool ScriptMap::page_frame() {
 // $8EE08B bis $8F87D4: Karte, Fenstersystem und HUD neu, der Ring ist verlassen, anstehende Meldungen sind verworfen.
 void ScriptMap::leave_page() {
     ring_->leave(vm_.mem);
-    out_.return_from_menu(*field_, page_out_->ppu(), vm_.r16(kFrameStyle));
+    out_.return_from_menu(*field_, page_out_->ppu(), vm_.r16(script::kWindowStyleOption));
     ring_out_.restore(*field_, vm_.mem, out_);
     for (const Field::Hud& box : {boy_hud(vm_.mem), dog_hud(vm_.mem)})
         if (box.on) out_.put_hud_box(box);

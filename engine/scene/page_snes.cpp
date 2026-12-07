@@ -3,6 +3,7 @@
 #include <algorithm>
 
 #include "scene/name_entry_snes.h"
+#include "script/memory.h"
 #include "text/window_snes.h"
 
 namespace evermore {
@@ -11,7 +12,6 @@ namespace {
 constexpr std::uint32_t kStyleChars = 0x8CB025, kStyleColors = 0x8CB03B, kStyleBank = 0xC40000;
 constexpr std::uint16_t kLastStyle = 0x14;
 constexpr std::size_t kStyleBytes = 0xA0, kStyleExtra = 0x60, kStyleExtraBytes = 0x10, kFrameColor = 4;
-constexpr std::size_t kWindowPatternOption = 0x0B15, kStyleOption = 0x0B17;
 constexpr std::size_t kPreviewTile = 0x1F78 * 2;  // Muster der Vorschau
 constexpr std::uint16_t kPreviewEntry = 0x23EF;   // Kachel $3EF
 constexpr std::uint16_t kMapVofs = 0x3FF;         // Schatten $FFFF: erste Zeile
@@ -82,9 +82,9 @@ void PageSnes::show(const PageScreen& screen, Bytes wram) {
 
 // $8D9A71: Muster an Kachel $3EF, der Kasten damit gefüllt, Zierrahmen des Stils darum.
 void PageSnes::show_preview(const PageFrame& box, Bytes wram) {
-    const std::uint16_t pattern = peek_u16(wram, kWindowPatternOption);
+    const std::uint16_t pattern = peek_u16(wram, script::kWindowPatternOption);
     put_vram(ppu_.vram, kPreviewTile, rom_part(rom_, kStyleBank + pattern, kPatternBytes));
-    load_frame_style(rom_, peek_u16(wram, kStyleOption), ppu_.vram, ppu_.cgram);
+    load_frame_style(rom_, peek_u16(wram, script::kWindowStyleOption), ppu_.vram, ppu_.cgram);
     constexpr auto kMapByte = static_cast<std::size_t>(kTextMapWord) * 2;
     for (int row = box.row; row < box.row + box.rows; ++row)
         for (int col = box.col; col < box.col + box.cols; ++col)

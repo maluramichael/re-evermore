@@ -87,6 +87,8 @@ constexpr std::uint16_t kMoveBounds = 0x0F4A;
 // Tastenbelegung des Spiels ($0B23 Laufen, $0B25 Angriff und Ansprechen) als Bits des Pads ($4218): Standard A und B.
 constexpr std::uint16_t kRunButton = 0x0B23, kAttackButton = 0x0B25;
 constexpr std::uint16_t kRunButtonDefault = 0x0080, kAttackButtonDefault = 0x8000;
+// Optionen der Fenster (Seite Window Preferences): Hintergrundmuster (Kachel in Bank $C4) und Rahmenstil.
+constexpr std::uint16_t kWindowPatternOption = 0x0B15, kWindowStyleOption = 0x0B17;
 // Versatz der Auslöserlisten zur Kartenzelle ($0F88, $0F8A): die ersten zwei Bytes des Raum-Blobs (Karte 70: 19 und 4).
 constexpr std::uint16_t kTriggerOffsetX = 0x0F88, kTriggerOffsetY = 0x0F8A;
 // Auslöserlisten der Karte (der Lader $908E95 setzt sie aus dem Raum-Blob): Länge in Byte (Wort) und Adresse (24 Bit).

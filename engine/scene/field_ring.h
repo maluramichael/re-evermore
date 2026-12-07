@@ -12,6 +12,7 @@
 #include <optional>
 #include <span>
 
+#include "combat/data.h"
 #include "menu/ring.h"
 #include "sprite/anim.h"
 #include "sprite/sprite_rom.h"
@@ -23,7 +24,9 @@ namespace evermore {
 class FieldRing {
 public:
     // tables (game::GameData, an der Extraktionsgrenze gelesen) und rom müssen länger leben.
-    FieldRing(const menu::RingRom& tables, Bytes rom) : tables_(&tables), ring_(tables), rom_(rom) {}
+    FieldRing(const menu::RingRom& tables, Bytes rom) : tables_(&tables), ring_(tables), rom_(rom) {
+        if (combat::CombatRom::covers(rom)) combat_.emplace(rom);
+    }
 
     bool active() const { return ring_.active(); }
     // Y oder X der Spielerroutine: die Anforderung für den Anfang des nächsten Durchlaufs ($05A7, $05A9).
@@ -61,6 +64,7 @@ private:
     const menu::RingRom* tables_;
     menu::Ring ring_;
     SpriteRom rom_;
+    std::optional<combat::CombatRom> combat_;  // Werte nach Anlegen von Rüstung
     std::array<ActorBlock, menu::RingList::kMax> icons_{};
 };
 

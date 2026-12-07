@@ -86,6 +86,11 @@ constexpr std::size_t hirom_to_file(std::uint32_t snes) {
     return snes & 0x3FFFFFu;
 }
 
+// Wort an einer SNES-Adresse der ROM, ungeprüft wie peek_u16.
+inline std::uint16_t rom_u16(Bytes rom, std::uint32_t snes) {
+    return peek_u16(rom, hirom_to_file(snes));
+}
+
 // Umkehrung für Adressen, die das Spiel in seinem Zustand führt (z. B. Auslöserlisten): SNES-Adresse im FastROM-Spiegel
 // ab $80:0000, gültig für Dateioffsets unter 4 MiB.
 constexpr std::uint32_t file_to_hirom_fast(std::size_t file) {

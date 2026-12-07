@@ -5,13 +5,14 @@
 
 #include "core/bytes.h"
 #include "scene/page.h"
+#include "script/memory.h"
 
 namespace evermore {
 namespace {
 
 constexpr std::uint16_t kTitle = 0x2164, kHelp = 0x2192;                   // Bank $C5
 constexpr std::array<std::uint16_t, 2> kConfiguration = {0x2172, 0x2182};  // "Configuration 1/2"
-constexpr std::size_t kLayout = 0x0B21, kRunButton = 0x0B23, kAttackButton = 0x0B25;
+constexpr std::size_t kLayout = 0x0B21;
 constexpr std::array<std::uint16_t, 2> kAttackButtons = {0x8000, 0x0080}, kRunButtons = {0x0080, 0x8000};  // $8D9EFE
 constexpr std::uint32_t kPadPicture = 0xCD3619, kStereo = 0xCD42D7, kExit = 0xCD40EC;
 constexpr std::array<std::uint32_t, 2> kAssignment = {0xCD34F5, 0xCD3587};
@@ -38,8 +39,8 @@ public:
         if (latch.take(kPadDirections) != 0) {
             const std::size_t layout = 1 - layout_of(c.wram);
             write_u16(c.wram, kLayout, static_cast<std::uint16_t>(2 * layout));
-            write_u16(c.wram, kAttackButton, kAttackButtons[layout]);
-            write_u16(c.wram, kRunButton, kRunButtons[layout]);
+            write_u16(c.wram, script::kAttackButton, kAttackButtons[layout]);
+            write_u16(c.wram, script::kRunButton, kRunButtons[layout]);
             configuration(c);
             return {PageEvent::Changed, 0};
         }

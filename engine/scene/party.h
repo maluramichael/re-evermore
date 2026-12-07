@@ -7,6 +7,10 @@
 //
 // Die Werte nach Stufe und Ausrüstung ($8F8388, $8F855D, z. B. $0A3F-$0A43 und $0A89-$0A8D) rechnet
 // combat/party_values; ohne die Kampfbänke (Testdaten) bleiben sie, wie sie im Speicher stehen.
+#include <cstdint>
+#include <span>
+
+#include "combat/party_values.h"
 #include "scene/actors.h"
 #include "script/vm.h"
 
@@ -23,9 +27,9 @@ bool equip_party(script::Vm& vm, ActorEngine& engine);
 // keine Anforderung offen ist; der nächste Figurendurchlauf übernimmt sie (equip_party).
 void request_gear_again(script::Vm& vm);
 
-// $8F8388 und $8F855D: die Werte von Junge ($0A35-$0A47) und Hund ($0A7F-$0A91) neu.
-void recompute_boy_stats(std::span<std::uint8_t> wram, const SpriteRom& rom);
-void recompute_dog_stats(std::span<std::uint8_t> wram, const SpriteRom& rom);
+// $8F8388 (Junge) bzw. $8F855D (Hund): Werte aus Stufe und Ausrüstung in den Satz ($0A26 bzw. $0A70, beim
+// Kolbenschlag auch $146A), die HP der Figur auf das neue Höchstmaß begrenzt.
+void refresh_party_values(std::span<std::uint8_t> wram, const combat::CombatRom& rom, combat::PartyMember who);
 
 // $90CC1F (Ende jedes Kartenladers): Farbe 15 der OBJ-Zeilen im Palettenpuffer 0, Merker der Zeilen 0-5 leer, Zeile 6
 // und 7 neu aus den Paletten von Junge ($0A2F) und Hund ($0A79), Farbe 190 aus $0F52.

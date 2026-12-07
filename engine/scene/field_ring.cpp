@@ -26,7 +26,6 @@ constexpr std::uint16_t kFigureUnavailable = 0x1021, kMonsterState = 0x0300;
 constexpr std::uint16_t kGrayRow = 0x0008, kOwnRowBits = 0x000E;  // Attributwort: OBJ-Zeile
 constexpr std::size_t kWeaponRequest = 0x2441, kLoadedAmmo = 0x2349, kAmmoReset = 0x1436;
 constexpr std::uint16_t kIconBlocks = 0x06A3, kIconBlockSize = 16;
-constexpr std::size_t kWindowPatternOption = 0x0B15;
 
 std::uint16_t word(Bytes wram, std::size_t at) {
     return peek_u16(wram, at);
@@ -179,8 +178,10 @@ void FieldRing::apply_outcome(const menu::RingStep& step, std::span<std::uint8_t
             menu::toggle_gear(inventory, *tables_, step.parameter);
             for (std::size_t i = 0; i < menu::kGearAddress.size(); ++i)
                 write_word(wram, menu::kGearAddress[i], inventory.worn[i]);
-            recompute_boy_stats(wram, rom_);
-            recompute_dog_stats(wram, rom_);
+            if (combat_) {
+                refresh_party_values(wram, *combat_, combat::PartyMember::Boy);
+                refresh_party_values(wram, *combat_, combat::PartyMember::Dog);
+            }
             break;
         }
         default:
@@ -212,7 +213,7 @@ void FieldRing::setup_title_window(std::span<std::uint8_t> wram) {
     set(kTextTop, 2);
     set(kTextGap, 0);
     set(kTextAttr, 0);
-    set(kTextPattern, word(wram, kWindowPatternOption));
+    set(kTextPattern, word(wram, script::kWindowPatternOption));
     // $8CB051: Zeilenbreite und Schreibposition; mit Rahmen, ohne Aufrollen.
     set(kTextLineWidth, 28 * 8 - 2 * 4);
     set(kTextX, 4);

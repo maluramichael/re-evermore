@@ -44,10 +44,6 @@ std::uint32_t long24(Bytes data, std::size_t at) {
     return peek_u24(data, at);
 }
 
-std::uint16_t rom_word(Bytes rom, std::uint32_t snes) {
-    return peek_u16(rom, hirom_to_file(snes));
-}
-
 // Adresse hinter dem Opcode eines Animationsskripts.
 std::uint32_t script_data(const PageContext& c, std::uint16_t animation) {
     return action_script(SpriteRom(c.rom), animation) + 1;
@@ -143,11 +139,11 @@ private:
     static void equipment(const PageContext& c, TextWindow& w) {
         w.flags |= kTextNoWrap;
         if (const std::uint16_t weapon = word(c.wram, kWeapon); weapon != 0)
-            page_print_rom(c, w, rom_word(c.rom, kWeaponName + c.tables.weapon_record(weapon)));
+            page_print_rom(c, w, rom_u16(c.rom, kWeaponName + c.tables.weapon_record(weapon)));
         for (const std::size_t at : kGear) {
             page_newline(c, w);
             if (const std::uint16_t record = word(c.wram, at); record != 0)
-                page_print_rom(c, w, rom_word(c.rom, kGearName + record));
+                page_print_rom(c, w, rom_u16(c.rom, kGearName + record));
         }
     }
 
@@ -173,7 +169,7 @@ private:
             icons_[0].start(c, c.tables.entry(c.tables.weapon_entry(weapon)).animation, kWeaponBlock, 2);
         for (std::size_t i = 0; i < kGear.size(); ++i)
             if (const std::uint16_t record = word(c.wram, kGear[i]); record != 0)
-                icons_[i + 1].start(c, c.tables.entry(rom_word(c.rom, kGearEntry + record)).animation,
+                icons_[i + 1].start(c, c.tables.entry(rom_u16(c.rom, kGearEntry + record)).animation,
                                     static_cast<std::uint16_t>(kWeaponBlock + kBlockSize * (i + 1)), 4);
     }
 

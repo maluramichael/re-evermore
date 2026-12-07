@@ -3,6 +3,7 @@
 #include <algorithm>
 
 #include "core/bytes.h"
+#include "core/item_tables.h"
 
 namespace evermore::combat {
 namespace {
@@ -26,30 +27,27 @@ constexpr std::uint16_t kMaxHitPoints = 999, kMaxChance = 99;
 // (Angriff, Ausweichen, magische Verteidigung).
 constexpr std::uint16_t kOtherMaxHp = 0x0040, kOtherDefense = 0x0080, kOtherHit = 0x0001;
 constexpr std::uint16_t kOtherAttack = 0x0001, kOtherEvade = 0x0002, kOtherMagic = 0x0004;
-constexpr std::uint16_t kBazooka = 0x1A, kButtBonus = 0x12, kArmorBoost = 0x0020;
+constexpr std::uint16_t kButtBonus = 0x12, kArmorBoost = 0x0020;
 constexpr std::uint16_t kStrongCollar = 0x000C, kCollarAttack = 0x0050, kCollarDefense = 0x00FA;
-// Waffendaten: Zeiger je Waffe ($C4:3EB4) und je Munitionssorte ($C4:3ECE) in Bank $C4, Art je Waffe ($C5:0042).
-constexpr std::uint32_t kWeaponIndex = 0xC43EB4, kAmmoIndex = 0xC43ECE, kWeaponData = 0xC40000;
-constexpr std::uint32_t kWeaponKinds = 0xC50042;
 
 // $8F8455-$8F84A1: die Waffe des Jungen. Mit der Bazooka zählt die Munition, der Angriff geht in den Kolbenschlag.
 void add_weapon(const PartyGear& gear, const CombatRom& rom, PartyValues& v) {
     if (gear.weapon == 0) return;
     if (gear.weapon == kBazooka) {
         v.butt_power = wrap16(v.attack + kButtBonus);
-        v.attack = rom.word(kWeaponData + rom.word(kAmmoIndex + gear.ammo_kind));
+        v.attack = rom.word(kItemData + rom.word(kAmmoRecords + gear.ammo_kind));
         return;
     }
-    const std::uint16_t power = rom.word(kWeaponData + rom.word(kWeaponIndex + gear.weapon));
+    const std::uint16_t power = rom.word(kItemData + rom.word(kWeaponRecords + gear.weapon));
     v.attack = wrap16(v.attack + power);
     // Waffenart 0 zählt noch ein Viertel dazu.
-    if (rom.word(kWeaponKinds + gear.weapon) == 0) v.attack = wrap16(v.attack + (power >> 2));
+    if (rom.word(kWeaponClasses + gear.weapon) == 0) v.attack = wrap16(v.attack + (power >> 2));
 }
 
 std::uint16_t armor_bonus(const PartyGear& gear, const CombatRom& rom) {
     std::uint16_t sum = 0;
     for (const std::uint16_t piece : gear.armor)
-        if (piece != 0) sum = wrap16(sum + rom.word(kWeaponData + piece));
+        if (piece != 0) sum = wrap16(sum + rom.word(kItemData + piece));
     return (gear.flags2261 & kArmorBoost) ? wrap16(sum + (sum >> 4)) : sum;
 }
 

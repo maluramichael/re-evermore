@@ -5,6 +5,7 @@
 #include <string>
 
 #include "core/bytes.h"
+#include "core/item_tables.h"
 #include "scene/page.h"
 #include "text/number.h"
 
@@ -25,7 +26,6 @@ constexpr std::array<WeaponClass, 3> kClasses = {
     {{0x1FD6, 0x8D9346, 0x8D934E, {0x5FCA, 0x5FCE, 0x5FCE, 0x5FCE}, 0xCD4229},
      {0x1FDD, 0x8D9636, 0x8D963E, {0x5FD2, 0x5FD2, 0x5FD2, 0x5FD2}, 0xCD424D},
      {0x1FE2, 0x8D9921, 0x8D9929, {0x5FD6, 0x5FD6, 0x5FD6, 0x5FD6}, 0xCD428A}}};
-constexpr std::uint32_t kClassOfWeapon = 0xC50042;  // Wort je Waffe: 0, 2, 4, bei der Bazooka 6
 constexpr std::uint32_t kDescriptions = 0xC5005E;   // Wort je Waffe (Bank $C5)
 constexpr std::uint32_t kWeaponName = 0xC40002;     // im Waffensatz
 constexpr std::uint32_t kWeaponPalette = 0xC40004;  // im Waffensatz, OBJ-Zeile 2
@@ -38,18 +38,14 @@ constexpr std::uint8_t kSoundMove = 0x03;
 constexpr std::array<PageSlot, kRows> kRowSlots = {PageSlot::Second, PageSlot::Third, PageSlot::Fourth,
                                                    PageSlot::Fifth};
 
-std::uint16_t rom_word(Bytes rom, std::uint32_t snes) {
-    return peek_u16(rom, hirom_to_file(snes));
-}
-
 class WeaponSkillPage final : public Page {
 public:
     void build(const PageContext& c) override {
         if (class_ < 0) {  // $8E93CD: die erste Seite folgt aus der angelegten Waffe
-            const int kind = rom_word(c.rom, kClassOfWeapon + peek_u16(c.wram, kWeapon)) / 2;
+            const int kind = rom_u16(c.rom, kWeaponClasses + peek_u16(c.wram, kWeapon)) / 2;
             class_ = kind < static_cast<int>(kClasses.size()) ? kind : 0;
         }
-        row_ = rom_word(c.rom, current().first_row + peek_u16(c.wram, kWeapon)) / 2 % kRows;
+        row_ = rom_u16(c.rom, current().first_row + peek_u16(c.wram, kWeapon)) / 2 % kRows;
         layout();
         PageWindow* title = screen_.window(PageSlot::Title);
         if (title) page_print_rom(c, title->text, current().title);
@@ -87,7 +83,7 @@ public:
 private:
     const WeaponClass& current() const { return kClasses[static_cast<std::size_t>(class_)]; }
     std::uint16_t weapon(const PageContext& c, int row) const {
-        return rom_word(c.rom, current().weapons + 2u * static_cast<unsigned>(row));
+        return rom_u16(c.rom, current().weapons + 2u * static_cast<unsigned>(row));
     }
     static bool owned(const PageContext& c, std::uint16_t weapon) {
         const menu::RamFlag flag = c.tables.weapon_owned(weapon);
@@ -110,7 +106,7 @@ private:
         const std::uint16_t w = weapon(c, row);
         PageWindow* line = screen_.window(kRowSlots[static_cast<std::size_t>(row)]);
         if (!line || !owned(c, w)) return;
-        page_print_rom(c, line->text, rom_word(c.rom, kWeaponName + c.tables.weapon_record(w)));
+        page_print_rom(c, line->text, rom_u16(c.rom, kWeaponName + c.tables.weapon_record(w)));
         line->text.x = 0;
         line->text.flags |= kTextRight;
         const std::size_t level = kSkillLevel + w, points = kSkillPoints + w;
@@ -125,14 +121,14 @@ private:
     void select(const PageContext& c) {
         for (int i = 0; i < kRows; ++i) screen_.frames[static_cast<std::size_t>(i)].selected = i == row_;
         const std::uint16_t w = weapon(c, row_);
-        palettes_ = {{1, 0xAA90}, {4, 0xA990}, {2, rom_word(c.rom, kWeaponPalette + c.tables.weapon_record(w))}};
+        palettes_ = {{1, 0xAA90}, {4, 0xA990}, {2, rom_u16(c.rom, kWeaponPalette + c.tables.weapon_record(w))}};
         PageWindow* text = screen_.window(PageSlot::Sixth);
         if (!text) return;
         text_window_clear(text->text);
         picture_.stop();
         if (!owned(c, w)) return;
         picture_.start(c, current().picture[static_cast<std::size_t>(row_)], kPictureBlock, 0);
-        page_print_rom(c, text->text, rom_word(c.rom, kDescriptions + w));
+        page_print_rom(c, text->text, rom_u16(c.rom, kDescriptions + w));
     }
 
     PageStep move(const PageContext& c, int by) {

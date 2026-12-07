@@ -16,14 +16,9 @@ constexpr std::uint32_t kStackEquipment = 0x8E99B4;
 constexpr std::uint32_t kStackAmmo = 0x8E99C6;
 constexpr std::uint32_t kPouchAddress = 0x8CBF91;
 constexpr std::uint32_t kPouchMask = 0x8CBFB9;
-constexpr std::uint32_t kStatsBank = 0xC40000;  // Werte der Waffen und der Ausrüstung
 constexpr std::uint32_t kWeaponEntryField = 0xC4001E;
-constexpr std::uint32_t kWeaponRecords = 0xC43EB4;
-constexpr std::uint32_t kAmmoRecords = 0xC43ECE;
 constexpr std::uint32_t kGearRecords = 0xC43ED4;
 constexpr std::uint32_t kNameBank = 0xC50000;
-constexpr std::uint32_t kWeaponAddress = 0xC5000A;
-constexpr std::uint32_t kWeaponMask = 0xC50026;
 constexpr std::uint32_t kItemEntries = 0xC50114;
 constexpr std::uint32_t kGearEntries = 0xC50124;
 constexpr std::uint32_t kFormulaEntries = 0xC50215;
@@ -79,7 +74,7 @@ std::string_view RingRom::name(const RingEntry& entry) const {
 }
 
 RamFlag RingRom::weapon_owned(std::uint16_t x) const {
-    return {word(kWeaponAddress + x), word(kWeaponMask + x)};
+    return {word(kWeaponOwnedAddress + x), word(kWeaponOwnedMask + x)};
 }
 
 std::uint16_t RingRom::weapon_record(std::uint16_t x) const {
@@ -103,11 +98,11 @@ std::uint16_t RingRom::gear_entry(std::uint16_t param) const {
 }
 
 std::uint16_t RingRom::attack(std::uint16_t record) const {
-    return word(kStatsBank + record);
+    return word(kItemData + record);
 }
 
 std::uint16_t RingRom::defense(std::uint16_t record) const {
-    return word(kStatsBank + 2 + record);
+    return word(kItemData + 2 + record);
 }
 
 std::uint16_t RingRom::formula_entry(std::uint8_t value) const {

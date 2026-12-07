@@ -7,6 +7,7 @@
 #include <array>
 #include <cstdio>
 #include <filesystem>
+#include <format>
 #include <fstream>
 #include <map>
 #include <sstream>
@@ -20,6 +21,7 @@
 #include "combat/party_values.h"
 #include "combat/rules.h"
 #include "core/bytes.h"
+#include "core/item_tables.h"
 #include "script/memory.h"
 #include "script/vm.h"
 #include "support.h"
@@ -570,6 +572,75 @@ EVERMORE_TEST_DATA(combat_party_values) {
     dog.level = 1;
     dog.dog_collar = 2;
     check(is(party_values(PartyMember::Dog, dog, rom), {36, 17, 10, 4, 38, 33}), "Hund");
+}
+
+// $8F8388: je ein Anhängerbit wählt die zweite Stufentabelle genau eines Werts.
+EVERMORE_TEST_DATA(combat_party_charms) {
+    const auto bytes = evermore::test::load_europe_rom(rom_dir);
+    if (bytes.empty()) return skip("Europa-ROM nicht lesbar");
+    const CombatRom rom(bytes);
+    struct Charm {
+        std::uint16_t PartyGear::* flags;
+        std::uint16_t bit;
+        std::uint16_t PartyValues::* value;
+        std::uint32_t table;
+    };
+    constexpr Charm kCharms[] = {{&PartyGear::flags2261, 0x40, &PartyValues::max_hp, 0x8C953C},
+                                 {&PartyGear::flags2262, 0x80, &PartyValues::defense, 0x8C961A},
+                                 {&PartyGear::flags2262, 0x01, &PartyValues::hit, 0x8C92A2},
+                                 {&PartyGear::flags2263, 0x01, &PartyValues::attack, 0x8C96F8},
+                                 {&PartyGear::flags2263, 0x02, &PartyValues::evade, 0x8C91C4},
+                                 {&PartyGear::flags2263, 0x04, &PartyValues::magic_defense, 0x8C97DA}};
+    PartyGear plain;
+    plain.level = 9;
+    const PartyValues base = party_values(PartyMember::Boy, plain, rom);
+    for (const Charm& c : kCharms) {
+        PartyGear gear = plain;
+        gear.*c.flags = c.bit;
+        const std::uint16_t got = party_values(PartyMember::Boy, gear, rom).*c.value;
+        check(got == rom.word(c.table + 2u * gear.level) && got != base.*c.value,
+              std::format("Anhänger für Tabelle ${:06X}: {} statt {}", c.table, got, base.*c.value));
+    }
+}
+
+// $8F8388 und $8F855D: Rüstungsanhänger, Schwertbonus, Halsband und Deckeln mit Vorzeichen ($8F841E, $8F8440).
+EVERMORE_TEST_DATA(combat_party_gear_rules) {
+    const auto bytes = evermore::test::load_europe_rom(rom_dir);
+    if (bytes.empty()) return skip("Europa-ROM nicht lesbar");
+    const CombatRom rom(bytes);
+    PartyGear gear;
+    gear.level = 1;
+    const PartyValues base = party_values(PartyMember::Boy, gear, rom);
+
+    const std::uint16_t record = rom.word(kWeaponRecords + 2), power = rom.word(kItemData + record);
+    PartyGear armed = gear;
+    armed.weapon = 2;
+    check(rom.word(kWeaponClasses + 2) == 0 && (power >> 2) != 0 &&
+              party_values(PartyMember::Boy, armed, rom).attack == base.attack + power + (power >> 2),
+          "Schwert: ein Viertel der Stärke dazu");
+
+    PartyGear armored = gear;
+    armored.armor = {record, record, record};
+    const int sum = 3 * power;
+    check(party_values(PartyMember::Boy, armored, rom).defense == base.defense + sum, "Rüstung zählt je Stück");
+    armored.flags2261 = 0x20;
+    check((sum >> 4) != 0 && party_values(PartyMember::Boy, armored, rom).defense == base.defense + sum + (sum >> 4),
+          "Rüstungsanhänger: ein Sechzehntel dazu");
+
+    const PartyValues dog = party_values(PartyMember::Dog, gear, rom);
+    PartyGear collar = gear;
+    collar.dog_collar = 0x0C;
+    const PartyValues spiked = party_values(PartyMember::Dog, collar, rom);
+    check(spiked.attack == dog.attack + 0x50 && spiked.defense == dog.defense + 0xFA, "Halsband $0C");
+
+    PartyGear high = gear;
+    high.hit_bonus = high.evade_bonus = 200;
+    const PartyValues top = party_values(PartyMember::Boy, high, rom);
+    check(top.hit == 99 && top.evade == 99, "Treffsicherheit und Ausweichen höchstens 99");
+    PartyGear low = gear;
+    low.hit_bonus = 0xFFC0;  // -64: mit Vorzeichen unter der Grenze, vorzeichenlos weit darüber
+    check(party_values(PartyMember::Boy, low, rom).hit == static_cast<std::uint16_t>(base.hit - 64),
+          "negativer Wert wird nicht gedeckelt");
 }
 
 EVERMORE_TEST_DATA(combat_oracle_runs) {

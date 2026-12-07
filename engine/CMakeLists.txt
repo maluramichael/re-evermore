@@ -7,7 +7,7 @@ add_library(evermore_engine STATIC
   audio/song_data.cpp audio/song_data.h
   audio/sound.cpp audio/sound.h audio/title_sound.cpp audio/title_sound.h audio/wav.cpp audio/wav.h
   audio/sample_buffer.cpp audio/sample_buffer.h
-  core/background.h core/bytes.h core/color.h core/win_handle.h
+  core/background.h core/bytes.h core/color.h core/item_tables.h core/win_handle.h
   combat/data.cpp combat/data.h combat/rules.cpp combat/rules.h combat/party_values.cpp combat/party_values.h
   core/log.cpp core/log.h
   core/utf8.cpp core/utf8.h
@@ -38,7 +38,7 @@ add_library(evermore_engine STATIC
   script/vm.cpp script/expr.cpp script/vm.h script/memory.h
   script/main_loop.cpp script/main_loop.h
   script/host.h script/ops.cpp script/ops.h script/text_box.cpp script/text_box.h
-  scene/actors.cpp scene/actors_reset.cpp scene/actors.h scene/party.cpp scene/party_stats.cpp scene/party.h
+  scene/actors.cpp scene/actors_reset.cpp scene/actors.h scene/party.cpp scene/party.h
   scene/steering.cpp scene/steering.h scene/actors_walk.cpp scene/actors_random.cpp
   scene/trail.cpp scene/trail_search.cpp scene/partner.cpp scene/monster.cpp scene/figure_ram.h
   scene/load_menu_snes.cpp scene/load_menu_snes.h

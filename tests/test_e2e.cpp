@@ -95,9 +95,10 @@ constexpr std::uint16_t kE2eContainerScript = 0x0AA4;
 // Kartenszene zu), die Karte bis zum Beginn des Kampfs (74-78) und das Ringmenü (79-92).
 constexpr int kE2ePixelsFrom = 72, kE2ePixelsTo = 92;
 
-// Der erste Kampf: Bild Pflicht, an 93 und 94 dazu die HP- und die Ladezeile Byte für Byte. Der übrige Speicher trägt
-// dieselben Reste der fehlenden Ringseiten wie die Ringbilder und wird nur berichtet. Pflicht nur mit dem Mitschnitt
-// des Kampfs (fight/s7, tests/test_fight.cpp): er führt die Wegsuche der Leerlaufschleife.
+// Der erste Kampf: Bild Pflicht, an 93 und 94 dazu die HP- und die Ladezeile Byte für Byte. Der übrige Speicher wird
+// nur berichtet: an 93 bis 97 weichen noch VRAM (BG-Tilemaps ab $00D0 und $08D0, Zeichen ab $B0A2) und höchstens ein
+// OAM-Byte ab, Ursache nicht untersucht. Pflicht nur mit dem Mitschnitt des Kampfs (fight/s7, tests/test_fight.cpp):
+// er führt die Wegsuche der Leerlaufschleife.
 constexpr std::array<int, 5> kE2eFightPixels = {93, 94, 95, 96, 97};  // 96, 97: die Siegesszene läuft weiter
 constexpr int kE2eFightStart = 21239;  // erstes Bild des Mitschnitts mit Durchlauf nach dem Ringmenü
 constexpr int kE2eHudRowsUpTo = 94;    // ab 95 ist das HUD aus
@@ -485,11 +486,6 @@ bool required(const Checkpoint& c, const E2eRun& run) {
     return c.number <= kE2eReachedUpTo || (c.number <= field_up_to && run.intro_handed_over());
 }
 
-bool ring_picture_required(const Checkpoint& c, const E2eRun& run) {
-    return run.has_field_clock() && run.intro_handed_over() &&
-           std::find(kE2eRingPixels.begin(), kE2eRingPixels.end(), c.number) != kE2eRingPixels.end();
-}
-
 bool fight_picture_required(const Checkpoint& c, const E2eRun& run) {
     return run.has_fight() && run.has_field_clock() && run.intro_handed_over() &&
            std::find(kE2eFightPixels.begin(), kE2eFightPixels.end(), c.number) != kE2eFightPixels.end();
@@ -510,8 +506,7 @@ void judge(const Checkpoint& c, const E2eRun& run, int target, const Result& r, 
     const bool passes = r.counted_pixels == 0 && !r.memory.counted;
     if (!required(c, run)) {
         if (!passes) std::printf("     nicht Pflicht: %s\n", text.c_str());
-        if (ring_picture_required(c, run) || fight_picture_required(c, run))
-            check(r.counted_pixels == 0, label + ": Bild pixelgleich, Pflicht");
+        if (fight_picture_required(c, run)) check(r.counted_pixels == 0, label + ": Bild pixelgleich, Pflicht");
         if (fight_picture_required(c, run) && c.number <= kE2eHudRowsUpTo)
             check(r.hud_bytes == 0, std::format("{}: HP- und Ladezeile byte-gleich ({} anders)", label, r.hud_bytes));
         return;

@@ -11,6 +11,7 @@
 #include <string_view>
 
 #include "core/bytes.h"
+#include "core/item_tables.h"
 
 namespace evermore::menu {
 
@@ -48,7 +49,7 @@ inline constexpr std::uint16_t kRingMarksGear = 0x08;    // Markierung der angel
 inline constexpr std::uint16_t kRingMarksWeapon = 0x40;  // Markierung der angelegten Waffe
 
 // Parameter der Waffe Bazooka (Eintrag $40, Wert von $0ABA)
-inline constexpr std::uint16_t kBazooka = 0x1A;
+using evermore::kBazooka;
 
 // Eintragssatz ($8E:xxxx)
 struct RingEntry {

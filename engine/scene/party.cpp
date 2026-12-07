@@ -4,6 +4,7 @@
 
 #include "combat/party_values.h"
 #include "core/bytes.h"
+#include "core/item_tables.h"
 
 namespace evermore {
 
@@ -31,15 +32,12 @@ constexpr std::uint16_t kWeaponPointer = 0x145F, kWeaponKindNow = 0x2360, kWeapo
 constexpr std::uint32_t kWeaponPointerValue = 0xCB0165;
 constexpr std::uint16_t kBoyAction6C = 0x0A6C, kBoyAction6CValue = 0x478E;
 
-// Ausrüstung ($8F91E6): Gegenstand dazu/weg ($243D/$243F, Bit aus $8C:BF91/$8C:BFB9), neue Waffe ($2441, Tabellen
-// $C5:000A/$C5:0026/$C5:0042), Waffe ($0ABA) und die gezeigte ($1436); Hund ($8F9441: $2443, Tabelle $8F:9433).
+// Ausrüstung ($8F91E6): Gegenstand dazu/weg ($243D/$243F, Bit aus $8C:BF91/$8C:BFB9), neue Waffe ($2441, Tabellen in
+// core/item_tables.h), Waffe ($0ABA) und die gezeigte ($1436); Hund ($8F9441: $2443, Tabelle $8F:9433).
 constexpr std::uint16_t kItemAdd = 0x243D, kItemRemove = 0x243F, kWeaponNew = 0x2441, kDogGearNew = 0x2443;
 constexpr std::uint16_t kWeapon = 0x0ABA, kWeaponShown = 0x1436, kDogGear = 0x2363;
 constexpr std::uint32_t kItemFlagAddr = 0x8CBF91, kItemFlagBits = 0x8CBFB9;
-constexpr std::uint32_t kWeaponFlagAddr = 0xC5000A, kWeaponFlagBits = 0xC50026, kWeaponKind = 0xC50042;
-constexpr std::uint32_t kWeaponIndex = 0xC43EB4, kWeaponIndexAlt = 0xC43ECE, kWeaponData = 0xC40000;
 constexpr std::uint32_t kDogGearIndex = 0x8F9433, kDogGearBank = 0x8F0000;
-constexpr std::uint16_t kWeaponAlt = 0x1A, kWeaponAltSelect = 0x2349;
 constexpr std::uint16_t kBoyPaletteOverride = 0x23CD, kDogPaletteOverride = 0x23CF, kPaletteOverrideBase = 0xA7D0;
 using actors::kPalCache;
 constexpr int kBoyPaletteRow = 6, kDogPaletteRow = 7;
@@ -47,7 +45,7 @@ constexpr int kBoyPaletteRow = 6, kDogPaletteRow = 7;
 // Werte nach Stufe und Ausrüstung: Stufe $0A50/$0A9A, Rüstung $0ABE-$0AC4, Flags $2261-$2263; im Figurenblock die
 // Zuschläge ab +$A0 und die HP +$2A, im Satz die Felder +$0F und +$19 bis +$21.
 constexpr std::uint16_t kBoyLevel = 0x0A50, kDogLevel = 0x0A9A, kDogArmor = 0x0ABE, kBoyArmor = 0x0AC0;
-constexpr std::uint16_t kFlags2261 = 0x2261, kAmmoKind = 0x2349;
+constexpr std::uint16_t kFlags2261 = 0x2261, kAmmoKind = 0x2349;  // $2349: gewählte Munitionssorte * 2
 constexpr std::uint16_t kFigureHp = 0x2A, kAttackBonus = 0xA0, kDefenseBonus = 0xA2, kEvadeBonus = 0xA4;
 constexpr std::uint16_t kHitBonus = 0xA6, kMagicBonus = 0xA8, kButtPower = 0x146A;
 constexpr std::uint16_t kRecMaxHp = 0x0F, kRecAttack = 0x19, kRecDefense = 0x1B, kRecMagic = 0x1D;
@@ -69,54 +67,40 @@ struct WordAt {
     std::uint16_t at, value;
 };
 
-combat::PartyGear gear_of(const Vm& vm, combat::PartyMember who) {
+combat::PartyGear gear_of(Bytes wram, combat::PartyMember who) {
     const bool boy = who == combat::PartyMember::Boy;
     const std::uint16_t figure = boy ? script::kBoyEntity : script::kDogEntity;
     combat::PartyGear g;
-    g.level = vm.r16(boy ? kBoyLevel : kDogLevel);
-    g.flags2261 = vm.r16(kFlags2261);
-    g.flags2262 = vm.r16(kFlags2261 + 1u);
-    g.flags2263 = vm.r16(kFlags2261 + 2u);
-    g.attack_bonus = vm.r16(figure + kAttackBonus);
-    g.defense_bonus = vm.r16(figure + kDefenseBonus);
-    g.evade_bonus = vm.r16(figure + kEvadeBonus);
-    g.hit_bonus = vm.r16(figure + kHitBonus);
-    g.magic_defense_bonus = vm.r16(figure + kMagicBonus);
+    g.level = peek_u16(wram, boy ? kBoyLevel : kDogLevel);
+    g.flags2261 = peek_u16(wram, kFlags2261);
+    g.flags2262 = peek_u16(wram, kFlags2261 + 1u);
+    g.flags2263 = peek_u16(wram, kFlags2261 + 2u);
+    g.attack_bonus = peek_u16(wram, figure + kAttackBonus);
+    g.defense_bonus = peek_u16(wram, figure + kDefenseBonus);
+    g.evade_bonus = peek_u16(wram, figure + kEvadeBonus);
+    g.hit_bonus = peek_u16(wram, figure + kHitBonus);
+    g.magic_defense_bonus = peek_u16(wram, figure + kMagicBonus);
     if (boy) {
-        g.weapon = vm.r16(kWeapon);
-        g.ammo_kind = vm.mem[kAmmoKind];
-        g.armor = {vm.r16(kBoyArmor), vm.r16(kBoyArmor + 2u), vm.r16(kBoyArmor + 4u)};
+        g.weapon = peek_u16(wram, kWeapon);
+        g.ammo_kind = wram[kAmmoKind];
+        g.armor = {peek_u16(wram, kBoyArmor), peek_u16(wram, kBoyArmor + 2u), peek_u16(wram, kBoyArmor + 4u)};
     } else {
-        g.armor = {vm.r16(kDogArmor), 0, 0};
-        g.dog_collar = vm.r16(kDogGear);
+        g.armor = {peek_u16(wram, kDogArmor), 0, 0};
+        g.dog_collar = peek_u16(wram, kDogGear);
     }
     return g;
 }
 
-// $8F8388 (Junge) bzw. $8F855D (Hund): Werte in den Satz, die HP auf das neue Höchstmaß begrenzt.
+// Nur mit den Kampfbänken (Testdaten haben sie nicht).
 void refresh_values(Vm& vm, ActorEngine& engine, combat::PartyMember who) {
-    const combat::CombatRom* rom = engine.figure_pass().combat_rom();
-    if (!rom) return;
-    const bool boy = who == combat::PartyMember::Boy;
-    const std::uint16_t record = boy ? kBoyRecord : kDogRecord;
-    const std::uint16_t hp = u16((boy ? script::kBoyEntity : script::kDogEntity) + kFigureHp);
-    const combat::PartyValues v = combat::party_values(who, gear_of(vm, who), *rom);
-    vm.w16(record + kRecMaxHp, v.max_hp);
-    if (cmp_negative(v.max_hp, vm.r16(hp))) vm.w16(hp, v.max_hp);
-    vm.w16(record + kRecAttack, v.attack);
-    vm.w16(record + kRecDefense, v.defense);
-    vm.w16(record + kRecMagic, v.magic_defense);
-    vm.w16(record + kRecHit, v.hit);
-    vm.w16(record + kRecEvade, v.evade);
-    if (v.butt_power) vm.w16(kButtPower, *v.butt_power);
+    if (const combat::CombatRom* rom = engine.figure_pass().combat_rom()) refresh_party_values(vm.mem, *rom, who);
 }
 
 // $8F81C9: Felder und Palette der Waffe x des Jungen.
 void boy_weapon(Vm& vm, ActorEngine& engine, std::uint16_t x) {
     const SpriteRom& rom = engine.rom();
-    const std::uint16_t t =
-        x == kWeaponAlt ? rom.word(kWeaponIndexAlt + vm.mem[kWeaponAltSelect]) : rom.word(kWeaponIndex + x);
-    const auto d = [&](unsigned off) { return rom.word(kWeaponData + t + off); };
+    const std::uint16_t t = x == kBazooka ? rom.word(kAmmoRecords + vm.mem[kAmmoKind]) : rom.word(kWeaponRecords + x);
+    const auto d = [&](unsigned off) { return rom.word(kItemData + t + off); };
     constexpr FieldFrom kFields[] = {{0x0A39, 0x06}, {0x0A58, 0x08}, {0x0A5A, 0x0A}, {0x0A5C, 0x0C},
                                      {0x0A5E, 0x0E}, {0x0A60, 0x10}, {0x0A62, 0x12}, {0x0A64, 0x14},
                                      {0x0A6E, 0x16}, {0x0A66, 0x18}, {0x1462, 0x1A}, {0x1464, 0x1C}};
@@ -186,8 +170,8 @@ void equip_weapon(Vm& vm, ActorEngine& engine) {
         // $8F9250: alle Waffenbits aus (Einträge 1-13 der Tabellen), keine Waffe ($23BF = 1).
         constexpr unsigned kWeaponEntries = 0x1A;
         for (unsigned k = 2; k <= kWeaponEntries; k += 2) {
-            const std::uint16_t at = rom.word(kWeaponFlagAddr + k);
-            vm.w16(at, u16(vm.r16(at) & ~rom.word(kWeaponFlagBits + k)));
+            const std::uint16_t at = rom.word(kWeaponOwnedAddress + k);
+            vm.w16(at, u16(vm.r16(at) & ~rom.word(kWeaponOwnedMask + k)));
         }
         vm.mem[kWeaponByte] = 0;
         vm.mem[kWeaponKindNow] = 0;
@@ -198,9 +182,9 @@ void equip_weapon(Vm& vm, ActorEngine& engine) {
     } else if (x != 0) {
         vm.w16(kWeaponShown, 0xFFFF);
         write_u24(vm.mem, kWeaponPointer, kWeaponPointerValue);
-        vm.mem[kWeaponKindNow] = rom.byte(kWeaponKind + x);
-        const std::uint16_t at = rom.word(kWeaponFlagAddr + x);
-        vm.w16(at, u16(vm.r16(at) | rom.word(kWeaponFlagBits + x)));
+        vm.mem[kWeaponKindNow] = rom.byte(kWeaponClasses + x);
+        const std::uint16_t at = rom.word(kWeaponOwnedAddress + x);
+        vm.w16(at, u16(vm.r16(at) | rom.word(kWeaponOwnedMask + x)));
         vm.w16(kWeapon, x);
         vm.mem[kWeaponByte] = static_cast<std::uint8_t>(x);
         vm.w16(kWeaponNew, 0);
@@ -254,6 +238,21 @@ void prepare(Vm& vm, std::uint16_t e, std::uint16_t record, std::uint16_t field8
 }
 
 }  // namespace
+
+void refresh_party_values(std::span<std::uint8_t> wram, const combat::CombatRom& rom, combat::PartyMember who) {
+    const bool boy = who == combat::PartyMember::Boy;
+    const std::uint16_t record = boy ? kBoyRecord : kDogRecord;
+    const std::size_t hp = (boy ? script::kBoyEntity : script::kDogEntity) + kFigureHp;
+    const combat::PartyValues v = combat::party_values(who, gear_of(wram, who), rom);
+    write_u16(wram, record + kRecMaxHp, v.max_hp);
+    if (cmp_negative(v.max_hp, peek_u16(wram, hp))) write_u16(wram, hp, v.max_hp);
+    write_u16(wram, record + kRecAttack, v.attack);
+    write_u16(wram, record + kRecDefense, v.defense);
+    write_u16(wram, record + kRecMagic, v.magic_defense);
+    write_u16(wram, record + kRecHit, v.hit);
+    write_u16(wram, record + kRecEvade, v.evade);
+    if (v.butt_power) write_u16(wram, kButtPower, *v.butt_power);
+}
 
 bool equip_party(Vm& vm, ActorEngine& engine) {
     const bool items = change_items(vm, engine);

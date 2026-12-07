@@ -2,12 +2,12 @@
 // Rahmenstil ($0B17) aller Fenster. Die Vorschau und das Wechseln sind aus dem Code, im Orakel nur öffnen und Y.
 #include "core/bytes.h"
 #include "scene/page.h"
+#include "script/memory.h"
 
 namespace evermore {
 namespace {
 
 constexpr std::uint16_t kTitle = 0x1F79, kHelp = 0x1F86;  // Bank $C5
-constexpr std::size_t kPattern = 0x0B15, kStyle = 0x0B17;
 constexpr std::uint16_t kFirstPattern = 0x1F64, kLastPattern = 0x1FE4, kPatternStep = 0x10;
 constexpr std::uint16_t kLastStyle = 0x14;
 constexpr std::uint32_t kPadUpDown = 0xCD3CD8, kPadLeftRight = 0xCD3D2E;
@@ -38,11 +38,13 @@ public:
     PageStep input(const PageContext& c, PadLatch& latch) override {
         const std::uint16_t now = repeat_.update(latch.latched());  // $8D9BDD, ohne abzuholen
         if (pressed(now, Pad::Left) || pressed(now, Pad::Right)) {
-            write_u16(c.wram, kPattern, next_pattern(peek_u16(c.wram, kPattern), pressed(now, Pad::Right)));
+            write_u16(c.wram, script::kWindowPatternOption,
+                      next_pattern(peek_u16(c.wram, script::kWindowPatternOption), pressed(now, Pad::Right)));
             return {PageEvent::Changed, 0};
         }
         if (pressed(now, Pad::Up) || pressed(now, Pad::Down)) {
-            write_u16(c.wram, kStyle, next_style(peek_u16(c.wram, kStyle), pressed(now, Pad::Down)));
+            write_u16(c.wram, script::kWindowStyleOption,
+                      next_style(peek_u16(c.wram, script::kWindowStyleOption), pressed(now, Pad::Down)));
             return {PageEvent::Changed, 0};
         }
         if (pressed(now, Pad::Y) || pressed(now, Pad::Start)) return {PageEvent::Leave, 0};

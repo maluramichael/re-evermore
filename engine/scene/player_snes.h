@@ -33,6 +33,8 @@ public:
     // und vor der Anzeigeliste ($90D800 aus $8EE46D).
     void compose(std::span<const std::uint8_t> wram, const ActorView& view, int tiles_left,
                  std::span<const SpriteDraw> effects = {}, bool shots = true, std::span<const SpriteDraw> numbers = {});
+    // Ein Durchgang eines Menübilds: nur diese Figuren, ohne HUD-Figur und Figuren der Karte.
+    void compose_menu(std::span<const SpriteDraw> draws);
     // OAM und Sprite-Zeichen ($C000-$FFFF) in den Bildzustand.
     void write(PpuState& s) const { sprites_.write(s); }
     const SpriteSnes& sprites() const { return sprites_; }
