@@ -24,10 +24,11 @@ A new engine for Secret of Evermore (Squaresoft, SNES, 1995), written in C++ for
 | ![Thirty years later](docs/images/cinema.jpg)<br>Thirty years later | ![Following the dog into the villa garden](docs/images/garden.jpg)<br>Following the dog into the villa garden |
 | ![Inside the villa](docs/images/mummy.jpg)<br>Inside the villa | ![The lab: the teleporter powers up](docs/images/lab.gif)<br>The lab: the teleporter powers up |
 | ![Arrival in Omnitopia](docs/images/omnitopia.jpg)<br>Arrival in Omnitopia | ![The first playable map, handed over from the intro](docs/images/first-map.jpg)<br>The first playable map, handed over from the intro |
+| ![The first fight: the guard robots attack](docs/images/robots.jpg)<br>The first fight: the guard robots attack | ![The ring menu](docs/images/ring.jpg)<br>The ring menu |
 | ![Glass hall of the castle, whole map drawn from the ROM data (map 16)](docs/images/glass-hall.jpg)<br>Glass hall of the castle, whole map drawn from the ROM data (map 16) | ![Jungle with the alchemist's hut, whole map (map 1)](docs/images/alchemist-hut.jpg)<br>Jungle with the alchemist's hut, whole map (map 1) |
 <!-- gallery:end -->
 
-The engine recognizes all six retail releases of the game and accepts the English Europe release (SHA1 `ae17166919fdfdf26cc5771f83cfd19eaf71806c`). It decodes all 127 maps from the ROM (graphics list, tile graphics, palettes, the compressed cell grid and the stamp dictionary) and draws a map from that data; the gallery above shows maps drawn this way. The intro from the logo to the first playable map runs frame for frame like the original, including the music driver. Combat, ring menu, the jet and the jungle follow. The plan is in [docs/plan.md](docs/plan.md) (German).
+The engine recognizes all six retail releases of the game and accepts the English Europe release (SHA1 `ae17166919fdfdf26cc5771f83cfd19eaf71806c`). It decodes all 127 maps from the ROM (graphics list, tile graphics, palettes, the compressed cell grid and the stamp dictionary) and draws a map from that data; the gallery above shows maps drawn this way. The intro from the logo to the first playable map runs frame for frame like the original, including the music driver. The first fight against the two guard robots and the ring menu run too, though the menu pages, damage numbers and the death of the robots are still missing; the jet and the jungle follow. The plan is in [docs/plan.md](docs/plan.md) (German).
 
 ## Trying it
 
