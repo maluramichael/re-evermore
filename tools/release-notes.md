@@ -1,14 +1,14 @@
-First playable build of the re-evermore engine for Secret of Evermore (SNES, 1995). It needs your own ROM of the game (English Europe release); the engine converts it once and then runs without an emulator and without any code from the ROM.
+The first fight is playable. This build of re-evermore plays the whole opening of Secret of Evermore from your own ROM (English Europe release) up to the victory over the two guard robots.
 
-**What you can play:** the whole opening, from the logo and the title screen with its lightning, through the name entry and the 1965 prologue, to the first playable map in Omnitopia, where you walk the boy around. The music comes from a C++ port of the original sound driver. The opening runs frame for frame like the original; the test suite compares it against recordings of the real game.
+**New since v0.1.0:**
+- The dog follows, triggers and event scripts run on the playable map.
+- The first fight: the guard robots move and shoot on their own, bazooka and melee hits, damage numbers, defeat and reward.
+- The ring menu with the target selection and the status pages.
+- "Skip the intro" setting, save slots, fast forward, jump to any frame (`-goto`, `-load`), launcher tabs for every setting.
+- Sound now runs on the same clock as the game, so it stays in sync after skipping or loading.
 
-**Install:**
-1. Download `re-evermore-setup.exe` below and run it. It installs for your user only and needs no admin rights.
-2. Choose your ROM file when the setup asks for it.
-3. Start re-evermore from the Start menu or the desktop shortcut. The launcher has tabs for the game, graphics, controls and developer options.
+**Known limit:** after the victory scene the game stops responding (a script command that is not built yet). Load a save slot or restart the scene (F8). The jet and the jungle come next.
 
-The setup is not signed, so Windows SmartScreen warns on the first start ("More info", then "Run anyway").
+**Install:** download `re-evermore-setup.exe`, run it, choose your ROM, start re-evermore from the Start menu or desktop shortcut. Per-user install without admin rights; the setup is not signed, so Windows SmartScreen warns on first start.
 
-**Extras of this engine:** "Skip the intro" (on by default, Esc skips a running film), save slots with a preview image at any time (Esc opens the menu, F5 saves, F10 loads), fast forward (Tab, + and -), borderless and exclusive fullscreen with Alt+Enter, whole-number scaling or a blurred border, and a software renderer for machines without a good GPU.
-
-Not done yet: combat, the ring menu, the jet and the jungle. Progress is tracked in the README.
+Fights roll their random numbers with the original formulas but a different sequence: the original's random generator depends on spare CPU time, which cannot be reproduced without emulating the processor.

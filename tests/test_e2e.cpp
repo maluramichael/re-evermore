@@ -594,7 +594,7 @@ void visit(E2eRun& run, const E2eData& d, const Checkpoint& c, const std::filesy
     if (!reached || s.frame() != target) {
         std::printf("     %02d-%s: nicht erreicht, Ablauf steht in %s bei Bild %d\n", c.number, c.name.c_str(),
                     s.name(), s.frame());
-        check(!required(c, run), c.name + ": erreicht");
+        check(!required(c, run) && !fight_picture_required(c, run), c.name + ": erreicht");
         return;
     }
     ++tally.reached;
