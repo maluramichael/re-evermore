@@ -25,7 +25,8 @@ Vorgabe vom 06.12.2026: "Der Code muss so clean und best practices wie möglich 
 
 ## Form
 
-- Formatierung: `.clang-format`, Werkzeug `pwsh -File tools/format.ps1` (prüfen mit `-Check`). Neue und geänderte Dateien vor dem Commit formatieren.
+- Formatierung: `.clang-format`, prüfen mit `pwsh -File tools/check.ps1 -Only format`, formatieren mit `-Fix` (alle Dateien). Immer clang-format aus Visual Studio 2022, nie aus dem PATH. Neue und geänderte Dateien vor dem Commit formatieren.
+- Prüfsystem: `pwsh -File tools/check.ps1` (Format, clang-tidy über die gegen `origin/master` geänderten Dateien, Tests mit AddressSanitizer ohne Spieldaten) läuft auch im Pre-Push-Hook; `-Full` prüft mit Spieldaten. `common/` ist eine Kopie aus dem Playbook und wird nie hier geändert (`tools/sync-common.ps1`).
 - Kommentare deutsch mit echten Umlauten, keine Em-Dashes (U+2014). Sie sagen, warum etwas so ist und woher es kommt (Adresse, Abzug, Quelle), nicht, was die nächste Zeile tut.
 - Doppelte Typnamen zwischen Modulen prüft `tools/check-names.ps1` (läuft in `build.ps1`).
 

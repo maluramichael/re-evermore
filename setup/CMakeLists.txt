@@ -6,4 +6,6 @@ add_executable(re_evermore_setup WIN32 setup.cpp setup.rc resource.h setup.manif
                "${CMAKE_CURRENT_BINARY_DIR}/payload-$<CONFIG>.rc")
 add_dependencies(re_evermore_setup evermore re_evermore_launcher)
 set_target_properties(re_evermore_setup PROPERTIES OUTPUT_NAME re-evermore-setup LINK_FLAGS "/MANIFEST:NO")
+# Steht schon in der .rc: Ninja (tools/check.ps1) bettete das Manifest sonst doppelt ein (CVT1100).
+set_source_files_properties(setup.manifest PROPERTIES HEADER_FILE_ONLY ON)
 target_link_libraries(re_evermore_setup PRIVATE evermore_engine shell32 ole32 comdlg32)

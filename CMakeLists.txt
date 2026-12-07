@@ -14,11 +14,20 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 # Statische Runtime: die Exe läuft ohne installiertes VC-Redistributable.
 set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 
-add_compile_options(/W4 /WX /utf-8 /EHsc /permissive- /Zc:__cplusplus /MP4)
+add_compile_options(/W4 /WX /utf-8 /EHsc /permissive- /Zc:__cplusplus)
 add_compile_definitions(WIN32_LEAN_AND_MEAN NOMINMAX _WIN32_WINNT=0x0A00 WINVER=0x0A00 UNICODE _UNICODE _CRT_SECURE_NO_WARNINGS)
 
 set(EVERMORE_VERSION "dev" CACHE STRING "Versionsnummer in Engine, Setup und Apps-Eintrag (tools/build.ps1 -Version)")
 
+# Prüf-Builds von tools/check.ps1 (RE_CHECK): nach den eigenen Einstellungen, weil sie die Runtime überschreiben.
+include(cmake/ReCheck.cmake)
+# /MP nur im normalen Build: die Prüf-Builds verteilt Ninja selbst, und clang-tidy meldet den Schalter in jeder Datei.
+if(NOT RE_CHECK)
+  add_compile_options(/MP4)
+endif()
+
+# Gemeinsamer Code aus dem Playbook: nie hier ändern, mit tools/sync-common.ps1 holen.
+add_subdirectory(common)
 add_subdirectory(engine)
 add_subdirectory(app)
 add_subdirectory(launcher)
