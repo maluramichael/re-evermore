@@ -21,6 +21,10 @@ $DataDir = ".local/roms"               # ROM-Ordner; nur mit -Full, sonst laufen
 $TestArgs = @("{data}")
 $BackgroundEnv = "EVERMORE_BACKGROUND" # Abschnitt 18
 $CmakeArgs = @()
+$DataEnv = ""                          # nicht genutzt: der ROM-Ordner kommt über $TestArgs
+$BuildTarget = ""                      # alles: test_app und test_launcher brauchen die anderen Exes neben sich
+$AsanOptions = ""
+$TidySkip = ""
 # Harte Speichergrenze des Testlaufs (tests/main.cpp). ASan mit Spieldaten läuft mit 3 GB; wer mehr braucht, setzt die
 # Variable bewusst selbst.
 if (-not $env:EVERMORE_TEST_MEM_MB) { $env:EVERMORE_TEST_MEM_MB = "3072" }
@@ -30,8 +34,6 @@ if (-not $Fix -and (-not $Only.Count -or ($Only -join ",") -match "tidy|asan|lea
 	$buildLock = [System.Threading.Mutex]::new($false, 'Global\re-evermore-build')
 	try { [void]$buildLock.WaitOne() } catch [System.Threading.AbandonedMutexException] { }
 }
-# Der Schritt leak findet hier noch keine Lecks: tests/main.cpp ruft re::leaked_bytes (common/include/re/leak_check.h)
-# nicht auf. Bis dahin ist er nur ein Testlauf im Debug-Build.
 
 $repo = Split-Path -Parent $PSScriptRoot
 Set-Location $repo
@@ -76,7 +78,8 @@ function Invoke-Tests([string]$mode) {
 	$gate = [System.Threading.Semaphore]::new(2, 2, "re-build")
 	$null = $gate.WaitOne()
 	# -k 0: alle Fehler eines Laufs zeigen, nicht nur den ersten.
-	try { & $script:cmakeExe --build $dir -j 4 -- -k 0 | Out-Host; $built = $LASTEXITCODE }
+	$target = if ($BuildTarget) { @("--target", $BuildTarget) } else { @() }
+	try { & $script:cmakeExe --build $dir -j 4 @target -- -k 0 | Out-Host; $built = $LASTEXITCODE }
 	finally { $null = $gate.Release(); $gate.Dispose() }
 	if ($built -ne 0) { throw "Build ($mode) fehlgeschlagen" }
 	Set-Item "env:$BackgroundEnv" "1"
@@ -86,10 +89,22 @@ function Invoke-Tests([string]$mode) {
 	$watch = [Diagnostics.Stopwatch]::StartNew()
 	# Fremde ASAN_OPTIONS nie übernehmen: continue_on_error=1 listet Funde und endet trotzdem mit 0.
 	Remove-Item env:ASAN_OPTIONS -ErrorAction SilentlyContinue
-	& (Join-Path $repo ($TestExe -f $mode)) @($TestArgs | ForEach-Object { $_.Replace("{data}", $data) }) | Out-Host
+	if ($AsanOptions) { $env:ASAN_OPTIONS = $AsanOptions }
+	# Ohne -Full fehlt die Variable ganz: so werden Daten-Fälle übersprungen statt an einem leeren Ordner zu scheitern.
+	if ($DataEnv) {
+		Remove-Item "env:$DataEnv" -ErrorAction SilentlyContinue
+		if ($Full) { Set-Item "env:$DataEnv" ([IO.Path]::GetFullPath($DataDir, $repo)) }
+	}
+	& (Join-Path $repo ($TestExe -f $mode)) @($TestArgs | ForEach-Object { $_.Replace("{data}", $data) }) | Tee-Object -Variable output | Out-Host
 	$code = $LASTEXITCODE
 	Write-Host ("Tests ($mode): {0:n0} s" -f $watch.Elapsed.TotalSeconds)
 	if ($code -ne 0) { throw "Tests ($mode) fehlgeschlagen, Exitcode $code" }
+	if ($mode -eq "leak") {
+		# Die Zeile kommt aus re::leaked_bytes (common/include/re/leak_check.h). Fehlt sie, wurde nichts gemessen.
+		$m = $output | Select-String '^leaks: (\d+) bytes in (\d+) measurements' | Select-Object -Last 1
+		if (-not $m -or [long]$m.Matches[0].Groups[2].Value -eq 0) { throw "Leckprüfung hat nichts gemessen: das Testprogramm muss jeden Fall über re::leaked_bytes laufen lassen (HANDBUCH.md Abschnitt 26)" }
+		if ([long]$m.Matches[0].Groups[1].Value -gt 0) { throw "Leckprüfung: $($m.Matches[0].Groups[1].Value) Byte liegen geblieben" }
+	}
 }
 
 foreach ($step in $steps) {
@@ -130,7 +145,7 @@ foreach ($step in $steps) {
 				}
 			}
 			# ponytail: Header werden nur über eine geprüfte .cpp mitgeprüft; reine Header-Änderungen fängt -All.
-			$files = @($files | Where-Object { $_ -match '\.(c|cpp)$' })
+			$files = @($files | Where-Object { $_ -match '\.(c|cpp)$' -and (-not $TidySkip -or $_ -notmatch $TidySkip) })
 			if (-not $files) { Write-Host "keine geänderten .cpp"; continue }
 			$dir = Initialize-Build "asan"
 			$db = @((Get-Content "$dir/compile_commands.json" -Raw | ConvertFrom-Json).file | ForEach-Object { [IO.Path]::GetFullPath($_) })

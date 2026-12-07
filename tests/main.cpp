@@ -19,6 +19,7 @@
 
 #include "check.h"
 #include "platform/win32_util.h"
+#include "re/leak_check.h"
 #include "support.h"
 
 namespace evermore::test {
@@ -139,12 +140,16 @@ int main(int argc, char** argv) {
         }
         std::printf("== %s\n", e.name);
         const int before = g_failures;
-        g_skip = false;
-        try {
-            e.fn(game);
-        } catch (const std::exception& ex) {
-            check(false, std::string(e.name) + ": Ausnahme: " + ex.what());
-        }
+        // Im Leck-Build (tools/check.ps1 -Only leak) läuft jeder Fall zweimal: er muss wiederholbar sein.
+        const long long leaked = re::leaked_bytes([&] {
+            g_skip = false;
+            try {
+                e.fn(game);
+            } catch (const std::exception& ex) {
+                check(false, std::string(e.name) + ": Ausnahme: " + ex.what());
+            }
+        });
+        if (leaked > 0) check(false, std::string(e.name) + ": Speicherleck, " + std::to_string(leaked) + " Byte");
         if (g_skip && g_failures == before) {
             skipped.push_back(e.name);
             continue;
