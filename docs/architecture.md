@@ -9,6 +9,7 @@ re-evermore is a C++20 engine for Secret of Evermore (SNES, 1995) for Windows. I
 3. **Swappable graphics.** The window and the scenes know only the `Presenter` interface. Direct3D 11 is the default, WARP (software) the fallback.
 4. **Deterministic.** One logic frame is one step of a scene. The same inputs give the same frames, so a save slot is "the inputs since the start" and can be replayed. Frames the original loses under CPU load are never reproduced; tests compare such places tick by tick.
 5. **Oracle tests.** Mesen2 recordings (checkpoints with VRAM, CGRAM, OAM, registers, sound) are the reference. A step is done when the engine equals them.
+6. **Different dice.** The game rolls differently than the original. The original keeps turning its random number generator in an idle loop for as long as CPU time is left in a frame (`$8F97C8`), so the sequence cannot be computed from the game state; only a cycle-accurate emulation could. Formulas and thresholds are the original ones. Tests take the random words from the recording through a named seam. Evidence: secret-of-evermore-re `docs/rng.md`.
 
 ## Layers
 
