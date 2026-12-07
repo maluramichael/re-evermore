@@ -53,6 +53,8 @@
   "field_sequence_matches_capture",
   "field_streams_window_mirror",
   "fight_matches_recording",
+  "fight_robots_attack_in_play",
+  "fight_robots_with_random_only",
   "fight_shot_sprites_match",
   "game_bmp_roundtrip_and_texts",
   "game_debug_keys",
@@ -135,7 +137,12 @@
   "player_talk_and_button",
   "ring_geometry_arithmetic",
   "ring_lists_checkpoint",
+  "ring_on_the_field_closes",
+  "ring_on_the_field_holds_messages",
+  "ring_on_the_field_matches_recording",
+  "ring_on_the_field_remembers_its_ring",
   "ring_oracle_tour",
+  "ring_requests_are_taken_one_at_a_time",
   "ring_rom_limits",
   "ring_set_runs",
   "ring_state_machine",
@@ -194,7 +201,10 @@
   "text_window_past_right_edge",
   "text_window_synthetic",
   "text_windows_match_oracle",
+  "title_bolt_error_stops_the_script",
   "title_bolt_segments_bounded",
+  "title_bolt_slot_fields",
+  "title_bolt_slots_match_oracle",
   "title_boot_matches_mesen",
   "title_ppu_writer_latches",
   "title_slice_checkpoints",
@@ -213,7 +223,7 @@
    18
   ],
   "e2e_checkpoints_pixel_exact": [
-   75,
+   82,
    123
   ],
   "field_checkpoints_cgram": [
