@@ -1,7 +1,8 @@
 # Siegesszene, zweite Welle, Flucht zur Kapsel, Flug, Absturz, Dschungel. Bis zur Karte 56 ohne Eingaben, dort
 # mit B durch die Textfenster, bis der Spieler wieder steuert, dann ein paar Schritte.
 step 9
-# Aufnahmestelle für die Galerie: über der Festung (docs/images/shots.txt)
+# Aufnahmestelle für die Galerie (docs/images/shots.txt): über der Festung wie Orakel-Prüfpunkt 103-flug. Trifft
+# die Zahl nach einer Änderung am Takt eine andere Szene, das Bild flight.jpg gegen diesen Prüfpunkt nachstellen.
 wait frames 1800
 shot flug
 wait map 56 limit=9000

@@ -57,6 +57,10 @@ BOOL CALLBACK find_window(HWND hwnd, LPARAM lp) {
     return TRUE;
 }
 
+// Zeitgrenze je gestartetem Programm: nur Schutz vor Hängern, kein Leistungsmaß. 15 s rissen unter ASan neben Builds
+// anderer Projekte (07.12.2026); darüber liegt die Grenze je Testfall (tests/main.cpp).
+constexpr DWORD kChildLimitMs = 90000;
+
 // Startet evermore.exe mit args im Hintergrundmodus (erbt EVERMORE_BACKGROUND), wartet höchstens timeout_ms und
 // beobachtet dabei das Fenster des Kindprozesses.
 Run run_engine(const std::wstring& args, DWORD timeout_ms) {
@@ -301,7 +305,7 @@ EVERMORE_TEST(launcher_escapes_values) {
 EVERMORE_TEST(app_starts_invisible_and_quits) {
     // Fertig-Kriterium von M0: das leere Fenster startet im Test unsichtbar für den Benutzer (hinten, nie im
     // Vordergrund) und beendet sich selbst.
-    const Run r = run_engine(L"-quit 1", 15000);
+    const Run r = run_engine(L"-quit 1", kChildLimitMs);
     check(r.started, "evermore.exe neben evermore_test.exe gestartet");
     check(r.exit_code == 0, "Exitcode 0, ist " + std::to_string(r.exit_code));
     check(r.window_seen, "Fenster der Engine gefunden");
@@ -310,8 +314,8 @@ EVERMORE_TEST(app_starts_invisible_and_quits) {
 }
 
 EVERMORE_TEST(app_rom_exit_codes) {
-    check(run_engine(L"-rom \"Z:\\missing.sfc\" -check", 15000).exit_code == 3, "fehlende ROM: Exitcode 3");
-    check(run_engine(L"-unknown", 15000).exit_code == 1, "falsche Option: Exitcode 1");
+    check(run_engine(L"-rom \"Z:\\missing.sfc\" -check", kChildLimitMs).exit_code == 3, "fehlende ROM: Exitcode 3");
+    check(run_engine(L"-unknown", kChildLimitMs).exit_code == 1, "falsche Option: Exitcode 1");
 }
 
 namespace {
@@ -327,7 +331,7 @@ DWORD run_setup(const std::wstring& args) {
     PROCESS_INFORMATION pi = {};
     if (!CreateProcessW(exe.c_str(), buf.data(), nullptr, nullptr, FALSE, 0, nullptr, nullptr, &si, &pi))
         return 0xFFFFFFFF;
-    if (WaitForSingleObject(pi.hProcess, 15000) == WAIT_TIMEOUT) TerminateProcess(pi.hProcess, 99);
+    if (WaitForSingleObject(pi.hProcess, kChildLimitMs) == WAIT_TIMEOUT) TerminateProcess(pi.hProcess, 99);
     DWORD code = 0xFFFFFFFF;
     GetExitCodeProcess(pi.hProcess, &code);
     CloseHandle(pi.hThread);
@@ -359,7 +363,7 @@ EVERMORE_TEST_DATA(setup_rejects_unsupported_release) {
 
 EVERMORE_TEST_DATA(app_rom_check_europe) {
     const std::wstring eu = evermore::test::rom_file(rom_dir).wstring();
-    check(run_engine(L"-rom \"" + eu + L"\" -check", 15000).exit_code == 0, "Europa-ROM: Exitcode 0");
+    check(run_engine(L"-rom \"" + eu + L"\" -check", kChildLimitMs).exit_code == 0, "Europa-ROM: Exitcode 0");
 }
 
 EVERMORE_TEST_DATA(app_shots_series_like_single_shots) {
@@ -371,15 +375,16 @@ EVERMORE_TEST_DATA(app_shots_series_like_single_shots) {
     std::ofstream(dir / "keys.txt") << "2152:Enter:2\n2300:Up\n2310:S\n";
     const std::wstring common = L"-rom \"" + evermore::test::rom_file(rom_dir).wstring() + L"\" -keys \"@" +
                                 (dir / "keys.txt").wstring() + L"\" ";
-    const Run series = run_engine(common + L"-shots 2400,1900 -shot \"" + (dir / "s.bmp").wstring() + L"\"", 15000);
+    const Run series =
+        run_engine(common + L"-shots 2400,1900 -shot \"" + (dir / "s.bmp").wstring() + L"\"", kChildLimitMs);
     check(series.exit_code == 0, "-shots: Exitcode 0, ist " + std::to_string(series.exit_code));
     std::vector<Image> pictures;
     for (const int frame : {1900, 2400}) {
         const auto single = dir / ("one-" + std::to_string(frame) + ".bmp");
-        check(
-            run_engine(common + L"-shot-at " + std::to_wstring(frame) + L" -shot \"" + single.wstring() + L"\"", 15000)
-                    .exit_code == 0,
-            "-shot-at " + std::to_string(frame) + ": Exitcode 0");
+        check(run_engine(common + L"-shot-at " + std::to_wstring(frame) + L" -shot \"" + single.wstring() + L"\"",
+                         kChildLimitMs)
+                      .exit_code == 0,
+              "-shot-at " + std::to_string(frame) + ": Exitcode 0");
         Image a, b;
         check(load_bmp(single.wstring(), a) && load_bmp((dir / ("s-" + std::to_string(frame) + ".bmp")).wstring(), b) &&
                   a.width == b.width && a.pixels == b.pixels,
@@ -397,7 +402,7 @@ EVERMORE_TEST_DATA(app_shots_never_skip_or_go_back) {
     std::filesystem::create_directories(dir, ec);
     const std::wstring common = L"-rom \"" + evermore::test::rom_file(rom_dir).wstring() + L"\" ";
     const auto shot = [&](const std::wstring& args, const wchar_t* name) {
-        return run_engine(common + args + L" -shot \"" + (dir / name).wstring() + L"\"", 15000).exit_code;
+        return run_engine(common + args + L" -shot \"" + (dir / name).wstring() + L"\"", kChildLimitMs).exit_code;
     };
     // Bild 1900 liegt vor "Press START" (Bild 2121): mit -skipintro on darf der Film trotzdem nicht springen.
     check(shot(L"-shot-at 1900", L"plain.bmp") == 0 && shot(L"-skipintro on -shot-at 1900", L"skip.bmp") == 0 &&
@@ -417,8 +422,8 @@ EVERMORE_TEST_DATA(app_shots_never_skip_or_go_back) {
 
 EVERMORE_TEST_DATA(app_goto_then_runs_in_window) {
     // -goto spielt kopflos vor, danach läuft das Spiel im Fenster weiter (hier unbeaufsichtigt mit -quit).
-    const Run r =
-        run_engine(L"-rom \"" + evermore::test::rom_file(rom_dir).wstring() + L"\" -goto 1000 -speed 4 -quit 1", 15000);
+    const Run r = run_engine(
+        L"-rom \"" + evermore::test::rom_file(rom_dir).wstring() + L"\" -goto 1000 -speed 4 -quit 1", kChildLimitMs);
     check(r.exit_code == 0 && r.window_seen && !r.window_foreground,
           "-goto 1000 -quit 1: Exitcode 0, Fenster nie im Vordergrund, ist " + std::to_string(r.exit_code));
 }
@@ -426,7 +431,8 @@ EVERMORE_TEST_DATA(app_goto_then_runs_in_window) {
 EVERMORE_TEST_DATA(app_rom_check_usa) {
     const std::wstring us = evermore::test::rom_file(rom_dir, kUsaRomName).wstring();
     if (GetFileAttributesW(us.c_str()) == INVALID_FILE_ATTRIBUTES) return skip("keine US-ROM im ROM-Ordner");
-    check(run_engine(L"-rom \"" + us + L"\" -check", 15000).exit_code == 2, "US-ROM (noch) abgelehnt: Exitcode 2");
+    check(run_engine(L"-rom \"" + us + L"\" -check", kChildLimitMs).exit_code == 2,
+          "US-ROM (noch) abgelehnt: Exitcode 2");
 }
 
 namespace {
@@ -471,7 +477,7 @@ LauncherRun run_launcher(const std::wstring& args) {
     si.wShowWindow = SW_SHOWMINNOACTIVE;
     PROCESS_INFORMATION pi = {};
     if (!CreateProcessW(exe.c_str(), buf.data(), nullptr, nullptr, FALSE, 0, nullptr, nullptr, &si, &pi)) return r;
-    const ULONGLONG end = GetTickCount64() + 15000;
+    const ULONGLONG end = GetTickCount64() + kChildLimitMs;
     while (WaitForSingleObject(pi.hProcess, 20) == WAIT_TIMEOUT && GetTickCount64() < end) {
         std::pair<DWORD, HWND> ctx{pi.dwProcessId, nullptr};
         EnumWindows(find_dialog, reinterpret_cast<LPARAM>(&ctx));
