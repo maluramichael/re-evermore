@@ -37,6 +37,9 @@ const wchar_t kExeName[] = L"re-evermore.exe";
 const wchar_t kSetupName[] = L"re-evermore-setup.exe";
 const wchar_t kLinkName[] = L"re-evermore.lnk";  // zeigt auf den Launcher
 const wchar_t kLauncherName[] = L"re-evermore-launcher.exe";
+// Lizenztexte neben dem Programm: Apache-2.0 mit NOTICE, dazu die Hinweise zum fremden Code (THIRD_PARTY.md).
+const std::pair<int, const wchar_t*> kTexts[] = {
+    {IDR_LICENSE, L"LICENSE.txt"}, {IDR_NOTICE, L"NOTICE.txt"}, {IDR_THIRD_PARTY, L"LICENSE-third-party.txt"}};
 
 struct FileCloser {
     void operator()(FILE* f) const { std::fclose(f); }
@@ -130,6 +133,12 @@ bool install(const std::wstring& rom, bool desktop, std::wstring& err) {
         err = L"Could not write " + launcher + L". Is the launcher still running? Close it and try again.";
         return false;
     }
+    for (const auto& [id, name] : kTexts) {
+        if (!write_payload(id, dir + L"\\" + name)) {
+            err = L"Could not write " + dir + L"\\" + name + L".";
+            return false;
+        }
+    }
     // Kopie des Setups zum Deinstallieren (Apps-Eintrag). Läuft das Setup schon von dort, bleibt es.
     const std::wstring setup = dir + L"\\" + kSetupName;
     if (lstrcmpiW(exe_path().c_str(), setup.c_str()) != 0 && !CopyFileW(exe_path().c_str(), setup.c_str(), FALSE)) {
@@ -184,6 +193,7 @@ bool uninstall(std::wstring& err) {
         }
     }
     DeleteFileW((dir + L"\\evermore.log").c_str());
+    for (const auto& text : kTexts) DeleteFileW((dir + L"\\" + text.second).c_str());
     DeleteFileW((start_menu_dir() + L"\\" + kLinkName).c_str());
     RemoveDirectoryW(start_menu_dir().c_str());
     DeleteFileW(desktop_link().c_str());

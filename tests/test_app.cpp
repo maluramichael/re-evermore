@@ -343,6 +343,24 @@ DWORD run_setup(const std::wstring& args) {
 }
 }  // namespace
 
+// Das Setup bringt LICENSE, NOTICE und die Hinweise zum fremden Code mit (setup/CMakeLists.txt, Kennungen 2002-2004).
+EVERMORE_TEST(setup_carries_license_texts) {
+    const HMODULE setup =
+        LoadLibraryExW(sibling_exe(L"re-evermore-setup.exe").c_str(), nullptr, LOAD_LIBRARY_AS_DATAFILE);
+    check(setup != nullptr, "Setup als Datei geladen");
+    if (!setup) return;
+    const std::pair<int, std::string_view> texts[] = {
+        {2002, "Apache License"}, {2003, "credit Michael Malura"}, {2004, "ares team"}};
+    for (const auto& [id, needle] : texts) {
+        const HRSRC found = FindResourceW(setup, MAKEINTRESOURCEW(id), MAKEINTRESOURCEW(10));  // RT_RCDATA
+        const HGLOBAL res = found ? LoadResource(setup, found) : nullptr;
+        const char* data = res ? static_cast<const char*>(LockResource(res)) : nullptr;
+        check(data && std::string_view(data, SizeofResource(setup, found)).find(needle) != std::string_view::npos,
+              "Lizenztext " + std::to_string(id) + " im Setup");
+    }
+    FreeLibrary(setup);
+}
+
 EVERMORE_TEST(setup_rejects_bad_roms) {
     check(run_setup(L"/S /rom \"Z:\\missing.sfc\"") == 3, "Setup: fehlende ROM ergibt Exitcode 3");
     check(run_setup(L"/S") == 3, "Setup: ohne ROM ergibt Exitcode 3");

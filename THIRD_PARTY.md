@@ -13,7 +13,7 @@ These projects are used as sources of knowledge, no code copied:
 
 | Project | License | Used for |
 |---|---|---|
-| [secret-of-evermore-re](https://github.com/maluramichael/secret-of-evermore-re) | MIT | ROM formats, codecs, script and animation VM, RAM map, sound driver notes (same author) |
+| [secret-of-evermore-re](https://github.com/maluramichael/secret-of-evermore-re) | Apache-2.0 | ROM formats, codecs, script and animation VM, RAM map, sound driver notes (same author) |
 | [everscript-vscode](https://github.com/r-bin/everscript-vscode) by r.bin (branch `develop`) | MIT | room format (docs/map-format/room-reference.md), tile and palette tables; knowledge only, no code copied (US release, checked against Europe) |
 | [everscript](https://github.com/r-bin/everscript) by r.bin | MIT | event script opcode semantics |
 | re-playbook templates (not public) | own | build, release, progress and icon scripts |

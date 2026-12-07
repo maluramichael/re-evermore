@@ -4,6 +4,7 @@
 [![Support me on Ko-fi](https://malura.de/assets/badge/kofi.svg)](https://malura.de/go/kofi?ref=re-evermore)
 [![Check out my page](https://malura.de/assets/badge/malura.svg)](https://malura.de/go/site?ref=re-evermore)
 <!-- links:end -->
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 
 A new engine for Secret of Evermore (Squaresoft, SNES, 1995), written in C++ for Windows. It needs your own ROM of the game: on first start it converts the ROM once into its own data and then runs on that data alone. No emulator and no code from the ROM run at runtime. This repository contains no game data.
 
@@ -117,4 +118,4 @@ Secret of Evermore is © 1995 Square Co., Ltd. This project is not affiliated wi
 
 ## License
 
-[MIT](LICENSE)
+[Apache License 2.0](LICENSE). Please credit Michael Malura (malura.de) when you use this code, see [NOTICE](NOTICE).
