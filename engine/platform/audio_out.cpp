@@ -44,8 +44,8 @@ struct ComInit {
     }
 };
 
-constexpr std::size_t kFrames = 512;
-constexpr int kBuffers = 3;  // zusammen knapp 50 ms in der Warteschlange
+constexpr std::size_t kFrames = 1024;
+constexpr int kBuffers = 3;
 
 WAVEFORMATEX pcm_format(int rate) {
     WAVEFORMATEX fmt = {};

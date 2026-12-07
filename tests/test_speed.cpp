@@ -106,22 +106,25 @@ EVERMORE_TEST_DATA(speed_goto_like_playing) {
 }
 
 EVERMORE_TEST_DATA(speed_jump_is_silent) {
-    // Während des Sprungs geht nichts an den Ton; danach genau einmal der Neubeginn mit dem Lied der Stelle.
+    // Während des Sprungs geht nichts an den Ton; danach genau einmal das Lied der Stelle und ihr Bild (der Ton rechnet
+    // seine Zeit ab dem ersten Bild, das er sieht).
     const auto data = evermore::test::game_data(rom_dir);
     if (!data) return check(false, "Europa-ROM geladen");
-    evermore::test::SoundLog sound;
+    std::vector<int> songs, frames;
+    int sounds = 0;
     GameSetup setup;
     setup.muted = true;
-    setup.sound = &sound;
+    setup.play_song = [&](int song) { songs.push_back(song); };
+    setup.on_frame = [&](int frame) { frames.push_back(frame); };
+    setup.send_sound = [&](const SoundCommand&) { ++sounds; };
     Game game(*data, std::make_unique<BootStage>(*data), setup);
     std::string error;
     HeadlessRun run(game, KeyScript::parse(kKeys, error));
     check(run.play_to(kTarget), "Ziel erreicht");
-    check(sound.resets == 0 && sound.songs.empty() && sound.steps == 0 && sound.commands.empty(),
-          "stumm: weder Neubeginn noch Lied noch Schritt noch Kommando");
+    check(songs.empty() && frames.empty() && sounds == 0, "stumm: weder Lied noch Bild noch Kommando");
     game.unmute();
-    check(sound.resets == 1 && sound.songs == std::vector<int>{game.flow().scene().song()} && sound.songs[0] > 0 &&
-              sound.steps == 0 && sound.commands.empty(),
+    check(songs == std::vector<int>{game.flow().scene().song()} && frames.size() == 1 &&
+              frames[0] == game.flow().scene().frame() && songs[0] > 0 && sounds == 0,
           "danach das Lied der Stelle " + std::to_string(game.flow().scene().song()) + ", alte Kommandos nicht");
 }
 

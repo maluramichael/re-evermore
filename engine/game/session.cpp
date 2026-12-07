@@ -46,7 +46,9 @@ GameSetup game_setup(const SessionOptions& o, const GameData& data, GameAudio& a
     setup.devstate_dir = devstate_dir(o.exe_dir);
     // Plätze gehören zur ROM: SHA1 der kopflosen Bytes, wie rom/rom_check ihn bildet.
     setup.rom = sha1_hex(data.rom().data(), data.rom().size());
-    setup.sound = &audio;
+    setup.play_song = [&audio](int song) { audio.play(song); };
+    setup.on_frame = [&audio](int frame) { audio.frame(frame); };
+    setup.send_sound = [&audio](const SoundCommand& c) { audio.send(c.frame, c.cmd, c.p0, c.p1); };
     return setup;
 }
 
@@ -82,7 +84,7 @@ std::unique_ptr<Session> Session::create(SessionOptions o, std::string& error) {
         std::string start;
         auto first = first_scene(*s->data_, o.rom_file, o.room, o.start, start, error);
         if (!first) return nullptr;
-        s->audio_ = std::make_unique<GameAudio>(s->data_->rom(), true, o.logic_hz);
+        s->audio_ = std::make_unique<GameAudio>(s->data_->rom());
         GameSetup setup = game_setup(o, *s->data_, *s->audio_);
         setup.start = std::move(start);
         // Beim Sprung kein Ton und kein Überspringen: Filme laufen dabei ohnehin ohne Bild, und ein Ziel darin darf

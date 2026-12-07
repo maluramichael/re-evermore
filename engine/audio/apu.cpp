@@ -1,8 +1,5 @@
 #include "audio/apu.h"
 
-#include <algorithm>
-#include <iterator>
-
 namespace evermore::audio {
 
 std::uint64_t port_visible_at(std::uint64_t& spc_pos, double target) {
@@ -59,21 +56,6 @@ std::uint8_t Apu::ipl_rom(std::uint16_t a) {
         0xCB, 0xF4, 0xD7, 0x00, 0xFC, 0xD0, 0xF3, 0xAB, 0x01, 0x10, 0xEF, 0x7E, 0xF4, 0x10, 0xEB, 0xBA,
         0xF6, 0xDA, 0x00, 0xBA, 0xF4, 0xC4, 0xF4, 0xDD, 0x5D, 0xD0, 0xDB, 0x1F, 0x00, 0x00, 0xC0, 0xFF};
     return kBoot[a & 0x3F];
-}
-
-void Apu::load_state(const Apu& from) {
-    cycle = from.cycle;
-    std::copy(std::begin(from.ram), std::end(from.ram), std::begin(ram));
-    dsp.s = from.dsp.s;  // der DSP behält seinen Zeiger auf das eigene RAM; zwischen zwei Takten liegt kein Sample an
-    std::copy(std::begin(from.timer), std::end(from.timer), std::begin(timer));
-    std::copy(std::begin(from.cpu_regs), std::end(from.cpu_regs), std::begin(cpu_regs));
-    std::copy(std::begin(from.out_regs), std::end(from.out_regs), std::begin(out_regs));
-    std::copy(std::begin(from.ram_regs), std::end(from.ram_regs), std::begin(ram_regs));
-    dsp_addr = from.dsp_addr;
-    rom_enabled = from.rom_enabled;
-    write_enabled = from.write_enabled;
-    pending_ = from.pending_;
-    samples.clear();
 }
 
 void Apu::tick() {

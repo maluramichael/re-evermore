@@ -375,10 +375,10 @@ EVERMORE_TEST_DATA(audio_play_song_estimate) {
     check(snd.unsupported_pc() == 0, "kein nicht nachgebauter Pfad");
 }
 
-// Ton des Ablaufs (game::GameAudio) wie im Spiel mit -hz 50: Einschalten bis Bild 379 aus dem Titelskript, danach die
-// Befehle der Titelszene (hier aus dem Port-Mitschnitt mit START in Bild 2153, gleich denen der Szene laut
+// Ton des Ablaufs (game::GameAudio) wie im Spiel: Einschalten bis Bild 379 aus dem Titelskript, danach die Befehle
+// der Titelszene (hier aus dem Port-Mitschnitt mit START in Bild 2153, gleich denen der Szene laut
 // tests/test_title.cpp, title_sound_commands_match_ports) und die Liedwünsche der Szenen (Titel ab 422,
-// Namenseingabe ab 2187). Je Logikbild ein Schritt, dessen Samples der Test aus dem Puffer holt wie die Ausgabe.
+// Namenseingabe ab 2187).
 //  1. Bis Bild 2187 bit-gleich zu einer Referenz, die dieselben Befehle und Lied 1 mit Sound::play_song_at bekommt:
 //     GameAudio reicht alles unverändert und in der Reihenfolge des Spiels weiter (ohne Toleranz, beide Seiten
 //     schätzen das Hochladen gleich).
@@ -390,34 +390,33 @@ EVERMORE_TEST_DATA(audio_game_audio_follows_scenes) {
     const std::vector<std::uint8_t> rom = test::load_europe_rom(rom_dir);
     const auto ports = test::load_port_commands(rom_dir + "/../apu/slice/ports.txt", 380, kNameSongFrame);
     if (ports.empty()) return skip("kein Port-Mitschnitt unter " + rom_dir + "/../apu/slice");
-    game::GameAudio ga(rom, false, game::kPalLogicHz);  // neu gebaut: frisch eingeschaltet
+    game::GameAudio ga(rom, false);
     audio::Sound& snd = *ga.sound();
     std::vector<std::uint64_t> entries;
     snd.on_enter = [&] { entries.push_back(snd.apu().cycle); };
     audio::Sound ref(audio::extract_songs(rom));
     audio::send_title_frames(ref, 0, 379);
-    ga.song(0);
-    std::vector<std::int16_t> a, step;
+    ga.play(0);
     std::size_t k = 0;
-    for (int f = 2; f <= 2400; ++f) {  // Bild 1 ist das Einschalten, jeder Schritt führt ins nächste
-        // Reihenfolge wie Game::run_steps: erst die Befehle des Schritts, dann das Lied, dann der Schritt.
+    for (int f = 1; f <= 2400; ++f) {
+        // Reihenfolge wie Game::update: erst die Befehle des Schritts, dann das Lied.
         for (; k < ports.size() && ports[k].frame == f; ++k) {
-            ga.command(ports[k]);
+            ga.send(f, ports[k].cmd, ports[k].p0, ports[k].p1);
             ref.send(f, ports[k].cmd, ports[k].p0, ports[k].p1);
         }
         if (f == kTitleSongFrame) {
-            ga.song(kTitleSong);
+            ga.play(kTitleSong);
             ref.play_song_at(f, kTitleSong);
         }
-        if (f == kNameSongFrame) ga.song(game::kNameSong);
-        ga.step(false);
-        step.resize(ga.samples().size() * 2);
-        ga.samples().pull(step.data(), step.size() / 2);
-        a.insert(a.end(), step.begin(), step.end());
+        if (f == kNameSongFrame) ga.play(game::kNameSong);
+        ga.frame(f);
     }
-    const auto change = audio::apu_cycle(audio::frame_master(kNameSongFrame));
+    const auto change =
+        static_cast<std::uint64_t>(static_cast<double>(audio::frame_master(kNameSongFrame)) * audio::kClockRatio);
+    snd.run_until(change);
     ref.run_until(change);
     const auto n = static_cast<std::ptrdiff_t>(change / 64 * 2);
+    const std::vector<std::int16_t>& a = snd.apu().samples;
     const std::vector<std::int16_t>& b = ref.apu().samples;
     const bool long_enough = std::ssize(a) >= n && std::ssize(b) >= n;
     const auto first = long_enough ? std::mismatch(a.begin(), a.begin() + n, b.begin()).first - a.begin() : 0;
@@ -436,7 +435,7 @@ EVERMORE_TEST_DATA(audio_game_audio_follows_scenes) {
     check(std::abs(off) <= kUploadEstimateTolerance,
           std::format("Einsprung von Lied 1 {:+.3f} Bilder neben dem gemessenen (Toleranz {})", off,
                       kUploadEstimateTolerance));
-    // Die Schritte bis Bild 2400 reichen über das Hochladen von Lied 22 (gut 75 Bilder).
+    snd.run_until(change + 100 * 41006);  // Hochladen von Lied 22: gut 75 Bilder
     check(entries.size() == 4, "Treiber, Lied 0, 1 und 22 geladen (" + std::to_string(entries.size()) + " Einsprünge)");
     check(snd.apu().ram[0xED] == 3, "Kommandos $02 und $06 nach dem Hochladen angenommen (Zähler 3 in $ED)");
     check(snd.unsupported_pc() == 0, "kein nicht nachgebauter Pfad");

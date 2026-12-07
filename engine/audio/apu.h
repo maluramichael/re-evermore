@@ -44,9 +44,6 @@ public:
     Apu(const Apu&) = delete;
     Apu& operator=(const Apu&) = delete;
 
-    // Den Stand eines anderen Tonchips übernehmen (Schnappschuss): alles außer den erzeugten Samples und on_dsp_write.
-    void load_state(const Apu& from);
-
     // Ein SPC700-Takt: Port-Übernahme, DSP-Schritt, Timer.
     void tick();
     void ticks(int n) {

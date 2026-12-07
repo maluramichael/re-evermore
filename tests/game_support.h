@@ -1,8 +1,7 @@
 #pragma once
 // Hilfen der Tests zum Ablauf mit Entwicklerwerkzeugen (tests/test_game.cpp, tests/test_dev_slots.cpp): Tastenzustand
-// ohne Fenster, Byte-Gleichheit zweier PpuStates, eine Taste antippen, Spieldaten laden, Ton als Protokoll.
+// ohne Fenster, Byte-Gleichheit zweier PpuStates, eine Taste antippen, Spieldaten laden.
 #include <cstddef>
-#include <functional>
 #include <memory>
 #include <string>
 #include <vector>
@@ -33,21 +32,5 @@ void tap(game::Game& game, FakeKeys& keys, int vk);
 
 // Spieldaten aus der Europa-ROM im Ordner; nullptr ohne ROM.
 std::unique_ptr<game::GameData> game_data(const std::string& rom_dir, const Sram& sram = {});
-
-// Ton des Ablaufs als Protokoll statt Tonchip: was in welcher Reihenfolge ankommt.
-struct SoundLog final : game::SoundSink {
-    std::function<void(int song)> on_song;  // zusätzlich, z. B. um das Bild der Szene zu merken
-    std::vector<int> songs;
-    std::vector<SoundCommand> commands;
-    int resets = 0, steps = 0;
-
-    void reset(bool) override { ++resets; }
-    void command(const SoundCommand& c) override { commands.push_back(c); }
-    void song(int song) override {
-        songs.push_back(song);
-        if (on_song) on_song(song);
-    }
-    void step(bool) override { ++steps; }
-};
 
 }  // namespace evermore::test

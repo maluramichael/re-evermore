@@ -63,16 +63,6 @@ public:
     // Tempo), DSP-Tick (Timer 0, 50 Hz). Dauert je nach Arbeit wenige bis einige tausend Takte.
     void step();
 
-    // Den Stand eines anderen Treibers übernehmen (Schnappschuss): Register des SPC700 und Lader; die Variablen liegen
-    // im Ton-RAM (Apu::load_state).
-    void load_state(const Driver& from) {
-        A = from.A;
-        X = from.X;
-        Y = from.Y;
-        unsupported_ = from.unsupported_;
-        loader_ = from.loader_;
-    }
-
     // Läuft, bis mindestens n Stereo-Samples erzeugt sind.
     void run_samples(std::size_t n);
 
