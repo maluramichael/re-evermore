@@ -11,6 +11,7 @@
 #include "core/bytes.h"
 #include "scene/hud.h"
 #include "scene/player.h"
+#include "script/vm.h"
 #include "sprite/anim.h"
 #include "sprite/sprite_rom.h"
 #include "world/movement.h"
@@ -228,6 +229,58 @@ EVERMORE_TEST(player_talk_and_button) {
     check(has_event(button, FieldEvent::Kind::Button, kButtonScript), "B unter der Zelle mit Bit 15: Auslöser $1234");
     button.tick(button_wram, kB, g);
     check(button.events().empty(), "gehaltenes B löst nicht erneut aus ($0104 abgeholt)");
+}
+
+// Das C-Flag aus $8FCD1D geht in den Zufall der Ruheanimation ($8FCE40): je Weg ein Fall, die Wartezeit läuft in
+// diesem Bild ab ($1466 = 1). Erwartet wird $1468 aus zwei Würfen, dem ersten mit C = 1 ($8FB23E).
+EVERMORE_TEST(player_idle_pick_takes_carry) {
+    const auto rom = fake_rom();
+    const TestMap map;
+    const CollisionGrid g = map.grid();
+    struct Way {
+        const char* what;
+        bool charging, press;
+        std::uint16_t charge_max, facing, triggers;
+        int x, y;
+        bool carry;
+    };
+    const Way ways[] = {
+        {"nur stehen", false, false, 0x400, 4, 6, 200, 200, false},
+        {"laden, Höchstwert erreicht ($8FCD46)", true, false, 0x400, 4, 6, 200, 200, true},
+        {"laden, unter dem Höchstwert", true, false, 0x500, 4, 6, 200, 200, false},
+        {"B gesperrt, Blick nach oben ($8FC30E)", false, true, 0x400, 0, 6, 200, 200, true},
+        {"B gesperrt, Blick nach rechts", false, true, 0x400, 4, 6, 200, 200, false},
+        {"Knopfzelle ohne Auslöser ($8FACFD)", false, true, 0x400, 0, 0, 100, 100, true},
+        {"Knopfzelle mit Auslöser ($8CD2FD)", false, true, 0x400, 0, 6, 100, 100, false},
+    };
+    for (const Way& way : ways) {
+        FieldActors a(rom);
+        auto wram = fake_wram(way.x, way.y, 300, 300, false);
+        set16(wram, 0x1462, kStandEntry);
+        set16(wram, 0x1464, kStandEntry);
+        set16(wram, 0x1466, 1);
+        for (std::uint16_t i = 0; i < 4; ++i)
+            set16(wram, 0x0133u + 2u * i, static_cast<std::uint16_t>(0x1234 + 0x4321 * i));
+        set16(wram, 0x0A52, way.charge_max);
+        set16(wram, 0x0A54, 10);
+        set16(wram, kBoy + 0x22u, way.facing);
+        set16(wram, kBoy + 0x62u, static_cast<std::uint16_t>((way.y >> 4) << 8 | (way.x >> 4)));  // Zelle der Figur
+        set16(wram, 0x1069, way.triggers);
+        if (way.charging) {
+            set16(wram, kBoy + 0x12u, 0x0800);
+            set16(wram, 0x0EC8, kB);  // B schon gehalten, kein neuer Druck
+        }
+        const auto pick = [&](bool carry) {
+            auto copy = wram;
+            bool c = true;
+            script::random_step(copy, c);
+            c = carry;
+            return static_cast<std::uint16_t>((script::random_step(copy, c) | 0xFFF0) + 1);
+        };
+        const std::uint16_t want = pick(way.carry), other = pick(!way.carry);
+        a.tick(wram, way.charging || way.press ? kB : 0, g);
+        check(want != other && read_u16(wram, 0x1468) == want, way.what);
+    }
 }
 
 namespace {

@@ -389,14 +389,21 @@ void FieldActors::player_input(ActorBlock& b) {
     saved_idle_ = r16(kWramIdleTimer);
     const std::uint16_t r = rng(true, carry);  // Übertrag aus CPY $0F44 (gleich)
     w16(kWramIdleTimer, wrap16((r & kIdleMask) + kIdleBase + (carry ? 1 : 0)));
+    // Das C-Flag läuft von hier bis zum Zufall der Ruheanimation ($8FCE40). $8FB245 ADC #$04B0 läuft nie über.
+    idle_carry_ = false;
     const std::uint16_t held = pad_.held();
     const std::uint16_t attack_button = r16(kWramAttackButton);
-    if ((r16(figure_ram::kOldFlags) & kFlagsCharging) && (attack_button & held) &&
-        !cmp_negative(b.get(ActorWord::Charge), kChargeFull)) {
-        std::uint16_t c = wrap16(b.get(ActorWord::Charge) + r16(kWramChargeRate) - 3);
-        const std::uint16_t max = r16(kWramChargeMax);
-        if (c >= max) c = max;
-        b.set(ActorWord::Charge, c);
+    if ((r16(figure_ram::kOldFlags) & kFlagsCharging) && (attack_button & held)) {
+        const std::uint16_t charge = b.get(ActorWord::Charge);
+        if (!cmp_negative(charge, kChargeFull)) {
+            std::uint16_t c = wrap16(charge + r16(kWramChargeRate) - 3);
+            const std::uint16_t max = r16(kWramChargeMax);
+            idle_carry_ = c >= max;  // $8FCD46 CMP $0A52
+            if (idle_carry_) c = max;
+            b.set(ActorWord::Charge, c);
+        } else {
+            idle_carry_ = charge >= kChargeFull;  // $8FCD39 CMP #$0400
+        }
     }
     if (const int pad = (pad_.latched() >> 8) & 0xF) {
         const bool alt = (b.get(ActorWord::Flags14) & kFlags14AltPad) != 0;
@@ -420,7 +427,8 @@ void FieldActors::player_input(ActorBlock& b) {
     }
     if (r16(figure_ram::kOldFlags) & kFlagsCharging) {
         if (!(held & attack_button)) {
-            if (b.get(ActorWord::Charge) >= kChargeFull + 1) {  // geladener Angriff $8FCE31
+            idle_carry_ = b.get(ActorWord::Charge) >= kChargeFull + 1;  // $8FCDFE CMP #$0401
+            if (idle_carry_) {                                          // geladener Angriff $8FCE31
                 if (r16(kWramAttackLock) != 0) return directions(b);
                 return charge_attack(b);
             }
@@ -441,7 +449,10 @@ void FieldActors::directions(ActorBlock& b) {
 
 // B ($8FCDA2): Figur ansprechen, sonst die Zelle vor der Figur (Knopfauslöser), sonst Angriff ($8FCE31).
 FieldActors::BPress FieldActors::press_b(ActorBlock& b) {
-    if (!talk_search(b)) return BPress::Idle;
+    if (!talk_search(b)) {
+        idle_carry_ = false;  // $8FAC12 CLC
+        return BPress::Idle;
+    }
     const std::uint16_t pos = b.get(ActorWord::CellPos);
     int cell = ((pos >> 8) * (grid_->width & 0xFF) + (pos & 0xFF)) * 2;
     // Sprungtabelle $8FC338: Nachbarzelle nach der Richtung, schräg zählt waagerecht.
@@ -455,9 +466,13 @@ FieldActors::BPress FieldActors::press_b(ActorBlock& b) {
     } else {
         cell -= 2;
     }
+    // C-Flag der Sprungziele: die Zelltabelle liegt in Bank $7F, Versatz und Versatz plus Zeile bleiben unter 64 KB.
+    // Deshalb setzt es nur oben ($8FC30E SEC, SBC $0F48), außer in der obersten Zeile.
+    idle_carry_ = facing == 0 && cell >= 0;
     const std::uint16_t attr = grid_->attribute(cell / 2);
     if (attr & kAttrButton) {
-        button_trigger(b);
+        // $8FAC9E/$8FACFD: ohne Treffer bleibt der Übertrag gesetzt, der Skriptstart ($8CD2FD) löscht ihn.
+        idle_carry_ = !button_trigger(b);
         if (((attr ^ kStrikeable) & kAttrCross) != 0) return BPress::Continue;
     }
     if (r16(kWramAttackLock) != 0) return BPress::Direction;
@@ -478,9 +493,8 @@ void FieldActors::idle(ActorBlock& b) {
     const std::uint16_t timer = wrap16(saved_idle_ - 1);
     w16(kWramIdleTimer, timer);
     if (timer == 0) {
-        // Übertrag in den Zufall: Annahme, nicht verifiziert (im Original hängt er vom Weg durch $8FCD1D ab).
         bool carry = false;
-        w16(kWramIdlePick, wrap16((rng(false, carry) | 0xFFF0) + 1));
+        w16(kWramIdlePick, wrap16((rng(idle_carry_, carry) | 0xFFF0) + 1));  // $8FCE40
     } else if (!(timer & 0x8000)) {
         return stand(b);
     }
@@ -523,7 +537,7 @@ bool FieldActors::find_trigger(std::uint32_t list, int bytes, int x, int y, std:
 }
 
 // $8FAC35: Knopfauslöser 16 Pixel vor der Figur (Sprungtabelle $8FC394).
-void FieldActors::button_trigger(const ActorBlock& b) {
+bool FieldActors::button_trigger(const ActorBlock& b) {
     int x = b.get(ActorWord::X), y = b.get(ActorWord::Y);
     const int facing = b.get(ActorWord::Facing);
     if (facing == 0) {
@@ -536,9 +550,10 @@ void FieldActors::button_trigger(const ActorBlock& b) {
         x -= kTriggerReach;
     }
     std::uint16_t script = 0;
-    if (!find_trigger(read_u24(wram_, kWramButtonList), r16(kWramButtonCount), x, y, script)) return;
+    if (!find_trigger(read_u24(wram_, kWramButtonList), r16(kWramButtonCount), x, y, script)) return false;
     note_trigger(b.get(ActorWord::X), b.get(ActorWord::Y), b.get(ActorWord::Level));
     events_.push_back({FieldEvent::Kind::Button, script, current_});
+    return true;
 }
 
 // $8FACCF bzw. $8FABEC: Lage und Ebene für das Skript ($2421-$2427).

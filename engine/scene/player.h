@@ -212,7 +212,7 @@ private:
     void idle(ActorBlock& b);
     bool talk_search(const ActorBlock& b);
     void note_trigger(std::uint16_t x, std::uint16_t y, std::uint16_t level);
-    void button_trigger(const ActorBlock& b);
+    bool button_trigger(const ActorBlock& b);  // true: ein Auslöser lag dort
     void step_trigger(const ActorBlock& b);
     bool find_trigger(std::uint32_t list, int bytes, int x, int y, std::uint16_t& script) const;
     void run(ActorBlock& b);
@@ -231,6 +231,7 @@ private:
     PadLatch pad_;
     std::uint16_t current_ = 0;
     std::uint16_t saved_idle_ = 0;
+    bool idle_carry_ = false;  // C-Flag auf dem Weg durch $8FCD1D bis $8FCE40
 
     std::optional<combat::CombatRom> combat_;
     std::vector<FieldEvent> events_;
