@@ -25,6 +25,7 @@
 
 #include "check.h"
 #include "rom/rom_check.h"
+#include "scene/actors.h"
 #include "scene/boot.h"
 #include "scene/effects.h"
 #include "scene/fight.h"
@@ -245,12 +246,45 @@ EVERMORE_TEST(title_bolt_segments_bounded) {
     script::Vm vm{Bytes(none)};
     const SpriteRom rom(none);
     clear_effect_list(vm.mem);
-    add_bolt(vm.mem, BoltLaunch{1, 0, 0, 0, 200, 0, 2, 0});
-    std::vector<SpriteDraw> out;
     Fight fight(vm.mem, rom, nullptr);
+    add_bolt(vm.mem, BoltLaunch{1, 0, 0, 0, 200, 0, 2, 0}, fight);
+    std::vector<SpriteDraw> out;
     EffectTick tick{out};
     tick_effects(vm.mem, rom, fight, tick);
     check(!tick.error.empty() && out.size() == 64, "Blitz nach 64 Gliedern abgebrochen, mit Fehler: " + tick.error);
+}
+
+// $90DC58 und $90DCF5: auch ein Blitz trägt Blick, Stärke und Angriffsart; $23D1 ersetzt die Stärke einmal.
+EVERMORE_TEST(title_bolt_slot_fields) {
+    const std::vector<std::uint8_t> none;
+    script::Vm vm{Bytes(none)};
+    const SpriteRom rom(none);
+    constexpr std::uint16_t kOwnerBlock = 0x3F01;
+    vm.w16(kOwnerBlock + static_cast<std::uint16_t>(ActorWord::Facing), 8);
+    clear_effect_list(vm.mem);
+    const Fight fight(vm.mem, rom, nullptr);
+    BoltLaunch bolt{kOwnerBlock};
+    bolt.power = 7;
+    bolt.kind = 2;
+    add_bolt(vm.mem, bolt, fight);
+    vm.w16(0x23D1, 99);
+    add_bolt(vm.mem, bolt, fight);
+    const auto slot = [&](int n, unsigned at) { return vm.r16(effect_list::kFirst + n * effect_list::kSize + at); };
+    check(slot(0, 0x1A) == 8 && slot(0, 0x28) == 7 && slot(0, 0x2A) == 2, "Blick, Stärke und Angriffsart im Platz");
+    check(slot(1, 0x28) == 99 && vm.r16(0x23D1) == 0, "$23D1 ersetzt die Stärke und ist danach leer");
+}
+
+// Der Fehler eines Effekts hält die Skript-VM an (ActorEngine nach dem Figurendurchlauf). Eine ROM aus Nullen: die
+// Glieder des Blitzes kommen nicht voran.
+EVERMORE_TEST(title_bolt_error_stops_the_script) {
+    const std::vector<std::uint8_t> blank(0x300000, 0);
+    script::Vm vm{Bytes(blank)};
+    ActorEngine engine{Bytes(blank)};
+    clear_effect_list(vm.mem);
+    add_bolt(vm.mem, BoltLaunch{1, 0, 0, 0, 200, 0, 2, 0}, Fight(vm.mem, engine.rom(), nullptr));
+    check(vm.error.empty(), "vor dem Durchlauf läuft die VM");
+    engine.tick_standing(vm);
+    check(vm.error.find("Blitz ohne Ende") != std::string::npos, "die VM steht: " + vm.error);
 }
 
 namespace {
@@ -478,6 +512,40 @@ EVERMORE_TEST_DATA(title_slice_checkpoints) {
     if (sl.compared == 0) return evermore::test::skip("keine Slice-Prüfpunkte unter " + rom_dir + "/../oracle");
     check(sl.bad == 0, "Slice-Prüfpunkte: " + std::to_string(sl.compared - sl.bad) + " von " +
                            std::to_string(sl.compared) + " gleich");
+}
+
+// Die Blitzplätze der Effektliste gegen das WRAM der Prüfpunkte: Blick, Stärke und Angriffsart ($90DC58). Verglichen
+// ist jeder Platz, den das Original gerade belegt und in den auch die Szene schon einen Blitz gelegt hat (an
+// Prüfpunkt 11 noch keinen: ohne die Ruckler des Mitschnitts schlägt er hier später ein). Lage, Ziel und Lebensdauer
+// hängen an Zufall und Rucklern.
+EVERMORE_TEST_DATA(title_bolt_slots_match_oracle) {
+    constexpr std::size_t kSlotOwner = 0x10, kSlotKindOfTick = 0x26, kBoltTick = 0x14;
+    const std::vector<std::uint8_t> rom = evermore::test::load_europe_rom(rom_dir);
+    if (rom.empty()) return evermore::test::skip("keine Europa-ROM");
+    const BootData data = extract_boot(rom);
+    int slots = 0, bad = 0;
+    std::string first;
+    for (const SliceCheckpoint& cp : slice_checkpoints(rom_dir + "/../oracle")) {
+        if (cp.name.find("titel-blitz") == std::string::npos) continue;
+        const auto want = read_file(cp.dir + "/wram.bin");
+        if (want.size() != script::kWramSize) continue;
+        BootScene sc(data, rom);
+        while (sc.frame() < cp.frame && sc.script().error.empty()) sc.step();
+        const auto mine = [&sc](std::size_t at) { return sc.script().r16(static_cast<std::uint16_t>(at)); };
+        for (int n = 0; n < effect_list::kSlots; ++n) {
+            const std::size_t slot = effect_list::kFirst + n * std::size_t{effect_list::kSize};
+            if (peek_u16(want, slot + kSlotOwner) == 0 || mine(slot + kSlotKindOfTick) != kBoltTick) continue;
+            ++slots;
+            for (const std::size_t at : {0x1Au, 0x28u, 0x2Au}) {
+                if (mine(slot + at) == peek_u16(want, slot + at)) continue;
+                if (!bad++)
+                    first = std::format(": {} Platz {} +${:02X} ist {:X} statt {:X}", cp.name, n, at, mine(slot + at),
+                                        peek_u16(want, slot + at));
+            }
+        }
+    }
+    if (slots == 0) return evermore::test::skip("keine Prüfpunkte mit Blitzen unter " + rom_dir + "/../oracle");
+    check(bad == 0, std::format("{} Blitzplätze wie im Original{}", slots, first));
 }
 
 // Start in Bild 2200 bei "Press START" (Abzug .local/title/dump_start2200, Skript-Mitschnitt script_start2200): bis

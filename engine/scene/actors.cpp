@@ -551,7 +551,9 @@ void ActorEngine::spawn_bolt(Vm& vm) {
         if (row < 0) return;
         bolt.attributes = u16(2 * row);
     }
-    add_bolt(vm.mem, bolt);
+    bolt.power = r(0x16);
+    bolt.kind = r(0x14);
+    add_bolt(vm.mem, bolt, Fight(vm.mem, rom_, pass_.combat_rom()));
 }
 
 std::vector<Actor> ActorEngine::actors(const Vm& vm) const {

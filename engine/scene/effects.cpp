@@ -25,6 +25,7 @@ constexpr std::uint16_t kHitBox = 0x10;  // $90DEF8: 16 x 16
 constexpr std::uint16_t kAnyLevel = 0x40;
 
 constexpr std::size_t kControlled = 0x0F44, kBoyAttack = 0x0A3F, kAttackKind = 0x0E9C, kShotPower = 0x0E9E;
+constexpr std::size_t kForcedBoltPower = 0x23D1;  // $90DCF5: ersetzt einmal die Stärke des nächsten Blitzes
 
 constexpr std::uint32_t kDirectionTable = 0x808B25;  // Anteil kleiner/großer Betrag * 64 -> Stufe (0 bis $20)
 constexpr std::uint32_t kSineTable = 0x8088A3;       // 256 Richtungen, vorzeichenbehaftet, Betrag bis $100
@@ -226,9 +227,19 @@ void launch_projectile(std::span<std::uint8_t> wram, const SpriteRom& rom, const
     aim_slot(wram, rom, slot, spec);
 }
 
-void add_bolt(std::span<std::uint8_t> wram, const BoltLaunch& bolt) {
+void add_bolt(std::span<std::uint8_t> wram, const BoltLaunch& bolt, const Fight& fight) {
+    ActorBlock owner;
+    std::copy_n(wram.begin() + bolt.owner, ActorBlock::kSize, owner.bytes.begin());
+    std::uint16_t power = bolt.power ? bolt.power : fight.power(bolt.owner, owner);
+    if (const std::uint16_t forced = r16(wram, kForcedBoltPower)) {
+        power = forced;
+        write_u16(wram, kForcedBoltPower, 0);
+    }
     const std::uint16_t slot = take_slot(wram);
     write_u16(wram, slot + kOwner, bolt.owner);
+    write_u16(wram, slot + kFacing, owner.get(ActorWord::Facing));
+    write_u16(wram, slot + kPower, power);
+    write_u16(wram, slot + kKind, bolt.kind);
     write_u16(wram, slot + kAttributes, bolt.attributes);
     write_u16(wram, slot + kX, bolt.x);
     write_u16(wram, slot + kY, bolt.y);

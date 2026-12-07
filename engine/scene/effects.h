@@ -43,8 +43,11 @@ struct BoltLaunch {
     std::uint16_t target_x = 0, target_y = 0;
     std::uint16_t life = 0;
     std::uint16_t attributes = 0;  // +$0C: OBJ-Palette * 2
+    std::uint16_t power = 0;       // Satz +$16 ($90DC8E), 0 = die Stärke des Besitzers ($8FBFC0)
+    std::uint16_t kind = 0;        // Satz +$14: Angriffsart
 };
-void add_bolt(std::span<std::uint8_t> wram, const BoltLaunch& bolt);
+// Den Platz füllt wie bei Geschossen $90DC58 (Blick des Besitzers, Stärke, Angriffsart); fight rechnet die Stärke.
+void add_bolt(std::span<std::uint8_t> wram, const BoltLaunch& bolt, const Fight& fight);
 
 // $90DE81: jeder belegte Platz einen Takt. Geschosse fliegen und treffen (fight), Blitze hängen ihre Glieder an
 // draws. error bleibt leer, wenn alles nachgebaut ist; unsupported nennt Treffer ohne Nachbau.
