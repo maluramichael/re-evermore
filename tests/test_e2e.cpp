@@ -129,11 +129,7 @@ constexpr std::string_view kWhyIntroBolt =
     "hängen die Plätze der Sprite-Zeichen, die Reste in unbenutzten Plätzen und die hohen OAM-Bits hinter dem letzten "
     "Eintrag ab, dazu über das Beben die Zeile 3 der Tilemaps BG1/BG2 (Spaltenpuffer $0900/$0940, außerhalb des "
     "Bildes). Mit dem Zufall des Originals ist alles gleich (tests/test_intro.cpp, set_bolt_rng)";
-constexpr std::string_view kWhyNoEffect =
-    "Effekt der Bazooka (Animationsbefehl $4C ab Bild 19519, $90DCC7, Effektliste $6387) fehlt: das Original lädt "
-    "seine "
-    "Zeichen in freie Plätze, die Figuren danach bekommen deshalb andere Plätze; das Bild ist gleich";
-constexpr std::array<Allowed, 24> kE2eAllowed = {{
+constexpr std::array<Allowed, 18> kE2eAllowed = {{
     {Allowed::Where::Vram, 12, 12, 0x0800, 0x0C00, kWhyBolt},  // BG1-Tilemap des Schriftzugs
     {Allowed::Where::Oam, 12, 12, 0x0000, 0x0200, kWhyBolt},   // Blitz-Sprites
     // Zeichen der Blitz-Sprites, danach Reste in unbenutzten Plätzen, bis die Figuren des Vorspanns sie neu belegen
@@ -145,20 +141,13 @@ constexpr std::array<Allowed, 24> kE2eAllowed = {{
     {Allowed::Where::Vram, 55, 74, 0xE100, 0xE6F0, kWhyIntroBolt},  // 16x16-Plätze der Blitzglieder
     {Allowed::Where::Vram, 75, 78, 0xE100, 0xE740, kWhyIntroBolt},  // dazu die untere Hälfte des letzten Platzes
     {Allowed::Where::Vram, 68, 78, 0xF180, 0xF400, kWhyIntroBolt},  // ab 68 in anderer Folge belegte Plätze
-    {Allowed::Where::Vram, 76, 78, 0xC000, 0xD000, kWhyNoEffect},
-    {Allowed::Where::Oam, 55, 55, 0x0000, 0x0034, kWhyIntroBolt},  // Blitz-Sprites
-    {Allowed::Where::Oam, 55, 55, 0x0200, 0x0203, kWhyIntroBolt},  // ihre Größenbits
-    {Allowed::Where::Oam, 56, 58, 0x0202, 0x0204, kWhyIntroBolt},  // Bits hinter dem letzten Eintrag
+    {Allowed::Where::Oam, 55, 55, 0x0000, 0x0034, kWhyIntroBolt},   // Blitz-Sprites
+    {Allowed::Where::Oam, 55, 55, 0x0200, 0x0203, kWhyIntroBolt},   // ihre Größenbits
+    {Allowed::Where::Oam, 56, 58, 0x0202, 0x0204, kWhyIntroBolt},   // Bits hinter dem letzten Eintrag
     {Allowed::Where::Oam, 56, 64, 0x0206, 0x0207, kWhyIntroBolt},
     {Allowed::Where::Oam, 56, 78, 0x0207, 0x0209, kWhyIntroBolt},
-    {Allowed::Where::Oam, 76, 76, 0x0204, 0x0207, kWhyNoEffect},   // Bits hinter dem letzten Eintrag
-    {Allowed::Where::Oam, 68, 68, 0x003E, 0x003F, kWhyIntroBolt},  // Kachelnummer eines Eintrags: anderer Platz
-    {Allowed::Where::Oam, 70, 78, 0x0002, 0x0003, kWhyIntroBolt},  // Kachelnummer der HUD-Figur: anderer Platz
-    // Kachelnummern der Roboter (Einträge 2 und 3) und ihres Spiegelbilds (7 und 8)
-    {Allowed::Where::Oam, 77, 78, 0x000A, 0x000B, kWhyNoEffect},
-    {Allowed::Where::Oam, 77, 78, 0x000E, 0x000F, kWhyNoEffect},
-    {Allowed::Where::Oam, 77, 78, 0x001E, 0x001F, kWhyNoEffect},
-    {Allowed::Where::Oam, 77, 78, 0x0022, 0x0023, kWhyNoEffect},
+    {Allowed::Where::Oam, 68, 68, 0x003E, 0x003F, kWhyIntroBolt},   // Kachelnummer eines Eintrags: anderer Platz
+    {Allowed::Where::Oam, 70, 78, 0x0002, 0x0003, kWhyIntroBolt},   // Kachelnummer der HUD-Figur: anderer Platz
     {Allowed::Where::Vram, 59, 67, 0x00C0, 0x0100, kWhyIntroBolt},  // Zeile 3 der BG1-Tilemap
     {Allowed::Where::Vram, 59, 67, 0x08C0, 0x0900, kWhyIntroBolt},  // und der BG2-Tilemap
 }};
@@ -554,7 +543,7 @@ private:
         if (!field_clock_) return;
         const Trace::Row* row = trace_.row(oracle_frame_of_tick(vm.r32(script::kTick) - field_own_tick_ + 1) - 2);
         if (!row || row->rng == 0) return;
-        for (unsigned i = 0; i < 8; ++i) vm.mem[script::kRng + i] = static_cast<std::uint8_t>(row->rng >> (56 - 8 * i));
+        test::set_trace_rng(vm, row->rng);
     }
     static GameSetup setup(IntroSeam seam, PassSeam map_seam) {
         GameSetup s;

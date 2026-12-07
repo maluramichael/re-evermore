@@ -60,8 +60,12 @@ void ScriptMap::sound(std::uint8_t id) {
     const std::uint32_t t = kSoundTable + id;
     const std::uint16_t v = vm_.rom16(t);
     if (v & 0x8000) return;
-    vm_.mem[kLastSound] = static_cast<std::uint8_t>(v);
-    send_apu(0x04, v);
+    play_sound(v);
+}
+
+void ScriptMap::play_sound(std::uint16_t command) {
+    vm_.mem[kLastSound] = static_cast<std::uint8_t>(command);  // $8C8662
+    send_apu(0x04, command);
 }
 
 void ScriptMap::volume_fade(bool in) {

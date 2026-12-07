@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "scene/pad.h"
+#include "script/vm.h"
 
 namespace evermore::test {
 
@@ -23,7 +24,7 @@ struct Trace {
     // Zustand am Bildende (Spalten boy_x, boy_y, cam_x, cam_y), -1 ohne Zeile
     struct Row {
         int inidisp = -1, boy_x = -1, boy_y = -1, cam_x = -1, cam_y = -1;
-        std::uint64_t rng = 0;  // Zufall $0133-$013A, $0133 im höchsten Byte; 0 ohne Spalte
+        std::uint64_t rng = 0;  // Zufall: Wörter $0133, $0135, $0137, $0139, $0133 in den oberen 16 Bit; 0 ohne Spalte
     };
     std::map<int, std::uint16_t> held;  // Bild -> Pad-Bits, nur Bilder mit Tasten
     std::vector<Row> rows;              // je Bild
@@ -37,6 +38,9 @@ struct Trace {
 
 // false, wenn die Datei fehlt oder eine Spalte.
 bool read_trace(const std::filesystem::path& path, Trace& out);
+
+// Setzt den Zufall der Szene auf den Wert einer Zeile (Spalte rng).
+void set_trace_rng(script::Vm& vm, std::uint64_t rng);
 
 struct Checkpoint {
     int number = 0;

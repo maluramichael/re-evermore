@@ -175,6 +175,7 @@ void ScriptMap::figure_pass() {
     } else {
         actors_.tick_standing(vm_, frames);
     }
+    for (const std::uint16_t command : actors_.figure_pass().sounds()) play_sound(command);
 }
 
 void ScriptMap::start_triggers() {

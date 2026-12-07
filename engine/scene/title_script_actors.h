@@ -1,7 +1,7 @@
 #pragma once
 // Figuren der Titelszene auf der gemeinsamen Figuren-Engine (scene/actors.h): die Nebenfiguren, die das Startskript
 // von Karte 97 lädt (Blitzkopf, Copyright und "Press START"), ihre Paletten, die Farbblenden und dazu die Blitze
-// ($B5, scene/bolts.h), die nur die Titelszene kennt. Junge und Hund stehen im Original außerhalb des
+// ($B5, Effektliste in scene/effects.h), die nur die Titelszene kennt. Junge und Hund stehen im Original außerhalb des
 // Bildes in der Kette; sie zeichnen nichts und ändern nichts, was die Titelszene zeigt.
 #include <cstdint>
 #include <span>
@@ -33,7 +33,6 @@ public:
     // Glieder der Blitze des letzten Durchlaufs (direkt an sprite_compose).
     const std::vector<SpriteDraw>& bolt_draws() const { return engine_.bolt_draws(); }
     std::vector<ObjColorUpload> take_uploads() { return engine_.take_uploads(); }
-    const Bolts& bolts() const { return engine_.bolts(); }
 
 private:
     ActorEngine engine_;

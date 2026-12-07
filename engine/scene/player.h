@@ -3,9 +3,10 @@
 // Höhe, Zeitzähler, Steuerung $8FCBB3 und Animationstakt $9080D2 mit der Bewegung über $8FAD02), danach die
 // Trittauslöser ($8FB01E) und die Kamera ($909E98). Herleitung mit Adressen: secret-of-evermore-re
 // docs/movement.md. Nachgebaut ist, was die erste spielbare Karte (Karte 70) bis zum Behälter braucht: die
-// Spielerfigur mit Steuerkreuz, Laufknopf und B (Ansprechen, Knopfauslöser), Figuren gegen Figuren, Nebenfiguren,
-// die ihr Stehskript halten. Zweige ohne Nachbau (Gegnerlogik, getragene Figuren, Angriff, Effektliste $6387) zählt
-// unsupported(); die Figur bleibt dort, wie sie ist.
+// Spielerfigur mit Steuerkreuz, Laufknopf und B (Ansprechen, Knopfauslöser, Angriff), Figuren gegen Figuren,
+// Nebenfiguren, die ihr Stehskript halten, Treffer und Reaktion (scene/fight) und Geschosse (scene/effects). Zweige
+// ohne Nachbau (Gegnerlogik, getragene Figuren, Schadenszahlen, Tod) zählt unsupported(); die Figur bleibt dort, wie
+// sie ist.
 //
 // Zustand mit Bedeutung liegt im WRAM-Abbild der Szene (128 KB, $7E0000 bei 0; im Vorspann der Speicher der
 // Skript-VM, sonst ein eigenes Abbild der Kartenszene): Figurenblöcke, Kamera, Bildtakt, Tastenstand, Zufall und die
@@ -15,12 +16,16 @@
 // kommt mit jedem Aufruf, damit Kopien der Szene (Schnappschüsse) ihr eigenes behalten. Daraus macht
 // scene/player_snes OAM und Sprite-VRAM. Kein Aufruf wirft: eine kaputte Figurenkette hält an wie eine VM.
 #include <cstdint>
+#include <functional>
+#include <optional>
 #include <span>
 #include <string>
 #include <utility>
 #include <vector>
 
+#include "combat/data.h"
 #include "core/bytes.h"
+#include "scene/fight.h"
 #include "scene/pad.h"
 #include "sprite/actor.h"
 #include "sprite/anim.h"
@@ -73,7 +78,7 @@ public:
     virtual void partner(FieldActors& actors, std::uint16_t actor, ActorBlock& block, std::uint16_t control) = 0;
 };
 
-class FieldActors final : private AnimMotion {
+class FieldActors final : private AnimHost {
 public:
     explicit FieldActors(std::span<const std::uint8_t> rom);
     // Steuerer für Skripte und Hundefolge (nullptr: diese Zweige zählen unsupported()). FieldActors besitzt ihn nicht:
@@ -119,11 +124,24 @@ public:
     // $9080D2 außerhalb des Durchlaufs (z. B. nach $9080CE): ein Animationstakt der Figur address auf wram. Ein Takt
     // ohne Nachbau wird verworfen und zählt unsupported().
     void animate(std::span<std::uint8_t> wram, const CollisionGrid& grid, std::uint16_t address);
-    // Paletten, um die Animationstakte des letzten Durchlaufs gebeten haben ($4B, für $90CD7F), in ihrer Reihenfolge.
+    // Paletten, um die Animationstakte des letzten Durchlaufs gebeten haben ($4B, für $90CD7F; $49 mit fester Zeile,
+    // $90CE9B), in ihrer Reihenfolge.
     struct PaletteRequest {
         std::uint16_t actor = 0, palette = 0;
+        bool fixed_row = false;
     };
     const std::vector<PaletteRequest>& palette_requests() const { return palette_requests_; }
+    // Klänge der Animationen ($2E) des letzten Durchlaufs: Kommandowörter für $8C8662, in ihrer Reihenfolge.
+    const std::vector<std::uint16_t>& sounds() const { return sounds_; }
+
+    // $9082D8: Angriff der Figur address (Munition, Blickrichtung, Aktion), auf ihrem Arbeitsblock; nur im Durchlauf.
+    void attack(std::uint16_t address, ActorBlock& b);
+    // Kampfdaten der ROM, nullptr mit Testdaten ohne die Kampfbänke.
+    const combat::CombatRom* combat_rom() const { return combat_ ? &*combat_ : nullptr; }
+    // Verhalten der Gegner (Steuertyp 0, $8FD2F5) in ihrem Zug. Die Gegnerlogik fehlt noch; leer zählt der Zug als
+    // Zweig ohne Nachbau. Tests führen die Gegner hier wie im Mitschnitt.
+    using MonsterBehaviour = std::function<void(FieldActors&, std::uint16_t address, ActorBlock&)>;
+    MonsterBehaviour monster_behaviour;
 
     // Aus dem Abbild für die Ausgabe: Kamera der Karte ($59, $5B), Teilpixel $0F3A (auch Grundwert der Parallaxe,
     // Field), Figuren in Kettenfolge für die Anzeigeliste, Lage der Ebenen und die HUD-Figur.
@@ -148,7 +166,16 @@ private:
         bool out = false;
         return rng(carry, out);
     }
+    // Angriff und Treffer im Animationstakt und davor (player_combat.cpp).
+    bool strike(ActorBlock& attacker, const AnimStrike& box) override;
+    bool launch(ActorBlock& owner, const AnimLaunch& shot) override;
+    bool sound(std::uint16_t command) override;
+    bool die(ActorBlock& block) override;
+    std::optional<std::uint16_t> partner_word(std::uint16_t partner, ActorWord field) override;
+    Fight fight() { return {wram_, rom_, combat_rom()}; }
+    void hit_reactions(std::uint16_t address, ActorBlock& b);
 
+    void request_palettes(std::uint16_t address, const AnimTick& t);
     void wake(const AnimTick& t);
     void prelude(ActorBlock& b);
     void control(std::uint16_t address, ActorBlock& b);
@@ -156,6 +183,7 @@ private:
     void player_input(ActorBlock& b);
     enum class BPress : std::uint8_t { Idle, Continue, Direction, Done };
     BPress press_b(ActorBlock& b);
+    void charge_attack(ActorBlock& b);
     void directions(ActorBlock& b);
     void idle(ActorBlock& b);
     bool talk_search(const ActorBlock& b);
@@ -181,8 +209,10 @@ private:
     std::uint16_t current_ = 0;
     std::uint16_t saved_idle_ = 0;
 
+    std::optional<combat::CombatRom> combat_;
     std::vector<FieldEvent> events_;
     std::vector<PaletteRequest> palette_requests_;
+    std::vector<std::uint16_t> sounds_;
     int unsupported_ = 0;
     std::string last_unsupported_;
     std::string error_;

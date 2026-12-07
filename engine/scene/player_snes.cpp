@@ -2,6 +2,7 @@
 
 #include <algorithm>
 
+#include "scene/effects.h"
 #include "sprite/actor_snes.h"
 
 namespace evermore {
@@ -37,7 +38,8 @@ void PlayerSnes::compose(std::span<const std::uint8_t> wram, const ActorView& vi
         sprites_.compose(d);
     }
     const auto list = FieldActors::actors(wram);
-    for (const SpriteDraw& d : actor_draws(list, view)) sprites_.compose(d);
+    const auto shots = projectile_sprites(wram);
+    for (const SpriteDraw& d : actor_draws(list, view, shots)) sprites_.compose(d);
     sprites_.finalize();
 }
 

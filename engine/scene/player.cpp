@@ -45,14 +45,14 @@ constexpr std::size_t kRamRecords = 0x2000;
 
 // Charakterblock (+$60): Typ (Sprungtabelle $8FCB75), Radius, Ladetempo, Skripteinträge.
 constexpr int kRecType = 0x03, kRecRadius = 0x0D, kRecCharge = 0x2E, kRecStand = 0x32, kRecWalk = 0x34, kRecRun = 0x36;
-constexpr std::uint16_t kTypePlayer = 4;  // $8FCFF3: der Junge, gesteuert über $8FCD1D
-constexpr std::uint16_t kTypeDog = 6;     // $8FD03D: der Hund, als Begleiter über seine Spur
+constexpr std::uint16_t kTypeMonster = 0;  // $8FD2F5: Gegner wie die Guardbots
+constexpr std::uint16_t kTypePlayer = 4;   // $8FCFF3: der Junge, gesteuert über $8FCD1D
+constexpr std::uint16_t kTypeDog = 6;      // $8FD03D: der Hund, als Begleiter über seine Spur
 
 // Bits des Figurenblocks.
 constexpr std::uint16_t kStateSkip = 0x1000, kStateFrozen = 0x0001, kStateWake = 0x2000, kStateHeld = 0x0800;
 constexpr std::uint16_t kStateNoControl = 0x0040, kStateStand = 0x0021;
 constexpr std::uint16_t kFlagsClear = 0xFFF8, kFlagsNoStep = 0x1000, kFlagsCharging = 0x0800;
-constexpr std::uint16_t kFlagsSpecial8 = 0x0008, kFlagsSpecial40 = 0x0040;
 constexpr std::uint16_t kFlags14Attack = 0xF000, kFlags14Clear = 0xFBFF, kFlags14AltPad = 0xC000;
 constexpr std::uint16_t kFlags14Run = 0x0800;  // $8FCCD2: gelenkte Figur rennt
 constexpr std::uint16_t kSpeedNoCharge = 0x0018, kSpeedPartner = 0x0010, kSpeedRunning = 0x0008;
@@ -116,7 +116,9 @@ CameraRules camera_rules_from_wram(Bytes wram) {
 }  // namespace
 
 FieldActors::FieldActors(std::span<const std::uint8_t> rom)
-    : rom_(rom), tables_(read_movement_tables(rom)), paths_(read_path_tables(rom)) {}
+    : rom_(rom), tables_(read_movement_tables(rom)), paths_(read_path_tables(rom)) {
+    if (combat::CombatRom::covers(rom)) combat_.emplace(rom);
+}
 
 PathContext FieldActors::path_context() const {
     return {*grid_, tables_, paths_};
@@ -168,6 +170,7 @@ bool FieldActors::attach(std::span<std::uint8_t> wram, const CollisionGrid& grid
     }
     events_.clear();
     palette_requests_.clear();
+    sounds_.clear();
     wram_ = wram;
     grid_ = &grid;
     pad_.restore(r16(kWramPadHeld), r16(kWramPadLatch));
@@ -191,7 +194,7 @@ void FieldActors::animate(std::span<std::uint8_t> wram, const CollisionGrid& gri
         note("Animation ohne Nachbau ($9080D2 außerhalb des Durchlaufs)");
     } else {
         store(address, before, b);
-        if (t.palette_request) palette_requests_.push_back({address, t.palette_request});
+        request_palettes(address, t);
         wake(t);
     }
     grid_ = nullptr;
@@ -245,11 +248,11 @@ void FieldActors::run_chain() {
         prelude(b);
         const std::uint16_t state = b.get(ActorWord::State);
         if (state & kStateSkip) return;
-        const std::uint16_t flags = b.get(ActorWord::Flags);
-        if (flags & (kFlagsSpecial8 | kFlagsSpecial40)) note("+$12 Bit 3/6 ($8FC185, $8FC150)");
-        if (state & (kStateWake | kStateFrozen)) {
-            if (state & kStateFrozen) return;
-            b.set(ActorWord::State, wrap16((state | kStateFrozen) & ~kStateWake));
+        hit_reactions(address, b);
+        const std::uint16_t now = b.get(ActorWord::State);
+        if (now & (kStateWake | kStateFrozen)) {
+            if (now & kStateFrozen) return;
+            b.set(ActorWord::State, wrap16((now | kStateFrozen) & ~kStateWake));
         }
         control(address, b);
         pending_moved_.clear();
@@ -259,7 +262,7 @@ void FieldActors::run_chain() {
         for (std::size_t p = outside.find("4B "); p != std::string::npos; p = outside.find("4B ")) outside.erase(p, 3);
         if (!t.complete) note(std::format("Animation nicht nachgebaut (Opcode ${:02X})", t.stopped_at));
         if (t.complete && !outside.empty()) note("Animation mit fremder Wirkung: " + outside);
-        if (t.complete && t.palette_request) palette_requests_.push_back({address, t.palette_request});
+        if (t.complete) request_palettes(address, t);
         if (t.complete) wake(t);
         // Fortschritt der Steuerblöcke ($8FA784) erst, wenn der Takt ganz übernommen ist: ein verworfener Takt darf
         // nicht auf Steuerblöcke anderer wirken. Im Original läuft er gleich nach dem Schritt mitten im Takt.
@@ -279,6 +282,11 @@ void FieldActors::run_chain() {
         turn(e, b);
         store(e, before, b);
     }
+}
+
+void FieldActors::request_palettes(std::uint16_t address, const AnimTick& t) {
+    if (t.palette_request) palette_requests_.push_back({address, t.palette_request, false});
+    if (t.row_palette) palette_requests_.push_back({address, t.row_palette, true});
 }
 
 // $8CD3D9 aus dem Animationsbefehl $53: der Slot, der auf das Ende der Animation wartet, bekommt seine Bits.
@@ -349,9 +357,10 @@ void FieldActors::control(std::uint16_t address, ActorBlock& b) {
         note("Angriff einer Nebenfigur ($8FD284)");
         return;
     }
-    // $8FCFF3: gesteuert über die Tasten; der Hund als Spielerfigur ($8FCE61) und alle anderen Ziele der
-    // Sprungtabelle $8FCB75 (Gegner, Begleiter) fehlen.
+    // $8FCFF3: gesteuert über die Tasten; der Hund als Spielerfigur ($8FCE61), die Gegnerlogik ($8FD2F5, außer über
+    // monster_behaviour) und alle anderen Ziele der Sprungtabelle $8FCB75 fehlen.
     const std::uint16_t type = record(b.get(ActorWord::Stats), kRecType) & 0xFF;
+    if (type == kTypeMonster && address < kBoy && monster_behaviour) return monster_behaviour(*this, address, b);
     if (type == kTypePlayer && address == controlled && address == kBoy) return player_input(b);
     if (type == kTypeDog && address != controlled && steering_)
         return steering_->partner(*this, address, b, b.get(ActorWord::Attached3));
@@ -408,9 +417,9 @@ void FieldActors::player_input(ActorBlock& b) {
     }
     if (r16(kWramOldFlags) & kFlagsCharging) {
         if (!(held & attack_button)) {
-            if (b.get(ActorWord::Charge) >= kChargeFull + 1) {
-                note("geladener Angriff ($8FCE31)");  // geladener Angriff $8FCE31
-                return;
+            if (b.get(ActorWord::Charge) >= kChargeFull + 1) {  // geladener Angriff $8FCE31
+                if (r16(kWramAttackLock) != 0) return directions(b);
+                return charge_attack(b);
             }
             b.set(ActorWord::Flags, wrap16(b.get(ActorWord::Flags) & ~kFlagsCharging));
         }
@@ -449,8 +458,14 @@ FieldActors::BPress FieldActors::press_b(ActorBlock& b) {
         if (((attr ^ kStrikeable) & kAttrCross) != 0) return BPress::Continue;
     }
     if (r16(kWramAttackLock) != 0) return BPress::Direction;
-    note("Angriff ($9082D8)");  // Angriff ($9082D8) ohne Nachbau
+    charge_attack(b);
     return BPress::Done;
+}
+
+// $8FCE36: der Angriff merkt sich B (+$12 Bit 11) für das Weiterladen und den Angriff beim Loslassen.
+void FieldActors::charge_attack(ActorBlock& b) {
+    b.set(ActorWord::Flags, b.get(ActorWord::Flags) | kFlagsCharging);
+    attack(current_, b);
 }
 
 // $8FCE1E: ohne Richtung stehen; nach einer zufälligen Wartezeit die Ruheanimation.

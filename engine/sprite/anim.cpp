@@ -23,7 +23,9 @@ constexpr std::uint16_t kStateLoopStopped = 0x0001, kStateAnimating = 0x0040;  /
 constexpr std::uint16_t kField68Pending = 0x0200;
 constexpr std::uint16_t kSpeedKeepsDirection = 0x0010, kState14Moving = 0x0200;
 constexpr std::uint16_t kFlags4FMask = 0xFB87;
-constexpr std::uint16_t kField44Start = 0xFFF0;  // $D08478
+constexpr std::uint16_t kField44Start = 0xFFF0;    // $D08478
+constexpr std::uint32_t kSoundTable = 0x8C8700;    // $8C:8700: Kommandowort je Klangnummer, negativ = keiner
+constexpr std::uint16_t kRow3Attributes = 0x0006;  // $90CEB0: OBJ-Zeile 3 im Attributwort
 
 struct Vm {
     const SpriteRom& rom;
@@ -32,7 +34,7 @@ struct Vm {
     std::uint32_t bank;
     std::uint16_t cur;  // DP $5D: hinter dem laufenden Opcode
     AnimTick& tick;
-    AnimMotion* motion;
+    AnimHost* host;
     bool last = false;  // Opcode mit Bit 7: der letzte des Takts (der Verteiler $9080D2 hinterlässt dann Übertrag 1)
 
     std::uint8_t byte() const { return rom.byte(bank | cur); }
@@ -52,6 +54,10 @@ struct Vm {
     bool flow_op(std::uint8_t op);
     bool field_op(std::uint8_t op);
     bool outside_op(std::uint8_t op);
+    void sound(std::uint8_t op);
+    void attack(std::uint8_t op);
+    bool partner_jump();
+    void reaction_end();
     void loop_end();
     void script_start();
 };
@@ -74,9 +80,9 @@ bool Vm::frame_op(std::uint8_t op) {
         case 0x21:  // $D08790
             return true;
         case 0x1F: {  // $D08381: zufällige Wartezeit, Byte 2 + (Byte 1 * unteres Byte des Zufalls) / 256
-            if (!motion) return false;  // ohne Szene kein Zufall
+            if (!host) return false;  // ohne Szene kein Zufall
             const auto range = static_cast<unsigned>(byte());
-            const std::uint16_t r = motion->random(last);
+            const std::uint16_t r = host->random(last);
             const auto base = static_cast<unsigned>(rom.byte(bank | static_cast<std::uint16_t>(cur + 1)));
             skip(2);
             e.bytes[f::kAnimWait] = static_cast<std::uint8_t>(base + ((range * (r & 0xFF)) >> 8));
@@ -123,10 +129,8 @@ bool Vm::flow_op(std::uint8_t op) {
         case 0x53:
             loop_end();
             return true;
-        case 0x54:  // $D08C0E: Sprung abhängig von der Partnerfigur +$80 (fremder Block)
-            if (e.word(f::kPartner) != 0) return false;
-            skip(2);
-            return true;
+        case 0x54:
+            return partner_jump();
         default:
             return false;
     }
@@ -138,6 +142,17 @@ bool Vm::field_op(std::uint8_t op) {
         case 0x32:  // $D08B05: Feld = Wort
             e.set_word(byte(), word(1));
             skip(3);
+            return true;
+        case 0x38: {  // $D08B71: ein Byte und das Wort dahinter ab dem Versatz auf 0 (drei Byte, z. B. ein Zeiger)
+            const std::size_t at = byte();
+            for (std::size_t i = at; i < at + 3 && i < ActorBlock::kSize; ++i) e.bytes[i] = 0;
+            skip(1);
+            return true;
+        }
+        case 0x49:  // $D08832: Palette in OBJ-Zeile 3 ($90CE9B), Attributwort der Figur auf diese Zeile
+            tick.row_palette = word();
+            e.set_word(f::kAttributes, kRow3Attributes);
+            skip(2);
             return true;
         case 0x43:  // $D086C8: in der Luft Wartezeit verlängern (16-Bit-Erhöhung)
             if (e.word(f::kHeight) | e.word(f::kHeight2))
@@ -152,8 +167,7 @@ bool Vm::field_op(std::uint8_t op) {
             e.set_word(f::kState14, static_cast<std::uint16_t>(e.word(f::kState14) & ~kState14Moving));
             return true;
         case 0x4F:  // $D084AC
-            if (e.word(f::kEnded) != 0 && e.word(f::kField76) == 0)
-                e.set_word(f::kFlags, static_cast<std::uint16_t>(e.word(f::kFlags) & kFlags4FMask));
+            reaction_end();
             return true;
         case 0x52:
             script_start();
@@ -167,48 +181,103 @@ bool Vm::field_op(std::uint8_t op) {
     }
 }
 
-// Wirkungen außerhalb der Animation: nur der Operand wird verbraucht.
+// $D08926 (Opcode $2E) und $D08953 ($2F): Klang aus der Tabelle $8C:8700; Figuren mit Tonsperre lesen den Operanden
+// nicht. $2F spielt ihn nur zu drei Vierteln ($80859B & $C000, Übertrag aus dem ASL davor).
+void Vm::sound(std::uint8_t op) {
+    if (entity >= kSoundFirst && entity < kSoundEnd && (e.bytes[f::kState14] & kSoundMuted)) return;
+    const std::uint16_t command = rom.word(kSoundTable + 2u * byte());
+    skip(1);
+    const bool wanted = op == 0x2E || (host && (host->random(false) & 0xC000) != 0);
+    if (!wanted || negative16(command)) {
+        if (!host) outside(op);
+        return;
+    }
+    if (!host || !host->sound(command)) outside(op);
+}
+
+// $D087BF ($47, Hieb) und $D0872A ($4C, Geschoss).
+void Vm::attack(std::uint8_t op) {
+    const auto operand = [this](int at) {
+        return static_cast<std::uint8_t>(rom.byte(bank | static_cast<std::uint16_t>(cur + at)));
+    };
+    const auto offset = [&operand](int at) { return static_cast<std::int8_t>(operand(at)); };
+    if (op == 0x47) {
+        const AnimStrike box{offset(0), offset(1), operand(2), operand(3)};
+        skip(4);
+        if (!host || !host->strike(e, box)) outside(op);
+        return;
+    }
+    const AnimLaunch shot{word(), offset(2), offset(3), offset(4)};
+    skip(5);
+    if (!host || !host->launch(e, shot)) outside(op);
+}
+
+// $D08C0E (Opcode $54): Sprung, solange die Partnerfigur +$80 steht (+$10 Bit 8) und ihre Aktion läuft (+$16 Bit 6).
+bool Vm::partner_jump() {
+    const std::uint16_t partner = e.word(f::kPartner);
+    bool taken = false;
+    if (partner != 0) {
+        if (!host) return false;  // fremder Block ohne Szene
+        const std::optional<std::uint16_t> state = host->partner_word(partner, ActorWord::State);
+        const std::optional<std::uint16_t> speed = host->partner_word(partner, ActorWord::Speed);
+        if (!state || !speed) return false;
+        taken = (*state & 0x0100) != 0 && (*speed & 0x0040) != 0;
+    }
+    if (taken)
+        cur = word();
+    else
+        skip(2);
+    return true;
+}
+
+// Wirkungen außerhalb der Animation: der Operand wird verbraucht, ausführen tut sie die Szene.
 bool Vm::outside_op(std::uint8_t op) {
     switch (op) {
-        case 0x2E:  // $D08926: Ton; Figuren mit Tonsperre lesen den Operanden nicht
-            if (entity >= kSoundFirst && entity < kSoundEnd && (e.bytes[f::kState14] & kSoundMuted)) return true;
-            outside(op);
-            skip(1);
-            return true;
-        case 0x2F:  // $D08953: wie $2E, der Ton nur zu drei Vierteln ($80859B & $C000, Übertrag aus dem ASL davor)
-            if (entity >= kSoundFirst && entity < kSoundEnd && (e.bytes[f::kState14] & kSoundMuted)) return true;
-            if (motion) motion->random(false);
-            outside(op);
-            skip(1);
+        case 0x2E:
+        case 0x2F:
+            sound(op);
             return true;
         case 0x41:  // $D086AE: Bewegung stoppen ($8FAD02, wenn +$3C Bit 13)
-            if (motion) {
-                motion->stop(e);
+            if (host) {
+                host->stop(e);
             } else {
                 outside(op);
             }
             return true;
         case 0x42:  // $D08671: Bewegung um den Operanden
-            if (!motion) {
+            if (!host) {
                 outside(op);
             } else {
                 const auto operand = static_cast<std::int8_t>(byte());
-                motion->step(e, operand);
+                host->step(e, operand);
             }
             skip(1);
+            return true;
+        case 0x47:
+        case 0x4C:
+            attack(op);
             return true;
         case 0x4B:  // $D0885F: $90CD7F mit dem Operanden (zwei Byte)
             outside(op);
             tick.palette_request = word();
             skip(2);
             return true;
-        case 0x4C:  // $D0872A: Effekt an der Figur ($90DCC7): Art (zwei Byte), Versatz x, y und Höhe
-            outside(op);
-            skip(5);
-            return true;
         default:
             return false;
     }
+}
+
+// $D084AC (Opcode $4F): ohne HP stirbt die Figur und der Takt läuft im neuen Skript weiter; sonst fallen die
+// Trefferflags, wenn kein Schaden mehr ansteht.
+void Vm::reaction_end() {
+    if (e.word(f::kEnded) == 0) {
+        if (host && host->die(e)) {
+            bank = static_cast<std::uint32_t>(e.bytes[f::kAnimBank]) << 16;
+            cur = e.word(f::kAnimCursor);
+        }
+        return;
+    }
+    if (e.word(f::kField76) == 0) e.set_word(f::kFlags, static_cast<std::uint16_t>(e.word(f::kFlags) & kFlags4FMask));
 }
 
 // $D08458 (Opcode $52): Skriptanfang.
@@ -253,10 +322,10 @@ void Vm::loop_end() {
 // $9080D2: Opcodes bis zu einem mit Bit 7; dann Wartezähler herunter, und erst bei 0 rückt der gespeicherte Zeiger
 // vor (bis dahin laufen die Opcodes hinter dem Warten in jedem Bild erneut, z. B. ein Schritt). Gearbeitet wird
 // auf einer Kopie, übernommen nur ein ganzer Takt.
-AnimTick anim_tick(const SpriteRom& rom, ActorBlock& block, std::uint16_t entity, AnimMotion* motion) {
+AnimTick anim_tick(const SpriteRom& rom, ActorBlock& block, std::uint16_t entity, AnimHost* host) {
     AnimTick tick;
     ActorBlock e = block;
-    Vm vm{rom, e, entity, static_cast<std::uint32_t>(e.bytes[f::kAnimBank]) << 16, 0, tick, motion};
+    Vm vm{rom, e, entity, static_cast<std::uint32_t>(e.bytes[f::kAnimBank]) << 16, 0, tick, host};
     vm.e.set_word(f::kAnimTicks, static_cast<std::uint16_t>(vm.e.word(f::kAnimTicks) + 1));
     vm.cur = vm.e.word(f::kAnimCursor);
     bool ended = false;

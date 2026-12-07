@@ -12,6 +12,8 @@
 namespace evermore {
 
 // Höherer Schlüssel zuerst (weiter unten im Bild liegt vorn); bei gleichem Schlüssel die später eingefügte Ebene.
-std::vector<SpriteDraw> actor_draws(std::span<const Actor> actors, const ActorView& view);
+// Geschosse kommen nach den Figuren in dieselbe Liste ($90DBC1).
+std::vector<SpriteDraw> actor_draws(std::span<const Actor> actors, const ActorView& view,
+                                    std::span<const ShotSprite> shots = {});
 
 }  // namespace evermore

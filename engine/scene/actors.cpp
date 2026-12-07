@@ -44,6 +44,8 @@ constexpr std::uint32_t kFacingStep = 0x90815B;                   // $908130: Ei
 constexpr std::uint32_t kRowMask = 0x80A8A0;                      // Palettenzeile * 2 -> Bitmaske
 constexpr std::uint32_t kFxTypes = 0x90D9A9, kFxBank = 0x900000;  // Effektsatz je Typ ($90DCE3)
 constexpr std::uint16_t kFxLightning = 0xDB19;                    // Satz des Blitzes, Verteiler $0C -> $90DD49
+constexpr int kRow3 = 3;                                          // $90CE9B: OBJ-Zeile des Befehls $49
+constexpr std::uint16_t kTimerWait = 0x0E9A, kTimerValue = 0x0E98;
 
 // Suchfolge der Palettenzeilen für Effekte ($90CDA3) und die freien Zeilen danach ($90CDD2).
 constexpr int kFxRowsSearch[] = {4, 5, 0, 1, 2};
@@ -229,7 +231,7 @@ void ActorEngine::teleport_party(Vm& vm, std::uint16_t x, std::uint16_t y) {
         const int unsupported = pass_.unsupported();
         pass_.animate(vm.mem, grid ? grid() : CollisionGrid{}, e);
         if (pass_.unsupported() != unsupported) return vm.fail(pass_.last_unsupported());
-        for (const FieldActors::PaletteRequest& r : pass_.palette_requests()) entity_palette(vm, r.actor, r.palette);
+        apply_palette_requests(vm);
     }
 }
 
@@ -525,10 +527,24 @@ bool ActorEngine::lag_carry(Vm& vm, int frames) {
     return carry;
 }
 
+void ActorEngine::timer_random(Vm& vm) {
+    // $8FDBDE: Zeitgeber $0E9A; läuft er ab, zwei Züge für seine neue Dauer und $0E98 (Bedeutung offen). Beide
+    // Additionen nehmen den Übertrag ihres Zugs mit; in den ersten geht der Übertrag des Aufrufers (meist 0).
+    const std::uint16_t left = u16(vm.r16(kTimerWait) - 1);
+    vm.w16(kTimerWait, left);
+    if (!negative16(left)) return;
+    bool carry = false;
+    const std::uint16_t first = script::random_step(vm.mem, carry);
+    vm.w16(kTimerWait, u16((first & 0x00FF) + 0x003C + (carry ? 1 : 0)));
+    carry = false;
+    const std::uint16_t second = script::random_step(vm.mem, carry);
+    vm.w16(kTimerValue, u16((second & 0x01F0) + 0x0100 + (carry ? 1 : 0)));
+}
+
 void ActorEngine::pass_random(Vm& vm, int frames) {
     const bool carry = lag_carry(vm, frames);
     // $8FDC7A: ein Zufallszug je Durchlauf; die Zelle neben dem Hund, die er auswählt, bleibt in der Titelszene
-    // ohne Wirkung. Die seltenen Züge des Zeitgebers $0E9A davor ($8FDBE3) fehlen.
+    // ohne Wirkung.
     vm.rand(carry);
 }
 
@@ -544,17 +560,36 @@ void ActorEngine::tick_standing(Vm& vm, int frames) {
 }
 
 void ActorEngine::tick_player(Vm& vm, std::uint16_t held, int frames) {
+    // Den Zeitgeber ziehen nur Karten mit Spielerfigur: im Titel und Vorspann hängt sein Takt am Zufall der
+    // Leerlaufschleife, den die Engine nicht nachbaut; dort verschöbe er nur die Formen der Blitze und das Beben.
+    timer_random(vm);
     pass_random(vm, frames);
     pass_.figures(vm.mem, held, grid ? grid() : CollisionGrid{});
     if (!pass_.error().empty()) return vm.fail("Figurendurchlauf: " + pass_.error());
     after_figures(vm);
 }
 
+void ActorEngine::apply_palette_requests(Vm& vm) {
+    for (const FieldActors::PaletteRequest& r : pass_.palette_requests()) {
+        if (!r.fixed_row) {
+            entity_palette(vm, r.actor, r.palette);
+        } else if (vm.r16(kPalCache + 2 * kRow3) != r.palette) {  // $90CE9B (Befehl $49)
+            vm.w16(kPalCache + 2 * kRow3, r.palette);
+            load_palette(vm, kRow3, r.palette);
+        }
+    }
+}
+
 void ActorEngine::after_figures(Vm& vm) {
-    for (const FieldActors::PaletteRequest& r : pass_.palette_requests()) entity_palette(vm, r.actor, r.palette);
+    apply_palette_requests(vm);
     bolt_draws_.clear();
     if (before_bolts) before_bolts(vm);
-    bolts_.tick(rom_, vm, vm.r16(script::kScrollX), vm.r16(script::kScrollY), bolt_draws_);
+    Fight fight(vm.mem, rom_, pass_.combat_rom());
+    EffectTick tick{bolt_draws_};
+    tick_effects(vm.mem, rom_, fight, tick);
+    if (!tick.error.empty()) vm.fail(tick.error);
+    for (const std::string& what : {tick.unsupported, fight.unsupported()})
+        if (!what.empty()) pass_.note(what);
 }
 
 void ActorEngine::spawn_bolt(Vm& vm) {
@@ -564,17 +599,13 @@ void ActorEngine::spawn_bolt(Vm& vm) {
     if (type != kFxLightning) return vm.fail(std::format("Effekt-Typ ${:04X} ($90DCE3) ohne Nachbau", type));
     const auto r = [&](unsigned off) { return rom_.word(kFxBank | u16(type + off)); };
     if (r(0x00) != 0 || r(0x0A) != 0x000C) return vm.fail("Blitzsatz $90:DB19 unerwartet");
-    Bolt b;
-    b.owner = p[1];
-    b.x = p[2];
-    b.y = p[3];
-    b.target_x = p[5];
-    b.target_y = p[6];
-    b.life = static_cast<std::int16_t>(p[7]);
-    const int row = r(0x02) ? fx_palette(vm, r(0x02)) : static_cast<int>((vm.r16(p[1] + kAttr) >> 1) & 7);
-    if (row < 0) return;
-    b.palette = static_cast<std::uint8_t>(row);
-    bolts_.spawn(b);
+    BoltLaunch bolt{p[1], p[2], p[3], p[4], p[5], p[6], p[7], vm.r16(p[1] + kAttr)};
+    if (r(0x02)) {
+        const int row = fx_palette(vm, r(0x02));
+        if (row < 0) return;
+        bolt.attributes = u16(2 * row);
+    }
+    add_bolt(vm.mem, bolt);
 }
 
 std::vector<Actor> ActorEngine::actors(const Vm& vm) const {

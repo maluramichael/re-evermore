@@ -37,6 +37,16 @@ struct ActorView {
     std::uint16_t high_threshold = 0;
 };
 
+// Geschoss als Bild: Standpunkt am Boden (er bestimmt die Sortierung), die um die Abschusshöhe angehobene Zeile,
+// Ebene, Metasprite und Attributwort (Palette, Spiegelung).
+struct ShotSprite {
+    std::uint16_t x = 0, y = 0;  // Kartenpixel
+    std::uint16_t shown_y = 0;
+    std::uint8_t level = 0;  // Ebene 0 bis 3
+    std::uint32_t sprite = 0;
+    std::uint16_t attributes = 0;
+};
+
 // Figur aus einem Figurenblock ab Versatz at (WRAM-Abzug oder einzelner Block); prio_flag ist $7E23C1. Wirft, wenn
 // der Block nicht ganz in mem liegt (Einstieg aus einem Abzug).
 Actor actor_from_bytes(std::span<const std::uint8_t> mem, std::size_t at, std::uint16_t prio_flag);

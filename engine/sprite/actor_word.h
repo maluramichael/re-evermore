@@ -58,6 +58,7 @@ enum class ActorWord : std::uint8_t {
     Field8C = 0x8C,  // nicht 0: eine neue Figur kommt sofort in die Zeichenkette ($8FC41E), Bedeutung offen
     HudSlot = 0x8E,
     Attached3 = 0x98,
+    LastDamage = 0xAA,  // Junge und Hund: letzter Schaden ($8FC1F5)
 };
 
 }  // namespace evermore

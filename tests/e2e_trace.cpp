@@ -65,6 +65,12 @@ bool read_trace(const std::filesystem::path& path, Trace& out) {
     return true;
 }
 
+void set_trace_rng(script::Vm& vm, std::uint64_t rng) {
+    // slice_oracle.lua schreibt die vier Wörter hintereinander, $0133 zuerst.
+    for (unsigned i = 0; i < 4; ++i)
+        vm.w16(static_cast<std::uint16_t>(script::kRng + 2 * i), static_cast<std::uint16_t>(rng >> (48 - 16 * i)));
+}
+
 std::vector<Checkpoint> list_checkpoints(const std::filesystem::path& root) {
     std::vector<Checkpoint> out;
     std::error_code ec;

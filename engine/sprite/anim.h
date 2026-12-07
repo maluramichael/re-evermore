@@ -5,10 +5,11 @@
 //
 // Die VM arbeitet auf dem Figurenblock, wie er im WRAM steht, weil einzelne Opcodes ($32, $39) beliebige Felder
 // setzen. Nach außen gibt ActorBlock nur benannte Zugriffe (Lage, Richtung, Bild, Skriptstart); die Versätze kennt
-// nur engine/sprite. Was Opcodes außerhalb der Animation auslösen (Bewegung $41/$42 über $8FAD02, Ton $2E,
-// $4B, Skriptaufrufe in $53), baut die VM nicht nach: der Takt meldet es in AnimTick::outside.
+// nur engine/sprite. Was Opcodes außerhalb der Animation auslösen (Bewegung, Hieb, Geschoss, Ton), geht an den
+// AnimHost der Szene; was niemand übernimmt ($4B, Skriptaufrufe in $53), meldet der Takt in AnimTick::outside.
 #include <array>
 #include <cstdint>
+#include <optional>
 #include <string>
 
 #include "sprite/actor.h"
@@ -44,23 +45,47 @@ struct AnimTick {
     std::uint8_t stopped_at = 0;  // der Opcode dazu ($FF: 256 Opcodes ohne Ende)
     std::string outside;          // ausgelöste, nicht nachgebaute Wirkungen, z. B. "41 2E "
     std::uint16_t palette_request = 0;  // $4B: Palette (Zeiger in Bank $90) für $90CD7F, 0 = keine
+    std::uint16_t row_palette = 0;      // $49: Palette für die OBJ-Zeile 3 ($90CE9B), 0 = keine
     // $53 am Schleifenende mit +$88: Slot der Skript-VM (+$88) bekommt die Bits +$8A in +9 ($8CD3D9); 0 = keiner.
     std::uint16_t wake_slot = 0, wake_bits = 0;
 };
 
-// Bewegung der Opcodes $41 und $42 ($D086AE, $D08671 über $8FAD02): braucht Karte und Figuren, deshalb führt sie die
-// Szene aus (scene/player). Der Handler arbeitet auf dem Block des laufenden Takts.
-class AnimMotion {
+// Hiebkasten des Befehls $47: Mitte relativ zur Figur, Breite und Höhe.
+struct AnimStrike {
+    std::int8_t dx = 0, dy = 0;
+    std::uint8_t width = 0, height = 0;
+};
+
+// Abschuss des Befehls $4C: Geschoss-Satz in Bank $90, Versatz zur Figur und Höhe (in 16 Pixeln).
+struct AnimLaunch {
+    std::uint16_t record = 0;
+    std::int8_t dx = 0, dy = 0, dz = 0;
+};
+
+// Was Opcodes außerhalb der Animation auslösen und Karte oder Figuren braucht: die Szene führt es aus (scene/player),
+// auf dem Block des laufenden Takts. Wer step, stop oder random überschreibt, bekommt die Bewegung und den Zufall;
+// die übrigen Rufe sind freiwillig (false: der Takt meldet den Befehl in outside).
+class AnimHost {
 public:
-    virtual ~AnimMotion() = default;
-    virtual void step(ActorBlock& block, std::int8_t operand) = 0;  // $42
-    virtual void stop(ActorBlock& block) = 0;                       // $41
+    virtual ~AnimHost() = default;
+    virtual void step(ActorBlock& block, std::int8_t operand) = 0;  // $42 ($D08671 über $8FAD02)
+    virtual void stop(ActorBlock& block) = 0;                       // $41 ($D086AE)
     // Zufall $80859B auf dem Speicher der Szene (Wartezeit $1F); carry: Übertrag hinein.
     virtual std::uint16_t random(bool carry) = 0;
+    virtual bool strike(ActorBlock& /*attacker*/, const AnimStrike& /*box*/) { return false; }  // $47 ($8FB597)
+    virtual bool launch(ActorBlock& /*owner*/, const AnimLaunch& /*shot*/) { return false; }    // $4C ($90DCC7)
+    virtual bool sound(std::uint16_t /*command*/) { return false; }                             // $2E ($8C8662)
+    // $4F bei HP 0 ($9084C4): true, wenn die Figur jetzt ein anderes Skript hat; der Takt läuft dann darin weiter.
+    virtual bool die(ActorBlock& /*block*/) { return false; }
+    // Wort der Partnerfigur +$80 für $54; ohne Szene leer.
+    virtual std::optional<std::uint16_t> partner_word(std::uint16_t /*partner*/, ActorWord /*field*/) {
+        return std::nullopt;
+    }
 };
 
 // Ein Takt für die Figur am WRAM-Platz entity (die VM unterscheidet Figuren nach ihrer Adresse, $D083ED,
-// $D08926). Nur bei complete ändert sich block. Ohne motion meldet der Takt $41 und $42 in outside.
-AnimTick anim_tick(const SpriteRom& rom, ActorBlock& block, std::uint16_t entity, AnimMotion* motion = nullptr);
+// $D08926). Nur bei complete ändert sich block. Ohne host meldet der Takt $41, $42 und die übrigen Wirkungen in
+// outside.
+AnimTick anim_tick(const SpriteRom& rom, ActorBlock& block, std::uint16_t entity, AnimHost* host = nullptr);
 
 }  // namespace evermore

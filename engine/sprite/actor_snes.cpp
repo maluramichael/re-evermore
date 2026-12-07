@@ -11,8 +11,9 @@ constexpr std::uint16_t kMaskNoChunkPriority = 0xCC00;  // Stücke ohne eigene P
 constexpr std::uint16_t kMaskChunkPriority = 0xFC00;    // Stücke setzen ihre Priorität selbst
 constexpr std::uint16_t kChunkPaletteMask = 0x0200;     // +$0C = 0: Stücke bringen ihre Palette mit
 constexpr std::uint16_t kPriority3 = 0x0030, kPriority2 = 0x0020;
-constexpr std::uint16_t kHighClear = 0xCFFF;     // $CFC6C2: hoch über dem Boden, Maskenbits 4-5 weg
-constexpr std::uint8_t kWalkerMaskClear = 0x01;  // $80903F löscht Bit 0 der Maske
+constexpr std::uint16_t kHighClear = 0xCFFF;       // $CFC6C2: hoch über dem Boden, Maskenbits 4-5 weg
+constexpr std::uint16_t kShotAttributes = 0xC030;  // $90DBE5: Priorität 3, die Stücke bringen nur die Spiegelung mit
+constexpr std::uint8_t kWalkerMaskClear = 0x01;    // $80903F löscht Bit 0 der Maske
 
 // Sortierschlüssel ($08): Bildzeile plus Ebenenzuschlag; Schlüssel mit Bits 9-15 vor dem Zuschlag $80 sind nicht
 // zu sehen. Die untere Ebene steht 10 Punkte dahinter ($CFC68F).
@@ -80,6 +81,18 @@ void add_nodes(const Actor& a, const Placement& p, const ActorView& v, std::vect
     nodes.push_back({draw_of(p.x, y, attr, a.body), p.key, static_cast<int>(nodes.size())});
 }
 
+// $90DBC1: ein Geschoss steht mit Priorität 3 in der Liste; der Schlüssel kommt von seinem Standpunkt.
+void add_shot(const ShotSprite& s, const ActorView& v, std::vector<Node>& nodes) {
+    const int level = (s.level & 3) << kLevelShift;
+    const auto ground = static_cast<std::uint16_t>(s.y - v.cam_y);
+    const auto k = static_cast<std::uint16_t>(((level ^ 0x30) << 1) + kKeyLevelBase + ground);
+    if (k & kKeyInvalid) return;
+    const auto attr = static_cast<std::uint16_t>(s.attributes | kShotAttributes);
+    nodes.push_back({draw_of(static_cast<std::uint16_t>(s.x - v.cam_x), static_cast<std::uint16_t>(s.shown_y - v.cam_y),
+                             attr, s.sprite),
+                     static_cast<std::uint16_t>(k + kKeyOffset), static_cast<int>(nodes.size())});
+}
+
 // $809609 sortiert in 16 Fächer nach Schlüssel-Bits 6-9 ein (Anker als Grenzen), innerhalb aufsteigend, ein neuer
 // Knoten über allen gleichen; $8096BA arbeitet vom höchsten Fach und Schlüssel abwärts ab. Gilt für Schlüssel
 // unter $8000 (die Suche vergleicht abwärts mit, aufwärts ohne Vorzeichen).
@@ -92,12 +105,14 @@ bool walked_before(const Node& a, const Node& b) {
 
 }  // namespace
 
-std::vector<SpriteDraw> actor_draws(std::span<const Actor> actors, const ActorView& view) {
+std::vector<SpriteDraw> actor_draws(std::span<const Actor> actors, const ActorView& view,
+                                    std::span<const ShotSprite> shots) {
     std::vector<Node> nodes;
     for (const Actor& a : actors) {
         if (a.draw_kind != 0) continue;  // 2: nur Lage ($8FC6EF); 4: eigene Routine $8FC801, nicht nachgebaut
         if (const auto p = place(a, view)) add_nodes(a, *p, view, nodes);
     }
+    for (const ShotSprite& s : shots) add_shot(s, view, nodes);
     std::sort(nodes.begin(), nodes.end(), walked_before);
     std::vector<SpriteDraw> out;
     out.reserve(nodes.size());

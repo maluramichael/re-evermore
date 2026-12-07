@@ -14,7 +14,7 @@
 #include <vector>
 
 #include "codec/codecs.h"
-#include "scene/bolts.h"
+#include "scene/effects.h"
 #include "scene/player.h"
 #include "scene/steering.h"
 #include "script/host.h"
@@ -59,12 +59,11 @@ constexpr std::uint16_t kSpawnClearA = 0x15D4, kSpawnClearB = 0x08EA;  // $8FB0F
 constexpr std::uint16_t kNpcScriptA = 0x0EA4, kNpcScriptB = 0x0EAE, kNpcSlots = 5;
 constexpr std::uint16_t kNpcScriptCursor = 0x0EBE;  // $8FB18B: = $3DE5 (Bedeutung offen)
 constexpr std::uint16_t kIdleTimer = 0x1466;        // Zeitgeber, $8FB23E aus dem Zufall
-// Listen, die $8FB15D leert: $90D7EE (vier Wörter ab $0ECC im Abstand $1B, $0F36), $90DC44 (Effekte $6387-$64E6 zu $2C
-// Byte, Ring $0EC4), $8FDEBE (60 Plätze zu $10 Byte ab $5DC3, Ringe $0EC0/$0EC2, Zähler $2431-$2433 und $6183/$6185;
+// Listen, die $8FB15D leert: $90D7EE (vier Wörter ab $0ECC im Abstand $1B, $0F36), $90DC44 (Effektliste,
+// scene/effects), $8FDEBE (60 Plätze zu $10 Byte ab $5DC3, Ringe $0EC0/$0EC2, Zähler $2431-$2433 und $6183/$6185;
 // Bedeutung offen).
 constexpr std::uint16_t kFxStop = 0x0F36, kFxClear = 0x0ECC;
 constexpr int kFxClearLast = 0x51, kFxClearStep = 0x1B;
-constexpr std::uint16_t kFxRing = 0x0EC4, kFxFirst = 0x6387, kFxEnd = 0x64E7, kFxSize = 0x2C;
 constexpr std::uint16_t kListBTimerA = 0x2433, kListBTimerB = 0x2431, kListBCountA = 0x6183, kListBCountB = 0x6185;
 constexpr std::uint16_t kListBRingA = 0x0EC0, kListBRingB = 0x0EC2, kListBFirst = 0x5DC3, kListBSize = 0x10;
 constexpr int kListBCount = 60;
@@ -167,14 +166,13 @@ public:
     FieldActors& figure_pass() { return pass_; }
     const FieldActors& figure_pass() const { return pass_; }
 
-    // Prüfnaht: gerufen unmittelbar vor dem Blitzdurchlauf $90DE81 (IntroScene::set_bolt_rng).
+    // Prüfnaht: gerufen unmittelbar vor dem Takt der Effektliste $90DE81 (IntroScene::set_bolt_rng).
     std::function<void(script::Vm&)> before_bolts;
 
     // Blitz $B5 ($8CEC1C): acht Ausdrücke (Typ, Figur, Start x/y/Höhe, Ziel x/y, Lebensdauer); nur Typ $1A.
     void spawn_bolt(script::Vm& vm);
     // Blitze am Ende des letzten Figurendurchlaufs ($90DE81) als Zeichenaufträge, vor der Anzeigeliste zu zeichnen.
     const std::vector<SpriteDraw>& bolt_draws() const { return bolt_draws_; }
-    const Bolts& bolts() const { return bolts_; }
 
     // Figuren der Zeichenkette in ihrer Reihenfolge, für die Anzeigeliste.
     std::vector<Actor> actors(const script::Vm& vm) const;
@@ -183,17 +181,19 @@ public:
 
     const SpriteRom& rom() const { return rom_; }
     // Stand einer anderen Engine auf derselben ROM (Figurendurchlauf, Blitze, Farbaufträge): für Kopien einer Szene.
+    // Die Effektliste steht im Speicher der VM.
     void copy_state(const ActorEngine& from) {
         pass_ = from.pass_;
         pass_.set_steering(&steering_);
-        bolts_ = from.bolts_;
         bolt_draws_ = from.bolt_draws_;
         uploads_ = from.uploads_;
     }
 
 private:
     bool lag_carry(script::Vm& vm, int frames);
+    void timer_random(script::Vm& vm);
     void pass_random(script::Vm& vm, int frames);
+    void apply_palette_requests(script::Vm& vm);
     void after_figures(script::Vm& vm);
     void move_between(script::Vm& vm, std::uint16_t e, std::uint16_t from, std::uint16_t to);
     void free_npc(script::Vm& vm, std::uint16_t e);
@@ -214,7 +214,6 @@ private:
     SpriteRom rom_;
     ScriptSteering steering_;
     FieldActors pass_;
-    Bolts bolts_;
     std::vector<SpriteDraw> bolt_draws_;
     std::vector<ObjColorUpload> uploads_;
 };

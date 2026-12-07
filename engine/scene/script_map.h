@@ -161,6 +161,7 @@ private:
     void sync_text_from_vm();
     void sync_text_to_vm();
     void send_apu(std::uint8_t cmd, std::uint16_t param);
+    void play_sound(std::uint16_t command);
     void volume_step();
 
     Font font_;

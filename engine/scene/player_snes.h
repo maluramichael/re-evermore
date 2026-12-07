@@ -1,9 +1,9 @@
 #pragma once
 // SNES-Ausgabe der Figuren einer Karte mit Spielerfigur: macht aus dem WRAM-Abbild (Figuren, HUD-Figur, Kamera) je Bild
 // die Aufträge an sprite_snes in der Reihenfolge des Originals: Übertragung im NMI, Platzalter ($808F84), Anteil der
-// Kachelanimation am Ladebudget ($90A288), die HUD-Figur direkt ($8FC615 -> $809032), die Anzeigeliste ($8FC5B3 ->
-// $8096BA) und der Abschluss ($808FED). Geprüft Bild für Bild gegen Mesen-Mitschnitte (tests/test_movement.cpp).
-// Eine Ausgabe ohne SNES-Grenzen zeichnet dieselben Figuren direkt.
+// Kachelanimation am Ladebudget ($90A288), die HUD-Figur direkt ($8FC615 -> $809032), die Anzeigeliste mit Figuren
+// und Geschossen ($8FC5B3, $90DBC1 -> $8096BA) und der Abschluss ($808FED). Geprüft Bild für Bild gegen
+// Mesen-Mitschnitte (tests/test_movement.cpp). Eine Ausgabe ohne SNES-Grenzen zeichnet dieselben Figuren direkt.
 #include <cstdint>
 #include <span>
 

@@ -26,6 +26,8 @@
 #include "check.h"
 #include "rom/rom_check.h"
 #include "scene/boot.h"
+#include "scene/effects.h"
+#include "scene/fight.h"
 #include "scene/ppu_writer.h"
 #include "script/memory.h"
 #include "support.h"
@@ -237,19 +239,18 @@ EVERMORE_TEST(title_ppu_writer_latches) {
     check(r.fixed_color == ((3 << 10) | (9 << 5) | 3), "Fixfarbe kanalweise");
 }
 
-// Ohne ROM kommen die Glieder eines Blitzes nicht voran: die Szene hält die VM an, statt ohne Ende anzuhängen.
+// Ohne ROM kommen die Glieder eines Blitzes nicht voran: der Takt meldet den Fehler, statt ohne Ende anzuhängen.
 EVERMORE_TEST(title_bolt_segments_bounded) {
     const std::vector<std::uint8_t> none;
     script::Vm vm{Bytes(none)};
     const SpriteRom rom(none);
-    Bolts bolts;
-    Bolt b;
-    b.target_x = 200;
-    b.life = 2;
-    bolts.spawn(b);
+    clear_effect_list(vm.mem);
+    add_bolt(vm.mem, BoltLaunch{1, 0, 0, 0, 200, 0, 2, 0});
     std::vector<SpriteDraw> out;
-    bolts.tick(rom, vm, 0, 0, out);
-    check(!vm.error.empty() && out.size() == 64, "Blitz nach 64 Gliedern abgebrochen, VM mit Fehler: " + vm.error);
+    Fight fight(vm.mem, rom, nullptr);
+    EffectTick tick{out};
+    tick_effects(vm.mem, rom, fight, tick);
+    check(!tick.error.empty() && out.size() == 64, "Blitz nach 64 Gliedern abgebrochen, mit Fehler: " + tick.error);
 }
 
 namespace {

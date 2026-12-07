@@ -2,7 +2,7 @@
 // Bewegungscodes, zwei Animationsskripten (stehen, gehen) und einer Knopfauslöser-Liste, dazu ein WRAM mit dem Jungen
 // und einer Nebenfigur. Geprüft werden die Wege, die die Mitschnitte auf Karte 70 nicht oder nur einmal nehmen:
 // Figuren gegen Figuren ($8FB41E), Ansprechen ($8FAB9E), Knopfauslöser ($8FAC35) und die Bewegungsopcodes über
-// AnimMotion. Die Werte der Tabellen stammen aus der Europa-ROM (docs/movement.md in secret-of-evermore-re).
+// AnimHost. Die Werte der Tabellen stammen aus der Europa-ROM (docs/movement.md in secret-of-evermore-re).
 #include <algorithm>
 #include <cstdint>
 #include <vector>
@@ -226,7 +226,7 @@ EVERMORE_TEST(player_talk_and_button) {
 
 namespace {
 
-struct Recorder : AnimMotion {
+struct Recorder : AnimHost {
     int stops = 0, steps = 0, last = 0;
     void step(ActorBlock&, std::int8_t operand) override {
         ++steps;
