@@ -43,10 +43,10 @@ constexpr std::string_view kWhyIntroBolt =
     "Eintrag ab, dazu über das Beben die Zeile 3 der Tilemaps BG1/BG2 (Spaltenpuffer $0900/$0940, außerhalb des "
     "Bildes). Mit dem Zufall des Originals ist alles gleich (tests/test_intro.cpp, set_bolt_rng)";
 constexpr std::string_view kWhyColumnBuffer =
-    "Spaltenpuffer $0900 (Tilemap-Zeile 3): das Original beschreibt ihn im Vorspann zwischen Prüfpunkt 58 und 59 mit "
-    "$E800 und behält den Wert bis in den Dschungel, im Ablauf steht dort noch $2A2A, der Wert davor, und diese Wörter "
-    "stehen an 112 bis 122 in der Tilemap; welcher Schreibzugriff dem Ablauf fehlt und ob er mit den Blitzen zu tun "
-    "hat, ist nicht nachgewiesen; das Bild ist gleich";
+    "Spaltenpuffer $0900 (Tilemap-Zeile 3): das Original schreibt dort im Vorspann zwischen Prüfpunkt 58 und 59 $E800 "
+    "und behält den Wert bis in den Dschungel; im Ablauf steht dort in den Abzügen ab Prüfpunkt 72 $2A2A (wie im "
+    "Original bis 58), und an 112 bis 122 landen diese Wörter in der Tilemap. Welcher Schreibzugriff dem Ablauf fehlt "
+    "und ob er mit den Blitzen zusammenhängt, ist nicht nachgewiesen; das Bild ist gleich";
 constexpr std::string_view kWhyFlightRemnant =
     "Sprite-Plätze von Karte 70, die der Flug nicht belegt: dieselben Bytes wie an Prüfpunkt 101 (Blitze und Kampf), "
     "im Original wie im Ablauf unverändert (EVERMORE_E2E_DUMP); alles, was der Flug schreibt, ist gleich";
