@@ -5,6 +5,7 @@
 #include <utility>
 
 #include "core/bytes.h"
+#include "scene/hud.h"
 #include "scene/party.h"
 #include "scene/script_map.h"
 #include "script/main_loop.h"
@@ -136,8 +137,22 @@ void ScriptMap::change_map(int map, std::uint16_t x, std::uint16_t y, std::funct
     field_.reset();
     load_map(map, carry, vram);
     out_.text().reset_map(out_.before().vram);
+    loader_hud();
     actors_.teleport_party(vm_, x, y);  // $8FB3E5 aus $8CDF91
     then();
+}
+
+// $9092B1-$9092B7: der Lader nimmt dem HUD sein "gezeichnet" und ruft es ($8F8979), das die Kästen neu aufbaut. Das
+// Bild ist dabei abgeschaltet; die Bilder, die das Original darin wartet, baut die Engine nicht nach.
+void ScriptMap::loader_hud() {
+    forget_hud(vm_.mem);
+    if (hud_pass(vm_.mem) != HudDraw::Draw) return;
+    out_.clear_hud_area();
+    for (const Field::Hud& box : {boy_hud(vm_.mem), dog_hud(vm_.mem)})
+        if (box.on) out_.put_hud_frame(box);
+    redraw_hp(script::kBoyEntity);
+    redraw_hp(script::kDogEntity);
+    charge_rows();
 }
 
 }  // namespace evermore

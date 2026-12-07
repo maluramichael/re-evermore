@@ -21,6 +21,9 @@ public:
     virtual void music(std::uint8_t /*id*/) {}
     virtual void sound(std::uint8_t /*id*/) {}
     virtual void volume_fade(bool /*in*/) {}
+    // Lautstärke ($8CE67C) und Tempo ($8CE696) der Musik sofort setzen.
+    virtual void music_volume(std::uint8_t /*volume*/) {}
+    virtual void music_tempo(std::uint16_t /*tempo*/) {}
 
     // Kartenobjekte aus Abschnitt 3 ($5C, WAIT_DEST mit Bit 8).
     virtual void set_object(int /*index*/, std::uint16_t /*target*/, bool /*immediate*/) {}

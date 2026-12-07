@@ -61,6 +61,15 @@ void ScriptMap::play_sound(std::uint16_t command) {
     send_apu(0x04, command);
 }
 
+void ScriptMap::music_volume(std::uint8_t volume) {
+    vm_.mem[script::kMusicVolume] = volume;
+    send_apu(0x28, volume);
+}
+
+void ScriptMap::music_tempo(std::uint16_t tempo) {
+    send_apu(0x2A, tempo);
+}
+
 void ScriptMap::volume_fade(bool in) {
     // $8CE088 / $8CE075: Schritt $9B = +16 oder -16, dann gleich ein Schritt ($8C89B7, sonst einmal je Durchlauf).
     vm_.mem[kVolumeStep] = in ? 0x10 : 0xF0;

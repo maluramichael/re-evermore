@@ -122,6 +122,8 @@ public:
     void music(std::uint8_t id) override;
     void sound(std::uint8_t id) override;
     void volume_fade(bool in) override;
+    void music_volume(std::uint8_t volume) override;
+    void music_tempo(std::uint16_t tempo) override;
     void set_object(int index, std::uint16_t target, bool immediate) override;
     int object_count() const override;
     bool object_at_target(int index) const override;
@@ -174,6 +176,7 @@ private:
     WindowPlacement placement() const { return window_placement(vm_.mem); }
     void sync_field_camera();
     void request_loader_output();
+    void loader_hud();
     void begin_pass();
     void end_pass();
     void figure_pass();

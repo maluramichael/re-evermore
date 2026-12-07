@@ -33,6 +33,8 @@ Field::Hud dog_hud(std::span<const std::uint8_t> wram);
 // schaltet das HUD an ($0B29 = 1), nach dem Zeichnen setzt $8F87D4 "gezeichnet".
 void reset_hud(std::span<std::uint8_t> wram);
 void mark_hud_drawn(std::span<std::uint8_t> wram);
+// Nur "gezeichnet" zurück ($9092B1, Kartenlader): der nächste hud_pass baut die Kästen neu auf.
+void forget_hud(std::span<std::uint8_t> wram);
 
 // Kasten, wie $8F87D4 ihn beim Neuaufbau zeichnet (box 0 Junge, 1 Hund): on, wenn die Figur existiert, nicht
 // ausgeblendet ($2261) und ihr Kasten nicht aus ist. Ob das HUD an ist ($0B29 Bit 0), fragt die Routine nicht.

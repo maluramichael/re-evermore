@@ -112,6 +112,10 @@ void mark_hud_drawn(std::span<std::uint8_t> wram) {
     set_flags(wram, static_cast<std::uint16_t>(flags(wram) | kHudDrawn));
 }
 
+void forget_hud(std::span<std::uint8_t> wram) {
+    set_flags(wram, static_cast<std::uint16_t>(flags(wram) & ~kHudDrawn));
+}
+
 Field::Hud rebuilt_hud_box(std::span<const std::uint8_t> wram, int box) {
     Field::Hud h = box == 0 ? boy_hud(wram) : dog_hud(wram);
     const std::uint16_t figure = peek_u16(wram, box == 0 ? script::kBoy : script::kDog);

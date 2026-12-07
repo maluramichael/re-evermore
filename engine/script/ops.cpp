@@ -50,6 +50,33 @@ void install_variable_writes(Vm& vm) {
     });
 }
 
+// $8CD971 / $8CD940: 24-Bit-Zähler ab $0AC6 + Versatz (Geld je Währung) um einen Betrag erhöhen.
+void add_money(Vm& v, std::uint16_t offset, std::uint32_t amount) {
+    const std::uint32_t at = u16(0x0AC6u + offset);
+    const std::uint32_t sum = (v.r16(at) | static_cast<std::uint32_t>(v.mem[at + 2]) << 16) + amount;
+    v.w16(at, u16(sum));
+    v.mem[at + 2] = static_cast<std::uint8_t>(sum >> 16);
+}
+
+void install_words(Vm& vm) {
+    vm.set_op(0x7A, [](Vm& v) {  // WRITE_DEREF ($8CE48F): Wort an die Adresse (Figurenfelder)
+        const std::uint16_t at = v.expr();
+        v.w16(at, v.expr());
+        return true;
+    });
+    vm.set_op(0x84, [](Vm& v) {  // $8CD971: Versatz, Betrag als Ausdruck
+        const std::uint16_t offset = v.expr();
+        add_money(v, offset, v.expr());
+        return true;
+    });
+    vm.set_op(0x7C, [](Vm& v) {  // GIVE_MONEY ($8CD940): Versatz als Ausdruck, Betrag in drei Bytes
+        const std::uint16_t offset = v.expr();
+        const std::uint16_t low = v.fetch16();
+        add_money(v, offset, low | static_cast<std::uint32_t>(v.fetch8()) << 16);
+        return true;
+    });
+}
+
 void install_brightness(Vm& vm, ScriptHost& host) {
     ScriptHost* h = &host;
     vm.set_op(0x27, [](Vm& v) {  // FADE_OUT ($8CDFF9)
@@ -194,8 +221,12 @@ void install_audio(Vm& vm, ScriptHost& host) {
         h->volume_fade(false);
         return true;
     });
-    vm.set_op(0x86, [](Vm& v) {  // ?AUDIO_VOL ($8CE67C), Lautstärke macht engine/audio
-        v.expr();
+    vm.set_op(0x86, [h](Vm& v) {  // ?AUDIO_VOL ($8CE67C): Musiklautstärke $9A setzen, Kommando $28
+        h->music_volume(static_cast<std::uint8_t>(v.expr()));
+        return true;
+    });
+    vm.set_op(0x87, [h](Vm& v) {  // ?AUDIO_SPD ($8CE696): Tempo der Musik, Kommando $2A
+        h->music_tempo(v.expr());
         return true;
     });
 }
@@ -308,6 +339,7 @@ void install_calls(Vm& vm, ScriptHost& host) {
 
 void install_common_ops(Vm& vm, ScriptHost& host) {
     install_variable_writes(vm);
+    install_words(vm);
     install_brightness(vm, host);
     install_layers(vm, host);
     install_shake(vm);
