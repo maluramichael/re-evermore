@@ -43,7 +43,6 @@ constexpr std::uint32_t kRowMask = 0x80A8A0;                      // Palettenzei
 constexpr std::uint32_t kFxTypes = 0x90D9A9, kFxBank = 0x900000;  // Effektsatz je Typ ($90DCE3)
 constexpr std::uint16_t kFxLightning = 0xDB19;                    // Satz des Blitzes, Verteiler $0C -> $90DD49
 constexpr int kRow3 = 3;                                          // $90CE9B: OBJ-Zeile des Befehls $49
-constexpr std::uint16_t kTimerWait = 0x0E9A, kTimerValue = 0x0E98;
 
 // Suchfolge der Palettenzeilen für Effekte ($90CDA3) und die freien Zeilen danach ($90CDD2).
 constexpr int kFxRowsSearch[] = {4, 5, 0, 1, 2};
@@ -110,9 +109,7 @@ std::uint16_t ActorEngine::attribute_at(std::uint16_t x, std::uint16_t y) const 
 }
 
 std::uint16_t ActorEngine::level_at(std::uint16_t x, std::uint16_t y) const {
-    // $90981A, $8FA8EC: Ebene aus dem Kollisionswort, mit Bit 13 zusätzlich Bit 6.
-    const std::uint16_t c = attribute_at(x, y);
-    return u16((c & 0x2000) ? ((c & 0x30) | 0x40) : (c & 0x30));
+    return cell_level(attribute_at(x, y));  // $90981A, $8FA8EC
 }
 
 void ActorEngine::move_between(Vm& vm, std::uint16_t e, std::uint16_t from, std::uint16_t to) {
@@ -177,12 +174,12 @@ void ActorEngine::init_fields(Vm& vm, std::uint16_t e, std::uint16_t rec, std::u
     vm.w16(kSpawnClearA, 0);
     vm.w16(kSpawnClearB, 0);
     vm.w16(e + kDir, 0x0400);
-    vm.w16(e + w(ActorWord::SpawnArg), vm.r16(kSpawnField24));
+    vm.w16(e + w(ActorWord::Target), vm.r16(kSpawnField24));
     vm.w16(kSpawnField24, 0);
     vm.w16(e + kActive, r(0x0F));
     vm.w16(e + w(ActorWord::Field2C), r(0x11));
-    vm.w16(e + w(ActorWord::Field40), r(0x17));
-    if (!negative16(vm.r16(kSpawnField40))) vm.w16(e + w(ActorWord::Field40), vm.r16(kSpawnField40));
+    vm.w16(e + w(ActorWord::Leash), r(0x17));
+    if (!negative16(vm.r16(kSpawnField40))) vm.w16(e + w(ActorWord::Leash), vm.r16(kSpawnField40));
     // $8FB129: Heimat aus $23DF/$23E1, wenn gesetzt, sonst die Lage.
     if (vm.r16(kSpawnHomeX) != 0x8000) {
         vm.w16(e + w(ActorWord::HomeX), vm.r16(kSpawnHomeX));
@@ -260,7 +257,7 @@ void ActorEngine::show(Vm& vm, std::uint16_t e) {
     vm.w16(kWaitingCount, u16(vm.r16(kWaitingCount) - 1));
     vm.w16(e + kState, u16(st ^ kStateActiveToggle));
     move_between(vm, e, kAnchorWaiting, kAnchorActive);
-    for (const std::uint16_t f : {kSpeed, w(ActorWord::Field78), w(ActorWord::Body), u16(0x08), u16(0x0A)})
+    for (const std::uint16_t f : {kSpeed, w(ActorWord::Behaviour), w(ActorWord::Body), u16(0x08), u16(0x0A)})
         vm.w16(u16(e + f), 0);
     start_animation(vm, e, record_word(vm, rec, 0x32));
 }
@@ -426,14 +423,14 @@ void ActorEngine::free_npc(Vm& vm, std::uint16_t e) {
         if (!negative16(vm.r16(e + kPath6A))) return vm.fail("Figur mit Wegsuche freigeben ($8FC4BD) ohne Nachbau");
         vm.w16(kActiveCount, u16(vm.r16(kActiveCount) - 1));
         vm.w16(kWaitingCount, u16(vm.r16(kWaitingCount) + 1));
-        for (const std::uint16_t f : {w(ActorWord::Field78), kSpeed, kHeight, kHeight2}) vm.w16(u16(e + f), 0);
+        for (const std::uint16_t f : {w(ActorWord::Behaviour), kSpeed, kHeight, kHeight2}) vm.w16(u16(e + f), 0);
         vm.w16(e + kState, u16(vm.r16(e + kState) ^ kStateActiveToggle));
         move_between(vm, e, kAnchorActive, kAnchorWaiting);
     }
     vm.w16(kWaitingCount, u16(vm.r16(kWaitingCount) - 1));
     vm.w16(kNpcCount2, u16(vm.r16(kNpcCount2) - 1));
     for (const std::uint16_t f :
-         {kState, kFlags, kState14, kSpeed, w(ActorWord::SpawnArg), w(ActorWord::Partner), kTimer36, kTimer38, kActive})
+         {kState, kFlags, kState14, kSpeed, w(ActorWord::Target), w(ActorWord::Partner), kTimer36, kTimer38, kActive})
         vm.w16(u16(e + f), 0);
     // $8FB310: aus der wartenden Liste lösen (das Original sucht ohne Ende-Prüfung).
     std::uint16_t p = kAnchorWaiting;
@@ -495,52 +492,6 @@ std::uint16_t ActorEngine::wait_bits(Vm& vm, std::uint16_t e) {
     std::uint16_t bits = 0;
     with_controls(vm, e, [&](ControlBlocks& c, FigureRef& f) { bits = c.wait_bits(f, vm.slot()); });
     return bits;
-}
-
-bool ActorEngine::lag_carry(Vm& vm, int frames) {
-    // $8FDBFD: Durchläufe ohne und mit Verzug zählen; der Übertrag der letzten Prüfung geht in den Zufallszug
-    // $8FDCCF ($8FDC7A). Beim dritten Durchlauf mit Verzug in Folge setzt das Spiel die Grenze $1078 auf die Zahl
-    // der aktiven Figuren, sobald es mindestens fünf sind (in der Titelszene Pass $4D0, Bild 1750).
-    bool carry = false;
-    if (frames == 1) {
-        vm.w16(kLagPasses, 0);
-        vm.w16(kSmoothPasses, u16(vm.r16(kSmoothPasses) + 1));
-        if (vm.r16(kSmoothPasses) >= 0x0708) {
-            carry = vm.r16(kActiveLimit) >= 6;
-            if (!carry) vm.w16(kActiveLimit, u16(vm.r16(kActiveLimit) + 1));
-        }
-    } else {
-        vm.w16(kLagPasses, u16(vm.r16(kLagPasses) + 1));
-        if (vm.r16(kLagPasses) >= 3) {
-            vm.w16(kSmoothPasses, 0);
-            vm.w16(kLagPasses, 0);
-            const std::uint16_t active = vm.r16(kActiveCount);
-            carry = active >= vm.r16(kActiveLimit) || active >= 5;
-            if (active < vm.r16(kActiveLimit) && active >= 5) vm.w16(kActiveLimit, active);
-        }
-    }
-    return carry;
-}
-
-void ActorEngine::timer_random(Vm& vm) {
-    // $8FDBDE: Zeitgeber $0E9A; läuft er ab, zwei Züge für seine neue Dauer und $0E98 (Bedeutung offen). Beide
-    // Additionen nehmen den Übertrag ihres Zugs mit; in den ersten geht der Übertrag des Aufrufers (meist 0).
-    const std::uint16_t left = u16(vm.r16(kTimerWait) - 1);
-    vm.w16(kTimerWait, left);
-    if (!negative16(left)) return;
-    bool carry = false;
-    const std::uint16_t first = script::random_step(vm.mem, carry);
-    vm.w16(kTimerWait, u16((first & 0x00FF) + 0x003C + (carry ? 1 : 0)));
-    carry = false;
-    const std::uint16_t second = script::random_step(vm.mem, carry);
-    vm.w16(kTimerValue, u16((second & 0x01F0) + 0x0100 + (carry ? 1 : 0)));
-}
-
-void ActorEngine::pass_random(Vm& vm, int frames) {
-    const bool carry = lag_carry(vm, frames);
-    // $8FDC7A: ein Zufallszug je Durchlauf; die Zelle neben dem Hund, die er auswählt, bleibt in der Titelszene
-    // ohne Wirkung.
-    vm.rand(carry);
 }
 
 void ActorEngine::tick_standing(Vm& vm, int frames) {
@@ -666,7 +617,7 @@ void install_moves(Vm& vm, ActorEngine* a) {
         a->stop_motion(v, e);
         v.w16(e + kState, v.r16(e + kState) & 0xDFDE);
         v.w16(e + kFlags, v.r16(e + kFlags) & 0xFCFF);
-        v.w16(e + w(ActorWord::Field78), 0);
+        v.w16(e + w(ActorWord::Behaviour), 0);
         if (e >= kBoy && !negative16(v.r16(e + kFollow98))) a->reset_follow(v, e, v.r16(e + kFollow98));
     };
     vm.set_op(0x2A, [hold](Vm& v) {  // Figur anhalten ($8CDF50)

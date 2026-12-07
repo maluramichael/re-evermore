@@ -63,7 +63,7 @@ void ControlBlocks::halt(FigureRef& f) {
 void ControlBlocks::follow_trail(FigureRef& f, std::uint16_t x) {
     const std::uint16_t flags = r16(kFollowFlags + x);
     if (flags & kFlagDirect) {  // $8F9D57
-        aim(f, r16(kTargetX + x), r16(kTargetY + x));
+        face_point(f, r16(kTargetX + x), r16(kTargetY + x));
         if (f.get(ActorWord::MaxStep) == 0) stop_motion(f);
         return;
     }
@@ -108,15 +108,14 @@ void ControlBlocks::head_along(FigureRef& f, std::uint16_t x) {
 }
 
 void ControlBlocks::head_open(FigureRef& f, std::uint16_t tx, std::uint16_t ty) {
-    // $8FAB43: noch kein Weg. Zwischen den Schritten der Animation dreht sich die Figur nach einem Zufallsbit zum Ziel
-    // (mit Streuung $8FAB1F), sonst bleibt sie stehen.
+    // Das Zufallsbit kommt aus $0E96, die Streuung aus $8FAB1F.
     const bool free_turn = (f.get(ActorWord::Speed) & kSpeedAlwaysTurn) != 0;
     if (!(f.word(kAnimWait) & 0x1F)) {
         bool bit = (r16(kTurnBits) & 1) != 0;
         const std::uint16_t rest = u16(r16(kTurnBits) >> 1);
         w16(kTurnBits, rest);
         if (rest == 0) {
-            bool carry = true;
+            bool carry = bit;  // herausgeschoben aus $0E96: 1, außer das Wort war noch nie belegt
             const std::uint16_t random = script::random_step(m_, carry);
             w16(kTurnBits, u16(0x8000 | random >> 1));
             bit = (random & 1) != 0;

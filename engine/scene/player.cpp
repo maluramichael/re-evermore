@@ -69,9 +69,6 @@ constexpr std::uint16_t kIdleBase = 0x04B0, kIdleMask = 0x07FF;
 constexpr std::size_t at(ActorWord w) {
     return static_cast<std::size_t>(w);
 }
-int abs16(std::uint16_t v) {  // BPL; DEC; EOR #$FFFF
-    return (v & 0x8000) ? wrap16(-static_cast<int>(v)) : v;
-}
 std::uint16_t w(Bytes wram, std::size_t a) {
     return read_u16(wram, a);
 }
@@ -358,10 +355,11 @@ void FieldActors::control(std::uint16_t address, ActorBlock& b) {
         note("Angriff einer Nebenfigur ($8FD284)");
         return;
     }
-    // $8FCFF3: gesteuert über die Tasten; der Hund als Spielerfigur ($8FCE61), die Gegnerlogik ($8FD2F5, außer über
-    // monster_behaviour) und alle anderen Ziele der Sprungtabelle $8FCB75 fehlen.
+    // $8FCFF3: gesteuert über die Tasten; der Hund als Spielerfigur ($8FCE61) und alle anderen Ziele der Sprungtabelle
+    // $8FCB75 fehlen.
     const std::uint16_t type = record(b.get(ActorWord::Stats), kRecType) & 0xFF;
-    if (type == kTypeMonster && address < kBoy && monster_behaviour) return monster_behaviour(*this, address, b);
+    if (type == kTypeMonster && address < kBoy && steering_)
+        return steering_->monster(*this, address, b, rom_.byte(b.script()));
     if (type == kTypePlayer && address == controlled && address == kBoy) return player_input(b);
     if (type == kTypeDog && address != controlled && steering_)
         return steering_->partner(*this, address, b, b.get(ActorWord::Attached3));
@@ -588,6 +586,11 @@ void FieldActors::run_script(ActorBlock& b) {  // $908279
 // $908124: Eintrag der Aktionstabelle zur Blickrichtung; ein schon laufendes Skript bleibt.
 void FieldActors::start_action(ActorBlock& b, std::uint16_t entry) {
     b.switch_script(action_script(rom_, facing_entry(rom_, entry, b.get(ActorWord::Facing))));
+}
+
+void FieldActors::start_held(ActorBlock& b, std::uint16_t entry) {  // $90811B
+    b.set(ActorWord::State, wrap16(b.get(ActorWord::State) | kStateNoControl));
+    start_action(b, entry);
 }
 
 // Opcode $42 ($D08671).

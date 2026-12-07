@@ -9,7 +9,7 @@ namespace {
 constexpr std::uint32_t kLeaveTable = 0x8FA3A9;  // sechs Tabellen zu 16 Byte, je eine Art
 constexpr std::uint32_t kAimXTable = 0x8F9D3D, kAimYTable = 0x8F9D4A;
 constexpr std::array<std::uint32_t, 4> kTurnTables = {0x8FA659, 0x8FA66B, 0x8FA67D, 0x8FA69F};
-constexpr std::uint32_t kJitterTable = 0x8FDAB6;
+constexpr std::uint32_t kJitterTable = 0x8FDAB6, kDodgeTable = 0x8FDAF6;
 constexpr std::uint32_t kDogSightTable = 0x8FD7CB;
 
 // Versatz in Zellen je Richtung / 2 ($8FA46A).
@@ -41,7 +41,10 @@ PathTables read_path_tables(Bytes rom) {
     for (std::size_t k = 0; k < kTurnTables.size(); ++k)
         for (std::size_t i = 0; i < t.turns[k].size(); ++i)
             t.turns[k][i] = read_u16(rom, hirom_to_file(kTurnTables[k]) + 2 * i);
-    for (std::size_t i = 0; i < t.jitter.size(); ++i) t.jitter[i] = read_u16(rom, hirom_to_file(kJitterTable) + 2 * i);
+    for (std::size_t i = 0; i < t.jitter.size(); ++i) {
+        t.jitter[i] = read_u16(rom, hirom_to_file(kJitterTable) + 2 * i);
+        t.dodge[i] = read_u16(rom, hirom_to_file(kDodgeTable) + 2 * i);
+    }
     for (std::size_t i = 0; i < t.dog_sight.size(); ++i)
         t.dog_sight[i] = read_u16(rom, hirom_to_file(kDogSightTable) + 2 * i);
     return t;
@@ -89,6 +92,16 @@ std::uint16_t octant(std::uint16_t dx, std::uint16_t dy) {
     }
     if (!cmp_negative(ay, ax)) return vertical;
     return negative16(dx) ? 0x0C : 0x04;
+}
+
+std::uint16_t quadrant(std::uint16_t dx, std::uint16_t dy) {
+    // Die Vergleiche sind die des Originals (N-Flag von CMP): bei Gleichstand gewinnt je nach Viertel eine Achse.
+    if (!negative16(dy)) {
+        if (!negative16(dx)) return cmp_negative(dx, dy) ? 0x08 : 0x04;
+        return cmp_negative(wrap16(-dx), dy) ? 0x08 : 0x0C;
+    }
+    if (!negative16(dx)) return cmp_negative(wrap16(-dx), dy) ? 0x04 : 0x00;
+    return cmp_negative(dx, dy) ? 0x0C : 0x00;
 }
 
 void step_blind(PathCell& at, int direction, const CollisionGrid& grid) {

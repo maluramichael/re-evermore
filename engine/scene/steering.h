@@ -73,6 +73,12 @@ public:
     void steer(FigureRef& f, std::uint16_t x);
     // $8F9BD5: dasselbe ohne Bit 11: geradewegs (Bit 9), der Spur nach, oder ohne fertigen Weg aufs Ziel zu.
     void follow_trail(FigureRef& f, std::uint16_t x);
+    // $8F9D6E: Blick +$22 auf den Punkt (tx, ty), ein Rest unter 16 Pixeln wird die Schrittweite +$64 (am Ziel 0).
+    // Gibt den Übertrag zurück, den die Routine hinterlässt (er geht in den Zufallszug $8FDBAB).
+    bool face_point(FigureRef& f, std::uint16_t tx, std::uint16_t ty);
+    // $8FAB43: ohne fertigen Weg dreht sich die Figur zwischen den Schritten ihrer Animation nach Zufall zum Ziel,
+    // sonst bleibt sie stehen.
+    void head_open(FigureRef& f, std::uint16_t tx, std::uint16_t ty);
     // $8FA73B: Ziel des Blocks x ist die Figur target (Lage, Zelle, Ebene).
     void aim_at(const FigureRef& target, std::uint16_t x);
     // $8FA75B: Ziel des Blocks x ist der Punkt (tx, ty) auf der Ebene level.
@@ -98,13 +104,11 @@ private:
     void w16(unsigned a, std::uint16_t v);
     std::uint16_t claim(FigureRef& f, ActorWord slot, std::uint16_t x, bool from_free);
     void free_block(std::uint16_t x);
-    void aim(FigureRef& f, std::uint16_t tx, std::uint16_t ty);
     void arrive(FigureRef& f, std::uint16_t x);
     void trail_step(FigureRef& f, std::uint16_t x);
     void note(const char* where);
     void set_low(FigureRef& f, ActorWord w, std::uint8_t v);
     void halt(FigureRef& f);
-    void head_open(FigureRef& f, std::uint16_t tx, std::uint16_t ty);
     void head_along(FigureRef& f, std::uint16_t x);
     PathCell point(unsigned at) const;  // Punkt ab $3BC9 + at
     PathWalker walker(std::uint16_t holder) const;
@@ -128,12 +132,14 @@ private:
 };
 
 // Steuerer für den Figurendurchlauf (FieldActors::set_steering) aus den Steuerblöcken, samt der Steuerung des Hundes
-// als Begleiter ($8FD03D, scene/partner.cpp).
+// als Begleiter ($8FD03D, scene/partner.cpp) und der Gegner ($8FD2F5, scene/monster.cpp).
 class ScriptSteering final : public ActorSteering {
 public:
     void steer(FieldActors& actors, std::uint16_t actor, ActorBlock& block, std::uint16_t control) override;
     void moved(FieldActors& actors, std::uint16_t actor, ActorBlock& block, std::uint16_t control) override;
     void partner(FieldActors& actors, std::uint16_t actor, ActorBlock& block, std::uint16_t control) override;
+    // Die Gegnerlogik (scene/monster.cpp).
+    void monster(FieldActors& actors, std::uint16_t actor, ActorBlock& block, std::uint8_t opcode) override;
 };
 
 }  // namespace evermore

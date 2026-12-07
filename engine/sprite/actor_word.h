@@ -22,9 +22,9 @@ enum class ActorWord : std::uint8_t {
     Y = 0x1C,
     Height = 0x1E,
     Height2 = 0x20,
-    Facing = 0x22,    // Richtung * 2 (0 oben, 4 rechts, 8 unten, 12 links)
-    SpawnArg = 0x24,  // beim Anlegen aus $2533 ($8FB100)
-    HomeX = 0x26,     // Heimatlage: $23DF/$23E1 oder die Lage beim Anlegen
+    Facing = 0x22,  // Richtung * 2 (0 oben, 4 rechts, 8 unten, 12 links)
+    Target = 0x24,  // Ziel der Figur; beim Anlegen aus $2533 ($8FB100)
+    HomeX = 0x26,   // Heimatlage: $23DF/$23E1 oder die Lage beim Anlegen
     HomeY = 0x28,
     Hp = 0x2A,
     Field2C = 0x2C,
@@ -34,7 +34,7 @@ enum class ActorWord : std::uint8_t {
     Cell = 0x3A,      // Byteversatz der Zelle im Raster
     CellAttr = 0x3C,  // Kollisionswort der Zelle; Bits 8-11 und 12 sind die Sichtbarkeit der Anzeige
     Refs = 0x3E,      // Zahl der Skripte, die die Figur halten
-    Field40 = 0x40,
+    Leash = 0x40,     // Gegner: so weit darf sie von der Heimat weg ($8FDA51), 0 = ohne
     Field42 = 0x42,
     Field44 = 0x44,
     Next = 0x5E,  // nächste Figur der Kette
@@ -49,8 +49,8 @@ enum class ActorWord : std::uint8_t {
     HudSpriteBank = 0x70,
     Palette = 0x74,  // Palettenwort der Figur ($90CD19)
     Field76 = 0x76,
-    Field78 = 0x78,
-    Field7A = 0x7A,  // Hund: Ende der Ruhezeit im Bildtakt $0B19
+    Behaviour = 0x78,       // Zustand der Gegnerlogik und des Begleiters
+    BehaviourUntil = 0x7A,  // sein Ende im Bildtakt $0B19
     Partner = 0x80,
     DrawKind = 0x82,  // 0 zeichnen, 2 nur Lage, 4 eigene Routine
     ScriptCall = 0x88,

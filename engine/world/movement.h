@@ -107,6 +107,8 @@ void place(Mover& m, int x, int y, std::uint16_t level, const CollisionGrid& gri
 // Ebene beim Betreten einer Zelle ohne Prüfung ($8FA8C5): ihre Ebene, bei Treppen (Bit 13) dazu Bit 6, bei Bit 6
 // bleibt die Ebene der Figur ohne Bit 6.
 void level_from_cell(std::uint16_t attr, std::uint16_t& level);
+// Ebene eines Punkts ohne Vorgeschichte ($8FA8E4, $8FA8EC): die der Zelle, mit Bit 13 zusätzlich Bit 6.
+std::uint16_t cell_level(std::uint16_t attr);
 // Sperre einer Zelle für eine Figur ($909DED): 0 frei, sonst das Nibble der Sperrform.
 std::uint16_t cell_block(std::uint16_t attr, std::uint16_t level, MoverKind kind, const MovementTables& t);
 // Ebenenprüfung des Ziels ($8FA8F7): false, wenn die Zelle auf einer anderen Ebene liegt; Treppen (Bit 13) und

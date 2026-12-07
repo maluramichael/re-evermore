@@ -21,7 +21,6 @@ constexpr std::size_t kForcedTarget = 0x1451;
 constexpr std::size_t kActStand = 0x1445, kActWalk = 0x1447, kActRest = 0x144B, kActStep = 0x144D;
 constexpr std::size_t kPointX = 0x1455, kPointY = 0x1457, kPointLevel = 0x1459, kPointSet = 0x145B;
 constexpr std::uint16_t kPadShoulder = 0x0030;
-constexpr std::uint16_t kStateFree = 0x0040;  // +$10: $90811B hält die Steuerung an
 constexpr std::uint16_t kTargetState = 0x0100, kTargetMask = 0x4106, kTargetHidden = 0x0040;
 constexpr std::uint16_t kFound = 0x0020, kPointPath = 0x1000;  // $3C12: Weg steht; Block aus $8F9855
 constexpr std::size_t kFlagsAt = 0x3C12;
@@ -37,20 +36,16 @@ struct Dog {
 
     std::uint16_t r16(std::size_t at) const { return read_u16(actors.wram(), at); }
     void w16(std::size_t at, std::uint16_t v) { write_u16(actors.wram(), at, v); }
-    std::uint16_t state() const { return block.get(ActorWord::Field78); }
-    void state(std::uint16_t v) { block.set(ActorWord::Field78, v); }
+    std::uint16_t state() const { return block.get(ActorWord::Behaviour); }
+    void state(std::uint16_t v) { block.set(ActorWord::Behaviour, v); }
     std::uint16_t random(bool& carry) { return script::random_step(actors.wram(), carry); }
-    void start_held(std::uint16_t entry) {  // $90811B
-        block.set(ActorWord::State, wrap16(block.get(ActorWord::State) | kStateFree));
-        actors.start_action(block, entry);
-    }
 };
 
 // $8FD20A (rennen, gibt +$6A frei) bzw. $8FD222 (gehen): neu losgehen; die Lenkung nimmt dabei Block 0.
 void set_off(Dog& d, std::uint16_t mode) {
     if (mode == kRun) d.control.release(d.figure);
     d.state(mode);
-    d.block.set(ActorWord::SpawnArg, 0);
+    d.block.set(ActorWord::Target, 0);
     d.control.steer(d.figure, 0);
     if (mode == kRun) return d.actors.run_script(d.block);
     d.actors.walk(d.block);
@@ -116,7 +111,7 @@ bool target_in_sight(Dog& d, std::uint16_t range) {
 // $8FD0E8: stehen, umdrehen, ein paar Schritte, jeweils nach Zufall.
 void rest(Dog& d) {
     const std::uint16_t tick = d.r16(script::kTick);
-    const std::uint16_t until = d.block.get(ActorWord::Field7A);
+    const std::uint16_t until = d.block.get(ActorWord::BehaviourUntil);
     const bool due = (wrap16(until - tick) & 0x8000) != 0;
     bool carry = false;
     switch (d.state()) {
@@ -126,15 +121,15 @@ void rest(Dog& d) {
             carry = until >= tick;
             const std::uint16_t i = d.random(carry) & 0x0E;
             d.block.set(ActorWord::Facing, d.actors.path_context().movement.four_way[i >> 1]);
-            return d.start_held(d.r16(kActWalk));
+            return d.actors.start_held(d.block, d.r16(kActWalk));
         }
         case kTurn: {
             if (!(d.r16(kOldFlags) & 1)) return;
             d.state(kStep);
             carry = true;  // CMP in $8FD0F0 ging gleich aus
             const std::uint16_t r = d.random(carry) & 0x3F;
-            d.block.set(ActorWord::Field7A, wrap16(r + 0x0A + (carry ? 1 : 0) + tick));
-            return d.start_held(d.r16(kActStep));
+            d.block.set(ActorWord::BehaviourUntil, wrap16(r + 0x0A + (carry ? 1 : 0) + tick));
+            return d.actors.start_held(d.block, d.r16(kActStep));
         }
         case kStep:
             if (!due) return;
@@ -146,7 +141,7 @@ void rest(Dog& d) {
     }
     d.state(kRest);
     const std::uint16_t r = d.random(carry) & 0xFF;
-    d.block.set(ActorWord::Field7A, wrap16(r + 0x3C + (carry ? 1 : 0) + tick));
+    d.block.set(ActorWord::BehaviourUntil, wrap16(r + 0x3C + (carry ? 1 : 0) + tick));
     d.actors.start_action(d.block, d.r16(kActRest));
 }
 
@@ -190,7 +185,7 @@ void ScriptSteering::partner(FieldActors& actors, std::uint16_t actor, ActorBloc
         else if (sight != 0 && target_in_sight(d, path.path.dog_sight[sight & 7]))
             actors.note("Hund greift an ($8FD085)");
         else {
-            block.set(ActorWord::SpawnArg, 0);
+            block.set(ActorWord::Target, 0);
             idle(d);
         }
     }

@@ -115,6 +115,11 @@ bool step_or_slide(Try& t, int dx, int dy, int distance) {
 
 }  // namespace
 
+std::uint16_t cell_level(std::uint16_t attr) {  // $8FA8EC
+    const std::uint16_t level = attr & kAttrLevel;
+    return (attr & kAttrRamp) ? wrap16(level | kAttrLevelFree) : level;
+}
+
 void level_from_cell(std::uint16_t attr, std::uint16_t& level) {  // $8FA8C5
     if (attr & (kAttrRamp | kAttrLevelFree)) return take_level(attr, level);
     level = wrap16(attr & kAttrLevel);

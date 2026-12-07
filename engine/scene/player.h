@@ -4,9 +4,9 @@
 // Trittauslöser ($8FB01E) und die Kamera ($909E98). Herleitung mit Adressen: secret-of-evermore-re
 // docs/movement.md. Nachgebaut ist, was die erste spielbare Karte (Karte 70) bis zum Behälter braucht: die
 // Spielerfigur mit Steuerkreuz, Laufknopf und B (Ansprechen, Knopfauslöser, Angriff), Figuren gegen Figuren,
-// Nebenfiguren, die ihr Stehskript halten, Treffer und Reaktion (scene/fight) und Geschosse (scene/effects). Zweige
-// ohne Nachbau (Gegnerlogik, getragene Figuren, Schadenszahlen, Tod) zählt unsupported(); die Figur bleibt dort, wie
-// sie ist.
+// Nebenfiguren, die ihr Stehskript halten, die Gegner (scene/monster), Treffer und Reaktion (scene/fight) und
+// Geschosse (scene/effects). Zweige ohne Nachbau (getragene Figuren, Schadenszahlen, Tod) zählt unsupported(); die
+// Figur bleibt dort, wie sie ist.
 //
 // Zustand mit Bedeutung liegt im WRAM-Abbild der Szene (128 KB, $7E0000 bei 0; im Vorspann der Speicher der
 // Skript-VM, sonst ein eigenes Abbild der Kartenszene): Figurenblöcke, Kamera, Bildtakt, Tastenstand, Zufall und die
@@ -76,6 +76,8 @@ public:
     // $8FD03D: der nicht gesteuerte Hund (Typ 6) mit Steuerblock +$98, die ganze Steuerung (Folgen, Ruhen); er
     // startet seine Skripte selbst über walk/run_script/start_action.
     virtual void partner(FieldActors& actors, std::uint16_t actor, ActorBlock& block, std::uint16_t control) = 0;
+    // $8FD2F5: die Logik eines Gegners (Typ 0). opcode ist der Befehl am Zeiger seiner Animation ($8FCCBE).
+    virtual void monster(FieldActors& actors, std::uint16_t actor, ActorBlock& block, std::uint8_t opcode) = 0;
 };
 
 class FieldActors final : private AnimHost {
@@ -91,6 +93,10 @@ public:
     void run_script(ActorBlock& b);
     void stand(ActorBlock& b);
     void start_action(ActorBlock& b, std::uint16_t entry);
+    // $90811B: wie start_action, und die Steuerung ruht (+$10 Bit 6), bis das Skript sie freigibt.
+    void start_held(ActorBlock& b, std::uint16_t entry);
+    // Wort des Charakterblocks +$60 (Bank $8E: unter $2000 aus dem Abbild, sonst aus der ROM). Für Steuerer.
+    std::uint16_t record(std::uint16_t stats, int offset) const;
     // Das Abbild des laufenden tick(), leer außerhalb. Für Steuerer.
     std::span<std::uint8_t> wram() const { return wram_; }
     std::uint16_t pad_held() const { return pad_.held(); }  // $0EC8 dieses Bilds; für Steuerer
@@ -137,12 +143,13 @@ public:
 
     // $9082D8: Angriff der Figur address (Munition, Blickrichtung, Aktion), auf ihrem Arbeitsblock; nur im Durchlauf.
     void attack(std::uint16_t address, ActorBlock& b);
+    // Prüfnaht der Leerlaufschleife ($8F97C8), leer im Spiel: ob die Wegsuche nach done Schritten dieses Durchlaufs
+    // weitermacht. Wie weit das Original kommt, hängt wie sein Zufall an der freien Rechenzeit; das Spiel sucht je
+    // Durchlauf eine feste Runde (scene/script_map).
+    std::function<bool(std::span<const std::uint8_t> wram, int done)> idle_search;
+
     // Kampfdaten der ROM, nullptr mit Testdaten ohne die Kampfbänke.
     const combat::CombatRom* combat_rom() const { return combat_ ? &*combat_ : nullptr; }
-    // Verhalten der Gegner (Steuertyp 0, $8FD2F5) in ihrem Zug. Die Gegnerlogik fehlt noch; leer zählt der Zug als
-    // Zweig ohne Nachbau. Tests führen die Gegner hier wie im Mitschnitt.
-    using MonsterBehaviour = std::function<void(FieldActors&, std::uint16_t address, ActorBlock&)>;
-    MonsterBehaviour monster_behaviour;
 
     // Aus dem Abbild für die Ausgabe: Kamera der Karte ($59, $5B), Teilpixel $0F3A (auch Grundwert der Parallaxe,
     // Field), Figuren in Kettenfolge für die Anzeigeliste, Lage der Ebenen und die HUD-Figur.
@@ -197,7 +204,6 @@ private:
     void run(ActorBlock& b);
     void do_move(ActorBlock& b, int distance, int facing);
     bool actor_free(const ActorBlock& self, int x, int y, std::uint16_t level);
-    std::uint16_t record(std::uint16_t stats, int offset) const;
     std::uint16_t rng(bool carry_in, bool& carry_out);
     void follow_camera();
 

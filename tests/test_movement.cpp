@@ -349,15 +349,14 @@ std::array<int, 8> party_state(const std::function<std::uint16_t(std::size_t)>& 
 
 // Was die Naht dem Original abnimmt: der Stand am Ende des Bilds davor.
 struct DogSeed {
-    std::vector<std::uint8_t> wram;    // Zufall, Schnüffelpunkt, Junge und Hund
+    std::vector<std::uint8_t> wram;    // Zufall, Junge und Hund
     std::vector<std::uint8_t> blocks;  // Steuerblöcke ab $3BC0, je Bild
 };
-constexpr std::size_t kSniffPoint = 0x1455, kBlocksFrom = 0x3BC0, kBlocksBytes = 0x21F, kDogAddress = 0x4F37;
+constexpr std::size_t kBlocksFrom = 0x3BC0, kBlocksBytes = 0x21F, kDogAddress = 0x4F37;
 
-// Ein Lauf ab dem WRAM des Mitschnitts. each_pass false: nur Zufall und Schnüffelpunkt ($1455-$145C; wer ihn setzt, ist
-// nicht nachgebaut) kommen vom Original, sonst läuft die Engine für sich. true: dazu vor jedem Durchlauf Junge, Hund
-// und Steuerblöcke, geprüft ist dann jeder Schritt einzeln. Gibt die Zahl der gleichen Durchläufe vor der ersten
-// Abweichung, in passes alle verglichenen.
+// Ein Lauf ab dem WRAM des Mitschnitts. each_pass false: nur der Zufall kommt vom Original, sonst läuft die Engine für
+// sich. true: dazu vor jedem Durchlauf Junge, Hund und Steuerblöcke, geprüft ist dann jeder Schritt einzeln. Gibt die
+// Zahl der gleichen Durchläufe vor der ersten Abweichung, in passes alle verglichenen.
 int replay_dog(const std::filesystem::path& dir, game::GameData& data, bool each_pass, int& passes,
                std::string& first) {
     std::vector<std::uint8_t> wram, all_blocks;
@@ -381,7 +380,6 @@ int replay_dog(const std::filesystem::path& dir, game::GameData& data, bool each
             std::copy_n(seed.wram.begin() + at, n, vm.mem.begin() + at);
         };
         copy(script::kRng, 8);
-        copy(kSniffPoint, 8);
         if (!each_pass) return;
         copy(kBoyAddress, ActorBlock::kSize);
         copy(kDogAddress, ActorBlock::kSize);
@@ -404,10 +402,7 @@ int replay_dog(const std::filesystem::path& dir, game::GameData& data, bool each
                                     got[4], got[5], got[6], got[7], want[4], want[5], want[6], want[7]);
             ++passes;
         }
-        for (std::size_t i = 0; i < 8; ++i) {
-            seed.wram[script::kRng + i] = f.wram8(script::kRng + i);
-            seed.wram[kSniffPoint + i] = f.wram8(kSniffPoint + i);
-        }
+        for (std::size_t i = 0; i < 8; ++i) seed.wram[script::kRng + i] = f.wram8(script::kRng + i);
         for (const std::uint16_t who : {kBoyAddress, std::uint16_t{kDogAddress}})
             std::copy_n(f.block(who).begin(), ActorBlock::kSize, seed.wram.begin() + who);
         if ((n + 1) * kBlocksBytes <= all_blocks.size())

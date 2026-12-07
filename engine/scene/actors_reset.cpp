@@ -45,7 +45,7 @@ void ActorEngine::reset_party_member(Vm& vm, std::uint16_t e, std::uint16_t entr
     vm.w16(e + w(ActorWord::Flags), vm.r16(e + w(ActorWord::Flags)) & 0x2886);
     vm.w16(e + w(ActorWord::Flags14), vm.r16(e + w(ActorWord::Flags14)) & 0xF6DF);
     for (const ActorWord f :
-         {ActorWord::SpawnArg, ActorWord::Partner, ActorWord::Timer, ActorWord::Timer2, ActorWord::ScriptCall,
+         {ActorWord::Target, ActorWord::Partner, ActorWord::Timer, ActorWord::Timer2, ActorWord::ScriptCall,
           ActorWord::ScriptArg, ActorWord::Talk, ActorWord::Height, ActorWord::Height2, ActorWord::Field76})
         vm.w16(e + w(f), 0);
     vm.w16(e + w(ActorWord::NpcScript), 0xFFFF);

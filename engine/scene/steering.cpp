@@ -86,7 +86,7 @@ void ControlBlocks::walk_to(FigureRef& f, std::uint16_t slot, std::uint16_t tx, 
     aim_point(x, tx, ty, trail.value_or(0));
     if (!trail) w16(kFollowFlags + x, u16(r16(kFollowFlags + x) | kFlagsWalk));
     f.set(ActorWord::State, u16(f.get(ActorWord::State) | kStateHeld));
-    f.set(ActorWord::Field78, 0);
+    f.set(ActorWord::Behaviour, 0);
     // $8FAA6A: über die Spur und schon auf der Zielzelle: gleich fertig.
     if (trail && f.get(ActorWord::CellPos) == r16(kFollowAt + x) && (f.get(ActorWord::Level) & 0xFF) == *trail)
         stop_motion(f);
@@ -228,13 +228,16 @@ void ControlBlocks::steer(FigureRef& f, std::uint16_t x) {
     follow_trail(f, x);
 }
 
-void ControlBlocks::aim(FigureRef& f, std::uint16_t tx, std::uint16_t ty) {
-    // $8F9D6E: Richtung aus den Vorzeichen von dx und dy (0 oben, 2 oben rechts, ... $0E oben links), Rest auf der
-    // Achse bzw. der kleinere der beiden; unter 16 Pixeln wird er die Schrittweite +$64. Am Ziel +$64 = 0.
+bool ControlBlocks::face_point(FigureRef& f, std::uint16_t tx, std::uint16_t ty) {
+    // Richtung aus den Vorzeichen von dx und dy (0 oben, 2 oben rechts, ... $0E oben links), Rest auf der Achse bzw.
+    // der kleinere der beiden. Der Übertrag: auf einer Achse der von tx - x, sonst |dx| >= |dy|.
     const std::uint16_t dx = u16(tx - f.get(ActorWord::X));
     const std::uint16_t dy = u16(ty - f.get(ActorWord::Y));
-    const auto abs16 = [](std::uint16_t v) { return negative16(v) ? u16(0x10000 - v) : v; };
-    if (dx == 0 && dy == 0) return f.set(ActorWord::MaxStep, 0);
+    const bool no_borrow = tx >= f.get(ActorWord::X);
+    if (dx == 0 && dy == 0) {
+        f.set(ActorWord::MaxStep, 0);
+        return no_borrow;
+    }
     // Richtung je Lage: Zeile dx (negativ, 0, positiv), Spalte dy (negativ, 0, positiv).
     constexpr std::uint16_t kFacing[3][3] = {{0x0E, 0x0C, 0x0A}, {0x00, 0x00, 0x08}, {0x02, 0x04, 0x06}};
     const auto sign = [](std::uint16_t v) { return v == 0 ? 1 : (negative16(v) ? 0 : 2); };
@@ -248,6 +251,7 @@ void ControlBlocks::aim(FigureRef& f, std::uint16_t tx, std::uint16_t ty) {
     else
         rest = cmp_negative(ax, ay) ? ax : ay;
     if (!(rest & kMaxStepShort)) f.set(ActorWord::MaxStep, rest);
+    return (dx != 0 && dy != 0) ? ax >= ay : no_borrow;
 }
 
 std::uint16_t ControlBlocks::wait_bits(FigureRef& f, std::uint16_t slot) {

@@ -277,7 +277,8 @@ void ScriptMap::search_paths() {
     const CollisionGrid map = grid();
     const PathContext path = actors_.figure_pass().path_context(map);
     ControlBlocks control(vm_.mem, &path);
-    for (int i = 0; i < kSearchSteps; ++i) control.search_next();
+    const auto& seam = actors_.figure_pass().idle_search;
+    for (int i = 0; seam ? seam(vm_.mem, i) : i < kSearchSteps; ++i) control.search_next();
     if (!control.unsupported.empty()) actors_.figure_pass().note(control.unsupported);
 }
 

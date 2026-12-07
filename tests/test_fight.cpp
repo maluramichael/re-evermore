@@ -1,5 +1,5 @@
 // Der erste Kampf auf Karte 70 nach dem Ringmenü (Bild 21239, secret-of-evermore-re docs/combat.md, "Prüfnähte") gegen
-// den Mitschnitt je Bild: Angriff, Hieb, Trefferwurf, Schaden, Reaktion und Geschosse.
+// den Mitschnitt je Bild: Angriff, Hieb, Trefferwurf, Schaden, Reaktion, Geschosse und die Gegnerlogik.
 //
 // Mitschnitt (EVERMORE_FIGHT, sonst <rom-ordner>/../fight/s7), erzeugt im Ordner secret-of-evermore-re mit
 //   uv run python tools/field/combat_probe.py <re-evermore>/.local/fight/s7 <re-evermore>/.local/oracle
@@ -10,10 +10,13 @@
 // (CMB_DUMP wie kRanges). Daraus state_21238_*.bin (Einstieg), frames.bin (WRAM je Bild), rng.txt, snd.txt,
 // oracle/trace.csv (Tasten und Zufall) und oracle/hits.csv.
 //
-// Prüfnähte: vor jedem Durchlauf der Zufall des Originals (PassSeam). Solange die Gegnerlogik fehlt, führt der Test
-// die Roboter (FieldActors::monster_behaviour): Lage und Blick aus dem Mitschnitt, die Zufallszüge ihrer Logik, und
-// er startet, was sie startet (Angriff über $9082D8 der Engine, sonst das Skript aus dem Mitschnitt). Treffer,
-// Reaktion, Geschosse und Todesanimation rechnet die Engine selbst.
+// Die Roboter denken, laufen und schießen in der Engine selbst. Aus dem Mitschnitt kommt nur, was am Original an der
+// freien Rechenzeit hängt (docs/architecture.md, Punkt 6):
+// - der Zufall: vor jedem Durchlauf die vier Wörter des Originals (PassSeam);
+// - wie weit die Leerlaufschleife mit der Wegsuche kommt (FieldActors::idle_search): sie sucht, bis ihr Zeiger
+//   $3BC3/$3BC5 und der Zufall stehen wie im Original am Ende des Bildes. Ohne diese zweite Naht sucht die Engine je
+//   Durchlauf eine feste Runde; fight_robots_with_random_only zeigt, ab wann das zu sehen ist (Bild 21759: dieselbe
+//   Spur, die Engine glättet sie ein Bild früher).
 #include <algorithm>
 #include <array>
 #include <cstdio>
@@ -51,6 +54,10 @@ constexpr int kStartMap = 70;
 // Takt und schreibt dabei die Paletten der Roboter (+$0C) und VRAM/OAM zurück; das gehört zu S8.
 constexpr int kStateFrame = 21238, kFirstPass = 21239;
 constexpr int kLastFrame = 22228;  // der Tod des zweiten Roboters; danach Siegesszene (P5)
+// Bis hierher reicht allein der Zufall: ab Bild 21761 läuft Roboter 3 die früher geglättete Spur.
+constexpr int kLastRandomOnly = 21760;
+constexpr std::size_t kSearchBlock = 0x3BC3, kSearchPhase = 0x3BC5, kRngBytes = 8;
+constexpr int kSearchRound = 48;  // sechs Steuerblöcke in acht Phasen
 
 // WRAM-Bereiche je Bild in frames.bin (CMB_DUMP des Laufs).
 constexpr std::array<std::array<std::size_t, 2>, 8> kRanges = {{{0x0000, 0x01FF},
@@ -62,9 +69,11 @@ constexpr std::array<std::array<std::size_t, 2>, 8> kRanges = {{{0x0000, 0x01FF}
                                                                 {0x4E89, 0x50A6},
                                                                 {0x6387, 0x66FF}}};
 
-constexpr std::uint16_t kBoy = 0x4E89, kRobot2 = 0x3F01, kRobot3 = 0x3F8F, kNpc1 = 0x3E73;
+constexpr std::uint16_t kBoy = 0x4E89, kRobot2 = 0x3F01, kRobot3 = 0x3F8F;
+// Prüfpunkt 78: das Bild, ab dem der Kampf frei läuft, und wie lange der Lauf ohne Nähte spielt (60 s).
+constexpr int kFirstFreeFrame = 20155, kPlayFrames = 3000;
+constexpr std::uint16_t kAttacking = 7;  // +$78
 constexpr std::size_t kAmmo = 0x2345, kEffects = 0x6387, kEffectSize = 0x2C, kRing = 0x0EC4;
-constexpr std::uint16_t kAiAttack = 7;
 
 // Ein Bild aus frames.bin als Abbild mit den aufgezeichneten Bereichen, der Rest 0.
 class Frames {
@@ -94,29 +103,6 @@ public:
 private:
     std::map<int, std::vector<std::uint8_t>> frames_;
 };
-
-// Zufallszüge der Gegnerlogik ($8FDBAB, $8FD8FB, $8FD915) je Bild und Figur. Die Figur steht im Mitschnitt nur über
-// den Stapel: nach der Rücksprungadresse $8FB00D liegt der nächste Platz der Kette.
-using AiDraws = std::map<std::pair<int, std::uint16_t>, std::vector<bool>>;
-
-AiDraws load_ai_draws(const std::filesystem::path& path) {
-    const std::map<std::uint16_t, std::uint16_t> before = {{kRobot2, kRobot3}, {kNpc1, kRobot2}};
-    AiDraws out;
-    std::ifstream in(path);
-    for (std::string line; std::getline(in, line);) {
-        std::istringstream s(line);
-        int frame = 0;
-        std::string caller, carry, w0, w1, w2, w3, stack;
-        s >> frame >> caller >> carry >> w0 >> w1 >> w2 >> w3 >> stack;
-        if (caller != "8FDBAB" && caller != "8FD8FB" && caller != "8FD915") continue;
-        const std::size_t ret = stack.find("0DB08F");
-        if (ret == std::string::npos || ret + 10 > stack.size()) continue;
-        const auto byte = [&](std::size_t at) { return std::stoul(stack.substr(at, 2), nullptr, 16); };
-        const auto next = static_cast<std::uint16_t>(byte(ret + 6) | byte(ret + 8) << 8);
-        if (const auto it = before.find(next); it != before.end()) out[{frame, it->second}].push_back(carry == "c=1");
-    }
-    return out;
-}
 
 struct Hit {
     int frame = 0;
@@ -159,7 +145,6 @@ std::vector<std::pair<int, int>> load_sounds(const std::filesystem::path& path) 
 struct FightData {
     Frames frames;
     test::Trace trace;
-    AiDraws ai;
     PpuState regs;  // Register des Prüfpunkts 78: derselbe Schirm wie im Kampf
     std::filesystem::path dir;
 };
@@ -200,7 +185,6 @@ bool load_fight(const std::string& rom_dir, FightData& d) {
         skip("Kampf-Mitschnitt fehlt unter " + d.dir.string() + " (Kopf von tests/test_fight.cpp)");
         return false;
     }
-    d.ai = load_ai_draws(d.dir / "rng.txt");
     return true;
 }
 
@@ -220,13 +204,16 @@ struct Tally {
 
 class FightRun {
 public:
-    // frame: Bild, an dessen Ende entry steht.
-    FightRun(const game::GameData& data, const FightData& d, int frame, const Entry& entry)
+    // frame: Bild, an dessen Ende entry steht. search: auch die Wegsuche so weit wie im Original.
+    FightRun(const game::GameData& data, const FightData& d, int frame, const Entry& entry, bool search = true)
         : d_(d), stage_(data, *data.room(kStartMap), frame, entry.wram, entry.base) {
-        stage_.set_pass_seam([this](script::Vm& vm) { before_pass(vm); });
-        if (FieldActors* a = stage_.actors())
-            a->monster_behaviour = [this](FieldActors& actors, std::uint16_t who, ActorBlock& b) {
-                lead_robot(actors, who, b);
+        // Zufall wie im Original vor den Figuren.
+        stage_.set_pass_seam([this](script::Vm& vm) {
+            if (const test::Trace::Row* row = d_.trace.row(now_ - 1)) test::set_trace_rng(vm, row->rng);
+        });
+        if (search && stage_.actors())
+            stage_.actors()->idle_search = [this](std::span<const std::uint8_t> wram, int done) {
+                return searches(wram, done);
             };
     }
     bool playable() const { return stage_.actors() != nullptr; }
@@ -242,47 +229,17 @@ public:
     const FieldActors& actors() const { return *stage_.actors(); }
 
 private:
-    std::uint16_t recorded(int frame, std::size_t at) const {
-        const auto* f = d_.frames.at(frame);
-        return f ? peek_u16(*f, at) : 0;
-    }
-    static void copy(script::Vm& vm, const std::vector<std::uint8_t>& from, std::size_t at, std::size_t n) {
-        std::copy_n(from.begin() + static_cast<std::ptrdiff_t>(at), n,
-                    vm.mem.begin() + static_cast<std::ptrdiff_t>(at));
-    }
-    // Zufall wie im Original vor den Figuren; Lage der Roboter aus dem Bild davor.
-    void before_pass(script::Vm& vm) {
-        if (const test::Trace::Row* row = d_.trace.row(now_ - 1)) test::set_trace_rng(vm, row->rng);
-        const auto* last = d_.frames.at(now_ - 1);
-        if (!last) return;
-        for (const std::uint16_t r : {kRobot2, kRobot3}) {
-            copy(vm, *last, r + 0x18u, 10);  // Ebene, Lage, Höhe, Blick
-            copy(vm, *last, r + 0x3Au, 4);   // Zelle und ihr Wort
-            copy(vm, *last, r + 0x62u, 2);
-        }
-    }
-    void lead_robot(FieldActors& actors, std::uint16_t who, ActorBlock& b) {
-        if (who != kRobot2 && who != kRobot3) return;
-        if (const auto it = d_.ai.find({now_, who}); it != d_.ai.end())
-            for (const bool carry_in : it->second) {
-                bool carry = carry_in;
-                script::random_step(actors.wram(), carry);
-            }
-        const auto* frame = d_.frames.at(now_);
-        if (!frame) return;
-        // Was die Logik in diesem Zug festlegt: Blick, Schrittweite (0 hält die Figur), ihr Zeichen in +$12 (Bit 2),
-        // +$10 Bit 11 vom Steuerblock und das laufende Skript.
-        b.set(ActorWord::Facing, recorded(now_, who + 0x22u));
-        b.set(ActorWord::MaxStep, recorded(now_, who + 0x64u));
-        b.set(ActorWord::Flags, b.get(ActorWord::Flags) | (recorded(now_, who + 0x12u) & 0x0004));
-        b.set(ActorWord::State, b.get(ActorWord::State) | (recorded(now_, who + 0x10u) & 0x0800));
-        if (recorded(now_, who + 0x78u) == kAiAttack && recorded(now_ - 1, who + 0x78u) != kAiAttack)
-            return actors.attack(who, b);
-        b.set(ActorWord::State, b.get(ActorWord::State) | (recorded(now_, who + 0x10u) & 0x0040));
-        const std::uint16_t loop = recorded(now_, who + 0x03u);
-        const std::uint8_t bank = (*frame)[who + 0x02u];
-        if (loop != b.get(ActorWord::AnimLoop) || bank != (b.script() >> 16))
-            b.start_script(static_cast<std::uint32_t>(bank) << 16 | loop);
+    // Weiter, bis der Zeiger der Suche und der Zufall stehen wie am Ende dieses Bildes. Trifft der Zufall in zwei
+    // Runden nicht, genügt der Zeiger.
+    bool searches(std::span<const std::uint8_t> wram, int done) const {
+        const auto* want = d_.frames.at(now_);
+        if (!want) return done < kSearchRound;
+        const bool cursor = peek_u16(wram, kSearchBlock) == peek_u16(*want, kSearchBlock) &&
+                            peek_u16(wram, kSearchPhase) == peek_u16(*want, kSearchPhase);
+        const bool dice = std::equal(want->begin() + script::kRng, want->begin() + script::kRng + kRngBytes,
+                                     wram.begin() + script::kRng);
+        if (cursor && (dice || done >= 2 * kSearchRound)) return false;
+        return done < 3 * kSearchRound;
     }
 
     const FightData& d_;
@@ -293,62 +250,51 @@ private:
 struct Field {
     const char* name;
     std::size_t offset;
-    bool required;  // sonst nur Bericht
 };
-// Je Figur: die Prüfbedingung des Pakets (HP, anstehender Schaden, Trefferflags, Ladung) und die Sperre je Angreifer.
-constexpr std::array<Field, 6> kFighterFields = {{{"HP", 0x2A, true},
-                                                  {"Schaden +$76", 0x76, true},
-                                                  {"Trefferflags +$12", 0x12, true},
-                                                  {"Ladung", 0x2E, true},
-                                                  {"Angreifer +$36", 0x36, true},
-                                                  {"Sperre +$38", 0x38, true}}};
-// Dazu Zustand, Tempo, Blick und Animation: bei den Robotern führt der Test einen Teil davon.
-constexpr std::array<Field, 9> kBodyFields = {{{"Zustand +$10", 0x10, true},
-                                               {"+$14", 0x14, true},
-                                               {"Tempo +$16", 0x16, true},
-                                               {"x", 0x1A, true},
-                                               {"y", 0x1C, true},
-                                               {"Blick", 0x22, true},
-                                               {"Ziel +$24", 0x24, false},
-                                               {"Animationszeiger", 0x00, true},
-                                               {"Schleifenmarke", 0x03, true}}};
+// Je Figur: Treffer (HP, anstehender Schaden, Flags, Ladung, Sperre je Angreifer), Körper (Zustand, Lage, Blick,
+// Animation) und die Gegnerlogik (Ziel, Zustand, Zeit; beim Jungen bleiben sie 0 bzw. das Ziel).
+constexpr std::array<Field, 17> kFields = {{{"HP", 0x2A},
+                                            {"Schaden +$76", 0x76},
+                                            {"Trefferflags +$12", 0x12},
+                                            {"Ladung", 0x2E},
+                                            {"Angreifer +$36", 0x36},
+                                            {"Sperre +$38", 0x38},
+                                            {"Zustand +$10", 0x10},
+                                            {"+$14", 0x14},
+                                            {"Tempo +$16", 0x16},
+                                            {"x", 0x1A},
+                                            {"y", 0x1C},
+                                            {"Blick", 0x22},
+                                            {"Ziel +$24", 0x24},
+                                            {"Animationszeiger", 0x00},
+                                            {"Schleifenmarke", 0x03},
+                                            {"Gegnerlogik +$78", 0x78},
+                                            {"Zeit +$7A", 0x7A}}};
 
 struct Tallies {
-    std::map<std::string, std::pair<Tally, bool>> fields;  // Name -> Zählung, Pflicht
-    void add(const std::string& name, bool required, int frame, unsigned got, unsigned want) {
-        auto& entry = fields[name];
-        entry.first.add(frame, got, want);
-        entry.second = required;
-    }
+    std::map<std::string, Tally> fields;
+    void add(const std::string& name, int frame, unsigned got, unsigned want) { fields[name].add(frame, got, want); }
     void report() const {
-        for (const auto& [name, entry] : fields) {
-            if (entry.second)
-                check(entry.first.bad == 0, entry.first.text(name));
-            else
-                std::printf("     %s\n", entry.first.text(name).c_str());
-        }
+        for (const auto& [name, tally] : fields) check(tally.bad == 0, tally.text(name));
     }
 };
 
 void compare_figures(Tallies& t, int frame, Bytes got, const std::vector<std::uint8_t>& want) {
     for (const std::uint16_t who : {kBoy, kRobot2, kRobot3}) {
         const std::string name = who == kBoy ? "Junge" : who == kRobot2 ? "Roboter 2" : "Roboter 3";
-        for (const Field& f : kFighterFields)
-            t.add(name + " " + f.name, true, frame, peek_u16(got, who + f.offset), peek_u16(want, who + f.offset));
-        for (const Field& f : kBodyFields)
-            t.add(name + " " + f.name, f.required, frame, peek_u16(got, who + f.offset),
-                  peek_u16(want, who + f.offset));
+        for (const Field& f : kFields)
+            t.add(name + " " + f.name, frame, peek_u16(got, who + f.offset), peek_u16(want, who + f.offset));
     }
-    for (std::size_t i = 0; i < 3; ++i) t.add("Munition $2345", true, frame, got[kAmmo + i], want[kAmmo + i]);
+    for (std::size_t i = 0; i < 3; ++i) t.add("Munition $2345", frame, got[kAmmo + i], want[kAmmo + i]);
 }
 
 // Die acht Plätze der Geschosse, +$10 bis +$2B, und der Ring.
 void compare_effects(Tallies& t, int frame, Bytes got, const std::vector<std::uint8_t>& want) {
-    t.add("Geschossring $0EC4", true, frame, peek_u16(got, kRing), peek_u16(want, kRing));
+    t.add("Geschossring $0EC4", frame, peek_u16(got, kRing), peek_u16(want, kRing));
     for (std::size_t slot = 0; slot < 8; ++slot) {
         const std::size_t at = kEffects + slot * kEffectSize;
         for (std::size_t off = 0x10; off < kEffectSize; off += 2)
-            t.add(std::format("Geschossplätze +${:02X}", off), true, frame, peek_u16(got, at + off),
+            t.add(std::format("Geschossplätze +${:02X}", off), frame, peek_u16(got, at + off),
                   peek_u16(want, at + off));
     }
 }
@@ -460,4 +406,68 @@ EVERMORE_TEST_DATA(fight_shot_sprites_match) {
         run.step();
         if (run.frame() == 21579 || run.frame() == 21581) compare_sprites(run.frame(), run.ppu(), d.dir, true);
     }
+}
+
+// Nur der Zufall aus dem Mitschnitt, die Wegsuche läuft wie im Spiel: Gegnerlogik, Lage, Blick und Ziel beider Roboter
+// stimmen, bis die fertige Spur früher dasteht als im Original.
+EVERMORE_TEST_DATA(fight_robots_with_random_only) {
+    FightData d;
+    Entry entry;
+    auto rom = test::load_europe_rom(rom_dir);
+    if (rom.empty()) return skip("keine Europa-ROM unter " + rom_dir);
+    if (!load_fight(rom_dir, d)) return;
+    if (!load_entry(d, kStateFrame, entry)) return skip("state_21238_*.bin fehlt unter " + d.dir.string());
+    const game::GameData data(std::move(rom), Sram{});
+    FightRun run(data, d, kStateFrame, entry, false);
+    if (!run.playable()) return check(false, "Spiel auf Karte 70 ab Bild 21238");
+    Tallies tallies;
+    while (run.frame() < kLastRandomOnly) {
+        run.step();
+        const auto* want = d.frames.at(run.frame());
+        if (!want) return check(false, std::format("Bild {} fehlt in frames.bin", run.frame()));
+        compare_figures(tallies, run.frame(), run.wram(), *want);
+    }
+    tallies.report();
+}
+
+// Ohne jede Naht, wie das Spiel selbst läuft: ab Prüfpunkt 78 (das Kampfskript ist zu Ende) laufen beide Roboter los,
+// kommen in eine Linie mit dem Jungen, schießen und treffen ihn irgendwann.
+EVERMORE_TEST_DATA(fight_robots_attack_in_play) {
+    auto rom = test::load_europe_rom(rom_dir);
+    if (rom.empty()) return skip("keine Europa-ROM unter " + rom_dir);
+    const auto cp = test::dump_dir(rom_dir, "EVERMORE_ORACLE", "oracle") / "78-kampf-beginn";
+    std::vector<std::uint8_t> wram;
+    PpuState base;
+    bool static_frame = false;
+    std::string err;
+    if (!test::read_file(cp / "wram.bin", wram) || wram.size() != script::kWramSize ||
+        !load_oracle_checkpoint(cp.wstring(), base, static_frame, err))
+        return skip("Prüfpunkt 78 fehlt");
+    const game::GameData data(std::move(rom), Sram{});
+    game::FieldStage stage(data, *data.room(kStartMap), kFirstFreeFrame, wram, base);
+    if (!stage.actors()) return check(false, "Spiel auf Karte 70 ab Prüfpunkt 78");
+    constexpr std::array<std::uint16_t, 2> kRobots = {kRobot2, kRobot3};
+    std::array<int, 2> attacks{}, walked{};
+    std::array<std::uint16_t, 2> was{};
+    int shots = 0;
+    std::uint16_t ring = peek_u16(wram, kRing);
+    for (int i = 0; i < kPlayFrames; ++i) {
+        stage.step(0);
+        const Bytes m = stage.wram();
+        for (std::size_t r = 0; r < kRobots.size(); ++r) {
+            const std::uint16_t now = peek_u16(m, kRobots[r] + 0x78u);
+            attacks[r] += now == kAttacking && was[r] != kAttacking;
+            was[r] = now;
+            walked[r] += peek_u16(m, kRobots[r] + 0x1Au) != peek_u16(wram, kRobots[r] + 0x1Au);
+        }
+        shots += peek_u16(m, kRing) != ring;
+        ring = peek_u16(m, kRing);
+    }
+    const int hp = peek_u16(stage.wram(), kBoy + 0x2Au);
+    check(walked[0] > 0 && walked[1] > 0, "beide Roboter laufen");
+    check(attacks[0] > 0 && attacks[1] > 0,
+          std::format("beide Roboter greifen an: {} und {} Mal, {} Schüsse", attacks[0], attacks[1], shots));
+    check(shots > 0 && hp < 30, std::format("der Junge wird getroffen: {} KP", hp));
+    std::printf("     Zweige ohne Nachbau: %d, zuletzt %s\n", stage.actors()->unsupported(),
+                stage.actors()->last_unsupported().c_str());
 }

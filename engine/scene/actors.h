@@ -191,6 +191,7 @@ public:
 
 private:
     bool lag_carry(script::Vm& vm, int frames);
+    bool spawner_ring(script::Vm& vm);
     void timer_random(script::Vm& vm);
     void pass_random(script::Vm& vm, int frames);
     void apply_palette_requests(script::Vm& vm);

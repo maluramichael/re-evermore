@@ -24,6 +24,8 @@ struct PathTables {
     std::array<std::array<std::uint16_t, 18>, 4> turns{};
     // Streuung der Richtung beim geraden Lauf ohne Weg ($8F:DAB6, Index Zufall & $3E).
     std::array<std::uint16_t, 32> jitter{};
+    // Drehung eines Gegners, der beim Nachladen ausweicht ($8F:DAF6, Index Zufall & $3E).
+    std::array<std::uint16_t, 32> dodge{};
     // Sichtweite des Hundes in Pixeln je Stufe $0B0D ($8F:D7CB).
     std::array<std::uint16_t, 8> dog_sight{};
 };
@@ -48,6 +50,8 @@ std::uint8_t long_axis(std::uint8_t dx, std::uint8_t dy);
 std::uint8_t diagonal(std::uint8_t dx, std::uint8_t dy);
 // $8FA9B6: Richtung zu einem Pixelabstand (Wörter mit Vorzeichen), die längere Achse, schräg nur bei Gleichstand.
 std::uint16_t octant(std::uint16_t dx, std::uint16_t dy);
+// $80AE77: eine der vier Richtungen (0, 4, 8, 12) zu einem Pixelabstand, die längere Achse.
+std::uint16_t quadrant(std::uint16_t dx, std::uint16_t dy);
 
 // $8FA409: eine Zelle weiter in direction ohne Prüfung, die Ebene aus der neuen Zelle.
 void step_blind(PathCell& at, int direction, const CollisionGrid& grid);

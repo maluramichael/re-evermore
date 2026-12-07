@@ -62,6 +62,9 @@ constexpr bool negative16(int v) {  // Bit 15, wie BMI nach LDA
 constexpr bool cmp_negative(int a, int b) {
     return negative16(wrap16(a - b));
 }
+constexpr std::uint16_t abs16(std::uint16_t v) {  // BPL; DEC; EOR #$FFFF
+    return negative16(v) ? wrap16(-v) : v;
+}
 
 inline void write_u16(std::span<std::uint8_t> b, std::size_t at, std::uint16_t v) {
     b[at] = static_cast<std::uint8_t>(v);

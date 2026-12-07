@@ -37,11 +37,9 @@ constexpr std::uint16_t kWaitFrames = 20;  // +$38 nach einem Wurf
 constexpr std::size_t at(ActorWord w) {
     return static_cast<std::size_t>(w);
 }
-constexpr ActorWord kTarget = ActorWord::SpawnArg;      // +$24: auf wen die Figur zielt
 constexpr ActorWord kLastAttacker = ActorWord::Timer;   // +$36
 constexpr ActorWord kAttackerWait = ActorWord::Timer2;  // +$38
 constexpr ActorWord kPending = ActorWord::Field76;      // +$76: anstehender Schaden
-constexpr ActorWord kBehaviour = ActorWord::Field78;    // +$78: Zustand der Gegnerlogik
 
 }  // namespace
 
@@ -209,16 +207,17 @@ void Fight::wound(const Blow& blow, const ActorBlock& attacker, std::uint16_t ta
 
 // $8FC114: wer getroffen ist, kennt den Angreifer; Monster derselben Art nehmen ihn auch ins Ziel.
 void Fight::notice(std::uint16_t attacker, std::uint16_t attacker_record, std::uint16_t target) {
-    w16(target + at(kTarget), attacker);
+    w16(target + at(ActorWord::Target), attacker);
     w16(target + at(ActorWord::Partner), attacker);
     const bool monster = target < kBoy;
-    w16(kBoy + at(kTarget), monster ? target : attacker);
-    w16(kDog + at(kTarget), monster ? target : attacker);
+    w16(kBoy + at(ActorWord::Target), monster ? target : attacker);
+    w16(kDog + at(ActorWord::Target), monster ? target : attacker);
     if (!monster) return;
     const std::uint16_t record = r16(target + at(ActorWord::Stats));
     std::size_t n = 0;
     for (std::uint16_t e = r16(kChain); e != 0 && ++n <= kMaxActors; e = r16(e + at(ActorWord::Next)))
-        if (r16(e + at(ActorWord::Stats)) == record && record != attacker_record) w16(e + at(kTarget), attacker);
+        if (r16(e + at(ActorWord::Stats)) == record && record != attacker_record)
+            w16(e + at(ActorWord::Target), attacker);
 }
 
 std::uint16_t Fight::suffer(std::uint16_t address, ActorBlock& block) {
@@ -246,7 +245,7 @@ std::uint16_t Fight::suffer(std::uint16_t address, ActorBlock& block) {
     block.set(ActorWord::State, (block.get(ActorWord::State) & kStateReactionClear) | kStateAction);
     block.set(ActorWord::Flags, wrap16(block.get(ActorWord::Flags) & ~kFlagsLoop));
     if (address >= kBoy) block.set(ActorWord::Flags14, block.get(ActorWord::Flags14) | kFlags14Hurt);
-    block.set(kBehaviour, 0);
+    block.set(ActorWord::Behaviour, 0);
     return stats(block.get(ActorWord::Stats)).reaction;
 }
 
@@ -256,7 +255,7 @@ std::uint16_t Fight::evade(ActorBlock& block) {
         combat::evasion(block.get(ActorWord::Speed), block.get(ActorWord::Hp), stats(block.get(ActorWord::Stats)));
     if (dodge.miss_sign) unsupported_ = "Anzeige daneben ($90D87B)";
     if (dodge.action == 0) return 0;
-    block.set(kBehaviour, 0);
+    block.set(ActorWord::Behaviour, 0);
     block.set(ActorWord::State, block.get(ActorWord::State) | kStateAction);  // $90811B
     return dodge.action;
 }
