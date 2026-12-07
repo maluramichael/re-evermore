@@ -74,6 +74,7 @@ EVERMORE_TEST(window_background_shows_behind) {
         w.pump();
         check(w.plan() == ShowPlan::BottomNoActivate, "Plan: hinten ohne Aktivierung");
         check(IsWindowVisible(w.hwnd()) != FALSE, "Fenster gezeigt");
+        check(MonitorFromWindow(w.hwnd(), MONITOR_DEFAULTTONULL) == nullptr, "Fenster auf keinem Bildschirm");
         check(GetForegroundWindow() != w.hwnd(), "Fenster nicht im Vordergrund");
         check(GetActiveWindow() != w.hwnd(), "Fenster nicht aktiv");
     }

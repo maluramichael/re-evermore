@@ -26,7 +26,7 @@ int fitting_scale(int work_w, int work_h, int frame_w, int frame_h, int virt_w =
 enum class ShowPlan {
     Hidden,            // gar nicht zeigen (Tests mit visible = false)
     Normal,            // normal zeigen und aktivieren
-    BottomNoActivate,  // Hintergrundmodus: hinter allen anderen, ohne Aktivierung
+    BottomNoActivate,  // Hintergrundmodus: hinten, außerhalb der Bildschirme, ohne Aktivierung
     TopNoActivate,     // Zuschauerfenster: vorn, aber nicht dauerhaft, ohne Aktivierung
 };
 ShowPlan show_plan(bool visible, bool background, bool spectator = false);

@@ -36,7 +36,13 @@ struct Run {
     DWORD exit_code = 0xFFFFFFFF;
     bool window_seen = false;
     bool window_foreground = false;
+    bool window_on_screen = false;
 };
+
+// Sichtbar für den Benutzer: gezeigt und auf einem Bildschirm.
+bool on_screen(HWND hwnd) {
+    return IsWindowVisible(hwnd) != FALSE && MonitorFromWindow(hwnd, MONITOR_DEFAULTTONULL) != nullptr;
+}
 
 BOOL CALLBACK find_window(HWND hwnd, LPARAM lp) {
     auto* ctx = reinterpret_cast<std::pair<DWORD, HWND>*>(lp);
@@ -75,6 +81,7 @@ Run run_engine(const std::wstring& args, DWORD timeout_ms) {
         if (ctx.second) {
             r.window_seen = true;
             if (GetForegroundWindow() == ctx.second) r.window_foreground = true;
+            if (on_screen(ctx.second)) r.window_on_screen = true;
         }
     }
     if (WaitForSingleObject(pi.hProcess, 0) == WAIT_TIMEOUT) TerminateProcess(pi.hProcess, 99);
@@ -299,6 +306,7 @@ EVERMORE_TEST(app_starts_invisible_and_quits) {
     check(r.exit_code == 0, "Exitcode 0, ist " + std::to_string(r.exit_code));
     check(r.window_seen, "Fenster der Engine gefunden");
     check(!r.window_foreground, "Fenster der Engine nie im Vordergrund");
+    check(!r.window_on_screen, "Fenster der Engine auf keinem Bildschirm");
 }
 
 EVERMORE_TEST(app_rom_exit_codes) {
@@ -427,6 +435,7 @@ struct LauncherRun {
     DWORD exit_code = 0xFFFFFFFF;
     bool dialog_seen = false;
     bool dialog_foreground = false;
+    bool dialog_on_screen = false;
     int controls = -1;  // Bedienelemente der Schaltertabelle, die im gezeigten Dialog da sind
 };
 
@@ -469,6 +478,7 @@ LauncherRun run_launcher(const std::wstring& args) {
         if (ctx.second) {
             r.dialog_seen = true;
             if (GetForegroundWindow() == ctx.second) r.dialog_foreground = true;
+            if (on_screen(ctx.second)) r.dialog_on_screen = true;
             // Erst der gezeigte Dialog hat sicher alle Kinder.
             if (IsWindowVisible(ctx.second)) r.controls = count_controls(ctx.second);
         }
@@ -488,6 +498,7 @@ EVERMORE_TEST(launcher_starts_invisible_and_quits) {
     check(r.exit_code == 0, "Launcher: Exitcode 0, ist " + std::to_string(r.exit_code));
     check(r.dialog_seen, "Launcher: Dialog gefunden");
     check(!r.dialog_foreground, "Launcher: Dialog nie im Vordergrund");
+    check(!r.dialog_on_screen, "Launcher: Dialog auf keinem Bildschirm");
     check(r.controls == static_cast<int>(std::size(launcher::kSwitchControls)),
           "Launcher: jedes Bedienelement der Schaltertabelle im Dialog, gefunden " + std::to_string(r.controls));
 }

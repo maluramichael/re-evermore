@@ -88,7 +88,8 @@ Window::Window(const WindowOptions& options) : options_(options) {
         case ShowPlan::BottomNoActivate:
             // Nicht ShowWindow: das erste ShowWindow eines Prozesses ersetzt Windows durch die Startangabe des
             // Aufrufers (aus der Shell SW_SHOWNORMAL) und aktiviert dann doch (HANDBUCH.md Abschnitt 18).
-            SetWindowPos(hwnd_, HWND_BOTTOM, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW);
+            SetWindowPos(hwnd_, HWND_BOTTOM, kBackgroundPos, kBackgroundPos, 0, 0,
+                         SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW);
             break;
         case ShowPlan::TopNoActivate:
             SetWindowPos(hwnd_, HWND_TOP, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW);
