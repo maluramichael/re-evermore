@@ -38,8 +38,12 @@ if ($Version) {
 	cmake -S $repo -B $build "-DEVERMORE_VERSION=$Version" | Out-Null
 	if ($LASTEXITCODE -ne 0) { throw "CMake-Konfiguration fehlgeschlagen" }
 }
-cmake --build $build --config Release -- /m:4 /nologo /v:minimal
-if ($LASTEXITCODE -ne 0) { throw "Build fehlgeschlagen" }
+# Höchstens zwei schwere Builds gleichzeitig auf dem Rechner, auch über Projekte hinweg (HANDBUCH.md Abschnitt 1).
+$gate = [System.Threading.Semaphore]::new(2, 2, "re-build")
+if (-not $gate.WaitOne(1800000)) { throw "nach 30 min noch zwei andere Builds: später erneut" }
+try { cmake --build $build --config Release -- /m:4 /nologo /v:minimal; $built = $LASTEXITCODE }
+finally { $null = $gate.Release(); $gate.Dispose() }
+if ($built -ne 0) { throw "Build fehlgeschlagen" }
 
 New-Item -ItemType Directory -Force $bin | Out-Null
 foreach ($exe in "app/Release/evermore.exe", "launcher/Release/re-evermore-launcher.exe", "tests/Release/evermore_test.exe", "setup/Release/re-evermore-setup.exe") {
