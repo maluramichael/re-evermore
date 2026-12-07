@@ -174,10 +174,12 @@ void ScriptMap::step(std::uint16_t buttons) {
 void ScriptMap::begin_pass() {
     vm_.count_tick();
     pass_begins();
-    // $8EE41F: der Junge ist im vorigen Durchlauf gefallen. $143E liest in der ROM nur diese Stelle, das Original
-    // wartet also auch auf den nächsten Durchlauf. Den gibt es aus Pausen und Knopfwarten der Texte ($8CA5E2, $8CA62C),
-    // aber nicht aus den Bildwarten; ein angefordertes Ringmenü geht vorher auf ($8EE4D9 vor $8EE514), wie hier
-    // ring_pass().
+    // $8EE41F: der Junge ist im vorigen Durchlauf gefallen. Gelesen wird $143E nur hier (Bytesuche der ROM nach
+    // absoluten, indizierten und langen Zugriffen), das Original wartet also auch auf den nächsten Durchlauf. Den gibt
+    // es aus Pausen und Knopfwarten der Texte ($8CA5E2, $8CA62C), aber nicht aus den Bildwarten; ein angefordertes
+    // Ringmenü geht vorher auf ($8EE4D9 vor $8EE514), wie hier ring_pass(). Abweichung am Ende mit Neuversuch: das
+    // Original kehrt zurück ($8EE3EC: RTL) und beendet den unterbrochenen Text und Durchlauf bei schwarzem Bild, bevor
+    // es die Karte verlässt ($8EE518); die Engine geht gleich weiter.
     const std::uint16_t down = vm_.r16(kGameOverRequest);
     if (!over_ && down != 0 && down != 0xFFFF) start_game_over();
 }

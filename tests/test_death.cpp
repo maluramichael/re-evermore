@@ -760,8 +760,15 @@ EVERMORE_TEST_DATA(death_again_after_a_retry) {
     map = map_of(flow.scene());
     if (!map) return;
     const std::uint16_t x = word(map->script().mem, kBoy + kX);
-    for (int i = 0; i < 20; ++i) flow.step(pad(Pad::Left));
-    check(word(map_of(flow.scene())->script().mem, kBoy + kX) < x, "und der Junge läuft");
+    const std::uint16_t dog_x = word(map->script().mem, kDog + kX), dog_y = word(map->script().mem, kDog + kY);
+    for (int i = 0; i < 60; ++i) flow.step(pad(Pad::Left));
+    for (int i = 0; i < 60; ++i) flow.step(0);
+    map = map_of(flow.scene());
+    if (!map) return check(false, "noch auf der Karte");
+    check(word(map->script().mem, kBoy + kX) < x, "und der Junge läuft");
+    check(word(map->script().mem, kDog + kX) != dog_x || word(map->script().mem, kDog + kY) != dog_y,
+          std::format("der Hund läuft auch: von {}/{} nach {}/{}", dog_x, dog_y, word(map->script().mem, kDog + kX),
+                      word(map->script().mem, kDog + kY)));
     check(flow.report().halt.empty(), "kein Halt: " + flow.report().halt);
 }
 
@@ -945,7 +952,8 @@ EVERMORE_TEST_DATA(death_boy_in_jungle_matches_recording) {
               std::format("neues Spiel ${:04X}: {:X}, Original {:X}", at, word(got, at), expected));
     }
     // Das neue Spiel sieht aus wie im Original: Todesskript wieder an der Figur, Palettenpuffer, Farben und Bild.
-    for (const std::size_t at : {kBoy + kDeathScript, kBoy + kTalk, kDog + kTalk})
+    // $22EA/$22EB: die Flags $493-$495, die $8EE3CB setzt, hat das neue Spiel wieder gelöscht; $499 steht.
+    for (const std::size_t at : {kBoy + kDeathScript, kBoy + kTalk, kDog + kTalk, kEndFlags})
         check(word(got, at) == word(want, at),
               std::format("neues Spiel ${:04X}: {:X}, Original {:X}", at, word(got, at), word(want, at)));
     for (int i = 0; i < 40; ++i) flow.step(0);
