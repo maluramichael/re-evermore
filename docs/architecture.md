@@ -21,11 +21,10 @@ app/ launcher/ setup/          programs: evermore.exe, launcher, installer
   engine/game                  session, game loop, flow of scenes, save slots, dev tools
   engine/scene  engine/debug   scenes (boot, name entry, load menu, intro, field), overlay and slot menu
   engine/script engine/sprite  script VM, actors, animation VM, sprite output
-  engine/menu                  ring menu state, above text, driven by the map scene
-  engine/text   engine/world   text and windows, maps, movement and collision
-  engine/combat                combat rules, no state of their own
-  engine/gfx    engine/audio   PPU renderer, sound driver port (APU)
-  engine/platform              window, Direct3D 11 presenter, audio out
+  engine/platform engine/menu  window, Direct3D 11 presenter, audio out; ring menu state
+  engine/gfx    engine/text    PPU renderer and map drawing, text and windows
+  engine/audio                 sound driver port (APU)
+  engine/world  engine/combat  maps, movement and collision; combat rules without state of their own
   engine/codec  engine/rom  engine/save  engine/core
 ```
 
