@@ -257,7 +257,7 @@ private:
         int rows;  // so hoch steht das Fenster noch
         std::function<void()> then;
     };
-    std::optional<Closing> closing_;           // ein gerahmtes Fenster fährt zu
+    std::optional<Closing> closing_;  // ein gerahmtes Fenster fährt zu
     // Auswahl im Textfenster ($8CAB84): gewählte Zeile; je Bild eine Runde mit eigener Tastenwiederholung.
     struct Choosing {
         int line = 0;

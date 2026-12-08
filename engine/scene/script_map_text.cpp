@@ -172,7 +172,8 @@ void ScriptMap::choice_pass() {
     const std::uint16_t keys = c.repeat.update(peek_u16(vm_.mem, kPadLatchAddress) & 0xDF00);
     const auto lines = static_cast<int>(text_.window.choices.size());
     const bool back = (keys & kBack) != 0, on = !back && (keys & kOn) != 0;
-    const bool cancel = !back && !on && (keys & static_cast<std::uint16_t>(Pad::Y)) != 0, pick = !back && !on && !cancel && (keys & static_cast<std::uint16_t>(Pad::B)) != 0;
+    const bool cancel = !back && !on && (keys & static_cast<std::uint16_t>(Pad::Y)) != 0,
+               pick = !back && !on && !cancel && (keys & static_cast<std::uint16_t>(Pad::B)) != 0;
     if (back || on) {
         play_sound(kMoveSound);
         choice_pointer(false);

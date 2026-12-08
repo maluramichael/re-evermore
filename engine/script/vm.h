@@ -139,11 +139,11 @@ private:
 
     Bytes rom_;  // nicht besitzende Sicht: die ROM muss länger leben als die VM
     std::array<Op, 256> ops_{};
-    std::uint16_t slot_ = 0;            // $7E
-    std::uint16_t index_ = 0;           // $80: Stelle in der Liste
-    std::uint32_t pc_ = 0;              // $82-$84
-    std::uint16_t list_end_ = 0;        // $86
-    bool save_pc_ = true;               // $83 != 0
+    std::uint16_t slot_ = 0;      // $7E
+    std::uint16_t index_ = 0;     // $80: Stelle in der Liste
+    std::uint32_t pc_ = 0;        // $82-$84
+    std::uint16_t list_end_ = 0;  // $86
+    bool save_pc_ = true;         // $83 != 0
     std::optional<std::uint16_t> answer_;
     bool redo_ = false;                 // der laufende Befehl wartet auf die Auswahl und läuft neu
     bool suspended_ = false;            // Läufer steht in einem Befehl, der Durchläufe ausführt

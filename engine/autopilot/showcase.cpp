@@ -79,10 +79,10 @@ private:
     Window window_;
     game::TickWaiter waiter_;
     const std::chrono::steady_clock::time_point begin_ = std::chrono::steady_clock::now();
-    const int hz_;    // Logikbilder je Sekunde im Originaltempo
-    double due_ = 0;  // wann das nächste dran ist, ab begin_
+    const int hz_;     // Logikbilder je Sekunde im Originaltempo
+    double due_ = 0;   // wann das nächste dran ist, ab begin_
     double next_ = 0;  // über 2x: frühestens dann wird wieder gezeichnet
-    int held_ = 0;  // gedrückte Tempotaste: 1 schneller, -1 langsamer
+    int held_ = 0;     // gedrückte Tempotaste: 1 schneller, -1 langsamer
 };
 
 }  // namespace
