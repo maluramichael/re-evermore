@@ -86,7 +86,8 @@ void ScriptMap::install_heal_op() {
         const bool one = v.r16(kSingle) != 0;
         if (one) v.w16(kSingle, 0);
         for (const std::uint16_t e : {script::kBoyEntity, script::kDogEntity}) {
-            for (std::uint16_t at = u16(e + kFirst); at < e + kFirst + kSize * kSlots; at = u16(at + kSize)) {
+            for (unsigned slot = e + kFirst; slot < static_cast<unsigned>(e + kFirst + kSize * kSlots); slot += kSize) {
+                const std::uint16_t at = u16(slot);
                 const std::uint16_t id = v.r16(at);
                 if (id == kNone) continue;
                 const std::uint16_t effect = id & 0x7FFF;
