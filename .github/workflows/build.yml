@@ -9,7 +9,7 @@ on:
   push:
     branches: [master]
     tags: ["v*"]
-    paths-ignore: ["docs/**", "**.md", "progress/**"]
+    paths-ignore: ["docs/**", "**.md", "progress/**", "LICENSE", "NOTICE"]
   pull_request:
   workflow_dispatch:
 
@@ -111,5 +111,6 @@ jobs:
           # in Einzelzeichen (gh: "no matches found for `-`", re-sacredgold Lauf 47552019871).
           $noteArgs = @("--generate-notes")
           if (Test-Path $notes) { $noteArgs = @("--notes-file", $notes) }
-          gh release create $env:GITHUB_REF_NAME ".local/bin/$env:PROJECT-setup.exe" --title "$env:PROJECT $version" @noteArgs
+          # LICENSE und NOTICE als eigene Assets: Apache-2.0 verlangt beide bei jeder Weitergabe.
+          gh release create $env:GITHUB_REF_NAME ".local/bin/$env:PROJECT-setup.exe" LICENSE NOTICE --title "$env:PROJECT $version" @noteArgs
           if ($LASTEXITCODE -ne 0) { throw "gh release create fehlgeschlagen" }

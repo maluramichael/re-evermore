@@ -74,14 +74,24 @@ function Invoke-Tests([string]$mode) {
 	# Nie unbegrenzt warten: wer eine Sperre nie freigibt, hinge sonst den Hook für immer.
 	$mutex = $null; $locked = $false
 	if ($BuildLock) {
-		$mutex = [System.Threading.Mutex]::new($false, $BuildLock)
-		try { $locked = $mutex.WaitOne(300000) } catch [System.Threading.AbandonedMutexException] { $locked = $true }
-		if (-not $locked) { throw "Build-Sperre $BuildLock nach 5 min noch belegt: ein anderer Build läuft. Nichts gebaut, später erneut starten." }
+		# Hat ein erhöhter Prozess (Build aus einer SSH-Sitzung) die Sperre angelegt, darf ein normaler sie nicht öffnen
+		# ("Access to the path ... is denied"): warten, bis sie weg ist, im selben 5-min-Rahmen (re-sacredgold).
+		$until = (Get-Date).AddMinutes(5)
+		while (-not $mutex) {
+			try { $mutex = [System.Threading.Mutex]::new($false, $BuildLock) }
+			catch [System.UnauthorizedAccessException] {
+				if ((Get-Date) -gt $until) { throw "Build-Sperre $BuildLock gehört seit 5 min einem erhöhten Prozess (Build aus SSH?): später erneut" }
+				Start-Sleep -Seconds 5
+			}
+		}
+		$left = [int][Math]::Max(0, ($until - (Get-Date)).TotalMilliseconds)
+		try { $locked = $mutex.WaitOne($left) } catch [System.Threading.AbandonedMutexException] { $locked = $true }
+		if (-not $locked) { $mutex.Dispose(); throw "Build-Sperre $BuildLock nach 5 min noch belegt: später erneut, nicht an der Grenze vorbei bauen" }
 	}
 	$gate = [System.Threading.Semaphore]::new(2, 2, "re-build")
 	$gated = $gate.WaitOne(1800000)
 	if (-not $gated) {
-		if ($locked) { $mutex.ReleaseMutex() }
+		$gate.Dispose(); if ($locked) { $mutex.ReleaseMutex() }; if ($mutex) { $mutex.Dispose() }
 		throw "nach 30 min noch zwei andere Builds auf dem Rechner. Nichts gebaut, später erneut starten."
 	}
 	# -k 0: alle Fehler eines Laufs zeigen, nicht nur den ersten.
