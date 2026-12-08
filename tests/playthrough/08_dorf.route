@@ -1,0 +1,12 @@
+# Der Hinterhalt der Raptoren auf Karte 92 und das Dorf (Karte 81). Die Niederlage gehört zur Geschichte: ein paar
+# Schritte in den Hinterhalt, die Texte weiter, dann abwarten. Im Dorf die Frage zum Speichern mit "No thanks".
+step 12
+walk 232 200 y until frames 200 limit=600
+press b until frames 600 limit=700
+wait map 81 limit=90000
+press b until word 061f 2 limit=20000
+shot dorf-frage
+press down until frames 4 limit=100
+press b until frames 120 limit=200
+press b until control limit=20000
+shot dorf-kontrolle

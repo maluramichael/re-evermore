@@ -16,7 +16,8 @@ Der Weg in Spielreihenfolge, so weit die Engine ihn hat. Beleg je Schritt: **gef
 | 10 | Südlicher Dschungel: mit gehaltenem L oder R läuft der Hund zu einer Stelle, an der es etwas zu finden gibt (Knopf B davor) | Orakel (Hund), Skript (Fundstellen) |
 | 11 | Nach Norden, dann Nordosten zum Ausgang (Kartenpixel x 752 bis 815, y 80 bis 111). Pflanzen lassen sich umgehen, Fliegern kaum. Der Ausgang am Westrand führt nur zur Hütte des Alchemisten | gefahren, Komplettlösung, Skript |
 | 12 | Karte der Raptoren (92): kurze Szene, dann steuert der Spieler wieder | gefahren |
-| 13 | Nach Norden: Hinterhalt von vier Raptoren, danach oben hinaus ins Dorf | Skript, noch nicht gebaut |
+| 13 | Nach Norden in den Hinterhalt der Raptoren. Die Niederlage gehört zur Geschichte; ohne Gegenwehr dauert sie einige Minuten, weil die Raptoren lange in den Büschen hocken | gefahren, Orakel |
+| 14 | Im Dorf die Texte weiter; bei "you can save your game" vorerst "No thanks" (das Speichermenü fehlt noch) | gefahren |
 
 ## Quellen
 

@@ -218,8 +218,19 @@ bool carry_on(Monster& m) {
     return (m.r16(kOldFlags) & kBumped) && m.block.word(kAnimTicks) >= kStuckTicks;
 }
 
+// $8FD718: auf Befehl (Typ $0A, oder $0EB8 Bit 1): am Entscheidungsbefehl dem Ziel +$24 nach, ohne Ziel heim oder
+// umherlaufen; sonst dem Weg folgen und, wenn er angestoßen ist, stehen.
+void commanded(Monster& m, std::uint8_t opcode) {
+    if (opcode != kOpDecide) {
+        if (carry_on(m)) stand_a_while(m, true);
+        return;
+    }
+    if (m.get(ActorWord::Target) != 0) return approach(m);
+    if (!leashed(m)) idle(m);
+}
+
 void think(Monster& m, std::uint8_t opcode) {
-    if (m.r16(kOldState) & kStateCommanded) return m.actors.note("Gegner auf Befehl ($8FD718)");
+    if (m.r16(kOldState) & kStateCommanded) return commanded(m, opcode);
     if (opcode != kOpDecide && m.state() != 0) {
         // Auf dem Weg zum Ziel prüft er in jedem Bild Ziel und Schuss.
         if (m.state() == kApproach) {
@@ -291,6 +302,8 @@ void ScriptSteering::enemy(FieldActors& actors, std::uint16_t actor, ActorBlock&
     Monster m{actors, actor, block, c, figure, path};
     if (type == kEnemyRooted) {
         rooted(m);
+    } else if (type == kEnemyCommanded) {
+        commanded(m, opcode);
     } else {
         if (type == kEnemyFlyer) flutter(m);
         think(m, opcode);

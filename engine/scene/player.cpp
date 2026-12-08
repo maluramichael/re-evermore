@@ -336,7 +336,8 @@ void FieldActors::control(std::uint16_t address, ActorBlock& b) {
     // $8FCFF3: gesteuert über die Tasten; der Hund als Spielerfigur ($8FCE61) und alle anderen Ziele der Sprungtabelle
     // $8FCB75 fehlen.
     const auto type = static_cast<std::uint8_t>(record(b.get(ActorWord::Stats), kRecType));
-    if ((type == kEnemyWalker || type == kEnemyRooted || type == kEnemyFlyer) && address < kBoy && steering_)
+    const bool figure = type == kEnemyWalker || type == kEnemyRooted || type == kEnemyFlyer || type == kEnemyCommanded;
+    if (figure && address < kBoy && steering_)
         return steering_->enemy(*this, address, b, type, rom_.byte(b.script()));
     if (type == kTypePlayer && address == controlled && address == kBoy) return player_input(b);
     if (type == kTypeDog && address != controlled && steering_)

@@ -18,6 +18,7 @@ namespace {
 
 // Tasten, die Pausen und Wartestellen im Text beenden ($8CA5EF, $8CA608).
 constexpr std::uint16_t kConfirmButtons = Pad::B | Pad::Y | Pad::Start | Pad::A | Pad::X;
+constexpr std::uint16_t kChoiceCount = 0x061F;  // Zahl der Antworten, bis eine gewählt ist
 
 // $8CB2F2: Breite * Höhe * 16 Byte Kacheln, je voller Block von $800 Byte ein Bild.
 int window_clear_frames(int width, int height) {
@@ -46,6 +47,7 @@ void ScriptMap::sync_text_to_vm() {
     vm_.w16(kTextWindows + kTextX, u16(text_.window.x));
     vm_.w16(kTextWindows + kTextY, u16(text_.window.y));
     vm_.w16(kTextWindows + kTextFlags, u16(text_.window.flags));
+    vm_.w16(kChoiceCount, u16(static_cast<unsigned>(text_.window.choices.size())));
 }
 
 bool ScriptMap::framed_window() const {
@@ -185,6 +187,7 @@ void ScriptMap::choice_pass() {
     take_buttons(vm_.mem, kAll);
     vm_.answer(pick ? static_cast<std::uint16_t>(c.line) : std::uint16_t{0xFFFF});
     text_.window.choices.clear();
+    vm_.w16(kChoiceCount, 0);
     choosing_.reset();
     continue_pass();
 }

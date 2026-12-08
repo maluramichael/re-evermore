@@ -297,8 +297,8 @@ Suffered Fight::suffer(std::uint16_t address, ActorBlock& block, bool immortal) 
     if (w.hp != 0 && (w.flags & combat::kHitDelay) && (block.get(ActorWord::Talk) & kHitScript))
         out.script = block.get(ActorWord::NpcScript);  // $8FC1B0
     combat::WoundResult r = combat::suffer(w);
-    // Im Hinterhalt der Raptoren führt die Niederlage weiter (ins Dorf): auch mit God-Mode nicht abfangen.
-    if (immortal && address >= kBoy && w.hp != 0 && r.hp == 0 && block.get(ActorWord::NpcScript) != kStoryDefeat) {
+    // Im Hinterhalt der Raptoren führt die Niederlage weiter (ins Dorf): dort fängt God-Mode niemanden ab.
+    if (immortal && address >= kBoy && w.hp != 0 && r.hp == 0 && r16(kBoy + at(ActorWord::NpcScript)) != kStoryDefeat) {
         r.hp = 1;
         out.spared = true;
     }
