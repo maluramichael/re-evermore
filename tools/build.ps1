@@ -7,8 +7,8 @@
 param([switch]$NoTest, [string]$Roms = "", [string]$Version = "", [string]$Filter = "")
 $ErrorActionPreference = "Stop"
 # Drosselung (der Rechner wird nebenher benutzt): Build und Test mit niedriger Priorität (Kindprozesse erben sie) und höchstens
-# ein Build samt Test zur Zeit auf dem Rechner, auch über mehrere Worktrees und Agents. Die Sperre gibt Windows frei,
-# wenn dieser Prozess endet; ein Abbruch hinterlässt sie verlassen, das wird abgefangen. Nie unbegrenzt warten (der
+# ein Build zur Zeit auf dem Rechner, auch über mehrere Worktrees und Agents. Die Sperre ist direkt nach dem Build
+# wieder frei (bei Fehlern gibt Windows sie mit dem Prozessende frei); ein Abbruch hinterlässt sie verlassen, das wird abgefangen. Nie unbegrenzt warten (der
 # Pre-Push-Hook ruft dieses Skript) und nie ohne die Sperre bauen: nach der Wartezeit Abbruch.
 (Get-Process -Id $PID).PriorityClass = 'BelowNormal'
 $buildLock = [System.Threading.Mutex]::new($false, 'Global\re-evermore-build')
@@ -51,6 +51,8 @@ foreach ($exe in "app/Release/evermore.exe", "launcher/Release/re-evermore-launc
 	try { Copy-Item (Join-Path $build $exe) $bin -Force }
 	catch { throw "$(Split-Path -Leaf $exe) läuft gerade und ist gesperrt: schließen, dann neu bauen" }
 }
+# Frei vor den Tests: wer dieses Skript im selben Prozess ruft, läuft danach minutenlang weiter (HANDBUCH.md 26).
+$buildLock.ReleaseMutex()
 Write-Host "gebaut: $bin/evermore.exe, $bin/re-evermore-launcher.exe, $bin/evermore_test.exe, $bin/re-evermore-setup.exe"
 
 if (-not $NoTest) {
