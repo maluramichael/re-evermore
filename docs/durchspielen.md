@@ -36,7 +36,7 @@ Eine **bekannte Lücke** steht in der Routendatei ihres Abschnitts (`gap <meldun
 | `05_kampf` | beide Guardbots, Siegesszene | S7 | 22103 |
 | `06_flucht` | zweite Welle, Fluchtkapsel, Flug, Absturz, Dschungel, ein paar Schritte | S9, S10 | 25754 |
 | `07_raptoren` | Weg aus dem südlichen Dschungel, Karte der Raptoren bis zur Kontrolle | S11 | 27093 |
-| `08_dorf` | Hinterhalt der Raptoren bis zur Niederlage, Dorf, "No thanks" zum Speichern, Kontrolle | S12 | 52886 |
+| `08_dorf` | Hinterhalt der Raptoren bis zur Niederlage, Dorf, Speichern mit "Sure", Kontrolle | S12 | 52886 |
 
 Der ganze Lauf braucht rund 10 Sekunden, auf einem voll ausgelasteten Rechner mehrere Minuten. Hilfen: keine. God-Mode ist im Test eingeschaltet und hat nie eingegriffen; im Hinterhalt, dessen Niederlage zur Geschichte gehört, fängt er niemanden ab.
 
@@ -49,7 +49,7 @@ Auf dem Weg des Autopiloten keine. Das sagt nur etwas über diesen Weg: daneben 
 | Meldung zur neuen Waffenstufe (`$8F973A`) | wird als Zweig ohne Nachbau gemeldet |
 | Stufenaufstieg (`$8F8310`, `$8F84E5`) | wird als Zweig ohne Nachbau gemeldet |
 | Meldung zum Geld (`$8F8692`) | wird als Zweig ohne Nachbau gemeldet |
-| Speichermenü (Befehl `$8C`, Antwort "Sure" im Dorf) | das Skript hält an; "No thanks" führt weiter |
+| Rückfrage vor dem Überschreiben eines Spielstands | eigene, noch nicht gemessene Anordnung |
 
 ## Gefunden
 

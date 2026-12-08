@@ -70,8 +70,13 @@ FieldStage::FieldStage(const GameData& data, const Room& room, int frame, std::s
     start_.first_frame = frame;
     start_.song = start_.inherited_song = wram[ScriptMap::kSong];
     if (player_has_control(wram)) {
-        start_play(std::make_shared<const Entry>(
-            Entry{&data, {wram.begin(), wram.end()}, from_dump(data, room, wram, base), frame, start_.song, false}));
+        start_play(std::make_shared<const Entry>(Entry{&data,
+                                                       {wram.begin(), wram.end()},
+                                                       from_dump(data, room, wram, base),
+                                                       frame,
+                                                       start_.song,
+                                                       false,
+                                                       data.sram()}));
         return;
     }
     Field field = restored_field(room, wram);
@@ -102,6 +107,7 @@ void FieldStage::start_play(std::shared_ptr<const Entry> entry) {
     play_ = std::make_unique<ScriptMap>(
         data.rom(), [&data](int map) { return data.room(map); }, entry_->memory, entry_->map, entry_->frame,
         data.ring_tables(), data.name_entry(), data.flight());
+    play_->set_save_ram(entry_->sram, [&data](const Sram& ram) { data.keep_save(ram); });
     start_.song = start_.inherited_song = entry_->inherited_song;
     handed_over_ = entry_->handed_over;
 }
@@ -137,7 +143,8 @@ std::unique_ptr<FieldStage> FieldStage::after_script(const GameData& data, const
     const bool same_map = carry.map && &carry.map->field.room() == &room && player_has_control(wram);
     if (!same_map) return std::make_unique<FieldStage>(data, room, frame, wram, base);
     const int song = wram[ScriptMap::kSong];
-    auto entry = std::make_shared<const Entry>(Entry{&data, std::move(wram), *carry.map, frame, song, true});
+    auto entry =
+        std::make_shared<const Entry>(Entry{&data, std::move(wram), *carry.map, frame, song, true, data.sram()});
     return std::unique_ptr<FieldStage>(new FieldStage(std::move(entry)));
 }
 

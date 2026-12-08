@@ -316,10 +316,60 @@ EVERMORE_TEST_DATA(e2e_jungle_exit_matches_oracle) {
                       d.jungle.bad(), d.jungle.first()));
 }
 
+namespace {
+
+// Weiter im Dorf (Karte 81): die Frage zum Speichern, das Speichermenü und der geschriebene Platz, Eingaben und
+// Durchläufe aus fight/village.
+void village_and_save(E2eRun& run, E2eData& d, const GameData& data, const std::string& rom_dir,
+                      const std::filesystem::path& out_dir) {
+    constexpr int kSlack = 600, kLastAsked = 143, kSavedAt = 142, kBack = 143;
+    const auto village =
+        evermore::test::dump_dir(rom_dir, "EVERMORE_VILLAGE", std::filesystem::path("fight") / "village");
+    const std::vector<Checkpoint> asked = evermore::test::list_checkpoints(village / "oracle");
+    d.field_clock = evermore::test::PassClock::from_passes(
+        evermore::test::dump_dir(rom_dir, "EVERMORE_VILLAGE_TRACE", std::filesystem::path("field") / "trace-village") /
+        "passes.txt");
+    if (asked.empty() || d.field_clock.empty() || !read_trace(village / "oracle" / "trace.csv", d.trace))
+        return skip("fight/village oder field/trace-village fehlt (docs/slice.md)");
+    for (const Checkpoint& c : asked) {
+        if (c.number > kLastAsked) break;
+        const bool reached = run.run_to_field(c.frame, c.frame + kSlack);
+        std::printf("     %s: Bild %d, Original %d\n", c.name.c_str(), run.scene().frame(), c.frame);
+        if (!reached) {
+            check(false, c.name + ": erreicht; " + run.halt());
+            break;
+        }
+        const Result r = compare(run.picture(), c, out_dir);
+        // Zurück auf der Karte nur die Steuerung. Offen: der Hund steht anders (für Karte 81 gibt es keinen
+        // Zufallsmitschnitt), und das Original hat danach Farben in vier Sprite-Zeilen, die hier niemand benutzt.
+        if (c.number == kBack) {
+            const auto m = evermore::test::scene_memory(run.scene());
+            check(!m.empty() && m[0x2F28] == 0 && m[0x2F29] == 0, "nach dem Speichern steuert der Spieler wieder");
+            continue;
+        }
+        check(r.counted_pixels == 0,
+              std::format("{:02}-{}: {} Pixel anders;{}", c.number, c.name, r.counted_pixels, r.memory.text));
+        if (c.number != kSavedAt) continue;
+        // Klangoption, letzter Platz und Platz 1 samt Prüfsumme wie die SRAM des Originals.
+        std::vector<std::uint8_t> want;
+        const std::size_t end = kSlotOffset[1];
+        if (!evermore::test::read_file(c.dir / "sram.bin", want) || want.size() < end) continue;
+        const auto& got = data.sram().bytes;
+        std::size_t bad = 0, first = 0;
+        for (std::size_t i = 1; i < end; ++i)
+            if (got[i] != want[i] && bad++ == 0) first = i;
+        check(bad == 0,
+              std::format("Spielstand wie die SRAM des Originals: {} Byte anders, zuerst bei ${:03X}", bad, first));
+    }
+    check(run.halt().empty(), "keine Skript-VM hält an: " + run.halt());
+}
+
+}  // namespace
+
 // Der Hinterhalt der Raptoren bis zur Niederlage: Einstieg aus dem Abzug von Prüfpunkt 133, Tasten, Zufall, Wegsuche
 // und Durchläufe aus fight/ambush und field/trace-ambush (docs/slice.md, "Der Hinterhalt").
 EVERMORE_TEST_DATA(e2e_ambush_matches_oracle) {
-    constexpr int kEntry = 133, kSlack = 600, kLoading = 137, kPasses = 13082, kLastAsked = 140;
+    constexpr int kEntry = 133, kSlack = 600, kLoading = 137, kPasses = 13082;
     E2eData d;
     if (!load_e2e_data(rom_dir, d)) return;
     const auto probe = evermore::test::dump_dir(rom_dir, "EVERMORE_AMBUSH", std::filesystem::path("fight") / "ambush");
@@ -368,28 +418,7 @@ EVERMORE_TEST_DATA(e2e_ambush_matches_oracle) {
           std::format("{} Durchläufe (verlangt {}), davon {} anders; zuerst {}", d.jungle.passes(), kPasses,
                       d.jungle.bad(), d.jungle.first()));
 
-    // Weiter im Dorf (Karte 81): die Frage zum Speichern und ihr Zeiger, Eingaben und Durchläufe aus fight/village.
-    const auto village =
-        evermore::test::dump_dir(rom_dir, "EVERMORE_VILLAGE", std::filesystem::path("fight") / "village");
-    const std::vector<Checkpoint> asked = evermore::test::list_checkpoints(village / "oracle");
-    d.field_clock = evermore::test::PassClock::from_passes(
-        evermore::test::dump_dir(rom_dir, "EVERMORE_VILLAGE_TRACE", std::filesystem::path("field") / "trace-village") /
-        "passes.txt");
-    if (asked.empty() || d.field_clock.empty() || !read_trace(village / "oracle" / "trace.csv", d.trace))
-        return skip("fight/village oder field/trace-village fehlt (docs/slice.md)");
-    for (const Checkpoint& c : asked) {
-        if (c.number > kLastAsked) break;
-        const bool reached = run.run_to_field(c.frame, c.frame + kSlack);
-        std::printf("     %s: Bild %d, Original %d\n", c.name.c_str(), run.scene().frame(), c.frame);
-        if (!reached) {
-            check(false, c.name + ": erreicht; " + run.halt());
-            break;
-        }
-        const Result r = compare(run.picture(), c, out_dir);
-        check(r.counted_pixels == 0,
-              std::format("{:02}-{}: {} Pixel anders;{}", c.number, c.name, r.counted_pixels, r.memory.text));
-    }
-    check(run.halt().empty(), "keine Skript-VM hält an: " + run.halt());
+    village_and_save(run, d, data, rom_dir, out_dir);
 }
 
 EVERMORE_TEST_DATA(e2e_flow_matches_oracle) {

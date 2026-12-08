@@ -45,6 +45,10 @@ ScriptMap::ScriptMap(Bytes rom, RoomLookup rooms, std::span<const std::uint8_t> 
     install_actor_ops(vm_, actors_);
     install_heal_op();
     vm_.choose = [this](std::uint16_t first) { return start_choice(first); };
+    vm_.set_op(0x8C, [this](script::Vm& v) {  // SAVE_MENU ($8CE79B): Wort / 3 = Text mit dem Ort
+        open_save_menu(v.fetch16() / 3);
+        return true;
+    });
     actors_.grid = [this] { return grid(); };
 }
 
@@ -107,6 +111,8 @@ std::unique_ptr<ScriptMap> ScriptMap::copy() const {
     c->page_out_ = page_out_;
     c->ring_window_closing_ = ring_window_closing_;
     c->ring_after_message_ = ring_after_message_;
+    c->save_ram_ = save_ram_;
+    c->saved_ = saved_;
     return c;
 }
 
@@ -160,19 +166,21 @@ void ScriptMap::step(std::uint16_t buttons) {
     if (closing_) return close_pass();
     if (opening_) return open_pass();
     if (choosing_) return choice_pass();
-    if (writer_) {
-        text_step_ = advance_text();
-        if (text_step_ == TextStep::Pass) return inner_pass();
-        if (text_step_ == TextStep::Wait) return;
-        writer_.reset();
-        continue_pass();
-        return;
-    }
+    if (script_page_) return script_page_frame();
+    if (writer_) return writer_frame();
     if (ring_pass()) return;
     begin_pass();
     if (over_) return game_over_frame();
     vm_.run_slots();
     after_runner();
+}
+
+void ScriptMap::writer_frame() {
+    text_step_ = advance_text();
+    if (text_step_ == TextStep::Pass) return inner_pass();
+    if (text_step_ == TextStep::Wait) return;
+    writer_.reset();
+    continue_pass();
 }
 
 void ScriptMap::begin_pass() {

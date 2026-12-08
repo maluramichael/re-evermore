@@ -78,7 +78,14 @@ std::unique_ptr<Session> Session::create(SessionOptions o, std::string& error) {
                 return nullptr;
             }
         }
-        const Sram sram = o.sram.empty() ? Sram{} : load_sram(o.sram);
+        // Ohne -sram bekommt nur ein gewöhnlicher Start die eigene Datei: Testläufe mit vorgegebenen Tasten oder
+        // Sprüngen spielen immer ohne Spielstand.
+        s->save_file_ = o.sram;
+        if (s->save_file_.empty() && o.keys.empty() && o.load.empty() && o.start.empty() && !o.room && o.goto_frame < 0)
+            s->save_file_ = o.exe_dir / L"evermore.srm";
+        std::error_code ec;
+        const bool stored = !o.sram.empty() || std::filesystem::exists(s->save_file_, ec);
+        const Sram sram = stored ? load_sram(s->save_file_) : Sram{};
         s->data_ = std::make_unique<GameData>(std::move(o.rom), sram);
         std::string start;
         auto first = first_scene(*s->data_, o.rom_file, o.room, o.start, start, error);
@@ -108,6 +115,23 @@ std::unique_ptr<Session> Session::create(SessionOptions o, std::string& error) {
     return s;
 }
 
+void Session::keep_saves(bool was_loading) {
+    // Das Nachspielen eines Entwicklerplatzes speichert noch einmal, was damals gespeichert wurde: nicht auf die
+    // Platte.
+    if (was_loading || game_->loading()) {
+        written_ = data_->saves();
+        return;
+    }
+    if (data_->saves() == written_ || save_file_.empty()) return;
+    written_ = data_->saves();
+    try {
+        save_sram(save_file_, data_->sram());
+        log_line("Spielstand geschrieben: " + narrow(save_file_.wstring()));
+    } catch (const std::exception& e) {
+        log_line(std::string("Spielstand nicht geschrieben: ") + e.what());
+    }
+}
+
 bool Session::jump(const std::optional<LoadSource>& load, int goto_frame, std::string& error) {
     const auto begin = std::chrono::steady_clock::now();
     if (load) {
@@ -120,6 +144,7 @@ bool Session::jump(const std::optional<LoadSource>& load, int goto_frame, std::s
                 " was not reached (before the starting point or too far), see evermore.log";
         return false;
     }
+    written_ = data_->saves();  // was beim Nachspielen gespeichert wurde, kommt nicht auf die Platte
     log_headless("Sprung", *game_, game_->flow().ticks(), logic_hz_, begin);
     return true;
 }
@@ -149,7 +174,9 @@ void Session::run(Window& window, double quit_after) {
         const auto now = std::chrono::steady_clock::now();
         if (quit_after >= 0 && Seconds(now - begin).count() >= quit_after) break;
         const int due = clock.due();
+        const bool was_loading = game_->loading();
         game_->update(keys, due);
+        keep_saves(was_loading);
         if (due > 0) {
             window.present(game_->picture());
             ++presented;

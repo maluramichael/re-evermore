@@ -408,7 +408,7 @@ Event-Skripte: beobachtete Werte des Skript-Cursors (DP `$82`-`$84`), auf denen 
 
 Grafik und Daten: `assets.csv` im Ablageordner listet jeden Aufruf des Dekompressors `$8C9C22` (Quelle, Ziel, Parameter, Codec) und jede DMA mit ROM-Quelle (Ziel-Register, Größe, VRAM-Wortadresse bzw. CGRAM-Index) mit Framezahl. Kachelsätze der Karten kommen über den Kartenlader aus dem WRAM-Puffer und stehen deshalb nicht als ROM-DMA in der Liste. Beim Öffnen und Schließen jeder Ringmenü-Seite lädt das Spiel die Anordnung von Karte 70 neu (`$A7EB9F` nach `$7FC300`).
 
-## Speicherpunkt und Hund (noch nicht erreicht)
+## Speicherpunkt und Hund
 
 Bis zum Dschungel gibt es keinen Speicherpunkt, und der Hund bekommt keinen Namen (er heißt bis dahin "The Dog", siehe `secret-of-evermore-re/docs/save.md`). Aus den Skripten und Texten des Spiels:
 
@@ -417,7 +417,7 @@ Bis zum Dschungel gibt es keinen Speicherpunkt, und der Hund bekommt keinen Name
 - Speichern: Text 789 ("Well, now that you're both safe in our friendly village... you can save your game! OK? Sure. / No") steht bei `$95D877`, nach den Texten 783-788 ("Are you OK, kid? You took quite a beating out there!", "The raptors got you!", "That's my dog!"). Das ist das Dorf von Fire Eyes nach der Szene mit den Raptoren.
 - Hund benennen: Texte 856-859 ("What's his name?", "His name? It's...", Name, "That's... original.") mit dem Befehl `NAME_INPUT` (`$7F`, Argument 3) direkt nach Text 857 bei `$95DD4F`, ebenfalls im Dorf.
 
-Beides ist der nächste Schritt für das Orakel. Ein Titelmenü mit Spielstand gibt es erst danach; der Speicher-Agent hat das Menü mit einem künstlich geschriebenen Spielstand bereits geprüft (`docs/save.md`, `engine/scene/load_menu.cpp`).
+Der Speicherpunkt ist aufgenommen (Orakel-Schritte 138 bis 143, Karte 81, lokal in `.local/fight/village` und `.local/field/trace-village`): Frage, Speichermenü (141), "Game Saved" (142), zurück auf der Karte (143). `e2e_ambush_matches_oracle` vergleicht 141 und 142 pixelgleich und den geschriebenen Platz Byte für Byte mit der SRAM des Originals. Das Titelmenü mit Spielstand ist mit einem künstlich geschriebenen Spielstand geprüft (`docs/save.md`, `engine/scene/load_menu.cpp`). Hund benennen ist nicht aufgenommen.
 
 ## Geprüft
 
@@ -429,7 +429,10 @@ Beides ist der nächste Schritt für das Orakel. Ein Titelmenü mit Spielstand g
 
 ## Offen
 
-- **Speicherpunkt, Titelmenü mit Spielstand, Laden, Hund benennen:** nicht erreicht, siehe oben. Weg dorthin: der Hinterhalt der Raptoren auf Karte 92, dann das Dorf (Karte 37).
+- **Laden eines Spielstands:** nach "Yes" im Lademenü zeigt die Engine nur die Kartenansicht ohne Figuren (`Flow::field_scene`).
+- **Rückfrage vor dem Überschreiben** im Speichermenü: eigene Anordnung, nicht gemessen.
+- **Nach dem Speichern (143):** der Hund steht anders (kein Zufallsmitschnitt für Karte 81), und vier unbenutzte Sprite-Farbzeilen sind im Original gefüllt.
+- **Hund benennen:** nicht erreicht, siehe oben.
 - **HDMA-Zeilen:** der Dekoder (`decodeHdma`) ist eingebaut, aber ungeprüft, weil der Slice kein HDMA nutzt. "Ab Bildzeile `line`" ist eine Annahme.
 - **Mitten-im-Bild-Schreibzugriffe** sind nur in Reihenfolge erfasst, ohne Zeile.
 - **Zufall im Kampf:** die Rolle von `$0133`-`$0139` im Schaden ist nicht geprüft.

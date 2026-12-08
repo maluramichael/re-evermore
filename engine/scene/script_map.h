@@ -117,6 +117,10 @@ public:
     // Gleiche Szene noch einmal, nullptr, solange ein Befehl auf Bilder wartet oder ein Text läuft: was dann noch
     // aussteht, zeigt auf diese Szene.
     std::unique_ptr<ScriptMap> copy() const;
+    void set_save_ram(const Sram& ram, std::function<void(const Sram&)> saved) {
+        save_ram_ = ram;
+        saved_ = std::move(saved);
+    }
 
     // ScriptHost
     void music(std::uint8_t id) override;
@@ -222,6 +226,9 @@ private:
     void close_pass();
     void open_pass();
     bool start_choice(int first);
+    void open_save_menu(int location_text);
+    void script_page_frame();
+    void writer_frame();  // ein Bild, solange der Textsetzer läuft
     void choice_pointer(bool shown);
     void choice_pass();
     TextStep advance_text();
@@ -264,6 +271,12 @@ private:
         KeyRepeat repeat{0xDF00};
     };
     std::optional<Choosing> choosing_;
+    // Speichermenü ($8C), eigene Kopie der Spielstände: so spielt ein Schnappschuss das Speichern gleich nach; saved_
+    // gibt den Stand nach außen.
+    std::optional<Sram> save_ram_;
+    std::function<void(const Sram&)> saved_;
+    bool script_page_ = false;                             // die offene Seite gehört einem Skriptbefehl, nicht dem Ring
+    std::array<std::uint16_t, 128> colors_before_page_{};  // OBJ-Farben der Karte, für den Rückweg
     std::optional<int> opening_;               // ein gerahmtes Fenster fährt auf: so viele Zeilen kommen als nächste
     const FlightData* flight_data_ = nullptr;  // nur mit Spielerfigur
     std::optional<Flight> flight_;

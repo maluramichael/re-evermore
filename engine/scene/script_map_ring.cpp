@@ -5,6 +5,7 @@
 #include "scene/hud.h"
 #include "scene/script_map.h"
 #include "script/text_box.h"
+#include "text/dialogue.h"
 
 namespace evermore {
 namespace {}  // namespace
@@ -130,11 +131,30 @@ bool ScriptMap::page_frame() {
     return false;
 }
 
+// $8CE79B: ausblenden, Speichermenü, zurück auf die Karte; der Befehl wartet, bis die Seite verlassen ist.
+void ScriptMap::open_save_menu(int location_text) {
+    if (!ring_ || !page_out_ || !save_ram_) return vm_.fail("Speichermenü ($8C) ohne Menübild");
+    page_.emplace(make_save_page(*save_ram_, text_raw(rom_, location_text), [this] { saved_(*save_ram_); }));
+    script_page_ = true;
+    colors_before_page_ = out_.obj_colors();
+    vm_.suspend();
+}
+
+void ScriptMap::script_page_frame() {
+    if (page_frame()) return;
+    script_page_ = false;
+    continue_pass();
+}
+
 // $8EE08B bis $8F87D4: Karte, Fenstersystem und HUD neu, der Ring ist verlassen, anstehende Meldungen sind verworfen.
 void ScriptMap::leave_page() {
-    ring_->leave(vm_.mem);
+    if (!script_page_) ring_->leave(vm_.mem);
     out_.return_from_menu(*field_, page_out_->ppu(), vm_.r16(script::kWindowStyleOption));
-    ring_out_.restore(*field_, vm_.mem, out_);
+    if (script_page_)
+        out_.queue_colors(
+            {ObjColorUpload{ObjPaletteSnes::kFirstColor, {colors_before_page_.begin(), colors_before_page_.end()}}});
+    else
+        ring_out_.restore(*field_, vm_.mem, out_);
     for (const Field::Hud& box : {boy_hud(vm_.mem), dog_hud(vm_.mem)})
         if (box.on) out_.put_hud_box(box);
     script::reset_text_windows(vm_);  // $8CAED7

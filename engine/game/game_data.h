@@ -38,6 +38,12 @@ public:
     const menu::RingRom& ring_tables() const { return ring_; }
     const FlightData& flight() const { return flight_; }
     const Sram& sram() const { return sram_; }
+    // Was die Kartenszene nach dem Speichermenü meldet; die Sitzung bringt es dann auf die Platte.
+    void keep_save(const Sram& ram) const {
+        sram_ = ram;
+        ++saves_;
+    }
+    int saves() const { return saves_; }
     // Mindestens ein gültiger Spielstand: START im Titel führt dann ins Lademenü statt in die Namenseingabe.
     bool any_save() const;
 
@@ -49,7 +55,8 @@ public:
 
 private:
     std::vector<std::uint8_t> rom_;
-    Sram sram_;
+    mutable Sram sram_;
+    mutable int saves_ = 0;
     BootData boot_;
     NameEntryData name_entry_;
     LoadMenuData load_menu_;

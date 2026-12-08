@@ -26,7 +26,7 @@ struct SessionOptions {
     std::optional<int> room;        // -room: Kartenansicht dieser Karte statt Einschalten
     std::string start;              // -start: Prüfpunkt des Orakels
     int logic_hz = 60;              // -hz
-    std::filesystem::path sram;     // -sram: Spielstände (.srm), leer = keine
+    std::filesystem::path sram;     // -sram: Spielstände (.srm), leer = evermore.srm neben der Exe (nur im Fenster)
     std::string keys;               // -keys: Testkanal
     bool skip_intro = false;        // -skipintro: Logo, Titelaufbau und Vorspann überspringen (game/game.h)
     std::filesystem::path exe_dir;  // evermore.ini und Plätze
@@ -67,6 +67,10 @@ private:
     std::unique_ptr<GameAudio> audio_;
     std::unique_ptr<Game> game_;
     std::optional<KeyScript> script_;
+    // Wohin gespeicherte Spiele gehen (leer: nirgends) und wie viele davon schon dort sind.
+    std::filesystem::path save_file_;
+    int written_ = 0;
+    void keep_saves(bool was_loading);
     int logic_hz_ = 60;
     int speed_ = 1;
 };

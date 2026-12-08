@@ -122,6 +122,7 @@ void ScriptMap::start_game_over() {
     writer_.reset();
     button_wait_.reset();
     choosing_.reset();
+    script_page_ = false;
     closing_.reset();
     opening_.reset();
     waits_.clear();

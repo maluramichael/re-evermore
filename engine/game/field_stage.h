@@ -98,6 +98,7 @@ private:
         int frame = 0;
         int inherited_song = 0;
         bool handed_over = false;
+        Sram sram;
     };
     struct View {
         const Room* room = nullptr;

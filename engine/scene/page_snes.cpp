@@ -72,11 +72,12 @@ void PageSnes::show(const PageScreen& screen, Bytes wram) {
     for (const PageFrame& f : screen.frames)
         text_border(mirror_.map(), f.col, f.row, f.cols, f.rows, kTextMapWord, f.selected);
     for (const PageWindow& w : screen.windows) {
-        const WindowPlacement at{w.row, w.col, vram_word(w.slot), 0};
+        const WindowPlacement at{w.row, w.col, w.vram != 0 ? w.vram : vram_word(w.slot), 0};
         text_window_tilemap(w.text, at, mirror_.map());
         text_window_upload(w.text, menu_->win_pattern, at, ppu_.vram);
     }
     if (screen.preview) show_preview(*screen.preview, wram);
+    if (screen.menu_colors) put_palette(ppu_.cgram, 0, menu_->pal_menu_text);
     mirror_.upload(ppu_.vram);
 }
 

@@ -4,6 +4,7 @@
 // Ablauf um sie herum (Blenden, Rückweg) führt scene/field_page, das Bild im SNES-Format baut scene/page_snes.
 // Herleitung: secret-of-evermore-re docs/ring-menu.md ("Seiten") und der Code ab $8D8000.
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <span>
@@ -12,6 +13,7 @@
 
 #include "core/bytes.h"
 #include "menu/ring.h"
+#include "save/sram.h"
 #include "scene/pad.h"
 #include "sprite/anim.h"
 #include "sprite/sprite_rom.h"
@@ -42,6 +44,7 @@ struct PageWindow {
     PageSlot slot = PageSlot::Title;
     int row = 0, col = 0;  // Kacheln
     TextWindow text;
+    int vram = 0;  // VRAM-Wort der Kacheln, 0 = wie die Statusseiten je Struktur
 };
 
 // Was eine Seite außer ihren Figuren zeigt.
@@ -50,6 +53,8 @@ struct PageScreen {
     std::vector<PageWindow> windows;
     // Vorschaukasten der Window Prefs: Fläche (Kacheln) in Muster und Zierrahmen der Einstellung.
     std::optional<PageFrame> preview;
+    // Textfarben des Menüs ($C4:2524) laden, wie Lade- und Speichermenü es tun.
+    bool menu_colors = false;
 
     PageWindow* window(PageSlot slot);
 };
@@ -104,6 +109,8 @@ std::unique_ptr<Page> make_status_page();
 std::unique_ptr<Page> make_weapon_skill_page();
 std::unique_ptr<Page> make_window_prefs_page();
 std::unique_ptr<Page> make_control_prefs_page();
+// Speichermenü ($8C): schreibt in sram, ruft danach saved. location: Ort mit abschließender 0.
+std::unique_ptr<Page> make_save_page(Sram& sram, std::vector<std::uint8_t> location, std::function<void()> saved);
 
 // Bausteine der Seiten (page.cpp).
 
