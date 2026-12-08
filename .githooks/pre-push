@@ -53,6 +53,11 @@ if [ "${RE_CHECK_SKIP:-0}" != 1 ]; then
     if [ -f tools/check.ps1 ]; then
       pwsh -NoProfile -File tools/check.ps1 < /dev/null >&2 || { echo "pre-push: tools/check.ps1 fehlgeschlagen" >&2; exit 1; }
     fi
+    # Keine Datei schlechter als .sauber-basis.json, neue Dateien sauber (HANDBUCH.md Abschnitt 35). clang-tidy nur
+    # über die geänderten .cpp. Nicht in der CI: RE_CHECK_SKIP=1 überspringt es also ganz.
+    if [ -f tools/sauber.py ]; then
+      uv run --no-project python -I tools/sauber.py --gate < /dev/null >&2 || { echo "pre-push: tools/sauber.py --gate: Funde oben abbauen" >&2; exit 1; }
+    fi
     if [ -f tests/test_autopilot.cpp ]; then
       pwsh -NoProfile -File tools/build.ps1 -Filter autopilot < /dev/null >&2 || { echo "pre-push: der Autopilot kommt nicht durch" >&2; exit 1; }
     fi
