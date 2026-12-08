@@ -144,6 +144,51 @@ void ScriptMap::close_pass() {
     continue_pass();
 }
 
+// $8CAB84: Zeiger zeichnen ($8CA960), ein innerer Durchlauf, Tasten ($0104 & $DF00 mit Wiederholung $808838). Hoch und
+// links eine Antwort zurück, runter und rechts eine vor, mit Umlauf; B wählt, Y bricht mit $FFFF ab.
+// ponytail: die Variante ohne Umlauf (Bit 1 von $0621) setzt kein Text bisher und fehlt.
+bool ScriptMap::start_choice(int first) {
+    if (text_.window.choices.empty()) return false;
+    choosing_.emplace();
+    choosing_->line = first < static_cast<int>(text_.window.choices.size()) ? first : 0;
+    choice_pointer(true);
+    return true;
+}
+
+void ScriptMap::choice_pointer(bool shown) {
+    // NOLINTNEXTLINE(bugprone-unchecked-optional-access): nur mit choosing_ gerufen.
+    const TextChoice& at = text_.window.choices[static_cast<std::size_t>(choosing_->line)];
+    text_blit(text_.window, font_, at.glyph, at.x, at.y);
+    if (!shown) text_.window.glyphs.back().style |= kTextErase;
+}
+
+void ScriptMap::choice_pass() {
+    constexpr std::uint16_t kBack = 0x0A00, kOn = 0x0500, kAll = 0xFFF0;
+    constexpr std::uint16_t kMoveSound = 0x0003, kPickSound = 0x0012;
+    // NOLINTNEXTLINE(bugprone-unchecked-optional-access): nur mit choosing_ gerufen.
+    Choosing& c = *choosing_;
+    const std::uint16_t keys = c.repeat.update(peek_u16(vm_.mem, kPadLatchAddress) & 0xDF00);
+    const auto lines = static_cast<int>(text_.window.choices.size());
+    const bool back = (keys & kBack) != 0, on = !back && (keys & kOn) != 0;
+    const bool cancel = !back && !on && (keys & static_cast<std::uint16_t>(Pad::Y)) != 0, pick = !back && !on && !cancel && (keys & static_cast<std::uint16_t>(Pad::B)) != 0;
+    if (back || on) {
+        play_sound(kMoveSound);
+        choice_pointer(false);
+        c.line = (c.line + (back ? lines - 1 : 1)) % lines;
+        choice_pointer(true);
+    }
+    if (!cancel && !pick) return inner_pass();
+    if (pick) {
+        play_sound(kPickSound);
+        choice_pointer(false);
+    }
+    take_buttons(vm_.mem, kAll);
+    vm_.answer(pick ? static_cast<std::uint16_t>(c.line) : std::uint16_t{0xFFFF});
+    text_.window.choices.clear();
+    choosing_.reset();
+    continue_pass();
+}
+
 bool ScriptMap::take_confirm() {
     return take_buttons(vm_.mem, kConfirmButtons) != 0;
 }

@@ -30,6 +30,9 @@ constexpr unsigned kTextRight = 0x20;
 constexpr unsigned kTextSlow = 0x40;
 constexpr unsigned kTextDone = 0x80;
 constexpr unsigned kTextNoWrap = 0x400;
+// Kein Flag des Spiels: dieser Eintrag setzt keine Glyphe, sondern stellt den Grund wieder her ($8CACE6), Breite + 1
+// mal Höhe + 1 Pixel, samt der Schatten der Zeile darüber.
+constexpr unsigned kTextErase = 0x10000;
 
 // Eine gesetzte Glyphe: Bild, Lage in Pixeln im Fenster, Darstellung (kTextNoShadow, kTextInverted, kTextColor3
 // zum Zeitpunkt des Setzens). Fettdruck setzt dieselbe Glyphe zweimal, einen Pixel versetzt.
@@ -38,6 +41,12 @@ struct PlacedGlyph {
     int height = 0, columns = 0;  // der Schrift
     int x = 0, y = 0;
     unsigned style = 0;
+};
+
+// Antwort einer Auswahlfrage (0x8A, 0x8B im Text): hier steht der Zeiger, wenn sie gewählt ist ($061F).
+struct TextChoice {
+    int x = 0, y = 0;
+    int glyph = 0;  // Zeiger-Glyphe 0x60 bzw. 0x61
 };
 
 struct TextWindow {
@@ -52,6 +61,7 @@ struct TextWindow {
     int width = 0;                    // $1C Breite in Kacheln
     int height = 0;                   // $1E Höhe in Kacheln
     std::vector<PlacedGlyph> glyphs;  // in der Reihenfolge des Setzens (spätere überdecken frühere)
+    std::vector<TextChoice> choices;  // Antworten des Textes, bis eine gewählt ist
 };
 
 // Leert das Fenster wie $8CB2F2 (alle Kacheln werden die Hintergrundkachel): keine Glyphen, Schreibposition auf

@@ -44,6 +44,7 @@ ScriptMap::ScriptMap(Bytes rom, RoomLookup rooms, std::span<const std::uint8_t> 
     script::install_common_ops(vm_, *this);
     install_actor_ops(vm_, actors_);
     install_heal_op();
+    vm_.choose = [this](std::uint16_t first) { return start_choice(first); };
     actors_.grid = [this] { return grid(); };
 }
 
@@ -158,6 +159,7 @@ void ScriptMap::step(std::uint16_t buttons) {
     }
     if (closing_) return close_pass();
     if (opening_) return open_pass();
+    if (choosing_) return choice_pass();
     if (writer_) {
         text_step_ = advance_text();
         if (text_step_ == TextStep::Pass) return inner_pass();
@@ -192,6 +194,7 @@ void ScriptMap::after_runner() {
     if (vm_.suspended()) {
         if (writer_ && waits_.empty() && text_step_ == TextStep::Pass) inner_pass();
         if (opening_ && waits_.empty()) open_pass();
+        if (choosing_ && waits_.empty()) inner_pass();
         return;
     }
     end_pass();

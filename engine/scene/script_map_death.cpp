@@ -120,6 +120,7 @@ void ScriptMap::start_game_over() {
     vm_.w16(kGameOverRequest, kRunning);
     writer_.reset();
     button_wait_.reset();
+    choosing_.reset();
     closing_.reset();
     opening_.reset();
     waits_.clear();

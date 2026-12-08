@@ -200,6 +200,18 @@ bool Vm::expr_special(std::uint8_t i) {
             if (r16(x + kEntityRefs) == 0) w16(x + kEntityRefs, 1);
             return set(x, 0);
         }
+        case 0x2C: {  // $8CF040: Auswahl im Textfenster ($8CAB84)
+            if (answer_) {
+                const std::uint16_t v = *answer_;
+                answer_.reset();
+                return set(v, 0);
+            }
+            if (!choose) return false;
+            if (!choose(lo_)) return true;  // ohne Antworten bleibt der Wert
+            redo_ = true;
+            suspend();
+            return set(0, 0);
+        }
         case 0x2E:
             return set(r16(slot_ + kSlotEntity), 0);
         case 0x50:

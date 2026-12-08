@@ -319,7 +319,7 @@ EVERMORE_TEST_DATA(e2e_jungle_exit_matches_oracle) {
 // Der Hinterhalt der Raptoren bis zur Niederlage: Einstieg aus dem Abzug von Prüfpunkt 133, Tasten, Zufall, Wegsuche
 // und Durchläufe aus fight/ambush und field/trace-ambush (docs/slice.md, "Der Hinterhalt").
 EVERMORE_TEST_DATA(e2e_ambush_matches_oracle) {
-    constexpr int kEntry = 133, kSlack = 600, kLoading = 137, kPasses = 13082;
+    constexpr int kEntry = 133, kSlack = 600, kLoading = 137, kPasses = 13082, kLastAsked = 140;
     E2eData d;
     if (!load_e2e_data(rom_dir, d)) return;
     const auto probe = evermore::test::dump_dir(rom_dir, "EVERMORE_AMBUSH", std::filesystem::path("fight") / "ambush");
@@ -366,6 +366,28 @@ EVERMORE_TEST_DATA(e2e_ambush_matches_oracle) {
     check(d.jungle.passes() == kPasses && d.jungle.bad() == 0,
           std::format("{} Durchläufe (verlangt {}), davon {} anders; zuerst {}", d.jungle.passes(), kPasses,
                       d.jungle.bad(), d.jungle.first()));
+
+    // Weiter im Dorf (Karte 81): die Frage zum Speichern und ihr Zeiger, Eingaben und Durchläufe aus fight/village.
+    const auto village = evermore::test::dump_dir(rom_dir, "EVERMORE_VILLAGE", std::filesystem::path("fight") / "village");
+    const std::vector<Checkpoint> asked = evermore::test::list_checkpoints(village / "oracle");
+    d.field_clock = evermore::test::PassClock::from_passes(
+        evermore::test::dump_dir(rom_dir, "EVERMORE_VILLAGE_TRACE", std::filesystem::path("field") / "trace-village") /
+        "passes.txt");
+    if (asked.empty() || d.field_clock.empty() || !read_trace(village / "oracle" / "trace.csv", d.trace))
+        return skip("fight/village oder field/trace-village fehlt (docs/slice.md)");
+    for (const Checkpoint& c : asked) {
+        if (c.number > kLastAsked) break;
+        const bool reached = run.run_to_field(c.frame, c.frame + kSlack);
+        std::printf("     %s: Bild %d, Original %d\n", c.name.c_str(), run.scene().frame(), c.frame);
+        if (!reached) {
+            check(false, c.name + ": erreicht; " + run.halt());
+            break;
+        }
+        const Result r = compare(run.picture(), c, out_dir);
+        check(r.counted_pixels == 0,
+              std::format("{:02}-{}: {} Pixel anders;{}", c.number, c.name, r.counted_pixels, r.memory.text));
+    }
+    check(run.halt().empty(), "keine Skript-VM hält an: " + run.halt());
 }
 
 EVERMORE_TEST_DATA(e2e_flow_matches_oracle) {

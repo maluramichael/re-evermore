@@ -221,6 +221,9 @@ private:
     // Ein Schritt des Zufahrens bzw. Auffahrens eines gerahmten Fensters (script_map_text.cpp).
     void close_pass();
     void open_pass();
+    bool start_choice(int first);
+    void choice_pointer(bool shown);
+    void choice_pass();
     TextStep advance_text();
     TextStep run_writer();
     // Warten auf einen Knopf im Text ($8CA605, $8CA66A).
@@ -255,6 +258,12 @@ private:
         std::function<void()> then;
     };
     std::optional<Closing> closing_;           // ein gerahmtes Fenster fährt zu
+    // Auswahl im Textfenster ($8CAB84): gewählte Zeile; je Bild eine Runde mit eigener Tastenwiederholung.
+    struct Choosing {
+        int line = 0;
+        KeyRepeat repeat{0xDF00};
+    };
+    std::optional<Choosing> choosing_;
     std::optional<int> opening_;               // ein gerahmtes Fenster fährt auf: so viele Zeilen kommen als nächste
     const FlightData* flight_data_ = nullptr;  // nur mit Spielerfigur
     std::optional<Flight> flight_;

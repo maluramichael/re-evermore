@@ -26,6 +26,7 @@ bool is_name_code(std::uint8_t c) {
 
 void text_window_clear(TextWindow& w) {
     w.glyphs.clear();
+    w.choices.clear();
     w.x = w.margin;
     w.y = w.top;
 }
@@ -58,11 +59,12 @@ void TextWriter::draw(std::uint8_t c) {
     if (c >= 0x84 && c < 0xC0) {
         switch (c) {
             case 0x8A:
-                w_.x += font_.glyphs[0x60].width + w_.spacing;
+            case 0x8B: {
+                const int pointer = c == 0x8A ? 0x60 : 0x61;
+                w_.choices.push_back({w_.x, w_.y, pointer});
+                w_.x += font_.glyphs[static_cast<std::size_t>(pointer)].width + w_.spacing;
                 break;
-            case 0x8B:
-                w_.x += font_.glyphs[0x61].width + w_.spacing;
-                break;
+            }
             case 0x8E:
                 w_.flags &= ~kTextNoShadow;
                 break;

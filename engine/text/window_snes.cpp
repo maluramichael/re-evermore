@@ -62,6 +62,19 @@ void blit(std::vector<std::uint8_t>& b, int win_width, int win_height, const Pla
     }
 }
 
+// $8CACE6: Grundmuster zurück, wo ein Auswahlzeiger stand.
+void erase(std::vector<std::uint8_t>& b, int win_height, const WindowPattern& pattern, const PlacedGlyph& g) {
+    const auto stride = static_cast<std::size_t>(win_height) * 16;
+    for (int x = g.x; x <= g.x + g.glyph.width; ++x) {
+        const auto bit = static_cast<std::uint8_t>(0x80 >> (x & 7));
+        for (int r = 0; r <= g.height; ++r) {
+            const std::size_t o = static_cast<std::size_t>(x >> 3) * stride + static_cast<std::size_t>(g.y + r) * 2;
+            for (std::size_t i = o; i < o + 2 && i < b.size(); ++i)
+                b[i] = static_cast<std::uint8_t>((b[i] & ~bit) | (pattern[i & 15] & bit));
+        }
+    }
+}
+
 }  // namespace
 
 WindowPattern window_pattern(Bytes rom, std::uint16_t offset) {
@@ -74,7 +87,12 @@ WindowPattern window_pattern(Bytes rom, std::uint16_t offset) {
 std::vector<std::uint8_t> text_window_tiles(const TextWindow& w, const WindowPattern& pattern) {
     std::vector<std::uint8_t> b(16 * static_cast<std::size_t>(w.width) * static_cast<std::size_t>(w.height));
     for (std::size_t i = 0; i < b.size(); ++i) b[i] = pattern[i & 15];
-    for (const PlacedGlyph& g : w.glyphs) blit(b, w.width, w.height, g);
+    for (const PlacedGlyph& g : w.glyphs) {
+        if (g.style & kTextErase)
+            erase(b, w.height, pattern, g);
+        else
+            blit(b, w.width, w.height, g);
+    }
     return b;
 }
 

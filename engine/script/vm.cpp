@@ -290,7 +290,14 @@ void Vm::tick() {
 bool Vm::step() {
     const std::uint32_t at = pc_;
     const std::uint8_t op = fetch8();
-    if (ops_[op]) return ops_[op](*this);
+    if (ops_[op]) {
+        const bool go_on = ops_[op](*this);
+        if (redo_) {
+            redo_ = false;
+            pc_ = at;
+        }
+        return go_on;
+    }
     pc_ = at;
     fail(std::format("Befehl ${:02X} ohne Nachbau", op));
     return false;

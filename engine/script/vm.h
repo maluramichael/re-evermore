@@ -14,6 +14,7 @@
 #include <array>
 #include <cstdint>
 #include <functional>
+#include <optional>
 #include <span>
 #include <string>
 #include <vector>
@@ -63,6 +64,10 @@ public:
     // resume() setzt den Slot nach dem Befehl fort und danach den Rest der Liste, wie die Rückkehr mit SEC.
     void suspend();
     void resume();
+    // Ausdruck $2C ($8CF040, Auswahl im Textfenster): choose bekommt den Wert davor als erste Zeile. Mit true wartet
+    // die VM, bis answer() kommt, und wertet dann denselben Befehl neu aus; mit false gibt es keine Auswahl.
+    std::function<bool(std::uint16_t first)> choose;
+    void answer(std::uint16_t value) { answer_ = value; }
     bool suspended() const { return suspended_; }
 
     // Für Befehle: Unterskript, das den Rufer in der Liste ersetzt und sofort läuft ($8CD7C3, gepackter Zeiger).
@@ -139,6 +144,8 @@ private:
     std::uint32_t pc_ = 0;              // $82-$84
     std::uint16_t list_end_ = 0;        // $86
     bool save_pc_ = true;               // $83 != 0
+    std::optional<std::uint16_t> answer_;
+    bool redo_ = false;                 // der laufende Befehl wartet auf die Auswahl und läuft neu
     bool suspended_ = false;            // Läufer steht in einem Befehl, der Durchläufe ausführt
     bool continue_slot_ = true;         // resume() setzt den Slot fort (nicht nach restart_list)
     std::uint16_t lo_ = 0, hi_ = 0;     // $02/$04: Wert des Ausdrucks, hi entscheidet über das Vorzeichen
