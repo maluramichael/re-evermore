@@ -316,6 +316,58 @@ EVERMORE_TEST_DATA(e2e_jungle_exit_matches_oracle) {
                       d.jungle.bad(), d.jungle.first()));
 }
 
+// Der Hinterhalt der Raptoren bis zur Niederlage: Einstieg aus dem Abzug von Prüfpunkt 133, Tasten, Zufall, Wegsuche
+// und Durchläufe aus fight/ambush und field/trace-ambush (docs/slice.md, "Der Hinterhalt").
+EVERMORE_TEST_DATA(e2e_ambush_matches_oracle) {
+    constexpr int kEntry = 133, kSlack = 600, kLoading = 137, kPasses = 13082;
+    E2eData d;
+    if (!load_e2e_data(rom_dir, d)) return;
+    const auto probe = evermore::test::dump_dir(rom_dir, "EVERMORE_AMBUSH", std::filesystem::path("fight") / "ambush");
+    const auto passes = evermore::test::dump_dir(rom_dir, "EVERMORE_AMBUSH_TRACE",
+                                                 std::filesystem::path("field") / "trace-ambush") /
+                        "passes.txt";
+    const auto entry = std::find_if(d.cps.begin(), d.cps.end(), [](const Checkpoint& c) { return c.number == kEntry; });
+    const std::vector<Checkpoint> fight = evermore::test::list_checkpoints(probe / "oracle");
+    std::vector<std::uint8_t> wram;
+    PpuState base;
+    bool static_frame = false;
+    std::string error;
+    d.jungle = {};
+    if (entry == d.cps.end() || !evermore::test::read_file(entry->dir / "wram.bin", wram) ||
+        !load_oracle_checkpoint(entry->dir.wstring(), base, static_frame, error) || fight.empty() ||
+        !read_trace(probe / "oracle" / "trace.csv", d.trace) || !d.jungle.load(passes) ||
+        !d.jungle.load_frames(probe / "frames.bin"))
+        return skip("Prüfpunkt 133, fight/ambush oder field/trace-ambush fehlt (docs/slice.md)");
+    d.jungle.load_rng(probe / "rng.txt");
+    d.jungle.load_search(probe / "search.txt");
+    d.field_clock = evermore::test::PassClock::from_passes(passes);
+    const GameData data(std::move(d.rom), Sram{});
+    const int map = wram[script::kMap];
+    auto stage = std::make_unique<FieldStage>(data, *data.room(map), entry->frame, wram, base);
+    E2eRun run(data, d.trace, d.fight, d.first_fight, std::move(stage));
+    run.jungle = &d.jungle;
+    run.align_to(entry->frame, &d.field_clock, evermore::test::checkpoint_tick(*entry));
+    const auto out_dir = evermore::test::dump_dir(rom_dir, "EVERMORE_E2E_OUT", "e2e") / "ambush";
+    std::filesystem::create_directories(out_dir);
+    for (const Checkpoint& c : fight) {
+        // Verglichen wird je Durchlauf: ein Skriptbefehl, der ein Bild wartet, darf das Bild hinter dem Original liegen.
+        const bool reached = run.run_to_field(c.frame, c.frame + kSlack);
+        std::printf("     %s: Bild %d, Original %d\n", c.name.c_str(), run.scene().frame(), c.frame);
+        if (!reached) {
+            check(false, c.name + ": erreicht; " + run.halt());
+            break;
+        }
+        const Result r = compare(run.picture(), c, out_dir);
+        // Der letzte liegt mitten im Laden der Karte 81 (schwarzes Bild): Register und CGRAM sind dort im Umbau.
+        check(r.counted_pixels == 0 && (!r.memory.counted || c.number == kLoading),
+              std::format("{:02}-{}: {} Pixel anders;{}", c.number, c.name, r.counted_pixels, r.memory.text));
+    }
+    check(run.halt().empty(), "keine Skript-VM hält an: " + run.halt());
+    check(d.jungle.passes() == kPasses && d.jungle.bad() == 0,
+          std::format("{} Durchläufe (verlangt {}), davon {} anders; zuerst {}", d.jungle.passes(), kPasses,
+                      d.jungle.bad(), d.jungle.first()));
+}
+
 EVERMORE_TEST_DATA(e2e_flow_matches_oracle) {
     E2eData d;
     if (!load_e2e_data(rom_dir, d)) return;

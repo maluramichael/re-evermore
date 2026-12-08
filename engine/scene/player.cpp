@@ -282,6 +282,14 @@ void FieldActors::prelude(ActorBlock& b) {
     }
 }
 
+// $8FB23E aus dem Animationsbefehl $51: der Übertrag hinein ist der des CPY davor (1).
+bool FieldActors::idle_timer() {
+    bool carry = false;
+    const std::uint16_t r = rng(true, carry);
+    w16(kWramIdleTimer, wrap16((r & 0x07FF) + 0x04B0 + (carry ? 1 : 0)));
+    return true;
+}
+
 // $8FCBB3: Steuerung einer Figur.
 void FieldActors::control(std::uint16_t address, ActorBlock& b) {
     const std::uint16_t old_state = b.get(ActorWord::State);
@@ -333,7 +341,7 @@ void FieldActors::control(std::uint16_t address, ActorBlock& b) {
     if (type == kTypePlayer && address == controlled && address == kBoy) return player_input(b);
     if (type == kTypeDog && address != controlled && steering_)
         return steering_->partner(*this, address, b, b.get(ActorWord::Attached3));
-    note("Steuerung nach Typ ($8FCB75)");
+    note("Steuerung nach Typ ($8FCB75) " + std::to_string(type));
 }
 
 // $8FCC16-$8FCC66: der nicht gesteuerte Partner (Junge oder Hund, die Figur in Arbeit) lädt bis zur Grenze seiner

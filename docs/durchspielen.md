@@ -48,7 +48,7 @@ Auf dem Weg des Autopiloten keine. Das sagt nur etwas über diesen Weg: daneben 
 | Meldung zur neuen Waffenstufe (`$8F973A`) | wird als Zweig ohne Nachbau gemeldet |
 | Stufenaufstieg (`$8F8310`, `$8F84E5`) | wird als Zweig ohne Nachbau gemeldet |
 | Meldung zum Geld (`$8F8692`) | wird als Zweig ohne Nachbau gemeldet |
-| Hinterhalt der Raptoren auf Karte 92 | der Kampf beginnt, aber Animationsbefehl `$45` fehlt; das Dorf dahinter ist nicht gebaut |
+| Frage zum Speichern im Dorf (Ausdruck `$2C`) und alles danach | das Skript hält nach der Niederlage im Hinterhalt an |
 
 ## Gefunden
 

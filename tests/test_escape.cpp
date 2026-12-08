@@ -107,6 +107,19 @@ EVERMORE_TEST(escape_anim_jump_and_sound_params) {
     check(static_cast<std::uint16_t>(b.script()) == 0x8011, "$3B springt, der Takt endet am Ziel");
 }
 
+EVERMORE_TEST(escape_anim_leap) {
+    // $45 $0030, dann Warten 1 als letzter Opcode. Ohne ihn fror der springende Raptor auf Karte 92 ein.
+    const auto rom = rom_with(0xC08000, {0x45, 0x30, 0x00, 0x81});
+    const SpriteRom reader(rom);
+    ActorBlock low;
+    low.start_script(0xC08000);
+    check(anim_tick(reader, low, kBoyEntity).complete && low.get(ActorWord::Height2) == 0x30, "$45: Absprung");
+    ActorBlock high;
+    high.start_script(0xC08000);
+    high.set(ActorWord::Height, 0x640);
+    check(anim_tick(reader, high, kBoyEntity).complete && high.get(ActorWord::Height2) == 0, "$45: Decke $0640");
+}
+
 EVERMORE_TEST(escape_button_wait_takes_only_new_presses) {
     std::vector<std::uint8_t> wram(kWramSize, 0);
     const auto b = static_cast<std::uint16_t>(Pad::B);

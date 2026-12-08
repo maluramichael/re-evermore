@@ -35,6 +35,7 @@ constexpr std::uint16_t kSpeedStruck = 0x0010;                                //
 constexpr std::uint16_t kFlags14Charged = 0x0200, kFlags14Hurt = 0x0400;      // +$14
 constexpr std::uint16_t kFlagsLoop = 0x0300;                                  // +$12
 constexpr std::uint16_t kHitScript = 0x0100, kDeathScript = 0x0200;           // +$68
+constexpr std::uint16_t kStoryDefeat = 0x17B2;  // +$66: Todesskript des Jungen im Hinterhalt auf Karte 92
 constexpr std::size_t kMessageRing = 0x0B31, kLootTalk = 0x0EA4, kLootScript = 0x0EAE;
 // Belohnung: Erfahrung (32 Bit) und Stufe je Satz, nächste Stufe und HP im Figurenblock; Geld je Währung ($2348).
 constexpr std::size_t kBoyExperience = 0x0A49, kBoyLevel = 0x0A50, kDogExperience = 0x0A93, kDogLevel = 0x0A9A;
@@ -296,7 +297,8 @@ Suffered Fight::suffer(std::uint16_t address, ActorBlock& block, bool immortal) 
     if (w.hp != 0 && (w.flags & combat::kHitDelay) && (block.get(ActorWord::Talk) & kHitScript))
         out.script = block.get(ActorWord::NpcScript);  // $8FC1B0
     combat::WoundResult r = combat::suffer(w);
-    if (immortal && address >= kBoy && w.hp != 0 && r.hp == 0) {
+    // Im Hinterhalt der Raptoren führt die Niederlage weiter (ins Dorf): auch mit God-Mode nicht abfangen.
+    if (immortal && address >= kBoy && w.hp != 0 && r.hp == 0 && block.get(ActorWord::NpcScript) != kStoryDefeat) {
         r.hp = 1;
         out.spared = true;
     }

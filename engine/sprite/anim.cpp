@@ -23,6 +23,7 @@ constexpr std::uint16_t kStateLoopStopped = 0x0001, kStateAnimating = 0x0040;  /
 constexpr std::uint16_t kField68Pending = 0x0200;
 constexpr std::uint16_t kSpeedKeepsDirection = 0x0010, kState14Moving = 0x0200;
 constexpr std::uint16_t kFlags4FMask = 0xFB87;
+constexpr std::uint16_t kJumpCeiling = 0x0640;     // $D086F1
 constexpr std::uint16_t kField44Start = 0xFFF0;    // $D08478
 constexpr std::uint32_t kSoundTable = 0x8C8700;    // $8C:8700: Kommandowort je Klangnummer, negativ = keiner
 constexpr std::uint16_t kRow3Attributes = 0x0006;  // $90CEB0: OBJ-Zeile 3 im Attributwort
@@ -173,6 +174,15 @@ bool Vm::field_op(std::uint8_t op) {
             if (e.word(f::kHeight) | e.word(f::kHeight2))
                 e.set_word(f::kAnimWait, static_cast<std::uint16_t>(e.word(f::kAnimWait) + 1));
             return true;
+        case 0x45:  // $D086EA: Absprung (Raptoren): Steigen = Wort, ab Höhe $0640 nicht höher
+            e.set_word(f::kHeight2, cmp_negative(e.word(f::kHeight), kJumpCeiling) ? word() : 0);
+            skip(2);
+            return true;
+        case 0x50:  // $D085AD: die Felder +$42 und +$44
+            e.set_word(f::kField42, word());
+            e.set_word(f::kField44, word(2));
+            skip(4);
+            return true;
         case 0x4D:  // $D0848A: Tempo
             e.set_word(f::kSpeed, word());
             skip(2);
@@ -304,6 +314,9 @@ bool Vm::outside_op(std::uint8_t op) {
         case 0x47:
         case 0x4C:
             attack(op);
+            return true;
+        case 0x51:  // $D08C6C: nur beim Jungen, Zeitgeber neu ($8FB23E)
+            if (entity == kBoyEntity && (!host || !host->idle_timer())) outside(op);
             return true;
         case 0x4B:  // $D0885F: $90CD7F mit dem Operanden (zwei Byte)
             outside(op);

@@ -207,6 +207,7 @@ private:
     bool strike(ActorBlock& attacker, const AnimStrike& box) override;
     bool launch(ActorBlock& owner, const AnimLaunch& shot) override;
     bool sound(std::uint16_t command) override;
+    bool idle_timer() override;
     bool sound_params(std::uint16_t value) override;
     std::optional<bool> end_on_ground(ActorBlock& block) override;
     bool die(ActorBlock& block) override;
