@@ -429,7 +429,7 @@ Der Speicherpunkt ist aufgenommen (Orakel-Schritte 138 bis 143, Karte 81, lokal 
 
 ## Offen
 
-- **Laden eines Spielstands:** nach "Yes" im Lademenü zeigt die Engine nur die Kartenansicht ohne Figuren (`Flow::field_scene`).
+- **Laden eines Spielstands:** nach "Yes" im Lademenü zeigt die Engine nur die Kartenansicht ohne Figuren (`Flow::field_scene`). Bis das gebaut ist, liest der Titel `evermore.srm` nicht, nur das Speichermenü.
 - **Rückfrage vor dem Überschreiben** im Speichermenü: eigene Anordnung, nicht gemessen.
 - **Nach dem Speichern (143):** der Hund steht anders (kein Zufallsmitschnitt für Karte 81), und vier unbenutzte Sprite-Farbzeilen sind im Original gefüllt.
 - **Hund benennen:** nicht erreicht, siehe oben.

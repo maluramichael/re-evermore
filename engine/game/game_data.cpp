@@ -12,6 +12,7 @@ namespace evermore::game {
 GameData::GameData(std::vector<std::uint8_t> rom, const Sram& sram)
     : rom_(std::move(rom)),
       sram_(sram),
+      card_(sram),
       boot_(extract_boot(rom_)),
       name_entry_(extract_name_entry(rom_)),
       load_menu_(extract_load_menu(rom_)),

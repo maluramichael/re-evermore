@@ -11,9 +11,8 @@
 namespace evermore {
 namespace {
 
-constexpr std::uint16_t kSaveTitle = 0x2210, kOverTitle = 0x221A, kSavedTitle = 0x222F;  // Bank $C5
+constexpr std::uint32_t kSaveTitle = 0xC52210, kOverTitle = 0xC5221A, kSavedTitle = 0xC5222F;
 constexpr std::uint32_t kSelectIcon = 0xCD4152, kCancelIcon = 0xCD40C3, kExitIcon = 0xCD40EC;
-constexpr std::uint32_t kEmptyText = 0xC521F1, kLvText = 0xC521E1, kHpText = 0xC521E6, kExpText = 0xC521EB;
 constexpr std::uint8_t kIconAttr = 0x38;
 constexpr int kIconRow = 0x0E, kLeftIcon = 0xA0, kRightIcon = 0xD2;
 constexpr std::array<PageSlot, kSaveSlots> kSlotWindows = {PageSlot::Second, PageSlot::Third, PageSlot::Fourth,
@@ -33,10 +32,10 @@ public:
         screen_.menu_colors = true;
         palettes_ = {{4, 0xA990}};
         screen_.windows.push_back(page_window(PageSlot::Title, 1, 2, state_ == State::Confirm ? 28 : 14, 3, 7, -1));
-        page_print_rom(c, screen_.windows.back().text,
-                       state_ == State::Saved     ? kSavedTitle
-                       : state_ == State::Confirm ? kOverTitle
-                                                  : kSaveTitle);
+        const std::uint32_t title = state_ == State::Saved     ? kSavedTitle
+                                    : state_ == State::Confirm ? kOverTitle
+                                                               : kSaveTitle;
+        page_print(c, screen_.windows.back().text, page_rom_text(c.rom, title));
         if (state_ == State::Confirm) return answers(c);
         for (int k = 0; k < kSaveSlots; ++k) {
             screen_.frames.push_back({1, 5 + 5 * k, 30, 5, k == cursor_});

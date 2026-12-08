@@ -10,10 +10,6 @@ namespace evermore {
 namespace {
 
 constexpr std::uint32_t kNewGameText = 0xC521F7;
-constexpr std::uint32_t kEmptyText = 0xC521F1;
-constexpr std::uint32_t kLvText = 0xC521E1;
-constexpr std::uint32_t kHpText = 0xC521E6;
-constexpr std::uint32_t kExpText = 0xC521EB;
 
 }  // namespace
 

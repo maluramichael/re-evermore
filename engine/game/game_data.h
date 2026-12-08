@@ -38,9 +38,12 @@ public:
     const menu::RingRom& ring_tables() const { return ring_; }
     const FlightData& flight() const { return flight_; }
     const Sram& sram() const { return sram_; }
-    // Was die Kartenszene nach dem Speichermenü meldet; die Sitzung bringt es dann auf die Platte.
+    // Was das Speichermenü sieht und schreibt; am Anfang wie sram(). Titel und Lademenü lesen weiter sram(): so bleibt
+    // das Nachspielen vom Einschalten an auch nach dem Speichern gleich.
+    const Sram& card() const { return card_; }
+    void insert_card(const Sram& ram) const { card_ = ram; }
     void keep_save(const Sram& ram) const {
-        sram_ = ram;
+        card_ = ram;
         ++saves_;
     }
     int saves() const { return saves_; }
@@ -55,7 +58,8 @@ public:
 
 private:
     std::vector<std::uint8_t> rom_;
-    mutable Sram sram_;
+    Sram sram_;
+    mutable Sram card_;
     mutable int saves_ = 0;
     BootData boot_;
     NameEntryData name_entry_;

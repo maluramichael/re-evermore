@@ -354,7 +354,8 @@ void village_and_save(E2eRun& run, E2eData& d, const GameData& data, const std::
         std::vector<std::uint8_t> want;
         const std::size_t end = kSlotOffset[1];
         if (!evermore::test::read_file(c.dir / "sram.bin", want) || want.size() < end) continue;
-        const auto& got = data.sram().bytes;
+        check(data.sram().bytes == Sram{}.bytes, "der Stand beim Start bleibt, wie er war");
+        const auto& got = data.card().bytes;
         std::size_t bad = 0, first = 0;
         for (std::size_t i = 1; i < end; ++i)
             if (got[i] != want[i] && bad++ == 0) first = i;

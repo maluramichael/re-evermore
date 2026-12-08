@@ -26,6 +26,9 @@
 
 namespace evermore {
 
+// Texte der Plätze, auch im Speichermenü.
+constexpr std::uint32_t kEmptyText = 0xC521F1, kLvText = 0xC521E1, kHpText = 0xC521E6, kExpText = 0xC521EB;
+
 struct LoadMenuData {
     std::vector<std::uint8_t> new_game;  // $C5:21F7 "New Game"
     std::vector<std::uint8_t> empty;     // $C5:21F1 "Empty"

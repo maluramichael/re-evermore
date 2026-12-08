@@ -76,7 +76,7 @@ FieldStage::FieldStage(const GameData& data, const Room& room, int frame, std::s
                                                        frame,
                                                        start_.song,
                                                        false,
-                                                       data.sram()}));
+                                                       data.card()}));
         return;
     }
     Field field = restored_field(room, wram);
@@ -144,7 +144,7 @@ std::unique_ptr<FieldStage> FieldStage::after_script(const GameData& data, const
     if (!same_map) return std::make_unique<FieldStage>(data, room, frame, wram, base);
     const int song = wram[ScriptMap::kSong];
     auto entry =
-        std::make_shared<const Entry>(Entry{&data, std::move(wram), *carry.map, frame, song, true, data.sram()});
+        std::make_shared<const Entry>(Entry{&data, std::move(wram), *carry.map, frame, song, true, data.card()});
     return std::unique_ptr<FieldStage>(new FieldStage(std::move(entry)));
 }
 
