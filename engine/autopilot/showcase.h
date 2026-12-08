@@ -7,7 +7,7 @@
 // ausdrücklichen Wunsch. Filme (Logo, Titel, Vorspann) laufen ohne Ton im Zeitraffer, damit man gleich das Spielen
 // sieht; die Takte bleiben dieselben. Nach einem Klick ins Fenster (nur er holt den Fokus)
 // verdoppeln + und halbieren - das Tempo, über kMaxShowcaseSpeed läuft er ungebremst ("max"). Bis 2x wird jedes
-// Logikbild gezeichnet, darüber höchstens rund 140 je Sekunde, damit das Zeichnen den Zeitraffer nicht bremst.
+// Logikbild gezeichnet, darüber mit der Pause showcase_present_gap, damit das Zeichnen den Zeitraffer nicht bremst.
 #include <windows.h>
 
 #include <functional>
@@ -38,6 +38,9 @@ struct ShowcaseOptions {
 
 // Sekunden je Logikbild; film: es läuft gerade eine Filmszene (game::Flow::film_running).
 double showcase_frame_seconds(int logic_hz, const ShowcaseOptions& watch, bool film);
+// Pause ab dem Ende des Zeichnens bis zum nächsten Bild: doppelt so lang, wie das letzte gekostet hat, mindestens
+// 7 ms, höchstens 0,25 s (HANDBUCH.md Abschnitt 31). Ab Beginn gemessen wäre sie bei teuren Bildern schon um.
+double showcase_present_gap(double draw_seconds);
 // Tempo nach + (direction > 0) bzw. -: verdoppelt oder halbiert, 1 bis kMaxShowcaseSpeed und darüber ungebremst.
 int showcase_speed_step(int speed, int direction);
 // "4x" bzw. "max".

@@ -15,8 +15,6 @@ constexpr std::uint32_t kCaptionColor = 0xFFFFE060u;
 // So weit darf das Zeichnen hinter der Uhr liegen, bevor sie nachgestellt wird (Fenster verschoben, Rechner voll).
 constexpr double kMaxLag = 0.1;
 constexpr double kIdleMs = 50;
-// Frühestens nach so vielen Sekunden das nächste Bild: bis 2x jedes Logikbild (60 Hz), darüber ausgelassen.
-constexpr double kPresentGap = 0.007;
 
 WindowOptions window_options(const ShowcaseOptions& watch) {
     WindowOptions o;
@@ -36,11 +34,13 @@ public:
 
     // Nach jedem Logikbild. false: abbrechen.
     bool show(const game::Game& game, const std::string& caption) {
-        if (seconds() - shown_ >= kPresentGap) {
-            shown_ = seconds();
+        const double frame = showcase_frame_seconds(hz_, watch_, game.flow().film_running());
+        if (frame >= 1.0 / (hz_ * 2) || seconds() >= next_) {
+            const double begin = seconds();
             window_.present(showcase_picture(game, caption + " " + speed_caption(watch_.speed)));
+            next_ = seconds() + showcase_present_gap(seconds() - begin);
         }
-        due_ += showcase_frame_seconds(hz_, watch_, game.flow().film_running());
+        due_ += frame;
         if (seconds() - due_ > kMaxLag) due_ = seconds();
         while (open()) {
             const double wait = due_ - seconds();
@@ -81,7 +81,7 @@ private:
     const std::chrono::steady_clock::time_point begin_ = std::chrono::steady_clock::now();
     const int hz_;    // Logikbilder je Sekunde im Originaltempo
     double due_ = 0;  // wann das nächste dran ist, ab begin_
-    double shown_ = -1;
+    double next_ = 0;  // über 2x: frühestens dann wird wieder gezeichnet
     int held_ = 0;  // gedrückte Tempotaste: 1 schneller, -1 langsamer
 };
 
@@ -90,6 +90,10 @@ private:
 double showcase_frame_seconds(int logic_hz, const ShowcaseOptions& watch, bool film) {
     const int speed = film && !watch.sound ? std::max(watch.speed, kShowcaseFilmSpeed) : watch.speed;
     return speed >= kShowcaseUnlocked ? 0.0 : 1.0 / (logic_hz * speed);
+}
+
+double showcase_present_gap(double draw_seconds) {
+    return std::clamp(2 * draw_seconds, 0.007, 0.25);
 }
 
 int showcase_speed_step(int speed, int direction) {

@@ -144,6 +144,10 @@ EVERMORE_TEST_DATA(autopilot_showcase_hidden) {
     check(steps == "1x 2x 4x 8x 16x 32x 64x 128x max " && showcase_speed_step(speed, 1) == speed,
           "+ verdoppelt bis 128x, dann max: " + steps);
     check(showcase_speed_step(speed, -1) == 128 && showcase_speed_step(1, -1) == 1, "- halbiert, nie unter 1x");
+    using autopilot::showcase_present_gap;
+    check(showcase_present_gap(0.001) == 0.007 && showcase_present_gap(0.012) == 0.024 &&
+              showcase_present_gap(1.0) == 0.25,
+          "Pause nach dem Zeichnen: doppelte Zeichendauer, 7 ms bis 0,25 s");
     film.speed = autopilot::kShowcaseUnlocked;
     check(autopilot::showcase_frame_seconds(60, film, false) == 0.0, "max: ohne Warten");
     film.speed = 1;
