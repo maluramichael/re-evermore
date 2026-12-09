@@ -9,6 +9,7 @@
 //     Weg der Kamera ab und prüft der Bildfolgen-Test
 // Orakel: <rom-ordner>/../oracle/<nn>-<name>/ oder EVERMORE_ORACLE.
 #include <algorithm>
+#include <array>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -552,4 +553,63 @@ EVERMORE_TEST_DATA(field_streams_window_mirror) {
     const std::size_t at = (19 * 32 + 4) * 2;  // Ringlage von Zeile 51, Spalte 36
     check(peek_u16(out.vram, at) == 0x1234 && peek_u16(out.vram, 0x800 + at) == 0x5678,
           "Streaming liest den Fensterspiegel");
+}
+
+// Alle 127 Karten gegen den Lader des Spiels: für jede Karte der Abzug (secret-of-evermore-re/assets/dumps/snescall,
+// VRAM, CGRAM und WRAM, einige Bilder nach dem Lader). Die Szene baut aus der ROM und dem Animationsstand im WRAM die
+// Zeichen der Grafikslots und die Palettenzeilen der Familien; beides muss gleich dem Abzug sein.
+// Abzüge: <rom-ordner>/../snescall, sonst der Ordner des Schwesterprojekts, oder EVERMORE_SNESCALL.
+EVERMORE_TEST_DATA(field_all_maps_match_loader_dumps) {
+    auto root = evermore::test::dump_dir(rom_dir, "EVERMORE_SNESCALL", "snescall");
+    std::error_code ec;
+    if (!std::filesystem::exists(root, ec))  // <projekte>/re-evermore/.local/roms -> <projekte>/secret-of-evermore-re
+        root = std::filesystem::absolute(rom_dir, ec).parent_path().parent_path().parent_path() /
+               "secret-of-evermore-re" / "assets" / "dumps" / "snescall";
+    const std::vector<std::uint8_t> rom = evermore::test::load_europe_rom(rom_dir);
+    if (rom.empty()) return check(false, "Europa-ROM geladen");
+    // Karten, deren Abzug noch abweicht (#3372): bei den meisten steht ein Farbzyklus eine Stufe anders als im Abzug
+    // (die Abzüge sind irgendwo im Bild genommen), Karte 41 hat einen anderen Grafikslot (160), Karten 100, 107 und 123
+    // weichen in den Farben grob ab. Wer gleich wird, muss aus der Liste: sonst rot.
+    constexpr std::array<int, 14> kOpen = {0, 41, 42, 67, 69, 71, 82, 83, 88, 99, 100, 107, 116, 123};
+    std::string unexpected;
+    int checked = 0, chars_ok = 0, cg_ok = 0;
+    for (int map = 0; map < static_cast<int>(kRoomCount); ++map) {
+        char name[16];
+        std::snprintf(name, sizeof(name), "map_%04d", map);
+        const auto dir = root / name;
+        std::vector<std::uint8_t> wram, vram, cgram;
+        if (!read_file(dir / "wram.bin", wram) || !read_file(dir / "vram.bin", vram) ||
+            !read_file(dir / "cgram.bin", cgram) || wram.size() < 0x20000 || vram.size() != 0x10000 ||
+            cgram.size() != 512)
+            continue;
+        PpuState want;
+        want.vram = vram;
+        for (std::size_t i = 0; i < 256; ++i)
+            want.cgram[i] = static_cast<std::uint16_t>(cgram[2 * i] | cgram[2 * i + 1] << 8);
+        const Room room = read_room(rom, map);
+        Field field(room);
+        field.restore_from_wram(wram);
+        FieldSnes out(field);
+        out.restore_from_wram(field, wram);
+        out.fill(field);
+        PpuState got = want;
+        out.write(field, got);
+        std::string slots, colors;
+        bool flash = false;
+        const int bad_chars = compare_chars(room, got, want, slots),
+                  bad_cg = compare_cgram(room, got, want, flash, colors);
+        ++checked;
+        chars_ok += bad_chars == 0;
+        cg_ok += bad_cg == 0;
+        const bool open = std::ranges::find(kOpen, map) != kOpen.end();
+        if ((bad_chars != 0 || bad_cg != 0) != open) unexpected += " " + std::to_string(map);
+        if (bad_chars != 0 || bad_cg != 0)
+            std::printf("     Karte %3d: Slots %d anders%s, CGRAM %d anders%s\n", map, bad_chars, slots.c_str(), bad_cg,
+                        colors.c_str());
+    }
+    check(unexpected.empty(),
+          "Karten, die anders als in kOpen sind (gleich geworden oder neu abweichend):" + unexpected);
+    if (checked == 0) return skip("keine Abzüge unter " + root.string());
+    evermore::test::progress("field_all_maps_chars", chars_ok, checked);
+    evermore::test::progress("field_all_maps_cgram", cg_ok, checked);
 }
