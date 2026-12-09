@@ -79,36 +79,42 @@ Sram load_sram(const std::filesystem::path& path) {
     return s;
 }
 
+namespace {
+
+// Platz <-> Spielzustand ($8DAF89 schreibt, $8DB2B1 liest zurück): Versatz im Platz, WRAM-Adresse, Länge.
+struct SlotField {
+    std::size_t at, ram, size;
+};
+constexpr std::array<SlotField, 18> kSlotFields = {{{0x06E, 0x4EB3, 2},
+                                                    {0x070, 0x4ECF, 0x18},
+                                                    {0x088, 0x4F23, 6},
+                                                    {0x08E, 0x0A35, 2},
+                                                    {0x090, 0x0A3F, 0x0D},
+                                                    {0x09D, 0x0A50, 4},
+                                                    {0x0AF, 0x4F61, 2},
+                                                    {0x0B1, 0x4F7D, 0x18},
+                                                    {0x0C9, 0x4FD1, 6},
+                                                    {0x0CF, 0x0A7F, 2},
+                                                    {0x0D1, 0x0A89, 0x0D},
+                                                    {0x0DE, 0x0A9A, 4},
+                                                    {0x0F0, 0x0ABA, 0x65},
+                                                    {0x155, 0x2F52, 0xA2},
+                                                    {0x1F7, 0x2258, 0x92},
+                                                    {0x289, 0x22FF, 0x5C},
+                                                    {0x2E5, 0x2361, 0x2C},
+                                                    {0x311, 0x2513, 0x20}}};
+// $8DAF89 liest $4F29 und $4FD7 über Bank $30: offener Bus, im Original steht dort $4F.
+constexpr std::array<SlotField, 2> kOpenBus = {{{0x0A1, 0x4F29, 0x0E}, {0x0E2, 0x4FD7, 0x0E}}};
+constexpr std::size_t kTextMost = 0x23, kNameDog = 0x2234, kNameBoy = 0x2210;
+constexpr std::size_t kSlotBoy = 0x026, kSlotDog = 0x04A;
+
+}  // namespace
+
 void capture_slot(SaveSlot& slot, Bytes wram, const std::vector<std::uint8_t>& location) {
-    struct Field {
-        std::size_t at, from, size;  // Platzversatz, WRAM-Adresse, Länge
-    };
-    constexpr std::array<Field, 15> kFields = {{{0x06E, 0x4EB3, 2},
-                                                {0x070, 0x4ECF, 0x18},
-                                                {0x088, 0x4F23, 6},
-                                                {0x08E, 0x0A35, 2},
-                                                {0x090, 0x0A3F, 0x0D},
-                                                {0x09D, 0x0A50, 4},
-                                                {0x0AF, 0x4F61, 2},
-                                                {0x0B1, 0x4F7D, 0x18},
-                                                {0x0C9, 0x4FD1, 6},
-                                                {0x0CF, 0x0A7F, 2},
-                                                {0x0D1, 0x0A89, 0x0D},
-                                                {0x0DE, 0x0A9A, 4},
-                                                {0x0F0, 0x0ABA, 0x65},
-                                                {0x155, 0x2F52, 0xA2},
-                                                {0x1F7, 0x2258, 0x92}}};
-    constexpr std::array<Field, 3> kTail = {{{0x289, 0x22FF, 0x5C}, {0x2E5, 0x2361, 0x2C}, {0x311, 0x2513, 0x20}}};
-    // $8DAF89 liest $4F29 und $4FD7 über Bank $30: offener Bus, im Original steht dort $4F.
-    constexpr std::array<std::size_t, 2> kOpenBus = {0x0A1, 0x0E2};
-    constexpr std::size_t kOpenBytes = 0x0E, kTextMost = 0x23, kNameDog = 0x2234, kNameBoy = 0x2210;
-    const auto copy = [&](const Field& f) {
-        for (std::size_t i = 0; i < f.size && f.from + i < wram.size(); ++i) slot.data[f.at - 2 + i] = wram[f.from + i];
-    };
-    for (const Field& f : kFields) copy(f);
-    for (const Field& f : kTail) copy(f);
-    for (const std::size_t at : kOpenBus)
-        for (std::size_t i = 0; i < kOpenBytes; ++i) slot.data[at - 2 + i] = 0x4F;
+    for (const SlotField& f : kSlotFields)
+        for (std::size_t i = 0; i < f.size && f.ram + i < wram.size(); ++i) slot.data[f.at - 2 + i] = wram[f.ram + i];
+    for (const SlotField& f : kOpenBus)
+        for (std::size_t i = 0; i < f.size; ++i) slot.data[f.at - 2 + i] = 0x4F;
     const auto text = [&](std::size_t from) {
         std::vector<std::uint8_t> out;
         for (; from < wram.size() && wram[from] != 0 && out.size() < kTextMost; ++from) out.push_back(wram[from]);
@@ -119,6 +125,22 @@ void capture_slot(SaveSlot& slot, Bytes wram, const std::vector<std::uint8_t>& l
     slot.set_location(place);
     slot.set_boy(text(kNameBoy));
     slot.set_dog(text(kNameDog));
+}
+
+void restore_slot(const SaveSlot& slot, std::span<std::uint8_t> wram) {
+    for (const SlotField& f : kSlotFields)
+        for (std::size_t i = 0; i < f.size && f.ram + i < wram.size(); ++i) wram[f.ram + i] = slot.data[f.at - 2 + i];
+    for (const SlotField& f : kOpenBus)
+        for (std::size_t i = 0; i < f.size; ++i) wram[f.ram + i] = slot.data[f.at - 2 + i];
+    // Namen bis einschließlich der 0 ($80B148), dahinter bleibt stehen, was im Speicher war.
+    const auto name = [&](std::size_t from, std::size_t to) {
+        for (std::size_t i = 0; i < kTextRoom; ++i) {
+            wram[to + i] = slot.data[from - 2 + i];
+            if (slot.data[from - 2 + i] == 0) break;
+        }
+    };
+    name(kSlotBoy, kNameBoy);
+    name(kSlotDog, kNameDog);
 }
 
 void save_sram(const std::filesystem::path& path, const Sram& sram) {

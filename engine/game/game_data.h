@@ -41,7 +41,6 @@ public:
     // Was das Speichermenü sieht und schreibt; am Anfang wie sram(). Titel und Lademenü lesen weiter sram(): so bleibt
     // das Nachspielen vom Einschalten an auch nach dem Speichern gleich.
     const Sram& card() const { return card_; }
-    void insert_card(const Sram& ram) const { card_ = ram; }
     void keep_save(const Sram& ram) const {
         card_ = ram;
         ++saves_;

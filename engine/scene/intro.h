@@ -38,8 +38,10 @@ public:
     // load_frame: Bild, in dem das neue Spiel Karte 49 lädt; bis zum ersten Durchlauf bleibt das Bild abgeschaltet.
     // carry: SNES-Ausgabe der Titelkarte (Bank $7F, Streaming-Puffer) getrennt vom Spielzustand; nullptr: aus memory
     // (ein WRAM-Abzug enthält beides).
+    // slot: statt des neuen Spiels ein geladener Spielstand (restore_slot), der Lader von dessen Karte und das
+    // Kartenskript wie bei jedem Kartenwechsel; endet, wenn dieses Skript fertig ist.
     IntroScene(Bytes rom, RoomLookup rooms, std::span<const std::uint8_t> memory, const PpuState& before,
-               int load_frame = kOracleLoadFrame, const FieldCarry* carry = nullptr);
+               int load_frame = kOracleLoadFrame, const FieldCarry* carry = nullptr, const SaveSlot* slot = nullptr);
     // Speicher der VM nach Titel und Namenseingabe, wenn kein Abzug vorliegt: Flag $492 ohne Spielstand, Kamera wie am
     // Ende der Titelszene (Abzug Prüfpunkt 20: $BF, $59, $242B = $200, $242F = $10).
     static std::vector<std::uint8_t> start_memory(bool save_present);
@@ -66,6 +68,7 @@ private:
     void keep_previous_grid(std::span<const std::uint8_t> bank7f);
 
     std::uint32_t first_pass_tick_ = 0;
+    int slot_map_ = -1;  // Karte des geladenen Spielstands, sonst -1
 };
 
 }  // namespace evermore

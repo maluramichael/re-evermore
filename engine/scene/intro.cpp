@@ -12,6 +12,7 @@ namespace evermore {
 using script::u16;
 
 namespace {
+constexpr std::uint16_t kJustLoadedFlag = 0x4B0;
 constexpr std::uint32_t kStartScriptPacked = 0x0061D4;  // $93:E1D4: Skript des neuen Spiels in Slot $28FC
 }  // namespace
 
@@ -29,7 +30,7 @@ std::vector<std::uint8_t> IntroScene::start_memory(bool save_present) {
 }
 
 IntroScene::IntroScene(Bytes rom, RoomLookup rooms, std::span<const std::uint8_t> memory, const PpuState& before,
-                       int load_frame, const FieldCarry* carry)
+                       int load_frame, const FieldCarry* carry, const SaveSlot* slot)
     : ScriptMap(rom, std::move(rooms), memory, MapSnes(rom), load_frame - 1) {
     first_pass_frame_ = load_frame + 1;
     first_pass_tick_ = vm_.r32(script::kTick) + 1;
@@ -40,6 +41,20 @@ IntroScene::IntroScene(Bytes rom, RoomLookup rooms, std::span<const std::uint8_t
     script::new_game(vm_);
     actors_.reset_new(vm_);
     new_party(vm_, actors_);
+    if (slot) {
+        restore_slot(*slot, vm_.mem);
+        // Das neue Spiel behält drei Flags des Titels ($808CC1); das Laden nicht: im Orakel steht $22EA-$22EB danach
+        // auf 0 (Abzug Prüfpunkt 22 von fight/load), und das Skript von Karte 81 nimmt davon einen anderen Zweig.
+        vm_.mem[0x22EA] = vm_.mem[0x22EB] = 0;
+        // Flag $4B0 (Bit 0, $237F) gilt nach dem Laden als gesetzt: die Kartenskripte setzen die Figuren dann an den
+        // Ladeplatz der Karte, statt an den Ort des Kartenwechsels (Skript $95E71B, Mitschnitt fight/load/ops.txt).
+        vm_.mem[script::kVarsA + (kJustLoadedFlag >> 3)] |= 1u << (kJustLoadedFlag & 7);
+        // Der Titel hat das HUD angeschaltet ($8F86E6, $0B29 = 1 im Orakel vor und nach dem Lademenü); der Lader
+        // zeichnet es.
+        init_hud_boxes(vm_.mem);
+        reset_hud(vm_.mem);
+        slot_map_ = vm_.mem[script::kMap];
+    }
     // Der Lader ruft das HUD ($8F8979): ist es an, zeichnet $8F87D4 die Kästen und wartet nach jedem ein Bild
     // (Mitschnitt Bild 2645 und 2646). Die Fläche $23FF der Zeilen 24-27 steht danach im Spiegel (MapSnes::new_game),
     // die Kästen nur im VRAM, bis der erste Durchlauf das HUD wieder abschaltet ($83) und die Fläche neu hochlädt.
@@ -47,13 +62,15 @@ IntroScene::IntroScene(Bytes rom, RoomLookup rooms, std::span<const std::uint8_t
         first_pass_frame_ += static_cast<int>(boy_hud(vm_.mem).on) + static_cast<int>(dog_hud(vm_.mem).on);
     // VRAM, OBJ-Farben und BG3 wie die Namenseingabe sie hinterlässt.
     out_.new_game(before);
-    load_map(kFirstMap, std::move(first), before.vram);
+    const int first_map = slot ? slot_map_ : kFirstMap;
+    load_map(first_map, std::move(first), before.vram);
+    if (slot) loader_hud();
     vm_.w16(script::kMainLoads, u16(vm_.r16(script::kMainLoads) + 1));  // $8EE4D6 nach dem Lader
     // Das Skript des neuen Spiels kommt in den ersten freien Slot ($28FC), das Kartenskript dahinter. Der Slot des
     // Titelskripts ($294B, schlafend bei $93:E753) bleibt belegt, steht aber nicht mehr in der Liste (Abzug von
     // Prüfpunkt 20 und erster Durchlauf im Mitschnitt).
-    vm_.spawn(kStartScriptPacked);
-    vm_.start_map(kFirstMap);
+    if (!slot) vm_.spawn(kStartScriptPacked);
+    vm_.start_map(first_map);
     out_.apply_loader_output();
     compose();
 }
@@ -83,7 +100,7 @@ void IntroScene::keep_previous_grid(std::span<const std::uint8_t> bank7f) {
 bool IntroScene::done() const {
     constexpr std::uint16_t kRetryByte = script::kVarsA + (0x499 >> 3);
     const bool retry = (vm_.mem[kRetryByte] & (1u << (0x499 & 7))) != 0;
-    const int end = retry ? kRetryMap : 70;
+    const int end = slot_map_ >= 0 ? slot_map_ : retry ? kRetryMap : 70;
     return map() == end && vm_.r16(script::kList) == 0 && !vm_.suspended();
 }
 

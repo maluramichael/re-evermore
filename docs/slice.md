@@ -419,6 +419,19 @@ Bis zum Dschungel gibt es keinen Speicherpunkt, und der Hund bekommt keinen Name
 
 Der Speicherpunkt ist aufgenommen (Orakel-Schritte 138 bis 143, Karte 81, lokal in `.local/fight/village` und `.local/field/trace-village`): Frage, Speichermenü (141), "Game Saved" (142), zurück auf der Karte (143). `e2e_ambush_matches_oracle` vergleicht 141 und 142 pixelgleich und den geschriebenen Platz Byte für Byte mit der SRAM des Originals. Das Titelmenü mit Spielstand ist mit einem künstlich geschriebenen Spielstand geprüft (`docs/save.md`, `engine/scene/load_menu.cpp`). Hund benennen ist nicht aufgenommen.
 
+## Laden
+
+Titel mit dem Platz aus dem Dorf (`.local/fight/load/village.srm`, die SRAM von Prüfpunkt 142), START, Lademenü, "Load this game?", "Yes", der Lader von Karte 81 und ihr Skript bis zur Steuerung (Orakel-Schritte 18 bis 25 in `.local/fight/load/oracle`). `e2e_load_matches_oracle` vergleicht Lademenü und Ladefrage (18 bis 21) und die volle Helligkeit (24) pixelgleich und prüft Lage und Steuerung (25). Aufnahme im Ordner `secret-of-evermore-re`:
+
+```
+$env:SOE_LOAD = "1"
+uv run python -m soe.slice --sram <re-evermore>/.local/fight/load/village.srm --out <re-evermore>/.local/fight/load/oracle
+$env:INTRO_FIRST = "2340"
+uv run python tools/field/intro_trace.py <re-evermore>/.local/field/trace-load <re-evermore>/.local/fight/load/oracle 25-laden-kontrolle 20-laden-ausblenden-mitte
+```
+
+Gemessen: das Spiel kopiert die Felder des Platzes zurück in den Speicher (alle bis auf `$0B19` gleich), legt den Jungen und den Hund neu an und lädt die Karte; das Kartenskript setzt die Figuren (Flag `$4B0` Bit 0 gesetzt, sonst nähme es den Zweig des Kartenwechsels). Der Lader und der Lieder-Upload rechnen im Original rund 70 Bilder ohne Durchlauf, das baut die Engine nicht nach (docs/plan.md). Offen: das erste sichtbare Bild und die Mitte der Einblendung (die Engine blendet ein Bild früher auf), und die Wege des Hundes und des Mannes nach der Steuerung (Zufall).
+
 ## Geprüft
 
 - Reproduzierbarkeit: zwei ganze Läufe ergeben byte-gleiche VRAM-, CGRAM-, OAM-, WRAM-, ARAM-, DSP- und SRAM-Abzüge an allen 73 Prüfpunkten der Runde 1; mit `--snes.disableFrameSkipping=true` auch byte-gleiche Bilder (ein Lauf bis Prüfpunkt 30 gegen den ganzen Lauf: 240 Dateien gleich). In Runde 2 erreichten der Lauf ab dem Einschalten und die Läufe ab Spielständen (`--from erste-spielbare-karte-ruhe`, `--from roboter-welle-2`, `--from dschungel-landung-text`) dieselben Prüfpunkte bei denselben Frames.
@@ -429,7 +442,7 @@ Der Speicherpunkt ist aufgenommen (Orakel-Schritte 138 bis 143, Karte 81, lokal 
 
 ## Offen
 
-- **Laden eines Spielstands:** nach "Yes" im Lademenü zeigt die Engine nur die Kartenansicht ohne Figuren (`Flow::field_scene`). Bis das gebaut ist, liest der Titel `evermore.srm` nicht, nur das Speichermenü.
+- **Laden:** nur der Platz aus dem Dorf (Karte 81) ist am Orakel geprüft. Wo das Original die Figuren nach dem Laden setzt, bestimmt das Kartenskript über das Flag `$4B0`; für andere Karten ist das ungemessen.
 - **Rückfrage vor dem Überschreiben** im Speichermenü: eigene Anordnung, nicht gemessen.
 - **Nach dem Speichern (143):** der Hund steht anders (kein Zufallsmitschnitt für Karte 81), und vier unbenutzte Sprite-Farbzeilen sind im Original gefüllt.
 - **Hund benennen:** nicht erreicht, siehe oben.

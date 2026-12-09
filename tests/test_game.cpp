@@ -745,21 +745,22 @@ EVERMORE_TEST_DATA(game_flow_load_confirm) {
     const debug::KeyDown keys = [&w](int vk) { return w.key_down(vk); };
     std::vector<std::string> names;
     std::uint8_t last_before_field = 0;
-    for (int i = 0; i < 4000 && game.flow().scene().kind() != SceneKind::Field; ++i) {
+    for (int i = 0; i < 4000 && game.flow().scene().kind() != SceneKind::Intro; ++i) {
         const std::uint8_t before = game.flow().scene().ppu().regs.inidisp;
         game.update(keys, 1);
         const std::string n = game.flow().scene().name();
         if (names.empty() || names.back() != n) names.push_back(n);
-        if (game.flow().scene().kind() == SceneKind::Field) last_before_field = before;
+        if (game.flow().scene().kind() == SceneKind::Intro) last_before_field = before;
     }
-    const std::vector<std::string> want = {"BOOT", "LOAD MENU", "LOAD CONFIRM", "LOAD MENU", "LOAD CONFIRM"};
+    const std::vector<std::string> want = {"BOOT", "LOAD MENU", "LOAD CONFIRM", "LOAD MENU", "LOAD CONFIRM", "INTRO"};
     std::string seen;
     for (const auto& n : names) seen += " " + n;
-    check(names.size() == want.size() + 1 && std::equal(want.begin(), want.end(), names.begin()),
-          "Titel, Menü, Ladefrage, Nein: Menü, Ladefrage, Ja: Karte:" + seen);
-    const Scene& field = game.flow().scene();
-    check(field.kind() == SceneKind::Field && field.info().map == 70 && last_before_field == 0x8F,
-          "Karte 70 des Spielstands, Wechsel im schwarzen Bild (Karte " + std::to_string(field.info().map) + ")");
+    check(names.size() == want.size() && std::equal(want.begin(), want.end(), names.begin()),
+          "Titel, Menü, Ladefrage, Nein: Menü, Ladefrage, Ja: der Lader:" + seen);
+    const Scene& loader = game.flow().scene();
+    check(loader.kind() == SceneKind::Intro && loader.info().map == 70 && last_before_field == 0x8F,
+          "Karte 70 des Spielstands, der Lader beginnt im schwarzen Bild (Karte " + std::to_string(loader.info().map) +
+              ")");
 }
 
 EVERMORE_TEST_DATA(game_flow_name_entry_fades) {

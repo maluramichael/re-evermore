@@ -26,7 +26,8 @@ enum class SceneKind : std::uint8_t { Boot, NameEntry, LoadSelect, Intro, Field 
 enum class SceneExit : std::uint8_t { None, NameEntry, LoadSelect, Field, Title, Retry };
 
 struct SceneInfo {
-    int map = -1;  // Karte ($0ADB), -1 ohne Karte
+    int map = -1;   // Karte ($0ADB), -1 ohne Karte
+    int slot = -1;  // gewählter Spielstand nach "Yes" in der Ladefrage, sonst -1
     bool has_camera = false;
     int camera_x = 0, camera_y = 0;
 };

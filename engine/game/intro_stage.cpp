@@ -27,15 +27,17 @@ std::vector<std::uint8_t> start_memory(const GameData& data, const SceneCarry* c
 }  // namespace
 
 IntroStage::IntroStage(const GameData& data, int first_frame, int inherited_song, const PpuState& before,
-                       std::shared_ptr<const SceneCarry> carry)
+                       std::shared_ptr<const SceneCarry> carry, std::optional<SaveSlot> slot)
     : data_(data),
       first_frame_(first_frame),
       inherited_song_(inherited_song),
       before_(before),
       carry_(std::move(carry)),
+      slot_(slot),
       scene_(std::make_unique<IntroScene>(
           data.rom(), [&data](int map) { return data.room(map); }, start_memory(data, carry_.get()), before_,
-          first_frame - kLoaderBeforeNameEnd, carry_ ? &carry_->field : nullptr)) {
+          first_frame - (slot_ ? 0 : kLoaderBeforeNameEnd), carry_ ? &carry_->field : nullptr,
+          slot_ ? &*slot_ : nullptr)) {
     // Die Bilder des Laders, die die Namenseingabe schon gezeigt hat (schwarz), holt der Vorspann ohne Anzeige nach:
     // höchstens kLoaderBeforeNameEnd + 1 Schritte (die Szene steht nach dem Bau beim Bild vor dem Laden).
     for (int i = 0; i <= kLoaderBeforeNameEnd && scene_->frame() < first_frame; ++i) advance(0);
@@ -94,7 +96,7 @@ int IntroStage::song() const {
 }
 
 std::unique_ptr<Scene> IntroStage::clone() const {
-    auto copy = std::make_unique<IntroStage>(data_, first_frame_, inherited_song_, before_, carry_);
+    auto copy = std::make_unique<IntroStage>(data_, first_frame_, inherited_song_, before_, carry_, slot_);
     for (const std::uint16_t b : inputs_) copy->advance(b);
     copy->inputs_ = inputs_;
     copy->logged_ = logged_;

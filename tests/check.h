@@ -45,13 +45,13 @@ std::string exe_dir();
 
 // name ist ein Bezeichner, kein Ausdruck.
 // NOLINTBEGIN(bugprone-macro-parentheses)
-#define EVERMORE_TEST(name)                                            \
-    static void name(const std::string& rom_dir);                      \
-    static ::evermore::test::Registrar name##_registrar(#name, &name); \
+#define EVERMORE_TEST(name)                                                  \
+    static void name(const std::string& rom_dir);                            \
+    static const ::evermore::test::Registrar name##_registrar(#name, &name); \
     static void name([[maybe_unused]] const std::string& rom_dir)
 
-#define EVERMORE_TEST_DATA(name)                                             \
-    static void name(const std::string& rom_dir);                            \
-    static ::evermore::test::Registrar name##_registrar(#name, &name, true); \
+#define EVERMORE_TEST_DATA(name)                                                   \
+    static void name(const std::string& rom_dir);                                  \
+    static const ::evermore::test::Registrar name##_registrar(#name, &name, true); \
     static void name([[maybe_unused]] const std::string& rom_dir)
 // NOLINTEND(bugprone-macro-parentheses)

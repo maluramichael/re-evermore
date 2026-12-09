@@ -79,7 +79,10 @@ void LoadMenuStage::step(std::uint16_t buttons) {
 
 SceneInfo LoadMenuStage::info() const {
     SceneInfo i;
-    if (confirm_ && confirm_->choice() == LoadConfirmScene::Choice::Yes) i.map = confirm_->logic().summary().map;
+    if (confirm_ && confirm_->choice() == LoadConfirmScene::Choice::Yes) {
+        i.map = confirm_->logic().summary().map;
+        i.slot = confirm_->logic().slot();
+    }
     return i;
 }
 

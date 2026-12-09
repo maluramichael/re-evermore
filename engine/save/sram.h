@@ -14,6 +14,7 @@
 #include <array>
 #include <cstdint>
 #include <filesystem>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -70,6 +71,8 @@ struct Sram {
 // $8DAF89: den Platz aus dem Arbeitsspeicher füllen (Feldliste wie soe/save.py FIELDS). location: Ort mit 0. Was in
 // den drei Texten hinter der 0 stand, bleibt.
 void capture_slot(SaveSlot& slot, Bytes wram, const std::vector<std::uint8_t>& location);
+// Der Spielstand zurück in den Spielzustand (WRAM, 128 KiB), wie das Laden: Felder und Namen, nicht der Ort.
+void restore_slot(const SaveSlot& slot, std::span<std::uint8_t> wram);
 
 // .srm-Datei lesen und schreiben (genau 8 KiB). load_sram wirft, wenn die Datei fehlt oder eine andere Größe hat.
 Sram load_sram(const std::filesystem::path& path);

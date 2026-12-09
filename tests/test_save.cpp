@@ -9,6 +9,7 @@
 //                               --dump 3000 --last 3000: Titel START, im Lademenü steht der Cursor auf dem zuletzt
 //                               benutzten Platz 3, B, "Load this game?" Yes mit B; Bild 3000 ist schon auf der Karte
 #include <algorithm>
+#include <array>
 #include <cstdio>
 #include <fstream>
 #include <iterator>
@@ -97,6 +98,41 @@ bool load_game_save(const std::string& rom_dir, Sram& emu) {
 }  // namespace
 
 // Ein vom Spiel geschriebener Stand lädt bei uns.
+// Speichern und Laden sind Gegenstücke: was capture_slot aus dem Speicher nimmt, legt restore_slot dorthin zurück
+// (Namen bis zur 0, der Rest der Namensfelder bleibt).
+EVERMORE_TEST(save_slot_round_trip) {
+    struct Range {
+        std::size_t at, size;
+    };
+    const std::array<Range, 9> fields = {{{0x4EB3, 2},
+                                          {0x4ECF, 0x18},
+                                          {0x0A3F, 0x0D},
+                                          {0x0ABA, 0x65},
+                                          {0x2F52, 0xA2},
+                                          {0x2258, 0x92},
+                                          {0x22FF, 0x5C},
+                                          {0x2361, 0x2C},
+                                          {0x2513, 0x20}}};
+    std::vector<std::uint8_t> before(0x20000, 0), after(0x20000, 0xEE);
+    for (const Range& f : fields)
+        for (std::size_t i = 0; i < f.size; ++i) before[f.at + i] = static_cast<std::uint8_t>(f.at + 3 * i + 1);
+    const std::vector<std::uint8_t> boy = {'R', 'e', 'x', 0}, dog = {'F', 'i', 'd', 'o', 0};
+    std::copy(boy.begin(), boy.end(), before.begin() + 0x2210);
+    std::copy(dog.begin(), dog.end(), before.begin() + 0x2234);
+    SaveSlot slot;
+    capture_slot(slot, before, {'H', 'i', 0});
+    restore_slot(slot, after);
+    for (const Range& f : fields) {
+        const auto from = static_cast<std::ptrdiff_t>(f.at);
+        check(std::equal(before.begin() + from, before.begin() + from + static_cast<std::ptrdiff_t>(f.size),
+                         after.begin() + from),
+              "Feld ab $" + std::to_string(f.at) + " kommt zurück");
+    }
+    check(std::equal(boy.begin(), boy.end(), after.begin() + 0x2210) && after[0x2210 + boy.size()] == 0xEE,
+          "Name des Jungen bis zur 0, dahinter bleibt, was da war");
+    check(std::equal(dog.begin(), dog.end(), after.begin() + 0x2234), "Name des Hundes");
+}
+
 EVERMORE_TEST_DATA(save_from_game_loads) {
     Sram emu;
     if (!load_game_save(rom_dir, emu)) return;

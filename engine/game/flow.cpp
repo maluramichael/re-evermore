@@ -50,7 +50,11 @@ std::unique_ptr<Scene> Flow::next_scene() const {
         case SceneExit::LoadSelect:
             return std::make_unique<LoadMenuStage>(data_, s.ppu(), s.next_first_frame(), s.song(), s.carry());
         case SceneExit::Field:
-            // Nach der Namenseingabe beginnt das neue Spiel mit dem Vorspann; nach dem Vorspann geht es auf Karte 70.
+            // Aus dem Lademenü ("Yes") lädt das Spiel den Platz; nach der Namenseingabe beginnt das neue Spiel mit dem
+            // Vorspann; nach dem Vorspann geht es auf Karte 70.
+            if (s.kind() == SceneKind::LoadSelect && s.info().slot >= 0)
+                return std::make_unique<IntroStage>(data_, s.next_first_frame(), s.song(), s.ppu(), s.carry(),
+                                                    data_.sram().slot(s.info().slot));
             if (s.kind() == SceneKind::NameEntry)
                 return std::make_unique<IntroStage>(data_, s.next_first_frame(), s.song(), s.ppu(), intro_carry(s));
             if (s.kind() == SceneKind::Intro) return after_intro(s);
@@ -80,7 +84,8 @@ std::shared_ptr<const SceneCarry> Flow::intro_carry(const Scene& s) const {
 
 std::unique_ptr<Scene> Flow::after_intro(const Scene& s) const {
     // Nach einem Game Over springt das Startskript an den Dschungel (kRetryMap), sonst endet der Vorspann auf Karte 70.
-    const int end = s.info().map == IntroScene::kRetryMap ? IntroScene::kRetryMap : kIntroEndMap;
+    const int loaded = static_cast<const IntroStage&>(s).loaded_map();
+    const int end = loaded >= 0 ? loaded : s.info().map == IntroScene::kRetryMap ? IntroScene::kRetryMap : kIntroEndMap;
     const Room* room = data_.room(end);
     if (!room) return nullptr;  // GameData lädt die Karten des Vorspanns immer, den Dschungel beim ersten Zugriff
     // Regulär zu Ende: die Karte übernimmt Zustand und Bild des Vorspanns wie aus einem Abzug (Figuren, Kamera, HUD,

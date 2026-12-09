@@ -149,6 +149,7 @@ public:
 protected:
     // Noch ohne Karte: wer so beginnt, lädt sie mit load_map (Vorspann, neues Spiel).
     ScriptMap(Bytes rom, RoomLookup rooms, std::span<const std::uint8_t> memory, MapSnes out, int frame);
+    void loader_hud();  // $9092B1: das HUD des Laders (Kästen, HP, Ladezeile)
     // Zu Beginn jedes Durchlaufs (nach $0B19++, vor dem Läufer).
     virtual void pass_begins() {}
     // Ergebnis des Kartenladers $908E95, soweit Skripte, Kamera und Ausgabe es lesen.
@@ -181,7 +182,6 @@ private:
     WindowPlacement placement() const { return window_placement(vm_.mem); }
     void sync_field_camera();
     void request_loader_output();
-    void loader_hud();
     void begin_pass();
     void end_pass();
     void figure_pass();
