@@ -674,3 +674,29 @@ EVERMORE_TEST_DATA(combat_oracle_runs) {
     check(hits == 35 && damages == 21, "alle 35 Trefferwürfe und 21 Schadenswürfe der Läufe 2 bis 4");
     check(entries == damages, "jeder Schaden auch als Eintrag beim Ziel geprüft: " + std::to_string(entries));
 }
+
+// Ein Gegnerangriff trifft jede Figur einzeln nach ihrer Lage ($8FB5C6): der Junge in der Fläche wird getroffen, der
+// Hund weit weg nicht, und stehen beide darin, bekommen beide den Wurf.
+EVERMORE_TEST(strike_hits_only_figures_inside_the_area) {
+    const StrikeSide raptor{0, true};
+    StrikeArea area;
+    area.x = 232;
+    area.y = 300;
+    area.width = 40;
+    area.height = 32;
+    area.level = 0x40;
+    area.z = 0x280;
+    const auto party = [&](std::uint16_t x, std::uint16_t y) {
+        StrikeTarget t;
+        t.state = 0x0004;
+        t.hp = 10;
+        t.radius = 8;
+        t.x = x;
+        t.y = static_cast<std::uint16_t>(y - 16);
+        return t;
+    };
+    check(strikes(raptor, area, party(area.x + 10, area.y + 6)), "Junge in der Trefferfläche");
+    check(!strikes(raptor, area, party(area.x + 400, area.y + 6)), "Hund 400 Pixel weiter rechts");
+    check(!strikes(raptor, area, party(area.x + 10, area.y + 300)), "Hund 300 Pixel weiter unten");
+    check(strikes(raptor, area, party(area.x + 20, area.y + 10)), "Hund neben dem Jungen, beide in der Fläche");
+}
