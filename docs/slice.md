@@ -443,6 +443,17 @@ uv run python -m soe.slice --from 80 --out <re-evermore>/.local/ring-dog/oracle
 
 `e2e_ring_dog_page_matches_oracle` läuft den ganzen Ablauf bis Prüfpunkt 80, gibt dann die Tasten des Mitschnitts und vergleicht 81, 82, 84 und 85 pixelgleich. Das erste Bild nach dem Aufbau (83) liegt in der Zeit, die das Original im Schwarzen rechnet (docs/plan.md) und wird nur gezeigt. Gemessen: Name `$2234`, Figurenblock `$4F37`, Werte `$0A89` ff., Erfahrung `$0A93`, Stufe `$0A9A`; rechts statt der Ausrüstung "Attack Skill:" (`$C5:2057`) mit Stufe und Prozent der Waffenübung `$0B07` ("1:0", wie im Weapon Skill).
 
+## Seite Action
+
+Orakel-Schritte 81 und 82 (`.local/ring-action`, gleiche Aufnahme wie bei der Seite des Hundes, Prüfpunkt 80 in `<out>/oracle`): Ring auf "Action", B, die Seite.
+
+```
+$env:SOE_ACTION = "1"
+uv run python -m soe.slice --from 80 --out <re-evermore>/.local/ring-action/oracle
+```
+
+`e2e_ring_action_page_matches_oracle` vergleicht die Seite pixelgleich samt OAM. Die Figur des gewählten Felds blinkt (16 Durchgänge, sichtbar ab dem 6. Durchgang der Seite, Mitschnitt run4); wie lange das Original beim Öffnen im Schwarzen rechnet, baut die Engine nicht nach, der Test sucht darum die Phase innerhalb einer Periode. Zeichenfolge, Fenster und Paletten stammen aus dem Ring-Mitschnitt `run4` (`ring.txt`, Bild 20251): Rahmen (1,4 26x9), (1,13 26x9), (1,22 30x4), (27,4 4x9), (27,13 4x9), Ziffernspalten `$8D8578` ff., Figuren `$CB0165` und `$CC1867`, Klammern `$CD335A`, Leisten `$CD3F0A`. Ungemessen: die Tasten, die Grenzen der Spalten (`$0ADE + $0ABA`, `$0B08`) und welches Feld mit dem Ring des Hundes beginnt.
+
 ## Geprüft
 
 - Reproduzierbarkeit: zwei ganze Läufe ergeben byte-gleiche VRAM-, CGRAM-, OAM-, WRAM-, ARAM-, DSP- und SRAM-Abzüge an allen 73 Prüfpunkten der Runde 1; mit `--snes.disableFrameSkipping=true` auch byte-gleiche Bilder (ein Lauf bis Prüfpunkt 30 gegen den ganzen Lauf: 240 Dateien gleich). In Runde 2 erreichten der Lauf ab dem Einschalten und die Läufe ab Spielständen (`--from erste-spielbare-karte-ruhe`, `--from roboter-welle-2`, `--from dschungel-landung-text`) dieselben Prüfpunkte bei denselben Frames.

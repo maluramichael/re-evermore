@@ -3,6 +3,7 @@
 #include <algorithm>
 
 #include "scene/name_entry_snes.h"
+#include "sprite/sprite_rom.h"
 #include "text/window_snes.h"
 
 namespace evermore {
@@ -18,7 +19,6 @@ constexpr WindowPlacement kWin[LoadConfirmState::kWins] = {
 constexpr std::uint16_t kObjPalettes[3] = {0xAA70, 0xAAD0, 0xAD10};
 
 // Zeichenaufträge je Bild ($8DDC80, $8DDCE5, $8DDD48): Metasprite, Anker, Attribut.
-constexpr std::uint32_t kBoyPortrait = 0xCB0165;
 constexpr std::uint32_t kIcons[4] = {0xD146CA, 0xD146D1, 0xD146D8, 0xD146DF};
 constexpr std::uint32_t kCursor = 0xCD3CBE;
 constexpr std::uint16_t kCursorY[2] = {0x37, 0x4B};  // $8DDD6A: Ja, Nein
@@ -56,7 +56,7 @@ void LoadConfirmSnes::draw_sprites(const LoadConfirmState& st) {
     const std::uint32_t dog =
         form >= 0 && form < LoadConfirmData::kDogForms ? d_.dog_metasprite[static_cast<std::size_t>(form)] : 0;
     sprites_.begin_frame();
-    sprites_.compose({0x1A, 0x58, 0x34, 0xCE, kBoyPortrait});
+    sprites_.compose({0x1A, 0x58, 0x34, 0xCE, kBoyMetasprite});
     if (dog) sprites_.compose({0x1A, 0x8C, 0x36, 0xCE, dog});
     for (std::size_t i = 0; i < 4; ++i)
         sprites_.compose({0x2C, static_cast<std::uint16_t>(0x9A + 12 * i), 0x32, 0xCE, kIcons[i]});

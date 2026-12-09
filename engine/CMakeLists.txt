@@ -36,7 +36,7 @@ add_library(evermore_engine STATIC
   scene/flight.cpp scene/flight_data.cpp scene/flight.h scene/flight_snes.cpp scene/flight_snes.h
   scene/field_target.cpp scene/field_target.h scene/field_page.cpp scene/field_page.h
   scene/page.cpp scene/page.h scene/page_snes.cpp scene/page_snes.h scene/page_status.cpp
-  scene/page_weapon_skill.cpp scene/page_window_prefs.cpp scene/page_control_prefs.cpp scene/page_save.cpp
+  scene/page_weapon_skill.cpp scene/page_window_prefs.cpp scene/page_control_prefs.cpp scene/page_action.cpp scene/page_save.cpp
   script/vm.cpp script/expr.cpp script/vm.h script/memory.h
   script/main_loop.cpp script/main_loop.h
   script/host.h script/ops.cpp script/ops.h script/text_box.cpp script/text_box.h

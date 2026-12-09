@@ -29,6 +29,8 @@ std::unique_ptr<Page> make_page(menu::RingCommand command) {
             return make_weapon_skill_page();
         case menu::RingCommand::WindowPrefs:
             return make_window_prefs_page();
+        case menu::RingCommand::Action:
+            return make_action_page();
         case menu::RingCommand::ControlPrefs:
             return make_control_prefs_page();
         default:

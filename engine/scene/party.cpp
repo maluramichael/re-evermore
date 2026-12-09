@@ -29,7 +29,6 @@ constexpr std::uint16_t kGearBase = 0x0B07, kBoyCountA = 0x0B09, kBoyCountB = 0x
 constexpr std::uint16_t kDogCountA = 0x0B0D, kDogCountB = 0x0B0F;
 // Waffe anlegen ($8F9288): 24-Bit-Zeiger $145F, Art $2360, Nummer $235F (Byte); feste Aktion $0A6C ($8F8234).
 constexpr std::uint16_t kWeaponPointer = 0x145F, kWeaponKindNow = 0x2360, kWeaponByte = 0x235F;
-constexpr std::uint32_t kWeaponPointerValue = 0xCB0165;
 constexpr std::uint16_t kBoyAction6C = 0x0A6C, kBoyAction6CValue = 0x478E;
 
 // Ausrüstung ($8F91E6): Gegenstand dazu/weg ($243D/$243F, Bit aus $8C:BF91/$8C:BFB9), neue Waffe ($2441, Tabellen in
@@ -181,7 +180,7 @@ void equip_weapon(Vm& vm, ActorEngine& engine) {
         refresh_values(vm, engine, combat::PartyMember::Boy);
     } else if (x != 0) {
         vm.w16(kWeaponShown, 0xFFFF);
-        write_u24(vm.mem, kWeaponPointer, kWeaponPointerValue);
+        write_u24(vm.mem, kWeaponPointer, kBoyMetasprite);
         vm.mem[kWeaponKindNow] = rom.byte(kWeaponClasses + x);
         const std::uint16_t at = rom.word(kWeaponOwnedAddress + x);
         vm.w16(at, u16(vm.r16(at) | rom.word(kWeaponOwnedMask + x)));

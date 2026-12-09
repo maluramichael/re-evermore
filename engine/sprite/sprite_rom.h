@@ -12,6 +12,10 @@
 
 namespace evermore {
 
+// Metasprites in der ROM, die mehrere Szenen brauchen: das Bild des Jungen (Ladefrage, Seite Action; als Zeiger $145F
+// beim Anlegen der Waffe, scene/party) und die Taste B mit "SELECT" (Speichermenü, Seite Action).
+constexpr std::uint32_t kBoyMetasprite = 0xCB0165, kSelectButtonSprite = 0xCD4152;
+
 // Grafik eines Blocks: 8x8 (32 Byte, eine 4bpp-Kachel) oder 16x16 (128 Byte, vier Kacheln oben links, oben
 // rechts, unten links, unten rechts), wie der Lader $80A4B4 bzw. $8096FD sie in den Puffer schreibt.
 using SmallBlock = std::array<std::uint8_t, 32>;

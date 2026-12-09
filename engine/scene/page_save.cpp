@@ -12,7 +12,7 @@ namespace evermore {
 namespace {
 
 constexpr std::uint32_t kSaveTitle = 0xC52210, kOverTitle = 0xC5221A, kSavedTitle = 0xC5222F;
-constexpr std::uint32_t kSelectIcon = 0xCD4152, kCancelIcon = 0xCD40C3, kExitIcon = 0xCD40EC;
+constexpr std::uint32_t kCancelIcon = 0xCD40C3, kExitIcon = 0xCD40EC;
 constexpr std::uint8_t kIconAttr = 0x38;
 constexpr int kIconRow = 0x0E, kLeftIcon = 0xA0, kRightIcon = 0xD2;
 constexpr std::array<PageSlot, kSaveSlots> kSlotWindows = {PageSlot::Second, PageSlot::Third, PageSlot::Fourth,
@@ -83,7 +83,7 @@ public:
 
     void draw(const PageContext&, std::vector<SpriteDraw>& out) override {
         if (state_ == State::Choose) {
-            out.push_back(page_sprite(kSelectIcon, kLeftIcon, kIconRow, kIconAttr));
+            out.push_back(page_sprite(kSelectButtonSprite, kLeftIcon, kIconRow, kIconAttr));
             out.push_back(page_sprite(kCancelIcon, kRightIcon, kIconRow, kIconAttr));
         } else if (state_ == State::Saved) {
             out.push_back(page_sprite(kExitIcon, kRightIcon, kIconRow, kIconAttr));

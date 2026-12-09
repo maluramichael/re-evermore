@@ -103,13 +103,14 @@ protected:
     std::vector<PagePalette> palettes_;
 };
 
-// Seite zu einem Eintrag des Statusrings, nullptr, wenn sie noch fehlt (Action, Alchemie).
+// Seite zu einem Eintrag des Statusrings, nullptr, wenn sie noch fehlt (Alchemie).
 std::unique_ptr<Page> make_page(menu::RingCommand command);
 // Seite Player Status; dog: beginnt mit der Seite des Hundes.
 std::unique_ptr<Page> make_status_page(bool dog = false);
 std::unique_ptr<Page> make_weapon_skill_page();
 std::unique_ptr<Page> make_window_prefs_page();
 std::unique_ptr<Page> make_control_prefs_page();
+std::unique_ptr<Page> make_action_page();
 // Speichermenü ($8C): schreibt in sram, ruft danach saved. location: Ort mit abschließender 0.
 std::unique_ptr<Page> make_save_page(Sram& sram, std::vector<std::uint8_t> location, std::function<void()> saved);
 
