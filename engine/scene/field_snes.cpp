@@ -449,11 +449,14 @@ void FieldSnes::restore_from_wram(const Field& field, std::span<const std::uint8
         shown_frame_[x] = static_cast<std::uint8_t>(frame);
     }
     // Ein Zyklus, der in diesem Bild gedreht hat (Zähler = |speed|), steht in der CGRAM noch eine Drehung zurück.
+    // Gleich nach dem Lader (Lese- und Schreibindex der Warteschlange noch 0) hat noch kein Bild gedreht: der Zähler
+    // ist dort der angemeldete Anfangswert.
+    const bool fresh = read_u16(w, kWramDmaRead) == 0 && read_u16(w, kWramDmaWrite) == 0;
     cgram = field.palette;
     for (const Field::CycleSlot& s : field.cycles) {
         if (s.speed == 0) continue;
         std::uint8_t a = s.a, b = s.b;
-        const bool just = s.counter == (s.speed > 0 ? s.speed : -s.speed);
+        const bool just = !fresh && s.counter == (s.speed > 0 ? s.speed : -s.speed);
         if (just) cycle_unstep(s.speed, a, b);
         apply_cycle(s, a, b, field.palette, cgram);
     }
