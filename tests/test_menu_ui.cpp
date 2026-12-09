@@ -2,6 +2,7 @@
 // was ihm gehört.
 #include <windows.h>
 
+#include <filesystem>
 #include <memory>
 
 #include "check.h"
@@ -9,6 +10,8 @@
 #include "game/game.h"
 #include "game/menu_ui.h"
 #include "game_support.h"
+#include "gfx/blend.h"
+#include "gfx/png.h"
 #include "platform/window.h"
 #include "support.h"
 #include "world/room.h"
@@ -51,6 +54,20 @@ struct Rig {
         menu->update(keys.query());
         game->update(menu->filter(keys.query()), 0);
     }
+    // Spielbild mit der Überlagerung darüber, auf Fenstergröße gestreckt (Belegbild; die PNG-Ausgabe kennt kein Alpha).
+    void save_composite(const std::filesystem::path& file) const {
+        const Image pic = game->picture(menu->wide_spec());
+        const Image* ov = menu->overlay();
+        if (!ov) return;
+        Image out(ov->width, ov->height, 0xFF000000u);
+        for (int y = 0; y < out.height; ++y)
+            for (int x = 0; x < out.width; ++x) {
+                const std::uint32_t base = pic.at(x * pic.width / out.width, y * pic.height / out.height) | 0xFF000000u;
+                const std::uint32_t o = ov->at(x, y);
+                out.at(x, y) = blend_over(base, o, o >> 24);
+            }
+        save_png(out, file.wstring());
+    }
     // Ein Durchlauf mit gedrückter Taste, dann losgelassen.
     void tap(int vk) {
         keys.down[static_cast<std::size_t>(vk)] = true;
@@ -68,7 +85,11 @@ EVERMORE_TEST_DATA(menu_ui_tabs_and_settings_work_from_the_keyboard) {
     check(r.menu->overlay() == nullptr, "zu: keine Überlagerung");
     r.tap(VK_F10);
     check(r.game->debug_state().menu && r.menu->overlay() != nullptr, "F10 öffnet das Menü mit Überlagerung");
+    const auto out_dir = evermore::test::dump_dir(rom_dir, "EVERMORE_E2E_OUT", "e2e") / "menu";
+    std::filesystem::create_directories(out_dir);
+    r.save_composite(out_dir / "ui-saves.png");
     r.tap(VK_TAB);  // Grafik
+    r.save_composite(out_dir / "ui-graphics.png");
     for (int i = 0; i < 3; ++i) r.tap(VK_DOWN);
     check(r.menu->wide_spec().width > kSnesWidth, "Breitbild an (Vorgabe aus dem Start)");
     r.tap(VK_RETURN);
@@ -82,6 +103,7 @@ EVERMORE_TEST_DATA(menu_ui_tabs_and_settings_work_from_the_keyboard) {
     check(r.game->debug_state().slot == 1, "Pfeile auf einem Reiter der Einstellungen wählen keinen Platz");
     r.tap(VK_TAB);  // Steuerung
     r.tap(VK_RETURN);
+    r.save_composite(out_dir / "ui-controls-capture.png");
     r.tap('K');
     check(r.game->menu_key() == 'K', "Menütaste neu belegt: K");
     r.tap(VK_ESCAPE);

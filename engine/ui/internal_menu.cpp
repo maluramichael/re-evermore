@@ -78,7 +78,10 @@ void draw_saves(const Frame& f, const debug::SlotMenuView& s) {
     for (std::size_t i = 0; i < s.rows.size(); ++i, y += line) {
         const bool on = static_cast<int>(i) + 1 == s.selected;
         if (on) fill(f.img, {f.x + f.px(6), y - f.px(2), f.px(200), line}, kRowOn);
-        const std::uint32_t c = !s.rows[i].loadable ? kGrey : on ? kTabOn : s.rows[i].used ? kText : kMuted;
+        const std::uint32_t c = on                    ? (s.rows[i].loadable ? kTabOn : kMuted)
+                                : !s.rows[i].loadable ? kGrey
+                                : s.rows[i].used      ? kText
+                                                      : kMuted;
         f.fonts.small.draw(f.img, {f.x + f.px(12), y}, s.rows[i].label, c);
     }
     const int px = f.x + f.px(216);
