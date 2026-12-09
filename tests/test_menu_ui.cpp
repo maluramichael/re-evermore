@@ -10,8 +10,8 @@
 #include "game/game.h"
 #include "game/menu_ui.h"
 #include "game_support.h"
-#include "gfx/blend.h"
 #include "gfx/png.h"
+#include "platform/display.h"
 #include "platform/window.h"
 #include "support.h"
 #include "world/room.h"
@@ -54,19 +54,20 @@ struct Rig {
         menu->update(keys.query());
         game->update(menu->filter(keys.query()), 0);
     }
-    // Spielbild mit der Überlagerung darüber, auf Fenstergröße gestreckt (Belegbild; die PNG-Ausgabe kennt kein Alpha).
+    // Das Bild, das das Fenster zeigt: Spielbild im Fenster, mit der Überlagerung (Belegbild; die PNG-Ausgabe kennt
+    // kein Alpha).
     void save_composite(const std::filesystem::path& file) const {
         const Image pic = game->picture(menu->wide_spec());
         const Image* ov = menu->overlay();
         if (!ov) return;
-        Image out(ov->width, ov->height, 0xFF000000u);
-        for (int y = 0; y < out.height; ++y)
-            for (int x = 0; x < out.width; ++x) {
-                const std::uint32_t base = pic.at(x * pic.width / out.width, y * pic.height / out.height) | 0xFF000000u;
-                const std::uint32_t o = ov->at(x, y);
-                out.at(x, y) = blend_over(base, o, o >> 24);
-            }
-        save_png(out, file.wstring());
+        constexpr bool kInteger = false, kCrop = false;
+        const float scale = display_scale(ov->width, ov->height, pic.width, pic.height, kInteger, kCrop);
+        const Rect at = display_rect(ov->width, ov->height, pic.width, pic.height, scale);
+        save_png(compose(pic, ov->width, ov->height, at, BorderMode::Blur, ov), file.wstring());
+    }
+    // So viele Logikbilder spielen, dass die Karte steht.
+    void run(int frames) const {
+        for (int i = 0; i < frames; ++i) game->update(menu->filter(keys.query()), 1);
     }
     // Ein Durchlauf mit gedrückter Taste, dann losgelassen.
     void tap(int vk) {
@@ -83,6 +84,7 @@ EVERMORE_TEST_DATA(menu_ui_tabs_and_settings_work_from_the_keyboard) {
     Rig r(rom_dir);
     if (!r.data) return check(false, "Europa-ROM geladen");
     check(r.menu->overlay() == nullptr, "zu: keine Überlagerung");
+    r.run(120);
     r.tap(VK_F10);
     check(r.game->debug_state().menu && r.menu->overlay() != nullptr, "F10 öffnet das Menü mit Überlagerung");
     const auto out_dir = evermore::test::dump_dir(rom_dir, "EVERMORE_E2E_OUT", "e2e") / "menu";
