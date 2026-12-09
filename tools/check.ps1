@@ -29,7 +29,7 @@ $TestEnv = @{ EVERMORE_TEST_MEM_MB = $(if ($env:EVERMORE_TEST_MEM_MB) { $env:EVE
 # Dieselbe Sperre wie tools/build.ps1: höchstens ein Build dieses Projekts, auch über Worktrees und Agents.
 $BuildLock = "Global\re-evermore-build"
 $AsanOptions = ""
-$TidySkip = ""
+$TidySkip = "[\\/]third_party[\\/]"  # ohne Lint: Fremdcode (Lua in common/, lakesnes)
 
 $repo = Split-Path -Parent $PSScriptRoot
 Set-Location $repo

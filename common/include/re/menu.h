@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
+// Gemeinsamer Code aller Spiele-Nachbauten (re-playbook common/, HANDBUCH.md Abschnitt 27). In den Projekten ist das
+// eine Kopie: nicht dort ändern, sondern hier, und mit tools/sync-common.ps1 holen.
 // Internes Menü aller Spiele-Nachbauten (re-playbook HANDBUCH.md Abschnitt 37). Aufbau, Navigation und Werte als
 // Daten, Speichern über eine Ini-Schnittstelle des Spiels, Zeichnen nur über Rückrufe (Rechteck, Text) in virtuellen
-// Pixeln mit einem Maßstab. Keine Spiellogik, keine Fensterfunktionen: jedes Spiel liefert seine Einträge, Beschriftungen
-// (Sprache), Tastennamen und die Ini.
+// Pixeln mit einem Maßstab. Keine Spiellogik, keine Fensterfunktionen: jedes Spiel liefert seine Einträge,
+// Beschriftungen (Sprache), Tastennamen und die Ini.
 #pragma once
 #include <algorithm>
 #include <cstdint>
@@ -80,7 +82,8 @@ public:
         return i < 0 ? 0 : values_[static_cast<std::size_t>(i)];
     }
     void set(const char* id, int v) {
-        if (const int i = find(id); i >= 0) values_[static_cast<std::size_t>(i)] = fit(entries_[static_cast<std::size_t>(i)], v);
+        if (const int i = find(id); i >= 0)
+            values_[static_cast<std::size_t>(i)] = fit(entries_[static_cast<std::size_t>(i)], v);
     }
 
     std::vector<std::string> tabs() const {
@@ -109,14 +112,30 @@ public:
         const int count = static_cast<int>(r.size());
         const int tab_count = static_cast<int>(tabs().size());
         switch (n) {
-            case Nav::Up: row_ = count ? (row_ + count - 1) % count : 0; break;
-            case Nav::Down: row_ = count ? (row_ + 1) % count : 0; break;
-            case Nav::PrevTab: tab_ = tab_count ? (tab_ + tab_count - 1) % tab_count : 0, row_ = 0; break;
-            case Nav::NextTab: tab_ = tab_count ? (tab_ + 1) % tab_count : 0, row_ = 0; break;
-            case Nav::Back: close(); break;
-            case Nav::Left: step(r, -1); break;
-            case Nav::Right: step(r, +1); break;
-            case Nav::Activate: step(r, +1, true); break;
+            case Nav::Up:
+                row_ = count ? (row_ + count - 1) % count : 0;
+                break;
+            case Nav::Down:
+                row_ = count ? (row_ + 1) % count : 0;
+                break;
+            case Nav::PrevTab:
+                tab_ = tab_count ? (tab_ + tab_count - 1) % tab_count : 0, row_ = 0;
+                break;
+            case Nav::NextTab:
+                tab_ = tab_count ? (tab_ + 1) % tab_count : 0, row_ = 0;
+                break;
+            case Nav::Back:
+                close();
+                break;
+            case Nav::Left:
+                step(r, -1);
+                break;
+            case Nav::Right:
+                step(r, +1);
+                break;
+            case Nav::Activate:
+                step(r, +1, true);
+                break;
         }
     }
 
@@ -140,18 +159,24 @@ public:
     }
     void save(const Store& s) const {
         for (std::size_t i = 0; i < entries_.size(); ++i)
-            if (entries_[i].section && entries_[i].key) s.write(entries_[i].section, entries_[i].key, text(entries_[i], values_[i]));
+            if (entries_[i].section && entries_[i].key)
+                s.write(entries_[i].section, entries_[i].key, text(entries_[i], values_[i]));
     }
 
     // Anzeige des Wertes einer Zeile (Beschriftung über Hooks::label).
     std::string shown(const Entry& e) const {
         const int v = values_[static_cast<std::size_t>(&e - entries_.data())];
         switch (e.kind) {
-            case Kind::Toggle: return label(v ? "on" : "off");
-            case Kind::Choice: return e.names ? label(e.names[std::clamp(v, 0, e.max)]) : std::to_string(v);
-            case Kind::Number: return std::to_string(v);
-            case Kind::Key: return capturing_ && &e == rows()[static_cast<std::size_t>(row_)] ? "..." : key_name(v);
-            case Kind::Action: return {};
+            case Kind::Toggle:
+                return label(v ? "on" : "off");
+            case Kind::Choice:
+                return e.names ? label(e.names[std::clamp(v, 0, e.max)]) : std::to_string(v);
+            case Kind::Number:
+                return std::to_string(v);
+            case Kind::Key:
+                return capturing_ && &e == rows()[static_cast<std::size_t>(row_)] ? "..." : key_name(v);
+            case Kind::Action:
+                return {};
         }
         return {};
     }
@@ -202,10 +227,14 @@ private:
     }
     static int fit(const Entry& e, int v) {
         switch (e.kind) {
-            case Kind::Toggle: return v ? 1 : 0;
-            case Kind::Choice: return std::clamp(v, 0, e.max);
-            case Kind::Number: return std::clamp(v, e.min, e.max);
-            default: return v;
+            case Kind::Toggle:
+                return v ? 1 : 0;
+            case Kind::Choice:
+                return std::clamp(v, 0, e.max);
+            case Kind::Number:
+                return std::clamp(v, e.min, e.max);
+            default:
+                return v;
         }
     }
     void step(const std::vector<const Entry*>& r, int dir, bool activate = false) {

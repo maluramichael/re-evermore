@@ -144,13 +144,13 @@ Tests drive the same classes the game uses, without a window, sound or real time
 
 Whoever adds a module, moves code between layers or adds a setting updates this file in the same commit.
 
-## Internal menu (staging/include/re/menu.h)
+## Internal menu (common/include/re/menu.h)
 
 `re::menu::Menu` is the shared frame of the internal menu (playbook handbook section 37): tabs, entries as data
 (toggle, choice, number, key, action), navigation, values read from and written to the game's ini through a `Store`
 callback pair (unknown keys stay), labels through a language callback, drawing only through `Canvas` callbacks in
 virtual pixels with a scale. It never opens when `set_allowed(false)` (background mode, autopilot). It lives in
-`staging/` in the layout of `common/` until the playbook takes it over; do not change it after that, send a diff to the
-playbook inbox. `engine/debug/menu_entries.*` is evermore's table (what `evermore.ini` reads today) and its ini store.
+`common/` (synced from the playbook, never changed here: send a diff to the playbook inbox). In the original-mode the
+menu opens with settings only, `set_developer` stays false. `engine/debug/menu_entries.*` is evermore's table (what `evermore.ini` reads today) and its ini store.
 F10 (changeable: `[keys] menu`, `-menukey`, launcher tab Controls) and Esc open the slot menu; loading is F9 only.
 The redesigned look (tabs on top, scaled font, Spielstände tab) is #3769.

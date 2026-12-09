@@ -95,9 +95,8 @@ debug/menu_entries.cpp debug/menu_entries.h
   gfx/ppu_dump.cpp gfx/ppu_dump.h  # Orakel-Abzüge: Tests und -start (game/checkpoint, nur Entwicklung)
   ${CMAKE_SOURCE_DIR}/third_party/snes_dsp/snes_dsp.cpp ${CMAKE_SOURCE_DIR}/third_party/snes_dsp/snes_dsp.h
 )
-# staging/include: Gerüst des internen Menüs im Layout von common/ (re/menu.h), bis das Playbook es übernimmt
-target_include_directories(evermore_engine PUBLIC ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_SOURCE_DIR}/third_party/snes_dsp
-                           ${CMAKE_SOURCE_DIR}/staging/include)
+target_include_directories(evermore_engine PUBLIC ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_SOURCE_DIR}/third_party/snes_dsp)
+target_link_libraries(evermore_engine PUBLIC re_common)  # re/menu.h
 target_compile_definitions(evermore_engine PUBLIC EVERMORE_VERSION="${EVERMORE_VERSION}")
 target_link_libraries(evermore_engine PUBLIC bcrypt user32 gdi32 ole32 d3d11 dxgi d3dcompiler xaudio2 shell32 comdlg32)
 
