@@ -61,7 +61,28 @@ Image border_source(const Image& frame) {
     return out;
 }
 
-Image compose(const Image& frame, int target_w, int target_h, const Rect& r, BorderMode border) {
+namespace {
+
+// Wie der Shader: Kanal = c + (o - c) * a / 255, gerundet; Alpha 0 lässt den Punkt, 255 ersetzt ihn.
+void blend_overlay(const Image& overlay, Image& out) {
+    for (int y = 0; y < out.height; ++y)
+        for (int x = 0; x < out.width; ++x) {
+            const std::uint32_t o = overlay.at(x, y);
+            const std::uint32_t a = o >> 24;
+            if (a == 0) continue;
+            const std::uint32_t base = out.at(x, y);
+            std::uint32_t p = 0xFF000000u;
+            for (int shift = 0; shift <= 16; shift += 8) {
+                const std::uint32_t c = (base >> shift) & 255u, oc = (o >> shift) & 255u;
+                p |= ((c * (255u - a) + oc * a + 127u) / 255u) << shift;
+            }
+            out.at(x, y) = p;
+        }
+}
+
+}  // namespace
+
+Image compose(const Image& frame, int target_w, int target_h, const Rect& r, BorderMode border, const Image* overlay) {
     Image out(target_w, target_h, 0xFF000000u);
     const Image src = border_source(frame);
     for (int y = 0; y < target_h; ++y) {
@@ -91,6 +112,7 @@ Image compose(const Image& frame, int target_w, int target_h, const Rect& r, Bor
             out.at(x, y) = p;
         }
     }
+    if (overlay && overlay->width == target_w && overlay->height == target_h) blend_overlay(*overlay, out);
     return out;
 }
 

@@ -162,8 +162,15 @@ int Window::wide_width() const {
     return s > 0 ? std::max(kSnesWidth, static_cast<int>(static_cast<float>(cw) / s)) : kSnesWidth;
 }
 
-void Window::present(const Image& image) {
+std::pair<int, int> Window::client_size() const {
+    RECT rc;
+    GetClientRect(hwnd_, &rc);
+    return {rc.right - rc.left, rc.bottom - rc.top};
+}
+
+void Window::present(const Image& image, const Image* overlay) {
     image_ = image;
+    overlay_ = overlay ? *overlay : Image();
     redraw();
 }
 
@@ -186,14 +193,17 @@ void Window::redraw() {
         }
     };
     if (!presenter_ && !presenter_failed_) create();
-    if (presenter_ && !presenter_->draw(image_, cw, ch, rect_, options_.border) && presenter_->lost()) {
+    if (presenter_ &&
+        !presenter_->draw(image_, cw, ch, rect_, options_.border, overlay_.width > 0 ? &overlay_ : nullptr) &&
+        presenter_->lost()) {
         // Gerät verloren: einmal neu anlegen (Hardware, sonst WARP) und das exklusive Vollbild wiederherstellen.
         log_line("Anzeige: Gerät verloren, lege es neu an");
         presenter_.reset();
         create();
         if (presenter_ && mode_ == DisplayMode::Exclusive && !presenter_->set_exclusive(true))
             mode_ = DisplayMode::Borderless;
-        if (presenter_) presenter_->draw(image_, cw, ch, rect_, options_.border);
+        if (presenter_)
+            presenter_->draw(image_, cw, ch, rect_, options_.border, overlay_.width > 0 ? &overlay_ : nullptr);
     }
     if (presenter_) {
         ValidateRect(hwnd_, nullptr);
@@ -207,7 +217,8 @@ bool Window::read_back(Image& out) {
     if (image_.width <= 0) return false;
     RECT rc;
     GetClientRect(hwnd_, &rc);
-    out = compose(image_, rc.right - rc.left, rc.bottom - rc.top, rect_, options_.border);
+    out = compose(image_, rc.right - rc.left, rc.bottom - rc.top, rect_, options_.border,
+                  overlay_.width > 0 ? &overlay_ : nullptr);
     return true;
 }
 
@@ -220,7 +231,7 @@ void Window::paint_gdi(HDC dc) {
         FillRect(dc, &rc, static_cast<HBRUSH>(GetStockObject(BLACK_BRUSH)));
         return;
     }
-    const Image out = compose(image_, cw, ch, rect_, options_.border);
+    const Image out = compose(image_, cw, ch, rect_, options_.border, overlay_.width > 0 ? &overlay_ : nullptr);
     BITMAPINFO bi = {};
     bi.bmiHeader.biSize = sizeof(bi.bmiHeader);
     bi.bmiHeader.biWidth = out.width;

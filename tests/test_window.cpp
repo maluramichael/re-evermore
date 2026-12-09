@@ -323,3 +323,34 @@ EVERMORE_TEST(window_wide_width_and_wide_picture_fill_the_width) {
               "das breite Bild füllt die Breite: " + std::to_string(r.w) + " von " + std::to_string(cw));
     }
 }
+
+EVERMORE_TEST(window_overlay_is_blended_over_the_scaled_picture) {
+    // Menü in Fensterauflösung (#3769): Alpha 0 lässt das Bild, 255 ersetzt es, dazwischen wird gemischt; Direct3D und
+    // die Software-Referenz (compose) liefern dasselbe.
+    WindowOptions o;
+    o.visible = false;
+    o.client_w = 512;
+    o.client_h = 448;
+    Window w(o);
+    const Image frame(kSnesWidth, kSnesHeight, 0xFF204060u);
+    Image overlay(512, 448, 0x00000000u);
+    for (int y = 0; y < 100; ++y)
+        for (int x = 0; x < 100; ++x) overlay.at(x, y) = 0xFFFF0000u;  // deckend rot
+    for (int y = 100; y < 200; ++y)
+        for (int x = 0; x < 100; ++x) overlay.at(x, y) = 0x80FFFFFFu;  // halb weiß
+    w.present(frame, &overlay);
+    Image got;
+    check(w.read_back(got) && got.width == 512 && got.height == 448, "Fensterbild gelesen");
+    check(got.at(10, 10) == 0xFFFF0000u, "deckend: der Punkt der Überlagerung");
+    check(got.at(300, 300) == 0xFF204060u, "Alpha 0: das Bild");
+    const Image want = compose(frame, 512, 448, w.image_rect(), BorderMode::Blur, &overlay);
+    int differing = 0;
+    for (int y = 0; y < 448; ++y)
+        for (int x = 0; x < 512; ++x) {
+            const std::uint32_t a = got.at(x, y), b = want.at(x, y);
+            for (int shift = 0; shift <= 16; shift += 8)
+                differing += std::abs(static_cast<int>((a >> shift) & 255) - static_cast<int>((b >> shift) & 255)) > 1;
+        }
+    check(differing == 0,
+          "Direct3D und Software-Referenz höchstens um 1 je Kanal verschieden (" + std::to_string(differing) + ")");
+}

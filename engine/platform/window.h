@@ -10,6 +10,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <utility>
 
 #include "gfx/image.h"
 #include "gfx/ppu.h"  // kSnesWidth, kSnesHeight
@@ -76,7 +77,11 @@ public:
     void close();
 
     // Zeigt ein Bild (z. B. 256x224 aus dem Renderer), skaliert nach Abschnitt 5, Ränder nach Abschnitt 6.
-    void present(const Image& image);
+    // overlay (optional): Menü in Fensterauflösung (client_size), mit Alpha über das Bild gelegt; bleibt bis zum
+    // nächsten Aufruf.
+    void present(const Image& image, const Image* overlay = nullptr);
+    // Größe der Zeichenfläche in Pixeln.
+    std::pair<int, int> client_size() const;
     // Letztes gezeichnetes Fensterbild (Größe der Zeichenfläche), für -shot und Bildtests. false ohne Bild.
     bool read_back(Image& out);
     // Breitbild (#3726): Breite der Zeichenfläche in SNES-Pixeln beim Faktor, den das Fenster für die Fläche 256x224
@@ -106,6 +111,7 @@ private:
     WindowOptions options_;
     HWND hwnd_ = nullptr;
     Image image_;
+    Image overlay_;
     Rect rect_;
     std::unique_ptr<Presenter> presenter_;
     bool presenter_failed_ = false;

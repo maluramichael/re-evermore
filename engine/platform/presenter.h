@@ -26,7 +26,10 @@ public:
 
     // Zeichnet frame in ein Ziel target_w x target_h (Bild in r, Rest nach border) und zeigt es im Fenster.
     // false, wenn nicht gezeichnet werden konnte (Größe 0, Gerät verloren).
-    virtual bool draw(const Image& frame, int target_w, int target_h, const Rect& r, BorderMode border) = 0;
+    // overlay (optional): Bild in der Größe des Ziels mit Alpha, nach dem Skalieren über alles gelegt (Menü in
+    // Fensterauflösung).
+    virtual bool draw(const Image& frame, int target_w, int target_h, const Rect& r, BorderMode border,
+                      const Image* overlay = nullptr) = 0;
     // Inhalt des letzten Ziels als Bild (Größe der Zeichenfläche).
     virtual bool read_back(Image& out) = 0;
     // Exklusives Vollbild (nur außerhalb des Hintergrundmodus); false, wenn die Umsetzung es nicht kann.

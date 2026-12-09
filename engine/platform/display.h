@@ -38,6 +38,8 @@ Image border_source(const Image& frame);
 
 // Software-Referenz des Zeichnens: Bild nächster Nachbar in r, Rest schwarz bzw. unscharf. Gleiche Pixelformel wie
 // der Shader: Quelle = (Ziel - r.xy) * Bildgröße / r.wh, ganzzahlig.
-Image compose(const Image& frame, int target_w, int target_h, const Rect& r, BorderMode border);
+// overlay (optional, Größe des Ziels): Bild mit Alpha, über alles gelegt (wie der Shader: lerp je Kanal).
+Image compose(const Image& frame, int target_w, int target_h, const Rect& r, BorderMode border,
+              const Image* overlay = nullptr);
 
 }  // namespace evermore

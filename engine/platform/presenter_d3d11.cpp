@@ -21,20 +21,29 @@ const char kShader[] = R"(
 cbuffer Params : register(b0) { int4 rc; int4 fr; float4 tg; };
 Texture2D<float4> frame_tex : register(t0);
 Texture2D<float4> blur_tex : register(t1);
+Texture2D<float4> overlay_tex : register(t2);
 SamplerState lin : register(s0);
 float4 vs_main(uint id : SV_VertexID) : SV_Position {
     float2 p = float2((id << 1) & 2, id & 2);
     return float4(p * float2(2, -2) + float2(-1, 1), 0, 1);
 }
-float4 ps_main(float4 pos : SV_Position) : SV_Target {
-    int2 ip = int2(pos.xy);
+float3 scene(int2 ip, float2 pos) {
     int2 d = ip - rc.xy;
     if (d.x >= 0 && d.y >= 0 && d.x < rc.z && d.y < rc.w) {
         int2 s = (d * fr.xy) / rc.zw;
-        return float4(frame_tex.Load(int3(s, 0)).rgb, 1);
+        return frame_tex.Load(int3(s, 0)).rgb;
     }
-    if (fr.z == 0) return float4(0, 0, 0, 1);
-    return float4(blur_tex.SampleLevel(lin, pos.xy / tg.xy, 0).rgb * tg.z, 1);
+    if (fr.z == 0) return float3(0, 0, 0);
+    return blur_tex.SampleLevel(lin, pos / tg.xy, 0).rgb * tg.z;
+}
+float4 ps_main(float4 pos : SV_Position) : SV_Target {
+    int2 ip = int2(pos.xy);
+    float3 c = scene(ip, pos.xy);
+    if (fr.w != 0) {
+        float4 o = overlay_tex.Load(int3(ip, 0));
+        c = lerp(c, o.rgb, o.a);
+    }
+    return float4(c, 1);
 }
 )";
 
@@ -81,10 +90,10 @@ struct PresenterD3D11::Impl {
     ComPtr<ID3D11PixelShader> ps;
     ComPtr<ID3D11Buffer> params;
     ComPtr<ID3D11SamplerState> sampler;
-    ComPtr<ID3D11Texture2D> frame_tex, blur_tex, target, staging;
-    ComPtr<ID3D11ShaderResourceView> frame_srv, blur_srv;
+    ComPtr<ID3D11Texture2D> frame_tex, blur_tex, overlay_tex, target, staging;
+    ComPtr<ID3D11ShaderResourceView> frame_srv, blur_srv, overlay_srv;
     ComPtr<ID3D11RenderTargetView> target_rtv;
-    int frame_w = 0, frame_h = 0, target_w = 0, target_h = 0, swap_w = 0, swap_h = 0;
+    int frame_w = 0, frame_h = 0, overlay_w = 0, overlay_h = 0, target_w = 0, target_h = 0, swap_w = 0, swap_h = 0;
     bool exclusive = false;
     bool lost = false;
     bool vsync = true;
@@ -131,6 +140,22 @@ struct PresenterD3D11::Impl {
         }
         frame_w = w;
         frame_h = h;
+        return true;
+    }
+
+    // Überlagerung in der Größe des Ziels; false wie bei ensure_frame.
+    bool ensure_overlay(int w, int h) {
+        if (overlay_tex && overlay_w == w && overlay_h == h) return true;
+        overlay_srv.Reset();
+        overlay_tex.Reset();
+        overlay_w = overlay_h = 0;
+        if (FAILED(make_texture(w, h, false, overlay_tex)) ||
+            FAILED(dev->CreateShaderResourceView(overlay_tex.Get(), nullptr, &overlay_srv))) {
+            overlay_tex.Reset();
+            return false;
+        }
+        overlay_w = w;
+        overlay_h = h;
         return true;
     }
 
@@ -220,7 +245,8 @@ std::string PresenterD3D11::describe() const {
     return s;
 }
 
-bool PresenterD3D11::draw(const Image& frame, int target_w, int target_h, const Rect& r, BorderMode border) {
+bool PresenterD3D11::draw(const Image& frame, int target_w, int target_h, const Rect& r, BorderMode border,
+                          const Image* overlay) {
     if (target_w <= 0 || target_h <= 0 || frame.width <= 0 || frame.height <= 0) return false;
     Impl& d = *d_;
     // Fehlschlag: verloren ist das Gerät nur, wenn es einen Entfernungsgrund meldet (Treiberwechsel, -absturz, TDR).
@@ -232,12 +258,18 @@ bool PresenterD3D11::draw(const Image& frame, int target_w, int target_h, const 
     };
     if (!d.ensure_frame(frame.width, frame.height) || !d.ensure_target(target_w, target_h)) return fail();
     d.ctx->UpdateSubresource(d.frame_tex.Get(), 0, nullptr, frame.pixels.data(), static_cast<UINT>(frame.width * 4), 0);
+    const bool with_overlay = overlay && overlay->width == target_w && overlay->height == target_h;
+    if (with_overlay) {
+        if (!d.ensure_overlay(target_w, target_h)) return fail();
+        d.ctx->UpdateSubresource(d.overlay_tex.Get(), 0, nullptr, overlay->pixels.data(),
+                                 static_cast<UINT>(target_w * 4), 0);
+    }
     if (border == BorderMode::Blur) {
         const Image src = border_source(frame);
         d.ctx->UpdateSubresource(d.blur_tex.Get(), 0, nullptr, src.pixels.data(), kBorderW * 4, 0);
     }
     const Params p = {{r.x, r.y, r.w, r.h},
-                      {frame.width, frame.height, border == BorderMode::Blur ? 1 : 0, 0},
+                      {frame.width, frame.height, border == BorderMode::Blur ? 1 : 0, with_overlay ? 1 : 0},
                       {static_cast<float>(target_w), static_cast<float>(target_h), kBorderDim, 0}};
     d.ctx->UpdateSubresource(d.params.Get(), 0, nullptr, &p, 0, 0);
 
@@ -251,8 +283,9 @@ bool PresenterD3D11::draw(const Image& frame, int target_w, int target_h, const 
     d.ctx->PSSetShader(d.ps.Get(), nullptr, 0);
     ID3D11Buffer* cb = d.params.Get();
     d.ctx->PSSetConstantBuffers(0, 1, &cb);
-    ID3D11ShaderResourceView* srv[2] = {d.frame_srv.Get(), d.blur_srv.Get()};
-    d.ctx->PSSetShaderResources(0, 2, srv);
+    ID3D11ShaderResourceView* srv[3] = {d.frame_srv.Get(), d.blur_srv.Get(),
+                                        with_overlay ? d.overlay_srv.Get() : nullptr};
+    d.ctx->PSSetShaderResources(0, 3, srv);
     ID3D11SamplerState* smp = d.sampler.Get();
     d.ctx->PSSetSamplers(0, 1, &smp);
     d.ctx->Draw(3, 0);

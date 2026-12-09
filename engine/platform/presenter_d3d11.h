@@ -25,7 +25,8 @@ public:
 
     std::string name() const override;
     std::string describe() const override;
-    bool draw(const Image& frame, int target_w, int target_h, const Rect& r, BorderMode border) override;
+    bool draw(const Image& frame, int target_w, int target_h, const Rect& r, BorderMode border,
+              const Image* overlay = nullptr) override;
     bool read_back(Image& out) override;   // Kopie über eine Staging-Textur
     bool set_exclusive(bool on) override;  // über DXGI
     void set_vsync(bool on) override;
