@@ -71,6 +71,7 @@
   "e2e_jungle_exit_matches_oracle",
   "e2e_load_matches_oracle",
   "e2e_pass_clock_frame_of",
+  "e2e_ring_action_page_matches_oracle",
   "e2e_ring_dog_page_matches_oracle",
   "e2e_scene_carry",
   "escape_anim_jump_and_sound_params",
@@ -78,6 +79,7 @@
   "escape_button_wait_takes_only_new_presses",
   "escape_camera_on_figure",
   "escape_script_ops",
+  "field_all_maps_match_loader_dumps",
   "field_matches_oracle",
   "field_play_clone_keeps_state",
   "field_play_exit_changes_map",
@@ -271,6 +273,14 @@
   "e2e_checkpoints_pixel_exact": [
    130,
    133
+  ],
+  "field_all_maps_cgram": [
+   114,
+   127
+  ],
+  "field_all_maps_chars": [
+   126,
+   127
   ],
   "field_checkpoints_cgram": [
    50,
