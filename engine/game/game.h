@@ -93,6 +93,15 @@ public:
     // Stufe des Zeitraffers wie mit + und - (eine der debug::kSpeeds).
     void set_speed(int speed) { debug_.speed = speed; }
     void set_skip_intro(bool on) { setup_.skip_intro = on; }
+    // Einstellungen aus dem internen Menü (game/menu_ui): God Mode, Taste des Menüs, Einblendung.
+    void set_god_mode(bool on);
+    void set_menu_key(int vk) { debug_input_.set_menu_key(vk); }
+    int menu_key() const { return debug_input_.menu_key(); }
+    void set_overlay(bool on) { debug_.overlay = on; }
+    // Das Menü der Plätze zeichnet das Fenster als Überlagerung (ui/internal_menu), nicht ins Bild.
+    void set_external_menu(bool on) { external_menu_ = on; }
+    // Zeilen, Vorschau und Meldung des Menüs der Plätze.
+    debug::SlotMenuView menu_view() const;
     // Stellt den Stand aus gespeicherten Eingaben her (-load): wie das Laden aus der Datei, aber am Stück und ohne
     // Anzeige. slot 1 bis 9 merkt ihn auch im Speicher und wählt ihn (F9 lädt dann sofort), 0: keiner.
     void restore(const std::vector<std::uint16_t>& inputs, int slot);
@@ -132,12 +141,12 @@ private:
     void sync_song();
     void sync_sounds(bool jumped);
     debug::OverlayInfo overlay_info() const;
-    debug::SlotMenuView menu_view() const;
 
     const GameData& data_;
     GameSetup setup_;
     std::unique_ptr<Flow> flow_;
     debug::DebugInput debug_input_;
+    bool external_menu_ = false;
     debug::DebugState debug_;
     DevSlots slots_;
     std::unique_ptr<PendingLoad> load_;

@@ -98,6 +98,18 @@ int key_code(std::string_view name) {
     return -1;
 }
 
+std::string key_name(int vk) {
+    if ((vk >= '0' && vk <= '9') || (vk >= 'A' && vk <= 'Z')) return std::string(1, static_cast<char>(vk));
+    if (vk >= VK_F1 && vk <= VK_F1 + kMaxFunctionKey - 1) return "F" + std::to_string(vk - VK_F1 + 1);
+    for (const NamedKey& k : kNamedKeys)
+        if (k.vk == vk) {
+            std::string n(k.name);
+            n[0] = static_cast<char>(std::toupper(static_cast<unsigned char>(n[0])));
+            return n;
+        }
+    return std::to_string(vk);
+}
+
 std::optional<Pad> pad_from_name(std::string_view name) {
     const std::string n = lower(trim(name));
     for (const NamedPad& p : kNamedPads)

@@ -118,6 +118,8 @@ game::SessionOptions session_options(const Options& o, std::vector<std::uint8_t>
     s.wide = !capture && !background_mode() && o.wide.value_or(true);
     s.hud_at_edges = o.hud_edges.value_or(true);
     s.ui_scale = o.ui_scale;
+    s.integer_scale = o.integer_scale;
+    s.black_borders = o.border == BorderMode::Black;
     s.exe_dir = exe_dir();
     return s;
 }

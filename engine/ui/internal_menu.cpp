@@ -1,0 +1,145 @@
+#include "ui/internal_menu.h"
+
+#include <algorithm>
+#include <string>
+
+#include "gfx/blend.h"
+#include "platform/display.h"
+#include "ui/text_painter.h"
+
+namespace evermore::ui {
+namespace {
+
+constexpr std::uint32_t kDim = 0x90000000u, kPanel = 0xF01A1C24u, kBorder = 0xFF3A3F55u, kTabOn = 0xFFFFFFFFu,
+                        kTabOff = 0xFF8A90A8u, kAccent = 0xFFE8B84A, kText = 0xFFD8DCEAu, kMuted = 0xFF7C8298u,
+                        kRowOn = 0x40FFFFFFu, kGrey = 0xFF5A5F72u;
+constexpr int kPanelW = 420, kPanelH = 300;  // Einheiten
+constexpr int kBody = 15, kSmall = 12;       // Schrifthöhen in Einheiten
+
+// Rechteck mit Alpha über das Ziel ("over").
+void fill(Image& dst, const Rect& r, std::uint32_t argb) {
+    const int x0 = std::max(0, r.x), x1 = std::min(dst.width, r.x + r.w);
+    for (int yy = std::max(0, r.y); yy < std::min(dst.height, r.y + r.h); ++yy)
+        for (int xx = x0; xx < x1; ++xx) dst.at(xx, yy) = blend_over(dst.at(xx, yy), argb, argb >> 24);
+}
+
+// Vorschaubild ganzzahlig vergrößert (nächster Nachbar) deckend.
+void blit(Image& dst, const Image& src, Point at, int scale) {
+    for (int i = 0; i < src.width * src.height; ++i) {
+        const int sx = i % src.width, sy = i / src.width;
+        fill(dst, {at.x + sx * scale, at.y + sy * scale, scale, scale}, src.at(sx, sy) | 0xFF000000u);
+    }
+}
+
+struct Fonts {
+    TextPainter body, small, title;
+    explicit Fonts(int unit) : body(kBody * unit), small(kSmall * unit), title(kBody * unit, Weight::Bold) {}
+};
+
+struct Frame {
+    Image& img;
+    const Fonts& fonts;
+    int unit, x, y;  // Ecke des Fensters
+    int px(int u) const { return u * unit; }
+};
+
+void draw_tabs(const Frame& f, const InternalMenu& m) {
+    const std::vector<std::string> names = m.settings().tabs();
+    int x = f.x + f.px(10);
+    for (int i = 0; i < m.tab_count(); ++i) {
+        const std::string label = m.label(i == kSavesTab ? "saves" : names[static_cast<std::size_t>(i - 1)]);
+        const bool on = i == m.tab();
+        f.fonts.title.draw(f.img, {x, f.y + f.px(8)}, label, on ? kTabOn : kTabOff);
+        const int w = f.fonts.title.width(label);
+        if (on) fill(f.img, {x, f.y + f.px(8) + f.fonts.title.height() + f.px(3), w, std::max(1, f.px(2))}, kAccent);
+        x += w + f.px(16);
+    }
+    fill(f.img, {f.x, f.y + f.px(34), f.px(kPanelW), 1}, kBorder);
+}
+
+void draw_settings(const Frame& f, const InternalMenu& m) {
+    const auto rows = m.settings().rows();
+    int y = f.y + f.px(44);
+    const int line = f.px(24);
+    for (std::size_t i = 0; i < rows.size(); ++i, y += line) {
+        const bool on = static_cast<int>(i) == m.settings().row();
+        if (on) fill(f.img, {f.x + f.px(6), y - f.px(2), f.px(kPanelW - 12), line - f.px(2)}, kRowOn);
+        f.fonts.body.draw(f.img, {f.x + f.px(14), y}, m.label(rows[i]->id), on ? kTabOn : kText);
+        const std::string v = m.settings().shown(*rows[i]);
+        const std::string shown = rows[i]->kind == re::menu::Kind::Action ? std::string() : (on ? "< " + v + " >" : v);
+        f.fonts.body.draw(f.img, {f.x + f.px(kPanelW - 14) - f.fonts.body.width(shown), y}, shown,
+                          on ? kAccent : kMuted);
+    }
+}
+
+void draw_saves(const Frame& f, const debug::SlotMenuView& s) {
+    int y = f.y + f.px(44);
+    const int line = f.px(20);
+    for (std::size_t i = 0; i < s.rows.size(); ++i, y += line) {
+        const bool on = static_cast<int>(i) + 1 == s.selected;
+        if (on) fill(f.img, {f.x + f.px(6), y - f.px(2), f.px(200), line}, kRowOn);
+        const std::uint32_t c = !s.rows[i].loadable ? kGrey : on ? kTabOn : s.rows[i].used ? kText : kMuted;
+        f.fonts.small.draw(f.img, {f.x + f.px(12), y}, s.rows[i].label, c);
+    }
+    const int px = f.x + f.px(216);
+    if (s.preview) {
+        const int scale = std::max(1, f.px(1) * 3 / 4);
+        blit(f.img, *s.preview, {px, f.y + f.px(44)}, scale);
+    }
+    int dy = f.y + f.px(44) + f.px(112) * 3 / 4 * 2 + f.px(8);
+    for (const std::string& d : s.details) {
+        f.fonts.small.draw(f.img, {px, dy}, d, kMuted);
+        dy += f.px(15);
+    }
+    if (!s.message.empty()) f.fonts.small.draw(f.img, {px, f.y + f.px(kPanelH - 38)}, s.message, kAccent);
+}
+
+}  // namespace
+
+InternalMenu::InternalMenu(std::vector<re::menu::Entry> entries, re::menu::Hooks hooks)
+    : label_(hooks.label), menu_(std::move(entries), std::move(hooks)) {}
+
+void InternalMenu::step_tab(int direction) {
+    const int count = tab_count();
+    const int next = (tab_ + direction + count) % count;
+    // re::menu führt die Reiter der Einstellungen selbst weiter: von Spielstände (0) auf den ersten, vom ersten zurück.
+    if (next != kSavesTab && tab_ != kSavesTab)
+        menu_.nav(direction > 0 ? re::menu::Nav::NextTab : re::menu::Nav::PrevTab);
+    if (next == 1 && tab_ == kSavesTab) {
+        while (menu_.tab() != 0) menu_.nav(re::menu::Nav::PrevTab);
+    }
+    if (next == count - 1 && tab_ == kSavesTab) {
+        while (menu_.tab() != count - 2) menu_.nav(re::menu::Nav::NextTab);
+    }
+    tab_ = next;
+}
+
+void InternalMenu::nav(re::menu::Nav n) {
+    if (!on_saves()) menu_.nav(n);
+}
+
+Image InternalMenu::paint(int w, int h, int unit, const debug::SlotMenuView& saves) const {
+    Image img(w, h, 0x00000000u);
+    if (!open()) return img;
+    fill(img, {0, 0, w, h}, kDim);
+    const Fonts fonts(unit);
+    const int pw = kPanelW * unit, ph = kPanelH * unit;
+    const Frame f{img, fonts, unit, (w - pw) / 2, (h - ph) / 2};
+    fill(img, {f.x - 1, f.y - 1, pw + 2, ph + 2}, kBorder);
+    fill(img, {f.x, f.y, pw, ph}, kPanel);
+    draw_tabs(f, *this);
+    if (on_saves())
+        draw_saves(f, saves);
+    else
+        draw_settings(f, *this);
+    const char* help = on_saves() ? "Left/Right tab   Up/Down slot   Enter load   S save   Del erase   Esc close"
+                                  : "Left/Right value   Up/Down row   Tab next tab   Enter change   Esc close";
+    fonts.small.draw(img, {f.x + f.px(12), f.y + f.px(kPanelH - 20)}, help, kMuted);
+    return img;
+}
+
+int menu_unit(int window_h, int ui_scale) {
+    return std::max(1, (window_h * std::clamp(ui_scale, 1, 4) + 540) / 1080);
+}
+
+}  // namespace evermore::ui

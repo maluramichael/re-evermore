@@ -1,0 +1,36 @@
+#pragma once
+// Saubere Schrift für das Menü in Fensterauflösung (#3769): Text über GDI (Systemschrift, geglättet) in ein Bild mit
+// Alpha gezeichnet. Die Pixelschrift des Spiels bleibt im Spielbild; das Menü ist eine eigene Ebene und wächst mit dem
+// UI-Maßstab.
+#include <cstdint>
+#include <memory>
+#include <string>
+#include <string_view>
+
+#include "gfx/image.h"
+
+namespace evermore::ui {
+
+enum class Weight { Normal, Bold };
+
+struct Point {
+    int x = 0, y = 0;
+};
+
+class TextPainter {
+public:
+    // height: Zeichenhöhe in Pixeln (Zellenhöhe), weight: Normal oder Bold. face: Name der Systemschrift.
+    explicit TextPainter(int height, Weight weight = Weight::Normal, const wchar_t* face = L"Segoe UI");
+    int height() const { return height_; }
+    // Breite des Textes (UTF-8) in Pixeln.
+    int width(std::string_view text) const;
+    // Zeichnet den Text mit der linken oberen Ecke bei at in argb (Alpha der Farbe ist die Deckkraft) über dst.
+    void draw(Image& dst, Point at, std::string_view text, std::uint32_t argb) const;
+
+private:
+    struct Gdi;  // GDI-Gerätekontext und Schrift, räumt sich selbst auf
+    std::shared_ptr<const Gdi> gdi_;
+    int height_;
+};
+
+}  // namespace evermore::ui

@@ -1,0 +1,66 @@
+#pragma once
+// Das interne Menü im Fenster (#3769): Tasten, Einstellungen anwenden und speichern, Überlagerung. Der Zustand des
+// Menüs (offen, Platz) gehört dem Spiel (debug::DebugState); hier liegen nur Reiter und Einstellungen
+// (ui/internal_menu, re::menu in common). Eingaben, die das Menü der Plätze nicht meint, bekommt das Spiel gefiltert.
+#include <filesystem>
+#include <map>
+#include <memory>
+#include <string>
+
+#include "debug/debug_keys.h"
+#include "game/game.h"
+#include "gfx/wide_layout.h"
+#include "platform/window.h"
+#include "ui/internal_menu.h"
+
+namespace evermore::game {
+
+// Anfangswerte der Einstellungen im Menü (die der Start gewählt hat).
+struct MenuStart {
+    bool widescreen = false;
+    bool hud_edges = true;
+    int ui_scale = 1;
+    bool integer_scale = true, black_borders = false, god_mode = false;
+    bool developer = false;  // Reiter Entwickler zeigen
+    // Das Menü öffnet nie im Hintergrundmodus (HANDBUCH.md Abschnitte 18 und 30); nur Tests heben das auf.
+    bool allow_in_background = false;
+    int menu_key = debug::kDefaultMenuKey;
+    std::filesystem::path exe_dir;  // evermore.ini und launcher.ini
+};
+
+class MenuUi {
+public:
+    MenuUi(Game& game, Window& window, const MenuStart& start);
+
+    // Vor Game::update: Tasten des Menüs auswerten (Reiter, Einstellungen), nur beim Drücken.
+    void update(const debug::KeyDown& keys);
+    // Tasten für das Spiel: auf einem Reiter der Einstellungen sind Pfeile, Enter und Ziffern Sache des Menüs.
+    debug::KeyDown filter(const debug::KeyDown& keys) const;
+    // Breitbild-Wunsch des Fensters aus den Einstellungen.
+    WideSpec wide_spec() const;
+    // Überlagerung für Window::present, nullptr solange das Menü zu ist.
+    const Image* overlay();
+
+private:
+    bool pressed(const debug::KeyDown& keys, int vk);
+    void refresh();
+    void follow_game_menu(bool open);
+    void capture_key(const debug::KeyDown& keys, bool esc);
+    void changed();
+    void apply(const char* id);
+    bool menu_ui_capturing() const { return menu_.open() && menu_.settings().capturing(); }
+
+    Game& game_;
+    Window& window_;
+    ui::InternalMenu menu_;
+    MenuStart start_;
+    bool wide_ = false, hud_edges_ = true;
+    int ui_scale_ = 1;
+    Image overlay_;
+    std::array<bool, 256> prev_{};
+    bool was_open_ = false;
+    int swallow_vk_ = 0;  // eben belegte Taste: für das Spiel unten, bis sie losgelassen ist
+    std::map<std::string, int> last_;
+};
+
+}  // namespace evermore::game

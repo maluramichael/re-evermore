@@ -81,6 +81,9 @@ public:
     void present(const Image& image, const Image* overlay = nullptr);
     // Größe der Zeichenfläche in Pixeln.
     Size client_size() const;
+    // Ränder und ganzzahlige Skalierung im laufenden Fenster ändern (Menü, #3769).
+    void set_border(BorderMode border);
+    void set_integer_scale(bool on);
     // Letztes gezeichnetes Fensterbild (Größe der Zeichenfläche), für -shot und Bildtests. false ohne Bild.
     bool read_back(Image& out);
     // Breitbild (#3726): Breite der Zeichenfläche in SNES-Pixeln beim Faktor, den das Fenster für die Fläche 256x224

@@ -162,6 +162,16 @@ int Window::wide_width() const {
     return s > 0 ? std::max(kSnesWidth, static_cast<int>(static_cast<float>(cw) / s)) : kSnesWidth;
 }
 
+void Window::set_border(BorderMode border) {
+    options_.border = border;
+    redraw();
+}
+
+void Window::set_integer_scale(bool on) {
+    options_.integer_scale = on;
+    redraw();
+}
+
 Size Window::client_size() const {
     RECT rc;
     GetClientRect(hwnd_, &rc);

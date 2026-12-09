@@ -13,6 +13,7 @@
 #include "game/clock.h"
 #include "game/devstate.h"
 #include "game/headless.h"
+#include "game/menu_ui.h"
 #include "save/sram.h"
 
 namespace evermore::game {
@@ -49,6 +50,20 @@ GameSetup game_setup(const SessionOptions& o, const GameData& data, GameAudio& a
     setup.rom = sha1_hex(data.rom().data(), data.rom().size());
     setup.sound = &audio;
     return setup;
+}
+
+// Anfangswerte der Einstellungen im Menü: was der Start gewählt hat; die Menütaste setzt run() aus dem Spiel.
+MenuStart menu_start(const SessionOptions& o) {
+    MenuStart start;
+    start.widescreen = o.wide;
+    start.hud_edges = o.hud_at_edges;
+    start.ui_scale = o.ui_scale;
+    start.integer_scale = o.integer_scale;
+    start.black_borders = o.black_borders;
+    start.god_mode = o.god_mode;
+    start.developer = true;
+    start.exe_dir = o.exe_dir;
+    return start;
 }
 
 }  // namespace
@@ -107,9 +122,7 @@ std::unique_ptr<Session> Session::create(SessionOptions o, std::string& error) {
             }
         }
         s->logic_hz_ = o.logic_hz;
-        s->wide_ = o.wide;
-        s->hud_edges_ = o.hud_at_edges;
-        s->ui_scale_ = o.ui_scale;
+        s->menu_start_ = menu_start(o);
         s->speed_ = o.speed;
         s->game_ = std::make_unique<Game>(*s->data_, std::move(first), std::move(setup));
         log_line(std::string("Ablauf: Start ") + s->game_->flow().scene().name() + ", Logik " +
@@ -181,16 +194,18 @@ void Session::run(Window& window, double quit_after) {
     int presented = 0;
     std::size_t ticks_at_window = game_->flow().ticks();
     const debug::KeyDown keys = [&window](int vk) { return window.key_down(vk); };
+    menu_start_.menu_key = game_->menu_key();
+    MenuUi menu(*game_, window, menu_start_);
     while (window.pump()) {
         const auto now = std::chrono::steady_clock::now();
         if (quit_after >= 0 && Seconds(now - begin).count() >= quit_after) break;
         const int due = clock.due();
         const bool was_loading = game_->loading();
-        game_->update(keys, due);
+        menu.update(keys);
+        game_->update(menu.filter(keys), due);
         keep_saves(was_loading);
         if (due > 0) {
-            window.present(game_->picture(
-                {wide_ ? window.wide_width() : 0, hud_edges_ ? WideHud::Edges : WideHud::Center, ui_scale_}));
+            window.present(game_->picture(menu.wide_spec()), menu.overlay());
             ++presented;
         }
         if (const double span = Seconds(now - window_start).count(); span >= 1.0) {

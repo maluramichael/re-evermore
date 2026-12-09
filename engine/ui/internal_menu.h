@@ -1,0 +1,53 @@
+#pragma once
+// Das interne Menü in Fensterauflösung (#3769, HANDBUCH.md Abschnitt 37): kleines Fenster in der Mitte, Reiter oben
+// (Spielstände zuerst, dann die Reiter der Einstellungen aus re::menu), saubere Schrift, alles im Maßstab des UI.
+// Der Zustand der Einstellungen führt re::menu::Menu (common), hier liegen nur Reiterwahl und Zeichnen. Der Reiter
+// Spielstände zeigt das Menü der Plätze (debug/slot_menu.h); seine Tasten behandelt das Spiel wie bisher.
+#include <functional>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "debug/slot_menu.h"
+#include "gfx/image.h"
+#include "re/menu.h"
+
+namespace evermore::ui {
+
+// Reiter Nummer 0: die Spielstände; danach die Reiter der Einstellungen in der Reihenfolge von re::menu::Menu::tabs().
+constexpr int kSavesTab = 0;
+
+class InternalMenu {
+public:
+    InternalMenu(std::vector<re::menu::Entry> entries, re::menu::Hooks hooks);
+
+    re::menu::Menu& settings() { return menu_; }
+    const re::menu::Menu& settings() const { return menu_; }
+
+    // Beschriftung einer Zeile oder eines Reiters in der Sprache des Spiels.
+    std::string label(std::string_view id) const { return label_ ? label_(id) : std::string(id); }
+
+    bool open() const { return menu_.is_open(); }
+    int tab() const { return tab_; }
+    bool on_saves() const { return tab_ == kSavesTab; }
+    int tab_count() const { return 1 + static_cast<int>(menu_.tabs().size()); }
+    // Reiter wechseln (rundum); der Reiter der Einstellungen folgt in re::menu mit.
+    void step_tab(int direction);
+    // Taste auf einem Reiter der Einstellungen; auf dem Reiter Spielstände ohne Wirkung.
+    void nav(re::menu::Nav n);
+
+    // Bild in w x h (Fensterauflösung) mit Alpha: abgedunkelter Hintergrund und das Fenster. unit: Pixel je
+    // Maßeinheit des UI (Schrifthöhe 15 Einheiten), ganzzahlig.
+    Image paint(int w, int h, int unit, const debug::SlotMenuView& saves) const;
+
+private:
+    std::function<std::string(std::string_view)> label_;
+    re::menu::Menu menu_;
+    int tab_ = kSavesTab;
+};
+
+// Maßeinheit des UI aus der Höhe des Fensters und dem Maßstab der Oberfläche (ui_scale 1 bis 4): so, dass das Menü
+// bei 1080p mit Maßstab 1 etwa ein Drittel der Höhe nimmt.
+int menu_unit(int window_h, int ui_scale);
+
+}  // namespace evermore::ui

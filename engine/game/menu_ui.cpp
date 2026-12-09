@@ -1,0 +1,193 @@
+#include "game/menu_ui.h"
+
+#include <windows.h>
+
+#include <map>
+#include <string>
+
+#include "core/background.h"
+#include "debug/menu_entries.h"
+#include "game/input.h"
+
+namespace evermore::game {
+namespace {
+
+// Schlüssel in launcher.ini [launcher], gleich denen des Launchers (launcher/settings.h, kSwitchControls); was das Menü
+// ändert, sieht der Launcher beim nächsten Start (HANDBUCH.md Abschnitt 10: eine Einstellung, zwei Bedienelemente).
+void write_launcher(const std::filesystem::path& exe_dir, const wchar_t* key, int value) {
+    if (background_mode()) return;
+    const std::wstring ini = (exe_dir / L"launcher.ini").wstring();
+    WritePrivateProfileStringW(L"launcher", key, std::to_wstring(value).c_str(), ini.c_str());
+}
+
+re::menu::Hooks menu_hooks() {
+    re::menu::Hooks h;
+    h.label = [](std::string_view id) { return debug::menu_label(id); };
+    h.key_name = [](int vk) { return key_name(vk); };
+    h.key_code = [](std::string_view name) { return key_code(name); };
+    return h;
+}
+
+constexpr const char* kIds[] = {"display_mode", "borders",  "integer_scale", "widescreen", "hud_position",
+                                "ui_size",      "menu_key", "god_mode",      "speed",      "info"};
+
+}  // namespace
+
+MenuUi::MenuUi(Game& game, Window& window, const MenuStart& start)
+    : game_(game),
+      window_(window),
+      menu_(debug::menu_entries(), menu_hooks()),
+      start_(start),
+      wide_(start.widescreen),
+      hud_edges_(start.hud_edges),
+      ui_scale_(start.ui_scale) {
+    re::menu::Menu& m = menu_.settings();
+    m.set_allowed(!background_mode() || start.allow_in_background);
+    m.set_developer(start.developer);
+    m.set("integer_scale", start.integer_scale);
+    m.set("borders", start.black_borders ? 1 : 0);
+    m.set("widescreen", wide_);
+    m.set("hud_position", hud_edges_ ? 0 : 1);
+    m.set("ui_size", ui_scale_);
+    m.set("menu_key", start.menu_key);
+    m.set("god_mode", start.god_mode);
+    game_.set_external_menu(true);
+}
+
+bool MenuUi::pressed(const debug::KeyDown& keys, int vk) {
+    const bool now = keys(vk);
+    bool& before = prev_[static_cast<std::size_t>(vk & 0xFF)];
+    const bool edge = now && !before;
+    before = now;
+    return edge;
+}
+
+void MenuUi::refresh() {
+    re::menu::Menu& m = menu_.settings();
+    m.set("display_mode", static_cast<int>(window_.mode()));
+    for (std::size_t i = 0; i < debug::kSpeeds.size(); ++i)
+        if (debug::kSpeeds[i] == game_.debug_state().speed) m.set("speed", static_cast<int>(i));
+    m.set("info", game_.debug_state().overlay);
+    for (const char* id : kIds) last_[id] = m.value(id);
+}
+
+// Das Menü wurde im Spiel (F10, Esc) auf- oder zugemacht: Einstellungen neu einlesen bzw. schließen.
+void MenuUi::follow_game_menu(bool open) {
+    was_open_ = open;
+    if (open) {
+        menu_.settings().open();
+        refresh();
+    } else {
+        menu_.settings().close();
+    }
+}
+
+// Eine Taste wird für eine Belegung erwartet: Esc bricht ab, die erste andere Taste gilt.
+void MenuUi::capture_key(const debug::KeyDown& keys, bool esc) {
+    re::menu::Menu& m = menu_.settings();
+    if (esc) return m.nav(re::menu::Nav::Back);
+    for (int vk = 1; vk < 255; ++vk)
+        if (vk != VK_ESCAPE && vk != VK_TAB && pressed(keys, vk) && m.capture(vk)) {
+            swallow_vk_ = vk;
+            break;
+        }
+    changed();
+}
+
+void MenuUi::update(const debug::KeyDown& keys) {
+    const bool open = game_.debug_state().menu;
+    const re::menu::Menu& m = menu_.settings();
+    // Alle Tasten jedes Mal lesen, damit eine beim Öffnen gehaltene Taste nichts auslöst.
+    const bool tab = pressed(keys, VK_TAB), left = pressed(keys, VK_LEFT), right = pressed(keys, VK_RIGHT),
+               up = pressed(keys, VK_UP), down = pressed(keys, VK_DOWN), enter = pressed(keys, VK_RETURN),
+               esc = pressed(keys, VK_ESCAPE);
+    if (open != was_open_) return follow_game_menu(open);
+    if (!open) return;
+    using re::menu::Nav;
+    if (swallow_vk_ != 0 && !keys(swallow_vk_)) swallow_vk_ = 0;
+    if (m.capturing()) return capture_key(keys, esc);
+    const bool shift = keys(VK_SHIFT);
+    if (tab) return menu_.step_tab(shift ? -1 : +1);
+    if (menu_.on_saves()) {
+        if (left) menu_.step_tab(-1);
+        if (right) menu_.step_tab(+1);
+        return;
+    }
+    if (up) menu_.nav(Nav::Up);
+    if (down) menu_.nav(Nav::Down);
+    if (left) menu_.nav(Nav::Left);
+    if (right) menu_.nav(Nav::Right);
+    if (enter) menu_.nav(Nav::Activate);
+    changed();
+}
+
+void MenuUi::changed() {
+    for (const char* id : kIds)
+        if (menu_.settings().value(id) != last_[id]) {
+            last_[id] = menu_.settings().value(id);
+            apply(id);
+        }
+}
+
+void MenuUi::apply(const char* id) {
+    re::menu::Menu& m = menu_.settings();
+    const int v = m.value(id);
+    const std::string key = id;
+    if (key == "display_mode") {
+        window_.set_mode(static_cast<DisplayMode>(v));
+        m.set(id, static_cast<int>(window_.mode()));  // exklusives Vollbild geht nicht überall: dann bleibt es randlos
+        last_[id] = m.value(id);
+    } else if (key == "borders") {
+        window_.set_border(v == 1 ? BorderMode::Black : BorderMode::Blur);
+        write_launcher(start_.exe_dir, L"borders", v);
+    } else if (key == "integer_scale") {
+        window_.set_integer_scale(v != 0);
+        write_launcher(start_.exe_dir, L"integer", v);
+    } else if (key == "widescreen") {
+        wide_ = v != 0;
+        write_launcher(start_.exe_dir, L"widescreen", v);
+    } else if (key == "hud_position") {
+        hud_edges_ = v == 0;
+        write_launcher(start_.exe_dir, L"hud", v);
+    } else if (key == "ui_size") {
+        ui_scale_ = v;
+        write_launcher(start_.exe_dir, L"ui_scale", v);
+    } else if (key == "menu_key") {
+        game_.set_menu_key(v);
+    } else if (key == "god_mode") {
+        game_.set_god_mode(v != 0);
+    } else if (key == "speed") {
+        game_.set_speed(debug::kSpeeds[static_cast<std::size_t>(std::clamp(v, 0, 4))]);
+    } else if (key == "info") {
+        game_.set_overlay(v != 0);
+    }
+    // Zeilen mit Schlüssel in evermore.ini (Anzeigemodus, Menütaste) gehen dorthin.
+    if (!background_mode()) m.save(debug::ini_store((start_.exe_dir / L"evermore.ini").wstring()));
+}
+
+debug::KeyDown MenuUi::filter(const debug::KeyDown& keys) const {
+    if (!game_.debug_state().menu) return keys;
+    const bool capturing = menu_ui_capturing();
+    const bool settings = !menu_.on_saves();
+    const int swallow = swallow_vk_;
+    return [keys, capturing, settings, swallow](int vk) {
+        if (capturing || vk == swallow) return false;
+        if (settings && (vk == VK_UP || vk == VK_DOWN || vk == VK_RETURN || vk == 'S' || vk == VK_DELETE ||
+                         (vk >= '1' && vk <= '9') || vk == VK_F5))
+            return false;
+        return keys(vk);
+    };
+}
+
+WideSpec MenuUi::wide_spec() const {
+    return {wide_ ? window_.wide_width() : 0, hud_edges_ ? WideHud::Edges : WideHud::Center, ui_scale_};
+}
+
+const Image* MenuUi::overlay() {
+    if (!menu_.open()) return nullptr;
+    const Size c = window_.client_size();
+    overlay_ = menu_.paint(c.w, c.h, ui::menu_unit(c.h, ui_scale_), game_.menu_view());
+    return &overlay_;
+}
+
+}  // namespace evermore::game

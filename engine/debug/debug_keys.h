@@ -64,6 +64,7 @@ class DebugInput {
 public:
     // Taste, die das interne Menü öffnet und schließt (virtueller Tastencode), Vorgabe kDefaultMenuKey.
     void set_menu_key(int vk) { menu_key_ = vk & 0xFF; }
+    int menu_key() const { return menu_key_; }
     DebugActions update(const KeyDown& down, DebugState& state);
 
 private:

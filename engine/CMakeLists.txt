@@ -72,6 +72,7 @@ add_library(evermore_engine STATIC
   debug/overlay.cpp debug/overlay.h
   debug/slot_menu.cpp debug/slot_menu.h
 debug/menu_entries.cpp debug/menu_entries.h
+game/menu_ui.cpp game/menu_ui.h ui/text_painter.cpp ui/text_painter.h ui/internal_menu.cpp ui/internal_menu.h
   game/scene.h
   game/game_data.cpp game/game_data.h
   game/menu_stages.cpp game/menu_stages.h

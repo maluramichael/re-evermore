@@ -153,7 +153,16 @@ virtual pixels with a scale. It never opens when `set_allowed(false)` (backgroun
 `common/` (synced from the playbook, never changed here: send a diff to the playbook inbox). In the original-mode the
 menu opens with settings only, `set_developer` stays false. `engine/debug/menu_entries.*` is evermore's table (what `evermore.ini` reads today) and its ini store.
 F10 (changeable: `[keys] menu`, `-menukey`, launcher tab Controls) and Esc open the slot menu; loading is F9 only.
-The redesigned look (tabs on top, scaled font, Spielstände tab) is #3769.
+
+The look (#3769) is a separate layer in window resolution, not part of the game picture: `ui/internal_menu` paints a
+small centred panel with tabs on top (Spielstände with the nine slots and preview, then Graphics, Controls, Language,
+Developer) into an `Image` with alpha, using `ui/text_painter` (system font through GDI, scaled with the HUD/UI size).
+`game/menu_ui` glues it to the game: it reads the keys before `Game::update`, applies changed settings (display
+mode, borders, integer scale, widescreen, HUD position, UI size, menu key, developer switches) and writes them to
+`launcher.ini` and `evermore.ini`, and hands the layer to `Window::present(image, overlay)`, which blends it in the
+presenter (Direct3D shader, GDI and software reference alike). The game keeps owning the open/closed state and the
+slots. Texts go through `menu_label` (English table, the start of the language interface); other ROM languages are
+not extracted yet.
 
 ## Widescreen (scene/wide_view, gfx/wide_layout)
 

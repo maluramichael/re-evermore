@@ -308,6 +308,11 @@ debug::SlotMenuView Game::menu_view() const {
     return v;
 }
 
+void Game::set_god_mode(bool on) {
+    setup_.god_mode = on;
+    flow_->set_god_mode(on);
+}
+
 Image Game::picture(const WideSpec& spec) const {
     std::optional<Image> wide;
     if (spec.width > kSnesWidth) wide = flow_->scene().wide_picture(spec, debug_.hidden_layers);
@@ -315,7 +320,7 @@ Image Game::picture(const WideSpec& spec) const {
     if (load_) {
         debug::draw_progress(img, "LOADING " + slot_text(load_->slot), load_percent());
     } else if (debug_.menu) {
-        debug::draw_slot_menu(img, menu_view());
+        if (!external_menu_) debug::draw_slot_menu(img, menu_view());
     } else if (debug_.overlay) {
         debug::draw_overlay(img, overlay_info());
     } else if (message_ttl_ > 0 && !message_.empty()) {
