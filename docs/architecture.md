@@ -154,3 +154,16 @@ virtual pixels with a scale. It never opens when `set_allowed(false)` (backgroun
 menu opens with settings only, `set_developer` stays false. `engine/debug/menu_entries.*` is evermore's table (what `evermore.ini` reads today) and its ini store.
 F10 (changeable: `[keys] menu`, `-menukey`, launcher tab Controls) and Esc open the slot menu; loading is F9 only.
 The redesigned look (tabs on top, scaled font, Spielstände tab) is #3769.
+
+## Widescreen (scene/wide_view, gfx/wide_layout)
+
+In the window the map scene can show more map than the original (`-wide on|off`, default on; off in background mode and
+for shots). `wide_layout` (pure, tested) decides how many pixels come in left and right (window width / scale, the view
+stays in the middle, the rest shifts at the map edge, small maps stay narrower). `render_wide` composes the picture: the
+middle is exactly the original picture; each side is a strip rendered by the same PPU renderer from a copy of the state
+whose BG1/BG2 tilemaps are rewritten for the shifted cells (`FieldSnes::write_strip`, tested for seams), with the actors
+placed by a fresh `SpriteSnes` per strip (no load budget). The HUD (BG3 boxes and HUD sprites) can sit in the middle or at
+the window edges (`-hud edges|center`, scaled by `-uiscale 1..4`), found as the pixels that differ from the same picture
+without BG3 and HUD figures; it stays in the middle while a text window is open. Only plain map pictures widen; ring
+pages, flight, title and menus keep 256x224 with the border. `Window::wide_width` gives the width the window can show.
+Taller views and a separate world scale are not built.

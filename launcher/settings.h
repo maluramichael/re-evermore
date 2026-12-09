@@ -19,6 +19,9 @@ struct Settings {
     int borders = 0;                 // -borders: 0 blur, 1 black
     bool integer = true;             // -integer
     std::wstring menu_key = L"F10";  // -menukey: Taste des internen Menüs
+    bool wide = true;                // -wide: mehr Karte links und rechts (Breitbild)
+    int hud = 0;                     // -hud: 0 an den Rändern, 1 in der Mitte
+    int ui_scale = 1;                // -uiscale: Maßstab des HUD am Rand, 1 bis 4
     int renderer = 0;                // -renderer: 0 d3d11, 1 warp
     // Reiter Developer.
     int room = kNoRoom;      // -room
@@ -58,6 +61,9 @@ inline constexpr SwitchControl kSwitchControls[] = {
     {L"-borders", IDC_BORDERS, L"borders"},
     {L"-integer", IDC_INTEGER, L"integer"},
     {L"-menukey", kMenuKeyControl, L"menu_key"},
+    {L"-wide", kWideControl, L"widescreen"},
+    {L"-hud", kHudControl, L"hud"},
+    {L"-uiscale", kUiScaleControl, L"ui_scale"},
     {L"-renderer", IDC_RENDERER, L"renderer"},
     {L"-room", IDC_ROOM, L"room"},
     {L"-start", IDC_START, L"start"},

@@ -25,6 +25,11 @@ BEGIN
     AUTOCHECKBOX    "Whole-number scaling", IDC_INTEGER, 22, 126, 120, 10
     LTEXT           "Renderer:", IDC_L_RENDERER, 152, 120, 120, 9
     COMBOBOX        IDC_RENDERER, 152, 130, 120, 100, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+    AUTOCHECKBOX    "Widescreen: show more of the map at the sides", 1051, 22, 152, 126, 20, BS_MULTILINE
+    LTEXT           "HUD position:", 1053, 152, 148, 120, 9
+    COMBOBOX        1052, 152, 158, 120, 100, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+    LTEXT           "HUD size (at the window edges):", 1055, 22, 180, 126, 9
+    COMBOBOX        1054, 22, 190, 120, 100, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
     LTEXT           "", IDC_KEYS, 22, 92, 250, 70
     LTEXT           "Key of the internal menu (e.g. F10):", 1050, 22, 168, 200, 9
     EDITTEXT        1049, 22, 178, 60, 13, ES_AUTOHSCROLL

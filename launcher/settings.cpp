@@ -85,6 +85,9 @@ std::wstring engine_args(const std::wstring& rom, const Settings& st) {
     a += st.borders == 1 ? L" -borders black" : L" -borders blur";
     a += st.integer ? L" -integer on" : L" -integer off";
     a += text_arg(L"-menukey", st.menu_key.empty() ? L"F10" : st.menu_key);
+    a += st.wide ? L" -wide on" : L" -wide off";
+    a += st.hud == 1 ? L" -hud center" : L" -hud edges";
+    a += L" -uiscale " + std::to_wstring(std::clamp(st.ui_scale, 1, 4));
     a += st.renderer == 1 ? L" -renderer warp" : L" -renderer d3d11";
     return a;
 }
@@ -100,6 +103,9 @@ Settings read_settings(const std::wstring& ini) {
     st.borders = get(L"borders", 0) == 1 ? 1 : 0;
     st.integer = get(L"integer", 1) != 0;
     st.menu_key = ini_text(ini, L"menu_key");
+    st.wide = get(L"widescreen", 1) != 0;
+    st.hud = get(L"hud", 0) == 1 ? 1 : 0;
+    st.ui_scale = std::clamp(get(L"ui_scale", 1), 1, 4);
     if (st.menu_key.empty()) st.menu_key = L"F10";
     st.renderer = get(L"renderer", 0) == 1 ? 1 : 0;
     st.room = get(L"room", kNoRoom);
@@ -124,6 +130,9 @@ void save_settings(const std::wstring& ini, const std::wstring& rom, const Setti
     put(L"borders", std::to_wstring(st.borders));
     put(L"integer", st.integer ? L"1" : L"0");
     put(L"menu_key", st.menu_key);
+    put(L"widescreen", st.wide ? L"1" : L"0");
+    put(L"hud", std::to_wstring(st.hud));
+    put(L"ui_scale", std::to_wstring(st.ui_scale));
     put(L"renderer", std::to_wstring(st.renderer));
     put(L"start", st.start);
     put(L"goto", std::to_wstring(st.goto_frame));

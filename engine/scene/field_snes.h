@@ -107,6 +107,12 @@ public:
     // gibt es diese Ansicht nicht.
     void write_view(const Field& field, PpuState& s) const;
 
+    // Breitbild (#3726): macht aus s (dem Bild dieser Karte) den Streifen, der shift Pixel neben dem Sichtfeld liegt:
+    // BG1 und BG2 um shift verschoben, ihre Tilemaps für diesen Ausschnitt aus den Zellen der Karte neu (außerhalb der
+    // Karte leer), BG3 aus; das OBJ bleibt, wie es ist (Figuren eines Streifens setzt render_wide). Zeichnet man den
+    // Streifen, steht dort die Karte, die das Original nicht zeigt.
+    void write_strip(const Field& field, PpuState& s, int shift) const;
+
     // Einstieg aus einem WRAM-Abzug (nach Field::restore_from_wram): Bank $7F, Streaming-Stand und -Puffer, Zeichen
     // und CGRAM so, wie die PPU sie am Bildende zeigt (was noch in den Warteschlangen steht, kommt erst mit nmi()).
     // Die Tilemaps füllt fill() nicht neu.

@@ -114,6 +114,10 @@ game::SessionOptions session_options(const Options& o, std::vector<std::uint8_t>
     // Bilder des Ablaufs und überspringen nie, auch nicht mit -skipintro on (der Launcher gibt es mit).
     const bool capture = o.shot_at >= 0 || !o.shots.empty();
     s.skip_intro = !capture && o.skip_intro.value_or(!background_mode());
+    // Breitbild: nur im Fenster ohne Aufnahme, nicht im Hintergrundmodus (Tests, Galerie, Orakel-Vergleiche).
+    s.wide = !capture && !background_mode() && o.wide.value_or(true);
+    s.hud_at_edges = o.hud_edges.value_or(true);
+    s.ui_scale = o.ui_scale;
     s.exe_dir = exe_dir();
     return s;
 }

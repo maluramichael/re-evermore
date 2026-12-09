@@ -224,6 +224,9 @@ EVERMORE_TEST(launcher_switches_accepted) {
     st.borders = 1;
     st.integer = false;
     st.menu_key = L"F11";
+    st.wide = false;
+    st.hud = 1;
+    st.ui_scale = 3;
     st.renderer = 1;
     st.room = 3;
     st.start = L"72-erste-spielbare-karte";
@@ -246,6 +249,13 @@ EVERMORE_TEST(launcher_switches_accepted) {
           "Reiter Game und Graphics angekommen, -godmode");
     check(o.menu_key == "F11" && parse_options({}).menu_key.empty() && !parse_options({L"-menukey", L""}).error.empty(),
           "Reiter Controls angekommen: -menukey");
+    check(o.wide == false && o.hud_edges == false && !parse_options({}).wide && !parse_options({}).hud_edges &&
+              !parse_options({L"-wide", L"1"}).error.empty() && !parse_options({L"-hud", L"left"}).error.empty(),
+          "Reiter Graphics angekommen: -wide off, -hud center; nur die Werte der Liste");
+    check(o.ui_scale == 3, "Reiter Graphics angekommen: -uiscale 3");
+    check(parse_options({L"-uiscale", L"3"}).ui_scale == 3 && parse_options({}).ui_scale == 1 &&
+              !parse_options({L"-uiscale", L"5"}).error.empty() && !parse_options({L"-uiscale", L"0"}).error.empty(),
+          "-uiscale 1 bis 4");
     check(o.room == 3 && o.start == "72-erste-spielbare-karte" && o.goto_frame == 18500 &&
               o.keys_file == st.keys_file && o.speed == debug::kSpeeds[3] && o.load == L"9",
           "Reiter Developer angekommen: -room -start -goto -keys @ -speed -load");

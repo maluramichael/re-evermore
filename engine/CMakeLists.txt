@@ -14,7 +14,7 @@ add_library(evermore_engine STATIC
   core/sha1.cpp core/sha1.h
   codec/codecs.cpp codec/codecs.h
   scene/boot.cpp scene/boot.h
-  scene/field.cpp scene/field.h scene/field_snes.cpp scene/field_snes.h scene/hud.cpp scene/hud.h
+  scene/field.cpp scene/field.h scene/field_snes.cpp scene/field_snes.h scene/wide_view.cpp scene/wide_view.h scene/hud.cpp scene/hud.h
   scene/player.cpp scene/player_combat.cpp scene/player_view.cpp scene/player.h scene/player_snes.cpp scene/player_snes.h
   scene/ppu_writer.cpp scene/ppu_writer.h
   sprite/sprite_rom.cpp sprite/sprite_rom.h sprite/sprite_snes.cpp sprite/sprite_snes.h

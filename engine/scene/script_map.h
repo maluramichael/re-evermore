@@ -108,6 +108,8 @@ public:
     }
     // nullptr ohne Spielerfigur (Film).
     const FieldRing* ring() const { return ring_ ? &*ring_ : nullptr; }
+    // Ein gewöhnliches Kartenbild: weder der Flug noch ein Menübild (Breitbild, scene/wide_view).
+    bool plain_field() const { return !flight_ && !(page_ && page_->on_menu_screen()); }
     // Lied, das gerade läuft (Nummer der .spc wie $0E4D), 0 = keins.
     int song() const { return vm_.r16(kSong); }
     // Bild F im SNES-Format (am NMI gebaut, MapSnes::compose).

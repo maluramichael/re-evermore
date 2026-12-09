@@ -9,8 +9,10 @@
 #include "core/log.h"
 #include "game/scene_carry.h"
 #include "gfx/ppu.h"
+#include "scene/effects.h"
 #include "scene/hud.h"
 #include "scene/pad.h"
+#include "scene/wide_view.h"
 #include "script/memory.h"
 #include "sprite/actor.h"
 
@@ -210,6 +212,22 @@ SceneExit FieldStage::exit() const {
 std::shared_ptr<const SceneCarry> FieldStage::carry() const {
     if (exit() != SceneExit::Retry) return nullptr;
     return carry_for_retry(*play_);
+}
+
+std::optional<Image> FieldStage::wide_picture(const WideSpec& spec, std::uint8_t hidden_layers) const {
+    if (!play_ || !play_->plain_field()) return std::nullopt;
+    const Field& f = field();
+    const WideLayout layout = wide_layout(spec.width, f.layer_x[0], f.room().width * 16);
+    if (layout.width() == kSnesWidth) return std::nullopt;
+    const std::span<const std::uint8_t> mem = wram();
+    WideActors actors;
+    actors.rom = entry_->data->rom();
+    actors.list = FieldActors::actors(mem);
+    actors.shots = projectile_sprites(mem);
+    actors.view = FieldActors::view(mem);
+    actors.view.bg1_x = f.layer_x[0];
+    actors.view.bg1_y = f.layer_y[0];
+    return render_wide({play_->ppu(), play_->field_snes(), f, layout, hidden_layers, &actors, spec.hud, spec.ui_scale});
 }
 
 std::span<const std::uint8_t> FieldStage::wram() const {

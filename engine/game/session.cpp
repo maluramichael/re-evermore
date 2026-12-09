@@ -107,6 +107,9 @@ std::unique_ptr<Session> Session::create(SessionOptions o, std::string& error) {
             }
         }
         s->logic_hz_ = o.logic_hz;
+        s->wide_ = o.wide;
+        s->hud_edges_ = o.hud_at_edges;
+        s->ui_scale_ = o.ui_scale;
         s->speed_ = o.speed;
         s->game_ = std::make_unique<Game>(*s->data_, std::move(first), std::move(setup));
         log_line(std::string("Ablauf: Start ") + s->game_->flow().scene().name() + ", Logik " +
@@ -186,7 +189,8 @@ void Session::run(Window& window, double quit_after) {
         game_->update(keys, due);
         keep_saves(was_loading);
         if (due > 0) {
-            window.present(game_->picture());
+            window.present(game_->picture(
+                {wide_ ? window.wide_width() : 0, hud_edges_ ? WideHud::Edges : WideHud::Center, ui_scale_}));
             ++presented;
         }
         if (const double span = Seconds(now - window_start).count(); span >= 1.0) {

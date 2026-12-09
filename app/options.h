@@ -55,6 +55,11 @@ struct Options {
     std::optional<bool> skip_intro;
     // -menukey <name>: Taste des internen Menüs (Vorgabe F10, ini [keys] menu); der Name wird erst beim Start geprüft.
     std::string menu_key;
+    // Breitbild (#3726): -wide on|off mehr Karte links und rechts (Vorgabe an, im Hintergrundmodus und bei Aufnahmen
+    // aus), -hud edges|center das HUD an den Rändern oder in der Mitte (Vorgabe Ränder).
+    std::optional<bool> wide;
+    std::optional<bool> hud_edges;
+    int ui_scale = 1;  // -uiscale 1..4: Maßstab des HUD am Rand (ui_scale in der Einstellungsdatei, HANDBUCH 10)
     // -autopilot <ordner>: die Route dieses Ordners (tests/playthrough) ab dem Einschalten kopflos durchspielen und
     // beenden (engine/autopilot), Exitcode 0 nur ohne Abbruch und ohne Zweig ohne Nachbau. Setzt -background; mit
     // -shot <datei.bmp> je Wegmarke <name>-<marke>.bmp.

@@ -72,7 +72,8 @@ public:
     void update(const debug::KeyDown& keys, int due);
     // Bild aus dem PpuState der Szene (mit ausgeblendeten Ebenen) und darüber Ladeanzeige, Menü, Einblendung oder
     // die letzte Meldung.
-    Image picture() const;
+    // want_w > 256: Breitbild, wo die Szene es kann (Kartenbild), sonst das Bild des Originals.
+    Image picture(const WideSpec& spec = {}) const;
 
     const Flow& flow() const { return *flow_; }
     const debug::DebugState& debug_state() const { return debug_; }

@@ -252,6 +252,28 @@ void FieldSnes::fill(const Field& field) {
     }
 }
 
+void FieldSnes::write_strip(const Field& field, PpuState& s, int shift) const {
+    for (std::size_t layer = 0; layer < 2; ++layer) {
+        const int x = hofs(field, layer) + shift, y = field.layer_y[layer];
+        const int col0 = x >= 0 ? x >> 4 : -((-x + 15) >> 4), row0 = y >> 4;
+        const auto base = static_cast<std::size_t>(kMapWord[layer]);
+        for (std::size_t i = 0; i < 0x400; ++i) write_u16(s.vram, (base + i) * 2, 0);
+        for (int r = 0; r < kRows + 1; ++r) {
+            for (int k = 0; k < kColumns + 1; ++k) {
+                const int cx = col0 + k, cy = row0 + r;
+                if (cx < 0 || cy < 0 || cx >= room_.width || cy >= room_.height) continue;
+                const auto cell = static_cast<std::uint32_t>((cx + room_.width * cy) * 2);
+                const auto index = static_cast<std::size_t>(((cy & 0x1F) << 5) | (cx & 0x1F));
+                write_u16(s.vram, (base + index) * 2, cell_word(static_cast<int>(layer), cell));
+            }
+        }
+        s.regs.hofs[layer] = static_cast<std::uint16_t>((s.regs.hofs[layer] + shift) & 0x3FF);
+    }
+    // Das HUD (BG3) gehört zur Mitte; die Figuren eines Streifens setzt der Aufrufer.
+    s.regs.tm = static_cast<std::uint8_t>(s.regs.tm & ~0x04);
+    s.regs.ts = static_cast<std::uint8_t>(s.regs.ts & ~0x04);
+}
+
 void FieldSnes::stream(const Field& field) {
     // $9098FF: je Ebene höchstens eine neue Zeile (zuerst) und eine neue Spalte, immer über die ganzen WRAM-Puffer.
     sync_grid(field);

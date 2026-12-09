@@ -9,6 +9,7 @@
 #include <cstdlib>
 #include <memory>
 #include <string>
+#include <tuple>
 #include <vector>
 
 #include "check.h"
@@ -303,4 +304,22 @@ EVERMORE_TEST(window_modes_and_alt_enter) {
         check(!w.key_down(VK_RETURN) && !w.key_down(VK_MENU), "Fokusverlust löscht alle Tasten");
     }
     set_background_mode(before);
+}
+
+EVERMORE_TEST(window_wide_width_and_wide_picture_fill_the_width) {
+    // Breitbild (#3726): Breite in SNES-Pixeln = Zeichenfläche durch den Faktor der Fläche 256x224.
+    for (const auto& [cw, ch, want] :
+         {std::tuple{1280, 720, 426}, {1920, 1080, 480}, {768, 672, 256}, {2560, 1440, 426}}) {
+        WindowOptions o;
+        o.visible = false;
+        o.client_w = cw;
+        o.client_h = ch;
+        Window w(o);
+        check(w.wide_width() == want, std::to_string(cw) + "x" + std::to_string(ch) + ": Breite " +
+                                          std::to_string(w.wide_width()) + ", erwartet " + std::to_string(want));
+        w.present(Image(w.wide_width(), kSnesHeight, 0xFF808080u));
+        const Rect r = w.image_rect();
+        check(r.w <= cw && r.w > cw - 2 * (cw / w.wide_width()) && r.x >= 0,
+              "das breite Bild füllt die Breite: " + std::to_string(r.w) + " von " + std::to_string(cw));
+    }
 }

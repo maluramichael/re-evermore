@@ -79,6 +79,10 @@ public:
     void present(const Image& image);
     // Letztes gezeichnetes Fensterbild (Größe der Zeichenfläche), für -shot und Bildtests. false ohne Bild.
     bool read_back(Image& out);
+    // Breitbild (#3726): Breite der Zeichenfläche in SNES-Pixeln beim Faktor, den das Fenster für die Fläche 256x224
+    // wählt (Fenstergröße durch Faktor); so breit darf das Bild sein, damit es die Breite ausfüllt. 256 ohne
+    // Zeichenfläche.
+    int wide_width() const;
     // Lage des Bildes in der Zeichenfläche beim letzten Zeichnen.
     Rect image_rect() const { return rect_; }
     // "Direct3D 11 Hardware", "Direct3D 11 WARP (Software)" oder "GDI".

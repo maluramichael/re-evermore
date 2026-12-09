@@ -308,8 +308,10 @@ debug::SlotMenuView Game::menu_view() const {
     return v;
 }
 
-Image Game::picture() const {
-    Image img = render(flow_->scene().ppu(), debug_.hidden_layers);
+Image Game::picture(const WideSpec& spec) const {
+    std::optional<Image> wide;
+    if (spec.width > kSnesWidth) wide = flow_->scene().wide_picture(spec, debug_.hidden_layers);
+    Image img = wide ? std::move(*wide) : render(flow_->scene().ppu(), debug_.hidden_layers);
     if (load_) {
         debug::draw_progress(img, "LOADING " + slot_text(load_->slot), load_percent());
     } else if (debug_.menu) {

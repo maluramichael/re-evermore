@@ -153,6 +153,15 @@ void Window::set_mode(DisplayMode mode) {
     redraw();
 }
 
+int Window::wide_width() const {
+    RECT rc;
+    GetClientRect(hwnd_, &rc);
+    const int cw = rc.right - rc.left, ch = rc.bottom - rc.top;
+    if (cw <= 0 || ch <= 0) return kSnesWidth;
+    const float s = display_scale(cw, ch, kSnesWidth, kSnesHeight, options_.integer_scale, options_.allow_crop);
+    return s > 0 ? std::max(kSnesWidth, static_cast<int>(static_cast<float>(cw) / s)) : kSnesWidth;
+}
+
 void Window::present(const Image& image) {
     image_ = image;
     redraw();

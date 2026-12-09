@@ -130,6 +130,9 @@ Settings read_controls(HWND dlg) {
     st.borders = selected(dlg, IDC_BORDERS);
     st.integer = checked(dlg, IDC_INTEGER);
     st.menu_key = trimmed(dialog_text(dlg, kMenuKeyControl));
+    st.wide = checked(dlg, kWideControl);
+    st.hud = selected(dlg, kHudControl);
+    st.ui_scale = selected(dlg, kUiScaleControl) + 1;
     st.renderer = selected(dlg, IDC_RENDERER);
     read_developer(dlg, st);
     return st;
@@ -152,6 +155,11 @@ constexpr PageItem kPages[] = {
     {IDC_INTEGER, 1},
     {IDC_L_RENDERER, 1},
     {IDC_RENDERER, 1},
+    {kWideControl, 1},
+    {kHudLabel, 1},
+    {kHudControl, 1},
+    {kUiScaleLabel, 1},
+    {kUiScaleControl, 1},
     {IDC_KEYS, 2},
     {kMenuKeyLabel, 2},
     {kMenuKeyControl, 2},
@@ -295,6 +303,9 @@ void fill_controls(HWND dlg, const LauncherState& st) {
     CheckDlgButton(dlg, IDC_SKIP, s.skip_intro ? BST_CHECKED : BST_UNCHECKED);
     CheckDlgButton(dlg, IDC_INTEGER, s.integer ? BST_CHECKED : BST_UNCHECKED);
     SetDlgItemTextW(dlg, kMenuKeyControl, s.menu_key.c_str());
+    CheckDlgButton(dlg, kWideControl, s.wide ? BST_CHECKED : BST_UNCHECKED);
+    fill_combo(dlg, kHudControl, {L"At the window edges", L"In the middle"}, s.hud);
+    fill_combo(dlg, kUiScaleControl, {L"1x", L"2x", L"3x", L"4x"}, s.ui_scale - 1);
     fill_combo(dlg, IDC_HZ, {L"60 Hz", L"50 Hz (like the European original)"}, s.hz);
     fill_combo(dlg, IDC_MODE, {L"As last used", L"Window", L"Borderless fullscreen", L"Exclusive fullscreen"}, s.mode);
     fill_combo(dlg, IDC_BORDERS, {L"Blurred picture", L"Black"}, s.borders);

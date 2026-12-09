@@ -36,7 +36,8 @@ const char* usage_text() {
            "-room <0..126>  -shot <file.bmp>  -shot-at <frame>  -shots <frame,frame,...>\n"
            "-start <checkpoint>  -goto <frame>  -load <1..9|file>  -speed 1|2|4|8|16\n"
            "-keys <frame>:<key>[:<frames>],...  or  -keys @<file>\n"
-           "-sram <file.srm>  -hz 50|60  -skipintro on|off  -godmode on|off  -menukey <key>\n"
+           "-sram <file.srm>  -hz 50|60  -skipintro on|off  -godmode on|off  -menukey <key>  -wide on|off  -hud "
+           "edges|center  -uiscale 1..4\n"
            "-autopilot <route folder>  (headless run from power-on, pictures with -shot <file.bmp>)\n"
            "-showcase  (the same run in a window)  -showcase-window <x>,<y>,<w>,<h>\n"
            "-showcase-speed 1..128|max  (+ and - in the window)  -showcase-sound  -showcase-hold  (keep the window)\n"
@@ -197,6 +198,21 @@ bool parse_game(const std::wstring& a, const std::wstring& v, Options& o) {
             o.god_mode = v == L"on";
         else
             o.error = L"-godmode expects on or off";
+    } else if (a == L"-wide") {
+        if (v == L"on" || v == L"off")
+            o.wide = v == L"on";
+        else
+            o.error = L"-wide expects on or off";
+    } else if (a == L"-hud") {
+        if (v == L"edges" || v == L"center")
+            o.hud_edges = v == L"edges";
+        else
+            o.error = L"-hud expects edges or center";
+    } else if (a == L"-uiscale") {
+        if (v.size() == 1 && v[0] >= L'1' && v[0] <= L'4')
+            o.ui_scale = v[0] - L'0';
+        else
+            o.error = L"-uiscale expects 1 to 4";
     } else if (a == L"-menukey") {
         o.menu_key = ascii(v);
         if (o.menu_key.empty()) o.error = L"-menukey expects a key name such as F10";

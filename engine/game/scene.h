@@ -12,7 +12,9 @@
 #include <string>
 #include <vector>
 
+#include "gfx/image.h"
 #include "gfx/ppu.h"
+#include "gfx/wide_layout.h"
 #include "scene/field_snes.h"
 #include "scene/script_map.h"
 #include "scene/sound_command.h"
@@ -75,6 +77,13 @@ public:
     // Ein Bild weiter; buttons: Pad-Bits (scene/pad.h), die im laufenden Bild abgefragt wurden.
     virtual void step(std::uint16_t buttons) = 0;
     virtual const PpuState& ppu() const = 0;
+    // Breitbild (#3726): das Bild mit mehr Karte neben dem Sichtfeld, spec.width Kartenpixel breit; nullopt, wo die
+    // Szene es nicht kann (alles außer einem gewöhnlichen Kartenbild: dort bleibt es bei 256x224 mit Rand).
+    virtual std::optional<Image> wide_picture(const WideSpec& spec, std::uint8_t hidden_layers) const {
+        (void)spec;
+        (void)hidden_layers;
+        return std::nullopt;
+    }
     virtual SceneInfo info() const = 0;
     // Lied, das in diesem Bild läuft (0 = still). Aus dem Szenenzustand berechnet, damit ein geladener
     // Schnappschuss das passende Lied hat.

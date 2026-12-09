@@ -23,11 +23,15 @@ namespace evermore::game {
 struct SessionOptions {
     std::vector<std::uint8_t> rom;  // kopflose Europa-ROM
     std::filesystem::path rom_file;
-    std::optional<int> room;        // -room: Kartenansicht dieser Karte statt Einschalten
-    std::string start;              // -start: Prüfpunkt des Orakels
-    int logic_hz = 60;              // -hz
-    std::filesystem::path sram;     // -sram: Spielstände (.srm), leer = evermore.srm neben der Exe (nur im Fenster)
-    std::string keys;               // -keys: Testkanal
+    std::optional<int> room;     // -room: Kartenansicht dieser Karte statt Einschalten
+    std::string start;           // -start: Prüfpunkt des Orakels
+    int logic_hz = 60;           // -hz
+    std::filesystem::path sram;  // -sram: Spielstände (.srm), leer = evermore.srm neben der Exe (nur im Fenster)
+    std::string keys;            // -keys: Testkanal
+    // Breitbild (#3726): mehr Karte links und rechts im Fenster, das HUD am Rand (sonst in der Mitte).
+    bool wide = false;
+    bool hud_at_edges = true;
+    int ui_scale = 1;               // Maßstab des HUD am Rand, 1 bis 4
     std::string menu_key;           // -menukey: Taste des internen Menüs, leer = die der ini oder F10
     bool skip_intro = false;        // -skipintro: Logo, Titelaufbau und Vorspann überspringen (game/game.h)
     std::filesystem::path exe_dir;  // evermore.ini und Plätze
@@ -73,6 +77,8 @@ private:
     int written_ = 0;
     void keep_saves(bool was_loading);
     int logic_hz_ = 60;
+    bool wide_ = false, hud_edges_ = true;  // SessionOptions::wide, hud_at_edges
+    int ui_scale_ = 1;
     int speed_ = 1;
 };
 

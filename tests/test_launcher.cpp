@@ -147,6 +147,9 @@ EVERMORE_TEST(launcher_ini_has_every_control) {
     st.borders = 1;
     st.integer = false;
     st.menu_key = L"F11";
+    st.wide = false;
+    st.hud = 1;
+    st.ui_scale = 3;
     st.renderer = 1;
     st.room = 5;
     st.start = L"72-erste-spielbare-karte";
@@ -196,4 +199,16 @@ EVERMORE_TEST(launcher_ini_has_every_control) {
     check(launcher::engine_args(L"x", back) == launcher::engine_args(L"x", st),
           "alles andere gelesen wie gespeichert: gleiche Kommandozeile");
     std::filesystem::remove(file, ec);
+}
+
+EVERMORE_TEST(launcher_rc_numbers_match_the_constants) {
+    // Die Ressourcendatei kennt diese Bedienelemente nur als Zahl (launcher_resource.h, Begründung dort).
+    const std::string rc = source(repo() / "launcher" / "launcher.rc");
+    for (const int id :
+         {kMenuKeyControl, kMenuKeyLabel, kWideControl, kHudControl, kHudLabel, kUiScaleControl, kUiScaleLabel}) {
+        const std::string token = " " + std::to_string(id) + ",";
+        const bool once =
+            rc.find(token) != std::string::npos && rc.find(token, rc.find(token) + 1) == std::string::npos;
+        check(once, "launcher.rc nennt " + std::to_string(id) + " genau einmal");
+    }
 }
