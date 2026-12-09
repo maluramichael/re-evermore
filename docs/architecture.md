@@ -45,7 +45,7 @@ app/ launcher/ setup/          programs: evermore.exe, launcher, installer
 | `game` | session, `Game`, `Flow`, stages, save slots, input, clock |
 | `debug` | overlay, key help, slot menu (developer tools, not part of the game) |
 | `platform` | Win32 window, display modes and Alt+Enter, presenter, audio output |
-| `autopilot` | the route (`route`, goals read from text files), the pilot that chooses the buttons for the next frame from what it sees (`pilot`), the run with its limits and findings (`autopilot`), the state dump (`report`) and the viewing window (`showcase`) |
+| `autopilot` | the route (`route`, goals read from text files), the pilot that chooses the buttons for the next frame from what it sees (`pilot`), its path search on the collision grid (`pathfind`) and the map picture for routes (`map_picture`), the run with its limits and findings (`autopilot`), the state dump (`report`) and the viewing window (`showcase`) |
 
 ## Scenes
 

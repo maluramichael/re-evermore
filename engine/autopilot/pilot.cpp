@@ -2,8 +2,10 @@
 
 #include <algorithm>
 #include <cstdlib>
+#include <format>
 #include <vector>
 
+#include "autopilot/map_picture.h"
 #include "core/bytes.h"
 #include "game/field_stage.h"
 #include "game/menu_stages.h"
@@ -18,10 +20,12 @@ constexpr std::uint16_t kIdle = 0;  // nichts gedrückt
 constexpr int kTapFrames = 2;
 // So lange muss etwas gelten, bis es zählt: Blenden und Skriptpausen gehen durch kurze ruhige Bilder.
 constexpr int kSteadyFrames = 30;
-constexpr int kReach = 2;      // so nah gilt eine Kartenstelle als erreicht
-constexpr int kStuck = 6;      // Bilder ohne Bewegung, dann quer
-constexpr int kSidestep = 10;  // so lange quer
-constexpr int kAimWidth = 10;  // so nah an einer Achse zählt als Linie mit dem Gegner
+constexpr int kReach = 2;         // so nah gilt eine Kartenstelle als erreicht
+constexpr int kStuck = 6;         // Bilder ohne Bewegung, dann quer
+constexpr int kSidestep = 10;     // so lange quer
+constexpr int kLatticeStep = 8;   // Raster der Wegsuche in Kartenpixeln (der Fuß der Figur ist 15 breit)
+constexpr int kReplanAfter = 20;  // Bilder ohne Bewegung, dann sucht goto den Weg neu
+constexpr int kAimWidth = 10;     // so nah an einer Achse zählt als Linie mit dem Gegner
 constexpr int kShootEvery = 40, kShootFrames = 3;
 // Eine Seite ist eingeblendet und lässt sich ansehen.
 constexpr int kPageSettles = 60;
@@ -75,6 +79,9 @@ void Pilot::begin(const Goal& goal) {
     flip_ = false;
     phase_ = inside_ = pages_ = 0;
     since_shot_ = kShootEvery;
+    path_.clear();
+    path_at_ = 0;
+    go_still_ = 0;
 }
 
 void Pilot::tap(std::uint16_t buttons, int rest) {
@@ -135,6 +142,8 @@ Buttons Pilot::drive(const game::Flow& flow) {
             return name_entry(flow);
         case Verb::Walk:
             return walk(flow);
+        case Verb::Goto:
+            return go(flow);
         case Verb::Ring:
             return ring(flow);
         case Verb::Weapon:
@@ -143,6 +152,7 @@ Buttons Pilot::drive(const game::Flow& flow) {
             return fight(flow);
         case Verb::Expect:
         case Verb::Shot:
+        case Verb::MapShot:
         case Verb::Step:
             return std::nullopt;  // der Aufrufer erledigt sie ohne Bild
     }
@@ -219,6 +229,66 @@ Buttons Pilot::walk(const game::Flow& flow) {
     const bool along_x = goal_.x_first ? off_x : !off_y;
     if (along_x) return move(*map, dx > 0 ? Pad::Right : Pad::Left);
     return move(*map, dy > 0 ? Pad::Down : Pad::Up);
+}
+
+std::optional<Image> Pilot::map_image(const game::Flow& flow) {
+    const ScriptMap* map = map_of(flow.scene());
+    if (!map) return std::nullopt;
+    if (!tables_) tables_ = read_movement_tables(data_.rom());
+    return map_picture(*map, *tables_, data_.rom());
+}
+
+bool Pilot::plan(const ScriptMap& map, std::uint16_t player) {
+    if (!tables_) tables_ = read_movement_tables(data_.rom());
+    const std::span<const std::uint8_t> mem = map.script().mem;
+    const MoveBounds bounds{peek_u16(mem, script::kMoveBounds), peek_u16(mem, script::kMoveBounds + 2),
+                            peek_u16(mem, script::kMoveBounds + 4), peek_u16(mem, script::kMoveBounds + 6)};
+    const CollisionGrid grid = map.grid();
+    const MoveContext ctx{grid, *tables_, bounds, {}};
+    const std::uint16_t level = word_of(map, player, ActorWord::Level);
+    const MoverKind kind = player == actors::kBoy ? MoverKind::Boy : MoverKind::Dog;
+    const Point from{word_of(map, player, ActorWord::X), word_of(map, player, ActorWord::Y)};
+    const auto free = [&](int x, int y) { return shape_free(x, y, level, kind, ctx); };
+    auto path = find_path(free, from, {goal_.x, goal_.y}, kLatticeStep,
+                          {bounds.x_min, bounds.y_min, bounds.x_max, bounds.y_max});
+    if (!path) return false;
+    path_ = std::move(*path);
+    path_at_ = 0;
+    return true;
+}
+
+// goto: dem gesuchten Weg Ecke für Ecke folgen; steht die Figur still (Hund, Tür, Figur im Weg), neu suchen.
+Buttons Pilot::go(const game::Flow& flow) {
+    if (goal_.until && reached(goal_.condition, flow)) return std::nullopt;
+    const ScriptMap* map = map_of(flow.scene());
+    if (!map) {
+        failure_ = "gehen ohne Karte mit Spielerfigur";
+        return std::nullopt;
+    }
+    const std::uint16_t player = peek_u16(map->script().mem, script::kPlayer);
+    const int x = word_of(*map, player, ActorWord::X), y = word_of(*map, player, ActorWord::Y);
+    if (std::abs(goal_.x - x) <= kReach && std::abs(goal_.y - y) <= kReach)
+        return goal_.until ? Buttons{kIdle} : Buttons{};
+    if (!in_control(*map)) return kIdle;  // eine Szene läuft: abwarten, nicht gegen die Tür laufen
+    go_still_ = x == last_x_ && y == last_y_ ? go_still_ + 1 : 0;
+    last_x_ = static_cast<std::uint16_t>(x);
+    last_y_ = static_cast<std::uint16_t>(y);
+    if (path_.empty() || go_still_ >= kReplanAfter) {
+        go_still_ = 0;
+        if (!plan(*map, player)) {
+            failure_ = std::format("kein Weg von {},{} nach {},{} auf Karte {}", x, y, goal_.x, goal_.y,
+                                   flow.scene().info().map);
+            return std::nullopt;
+        }
+    }
+    while (path_at_ + 1 < path_.size() && std::abs(path_[path_at_].x - x) <= kReach &&
+           std::abs(path_[path_at_].y - y) <= kReach)
+        ++path_at_;
+    const Point next = path_[path_at_];
+    const int dx = next.x - x, dy = next.y - y;
+    if (std::abs(dx) > kReach) return bits(dx > 0 ? Pad::Right : Pad::Left);
+    if (std::abs(dy) > kReach) return bits(dy > 0 ? Pad::Down : Pad::Up);
+    return kIdle;
 }
 
 bool Pilot::turn_to(const ScriptMap& map, menu::RingKind kind, std::uint16_t parameter) {

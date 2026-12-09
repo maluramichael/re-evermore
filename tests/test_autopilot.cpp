@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "autopilot/autopilot.h"
+#include "autopilot/pathfind.h"
 #include "autopilot/route.h"
 #include "autopilot/showcase.h"
 #include "check.h"
@@ -184,4 +185,50 @@ EVERMORE_TEST_DATA(autopilot_plays_the_slice) {
     check(r.stale.empty(), "jede bekannte Lücke der Route kommt noch vor");
     check(r.spared == 0, std::format("ohne Hilfe durchgekommen, god_mode griff {} Mal ein", r.spared));
     if (o.last_section != 0) skip("EVERMORE_PLAY_TO: Schnappschuss am Ziel nur beim ganzen Lauf geprüft");
+}
+
+namespace {
+
+// Erfundene Karte: 200 x 200 Pixel, eine Wand bei x = 100 von y = 0 bis 150 mit Lücke darunter.
+bool wall_map_free(int x, int y) {
+    return x < 96 || x >= 104 || y >= 150;
+}
+
+}  // namespace
+
+EVERMORE_TEST(autopilot_pathfinding_goes_around_a_wall) {
+    const autopilot::Area area{0, 0, 200, 200};
+    const auto path = autopilot::find_path(wall_map_free, {20, 20}, {180, 20}, 8, area);
+    check(path.has_value(), "ein Weg um die Wand existiert");
+    if (!path) return;
+    check(path->back() == autopilot::Point{180, 20}, "der Weg endet genau auf dem Ziel");
+    check(path->size() <= 4, "wenige Ecken statt einer Treppe: " + std::to_string(path->size()));
+    autopilot::Point at{20, 20};
+    bool axes = true, clear = true;
+    for (const autopilot::Point p : *path) {
+        axes = axes && (p.x == at.x || p.y == at.y);
+        for (int t = 0; t <= 20; ++t)
+            clear = clear && wall_map_free(at.x + (p.x - at.x) * t / 20, at.y + (p.y - at.y) * t / 20);
+        at = p;
+    }
+    check(axes, "jede Teilstrecke läuft auf einer Achse");
+    check(clear, "keine Teilstrecke trifft die Wand");
+    check(!autopilot::find_path([](int x, int) { return x < 96 || x >= 104; }, {20, 20}, {180, 20}, 8, area),
+          "ganz zugemauert: kein Weg");
+    const auto here = autopilot::find_path(wall_map_free, {20, 20}, {20, 20}, 8, area);
+    check(here && here->empty(), "schon am Ziel: leerer Weg");
+}
+
+EVERMORE_TEST(autopilot_route_goto_and_points) {
+    std::string error;
+    const auto s =
+        autopilot::parse_section("t", "point huette 300 120\ngoto huette limit=900\ngoto 10 20 until map 5\n", error);
+    check(s && s->goals.size() == 2, "point ist keine Zeile des Laufs: " + error);
+    if (!s || s->goals.size() != 2) return;
+    check(s->goals[0].verb == autopilot::Verb::Goto && s->goals[0].x == 300 && s->goals[0].y == 120 &&
+              s->goals[0].limit == 900,
+          "goto mit Wegpunkt");
+    check(s->goals[1].x == 10 && s->goals[1].until && s->goals[1].condition.value == 5, "goto mit Zahlen und until");
+    for (const char* bad : {"goto", "goto nirgends", "goto 1", "point a 1", "goto 1 2 map 5"})
+        check(!autopilot::parse_section("t", bad, error), std::string("abgelehnt: ") + bad);
 }

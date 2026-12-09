@@ -71,6 +71,23 @@ bool walk(const Words& w, Goal& g) {
     return w[at] == "until" && condition(w, at + 1, g.condition);
 }
 
+// goto: zwei Zahlen oder der Name eines Wegpunkts, dann wie bei walk ein optionales until.
+bool go(const Words& w, Goal& g, const Points& points) {
+    if (w.size() < 2) return false;
+    std::size_t at = 3;
+    if (w.size() >= 3 && number(w[1], g.x) && number(w[2], g.y)) {
+    } else if (const auto found = points.find(w[1]); found != points.end()) {
+        g.x = found->second.first;
+        g.y = found->second.second;
+        at = 2;
+    } else {
+        return false;
+    }
+    if (at == w.size()) return true;
+    g.until = true;
+    return w[at] == "until" && condition(w, at + 1, g.condition);
+}
+
 bool ring_entry(const Words& w, Goal& g) {
     if (w.size() != 2) return false;
     for (const auto& [name, command] : kEntries)
@@ -86,18 +103,19 @@ bool press(const Words& w, Goal& g) {
     return condition(w, 3, g.condition);
 }
 
-bool goal(const Words& w, Goal& g) {
+bool goal(const Words& w, Goal& g, const Points& points) {
     const std::string& verb = w.front();
     if (verb == "wait") return g.verb = Verb::Wait, condition(w, 1, g.condition);
     if (verb == "expect") return g.verb = Verb::Expect, condition(w, 1, g.condition);
     if (verb == "press") return g.verb = Verb::Press, press(w, g);
     if (verb == "walk") return g.verb = Verb::Walk, walk(w, g);
+    if (verb == "goto") return g.verb = Verb::Goto, go(w, g, points);
     if (verb == "ring") return g.verb = Verb::Ring, ring_entry(w, g);
     if (verb == "weapon") return g.verb = Verb::Weapon, w.size() == 2 && w[1] == "bazooka";
     if (verb == "fight") return g.verb = Verb::Fight, w.size() > 2 && w[1] == "until" && condition(w, 2, g.condition);
     if (verb == "step") return g.verb = Verb::Step, w.size() == 2 && number(w[1], g.value);
-    if (verb == "name" || verb == "shot") {
-        g.verb = verb == "name" ? Verb::Name : Verb::Shot;
+    if (verb == "name" || verb == "shot" || verb == "mapshot") {
+        g.verb = verb == "name" ? Verb::Name : (verb == "shot" ? Verb::Shot : Verb::MapShot);
         if (w.size() != 2) return false;
         g.name = w[1];
         return true;
@@ -107,7 +125,10 @@ bool goal(const Words& w, Goal& g) {
 
 }  // namespace
 
-std::optional<Section> parse_section(const std::string& name, std::string_view text, std::string& error) {
+std::optional<Section> parse_section(const std::string& name, std::string_view text, std::string& error,
+                                     Points* shared) {
+    Points own;
+    Points& points = shared ? *shared : own;
     Section section{name, {}, {}};
     std::istringstream in{std::string(text)};
     int number_of_line = 0;
@@ -122,6 +143,15 @@ std::optional<Section> parse_section(const std::string& name, std::string_view t
             section.known_gaps.push_back(message);
             continue;
         }
+        if (words.front() == "point") {
+            Goal at;
+            if (words.size() != 4 || !number(words[2], at.x) || !number(words[3], at.y)) {
+                error = "Route: unverständliche Zeile " + name + ":" + std::to_string(number_of_line) + ": " + line;
+                return std::nullopt;
+            }
+            points[words[1]] = {at.x, at.y};
+            continue;
+        }
         Goal g;
         g.line = name + ":" + std::to_string(number_of_line) + ":";
         for (const std::string& word : words) g.line += " " + word;
@@ -130,7 +160,7 @@ std::optional<Section> parse_section(const std::string& name, std::string_view t
             ok = number(words.back().substr(kLimit.size()), g.limit) && g.limit > 0;
             words.pop_back();
         }
-        if (!ok || words.empty() || !goal(words, g)) {
+        if (!ok || words.empty() || !goal(words, g, points)) {
             error = "Route: unverständliche Zeile " + g.line;
             return std::nullopt;
         }
@@ -150,6 +180,7 @@ std::optional<std::vector<Section>> load_route(const std::filesystem::path& fold
     }
     std::sort(files.begin(), files.end());
     std::vector<Section> route;
+    Points points;
     for (const std::filesystem::path& file : files) {
         std::ifstream in(file, std::ios::binary);
         std::ostringstream text;
@@ -158,7 +189,7 @@ std::optional<std::vector<Section>> load_route(const std::filesystem::path& fold
             error = "Route: nicht lesbar: " + narrow(file.wstring());
             return std::nullopt;
         }
-        auto section = parse_section(narrow(file.stem().wstring()), text.str(), error);
+        auto section = parse_section(narrow(file.stem().wstring()), text.str(), error, &points);
         if (!section) return std::nullopt;
         route.push_back(std::move(*section));
     }

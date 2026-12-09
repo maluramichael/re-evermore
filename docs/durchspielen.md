@@ -25,7 +25,30 @@ Beim Abbruch stehen Szene, Figuren, laufende Skripte und Inventar im Bericht, da
 
 Eine **bekannte Lücke** steht in der Routendatei ihres Abschnitts (`gap <meldung>`, mit Begründung). Sie wird bei jedem Lauf gemeldet, macht ihn aber nicht rot; jede andere Meldung tut das.
 
-## Stand je Abschnitt (08.12.2026)
+## Wegfindung statt Bildzählen
+
+Wohin der Pilot läuft, steht in Kartenpixeln, nicht in Tasten und Bildern:
+
+```
+point huette 672 282               # Wegpunkt mit Namen (gilt ab hier in allen Abschnitten)
+goto 520 712 limit=1500            # zu den Kartenpixeln, der Pilot sucht den Weg selbst
+goto huette until map 37           # oder zum Wegpunkt; until: ein Ausgang beendet das Laufen
+press up until frames 3            # eine Taste einmal antippen (zum Hinsehen)
+press b until frames 3             # B einmal: den Mann ansprechen
+mapshot dorf-karte                 # Bild der Karte zum Ablesen der Koordinaten
+```
+
+`goto` sucht auf einem 8-Pixel-Raster mit derselben Formprüfung wie die Bewegung des Spiels (`world/movement.h`
+`shape_free`, Ebene und Spielerfigur der Szene) den kürzesten Weg und läuft ihn Ecke für Ecke ab
+(`autopilot/pathfind.h`). Türen und Skripte, die Zellen umstellen, gelten ab dem nächsten Suchen; steht die Figur
+20 Bilder still, sucht der Pilot neu. Läuft ein Skript, wartet er. Figuren im Weg kennt die Suche nicht.
+
+`mapshot <name>` schreibt ein Bild der begehbaren Fläche (weiß frei, dunkel gesperrt) mit Gitter alle 64
+(fein) und 256 Kartenpixeln (kräftig), Trittauslösern orange (Ausgänge, Szenen), Knopfauslösern violett
+(Hütten, Truhen, Gespräche), dem Spieler grün und den Figuren rot, 2 Kartenpixel je Bildpixel. Dazu steht die Figurenliste
+mit Koordinaten im Lauf-Protokoll. So entsteht eine Route aus den Schritten der Lösung ohne Probieren.
+
+## Stand je Abschnitt (09.12.2026)
 
 | Abschnitt | Inhalt | Slice-Schritte | Ende bei Spielbild |
 |---|---|---|---|
@@ -37,6 +60,7 @@ Eine **bekannte Lücke** steht in der Routendatei ihres Abschnitts (`gap <meldun
 | `06_flucht` | zweite Welle, Fluchtkapsel, Flug, Absturz, Dschungel, ein paar Schritte | S9, S10 | 25754 |
 | `07_raptoren` | Weg aus dem südlichen Dschungel, Karte der Raptoren bis zur Kontrolle | S11 | 27093 |
 | `08_dorf` | Hinterhalt der Raptoren bis zur Niederlage, Dorf, Speichern mit "Sure", Kontrolle | S12 | 52886 |
+| `09_huette` | aus der Hütte ins Dorf (Karte 37), zum Mann vor Fire Eyes' Hütte, Ansprechen | S13 | 53744 |
 
 Der ganze Lauf braucht rund 10 Sekunden, auf einem voll ausgelasteten Rechner mehrere Minuten. Hilfen: keine. God-Mode ist im Test eingeschaltet und hat nie eingegriffen; im Hinterhalt, dessen Niederlage zur Geschichte gehört, fängt er niemanden ab.
 

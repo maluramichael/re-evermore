@@ -91,7 +91,7 @@ game/menu_ui.cpp game/menu_ui.h ui/text_painter.cpp ui/text_painter.h ui/interna
   game/game.cpp game/game.h
   game/session.cpp game/session.h
   autopilot/autopilot.cpp autopilot/autopilot.h autopilot/pilot.cpp autopilot/pilot.h
-  autopilot/route.cpp autopilot/route.h autopilot/report.cpp autopilot/report.h
+  autopilot/map_picture.cpp autopilot/map_picture.h autopilot/pathfind.cpp autopilot/pathfind.h autopilot/route.cpp autopilot/route.h autopilot/report.cpp autopilot/report.h
   autopilot/showcase.cpp autopilot/showcase.h
   gfx/ppu_dump.cpp gfx/ppu_dump.h  # Orakel-Abzüge: Tests und -start (game/checkpoint, nur Entwicklung)
   ${CMAKE_SOURCE_DIR}/third_party/snes_dsp/snes_dsp.cpp ${CMAKE_SOURCE_DIR}/third_party/snes_dsp/snes_dsp.h

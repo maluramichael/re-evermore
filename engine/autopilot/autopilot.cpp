@@ -81,6 +81,13 @@ private:
         pilot_.begin(goal);
         if (goal.verb == Verb::Step) return slice_step_ = goal.value, true;
         if (goal.verb == Verb::Shot) return picture(goal.name), true;
+        if (goal.verb == Verb::MapShot) {
+            const std::optional<Image> img = pilot_.map_image(game_.flow());
+            if (!img) return fail(goal, "mapshot ohne Karte mit Spielerfigur");
+            if (options_.picture) options_.picture(prefix_ + goal.name, *img);
+            log(goal.name + ": " + describe(game_.flow()));
+            return true;
+        }
         if (goal.verb == Verb::Expect)
             return pilot_.holds(goal.condition, game_.flow()) || fail(goal, "Erwartung nicht erfüllt");
         for (int frame = 0;; ++frame) {

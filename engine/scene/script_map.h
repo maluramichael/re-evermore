@@ -121,6 +121,7 @@ public:
     std::unique_ptr<ScriptMap> copy() const;
     void set_save_ram(const Sram& ram, std::function<void(const Sram&)> saved);
 
+    CollisionGrid grid() const;  // Kollisionsraster der Karte (auch für die Wegfindung des Autopiloten)
     // ScriptHost
     void music(std::uint8_t id) override;
     void sound(std::uint8_t id) override;
@@ -177,7 +178,6 @@ private:
     };
     enum class TextStep : std::uint8_t { Pass, Wait, Done };
 
-    CollisionGrid grid() const;
     WindowPlacement placement() const { return window_placement(vm_.mem); }
     void sync_field_camera();
     void request_loader_output();

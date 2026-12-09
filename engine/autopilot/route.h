@@ -9,12 +9,17 @@
 //   walk <x> <y> [x|y] [until <bedingung>]
 //                                     den Jungen zu den Kartenpixeln laufen, zuerst auf dieser Achse; mit until
 //                                     ist das Ziel erreicht, sobald die Bedingung gilt (ein Ausgang der Karte)
+//   goto <x> <y> | <wegpunkt> [until <bedingung>]
+//                                     den Jungen mit Wegfindung zu den Kartenpixeln oder zum Wegpunkt laufen: der
+//                                     Pilot sucht den Weg selbst um Hindernisse und Türen (autopilot/pathfind.h)
+//   point <name> <x> <y>              Wegpunkt für goto (gilt ab dieser Zeile in allen Abschnitten)
 //   ring <eintrag>                    Ringmenü: Eintrag des Statusrings öffnen und wieder verlassen
 //                                     (player-status, weapon-skill, targeting, window-prefs, control-prefs)
 //   weapon bazooka                    Ringmenü: Bazooka wählen und Munition laden
 //   fight until <bedingung>           gegen die stehenden Gegner der Karte kämpfen, bis die Bedingung gilt
 //   expect <bedingung>                muss jetzt gelten
 //   shot <name>                       Bild an dieser Wegmarke
+//   mapshot <name>                    Bild der begehbaren Fläche der Karte mit Gitter, Spieler (grün) und Figuren (rot)
 //   step <n>                          ab hier Slice-Schritt S<n> (docs/plan.md), nur für die Einblendung
 //   gap <meldung>                     bekannte Lücke dieses Abschnitts, wortgleich wie die Engine sie meldet:
 //                                     sie steht im Bericht, macht den Lauf aber nicht rot. Kommt sie nicht mehr,
@@ -24,6 +29,7 @@
 // map <nr>, song <nr>, word <adresse hex> <wert> (Wort im Spielzustand), frames <n> (so viele Bilder vergangen).
 #include <cstdint>
 #include <filesystem>
+#include <map>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -36,7 +42,7 @@ namespace evermore::autopilot {
 
 constexpr int kDefaultLimit = 3000;
 
-enum class Verb : std::uint8_t { Wait, Press, Name, Walk, Ring, Weapon, Fight, Expect, Shot, Step };
+enum class Verb : std::uint8_t { Wait, Press, Name, Walk, Goto, Ring, Weapon, Fight, Expect, Shot, MapShot, Step };
 
 struct Condition {
     enum class Kind : std::uint8_t { PressStart, NameEntry, Control, Map, Song, Word, Frames };
@@ -49,7 +55,7 @@ struct Goal {
     Verb verb = Verb::Wait;
     std::string line;  // wie in der Datei, mit Datei und Zeilennummer davor (für Meldungen)
     std::string name;  // Name (name), Bildname (shot)
-    int x = 0, y = 0;  // walk
+    int x = 0, y = 0;  // walk, goto
     int value = 0;     // step
     bool x_first = true;
     bool until = false;                                      // walk ... until: die Bedingung beendet das Laufen
@@ -65,8 +71,12 @@ struct Section {
     std::vector<std::string> known_gaps;
 };
 
-// Ein Abschnitt aus seinem Text. Leer mit Fehlertext (Datei, Zeile, was falsch ist).
-std::optional<Section> parse_section(const std::string& name, std::string_view text, std::string& error);
+// Wegpunkte (point-Zeilen) nach Namen, Kartenpixel x und y.
+using Points = std::map<std::string, std::pair<int, int>>;
+// Ein Abschnitt aus seinem Text. Leer mit Fehlertext (Datei, Zeile, was falsch ist). points: die bekannten Wegpunkte,
+// neue aus diesem Text kommen dazu; ohne Angabe gelten nur die des Textes.
+std::optional<Section> parse_section(const std::string& name, std::string_view text, std::string& error,
+                                     Points* shared = nullptr);
 // Alle *.route des Ordners, nach Namen sortiert. Leer mit Fehlertext, auch ohne eine einzige Datei.
 std::optional<std::vector<Section>> load_route(const std::filesystem::path& folder, std::string& error);
 
