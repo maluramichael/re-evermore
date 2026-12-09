@@ -115,7 +115,8 @@ game::SessionOptions session_options(const Options& o, std::vector<std::uint8_t>
     const bool capture = o.shot_at >= 0 || !o.shots.empty();
     s.skip_intro = !capture && o.skip_intro.value_or(!background_mode());
     // Breitbild: nur im Fenster ohne Aufnahme, nicht im Hintergrundmodus (Tests, Galerie, Orakel-Vergleiche).
-    s.wide = !capture && !background_mode() && o.wide.value_or(true);
+    // Aufnahmen und Hintergrundläufe bleiben im Bild des Originals, außer -wide on steht ausdrücklich da.
+    s.wide = o.wide.value_or(!capture && !background_mode());
     s.hud_at_edges = o.hud_edges.value_or(true);
     s.ui_scale = o.ui_scale;
     s.integer_scale = o.integer_scale;

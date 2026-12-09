@@ -209,3 +209,30 @@ EVERMORE_TEST(speed_key_list_file_and_adopted_start) {
     std::error_code ec;
     std::filesystem::remove_all(root, ec);
 }
+
+// F9 aus dem Speicher (Szene klonen) muss weiterlaufen wie das Original: Michaels Platz 1 (Dorf, Karte 37), falls da.
+EVERMORE_TEST_DATA(speed_memory_load_continues_like_the_original) {
+    const auto data = evermore::test::game_data(rom_dir);
+    if (!data) return check(false, "Europa-ROM geladen");
+    const auto file = std::filesystem::absolute(rom_dir).parent_path() / "devstates" / "slot1.txt";
+    DevState st;
+    if (!load_devstate(file, st) || st.start != "boot") return evermore::test::skip("kein Platz 1 vom Start boot");
+    Flow a(*data, std::make_unique<BootStage>(*data), IntroSeam{});
+    a.replay(st.inputs);
+    Flow b(*data, std::make_unique<BootStage>(*data), IntroSeam{});
+    b.load(a.save());
+    check(same_state(a, b), "geklont: derselbe Stand");
+    int diverged = -1;
+    for (int i = 0; i < 900 && diverged < 0; ++i) {
+        // gehen und die Aktionstaste antippen, abwechselnd nach rechts, unten, links, oben
+        std::uint16_t pad = 0;
+        const int phase = (i / 120) % 4;
+        pad |= phase == 0 ? 0x0100 : phase == 1 ? 0x0400 : phase == 2 ? 0x0200 : 0x0800;
+        if (i % 20 < 2) pad |= 0x0080;
+        a.step(pad);
+        b.step(pad);
+        if (!same_ppu(a.scene().ppu(), b.scene().ppu())) diverged = i;
+    }
+    check(diverged < 0, "nach F9 läuft das Spiel Bild für Bild wie das Original (erste Abweichung: Bild " +
+                            std::to_string(diverged) + ")");
+}

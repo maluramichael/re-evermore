@@ -80,6 +80,8 @@ private:
     int written_ = 0;
     void keep_saves(bool was_loading);
     int logic_hz_ = 60;
+    // Breitbild einer Aufnahme (-wide on): 16:9 bei Höhe 224.
+    WideSpec shot_spec() const;
     MenuStart menu_start_;  // Anfangswerte der Einstellungen im Menü, aus SessionOptions
     int speed_ = 1;
 };

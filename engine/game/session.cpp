@@ -173,12 +173,18 @@ bool Session::jump(const std::optional<LoadSource>& load, int goto_frame, std::s
     return true;
 }
 
+WideSpec Session::shot_spec() const {
+    constexpr int kWide16By9 = 398;
+    return {menu_start_.widescreen ? kWide16By9 : 0, menu_start_.hud_edges ? WideHud::Edges : WideHud::Center,
+            menu_start_.ui_scale};
+}
+
 bool Session::shoot(std::span<const int> frames, const std::function<bool(int frame, const Image&)>& save) {
     const auto begin = std::chrono::steady_clock::now();
     const std::size_t before = game_->flow().ticks();
     HeadlessRun run(*game_, script_);
     for (const int frame : frames)
-        if (!run.play_to(frame) || !save(frame, game_->picture())) return false;
+        if (!run.play_to(frame) || !save(frame, game_->picture(shot_spec()))) return false;
     log_headless("Aufnahme", *game_, game_->flow().ticks() - before, logic_hz_, begin);
     return true;
 }

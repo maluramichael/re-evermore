@@ -683,6 +683,15 @@ void install_moves(Vm& vm, ActorEngine* a) {
             masked(v, mask, hold);
             return true;
         });
+    // $2C/$2D ($8CDF13/$8CDEBD): dasselbe mit der Maske als Operandbyte statt fest.
+    vm.set_op(0x2C, [hold, masked](Vm& v) {
+        masked(v, v.fetch8(), hold);
+        return true;
+    });
+    vm.set_op(0x2D, [let_go, masked](Vm& v) {
+        masked(v, v.fetch8(), let_go);
+        return true;
+    });
     for (const auto [op, mask] : {std::pair{0xBD, 1u}, std::pair{0xBF, 2u}, std::pair{0xC1, 3u}})
         vm.set_op(static_cast<std::uint8_t>(op), [let_go, masked, mask](Vm& v) {
             masked(v, mask, let_go);
@@ -766,6 +775,26 @@ void install_look_ops(Vm& vm, ActorEngine* a) {
     vm.set_op(0x3F, [](Vm& v) {
         const std::uint16_t who = v.expr(), first = v.fetch16(), second = v.fetch16();
         set_npc_script(v, who, first, second);
+        return true;
+    });
+    // $70 FACE_ENT / $71 FACE_EACH ($8CE30E/$8CE31E, Unterprogramm $8CE334): die erste Figur schaut zur zweiten, bei
+    // $71 schaut die zweite in die Gegenrichtung. Der größere Abstand entscheidet, bei Gleichstand die Senkrechte.
+    const auto face_to = [](Vm& v, std::uint16_t who, std::uint16_t target) {
+        const int dx = static_cast<std::int16_t>(v.r16(who + kX) - v.r16(target + kX));
+        const int dy = static_cast<std::int16_t>(v.r16(who + kY) - v.r16(target + kY));
+        const int ax = dx < 0 ? -dx : dx, ay = dy < 0 ? -dy : dy;
+        const std::uint16_t facing = ay >= ax ? (dy >= 0 ? 0 : 8) : (dx >= 0 ? 0x0C : 4);
+        v.w16(who + kFacing, facing);
+        return facing;
+    };
+    vm.set_op(0x70, [face_to](Vm& v) {
+        const std::uint16_t who = v.expr(), target = v.expr();
+        face_to(v, who, target);
+        return true;
+    });
+    vm.set_op(0x71, [face_to](Vm& v) {
+        const std::uint16_t who = v.expr(), target = v.expr();
+        v.w16(target + kFacing, face_to(v, who, target) ^ 8);
         return true;
     });
     // Gesichter ($8CE2E0-$8CE302): +$22 = 0 (Norden), 4 (Osten), 8 (Süden), $0C (Westen).
