@@ -75,6 +75,7 @@
   "e2e_ring_dog_page_matches_oracle",
   "e2e_ring_stereo_page_matches_oracle",
   "e2e_scene_carry",
+  "e2e_wide_pictures_at_slice_checkpoints",
   "escape_anim_jump_and_sound_params",
   "escape_anim_leap",
   "escape_button_wait_takes_only_new_presses",
@@ -149,6 +150,7 @@
   "launcher_escapes_values",
   "launcher_ini_has_every_control",
   "launcher_plays_room",
+  "launcher_rc_numbers_match_the_constants",
   "launcher_starts_invisible_and_quits",
   "launcher_switches_accepted",
   "load_confirm_held_direction",
@@ -262,12 +264,15 @@
   "title_slice_checkpoints",
   "title_sound_commands_match_ports",
   "title_start_matches_mesen",
+  "wide_layout_keeps_the_view_in_the_middle_and_clamps_at_the_map_edge",
+  "wide_view_center_is_the_original_picture_and_sides_show_the_map",
   "window_background_shows_behind",
   "window_fitting_scale",
   "window_invisible_lifecycle",
   "window_modes_and_alt_enter",
   "window_present_offscreen",
-  "window_show_plan"
+  "window_show_plan",
+  "window_wide_width_and_wide_picture_fill_the_width"
  ],
  "progress": {
   "audio_slice_segments": [
@@ -279,7 +284,7 @@
    133
   ],
   "field_all_maps_cgram": [
-   122,
+   124,
    127
   ],
   "field_all_maps_chars": [
