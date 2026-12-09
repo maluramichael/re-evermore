@@ -1,4 +1,5 @@
 // Das interne Menü in Fensterauflösung (#3769): Schrift, Reiter und Zeichnen ohne Fenster; Bilder zum Ansehen.
+#include <chrono>
 #include <filesystem>
 #include <string>
 
@@ -68,6 +69,18 @@ EVERMORE_TEST(ui_internal_menu_steps_through_tabs_and_paints_each_one) {
     }
     menu.settings().close();
     check(menu.paint(1280, 720, 1, sample_saves()).pixels[0] == 0x00000000u, "geschlossen: nichts");
+}
+
+EVERMORE_TEST(ui_menu_paints_a_4k_window_in_well_under_a_frame) {
+    re::menu::Hooks hooks;
+    hooks.label = [](std::string_view id) { return debug::menu_label(id); };
+    ui::InternalMenu menu(debug::menu_entries(), hooks);
+    menu.settings().open();
+    const auto begin = std::chrono::steady_clock::now();
+    const Image img = menu.paint(3840, 2160, ui::menu_unit(2160, 1), sample_saves());
+    const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - begin).count();
+    check(img.width == 3840 && ms < 100.0,
+          "4K gezeichnet in " + std::to_string(ms) + " ms (Grenze 100 ms, nur bei Änderung)");
 }
 
 EVERMORE_TEST(ui_menu_unit_follows_the_window_height_and_the_ui_scale) {

@@ -41,6 +41,7 @@ struct Rig {
             *data, std::make_unique<FieldStage>(*data->room(kPrologueMap), FieldStage::Start{}), setup);
         WindowOptions o;
         o.visible = false;
+        o.test_modes = true;
         o.client_w = 1280;
         o.client_h = 720;
         window = std::make_unique<Window>(o);
@@ -90,6 +91,8 @@ EVERMORE_TEST_DATA(menu_ui_tabs_and_settings_work_from_the_keyboard) {
     const auto out_dir = evermore::test::dump_dir(rom_dir, "EVERMORE_E2E_OUT", "e2e") / "menu";
     std::filesystem::create_directories(out_dir);
     r.save_composite(out_dir / "ui-saves.png");
+    r.tap(VK_TAB);  // Spiel
+    r.save_composite(out_dir / "ui-game.png");
     r.tap(VK_TAB);  // Grafik
     r.save_composite(out_dir / "ui-graphics.png");
     for (int i = 0; i < 3; ++i) r.tap(VK_DOWN);
@@ -112,6 +115,22 @@ EVERMORE_TEST_DATA(menu_ui_tabs_and_settings_work_from_the_keyboard) {
     check(!r.game->debug_state().menu && r.menu->overlay() == nullptr, "Esc schließt, die Überlagerung ist weg");
 }
 
+EVERMORE_TEST_DATA(menu_ui_stays_open_when_the_display_mode_changes) {
+    Rig r(rom_dir);
+    if (!r.data) return check(false, "Europa-ROM geladen");
+    r.tap(VK_F10);
+    r.tap(VK_TAB);  // Spiel
+    r.tap(VK_TAB);  // Grafik, erste Zeile: Anzeigemodus
+    r.tap(VK_RIGHT);
+    check(r.window->mode() == DisplayMode::Borderless, "Rechts: randloses Fenster");
+    check(r.game->debug_state().menu, "das Menü bleibt offen");
+    const Image* ov = r.menu->overlay();
+    const Size c = r.window->client_size();
+    check(ov != nullptr && ov->width == c.w && ov->height == c.h, "Überlagerung passt zur neuen Fenstergröße");
+    r.tap(VK_LEFT);
+    check(r.window->mode() == DisplayMode::Window && r.game->debug_state().menu, "Links: wieder Fenster, Menü offen");
+}
+
 EVERMORE_TEST_DATA(menu_ui_saves_tab_keeps_the_slot_keys) {
     Rig r(rom_dir);
     if (!r.data) return check(false, "Europa-ROM geladen");
@@ -120,6 +139,28 @@ EVERMORE_TEST_DATA(menu_ui_saves_tab_keeps_the_slot_keys) {
     r.tap(VK_DOWN);
     check(r.game->debug_state().slot == 2, "auf dem Reiter Spielstände wählen die Pfeile den Platz");
     r.tap(VK_RIGHT);
+    check(r.menu->current_tab() == 0, "Rechts wechselt den Reiter nicht, nur Tab");
+    r.tap(VK_TAB);
     r.tap(VK_DOWN);
-    check(r.game->debug_state().slot == 2, "auf dem Reiter Grafik nicht mehr");
+    check(r.game->debug_state().slot == 2, "auf dem Reiter Spiel wählen die Pfeile keinen Platz mehr");
+}
+
+EVERMORE_TEST_DATA(menu_ui_game_tab_restarts_and_exits) {
+    Rig r(rom_dir);
+    if (!r.data) return check(false, "Europa-ROM geladen");
+    r.run(30);
+    const std::size_t ticks = r.game->flow().ticks();
+    r.tap(VK_ESCAPE);
+    r.tap(VK_TAB);  // Spiel: erste Zeile "Restart game"
+    r.tap(VK_RETURN);
+    check(!r.game->debug_state().menu, "Neustart schließt das Menü");
+    check(r.game->flow().ticks() < ticks, "Neustart: der Lauf beginnt von vorn");
+    r.tap(VK_ESCAPE);
+    check(r.game->debug_state().menu, "Esc öffnet das Menü wieder");
+    for (int i = 0; i < 6 && r.menu->current_tab() != 1; ++i) r.tap(VK_TAB);  // das Menü öffnet beim letzten Reiter
+    check(r.menu->current_tab() == 1, "Tab: Reiter Spiel");
+    r.tap(VK_DOWN);
+    r.tap(VK_RETURN);  // "Exit game"
+    r.window->pump();
+    check(r.window->closed(), "Exit game schließt das Fenster");
 }

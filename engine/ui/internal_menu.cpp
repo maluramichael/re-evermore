@@ -135,7 +135,7 @@ Image InternalMenu::paint(int w, int h, int unit, const debug::SlotMenuView& sav
         draw_saves(f, saves);
     else
         draw_settings(f, *this);
-    const char* help = on_saves() ? "Left/Right tab   Up/Down slot   Enter load   S save   Del erase   Esc close"
+    const char* help = on_saves() ? "Tab next tab   Up/Down slot   Enter load   S save   Del erase   Esc close"
                                   : "Left/Right value   Up/Down row   Tab next tab   Enter change   Esc close";
     fonts.small.draw(img, {f.x + f.px(12), f.y + f.px(kPanelH - 20)}, help, kMuted);
     return img;

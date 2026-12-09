@@ -104,6 +104,9 @@ EVERMORE_TEST(wide_layout_keeps_the_view_in_the_middle_and_clamps_at_the_map_edg
     check(wide_layout(kWant, 30, 1000) == WideLayout{30, 112}, "30 Pixel links, der Rest rechts");
     check(wide_layout(kWant, 0, 300) == WideLayout{0, 44}, "Karte schmaler als gewünscht: Bild so breit wie die Karte");
     check(wide_layout(kWant, 0, 256).width() == 256, "Karte genau 256 breit");
+    check(wide_layout(kWant, -20, 216).width() == 256,
+          "Raum schmaler als das Sichtfeld (Kamera links der Karte): nichts dazu");
+    check(wide_layout(kWant, -20, 400) == WideLayout{0, 142}, "Kamera links der Karte: nichts links, der Rest rechts");
     check(wide_layout(256, 100, 1000) == WideLayout{0, 0}, "ohne Breitbild nichts dazu");
     check(wide_layout(100, 100, 1000) == WideLayout{0, 0}, "schmaler als das Original: nichts");
     // Fenster mit dem Faktor des Spiels: 1920x1080 bei Faktor 5 sind 384 Pixel, 3840x2160 bei Faktor 9 (nicht 10) 426.
@@ -140,6 +143,17 @@ EVERMORE_TEST_DATA(wide_view_center_is_the_original_picture_and_sides_show_the_m
     if (done == 0) skip("keine Abzüge unter " + root.string());
 }
 
+// Textfenster offen (Prüfpunkt 108): das HUD steht am Rand, das Fenster oben bleibt, wie es ist.
+static bool hud_moved_with_text_open(const Image& centered, const Image& edged) {
+    int hud_diff = 0, window_diff = 0;
+    for (int i = 0; i < centered.width * centered.height; ++i) {
+        const bool in_hud_rows = i / centered.width >= kHudTopRow;
+        if (centered.pixels[static_cast<std::size_t>(i)] != edged.pixels[static_cast<std::size_t>(i)])
+            (in_hud_rows ? hud_diff : window_diff)++;
+    }
+    return hud_diff > 500 && window_diff == 0;
+}
+
 // Bilder aus dem echten Ablauf (Prüfpunkte des Slice): Breitbild mit Figuren neben der Mitte, HUD in der Mitte und am
 // Rand, 16:9.
 EVERMORE_TEST_DATA(e2e_wide_pictures_at_slice_checkpoints) {
@@ -153,13 +167,15 @@ EVERMORE_TEST_DATA(e2e_wide_pictures_at_slice_checkpoints) {
     for (const evermore::test::Checkpoint& c : d.cps) {
         int target = 0;
         if (!run_to_checkpoint(run, d, c, target)) return check(false, c.name + ": erreicht");
-        if (c.number != 73 && c.number != 77 && c.number != 79 && c.number != 107 && c.number != 123) continue;
+        if (c.number != 73 && c.number != 77 && c.number != 79 && c.number != 107 && c.number != 108 && c.number != 123)
+            continue;
         const std::string stem = (out_dir / (std::to_string(c.number) + "-" + c.name)).string();
         const std::optional<Image> centered = run.scene().wide_picture({kWant, WideHud::Center, 1}, 0);
         const std::optional<Image> edged = run.scene().wide_picture({kWant, WideHud::Edges, 1}, 0);
         const std::optional<Image> big = run.scene().wide_picture({kWant, WideHud::Edges, 2}, 0);
         check(centered.has_value() && edged.has_value() && big.has_value(), c.name + ": Breitbild möglich");
         if (!centered || !edged || !big) continue;
+        if (c.number == 108) check(hud_moved_with_text_open(*centered, *edged), "108: HUD am Rand trotz Textfenster");
         save_png(*big, std::filesystem::path(stem + "-hud-rand-2x.png").wstring());
         save_png(*centered, std::filesystem::path(stem + ".png").wstring());
         save_png(*edged, std::filesystem::path(stem + "-hud-rand.png").wstring());

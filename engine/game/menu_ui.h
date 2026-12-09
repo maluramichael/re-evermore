@@ -40,6 +40,8 @@ public:
     WideSpec wide_spec() const;
     // Überlagerung für Window::present, nullptr solange das Menü zu ist.
     const Image* overlay();
+    // Reiter, der gerade offen ist (0: Spielstände).
+    int current_tab() const { return menu_.tab(); }
 
 private:
     bool pressed(const debug::KeyDown& keys, int vk);
@@ -47,6 +49,7 @@ private:
     void follow_game_menu(bool open);
     void capture_key(const debug::KeyDown& keys, bool esc);
     void changed();
+    void act(const char* id);
     void apply(const char* id);
     bool menu_ui_capturing() const { return menu_.open() && menu_.settings().capturing(); }
 
@@ -57,6 +60,8 @@ private:
     bool wide_ = false, hud_edges_ = true;
     int ui_scale_ = 1;
     Image overlay_;
+    std::string overlay_state_;  // wovon overlay_ gezeichnet ist; gleich: nicht neu zeichnen
+    std::string paint_state(Size client, int unit) const;
     std::array<bool, 256> prev_{};
     bool was_open_ = false;
     int swallow_vk_ = 0;  // eben belegte Taste: für das Spiel unten, bis sie losgelassen ist

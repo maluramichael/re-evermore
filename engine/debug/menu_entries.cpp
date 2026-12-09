@@ -24,6 +24,9 @@ struct Label {
 // Tabelle.
 constexpr Label kLabels[] = {
     {"saves", "Saves"},
+    {"game", "Game"},
+    {"restart", "Restart game"},
+    {"exit_game", "Exit game"},
     {"graphics", "Graphics"},
     {"controls", "Controls"},
     {"language", "Language"},
@@ -62,6 +65,8 @@ std::vector<re::menu::Entry> menu_entries() {
     using re::menu::Entry;
     using re::menu::Kind;
     return {
+        {"restart", "game", Kind::Action},
+        {"exit_game", "game", Kind::Action},
         {"display_mode", "graphics", Kind::Choice, "display", "mode", 0, 0, 2, 1, kModes},
         {"borders", "graphics", Kind::Choice, nullptr, nullptr, 0, 0, 1, 1, kBorders},
         {"integer_scale", "graphics", Kind::Toggle, nullptr, nullptr, 1},

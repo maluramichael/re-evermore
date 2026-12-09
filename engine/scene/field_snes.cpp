@@ -79,6 +79,14 @@ std::uint16_t vofs(const Field& f, std::size_t layer) {
     return static_cast<std::uint16_t>(f.layer_y[layer] - 1);
 }
 
+// Das Register der PPU (10 Bit) als Wert in der Nähe von ref: das Bild der Mitte kommt aus dem Register, das der
+// Streifen aus der Karte; zeigen beide auf verschiedene Stellen (Kamera hat sich seit dem Bild bewegt), müssen die
+// Streifen trotzdem dort anschließen, wo die Mitte aufhört.
+int near_scroll(int ref, std::uint16_t reg) {
+    const int delta = (reg - ref) & 0x3FF;
+    return ref + (delta >= 0x200 ? delta - 0x400 : delta);
+}
+
 }  // namespace
 
 HudAssets read_hud_assets(std::span<const std::uint8_t> rom) {
@@ -254,7 +262,8 @@ void FieldSnes::fill(const Field& field) {
 
 void FieldSnes::write_strip(const Field& field, PpuState& s, int shift) const {
     for (std::size_t layer = 0; layer < 2; ++layer) {
-        const int x = hofs(field, layer) + shift, y = field.layer_y[layer];
+        const int x = near_scroll(hofs(field, layer), s.regs.hofs[layer]) + shift;
+        const int y = near_scroll(field.layer_y[layer] - 1, s.regs.vofs[layer]) + 1;
         const int col0 = x >= 0 ? x >> 4 : -((-x + 15) >> 4), row0 = y >> 4;
         const auto base = static_cast<std::size_t>(kMapWord[layer]);
         for (std::size_t i = 0; i < 0x400; ++i) write_u16(s.vram, (base + i) * 2, 0);

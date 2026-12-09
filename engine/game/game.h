@@ -100,6 +100,8 @@ public:
     void set_overlay(bool on) { debug_.overlay = on; }
     // Das Menü der Plätze zeichnet das Fenster als Überlagerung (ui/internal_menu), nicht ins Bild.
     void set_external_menu(bool on) { external_menu_ = on; }
+    // Von vorn: der Lauf beginnt wieder an seinem Anfang (Einschalten, bei -start der Prüfpunkt), das Menü geht zu.
+    void restart_game();
     // Zeilen, Vorschau und Meldung des Menüs der Plätze.
     debug::SlotMenuView menu_view() const;
     // Stellt den Stand aus gespeicherten Eingaben her (-load): wie das Laden aus der Datei, aber am Stück und ohne

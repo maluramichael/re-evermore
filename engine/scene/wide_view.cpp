@@ -16,6 +16,8 @@ constexpr std::uint8_t kBg3Layer = 0x04, kObjLayer = 0x10;
 constexpr int kLoadPasses = 6;  // ohne Ladebudget: so viele Durchgänge, bis alle Blöcke im VRAM der Plätze stehen
 // Zwei Spalten gehören zu einem Kasten, wenn weniger als so viele Pixel dazwischen frei sind.
 constexpr int kHudGap = 12;
+// Breiter als ein Lebenskasten (gut 90 Pixel) ist ein Textfenster.
+constexpr int kMaxHudBoxWidth = 130;
 // Abstand des HUD vom Rand des Fensters: wie im Original (Junge ab Pixel 9, Hund bis 9 vor dem rechten Rand).
 constexpr int kHudMargin = 9;
 
@@ -53,11 +55,9 @@ void put_sprites(const WideActors& a, int shift, PpuState& s) {
     sprites.write(s);
 }
 
-// Die Bilder, aus denen das HUD an den Rand wandert: das Original, dasselbe ohne BG3 (mit den Figuren des Originals)
-// und ohne BG3 und ohne HUD-Figuren.
+// Die Bilder, aus denen das HUD an den Rand wandert: das Original und dasselbe ohne BG3 und ohne HUD-Figuren.
 struct HudImages {
     const Image& original;
-    const Image& no_bg3;
     const Image& plain;
 };
 
@@ -76,12 +76,11 @@ std::vector<std::pair<int, int>> hud_boxes(const HudImages& im) {
     return boxes;
 }
 
-// Oberhalb des HUD zeichnet BG3 nur Textfenster.
-bool text_window_open(const HudImages& im) {
-    for (int y = 0; y < kHudTopRow; ++y)
-        for (int x = 0; x < im.original.width; ++x)
-            if (im.original.at(x, y) != im.no_bg3.at(x, y)) return true;
-    return false;
+// Ein Textfenster, das in die HUD-Zeilen ragt, macht aus den beiden Kästen einen breiten: dann lässt sich das HUD nicht
+// mehr vom Fenster trennen und bleibt in der Mitte. Ein Textfenster oberhalb des HUD stört nicht: die Zeilen darüber
+// bleiben, wie sie sind.
+bool text_window_in_hud(const std::vector<std::pair<int, int>>& boxes) {
+    return std::ranges::any_of(boxes, [](const auto& b) { return b.second - b.first + 1 > kMaxHudBoxWidth; });
 }
 
 // Wohin ein Kasten kommt: linke Spalte, oberste Zeile und Maßstab (jedes Pixel scale x scale).
@@ -104,13 +103,14 @@ void paste_hud_box(const HudImages& im, std::pair<int, int> box, const HudPlace&
 }
 
 // HUD an die Ränder: die Kästen (was links der Mitte liegt, an den linken Rand, was rechts liegt, an den rechten); die
-// Mitte zeigt in den unteren 32 Zeilen das Bild ohne HUD. false, wenn ein Textfenster offen ist.
+// Mitte zeigt in den unteren 32 Zeilen das Bild ohne HUD. false, wenn ein Textfenster ins HUD ragt.
 bool move_hud_to_edges(const HudImages& im, const WideLayout& layout, int scale, Image& out) {
-    if (text_window_open(im)) return false;
+    const std::vector<std::pair<int, int>> boxes = hud_boxes(im);
+    if (text_window_in_hud(boxes)) return false;
     for (int y = kHudTopRow; y < im.original.height; ++y)
         for (int x = 0; x < im.original.width; ++x) out.at(layout.center_x() + x, y) = im.plain.at(x, y);
     const int bottom = out.height - (im.original.height - kHudTopRow) * scale;
-    for (const auto& box : hud_boxes(im)) {
+    for (const auto& box : boxes) {
         const bool left = box.first + box.second < kSnesWidth;
         const int x0 = left ? kHudMargin : out.width - kHudMargin - (box.second - box.first + 1) * scale;
         paste_hud_box(im, box, {x0, bottom, scale}, out);
@@ -151,13 +151,9 @@ void put_strips(const WideRequest& r, Image& out) {
 
 // Das Bild mit dem HUD an den Rändern; nullopt, solange ein Textfenster offen ist.
 std::optional<Image> with_hud_at_edges(const WideRequest& r, const Image& original, const Image& wide) {
-    PpuState no_bg3 = r.center;
-    hide_layers(no_bg3, kBg3Layer);
-    const Image without_bg3 = render(no_bg3, r.hidden_layers);
     const Image plain = center_without_hud(r.center, *r.actors, r.hidden_layers);
     Image edged = wide;
-    if (!move_hud_to_edges({original, without_bg3, plain}, r.layout, std::max(1, r.ui_scale), edged))
-        return std::nullopt;
+    if (!move_hud_to_edges({original, plain}, r.layout, std::max(1, r.ui_scale), edged)) return std::nullopt;
     return edged;
 }
 

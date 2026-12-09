@@ -83,6 +83,14 @@ bool Game::film_skip_requested(const debug::KeyDown& keys) {
     return true;
 }
 
+void Game::restart_game() {
+    if (load_) end_load(std::string());
+    flow_->replay({});
+    debug_.menu = false;
+    jumped();
+    set_message("RESTART");
+}
+
 void Game::skip_film() {
     flow_->skip_film();
     jumped();

@@ -41,8 +41,8 @@ EVERMORE_TEST(menu_entries_of_evermore_round_trip_through_evermore_ini) {
     GetPrivateProfileStringW(L"keys", L"b", L"", pad, 32, file.c_str());
     check(std::wstring(buf) == L"borderless" && std::wstring(pad) == L"K",
           "geschrieben, die Belegung der Pad-Tasten bleibt");
-    check(menu.tabs() == std::vector<std::string>{"graphics", "controls", "language"},
-          "Reiter: Grafik, Steuerung, Sprache");
+    check(menu.tabs() == std::vector<std::string>{"game", "graphics", "controls", "language"},
+          "Reiter: Spiel, Grafik, Steuerung, Sprache");
     std::filesystem::remove(file);
 }
 

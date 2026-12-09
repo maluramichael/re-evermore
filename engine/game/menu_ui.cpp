@@ -2,6 +2,7 @@
 
 #include <windows.h>
 
+#include <functional>
 #include <map>
 #include <string>
 
@@ -20,8 +21,9 @@ void write_launcher(const std::filesystem::path& exe_dir, const wchar_t* key, in
     WritePrivateProfileStringW(L"launcher", key, std::to_wstring(value).c_str(), ini.c_str());
 }
 
-re::menu::Hooks menu_hooks() {
+re::menu::Hooks menu_hooks(std::function<void(const char*)> act) {
     re::menu::Hooks h;
+    h.act = std::move(act);
     h.label = [](std::string_view id) { return debug::menu_label(id); };
     h.key_name = [](int vk) { return key_name(vk); };
     h.key_code = [](std::string_view name) { return key_code(name); };
@@ -36,7 +38,7 @@ constexpr const char* kIds[] = {"display_mode", "borders",  "integer_scale", "wi
 MenuUi::MenuUi(Game& game, Window& window, const MenuStart& start)
     : game_(game),
       window_(window),
-      menu_(debug::menu_entries(), menu_hooks()),
+      menu_(debug::menu_entries(), menu_hooks([this](const char* id) { act(id); })),
       start_(start),
       wide_(start.widescreen),
       hud_edges_(start.hud_edges),
@@ -108,11 +110,7 @@ void MenuUi::update(const debug::KeyDown& keys) {
     if (m.capturing()) return capture_key(keys, esc);
     const bool shift = keys(VK_SHIFT);
     if (tab) return menu_.step_tab(shift ? -1 : +1);
-    if (menu_.on_saves()) {
-        if (left) menu_.step_tab(-1);
-        if (right) menu_.step_tab(+1);
-        return;
-    }
+    if (menu_.on_saves()) return;  // zwischen den Reitern nur mit Tab
     if (up) menu_.nav(Nav::Up);
     if (down) menu_.nav(Nav::Down);
     if (left) menu_.nav(Nav::Left);
@@ -127,6 +125,13 @@ void MenuUi::changed() {
             last_[id] = menu_.settings().value(id);
             apply(id);
         }
+}
+
+// Zeilen ohne Wert: neu anfangen, Spiel beenden.
+void MenuUi::act(const char* id) {
+    const std::string key = id;
+    if (key == "restart") game_.restart_game();
+    if (key == "exit_game") window_.close();
 }
 
 void MenuUi::apply(const char* id) {
@@ -183,10 +188,31 @@ WideSpec MenuUi::wide_spec() const {
     return {wide_ ? window_.wide_width() : 0, hud_edges_ ? WideHud::Edges : WideHud::Center, ui_scale_};
 }
 
+// Alles, was ins Menübild eingeht, als Text: nur wenn er sich ändert, wird neu gezeichnet (ein 4K-Bild kostet
+// mehrere Millisekunden und das Menü steht meist still).
+std::string MenuUi::paint_state(Size client, int unit) const {
+    const debug::SlotMenuView view = game_.menu_view();
+    std::string s = std::to_string(client.w) + "x" + std::to_string(client.h) + "/" + std::to_string(unit) + "/" +
+                    std::to_string(menu_.tab()) + "/" + std::to_string(menu_.settings().row()) +
+                    (menu_.settings().capturing() ? "/capture/" : "/") + std::to_string(view.selected) + "/" +
+                    view.message + "/" + std::to_string(reinterpret_cast<std::uintptr_t>(view.preview));
+    for (const re::menu::Entry* e : menu_.settings().rows()) s += "|" + menu_.settings().shown(*e);
+    for (const debug::SlotRow& r : view.rows) s += "|" + r.label;
+    for (const std::string& d : view.details) s += "|" + d;
+    return s;
+}
+
 const Image* MenuUi::overlay() {
-    if (!menu_.open()) return nullptr;
+    if (!menu_.open()) {
+        overlay_state_.clear();
+        return nullptr;
+    }
     const Size c = window_.client_size();
-    overlay_ = menu_.paint(c.w, c.h, ui::menu_unit(c.h, ui_scale_), game_.menu_view());
+    const int unit = ui::menu_unit(c.h, ui_scale_);
+    if (std::string state = paint_state(c, unit); state != overlay_state_) {
+        overlay_ = menu_.paint(c.w, c.h, unit, game_.menu_view());
+        overlay_state_ = std::move(state);
+    }
     return &overlay_;
 }
 
