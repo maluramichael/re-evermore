@@ -217,7 +217,8 @@ std::shared_ptr<const SceneCarry> FieldStage::carry() const {
 std::optional<Image> FieldStage::wide_picture(const WideSpec& spec, std::uint8_t hidden_layers) const {
     if (!play_ || !play_->plain_field()) return std::nullopt;
     const Field& f = field();
-    const WideLayout layout = wide_layout(spec.width, static_cast<std::int16_t>(f.camera_x()), f.room().width * 16);
+    const int view_x = static_cast<std::int16_t>(f.camera_x());
+    const WideLayout layout = wide_layout_within(spec.width, play_->field_snes().room_around(view_x, f.layer_y[0]));
     if (layout.width() == kSnesWidth) return std::nullopt;
     const std::span<const std::uint8_t> mem = wram();
     WideActors actors;

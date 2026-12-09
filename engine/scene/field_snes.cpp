@@ -71,6 +71,11 @@ void load_bank7f(const Room& room, std::vector<std::uint8_t>& bank) {
     for (std::size_t k = 0; k < block1; ++k) put(kGraphicList + 2 * k, room.graphics[k]);
 }
 
+constexpr std::uint16_t kEmptyStamp = 0xE800;
+bool empty_word(std::uint16_t w) {
+    return w == 0 || w == kEmptyStamp;
+}
+
 // Scrollwerte im Format der PPU: die PPU zeigt in Zeile 0 die Bildzeile vofs + 1.
 std::uint16_t hofs(const Field& f, std::size_t layer) {
     return f.layer_x[layer];
@@ -281,6 +286,37 @@ void FieldSnes::write_strip(const Field& field, PpuState& s, int shift) const {
     // Das HUD (BG3) gehört zur Mitte; die Figuren eines Streifens setzt der Aufrufer.
     s.regs.tm = static_cast<std::uint8_t>(s.regs.tm & ~0x04);
     s.regs.ts = static_cast<std::uint8_t>(s.regs.ts & ~0x04);
+}
+
+// Beide Ebenen leer in den Zeilen des Sichtfelds (Wort 0 oder $E800, der leere Stempel mit Priorität).
+bool FieldSnes::blank_column(int cx, int row0) const {
+    for (int r = 0; r < kRows + 1; ++r) {
+        const int cy = row0 + r;
+        if (cy < 0 || cy >= room_.height) continue;
+        const auto cell = static_cast<std::uint32_t>((cx + room_.width * cy) * 2);
+        if (!empty_word(cell_word(0, cell)) || !empty_word(cell_word(1, cell))) return false;
+    }
+    return true;
+}
+
+WideRoom FieldSnes::room_around(int view_x, int view_y) const {
+    const int row0 = view_y >> 4;
+    WideRoom room;
+    int c = (view_x >> 4) - 1;  // links: die erste Spalte ganz links vom Sichtfeld
+    room.left = std::max(0, view_x);
+    for (; c >= 0; --c)
+        if (blank_column(c, row0)) {
+            room.left = view_x - (c + 1) * 16;
+            break;
+        }
+    c = (view_x + kSnesWidth + 15) >> 4;  // rechts: die erste Spalte ganz rechts vom Sichtfeld
+    room.right = std::max(0, room_.width * 16 - (view_x + kSnesWidth));
+    for (; c < room_.width; ++c)
+        if (c >= 0 && blank_column(c, row0)) {
+            room.right = c * 16 - (view_x + kSnesWidth);
+            break;
+        }
+    return room;
 }
 
 void FieldSnes::stream(const Field& field) {

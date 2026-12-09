@@ -41,6 +41,7 @@ constexpr Exempt kIniCovered[] = {
     {"display L\"mode\"", "Reiter Graphics, Display mode (-mode)"},
     {"keys key.c_str()", "Tastenbelegung: noch ohne Bedienelement, der Reiter Controls zeigt sie nur (offen)"},
     {"keys L\"menu\"", "Reiter Controls, Key of the internal menu (-menukey)"},
+    {"launcher L\"rom\"", "ROM-Feld des Launchers: ohne -rom startet evermore.exe mit der ROM aus launcher.ini"},
 };
 
 std::filesystem::path repo() {

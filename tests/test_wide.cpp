@@ -128,7 +128,11 @@ EVERMORE_TEST_DATA(wide_view_center_is_the_original_picture_and_sides_show_the_m
         const auto dump = load_dump(root / name, rom, map);
         if (!dump) continue;
         const std::string label = "Karte " + std::to_string(map) + ": ";
-        const WideLayout layout = wide_layout(kWant, dump->field->layer_x[0], dump->room->width * 16);
+        const WideLayout layout = wide_layout_within(
+            kWant, dump->out->room_around(static_cast<std::int16_t>(dump->field->camera_x()), dump->field->layer_y[0]));
+        if (map == 81)
+            check(layout.width() < kWant, label + "Innenräume nebeneinander: der Nachbar bleibt außen (Breite " +
+                                              std::to_string(layout.width()) + ")");
         const Image wide = render_wide({dump->state, *dump->out, *dump->field, layout});
         check(wide.width == layout.width() && center_equals(wide, render(dump->state), layout.center_x()),
               label + "Breite " + std::to_string(wide.width) + ", die Mitte ist das Bild des Originals");

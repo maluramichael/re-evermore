@@ -15,6 +15,7 @@
 #include <vector>
 
 #include "gfx/ppu.h"
+#include "gfx/wide_layout.h"
 #include "scene/field.h"
 
 namespace evermore {
@@ -112,6 +113,10 @@ public:
     // Karte leer), BG3 aus; das OBJ bleibt, wie es ist (Figuren eines Streifens setzt render_wide). Zeichnet man den
     // Streifen, steht dort die Karte, die das Original nicht zeigt.
     void write_strip(const Field& field, PpuState& s, int shift) const;
+    // Wie weit die Karte links und rechts vom Sichtfeld (linke Kante view_x, Zeilen ab view_y) zusammenhängt: bis zur
+    // Kartenkante oder bis zu einer leeren Spalte. Karten wie 81 legen mehrere Innenräume nebeneinander, den Nachbarn
+    // soll das Breitbild nicht zeigen.
+    WideRoom room_around(int view_x, int view_y) const;
 
     // Einstieg aus einem WRAM-Abzug (nach Field::restore_from_wram): Bank $7F, Streaming-Stand und -Puffer, Zeichen
     // und CGRAM so, wie die PPU sie am Bildende zeigt (was noch in den Warteschlangen steht, kommt erst mit nmi()).
@@ -125,6 +130,7 @@ public:
     std::array<std::array<std::uint16_t, 32>, 2> row_buffer{}, col_buffer{};  // $097A/$09BA, $08FA/$093A
 
 private:
+    bool blank_column(int cx, int row0) const;
     void load_graphic_slots();
     void sync_grid(const Field& field);
     std::uint16_t bank_word(std::uint32_t byte) const;

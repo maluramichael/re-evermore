@@ -32,15 +32,24 @@ struct WideLayout {
 // Sichtfelds (BG1-Scroll); map_w: Kartenbreite in Pixeln. Das Sichtfeld bleibt mittig, solange die Karte es zulässt;
 // am Kartenrand schiebt sich der Rest auf die andere Seite, ist die Karte schmaler als gewünscht, bleibt das Bild
 // schmaler (das Fenster zeigt dann Rand, nur dort).
-inline WideLayout wide_layout(int want_w, int view_x, int map_w) {
+// Wie viel Karte links und rechts vom Sichtfeld das Breitbild höchstens zeigen darf (Pixel).
+struct WideRoom {
+    int left = 0, right = 0;
+};
+
+inline WideLayout wide_layout_within(int want_w, const WideRoom& room) {
     WideLayout l;
     const int extra = std::max(0, want_w - kSnesWidth);
-    const int max_left = std::max(0, view_x);
-    const int max_right = std::max(0, map_w - (view_x + kSnesWidth));
+    const int max_left = std::max(0, room.left);
+    const int max_right = std::max(0, room.right);
     l.left = std::min(extra / 2, max_left);
     l.right = std::min(extra - l.left, max_right);
     l.left = std::min(extra - l.right, max_left);
     return l;
+}
+
+inline WideLayout wide_layout(int want_w, int view_x, int map_w) {
+    return wide_layout_within(want_w, {view_x, map_w - (view_x + kSnesWidth)});
 }
 
 }  // namespace evermore

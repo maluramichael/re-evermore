@@ -151,7 +151,17 @@ int play(const Options& o, game::Session* session) {
     return 0;
 }
 
-int run(const Options& o) {
+// Ohne -rom die ROM, die der Launcher gewählt hat (launcher.ini neben der Exe, [launcher] rom): ein Doppelklick auf
+// evermore.exe zeigt sonst nur ein schwarzes Fenster.
+std::wstring rom_from_launcher_ini() {
+    wchar_t buf[MAX_PATH] = {};
+    GetPrivateProfileStringW(L"launcher", L"rom", L"", buf, MAX_PATH, (exe_dir() + L"\\launcher.ini").c_str());
+    return buf;
+}
+
+int run(const Options& given) {
+    Options o = given;
+    if (o.rom.empty() && !o.version && !o.help) o.rom = rom_from_launcher_ini();
     if (o.version) {
         log_line("re-evermore " EVERMORE_VERSION);
         return 0;
