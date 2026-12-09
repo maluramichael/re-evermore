@@ -167,12 +167,18 @@ not extracted yet.
 ## Widescreen (scene/wide_view, gfx/wide_layout)
 
 In the window the map scene can show more map than the original (`-wide on|off`, default on; off in background mode and
-for shots). `wide_layout` (pure, tested) decides how many pixels come in left and right (window width / scale, the view
-stays in the middle, the rest shifts at the map edge, small maps stay narrower). `render_wide` composes the picture: the
+for shots unless `-wide on` is given). `wide_layout` (pure, tested) decides how many pixels come in left and right
+(window width / scale, the view stays in the middle, the rest shifts at the map edge, small maps stay narrower). The room
+it may use comes from `FieldSnes::room_around`: the connected part of the map around the view, ending at the map edge or
+at a column whose cells are empty in both layers (map 81 holds several hut interiors side by side, the neighbour must not
+show); the camera is read as a signed 16-bit value (small rooms have it left of the map). `render_wide` composes the picture: the
 middle is exactly the original picture; each side is a strip rendered by the same PPU renderer from a copy of the state
-whose BG1/BG2 tilemaps are rewritten for the shifted cells (`FieldSnes::write_strip`, tested for seams), with the actors
-placed by a fresh `SpriteSnes` per strip (no load budget). The HUD (BG3 boxes and HUD sprites) can sit in the middle or at
+whose BG1/BG2 tilemaps are rewritten for the shifted cells (`FieldSnes::write_strip`, tested for seams; it follows the
+PPU scroll registers of the middle picture, which lag the field by a frame while walking), with the actors placed by a
+fresh `SpriteSnes` per strip (no load budget; only actors within 96 pixels of the strip are drawn, far ones would push
+visible ones out of the tile slots). The HUD (BG3 boxes and HUD sprites) can sit in the middle or at
 the window edges (`-hud edges|center`, scaled by `-uiscale 1..4`), found as the pixels that differ from the same picture
-without BG3 and HUD figures; it stays in the middle while a text window is open. Only plain map pictures widen; ring
+without BG3 and HUD figures; it stays at the edge while a text window is open above it and goes back to the middle only when a window reaches into
+the HUD rows. Only plain map pictures widen; ring
 pages, flight, title and menus keep 256x224 with the border. `Window::wide_width` gives the width the window can show.
 Taller views and a separate world scale are not built.
