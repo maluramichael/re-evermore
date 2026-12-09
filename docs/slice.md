@@ -432,6 +432,17 @@ uv run python tools/field/intro_trace.py <re-evermore>/.local/field/trace-load <
 
 Gemessen: das Spiel kopiert die Felder des Platzes zurück in den Speicher (alle bis auf `$0B19` gleich), legt den Jungen und den Hund neu an und lädt die Karte; das Kartenskript setzt die Figuren (Flag `$4B0` Bit 0 gesetzt, sonst nähme es den Zweig des Kartenwechsels). Der Lader und der Lieder-Upload rechnen im Original rund 70 Bilder ohne Durchlauf, das baut die Engine nicht nach (docs/plan.md). Offen: das erste sichtbare Bild und die Mitte der Einblendung (die Engine blendet ein Bild früher auf), und die Wege des Hundes und des Mannes nach der Steuerung (Zufall).
 
+## Seite des Hundes
+
+Orakel-Schritte 81 bis 85 (`.local/ring-dog`): ab Prüfpunkt 80 (Player Status des Jungen) R, die Seite des Hundes, R zurück. Aufnahme im Ordner `secret-of-evermore-re` (der Ordner von Prüfpunkt 80 muss in `<out>/oracle` liegen, `--from` schreibt ab 81 dorthin):
+
+```
+$env:SOE_DOG = "1"
+uv run python -m soe.slice --from 80 --out <re-evermore>/.local/ring-dog/oracle
+```
+
+`e2e_ring_dog_page_matches_oracle` läuft den ganzen Ablauf bis Prüfpunkt 80, gibt dann die Tasten des Mitschnitts und vergleicht 81, 82, 84 und 85 pixelgleich. Das erste Bild nach dem Aufbau (83) liegt in der Zeit, die das Original im Schwarzen rechnet (docs/plan.md) und wird nur gezeigt. Gemessen: Name `$2234`, Figurenblock `$4F37`, Werte `$0A89` ff., Erfahrung `$0A93`, Stufe `$0A9A`; rechts statt der Ausrüstung "Attack Skill:" (`$C5:2057`) mit Stufe und Prozent der Waffenübung `$0B07` ("1:0", wie im Weapon Skill).
+
 ## Geprüft
 
 - Reproduzierbarkeit: zwei ganze Läufe ergeben byte-gleiche VRAM-, CGRAM-, OAM-, WRAM-, ARAM-, DSP- und SRAM-Abzüge an allen 73 Prüfpunkten der Runde 1; mit `--snes.disableFrameSkipping=true` auch byte-gleiche Bilder (ein Lauf bis Prüfpunkt 30 gegen den ganzen Lauf: 240 Dateien gleich). In Runde 2 erreichten der Lauf ab dem Einschalten und die Läufe ab Spielständen (`--from erste-spielbare-karte-ruhe`, `--from roboter-welle-2`, `--from dschungel-landung-text`) dieselben Prüfpunkte bei denselben Frames.

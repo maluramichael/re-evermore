@@ -1,10 +1,11 @@
-// Seite Player Status ($8D9F56, Schleife $8DA50F). Die Seite des Hundes ($8DA7B9) fehlt noch: R wirkt nicht.
+// Seite Player Status ($8D9F56, Schleife $8DA50F) und die Seite des Hundes ($8DA7B9): R wechselt zur anderen Figur.
 #include <algorithm>
 #include <array>
 #include <string>
 
 #include "core/bytes.h"
 #include "scene/page.h"
+#include "script/memory.h"
 #include "text/number.h"
 
 namespace evermore {
@@ -16,12 +17,23 @@ constexpr std::uint16_t kHp = 0x21E6, kLevel = 0x2018, kExp = 0x201F, kNeeded = 
 constexpr std::array<std::uint16_t, 5> kValueNames = {0x202C, 0x203B, 0x204C, 0x2043, 0x2034};  // Attack bis Hit %
 constexpr std::uint32_t kDivider = 0x8DA4FF, kMaxLevelText = 0x8DA2FE;
 // Spielzustand ($7E)
-constexpr std::size_t kBoyName = 0x2210, kBoy = 0x4E89;
 constexpr std::array<std::size_t, 4> kMoney = {0x0AC6, 0x0AC9, 0x0ACC, 0x0ACF};  // je 24 Bit
-constexpr std::array<std::size_t, 5> kValues = {0x0A3F, 0x0A41, 0x0A43, 0x0A45, 0x0A47};
+// Was die Seite je Figur liest: Name, Figurenblock, Werte (Angriff bis Treffer), Erfahrung insgesamt ($0A49 bzw. $0A93)
+// und Stufe ($0A50 bzw. $0A9A).
+struct Who {
+    std::size_t name, figure;
+    std::array<std::size_t, 5> values;
+    std::size_t experience, level;
+};
+constexpr Who kBoyWho = {
+    script::kBoyName, script::kBoyEntity, {0x0A3F, 0x0A41, 0x0A43, 0x0A45, 0x0A47}, 0x0A49, 0x0A50};
+constexpr Who kDogWho = {
+    script::kDogName, script::kDogEntity, {0x0A89, 0x0A8B, 0x0A8D, 0x0A8F, 0x0A91}, 0x0A93, 0x0A9A};
+// Waffenübung des Hundes (Stufe im oberen, Punkte im unteren Byte) und der Text "Attack Skill:" der Seite.
+constexpr std::uint16_t kAttackSkill = 0x2057;
 constexpr std::size_t kHpField = 0x2A, kNextLevelExp = 0x94, kStatsField = 0x60;
 constexpr std::size_t kStatsMaxHp = 0x0F, kStatsExperience = 0x23, kStatsLevel = 0x2A;
-constexpr std::size_t kExpTotal = 0x0A49, kLevelNow = 0x0A50, kWeapon = 0x0ABA;
+constexpr std::size_t kWeapon = 0x0ABA;
 constexpr std::array<std::size_t, 3> kGear = {0x0AC0, 0x0AC2, 0x0AC4};
 constexpr std::uint16_t kMaxLevel = 99;
 // Sätze in Bank $C4: Name (Bank $C5) und Ringeintrag eines Ausrüstungsstücks bzw. einer Waffe.
@@ -51,6 +63,8 @@ std::uint32_t script_data(const PageContext& c, std::uint16_t animation) {
 
 class StatusPage final : public Page {
 public:
+    explicit StatusPage(bool dog) : dog_(dog) {}
+
     void build(const PageContext& c) override {
         screen_ = {};
         screen_.frames = {{1, 4, 30, 22}};
@@ -58,21 +72,29 @@ public:
             page_window(PageSlot::Heading, 1, 2, 20, 3, 7), page_window(PageSlot::Title, 5, 2, 12, 13, 0, -2),
             page_window(PageSlot::Third, 5, 18, 12, 9, 3, 4), page_window(PageSlot::Fifth, 18, 2, 12, 7, 0, -2)};
         palettes_ = {{5, 0xAAB0}, {4, 0xAAD0}, {1, 0xAA90}, {2, 0xC3B0}, {3, 0xA990}};  // $8DA50F
-        heading(c, screen_.windows[0].text);
-        figures(c, screen_.windows[1].text);
-        equipment(c, screen_.windows[2].text);
-        values(c, screen_.windows[3].text);
+        const Who& who = dog_ ? kDogWho : kBoyWho;
+        heading(c, who, screen_.windows[0].text);
+        figures(c, who, screen_.windows[1].text);
+        if (dog_)
+            skill(c, screen_.windows[2].text);
+        else
+            equipment(c, screen_.windows[2].text);
+        values(c, who, screen_.windows[3].text);
         load_icons(c);
     }
 
     PageStep input(const PageContext&, PadLatch& latch) override {
         const std::uint16_t got = latch.take(static_cast<std::uint16_t>(Pad::Y | Pad::Start) | Pad::R);
         if (pressed(got, Pad::Y) || pressed(got, Pad::Start)) return {PageEvent::Leave, 0};
+        if (pressed(got, Pad::R)) {
+            dog_ = !dog_;
+            return {PageEvent::Rebuild, 0};
+        }
         return {};
     }
 
     void draw(const PageContext& c, std::vector<SpriteDraw>& out) override {
-        bars(c, out);
+        bars(c, dog_ ? kDogWho : kBoyWho, out);
         for (std::size_t i = 0; i < icons_.size(); ++i)
             icons_[i].draw(c, kIconX, kIconY + kIconStep * static_cast<int>(i), out);
         const std::uint32_t coins = script_data(c, kIconScript);
@@ -83,15 +105,15 @@ public:
     }
 
 private:
-    static void heading(const PageContext& c, TextWindow& w) {
-        const std::vector<std::uint8_t> name = page_ram_text(c.wram, kBoyName);
+    static void heading(const PageContext& c, const Who& who, TextWindow& w) {
+        const std::vector<std::uint8_t> name = page_ram_text(c.wram, who.name);
         page_print(c, w, name);
         const std::uint8_t last = name.size() > 1 ? name[name.size() - 2] : 0;
         page_print_rom(c, w, last == 's' || last == 'S' ? kStatsAfterS : kStats);
     }
 
     // Linke Spalte: Beschriftungen, die vier Geldsorten, dann HP, Stufe, Erfahrung und der Rest zur nächsten Stufe.
-    static void figures(const PageContext& c, TextWindow& w) {
+    static void figures(const PageContext& c, const Who& who, TextWindow& w) {
         w.flags |= kTextNoWrap;
         page_print_rom(c, w, kHp);
         for (const std::uint16_t label : {kLevel, kExp, kNeeded}) {
@@ -107,18 +129,20 @@ private:
         }
         w.y = w.top;
         w.x = w.margin = 0;
-        const std::size_t stats = word(c.wram, kBoy + kStatsField);
-        page_print(c, w,
-                   game_number(word(c.wram, kBoy + kHpField)) + "/" + game_number(word(c.wram, stats + kStatsMaxHp)));
+        const std::size_t stats = word(c.wram, who.figure + kStatsField);
+        page_print(
+            c, w,
+            game_number(word(c.wram, who.figure + kHpField)) + "/" + game_number(word(c.wram, stats + kStatsMaxHp)));
         page_newline(c, w);
         page_print(c, w, game_number(word(c.wram, stats + kStatsLevel)));
         page_newline(c, w);
         page_print(c, w, game_number(peek_u32(c.wram, stats + kStatsExperience)));
         page_newline(c, w);
-        if (word(c.wram, kLevelNow) >= kMaxLevel)
+        if (word(c.wram, who.level) >= kMaxLevel)
             page_print(c, w, page_rom_text(c.rom, kMaxLevelText));
         else
-            page_print(c, w, game_number(peek_u32(c.wram, kBoy + kNextLevelExp) - peek_u32(c.wram, kExpTotal)));
+            page_print(c, w,
+                       game_number(peek_u32(c.wram, who.figure + kNextLevelExp) - peek_u32(c.wram, who.experience)));
         page_newline(c, w);
         dividers(c, w);
     }
@@ -136,6 +160,18 @@ private:
         }
     }
 
+    // $8DA7B9: rechts statt der Ausrüstung die Waffenübung des Hundes, Stufe und Prozent der nächsten wie im Weapon
+    // Skill.
+    static void skill(const PageContext& c, TextWindow& w) {
+        w.flags |= kTextNoWrap;
+        page_newline(c, w);
+        page_print_rom(c, w, kAttackSkill);
+        w.x = 0;
+        w.flags |= kTextRight;
+        const std::uint16_t practice = word(c.wram, script::kDogPractice);
+        page_print(c, w, std::to_string(practice >> 8) + ":" + game_number((practice & 0xFFu) * 100u >> 8));
+    }
+
     static void equipment(const PageContext& c, TextWindow& w) {
         w.flags |= kTextNoWrap;
         if (const std::uint16_t weapon = word(c.wram, kWeapon); weapon != 0)
@@ -147,7 +183,7 @@ private:
         }
     }
 
-    static void values(const PageContext& c, TextWindow& w) {
+    static void values(const PageContext& c, const Who& who, TextWindow& w) {
         w.flags |= kTextNoWrap;
         for (const std::uint16_t label : kValueNames) {
             page_print_rom(c, w, label);
@@ -156,15 +192,16 @@ private:
         w.y = w.top;
         w.x = 0;
         w.flags |= kTextRight;
-        for (const std::size_t at : kValues) {
+        for (const std::size_t at : who.values) {
             page_print(c, w, game_number(word(c.wram, at)));
             page_newline(c, w);
         }
     }
 
-    // $8DA5EB: Symbole der angelegten Waffe (OBJ-Zeile 1) und der Ausrüstung (Zeile 2).
+    // $8DA5EB: Symbole der angelegten Waffe (OBJ-Zeile 1) und der Ausrüstung (Zeile 2); der Hund hat keine.
     void load_icons(const PageContext& c) {
         for (PageIcon& icon : icons_) icon.stop();
+        if (dog_) return;
         if (const std::uint16_t weapon = word(c.wram, kWeapon); weapon != 0)
             icons_[0].start(c, c.tables.entry(c.tables.weapon_entry(weapon)).animation, kWeaponBlock, 2);
         for (std::size_t i = 0; i < kGear.size(); ++i)
@@ -174,10 +211,10 @@ private:
     }
 
     // Anim-Befehl $60 ($908D7E): Länge = Wert * 96 / Höchstwert, in ganzen Gliedern zu 16 Pixeln und einem Rest.
-    static void bars(const PageContext& c, std::vector<SpriteDraw>& out) {
+    static void bars(const PageContext& c, const Who& who, std::vector<SpriteDraw>& out) {
         const std::uint32_t data = script_data(c, kBarScript);
-        for (std::size_t i = 0; i < kValues.size(); ++i) {
-            const int value = std::min<int>(word(c.wram, kValues[i]), kBarMax[i]);
+        for (std::size_t i = 0; i < who.values.size(); ++i) {
+            const int value = std::min<int>(word(c.wram, who.values[i]), kBarMax[i]);
             const int pixels = value * kBarPixels / kBarMax[i];
             const int y = kBarY + kBarStep * static_cast<int>(i);
             int x = kBarX;
@@ -190,12 +227,13 @@ private:
     }
 
     std::array<PageIcon, 4> icons_{};  // Waffe und drei Ausrüstungsstücke ($06A3 ff.)
+    bool dog_ = false;                 // die Seite des Hundes
 };
 
 }  // namespace
 
-std::unique_ptr<Page> make_status_page() {
-    return std::make_unique<StatusPage>();
+std::unique_ptr<Page> make_status_page(bool dog) {
+    return std::make_unique<StatusPage>(dog);
 }
 
 }  // namespace evermore

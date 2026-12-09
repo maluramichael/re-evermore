@@ -118,6 +118,8 @@ constexpr std::uint16_t kBg3ScrollAtBoot = 0x00FF;
 
 // Namen aus der Namenseingabe (docs/slice.md, Abzug 20): ASCII mit 0 dahinter, Puffer bis zum nächsten Namen.
 constexpr std::uint16_t kBoyName = 0x2210, kDogName = 0x2234;
+// Waffenübung ($8F9714): je Waffe ein Wort ab $0ADD (Stufe oben, Punkte unten), beim Hund eines.
+constexpr std::uint16_t kBoyPractice = 0x0ADD, kDogPractice = 0x0B07;
 
 // Helligkeit ($8EE5AE)
 constexpr std::uint16_t kBrightness = 0x0106;   // Schatten von INIDISP

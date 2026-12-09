@@ -103,9 +103,10 @@ protected:
     std::vector<PagePalette> palettes_;
 };
 
-// Seite zu einem Eintrag des Statusrings, nullptr, wenn sie noch fehlt (Hund, Action, Alchemie).
+// Seite zu einem Eintrag des Statusrings, nullptr, wenn sie noch fehlt (Action, Alchemie).
 std::unique_ptr<Page> make_page(menu::RingCommand command);
-std::unique_ptr<Page> make_status_page();
+// Seite Player Status; dog: beginnt mit der Seite des Hundes.
+std::unique_ptr<Page> make_status_page(bool dog = false);
 std::unique_ptr<Page> make_weapon_skill_page();
 std::unique_ptr<Page> make_window_prefs_page();
 std::unique_ptr<Page> make_control_prefs_page();

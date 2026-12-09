@@ -23,6 +23,8 @@ std::unique_ptr<Page> make_page(menu::RingCommand command) {
     switch (command) {
         case menu::RingCommand::BoyStatus:
             return make_status_page();
+        case menu::RingCommand::DogStatus:
+            return make_status_page(true);
         case menu::RingCommand::WeaponSkill:
             return make_weapon_skill_page();
         case menu::RingCommand::WindowPrefs:

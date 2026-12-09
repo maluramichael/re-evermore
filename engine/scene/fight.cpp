@@ -25,7 +25,7 @@ constexpr std::size_t kAttackKind = 0x0E9C, kShotPower = 0x0E9E, kLastDamage = 0
 constexpr std::size_t kWeapon = 0x0ABA, kButtPower = 0x146A, kHitFlags = 0x2262;
 constexpr std::size_t kNoSting = 0x2261;  // Bit 7: Stiche treffen nicht ($8FB788)
 // Übungsstand der Waffe (Junge je Waffe, Hund) und die Ladegrenze, die eine Stufe hebt.
-constexpr std::size_t kBoyPractice = 0x0ADD, kDogPractice = 0x0B07, kBoyChargeCap = 0x0A52, kDogChargeCap = 0x0A9C;
+constexpr std::size_t kBoyChargeCap = 0x0A52, kDogChargeCap = 0x0A9C;
 constexpr std::size_t kAmmo = 0x2345, kAmmoKind = 0x2349;  // ein Byte je Sorte; gewählte Sorte * 2
 constexpr std::uint16_t kRamRecords = 0x2000;              // Werteblöcke darunter liegen im WRAM (Junge, Hund)
 constexpr std::uint16_t kBoyRecord = 0x0A26, kDogRecord = 0x0A70;
@@ -229,7 +229,7 @@ bool Fight::apply(const Blow& blow, ActorBlock& attacker, std::uint16_t target) 
 
 // $8F9714, $8F9787. Eine neue Stufe hebt die Ladegrenze ($0A52, $0A9C); ihre Meldung ist nicht nachgebaut.
 void Fight::practise(bool boy) {
-    const std::size_t at = boy ? kBoyPractice + r16(kWeapon) : kDogPractice;
+    const std::size_t at = boy ? script::kBoyPractice + r16(kWeapon) : script::kDogPractice;
     const std::uint16_t before = r16(at), after = combat::practise(before, boy);
     w16(at, after);
     if (!combat::practice_level_up(before, after)) return;
