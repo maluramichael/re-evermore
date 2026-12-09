@@ -236,5 +236,7 @@ private:
 void install_actor_ops(script::Vm& vm, ActorEngine& engine);
 // Davon die Laufbefehle $6C-$6F, $73, $9D ($8CDE11-$8CDEAD) und WAIT_DEST auf eine Figur (actors_walk.cpp).
 void install_walk_ops(script::Vm& vm, ActorEngine& engine);
+// Anhalten, Freigeben und Zudrehen von Figuren (scene/actors_hold.cpp).
+void install_hold_ops(script::Vm& vm, ActorEngine& engine);
 
 }  // namespace evermore
