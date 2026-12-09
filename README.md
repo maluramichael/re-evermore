@@ -87,7 +87,7 @@ The launcher offers every switch as a field or check box (the developer ones on 
 
 The game starts with "Skip the intro" on: the logo and title build-up run to "Press START", and the prologue after the name entry runs to the first playable map (Esc skips a running film even with the setting off). The skipped frames are played exactly as the original plays them, just without waiting and drawing, so the game state is the same.
 
-Keys: arrows = D-pad, W = X, A = Y, S = B, D = A, Q/E = L/R, Enter = Start, Backspace = Select (changeable in `evermore.ini`). Developer keys for quick iteration: F1 overlay, P pause, Tab fast forward, + and - speed, F5 save and F9 load into the selected slot (1 to 9), Esc or F10 (changeable: `[keys] menu` in evermore.ini, `-menukey`, launcher tab Controls) opens the internal menu with the nine slots and preview image.
+Keys: arrows = D-pad, W = X, A = Y, S = B, D = A, Q/E = L/R, Enter = Start, Backspace = Select (changeable in `evermore.ini`). Developer keys for quick iteration: F1 overlay, P pause, Tab fast forward, + and - speed, F5 save and F9 load into the selected slot (1 to 9), Esc or F10 (changeable: `[keys] menu` in evermore.ini, `-menukey`, launcher tab Controls) opens the internal menu: a small panel with tabs (Saves with the nine slots and preview image, Graphics, Controls, Language, and Developer when developer options are on), drawn in window resolution with a clean scaled font. Settings apply at once and are written to `launcher.ini` and `evermore.ini`.
 
 ### Autopilot
 
