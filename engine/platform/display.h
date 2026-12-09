@@ -13,6 +13,10 @@ struct Rect {
     bool operator==(const Rect&) const = default;
 };
 
+struct Size {
+    int w = 0, h = 0;
+};
+
 enum class BorderMode { Blur, Black };
 enum class DisplayMode { Window, Borderless, Exclusive };
 

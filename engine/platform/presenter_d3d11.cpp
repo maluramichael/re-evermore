@@ -114,7 +114,9 @@ struct PresenterD3D11::Impl {
         return true;
     }
 
-    HRESULT make_texture(int w, int h, bool render_target, ComPtr<ID3D11Texture2D>& tex) {
+    enum class TexUse { Sampled, Target };
+
+    HRESULT make_texture(int w, int h, TexUse use, ComPtr<ID3D11Texture2D>& tex) {
         D3D11_TEXTURE2D_DESC td = {};
         td.Width = static_cast<UINT>(w);
         td.Height = static_cast<UINT>(h);
@@ -123,7 +125,7 @@ struct PresenterD3D11::Impl {
         td.Format = DXGI_FORMAT_B8G8R8A8_UNORM;
         td.SampleDesc.Count = 1;
         td.Usage = D3D11_USAGE_DEFAULT;
-        td.BindFlags = render_target ? D3D11_BIND_RENDER_TARGET : D3D11_BIND_SHADER_RESOURCE;
+        td.BindFlags = use == TexUse::Target ? D3D11_BIND_RENDER_TARGET : D3D11_BIND_SHADER_RESOURCE;
         return dev->CreateTexture2D(&td, nullptr, &tex);
     }
 
@@ -133,7 +135,7 @@ struct PresenterD3D11::Impl {
         frame_srv.Reset();
         frame_tex.Reset();
         frame_w = frame_h = 0;
-        if (FAILED(make_texture(w, h, false, frame_tex)) ||
+        if (FAILED(make_texture(w, h, TexUse::Sampled, frame_tex)) ||
             FAILED(dev->CreateShaderResourceView(frame_tex.Get(), nullptr, &frame_srv))) {
             frame_tex.Reset();
             return false;
@@ -149,7 +151,7 @@ struct PresenterD3D11::Impl {
         overlay_srv.Reset();
         overlay_tex.Reset();
         overlay_w = overlay_h = 0;
-        if (FAILED(make_texture(w, h, false, overlay_tex)) ||
+        if (FAILED(make_texture(w, h, TexUse::Sampled, overlay_tex)) ||
             FAILED(dev->CreateShaderResourceView(overlay_tex.Get(), nullptr, &overlay_srv))) {
             overlay_tex.Reset();
             return false;
@@ -166,7 +168,7 @@ struct PresenterD3D11::Impl {
         target.Reset();
         staging.Reset();
         target_w = target_h = 0;
-        if (FAILED(make_texture(w, h, true, target)) ||
+        if (FAILED(make_texture(w, h, TexUse::Target, target)) ||
             FAILED(dev->CreateRenderTargetView(target.Get(), nullptr, &target_rtv))) {
             target.Reset();
             return false;
@@ -202,7 +204,7 @@ PresenterD3D11::PresenterD3D11(HWND hwnd, Driver driver) : d_(std::make_unique<I
     sd.AddressU = sd.AddressV = sd.AddressW = D3D11_TEXTURE_ADDRESS_CLAMP;
     sd.MaxLOD = D3D11_FLOAT32_MAX;
     check_hr(d_->dev->CreateSamplerState(&sd, &d_->sampler), "CreateSamplerState");
-    check_hr(d_->make_texture(kBorderW, kBorderH, false, d_->blur_tex), "CreateTexture2D");
+    check_hr(d_->make_texture(kBorderW, kBorderH, Impl::TexUse::Sampled, d_->blur_tex), "CreateTexture2D");
     check_hr(d_->dev->CreateShaderResourceView(d_->blur_tex.Get(), nullptr, &d_->blur_srv), "CreateShaderResourceView");
 
     if (hwnd) {

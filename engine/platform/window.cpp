@@ -162,7 +162,7 @@ int Window::wide_width() const {
     return s > 0 ? std::max(kSnesWidth, static_cast<int>(static_cast<float>(cw) / s)) : kSnesWidth;
 }
 
-std::pair<int, int> Window::client_size() const {
+Size Window::client_size() const {
     RECT rc;
     GetClientRect(hwnd_, &rc);
     return {rc.right - rc.left, rc.bottom - rc.top};

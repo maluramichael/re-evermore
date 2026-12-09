@@ -10,7 +10,6 @@
 #include <memory>
 #include <optional>
 #include <string>
-#include <utility>
 
 #include "gfx/image.h"
 #include "gfx/ppu.h"  // kSnesWidth, kSnesHeight
@@ -81,7 +80,7 @@ public:
     // nächsten Aufruf.
     void present(const Image& image, const Image* overlay = nullptr);
     // Größe der Zeichenfläche in Pixeln.
-    std::pair<int, int> client_size() const;
+    Size client_size() const;
     // Letztes gezeichnetes Fensterbild (Größe der Zeichenfläche), für -shot und Bildtests. false ohne Bild.
     bool read_back(Image& out);
     // Breitbild (#3726): Breite der Zeichenfläche in SNES-Pixeln beim Faktor, den das Fenster für die Fläche 256x224
