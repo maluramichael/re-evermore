@@ -3,10 +3,11 @@
 //   F1 Einblendung mit Tastenhilfe, P Pause, Punkt ein Bild weiter (in der Pause), Tab gehalten schneller Vorlauf
 //   (mindestens 8x), + und - Geschwindigkeit 1x, 2x, 4x, 8x, 16x (auch auf dem Ziffernblock),
 //   F2/F3/F4 BG1/BG2/BG3 aus und an, F6 Figuren (OBJ) aus und an, F8 Szene neu starten,
-//   1 bis 9 Platz wählen, F5 sofort in den Platz sichern, F10 (oder F9) sofort laden,
-//   Esc Menü der Plätze (Spiel steht, Pad-Tasten gehen nicht ans Spiel):
-//     hoch/runter oder 1 bis 9 wählen, Enter (oder F10/F9) laden und schließen, F5 oder S sichern, Entf löschen,
-//     Esc schließen.
+//   1 bis 9 Platz wählen, F5 sofort in den Platz sichern, F9 sofort laden,
+//   F10 (einstellbar, DebugInput::set_menu_key) oder Esc öffnet das interne Menü, das Menü der Plätze
+//   (Spiel steht, Pad-Tasten gehen nicht ans Spiel):
+//     hoch/runter oder 1 bis 9 wählen, Enter (oder F9) laden und schließen, F5 oder S sichern, Entf löschen,
+//     Esc oder die Menütaste schließen.
 //   Lädt ein Platz aus einer Datei (Nachspielen über mehrere Bilder), bricht Esc das Laden ab.
 // Die Tasten wirken mit dem Drücken (Flanke), gemessen einmal je Durchlauf der Hauptschleife, in jedem Modus für alle
 // Tasten: so löst eine Taste, die beim Schließen des Menüs noch unten ist, danach nichts aus.
@@ -23,6 +24,8 @@ constexpr std::uint8_t kLayerBg3 = 0x04;
 constexpr std::uint8_t kLayerObj = 0x10;
 
 constexpr int kDevSlots = 9;
+// Vorgabe der Menütaste: F10 (VK_F10); Laden liegt nur auf F9.
+constexpr int kDefaultMenuKey = 0x79;
 
 // Stufen der Geschwindigkeit (+ und -): Logikbilder je fälligem Takt.
 constexpr std::array<int, 5> kSpeeds = {1, 2, 4, 8, 16};
@@ -59,14 +62,17 @@ struct DebugActions {
 
 class DebugInput {
 public:
+    // Taste, die das interne Menü öffnet und schließt (virtueller Tastencode), Vorgabe kDefaultMenuKey.
+    void set_menu_key(int vk) { menu_key_ = vk & 0xFF; }
     DebugActions update(const KeyDown& down, DebugState& state);
 
 private:
     using Edges = std::array<bool, 256>;
     bool pressed(const KeyDown& down, int vk);
-    static void play_keys(const Edges& e, const KeyDown& down, DebugState& state, DebugActions& a);
-    static void menu_keys(const Edges& e, DebugState& state, DebugActions& a);
+    void play_keys(const Edges& e, const KeyDown& down, DebugState& state, DebugActions& a) const;
+    void menu_keys(const Edges& e, DebugState& state, DebugActions& a) const;
     std::array<bool, 256> prev_{};
+    int menu_key_ = kDefaultMenuKey;
 };
 
 }  // namespace evermore::debug

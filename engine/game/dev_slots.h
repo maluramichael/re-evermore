@@ -1,6 +1,6 @@
 #pragma once
-// Die neun Plätze der Entwicklerwerkzeuge (F5/F10, Menü mit Esc): je Platz ein Schnappschuss im Speicher dieses Laufs
-// und, wenn ein Ordner gesetzt ist, die Platzdatei mit Metadaten und Vorschaubild daneben (game/devstate.h). Beim
+// Die neun Plätze der Entwicklerwerkzeuge (F5/F9, Menü mit Esc oder F10): je Platz ein Schnappschuss im Speicher dieses
+// Laufs und, wenn ein Ordner gesetzt ist, die Platzdatei mit Metadaten und Vorschaubild daneben (game/devstate.h). Beim
 // Programmstart liest DevSlots nur die Köpfe und Vorschaubilder; die Eingaben liest erst das Laden (read_inputs).
 // Zustand der Entwicklerwerkzeuge, nicht des Spiels: nichts davon gelangt in Szenen oder PpuState.
 #include <array>

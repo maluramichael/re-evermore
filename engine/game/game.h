@@ -93,7 +93,7 @@ public:
     void set_speed(int speed) { debug_.speed = speed; }
     void set_skip_intro(bool on) { setup_.skip_intro = on; }
     // Stellt den Stand aus gespeicherten Eingaben her (-load): wie das Laden aus der Datei, aber am Stück und ohne
-    // Anzeige. slot 1 bis 9 merkt ihn auch im Speicher und wählt ihn (F10 lädt dann sofort), 0: keiner.
+    // Anzeige. slot 1 bis 9 merkt ihn auch im Speicher und wählt ihn (F9 lädt dann sofort), 0: keiner.
     void restore(const std::vector<std::uint16_t>& inputs, int slot);
     // Ton ein nach dem Sprung beim Start (GameSetup::muted).
     void unmute();

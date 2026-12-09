@@ -1,5 +1,5 @@
 // Schneller Einstieg zum Iterieren (engine/game/headless.h, engine/game/startup.h): -goto liefert denselben Zustand wie
-// normales Durchspielen, -load denselben wie F10 nach F5, der Ton setzt erst an der Zielstelle ein, -keys @datei liest
+// normales Durchspielen, -load denselben wie F9 nach F5, der Ton setzt erst an der Zielstelle ein, -keys @datei liest
 // dieselbe Liste wie die Kommandozeile. Alles im Hintergrundmodus ohne Ton, Dateien nur in eigenen Ordnern neben dem
 // Testprogramm.
 #include <windows.h>
@@ -141,7 +141,7 @@ EVERMORE_TEST_DATA(speed_load_like_f10) {
     tap(game, k, '3');
     tap(game, k, VK_F5);
     for (int i = 0; i < 20; ++i) game.update(k.query(), 1);
-    tap(game, k, VK_F10);
+    tap(game, k, VK_F9);
     // Platznummer und Datei, jeweils ohne -room: der Start kommt aus dem Platz.
     for (const std::wstring& what : {std::wstring(L"3"), devstate_file(setup.devstate_dir, 3).wstring()}) {
         SessionOptions o = session_options(rom_dir, root);
@@ -150,7 +150,7 @@ EVERMORE_TEST_DATA(speed_load_like_f10) {
         const auto session = Session::create(std::move(o), error);
         if (!session) return check(false, "Sitzung mit -load: " + error);
         check(same_state(session->game().flow(), game.flow()),
-              "-load " + std::string(what.size() == 1 ? "3" : "<datei>") + ": derselbe Stand wie F10 nach F5");
+              "-load " + std::string(what.size() == 1 ? "3" : "<datei>") + ": derselbe Stand wie F9 nach F5");
         if (what.size() == 1)
             check(session->game().slots().at(3).memory.has_value() && session->game().debug_state().slot == 3,
                   "Platz 3 liegt im Speicher und ist gewählt");

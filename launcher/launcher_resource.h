@@ -49,3 +49,9 @@
 #define IDC_SHOWCASE_SPEED 1046
 #define IDC_L_SHOWCASE_SPEED 1047
 #define IDC_SHOWCASE_HOLD 1048
+// Nur C++ braucht diese beiden als Konstante (die Basis von tools/sauber.py zählt Makros); die .rc nennt 1049 und
+// 1050 als Zahl.
+#ifndef RC_INVOKED
+constexpr int kMenuKeyControl = 1049;
+constexpr int kMenuKeyLabel = 1050;
+#endif

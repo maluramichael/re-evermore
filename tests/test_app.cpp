@@ -223,6 +223,7 @@ EVERMORE_TEST(launcher_switches_accepted) {
     st.mode = 2;
     st.borders = 1;
     st.integer = false;
+    st.menu_key = L"F11";
     st.renderer = 1;
     st.room = 3;
     st.start = L"72-erste-spielbare-karte";
@@ -243,6 +244,8 @@ EVERMORE_TEST(launcher_switches_accepted) {
     check(o.logic_hz == 50 && o.mode == DisplayMode::Borderless && o.border == BorderMode::Black && !o.integer_scale &&
               o.renderer == "warp" && o.skip_intro == true && o.god_mode,
           "Reiter Game und Graphics angekommen, -godmode");
+    check(o.menu_key == "F11" && parse_options({}).menu_key.empty() && !parse_options({L"-menukey", L""}).error.empty(),
+          "Reiter Controls angekommen: -menukey");
     check(o.room == 3 && o.start == "72-erste-spielbare-karte" && o.goto_frame == 18500 &&
               o.keys_file == st.keys_file && o.speed == debug::kSpeeds[3] && o.load == L"9",
           "Reiter Developer angekommen: -room -start -goto -keys @ -speed -load");

@@ -33,6 +33,7 @@ Game::Game(const GameData& data, std::unique_ptr<Scene> first, GameSetup setup)
       slots_(setup_.devstate_dir, setup_.start, setup_.rom) {
     flow_->set_map_seam(setup_.map_seam, setup_.search_seam);
     flow_->set_god_mode(setup_.god_mode);
+    debug_input_.set_menu_key(setup_.keys.menu());
     if (setup_.skip_intro) flow_->skip_film();
     jumped();
 }

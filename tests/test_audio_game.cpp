@@ -375,7 +375,7 @@ EVERMORE_TEST_DATA(audio_follows_load_restart_and_fast_forward) {
         rig.expect_song(kTitleSong, "Start");
         tap(*rig.game, rig.keys, VK_F5);
         rig.run(100);
-        tap(*rig.game, rig.keys, VK_F10);
+        tap(*rig.game, rig.keys, VK_F9);
         check(rig.probe.resets == 2, "Laden aus dem Speicher: Neubeginn");
         rig.expect_song(kTitleSong, "Laden aus dem Speicher");
         tap(*rig.game, rig.keys, VK_F8);
@@ -401,7 +401,7 @@ EVERMORE_TEST_DATA(audio_follows_load_restart_and_fast_forward) {
     setup.replay_budget_ms = 0;  // ein Logikbild je Durchlauf, sonst ist das Nachspielen gleich fertig
     Rig rig(*data, kDefaultLogicHz, setup);
     rig.run(10);
-    tap(*rig.game, rig.keys, VK_F10);
+    tap(*rig.game, rig.keys, VK_F9);
     check(rig.game->loading(), "Laden aus der Datei läuft");
     const std::uint64_t loading_at = rig.probe.cycle();
     bool quiet = true;

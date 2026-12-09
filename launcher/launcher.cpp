@@ -129,6 +129,7 @@ Settings read_controls(HWND dlg) {
     st.mode = selected(dlg, IDC_MODE);
     st.borders = selected(dlg, IDC_BORDERS);
     st.integer = checked(dlg, IDC_INTEGER);
+    st.menu_key = trimmed(dialog_text(dlg, kMenuKeyControl));
     st.renderer = selected(dlg, IDC_RENDERER);
     read_developer(dlg, st);
     return st;
@@ -152,6 +153,8 @@ constexpr PageItem kPages[] = {
     {IDC_L_RENDERER, 1},
     {IDC_RENDERER, 1},
     {IDC_KEYS, 2},
+    {kMenuKeyLabel, 2},
+    {kMenuKeyControl, 2},
     {IDC_L_ROOM, 3},
     {IDC_ROOM, 3},
     {IDC_L_START, 3},
@@ -291,6 +294,7 @@ void fill_controls(HWND dlg, const LauncherState& st) {
     SetDlgItemTextW(dlg, IDC_ROM, rom.c_str());
     CheckDlgButton(dlg, IDC_SKIP, s.skip_intro ? BST_CHECKED : BST_UNCHECKED);
     CheckDlgButton(dlg, IDC_INTEGER, s.integer ? BST_CHECKED : BST_UNCHECKED);
+    SetDlgItemTextW(dlg, kMenuKeyControl, s.menu_key.c_str());
     fill_combo(dlg, IDC_HZ, {L"60 Hz", L"50 Hz (like the European original)"}, s.hz);
     fill_combo(dlg, IDC_MODE, {L"As last used", L"Window", L"Borderless fullscreen", L"Exclusive fullscreen"}, s.mode);
     fill_combo(dlg, IDC_BORDERS, {L"Blurred picture", L"Black"}, s.borders);
@@ -299,7 +303,7 @@ void fill_controls(HWND dlg, const LauncherState& st) {
         dlg, IDC_KEYS,
         L"Arrow keys: D-pad\r\nW: X   A: Y   S: B   D: A\r\nQ: L   E: R\r\nEnter: Start   Backspace: Select\r\n"
         L"Esc: skip a running film, otherwise the save menu (nine slots)\r\n"
-        L"F5 save, F10 load, Tab fast forward, F1 overlay\r\n"
+        L"F5 save, F9 load, F10 internal menu, Tab fast forward, F1 overlay\r\n"
         L"Changeable in evermore.ini under [keys].");
     fill_developer(dlg, s);
     fill_capture(dlg, s);

@@ -13,12 +13,13 @@ namespace evermore::launcher {
 constexpr int kNoRoom = -1;
 
 struct Settings {
-    bool skip_intro = true;  // -skipintro
-    int hz = 0;              // -hz: 0 = 60, 1 = 50 (wie die Europa-ROM)
-    int mode = 0;            // -mode: 0 = zuletzt benutzt (kein Schalter), 1 window, 2 borderless, 3 exclusive
-    int borders = 0;         // -borders: 0 blur, 1 black
-    bool integer = true;     // -integer
-    int renderer = 0;        // -renderer: 0 d3d11, 1 warp
+    bool skip_intro = true;          // -skipintro
+    int hz = 0;                      // -hz: 0 = 60, 1 = 50 (wie die Europa-ROM)
+    int mode = 0;                    // -mode: 0 = zuletzt benutzt (kein Schalter), 1 window, 2 borderless, 3 exclusive
+    int borders = 0;                 // -borders: 0 blur, 1 black
+    bool integer = true;             // -integer
+    std::wstring menu_key = L"F10";  // -menukey: Taste des internen Menüs
+    int renderer = 0;                // -renderer: 0 d3d11, 1 warp
     // Reiter Developer.
     int room = kNoRoom;      // -room
     std::wstring start;      // -start: Prüfpunkt des Orakels, leer = keiner
@@ -56,6 +57,7 @@ inline constexpr SwitchControl kSwitchControls[] = {
     {L"-mode", IDC_MODE, L"mode"},
     {L"-borders", IDC_BORDERS, L"borders"},
     {L"-integer", IDC_INTEGER, L"integer"},
+    {L"-menukey", kMenuKeyControl, L"menu_key"},
     {L"-renderer", IDC_RENDERER, L"renderer"},
     {L"-room", IDC_ROOM, L"room"},
     {L"-start", IDC_START, L"start"},

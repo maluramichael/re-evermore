@@ -138,8 +138,8 @@ EVERMORE_TEST(game_slot_menu_keys) {
     debug::DebugState& st = kp.st;
     FakeKeys& k = kp.k;
     const auto press = [&kp](int vk) { return kp.press(vk); };
-    check(press(VK_F10).load && press(VK_F9).load && press(VK_F5).save && !press(VK_F5).load,
-          "ohne Menü: F10 und F9 laden, F5 sichert");
+    check(press(VK_F9).load && !press(VK_F5).load && press(VK_F5).save && !press(VK_F5).load,
+          "ohne Menü: F9 lädt, F5 sichert");
     press(VK_ESCAPE);
     check(st.menu, "Esc öffnet das Menü");
     press('P');
@@ -458,9 +458,9 @@ EVERMORE_TEST_DATA(game_slot_menu_in_game) {
     check(game->message_visible(), "Meldung ohne Einblendung sichtbar");
     game->update(k.query(), 2 * 50);
     check(!game->message_visible(), "nach zwei Sekunden Takt nicht mehr");
-    // F10 lädt sofort aus dem Speicher; + verdoppelt das Tempo.
-    tap(*game, k, VK_F10);
-    check(same_ppu(game->flow().scene().ppu(), saved) && game->flow().ticks() == saved_ticks, "F10: Stand von Platz 2");
+    // F9 lädt sofort aus dem Speicher; + verdoppelt das Tempo.
+    tap(*game, k, VK_F9);
+    check(same_ppu(game->flow().scene().ppu(), saved) && game->flow().ticks() == saved_ticks, "F9: Stand von Platz 2");
     tap(*game, k, VK_OEM_PLUS);
     const int f0 = game->flow().scene().frame();
     game->update(k.query(), 1);
@@ -495,8 +495,8 @@ EVERMORE_TEST_DATA(game_slot_load_from_file) {
     check(fresh->slots().at(2).file && !fresh->slots().at(2).memory && fresh->slots().at(2).preview.width == 128,
           "nach Neustart: Platz 2 aus der Datei mit Vorschaubild");
     tap(*fresh, k, '2');
-    tap(*fresh, k, VK_F10);
-    check(fresh->loading() && fresh->flow().ticks() == 0, "F10: Laden aus der Datei beginnt, der Ablauf bleibt");
+    tap(*fresh, k, VK_F9);
+    check(fresh->loading() && fresh->flow().ticks() == 0, "F9: Laden aus der Datei beginnt, der Ablauf bleibt");
     check(fresh->picture().pixels != render(fresh->flow().scene().ppu()).pixels, "Ladeanzeige im Bild");
     tap(*fresh, k, VK_ESCAPE);
     check(!fresh->loading() && fresh->flow().ticks() == 0 && fresh->message() == "LOAD SLOT 2 CANCELLED",
@@ -505,7 +505,7 @@ EVERMORE_TEST_DATA(game_slot_load_from_file) {
     fresh->update(k.query(), 1);
     k.down[VK_RIGHT] = false;
     check(fresh->flow().inputs().back() == 0, "nach dem Abbruch wie nach dem Laden: gehaltene Pad-Tasten gesperrt");
-    tap(*fresh, k, VK_F10);
+    tap(*fresh, k, VK_F9);
     int rounds = 0, last = -1;
     bool rising = true;
     k.down[VK_RIGHT] = true;  // Eingaben beim Laden zählen nicht

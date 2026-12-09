@@ -109,6 +109,7 @@ game::SessionOptions session_options(const Options& o, std::vector<std::uint8_t>
     s.goto_frame = o.goto_frame;
     s.speed = o.speed;
     s.god_mode = o.god_mode;
+    s.menu_key = o.menu_key;
     // Standard: Film überspringen; unbeaufsichtigte Läufe spielen wie das Original (Tests, Galerie). Aufnahmen zählen
     // Bilder des Ablaufs und überspringen nie, auch nicht mit -skipintro on (der Launcher gibt es mit).
     const bool capture = o.shot_at >= 0 || !o.shots.empty();

@@ -150,6 +150,15 @@ KeyMap load_key_map(const std::wstring& ini, std::vector<std::string>& errors) {
         std::string error;
         if (!m.bind(p.pad, value, error)) errors.push_back("[keys] " + std::string(p.name) + ": " + error);
     }
+    wchar_t menu[128] = {};
+    if (GetPrivateProfileStringW(L"keys", L"menu", L"", menu, 128, ini.c_str())) {
+        std::string name;
+        for (const wchar_t* c = menu; *c; ++c) name += *c < 128 ? static_cast<char>(*c) : '?';
+        if (const int vk = key_code(name); vk >= 0)
+            m.set_menu(vk);
+        else
+            errors.push_back("[keys] menu: unknown key name: " + name);
+    }
     return m;
 }
 

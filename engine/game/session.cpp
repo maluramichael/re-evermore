@@ -98,6 +98,14 @@ std::unique_ptr<Session> Session::create(SessionOptions o, std::string& error) {
         const bool jumps = load.has_value() || o.goto_frame >= 0;
         setup.muted = jumps;
         setup.skip_intro = o.skip_intro && !jumps;
+        if (!o.menu_key.empty()) {
+            const int vk = key_code(o.menu_key);
+            setup.keys.set_menu(vk);
+            if (vk < 0) {
+                error = "-menukey: unknown key name: " + o.menu_key;
+                return nullptr;
+            }
+        }
         s->logic_hz_ = o.logic_hz;
         s->speed_ = o.speed;
         s->game_ = std::make_unique<Game>(*s->data_, std::move(first), std::move(setup));

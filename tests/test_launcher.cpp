@@ -40,6 +40,7 @@ constexpr Exempt kSwitchExempt[] = {
 constexpr Exempt kIniCovered[] = {
     {"display L\"mode\"", "Reiter Graphics, Display mode (-mode)"},
     {"keys key.c_str()", "Tastenbelegung: noch ohne Bedienelement, der Reiter Controls zeigt sie nur (offen)"},
+    {"keys L\"menu\"", "Reiter Controls, Key of the internal menu (-menukey)"},
 };
 
 std::filesystem::path repo() {
@@ -145,6 +146,7 @@ EVERMORE_TEST(launcher_ini_has_every_control) {
     st.mode = 3;
     st.borders = 1;
     st.integer = false;
+    st.menu_key = L"F11";
     st.renderer = 1;
     st.room = 5;
     st.start = L"72-erste-spielbare-karte";

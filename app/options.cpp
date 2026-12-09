@@ -36,7 +36,7 @@ const char* usage_text() {
            "-room <0..126>  -shot <file.bmp>  -shot-at <frame>  -shots <frame,frame,...>\n"
            "-start <checkpoint>  -goto <frame>  -load <1..9|file>  -speed 1|2|4|8|16\n"
            "-keys <frame>:<key>[:<frames>],...  or  -keys @<file>\n"
-           "-sram <file.srm>  -hz 50|60  -skipintro on|off  -godmode on|off\n"
+           "-sram <file.srm>  -hz 50|60  -skipintro on|off  -godmode on|off  -menukey <key>\n"
            "-autopilot <route folder>  (headless run from power-on, pictures with -shot <file.bmp>)\n"
            "-showcase  (the same run in a window)  -showcase-window <x>,<y>,<w>,<h>\n"
            "-showcase-speed 1..128|max  (+ and - in the window)  -showcase-sound  -showcase-hold  (keep the window)\n"
@@ -197,6 +197,9 @@ bool parse_game(const std::wstring& a, const std::wstring& v, Options& o) {
             o.god_mode = v == L"on";
         else
             o.error = L"-godmode expects on or off";
+    } else if (a == L"-menukey") {
+        o.menu_key = ascii(v);
+        if (o.menu_key.empty()) o.error = L"-menukey expects a key name such as F10";
     } else if (a == L"-skipintro") {
         if (v == L"on" || v == L"off")
             o.skip_intro = v == L"on";

@@ -28,6 +28,7 @@ struct SessionOptions {
     int logic_hz = 60;              // -hz
     std::filesystem::path sram;     // -sram: Spielstände (.srm), leer = evermore.srm neben der Exe (nur im Fenster)
     std::string keys;               // -keys: Testkanal
+    std::string menu_key;           // -menukey: Taste des internen Menüs, leer = die der ini oder F10
     bool skip_intro = false;        // -skipintro: Logo, Titelaufbau und Vorspann überspringen (game/game.h)
     std::filesystem::path exe_dir;  // evermore.ini und Plätze
     // Schneller Einstieg (nur Entwicklung).

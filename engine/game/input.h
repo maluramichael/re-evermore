@@ -9,6 +9,7 @@
 //   [keys]
 //   b=K,Space
 //   start=Enter
+//   menu=F10
 #include <windows.h>
 
 #include <array>
@@ -39,11 +40,15 @@ public:
     // (die Belegung bleibt dann unverändert).
     bool bind(Pad pad, std::string_view list, std::string& error);
     const std::vector<int>& keys(Pad pad) const;
+    // Taste des internen Menüs (debug/debug_keys.h), in der ini [keys] menu=F10; -menukey geht vor.
+    int menu() const { return menu_; }
+    void set_menu(int vk) { menu_ = vk; }
     // Pad-Bits aus dem Tastenzustand.
     std::uint16_t buttons(const debug::KeyDown& down) const;
 
 private:
     std::array<std::vector<int>, kPadButtons> keys_;
+    int menu_ = debug::kDefaultMenuKey;
 };
 
 // Vorgaben, überschrieben von [keys] in der ini (fehlende Schlüssel behalten die Vorgabe). Fehler (unbekannte

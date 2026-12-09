@@ -44,8 +44,8 @@ std::vector<std::string> overlay_lines(const OverlayInfo& i) {
 std::vector<std::string> help_lines() {
     return {
         "P PAUSE  . STEP  TAB FAST  +/- SPEED  F8 RESTART",
-        "F2-F4 BG1-3  F6 OBJ  1-9 SLOT  F5 SAVE  F10 LOAD",
-        "ESC SLOT MENU  F1 HIDE",
+        "F2-F4 BG1-3  F6 OBJ  1-9 SLOT  F5 SAVE  F9 LOAD",
+        "ESC/F10 SLOT MENU  F1 HIDE",
     };
 }
 

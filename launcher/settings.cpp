@@ -84,6 +84,7 @@ std::wstring engine_args(const std::wstring& rom, const Settings& st) {
         a += std::wstring(L" -mode ") + kModeNames[st.mode - 1];
     a += st.borders == 1 ? L" -borders black" : L" -borders blur";
     a += st.integer ? L" -integer on" : L" -integer off";
+    a += text_arg(L"-menukey", st.menu_key.empty() ? L"F10" : st.menu_key);
     a += st.renderer == 1 ? L" -renderer warp" : L" -renderer d3d11";
     return a;
 }
@@ -98,6 +99,8 @@ Settings read_settings(const std::wstring& ini) {
     st.mode = std::clamp(get(L"mode", 0), 0, 3);
     st.borders = get(L"borders", 0) == 1 ? 1 : 0;
     st.integer = get(L"integer", 1) != 0;
+    st.menu_key = ini_text(ini, L"menu_key");
+    if (st.menu_key.empty()) st.menu_key = L"F10";
     st.renderer = get(L"renderer", 0) == 1 ? 1 : 0;
     st.room = get(L"room", kNoRoom);
     st.start = ini_text(ini, L"start");
@@ -120,6 +123,7 @@ void save_settings(const std::wstring& ini, const std::wstring& rom, const Setti
     put(L"mode", std::to_wstring(st.mode));
     put(L"borders", std::to_wstring(st.borders));
     put(L"integer", st.integer ? L"1" : L"0");
+    put(L"menu_key", st.menu_key);
     put(L"renderer", std::to_wstring(st.renderer));
     put(L"start", st.start);
     put(L"goto", std::to_wstring(st.goto_frame));

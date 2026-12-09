@@ -53,6 +53,8 @@ struct Options {
     // -skipintro on|off: Logo, Titelaufbau und Vorspann überspringen (game/game.h). Ohne Angabe: an, im
     // Hintergrundmodus (Tests, Galerie) aus, damit der Ablauf wie im Original bleibt.
     std::optional<bool> skip_intro;
+    // -menukey <name>: Taste des internen Menüs (Vorgabe F10, ini [keys] menu); der Name wird erst beim Start geprüft.
+    std::string menu_key;
     // -autopilot <ordner>: die Route dieses Ordners (tests/playthrough) ab dem Einschalten kopflos durchspielen und
     // beenden (engine/autopilot), Exitcode 0 nur ohne Abbruch und ohne Zweig ohne Nachbau. Setzt -background; mit
     // -shot <datei.bmp> je Wegmarke <name>-<marke>.bmp.
