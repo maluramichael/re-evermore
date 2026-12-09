@@ -569,9 +569,10 @@ EVERMORE_TEST_DATA(field_all_maps_match_loader_dumps) {
     if (rom.empty()) return check(false, "Europa-ROM geladen");
     // Karten, deren Abzug noch abweicht (#3372): Karte 41 hat einen anderen Grafikslot (160), bei Karte 83 steht eine
     // von drei gerade gedrehten Farbfolgen anders (mit anderen Folgen im selben Bereich, die Engine dreht jede aus dem
-    // Puffer statt der Reihe nach), Karte 99 hat vier Farben anders, die Karten 100, 107 und 123 weichen in den Farben
-    // grob ab. Wer gleich wird, muss aus der Liste: sonst rot.
-    constexpr std::array<int, 6> kOpen = {41, 83, 99, 100, 107, 123};
+    // Puffer statt der Reihe nach), Karte 99 hat vier Farben anders, Karte 100 steht mitten in einer Farbüberblendung
+    // (CGRAM einen Schritt vor dem Puffer). Die Karten 107 und 123 stimmen mit dem Palettenpuffer des Abzugs (Skripte
+    // färben nach dem Lader um). Wer gleich wird, muss aus der Liste: sonst rot.
+    constexpr std::array<int, 4> kOpen = {41, 83, 99, 100};
     std::string unexpected;
     int checked = 0, chars_ok = 0, cg_ok = 0;
     for (int map = 0; map < static_cast<int>(kRoomCount); ++map) {
@@ -590,6 +591,7 @@ EVERMORE_TEST_DATA(field_all_maps_match_loader_dumps) {
         const Room room = read_room(rom, map);
         Field field(room);
         field.restore_from_wram(wram);
+        field.restore_palette_from_wram(wram);
         FieldSnes out(field);
         out.restore_from_wram(field, wram);
         out.fill(field);

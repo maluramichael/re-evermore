@@ -92,6 +92,10 @@ public:
     // Einstieg mitten im Spiel aus einem WRAM-Abzug (128 KB, $7E0000 bei 0): Kamera, Parallaxe, Raster aus $7F,
     // Animations-, Zyklus- und Objektstand. Die Farben gelten danach für den Stand nach dem letzten Takt.
     void restore_from_wram(std::span<const std::uint8_t> wram);
+    // Danach: Palettenpuffer und Farben aus dem WRAM statt aus dem Raum (Skripte der Karte färben um, ein Abzug nach
+    // ihnen zeigt das). Der Einstieg im Spielablauf nimmt die Farben des Raums: dort steht der Puffer oft vor der
+    // CGRAM.
+    void restore_palette_from_wram(std::span<const std::uint8_t> wram);
 
 private:
     void layer_positions();

@@ -11,6 +11,7 @@ namespace {
 // WRAM-Adressen des Feldzustands (Bank $7E, Versatz im Abzug).
 constexpr std::size_t kWramCameraX = 0x0059, kWramCameraY = 0x005B;
 constexpr std::size_t kWramAnimTimer = 0x5018, kWramAnimFrame = 0x4FE6, kWramAnimCount = 0x504A;
+constexpr std::size_t kWramPalette = 0x6187;  // Palettenpuffer, 256 Farben
 constexpr std::size_t kWramCycleFirst = 0x1374, kWramCycleA = 0x1394, kWramCycleB = 0x13B4, kWramCycleSpeed = 0x13D4,
                       kWramCycleCounter = 0x13F4;
 constexpr std::size_t kWramObjectTarget = 0x1080, kWramObjectState = 0x10D0, kWramObjectTimer = 0x1120,
@@ -241,6 +242,14 @@ void Field::tick_objects() {
         count_down(up ? x - 1 : x);  // abwärts zählt das Original den neuen Zähler gleich einmal mit herunter
         return;
     }
+}
+
+void Field::restore_palette_from_wram(std::span<const std::uint8_t> w) {
+    if (w.size() < 0x20000) return;
+    for (std::size_t i = 0; i < palette.size(); ++i) palette[i] = read_u16(w, kWramPalette + 2 * i);
+    colors = palette;
+    for (const CycleSlot& s : cycles)
+        if (s.speed != 0) apply_cycle(s, s.a, s.b, palette, colors);
 }
 
 void Field::restore_from_wram(std::span<const std::uint8_t> w) {
