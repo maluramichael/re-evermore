@@ -13,6 +13,9 @@ namespace evermore {
 namespace {
 
 constexpr std::uint8_t kBg3Layer = 0x04, kObjLayer = 0x10;
+// Figuren weiter als so viele Pixel außerhalb des Streifens zeichnet der Streifen nicht: sie würden nur Kachelplätze
+// belegen und die sichtbaren Figuren verdrängen (Figuren am Rand verschwanden).
+constexpr int kSpriteMargin = 96;
 constexpr int kLoadPasses = 6;  // ohne Ladebudget: so viele Durchgänge, bis alle Blöcke im VRAM der Plätze stehen
 // Zwei Spalten gehören zu einem Kasten, wenn weniger als so viele Pixel dazwischen frei sind.
 constexpr int kHudGap = 12;
@@ -42,7 +45,12 @@ void put_sprites(const WideActors& a, int shift, PpuState& s) {
     ActorView view = a.view;
     view.cam_x = static_cast<std::uint16_t>(view.cam_x + shift);
     view.bg1_x = static_cast<std::uint16_t>(view.bg1_x + shift);
-    const std::vector<SpriteDraw> draws = actor_draws(a.list, view, a.shots);
+    std::vector<SpriteDraw> draws = actor_draws(a.list, view, a.shots);
+    std::erase_if(draws, [](const SpriteDraw& d) {
+        const int x = static_cast<std::int16_t>(d.x), y = static_cast<std::int16_t>(d.y);
+        return x < -kSpriteMargin || x > kSnesWidth + kSpriteMargin || y < -kSpriteMargin ||
+               y > kSnesHeight + kSpriteMargin;
+    });
     SpriteSnes sprites(a.rom);
     sprites.full_init();
     for (int pass = 0; pass < kLoadPasses; ++pass) {
