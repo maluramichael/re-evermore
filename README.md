@@ -89,6 +89,8 @@ The game starts with "Skip the intro" on: the logo and title build-up run to "Pr
 
 Keys: arrows = D-pad, W = X, A = Y, S = B, D = A, Q/E = L/R, Enter = Start, Backspace = Select (changeable in `evermore.ini`). Developer keys for quick iteration: F1 overlay, P pause, Tab fast forward, + and - speed, F5 save and F9 load into the selected slot (1 to 9), Esc or F10 (changeable: `[keys] menu` in evermore.ini, `-menukey`, launcher tab Controls) opens the internal menu: a small panel with tabs (Saves with the nine slots and preview image, Graphics, Controls, Language, and Developer when developer options are on), drawn in window resolution with a clean scaled font. Settings apply at once and are written to `launcher.ini` and `evermore.ini`.
 
+To try a fresh build at a given spot: `pwsh -File tools/try.ps1 [name]` (spots in `tools/try.txt`, for example `kampf` or `dschungel`). With `-Background` the game runs hidden; a click on its taskbar button brings the window onto the main screen, the close button sends it back.
+
 ### Autopilot
 
 The autopilot plays the part of the game that exists so far in one run, from power-on until the boy has left the southern jungle, using controller buttons only: no save states, no jumps, no changed game state. It fails when it does not arrive in time, when an event script stops or when the engine reports a path it has not rebuilt yet. Helps used: none. A god mode (`-godmode on`, nobody dies) is allowed for this RPG and is switched on in the test, but the run has not needed it. Details in [docs/durchspielen.md](docs/durchspielen.md) (German).
