@@ -82,6 +82,31 @@ EVERMORE_TEST(window_background_shows_behind) {
     set_background_mode(before);
 }
 
+EVERMORE_TEST(window_background_can_be_called_from_the_taskbar) {
+    check(Window::is_taskbar_click(WM_ACTIVATE, WA_CLICKACTIVE), "Aktivieren ist ein Klick");
+    check(!Window::is_taskbar_click(WM_ACTIVATE, WA_INACTIVE), "Deaktivieren nicht");
+    check(
+        Window::is_taskbar_click(WM_SYSCOMMAND, SC_RESTORE | 2) && Window::is_taskbar_click(WM_SYSCOMMAND, SC_MINIMIZE),
+        "Wiederherstellen und Minimieren sind Klicks");
+    check(!Window::is_taskbar_click(WM_SYSCOMMAND, SC_CLOSE), "Schließen nicht");
+    const bool before = background_mode();
+    set_background_mode(true);
+    {
+        WindowOptions o;
+        o.client_w = 256;
+        o.client_h = 224;
+        Window w(o);
+        w.pump();
+        check(w.offscreen(), "Hintergrundfenster liegt außerhalb");
+        w.reveal(false);
+        check(w.offscreen() && MonitorFromWindow(w.hwnd(), MONITOR_DEFAULTTONULL) == nullptr,
+              "Wegschicken ohne Wirkung");
+        SendMessageW(w.hwnd(), WM_CLOSE, 0, 0);
+        check(w.closed(), "X beendet ein nicht geholtes Fenster");
+    }
+    set_background_mode(before);
+}
+
 // ---- Anzeige (HANDBUCH.md Abschnitte 3, 5, 6, 7, 22) ----
 
 EVERMORE_TEST(display_scale_table) {

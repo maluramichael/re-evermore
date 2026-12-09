@@ -74,6 +74,12 @@ public:
     bool pump();
     bool closed() const { return closed_; }
     void close();
+    // Hintergrundfenster (außerhalb aller Bildschirme) auf den Hauptbildschirm holen oder wieder wegschicken, ohne den
+    // Fokus zu nehmen. Ein Klick auf das Taskleistensymbol holt es, X schickt es zurück (HANDBUCH.md Abschnitt 18).
+    void reveal(bool show);
+    bool offscreen() const { return offscreen_; }
+    // Meldet die Nachricht einen Klick auf das Taskleistensymbol (aktivieren, minimieren, wiederherstellen)?
+    static bool is_taskbar_click(UINT msg, WPARAM wp);
 
     // Zeigt ein Bild (z. B. 256x224 aus dem Renderer), skaliert nach Abschnitt 5, Ränder nach Abschnitt 6.
     // overlay (optional): Menü in Fensterauflösung (client_size), mit Alpha über das Bild gelegt; bleibt bis zum
@@ -107,6 +113,8 @@ private:
     LRESULT proc(UINT msg, WPARAM wp, LPARAM lp);
 
     void redraw();
+    bool background_message(UINT msg, WPARAM wp);
+    void show_for_plan();  // erstes Zeigen nach plan_
     void paint_gdi(HDC dc);
     bool modes_allowed() const;
 
@@ -119,6 +127,9 @@ private:
     bool presenter_failed_ = false;
     ShowPlan plan_ = ShowPlan::Hidden;
     bool closed_ = false;
+    bool offscreen_ = false;    // Hintergrundfenster außerhalb aller Bildschirme
+    bool revealed_ = false;     // per Taskleiste geholt: X schickt es zurück, statt den Lauf zu beenden
+    bool force_close_ = false;  // close() im Programm beendet immer
     DisplayMode mode_ = DisplayMode::Window;
     WINDOWPLACEMENT placement_ = {};
     int toggles_ = 0;

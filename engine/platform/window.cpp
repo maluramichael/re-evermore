@@ -78,6 +78,11 @@ Window::Window(const WindowOptions& options) : options_(options) {
                             outer.h, nullptr, nullptr, GetModuleHandleW(nullptr), this);
     if (!hwnd_) throw std::runtime_error("CreateWindowExW failed");
     plan_ = show_plan(options.visible, background, options.spectator);
+    show_for_plan();
+    if (options.start_mode != DisplayMode::Window) set_mode(options.start_mode);
+}
+
+void Window::show_for_plan() {
     switch (plan_) {
         case ShowPlan::Hidden:
             break;
@@ -90,12 +95,12 @@ Window::Window(const WindowOptions& options) : options_(options) {
             // Aufrufers (aus der Shell SW_SHOWNORMAL) und aktiviert dann doch (HANDBUCH.md Abschnitt 18).
             SetWindowPos(hwnd_, HWND_BOTTOM, kBackgroundPos, kBackgroundPos, 0, 0,
                          SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW);
+            offscreen_ = true;
             break;
         case ShowPlan::TopNoActivate:
             SetWindowPos(hwnd_, HWND_TOP, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW);
             break;
     }
-    if (options.start_mode != DisplayMode::Window) set_mode(options.start_mode);
 }
 
 Window::~Window() {
@@ -107,7 +112,27 @@ Window::~Window() {
 }
 
 void Window::close() {
+    force_close_ = true;
     if (hwnd_) PostMessageW(hwnd_, WM_CLOSE, 0, 0);
+}
+
+bool Window::is_taskbar_click(UINT msg, WPARAM wp) {
+    const WPARAM cmd = wp & 0xFFF0;
+    return (msg == WM_ACTIVATE && LOWORD(wp) != WA_INACTIVE) ||
+           (msg == WM_SYSCOMMAND && (cmd == SC_MINIMIZE || cmd == SC_RESTORE));
+}
+
+void Window::reveal(bool show) {
+    if (!hwnd_ || (show && !offscreen_) || (!show && !revealed_)) return;
+    revealed_ = show;
+    offscreen_ = !show;
+    int x = kBackgroundPos, y = kBackgroundPos;
+    RECT area = {}, outer = {};
+    if (show && SystemParametersInfoW(SPI_GETWORKAREA, 0, &area, 0) && GetWindowRect(hwnd_, &outer)) {
+        x = std::max<int>(area.left, area.left + (area.right - area.left - (outer.right - outer.left)) / 2);
+        y = std::max<int>(area.top, area.top + (area.bottom - area.top - (outer.bottom - outer.top)) / 2);
+    }
+    SetWindowPos(hwnd_, show ? HWND_TOP : HWND_BOTTOM, x, y, 0, 0, SWP_NOSIZE | SWP_NOACTIVATE);
 }
 
 std::string Window::renderer() const {
@@ -276,7 +301,21 @@ LRESULT CALLBACK Window::static_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) 
         return 0;
     }
     auto* self = reinterpret_cast<Window*>(GetWindowLongPtrW(hwnd, GWLP_USERDATA));
-    return self ? self->proc(msg, wp, lp) : DefWindowProcW(hwnd, msg, wp, lp);
+    if (!self) return DefWindowProcW(hwnd, msg, wp, lp);
+    return self->background_message(msg, wp) ? 0 : self->proc(msg, wp, lp);
+}
+
+// Wer ein Hintergrundfenster in der Taskleiste anklickt, will zusehen; X schickt es wieder weg. true: behandelt.
+bool Window::background_message(UINT msg, WPARAM wp) {
+    if (offscreen_ && is_taskbar_click(msg, wp)) {
+        reveal(true);
+        return true;
+    }
+    if (revealed_ && msg == WM_CLOSE && !force_close_) {
+        reveal(false);
+        return true;
+    }
+    return false;
 }
 
 LRESULT Window::proc(UINT msg, WPARAM wp, LPARAM lp) {

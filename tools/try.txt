@@ -1,0 +1,7 @@
+# Stellen zum Anspielen für tools/try.ps1: name | Beschreibung | Argumente der Engine (Prüfpunkte aus .local/oracle)
+titel | Einschalten, Titel, Namenseingabe wie im Original | -skipintro
+vorspann | Vorspann ab Anfang, ohne Filmüberspringen | 
+erste-karte | Erste spielbare Karte, Junge und Hund | -start 73-erste-spielbare-karte-ruhe
+kampf | Erster Kampf gegen die Wachroboter, unverwundbar | -start 78-kampf-beginn -godmode on
+ringmenue | Ringmenü im Kampf (Taste A öffnet es) | -start 78-kampf-beginn -godmode on
+dschungel | Dschungel nach dem Absturz, mit dem Hund | -start 107-dschungel
