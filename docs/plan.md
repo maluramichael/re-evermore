@@ -88,7 +88,7 @@ Grundlagen, die der Slice unterwegs braucht (frühere Meilensteine, Karten 3369 
 | M0 | Gerüst, ROM-Prüfung, Hintergrundmodus, Icon, Setup, CI | fertig (#3369) |
 | M1a | Formatlücken: Karten | alle 127 Karten in Raster und Stempeln byte-genau gleich dem Lader des Spiels (`secret-of-evermore-re/tools/verify_rooms.py`, Commit 047144c); offen: CHR und Paletten genau beim Rücksprung des Laders, Europa-Dialoge (#3370) |
 | M1b | Extraktion in C++, eigene Datendatei | Codecs und Raumparser in C++; Datendatei fehlt (#3371) |
-| M2 | Zeichnen | Software-Zeichnen, `-shot`, Galerie; offen: D3D11 mit WARP, Prioritäten, Parallaxe, Animation, Kamera, Anzeige-Tests (#3372) |
+| M2 | Zeichnen | Software-Zeichnen, D3D11 mit WARP, Prioritäten, Parallaxe, Animation, Kamera, Anzeige-Tests, `-shot`, Galerie; offen: alle 127 Karten pixelgleich (Referenzen `secret-of-evermore-re/assets/dumps/snescall`, ein Test dagegen fehlt) (#3372) |
 
 Ton rückt nach vorn (S2 statt M8), weil schon das Titelbild Musik hat. Der Musiktreiber ist als C++-Nachbau des Square-Treibers gebaut (bit-genau, kein SPC700 zur Laufzeit), so auch öffentlich (Entscheidung vom 06.12.2026).
 
