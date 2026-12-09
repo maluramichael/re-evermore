@@ -116,9 +116,15 @@ void ScriptMap::show_target(bool title) {
 }
 
 bool ScriptMap::page_frame() {
-    const PageContext context{rom_, ring_->tables(), font_, vm_.mem};
+    const PageContext context{rom_, ring_->tables(), font_, vm_.mem, &sound_option_};
     const PageFrameStep step = page_->step(context, vm_, buttons_);
     if (step.sound != 0) play_sound(step.sound);
+    if (step.apu_cmd != 0) {
+        send_apu(step.apu_cmd, step.apu_param);
+        // Das Original schreibt $306000 sofort ins Batterie-RAM.
+        if (save_ram_) save_ram_->set_sound_option(sound_option_);
+        if (save_ram_ && saved_) saved_(*save_ram_);
+    }
     if (step.clear_sprites) out_.figures().compose_menu({});
     if (step.enter) page_out_->enter(shown_);
     if (step.show) {

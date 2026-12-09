@@ -22,6 +22,8 @@ struct PageFrameStep {
     bool draw = false;           // Figuren dieses Durchgangs: sprites
     bool leave = false;          // zurück aufs Feld; derselbe Schritt ist schon ein Durchlauf der Hauptschleife
     std::uint8_t sound = 0;
+    std::uint8_t apu_cmd = 0;
+    std::uint16_t apu_param = 0;
     std::vector<SpriteDraw> sprites;
 };
 

@@ -8,11 +8,22 @@
 #include "scene/intro.h"
 
 namespace evermore::game {
+namespace {
+
+// $808B87: ist kein Platz gültig, setzt der Start die Tonart ($306000) auf 1 (Mono).
+Sram at_start(Sram ram) {
+    bool any = false;
+    for (int k = 0; k < kSaveSlots; ++k) any = any || ram.slot_valid(k);
+    if (!any) ram.set_sound_option(1);
+    return ram;
+}
+
+}  // namespace
 
 GameData::GameData(std::vector<std::uint8_t> rom, const Sram& sram)
     : rom_(std::move(rom)),
-      sram_(sram),
-      card_(sram),
+      sram_(at_start(sram)),
+      card_(sram_),
       boot_(extract_boot(rom_)),
       name_entry_(extract_name_entry(rom_)),
       load_menu_(extract_load_menu(rom_)),

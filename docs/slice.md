@@ -454,6 +454,17 @@ uv run python -m soe.slice --from 80 --out <re-evermore>/.local/ring-action/orac
 
 `e2e_ring_action_page_matches_oracle` vergleicht die Seite pixelgleich samt OAM. Die Figur des gewählten Felds blinkt (16 Durchgänge, sichtbar ab dem 6. Durchgang der Seite, Mitschnitt run4); wie lange das Original beim Öffnen im Schwarzen rechnet, baut die Engine nicht nach, der Test sucht darum die Phase innerhalb einer Periode. Zeichenfolge, Fenster und Paletten stammen aus dem Ring-Mitschnitt `run4` (`ring.txt`, Bild 20251): Rahmen (1,4 26x9), (1,13 26x9), (1,22 30x4), (27,4 4x9), (27,13 4x9), Ziffernspalten `$8D8578` ff., Figuren `$CB0165` und `$CC1867`, Klammern `$CD335A`, Leisten `$CD3F0A`. Ungemessen: die Tasten, die Grenzen der Spalten (`$0ADE + $0ABA`, `$0B08`) und welches Feld mit dem Ring des Hundes beginnt.
 
+## Stereo und Mono
+
+Orakel-Schritte 82 bis 84 (`.local/ring-stereo`, Prüfpunkt 80 in `<out>/oracle`): Ring auf "Control Prefs", B, dann zweimal Select.
+
+```
+$env:SOE_STEREO = "1"
+uv run python -m soe.slice --from 80 --out <re-evermore>/.local/ring-stereo/oracle
+```
+
+Gemessen: Select kippt Bit 0 von `$306000` (0 Stereo mit Figur `$CD42B8`, 1 Mono mit `$CD42D7`, beide bei (234, 136)) und sendet Befehl `$16` mit dem Y aus `$C5:0008`; die Engine schaltet `PageContext::sound_option` um (ScriptMap, bei Spielständen im Karten-SRAM und im Speicher des Speichermenüs) und gibt den Befehl an den Treiber. Der Start setzt die Tonart auf 1 (Mono), wenn kein Platz gültig ist (`$808B87`, `GameData`); der Mitschnitt läuft ab einem Zustand ohne Batterie-RAM und beginnt darum mit Stereo (der Test legt das so an). `e2e_ring_stereo_page_matches_oracle`: 82 (Stereo) und 83 (Mono) pixelgleich samt OAM. Nur gezeigt: 81 (im Schwarzen) und 84, das Zurückschalten auf Stereo: das Original trifft die Kacheln der ersten Anzeige wieder (Kachel `$D6`), die Engine legt sie neu an (`$DB`), im Bild 222 Pixel anders; Ursache in der Platzvergabe der Sprites (`SpriteSnes`, LRU) noch nicht gefunden. Ob der Befehl `$16` im Treiber etwas hörbar ändert, ist nicht gemessen.
+
 ## Geprüft
 
 - Reproduzierbarkeit: zwei ganze Läufe ergeben byte-gleiche VRAM-, CGRAM-, OAM-, WRAM-, ARAM-, DSP- und SRAM-Abzüge an allen 73 Prüfpunkten der Runde 1; mit `--snes.disableFrameSkipping=true` auch byte-gleiche Bilder (ein Lauf bis Prüfpunkt 30 gegen den ganzen Lauf: 240 Dateien gleich). In Runde 2 erreichten der Lauf ab dem Einschalten und die Läufe ab Spielständen (`--from erste-spielbare-karte-ruhe`, `--from roboter-welle-2`, `--from dschungel-landung-text`) dieselben Prüfpunkte bei denselben Frames.
@@ -467,6 +478,7 @@ uv run python -m soe.slice --from 80 --out <re-evermore>/.local/ring-action/orac
 - **Laden:** nur der Platz aus dem Dorf (Karte 81) ist am Orakel geprüft. Wo das Original die Figuren nach dem Laden setzt, bestimmt das Kartenskript über das Flag `$4B0`; für andere Karten ist das ungemessen.
 - **Rückfrage vor dem Überschreiben** im Speichermenü: eigene Anordnung, nicht gemessen.
 - **Nach dem Speichern (143):** der Hund steht anders (kein Zufallsmitschnitt für Karte 81), und vier unbenutzte Sprite-Farbzeilen sind im Original gefüllt.
+- **Stereo/Mono zurückschalten (Bild 84):** die Kachelplätze der Figur weichen ab, siehe oben.
 - **Hund benennen:** nicht erreicht, siehe oben.
 - **HDMA-Zeilen:** der Dekoder (`decodeHdma`) ist eingebaut, aber ungeprüft, weil der Slice kein HDMA nutzt. "Ab Bildzeile `line`" ist eine Annahme.
 - **Mitten-im-Bild-Schreibzugriffe** sind nur in Reihenfolge erfasst, ohne Zeile.

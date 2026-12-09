@@ -117,10 +117,7 @@ public:
     // Gleiche Szene noch einmal, nullptr, solange ein Befehl auf Bilder wartet oder ein Text läuft: was dann noch
     // aussteht, zeigt auf diese Szene.
     std::unique_ptr<ScriptMap> copy() const;
-    void set_save_ram(const Sram& ram, std::function<void(const Sram&)> saved) {
-        save_ram_ = ram;
-        saved_ = std::move(saved);
-    }
+    void set_save_ram(const Sram& ram, std::function<void(const Sram&)> saved);
 
     // ScriptHost
     void music(std::uint8_t id) override;
@@ -274,6 +271,7 @@ private:
     // Speichermenü ($8C), eigene Kopie der Spielstände: so spielt ein Schnappschuss das Speichern gleich nach; saved_
     // gibt den Stand nach außen.
     std::optional<Sram> save_ram_;
+    std::uint8_t sound_option_ = 1;  // $306000 auch ohne Spielstände: die Seite Control Prefs zeigt und schaltet es
     std::function<void(const Sram&)> saved_;
     bool script_page_ = false;                             // die offene Seite gehört einem Skriptbefehl, nicht dem Ring
     std::array<std::uint16_t, 128> colors_before_page_{};  // OBJ-Farben der Karte, für den Rückweg

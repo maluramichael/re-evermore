@@ -71,6 +71,7 @@ struct PageContext {
     const menu::RingRom& tables;
     const Font& font;
     std::span<std::uint8_t> wram;
+    std::uint8_t* sound_option = nullptr;  // SRAM $306000 (1 Stereo, 0 Mono); nullptr: ohne Spielstände
 };
 
 enum class PageEvent : std::uint8_t {
@@ -82,7 +83,9 @@ enum class PageEvent : std::uint8_t {
 
 struct PageStep {
     PageEvent event = PageEvent::None;
-    std::uint8_t sound = 0;  // Klang an den Treiber ($8C8662), 0 = keiner
+    std::uint8_t sound = 0;       // Klang an den Treiber ($8C8662), 0 = keiner
+    std::uint8_t apu_cmd = 0;     // Befehl an den Treiber ($8C84F1), 0 = keiner
+    std::uint16_t apu_param = 0;  // dessen Y
 };
 
 class Page {

@@ -68,6 +68,8 @@ PageFrameStep FieldPage::loop(const PageContext& c, script::Vm& vm, std::uint16_
         const PageStep step = page_->input(c, latch);
         store_pad_latch(c.wram, latch);
         out.sound = step.sound;
+        out.apu_cmd = step.apu_cmd;
+        out.apu_param = step.apu_param;
         if (step.event == PageEvent::Leave || step.event == PageEvent::Rebuild) {
             start_fade_out(step.event == PageEvent::Leave ? Next::Leave : Next::Rebuild);
             return out;

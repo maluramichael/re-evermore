@@ -112,8 +112,15 @@ std::unique_ptr<ScriptMap> ScriptMap::copy() const {
     c->ring_window_closing_ = ring_window_closing_;
     c->ring_after_message_ = ring_after_message_;
     c->save_ram_ = save_ram_;
+    c->sound_option_ = sound_option_;
     c->saved_ = saved_;
     return c;
+}
+
+void ScriptMap::set_save_ram(const Sram& ram, std::function<void(const Sram&)> saved) {
+    save_ram_ = ram;
+    sound_option_ = ram.sound_option();
+    saved_ = std::move(saved);
 }
 
 void ScriptMap::compose() {
