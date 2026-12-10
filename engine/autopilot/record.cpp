@@ -148,7 +148,8 @@ Result record(const game::GameData& data, Options options, const std::filesystem
     }
     std::filesystem::remove(video, ec);
     std::filesystem::remove(sound, ec);
-    if (std::filesystem::file_size(log, ec) == 0) std::filesystem::remove(log, ec);
+    // Kein file_size: clang-tidy meldet in der Bibliothek dahinter einen Fehlalarm.
+    if (std::ifstream(log).peek() == std::ifstream::traits_type::eof()) std::filesystem::remove(log, ec);
     return result;
 }
 

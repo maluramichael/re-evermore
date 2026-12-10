@@ -6,6 +6,7 @@
 #include <cstdlib>
 #include <filesystem>
 #include <format>
+#include <fstream>
 #include <string>
 #include <vector>
 
@@ -169,8 +170,8 @@ EVERMORE_TEST_DATA(autopilot_records_a_video) {
     const autopilot::Result r = autopilot::record(*data, o, file);
     if (r.failure.find("startet nicht") != std::string::npos) return skip("ffmpeg fehlt im Suchpfad");
     check(r.arrived(), "die Aufnahme kommt an: " + r.failure);
+    check(std::ifstream(file, std::ios::binary | std::ios::ate).tellg() > 10000, "das Video liegt da");
     std::error_code ec;
-    check(std::filesystem::file_size(file, ec) > 10000 && !ec, "das Video liegt da");
     check(
         !std::filesystem::exists(file.wstring() + L".pcm") && !std::filesystem::exists(file.wstring() + L".video.mp4"),
         "Zwischendateien sind weg");
