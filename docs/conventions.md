@@ -4,7 +4,7 @@ Vorgabe vom 06.12.2026: Der Code soll so sauber wie möglich sein und den üblic
 
 ## Aufbau
 
-- Abhängigkeiten nur von oben nach unten (docs/plan.md, Aufbau). Keine Kreise, kein Rückgriff von `core`, `codec`, `world` auf Fenster, Grafik oder Szenen.
+- Abhängigkeiten nur von oben nach unten (docs/architecture.md, "Layers"). Keine Kreise, kein Rückgriff von `core`, `codec`, `world` auf Fenster, Grafik oder Szenen.
 - Spiellogik, Skript-VM, Figuren und Menüs halten Zustand mit Bedeutung (Karte, Kamera, Figur an x/y mit Animationsbild, Fenster, Cursor). Nur die SNES-Ausgabe macht daraus `PpuState` (VRAM, OAM, CGRAM, Register). Spiellogik fasst nie VRAM, OAM oder Register an (docs/plan.md, "Weg zur eigenen Engine").
 - Was nur der Byte-Gleichheit mit dem Original dient (Registerreste, Ringpuffer-Altlasten, Reihenfolge von Schreibzugriffen), steht in der SNES-Ausgabe und ist dort so kommentiert.
 - Die Grafikschicht ist austauschbar: Fenster und Szenen kennen nur die Schnittstelle `Presenter`.

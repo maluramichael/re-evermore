@@ -6,7 +6,7 @@ Ein Thema je Datei, keine Datei über etwa 300 Zeilen. Wer eine Datei anlegt ode
 
 - [architecture.md](architecture.md): Schichten, Module, Szenen, Datenfluss, Takt, Autopilot, Prüfnähte der Tests, Menü, Breitbild (englisch)
 - [conventions.md](conventions.md): Code-Regeln, Tests, Review
-- [bedienung.md](bedienung.md): Kommandozeile, Entwicklertasten, Exitcodes, stilles Setup
+- [bedienung.md](bedienung.md): Entwicklertasten, Spielstandplätze, Exitcodes, stilles Setup
 
 ## Plan und Stand
 

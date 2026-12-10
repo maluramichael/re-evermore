@@ -93,7 +93,7 @@ To try a fresh build at a given spot: `pwsh -File tools/try.ps1 [name]` (spots i
 
 ### Autopilot
 
-The autopilot plays the part of the game that exists so far in one run, from power-on until the boy has left the southern jungle, using controller buttons only: no save states, no jumps, no changed game state. It fails when it does not arrive in time, when an event script stops or when the engine reports a path it has not rebuilt yet. Helps used: none. A god mode (`-godmode on`, nobody dies) is allowed for this RPG and is switched on in the test, but the run has not needed it. Details in [docs/durchspielen.md](docs/durchspielen.md) (German).
+The autopilot plays the part of the game that exists so far in one run, from power-on to the village, where the dog gets its name, using controller buttons only: no save states, no jumps, no changed game state. It fails when it does not arrive in time, when an event script stops or when the engine reports a path it has not rebuilt yet. Helps used: none. A god mode (`-godmode on`, nobody dies) is allowed for this RPG and is switched on in the test, but the run has not needed it. Details in [docs/durchspielen.md](docs/durchspielen.md) (German).
 
 ```
 evermore.exe -rom <file> -autopilot tests\playthrough     # headless, silent, a few seconds, exit code 0 or 1
