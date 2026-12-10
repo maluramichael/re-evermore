@@ -15,6 +15,7 @@ namespace {
 constexpr std::size_t kScriptHead = 0x138000;  // $93:8000, Kopf der Skripttabelle
 constexpr std::size_t kMapEnter = kScriptHead + 0x1B;
 constexpr int kMaps = 127;
+constexpr std::uintmax_t kRomSize = 3 << 20;
 
 // 3-Byte-Zeiger der Skripttabellen -> Dateioffset, 0: kein Skript.
 std::uint32_t script_at(Bytes rom, std::size_t entry) {
@@ -37,6 +38,29 @@ std::vector<std::uint32_t> script_starts(Bytes rom) {
     return out;
 }
 
+// Sucht ein paar Bytes um die erwartete Stelle denselben Befehl; es gewinnt die Stelle, deren Nachbarbytes am besten
+// passen (eine Sprache hat vereinzelt einen Befehl mehr), bei Gleichstand die nähere. So gemessen: alle Textbefehle
+// aller Skripte in DE, FR und ES richtig.
+struct Match {
+    static constexpr int kReach = 8;
+    std::size_t at = 0;
+    int score = -1, distance = 0;
+
+    void look(const TextLanguage& lang, Bytes base, std::size_t pos, std::size_t around) {
+        for (int s = -kReach; s <= kReach; ++s) {
+            const std::size_t m = around + static_cast<std::size_t>(s);
+            if (rom_u8(lang.rom, m) != rom_u8(base, pos)) continue;
+            int equal = 0;
+            for (int k = -kReach; k < kReach + 3; ++k)
+                if (k != 1 && k != 2)  // das Textwort selbst darf abweichen
+                    equal += rom_u8(lang.rom, m + static_cast<std::size_t>(k)) ==
+                             rom_u8(base, pos + static_cast<std::size_t>(k));
+            const int d = s < 0 ? -s : s;
+            if (equal > score || (equal == score && d < distance)) at = m, score = equal, distance = d;
+        }
+    }
+};
+
 }  // namespace
 
 TextLanguage make_text_language(Bytes base, const char* name, std::vector<std::uint8_t> rom) {
@@ -54,6 +78,8 @@ std::vector<TextLanguage> find_text_languages(Bytes base, const std::filesystem:
     for (const auto& f : std::filesystem::directory_iterator(dir, ec)) {
         const auto ext = f.path().extension();
         if (ext != L".sfc" && ext != L".smc") continue;
+        const auto size = f.file_size(ec);
+        if (size != kRomSize && size != kRomSize + 512) continue;  // alle Fassungen: 3 MiB, mit oder ohne Kopierkopf
         std::vector<std::uint8_t> rom;
         const RomCheck c = load_rom(f.path().wstring(), rom);
         if (!c.language || rom.empty()) continue;
@@ -78,14 +104,11 @@ std::vector<std::uint8_t> language_text(const TextLanguage& lang, Bytes base, st
                                        [](std::uint32_t p, const auto& s) { return p < s.first; });
     if (next == lang.scripts.begin()) return {};
     const std::uint8_t op = rom_u8(base, pos);
-    if (op != 0x51 && op != 0x52 && op != 0x8C) return {};  // SHOW_TEXT, SHOW_TEXT_UNWIN2, SAVE_MENU
-    std::size_t at = std::prev(next)->second + (pos - std::prev(next)->first);
-    if (rom_u8(lang.rom, at) != op) {
-        if (next == lang.scripts.end()) return {};
-        at = next->second - (next->first - pos);
-        if (rom_u8(lang.rom, at) != op) return {};
-    }
-    return text_raw(lang.rom, rom_u16(lang.rom, at + 1) / 3);
+    if (op != 0x51 && op != 0x52) return {};  // SHOW_TEXT, SHOW_TEXT_UNWIN2
+    Match best;
+    best.look(lang, base, pos, std::prev(next)->second + (pos - std::prev(next)->first));
+    if (next != lang.scripts.end()) best.look(lang, base, pos, next->second - (next->first - pos));
+    return best.score < 0 ? std::vector<std::uint8_t>{} : text_raw(lang.rom, rom_u16(lang.rom, best.at + 1) / 3);
 }
 
 }  // namespace evermore

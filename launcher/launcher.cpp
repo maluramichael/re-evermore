@@ -310,8 +310,7 @@ void fill_controls(HWND dlg, const LauncherState& st) {
     fill_combo(dlg, kHudControl, {L"At the window edges", L"In the middle"}, s.hud);
     fill_combo(dlg, kUiScaleControl, {L"1x", L"2x", L"3x", L"4x"}, s.ui_scale - 1);
     fill_combo(dlg, IDC_HZ, {L"60 Hz", L"50 Hz (like the European original)"}, s.hz);
-    fill_combo(dlg, kLanguageControl, {L"As chosen in the game", L"English", L"Deutsch", L"Français", L"Español"},
-               s.language);
+    fill_combo(dlg, kLanguageControl, {L"English", L"Deutsch", L"Français", L"Español"}, s.language);
     fill_combo(dlg, IDC_MODE, {L"As last used", L"Window", L"Borderless fullscreen", L"Exclusive fullscreen"}, s.mode);
     fill_combo(dlg, IDC_BORDERS, {L"Blurred picture", L"Black"}, s.borders);
     fill_combo(dlg, IDC_RENDERER, {L"Direct3D 11", L"Software (WARP)"}, s.renderer);

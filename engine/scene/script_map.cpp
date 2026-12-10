@@ -46,12 +46,13 @@ ScriptMap::ScriptMap(Bytes rom, RoomLookup rooms, std::span<const std::uint8_t> 
     install_actor_ops(vm_, actors_);
     install_heal_op();
     vm_.choose = [this](std::uint16_t first) { return start_choice(first); };
+    // Der Ortsname geht in den Spielstand und bleibt deshalb englisch: die .srm ist in allen Sprachen gleich.
     vm_.set_op(0x8C, [this](script::Vm& v) {  // SAVE_MENU ($8CE79B): Wort / 3 = Text mit dem Ort
-        const int location = v.fetch_text();
+        const int location = v.fetch16() / 3;
         if (!save_ram_)
             v.fail("Speichermenü ($8C) ohne Spielstände");
         else
-            open_script_page(make_save_page(*save_ram_, v.text(location), [this] { saved_(*save_ram_); }));
+            open_script_page(make_save_page(*save_ram_, text_raw(rom_, location), [this] { saved_(*save_ram_); }));
         return true;
     });
     vm_.set_op(0x63, [this](script::Vm&) {  // ALCHEMY_SCREEN ($8CE376)

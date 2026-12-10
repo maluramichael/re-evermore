@@ -428,6 +428,9 @@ EVERMORE_TEST_DATA(text_second_language) {
         if (name == "german") {
             check(at(0x93E8D3) == "GROSSOSTHEIM, DEUTSCHLAND{END}", "deutsch, Karte 49: " + at(0x93E8D3));
             check(at(0x9891FF).starts_with("{SLOW}Hey, Junge!"), "deutsch, 1941: " + at(0x9891FF));
+            // Davor steht deutsch ein Befehl mehr: der Abstand allein träfe den Nachbartext, die Nachbarbytes nicht.
+            const int german_id = rom_u16(l.rom, 0x17A949 + 1) / 3;
+            check(at(0x97AF5D) == text_readable(text_raw(l.rom, german_id)), "deutsch, 0x97AF5D: " + at(0x97AF5D));
         }
         check(at(0x93E8D2).empty(), name + ": keine Textstelle, kein Text");
     }

@@ -7,6 +7,7 @@
 #include <string>
 
 #include "core/background.h"
+#include "core/utf8.h"
 #include "debug/menu_entries.h"
 #include "game/input.h"
 
@@ -19,6 +20,12 @@ void write_launcher(const std::filesystem::path& exe_dir, const wchar_t* key, in
     if (background_mode()) return;
     const std::wstring ini = (exe_dir / L"launcher.ini").wstring();
     WritePrivateProfileStringW(L"launcher", key, std::to_wstring(value).c_str(), ini.c_str());
+}
+
+void write_launcher(const std::filesystem::path& exe_dir, const wchar_t* key, const char* value) {
+    if (background_mode()) return;
+    const std::wstring ini = (exe_dir / L"launcher.ini").wstring();
+    WritePrivateProfileStringW(L"launcher", key, widen(value).c_str(), ini.c_str());
 }
 
 re::menu::Hooks menu_hooks(std::function<void(const char*)> act) {
@@ -168,6 +175,7 @@ void MenuUi::apply(const char* id) {
         write_launcher(start_.exe_dir, L"ui_scale", v);
     } else if (key == "game_language") {
         text_language() = v > 0 ? &start_.languages[static_cast<std::size_t>(v) - 1] : nullptr;
+        write_launcher(start_.exe_dir, L"language", language_names_[static_cast<std::size_t>(v)]);
     } else if (key == "menu_key") {
         game_.set_menu_key(v);
     } else if (key == "god_mode") {

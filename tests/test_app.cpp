@@ -188,7 +188,7 @@ Options accept(const launcher::Settings& st, std::vector<std::wstring>& seen) {
 // -autopilot und das Schaufenster spielen ab dem Einschalten: gemerkte Einstiege gehen dabei nicht mit.
 void check_language_switch(std::vector<std::wstring>& seen) {
     launcher::Settings german;
-    german.language = 2;
+    german.language = 1;
     check(accept(german, seen).lang == "german" && !parse_options({L"-lang", L"latin"}).error.empty(),
           "Reiter Game angekommen: -lang german; nur die Sprachen der Liste");
 }

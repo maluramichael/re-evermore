@@ -19,6 +19,12 @@
 namespace evermore::game {
 namespace {
 
+// Weitere Sprachen aus den ROMs neben der geladenen. Hintergrundläufe haben kein Menü: dort nur auf -lang hin suchen.
+std::vector<TextLanguage> languages_beside(Bytes base, const std::filesystem::path& rom_file, const std::string& lang) {
+    if (rom_file.empty() || (background_mode() && lang.empty())) return {};
+    return find_text_languages(base, rom_file.parent_path());
+}
+
 using Seconds = std::chrono::duration<double>;
 
 // Schluss eines kopflosen Laufs (HANDBUCH.md Abschnitt 29): Bild, Spielzeit und echte Dauer.
@@ -102,7 +108,7 @@ std::unique_ptr<Session> Session::create(SessionOptions o, std::string& error) {
         const bool stored = !o.sram.empty() || std::filesystem::exists(s->save_file_, ec);
         const Sram sram = stored ? load_sram(s->save_file_) : Sram{};
         s->data_ = std::make_unique<GameData>(std::move(o.rom), sram);
-        if (!o.rom_file.empty()) s->languages_ = find_text_languages(s->data_->rom(), o.rom_file.parent_path());
+        s->languages_ = languages_beside(s->data_->rom(), o.rom_file, o.language);
         select_text_language(s->languages_, o.language);
         std::string start;
         auto first = first_scene(*s->data_, o.rom_file, o.room, o.start, start, error);

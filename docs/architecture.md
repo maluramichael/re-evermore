@@ -166,13 +166,15 @@ not extracted yet.
 
 ## Dialogue languages (text/language)
 
-The German, French and Spanish releases run the same code as the English one and their event scripts have the same
-instructions, only the text ids differ (3 080 texts, the later ids are shifted). `language_text` therefore keeps no id
-table: it looks up the text command at the same place of the same script in the other ROM (counted from the script
-start, or from its end where a language has one instruction more, one script on map 49) and decodes the text with that
-ROM's own follower table (its address is the operand at $8CD199). Code, maps, scripts and the font stay English. The
-VM remembers where it read each id (`script::Vm::fetch_text`), so the language can change while the game runs; text
-already on screen stays. Not yet translated: menu and status strings, item and alchemy names, map names, name entry.
+The German, French and Spanish releases run the same code as the English one. Their event scripts differ in the text
+ids (3 080 texts, the later ids are shifted), in call targets (code and scripts moved) and in a handful of inserted
+instructions; the text window commands are the same. `language_text` therefore keeps no id table: it looks for the same
+text command in the same script of the other ROM, near the same distance from the script start or end, takes the place
+whose neighbouring bytes match best, and decodes with that ROM's own follower table (its address is the operand at
+$8CD199). Measured over all scripts, including those only reached by a call, every text command resolves. Code, maps,
+scripts and the font stay English. The VM remembers where it read each id (`script::Vm::fetch_text`), so the language
+can change while the game runs; text already on screen stays. The save location stays English so the `.srm` does not
+depend on the language. Not yet translated: menu and status strings, item and alchemy names, map names, name entry.
 The US ROM uses another codec and is not a language source.
 
 ## Widescreen (scene/wide_view, gfx/wide_layout)

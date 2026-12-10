@@ -65,7 +65,8 @@ int shoot_frames(const Options& o, game::Session& session) {
 int fly(const Options& o, std::vector<std::uint8_t> rom) {
     re::limit_memory("EVERMORE_TEST_MEM_MB");  // Speichergrenze wie bei Tests (HANDBUCH.md Abschnitte 18 und 31)
     const game::GameData data(std::move(rom), Sram{});
-    const auto languages = find_text_languages(data.rom(), std::filesystem::path(o.rom).parent_path());
+    std::vector<TextLanguage> languages;
+    if (!o.lang.empty()) languages = find_text_languages(data.rom(), std::filesystem::path(o.rom).parent_path());
     select_text_language(languages, o.lang);
     autopilot::Options a;
     a.route = o.autopilot.empty() ? autopilot::default_route(exe_dir()) : std::filesystem::path(o.autopilot);
