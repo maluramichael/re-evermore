@@ -66,6 +66,7 @@ Menus | Alchemy selection | -
 Menus | Options and settings file | -
 Menus | Save and load | save_checksum_and_slots,save_from_game_loads,save_ours_loads_in_game,load_menu_new_game,load_menu_load,load_confirm_no,load_confirm_yes,game_flow_load_confirm
 Menus | Import SNES save files | save_from_game_loads
+Menus | Dialogue, menus and names in German, French and Spanish | text_second_language,text_language_in_game
 Sound | S-DSP with BRR samples, envelopes and echo | dsp_brr_direct_gain,audio_oracle_matches_mesen
 Sound | Music sequencer of the sound driver | audio_driver_matches_original,audio_song_from_rom_matches_original,audio_title_sound_matches_original
 Sound | Sound effects | -
