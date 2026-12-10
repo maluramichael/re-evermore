@@ -128,7 +128,7 @@ private:
 
     // $8DBC7B: Name, dahinter an den Tabulatoren die beiden Mengen; grau, solange sie in keinem Platz liegt.
     void describe_row(const PageContext& c, TextWindow& w, int r) const {
-        const std::uint16_t formula = items_[static_cast<std::size_t>(top_ + r)];
+        const std::uint16_t formula = items_[static_cast<std::size_t>(top_) + static_cast<std::size_t>(r)];
         const auto slots = c.wram.subspan(menu::kFormulaSlots, menu::kFormulaSlotCount);
         if (std::find(slots.begin(), slots.end(), formula) == slots.end()) w.flags |= kTextColor3;
         w.x = 0;
@@ -144,7 +144,7 @@ private:
     }
 
     void draw_cost(const PageContext& c, int r, std::vector<SpriteDraw>& out) const {
-        const auto cost = c.tables.formula_cost(items_[static_cast<std::size_t>(top_ + r)]);
+        const auto cost = c.tables.formula_cost(items_[static_cast<std::size_t>(top_) + static_cast<std::size_t>(r)]);
         int x = kFirstCostX;
         for (const std::uint8_t ingredient : cost.ingredient) {
             const std::uint32_t sprite = peek_u24(c.rom, hirom_to_file(kIngredientSprite + 3u * ingredient));
