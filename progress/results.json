@@ -1,5 +1,6 @@
 {
  "cases": [
+  "alchemy_setup_scrolls_and_fills_slots",
   "app_goto_then_runs_in_window",
   "app_options",
   "app_options_iterate",
