@@ -224,7 +224,7 @@ private:
     void close_pass();
     void open_pass();
     bool start_choice(int first);
-    void open_save_menu(int location_text);
+    void open_script_page(std::unique_ptr<Page> page);
     void script_page_frame();
     void writer_frame();  // ein Bild, solange der Textsetzer läuft
     void choice_pointer(bool shown);

@@ -137,10 +137,10 @@ bool ScriptMap::page_frame() {
     return false;
 }
 
-// $8CE79B: ausblenden, Speichermenü, zurück auf die Karte; der Befehl wartet, bis die Seite verlassen ist.
-void ScriptMap::open_save_menu(int location_text) {
-    if (!ring_ || !page_out_ || !save_ram_) return vm_.fail("Speichermenü ($8C) ohne Menübild");
-    page_.emplace(make_save_page(*save_ram_, text_raw(rom_, location_text), [this] { saved_(*save_ram_); }));
+// $8CE79B, $8CE376: ausblenden, Menüseite, zurück auf die Karte; der Befehl wartet, bis die Seite verlassen ist.
+void ScriptMap::open_script_page(std::unique_ptr<Page> page) {
+    if (!ring_ || !page_out_) return vm_.fail("Menüseite eines Skripts ohne Menübild");
+    page_.emplace(std::move(page));
     script_page_ = true;
     colors_before_page_ = out_.obj_colors();
     vm_.suspend();

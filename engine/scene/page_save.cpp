@@ -12,9 +12,7 @@ namespace evermore {
 namespace {
 
 constexpr std::uint32_t kSaveTitle = 0xC52210, kOverTitle = 0xC5221A, kSavedTitle = 0xC5222F;
-constexpr std::uint32_t kCancelIcon = 0xCD40C3, kExitIcon = 0xCD40EC;
-constexpr std::uint8_t kIconAttr = 0x38;
-constexpr int kIconRow = 0x0E, kLeftIcon = 0xA0, kRightIcon = 0xD2;
+constexpr std::uint32_t kCancelIcon = 0xCD40C3;
 constexpr std::array<PageSlot, kSaveSlots> kSlotWindows = {PageSlot::Second, PageSlot::Third, PageSlot::Fourth,
                                                            PageSlot::Fifth};
 constexpr std::array<int, kSaveSlots> kSlotTiles = {0x0EA0, 0x1140, 0x13E0, 0x1680};  // $8DCC61
@@ -47,46 +45,44 @@ public:
     }
 
     PageStep input(const PageContext& c, PadLatch& latch) override {
-        constexpr std::uint16_t kBack = 0x0A00, kOn = 0x0500, kMenuKeys = 0xDF00, kAll = 0xFFF0;
-        constexpr std::uint8_t kMoveSound = 0x03, kPickSound = 0x12;
-        const std::uint16_t keys = repeat_.update(static_cast<std::uint16_t>(latch.latched() & kMenuKeys));
+        const std::uint16_t keys = repeat_.update(static_cast<std::uint16_t>(latch.latched() & kPageKeys));
         const bool b = (keys & static_cast<std::uint16_t>(Pad::B)) != 0;
         const bool y = (keys & static_cast<std::uint16_t>(Pad::Y)) != 0;
         if (state_ == State::Saved) {
             if (!b && !y && (keys & static_cast<std::uint16_t>(Pad::Start)) == 0) return {};
-            latch.take(kAll);
-            return {PageEvent::Leave, kPickSound};
+            latch.take(kPageAllKeys);
+            return {PageEvent::Leave, kPagePickSound};
         }
         const int lines = state_ == State::Confirm ? 2 : kSaveSlots;
         int& line = state_ == State::Confirm ? answer_ : cursor_;
-        if (keys & (kBack | kOn)) {
-            line = (line + ((keys & kBack) ? lines - 1 : 1)) % lines;
+        if (keys & (kPageBack | kPageOn)) {
+            line = (line + ((keys & kPageBack) ? lines - 1 : 1)) % lines;
             build(c);
-            return {PageEvent::Changed, kMoveSound};
+            return {PageEvent::Changed, kPageMoveSound};
         }
         if (!b && !y) return {};
-        latch.take(kAll);
+        latch.take(kPageAllKeys);
         if (state_ == State::Choose) {
             if (y) return {PageEvent::Leave, 0};
             if (slot_summary(sram_, cursor_).valid) {
                 state_ = State::Confirm;
                 answer_ = 0;
-                return {PageEvent::Rebuild, kPickSound};
+                return {PageEvent::Rebuild, kPagePickSound};
             }
         } else if (y || answer_ != 0) {
             state_ = State::Choose;
-            return {PageEvent::Rebuild, kPickSound};
+            return {PageEvent::Rebuild, kPagePickSound};
         }
         write(c);
-        return {PageEvent::Rebuild, kPickSound};
+        return {PageEvent::Rebuild, kPagePickSound};
     }
 
     void draw(const PageContext&, std::vector<SpriteDraw>& out) override {
         if (state_ == State::Choose) {
-            out.push_back(page_sprite(kSelectButtonSprite, kLeftIcon, kIconRow, kIconAttr));
-            out.push_back(page_sprite(kCancelIcon, kRightIcon, kIconRow, kIconAttr));
+            out.push_back(page_sprite(kSelectButtonSprite, kPageLeftIcon, kPageIconRow, kPageIconAttr));
+            out.push_back(page_sprite(kCancelIcon, kPageRightIcon, kPageIconRow, kPageIconAttr));
         } else if (state_ == State::Saved) {
-            out.push_back(page_sprite(kExitIcon, kRightIcon, kIconRow, kIconAttr));
+            out.push_back(page_sprite(kPageExitIcon, kPageRightIcon, kPageIconRow, kPageIconAttr));
         }
     }
 
@@ -137,7 +133,7 @@ private:
     Sram& sram_;
     std::vector<std::uint8_t> location_;
     std::function<void()> saved_;
-    KeyRepeat repeat_{0xDF00};
+    KeyRepeat repeat_{kPageKeys};
     State state_ = State::Choose;
     int cursor_ = 0;
     int answer_ = 0;

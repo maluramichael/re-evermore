@@ -20,7 +20,6 @@ constexpr std::uint16_t kObjPalettes[3] = {0xAA70, 0xAAD0, 0xAD10};
 
 // Zeichenaufträge je Bild ($8DDC80, $8DDCE5, $8DDD48): Metasprite, Anker, Attribut.
 constexpr std::uint32_t kIcons[4] = {0xD146CA, 0xD146D1, 0xD146D8, 0xD146DF};
-constexpr std::uint32_t kCursor = 0xCD3CBE;
 constexpr std::uint16_t kCursorY[2] = {0x37, 0x4B};  // $8DDD6A: Ja, Nein
 
 }  // namespace
@@ -60,7 +59,7 @@ void LoadConfirmSnes::draw_sprites(const LoadConfirmState& st) {
     if (dog) sprites_.compose({0x1A, 0x8C, 0x36, 0xCE, dog});
     for (std::size_t i = 0; i < 4; ++i)
         sprites_.compose({0x2C, static_cast<std::uint16_t>(0x9A + 12 * i), 0x32, 0xCE, kIcons[i]});
-    sprites_.compose({0xB7, kCursorY[st.on_no() ? 1 : 0], 0x30, 0xCE, kCursor});
+    sprites_.compose({0xB7, kCursorY[st.on_no() ? 1 : 0], 0x30, 0xCE, kPointerSprite});
     sprites_.finalize();
 }
 

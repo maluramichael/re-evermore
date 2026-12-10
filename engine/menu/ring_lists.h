@@ -8,6 +8,9 @@
 
 namespace evermore::menu {
 
+// Die Ringplätze der Alchemie im WRAM: je Platz eine Formel, Bit 7 = leer.
+constexpr std::size_t kFormulaSlots = 0x0AD2, kFormulaSlotCount = 9;
+
 enum class RingOwner : std::uint8_t { Boy, Dog };
 
 // Angelegte Ausrüstung: je Platz ein Satz in Bank $C4 (0 = nichts), mit seiner Adresse im Arbeitsspeicher.

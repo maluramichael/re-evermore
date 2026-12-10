@@ -113,6 +113,10 @@ bool Vm::frame_op(std::uint8_t op) {
 // Sprünge und Schleifen.
 bool Vm::flow_op(std::uint8_t op) {
     switch (op) {
+        case 0x56:  // $D08791: Farbwahl der Alchemie-Symbole, im Menü ($0B27, hier ohne host) wirkungslos
+            if (host) return false;  // auf dem Feld ($91CD0B) noch ohne Nachbau
+            skip(2);
+            return true;
         case 0x2D:  // $D08782: zur Schleifenmarke
             jump(e.word(f::kAnimLoop));
             return true;

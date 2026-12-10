@@ -68,6 +68,44 @@ EVERMORE_TEST_DATA(ring_window_prefs_change_pattern_and_style) {
           "oben zurück, Start verlässt");
 }
 
+// "Alchemy Setup" ($63): was die Route nicht zeigt (sie kennt nur Flash): Blättern und volle Ringplätze.
+EVERMORE_TEST_DATA(alchemy_setup_scrolls_and_fills_slots) {
+    PageData d;
+    if (!load(rom_dir, d)) return;
+    const menu::RingRom tables(d.rom);
+    const Font font = read_font(d.rom, 0);
+    const PageContext c{d.rom, tables, font, d.wram};
+    for (std::uint32_t formula = 0; formula < 0x46; formula += 2) {  // alle als gelernt melden
+        const std::uint16_t at = peek_u16(d.rom, hirom_to_file(0xC502A1 + formula));
+        write_u16(d.wram, at, peek_u16(d.wram, at) | peek_u16(d.rom, hirom_to_file(0xC502E7 + formula)));
+    }
+    const auto slots = std::span(d.wram).subspan(0x0AD2, 9);
+    std::fill(slots.begin(), slots.end(), std::uint8_t{0xFF});
+    const auto page = make_alchemy_page();
+    page->build(c);
+    const auto cursor_y = [&] {
+        std::vector<SpriteDraw> out;
+        page->draw(c, out);
+        return out.front().y;
+    };
+    press(*page, c, Pad::B);
+    check(slots[8] == 0 && cursor_y() == 44, "B legt die erste Formel in den letzten Platz");
+    press(*page, c, Pad::B);
+    check(slots[8] == 0xFF, "noch einmal B nimmt sie heraus");
+    check(press(*page, c, Pad::Up).event == PageEvent::None, "über der ersten Zeile geht es nicht weiter");
+    for (int i = 0; i < 9; ++i) {
+        press(*page, c, Pad::B);
+        press(*page, c, Pad::Down);
+    }
+    const std::vector<std::uint8_t> full(slots.begin(), slots.end());
+    check(std::count(full.begin(), full.end(), 0xFF) == 0 && cursor_y() == 44 + 13 * 9, "neun Plätze, zehn Zeilen");
+    press(*page, c, Pad::B);
+    check(std::equal(full.begin(), full.end(), slots.begin()), "ist alles voll, ändert B nichts");
+    for (int i = 0; i < 40; ++i) press(*page, c, Pad::Down);
+    check(cursor_y() == 44 + 13 * 9 && press(*page, c, Pad::Down).event == PageEvent::None, "die Liste hat ein Ende");
+    check(press(*page, c, Pad::Y).event == PageEvent::Leave, "Y verlässt");
+}
+
 EVERMORE_TEST_DATA(ring_control_prefs_toggle_buttons) {
     PageData d;
     if (!load(rom_dir, d)) return;

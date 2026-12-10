@@ -13,6 +13,7 @@
 #include "script/main_loop.h"
 #include "script/ops.h"
 #include "script/text_box.h"
+#include "text/dialogue.h"
 
 namespace evermore {
 
@@ -46,7 +47,15 @@ ScriptMap::ScriptMap(Bytes rom, RoomLookup rooms, std::span<const std::uint8_t> 
     install_heal_op();
     vm_.choose = [this](std::uint16_t first) { return start_choice(first); };
     vm_.set_op(0x8C, [this](script::Vm& v) {  // SAVE_MENU ($8CE79B): Wort / 3 = Text mit dem Ort
-        open_save_menu(v.fetch16() / 3);
+        const int location = v.fetch16() / 3;
+        if (!save_ram_)
+            v.fail("Speichermenü ($8C) ohne Spielstände");
+        else
+            open_script_page(make_save_page(*save_ram_, text_raw(rom_, location), [this] { saved_(*save_ram_); }));
+        return true;
+    });
+    vm_.set_op(0x63, [this](script::Vm&) {  // ALCHEMY_SCREEN ($8CE376)
+        open_script_page(make_alchemy_page());
         return true;
     });
     vm_.set_op(0x7F, [this](script::Vm& v) {  // NAME_INPUT ($8CE57B): Operand 0 Junge, 3 Hund

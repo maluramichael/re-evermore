@@ -16,4 +16,17 @@ name Rex limit=900
 shot hund-benannt
 press b until frames 120
 shot danach
-# Weiter: Alchemie-Unterricht, Befehl $63 ALCHEMY_SCREEN bei $95DEAA (noch ohne Nachbau), der Lauf endet hier.
+# Der Alchemie-Unterricht öffnet Befehl $63 (scene/page_alchemy). B legt Flash in den letzten Ringplatz:
+# Wort $0ADA = Formel $1E, darüber die Karte $51.
+press b until word 0ada 20766 limit=4000
+wait frames 30
+shot alchemie
+# Noch einmal B nimmt sie heraus ($51FF), ein drittes Mal legt sie wieder hinein.
+press b until word 0ada 20991 limit=300
+wait frames 30
+shot alchemie-leer
+press b until word 0ada 20766 limit=300
+press y until frames 3
+press b until control limit=4000
+shot unterricht-ende
+# Weiter: Strongheart und der Markt (.local/guides/LOESUNG.txt), noch ohne Route.

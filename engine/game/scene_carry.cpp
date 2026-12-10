@@ -4,6 +4,7 @@
 #include <cstddef>
 
 #include "core/bytes.h"
+#include "menu/ring_lists.h"
 #include "scene/fight.h"
 #include "scene/hud.h"
 #include "script/memory.h"
@@ -17,7 +18,6 @@ constexpr std::uint32_t kDefaultDogName = 0xC50713;  // "The Dog", mit 0 abgesch
 // Fensteroptionen ($0B15 Muster in Bank $C4, $0B17 Rahmenstil), wie der Titel sie setzt (Orakel ab Prüfpunkt 13).
 constexpr std::uint16_t kDefaultWindowPattern = 0x1FE4;
 // Die neun Plätze der Alchemie ($0AD2-$0ADA), $FF = leer; mit Nullen stünde dort neunmal die erste Formel.
-constexpr std::size_t kFormulaSlots = 0x0AD2, kFormulaSlotCount = 9;
 
 }  // namespace
 
@@ -37,7 +37,7 @@ std::shared_ptr<const SceneCarry> carry_from_title(const BootScene& boot, Bytes 
     write_u16(c->memory, script::kMainLoads, 1);
     write_u16(c->memory, script::kWindowPatternOption, kDefaultWindowPattern);
     write_u16(c->memory, script::kWindowStyleOption, 0);
-    std::fill_n(c->memory.begin() + kFormulaSlots, kFormulaSlotCount, std::uint8_t{0xFF});
+    std::fill_n(c->memory.begin() + menu::kFormulaSlots, menu::kFormulaSlotCount, std::uint8_t{0xFF});
     // Das neue Spiel benennt den Hund beim Verlassen des Titels (Orakel: $7E2234 leer an Prüfpunkt 17, gesetzt an 18);
     // wer einen Spielstand lädt, bekommt dessen Namen.
     for (std::size_t i = 0; i + 1 < kNameBuffer; ++i) {

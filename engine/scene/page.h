@@ -88,6 +88,12 @@ struct PageStep {
     std::uint16_t apu_param = 0;  // dessen Y
 };
 
+// Was Speichermenü und Alchemy Setup gemeinsam haben: die Knopfhilfe oben rechts, Klänge und Tastengruppen.
+constexpr std::uint32_t kPageExitIcon = 0xCD40EC;
+constexpr std::uint8_t kPageIconAttr = 0x38, kPageMoveSound = 0x03, kPagePickSound = 0x12;
+constexpr int kPageIconRow = 0x0E, kPageLeftIcon = 0xA0, kPageRightIcon = 0xD2;
+constexpr std::uint16_t kPageKeys = 0xDF00, kPageBack = 0x0A00, kPageOn = 0x0500, kPageAllKeys = 0xFFF0;
+
 class Page {
 public:
     virtual ~Page() = default;
@@ -116,6 +122,9 @@ std::unique_ptr<Page> make_control_prefs_page();
 std::unique_ptr<Page> make_action_page();
 // Speichermenü ($8C): schreibt in sram, ruft danach saved. location: Ort mit abschließender 0.
 std::unique_ptr<Page> make_save_page(Sram& sram, std::vector<std::uint8_t> location, std::function<void()> saved);
+
+// "Alchemy Setup" ($63): legt gelernte Formeln in die Ringplätze.
+std::unique_ptr<Page> make_alchemy_page();
 
 // Bausteine der Seiten (page.cpp).
 
