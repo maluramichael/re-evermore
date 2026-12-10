@@ -445,6 +445,14 @@ EVERMORE_TEST_DATA(text_second_language) {
             wrong += translated(0xC50000u + rom_u16(base, entry)) != expected;
         }
         check(wrong == 0, name + ": 162 Namen, falsch " + std::to_string(wrong));
+        // Formelnamen und -beschreibungen ($C5:036F, $C5:03B7), Waffenbeschreibungen ($C5:0060, davor "keine Waffe").
+        int missing = 0;
+        for (const auto& [table, count] : {std::pair{0x5036Fu, 35u}, {0x503B7u, 35u}, {0x50060u, 12u}})
+            for (std::uint32_t i = 0; i < count; ++i)
+                missing += translated(0xC50000u + rom_u16(base, table + 2 * i)).empty();
+        check(missing == 0, name + ": Namen und Beschreibungen ohne Gegenstück " + std::to_string(missing));
+        // Gegnernamen (Zielwahl): "Guardbot" bei $C5:16E6.
+        check(translated(0xC516E6) != "Guardbot" && !translated(0xC516E6).empty(), name + ": Gegnername");
         check(translated(0xC51F79) != "Window Prefs" && !translated(0xC51F79).empty(), name + ": Menütitel");
         if (name == "german") check(translated(0xC52210) == "Spiel sichern!", "deutsch: Speicherseite");
         text_language() = nullptr;

@@ -107,9 +107,12 @@ public:
 private:
     static void heading(const PageContext& c, const Who& who, TextWindow& w) {
         const std::vector<std::uint8_t> name = page_ram_text(c.wram, who.name);
-        page_print(c, w, name);
         const std::uint8_t last = name.size() > 1 ? name[name.size() - 2] : 0;
-        page_print_rom(c, w, last == 's' || last == 'S' ? kStatsAfterS : kStats);
+        const auto label = page_rom_text(c.rom, 0xC50000U + (last == 's' || last == 'S' ? kStatsAfterS : kStats));
+        const bool leads = label.size() > 1 && label[label.size() - 2] == ' ';  // französisch "Stats de " + Name
+        if (leads) page_print(c, w, label);
+        page_print(c, w, name);
+        if (!leads) page_print(c, w, label);
     }
 
     // Linke Spalte: Beschriftungen, die vier Geldsorten, dann HP, Stufe, Erfahrung und der Rest zur nächsten Stufe.

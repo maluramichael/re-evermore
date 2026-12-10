@@ -4,6 +4,7 @@
 
 #include "scene/actors.h"
 #include "scene/pad.h"
+#include "text/language.h"
 
 namespace evermore {
 namespace {
@@ -97,11 +98,12 @@ std::vector<SpriteDraw> FieldTarget::draws(Bytes wram) {
 std::vector<std::uint8_t> FieldTarget::title(Bytes wram) const {
     // Werteblock +0: Langzeiger auf den Namen ($8C8D91).
     const std::uint16_t stats = field(wram, target_, ActorWord::Stats);
-    std::size_t at = hirom_to_file(peek_u24(rom_, hirom_to_file(kStatsBank + stats)));
+    const std::uint32_t name = peek_u24(rom_, hirom_to_file(kStatsBank + stats));
+    std::size_t at = hirom_to_file(name);
     std::vector<std::uint8_t> out;
     for (; at < rom_.size() && out.size() < kNameLimit && rom_[at] != 0; ++at) out.push_back(rom_[at]);
     out.push_back(0);
-    return out;
+    return localized(std::move(out), name);
 }
 
 }  // namespace evermore

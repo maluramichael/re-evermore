@@ -29,7 +29,7 @@ public:
     void build(const PageContext& c) override {
         screen_ = {};
         screen_.frames = {{1, 4, 30, 12}, {1, 16, 30, 10}};
-        screen_.windows = {page_window(PageSlot::Title, 1, 2, 14, 3, 7), page_window(PageSlot::Fifth, 17, 2, 15, 2),
+        screen_.windows = {page_heading(), page_window(PageSlot::Fifth, 17, 2, 15, 2),
                            page_window(PageSlot::Sixth, 19, 2, 28, 6, 3)};
         palettes_ = {{5, 0xA990}};
         page_print_rom(c, screen_.windows[0].text, kTitle);

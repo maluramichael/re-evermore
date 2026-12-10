@@ -130,6 +130,8 @@ std::unique_ptr<Page> make_alchemy_page();
 
 // Fenster wie die Seiten sie anlegen: ohne eigenen Rahmen, Leerzeichen 4, Abstand 1, Rand 0, Muster leer.
 PageWindow page_window(PageSlot slot, int row, int col, int width, int height, int top = 0, int line_gap = 1);
+// Titelfenster der Seiten; in einer anderen Sprache breiter ("Preferencias de Control").
+PageWindow page_heading();
 // Nullterminierter Text der ROM bzw. des WRAM (mit der Null); höchstens 256 Byte.
 std::vector<std::uint8_t> page_rom_text(Bytes rom, std::uint32_t snes);
 std::vector<std::uint8_t> page_ram_text(Bytes wram, std::size_t at);

@@ -43,6 +43,10 @@ PageWindow page_window(PageSlot slot, int row, int col, int width, int height, i
     return {slot, row, col, menu_window(width, height, top, line_gap)};
 }
 
+PageWindow page_heading() {
+    return page_window(PageSlot::Title, 1, 2, text_language() ? 22 : 14, 3, 7);
+}
+
 std::vector<std::uint8_t> page_rom_text(Bytes rom, std::uint32_t snes) {
     std::vector<std::uint8_t> out;
     for (std::size_t at = hirom_to_file(snes); at < rom.size() && out.size() < kTextLimit && rom[at] != 0; ++at)

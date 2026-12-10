@@ -94,7 +94,7 @@ private:
         screen_ = {};
         screen_.frames = {{1, 4, 20, 4},  {1, 8, 20, 4},  {1, 12, 20, 4},
                           {1, 16, 20, 4}, {1, 20, 30, 6}, {21, 4, 10, 16}};
-        screen_.windows = {page_window(PageSlot::Title, 1, 2, 14, 3, 7)};
+        screen_.windows = {page_heading()};
         for (int i = 0; i < kRows; ++i)
             screen_.windows.push_back(page_window(kRowSlots[static_cast<std::size_t>(i)], 5 + 4 * i, 4, 16, 2, 2));
         screen_.windows.push_back(page_window(PageSlot::Sixth, 21, 2, 28, 4));

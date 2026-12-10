@@ -29,7 +29,7 @@ public:
         screen_ = {};
         screen_.frames = {{1, 4, 30, 13}, {1, 17, 30, 9}};
         screen_.preview = PageFrame{4, 7, 24, 2};
-        screen_.windows = {page_window(PageSlot::Title, 1, 2, 14, 3, 7), page_window(PageSlot::Second, 18, 2, 28, 7)};
+        screen_.windows = {page_heading(), page_window(PageSlot::Second, 18, 2, 28, 7)};
         palettes_ = {{5, 0xA990}};
         page_print_rom(c, screen_.windows[0].text, kTitle);
         page_print_rom(c, screen_.windows[1].text, kHelp);

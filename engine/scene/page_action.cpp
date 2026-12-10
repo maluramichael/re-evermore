@@ -40,7 +40,7 @@ public:
         screen_ = {};
         screen_.menu_colors = true;
         screen_.frames = {{1, 4, 26, 9}, {1, 13, 26, 9}, {1, 22, 30, 4}, {27, 4, 4, 9}, {27, 13, 4, 9}};
-        screen_.windows = {page_window(PageSlot::Title, 1, 2, 14, 3, 7), page_window(PageSlot::Second, 23, 2, 28, 2, 2),
+        screen_.windows = {page_heading(), page_window(PageSlot::Second, 23, 2, 28, 2, 2),
                            page_window(PageSlot::Third, 5, 28, 2, 7, 0),
                            page_window(PageSlot::Fourth, 14, 28, 2, 7, 0)};
         palettes_ = {{0, 0xAA70}, {1, 0xA8D0}, {4, 0xA990}};
