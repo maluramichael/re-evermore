@@ -1,8 +1,7 @@
 # Aus der Hütte nach dem Aufwachen (S13): hinaus ins Dorf (Karte 37), zum Mann vor Fire Eyes' Hütte, ansprechen.
 # Die Wege findet goto selbst (Karte mit "mapshot <name>" ansehen, Koordinaten am Gitter ablesen: fein alle 64,
 # kräftig alle 256 Kartenpixel; Ausgänge orange, Knopfauslöser violett).
-# Danach kommt das Gespräch mit Fire Eyes und die Eingabe des Hundenamens (Befehl $7F NAME_INPUT, noch ohne Nachbau):
-# der Lauf endet vor dem Gespräch, bis das Ziel nachgebaut ist.
+# Danach das Gespräch mit Fire Eyes und die Eingabe des Hundenamens (Befehl $7F NAME_INPUT, scene/script_map_naming).
 step 13
 goto 672 282 limit=900
 press b until control limit=2000
@@ -10,3 +9,11 @@ goto 520 712 limit=1500
 press up until frames 3
 press b until frames 3
 shot mann
+press b until name-entry limit=3000
+wait frames 40
+shot hundename
+name Rex limit=900
+shot hund-benannt
+press b until frames 120
+shot danach
+# Weiter: Alchemie-Unterricht, Befehl $63 ALCHEMY_SCREEN bei $95DEAA (noch ohne Nachbau), der Lauf endet hier.

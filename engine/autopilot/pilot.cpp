@@ -103,7 +103,7 @@ bool Pilot::holds(const Condition& c, const game::Flow& flow) const {
         case Condition::Kind::PressStart:
             return scene.kind() == game::SceneKind::Boot && !flow.film_running();
         case Condition::Kind::NameEntry:
-            return scene.kind() == game::SceneKind::NameEntry;
+            return scene.kind() == game::SceneKind::NameEntry || (map && map->name_input());
         case Condition::Kind::Control:
             return map && in_control(*map);
         case Condition::Kind::Map:
@@ -161,11 +161,17 @@ Buttons Pilot::drive(const game::Flow& flow) {
 
 // Cursor im Raster zum Zeichen fahren, B setzt es, am Ende START (scene/name_entry.h).
 Buttons Pilot::name_entry(const game::Flow& flow) {
-    if (flow.scene().kind() != game::SceneKind::NameEntry) {
+    const game::Scene& scene = flow.scene();
+    const ScriptMap* map = map_of(scene);
+    const NameEntryState* open = scene.kind() == game::SceneKind::NameEntry
+                                     ? &static_cast<const game::NameStage&>(scene).scene().logic()
+                                 : map ? map->name_input()
+                                       : nullptr;
+    if (!open) {
         if (phase_ == 0) failure_ = "die Namenseingabe ist nicht offen";
         return std::nullopt;
     }
-    const NameEntryState& state = static_cast<const game::NameStage&>(flow.scene()).scene().logic();
+    const NameEntryState& state = *open;
     if (const Buttons held = tapping()) return held;
     if (!state.cursors_visible()) return kIdle;
     const std::vector<std::uint8_t>& typed = state.name();

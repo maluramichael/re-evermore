@@ -60,7 +60,7 @@ mit Koordinaten im Lauf-Protokoll. So entsteht eine Route aus den Schritten der 
 | `06_flucht` | zweite Welle, Fluchtkapsel, Flug, Absturz, Dschungel, ein paar Schritte | S9, S10 | 25754 |
 | `07_raptoren` | Weg aus dem südlichen Dschungel, Karte der Raptoren bis zur Kontrolle | S11 | 27093 |
 | `08_dorf` | Hinterhalt der Raptoren bis zur Niederlage, Dorf, Speichern mit "Sure", Kontrolle | S12 | 52886 |
-| `09_huette` | aus der Hütte ins Dorf (Karte 37), zum Mann vor Fire Eyes' Hütte, Ansprechen | S13 | 53744 |
+| `09_huette` | aus der Hütte ins Dorf (Karte 37), zum Mann vor Fire Eyes' Hütte, Ansprechen, Hund benennen ("Rex") | S13 | 53744 |
 
 Der ganze Lauf braucht rund 10 Sekunden, auf einem voll ausgelasteten Rechner mehrere Minuten. Hilfen: keine. God-Mode ist im Test eingeschaltet und hat nie eingegriffen; im Hinterhalt, dessen Niederlage zur Geschichte gehört, fängt er niemanden ab.
 

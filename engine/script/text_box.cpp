@@ -3,6 +3,8 @@
 #include <array>
 #include <utility>
 
+#include "script/memory.h"
+
 namespace evermore::script {
 
 namespace {
@@ -188,6 +190,16 @@ void close_message_window(Vm& vm, ScriptHost& host) {
     if (!(vm.r16(window_at(0) + kTextState) & 2)) return;
     vm.w16(window_at(0) + kTextState, 0);
     host.clear_text();
+}
+
+std::array<std::string, 0x30> character_names(std::span<const std::uint8_t> mem) {
+    constexpr std::size_t kNameBytes = kDogName - kBoyName;
+    std::array<std::string, 0x30> names;
+    const std::uint16_t at[] = {kBoyName, kDogName};
+    for (std::size_t n = 0; n < 2; ++n)
+        for (std::size_t i = 0; i + 1 < kNameBytes && mem[at[n] + i] != 0; ++i)
+            names[n + 1] += static_cast<char>(mem[at[n] + i]);
+    return names;
 }
 
 }  // namespace evermore::script

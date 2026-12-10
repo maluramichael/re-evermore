@@ -49,6 +49,10 @@ ScriptMap::ScriptMap(Bytes rom, RoomLookup rooms, std::span<const std::uint8_t> 
         open_save_menu(v.fetch16() / 3);
         return true;
     });
+    vm_.set_op(0x7F, [this](script::Vm& v) {  // NAME_INPUT ($8CE57B): Operand 0 Junge, 3 Hund
+        open_name_input(v.fetch16());
+        return true;
+    });
     actors_.grid = [this] { return grid(); };
 }
 
@@ -88,7 +92,7 @@ MapHandover ScriptMap::handover() const {
 
 std::unique_ptr<ScriptMap> ScriptMap::copy() const {
     // Ein Flug unterbricht den Läufer ebenfalls (vm_.suspended()). Das Game Over spielt FieldStage nach.
-    if (!waits_.empty() || writer_ || pass_rest_ || page_ || target_ || over_ || vm_.suspended() || !field_)
+    if (!waits_.empty() || writer_ || pass_rest_ || page_ || target_ || over_ || naming_ || vm_.suspended() || !field_)
         return nullptr;
     std::unique_ptr<ScriptMap> c(new ScriptMap(rom_, rooms_, vm_.mem, out_, frame_));
     c->vm_.copy_state(vm_);
@@ -141,6 +145,7 @@ void ScriptMap::compose() {
 void ScriptMap::step(std::uint16_t buttons) {
     buttons_ = buttons;
     ++frame_;
+    if (naming_) return name_input_frame();
     // NMI am Bildanfang: was das vorige Bild in die Warteschlangen gestellt hat, geht ins VRAM, die Schatten in
     // die Register; das ist das Bild F. Beim Lied laden ist der NMI aus, die PPU behält das alte Bild.
     if (nmi_) {

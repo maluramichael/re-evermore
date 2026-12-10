@@ -33,6 +33,7 @@
 #include "scene/game_over.h"
 #include "scene/game_over_snes.h"
 #include "scene/map_snes.h"
+#include "scene/name_entry_snes.h"
 #include "scene/page_snes.h"
 #include "scene/ring_snes.h"
 #include "scene/sound_command.h"
@@ -48,8 +49,7 @@ namespace evermore {
 
 // Was eine Szene mit Karte der nächsten außer dem Spielzustand hinterlässt: die Karte, wie sie steht, die SNES-Ausgabe
 // samt ihren Resten und Warteschlangen, die Textanzeige und das zuletzt gezeigte Bild. Das Original räumt beim
-// Szenenwechsel nichts auf: ein Fenster, das ein Skript im letzten Durchlauf schließt, ist erst nach dem nächsten NMI
-// aus dem Bild.
+// Szenenwechsel nichts auf (ein im letzten Durchlauf geschlossenes Fenster ist erst nach dem nächsten NMI weg).
 struct MapHandover {
     Field field;
     MapSnes out;
@@ -79,14 +79,13 @@ public:
 
     // Leer im Spiel. Läuft auch einmal beim Start eines Flugs ($0E72 = Art), vor dessen Aufbau.
     PassSeam before_figures;
-    // Ein Bild weiter; buttons: Pad-Bits (scene/pad.h). Ohne Spielerfigur beenden sie nur Pausen und Knopfwarten im
-    // Text.
+    // Ein Bild weiter; buttons: Pad-Bits (scene/pad.h). Ohne Spielerfigur beenden sie nur Pausen und Knopfwarten.
     void step(std::uint16_t buttons);
     int frame() const { return frame_; }
-    // Der Flug der Fluchtkapsel läuft ($99, scene/script_map_flight.cpp): die Karte steht, je Bild ein Durchlauf.
+    // Flug der Fluchtkapsel ($99, script_map_flight.cpp): die Karte steht, je Bild ein Durchlauf; flight() ist er.
     bool flying() const { return flight_.has_value(); }
-    // Der laufende Flug, sonst nullptr.
     const Flight* flight() const { return flight_ ? &*flight_ : nullptr; }
+    const NameEntryState* name_input() const { return naming_ ? &naming_->logic() : nullptr; }  // Skript $7F
     // Das Game Over nach dem Tod des Jungen, sonst nullptr; mit Phase Done ist die Karte zu Ende.
     const GameOver* game_over() const { return over_ ? &*over_ : nullptr; }
     const script::Vm& script() const { return vm_; }
@@ -116,8 +115,7 @@ public:
     const PpuState& ppu() const { return shown_; }
     // Karte, Ausgabe und Textanzeige am Ende des letzten Durchlaufs, vor dem NMI, der ihn ins Bild bringt.
     MapHandover handover() const;
-    // Gleiche Szene noch einmal, nullptr, solange ein Befehl auf Bilder wartet oder ein Text läuft: was dann noch
-    // aussteht, zeigt auf diese Szene.
+    // Gleiche Szene noch einmal, nullptr, solange ein Befehl auf Bilder wartet oder ein Text läuft (zeigt auf diese).
     std::unique_ptr<ScriptMap> copy() const;
     void set_save_ram(const Sram& ram, std::function<void(const Sram&)> saved);
 
@@ -156,8 +154,7 @@ protected:
     void load_map(int map, FieldCarry carry, std::span<const std::uint8_t> vram_before);
     void compose();
 
-    // Kollisionsraster, solange noch keine Karte geladen ist (das neue Spiel stellt Junge und Hund auf das Raster der
-    // Karte davor).
+    // Kollisionsraster vor dem Laden der Karte (das neue Spiel stellt Junge und Hund auf das der Karte davor).
     struct GridBefore {
         std::vector<std::uint16_t> cells;
         std::vector<Stamp> stamps;
@@ -209,6 +206,8 @@ private:
     void flight_frame();
     void leave_flight();
     void restore_after_flight(int box);
+    void open_name_input(std::uint16_t operand);  // $7F (script_map_naming.cpp), der Befehl wartet bis zum Ende
+    void name_input_frame();
     void search_paths();
     // Tod (script_map_death.cpp): Heilbefehl $95, Beginn und je Bild ein Schritt des Game Over.
     void install_heal_op();
@@ -270,8 +269,7 @@ private:
         KeyRepeat repeat{0xDF00};
     };
     std::optional<Choosing> choosing_;
-    // Speichermenü ($8C), eigene Kopie der Spielstände: so spielt ein Schnappschuss das Speichern gleich nach; saved_
-    // gibt den Stand nach außen.
+    // Speichermenü ($8C), eigene Kopie der Spielstände (Schnappschüsse spielen das Speichern nach); saved_: nach außen.
     std::optional<Sram> save_ram_;
     std::uint8_t sound_option_ = 1;  // $306000 auch ohne Spielstände: die Seite Control Prefs zeigt und schaltet es
     std::function<void(const Sram&)> saved_;
@@ -281,6 +279,8 @@ private:
     const FlightData* flight_data_ = nullptr;  // nur mit Spielerfigur
     std::optional<Flight> flight_;
     std::optional<FlightSnes> flight_out_;  // mit flight_ gesetzt
+    std::optional<NameEntryScene> naming_;
+    std::uint16_t naming_buffer_ = 0;  // Namenspuffer der laufenden Eingabe im Speicher der VM
     std::optional<GameOver> over_;
     std::optional<GameOverSnes> over_out_;  // mit over_ gesetzt, außer ohne Bild beim Tod
     int clear_waits_ = 0;

@@ -10,11 +10,10 @@ namespace {
 // Anzeigeliste und im nächsten der Aufbau.
 constexpr int kLastStep = 15, kBlankStep = 16, kClearStep = 17, kBuildStep = 18;
 constexpr std::uint8_t kBlank = 0x8F;
-constexpr std::uint16_t kFadeIn = 0x800F;  // $0B83: bis Helligkeit 15
 
 void start_fade_in(script::Vm& vm) {
     vm.mem[script::kBrightness] = 0;
-    vm.w16(script::kFadeRequest, kFadeIn);
+    vm.w16(script::kFadeRequest, script::kFadeInRequest);
 }
 
 }  // namespace

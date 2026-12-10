@@ -122,8 +122,9 @@ constexpr std::uint16_t kBoyName = 0x2210, kDogName = 0x2234;
 constexpr std::uint16_t kBoyPractice = 0x0ADD, kDogPractice = 0x0B07;
 
 // Helligkeit ($8EE5AE)
-constexpr std::uint16_t kBrightness = 0x0106;   // Schatten von INIDISP
-constexpr std::uint16_t kFadeRequest = 0x0B83;  // Bit 15 = Blende läuft, unteres Byte = Ziel
+constexpr std::uint16_t kBrightness = 0x0106;     // Schatten von INIDISP
+constexpr std::uint16_t kFadeRequest = 0x0B83;    // Bit 15 = Blende läuft, unteres Byte = Ziel
+constexpr std::uint16_t kFadeInRequest = 0x800F;  // $0B83: einblenden bis Helligkeit 15
 constexpr std::uint16_t kFadeMax = 0x0B8B;
 constexpr std::uint16_t kFadeRunning = 0x8000;                       // Bit 15 von $0B83
 constexpr std::uint8_t kForcedBlank = 0x80, kFullBrightness = 0x0F;  // INIDISP

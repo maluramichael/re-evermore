@@ -24,6 +24,7 @@ class PageSnes {
 public:
     // menu und rom müssen länger leben.
     PageSnes(const NameEntryData& menu, Bytes rom) : menu_(&menu), rom_(rom) {}
+    const NameEntryData& menu() const { return *menu_; }
 
     // $8CB2EA, $8CBB0A auf dem Bild, das die PPU zeigt.
     void enter(const PpuState& shown);

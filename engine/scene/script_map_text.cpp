@@ -87,7 +87,7 @@ void ScriptMap::open_pass() {
 void ScriptMap::show_text(int id) {
     // $8CA198: der Setzer läuft im Befehl; je Pause, langsamer Glyphe und Bild im Warten ein innerer Durchlauf.
     sync_text_from_vm();
-    writer_.emplace(text_.window, font_, text_raw(rom_, id), std::array<std::string, 0x30>{}, true);
+    writer_.emplace(text_.window, font_, text_raw(rom_, id), script::character_names(vm_.mem), true);
     pause_left_ = 0;
     clear_waits_ = 0;
     button_wait_.reset();
@@ -99,7 +99,7 @@ void ScriptMap::show_text(int id) {
 void ScriptMap::show_message(int id) {
     // $8CA198 aus $8CC7F9: der Text steht in einem Zug; Pausen und langsame Glyphen haben Meldungen nicht.
     text_box();
-    TextWriter writer(text_.window, font_, text_raw(rom_, id), std::array<std::string, 0x30>{}, true);
+    TextWriter writer(text_.window, font_, text_raw(rom_, id), script::character_names(vm_.mem), true);
     TextStop stop = writer.next();
     while (stop == TextStop::Pause && writer.pause_frames() == 0) stop = writer.next();
     sync_text_to_vm();

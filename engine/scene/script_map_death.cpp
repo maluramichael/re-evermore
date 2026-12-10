@@ -29,7 +29,6 @@ constexpr std::uint16_t kRetry = 0x0040;
 constexpr std::uint32_t kDogUnnamed = 0xC5071B, kText = 0xC50723;  // "his dog", "Sadly, ... never came back..."
 constexpr std::uint16_t kBoyPose = 0x47FA, kDogPose = 0x1449;      // Aktion bzw. Zeiger darauf ($8EE2CD, $8EE2E0)
 constexpr std::uint16_t kGameOverSong = 0x17;                      // $8C85E7, $0E4D zählt eins mehr
-constexpr std::size_t kNameBytes = script::kDogName - script::kBoyName;
 
 // Fensterstruktur $034D, wie $8EE254-$8EE2A5 sie setzt: Spalte 3, Zeile 4, 26 mal 10 Kacheln, ohne Rahmen, aufgebaut.
 struct Field16 {
@@ -67,12 +66,6 @@ std::vector<std::uint8_t> text_at(Bytes rom, std::uint32_t address) {
         }
     }
     return out;
-}
-
-std::string name_at(std::span<const std::uint8_t> memory, std::size_t at) {
-    std::string name;
-    for (std::size_t i = 0; i + 1 < kNameBytes && memory[at + i] != 0; ++i) name += static_cast<char>(memory[at + i]);
-    return name;
 }
 
 }  // namespace
@@ -165,10 +158,7 @@ void ScriptMap::lay_down() {
     actors_.pose(vm_, script::kBoyEntity, kBoyPose);
     actors_.pose(vm_, script::kDogEntity, vm_.r16(kDogPose));
     play_figure_sounds();
-    std::array<std::string, 0x30> names{};
-    names[1] = name_at(vm_.mem, script::kBoyName);
-    names[2] = name_at(vm_.mem, script::kDogName);
-    writer_.emplace(text_.window, font_, text_at(rom_, kText), std::move(names), true);
+    writer_.emplace(text_.window, font_, text_at(rom_, kText), script::character_names(vm_.mem), true);
 }
 
 void ScriptMap::game_over_frame() {

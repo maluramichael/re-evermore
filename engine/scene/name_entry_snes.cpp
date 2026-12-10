@@ -83,6 +83,7 @@ NameEntrySnes::NameEntrySnes(const NameEntryData& data, const PpuState& start)
 void NameEntrySnes::setup(const NameEntryState& st) {
     // Aus dem Titel zuerst die Grundlage; aus dem Lademenü steht sie schon (auch dessen Textpalette bleibt).
     if (st.from() == NameEntryState::From::Title) menu_base_setup(d_, ppu_, writer_);
+    if (st.from() == NameEntryState::From::Field) menu_screen_setup(d_, ppu_, writer_);  // $8CBB0A
     menu_scroll(sh_);
     // $8D8000: Rahmen in den Spiegel, vier Fenster, Texte und Raster. Das Spiel zeichnet über mehrere Bilder (so
     // lange rechnet die CPU, alles in der Zwangsaustastung); hier entsteht der Endstand in einem Bild.

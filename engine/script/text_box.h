@@ -2,7 +2,10 @@
 // Textfenster der Skripte: die Fensterstruktur $034D (+ Nummer * $2C) im Speicher der VM, wie MSGBOX ($47) und
 // CLEAR_TEXT ($55) sie setzen. Felder wie engine/text/window.h (TextWindow) mit ihrem Versatz; das Setzen des
 // Texts selbst macht die Szene mit text/window.h. Herleitung: secret-of-evermore-re docs/text.md.
+#include <array>
 #include <cstdint>
+#include <span>
+#include <string>
 
 #include "script/host.h"
 #include "script/vm.h"
@@ -68,5 +71,8 @@ enum class MessageStep : std::uint8_t { None, Show, Close };
 MessageStep step_messages(Vm& vm);
 void show_current_message(Vm& vm, ScriptHost& host);  // $8CC826: Fensterfelder, host.show_message(id)
 void close_message_window(Vm& vm, ScriptHost& host);  // $8CB1AC ab $8CB1B4
+
+// Ersatztexte der Namenscodes im Text: 0x81 Junge ($2210), 0x82 Hund ($2234), je als Zeichenkette im Speicher der VM.
+std::array<std::string, 0x30> character_names(std::span<const std::uint8_t> mem);
 
 }  // namespace evermore::script

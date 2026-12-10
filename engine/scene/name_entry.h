@@ -77,8 +77,9 @@ public:
     enum class Who : std::uint8_t { Boy, Dog };
     // Woher: aus dem Titel ($808C02: Grundlage $808CAD, $8D8000, Musik, Sprites und Einblenden kSpritesAfter Bilder
     // nach dem Aufbau) oder aus dem Lademenü mit "New Game" ($8DCBB3: nur $8CB3B2 und $8D8000, die Grundlage und
-    // die Textpalette des Menüs bleiben, keine Musik, kSpritesAfterMenu).
-    enum class From : std::uint8_t { Title, LoadMenu };
+    // die Textpalette des Menüs bleiben, keine Musik, kSpritesAfterMenu). Aus dem Feld (NAME_INPUT $7F, $8CE57B):
+    // Menübild $8CBB0A und $8D8000 auf der Karte, wie aus dem Lademenü getaktet.
+    enum class From : std::uint8_t { Title, LoadMenu, Field };
 
     // Takt, gemessen am Orakel (Mesen, Europa-ROM, PAL).
     static constexpr int kSpritesAfter = 100;

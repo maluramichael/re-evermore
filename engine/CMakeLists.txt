@@ -32,7 +32,7 @@ add_library(evermore_engine STATIC
   scene/intro.cpp scene/intro.h scene/text_screen.h scene/text_screen_snes.cpp scene/text_screen_snes.h
   scene/script_map.cpp scene/script_map_load.cpp scene/script_map_host.cpp scene/script_map.h
   scene/map_snes.cpp scene/map_snes.h
-  scene/field_ring.cpp scene/field_ring.h scene/ring_snes.cpp scene/ring_snes.h scene/script_map_ring.cpp scene/script_map_flight.cpp scene/script_map_text.cpp
+  scene/field_ring.cpp scene/field_ring.h scene/ring_snes.cpp scene/ring_snes.h scene/script_map_ring.cpp scene/script_map_flight.cpp scene/script_map_naming.cpp scene/script_map_text.cpp
   scene/flight.cpp scene/flight_data.cpp scene/flight.h scene/flight_snes.cpp scene/flight_snes.h
   scene/field_target.cpp scene/field_target.h scene/field_page.cpp scene/field_page.h
   scene/page.cpp scene/page.h scene/page_snes.cpp scene/page_snes.h scene/page_status.cpp
