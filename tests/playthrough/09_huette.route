@@ -21,11 +21,10 @@ shot danach
 press b until word 0ada 20766 limit=4000
 wait frames 30
 shot alchemie
-# Noch einmal B nimmt sie heraus ($51FF), ein drittes Mal legt sie wieder hinein.
+# Noch einmal B nimmt sie heraus ($51FF). So verlässt man den Unterricht auch im Original-Mitschnitt: kein Platz belegt.
 press b until word 0ada 20991 limit=300
 wait frames 30
 shot alchemie-leer
-press b until word 0ada 20766 limit=300
 press y until frames 3
 press b until control limit=4000
 shot unterricht-ende
