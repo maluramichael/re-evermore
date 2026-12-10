@@ -174,8 +174,14 @@ whose neighbouring bytes match best, and decodes with that ROM's own follower ta
 $8CD199). Measured over all scripts, including those only reached by a call, every text command resolves. Code, maps,
 scripts and the font stay English. The VM remembers where it read each id (`script::Vm::fetch_text`), so the language
 can change while the game runs; text already on screen stays. The save location stays English so the `.srm` does not
-depend on the language. Not yet translated: menu and status strings, item and alchemy names, map names, name entry.
-The US ROM uses another codec and is not a language source.
+depend on the language.
+
+Menu strings and names (items, weapons, formulas, descriptions) are one block of zero-terminated strings in bank $C5
+(Europe and Germany) or $C4 (France, Spain), in the same order in every release. `translated` pairs
+them once per language, counting from the title "Window Prefs" in both directions; every reader of such a string asks
+it with the Europe address (`page_rom_text`, `RingRom::name`, `localized` for the strings `GameData` keeps). The test
+checks all 162 ring entry names against each language ROM's own table. Not translated: labels drawn as graphics, the
+default dog name (it goes into the save). The US ROM uses another codec and is not a language source.
 
 ## Widescreen (scene/wide_view, gfx/wide_layout)
 

@@ -9,8 +9,6 @@ namespace evermore {
 namespace {
 
 // ROM-Adressen der Namenseingabe (SNES-Adressen, HiROM).
-constexpr std::uint32_t kTitleText = 0xC52065;  // "Enter Character Name"
-constexpr std::uint32_t kHelpText = 0xC5207A;
 constexpr std::uint32_t kDefaultBoy = 0xC50711;
 constexpr std::uint32_t kDefaultDog = 0xC50712;
 constexpr std::uint32_t kBorderTiles = 0xC42534;  // 0x80 Byte
@@ -87,8 +85,8 @@ NameEntryData extract_name_entry(Bytes rom) {
     d.chars = name_chars(rom);
     if (d.chars.size() != kNameGridCells)
         throw std::runtime_error("Namenseingabe: Zeichenraster $8C:B9B9 hat nicht 72 Codes");
-    d.title_text = rom_cstr(rom, rom_offset(kTitleText), true);
-    d.help_text = rom_cstr(rom, rom_offset(kHelpText), true);
+    d.title_text = rom_cstr(rom, rom_offset(kNameTitleText), true);
+    d.help_text = rom_cstr(rom, rom_offset(kNameHelpText), true);
     d.default_boy = rom_cstr(rom, rom_offset(kDefaultBoy));
     d.default_dog = rom_cstr(rom, rom_offset(kDefaultDog));
     d.win_pattern = window_pattern(rom);

@@ -1,4 +1,5 @@
 #include "menu/ring_rom.h"
+#include "text/language.h"
 
 #include <cstdio>
 #include <stdexcept>
@@ -67,6 +68,7 @@ RingEntry RingRom::entry(std::uint16_t id) const {
 }
 
 std::string_view RingRom::name(const RingEntry& entry) const {
+    if (const std::string_view other = translated(kNameBank + entry.name); !other.empty()) return other;
     const std::size_t at = hirom_to_file(kNameBank + entry.name);
     std::size_t end = at;
     while (end < rom_.size() && rom_[end] != 0) ++end;

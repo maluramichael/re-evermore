@@ -18,6 +18,37 @@ constexpr std::size_t kMapEnter = kScriptHead + 0x1B;
 constexpr int kMaps = 127;
 constexpr std::uintmax_t kRomSize = 3 << 20;
 
+// Menütexte und Namen stehen in jeder Fassung als ein Block von 0-Strings in gleicher Reihenfolge, nur woanders. Der
+// Titel "Window Prefs" ist der gemeinsame Bezugspunkt. Geprüft: alle 162 Namen der Ringtabelle in DE, FR und ES.
+constexpr std::size_t kMenuBegin = 0x50700, kMenuTitle = 0x51F79, kMenuEnd = 0x52260;
+constexpr std::pair<std::string_view, std::size_t> kMenuTitles[] = {
+    {"german", 0x520AF}, {"french", 0x41DF3}, {"spanish", 0x421A9}};
+
+void pair_menu(TextLanguage& lang, Bytes base) {
+    const auto* title = std::find_if(std::begin(kMenuTitles), std::end(kMenuTitles),
+                                     [&](const auto& t) { return t.first == lang.name; });
+    if (title == std::end(kMenuTitles) || base.size() < kMenuEnd) return;
+    const auto next = [](Bytes rom, std::size_t at) {
+        while (rom_u8(rom, at) != 0) ++at;
+        return at + 1;
+    };
+    const auto previous = [](Bytes rom, std::size_t at) {
+        for (--at; rom_u8(rom, at - 1) != 0; --at) {
+        }
+        return at;
+    };
+    const auto pair = [&](std::size_t e, std::size_t l) {
+        lang.menu[static_cast<std::uint32_t>(e)] = static_cast<std::uint32_t>(l);
+    };
+    for (std::size_t e = kMenuTitle, l = title->second; e < kMenuEnd; e = next(base, e), l = next(lang.rom, l))
+        pair(e, l);
+    for (std::size_t e = kMenuTitle, l = title->second; e > kMenuBegin;) {
+        e = previous(base, e);
+        l = previous(lang.rom, l);
+        pair(e, l);
+    }
+}
+
 // 3-Byte-Zeiger der Skripttabellen -> Dateioffset, 0: kein Skript.
 std::uint32_t script_at(Bytes rom, std::size_t entry) {
     const std::uint32_t v = rom_u16(rom, entry) | static_cast<std::uint32_t>(rom_u8(rom, entry + 2)) << 16;
@@ -70,6 +101,7 @@ TextLanguage make_text_language(Bytes base, const char* name, std::vector<std::u
     for (std::size_t i = 0; i < std::min(from.size(), to.size()); ++i)
         if (from[i] && to[i]) lang.scripts.emplace_back(from[i], to[i]);
     std::sort(lang.scripts.begin(), lang.scripts.end());
+    pair_menu(lang, base);
     return lang;
 }
 
@@ -92,6 +124,22 @@ std::vector<TextLanguage> find_text_languages(Bytes base, const std::filesystem:
     }
     std::sort(out.begin(), out.end(),
               [](const TextLanguage& a, const TextLanguage& b) { return std::strcmp(a.name, b.name) < 0; });
+    return out;
+}
+
+std::string_view translated(std::uint32_t snes) {
+    const TextLanguage* lang = text_language();
+    if (!lang) return {};
+    const auto at = lang->menu.find(static_cast<std::uint32_t>(hirom_to_file(snes)));
+    if (at == lang->menu.end()) return {};
+    return {reinterpret_cast<const char*>(lang->rom.data() + at->second)};
+}
+
+std::vector<std::uint8_t> localized(std::vector<std::uint8_t> english, std::uint32_t snes) {
+    const std::string_view text = translated(snes);
+    if (text.empty()) return english;
+    std::vector<std::uint8_t> out(text.begin(), text.end());
+    out.push_back(0);
     return out;
 }
 

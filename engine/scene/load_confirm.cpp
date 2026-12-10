@@ -1,6 +1,7 @@
 #include "scene/load_confirm.h"
 
 #include "scene/load_menu.h"
+#include "text/language.h"
 #include "text/rom_read.h"
 
 namespace evermore {
@@ -74,10 +75,10 @@ void LoadConfirmState::build_windows(const NameEntryData& base, const LoadConfir
         windows_[i].space = s.space;
     }
     for (Win w : {Win::BoyNumbers, Win::DogNumbers, Win::Money}) win(w).flags |= kTextRight;  // TSB $20 ($8DD9F1)
-    text_draw(win(Win::Title), f, d.title);
-    text_draw(win(Win::YesNo), f, d.yes_no);
-    text_draw(win(Win::BoyLabels), f, d.labels);
-    text_draw(win(Win::DogLabels), f, d.labels);
+    text_draw(win(Win::Title), f, localized(d.title, kTitleText));
+    text_draw(win(Win::YesNo), f, localized(d.yes_no, kYesNoText));
+    text_draw(win(Win::BoyLabels), f, localized(d.labels, kLabelText));
+    text_draw(win(Win::DogLabels), f, localized(d.labels, kLabelText));
     text_draw(win(Win::BoyName), f, with_zero(sum_.boy));
     number_line(win(Win::BoyNumbers), f, sum_.boy_level, true);
     number_line(win(Win::BoyNumbers), f, sum_.boy_exp, true);

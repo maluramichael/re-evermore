@@ -2,6 +2,7 @@
 
 #include <string>
 
+#include "text/language.h"
 #include "text/number.h"
 #include "text/rom_read.h"
 #include "world/room.h"
@@ -64,7 +65,7 @@ void LoadMenuState::build_windows(const NameEntryData& base, const LoadMenuData&
     const Font& f = base.font;
     windows_[0] = menu_window(28, 2, 3, 0);
     windows_[0].flags |= kTextCenter;
-    text_draw(windows_[0], f, d.new_game);
+    text_draw(windows_[0], f, localized(d.new_game, kNewGameText));
     for (int k = 0; k < kSaveSlots; ++k) {
         TextWindow& w = windows_[static_cast<std::size_t>(k) + 1];
         w = menu_window(28, 3, 0, -1);
@@ -72,21 +73,21 @@ void LoadMenuState::build_windows(const NameEntryData& base, const LoadMenuData&
         valid_[static_cast<std::size_t>(k)] = s.valid;
         if (!s.valid) {
             w.flags |= kTextColor3;
-            text_draw(w, f, d.empty);
+            text_draw(w, f, localized(d.empty, kEmptyText));
             w.flags &= ~kTextColor3;
             continue;
         }
         text_draw(w, f, with_zero(s.location));
         w.x = 0x70;
-        text_draw(w, f, d.lv);
+        text_draw(w, f, localized(d.lv, kLvText));
         text_draw(w, f, with_zero(menu_number(s.level)));
         w.x = 0xA8;
-        text_draw(w, f, d.hp);
+        text_draw(w, f, localized(d.hp, kHpText));
         text_draw(w, f, with_zero(menu_number(s.hp)));
         text_newline(w, f);
         text_draw(w, f, with_zero(s.boy));
         w.x = 0x70;
-        text_draw(w, f, d.exp);
+        text_draw(w, f, localized(d.exp, kExpText));
         text_draw(w, f, with_zero(menu_number(s.exp)));
     }
 }

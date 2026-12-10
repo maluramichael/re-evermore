@@ -3,6 +3,7 @@
 #include <algorithm>
 
 #include "scene/name_entry.h"
+#include "text/language.h"
 
 namespace evermore {
 namespace {
@@ -47,7 +48,7 @@ std::vector<std::uint8_t> page_rom_text(Bytes rom, std::uint32_t snes) {
     for (std::size_t at = hirom_to_file(snes); at < rom.size() && out.size() < kTextLimit && rom[at] != 0; ++at)
         out.push_back(rom[at]);
     out.push_back(0);
-    return out;
+    return localized(std::move(out), snes);
 }
 
 std::vector<std::uint8_t> page_ram_text(Bytes wram, std::size_t at) {

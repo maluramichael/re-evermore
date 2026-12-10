@@ -43,6 +43,9 @@ constexpr int kMenuFlashSteps = 10;
 constexpr int kNameGridCols = 18;
 constexpr int kNameGridCells = 72;
 
+constexpr std::uint32_t kNameTitleText = 0xC52065;  // "Enter Character Name"
+constexpr std::uint32_t kNameHelpText = 0xC5207A;
+
 struct NameEntryData {
     Font font;                                           // Schrift 0
     std::vector<std::uint8_t> chars;                     // Zeichenraster $8C:B9B9, genau kNameGridCells Codes

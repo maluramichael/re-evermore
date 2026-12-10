@@ -433,6 +433,22 @@ EVERMORE_TEST_DATA(text_second_language) {
             check(at(0x97AF5D) == text_readable(text_raw(l.rom, german_id)), "deutsch, 0x97AF5D: " + at(0x97AF5D));
         }
         check(at(0x93E8D2).empty(), name + ": keine Textstelle, kein Text");
+
+        // Menütexte und Namen: gegen die Namenstabelle der Sprach-ROM, die ihre Versätze selbst nennt.
+        text_language() = &l;
+        const std::size_t bank = name == "german" ? 0x50000 : 0x40000;
+        int wrong = 0;
+        for (std::uint32_t id = 0; id < 162; ++id) {
+            const std::uint32_t entry = 0xE0000u + rom_u16(base, 0xE8000 + 2 * id);
+            const std::size_t theirs = bank + rom_u16(l.rom, 0xE0000 + rom_u16(l.rom, 0xE8000 + 2 * id));
+            const std::string_view expected(reinterpret_cast<const char*>(l.rom.data() + theirs));
+            wrong += translated(0xC50000u + rom_u16(base, entry)) != expected;
+        }
+        check(wrong == 0, name + ": 162 Namen, falsch " + std::to_string(wrong));
+        check(translated(0xC51F79) != "Window Prefs" && !translated(0xC51F79).empty(), name + ": Menütitel");
+        if (name == "german") check(translated(0xC52210) == "Spiel sichern!", "deutsch: Speicherseite");
+        text_language() = nullptr;
+        check(translated(0xC51F79).empty(), "ohne Sprache keine Übersetzung");
     }
     if (!languages.empty()) evermore::test::progress("text_languages", static_cast<int>(languages.size()), 3);
 }

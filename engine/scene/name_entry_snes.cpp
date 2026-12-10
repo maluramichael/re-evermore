@@ -2,6 +2,7 @@
 
 #include <algorithm>
 
+#include "text/language.h"
 #include "text/window_snes.h"
 
 namespace evermore {
@@ -96,9 +97,9 @@ void NameEntrySnes::setup(const NameEntryState& st) {
     TextWindow title = make_window(kTitleWin);
     TextWindow grid = make_window(kGridWin);
     TextWindow help = make_window(kHelpWin);
-    text_draw(title, d_.font, d_.title_text);
+    text_draw(title, d_.font, localized(d_.title_text, kNameTitleText));
     text_draw_grid(grid, d_.font, d_.chars, kNameGridCols);
-    text_draw(help, d_.font, d_.help_text);
+    text_draw(help, d_.font, localized(d_.help_text, kNameHelpText));
     draw_window(title, d_.win_pattern, kTitleWin.at, mirror, ppu_.vram);
     draw_window(st.name_window(), d_.win_pattern, kNameWin.at, mirror, ppu_.vram);
     draw_window(grid, d_.win_pattern, kGridWin.at, mirror, ppu_.vram);
