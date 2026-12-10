@@ -297,8 +297,9 @@ int E2eRun::input_frame(const Scene& s) const {
     const std::uint32_t pass = field_ticks_run();
     const int frame = oracle_frame_of_tick(pass) + s.frame() - pass_frame_ + kTraceInputLead;
     if (s.kind() == SceneKind::Field)
-        if (const ScriptMap* map = static_cast<const FieldStage&>(s).script_map(); map && map->in_ring())
-            return frame;  // im Ringmenü gibt es keine Durchläufe
+        if (const ScriptMap* map = static_cast<const FieldStage&>(s).script_map();
+            map && (map->in_ring() || map->name_input()))
+            return frame;  // im Ringmenü und in der Namenseingabe ($7F) gibt es keine Durchläufe
     // Höchstens bis zum Beginn des nächsten. Wo das Original dazwischen Takte verliert (Lader, Lied), sieht die Engine
     // ein früheres Bild; im Slice liegt dort keine Eingabe.
     return std::min(frame, oracle_frame_of_tick(pass + 1));
@@ -335,6 +336,11 @@ void E2eRun::feed_rng(script::Vm& vm) {
     const int begun = oracle_frame_of_tick(pass), next = oracle_frame_of_tick(pass + 1);
     const bool in_jungle = e2e_jungle_map(vm.r16(script::kMap));
     if (in_jungle) vm.w16(script::kNmiCount, static_cast<std::uint16_t>(begun - kE2eJungleNmiLag));
+    // Die Leerlaufschleife dieses Durchlaufs beginnt auf dem Block und in der Phase des Originals (Dschungel und Dorf).
+    if (const auto s = jungle ? jungle->search(next - 1) : std::nullopt; s && s->rounds > 0) {
+        vm.w16(kWramSearchBlock, s->block);
+        vm.w16(kWramSearchPhase, s->phase);
+    }
     if (in_jungle && jungle) {
         // Beim Laden der Karte zählt das Original den Zeitgeber nicht: erst ab dessen erstem Durchlauf.
         if (!timer_set_ && next - 1 >= kE2eJungleFirstPass)
@@ -342,11 +348,6 @@ void E2eRun::feed_rng(script::Vm& vm) {
                 vm.w16(0x0E9A, *t);
                 timer_set_ = true;
             }
-        // Die Leerlaufschleife dieses Durchlaufs beginnt auf dem Block und in der Phase des Originals.
-        if (const auto s = jungle->search(next - 1); s && s->rounds > 0) {
-            vm.w16(kWramSearchBlock, s->block);
-            vm.w16(kWramSearchPhase, s->phase);
-        }
         if (const auto rng = jungle->rng_before(begun, next)) return test::set_trace_rng(vm, *rng);
     }
     const Trace::Row* row = trace_.row(next - 2);
@@ -359,7 +360,7 @@ bool E2eRun::search(std::span<const std::uint8_t> wram, int done) const {
         const std::uint32_t pass = peek_u32(wram, script::kTick) - field_own_tick_;
         const int frame = oracle_frame_of_tick(pass + 1) - 1;
         if (const auto* want = fight_.at(frame)) return search_on(*want, wram, done);
-        if (jungle && e2e_jungle_map(peek_u16(wram, script::kMap)))
+        if (jungle)
             if (const auto s = jungle->search(frame)) return done < s->rounds;
     }
     return done < kSearchRound;

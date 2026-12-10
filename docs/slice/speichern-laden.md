@@ -15,7 +15,16 @@ Der Speicherpunkt ist aufgenommen (Orakel-Schritte 138 bis 143, Karte 81, lokal 
 
 Nach dem Namen öffnet `$63` ALCHEMY_SCREEN (Handler `$8CE376`, bei `$95DEAA`) die Seite "Alchemy Setup" (`engine/scene/page_alchemy.cpp`, Aufbau `$8DB58D`, Schleife `$8DB738`): gelernte Formeln mit Zutaten, B legt eine in einen der neun Ringplätze (`$7E:0AD2`) oder nimmt sie heraus, Y oder Start schließt. Die Mengen stehen an eigenen Tabstopps (`$7E:2000` = 104 und 136).
 
-Aufgenommen sind die Schritte 144 bis 152 (aus der Hütte, Hundename, Alchemie, Ende des Unterrichts) in `.local/fight/village/oracle`. Neu aufnehmen immer ab `137-hinterhalt-ende`: `soe.slice --from` ersetzt die `trace.csv` des Zielordners, und `e2e_ambush_matches_oracle` spielt aus ihr die Eingaben ab Schritt 138. Der Autopilot geht denselben Weg (`tests/playthrough/09_huette.route`); mit `shot` verglichen am 10.12.2026. Der Takt ist nicht geprüft, einen e2e-Test gegen diese Schritte gibt es nicht.
+Aufgenommen sind die Schritte 144 bis 152 (aus der Hütte, Hundename, Alchemie, Ende des Unterrichts) in `.local/fight/village/oracle`. `e2e_ambush_matches_oracle` spielt sie nach dem Speichern weiter und vergleicht jeden pixelgleich, Takt für Takt über den Zähler `$0B19`. Die Dorfbewohner laufen auf gesuchten Wegen (`$6D`), und wie weit die Wegsuche der Leerlaufschleife je Bild kommt, hängt an der Rechenzeit des Originals: ohne die aufgenommenen Runden (`.local/fight/village/search.txt`) biegt eine Figur ab Schritt 144 anders ab, und die Hüttenszene verschiebt sich.
+
+Neu aufnehmen immer ab `137-hinterhalt-ende`, im Ordner `secret-of-evermore-re`. `soe.slice --from` ersetzt die `trace.csv` des Zielordners, aus der der Test seine Eingaben liest. Deshalb den Ordner `137-hinterhalt-ende` aus `.local/fight/ambush/oracle` in einen Zwischenordner kopieren, dort aufnehmen und das Ergebnis nach `fight/village/oracle` übernehmen (ohne den Ordner 137):
+
+```
+uv run python -m soe.slice --from 137-hinterhalt-ende --out <zwischenordner>
+$env:INTRO_FIRST = "42000"
+uv run python tools/field/intro_trace.py <re-evermore>/.local/field/trace-village <re-evermore>/.local/fight/ambush/oracle 152-unterricht-kontrolle 137-hinterhalt-ende
+uv run python <re-evermore>/tools/oracle/search_count.py <re-evermore>/.local/fight/village <re-evermore>/.local/fight/ambush/oracle 137-hinterhalt-ende unterricht-kontrolle
+```
 
 ## Laden
 

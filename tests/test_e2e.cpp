@@ -322,7 +322,7 @@ namespace {
 // Durchläufe aus fight/village.
 void village_and_save(E2eRun& run, E2eData& d, const GameData& data, const std::string& rom_dir,
                       const std::filesystem::path& out_dir) {
-    constexpr int kSlack = 600, kLastAsked = 143, kSavedAt = 142, kBack = 143;
+    constexpr int kSlack = 600, kLastAsked = 152, kSavedAt = 142, kBack = 143;
     const auto village =
         evermore::test::dump_dir(rom_dir, "EVERMORE_VILLAGE", std::filesystem::path("fight") / "village");
     const std::vector<Checkpoint> asked = evermore::test::list_checkpoints(village / "oracle");
@@ -331,6 +331,8 @@ void village_and_save(E2eRun& run, E2eData& d, const GameData& data, const std::
         "passes.txt");
     if (asked.empty() || d.field_clock.empty() || !read_trace(village / "oracle" / "trace.csv", d.trace))
         return skip("fight/village oder field/trace-village fehlt (docs/slice.md)");
+    // Die Dorfbewohner laufen auf gesuchten Wegen: ohne die Runden der Leerlaufschleife stimmen sie ab 144 nicht.
+    d.jungle.load_search(village / "search.txt");
     for (const Checkpoint& c : asked) {
         if (c.number > kLastAsked) break;
         const bool reached = run.run_to_field(c.frame, c.frame + kSlack);
