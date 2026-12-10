@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cstring>
+#include <fstream>
 #include <limits>
 
 #include "core/bytes.h"
@@ -78,7 +79,9 @@ std::vector<TextLanguage> find_text_languages(Bytes base, const std::filesystem:
     for (const auto& f : std::filesystem::directory_iterator(dir, ec)) {
         const auto ext = f.path().extension();
         if (ext != L".sfc" && ext != L".smc") continue;
-        const auto size = f.file_size(ec);
+        // nicht file_size: clang-tidy meldet dabei einen Fehlalarm in der STL von MSVC
+        const auto size =
+            static_cast<std::uintmax_t>(std::ifstream(f.path(), std::ios::binary | std::ios::ate).tellg());
         if (size != kRomSize && size != kRomSize + 512) continue;  // alle Fassungen: 3 MiB, mit oder ohne Kopierkopf
         std::vector<std::uint8_t> rom;
         const RomCheck c = load_rom(f.path().wstring(), rom);
