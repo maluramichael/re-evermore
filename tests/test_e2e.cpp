@@ -318,11 +318,24 @@ EVERMORE_TEST_DATA(e2e_jungle_exit_matches_oracle) {
 
 namespace {
 
+// Der Namenspuffer des Hundes ($7E:2234) wie im Original, bis zum Ende des Namens.
+void check_name(const E2eRun& run, const Checkpoint& c) {
+    constexpr std::size_t kDogName = 0x2234;
+    std::vector<std::uint8_t> want;
+    const auto got = evermore::test::scene_memory(run.scene());
+    if (!evermore::test::read_file(c.dir / "wram.bin", want) || want.size() < got.size() || got.empty()) return;
+    const auto name = std::span(want).subspan(kDogName);
+    const auto length = static_cast<std::size_t>(std::find(name.begin(), name.end(), 0) - name.begin());
+    check(length > 0 &&
+              std::equal(name.begin(), name.begin() + static_cast<std::ptrdiff_t>(length) + 1, got.begin() + kDogName),
+          std::format("{}: der Hund heißt wie im Original ({} Zeichen)", c.name, length));
+}
+
 // Weiter im Dorf (Karte 81): die Frage zum Speichern, das Speichermenü und der geschriebene Platz, Eingaben und
 // Durchläufe aus fight/village.
 void village_and_save(E2eRun& run, E2eData& d, const GameData& data, const std::string& rom_dir,
                       const std::filesystem::path& out_dir) {
-    constexpr int kSlack = 600, kLastAsked = 152, kSavedAt = 142, kBack = 143;
+    constexpr int kSlack = 600, kLastAsked = 152, kSavedAt = 142, kBack = 143, kNamed = 147;
     const auto village =
         evermore::test::dump_dir(rom_dir, "EVERMORE_VILLAGE", std::filesystem::path("fight") / "village");
     const std::vector<Checkpoint> asked = evermore::test::list_checkpoints(village / "oracle");
@@ -351,6 +364,7 @@ void village_and_save(E2eRun& run, E2eData& d, const GameData& data, const std::
         }
         check(r.counted_pixels == 0,
               std::format("{:02}-{}: {} Pixel anders;{}", c.number, c.name, r.counted_pixels, r.memory.text));
+        if (c.number == kNamed) check_name(run, c);  // ab hier steht der Name des Hundes in keinem Bild mehr
         if (c.number != kSavedAt) continue;
         // Klangoption, letzter Platz und Platz 1 samt Prüfsumme wie die SRAM des Originals.
         std::vector<std::uint8_t> want;

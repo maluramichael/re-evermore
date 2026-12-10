@@ -9,4 +9,4 @@ Fertig, wenn: Bild gleich, Spieler steuert dort. Stand in Kurzform in [plan.md](
 - Die Prüfnaht setzt einmal den Zeitgeber `$0E9A` ([slice/takt.md](../slice/takt.md))
 - Zutaten an den Fundstellen aufheben (B davor, Skripte `$93A44C`/`$93A482`) läuft und meldet den Fund, ist aber nicht gegen das Original verglichen
 - Der Hinterhalt ist am Orakel ([slice/hinterhalt.md](../slice/hinterhalt.md))
-- Nicht gebaut: das Dorf (Karte 37), Hütte des Alchemisten (Karte 51)
+- Dorf (Karte 37) und Hütte des Alchemisten (Karte `$51`) bis zum Ende des Unterrichts samt Speichern, Hundename und Alchemie-Seite ($63): Prüfpunkte 138 bis 152 am Orakel ([slice/speichern-laden.md](../slice/speichern-laden.md))

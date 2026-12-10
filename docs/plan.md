@@ -43,7 +43,7 @@ Daraus folgt: Gebaut wird in der Reihenfolge, in der das Spiel abläuft, und jed
 | S8 | Ringmenü mit allen Menüpunkten | jedes Menübild gleich | in Arbeit: Ringe und Seiten gleich; offen Alchemie, Gegenstände und Formeln ([Stand](plan/s08-ringmenue.md)) |
 | S9 | Jet und Bruchlandung | Bilder gleich | in Arbeit: Siegesskript und Flug gleich; offen Aufbau des Flugs ([Stand](plan/s09-flug.md)) |
 | S10 | Dschungel: rumlaufen | Bild und Bewegung gleich | gleich bis zum Ende des Orakellaufs (E2E 106 bis 123), Tod und Game Over gebaut ([Stand](plan/s10-dschungel.md)) |
-| S11 | Aus dem Dschungel zur Karte der Raptoren (92) | Bild gleich, Spieler steuert dort | Weg nach Karte 92 und Hinterhalt gleich (`e2e_ambush_matches_oracle`); offen Dorf und Hütte ([Stand](plan/s11-raptoren.md)) |
+| S11 | Aus dem Dschungel zur Karte der Raptoren (92) | Bild gleich, Spieler steuert dort | Weg nach Karte 92, Hinterhalt, Dorf und Hütte bis zum Alchemie-Unterricht gleich (`e2e_ambush_matches_oracle`) ([Stand](plan/s11-raptoren.md)) |
 
 **Weg zur eigenen Engine ohne SNES-Grenzen** (Vorgabe vom 06.12.2026: erst im SNES-Format, aber mit eigenem Zustand für eine spätere Ausgabe ohne SNES): Vorerst bauen die Szenen den Bildzustand im SNES-Format (`PpuState`), weil sich nur so jedes Bild byte-genau gegen das Orakel beweisen lässt. Ziel ist danach eine eigene Ausgabe ohne SNES-Grenzen (breiter, mehr Karte, keine Sprite-Grenzen, HUD am Rand). Deshalb gilt schon jetzt:
 - Jede Szene hält ihren Zustand mit Bedeutung (Karte, Kamera, Figuren mit Position und Animation, Textfenster, Paletten, Menücursor) getrennt von dem Teil, der daraus VRAM, OAM und Register macht. Spiellogik liest und schreibt nie VRAM oder Register.
