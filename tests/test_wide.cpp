@@ -11,10 +11,12 @@
 
 #include "check.h"
 #include "e2e_run.h"
+#include "game/field_stage.h"
 #include "game/game_data.h"
 #include "gfx/png.h"
 #include "gfx/ppu_render.h"
 #include "gfx/wide_layout.h"
+#include "scene/actors.h"
 #include "scene/field.h"
 #include "scene/field_snes.h"
 #include "scene/wide_view.h"
@@ -158,6 +160,19 @@ static bool hud_moved_with_text_open(const Image& centered, const Image& edged) 
     return hud_diff > 500 && window_diff == 0;
 }
 
+// Wartende Figuren (#3844) mit Pose in den Streifen eines width Pixel breiten Bildes, auch nie eingeblendete.
+static int parked_in_strips(std::span<const std::uint8_t> wram, std::span<const std::uint8_t> rom, int width) {
+    const int cam_x = wram[0x59] | wram[0x5A] << 8, cam_y = wram[0x5B] | wram[0x5C] << 8;
+    const int side = (width - kSnesWidth) / 2;
+    int found = 0;
+    for (const Actor& a : parked_actors(wram, SpriteRom(rom))) {
+        const int x = static_cast<std::int16_t>(a.x - cam_x), y = static_cast<std::int16_t>(a.y - cam_y);
+        const bool beside = (x >= -side && x < 0) || (x >= kSnesWidth && x < kSnesWidth + side);
+        if (a.body != 0 && beside && y >= 0 && y < kSnesHeight) ++found;
+    }
+    return found;
+}
+
 // Bilder aus dem echten Ablauf (Prüfpunkte des Slice): Breitbild mit Figuren neben der Mitte, HUD in der Mitte und am
 // Rand, 16:9.
 EVERMORE_TEST_DATA(e2e_wide_pictures_at_slice_checkpoints) {
@@ -179,6 +194,10 @@ EVERMORE_TEST_DATA(e2e_wide_pictures_at_slice_checkpoints) {
         const std::optional<Image> big = run.scene().wide_picture({kWant, WideHud::Edges, 2}, 0);
         check(centered.has_value() && edged.has_value() && big.has_value(), c.name + ": Breitbild möglich");
         if (!centered || !edged || !big) continue;
+        if (c.number == 107) {
+            const auto& stage = dynamic_cast<const game::FieldStage&>(run.scene());
+            check(parked_in_strips(stage.wram(), data.rom(), centered->width) > 0, "107: wartende Figur im Streifen");
+        }
         if (c.number == 108) check(hud_moved_with_text_open(*centered, *edged), "108: HUD am Rand trotz Textfenster");
         save_png(*big, std::filesystem::path(stem + "-hud-rand-2x.png").wstring());
         save_png(*centered, std::filesystem::path(stem + ".png").wstring());

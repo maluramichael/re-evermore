@@ -176,7 +176,10 @@ middle is exactly the original picture; each side is a strip rendered by the sam
 whose BG1/BG2 tilemaps are rewritten for the shifted cells (`FieldSnes::write_strip`, tested for seams; it follows the
 PPU scroll registers of the middle picture, which lag the field by a frame while walking), with the actors placed by a
 fresh `SpriteSnes` per strip (no load budget; only actors within 96 pixels of the strip are drawn, far ones would push
-visible ones out of the tile slots). The HUD (BG3 boxes and HUD sprites) can sit in the middle or at
+visible ones out of the tile slots). The strips also draw the actors of the waiting list (`$3DE1`,
+`actors::parked_actors`): the original parks NPCs outside its 256 pixel view and would only show them at its edge. This is
+display only; a parked actor stands still in its last pose, one that never appeared in the first pose of its script. The
+HUD (BG3 boxes and HUD sprites) can sit in the middle or at
 the window edges (`-hud edges|center`, scaled by `-uiscale 1..4`), found as the pixels that differ from the same picture
 without BG3 and HUD figures; it stays at the edge while a text window is open above it and goes back to the middle only when a window reaches into
 the HUD rows. Only plain map pictures widen; ring

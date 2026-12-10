@@ -45,7 +45,9 @@ void put_sprites(const WideActors& a, int shift, PpuState& s) {
     ActorView view = a.view;
     view.cam_x = static_cast<std::uint16_t>(view.cam_x + shift);
     view.bg1_x = static_cast<std::uint16_t>(view.bg1_x + shift);
-    std::vector<SpriteDraw> draws = actor_draws(a.list, view, a.shots);
+    std::vector<Actor> list = a.list;
+    if (shift != 0) list.insert(list.end(), a.parked.begin(), a.parked.end());
+    std::vector<SpriteDraw> draws = actor_draws(list, view, a.shots);
     std::erase_if(draws, [](const SpriteDraw& d) {
         const int x = static_cast<std::int16_t>(d.x), y = static_cast<std::int16_t>(d.y);
         return x < -kSpriteMargin || x > kSnesWidth + kSpriteMargin || y < -kSpriteMargin ||

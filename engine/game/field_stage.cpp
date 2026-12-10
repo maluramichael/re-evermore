@@ -9,6 +9,7 @@
 #include "core/log.h"
 #include "game/scene_carry.h"
 #include "gfx/ppu.h"
+#include "scene/actors.h"
 #include "scene/effects.h"
 #include "scene/hud.h"
 #include "scene/pad.h"
@@ -225,6 +226,7 @@ std::optional<Image> FieldStage::wide_picture(const WideSpec& spec, std::uint8_t
     actors.rom = entry_->data->rom();
     actors.list = FieldActors::actors(mem);
     actors.shots = projectile_sprites(mem);
+    actors.parked = parked_actors(mem, SpriteRom(actors.rom));
     actors.view = FieldActors::view(mem);
     actors.view.bg1_x = f.layer_x[0];
     actors.view.bg1_y = f.layer_y[0];

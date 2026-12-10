@@ -85,6 +85,24 @@ void flag_op(Vm& v, std::uint16_t e, std::uint16_t value) {
 
 }  // namespace
 
+std::vector<Actor> parked_actors(Bytes wram, const SpriteRom& rom) {
+    std::vector<Actor> out;
+    int n = 0;
+    for (std::uint16_t e = peek_u16(wram, kWaiting); e != 0 && n++ < kListLimit; e = peek_u16(wram, e + kNext)) {
+        if ((peek_u16(wram, e + kState) & kStateNoScriptMove) || peek_u16(wram, e + kActive) == 0) continue;
+        ActorBlock block;
+        std::copy_n(wram.begin() + e, ActorBlock::kSize, block.bytes.begin());
+        if (block.body() == 0) {  // wie show(): Skript aus Typ + $32, ein Takt
+            const auto a = static_cast<std::uint16_t>(peek_u16(wram, e + kRecord) + 0x32);
+            const std::uint16_t entry = a < kRamRecords - 1 ? peek_u16(wram, a) : rom.word(kRecordBank | a);
+            block.start_script(action_script(rom, entry));
+            anim_tick(rom, block, e);
+        }
+        out.push_back(block.actor(peek_u16(wram, kPrioFlag)));
+    }
+    return out;
+}
+
 ActorEngine::ActorEngine(Bytes rom) : rom_(rom), pass_(rom) {
     pass_.set_steering(&steering_);
 }

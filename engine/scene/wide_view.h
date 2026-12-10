@@ -19,12 +19,13 @@ namespace evermore {
 // Erste Bildzeile des HUD im Bild des Originals (zwei Kästen unten, 32 Zeilen).
 constexpr int kHudTopRow = 192;
 
-// Die Figuren des Bildes für die Streifen: ihr Zustand ist der des Originals, also nur die, die dort schon da sind.
+// Die Figuren des Bildes für die Streifen, im Zustand des Originals.
 struct WideActors {
     std::span<const std::uint8_t> rom;
     std::vector<Actor> list;
     std::vector<ShotSprite> shots;
-    ActorView view;  // Kamera des Bildes; für einen Streifen um dessen Versatz verschoben
+    std::vector<Actor> parked;  // wartende Figuren (parked_actors): nur neben der Mitte
+    ActorView view;             // Kamera des Bildes; für einen Streifen um dessen Versatz verschoben
 };
 
 // Das Bild der Mitte ohne HUD: BG3 aus, die Figuren aus den eigenen Plätzen.
