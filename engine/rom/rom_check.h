@@ -1,7 +1,7 @@
 #pragma once
 // Erkennt die ROM-Fassung von Secret of Evermore am SHA1 der kopflosen Datei (HANDBUCH.md Abschnitt 23).
 // Alle sechs Verkaufsfassungen sind mit Namen bekannt, angenommen wird nur die englische Europa-Fassung,
-// für die alle Offsets geprüft sind (docs/exploration.md, Abschnitt 2). US folgt früh (Entscheidung
+// für die alle Offsets geprüft sind (docs/archiv/exploration.md, Abschnitt 2). US folgt früh (Entscheidung
 // 05.12.2026). Engine, Setup und Tests benutzen genau diesen Code.
 #include <cstdint>
 #include <string>

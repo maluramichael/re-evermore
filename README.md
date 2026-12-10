@@ -31,7 +31,7 @@ A new engine for Secret of Evermore (Squaresoft, SNES, 1995), written in C++ for
 | ![Glass hall of the castle, whole map drawn from the ROM data (map 16)](docs/images/glass-hall.jpg)<br>Glass hall of the castle, whole map drawn from the ROM data (map 16) | ![Jungle with the alchemist's hut, whole map (map 1)](docs/images/alchemist-hut.jpg)<br>Jungle with the alchemist's hut, whole map (map 1) |
 <!-- gallery:end -->
 
-The engine recognizes all six retail releases of the game and accepts the English Europe release (SHA1 `ae17166919fdfdf26cc5771f83cfd19eaf71806c`). It decodes all 127 maps from the ROM (graphics list, tile graphics, palettes, the compressed cell grid and the stamp dictionary) and draws a map from that data; the gallery above shows maps drawn this way. The intro from the logo to the first playable map runs frame for frame like the original, including the music driver. The first fight against the two guard robots plays to the victory scene, with damage numbers and rewards, and the ring menu with its status pages works. After the victory the escape runs on: the flight in the escape pod, the crash and the jungle with its creatures, where you walk around again. Boy and dog can die: a fallen dog lies down, and when the boy falls the game over follows the original (compared against recordings of deaths in the jungle and in the first fight). With L or R held the dog sniffs, and the way north-east leads out of the jungle to the next map, where you take control again. Level-ups, the raptor ambush there and the village behind it are not built yet. The plan is in [docs/plan.md](docs/plan.md) (German).
+The engine recognizes all six retail releases of the game and accepts the English Europe release (SHA1 `ae17166919fdfdf26cc5771f83cfd19eaf71806c`). It decodes all 127 maps from the ROM (graphics list, tile graphics, palettes, the compressed cell grid and the stamp dictionary) and draws a map from that data; the gallery above shows maps drawn this way. The intro from the logo to the first playable map runs frame for frame like the original, including the music driver. The first fight against the two guard robots plays to the victory scene, with damage numbers and rewards, and the ring menu with its status pages works. After the victory the escape runs on: the flight in the escape pod, the crash and the jungle with its creatures, where you walk around again. Boy and dog can die: a fallen dog lies down, and when the boy falls the game over follows the original (compared against recordings of deaths in the jungle and in the first fight). With L or R held the dog sniffs, and the way north-east leads out of the jungle to the next map, where you take control again. The raptor ambush there and saving in the village behind it match the original; level-ups and most of the village are not built yet. The plan is in [docs/plan.md](docs/plan.md) (German).
 
 ## Trying it
 
@@ -100,7 +100,7 @@ evermore.exe -rom <file> -autopilot tests\playthrough     # headless, silent, a 
 evermore.exe -rom <file> -showcase -showcase-speed 4       # watch the same run in a window that never takes focus, films fast-forwarded; click it, then + and - change the speed (1x to 128x, then max) and Esc ends it; closes after 10 s (-showcase-hold keeps it)
 ```
 
-The architecture (layers, modules, data flow) is described in [docs/architecture.md](docs/architecture.md).
+The architecture (layers, modules, data flow) is described in [docs/architecture.md](docs/architecture.md). All documents are listed in [docs/README.md](docs/README.md) (German).
 
 ## Layout
 
@@ -111,13 +111,13 @@ launcher/ re-evermore-launcher.exe
 setup/    re-evermore-setup.exe
 tests/    evermore_test.exe
 tools/    build, release, progress and recording scripts
-docs/     plan and research notes (German)
+docs/     documentation, index in docs/README.md
 progress/ feature list for the status chart
 ```
 
 ## Credits and sources
 
-The formats come from [secret-of-evermore-re](https://github.com/maluramichael/secret-of-evermore-re) and the community research listed there. The room format follows the documentation in [everscript-vscode](https://github.com/r-bin/everscript-vscode) by r.bin (MIT), checked against the Europe release. Other sources and their licenses are in [THIRD_PARTY.md](THIRD_PARTY.md) and [docs/exploration.md](docs/exploration.md).
+The formats come from [secret-of-evermore-re](https://github.com/maluramichael/secret-of-evermore-re) and the community research listed there. The room format follows the documentation in [everscript-vscode](https://github.com/r-bin/everscript-vscode) by r.bin (MIT), checked against the Europe release. Other sources and their licenses are in [THIRD_PARTY.md](THIRD_PARTY.md) and [docs/archiv/exploration.md](docs/archiv/exploration.md).
 
 Secret of Evermore is © 1995 Square Co., Ltd. This project is not affiliated with or endorsed by Square Enix.
 

@@ -1,5 +1,7 @@
 # Exploration: Secret of Evermore als eigene C++-Engine
 
+Archiv: Stand 05.12.2026, wird nicht gepflegt. Aktuell sind die Dateien im [Doku-Index](../README.md).
+
 Stand 05.12.2026 (#3366). Ziel: eine eigene Engine in C++ für Secret of Evermore (Squaresoft, SNES, 1995), die beim ersten Start einmalig die ROM des Spielers in eigene Daten umsetzt und danach nur noch mit diesen Daten läuft. Kein Emulator, kein ROM-Code zur Laufzeit. Gebaut nach dem Playbook (`re-playbook/HANDBUCH.md`).
 
 Kennzeichnung: **geprüft** heißt in dieser Session selbst nachgesehen (Lauf, Datei, GitHub-API). **laut Recherche** heißt aus Recherche-Agenten übernommen, nicht einzeln gegengeprüft.

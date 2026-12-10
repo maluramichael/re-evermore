@@ -18,4 +18,4 @@ These projects are used as sources of knowledge, no code copied:
 | [everscript](https://github.com/r-bin/everscript) by r.bin | MIT | event script opcode semantics |
 | re-playbook templates (not public) | own | build, release, progress and icon scripts |
 
-Read only, nothing taken (licenses that do not allow it, or no license): Mesen2 (GPL-3.0, timing of its SPC700 bus, timers and port latching read to make the test reference behave the same), snesrecomp-based ports (PolyForm Noncommercial), evermizer, SoETilesViewer, SoEScriptDumper and soerominfo (GPL-3.0), and the unlicensed projects listed in [docs/exploration.md](docs/exploration.md).
+Read only, nothing taken (licenses that do not allow it, or no license): Mesen2 (GPL-3.0, timing of its SPC700 bus, timers and port latching read to make the test reference behave the same), snesrecomp-based ports (PolyForm Noncommercial), evermizer, SoETilesViewer, SoEScriptDumper and soerominfo (GPL-3.0), and the unlicensed projects listed in [docs/archiv/exploration.md](docs/archiv/exploration.md).
