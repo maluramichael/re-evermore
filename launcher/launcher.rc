@@ -16,7 +16,7 @@ BEGIN
     LTEXT           "", IDC_STATUS, 12, 42, 276, 24
     CONTROL         "", IDC_TABS, "SysTabControl32", WS_TABSTOP, 12, 70, 276, 224
     AUTOCHECKBOX    "Skip the intro (logos, opening, prologue)", IDC_SKIP, 22, 92, 250, 10
-    LTEXT           "Dialogue language:", 1057, 22, 140, 120, 9
+    LTEXT           "Game language:", 1057, 22, 140, 120, 9
     COMBOBOX        1056, 22, 150, 160, 100, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
     LTEXT           "Logic rate:", IDC_L_HZ, 22, 110, 120, 9
     COMBOBOX        IDC_HZ, 22, 120, 160, 100, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP

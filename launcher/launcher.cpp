@@ -23,6 +23,7 @@
 #include "platform/win32_util.h"
 #include "rom/rom_check.h"
 #include "settings.h"
+#include "text/language.h"
 #include "world/room.h"
 
 #ifndef EVERMORE_VERSION
@@ -205,6 +206,18 @@ void show_page(HWND dlg, int page) {
     for (const PageItem& item : kPages) ShowWindow(GetDlgItem(dlg, item.id), item.page == page ? SW_SHOW : SW_HIDE);
 }
 
+// Die Dialogsprachen der ROMs neben der gewählten (text/language.h), als Zeile für den Status.
+std::wstring languages_line(const std::wstring& rom) {
+    std::vector<std::uint8_t> bytes;
+    load_rom(rom, bytes);
+    std::wstring line = L"Languages found: English";
+    for (const TextLanguage& l : find_text_languages(bytes, std::filesystem::path(rom).parent_path())) {
+        const std::string_view name = l.name;
+        line += name == "german" ? L", Deutsch" : (name == "french" ? L", Français" : L", Español");
+    }
+    return line;
+}
+
 void refresh(HWND dlg) {
     const std::wstring rom = dialog_text(dlg, IDC_ROM);
     std::wstring text;
@@ -215,6 +228,7 @@ void refresh(HWND dlg) {
         const RomCheck c = check_rom_file(rom);
         ok = c.status == RomStatus::Supported;
         text = widen(describe(c));
+        if (ok) text += L"\r\n" + languages_line(rom);
     }
     if (engine_path().empty()) {
         text += L"\r\nevermore.exe is missing next to the launcher.";
