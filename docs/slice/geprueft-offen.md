@@ -13,7 +13,6 @@
 - **Laden:** nur der Platz aus dem Dorf (Karte 81) ist am Orakel geprüft. Wo das Original die Figuren nach dem Laden setzt, bestimmt das Kartenskript über das Flag `$4B0`; für andere Karten ist das ungemessen.
 - **Rückfrage vor dem Überschreiben** im Speichermenü: eigene Anordnung, nicht gemessen.
 - **Nach dem Speichern (143):** der Hund steht anders (kein Zufallsmitschnitt für Karte 81), und vier unbenutzte Sprite-Farbzeilen sind im Original gefüllt.
-- **Stereo/Mono zurückschalten (Bild 84):** die Kachelplätze der Figur weichen ab ([ringmenue.md](ringmenue.md)).
 - **Hund benennen:** nachgebaut, aber nicht aufgenommen ([speichern-laden.md](speichern-laden.md)).
 - **HDMA-Zeilen:** der Dekoder (`decodeHdma`) ist eingebaut, aber ungeprüft, weil der Slice kein HDMA nutzt. "Ab Bildzeile `line`" ist eine Annahme.
 - **Mitten-im-Bild-Schreibzugriffe** sind nur in Reihenfolge erfasst, ohne Zeile.

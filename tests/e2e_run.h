@@ -134,6 +134,11 @@ public:
     int engine_frame_at(int oracle_frame) const;
     // Bild des Orakels, dessen Tasten der Schritt zum Bild engine_frame der Engine liest (Durchlauf base_tick + n).
     int oracle_frame_of(int engine_frame) const;
+    // Im Ringmenü und seinen Seiten gibt es keine Durchläufe: Bild der Engine zum Bild des Orakels, Bild für Bild ab
+    // dem letzten Durchlauf gezählt, wie die Tasten (input_frame).
+    int menu_frame_at(int oracle_frame) const {
+        return pass_frame_ + oracle_frame - oracle_frame_of_tick(field_ticks_run());
+    }
 
 private:
     // Durchläufe der Szene seit der Ausrichtung ($0B19) und das Bild, in dem das Original den n-ten davon begann.

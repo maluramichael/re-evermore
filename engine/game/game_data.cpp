@@ -10,7 +10,7 @@
 namespace evermore::game {
 namespace {
 
-// $808B87: ist kein Platz gültig, setzt der Start die Tonart ($306000) auf 1 (Mono).
+// $808B87: ist kein Platz gültig, setzt der Start die Tonart ($306000) auf 1 (Stereo).
 Sram at_start(Sram ram) {
     bool any = false;
     for (int k = 0; k < kSaveSlots; ++k) any = any || ram.slot_valid(k);

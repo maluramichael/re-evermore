@@ -36,8 +36,6 @@ struct Recording {
     const char* folder;
     std::vector<int> only_shown;
     int blink_period = 0;
-    // Der Mitschnitt läuft ab einem Zustand ohne Batterie-RAM: Tonart 0 (Stereo), nicht 1 wie im ganzen Lauf.
-    bool stereo_start = false;
     std::filesystem::path out_dir;  // Bilder und Abzüge der Läufe, setzt check_ring_recording
 };
 
@@ -70,7 +68,6 @@ void check_ring_recording(const std::string& rom_dir, Recording rec) {
     d.trace.held.erase(d.trace.held.upper_bound(cps.front().frame), d.trace.held.end());
     for (const auto& [frame, pad] : later.held) d.trace.held[frame] = pad;
     const game::GameData data(std::move(d.rom), Sram{});
-    if (rec.stereo_start) data.keep_save(Sram{});
     E2eRun run(data, d.trace, d.fight, d.first_fight, evermore::test::title_phase_seam(d.name_wram));
     run.jungle = &d.jungle;
     rec.out_dir = evermore::test::dump_dir(rom_dir, "EVERMORE_E2E_OUT", "e2e") / rec.folder;
@@ -80,10 +77,9 @@ void check_ring_recording(const std::string& rom_dir, Recording rec) {
         int target = 0;
         if (!run_to_checkpoint(run, d, c, target)) return check(false, c.name + ": erreicht");
     }
-    // Danach zählen die Bilder vom Prüfpunkt 80 an: die Seite steht, die Takte ruhen.
-    const int base_frame = run.scene().frame();
+    // Danach dieselbe Zuordnung wie für die Tasten: Bild des Mitschnitts zu Bild der Engine (menu_frame_at).
     for (const Checkpoint& c : cps)
-        if (c.number > kBoyPage) compare_after_boy_page(run, rec, c, base_frame + c.frame - cps.front().frame);
+        if (c.number > kBoyPage) compare_after_boy_page(run, rec, c, run.menu_frame_at(c.frame));
 }
 }  // namespace
 
@@ -95,9 +91,8 @@ EVERMORE_TEST_DATA(e2e_ring_action_page_matches_oracle) {
     check_ring_recording(rom_dir, {"ring-action", {81}, 16});
 }
 
-// Control Prefs: Select schaltet von Mono auf Stereo und zurück (ring-stereo, $8D9E64).
+// Control Prefs: Select schaltet von Stereo auf Mono und zurück (ring-stereo, $8D9E64).
 EVERMORE_TEST_DATA(e2e_ring_stereo_page_matches_oracle) {
-    // 81 liegt in der Zeit, die das Original im Schwarzen rechnet; 84 (zurück auf Stereo): das Original trifft die
-    // Kacheln der ersten Anzeige wieder, die Engine legt sie neu an (Kachelplätze der Sprites, ungeklärt), nur gezeigt.
-    check_ring_recording(rom_dir, {"ring-stereo", {81, 84}, 0, true});
+    // 81 liegt in der Zeit, die das Original im Schwarzen rechnet, und wird nur gezeigt.
+    check_ring_recording(rom_dir, {"ring-stereo", {81}});
 }
