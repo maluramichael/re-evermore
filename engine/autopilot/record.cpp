@@ -25,6 +25,8 @@ public:
     Ffmpeg() = default;
     Ffmpeg(const Ffmpeg&) = delete;
     Ffmpeg& operator=(const Ffmpeg&) = delete;
+    Ffmpeg(Ffmpeg&&) = delete;
+    Ffmpeg& operator=(Ffmpeg&&) = delete;
     ~Ffmpeg() { finish(); }
 
     bool start(const std::wstring& args, const std::filesystem::path& log, Input input) {
@@ -85,12 +87,54 @@ std::wstring quoted(const std::filesystem::path& path) {
     return L"\"" + path.wstring() + L"\"";
 }
 
+// 4:3 in 1080 Zeilen: ganzzahlig hoch, dann flächig auf 1440x1080 (scharfe Kanten ohne Flimmern). BT.709 wie HD.
+std::wstring encode_args(int hz) {
+    return std::format(
+        L"-f rawvideo -pix_fmt bgra -s {}x{} -r {} -i - -vf "
+        L"scale=iw*4:ih*4:flags=neighbor,scale=1440:1080:flags=area:out_color_matrix=bt709,format=yuv420p,"
+        L"pad=1920:1080:240:0 -c:v libx264 -preset medium -crf 18 -colorspace bt709 -color_primaries bt709 "
+        L"-color_trc bt709 ",
+        kWidth, kHeight, hz);
+}
+
+void scale_into(const Image& img, std::vector<std::uint32_t>& canvas) {
+    for (int y = 0; y < kHeight; ++y)
+        for (int x = 0; x < kWidth; ++x)
+            canvas[static_cast<std::size_t>(y) * kWidth + x] = img.at(x * img.width / kWidth, y * img.height / kHeight);
+}
+
+// Die Zieldatei und was neben ihr beim Aufnehmen liegt.
+struct Files {
+    explicit Files(const std::filesystem::path& file)
+        : target(file),
+          video(file.wstring() + L".video.mp4"),
+          sound(file.wstring() + L".pcm"),
+          log(file.wstring() + L".ffmpeg.log") {}
+    std::filesystem::path target, video, sound, log;
+};
+
+// Bild und Ton zur Zieldatei zusammenlegen.
+bool join(const Files& files, int rate) {
+    Ffmpeg mux;
+    const std::wstring args = L"-i " + quoted(files.video) + L" -f s16le -ar " + std::to_wstring(rate) + L" -ac 2 -i " +
+                              quoted(files.sound) + L" -c:v copy -c:a aac -b:a 192k -movflags +faststart " +
+                              quoted(files.target);
+    return mux.start(args, files.log, Input::None) && mux.finish();
+}
+
+// Nach gelungener Aufnahme bleibt nur das Video, dazu die Meldungen von ffmpeg, falls es welche gab.
+void clean_up(const Files& files) {
+    std::error_code ec;
+    std::filesystem::remove(files.video, ec);
+    std::filesystem::remove(files.sound, ec);
+    // Kein file_size: clang-tidy meldet in der Bibliothek dahinter einen Fehlalarm.
+    if (std::ifstream(files.log).peek() == std::ifstream::traits_type::eof()) std::filesystem::remove(files.log, ec);
+}
+
 }  // namespace
 
 Result record(const game::GameData& data, Options options, const std::filesystem::path& file) {
-    const std::filesystem::path video = file.wstring() + L".video.mp4";
-    const std::filesystem::path sound = file.wstring() + L".pcm";
-    const std::filesystem::path log = file.wstring() + L".ffmpeg.log";
+    const Files files(file);
     const int hz = options.logic_hz;
     const int rate = game::output_rate(hz);
     const auto failed = [](const std::string& why) {
@@ -99,18 +143,12 @@ Result record(const game::GameData& data, Options options, const std::filesystem
         return r;
     };
     std::error_code ec;
-    std::filesystem::remove(log, ec);
-    std::ofstream pcm(sound, std::ios::binary);
+    std::filesystem::remove(files.log, ec);
+    std::ofstream pcm(files.sound, std::ios::binary);
     if (!pcm) return failed("Aufnahme: Tondatei lässt sich nicht anlegen");
-    // 4:3 in 1080 Zeilen: ganzzahlig hoch, dann flächig auf 1440x1080 (scharfe Kanten ohne Flimmern). BT.709 wie HD.
     Ffmpeg encoder;
-    const std::wstring encode = std::format(
-        L"-f rawvideo -pix_fmt bgra -s {}x{} -r {} -i - -vf "
-        L"scale=iw*4:ih*4:flags=neighbor,scale=1440:1080:flags=area:out_color_matrix=bt709,format=yuv420p,"
-        L"pad=1920:1080:240:0 -c:v libx264 -preset medium -crf 18 -colorspace bt709 -color_primaries bt709 "
-        L"-color_trc bt709 ",
-        kWidth, kHeight, hz);
-    if (!encoder.start(encode + quoted(video), log, Input::Pipe)) return failed("Aufnahme: ffmpeg startet nicht");
+    if (!encoder.start(encode_args(hz) + quoted(files.video), files.log, Input::Pipe))
+        return failed("Aufnahme: ffmpeg startet nicht");
 
     std::vector<std::uint32_t> canvas(static_cast<std::size_t>(kWidth) * kHeight);
     bool written = true;
@@ -121,10 +159,7 @@ Result record(const game::GameData& data, Options options, const std::filesystem
     };
     options.shown = [&](const game::Game& game, int) {
         const Image img = game.picture();
-        for (int y = 0; y < kHeight; ++y)
-            for (int x = 0; x < kWidth; ++x)
-                canvas[static_cast<std::size_t>(y) * kWidth + x] =
-                    img.at(x * img.width / kWidth, y * img.height / kHeight);
+        scale_into(img, canvas);
         // Pause und Laden machen keinen Tonschritt: dort ein Bild Stille, sonst läge der Ton danach zu früh.
         if (!heard) {
             const std::vector<std::int16_t> quiet(static_cast<std::size_t>(rate / hz) * 2);
@@ -138,18 +173,12 @@ Result record(const game::GameData& data, Options options, const std::filesystem
     Result result = play(data, options);
     pcm.close();
     const bool encoded = encoder.finish() && written;
-    Ffmpeg mux;
-    const std::wstring join = L"-i " + quoted(video) + L" -f s16le -ar " + std::to_wstring(rate) + L" -ac 2 -i " +
-                              quoted(sound) + L" -c:v copy -c:a aac -b:a 192k -movflags +faststart " + quoted(file);
-    if (!encoded || !mux.start(join, log, Input::None) || !mux.finish()) {
-        result.failure = "Aufnahme: ffmpeg ist gescheitert, siehe " + log.filename().string();
+    if (!encoded || !join(files, rate)) {
+        result.failure = "Aufnahme: ffmpeg ist gescheitert, siehe " + files.log.filename().string();
         result.stopped = false;
         return result;
     }
-    std::filesystem::remove(video, ec);
-    std::filesystem::remove(sound, ec);
-    // Kein file_size: clang-tidy meldet in der Bibliothek dahinter einen Fehlalarm.
-    if (std::ifstream(log).peek() == std::ifstream::traits_type::eof()) std::filesystem::remove(log, ec);
+    clean_up(files);
     return result;
 }
 
