@@ -87,7 +87,9 @@ int fly(const Options& o, std::vector<std::uint8_t> rom) {
     watch.hold = o.showcase_hold;
     watch.visible = !o.hidden;
     watch.quit_after = o.quit_after;
-    const autopilot::Result r = !o.showcase_record.empty() ? autopilot::record(data, a, o.showcase_record)
+    const WideSpec wide{o.wide.value_or(true) ? kWide16By9 : 0,
+                        o.hud_edges.value_or(true) ? WideHud::Edges : WideHud::Center, o.ui_scale};
+    const autopilot::Result r = !o.showcase_record.empty() ? autopilot::record(data, a, o.showcase_record, wide)
                                 : o.showcase               ? autopilot::showcase(data, a, watch)
                                                            : autopilot::play(data, a);
     for (const std::string& gap : r.gaps) log_line("Autopilot: ohne Nachbau: " + gap);

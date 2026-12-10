@@ -10,6 +10,9 @@ namespace evermore {
 
 // Wo das HUD (Lebensbalken von Junge und Hund) steht: im Sichtfeld des Originals oder an den Rändern des breiten Bildes
 // (Junge links, Hund rechts). An den Rändern nur, solange kein Textfenster offen ist; dann steht es wie im Original.
+// Breite des Sichtfelds bei 16:9 und 224 Zeilen.
+constexpr int kWide16By9 = 398;
+
 enum class WideHud : std::uint8_t { Center, Edges };
 
 // Was das Fenster vom Breitbild will: Breite in Kartenpixeln (0 oder höchstens 256: das Bild des Originals), Lage des

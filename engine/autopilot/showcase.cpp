@@ -109,12 +109,16 @@ bool lingering(const ShowcaseOptions& watch, double since) {
     return (watch.hold && watch.visible) || since < watch.linger;
 }
 
-Image showcase_picture(const game::Game& game, const std::string& caption) {
-    Image img = game.picture();
+void draw_caption(Image& img, const std::string& caption) {
     // Schrift ASCII, Kleinbuchstaben erscheinen groß (debug/debug_text.h).
     const int w = static_cast<int>(caption.size()) * debug::kCellWidth + 3;
     debug::darken(img, img.width - w, 0, w, debug::kCellHeight + 3);
     debug::draw_text(img, img.width - w + 2, 2, caption, kCaptionColor);
+}
+
+Image showcase_picture(const game::Game& game, const std::string& caption) {
+    Image img = game.picture();
+    draw_caption(img, caption);
     return img;
 }
 

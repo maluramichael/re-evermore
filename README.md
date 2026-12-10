@@ -100,7 +100,7 @@ The autopilot plays the part of the game that exists so far in one run, from pow
 ```
 evermore.exe -rom <file> -autopilot tests\playthrough     # headless, silent, a few seconds, exit code 0 or 1
 evermore.exe -rom <file> -showcase -showcase-speed 4       # watch the same run in a window that never takes focus, films fast-forwarded; click it, then + and - change the speed (1x to 128x, then max) and Esc ends it; closes after 10 s (-showcase-hold keeps it)
-evermore.exe -rom <file> -godmode on -showcase-record run.mp4   # the same run as a 1920x1080 video with sound, no window (needs ffmpeg in PATH)
+evermore.exe -rom <file> -godmode on -showcase-record run.mp4   # the same run as a 1920x1080 widescreen video with sound and the step caption, no window (needs ffmpeg in PATH)
 ```
 
 The architecture (layers, modules, data flow) is described in [docs/architecture.md](docs/architecture.md). All documents are listed in [docs/README.md](docs/README.md) (German).

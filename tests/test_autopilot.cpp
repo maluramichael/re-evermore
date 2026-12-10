@@ -158,6 +158,18 @@ EVERMORE_TEST_DATA(autopilot_showcase_hidden) {
     check(autopilot::showcase_frame_seconds(60, film, true) == 1.0 / 60, "mit Ton kein Zeitraffer im Film");
 }
 
+EVERMORE_TEST(recorded_picture_fills_16_by_9) {
+    const Image wide = autopilot::record_picture(Image(kWide16By9, kSnesHeight, 0xFF808080u), "S1");
+    check(wide.width == kWide16By9 && wide.height == kSnesHeight, "Videobild 398x224");
+    check(wide.at(0, 100) == 0xFF808080u && wide.at(kWide16By9 - 1, 100) == 0xFF808080u, "Breitbild ohne Rand");
+    check(wide.at(kWide16By9 - 1, 0) != 0xFF808080u, "Einblendung oben rechts");
+    const Image narrow = autopilot::record_picture(Image(kSnesWidth, kSnesHeight, 0xFF808080u), "S1");
+    check(narrow.at(71, 100) == 0xFF808080u && narrow.at(71 + kSnesWidth - 1, 100) == 0xFF808080u,
+          "schmales Bild mittig, unverzerrt");
+    check(narrow.at(70, 100) == 0xFF404040u && narrow.at(71 + kSnesWidth, 100) == 0xFF404040u,
+          "daneben der abgedunkelte unscharfe Rand");
+}
+
 // Aufnahme des ersten Abschnitts (Einschalten bis Titel): ein Video mit Bild und Ton, keine Reste daneben.
 EVERMORE_TEST_DATA(autopilot_records_a_video) {
     const auto data = test::game_data(rom_dir);
@@ -167,7 +179,7 @@ EVERMORE_TEST_DATA(autopilot_records_a_video) {
     o.god_mode = true;
     o.last_section = 1;
     const std::filesystem::path file = std::filesystem::path(test::exe_dir()) / L"record-test.mp4";
-    const autopilot::Result r = autopilot::record(*data, o, file);
+    const autopilot::Result r = autopilot::record(*data, o, file, {kWide16By9, WideHud::Edges, 1});
     if (r.failure.find("startet nicht") != std::string::npos) return skip("ffmpeg fehlt im Suchpfad");
     check(r.arrived(), "die Aufnahme kommt an: " + r.failure);
     check(std::ifstream(file, std::ios::binary | std::ios::ate).tellg() > 10000, "das Video liegt da");

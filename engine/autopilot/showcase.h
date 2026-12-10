@@ -47,6 +47,8 @@ int showcase_speed_step(int speed, int direction);
 std::string speed_caption(int speed);
 // Ob das Schlussbild since Sekunden nach dem Ende noch steht. Versteckt kann niemand schließen: hold zählt dort nicht.
 bool lingering(const ShowcaseOptions& watch, double since);
+// Die Einblendung oben rechts ins Bild.
+void draw_caption(Image& img, const std::string& caption);
 // Das gezeigte Bild: Spielbild mit der Einblendung oben rechts.
 Image showcase_picture(const game::Game& game, const std::string& caption);
 // Einblendung während des Laufs und an seinem Ende (result nennt, ob er ankam).

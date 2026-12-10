@@ -7,15 +7,13 @@
 #include <string>
 #include <vector>
 
+#include "autopilot/showcase.h"
 #include "game/game.h"
 #include "game/game_audio.h"
+#include "platform/display.h"
 
 namespace evermore::autopilot {
 namespace {
-
-// Feste Bildgröße für ffmpeg: das Doppelte der SNES-Fläche, so passen 256er und 512er Bilder ohne Verlust hinein.
-constexpr int kWidth = 512;
-constexpr int kHeight = 448;
 
 enum class Input { None, Pipe };
 
@@ -87,20 +85,13 @@ std::wstring quoted(const std::filesystem::path& path) {
     return L"\"" + path.wstring() + L"\"";
 }
 
-// 4:3 in 1080 Zeilen: ganzzahlig hoch, dann flächig auf 1440x1080 (scharfe Kanten ohne Flimmern). BT.709 wie HD.
+// 398x224 auf 1920x1080: ganzzahlig hoch, dann flächig herunter (scharfe Kanten ohne Flimmern). BT.709 wie HD.
 std::wstring encode_args(int hz) {
     return std::format(
         L"-f rawvideo -pix_fmt bgra -s {}x{} -r {} -i - -vf "
-        L"scale=iw*4:ih*4:flags=neighbor,scale=1440:1080:flags=area:out_color_matrix=bt709,format=yuv420p,"
-        L"pad=1920:1080:240:0 -c:v libx264 -preset medium -crf 18 -colorspace bt709 -color_primaries bt709 "
-        L"-color_trc bt709 ",
-        kWidth, kHeight, hz);
-}
-
-void scale_into(const Image& img, std::vector<std::uint32_t>& canvas) {
-    for (int y = 0; y < kHeight; ++y)
-        for (int x = 0; x < kWidth; ++x)
-            canvas[static_cast<std::size_t>(y) * kWidth + x] = img.at(x * img.width / kWidth, y * img.height / kHeight);
+        L"scale=iw*5:ih*5:flags=neighbor,scale=1920:1080:flags=area:out_color_matrix=bt709,format=yuv420p "
+        L"-c:v libx264 -preset medium -crf 18 -colorspace bt709 -color_primaries bt709 -color_trc bt709 ",
+        kWide16By9, kSnesHeight, hz);
 }
 
 // Die Zieldatei und was neben ihr beim Aufnehmen liegt.
@@ -133,7 +124,14 @@ void clean_up(const Files& files) {
 
 }  // namespace
 
-Result record(const game::GameData& data, Options options, const std::filesystem::path& file) {
+Image record_picture(const Image& picture, const std::string& caption) {
+    const Rect middle = display_rect(kWide16By9, kSnesHeight, picture.width, picture.height, 1.0f);
+    Image img = compose(picture, kWide16By9, kSnesHeight, middle, BorderMode::Blur);
+    draw_caption(img, caption);
+    return img;
+}
+
+Result record(const game::GameData& data, Options options, const std::filesystem::path& file, const WideSpec& wide) {
     const Files files(file);
     const int hz = options.logic_hz;
     const int rate = game::output_rate(hz);
@@ -150,16 +148,14 @@ Result record(const game::GameData& data, Options options, const std::filesystem
     if (!encoder.start(encode_args(hz) + quoted(files.video), files.log, Input::Pipe))
         return failed("Aufnahme: ffmpeg startet nicht");
 
-    std::vector<std::uint32_t> canvas(static_cast<std::size_t>(kWidth) * kHeight);
     bool written = true;
     bool heard = false;  // im laufenden Logikbild kam Ton
     options.audio = [&](std::span<const std::int16_t> lr) {
         heard = !lr.empty();
         pcm.write(reinterpret_cast<const char*>(lr.data()), static_cast<std::streamsize>(lr.size_bytes()));
     };
-    options.shown = [&](const game::Game& game, int) {
-        const Image img = game.picture();
-        scale_into(img, canvas);
+    options.shown = [&](const game::Game& game, int step) {
+        const Image img = record_picture(game.picture(wide), step_caption(step, game.flow().report().spared));
         // Pause und Laden machen keinen Tonschritt: dort ein Bild Stille, sonst läge der Ton danach zu früh.
         if (!heard) {
             const std::vector<std::int16_t> quiet(static_cast<std::size_t>(rate / hz) * 2);
@@ -167,7 +163,7 @@ Result record(const game::GameData& data, Options options, const std::filesystem
                       static_cast<std::streamsize>(quiet.size() * sizeof(std::int16_t)));
         }
         heard = false;
-        written = encoder.write(canvas.data(), canvas.size() * sizeof(canvas[0]));
+        written = encoder.write(img.pixels.data(), img.pixels.size() * sizeof(img.pixels[0]));
         return written;
     };
     Result result = play(data, options);

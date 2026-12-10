@@ -183,7 +183,6 @@ bool Session::jump(const std::optional<LoadSource>& load, int goto_frame, std::s
 }
 
 WideSpec Session::shot_spec() const {
-    constexpr int kWide16By9 = 398;
     return {menu_start_.widescreen ? kWide16By9 : 0, menu_start_.hud_edges ? WideHud::Edges : WideHud::Center,
             menu_start_.ui_scale};
 }
