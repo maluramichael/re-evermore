@@ -173,6 +173,18 @@ static int parked_in_strips(std::span<const std::uint8_t> wram, std::span<const 
     return found;
 }
 
+// Die Seiten neben der Mitte (ab Spalte center_x) sind die um 256 versetzte Ebene ohne den Jet.
+static bool flight_sides_match(const PpuState& ground, const Image& wide, int center_x) {
+    const Image left = render(ground, 0, -kSnesWidth), right = render(ground, 0, kSnesWidth);
+    for (int y = 0; y < kSnesHeight; ++y) {
+        for (int x = 0; x < center_x; ++x)
+            if (wide.at(x, y) != left.at(kSnesWidth - center_x + x, y)) return false;
+        for (int x = center_x + kSnesWidth; x < wide.width; ++x)
+            if (wide.at(x, y) != right.at(x - center_x - kSnesWidth, y)) return false;
+    }
+    return true;
+}
+
 // Flug (#3843): die Mitte ist das Bild des Originals, und die Spalten ab 128 sind dieselben wie die eines um 128
 // versetzten Streifens (ohne den Jet), also schließen die Seiten nahtlos an.
 static bool flight_widens_seamlessly(const PpuState& ppu, const Image& wide) {
@@ -187,7 +199,7 @@ static bool flight_widens_seamlessly(const PpuState& ppu, const Image& wide) {
         for (int x = 0; x < 128; ++x)
             if (shifted.at(x, y) != here.at(x + 128, y)) return false;
     }
-    return true;
+    return flight_sides_match(ground, wide, center_x);
 }
 
 // Bilder aus dem echten Ablauf (Prüfpunkte des Slice): Breitbild mit Figuren neben der Mitte, HUD in der Mitte und am
