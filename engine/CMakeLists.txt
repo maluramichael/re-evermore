@@ -54,6 +54,7 @@ add_library(evermore_engine STATIC
   gfx/room_ppu.cpp gfx/room_ppu.h
   rom/rom_check.cpp rom/rom_check.h
   text/dialogue.cpp text/dialogue.h
+  text/language.cpp text/language.h
   text/font.cpp text/font.h
   text/window.cpp text/window.h
   text/window_snes.cpp text/window_snes.h text/rom_read.h

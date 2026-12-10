@@ -186,6 +186,13 @@ Options accept(const launcher::Settings& st, std::vector<std::wstring>& seen) {
 }
 
 // -autopilot und das Schaufenster spielen ab dem Einschalten: gemerkte Einstiege gehen dabei nicht mit.
+void check_language_switch(std::vector<std::wstring>& seen) {
+    launcher::Settings german;
+    german.language = 2;
+    check(accept(german, seen).lang == "german" && !parse_options({L"-lang", L"latin"}).error.empty(),
+          "Reiter Game angekommen: -lang german; nur die Sprachen der Liste");
+}
+
 void check_autopilot_switches(std::vector<std::wstring>& seen) {
     launcher::Settings fly;
     fly.autopilot = L"C:\\Meine Spiele\\route";
@@ -266,6 +273,7 @@ EVERMORE_TEST(launcher_switches_accepted) {
     const Options s = accept(series, seen);
     check(s.error.empty() && s.shots == std::vector<int>{70, 100}, "-shots angekommen");
     check_autopilot_switches(seen);
+    check_language_switch(seen);
     std::string missing;
     for (const launcher::SwitchControl& c : launcher::kSwitchControls)
         if (std::find(seen.begin(), seen.end(), c.name) == seen.end()) missing += " " + narrow(c.name);

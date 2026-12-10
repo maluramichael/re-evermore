@@ -24,6 +24,7 @@
 #include "platform/window.h"
 #include "re/mem_limit.h"
 #include "rom/rom_check.h"
+#include "text/language.h"
 #include "world/room.h"
 
 using namespace evermore;
@@ -64,6 +65,8 @@ int shoot_frames(const Options& o, game::Session& session) {
 int fly(const Options& o, std::vector<std::uint8_t> rom) {
     re::limit_memory("EVERMORE_TEST_MEM_MB");  // Speichergrenze wie bei Tests (HANDBUCH.md Abschnitte 18 und 31)
     const game::GameData data(std::move(rom), Sram{});
+    const auto languages = find_text_languages(data.rom(), std::filesystem::path(o.rom).parent_path());
+    select_text_language(languages, o.lang);
     autopilot::Options a;
     a.route = o.autopilot.empty() ? autopilot::default_route(exe_dir()) : std::filesystem::path(o.autopilot);
     if (a.route.empty()) return report("No route folder next to the program (playthrough)", true), 1;
@@ -110,6 +113,13 @@ game::SessionOptions session_options(const Options& o, std::vector<std::uint8_t>
     s.speed = o.speed;
     s.god_mode = o.god_mode;
     s.menu_key = o.menu_key;
+    // -lang, sonst die im Menü gewählte Sprache (evermore.ini [game] language), nur im Fenster.
+    s.language = o.lang;
+    if (s.language.empty() && !background_mode()) {
+        wchar_t saved[16] = {};
+        GetPrivateProfileStringW(L"game", L"language", L"", saved, 16, (exe_dir() + L"\\evermore.ini").c_str());
+        s.language = narrow(saved);
+    }
     // Standard: Film überspringen; unbeaufsichtigte Läufe spielen wie das Original (Tests, Galerie). Aufnahmen zählen
     // Bilder des Ablaufs und überspringen nie, auch nicht mit -skipintro on (der Launcher gibt es mit).
     const bool capture = o.shot_at >= 0 || !o.shots.empty();

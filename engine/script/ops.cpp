@@ -270,7 +270,7 @@ void install_text(Vm& vm, ScriptHost& host) {
         return true;
     });
     vm.set_op(0x51, [h](Vm& v) {  // SHOW_TEXT ($8CDDF3): Wort / 3 = Text-ID
-        h->show_text(v.fetch16() / 3);
+        h->show_text(v.fetch_text());
         return true;
     });
     vm.set_op(0x80, [h](Vm& v) {  // UNHIDE_TEXT ($8CE604, $8CC920)
@@ -278,7 +278,7 @@ void install_text(Vm& vm, ScriptHost& host) {
         return true;
     });
     vm.set_op(0x52, [h](Vm& v) {  // SHOW_TEXT_UNWIN2 ($8CDD87): Meldung, Wort / 3 = Text-ID
-        queue_message(v, *h, u16(v.fetch16() / 3));
+        queue_message(v, *h, u16(v.fetch_text()));
         return true;
     });
     vm.set_op(0x5A, [h](Vm& v) {  // $8CE290: Meldungen weg und angehalten

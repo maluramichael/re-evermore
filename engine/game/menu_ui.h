@@ -5,12 +5,15 @@
 #include <filesystem>
 #include <map>
 #include <memory>
+#include <span>
 #include <string>
+#include <vector>
 
 #include "debug/debug_keys.h"
 #include "game/game.h"
 #include "gfx/wide_layout.h"
 #include "platform/window.h"
+#include "text/language.h"
 #include "ui/internal_menu.h"
 
 namespace evermore::game {
@@ -26,6 +29,8 @@ struct MenuStart {
     bool allow_in_background = false;
     int menu_key = debug::kDefaultMenuKey;
     std::filesystem::path exe_dir;  // evermore.ini und launcher.ini
+    // Gefundene Sprachfassungen (gehören der Sitzung); die gewählte steht in text_language().
+    std::span<const TextLanguage> languages;
 };
 
 class MenuUi {
@@ -55,6 +60,7 @@ private:
 
     Game& game_;
     Window& window_;
+    std::vector<const char*> language_names_;  // vor menu_: das Menü zeigt darauf
     ui::InternalMenu menu_;
     MenuStart start_;
     bool wide_ = false, hud_edges_ = true;

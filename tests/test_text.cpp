@@ -11,13 +11,16 @@
 #include <string>
 #include <vector>
 
+#include "autopilot/autopilot.h"
 #include "check.h"
 #include "codec/codecs.h"
 #include "core/bytes.h"
+#include "game/game_data.h"
 #include "rom/rom_check.h"
 #include "scene/text_screen_snes.h"
 #include "text/dialogue.h"
 #include "text/font.h"
+#include "text/language.h"
 #include "text/window.h"
 #include "text/window_snes.h"
 
@@ -54,6 +57,8 @@ EVERMORE_TEST(text_expand_synthetic) {
     // Folgetabelle mit "Hello!": prev 0 Nibble 1 -> 'H', danach Eintrag 0 (Nibble 14 einmal, 15 zweimal),
     // ein ausgerichtetes Literal 'o', Nibble 3 -> '!', ein Literal 0 beendet.
     std::vector<std::uint8_t> rom(kTextFollowTable + 256 * 14 + 0x100, 0);
+    rom[kTextFollowOperand] = kTextFollowTable & 0xFF;
+    rom[kTextFollowOperand + 1] = (kTextFollowTable >> 8) & 0xFF;
     auto f = [&](unsigned prev, unsigned slot, char c) {
         rom[kTextFollowTable + 14 * prev + slot] = static_cast<std::uint8_t>(c);
     };
@@ -68,6 +73,8 @@ EVERMORE_TEST(text_expand_synthetic) {
     check(std::string(out.begin(), out.end()) == std::string("Hello!\0", 7), "Entpacker: Folgetabelle, Läufe, Literal");
     // Geteiltes Literal: unteres Nibble 0, dann oberes Nibble dieses Bytes und unteres des nächsten.
     std::vector<std::uint8_t> rom2(kTextFollowTable + 256 * 14 + 0x100, 0);
+    rom2[kTextFollowOperand] = kTextFollowTable & 0xFF;
+    rom2[kTextFollowOperand + 1] = (kTextFollowTable >> 8) & 0xFF;
     rom2[kTextFollowTable + 14 * 'A' + 2] = 0;  // prev 'A', Nibble 2 -> Ende
     rom2[0x10] = 0x10;                          // unteres Nibble 0, oberes 1
     rom2[0x11] = 0x24;                          // unteres Nibble 4 -> Literal 0x41 'A', oberes 2 -> Ende
@@ -403,4 +410,56 @@ EVERMORE_TEST(text_screen_map_load_keeps_window_tiles) {
     check(screen.vram[0x1000] == 0xFF && screen.vram[0x1700] == 0x22 && screen.vram[0x17FF] == 0x22 &&
               screen.vram[0x1800] == 0x11 && screen.vram[0x205A] == 0x11 && screen.vram[0x3E8F] == 0x11,
           "nur $1700-$17FF kommen aus dem Bild davor");
+}
+
+// Zweite Fassung (#3430): Folgetabelle aus ihrem Code, Text-ID aus ihrem Skript an derselben Stelle. Die Stellen
+// sind SNES-Adressen der Textworte in der englischen ROM.
+EVERMORE_TEST_DATA(text_second_language) {
+    const auto base = load_europe(rom_dir);
+    if (base.empty()) return;
+    const auto languages = find_text_languages(base, rom_dir);
+    for (const TextLanguage& l : languages) {
+        const std::string name = l.name;
+        const auto at = [&](std::uint32_t operand) { return text_readable(language_text(l, base, operand)); };
+        // 0x93E8D3: Startskript der Karte 49, die Sprachen haben davor einen Befehl mehr (Abstand vom Ende).
+        // 0x9891FF: Text 1941, in der deutschen Fassung 1943.
+        check(!at(0x93E8D3).empty() && !at(0x9891FF).empty(), name + ": beide Stellen gefunden");
+        check(at(0x9891FF) != text_readable(text_raw(base, 1941)), name + ": übersetzt");
+        if (name == "german") {
+            check(at(0x93E8D3) == "GROSSOSTHEIM, DEUTSCHLAND{END}", "deutsch, Karte 49: " + at(0x93E8D3));
+            check(at(0x9891FF).starts_with("{SLOW}Hey, Junge!"), "deutsch, 1941: " + at(0x9891FF));
+        }
+        check(at(0x93E8D2).empty(), name + ": keine Textstelle, kein Text");
+    }
+    if (!languages.empty()) evermore::test::progress("text_languages", static_cast<int>(languages.size()), 3);
+}
+
+// Der ganze Weg im Spiel: Textbefehl der VM, Zuordnung, Setzer. Erster Text des Vorspanns (Karte 49).
+EVERMORE_TEST_DATA(text_language_in_game) {
+    const auto base = load_europe(rom_dir);
+    if (base.empty()) return;
+    const auto languages = find_text_languages(base, rom_dir);
+    if (languages.empty()) return;
+    const auto route = std::filesystem::temp_directory_path() / "evermore-lang-route";
+    std::filesystem::create_directories(route);
+    std::filesystem::copy_file(std::filesystem::path(__FILE__).parent_path() / "playthrough" / "01_start.route",
+                               route / "01_start.route", std::filesystem::copy_options::overwrite_existing);
+    std::ofstream(route / "02_text.route") << "step 5\nwait map 49 limit=2000\nwait frames 150\nshot podunk\n";
+    const game::GameData data(base, Sram{});
+    const auto shot = [&](const char* name) {
+        select_text_language(languages, name);
+        Image out;
+        autopilot::Options a;
+        a.route = route;
+        a.picture = [&out](const std::string& mark, const Image& img) {
+            if (mark.ends_with("podunk")) out = img;
+        };
+        autopilot::play(data, a);
+        return out.pixels;
+    };
+    const auto english = shot("english"), german = shot("german");
+    text_language() = nullptr;
+    std::filesystem::remove_all(route);
+    check(!english.empty() && !german.empty(), "beide Läufe kommen beim Text an");
+    check(english != german, "der Vorspann zeigt den deutschen Text");
 }

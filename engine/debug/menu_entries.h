@@ -10,7 +10,9 @@
 
 namespace evermore::debug {
 
-std::vector<re::menu::Entry> menu_entries();
+const std::vector<const char*>& default_languages();
+// languages: wählbare Sprachen der Dialoge, die erste ist die der geladenen ROM; muss länger leben als das Menü.
+std::vector<re::menu::Entry> menu_entries(const std::vector<const char*>& languages = default_languages());
 
 // Beschriftung einer Zeile, eines Wertes oder eines Reiters (Englisch, Europe): der Anfang der Sprachschnittstelle.
 std::string menu_label(std::string_view id);

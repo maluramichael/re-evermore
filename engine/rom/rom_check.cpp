@@ -14,10 +14,10 @@ const std::vector<KnownRom>& known_roms() {
     static const std::vector<KnownRom> roms = {
         {kEuropeRomSha1, "Secret of Evermore (Europe)", true},
         {"79e7738630fff5699217ef58ecc421bc8fcbcd89", "Secret of Evermore (USA)", false},
-        {"5e5c2082526690d05f962c3ffbd7e080c681bfa4", "Secret of Evermore (Germany)", false},
-        {"8a430c9d6a3dcef974252fe8d946a0d619bb1a61", "Secret of Evermore (France)", false},
-        {"4363ce4b19e76261f9325ac9a0cce27d97490df2", "Secret of Evermore (Spain) (Rev 1)", false},
-        {"c29fe997740bd9b54a07fba7b2b5442a49245aac", "Secret of Evermore (Spain) (Rev 2)", false},
+        {"5e5c2082526690d05f962c3ffbd7e080c681bfa4", "Secret of Evermore (Germany)", false, "german"},
+        {"8a430c9d6a3dcef974252fe8d946a0d619bb1a61", "Secret of Evermore (France)", false, "french"},
+        {"4363ce4b19e76261f9325ac9a0cce27d97490df2", "Secret of Evermore (Spain) (Rev 1)", false, "spanish"},
+        {"c29fe997740bd9b54a07fba7b2b5442a49245aac", "Secret of Evermore (Spain) (Rev 2)", false, "spanish"},
     };
     return roms;
 }
@@ -37,6 +37,7 @@ RomCheck check_rom_bytes(const std::uint8_t* data, std::size_t size) {
     for (const KnownRom& r : known_roms()) {
         if (c.sha1 == r.sha1) {
             c.name = r.name;
+            c.language = r.language;
             c.status = r.supported ? RomStatus::Supported : RomStatus::Unsupported;
             break;
         }
@@ -68,7 +69,7 @@ RomCheck load_rom(const std::wstring& path, std::vector<std::uint8_t>& rom) {
                                      read == data.size());
     if (!ok) return c;
     c = check_rom_bytes(data.data(), data.size());
-    if (c.status == RomStatus::Supported) {
+    if (c.status == RomStatus::Supported || c.language) {
         if (c.copier_header) data.erase(data.begin(), data.begin() + 512);
         rom = std::move(data);
     }

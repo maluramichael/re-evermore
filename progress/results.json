@@ -257,8 +257,10 @@
   "text_all_match_python",
   "text_expand_synthetic",
   "text_fonts",
+  "text_language_in_game",
   "text_screen_close",
   "text_screen_map_load_keeps_window_tiles",
+  "text_second_language",
   "text_tokens_synthetic",
   "text_window_past_right_edge",
   "text_window_synthetic",
@@ -440,6 +442,10 @@
   "sprite_resume_from_wram": [
    60,
    60
+  ],
+  "text_languages": [
+   3,
+   3
   ],
   "text_windows_oracle": [
    14,

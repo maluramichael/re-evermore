@@ -13,6 +13,7 @@ namespace {
 
 constexpr const wchar_t* kSection = L"launcher";
 constexpr const wchar_t* kModeNames[] = {L"window", L"borderless", L"exclusive"};
+constexpr const wchar_t* kLanguageNames[] = {L"english", L"german", L"french", L"spanish"};
 
 std::size_t speed_index(int index) {
     return static_cast<std::size_t>(std::clamp(index, 0, static_cast<int>(debug::kSpeeds.size()) - 1));
@@ -80,6 +81,8 @@ std::wstring engine_args(const std::wstring& rom, const Settings& st) {
     std::wstring a = text_arg(L"-rom", rom) + developer_args(st) + capture_args(st);
     a += st.skip_intro ? L" -skipintro on" : L" -skipintro off";
     a += st.hz == 1 ? L" -hz 50" : L" -hz 60";
+    if (st.language > 0 && st.language <= static_cast<int>(std::size(kLanguageNames)))
+        a += std::wstring(L" -lang ") + kLanguageNames[st.language - 1];
     if (st.mode > 0 && st.mode <= static_cast<int>(std::size(kModeNames)))
         a += std::wstring(L" -mode ") + kModeNames[st.mode - 1];
     a += st.borders == 1 ? L" -borders black" : L" -borders blur";
@@ -99,6 +102,7 @@ Settings read_settings(const std::wstring& ini) {
     };
     st.skip_intro = get(L"skip_intro", 1) != 0;
     st.hz = get(L"hz", 0) == 1 ? 1 : 0;
+    st.language = std::clamp(get(L"language", 0), 0, static_cast<int>(std::size(kLanguageNames)));
     st.mode = std::clamp(get(L"mode", 0), 0, 3);
     st.borders = get(L"borders", 0) == 1 ? 1 : 0;
     st.integer = get(L"integer", 1) != 0;
@@ -126,6 +130,7 @@ void save_settings(const std::wstring& ini, const std::wstring& rom, const Setti
     put(L"room", std::to_wstring(st.room));
     put(L"skip_intro", st.skip_intro ? L"1" : L"0");
     put(L"hz", std::to_wstring(st.hz));
+    put(L"language", std::to_wstring(st.language));
     put(L"mode", std::to_wstring(st.mode));
     put(L"borders", std::to_wstring(st.borders));
     put(L"integer", st.integer ? L"1" : L"0");

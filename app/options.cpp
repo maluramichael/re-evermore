@@ -36,7 +36,8 @@ const char* usage_text() {
            "-room <0..126>  -shot <file.bmp>  -shot-at <frame>  -shots <frame,frame,...>\n"
            "-start <checkpoint>  -goto <frame>  -load <1..9|file>  -speed 1|2|4|8|16\n"
            "-keys <frame>:<key>[:<frames>],...  or  -keys @<file>\n"
-           "-sram <file.srm>  -hz 50|60  -skipintro on|off  -godmode on|off  -menukey <key>  -wide on|off  -hud "
+           "-sram <file.srm>  -hz 50|60  -skipintro on|off  -godmode on|off  -menukey <key>  "
+           "-lang english|german|french|spanish  -wide on|off  -hud "
            "edges|center  -uiscale 1..4\n"
            "-autopilot <route folder>  (headless run from power-on, pictures with -shot <file.bmp>)\n"
            "-showcase  (the same run in a window)  -showcase-window <x>,<y>,<w>,<h>\n"
@@ -213,6 +214,10 @@ bool parse_game(const std::wstring& a, const std::wstring& v, Options& o) {
             o.ui_scale = v[0] - L'0';
         else
             o.error = L"-uiscale expects 1 to 4";
+    } else if (a == L"-lang") {
+        o.lang = ascii(v);
+        if (o.lang != "english" && o.lang != "german" && o.lang != "french" && o.lang != "spanish")
+            o.error = L"-lang expects english, german, french or spanish";
     } else if (a == L"-menukey") {
         o.menu_key = ascii(v);
         if (o.menu_key.empty()) o.error = L"-menukey expects a key name such as F10";

@@ -23,10 +23,15 @@ bool is_glyph(std::uint8_t b) {
     return (b >= 0x21 && b <= 0x7F) || (b >= 0xC0 && b <= 0xF3);
 }
 
+std::size_t follow_table(Bytes rom) {
+    return (kTextPointerTable & ~std::size_t{0xFFFF}) + rom_u16(rom, kTextFollowOperand);
+}
+
 }  // namespace
 
 TextPointer text_pointer(Bytes rom, int id) {
-    if (id < 0 || id >= kTextCount) throw std::out_of_range("text id out of range");
+    if (id < 0 || kTextPointerTable + 3 * static_cast<std::size_t>(id) >= follow_table(rom))
+        throw std::out_of_range("text id out of range");
     const std::size_t o = kTextPointerTable + 3 * static_cast<std::size_t>(id);
     const unsigned b0 = rom_u8(rom, o), b1 = rom_u8(rom, o + 1), b2 = rom_u8(rom, o + 2);
     // $8CD0B8: Adresse = Wort & 0x7FFF, Bank = 0xC0 + ((b2 << 1 | b1 >> 7) & 0xFF), Bit 7 von b2 = gepackt.
@@ -42,11 +47,12 @@ std::vector<std::uint8_t> text_expand(Bytes rom, std::size_t src) {
     // (ohne Prüfung auf 0). Jedes ausgegebene Byte wird das neue prev, prev beginnt bei 0.
     std::vector<std::uint8_t> out;
     unsigned prev = 0;
+    const std::size_t table = follow_table(rom);
     std::size_t o = src;
     unsigned cur = rom_u8(rom, o);
     bool high = false;
     unsigned nib = cur & 0x0F;
-    auto follow = [&](unsigned slot) { return rom_u8(rom, kTextFollowTable + 14 * prev + slot); };
+    auto follow = [&](unsigned slot) { return rom_u8(rom, table + 14 * prev + slot); };
     while (out.size() < kExpandLimit) {
         if (nib == 0) {
             if (high) {

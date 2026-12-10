@@ -1,5 +1,8 @@
 #include "script/vm.h"
 
+#include "text/dialogue.h"
+#include "text/language.h"
+
 #include <format>
 
 #include "core/bytes.h"
@@ -61,6 +64,20 @@ std::uint8_t Vm::fetch8() {
 std::uint16_t Vm::fetch16() {
     const std::uint16_t lo = fetch8();
     return u16(lo | fetch8() << 8);
+}
+int Vm::fetch_text() {
+    const std::uint32_t at = pc_;
+    const int id = fetch16() / 3;
+    text_at_[id] = at;
+    return id;
+}
+std::vector<std::uint8_t> Vm::text(int id) const {
+    const auto at = text_at_.find(id);
+    if (text_language() && at != text_at_.end()) {
+        auto bytes = language_text(*text_language(), rom_, at->second);
+        if (!bytes.empty()) return bytes;
+    }
+    return text_raw(rom_, id);
 }
 std::uint32_t Vm::fetch24() {
     const std::uint32_t lo = fetch16();

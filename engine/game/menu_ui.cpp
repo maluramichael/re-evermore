@@ -30,15 +30,22 @@ re::menu::Hooks menu_hooks(std::function<void(const char*)> act) {
     return h;
 }
 
-constexpr const char* kIds[] = {"display_mode", "borders",  "integer_scale", "widescreen", "hud_position",
-                                "ui_size",      "menu_key", "god_mode",      "speed",      "info"};
+constexpr const char* kIds[] = {"display_mode", "borders",  "integer_scale", "widescreen", "hud_position", "ui_size",
+                                "menu_key",     "god_mode", "speed",         "info",       "game_language"};
+
+std::vector<const char*> language_names(std::span<const TextLanguage> languages) {
+    std::vector<const char*> names = debug::default_languages();
+    for (const TextLanguage& l : languages) names.push_back(l.name);
+    return names;
+}
 
 }  // namespace
 
 MenuUi::MenuUi(Game& game, Window& window, const MenuStart& start)
     : game_(game),
       window_(window),
-      menu_(debug::menu_entries(), menu_hooks([this](const char* id) { act(id); })),
+      language_names_(language_names(start.languages)),
+      menu_(debug::menu_entries(language_names_), menu_hooks([this](const char* id) { act(id); })),
       start_(start),
       wide_(start.widescreen),
       hud_edges_(start.hud_edges),
@@ -53,6 +60,8 @@ MenuUi::MenuUi(Game& game, Window& window, const MenuStart& start)
     m.set("ui_size", ui_scale_);
     m.set("menu_key", start.menu_key);
     m.set("god_mode", start.god_mode);
+    for (std::size_t i = 0; i < start.languages.size(); ++i)
+        if (&start.languages[i] == text_language()) m.set("game_language", static_cast<int>(i) + 1);
     game_.set_external_menu(true);
 }
 
@@ -157,6 +166,8 @@ void MenuUi::apply(const char* id) {
     } else if (key == "ui_size") {
         ui_scale_ = v;
         write_launcher(start_.exe_dir, L"ui_scale", v);
+    } else if (key == "game_language") {
+        text_language() = v > 0 ? &start_.languages[static_cast<std::size_t>(v) - 1] : nullptr;
     } else if (key == "menu_key") {
         game_.set_menu_key(v);
     } else if (key == "god_mode") {

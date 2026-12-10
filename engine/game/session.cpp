@@ -102,6 +102,8 @@ std::unique_ptr<Session> Session::create(SessionOptions o, std::string& error) {
         const bool stored = !o.sram.empty() || std::filesystem::exists(s->save_file_, ec);
         const Sram sram = stored ? load_sram(s->save_file_) : Sram{};
         s->data_ = std::make_unique<GameData>(std::move(o.rom), sram);
+        if (!o.rom_file.empty()) s->languages_ = find_text_languages(s->data_->rom(), o.rom_file.parent_path());
+        select_text_language(s->languages_, o.language);
         std::string start;
         auto first = first_scene(*s->data_, o.rom_file, o.room, o.start, start, error);
         if (!first) return nullptr;
@@ -123,6 +125,7 @@ std::unique_ptr<Session> Session::create(SessionOptions o, std::string& error) {
         }
         s->logic_hz_ = o.logic_hz;
         s->menu_start_ = menu_start(o);
+        s->menu_start_.languages = s->languages_;
         s->speed_ = o.speed;
         s->game_ = std::make_unique<Game>(*s->data_, std::move(first), std::move(setup));
         log_line(std::string("Ablauf: Start ") + s->game_->flow().scene().name() + ", Logik " +

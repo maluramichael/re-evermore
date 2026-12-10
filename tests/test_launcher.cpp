@@ -39,6 +39,7 @@ constexpr Exempt kSwitchExempt[] = {
 // Lesestellen der Engine in ihrer ini (Abschnitt und Ausdruck für den Schlüssel, wie im Quelltext).
 constexpr Exempt kIniCovered[] = {
     {"display L\"mode\"", "Reiter Graphics, Display mode (-mode)"},
+    {"game L\"language\"", "Reiter Language, Game language (-lang)"},
     {"keys key.c_str()", "Tastenbelegung: noch ohne Bedienelement, der Reiter Controls zeigt sie nur (offen)"},
     {"keys L\"menu\"", "Reiter Controls, Key of the internal menu (-menukey)"},
     {"launcher L\"rom\"", "ROM-Feld des Launchers: ohne -rom startet evermore.exe mit der ROM aus launcher.ini"},
@@ -205,8 +206,8 @@ EVERMORE_TEST(launcher_ini_has_every_control) {
 EVERMORE_TEST(launcher_rc_numbers_match_the_constants) {
     // Die Ressourcendatei kennt diese Bedienelemente nur als Zahl (launcher_resource.h, Begründung dort).
     const std::string rc = source(repo() / "launcher" / "launcher.rc");
-    for (const int id :
-         {kMenuKeyControl, kMenuKeyLabel, kWideControl, kHudControl, kHudLabel, kUiScaleControl, kUiScaleLabel}) {
+    for (const int id : {kMenuKeyControl, kMenuKeyLabel, kWideControl, kHudControl, kHudLabel, kUiScaleControl,
+                         kUiScaleLabel, kLanguageControl, kLanguageLabel}) {
         const std::string token = " " + std::to_string(id) + ",";
         const bool once =
             rc.find(token) != std::string::npos && rc.find(token, rc.find(token) + 1) == std::string::npos;

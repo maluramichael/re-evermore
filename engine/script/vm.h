@@ -14,6 +14,7 @@
 #include <array>
 #include <cstdint>
 #include <functional>
+#include <map>
 #include <optional>
 #include <span>
 #include <string>
@@ -93,7 +94,10 @@ public:
     std::uint8_t fetch8();
     std::uint16_t fetch16();
     std::uint32_t fetch24();
-    std::uint16_t expr();  // Ausdruck ($8CEE44), Ergebnis wie das Original: das untere Wort
+    // Wort eines Textbefehls -> Text-ID; die Stelle bleibt für andere Sprachen gemerkt (text/language.h).
+    int fetch_text();
+    std::vector<std::uint8_t> text(int id) const;  // Bytes in der gewählten Sprache
+    std::uint16_t expr();                          // Ausdruck ($8CEE44), Ergebnis wie das Original: das untere Wort
     std::uint16_t slot() const { return slot_; }
     std::uint32_t pc() const { return pc_; }
     void set_state(std::uint16_t state, std::uint16_t arg);  // Slot wartet (+3 Zustand, +5 Wert)
@@ -139,11 +143,12 @@ private:
 
     Bytes rom_;  // nicht besitzende Sicht: die ROM muss länger leben als die VM
     std::array<Op, 256> ops_{};
-    std::uint16_t slot_ = 0;      // $7E
-    std::uint16_t index_ = 0;     // $80: Stelle in der Liste
-    std::uint32_t pc_ = 0;        // $82-$84
-    std::uint16_t list_end_ = 0;  // $86
-    bool save_pc_ = true;         // $83 != 0
+    std::uint16_t slot_ = 0;                // $7E
+    std::uint16_t index_ = 0;               // $80: Stelle in der Liste
+    std::map<int, std::uint32_t> text_at_;  // Text-ID -> SNES-Adresse ihres Textbefehlsworts
+    std::uint32_t pc_ = 0;                  // $82-$84
+    std::uint16_t list_end_ = 0;            // $86
+    bool save_pc_ = true;                   // $83 != 0
     std::optional<std::uint16_t> answer_;
     bool redo_ = false;                 // der laufende Befehl wartet auf die Auswahl und läuft neu
     bool suspended_ = false;            // Läufer steht in einem Befehl, der Durchläufe ausführt

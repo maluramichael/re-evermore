@@ -10,9 +10,10 @@
 namespace evermore {
 
 struct KnownRom {
-    const char* sha1;  // SHA1 ohne 512-Byte-Kopierkopf, kleingeschrieben
-    const char* name;  // wie in No-Intro, z. B. "Secret of Evermore (Europe)"
-    bool supported;    // nimmt die Engine diese Fassung an?
+    const char* sha1 = "";           // SHA1 ohne 512-Byte-Kopierkopf, kleingeschrieben
+    const char* name = "";           // wie in No-Intro, z. B. "Secret of Evermore (Europe)"
+    bool supported = false;          // nimmt die Engine diese Fassung an?
+    const char* language = nullptr;  // liefert Dialoge in dieser Sprache (text/language.h)
 };
 
 // SHA1 der englischen Europa-Fassung, der einzigen, die die Engine bisher annimmt.
@@ -29,10 +30,11 @@ enum class RomStatus {
 
 struct RomCheck {
     RomStatus status = RomStatus::Missing;
-    std::string sha1;            // der kopflosen Daten, leer bei Missing
-    std::string name;            // Name der bekannten Fassung, sonst leer
-    bool copier_header = false;  // 512-Byte-Kopf gefunden und abgezogen
-    std::uint64_t size = 0;      // Größe der Datei in Byte
+    std::string sha1;                // der kopflosen Daten, leer bei Missing
+    std::string name;                // Name der bekannten Fassung, sonst leer
+    bool copier_header = false;      // 512-Byte-Kopf gefunden und abgezogen
+    std::uint64_t size = 0;          // Größe der Datei in Byte
+    const char* language = nullptr;  // wie KnownRom::language
 };
 
 // Zieht einen 512-Byte-Kopierkopf ab (Größe % 1024 == 512) und vergleicht den SHA1 mit known_roms().
@@ -40,7 +42,8 @@ RomCheck check_rom_bytes(const std::uint8_t* data, std::size_t size);
 // Liest die Datei ganz (eine SNES-ROM hat höchstens einige MiB). Liefert Missing, wenn das nicht geht.
 RomCheck check_rom_file(const std::wstring& path);
 
-// Wie check_rom_file; ist die Fassung unterstützt, liegen danach die kopflosen ROM-Bytes in rom (sonst leer).
+// Wie check_rom_file; ist die Fassung unterstützt oder taugt sie als Sprache, liegen danach die kopflosen
+// ROM-Bytes in rom (sonst leer).
 RomCheck load_rom(const std::wstring& path, std::vector<std::uint8_t>& rom);
 
 // Kurzer englischer Text für Oberfläche, Log und Setup.

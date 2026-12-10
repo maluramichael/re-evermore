@@ -12,7 +12,6 @@ namespace {
 constexpr const char* kModes[] = {"window", "borderless", "exclusive"};
 constexpr const char* kBorders[] = {"blur", "black"};
 constexpr const char* kHudPlaces[] = {"edges", "center"};
-constexpr const char* kLanguages[] = {"english"};
 constexpr const char* kSpeedNames[] = {"x1", "x2", "x4", "x8", "x16"};
 
 struct Label {
@@ -49,6 +48,9 @@ constexpr Label kLabels[] = {
     {"menu_key", "Menu key"},
     {"game_language", "Game language"},
     {"english", "English (Europe)"},
+    {"german", "Deutsch"},
+    {"french", "Français"},
+    {"spanish", "Español"},
     {"god_mode", "God mode"},
     {"speed", "Game speed"},
     {"x1", "1x"},
@@ -61,7 +63,12 @@ constexpr Label kLabels[] = {
 
 }  // namespace
 
-std::vector<re::menu::Entry> menu_entries() {
+const std::vector<const char*>& default_languages() {
+    static const std::vector<const char*> english = {"english"};
+    return english;
+}
+
+std::vector<re::menu::Entry> menu_entries(const std::vector<const char*>& languages) {
     using re::menu::Entry;
     using re::menu::Kind;
     return {
@@ -74,7 +81,8 @@ std::vector<re::menu::Entry> menu_entries() {
         {"hud_position", "graphics", Kind::Choice, nullptr, nullptr, 0, 0, 1, 1, kHudPlaces},
         {"ui_size", "graphics", Kind::Number, nullptr, nullptr, 1, 1, 4, 1},
         {"menu_key", "controls", Kind::Key, "keys", "menu", kDefaultMenuKey},
-        {"game_language", "language", Kind::Choice, nullptr, nullptr, 0, 0, 0, 1, kLanguages},
+        {"game_language", "language", Kind::Choice, "game", "language", 0, 0, static_cast<int>(languages.size()) - 1, 1,
+         languages.data()},
         {"god_mode", "developer", Kind::Toggle, nullptr, nullptr, 0, 0, 1, 1, nullptr, true},
         {"speed", "developer", Kind::Choice, nullptr, nullptr, 0, 0, 4, 1, kSpeedNames, true},
         {"info", "developer", Kind::Toggle, nullptr, nullptr, 0, 0, 1, 1, nullptr, true},

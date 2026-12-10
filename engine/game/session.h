@@ -36,6 +36,7 @@ struct SessionOptions {
     int ui_scale = 1;                                  // Maßstab des HUD am Rand, 1 bis 4
     bool integer_scale = true, black_borders = false;  // Anzeige beim Start, für das Menü
     std::string menu_key;           // -menukey: Taste des internen Menüs, leer = die der ini oder F10
+    std::string language;           // -lang: Sprache der Dialoge, leer = die der ROM
     bool skip_intro = false;        // -skipintro: Logo, Titelaufbau und Vorspann überspringen (game/game.h)
     std::filesystem::path exe_dir;  // evermore.ini und Plätze
     // Schneller Einstieg (nur Entwicklung).
@@ -53,6 +54,7 @@ class Session {
 
 public:
     explicit Session(Key) {}
+    ~Session() { text_language() = nullptr; }
     // nullptr mit Fehlertext (kaputte Daten, Prüfpunkt fehlt, -keys falsch, .srm nicht lesbar).
     static std::unique_ptr<Session> create(SessionOptions options, std::string& error);
     Session(const Session&) = delete;
@@ -71,6 +73,7 @@ private:
     // -load und -goto, in dieser Reihenfolge, stumm und ohne Bild.
     bool jump(const std::optional<LoadSource>& load, int goto_frame, std::string& error);
     // Reihenfolge: das Spiel zuerst abbauen (es ruft den Ton), dann den Ton, dann die Daten.
+    std::vector<TextLanguage> languages_;  // Fassungen neben der ROM
     std::unique_ptr<GameData> data_;
     std::unique_ptr<GameAudio> audio_;
     std::unique_ptr<Game> game_;

@@ -14,8 +14,11 @@
 namespace evermore {
 
 constexpr std::size_t kTextPointerTable = 0x128000;  // $92:8000, 3 Byte je Text-ID (Skripte: Wort / 3)
-constexpr int kTextCount = 3080;                     // endet an der Folgetabelle
-constexpr std::size_t kTextFollowTable = 0x12A418;   // $92:A418, 14 Byte je Vorgängerzeichen
+constexpr int kTextCount = 3080;                     // Europa; die Zeigertabelle endet an der Folgetabelle
+constexpr std::size_t kTextFollowTable = 0x12A418;   // $92:A418, 14 Byte je Vorgängerzeichen (Europa)
+// Operand des Entpackers ($8CD198: LDA $92xxxx,X): wo die Folgetabelle der Fassung liegt. Deutschland,
+// Frankreich und Spanien haben denselben Code, nur diese Adresse ist anders (text/language.h).
+constexpr std::size_t kTextFollowOperand = 0x0CD199;
 
 struct TextPointer {
     std::size_t offset = 0;   // Dateioffset

@@ -164,6 +164,17 @@ presenter (Direct3D shader, GDI and software reference alike). The game keeps ow
 slots. Texts go through `menu_label` (English table, the start of the language interface); other ROM languages are
 not extracted yet.
 
+## Dialogue languages (text/language)
+
+The German, French and Spanish releases run the same code as the English one and their event scripts have the same
+instructions, only the text ids differ (3 080 texts, the later ids are shifted). `language_text` therefore keeps no id
+table: it looks up the text command at the same place of the same script in the other ROM (counted from the script
+start, or from its end where a language has one instruction more, one script on map 49) and decodes the text with that
+ROM's own follower table (its address is the operand at $8CD199). Code, maps, scripts and the font stay English. The
+VM remembers where it read each id (`script::Vm::fetch_text`), so the language can change while the game runs; text
+already on screen stays. Not yet translated: menu and status strings, item and alchemy names, map names, name entry.
+The US ROM uses another codec and is not a language source.
+
 ## Widescreen (scene/wide_view, gfx/wide_layout)
 
 In the window the map scene can show more map than the original (`-wide on|off`, default on; off in background mode and

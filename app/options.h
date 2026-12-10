@@ -54,6 +54,7 @@ struct Options {
     // Hintergrundmodus (Tests, Galerie) aus, damit der Ablauf wie im Original bleibt.
     std::optional<bool> skip_intro;
     // -menukey <name>: Taste des internen Menüs (Vorgabe F10, ini [keys] menu); der Name wird erst beim Start geprüft.
+    std::string lang;  // -lang english|german|french|spanish: Sprache der Dialoge
     std::string menu_key;
     // Breitbild (#3726): -wide on|off mehr Karte links und rechts (Vorgabe an, im Hintergrundmodus und bei Aufnahmen
     // aus), -hud edges|center das HUD an den Rändern oder in der Mitte (Vorgabe Ränder).
