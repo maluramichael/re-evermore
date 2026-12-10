@@ -4,6 +4,7 @@
 #include <stdexcept>
 
 #include "core/bytes.h"
+#include "script/memory.h"
 
 namespace evermore {
 namespace {
@@ -90,6 +91,17 @@ std::uint16_t vofs(const Field& f, std::size_t layer) {
 int near_scroll(int ref, std::uint16_t reg) {
     const int delta = (reg - ref) & 0x3FF;
     return ref + (delta >= 0x200 ? delta - 0x400 : delta);
+}
+
+// Wartet für den Abschnitt eines Farbzyklus noch ein Upload in der CGRAM-Warteschlange des NMI (7-Byte-Einträge ab
+// $1294, CGRAM-Adresse bei +3, Leseindex $1292, Schreibindex $1290; $8085FA schreibt)?
+bool color_upload_pending(std::span<const std::uint8_t> w, const Field::CycleSlot& s) {
+    constexpr std::size_t kEntries = 0x1294, kEntry = 7, kRing = 32 * kEntry;
+    std::size_t i = read_u16(w, script::kColorQueueRead) % kRing;
+    for (std::size_t n = 0; n < kRing / kEntry && i != read_u16(w, script::kColorQueueWrite);
+         ++n, i = (i + kEntry) % kRing)
+        if (const int at = w[kEntries + i + 3]; at >= s.first && at < s.first + s.a + s.b) return true;
+    return false;
 }
 
 }  // namespace
@@ -515,16 +527,14 @@ void FieldSnes::restore_from_wram(const Field& field, std::span<const std::uint8
         if (waiting) load_anim_graphic(field, x, frame, true);
         shown_frame_[x] = static_cast<std::uint8_t>(frame);
     }
-    // Ein Zyklus, der in diesem Bild gedreht hat (Zähler = |speed|), steht in der CGRAM noch eine Drehung zurück.
-    // Gleich nach dem Lader (Lese- und Schreibindex der Warteschlange noch 0) hat noch kein Bild gedreht: der Zähler
-    // ist dort der angemeldete Anfangswert.
-    const bool fresh = read_u16(w, kWramDmaRead) == 0 && read_u16(w, kWramDmaWrite) == 0;
+    // Ein Zyklus, der in diesem Bild gedreht hat (Zähler = |speed|) und dessen Upload noch wartet, steht in der CGRAM
+    // eine Drehung zurück. Nach dem Lader ist der Zähler der angemeldete Anfangswert und nichts wartet.
     cgram = field.palette;
     for (const Field::CycleSlot& s : field.cycles) {
         if (s.speed == 0) continue;
         std::uint8_t a = s.a, b = s.b;
-        const bool just = !fresh && s.counter == (s.speed > 0 ? s.speed : -s.speed);
-        if (just) cycle_unstep(s.speed, a, b);
+        const bool just = s.counter == (s.speed > 0 ? s.speed : -s.speed);
+        if (just && color_upload_pending(w, s)) cycle_unstep(s.speed, a, b);
         apply_cycle(s, a, b, field.palette, cgram);
     }
     for (std::size_t i = 16; i < 128; ++i)

@@ -567,12 +567,11 @@ EVERMORE_TEST_DATA(field_all_maps_match_loader_dumps) {
                "secret-of-evermore-re" / "assets" / "dumps" / "snescall";
     const std::vector<std::uint8_t> rom = evermore::test::load_europe_rom(rom_dir);
     if (rom.empty()) return check(false, "Europa-ROM geladen");
-    // Karten, deren Abzug noch abweicht (#3372): Karte 41 hat einen anderen Grafikslot (160), bei Karte 83 steht eine
-    // von drei gerade gedrehten Farbfolgen anders (mit anderen Folgen im selben Bereich, die Engine dreht jede aus dem
-    // Puffer statt der Reihe nach), Karte 99 hat vier Farben anders, Karte 100 steht mitten in einer Farbüberblendung
-    // (CGRAM einen Schritt vor dem Puffer). Die Karten 107 und 123 stimmen mit dem Palettenpuffer des Abzugs (Skripte
-    // färben nach dem Lader um). Wer gleich wird, muss aus der Liste: sonst rot.
-    constexpr std::array<int, 4> kOpen = {41, 83, 99, 100};
+    // Karten, deren Abzug noch abweicht (#3372): Karte 41 hat einen anderen Grafikslot (160), Karte 99 hat
+    // Farben anders, Karte 100 steht mitten in einer Farbüberblendung (CGRAM einen Schritt vor dem Puffer). Die Karten
+    // 107 und 123 stimmen mit dem Palettenpuffer des Abzugs (Skripte färben nach dem Lader um). Wer gleich wird, muss
+    // aus der Liste: sonst rot.
+    constexpr std::array<int, 3> kOpen = {41, 99, 100};
     std::string unexpected;
     int checked = 0, chars_ok = 0, cg_ok = 0;
     for (int map = 0; map < static_cast<int>(kRoomCount); ++map) {

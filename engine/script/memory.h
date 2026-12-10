@@ -104,6 +104,7 @@ constexpr std::size_t kWramSize = 0x20000;
 // Palettenpuffer $7E:6187 (Field::palette), Quelle der Farbblende; der Kartenlader füllt nur die Zeilen der eigenen
 // Palettenfamilien, die übrigen bleiben von der Karte davor.
 constexpr std::uint16_t kPaletteBuffer = 0x6187;
+constexpr std::uint16_t kColorQueueWrite = 0x1290, kColorQueueRead = 0x1292;  // CGRAM-DMA-Warteschlange ($8085FA)
 
 // Ton ($8C84F1, $8C89B7): Musiklautstärke, Schritt je Durchlauf, Zähler der Kommandos an den Treiber (Port 2).
 constexpr std::uint16_t kMusicVolume = 0x009A, kVolumeStep = 0x009B, kApuCounter = 0x009F;

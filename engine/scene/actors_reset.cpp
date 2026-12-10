@@ -119,10 +119,10 @@ void ActorEngine::reset_map(Vm& vm) {
 }
 
 void ActorEngine::reset_palettes(Vm& vm) {
-    constexpr std::uint16_t kQueueA = 0x1290, kQueueB = 0x1292, kCleared = 0x13D4, kClearedEnd = 0x13F4;
+    constexpr std::uint16_t kCleared = 0x13D4, kClearedEnd = 0x13F4;
     uploads_.clear();
-    vm.w16(kQueueA, 0);
-    vm.w16(kQueueB, 0);
+    vm.w16(script::kColorQueueWrite, 0);
+    vm.w16(script::kColorQueueRead, 0);
     for (std::uint16_t row = 0; row < 8; ++row) vm.w16(u16(kPalCache + 2 * row), 0);
     for (std::uint16_t a = kCleared; a < kClearedEnd; a = u16(a + 2)) vm.w16(a, 0);
 }
