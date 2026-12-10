@@ -18,10 +18,16 @@ struct Area {
     int x_min = 0, y_min = 0, x_max = 0, y_max = 0;
 };
 
-// Weg von from zu to über ein Raster mit Abstand step, das auf from liegt, in vier Richtungen. Das Ziel gilt als
-// erreicht, sobald ein freier Rasterpunkt auf beiden Achsen weniger als step davon entfernt ist; der Weg endet dann
-// genau auf to. Rückgabe: nur die Ecken des Wegs (ohne from), leer bei from == to; kein Wert, wenn keiner da ist.
+// Abstand der Rasterpunkte und die Fläche, in der gesucht wird.
+struct Raster {
+    int step = 1;
+    Area area;
+};
+
+// Weg von from zu to über das Raster, das auf from liegt, in vier Richtungen. Das Ziel gilt als erreicht, sobald ein
+// freier Rasterpunkt auf beiden Achsen weniger als step davon entfernt ist; der Weg endet dann genau auf to. Rückgabe:
+// nur die Ecken des Wegs (ohne from), leer bei from == to; kein Wert, wenn keiner da ist.
 std::optional<std::vector<Point>> find_path(const std::function<bool(int x, int y)>& free, Point from, Point to,
-                                            int step, const Area& area);
+                                            const Raster& raster);
 
 }  // namespace evermore::autopilot

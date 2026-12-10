@@ -23,24 +23,32 @@ void mark(Image& img, int map_x, int map_y, std::uint32_t color) {
             if (x >= 0 && y >= 0 && x < img.width && y < img.height) img.at(x, y) = color;
 }
 
-// Zellen im Rechteck einer Auslöserliste ({y0, x0, y1, x1, Skript} je 6 Byte, Zellen plus Versatz der Karte als Byte).
+// Eine Auslöserliste im Speicher ({y0, x0, y1, x1, Skript} je 6 Byte, Zellen plus Versatz der Karte als Byte).
+struct TriggerList {
+    std::size_t list_at = 0, bytes_at = 0;
+    std::uint32_t color = 0;
+};
+
+bool in_trigger(std::span<const std::uint8_t> entries, std::uint8_t bx, std::uint8_t by) {
+    for (std::size_t i = 0; i + 6 <= entries.size(); i += 6)
+        if (by >= entries[i] && bx >= entries[i + 1] && by < entries[i + 2] && bx < entries[i + 3]) return true;
+    return false;
+}
+
+void tint_cell(Image& img, int cx, int cy, std::uint32_t color) {
+    for (int y = cy * 16 / kMapScale; y < (cy + 1) * 16 / kMapScale; ++y)
+        for (int x = cx * 16 / kMapScale; x < (cx + 1) * 16 / kMapScale; ++x)
+            img.at(x, y) = blend_half(img.at(x, y), color);
+}
+
 void mark_triggers(Image& img, std::span<const std::uint8_t> mem, std::span<const std::uint8_t> rom,
-                   std::size_t list_at, std::size_t bytes_at, std::uint32_t color) {
-    const std::uint32_t list = peek_u24(mem, list_at);
-    const int bytes = peek_u16(mem, bytes_at);
+                   const TriggerList& triggers) {
+    const auto entries = rom.subspan(hirom_to_file(peek_u24(mem, triggers.list_at)), peek_u16(mem, triggers.bytes_at));
     const int dx = peek_u16(mem, script::kTriggerOffsetX), dy = peek_u16(mem, script::kTriggerOffsetY);
-    const auto byte = [&](int i, int k) { return rom[hirom_to_file(list + static_cast<std::uint32_t>(i + k))]; };
     for (int cy = 0; cy < img.height * kMapScale / 16; ++cy)
-        for (int cx = 0; cx < img.width * kMapScale / 16; ++cx) {
-            const auto bx = static_cast<std::uint8_t>(cx + dx), by = static_cast<std::uint8_t>(cy + dy);
-            for (int i = 0; i + 6 <= bytes; i += 6) {
-                if (by < byte(i, 0) || bx < byte(i, 1) || by >= byte(i, 2) || bx >= byte(i, 3)) continue;
-                for (int y = cy * 16 / kMapScale; y < (cy + 1) * 16 / kMapScale; ++y)
-                    for (int x = cx * 16 / kMapScale; x < (cx + 1) * 16 / kMapScale; ++x)
-                        img.at(x, y) = blend_half(img.at(x, y), color);
-                break;
-            }
-        }
+        for (int cx = 0; cx < img.width * kMapScale / 16; ++cx)
+            if (in_trigger(entries, static_cast<std::uint8_t>(cx + dx), static_cast<std::uint8_t>(cy + dy)))
+                tint_cell(img, cx, cy, triggers.color);
 }
 
 }  // namespace
@@ -68,8 +76,8 @@ Image map_picture(const ScriptMap& map, const MovementTables& tables, std::span<
                 color = kFine;
             img.at(x, y) = color;
         }
-    mark_triggers(img, mem, rom, script::kStepTriggerList, script::kStepTriggerBytes, kStep);
-    mark_triggers(img, mem, rom, script::kButtonTriggerList, script::kButtonTriggerBytes, kButton);
+    mark_triggers(img, mem, rom, {script::kStepTriggerList, script::kStepTriggerBytes, kStep});
+    mark_triggers(img, mem, rom, {script::kButtonTriggerList, script::kButtonTriggerBytes, kButton});
     for (const std::uint16_t figure : map.figures())
         mark(img, word(figure, ActorWord::X), word(figure, ActorWord::Y), figure == player ? kPlayer : kOther);
     return img;

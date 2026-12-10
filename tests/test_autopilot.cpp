@@ -198,7 +198,7 @@ bool wall_map_free(int x, int y) {
 
 EVERMORE_TEST(autopilot_pathfinding_goes_around_a_wall) {
     const autopilot::Area area{0, 0, 200, 200};
-    const auto path = autopilot::find_path(wall_map_free, {20, 20}, {180, 20}, 8, area);
+    const auto path = autopilot::find_path(wall_map_free, {20, 20}, {180, 20}, {8, area});
     check(path.has_value(), "ein Weg um die Wand existiert");
     if (!path) return;
     check(path->back() == autopilot::Point{180, 20}, "der Weg endet genau auf dem Ziel");
@@ -213,9 +213,9 @@ EVERMORE_TEST(autopilot_pathfinding_goes_around_a_wall) {
     }
     check(axes, "jede Teilstrecke läuft auf einer Achse");
     check(clear, "keine Teilstrecke trifft die Wand");
-    check(!autopilot::find_path([](int x, int) { return x < 96 || x >= 104; }, {20, 20}, {180, 20}, 8, area),
+    check(!autopilot::find_path([](int x, int) { return x < 96 || x >= 104; }, {20, 20}, {180, 20}, {8, area}),
           "ganz zugemauert: kein Weg");
-    const auto here = autopilot::find_path(wall_map_free, {20, 20}, {20, 20}, 8, area);
+    const auto here = autopilot::find_path(wall_map_free, {20, 20}, {20, 20}, {8, area});
     check(here && here->empty(), "schon am Ziel: leerer Weg");
 }
 

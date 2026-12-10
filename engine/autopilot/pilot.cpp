@@ -255,8 +255,8 @@ bool Pilot::plan(const ScriptMap& map, std::uint16_t player) {
     const MoverKind kind = player == actors::kBoy ? MoverKind::Boy : MoverKind::Dog;
     const Point from{word_of(map, player, ActorWord::X), word_of(map, player, ActorWord::Y)};
     const auto free = [&](int x, int y) { return shape_free(x, y, level, kind, ctx); };
-    auto path = find_path(free, from, {goal_.x, goal_.y}, kLatticeStep,
-                          {bounds.x_min, bounds.y_min, bounds.x_max, bounds.y_max});
+    auto path = find_path(free, from, {goal_.x, goal_.y},
+                          {kLatticeStep, {bounds.x_min, bounds.y_min, bounds.x_max, bounds.y_max}});
     if (!path) return false;
     path_ = std::move(*path);
     path_at_ = 0;
