@@ -235,8 +235,8 @@ Image PpuRenderer::run() {
 
 }  // namespace ppu_internal
 
-Image render(const PpuState& state, std::uint8_t hidden_layers) {
-    return ppu_internal::PpuRenderer(state, hidden_layers).run();
+Image render(const PpuState& state, std::uint8_t hidden_layers, int mode7_shift) {
+    return ppu_internal::PpuRenderer(state, hidden_layers, mode7_shift).run();
 }
 
 }  // namespace evermore

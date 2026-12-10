@@ -173,6 +173,23 @@ static int parked_in_strips(std::span<const std::uint8_t> wram, std::span<const 
     return found;
 }
 
+// Flug (#3843): die Mitte ist das Bild des Originals, und die Spalten ab 128 sind dieselben wie die eines um 128
+// versetzten Streifens (ohne den Jet), also schließen die Seiten nahtlos an.
+static bool flight_widens_seamlessly(const PpuState& ppu, const Image& wide) {
+    const Image original = render(ppu);
+    const int center_x = (wide.width - kSnesWidth) / 2;
+    PpuState ground = ppu;
+    ground.regs.tm = ground.regs.ts = 0x01;
+    const Image here = render(ground), shifted = render(ground, 0, 128);
+    for (int y = 0; y < kSnesHeight; ++y) {
+        for (int x = 0; x < kSnesWidth; ++x)
+            if (wide.at(center_x + x, y) != original.at(x, y)) return false;
+        for (int x = 0; x < 128; ++x)
+            if (shifted.at(x, y) != here.at(x + 128, y)) return false;
+    }
+    return true;
+}
+
 // Bilder aus dem echten Ablauf (Prüfpunkte des Slice): Breitbild mit Figuren neben der Mitte, HUD in der Mitte und am
 // Rand, 16:9.
 EVERMORE_TEST_DATA(e2e_wide_pictures_at_slice_checkpoints) {
@@ -186,7 +203,8 @@ EVERMORE_TEST_DATA(e2e_wide_pictures_at_slice_checkpoints) {
     for (const evermore::test::Checkpoint& c : d.cps) {
         int target = 0;
         if (!run_to_checkpoint(run, d, c, target)) return check(false, c.name + ": erreicht");
-        if (c.number != 73 && c.number != 77 && c.number != 79 && c.number != 107 && c.number != 108 && c.number != 123)
+        if (c.number != 73 && c.number != 77 && c.number != 79 && c.number != 104 && c.number != 107 &&
+            c.number != 108 && c.number != 123)
             continue;
         const std::string stem = (out_dir / (std::to_string(c.number) + "-" + c.name)).string();
         const std::optional<Image> centered = run.scene().wide_picture({kWant, WideHud::Center, 1}, 0);
@@ -194,6 +212,7 @@ EVERMORE_TEST_DATA(e2e_wide_pictures_at_slice_checkpoints) {
         const std::optional<Image> big = run.scene().wide_picture({kWant, WideHud::Edges, 2}, 0);
         check(centered.has_value() && edged.has_value() && big.has_value(), c.name + ": Breitbild möglich");
         if (!centered || !edged || !big) continue;
+        if (c.number == 104) check(flight_widens_seamlessly(run.scene().ppu(), *centered), "104: Flug breit ohne Naht");
         if (c.number == 107) {
             const auto& stage = dynamic_cast<const game::FieldStage&>(run.scene());
             check(parked_in_strips(stage.wram(), data.rom(), centered->width) > 0, "107: wartende Figur im Streifen");

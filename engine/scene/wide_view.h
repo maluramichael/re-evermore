@@ -47,4 +47,7 @@ struct WideRequest {
 // Das Bild ist request.layout.width() x 224.
 Image render_wide(const WideRequest& request);
 
+// Flug (Mode 7, #3843): die Ebene läuft um, also gibt es links und rechts immer Karte. Jet nur in der Mitte.
+Image render_wide_flight(const PpuState& center, WideLayout layout, std::uint8_t hidden_layers = 0);
+
 }  // namespace evermore

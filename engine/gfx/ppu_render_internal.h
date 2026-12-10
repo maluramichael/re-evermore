@@ -135,7 +135,8 @@ struct PpuSpriteLine {
 
 class PpuRenderer {
 public:
-    PpuRenderer(const PpuState& s, std::uint8_t hidden) : s_(s), hidden_(hidden) {}
+    PpuRenderer(const PpuState& s, std::uint8_t hidden, int mode7_shift)
+        : s_(s), hidden_(hidden), mode7_shift_(mode7_shift) {}
     Image run();
 
 private:
@@ -175,6 +176,7 @@ private:
 
     const PpuState& s_;
     std::uint8_t hidden_ = 0;
+    int mode7_shift_ = 0;
 };
 
 }  // namespace evermore::ppu_internal

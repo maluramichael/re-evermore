@@ -21,6 +21,7 @@ namespace evermore {
 // Zeile 0 ist Scanline 1. Farben über bgr555_to_argb (core/color.h).
 // hidden_layers: Ebenen, die der Renderer auslässt, Bits wie TM ($212C: Bit 0-3 BG1-BG4, Bit 4 OBJ), auf Haupt- und
 // Nebenbild. Nur für die Fehlersuche (Entwicklertasten F2-F4, F6); der PpuState bleibt dabei unverändert.
-Image render(const PpuState& state, std::uint8_t hidden_layers = 0);
+// mode7_shift: die Spalten mode7_shift bis mode7_shift + 255 der Mode-7-Ebene statt 0 bis 255 (Breitbild im Flug).
+Image render(const PpuState& state, std::uint8_t hidden_layers = 0, int mode7_shift = 0);
 
 }  // namespace evermore

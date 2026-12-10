@@ -216,7 +216,12 @@ std::shared_ptr<const SceneCarry> FieldStage::carry() const {
 }
 
 std::optional<Image> FieldStage::wide_picture(const WideSpec& spec, std::uint8_t hidden_layers) const {
-    if (!play_ || !play_->plain_field()) return std::nullopt;
+    if (!play_) return std::nullopt;
+    if ((play_->ppu().regs.bgmode & 7) == 7) {  // Flug
+        const WideLayout flight = wide_layout_within(spec.width, {spec.width, spec.width});
+        return render_wide_flight(play_->ppu(), flight, hidden_layers);
+    }
+    if (!play_->plain_field()) return std::nullopt;
     const Field& f = field();
     const int view_x = static_cast<std::int16_t>(f.camera_x());
     const WideLayout layout = wide_layout_within(spec.width, play_->field_snes().room_around(view_x, f.layer_y[0]));

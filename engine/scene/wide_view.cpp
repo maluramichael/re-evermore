@@ -141,22 +141,25 @@ Image center_without_hud(const PpuState& center, const WideActors& actors, std::
 
 namespace {
 
-// Die Streifen links und rechts der Mitte, je 256 Pixel breit, so viele, wie das Bild breit ist.
-void put_strips(const WideRequest& r, Image& out) {
-    const WideLayout& layout = r.layout;
+// Die Streifen links und rechts der Mitte, je 256 Pixel breit, so viele, wie das Bild breit ist: strip(shift).
+template <class Strip>
+void for_strips(const WideLayout& layout, Strip&& strip) {
     const int lefts = (layout.left + kSnesWidth - 1) / kSnesWidth,
               rights = (layout.right + kSnesWidth - 1) / kSnesWidth;
-    for (int i = -lefts; i <= rights; ++i) {
-        if (i == 0) continue;
-        const int shift = i * kSnesWidth;
+    for (int i = -lefts; i <= rights; ++i)
+        if (i != 0) strip(i * kSnesWidth);
+}
+
+void put_strips(const WideRequest& r, Image& out) {
+    for_strips(r.layout, [&](int shift) {
         PpuState s = r.center;
         r.map.write_strip(r.field, s, shift);
         if (r.actors)
             put_sprites(*r.actors, shift, s);
         else
             hide_layers(s, kObjLayer);
-        put_strip(render(s, r.hidden_layers), shift, layout.center_x(), out);
-    }
+        put_strip(render(s, r.hidden_layers), shift, r.layout.center_x(), out);
+    });
 }
 
 // Das Bild mit dem HUD an den Rändern; nullopt, solange ein Textfenster offen ist.
@@ -168,6 +171,16 @@ std::optional<Image> with_hud_at_edges(const WideRequest& r, const Image& origin
 }
 
 }  // namespace
+
+Image render_wide_flight(const PpuState& center, WideLayout layout, std::uint8_t hidden_layers) {
+    Image out(layout.width(), kSnesHeight, 0xFF000000u);
+    put_strip(render(center, hidden_layers), 0, layout.center_x(), out);
+    PpuState sides = center;
+    hide_layers(sides, kObjLayer);
+    for_strips(layout,
+               [&](int shift) { put_strip(render(sides, hidden_layers, shift), shift, layout.center_x(), out); });
+    return out;
+}
 
 Image render_wide(const WideRequest& r) {
     Image out(r.layout.width(), kSnesHeight, 0xFF000000u);

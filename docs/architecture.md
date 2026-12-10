@@ -182,6 +182,7 @@ display only; a parked actor stands still in its last pose, one that never appea
 HUD (BG3 boxes and HUD sprites) can sit in the middle or at
 the window edges (`-hud edges|center`, scaled by `-uiscale 1..4`), found as the pixels that differ from the same picture
 without BG3 and HUD figures; it stays at the edge while a text window is open above it and goes back to the middle only when a window reaches into
-the HUD rows. Only plain map pictures widen; ring
-pages, flight, title and menus keep 256x224 with the border. `Window::wide_width` gives the width the window can show.
+the HUD rows. The flight scene (Mode 7) widens too: the plane wraps, so the strips are the same matrix at columns
+beside 0 to 255 (`render(state, hidden, mode7_shift)`), the jet only in the middle. Otherwise only plain map pictures
+widen; ring pages, title and menus keep 256x224 with the border. `Window::wide_width` gives the width the window can show.
 Taller views and a separate world scale are not built.

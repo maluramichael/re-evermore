@@ -154,6 +154,8 @@ void PpuRenderer::draw_mode7(const PpuLineConfig& c, const PpuRegs& r, int layer
         xs = -xs;
         ys = -ys;
     }
+    xv += xs * mode7_shift_;
+    yv += ys * mode7_shift_;
     MosaicHold hold;
     for (int x = 0; x < kLineWidth; ++x, xv += xs, yv += ys) {
         int xo = wrap32(xv) >> 8, yo = wrap32(yv) >> 8;
