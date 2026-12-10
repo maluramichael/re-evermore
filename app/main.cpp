@@ -88,8 +88,8 @@ int fly(const Options& o, std::vector<std::uint8_t> rom) {
     watch.visible = !o.hidden;
     watch.quit_after = o.quit_after;
     const autopilot::Result r = !o.showcase_record.empty() ? autopilot::record(data, a, o.showcase_record)
-                                : o.showcase                   ? autopilot::showcase(data, a, watch)
-                                                               : autopilot::play(data, a);
+                                : o.showcase               ? autopilot::showcase(data, a, watch)
+                                                           : autopilot::play(data, a);
     for (const std::string& gap : r.gaps) log_line("Autopilot: ohne Nachbau: " + gap);
     for (const std::string& gap : r.known) log_line("Autopilot: bekannte Lücke: " + gap);
     for (const std::string& gap : r.stale) log_line("Autopilot: Lücke geschlossen, aus der Route streichen: " + gap);

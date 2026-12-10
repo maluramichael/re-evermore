@@ -31,7 +31,6 @@ constexpr std::size_t kOutputCapacity = 3200;
 // Der Tonchip liefert je 64 halbe SPC700-Takte ein Sample.
 constexpr double kCyclesPerSample = 64;
 
-
 }  // namespace
 
 // Samples je Sekunde bei hz Logikschritten: so schnell muss das Gerät abholen, damit der Puffer weder leer läuft noch

@@ -179,8 +179,7 @@ EVERMORE_TEST(launcher_ini_has_every_control) {
         c.ini_key ? expected.insert(c.ini_key) : once.insert(c.name);
     check(once == std::set<std::wstring>{L"-shot", L"-shot-at", L"-shots", L"-quit", L"-background", L"-autopilot",
                                          L"-showcase", L"-showcase-window", L"-showcase-speed", L"-showcase-sound",
-                                         L"-showcase-hold", L"-showcase-record",
-                                         L"-godmode"},
+                                         L"-showcase-hold", L"-showcase-record", L"-godmode"},
           "nur für einen Start: Aufnahmen, -quit, -background, -godmode, -autopilot und das Schaufenster");
     check(section_keys(file.wstring()) == expected, "Schlüssel in launcher.ini wie in der Schaltertabelle");
     const launcher::Settings back = launcher::read_settings(file.wstring());

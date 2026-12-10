@@ -123,7 +123,8 @@ Result record(const game::GameData& data, Options options, const std::filesystem
         const Image img = game.picture();
         for (int y = 0; y < kHeight; ++y)
             for (int x = 0; x < kWidth; ++x)
-                canvas[static_cast<std::size_t>(y) * kWidth + x] = img.at(x * img.width / kWidth, y * img.height / kHeight);
+                canvas[static_cast<std::size_t>(y) * kWidth + x] =
+                    img.at(x * img.width / kWidth, y * img.height / kHeight);
         // Pause und Laden machen keinen Tonschritt: dort ein Bild Stille, sonst läge der Ton danach zu früh.
         if (!heard) {
             const std::vector<std::int16_t> quiet(static_cast<std::size_t>(rate / hz) * 2);

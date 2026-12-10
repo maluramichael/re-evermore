@@ -171,8 +171,9 @@ EVERMORE_TEST_DATA(autopilot_records_a_video) {
     check(r.arrived(), "die Aufnahme kommt an: " + r.failure);
     std::error_code ec;
     check(std::filesystem::file_size(file, ec) > 10000 && !ec, "das Video liegt da");
-    check(!std::filesystem::exists(file.wstring() + L".pcm") && !std::filesystem::exists(file.wstring() + L".video.mp4"),
-          "Zwischendateien sind weg");
+    check(
+        !std::filesystem::exists(file.wstring() + L".pcm") && !std::filesystem::exists(file.wstring() + L".video.mp4"),
+        "Zwischendateien sind weg");
     std::filesystem::remove(file, ec);
 }
 
