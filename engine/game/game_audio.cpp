@@ -31,14 +31,15 @@ constexpr std::size_t kOutputCapacity = 3200;
 // Der Tonchip liefert je 64 halbe SPC700-Takte ein Sample.
 constexpr double kCyclesPerSample = 64;
 
+
+}  // namespace
+
 // Samples je Sekunde bei hz Logikschritten: so schnell muss das Gerät abholen, damit der Puffer weder leer läuft noch
 // überläuft. Bei 50 Hz etwas unter kSampleRate, weil ein Schritt ein PAL-Bild ist und nicht genau 20 ms.
 int output_rate(int hz) {
     const std::uint64_t second = audio::steps_master(hz, static_cast<std::uint64_t>(hz));
     return static_cast<int>(std::lround(static_cast<double>(second) * audio::kClockRatio / kCyclesPerSample));
 }
-
-}  // namespace
 
 GameAudio::GameAudio(const std::vector<std::uint8_t>& rom, bool device, int logic_hz, bool demanded)
     : hz_(logic_hz > 0 ? logic_hz : kDefaultLogicHz), buffer_(kOutputCapacity, device ? kOutputPrime : 0) {

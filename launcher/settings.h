@@ -46,6 +46,7 @@ struct Settings {
     std::wstring autopilot;        // -autopilot: Ordner der Route, leer = nicht
     std::wstring showcase_window;  // -showcase-window <x>,<y>,<b>,<h>
     std::wstring showcase_speed;   // -showcase-speed
+    std::wstring showcase_record;  // -showcase-record <datei.mp4>
 };
 
 // Schalter, Bedienelement (launcher_resource.h) und Schlüssel in launcher.ini (nullptr: gilt nur für einen Start).
@@ -86,6 +87,7 @@ inline constexpr SwitchControl kSwitchControls[] = {
     {L"-showcase-speed", IDC_SHOWCASE_SPEED, nullptr},
     {L"-showcase-sound", IDC_SHOWCASE_SOUND, nullptr},
     {L"-showcase-hold", IDC_SHOWCASE_HOLD, nullptr},
+    {L"-showcase-record", kRecordControl, nullptr},
 };
 
 // Kommandozeile für evermore.exe: -rom und jede Einstellung als eigener Schalter (die Engine kennt ihre Vorgaben nur

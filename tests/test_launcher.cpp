@@ -172,19 +172,21 @@ EVERMORE_TEST(launcher_ini_has_every_control) {
     st.showcase_speed = L"4";
     st.showcase_sound = true;
     st.showcase_hold = true;
+    st.showcase_record = L"C:\\video.mp4";
     launcher::save_settings(file.wstring(), L"C:\\rom.sfc", st);
     std::set<std::wstring> expected, once;
     for (const launcher::SwitchControl& c : launcher::kSwitchControls)
         c.ini_key ? expected.insert(c.ini_key) : once.insert(c.name);
     check(once == std::set<std::wstring>{L"-shot", L"-shot-at", L"-shots", L"-quit", L"-background", L"-autopilot",
                                          L"-showcase", L"-showcase-window", L"-showcase-speed", L"-showcase-sound",
-                                         L"-showcase-hold", L"-godmode"},
+                                         L"-showcase-hold", L"-showcase-record",
+                                         L"-godmode"},
           "nur für einen Start: Aufnahmen, -quit, -background, -godmode, -autopilot und das Schaufenster");
     check(section_keys(file.wstring()) == expected, "Schlüssel in launcher.ini wie in der Schaltertabelle");
     const launcher::Settings back = launcher::read_settings(file.wstring());
     check(back.shot.empty() && back.shot_at < 0 && back.shots.empty() && back.quit.empty() && !back.background &&
               back.autopilot.empty() && !back.showcase && back.showcase_window.empty() && back.showcase_speed.empty() &&
-              !back.showcase_sound && !back.showcase_hold && !back.god_mode,
+              !back.showcase_sound && !back.showcase_hold && !back.god_mode && back.showcase_record.empty(),
           "Einmal-Felder sind beim nächsten Start leer");
     st.shot.clear();
     st.shot_at = -1;
@@ -197,6 +199,7 @@ EVERMORE_TEST(launcher_ini_has_every_control) {
     st.showcase_speed.clear();
     st.showcase_sound = false;
     st.showcase_hold = false;
+    st.showcase_record.clear();
     st.god_mode = false;
     check(launcher::engine_args(L"x", back) == launcher::engine_args(L"x", st),
           "alles andere gelesen wie gespeichert: gleiche Kommandozeile");

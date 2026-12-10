@@ -109,11 +109,19 @@ private:
     void step(std::uint16_t pad) {
         pad_ = pad;
         game_.update(keys_, 1);
+        hand_over_sound();
         const game::SceneReport report = game_.flow().report();
         for (const std::string& gap : report.gaps) note(gap);
         if (const std::string_view notice = game_.flow().scene().notice(); !notice.empty()) note(std::string(notice));
         if (const std::uint16_t path = audio_.sound() ? audio_.sound()->unsupported_pc() : 0)
             note(std::format("Tontreiber: Pfad ${:04X} ohne Nachbau", path));
+    }
+
+    void hand_over_sound() {
+        if (!options_.audio) return;
+        std::vector<std::int16_t> lr(audio_.samples().size() * 2);
+        audio_.samples().pull(lr.data(), lr.size() / 2);
+        options_.audio(lr);
     }
 
     void note(const std::string& gap) {

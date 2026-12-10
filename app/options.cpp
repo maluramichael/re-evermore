@@ -42,6 +42,7 @@ const char* usage_text() {
            "-autopilot <route folder>  (headless run from power-on, pictures with -shot <file.bmp>)\n"
            "-showcase  (the same run in a window)  -showcase-window <x>,<y>,<w>,<h>\n"
            "-showcase-speed 1..128|max  (+ and - in the window)  -showcase-sound  -showcase-hold  (keep the window)\n"
+           "-showcase-record <file.mp4>  (the same run as a 1920x1080 video with sound, needs ffmpeg)\n"
            "-mode window|borderless|exclusive  -borders blur|black  -integer on|off  -renderer d3d11|warp";
 }
 
@@ -102,7 +103,11 @@ bool parse_window(const std::wstring& v, Rect& out) {
 
 // Schaufenster (HANDBUCH.md Abschnitt 31).
 bool parse_showcase(const std::wstring& a, const std::wstring& v, Options& o) {
-    if (a == L"-showcase-window") {
+    if (a == L"-showcase-record") {
+        o.showcase_record = v;
+        o.background = true;
+        if (v.empty()) o.error = L"-showcase-record expects a file.mp4";
+    } else if (a == L"-showcase-window") {
         Rect r;
         if (parse_window(v, r))
             o.showcase_window = r;
@@ -262,12 +267,13 @@ bool parse_iterate(const std::wstring& a, const std::wstring& v, Options& o) {
 void check_autopilot(Options& o) {
     if (!o.showcase && (o.showcase_window || o.showcase_speed != 1 || o.showcase_sound || o.showcase_hold))
         o.error = L"-showcase-window, -showcase-speed, -showcase-sound and -showcase-hold need -showcase";
-    if (o.autopilot.empty() && !o.showcase) return;
+    if (o.autopilot.empty() && !o.showcase && o.showcase_record.empty()) return;
+    if (o.showcase && !o.showcase_record.empty()) o.error = L"use either -showcase or -showcase-record";
     const bool elsewhere = o.room || !o.start.empty() || o.goto_frame >= 0 || !o.load.empty() || !o.sram.empty();
     const bool other_input = !o.keys.empty() || !o.keys_file.empty() || o.shot_at >= 0 || !o.shots.empty();
     if (elsewhere || other_input)
         o.error = L"the autopilot plays from power-on: no -room, -start, -goto, -load, -sram, -keys, -shot-at, -shots";
-    if (o.rom.empty()) o.error = L"-autopilot and -showcase need -rom <file>";
+    if (o.rom.empty()) o.error = L"-autopilot, -showcase and -showcase-record need -rom <file>";
 }
 
 void check_needs_rom(Options& o) {

@@ -19,6 +19,8 @@ struct Options {
     bool showcase = false;
     bool showcase_sound = false;
     bool showcase_hold = false;
+    // -showcase-record <datei.mp4>: derselbe Lauf als Video mit Ton, ohne Fenster (engine/autopilot/record.h).
+    std::wstring showcase_record;
     bool hidden = false;      // -background ausdrücklich: auch das Schaufenster bleibt versteckt
     double quit_after = -1;   // -quit <s>: nach s Sekunden beenden (unbeaufsichtigte Läufe), setzt -background
     std::wstring rom;         // -rom <datei>: ROM prüfen; mit -check nur prüfen und beenden

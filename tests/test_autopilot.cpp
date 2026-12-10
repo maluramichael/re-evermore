@@ -11,6 +11,7 @@
 
 #include "autopilot/autopilot.h"
 #include "autopilot/pathfind.h"
+#include "autopilot/record.h"
 #include "autopilot/route.h"
 #include "autopilot/showcase.h"
 #include "check.h"
@@ -154,6 +155,25 @@ EVERMORE_TEST_DATA(autopilot_showcase_hidden) {
     film.speed = 1;
     film.sound = true;
     check(autopilot::showcase_frame_seconds(60, film, true) == 1.0 / 60, "mit Ton kein Zeitraffer im Film");
+}
+
+// Aufnahme des ersten Abschnitts (Einschalten bis Titel): ein Video mit Bild und Ton, keine Reste daneben.
+EVERMORE_TEST_DATA(autopilot_records_a_video) {
+    const auto data = test::game_data(rom_dir);
+    if (!data) return skip("keine Europa-ROM unter " + rom_dir);
+    autopilot::Options o;
+    o.route = route_folder();
+    o.god_mode = true;
+    o.last_section = 1;
+    const std::filesystem::path file = std::filesystem::path(test::exe_dir()) / L"record-test.mp4";
+    const autopilot::Result r = autopilot::record(*data, o, file);
+    if (r.failure.find("startet nicht") != std::string::npos) return skip("ffmpeg fehlt im Suchpfad");
+    check(r.arrived(), "die Aufnahme kommt an: " + r.failure);
+    std::error_code ec;
+    check(std::filesystem::file_size(file, ec) > 10000 && !ec, "das Video liegt da");
+    check(!std::filesystem::exists(file.wstring() + L".pcm") && !std::filesystem::exists(file.wstring() + L".video.mp4"),
+          "Zwischendateien sind weg");
+    std::filesystem::remove(file, ec);
 }
 
 EVERMORE_TEST_DATA(autopilot_plays_the_slice) {

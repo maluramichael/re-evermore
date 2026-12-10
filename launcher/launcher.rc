@@ -68,6 +68,8 @@ BEGIN
     EDITTEXT        IDC_SHOWCASE_SPEED, 152, 275, 40, 13, ES_AUTOHSCROLL
     AUTOCHECKBOX    "Sound (-showcase-sound)", IDC_SHOWCASE_SOUND, 198, 277, 84, 10
     AUTOCHECKBOX    "Keep window open (-showcase-hold)", IDC_SHOWCASE_HOLD, 152, 289, 130, 10
+    LTEXT           "Video file:", 1059, 22, 290, 38, 9
+    EDITTEXT        1058, 62, 288, 80, 12, ES_AUTOHSCROLL
     DEFPUSHBUTTON   "Play", IDOK, 172, 300, 56, 16
     PUSHBUTTON      "Exit", IDCANCEL, 232, 300, 56, 16
 END

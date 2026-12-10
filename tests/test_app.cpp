@@ -200,6 +200,11 @@ void check_autopilot_switches(std::vector<std::wstring>& seen) {
     const Options a = accept(fly, seen);
     check(a.error.empty() && a.autopilot == fly.autopilot && a.background && !a.god_mode,
           "-autopilot angekommen, im Hintergrund");
+    launcher::Settings video;
+    video.showcase_record = L"C:\\Meine Spiele\\lauf.mp4";
+    const Options v = accept(video, seen);
+    check(v.error.empty() && v.showcase_record == video.showcase_record && v.background,
+          "-showcase-record angekommen, im Hintergrund");
     launcher::Settings watch;
     watch.showcase = watch.showcase_sound = watch.showcase_hold = true;
     watch.showcase_window = L"-1280,0,640,560";

@@ -14,6 +14,7 @@
 #include <vector>
 
 #include "autopilot/autopilot.h"
+#include "autopilot/record.h"
 #include "autopilot/showcase.h"
 #include "core/background.h"
 #include "core/log.h"
@@ -86,7 +87,9 @@ int fly(const Options& o, std::vector<std::uint8_t> rom) {
     watch.hold = o.showcase_hold;
     watch.visible = !o.hidden;
     watch.quit_after = o.quit_after;
-    const autopilot::Result r = o.showcase ? autopilot::showcase(data, a, watch) : autopilot::play(data, a);
+    const autopilot::Result r = !o.showcase_record.empty() ? autopilot::record(data, a, o.showcase_record)
+                                : o.showcase                   ? autopilot::showcase(data, a, watch)
+                                                               : autopilot::play(data, a);
     for (const std::string& gap : r.gaps) log_line("Autopilot: ohne Nachbau: " + gap);
     for (const std::string& gap : r.known) log_line("Autopilot: bekannte Lücke: " + gap);
     for (const std::string& gap : r.stale) log_line("Autopilot: Lücke geschlossen, aus der Route streichen: " + gap);
@@ -189,7 +192,7 @@ int run(const Options& given) {
     if (c.status != RomStatus::Supported) return report(describe(c), o.showcase), 2;
     if (o.check_only) return 0;
     const bool frame_shots = o.shot_at >= 0 || !o.shots.empty();
-    if (o.showcase || !o.autopilot.empty()) return fly(o, std::move(rom));
+    if (o.showcase || !o.autopilot.empty() || !o.showcase_record.empty()) return fly(o, std::move(rom));
     if (!o.shot.empty() && !frame_shots) return shoot_room(o, rom);
     std::string err;
     const auto session = game::Session::create(session_options(o, std::move(rom)), err);

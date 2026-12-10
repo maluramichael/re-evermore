@@ -10,6 +10,7 @@ evermore.exe -rom <rom> -autopilot tests\playthrough              # kopflos, ohn
 evermore.exe -rom <rom> -autopilot tests\playthrough -shot a.bmp  # dazu je Wegmarke a-<marke>.bmp
 evermore.exe -rom <rom> -showcase -showcase-speed 4               # zuschauen (Abschnitt 31), nur von Hand starten
                                                                   # endet 10 s nach dem Ziel, mit -showcase-hold erst beim Schließen
+evermore.exe -rom <rom> -godmode on -showcase-record lauf.mp4     # Video 1920x1080 mit Ton, ohne Fenster (braucht ffmpeg)
 ```
 
 Im Test: `EVERMORE_PLAY_SHOTS=<ordner>` legt die Bilder der Wegmarken dorthin (sonst `.local/bin/autopilot`), `EVERMORE_PLAY_TO=<n>` spielt nur die ersten n Abschnitte. Einen Einstieg in der Mitte gibt es nicht: er bräuchte einen geladenen Stand.

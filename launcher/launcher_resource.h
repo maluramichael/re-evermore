@@ -49,12 +49,14 @@
 #define IDC_SHOWCASE_SPEED 1046
 #define IDC_L_SHOWCASE_SPEED 1047
 #define IDC_SHOWCASE_HOLD 1048
-// Nur C++ braucht diese als Konstante (die Basis von tools/sauber.py zählt Makros); die .rc nennt 1049 bis 1057 als
+// Nur C++ braucht diese als Konstante (die Basis von tools/sauber.py zählt Makros); die .rc nennt 1049 bis 1059 als
 // Zahl.
 #ifndef RC_INVOKED
 constexpr int kMenuKeyControl = 1049;
 constexpr int kMenuKeyLabel = 1050;
 constexpr int kWideControl = 1051;  // 1051 bis 1057 stehen in der .rc als Zahl, tests/test_launcher.cpp prüft es
+constexpr int kRecordControl = 1058;
+constexpr int kRecordLabel = 1059;
 constexpr int kHudControl = 1052;
 constexpr int kHudLabel = 1053;
 constexpr int kUiScaleControl = 1054;

@@ -27,7 +27,7 @@ std::wstring text_arg(const wchar_t* name, const std::wstring& value) {
 // Der Autopilot spielt ab dem Einschalten (app/options.cpp, check_autopilot): gemerkte Einstiege, Spielstände und
 // andere Eingaben gehen dann nicht mit, sonst lehnte die Engine den Start ab.
 bool plays_itself(const Settings& st) {
-    return st.showcase || !st.autopilot.empty();
+    return st.showcase || !st.autopilot.empty() || !st.showcase_record.empty();
 }
 
 // Wo das Spiel beginnt und womit es gespielt wird.
@@ -60,6 +60,7 @@ std::wstring capture_args(const Settings& st) {
     if (!st.quit.empty()) a += text_arg(L"-quit", st.quit);
     if (st.background) a += L" -background";
     if (!st.autopilot.empty()) a += text_arg(L"-autopilot", st.autopilot);
+    if (!st.showcase_record.empty()) return a + text_arg(L"-showcase-record", st.showcase_record);
     if (!st.showcase) return a;
     a += L" -showcase";
     if (!st.showcase_window.empty()) a += text_arg(L"-showcase-window", st.showcase_window);

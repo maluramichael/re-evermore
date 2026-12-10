@@ -111,6 +111,8 @@ God mode (`GameSetup::god_mode`, `-godmode on`) is the only help: a hit that wou
 
 `autopilot/showcase` (`-showcase`) is the same run with a window: a spectator window (`WindowOptions::spectator`: never activated, not topmost, no full screen, no vertical sync so that fast forward draws every frame) on the tile given by `-showcase-window`, with the step of the route and the number of helps in the corner. It does not set background mode, reads and writes no ini, and plays sound only with `-showcase-sound` at speed 1. The final picture stays for ten seconds, then the program ends; `-showcase-hold` keeps the window until it is closed.
 
+`autopilot/record` (`-showcase-record <file.mp4>`) is the same run without a window as a video: one picture per logic frame and the samples of that frame (`Options::audio`) go to ffmpeg, which scales to 4:3 inside 1920x1080 and joins picture and sound.
+
 ## Test seams
 
 Tests drive the same classes the game uses, without a window, sound or real time:

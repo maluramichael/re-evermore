@@ -83,7 +83,7 @@ evermore.exe -rom <file> -start 72-erste-spielbare-karte                  # star
 - `-load` takes a slot (1 to 9) or a slot file and replays its inputs. Without `-room` and `-start` it uses the start the slot was saved from.
 - `-speed 1|2|4|8|16` sets the initial fast forward step (the keys + and - change it).
 
-The launcher offers every switch as a field or check box (the developer ones on its Developer tab), except `-check`, `-version` and `-help`. It remembers them in `launcher.ini`, except `-shot`, `-shot-at`, `-shots`, `-quit`, `-background`, `-autopilot` and the `-showcase` switches, which apply to one start only.
+The launcher offers every switch as a field or check box (the developer ones on its Developer tab), except `-check`, `-version` and `-help`. It remembers them in `launcher.ini`, except `-shot`, `-shot-at`, `-shots`, `-quit`, `-background`, `-autopilot` and the `-showcase` switches (including `-showcase-record`), which apply to one start only.
 
 The game starts with "Skip the intro" on: the logo and title build-up run to "Press START", and the prologue after the name entry runs to the first playable map (Esc skips a running film even with the setting off). The skipped frames are played exactly as the original plays them, just without waiting and drawing, so the game state is the same.
 
@@ -100,6 +100,7 @@ The autopilot plays the part of the game that exists so far in one run, from pow
 ```
 evermore.exe -rom <file> -autopilot tests\playthrough     # headless, silent, a few seconds, exit code 0 or 1
 evermore.exe -rom <file> -showcase -showcase-speed 4       # watch the same run in a window that never takes focus, films fast-forwarded; click it, then + and - change the speed (1x to 128x, then max) and Esc ends it; closes after 10 s (-showcase-hold keeps it)
+evermore.exe -rom <file> -godmode on -showcase-record run.mp4   # the same run as a 1920x1080 video with sound, no window (needs ffmpeg in PATH)
 ```
 
 The architecture (layers, modules, data flow) is described in [docs/architecture.md](docs/architecture.md). All documents are listed in [docs/README.md](docs/README.md) (German).

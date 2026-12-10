@@ -8,6 +8,7 @@
 // einen Zweig ohne Nachbau meldet (auch den Tontreiber: der Tonchip rechnet stumm mit).
 #include <filesystem>
 #include <functional>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -33,6 +34,8 @@ struct Options {
     // Nach jedem Logikbild, mit dem Slice-Schritt der laufenden Wegmarke; false: abbrechen.
     std::function<bool(const game::Game& game, int step)> shown;
     std::function<void(const game::Game& game, const Result& result)> finished;
+    // Der Ton jedes Logikbilds (L, R abwechselnd, game::output_rate), für die Aufnahme (record.h).
+    std::function<void(std::span<const std::int16_t> lr)> audio;
 };
 
 struct Result {

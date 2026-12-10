@@ -26,6 +26,9 @@
 
 namespace evermore::game {
 
+// Stereo-Samples je Sekunde bei hz Logikschritten (SampleBuffer, Ausgabegerät, Aufnahme).
+int output_rate(int hz);
+
 class GameAudio final : public SoundSink {
 public:
     // Holt die Tondaten einmal aus der ROM (audio::extract_songs); danach liest der Ton die ROM nicht mehr.
