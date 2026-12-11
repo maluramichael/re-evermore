@@ -51,7 +51,7 @@ void compare_after_boy_page(E2eRun& run, const Recording& rec, const Checkpoint&
     }
     std::printf("     %s: Bild %d, Original %d (%s)\n", c.name.c_str(), run.scene().frame(), c.frame,
                 run.scene().name());
-    if (std::ranges::find(rec.only_shown, c.number) != rec.only_shown.end()) return;
+    if (std::find(rec.only_shown.begin(), rec.only_shown.end(), c.number) != rec.only_shown.end()) return;
     check(r.counted_pixels == 0,
           evermore::format("{:02}-{}: {} Pixel anders;{}", c.number, c.name, r.counted_pixels, r.memory.text));
 }

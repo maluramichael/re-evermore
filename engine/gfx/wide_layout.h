@@ -28,7 +28,8 @@ struct WideLayout {
     int width() const { return kSnesWidth + left + right; }
     // Spalte im breiten Bild, an der das Sichtfeld des Originals beginnt.
     int center_x() const { return left; }
-    bool operator==(const WideLayout&) const = default;
+    bool operator==(const WideLayout& o) const { return left == o.left && right == o.right; }
+    bool operator!=(const WideLayout& o) const { return !(*this == o); }
 };
 
 // want_w: gewünschte Breite in Kartenpixeln (Fensterbreite durch Faktor); view_x: Kartenpixel am linken Rand des

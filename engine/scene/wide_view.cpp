@@ -48,11 +48,12 @@ void put_sprites(const WideActors& a, int shift, PpuState& s) {
     std::vector<Actor> list = a.list;
     if (shift != 0) list.insert(list.end(), a.parked.begin(), a.parked.end());
     std::vector<SpriteDraw> draws = actor_draws(list, view, a.shots);
-    std::erase_if(draws, [](const SpriteDraw& d) {
+    const auto outside = [](const SpriteDraw& d) {
         const int x = static_cast<std::int16_t>(d.x), y = static_cast<std::int16_t>(d.y);
         return x < -kSpriteMargin || x > kSnesWidth + kSpriteMargin || y < -kSpriteMargin ||
                y > kSnesHeight + kSpriteMargin;
-    });
+    };
+    draws.erase(std::remove_if(draws.begin(), draws.end(), outside), draws.end());
     SpriteSnes sprites(a.rom);
     sprites.full_init();
     for (int pass = 0; pass < kLoadPasses; ++pass) {
@@ -90,7 +91,8 @@ std::vector<std::pair<int, int>> hud_boxes(const HudImages& im) {
 // mehr vom Fenster trennen und bleibt in der Mitte. Ein Textfenster oberhalb des HUD stört nicht: die Zeilen darüber
 // bleiben, wie sie sind.
 bool text_window_in_hud(const std::vector<std::pair<int, int>>& boxes) {
-    return std::ranges::any_of(boxes, [](const auto& b) { return b.second - b.first + 1 > kMaxHudBoxWidth; });
+    return std::any_of(boxes.begin(), boxes.end(),
+                       [](const auto& b) { return b.second - b.first + 1 > kMaxHudBoxWidth; });
 }
 
 // Wohin ein Kasten kommt: linke Spalte, oberste Zeile und Maßstab (jedes Pixel scale x scale).

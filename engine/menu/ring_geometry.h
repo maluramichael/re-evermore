@@ -8,7 +8,8 @@ namespace evermore::menu {
 
 struct RingPoint {
     std::uint16_t x = 0, y = 0;
-    bool operator==(const RingPoint&) const = default;
+    bool operator==(const RingPoint& o) const { return x == o.x && y == o.y; }
+    bool operator!=(const RingPoint& o) const { return !(*this == o); }
 };
 
 // Winkel, bei dem Eintrag selected von count oben steht (256 = voller Kreis).

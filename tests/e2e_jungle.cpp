@@ -48,7 +48,8 @@ void JungleCheck::load_rng(const std::filesystem::path& rng) {
             fields >> word;
             words = words << 16 | (word & 0xFFFF);
         }
-        if (fields && std::ranges::find(kFirstDraws, pc) != std::end(kFirstDraws)) rng_.emplace(frame, words);
+        if (fields && std::find(std::begin(kFirstDraws), std::end(kFirstDraws), pc) != std::end(kFirstDraws))
+            rng_.emplace(frame, words);
     }
 }
 

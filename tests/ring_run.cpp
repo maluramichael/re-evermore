@@ -6,6 +6,7 @@
 #include <sstream>
 
 #include "core/bytes.h"
+#include "core/strings.h"
 #include "support.h"
 
 namespace evermore::test {
@@ -39,7 +40,7 @@ std::filesystem::path first_state(const std::filesystem::path& dir) {
     std::filesystem::path best;
     for (const auto& entry : std::filesystem::directory_iterator(dir, ec)) {
         const std::string name = entry.path().filename().string();
-        if (name.starts_with("state_") && name.ends_with("_wram.bin") && (best.empty() || entry.path() < best))
+        if (starts_with(name, "state_") && ends_with(name, "_wram.bin") && (best.empty() || entry.path() < best))
             best = entry.path();
     }
     return best;
@@ -108,7 +109,7 @@ void RingRun::log_line(const std::string& line, RingPass& pending) {
             steps_.insert(pending.frame);
         }
         pending = {};
-    } else if (tag == "sound" && first.starts_with("from=8E")) {
+    } else if (tag == "sound" && starts_with(first, "from=8E")) {
         sounds.emplace_back(frame, static_cast<int>(field(line, " a=", 16)));
     } else if (tag == "text" && first == "y=034D" && line.find("from=8EA") != std::string::npos) {
         const std::size_t open = line.find('"'), close = line.rfind('"');

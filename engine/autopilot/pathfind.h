@@ -10,7 +10,8 @@ namespace evermore::autopilot {
 
 struct Point {
     int x = 0, y = 0;
-    bool operator==(const Point&) const = default;
+    bool operator==(const Point& o) const { return x == o.x && y == o.y; }
+    bool operator!=(const Point& o) const { return !(*this == o); }
 };
 
 // Gültig sind Punkte mit min <= v < max, wie MoveBounds.

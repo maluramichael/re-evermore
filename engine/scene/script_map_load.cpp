@@ -89,7 +89,7 @@ void ScriptMap::load_map(int map, FieldCarry carry, evermore::span<const std::ui
         field_->palette[i] = vm_.r16(kPaletteBuffer + 2 * static_cast<std::uint32_t>(i));
     out_.load_map(*field_, std::move(carry), vram_before);
     // Der Lader legt Raster und Kartensätze nach $7F:0000; die Lenkung ohne Steuerblock liest dort ($8F9BC6).
-    std::ranges::copy(out_.map().carry().bank7f, vm_.mem.begin() + 0x10000);
+    std::copy(out_.map().carry().bank7f.begin(), out_.map().carry().bank7f.end(), vm_.mem.begin() + 0x10000);
     vm_.w16(script::kMap, static_cast<std::uint16_t>(map));
     write_map_extent(vm_, *room_);
     for (unsigned i = 0; i < 4; ++i) {

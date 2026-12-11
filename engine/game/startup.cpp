@@ -5,6 +5,7 @@
 #include <charconv>
 #include <string_view>
 
+#include "core/strings.h"
 #include "core/utf8.h"
 #include "game/checkpoint.h"
 #include "game/dev_slots.h"
@@ -67,11 +68,11 @@ bool find_load(const std::wstring& what, const std::filesystem::path& dir, LoadS
 
 bool adopt_start(const std::string& start, std::optional<int>& room, std::string& checkpoint) {
     const std::string_view s = start;
-    if (s.starts_with(kCheckpointStart)) {
+    if (starts_with(s, kCheckpointStart)) {
         const std::string_view name = s.substr(kCheckpointStart.size());
         if (!plain_folder_name(name)) return false;
         checkpoint = name;
-    } else if (s.starts_with(kRoomStart)) {
+    } else if (starts_with(s, kRoomStart)) {
         int id = -1;
         const char* end = s.data() + s.size();
         const auto [p, ec] = std::from_chars(s.data() + kRoomStart.size(), end, id);

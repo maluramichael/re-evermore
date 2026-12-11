@@ -149,7 +149,8 @@ private:
     // Die gehaltenen Controller-Tasten als Tastaturzustand: derselbe Weg ins Spiel wie von der Tastatur.
     const debug::KeyDown keys_ = [this](int vk) {
         for (const Pad p : kPadButtons)
-            if (pressed(pad_, p) && std::ranges::find(map_.keys(p), vk) != map_.keys(p).end()) return true;
+            if (pressed(pad_, p) && std::find(map_.keys(p).begin(), map_.keys(p).end(), vk) != map_.keys(p).end())
+                return true;
         return false;
     };
     game::Game game_;

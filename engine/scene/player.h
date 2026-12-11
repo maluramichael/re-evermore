@@ -40,7 +40,8 @@ namespace evermore {
 struct AnimSound {
     std::uint16_t value = 0;
     bool params = false;
-    bool operator==(const AnimSound&) const = default;
+    bool operator==(const AnimSound& o) const { return value == o.value && params == o.params; }
+    bool operator!=(const AnimSound& o) const { return !(*this == o); }
 };
 
 // Was die Figuren in einem Bild an Ablauf auslösen; Skripte startet die Szene ($8CD241, $8CD232).

@@ -35,15 +35,15 @@ public:
 
     int first_frame() const { return frames_.empty() ? 0 : frames_.begin()->first; }
     int last_frame() const { return frames_.empty() ? 0 : frames_.rbegin()->first; }
-    bool has_frame(int frame) const { return frames_.contains(frame); }
+    bool has_frame(int frame) const { return frames_.count(frame) != 0; }
     // Voller Arbeitsspeicher am Ende von Bild frame (Grundlage mit den Ausschnitten des Bildes darüber).
     const std::vector<std::uint8_t>& wram(int frame);
     std::uint16_t word(int frame, std::uint16_t address);
 
     const RingPass* pass(int frame) const;
     // Bilder, in denen die Ringschleife etwas tut: Durchgänge, Verlassen für eine Seite, Schließen.
-    bool steps(int frame) const { return steps_.contains(frame); }
-    bool opens(int frame) const { return opens_.contains(frame); }  // $8EA0B3
+    bool steps(int frame) const { return steps_.count(frame) != 0; }
+    bool opens(int frame) const { return opens_.count(frame) != 0; }  // $8EA0B3
 
     std::vector<std::pair<int, int>> sounds;  // (Bild, Klang) aus dem Ringcode (Bank $8E)
     std::vector<RingText> texts;              // Titelzeilen des Rings

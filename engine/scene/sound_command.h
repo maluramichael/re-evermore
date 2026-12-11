@@ -19,7 +19,10 @@ constexpr std::uint8_t kSoundSfxParams = 0x30;  // Klangparameter
 struct SoundCommand {
     int frame = 0;
     std::uint8_t cmd = 0, p0 = 0, p1 = 0;
-    bool operator==(const SoundCommand&) const = default;
+    bool operator==(const SoundCommand& o) const {
+        return frame == o.frame && cmd == o.cmd && p0 == o.p0 && p1 == o.p1;
+    }
+    bool operator!=(const SoundCommand& o) const { return !(*this == o); }
 };
 
 }  // namespace evermore

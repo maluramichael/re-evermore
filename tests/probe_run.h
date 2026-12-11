@@ -146,12 +146,13 @@ private:
         }
         const auto started = rec_.first.find(now);
         if (started == rec_.first.end()) return;
-        std::erase_if(pokes_, [&](const Poke& p) {
+        const auto done = [&](const Poke& p) {
             if (started->second <= p.frame) return false;
             const auto at = static_cast<std::uint32_t>(p.at);
             vm.w16(at, p.combine ? static_cast<std::uint16_t>(vm.r16(at) | p.value) : p.value);
             return true;
-        });
+        };
+        pokes_.erase(std::remove_if(pokes_.begin(), pokes_.end(), done), pokes_.end());
     }
 
     const Recording& rec_;

@@ -673,7 +673,7 @@ EVERMORE_TEST_DATA(intro_start_passes_wram) {
     std::map<std::uint32_t, std::vector<std::uint8_t>> got;
     scene.on_pass = [&](const IntroScene& s) {
         const std::uint32_t t = s.script().r32(script::kTick);
-        if (want.contains(t)) got[t].assign(s.script().mem.begin(), s.script().mem.end());
+        if (want.count(t) != 0) got[t].assign(s.script().mem.begin(), s.script().mem.end());
     };
     for (int i = 0; i < 400 && got.size() < want.size() && scene.script().error.empty(); ++i) scene.step();
     // Pflicht ist der erste Durchlauf. Danach offen: Zufall und Verzugszähler (das Original verliert beim Laden des

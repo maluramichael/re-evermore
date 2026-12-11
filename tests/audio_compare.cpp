@@ -17,7 +17,8 @@ namespace {
 struct DspWrite {
     std::uint64_t cycle;
     std::uint8_t reg, value;
-    bool operator==(const DspWrite&) const = default;
+    bool operator==(const DspWrite& o) const { return cycle == o.cycle && reg == o.reg && value == o.value; }
+    bool operator!=(const DspWrite& o) const { return !(*this == o); }
 };
 using Mark = std::pair<std::uint16_t, std::uint64_t>;  // Originaladresse, Takt
 

@@ -1,5 +1,5 @@
 # re-evermore: eigene Engine für Secret of Evermore (SNES). Bauen: pwsh -File tools/build.ps1
-# Nur modernes Windows (ab 10), x64, Visual Studio 2022 (Toolset v143), C++20, statische Runtime.
+# Nur modernes Windows (ab 10), x64, Visual Studio 2022 (Toolset v143), C++17, statische Runtime.
 # Kein XP-Ziel (Entscheidung vom 05.12.2026, docs/plan.md, HANDBUCH.md Abschnitt 1 "Projekte ohne XP-Ziel").
 cmake_minimum_required(VERSION 3.20)
 project(evermore LANGUAGES CXX)
@@ -8,7 +8,7 @@ if(NOT CMAKE_SIZEOF_VOID_P EQUAL 8 OR NOT MSVC)
   message(FATAL_ERROR "Nur mit Visual Studio 2022 und -A x64 konfigurieren (tools/build.ps1)")
 endif()
 
-set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 # Statische Runtime: die Exe läuft ohne installiertes VC-Redistributable.

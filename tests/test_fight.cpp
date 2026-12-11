@@ -76,7 +76,10 @@ struct Hit {
     int frame = 0;
     std::uint16_t who = 0;
     int before = 0, after = 0;
-    bool operator==(const Hit&) const = default;
+    bool operator==(const Hit& o) const {
+        return frame == o.frame && who == o.who && before == o.before && after == o.after;
+    }
+    bool operator!=(const Hit& o) const { return !(*this == o); }
 };
 
 std::vector<Hit> load_hits(const std::filesystem::path& path) {

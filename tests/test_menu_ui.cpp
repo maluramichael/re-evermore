@@ -45,10 +45,11 @@ struct Rig {
         o.client_w = 1280;
         o.client_h = 720;
         window = std::make_unique<Window>(o);
-        menu = std::make_unique<MenuUi>(
-            *game, *window,
-            MenuStart{
-                .widescreen = true, .allow_in_background = true, .exe_dir = std::filesystem::temp_directory_path()});
+        MenuStart start;
+        start.widescreen = true;
+        start.allow_in_background = true;
+        start.exe_dir = std::filesystem::temp_directory_path();
+        menu = std::make_unique<MenuUi>(*game, *window, start);
     }
 
     void tick() const {

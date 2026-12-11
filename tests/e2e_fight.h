@@ -32,7 +32,8 @@ private:
     struct Sound {
         int frame = 0;
         int cmd = 0, param = 0;
-        bool operator==(const Sound&) const = default;
+        bool operator==(const Sound& o) const { return frame == o.frame && cmd == o.cmd && param == o.param; }
+        bool operator!=(const Sound& o) const { return !(*this == o); }
     };
     static bool counted(int frame);
 

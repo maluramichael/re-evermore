@@ -2,7 +2,7 @@
 // die Tabellen, die die Abläufe brauchen), mit ROM die Ringlisten und Titelzeilen aus dem WRAM von Prüfpunkt 78 und
 // den Pokes der Läufe run2 und run3. Die Läufe selbst: test_ring_oracle.cpp.
 #include <cmath>
-#include <numbers>
+#include <initializer_list>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -21,8 +21,8 @@ namespace {
 std::array<std::int16_t, 256> rounded_sine() {
     std::array<std::int16_t, 256> out{};
     for (std::size_t i = 0; i < out.size(); ++i)
-        out[i] =
-            static_cast<std::int16_t>(std::lround(256 * std::sin(2 * std::numbers::pi * static_cast<double>(i) / 256)));
+        out[i] = static_cast<std::int16_t>(
+            std::lround(256 * std::sin(2 * 3.14159265358979323846 * static_cast<double>(i) / 256)));
     return out;
 }
 
@@ -86,14 +86,21 @@ struct Made {
     }
 };
 
+// Die genannten Tasten gedrückt, alle anderen nicht (statt Designated Initializers, C++20).
+RingKeys keys(std::initializer_list<bool RingKeys::*> held) {
+    RingKeys k;
+    for (const auto key : held) k.*key = true;
+    return k;
+}
+
 RingKeys left() {
-    return {.left = true};
+    return keys({&RingKeys::left});
 }
 RingKeys confirm() {
-    return {.confirm = true};
+    return keys({&RingKeys::confirm});
 }
 RingKeys back() {
-    return {.back = true};
+    return keys({&RingKeys::back});
 }
 
 void check_open_turn_close() {
@@ -105,7 +112,7 @@ void check_open_turn_close() {
     check(m.to_input() == 24 && m.ring.radius() == 42 && m.ring.angle() == 0,
           "Titelzeile 24 Bilder nach dem ersten, Radius 42");
 
-    RingStep out = m.step({.right = true});
+    RingStep out = m.step(keys({&RingKeys::right}));
     check(out.drawn && out.cursor && m.ring.list().selected == 5 && m.ring.angle() == 0, "rechts: Eintrag 5");
     int frames = 1;
     for (; frames < 20 && out.sound == 0; ++frames) out = m.step();
@@ -156,7 +163,7 @@ void check_two_step_and_sub_ring() {
     m.inventory.ammo = {100, 0, 0};
     m.open();
     m.to_input();
-    RingStep out = m.step({.down = true});
+    RingStep out = m.step(keys({&RingKeys::down}));
     check(out.drawn && m.ring.radius() == 21 && m.ring.kind() == RingKind::Status,
           "unten: ein Bild mit der alten Liste");
     out = m.step();
@@ -189,20 +196,20 @@ void check_partner() {
     Made m;
     m.open();
     m.to_input();
-    RingStep out = m.step({.partner = true});
+    RingStep out = m.step(keys({&RingKeys::partner}));
     check(out.consumed.partner && out.window_opened == false && m.ring.owner() == RingOwner::Dog &&
               m.ring.center() == RingPoint{300, 187},
           "X: Ring des Hundes");
     check(m.ring.list().count == 5 && out.sound == 1, "Hunde-Statusring ohne Ausrüstung");
     m.to_input();
-    out = m.step({.down = true, .confirm = true});
+    out = m.step(keys({&RingKeys::down, &RingKeys::confirm}));
     check(out.outcome == RingOutcome::None && m.ring.active() && !out.consumed.confirm,
           "ein Stapel mit einer Art verschluckt unten und alles dahinter");
     m.actors.boy.available = false;
     m.ring.close_now();
     m.open(RingOwner::Dog);
     m.to_input();
-    check(!m.step({.partner = true}).consumed.partner && m.ring.owner() == RingOwner::Dog,
+    check(!m.step(keys({&RingKeys::partner})).consumed.partner && m.ring.owner() == RingOwner::Dog,
           "X ohne verfügbare Figur wirkt nicht");
 }
 

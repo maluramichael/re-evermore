@@ -60,7 +60,8 @@ void add_continuation(const std::filesystem::path& oracle, E2eData& d) {
     const auto more = oracle / "s11";
     const int last = d.cps.back().number;
     std::vector<Checkpoint> added = list_checkpoints(more);
-    std::erase_if(added, [last](const Checkpoint& c) { return c.number <= last; });
+    added.erase(std::remove_if(added.begin(), added.end(), [last](const Checkpoint& c) { return c.number <= last; }),
+                added.end());
     // Nur dann die Zeilen anhängen: sonst überschriebe ein alter Rest die Eingaben eines neueren ganzen Laufs.
     if (added.empty() || !read_trace(more / "trace.csv", d.trace)) return;
     std::move(added.begin(), added.end(), std::back_inserter(d.cps));
@@ -79,7 +80,7 @@ void Takt::check(const Scene& s, const Trace& t) {
     const Trace::Row* row = t.row(f);
     if (!row) return;
     const int want = row->inidisp, got = s.ppu().regs.inidisp;
-    if (!scenes.contains(s.name())) order.push_back(s.name());
+    if (!scenes.count(s.name()) != 0) order.push_back(s.name());
     Entry& e = scenes[s.name()];
     if (got == want) return;
     if (e.first < 0) e = {f, got, want, 0};

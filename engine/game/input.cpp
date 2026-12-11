@@ -5,6 +5,7 @@
 #include <cctype>
 #include <charconv>
 
+#include "core/strings.h"
 #include "core/utf8.h"
 #include "platform/win32_util.h"
 
@@ -62,8 +63,15 @@ std::string_view trim(std::string_view s) {
     return s;
 }
 
+// Nummer des untersten gesetzten Bits (std::countr_zero ist C++20).
+int bit_index(unsigned v) {
+    int n = 0;
+    while (n < 32 && !(v >> n & 1U)) ++n;
+    return n;
+}
+
 std::size_t pad_index(Pad pad) {
-    return static_cast<std::size_t>(std::countr_zero(static_cast<unsigned>(pad)) - kFirstPadBit);
+    return static_cast<std::size_t>(bit_index(static_cast<unsigned>(pad)) - kFirstPadBit);
 }
 
 std::vector<std::string_view> split(std::string_view s, char sep) {
@@ -183,7 +191,7 @@ std::optional<std::string> read_key_list(const std::filesystem::path& file, std:
         return std::nullopt;
     }
     std::string text(bytes.begin(), bytes.end());
-    if (text.starts_with(kUtf8Bom)) text.erase(0, kUtf8Bom.size());
+    if (starts_with(text, kUtf8Bom)) text.erase(0, kUtf8Bom.size());
     std::replace(text.begin(), text.end(), '\n', ',');
     return text;
 }

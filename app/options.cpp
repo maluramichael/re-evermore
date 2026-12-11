@@ -5,6 +5,7 @@
 #include <cwchar>
 
 #include "autopilot/showcase.h"
+#include "core/strings.h"
 #include "debug/debug_keys.h"
 
 namespace evermore {
@@ -195,7 +196,7 @@ bool parse_game(const std::wstring& a, const std::wstring& v, Options& o) {
         o.sram = v;
     } else if (a == L"-keys") {
         // "@<datei>": der Pfad bleibt breit, die Datei liest erst die Sitzung (game/input.h, read_key_list).
-        const bool from_file = v.starts_with(L"@");
+        const bool from_file = starts_with(v, L"@");
         o.keys = from_file ? std::string() : ascii(v);
         o.keys_file = from_file ? v.substr(1) : std::wstring();
         if (v == L"@") o.error = L"-keys @ expects a file";

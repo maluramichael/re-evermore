@@ -8,6 +8,7 @@
 #include <sstream>
 #include <utility>
 
+#include "core/strings.h"
 #include "core/utf8.h"
 #include "game/input.h"
 
@@ -156,7 +157,7 @@ std::optional<Section> parse_section(const std::string& name, std::string_view t
         g.line = name + ":" + std::to_string(number_of_line) + ":";
         for (const std::string& word : words) g.line += " " + word;
         bool ok = true;
-        if (words.back().starts_with(kLimit)) {
+        if (starts_with(words.back(), kLimit)) {
             ok = number(words.back().substr(kLimit.size()), g.limit) && g.limit > 0;
             words.pop_back();
         }

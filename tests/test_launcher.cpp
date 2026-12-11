@@ -77,7 +77,7 @@ std::string uncovered(const std::vector<std::string>& found) {
     const std::set<std::string> known = known_switches();
     std::string missing;
     for (const std::string& name : found)
-        if (!known.contains(name)) missing += " " + name;
+        if (known.count(name) == 0) missing += " " + name;
     return missing;
 }
 

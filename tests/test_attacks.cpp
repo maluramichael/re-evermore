@@ -94,7 +94,7 @@ public:
     void events(const std::vector<std::uint8_t>& want) {
         for (const std::uint16_t e : {kPlant, kFlyerA, kFlyerB, kDog, kBoy}) {
             const std::uint16_t state = peek_u16(want, e + kState), hp = peek_u16(want, e + kHp);
-            if (seen_.contains(e)) {
+            if (seen_.count(e) != 0) {
                 if (e != kBoy && state == kAttacking && seen_[e].first != kAttacking) ++attacks_[e];
                 if (hp < seen_[e].second) ++hits_;
             }

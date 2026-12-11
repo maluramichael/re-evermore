@@ -10,7 +10,8 @@ namespace evermore {
 
 struct Rect {
     int x = 0, y = 0, w = 0, h = 0;
-    bool operator==(const Rect&) const = default;
+    bool operator==(const Rect& o) const { return x == o.x && y == o.y && w == o.w && h == o.h; }
+    bool operator!=(const Rect& o) const { return !(*this == o); }
 };
 
 struct Size {

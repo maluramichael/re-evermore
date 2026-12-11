@@ -113,7 +113,8 @@ EVERMORE_TEST_DATA(field_play_clone_keeps_state) {
         const auto& a = static_cast<const game::FieldStage&>(*copy);
         const auto& b = static_cast<const game::FieldStage&>(*original);
         ++copies;
-        bad += !std::ranges::equal(a.wram(), b.wram()) || a.ppu().vram != b.ppu().vram || a.ppu().oam != b.ppu().oam;
+        bad += !std::equal(a.wram().begin(), a.wram().end(), b.wram().begin(), b.wram().end()) ||
+               a.ppu().vram != b.ppu().vram || a.ppu().oam != b.ppu().oam;
     }
     // Gegen das Vorbild selbst: die Kopie von jetzt und die Szene laufen gleich weiter.
     const std::unique_ptr<game::Scene> copy = stage.clone();
@@ -122,8 +123,9 @@ EVERMORE_TEST_DATA(field_play_clone_keeps_state) {
         copy->step(held(Pad::Left));
     }
     const auto& c = static_cast<const game::FieldStage&>(*copy);
-    check(std::ranges::equal(c.wram(), stage.wram()) && c.ppu().vram == stage.ppu().vram &&
-              c.ppu().oam == stage.ppu().oam && c.ppu().cgram == stage.ppu().cgram && c.frame() == stage.frame(),
+    check(std::equal(c.wram().begin(), c.wram().end(), stage.wram().begin(), stage.wram().end()) &&
+              c.ppu().vram == stage.ppu().vram && c.ppu().oam == stage.ppu().oam &&
+              c.ppu().cgram == stage.ppu().cgram && c.frame() == stage.frame(),
           "die Kopie läuft wie die Szene weiter (Spielzustand und Bild)");
     check(copies > 0 && bad == 0, evermore::format("{} Kopien unterwegs untereinander gleich, {} nicht", copies, bad));
     check(longest < 2 * game::FieldStage::kSnapshotEvery,

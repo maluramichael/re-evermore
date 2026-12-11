@@ -419,7 +419,7 @@ EVERMORE_TEST_DATA(audio_game_audio_follows_scenes) {
     ref.run_until(change);
     const auto n = static_cast<std::ptrdiff_t>(change / 64 * 2);
     const std::vector<std::int16_t>& b = ref.apu().samples;
-    const bool long_enough = std::ssize(a) >= n && std::ssize(b) >= n;
+    const bool long_enough = static_cast<std::ptrdiff_t>(a.size()) >= n && static_cast<std::ptrdiff_t>(b.size()) >= n;
     const auto first = long_enough ? std::mismatch(a.begin(), a.begin() + n, b.begin()).first - a.begin() : 0;
     check(long_enough && first == n,
           "bis Bild 2187 bit-gleich zur Referenz mit denselben Befehlen (" + std::to_string(n / 2) + " Samples" +

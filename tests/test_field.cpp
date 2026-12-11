@@ -604,7 +604,7 @@ EVERMORE_TEST_DATA(field_all_maps_match_loader_dumps) {
         ++checked;
         chars_ok += bad_chars == 0;
         cg_ok += bad_cg == 0;
-        const bool open = std::ranges::find(kOpen, map) != kOpen.end();
+        const bool open = std::find(kOpen.begin(), kOpen.end(), map) != kOpen.end();
         if ((bad_chars != 0 || bad_cg != 0) != open) unexpected += " " + std::to_string(map);
         if (bad_chars != 0 || bad_cg != 0)
             std::printf("     Karte %3d: Slots %d anders%s, CGRAM %d anders%s\n", map, bad_chars, slots.c_str(), bad_cg,
