@@ -1,12 +1,11 @@
 From power-on out of the southern jungle. This build of re-evermore plays the start of Secret of Evermore from your own ROM (English Europe release): logo and title, name entry, the 1965 prologue, the first map in Omnitopia, the fight against the two guard robots, the escape pod flight, the crash into the jungle and the way from there to the raptors' map.
 
-**New since v0.5.0:**
-- The north-east exit of the southern jungle works: the screen fades, the next map loads and the boy and the dog walk in, then you control them again.
-- Hold L or R and the dog sniffs for a spot with something to find. Those spots can be searched with B and report what you found (not yet compared with the original).
-- The attacks of the plants, the flying creatures and the dog are checked against recordings of the original. The sting of the flying creatures now does damage, and a kill gives the weapon practice.
-- Flying creatures are drawn with the original's sprite priority; before, they were always in front of everything.
-- In the autopilot window (`-showcase`) + and - change the speed from 1x to 128x and unlimited, and films run fast forwarded.
-- The source code is now under the Apache License 2.0.
+**New since v0.6.0:**
+- re-evermore now runs on Windows XP SP3 and every Windows after it, 32-bit and 64-bit. It is built as a 32-bit program with the v141_xp toolset; graphics use Direct3D 9 with a GDI fallback, sound uses DirectSound.
+- The picture is unchanged: it is still composed in software and the windowed results are pixel-identical to the previous build, so the tests against the original recordings give the same results as before.
+- The setup is checked in the CI against the list of functions Windows XP SP3 exports. It has not been run on a real Windows XP or Windows 7 machine yet, so reports from those are welcome.
+- Settings and saves stay where they were, next to the program.
+- New launcher choices: Graphics "Automatic (Direct3D 9)" or "Software (GDI)" (`-renderer auto|d3d9|gdi`).
 
 **Known limits:**
 - Walking further north on the new map starts the raptor ambush, which is not built; the village behind it is not built either.
