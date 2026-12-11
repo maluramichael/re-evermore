@@ -1,5 +1,5 @@
 #pragma once
-// Ton des Ablaufs: der Nachbau des Soundtreibers (audio::Sound) über XAudio2.
+// Ton des Ablaufs: der Nachbau des Soundtreibers (audio::Sound) über DirectSound.
 //
 // Eine Zeitquelle, die Logik (HANDBUCH.md Abschnitt 28): Der Tonchip geht nur mit step() weiter, je Logikschritt um
 // genau eine Taktlänge (audio::steps_master: bei 50 Hz ein PAL-Bild, bei 60 Hz ein Sechzigstel Sekunde), und was die

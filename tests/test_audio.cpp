@@ -5,6 +5,7 @@
 #include <windows.h>
 
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <cstdlib>
 #include <set>
@@ -224,4 +225,28 @@ EVERMORE_TEST(audio_output_silent_in_background) {
                                    audio::kSampleRate);
     check(!started && !out.running(), "Hintergrundmodus: keine Tonausgabe");
     set_background_mode(was);
+}
+
+// Mit Gerät: DirectSound holt Samples im Takt des Geräts (Stille, damit nichts zu hören ist). Ohne Audiogerät
+// (CI-Runner) wird der Fall übersprungen.
+EVERMORE_TEST(audio_output_directsound_pulls_samples_in_time) {
+    const bool was = background_mode();
+    set_background_mode(false);
+    std::atomic<std::size_t> frames{0};
+    AudioOut out;
+    const bool started = out.start(
+        [&frames](std::int16_t* lr, std::size_t n) {
+            std::fill(lr, lr + n * 2, std::int16_t{0});
+            frames += n;
+        },
+        audio::kSampleRate);
+    Sleep(500);
+    const bool alive = out.running();
+    out.stop();
+    set_background_mode(was);
+    if (!started || !alive) return skip("kein Audiogerät (DirectSound)");
+    // Vorfüllung 3 x 512 und etwa 0,5 s Abspielen: die Quelle muss im Takt gerufen worden sein, nicht zu selten und
+    // nicht ohne Bremse.
+    const double seconds = static_cast<double>(frames) / audio::kSampleRate;
+    check(seconds > 0.35 && seconds < 0.75, "Samples im Takt des Geräts: " + std::to_string(seconds) + " s in 0,5 s");
 }
