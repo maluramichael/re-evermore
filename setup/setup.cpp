@@ -57,22 +57,21 @@ void note(const std::wstring& line) {
              line.c_str());
 }
 
-std::wstring folder(const KNOWNFOLDERID& id) {
-    PWSTR p = nullptr;
-    std::wstring out;
-    if (SUCCEEDED(SHGetKnownFolderPath(id, KF_FLAG_CREATE, nullptr, &p))) out = p;
-    CoTaskMemFree(p);
-    return out;
+// SHGetFolderPathW statt SHGetKnownFolderPath (erst ab Vista); die CSIDL-Ordner sind dieselben.
+std::wstring folder(int csidl) {
+    wchar_t buf[MAX_PATH] = {};
+    return SUCCEEDED(SHGetFolderPathW(nullptr, csidl | CSIDL_FLAG_CREATE, nullptr, SHGFP_TYPE_CURRENT, buf)) ? buf
+                                                                                                             : L"";
 }
 
 std::wstring install_dir() {
-    return folder(FOLDERID_LocalAppData) + L"\\Programs\\re-evermore";
+    return folder(CSIDL_LOCAL_APPDATA) + L"\\Programs\\re-evermore";
 }
 std::wstring start_menu_dir() {
-    return folder(FOLDERID_Programs) + L"\\re-evermore";
+    return folder(CSIDL_PROGRAMS) + L"\\re-evermore";
 }
 std::wstring desktop_link() {
-    return folder(FOLDERID_Desktop) + L"\\" + kLinkName;
+    return folder(CSIDL_DESKTOPDIRECTORY) + L"\\" + kLinkName;
 }
 
 bool exists(const std::wstring& p) {

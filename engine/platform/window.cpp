@@ -13,6 +13,22 @@ namespace {
 const wchar_t kClassName[] = L"re-evermore";
 constexpr DWORD kWindowStyle = WS_OVERLAPPEDWINDOW;
 
+// Fensterrahmen um r legen. AdjustWindowRectExForDpi und GetDpiForSystem gibt es erst ab Windows 10 (1607): zur
+// Laufzeit suchen, sonst AdjustWindowRectEx (Windows XP bis 8.1).
+void adjust_window_rect(RECT* r) {
+    using DpiFn = UINT(WINAPI*)();
+    using AdjustFn = BOOL(WINAPI*)(LPRECT, DWORD, BOOL, DWORD, UINT);
+    const HMODULE user = GetModuleHandleW(L"user32.dll");
+    const auto dpi = reinterpret_cast<DpiFn>(reinterpret_cast<void*>(GetProcAddress(user, "GetDpiForSystem")));
+    const auto adjust =
+        reinterpret_cast<AdjustFn>(reinterpret_cast<void*>(GetProcAddress(user, "AdjustWindowRectExForDpi")));
+    if (dpi && adjust) {
+        adjust(r, kWindowStyle, FALSE, 0, dpi());
+    } else {
+        AdjustWindowRectEx(r, kWindowStyle, FALSE, 0);
+    }
+}
+
 void register_class(WNDPROC proc) {
     static bool done = false;
     if (done) return;
@@ -63,14 +79,14 @@ Window::Window(const WindowOptions& options) : options_(options) {
         RECT work = {0, 0, 1280, 720};
         SystemParametersInfoW(SPI_GETWORKAREA, 0, &work, 0);
         RECT frame = {0, 0, 0, 0};
-        AdjustWindowRectExForDpi(&frame, kWindowStyle, FALSE, 0, GetDpiForSystem());
+        adjust_window_rect(&frame);
         const int k = fitting_scale(work.right - work.left, work.bottom - work.top, frame.right - frame.left,
                                     frame.bottom - frame.top);
         cw = kSnesWidth * k;
         ch = kSnesHeight * k;
     }
     RECT r = {0, 0, cw, ch};
-    AdjustWindowRectExForDpi(&r, kWindowStyle, FALSE, 0, GetDpiForSystem());
+    adjust_window_rect(&r);
     // WS_EX_APPWINDOW: ohne ihn fehlt ein Fenster mit WS_EX_NOACTIVATE in der Taskleiste.
     const DWORD extended = options.spectator ? WS_EX_NOACTIVATE | WS_EX_APPWINDOW : 0;
     const Rect outer = options.bounds.value_or(Rect{CW_USEDEFAULT, CW_USEDEFAULT, r.right - r.left, r.bottom - r.top});

@@ -1,5 +1,9 @@
 #include "game/devstate.h"
 
+#include <windows.h>
+
+#include <shlobj.h>
+
 #include <charconv>
 #include <fstream>
 #include <ostream>
@@ -26,7 +30,12 @@ constexpr std::size_t kHeaderBytes = 4096;
 constexpr std::uintmax_t kMaxFileBytes = 32u << 20;
 
 std::filesystem::path local_appdata() {
-    const std::wstring v = environment_variable(L"LOCALAPPDATA");
+    std::wstring v = environment_variable(L"LOCALAPPDATA");
+    if (v.empty()) {
+        // Windows XP kennt die Variable nicht: Ordner über die Shell erfragen.
+        wchar_t buf[MAX_PATH] = {};
+        if (SUCCEEDED(SHGetFolderPathW(nullptr, CSIDL_LOCAL_APPDATA, nullptr, SHGFP_TYPE_CURRENT, buf))) v = buf;
+    }
     return v.empty() ? std::filesystem::temp_directory_path() : std::filesystem::path(v);
 }
 
