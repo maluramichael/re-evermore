@@ -4,8 +4,8 @@
 // Texts selbst macht die Szene mit text/window.h. Herleitung: secret-of-evermore-re docs/text.md.
 #include <array>
 #include <cstdint>
-#include <span>
 #include <string>
+#include "core/span.h"
 
 #include "script/host.h"
 #include "script/vm.h"
@@ -73,6 +73,6 @@ void show_current_message(Vm& vm, ScriptHost& host);  // $8CC826: Fensterfelder,
 void close_message_window(Vm& vm, ScriptHost& host);  // $8CB1AC ab $8CB1B4
 
 // Ersatztexte der Namenscodes im Text: 0x81 Junge ($2210), 0x82 Hund ($2234), je als Zeichenkette im Speicher der VM.
-std::array<std::string, 0x30> character_names(std::span<const std::uint8_t> mem);
+std::array<std::string, 0x30> character_names(evermore::span<const std::uint8_t> mem);
 
 }  // namespace evermore::script

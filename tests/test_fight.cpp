@@ -26,7 +26,6 @@
 #include <array>
 #include <cstdio>
 #include <filesystem>
-#include <format>
 #include <fstream>
 #include <map>
 #include <memory>
@@ -34,6 +33,7 @@
 #include <sstream>
 #include <string>
 #include <vector>
+#include "core/format.h"
 
 #include "check.h"
 #include "core/bytes.h"
@@ -163,10 +163,10 @@ struct Tally {
     void add(int frame, unsigned got, unsigned want) {
         ++seen;
         if (got == want) return;
-        if (!bad++) first = std::format("zuerst Bild {}: {:X} statt {:X}", frame, got, want);
+        if (!bad++) first = evermore::format("zuerst Bild {}: {:X} statt {:X}", frame, got, want);
     }
     std::string text(const std::string& what) const {
-        return std::format("{}: {} von {} gleich{}", what, seen - bad, seen, bad ? ", " + first : "");
+        return evermore::format("{}: {} von {} gleich{}", what, seen - bad, seen, bad ? ", " + first : "");
     }
 };
 
@@ -180,7 +180,7 @@ public:
             if (const test::Trace::Row* row = d_.trace.row(now_ - 1)) test::set_trace_rng(vm, row->rng);
         });
         if (search && stage_.actors())
-            stage_.actors()->idle_search = [this](std::span<const std::uint8_t> wram, int done) {
+            stage_.actors()->idle_search = [this](evermore::span<const std::uint8_t> wram, int done) {
                 return searches(wram, done);
             };
     }
@@ -193,12 +193,12 @@ public:
     }
     Bytes wram() const { return stage_.wram(); }
     const PpuState& ppu() const { return stage_.ppu(); }
-    std::span<const SoundCommand> sounds() const { return stage_.sounds(); }
+    evermore::span<const SoundCommand> sounds() const { return stage_.sounds(); }
     const FieldActors& actors() const { return *stage_.actors(); }
 
 private:
     // Weiter, bis der Zeiger der Suche und der Zufall stehen wie am Ende dieses Bildes (tests/fight_frames.h).
-    bool searches(std::span<const std::uint8_t> wram, int done) const {
+    bool searches(evermore::span<const std::uint8_t> wram, int done) const {
         const auto* want = d_.frames.at(now_);
         return want ? test::search_on(*want, wram, done) : done < test::kSearchRound;
     }
@@ -255,7 +255,7 @@ void compare_effects(Tallies& t, int frame, Bytes got, const std::vector<std::ui
     for (std::size_t slot = 0; slot < 8; ++slot) {
         const std::size_t at = kEffects + slot * kEffectSize;
         for (std::size_t off = 0x10; off < kEffectSize; off += 2)
-            t.add(std::format("Geschossplätze +${:02X}", off), frame, peek_u16(got, at + off),
+            t.add(evermore::format("Geschossplätze +${:02X}", off), frame, peek_u16(got, at + off),
                   peek_u16(want, at + off));
     }
 }
@@ -282,7 +282,7 @@ void compare_hits(std::vector<Hit>& hits, int frame, Bytes got, std::array<int, 
 // nicht ein: das Ringmenü gibt den Robotern ihre Farben erst nach Bild 21238 zurück (CGRAM-Warteschlange).
 void compare_screen(int frame, const PpuState& got, const std::filesystem::path& dir) {
     PpuState want;
-    if (!load_state(dir, frame, want)) return skip(std::format("state_{} fehlt unter {}", frame, dir.string()));
+    if (!load_state(dir, frame, want)) return skip(evermore::format("state_{} fehlt unter {}", frame, dir.string()));
     constexpr std::size_t kHudRows = 0x1000 + 25 * 64, kHudBytes = 2 * 64;
     int oam = 0, vram = 0, hud = 0, colors = 0;
     for (std::size_t i = 0; i < want.oam.size(); ++i) oam += got.oam[i] != want.oam[i];
@@ -291,8 +291,8 @@ void compare_screen(int frame, const PpuState& got, const std::filesystem::path&
     colors += got.cgram[190] != want.cgram[190];
     for (std::size_t i = 224; i < want.cgram.size(); ++i) colors += got.cgram[i] != want.cgram[i];
     check(oam == 0 && vram == 0 && hud == 0 && colors == 0,
-          std::format("Bild {}: OAM {} Byte anders, Sprite-Zeichen {}, HUD-Zeilen {}, Farben {}", frame, oam, vram, hud,
-                      colors));
+          evermore::format("Bild {}: OAM {} Byte anders, Sprite-Zeichen {}, HUD-Zeilen {}, Farben {}", frame, oam, vram,
+                           hud, colors));
 }
 
 }  // namespace
@@ -315,7 +315,7 @@ EVERMORE_TEST_DATA(fight_matches_recording) {
         run.step();
         const int f = run.frame();
         const auto* want = d.frames.at(f);
-        if (!want) return check(false, std::format("Bild {} fehlt in frames.bin", f));
+        if (!want) return check(false, evermore::format("Bild {} fehlt in frames.bin", f));
         compare_figures(tallies, f, run.wram(), *want);
         compare_effects(tallies, f, run.wram(), *want);
         compare_hits(hits, f, run.wram(), hp);
@@ -328,12 +328,12 @@ EVERMORE_TEST_DATA(fight_matches_recording) {
     }
     tallies.report();
     const std::vector<Hit> want = load_hits(d.dir / "oracle" / "hits.csv");
-    check(!want.empty() && hits == want, std::format("Treffer wie hits.csv: {} von {}", hits.size(), want.size()));
+    check(!want.empty() && hits == want, evermore::format("Treffer wie hits.csv: {} von {}", hits.size(), want.size()));
     std::vector<std::pair<int, int>> sounds;
     for (const SoundCommand& s : run.sounds())
         if (s.cmd == kSoundSfx) sounds.emplace_back(s.frame, s.p0);
     std::string heard;
-    for (const auto& [f, p] : sounds) heard += std::format(" {}:{:02X}", f, p);
+    for (const auto& [f, p] : sounds) heard += evermore::format(" {}:{:02X}", f, p);
     check(sounds == load_sounds(d.dir / "snd.txt"), "Klänge mit Bild wie snd.txt:" + heard);
     std::printf("     Zweige ohne Nachbau: %d, zuletzt %s\n", run.actors().unsupported(),
                 run.actors().last_unsupported().c_str());
@@ -355,7 +355,7 @@ EVERMORE_TEST_DATA(fight_robots_with_random_only) {
     while (run.frame() < kLastRandomOnly) {
         run.step();
         const auto* want = d.frames.at(run.frame());
-        if (!want) return check(false, std::format("Bild {} fehlt in frames.bin", run.frame()));
+        if (!want) return check(false, evermore::format("Bild {} fehlt in frames.bin", run.frame()));
         compare_figures(tallies, run.frame(), run.wram(), *want);
     }
     tallies.report();
@@ -397,8 +397,8 @@ EVERMORE_TEST_DATA(fight_robots_attack_in_play) {
     const int hp = peek_u16(stage.wram(), kBoy + 0x2Au);
     check(walked[0] > 0 && walked[1] > 0, "beide Roboter laufen");
     check(attacks[0] > 0 && attacks[1] > 0,
-          std::format("beide Roboter greifen an: {} und {} Mal, {} Schüsse", attacks[0], attacks[1], shots));
-    check(shots > 0 && hp < 30, std::format("der Junge wird getroffen: {} KP", hp));
+          evermore::format("beide Roboter greifen an: {} und {} Mal, {} Schüsse", attacks[0], attacks[1], shots));
+    check(shots > 0 && hp < 30, evermore::format("der Junge wird getroffen: {} KP", hp));
     std::printf("     Zweige ohne Nachbau: %d, zuletzt %s\n", stage.actors()->unsupported(),
                 stage.actors()->last_unsupported().c_str());
 }
@@ -451,6 +451,6 @@ EVERMORE_TEST_DATA(fight_thrown_projectile_falls) {
         ++ticks;
     }
     check(unsupported.empty() && ticks == 48 && peak == 276,
-          std::format("48 Takte, Scheitel 276: {} Takte, Scheitel {} {}", ticks, peak, unsupported));
-    check((x >> 4) == kStart + 47 * 4, std::format("je Takt vier Pixel nach rechts: bei {}", x >> 4));
+          evermore::format("48 Takte, Scheitel 276: {} Takte, Scheitel {} {}", ticks, peak, unsupported));
+    check((x >> 4) == kStart + 47 * 4, evermore::format("je Takt vier Pixel nach rechts: bei {}", x >> 4));
 }

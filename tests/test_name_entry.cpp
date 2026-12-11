@@ -11,7 +11,6 @@
 
 #include <algorithm>
 #include <cstdio>
-#include <format>
 #include <fstream>
 #include <map>
 #include <memory>
@@ -19,6 +18,7 @@
 #include <stdexcept>
 #include <string>
 #include <vector>
+#include "core/format.h"
 
 #include "check.h"
 #include "rom/rom_check.h"
@@ -37,8 +37,8 @@ constexpr int kNameFirst = 2173, kNameVramFrom = 2189;
 
 // START im Titel wie in allen Szenenläufen (tests/support.h, Schritt kSceneRunStartStep, zwei Bilder).
 std::string start_keys() {
-    return std::format("{}:start,{}:start", evermore::test::kSceneRunStartStep,
-                       evermore::test::kSceneRunStartStep + evermore::test::kStartHeldSteps - 1);
+    return evermore::format("{}:start,{}:start", evermore::test::kSceneRunStartStep,
+                            evermore::test::kSceneRunStartStep + evermore::test::kStartHeldSteps - 1);
 }
 
 // Eingaben des Orakels als Schritte des Szenenlaufs (eine Taste je Bild): die Zeilen von trace.csv als SOE_INPUT

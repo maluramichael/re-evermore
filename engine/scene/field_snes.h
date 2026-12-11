@@ -10,9 +10,9 @@
 #include <array>
 #include <cstdint>
 #include <optional>
-#include <span>
 #include <utility>
 #include <vector>
+#include "core/span.h"
 
 #include "gfx/ppu.h"
 #include "gfx/wide_layout.h"
@@ -34,10 +34,10 @@ struct FieldCarry {
 };
 
 // Übergabe aus einem WRAM-Abzug (128 KB, $7E0000 bei 0): Bank $7F und die Streaming-Puffer.
-FieldCarry carry_from_wram(std::span<const std::uint8_t> wram);
+FieldCarry carry_from_wram(evermore::span<const std::uint8_t> wram);
 // Umkehrung: schreibt die Übergabe an dieselben Stellen eines WRAM-Abbilds (128 KB). Eine leere Bank $7F bleibt, wie
 // sie ist.
-void carry_to_wram(const FieldCarry& carry, std::span<std::uint8_t> wram);
+void carry_to_wram(const FieldCarry& carry, evermore::span<std::uint8_t> wram);
 
 // HUD-Grafik: $CF86E6 lädt die Zeichen $3E9-$3FE nach VRAM $3E90 ($C4:3D44) und CGRAM 8-15 ($C4:3EA4); den Kasten
 // (10x3 Einträge, Vorlage $CF8000) zeichnet $CF9133. Zeichen $3FE überschreibt danach ein anderer Teil des Spiels
@@ -47,7 +47,7 @@ struct HudAssets {
     std::array<std::uint16_t, 8> colors{};  // CGRAM 8-15 (BG3-Paletten 2 und 3)
     std::array<std::uint16_t, 30> box{};    // Zeile für Zeile
 };
-HudAssets read_hud_assets(std::span<const std::uint8_t> rom);
+HudAssets read_hud_assets(evermore::span<const std::uint8_t> rom);
 // Kasten mit Lebenspunkten wie $CF9150: hp rechtsbündig vor dem "/", max_hp linksbündig dahinter, Ziffern ohne
 // führende Nullen ($80870C). Geprüft sind zweistellige Werte (30/30). Die Mittelzeile zeigt $2BFF wie in den
 // Prüfpunkten; den Balken darunter zeichnen Sprites.
@@ -63,7 +63,7 @@ public:
     // carry: Stand der vorigen Karte (carry()), beim ersten Laden leer. vram_before (64 KB, optional): VRAM vor
     // dem Laden; dann kommt wie im Original Block 3 als Zwischenspeicher nach $4000 und nur die Slots darüber,
     // Lücken behalten Block 3 bzw. den alten Inhalt. Ohne vram_before: die Zeichen aus Room::chars, Lücken 0.
-    explicit FieldSnes(const Field& field, FieldCarry carry = {}, std::span<const std::uint8_t> vram_before = {});
+    explicit FieldSnes(const Field& field, FieldCarry carry = {}, evermore::span<const std::uint8_t> vram_before = {});
     FieldCarry carry() const { return {bank7f_, row_buffer, col_buffer}; }
     void set_hud_assets(const HudAssets& hud) { hud_assets_ = hud; }
 
@@ -74,10 +74,10 @@ public:
     // Spiegel der BG3-Tilemap ($7F:C800, höchstens 2 KB), den die Textanzeige führt. Er liegt in Bank $7F, und Füllen
     // und Streaming lesen ihn mit, wo eine Zelle unter dem Kartenrand dorthin zeigt (Karte 70: Zelle (36, 51) auf
     // $7F:CC60). Vor fill() und stream() aufrufen.
-    void set_window_mirror(std::span<const std::uint8_t> rows);
+    void set_window_mirror(evermore::span<const std::uint8_t> rows);
     // Rückweg aus einem Menübild ($9092CC) auf dessen VRAM: Grafikslots und laufende Kachelbilder neu ($909350,
     // $90A146), Tilemaps ganz neu. Zwischen den Slots bleiben die Zeichen des Menüs stehen.
-    void reload(const Field& field, std::span<const std::uint8_t> menu_vram);
+    void reload(const Field& field, evermore::span<const std::uint8_t> menu_vram);
     // Der Flug hat das ganze VRAM ($80BC5A) und CGRAM ab Farbe 16 ($90CBCD) gelöscht; was noch zur Übertragung
     // anstand, ist verworfen.
     void clear_for_flight();
@@ -91,7 +91,7 @@ public:
     // Bildwechsel der Kachelanimation und geänderte Farben in die Warteschlangen stellen.
     void sync(const Field& field);
     // Andere BG-Farben (Ringmenü: abgedunkelt und zurück) ab Farbe first in die CGRAM-Warteschlange.
-    void queue_colors(int first, std::span<const std::uint16_t> colors);
+    void queue_colors(int first, evermore::span<const std::uint16_t> colors);
     // Scrollregister wie im NMI aus den Schatten übernehmen (vor den Takten des Bildes aufrufen): write() zeigt dann
     // den Stand vom Bildanfang, passend zu den Tilemaps, die das Nachladen des Vorbilds im NMI geschrieben hat. Ohne
     // Aufruf zeigt write() den Stand nach den Takten (Titel, Vorspann). Geprüft mit der Spielerfigur
@@ -121,7 +121,7 @@ public:
     // Einstieg aus einem WRAM-Abzug (nach Field::restore_from_wram): Bank $7F, Streaming-Stand und -Puffer, Zeichen
     // und CGRAM so, wie die PPU sie am Bildende zeigt (was noch in den Warteschlangen steht, kommt erst mit nmi()).
     // Die Tilemaps füllt fill() nicht neu.
-    void restore_from_wram(const Field& field, std::span<const std::uint8_t> wram);
+    void restore_from_wram(const Field& field, evermore::span<const std::uint8_t> wram);
 
     std::vector<std::uint8_t> vram = std::vector<std::uint8_t>(0x10000);
     std::array<std::uint16_t, 256> cgram{};

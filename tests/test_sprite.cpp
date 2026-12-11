@@ -86,7 +86,7 @@ std::string first_diff(const std::uint8_t* a, const std::uint8_t* b, std::size_t
 
 // Spielt die Ereignisse der Spur auf der eigenen SNES-Ausgabe ab (Format: Kopf von sprite_trace.lua).
 struct Replay {
-    explicit Replay(std::span<const std::uint8_t> rom) : snes(rom), pal(rom) {}
+    explicit Replay(evermore::span<const std::uint8_t> rom) : snes(rom), pal(rom) {}
     SpriteSnes snes;
     ObjPaletteSnes pal;
     int d9_mismatch = 0, unknown = 0, bad_draws = 0, first_bad_draw = -1;
@@ -287,7 +287,7 @@ struct Resume {
     std::string from;
 };
 
-void start_resume(Resume& res, const Checkpoint& cp, std::span<const std::uint8_t> rom) {
+void start_resume(Resume& res, const Checkpoint& cp, evermore::span<const std::uint8_t> rom) {
     res.replay.reset();
     const auto wram = file_bytes(cp.dir / "wram.bin");
     const auto vram = file_bytes(cp.dir / "vram.bin");
@@ -520,7 +520,7 @@ std::uint32_t put_meta(std::vector<std::uint8_t>& rom, std::size_t at, const std
         c[0] = chunks[i].flags;
         c[1] = static_cast<std::uint8_t>(chunks[i].x);
         c[2] = static_cast<std::uint8_t>(chunks[i].y);
-        write_u16(std::span<std::uint8_t>(c + 3, 2), 0, chunks[i].block);
+        write_u16(evermore::span<std::uint8_t>(c + 3, 2), 0, chunks[i].block);
     }
     return kFakeMetaSnes + static_cast<std::uint32_t>(at);
 }

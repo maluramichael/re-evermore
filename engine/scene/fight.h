@@ -11,8 +11,8 @@
 // Abbild. Ein Objekt lebt nur für einen Aufruf oder Durchlauf (wie ControlBlocks).
 #include <cstdint>
 #include <optional>
-#include <span>
 #include <string>
+#include "core/span.h"
 
 #include "combat/data.h"
 #include "combat/rules.h"
@@ -52,7 +52,7 @@ inline constexpr std::size_t kGameOverRequest = 0x143E;
 class Fight final : private combat::RandomSource {
 public:
     // wram: 128 KiB, $7E0000 bei 0. tables: nullptr ohne die Kampfbänke (Testdaten), dann trifft nichts.
-    Fight(std::span<std::uint8_t> wram, const SpriteRom& rom, const combat::CombatRom* tables)
+    Fight(evermore::span<std::uint8_t> wram, const SpriteRom& rom, const combat::CombatRom* tables)
         : wram_(wram), rom_(rom), tables_(tables) {}
 
     // $9082D8: Angriff der Figur in block. Zieht die Munition ab, setzt Blick und +$10 und gibt den Eintrag der
@@ -96,7 +96,7 @@ private:
     void practise(bool boy);  // Waffenübung nach einem tödlichen Treffer
     void notice(std::uint16_t attacker, std::uint16_t attacker_record, std::uint16_t target);
 
-    std::span<std::uint8_t> wram_;
+    evermore::span<std::uint8_t> wram_;
     const SpriteRom& rom_;
     const combat::CombatRom* tables_;
     std::string unsupported_;

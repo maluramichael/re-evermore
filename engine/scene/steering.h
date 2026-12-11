@@ -10,8 +10,8 @@
 // einem Arbeitsblock (scene/player), sonst im Abbild: FigureRef fasst beides.
 #include <cstdint>
 #include <optional>
-#include <span>
 #include <string>
+#include "core/span.h"
 
 #include "scene/player.h"
 #include "sprite/actor_word.h"
@@ -30,7 +30,7 @@ struct PathContext {
 class FigureRef {
 public:
     // block: Arbeitsblock der Figur address, falls sie gerade ihren Zug macht (Schreibzugriffe gehen dorthin).
-    FigureRef(std::span<std::uint8_t> wram, std::uint16_t address, ActorBlock* block = nullptr)
+    FigureRef(evermore::span<std::uint8_t> wram, std::uint16_t address, ActorBlock* block = nullptr)
         : wram_(wram), address_(address), block_(block) {}
     std::uint16_t address() const { return address_; }
     std::uint16_t get(ActorWord w) const { return word(static_cast<std::size_t>(w)); }
@@ -38,7 +38,7 @@ public:
     std::uint16_t word(std::size_t at) const;  // Wort an einem beliebigen Versatz (z. B. +$17)
 
 private:
-    std::span<std::uint8_t> wram_;
+    evermore::span<std::uint8_t> wram_;
     std::uint16_t address_;
     ActorBlock* block_;
 };
@@ -46,7 +46,8 @@ private:
 class ControlBlocks {
 public:
     // path: Karte für die Wegprüfung der Spuren; ohne sie melden die Zweige, die sie brauchen, "ohne Nachbau".
-    explicit ControlBlocks(std::span<std::uint8_t> wram, const PathContext* path = nullptr) : m_(wram), path_(path) {}
+    explicit ControlBlocks(evermore::span<std::uint8_t> wram, const PathContext* path = nullptr)
+        : m_(wram), path_(path) {}
 
     // $8F9866: Bewegungsblock der Figur (+$6C, sonst einer aus der Freiliste, sonst der +$6A-Block einer anderen
     // Figur), neu belegt mit Folge zurückgesetzt; $FFFF, wenn keiner zu haben ist.
@@ -129,7 +130,7 @@ private:
     bool smooth_middle(FigureRef& f, std::uint16_t x);
     bool smooth_first(std::uint16_t x, std::uint16_t holder);
 
-    std::span<std::uint8_t> m_;
+    evermore::span<std::uint8_t> m_;
     const PathContext* path_ = nullptr;
 };
 

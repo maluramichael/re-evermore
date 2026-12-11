@@ -1,7 +1,7 @@
 #include "scene/effects.h"
 
 #include <algorithm>
-#include <format>
+#include "core/format.h"
 
 #include "script/memory.h"
 #include "script/vm.h"
@@ -43,7 +43,7 @@ std::uint16_t r16(Bytes wram, std::size_t a) {
 }
 
 // $90DC58: der nächste Platz im Ring, auch wenn er belegt ist.
-std::uint16_t take_slot(std::span<std::uint8_t> wram) {
+std::uint16_t take_slot(evermore::span<std::uint8_t> wram) {
     std::uint16_t slot = r16(wram, kRing);
     if (slot < kFirst || slot >= kEnd || (slot - kFirst) % kSize != 0) slot = kFirst;  // kaputter Ring: nie daneben
     const std::uint16_t next = wrap16(slot + kSize);
@@ -52,7 +52,8 @@ std::uint16_t take_slot(std::span<std::uint8_t> wram) {
 }
 
 // $90819A: Animation des Geschosses nach der Blickrichtung des Besitzers.
-void start_slot_animation(std::span<std::uint8_t> wram, const SpriteRom& rom, std::uint16_t slot, std::uint16_t entry) {
+void start_slot_animation(evermore::span<std::uint8_t> wram, const SpriteRom& rom, std::uint16_t slot,
+                          std::uint16_t entry) {
     ActorBlock b;
     std::copy_n(wram.begin() + slot, kSize, b.bytes.begin());
     b.start_script(action_script(rom, facing_entry(rom, entry, r16(wram, slot + kFacing))));
@@ -80,7 +81,7 @@ Velocity target_velocity(Bytes wram, const SpriteRom& rom, std::uint16_t slot, s
 }
 
 // $90DD84: Lage in Sechzehntel, Geschwindigkeit nach der Art des Satzes.
-void aim_slot(std::span<std::uint8_t> wram, const SpriteRom& rom, std::uint16_t slot,
+void aim_slot(evermore::span<std::uint8_t> wram, const SpriteRom& rom, std::uint16_t slot,
               const combat::ProjectileSpec& spec) {
     if (spec.launch == kLaunchBoy) write_u16(wram, slot + kPower, r16(wram, kBoyAttack));  // $90DD7B
     const Velocity v = spec.launch == kLaunchAimed ? target_velocity(wram, rom, slot, spec.speed)
@@ -93,7 +94,8 @@ void aim_slot(std::span<std::uint8_t> wram, const SpriteRom& rom, std::uint16_t 
 }
 
 // $9080D2 auf dem Animationsblock des Platzes. Die Skripte der Geschosse setzen nur ihr Bild.
-void animate_slot(std::span<std::uint8_t> wram, const SpriteRom& rom, std::uint16_t slot, std::string& unsupported) {
+void animate_slot(evermore::span<std::uint8_t> wram, const SpriteRom& rom, std::uint16_t slot,
+                  std::string& unsupported) {
     ActorBlock b;
     std::copy_n(wram.begin() + slot, kSize, b.bytes.begin());
     const AnimTick t = anim_tick(rom, b, slot);
@@ -107,7 +109,7 @@ bool flies_as_projectile(std::uint16_t flight) {
 
 // Bild und Ende des Flugs: gerade Geschosse zählen Restbilder herunter ($90DEAF), geworfene fallen ($90DEBF: Steigen
 // +$24 nimmt je Takt um eins ab, am Boden sind sie weg). false: der Platz ist frei.
-bool still_flying(std::span<std::uint8_t> wram, const SpriteRom& rom, std::uint16_t slot, EffectTick& out) {
+bool still_flying(evermore::span<std::uint8_t> wram, const SpriteRom& rom, std::uint16_t slot, EffectTick& out) {
     if (r16(wram, slot + kFlight) != kFlightLob) {
         const std::uint16_t life = wrap16(r16(wram, slot + kLife) - 1);
         write_u16(wram, slot + kLife, life);
@@ -125,7 +127,7 @@ bool still_flying(std::span<std::uint8_t> wram, const SpriteRom& rom, std::uint1
 }
 
 // $90DEA3-$90DF11: Flug, Schritt und Treffertest.
-void tick_projectile(std::span<std::uint8_t> wram, const SpriteRom& rom, Fight& fight, std::uint16_t slot,
+void tick_projectile(evermore::span<std::uint8_t> wram, const SpriteRom& rom, Fight& fight, std::uint16_t slot,
                      EffectTick& out) {
     const std::uint16_t owner = r16(wram, slot + kOwner);
     const std::uint16_t level =
@@ -155,7 +157,7 @@ void tick_projectile(std::span<std::uint8_t> wram, const SpriteRom& rom, Fight& 
 }
 
 // $90DFCC/$91CA79: Lebensdauer herunter, dann die Glieder vom Start zum Ziel in Bildschirmpixeln.
-void tick_bolt(std::span<std::uint8_t> wram, const SpriteRom& rom, std::uint16_t slot, EffectTick& out) {
+void tick_bolt(evermore::span<std::uint8_t> wram, const SpriteRom& rom, std::uint16_t slot, EffectTick& out) {
     const std::uint16_t life = wrap16(r16(wram, slot + kRise) - 1);
     write_u16(wram, slot + kRise, life);
     if (negative16(life)) return write_u16(wram, slot + kOwner, 0);
@@ -217,19 +219,19 @@ std::uint16_t scaled_by_sine(std::uint16_t sine, std::uint16_t speed) {
 
 }  // namespace
 
-void clear_effect_list(std::span<std::uint8_t> wram) {
+void clear_effect_list(evermore::span<std::uint8_t> wram) {
     write_u16(wram, kRing, kFirst);
     for (std::uint16_t slot = kFirst; slot < kEnd; slot = wrap16(slot + kSize)) write_u16(wram, slot + kOwner, 0);
 }
 
-void launch_projectile(std::span<std::uint8_t> wram, const SpriteRom& rom, const combat::CombatRom& tables,
+void launch_projectile(evermore::span<std::uint8_t> wram, const SpriteRom& rom, const combat::CombatRom& tables,
                        const Fight& fight, std::uint16_t owner, const ActorBlock& block, const AnimLaunch& shot,
                        std::string& unsupported) {
     const combat::ProjectileSpec spec = tables.projectile(shot.record);
     const bool known = (spec.launch == kLaunchBoy || spec.launch == kLaunchStraight || spec.launch == kLaunchAimed) &&
                        flies_as_projectile(spec.flight) && spec.palette == 0;
     if (!known) {
-        unsupported = std::format("Effektsatz $90:{:04X} ($90DCC7)", shot.record);
+        unsupported = evermore::format("Effektsatz $90:{:04X} ($90DCC7)", shot.record);
         return;
     }
     const std::uint16_t slot = take_slot(wram);
@@ -247,7 +249,7 @@ void launch_projectile(std::span<std::uint8_t> wram, const SpriteRom& rom, const
     aim_slot(wram, rom, slot, spec);
 }
 
-void add_bolt(std::span<std::uint8_t> wram, const BoltLaunch& bolt, const Fight& fight) {
+void add_bolt(evermore::span<std::uint8_t> wram, const BoltLaunch& bolt, const Fight& fight) {
     ActorBlock owner;
     std::copy_n(wram.begin() + bolt.owner, ActorBlock::kSize, owner.bytes.begin());
     std::uint16_t power = bolt.power ? bolt.power : fight.power(bolt.owner, owner);
@@ -270,7 +272,7 @@ void add_bolt(std::span<std::uint8_t> wram, const BoltLaunch& bolt, const Fight&
     write_u16(wram, slot + kFlight, kFlightBolt);  // $90DD49
 }
 
-void tick_effects(std::span<std::uint8_t> wram, const SpriteRom& rom, Fight& fight, EffectTick& out) {
+void tick_effects(evermore::span<std::uint8_t> wram, const SpriteRom& rom, Fight& fight, EffectTick& out) {
     for (std::uint16_t slot = kFirst; slot < kEnd; slot = wrap16(slot + kSize)) {
         if (r16(wram, slot + kOwner) == 0) continue;
         const std::uint16_t flight = r16(wram, slot + kFlight);
@@ -279,7 +281,7 @@ void tick_effects(std::span<std::uint8_t> wram, const SpriteRom& rom, Fight& fig
         else if (flies_as_projectile(flight))
             tick_projectile(wram, rom, fight, slot, out);
         else
-            out.unsupported = std::format("Effekt mit Taktart ${:02X} ($90DE81)", flight);
+            out.unsupported = evermore::format("Effekt mit Taktart ${:02X} ($90DE81)", flight);
     }
 }
 

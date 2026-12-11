@@ -1,9 +1,9 @@
 #include "e2e_fight.h"
 
 #include <array>
-#include <format>
 #include <fstream>
 #include <sstream>
+#include "core/format.h"
 
 #include "check.h"
 
@@ -88,12 +88,12 @@ void FirstFightCheck::pass(int frame, const std::vector<std::uint32_t>& got) {
     for (std::size_t i = 0; i < want.size(); ++i)
         if (got[i] != want[i]) {
             const char* name = i < kWatched.size() ? kWatched[i].name : "Figurenkette $3DDF";
-            first_ = std::format("zuerst Bild {}: {} {:X} statt {:X}", frame, name, got[i], want[i]);
+            first_ = evermore::format("zuerst Bild {}: {} {:X} statt {:X}", frame, name, got[i], want[i]);
             return;
         }
 }
 
-void FirstFightCheck::sounds(std::span<const SoundCommand> all, int pass_original, int pass_own) {
+void FirstFightCheck::sounds(evermore::span<const SoundCommand> all, int pass_original, int pass_own) {
     for (; seen_ < all.size(); ++seen_) {
         const SoundCommand& command = all[seen_];
         const int frame = pass_original + command.frame - pass_own;
@@ -104,12 +104,13 @@ void FirstFightCheck::sounds(std::span<const SoundCommand> all, int pass_origina
 
 void FirstFightCheck::report() const {
     check(passes_ > 0 && bad_ == 0,
-          std::format("Erster Kampf: Lied, Werte, Zähler und Kette in {} von {} Durchläufen wie fight/p5 {}",
-                      passes_ - bad_, passes_, first_));
+          evermore::format("Erster Kampf: Lied, Werte, Zähler und Kette in {} von {} Durchläufen wie fight/p5 {}",
+                           passes_ - bad_, passes_, first_));
     std::string heard;
-    for (const Sound& s : sounds_got_) heard += std::format(" {}:{:02X}/{:02X}", s.frame, s.cmd, s.param);
-    check(sounds_got_ == sounds_wanted_, std::format("Erster Kampf: Klänge $04/$30 mit Bild wie snd.txt ({} von {}):{}",
-                                                     sounds_got_.size(), sounds_wanted_.size(), heard));
+    for (const Sound& s : sounds_got_) heard += evermore::format(" {}:{:02X}/{:02X}", s.frame, s.cmd, s.param);
+    check(sounds_got_ == sounds_wanted_,
+          evermore::format("Erster Kampf: Klänge $04/$30 mit Bild wie snd.txt ({} von {}):{}", sounds_got_.size(),
+                           sounds_wanted_.size(), heard));
 }
 
 }  // namespace evermore::test

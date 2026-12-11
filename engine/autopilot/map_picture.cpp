@@ -29,7 +29,7 @@ struct TriggerList {
     std::uint32_t color = 0;
 };
 
-bool in_trigger(std::span<const std::uint8_t> entries, std::uint8_t bx, std::uint8_t by) {
+bool in_trigger(evermore::span<const std::uint8_t> entries, std::uint8_t bx, std::uint8_t by) {
     for (std::size_t i = 0; i + 6 <= entries.size(); i += 6)
         if (by >= entries[i] && bx >= entries[i + 1] && by < entries[i + 2] && bx < entries[i + 3]) return true;
     return false;
@@ -41,7 +41,7 @@ void tint_cell(Image& img, int cx, int cy, std::uint32_t color) {
             img.at(x, y) = blend_half(img.at(x, y), color);
 }
 
-void mark_triggers(Image& img, std::span<const std::uint8_t> mem, std::span<const std::uint8_t> rom,
+void mark_triggers(Image& img, evermore::span<const std::uint8_t> mem, evermore::span<const std::uint8_t> rom,
                    const TriggerList& triggers) {
     const auto entries = rom.subspan(hirom_to_file(peek_u24(mem, triggers.list_at)), peek_u16(mem, triggers.bytes_at));
     const int dx = peek_u16(mem, script::kTriggerOffsetX), dy = peek_u16(mem, script::kTriggerOffsetY);
@@ -53,8 +53,8 @@ void mark_triggers(Image& img, std::span<const std::uint8_t> mem, std::span<cons
 
 }  // namespace
 
-Image map_picture(const ScriptMap& map, const MovementTables& tables, std::span<const std::uint8_t> rom) {
-    const std::span<const std::uint8_t> mem = map.script().mem;
+Image map_picture(const ScriptMap& map, const MovementTables& tables, evermore::span<const std::uint8_t> rom) {
+    const evermore::span<const std::uint8_t> mem = map.script().mem;
     const MoveBounds bounds{peek_u16(mem, script::kMoveBounds), peek_u16(mem, script::kMoveBounds + 2),
                             peek_u16(mem, script::kMoveBounds + 4), peek_u16(mem, script::kMoveBounds + 6)};
     const CollisionGrid grid = map.grid();

@@ -31,7 +31,7 @@ constexpr int kSearchSteps = 48;
 constexpr std::uint16_t kStruckLevel = 0x0100, kDeathLevel = 0x0200;
 }  // namespace
 
-ScriptMap::ScriptMap(Bytes rom, RoomLookup rooms, std::span<const std::uint8_t> memory, MapSnes out, int frame)
+ScriptMap::ScriptMap(Bytes rom, RoomLookup rooms, evermore::span<const std::uint8_t> memory, MapSnes out, int frame)
     : rom_(rom),
       vm_(rom),
       actors_(rom),
@@ -66,7 +66,7 @@ ScriptMap::ScriptMap(Bytes rom, RoomLookup rooms, std::span<const std::uint8_t> 
     actors_.grid = [this] { return grid(); };
 }
 
-ScriptMap::ScriptMap(Bytes rom, RoomLookup rooms, std::span<const std::uint8_t> memory, const MapHandover& from,
+ScriptMap::ScriptMap(Bytes rom, RoomLookup rooms, evermore::span<const std::uint8_t> memory, const MapHandover& from,
                      int frame, const menu::RingRom& ring_tables, const NameEntryData& menu_screen,
                      const FlightData& flight_data)
     : ScriptMap(rom, std::move(rooms), memory, from.out, frame) {

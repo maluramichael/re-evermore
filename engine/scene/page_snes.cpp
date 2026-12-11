@@ -38,7 +38,7 @@ int vram_word(PageSlot slot) {
     return 0x0C00;
 }
 
-std::span<const std::uint8_t> rom_part(Bytes rom, std::uint32_t snes, std::size_t count) {
+evermore::span<const std::uint8_t> rom_part(Bytes rom, std::uint32_t snes, std::size_t count) {
     const std::size_t at = hirom_to_file(snes);
     if (at + count > rom.size()) return {};
     return rom.subspan(at, count);
@@ -46,7 +46,7 @@ std::span<const std::uint8_t> rom_part(Bytes rom, std::uint32_t snes, std::size_
 
 }  // namespace
 
-void load_frame_style(Bytes rom, std::uint16_t style, std::span<std::uint8_t> vram,
+void load_frame_style(Bytes rom, std::uint16_t style, evermore::span<std::uint8_t> vram,
                       std::array<std::uint16_t, 256>& cgram) {
     const std::uint16_t s = std::min(style, kLastStyle);
     const std::uint32_t chars = kStyleBank + peek_u16(rom, hirom_to_file(kStyleChars + s));

@@ -46,7 +46,7 @@ std::vector<std::uint16_t> FieldTarget::candidates(Bytes wram) const {
     return out;
 }
 
-bool FieldTarget::start(std::span<std::uint8_t> wram) {
+bool FieldTarget::start(evermore::span<std::uint8_t> wram) {
     arrow_ = {};
     arrow_.start_script(action_script(SpriteRom(rom_), kArrowAnimation));
     const std::vector<std::uint16_t> all = candidates(wram);
@@ -56,7 +56,7 @@ bool FieldTarget::start(std::span<std::uint8_t> wram) {
     return true;
 }
 
-FieldTarget::Step FieldTarget::step(std::span<std::uint8_t> wram, std::uint16_t held) {
+FieldTarget::Step FieldTarget::step(evermore::span<std::uint8_t> wram, std::uint16_t held) {
     constexpr std::uint16_t kKeys = 0xCF00;
     PadLatch latch = read_pad_latch(wram, held);
     const std::uint16_t got = latch.take(kKeys);

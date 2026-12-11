@@ -39,11 +39,11 @@ void TilemapMirror::fill() {
     }
 }
 
-void TilemapMirror::upload(std::span<std::uint8_t> vram) const {
+void TilemapMirror::upload(evermore::span<std::uint8_t> vram) const {
     std::copy(mem_.begin() + 0x1000, mem_.begin() + 0x1700, vram.begin() + 0x1000);
 }
 
-WindowBaseData read_window_base(std::span<const std::uint8_t> rom) {
+WindowBaseData read_window_base(evermore::span<const std::uint8_t> rom) {
     constexpr std::uint32_t kPatternTiles = 0xC41FF4, kPatternTiles2 = 0xC42054;
     constexpr std::uint32_t kPalText = 0xC424E4, kPalPattern = 0xC424C4;
     WindowBaseData d;
@@ -60,12 +60,12 @@ void fill_multiply(PpuRegs& r, PpuRegWriter& w, std::uint16_t value) {
     w.write(r, 0x211C, 0x01);
 }
 
-void put_palette(std::array<std::uint16_t, 256>& cgram, int first, std::span<const std::uint8_t> colors) {
+void put_palette(std::array<std::uint16_t, 256>& cgram, int first, evermore::span<const std::uint8_t> colors) {
     for (std::size_t i = 0; i + 1 < colors.size() && first + static_cast<int>(i / 2) < 256; i += 2)
         cgram[static_cast<std::size_t>(first) + i / 2] = static_cast<std::uint16_t>(colors[i] | colors[i + 1] << 8);
 }
 
-void put_vram(std::span<std::uint8_t> vram, std::size_t at, std::span<const std::uint8_t> data) {
+void put_vram(evermore::span<std::uint8_t> vram, std::size_t at, evermore::span<const std::uint8_t> data) {
     for (std::size_t i = 0; i < data.size() && at + i < vram.size(); ++i) vram[at + i] = data[i];
 }
 

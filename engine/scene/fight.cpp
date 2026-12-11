@@ -1,8 +1,8 @@
 #include "scene/fight.h"
 
 #include <array>
-#include <format>
 #include <optional>
+#include "core/format.h"
 
 #include "core/bytes.h"
 #include "scene/numbers.h"
@@ -211,7 +211,7 @@ bool Fight::target_of(const Blow& blow, const ActorBlock& attacker, std::uint16_
 bool Fight::apply(const Blow& blow, ActorBlock& attacker, std::uint16_t target) {
     const std::optional<combat::AttackKind> kind = combat::attack_kind(blow.kind);
     if (!kind) {
-        unsupported_ = std::format("Angriffsart ${:02X} ($8FB65F)", blow.kind);
+        unsupported_ = evermore::format("Angriffsart ${:02X} ($8FB65F)", blow.kind);
         return false;
     }
     // $8FB98D: ein immunes Ziel bekommt vom Geschoss keinen Wurf und keinen Fehlschlag.

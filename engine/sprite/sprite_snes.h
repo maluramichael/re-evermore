@@ -17,8 +17,8 @@
 //   sonst bleibt die PPU beim alten Stand, auch wenn ein Platz schon als geladen gilt.
 #include <array>
 #include <cstdint>
-#include <span>
 #include <vector>
+#include "core/span.h"
 
 #include "gfx/ppu.h"
 #include "sprite/sprite_rom.h"
@@ -37,7 +37,7 @@ struct SpriteDraw {
 
 class SpriteSnes {
 public:
-    explicit SpriteSnes(std::span<const std::uint8_t> rom);
+    explicit SpriteSnes(evermore::span<const std::uint8_t> rom);
 
     void full_init();                   // $808E99: Tabellen, Schatten und PPU-OAM leer, Listen neu
     void begin_frame();                 // $808F84: Platzalter fortschreiben, Warteschlangen leeren (nur nach finalize)
@@ -49,7 +49,7 @@ public:
     void reserve(std::uint16_t first_word, std::uint16_t last_word);
     void unreserve();
     // Bytes direkt in den OAM-Schatten ab Versatz at (Radar des Flugs, $80D856); über das Ende hinaus ohne Wirkung.
-    void write_shadow(std::size_t at, std::span<const std::uint8_t> bytes);
+    void write_shadow(std::size_t at, evermore::span<const std::uint8_t> bytes);
     // Die Kachelanimation der Karte ($90A288) teilt sich die Übertragungszeit mit den Figuren: je BG-Kachelbild,
     // das sie in diesem Bild hochlädt, 12 Punkte weniger Ladebudget. tiles_left ist ihr Restzähler (10 - Uploads).
     void share_budget_with_tiles(std::uint16_t tiles_left);
@@ -58,7 +58,7 @@ public:
 
     // Einstieg mitten im Spiel aus einem WRAM-Abzug (128 KB, $7E0000 bei 0): Tabellen, Warteschlangen und Puffer.
     // VRAM und PPU-OAM stehen nicht im WRAM.
-    void restore_from_wram(std::span<const std::uint8_t> wram);
+    void restore_from_wram(evermore::span<const std::uint8_t> wram);
 
     // OAM und Sprite-Zeichen ($C000-$FFFF) in den Bildzustand.
     void write(PpuState& s) const;
@@ -69,7 +69,7 @@ public:
     std::vector<std::uint8_t> vram = std::vector<std::uint8_t>(0x10000);
 
     // OAM-Schatten $7EAC42 und die Belegung (für Prüfungen).
-    std::span<const std::uint8_t> shadow() const;
+    evermore::span<const std::uint8_t> shadow() const;
     std::uint16_t small_slot_block(int slot) const;
     std::uint16_t large_slot_block(int slot) const;
     // Zugriffe auf WRAM außerhalb des nachgebildeten Bereichs (große Blocknummern, Überläufe) und ROM-Lesungen

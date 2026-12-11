@@ -7,10 +7,10 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
-#include <format>
 #include <set>
 #include <string>
 #include <vector>
+#include "core/format.h"
 
 #include "audio/song_data.h"
 #include "audio/sound.h"
@@ -114,7 +114,7 @@ EVERMORE_TEST_DATA(audio_instrument_without_pitch_conversion) {
     test::compare_driver("Lied 1 ohne Tonhöhenumrechnung", d, writes, kSamples, opt);
     const std::uint32_t taken = coverage[0x09A4] - coverage[0x09A7];  // BBS ausgeführt, CALL danach nicht
     check(!records.empty() && taken > 0,
-          std::format("{} Instrumente geändert, Zweig {} Mal genommen", records.size(), taken));
+          evermore::format("{} Instrumente geändert, Zweig {} Mal genommen", records.size(), taken));
 }
 
 // Die Referenz-APU (LakeSnes-SPC700 am Bus der Engine-APU) muss den echten Treiber genauso weiterlaufen lassen wie

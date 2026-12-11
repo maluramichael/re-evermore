@@ -29,7 +29,7 @@ std::vector<std::uint8_t> IntroScene::start_memory(bool save_present) {
     return mem;
 }
 
-IntroScene::IntroScene(Bytes rom, RoomLookup rooms, std::span<const std::uint8_t> memory, const PpuState& before,
+IntroScene::IntroScene(Bytes rom, RoomLookup rooms, evermore::span<const std::uint8_t> memory, const PpuState& before,
                        int load_frame, const FieldCarry* carry, const SaveSlot* slot)
     : ScriptMap(rom, std::move(rooms), memory, MapSnes(rom), load_frame - 1) {
     first_pass_frame_ = load_frame + 1;
@@ -75,7 +75,7 @@ IntroScene::IntroScene(Bytes rom, RoomLookup rooms, std::span<const std::uint8_t
     compose();
 }
 
-void IntroScene::keep_previous_grid(std::span<const std::uint8_t> bank7f) {
+void IntroScene::keep_previous_grid(evermore::span<const std::uint8_t> bank7f) {
     // Kollisionspuffer $7F:0000 der vorigen Karte mit ihrer Größe $08EE/$08F0: Raster (Wort je Zelle = Byteversatz
     // des Stempelsatzes), dahinter die Sätze zu 8 Byte mit dem Kollisionswort bei +4 (field_snes, load_bank7f). Hier
     // genügt jeder Satz im Abstand 8 ab dem Rest des Rasterendes, damit jeder Versatz einen Satz trifft.

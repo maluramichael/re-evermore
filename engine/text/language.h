@@ -6,10 +6,10 @@
 #include <cstdint>
 #include <filesystem>
 #include <map>
-#include <span>
 #include <string_view>
 #include <utility>
 #include <vector>
+#include "core/span.h"
 
 #include "codec/codecs.h"
 
@@ -28,7 +28,7 @@ TextLanguage make_text_language(Bytes base, const char* name, std::vector<std::u
 // Alle Sprachfassungen im Ordner dir, erkannt am SHA1, je Sprache eine.
 std::vector<TextLanguage> find_text_languages(Bytes base, const std::filesystem::path& dir);
 // Setzt text_language() auf die Sprache name, sonst (auch "english" oder leer) auf nullptr.
-void select_text_language(std::span<const TextLanguage> languages, std::string_view name);
+void select_text_language(evermore::span<const TextLanguage> languages, std::string_view name);
 // Text-Bytes der Sprache zu dem Textbefehl, dessen Wort in base an der SNES-Adresse operand steht; leer, wenn die
 // Sprache dort keinen solchen Befehl hat.
 std::vector<std::uint8_t> language_text(const TextLanguage& lang, Bytes base, std::uint32_t operand);

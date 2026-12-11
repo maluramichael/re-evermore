@@ -32,7 +32,7 @@ struct Figure {
     int first_color;
 };
 
-ObjColorUpload tinted(std::span<std::uint8_t> wram, const SpriteRom& rom, const Figure& f, std::uint32_t target,
+ObjColorUpload tinted(evermore::span<std::uint8_t> wram, const SpriteRom& rom, const Figure& f, std::uint32_t target,
                       std::uint16_t amount) {
     const std::uint32_t source = kPaletteBank + peek_u16(wram, f.palette_at) + 2u;
     ObjColorUpload u{f.first_color, {}};
@@ -43,7 +43,7 @@ ObjColorUpload tinted(std::span<std::uint8_t> wram, const SpriteRom& rom, const 
 }
 
 // $8F9597: die Farben aus dem Palettenpuffer zurück.
-ObjColorUpload restored(std::span<std::uint8_t> wram, const Figure& f) {
+ObjColorUpload restored(evermore::span<std::uint8_t> wram, const Figure& f) {
     write_u16(wram, kChanged, 0);
     ObjColorUpload u{f.first_color, {}};
     for (int i = 0; i < kColors; ++i)
@@ -53,7 +53,7 @@ ObjColorUpload restored(std::span<std::uint8_t> wram, const Figure& f) {
 
 }  // namespace
 
-ChargeGlow charge_glow(std::span<std::uint8_t> wram, const SpriteRom& rom) {
+ChargeGlow charge_glow(evermore::span<std::uint8_t> wram, const SpriteRom& rom) {
     ChargeGlow out;
     if (wram[kPaletteHold] & 1) return out;
     const Figure f = peek_u16(wram, kControlled) == script::kBoyEntity

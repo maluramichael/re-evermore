@@ -9,12 +9,12 @@
 #include <array>
 #include <cstdio>
 #include <filesystem>
-#include <format>
 #include <fstream>
 #include <functional>
-#include <span>
 #include <string>
 #include <vector>
+#include "core/format.h"
+#include "core/span.h"
 
 #include "check.h"
 #include "core/bytes.h"
@@ -150,15 +150,15 @@ EVERMORE_TEST(movement_camera_follow) {
     c.x = 368;
     c.y = 128;
     const std::array<std::uint16_t, 2> in_zone{496, 240};
-    auto v = c.step(r, std::span(&in_zone, 1));
+    auto v = c.step(r, evermore::span(&in_zone, 1));
     check(v[0] == 368 && v[1] == 128, "Figur in der Totzone: Kamera steht");
     const std::array<std::uint16_t, 2> up{496, 231};
-    v = c.step(r, std::span(&up, 1));
+    v = c.step(r, evermore::span(&up, 1));
     check(v[1] == 127, "oben 104 Pixel Abstand: Kamera folgt (231 - 104)");
     const std::array<std::uint16_t, 2> far{496, 0};
-    v = c.step(r, std::span(&far, 1));
+    v = c.step(r, evermore::span(&far, 1));
     check(v[1] == 119, "höchstens 8 Pixel je Bild");
-    for (int i = 0; i < 40; ++i) v = c.step(r, std::span(&far, 1));
+    for (int i = 0; i < 40; ++i) v = c.step(r, evermore::span(&far, 1));
     check(v[1] == 0, "Kartenrand oben");
 }
 
@@ -198,16 +198,16 @@ struct Frame {
         if (addr + 1 < kLow) return read_u16(bytes, kHead + addr);
         return read_u16(bytes, kHead + kLow + (addr - kActorsFrom));
     }
-    std::span<const std::uint8_t> block(std::uint16_t addr) const {
-        return std::span(bytes).subspan(kHead + kLow + (addr - kActorsFrom), ActorBlock::kSize);
+    evermore::span<const std::uint8_t> block(std::uint16_t addr) const {
+        return evermore::span(bytes).subspan(kHead + kLow + (addr - kActorsFrom), ActorBlock::kSize);
     }
-    std::span<const std::uint8_t> at(std::size_t offset, std::size_t n) const {
-        return std::span(bytes).subspan(offset, n);
+    evermore::span<const std::uint8_t> at(std::size_t offset, std::size_t n) const {
+        return evermore::span(bytes).subspan(offset, n);
     }
     std::uint16_t scroll(int i) const { return read_u16(bytes, kScrollAt + 2 * static_cast<std::size_t>(i)); }
 };
 
-std::string first_byte_diff(std::span<const std::uint8_t> mine, std::span<const std::uint8_t> theirs,
+std::string first_byte_diff(evermore::span<const std::uint8_t> mine, evermore::span<const std::uint8_t> theirs,
                             std::size_t base) {
     for (std::size_t i = 0; i < mine.size() && i < theirs.size(); ++i)
         if (mine[i] != theirs[i]) {
@@ -220,7 +220,7 @@ std::string first_byte_diff(std::span<const std::uint8_t> mine, std::span<const 
 
 // Figurenblöcke: alle Byte außer dem Sortierschlüssel; Plätze vor $4E89 (Gegner, Nebenfiguren) sind $8E Byte lang,
 // dahinter beginnt der nächste Platz.
-std::string block_diff(std::span<const std::uint8_t> wram, const Frame& f) {
+std::string block_diff(evermore::span<const std::uint8_t> wram, const Frame& f) {
     std::string diff;
     int n = 0;
     for (std::uint16_t e = read_u16(wram, 0x3DDF); e != 0 && n < 256; e = read_u16(wram, e + 0x5Eu), ++n) {
@@ -271,13 +271,13 @@ std::string frame_diff(const game::FieldStage& stage, const Frame& f, RunScore& 
     const PpuState& p = stage.ppu();
     const auto wram = stage.wram();
     const std::string d_oam = first_byte_diff(p.oam, f.at(kOamAt, kOam), 0);
-    const std::string d_vram = first_byte_diff(std::span(p.vram).subspan(kSpriteVramBase, kSpriteVram),
+    const std::string d_vram = first_byte_diff(evermore::span(p.vram).subspan(kSpriteVramBase, kSpriteVram),
                                                f.at(kSpriteVramAt, kSpriteVram), kSpriteVramBase);
     const std::string d_bg = background_diff(p, f);
     std::vector<std::uint8_t> cg(kCgram);
     for (std::size_t i = 0; i < 256; ++i) write_u16(cg, 2 * i, p.cgram[i]);
     const std::string d_cg =
-        first_byte_diff(std::span(cg).subspan(2 * kFirstMapColor),
+        first_byte_diff(evermore::span(cg).subspan(2 * kFirstMapColor),
                         f.at(kCgramAt + 2 * kFirstMapColor, kCgram - 2 * kFirstMapColor), 2 * kFirstMapColor);
     s.oam += d_oam.empty();
     s.vram += d_vram.empty();
@@ -401,7 +401,7 @@ int replay_dog(const std::filesystem::path& dir, game::GameData& data, bool each
             const auto want = party_state([&f](std::size_t a) { return f.wram16(a); });
             if (got == want && equal == passes) ++equal;
             if (got != want && first.empty())
-                first = std::format(
+                first = evermore::format(
                     "; zuerst Bild {}: Hund {}/{} Richtung {} Zustand {} statt {}/{} {} {}, Punkt {}/{} statt {}/{}",
                     f.rel(), got[4], got[5], got[6], got[7], want[4], want[5], want[6], want[7], got[8], got[9],
                     want[8], want[9]);
@@ -479,11 +479,11 @@ EVERMORE_TEST_DATA(movement_dog_follows) {
     std::string first, first_step;
     const int free_run = replay_dog(dir, data, false, passes, first);
     check(passes > 1000 && free_run >= kDogFreeRun,
-          std::format("Hund folgt für sich: {} Durchläufe gleich von {} (Pflicht {}){}", free_run, passes, kDogFreeRun,
-                      first));
+          evermore::format("Hund folgt für sich: {} Durchläufe gleich von {} (Pflicht {}){}", free_run, passes,
+                           kDogFreeRun, first));
     replay_dog(dir, data, true, steps, first_step);
-    check(steps > 1000 && first_step.empty(),
-          std::format("Hund Schritt für Schritt: {} Durchläufe{}", steps, first_step.empty() ? " gleich" : first_step));
+    check(steps > 1000 && first_step.empty(), evermore::format("Hund Schritt für Schritt: {} Durchläufe{}", steps,
+                                                               first_step.empty() ? " gleich" : first_step));
 }
 
 // -start 72: game/checkpoint schaltet auf die Spielerfigur, weil im Abzug kein Ereignisskript läuft.

@@ -68,13 +68,13 @@ std::shared_ptr<const SceneCarry> carry_for_retry(const ScriptMap& map) {
     return c;
 }
 
-void write_palette_buffer(const Field& field, std::span<std::uint8_t> wram) {
+void write_palette_buffer(const Field& field, evermore::span<std::uint8_t> wram) {
     constexpr std::size_t kBackground = 128;
     for (std::size_t i = 0; i < kBackground; ++i) write_u16(wram, script::kPaletteBuffer + 2 * i, field.palette[i]);
 }
 
 std::shared_ptr<const SceneCarry> carry_with_name(const std::shared_ptr<const SceneCarry>& in, bool dog,
-                                                  std::span<const std::uint8_t> name) {
+                                                  evermore::span<const std::uint8_t> name) {
     if (!in) return nullptr;
     auto c = std::make_shared<SceneCarry>(*in);
     c->memory.resize(script::kWramSize, 0);

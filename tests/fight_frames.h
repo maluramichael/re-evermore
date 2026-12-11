@@ -8,10 +8,10 @@
 #include <filesystem>
 #include <fstream>
 #include <map>
-#include <span>
 #include <sstream>
 #include <string>
 #include <vector>
+#include "core/span.h"
 
 #include "core/bytes.h"
 #include "script/memory.h"
@@ -24,7 +24,7 @@ public:
     using Range = std::array<std::size_t, 2>;  // erste und letzte WRAM-Adresse
 
     // extra: Bereiche, die der Lauf in CMB_DUMP hinter den gemeinsamen aufgezeichnet hat.
-    bool load(const std::filesystem::path& path, std::span<const Range> extra = {}) {
+    bool load(const std::filesystem::path& path, evermore::span<const Range> extra = {}) {
         std::vector<std::uint8_t> data;
         if (!read_file(path, data)) return false;
         std::vector<Range> ranges(kRanges.begin(), kRanges.end());
@@ -87,7 +87,7 @@ inline constexpr int kSearchRound = 48;
 
 // Macht die Wegsuche nach done Schritten weiter? Bis ihr Zeiger ($3BC3/$3BC5) und der Zufall stehen wie in want, dem
 // Ende des Bildes. Trifft der Zufall in zwei Runden nicht, genügt der Zeiger.
-inline bool search_on(const std::vector<std::uint8_t>& want, std::span<const std::uint8_t> wram, int done) {
+inline bool search_on(const std::vector<std::uint8_t>& want, evermore::span<const std::uint8_t> wram, int done) {
     constexpr std::size_t kSearchBlock = 0x3BC3, kSearchPhase = 0x3BC5, kRngBytes = 8;
     const bool cursor = peek_u16(wram, kSearchBlock) == peek_u16(want, kSearchBlock) &&
                         peek_u16(wram, kSearchPhase) == peek_u16(want, kSearchPhase);

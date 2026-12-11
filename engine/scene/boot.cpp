@@ -4,8 +4,8 @@
 #include "script/main_loop.h"
 
 #include <algorithm>
-#include <format>
 #include <stdexcept>
+#include "core/format.h"
 
 #include "core/bytes.h"
 #include "sprite/actor_snes.h"
@@ -25,7 +25,7 @@ constexpr std::uint32_t kHudChar3FE = 0xC43E94;  // nach den 0x150 Byte von $C4:
 // Ausschnitt der ROM ab einer SNES-Adresse; wirft an der Extraktionsgrenze, wenn die ROM zu kurz ist.
 Bytes rom_at(Bytes rom, std::uint32_t snes, std::size_t n) {
     const std::size_t at = hirom_to_file(snes);
-    if (at + n > rom.size()) throw std::runtime_error(std::format("ROM zu kurz für ${:06X} + {}", snes, n));
+    if (at + n > rom.size()) throw std::runtime_error(evermore::format("ROM zu kurz für ${:06X} + {}", snes, n));
     return rom.subspan(at, n);
 }
 
@@ -307,7 +307,7 @@ void BootScene::title_load_script() {
     title_host_.emplace(*field_, vm_);
     install_title_ops(vm_, *title_host_, sound_);
     actors_.emplace(rom_, *field_);
-    actors_->reset(vm_, std::span(ppu_.cgram).subspan(ObjPaletteSnes::kFirstColor));
+    actors_->reset(vm_, evermore::span(ppu_.cgram).subspan(ObjPaletteSnes::kFirstColor));
     actors_->install(vm_);
     title_host_->on_color_fade = [this](const script::ScriptHost::ColorFade& f) { actors_->color_fade(vm_, f); };
     std::copy(ppu_.cgram.begin() + ObjPaletteSnes::kFirstColor, ppu_.cgram.end(), obj_pal_.cgram.begin());

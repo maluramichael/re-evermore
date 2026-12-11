@@ -5,8 +5,8 @@
 // Ausgabe ohne SNES-Grenzen zeichnet TextWindow::glyphs direkt.
 #include <array>
 #include <cstdint>
-#include <span>
 #include <vector>
+#include "core/span.h"
 
 #include "codec/codecs.h"
 #include "text/window.h"
@@ -41,27 +41,27 @@ struct WindowPlacement {
 
 // Schreibt die Kacheln des Fensters an vram_word * 2 ins VRAM (64 KiB, Byteadressen).
 void text_window_upload(const TextWindow& w, const WindowPattern& pattern, const WindowPlacement& p,
-                        std::span<std::uint8_t> vram);
+                        evermore::span<std::uint8_t> vram);
 // Tilemap-Einträge des Fensters wie $8CB0A0: (vram_word >> 3 | 0x2000 | attr) + Spalte * Höhe + Zeile an
 // (map_row + Zeile, map_col + Spalte) der 32x32-Tilemap bei map_word. Fenster und Rahmen laufen wie im Original
 // fortlaufend durch die Tilemap: rechts über Spalte 31 hinaus folgt Spalte 0 der nächsten Zeile.
 // rows: nur die ersten so vielen Zeilen (Auffahren), 0 alle.
-void text_window_tilemap(const TextWindow& w, const WindowPlacement& p, std::span<std::uint8_t> vram,
+void text_window_tilemap(const TextWindow& w, const WindowPlacement& p, evermore::span<std::uint8_t> vram,
                          int map_word = kTextMapWord, int rows = 0);
 // Schließen wie $8CB1AC: das Fenster samt einer Kachel Rand auf die Leerkachel $03FF.
-void text_window_close_map(const TextWindow& w, const WindowPlacement& p, std::span<std::uint8_t> vram,
+void text_window_close_map(const TextWindow& w, const WindowPlacement& p, evermore::span<std::uint8_t> vram,
                            int map_word = kTextMapWord);
 // Rahmen wie $8CBA0E um das Rechteck (col, row, cols, rows), Rahmen eingeschlossen; selected wie $8CBA8C
 // (hervorgehoben im Lademenü).
-void text_border(std::span<std::uint8_t> vram, int col, int row, int cols, int rows, int map_word = kTextMapWord,
+void text_border(evermore::span<std::uint8_t> vram, int col, int row, int cols, int rows, int map_word = kTextMapWord,
                  bool selected = false);
 // Rahmen genau um das Fenster (eine Kachel außen herum).
-void text_window_border(const TextWindow& w, const WindowPlacement& p, std::span<std::uint8_t> vram,
+void text_window_border(const TextWindow& w, const WindowPlacement& p, evermore::span<std::uint8_t> vram,
                         int map_word = kTextMapWord);
 
 // Zierrahmen eines Fensters ohne Bit 0 in +$2A ($8CB426, Titelfenster des Ringmenüs), eine Kachel außen herum, mit
 // den Zeichen des eingestellten Rahmenstils. Belegt an geraden Breiten (28).
-void text_window_frame(const TextWindow& w, const WindowPlacement& p, std::span<std::uint8_t> vram,
+void text_window_frame(const TextWindow& w, const WindowPlacement& p, evermore::span<std::uint8_t> vram,
                        int map_word = kTextMapWord);
 
 }  // namespace evermore

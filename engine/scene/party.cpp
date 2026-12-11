@@ -238,7 +238,7 @@ void prepare(Vm& vm, std::uint16_t e, std::uint16_t record, std::uint16_t field8
 
 }  // namespace
 
-void refresh_party_values(std::span<std::uint8_t> wram, const combat::CombatRom& rom, combat::PartyMember who) {
+void refresh_party_values(evermore::span<std::uint8_t> wram, const combat::CombatRom& rom, combat::PartyMember who) {
     const bool boy = who == combat::PartyMember::Boy;
     const std::uint16_t record = boy ? kBoyRecord : kDogRecord;
     const std::size_t hp = (boy ? script::kBoyEntity : script::kDogEntity) + kFigureHp;

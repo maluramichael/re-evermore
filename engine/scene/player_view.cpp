@@ -54,7 +54,7 @@ CameraRules camera_rules_from_wram(Bytes wram) {
 
 }  // namespace
 
-void FieldActors::camera(std::span<std::uint8_t> wram) {
+void FieldActors::camera(evermore::span<std::uint8_t> wram) {
     if (!error_.empty() || wram.size() < kWramSize) return;
     wram_ = wram;
     follow_camera();
@@ -72,7 +72,7 @@ void FieldActors::follow_camera() {
     camera.x = r16(kWramCamTarget);
     camera.y = r16(kWramCamTarget + 2);
     camera.frac = r16(kWramCamFrac);
-    const auto v = camera.step(camera_rules_from_wram(wram_), std::span(targets.data(), n));
+    const auto v = camera.step(camera_rules_from_wram(wram_), evermore::span(targets.data(), n));
     w16(kWramCamTarget, camera.x);
     w16(kWramCamTarget + 2, camera.y);
     w16(kWramCamFrac, camera.frac);

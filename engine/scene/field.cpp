@@ -243,7 +243,7 @@ void Field::tick_objects() {
     }
 }
 
-void Field::restore_palette_from_wram(std::span<const std::uint8_t> w) {
+void Field::restore_palette_from_wram(evermore::span<const std::uint8_t> w) {
     if (w.size() < 0x20000) return;
     for (std::size_t i = 0; i < palette.size(); ++i) palette[i] = read_u16(w, script::kPaletteBuffer + 2 * i);
     colors = palette;
@@ -251,7 +251,7 @@ void Field::restore_palette_from_wram(std::span<const std::uint8_t> w) {
         if (s.speed != 0) apply_cycle(s, s.a, s.b, palette, colors);
 }
 
-void Field::restore_from_wram(std::span<const std::uint8_t> w) {
+void Field::restore_from_wram(evermore::span<const std::uint8_t> w) {
     if (w.size() < 0x20000) return;
     cam_x_ = read_u16(w, kWramCameraX);
     cam_y_ = read_u16(w, kWramCameraY);

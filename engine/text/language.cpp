@@ -143,7 +143,7 @@ std::vector<std::uint8_t> localized(std::vector<std::uint8_t> english, std::uint
     return out;
 }
 
-void select_text_language(std::span<const TextLanguage> languages, std::string_view name) {
+void select_text_language(evermore::span<const TextLanguage> languages, std::string_view name) {
     text_language() = nullptr;
     for (const TextLanguage& l : languages)
         if (name == l.name) text_language() = &l;

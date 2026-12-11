@@ -3,7 +3,7 @@
 // Die SNES-Ausgabe der Karte (FieldCarry) reicht jede Szene unverändert weiter.
 #include <cstdint>
 #include <memory>
-#include <span>
+#include "core/span.h"
 
 #include "core/bytes.h"
 #include "game/scene.h"
@@ -24,11 +24,11 @@ std::shared_ptr<const SceneCarry> carry_from_title(const BootScene& boot, Bytes 
 
 // BG-Farben einer Karte (Field::palette 0-127) an ihre Stelle im Palettenpuffer des Spielzustands ($7E:6187). Die
 // OBJ-Farben dort führt die Figuren-Engine; Field kennt sie nicht und darf sie nicht überschreiben.
-void write_palette_buffer(const Field& field, std::span<std::uint8_t> wram);
+void write_palette_buffer(const Field& field, evermore::span<std::uint8_t> wram);
 
 // Die Namenseingabe legt den Namen im Puffer ab ($7E2210 Junge, $7E2234 Hund, mit 0 dahinter); sonst bleibt alles,
 // wie es die Szene davor hinterlassen hat. in == nullptr (keine Übergabe, z. B. Einstieg mitten im Slice): nullptr.
 std::shared_ptr<const SceneCarry> carry_with_name(const std::shared_ptr<const SceneCarry>& in, bool dog,
-                                                  std::span<const std::uint8_t> name);
+                                                  evermore::span<const std::uint8_t> name);
 
 }  // namespace evermore::game

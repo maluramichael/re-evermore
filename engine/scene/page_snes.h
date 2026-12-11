@@ -5,7 +5,7 @@
 // neu lädt (MapSnes::return_from_menu).
 #include <array>
 #include <cstdint>
-#include <span>
+#include "core/span.h"
 
 #include "core/bytes.h"
 #include "gfx/ppu.h"
@@ -17,7 +17,7 @@
 namespace evermore {
 
 // $8CAFDD: Zierrahmen des Stils $0B17: Zeichen ab VRAM-Wort $0B80 und $1F40, CGRAM-Farben 4 bis 7.
-void load_frame_style(Bytes rom, std::uint16_t style, std::span<std::uint8_t> vram,
+void load_frame_style(Bytes rom, std::uint16_t style, evermore::span<std::uint8_t> vram,
                       std::array<std::uint16_t, 256>& cgram);
 
 class PageSnes {

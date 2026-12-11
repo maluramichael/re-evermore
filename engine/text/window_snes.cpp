@@ -11,7 +11,7 @@ namespace {
 // Das Spiel adressiert den Spiegel $7F:C800 fortlaufend (row * 64 + col * 2, $8CB0AC, $8CB1E1, $8CBA0E): was rechts
 // über Spalte 31 hinausgeht, landet am Anfang der nächsten Zeile. Außerhalb der 32x32-Tilemap schreibt nichts (im
 // Original läge es hinter dem Spiegel; kein Fenster der geprüften Szenen reicht so weit).
-void put_map(std::span<std::uint8_t> vram, int map_word, int row, int col, std::uint16_t v) {
+void put_map(evermore::span<std::uint8_t> vram, int map_word, int row, int col, std::uint16_t v) {
     const int entry = row * 32 + col;
     if (entry < 0 || entry >= 32 * 32) return;
     const std::size_t at = static_cast<std::size_t>(map_word) * 2 + static_cast<std::size_t>(entry) * 2;
@@ -97,13 +97,13 @@ std::vector<std::uint8_t> text_window_tiles(const TextWindow& w, const WindowPat
 }
 
 void text_window_upload(const TextWindow& w, const WindowPattern& pattern, const WindowPlacement& p,
-                        std::span<std::uint8_t> vram) {
+                        evermore::span<std::uint8_t> vram) {
     const auto tiles = text_window_tiles(w, pattern);
     const std::size_t base = static_cast<std::size_t>(p.vram_word) * 2;
     for (std::size_t i = 0; i < tiles.size() && base + i < vram.size(); ++i) vram[base + i] = tiles[i];
 }
 
-void text_window_tilemap(const TextWindow& w, const WindowPlacement& p, std::span<std::uint8_t> vram, int map_word,
+void text_window_tilemap(const TextWindow& w, const WindowPlacement& p, evermore::span<std::uint8_t> vram, int map_word,
                          int rows) {
     const auto first = static_cast<std::uint16_t>((p.vram_word >> 3) | 0x2000 | p.attr);
     for (int c = 0; c < w.width; ++c)
@@ -111,12 +111,13 @@ void text_window_tilemap(const TextWindow& w, const WindowPlacement& p, std::spa
             put_map(vram, map_word, p.map_row + r, p.map_col + c, static_cast<std::uint16_t>(first + c * w.height + r));
 }
 
-void text_window_close_map(const TextWindow& w, const WindowPlacement& p, std::span<std::uint8_t> vram, int map_word) {
+void text_window_close_map(const TextWindow& w, const WindowPlacement& p, evermore::span<std::uint8_t> vram,
+                           int map_word) {
     for (int r = -1; r <= w.height; ++r)
         for (int c = -1; c <= w.width; ++c) put_map(vram, map_word, p.map_row + r, p.map_col + c, kBg3ClosedEntry);
 }
 
-void text_border(std::span<std::uint8_t> vram, int col, int row, int cols, int rows, int map_word, bool selected) {
+void text_border(evermore::span<std::uint8_t> vram, int col, int row, int cols, int rows, int map_word, bool selected) {
     auto put = [&](int r, int c, int part) {
         put_map(vram, map_word, r, c,
                 static_cast<std::uint16_t>(selected ? kBorderSelected - part : kBorderTile + part));
@@ -131,11 +132,12 @@ void text_border(std::span<std::uint8_t> vram, int col, int row, int cols, int r
     }
 }
 
-void text_window_border(const TextWindow& w, const WindowPlacement& p, std::span<std::uint8_t> vram, int map_word) {
+void text_window_border(const TextWindow& w, const WindowPlacement& p, evermore::span<std::uint8_t> vram,
+                        int map_word) {
     text_border(vram, p.map_col - 1, p.map_row - 1, w.width + 2, w.height + 2, map_word);
 }
 
-void text_window_frame(const TextWindow& w, const WindowPlacement& p, std::span<std::uint8_t> vram, int map_word) {
+void text_window_frame(const TextWindow& w, const WindowPlacement& p, evermore::span<std::uint8_t> vram, int map_word) {
     constexpr std::uint16_t kMirrorX = 0x4000, kMirrorY = 0x8000;
     const int last = w.width + 1;  // rechte Spalte des Rahmens
     // Obere Zeile: Ecke, Ansatz, Leiste, Mittelstück; die rechte Hälfte ist die linke gespiegelt.

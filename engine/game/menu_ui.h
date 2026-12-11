@@ -5,9 +5,9 @@
 #include <filesystem>
 #include <map>
 #include <memory>
-#include <span>
 #include <string>
 #include <vector>
+#include "core/span.h"
 
 #include "debug/debug_keys.h"
 #include "game/game.h"
@@ -30,7 +30,7 @@ struct MenuStart {
     int menu_key = debug::kDefaultMenuKey;
     std::filesystem::path exe_dir;  // evermore.ini und launcher.ini
     // Gefundene Sprachfassungen (gehören der Sitzung); die gewählte steht in text_language().
-    std::span<const TextLanguage> languages;
+    evermore::span<const TextLanguage> languages;
 };
 
 class MenuUi {

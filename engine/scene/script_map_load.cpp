@@ -78,7 +78,7 @@ bool write_parallax_start(Vm& vm, const Room& room) {
 
 }  // namespace
 
-void ScriptMap::load_map(int map, FieldCarry carry, std::span<const std::uint8_t> vram_before) {
+void ScriptMap::load_map(int map, FieldCarry carry, evermore::span<const std::uint8_t> vram_before) {
     room_ = rooms_(map);
     if (!room_) return vm_.fail("Karte " + std::to_string(map) + " nicht geladen");
     field_.emplace(*room_);

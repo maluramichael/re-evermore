@@ -3,7 +3,7 @@
 // secret-of-evermore-re/docs/scripts.md und docs/memory-map.md.
 #include <cstddef>
 #include <cstdint>
-#include <span>
+#include "core/span.h"
 
 #include "core/bytes.h"
 
@@ -131,7 +131,7 @@ constexpr std::uint16_t kFadeRunning = 0x8000;                       // Bit 15 v
 constexpr std::uint8_t kForcedBlank = 0x80, kFullBrightness = 0x0F;  // INIDISP
 
 // $8CD3D9: der Slot bekommt Ereignisbits in +9, auf die er im Zustand 6 wartet (Ende einer Animation oder Bewegung).
-inline void wake_slot(std::span<std::uint8_t> wram, std::uint16_t slot, std::uint16_t bits) {
+inline void wake_slot(evermore::span<std::uint8_t> wram, std::uint16_t slot, std::uint16_t bits) {
     const std::size_t at = static_cast<std::size_t>(slot) + kSlotEvents;
     write_u16(wram, at, static_cast<std::uint16_t>(peek_u16(wram, at) | bits));
 }

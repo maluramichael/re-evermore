@@ -5,10 +5,10 @@
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
-#include <format>
 #include <fstream>
 #include <string>
 #include <vector>
+#include "core/format.h"
 
 #include "autopilot/autopilot.h"
 #include "autopilot/pathfind.h"
@@ -97,7 +97,7 @@ EVERMORE_TEST_DATA(autopilot_gives_up_at_the_frame_limit) {
     o.route = folder;
     const autopilot::Result r = autopilot::play(*data, o);
     check(!r.arrived() && r.frames == 300 && r.failure.find("300") != std::string::npos,
-          std::format("nicht angekommen nach {} Bildern: {}", r.frames, r.failure));
+          evermore::format("nicht angekommen nach {} Bildern: {}", r.frames, r.failure));
     check(!r.state.empty(), "mit Angaben zur Stelle");
 }
 
@@ -127,7 +127,7 @@ EVERMORE_TEST_DATA(autopilot_showcase_hidden) {
               "Außenmaß genau auf der Kachel");
     };
     const autopilot::Result r = autopilot::showcase(*data, o, watch);
-    check(seen && r.arrived() && r.frames > 2000, std::format("erster Abschnitt gezeigt: {} Bilder", r.frames));
+    check(seen && r.arrived() && r.frames > 2000, evermore::format("erster Abschnitt gezeigt: {} Bilder", r.frames));
     check(autopilot::step_caption(7, 2) == "Schritt S7, Hilfen: 2" && autopilot::end_caption(r) == "fertig, Hilfen: 0",
           "Einblendung: Schritt und Hilfen, am Ende fertig");
     autopilot::ShowcaseOptions end;
@@ -215,9 +215,9 @@ EVERMORE_TEST_DATA(autopilot_plays_the_slice) {
     for (const std::string& gap : r.known) std::printf("     bekannte Lücke: %s\n", gap.c_str());
     for (const std::string& gap : r.stale) std::printf("     nicht mehr gemeldet: %s\n", gap.c_str());
     check(r.arrived(), "der Autopilot kommt an" + (r.arrived() ? std::string() : ": " + r.failure + "\n" + r.state));
-    check(r.gaps.empty(), std::format("kein neuer Zweig ohne Nachbau auf dem Weg ({} gemeldet)", r.gaps.size()));
+    check(r.gaps.empty(), evermore::format("kein neuer Zweig ohne Nachbau auf dem Weg ({} gemeldet)", r.gaps.size()));
     check(r.stale.empty(), "jede bekannte Lücke der Route kommt noch vor");
-    check(r.spared == 0, std::format("ohne Hilfe durchgekommen, god_mode griff {} Mal ein", r.spared));
+    check(r.spared == 0, evermore::format("ohne Hilfe durchgekommen, god_mode griff {} Mal ein", r.spared));
     if (o.last_section != 0) skip("EVERMORE_PLAY_TO: Schnappschuss am Ziel nur beim ganzen Lauf geprüft");
 }
 

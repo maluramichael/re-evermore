@@ -2,9 +2,9 @@
 
 #include <algorithm>
 #include <cstdio>
-#include <format>
 #include <iterator>
 #include <utility>
+#include "core/format.h"
 
 #include "check.h"
 #include "game/field_stage.h"
@@ -68,7 +68,7 @@ void add_continuation(const std::filesystem::path& oracle, E2eData& d) {
 
 }  // namespace
 
-std::span<const std::uint8_t> scene_memory(const Scene& s) {
+evermore::span<const std::uint8_t> scene_memory(const Scene& s) {
     if (s.kind() == SceneKind::Intro) return static_cast<const IntroStage&>(s).scene().script().mem;
     if (s.kind() == SceneKind::Field) return static_cast<const FieldStage&>(s).wram();
     return {};
@@ -118,12 +118,12 @@ E2eRun::E2eRun(const GameData& data, const Trace& trace, const FightFrames& figh
 GameSetup E2eRun::own_setup(IntroSeam seam) {
     return setup(
         std::move(seam), [this](script::Vm& vm) { feed_rng(vm); },
-        [this](std::span<const std::uint8_t> wram, int done) { return search(wram, done); });
+        [this](evermore::span<const std::uint8_t> wram, int done) { return search(wram, done); });
 }
 
 std::unique_ptr<Scene> E2eRun::seamed(std::unique_ptr<FieldStage> stage) {
     stage->set_pass_seam([this](script::Vm& vm) { feed_rng(vm); },
-                         [this](std::span<const std::uint8_t> wram, int done) { return search(wram, done); });
+                         [this](evermore::span<const std::uint8_t> wram, int done) { return search(wram, done); });
     return stage;
 }
 
@@ -254,7 +254,7 @@ void E2eRun::advance() {
     const std::uint32_t pass = field_clock_ ? field_ticks_run() : 0;
     std::vector<std::uint8_t> jungle_before;
     if (jungle && field_clock_) {
-        const std::span<const std::uint8_t> memory = scene_memory(scene());
+        const evermore::span<const std::uint8_t> memory = scene_memory(scene());
         if (memory.size() >= script::kWramSize && e2e_jungle_map(peek_u16(memory, script::kMap)))
             jungle_before.assign(memory.begin(), memory.end());
     }
@@ -324,8 +324,8 @@ void E2eRun::check_field_tick(const std::array<int, 4>& got, std::uint32_t pass)
     ++field_ticks_;
     if (got == want) return;
     if (!field_bad_++)
-        field_first_ = std::format("Bild {}: Figur {}/{} Kamera {}/{} statt {}/{} {}/{}", frame, got[0], got[1], got[2],
-                                   got[3], want[0], want[1], want[2], want[3]);
+        field_first_ = evermore::format("Bild {}: Figur {}/{} Kamera {}/{} statt {}/{} {}/{}", frame, got[0], got[1],
+                                        got[2], got[3], want[0], want[1], want[2], want[3]);
 }
 
 void E2eRun::feed_rng(script::Vm& vm) {
@@ -355,7 +355,7 @@ void E2eRun::feed_rng(script::Vm& vm) {
     test::set_trace_rng(vm, row->rng);
 }
 
-bool E2eRun::search(std::span<const std::uint8_t> wram, int done) const {
+bool E2eRun::search(evermore::span<const std::uint8_t> wram, int done) const {
     if (field_clock_) {
         const std::uint32_t pass = peek_u32(wram, script::kTick) - field_own_tick_;
         const int frame = oracle_frame_of_tick(pass + 1) - 1;
@@ -381,7 +381,7 @@ void E2eRun::note_halt(const Scene& now) {
     if (now.kind() == SceneKind::Intro) vm = &static_cast<const IntroStage&>(now).scene().script();
     if (now.kind() == SceneKind::Field)
         if (const ScriptMap* map = static_cast<const FieldStage&>(now).script_map()) vm = &map->script();
-    if (vm && !vm->error.empty()) halt_ = std::format("Bild {} in {}: {}", now.frame(), now.name(), vm->error);
+    if (vm && !vm->error.empty()) halt_ = evermore::format("Bild {} in {}: {}", now.frame(), now.name(), vm->error);
 }
 
 void E2eRun::report() const {
@@ -396,7 +396,7 @@ void E2eRun::report() const {
                     intro_handed_over() ? "Übergabe an Karte 70" : "Rückfall des Ablaufs auf Karte 70");
 }
 
-IntroSeam title_phase_seam(std::span<const std::uint8_t> original) {
+IntroSeam title_phase_seam(evermore::span<const std::uint8_t> original) {
     const std::uint8_t phase = original[kWramFigurePhase];
     const std::uint32_t tick = peek_u32(original, script::kTick);
     return [phase, tick](SceneCarry& c) {

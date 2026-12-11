@@ -131,7 +131,7 @@ void new_game(Vm& vm) {
     vm.w16(kVar2DD, 1);
 }
 
-void count_pass(std::span<std::uint8_t> memory) {
+void count_pass(evermore::span<std::uint8_t> memory) {
     write_u32(memory, kTick, peek_u32(memory, kTick) + 1);
 }
 

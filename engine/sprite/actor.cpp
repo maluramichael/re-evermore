@@ -53,7 +53,7 @@ void attributes(Actor& a, std::uint16_t w) {
 
 }  // namespace
 
-Actor actor_from_bytes(std::span<const std::uint8_t> mem, std::size_t at, std::uint16_t prio_flag) {
+Actor actor_from_bytes(evermore::span<const std::uint8_t> mem, std::size_t at, std::uint16_t prio_flag) {
     require_bytes(mem, at, f::kSize);
     const auto b = mem.subspan(at, f::kSize);
     Actor a;
@@ -73,7 +73,7 @@ Actor actor_from_bytes(std::span<const std::uint8_t> mem, std::size_t at, std::u
     return a;
 }
 
-std::vector<Actor> actors_from_wram(std::span<const std::uint8_t> wram) {
+std::vector<Actor> actors_from_wram(evermore::span<const std::uint8_t> wram) {
     require_bytes(wram, 0, kWramSize);
     const std::uint16_t prio_flag = peek_u16(wram, kWramPrioFlag);
     std::vector<Actor> out;
@@ -84,7 +84,7 @@ std::vector<Actor> actors_from_wram(std::span<const std::uint8_t> wram) {
     return out;
 }
 
-bool actor_chain_valid(std::span<const std::uint8_t> wram) {
+bool actor_chain_valid(evermore::span<const std::uint8_t> wram) {
     if (wram.size() < kWramSize) return false;
     std::size_t n = 0;
     for (std::size_t e = peek_u16(wram, kWramActorHead); e != 0; e = peek_u16(wram, e + f::kNext)) {
@@ -93,7 +93,7 @@ bool actor_chain_valid(std::span<const std::uint8_t> wram) {
     return true;
 }
 
-ActorView actor_view_from_wram(std::span<const std::uint8_t> wram) {
+ActorView actor_view_from_wram(evermore::span<const std::uint8_t> wram) {
     require_bytes(wram, 0, kWramSize);
     ActorView v;
     v.cam_x = peek_u16(wram, kWramCamX);

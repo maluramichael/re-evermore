@@ -2,7 +2,7 @@
 // Eingabe der Szenen: Tasten wie der Controller sie liefert und die Tastenwiederholung des Spiels.
 #include <cstddef>
 #include <cstdint>
-#include <span>
+#include "core/span.h"
 
 #include "core/bytes.h"
 
@@ -84,21 +84,21 @@ private:
 constexpr std::size_t kPadLatchAddress = 0x0104, kPadHeldAddress = 0x0EC8;
 
 // $0104 aus dem Abbild nach dem NMI eines Bildes mit den Tasten held ($80847A).
-inline PadLatch read_pad_latch(std::span<const std::uint8_t> wram, std::uint16_t held) {
+inline PadLatch read_pad_latch(evermore::span<const std::uint8_t> wram, std::uint16_t held) {
     PadLatch latch;
     latch.restore(peek_u16(wram, kPadHeldAddress), peek_u16(wram, kPadLatchAddress));
     latch.update(held);
     return latch;
 }
 
-inline void store_pad_latch(std::span<std::uint8_t> wram, const PadLatch& latch) {
+inline void store_pad_latch(evermore::span<std::uint8_t> wram, const PadLatch& latch) {
     if (wram.size() <= kPadHeldAddress + 1) return;
     write_u16(wram, kPadHeldAddress, latch.held());
     write_u16(wram, kPadLatchAddress, latch.latched());
 }
 
 // $808597 (TRB $0104): die Bits aus mask abholen, die im Abbild anliegen.
-inline std::uint16_t take_buttons(std::span<std::uint8_t> wram, std::uint16_t mask) {
+inline std::uint16_t take_buttons(evermore::span<std::uint8_t> wram, std::uint16_t mask) {
     const std::uint16_t latch = peek_u16(wram, kPadLatchAddress);
     write_u16(wram, kPadLatchAddress, static_cast<std::uint16_t>(latch & ~mask));
     return static_cast<std::uint16_t>(latch & mask);

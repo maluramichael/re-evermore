@@ -105,8 +105,8 @@ bool walked_before(const Node& a, const Node& b) {
 
 }  // namespace
 
-std::vector<SpriteDraw> actor_draws(std::span<const Actor> actors, const ActorView& view,
-                                    std::span<const ShotSprite> shots) {
+std::vector<SpriteDraw> actor_draws(evermore::span<const Actor> actors, const ActorView& view,
+                                    evermore::span<const ShotSprite> shots) {
     std::vector<Node> nodes;
     for (const Actor& a : actors) {
         if (a.draw_kind != 0) continue;  // 2: nur Lage ($8FC6EF); 4: eigene Routine $8FC801, nicht nachgebaut

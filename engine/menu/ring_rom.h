@@ -7,8 +7,8 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
-#include <span>
 #include <string_view>
+#include "core/span.h"
 
 #include "core/bytes.h"
 #include "core/item_tables.h"
@@ -82,7 +82,7 @@ public:
     RingEntry entry(std::uint16_t id) const;   // $8E8000
     std::string_view name(const RingEntry& entry) const;
     // Worttabelle $8088A3, Amplitude $100
-    std::span<const std::int16_t, 256> sine() const { return sine_; }
+    evermore::span<const std::int16_t, 256> sine() const { return sine_; }
 
     // Waffen: x ist der Parameter 2 bis $1A, bei den Sätzen auch $1A + geladene Munition
     RamFlag weapon_owned(std::uint16_t x) const;           // $C5000A, $C50026

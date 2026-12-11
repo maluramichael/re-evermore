@@ -340,7 +340,7 @@ TextStop text_draw(TextWindow& w, const Font& font, const std::vector<std::uint8
     return tw.run(stops);
 }
 
-void text_draw_grid(TextWindow& w, const Font& font, std::span<const std::uint8_t> codes, int cols) {
+void text_draw_grid(TextWindow& w, const Font& font, evermore::span<const std::uint8_t> codes, int cols) {
     if (cols <= 0) return;
     const int line_w = w.width * 8 - 2 * w.margin;  // $0E
     const int cell_w = line_w / cols;               // $32

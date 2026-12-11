@@ -8,10 +8,10 @@
 #include <chrono>
 #include <exception>
 #include <filesystem>
-#include <format>
 #include <memory>
 #include <string>
 #include <vector>
+#include "core/format.h"
 
 #include "autopilot/autopilot.h"
 #include "autopilot/record.h"
@@ -96,11 +96,11 @@ int fly(const Options& o, std::vector<std::uint8_t> rom) {
     for (const std::string& gap : r.known) log_line("Autopilot: bekannte Lücke: " + gap);
     for (const std::string& gap : r.stale) log_line("Autopilot: Lücke geschlossen, aus der Route streichen: " + gap);
     if (!r.failure.empty()) log_line("Autopilot: " + r.failure + "\n" + r.state);
-    log_line(std::format("Autopilot: {} nach {} Bildern in {:.1f} s, god mode griff {} Mal ein",
-                         r.stopped   ? "abgebrochen"
-                         : r.clean() ? "durchgespielt"
-                                     : "nicht bestanden",
-                         r.frames, r.seconds, r.spared));
+    log_line(evermore::format("Autopilot: {} nach {} Bildern in {:.1f} s, god mode griff {} Mal ein",
+                              r.stopped   ? "abgebrochen"
+                              : r.clean() ? "durchgespielt"
+                                          : "nicht bestanden",
+                              r.frames, r.seconds, r.spared));
     return r.stopped || r.clean() ? 0 : 1;
 }
 

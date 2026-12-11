@@ -6,9 +6,9 @@
 #include <functional>
 #include <memory>
 #include <optional>
-#include <span>
 #include <string>
 #include <vector>
+#include "core/span.h"
 
 #include "game/menu_ui.h"
 
@@ -66,7 +66,7 @@ public:
     void run(Window& window, double quit_after);
     // Spielt kopflos (game/headless.h) nacheinander bis zu jedem Bild in frames (aufsteigend) und gibt dessen Bild an
     // save (-shot-at, -shots). false, wenn eins nicht kommt oder save false meldet.
-    bool shoot(std::span<const int> frames, const std::function<bool(int frame, const Image&)>& save);
+    bool shoot(evermore::span<const int> frames, const std::function<bool(int frame, const Image&)>& save);
 
 private:
     bool read_keys(const SessionOptions& o, std::string& error);

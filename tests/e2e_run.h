@@ -10,9 +10,9 @@
 #include <map>
 #include <memory>
 #include <optional>
-#include <span>
 #include <string>
 #include <vector>
+#include "core/span.h"
 
 #include "core/bytes.h"
 #include "e2e_fight.h"
@@ -58,7 +58,7 @@ struct TitleLag {
 };
 
 // Spielzustand der Szene als WRAM-Abbild, soweit sie einen führt (Vorspann: Speicher der VM, Karte mit Spielerfigur).
-std::span<const std::uint8_t> scene_memory(const evermore::game::Scene& s);
+evermore::span<const std::uint8_t> scene_memory(const evermore::game::Scene& s);
 
 // Takt zwischen den Prüfpunkten: INIDISP jedes Bilds gegen trace.csv (Helligkeit und Austastung zeigen Blenden und
 // Szenenwechsel), je Szene das erste abweichende Bild und die Zahl der Bilder. Nur Bericht.
@@ -165,7 +165,7 @@ private:
     void feed_rng(script::Vm& vm);
     // Wegsuche der Leerlaufschleife: so weit wie im Original, wo der Mitschnitt des Kampfs das Bild hat, im Dschungel
     // so oft wie dort gezählt, sonst wie im Spiel eine Runde.
-    bool search(std::span<const std::uint8_t> wram, int done) const;
+    bool search(evermore::span<const std::uint8_t> wram, int done) const;
     static evermore::game::GameSetup setup(evermore::game::IntroSeam seam, PassSeam map_seam, SearchSeam search_seam);
     evermore::game::GameSetup own_setup(evermore::game::IntroSeam seam);
     std::unique_ptr<evermore::game::Scene> seamed(std::unique_ptr<evermore::game::FieldStage> stage);
@@ -217,7 +217,7 @@ struct E2eData {
 bool load_e2e_data(const std::string& rom_dir, E2eData& d);
 // Prüfnaht (game/flow.h, IntroSeam): der Vorspann bekommt Bildtakt $0F38 und Durchlaufzähler $0B19 des Originals an
 // Prüfpunkt 20, sonst alles aus der eigenen Übergabe. Den Zähler liest auf Karte 70 das Blinken beim Laden ($8F953F).
-evermore::game::IntroSeam title_phase_seam(std::span<const std::uint8_t> original);
+evermore::game::IntroSeam title_phase_seam(evermore::span<const std::uint8_t> original);
 // Läuft bis zum Prüfpunkt c; target ist das eigene Bild, das ihn zeigt. false, wenn der Ablauf nicht hinkommt.
 bool run_to_checkpoint(E2eRun& run, const E2eData& d, const Checkpoint& c, int& target);
 

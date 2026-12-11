@@ -2,8 +2,8 @@
 
 #include <algorithm>
 #include <cstdlib>
-#include <format>
 #include <vector>
+#include "core/format.h"
 
 #include "autopilot/map_picture.h"
 #include "core/bytes.h"
@@ -246,7 +246,7 @@ std::optional<Image> Pilot::map_image(const game::Flow& flow) {
 
 bool Pilot::plan(const ScriptMap& map, std::uint16_t player) {
     if (!tables_) tables_ = read_movement_tables(data_.rom());
-    const std::span<const std::uint8_t> mem = map.script().mem;
+    const evermore::span<const std::uint8_t> mem = map.script().mem;
     const MoveBounds bounds{peek_u16(mem, script::kMoveBounds), peek_u16(mem, script::kMoveBounds + 2),
                             peek_u16(mem, script::kMoveBounds + 4), peek_u16(mem, script::kMoveBounds + 6)};
     const CollisionGrid grid = map.grid();
@@ -282,8 +282,8 @@ Buttons Pilot::go(const game::Flow& flow) {
     if (path_.empty() || go_still_ >= kReplanAfter) {
         go_still_ = 0;
         if (!plan(*map, player)) {
-            failure_ = std::format("kein Weg von {},{} nach {},{} auf Karte {}", x, y, goal_.x, goal_.y,
-                                   flow.scene().info().map);
+            failure_ = evermore::format("kein Weg von {},{} nach {},{} auf Karte {}", x, y, goal_.x, goal_.y,
+                                        flow.scene().info().map);
             return std::nullopt;
         }
     }

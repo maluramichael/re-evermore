@@ -3,8 +3,8 @@
 // gewählte Ziel, der wippende Pfeil darüber und der Name für die Titelzeile. Ein Schritt ist ein Videobild, die
 // Hauptschleife steht. Die Leerlaufschleife $8F97C8, die das Original dabei weiter ruft, fehlt wie sonst im Ring.
 #include <cstdint>
-#include <span>
 #include <vector>
+#include "core/span.h"
 
 #include "core/bytes.h"
 #include "sprite/anim.h"
@@ -29,9 +29,9 @@ public:
     explicit FieldTarget(Bytes rom) : rom_(rom) {}
 
     // Pfeil laden und das letzte Ziel ($05AF), sonst den ersten Kandidaten wählen; false ohne Kandidaten.
-    bool start(std::span<std::uint8_t> wram);
+    bool start(evermore::span<std::uint8_t> wram);
     // Tasten aus $0104: links und oben voriges, rechts und unten nächstes Ziel, Y zurück, B wählt.
-    Step step(std::span<std::uint8_t> wram, std::uint16_t held);
+    Step step(evermore::span<std::uint8_t> wram, std::uint16_t held);
     // Ein Takt der Pfeilanimation und der Pfeil über dem Ziel ($8C8C2D, $8C8C39).
     std::vector<SpriteDraw> draws(Bytes wram);
     // Name des Ziels aus seinem Werteblock, mit der abschließenden Null.

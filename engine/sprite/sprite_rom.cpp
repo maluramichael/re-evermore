@@ -76,7 +76,7 @@ std::array<std::uint16_t, 15> SpriteRom::obj_palette(std::uint16_t ptr) const {
     return c;
 }
 
-LargeSlotTables read_large_slot_tables(std::span<const std::uint8_t> rom) {
+LargeSlotTables read_large_slot_tables(evermore::span<const std::uint8_t> rom) {
     const SpriteRom r(rom);
     LargeSlotTables t;
     for (std::uint32_t s = 0; s < LargeSlotTables::kEntries; ++s) {

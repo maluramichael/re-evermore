@@ -6,8 +6,8 @@
 // Braucht dieselben Mitschnitte wie tests/test_e2e.cpp, dazu den des Kampfs (fight/s7): er führt die Wegsuche der
 // Leerlaufschleife, ohne ihn fallen die Roboter nicht wie im Original.
 #include <cstdio>
-#include <format>
 #include <string>
+#include "core/format.h"
 
 #include "check.h"
 #include "core/bytes.h"
@@ -44,7 +44,7 @@ std::string slots(Bytes wram) {
     std::string out;
     for (std::size_t i = script::kList; i + 1 < wram.size() && peek_u16(wram, i) != 0; i += 2) {
         const std::size_t slot = peek_u16(wram, i);
-        out += std::format(" ${:02X}{:04X}/{}", wram[slot + 2], peek_u16(wram, slot), peek_u16(wram, slot + 3));
+        out += evermore::format(" ${:02X}{:04X}/{}", wram[slot + 2], peek_u16(wram, slot), peek_u16(wram, slot + 3));
     }
     return out;
 }
@@ -66,8 +66,8 @@ std::string play_to_control(E2eRun& run) {
     if (!run.halt().empty()) return "Skript hält an: " + run.halt();
     const ScriptMap* map = map_of(run);
     if (!map) return "der Ablauf hat die Karte verlassen";
-    return std::format("nach {} Bildern keine Ruhe auf Karte {}: Karte {}, Skripte{}", kMaxFrames, kJungleMap,
-                       map->map(), slots(map->script().mem));
+    return evermore::format("nach {} Bildern keine Ruhe auf Karte {}: Karte {}, Skripte{}", kMaxFrames, kJungleMap,
+                            map->map(), slots(map->script().mem));
 }
 
 }  // namespace
@@ -94,7 +94,7 @@ EVERMORE_TEST_DATA(playthrough_from_victory_to_jungle) {
     for (int i = 0; i < kWalkFrames; ++i) run.step_with(static_cast<std::uint16_t>(Pad::Left));
     const std::uint16_t after = peek_u16(map_of(run)->script().mem, test::kWramBoyX);
     check(run.halt().empty() && after < before,
-          std::format("der Junge läuft auf Tastendruck: x {} nach {}", before, after));
+          evermore::format("der Junge läuft auf Tastendruck: x {} nach {}", before, after));
     const FieldActors& figures = map_of(run)->actors();
     std::printf("     Zweige ohne Nachbau: %d, zuletzt %s\n", figures.unsupported(),
                 figures.last_unsupported().c_str());

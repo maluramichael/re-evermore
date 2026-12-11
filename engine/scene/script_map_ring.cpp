@@ -76,7 +76,7 @@ void ScriptMap::ring_frame(const menu::RingStep& step, bool opened) {
     standing_frame(draws, step.drawn);
 }
 
-void ScriptMap::standing_frame(std::span<const SpriteDraw> draws, bool compose_figures) {
+void ScriptMap::standing_frame(evermore::span<const SpriteDraw> draws, bool compose_figures) {
     actors_.follow_camera(vm_);
     sync_field_camera();
     FieldSnes& map_out = out_.map();

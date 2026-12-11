@@ -87,7 +87,7 @@ std::vector<SpriteDraw> RingSnes::draws(const FieldRing& ring, Bytes wram, bool 
 
 void RingSnes::restore(const Field& field, Bytes wram, MapSnes& out) const {
     out.map().queue_colors(static_cast<int>(kMapFirst),
-                           std::span(field.palette).subspan(kMapFirst, kDimEnd - kMapFirst));
+                           evermore::span(field.palette).subspan(kMapFirst, kDimEnd - kMapFirst));
     ObjColorUpload obj{ObjPaletteSnes::kFirstColor, {obj_before_.begin(), obj_before_.end()}};
     obj.colors[kChargeColorIndex - ObjPaletteSnes::kFirstColor] = peek_u16(wram, kChargeColor);
     out.queue_colors({obj});

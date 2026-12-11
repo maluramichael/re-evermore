@@ -40,7 +40,7 @@ re::menu::Hooks menu_hooks(std::function<void(const char*)> act) {
 constexpr const char* kIds[] = {"display_mode", "borders",  "integer_scale", "widescreen", "hud_position", "ui_size",
                                 "menu_key",     "god_mode", "speed",         "info",       "game_language"};
 
-std::vector<const char*> language_names(std::span<const TextLanguage> languages) {
+std::vector<const char*> language_names(evermore::span<const TextLanguage> languages) {
     std::vector<const char*> names = debug::default_languages();
     for (const TextLanguage& l : languages) names.push_back(l.name);
     return names;

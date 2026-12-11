@@ -192,7 +192,7 @@ void close_message_window(Vm& vm, ScriptHost& host) {
     host.clear_text();
 }
 
-std::array<std::string, 0x30> character_names(std::span<const std::uint8_t> mem) {
+std::array<std::string, 0x30> character_names(evermore::span<const std::uint8_t> mem) {
     constexpr std::size_t kNameBytes = kDogName - kBoyName;
     std::array<std::string, 0x30> names;
     const std::uint16_t at[] = {kBoyName, kDogName};

@@ -4,7 +4,7 @@
 
 namespace evermore::audio {
 
-void SampleBuffer::push(std::span<const std::int16_t> lr) {
+void SampleBuffer::push(evermore::span<const std::int16_t> lr) {
     std::scoped_lock lock(mutex_);
     data_.insert(data_.end(), lr.begin(), lr.end());
     if (data_.size() > capacity_ * 2)

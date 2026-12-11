@@ -8,9 +8,9 @@
 #include <array>
 #include <cstdint>
 #include <functional>
-#include <span>
 #include <utility>
 #include <vector>
+#include "core/span.h"
 
 #include "scene/script_map.h"
 
@@ -40,7 +40,7 @@ public:
     // (ein WRAM-Abzug enthält beides).
     // slot: statt des neuen Spiels ein geladener Spielstand (restore_slot), der Lader von dessen Karte und das
     // Kartenskript wie bei jedem Kartenwechsel; endet, wenn dieses Skript fertig ist.
-    IntroScene(Bytes rom, RoomLookup rooms, std::span<const std::uint8_t> memory, const PpuState& before,
+    IntroScene(Bytes rom, RoomLookup rooms, evermore::span<const std::uint8_t> memory, const PpuState& before,
                int load_frame = kOracleLoadFrame, const FieldCarry* carry = nullptr, const SaveSlot* slot = nullptr);
     // Speicher der VM nach Titel und Namenseingabe, wenn kein Abzug vorliegt: Flag $492 ohne Spielstand, Kamera wie am
     // Ende der Titelszene (Abzug Prüfpunkt 20: $BF, $59, $242B = $200, $242F = $10).
@@ -65,7 +65,7 @@ private:
     void pass_begins() override {
         if (on_pass) on_pass(*this);
     }
-    void keep_previous_grid(std::span<const std::uint8_t> bank7f);
+    void keep_previous_grid(evermore::span<const std::uint8_t> bank7f);
 
     std::uint32_t first_pass_tick_ = 0;
     int slot_map_ = -1;  // Karte des geladenen Spielstands, sonst -1

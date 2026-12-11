@@ -3,7 +3,7 @@
 #include "text/dialogue.h"
 #include "text/language.h"
 
-#include <format>
+#include "core/format.h"
 
 #include "core/bytes.h"
 #include "script/main_loop.h"
@@ -53,7 +53,7 @@ std::uint32_t Vm::unpack(std::uint32_t packed) {
 }
 
 void Vm::fail(const std::string& what) {
-    if (error.empty()) error = std::format("{} bei ${:06X}, Slot ${:04X}", what, pc_, slot_);
+    if (error.empty()) error = evermore::format("{} bei ${:06X}, Slot ${:04X}", what, pc_, slot_);
 }
 
 std::uint8_t Vm::fetch8() {
@@ -84,7 +84,7 @@ std::uint32_t Vm::fetch24() {
     return lo | static_cast<std::uint32_t>(fetch8()) << 16;
 }
 
-std::uint16_t random_step(std::span<std::uint8_t> mem, bool& carry) {
+std::uint16_t random_step(evermore::span<std::uint8_t> mem, bool& carry) {
     const auto r = [&](unsigned at) { return read_u16(mem, kRng + at); };
     const auto step = [&](unsigned src, unsigned inc, unsigned add) {
         std::uint32_t a = r(src);
@@ -210,7 +210,7 @@ bool Vm::slot_ready(std::uint16_t y) {
             mem[y + kSlotArg + 1u] = mem[kCamY];
             return false;
         default:
-            fail(std::format("Slotzustand ${:04X}", r16(y + kSlotState)));
+            fail(evermore::format("Slotzustand ${:04X}", r16(y + kSlotState)));
             return false;
     }
 }
@@ -316,7 +316,7 @@ bool Vm::step() {
         return go_on;
     }
     pc_ = at;
-    fail(std::format("Befehl ${:02X} ohne Nachbau", op));
+    fail(evermore::format("Befehl ${:02X} ohne Nachbau", op));
     return false;
 }
 

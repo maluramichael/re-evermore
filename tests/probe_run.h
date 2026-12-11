@@ -10,11 +10,11 @@
 #include <fstream>
 #include <map>
 #include <memory>
-#include <span>
 #include <sstream>
 #include <string>
 #include <utility>
 #include <vector>
+#include "core/span.h"
 
 #include "core/bytes.h"
 #include "e2e_trace.h"
@@ -95,12 +95,12 @@ struct Poke {
 class ProbeRun {
 public:
     ProbeRun(const game::GameData& data, const Recording& rec, int map, int entry, std::vector<Poke> pokes,
-             std::span<const std::uint8_t> wram, const PpuState& base)
+             evermore::span<const std::uint8_t> wram, const PpuState& base)
         : rec_(rec),
           pokes_(std::move(pokes)),
           stage_(std::make_unique<game::FieldStage>(data, *data.room(map), entry, wram, base)) {
         stage_->set_pass_seam([this](script::Vm& vm) { before_figures(vm); },
-                              [this](std::span<const std::uint8_t> w, int done) { return searches(w, done); });
+                              [this](evermore::span<const std::uint8_t> w, int done) { return searches(w, done); });
     }
     bool playable() const { return stage_->actors() != nullptr; }
     game::FieldStage& stage() { return *stage_; }
@@ -130,7 +130,7 @@ private:
         return it == rec_.search.end() ? nullptr : &it->second;
     }
     // So viele Runden wie im Original; ohne search.txt, bis Zeiger und Zufall stehen wie am Bildende.
-    bool searches(std::span<const std::uint8_t> wram, int done) const {
+    bool searches(evermore::span<const std::uint8_t> wram, int done) const {
         const std::uint16_t tick = peek_u16(wram, script::kTick);
         if (const IdleSearch* s = search_of(tick)) return done < s->rounds;
         const auto it = rec_.last.find(tick);

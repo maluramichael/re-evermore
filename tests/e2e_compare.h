@@ -3,8 +3,8 @@
 // mit den benannten Abweichungen (kE2eAllowed, kE2eAllowedPixels in e2e_compare.cpp) und den Abzügen der Engine.
 #include <cstddef>
 #include <filesystem>
-#include <span>
 #include <string>
+#include "core/span.h"
 
 #include "e2e_trace.h"
 #include "gfx/ppu.h"
@@ -29,6 +29,6 @@ struct Result {
 Result compare(const PpuState& got, const Checkpoint& c, const std::filesystem::path& out_dir);
 // EVERMORE_E2E_DUMP=1: Speicher jedes erreichten Prüfpunkts ablegen (Untersuchung von Abweichungen).
 bool dump_memory();
-void write_bytes(const std::filesystem::path& path, std::span<const std::byte> bytes);
+void write_bytes(const std::filesystem::path& path, evermore::span<const std::byte> bytes);
 
 }  // namespace evermore::test

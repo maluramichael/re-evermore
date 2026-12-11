@@ -16,9 +16,9 @@
 #include <filesystem>
 #include <map>
 #include <memory>
-#include <span>
 #include <string>
 #include <vector>
+#include "core/span.h"
 
 #include "check.h"
 #include "core/bytes.h"
@@ -40,7 +40,7 @@ std::filesystem::path oracle_root(const std::string& rom_dir) {
     return evermore::test::dump_dir(rom_dir, "EVERMORE_ORACLE", "oracle");
 }
 
-std::uint16_t word(std::span<const std::uint8_t> v, std::size_t byte) {
+std::uint16_t word(evermore::span<const std::uint8_t> v, std::size_t byte) {
     return read_u16(v, byte);
 }
 
@@ -121,7 +121,8 @@ int compare_cgram(const Room& room, const PpuState& got, const PpuState& want, b
 // Tilemap-Fenster: frisch gefüllt, Bank $7F aus dem Abzug. Das VRAM am Bildende hat das Streaming des Vorbilds (DMA
 // im NMI), also die Scrollwerte vom Bildanfang: die Register des Orakels (10 Bit), auf die Kartenkoordinate der
 // Schatten ergänzt. Zählt die abweichenden Einträge im 17 x 15-Fenster beider Ebenen.
-int compare_tilemap_window(const Room& room, std::span<const std::uint8_t> wram, const PpuState& want, int& cells) {
+int compare_tilemap_window(const Room& room, evermore::span<const std::uint8_t> wram, const PpuState& want,
+                           int& cells) {
     Field moved(room);
     moved.restore_from_wram(wram);
     auto full = [](std::uint16_t shadow, std::uint16_t reg) {
@@ -152,8 +153,8 @@ int compare_tilemap_window(const Room& room, std::span<const std::uint8_t> wram,
 }
 
 // HUD: Kasten (3 x 10 Einträge), HUD-Zeichen, CGRAM 8-15, BG3-Register und BG3 auf dem Hauptschirm.
-void check_hud(const std::string& name, std::span<const std::uint8_t> wram, const PpuState& got, const PpuState& want,
-               OracleTally& tally) {
+void check_hud(const std::string& name, evermore::span<const std::uint8_t> wram, const PpuState& got,
+               const PpuState& want, OracleTally& tally) {
     const PpuRegs &g = got.regs, &w = want.regs;
     int bad = 0;
     const int col = word(wram, kWramHudCol), row = word(wram, kWramHudRow);
@@ -185,7 +186,7 @@ void check_hud(const std::string& name, std::span<const std::uint8_t> wram, cons
 // Ein Prüfpunkt: Szene aus dem WRAM des Abzugs aufbauen und Zeichen, CGRAM, Register, Tilemap-Fenster und HUD
 // gegen den Abzug vergleichen.
 void check_checkpoint(const std::string& name, int map, const Room& room, const HudAssets& hud,
-                      std::span<const std::uint8_t> wram, const PpuState& want, OracleTally& tally) {
+                      evermore::span<const std::uint8_t> wram, const PpuState& want, OracleTally& tally) {
     Field field(room);
     field.restore_from_wram(wram);
     FieldSnes out(field);

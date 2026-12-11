@@ -7,8 +7,8 @@
 #include <cstdint>
 #include <memory>
 #include <optional>
-#include <span>
 #include <vector>
+#include "core/span.h"
 
 #include "game/game_data.h"
 #include "game/scene.h"
@@ -39,7 +39,7 @@ public:
     FieldStage(const Room& room, const Start& start);
     // Einstieg aus einem Orakel-Abzug (wie tests/test_field.cpp): ohne laufendes Skript als Spiel, sonst als
     // Kartenansicht, deren Bild (Register, BG3, Figuren) wie in base bleibt. data muss länger leben als die Szene.
-    FieldStage(const GameData& data, const Room& room, int frame, std::span<const std::uint8_t> wram,
+    FieldStage(const GameData& data, const Room& room, int frame, evermore::span<const std::uint8_t> wram,
                const PpuState& base);
     // Übernahme nach einem Skript im Spieltakt (Ende des Vorspanns): Spielzustand (Speicher der VM), Karte und
     // Ausgabe aus carry; ohne Karte darin wie aus einem Abzug gelesen. nullptr, wenn der Zustand nicht lesbar ist
@@ -56,7 +56,7 @@ public:
     std::optional<Image> wide_picture(const WideSpec& spec, std::uint8_t hidden_layers) const override;
     SceneInfo info() const override;
     int song() const override;
-    std::span<const SoundCommand> sounds() const override;
+    evermore::span<const SoundCommand> sounds() const override;
     // Nur nach dem Game Over: Neustart oder Namenseingabe mit neuem Spiel.
     SceneExit exit() const override;
     // Nur für Retry: Spielzustand und SNES-Ausgabe für Namenseingabe und neues Spiel (game/scene_carry.h).
@@ -74,7 +74,7 @@ public:
     const FieldActors* actors() const { return play_ ? &play_->actors() : nullptr; }
     FieldActors* actors() { return play_ ? &play_->actors() : nullptr; }
     // Spielzustand (Speicher der Skript-VM) im Spiel, sonst leer.
-    std::span<const std::uint8_t> wram() const;
+    evermore::span<const std::uint8_t> wram() const;
     // Das Spiel mit seiner Skript-VM, nullptr in der Kartenansicht.
     const ScriptMap* script_map() const { return play_.get(); }
     // Prüfnähte (scene/script_map.h), auch für Schnappschüsse.

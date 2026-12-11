@@ -8,9 +8,9 @@
 #include <cstdint>
 #include <memory>
 #include <optional>
-#include <span>
 #include <string>
 #include <vector>
+#include "core/span.h"
 
 #include "gfx/image.h"
 #include "gfx/ppu.h"
@@ -89,7 +89,7 @@ public:
     // Schnappschuss das passende Lied hat.
     virtual int song() const = 0;
     // Alle Kommandos an den Soundtreiber seit Beginn der Szene, in Reihenfolge (der Ablauf schickt die neuen weiter).
-    virtual std::span<const SoundCommand> sounds() const { return {}; }
+    virtual evermore::span<const SoundCommand> sounds() const { return {}; }
     virtual SceneExit exit() const = 0;
     // Übergabe an die nächste Szene, wenn exit() sie verlangt; nullptr: nichts (Einschaltzustand).
     virtual std::shared_ptr<const SceneCarry> carry() const { return nullptr; }

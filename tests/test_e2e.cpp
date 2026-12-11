@@ -29,11 +29,11 @@
 #include <array>
 #include <cstdio>
 #include <filesystem>
-#include <format>
-#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
+#include "core/format.h"
+#include "core/span.h"
 
 #include "check.h"
 #include "core/bytes.h"
@@ -126,7 +126,7 @@ const OpenCheckpoints* open_entry(int number) {
 }
 
 // Name des Hundes ($2234) wie an Prüfpunkt 20 des Originals.
-void check_dog_name(const E2eRun& run, std::span<const std::uint8_t> want) {
+void check_dog_name(const E2eRun& run, evermore::span<const std::uint8_t> want) {
     constexpr std::size_t kDogName = 0x2234, kBytes = 8;  // "The Dog" mit 0
     const SceneCarry* carry = run.name_carry();
     check(carry && carry->memory.size() > kDogName + kBytes &&
@@ -141,17 +141,17 @@ void check_dog_name(const E2eRun& run, std::span<const std::uint8_t> want) {
 // der Mitschnitt. Der Versatz ändert die Schrittweiten ((Operand + $0F38) >> 2) und damit, wann Figuren ankommen; er
 // hängt im Original an der Spielereingabe (wann START kommt), darum gleicht ihn die Prüfnaht an (title_phase_seam).
 // Geprüft wird die Übergabe vor der Naht.
-void check_title_phase(const E2eRun& run, std::span<const std::uint8_t> want, Bytes rom) {
+void check_title_phase(const E2eRun& run, evermore::span<const std::uint8_t> want, Bytes rom) {
     const SceneCarry* carry = run.name_carry();
     if (!carry || carry->memory.size() < script::kWramSize) return check(false, "Übergabe der Namenseingabe");
-    const auto ticks = [](std::span<const std::uint8_t> m) { return peek_u32(m, script::kTick); };
+    const auto ticks = [](evermore::span<const std::uint8_t> m) { return peek_u32(m, script::kTick); };
     const std::uint32_t extra = ticks(carry->memory) - ticks(want);
     const MovementTables tables = read_movement_tables(rom);
     std::uint8_t phase = want[kWramFigurePhase];
     for (std::uint32_t i = 0; i < extra % 4; ++i) phase = next_phase(tables, phase);
     check(carry->memory[kWramFigurePhase] == phase,
-          std::format("Bildtakt $0F38 der Übergabe {} = Original {} um {} mehr gerechnete Takte des Titels weiter",
-                      carry->memory[kWramFigurePhase], want[kWramFigurePhase], extra));
+          evermore::format("Bildtakt $0F38 der Übergabe {} = Original {} um {} mehr gerechnete Takte des Titels weiter",
+                           carry->memory[kWramFigurePhase], want[kWramFigurePhase], extra));
 }
 
 // Was ein Prüfpunkt bedeutet: Pflicht (rot bei jeder Abweichung außer in kE2eOpen) oder nur Bericht.
@@ -175,13 +175,13 @@ bool jungle_required(const Checkpoint& c, const E2eRun& run) {
 void judge(const Checkpoint& c, const E2eRun& run, int target, const Result& r, const std::string& scene_name) {
     const bool same = r.bad_pixels == 0;
     const std::string label =
-        std::format("{:02}-{} (Bild {}{})", c.number, c.name, c.frame,
-                    target == c.frame ? std::string() : std::format(", im Takt eigenes Bild {}", target));
+        evermore::format("{:02}-{} (Bild {}{})", c.number, c.name, c.frame,
+                         target == c.frame ? std::string() : evermore::format(", im Takt eigenes Bild {}", target));
     const std::string pixels =
         same ? std::string("gleich")
-             : std::format(
-                   "{} Pixel anders in x {}-{}, y {}-{}{}", r.bad_pixels, r.x0, r.x1, r.y0, r.y1,
-                   r.counted_pixels == r.bad_pixels ? std::string() : std::format(" (gezählt {})", r.counted_pixels));
+             : evermore::format("{} Pixel anders in x {}-{}, y {}-{}{}", r.bad_pixels, r.x0, r.x1, r.y0, r.y1,
+                                r.counted_pixels == r.bad_pixels ? std::string()
+                                                                 : evermore::format(" (gezählt {})", r.counted_pixels));
     const std::string text =
         label + " in " + scene_name + ": " + pixels + (r.memory.text.empty() ? "" : ";" + r.memory.text);
     const bool passes = r.counted_pixels == 0 && !r.memory.counted;
@@ -193,13 +193,15 @@ void judge(const Checkpoint& c, const E2eRun& run, int target, const Result& r, 
         if (fight_picture_required(c, run) && c.number >= kE2eFlightFrom && c.number <= kE2eFlightTo)
             check(!r.memory.counted, label + ": Register, VRAM, CGRAM und OAM gleich, Pflicht");
         if (fight_picture_required(c, run) && c.number <= kE2eHudRowsUpTo)
-            check(r.hud_bytes == 0, std::format("{}: HP- und Ladezeile byte-gleich ({} anders)", label, r.hud_bytes));
+            check(r.hud_bytes == 0,
+                  evermore::format("{}: HP- und Ladezeile byte-gleich ({} anders)", label, r.hud_bytes));
         return;
     }
     if (c.number >= kE2ePixelsFrom && c.number <= kE2ePixelsTo)
         check(r.counted_pixels == 0, label + ": Bild pixelgleich, Pflicht");
     if (const OpenCheckpoints* o = open_entry(c.number)) {
-        check(!passes, text + (passes ? " (jetzt gleich: aus kE2eOpen nehmen)" : std::format(" (offen: {})", o->why)));
+        check(!passes,
+              text + (passes ? " (jetzt gleich: aus kE2eOpen nehmen)" : evermore::format(" (offen: {})", o->why)));
         return;
     }
     check(passes, text);
@@ -214,7 +216,7 @@ struct Tally {
 void check_map_records(const Checkpoint& c, const Scene& s) {
     constexpr std::size_t kFrom = 0x13C11, kTo = 0x13C1F;  // $7F:3C11 bis $7F:3C1E
     std::vector<std::uint8_t> want;
-    const std::span<const std::uint8_t> got = scene_memory(s);
+    const evermore::span<const std::uint8_t> got = scene_memory(s);
     check(evermore::test::read_file(c.dir / "wram.bin", want) && want.size() >= kTo && got.size() >= kTo &&
               std::equal(want.begin() + kFrom, want.begin() + kTo, got.begin() + kFrom),
           c.name + ": Kartensätze ab $7F:3C11 wie im Original");
@@ -234,7 +236,8 @@ void visit(E2eRun& run, const E2eData& d, const Checkpoint& c, const std::filesy
     if (c.number == evermore::test::kSongLoadCheckpoint && !d.intro_clock.knows_song_loads())
         return skip(c.name + ": liegt in einem Liedwechsel, ops.txt neben passes.txt fehlt");
     const Result r = compare(run.picture(), c, out_dir);
-    if (dump_memory()) write_bytes(out_dir / (c.dir.filename().string() + ".wram"), std::as_bytes(scene_memory(s)));
+    if (dump_memory())
+        write_bytes(out_dir / (c.dir.filename().string() + ".wram"), evermore::as_bytes(scene_memory(s)));
     tally.exact += r.bad_pixels == 0;
     judge(c, run, target, r, s.name());
     if (c.number == kE2eMapRecordsAt && jungle_required(c, run)) check_map_records(c, s);
@@ -243,20 +246,20 @@ void visit(E2eRun& run, const E2eData& d, const Checkpoint& c, const std::filesy
 // Karte 70 Takt für Takt (nur mit dem Mitschnitt der Durchläufe).
 void check_field_clock(const E2eRun& run) {
     check(run.field_ticks() > 0 && run.field_bad() == 0,
-          std::format("Karte 70 Takt für Takt: Figur und Kamera in {} von {} Durchläufen wie trace.csv{}",
-                      run.field_ticks() - run.field_bad(), run.field_ticks(),
-                      run.field_bad() ? "; zuerst " + run.field_first() : ""));
+          evermore::format("Karte 70 Takt für Takt: Figur und Kamera in {} von {} Durchläufen wie trace.csv{}",
+                           run.field_ticks() - run.field_bad(), run.field_ticks(),
+                           run.field_bad() ? "; zuerst " + run.field_first() : ""));
     check(run.trigger_frame() == kE2eContainerFrame && run.trigger_script() == kE2eContainerScript,
-          std::format("Knopfauslöser des Behälters in Bild {} mit Skript ${:04X} erkannt (Orakel: {}, ${:04X})",
-                      run.trigger_frame(), run.trigger_script(), kE2eContainerFrame, kE2eContainerScript));
+          evermore::format("Knopfauslöser des Behälters in Bild {} mit Skript ${:04X} erkannt (Orakel: {}, ${:04X})",
+                           run.trigger_frame(), run.trigger_script(), kE2eContainerFrame, kE2eContainerScript));
 }
 
 // Dschungel Takt für Takt.
 void check_jungle_clock(const E2eRun& run, const evermore::test::JungleCheck& jungle, bool complete) {
     if (!jungle.loaded()) return;
     const int same = jungle.passes() - jungle.bad();
-    const std::string text = std::format("Dschungel Takt für Takt: {} von {} Durchläufen wie passes.txt{}", same,
-                                         jungle.passes(), jungle.bad() ? "; zuerst " + jungle.first() : "");
+    const std::string text = evermore::format("Dschungel Takt für Takt: {} von {} Durchläufen wie passes.txt{}", same,
+                                              jungle.passes(), jungle.bad() ? "; zuerst " + jungle.first() : "");
     if (!complete) skip("Dschungel je Durchlauf nicht Pflicht: Prüfpunkte oder field/trace-s11 bis 133 fehlen");
     if (!complete || !run.has_fight() || !run.has_jungle() || !run.intro_handed_over()) {
         std::printf("     nicht Pflicht: %s\n", text.c_str());
@@ -264,13 +267,13 @@ void check_jungle_clock(const E2eRun& run, const evermore::test::JungleCheck& ju
     }
     check(jungle.passes() == kE2eJunglePasses && jungle.bad() == 0, text);
     check(jungle.ref_passes() == kE2eJungleRefPasses && jungle.ref_bad() == 0,
-          std::format("Halter des Jungen (+$3E) in {} von {} Durchläufen wie frames.bin{}",
-                      jungle.ref_passes() - jungle.ref_bad(), jungle.ref_passes(),
-                      jungle.ref_bad() ? "; zuerst " + jungle.ref_first() : ""));
+          evermore::format("Halter des Jungen (+$3E) in {} von {} Durchläufen wie frames.bin{}",
+                           jungle.ref_passes() - jungle.ref_bad(), jungle.ref_passes(),
+                           jungle.ref_bad() ? "; zuerst " + jungle.ref_first() : ""));
     check(jungle.shot_passes() == kE2eJungleShotPasses && jungle.shot_bad() == 0,
-          std::format("Geworfener Stock ($90DEBF): Effektliste in {} von {} Durchläufen wie frames.bin{}",
-                      jungle.shot_passes() - jungle.shot_bad(), jungle.shot_passes(),
-                      jungle.shot_bad() ? "; zuerst " + jungle.shot_first() : ""));
+          evermore::format("Geworfener Stock ($90DEBF): Effektliste in {} von {} Durchläufen wie frames.bin{}",
+                           jungle.shot_passes() - jungle.shot_bad(), jungle.shot_passes(),
+                           jungle.shot_bad() ? "; zuerst " + jungle.shot_first() : ""));
 }
 
 }  // namespace
@@ -306,14 +309,14 @@ EVERMORE_TEST_DATA(e2e_jungle_exit_matches_oracle) {
         if (!run_to_checkpoint(run, d, *c, target)) return check(false, c->name + ": erreicht");
         const Result r = compare(run.picture(), *c, out_dir);
         check(r.counted_pixels == 0 && !r.memory.counted,
-              std::format("{:02}-{} ab Prüfpunkt 128: {} Pixel anders;{}", c->number, c->name, r.counted_pixels,
-                          r.memory.text));
+              evermore::format("{:02}-{} ab Prüfpunkt 128: {} Pixel anders;{}", c->number, c->name, r.counted_pixels,
+                               r.memory.text));
     }
-    check(compared == kE2eJungleTo - kEntry, std::format("{} Prüfpunkte nach 128 verglichen", compared));
+    check(compared == kE2eJungleTo - kEntry, evermore::format("{} Prüfpunkte nach 128 verglichen", compared));
     check(run.halt().empty(), "keine Skript-VM hält an: " + run.halt());
     check(d.jungle.passes() == kE2eExitPasses && d.jungle.bad() == 0,
-          std::format("{} Durchläufe (verlangt {}), davon {} anders; zuerst {}", d.jungle.passes(), kE2eExitPasses,
-                      d.jungle.bad(), d.jungle.first()));
+          evermore::format("{} Durchläufe (verlangt {}), davon {} anders; zuerst {}", d.jungle.passes(), kE2eExitPasses,
+                           d.jungle.bad(), d.jungle.first()));
 }
 
 namespace {
@@ -324,11 +327,11 @@ void check_name(const E2eRun& run, const Checkpoint& c) {
     std::vector<std::uint8_t> want;
     const auto got = evermore::test::scene_memory(run.scene());
     if (!evermore::test::read_file(c.dir / "wram.bin", want) || want.size() < got.size() || got.empty()) return;
-    const auto name = std::span(want).subspan(kDogName);
+    const auto name = evermore::span(want).subspan(kDogName);
     const auto length = static_cast<std::size_t>(std::find(name.begin(), name.end(), 0) - name.begin());
     check(length > 0 &&
               std::equal(name.begin(), name.begin() + static_cast<std::ptrdiff_t>(length) + 1, got.begin() + kDogName),
-          std::format("{}: der Hund heißt wie im Original ({} Zeichen)", c.name, length));
+          evermore::format("{}: der Hund heißt wie im Original ({} Zeichen)", c.name, length));
 }
 
 // Weiter im Dorf (Karte 81): die Frage zum Speichern, das Speichermenü und der geschriebene Platz, Eingaben und
@@ -363,7 +366,7 @@ void village_and_save(E2eRun& run, E2eData& d, const GameData& data, const std::
             continue;
         }
         check(r.counted_pixels == 0,
-              std::format("{:02}-{}: {} Pixel anders;{}", c.number, c.name, r.counted_pixels, r.memory.text));
+              evermore::format("{:02}-{}: {} Pixel anders;{}", c.number, c.name, r.counted_pixels, r.memory.text));
         if (c.number == kNamed) check_name(run, c);  // ab hier steht der Name des Hundes in keinem Bild mehr
         if (c.number != kSavedAt) continue;
         // Klangoption, letzter Platz und Platz 1 samt Prüfsumme wie die SRAM des Originals.
@@ -377,8 +380,8 @@ void village_and_save(E2eRun& run, E2eData& d, const GameData& data, const std::
         std::size_t bad = 0, first = 0;
         for (std::size_t i = 1; i < end; ++i)
             if (got[i] != want[i] && bad++ == 0) first = i;
-        check(bad == 0,
-              std::format("Spielstand wie die SRAM des Originals: {} Byte anders, zuerst bei ${:03X}", bad, first));
+        check(bad == 0, evermore::format("Spielstand wie die SRAM des Originals: {} Byte anders, zuerst bei ${:03X}",
+                                         bad, first));
     }
     check(run.halt().empty(), "keine Skript-VM hält an: " + run.halt());
 }
@@ -430,12 +433,12 @@ EVERMORE_TEST_DATA(e2e_ambush_matches_oracle) {
         const Result r = compare(run.picture(), c, out_dir);
         // Der letzte liegt mitten im Laden der Karte 81 (schwarzes Bild): Register und CGRAM sind dort im Umbau.
         check(r.counted_pixels == 0 && (!r.memory.counted || c.number == kLoading),
-              std::format("{:02}-{}: {} Pixel anders;{}", c.number, c.name, r.counted_pixels, r.memory.text));
+              evermore::format("{:02}-{}: {} Pixel anders;{}", c.number, c.name, r.counted_pixels, r.memory.text));
     }
     check(run.halt().empty(), "keine Skript-VM hält an: " + run.halt());
     check(d.jungle.passes() == kPasses && d.jungle.bad() == 0,
-          std::format("{} Durchläufe (verlangt {}), davon {} anders; zuerst {}", d.jungle.passes(), kPasses,
-                      d.jungle.bad(), d.jungle.first()));
+          evermore::format("{} Durchläufe (verlangt {}), davon {} anders; zuerst {}", d.jungle.passes(), kPasses,
+                           d.jungle.bad(), d.jungle.first()));
 
     village_and_save(run, d, data, rom_dir, out_dir);
 }
@@ -456,8 +459,8 @@ EVERMORE_TEST_DATA(e2e_flow_matches_oracle) {
     check_dog_name(run, d.name_wram);
     check(run.intro_handed_over(), "Karte 70 bekommt die Übergabe des Vorspanns (Karte, Figuren, Textanzeige)");
     if (d.cps.back().number < kE2eJungleTo)
-        skip(std::format("Prüfpunkte {} bis {} fehlen (secret-of-evermore-re soe.slice, docs/slice.md)",
-                         d.cps.back().number + 1, kE2eJungleTo));
+        skip(evermore::format("Prüfpunkte {} bis {} fehlen (secret-of-evermore-re soe.slice, docs/slice.md)",
+                              d.cps.back().number + 1, kE2eJungleTo));
     std::printf("     erreicht: %d von %zu Prüfpunkten\n", tally.reached, d.cps.size());
     if (d.field_clock.empty())
         return skip(

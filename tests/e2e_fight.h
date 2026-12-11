@@ -5,9 +5,9 @@
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
-#include <span>
 #include <string>
 #include <vector>
+#include "core/span.h"
 
 #include "core/bytes.h"
 #include "fight_frames.h"
@@ -25,7 +25,7 @@ public:
     void pass(int frame, const std::vector<std::uint32_t>& got);
     // Die neuen Tonbefehle der Karte (all: alle bisher). Der laufende Durchlauf begann im Bild pass_original des
     // Originals und im eigenen Bild pass_own.
-    void sounds(std::span<const SoundCommand> all, int pass_original, int pass_own);
+    void sounds(evermore::span<const SoundCommand> all, int pass_original, int pass_own);
     void report() const;
 
 private:

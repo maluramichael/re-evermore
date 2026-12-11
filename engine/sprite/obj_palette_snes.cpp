@@ -20,7 +20,7 @@ void ObjPaletteSnes::load(int row, std::uint16_t ptr, bool forced_blank) {
     std::copy(colors.begin(), colors.end(), cgram.begin() + (first - kFirstColor));
 }
 
-void ObjPaletteSnes::queue(int first, std::span<const std::uint16_t> colors) {
+void ObjPaletteSnes::queue(int first, evermore::span<const std::uint16_t> colors) {
     if (queue_.size() >= kQueueEntries || first < kFirstColor || first > 255) {
         ++dropped_;
         return;
@@ -35,7 +35,7 @@ void ObjPaletteSnes::nmi() {
     queue_.clear();
 }
 
-void ObjPaletteSnes::map_load(std::span<const std::uint16_t> buffer) {
+void ObjPaletteSnes::map_load(evermore::span<const std::uint16_t> buffer) {
     cgram.fill(0);
     std::copy_n(buffer.begin(), std::min(buffer.size(), cgram.size()), cgram.begin());
 }

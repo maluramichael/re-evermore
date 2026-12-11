@@ -2,7 +2,6 @@
 
 #include <windows.h>
 
-#include <format>
 #include <fstream>
 #include <string>
 #include <vector>
@@ -87,11 +86,11 @@ std::wstring quoted(const std::filesystem::path& path) {
 
 // 398x224 auf 1920x1080: ganzzahlig hoch, dann flächig herunter (scharfe Kanten ohne Flimmern). BT.709 wie HD.
 std::wstring encode_args(int hz) {
-    return std::format(
-        L"-f rawvideo -pix_fmt bgra -s {}x{} -r {} -i - -vf "
-        L"scale=iw*5:ih*5:flags=neighbor,scale=1920:1080:flags=area:out_color_matrix=bt709,format=yuv420p "
-        L"-c:v libx264 -preset medium -crf 18 -colorspace bt709 -color_primaries bt709 -color_trc bt709 ",
-        kWide16By9, kSnesHeight, hz);
+    return L"-f rawvideo -pix_fmt bgra -s " + std::to_wstring(kWide16By9) + L"x" + std::to_wstring(kSnesHeight) +
+           L" -r " + std::to_wstring(hz) +
+           L" -i - -vf "
+           L"scale=iw*5:ih*5:flags=neighbor,scale=1920:1080:flags=area:out_color_matrix=bt709,format=yuv420p "
+           L"-c:v libx264 -preset medium -crf 18 -colorspace bt709 -color_primaries bt709 -color_trc bt709 ";
 }
 
 // Die Zieldatei und was neben ihr beim Aufnehmen liegt.
@@ -150,7 +149,7 @@ Result record(const game::GameData& data, Options options, const std::filesystem
 
     bool written = true;
     bool heard = false;  // im laufenden Logikbild kam Ton
-    options.audio = [&](std::span<const std::int16_t> lr) {
+    options.audio = [&](evermore::span<const std::int16_t> lr) {
         heard = !lr.empty();
         pcm.write(reinterpret_cast<const char*>(lr.data()), static_cast<std::streamsize>(lr.size_bytes()));
     };

@@ -10,7 +10,7 @@
 #include <array>
 #include <cstdint>
 #include <optional>
-#include <span>
+#include "core/span.h"
 
 #include "combat/data.h"
 #include "menu/ring.h"
@@ -30,20 +30,20 @@ public:
 
     bool active() const { return ring_.active(); }
     // Y oder X der Spielerroutine: die Anforderung für den Anfang des nächsten Durchlaufs ($05A7, $05A9).
-    static void request(std::span<std::uint8_t> wram, std::uint16_t figure);
+    static void request(evermore::span<std::uint8_t> wram, std::uint16_t figure);
     static bool requested(Bytes wram);
     // $8EE4D9: holt eine Anforderung ab, erst die des Jungen; die andere bleibt für den nächsten Durchlauf. Leer, wenn
     // keine da ist oder das Bild noch nicht hell ist ($8EA091).
-    static std::optional<menu::RingOwner> take_request(std::span<std::uint8_t> wram);
+    static std::optional<menu::RingOwner> take_request(evermore::span<std::uint8_t> wram);
 
     // Ein Videobild: öffnen bzw. ein Schritt mit den Tasten held (Bits wie Pad).
-    menu::RingStep open(menu::RingOwner owner, std::span<std::uint8_t> wram, std::uint16_t held);
-    menu::RingStep step(std::span<std::uint8_t> wram, std::uint16_t held);
+    menu::RingStep open(menu::RingOwner owner, evermore::span<std::uint8_t> wram, std::uint16_t held);
+    menu::RingStep step(evermore::span<std::uint8_t> wram, std::uint16_t held);
     // Nach einem Zwischenspiel (Zielwahl): zurück in den Ring, oder sofort zu ($8EAD67).
-    menu::RingStep resume(std::span<std::uint8_t> wram) { return after(ring_.resume(), wram); }
-    menu::RingStep close_now(std::span<std::uint8_t> wram) { return after(ring_.close_now(), wram); }
+    menu::RingStep resume(evermore::span<std::uint8_t> wram) { return after(ring_.resume(), wram); }
+    menu::RingStep close_now(evermore::span<std::uint8_t> wram) { return after(ring_.close_now(), wram); }
     // $8EA39E, nachdem der Ring zu ist: graue Gegner zurück, Ringart nach +$90, $143C frei.
-    void leave(std::span<std::uint8_t> wram) const;
+    void leave(evermore::span<std::uint8_t> wram) const;
 
     const menu::Ring& menu() const { return ring_; }
     const menu::RingRom& tables() const { return *tables_; }
@@ -51,15 +51,15 @@ public:
     const ActorBlock& icon(int index) const { return icons_[static_cast<std::size_t>(index)]; }
 
     // $8EA15D-$8EA1B0: Titelfenster in der Struktur $034D, Muster aus $0B15.
-    static void setup_title_window(std::span<std::uint8_t> wram);
+    static void setup_title_window(evermore::span<std::uint8_t> wram);
     // Titelzeile des gewählten Eintrags in das (geleerte) Fenster setzen.
     void write_title(TextWindow& window, const Font& font, Bytes wram) const;
 
 private:
-    menu::RingStep after(menu::RingStep step, std::span<std::uint8_t> wram);
+    menu::RingStep after(menu::RingStep step, evermore::span<std::uint8_t> wram);
     void load_icons();
     void animate_icons();
-    void apply_outcome(const menu::RingStep& step, std::span<std::uint8_t> wram) const;
+    void apply_outcome(const menu::RingStep& step, evermore::span<std::uint8_t> wram) const;
 
     const menu::RingRom* tables_;
     menu::Ring ring_;

@@ -7,9 +7,9 @@
 #include <functional>
 #include <memory>
 #include <optional>
-#include <span>
 #include <string_view>
 #include <vector>
+#include "core/span.h"
 
 #include "core/bytes.h"
 #include "menu/ring.h"
@@ -70,7 +70,7 @@ struct PageContext {
     Bytes rom;
     const menu::RingRom& tables;
     const Font& font;
-    std::span<std::uint8_t> wram;
+    evermore::span<std::uint8_t> wram;
     std::uint8_t* sound_option = nullptr;  // SRAM $306000 (1 Stereo, 0 Mono); nullptr: ohne Spielstände
 };
 
@@ -105,7 +105,7 @@ public:
     virtual void draw(const PageContext& c, std::vector<SpriteDraw>& out) = 0;
 
     const PageScreen& screen() const { return screen_; }
-    std::span<const PagePalette> palettes() const { return palettes_; }
+    evermore::span<const PagePalette> palettes() const { return palettes_; }
 
 protected:
     PageScreen screen_;

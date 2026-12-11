@@ -47,7 +47,7 @@ void MapSnes::new_game(const PpuState& before) {
     clear_hud_area();
 }
 
-void MapSnes::restore(const Field& field, std::span<const std::uint8_t> wram, const PpuState& base) {
+void MapSnes::restore(const Field& field, evermore::span<const std::uint8_t> wram, const PpuState& base) {
     before_ = base;
     // Zeichen wie im Abzug: dort liegen neben den Grafikslots der Karte auch Vorspann-Texte und Figurengrafik, die
     // FieldSnes nicht kennt; die Animationskanäle setzt restore_from_wram danach selbst.
@@ -61,7 +61,7 @@ void MapSnes::restore(const Field& field, std::span<const std::uint8_t> wram, co
     layers = {base.regs.tm, base.regs.ts, base.regs.cgadsub, base.regs.cgwsel};
 }
 
-void MapSnes::load_map(const Field& field, FieldCarry carry, std::span<const std::uint8_t> vram_before) {
+void MapSnes::load_map(const Field& field, FieldCarry carry, evermore::span<const std::uint8_t> vram_before) {
     map_.emplace(field, std::move(carry), vram_before);
 }
 

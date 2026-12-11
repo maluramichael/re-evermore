@@ -7,7 +7,6 @@
 #include <chrono>
 #include <cstdio>
 #include <filesystem>
-#include <format>
 #include <fstream>
 #include <limits>
 #include <map>
@@ -15,6 +14,7 @@
 #include <string>
 #include <tuple>
 #include <vector>
+#include "core/format.h"
 
 #include "check.h"
 #include "debug/debug_keys.h"
@@ -55,7 +55,7 @@ namespace {
 
 // START im Titel als Testkanal -keys: in Schritt step gedrückt, so lange wie in den Mesen-Läufen (tests/support.h).
 std::string start_keys(int step) {
-    return std::format("{}:Enter:{}", step, evermore::test::kStartHeldSteps);
+    return evermore::format("{}:Enter:{}", step, evermore::test::kStartHeldSteps);
 }
 
 // Der Ablauf gegen den Slice-Lauf, ohne Ruckler (docs/plan.md): zwei Stellen, an denen das Original ein Bild mehr
@@ -96,7 +96,7 @@ public:
     const PpuState& ppu() const override { return ppu_; }
     SceneInfo info() const override { return {}; }
     int song() const override { return 0; }
-    std::span<const game::SoundCommand> sounds() const override { return list; }
+    evermore::span<const game::SoundCommand> sounds() const override { return list; }
     SceneExit exit() const override { return SceneExit::None; }
     std::unique_ptr<Scene> clone() const override { return std::make_unique<SoundScene>(*this); }
 
@@ -447,7 +447,7 @@ void check_title_sounds(const std::string& rom_dir, const std::vector<SoundComma
     std::string text;
     for (std::size_t i = 0; i < title_sounds.size(); ++i) {
         const SoundCommand& c = title_sounds[i];
-        text += std::format(" {}:{:02X}", c.frame, c.cmd);
+        text += evermore::format(" {}:{:02X}", c.frame, c.cmd);
         if (i >= ports.size()) continue;
         const SoundCommand& p = ports[i];
         same = same && c.cmd == p.cmd && c.p0 == p.p0 && c.p1 == p.p1 && c.frame == p.frame - lost_before(p.frame);

@@ -8,9 +8,9 @@
 // Lage (Geschoss: Pixel * 16, Blitz: Pixel), +$18 Abschusshöhe, +$1A Blick, +$1E Restbilder, +$20/+$22
 // Geschwindigkeit (Blitz: Ziel), +$24 Lebensdauer des Blitzes, +$26 Taktart, +$28 Stärke, +$2A Angriffsart.
 #include <cstdint>
-#include <span>
 #include <string>
 #include <vector>
+#include "core/span.h"
 
 #include "combat/data.h"
 #include "core/bytes.h"
@@ -28,11 +28,11 @@ inline constexpr int kSlots = 8;
 }  // namespace effect_list
 
 // $90DC44: alle Plätze frei, Ring auf den ersten.
-void clear_effect_list(std::span<std::uint8_t> wram);
+void clear_effect_list(evermore::span<std::uint8_t> wram);
 
 // Befehl $4C ($90DCC7) der Figur owner, deren Arbeitsblock block ist. Satzarten ohne Nachbau stehen danach in
 // unsupported.
-void launch_projectile(std::span<std::uint8_t> wram, const SpriteRom& rom, const combat::CombatRom& tables,
+void launch_projectile(evermore::span<std::uint8_t> wram, const SpriteRom& rom, const combat::CombatRom& tables,
                        const Fight& fight, std::uint16_t owner, const ActorBlock& block, const AnimLaunch& shot,
                        std::string& unsupported);
 
@@ -47,7 +47,7 @@ struct BoltLaunch {
     std::uint16_t kind = 0;        // Satz +$14: Angriffsart
 };
 // Den Platz füllt wie bei Geschossen $90DC58 (Blick des Besitzers, Stärke, Angriffsart); fight rechnet die Stärke.
-void add_bolt(std::span<std::uint8_t> wram, const BoltLaunch& bolt, const Fight& fight);
+void add_bolt(evermore::span<std::uint8_t> wram, const BoltLaunch& bolt, const Fight& fight);
 
 // $90DE81: jeder belegte Platz einen Takt. Geschosse fliegen und treffen (fight), Blitze hängen ihre Glieder an
 // draws. error bleibt leer, wenn alles nachgebaut ist; unsupported nennt Treffer ohne Nachbau.
@@ -55,7 +55,7 @@ struct EffectTick {
     std::vector<SpriteDraw>& draws;
     std::string error, unsupported;
 };
-void tick_effects(std::span<std::uint8_t> wram, const SpriteRom& rom, Fight& fight, EffectTick& out);
+void tick_effects(evermore::span<std::uint8_t> wram, const SpriteRom& rom, Fight& fight, EffectTick& out);
 
 // $90DBC1: die Geschosse mit Bild, in Platzfolge, für die Anzeigeliste.
 std::vector<ShotSprite> projectile_sprites(Bytes wram);

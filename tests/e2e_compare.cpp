@@ -5,10 +5,10 @@
 #include <algorithm>
 #include <array>
 #include <cstdint>
-#include <format>
 #include <fstream>
 #include <string_view>
 #include <system_error>
+#include "core/format.h"
 
 #include "gfx/png.h"
 #include "gfx/ppu_dump.h"
@@ -115,7 +115,8 @@ void diff_seq(Diff& d, const char* what, Allowed::Where where, int cp, const A& 
     int span_count = 0;
     const auto flush = [&] {
         if (span_from == count) return;
-        if (++span_count <= 6) spans += std::format("{}${:04X}-${:04X}", spans.empty() ? "" : ",", span_from, span_to);
+        if (++span_count <= 6)
+            spans += evermore::format("{}${:04X}-${:04X}", spans.empty() ? "" : ",", span_from, span_to);
         span_from = count;
     };
     for (std::size_t i = 0; i < count; ++i) {
@@ -130,18 +131,18 @@ void diff_seq(Diff& d, const char* what, Allowed::Where where, int cp, const A& 
     flush();
     if (!bad) return;
     d.counted = d.counted || counted > 0;
-    d.text += std::format(" {} {} anders", what, bad);
+    d.text += evermore::format(" {} {} anders", what, bad);
     if (counted)
-        d.text += std::format(" (gezählt {} in {}{}: ab ${:04X} {:04X} statt {:04X})", counted, spans,
-                              span_count > 6 ? ",..." : "", first, static_cast<unsigned>(got[first]),
-                              static_cast<unsigned>(want[first]));
+        d.text += evermore::format(" (gezählt {} in {}{}: ab ${:04X} {:04X} statt {:04X})", counted, spans,
+                                   span_count > 6 ? ",..." : "", first, static_cast<unsigned>(got[first]),
+                                   static_cast<unsigned>(want[first]));
 }
 
 // Register am Bildanfang, die das Bild bestimmen (" Register INIDISP 0E statt 0F").
 void diff_regs(Diff& d, const PpuRegs& g, const PpuRegs& w) {
     std::string out;
     const auto one = [&out](std::string_view name, int got, int want) {
-        if (got != want) out += std::format(" {} {:X} statt {:X}", name, got, want);
+        if (got != want) out += evermore::format(" {} {:X} statt {:X}", name, got, want);
     };
     one("INIDISP", g.inidisp, w.inidisp);
     one("OBSEL", g.obsel, w.obsel);
@@ -150,9 +151,9 @@ void diff_regs(Diff& d, const PpuRegs& g, const PpuRegs& w) {
     one("BG12NBA", g.bg12nba, w.bg12nba);
     one("BG34NBA", g.bg34nba, w.bg34nba);
     for (std::size_t i = 0; i < 4; ++i) {
-        one(std::format("BG{}SC", i + 1), g.bgsc[i], w.bgsc[i]);
-        one(std::format("BG{}HOFS", i + 1), g.hofs[i], w.hofs[i]);
-        one(std::format("BG{}VOFS", i + 1), g.vofs[i], w.vofs[i]);
+        one(evermore::format("BG{}SC", i + 1), g.bgsc[i], w.bgsc[i]);
+        one(evermore::format("BG{}HOFS", i + 1), g.hofs[i], w.hofs[i]);
+        one(evermore::format("BG{}VOFS", i + 1), g.vofs[i], w.vofs[i]);
     }
     one("TM", g.tm, w.tm);
     one("TS", g.ts, w.ts);
@@ -192,7 +193,7 @@ bool dump_memory() {
     return GetEnvironmentVariableA("EVERMORE_E2E_DUMP", v, sizeof(v)) > 0 && v[0] == '1';
 }
 
-void write_bytes(const std::filesystem::path& path, std::span<const std::byte> bytes) {
+void write_bytes(const std::filesystem::path& path, evermore::span<const std::byte> bytes) {
     std::ofstream out(path, std::ios::binary);
     out.write(reinterpret_cast<const char*>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
 }
@@ -223,9 +224,9 @@ Result compare(const PpuState& got, const Checkpoint& c, const std::filesystem::
     if (r.bad_pixels != 0 || dump_memory()) std::filesystem::create_directories(out_dir, ec);
     if (r.bad_pixels != 0 || dump_memory()) save_png(img, std::filesystem::path(base).concat(".png").wstring());
     if (dump_memory()) {
-        write_bytes(std::filesystem::path(base).concat(".vram"), std::as_bytes(std::span(got.vram)));
-        write_bytes(std::filesystem::path(base).concat(".cgram"), std::as_bytes(std::span(got.cgram)));
-        write_bytes(std::filesystem::path(base).concat(".oam"), std::as_bytes(std::span(got.oam)));
+        write_bytes(std::filesystem::path(base).concat(".vram"), evermore::as_bytes(evermore::span(got.vram)));
+        write_bytes(std::filesystem::path(base).concat(".cgram"), evermore::as_bytes(evermore::span(got.cgram)));
+        write_bytes(std::filesystem::path(base).concat(".oam"), evermore::as_bytes(evermore::span(got.oam)));
     }
     return r;
 }

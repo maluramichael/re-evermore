@@ -19,10 +19,10 @@
 #include <cstdint>
 #include <functional>
 #include <optional>
-#include <span>
 #include <string>
 #include <utility>
 #include <vector>
+#include "core/span.h"
 
 #include "combat/data.h"
 #include "core/bytes.h"
@@ -103,7 +103,7 @@ public:
 
 class FieldActors final : private AnimHost {
 public:
-    explicit FieldActors(std::span<const std::uint8_t> rom);
+    explicit FieldActors(evermore::span<const std::uint8_t> rom);
     // Steuerer für Skripte und Hundefolge (nullptr: diese Zweige zählen unsupported()). FieldActors besitzt ihn nicht:
     // er muss so lange leben wie FieldActors und jede Kopie davon (Szenen-Schnappschüsse kopieren den Zeiger mit),
     // oder vorher mit set_steering(nullptr) abgemeldet werden.
@@ -121,7 +121,7 @@ public:
     // $8FDD5D: bis hierhin lädt der nicht gesteuerte Junge (Stufe $0B0B) bzw. Hund ($0B0F) von selbst.
     std::uint16_t partner_charge_limit(std::uint16_t address) const;
     // Das Abbild des laufenden tick(), leer außerhalb. Für Steuerer.
-    std::span<std::uint8_t> wram() const { return wram_; }
+    evermore::span<std::uint8_t> wram() const { return wram_; }
     std::uint16_t pad_held() const { return pad_.held(); }  // $0EC8 dieses Bilds; für Steuerer
     // Karte und Tabellen für die Wegprüfung der Steuerblöcke; nur während tick(). Mit einer Karte von außen auch
     // sonst (Skripte, die Figuren versetzen).
@@ -131,11 +131,11 @@ public:
     // Ein Bild auf dem WRAM-Abbild wram (wirft, wenn es kürzer als 128 KB ist): held wie $4218 (Bits wie Pad), grid
     // die Karte mit ihren Kollisionswörtern. Danach stehen Figuren und Kamera im Abbild, die Ereignisse in events().
     // Das ist figures() und camera(); wer die Palettenbitten selbst bedient (ActorEngine), ruft die beiden einzeln.
-    void tick(std::span<std::uint8_t> wram, std::uint16_t held, const CollisionGrid& grid);
+    void tick(evermore::span<std::uint8_t> wram, std::uint16_t held, const CollisionGrid& grid);
     // Tasten, Figuren $8FAF5F und Trittauslöser $8FB01E.
-    void figures(std::span<std::uint8_t> wram, std::uint16_t held, const CollisionGrid& grid);
+    void figures(evermore::span<std::uint8_t> wram, std::uint16_t held, const CollisionGrid& grid);
     // Kamera $909E98 ($BF/$C1, $0F3A, $59/$5B, $2401-$2407): Ziel eines Skripts oder die Spielerfigur.
-    void camera(std::span<std::uint8_t> wram);
+    void camera(evermore::span<std::uint8_t> wram);
     const std::vector<FieldEvent>& events() const { return events_; }
     int unsupported() const { return unsupported_; }
     const std::string& last_unsupported() const { return last_unsupported_; }
@@ -156,10 +156,10 @@ public:
 
     // $8FAF5F ohne Tasten, Auslöser und Kamera (Titel, Vorspann): Bildtakt $0F38 und je Figur der Kette Zellwort,
     // Höhe, Zähler, Steuerung und Animationstakt. tick() ist pass() mit Tasten davor, Auslösern und Kamera danach.
-    void pass(std::span<std::uint8_t> wram, const CollisionGrid& grid);
+    void pass(evermore::span<std::uint8_t> wram, const CollisionGrid& grid);
     // $9080D2 außerhalb des Durchlaufs (z. B. nach $9080CE): ein Animationstakt der Figur address auf wram. Ein Takt
     // ohne Nachbau wird verworfen und zählt unsupported().
-    void animate(std::span<std::uint8_t> wram, const CollisionGrid& grid, std::uint16_t address);
+    void animate(evermore::span<std::uint8_t> wram, const CollisionGrid& grid, std::uint16_t address);
     // Paletten, um die Animationstakte des letzten Durchlaufs gebeten haben ($4B, für $90CD7F; $49 und $4A mit fester
     // Zeile, $90CE9B und $90CEB5), in ihrer Reihenfolge.
     struct PaletteRequest {
@@ -175,7 +175,7 @@ public:
     // Prüfnaht der Leerlaufschleife ($8F97C8), leer im Spiel: ob die Wegsuche nach done Schritten dieses Durchlaufs
     // weitermacht. Wie weit das Original kommt, hängt wie sein Zufall an der freien Rechenzeit; das Spiel sucht je
     // Durchlauf eine feste Runde (scene/script_map).
-    std::function<bool(std::span<const std::uint8_t> wram, int done)> idle_search;
+    std::function<bool(evermore::span<const std::uint8_t> wram, int done)> idle_search;
 
     // Kampfdaten der ROM, nullptr mit Testdaten ohne die Kampfbänke.
     const combat::CombatRom* combat_rom() const { return combat_ ? &*combat_ : nullptr; }
@@ -195,7 +195,7 @@ private:
     void w16(std::size_t at, std::uint16_t v);
     ActorBlock load(std::uint16_t address) const;
     void store(std::uint16_t address, const ActorBlock& before, const ActorBlock& after);
-    bool attach(std::span<std::uint8_t> wram, const CollisionGrid& grid);
+    bool attach(evermore::span<std::uint8_t> wram, const CollisionGrid& grid);
     void run_chain();
 
     void step(ActorBlock& block, std::int8_t operand) override;
@@ -247,7 +247,7 @@ private:
     PathTables paths_;
     // Nur während tick(): Abbild, Karte, Tasten ($0104/$0EC8, am Ende zurück ins Abbild), Figur in Arbeit ($4C) und
     // DP $10 ($1466 vor dem Neuwürfeln).
-    std::span<std::uint8_t> wram_;
+    evermore::span<std::uint8_t> wram_;
     const CollisionGrid* grid_ = nullptr;
     PadLatch pad_;
     std::uint16_t current_ = 0;

@@ -8,9 +8,9 @@
 // einen Zweig ohne Nachbau meldet (auch den Tontreiber: der Tonchip rechnet stumm mit).
 #include <filesystem>
 #include <functional>
-#include <span>
 #include <string>
 #include <vector>
+#include "core/span.h"
 
 #include "game/game.h"
 #include "game/game_data.h"
@@ -35,7 +35,7 @@ struct Options {
     std::function<bool(const game::Game& game, int step)> shown;
     std::function<void(const game::Game& game, const Result& result)> finished;
     // Der Ton jedes Logikbilds (L, R abwechselnd, game::output_rate), für die Aufnahme (record.h).
-    std::function<void(std::span<const std::int16_t> lr)> audio;
+    std::function<void(evermore::span<const std::int16_t> lr)> audio;
 };
 
 struct Result {

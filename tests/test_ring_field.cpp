@@ -14,9 +14,9 @@
 #include <algorithm>
 #include <cstdio>
 #include <filesystem>
-#include <format>
 #include <string>
 #include <vector>
+#include "core/format.h"
 
 #include "check.h"
 #include "core/bytes.h"
@@ -154,7 +154,7 @@ void compare_pass(Tally& t, RingData& d, const Run& run, int f) {
     if (test::read_file(d.dir / ("shot_" + std::to_string(f) + ".rgb"), shot)) {
         ++t.pictures;
         const int bad = different_pixels(render(run.ppu()), shot);
-        t.note(bad == 0, t.bad_pictures, std::format("Bild {}: {} Pixel anders", f, bad));
+        t.note(bad == 0, t.bad_pictures, evermore::format("Bild {}: {} Pixel anders", f, bad));
     }
     // Was der vorige Durchgang in den Schatten geschrieben hat, steht jetzt in der OAM.
     if (f > kOpen) {
@@ -162,14 +162,14 @@ void compare_pass(Tally& t, RingData& d, const Run& run, int f) {
         const std::vector<std::uint8_t>& want = d.run.wram(f - 1);
         const auto at = static_cast<std::ptrdiff_t>(kShadow);
         t.note(std::equal(run.ppu().oam.begin(), run.ppu().oam.end(), want.begin() + at), t.bad_oam,
-               std::format("Bild {}: OAM", f));
+               evermore::format("Bild {}: OAM", f));
     }
     if (f > kLastRingFrame) return;
     ++t.states;
     const menu::Ring& ring = run.map().ring()->menu();
     t.note(ring.active() && ring.radius() == d.run.word(f, kRadius) && ring.angle() == d.run.word(f, kAngle) &&
                run.word(kRingFigure) == d.run.word(f, kRingFigure),
-           t.bad_states, std::format("Bild {}: Radius, Winkel oder $143C", f));
+           t.bad_states, evermore::format("Bild {}: Radius, Winkel oder $143C", f));
 }
 
 // CGRAM und die vom Ring beschriebenen VRAM-Teile an Bild 20182: BG3-Tilemap, Fensterkacheln, Sprite-Zeichen.
@@ -205,15 +205,15 @@ EVERMORE_TEST_DATA(ring_on_the_field_matches_recording) {
         run.step(f, d.trace.held[f]);
         run.take_sounds();
         if (f == kRequest) standing = run.tick();
-        check(run.tick() == standing, std::format("Bild {}: $0B19 steht", f));
+        check(run.tick() == standing, evermore::format("Bild {}: $0B19 steht", f));
         if (f >= kOpen) compare_pass(t, d, run, f);
         if (f == kDumpFrame) compare_dump(d, run.ppu());
     }
     check(t.pictures >= 40 && t.bad_pictures == 0,
-          std::format("{} Bilder der Ringsitzung pixelgleich, {} anders {}", t.pictures, t.bad_pictures, t.first));
-    check(t.oam >= 40 && t.bad_oam == 0, std::format("OAM in {} Durchgängen, {} anders", t.oam, t.bad_oam));
+          evermore::format("{} Bilder der Ringsitzung pixelgleich, {} anders {}", t.pictures, t.bad_pictures, t.first));
+    check(t.oam >= 40 && t.bad_oam == 0, evermore::format("OAM in {} Durchgängen, {} anders", t.oam, t.bad_oam));
     check(t.states >= 40 && t.bad_states == 0,
-          std::format("Zustand in {} Durchgängen, {} anders", t.states, t.bad_states));
+          evermore::format("Zustand in {} Durchgängen, {} anders", t.states, t.bad_states));
     check(run.sounds == std::vector<std::pair<int, int>>{{kOpen, 0x01}}, "ein Klang $01 beim Öffnen");
 }
 
@@ -334,16 +334,16 @@ std::string differences(const Sequence& got, const Sequence& want) {
     int bad = 0;
     for (std::size_t i = 0; i < got.size() && i < want.size(); ++i) {
         if (got[i] == want[i]) continue;
-        if (++bad <= 6) out += std::format(" ${:04X}={:X}/{:X}", i, got[i], want[i]);
+        if (++bad <= 6) out += evermore::format(" ${:04X}={:X}/{:X}", i, got[i], want[i]);
     }
-    return bad ? std::format("{} anders:{}", bad, out) : std::string();
+    return bad ? evermore::format("{} anders:{}", bad, out) : std::string();
 }
 
 void compare_state(const RingData& d, int frame, const PpuState& got, const std::string& what) {
     PpuState want = d.base;
     if (!load_state(d.dir, frame, want)) return skip("state_" + std::to_string(frame) + " fehlt");
     const auto report = [&](const char* memory, const std::string& diff) {
-        check(diff.empty(), std::format("{}: {} wie state_{} {}", what, memory, frame, diff));
+        check(diff.empty(), evermore::format("{}: {} wie state_{} {}", what, memory, frame, diff));
     };
     report("VRAM", differences(got.vram, want.vram));
     report("CGRAM", differences(got.cgram, want.cgram));
@@ -377,12 +377,12 @@ EVERMORE_TEST_DATA(ring_page_and_way_back_match_recording) {
         if (f >= kPageKey) note_brightness(engine, run.ppu().regs.inidisp);
         if (f > kLeaveKey && run.tick() >= standing + kPassesAgain) break;
     }
-    check(run.tick() == standing + kPassesAgain, std::format("zurück auf dem Feld bis Bild {}", f));
+    check(run.tick() == standing + kPassesAgain, evermore::format("zurück auf dem Feld bis Bild {}", f));
     compare_state(d, kFieldAgain, run.ppu(), "zurück auf dem Feld");
     for (int frame = kPageKey; frame <= kFieldAgain; ++frame)
         if (const test::Trace::Row* row = d.trace.row(frame)) note_brightness(original, row->inidisp);
     check(engine == original,
-          std::format("Blenden in {} Stufen wie das Original ({})", engine.size(), original.size()));
+          evermore::format("Blenden in {} Stufen wie das Original ({})", engine.size(), original.size()));
 }
 
 EVERMORE_TEST(ring_requests_are_taken_one_at_a_time) {

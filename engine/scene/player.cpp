@@ -2,7 +2,7 @@
 
 #include <algorithm>
 #include <array>
-#include <format>
+#include "core/format.h"
 
 #include "core/bytes.h"
 #include "scene/figure_ram.h"
@@ -82,7 +82,7 @@ constexpr char kChainBroken[] = "Figurenkette $7E3DDF ohne Ende (über 256 Figur
 
 }  // namespace
 
-FieldActors::FieldActors(std::span<const std::uint8_t> rom)
+FieldActors::FieldActors(evermore::span<const std::uint8_t> rom)
     : rom_(rom), tables_(read_movement_tables(rom)), paths_(read_path_tables(rom)) {
     if (combat::CombatRom::covers(rom)) combat_.emplace(rom);
 }
@@ -133,7 +133,7 @@ std::uint16_t FieldActors::rng(bool carry_in, bool& carry_out) {
     return script::random_step(wram_, carry_out);  // $80859B
 }
 
-bool FieldActors::attach(std::span<std::uint8_t> wram, const CollisionGrid& grid) {
+bool FieldActors::attach(evermore::span<std::uint8_t> wram, const CollisionGrid& grid) {
     if (!error_.empty()) return false;  // angehalten wie eine VM nach einem Fehler
     if (wram.size() < kWramSize) {
         error_ = "WRAM-Abbild kürzer als 128 KB";
@@ -147,14 +147,14 @@ bool FieldActors::attach(std::span<std::uint8_t> wram, const CollisionGrid& grid
     return true;
 }
 
-void FieldActors::pass(std::span<std::uint8_t> wram, const CollisionGrid& grid) {
+void FieldActors::pass(evermore::span<std::uint8_t> wram, const CollisionGrid& grid) {
     if (!attach(wram, grid)) return;
     run_chain();
     grid_ = nullptr;
     wram_ = {};
 }
 
-void FieldActors::animate(std::span<std::uint8_t> wram, const CollisionGrid& grid, std::uint16_t address) {
+void FieldActors::animate(evermore::span<std::uint8_t> wram, const CollisionGrid& grid, std::uint16_t address) {
     if (!attach(wram, grid)) return;
     current_ = address;
     ActorBlock b = load(address);
@@ -173,14 +173,14 @@ void FieldActors::animate(std::span<std::uint8_t> wram, const CollisionGrid& gri
     wram_ = {};
 }
 
-void FieldActors::tick(std::span<std::uint8_t> wram, std::uint16_t held, const CollisionGrid& grid) {
+void FieldActors::tick(evermore::span<std::uint8_t> wram, std::uint16_t held, const CollisionGrid& grid) {
     figures(wram, held, grid);
     if (!error_.empty()) return;
     if (!palette_requests_.empty()) note("Effektpalette $4B ($90CD7F) in der Kartenszene");
     camera(wram);
 }
 
-void FieldActors::figures(std::span<std::uint8_t> wram, std::uint16_t held, const CollisionGrid& grid) {
+void FieldActors::figures(evermore::span<std::uint8_t> wram, std::uint16_t held, const CollisionGrid& grid) {
     if (!attach(wram, grid)) return;
     pad_.update(held);  // NMI ($80847A)
     run_chain();
@@ -225,7 +225,7 @@ void FieldActors::run_chain() {
         // $4B (Effektpalette) geht als Bitte an den Aufrufer (palette_requests), alles andere ohne Nachbau zählt.
         std::string outside = t.outside;
         for (std::size_t p = outside.find("4B "); p != std::string::npos; p = outside.find("4B ")) outside.erase(p, 3);
-        if (!t.complete) note(std::format("Animation nicht nachgebaut (Opcode ${:02X})", t.stopped_at));
+        if (!t.complete) note(evermore::format("Animation nicht nachgebaut (Opcode ${:02X})", t.stopped_at));
         if (t.complete && !outside.empty()) note("Animation mit fremder Wirkung: " + outside);
         finish_effects(t.complete, b);
         if (t.complete) request_palettes(address, t);

@@ -3,8 +3,8 @@
 #include <algorithm>
 #include <chrono>
 #include <exception>
-#include <format>
 #include <utility>
+#include "core/format.h"
 
 #include "core/background.h"
 #include "core/log.h"
@@ -31,9 +31,9 @@ using Seconds = std::chrono::duration<double>;
 void log_headless(const char* what, const Game& game, std::size_t ticks, int logic_hz,
                   std::chrono::steady_clock::time_point begin) {
     const Scene& at = game.flow().scene();
-    log_line(std::format("{}: {} bei Bild {}, {:.1f} s Spielzeit in {:.2f} s", what, at.name(), at.frame(),
-                         static_cast<double>(ticks) / (logic_hz > 0 ? logic_hz : kDefaultLogicHz),
-                         Seconds(std::chrono::steady_clock::now() - begin).count()));
+    log_line(evermore::format("{}: {} bei Bild {}, {:.1f} s Spielzeit in {:.2f} s", what, at.name(), at.frame(),
+                              static_cast<double>(ticks) / (logic_hz > 0 ? logic_hz : kDefaultLogicHz),
+                              Seconds(std::chrono::steady_clock::now() - begin).count()));
 }
 
 // Tastenbelegung: unbeaufsichtigte Läufe lesen die ini nicht (HANDBUCH.md Abschnitt 10).
@@ -187,7 +187,7 @@ WideSpec Session::shot_spec() const {
             menu_start_.ui_scale};
 }
 
-bool Session::shoot(std::span<const int> frames, const std::function<bool(int frame, const Image&)>& save) {
+bool Session::shoot(evermore::span<const int> frames, const std::function<bool(int frame, const Image&)>& save) {
     const auto begin = std::chrono::steady_clock::now();
     const std::size_t before = game_->flow().ticks();
     HeadlessRun run(*game_, script_);

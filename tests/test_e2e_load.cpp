@@ -6,10 +6,10 @@
 // Bild früher auf und zeigt die Figuren früher), und die Wege des Hundes und des Mannes danach (Zufall).
 #include <cstdio>
 #include <filesystem>
-#include <format>
-#include <span>
 #include <string>
 #include <vector>
+#include "core/format.h"
+#include "core/span.h"
 
 #include "check.h"
 #include "e2e_compare.h"
@@ -36,7 +36,7 @@ namespace {
 constexpr int kFirstMenu = 18, kFirstVisible = 22, kMidFade = 23, kControl = 25;
 constexpr int kCamX = 0xBF, kCamY = 0xC1;
 
-std::uint16_t word(std::span<const std::uint8_t> m, std::size_t at) {
+std::uint16_t word(evermore::span<const std::uint8_t> m, std::size_t at) {
     return at + 1 < m.size() ? static_cast<std::uint16_t>(m[at] | m[at + 1] << 8) : std::uint16_t{0};
 }
 
@@ -53,10 +53,10 @@ void check_control(const E2eRun& run, const Checkpoint& c) {
     std::vector<std::uint8_t> want;
     if (!evermore::test::read_file(c.dir / "wram.bin", want)) return;
     const auto got = scene_memory(run.scene());
-    const std::string at = std::format("Junge ({}, {}) Kamera ({}, {}), Original ({}, {}) ({}, {})",
-                                       word(got, evermore::test::kWramBoyX), word(got, evermore::test::kWramBoyY),
-                                       word(got, kCamX), word(got, kCamY), word(want, evermore::test::kWramBoyX),
-                                       word(want, evermore::test::kWramBoyY), word(want, kCamX), word(want, kCamY));
+    const std::string at = evermore::format(
+        "Junge ({}, {}) Kamera ({}, {}), Original ({}, {}) ({}, {})", word(got, evermore::test::kWramBoyX),
+        word(got, evermore::test::kWramBoyY), word(got, kCamX), word(got, kCamY), word(want, evermore::test::kWramBoyX),
+        word(want, evermore::test::kWramBoyY), word(want, kCamX), word(want, kCamY));
     check(word(got, evermore::test::kWramBoyX) == word(want, evermore::test::kWramBoyX) &&
               word(got, evermore::test::kWramBoyY) == word(want, evermore::test::kWramBoyY) &&
               word(got, kCamX) == word(want, kCamX) && word(got, kCamY) == word(want, kCamY),
@@ -102,7 +102,7 @@ EVERMORE_TEST_DATA(e2e_load_matches_oracle) {
         }
         const evermore::test::Result r = compare(run.picture(), c, out_dir);
         check(r.counted_pixels == 0,
-              std::format("{:02}-{}: {} Pixel anders;{}", c.number, c.name, r.counted_pixels, r.memory.text));
+              evermore::format("{:02}-{}: {} Pixel anders;{}", c.number, c.name, r.counted_pixels, r.memory.text));
     }
     check(run.halt().empty(), "keine Skript-VM hält an: " + run.halt());
 }

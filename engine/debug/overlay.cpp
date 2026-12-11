@@ -1,8 +1,8 @@
 #include "debug/overlay.h"
 
 #include <algorithm>
-#include <format>
 #include <utility>
+#include "core/format.h"
 
 #include "debug/debug_keys.h"
 #include "debug/debug_text.h"
@@ -28,14 +28,14 @@ std::string layer_text(std::uint8_t hidden) {
 
 std::vector<std::string> overlay_lines(const OverlayInfo& i) {
     std::vector<std::string> lines;
-    lines.push_back(std::format("FRAME {}  TICK {}", i.frame, i.ticks));
+    lines.push_back(evermore::format("FRAME {}  TICK {}", i.frame, i.ticks));
     lines.push_back("SCENE " + i.scene);
-    lines.push_back(i.map >= 0 ? std::format("MAP {}", i.map) : std::string("MAP -"));
-    lines.push_back(i.has_camera ? std::format("CAM {},{}", i.camera_x, i.camera_y) : std::string("CAM -"));
-    lines.push_back(std::format("FPS {:.1f}  LOGIC {:.1f}/{} HZ", i.fps, i.logic_rate, i.logic_hz));
+    lines.push_back(i.map >= 0 ? evermore::format("MAP {}", i.map) : std::string("MAP -"));
+    lines.push_back(i.has_camera ? evermore::format("CAM {},{}", i.camera_x, i.camera_y) : std::string("CAM -"));
+    lines.push_back(evermore::format("FPS {:.1f}  LOGIC {:.1f}/{} HZ", i.fps, i.logic_rate, i.logic_hz));
     const int speed = i.fast && i.speed < kTabSpeed ? kTabSpeed : i.speed;
-    const std::string state = i.paused ? "PAUSE" : std::format("{} {}X", i.fast ? "FAST" : "RUN", speed);
-    lines.push_back(state + std::format("  SLOT {}  LAYERS ", i.slot) + layer_text(i.hidden_layers));
+    const std::string state = i.paused ? "PAUSE" : evermore::format("{} {}X", i.fast ? "FAST" : "RUN", speed);
+    lines.push_back(state + evermore::format("  SLOT {}  LAYERS ", i.slot) + layer_text(i.hidden_layers));
     for (std::string& h : help_lines()) lines.push_back(std::move(h));
     if (!i.message.empty()) lines.push_back(i.message);
     return lines;

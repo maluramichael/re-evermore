@@ -8,8 +8,8 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
-#include <span>
 #include <vector>
+#include "core/span.h"
 
 #include "gfx/ppu.h"
 #include "sprite/sprite_rom.h"
@@ -24,13 +24,13 @@ public:
     // Erste Farbe, die eine Palette in Zeile row (0 bis 7) füllt: Farbe 1, Farbe 0 bleibt ($90CFFE).
     static constexpr int row_first_color(int row) { return kFirstColor + kRowColors * row + 1; }
 
-    explicit ObjPaletteSnes(std::span<const std::uint8_t> rom) : rom_(rom) {}
+    explicit ObjPaletteSnes(evermore::span<const std::uint8_t> rom) : rom_(rom) {}
 
     // Palette ptr (Bank $90) in OBJ-Zeile row (0 bis 7); forced_blank: $0106 Bit 7 beim Aufruf.
     void load(int row, std::uint16_t ptr, bool forced_blank);
     // Andere Farben derselben Warteschlange (Farbblenden, Paletten aus anderem Spielzustand), ab Farbe first (128 bis
     // 255), in der Reihenfolge des Spiels.
-    void queue(int first, std::span<const std::uint16_t> colors);
+    void queue(int first, evermore::span<const std::uint16_t> colors);
     void nmi();
 
     // Kartenlader in der Zwangsaustastung: $90CBCD füllt CGRAM 16-255 mit 0, danach lädt $90D043 (aus $90908D) je
@@ -42,7 +42,7 @@ public:
         return std::min<std::size_t>((families - kRoomBgFamilies) * kRowColors, 256 - kFirstColor);
     }
     // buffer: diese Farben aus dem Palettenpuffer ($7E6287 = Farbe 128).
-    void map_load(std::span<const std::uint16_t> buffer);
+    void map_load(evermore::span<const std::uint16_t> buffer);
 
     std::array<std::uint16_t, 8> loaded{};   // Zeiger je Zeile, zuletzt geladen
     std::array<std::uint16_t, 128> cgram{};  // CGRAM-Farben 128 bis 255, wie die PPU sie hat

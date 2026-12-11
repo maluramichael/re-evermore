@@ -4,8 +4,8 @@
 #include <algorithm>
 #include <array>
 #include <filesystem>
-#include <format>
 #include <vector>
+#include "core/format.h"
 
 #include "check.h"
 #include "core/bytes.h"
@@ -79,7 +79,7 @@ EVERMORE_TEST_DATA(alchemy_setup_scrolls_and_fills_slots) {
         const std::uint16_t at = peek_u16(d.rom, hirom_to_file(0xC502A1 + formula));
         write_u16(d.wram, at, peek_u16(d.wram, at) | peek_u16(d.rom, hirom_to_file(0xC502E7 + formula)));
     }
-    const auto slots = std::span(d.wram).subspan(0x0AD2, 9);
+    const auto slots = evermore::span(d.wram).subspan(0x0AD2, 9);
     std::fill(slots.begin(), slots.end(), std::uint8_t{0xFF});
     const auto page = make_alchemy_page();
     page->build(c);
@@ -199,5 +199,5 @@ EVERMORE_TEST_DATA(ring_status_values_match_recording) {
     refresh_party_values(got, combat::CombatRom(d.rom), combat::PartyMember::Boy);
     for (const std::size_t at : {0x0A35, 0x0A3F, 0x0A41, 0x0A43, 0x0A45, 0x0A47, 0x146A})
         check(peek_u16(got, at) == peek_u16(want, at),
-              std::format("${:04X} = {} wie das Original ({})", at, peek_u16(got, at), peek_u16(want, at)));
+              evermore::format("${:04X} = {} wie das Original ({})", at, peek_u16(got, at), peek_u16(want, at)));
 }

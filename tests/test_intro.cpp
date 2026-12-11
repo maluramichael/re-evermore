@@ -10,15 +10,15 @@
 #include <array>
 #include <cstdio>
 #include <cstdlib>
-#include <format>
 #include <fstream>
 #include <functional>
 #include <map>
 #include <optional>
-#include <span>
 #include <sstream>
 #include <string>
 #include <vector>
+#include "core/format.h"
+#include "core/span.h"
 
 #include "check.h"
 #include "gfx/ppu_dump.h"
@@ -57,17 +57,17 @@ std::vector<TracePass> load_passes(const std::filesystem::path& path) {
 
 std::string hex_bytes(const script::Vm& vm, std::uint32_t first, std::uint32_t last) {
     std::string out;
-    for (std::uint32_t a = first; a <= last; ++a) out += std::format("{:02X}", vm.mem[a]);
+    for (std::uint32_t a = first; a <= last; ++a) out += evermore::format("{:02X}", vm.mem[a]);
     return out;
 }
 
 // Dieselbe Sicht wie intro_trace.lua, aus dem Zustand der Szene.
 std::map<std::string, std::string> engine_view(const IntroScene& s) {
     const script::Vm& vm = s.script();
-    const auto w = [&](std::uint16_t a) { return std::format("{:04X}", vm.r16(a)); };
+    const auto w = [&](std::uint16_t a) { return evermore::format("{:04X}", vm.r16(a)); };
     std::map<std::string, std::string> m = {{"g", w(0x1438)},
                                             {"m", w(0x0ADB)},
-                                            {"b", std::format("{:02X}", vm.mem[0x0106])},
+                                            {"b", evermore::format("{:02X}", vm.mem[0x0106])},
                                             {"fd", w(0x0B83)},
                                             {"tx", w(0x242B)},
                                             {"ty", w(0x242D)},
@@ -86,22 +86,24 @@ std::map<std::string, std::string> engine_view(const IntroScene& s) {
     for (int i = 0; i < 40; ++i) {
         const std::uint16_t sl = vm.r16(static_cast<std::uint16_t>(script::kList + 2 * i));
         if (!sl) break;
-        list += std::format("{}{:04X}:{:02X}{:04X}/{:X}/{:04X}{:04X}/{:X}/{:X}", list.empty() ? "" : ",", sl,
-                            vm.mem[sl + 2u], vm.r16(sl), vm.r16(sl + 3u), vm.r16(sl + 7u), vm.r16(sl + 5u),
-                            vm.r16(sl + 11u), vm.r16(sl + 13u));
+        list += evermore::format("{}{:04X}:{:02X}{:04X}/{:X}/{:04X}{:04X}/{:X}/{:X}", list.empty() ? "" : ",", sl,
+                                 vm.mem[sl + 2u], vm.r16(sl), vm.r16(sl + 3u), vm.r16(sl + 7u), vm.r16(sl + 5u),
+                                 vm.r16(sl + 11u), vm.r16(sl + 13u));
     }
     m["list"] = list;
     std::string ent;
     for (const std::uint16_t f : s.figures())
-        ent += std::format("{}{:04X}:{:04X}/{:04X}", ent.empty() ? "" : ",", f, vm.r16(f + 0x1Au), vm.r16(f + 0x1Cu));
+        ent +=
+            evermore::format("{}{:04X}:{:04X}/{:04X}", ent.empty() ? "" : ",", f, vm.r16(f + 0x1Au), vm.r16(f + 0x1Cu));
     m["ent"] = ent;
     // Ganze Figurenfelder wie im Mitschnitt: x/y/+$3C/+$06 (24 Bit)/+$09 (24 Bit)/+$10/+$12/+$22.
     std::string fig;
     const auto r24 = [&vm](std::uint16_t a) { return vm.r16(a) | vm.mem[a + 2u] << 16; };
     for (const std::uint16_t f : s.figures())
-        fig += std::format("{}{:04X}:{:04X}/{:04X}/{:04X}/{:06X}/{:06X}/{:04X}/{:04X}/{:04X}", fig.empty() ? "" : ",",
-                           f, vm.r16(f + 0x1Au), vm.r16(f + 0x1Cu), vm.r16(f + 0x3Cu), r24(script::u16(f + 6)),
-                           r24(script::u16(f + 9)), vm.r16(f + 0x10u), vm.r16(f + 0x12u), vm.r16(f + 0x22u));
+        fig +=
+            evermore::format("{}{:04X}:{:04X}/{:04X}/{:04X}/{:06X}/{:06X}/{:04X}/{:04X}/{:04X}", fig.empty() ? "" : ",",
+                             f, vm.r16(f + 0x1Au), vm.r16(f + 0x1Cu), vm.r16(f + 0x3Cu), r24(script::u16(f + 6)),
+                             r24(script::u16(f + 9)), vm.r16(f + 0x10u), vm.r16(f + 0x12u), vm.r16(f + 0x22u));
     m["fig"] = fig;
     return m;
 }
@@ -164,12 +166,12 @@ void compare_pass(const IntroScene& scene, const TracePass& t, Tally& tally) {
             continue;
         }
         if (same && tally.first.empty())
-            tally.first = std::format("Takt {:X} (Bild {}, Szene {}):", t.tick, t.frame, scene.frame());
+            tally.first = evermore::format("Takt {:X} (Bild {}, Szene {}):", t.tick, t.frame, scene.frame());
         if (same && tally.first.back() == ':') tally.detail = true;
         same = false;
         ++tally.bad[k];
         if (tally.detail)
-            tally.first += std::format("\n       {} = {}\n       {}   {} (Original)", k, e.at(k), k, want);
+            tally.first += evermore::format("\n       {} = {}\n       {}   {} (Original)", k, e.at(k), k, want);
     }
     tally.detail = false;
     tally.equal += same;
@@ -177,13 +179,14 @@ void compare_pass(const IntroScene& scene, const TracePass& t, Tally& tally) {
     if (const auto it = t.v.find("ent"); it != t.v.end()) {
         const bool figs = e.at("fig") == it->second;
         tally.figures_equal += figs;
-        if (const auto m = t.v.find("m"); m != t.v.end() && m->second == std::format("{:04X}", IntroScene::kFirstMap)) {
+        if (const auto m = t.v.find("m");
+            m != t.v.end() && m->second == evermore::format("{:04X}", IntroScene::kFirstMap)) {
             ++tally.first_map_passes;
             tally.first_map_figures_equal += figs;
         }
         if (!figs && tally.first_figures.empty())
-            tally.first_figures = std::format("Takt {:X} (Bild {}):\n       {}\n       {} (Original)", t.tick, t.frame,
-                                              e.at("fig"), it->second);
+            tally.first_figures = evermore::format("Takt {:X} (Bild {}):\n       {}\n       {} (Original)", t.tick,
+                                                   t.frame, e.at("fig"), it->second);
     }
 }
 
@@ -223,7 +226,8 @@ public:
         while (!ready() && scene_.script().error.empty() && scene_.frame() <= frame) scene_.step();
         if (!scene_.script().error.empty()) return "VM-Fehler: " + scene_.script().error;
         if (!ready())
-            return std::format("Takt {:X} bis Bild {} nicht erreicht (Engine Bild {})", at.tick, frame, scene_.frame());
+            return evermore::format("Takt {:X} bis Bild {} nicht erreicht (Engine Bild {})", at.tick, frame,
+                                    scene_.frame());
         out = shot_ ? *shot_ : scene_.ppu();
         return "";
     }
@@ -311,8 +315,8 @@ std::string compare_cgram(const PpuState& got, const PpuState& want) {
         if (!bad++) first = i;
     }
     if (!bad) return "";
-    return std::format(" CGRAM {} Farben anders (ab {}: {:04X} statt {:04X})", bad, first, got.cgram[first],
-                       want.cgram[first]);
+    return evermore::format(" CGRAM {} Farben anders (ab {}: {:04X} statt {:04X})", bad, first, got.cgram[first],
+                            want.cgram[first]);
 }
 
 // BG-Seite am Prüfpunkt: Tilemaps BG1-BG3, BG-Zeichen, Helligkeit, Schirme, Scrollwerte BG1/BG2.
@@ -324,7 +328,7 @@ std::string compare_bg(const PpuState& got, const PpuState& want) {
         std::size_t first = to;
         for (std::size_t a = from; a < to && first == to; ++a)
             if (got.vram[a] != want.vram[a]) first = a;
-        if (bad) out += std::format(" {} {} Byte anders (ab ${:04X})", what, bad, first);
+        if (bad) out += evermore::format(" {} {} Byte anders (ab ${:04X})", what, bad, first);
     };
     bytes("Tilemaps BG1/BG2", 0, 0x1000);
     bytes("Tilemap BG3", 0x1000, 0x1800);
@@ -332,11 +336,11 @@ std::string compare_bg(const PpuState& got, const PpuState& want) {
     bytes("BG-Zeichen", 0x4000, 0xC000);
     const PpuRegs& g = got.regs;
     const PpuRegs& w = want.regs;
-    if (g.inidisp != w.inidisp) out += std::format(" INIDISP {:02X} statt {:02X}", g.inidisp, w.inidisp);
-    if (g.tm != w.tm) out += std::format(" TM {:02X} statt {:02X}", g.tm, w.tm);
+    if (g.inidisp != w.inidisp) out += evermore::format(" INIDISP {:02X} statt {:02X}", g.inidisp, w.inidisp);
+    if (g.tm != w.tm) out += evermore::format(" TM {:02X} statt {:02X}", g.tm, w.tm);
     for (std::size_t i = 0; i < 3; ++i)
         if (g.hofs[i] != w.hofs[i] || g.vofs[i] != w.vofs[i])
-            out += std::format(" BG{} {}/{} statt {}/{}", i + 1, g.hofs[i], g.vofs[i], w.hofs[i], w.vofs[i]);
+            out += evermore::format(" BG{} {}/{} statt {}/{}", i + 1, g.hofs[i], g.vofs[i], w.hofs[i], w.vofs[i]);
     return out;
 }
 }  // namespace
@@ -351,7 +355,7 @@ std::string compare_obj(const PpuState& got, const PpuState& want) {
             if (g[i] == w[i]) continue;
             if (!bad++) first = i;
         }
-        if (bad) out += std::format(" {} {} anders (ab ${:04X})", what, bad, first);
+        if (bad) out += evermore::format(" {} {} anders (ab ${:04X})", what, bad, first);
     };
     part("Sprite-Zeichen", got.vram, want.vram, 0xC000);
     part("OAM", got.oam, want.oam, 0);
@@ -427,13 +431,14 @@ void compare_sounds(const std::string& rom_dir, const IntroScene& scene, const e
     std::string diff;
     if (same < std::max(want.size(), got.size())) {
         const auto show = [](const std::vector<Cmd>& v, std::size_t i) {
-            return i < v.size() ? std::format("Takt {:X} ${:02X} {:02X} {:02X}", v[i].tick, v[i].cmd, v[i].p0, v[i].p1)
-                                : std::string("keins");
+            return i < v.size()
+                       ? evermore::format("Takt {:X} ${:02X} {:02X} {:02X}", v[i].tick, v[i].cmd, v[i].p0, v[i].p1)
+                       : std::string("keins");
         };
         diff = ", erstes anderes: " + show(got, same) + " statt " + show(want, same);
     }
     check(same == want.size() && same == got.size(),
-          std::format("Ton-Kommandos bis Takt {:X}: {} von {} gleich{}", last_tick, same, want.size(), diff));
+          evermore::format("Ton-Kommandos bis Takt {:X}: {} von {} gleich{}", last_tick, same, want.size(), diff));
 }
 
 // Karten des Vorspanns vor dem Spieltakt lesen, wie GameData es tut.
@@ -500,11 +505,11 @@ void each_checkpoint(const std::filesystem::path& oracle, const evermore::test::
             continue;
         }
         if (!clock.at(f, at)) {
-            check(false, std::format("{} (Bild {}): vor dem ersten Durchlauf des Mitschnitts", name, f));
+            check(false, evermore::format("{} (Bild {}): vor dem ersten Durchlauf des Mitschnitts", name, f));
             continue;
         }
         if (const std::string why = runner.view(at, f, got); !why.empty()) {
-            check(false, std::format("{} (Bild {}): {}", name, f, why));
+            check(false, evermore::format("{} (Bild {}): {}", name, f, why));
             break;
         }
         visit(name, got, want);
@@ -543,13 +548,13 @@ EVERMORE_TEST_DATA(intro_bg_matches_oracle) {
     int equal = 0, checked = 0;
     each_checkpoint(oracle, clock, runner, [&](const char* name, const PpuState& got, const PpuState& want) {
         const std::string colors = compare_cgram(got, want);
-        check(colors.empty(), std::format("{}: {}", name, colors.empty() ? "CGRAM gleich" : colors));
+        check(colors.empty(), evermore::format("{}: {}", name, colors.empty() ? "CGRAM gleich" : colors));
         PpuState seen = got;
         if (rng.empty()) ignore_shake_row(std::atoi(name), want, seen);
         const std::string diff = compare_bg(seen, want);
         ++checked;
         equal += diff.empty() && colors.empty();
-        check(diff.empty(), std::format("{}: BG-Seite{}", name, diff.empty() ? " gleich" : diff));
+        check(diff.empty(), evermore::format("{}: BG-Seite{}", name, diff.empty() ? " gleich" : diff));
     });
     if (checked == 0) return skip("keine Vorspann-Prüfpunkte unter " + oracle.string());
     if (rng.empty()) return skip("kein intro/bolts/rng.txt: Zeile 3 der Tilemaps an 59 bis 68 nicht geprüft");
@@ -588,15 +593,15 @@ EVERMORE_TEST_DATA(intro_matches_mesen_trace) {
     check(err.empty() || open_op, "VM ohne Fehler: " + err);
     if (open_op) std::printf("     Nachbau endet hier: %s\n", err.c_str());
     std::string bad;
-    for (const auto& [k, n] : tally.bad) bad += std::format(" {}:{}", k, n);
-    check(tally.first.empty(),
-          std::format("{} von {} Durchläufen gleich, bis Takt {:X} (Bild {} der Engine){}{}", tally.equal, tally.passes,
-                      runner.last_tick(), scene.frame(), tally.first.empty() ? "" : ": " + tally.first, bad));
+    for (const auto& [k, n] : tally.bad) bad += evermore::format(" {}:{}", k, n);
+    check(tally.first.empty(), evermore::format("{} von {} Durchläufen gleich, bis Takt {:X} (Bild {} der Engine){}{}",
+                                                tally.equal, tally.passes, runner.last_tick(), scene.frame(),
+                                                tally.first.empty() ? "" : ": " + tally.first, bad));
     evermore::test::progress("intro_passes", tally.equal, static_cast<long long>(trace.size()));
     evermore::test::progress("intro_passes_figures", tally.figures_equal, static_cast<long long>(trace.size()));
     check(tally.first_map_passes > 0 && tally.first_map_figures_equal == tally.first_map_passes,
-          std::format("Figurenfelder auf Karte {}: {} von {} Durchläufen gleich", IntroScene::kFirstMap,
-                      tally.first_map_figures_equal, tally.first_map_passes));
+          evermore::format("Figurenfelder auf Karte {}: {} von {} Durchläufen gleich", IntroScene::kFirstMap,
+                           tally.first_map_figures_equal, tally.first_map_passes));
     if (!tally.first_figures.empty())
         std::printf("     Figurenfelder zuerst anders: %s\n", tally.first_figures.c_str());
     if (tally.shake_tolerated > 0)
@@ -623,7 +628,7 @@ constexpr WramRange kWramRanges[] = {{"Zufall $0133", 0x0133, 0x013B},
                                      {"Hund $4F37", 0x4F37, 0x4FE5},
                                      {"OBJ-Palettenpuffer $6287", 0x6287, 0x6387}};
 // strict: jede Abweichung ist ein Fehler; sonst nur gemeldet. Rückgabe: gleiche Bereiche.
-int compare_wram(const std::string& at, std::span<const std::uint8_t> got, std::span<const std::uint8_t> want,
+int compare_wram(const std::string& at, evermore::span<const std::uint8_t> got, evermore::span<const std::uint8_t> want,
                  bool strict) {
     int same = 0;
     for (const WramRange& r : kWramRanges) {
@@ -631,9 +636,9 @@ int compare_wram(const std::string& at, std::span<const std::uint8_t> got, std::
         int bad = 0;
         for (std::size_t a = r.from; a < r.to; ++a) {
             if (got[a] == want[a]) continue;
-            if (++bad <= 8) diff += std::format(" ${:04X}={:02X}/{:02X}", a, got[a], want[a]);
+            if (++bad <= 8) diff += evermore::format(" ${:04X}={:02X}/{:02X}", a, got[a], want[a]);
         }
-        const std::string line = std::format("{} {}: {} Byte anders (Engine/Original){}", at, r.what, bad, diff);
+        const std::string line = evermore::format("{} {}: {} Byte anders (Engine/Original){}", at, r.what, bad, diff);
         same += bad == 0;
         if (strict)
             check(bad == 0, line);
@@ -678,10 +683,10 @@ EVERMORE_TEST_DATA(intro_start_passes_wram) {
     for (const auto& [tick, w] : want) {
         const auto it = got.find(tick);
         if (it == got.end()) {
-            check(false, std::format("Takt {:X} erreicht: {}", tick, scene.script().error));
+            check(false, evermore::format("Takt {:X} erreicht: {}", tick, scene.script().error));
             continue;
         }
-        same += compare_wram(std::format("Takt {:X}", tick), it->second, w, tick == want.begin()->first);
+        same += compare_wram(evermore::format("Takt {:X}", tick), it->second, w, tick == want.begin()->first);
     }
     evermore::test::progress("intro_start_passes_wram_ranges", same,
                              static_cast<long long>(want.size() * std::size(kWramRanges)));
@@ -714,7 +719,8 @@ EVERMORE_TEST_DATA(intro_bg_without_wram) {
         const std::string diff = compare_bg(got, want) + compare_cgram(got, want);
         equal += diff.empty();
         if (scene.map() == IntroScene::kFirstMap)
-            check(diff.empty(), std::format("{} ohne WRAM-Abzug: BG-Seite{}", name, diff.empty() ? " gleich" : diff));
+            check(diff.empty(),
+                  evermore::format("{} ohne WRAM-Abzug: BG-Seite{}", name, diff.empty() ? " gleich" : diff));
     });
     evermore::test::progress("intro_checkpoints_bg_without_wram", equal, std::size(kCheckpoints));
 }
@@ -744,8 +750,8 @@ EVERMORE_TEST_DATA(intro_obj_matches_oracle) {
         const std::string diff = compare_obj(got, want);
         const bool maps = std::equal(got.vram.begin(), got.vram.begin() + 0x1000, want.vram.begin());
         equal += diff.empty();
-        check(diff.empty(), std::format("{}: OBJ-Seite{}", name, diff.empty() ? " gleich" : diff));
-        check(maps, std::format("{}: Tilemaps BG1/BG2 {}", name, maps ? "gleich" : "anders"));
+        check(diff.empty(), evermore::format("{}: OBJ-Seite{}", name, diff.empty() ? " gleich" : diff));
+        check(maps, evermore::format("{}: Tilemaps BG1/BG2 {}", name, maps ? "gleich" : "anders"));
     });
     if (checked == 0) return skip("keine Vorspann-Prüfpunkte unter " + oracle.string());
     evermore::test::progress("intro_checkpoints_obj", equal, std::size(kCheckpoints));

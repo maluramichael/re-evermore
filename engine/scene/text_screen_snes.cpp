@@ -13,7 +13,7 @@ constexpr int kMapRing = 32;                    // Zeilen und Spalten der Tilema
 constexpr std::uint16_t kLastPattern = 0x1FE4;  // neun Muster zu 16 Byte ab kWindowPattern0
 }  // namespace
 
-WindowPlacement window_placement(std::span<const std::uint8_t> memory) {
+WindowPlacement window_placement(evermore::span<const std::uint8_t> memory) {
     using namespace script;
     WindowPlacement p;
     p.map_row = peek_u16(memory, kTextWindows + kTextRow);
@@ -75,13 +75,13 @@ void TextScreenSnes::more_mark(const TextWindow& window, const WindowPlacement& 
     put_entry(p.map_row + window.height, p.map_col + window.width - 2, shown ? kMoreMark : kMoreGone);
 }
 
-void TextScreenSnes::reset_map(std::span<const std::uint8_t> before) {
+void TextScreenSnes::reset_map(evermore::span<const std::uint8_t> before) {
     fill(0, 28, 0, kMapRing, kBg3BlankEntry);
     std::copy(before.begin() + kBg3MapByte + kBg3MirrorBytes, before.begin() + kBg3MapByte + kBg3MapBytes,
               vram.begin() + kBg3MapByte + kBg3MirrorBytes);
 }
 
-void TextScreenSnes::reset_after_menu(std::span<const std::uint8_t> menu_vram) {
+void TextScreenSnes::reset_after_menu(evermore::span<const std::uint8_t> menu_vram) {
     if (menu_vram.size() == vram.size())
         std::copy(menu_vram.begin() + kBg3MapByte, menu_vram.begin() + kBg3HudCharsByte, vram.begin() + kBg3MapByte);
     fill(0, 28, 0, kMapRing, kBg3BlankEntry);

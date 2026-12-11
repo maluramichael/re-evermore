@@ -7,8 +7,8 @@
 #include <cstddef>
 #include <cstdint>
 #include <mutex>
-#include <span>
 #include <vector>
+#include "core/span.h"
 
 namespace evermore::audio {
 
@@ -17,7 +17,7 @@ public:
     // capacity und prime in Stereo-Samples (L, R).
     SampleBuffer(std::size_t capacity, std::size_t prime) : capacity_(capacity), prime_(prime) {}
 
-    void push(std::span<const std::int16_t> lr);
+    void push(evermore::span<const std::int16_t> lr);
     // Füllt frames Stereo-Samples; was fehlt, ist Stille.
     void pull(std::int16_t* lr, std::size_t frames);
     void clear();

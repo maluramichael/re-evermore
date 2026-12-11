@@ -2,7 +2,7 @@
 // Lage der Symbole und des Cursors im Ring ($8EB33D, $8EB520). Koordinaten in 16 Bit wie im Original: links vom
 // Bild laufen sie über.
 #include <cstdint>
-#include <span>
+#include "core/span.h"
 
 namespace evermore::menu {
 
@@ -15,7 +15,7 @@ struct RingPoint {
 std::uint16_t ring_target(int selected, int count);
 
 // Mitte des Symbols index von count in der Welt. sine: Tabelle $8088A3, Amplitude $100.
-RingPoint ring_icon_point(std::span<const std::int16_t, 256> sine, RingPoint center, std::uint16_t radius,
+RingPoint ring_icon_point(evermore::span<const std::int16_t, 256> sine, RingPoint center, std::uint16_t radius,
                           std::uint16_t angle, int index, int count);
 
 // Klammer über dem gewählten Eintrag.

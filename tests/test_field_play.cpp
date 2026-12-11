@@ -4,10 +4,10 @@
 #include <algorithm>
 #include <cstdint>
 #include <filesystem>
-#include <format>
 #include <memory>
 #include <string>
 #include <vector>
+#include "core/format.h"
 
 #include "check.h"
 #include "core/bytes.h"
@@ -69,7 +69,7 @@ EVERMORE_TEST_DATA(field_play_exit_changes_map) {
     for (int i = 0; i < 120; ++i) stage.step(0);
     const ScriptMap& map = *stage.script_map();
     check(map.map() == kExitMap && &map.field().room() == data.room(kExitMap),
-          std::format("der Ausgang führt auf Karte {} (jetzt {}) {}", kExitMap, map.map(), map.script().error));
+          evermore::format("der Ausgang führt auf Karte {} (jetzt {}) {}", kExitMap, map.map(), map.script().error));
 
     // Ohne die Karte (hier verweigert der Nachschlag sie) bleibt Karte 70 stehen, die VM hält an.
     game::FieldStage before(data, *data.room(kStartMap), 0, s.wram, s.base);
@@ -125,9 +125,9 @@ EVERMORE_TEST_DATA(field_play_clone_keeps_state) {
     check(std::ranges::equal(c.wram(), stage.wram()) && c.ppu().vram == stage.ppu().vram &&
               c.ppu().oam == stage.ppu().oam && c.ppu().cgram == stage.ppu().cgram && c.frame() == stage.frame(),
           "die Kopie läuft wie die Szene weiter (Spielzustand und Bild)");
-    check(copies > 0 && bad == 0, std::format("{} Kopien unterwegs untereinander gleich, {} nicht", copies, bad));
+    check(copies > 0 && bad == 0, evermore::format("{} Kopien unterwegs untereinander gleich, {} nicht", copies, bad));
     check(longest < 2 * game::FieldStage::kSnapshotEvery,
-          std::format("clone spielt höchstens {} Bilder nach (von {})", longest, kFrames));
+          evermore::format("clone spielt höchstens {} Bilder nach (von {})", longest, kFrames));
 }
 
 // -godmode gilt auch, nachdem die Szene neu begonnen, nachgespielt oder aus einem Platz geladen wurde.

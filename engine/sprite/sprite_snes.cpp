@@ -44,7 +44,7 @@ std::uint16_t add16(std::uint16_t a, std::uint16_t b) {
 
 }  // namespace
 
-SpriteSnes::SpriteSnes(std::span<const std::uint8_t> rom)
+SpriteSnes::SpriteSnes(evermore::span<const std::uint8_t> rom)
     : rom_(rom), large_(read_large_slot_tables(rom)), mem_(kMemEnd - kMemBase, 0) {}
 
 // --- nachgebildeter WRAM-Bereich --------------------------------------------------------------------------------
@@ -71,10 +71,10 @@ void SpriteSnes::set16(std::uint32_t addr, std::uint16_t v) {
     set(addr + 1, static_cast<std::uint8_t>(v >> 8));
 }
 
-std::span<const std::uint8_t> SpriteSnes::shadow() const {
-    return std::span<const std::uint8_t>(mem_).subspan(kShadow - kMemBase, kOamSize);
+evermore::span<const std::uint8_t> SpriteSnes::shadow() const {
+    return evermore::span<const std::uint8_t>(mem_).subspan(kShadow - kMemBase, kOamSize);
 }
-void SpriteSnes::write_shadow(std::size_t at, std::span<const std::uint8_t> bytes) {
+void SpriteSnes::write_shadow(std::size_t at, evermore::span<const std::uint8_t> bytes) {
     for (std::size_t i = 0; i < bytes.size() && at + i < kOamSize; ++i)
         set(static_cast<std::uint32_t>(kShadow + at + i), bytes[i]);
 }
@@ -408,7 +408,7 @@ void SpriteSnes::unreserve() {
 
 // --- Ein- und Ausgabe --------------------------------------------------------------------------------------------
 
-void SpriteSnes::restore_from_wram(std::span<const std::uint8_t> wram) {
+void SpriteSnes::restore_from_wram(evermore::span<const std::uint8_t> wram) {
     require_bytes(wram, 0, kWramSize);
     std::copy(wram.begin() + kMemBase, wram.begin() + kMemEnd, mem_.begin());
     cb_ = read_u16(wram, kWramCb);

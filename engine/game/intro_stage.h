@@ -39,7 +39,7 @@ public:
     const PpuState& ppu() const override { return scene_->ppu(); }
     SceneInfo info() const override;
     int song() const override;
-    std::span<const SoundCommand> sounds() const override { return sounds_; }
+    evermore::span<const SoundCommand> sounds() const override { return sounds_; }
     // Nach dem Vorspann (IntroScene::done) oder wo der Nachbau endet (Befehl ohne Nachbau, Vm::error) geht es auf
     // Karte 70 weiter (kIntroEndMap), statt dass das Bild still stehen bleibt.
     SceneExit exit() const override;

@@ -2,8 +2,8 @@
 
 #include <array>
 #include <exception>
-#include <format>
 #include <string>
+#include "core/format.h"
 
 #include "core/bytes.h"
 #include "script/memory.h"
@@ -73,7 +73,7 @@ void flag_op(Vm& v, std::uint16_t e, std::uint16_t value) {
     if (value <= 0x0E) return v.w16(e + kFacing, value);
     const std::size_t i = (value - 0x10u) / 2;
     if ((value & 1) || i >= kFlagOps.size())
-        return v.fail(std::format("?OP_2SUB mit Wert ${:04X} ohne Nachbau", value));
+        return v.fail(evermore::format("?OP_2SUB mit Wert ${:04X} ohne Nachbau", value));
     const FlagOp& f = kFlagOps[i];
     const std::uint16_t a = u16(e + f.field);
     v.w16(a, f.set ? u16(v.r16(a) | f.mask) : u16(v.r16(a) & f.mask));
@@ -136,7 +136,7 @@ void ActorEngine::move_between(Vm& vm, std::uint16_t e, std::uint16_t from, std:
     std::uint16_t p = from;
     for (int guard = 0; vm.r16(p + kNext) != e; ++guard) {
         p = vm.r16(p + kNext);
-        if (p == 0 || guard > kListLimit) return vm.fail(std::format("Figur ${:04X} nicht in der Liste", e));
+        if (p == 0 || guard > kListLimit) return vm.fail(evermore::format("Figur ${:04X} nicht in der Liste", e));
     }
     vm.w16(p + kNext, vm.r16(e + kNext));
     vm.w16(e + kNext, vm.r16(to + kNext));
@@ -354,7 +354,7 @@ void ActorEngine::set_sprite(Vm& vm, std::uint16_t e, std::uint16_t action, std:
             vm.w16(e + kState, u16(vm.r16(e + kState) | 0x0001));
             break;
         default:
-            return vm.fail(std::format("SET_SPRITE mit Variante {} ohne Nachbau", variant));
+            return vm.fail(evermore::format("SET_SPRITE mit Variante {} ohne Nachbau", variant));
     }
     // $8CE53A: Aktion -> Eintrag ($C4:42D2, mit Bit 15 aus dem Typ + $32).
     const std::uint16_t entry = (action & 0x8000) ? record_word(vm, vm.r16(e + kRecord), (action & 0x7FFFu) + 0x32u)
@@ -477,7 +477,7 @@ void ActorEngine::free_npc(Vm& vm, std::uint16_t e) {
     std::uint16_t p = kAnchorWaiting;
     for (int guard = 0; vm.r16(p + kNext) != e; ++guard) {
         p = vm.r16(p + kNext);
-        if (p == 0 || guard > kListLimit) return vm.fail(std::format("Figur ${:04X} nicht wartend", e));
+        if (p == 0 || guard > kListLimit) return vm.fail(evermore::format("Figur ${:04X} nicht wartend", e));
     }
     vm.w16(p + kNext, vm.r16(e + kNext));
     std::uint16_t tail = kAnchorFree;
@@ -600,7 +600,7 @@ void ActorEngine::spawn_bolt(Vm& vm) {
     std::uint16_t p[8];
     for (std::uint16_t& v : p) v = vm.expr();
     const std::uint16_t type = rom_.word(kFxTypes + p[0]);
-    if (type != kFxLightning) return vm.fail(std::format("Effekt-Typ ${:04X} ($90DCE3) ohne Nachbau", type));
+    if (type != kFxLightning) return vm.fail(evermore::format("Effekt-Typ ${:04X} ($90DCE3) ohne Nachbau", type));
     const auto r = [&](unsigned off) { return rom_.word(kFxBank | u16(type + off)); };
     if (r(0x00) != 0 || r(0x0A) != 0x000C) return vm.fail("Blitzsatz $90:DB19 unerwartet");
     BoltLaunch bolt{p[1], p[2], p[3], p[4], p[5], p[6], p[7], vm.r16(p[1] + kAttr)};
@@ -645,7 +645,8 @@ void set_npc_script(Vm& v, std::uint16_t who, std::uint16_t first, std::uint16_t
         return;
     }
     // NPC-Nummer n (1-5): $0EA4 + 2(n-1) = erstes Wort, $0EAE + 2(n-1) = zweites oder $FFFF, wenn das erste 0 ist.
-    if (who == 0 || who > kNpcSlots) return v.fail(std::format("SET_NPC_SCRIPT mit NPC-Nummer {} ohne Nachbau", who));
+    if (who == 0 || who > kNpcSlots)
+        return v.fail(evermore::format("SET_NPC_SCRIPT mit NPC-Nummer {} ohne Nachbau", who));
     const std::uint16_t i = u16(2 * (who - 1));
     v.w16(kNpcScriptA + i, first);
     v.w16(kNpcScriptB + i, first ? second : 0xFFFF);

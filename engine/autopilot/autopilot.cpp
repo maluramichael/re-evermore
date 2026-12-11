@@ -3,8 +3,8 @@
 #include <algorithm>
 #include <array>
 #include <chrono>
-#include <format>
 #include <memory>
+#include "core/format.h"
 
 #include "autopilot/pilot.h"
 #include "autopilot/report.h"
@@ -37,8 +37,8 @@ public:
         for (const Section& section : route) {
             if (options_.last_section && ++number > options_.last_section) break;
             if (!play_section(section)) break;
-            log(std::format("{}: erreicht bei Bild {} ({} gespielt)", section.name, game_.flow().scene().frame(),
-                            game_.flow().ticks()));
+            log(evermore::format("{}: erreicht bei Bild {} ({} gespielt)", section.name, game_.flow().scene().frame(),
+                                 game_.flow().ticks()));
         }
         if (result_.failure.empty() && !result_.stopped)
             for (const std::string& gap : expected_)
@@ -73,7 +73,7 @@ private:
     }
 
     bool fail(const Goal& goal, const std::string& why) {
-        result_.failure = std::format("{} bei Bild {}: {}", goal.line, game_.flow().scene().frame(), why);
+        result_.failure = evermore::format("{} bei Bild {}: {}", goal.line, game_.flow().scene().frame(), why);
         return false;
     }
 
@@ -95,7 +95,8 @@ private:
             if (const std::string name = pilot_.take_picture(); !name.empty()) picture(name);
             if (!pilot_.failure().empty()) return fail(goal, pilot_.failure());
             if (!pad) return true;
-            if (frame >= goal.limit) return fail(goal, std::format("nach {} Spielbildern nicht erreicht", goal.limit));
+            if (frame >= goal.limit)
+                return fail(goal, evermore::format("nach {} Spielbildern nicht erreicht", goal.limit));
             step(*pad);
             if (options_.shown && !options_.shown(game_, slice_step_)) {
                 result_.stopped = true;
@@ -114,7 +115,7 @@ private:
         for (const std::string& gap : report.gaps) note(gap);
         if (const std::string_view notice = game_.flow().scene().notice(); !notice.empty()) note(std::string(notice));
         if (const std::uint16_t path = audio_.sound() ? audio_.sound()->unsupported_pc() : 0)
-            note(std::format("Tontreiber: Pfad ${:04X} ohne Nachbau", path));
+            note(evermore::format("Tontreiber: Pfad ${:04X} ohne Nachbau", path));
     }
 
     void hand_over_sound() {
@@ -129,7 +130,7 @@ private:
         seen_.push_back(gap);
         const bool expected = std::find(expected_.begin(), expected_.end(), gap) != expected_.end();
         (expected ? result_.known : result_.gaps)
-            .push_back(std::format("{} (zuerst bei Bild {})", gap, game_.flow().scene().frame()));
+            .push_back(evermore::format("{} (zuerst bei Bild {})", gap, game_.flow().scene().frame()));
     }
 
     void picture(const std::string& name) {

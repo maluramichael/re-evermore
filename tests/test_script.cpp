@@ -2,13 +2,13 @@
 // Takt für Takt gegen den Mesen-Mitschnitt (secret-of-evermore-re/tools/mesen/title_script_trace.lua).
 #include <algorithm>
 #include <array>
-#include <format>
 #include <fstream>
 #include <functional>
 #include <map>
 #include <sstream>
 #include <string>
 #include <vector>
+#include "core/format.h"
 
 #include "check.h"
 #include "rom/rom_check.h"
@@ -138,7 +138,7 @@ std::map<std::string, std::uint32_t> engine_view(const Vm& vm) {
 // Bytes first..last des Speichers als Hex, wie im Mitschnitt
 std::string hex_bytes(const Vm& vm, std::uint16_t first, std::uint16_t last) {
     std::string out;
-    for (std::uint32_t a = first; a <= last; ++a) out += std::format("{:02X}", vm.mem[a]);
+    for (std::uint32_t a = first; a <= last; ++a) out += evermore::format("{:02X}", vm.mem[a]);
     return out;
 }
 constexpr std::uint16_t kFlagsFirst = kVarsA + 0x91, kFlagsLast = kVarsA + 0x9B;  // Flags $488-$4DF
@@ -151,10 +151,11 @@ std::string compare_tick(const Vm& vm, const TraceTick& t) {
         if (key == "c5" || key == "c7" || key == "a5" || key == "a7" || key == "a9") continue;
         const auto it = e.find(key);
         if (it == e.end() || it->second != val)
-            return std::format("Bild {}: {} = {:X} statt {:X}", t.frame, key, it == e.end() ? 0u : it->second, val);
+            return evermore::format("Bild {}: {} = {:X} statt {:X}", t.frame, key, it == e.end() ? 0u : it->second,
+                                    val);
     }
     const std::string flags = hex_bytes(vm, kFlagsFirst, kFlagsLast);
-    if (flags != t.flags) return std::format("Bild {}: Flags {} statt {}", t.frame, flags, t.flags);
+    if (flags != t.flags) return evermore::format("Bild {}: Flags {} statt {}", t.frame, flags, t.flags);
     // Den Zufall ($0133-$013A) ziehen im Original je Takt auch Figuren und Karte, ein- bis viermal (Mitschnitt,
     // rng=). Die VM allein kann ihn daher nicht treffen; der Blitz bekommt ihn als Parameter.
     return {};
@@ -208,7 +209,7 @@ void run_title_trace(const std::string& rom_dir, const std::string& trace_dir, i
     std::string fade;
     for (int i = 0; i < 21 && scene.title_done() && !scene.title_faded(); ++i) {
         scene.step();
-        fade += std::format("{:X} ", scene.state().regs.inidisp);
+        fade += evermore::format("{:X} ", scene.state().regs.inidisp);
     }
     // Erst wartet das Spiel ein Bild (Leerlaufschleife, dann $80858C), dann F bis 1 und $8F.
     if (start_frame >= 2200) check(fade == "F F E D C B A 9 8 7 6 5 4 3 2 1 8F ", trace_dir + ": Ausblenden " + fade);
@@ -307,9 +308,9 @@ struct MockHost final : ScriptHost {
         pending = std::move(then);
         vm->suspend();
     }
-    void music(std::uint8_t id) override { log.push_back(std::format("music {}", id)); }
-    void show_message(int id) override { log.push_back(std::format("message {}", id)); }
-    void sound(std::uint8_t id) override { log.push_back(std::format("sound {}", id)); }
+    void music(std::uint8_t id) override { log.push_back(evermore::format("music {}", id)); }
+    void show_message(int id) override { log.push_back(evermore::format("message {}", id)); }
+    void sound(std::uint8_t id) override { log.push_back(evermore::format("sound {}", id)); }
     void screen_off(std::function<void()> then) override {
         log.push_back("screen_off");
         hold(std::move(then));
@@ -319,18 +320,18 @@ struct MockHost final : ScriptHost {
         hold(std::move(then));
     }
     void clear_window(int w, int h, std::function<void()> then) override {
-        log.push_back(std::format("clear_window {}x{}", w, h));
+        log.push_back(evermore::format("clear_window {}x{}", w, h));
         then();
     }
     void text_box() override { log.push_back("text_box"); }
-    void show_text(int id) override { log.push_back(std::format("show_text {}", id)); }
+    void show_text(int id) override { log.push_back(evermore::format("show_text {}", id)); }
     void clear_text() override { log.push_back("clear_text"); }
     void color_fade(const ColorFade& f) override { fade = f; }
     void set_layers(std::array<std::uint8_t, 4> v) override {
-        log.push_back(std::format("layers {:02X} {:02X} {:02X} {:02X}", v[0], v[1], v[2], v[3]));
+        log.push_back(evermore::format("layers {:02X} {:02X} {:02X} {:02X}", v[0], v[1], v[2], v[3]));
     }
     void change_map(int map, std::uint16_t x, std::uint16_t y, std::function<void()>) override {
-        log.push_back(std::format("change_map {} {} {}", map, x, y));
+        log.push_back(evermore::format("change_map {} {} {}", map, x, y));
     }
 };
 
@@ -596,6 +597,6 @@ EVERMORE_TEST(shake_offsets_like_original) {
         script::shake_camera(vm, c.carry);
         const auto x = static_cast<std::int16_t>(vm.r16(script::kShakeX));
         const auto y = static_cast<std::int16_t>(vm.r16(script::kShakeY));
-        check(x == c.x && y == c.y, std::format("Beben {}/{} (Original {}/{})", x, y, c.x, c.y));
+        check(x == c.x && y == c.y, evermore::format("Beben {}/{} (Original {}/{})", x, y, c.x, c.y));
     }
 }

@@ -7,7 +7,6 @@
 #include <array>
 #include <cstdio>
 #include <filesystem>
-#include <format>
 #include <fstream>
 #include <map>
 #include <sstream>
@@ -15,6 +14,7 @@
 #include <string>
 #include <utility>
 #include <vector>
+#include "core/format.h"
 
 #include "check.h"
 #include "combat/data.h"
@@ -607,7 +607,7 @@ EVERMORE_TEST_DATA(combat_party_charms) {
         gear.*c.flags = c.bit;
         const std::uint16_t got = party_values(PartyMember::Boy, gear, rom).*c.value;
         check(got == rom.word(c.table + 2u * gear.level) && got != base.*c.value,
-              std::format("Anhänger für Tabelle ${:06X}: {} statt {}", c.table, got, base.*c.value));
+              evermore::format("Anhänger für Tabelle ${:06X}: {} statt {}", c.table, got, base.*c.value));
     }
 }
 

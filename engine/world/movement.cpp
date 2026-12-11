@@ -344,7 +344,7 @@ std::uint16_t view_axis(std::uint16_t cam, int shake, int max) {
 }  // namespace
 
 std::array<std::uint16_t, 2> CameraFollow::step(const CameraRules& r,
-                                                std::span<const std::array<std::uint16_t, 2>> targets) {
+                                                evermore::span<const std::array<std::uint16_t, 2>> targets) {
     const std::uint16_t old_x = x, old_y = y;
     if (!(r.forced_x & 0x8000)) {
         x = r.forced_x;

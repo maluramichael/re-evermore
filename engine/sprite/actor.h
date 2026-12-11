@@ -6,8 +6,8 @@
 // actors_from_wram() liest die Figuren aus einem WRAM-Abzug (Figurenkette $3DDF), solange Skripte und Bewegung
 // fehlen; die Umrechnung der Figurenfelder in Bedeutung folgt $8FC708 (Adressen in actor.cpp).
 #include <cstdint>
-#include <span>
 #include <vector>
+#include "core/span.h"
 
 namespace evermore {
 
@@ -49,13 +49,13 @@ struct ShotSprite {
 
 // Figur aus einem Figurenblock ab Versatz at (WRAM-Abzug oder einzelner Block); prio_flag ist $7E23C1. Wirft, wenn
 // der Block nicht ganz in mem liegt (Einstieg aus einem Abzug).
-Actor actor_from_bytes(std::span<const std::uint8_t> mem, std::size_t at, std::uint16_t prio_flag);
+Actor actor_from_bytes(evermore::span<const std::uint8_t> mem, std::size_t at, std::uint16_t prio_flag);
 // Figurenkette und Bezug aus einem WRAM-Abzug (128 KB, $7E0000 bei 0); wirft bei zu kurzem Abzug oder einer Kette
 // über 256 Figuren.
-std::vector<Actor> actors_from_wram(std::span<const std::uint8_t> wram);
+std::vector<Actor> actors_from_wram(evermore::span<const std::uint8_t> wram);
 // Ohne zu werfen: true, wenn wram ein ganzer Abzug ist und die Figurenkette höchstens 256 Figuren hat, die ganz im
 // WRAM liegen. Für Übergaben im Spieltakt, bevor sie wie ein Abzug gelesen werden.
-bool actor_chain_valid(std::span<const std::uint8_t> wram);
-ActorView actor_view_from_wram(std::span<const std::uint8_t> wram);
+bool actor_chain_valid(evermore::span<const std::uint8_t> wram);
+ActorView actor_view_from_wram(evermore::span<const std::uint8_t> wram);
 
 }  // namespace evermore

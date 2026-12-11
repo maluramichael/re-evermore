@@ -4,9 +4,9 @@
 #include <algorithm>
 #include <cstdio>
 #include <filesystem>
-#include <format>
 #include <string>
 #include <vector>
+#include "core/format.h"
 
 #include "check.h"
 #include "e2e_compare.h"
@@ -53,7 +53,7 @@ void compare_after_boy_page(E2eRun& run, const Recording& rec, const Checkpoint&
                 run.scene().name());
     if (std::ranges::find(rec.only_shown, c.number) != rec.only_shown.end()) return;
     check(r.counted_pixels == 0,
-          std::format("{:02}-{}: {} Pixel anders;{}", c.number, c.name, r.counted_pixels, r.memory.text));
+          evermore::format("{:02}-{}: {} Pixel anders;{}", c.number, c.name, r.counted_pixels, r.memory.text));
 }
 
 void check_ring_recording(const std::string& rom_dir, Recording rec) {

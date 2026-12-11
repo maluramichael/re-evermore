@@ -4,7 +4,7 @@
 // Durchläufe später kommt der Klang. $0B49 merkt, dass die Palette verändert ist.
 #include <cstdint>
 #include <optional>
-#include <span>
+#include "core/span.h"
 
 #include "scene/actors.h"
 #include "sprite/sprite_rom.h"
@@ -18,6 +18,6 @@ struct ChargeGlow {
 
 inline constexpr std::uint16_t kChargeFullSound = 0x0018;
 
-ChargeGlow charge_glow(std::span<std::uint8_t> wram, const SpriteRom& rom);
+ChargeGlow charge_glow(evermore::span<std::uint8_t> wram, const SpriteRom& rom);
 
 }  // namespace evermore

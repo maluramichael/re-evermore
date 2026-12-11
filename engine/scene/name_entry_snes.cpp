@@ -35,7 +35,7 @@ TextWindow make_window(const WinDef& w) {
 }
 
 void draw_window(const TextWindow& w, const WindowPattern& pattern, const WindowPlacement& p, TilemapMirror& mirror,
-                 std::span<std::uint8_t> vram) {
+                 evermore::span<std::uint8_t> vram) {
     text_window_tilemap(w, p, mirror.map());
     text_window_upload(w, pattern, p, vram);
 }
@@ -115,7 +115,7 @@ void NameEntrySnes::load_cursor_graphics() {
         put_vram(ppu_.vram, kObjChr + 32 * (kGridSlot + i), d_.grid_blocks[i]);
     for (std::size_t q = 0; q < 4; ++q) {
         const std::size_t tile = kNameSlot + (q & 1) + (q >> 1) * 16;
-        put_vram(ppu_.vram, kObjChr + 32 * tile, std::span<const std::uint8_t>(d_.name_block).subspan(32 * q, 32));
+        put_vram(ppu_.vram, kObjChr + 32 * tile, evermore::span<const std::uint8_t>(d_.name_block).subspan(32 * q, 32));
     }
     cursor_graphics_ = true;
 }

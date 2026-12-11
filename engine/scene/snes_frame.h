@@ -3,8 +3,8 @@
 // Schattenregister des NMI, Tilemap-Spiegel, Paletten laden, Mosaik-Blinken. Die Eingabe steht in scene/pad.h.
 #include <array>
 #include <cstdint>
-#include <span>
 #include <vector>
+#include "core/span.h"
 
 #include "gfx/ppu.h"
 #include "scene/ppu_writer.h"
@@ -30,11 +30,11 @@ struct NmiShadows {
 class TilemapMirror {
 public:
     TilemapMirror() : mem_(0x10000, 0) {}
-    std::span<std::uint8_t> map() { return mem_; }
+    evermore::span<std::uint8_t> map() { return mem_; }
     // $8CB3B2: alle 1024 Einträge $0FFF.
     void fill();
     // $8CB397: 0x700 Byte (Tilemap-Zeilen 0-27) ins VRAM.
-    void upload(std::span<std::uint8_t> vram) const;
+    void upload(evermore::span<std::uint8_t> vram) const;
 
 private:
     std::vector<std::uint8_t> mem_;
@@ -48,7 +48,7 @@ struct WindowBaseData {
     std::vector<std::uint8_t> pal_pattern;     // $C4:24C4, Farben 4-7 ($8C:B03B[0])
 };
 // Wirft an der Extraktionsgrenze, wenn die ROM zu kurz ist.
-WindowBaseData read_window_base(std::span<const std::uint8_t> rom);
+WindowBaseData read_window_base(evermore::span<const std::uint8_t> rom);
 constexpr std::size_t kVramPatternTiles = 0x0B80 * 2, kVramPatternTiles2 = 0x1F40 * 2;  // Byteadressen
 
 // $8CB3C5: das Füllwort des Tilemap-Spiegels kommt aus dem Mode-7-Multiplikator (value * 1 über $2134); die
@@ -57,8 +57,8 @@ void fill_multiply(PpuRegs& r, PpuRegWriter& w, std::uint16_t value);
 constexpr std::uint16_t kMirrorFill = 0x0FFF;  // leerer Eintrag des Spiegels ($8CB3B2)
 
 // Farben (BGR555, zwei Byte je Farbe) ab Farbe first ins CGRAM.
-void put_palette(std::array<std::uint16_t, 256>& cgram, int first, std::span<const std::uint8_t> colors);
+void put_palette(std::array<std::uint16_t, 256>& cgram, int first, evermore::span<const std::uint8_t> colors);
 // Bytes ab Byteadresse at ins VRAM (abgeschnitten am Ende).
-void put_vram(std::span<std::uint8_t> vram, std::size_t at, std::span<const std::uint8_t> data);
+void put_vram(evermore::span<std::uint8_t> vram, std::size_t at, evermore::span<const std::uint8_t> data);
 
 }  // namespace evermore

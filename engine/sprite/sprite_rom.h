@@ -8,7 +8,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
-#include <span>
+#include "core/span.h"
 
 namespace evermore {
 
@@ -27,7 +27,7 @@ using LargeBlock = std::array<std::uint8_t, 128>;
 // ROM liest es 0 und zählt das in misses() (kaputter Zeiger; die Tests verlangen 0).
 class SpriteRom {
 public:
-    explicit SpriteRom(std::span<const std::uint8_t> rom) : rom_(rom) {}
+    explicit SpriteRom(evermore::span<const std::uint8_t> rom) : rom_(rom) {}
     std::uint8_t byte(std::uint32_t snes) const;
     std::uint16_t word(std::uint32_t snes) const;  // zweites Byte in derselben Bank
     SmallBlock small_block(std::uint16_t block) const;
@@ -37,7 +37,7 @@ public:
     int misses() const { return misses_; }
 
 private:
-    std::span<const std::uint8_t> rom_;
+    evermore::span<const std::uint8_t> rom_;
     mutable int misses_ = 0;
 };
 
@@ -63,6 +63,6 @@ struct LargeSlotTables {
     std::array<std::uint16_t, kEntries> vram_word{};
 };
 // An der Extraktionsgrenze: wirft std::runtime_error, wenn die ROM die Tabellen nicht enthält.
-LargeSlotTables read_large_slot_tables(std::span<const std::uint8_t> rom);
+LargeSlotTables read_large_slot_tables(evermore::span<const std::uint8_t> rom);
 
 }  // namespace evermore

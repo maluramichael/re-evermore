@@ -31,14 +31,14 @@ constexpr std::uint16_t kMedium = 50, kBig = 150, kMediumShift = 0x0A, kBigShift
 constexpr std::uint8_t kDrawAttributes = 0x36;  // Priorität 3, OBJ-Palette 3
 constexpr int kBaseLift = 15;
 
-std::uint16_t r16(std::span<const std::uint8_t> w, std::size_t at) {
+std::uint16_t r16(evermore::span<const std::uint8_t> w, std::size_t at) {
     return peek_u16(w, at);
 }
-void w16(std::span<std::uint8_t> w, std::size_t at, std::uint16_t v) {
+void w16(evermore::span<std::uint8_t> w, std::size_t at, std::uint16_t v) {
     write_u16(w, at, v);
 }
 
-void write_digits(std::span<std::uint8_t> w, std::size_t s) {
+void write_digits(evermore::span<std::uint8_t> w, std::size_t s) {
     const std::uint16_t value = r16(w, s + kValue);
     int digits[kMaxDigits] = {};
     int count = 0;
@@ -56,7 +56,7 @@ void write_digits(std::span<std::uint8_t> w, std::size_t s) {
     if (value >= kBig) w[s + kGlyph + 4] = static_cast<std::uint8_t>(w[s + kGlyph + 4] + shift);
 }
 
-void start_slot(std::span<std::uint8_t> w, std::size_t s, std::uint16_t value) {
+void start_slot(evermore::span<std::uint8_t> w, std::size_t s, std::uint16_t value) {
     w[s + kSpacing] = 0;
     if (value == kMissNumber) {
         w16(w, s + kScript, kMissScript);
@@ -75,7 +75,7 @@ void start_slot(std::span<std::uint8_t> w, std::size_t s, std::uint16_t value) {
 }
 
 // $90D71E-$90D744: jede Ziffer steigt mit abnehmendem Schwung und prallt unten ab.
-void bounce(std::span<std::uint8_t> w, std::size_t s) {
+void bounce(evermore::span<std::uint8_t> w, std::size_t s) {
     const int count = std::max<int>(1, w[s + kCount]);
     for (int i = 0; i < count && i < kMaxDigits; ++i) {
         const auto rise = static_cast<std::uint8_t>(w[s + kRise + i] - 1);
@@ -89,7 +89,7 @@ void bounce(std::span<std::uint8_t> w, std::size_t s) {
 }
 
 // $90D76C: die Ziffern mittig über der Figur.
-void draw(std::span<const std::uint8_t> w, const SpriteRom& rom, std::size_t s, std::vector<SpriteDraw>& draws) {
+void draw(evermore::span<const std::uint8_t> w, const SpriteRom& rom, std::size_t s, std::vector<SpriteDraw>& draws) {
     const int count = std::max<int>(1, w[s + kCount]);
     const std::uint16_t target = r16(w, s + kTarget);
     const int spacing = w[s + kSpacing];
@@ -107,7 +107,7 @@ void draw(std::span<const std::uint8_t> w, const SpriteRom& rom, std::size_t s, 
 }
 
 // Die Routinen, die nur die Farbblende stellen (laufen im selben Durchlauf weiter). false: keine davon.
-bool color_routine(std::span<std::uint8_t> w, std::size_t s, std::uint16_t routine) {
+bool color_routine(evermore::span<std::uint8_t> w, std::size_t s, std::uint16_t routine) {
     const auto fade = [&](std::uint16_t to, std::uint16_t amount, std::uint16_t step) {
         w16(w, kTo, to);
         w16(w, kAmount, amount);
@@ -137,7 +137,7 @@ bool color_routine(std::span<std::uint8_t> w, std::size_t s, std::uint16_t routi
 }
 
 // Die Routinen, die einen Durchlauf lang laufen: bewegen, zeichnen, am Ende den Platz räumen.
-void frame_routine(std::span<std::uint8_t> w, const SpriteRom& rom, std::size_t s, std::uint16_t routine,
+void frame_routine(evermore::span<std::uint8_t> w, const SpriteRom& rom, std::size_t s, std::uint16_t routine,
                    std::vector<SpriteDraw>& draws) {
     switch (routine) {
         case kWait:
@@ -160,7 +160,7 @@ void frame_routine(std::span<std::uint8_t> w, const SpriteRom& rom, std::size_t 
     draw(w, rom, s, draws);
 }
 
-void run_slot(std::span<std::uint8_t> w, const SpriteRom& rom, std::size_t s, std::vector<SpriteDraw>& draws) {
+void run_slot(evermore::span<std::uint8_t> w, const SpriteRom& rom, std::size_t s, std::vector<SpriteDraw>& draws) {
     bool advance = r16(w, s + kTimer) == 0;
     // Höchstens die Schritte eines Skripts, gegen ein kaputtes Abbild.
     for (int guard = 0; guard < 16; ++guard) {
@@ -180,7 +180,7 @@ void run_slot(std::span<std::uint8_t> w, const SpriteRom& rom, std::size_t s, st
 
 }  // namespace
 
-void show_number(std::span<std::uint8_t> wram, std::uint16_t value, std::uint16_t color, std::uint16_t target) {
+void show_number(evermore::span<std::uint8_t> wram, std::uint16_t value, std::uint16_t color, std::uint16_t target) {
     for (int o = static_cast<int>(kLastSlot); o >= 0; o -= static_cast<int>(kSlotSize)) {
         const std::size_t s = kSlots + static_cast<std::size_t>(o);
         if (r16(wram, s + kTarget) != target || r16(wram, s + kColor) != color) continue;
@@ -217,7 +217,7 @@ std::uint16_t mix_number_color(std::uint16_t from, std::uint16_t to, std::uint16
     return static_cast<std::uint16_t>(blue << 8 | green << 2 | red);
 }
 
-std::optional<std::uint16_t> tick_numbers(std::span<std::uint8_t> wram, const SpriteRom& rom,
+std::optional<std::uint16_t> tick_numbers(evermore::span<std::uint8_t> wram, const SpriteRom& rom,
                                           std::vector<SpriteDraw>& draws) {
     for (int o = static_cast<int>(kLastSlot); o >= 0; o -= static_cast<int>(kSlotSize)) {
         const std::size_t s = kSlots + static_cast<std::size_t>(o);

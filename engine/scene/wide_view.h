@@ -5,8 +5,8 @@
 // Mitte setzt ein eigener Satz Sprite-Plätze je Streifen (SpriteSnes ohne Ladebudget), HUD und Schadenszahlen
 // bleiben in der Mitte.
 #include <cstdint>
-#include <span>
 #include <vector>
+#include "core/span.h"
 
 #include "gfx/image.h"
 #include "gfx/wide_layout.h"
@@ -21,7 +21,7 @@ constexpr int kHudTopRow = 192;
 
 // Die Figuren des Bildes für die Streifen, im Zustand des Originals.
 struct WideActors {
-    std::span<const std::uint8_t> rom;
+    evermore::span<const std::uint8_t> rom;
     std::vector<Actor> list;
     std::vector<ShotSprite> shots;
     std::vector<Actor> parked;  // wartende Figuren (parked_actors): nur neben der Mitte

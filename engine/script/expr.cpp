@@ -6,7 +6,7 @@
 // lassen hi stehen; das ist nachgebaut, weil spätere Vergleiche davon abhängen.
 #include "script/vm.h"
 
-#include <format>
+#include "core/format.h"
 
 namespace evermore::script {
 
@@ -42,7 +42,7 @@ std::uint16_t Vm::expr() {
         const std::uint8_t i = b & 0x7F;
         if (i == 0x00) return done();  // $8CEE63: endet ohne Blick auf Bit 7
         if (!expr_constant(i) && !expr_variable(i) && !expr_arith(i) && !expr_compare(i) && !expr_special(i)) {
-            fail(std::format("Ausdrucksbyte ${:02X} ohne Nachbau", b));
+            fail(evermore::format("Ausdrucksbyte ${:02X} ohne Nachbau", b));
             return 0;
         }
         if (b & 0x80) return done();

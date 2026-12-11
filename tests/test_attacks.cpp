@@ -13,7 +13,6 @@
 #include <array>
 #include <cstdint>
 #include <filesystem>
-#include <format>
 #include <fstream>
 #include <map>
 #include <memory>
@@ -21,6 +20,7 @@
 #include <sstream>
 #include <string>
 #include <vector>
+#include "core/format.h"
 
 #include "check.h"
 #include "core/bytes.h"
@@ -82,12 +82,12 @@ public:
         for (const std::uint16_t e : chain(*want))
             for (std::size_t f = 0; f < kFigureBytes; f += 2)
                 if (f != kSortKey)
-                    note(std::format("Figur ${:04X} +${:02X}", e, f), run, peek_u16(got, e + f),
+                    note(evermore::format("Figur ${:04X} +${:02X}", e, f), run, peek_u16(got, e + f),
                          peek_u16(*want, e + f));
         for (std::size_t slot = effect_list::kFirst; slot < effect_list::kEnd; slot += effect_list::kSize)
             note("Geschossplatz belegt", run, peek_u16(got, slot + 0x10), peek_u16(*want, slot + 0x10));
         for (const std::size_t at : kRewards)
-            note(std::format("${:04X}", at), run, peek_u16(got, at), peek_u16(*want, at));
+            note(evermore::format("${:04X}", at), run, peek_u16(got, at), peek_u16(*want, at));
         events(*want);
     }
     // Angriffe und Treffer, wie sie im Mitschnitt stehen.
@@ -103,12 +103,13 @@ public:
     }
     void report(const Case& c) {
         check(passes_ == c.passes && missing_ == 0,
-              std::format("{}: {} Durchläufe verglichen (erwartet {}), {} ohne Abzug", c.name, passes_, c.passes,
-                          missing_));
+              evermore::format("{}: {} Durchläufe verglichen (erwartet {}), {} ohne Abzug", c.name, passes_, c.passes,
+                               missing_));
         const int flyers = attacks_[kFlyerA] + attacks_[kFlyerB];
         check(attacks_[kPlant] == c.plant && flyers == c.flyers && attacks_[kDog] == c.dog && hits_ == c.hits,
-              std::format("{}: Angriffe Pflanze {}, Flieger {}, Hund {}, Treffer {} (erwartet {}, {}, {}, {})", c.name,
-                          attacks_[kPlant], flyers, attacks_[kDog], hits_, c.plant, c.flyers, c.dog, c.hits));
+              evermore::format("{}: Angriffe Pflanze {}, Flieger {}, Hund {}, Treffer {} (erwartet {}, {}, {}, {})",
+                               c.name, attacks_[kPlant], flyers, attacks_[kDog], hits_, c.plant, c.flyers, c.dog,
+                               c.hits));
         int bad = 0, values = 0, shown = 0;
         // Die abweichenden Felder in der Reihenfolge, in der sie zuerst abweichen.
         std::multimap<std::uint16_t, std::string> differ;
@@ -116,12 +117,13 @@ public:
             bad += t.bad;
             values += t.seen;
             if (t.bad)
-                differ.emplace(t.tick, std::format("{}: {} von {} gleich, {}", name, t.seen - t.bad, t.seen, t.first));
+                differ.emplace(t.tick,
+                               evermore::format("{}: {} von {} gleich, {}", name, t.seen - t.bad, t.seen, t.first));
         }
         for (const auto& [tick, text] : differ)
             if (++shown <= 20) check(false, text);
         check(bad == 0 && values > 0,
-              std::format("{}: {} von {} Werten gleich dem Original", c.name, values - bad, values));
+              evermore::format("{}: {} von {} Werten gleich dem Original", c.name, values - bad, values));
     }
 
 private:
@@ -130,7 +132,7 @@ private:
         ++t.seen;
         if (got != want && !t.bad++) {
             t.tick = run.tick();
-            t.first = std::format("zuerst Takt {:04X}: {:X} statt {:X}", run.tick(), got, want);
+            t.first = evermore::format("zuerst Takt {:04X}: {:X} statt {:X}", run.tick(), got, want);
         }
     }
     std::map<std::string, Tally> fields_;
@@ -166,7 +168,7 @@ void run_case(const std::string& rom_dir, const Case& c) {
     std::vector<std::uint8_t> wram;
     if (!rec.load(dir) || !load_oracle_checkpoint(cp.wstring(), base, static_frame, err) ||
         !test::load_recorded_state(dir, kEntry, base) ||
-        !test::read_file(dir / std::format("state_{}_wram.bin", kEntry), wram) || wram.size() != script::kWramSize)
+        !test::read_file(dir / evermore::format("state_{}_wram.bin", kEntry), wram) || wram.size() != script::kWramSize)
         return skip("Angriffs-Mitschnitt fehlt unter " + dir.string() + " (Kopf von tests/test_attacks.cpp)");
     if (rec.search.empty()) return check(false, "search.txt fehlt unter " + dir.string());
     const game::GameData data(std::move(rom), Sram{});
@@ -179,7 +181,7 @@ void run_case(const std::string& rom_dir, const Case& c) {
     // Der letzte Durchlauf des Mitschnitts kann unvollständig sein.
     while (run.tick() + 1 < end) {
         run.step(run.keys());
-        const std::span<const SoundCommand> all = run.stage().sounds();
+        const evermore::span<const SoundCommand> all = run.stage().sounds();
         for (; heard < all.size(); ++heard)
             if (all[heard].cmd == 0x04) sounds.push_back(all[heard].p0);
         compare.add(run);
@@ -192,7 +194,7 @@ void run_case(const std::string& rom_dir, const Case& c) {
     const auto last = rec.last.find(run.tick());
     const std::vector<int> want = recorded_sounds(dir / "snd.txt", last == rec.last.end() ? kEntry : last->second);
     check(!sounds.empty() && sounds == want,
-          std::format("{}: {} Klänge wie snd.txt ({} im Original)", c.name, sounds.size(), want.size()));
+          evermore::format("{}: {} Klänge wie snd.txt ({} im Original)", c.name, sounds.size(), want.size()));
 }
 
 }  // namespace

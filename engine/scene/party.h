@@ -8,7 +8,7 @@
 // Die Werte nach Stufe und Ausrüstung ($8F8388, $8F855D, z. B. $0A3F-$0A43 und $0A89-$0A8D) rechnet
 // combat/party_values; ohne die Kampfbänke (Testdaten) bleiben sie, wie sie im Speicher stehen.
 #include <cstdint>
-#include <span>
+#include "core/span.h"
 
 #include "combat/party_values.h"
 #include "scene/actors.h"
@@ -29,7 +29,7 @@ void request_gear_again(script::Vm& vm);
 
 // $8F8388 (Junge) bzw. $8F855D (Hund): Werte aus Stufe und Ausrüstung in den Satz ($0A26 bzw. $0A70, beim
 // Kolbenschlag auch $146A), die HP der Figur auf das neue Höchstmaß begrenzt.
-void refresh_party_values(std::span<std::uint8_t> wram, const combat::CombatRom& rom, combat::PartyMember who);
+void refresh_party_values(evermore::span<std::uint8_t> wram, const combat::CombatRom& rom, combat::PartyMember who);
 
 // $90CDFF (Tod): die Palette der gefallenen Figur (Junge oder Hund) neu in ihre Zeile.
 void restore_party_palette(script::Vm& vm, ActorEngine& engine, std::uint16_t figure);

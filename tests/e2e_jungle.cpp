@@ -1,10 +1,10 @@
 #include "e2e_jungle.h"
 
 #include <algorithm>
-#include <format>
 #include <fstream>
 #include <iterator>
 #include <sstream>
+#include "core/format.h"
 
 #include "scene/effects.h"
 #include "script/memory.h"
@@ -74,7 +74,7 @@ void JungleCheck::refs(int frame, Bytes wram_before) {
     constexpr std::size_t kBoyRefs = script::kBoyEntity + script::kEntityRefs;
     ++ref_passes_;
     const std::uint16_t got = peek_u16(wram_before, kBoyRefs), then = peek_u16(*want, kBoyRefs);
-    if (got != then && !ref_bad_++) ref_first_ = std::format("Bild {}: {:04X} statt {:04X}", frame, got, then);
+    if (got != then && !ref_bad_++) ref_first_ = evermore::format("Bild {}: {:04X} statt {:04X}", frame, got, then);
 }
 
 void JungleCheck::shots(int frame, Bytes wram_before) {
@@ -88,8 +88,8 @@ void JungleCheck::shots(int frame, Bytes wram_before) {
         live = true;
         for (std::size_t i = 0; i < effect_list::kSize && differs.empty(); i += 2)
             if (peek_u16(wram_before, slot + i) != peek_u16(*want, slot + i))
-                differs = std::format("Bild {}: Platz ${:04X} +${:02X} {:04X} statt {:04X}", frame, slot, i,
-                                      peek_u16(wram_before, slot + i), peek_u16(*want, slot + i));
+                differs = evermore::format("Bild {}: Platz ${:04X} +${:02X} {:04X} statt {:04X}", frame, slot, i,
+                                           peek_u16(wram_before, slot + i), peek_u16(*want, slot + i));
     }
     if (!live) return;
     ++shot_passes_;
@@ -110,9 +110,9 @@ std::string JungleCheck::figures(Bytes wram) {
     for (std::uint16_t e = peek_u16(wram, kChain); e != 0 && n < kMaxFigures; e = peek_u16(wram, e + kNext), ++n) {
         const auto w = [&](std::size_t f) { return peek_u16(wram, e + f); };
         const auto b = [&](std::size_t f) { return static_cast<unsigned>(wram[e + f]); };
-        out += std::format("{}{:04X}:{:04X}/{:04X}/{:04X}/{:02X}{:04X}/{:02X}{:04X}/{:04X}/{:04X}/{:04X}",
-                           out.empty() ? "" : ",", e, w(0x1A), w(0x1C), w(0x3C), b(8), w(6), b(11), w(9), w(0x10),
-                           w(0x12), w(0x22));
+        out += evermore::format("{}{:04X}:{:04X}/{:04X}/{:04X}/{:02X}{:04X}/{:02X}{:04X}/{:04X}/{:04X}/{:04X}",
+                                out.empty() ? "" : ",", e, w(0x1A), w(0x1C), w(0x3C), b(8), w(6), b(11), w(9), w(0x10),
+                                w(0x12), w(0x22));
     }
     return out;
 }
@@ -125,7 +125,7 @@ void JungleCheck::pass(std::uint32_t tick, Bytes wram_before) {
     const std::string got = figures(wram_before);
     if (got == it->second) return;
     if (bad_++) return;
-    first_ = std::format("Takt {:04X}: {} statt {}", tick, got, it->second);
+    first_ = evermore::format("Takt {:04X}: {} statt {}", tick, got, it->second);
 }
 
 }  // namespace evermore::test

@@ -11,7 +11,7 @@ TitleActors::TitleActors(Bytes rom, Field& field) : engine_(rom) {
     };
 }
 
-void TitleActors::reset(Vm& vm, std::span<const std::uint16_t> obj_cgram) {
+void TitleActors::reset(Vm& vm, evermore::span<const std::uint16_t> obj_cgram) {
     engine_.reset_new(vm);
     // Zähler nach dem ersten Durchlauf der Karte (WRAM-Abzug von Bild 507): Junge und Hund aktiv, Grenze 6, ein
     // Durchlauf ohne Verzug; $23DB/$23DD = $FFFF wie im Kartenlader ($908F24). Den Kartenlader baut die Titelszene

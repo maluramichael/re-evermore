@@ -9,10 +9,10 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
-#include <format>
 #include <fstream>
 #include <string>
 #include <vector>
+#include "core/format.h"
 
 #include "audio/song_data.h"
 #include "audio/sound.h"
@@ -434,8 +434,8 @@ EVERMORE_TEST_DATA(audio_game_audio_follows_scenes) {
                            ? (static_cast<double>(entries[2]) - static_cast<double>(measured[2])) / cycles_per_frame
                            : 99.0;
     check(std::abs(off) <= kUploadEstimateTolerance,
-          std::format("Einsprung von Lied 1 {:+.3f} Bilder neben dem gemessenen (Toleranz {})", off,
-                      kUploadEstimateTolerance));
+          evermore::format("Einsprung von Lied 1 {:+.3f} Bilder neben dem gemessenen (Toleranz {})", off,
+                           kUploadEstimateTolerance));
     // Die Schritte bis Bild 2400 reichen über das Hochladen von Lied 22 (gut 75 Bilder).
     check(entries.size() == 4, "Treiber, Lied 0, 1 und 22 geladen (" + std::to_string(entries.size()) + " Einsprünge)");
     check(snd.apu().ram[0xED] == 3, "Kommandos $02 und $06 nach dem Hochladen angenommen (Zähler 3 in $ED)");

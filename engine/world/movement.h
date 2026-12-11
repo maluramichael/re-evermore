@@ -10,8 +10,8 @@
 #include <array>
 #include <cstdint>
 #include <functional>
-#include <span>
 #include <vector>
+#include "core/span.h"
 
 #include "core/bytes.h"
 #include "world/room.h"
@@ -64,8 +64,8 @@ enum class MoverKind : std::uint8_t { Monster, Boy, Dog };
 // außerhalb der Karte), verwirft die Grenze das Ziel ohnehin. Hier liefert das 0.
 struct CollisionGrid {
     int width = 0, height = 0;
-    std::span<const std::uint16_t> cells;  // je Zelle der Byteversatz des Stempelsatzes (Field::cells)
-    std::span<const Stamp> stamps;
+    evermore::span<const std::uint16_t> cells;  // je Zelle der Byteversatz des Stempelsatzes (Field::cells)
+    evermore::span<const Stamp> stamps;
     int record_base = 0;  // Byteversatz des ersten Stempelsatzes (w * h * 2)
     std::uint16_t attribute(int cell) const;
     std::uint16_t attribute_at(int x, int y) const;  // $90981A
@@ -133,7 +133,7 @@ public:
     std::uint16_t frac = 0;      // Teilpixel des Tempos ($0F3A)
     // Ein Bild: folgt den Figuren an targets (Lage x, y), höchstens im Tempo der Regeln; gibt die Kamera der Karte
     // ($59, $5B) zurück.
-    std::array<std::uint16_t, 2> step(const CameraRules& r, std::span<const std::array<std::uint16_t, 2>> targets);
+    std::array<std::uint16_t, 2> step(const CameraRules& r, evermore::span<const std::array<std::uint16_t, 2>> targets);
 };
 
 }  // namespace evermore

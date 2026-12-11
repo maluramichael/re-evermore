@@ -4,9 +4,9 @@
 #include <array>
 #include <cstdint>
 #include <filesystem>
-#include <format>
 #include <string>
 #include <vector>
+#include "core/format.h"
 
 #include "check.h"
 #include "core/bytes.h"
@@ -73,7 +73,7 @@ EVERMORE_TEST(flight_path_sound_and_picture_without_data) {
         highest = std::max(highest, f.height());
         if (passes > kPasses) break;
     }
-    check(passes == kPasses, std::format("{} Durchläufe: der Weg steht jedes zweite Viererpäckchen", passes));
+    check(passes == kPasses, evermore::format("{} Durchläufe: der Weg steht jedes zweite Viererpäckchen", passes));
     check(loudest == 0xFF && brightest == 0x0E && highest == 0x7C, "Musik voll, Helligkeit höchstens 14, Höhe $7C");
     check(f.brightness() == 0 && f.progress() == 256, "Ende: Bild dunkel");
     check(!pass(f, passes + 1), "nach dem Ende kein Durchlauf mehr");
@@ -117,14 +117,16 @@ EVERMORE_TEST_DATA(flight_state_matches_oracle) {
         const FlightView& v = f.view();
         check(f.progress() == word(0x0E74) - 0x100 && f.x() == word(0x14AE) && f.y() == word(0x14B0) &&
                   f.heading() == word(0x14B2) && f.height() == word(0x14BC),
-              std::format("{}: Weg, Lage, Kurs und Höhe wie $0E74, $14AE-$14BC", name));
+              evermore::format("{}: Weg, Lage, Kurs und Höhe wie $0E74, $14AE-$14BC", name));
         check(static_cast<std::uint16_t>(v.a) == word(0x149A) && static_cast<std::uint16_t>(v.b) == word(0x149C) &&
                   v.center_x == word(0x14A2) && v.center_y == word(0x14A4) && v.scroll_x == word(0x010E) &&
                   v.scroll_y == word(0x0110) && f.brightness() == w[0x0106],
-              std::format("{}: Matrix, Drehpunkt, Ausschnitt und Helligkeit wie im WRAM", name));
+              evermore::format("{}: Matrix, Drehpunkt, Ausschnitt und Helligkeit wie im WRAM", name));
     }
     while (done <= kPasses && advance()) {
     }
-    check(done == kPasses, std::format("Ende nach {} Durchläufen (Original: Abbruch im 513. in Bild 24841)", done));
-    check(hash == kSoundHash, std::format("Tonbefehle $28 und $2C aller Durchläufe wie im Original ({:08X})", hash));
+    check(done == kPasses,
+          evermore::format("Ende nach {} Durchläufen (Original: Abbruch im 513. in Bild 24841)", done));
+    check(hash == kSoundHash,
+          evermore::format("Tonbefehle $28 und $2C aller Durchläufe wie im Original ({:08X})", hash));
 }

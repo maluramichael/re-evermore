@@ -89,7 +89,7 @@ private:
     }
 
     // $91CB8A: herausnehmen und die Plätze darunter nachrücken; $91CB6F: in den letzten freien Platz, voll: nichts.
-    static void toggle(std::span<std::uint8_t> slots, std::uint8_t formula) {
+    static void toggle(evermore::span<std::uint8_t> slots, std::uint8_t formula) {
         const auto held = std::find(slots.begin(), slots.end(), formula);
         if (held != slots.end()) {
             std::copy_backward(slots.begin(), held, held + 1);

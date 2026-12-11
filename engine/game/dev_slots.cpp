@@ -1,8 +1,8 @@
 #include "game/dev_slots.h"
 
 #include <ctime>
-#include <format>
 #include <utility>
+#include "core/format.h"
 
 #include "core/log.h"
 #include "core/utf8.h"
@@ -138,17 +138,17 @@ std::string local_time_text() {
     const std::time_t now = std::time(nullptr);
     std::tm t{};
     if (localtime_s(&t, &now) != 0) return "?";
-    return std::format("{:04}-{:02}-{:02} {:02}:{:02}:{:02}", t.tm_year + 1900, t.tm_mon + 1, t.tm_mday, t.tm_hour,
-                       t.tm_min, t.tm_sec);
+    return evermore::format("{:04}-{:02}-{:02} {:02}:{:02}:{:02}", t.tm_year + 1900, t.tm_mon + 1, t.tm_mday, t.tm_hour,
+                            t.tm_min, t.tm_sec);
 }
 
 std::string play_time_text(std::size_t ticks, int logic_hz) {
     if (logic_hz <= 0) return "?";
     const std::size_t s = ticks / static_cast<std::size_t>(logic_hz);
     if (s >= kSecondsPerHour)
-        return std::format("{}:{:02}:{:02}", s / kSecondsPerHour, s / kSecondsPerMinute % kSecondsPerMinute,
-                           s % kSecondsPerMinute);
-    return std::format("{}:{:02}", s / kSecondsPerMinute, s % kSecondsPerMinute);
+        return evermore::format("{}:{:02}:{:02}", s / kSecondsPerHour, s / kSecondsPerMinute % kSecondsPerMinute,
+                                s % kSecondsPerMinute);
+    return evermore::format("{}:{:02}", s / kSecondsPerMinute, s % kSecondsPerMinute);
 }
 
 std::string slot_label(int slot, const SlotRecord& r) {
@@ -163,9 +163,9 @@ std::vector<std::string> slot_details(const SlotRecord& r, const std::string& st
     const DevStateMeta& m = r.meta;
     std::vector<std::string> d;
     d.push_back((m.scene.empty() ? std::string("?") : m.scene) +
-                (m.map >= 0 ? std::format("  MAP {}", m.map) : "  MAP -") +
-                (m.frame >= 0 ? std::format("  FRAME {}", m.frame) : "  FRAME ?"));
-    d.push_back("TIME " + play_time_text(r.ticks, m.logic_hz) + std::format(" ({} / {} HZ)", r.ticks, m.logic_hz));
+                (m.map >= 0 ? evermore::format("  MAP {}", m.map) : "  MAP -") +
+                (m.frame >= 0 ? evermore::format("  FRAME {}", m.frame) : "  FRAME ?"));
+    d.push_back("TIME " + play_time_text(r.ticks, m.logic_hz) + evermore::format(" ({} / {} HZ)", r.ticks, m.logic_hz));
     d.push_back("SAVED " + (m.saved.empty() ? std::string("?") : m.saved));
     d.push_back(where(r));
     // Höchstens eine Zeile dazu (das Menü zeigt fünf): die ROM zählt vor dem Start.

@@ -95,7 +95,7 @@ int near_scroll(int ref, std::uint16_t reg) {
 
 // Wartet für den Abschnitt eines Farbzyklus noch ein Upload in der CGRAM-Warteschlange des NMI (7-Byte-Einträge ab
 // $1294, CGRAM-Adresse bei +3, Leseindex $1292, Schreibindex $1290; $8085FA schreibt)?
-bool color_upload_pending(std::span<const std::uint8_t> w, const Field::CycleSlot& s) {
+bool color_upload_pending(evermore::span<const std::uint8_t> w, const Field::CycleSlot& s) {
     constexpr std::size_t kEntries = 0x1294, kEntry = 7, kRing = 32 * kEntry;
     std::size_t i = read_u16(w, script::kColorQueueRead) % kRing;
     for (std::size_t n = 0; n < kRing / kEntry && i != read_u16(w, script::kColorQueueWrite);
@@ -106,7 +106,7 @@ bool color_upload_pending(std::span<const std::uint8_t> w, const Field::CycleSlo
 
 }  // namespace
 
-HudAssets read_hud_assets(std::span<const std::uint8_t> rom) {
+HudAssets read_hud_assets(evermore::span<const std::uint8_t> rom) {
     HudAssets h;
     const std::size_t need =
         std::max({kHudChars + 0x150, kHudColors + 2 * h.colors.size(), kHudBox + 2 * h.box.size()});
@@ -161,7 +161,7 @@ std::array<std::uint16_t, 8> hud_charge_entries(bool solid, int percent) {
     return row;
 }
 
-FieldSnes::FieldSnes(const Field& field, FieldCarry carry, std::span<const std::uint8_t> vram_before)
+FieldSnes::FieldSnes(const Field& field, FieldCarry carry, evermore::span<const std::uint8_t> vram_before)
     : row_buffer(carry.row_buffer),
       col_buffer(carry.col_buffer),
       room_(field.room()),
@@ -193,7 +193,7 @@ void FieldSnes::load_graphic_slots() {
         }
 }
 
-void FieldSnes::reload(const Field& field, std::span<const std::uint8_t> menu_vram) {
+void FieldSnes::reload(const Field& field, evermore::span<const std::uint8_t> menu_vram) {
     if (menu_vram.size() == vram.size()) std::copy_n(menu_vram.begin() + kChrByte, 0x8000, vram.begin() + kChrByte);
     load_graphic_slots();
     for (std::size_t x = 0; x < field.anim.size() && x < shown_frame_.size(); ++x) {
@@ -214,7 +214,7 @@ void FieldSnes::clear_for_flight() {
     cgram_queue_.clear();
 }
 
-void FieldSnes::set_window_mirror(std::span<const std::uint8_t> rows) {
+void FieldSnes::set_window_mirror(evermore::span<const std::uint8_t> rows) {
     std::copy_n(rows.begin(), std::min(rows.size(), kWindowMirrorBytes), bank7f_.begin() + kWindowMirror);
 }
 
@@ -413,7 +413,7 @@ void FieldSnes::sync(const Field& field) {
     synced_colors_ = field.colors;
 }
 
-void FieldSnes::queue_colors(int first, std::span<const std::uint16_t> colors) {
+void FieldSnes::queue_colors(int first, evermore::span<const std::uint16_t> colors) {
     for (std::size_t i = 0; i < colors.size() && first + i < cgram.size(); ++i)
         cgram_queue_.emplace_back(static_cast<int>(first + i), colors[i]);
 }
@@ -475,7 +475,7 @@ void FieldSnes::write_view(const Field& field, PpuState& s) const {
     }
 }
 
-FieldCarry carry_from_wram(std::span<const std::uint8_t> w) {
+FieldCarry carry_from_wram(evermore::span<const std::uint8_t> w) {
     FieldCarry c;
     if (w.size() < 0x20000) return c;
     c.bank7f.assign(w.begin() + kWramBank7F, w.begin() + kWramBank7F + 0x10000);
@@ -487,7 +487,7 @@ FieldCarry carry_from_wram(std::span<const std::uint8_t> w) {
     return c;
 }
 
-void carry_to_wram(const FieldCarry& c, std::span<std::uint8_t> w) {
+void carry_to_wram(const FieldCarry& c, evermore::span<std::uint8_t> w) {
     if (w.size() < 0x20000) return;
     if (c.bank7f.size() == 0x10000) std::copy(c.bank7f.begin(), c.bank7f.end(), w.begin() + kWramBank7F);
     for (std::size_t l = 0; l < 2; ++l)
@@ -497,7 +497,7 @@ void carry_to_wram(const FieldCarry& c, std::span<std::uint8_t> w) {
         }
 }
 
-void FieldSnes::restore_from_wram(const Field& field, std::span<const std::uint8_t> w) {
+void FieldSnes::restore_from_wram(const Field& field, evermore::span<const std::uint8_t> w) {
     if (w.size() < 0x20000) return;
     bank7f_.assign(w.begin() + kWramBank7F, w.begin() + kWramBank7F + 0x10000);
     for (std::size_t l = 0; l < 2; ++l) {

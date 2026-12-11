@@ -50,7 +50,7 @@ public:
         return s.song >= 0 && !s.faded_out ? s.song + 1 : 0;
     }
     // Befehle der Titelszene an den Treiber (Lautstärke, Klänge, Ausblenden), im Takt des Originals (boot.h, sound).
-    std::span<const SoundCommand> sounds() const override { return boot_->sound().out; }
+    evermore::span<const SoundCommand> sounds() const override { return boot_->sound().out; }
     SceneExit exit() const override;
     // Speicher der Titel-VM, Palettenpuffer und Bank $7F der Titelkarte (game/scene_carry.h).
     std::shared_ptr<const SceneCarry> carry() const override;

@@ -161,7 +161,8 @@ static bool hud_moved_with_text_open(const Image& centered, const Image& edged) 
 }
 
 // Wartende Figuren (#3844) mit Pose in den Streifen eines width Pixel breiten Bildes, auch nie eingeblendete.
-static int parked_in_strips(std::span<const std::uint8_t> wram, std::span<const std::uint8_t> rom, int width) {
+static int parked_in_strips(evermore::span<const std::uint8_t> wram, evermore::span<const std::uint8_t> rom,
+                            int width) {
     const int cam_x = wram[0x59] | wram[0x5A] << 8, cam_y = wram[0x5B] | wram[0x5C] << 8;
     const int side = (width - kSnesWidth) / 2;
     int found = 0;

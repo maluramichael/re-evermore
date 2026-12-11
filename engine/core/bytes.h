@@ -8,13 +8,13 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
-#include <span>
 #include <stdexcept>
+#include "core/span.h"
 
 namespace evermore {
 
 // Sicht auf fremde Bytes (ROM, Abzug). Besitz liegt beim Aufrufer.
-using Bytes = std::span<const std::uint8_t>;
+using Bytes = evermore::span<const std::uint8_t>;
 
 // Wirft, wenn [at, at + n) nicht ganz in data liegt.
 inline void require_bytes(Bytes data, std::size_t at, std::size_t n) {
@@ -66,16 +66,16 @@ constexpr std::uint16_t abs16(std::uint16_t v) {  // BPL; DEC; EOR #$FFFF
     return negative16(v) ? wrap16(-v) : v;
 }
 
-inline void write_u16(std::span<std::uint8_t> b, std::size_t at, std::uint16_t v) {
+inline void write_u16(evermore::span<std::uint8_t> b, std::size_t at, std::uint16_t v) {
     b[at] = static_cast<std::uint8_t>(v);
     b[at + 1] = static_cast<std::uint8_t>(v >> 8);
 }
 
-inline void write_u24(std::span<std::uint8_t> b, std::size_t at, std::uint32_t v) {
+inline void write_u24(evermore::span<std::uint8_t> b, std::size_t at, std::uint32_t v) {
     write_u16(b, at, static_cast<std::uint16_t>(v));
     b[at + 2] = static_cast<std::uint8_t>(v >> 16);
 }
-inline void write_u32(std::span<std::uint8_t> b, std::size_t at, std::uint32_t v) {
+inline void write_u32(evermore::span<std::uint8_t> b, std::size_t at, std::uint32_t v) {
     write_u16(b, at, static_cast<std::uint16_t>(v));
     write_u16(b, at + 2, static_cast<std::uint16_t>(v >> 16));
 }

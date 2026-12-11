@@ -7,8 +7,8 @@
 #include <array>
 #include <cstdint>
 #include <optional>
-#include <span>
 #include <vector>
+#include "core/span.h"
 
 #include "codec/codecs.h"
 #include "gfx/ppu.h"
@@ -32,13 +32,13 @@ public:
     void new_game(const PpuState& before);
     // Einstieg aus einem Abzug (field: nach Field::restore_from_wram): Karte, Figuren, OBJ-Farben, BG3 und Schirme so,
     // wie das Bild base und das WRAM-Abbild sie zeigen.
-    void restore(const Field& field, std::span<const std::uint8_t> wram, const PpuState& base);
+    void restore(const Field& field, evermore::span<const std::uint8_t> wram, const PpuState& base);
 
     FieldSnes& map() { return *map_; }
     const FieldSnes& map() const { return *map_; }
     bool has_map() const { return map_.has_value(); }
     // Kartenlader: neue Kartenausgabe auf dem VRAM vor dem Laden und den Resten der vorigen Karte.
-    void load_map(const Field& field, FieldCarry carry, std::span<const std::uint8_t> vram_before);
+    void load_map(const Field& field, FieldCarry carry, evermore::span<const std::uint8_t> vram_before);
     void drop_map() { map_.reset(); }
 
     TextScreenSnes& text() { return text_; }

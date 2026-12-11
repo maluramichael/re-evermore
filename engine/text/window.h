@@ -11,9 +11,9 @@
 // (0x98) Glyphe 2 und Schatten 1.
 #include <array>
 #include <cstdint>
-#include <span>
 #include <string>
 #include <vector>
+#include "core/span.h"
 
 #include "codec/codecs.h"
 #include "text/font.h"
@@ -144,7 +144,7 @@ TextStop text_draw(TextWindow& w, const Font& font, const std::vector<std::uint8
 
 // $8CBE83: eine Glyphe je Zelle, zentriert in Zellen von Zeilenbreite / cols Pixeln, Zeilenabstand
 // (Höhe - top) / 4 (Zeichenraster der Namenseingabe, name_chars). Ohne Spalten zeichnet es nichts.
-void text_draw_grid(TextWindow& w, const Font& font, std::span<const std::uint8_t> codes, int cols);
+void text_draw_grid(TextWindow& w, const Font& font, evermore::span<const std::uint8_t> codes, int cols);
 
 // Zeichensatz der Namenseingabe ($8C:B9B9, 72 Codes in Rasterreihenfolge, 18 je Zeile). Extraktion.
 std::vector<std::uint8_t> name_chars(Bytes rom);

@@ -127,7 +127,7 @@ void capture_slot(SaveSlot& slot, Bytes wram, const std::vector<std::uint8_t>& l
     slot.set_dog(text(kNameDog));
 }
 
-void restore_slot(const SaveSlot& slot, std::span<std::uint8_t> wram) {
+void restore_slot(const SaveSlot& slot, evermore::span<std::uint8_t> wram) {
     for (const SlotField& f : kSlotFields)
         for (std::size_t i = 0; i < f.size && f.ram + i < wram.size(); ++i) wram[f.ram + i] = slot.data[f.at - 2 + i];
     for (const SlotField& f : kOpenBus)

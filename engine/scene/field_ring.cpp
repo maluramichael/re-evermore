@@ -31,7 +31,7 @@ std::uint16_t word(Bytes wram, std::size_t at) {
     return peek_u16(wram, at);
 }
 
-void write_word(std::span<std::uint8_t> wram, std::size_t at, std::uint16_t v) {
+void write_word(evermore::span<std::uint8_t> wram, std::size_t at, std::uint16_t v) {
     if (at + 1 < wram.size()) write_u16(wram, at, v);
 }
 
@@ -73,7 +73,7 @@ void for_each_npc_block(F&& f) {
         f(static_cast<std::uint16_t>(actors::kNpcFirst + i * actors::kNpcSize));
 }
 
-void gray_monsters(std::span<std::uint8_t> wram) {
+void gray_monsters(evermore::span<std::uint8_t> wram) {
     for_each_npc_block([wram](std::uint16_t e) {
         if (word(wram, e + actors::w(ActorWord::State)) & kMonsterState)
             write_word(wram, e + actors::w(ActorWord::Attributes), kGrayRow);
@@ -82,7 +82,7 @@ void gray_monsters(std::span<std::uint8_t> wram) {
 
 }  // namespace
 
-void FieldRing::request(std::span<std::uint8_t> wram, std::uint16_t figure) {
+void FieldRing::request(evermore::span<std::uint8_t> wram, std::uint16_t figure) {
     write_word(wram, kRequestFigure, figure);
     const std::uint16_t bit = figure == actors::kDog ? kRequestDog : kRequestBoy;
     write_word(wram, kRequest, static_cast<std::uint16_t>(word(wram, kRequest) | bit));
@@ -92,7 +92,7 @@ bool FieldRing::requested(Bytes wram) {
     return (word(wram, kRequest) & (kRequestBoy | kRequestDog)) != 0;
 }
 
-std::optional<RingOwner> FieldRing::take_request(std::span<std::uint8_t> wram) {
+std::optional<RingOwner> FieldRing::take_request(evermore::span<std::uint8_t> wram) {
     const std::uint16_t request = word(wram, kRequest);
     const std::uint16_t bit = (request & kRequestBoy) ? kRequestBoy : request & kRequestDog;
     if (bit == 0) return std::nullopt;
@@ -106,7 +106,7 @@ std::optional<RingOwner> FieldRing::take_request(std::span<std::uint8_t> wram) {
     return owner;
 }
 
-menu::RingStep FieldRing::open(RingOwner owner, std::span<std::uint8_t> wram, std::uint16_t held) {
+menu::RingStep FieldRing::open(RingOwner owner, evermore::span<std::uint8_t> wram, std::uint16_t held) {
     store_pad_latch(wram, read_pad_latch(wram, held));
     gray_monsters(wram);
     write_word(wram, kRequest, static_cast<std::uint16_t>(word(wram, kRequest) | kRingRan));
@@ -117,7 +117,7 @@ menu::RingStep FieldRing::open(RingOwner owner, std::span<std::uint8_t> wram, st
     return after(ring_.open(owner, ring_actors(wram), inventory), wram);
 }
 
-menu::RingStep FieldRing::step(std::span<std::uint8_t> wram, std::uint16_t held) {
+menu::RingStep FieldRing::step(evermore::span<std::uint8_t> wram, std::uint16_t held) {
     PadLatch latch = read_pad_latch(wram, held);
     const menu::RingInventory inventory = menu::read_ring_inventory(*tables_, wram);
     menu::RingStep out;
@@ -135,7 +135,7 @@ menu::RingStep FieldRing::step(std::span<std::uint8_t> wram, std::uint16_t held)
     return after(out, wram);
 }
 
-menu::RingStep FieldRing::after(menu::RingStep step, std::span<std::uint8_t> wram) {
+menu::RingStep FieldRing::after(menu::RingStep step, evermore::span<std::uint8_t> wram) {
     if (step.icons_loaded) load_icons();
     if (step.drawn) animate_icons();
     apply_outcome(step, wram);
@@ -163,7 +163,7 @@ void FieldRing::animate_icons() {
                   static_cast<std::uint16_t>(kIconBlocks + kIconBlockSize * i));
 }
 
-void FieldRing::apply_outcome(const menu::RingStep& step, std::span<std::uint8_t> wram) const {
+void FieldRing::apply_outcome(const menu::RingStep& step, evermore::span<std::uint8_t> wram) const {
     switch (step.outcome) {
         case RingOutcome::EquipWeapon:  // $8E91AC
             write_word(wram, kWeaponRequest, step.parameter);
@@ -189,7 +189,7 @@ void FieldRing::apply_outcome(const menu::RingStep& step, std::span<std::uint8_t
     }
 }
 
-void FieldRing::leave(std::span<std::uint8_t> wram) const {
+void FieldRing::leave(evermore::span<std::uint8_t> wram) const {
     for_each_npc_block([wram](std::uint16_t e) {
         write_word(wram, e + actors::w(ActorWord::Attributes),
                    static_cast<std::uint16_t>(word(wram, e + actors::w(ActorWord::Palette)) & kOwnRowBits));
@@ -199,7 +199,7 @@ void FieldRing::leave(std::span<std::uint8_t> wram) const {
     write_word(wram, kRingFigureWord, 0);
 }
 
-void FieldRing::setup_title_window(std::span<std::uint8_t> wram) {
+void FieldRing::setup_title_window(evermore::span<std::uint8_t> wram) {
     using namespace script;
     const auto set = [wram](std::uint16_t field, std::uint16_t v) { write_word(wram, kTextWindows + field, v); };
     set(kTextRow, 2);

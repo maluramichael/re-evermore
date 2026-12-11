@@ -32,18 +32,18 @@ static_assert(kFastScrollSpeed <= kCellPixels);
 // (in allen Prüfpunkten des Vorspanns läuft ein Skript, ab 72-erste-spielbare-karte keins).
 constexpr std::size_t kWramControlled = 0x0F44;
 
-bool player_has_control(std::span<const std::uint8_t> wram) {
+bool player_has_control(evermore::span<const std::uint8_t> wram) {
     return read_u16(wram, kWramControlled) != 0 && read_u16(wram, script::kList) == 0;
 }
 
-Field restored_field(const Room& room, std::span<const std::uint8_t> wram) {
+Field restored_field(const Room& room, evermore::span<const std::uint8_t> wram) {
     Field f(room);
     f.restore_from_wram(wram);
     return f;
 }
 
 // Karte und Ausgabe eines Abzugs, wie sie eine Szene davor hinterlassen hätte.
-MapHandover from_dump(const GameData& data, const Room& room, std::span<const std::uint8_t> wram,
+MapHandover from_dump(const GameData& data, const Room& room, evermore::span<const std::uint8_t> wram,
                       const PpuState& base) {
     MapHandover h{restored_field(room, wram), MapSnes(data.rom()), TextScreen{}, base};
     h.out.restore(h.field, wram, base);
@@ -67,7 +67,7 @@ FieldStage::FieldStage(const Room& room, const Start& start) : frame_(start.firs
     compose_view();
 }
 
-FieldStage::FieldStage(const GameData& data, const Room& room, int frame, std::span<const std::uint8_t> wram,
+FieldStage::FieldStage(const GameData& data, const Room& room, int frame, evermore::span<const std::uint8_t> wram,
                        const PpuState& base)
     : frame_(frame) {
     start_.first_frame = frame;
@@ -226,7 +226,7 @@ std::optional<Image> FieldStage::wide_picture(const WideSpec& spec, std::uint8_t
     const int view_x = static_cast<std::int16_t>(f.camera_x());
     const WideLayout layout = wide_layout_within(spec.width, play_->field_snes().room_around(view_x, f.layer_y[0]));
     if (layout.width() == kSnesWidth) return std::nullopt;
-    const std::span<const std::uint8_t> mem = wram();
+    const evermore::span<const std::uint8_t> mem = wram();
     WideActors actors;
     actors.rom = entry_->data->rom();
     actors.list = FieldActors::actors(mem);
@@ -238,12 +238,12 @@ std::optional<Image> FieldStage::wide_picture(const WideSpec& spec, std::uint8_t
     return render_wide({play_->ppu(), play_->field_snes(), f, layout, hidden_layers, &actors, spec.hud, spec.ui_scale});
 }
 
-std::span<const std::uint8_t> FieldStage::wram() const {
+evermore::span<const std::uint8_t> FieldStage::wram() const {
     if (!play_) return {};
     return play_->script().mem;
 }
 
-std::span<const SoundCommand> FieldStage::sounds() const {
+evermore::span<const SoundCommand> FieldStage::sounds() const {
     if (!play_) return {};
     return play_->apu_commands();
 }

@@ -15,13 +15,13 @@
 
 #include <array>
 #include <cstdio>
-#include <format>
 #include <fstream>
 #include <map>
-#include <span>
 #include <sstream>
 #include <string>
 #include <vector>
+#include "core/format.h"
+#include "core/span.h"
 
 #include "check.h"
 #include "rom/rom_check.h"
@@ -541,13 +541,13 @@ EVERMORE_TEST_DATA(title_bolt_slots_match_oracle) {
             for (const std::size_t at : {0x1Au, 0x28u, 0x2Au}) {
                 if (mine(slot + at) == peek_u16(want, slot + at)) continue;
                 if (!bad++)
-                    first = std::format(": {} Platz {} +${:02X} ist {:X} statt {:X}", cp.name, n, at, mine(slot + at),
-                                        peek_u16(want, slot + at));
+                    first = evermore::format(": {} Platz {} +${:02X} ist {:X} statt {:X}", cp.name, n, at,
+                                             mine(slot + at), peek_u16(want, slot + at));
             }
         }
     }
     if (dumps == 0) return evermore::test::skip("keine Prüfpunkte mit Blitzen unter " + rom_dir + "/../oracle");
-    check(slots > 0 && bad == 0, std::format("{} Blitzplätze verglichen, {} Felder anders{}", slots, bad, first));
+    check(slots > 0 && bad == 0, evermore::format("{} Blitzplätze verglichen, {} Felder anders{}", slots, bad, first));
 }
 
 // Start in Bild 2200 bei "Press START" (Abzug .local/title/dump_start2200, Skript-Mitschnitt script_start2200): bis
@@ -563,9 +563,9 @@ EVERMORE_TEST_DATA(title_start_matches_mesen) {
 namespace {
 
 // Befehle als Text: Bild:Kommando:Parameter.
-std::string sound_text(std::span<const SoundCommand> list) {
+std::string sound_text(evermore::span<const SoundCommand> list) {
     std::string text;
-    for (const SoundCommand& c : list) text += std::format(" {}:{:02X}:{:X}", c.frame, c.cmd, c.p0 | c.p1 << 8);
+    for (const SoundCommand& c : list) text += evermore::format(" {}:{:02X}:{:X}", c.frame, c.cmd, c.p0 | c.p1 << 8);
     return text;
 }
 
