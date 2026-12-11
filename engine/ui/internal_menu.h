@@ -1,7 +1,7 @@
 #pragma once
 // Das interne Menü in Fensterauflösung (#3769, HANDBUCH.md Abschnitt 37): kleines Fenster in der Mitte, Reiter oben
 // (Spielstände zuerst, dann die Reiter der Einstellungen aus re::menu), saubere Schrift, alles im Maßstab des UI.
-// Der Zustand der Einstellungen führt re::menu::Menu (common), hier liegen nur Reiterwahl und Zeichnen. Der Reiter
+// Der Zustand der Einstellungen führt re::menu::Menu (anvil), hier liegen nur Reiterwahl und Zeichnen. Der Reiter
 // Spielstände zeigt das Menü der Plätze (debug/slot_menu.h); seine Tasten behandelt das Spiel wie bisher.
 #include <functional>
 #include <string>

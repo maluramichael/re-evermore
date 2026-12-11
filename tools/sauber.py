@@ -45,7 +45,7 @@ LAYERS: list[str] = [  # docs/architecture.md, "Layers"
     "game",
     "autopilot",
 ]
-SKIP = r"^common/|third_party"  # ohne Prüfung; common/ prüft das Playbook
+SKIP = r"third_party"  # ohne Prüfung: Fremdcode
 MAX_LINES_CPP = 800  # code/02-aufbau.md
 MAX_LINES_HEADER = 300
 DUP_LINES = 8  # so viele gleiche Zeilen am Stück gelten als doppelter Code

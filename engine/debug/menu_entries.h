@@ -1,5 +1,5 @@
 #pragma once
-// Einträge des internen Menüs von evermore (common/include/re/menu.h, HANDBUCH.md Abschnitt 37): Grafik, Steuerung,
+// Einträge des internen Menüs von evermore (re/menu.h aus anvil, HANDBUCH.md Abschnitt 37): Grafik, Steuerung,
 // Sprache, Entwickler. Der Reiter Spielstände steht davor und gehört dem Spiel (ui/internal_menu.h). Dazu die ini der
 // Engine als Speicher des Menüs.
 #include <string>

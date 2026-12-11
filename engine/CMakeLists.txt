@@ -98,7 +98,7 @@ game/menu_ui.cpp game/menu_ui.h ui/text_painter.cpp ui/text_painter.h ui/interna
   ${CMAKE_SOURCE_DIR}/third_party/snes_dsp/snes_dsp.cpp ${CMAKE_SOURCE_DIR}/third_party/snes_dsp/snes_dsp.h
 )
 target_include_directories(evermore_engine PUBLIC ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_SOURCE_DIR}/third_party/snes_dsp)
-target_link_libraries(evermore_engine PUBLIC re_common)  # re/menu.h
+target_link_libraries(evermore_engine PUBLIC anvil::core)  # re/menu.h
 target_compile_definitions(evermore_engine PUBLIC EVERMORE_VERSION="${EVERMORE_VERSION}")
 target_link_libraries(evermore_engine PUBLIC bcrypt user32 gdi32 ole32 d3d11 dxgi d3dcompiler xaudio2 shell32 comdlg32)
 

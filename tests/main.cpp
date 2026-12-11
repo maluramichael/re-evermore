@@ -111,7 +111,7 @@ void limit_test_memory() {
 
 // CRT-Meldungen (assert, Iteratorprüfung, /RTC1, abort, Absturz) nach stderr statt in ein Fenster: ein Dialog hielte
 // den unbeaufsichtigten Lauf an und käme in den Vordergrund (HANDBUCH.md Abschnitte 18 und 26, wie quiet_crt in
-// common/src/test_main.cpp).
+// anvil src/test_main.cpp).
 void quiet_crt() {
     SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX);
     _set_error_mode(_OUT_TO_STDERR);
@@ -124,7 +124,7 @@ void quiet_crt() {
 #endif
 }
 
-// Zeitgrenze je Fall wie in common/src/test_main.cpp: ein hängender Fall hielte sonst Build und Pre-Push auf. Die
+// Zeitgrenze je Fall wie in anvil src/test_main.cpp: ein hängender Fall hielte sonst Build und Pre-Push auf. Die
 // letzte Zeile "== <fall>" nennt den Schuldigen.
 void CALLBACK time_up(void*, BOOLEAN) {
     std::fputs("FAIL Zeitgrenze überschritten\n", stdout);

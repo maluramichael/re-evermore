@@ -12,7 +12,7 @@ $ErrorActionPreference = "Stop"
 
 # Projekt
 $Arch = "x64"                          # kein XP-Ziel (docs/plan.md)
-$Folders = "engine|app|launcher|setup|tests|common"   # eigener Code
+$Folders = "engine|app|launcher|setup|tests"   # eigener Code
 $Extensions = "c|cpp|h"                # z. B. "c|cpp|h|inc"
 $TestExe = @(".local/bin-{0}/evermore_test.exe")   # {0} = asan oder leak; alle Exes der Prüf-Builds liegen dort (ReCheck.cmake)
 $DataDir = ".local/roms"               # ROM-Ordner; nur mit -Full, sonst laufen die Tests ohne Spieldaten
@@ -29,7 +29,7 @@ $TestEnv = @{ EVERMORE_TEST_MEM_MB = $(if ($env:EVERMORE_TEST_MEM_MB) { $env:EVE
 # Dieselbe Sperre wie tools/build.ps1: höchstens ein Build dieses Projekts, auch über Worktrees und Agents.
 $BuildLock = "Global\re-evermore-build"
 $AsanOptions = ""
-$TidySkip = "[\\/]third_party[\\/]"  # ohne Lint: Fremdcode (Lua in common/, lakesnes)
+$TidySkip = "[\\/]third_party[\\/]"  # ohne Lint: Fremdcode (lakesnes)
 
 $repo = Split-Path -Parent $PSScriptRoot
 Set-Location $repo
@@ -123,7 +123,7 @@ function Invoke-Tests([string]$mode) {
 	Write-Host ("Tests ($mode): {0:n0} s" -f $watch.Elapsed.TotalSeconds)
 	if ($code -ne 0) { throw "Tests ($mode) fehlgeschlagen, Exitcode $code" }
 	if ($mode -eq "leak") {
-		# Die Zeile kommt aus re::leaked_bytes (common/include/re/leak_check.h). Fehlt sie, wurde nichts gemessen.
+		# Die Zeile kommt aus re::leaked_bytes (anvil include/re/leak_check.h). Fehlt sie, wurde nichts gemessen.
 		$m = $output | Select-String '^leaks: (\d+) bytes in (\d+) measurements' | Select-Object -Last 1
 		if (-not $m -or [long]$m.Matches[0].Groups[2].Value -eq 0) { throw "Leckprüfung hat nichts gemessen: das Testprogramm muss jeden Fall über re::leaked_bytes laufen lassen (HANDBUCH.md Abschnitt 26)" }
 		if ([long]$m.Matches[0].Groups[1].Value -gt 0) { throw "Leckprüfung: $($m.Matches[0].Groups[1].Value) Byte liegen geblieben" }
@@ -144,11 +144,6 @@ foreach ($step in $steps) {
 				if ($LASTEXITCODE -ne 0) { $bad = $true }
 			}
 			if ($bad) { throw "Format weicht ab: pwsh -File tools/check.ps1 -Fix" }
-			# Gemeinsamer Code (Abschnitt 27) darf im Projekt nicht abweichen.
-			if ((Test-Path common/MANIFEST) -and -not $Fix) {
-				pwsh -NoProfile -File "$PSScriptRoot/sync-common.ps1" -Check | Out-Host
-				if ($LASTEXITCODE -ne 0) { throw "common/ weicht vom Playbook ab: pwsh -File tools/sync-common.ps1" }
-			}
 		}
 		"tidy" {
 			$files = $sources

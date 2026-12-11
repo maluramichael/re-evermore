@@ -93,7 +93,7 @@ The logic is the only clock for picture and sound. `FrameClock` says how many lo
 - **One place for jumps.** Start, skipping a film, loading from memory or from a file, restarting a scene, `-load` and `-goto` all end in `Game::jumped()`: the sound is reset, the commands sent before count as sent, and the song of the new place starts. A reset restores one of two states prepared once at startup: switched on freshly when the game stands at the first frame of the logo (the chip then loads driver and song 0 during the first frames like the original), otherwise a snapshot with both already loaded.
 - The sound chip can run ahead of the logic for a moment, because the driver clears the echo buffer after a song load in one piece (about 150 ms). `Sound::take_samples` hands out only the samples up to the logic time, so what is heard stays aligned.
 
-`common/include/re/timeline.h` of the shared playbook is not used: the engine's tick count is `Flow::ticks()` (restored with every save state), and `FrameClock` also needs the time to the next tick, so adopting it would mean two counters.
+`re/timeline.h` from anvil is not used: the engine's tick count is `Flow::ticks()` (restored with every save state), and `FrameClock` also needs the time to the next tick, so adopting it would mean two counters.
 
 ## Starting somewhere else
 
@@ -146,13 +146,13 @@ Tests drive the same classes the game uses, without a window, sound or real time
 
 Whoever adds a module, moves code between layers or adds a setting updates this file in the same commit.
 
-## Internal menu (common/include/re/menu.h)
+## Internal menu (re/menu.h from anvil)
 
 `re::menu::Menu` is the shared frame of the internal menu (playbook handbook section 37): tabs, entries as data
 (toggle, choice, number, key, action), navigation, values read from and written to the game's ini through a `Store`
 callback pair (unknown keys stay), labels through a language callback, drawing only through `Canvas` callbacks in
-virtual pixels with a scale. It never opens when `set_allowed(false)` (background mode, autopilot). It lives in
-`common/` (synced from the playbook, never changed here: send a diff to the playbook inbox). In the original-mode the
+virtual pixels with a scale. It never opens when `set_allowed(false)` (background mode, autopilot). It comes from
+[anvil](https://github.com/maluramichael/anvil) (fetched by CMake on a fixed tag, never changed here). In the original-mode the
 menu opens with settings only, `set_developer` stays false. `engine/debug/menu_entries.*` is evermore's table (what `evermore.ini` reads today) and its ini store.
 F10 (changeable: `[keys] menu`, `-menukey`, launcher tab Controls) and Esc open the slot menu; loading is F9 only.
 

@@ -1,5 +1,7 @@
 # Third-party sources
 
+The shared engine code (logging, test framework, leak check, menu frame) comes from [anvil](https://github.com/maluramichael/anvil) (Apache-2.0, same author), fetched by CMake on a fixed tag (`FetchContent_Declare(anvil ...)` in `CMakeLists.txt`).
+
 Code taken from other projects lives under `third_party/`, each folder with its license file.
 
 | Folder | Origin | License | In | Changes |

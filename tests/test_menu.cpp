@@ -1,4 +1,4 @@
-// Gerüst des internen Menüs (common/include/re/menu.h, HANDBUCH.md Abschnitt 37, dessen Fälle liegen im Playbook):
+// Gerüst des internen Menüs (re/menu.h aus anvil, HANDBUCH.md Abschnitt 37, dessen Fälle liegen in anvil):
 // evermores Einträge, die Taste, die es öffnet, F10 lädt nicht mehr.
 #include <windows.h>
 
