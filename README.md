@@ -35,7 +35,7 @@ The engine recognizes all six retail releases of the game and accepts the Englis
 
 ## Trying it
 
-Playing needs Windows 10 version 1607 or later, 64-bit. Windows XP, 7 and 8 are not supported.
+Playing needs Windows XP SP3 or later (32-bit and 64-bit Windows). Graphics use Direct3D 9 and fall back to GDI, sound uses DirectSound. The build is checked against the XP export lists in the CI; it has not been run on a real XP machine yet, so reports from XP and Windows 7 are welcome.
 
 Download `re-evermore-setup.exe` from the [latest release](https://github.com/maluramichael/re-evermore/releases/latest), run it and choose your ROM file; the Start menu and desktop shortcuts open the launcher. It installs for your user only, without admin rights. The setup is not signed, so Windows SmartScreen warns on first start.
 
@@ -43,7 +43,7 @@ Bugs, questions, ideas: come to the [Discord](https://malura.de/go/discord?ref=r
 
 ## Building
 
-Windows 10 or later, Visual Studio 2022 with the C++ desktop workload, CMake 3.20 or later, PowerShell 7.
+Windows 10 or later, Visual Studio 2022 with the C++ desktop workload plus the components "C++ Windows XP Support for VS 2017 (v141) tools" (toolset `v141_xp`, with the Windows SDK 7.1A), CMake 3.20 or later, PowerShell 7. The game builds as 32-bit (`-A Win32 -T v141_xp`); `tools/build.ps1` configures that, do not run CMake by hand.
 
 ```
 pwsh -File tools/build.ps1            # build into .local/bin and run the tests
