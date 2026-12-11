@@ -42,7 +42,9 @@ EVERMORE_TEST(core_span) {
     check(s.subspan(1, 2).front() == 2 && s.subspan(3).size() == 1 && s.first(2).back() == 2 && s.last(2)[0] == 3,
           "Ausschnitte");
     evermore::span<const int> c = a;
-    check(c.size() == 3 && evermore::span(raw).size() == 2 && evermore::span(a).data() == a.data(), "array");
+    const evermore::span<int> from_raw(raw);  // ohne Typ: interner Fehler in cl 14.16 (v141)
+    const evermore::span from_array(a);
+    check(c.size() == 3 && from_raw.size() == 2 && from_array.data() == a.data(), "array");
     evermore::span<const std::int16_t, 4>::element_type zero = 0;
     const std::array<std::int16_t, 4> four = {zero, 1, 2, 3};
     const evermore::span<const std::int16_t, 4> fixed = four;

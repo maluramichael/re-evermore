@@ -69,9 +69,9 @@ std::vector<std::uint8_t> fake_rom() {
     put(rom, kSoundScript, {0x2E, 0x00, 0xC1});
     put(rom, kBrokenScript, {0x2E, 0x00, 0xFF});
     put16(rom, 0x8C8700, kSoundCommand);
-    put16(rom, 0xC40000 | kStandEntry, static_cast<std::uint16_t>(kStandScript));
+    put16(rom, 0xC40000 | kStandEntry, static_cast<std::uint16_t>(kStandScript & 0xFFFF));
     put(rom, (0xC40000 | kStandEntry) + 2, {0xC8, 0x00});
-    put16(rom, 0xC40000 | kWalkEntry, static_cast<std::uint16_t>(kWalkScript));
+    put16(rom, 0xC40000 | kWalkEntry, static_cast<std::uint16_t>(kWalkScript & 0xFFFF));
     put(rom, (0xC40000 | kWalkEntry) + 2, {0xC8, 0x00});
     // Knopfauslöser: Zelle (6, 5), {y0, x0, y1, x1, Skript}.
     put(rom, kButtonList, {5, 6, 6, 7});
@@ -86,9 +86,9 @@ void set16(std::vector<std::uint8_t>& w, std::size_t at, std::uint16_t v) {
 // Figurenblock mit Stehskript, Ebene 1, ohne Steuerblöcke.
 void put_actor(std::vector<std::uint8_t>& w, std::uint16_t at, int x, int y, std::uint16_t record, std::uint16_t state,
                std::uint16_t next) {
-    set16(w, at + 0x00, static_cast<std::uint16_t>(kStandScript));
+    set16(w, at + 0x00, static_cast<std::uint16_t>(kStandScript & 0xFFFF));
     w[at + 0x02] = 0xC8;
-    set16(w, at + 0x03, static_cast<std::uint16_t>(kStandScript));
+    set16(w, at + 0x03, static_cast<std::uint16_t>(kStandScript & 0xFFFF));
     w[at + 0x05] = 1;
     set16(w, at + 0x10, state);
     set16(w, at + 0x18, 0x10);
@@ -126,7 +126,7 @@ std::vector<std::uint8_t> fake_wram(int boy_x, int boy_y, int npc_x, int npc_y, 
     set16(w, 0x0F4E, 0x200);
     set16(w, 0x0F50, 0x200);
     set16(w, 0x1069, 6);
-    set16(w, 0x106B, static_cast<std::uint16_t>(kButtonList));
+    set16(w, 0x106B, static_cast<std::uint16_t>(kButtonList & 0xFFFF));
     w[0x106D] = static_cast<std::uint8_t>(kButtonList >> 16);
     set16(w, 0x242B, 0xFFFF);
     set16(w, 0x242F, 0x80);

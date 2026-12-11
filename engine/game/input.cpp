@@ -1,7 +1,6 @@
 #include "game/input.h"
 
 #include <algorithm>
-#include <bit>
 #include <cctype>
 #include <charconv>
 

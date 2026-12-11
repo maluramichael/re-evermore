@@ -117,7 +117,7 @@ struct OpenCheckpoints {
     int first, last;
     std::string_view why;
 };
-constexpr std::array<OpenCheckpoints, 0> kE2eOpen = {};
+const std::array<OpenCheckpoints, 0> kE2eOpen = {};  // constexpr: cl 14.16 kann die leere Liste nicht
 
 const OpenCheckpoints* open_entry(int number) {
     const auto it = std::find_if(kE2eOpen.begin(), kE2eOpen.end(),
@@ -282,7 +282,7 @@ void check_jungle_clock(const E2eRun& run, const evermore::test::JungleCheck& ju
 // 128 (der Junge unter dem Ausgang), dann Takt für Takt mit Tasten, Zufall und Wegsuche des Mitschnitts. So prüft er
 // den Weg auf Karte 92 auch ohne den Lauf davor.
 EVERMORE_TEST_DATA(e2e_jungle_exit_matches_oracle) {
-    constexpr int kEntry = 128;
+    static constexpr int kEntry = 128;
     E2eData d;
     if (!load_e2e_data(rom_dir, d)) return;
     const auto entry = std::find_if(d.cps.begin(), d.cps.end(), [](const Checkpoint& c) { return c.number == kEntry; });
@@ -391,7 +391,7 @@ void village_and_save(E2eRun& run, E2eData& d, const GameData& data, const std::
 // Der Hinterhalt der Raptoren bis zur Niederlage: Einstieg aus dem Abzug von Prüfpunkt 133, Tasten, Zufall, Wegsuche
 // und Durchläufe aus fight/ambush und field/trace-ambush (docs/slice.md, "Der Hinterhalt").
 EVERMORE_TEST_DATA(e2e_ambush_matches_oracle) {
-    constexpr int kEntry = 133, kSlack = 600, kLoading = 137, kPasses = 13082;
+    static constexpr int kEntry = 133, kSlack = 600, kLoading = 137, kPasses = 13082;
     E2eData d;
     if (!load_e2e_data(rom_dir, d)) return;
     const auto probe = evermore::test::dump_dir(rom_dir, "EVERMORE_AMBUSH", std::filesystem::path("fight") / "ambush");

@@ -918,7 +918,7 @@ EVERMORE_TEST_DATA(death_with_the_last_enemy_does_not_hang) {
     const Case c{"boy", "78-kampf-beginn", game::kIntroEndMap, 21300, {}};
     Loaded l;
     if (!load_case(rom_dir, c, l)) return;
-    constexpr int kHeal = 5, kRobots = 20;  // Durchläufe: erster Tod (geheilt), beide Roboter
+    static constexpr int kHeal = 5, kRobots = 20;  // Durchläufe: erster Tod (geheilt), beide Roboter
     // Zweiter Treffer gleich nach den Robotern und an mehreren Stellen der Siegesszene bis in den Dschungel.
     for (const int second : {kRobots + 2, 100, 400, 900, 1500, 2500}) {
         game::FieldStage stage(*l.data, *l.data->room(c.map), c.entry, l.wram, l.base);
