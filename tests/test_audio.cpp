@@ -230,6 +230,11 @@ EVERMORE_TEST(audio_output_silent_in_background) {
 // Mit Gerät: DirectSound holt Samples im Takt des Geräts (Stille, damit nichts zu hören ist). Ohne Audiogerät
 // (CI-Runner) wird der Fall übersprungen.
 EVERMORE_TEST(audio_output_directsound_pulls_samples_in_time) {
+#ifdef __SANITIZE_ADDRESS__
+    // Mit ASan stürzt der Mischthread der dsound.dll selbst ab, schon bei Play() (ein leerer Puffer genügt): kein
+    // Fehler im Code hier, nur die Prüf-Fassung kann es nicht.
+    return skip("DirectSound läuft nicht unter ASan");
+#endif
     const bool was = background_mode();
     set_background_mode(false);
     std::atomic<std::size_t> frames{0};
