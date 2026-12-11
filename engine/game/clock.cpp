@@ -44,8 +44,14 @@ double FrameClock::ms_to_next() const {
 }
 
 TickWaiter::TickWaiter() {
-    timer_ = CreateWaitableTimerExW(nullptr, nullptr, CREATE_WAITABLE_TIMER_HIGH_RESOLUTION, TIMER_ALL_ACCESS);
-    if (!timer_) timer_ = CreateWaitableTimerExW(nullptr, nullptr, 0, TIMER_ALL_ACCESS);  // vor Windows 10 1803
+    // Den hochauflösenden Zeitgeber gibt es erst ab Windows 10 1803 (CreateWaitableTimerExW ab Vista): zur Laufzeit
+    // suchen; sonst der einfache Zeitgeber, der auch unter Windows XP läuft.
+    using CreateTimerEx = HANDLE(WINAPI*)(LPSECURITY_ATTRIBUTES, LPCWSTR, DWORD, DWORD);
+    constexpr DWORD kHighResolution = 0x2;  // CREATE_WAITABLE_TIMER_HIGH_RESOLUTION
+    const auto create_ex =
+        reinterpret_cast<CreateTimerEx>(GetProcAddress(GetModuleHandleW(L"kernel32.dll"), "CreateWaitableTimerExW"));
+    if (create_ex) timer_ = create_ex(nullptr, nullptr, kHighResolution, TIMER_ALL_ACCESS);
+    if (!timer_) timer_ = CreateWaitableTimerW(nullptr, FALSE, nullptr);
 }
 
 TickWaiter::~TickWaiter() {

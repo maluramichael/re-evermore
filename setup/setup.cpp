@@ -12,13 +12,13 @@
 #include <commdlg.h>
 #include <shellapi.h>
 #include <shlobj.h>
-#include <wrl/client.h>
 
 #include <cstdio>
 #include <memory>
 #include <string>
 #include <vector>
 
+#include "core/com_ptr.h"
 #include "core/win_handle.h"
 #include "platform/win32_util.h"
 #include "resource.h"
@@ -28,7 +28,6 @@
 #define EVERMORE_VERSION "dev"
 #endif
 
-using Microsoft::WRL::ComPtr;
 using namespace evermore;
 
 namespace {

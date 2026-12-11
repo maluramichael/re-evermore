@@ -1,9 +1,8 @@
-# Baut evermore.exe, evermore_test.exe und re-evermore-setup.exe (Release, x64) nach .local/bin und lässt den Test
+# Baut evermore.exe, evermore_test.exe und re-evermore-setup.exe (Release, Win32, Toolset v141_xp) nach .local/bin und lässt den Test
 # im Hintergrundmodus laufen. -Version setzt die Versionsnummer in Engine und Setup, sonst gilt die zuletzt gesetzte.
 #   pwsh -File tools/build.ps1 [-NoTest] [-Roms <ordner>] [-Version 0.1.0] [-Filter <teil des testnamens>]
 # -Filter lässt nur die passenden Testfälle laufen (Zwischenstand; test-results.json schreibt nur der ganze Lauf).
-# Nur modernes Windows: Visual Studio 2022 mit Toolset v143, kein v141_xp (docs/plan.md, HANDBUCH.md Abschnitt 1
-# "Projekte ohne XP-Ziel"). Höchstens 4 parallele Jobs, der Rechner läuft nebenher (HANDBUCH.md Abschnitt 1).
+# Windows XP bis heute: Visual Studio 2022 mit Toolset v141_xp, Win32 (#3944, HANDBUCH.md Abschnitt 1). Höchstens 4 parallele Jobs, der Rechner läuft nebenher (HANDBUCH.md Abschnitt 1).
 param([switch]$NoTest, [string]$Roms = "", [string]$Version = "", [string]$Filter = "")
 $ErrorActionPreference = "Stop"
 # Drosselung (der Rechner wird nebenher benutzt): Build und Test mit niedriger Priorität (Kindprozesse erben sie) und höchstens
@@ -24,14 +23,14 @@ if (-not $Roms) {
 		$Roms = Join-Path (Get-MainWorktree $repo) ".local/roms"
 	}
 }
-$build = Join-Path $repo ".local/build"
+$build = Join-Path $repo ".local/build-xp"
 $bin = Join-Path $repo ".local/bin"
 
 # Doppelte Typnamen zwischen Modulen verletzen die ODR still (tools/check-names.ps1).
 & (Join-Path $PSScriptRoot "check-names.ps1")
 
 if (-not (Test-Path (Join-Path $build "CMakeCache.txt"))) {
-	cmake -S $repo -B $build -G "Visual Studio 17 2022" -A x64
+	cmake -S $repo -B $build -G "Visual Studio 17 2022" -A Win32 -T v141_xp
 	if ($LASTEXITCODE -ne 0) { throw "CMake-Konfiguration fehlgeschlagen" }
 }
 if ($Version) {
@@ -41,7 +40,7 @@ if ($Version) {
 # Höchstens zwei schwere Builds gleichzeitig auf dem Rechner, auch über Projekte hinweg (HANDBUCH.md Abschnitt 1).
 $gate = [System.Threading.Semaphore]::new(2, 2, "re-build")
 if (-not $gate.WaitOne(1800000)) { throw "nach 30 min noch zwei andere Builds: später erneut" }
-try { cmake --build $build --config Release -- /m:4 /nologo /v:minimal; $built = $LASTEXITCODE }
+try { cmake --build $build --config Release -- /m:4 /nologo /v:minimal /p:XPDeprecationWarning=false; $built = $LASTEXITCODE }
 finally { $null = $gate.Release(); $gate.Dispose() }
 if ($built -ne 0) { throw "Build fehlgeschlagen" }
 

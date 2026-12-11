@@ -25,7 +25,7 @@ constexpr std::size_t kNameBytes = script::kDogName - script::kBoyName;
 void ScriptMap::open_name_input(std::uint16_t operand) {
     if (!page_out_ || (operand != 0 && operand != 3))
         return vm_.fail("$7F: Namenseingabe ohne Menübild oder mit Operand " + std::to_string(operand));
-    const std::uint16_t buffer = rom_u16(rom_, kBufferTable + operand);
+    const std::uint16_t buffer = rom_snes_u16(rom_, kBufferTable + operand);
     const std::uint8_t* at = vm_.mem.data() + buffer;
     // $8CE5B8: der Hundename beginnt mit der Vorgabe $C5:0712 (leer).
     if (buffer == script::kDogName) std::fill_n(vm_.mem.data() + buffer, kNameBytes, std::uint8_t{0});

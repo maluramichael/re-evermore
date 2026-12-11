@@ -3,11 +3,11 @@
      Manifest hielte Windows es wegen "setup" im Namen für einen Installer und fragte per UAC nach Rechten.
      Common Controls 6 für Windows-Optik, dpiAware gegen unscharfe Schrift. -->
 <assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0">
-  <assemblyIdentity type="win32" name="re-evermore.Launcher" version="1.0.0.0" processorArchitecture="amd64"/>
+  <assemblyIdentity type="win32" name="re-evermore.Launcher" version="1.0.0.0" processorArchitecture="*"/>
   <dependency>
     <dependentAssembly>
       <assemblyIdentity type="win32" name="Microsoft.Windows.Common-Controls" version="6.0.0.0"
-        processorArchitecture="amd64" publicKeyToken="6595b64144ccf1df" language="*"/>
+        processorArchitecture="*" publicKeyToken="6595b64144ccf1df" language="*"/>
     </dependentAssembly>
   </dependency>
   <trustInfo xmlns="urn:schemas-microsoft-com:asm.v3">

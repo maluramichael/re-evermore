@@ -79,8 +79,8 @@ Run run_engine(const std::wstring& args, DWORD timeout_ms) {
     PROCESS_INFORMATION pi = {};
     if (!CreateProcessW(exe.c_str(), buf.data(), nullptr, nullptr, FALSE, 0, nullptr, nullptr, &si, &pi)) return r;
     r.started = true;
-    const ULONGLONG end = GetTickCount64() + timeout_ms;
-    while (WaitForSingleObject(pi.hProcess, 20) == WAIT_TIMEOUT && GetTickCount64() < end) {
+    const DWORD begin = GetTickCount();  // GetTickCount64 gibt es erst ab Vista; die Differenz verträgt den Überlauf
+    while (WaitForSingleObject(pi.hProcess, 20) == WAIT_TIMEOUT && GetTickCount() - begin < timeout_ms) {
         std::pair<DWORD, HWND> ctx{pi.dwProcessId, nullptr};
         EnumWindows(find_window, reinterpret_cast<LPARAM>(&ctx));
         if (ctx.second) {
@@ -524,8 +524,8 @@ LauncherRun run_launcher(const std::wstring& args) {
     si.wShowWindow = SW_SHOWMINNOACTIVE;
     PROCESS_INFORMATION pi = {};
     if (!CreateProcessW(exe.c_str(), buf.data(), nullptr, nullptr, FALSE, 0, nullptr, nullptr, &si, &pi)) return r;
-    const ULONGLONG end = GetTickCount64() + kChildLimitMs;
-    while (WaitForSingleObject(pi.hProcess, 20) == WAIT_TIMEOUT && GetTickCount64() < end) {
+    const DWORD begin = GetTickCount();
+    while (WaitForSingleObject(pi.hProcess, 20) == WAIT_TIMEOUT && GetTickCount() - begin < kChildLimitMs) {
         std::pair<DWORD, HWND> ctx{pi.dwProcessId, nullptr};
         EnumWindows(find_dialog, reinterpret_cast<LPARAM>(&ctx));
         if (ctx.second) {

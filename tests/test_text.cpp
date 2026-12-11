@@ -430,7 +430,7 @@ EVERMORE_TEST_DATA(text_second_language) {
             check(at(0x93E8D3) == "GROSSOSTHEIM, DEUTSCHLAND{END}", "deutsch, Karte 49: " + at(0x93E8D3));
             check(starts_with(at(0x9891FF), "{SLOW}Hey, Junge!"), "deutsch, 1941: " + at(0x9891FF));
             // Davor steht deutsch ein Befehl mehr: der Abstand allein träfe den Nachbartext, die Nachbarbytes nicht.
-            const int german_id = rom_u16(l.rom, 0x17A949 + 1) / 3;
+            const int german_id = rom_snes_u16(l.rom, 0x17A949 + 1) / 3;
             check(at(0x97AF5D) == text_readable(text_raw(l.rom, german_id)), "deutsch, 0x97AF5D: " + at(0x97AF5D));
         }
         check(at(0x93E8D2).empty(), name + ": keine Textstelle, kein Text");
@@ -440,17 +440,17 @@ EVERMORE_TEST_DATA(text_second_language) {
         const std::size_t bank = name == "german" ? 0x50000 : 0x40000;
         int wrong = 0;
         for (std::uint32_t id = 0; id < 162; ++id) {
-            const std::uint32_t entry = 0xE0000u + rom_u16(base, 0xE8000 + 2 * id);
-            const std::size_t theirs = bank + rom_u16(l.rom, 0xE0000 + rom_u16(l.rom, 0xE8000 + 2 * id));
+            const std::uint32_t entry = 0xE0000u + rom_snes_u16(base, 0xE8000 + 2 * id);
+            const std::size_t theirs = bank + rom_snes_u16(l.rom, 0xE0000 + rom_snes_u16(l.rom, 0xE8000 + 2 * id));
             const std::string_view expected(reinterpret_cast<const char*>(l.rom.data() + theirs));
-            wrong += translated(0xC50000u + rom_u16(base, entry)) != expected;
+            wrong += translated(0xC50000u + rom_snes_u16(base, entry)) != expected;
         }
         check(wrong == 0, name + ": 162 Namen, falsch " + std::to_string(wrong));
         // Formelnamen und -beschreibungen ($C5:036F, $C5:03B7), Waffenbeschreibungen ($C5:0060, davor "keine Waffe").
         int missing = 0;
         for (const auto& [table, count] : {std::pair{0x5036Fu, 35u}, {0x503B7u, 35u}, {0x50060u, 12u}})
             for (std::uint32_t i = 0; i < count; ++i)
-                missing += translated(0xC50000u + rom_u16(base, table + 2 * i)).empty();
+                missing += translated(0xC50000u + rom_snes_u16(base, table + 2 * i)).empty();
         check(missing == 0, name + ": Namen und Beschreibungen ohne Gegenstück " + std::to_string(missing));
         // Gegnernamen (Zielwahl): "Guardbot" bei $C5:16E6.
         check(translated(0xC516E6) != "Guardbot" && !translated(0xC516E6).empty(), name + ": Gegnername");

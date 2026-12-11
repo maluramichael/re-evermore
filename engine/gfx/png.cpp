@@ -3,13 +3,12 @@
 #include <windows.h>
 
 #include <wincodec.h>
-#include <wrl/client.h>
 
 #include <climits>
 #include <cstdint>
 #include <vector>
 
-using Microsoft::WRL::ComPtr;
+#include "core/com_ptr.h"
 
 namespace evermore {
 namespace {

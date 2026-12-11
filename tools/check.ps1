@@ -11,7 +11,7 @@ param([string[]]$Only = @(), [switch]$Full, [switch]$Fix, [switch]$All, [string]
 $ErrorActionPreference = "Stop"
 
 # Projekt
-$Arch = "x64"                          # kein XP-Ziel (docs/plan.md)
+$Arch = "x64"                          # Prüf-Builds mit v143 x64 (ASan); ausgeliefert wird Win32 mit v141_xp (tools/build.ps1)
 $Folders = "engine|app|launcher|setup|tests"   # eigener Code
 $Extensions = "c|cpp|h"                # z. B. "c|cpp|h|inc"
 $TestExe = @(".local/bin-{0}/evermore_test.exe")   # {0} = asan oder leak; alle Exes der Prüf-Builds liegen dort (ReCheck.cmake)

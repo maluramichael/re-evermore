@@ -1,11 +1,11 @@
 # re-evermore: eigene Engine für Secret of Evermore (SNES). Bauen: pwsh -File tools/build.ps1
-# Nur modernes Windows (ab 10), x64, Visual Studio 2022 (Toolset v143), C++17, statische Runtime.
-# Kein XP-Ziel (Entscheidung vom 05.12.2026, docs/plan.md, HANDBUCH.md Abschnitt 1 "Projekte ohne XP-Ziel").
+# Windows XP SP3 (32 Bit) und alles danach: Visual Studio 2022 mit Toolset v141_xp, Win32, C++17, statische Runtime
+# (Karte #3944, HANDBUCH.md Abschnitt 1). Die Prüf-Builds von tools/check.ps1 (RE_CHECK) laufen mit v143 und x64.
 cmake_minimum_required(VERSION 3.20)
 project(evermore LANGUAGES CXX)
 
-if(NOT CMAKE_SIZEOF_VOID_P EQUAL 8 OR NOT MSVC)
-  message(FATAL_ERROR "Nur mit Visual Studio 2022 und -A x64 konfigurieren (tools/build.ps1)")
+if(NOT MSVC OR (NOT RE_CHECK AND (NOT CMAKE_GENERATOR_TOOLSET STREQUAL "v141_xp" OR NOT CMAKE_SIZEOF_VOID_P EQUAL 4)))
+  message(FATAL_ERROR "Nur mit Visual Studio 2022, -A Win32 -T v141_xp konfigurieren (tools/build.ps1)")
 endif()
 
 set(CMAKE_CXX_STANDARD 17)
@@ -15,8 +15,13 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 
 # /W4 /WX stehen weiter unten, nach anvil: sie gelten nur für den eigenen Code, anvil setzt seine Warnungen selbst.
-add_compile_options(/utf-8 /EHsc /permissive- /Zc:__cplusplus)
-add_compile_definitions(WIN32_LEAN_AND_MEAN NOMINMAX _WIN32_WINNT=0x0A00 WINVER=0x0A00 UNICODE _UNICODE _CRT_SECURE_NO_WARNINGS)
+# /Zc:threadSafeInit-: die thread-sichere Initialisierung statischer lokaler Variablen braucht TLS-Aufrufe, die XP nicht kennt.
+add_compile_options(/utf-8 /EHsc /Zc:threadSafeInit- /Zc:__cplusplus)
+# /permissive- bricht mit dem SDK 7.1A (objbase.h) und gilt nur für die Prüf-Builds mit v143.
+if(RE_CHECK)
+  add_compile_options(/permissive-)
+endif()
+add_compile_definitions(WIN32_LEAN_AND_MEAN NOMINMAX _WIN32_WINNT=0x0501 WINVER=0x0501 UNICODE _UNICODE _CRT_SECURE_NO_WARNINGS)
 
 set(EVERMORE_VERSION "dev" CACHE STRING "Versionsnummer in Engine, Setup und Apps-Eintrag (tools/build.ps1 -Version)")
 
@@ -31,7 +36,7 @@ endif()
 # master. Lokal gegen einen Checkout: -DFETCHCONTENT_SOURCE_DIR_ANVIL=<pfad>. Hier nur anvil::core (Log, Testrahmen,
 # Leckprüfung, Menügerüst). Nach ReCheck.cmake, damit anvil dieselbe Runtime und dieselben Prüfschalter bekommt.
 include(FetchContent)
-FetchContent_Declare(anvil GIT_REPOSITORY https://github.com/maluramichael/anvil.git GIT_TAG v0.1.0)
+FetchContent_Declare(anvil GIT_REPOSITORY https://github.com/maluramichael/anvil.git GIT_TAG v0.3.0)
 set(ANVIL_BUILD_TESTS OFF)
 FetchContent_MakeAvailable(anvil)
 
