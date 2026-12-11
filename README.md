@@ -35,6 +35,8 @@ The engine recognizes all six retail releases of the game and accepts the Englis
 
 ## Trying it
 
+Playing needs Windows 10 version 1607 or later, 64-bit. Windows XP, 7 and 8 are not supported.
+
 Download `re-evermore-setup.exe` from the [latest release](https://github.com/maluramichael/re-evermore/releases/latest), run it and choose your ROM file; the Start menu and desktop shortcuts open the launcher. It installs for your user only, without admin rights. The setup is not signed, so Windows SmartScreen warns on first start.
 
 Bugs, questions, ideas: come to the [Discord](https://malura.de/go/discord?ref=re-evermore).
