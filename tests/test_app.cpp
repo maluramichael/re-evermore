@@ -126,9 +126,9 @@ EVERMORE_TEST(app_options) {
     check(!parse_options({}).mode && parse_options({}).integer_scale, "ohne -mode: gespeicherter Modus, ganzzahlig");
     check(!parse_options({L"-mode", L"full"}).error.empty(), "-mode mit unbekanntem Wert ist ein Fehler");
     check(!parse_options({L"-integer", L"1"}).error.empty(), "-integer nur on oder off");
-    check(parse_options({}).renderer == "d3d11" && parse_options({L"-renderer", L"warp"}).renderer == "warp",
-          "-renderer, Vorgabe d3d11");
-    check(!parse_options({L"-renderer", L"vulkan"}).error.empty(), "-renderer nur d3d11 oder warp");
+    check(parse_options({}).renderer == "auto" && parse_options({L"-renderer", L"gdi"}).renderer == "gdi",
+          "-renderer, Vorgabe auto");
+    check(!parse_options({L"-renderer", L"vulkan"}).error.empty(), "-renderer nur auto, d3d9 oder gdi");
     for (DisplayMode m : {DisplayMode::Window, DisplayMode::Borderless, DisplayMode::Exclusive})
         check(parse_display_mode(display_mode_name(m)) == m, "Modusname hin und zurück");
 }
@@ -257,7 +257,7 @@ EVERMORE_TEST(launcher_switches_accepted) {
     check(o.sram == st.sram && o.shot == st.shot && o.shot_at == 3450 && o.quit_after == 2.5 && o.background,
           "Spielstände und Aufnahme angekommen: -sram -shot -shot-at -quit -background");
     check(o.logic_hz == 50 && o.mode == DisplayMode::Borderless && o.border == BorderMode::Black && !o.integer_scale &&
-              o.renderer == "warp" && o.skip_intro == true && o.god_mode,
+              o.renderer == "gdi" && o.skip_intro == true && o.god_mode,
           "Reiter Game und Graphics angekommen, -godmode");
     check(o.menu_key == "F11" && parse_options({}).menu_key.empty() && !parse_options({L"-menukey", L""}).error.empty(),
           "Reiter Controls angekommen: -menukey");

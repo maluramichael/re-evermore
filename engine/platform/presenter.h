@@ -1,6 +1,7 @@
 #pragma once
 // Bildausgabe als austauschbare Schnittstelle (HANDBUCH.md Abschnitt 3): das Fenster und die Tests kennen nur
-// Presenter und die Fabrik make_presenter; die Umsetzungen liegen daneben (heute platform/presenter_d3d11).
+// Presenter und die Fabrik make_presenter; die Umsetzungen liegen daneben (platform/presenter_d3d9 und
+// platform/presenter_gdi).
 //
 // Heute bekommt jede Umsetzung ein fertiges Bild (die SNES-Fläche aus dem eigenen Renderer) und zeichnet es nach
 // display.h skaliert mit Rändern. Eine spätere Ausgabe ohne SNES-Grenzen (docs/plan.md) kann daneben Ebenen und
@@ -19,9 +20,9 @@ class Presenter {
 public:
     virtual ~Presenter() = default;
 
-    // Kurzname des Geräts für Protokoll und Tests, z. B. "Direct3D 11 Hardware".
+    // Kurzname des Geräts für Protokoll und Tests, z. B. "Direct3D 9" oder "GDI".
     virtual std::string name() const = 0;
-    // Gerät und Grund (z. B. warum WARP statt Hardware) für den Protokolleintrag.
+    // Gerät (z. B. Name der Grafikkarte) für den Protokolleintrag.
     virtual std::string describe() const = 0;
 
     // Zeichnet frame in ein Ziel target_w x target_h (Bild in r, Rest nach border) und zeigt es im Fenster.
@@ -40,8 +41,8 @@ public:
     virtual bool lost() const = 0;
 };
 
-// Fabrik nach Name: "d3d11" (Hardware, sonst WARP; Vorgabe), "warp" (nur WARP), "hardware" (nur Hardware, für
-// Tests). hwnd = nullptr: nur offscreen. Wirft std::runtime_error bei unbekanntem Namen oder ohne Gerät.
+// Fabrik nach Name: "auto" (Direct3D 9, sonst GDI; Vorgabe), "d3d9" (nur Direct3D 9, wirft ohne Gerät), "gdi".
+// hwnd = nullptr: nur offscreen. Wirft std::runtime_error bei unbekanntem Namen.
 std::unique_ptr<Presenter> make_presenter(const std::string& name, HWND hwnd);
 bool known_presenter(const std::string& name);
 

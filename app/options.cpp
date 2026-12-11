@@ -44,7 +44,7 @@ const char* usage_text() {
            "-showcase  (the same run in a window)  -showcase-window <x>,<y>,<w>,<h>\n"
            "-showcase-speed 1..128|max  (+ and - in the window)  -showcase-sound  -showcase-hold  (keep the window)\n"
            "-showcase-record <file.mp4>  (the same run as a 1920x1080 video with sound, needs ffmpeg)\n"
-           "-mode window|borderless|exclusive  -borders blur|black  -integer on|off  -renderer d3d11|warp";
+           "-mode window|borderless|exclusive  -borders blur|black  -integer on|off  -renderer auto|d3d9|gdi";
 }
 
 namespace {
@@ -173,10 +173,10 @@ bool parse_display(const std::wstring& a, const std::wstring& v, Options& o) {
         else
             o.error = L"-integer expects on or off";
     } else if (a == L"-renderer") {
-        if (v == L"d3d11" || v == L"warp")
-            o.renderer = v == L"d3d11" ? "d3d11" : "warp";
+        if (v == L"auto" || v == L"d3d9" || v == L"gdi")
+            o.renderer = v == L"auto" ? "auto" : v == L"d3d9" ? "d3d9" : "gdi";
         else
-            o.error = L"-renderer expects d3d11 or warp";
+            o.error = L"-renderer expects auto, d3d9 or gdi";
     } else {
         return false;
     }

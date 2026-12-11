@@ -173,10 +173,32 @@ int max_channel_diff(std::uint32_t a, std::uint32_t b) {
     return m;
 }
 
+// Zeit je Bild in 1920x1080, nur Zeichnen und mit Auslesen (das Spiel liest nie aus).
+void measure(Presenter& p, const Image& frame, const char* name) {
+    Image got;
+    const Rect big = display_rect(1920, 1080, 256, 224, 4.0f);
+    LARGE_INTEGER f, t0, t1;
+    QueryPerformanceFrequency(&f);
+    const int frames = 30;
+    double ms[2] = {};
+    for (int with_read = 0; with_read < 2; ++with_read) {
+        QueryPerformanceCounter(&t0);
+        for (int i = 0; i < frames; ++i) {
+            p.draw(frame, 1920, 1080, big, BorderMode::Blur);
+            if (with_read) p.read_back(got);
+        }
+        QueryPerformanceCounter(&t1);
+        ms[with_read] =
+            1000.0 * static_cast<double>(t1.QuadPart - t0.QuadPart) / static_cast<double>(f.QuadPart) / frames;
+    }
+    std::printf("     %s: %.2f ms je Bild 1920x1080, %.2f ms mit Auslesen (%s)\n", name, ms[0], ms[1],
+                p.describe().c_str());
+}
+
 // Zeichnet das Testbild offscreen mit der Ausgabe aus der Fabrik und vergleicht mit der Software-Referenz
 // (display.h compose).
-// required: WARP gibt es auf jedem Windows ab 10 (docs/plan.md), fehlt es, ist das ein Fehler; Hardware darf
-// fehlen.
+// required: GDI gibt es überall, fehlt es, ist das ein Fehler; Direct3D 9 darf fehlen (Sitzung ohne Grafikgerät,
+// Runner), dann wird der Fall übersprungen.
 void presenter_case(const char* renderer, const char* name, bool required) {
     std::unique_ptr<Presenter> p;
     try {
@@ -211,33 +233,80 @@ void presenter_case(const char* renderer, const char* name, bool required) {
     check(worst <= 2, n + ": unscharfer Rand wie die Referenz (größte Abweichung " + std::to_string(worst) + ")");
     check(got.at(10, 360) != 0xFF000000u && max_channel_diff(got.at(10, 360), 0xFF000000u) < 128,
           n + ": Rand getönt und dunkler als der Inhalt");
-    // Messung: Zeit je Bild (Zeichnen und Auslesen) in 1920x1080.
-    const Rect big = display_rect(1920, 1080, 256, 224, 4.0f);
-    LARGE_INTEGER f, t0, t1;
-    QueryPerformanceFrequency(&f);
-    QueryPerformanceCounter(&t0);
-    const int frames = 30;
-    for (int i = 0; i < frames; ++i) {
-        p->draw(frame, 1920, 1080, big, BorderMode::Blur);
-        p->read_back(got);
+    measure(*p, frame, name);
+}
+
+// Die einfache Fassung von compose (je Pixel gerechnet): Vorlage für die schnelle mit Tabellen in display.cpp.
+// Ohne Overlay; die Rechnung ist Zeile für Zeile die der Shader-Fassung.
+// NOLINTNEXTLINE(readability-function-size): dieselben Parameter wie compose, damit der Vergleich eins zu eins ist
+Image compose_naive(const Image& frame, int target_w, int target_h, const Rect& r, BorderMode border,
+                    const Image* overlay) {
+    Image out(target_w, target_h, 0xFF000000u);
+    const Image src = border_source(frame);
+    for (int y = 0; y < target_h; ++y) {
+        for (int x = 0; x < target_w; ++x) {
+            const int dx = x - r.x, dy = y - r.y;
+            if (dx >= 0 && dy >= 0 && dx < r.w && dy < r.h) {
+                out.at(x, y) = frame.at(dx * frame.width / r.w, dy * frame.height / r.h);
+                continue;
+            }
+            if (border == BorderMode::Black) continue;
+            // Bilinear wie der Sampler (Texelmitten bei +0,5), Rand geklemmt.
+            const float u = (static_cast<float>(x) + 0.5f) / static_cast<float>(target_w) * kBorderW - 0.5f;
+            const float v = (static_cast<float>(y) + 0.5f) / static_cast<float>(target_h) * kBorderH - 0.5f;
+            const int u0 = static_cast<int>(std::floor(u)), v0 = static_cast<int>(std::floor(v));
+            const float fu = u - static_cast<float>(u0), fv = v - static_cast<float>(v0);
+            auto texel = [&](int tx, int ty, int shift) {
+                tx = std::clamp(tx, 0, kBorderW - 1);
+                ty = std::clamp(ty, 0, kBorderH - 1);
+                return static_cast<float>((src.at(tx, ty) >> shift) & 255);
+            };
+            std::uint32_t p = 0xFF000000u;
+            for (int shift = 0; shift <= 16; shift += 8) {
+                const float c = (texel(u0, v0, shift) * (1 - fu) + texel(u0 + 1, v0, shift) * fu) * (1 - fv) +
+                                (texel(u0, v0 + 1, shift) * (1 - fu) + texel(u0 + 1, v0 + 1, shift) * fu) * fv;
+                p |= static_cast<std::uint32_t>(std::clamp(c * kBorderDim + 0.5f, 0.0f, 255.0f)) << shift;
+            }
+            out.at(x, y) = p;
+        }
     }
-    QueryPerformanceCounter(&t1);
-    const double ms =
-        1000.0 * static_cast<double>(t1.QuadPart - t0.QuadPart) / static_cast<double>(f.QuadPart) / frames;
-    std::printf("     %s: %.2f ms je Bild 1920x1080 mit Auslesen (%s)\n", name, ms, p->describe().c_str());
+    if (overlay && overlay->width == target_w && overlay->height == target_h) (void)overlay;
+    return out;
 }
 
 }  // namespace
 
-EVERMORE_TEST(display_d3d11_warp_readback) {
-    presenter_case("warp", "WARP", true);
+EVERMORE_TEST(display_compose_matches_the_naive_version) {
+    const Image frame = test_frame();
+    struct Case {
+        int w, h, scale;
+        BorderMode border;
+    };
+    for (const Case c : {Case{1280, 720, 3, BorderMode::Blur}, Case{1920, 1080, 4, BorderMode::Blur},
+                         Case{1000, 700, 2, BorderMode::Blur}, Case{600, 400, 1, BorderMode::Black}}) {
+        const Rect r = display_rect(c.w, c.h, 256, 224, static_cast<float>(c.scale));
+        const Image fast = compose(frame, c.w, c.h, r, c.border);
+        const Image naive = compose_naive(frame, c.w, c.h, r, c.border, nullptr);
+        check(fast.pixels == naive.pixels,
+              "compose wie die einfache Fassung bei " + std::to_string(c.w) + "x" + std::to_string(c.h));
+    }
+    // Bild über den Rand hinaus (Zuschnitt): negative Ecke und Größe über das Ziel.
+    const Rect crop = {-40, -20, 600, 500};
+    check(compose(frame, 520, 450, crop, BorderMode::Blur).pixels ==
+              compose_naive(frame, 520, 450, crop, BorderMode::Blur, nullptr).pixels,
+          "compose wie die einfache Fassung bei zugeschnittenem Bild");
 }
-EVERMORE_TEST(display_d3d11_hardware_readback) {
-    presenter_case("hardware", "Hardware", false);
+
+EVERMORE_TEST(display_gdi_readback) {
+    presenter_case("gdi", "GDI", true);
+}
+EVERMORE_TEST(display_d3d9_readback) {
+    presenter_case("d3d9", "Direct3D 9", false);
 }
 
 EVERMORE_TEST(display_presenter_factory) {
-    check(known_presenter("d3d11") && known_presenter("warp") && !known_presenter("vulkan"), "Namen der Fabrik");
+    check(known_presenter("auto") && known_presenter("d3d9") && known_presenter("gdi") && !known_presenter("vulkan"),
+          "Namen der Fabrik");
     bool threw = false;
     try {
         make_presenter("vulkan", nullptr);
@@ -246,10 +315,10 @@ EVERMORE_TEST(display_presenter_factory) {
     }
     check(threw, "unbekannte Ausgabe wirft");
     try {
-        const auto p = make_presenter("d3d11", nullptr);  // Hardware, sonst WARP
-        check(!p->name().empty() && !p->lost(), "d3d11 mit Rückfall: " + p->name());
+        const auto p = make_presenter("auto", nullptr);  // Direct3D 9, sonst GDI
+        check(!p->name().empty() && !p->lost(), "auto mit Rückfall: " + p->name());
     } catch (const std::exception& e) {
-        check(false, std::string("d3d11 ohne Gerät: ") + e.what());
+        check(false, std::string("auto ohne Ausgabe: ") + e.what());
     }
 }
 

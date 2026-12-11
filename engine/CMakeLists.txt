@@ -65,7 +65,8 @@ add_library(evermore_engine STATIC
   menu/ring_geometry.cpp menu/ring_geometry.h menu/ring.cpp menu/ring_input.cpp menu/ring.h text/number.h
   platform/audio_out.cpp platform/audio_out.h
   platform/display.cpp platform/display.h
-  platform/presenter.h platform/presenter_d3d11.cpp platform/presenter_d3d11.h
+  platform/presenter.h platform/presenter_d3d9.cpp platform/presenter_d3d9.h platform/presenter_gdi.cpp
+  platform/presenter_gdi.h
   platform/window.cpp platform/window.h
   platform/win32_util.cpp platform/win32_util.h
   debug/debug_text.cpp debug/debug_text.h
@@ -100,7 +101,7 @@ game/menu_ui.cpp game/menu_ui.h ui/text_painter.cpp ui/text_painter.h ui/interna
 target_include_directories(evermore_engine PUBLIC ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_SOURCE_DIR}/third_party/snes_dsp)
 target_link_libraries(evermore_engine PUBLIC anvil::core)  # re/menu.h
 target_compile_definitions(evermore_engine PUBLIC EVERMORE_VERSION="${EVERMORE_VERSION}")
-target_link_libraries(evermore_engine PUBLIC bcrypt user32 gdi32 ole32 d3d11 dxgi d3dcompiler xaudio2 shell32 comdlg32)
+target_link_libraries(evermore_engine PUBLIC bcrypt user32 gdi32 ole32 xaudio2 shell32 comdlg32)
 
 # Nur für Tests: PNG über WIC, das alte Software-Zeichnen der Karten (Vergleich mit dem PPU-Weg)
 # und die Wahl des Monitormodus, die die Engine noch nicht nutzt. Nur evermore_test linkt das, nie die Exe der Engine.

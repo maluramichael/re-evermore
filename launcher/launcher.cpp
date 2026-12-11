@@ -331,7 +331,7 @@ void fill_controls(HWND dlg, const LauncherState& st) {
     fill_combo(dlg, kLanguageControl, {L"English", L"Deutsch", L"Français", L"Español"}, s.language);
     fill_combo(dlg, IDC_MODE, {L"As last used", L"Window", L"Borderless fullscreen", L"Exclusive fullscreen"}, s.mode);
     fill_combo(dlg, IDC_BORDERS, {L"Blurred picture", L"Black"}, s.borders);
-    fill_combo(dlg, IDC_RENDERER, {L"Direct3D 11", L"Software (WARP)"}, s.renderer);
+    fill_combo(dlg, IDC_RENDERER, {L"Automatic (Direct3D 9)", L"Software (GDI)"}, s.renderer);
     SetDlgItemTextW(
         dlg, IDC_KEYS,
         L"Arrow keys: D-pad\r\nW: X   A: Y   S: B   D: A\r\nQ: L   E: R\r\nEnter: Start   Backspace: Select\r\n"

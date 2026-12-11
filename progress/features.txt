@@ -22,7 +22,7 @@ Extraction | Decode story dialogue (Europe) | text_expand_synthetic,text_tokens_
 Extraction | Extract event scripts and animation scripts | -
 Extraction | Extract music sequences and BRR samples | audio_song_from_rom_matches_original,audio_song_from_rom_matches_zero_ram_original,dsp_brr_direct_gain
 Extraction | Write and read the own data file on first start | -
-Graphics | Direct3D 11 renderer with WARP fallback | display_d3d11_warp_readback,gfx_render_matches_mesen_dumps,gfx_render_matches_oracle
+Graphics | Direct3D 9 renderer with GDI fallback | display_gdi_readback,display_d3d9_readback,gfx_render_matches_mesen_dumps,gfx_render_matches_oracle
 Graphics | Draw a whole map from the extracted data | room_16_matches_reference,room_56_grass_counter
 Graphics | BG priorities and parallax of the front layer | -
 Graphics | Palettes and palette animation | field_matches_oracle,field_sequence_matches_capture

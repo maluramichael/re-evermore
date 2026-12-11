@@ -32,11 +32,11 @@ struct Options {
     // aufnehmen, ohne Echtzeit so schnell wie möglich gespielt (Galerie, tools/shots.ps1).
     int shot_at = -1;
     // Anzeige (HANDBUCH.md Abschnitt 5 bis 7). -mode window|borderless|exclusive: Startmodus und Ziel von Alt+Enter,
-    // ohne -mode gilt der zuletzt gespeicherte; -borders blur|black; -integer on|off; -renderer d3d11|warp.
+    // ohne -mode gilt der zuletzt gespeicherte; -borders blur|black; -integer on|off; -renderer auto|d3d9|gdi.
     std::optional<DisplayMode> mode;
     BorderMode border = BorderMode::Blur;
     bool integer_scale = true;
-    std::string renderer = "d3d11";  // -renderer d3d11|warp (platform/presenter.h)
+    std::string renderer = "auto";  // -renderer auto|d3d9|gdi (platform/presenter.h)
     // Szenenablauf (engine/game): -start <prüfpunkt> Einstieg aus dem Orakel (nur Entwicklung), -hz 50|60 Logik-Takt,
     // -sram <datei.srm> Spielstände, -keys "<bild>:<taste>[:<bilder>],..." Testkanal für Tasten.
     std::string start;

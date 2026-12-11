@@ -23,7 +23,7 @@ struct Settings {
     bool wide = true;                // -wide: mehr Karte links und rechts (Breitbild)
     int hud = 0;                     // -hud: 0 an den Rändern, 1 in der Mitte
     int ui_scale = 1;                // -uiscale: Maßstab des HUD am Rand, 1 bis 4
-    int renderer = 0;                // -renderer: 0 d3d11, 1 warp
+    int renderer = 0;                // -renderer: 0 auto (Direct3D 9, sonst GDI), 1 gdi
     // Reiter Developer.
     int room = kNoRoom;      // -room
     std::wstring start;      // -start: Prüfpunkt des Orakels, leer = keiner

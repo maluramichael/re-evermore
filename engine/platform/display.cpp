@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <vector>
 
 namespace evermore {
 
@@ -80,37 +81,89 @@ void blend_overlay(const Image& overlay, Image& out) {
         }
 }
 
+// Die unscharfen Ränder (Abschnitt 6) mit Tabellen statt Rechnung je Pixel: 1920x1080 braucht sonst mehr als ein Bild
+// Zeit. Waagerecht gemischt wird je Quellzeile nur einmal (alle Zielzeilen derselben Quellzeile teilen es), senkrecht
+// je Pixel; Rechnung und Reihenfolge sind die der einfachen Fassung in tests/test_window.cpp (compose_naive).
+class BorderBlur {
+public:
+    // frame = nullptr: kein Blur (schwarze Ränder).
+    BorderBlur(const Image* frame, int target_w, int target_h) : w_(target_w) {
+        if (!frame) return;
+        const Image src = border_source(*frame);
+        const std::vector<Tap> tx = taps(target_w, kBorderW);
+        ty_ = taps(target_h, kBorderH);
+        across_.resize(static_cast<std::size_t>(kBorderH) * target_w * 3);
+        for (int j = 0; j < kBorderH; ++j)
+            for (int x = 0; x < target_w; ++x) {
+                const Tap u = tx[static_cast<std::size_t>(x)];
+                const std::uint32_t t0 = src.at(u.i0, j), t1 = src.at(u.i1, j);
+                for (int ch = 0; ch < 3; ++ch) {
+                    const int shift = ch * 8;
+                    across_[(static_cast<std::size_t>(j) * target_w + x) * 3 + ch] =
+                        static_cast<float>((t0 >> shift) & 255) * (1 - u.f) +
+                        static_cast<float>((t1 >> shift) & 255) * u.f;
+                }
+            }
+    }
+    bool on() const { return !across_.empty(); }
+
+    // Schreibt die Spalten [x0, x1) der Zeile y nach row.
+    void row(int y, std::uint32_t* row, int x0, int x1) const {
+        const Tap v = ty_[static_cast<std::size_t>(y)];
+        const float* top = &across_[static_cast<std::size_t>(v.i0) * w_ * 3];
+        const float* bottom = &across_[static_cast<std::size_t>(v.i1) * w_ * 3];
+        const float keep = 1 - v.f;
+        for (int x = x0; x < x1; ++x) {
+            std::uint32_t p = 0xFF000000u;
+            for (int ch = 0; ch < 3; ++ch) {
+                const float c = top[x * 3 + ch] * keep + bottom[x * 3 + ch] * v.f;
+                p |= static_cast<std::uint32_t>(std::clamp(c * kBorderDim + 0.5f, 0.0f, 255.0f)) << (ch * 8);
+            }
+            row[x] = p;
+        }
+    }
+
+private:
+    struct Tap {
+        int i0, i1;  // zwei Texel, auf den Rand geklemmt
+        float f;     // Gewicht des zweiten
+    };
+    static std::vector<Tap> taps(int n, int count) {
+        std::vector<Tap> t(static_cast<std::size_t>(n));
+        for (int i = 0; i < n; ++i) {
+            const float u = (static_cast<float>(i) + 0.5f) / static_cast<float>(n) * static_cast<float>(count) - 0.5f;
+            const int u0 = static_cast<int>(std::floor(u));
+            t[static_cast<std::size_t>(i)] = {std::clamp(u0, 0, count - 1), std::clamp(u0 + 1, 0, count - 1),
+                                              u - static_cast<float>(u0)};
+        }
+        return t;
+    }
+
+    int w_;
+    std::vector<Tap> ty_;
+    std::vector<float> across_;  // [Quellzeile][Spalte][Kanal]
+};
+
 }  // namespace
 
 Image compose(const Image& frame, int target_w, int target_h, const Rect& r, BorderMode border, const Image* overlay) {
     Image out(target_w, target_h, 0xFF000000u);
-    const Image src = border_source(frame);
+    const BorderBlur blur(border == BorderMode::Blur ? &frame : nullptr, target_w, target_h);
+    std::vector<int> sx(static_cast<std::size_t>(std::max(r.w, 0)));
+    for (int i = 0; i < r.w; ++i) sx[static_cast<std::size_t>(i)] = i * frame.width / r.w;
+    const int in_x0 = std::clamp(r.x, 0, target_w), in_x1 = std::clamp(r.x + r.w, 0, target_w);
     for (int y = 0; y < target_h; ++y) {
-        for (int x = 0; x < target_w; ++x) {
-            const int dx = x - r.x, dy = y - r.y;
-            if (dx >= 0 && dy >= 0 && dx < r.w && dy < r.h) {
-                out.at(x, y) = frame.at(dx * frame.width / r.w, dy * frame.height / r.h);
-                continue;
-            }
-            if (border == BorderMode::Black) continue;
-            // Bilinear wie der Sampler (Texelmitten bei +0,5), Rand geklemmt.
-            const float u = (static_cast<float>(x) + 0.5f) / static_cast<float>(target_w) * kBorderW - 0.5f;
-            const float v = (static_cast<float>(y) + 0.5f) / static_cast<float>(target_h) * kBorderH - 0.5f;
-            const int u0 = static_cast<int>(std::floor(u)), v0 = static_cast<int>(std::floor(v));
-            const float fu = u - static_cast<float>(u0), fv = v - static_cast<float>(v0);
-            auto texel = [&](int tx, int ty, int shift) {
-                tx = std::clamp(tx, 0, kBorderW - 1);
-                ty = std::clamp(ty, 0, kBorderH - 1);
-                return static_cast<float>((src.at(tx, ty) >> shift) & 255);
-            };
-            std::uint32_t p = 0xFF000000u;
-            for (int shift = 0; shift <= 16; shift += 8) {
-                const float c = (texel(u0, v0, shift) * (1 - fu) + texel(u0 + 1, v0, shift) * fu) * (1 - fv) +
-                                (texel(u0, v0 + 1, shift) * (1 - fu) + texel(u0 + 1, v0 + 1, shift) * fu) * fv;
-                p |= static_cast<std::uint32_t>(std::clamp(c * kBorderDim + 0.5f, 0.0f, 255.0f)) << shift;
-            }
-            out.at(x, y) = p;
+        std::uint32_t* row = &out.pixels[static_cast<std::size_t>(y) * target_w];
+        const int dy = y - r.y;
+        const bool in_y = dy >= 0 && dy < r.h;
+        if (in_y) {
+            const std::uint32_t* from = &frame.pixels[static_cast<std::size_t>(dy * frame.height / r.h) * frame.width];
+            for (int x = in_x0; x < in_x1; ++x) row[x] = from[sx[static_cast<std::size_t>(x - r.x)]];
         }
+        if (!blur.on()) continue;
+        // Das Bild selbst ist schon gezeichnet: in seinen Zeilen nur links und rechts davon.
+        blur.row(y, row, 0, in_y ? in_x0 : target_w);
+        if (in_y) blur.row(y, row, in_x1, target_w);
     }
     if (overlay && overlay->width == target_w && overlay->height == target_h) blend_overlay(*overlay, out);
     return out;

@@ -6,7 +6,7 @@ re-evermore is a C++17 engine for Secret of Evermore (SNES, 1995) for Windows. I
 
 1. **Meaning first, SNES output second.** Game logic, the script VM, actors, menus and windows keep state with a meaning (map, camera, a figure at x/y with an animation frame, a window, a cursor). Only a separate output layer turns that state into SNES form (`PpuState`: VRAM, CGRAM, OAM and registers). Today every scene produces `PpuState` because the tests compare each frame byte for byte with recordings of the real game. Later a native output can draw the same state without the SNES limits.
 2. **Data, not ROM code.** Bytecode (event scripts, animation scripts) and big tables (metasprites, songs) are read through a data view over the checked ROM. No ROM code runs.
-3. **Swappable graphics.** The window and the scenes know only the `Presenter` interface. Direct3D 11 is the default, WARP (software) the fallback.
+3. **Swappable graphics.** The window and the scenes know only the `Presenter` interface. Direct3D 9 (runs from Windows XP) is the default, GDI the fallback; both show the same software-composed picture, so they are pixel-identical.
 4. **Deterministic.** One logic frame is one step of a scene. The same inputs give the same frames, so a save slot is "the inputs since the start" and can be replayed. Frames the original loses under CPU load are never reproduced; tests compare such places tick by tick.
 5. **Oracle tests.** Mesen2 recordings (checkpoints with VRAM, CGRAM, OAM, registers, sound) are the reference. A step is done when the engine equals them.
 6. **Different dice.** The game rolls differently than the original. The original keeps turning its random number generator in an idle loop for as long as CPU time is left in a frame (`$8F97C8`), so the sequence cannot be computed from the game state; only a cycle-accurate emulation could. Formulas and thresholds are the original ones. Tests take the random words from the recording through a named seam. Evidence: secret-of-evermore-re `docs/rng.md`.
@@ -21,7 +21,7 @@ app/ launcher/ setup/          programs: evermore.exe, launcher, installer
   engine/game                  session, game loop, flow of scenes, save slots, dev tools
   engine/scene  engine/debug   scenes (boot, name entry, load menu, intro, field), overlay and slot menu
   engine/script engine/sprite  script VM, actors, animation VM, sprite output
-  engine/platform engine/menu  window, Direct3D 11 presenter, audio out; ring menu state
+  engine/platform engine/menu  window, Direct3D 9 and GDI presenters, audio out; ring menu state
   engine/gfx    engine/text    PPU renderer and map drawing, text and windows
   engine/audio                 sound driver port (APU)
   engine/world  engine/combat  maps, movement and collision; combat rules without state of their own

@@ -91,7 +91,7 @@ std::wstring engine_args(const std::wstring& rom, const Settings& st) {
     a += st.wide ? L" -wide on" : L" -wide off";
     a += st.hud == 1 ? L" -hud center" : L" -hud edges";
     a += L" -uiscale " + std::to_wstring(std::clamp(st.ui_scale, 1, 4));
-    a += st.renderer == 1 ? L" -renderer warp" : L" -renderer d3d11";
+    a += st.renderer == 1 ? L" -renderer gdi" : L" -renderer auto";
     return a;
 }
 
