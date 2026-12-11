@@ -13,10 +13,12 @@ using evermore::test::check;
 // Solange der Build C++20 kann, muss std::format dasselbe liefern.
 #if __cplusplus >= 202002L
 #include <format>
+// NOLINTNEXTLINE(cppcoreguidelines-macro-usage): beide Formatierer mit denselben Argumenten
 #define SAME(expected, ...)                                                 \
     check(evermore::format(__VA_ARGS__) == (expected), "format " expected); \
     check(std::format(__VA_ARGS__) == (expected), "std::format " expected)
 #else
+// NOLINTNEXTLINE(cppcoreguidelines-macro-usage): beide Formatierer mit denselben Argumenten
 #define SAME(expected, ...) check(evermore::format(__VA_ARGS__) == (expected), "format " expected)
 #endif
 
@@ -36,12 +38,12 @@ EVERMORE_TEST(core_span) {
     std::vector<int> v = {1, 2, 3, 4};
     const std::array<int, 3> a = {5, 6, 7};
     int raw[2] = {8, 9};
-    evermore::span<int> s = v;
+    const evermore::span<int> s = v;
     s[0] = 10;
     check(v[0] == 10 && s.size() == 4 && s.back() == 4 && !s.empty(), "span über vector");
     check(s.subspan(1, 2).front() == 2 && s.subspan(3).size() == 1 && s.first(2).back() == 2 && s.last(2)[0] == 3,
           "Ausschnitte");
-    evermore::span<const int> c = a;
+    const evermore::span<const int> c = a;
     const evermore::span<int> from_raw(raw);  // ohne Typ: interner Fehler in cl 14.16 (v141)
     const evermore::span from_array(a);
     check(c.size() == 3 && from_raw.size() == 2 && from_array.data() == a.data(), "array");

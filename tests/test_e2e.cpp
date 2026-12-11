@@ -117,6 +117,7 @@ struct OpenCheckpoints {
     int first, last;
     std::string_view why;
 };
+// NOLINTNEXTLINE(readability-identifier-naming): Konstante, nur nicht constexpr
 const std::array<OpenCheckpoints, 0> kE2eOpen = {};  // constexpr: cl 14.16 kann die leere Liste nicht
 
 const OpenCheckpoints* open_entry(int number) {

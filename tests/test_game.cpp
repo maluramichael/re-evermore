@@ -562,9 +562,7 @@ EVERMORE_TEST_DATA(game_flow_logo_to_intro) {
             return t;
         }());
     check(!IsWindowVisible(w.hwnd()), "Fenster blieb unsichtbar");
-    sound.commands.erase(std::remove_if(sound.commands.begin(), sound.commands.end(),
-                                        [](const SoundCommand& c) { return c.frame >= 2173; }),
-                         sound.commands.end());  // bis zur Namenseingabe
+    while (!sound.commands.empty() && sound.commands.back().frame >= 2173) sound.commands.pop_back();  // bis Namen
     check_title_sounds(rom_dir, sound.commands);
 }
 

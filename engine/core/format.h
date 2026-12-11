@@ -13,6 +13,8 @@
 namespace evermore {
 namespace detail {
 
+// NOLINTBEGIN(google-explicit-constructor): die Argumente werden wie bei std::format ohne Zutun des Aufrufers verpackt.
+
 struct FormatArg {
     enum class Kind { Signed, Unsigned, Text, Float };
     Kind kind;
@@ -39,6 +41,8 @@ struct FormatArg {
     template <class T>
     FormatArg(const T*) = delete;  // sonst würde jeder Zeiger zu bool
 };
+
+// NOLINTEND(google-explicit-constructor)
 
 struct FormatSpec {
     bool plus = false, zero = false, hex = false, fixed = false;

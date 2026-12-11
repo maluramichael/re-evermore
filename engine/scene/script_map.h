@@ -61,7 +61,7 @@ struct MapHandover {
 // Rechenzeit reicht; Wege, Hund und Gegner hängen daran. Der Vergleich mit dem Orakel setzt ihn hier, das Spiel nie.
 using PassSeam = std::function<void(script::Vm&)>;
 // Prüfnaht der Wegsuche in der Leerlaufschleife (FieldActors::idle_search), ebenso nur für Tests.
-using SearchSeam = std::function<bool(evermore::span<const std::uint8_t> wram, int done)>;
+using SearchSeam = std::function<bool(span<const std::uint8_t> wram, int done)>;
 
 class ScriptMap : public script::ScriptHost {
 public:
@@ -71,9 +71,8 @@ public:
     // Spiel auf einer Karte: memory ist der Spielzustand (128 KiB, $7E0000 bei 0, ohne laufendes Skript), from Karte
     // und Ausgabe, wie die vorige Szene sie hinterlässt. rom, die Karten aus rooms, die Tabellen des Ringmenüs und
     // das Menübild seiner Seiten und die Daten des Flugs müssen länger leben.
-    ScriptMap(Bytes rom, RoomLookup rooms, evermore::span<const std::uint8_t> memory, const MapHandover& from,
-              int frame, const menu::RingRom& ring_tables, const NameEntryData& menu_screen,
-              const FlightData& flight_data);
+    ScriptMap(Bytes rom, RoomLookup rooms, span<const std::uint8_t> memory, const MapHandover& from, int frame,
+              const menu::RingRom& ring_tables, const NameEntryData& menu_screen, const FlightData& flight_data);
     // Die Skriptbefehle zeigen auf die Szene: nicht kopierbar (game/field_stage spielt für Schnappschüsse nach).
     ScriptMap(const ScriptMap&) = delete;
     ScriptMap& operator=(const ScriptMap&) = delete;
@@ -147,12 +146,12 @@ public:
 
 protected:
     // Noch ohne Karte: wer so beginnt, lädt sie mit load_map (Vorspann, neues Spiel).
-    ScriptMap(Bytes rom, RoomLookup rooms, evermore::span<const std::uint8_t> memory, MapSnes out, int frame);
+    ScriptMap(Bytes rom, RoomLookup rooms, span<const std::uint8_t> memory, MapSnes out, int frame);
     void loader_hud();  // $9092B1: das HUD des Laders (Kästen, HP, Ladezeile)
     // Zu Beginn jedes Durchlaufs (nach $0B19++, vor dem Läufer).
     virtual void pass_begins() {}
     // Ergebnis des Kartenladers $908E95, soweit Skripte, Kamera und Ausgabe es lesen.
-    void load_map(int map, FieldCarry carry, evermore::span<const std::uint8_t> vram_before);
+    void load_map(int map, FieldCarry carry, span<const std::uint8_t> vram_before);
     void compose();
 
     // Kollisionsraster vor dem Laden der Karte (das neue Spiel stellt Junge und Hund auf das der Karte davor).
@@ -193,7 +192,7 @@ private:
     void open_ring(menu::RingOwner owner);
     void ring_frame(const menu::RingStep& step, bool opened);
     // Ein Bild ohne Durchlauf: Kamera, Streaming und, mit compose_figures, draws, HUD-Figur und Figuren.
-    void standing_frame(evermore::span<const SpriteDraw> draws, bool compose_figures);
+    void standing_frame(span<const SpriteDraw> draws, bool compose_figures);
     void open_ring_title();
     void close_ring();
     void start_target();

@@ -9,6 +9,7 @@
 
 namespace evermore {
 
+// NOLINTBEGIN(readability-identifier-naming,google-explicit-constructor): Namen und Umwandlungen wie std::span.
 inline constexpr std::size_t dynamic_extent = static_cast<std::size_t>(-1);
 
 template <class T, std::size_t Extent = dynamic_extent>
@@ -108,5 +109,7 @@ template <class T, std::size_t N>
 span<const std::byte> as_bytes(span<T, N> s) noexcept {
     return {reinterpret_cast<const std::byte*>(s.data()), s.size_bytes()};
 }
+
+// NOLINTEND(readability-identifier-naming,google-explicit-constructor)
 
 }  // namespace evermore

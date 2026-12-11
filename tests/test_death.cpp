@@ -563,8 +563,7 @@ EVERMORE_TEST_DATA(death_takes_the_control_and_the_game_goes_on) {
     }
     check(waiting, evermore::format("nach {} Bildern wartet das Game Over auf einen Knopf", frames));
     check(differ == 0 && rings == 0,
-          evermore::format("nach dem Tod steuert keine Taste mehr: {} Abweichungen, {} Bilder im Ringmenü", differ,
-                           rings));
+          format("nach dem Tod steuert keine Taste mehr: {} Abweichungen, {} Bilder im Ringmenü", differ, rings));
     check(busy->exit() == game::SceneExit::None && quiet->script_map()->song() == 24, "Lied 24, noch auf der Karte");
     report_gaps(busy->report());
 
