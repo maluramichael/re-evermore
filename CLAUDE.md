@@ -4,6 +4,7 @@ Eigene Engine für Secret of Evermore (Squaresoft, SNES, 1995) in C++. Der Spiel
 
 - Basisbranch `master`, gerade History ohne Merge-Commits. Keine Spieldaten und keine ROM im Repo.
 - Grundlage: github.com/maluramichael/secret-of-evermore-re (Python): Formate, Kompression, Karten, Sprites, Text, Skript-VM, RAM-Karte, Labels und die ROM-Extraktion (`python -m soe`). Primäres Ziel ist die Europa/PAL-ROM, SHA1 `ae17166919fdfdf26cc5771f83cfd19eaf71806c`.
+- Plattform: Windows XP SP3 und neuer, Win32 mit Toolset v141_xp, C++17 (#3944). Bauen nur mit `tools/build.ps1`; `tools/xp_check.py` prüft das Setup auf XP-Importe. Details in `docs/plan.md`.
 - Gemeinsamer Code: anvil (`github.com/maluramichael/anvil`), per FetchContent auf festem Tag in `CMakeLists.txt`, nie auf master und nie hier ändern; lokal mit `-DFETCHCONTENT_SOURCE_DIR_ANVIL=<pfad>`.
 - Git-Hooks in `.githooks/`, je Klon einschalten: `git config core.hooksPath "<hauptbaum>/.githooks"` (absoluter Pfad).
 - Lokales (Rechner, Pfade, Board, gemeinsames Handbuch) steht in `CLAUDE.local.md`, die nicht eingecheckt wird.
