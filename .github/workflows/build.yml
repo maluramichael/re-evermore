@@ -23,7 +23,8 @@ concurrency:
 env:
   # Projekt
   PROJECT: re-evermore  # Setup heißt re-evermore-setup.exe und liegt nach dem Build in .local/bin
-  XP_TOOLSET: "false"  # kein XP-Ziel (docs/plan.md, HANDBUCH.md Abschnitt 1 "Projekte ohne XP-Ziel")
+  XP_TOOLSET: "true"  # Win32 mit v141_xp, läuft ab Windows XP SP3 (#3944, HANDBUCH.md Abschnitt 1)
+  XP_SKIP: ""  # Dritt-DLLs, die das Setup erst ab Windows 7/8 ablegt: keine
 
 jobs:
   build:
@@ -85,6 +86,14 @@ jobs:
           $version = if ($env:GITHUB_REF_TYPE -eq "tag") { $env:GITHUB_REF_NAME.TrimStart("v") } else { "dev-$($env:GITHUB_SHA.Substring(0, 7))" }
           pwsh -File tools/build-setup.ps1 -Version $version
           if ($LASTEXITCODE -ne 0) { throw "tools/build-setup.ps1 fehlgeschlagen" }
+
+      # Setup samt eingebetteter PEs: x86, höchstens 5.1, nur Importe, die XP SP3 exportiert (HANDBUCH.md Abschnitt 1).
+      - name: XP-Prüfung des Setups
+        if: env.XP_TOOLSET == 'true' || hashFiles('tools/xp_check.py') != ''
+        shell: pwsh
+        run: |
+          python -I tools/xp_check.py --skip "$env:XP_SKIP" ".local/bin/$env:PROJECT-setup.exe"
+          if ($LASTEXITCODE -ne 0) { throw "Setup läuft nicht auf XP" }
 
       - uses: actions/upload-artifact@v7
         with:
