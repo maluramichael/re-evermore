@@ -23,6 +23,7 @@
   "audio_game_audio_follows_scenes",
   "audio_instrument_without_pitch_conversion",
   "audio_oracle_matches_mesen",
+  "audio_output_directsound_pulls_samples_in_time",
   "audio_output_silent_in_background",
   "audio_play_song_estimate",
   "audio_power_on_keeps_original_timing",
