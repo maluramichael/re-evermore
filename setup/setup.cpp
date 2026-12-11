@@ -110,7 +110,7 @@ bool make_link(const std::wstring& lnk, const std::wstring& target, const std::w
     sl->SetIconLocation(target.c_str(), 0);  // eigenes Icon der Engine (HANDBUCH.md Abschnitt 14)
     sl->SetDescription(L"Secret of Evermore with the re-evermore engine");
     ComPtr<IPersistFile> pf;
-    return SUCCEEDED(sl.As(&pf)) && SUCCEEDED(pf->Save(lnk.c_str(), TRUE));
+    return SUCCEEDED(sl.as(&pf)) && SUCCEEDED(pf->Save(lnk.c_str(), TRUE));
 }
 
 // Installiert re-evermore, merkt sich die ROM (darf leer sein, dann fragt später die Engine). Fehlertext in err.

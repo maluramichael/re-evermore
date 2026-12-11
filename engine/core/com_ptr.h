@@ -15,7 +15,7 @@ public:
     ComPtr(ComPtr&&) = delete;
     ComPtr& operator=(ComPtr&&) = delete;
 
-    T* Get() const { return p_; }
+    T* get() const { return p_; }
     T* operator->() const { return p_; }
     T& operator*() const { return *p_; }
     explicit operator bool() const { return p_ != nullptr; }
@@ -26,7 +26,7 @@ public:
     }
     // Schnittstelle U desselben Objekts holen.
     template <class U>
-    HRESULT As(U** out) const {
+    HRESULT as(U** out) const {
         return p_->QueryInterface(__uuidof(U), reinterpret_cast<void**>(out));
     }
     void reset() {

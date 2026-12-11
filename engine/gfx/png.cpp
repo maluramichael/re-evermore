@@ -46,7 +46,7 @@ bool load_png(const std::wstring& path, Image& out, std::string& error) {
     if (FAILED(decoder->GetFrame(0, &frame))) return error = "kein Bild in der Datei", false;
     ComPtr<IWICFormatConverter> conv;
     if (FAILED(factory->CreateFormatConverter(&conv)) ||
-        FAILED(conv->Initialize(frame.Get(), GUID_WICPixelFormat32bppBGRA, WICBitmapDitherTypeNone, nullptr, 0.0,
+        FAILED(conv->Initialize(frame.get(), GUID_WICPixelFormat32bppBGRA, WICBitmapDitherTypeNone, nullptr, 0.0,
                                 WICBitmapPaletteTypeCustom)))
         return error = "Umwandlung nach BGRA fehlgeschlagen", false;
     UINT w = 0, h = 0;
@@ -72,7 +72,7 @@ bool save_png(const Image& img, const std::wstring& path) {
         return false;
     ComPtr<IWICBitmapEncoder> encoder;
     if (FAILED(factory->CreateEncoder(GUID_ContainerFormatPng, nullptr, &encoder)) ||
-        FAILED(encoder->Initialize(stream.Get(), WICBitmapEncoderNoCache)))
+        FAILED(encoder->Initialize(stream.get(), WICBitmapEncoderNoCache)))
         return false;
     ComPtr<IWICBitmapFrameEncode> frame;
     if (FAILED(encoder->CreateNewFrame(&frame, nullptr)) || FAILED(frame->Initialize(nullptr))) return false;
