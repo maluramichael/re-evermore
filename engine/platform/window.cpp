@@ -19,9 +19,8 @@ void adjust_window_rect(RECT* r) {
     using DpiFn = UINT(WINAPI*)();
     using AdjustFn = BOOL(WINAPI*)(LPRECT, DWORD, BOOL, DWORD, UINT);
     const HMODULE user = GetModuleHandleW(L"user32.dll");
-    const auto dpi = reinterpret_cast<DpiFn>(reinterpret_cast<void*>(GetProcAddress(user, "GetDpiForSystem")));
-    const auto adjust =
-        reinterpret_cast<AdjustFn>(reinterpret_cast<void*>(GetProcAddress(user, "AdjustWindowRectExForDpi")));
+    const auto dpi = reinterpret_cast<DpiFn>(GetProcAddress(user, "GetDpiForSystem"));
+    const auto adjust = reinterpret_cast<AdjustFn>(GetProcAddress(user, "AdjustWindowRectExForDpi"));
     if (dpi && adjust) {
         adjust(r, kWindowStyle, FALSE, 0, dpi());
     } else {
