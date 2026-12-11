@@ -1,6 +1,6 @@
 # Architecture
 
-re-evermore is a C++20 engine for Secret of Evermore (SNES, 1995) for Windows. It reads the player's own ROM once, converts it into data structures of its own, and then plays the game from that data. No emulator and no code from the ROM runs. This document says where things live and how data flows. The rules the code follows are in [conventions.md](conventions.md) (German), the plan and the milestones in [plan.md](plan.md) (German), all documents in the [index](README.md).
+re-evermore is a C++17 engine for Secret of Evermore (SNES, 1995) for Windows. It reads the player's own ROM once, converts it into data structures of its own, and then plays the game from that data. No emulator and no code from the ROM runs. This document says where things live and how data flows. The rules the code follows are in [conventions.md](conventions.md) (German), the plan and the milestones in [plan.md](plan.md) (German), all documents in the [index](README.md).
 
 ## Principles
 

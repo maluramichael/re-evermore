@@ -14,9 +14,9 @@ Vorgabe vom 06.12.2026: Der Code soll so sauber wie möglich sein und den üblic
 
 ## C++
 
-- C++20, `/W4 /WX /permissive-`, keine Warnung abschalten außer in `third_party`.
+- C++17 (baut mit v143 und mit v141, dem Compiler von v141_xp), `/W4 /WX /permissive-`, keine Warnung abschalten außer in `third_party`.
 - RAII für jede Ressource (Handles, COM über `Microsoft::WRL::ComPtr`), kein rohes `new`/`delete`, kein `malloc`.
-- Sichten als `std::span`/`std::string_view`, Besitz als Wert, `std::vector` oder `std::unique_ptr`.
+- Sichten als `evermore::span` (`core/span.h`)/`std::string_view`, Texte mit `evermore::format` (`core/format.h`, Gleitkomma nur mit `{:.Nf}`), Besitz als Wert, `std::vector` oder `std::unique_ptr`.
 - `const` überall, wo es geht; `enum class` statt loser Zahlen; `constexpr` für Tabellen und Konstanten.
 - Keine globalen veränderlichen Variablen. Makros nur für Testregistrierung, Ressourcen-IDs (.rc) und Build-Schalter.
 - Fehler: Ladefehler der ROM und kaputte Daten werfen an der Extraktionsgrenze (`std::runtime_error` mit Adresse im Text); im Spiel-Takt wird nicht geworfen.
