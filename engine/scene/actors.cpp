@@ -6,6 +6,7 @@
 #include "core/format.h"
 
 #include "core/bytes.h"
+#include "scene/player.h"
 #include "script/memory.h"
 #include "script/ops.h"
 #include "sprite/actor_fields.h"
@@ -40,6 +41,7 @@ constexpr std::uint16_t kStateGone = 0x0008;  // $8FB2C4: besiegt, nur noch von 
 constexpr std::uint32_t kNpcRecords = 0x8EB55A;  // Zeiger je Figurennummer in Bank $8E
 constexpr std::uint32_t kRecordBank = 0x8E0000;
 constexpr std::uint16_t kRamRecords = 0x2000;                     // Bank $8E darunter: WRAM-Spiegel
+constexpr std::uint16_t kRecordType = 0x03;                       // Steuerart im Werteblock (player.h)
 constexpr std::uint32_t kActionIndex = 0xC442D2;                  // Aktion -> Eintrag ($8CE53D)
 constexpr std::uint32_t kRowMask = 0x80A8A0;                      // Palettenzeile * 2 -> Bitmaske
 constexpr std::uint32_t kFxTypes = 0x90D9A9, kFxBank = 0x900000;  // Effektsatz je Typ ($90DCE3)
@@ -93,6 +95,12 @@ std::vector<Actor> parked_actors(Bytes wram, const SpriteRom& rom) {
         ActorBlock block;
         std::copy_n(wram.begin() + e, ActorBlock::kSize, block.bytes.begin());
         if (block.body() == 0) {  // wie show(): Skript aus Typ + $32, ein Takt
+            // Läufer und Flieger, die noch nie wach waren, stünden als Standbild da (#3979): das Original zeigt sie
+            // erst am Rand. Festgewachsene stehen ohnehin.
+            const auto t = static_cast<std::uint16_t>(peek_u16(wram, e + kRecord) + kRecordType);
+            const auto type =
+                static_cast<std::uint8_t>(t < kRamRecords - 1 ? peek_u16(wram, t) : rom.word(kRecordBank | t));
+            if (type == kEnemyWalker || type == kEnemyFlyer) continue;
             const auto a = static_cast<std::uint16_t>(peek_u16(wram, e + kRecord) + 0x32);
             const std::uint16_t entry = a < kRamRecords - 1 ? peek_u16(wram, a) : rom.word(kRecordBank | a);
             block.start_script(action_script(rom, entry));

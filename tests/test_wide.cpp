@@ -160,18 +160,25 @@ static bool hud_moved_with_text_open(const Image& centered, const Image& edged) 
     return hud_diff > 500 && window_diff == 0;
 }
 
-// Wartende Figuren (#3844) mit Pose in den Streifen eines width Pixel breiten Bildes, auch nie eingeblendete.
-static int parked_in_strips(evermore::span<const std::uint8_t> wram, evermore::span<const std::uint8_t> rom,
-                            int width) {
-    const int cam_x = wram[0x59] | wram[0x5A] << 8, cam_y = wram[0x5B] | wram[0x5C] << 8;
-    const int side = (width - kSnesWidth) / 2;
-    int found = 0;
-    for (const Actor& a : parked_actors(wram, SpriteRom(rom))) {
-        const int x = static_cast<std::int16_t>(a.x - cam_x), y = static_cast<std::int16_t>(a.y - cam_y);
-        const bool beside = (x >= -side && x < 0) || (x >= kSnesWidth && x < kSnesWidth + side);
-        if (a.body != 0 && beside && y >= 0 && y < kSnesHeight) ++found;
+// #3979: ein nie aufgewachter Flieger fehlt (Steuerart $0C im Werteblock, die Mücken); war er einmal wach (Körper
+// gesetzt), bleibt er stehen (#3844). Geprüft am ersten solchen der Warteliste.
+static bool sleeping_flyer_hidden(evermore::span<const std::uint8_t> wram, evermore::span<const std::uint8_t> rom) {
+    constexpr std::size_t kList = 0x3DE1, kX = 0x1A, kY = 0x1C, kBody = 0x06, kStats = 0x60, kNext = 0x5E;
+    std::vector<std::uint8_t> m(wram.begin(), wram.end());
+    const auto word = [&](std::size_t at) { return peek_u16(m, at); };
+    for (std::size_t e = word(kList); e != 0; e = word(e + kNext)) {
+        const std::size_t type = hirom_to_file(0x8E0000u | static_cast<std::uint16_t>(word(e + kStats) + 3));
+        if (word(e + kStats) < 0x2000 || rom[type] != kEnemyFlyer || word(e + kBody) != 0) continue;
+        const auto drawn = [&] {
+            for (const Actor& a : parked_actors(m, SpriteRom(rom)))
+                if (a.x == word(e + kX) && a.y == word(e + kY)) return true;
+            return false;
+        };
+        if (drawn()) return false;
+        m[e + kBody] = 1;
+        return drawn();
     }
-    return found;
+    return false;
 }
 
 // Die Seiten neben der Mitte (ab Spalte center_x) sind die um 256 versetzte Ebene ohne den Jet.
@@ -228,7 +235,7 @@ EVERMORE_TEST_DATA(e2e_wide_pictures_at_slice_checkpoints) {
         if (c.number == 104) check(flight_widens_seamlessly(run.scene().ppu(), *centered), "104: Flug breit ohne Naht");
         if (c.number == 107) {
             const auto& stage = dynamic_cast<const game::FieldStage&>(run.scene());
-            check(parked_in_strips(stage.wram(), data.rom(), centered->width) > 0, "107: wartende Figur im Streifen");
+            check(sleeping_flyer_hidden(stage.wram(), data.rom()), "107: schlafender Flieger fehlt, geweckter bleibt");
         }
         if (c.number == 108) check(hud_moved_with_text_open(*centered, *edged), "108: HUD am Rand trotz Textfenster");
         save_png(*big, std::filesystem::path(stem + "-hud-rand-2x.png").wstring());

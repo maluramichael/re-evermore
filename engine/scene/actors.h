@@ -232,8 +232,9 @@ private:
 };
 
 // Nur für die Anzeige (Breitbild, #3844): die Figuren der wartenden Liste $3DE1, die nicht versteckt sind. Das
-// Original zeigt sie erst am Rand seines Ausschnitts; wer noch nie dabei war, steht in der ersten Pose seines Skripts.
-// Ändert nichts am Zustand.
+// Original zeigt sie erst am Rand seines Ausschnitts; wer noch nie dabei war, steht in der ersten Pose seines Skripts,
+// ein Läufer oder Flieger fehlt dann aber (#3979): er ist noch nicht wach und stünde sonst reglos da. Ändert nichts am
+// Zustand.
 std::vector<Actor> parked_actors(evermore::span<const std::uint8_t> wram, const SpriteRom& rom);
 
 // Skriptbefehle der Figuren an der Engine: $20, $2A, $2B, $3F, $42, $43, $6C-$6F, $73-$77, $78, $9B, $9D, $A9, $BA,
