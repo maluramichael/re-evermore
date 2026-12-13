@@ -19,6 +19,9 @@ namespace evermore {
 using script::u16;
 
 namespace {
+// Erste Wörter der 16 Plätze laufender Wirkungen und Geschosse, neun zu $40, sieben zu $76 Byte.
+constexpr std::uint16_t kEffectSlots[] = {0x3378, 0x33B8, 0x33F8, 0x3438, 0x3478, 0x34B8, 0x34F8, 0x3538,
+                                          0x3578, 0x35EE, 0x3664, 0x36DA, 0x3750, 0x37C6, 0x383C, 0x38B2};
 
 constexpr std::uint16_t kRunning = 0xFFFF;   // $143E: das Game Over läuft
 constexpr std::uint16_t kHudFlags = 0x0B29;  // Bit 0: HUD an
@@ -129,6 +132,7 @@ void ScriptMap::start_game_over() {
         over_->phase = GameOver::Phase::Done;
         return;
     }
+    for (const std::uint16_t slot : kEffectSlots) vm_.w16(slot, 0);  // $8EE13A
     vm_.w16(kHudFlags, vm_.r16(kHudFlags) & 0xFFFE);
     script::hold_messages(vm_, *this);  // $8CC8B9, $8CC906
     vm_.w16(0x0B2F, 0);

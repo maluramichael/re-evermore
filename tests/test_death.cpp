@@ -599,7 +599,13 @@ EVERMORE_TEST_DATA(death_with_retry_flag_starts_again_in_the_jungle) {
     die_once_and_be_healed(*stage, hitter);
     hitter.retry = true;
     hitter.hits = 1;
+    // Der letzte Platz laufender Geschosse: das Game Over leert ihn ($8EE13A).
+    stage->set_pass_seam([hit = hitter.seam()](script::Vm& vm) {
+        hit(vm);
+        if (vm.mem[kEndFlags] & 0x40) vm.w16(0x38B2, 1);
+    });
     check(wait_for_button(*stage), "Game Over");
+    check(word(stage->wram(), 0x38B2) == 0, "Game Over leert die Plätze der Geschosse");
     for (int i = 0; i < 100 && stage->exit() == game::SceneExit::None; ++i)
         stage->step(i % 20 < 2 ? pad(Pad::B) : std::uint16_t{0});
     check(stage->exit() == game::SceneExit::Retry, "mit Flag $496: Namenseingabe und neues Spiel");
