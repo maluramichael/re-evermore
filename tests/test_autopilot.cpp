@@ -294,6 +294,6 @@ EVERMORE_TEST(autopilot_route_goto_and_points) {
               exits->goals[1].trigger == 0 && exits->goals[1].object,
           "goto exit und goto object nennen einen Auslöser der Karte: " + error);
     for (const char* bad : {"goto", "goto nirgends", "goto 1", "point a 1", "goto 1 2 map 5", "goto exit",
-                            "goto exit x", "goto object -1"})
+                            "goto exit x", "goto object -1", "goto figure 30"})
         check(!autopilot::parse_section("t", bad, error), std::string("abgelehnt: ") + bad);
 }

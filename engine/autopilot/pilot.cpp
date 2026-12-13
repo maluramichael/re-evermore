@@ -377,7 +377,19 @@ Buttons Pilot::go(const game::Flow& flow) {
     }
     const std::uint16_t player = peek_u16(map->script().mem, script::kPlayer);
     const int x = word_of(*map, player, ActorWord::X), y = word_of(*map, player, ActorWord::Y);
-    if (goal_.trigger < 0 && std::abs(goal_.x - x) <= kReach && std::abs(goal_.y - y) <= kReach)
+    if (goal_.figure >= 0) {  // Figuren wandern: das Ziel ist der Platz neben ihr, zuletzt zu ihr drehen
+        const auto figure = static_cast<std::uint16_t>(actors::kNpcFirst + goal_.figure * actors::kNpcSize);
+        const int dx = word_of(*map, figure, ActorWord::X) - x, dy = word_of(*map, figure, ActorWord::Y) - y;
+        const bool row = std::abs(dx) >= std::abs(dy);
+        if (std::abs(dx) <= kStrikeX && std::abs(dy) <= kStrikeX && in_control(*map)) {
+            if (goal_.facing) return goal_.until ? Buttons{kIdle} : Buttons{};
+            goal_.facing = true;
+            const Pad face = row ? (dx > 0 ? Pad::Right : Pad::Left) : (dy > 0 ? Pad::Down : Pad::Up);
+            return Buttons{bits(face)};
+        }
+        goal_.x = x + dx - (row ? (dx > 0 ? 16 : -16) : 0);
+        goal_.y = y + dy - (row ? 0 : (dy > 0 ? 16 : -16));
+    } else if (goal_.trigger < 0 && std::abs(goal_.x - x) <= kReach && std::abs(goal_.y - y) <= kReach)
         return goal_.until ? Buttons{kIdle} : Buttons{};
     if (!in_control(*map)) return kIdle;  // eine Szene läuft: abwarten, nicht gegen die Tür laufen
     if (goal_.trigger >= 0 && !aim_at_trigger(*map, player)) {

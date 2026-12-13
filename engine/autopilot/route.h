@@ -12,9 +12,10 @@
 //   goto <x> <y> | <wegpunkt> [until <bedingung>]
 //                                     den Jungen mit Wegfindung zu den Kartenpixeln oder zum Wegpunkt laufen: der
 //                                     Pilot sucht den Weg selbst um Hindernisse und Türen (autopilot/pathfind.h)
-//   goto exit <n> | object <n> [until <bedingung>]
+//   goto exit <n> | object <n> | figure <n> [until <bedingung>]
 //                                     ebenso zum n-ten Trittauslöser (Ausgang) bzw. Knopfauslöser (Truhe, Hütte)
-//                                     der Kartendaten; mapshot listet sie mit Nummer
+//                                     der Kartendaten; mapshot listet sie mit Nummer. figure: neben den n-ten
+//                                     Figurenblock gehen (Figuren wandern) und zu ihm drehen
 //   point <name> <x> <y>              Wegpunkt für goto (gilt ab dieser Zeile in allen Abschnitten)
 //   ring <eintrag>                    Ringmenü: Eintrag des Statusrings öffnen und wieder verlassen
 //                                     (player-status, weapon-skill, targeting, window-prefs, control-prefs)
@@ -62,6 +63,8 @@ struct Goal {
     int value = 0;        // step
     int trigger = -1;     // goto exit|object: Nummer des Auslösers, -1 ohne
     bool object = false;  // goto object: Knopf- statt Trittauslöser
+    int figure = -1;      // goto figure: Nummer des Figurenblocks, -1 ohne
+    bool facing = false;  // goto figure: davor angekommen und zu ihr gedreht
     bool x_first = true;
     bool until = false;                                      // walk ... until: die Bedingung beendet das Laufen
     Pad button = Pad::B;                                     // press

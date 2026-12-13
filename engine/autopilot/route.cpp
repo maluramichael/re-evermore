@@ -11,6 +11,7 @@
 #include "core/strings.h"
 #include "core/utf8.h"
 #include "game/input.h"
+#include "scene/actors.h"
 
 namespace evermore::autopilot {
 namespace {
@@ -79,6 +80,8 @@ bool go(const Words& w, Goal& g, const Points& points) {
     if (w.size() >= 3 && (w[1] == "exit" || w[1] == "object")) {
         g.object = w[1] == "object";
         if (!number(w[2], g.trigger) || g.trigger < 0) return false;
+    } else if (w.size() >= 3 && w[1] == "figure") {
+        if (!number(w[2], g.figure) || g.figure < 0 || g.figure >= actors::kNpcCount) return false;
     } else if (w.size() >= 3 && number(w[1], g.x) && number(w[2], g.y)) {
     } else if (const auto found = points.find(w[1]); found != points.end()) {
         g.x = found->second.first;
