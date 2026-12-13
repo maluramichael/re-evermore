@@ -67,6 +67,8 @@ struct Options {
     // beenden (engine/autopilot), Exitcode 0 nur ohne Abbruch und ohne Zweig ohne Nachbau. Setzt -background; mit
     // -shot <datei.bmp> je Wegmarke <name>-<marke>.bmp.
     std::wstring autopilot;
+    // -autopilot-shift <abschnitt>:<von>-<bis>[:<letzter abschnitt>] (autopilot.h, shift_section).
+    int shift_section = 0, shift_first = 0, shift_last = 0, shift_to = 0;
     std::wstring error;  // nicht leer: Aufruf fehlerhaft
 };
 

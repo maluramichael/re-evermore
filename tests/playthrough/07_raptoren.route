@@ -1,18 +1,7 @@
 # Aus dem südlichen Dschungel (Karte 56) zum Ausgang im Nordosten und auf die Karte der Raptoren (92), bis der Spieler
 # dort wieder steuert. Die Wegpunkte meiden die Pflanzen; an den Fliegern führt kein Weg vorbei.
 step 11
-walk 544 952 x
-walk 592 920 x
-walk 728 864 x
-walk 696 840 y
-walk 632 776 y
-walk 520 728 y
-walk 512 656 y
-walk 672 568 y
-walk 696 432 x
-walk 904 424 y
-walk 832 264 y
-walk 776 192 y
-walk 776 90 y until map 92 limit=900
+mapshot dschungel
+goto 776 90 until map 92 limit=6000
 wait control limit=3000
 shot raptor-ankunft

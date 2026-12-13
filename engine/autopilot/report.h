@@ -8,5 +8,7 @@
 namespace evermore::autopilot {
 
 std::string describe(const game::Flow& flow);
+// ", KP Junge 30, Hund 30" auf dem Feld, sonst leer (Zeile je Abschnitt).
+std::string party_hp(const game::Flow& flow);
 
 }  // namespace evermore::autopilot

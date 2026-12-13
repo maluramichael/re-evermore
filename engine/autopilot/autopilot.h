@@ -25,6 +25,10 @@ struct Options {
     bool god_mode = false;
     int logic_hz = 60;
     int last_section = 0;  // nur die ersten so vielen Abschnitte spielen, 0 = alle
+    // Gezielt prüfen: bis vor den Abschnitt shift_section (1-basiert, 0 = aus) einmal spielen, den Stand im Speicher
+    // merken und von dort mit shift_first..shift_last zusätzlichen Leerbildern je einmal weiterspielen. Je Verschiebung
+    // eine Zeile im log; failure nennt die roten.
+    int shift_section = 0, shift_first = 0, shift_last = 0;
     // Bild an einer Wegmarke ("03-behaelter"), leer: keine Bilder.
     std::function<void(const std::string& name, const Image& picture)> picture;
     // Fortschritt je Abschnitt und am Ende, leer: nichts.

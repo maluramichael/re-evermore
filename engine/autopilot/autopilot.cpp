@@ -33,13 +33,13 @@ public:
 
     Result play(const std::vector<Section>& route) {
         const auto begin = std::chrono::steady_clock::now();
-        int number = 0;
-        for (const Section& section : route) {
-            if (options_.last_section && ++number > options_.last_section) break;
-            if (!play_section(section)) break;
-            log(evermore::format("{}: erreicht bei Bild {} ({} gespielt)", section.name, game_.flow().scene().frame(),
-                                 game_.flow().ticks()));
-        }
+        const std::size_t end = options_.last_section
+                                    ? std::min(route.size(), static_cast<std::size_t>(options_.last_section))
+                                    : route.size();
+        if (options_.shift_section)
+            play_shifts(route, end);
+        else
+            play_sections(route, 0, end);
         if (result_.failure.empty() && !result_.stopped)
             for (const std::string& gap : expected_)
                 if (std::find(seen_.begin(), seen_.end(), gap) == seen_.end()) result_.stale.push_back(gap);
@@ -61,6 +61,37 @@ private:
         s.sound = &audio;
         s.god_mode = options.god_mode;
         return s;
+    }
+
+    bool play_sections(const std::vector<Section>& route, std::size_t first, std::size_t end) {
+        for (std::size_t i = first; i < end; ++i) {
+            const Section& section = route[i];
+            if (!play_section(section)) return false;
+            log(evermore::format("{}: erreicht bei Bild {} ({} gespielt){}", section.name, game_.flow().scene().frame(),
+                                 game_.flow().ticks(), party_hp(game_.flow())));
+        }
+        return true;
+    }
+
+    void play_shifts(const std::vector<Section>& route, std::size_t end) {
+        const std::size_t first = std::min(end, static_cast<std::size_t>(options_.shift_section - 1));
+        if (!play_sections(route, 0, first)) return;
+        const game::Snapshot entry = game_.snapshot();
+        const std::vector<std::string> expected = expected_;
+        std::string red;
+        for (int shift = options_.shift_first; shift <= options_.shift_last && !result_.stopped; ++shift) {
+            game_.load(entry);
+            expected_ = expected;
+            result_.failure.clear();
+            const std::size_t gaps = result_.gaps.size();
+            for (int i = 0; i < shift; ++i) step(0);
+            const bool ok = play_sections(route, first, end) && result_.gaps.size() == gaps;
+            if (ok) continue;
+            const std::string why = result_.failure.empty() ? result_.gaps.back() : result_.failure;
+            log(evermore::format("+{} rot: {}", shift, why));
+            red += evermore::format(" +{}", shift);
+        }
+        result_.failure = red.empty() ? std::string() : "rote Verschiebungen:" + red;
     }
 
     bool play_section(const Section& section) {
@@ -85,7 +116,7 @@ private:
             const std::optional<Image> img = pilot_.map_image(game_.flow());
             if (!img) return fail(goal, "mapshot ohne Karte mit Spielerfigur");
             if (options_.picture) options_.picture(prefix_ + goal.name, *img);
-            log(goal.name + ": " + describe(game_.flow()));
+            log(goal.name + ": " + describe(game_.flow()) + pilot_.triggers(game_.flow()));
             return true;
         }
         if (goal.verb == Verb::Expect)

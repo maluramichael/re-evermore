@@ -76,7 +76,10 @@ bool walk(const Words& w, Goal& g) {
 bool go(const Words& w, Goal& g, const Points& points) {
     if (w.size() < 2) return false;
     std::size_t at = 3;
-    if (w.size() >= 3 && number(w[1], g.x) && number(w[2], g.y)) {
+    if (w.size() >= 3 && (w[1] == "exit" || w[1] == "object")) {
+        g.object = w[1] == "object";
+        if (!number(w[2], g.trigger) || g.trigger < 0) return false;
+    } else if (w.size() >= 3 && number(w[1], g.x) && number(w[2], g.y)) {
     } else if (const auto found = points.find(w[1]); found != points.end()) {
         g.x = found->second.first;
         g.y = found->second.second;

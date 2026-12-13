@@ -107,6 +107,12 @@ public:
     // Stellt den Stand aus gespeicherten Eingaben her (-load): wie das Laden aus der Datei, aber am Stück und ohne
     // Anzeige. slot 1 bis 9 merkt ihn auch im Speicher und wählt ihn (F9 lädt dann sofort), 0: keiner.
     void restore(const std::vector<std::uint16_t>& inputs, int slot);
+    // Stand im Speicher merken und wieder herstellen (Autopilot: Einstieg mitten in der Route).
+    Snapshot snapshot() const { return flow_->save(); }
+    void load(const Snapshot& s) {
+        flow_->load(s);
+        sync_sounds(true);  // nach dem Sprung gelten die vorhandenen Kommandos als geschickt
+    }
     // Ton ein nach dem Sprung beim Start (GameSetup::muted).
     void unmute();
 

@@ -4,6 +4,7 @@
 
 #include "core/bytes.h"
 #include "game/field_stage.h"
+#include "scene/actors.h"
 #include "scene/script_map.h"
 #include "script/memory.h"
 #include "sprite/actor_word.h"
@@ -37,6 +38,17 @@ std::string scripts(Bytes mem) {
 }
 
 }  // namespace
+
+std::string party_hp(const game::Flow& flow) {
+    const game::Scene& scene = flow.scene();
+    if (scene.kind() != game::SceneKind::Field) return {};
+    const ScriptMap* map = static_cast<const game::FieldStage&>(scene).script_map();
+    if (!map) return {};
+    const auto hp = [&](std::uint16_t figure) {
+        return peek_u16(map->script().mem, figure + static_cast<std::size_t>(ActorWord::Hp));
+    };
+    return evermore::format(", KP Junge {}, Hund {}", hp(actors::kBoy), hp(actors::kDog));
+}
 
 std::string describe(const game::Flow& flow) {
     const game::Scene& scene = flow.scene();

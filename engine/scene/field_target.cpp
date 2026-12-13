@@ -14,7 +14,6 @@ constexpr std::uint8_t kArrowAttr = 0x36;  // Priorität 3, OBJ-Zeile 3
 constexpr int kAboveFigure = 0x18;
 constexpr std::size_t kLastTarget = 0x05AF, kChosenTarget = 0x1451, kChosenStats = 0x1453;
 // $8C89F6 mit den Flags $12 der Zielwahl: im Bild, kein Zustandsbit $5006, Lebenspunkte über 0.
-constexpr std::uint16_t kNotTargetable = 0x5006;
 constexpr int kLeftMargin = -8, kRightEdge = 0x108, kBottomEdge = 0xF8;
 constexpr std::uint32_t kStatsBank = 0x8E0000;
 constexpr std::size_t kNameLimit = 64;

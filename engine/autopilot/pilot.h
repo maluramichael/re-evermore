@@ -34,6 +34,8 @@ public:
     std::string take_picture() { return std::exchange(picture_, {}); }
     // Bild der begehbaren Fläche der Karte (mapshot); leer ohne Karte mit Spielerfigur.
     std::optional<Image> map_image(const game::Flow& flow);
+    // Die Auslöser der Karte mit ihren Nummern für goto exit|object, je eine Zeile.
+    std::string triggers(const game::Flow& flow) const;
     // Gilt die Bedingung jetzt? (control und frames zählen über mehrere Bilder, siehe drive.)
     bool holds(const Condition& c, const game::Flow& flow) const;
 
@@ -46,11 +48,20 @@ private:
     std::optional<std::uint16_t> name_entry(const game::Flow& flow);
     std::optional<std::uint16_t> walk(const game::Flow& flow);
     std::optional<std::uint16_t> go(const game::Flow& flow);
-    // Weg zum Ziel des Ziels neu suchen (goto); false, wenn es keinen gibt.
-    bool plan(const ScriptMap& map, std::uint16_t player);
+    // goto exit|object: das Ziel aus dem Auslöser der Karte, die erste Zelle mit Weg; false ohne.
+    bool aim_at_trigger(const ScriptMap& map, std::uint16_t player);
+    bool plan(const ScriptMap& map, std::uint16_t player, Point to);
+    // Steht die Figur auf dieser Ebene an der Stelle frei?
+    bool free_at(const ScriptMap& map, std::uint16_t player, Point at);
     std::optional<std::uint16_t> ring(const game::Flow& flow);
     std::optional<std::uint16_t> weapon(const game::Flow& flow);
     std::optional<std::uint16_t> fight(const game::Flow& flow);
+    // Schusswaffe: auf eine Linie mit dem Gegner; Nahkampf: bei voller Leiste heran, sonst Abstand.
+    std::uint16_t shoot(const ScriptMap& map, std::uint16_t player, Point enemy);
+    std::uint16_t strike(const ScriptMap& map, std::uint16_t player, const std::vector<Point>& enemies, Point enemy);
+    std::uint16_t retreat(const ScriptMap& map, std::uint16_t player, const std::vector<Point>& enemies);
+    // Nächste Tasten auf dem Weg zu to, neu gesucht, wenn das Ziel wandert oder die Figur steht; leer: kein Weg.
+    std::optional<std::uint16_t> follow(const ScriptMap& map, std::uint16_t player, Point to);
     // Im offenen Ring zum Eintrag mit diesem Parameter in der Ringart kind drehen; true, wenn er gewählt ist.
     bool turn_to(const ScriptMap& map, menu::RingKind kind, std::uint16_t parameter);
     // Läuft die Figur nicht vom Fleck, kurz quer ausweichen.
@@ -68,14 +79,16 @@ private:
     int still_ = 0, side_left_ = 0;
     Pad side_ = Pad::Up;
     bool flip_ = false;
-    // goto: Ecken des Wegs, die nächste ist path_[path_at_]
+    // goto, fight: Ecken des Wegs nach path_to_, die nächste ist path_[path_at_]
+    Point path_to_, home_;
     std::vector<Point> path_;
     std::size_t path_at_ = 0;
-    int go_still_ = 0;
+    int go_still_ = 0, path_age_ = 0, turn_ = 0;
     std::optional<MovementTables> tables_;
     // ring, weapon
     int phase_ = 0, inside_ = 0, pages_ = 0, lost_ = 0;
-    int since_shot_ = 0;  // fight
+    int since_shot_ = 0;            // fight
+    int health_ = 0, stalled_ = 0;  // fight: Lebenspunkte aller Gegner und seit wann sie stehen
 };
 
 }  // namespace evermore::autopilot

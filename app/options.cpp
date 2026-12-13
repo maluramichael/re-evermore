@@ -41,6 +41,8 @@ const char* usage_text() {
            "-lang english|german|french|spanish  -wide on|off  -hud "
            "edges|center  -uiscale 1..4\n"
            "-autopilot <route folder>  (headless run from power-on, pictures with -shot <file.bmp>)\n"
+           "-autopilot-shift <section>:<first>-<last>[:<last section>]  (rerun from that section with extra idle "
+           "frames)\n"
            "-showcase  (the same run in a window)  -showcase-window <x>,<y>,<w>,<h>\n"
            "-showcase-speed 1..128|max  (+ and - in the window)  -showcase-sound  -showcase-hold  (keep the window)\n"
            "-showcase-record <file.mp4>  (the same run as a 1920x1080 video with sound, needs ffmpeg)\n"
@@ -248,6 +250,11 @@ bool parse_iterate(const std::wstring& a, const std::wstring& v, Options& o) {
         o.autopilot = v;
         o.background = true;  // unbeaufsichtigt: kein Fenster, kein Ton
         if (v.empty()) o.error = L"-autopilot expects the folder of a route";
+    } else if (a == L"-autopilot-shift") {
+        const int n =
+            swscanf_s(v.c_str(), L"%d:%d-%d:%d", &o.shift_section, &o.shift_first, &o.shift_last, &o.shift_to);
+        if (n < 3 || o.shift_section < 1 || o.shift_first < 0 || o.shift_last < o.shift_first)
+            o.error = L"-autopilot-shift expects <section>:<first>-<last>[:<last section>]";
     } else if (a == L"-load") {
         o.load = v;
         if (v.empty()) o.error = L"-load expects a slot 1 to 9 or a file";

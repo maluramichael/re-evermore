@@ -289,6 +289,11 @@ EVERMORE_TEST(autopilot_route_goto_and_points) {
               s->goals[0].limit == 900,
           "goto mit Wegpunkt");
     check(s->goals[1].x == 10 && s->goals[1].until && s->goals[1].condition.value == 5, "goto mit Zahlen und until");
-    for (const char* bad : {"goto", "goto nirgends", "goto 1", "point a 1", "goto 1 2 map 5"})
+    const auto exits = autopilot::parse_section("t", "goto exit 2 until map 92\ngoto object 0\n", error);
+    check(exits && exits->goals.size() == 2 && exits->goals[0].trigger == 2 && !exits->goals[0].object &&
+              exits->goals[1].trigger == 0 && exits->goals[1].object,
+          "goto exit und goto object nennen einen Auslöser der Karte: " + error);
+    for (const char* bad : {"goto", "goto nirgends", "goto 1", "point a 1", "goto 1 2 map 5", "goto exit",
+                            "goto exit x", "goto object -1"})
         check(!autopilot::parse_section("t", bad, error), std::string("abgelehnt: ") + bad);
 }

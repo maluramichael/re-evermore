@@ -74,6 +74,10 @@ int fly(const Options& o, std::vector<std::uint8_t> rom) {
     if (a.route.empty()) return report("No route folder next to the program (playthrough)", true), 1;
     a.god_mode = o.god_mode;
     a.logic_hz = o.logic_hz;
+    a.shift_section = o.shift_section;
+    a.shift_first = o.shift_first;
+    a.shift_last = o.shift_last;
+    a.last_section = o.shift_to;
     a.log = [](const std::string& line) { log_line("Autopilot: " + line); };
     if (!o.shot.empty())
         a.picture = [&o](const std::string& name, const Image& img) {

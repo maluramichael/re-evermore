@@ -23,35 +23,38 @@ void mark(Image& img, int map_x, int map_y, std::uint32_t color) {
             if (x >= 0 && y >= 0 && x < img.width && y < img.height) img.at(x, y) = color;
 }
 
-// Eine Auslöserliste im Speicher ({y0, x0, y1, x1, Skript} je 6 Byte, Zellen plus Versatz der Karte als Byte).
-struct TriggerList {
-    std::size_t list_at = 0, bytes_at = 0;
-    std::uint32_t color = 0;
-};
-
-bool in_trigger(evermore::span<const std::uint8_t> entries, std::uint8_t bx, std::uint8_t by) {
-    for (std::size_t i = 0; i + 6 <= entries.size(); i += 6)
-        if (by >= entries[i] && bx >= entries[i + 1] && by < entries[i + 2] && bx < entries[i + 3]) return true;
-    return false;
-}
-
 void tint_cell(Image& img, int cx, int cy, std::uint32_t color) {
     for (int y = cy * 16 / kMapScale; y < (cy + 1) * 16 / kMapScale; ++y)
         for (int x = cx * 16 / kMapScale; x < (cx + 1) * 16 / kMapScale; ++x)
             img.at(x, y) = blend_half(img.at(x, y), color);
 }
 
-void mark_triggers(Image& img, evermore::span<const std::uint8_t> mem, evermore::span<const std::uint8_t> rom,
-                   const TriggerList& triggers) {
-    const auto entries = rom.subspan(hirom_to_file(peek_u24(mem, triggers.list_at)), peek_u16(mem, triggers.bytes_at));
-    const int dx = peek_u16(mem, script::kTriggerOffsetX), dy = peek_u16(mem, script::kTriggerOffsetY);
+void mark_triggers(Image& img, const std::vector<TriggerArea>& areas, std::uint32_t color) {
     for (int cy = 0; cy < img.height * kMapScale / 16; ++cy)
         for (int cx = 0; cx < img.width * kMapScale / 16; ++cx)
-            if (in_trigger(entries, static_cast<std::uint8_t>(cx + dx), static_cast<std::uint8_t>(cy + dy)))
-                tint_cell(img, cx, cy, triggers.color);
+            for (const TriggerArea& a : areas)
+                if (cx * 16 >= a.x0 && cx * 16 < a.x1 && cy * 16 >= a.y0 && cy * 16 < a.y1) {
+                    tint_cell(img, cx, cy, color);
+                    break;
+                }
 }
 
 }  // namespace
+
+// Die Liste steht im Speicher ({y0, x0, y1, x1, Skript} je 6 Byte, Zellen plus Versatz der Karte als Byte).
+std::vector<TriggerArea> map_triggers(const ScriptMap& map, evermore::span<const std::uint8_t> rom, TriggerKind kind) {
+    const bool button = kind == TriggerKind::Button;
+    const evermore::span<const std::uint8_t> mem = map.script().mem;
+    const auto entries =
+        rom.subspan(hirom_to_file(peek_u24(mem, button ? script::kButtonTriggerList : script::kStepTriggerList)),
+                    peek_u16(mem, button ? script::kButtonTriggerBytes : script::kStepTriggerBytes));
+    const int dx = peek_u16(mem, script::kTriggerOffsetX) & 0xFF, dy = peek_u16(mem, script::kTriggerOffsetY) & 0xFF;
+    std::vector<TriggerArea> out;
+    for (std::size_t i = 0; i + 6 <= entries.size(); i += 6)
+        out.push_back({(entries[i + 1] - dx) * 16, (entries[i] - dy) * 16, (entries[i + 3] - dx) * 16,
+                       (entries[i + 2] - dy) * 16});
+    return out;
+}
 
 Image map_picture(const ScriptMap& map, const MovementTables& tables, evermore::span<const std::uint8_t> rom) {
     const evermore::span<const std::uint8_t> mem = map.script().mem;
@@ -76,8 +79,8 @@ Image map_picture(const ScriptMap& map, const MovementTables& tables, evermore::
                 color = kFine;
             img.at(x, y) = color;
         }
-    mark_triggers(img, mem, rom, {script::kStepTriggerList, script::kStepTriggerBytes, kStep});
-    mark_triggers(img, mem, rom, {script::kButtonTriggerList, script::kButtonTriggerBytes, kButton});
+    mark_triggers(img, map_triggers(map, rom, TriggerKind::Step), kStep);
+    mark_triggers(img, map_triggers(map, rom, TriggerKind::Button), kButton);
     for (const std::uint16_t figure : map.figures())
         mark(img, word(figure, ActorWord::X), word(figure, ActorWord::Y), figure == player ? kPlayer : kOther);
     return img;

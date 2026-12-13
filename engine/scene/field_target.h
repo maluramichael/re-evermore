@@ -13,6 +13,9 @@
 
 namespace evermore {
 
+// Zustandsbits ($10), mit denen eine Figur nicht angegriffen werden kann ($8C89F6).
+inline constexpr std::uint16_t kNotTargetable = 0x5006;
+
 class FieldTarget {
 public:
     // OBJ-Palette des Pfeils (Zeiger in Bank $90) und ihre Zeile ($8C8C86).
