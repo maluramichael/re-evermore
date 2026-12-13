@@ -8,7 +8,11 @@
 #include <vector>
 
 #include "check.h"
+#include "core/bytes.h"
 #include "menu/ring.h"
+#include "menu/ring_rom.h"
+#include "scene/page.h"
+#include "text/font.h"
 #include "support.h"
 
 using namespace evermore;
@@ -325,6 +329,33 @@ EVERMORE_TEST(ring_state_machine) {
 
 EVERMORE_TEST(ring_rom_limits) {
     check_rom_limits();
+}
+
+// Seite Action nach $8D85F8: B schaltet Junge, Hund, Leiste Junge, Leiste Hund; die Leisten enden an der Stufe.
+EVERMORE_TEST_DATA(ring_action_page_keys) {
+    const auto bytes = test::load_europe_rom(rom_dir);
+    if (bytes.empty()) return skip("Europa-ROM nicht lesbar");
+    const RingRom tables(bytes);
+    const Font font = read_font(bytes, 0);
+    std::vector<std::uint8_t> wram(0x20000);
+    const PageContext c{bytes, tables, font, wram};
+    write_u16(wram, 0x05A7, 0x4F37);  // der Hund hat das Menü geöffnet
+    write_u16(wram, 0x0ABA, 2);
+    wram[0x0AE0] = 1;  // Stufe 1 der geführten Waffe
+    const auto page = make_action_page();
+    page->build(c);
+    const auto press = [&](Pad button) {
+        PadLatch latch;
+        latch.update(static_cast<std::uint16_t>(button));
+        return page->input(c, latch);
+    };
+    press(Pad::Right);
+    check(peek_u16(wram, 0x0B0D) == 1, "beim Hund beginnt die Seite auf seinem Wert");
+    press(Pad::B);
+    for (int i = 0; i < 3; ++i) press(Pad::Down);
+    check(peek_u16(wram, 0x0B0B) == 2, "die Leiste des Jungen endet an der Stufe seiner Waffe");
+    press(Pad::B);
+    check(press(Pad::Right).sound == 0x03 && peek_u16(wram, 0x0B0F) == 0, "Hund ohne Stufe: Klang, keine Bewegung");
 }
 
 EVERMORE_TEST_DATA(ring_lists_checkpoint) {

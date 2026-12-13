@@ -15,7 +15,14 @@ constexpr std::uint16_t kTitle = 0x213A, kHelp = 0x2141;  // Bank $C5
 // Ziffern in Bank $8D: "{92}0\n", "1\n", "2\n", "3", je mit 0.
 constexpr std::array<std::uint32_t, 4> kDigitAt = {0x8D8578, 0x8D857C, 0x8D857F, 0x8D8582};
 constexpr std::size_t kBoyValue = 0x0B09, kBoyColumn = 0x0B0B, kDogValue = 0x0B0D, kDogColumn = 0x0B0F;
-constexpr int kMaxValue = 6, kMaxColumn = 6;
+// Feld mit dem Blinken ($0D13 / 2), in der Reihenfolge von B: Junge, Hund, Leiste Junge, Leiste Hund.
+constexpr std::array<std::size_t, 4> kAddress = {kBoyValue, kDogValue, kBoyColumn, kDogColumn};
+constexpr int kMaxValue = 6;
+// Die Leisten reichen bis zur Stufe der geführten Waffe ($0ADE + $0ABA) bzw. des Hundes ($0B08), in Schritten von 2.
+constexpr std::size_t kWeapon = 0x0ABA, kSkillLevel = 0x0ADE, kDogLevel = 0x0B08;
+// Die Figur, die das Menü geöffnet hat ($05A7): beim Hund beginnt die Seite auf seinem Wert.
+constexpr std::size_t kMenuFigure = 0x05A7;
+constexpr std::uint16_t kDogBlock = 0x4F37;
 // Sprites (Anker, Zeiger in Bank $CB bis $CD, Attribut): Figuren und Leisten wandern mit ihrem Wert.
 constexpr std::uint32_t kDog = 0xCC1867, kBracket = 0xCD335A, kBar = 0xCD3F0A, kExit = 0xCD40EC;
 constexpr std::array<std::uint32_t, 4> kLabels = {0xCD417B, 0xCD41AE, 0xCD41E6, 0xCD420A};
@@ -37,6 +44,7 @@ int clamp_to(int v, int max) {
 class ActionPage final : public Page {
 public:
     void build(const PageContext& c) override {
+        field_ = peek_u16(c.wram, kMenuFigure) == kDogBlock ? 1 : 0;  // $8D85BE
         screen_ = {};
         screen_.menu_colors = true;
         screen_.frames = {{1, 4, 26, 9}, {1, 13, 26, 9}, {1, 22, 30, 4}, {27, 4, 4, 9}, {27, 13, 4, 9}};
@@ -49,24 +57,30 @@ public:
         columns(c);
     }
 
+    // $8D85F8 bis $8D870B: erst runter/rechts, dann rauf/links, dann B, dann Y oder START. Der Klang der Richtung
+    // ertönt auch am Anschlag.
     PageStep input(const PageContext& c, PadLatch& latch) override {
         const std::uint16_t got = latch.take((Pad::Y | Pad::Start | Pad::B) | kPadDirections);
-        if (pressed(got, Pad::Y) || pressed(got, Pad::Start)) return {PageEvent::Leave, 0x12};
-        if (pressed(got, Pad::B)) {
-            field_ = (field_ + 1) % 4;
-            return {PageEvent::None, 0x12};
+        const bool on = pressed(got, Pad::Right) || pressed(got, Pad::Down);
+        if (!on && !pressed(got, Pad::Left) && !pressed(got, Pad::Up)) {
+            if (pressed(got, Pad::B)) {
+                field_ = (field_ + 1) % 4;
+                return {PageEvent::None, 0x12};
+            }
+            if (pressed(got, Pad::Y) || pressed(got, Pad::Start)) return {PageEvent::Leave, 0x12};
+            return {};
         }
-        const int step =
-            (pressed(got, Pad::Right) || pressed(got, Pad::Down)) - (pressed(got, Pad::Left) || pressed(got, Pad::Up));
-        if (step == 0) return {};
-        // ponytail: die Grenzen der Spalten ($0ADE + $0ABA, $0B08) sind ungemessen, hier 0 bis 6
-        static constexpr std::array<std::size_t, 4> kAddress = {kBoyValue, kBoyColumn, kDogValue, kDogColumn};
         const std::size_t at = kAddress[static_cast<std::size_t>(field_)];
-        const int max = field_ % 2 == 0 ? kMaxValue : kMaxColumn;
-        const int step_size = field_ % 2 == 0 ? 1 : 2;
+        int max = kMaxValue, step = 1;
+        if (field_ >= 2) {
+            const std::size_t level =
+                field_ == 2 ? kSkillLevel + peek_u16(c.wram, kWeapon) : static_cast<std::size_t>(kDogLevel);
+            max = 2 * (peek_u16(c.wram, level) & 0xFF);
+            step = 2;
+        }
         const int now = peek_u16(c.wram, at);
-        const int next = clamp_to(now + step * step_size, max);
-        if (next == now) return {};
+        const int next = now + (on ? step : -step);
+        if (next < 0 || (on && next > max)) return {PageEvent::None, 0x03};
         write_u16(c.wram, at, static_cast<std::uint16_t>(next));
         columns(c);
         return {PageEvent::Changed, 0x03};
@@ -76,11 +90,12 @@ public:
         const int boy = peek_u16(c.wram, kBoyValue), dog = peek_u16(c.wram, kDogValue);
         const int boy_col = peek_u16(c.wram, kBoyColumn) / 2, dog_col = peek_u16(c.wram, kDogColumn) / 2;
         const bool lit = ((pass_ + kBlinkPhase) & 8) == 0;
-        const bool blink_boy = field_ < 2;
-        if (!blink_boy || lit) out.push_back(sprite(kBoyMetasprite, kCenterX + kFieldWidth * (boy - 3), kBoyY, 0x3C));
-        if (blink_boy || lit) out.push_back(sprite(kDog, kCenterX + kFieldWidth * (dog - 3), kDogY, 0x3E));
-        out.push_back(sprite(kBracket, kBracketX, kBoyBracketY + kBracketStep * boy_col, 0x32));
-        out.push_back(sprite(kBracket, kBracketX, kDogBracketY + kBracketStep * dog_col, 0x32));
+        // $8D8734 bis $8D8816: nur das gewählte der vier blinkt.
+        const auto shown = [&](int field) { return field_ != field || lit; };
+        if (shown(0)) out.push_back(sprite(kBoyMetasprite, kCenterX + kFieldWidth * (boy - 3), kBoyY, 0x3C));
+        if (shown(1)) out.push_back(sprite(kDog, kCenterX + kFieldWidth * (dog - 3), kDogY, 0x3E));
+        if (shown(2)) out.push_back(sprite(kBracket, kBracketX, kBoyBracketY + kBracketStep * boy_col, 0x32));
+        if (shown(3)) out.push_back(sprite(kBracket, kBracketX, kDogBracketY + kBracketStep * dog_col, 0x32));
         out.push_back(sprite(kBar, 108, 60, 0x30));
         out.push_back(page_sprite(kBar, 108, 115, 0x30));  // dieses eine über $809032
         out.push_back(sprite(kSelectButtonSprite, 160, 14, 0x38));
@@ -109,7 +124,7 @@ private:
         }
     }
 
-    int field_ = 0;  // gewähltes der vier Felder ($0D13)
+    int field_ = 0;  // Index in kAddress
     int pass_ = 0;   // Durchgänge der Schleife, für das Blinken der Figur
 };
 
