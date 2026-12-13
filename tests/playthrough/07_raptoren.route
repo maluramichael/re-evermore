@@ -1,5 +1,5 @@
 # Aus dem südlichen Dschungel (Karte 56) zum Ausgang im Nordosten und auf die Karte der Raptoren (92), bis der Spieler
-# dort wieder steuert. Die Wegpunkte meiden die Pflanzen; an den Fliegern führt kein Weg vorbei.
+# dort wieder steuert. Den Weg um die Pflanzen sucht der Pilot; an den Fliegern führt keiner vorbei.
 step 11
 mapshot dschungel
 goto 776 90 until map 92 limit=6000

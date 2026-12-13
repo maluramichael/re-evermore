@@ -34,6 +34,10 @@ Wohin der Pilot läuft, steht in Kartenpixeln, nicht in Tasten und Bildern:
 point huette 672 282               # Wegpunkt mit Namen (gilt ab hier in allen Abschnitten)
 goto 520 712 limit=1500            # zu den Kartenpixeln, der Pilot sucht den Weg selbst
 goto huette until map 37           # oder zum Wegpunkt; until: ein Ausgang beendet das Laufen
+goto exit 0 until map 92           # zum n-ten Ausgang (Trittauslöser der Kartendaten)
+goto object 3                      # zum n-ten Knopfauslöser (Truhe, Hütte)
+goto figure 0                      # neben eine wandernde Figur und zu ihr drehen
+fight until song 26                # die Gegner der Karte bekämpfen, bis die Bedingung gilt
 press up until frames 3            # eine Taste einmal antippen (zum Hinsehen)
 press b until frames 3             # B einmal: den Mann ansprechen
 mapshot dorf-karte                 # Bild der Karte zum Ablesen der Koordinaten
@@ -42,7 +46,17 @@ mapshot dorf-karte                 # Bild der Karte zum Ablesen der Koordinaten
 `goto` sucht auf einem 8-Pixel-Raster mit derselben Formprüfung wie die Bewegung des Spiels (`world/movement.h`
 `shape_free`, Ebene und Spielerfigur der Szene) den kürzesten Weg und läuft ihn Ecke für Ecke ab
 (`autopilot/pathfind.h`). Türen und Skripte, die Zellen umstellen, gelten ab dem nächsten Suchen; steht die Figur
-20 Bilder still, sucht der Pilot neu. Läuft ein Skript, wartet er. Figuren im Weg kennt die Suche nicht.
+20 Bilder still, sucht der Pilot neu. Läuft ein Skript, wartet er. Zu Gegnern und anderen Figuren hält der Weg Abstand,
+solange es einen solchen gibt. `mapshot` nummeriert Ausgänge und Objekte im Bericht.
+
+`fight` schießt mit der Bazooka bzw. schlägt im Nahkampf: in die Reihe des Gegners stellen, seinen Anlauf abwarten,
+bei voller Leiste zuschlagen, beim Laden Abstand halten.
+
+## Startverschiebungen
+
+Ein Lauf hängt am Takt: was bei einem Bild klappt, kann ein paar Bilder später scheitern. Deshalb prüft
+`uv run --no-project tools/autopilot_sweep.py --lang english,german --offsets 0-45` jeden Lauf mit zusätzlichen
+Leerbildern; `--from`/`--to` beschränken auf Abschnitte (Schalter `-autopilot-shift` der Exe).
 
 `mapshot <name>` schreibt ein Bild der begehbaren Fläche (weiß frei, dunkel gesperrt) mit Gitter alle 64
 (fein) und 256 Kartenpixeln (kräftig), Trittauslösern orange (Ausgänge, Szenen), Knopfauslösern violett
