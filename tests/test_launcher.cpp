@@ -34,6 +34,7 @@ constexpr Exempt kSwitchExempt[] = {
     {"-check", "prüft nur die ROM und endet; der Launcher prüft sie selbst mit demselben Code und zeigt das Ergebnis"},
     {"-version", "schreibt die Version ins Protokoll; der Launcher zeigt sie im Fenstertitel"},
     {"-help", "listet die Schalter im Protokoll; im Launcher hat jeder Schalter ein Feld"},
+    {"-autopilot-shift", "Testlauf über viele Startverschiebungen (tools/autopilot_sweep.py), nichts für Spieler"},
 };
 
 // Lesestellen der Engine in ihrer ini (Abschnitt und Ausdruck für den Schlüssel, wie im Quelltext).
