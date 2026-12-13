@@ -48,6 +48,7 @@ struct Rig {
         MenuStart start;
         start.widescreen = true;
         start.allow_in_background = true;
+        start.developer = true;  // mit ihm sind die Reiter am breitesten
         start.exe_dir = std::filesystem::temp_directory_path();
         menu = std::make_unique<MenuUi>(*game, *window, start);
     }
@@ -80,6 +81,19 @@ struct Rig {
     }
 };
 
+// Keine Zeile reicht rechts weiter als der Rahmen des Menüfensters (die erste gezeichnete Zeile).
+bool inside_frame(const Image& ov) {
+    const std::uint32_t dim = ov.at(0, 0);
+    int frame = -1;
+    for (int y = 0; y < ov.height; ++y) {
+        int right = ov.width - 1;
+        while (right >= 0 && ov.at(right, y) == dim) --right;
+        if (frame < 0) frame = right;
+        if (right > frame && frame >= 0) return false;
+    }
+    return frame >= 0;
+}
+
 }  // namespace
 
 EVERMORE_TEST_DATA(menu_ui_tabs_and_settings_work_from_the_keyboard) {
@@ -92,6 +106,7 @@ EVERMORE_TEST_DATA(menu_ui_tabs_and_settings_work_from_the_keyboard) {
     const auto out_dir = evermore::test::dump_dir(rom_dir, "EVERMORE_E2E_OUT", "e2e") / "menu";
     std::filesystem::create_directories(out_dir);
     r.save_composite(out_dir / "ui-saves.png");
+    check(inside_frame(*r.menu->overlay()), "kein Reiter ragt aus dem Fenster (#3982)");
     r.tap(VK_TAB);  // Spiel
     r.save_composite(out_dir / "ui-game.png");
     r.tap(VK_TAB);  // Grafik

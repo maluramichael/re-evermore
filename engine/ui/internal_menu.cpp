@@ -45,14 +45,22 @@ struct Frame {
 
 void draw_tabs(const Frame& f, const InternalMenu& m) {
     const std::vector<std::string> names = m.settings().tabs();
+    std::vector<std::string> labels;
+    int total = 0;
+    for (int i = 0; i < m.tab_count(); ++i) {
+        labels.push_back(m.label(i == kSavesTab ? "saves" : names[static_cast<std::size_t>(i - 1)]));
+        total += f.fonts.title.width(labels.back());
+    }
+    // Der Abstand gibt nach, wenn die Reiter sonst rechts aus dem Fenster ragten (#3982).
+    const int gap = std::min(f.px(16), (f.px(kPanelW - 20) - total) / std::max(1, m.tab_count() - 1));
     int x = f.x + f.px(10);
     for (int i = 0; i < m.tab_count(); ++i) {
-        const std::string label = m.label(i == kSavesTab ? "saves" : names[static_cast<std::size_t>(i - 1)]);
+        const std::string& label = labels[static_cast<std::size_t>(i)];
         const bool on = i == m.tab();
         f.fonts.title.draw(f.img, {x, f.y + f.px(8)}, label, on ? kTabOn : kTabOff);
         const int w = f.fonts.title.width(label);
         if (on) fill(f.img, {x, f.y + f.px(8) + f.fonts.title.height() + f.px(3), w, std::max(1, f.px(2))}, kAccent);
-        x += w + f.px(16);
+        x += w + gap;
     }
     fill(f.img, {f.x, f.y + f.px(34), f.px(kPanelW), 1}, kBorder);
 }
