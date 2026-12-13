@@ -247,6 +247,27 @@ EVERMORE_TEST_DATA(autopilot_plays_the_slice) {
     if (o.last_section != 0) skip("EVERMORE_PLAY_TO: Schnappschuss am Ziel nur beim ganzen Lauf geprüft");
 }
 
+// Nahkampf (fight ohne Bazooka): im Hinterhalt der Raptoren weicht der Junge aus, schlägt bei voller Leiste und
+// überlebt. Ohne Hilfe, god_mode greift dort nicht.
+EVERMORE_TEST_DATA(autopilot_melee_beats_the_raptors) {
+    const auto data = test::game_data(rom_dir);
+    if (!data) return skip("keine Europa-ROM unter " + rom_dir);
+    const std::filesystem::path folder = std::filesystem::path(test::exe_dir()) / L"autopilot-raptoren";
+    std::filesystem::create_directories(folder);
+    for (const auto& file : std::filesystem::directory_iterator(route_folder()))
+        if (const std::string name = file.path().filename().string(); name < "08")
+            std::filesystem::copy_file(file.path(), folder / file.path().filename(),
+                                       std::filesystem::copy_options::overwrite_existing);
+    std::ofstream(folder / "08_kampf.route", std::ios::binary)
+        << "step 12\nwalk 232 200 y until frames 200 limit=600\npress b until frames 600 limit=700\n"
+           "fight until frames 12000 limit=12100\nexpect map 92\n";
+    autopilot::Options o;
+    o.route = folder;
+    o.god_mode = true;
+    const autopilot::Result r = autopilot::play(*data, o);
+    check(r.arrived(), "der Junge steht am Ende noch im Dschungel: " + r.failure);
+}
+
 namespace {
 
 // Erfundene Karte: 200 x 200 Pixel, eine Wand bei x = 100 von y = 0 bis 150 mit Lücke darunter.

@@ -58,8 +58,8 @@ private:
     std::optional<std::uint16_t> fight(const game::Flow& flow);
     // Schusswaffe: auf eine Linie mit dem Gegner; Nahkampf: bei voller Leiste heran, sonst Abstand.
     std::uint16_t shoot(const ScriptMap& map, std::uint16_t player, Point enemy);
-    std::uint16_t strike(const ScriptMap& map, std::uint16_t player, const std::vector<Point>& enemies, Point enemy);
-    std::uint16_t retreat(const ScriptMap& map, std::uint16_t player, const std::vector<Point>& enemies);
+    std::uint16_t strike(const ScriptMap& map, std::uint16_t player, std::uint16_t target, Point enemy);
+    std::uint16_t dodge(const ScriptMap& map, std::uint16_t player, Point enemy, Point step);
     // Nächste Tasten auf dem Weg zu to, neu gesucht, wenn das Ziel wandert oder die Figur steht; leer: kein Weg.
     std::optional<std::uint16_t> follow(const ScriptMap& map, std::uint16_t player, Point to);
     // Im offenen Ring zum Eintrag mit diesem Parameter in der Ringart kind drehen; true, wenn er gewählt ist.
@@ -80,7 +80,8 @@ private:
     Pad side_ = Pad::Up;
     bool flip_ = false;
     // goto, fight: Ecken des Wegs nach path_to_, die nächste ist path_[path_at_]
-    Point path_to_, home_;
+    Point path_to_, home_, last_;
+    std::uint16_t target_ = 0;
     std::vector<Point> path_;
     std::size_t path_at_ = 0;
     int go_still_ = 0, path_age_ = 0, turn_ = 0;

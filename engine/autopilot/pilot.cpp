@@ -30,8 +30,13 @@ constexpr int kReplanAfter = 20;  // Bilder ohne Bewegung, dann sucht goto den W
 constexpr int kAimWidth = 4;      // so nah an einer Achse zählt als Linie mit dem Gegner
 constexpr int kShootEvery = 40, kShootFrames = 3;
 constexpr int kChargeFull = 0x400;                  // Angriffsleiste 100 % (ActorWord::Charge)
-constexpr int kStrikeX = 24, kStrikeY = 8;          // so nah trifft der Schlag
-constexpr int kKeepAway = 56;                       // Abstand, solange die Leiste lädt
+constexpr int kStrikeX = 24;                        // so weit neben einer Figur steht der Junge, wenn er sie anspricht
+constexpr int kReachX = 32, kReachY = 32;           // so nah trifft der Schlag
+constexpr int kLead = 8;                            // Bilder Vorhalt: so lange holt der Junge aus
+constexpr int kNear = 48;                           // näher und in Bewegung: stehen bleiben, er läuft in den Schlag
+constexpr int kEngage = 120;                        // weiter weg geht er dem Gegner entgegen
+constexpr int kParked = 16;                         // versteckte Figuren liegen bei 8,8
+constexpr int kKeepAway = 96;                       // Abstand, solange die Leiste lädt
 constexpr int kStepAside = 16;                      // Probeschritt beim Ausweichen
 constexpr int kTargetDrift = 8;                     // so weit darf das Ziel wandern, ehe neu gesucht wird
 constexpr int kEnemyBerth = 40, kFigureBerth = 14;  // goto hält so viel Abstand zu Gegnern und anderen Figuren
@@ -517,15 +522,18 @@ Buttons Pilot::fight(const game::Flow& flow) {
     std::vector<Point> enemies;
     Point nearest;
     int best = -1, health = 0;
+    std::uint16_t target = 0;
     for (const std::uint16_t figure : seen) {
         if (!is_enemy(data_, *map, figure)) continue;
         const Point at{word_of(*map, figure, ActorWord::X), word_of(*map, figure, ActorWord::Y)};
+        if (at.x <= kParked && at.y <= kParked) continue;
         enemies.push_back(at);
         health += word_of(*map, figure, ActorWord::Hp);
         const int distance = std::abs(at.x - me.x) + std::abs(at.y - me.y);
         if (best >= 0 && distance >= best) continue;
         best = distance;
         nearest = at;
+        target = figure;
     }
     ++since_shot_;
     stalled_ = health == health_ ? stalled_ + 1 : 0;
@@ -533,7 +541,7 @@ Buttons Pilot::fight(const game::Flow& flow) {
     if (stalled_ >= kStalled + kRegroup) stalled_ = 0;
     if (enemies.empty() || stalled_ >= kStalled) return follow(*map, player, home_).value_or(kIdle);
     if (peek_u16(map->script().mem, menu::kEquippedWeapon) == menu::kBazooka) return shoot(*map, player, nearest);
-    return strike(*map, player, enemies, nearest);
+    return strike(*map, player, target, nearest);
 }
 
 std::uint16_t Pilot::shoot(const ScriptMap& map, std::uint16_t player, Point enemy) {
@@ -554,49 +562,44 @@ std::uint16_t Pilot::shoot(const ScriptMap& map, std::uint16_t player, Point ene
     return move(map, dx > 0 ? Pad::Right : Pad::Left);
 }
 
-std::uint16_t Pilot::strike(const ScriptMap& map, std::uint16_t player, const std::vector<Point>& enemies,
-                            Point enemy) {
-    const int px = word_of(map, player, ActorWord::X), py = word_of(map, player, ActorWord::Y);
-    if (word_of(map, player, ActorWord::Charge) < kChargeFull) return retreat(map, player, enemies);
-    const int dx = enemy.x - px, dy = enemy.y - py;
-    if (std::abs(dx) <= kStrikeX && std::abs(dy) <= kStrikeY) {
-        const Pad face = dx > 0 ? Pad::Right : Pad::Left;
+// Nahkampf: der Gegner kommt. In seine Reihe stellen, abwarten, mit Vorhalt zuschlagen, bei leerer Leiste Abstand.
+std::uint16_t Pilot::strike(const ScriptMap& map, std::uint16_t player, std::uint16_t target, Point enemy) {
+    const Point me{word_of(map, player, ActorWord::X), word_of(map, player, ActorWord::Y)};
+    const Point step = target == target_ ? Point{enemy.x - last_.x, enemy.y - last_.y} : Point{};
+    target_ = target;
+    last_ = enemy;
+    const Point ahead{enemy.x + step.x * kLead, enemy.y + step.y * kLead};
+    const int dx = ahead.x - me.x, dy = ahead.y - me.y;
+    if (word_of(map, player, ActorWord::Charge) < kChargeFull) return dodge(map, player, enemy, step);
+    if (std::abs(dx) <= kReachX && std::abs(dy) <= kReachY) {
+        const Pad face = std::abs(dy) > std::abs(dx) ? (dy > 0 ? Pad::Down : Pad::Up) : dx > 0 ? Pad::Right : Pad::Left;
         if (since_shot_ >= kShootEvery) since_shot_ = 0;
         return static_cast<std::uint16_t>(bits(face) | (since_shot_ < kShootFrames ? bits(Pad::B) : 0));
     }
-    // Neben den Gegner, zuerst auf die eigene Seite.
-    const int side = dx > 0 ? -1 : 1;
-    for (const int s : {side, -side})
-        if (const Buttons held = follow(map, player, {enemy.x + s * (kStrikeX - kReach), enemy.y})) return *held;
-    return move(map, dx > 0 ? Pad::Right : Pad::Left);
+    if ((step.x != 0 || step.y != 0) && std::abs(dx) + std::abs(dy) < kNear) return kIdle;
+    const Point spot{std::abs(dx) > kEngage ? ahead.x - (dx > 0 ? kReachX : -kReachX) : me.x, ahead.y};
+    if (std::abs(spot.x - me.x) <= kReach && std::abs(spot.y - me.y) <= kReach) return kIdle;
+    return follow(map, player, spot).value_or(kIdle);
 }
 
-std::uint16_t Pilot::retreat(const ScriptMap& map, std::uint16_t player, const std::vector<Point>& enemies) {
+// Quer zur Laufrichtung weg, sonst in die Gegenrichtung.
+std::uint16_t Pilot::dodge(const ScriptMap& map, std::uint16_t player, Point enemy, Point step) {
     const Point me{word_of(map, player, ActorWord::X), word_of(map, player, ActorWord::Y)};
-    const auto closest = [&](Point at) {
-        int best = kKeepAway;
-        for (const Point e : enemies) best = std::min(best, std::abs(e.x - at.x) + std::abs(e.y - at.y));
-        return best;
-    };
-    if (closest(me) >= kKeepAway) return kIdle;
-    // Weg vom Gegner, ohne sich in eine Ecke treiben zu lassen: Entfernung zum Standort beim Kampfbeginn zählt mit.
-    const auto score = [&](Point at) {
-        return closest(at) - (std::abs(at.x - home_.x) + std::abs(at.y - home_.y)) / 4;
-    };
-    int best = score(me);
-    std::uint16_t held = kIdle;
-    for (const Pad p : {Pad::Left, Pad::Right, Pad::Up, Pad::Down}) {
+    const int dx = enemy.x - me.x, dy = enemy.y - me.y;
+    if (std::abs(dx) + std::abs(dy) >= kKeepAway) return kIdle;
+    const bool row = std::abs(step.x) >= std::abs(step.y);  // er läuft waagerecht: nach oben oder unten
+    const Pad away = row ? (dy > 0 ? Pad::Up : Pad::Down) : (dx > 0 ? Pad::Left : Pad::Right);
+    const Pad over = row ? (dy > 0 ? Pad::Down : Pad::Up) : (dx > 0 ? Pad::Right : Pad::Left);
+    for (const Pad p : {away, over}) {
         const Point at{me.x + (p == Pad::Right  ? kStepAside
                                : p == Pad::Left ? -kStepAside
                                                 : 0),
                        me.y + (p == Pad::Down ? kStepAside
                                : p == Pad::Up ? -kStepAside
                                               : 0)};
-        if (!free_at(map, player, at) || score(at) <= best) continue;
-        best = score(at);
-        held = bits(p);
+        if (free_at(map, player, at)) return bits(p);
     }
-    return held;
+    return kIdle;
 }
 
 }  // namespace evermore::autopilot
