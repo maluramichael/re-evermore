@@ -181,12 +181,12 @@ EVERMORE_TEST_DATA(autopilot_records_a_video) {
     o.last_section = 1;
     const std::filesystem::path file = std::filesystem::path(test::exe_dir()) / L"record-test.mp4";
     const autopilot::Result r = autopilot::record(*data, o, file, {kWide16By9, WideHud::Edges, 1});
-    if (r.failure.find("startet nicht") != std::string::npos) return skip("ffmpeg fehlt im Suchpfad");
+    if (r.failure.find("does not start") != std::string::npos) return skip("ffmpeg fehlt im Suchpfad");
     check(r.arrived(), "die Aufnahme kommt an: " + r.failure);
     check(std::ifstream(file, std::ios::binary | std::ios::ate).tellg() > 10000, "das Video liegt da");
     std::error_code ec;
     check(
-        !std::filesystem::exists(file.wstring() + L".pcm") && !std::filesystem::exists(file.wstring() + L".video.mp4"),
+        !std::filesystem::exists(file.wstring() + L".audio.s16le") && !std::filesystem::exists(file.wstring() + L".video.mkv"),
         "Zwischendateien sind weg");
     std::filesystem::remove(file, ec);
 }
