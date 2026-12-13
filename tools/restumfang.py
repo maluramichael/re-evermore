@@ -19,7 +19,7 @@ d = rom.data
 SCRIPTS = script._consts(rom)["scripts"]
 OURS = {int(x) for x in (ROOT / ".local/bin/opcodes.txt").read_text().split()}
 res = script.Resolver()
-START_MAP, SPELL, SCREEN, FLY, WARP = 70, {0x9E, 0xAC}, 0x63, 0x99, 0x22
+SPELL, SCREEN, FLY, WARP = {0x9E, 0xAC}, 0x63, 0x99, 0x22
 
 
 def r16(a):
@@ -80,18 +80,22 @@ def scan(mapid):
 
 
 per_map = {m: scan(m) for m in range(maps.MAP_COUNT)}
-# Spielreihenfolge genähert: Breitensuche über CHANGE_MAP ab dem Labor, Unerreichtes hinten nach Nummer.
-order, dist, queue = [], {START_MAP: 0}, deque([START_MAP])
+# Der gebaute Abschnitt in Spielreihenfolge: Vorspann, Labor, Dschungel, Raptoren (Karte je Prüfpunkt des Orakels),
+# Hütte und Dorf (tests/playthrough/08 und 09). Danach genähert: Breitensuche über CHANGE_MAP ab dem Dorf.
+SLICE = [49, 2, 50, 3, 70, 56, 92, 81, 37]
+order, dist = list(SLICE), dict.fromkeys(SLICE, 0)
+queue = deque(reversed(SLICE[5:]))  # nur Karten nach dem Flug: die Sprünge des Labors gehören nicht zum Weg
 while queue:
     m = queue.popleft()
-    order.append(m)
+    if m not in order:
+        order.append(m)
     for i in sorted(per_map[m][0].values(), key=lambda i: i.addr):
         if i.opcode == WARP:
             t = r16(i.addr + 3) & 0xFF
             if t < maps.MAP_COUNT and t not in dist:
                 dist[t] = dist[m] + 1
                 queue.append(t)
-order += [m for m in range(maps.MAP_COUNT) if m not in dist]
+order += [m for m in range(maps.MAP_COUNT) if m not in order]
 
 missing_sites, missing_maps, done_ops = Counter(), Counter(), set()
 rows, first_seen = [], {}
@@ -117,7 +121,7 @@ out = ["## Fehlende Befehle", "", "| Befehl | Name | Stellen | Karten | zuerst a
 for o in missing:
     out.append(f"| `${o:02X}` | {script.OPNAMES.get(o, '?')} | {total[o]} | {missing_maps[o]} | {first_seen[o]} |")
 out += ["", "## Je Karte, in Spielreihenfolge", "",
-        "| Karte | Sprünge | Befehle | fehlend (Stellen/Arten) | Flüge | Zauber | Alchemie-Schirm | neu hier |",
+        "| Karte | Abstand | Befehle | fehlend (Stellen/Arten) | Flüge | Zauber | Alchemie-Schirm | neu hier |",
         "|---|---|---|---|---|---|---|---|"]
 for m, name, dd, n, sites, kinds, fly, spell, screen, new, broken in rows:
     out.append(f"| {m} {name} | {'-' if dd is None else dd} | {n} | {sites}/{kinds} | {fly} | {spell} | {screen} | "
