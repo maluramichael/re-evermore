@@ -1,6 +1,7 @@
 // Die spielbare Karte (game/field_stage) über ihren Rand hinaus, ab dem Orakel-Prüfpunkt 72 wie mit -start: der
 // Ausgang von Karte 70 wechselt die Karte, auch wenn sie noch nicht gelesen ist; ohne die Karte bleibt die alte stehen;
 // und eine Kopie läuft wie ihr Vorbild weiter, ohne die ganze Spielzeit nachzuspielen.
+#include <fstream>
 #include <algorithm>
 #include <cstdint>
 #include <filesystem>
@@ -81,6 +82,20 @@ EVERMORE_TEST_DATA(field_play_exit_changes_map) {
     check(!without.script().error.empty() && without.map() == kStartMap &&
               &without.field().room() == data.room(kStartMap),
           "ohne die Zielkarte bleibt Karte 70: " + without.script().error);
+}
+
+// Liste der Befehle, die das Feld ausführt, für tools/restumfang.py (opcodes.txt neben dem Testprogramm).
+EVERMORE_TEST_DATA(field_play_lists_its_opcodes) {
+    Start s;
+    auto rom = evermore::test::load_europe_rom(rom_dir);
+    if (rom.empty() || !load_start(rom_dir, s)) return skip("ROM oder Prüfpunkt 72 fehlt");
+    game::GameData data(std::move(rom), Sram{});
+    const game::FieldStage stage(data, *data.room(kStartMap), 0, s.wram, s.base);
+    if (!stage.script_map()) return check(false, "Spiel auf Karte 70 ab Prüfpunkt 72");
+    std::ofstream out(std::filesystem::path(evermore::test::exe_dir()) / "opcodes.txt");
+    for (int op = 0; op < 256; ++op)
+        if (stage.script_map()->script().handles(static_cast<std::uint8_t>(op))) out << op << '\n';
+    check(static_cast<bool>(out), "opcodes.txt geschrieben");
 }
 
 EVERMORE_TEST_DATA(field_play_clone_keeps_state) {
