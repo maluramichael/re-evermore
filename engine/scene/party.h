@@ -31,6 +31,9 @@ void request_gear_again(script::Vm& vm);
 // Kolbenschlag auch $146A), die HP der Figur auf das neue Höchstmaß begrenzt.
 void refresh_party_values(evermore::span<std::uint8_t> wram, const combat::CombatRom& rom, combat::PartyMember who);
 
+// $8F8310 (Junge) bzw. $8F84E5 (Hund): eine Stufe mehr, neue Grenze und Werte, volle HP.
+void level_up(evermore::span<std::uint8_t> wram, const combat::CombatRom& rom, combat::PartyMember who);
+
 // $90CDFF (Tod): die Palette der gefallenen Figur (Junge oder Hund) neu in ihre Zeile.
 void restore_party_palette(script::Vm& vm, ActorEngine& engine, std::uint16_t figure);
 

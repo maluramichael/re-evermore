@@ -22,6 +22,7 @@
 #include "combat/rules.h"
 #include "core/bytes.h"
 #include "core/item_tables.h"
+#include "scene/party.h"
 #include "script/memory.h"
 #include "script/vm.h"
 #include "support.h"
@@ -580,6 +581,23 @@ EVERMORE_TEST_DATA(combat_party_values) {
     dog.level = 1;
     dog.dog_collar = 2;
     check(is(party_values(PartyMember::Dog, dog, rom), {36, 17, 10, 4, 38, 33}), "Hund");
+}
+
+// $8F8310: eine Stufe mehr, die nächste Grenze aus der Tabelle, volle HP nach neuem Höchstmaß.
+EVERMORE_TEST_DATA(combat_level_up) {
+    const auto bytes = evermore::test::load_europe_rom(rom_dir);
+    if (bytes.empty()) return skip("Europa-ROM nicht lesbar");
+    const CombatRom rom(bytes);
+    std::vector<std::uint8_t> wram(0x20000);
+    write_u16(wram, 0x0A50, 1);
+    write_u16(wram, script::kBoyEntity + 0x2Au, 5);
+    level_up(wram, rom, PartyMember::Boy);
+    PartyGear gear;
+    gear.level = 2;
+    const std::uint16_t max = party_values(PartyMember::Boy, gear, rom).max_hp;
+    check(peek_u16(wram, 0x0A50) == 2 && max > 30, "Stufe 2 mit mehr HP");
+    check(peek_u16(wram, 0x0A35) == max && peek_u16(wram, script::kBoyEntity + 0x2Au) == max, "volle HP");
+    check(peek_u16(wram, script::kBoyEntity + 0x94u) == rom.word(0x8C8F6Bu), "Grenze der Stufe 2");
 }
 
 // $8F8388: je ein Anhängerbit wählt die zweite Stufentabelle genau eines Werts.

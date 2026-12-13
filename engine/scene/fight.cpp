@@ -6,6 +6,7 @@
 
 #include "core/bytes.h"
 #include "scene/numbers.h"
+#include "scene/party.h"
 #include "script/memory.h"
 #include "script/vm.h"
 #include "sprite/actor_word.h"
@@ -139,7 +140,7 @@ void Fight::gain(combat::PartyMember who, std::uint32_t reward) {
                                  peek_u32(wram_, figure + kNextLevel)};
     const combat::ExperienceGain gained = combat::gain_experience(who, now, reward);
     write_u32(wram_, total, gained.total);
-    if (gained.level_up) unsupported_ = "Stufenaufstieg ($8F8310, $8F84E5)";
+    if (gained.level_up && tables_) level_up(wram_, *tables_, who);
 }
 
 std::uint16_t Fight::attack(ActorBlock& block) {

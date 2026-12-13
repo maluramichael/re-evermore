@@ -45,6 +45,7 @@ constexpr int kBoyPaletteRow = 6, kDogPaletteRow = 7;
 // Zuschläge ab +$A0 und die HP +$2A, im Satz die Felder +$0F und +$19 bis +$21.
 constexpr std::uint16_t kBoyLevel = 0x0A50, kDogLevel = 0x0A9A, kDogArmor = 0x0ABE, kBoyArmor = 0x0AC0;
 constexpr std::uint16_t kFlags2261 = 0x2261, kAmmoKind = 0x2349;  // $2349: gewählte Munitionssorte * 2
+constexpr std::uint16_t kFigureNextLevel = 0x94;
 constexpr std::uint16_t kFigureHp = 0x2A, kAttackBonus = 0xA0, kDefenseBonus = 0xA2, kEvadeBonus = 0xA4;
 constexpr std::uint16_t kHitBonus = 0xA6, kMagicBonus = 0xA8, kButtPower = 0x146A;
 constexpr std::uint16_t kRecMaxHp = 0x0F, kRecAttack = 0x19, kRecDefense = 0x1B, kRecMagic = 0x1D;
@@ -251,6 +252,22 @@ void refresh_party_values(evermore::span<std::uint8_t> wram, const combat::Comba
     write_u16(wram, record + kRecHit, v.hit);
     write_u16(wram, record + kRecEvade, v.evade);
     if (v.butt_power) write_u16(wram, kButtPower, *v.butt_power);
+}
+
+// ponytail: ohne die Meldung (Name und Stufe, Text ab $C51DE8, gebaut in $7E30xx) und den Effekt $8F911A: #3377.
+void level_up(evermore::span<std::uint8_t> wram, const combat::CombatRom& rom, combat::PartyMember who) {
+    const bool boy = who == combat::PartyMember::Boy;
+    const std::size_t level_at = boy ? kBoyLevel : kDogLevel;
+    const std::size_t figure = boy ? script::kBoyEntity : script::kDogEntity;
+    const std::uint16_t record = boy ? kBoyRecord : kDogRecord;
+    const std::uint16_t level = static_cast<std::uint16_t>(peek_u16(wram, level_at) + 1);
+    write_u16(wram, level_at, level);
+    // Die nächste Grenze, 24 Bit je Stufe; die Tabellenwerte für Stufe 1 liegen bei kBoyField94 bzw. kDogField94.
+    const std::uint32_t row = (boy ? kBoyField94 : kDogField94) + (level - 1u) * 3u;
+    write_u16(wram, figure + kFigureNextLevel, rom.word(row));
+    wram[figure + kFigureNextLevel + 2] = static_cast<std::uint8_t>(rom.word(row + 1) >> 8);
+    refresh_party_values(wram, rom, who);
+    write_u16(wram, figure + kFigureHp, peek_u16(wram, record + kRecMaxHp));  // $8F8327: volle HP
 }
 
 bool equip_party(Vm& vm, ActorEngine& engine) {
