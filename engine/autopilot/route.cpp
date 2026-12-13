@@ -44,6 +44,7 @@ bool condition(const Words& words, std::size_t at, Condition& c) {
         if (kind == "press-start") return c.kind = Kind::PressStart, true;
         if (kind == "name-entry") return c.kind = Kind::NameEntry, true;
         if (kind == "control") return c.kind = Kind::Control, true;
+        if (kind == "no-enemies") return c.kind = Kind::NoEnemies, true;
         return false;
     }
     if (rest == 1) {
@@ -114,6 +115,7 @@ bool goal(const Words& w, Goal& g, const Points& points) {
     const std::string& verb = w.front();
     if (verb == "wait") return g.verb = Verb::Wait, condition(w, 1, g.condition);
     if (verb == "expect") return g.verb = Verb::Expect, condition(w, 1, g.condition);
+    if (verb == "only") return g.verb = Verb::Only, condition(w, 1, g.condition);
     if (verb == "press") return g.verb = Verb::Press, press(w, g);
     if (verb == "walk") return g.verb = Verb::Walk, walk(w, g);
     if (verb == "goto") return g.verb = Verb::Goto, go(w, g, points);

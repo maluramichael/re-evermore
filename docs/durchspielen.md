@@ -50,13 +50,19 @@ mapshot dorf-karte                 # Bild der Karte zum Ablesen der Koordinaten
 solange es einen solchen gibt. `mapshot` nummeriert Ausgänge und Objekte im Bericht.
 
 `fight` schießt mit der Bazooka bzw. schlägt im Nahkampf: in die Reihe des Gegners stellen, seinen Anlauf abwarten,
-bei voller Leiste zuschlagen, beim Laden Abstand halten.
+bei voller Leiste zuschlagen, beim Laden Abstand halten. `fight until no-enemies` endet, wenn seit 15 Sekunden kein
+Gegner mehr steht oder wartet (die Raptoren kommen in Wellen).
+
+Hat die Geschichte zwei Ausgänge, spielt je ein Abschnitt einen davon: `only <bedingung>` lässt den Rest des
+Abschnitts aus, wenn sie nicht gilt. Beim Hinterhalt der Raptoren sind das `08a_niederlage` (`only map 81`, man wacht
+im Dorf auf) und `08b_sieg` (`only map 92`, zu Fuß in die Hütte von Fire Eyes).
 
 ## Startverschiebungen
 
 Ein Lauf hängt am Takt: was bei einem Bild klappt, kann ein paar Bilder später scheitern. Deshalb prüft
 `uv run --no-project tools/autopilot_sweep.py --lang english,german --offsets 0-45` jeden Lauf mit zusätzlichen
-Leerbildern; `--from`/`--to` beschränken auf Abschnitte (Schalter `-autopilot-shift` der Exe).
+Leerbildern; `--from`/`--to` beschränken auf Abschnitte (Schalter `-autopilot-shift` der Exe). Eine Verschiebung am
+Start verpufft in den ersten Wartestellen: wer einen Kampf streuen will, setzt sie mit `--from` direkt davor an.
 
 `mapshot <name>` schreibt ein Bild der begehbaren Fläche (weiß frei, dunkel gesperrt) mit Gitter alle 64
 (fein) und 256 Kartenpixeln (kräftig), Trittauslösern orange (Ausgänge, Szenen), Knopfauslösern violett

@@ -72,8 +72,12 @@ EVERMORE_TEST(autopilot_route_lines) {
           "walk mit until: die Bedingung beendet das Laufen: " + error);
     for (const char* bad :
          {"teleport 1 2", "walk 1", "press b song 61", "wait word 2865", "fight", "fight until", "ring alchemy",
-          "walk 1 2 limit=0", "limit=5", "walk 1 2 until", "walk 1 2 z", "walk 1 2 y map 92"})
+          "walk 1 2 limit=0", "limit=5", "walk 1 2 until", "walk 1 2 z", "walk 1 2 y map 92", "only", "only map"})
         check(!autopilot::parse_section("t", bad, error), std::string("abgelehnt: ") + bad);
+    const auto branch = autopilot::parse_section("t", "only map 81\nfight until no-enemies\n", error);
+    check(branch && branch->goals.size() == 2 && branch->goals[0].verb == autopilot::Verb::Only &&
+              branch->goals[1].condition.kind == autopilot::Condition::Kind::NoEnemies,
+          "only verzweigt, no-enemies ist eine Bedingung: " + error);
     const auto gaps = autopilot::parse_section("t", "# warum\ngap Steuerung nach Typ ($8FCB75)\n", error);
     check(gaps && gaps->goals.empty() && gaps->known_gaps == std::vector<std::string>{"Steuerung nach Typ ($8FCB75)"},
           "gap ist eine bekannte Lücke mit wortgleicher Meldung, kein Ziel");

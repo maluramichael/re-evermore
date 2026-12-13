@@ -35,6 +35,7 @@ constexpr int kReachX = 32, kReachY = 32;           // so nah trifft der Schlag
 constexpr int kLead = 8;                            // Bilder Vorhalt: so lange holt der Junge aus
 constexpr int kNear = 48;                           // näher und in Bewegung: stehen bleiben, er läuft in den Schlag
 constexpr int kEngage = 120;                        // weiter weg geht er dem Gegner entgegen
+constexpr int kQuietFrames = 900;                   // no-enemies: die Raptoren kommen in Wellen
 constexpr int kParked = 16;                         // versteckte Figuren liegen bei 8,8
 constexpr int kKeepAway = 96;                       // Abstand, solange die Leiste lädt
 constexpr int kStepAside = 16;                      // Probeschritt beim Ausweichen
@@ -87,6 +88,21 @@ bool is_enemy(const game::GameData& data, const ScriptMap& map, std::uint16_t fi
     return map.script().mem[at] == kTypeMonster;
 }
 
+// Die angreifbaren Gegner der Karte. Außer Bild schläft ein Gegner in der Warteliste ($3DE1, $8FC4A9) und wacht erst
+// auf, wenn man hingeht.
+std::vector<std::uint16_t> standing_enemies(const game::GameData& data, const ScriptMap& map) {
+    std::vector<std::uint16_t> seen = map.figures();
+    for (std::uint16_t f = peek_u16(map.script().mem, actors::kWaiting); f != 0 && seen.size() < kSeenLimit;
+         f = word_of(map, f, ActorWord::Next))
+        seen.push_back(f);
+    const auto gone = [&](std::uint16_t f) {
+        return !is_enemy(data, map, f) ||
+               (word_of(map, f, ActorWord::X) <= kParked && word_of(map, f, ActorWord::Y) <= kParked);
+    };
+    seen.erase(std::remove_if(seen.begin(), seen.end(), gone), seen.end());
+    return seen;
+}
+
 }  // namespace
 
 void Pilot::begin(const Goal& goal) {
@@ -129,6 +145,8 @@ bool Pilot::holds(const Condition& c, const game::Flow& flow) const {
             return scene.kind() == game::SceneKind::NameEntry || (map && map->name_input());
         case Condition::Kind::Control:
             return map && in_control(*map);
+        case Condition::Kind::NoEnemies:
+            return map && standing_enemies(data_, *map).empty();
         case Condition::Kind::Map:
             return scene.info().map == c.value;
         case Condition::Kind::Song:
@@ -143,9 +161,9 @@ bool Pilot::holds(const Condition& c, const game::Flow& flow) const {
 
 // Kontrolle zählt erst, wenn sie eine Weile anhält; alles andere sofort.
 bool Pilot::reached(const Condition& c, const game::Flow& flow) {
-    if (c.kind != Condition::Kind::Control) return holds(c, flow);
+    if (c.kind != Condition::Kind::Control && c.kind != Condition::Kind::NoEnemies) return holds(c, flow);
     steady_ = holds(c, flow) ? steady_ + 1 : 0;
-    return steady_ >= kSteadyFrames;
+    return steady_ >= (c.kind == Condition::Kind::Control ? kSteadyFrames : kQuietFrames);
 }
 
 Buttons Pilot::drive(const game::Flow& flow) {
@@ -514,19 +532,12 @@ Buttons Pilot::fight(const game::Flow& flow) {
     const std::uint16_t player = peek_u16(map->script().mem, script::kPlayer);
     const Point me{word_of(*map, player, ActorWord::X), word_of(*map, player, ActorWord::Y)};
     if (home_ == Point{}) home_ = me;
-    // Außer Bild schläft ein Gegner in der Warteliste ($3DE1, $8FC4A9) und wacht erst auf, wenn man hingeht.
-    std::vector<std::uint16_t> seen = map->figures();
-    for (std::uint16_t f = peek_u16(map->script().mem, actors::kWaiting); f != 0 && seen.size() < kSeenLimit;
-         f = word_of(*map, f, ActorWord::Next))
-        seen.push_back(f);
     std::vector<Point> enemies;
     Point nearest;
     int best = -1, health = 0;
     std::uint16_t target = 0;
-    for (const std::uint16_t figure : seen) {
-        if (!is_enemy(data_, *map, figure)) continue;
+    for (const std::uint16_t figure : standing_enemies(data_, *map)) {
         const Point at{word_of(*map, figure, ActorWord::X), word_of(*map, figure, ActorWord::Y)};
-        if (at.x <= kParked && at.y <= kParked) continue;
         enemies.push_back(at);
         health += word_of(*map, figure, ActorWord::Hp);
         const int distance = std::abs(at.x - me.x) + std::abs(at.y - me.y);

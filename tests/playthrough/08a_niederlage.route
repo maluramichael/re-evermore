@@ -1,0 +1,9 @@
+# Nach der Niederlage wacht man im Dorf auf (Karte 81). Die Frage zum Speichern mit "Sure", im Speichermenü den ersten
+# Platz.
+only map 81
+press b until word 061f 2 limit=20000
+shot dorf-frage
+press b until frames 90 limit=200
+shot speichermenue
+press b until control limit=20000
+shot dorf-kontrolle

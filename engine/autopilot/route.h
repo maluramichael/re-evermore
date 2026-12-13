@@ -22,15 +22,17 @@
 //   weapon bazooka                    Ringmenü: Bazooka wählen und Munition laden
 //   fight until <bedingung>           gegen die stehenden Gegner der Karte kämpfen, bis die Bedingung gilt
 //   expect <bedingung>                muss jetzt gelten
-//   shot <name>                       Bild an dieser Wegmarke
-//   mapshot <name>                    Bild der begehbaren Fläche der Karte mit Gitter, Spieler (grün) und Figuren (rot)
-//   step <n>                          ab hier Slice-Schritt S<n> (docs/plan.md), nur für die Einblendung
-//   gap <meldung>                     bekannte Lücke dieses Abschnitts, wortgleich wie die Engine sie meldet:
+//   only <bedingung>                  gilt sie jetzt nicht, entfällt der Rest des Abschnitts (Verzweigung der
+//   Geschichte) shot <name>                       Bild an dieser Wegmarke mapshot <name>                    Bild der
+//   begehbaren Fläche der Karte mit Gitter, Spieler (grün) und Figuren (rot) step <n>                          ab hier
+//   Slice-Schritt S<n> (docs/plan.md), nur für die Einblendung gap <meldung>                     bekannte Lücke dieses
+//   Abschnitts, wortgleich wie die Engine sie meldet:
 //                                     sie steht im Bericht, macht den Lauf aber nicht rot. Kommt sie nicht mehr,
 //                                     wird er rot, damit die Zeile verschwindet. Mit Begründung als Kommentar.
 //
 // Bedingungen: press-start (Titel wartet auf START), name-entry, control (der Spieler steuert, kein Skript läuft),
-// map <nr>, song <nr>, word <adresse hex> <wert> (Wort im Spielzustand), frames <n> (so viele Bilder vergangen).
+// no-enemies (seit 15 s steht und wartet kein Gegner mehr), map <nr>, song <nr>, word <adresse hex> <wert> (Wort im
+// Spielzustand), frames <n> (so viele Bilder vergangen).
 #include <cstdint>
 #include <filesystem>
 #include <map>
@@ -46,10 +48,24 @@ namespace evermore::autopilot {
 
 constexpr int kDefaultLimit = 3000;
 
-enum class Verb : std::uint8_t { Wait, Press, Name, Walk, Goto, Ring, Weapon, Fight, Expect, Shot, MapShot, Step };
+enum class Verb : std::uint8_t {
+    Wait,
+    Press,
+    Name,
+    Walk,
+    Goto,
+    Ring,
+    Weapon,
+    Fight,
+    Expect,
+    Only,
+    Shot,
+    MapShot,
+    Step
+};
 
 struct Condition {
-    enum class Kind : std::uint8_t { PressStart, NameEntry, Control, Map, Song, Word, Frames };
+    enum class Kind : std::uint8_t { PressStart, NameEntry, Control, NoEnemies, Map, Song, Word, Frames };
     Kind kind = Kind::Control;
     std::uint16_t address = 0;  // Word
     int value = 0;              // Map, Song, Word, Frames

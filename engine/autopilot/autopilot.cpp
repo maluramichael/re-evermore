@@ -98,8 +98,10 @@ private:
         expected_.insert(expected_.end(), section.known_gaps.begin(), section.known_gaps.end());
         // "02_vorspann" -> "02-", die Bilder eines Laufs sortieren so in Spielreihenfolge.
         prefix_ = section.name.substr(0, section.name.find('_')) + "-";
-        for (const Goal& goal : section.goals)
+        for (const Goal& goal : section.goals) {
+            if (goal.verb == Verb::Only && !pilot_.holds(goal.condition, game_.flow())) break;
             if (!play_goal(goal)) return false;
+        }
         return true;
     }
 
@@ -111,6 +113,7 @@ private:
     bool play_goal(const Goal& goal) {
         pilot_.begin(goal);
         if (goal.verb == Verb::Step) return slice_step_ = goal.value, true;
+        if (goal.verb == Verb::Only) return true;
         if (goal.verb == Verb::Shot) return picture(goal.name), true;
         if (goal.verb == Verb::MapShot) {
             const std::optional<Image> img = pilot_.map_image(game_.flow());

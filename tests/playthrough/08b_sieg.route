@@ -1,0 +1,13 @@
+# Nach dem Sieg (die Szene mit den Krallen endet auf Karte 92) oben hinaus ins Dorf (Karte 37) und in die Hütte von
+# Fire Eyes, dieselbe, in der man sonst aufwacht.
+only map 92
+press b until control limit=90000
+goto exit 0 until map 37 limit=3000
+wait frames 120 limit=200
+press b until control limit=5000
+shot dorf-ankunft
+goto 808 472 limit=3000
+press up until map 81 limit=300
+wait frames 120 limit=200
+press b until control limit=20000
+shot dorf-kontrolle
