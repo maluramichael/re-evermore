@@ -21,6 +21,7 @@
 #include "game_support.h"
 #include "gfx/png.h"
 #include "platform/win32_util.h"
+#include "text/language.h"
 
 using namespace evermore;
 using evermore::test::check;
@@ -188,6 +189,31 @@ EVERMORE_TEST_DATA(autopilot_records_a_video) {
         !std::filesystem::exists(file.wstring() + L".pcm") && !std::filesystem::exists(file.wstring() + L".video.mp4"),
         "Zwischendateien sind weg");
     std::filesystem::remove(file, ec);
+}
+
+// Deutsch, zwei Bilder später gestartet: Targeting öffnet im Ringmenü nicht, weil kein Gegner im Bild steht (#3884).
+EVERMORE_TEST_DATA(autopilot_waits_for_a_target_in_the_ring) {
+    const auto data = test::game_data(rom_dir);
+    if (!data) return skip("keine Europa-ROM unter " + rom_dir);
+    const auto languages = find_text_languages(data->rom(), rom_dir);
+    const std::filesystem::path folder = std::filesystem::path(test::exe_dir()) / L"autopilot-spaeter";
+    std::filesystem::create_directories(folder);
+    for (const auto& file : std::filesystem::directory_iterator(route_folder())) {
+        std::ifstream in(file.path(), std::ios::binary);
+        std::string text{std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
+        const std::string name = file.path().filename().string();
+        if (name == "01_start.route") text.replace(text.find("step 2"), 6, "step 2\nwait frames 2");
+        std::ofstream(folder / file.path().filename(), std::ios::binary) << text;
+    }
+    autopilot::Options o;
+    o.route = folder;
+    o.god_mode = true;
+    o.last_section = 5;
+    select_text_language(languages, "german");
+    const autopilot::Result r = autopilot::play(*data, o);
+    select_text_language(languages, "");
+    if (languages.empty()) return skip("keine deutsche ROM neben der europäischen");
+    check(r.arrived(), "bis zum Ende des ersten Kampfs: " + r.failure);
 }
 
 EVERMORE_TEST_DATA(autopilot_plays_the_slice) {

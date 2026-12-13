@@ -30,6 +30,9 @@ constexpr int kShootEvery = 40, kShootFrames = 3;
 // Eine Seite ist eingeblendet und lässt sich ansehen.
 constexpr int kPageSettles = 60;
 constexpr int kMenuRest = 20;
+constexpr std::size_t kSeenLimit = 256;  // Schutz gegen eine Liste im Kreis
+constexpr int kTargetTries = 3;   // B auf Targeting ohne Ziel, dann Ring zu
+constexpr int kTargetWait = 60;  // Bilder auf dem Feld, bis neu geöffnet wird
 // Werteblock einer Figur (+$60): Zeiger in Bank $8E, unter $2000 im Arbeitsspeicher; Byte +3 ist die Steuerart
 // (scene/player.cpp: 0 Gegner).
 constexpr std::uint32_t kRecordBank = 0x8E0000;
@@ -77,7 +80,7 @@ void Pilot::begin(const Goal& goal) {
     tap_hold_ = tap_rest_ = 0;
     still_ = side_left_ = 0;
     flip_ = false;
-    phase_ = inside_ = pages_ = 0;
+    phase_ = inside_ = pages_ = lost_ = 0;
     since_shot_ = kShootEvery;
     path_.clear();
     path_at_ = 0;
@@ -317,6 +320,17 @@ Buttons Pilot::ring(const game::Flow& flow) {
     const bool opened = map->in_ring() && (targeting ? menu.suspended() : !menu.active());
     inside_ = opened ? inside_ + 1 : 0;
     if (const Buttons held = tapping()) return held;
+    // Ohne Ziel im Bild öffnet Targeting nicht (FieldTarget::start), und im offenen Ring steht das Spiel: Ring zu,
+    // die Gegner herankommen lassen, neu öffnen.
+    if (phase_ == 0 && lost_ >= kTargetTries && targeting) {
+        if (map->in_ring()) {
+            tap(bits(Pad::Y), 2 * kMenuRest);
+        } else {
+            lost_ = 0;
+            tap(0, kTargetWait);
+        }
+        return tapping().value_or(kIdle);
+    }
     if (phase_ == 0) {
         if (!map->in_ring())
             tap(bits(Pad::Y), kMenuRest);
@@ -328,7 +342,7 @@ Buttons Pilot::ring(const game::Flow& flow) {
     }
     if (phase_ == 1) {
         // Ein B, während der Ring noch fliegt, geht wie bei einem Spieler verloren: dann noch einmal.
-        if (!opened && menu.active()) phase_ = 0;
+        if (!opened && menu.active()) phase_ = 0, ++lost_;
         if (inside_ < kPageSettles) return kIdle;
         // Weapon Skill: mit R durch die Waffenarten. Zielwahl: einmal zum nächsten Ziel.
         const int turns = goal_.entry == menu::RingCommand::WeaponSkill ? 2 : (targeting ? 1 : 0);
@@ -391,7 +405,12 @@ Buttons Pilot::fight(const game::Flow& flow) {
     const std::uint16_t player = peek_u16(map->script().mem, script::kPlayer);
     const int px = word_of(*map, player, ActorWord::X), py = word_of(*map, player, ActorWord::Y);
     int dx = 0, dy = 0, best = -1;
-    for (const std::uint16_t figure : map->figures()) {
+    // Außer Bild schläft ein Gegner in der Warteliste ($3DE1, $8FC4A9) und wacht erst auf, wenn man hingeht.
+    std::vector<std::uint16_t> seen = map->figures();
+    for (std::uint16_t f = peek_u16(map->script().mem, actors::kWaiting); f != 0 && seen.size() < kSeenLimit;
+         f = word_of(*map, f, ActorWord::Next))
+        seen.push_back(f);
+    for (const std::uint16_t figure : seen) {
         if (!is_enemy(data_, *map, figure)) continue;
         const int x = word_of(*map, figure, ActorWord::X) - px, y = word_of(*map, figure, ActorWord::Y) - py;
         if (best >= 0 && std::abs(x) + std::abs(y) >= best) continue;

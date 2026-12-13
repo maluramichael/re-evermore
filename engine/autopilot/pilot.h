@@ -74,7 +74,7 @@ private:
     int go_still_ = 0;
     std::optional<MovementTables> tables_;
     // ring, weapon
-    int phase_ = 0, inside_ = 0, pages_ = 0;
+    int phase_ = 0, inside_ = 0, pages_ = 0, lost_ = 0;
     int since_shot_ = 0;  // fight
 };
 
