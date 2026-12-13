@@ -91,9 +91,10 @@ constexpr std::uint16_t kE2eContainerScript = 0x0AA4;
 constexpr int kE2ePixelsFrom = 72, kE2ePixelsTo = 92;
 
 // Der erste Kampf, die Siegesszene und die Fluchtkapsel bis zum Flug: Bild Pflicht, an 93 und 94 dazu die HP- und die
-// Ladezeile Byte für Byte. Der übrige Speicher wird nur berichtet: noch weichen VRAM (Zeichen der Titelkarte ab $B0A2,
-// Sprite-Plätze ab $E100 und $F180, an 93 bis 97 auch Zeile 3 der BG-Tilemaps) und an 93 bis 96 ein OAM-Byte ab; ob die
-// Plätze ab $E100 nur Reste sind wie bis 79, ist nicht nachgewiesen. Pflicht nur mit dem Mitschnitt des Kampfs
+// Ladezeile Byte für Byte. Der übrige Speicher wird nur berichtet. Was an 93 bis 97 abweicht, ist nicht zu sehen
+// (#3400): jeder Sprite-Eintrag zeigt dieselben Zeichen wie im Original, sie liegen ab $E100 und $F180 in anderen
+// Plätzen (daher höchstens ein OAM-Byte mit anderer Kachelnummer); die Zeichen der Titelkarte ab $B0A2 sind
+// unverändert die von 92; dazu vier Spalten in Zeile 3 der BG-Tilemaps. Pflicht nur mit dem Mitschnitt des Kampfs
 // (fight/s7, tests/test_fight.cpp): er führt die Wegsuche der Leerlaufschleife.
 // 102 bis 104 sind der Flug der Fluchtkapsel, 105 das schwarze Bild danach (Pflicht nur mit der Uhr bis in den
 // Dschungel, field/trace-slice); an 102 bis 104 müssen auch Register, VRAM, CGRAM und OAM gleich sein.
