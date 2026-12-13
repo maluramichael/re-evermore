@@ -312,22 +312,17 @@ bool FieldSnes::blank_column(int cx, int row0) const {
 }
 
 WideRoom FieldSnes::room_around(int view_x, int view_y) const {
+    // Die Grenzen werden ab der Bildmitte gesucht: ab dem Rand gesucht spränge die Breite um eine Zelle, sobald eine
+    // leere Spalte ins Sichtfeld rückt (#3981). Die Mitte zeigt sie weiter, die Seiten enden an ihr.
     const int row0 = view_y >> 4;
+    const int centre = std::min((view_x + kSnesWidth / 2) >> 4, room_.width - 1);
     WideRoom room;
-    int c = (view_x >> 4) - 1;  // links: die erste Spalte ganz links vom Sichtfeld
-    room.left = std::max(0, view_x);
-    for (; c >= 0; --c)
-        if (blank_column(c, row0)) {
-            room.left = view_x - (c + 1) * 16;
-            break;
-        }
-    c = (view_x + kSnesWidth + 15) >> 4;  // rechts: die erste Spalte ganz rechts vom Sichtfeld
-    room.right = std::max(0, room_.width * 16 - (view_x + kSnesWidth));
-    for (; c < room_.width; ++c)
-        if (c >= 0 && blank_column(c, row0)) {
-            room.right = c * 16 - (view_x + kSnesWidth);
-            break;
-        }
+    int c = centre;
+    while (c >= 0 && !blank_column(c, row0)) --c;
+    room.left = std::max(0, view_x - (c + 1) * 16);  // ohne leere Spalte: bis zum Kartenrand
+    c = std::max(0, centre);
+    while (c < room_.width && !blank_column(c, row0)) ++c;
+    room.right = std::max(0, c * 16 - (view_x + kSnesWidth));
     return room;
 }
 

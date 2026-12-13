@@ -192,7 +192,7 @@ default dog name (it goes into the save). The US ROM uses another codec and is n
 In the window the map scene can show more map than the original (`-wide on|off`, default on; off in background mode and
 for shots unless `-wide on` is given). `wide_layout` (pure, tested) decides how many pixels come in left and right
 (window width / scale, the view stays in the middle, the rest shifts at the map edge, small maps stay narrower). The room
-it may use comes from `FieldSnes::room_around`: the connected part of the map around the view, ending at the map edge or
+it may use comes from `FieldSnes::room_around`: the connected part of the map around the view's centre (searched from the middle, so a blank column scrolling into the view does not make the picture jump, #3981), ending at the map edge or
 at a column whose cells are empty in both layers (map 81 holds several hut interiors side by side, the neighbour must not
 show); the camera is read as a signed 16-bit value (small rooms have it left of the map). `render_wide` composes the picture: the
 middle is exactly the original picture; each side is a strip rendered by the same PPU renderer from a copy of the state

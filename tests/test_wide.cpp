@@ -87,6 +87,19 @@ int seam_errors(const MapDump& d, int shift) {
     return bad;
 }
 
+// #3981: der Weg der Kamera durch die Station. Je Pixel Kamera darf sich die Bildbreite höchstens um einen ändern;
+// gibt die Zahl der Sprünge zurück.
+int width_jumps(const FieldSnes& snes) {
+    int jumps = 0;
+    for (const int y : {111, 128}) {
+        for (int x = 368; x < 433; ++x) {
+            const WideRoom a = snes.room_around(x, y), b = snes.room_around(x + 1, y);
+            jumps += std::abs(a.left + a.right - b.left - b.right) > 1;
+        }
+    }
+    return jumps;
+}
+
 std::filesystem::path snescall_root(const std::string& rom_dir) {
     auto root = evermore::test::dump_dir(rom_dir, "EVERMORE_SNESCALL", "snescall");
     std::error_code ec;
@@ -143,6 +156,7 @@ EVERMORE_TEST_DATA(wide_view_center_is_the_original_picture_and_sides_show_the_m
             check(bad == 0, label + "Streifen " + std::to_string(shift) + " ist das Bild verschoben (" +
                                 std::to_string(bad) + " Pixel anders)");
         }
+        if (map == 70) check(width_jumps(*dump->out) == 0, label + "die Breite springt beim Scrollen nicht (#3981)");
         save_png(wide, (out_dir / (std::string(name) + ".png")).wstring());
         ++done;
     }
