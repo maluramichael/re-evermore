@@ -160,13 +160,16 @@ static bool hud_moved_with_text_open(const Image& centered, const Image& edged) 
     return hud_diff > 500 && window_diff == 0;
 }
 
+// Figurenblock: nächste in der Kette und Lage.
+constexpr std::size_t kNext = 0x5E, kX = 0x1A, kY = 0x1C;
+
 // #3979: ein nie aufgewachter Flieger fehlt (Steuerart $0C im Werteblock, die Mücken); war er einmal wach (Körper
 // gesetzt), bleibt er stehen (#3844). Geprüft am ersten solchen der Warteliste.
 static bool sleeping_flyer_hidden(evermore::span<const std::uint8_t> wram, evermore::span<const std::uint8_t> rom) {
-    constexpr std::size_t kList = 0x3DE1, kX = 0x1A, kY = 0x1C, kBody = 0x06, kStats = 0x60, kNext = 0x5E;
+    constexpr std::size_t kBody = 0x06, kStats = 0x60;
     std::vector<std::uint8_t> m(wram.begin(), wram.end());
     const auto word = [&](std::size_t at) { return peek_u16(m, at); };
-    for (std::size_t e = word(kList); e != 0; e = word(e + kNext)) {
+    for (std::size_t e = word(actors::kWaiting); e != 0; e = word(e + kNext)) {
         const std::size_t type = hirom_to_file(0x8E0000u | static_cast<std::uint16_t>(word(e + kStats) + 3));
         if (word(e + kStats) < 0x2000 || rom[type] != kEnemyFlyer || word(e + kBody) != 0) continue;
         const auto drawn = [&] {
@@ -179,6 +182,62 @@ static bool sleeping_flyer_hidden(evermore::span<const std::uint8_t> wram, everm
         return drawn();
     }
     return false;
+}
+
+// #3980: an den Rand wandern nur die Kästen des HUD, keine Figurenteile aus den unteren Zeilen. Zentriertes und
+// Rand-Bild unterscheiden sich nur in den Spalten der Kästen (in der Mitte: links und rechts, oder allein) und am Rand.
+// cx: Spalte, ab der die Mitte liegt.
+static int middle_x(const Image& original, const Image& centered) {
+    constexpr int kProbeRow = 100;
+    for (int at = 0; at < centered.width - kSnesWidth; ++at) {
+        int x = 0;
+        while (x < kSnesWidth && centered.at(at + x, kProbeRow) == original.at(x, kProbeRow)) ++x;
+        if (x == kSnesWidth) return at;
+    }
+    return centered.width - kSnesWidth;
+}
+
+static bool only_hud_moved(int cx, const Image& centered, const Image& edged, bool boy_alone) {
+    constexpr int kBoxWidth = 96, kMargin = 9;
+    for (int y = kHudTopRow; y < centered.height; ++y)
+        for (int x = 0; x < centered.width; ++x) {
+            if (centered.at(x, y) == edged.at(x, y)) continue;
+            const int o = x - cx;
+            const bool box = boy_alone ? o >= 73 && o <= 167 : (o >= 9 && o <= 103) || (o >= 152 && o <= 247);
+            const bool edge = (x >= kMargin && x < kMargin + kBoxWidth) ||
+                              (x >= centered.width - kMargin - kBoxWidth && x < centered.width - kMargin);
+            if (!box && !edge) return false;
+        }
+    return true;
+}
+
+// Eine aktive Figur von außerhalb des Bildes, unten an den Rand links gesetzt: das Original hat sie nicht in seinen
+// Sprites, die Nachzeichnung schon (so liegen beide auch sonst auseinander: Zeichenbudget, Schadenszahlen). Sie darf
+// nicht mit dem HUD an den Rand wandern. Ohne die Hintergründe, damit kein Laub sie verdeckt; der Stand wird
+// zurückgesetzt.
+static bool figure_at_bottom_stays(const game::FieldStage& stage, int cx) {
+    constexpr std::size_t kCamX = 0x59, kCamY = 0x5B;
+    constexpr bool kBoyAlone = false;
+    constexpr std::uint8_t kBackgrounds = 0x03;
+    const evermore::span<const std::uint8_t> mem = stage.wram();
+    auto* m = const_cast<std::uint8_t*>(mem.data());  // NOLINT(cppcoreguidelines-pro-type-const-cast)
+    std::size_t e = peek_u16(mem, actors::kChain);
+    while (e != 0 && static_cast<std::uint16_t>(peek_u16(mem, e + kX) - peek_u16(mem, kCamX) + 64) < 384)
+        e = peek_u16(mem, e + kNext);
+    if (e == 0) return false;
+    const std::uint16_t old_x = peek_u16(mem, e + kX), old_y = peek_u16(mem, e + kY);
+    const auto put = [&](std::size_t at, int v) {
+        m[at] = static_cast<std::uint8_t>(v);
+        m[at + 1] = static_cast<std::uint8_t>(v >> 8);
+    };
+    put(e + kX, peek_u16(mem, kCamX) + 2);
+    put(e + kY, peek_u16(mem, kCamY) + 218);
+    const std::optional<Image> mid = stage.wide_picture({kWant, WideHud::Center, 1}, kBackgrounds);
+    const std::optional<Image> side = stage.wide_picture({kWant, WideHud::Edges, 1}, kBackgrounds);
+    put(e + kX, old_x);
+    put(e + kY, old_y);
+    return mid && side && only_hud_moved(cx, *mid, *side, kBoyAlone) &&
+           !std::equal(mid->pixels.begin(), mid->pixels.end(), side->pixels.begin());
 }
 
 // Die Seiten neben der Mitte (ab Spalte center_x) sind die um 256 versetzte Ebene ohne den Jet.
@@ -223,6 +282,11 @@ EVERMORE_TEST_DATA(e2e_wide_pictures_at_slice_checkpoints) {
     for (const evermore::test::Checkpoint& c : d.cps) {
         int target = 0;
         if (!run_to_checkpoint(run, d, c, target)) return check(false, c.name + ": erreicht");
+        const std::optional<Image> mid = run.scene().wide_picture({kWant, WideHud::Center, 1}, 0);
+        const std::optional<Image> side = run.scene().wide_picture({kWant, WideHud::Edges, 1}, 0);
+        if (mid && side && c.number != 104)
+            check(only_hud_moved(middle_x(render(run.scene().ppu()), *mid), *mid, *side, c.number < 100),
+                  c.name + ": nur das HUD wandert an den Rand");
         if (c.number != 73 && c.number != 77 && c.number != 79 && c.number != 104 && c.number != 107 &&
             c.number != 108 && c.number != 123)
             continue;
@@ -236,6 +300,8 @@ EVERMORE_TEST_DATA(e2e_wide_pictures_at_slice_checkpoints) {
         if (c.number == 107) {
             const auto& stage = dynamic_cast<const game::FieldStage&>(run.scene());
             check(sleeping_flyer_hidden(stage.wram(), data.rom()), "107: schlafender Flieger fehlt, geweckter bleibt");
+            check(figure_at_bottom_stays(stage, middle_x(render(stage.ppu()), *centered)),
+                  "107: Figur unten bleibt, sie wandert nicht an den Rand");
         }
         if (c.number == 108) check(hud_moved_with_text_open(*centered, *edged), "108: HUD am Rand trotz Textfenster");
         save_png(*big, std::filesystem::path(stem + "-hud-rand-2x.png").wstring());

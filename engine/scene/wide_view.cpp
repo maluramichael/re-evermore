@@ -41,7 +41,7 @@ void put_strip(const Image& strip, int shift, int center_x, Image& out) {
 
 // OAM und Sprite-Zeichen eines Streifens: die Figuren des Bildes, um shift verschoben, in frischen Plätzen. Das
 // Original lädt höchstens 150 Punkte je Bild; hier läuft der Auftrag so oft, bis alles geladen ist.
-void put_sprites(const WideActors& a, int shift, PpuState& s) {
+void put_sprites(const WideActors& a, int shift, PpuState& s, const std::vector<SpriteDraw>& first = {}) {
     ActorView view = a.view;
     view.cam_x = static_cast<std::uint16_t>(view.cam_x + shift);
     view.bg1_x = static_cast<std::uint16_t>(view.bg1_x + shift);
@@ -54,6 +54,7 @@ void put_sprites(const WideActors& a, int shift, PpuState& s) {
                y > kSnesHeight + kSpriteMargin;
     };
     draws.erase(std::remove_if(draws.begin(), draws.end(), outside), draws.end());
+    draws.insert(draws.begin(), first.begin(), first.end());  // die HUD-Köpfe, wie im Original vor der Anzeigeliste
     SpriteSnes sprites(a.rom);
     sprites.full_init();
     for (int pass = 0; pass < kLoadPasses; ++pass) {
@@ -66,18 +67,20 @@ void put_sprites(const WideActors& a, int shift, PpuState& s) {
     sprites.write(s);
 }
 
-// Die Bilder, aus denen das HUD an den Rand wandert: das Original und dasselbe ohne BG3 und ohne HUD-Figuren.
+// Die Bilder, aus denen das HUD an den Rand wandert, beide mit denselben Figuren aus frischen Plätzen: mit HUD und
+// ohne (ohne BG3 und ohne die Köpfe). Sie unterscheiden sich nur im HUD; gegen das Bild des Originals verglichen
+// wanderten auch Figurenteile mit, die dort anders liegen (#3980).
 struct HudImages {
-    const Image& original;
+    const Image& full;
     const Image& plain;
 };
 
 // Spaltenbereiche [first, last] der Kästen: Spalten, in denen das HUD Pixel setzt, Lücken ab kHudGap trennen.
 std::vector<std::pair<int, int>> hud_boxes(const HudImages& im) {
     std::vector<std::pair<int, int>> boxes;
-    for (int x = 0; x < im.original.width; ++x) {
+    for (int x = 0; x < im.full.width; ++x) {
         bool used = false;
-        for (int y = kHudTopRow; y < im.original.height && !used; ++y) used = im.original.at(x, y) != im.plain.at(x, y);
+        for (int y = kHudTopRow; y < im.full.height && !used; ++y) used = im.full.at(x, y) != im.plain.at(x, y);
         if (!used) continue;
         if (!boxes.empty() && x - boxes.back().second <= kHudGap)
             boxes.back().second = x;
@@ -102,14 +105,14 @@ struct HudPlace {
 
 // Ein Kasten [first, last] an seinen Platz.
 void paste_hud_box(const HudImages& im, std::pair<int, int> box, const HudPlace& at, Image& out) {
-    for (int y = kHudTopRow; y < im.original.height; ++y)
+    for (int y = kHudTopRow; y < im.full.height; ++y)
         for (int x = box.first; x <= box.second; ++x) {
-            if (im.original.at(x, y) == im.plain.at(x, y)) continue;
+            if (im.full.at(x, y) == im.plain.at(x, y)) continue;
             for (int ky = 0; ky < at.scale; ++ky)
                 for (int kx = 0; kx < at.scale; ++kx) {
                     const int ox = at.x0 + (x - box.first) * at.scale + kx;
                     const int oy = at.top + (y - kHudTopRow) * at.scale + ky;
-                    if (ox >= 0 && ox < out.width && oy >= 0) out.at(ox, oy) = im.original.at(x, y);
+                    if (ox >= 0 && ox < out.width && oy >= 0) out.at(ox, oy) = im.full.at(x, y);
                 }
         }
 }
@@ -119,9 +122,10 @@ void paste_hud_box(const HudImages& im, std::pair<int, int> box, const HudPlace&
 bool move_hud_to_edges(const HudImages& im, const WideLayout& layout, int scale, Image& out) {
     const std::vector<std::pair<int, int>> boxes = hud_boxes(im);
     if (text_window_in_hud(boxes)) return false;
-    for (int y = kHudTopRow; y < im.original.height; ++y)
-        for (int x = 0; x < im.original.width; ++x) out.at(layout.center_x() + x, y) = im.plain.at(x, y);
-    const int bottom = out.height - (im.original.height - kHudTopRow) * scale;
+    for (int y = kHudTopRow; y < im.full.height; ++y)
+        for (int x = 0; x < im.full.width; ++x)
+            if (im.full.at(x, y) != im.plain.at(x, y)) out.at(layout.center_x() + x, y) = im.plain.at(x, y);
+    const int bottom = out.height - (im.full.height - kHudTopRow) * scale;
     for (const auto& box : boxes) {
         const bool left = box.first + box.second < kSnesWidth;
         const int x0 = left ? kHudMargin : out.width - kHudMargin - (box.second - box.first + 1) * scale;
@@ -165,10 +169,13 @@ void put_strips(const WideRequest& r, Image& out) {
 }
 
 // Das Bild mit dem HUD an den Rändern; nullopt, solange ein Textfenster offen ist.
-std::optional<Image> with_hud_at_edges(const WideRequest& r, const Image& original, const Image& wide) {
+std::optional<Image> with_hud_at_edges(const WideRequest& r, const Image& wide) {
     const Image plain = center_without_hud(r.center, *r.actors, r.hidden_layers);
+    PpuState s = r.center;
+    put_sprites(*r.actors, 0, s, r.actors->hud);
+    const Image full = render(s, r.hidden_layers);
     Image edged = wide;
-    if (!move_hud_to_edges({original, plain}, r.layout, std::max(1, r.ui_scale), edged)) return std::nullopt;
+    if (!move_hud_to_edges({full, plain}, r.layout, std::max(1, r.ui_scale), edged)) return std::nullopt;
     return edged;
 }
 
@@ -190,7 +197,7 @@ Image render_wide(const WideRequest& r) {
     put_strip(original, 0, r.layout.center_x(), out);
     put_strips(r, out);
     if (r.hud == WideHud::Edges && r.actors)
-        if (std::optional<Image> edged = with_hud_at_edges(r, original, out)) return std::move(*edged);
+        if (std::optional<Image> edged = with_hud_at_edges(r, out)) return std::move(*edged);
     return out;
 }
 

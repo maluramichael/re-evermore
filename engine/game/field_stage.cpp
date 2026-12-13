@@ -233,6 +233,15 @@ std::optional<Image> FieldStage::wide_picture(const WideSpec& spec, std::uint8_t
     actors.list = FieldActors::actors(mem);
     actors.shots = projectile_sprites(mem);
     actors.parked = parked_actors(mem, SpriteRom(actors.rom));
+    for (const HudFigure& h : FieldActors::hud_figures(mem)) {
+        if (!h.visible) continue;
+        SpriteDraw d;
+        d.x = h.x;
+        d.y = h.y;
+        d.attr = h.attr;
+        d.metasprite = h.metasprite;
+        actors.hud.push_back(d);
+    }
     actors.view = FieldActors::view(mem);
     actors.view.bg1_x = f.layer_x[0];
     actors.view.bg1_y = f.layer_y[0];

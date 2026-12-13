@@ -13,6 +13,7 @@
 #include "scene/field.h"
 #include "scene/field_snes.h"
 #include "sprite/actor.h"
+#include "sprite/sprite_snes.h"
 
 namespace evermore {
 
@@ -24,8 +25,9 @@ struct WideActors {
     evermore::span<const std::uint8_t> rom;
     std::vector<Actor> list;
     std::vector<ShotSprite> shots;
-    std::vector<Actor> parked;  // wartende Figuren (parked_actors): nur neben der Mitte
-    ActorView view;             // Kamera des Bildes; für einen Streifen um dessen Versatz verschoben
+    std::vector<Actor> parked;    // wartende Figuren (parked_actors): nur neben der Mitte
+    std::vector<SpriteDraw> hud;  // die Köpfe im HUD (FieldActors::hud_figures): nur für das Verschieben an den Rand
+    ActorView view;               // Kamera des Bildes; für einen Streifen um dessen Versatz verschoben
 };
 
 // Das Bild der Mitte ohne HUD: BG3 aus, die Figuren aus den eigenen Plätzen.
