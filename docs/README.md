@@ -27,6 +27,7 @@ Ein Thema je Datei, keine Datei über etwa 300 Zeilen. Wer eine Datei anlegt ode
 
 ## Orakel (Mesen-Mitschnitte)
 
+- [plan/restumfang.md](plan/restumfang.md): was nach dem Slice noch fehlt, gezählt je Karte
 - [slice.md](slice.md): was das Orakel ist, welcher Abschnitt in welcher Datei steht
 - [slice/orakel-starten.md](slice/orakel-starten.md): Aufruf, Mesen-Schalter, SRAM
 - [slice/ablageformat.md](slice/ablageformat.md): Dateien je Prüfpunkt, Frame, Bild, `state.json`
