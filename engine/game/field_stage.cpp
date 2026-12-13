@@ -110,6 +110,7 @@ void FieldStage::start_play(std::shared_ptr<const Entry> entry) {
     play_ = std::make_unique<ScriptMap>(
         data.rom(), [&data](int map) { return data.room(map); }, entry_->memory, entry_->map, entry_->frame,
         data.ring_tables(), data.name_entry(), data.flight());
+    play_->recover_gaps();
     play_->set_save_ram(entry_->sram, [&data](const Sram& ram) { data.keep_save(ram); });
     start_.song = start_.inherited_song = entry_->inherited_song;
     handed_over_ = entry_->handed_over;
@@ -131,7 +132,7 @@ void FieldStage::set_god_mode(bool on) {
 SceneReport FieldStage::report() const {
     if (!play_) return {};
     const FieldActors& figures = play_->actors();
-    const std::string& halt = play_->script().error.empty() ? figures.error() : play_->script().error;
+    const std::string& halt = play_->gap().empty() ? figures.error() : play_->gap();
     return {halt, figures.gaps(), figures.spared()};
 }
 
@@ -162,8 +163,8 @@ void FieldStage::step(std::uint16_t buttons) {
                 base_ = std::move(c);
                 inputs_.clear();
             }
-        if (const std::string& e = play_->script().error; !e.empty() && !logged_) {
-            log_line("Karte: Skript hält in Bild " + std::to_string(frame_) + " an: " + e);
+        if (const std::string& e = play_->gap(); !e.empty() && !logged_) {
+            log_line("Karte: Lücke im Skript in Bild " + std::to_string(frame_) + ": " + e);
             logged_ = true;
         }
         return;

@@ -243,5 +243,7 @@ void install_actor_ops(script::Vm& vm, ActorEngine& engine);
 void install_walk_ops(script::Vm& vm, ActorEngine& engine);
 // Anhalten, Freigeben und Zudrehen von Figuren (scene/actors_hold.cpp).
 void install_hold_ops(script::Vm& vm, ActorEngine& engine);
+// Die Freigabe von $2B ($8FCCE2) außerhalb eines Skripts.
+void release_figure(script::Vm& vm, ActorEngine& engine, std::uint16_t entity);
 
 }  // namespace evermore

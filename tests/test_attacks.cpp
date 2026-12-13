@@ -185,10 +185,10 @@ void run_case(const std::string& rom_dir, const Case& c) {
         for (; heard < all.size(); ++heard)
             if (all[heard].cmd == 0x04) sounds.push_back(all[heard].p0);
         compare.add(run);
-        if (!run.stage().script_map()->script().error.empty()) break;
+        if (!run.stage().report().halt.empty()) break;
     }
-    check(run.stage().script_map()->script().error.empty(),
-          "keine Skript-VM hält an: " + run.stage().script_map()->script().error);
+    check(run.stage().report().halt.empty(),
+          "keine Skript-VM hält an: " + run.stage().report().halt);
     for (const std::string& gap : run.stage().actors()->gaps()) check(false, "nicht nachgebaut: " + gap);
     compare.report(c);
     const auto last = rec.last.find(run.tick());

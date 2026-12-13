@@ -233,12 +233,25 @@ void Vm::step_slot() {
     while (step() && error.empty() && !suspended_) {
         if (++steps >= kMaxStepsPerRun) {
             fail("Slot gibt nicht ab");
-            return;
+            break;
         }
     }
+    if (!error.empty() && abandoned) return abandon();
     if (!error.empty() || !save_pc_ || suspended_) return;
     w16(slot_ + kSlotPc, u16(pc_));
     mem[slot_ + kSlotPc + 2u] = static_cast<std::uint8_t>(pc_ >> 16);
+}
+
+void Vm::abandon() {
+    const std::uint16_t entity = r16(slot_ + kSlotEntity);
+    while (const std::uint16_t parent = r16(slot_ + kSlotParent)) {
+        end_slot();  // setzt den Rufer an die Stelle in der Liste
+        slot_ = parent;
+        index_ = u16(index_ + 2);
+    }
+    end_slot();
+    save_pc_ = continue_slot_ = redo_ = suspended_ = false;
+    abandoned(*this, entity, std::exchange(error, {}));
 }
 
 void Vm::run_list_from(std::uint16_t x) {
@@ -261,7 +274,11 @@ void Vm::suspend() {
 void Vm::resume() {
     // Der Befehl, der unterbrochen hat, kehrt im Original mit SEC zurück: derselbe Slot läuft weiter, danach der Rest
     // der Liste im selben Durchlauf. Nach restart_list (Kartenwechsel) fängt die Liste vorn an.
-    if (!suspended_ || !error.empty()) return;
+    if (!suspended_) return;
+    if (!error.empty()) {
+        if (abandoned) abandon();
+        return;
+    }
     suspended_ = false;
     const bool continue_slot = continue_slot_;
     continue_slot_ = true;

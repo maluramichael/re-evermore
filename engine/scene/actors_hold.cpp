@@ -99,6 +99,10 @@ void install_face(Vm& vm) {
 
 }  // namespace
 
+void release_figure(script::Vm& vm, ActorEngine& engine, std::uint16_t entity) {
+    let_go(engine, vm, entity);
+}
+
 void install_hold_ops(Vm& vm, ActorEngine& engine) {
     install_hold(vm, engine);
     install_release(vm, engine);

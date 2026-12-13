@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <utility>
 
+#include "core/log.h"
 #include "scene/charge_glow.h"
 #include "scene/hud.h"
 #include "scene/numbers.h"
@@ -100,12 +101,25 @@ MapHandover ScriptMap::handover() const {
     return h;
 }
 
+void ScriptMap::recover_gaps() {
+    vm_.abandoned = [this](script::Vm& vm, std::uint16_t entity, const std::string& what) {
+        if (gap_.empty()) gap_ = what;
+        log_line("Skript abgebrochen: " + what);
+        for (const std::uint16_t e : {entity, script::kBoyEntity, script::kDogEntity})
+            if (e != 0) release_figure(vm, actors_, e);
+        vm.mem[script::kBrightness] = script::kFullBrightness;
+        if (text_.open) script::close_text_box(vm, *this);
+    };
+}
+
 std::unique_ptr<ScriptMap> ScriptMap::copy() const {
     // Ein Flug unterbricht den Läufer ebenfalls (vm_.suspended()). Das Game Over spielt FieldStage nach.
     if (!waits_.empty() || writer_ || pass_rest_ || page_ || target_ || over_ || naming_ || vm_.suspended() || !field_)
         return nullptr;
     std::unique_ptr<ScriptMap> c(new ScriptMap(rom_, rooms_, vm_.mem, out_, frame_));
     c->vm_.copy_state(vm_);
+    if (vm_.abandoned) c->recover_gaps();
+    c->gap_ = gap_;
     c->actors_.copy_state(actors_);
     c->grid_before_ = grid_before_;
     c->first_pass_frame_ = first_pass_frame_;

@@ -59,6 +59,10 @@ public:
     // Nur der Zähler: Durchläufe, in denen der Läufer gesperrt ist ($1438, siehe suspend).
     void count_tick();
 
+    // Im Spiel gesetzt, gegen das Orakel leer: ein Slot mit Fehler hält die VM dann nicht an. Er wird samt seinen
+    // Rufern frei, abandoned bekommt seine Figur (0: keine) und den Fehler, die übrigen Slots laufen weiter.
+    std::function<void(Vm&, std::uint16_t, const std::string&)> abandoned;
+
     // Ein Befehl, der im Original selbst Durchläufe der Hauptschleife ausführt (SHOW_TEXT setzt den Text und ruft
     // je Pause und langsamer Glyphe $8EE3EF), unterbricht den Läufer: der Handler ruft suspend() und gibt false
     // zurück. Bis resume() laufen keine Slots (im Original sperrt $1438 den Läufer in den inneren Durchläufen);
@@ -120,6 +124,7 @@ private:
     void run_slot(std::uint16_t y);
     void run_list_from(std::uint16_t index);
     void step_slot();
+    void abandon();
     bool slot_ready(std::uint16_t y);
     void jump_rel(std::int16_t offset);
     bool sleep(std::uint16_t ticks);

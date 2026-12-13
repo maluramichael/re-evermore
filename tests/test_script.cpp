@@ -88,6 +88,24 @@ EVERMORE_TEST(script_flow) {
     check(vm.r16(kList) == 0, "END ohne Rufer leert die Liste");
 }
 
+// Spiel (#3978): ein Befehl ohne Nachbau beendet den Slot samt Rufer, die anderen laufen weiter.
+EVERMORE_TEST(script_gap_abandons_slot) {
+    MiniRom r;
+    r.put(0x938100, {0xA6, 0x80, 0xFF, 0x18, 0x04, 0x00, 0xB7, 0x00});  // CALL_16_REL $93:8080, danach $225C = 7
+    r.put(0x938080, {0x9F, 0x00});                                      // Kind: $9F ist in der VM allein unbekannt
+    r.put(0x938200, {0xA7, 0x01, 0x18, 0x06, 0x00, 0xB9, 0x00});        // SLEEP 1, $225E = 9
+    Vm vm(r.bytes);
+    std::string gap;
+    vm.abandoned = [&gap](Vm&, std::uint16_t, const std::string& what) { gap = what; };
+    vm.spawn(0x100);
+    vm.spawn(0x200);
+    vm.tick();
+    vm.tick();
+    check(gap.find("$9F") != std::string::npos && vm.error.empty(), "Lücke gemeldet, VM läuft: " + gap);
+    check(vm.r16(kVarsA + 4) == 0, "auch der Rufer ist weg");
+    check(vm.r16(kVarsA + 6) == 9 && vm.r16(kList) == 0, "der zweite Slot läuft zu Ende");
+}
+
 namespace {
 // Eine Zeile des Mitschnitts: Stand am Anfang eines Takts (nach $0B19++, vor dem Läufer)
 struct TraceTick {
