@@ -61,7 +61,11 @@ public:
 
     // Im Spiel gesetzt, gegen das Orakel leer: ein Slot mit Fehler hält die VM dann nicht an. Er wird samt seinen
     // Rufern frei, abandoned bekommt seine Figur (0: keine) und den Fehler, die übrigen Slots laufen weiter.
-    std::function<void(Vm&, std::uint16_t, const std::string&)> abandoned;
+    using Abandoned = std::function<void(Vm&, std::uint16_t, const std::string&)>;
+    void set_abandoned(Abandoned fn) { abandoned_ = std::move(fn); }
+    bool recovers() const { return static_cast<bool>(abandoned_); }
+    // Erste Lücke: der abgebrochene Slot oder der Halt der VM, leer ohne.
+    const std::string& gap() const { return first_gap_.empty() ? error : first_gap_; }
 
     // Ein Befehl, der im Original selbst Durchläufe der Hauptschleife ausführt (SHOW_TEXT setzt den Text und ruft
     // je Pause und langsamer Glyphe $8EE3EF), unterbricht den Läufer: der Handler ruft suspend() und gibt false
@@ -149,6 +153,8 @@ private:
 
     Bytes rom_;  // nicht besitzende Sicht: die ROM muss länger leben als die VM
     std::array<Op, 256> ops_{};
+    Abandoned abandoned_;
+    std::string first_gap_;
     std::uint16_t slot_ = 0;                // $7E
     std::uint16_t index_ = 0;               // $80: Stelle in der Liste
     std::map<int, std::uint32_t> text_at_;  // Text-ID -> SNES-Adresse ihres Textbefehlsworts

@@ -96,7 +96,7 @@ EVERMORE_TEST(script_gap_abandons_slot) {
     r.put(0x938200, {0xA7, 0x01, 0x18, 0x06, 0x00, 0xB9, 0x00});        // SLEEP 1, $225E = 9
     Vm vm(r.bytes);
     std::string gap;
-    vm.abandoned = [&gap](Vm&, std::uint16_t, const std::string& what) { gap = what; };
+    vm.set_abandoned([&gap](Vm&, std::uint16_t, const std::string& what) { gap = what; });
     vm.spawn(0x100);
     vm.spawn(0x200);
     vm.tick();
@@ -104,6 +104,25 @@ EVERMORE_TEST(script_gap_abandons_slot) {
     check(gap.find("$9F") != std::string::npos && vm.error.empty(), "Lücke gemeldet, VM läuft: " + gap);
     check(vm.r16(kVarsA + 4) == 0, "auch der Rufer ist weg");
     check(vm.r16(kVarsA + 6) == 9 && vm.r16(kList) == 0, "der zweite Slot läuft zu Ende");
+}
+
+// Wirt auf Karte 81 (#3978): Preis 10 in Talons, IF_MONEY_LT springt, TAKE_MONEY zieht ab.
+EVERMORE_TEST(script_money) {
+    for (const std::uint32_t have : {9u, 10u, 0x10000u}) {
+        MiniRom r;
+        // IF_MONEY_LT 10 -> ans Ende; TAKE_MONEY 10; $2258 = 1; END
+        r.put(0x938100,
+              {0x0B, 0xB0, 0x0A, 0x00, 0x00, 0x0A, 0x00, 0x7D, 0xB0, 0x0A, 0x00, 0x00, 0x18, 0x00, 0x00, 0xB1, 0x00});
+        Vm vm(r.bytes);
+        vm.w16(kMoney, static_cast<std::uint16_t>(have));
+        vm.mem[kMoney + 2] = static_cast<std::uint8_t>(have >> 16);
+        vm.spawn(0x100);
+        vm.tick();
+        const std::uint32_t left = vm.r16(kMoney) | static_cast<std::uint32_t>(vm.mem[kMoney + 2]) << 16;
+        const bool pays = have >= 10;
+        check(vm.error.empty() && left == (pays ? have - 10 : have) && vm.r16(kVarsA) == (pays ? 1 : 0),
+              "Kasse " + std::to_string(have) + " -> " + std::to_string(left) + " " + vm.error);
+    }
 }
 
 namespace {

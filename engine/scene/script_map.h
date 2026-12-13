@@ -77,8 +77,7 @@ public:
     ScriptMap(const ScriptMap&) = delete;
     ScriptMap& operator=(const ScriptMap&) = delete;
 
-    // Leer im Spiel. Läuft auch einmal beim Start eines Flugs ($0E72 = Art), vor dessen Aufbau.
-    PassSeam before_figures;
+    PassSeam before_figures;  // leer im Spiel; läuft auch beim Start eines Flugs ($0E72 = Art), vor dem Aufbau
     // Ein Bild weiter; buttons: Pad-Bits (scene/pad.h). Ohne Spielerfigur beenden sie nur Pausen und Knopfwarten.
     void step(std::uint16_t buttons);
     int frame() const { return frame_; }
@@ -89,10 +88,7 @@ public:
     // Das Game Over nach dem Tod des Jungen, sonst nullptr; mit Phase Done ist die Karte zu Ende.
     const GameOver* game_over() const { return over_ ? &*over_ : nullptr; }
     const script::Vm& script() const { return vm_; }
-    // Im Spiel: ein Skript mit einer Lücke friert nichts ein, es endet, das Fenster geht zu, die Figuren sind frei.
-    void recover_gaps();
-    // Erste Lücke im Skript, leer ohne.
-    const std::string& gap() const { return gap_.empty() ? vm_.error : gap_; }
+    void recover_gaps();  // im Spiel: ein Skript mit Lücke endet, Fenster zu, Figuren frei (script::Vm::gap)
     int map() const { return vm_.r16(script::kMap); }
     const Field& field() const { return *field_; }
     const FieldSnes& field_snes() const { return out_.map(); }
@@ -248,7 +244,6 @@ private:
 
     Font font_;
     TextScreen text_;                // Textfenster der Skripte
-    std::string gap_;                // recover_gaps
     std::optional<FieldRing> ring_;  // nur mit Spielerfigur
     RingSnes ring_out_;
     std::optional<FieldTarget> target_;  // Zielwahl, solange der Ring dafür ruht

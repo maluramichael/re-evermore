@@ -150,6 +150,7 @@ std::uint16_t Vm::spawn(std::uint32_t packed) {
 }
 
 void Vm::copy_state(const Vm& from) {
+    first_gap_ = from.first_gap_;
     mem = from.mem;
     error = from.error;
     slot_ = from.slot_;
@@ -236,7 +237,7 @@ void Vm::step_slot() {
             break;
         }
     }
-    if (!error.empty() && abandoned) return abandon();
+    if (!error.empty() && abandoned_) return abandon();
     if (!error.empty() || !save_pc_ || suspended_) return;
     w16(slot_ + kSlotPc, u16(pc_));
     mem[slot_ + kSlotPc + 2u] = static_cast<std::uint8_t>(pc_ >> 16);
@@ -251,7 +252,9 @@ void Vm::abandon() {
     }
     end_slot();
     save_pc_ = continue_slot_ = redo_ = suspended_ = false;
-    abandoned(*this, entity, std::exchange(error, {}));
+    const std::string what = std::exchange(error, {});
+    if (first_gap_.empty()) first_gap_ = what;
+    abandoned_(*this, entity, what);
 }
 
 void Vm::run_list_from(std::uint16_t x) {
@@ -276,7 +279,7 @@ void Vm::resume() {
     // der Liste im selben Durchlauf. Nach restart_list (Kartenwechsel) fängt die Liste vorn an.
     if (!suspended_) return;
     if (!error.empty()) {
-        if (abandoned) abandon();
+        if (abandoned_) abandon();
         return;
     }
     suspended_ = false;
@@ -412,6 +415,25 @@ void Vm::install_control_ops() {
     });
     set_op(0x05, [](Vm& vm) {  // SKIP_BACK ($8CD811): Ziel = Befehlsanfang + Byte - 256
         vm.jump_rel(static_cast<std::int16_t>(vm.fetch8() - 0x100 - 2));
+        return true;
+    });
+    // Geld: je Währung 24 Bit ab $0AC6, der Ausdruck ist der Versatz. IF_MONEY_GE, IF_MONEY_LT ($8CD87A, $8CD8B9).
+    for (const std::uint8_t op : {std::uint8_t{0x0A}, std::uint8_t{0x0B}}) {
+        set_op(op, [op](Vm& vm) {
+            const std::uint16_t at = u16(kMoney + vm.expr());
+            const std::uint32_t price = vm.fetch24();
+            const auto off = static_cast<std::int16_t>(vm.fetch16());
+            const std::uint32_t money = vm.r16(at) | static_cast<std::uint32_t>(vm.mem[at + 2u]) << 16;
+            if ((money >= price) == (op == 0x0A)) vm.jump_rel(off);
+            return true;
+        });
+    }
+    set_op(0x7D, [](Vm& vm) {  // TAKE_MONEY ($8CD8EA): ohne Untergrenze wie das Original
+        const std::uint16_t at = u16(kMoney + vm.expr());
+        const std::uint32_t price = vm.fetch24();
+        const std::uint32_t money = (vm.r16(at) | static_cast<std::uint32_t>(vm.mem[at + 2u]) << 16) - price;
+        vm.w16(at, u16(money));
+        vm.mem[at + 2u] = static_cast<std::uint8_t>(money >> 16);
         return true;
     });
     for (const std::uint8_t op : {std::uint8_t{0x08}, std::uint8_t{0x09}}) {  // IF, IF_NOT ($8CD84E, $8CD85D)

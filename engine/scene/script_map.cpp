@@ -102,14 +102,13 @@ MapHandover ScriptMap::handover() const {
 }
 
 void ScriptMap::recover_gaps() {
-    vm_.abandoned = [this](script::Vm& vm, std::uint16_t entity, const std::string& what) {
-        if (gap_.empty()) gap_ = what;
+    vm_.set_abandoned([this](script::Vm& vm, std::uint16_t entity, const std::string& what) {
         log_line("Skript abgebrochen: " + what);
         for (const std::uint16_t e : {entity, script::kBoyEntity, script::kDogEntity})
             if (e != 0) release_figure(vm, actors_, e);
         vm.mem[script::kBrightness] = script::kFullBrightness;
         if (text_.open) script::close_text_box(vm, *this);
-    };
+    });
 }
 
 std::unique_ptr<ScriptMap> ScriptMap::copy() const {
@@ -118,8 +117,7 @@ std::unique_ptr<ScriptMap> ScriptMap::copy() const {
         return nullptr;
     std::unique_ptr<ScriptMap> c(new ScriptMap(rom_, rooms_, vm_.mem, out_, frame_));
     c->vm_.copy_state(vm_);
-    if (vm_.abandoned) c->recover_gaps();
-    c->gap_ = gap_;
+    if (vm_.recovers()) c->recover_gaps();
     c->actors_.copy_state(actors_);
     c->grid_before_ = grid_before_;
     c->first_pass_frame_ = first_pass_frame_;

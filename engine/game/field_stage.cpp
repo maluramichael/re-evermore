@@ -132,7 +132,7 @@ void FieldStage::set_god_mode(bool on) {
 SceneReport FieldStage::report() const {
     if (!play_) return {};
     const FieldActors& figures = play_->actors();
-    const std::string& halt = play_->gap().empty() ? figures.error() : play_->gap();
+    const std::string& halt = play_->script().gap().empty() ? figures.error() : play_->script().gap();
     return {halt, figures.gaps(), figures.spared()};
 }
 
@@ -163,7 +163,7 @@ void FieldStage::step(std::uint16_t buttons) {
                 base_ = std::move(c);
                 inputs_.clear();
             }
-        if (const std::string& e = play_->gap(); !e.empty() && !logged_) {
+        if (const std::string& e = play_->script().gap(); !e.empty() && !logged_) {
             log_line("Karte: Lücke im Skript in Bild " + std::to_string(frame_) + ": " + e);
             logged_ = true;
         }

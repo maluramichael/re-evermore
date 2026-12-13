@@ -48,8 +48,9 @@ enum class SlotState : std::uint16_t {
 };
 
 // Spielzustand, den Ausdrücke und Befehle lesen
-constexpr std::uint16_t kTick = 0x0B19;  // Zähler der Hauptschleife, 32 Bit
-constexpr std::uint16_t kRng = 0x0133;   // Zufall, 4 Wörter
+constexpr std::uint16_t kMoney = 0x0AC6;  // vier Währungen zu je 24 Bit
+constexpr std::uint16_t kTick = 0x0B19;   // Zähler der Hauptschleife, 32 Bit
+constexpr std::uint16_t kRng = 0x0133;    // Zufall, 4 Wörter
 // Parallaxe von BG2: Faktoren (Byte), Abzug und Zuschlag; Lader und Skripte setzen sie, der Grundwert ist $0F3A.
 constexpr std::uint16_t kParallaxX = 0x22FA, kParallaxY = 0x22FB, kParallaxSubX = 0x2417, kParallaxSubY = 0x2419,
                         kParallaxAddX = 0x241B, kParallaxAddY = 0x241D;

@@ -294,6 +294,10 @@ void install_text(Vm& vm, ScriptHost& host) {
             resume_messages(v, *h);
         return true;
     });
+    // ponytail: CURR_PREP, CURR_SHOW, CURR_HIDE ($8CE9B1, $8CEA29, $8CEA60) zeigen den Geldbeutel in einem zweiten
+    // Fenster ($0435). Die Engine zeichnet nur eines: ohne Darstellung, bis Geld und Händler gebaut sind (#3377).
+    for (const std::uint8_t op : {std::uint8_t{0x9F}, std::uint8_t{0xA0}, std::uint8_t{0xA1}})
+        vm.set_op(op, [](Vm&) { return true; });
     vm.set_op(0x55, [h](Vm& v) {  // CLEAR_TEXT ($8CDD71)
         close_text_box(v, *h);
         return true;
