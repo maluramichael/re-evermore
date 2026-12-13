@@ -8,6 +8,8 @@
 
 namespace evermore::menu {
 
+inline constexpr std::size_t kEquippedWeapon = 0x0ABA;  // geführte Waffe des Jungen
+
 // Die Ringplätze der Alchemie im WRAM: je Platz eine Formel, Bit 7 = leer.
 constexpr std::size_t kFormulaSlots = 0x0AD2, kFormulaSlotCount = 9;
 

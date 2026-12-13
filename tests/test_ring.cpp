@@ -12,8 +12,8 @@
 #include "menu/ring.h"
 #include "menu/ring_rom.h"
 #include "scene/page.h"
-#include "text/font.h"
 #include "support.h"
+#include "text/font.h"
 
 using namespace evermore;
 using namespace evermore::menu;

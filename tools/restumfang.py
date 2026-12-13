@@ -43,10 +43,7 @@ def target(i):
     op, a, end = i.opcode, i.addr, i.addr + i.length
     if op in (0x07, 0x29, 0xB4):
         return packed(end - 3)
-    if op == 0xA3:
-        n = d[script.file_off(end - 1)]
-        return packed(0x938000 + ((n * 3 + r16(0x938008) + r16(0x938000)) & 0xFFFF)) if op == 0xA3 else None
-    if op == 0xB0:
+    if op in (0xA3, 0xB0):  # Eintrag der Unterskripttabelle
         n = d[script.file_off(end - 1)]
         return packed(0x938000 + ((n * 3 + r16(0x938008) + r16(0x938000)) & 0xFFFF))
     if op in (0xA4, 0xB1, 0x3D, 0x3F):  # Nummer in der globalen Tabelle

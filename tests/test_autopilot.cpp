@@ -185,9 +185,9 @@ EVERMORE_TEST_DATA(autopilot_records_a_video) {
     check(r.arrived(), "die Aufnahme kommt an: " + r.failure);
     check(std::ifstream(file, std::ios::binary | std::ios::ate).tellg() > 10000, "das Video liegt da");
     std::error_code ec;
-    check(
-        !std::filesystem::exists(file.wstring() + L".audio.s16le") && !std::filesystem::exists(file.wstring() + L".video.mkv"),
-        "Zwischendateien sind weg");
+    check(!std::filesystem::exists(file.wstring() + L".audio.s16le") &&
+              !std::filesystem::exists(file.wstring() + L".video.mkv"),
+          "Zwischendateien sind weg");
     std::filesystem::remove(file, ec);
 }
 

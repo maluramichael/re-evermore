@@ -2,11 +2,13 @@
 // ($0B09), Hund "SEARCH" bis "FIGHT" ($0B0D), rechts je eine Spalte mit den Ziffern 0 bis 3 ($0B0B, $0B0F, Schritt 2).
 // Gemessen ist das Bild der Seite im Orakel (ring-action, Prüfpunkt 82) und der Zeichenablauf aus dem Mitschnitt run4
 // (docs/ring-menu.md); die Tasten sind nur aus der Beschreibung dort, ungemessen.
-#include <algorithm>
 #include <array>
 
 #include "core/bytes.h"
+#include "menu/ring_lists.h"
+#include "scene/field_ring.h"
 #include "scene/page.h"
+#include "script/memory.h"
 
 namespace evermore {
 namespace {
@@ -19,10 +21,7 @@ constexpr std::size_t kBoyValue = 0x0B09, kBoyColumn = 0x0B0B, kDogValue = 0x0B0
 constexpr std::array<std::size_t, 4> kAddress = {kBoyValue, kDogValue, kBoyColumn, kDogColumn};
 constexpr int kMaxValue = 6;
 // Die Leisten reichen bis zur Stufe der geführten Waffe ($0ADE + $0ABA) bzw. des Hundes ($0B08), in Schritten von 2.
-constexpr std::size_t kWeapon = 0x0ABA, kSkillLevel = 0x0ADE, kDogLevel = 0x0B08;
-// Die Figur, die das Menü geöffnet hat ($05A7): beim Hund beginnt die Seite auf seinem Wert.
-constexpr std::size_t kMenuFigure = 0x05A7;
-constexpr std::uint16_t kDogBlock = 0x4F37;
+constexpr std::size_t kSkillLevel = 0x0ADE, kDogLevel = 0x0B08;
 // Sprites (Anker, Zeiger in Bank $CB bis $CD, Attribut): Figuren und Leisten wandern mit ihrem Wert.
 constexpr std::uint32_t kDog = 0xCC1867, kBracket = 0xCD335A, kBar = 0xCD3F0A, kExit = 0xCD40EC;
 constexpr std::array<std::uint32_t, 4> kLabels = {0xCD417B, 0xCD41AE, 0xCD41E6, 0xCD420A};
@@ -37,14 +36,11 @@ SpriteDraw sprite(std::uint32_t meta, int x, int y, std::uint8_t attr) {
     return d;
 }
 
-int clamp_to(int v, int max) {
-    return std::clamp(v, 0, max);
-}
-
 class ActionPage final : public Page {
 public:
     void build(const PageContext& c) override {
-        field_ = peek_u16(c.wram, kMenuFigure) == kDogBlock ? 1 : 0;  // $8D85BE
+        // Hat der Hund das Menü geöffnet ($8D85BE), beginnt die Seite auf seinem Wert.
+        field_ = peek_u16(c.wram, kRequestFigure) == script::kDogEntity ? 1 : 0;
         screen_ = {};
         screen_.menu_colors = true;
         screen_.frames = {{1, 4, 26, 9}, {1, 13, 26, 9}, {1, 22, 30, 4}, {27, 4, 4, 9}, {27, 13, 4, 9}};
@@ -73,8 +69,8 @@ public:
         const std::size_t at = kAddress[static_cast<std::size_t>(field_)];
         int max = kMaxValue, step = 1;
         if (field_ >= 2) {
-            const std::size_t level =
-                field_ == 2 ? kSkillLevel + peek_u16(c.wram, kWeapon) : static_cast<std::size_t>(kDogLevel);
+            const std::size_t level = field_ == 2 ? kSkillLevel + peek_u16(c.wram, menu::kEquippedWeapon)
+                                                  : static_cast<std::size_t>(kDogLevel);
             max = 2 * (peek_u16(c.wram, level) & 0xFF);
             step = 2;
         }

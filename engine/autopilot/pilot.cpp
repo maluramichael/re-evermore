@@ -31,8 +31,8 @@ constexpr int kShootEvery = 40, kShootFrames = 3;
 constexpr int kPageSettles = 60;
 constexpr int kMenuRest = 20;
 constexpr std::size_t kSeenLimit = 256;  // Schutz gegen eine Liste im Kreis
-constexpr int kTargetTries = 3;   // B auf Targeting ohne Ziel, dann Ring zu
-constexpr int kTargetWait = 60;  // Bilder auf dem Feld, bis neu geöffnet wird
+constexpr int kTargetTries = 3;          // B auf Targeting ohne Ziel, dann Ring zu
+constexpr int kTargetWait = 60;          // Bilder auf dem Feld, bis neu geöffnet wird
 // Werteblock einer Figur (+$60): Zeiger in Bank $8E, unter $2000 im Arbeitsspeicher; Byte +3 ist die Steuerart
 // (scene/player.cpp: 0 Gegner).
 constexpr std::uint32_t kRecordBank = 0x8E0000;

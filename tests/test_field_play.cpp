@@ -1,10 +1,10 @@
 // Die spielbare Karte (game/field_stage) über ihren Rand hinaus, ab dem Orakel-Prüfpunkt 72 wie mit -start: der
 // Ausgang von Karte 70 wechselt die Karte, auch wenn sie noch nicht gelesen ist; ohne die Karte bleibt die alte stehen;
 // und eine Kopie läuft wie ihr Vorbild weiter, ohne die ganze Spielzeit nachzuspielen.
-#include <fstream>
 #include <algorithm>
 #include <cstdint>
 #include <filesystem>
+#include <fstream>
 #include <memory>
 #include <string>
 #include <vector>
@@ -89,7 +89,7 @@ EVERMORE_TEST_DATA(field_play_lists_its_opcodes) {
     Start s;
     auto rom = evermore::test::load_europe_rom(rom_dir);
     if (rom.empty() || !load_start(rom_dir, s)) return skip("ROM oder Prüfpunkt 72 fehlt");
-    game::GameData data(std::move(rom), Sram{});
+    const game::GameData data(std::move(rom), Sram{});
     const game::FieldStage stage(data, *data.room(kStartMap), 0, s.wram, s.base);
     if (!stage.script_map()) return check(false, "Spiel auf Karte 70 ab Prüfpunkt 72");
     std::ofstream out(std::filesystem::path(evermore::test::exe_dir()) / "opcodes.txt");

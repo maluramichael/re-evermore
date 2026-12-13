@@ -17,7 +17,7 @@ using menu::RingKeys;
 using menu::RingOutcome;
 using menu::RingOwner;
 
-constexpr std::size_t kRequestFigure = 0x05A7, kRequest = 0x05A9;
+constexpr std::size_t kRequest = 0x05A9;
 constexpr std::uint16_t kRequestBoy = 0x0002, kRequestDog = 0x0004, kRequestBlocked = 0x0001, kRingRan = 0x8000;
 constexpr std::uint8_t kMinBrightness = 8;
 constexpr std::size_t kRingFigureWord = 0x143C;

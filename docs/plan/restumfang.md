@@ -30,7 +30,7 @@ Ein Schritt ist eine Karte in Ticketgröße: bauen und gegen das Orakel prüfen.
 - Varianten eines vorhandenen Befehls, die mit Meldung abbrechen. Sie zeigen sich erst beim Laufen der Karte.
 - Gegnerverhalten, Bosse und Menüs, die im Programmcode des Originals stecken und nicht im Skript.
 - Skripte, die nur der Programmcode startet (etwa Gegenstände).
-- 17 Skripte je Karte gezählt enden in der Zerlegung nicht sauber, dort kann etwas fehlen.
+- 17 Skripte (je Karte gezählt) zerlegt das Werkzeug nicht sauber bis zum Ende, dort kann etwas fehlen.
 - Die Spielreihenfolge ist genähert: Breitensuche über die Kartenwechsel ab Karte 70, „Sprünge“ ist der Abstand dorthin.
 
 ## Fehlende Befehle

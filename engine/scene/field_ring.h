@@ -21,6 +21,9 @@
 
 namespace evermore {
 
+// Die Figur, die ein Menü geöffnet hat.
+inline constexpr std::size_t kRequestFigure = 0x05A7;
+
 class FieldRing {
 public:
     // tables (game::GameData, an der Extraktionsgrenze gelesen) und rom müssen länger leben.
