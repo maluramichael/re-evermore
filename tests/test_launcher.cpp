@@ -83,7 +83,8 @@ std::string uncovered(const std::vector<std::string>& found) {
 }
 
 std::set<std::string> ini_reads() {
-    const std::regex pattern("GetPrivateProfile(?:String|Int)W\\(L\"([a-z_]+)\", ([^,]+),");
+    // ini_read(<Datei>, L"abschnitt", <Schlüssel>[, ...]) aus platform/ini.h; die Datei darf Klammern enthalten.
+    const std::regex pattern("ini_read(?:_int)?\\((?:[^,()]|\\([^()]*\\))+, L\"([a-z_]+)\", ((?:[^,()]|\\(\\))+)[,)]");
     std::set<std::string> reads;
     for (const char* dir : {"app", "engine"})
         for (const auto& entry : std::filesystem::recursive_directory_iterator(repo() / dir)) {
