@@ -144,6 +144,8 @@ Tests drive the same classes the game uses, without a window, sound or real time
 - `re-evermore-launcher.exe` (`launcher/`): ROM choice and a tab for every setting of the engine. Each setting is a switch of `evermore.exe`; `launcher/settings` builds that command line (values escaped for `CommandLineToArgvW`) and holds the table of switches, controls and `launcher.ini` keys. Capture switches, `-quit`, `-background`, `-autopilot` and the `-showcase` switches are not saved. `tests/test_launcher.cpp` reads `app/options.cpp` and fails for a switch without a control or a stated exception, `tests/test_app.cpp` feeds the command line to the engine's parser.
 - `re-evermore-setup.exe` (`setup/`): per-user installer, asks for the ROM.
 
+- macOS builds only `evermore` (no launcher, no installer). The platform layer has one implementation per system, CMake picks it: `platform/window.cpp` (Win32) or `window_sdl.cpp` (`re::sdl::Window` from anvil), `audio_out.cpp` or `audio_out_sdl.cpp`, `ini_win32.cpp` or `ini_posix.cpp`, `win32_util.cpp` or `util_posix.cpp`, `gfx/png.cpp` or `png_imageio.cpp`, `ui/text_painter.cpp` or `text_painter_coretext.cpp`. Shared code includes `platform/os.h`, which is `windows.h` on Windows and small stand-ins (`HWND`, `DWORD`, `VK_*` from `re/vk.h`) elsewhere. See `docs/macos.md`.
+
 Whoever adds a module, moves code between layers or adds a setting updates this file in the same commit.
 
 ## Internal menu (re/menu.h from anvil)
