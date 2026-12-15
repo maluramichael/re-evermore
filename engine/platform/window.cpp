@@ -47,6 +47,13 @@ void register_class(WNDPROC proc) {
 }
 }  // namespace
 
+int fitting_scale(int work_w, int work_h, int frame_w, int frame_h, int virt_w, int virt_h) {
+    if (virt_w <= 0 || virt_h <= 0) return 1;
+    const int kw = (work_w - frame_w) / virt_w;
+    const int kh = (work_h - frame_h) / virt_h;
+    return std::max(1, std::min(kw, kh));
+}
+
 bool alt_enter_toggles(WPARAM wp, LPARAM lp, bool background) {
     const bool alt = (lp & (1 << 29)) != 0, repeat = (lp & (1 << 30)) != 0;
     return wp == VK_RETURN && alt && !repeat && !background;

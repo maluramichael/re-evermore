@@ -34,7 +34,7 @@ Window::Window(const WindowOptions& options) : options_(options) {
         tile = re::Rect{options.bounds->x, options.bounds->y, options.bounds->x + options.bounds->w,
                         options.bounds->y + options.bounds->h};
     sdl_ = std::make_unique<re::sdl::Window>(narrow(options.title), cw, ch, tile ? &*tile : nullptr, kBackgroundEnv);
-    constexpr bool kEscapeClosesWindow = false;  // Esc öffnet das Menü der Entwicklerplätze, es beendet nichts
+    constexpr bool kEscapeClosesWindow = false;          // Esc öffnet das Menü der Entwicklerplätze, es beendet nichts
     constexpr bool kIntegerScale = true, kBlur = false;  // fertiges Bild 1:1, das Skalieren macht compose
     sdl_->set_escape_closes(kEscapeClosesWindow);
     sdl_->set_presentation(kIntegerScale, kBlur);
