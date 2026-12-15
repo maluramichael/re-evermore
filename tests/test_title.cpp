@@ -13,8 +13,8 @@
 // nachbaut (BootScene::kLastFrame). Zufall je Takt aus dem Skript-Mitschnitt (<rom-ordner>/../title/script).
 #include "os_compat.h"
 
-#include <array>
 #include <algorithm>
+#include <array>
 #include <cstdio>
 #include <fstream>
 #include <map>
@@ -179,7 +179,8 @@ std::vector<SliceCheckpoint> slice_checkpoints(const std::string& root) {
         if (at == std::string::npos) continue;
         out.push_back({dir, name, std::atoi(text.c_str() + at + 8)});
     }
-    std::sort(out.begin(), out.end(), [](const SliceCheckpoint& a, const SliceCheckpoint& b) { return a.name < b.name; });
+    std::sort(out.begin(), out.end(),
+              [](const SliceCheckpoint& a, const SliceCheckpoint& b) { return a.name < b.name; });
     return out;
 }
 

@@ -38,9 +38,9 @@
 #include "options.h"
 #include "platform/win32_util.h"
 #include "platform/window.h"
+#include "post_keys.h"
 #include "rom/rom_check.h"
 #include "save/sram.h"
-#include "post_keys.h"
 #include "support.h"
 
 using namespace evermore;

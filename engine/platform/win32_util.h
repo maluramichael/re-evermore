@@ -1,7 +1,8 @@
 #pragma once
 // Kleine Betriebssystem-Helfer, die Engine, Launcher, Setup und Tests gemeinsam brauchen: Pfad der Exe, UTF-8/UTF-16,
-// Kommandozeile, Dialogtexte, ROM-Auswahl und der Apps-Eintrag des Setups. Eine Stelle statt je einer Kopie. Pfad, Umgebung,
-// Dateien und Kommandozeile gibt es auf jeder Plattform (win32_util.cpp, util_posix.cpp); Dialoge und Registry nur unter Windows.
+// Kommandozeile, Dialogtexte, ROM-Auswahl und der Apps-Eintrag des Setups. Eine Stelle statt je einer Kopie. Pfad,
+// Umgebung, Dateien und Kommandozeile gibt es auf jeder Plattform (win32_util.cpp, util_posix.cpp); Dialoge und
+// Registry nur unter Windows.
 #include "platform/os.h"
 
 #include <cstdint>

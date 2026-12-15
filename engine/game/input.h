@@ -63,7 +63,8 @@ std::optional<std::string> read_key_list(const std::filesystem::path& file, std:
 
 // Testkanal -keys "<bild>:<taste>[:<bilder>],...": die Taste geht am Anfang von Bild F (Bildnummer wie im Orakel)
 // herunter und nach <bilder> Bildern (Vorgabe 1) wieder hoch, über Window::post_key (unter Windows als WM_KEYDOWN/
-// WM_KEYUP an das Fenster), also über denselben Weg wie echte Tasten (HANDBUCH.md Abschnitt 22). Beispiel: "2121:Enter,2300:Right:20".
+// WM_KEYUP an das Fenster), also über denselben Weg wie echte Tasten (HANDBUCH.md Abschnitt 22). Beispiel:
+// "2121:Enter,2300:Right:20".
 class KeyScript {
 public:
     static std::optional<KeyScript> parse(std::string_view text, std::string& error);

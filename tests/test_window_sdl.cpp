@@ -23,7 +23,8 @@ Image gradient_frame() {
     Image img(256, 224);
     for (int y = 0; y < img.height; ++y)
         for (int x = 0; x < img.width; ++x)
-            img.at(x, y) = 0xFF000000u | static_cast<std::uint32_t>(x << 16) | static_cast<std::uint32_t>(y << 8) | 0x40u;
+            img.at(x, y) =
+                0xFF000000u | static_cast<std::uint32_t>(x << 16) | static_cast<std::uint32_t>(y << 8) | 0x40u;
     return img;
 }
 
@@ -44,7 +45,8 @@ EVERMORE_TEST(window_sdl_present_offscreen) {
     // Zum Ansehen: ein echtes Spielbild (vom Autopiloten, falls der Lauf es neben dem Testprogramm abgelegt hat).
     Image real;
     std::string err;
-    if (load_png((std::filesystem::path(evermore::test::exe_dir()) / "autopilot" / "02-labor.png").wstring(), real, err)) {
+    if (load_png((std::filesystem::path(evermore::test::exe_dir()) / "autopilot" / "02-labor.png").wstring(), real,
+                 err)) {
         w.present(real);
         Image shown;
         if (w.read_back(shown))

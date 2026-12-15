@@ -22,8 +22,8 @@ using Cf = std::unique_ptr<std::remove_pointer_t<T>, CfRelease>;
 
 Cf<CFURLRef> file_url(const std::wstring& path) {
     const std::string utf8 = narrow(path);
-    return Cf<CFURLRef>(CFURLCreateFromFileSystemRepresentation(
-        nullptr, reinterpret_cast<const UInt8*>(utf8.c_str()), static_cast<CFIndex>(utf8.size()), false));
+    return Cf<CFURLRef>(CFURLCreateFromFileSystemRepresentation(nullptr, reinterpret_cast<const UInt8*>(utf8.c_str()),
+                                                                static_cast<CFIndex>(utf8.size()), false));
 }
 
 }  // namespace
@@ -40,7 +40,8 @@ bool load_png(const std::wstring& path, Image& out, std::string& error) {
     Image img(static_cast<int>(w), static_cast<int>(h));
     // Das Bild in seinem eigenen Farbraum in einen BGRA-Puffer zeichnen: ohne Umrechnung der Farben.
     Cf<CGColorSpaceRef> space(CGColorSpaceRetain(CGImageGetColorSpace(image.get())));
-    if (!space || CGColorSpaceGetModel(space.get()) != kCGColorSpaceModelRGB) space.reset(CGColorSpaceCreateWithName(kCGColorSpaceSRGB));
+    if (!space || CGColorSpaceGetModel(space.get()) != kCGColorSpaceModelRGB)
+        space.reset(CGColorSpaceCreateWithName(kCGColorSpaceSRGB));
     const Cf<CGContextRef> ctx(CGBitmapContextCreate(img.pixels.data(), w, h, 8, w * 4, space.get(),
                                                      kCGImageAlphaNoneSkipFirst | kCGBitmapByteOrder32Little));
     if (!ctx) return error = "Umwandlung nach BGRA fehlgeschlagen", false;
@@ -57,10 +58,9 @@ bool save_png(const Image& img, const std::wstring& path) {
     const Cf<CGColorSpaceRef> space(CGColorSpaceCreateWithName(kCGColorSpaceSRGB));
     std::vector<std::uint32_t> pixels = img.pixels;
     for (auto& p : pixels) p |= 0xFF000000u;
-    const Cf<CGContextRef> ctx(CGBitmapContextCreate(pixels.data(), static_cast<std::size_t>(img.width),
-                                                     static_cast<std::size_t>(img.height), 8,
-                                                     static_cast<std::size_t>(img.width) * 4, space.get(),
-                                                     kCGImageAlphaNoneSkipFirst | kCGBitmapByteOrder32Little));
+    const Cf<CGContextRef> ctx(CGBitmapContextCreate(
+        pixels.data(), static_cast<std::size_t>(img.width), static_cast<std::size_t>(img.height), 8,
+        static_cast<std::size_t>(img.width) * 4, space.get(), kCGImageAlphaNoneSkipFirst | kCGBitmapByteOrder32Little));
     if (!ctx) return false;
     const Cf<CGImageRef> image(CGBitmapContextCreateImage(ctx.get()));
     if (!image) return false;

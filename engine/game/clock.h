@@ -36,8 +36,8 @@ private:
     long long next_ = 0;
 };
 
-// Wartet bis zum nächsten Takt oder (Windows) bis eine Fensternachricht kommt, mit einem hochauflösenden Zeitgeber (sonst
-// rundet Windows Wartezeiten auf bis zu 15,6 ms). RAII für das Handle. Außerhalb von Windows schläft es einfach.
+// Wartet bis zum nächsten Takt oder (Windows) bis eine Fensternachricht kommt, mit einem hochauflösenden Zeitgeber
+// (sonst rundet Windows Wartezeiten auf bis zu 15,6 ms). RAII für das Handle. Außerhalb von Windows schläft es einfach.
 class TickWaiter {
 public:
     TickWaiter();

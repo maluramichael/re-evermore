@@ -19,8 +19,8 @@
 #include "game/field_stage.h"
 #include "game/game.h"
 #include "game_support.h"
-#include "os_compat.h"
 #include "gfx/png.h"
+#include "os_compat.h"
 #include "platform/win32_util.h"
 #include "text/language.h"
 

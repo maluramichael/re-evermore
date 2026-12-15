@@ -38,8 +38,7 @@ EVERMORE_TEST(menu_entries_of_evermore_round_trip_through_evermore_ini) {
     menu.save(store);
     const std::wstring buf = ini_read(file.wstring(), L"display", L"mode");
     const std::wstring pad = ini_read(file.wstring(), L"keys", L"b");
-    check(buf == L"borderless" && pad == L"K",
-          "geschrieben, die Belegung der Pad-Tasten bleibt");
+    check(buf == L"borderless" && pad == L"K", "geschrieben, die Belegung der Pad-Tasten bleibt");
     check(menu.tabs() == std::vector<std::string>{"game", "graphics", "controls", "language"},
           "Reiter: Spiel, Grafik, Steuerung, Sprache");
     std::filesystem::remove(file);

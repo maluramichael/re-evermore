@@ -1,7 +1,7 @@
 #pragma once
-// Saubere Schrift für das Menü in Fensterauflösung (#3769): Text über GDI (macOS: CoreText; Systemschrift, geglättet) in
-// ein Bild mit Alpha gezeichnet. Die Pixelschrift des Spiels bleibt im Spielbild; das Menü ist eine eigene Ebene und wächst mit dem
-// UI-Maßstab.
+// Saubere Schrift für das Menü in Fensterauflösung (#3769): Text über GDI (macOS: CoreText; Systemschrift, geglättet)
+// in ein Bild mit Alpha gezeichnet. Die Pixelschrift des Spiels bleibt im Spielbild; das Menü ist eine eigene Ebene und
+// wächst mit dem UI-Maßstab.
 #include <cstdint>
 #include <memory>
 #include <string>

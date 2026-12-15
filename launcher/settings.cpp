@@ -6,8 +6,8 @@
 #include <iterator>
 
 #include "debug/debug_keys.h"
-#include "platform/win32_util.h"
 #include "platform/ini.h"
+#include "platform/win32_util.h"
 
 namespace evermore::launcher {
 namespace {
@@ -96,9 +96,7 @@ std::wstring engine_args(const std::wstring& rom, const Settings& st) {
 
 Settings read_settings(const std::wstring& ini) {
     Settings st;
-    const auto get = [&ini](const wchar_t* key, int fallback) {
-        return ini_read_int(ini, kSection, key, fallback);
-    };
+    const auto get = [&ini](const wchar_t* key, int fallback) { return ini_read_int(ini, kSection, key, fallback); };
     st.skip_intro = get(L"skip_intro", 1) != 0;
     st.hz = get(L"hz", 0) == 1 ? 1 : 0;
     const std::wstring language = ini_text(ini, L"language");
@@ -124,9 +122,7 @@ Settings read_settings(const std::wstring& ini) {
 }
 
 void save_settings(const std::wstring& ini, const std::wstring& rom, const Settings& st) {
-    const auto put = [&ini](const wchar_t* key, const std::wstring& v) {
-        ini_write(ini, kSection, key, v);
-    };
+    const auto put = [&ini](const wchar_t* key, const std::wstring& v) { ini_write(ini, kSection, key, v); };
     put(L"rom", rom);
     put(L"room", std::to_wstring(st.room));
     put(L"skip_intro", st.skip_intro ? L"1" : L"0");

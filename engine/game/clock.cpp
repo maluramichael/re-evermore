@@ -9,7 +9,7 @@ namespace {
 #ifdef _WIN32
 constexpr double kHundredNsPerMs = 10000.0;
 #endif
-}
+}  // namespace
 
 int logic_steps(bool paused, bool step_once, bool fast, int speed, int due) {
     if (paused) return step_once ? 1 : 0;

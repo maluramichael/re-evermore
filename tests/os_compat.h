@@ -6,13 +6,13 @@
 #ifndef _WIN32
 #include <unistd.h>
 
+#include <chrono>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <filesystem>
 #include <string>
 #include <thread>
-#include <chrono>
 
 #include <SDL.h>
 
@@ -47,7 +47,8 @@ inline DWORD GetEnvironmentVariableA(const char* name, char* buf, DWORD size) {
 }
 
 inline DWORD GetEnvironmentVariableW(const wchar_t* name, wchar_t* buf, DWORD size) {
-    const std::wstring v = evermore::widen(std::getenv(evermore::narrow(name).c_str()) ? std::getenv(evermore::narrow(name).c_str()) : "");
+    const std::wstring v =
+        evermore::widen(std::getenv(evermore::narrow(name).c_str()) ? std::getenv(evermore::narrow(name).c_str()) : "");
     if (!std::getenv(evermore::narrow(name).c_str())) return 0;
     if (v.size() + 1 > size) return static_cast<DWORD>(v.size() + 1);
     std::wmemcpy(buf, v.c_str(), v.size() + 1);

@@ -19,7 +19,9 @@ WindowOptions hidden() {
 
 HeadlessRun::HeadlessRun(Game& game, const std::optional<KeyScript>& script)
     : game_(game), first_frame_(game.flow().scene().frame()), script_(script), window_(hidden()) {
-    if (script_) game_.set_before_step([this](int frame) { script_->send([this](int vk, bool down) { window_.post_key(vk, down); }, frame); });
+    if (script_)
+        game_.set_before_step(
+            [this](int frame) { script_->send([this](int vk, bool down) { window_.post_key(vk, down); }, frame); });
 }
 
 HeadlessRun::~HeadlessRun() {

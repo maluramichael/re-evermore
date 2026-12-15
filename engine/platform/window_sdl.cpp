@@ -1,7 +1,8 @@
-// Das Fenster der Engine auf macOS: ein dünner Adapter auf re::sdl::Window (anvil::sdl: SDL2, Tasten, Alt/Option/Cmd+Enter,
-// Hintergrundmodus). Skalieren, Ränder und das Menü darüber rechnet die Engine selbst (platform/display.h, compose), wie
-// der GDI-Presenter unter Windows; anvil bekommt ein fertiges Bild in Fenstergröße und zeigt es 1:1. So gelten dieselben
-// Regeln für Faktor, Ränder und Breitbild wie unter Windows (HANDBUCH.md Abschnitte 4 bis 7).
+// Das Fenster der Engine auf macOS: ein dünner Adapter auf re::sdl::Window (anvil::sdl: SDL2, Tasten,
+// Alt/Option/Cmd+Enter, Hintergrundmodus). Skalieren, Ränder und das Menü darüber rechnet die Engine selbst
+// (platform/display.h, compose), wie der GDI-Presenter unter Windows; anvil bekommt ein fertiges Bild in Fenstergröße
+// und zeigt es 1:1. So gelten dieselben Regeln für Faktor, Ränder und Breitbild wie unter Windows (HANDBUCH.md
+// Abschnitte 4 bis 7).
 #include <SDL.h>
 
 #include <algorithm>
@@ -29,13 +30,15 @@ Window::Window(const WindowOptions& options) : options_(options) {
         ch = kSnesHeight * k;
     }
     std::optional<re::Rect> tile;
-    if (options.bounds) tile = re::Rect{options.bounds->x, options.bounds->y, options.bounds->x + options.bounds->w,
-                                        options.bounds->y + options.bounds->h};
+    if (options.bounds)
+        tile = re::Rect{options.bounds->x, options.bounds->y, options.bounds->x + options.bounds->w,
+                        options.bounds->y + options.bounds->h};
     sdl_ = std::make_unique<re::sdl::Window>(narrow(options.title), cw, ch, tile ? &*tile : nullptr, kBackgroundEnv);
     sdl_->set_escape_closes(false);  // Esc öffnet das Menü der Entwicklerplätze, es beendet nichts
     sdl_->set_presentation(true, false);
     plan_ = show_plan(options.visible, background_mode(), options.spectator);
-    if (plan_ == ShowPlan::Hidden && !background_mode()) SDL_HideWindow(static_cast<SDL_Window*>(sdl_->native_handle()));
+    if (plan_ == ShowPlan::Hidden && !background_mode())
+        SDL_HideWindow(static_cast<SDL_Window*>(sdl_->native_handle()));
     if (options.start_mode != DisplayMode::Window) set_mode(options.start_mode);
 }
 
@@ -54,8 +57,8 @@ std::string Window::renderer() const {
 }
 
 bool Window::modes_allowed() const {
-    // Im Hintergrundmodus nie Vollbild (Abschnitt 18); unsichtbare Testfenster dürfen es durchspielen (anvil merkt es sich
-    // dann nur).
+    // Im Hintergrundmodus nie Vollbild (Abschnitt 18); unsichtbare Testfenster dürfen es durchspielen (anvil merkt es
+    // sich dann nur).
     if (options_.spectator) return false;
     return !background_mode() || (options_.test_modes && plan_ == ShowPlan::Hidden);
 }

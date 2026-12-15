@@ -1,8 +1,9 @@
 #pragma once
-// Einstellungsdateien (evermore.ini, launcher.ini): Abschnitt, Schlüssel, Wert. Unter Windows sitzt GetPrivateProfileString
-// dahinter (ini_win32.cpp), sonst ein kleiner Leser mit denselben Regeln (ini_posix.cpp): Abschnitte und Schlüssel ohne
-// Rücksicht auf Groß- und Kleinschreibung, Werte ohne Leerzeichen am Rand und ohne ein Paar Anführungszeichen, Zeilen mit
-// ; oder # am Anfang sind Kommentare. Schreiben ändert nur die eine Zeile, unbekannte Schlüssel und Kommentare bleiben.
+// Einstellungsdateien (evermore.ini, launcher.ini): Abschnitt, Schlüssel, Wert. Unter Windows sitzt
+// GetPrivateProfileString dahinter (ini_win32.cpp), sonst ein kleiner Leser mit denselben Regeln (ini_posix.cpp):
+// Abschnitte und Schlüssel ohne Rücksicht auf Groß- und Kleinschreibung, Werte ohne Leerzeichen am Rand und ohne ein
+// Paar Anführungszeichen, Zeilen mit ; oder # am Anfang sind Kommentare. Schreiben ändert nur die eine Zeile,
+// unbekannte Schlüssel und Kommentare bleiben.
 #include <string>
 
 namespace evermore {

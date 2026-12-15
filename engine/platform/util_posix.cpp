@@ -4,8 +4,8 @@
 
 #include <chrono>
 #include <cstdlib>
-#include <thread>
 #include <limits>
+#include <thread>
 
 #include "platform/win32_util.h"
 #include "re/sdl/window.h"

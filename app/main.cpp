@@ -166,8 +166,7 @@ int play(const Options& o, game::Session* session) {
             break;
         wait_for_message(16);
     }
-    if (!background_mode())
-        ini_write(ini, L"display", L"mode", display_mode_name(window.mode()));
+    if (!background_mode()) ini_write(ini, L"display", L"mode", display_mode_name(window.mode()));
     return 0;
 }
 

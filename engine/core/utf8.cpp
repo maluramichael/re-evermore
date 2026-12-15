@@ -57,8 +57,10 @@ std::wstring widen(std::string_view utf8) {
         bool ok = i + static_cast<std::size_t>(extra) < utf8.size();
         for (int k = 1; ok && k <= extra; ++k) {
             const auto b = static_cast<unsigned char>(utf8[i + static_cast<std::size_t>(k)]);
-            if ((b & 0xC0) != 0x80) ok = false;
-            else cp = (cp << 6) | (b & 0x3Fu);
+            if ((b & 0xC0) != 0x80)
+                ok = false;
+            else
+                cp = (cp << 6) | (b & 0x3Fu);
         }
         if (!ok || cp > 0x10FFFF || (cp >= 0xD800 && cp <= 0xDFFF)) {
             w += L'\uFFFD';

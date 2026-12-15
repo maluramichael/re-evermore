@@ -1,9 +1,10 @@
 #pragma once
-// Fenster der Engine (Win32 in window.cpp, macOS auf anvil::sdl in window_sdl.cpp): Hintergrundmodus (HANDBUCH.md Abschnitt 18), Startgröße nach Abschnitt 4 (größtes ganzes
-// Vielfaches der SNES-Fläche 256x224, das samt Rahmen auf die Arbeitsfläche passt), Ausgabe über Direct3D 9 mit
-// GDI als Rückfall (über die Schnittstelle platform/presenter, Abschnitt 3), Skalierung und Ränder nach Abschnitt 5
-// und 6, Fenster, randlos und exklusives Vollbild mit Alt+Enter nach Abschnitt 7. Auf macOS gibt es kein Direct3D und kein
-// exklusives Vollbild: das Fenster rechnet das Bild selbst (platform/display.h, compose) und lässt es von anvil::sdl zeigen.
+// Fenster der Engine (Win32 in window.cpp, macOS auf anvil::sdl in window_sdl.cpp): Hintergrundmodus (HANDBUCH.md
+// Abschnitt 18), Startgröße nach Abschnitt 4 (größtes ganzes Vielfaches der SNES-Fläche 256x224, das samt Rahmen auf
+// die Arbeitsfläche passt), Ausgabe über Direct3D 9 mit GDI als Rückfall (über die Schnittstelle platform/presenter,
+// Abschnitt 3), Skalierung und Ränder nach Abschnitt 5 und 6, Fenster, randlos und exklusives Vollbild mit Alt+Enter
+// nach Abschnitt 7. Auf macOS gibt es kein Direct3D und kein exklusives Vollbild: das Fenster rechnet das Bild selbst
+// (platform/display.h, compose) und lässt es von anvil::sdl zeigen.
 #include <array>
 #include <memory>
 #include <optional>
@@ -114,10 +115,11 @@ public:
     void set_mode(DisplayMode mode);
     int toggles() const { return toggles_; }  // wie oft Alt+Enter umgeschaltet hat
 
-    // Tastenzustand aus WM_KEYDOWN/WM_KEYUP (macOS: SDL-Tasten); Fokusverlust löscht alle Tasten, Alt+Enter setzt keine.
+    // Tastenzustand aus WM_KEYDOWN/WM_KEYUP (macOS: SDL-Tasten); Fokusverlust löscht alle Tasten, Alt+Enter setzt
+    // keine.
     bool key_down(int vk) const;
-    // Eine Taste so drücken oder loslassen, als käme sie von der Tastatur (Testkanal -keys, game/input.h): unter Windows
-    // als WM_KEYDOWN/WM_KEYUP (F10 als Systemtaste), der Tastenzustand stimmt danach sofort.
+    // Eine Taste so drücken oder loslassen, als käme sie von der Tastatur (Testkanal -keys, game/input.h): unter
+    // Windows als WM_KEYDOWN/WM_KEYUP (F10 als Systemtaste), der Tastenzustand stimmt danach sofort.
     void post_key(int vk, bool down);
 
 private:

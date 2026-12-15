@@ -30,8 +30,8 @@ Cf<CTLineRef> make_line(CTFontRef font, std::string_view text) {
     // Ohne diesen Schlüssel zeichnet CoreText schwarz statt in der Füllfarbe des Kontexts.
     const void* keys[] = {kCTFontAttributeName, kCTForegroundColorFromContextAttributeName};
     const void* values[] = {font, kCFBooleanTrue};
-    const Cf<CFDictionaryRef> attrs(CFDictionaryCreate(nullptr, keys, values, 2, &kCFTypeDictionaryKeyCallBacks,
-                                                       &kCFTypeDictionaryValueCallBacks));
+    const Cf<CFDictionaryRef> attrs(
+        CFDictionaryCreate(nullptr, keys, values, 2, &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks));
     const Cf<CFAttributedStringRef> attributed(CFAttributedStringCreate(nullptr, str.get(), attrs.get()));
     if (!attributed) return {};
     return Cf<CTLineRef>(CTLineCreateWithAttributedString(attributed.get()));
@@ -43,8 +43,9 @@ struct TextPainter::Font {
     CTFontRef font;
 
     Font(int height, Weight weight, const wchar_t*)
-        : font(CTFontCreateUIFontForLanguage(weight == Weight::Bold ? kCTFontUIFontEmphasizedSystem : kCTFontUIFontSystem,
-                                             static_cast<CGFloat>(height), nullptr)) {}
+        : font(CTFontCreateUIFontForLanguage(
+              weight == Weight::Bold ? kCTFontUIFontEmphasizedSystem : kCTFontUIFontSystem,
+              static_cast<CGFloat>(height), nullptr)) {}
     ~Font() {
         if (font) CFRelease(font);
     }

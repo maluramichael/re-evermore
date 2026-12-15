@@ -6,8 +6,8 @@
 
 #include "core/strings.h"
 #include "core/utf8.h"
-#include "platform/win32_util.h"
 #include "platform/ini.h"
+#include "platform/win32_util.h"
 
 namespace evermore::game {
 namespace {
@@ -219,7 +219,8 @@ std::optional<KeyScript> KeyScript::parse(std::string_view text, std::string& er
 }
 
 void KeyScript::send(const std::function<void(int vk, bool down)>& post, int frame) {
-    for (; next_ < events_.size() && events_[next_].frame <= frame; ++next_) post(events_[next_].vk, events_[next_].down);
+    for (; next_ < events_.size() && events_[next_].frame <= frame; ++next_)
+        post(events_[next_].vk, events_[next_].down);
 }
 
 }  // namespace evermore::game
