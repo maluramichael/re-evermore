@@ -2,10 +2,14 @@
 // Das Gegenstück zu den Win32-Fenstertests in test_window.cpp (Fensternachrichten, Taskleiste), die dort nur unter
 // Windows laufen.
 #include <algorithm>
+#include <chrono>
+#include <cstdio>
+#include <filesystem>
 #include <string>
 
 #include "check.h"
 #include "gfx/image.h"
+#include "gfx/png.h"
 #include "os_compat.h"
 #include "platform/screen_mode.h"
 #include "platform/window.h"
@@ -37,6 +41,17 @@ EVERMORE_TEST(window_sdl_present_offscreen) {
     w.present(frame);
     Image got;
     check(w.read_back(got), "Fensterbild ausgelesen");
+    // Zum Ansehen: ein echtes Spielbild (vom Autopiloten, falls der Lauf es neben dem Testprogramm abgelegt hat).
+    Image real;
+    std::string err;
+    if (load_png((std::filesystem::path(evermore::test::exe_dir()) / "autopilot" / "02-labor.png").wstring(), real, err)) {
+        w.present(real);
+        Image shown;
+        if (w.read_back(shown))
+            save_png(shown, (std::filesystem::path(evermore::test::exe_dir()) / "window-sdl-spielbild.png").wstring());
+        w.present(frame);
+        w.read_back(got);
+    }
     // Die Zeichenfläche hat echte Pixel: auf Retina doppelt so viele wie die Punkte der Fenstergröße.
     const Size cs = w.client_size();
     const Rect r = w.image_rect();
@@ -48,6 +63,8 @@ EVERMORE_TEST(window_sdl_present_offscreen) {
               got.at(r.x - 1, cs.h / 2) == 0xFF000000u,
           "Pixelprobe im Bild und schwarzer Rand");
     check(!IsWindowVisible(w.hwnd()), "Testfenster bleibt unsichtbar");
+    // Das Fensterbild zum Ansehen neben dem Testprogramm.
+    save_png(got, (std::filesystem::path(evermore::test::exe_dir()) / "window-sdl.png").wstring());
 }
 
 EVERMORE_TEST(window_sdl_keys_posted_are_seen_and_released) {
@@ -81,4 +98,22 @@ EVERMORE_TEST(window_sdl_modes_in_background_stay_hidden) {
     w.set_mode(DisplayMode::Window);
     w.pump();
     check(w.mode() == DisplayMode::Window, "zurück ins Fenster");
+}
+
+// Kosten eines Bildes auf der CPU (Skalieren, Ränder, SDL): nur zur Ansicht, kein Grenzwert (der Takt ist 16,7 ms).
+EVERMORE_TEST(window_sdl_present_cost) {
+    WindowOptions o;
+    o.visible = false;
+    o.client_w = 1024;  // Punkte; auf Retina doppelt so viele Pixel
+    o.client_h = 896;
+    Window w(o);
+    const Image frame = gradient_frame();
+    constexpr int kFrames = 60;
+    const auto t0 = std::chrono::steady_clock::now();
+    for (int i = 0; i < kFrames; ++i) w.present(frame);
+    const double ms =
+        std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count() / kFrames;
+    const Size cs = w.client_size();
+    std::printf("     Bild %dx%d: %.2f ms je present\n", cs.w, cs.h, ms);
+    check(cs.w > 0 && ms > 0, "present gemessen");
 }

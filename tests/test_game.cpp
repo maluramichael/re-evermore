@@ -40,6 +40,7 @@
 #include "platform/window.h"
 #include "rom/rom_check.h"
 #include "save/sram.h"
+#include "post_keys.h"
 #include "support.h"
 
 using namespace evermore;

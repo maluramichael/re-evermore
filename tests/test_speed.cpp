@@ -24,6 +24,7 @@
 #include "game/startup.h"
 #include "game_support.h"
 #include "platform/window.h"
+#include "post_keys.h"
 #include "support.h"
 
 using namespace evermore;

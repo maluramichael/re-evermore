@@ -16,17 +16,9 @@
 #include <string>
 #include <vector>
 
-#include <functional>
-
-#include "platform/window.h"
 #include "scene/sound_command.h"
 
 namespace evermore::test {
-
-// Ziel für KeyScript::send: die Tasten gehen als Nachricht an das (unsichtbare) Fenster.
-inline std::function<void(int, bool)> post_to(Window& window) {
-    return [&window](int vk, bool down) { window.post_key(vk, down); };
-}
 
 // Eingaben und Bildnummern, eine Regel für alle Tests: Ein Szenenschritt ab Bild F (Scene::step, Flow::step,
 // BootScene::step) verarbeitet die Tasten, die das Spiel in der Austastlücke nach Bild F liest; danach zeigt die
