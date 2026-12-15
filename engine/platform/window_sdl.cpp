@@ -34,8 +34,10 @@ Window::Window(const WindowOptions& options) : options_(options) {
         tile = re::Rect{options.bounds->x, options.bounds->y, options.bounds->x + options.bounds->w,
                         options.bounds->y + options.bounds->h};
     sdl_ = std::make_unique<re::sdl::Window>(narrow(options.title), cw, ch, tile ? &*tile : nullptr, kBackgroundEnv);
-    sdl_->set_escape_closes(false);  // Esc öffnet das Menü der Entwicklerplätze, es beendet nichts
-    sdl_->set_presentation(true, false);
+    constexpr bool kEscapeClosesWindow = false;  // Esc öffnet das Menü der Entwicklerplätze, es beendet nichts
+    constexpr bool kIntegerScale = true, kBlur = false;  // fertiges Bild 1:1, das Skalieren macht compose
+    sdl_->set_escape_closes(kEscapeClosesWindow);
+    sdl_->set_presentation(kIntegerScale, kBlur);
     plan_ = show_plan(options.visible, background_mode(), options.spectator);
     if (plan_ == ShowPlan::Hidden && !background_mode())
         SDL_HideWindow(static_cast<SDL_Window*>(sdl_->native_handle()));
@@ -73,29 +75,6 @@ void Window::set_mode(DisplayMode mode) {
 
 Size Window::client_size() const {
     return {sdl_->width(), sdl_->height()};
-}
-
-int Window::wide_width() const {
-    const int cw = sdl_->width(), ch = sdl_->height();
-    if (cw <= 0 || ch <= 0) return kSnesWidth;
-    const float s = display_scale(cw, ch, kSnesWidth, kSnesHeight, options_.integer_scale, options_.allow_crop);
-    return s > 0 ? std::max(kSnesWidth, static_cast<int>(static_cast<float>(cw) / s)) : kSnesWidth;
-}
-
-void Window::set_border(BorderMode border) {
-    options_.border = border;
-    redraw();
-}
-
-void Window::set_integer_scale(bool on) {
-    options_.integer_scale = on;
-    redraw();
-}
-
-void Window::present(const Image& image, const Image* overlay) {
-    image_ = image;
-    overlay_ = overlay ? *overlay : Image();
-    redraw();
 }
 
 void Window::redraw() {

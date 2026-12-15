@@ -201,10 +201,6 @@ EVERMORE_TEST(game_key_script_through_window) {
     check(script->done() && !IsWindowVisible(w.hwnd()), "alles gesendet, Fenster unsichtbar");
     // F10 schickt die Tastatur als Systemtaste (WM_SYSKEYDOWN); der Testkanal genauso, das Fenster setzt die Taste
     // und gibt sie nicht an DefWindowProc (dort öffnete F10 die Menüleiste und hielte die Schleife an).
-#ifdef _WIN32
-    check(is_plain_f10(VK_F10, 1) && !is_plain_f10(VK_F10, 1 << 29) && !is_plain_f10(VK_F4, 1 << 29),
-          "F10 ohne Alt bleibt beim Fenster, Alt+F10 und Alt+F4 gehen an DefWindowProc");
-#endif
     auto f10 = KeyScript::parse("10:F10:2", err);
     if (!f10) return check(false, "-keys 10:F10:2 gelesen: " + err);
     f10->send(evermore::test::post_to(w), 10);

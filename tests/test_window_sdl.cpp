@@ -19,6 +19,8 @@ using evermore::test::check;
 
 namespace {
 
+constexpr bool kDown = true, kUp = false;
+
 Image gradient_frame() {
     Image img(256, 224);
     for (int y = 0; y < img.height; ++y)
@@ -76,12 +78,12 @@ EVERMORE_TEST(window_sdl_keys_posted_are_seen_and_released) {
     o.client_h = 448;
     Window w(o);
     check(!w.key_down(VK_RETURN) && !w.key_down(VK_F10), "zuerst keine Taste unten");
-    w.post_key(VK_RETURN, true);
-    w.post_key(VK_F10, true);
+    w.post_key(VK_RETURN, kDown);
+    w.post_key(VK_F10, kDown);
     check(w.key_down(VK_RETURN) && w.key_down(VK_F10) && !w.key_down(VK_ESCAPE), "gedrückte Tasten sind unten");
     w.pump();
     check(w.key_down(VK_RETURN) && w.key_down(VK_F10), "ein pump() löscht gesetzte Tasten nicht");
-    w.post_key(VK_RETURN, false);
+    w.post_key(VK_RETURN, kUp);
     check(!w.key_down(VK_RETURN) && w.key_down(VK_F10), "losgelassen: nur diese Taste oben");
     check(!w.closed(), "Escape und Tasten schließen das Fenster nicht");
 }

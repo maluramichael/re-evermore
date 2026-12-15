@@ -448,3 +448,10 @@ EVERMORE_TEST(window_overlay_is_blended_over_the_scaled_picture) {
     check(differing == 0,
           "Direct3D und Software-Referenz höchstens um 1 je Kanal verschieden (" + std::to_string(differing) + ")");
 }
+
+// F10 ohne Alt kommt als Systemtaste (WM_SYSKEYDOWN); das Fenster behandelt sie selbst und gibt sie nicht an
+// DefWindowProc (dort öffnete F10 die Menüleiste und hielte die Schleife an).
+EVERMORE_TEST(window_plain_f10_stays_with_the_window) {
+    check(is_plain_f10(VK_F10, 1) && !is_plain_f10(VK_F10, 1 << 29) && !is_plain_f10(VK_F4, 1 << 29),
+          "F10 ohne Alt bleibt beim Fenster, Alt+F10 und Alt+F4 gehen an DefWindowProc");
+}

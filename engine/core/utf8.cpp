@@ -18,12 +18,12 @@ std::wstring widen(std::string_view utf8) {
     return w;
 }
 
-std::string narrow(std::wstring_view utf16) {
-    if (utf16.empty()) return {};
-    const int len = static_cast<int>(utf16.size());
-    const int n = WideCharToMultiByte(CP_UTF8, 0, utf16.data(), len, nullptr, 0, nullptr, nullptr);
+std::string narrow(std::wstring_view wide) {
+    if (wide.empty()) return {};
+    const int len = static_cast<int>(wide.size());
+    const int n = WideCharToMultiByte(CP_UTF8, 0, wide.data(), len, nullptr, 0, nullptr, nullptr);
     std::string s(static_cast<std::size_t>(n), '\0');
-    WideCharToMultiByte(CP_UTF8, 0, utf16.data(), len, s.data(), n, nullptr, nullptr);
+    WideCharToMultiByte(CP_UTF8, 0, wide.data(), len, s.data(), n, nullptr, nullptr);
     return s;
 }
 // NOLINTEND(bugprone-suspicious-stringview-data-usage)
