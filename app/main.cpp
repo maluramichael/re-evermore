@@ -4,7 +4,9 @@
 // Protokoll: evermore.log neben der Exe. Der Anzeigemodus beim Beenden (Alt+Enter) steht in evermore.ini daneben
 // und gilt beim nächsten Start, wenn -mode fehlt.
 
+#include <algorithm>
 #include <chrono>
+#include <cwctype>
 #include <exception>
 #include <filesystem>
 #include <memory>
@@ -175,9 +177,25 @@ std::wstring rom_from_launcher_ini() {
     return ini_read(exe_file(L"launcher.ini"), L"launcher", L"rom");
 }
 
+// Ohne -rom und ohne launcher.ini: die erste ROM-Datei (.sfc, .smc) im Ordner der Exe, in Namensreihenfolge. So startet
+// ./evermore ohne Argumente (macOS, kein Launcher).
+std::wstring rom_next_to_exe() {
+    std::vector<std::filesystem::path> found;
+    std::error_code ec;
+    for (std::filesystem::directory_iterator it(exe_dir(), ec), end; !ec && it != end; it.increment(ec)) {
+        std::wstring ext = it->path().extension().wstring();
+        for (wchar_t& c : ext) c = static_cast<wchar_t>(std::towlower(static_cast<wint_t>(c)));
+        if ((ext == L".sfc" || ext == L".smc") && it->is_regular_file(ec)) found.push_back(it->path());
+    }
+    if (found.empty()) return {};
+    std::sort(found.begin(), found.end());
+    return found.front().wstring();
+}
+
 int run(const Options& given) {
     Options o = given;
     if (o.rom.empty() && !o.version && !o.help) o.rom = rom_from_launcher_ini();
+    if (o.rom.empty() && !o.version && !o.help) o.rom = rom_next_to_exe();
     if (o.version) {
         log_line("re-evermore " EVERMORE_VERSION);
         return 0;

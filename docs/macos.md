@@ -18,10 +18,10 @@ Spieldaten liegen nie im Repo. Die ROM (`Secret of Evermore (Europe).sfc`, SHA1 
 ```
 mkdir -p ~/Games/evermore
 cp .local/bin-mac/evermore ~/Games/evermore/
-cd ~/Games/evermore && ./evermore -rom "Secret of Evermore (Europe).sfc"
+cd ~/Games/evermore && ./evermore
 ```
 
-Ohne `-rom` liest die Engine den Pfad aus `launcher.ini` (`[launcher] rom=`) neben dem Programm. `evermore.ini` und `evermore.log` entstehen im selben Ordner. Alle Startschalter (`./evermore -help`) gelten wie unter Windows, `-background` oder `EVERMORE_BACKGROUND=1` startet ohne sichtbares Fenster und ohne Ton.
+Ohne `-rom` nimmt die Engine die ROM aus `launcher.ini` (`[launcher] rom=`) neben dem Programm, sonst die erste `.sfc` oder `.smc` im Programmordner. Also reicht `cd ~/Games/evermore && ./evermore`. `evermore.ini` und `evermore.log` entstehen im selben Ordner. Alle Startschalter (`./evermore -help`) gelten wie unter Windows, `-background` oder `EVERMORE_BACKGROUND=1` startet ohne sichtbares Fenster und ohne Ton.
 
 Der Testlauf `evermore_test <rom-ordner>` nimmt Orakeldaten aus Nachbarordnern des ROM-Ordners (`<rom-ordner>/../oracle`, `../ppu-dumps`, `../title` und so weiter, oder die Umgebungsvariablen aus `tests/support.h`). Kopiert man sie von einem Windows-Rechner, muss man die Textdateien auf LF umstellen (`sed -i '' $'s/\r$//'`), die Tests lesen sie ohne Windows-Textmodus.
 
