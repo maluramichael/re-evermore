@@ -1,6 +1,6 @@
 #include "support.h"
 
-#include <windows.h>
+#include "os_compat.h"
 
 #include <cstdio>
 #include <fstream>

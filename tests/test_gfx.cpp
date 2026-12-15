@@ -1,7 +1,7 @@
 // Renderer mit synthetischen Bildern (ohne Spieldaten, läuft auch auf GitHub): Farbumrechnung, Austastung,
 // Kachel und Scrollen, OBJ über BG, Farbmathematik, Fenster, Overscan, PNG über WIC. Das Verhalten selbst ist an
 // Mesen-Abzügen geprüft (test_gfx_dump.cpp); diese Fälle halten die Grundlagen fest, wenn keine Abzüge da sind.
-#include <windows.h>
+#include "os_compat.h"
 
 #include <cstdio>
 #include <string>

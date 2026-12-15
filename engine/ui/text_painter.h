@@ -1,6 +1,6 @@
 #pragma once
-// Saubere Schrift für das Menü in Fensterauflösung (#3769): Text über GDI (Systemschrift, geglättet) in ein Bild mit
-// Alpha gezeichnet. Die Pixelschrift des Spiels bleibt im Spielbild; das Menü ist eine eigene Ebene und wächst mit dem
+// Saubere Schrift für das Menü in Fensterauflösung (#3769): Text über GDI (macOS: CoreText; Systemschrift, geglättet) in
+// ein Bild mit Alpha gezeichnet. Die Pixelschrift des Spiels bleibt im Spielbild; das Menü ist eine eigene Ebene und wächst mit dem
 // UI-Maßstab.
 #include <cstdint>
 #include <memory>
@@ -28,8 +28,8 @@ public:
     void draw(Image& dst, Point at, std::string_view text, std::uint32_t argb) const;
 
 private:
-    struct Gdi;  // GDI-Gerätekontext und Schrift, räumt sich selbst auf
-    std::shared_ptr<const Gdi> gdi_;
+    struct Font;  // Windows: GDI-Gerätekontext und Schrift, macOS: CTFont; räumt sich selbst auf
+    std::shared_ptr<const Font> font_;
     int height_;
 };
 

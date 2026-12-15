@@ -3,7 +3,6 @@
 // Exitcodes: 0 ok, 1 Fehler, 2 ROM unbekannt oder nicht unterstützt, 3 ROM fehlt oder nicht lesbar.
 // Protokoll: evermore.log neben der Exe. Der Anzeigemodus beim Beenden (Alt+Enter) steht in evermore.ini daneben
 // und gilt beim nächsten Start, wenn -mode fehlt.
-#include <windows.h>
 
 #include <chrono>
 #include <exception>
@@ -21,6 +20,7 @@
 #include "game/session.h"
 #include "gfx/room_ppu.h"
 #include "options.h"
+#include "platform/ini.h"
 #include "platform/win32_util.h"
 #include "platform/window.h"
 #include "re/mem_limit.h"
@@ -36,7 +36,7 @@ namespace {
 // Abschnitte 18 und 31).
 void report(const std::string& text, bool quiet = false) {
     log_line(text);
-    if (!quiet && !background_mode()) MessageBoxW(nullptr, widen(text).c_str(), L"re-evermore", MB_OK | MB_ICONWARNING);
+    if (!quiet && !background_mode()) show_message(widen(text));
 }
 
 // -shot ohne -shot-at und -shots: die ganze Karte über die PPU, Ausschnitt für Ausschnitt.
@@ -126,9 +126,7 @@ game::SessionOptions session_options(const Options& o, std::vector<std::uint8_t>
     // -lang, sonst die im Menü gewählte Sprache (evermore.ini [game] language), nur im Fenster.
     s.language = o.lang;
     if (s.language.empty() && !background_mode()) {
-        wchar_t saved[16] = {};
-        GetPrivateProfileStringW(L"game", L"language", L"", saved, 16, (exe_dir() + L"\\evermore.ini").c_str());
-        s.language = narrow(saved);
+        s.language = narrow(ini_read(exe_file(L"evermore.ini"), L"game", L"language"));
     }
     // Standard: Film überspringen; unbeaufsichtigte Läufe spielen wie das Original (Tests, Galerie). Aufnahmen zählen
     // Bilder des Ablaufs und überspringen nie, auch nicht mit -skipintro on (der Launcher gibt es mit).
@@ -147,9 +145,8 @@ game::SessionOptions session_options(const Options& o, std::vector<std::uint8_t>
 
 // Fenster auf, spielen (ohne ROM nur das leere Fenster) und den Anzeigemodus merken.
 int play(const Options& o, game::Session* session) {
-    const std::wstring ini = exe_dir() + L"\\evermore.ini";
-    wchar_t saved[32] = {};
-    GetPrivateProfileStringW(L"display", L"mode", L"window", saved, 32, ini.c_str());
+    const std::wstring ini = exe_file(L"evermore.ini");
+    const std::wstring saved = ini_read(ini, L"display", L"mode", L"window");
     const DisplayMode mode = o.mode.value_or(parse_display_mode(saved).value_or(DisplayMode::Window));
     WindowOptions wo;
     wo.border = o.border;
@@ -165,19 +162,17 @@ int play(const Options& o, game::Session* session) {
         if (o.quit_after >= 0 &&
             std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count() >= o.quit_after)
             break;
-        MsgWaitForMultipleObjects(0, nullptr, FALSE, 16, QS_ALLINPUT);
+        wait_for_message(16);
     }
     if (!background_mode())
-        WritePrivateProfileStringW(L"display", L"mode", display_mode_name(window.mode()), ini.c_str());
+        ini_write(ini, L"display", L"mode", display_mode_name(window.mode()));
     return 0;
 }
 
 // Ohne -rom die ROM, die der Launcher gewählt hat (launcher.ini neben der Exe, [launcher] rom): ein Doppelklick auf
 // evermore.exe zeigt sonst nur ein schwarzes Fenster.
 std::wstring rom_from_launcher_ini() {
-    wchar_t buf[MAX_PATH] = {};
-    GetPrivateProfileStringW(L"launcher", L"rom", L"", buf, MAX_PATH, (exe_dir() + L"\\launcher.ini").c_str());
-    return buf;
+    return ini_read(exe_file(L"launcher.ini"), L"launcher", L"rom");
 }
 
 int run(const Options& given) {
@@ -208,16 +203,20 @@ int run(const Options& given) {
 
 }  // namespace
 
+#ifdef _WIN32
 int WINAPI wWinMain(HINSTANCE, HINSTANCE, LPWSTR, int) {
+#else
+int main() {  // die Kommandozeile liest command_line_args
+#endif
     const auto args = command_line_args();
     if (!args) {
-        log_open(exe_dir() + L"\\evermore.log");
+        log_open(exe_file(L"evermore.log"));
         report("Command line could not be read");
         return 1;
     }
     const Options o = parse_options(*args);
     if (o.background) set_background_mode(true);
-    log_open(exe_dir() + L"\\evermore.log");
+    log_open(exe_file(L"evermore.log"));
     log_line("re-evermore " EVERMORE_VERSION);
     if (!o.error.empty()) {
         report("Command line: " + narrow(o.error), o.showcase);

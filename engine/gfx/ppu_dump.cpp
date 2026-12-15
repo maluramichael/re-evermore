@@ -10,6 +10,8 @@
 #include <type_traits>
 #include <vector>
 
+#include "core/file_open.h"
+
 #include "core/bytes.h"
 #include "core/utf8.h"
 
@@ -21,8 +23,8 @@ struct FileCloser {
 };
 
 bool read_file(const std::wstring& path, std::vector<std::uint8_t>& out) {
-    FILE* raw = nullptr;
-    if (_wfopen_s(&raw, path.c_str(), L"rb") != 0 || !raw) return false;
+    FILE* raw = open_file(path, L"rb");
+    if (!raw) return false;
     const std::unique_ptr<FILE, FileCloser> f(raw);
     std::fseek(f.get(), 0, SEEK_END);
     const long n = std::ftell(f.get());
@@ -105,7 +107,7 @@ bool load_ppu_dump(const std::wstring& dir, PpuState& out, std::string& error) {
     std::vector<std::uint8_t> regs;
     PpuState s;
     if (!load_ppu_memory(dir, s, error)) return false;
-    if (!read_file(dir + L"\\regs.txt", regs)) return error = "regs.txt fehlt", false;
+    if (!read_file(dir + L"/regs.txt", regs)) return error = "regs.txt fehlt", false;
     if (!parse_ppu_regs(std::string(regs.begin(), regs.end()), s.regs, error)) return false;
     out = std::move(s);
     return true;
@@ -113,11 +115,11 @@ bool load_ppu_dump(const std::wstring& dir, PpuState& out, std::string& error) {
 
 bool load_ppu_memory(const std::wstring& dir, PpuState& s, std::string& error) {
     std::vector<std::uint8_t> vram, cgram, oam;
-    if (!read_file(dir + L"\\vram.bin", vram) || vram.size() != 0x10000)
+    if (!read_file(dir + L"/vram.bin", vram) || vram.size() != 0x10000)
         return error = "vram.bin fehlt oder hat nicht 64 KB: " + narrow(dir), false;
-    if (!read_file(dir + L"\\cgram.bin", cgram) || cgram.size() != 512)
+    if (!read_file(dir + L"/cgram.bin", cgram) || cgram.size() != 512)
         return error = "cgram.bin fehlt oder hat nicht 512 Byte", false;
-    if (!read_file(dir + L"\\oam.bin", oam) || oam.size() != 544)
+    if (!read_file(dir + L"/oam.bin", oam) || oam.size() != 544)
         return error = "oam.bin fehlt oder hat nicht 544 Byte", false;
     s.vram = std::move(vram);
     for (std::size_t i = 0; i < 256; ++i) s.cgram[i] = read_u16(cgram, 2 * i);
@@ -170,7 +172,7 @@ bool load_oracle_checkpoint(const std::wstring& dir, PpuState& out, bool& static
     std::vector<std::uint8_t> raw;
     PpuState s;
     if (!load_ppu_memory(dir, s, error)) return false;
-    if (!read_file(dir + L"\\state.json", raw)) return error = "state.json fehlt", false;
+    if (!read_file(dir + L"/state.json", raw)) return error = "state.json fehlt", false;
     const std::string json(raw.begin(), raw.end());
     const std::string regs = json_object(json, "ppu_regs");
     if (regs.empty()) return error = "state.json ohne ppu_regs", false;

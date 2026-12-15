@@ -1,10 +1,14 @@
 #include "game/clock.h"
 
+#include <chrono>
 #include <cmath>
+#include <thread>
 
 namespace evermore::game {
 namespace {
+#ifdef _WIN32
 constexpr double kHundredNsPerMs = 10000.0;
+#endif
 }
 
 int logic_steps(bool paused, bool step_once, bool fast, int speed, int due) {
@@ -14,17 +18,25 @@ int logic_steps(bool paused, bool step_once, bool fast, int speed, int due) {
 }
 
 FrameClock::FrameClock(int hz) {
+#ifdef _WIN32
     LARGE_INTEGER f;
     QueryPerformanceFrequency(&f);
     freq_ = f.QuadPart;
+#else
+    freq_ = std::chrono::steady_clock::period::den / std::chrono::steady_clock::period::num;  // Takte je Sekunde
+#endif
     period_ = freq_ / (hz > 0 ? hz : kDefaultLogicHz);
     next_ = now() + period_;
 }
 
 long long FrameClock::now() const {
+#ifdef _WIN32
     LARGE_INTEGER t;
     QueryPerformanceCounter(&t);
     return t.QuadPart;
+#else
+    return static_cast<long long>(std::chrono::steady_clock::now().time_since_epoch().count());
+#endif
 }
 
 int FrameClock::due() {
@@ -43,6 +55,7 @@ double FrameClock::ms_to_next() const {
     return left > 0 ? 1000.0 * static_cast<double>(left) / static_cast<double>(freq_) : 0.0;
 }
 
+#ifdef _WIN32
 TickWaiter::TickWaiter() {
     // Den hochauflösenden Zeitgeber gibt es erst ab Windows 10 1803 (CreateWaitableTimerExW ab Vista): zur Laufzeit
     // suchen; sonst der einfache Zeitgeber, der auch unter Windows XP läuft.
@@ -68,5 +81,13 @@ void TickWaiter::wait(double ms) {
         MsgWaitForMultipleObjects(0, nullptr, FALSE, static_cast<DWORD>(std::ceil(ms)), QS_ALLINPUT);
     }
 }
+#else
+TickWaiter::TickWaiter() = default;
+TickWaiter::~TickWaiter() = default;
+
+void TickWaiter::wait(double ms) {
+    if (ms > 0) std::this_thread::sleep_for(std::chrono::duration<double, std::milli>(ms));
+}
+#endif
 
 }  // namespace evermore::game

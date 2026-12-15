@@ -4,6 +4,8 @@
 #include <memory>
 #include <mutex>
 
+#include "core/file_open.h"
+
 namespace evermore {
 namespace {
 
@@ -28,9 +30,7 @@ LogSink& sink() {
 void log_open(const std::wstring& path) {
     LogSink& s = sink();
     const std::lock_guard<std::mutex> lock(s.mutex);
-    FILE* f = nullptr;
-    if (_wfopen_s(&f, path.c_str(), L"wb") != 0) f = nullptr;
-    s.file.reset(f);
+    s.file.reset(open_file(path, L"wb"));
 }
 
 void log_line(const std::string& text) {

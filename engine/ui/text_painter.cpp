@@ -10,26 +10,26 @@
 
 namespace evermore::ui {
 
-struct TextPainter::Gdi {
+struct TextPainter::Font {
     HDC dc;
     HFONT font;
     HFONT old_font;
 
-    Gdi(int height, Weight weight, const wchar_t* face)
+    Font(int height, Weight weight, const wchar_t* face)
         : dc(CreateCompatibleDC(nullptr)),
           font(CreateFontW(-height, 0, 0, 0, weight == Weight::Bold ? FW_BOLD : FW_NORMAL, FALSE, FALSE, FALSE,
                            DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, ANTIALIASED_QUALITY,
                            DEFAULT_PITCH | FF_SWISS, face)),
           old_font(static_cast<HFONT>(SelectObject(dc, font))) {}
-    ~Gdi() {
+    ~Font() {
         SelectObject(dc, old_font);
         DeleteObject(font);
         DeleteDC(dc);
     }
-    Gdi(const Gdi&) = delete;
-    Gdi& operator=(const Gdi&) = delete;
-    Gdi(Gdi&&) = delete;
-    Gdi& operator=(Gdi&&) = delete;
+    Font(const Font&) = delete;
+    Font& operator=(const Font&) = delete;
+    Font(Font&&) = delete;
+    Font& operator=(Font&&) = delete;
 };
 
 namespace {
@@ -64,12 +64,12 @@ std::vector<std::uint8_t> render_coverage(HDC dc, const std::wstring& w, int tw,
 }  // namespace
 
 TextPainter::TextPainter(int height, Weight weight, const wchar_t* face)
-    : gdi_(std::make_shared<const Gdi>(height, weight, face)), height_(height) {}
+    : font_(std::make_shared<const Font>(height, weight, face)), height_(height) {}
 
 int TextPainter::width(std::string_view text) const {
     const std::wstring w = widen(text);
     SIZE size = {};
-    GetTextExtentPoint32W(gdi_->dc, w.c_str(), static_cast<int>(w.size()), &size);
+    GetTextExtentPoint32W(font_->dc, w.c_str(), static_cast<int>(w.size()), &size);
     return size.cx;
 }
 
@@ -77,7 +77,7 @@ void TextPainter::draw(Image& dst, Point at, std::string_view text, std::uint32_
     const std::wstring w = widen(text);
     const int tw = width(text) + 2, th = height_ + height_ / 2;
     if (w.empty() || tw <= 2) return;
-    const std::vector<std::uint8_t> coverage = render_coverage(gdi_->dc, w, tw, th);
+    const std::vector<std::uint8_t> coverage = render_coverage(font_->dc, w, tw, th);
     if (coverage.empty()) return;
     const std::uint32_t base_alpha = argb >> 24;
     for (int i = 0; i < tw * th; ++i) {

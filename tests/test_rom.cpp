@@ -1,5 +1,5 @@
 // ROM-Prüfung (engine/rom/rom_check): synthetisch ohne ROM, dazu die echten Fassungen, wenn sie da sind.
-#include <windows.h>
+#include "os_compat.h"
 
 #include <cstdio>
 #include <set>

@@ -200,7 +200,9 @@ bool Session::shoot(evermore::span<const int> frames, const std::function<bool(i
 void Session::run(Window& window, double quit_after) {
     // Erst hier: kopflose Läufe (-goto, -shots) spielen immer ein Logikbild je Durchlauf.
     game_->set_speed(speed_);
-    if (script_) game_->set_before_step([this, hwnd = window.hwnd()](int frame) { script_->send(hwnd, frame); });
+    if (script_) game_->set_before_step([this, &window](int frame) {
+        script_->send([&window](int vk, bool down) { window.post_key(vk, down); }, frame);
+    });
     FrameClock clock(logic_hz_);
     TickWaiter waiter;
     const auto begin = std::chrono::steady_clock::now();

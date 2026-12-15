@@ -137,7 +137,11 @@ void DevSlots::keep(int slot, Snapshot snap) {
 std::string local_time_text() {
     const std::time_t now = std::time(nullptr);
     std::tm t{};
+#ifdef _WIN32
     if (localtime_s(&t, &now) != 0) return "?";
+#else
+    if (localtime_r(&now, &t) == nullptr) return "?";
+#endif
     return evermore::format("{:04}-{:02}-{:02} {:02}:{:02}:{:02}", t.tm_year + 1900, t.tm_mon + 1, t.tm_mday, t.tm_hour,
                             t.tm_min, t.tm_sec);
 }

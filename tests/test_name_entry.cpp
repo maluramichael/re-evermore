@@ -7,7 +7,7 @@
 // Verglichen werden je Bild Register, CGRAM und OAM ab 2174 und das VRAM ab 2189: in 2174-2188 zeichnet das Spiel
 // Fenster und Texte so schnell, wie die CPU rechnet (Zwangsaustastung, unsichtbar), die Szene schreibt den Endstand
 // im ersten Bild.
-#include <windows.h>
+#include "os_compat.h"
 
 #include <algorithm>
 #include <cstdio>

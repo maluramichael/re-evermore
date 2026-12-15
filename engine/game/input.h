@@ -10,7 +10,7 @@
 //   b=K,Space
 //   start=Enter
 //   menu=F10
-#include <windows.h>
+#include "platform/os.h"
 
 #include <array>
 #include <cstdint>
@@ -62,14 +62,14 @@ KeyMap load_key_map(const std::wstring& ini, std::vector<std::string>& errors);
 std::optional<std::string> read_key_list(const std::filesystem::path& file, std::string& error);
 
 // Testkanal -keys "<bild>:<taste>[:<bilder>],...": die Taste geht am Anfang von Bild F (Bildnummer wie im Orakel)
-// herunter und nach <bilder> Bildern (Vorgabe 1) wieder hoch, als WM_KEYDOWN/WM_KEYUP an das Fenster, also über
-// denselben Weg wie echte Tasten (HANDBUCH.md Abschnitt 22). Beispiel: "2121:Enter,2300:Right:20".
+// herunter und nach <bilder> Bildern (Vorgabe 1) wieder hoch, über Window::post_key (unter Windows als WM_KEYDOWN/
+// WM_KEYUP an das Fenster), also über denselben Weg wie echte Tasten (HANDBUCH.md Abschnitt 22). Beispiel: "2121:Enter,2300:Right:20".
 class KeyScript {
 public:
     static std::optional<KeyScript> parse(std::string_view text, std::string& error);
-    // Schickt alle Nachrichten bis einschließlich Bild frame, die noch ausstehen (SendMessage: der Tastenzustand
-    // des Fensters stimmt danach sofort).
-    void send(HWND hwnd, int frame);
+    // Schickt alle Tastenwechsel bis einschließlich Bild frame, die noch ausstehen, an post (Window::post_key: der
+    // Tastenzustand des Fensters stimmt danach sofort).
+    void send(const std::function<void(int vk, bool down)>& post, int frame);
     bool done() const { return next_ >= events_.size(); }
 
 private:

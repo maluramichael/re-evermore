@@ -32,7 +32,7 @@
 #include <vector>
 #include "core/format.h"
 
-#include <windows.h>
+#include "os_compat.h"
 
 #include "check.h"
 #include "core/bytes.h"

@@ -18,7 +18,9 @@
 #include <cstdlib>
 #include <cstring>
 
+#ifdef _WIN32
 #include <windows.h>
+#endif
 
 namespace evermore {
 
@@ -26,14 +28,26 @@ namespace evermore {
 constexpr int kBackgroundPos = -32000;
 
 inline bool background_mode() {
+#ifdef _WIN32
     char buf[8] = {};
     const DWORD n = GetEnvironmentVariableA("EVERMORE_BACKGROUND", buf, sizeof(buf));
     return n > 0 && n < sizeof(buf) && std::strcmp(buf, "0") != 0;
+#else
+    const char* v = std::getenv("EVERMORE_BACKGROUND");
+    return v != nullptr && *v != '\0' && std::strcmp(v, "0") != 0;
+#endif
 }
 
 // Für -background: setzt die Variable im eigenen Prozess, Kindprozesse erben sie.
 inline void set_background_mode(bool on) {
+#ifdef _WIN32
     SetEnvironmentVariableA("EVERMORE_BACKGROUND", on ? "1" : nullptr);
+#elif defined(__APPLE__) || defined(__linux__)
+    if (on)
+        setenv("EVERMORE_BACKGROUND", "1", 1);
+    else
+        unsetenv("EVERMORE_BACKGROUND");
+#endif
 }
 
 }  // namespace evermore

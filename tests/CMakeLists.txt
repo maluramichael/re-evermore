@@ -1,18 +1,26 @@
 # evermore_test.exe <rom-ordner> [filter]: alle Testfälle. Fälle mit ROM-Daten (EVERMORE_TEST_DATA) laufen nur,
 # wenn im Ordner "Secret of Evermore (Europe).sfc" liegt, sonst gelten sie als übersprungen (HANDBUCH.md Abschnitt 13).
-add_executable(evermore_test main.cpp check.h support.cpp support.h test_core.cpp test_cpp17.cpp test_rom.cpp test_window.cpp test_app.cpp test_room.cpp
+add_executable(evermore_test main.cpp check.h support.cpp support.h test_core.cpp test_cpp17.cpp test_rom.cpp test_room.cpp
                test_gfx.cpp test_gfx_dump.cpp test_field.cpp
                test_title.cpp test_script.cpp test_intro.cpp test_text.cpp test_name_entry.cpp test_save.cpp test_game.cpp test_dev_slots.cpp game_support.cpp game_support.h test_e2e.cpp test_e2e_load.cpp test_e2e_dog.cpp e2e_run.cpp e2e_run.h test_playthrough.cpp test_escape.cpp test_flight.cpp e2e_compare.cpp e2e_compare.h e2e_trace.cpp e2e_trace.h test_e2e_units.cpp test_field_play.cpp
                test_sprite.cpp test_movement.cpp test_player.cpp
                test_combat.cpp test_fight.cpp test_death.cpp test_attacks.cpp probe_run.h fight_frames.h e2e_fight.cpp e2e_fight.h
                e2e_jungle.cpp e2e_jungle.h
                test_audio.cpp test_audio_slice.cpp test_audio_game.cpp audio_compare.cpp audio_compare.h audio_oracle.cpp audio_oracle.h
-               test_speed.cpp test_menu.cpp test_internal_menu.cpp test_menu_ui.cpp test_wide.cpp test_launcher.cpp test_autopilot.cpp
+               test_speed.cpp test_menu.cpp test_internal_menu.cpp test_menu_ui.cpp test_wide.cpp test_autopilot.cpp
                test_ring.cpp test_ring_oracle.cpp test_ring_field.cpp test_ring_pages.cpp ring_run.cpp ring_run.h
-               ${CMAKE_SOURCE_DIR}/app/options.cpp ${CMAKE_SOURCE_DIR}/launcher/settings.cpp)
+               ${CMAKE_SOURCE_DIR}/app/options.cpp)
+# Fenster-, Launcher- und Prozesstests brauchen Win32 (Fensternachrichten, Dialoge, CreateProcess).
+if(WIN32)
+  target_sources(evermore_test PRIVATE test_window.cpp test_app.cpp test_launcher.cpp ${CMAKE_SOURCE_DIR}/launcher/settings.cpp)
+else()
+  target_sources(evermore_test PRIVATE test_window_sdl.cpp)
+endif()
 target_include_directories(evermore_test PRIVATE ${CMAKE_SOURCE_DIR}/app ${CMAKE_SOURCE_DIR}/launcher)
 target_link_libraries(evermore_test PRIVATE evermore_testsupport anvil::core)  # re/leak_check.h
-set_target_properties(evermore_test PROPERTIES LINK_FLAGS "/SUBSYSTEM:CONSOLE,5.01 /LARGEADDRESSAWARE")
+if(MSVC)
+  set_target_properties(evermore_test PROPERTIES LINK_FLAGS "/SUBSYSTEM:CONSOLE,5.01 /LARGEADDRESSAWARE")
+endif()
 
 # Referenz-SPC700 aus LakeSnes (MIT, third_party/lakesnes) nur für den Ton-Test (tests/audio_oracle.cpp): führt den
 # echten Soundtreiber aus Mesen2-Abzügen aus. Nie in evermore.exe gelinkt.
@@ -20,5 +28,9 @@ enable_language(C)
 add_library(lakesnes_spc STATIC ${CMAKE_SOURCE_DIR}/third_party/lakesnes/spc.c ${CMAKE_SOURCE_DIR}/third_party/lakesnes/spc.h)
 target_include_directories(lakesnes_spc PUBLIC ${CMAKE_SOURCE_DIR}/third_party/lakesnes)
 # Fremdcode unverändert lassen: nur die Warnung zu impliziten int->uint8_t-Umwandlungen ausblenden, /W4 /WX bleibt.
-target_compile_options(lakesnes_spc PRIVATE /wd4244)
+if(MSVC)
+  target_compile_options(lakesnes_spc PRIVATE /wd4244)
+else()
+  target_compile_options(lakesnes_spc PRIVATE -w)
+endif()
 target_link_libraries(evermore_test PRIVATE lakesnes_spc)

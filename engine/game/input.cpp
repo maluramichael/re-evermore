@@ -7,6 +7,7 @@
 #include "core/strings.h"
 #include "core/utf8.h"
 #include "platform/win32_util.h"
+#include "platform/ini.h"
 
 namespace evermore::game {
 namespace {
@@ -162,17 +163,16 @@ KeyMap load_key_map(const std::wstring& ini, std::vector<std::string>& errors) {
     KeyMap m = KeyMap::defaults();
     for (const NamedPad& p : kNamedPads) {
         const std::wstring key(p.name.begin(), p.name.end());
-        wchar_t buf[128] = {};
-        if (!GetPrivateProfileStringW(L"keys", key.c_str(), L"", buf, 128, ini.c_str())) continue;
+        const std::wstring buf = ini_read(ini, L"keys", key.c_str());
+        if (buf.empty()) continue;
         std::string value;
-        for (const wchar_t* c = buf; *c; ++c) value += *c < 128 ? static_cast<char>(*c) : '?';
+        for (const wchar_t c : buf) value += c < 128 ? static_cast<char>(c) : '?';
         std::string error;
         if (!m.bind(p.pad, value, error)) errors.push_back("[keys] " + std::string(p.name) + ": " + error);
     }
-    wchar_t menu[128] = {};
-    if (GetPrivateProfileStringW(L"keys", L"menu", L"", menu, 128, ini.c_str())) {
+    if (const std::wstring menu = ini_read(ini, L"keys", L"menu"); !menu.empty()) {
         std::string name;
-        for (const wchar_t* c = menu; *c; ++c) name += *c < 128 ? static_cast<char>(*c) : '?';
+        for (const wchar_t c : menu) name += c < 128 ? static_cast<char>(c) : '?';
         if (const int vk = key_code(name); vk >= 0)
             m.set_menu(vk);
         else
@@ -218,16 +218,8 @@ std::optional<KeyScript> KeyScript::parse(std::string_view text, std::string& er
     return s;
 }
 
-void KeyScript::send(HWND hwnd, int frame) {
-    for (; next_ < events_.size() && events_[next_].frame <= frame; ++next_) {
-        const Event& e = events_[next_];
-        // lParam wie von der Tastatur: Bit 30 vorheriger Zustand, Bit 31 Übergang (beim Loslassen beide gesetzt).
-        const LPARAM lp = e.down ? 1 : static_cast<LPARAM>(0xC0000001u);
-        // F10 kommt von der Tastatur als Systemtaste (platform/window.h, is_plain_f10), also auch hier.
-        const bool sys = e.vk == VK_F10;
-        const UINT msg = e.down ? (sys ? WM_SYSKEYDOWN : WM_KEYDOWN) : (sys ? WM_SYSKEYUP : WM_KEYUP);
-        SendMessageW(hwnd, msg, static_cast<WPARAM>(e.vk), lp);
-    }
+void KeyScript::send(const std::function<void(int vk, bool down)>& post, int frame) {
+    for (; next_ < events_.size() && events_[next_].frame <= frame; ++next_) post(events_[next_].vk, events_[next_].down);
 }
 
 }  // namespace evermore::game

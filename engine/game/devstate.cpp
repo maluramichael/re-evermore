@@ -1,8 +1,10 @@
 #include "game/devstate.h"
 
+#ifdef _WIN32
 #include <windows.h>
 
 #include <shlobj.h>
+#endif
 
 #include <charconv>
 #include <fstream>
@@ -30,12 +32,18 @@ constexpr std::size_t kHeaderBytes = 4096;
 constexpr std::uintmax_t kMaxFileBytes = 32u << 20;
 
 std::filesystem::path local_appdata() {
+#ifdef _WIN32
     std::wstring v = environment_variable(L"LOCALAPPDATA");
     if (v.empty()) {
         // Windows XP kennt die Variable nicht: Ordner über die Shell erfragen.
         wchar_t buf[MAX_PATH] = {};
         if (SUCCEEDED(SHGetFolderPathW(nullptr, CSIDL_LOCAL_APPDATA, nullptr, SHGFP_TYPE_CURRENT, buf))) v = buf;
     }
+#else
+    // macOS: ~/Library/Application Support, der Ort für Daten des Programms außerhalb des Programmordners.
+    std::wstring v = environment_variable(L"HOME");
+    if (!v.empty()) v += L"/Library/Application Support";
+#endif
     return v.empty() ? std::filesystem::temp_directory_path() : std::filesystem::path(v);
 }
 

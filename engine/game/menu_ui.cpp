@@ -1,6 +1,6 @@
 #include "game/menu_ui.h"
 
-#include <windows.h>
+#include "platform/os.h"
 
 #include <functional>
 #include <map>
@@ -10,6 +10,7 @@
 #include "core/utf8.h"
 #include "debug/menu_entries.h"
 #include "game/input.h"
+#include "platform/ini.h"
 
 namespace evermore::game {
 namespace {
@@ -19,13 +20,13 @@ namespace {
 void write_launcher(const std::filesystem::path& exe_dir, const wchar_t* key, int value) {
     if (background_mode()) return;
     const std::wstring ini = (exe_dir / L"launcher.ini").wstring();
-    WritePrivateProfileStringW(L"launcher", key, std::to_wstring(value).c_str(), ini.c_str());
+    ini_write(ini, L"launcher", key, std::to_wstring(value));
 }
 
 void write_launcher(const std::filesystem::path& exe_dir, const wchar_t* key, const char* value) {
     if (background_mode()) return;
     const std::wstring ini = (exe_dir / L"launcher.ini").wstring();
-    WritePrivateProfileStringW(L"launcher", key, widen(value).c_str(), ini.c_str());
+    ini_write(ini, L"launcher", key, widen(value));
 }
 
 re::menu::Hooks menu_hooks(std::function<void(const char*)> act) {

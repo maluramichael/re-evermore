@@ -1,7 +1,8 @@
 #pragma once
-// Kleine Win32-Helfer, die Engine, Launcher, Setup und Tests gemeinsam brauchen: Pfad der Exe, UTF-8/UTF-16,
-// Kommandozeile, Dialogtexte, ROM-Auswahl und der Apps-Eintrag des Setups. Eine Stelle statt je einer Kopie.
-#include <windows.h>
+// Kleine Betriebssystem-Helfer, die Engine, Launcher, Setup und Tests gemeinsam brauchen: Pfad der Exe, UTF-8/UTF-16,
+// Kommandozeile, Dialogtexte, ROM-Auswahl und der Apps-Eintrag des Setups. Eine Stelle statt je einer Kopie. Pfad, Umgebung,
+// Dateien und Kommandozeile gibt es auf jeder Plattform (win32_util.cpp, util_posix.cpp); Dialoge und Registry nur unter Windows.
+#include "platform/os.h"
 
 #include <cstdint>
 #include <filesystem>
@@ -27,6 +28,14 @@ std::wstring exe_dir();
 // Wert einer Umgebungsvariable; leer, wenn sie fehlt (oder länger als 32767 Zeichen wäre).
 std::wstring environment_variable(const wchar_t* name);
 
+// Datei name im Ordner der Exe (mit dem Pfadtrenner der Plattform).
+std::wstring exe_file(const wchar_t* name);
+
+// Meldung für den Benutzer (Windows: Hinweisfenster, macOS: Fehlerausgabe und SDL-Hinweisfenster).
+void show_message(const std::wstring& text);
+// Höchstens ms warten, unter Windows vorzeitig, wenn eine Fensternachricht kommt.
+void wait_for_message(int ms);
+
 // Ganze Datei als Bytes; false, wenn sie fehlt oder nicht ganz lesbar ist.
 bool read_file_bytes(const std::filesystem::path& path, std::vector<std::uint8_t>& out);
 // Größe der Datei in Bytes, leer, wenn sie sich nicht öffnen lässt. Nicht std::filesystem::file_size: sein MSVC-Header
@@ -43,6 +52,7 @@ std::wstring quote_argument(std::wstring_view value);
 // Argumente der Kommandozeile ohne den Programmnamen; leer (nullopt), wenn Windows sie nicht zerlegen kann.
 std::optional<std::vector<std::wstring>> command_line_args();
 
+#ifdef _WIN32
 // Text eines Dialogfelds, getrimmt (höchstens MAX_PATH Zeichen).
 std::wstring dialog_text(HWND dlg, int id);
 // Dateiauswahl für die ROM (.sfc, .smc); die gewählte Datei landet im Feld edit_id. Abbrechen ändert nichts.
@@ -56,5 +66,6 @@ struct RegKeyCloser {
 };
 // Geöffneter Registry-Schlüssel, schließt sich selbst.
 using UniqueRegKey = std::unique_ptr<std::remove_pointer_t<HKEY>, RegKeyCloser>;
+#endif
 
 }  // namespace evermore

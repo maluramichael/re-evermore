@@ -5,6 +5,7 @@
 #include "check.h"
 #include "core/background.h"
 #include "core/sha1.h"
+#include "os_compat.h"
 
 using namespace evermore;
 using evermore::test::check;

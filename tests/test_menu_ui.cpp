@@ -1,6 +1,6 @@
 // Das interne Menü im Fenster (#3769, game/menu_ui): Tasten, Reiter, Einstellungen wirken und das Spiel bekommt nur,
 // was ihm gehört.
-#include <windows.h>
+#include "os_compat.h"
 
 #include <filesystem>
 #include <memory>

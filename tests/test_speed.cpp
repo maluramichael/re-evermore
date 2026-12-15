@@ -2,7 +2,7 @@
 // normales Durchspielen, -load denselben wie F9 nach F5, der Ton setzt erst an der Zielstelle ein, -keys @datei liest
 // dieselbe Liste wie die Kommandozeile. Alles im Hintergrundmodus ohne Ton, Dateien nur in eigenen Ordnern neben dem
 // Testprogramm.
-#include <windows.h>
+#include "os_compat.h"
 
 #include <filesystem>
 #include <fstream>
@@ -68,7 +68,7 @@ std::unique_ptr<Game> played(const GameData& data, int frame) {
     WindowOptions wo;
     wo.visible = false;
     Window window(wo);
-    game->set_before_step([&](int f) { script->send(window.hwnd(), f); });
+    game->set_before_step([&](int f) { script->send(evermore::test::post_to(window), f); });
     const debug::KeyDown keys = [&window](int vk) { return window.key_down(vk); };
     for (int i = 0; i < 20000 && game->flow().scene().frame() < frame; ++i) game->update(keys, 1);
     game->set_before_step({});

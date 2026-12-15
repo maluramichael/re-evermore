@@ -1,11 +1,10 @@
 #include "rom/rom_check.h"
 
-#include <windows.h>
-
+#include <filesystem>
+#include <fstream>
 #include <utility>
 
 #include "core/sha1.h"
-#include "core/win_handle.h"
 
 namespace evermore {
 
@@ -53,20 +52,18 @@ RomCheck check_rom_file(const std::wstring& path) {
 RomCheck load_rom(const std::wstring& path, std::vector<std::uint8_t>& rom) {
     rom.clear();
     RomCheck c;
-    const UniqueHandle f(CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING,
-                                     FILE_ATTRIBUTE_NORMAL, nullptr));
+    std::ifstream f(std::filesystem::path(path), std::ios::binary | std::ios::ate);
     if (!f) return c;
-    LARGE_INTEGER size = {};
+    const std::streamoff size = f.tellg();
     // Größer als 16 MiB ist keine SNES-ROM; das schützt vor versehentlich gewählten großen Dateien.
-    if (!GetFileSizeEx(f.get(), &size) || size.QuadPart > (16 << 20)) {
-        c.size = static_cast<std::uint64_t>(size.QuadPart);
+    if (size < 0 || size > (16 << 20)) {
+        c.size = size < 0 ? 0 : static_cast<std::uint64_t>(size);
         if (c.size) c.status = RomStatus::Unknown;
         return c;
     }
-    std::vector<std::uint8_t> data(static_cast<std::size_t>(size.QuadPart));
-    DWORD read = 0;
-    const bool ok = data.empty() || (ReadFile(f.get(), data.data(), static_cast<DWORD>(data.size()), &read, nullptr) &&
-                                     read == data.size());
+    std::vector<std::uint8_t> data(static_cast<std::size_t>(size));
+    f.seekg(0);
+    const bool ok = data.empty() || static_cast<bool>(f.read(reinterpret_cast<char*>(data.data()), size));
     if (!ok) return c;
     c = check_rom_bytes(data.data(), data.size());
     if (c.status == RomStatus::Supported || c.language) {

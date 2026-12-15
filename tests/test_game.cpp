@@ -1,7 +1,7 @@
 // Szenenablauf, Eingabe, Entwicklertasten und Schnappschüsse (engine/game, engine/debug). Alles unsichtbar: das
 // Fenster ist ein Testfenster mit visible = false, Tasten kommen als Fensternachrichten an genau dieses Fenster
 // (HANDBUCH.md Abschnitt 22), der Ablauf läuft ohne Echtzeit und ohne Ton.
-#include <windows.h>
+#include "os_compat.h"
 
 #include <algorithm>
 #include <chrono>
@@ -192,7 +192,7 @@ EVERMORE_TEST(game_key_script_through_window) {
     const debug::KeyDown keys = [&w](int vk) { return w.key_down(vk); };
     std::vector<std::uint16_t> seen;
     for (int frame = 4; frame <= 8; ++frame) {
-        script->send(w.hwnd(), frame);
+        script->send(evermore::test::post_to(w), frame);
         seen.push_back(m.buttons(keys));
     }
     check(seen == std::vector<std::uint16_t>{0, bits(Pad::Start), Pad::Start | Pad::Right, 0, 0},
@@ -200,13 +200,15 @@ EVERMORE_TEST(game_key_script_through_window) {
     check(script->done() && !IsWindowVisible(w.hwnd()), "alles gesendet, Fenster unsichtbar");
     // F10 schickt die Tastatur als Systemtaste (WM_SYSKEYDOWN); der Testkanal genauso, das Fenster setzt die Taste
     // und gibt sie nicht an DefWindowProc (dort öffnete F10 die Menüleiste und hielte die Schleife an).
+#ifdef _WIN32
     check(is_plain_f10(VK_F10, 1) && !is_plain_f10(VK_F10, 1 << 29) && !is_plain_f10(VK_F4, 1 << 29),
           "F10 ohne Alt bleibt beim Fenster, Alt+F10 und Alt+F4 gehen an DefWindowProc");
+#endif
     auto f10 = KeyScript::parse("10:F10:2", err);
     if (!f10) return check(false, "-keys 10:F10:2 gelesen: " + err);
-    f10->send(w.hwnd(), 10);
+    f10->send(evermore::test::post_to(w), 10);
     const bool down = w.key_down(VK_F10);
-    f10->send(w.hwnd(), 12);
+    f10->send(evermore::test::post_to(w), 12);
     check(down && !w.key_down(VK_F10), "F10 über den Testkanal: unten in Bild 10, ab Bild 12 wieder oben");
     check(key_code("plus") == VK_OEM_PLUS && key_code("minus") == VK_OEM_MINUS && key_code("F10") == VK_F10,
           "Tastennamen plus, minus und F10");
@@ -480,7 +482,7 @@ EVERMORE_TEST_DATA(game_skip_intro) {
     std::string err;
     auto script = KeyScript::parse(start_keys(evermore::test::kSliceStartStep) + ",2300:Up,2310:S,2320:Enter", err);
     if (!script) return check(false, "-keys gelesen: " + err);
-    game.set_before_step([&](int frame) { script->send(w.hwnd(), frame); });
+    game.set_before_step([&](int frame) { script->send(evermore::test::post_to(w), frame); });
     const debug::KeyDown keys = [&w](int vk) { return w.key_down(vk); };
     for (int i = 0; i < 4000 && game.flow().scene().kind() != SceneKind::Field; ++i) game.update(keys, 1);
     const Scene& field = game.flow().scene();
@@ -525,7 +527,7 @@ EVERMORE_TEST_DATA(game_flow_logo_to_intro) {
     // START wie im Slice-Orakel (Port-Mitschnitt apu/slice und trace.csv sind dieser Lauf).
     auto script = KeyScript::parse(start_keys(evermore::test::kSliceStartStep) + ",2300:Up,2310:S,2320:Enter", err);
     if (!script) return check(false, "-keys gelesen: " + err);
-    game.set_before_step([&](int frame) { script->send(w.hwnd(), frame); });
+    game.set_before_step([&](int frame) { script->send(evermore::test::post_to(w), frame); });
     const debug::KeyDown keys = [&w](int vk) { return w.key_down(vk); };
     int name_first = 0;
     for (int i = 0; i < 4000 && game.flow().scene().kind() != SceneKind::Intro; ++i) {
@@ -741,7 +743,7 @@ EVERMORE_TEST_DATA(game_flow_load_confirm) {
     auto script = KeyScript::parse(
         start_keys(evermore::test::kSceneRunStartStep) + ",2300:S,2345:Down,2355:S,2420:S,2470:S", err);
     if (!script) return check(false, "-keys gelesen: " + err);
-    game.set_before_step([&](int frame) { script->send(w.hwnd(), frame); });
+    game.set_before_step([&](int frame) { script->send(evermore::test::post_to(w), frame); });
     const debug::KeyDown keys = [&w](int vk) { return w.key_down(vk); };
     std::vector<std::string> names;
     std::uint8_t last_before_field = 0;
@@ -775,7 +777,7 @@ EVERMORE_TEST_DATA(game_flow_name_entry_fades) {
     std::string err;
     auto script = KeyScript::parse(start_keys(evermore::test::kSceneRunStartStep) + ",2300:Up,2310:S,2320:Enter", err);
     if (!script) return check(false, "-keys gelesen: " + err);
-    game.set_before_step([&](int frame) { script->send(w.hwnd(), frame); });
+    game.set_before_step([&](int frame) { script->send(evermore::test::post_to(w), frame); });
     const debug::KeyDown keys = [&w](int vk) { return w.key_down(vk); };
     std::vector<std::uint8_t> steps;  // Helligkeit der Namenseingabe, Läufe gleicher Werte zusammengefasst
     std::uint8_t last_before_field = 0;

@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <cwchar>
+#include <cwctype>
 
 #include "autopilot/showcase.h"
 #include "core/strings.h"
@@ -27,7 +28,11 @@ std::wstring shot_file(const std::wstring& shot, int frame) {
 
 std::wstring shot_file(const std::wstring& shot, const std::wstring& tag) {
     std::wstring stem = shot;
-    if (stem.size() >= 4 && _wcsicmp(stem.c_str() + stem.size() - 4, L".bmp") == 0) stem.resize(stem.size() - 4);
+    if (stem.size() >= 4) {
+        std::wstring tail = stem.substr(stem.size() - 4);
+        for (wchar_t& c : tail) c = static_cast<wchar_t>(std::towlower(static_cast<wint_t>(c)));
+        if (tail == L".bmp") stem.resize(stem.size() - 4);
+    }
     return stem + L"-" + tag + L".bmp";
 }
 
@@ -252,7 +257,7 @@ bool parse_iterate(const std::wstring& a, const std::wstring& v, Options& o) {
         if (v.empty()) o.error = L"-autopilot expects the folder of a route";
     } else if (a == L"-autopilot-shift") {
         const int n =
-            swscanf_s(v.c_str(), L"%d:%d-%d:%d", &o.shift_section, &o.shift_first, &o.shift_last, &o.shift_to);
+            std::swscanf(v.c_str(), L"%d:%d-%d:%d", &o.shift_section, &o.shift_first, &o.shift_last, &o.shift_to);
         if (n < 3 || o.shift_section < 1 || o.shift_first < 0 || o.shift_last < o.shift_first)
             o.error = L"-autopilot-shift expects <section>:<first>-<last>[:<last section>]";
     } else if (a == L"-load") {

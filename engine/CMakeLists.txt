@@ -63,18 +63,16 @@ add_library(evermore_engine STATIC
   world/path.cpp world/path.h
   menu/ring_rom.cpp menu/ring_rom.h menu/ring_lists.cpp menu/ring_lists.h menu/ring_title.cpp menu/ring_title.h
   menu/ring_geometry.cpp menu/ring_geometry.h menu/ring.cpp menu/ring_input.cpp menu/ring.h text/number.h
-  platform/audio_out.cpp platform/audio_out.h
-  platform/display.cpp platform/display.h
-  platform/presenter.h platform/presenter_d3d9.cpp platform/presenter_d3d9.h platform/presenter_gdi.cpp
-  platform/presenter_gdi.h
-  platform/window.cpp platform/window.h
-  platform/win32_util.cpp platform/win32_util.h
+  platform/audio_out.h platform/display.cpp platform/display.h platform/os.h platform/ini.h
+  platform/presenter.h
+  platform/window.h platform/window_common.cpp
+  platform/win32_util.h platform/util.cpp
   debug/debug_text.cpp debug/debug_text.h
   debug/debug_keys.cpp debug/debug_keys.h
   debug/overlay.cpp debug/overlay.h
   debug/slot_menu.cpp debug/slot_menu.h
 debug/menu_entries.cpp debug/menu_entries.h
-game/menu_ui.cpp game/menu_ui.h ui/text_painter.cpp ui/text_painter.h ui/internal_menu.cpp ui/internal_menu.h
+game/menu_ui.cpp game/menu_ui.h ui/text_painter.h ui/internal_menu.cpp ui/internal_menu.h
   game/scene.h
   game/game_data.cpp game/game_data.h
   game/menu_stages.cpp game/menu_stages.h
@@ -100,14 +98,35 @@ game/menu_ui.cpp game/menu_ui.h ui/text_painter.cpp ui/text_painter.h ui/interna
 )
 target_include_directories(evermore_engine PUBLIC ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_SOURCE_DIR}/third_party/snes_dsp)
 target_link_libraries(evermore_engine PUBLIC anvil::core)  # re/menu.h
+if(WIN32)
+  target_sources(evermore_engine PRIVATE
+    platform/audio_out.cpp platform/ini_win32.cpp platform/win32_util.cpp platform/window.cpp
+    platform/presenter_d3d9.cpp platform/presenter_d3d9.h platform/presenter_gdi.cpp platform/presenter_gdi.h
+    ui/text_painter.cpp)
+else()
+  # macOS: anvil::sdl (Fenster, Ton, Tasten) statt Win32, DirectSound und Direct3D 9.
+  target_sources(evermore_engine PRIVATE platform/audio_out_sdl.cpp platform/ini_posix.cpp platform/util_posix.cpp
+    platform/window_sdl.cpp ui/text_painter_coretext.cpp)
+  target_link_libraries(evermore_engine PUBLIC anvil::sdl "-framework CoreText" "-framework CoreGraphics" "-framework CoreFoundation")
+endif()
 target_compile_definitions(evermore_engine PUBLIC EVERMORE_VERSION="${EVERMORE_VERSION}")
-target_link_libraries(evermore_engine PUBLIC user32 gdi32 ole32 dsound shell32 comdlg32)
+if(WIN32)
+  target_link_libraries(evermore_engine PUBLIC user32 gdi32 ole32 dsound shell32 comdlg32)
+endif()
 
 # Nur für Tests: PNG über WIC, das alte Software-Zeichnen der Karten (Vergleich mit dem PPU-Weg)
 # und die Wahl des Monitormodus, die die Engine noch nicht nutzt. Nur evermore_test linkt das, nie die Exe der Engine.
 add_library(evermore_testsupport STATIC
-  gfx/png.cpp gfx/png.h
+  gfx/png.h
   gfx/room_draw.cpp gfx/room_draw.h
   platform/screen_mode.cpp platform/screen_mode.h
 )
-target_link_libraries(evermore_testsupport PUBLIC evermore_engine windowscodecs)
+target_link_libraries(evermore_testsupport PUBLIC evermore_engine)
+if(WIN32)
+  target_sources(evermore_testsupport PRIVATE gfx/png.cpp)
+  target_link_libraries(evermore_testsupport PUBLIC windowscodecs)
+else()
+  # macOS: ImageIO statt WIC.
+  target_sources(evermore_testsupport PRIVATE gfx/png_imageio.cpp)
+  target_link_libraries(evermore_testsupport PUBLIC "-framework ImageIO" "-framework CoreFoundation" "-framework CoreGraphics")
+endif()

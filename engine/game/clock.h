@@ -2,7 +2,7 @@
 // Fester Logik-Takt: 60 Hz laut docs/plan.md, mit -hz 50 wie die Europa-ROM (die Szenen zählen PAL-Bilder, mit
 // 50 Hz laufen sie im Tempo des Originals). Diese Uhr sagt nur, wie viele Logikbilder fällig sind; Bild und Ton
 // folgen den Logikbildern (game/game_audio.h).
-#include <windows.h>
+#include "platform/os.h"
 
 #include "debug/debug_keys.h"
 
@@ -20,7 +20,7 @@ constexpr int kMaxCatchUp = 4;
 // kFastForward-fache. Reine Entscheidung, getestet ohne Uhr.
 int logic_steps(bool paused, bool step_once, bool fast, int speed, int due);
 
-// Zählt fällige Takte über den Leistungszähler (QueryPerformanceCounter).
+// Zählt fällige Takte über den Leistungszähler (QueryPerformanceCounter, sonst std::chrono::steady_clock).
 class FrameClock {
 public:
     explicit FrameClock(int hz);
@@ -36,8 +36,8 @@ private:
     long long next_ = 0;
 };
 
-// Wartet bis zum nächsten Takt oder bis eine Fensternachricht kommt, mit einem hochauflösenden Zeitgeber (sonst
-// rundet Windows Wartezeiten auf bis zu 15,6 ms). RAII für das Handle.
+// Wartet bis zum nächsten Takt oder (Windows) bis eine Fensternachricht kommt, mit einem hochauflösenden Zeitgeber (sonst
+// rundet Windows Wartezeiten auf bis zu 15,6 ms). RAII für das Handle. Außerhalb von Windows schläft es einfach.
 class TickWaiter {
 public:
     TickWaiter();
@@ -47,7 +47,9 @@ public:
     void wait(double ms);
 
 private:
+#ifdef _WIN32
     HANDLE timer_ = nullptr;
+#endif
 };
 
 }  // namespace evermore::game

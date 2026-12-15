@@ -4,7 +4,7 @@
 // ist innerhalb seiner Hochladezeit geladen: nach dem Überspringen, nach dem Laden aus Speicher und Datei, nach dem
 // Neustart, beim Szenenwechsel, mit 50 und 60 Hz und im Zeitraffer. Alles ohne Fenster, ohne Echtzeit, ohne
 // Lautsprecher.
-#include <windows.h>
+#include "os_compat.h"
 
 #include <cmath>
 #include <cstdint>

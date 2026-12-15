@@ -11,9 +11,10 @@
 // leerem SRAM; mit Zufalls-RAM verschiebt sich die Titelszene von Lauf zu Lauf. Verglichen wird daher ab Bild 1 alles
 // (VRAM, CGRAM und OAM sind bis zum ersten Schreiben 0). Nach hinten reicht der Vergleich so weit, wie die Szene
 // nachbaut (BootScene::kLastFrame). Zufall je Takt aus dem Skript-Mitschnitt (<rom-ordner>/../title/script).
-#include <windows.h>
+#include "os_compat.h"
 
 #include <array>
+#include <algorithm>
 #include <cstdio>
 #include <fstream>
 #include <map>
@@ -126,13 +127,13 @@ std::string diff_bytes(const std::uint8_t* mine, const std::uint8_t* want, size_
 // Alle Prüfpunkt-Abzüge fNNNNN_vram.bin im Ordner.
 std::vector<int> checkpoints(const std::string& dir) {
     std::vector<int> out;
-    WIN32_FIND_DATAA fd;
-    HANDLE h = FindFirstFileA((dir + "\\f*_vram.bin").c_str(), &fd);
-    if (h == INVALID_HANDLE_VALUE) return out;
-    do {
-        out.push_back(std::atoi(fd.cFileName + 1));
-    } while (FindNextFileA(h, &fd));
-    FindClose(h);
+    std::error_code ec;
+    for (const auto& entry : std::filesystem::directory_iterator(dir, ec)) {
+        const std::string name = entry.path().filename().string();
+        if (name.size() > 9 && name[0] == 'f' && name.compare(name.size() - 9, 9, "_vram.bin") == 0)
+            out.push_back(std::atoi(name.c_str() + 1));
+    }
+    std::sort(out.begin(), out.end());  // wie FindFirstFile: nach Name, die Nummern haben feste Breite
     return out;
 }
 
@@ -167,19 +168,18 @@ struct SliceCheckpoint {
 
 std::vector<SliceCheckpoint> slice_checkpoints(const std::string& root) {
     std::vector<SliceCheckpoint> out;
-    WIN32_FIND_DATAA fd;
-    HANDLE h = FindFirstFileA((root + "\\*").c_str(), &fd);
-    if (h == INVALID_HANDLE_VALUE) return out;
-    do {
-        if (!(fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) || fd.cFileName[0] == '.') continue;
-        const std::string dir = root + "/" + fd.cFileName;
+    std::error_code ec;
+    for (const auto& entry : std::filesystem::directory_iterator(root, ec)) {
+        const std::string name = entry.path().filename().string();
+        if (!entry.is_directory(ec) || name[0] == '.') continue;
+        const std::string dir = root + "/" + name;
         const auto js = read_file(dir + "/state.json");
         const std::string text(js.begin(), js.end());
         const size_t at = text.find("\"frame\":");
         if (at == std::string::npos) continue;
-        out.push_back({dir, fd.cFileName, std::atoi(text.c_str() + at + 8)});
-    } while (FindNextFileA(h, &fd));
-    FindClose(h);
+        out.push_back({dir, name, std::atoi(text.c_str() + at + 8)});
+    }
+    std::sort(out.begin(), out.end(), [](const SliceCheckpoint& a, const SliceCheckpoint& b) { return a.name < b.name; });
     return out;
 }
 

@@ -19,6 +19,7 @@
 #include "game/field_stage.h"
 #include "game/game.h"
 #include "game_support.h"
+#include "os_compat.h"
 #include "gfx/png.h"
 #include "platform/win32_util.h"
 #include "text/language.h"
@@ -119,6 +120,7 @@ EVERMORE_TEST_DATA(autopilot_showcase_hidden) {
     bool seen = false;
     watch.opened = [&seen](HWND window) {
         seen = true;
+#ifdef _WIN32
         const LONG_PTR style = GetWindowLongPtrW(window, GWL_EXSTYLE);
         RECT r{};
         GetWindowRect(window, &r);
@@ -126,6 +128,9 @@ EVERMORE_TEST_DATA(autopilot_showcase_hidden) {
         check(!IsWindowVisible(window) && GetForegroundWindow() != window, "im Test versteckt");
         check(r.left == 40 && r.top == 50 && r.right - r.left == 640 && r.bottom - r.top == 560,
               "Außenmaß genau auf der Kachel");
+#else
+        (void)window;  // Fensterstile und Außenmaß prüft nur der Windows-Lauf
+#endif
     };
     const autopilot::Result r = autopilot::showcase(*data, o, watch);
     check(seen && r.arrived() && r.frames > 2000, evermore::format("erster Abschnitt gezeigt: {} Bilder", r.frames));

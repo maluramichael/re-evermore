@@ -1,12 +1,13 @@
 #include "settings.h"
 
-#include <windows.h>
+#include "platform/os.h"
 
 #include <algorithm>
 #include <iterator>
 
 #include "debug/debug_keys.h"
 #include "platform/win32_util.h"
+#include "platform/ini.h"
 
 namespace evermore::launcher {
 namespace {
@@ -71,9 +72,7 @@ std::wstring capture_args(const Settings& st) {
 }
 
 std::wstring ini_text(const std::wstring& ini, const wchar_t* key) {
-    wchar_t buf[MAX_PATH] = {};
-    GetPrivateProfileStringW(kSection, key, L"", buf, MAX_PATH, ini.c_str());
-    return trimmed(buf);
+    return trimmed(ini_read(ini, kSection, key));
 }
 
 }  // namespace
@@ -98,7 +97,7 @@ std::wstring engine_args(const std::wstring& rom, const Settings& st) {
 Settings read_settings(const std::wstring& ini) {
     Settings st;
     const auto get = [&ini](const wchar_t* key, int fallback) {
-        return static_cast<int>(GetPrivateProfileIntW(kSection, key, fallback, ini.c_str()));
+        return ini_read_int(ini, kSection, key, fallback);
     };
     st.skip_intro = get(L"skip_intro", 1) != 0;
     st.hz = get(L"hz", 0) == 1 ? 1 : 0;
@@ -126,7 +125,7 @@ Settings read_settings(const std::wstring& ini) {
 
 void save_settings(const std::wstring& ini, const std::wstring& rom, const Settings& st) {
     const auto put = [&ini](const wchar_t* key, const std::wstring& v) {
-        WritePrivateProfileStringW(kSection, key, v.c_str(), ini.c_str());
+        ini_write(ini, kSection, key, v);
     };
     put(L"rom", rom);
     put(L"room", std::to_wstring(st.room));

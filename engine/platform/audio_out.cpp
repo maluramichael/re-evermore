@@ -93,6 +93,12 @@ struct Ring {
 
 }  // namespace
 
+AudioOut::AudioOut() = default;
+
+AudioOut::~AudioOut() {
+    stop();
+}
+
 bool AudioOut::start(const Source& source, int rate) {
     stop();
     if (background_mode()) return false;  // Hintergrundmodus: kein Ton

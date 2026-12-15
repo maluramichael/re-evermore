@@ -2,7 +2,7 @@
 // (engine/debug/slot_menu.h, engine/game/dev_slots.h, engine/game/replay.h). Die Fälle ohne Spieldaten laufen mit einer
 // Zählszene statt einer echten Szene; Dateien entstehen nur in eigenen Ordnern neben dem Testprogramm (.local/bin im
 // Arbeitsbaum), nie im gemeinsamen Temp-Ordner. Tasten kommen als Tastenzustand (FakeKeys), nie von der Tastatur.
-#include <windows.h>
+#include "os_compat.h"
 
 #include <algorithm>
 #include <cstdio>
@@ -288,12 +288,14 @@ EVERMORE_TEST(game_dev_slots_failures) {
               load_bmp(devstate_preview_file(dir, 3).wstring(), bmp) && bmp.at(0, 0) == 0xFFFF0000u,
           "Datei nicht schreibbar: NoFile, das Vorschaubild der alten Datei bleibt");
     std::filesystem::remove(tmp);
+#ifdef _WIN32  // nur dort scheitert das Löschen einer offenen Datei; unter POSIX geht es und die Datei lebt weiter
     // Löschen scheitert, solange die Datei offen ist (fopen teilt kein Löschen): der Platz bleibt belegt.
     FILE* open_file = nullptr;
     _wfopen_s(&open_file, devstate_file(dir, 3).c_str(), L"rb");
     const SlotErase blocked = slots.remove(3);
     if (open_file) std::fclose(open_file);
     check(open_file && blocked == SlotErase::Failed && slots.at(3).used(), "Datei offen: nicht gelöscht, Platz belegt");
+#endif
     check(slots.remove(3) == SlotErase::Erased && !slots.at(3).used(), "danach löschbar");
     std::error_code ec;
     std::filesystem::remove_all(dir, ec);

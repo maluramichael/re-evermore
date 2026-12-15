@@ -3,10 +3,18 @@
 // (progress), Grundlage für tools/progress.py. Läuft kein Fall (Filter ohne Treffer, nichts gelinkt), ist das ein
 // Fehler; die Schlusszeile nennt die Zahl der gelaufenen Fälle. Hängt ein Fall länger als EVERMORE_TEST_TIMEOUT_S
 // Sekunden (Vorgabe 1800, 0 aus), endet der Prozess mit 124.
+#ifdef _WIN32
 #include <windows.h>
-
 #ifdef _DEBUG
 #include <crtdbg.h>
+#endif
+#else
+#include <unistd.h>
+
+#include <chrono>
+#include <condition_variable>
+#include <mutex>
+#include <thread>
 #endif
 #include <cstdio>
 #include <cstdlib>
@@ -47,7 +55,7 @@ std::string exe_dir() {
 }
 
 std::string results_file() {
-    return exe_dir() + "\\test-results.json";
+    return (std::filesystem::path(exe_dir()) / "test-results.json").string();
 }
 
 namespace {
@@ -92,6 +100,7 @@ void progress(const std::string& key, long long done, long long total) {
 
 }  // namespace evermore::test
 
+#ifdef _WIN32
 // Harte Speichergrenze für den Testlauf (Job Object, gilt auch für gestartete Kindprozesse): Ein Test hat einmal
 // 105 GB belegt, während auf dem Rechner gearbeitet wurde. Vorgabe 4 GB, mit EVERMORE_TEST_MEM_MB änderbar. Der
 // Job lebt bis zum Prozessende, der Griff wird absichtlich nicht geschlossen.
@@ -131,6 +140,43 @@ void CALLBACK time_up(void*, BOOLEAN) {
     std::fflush(stdout);
     TerminateProcess(GetCurrentProcess(), 124);
 }
+#else
+// macOS: keine Speichergrenze (RLIMIT_AS wird dort ignoriert, anvil re/mem_limit.h), die Zeitgrenze hält ein Wächter.
+void limit_test_memory() {}
+void quiet_crt() {}
+
+// Beendet den Prozess mit 124, wenn der Fall länger als ms Millisekunden läuft; endet mit dem Fall.
+class CaseWatchdog {
+public:
+    explicit CaseWatchdog(unsigned long ms) {
+        if (ms == 0) return;
+        thread_ = std::thread([this, ms] {
+            std::unique_lock<std::mutex> lock(mutex_);
+            if (!done_cv_.wait_for(lock, std::chrono::milliseconds(ms), [this] { return done_; })) {
+                std::fputs("FAIL Zeitgrenze überschritten\n", stdout);
+                std::fflush(stdout);
+                _exit(124);
+            }
+        });
+    }
+    ~CaseWatchdog() {
+        {
+            const std::lock_guard<std::mutex> lock(mutex_);
+            done_ = true;
+        }
+        done_cv_.notify_all();
+        if (thread_.joinable()) thread_.join();
+    }
+    CaseWatchdog(const CaseWatchdog&) = delete;
+    CaseWatchdog& operator=(const CaseWatchdog&) = delete;
+
+private:
+    std::mutex mutex_;
+    std::condition_variable done_cv_;
+    bool done_ = false;
+    std::thread thread_;
+};
+#endif
 
 unsigned long timeout_ms() {
     const std::wstring v = evermore::environment_variable(L"EVERMORE_TEST_TIMEOUT_S");
@@ -145,8 +191,8 @@ int main(int argc, char** argv) {
     const std::string game = argc > 1 ? argv[1] : ".local/roms";
     const std::string filter = argc > 2 ? argv[2] : "";
     // ROM vorhanden? Ohne sie laufen nur die Fälle, die keine brauchen (EVERMORE_TEST_DATA, check.h).
-    const DWORD attr = GetFileAttributesW(rom_file(game).c_str());
-    const bool have_data = attr != INVALID_FILE_ATTRIBUTES && !(attr & FILE_ATTRIBUTE_DIRECTORY);
+    std::error_code have_ec;
+    const bool have_data = std::filesystem::is_regular_file(rom_file(game), have_ec);
     if (!have_data) std::printf("Keine ROM in %s: Fälle mit ROM-Daten werden übersprungen\n", game.c_str());
     std::vector<std::pair<std::string, bool>> cases;
     std::vector<std::string> skipped;
@@ -162,8 +208,12 @@ int main(int argc, char** argv) {
         }
         std::printf("== %s\n", e.name);
         std::fflush(stdout);
+#ifdef _WIN32
         HANDLE timer = nullptr;
         if (limit) CreateTimerQueueTimer(&timer, nullptr, time_up, nullptr, limit, 0, WT_EXECUTEONLYONCE);
+#else
+        const CaseWatchdog watchdog(limit);
+#endif
         const int before = g_failures;
         // Im Leck-Build (tools/check.ps1 -Only leak) läuft jeder Fall zweimal: er muss wiederholbar sein.
         const long long leaked = re::leaked_bytes([&] {
@@ -175,7 +225,9 @@ int main(int argc, char** argv) {
             }
         });
         if (leaked > 0) check(false, std::string(e.name) + ": Speicherleck, " + std::to_string(leaked) + " Byte");
+#ifdef _WIN32
         if (timer) DeleteTimerQueueTimer(nullptr, timer, nullptr);
+#endif
         if (g_skip && g_failures == before) {
             skipped.push_back(e.name);
             continue;

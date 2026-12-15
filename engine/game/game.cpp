@@ -1,6 +1,6 @@
 #include "game/game.h"
 
-#include <windows.h>
+#include "platform/os.h"
 
 #include <chrono>
 #include <utility>

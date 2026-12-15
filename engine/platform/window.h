@@ -1,10 +1,9 @@
 #pragma once
-// Win32-Fenster der Engine: Hintergrundmodus (HANDBUCH.md Abschnitt 18), Startgröße nach Abschnitt 4 (größtes ganzes
+// Fenster der Engine (Win32 in window.cpp, macOS auf anvil::sdl in window_sdl.cpp): Hintergrundmodus (HANDBUCH.md Abschnitt 18), Startgröße nach Abschnitt 4 (größtes ganzes
 // Vielfaches der SNES-Fläche 256x224, das samt Rahmen auf die Arbeitsfläche passt), Ausgabe über Direct3D 9 mit
 // GDI als Rückfall (über die Schnittstelle platform/presenter, Abschnitt 3), Skalierung und Ränder nach Abschnitt 5
-// und 6, Fenster, randlos und exklusives Vollbild mit Alt+Enter nach Abschnitt 7.
-#include <windows.h>
-
+// und 6, Fenster, randlos und exklusives Vollbild mit Alt+Enter nach Abschnitt 7. Auf macOS gibt es kein Direct3D und kein
+// exklusives Vollbild: das Fenster rechnet das Bild selbst (platform/display.h, compose) und lässt es von anvil::sdl zeigen.
 #include <array>
 #include <memory>
 #include <optional>
@@ -13,6 +12,13 @@
 #include "gfx/image.h"
 #include "gfx/ppu.h"  // kSnesWidth, kSnesHeight
 #include "platform/display.h"
+#include "platform/os.h"
+
+#ifndef _WIN32
+namespace re::sdl {
+class Window;
+}
+#endif
 
 namespace evermore {
 
@@ -30,12 +36,14 @@ enum class ShowPlan {
 };
 ShowPlan show_plan(bool visible, bool background, bool spectator = false);
 
+#ifdef _WIN32
 // Was Alt+Enter tun soll: true = zwischen Fenster und Vollbild umschalten. Nur beim ersten Druck (lParam Bit 30
 // = Wiederholung), nur mit Alt (Bit 29), nie im Hintergrundmodus. Reine Funktion, getestet.
 bool alt_enter_toggles(WPARAM wp, LPARAM lp, bool background);
 // F10 ohne Alt (lParam Bit 29 aus): kommt als WM_SYSKEYDOWN/WM_SYSKEYUP, das Fenster behandelt es selbst statt
 // DefWindowProc (dort öffnete es die Menüleiste und hielte die Hauptschleife an). Alt+F4 und Alt+F10 bleiben dort.
 bool is_plain_f10(WPARAM wp, LPARAM lp);
+#endif
 
 struct WindowOptions {
     std::wstring title = L"re-evermore";
@@ -63,22 +71,24 @@ struct WindowOptions {
 class Window {
 public:
     explicit Window(const WindowOptions& options);
-    ~Window();
+    ~Window();  // macOS: in window_sdl.cpp, dort ist re::sdl::Window vollständig
     Window(const Window&) = delete;
     Window& operator=(const Window&) = delete;
 
-    HWND hwnd() const { return hwnd_; }
+    HWND hwnd() const;
     ShowPlan plan() const { return plan_; }
     // Verarbeitet anstehende Nachrichten. false, sobald das Fenster geschlossen wurde.
     bool pump();
     bool closed() const { return closed_; }
     void close();
+#ifdef _WIN32
     // Hintergrundfenster (außerhalb aller Bildschirme) auf den Hauptbildschirm holen oder wieder wegschicken, ohne den
     // Fokus zu nehmen. Ein Klick auf das Taskleistensymbol holt es, X schickt es zurück (HANDBUCH.md Abschnitt 18).
     void reveal(bool show);
     bool offscreen() const { return offscreen_; }
     // Meldet die Nachricht einen Klick auf das Taskleistensymbol (aktivieren, minimieren, wiederherstellen)?
     static bool is_taskbar_click(UINT msg, WPARAM wp);
+#endif
 
     // Zeigt ein Bild (z. B. 256x224 aus dem Renderer), skaliert nach Abschnitt 5, Ränder nach Abschnitt 6.
     // overlay (optional): Menü in Fensterauflösung (client_size), mit Alpha über das Bild gelegt; bleibt bis zum
@@ -104,33 +114,42 @@ public:
     void set_mode(DisplayMode mode);
     int toggles() const { return toggles_; }  // wie oft Alt+Enter umgeschaltet hat
 
-    // Tastenzustand aus WM_KEYDOWN/WM_KEYUP; Fokusverlust löscht alle Tasten, Alt+Enter setzt keine.
-    bool key_down(int vk) const { return vk >= 0 && vk < 256 && keys_[static_cast<std::size_t>(vk)]; }
+    // Tastenzustand aus WM_KEYDOWN/WM_KEYUP (macOS: SDL-Tasten); Fokusverlust löscht alle Tasten, Alt+Enter setzt keine.
+    bool key_down(int vk) const;
+    // Eine Taste so drücken oder loslassen, als käme sie von der Tastatur (Testkanal -keys, game/input.h): unter Windows
+    // als WM_KEYDOWN/WM_KEYUP (F10 als Systemtaste), der Tastenzustand stimmt danach sofort.
+    void post_key(int vk, bool down);
 
 private:
+#ifdef _WIN32
     static LRESULT CALLBACK static_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp);
     LRESULT proc(UINT msg, WPARAM wp, LPARAM lp);
-
-    void redraw();
     bool background_message(UINT msg, WPARAM wp);
     void show_for_plan();  // erstes Zeigen nach plan_
+#endif
+    void redraw();
     bool modes_allowed() const;
 
     WindowOptions options_;
-    HWND hwnd_ = nullptr;
     Image image_;
     Image overlay_;
     Rect rect_;
-    std::unique_ptr<Presenter> presenter_;
     ShowPlan plan_ = ShowPlan::Hidden;
     bool closed_ = false;
+    DisplayMode mode_ = DisplayMode::Window;
+    int toggles_ = 0;
+    std::array<bool, 256> keys_{};  // Windows: aus den Nachrichten; macOS: von post_key gesetzte Tasten
+#ifdef _WIN32
+    HWND hwnd_ = nullptr;
+    std::unique_ptr<Presenter> presenter_;
     bool offscreen_ = false;    // Hintergrundfenster außerhalb aller Bildschirme
     bool revealed_ = false;     // per Taskleiste geholt: X schickt es zurück, statt den Lauf zu beenden
     bool force_close_ = false;  // close() im Programm beendet immer
-    DisplayMode mode_ = DisplayMode::Window;
     WINDOWPLACEMENT placement_ = {};
-    int toggles_ = 0;
-    std::array<bool, 256> keys_{};
+#else
+    std::unique_ptr<re::sdl::Window> sdl_;
+    Image last_;  // das zuletzt gezeigte Fensterbild (read_back)
+#endif
 };
 
 }  // namespace evermore

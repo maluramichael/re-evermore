@@ -2,7 +2,7 @@
 // Engine (engine/audio). Die Fälle mit Spieldaten brauchen neben der ROM die APU-Abzüge aus Mesen2 unter
 // <rom-ordner>/../apu (tools/mesen/apu_dump.lua in secret-of-evermore-re, nicht im Repo). Die Lieder des Slices
 // prüft test_audio_slice.cpp.
-#include <windows.h>
+#include "os_compat.h"
 
 #include <algorithm>
 #include <atomic>

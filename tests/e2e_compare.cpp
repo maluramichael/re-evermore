@@ -1,6 +1,6 @@
 #include "e2e_compare.h"
 
-#include <windows.h>
+#include "os_compat.h"
 
 #include <algorithm>
 #include <array>

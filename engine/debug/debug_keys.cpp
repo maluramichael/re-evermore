@@ -1,6 +1,6 @@
 #include "debug/debug_keys.h"
 
-#include <windows.h>
+#include "platform/os.h"
 
 #include <algorithm>
 

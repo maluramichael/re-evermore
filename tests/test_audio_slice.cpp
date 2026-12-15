@@ -2,7 +2,7 @@
 // Einsprung in den Treiber (Nachbau gegen echten Treiber) und die ganze Kette über alle Liedwechsel im Ton der
 // Engine (audio/sound) gegen die Abzüge von Mesen2. Abzüge: <rom-ordner>/../apu/slice/ (Slice-Lauf mit den Eingaben
 // des Orakels) und apu/attract/ (ohne Eingabe, Lied 37), erzeugt von soe.spc_slice in secret-of-evermore-re.
-#include <windows.h>
+#include "os_compat.h"
 
 #include <algorithm>
 #include <cmath>

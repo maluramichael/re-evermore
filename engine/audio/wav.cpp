@@ -2,10 +2,12 @@
 
 #include <cstdio>
 
+#include "core/file_open.h"
+
 namespace evermore::audio {
 
 bool write_wav(const std::wstring& path, const std::vector<std::int16_t>& lr, int rate) {
-    FILE* f = _wfopen(path.c_str(), L"wb");
+    FILE* f = open_file(path, L"wb");
     if (!f) return false;
     const std::uint32_t data = static_cast<std::uint32_t>(lr.size() * 2);
     auto u32 = [f](std::uint32_t v) { std::fwrite(&v, 4, 1, f); };

@@ -8,7 +8,7 @@
 // sieht; die Takte bleiben dieselben. Nach einem Klick ins Fenster (nur er holt den Fokus)
 // verdoppeln + und halbieren - das Tempo, über kMaxShowcaseSpeed läuft er ungebremst ("max"). Bis 2x wird jedes
 // Logikbild gezeichnet, darüber mit der Pause showcase_present_gap, damit das Zeichnen den Zeitraffer nicht bremst.
-#include <windows.h>
+#include "platform/os.h"
 
 #include <functional>
 #include <optional>

@@ -47,19 +47,6 @@ void register_class(WNDPROC proc) {
 }
 }  // namespace
 
-int fitting_scale(int work_w, int work_h, int frame_w, int frame_h, int virt_w, int virt_h) {
-    if (virt_w <= 0 || virt_h <= 0) return 1;
-    const int kw = (work_w - frame_w) / virt_w;
-    const int kh = (work_h - frame_h) / virt_h;
-    return std::max(1, std::min(kw, kh));
-}
-
-ShowPlan show_plan(bool visible, bool background, bool spectator) {
-    if (!visible) return ShowPlan::Hidden;
-    if (spectator) return ShowPlan::TopNoActivate;
-    return background ? ShowPlan::BottomNoActivate : ShowPlan::Normal;
-}
-
 bool alt_enter_toggles(WPARAM wp, LPARAM lp, bool background) {
     const bool alt = (lp & (1 << 29)) != 0, repeat = (lp & (1 << 30)) != 0;
     return wp == VK_RETURN && alt && !repeat && !background;
@@ -256,6 +243,23 @@ void Window::redraw() {
 
 bool Window::read_back(Image& out) {
     return presenter_ && presenter_->read_back(out);
+}
+
+bool Window::key_down(int vk) const {
+    return vk >= 0 && vk < 256 && keys_[static_cast<std::size_t>(vk)];
+}
+
+HWND Window::hwnd() const {
+    return hwnd_;
+}
+
+void Window::post_key(int vk, bool down) {
+    // lParam wie von der Tastatur: Bit 30 vorheriger Zustand, Bit 31 Übergang (beim Loslassen beide gesetzt).
+    const LPARAM lp = down ? 1 : static_cast<LPARAM>(0xC0000001u);
+    // F10 kommt von der Tastatur als Systemtaste (is_plain_f10), also auch hier.
+    const bool sys = vk == VK_F10;
+    const UINT msg = down ? (sys ? WM_SYSKEYDOWN : WM_KEYDOWN) : (sys ? WM_SYSKEYUP : WM_KEYUP);
+    SendMessageW(hwnd_, msg, static_cast<WPARAM>(vk), lp);
 }
 
 bool Window::pump() {

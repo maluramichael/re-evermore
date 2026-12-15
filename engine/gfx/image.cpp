@@ -4,12 +4,13 @@
 #include <utility>
 
 #include "core/bytes.h"
+#include "core/file_open.h"
 
 namespace evermore {
 
 bool save_bmp(const Image& img, const std::wstring& path) {
-    FILE* f = nullptr;
-    if (_wfopen_s(&f, path.c_str(), L"wb") != 0 || !f) return false;
+    FILE* f = open_file(path, L"wb");
+    if (!f) return false;
     const int row = (img.width * 3 + 3) & ~3;
     const std::uint32_t data_size = static_cast<std::uint32_t>(row * img.height);
     auto put16 = [&](std::uint16_t v) {
@@ -62,8 +63,8 @@ constexpr std::size_t kBmpHeaderMin = kBmpInfoAt + 40;
 constexpr std::uint32_t kBmpUncompressed = 0;  // BI_RGB
 
 bool read_all(const std::wstring& path, std::vector<std::uint8_t>& out) {
-    FILE* f = nullptr;
-    if (_wfopen_s(&f, path.c_str(), L"rb") != 0 || !f) return false;
+    FILE* f = open_file(path, L"rb");
+    if (!f) return false;
     constexpr long kMaxBytes = static_cast<long>(kBmpHeaderMin) + 4L * kMaxBmpSide * kMaxBmpSide;
     std::fseek(f, 0, SEEK_END);
     const long size = std::ftell(f);

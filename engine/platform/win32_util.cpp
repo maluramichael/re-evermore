@@ -45,38 +45,6 @@ std::optional<std::uint64_t> file_bytes(const std::filesystem::path& path) {
     return (static_cast<std::uint64_t>(data.nFileSizeHigh) << 32) | data.nFileSizeLow;
 }
 
-bool read_file_bytes(const std::filesystem::path& path, std::vector<std::uint8_t>& out) {
-    std::ifstream f(path, std::ios::binary | std::ios::ate);
-    if (!f) return false;
-    const std::streamoff size = f.tellg();
-    if (size < 0) return false;
-    out.resize(static_cast<std::size_t>(size));
-    f.seekg(0);
-    return out.empty() || static_cast<bool>(f.read(reinterpret_cast<char*>(out.data()), size));
-}
-
-std::wstring trimmed(std::wstring s) {
-    while (!s.empty() && (s.back() == L' ' || s.back() == L'"')) s.pop_back();
-    while (!s.empty() && (s.front() == L' ' || s.front() == L'"')) s.erase(0, 1);
-    return s;
-}
-
-std::wstring quote_argument(std::wstring_view value) {
-    std::wstring out = L"\"";
-    std::size_t backslashes = 0;
-    for (const wchar_t c : value) {
-        if (c == L'\\') {
-            ++backslashes;
-            continue;
-        }
-        out.append(c == L'"' ? backslashes * 2 + 1 : backslashes, L'\\');
-        out += c;
-        backslashes = 0;
-    }
-    out.append(backslashes * 2, L'\\');
-    return out + L"\"";
-}
-
 std::optional<std::vector<std::wstring>> command_line_args() {
     int argc = 0;
     const std::unique_ptr<wchar_t*, LocalFreer> argv(CommandLineToArgvW(GetCommandLineW(), &argc));
@@ -84,6 +52,14 @@ std::optional<std::vector<std::wstring>> command_line_args() {
     std::vector<std::wstring> args;
     for (int i = 1; i < argc; ++i) args.emplace_back(argv.get()[i]);
     return args;
+}
+
+void show_message(const std::wstring& text) {
+    MessageBoxW(nullptr, text.c_str(), L"re-evermore", MB_OK | MB_ICONWARNING);
+}
+
+void wait_for_message(int ms) {
+    MsgWaitForMultipleObjects(0, nullptr, FALSE, static_cast<DWORD>(ms), QS_ALLINPUT);
 }
 
 std::wstring dialog_text(HWND dlg, int id) {

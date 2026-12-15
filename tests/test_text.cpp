@@ -3,7 +3,7 @@
 //      liegt nur lokal unter .local/text/dialogue_ref.txt, weil sie Spieltext enthält),
 //  (b) gesetzte Textfenster byte-genau gegen Mesen-Abzüge des Spiels (secret-of-evermore-re
 //      tools/text_probe.py, abgelegt unter .local/text/oracle/<fall>_{vram,wram}.bin): Kacheln und Tilemap.
-#include <windows.h>
+#include "os_compat.h"
 
 #include <algorithm>
 #include <cstdio>

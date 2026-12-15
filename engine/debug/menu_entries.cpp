@@ -1,9 +1,10 @@
 #include "debug/menu_entries.h"
 
-#include <windows.h>
+#include "platform/os.h"
 
 #include "core/utf8.h"
 #include "debug/debug_keys.h"
+#include "platform/ini.h"
 
 namespace evermore::debug {
 namespace {
@@ -98,13 +99,12 @@ std::string menu_label(std::string_view id) {
 re::menu::Store ini_store(const std::wstring& ini) {
     re::menu::Store s;
     s.read = [ini](const char* section, const char* key) -> std::optional<std::string> {
-        wchar_t buf[128] = {};
-        if (!GetPrivateProfileStringW(widen(section).c_str(), widen(key).c_str(), L"", buf, 128, ini.c_str()))
-            return std::nullopt;
-        return narrow(buf);
+        const std::wstring v = ini_read(ini, widen(section).c_str(), widen(key).c_str());
+        if (v.empty()) return std::nullopt;
+        return narrow(v);
     };
     s.write = [ini](const char* section, const char* key, const std::string& value) {
-        WritePrivateProfileStringW(widen(section).c_str(), widen(key).c_str(), widen(value).c_str(), ini.c_str());
+        ini_write(ini, widen(section).c_str(), widen(key).c_str(), widen(value));
     };
     return s;
 }
