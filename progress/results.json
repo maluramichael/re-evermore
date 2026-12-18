@@ -299,6 +299,7 @@
   "window_invisible_lifecycle",
   "window_modes_and_alt_enter",
   "window_overlay_is_blended_over_the_scaled_picture",
+  "window_plain_f10_stays_with_the_window",
   "window_present_offscreen",
   "window_show_plan",
   "window_wide_width_and_wide_picture_fill_the_width"
