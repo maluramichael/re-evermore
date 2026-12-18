@@ -26,6 +26,8 @@ public:
     ~AudioOut();
     AudioOut(const AudioOut&) = delete;
     AudioOut& operator=(const AudioOut&) = delete;
+    AudioOut(AudioOut&&) = delete;
+    AudioOut& operator=(AudioOut&&) = delete;
 
     // Startet die Ausgabe mit rate Hz. false im Hintergrundmodus oder ohne Audiogerät.
     bool start(const Source& source, int rate);
