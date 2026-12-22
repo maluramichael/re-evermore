@@ -12,6 +12,7 @@
 // Die Pokes macht der Test an derselben Stelle (vor den Figuren des Durchlaufs nach ihrem Bild).
 #include <array>
 #include <cstdint>
+#include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <map>
@@ -25,10 +26,13 @@
 #include "check.h"
 #include "core/bytes.h"
 #include "game/game_data.h"
+#include "gfx/png.h"
 #include "gfx/ppu_dump.h"
+#include "gfx/ppu_render.h"
 #include "probe_run.h"
 #include "scene/effects.h"
 #include "script/memory.h"
+#include "script/text_box.h"
 #include "support.h"
 
 using namespace evermore;
@@ -212,4 +216,70 @@ EVERMORE_TEST_DATA(attacks_of_flyers_match_recording) {
                        4,
                        5,
                        8});
+}
+
+// The dog defeats the plant of the first recording with its practice ($0B07) one hit short of a level: $8F9787 raises
+// the charge limit and the message comes up at the bottom of the screen, is on screen for 120 passes and goes again.
+// The recording has no level, so this is only compared with the code ($8F97A9, tests/test_built_message.cpp).
+// EVERMORE_ATTACKS_PNG=<file> saves the picture with the message.
+EVERMORE_TEST_DATA(attacks_dog_level_shows_message) {
+    constexpr std::size_t kDogPractice = script::kDogPractice, kDogChargeCap = 0x0A9C, kTimer = script::kMessageTimer;
+    constexpr std::size_t kWindowState = script::kTextWindows + script::kTextState;
+    // BG3 rows of the window (row $14, two high) in VRAM, like tests/test_ring_field.cpp.
+    static constexpr std::size_t kRows = 0x1000 + 64 * 20, kRowsEnd = kRows + 128;
+    auto rom = test::load_europe_rom(rom_dir);
+    if (rom.empty()) return skip("no Europe ROM in " + rom_dir);
+    const auto dir = test::dump_dir(rom_dir, "EVERMORE_ATTACKS", "attacks") / "plant";
+    const auto cp = test::dump_dir(rom_dir, "EVERMORE_ORACLE", "oracle") / "123-dschungel-schritte-2";
+    test::Recording rec;
+    PpuState base;
+    bool static_frame = false;
+    std::string err;
+    std::vector<std::uint8_t> wram;
+    if (!rec.load(dir) || !load_oracle_checkpoint(cp.wstring(), base, static_frame, err) ||
+        !test::load_recorded_state(dir, kEntry, base) ||
+        !test::read_file(dir / evermore::format("state_{}_wram.bin", kEntry), wram) || wram.size() != script::kWramSize)
+        return skip("recording missing in " + dir.string() + " (top of tests/test_attacks.cpp)");
+    write_u16(wram, kDogPractice, 0x01FE);
+    const game::GameData data(std::move(rom), Sram{});
+    test::ProbeRun run(data, rec, kJungle, kEntry, {}, wram, base);
+    if (!run.playable()) return check(false, "map 56 playable from frame 27340");
+    // Entries of the 30 columns of the window that are not the empty tile (its number, $8CB1AC).
+    const auto used = [&run] {
+        int n = 0;
+        for (std::size_t at = kRows + 2; at < kRowsEnd; at += 2)
+            n += (peek_u16(run.stage().ppu().vram, at) & 0x03FF) != 0x03FF;
+        return n;
+    };
+    int shown = 0;
+    std::string text;
+    const int before = used();
+    bool visible = false, gone = false;
+    while (run.tick() + 1 < rec.tick_of.rbegin()->second && !gone) {
+        run.step(run.keys());
+        const Bytes m = run.wram();
+        if (peek_u16(m, kTimer) != 0 && (peek_u16(m, kWindowState) & 2) != 0) {
+            if (shown == 0)
+                for (std::size_t at = peek_u16(m, script::kMessageQueue); m[at] != 0; ++at)
+                    text += static_cast<char>(m[at]);
+            visible |= used() > 0;
+            if (const char* png = std::getenv("EVERMORE_ATTACKS_PNG"); png && ++shown == 60)
+                save_png(render(run.stage().ppu()), std::filesystem::path(png).wstring());
+            else if (!png)
+                ++shown;
+        } else {
+            gone = shown > 0;
+        }
+    }
+    check(peek_u16(run.wram(), kDogPractice) == 0x0200 && peek_u16(run.wram(), kDogChargeCap) == 0x0800,
+          evermore::format("practice {:04X}, charge limit {:04X}", peek_u16(run.wram(), kDogPractice),
+                           peek_u16(run.wram(), kDogChargeCap)));
+    check(text == "Dog attack now level 2" && visible, "message on screen: \"" + text + "\"");
+    // The tilemap of the closed window reaches the VRAM with one of the next frames.
+    int upload = 0;
+    for (; used() > 0 && upload < 5; ++upload) run.step(run.keys());
+    check(before == 0 && gone && used() == 0 && upload <= 2,
+          evermore::format("gone after {} passes, cleared {} later", shown, upload));
+    check(shown >= 118 && shown <= 121, evermore::format("120 passes on screen: {}", shown));
+    for (const std::string& gap : run.stage().actors()->gaps()) check(false, "not rebuilt: " + gap);
 }

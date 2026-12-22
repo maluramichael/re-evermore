@@ -557,6 +557,7 @@ void ActorEngine::tick_standing(Vm& vm, int frames) {
 void ActorEngine::tick_player(Vm& vm, std::uint16_t held, int frames) {
     // Den Zeitgeber ziehen nur Karten mit Spielerfigur: im Titel und Vorspann hängt sein Takt am Zufall der
     // Leerlaufschleife, den die Engine nicht nachbaut; dort verschöbe er nur die Formen der Blitze und das Beben.
+    // Das Original zählt ihn dort weiter: darum steht $0E9A am Beginn der Karte 70 anders (docs/slice/takt.md).
     timer_random(vm);
     pass_random(vm, frames);
     pass_.figures(vm.mem, held, grid ? grid() : CollisionGrid{});

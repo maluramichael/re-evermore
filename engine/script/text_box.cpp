@@ -1,5 +1,6 @@
 #include "script/text_box.h"
 
+#include <algorithm>
 #include <array>
 #include <utility>
 
@@ -8,9 +9,8 @@
 namespace evermore::script {
 
 namespace {
-constexpr std::uint16_t kTextAux = 0x061F;   // von $8CB051 genullt
-constexpr std::uint16_t kPattern0 = 0x1F64;  // Hintergrundkachel 0 der Fenster in Bank $C4
-constexpr std::uint16_t kMessageHead = 0x0B2F, kMessageTail = 0x0B31, kMessageQueue = 0x0DFD;
+constexpr std::uint16_t kTextAux = 0x061F;       // von $8CB051 genullt
+constexpr std::uint16_t kPattern0 = 0x1F64;      // Hintergrundkachel 0 der Fenster in Bank $C4
 constexpr std::uint16_t kMessagesKept = 0x23D3;  // nicht 0: $52 räumt die laufende Meldung nicht ab
 constexpr std::uint16_t kHudSlide = 0x0B79;
 constexpr std::uint16_t kFlagCentered = 0x0010;
@@ -108,13 +108,15 @@ void close_text_box(Vm& vm, ScriptHost& host) {
     });
 }
 
+void append_message(evermore::span<std::uint8_t> mem, std::uint32_t entry) {
+    const std::uint16_t tail = peek_u16(mem, kMessageTail);
+    write_u16(mem, kMessageTail, next_entry(tail));
+    write_u16(mem, kMessageQueue + tail, u16(entry));
+    mem[kMessageQueue + tail + 2u] = static_cast<std::uint8_t>(entry >> 16);
+}
+
 void queue_message(Vm& vm, ScriptHost& host, std::uint16_t id) {
-    const auto append = [&vm, id] {  // $8CC8E4
-        const std::uint16_t tail = vm.r16(kMessageTail);
-        vm.w16(kMessageTail, next_entry(tail));
-        vm.w16(kMessageQueue + tail, id);
-        vm.mem[kMessageQueue + tail + 2u] = 0;
-    };
+    const auto append = [&vm, id] { append_message(vm.mem, id); };
     if (vm.r16(kMessagesKept) != 0 || (vm.r16(kMessageTimer) & 0x8000)) return append();
     empty_queue(vm, host, append);
 }
@@ -183,7 +185,16 @@ void show_current_message(Vm& vm, ScriptHost& host) {
     for (const Field& f : kFields) vm.w16(y + f.at, f.value);
     vm.w16(y + 0x24u, 0);
     build_window(vm, y, kFlagCentered);
-    host.show_message(vm.r16(kMessageQueue + vm.r16(kMessageHead)));
+    const std::size_t entry = kMessageQueue + vm.r16(kMessageHead);
+    host.show_message(vm.r16(entry) | static_cast<std::uint32_t>(vm.mem[entry + 2]) << 16);
+}
+
+std::vector<std::uint8_t> message_text(const Vm& vm, std::uint32_t entry) {
+    if (entry < kBuiltMessage) return vm.text(static_cast<int>(entry));
+    const auto from = vm.mem.begin() + u16(entry);
+    std::vector<std::uint8_t> text(from, std::find(from, vm.mem.begin() + 0x10000, std::uint8_t{0}));
+    text.push_back(0);
+    return text;
 }
 
 void close_message_window(Vm& vm, ScriptHost& host) {

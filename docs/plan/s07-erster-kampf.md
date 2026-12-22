@@ -7,4 +7,4 @@ Fertig, wenn: gleiche Treffer und Schäden bei gleichen Eingaben, besiegbar. Sta
 - Ab Prüfpunkt 73 stimmen Lieder, Werte, Zähler, Figurenkette und Klänge je Durchlauf (`tests/e2e_fight.cpp`)
 - `tests/test_fight.cpp` vergleicht jedes Bild 21239 bis 22289 und OAM, Sprite-Zeichen, HUD-Zeilen und OBJ-Farben an 7 Bildern
 - Alles mit den Prüfnähten Zufall und Weite der Wegsuche (`$8F97C8`), beides hängt an der Rechenzeit des Originals
-- Offen: im ersten Kampf nie erreicht und nicht nachgebaut: Stufenaufstieg (`$8F8310`), Meldung zum Geld (`$8F8692`), Warnklang bei wenig HP (`$8F8A55`), Ladestufen über `$400`
+- Offen: im ersten Kampf nie erreicht und nicht nachgebaut: Effekt des Stufenaufstiegs (`$8F911A`), Warnklang bei wenig HP (`$8F8A55`), Ladestufen über `$400`

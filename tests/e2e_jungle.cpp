@@ -16,6 +16,8 @@ constexpr std::size_t kShotOwner = 0x10;  // Platz belegt: Besitzer (scene/effec
 constexpr std::size_t kTimerWait = 0x0E9A;
 constexpr std::size_t kChain = 0x3DDF, kNext = 0x5E;
 constexpr int kMaxFigures = 40;
+// +$84 is the sort key of the display list ($8FC708), the output sorts by itself (docs/plan/s10-dschungel.md).
+constexpr std::size_t kFigureBytes = 0x8E, kSortKey = 0x84;
 // Züge in rng.txt, mit denen die Figuren eines Durchlaufs beginnen: Zeitgeber ($8FDBE3), Schnüffelpunkt ($8FDCCF).
 constexpr std::string_view kFirstDraws[] = {"8FDBE3", "8FDCCF"};
 }  // namespace
@@ -95,6 +97,32 @@ void JungleCheck::shots(int frame, Bytes wram_before) {
     if (!live) return;
     ++shot_passes_;
     if (!differs.empty() && !shot_bad_++) shot_first_ = differs;
+}
+
+void JungleCheck::blocks(int frame, Bytes wram_before, bool timer) {
+    const std::vector<std::uint8_t>* want = frames_.at(frame);
+    if (!want || wram_before.size() < script::kWramSize) return;
+    ++block_passes_;
+    const auto note = [&](const std::string& field, unsigned got, unsigned then) {
+        if (got == then) return;
+        FieldDiff& d = block_fields_[field];
+        if (!d.count++) d.first = evermore::format("Bild {}: {:04X} statt {:04X}", frame, got, then);
+    };
+    int n = 0;
+    for (std::uint16_t e = peek_u16(*want, kChain); e != 0 && n < kMaxFigures; e = peek_u16(*want, e + kNext), ++n)
+        for (std::size_t f = 0; f < kFigureBytes; f += 2)
+            if (f != kSortKey)
+                note(evermore::format("{:04X}+{:02X}", e, f), peek_u16(wram_before, e + f), peek_u16(*want, e + f));
+    if (!timer) return;
+    ++timer_passes_;
+    const std::uint16_t got = peek_u16(wram_before, kTimerWait), then = peek_u16(*want, kTimerWait);
+    if (got != then && !timer_bad_++) timer_first_ = evermore::format("Bild {}: {:04X} statt {:04X}", frame, got, then);
+}
+
+std::string JungleCheck::block_report() const {
+    std::string out;
+    for (const auto& [field, d] : block_fields_) out += evermore::format("; {} {} Mal, {}", field, d.count, d.first);
+    return out;
 }
 
 std::optional<std::uint64_t> JungleCheck::rng_before(int from, int to) const {

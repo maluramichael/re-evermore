@@ -90,7 +90,7 @@ private:
     bool apply(const Blow& blow, ActorBlock& attacker, std::uint16_t target);
     bool roll(const Blow& blow, ActorBlock& attacker, std::uint16_t target);
     void fall(std::uint16_t address, ActorBlock& block, Death& death);
-    void reward(const combat::FighterStats& monster);
+    std::uint16_t reward(const combat::FighterStats& monster);
     void gain(combat::PartyMember who, std::uint32_t reward);
     void wound(const Blow& blow, const ActorBlock& attacker, std::uint16_t target, std::uint16_t power, bool sting);
     void practise(bool boy);  // Waffenübung nach einem tödlichen Treffer

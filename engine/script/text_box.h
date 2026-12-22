@@ -5,6 +5,7 @@
 #include <array>
 #include <cstdint>
 #include <string>
+#include <vector>
 #include "core/span.h"
 
 #include "script/host.h"
@@ -57,11 +58,14 @@ void close_text_box(Vm& vm, ScriptHost& host);
 
 // Meldungen am unteren Bildrand (SHOW_TEXT_UNWIN2 $52): Warteschlange ab $0DFD (neun Einträge zu 3 Byte, Kopf $0B2F,
 // Ende $0B31), Restdauer in $0B2B. Das Original legt dort den aufgelösten Textzeiger ab ($8CD0F6), die Engine die
-// Text-ID.
-void queue_message(Vm& vm, ScriptHost& host, std::uint16_t id);  // $52 ($8CDD87)
-void drop_messages(Vm& vm, ScriptHost& host);                    // $5A ($8CC9A5): weg und angehalten (Bit 15)
-void hide_messages(Vm& vm, ScriptHost& host);                    // $81 ($8CC906): laufende zu, angehalten
-void resume_messages(Vm& vm, ScriptHost& host);                  // $8CC920 ($80, nach $55, $5B und dem Ringmenü)
+// Text-ID (drittes Byte 0) oder, wie das Original, den Zeiger auf einen im WRAM gebauten Text (drittes Byte $7E).
+inline constexpr std::uint16_t kMessageHead = 0x0B2F, kMessageTail = 0x0B31, kMessageQueue = 0x0DFD;
+inline constexpr std::uint32_t kBuiltMessage = 0x7E0000;
+void append_message(evermore::span<std::uint8_t> mem, std::uint32_t entry);  // $8CC8E4
+void queue_message(Vm& vm, ScriptHost& host, std::uint16_t id);              // $52 ($8CDD87)
+void drop_messages(Vm& vm, ScriptHost& host);    // $5A ($8CC9A5): weg und angehalten (Bit 15)
+void hide_messages(Vm& vm, ScriptHost& host);    // $81 ($8CC906): laufende zu, angehalten
+void resume_messages(Vm& vm, ScriptHost& host);  // $8CC920 ($80, nach $55, $5B und dem Ringmenü)
 // $8CC906 (vor dem Ringmenü): eine laufende Meldung geht zu, Bit 15 hält die Meldungen an. Das eine Bild, das das
 // Original beim Schließen wartet ($8CB1AC), wartet der Aufrufer.
 void hold_messages(Vm& vm, ScriptHost& host);
@@ -69,8 +73,9 @@ void hold_messages(Vm& vm, ScriptHost& host);
 // die Szene ruft dann show_current_message(). Close: nach einem Bild Warten close_message_window().
 enum class MessageStep : std::uint8_t { None, Show, Close };
 MessageStep step_messages(Vm& vm);
-void show_current_message(Vm& vm, ScriptHost& host);  // $8CC826: Fensterfelder, host.show_message(id)
-void close_message_window(Vm& vm, ScriptHost& host);  // $8CB1AC ab $8CB1B4
+void show_current_message(Vm& vm, ScriptHost& host);  // $8CC826: Fensterfelder, host.show_message(entry)
+std::vector<std::uint8_t> message_text(const Vm& vm, std::uint32_t entry);  // the bytes, up to and with the 0
+void close_message_window(Vm& vm, ScriptHost& host);                        // $8CB1AC ab $8CB1B4
 
 // Ersatztexte der Namenscodes im Text: 0x81 Junge ($2210), 0x82 Hund ($2234), je als Zeichenkette im Speicher der VM.
 std::array<std::string, 0x30> character_names(evermore::span<const std::uint8_t> mem);

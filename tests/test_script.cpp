@@ -346,7 +346,7 @@ struct MockHost final : ScriptHost {
         vm->suspend();
     }
     void music(std::uint8_t id) override { log.push_back(evermore::format("music {}", id)); }
-    void show_message(int id) override { log.push_back(evermore::format("message {}", id)); }
+    void show_message(std::uint32_t entry) override { log.push_back(evermore::format("message {}", entry)); }
     void sound(std::uint8_t id) override { log.push_back(evermore::format("sound {}", id)); }
     void screen_off(std::function<void()> then) override {
         log.push_back("screen_off");

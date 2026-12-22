@@ -91,9 +91,7 @@ Auf dem Weg des Autopiloten keine. Das sagt nur etwas über diesen Weg: daneben 
 
 | Fehlt | Folge heute |
 |---|---|
-| Meldung zur neuen Waffenstufe (`$8F973A`) | wird als Zweig ohne Nachbau gemeldet |
-| Stufenaufstieg (`$8F8310`, `$8F84E5`) | wird als Zweig ohne Nachbau gemeldet |
-| Meldung zum Geld (`$8F8692`) | wird als Zweig ohne Nachbau gemeldet |
+| Stufenaufstieg (`$8F8310`, `$8F84E5`) | Werte und Meldung sind da, der Effekt `$8F911A` fehlt |
 | Rückfrage vor dem Überschreiben eines Spielstands | eigene, noch nicht gemessene Anordnung |
 
 ## Gefunden

@@ -5,9 +5,13 @@
 #include "core/format.h"
 
 #include "core/bytes.h"
+#include "core/item_tables.h"
+#include "scene/actors.h"
+#include "scene/built_message.h"
 #include "scene/numbers.h"
 #include "scene/party.h"
 #include "script/memory.h"
+#include "script/text_box.h"
 #include "script/vm.h"
 #include "sprite/actor_word.h"
 
@@ -37,7 +41,6 @@ constexpr std::uint16_t kFlags14Charged = 0x0200, kFlags14Hurt = 0x0400;      //
 constexpr std::uint16_t kFlagsLoop = 0x0300;                                  // +$12
 constexpr std::uint16_t kHitScript = 0x0100, kDeathScript = 0x0200;           // +$68
 constexpr std::uint16_t kStoryDefeat = 0x17B2;  // +$66: Todesskript des Jungen im Hinterhalt auf Karte 92
-constexpr std::size_t kMessageRing = 0x0B31, kLootTalk = 0x0EA4, kLootScript = 0x0EAE;
 // Belohnung: Erfahrung (32 Bit) und Stufe je Satz, nächste Stufe und HP im Figurenblock; Geld je Währung ($2348).
 constexpr std::size_t kBoyExperience = 0x0A49, kBoyLevel = 0x0A50, kDogExperience = 0x0A93, kDogLevel = 0x0A9A;
 constexpr std::size_t kNextLevel = 0x94, kHidden = 0x2261, kMoney = 0x0AC6, kCurrency = 0x2348;
@@ -95,13 +98,13 @@ Death Fight::die(std::uint16_t address, ActorBlock& block) {
         return death;
     }
     const combat::FighterStats monster = stats(block.get(ActorWord::Stats));
-    reward(monster);
-    if (!combat::roll_loot(monster, r16(kMessageRing), *this)) {
+    const std::uint16_t message_ring = reward(monster);
+    if (!combat::roll_loot(monster, message_ring, *this)) {
         death.action = monster.death;
         return death;
     }
-    block.set(ActorWord::Talk, r16(kLootTalk));  // $908580: die Leiche bleibt ansprechbar
-    block.set(ActorWord::NpcScript, r16(kLootScript));
+    block.set(ActorWord::Talk, r16(actors::kNpcScriptA));  // $908580: die Leiche bleibt ansprechbar
+    block.set(ActorWord::NpcScript, r16(actors::kNpcScriptB));
     death.action = monster.death_with_loot;
     return death;
 }
@@ -123,14 +126,18 @@ void Fight::fall(std::uint16_t address, ActorBlock& block, Death& death) {
     if (address != kDog) w16(kGameOverRequest, address);  // $908559
 }
 
-// $8F827A und $8F8669.
-void Fight::reward(const combat::FighterStats& monster) {
+// $8F827A und $8F8669. Gibt $0B31 vor der Geldroutine zurück (roll_loot).
+std::uint16_t Fight::reward(const combat::FighterStats& monster) {
     const combat::ExperienceRecipients who = combat::experience_recipients(r16(kHidden), r16(kDog + at(ActorWord::Hp)));
     if (who.boy) gain(combat::PartyMember::Boy, monster.experience);
     if (who.dog) gain(combat::PartyMember::Dog, monster.experience);
     const std::size_t money = kMoney + wram_[kCurrency];
     write_u32(wram_, money, combat::add_money(peek_u32(wram_, money), monster.money));
-    if (monster.money >= kMoneyMessage) unsupported_ = "Meldung zum Geld ($8F8692)";
+    const std::uint16_t message_ring = r16(script::kMessageTail);
+    // $8F868D: BMI, ab $8000 plus 500 also wieder ohne Meldung.
+    if (tables_ && !cmp_negative(monster.money, kMoneyMessage))
+        money_message(wram_, *tables_, monster.money, wram_[kCurrency]);
+    return message_ring;
 }
 
 void Fight::gain(combat::PartyMember who, std::uint32_t reward) {
@@ -228,14 +235,21 @@ bool Fight::apply(const Blow& blow, ActorBlock& attacker, std::uint16_t target) 
     return kind->spent_on_hit;
 }
 
-// $8F9714, $8F9787. Eine neue Stufe hebt die Ladegrenze ($0A52, $0A9C); ihre Meldung ist nicht nachgebaut.
+// $8F9714, $8F9787. Eine neue Stufe hebt die Ladegrenze ($0A52, $0A9C) und meldet sich am unteren Bildrand.
 void Fight::practise(bool boy) {
+    // Das Original prüft den Index nicht; ein kaputter ($0ABA aus einem Spielstand) träfe dort fremde Werte.
+    if (boy && (r16(kWeapon) > kBazooka || (r16(kWeapon) & 1) != 0)) return;
     const std::size_t at = boy ? script::kBoyPractice + r16(kWeapon) : script::kDogPractice;
     const std::uint16_t before = r16(at), after = combat::practise(before, boy);
     w16(at, after);
     if (!combat::practice_level_up(before, after)) return;
     w16(boy ? kBoyChargeCap : kDogChargeCap, wrap16((after & 0xFF00) << 2));
-    unsupported_ = "Meldung zur Waffenstufe ($8F973A)";
+    if (!tables_) return;
+    const auto level = static_cast<std::uint16_t>(after >> 8);
+    if (boy)
+        weapon_level_message(wram_, *tables_, r16(kWeapon), level);
+    else
+        dog_attack_message(wram_, *tables_, level);
 }
 
 // $8FB99B: Trefferwurf; auch ein Fehlschlag sperrt den Angreifer für dieses Ziel 20 Bilder lang.

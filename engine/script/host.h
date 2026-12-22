@@ -59,8 +59,9 @@ public:
         clear_text();
         then();
     }
-    // Meldung ($52): Fenster aus den Feldern im Speicher der VM aufbauen und den Text id in einem Zug setzen.
-    virtual void show_message(int /*id*/) {}
+    // Meldung ($52): Fenster aus den Feldern im Speicher der VM aufbauen und den Text (message_text) in einem Zug
+    // setzen.
+    virtual void show_message(std::uint32_t /*entry*/) {}
 
     // Farbblende $97 ($8CE8B2, $90D36F): count Farben ab first aus dem Palettenpuffer $7E6187, je Kanal
     // (c * (256 - factor) + target * factor) >> 8 (factor 0: unverändert, ab 256: target), dann + add je Kanal,

@@ -96,10 +96,10 @@ void ScriptMap::show_text(int id) {
     writer_.reset();
 }
 
-void ScriptMap::show_message(int id) {
+void ScriptMap::show_message(std::uint32_t entry) {
     // $8CA198 aus $8CC7F9: der Text steht in einem Zug; Pausen und langsame Glyphen haben Meldungen nicht.
     text_box();
-    TextWriter writer(text_.window, font_, vm_.text(id), script::character_names(vm_.mem), true);
+    TextWriter writer(text_.window, font_, script::message_text(vm_, entry), script::character_names(vm_.mem), true);
     TextStop stop = writer.next();
     while (stop == TextStop::Pause && writer.pause_frames() == 0) stop = writer.next();
     sync_text_to_vm();

@@ -49,3 +49,11 @@ uv run python <re-evermore>/tools/oracle/search_count.py <re-evermore>/.local/fi
 ```
 
 Die Leerlaufschleife `$8F97C8` kommt im Dschungel bis zu 540 Runden je Bild weit. Mit weniger Runden steht in den Steuerblöcken etwas anderes, und DP `$4E` zeigt auf einen anderen Block: Gegner ohne eigenen Block fliegen dann anders heim (`$8FDAAD`). Gezählt wird je Aufruf der Schleife (`tools/oracle/idle_loop.lua`), nicht je Bild: ihre letzte Runde kann nach dem Bildende beginnen.
+
+### Why the timer `$0E9A` needs a seam
+
+`$8FDBDE` counts `$0E9A` down in every figure pass. When it runs out it draws twice: the new duration (`$3C` to `$13C`) and `$0E98`, which nothing reads. Its only effect is the two extra draws.
+
+- **The original never stops it.** Checkpoints 97, 98 and 99 all show `$4F`, but the pass counter between 98 and 99 is 205 passes further. Starting from the random state in `trace.csv` (frame 23200), the timer runs out in pass `$4E6C`, draws `$CC` and `$02A0`, and is back at `$4F` at checkpoint 99 by chance.
+- **The engine leaves it out in the title and the intro** (`ActorEngine::tick_standing`), so it is still 0 at checkpoint 72, where the original has `$D2`. Each new duration depends on how far the idle loop has turned the random state, which the engine does not rebuild. Counting it there anyway only moves other draws: one title frame gets a different OAM byte and the run up to the jungle fails 14 checks.
+- **From the seam on it is the original's.** Set once in the first pass of the jungle, it matches `frames.bin` in all 3854 passes after it, every reload included.

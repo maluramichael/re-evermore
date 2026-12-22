@@ -108,9 +108,10 @@ constexpr int kE2eJungleFrom = 106, kE2eJungleTo = 133;
 constexpr int kE2eMapRecordsAt = 123;
 // Je Durchlauf (e2e_jungle.h): so viele Durchläufe werden verglichen, und keiner weicht ab.
 constexpr int kE2eJunglePasses = 3855;
-constexpr int kE2eJungleRefPasses = 3855;  // davon die mit eigenem Bild
-constexpr int kE2eJungleShotPasses = 58;   // so lange fliegt der Stock (Bilder 26502 bis 26559)
-constexpr int kE2eExitPasses = 325;        // im Ausgangstest ab Prüfpunkt 128
+constexpr int kE2eJungleRefPasses = 3855;    // davon die mit eigenem Bild
+constexpr int kE2eJungleTimerPasses = 3854;  // all after the one pass before the seam that sets $0E9A
+constexpr int kE2eJungleShotPasses = 58;     // so lange fliegt der Stock (Bilder 26502 bis 26559)
+constexpr int kE2eExitPasses = 325;          // im Ausgangstest ab Prüfpunkt 128
 
 // Pflicht-Prüfpunkte, die im Ablauf noch nicht gleich sind, je Bereich (Nummern, einschließlich) mit dem, was abweicht,
 // und der Ursache, soweit bekannt.
@@ -276,6 +277,13 @@ void check_jungle_clock(const E2eRun& run, const evermore::test::JungleCheck& ju
           evermore::format("Geworfener Stock ($90DEBF): Effektliste in {} von {} Durchläufen wie frames.bin{}",
                            jungle.shot_passes() - jungle.shot_bad(), jungle.shot_passes(),
                            jungle.shot_bad() ? "; zuerst " + jungle.shot_first() : ""));
+    check(jungle.block_passes() == kE2eJungleRefPasses && jungle.block_bad() == 0,
+          evermore::format("Ganze Figurenblöcke der Kette in {} Durchläufen wie frames.bin, {} Felder anders{}",
+                           jungle.block_passes(), jungle.block_bad(), jungle.block_report()));
+    check(jungle.timer_passes() == kE2eJungleTimerPasses && jungle.timer_bad() == 0,
+          evermore::format("Zeitgeber $0E9A in {} Durchläufen ab der Prüfnaht verglichen, {} anders{}",
+                           jungle.timer_passes(), jungle.timer_bad(),
+                           jungle.timer_bad() ? "; zuerst " + jungle.timer_first() : ""));
 }
 
 }  // namespace

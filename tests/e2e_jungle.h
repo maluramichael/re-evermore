@@ -46,6 +46,15 @@ public:
     // Die Effektliste ($6387) nach dem Durchlauf gegen das Ende des Bilds frame, in dem er im Original endet: gezählt
     // und verglichen, wenn auf einer der beiden Seiten ein Platz belegt ist.
     void shots(int frame, Bytes wram_before);
+    // Every figure of the chain word by word (up to +$8C, without the sort key +$84) after the pass against the end of
+    // frame, with timer also $0E9A (only once the seam has set it, docs/slice/takt.md).
+    void blocks(int frame, Bytes wram_before, bool timer);
+    int block_passes() const { return block_passes_; }
+    int block_bad() const { return static_cast<int>(block_fields_.size()); }
+    std::string block_report() const;  // the differing fields, each with its count and first difference
+    int timer_passes() const { return timer_passes_; }
+    int timer_bad() const { return timer_bad_; }
+    const std::string& timer_first() const { return timer_first_; }
     int passes() const { return passes_; }
     int bad() const { return bad_; }
     const std::string& first() const { return first_; }
@@ -61,6 +70,13 @@ private:
     int passes_ = 0, bad_ = 0;
     int ref_passes_ = 0, ref_bad_ = 0;
     int shot_passes_ = 0, shot_bad_ = 0;
+    struct FieldDiff {
+        int count = 0;
+        std::string first;
+    };
+    std::map<std::string, FieldDiff> block_fields_;  // "4E89+3E" -> differences
+    int block_passes_ = 0, timer_passes_ = 0, timer_bad_ = 0;
+    std::string timer_first_;
     std::string first_, ref_first_, shot_first_;
 };
 

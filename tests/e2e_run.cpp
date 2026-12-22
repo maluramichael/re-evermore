@@ -254,6 +254,7 @@ void E2eRun::advance() {
         before ? FirstFightCheck::watch(scene_memory(scene())) : std::vector<std::uint32_t>{};
     const std::uint32_t pass = field_clock_ ? field_ticks_run() : 0;
     std::vector<std::uint8_t> jungle_before;
+    const bool timer_before = timer_set_;  // the seam sets it inside update, jungle_before is older
     if (jungle && field_clock_) {
         const evermore::span<const std::uint8_t> memory = scene_memory(scene());
         if (memory.size() >= script::kWramSize && e2e_jungle_map(peek_u16(memory, script::kMap)))
@@ -286,6 +287,7 @@ void E2eRun::advance() {
         if (next > oracle_frame_of_tick(pass)) {
             jungle->refs(next - 1, jungle_before);
             jungle->shots(next - 1, jungle_before);
+            jungle->blocks(next - 1, jungle_before, timer_before);
         }
     }
     first_fight_.pass(oracle_frame_of_tick(pass + 1) - 1, watched);

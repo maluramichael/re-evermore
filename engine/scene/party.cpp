@@ -5,6 +5,7 @@
 #include "combat/party_values.h"
 #include "core/bytes.h"
 #include "core/item_tables.h"
+#include "scene/built_message.h"
 
 namespace evermore {
 
@@ -254,7 +255,7 @@ void refresh_party_values(evermore::span<std::uint8_t> wram, const combat::Comba
     if (v.butt_power) write_u16(wram, kButtPower, *v.butt_power);
 }
 
-// ponytail: ohne die Meldung (Name und Stufe, Text ab $C51DE8, gebaut in $7E30xx) und den Effekt $8F911A: #3377.
+// ponytail: ohne den Effekt $8F911A (#3377).
 void level_up(evermore::span<std::uint8_t> wram, const combat::CombatRom& rom, combat::PartyMember who) {
     const bool boy = who == combat::PartyMember::Boy;
     const std::size_t level_at = boy ? kBoyLevel : kDogLevel;
@@ -268,6 +269,7 @@ void level_up(evermore::span<std::uint8_t> wram, const combat::CombatRom& rom, c
     wram[figure + kFigureNextLevel + 2] = static_cast<std::uint8_t>(rom.word(row + 1) >> 8);
     refresh_party_values(wram, rom, who);
     write_u16(wram, figure + kFigureHp, peek_u16(wram, record + kRecMaxHp));  // $8F8327: volle HP
+    party_level_message(wram, rom, who, level);
 }
 
 bool equip_party(Vm& vm, ActorEngine& engine) {

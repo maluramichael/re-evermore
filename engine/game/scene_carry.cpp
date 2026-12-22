@@ -55,14 +55,14 @@ std::shared_ptr<const SceneCarry> carry_from_title(const BootScene& boot, Bytes 
 std::shared_ptr<const SceneCarry> carry_for_retry(const ScriptMap& map) {
     constexpr std::size_t kRetryByte = script::kVarsA + (0x499 >> 3);
     constexpr std::uint8_t kRetryBit = 1 << (0x499 & 7);
-    constexpr std::size_t kMessageHead = 0x0B2F, kMessageTail = 0x0B31;
     auto c = std::make_shared<SceneCarry>();
     c->field = map.field_snes().carry();
     c->memory = map.script().mem;
     c->memory.resize(script::kWramSize, 0);
     write_palette_buffer(map.field(), c->memory);
     c->memory[kRetryByte] |= kRetryBit;
-    for (const std::size_t a : {std::size_t{script::kMessageTimer}, kMessageHead, kMessageTail, kGameOverRequest})
+    for (const std::size_t a : {std::size_t{script::kMessageTimer}, std::size_t{script::kMessageHead},
+                                std::size_t{script::kMessageTail}, kGameOverRequest})
         write_u16(c->memory, a, 0);
     c->memory[script::kVolumeStep] = 0;
     return c;
