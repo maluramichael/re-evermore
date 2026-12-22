@@ -13,8 +13,6 @@ constexpr std::uint16_t kTurn = 0x300;
 constexpr std::uint16_t kRestBit = 0x0004;
 constexpr std::uint16_t kQuarter = 0x40;  // ein Viertelkreis
 constexpr std::uint16_t kScrollMask = 0x3FF, kMapMask = 0x7FF;
-// Eine Farbe der Radaranzeige, die beim Aufbau nach dem Bildzähler blinkt ($80D81F).
-constexpr std::size_t kRadarColor = 0xC1;
 // Farbzyklen des Flugs ($80C075-$80C0AF -> $90D532): erste Farbe, Takte je Schritt, Länge 3.
 struct Cycle {
     std::uint8_t first;
@@ -25,12 +23,6 @@ constexpr std::uint8_t kCycleLength = 3;
 // Die zwei Teile des Jets: Aktion ($C4:5A76, $C4:5A7E) und Platz im WRAM ($80C737-$80C747, $80C831).
 constexpr std::array<std::uint16_t, Flight::kJetParts> kJetActions = {0x5A76, 0x5A7E};
 constexpr std::array<std::uint16_t, Flight::kJetParts> kJetObjects = {0x681D, 0x682D};
-
-std::uint16_t radar_color(std::uint16_t nmi_count) {
-    int v = nmi_count & 0x3F;
-    if (v & 0x20) v ^= 0x3F;
-    return wrap16(v << 5 | v);
-}
 
 // $80C40A: Musiklautstärke blendet am Anfang und am Ende des Wegs.
 std::uint16_t music_volume(int low) {
@@ -48,9 +40,8 @@ std::int16_t scaled(std::int16_t value, std::uint16_t zoom) {
 
 }  // namespace
 
-Flight::Flight(const FlightData& data, Bytes rom, const FlightPath& path, std::uint16_t nmi_count)
+Flight::Flight(const FlightData& data, Bytes rom, const FlightPath& path)
     : data_(&data), rom_(rom), path_(path), heading_(path.heading), palette_(data.colors) {
-    palette_[kRadarColor] = radar_color(nmi_count);
     colors_ = palette_;
     for (const Cycle& c : kCycles) register_cycle(cycles_, c.first, c.speed, kCycleLength);
     // Der Aufbau ($80C1F7) rechnet die Karte einmal ohne Maßstab und stellt Drehung und Maßstab für den ersten

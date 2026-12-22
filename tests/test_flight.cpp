@@ -1,9 +1,11 @@
 // Flug der Fluchtkapsel (scene/flight, scene/flight_snes): Weg, Helligkeit, Ton und Aufbau des Bilds ohne
 // Spieldaten, dazu Lage, Karte und Dauer gegen den WRAM der Orakel-Prüfpunkte 102 bis 104. Die Bilder selbst prüft
-// tests/test_e2e.cpp.
+// tests/test_e2e.cpp. Flugarten ohne Nachbau: das Skript läuft weiter.
+#include <algorithm>
 #include <array>
 #include <cstdint>
 #include <filesystem>
+#include <stdexcept>
 #include <string>
 #include <vector>
 #include "core/format.h"
@@ -11,9 +13,13 @@
 #include "check.h"
 #include "core/bytes.h"
 #include "e2e_run.h"
+#include "game/field_stage.h"
+#include "game/game_data.h"
+#include "gfx/ppu_dump.h"
 #include "scene/flight.h"
 #include "scene/flight_snes.h"
 #include "scene/sound_command.h"
+#include "script/memory.h"
 #include "support.h"
 
 using namespace evermore;
@@ -55,12 +61,12 @@ EVERMORE_TEST(flight_path_sound_and_picture_without_data) {
     data.obj_chars_6000.assign(0x200, 0x44);
     data.obj_chars_6800.assign(0x800, 0x55);
     data.obj_chars_6c00.assign(0x800, 0x66);
-    Flight f(data, rom, kPodPath, kE2eFlightNmiCount);
+    Flight f(data, rom, kPodPath);
 
     SpriteSnes sprites(rom);
     PpuState before;
     before.vram[0xA000] = 0x99;  // was der Flug nicht lädt, bleibt
-    const FlightSnes out(data, before, sprites);
+    const FlightSnes out(data, before, sprites, 0x25);
 
     const std::optional<FlightSounds> first = pass(f, 1);
     check(first && first->volume == 0 && first->tone == 0x96 * 4, "erster Durchlauf: Musik stumm, Höhe 0");
@@ -87,6 +93,67 @@ EVERMORE_TEST(flight_path_sound_and_picture_without_data) {
     check(picture.vram[0x8000] == 0x33 && picture.vram[0xA000] == 0x99, "feste Grafik, Rest bleibt");
     check(picture.vram[0xC000] == 0x44 && picture.vram[0xD000] == 0x55 && picture.vram[0xD800] == 0x66,
           "feste Sprite-Zeichen");
+    check(picture.cgram[0xC1] == (0x1A << 5 | 0x1A) && f.colors()[0xC1] == 0, "Radarfarbe erst in der Ausgabe");
+}
+
+EVERMORE_TEST(flight_data_error_names_address) {
+    std::vector<std::uint8_t> rom(0x300000, 0);
+    rom[0x0637DC] = 3;  // Kennung LZSS, Länge 0
+    std::string error;
+    try {
+        read_flight_data(rom);
+    } catch (const std::runtime_error& e) {
+        error = e.what();
+    }
+    check(error == "Flug: Zeichen mit falscher Länge bei $C637DC", "Fehler mit Adresse: " + error);
+}
+
+// Die zwei Rufe von $99 außer der Fluchtkapsel, mit den Skripten der ROM: Karte 54 (Art 21) wechselt danach auf Karte
+// 58, Karte 58 (Art 22) auf Karte 57. Gestartet werden sie im Dschungel (Prüfpunkt 121), der Flug braucht nichts von
+// der Karte.
+EVERMORE_TEST_DATA(flight_kinds_without_rebuild_go_on) {
+    struct Call {
+        std::uint32_t script;
+        int kind, next_map;
+    };
+    constexpr std::array<Call, 2> kCalls = {{{0x98D20B, 21, 58}, {0x98CB9E, 22, 57}}};
+    constexpr int kMaxFrames = 120;
+    std::vector<std::uint8_t> rom = evermore::test::load_europe_rom(rom_dir);
+    if (rom.empty()) return check(false, "Europa-ROM geladen");
+    const auto dir = evermore::test::dump_dir(rom_dir, "EVERMORE_ORACLE", "oracle") / "121-dschungel-kontrolle";
+    std::vector<std::uint8_t> wram;
+    PpuState base;
+    bool static_frame = false;
+    std::string error;
+    if (!evermore::test::read_file(dir / "wram.bin", wram) ||
+        !load_oracle_checkpoint(dir.wstring(), base, static_frame, error))
+        return skip("Prüfpunkt 121 fehlt unter " + dir.string());
+    const game::GameData data(std::move(rom), Sram{});
+    for (const Call& call : kCalls) {
+        game::FieldStage stage(data, *data.room(wram[script::kMap]), 1, wram, base);
+        bool started = false;
+        stage.set_pass_seam([&](script::Vm& vm) {
+            if (!started) vm.spawn(((call.script >> 16) - 0x93) << 15 | (call.script & 0x7FFF));
+            started = true;
+        });
+        const ScriptMap& map = *stage.script_map();
+        int frames = 0;
+        bool lit = false;  // zwischen Flug und neuer Karte bleibt das Bild dunkel
+        const auto reported = [&stage, &call] {
+            const std::vector<std::string> gaps = stage.report().gaps;
+            const std::string want = evermore::format("Flug der Art {} ohne Nachbau ($80BC00)", call.kind);
+            return std::find(gaps.begin(), gaps.end(), want) != gaps.end();
+        };
+        for (; frames < kMaxFrames && map.map() != call.next_map && stage.report().halt.empty(); ++frames) {
+            const bool dark = reported();
+            stage.step(0);
+            lit = lit || (dark && !(stage.ppu().regs.inidisp & 0x80));
+        }
+        check(map.map() == call.next_map && stage.report().halt.empty(),
+              evermore::format("Art {}: Skript wechselt nach {} Bildern auf Karte {} (verlangt {}) {}", call.kind,
+                               frames, map.map(), call.next_map, stage.report().halt));
+        check(reported() && !map.flying() && !lit, "der Flug ist als Lücke gemeldet, das Bild bleibt dunkel");
+    }
 }
 
 EVERMORE_TEST_DATA(flight_state_matches_oracle) {
@@ -94,7 +161,7 @@ EVERMORE_TEST_DATA(flight_state_matches_oracle) {
     if (rom.empty()) return check(false, "Europa-ROM geladen");
     const auto oracle = evermore::test::dump_dir(rom_dir, "EVERMORE_ORACLE", "oracle");
     const FlightData data = read_flight_data(rom);
-    Flight f(data, rom, kPodPath, kE2eFlightNmiCount);
+    Flight f(data, rom, kPodPath);
     int done = 0;
     std::uint32_t hash = 0x811C9DC5u;
     const auto advance = [&] {
