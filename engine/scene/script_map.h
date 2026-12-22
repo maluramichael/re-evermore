@@ -90,7 +90,7 @@ public:
     const script::Vm& script() const { return vm_; }
     void recover_gaps();  // im Spiel: ein Skript mit Lücke endet, Fenster zu, Figuren frei (script::Vm::gap)
     int map() const { return vm_.r16(script::kMap); }
-    const Field& field() const { return *field_; }
+    const Field& field() const { return *field_; }  // NOLINT(bugprone-unchecked-optional-access): Karte geladen
     const FieldSnes& field_snes() const { return out_.map(); }
     const TextWindow& text() const { return text_.window; }
     bool text_shown() const { return text_.open; }

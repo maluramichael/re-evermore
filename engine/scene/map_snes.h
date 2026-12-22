@@ -34,7 +34,9 @@ public:
     // wie das Bild base und das WRAM-Abbild sie zeigen.
     void restore(const Field& field, evermore::span<const std::uint8_t> wram, const PpuState& base);
 
+    // NOLINTNEXTLINE(bugprone-unchecked-optional-access): map_ ab load_map gesetzt.
     FieldSnes& map() { return *map_; }
+    // NOLINTNEXTLINE(bugprone-unchecked-optional-access): map_ ab load_map gesetzt.
     const FieldSnes& map() const { return *map_; }
     bool has_map() const { return map_.has_value(); }
     // Kartenlader: neue Kartenausgabe auf dem VRAM vor dem Laden und den Resten der vorigen Karte.
