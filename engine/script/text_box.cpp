@@ -185,7 +185,7 @@ void show_current_message(Vm& vm, ScriptHost& host) {
     for (const Field& f : kFields) vm.w16(y + f.at, f.value);
     vm.w16(y + 0x24u, 0);
     build_window(vm, y, kFlagCentered);
-    const std::size_t entry = kMessageQueue + vm.r16(kMessageHead);
+    const std::uint32_t entry = std::uint32_t{kMessageQueue} + vm.r16(kMessageHead);
     host.show_message(vm.r16(entry) | static_cast<std::uint32_t>(vm.mem[entry + 2]) << 16);
 }
 
