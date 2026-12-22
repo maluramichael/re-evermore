@@ -175,37 +175,6 @@ private:
     int passes_ = 0, missing_ = 0;
 };
 
-// Sprites, die anders sind. Versteckte (y 224) dürfen in Größe und neuntem x-Bit abweichen: die Bits stammen von
-// früheren Bildern.
-int oam_differs(const PpuState& got, const PpuState& want) {
-    int differ = 0;
-    for (std::size_t i = 0; i < 128; ++i) {
-        const bool low = !std::equal(got.oam.begin() + 4 * i, got.oam.begin() + 4 * i + 4, want.oam.begin() + 4 * i);
-        const int bits = (got.oam[512 + i / 4] ^ want.oam[512 + i / 4]) >> (2 * (i % 4)) & 3;
-        differ += low || (bits != 0 && want.oam[4 * i + 1] != 0xE0);
-    }
-    return differ;
-}
-
-// Bild gleich dem Original: Pixel, OAM und CGRAM im Bild frame des Mitschnitts.
-void compare_picture(const std::filesystem::path& dir, int frame, const PpuState& got) {
-    PpuState want = got;
-    std::vector<std::uint8_t> rgb;
-    if (!test::load_recorded_state(dir, frame, want) ||
-        !test::read_file(dir / evermore::format("shot_{}.rgb", frame), rgb))
-        return check(false, evermore::format("state_{0} und shot_{0} liegen unter {1}", frame, dir.string()));
-    const Image image = render(got);
-    int pixels = 0, colors = 0;
-    const int oam = oam_differs(got, want);
-    for (std::size_t i = 0; i < image.pixels.size() && 3 * i + 2 < rgb.size(); ++i) {
-        const std::uint32_t expected = 0xFF000000u | rgb[3 * i] << 16 | rgb[3 * i + 1] << 8 | rgb[3 * i + 2];
-        pixels += image.pixels[i] != expected;
-    }
-    for (std::size_t i = 0; i < want.cgram.size(); ++i) colors += got.cgram[i] != want.cgram[i];
-    check(pixels == 0 && oam == 0 && colors == 0,
-          evermore::format("Bild {}: {} Pixel anders, {} Sprites, CGRAM {} Farben", frame, pixels, oam, colors));
-}
-
 // Das Bild ohne Sprites: Karte, Farben und HUD. Wo der Hund nach dem Neuversuch gerade läuft, entscheidet der Zufall.
 void compare_background(const std::filesystem::path& dir, int frame, const PpuState& got) {
     PpuState mine = got, want = got;
@@ -252,7 +221,7 @@ bool run_to_wait(Run& run, const Recording& rec, Compare& compare, const std::ve
         // Ab dem ersten Blendschritt (compare_game_over überspringt im Original das Bild davor).
         if (was_over) add_stage(seen.stages, run.stage().ppu().cgram);
         if (picture < pictures.size() && run.tick() >= rec.tick_of.at(pictures[picture]))
-            compare_picture(rec.dir, pictures[picture++], run.stage().ppu());
+            test::compare_picture(rec.dir, pictures[picture++], run.stage().ppu());
         if (over->phase == GameOver::Phase::Wait && picture == pictures.size()) {
             const auto all = run.stage().sounds();
             seen.sounds.assign(all.begin() + static_cast<std::ptrdiff_t>(sounds_before), all.end());
@@ -333,7 +302,7 @@ void compare_figures_picture(const std::filesystem::path& dir, int frame, const 
     if (!test::load_recorded_state(dir, frame, want)) return check(false, evermore::format("state_{} fehlt", frame));
     constexpr std::size_t kHudRows = 0x1000 + 25 * 64, kHudBytes = 2 * 64;
     int vram = 0, hud = 0, colors = 0;
-    const int oam = oam_differs(got, want);
+    const int oam = test::oam_differs(got, want);
     for (std::size_t i = 0xC000; i < want.vram.size(); ++i) vram += got.vram[i] != want.vram[i];
     for (std::size_t i = kHudRows; i < kHudRows + kHudBytes; ++i) hud += got.vram[i] != want.vram[i];
     for (std::size_t i = 224; i < want.cgram.size(); ++i) colors += got.cgram[i] != want.cgram[i];

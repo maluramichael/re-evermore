@@ -1,5 +1,6 @@
 #pragma once
-// Die Engine neben einem Mitschnitt von tools/oracle/death_watch.lua (tests/test_death.cpp, tests/test_attacks.cpp):
+// Die Engine neben einem Mitschnitt von tools/oracle/death_watch.lua (tests/test_death.cpp, tests/test_attacks.cpp,
+// tests/test_finds.cpp):
 // Einstieg aus dem Zustand eines Bilds, dann Durchlauf für Durchlauf über den Zähler $0B19. Aus dem Mitschnitt kommen
 // Tasten, Pokes, der Zufall vor den Figuren und die Weite der Wegsuche (docs/architecture.md, Punkt 6).
 #include <algorithm>
@@ -14,14 +15,18 @@
 #include <string>
 #include <utility>
 #include <vector>
+#include "core/format.h"
 #include "core/span.h"
 
+#include "check.h"
 #include "core/bytes.h"
 #include "e2e_trace.h"
 #include "fight_frames.h"
 #include "game/field_stage.h"
 #include "game/game_data.h"
+#include "gfx/image.h"
 #include "gfx/ppu.h"
+#include "gfx/ppu_render.h"
 #include "scene/game_over.h"
 #include "script/memory.h"
 #include "script/vm.h"
@@ -82,6 +87,36 @@ inline bool load_recorded_state(const std::filesystem::path& dir, int frame, Ppu
     for (std::size_t i = 0; i < s.cgram.size(); ++i) s.cgram[i] = peek_u16(cgram, 2 * i);
     std::copy(oam.begin(), oam.end(), s.oam.begin());
     return true;
+}
+
+// Sprites, die anders sind. Versteckte (y 224) dürfen in Größe und neuntem x-Bit abweichen: die Bits stammen von
+// früheren Bildern.
+inline int oam_differs(const PpuState& got, const PpuState& want) {
+    int differ = 0;
+    for (std::size_t i = 0; i < 128; ++i) {
+        const bool low = !std::equal(got.oam.begin() + 4 * i, got.oam.begin() + 4 * i + 4, want.oam.begin() + 4 * i);
+        const int bits = (got.oam[512 + i / 4] ^ want.oam[512 + i / 4]) >> (2 * (i % 4)) & 3;
+        differ += low || (bits != 0 && want.oam[4 * i + 1] != 0xE0);
+    }
+    return differ;
+}
+
+// Bild gleich dem Original: Pixel, OAM und CGRAM im Bild frame des Mitschnitts.
+inline void compare_picture(const std::filesystem::path& dir, int frame, const PpuState& got) {
+    PpuState want = got;
+    std::vector<std::uint8_t> rgb;
+    if (!load_recorded_state(dir, frame, want) || !read_file(dir / evermore::format("shot_{}.rgb", frame), rgb))
+        return check(false, evermore::format("state_{} und shot_{} liegen unter {}", frame, frame, dir.string()));
+    const Image image = render(got);
+    int pixels = 0, colors = 0;
+    const int oam = oam_differs(got, want);
+    for (std::size_t i = 0; i < image.pixels.size() && 3 * i + 2 < rgb.size(); ++i) {
+        const std::uint32_t expected = 0xFF000000u | rgb[3 * i] << 16 | rgb[3 * i + 1] << 8 | rgb[3 * i + 2];
+        pixels += image.pixels[i] != expected;
+    }
+    for (std::size_t i = 0; i < want.cgram.size(); ++i) colors += got.cgram[i] != want.cgram[i];
+    check(pixels == 0 && oam == 0 && colors == 0,
+          evermore::format("Bild {}: {} Pixel anders, {} Sprites, CGRAM {} Farben", frame, pixels, oam, colors));
 }
 
 struct Poke {

@@ -18,6 +18,7 @@ Das Orakel ist der Maßstab für Slice 1 (`docs/plan.md`, Schritt S0): ein Mesen
 | [kampf.md](slice/kampf.md) | Kampf, Angriffe im Dschungel | Treffer, Zufall, Mitschnitte der Angriffe |
 | [tod.md](slice/tod.md) | Tod | Todesskript, Game Over, Neuversuch |
 | [ringmenue.md](slice/ringmenue.md) | Ringmenü, Seite des Hundes, Seite Action, Stereo und Mono | Ringe, Seite des Hundes, Action, Stereo und Mono |
+| [fundstellen.md](slice/fundstellen.md) | Finds on the ground | ingredients and gourds, B in front of the spot |
 | [hinterhalt.md](slice/hinterhalt.md) | Der Hinterhalt | Raptoren auf Karte 92 |
 | [speichern-laden.md](slice/speichern-laden.md) | Speicherpunkt und Hund, Laden | Speicherpunkt im Dorf, Hundename, Laden |
 | [karten-lieder.md](slice/karten-lieder.md) | Was der Slice braucht | Karten, Lieder, Skriptadressen, Grafik |
