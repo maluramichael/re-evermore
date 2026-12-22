@@ -13,6 +13,11 @@
 *.mss
 *.mst
 
+# Ghidra lives in the separate private repository re-evermore-ghidra
+*.gpr
+*.rep
+*.gar
+
 # Build-Ergebnisse und Abbilder
 *.exe
 *.dll

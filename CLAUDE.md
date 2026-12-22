@@ -10,6 +10,14 @@ Eigene Engine für Secret of Evermore (Squaresoft, SNES, 1995) in C++. Der Spiel
 - Git-Hooks in `.githooks/`, je Klon einschalten: `git config core.hooksPath "<hauptbaum>/.githooks"` (absoluter Pfad).
 - Lokales (Rechner, Pfade, Board, gemeinsames Handbuch) steht in `CLAUDE.local.md`, die nicht eingecheckt wird.
 
+## Original: the Ghidra repository
+
+The analysis of the original lives in its own private repository `re-evermore-ghidra`, cloned next to this one (where to clone it from is in the project's knowledge base, scope `re-evermore`). Europe ROM, 65816; run `uv run setup.py` there once per machine.
+
+- Before guessing how the original behaves, look it up there: `uv run tools/ghidra.py find <0xaddress|name>`.
+- Write what you find out back at once (`tools/ghidra.py name` / `comment`, structs in `types/`, mark guesses with `assumption:`), then add a summary with the address to `docs/` here.
+- Never in this repository: Ghidra projects or archives (`*.gpr`, `*.rep`, `*.gar`), decompiled code, original game files.
+
 ## graphify
 
 This project has a knowledge graph at graphify-out/ with god nodes, community structure, and cross-file relationships.
