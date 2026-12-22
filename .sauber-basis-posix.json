@@ -1,0 +1,20 @@
+{
+ "app/options.cpp|readability-qualified-auto": 1,
+ "engine/audio/driver.h|readability-make-member-function-const": 1,
+ "engine/core/file_open.h|cppcoreguidelines-owning-memory": 1,
+ "engine/debug/debug_keys.cpp|readability-qualified-auto": 2,
+ "engine/game/clock.cpp|readability-convert-member-functions-to-static": 2,
+ "engine/platform/os.h|readability-identifier-naming": 43,
+ "engine/platform/window_sdl.cpp|readability-convert-member-functions-to-static": 1,
+ "engine/save/sram.cpp|readability-qualified-auto": 3,
+ "engine/scene/ring_snes.cpp|readability-qualified-auto": 1,
+ "engine/sprite/anim.cpp|readability-redundant-casting": 1,
+ "tests/audio_oracle.cpp|readability-make-member-function-const": 2,
+ "tests/main.cpp|cppcoreguidelines-special-member-functions": 1,
+ "tests/os_compat.h|cppcoreguidelines-owning-memory": 2,
+ "tests/os_compat.h|misc-const-correctness": 1,
+ "tests/os_compat.h|readability-identifier-naming": 17,
+ "tests/test_attacks.cpp|readability-function-cognitive-complexity": 1,
+ "tests/test_built_message.cpp|readability-function-size": 1,
+ "tests/test_e2e.cpp|readability-qualified-auto": 1
+}

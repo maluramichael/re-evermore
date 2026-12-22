@@ -41,7 +41,7 @@ private:
 class TickWaiter {
 public:
     TickWaiter();
-    ~TickWaiter();
+    ~TickWaiter();  // NOLINT(performance-trivially-destructible): closes the handle on Windows
     TickWaiter(const TickWaiter&) = delete;
     TickWaiter& operator=(const TickWaiter&) = delete;
     void wait(double ms);
