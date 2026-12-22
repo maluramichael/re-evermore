@@ -17,6 +17,8 @@ constexpr std::array<Words, 2> kReserved = {{{0x6000, 0x65FF}, {0x6700, 0x6FFF}}
 constexpr std::size_t kRadarShadow = 45 * 4, kRadarHighBits = 512 + 11;
 constexpr std::array<std::uint8_t, 2> kBelowScreen = {0x00, 0xE0};
 constexpr std::array<std::uint8_t, 4> kRadarHidden = {0xEA, 0xFF, 0xFF, 0xAA};
+// Eine Farbe der Radaranzeige, die beim Aufbau nach dem Bildzähler blinkt ($80D81F).
+constexpr std::size_t kRadarColor = 0xC1;
 // Jet in der Bildmitte, Priorität 3; der zweite Teil mit OBJ-Palette 1 ($80C82B-$80C87A).
 constexpr std::uint16_t kJetX = 0x80, kJetY = 0x70;
 constexpr std::array<std::uint8_t, Flight::kJetParts> kJetAttributes = {0x30, 0x32};
@@ -27,9 +29,16 @@ void put(std::vector<std::uint8_t>& vram, std::size_t at, const std::vector<std:
     std::copy(bytes.begin(), bytes.end(), vram.begin() + static_cast<std::ptrdiff_t>(at));
 }
 
+std::uint16_t radar_color(std::uint16_t nmi_count) {
+    int v = nmi_count & 0x3F;
+    if (v & 0x20) v ^= 0x3F;
+    return wrap16(v << 5 | v);
+}
+
 }  // namespace
 
-FlightSnes::FlightSnes(const FlightData& data, const PpuState& before, SpriteSnes& sprites) : base_(before) {
+FlightSnes::FlightSnes(const FlightData& data, const PpuState& before, SpriteSnes& sprites, std::uint16_t nmi_count)
+    : base_(before), radar_color_(radar_color(nmi_count)) {
     // Mode 7: je Wort unten die Karte, oben die Zeichen.
     for (std::size_t i = 0; i < data.tiles.size() && i < data.tilemap.size(); ++i) {
         base_.vram[2 * i] = data.tilemap[i];
@@ -70,6 +79,7 @@ void FlightSnes::compose(const Flight& flight, std::uint8_t inidisp, const Sprit
     out = base_;
     sprites.write(out);
     out.cgram = flight.colors();
+    out.cgram[kRadarColor] = radar_color_;
     const FlightView& v = flight.view();
     PpuRegs& r = out.regs;
     r.inidisp = inidisp;

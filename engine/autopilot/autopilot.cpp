@@ -147,7 +147,6 @@ private:
         hand_over_sound();
         const game::SceneReport report = game_.flow().report();
         for (const std::string& gap : report.gaps) note(gap);
-        if (const std::string_view notice = game_.flow().scene().notice(); !notice.empty()) note(std::string(notice));
         if (const std::uint16_t path = audio_.sound() ? audio_.sound()->unsupported_pc() : 0)
             note(evermore::format("Tontreiber: Pfad ${:04X} ohne Nachbau", path));
     }

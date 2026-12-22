@@ -7,4 +7,4 @@ Fertig, wenn: Bilder gleich. Stand in Kurzform in [plan.md](../plan.md).
 - 98 bis 101 und 105 (schwarzes Bild) pixelgleich und Pflicht
 - Offen: die 147 Bilder Aufbau des Flugs baut die Engine nicht nach
 - An 105 weicht der Speicher ab (die Engine ist einen Durchlauf weiter, weil das Original beim Löschen des VRAM ein Bild verliert)
-- Die übrigen Arten von `$80BC00` (gesteuertes Flugzeug) sind nicht gebaut
+- Die übrigen Arten von `$80BC00` (gesteuertes Flugzeug) sind nicht gebaut; Skripte rufen davon 21 (Karte 54) und 22 (Karte 58), beide fallen mit Meldung aus und das Skript läuft weiter

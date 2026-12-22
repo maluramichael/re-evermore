@@ -4,6 +4,7 @@
 #include <string>
 
 #include "codec/codecs.h"
+#include "core/format.h"
 #include "scene/flight.h"
 
 namespace evermore {
@@ -43,8 +44,15 @@ std::vector<std::uint8_t> copy_rom(Bytes rom, const Copy& c) {
     return {rom.begin() + static_cast<std::ptrdiff_t>(at), rom.begin() + static_cast<std::ptrdiff_t>(at + c.bytes)};
 }
 
-void require_size(const std::vector<std::uint8_t>& block, std::size_t bytes, const char* what) {
-    if (block.size() != bytes) throw std::runtime_error(std::string("Flug: ") + what + " mit falscher Länge");
+// Fehler mit der SNES-Adresse des Blocks, at ist der Platz in der Datei.
+std::runtime_error bad_block(const char* what, std::size_t at) {
+    return std::runtime_error(evermore::format("Flug: {} bei ${:06X}", what, at | 0xC00000));
+}
+
+std::vector<std::uint8_t> unpack_block(Bytes rom, std::size_t at, const char* what) {
+    std::vector<std::uint8_t> block = lzss_decompress(rom, at);
+    if (block.size() != kMapBytes) throw bad_block(what, at);
+    return block;
 }
 
 void read_map(Bytes rom, FlightData& d) {
@@ -53,12 +61,10 @@ void read_map(Bytes rom, FlightData& d) {
     at = chars + read_u16(rom, at);
     const std::size_t palette = at + 2;
     at = palette + read_u16(rom, at);
-    d.tiles = lzss_decompress(rom, chars);
-    d.tilemap = lzss_decompress(rom, at + 2);
-    require_size(d.tiles, kMapBytes, "Zeichen");
-    require_size(d.tilemap, kMapBytes, "Karte");
+    d.tiles = unpack_block(rom, chars, "Zeichen mit falscher Länge");
+    d.tilemap = unpack_block(rom, at + 2, "Karte mit falscher Länge");
     if (read_u8(rom, palette) != kCodecRaw || read_u16(rom, palette + 1) != kPaletteBytes)
-        throw std::runtime_error("Flug: Palette in unbekannter Form");
+        throw bad_block("Palette in unbekannter Form", palette);
     for (std::size_t i = 0; i < d.colors.size(); ++i) d.colors[i] = read_u16(rom, palette + kRawHeader + 2 * i);
 }
 

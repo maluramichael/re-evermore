@@ -4,8 +4,8 @@
 // Helligkeit, Drehung und Maßstab der Karte, die Farbzyklen und die beiden Bilder des Jets. Die SNES-Form (VRAM, OAM,
 // Register) baut scene/flight_snes daraus. Geprüft gegen die Prüfpunkte 102 bis 104 (tests/test_flight.cpp).
 //
-// Die Routine kennt weitere Arten ($0E72: das gesteuerte Flugzeug und andere Zwischenflüge), die kommen im
-// nachgebauten Teil des Spiels nicht vor und sind nicht gebaut.
+// Die Routine kennt weitere Arten ($0E72: das gesteuerte Flugzeug und andere Zwischenflüge), die sind nicht gebaut;
+// was dann geschieht, steht in scene/script_map_flight.cpp.
 #include <array>
 #include <cstdint>
 #include <optional>
@@ -54,8 +54,8 @@ struct FlightView {
 class Flight {
 public:
     static constexpr int kJetParts = 2;
-    // data muss länger leben, rom ebenso (Animationsskripte). nmi_count ($0100) beim Aufbau bestimmt eine Farbe.
-    Flight(const FlightData& data, Bytes rom, const FlightPath& path, std::uint16_t nmi_count);
+    // data muss länger leben, rom ebenso (Animationsskripte).
+    Flight(const FlightData& data, Bytes rom, const FlightPath& path);
 
     // Ein Durchlauf; leer, wenn der Weg zu Ende ist (dann ändert sich nichts mehr).
     std::optional<FlightSounds> step(std::uint16_t nmi_count);

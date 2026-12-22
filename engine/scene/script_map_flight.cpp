@@ -3,8 +3,13 @@
 //
 // Wie bei jedem Laden baut die Engine die Rechenzeit nicht nach: das Original braucht für den Aufbau 147 Bilder bei
 // abgeschaltetem Bild (Lied, Karte, Grafik), hier beginnt der erste Durchlauf im Bild danach.
+//
+// Gebaut ist nur Art 4. Die übrigen Arten, die Skripte rufen (21 auf Karte 54, 22 auf Karte 58), fliegen das
+// gesteuerte Flugzeug nach einer Tastenliste ($80CB1C) in einer eigenen Schleife ($80C961). Sie fallen aus: das Bild
+// bleibt dunkel, der Weg zurück zur Karte läuft wie nach jedem Flug, und das Skript macht weiter.
 #include <string>
 
+#include "core/log.h"
 #include "scene/hud.h"
 #include "scene/script_map.h"
 #include "script/main_loop.h"
@@ -13,7 +18,7 @@
 namespace evermore {
 namespace {
 
-// Argumente des Befehls im WRAM ($8CEA70) und die Art der Fluchtkapsel; andere Arten sind nicht gebaut.
+// Argumente des Befehls im WRAM ($8CEA70) und die Art der Fluchtkapsel.
 constexpr std::uint16_t kFlightKind = 0x0E72, kFlightProgress = 0x0E74, kFlightPoints = 0x0E76, kFlightHeading = 0x0E7A;
 constexpr std::uint16_t kEscapePod = 4;
 // $80BDDE: Lied $26 über $8C85E7, $0E4D ist die Nummer + 1.
@@ -25,8 +30,16 @@ constexpr std::uint16_t kPodChosen = 0x246B, kLandingSpot = 0x237D;
 
 void ScriptMap::mode7_flight() {
     const std::uint16_t kind = vm_.r16(kFlightKind);
-    if (kind != kEscapePod || !flight_data_)
-        return vm_.fail("$99: Flug der Art " + std::to_string(kind) + " nicht nachgebaut ($80BC00)");
+    if (!flight_data_) return vm_.fail("$99: Flug ohne Flugdaten ($80BC00)");
+    if (kind != kEscapePod) {
+        const std::string what = "Flug der Art " + std::to_string(kind) + " ohne Nachbau ($80BC00)";
+        log_line(what);
+        actors_.figure_pass().note(what);
+        // Stand am Ende der Tastenliste ($80CC64): Zähler 0. Art, gewähltes Flugzeug ($80BEE5) und Lied bleiben.
+        vm_.w16(kFlightProgress, 0);
+        vm_.w16(kLandingSpot, 0xFFFF);
+        return leave_flight();
+    }
     // $80BDD4-$80BDEB: Lautstärke 0, dann lädt $8C85E7 das Lied (Stimmen aus; song(): der Ablauf startet es).
     send_apu(kSoundVolume, 0x0000);
     send_apu(kSoundKeyOff, 0x8080);
@@ -37,8 +50,8 @@ void ScriptMap::mode7_flight() {
     if (before_figures) before_figures(vm_);
     const FlightPath path{vm_.mem[kFlightPoints], vm_.mem[kFlightPoints + 1], vm_.mem[kFlightPoints + 2],
                           vm_.mem[kFlightPoints + 3], vm_.r16(kFlightHeading)};
-    flight_.emplace(*flight_data_, rom_, path, vm_.r16(script::kNmiCount));
-    flight_out_.emplace(*flight_data_, shown_, out_.figures().sprites());
+    flight_.emplace(*flight_data_, rom_, path);
+    flight_out_.emplace(*flight_data_, shown_, out_.figures().sprites(), vm_.r16(script::kNmiCount));
     vm_.w16(kPodChosen, 1);
     vm_.w16(kLandingSpot, 0xFFFF);
     vm_.mem[script::kBrightness] = 0;
@@ -57,13 +70,14 @@ void ScriptMap::flight_frame() {
 }
 
 void ScriptMap::leave_flight() {
-    // $80C50C-$80BC79: Art 0, Bild abgeschaltet. Dann $8CEAB5: $8085D8, $8EE08B, ein Bild, $8CAED7, $8F87D4.
-    vm_.w16(kFlightKind, 0);
-    // NOLINTNEXTLINE(bugprone-unchecked-optional-access): nur aus flight_frame.
-    vm_.w16(kFlightProgress, script::u16(0x100 + flight_->progress()));
-    vm_.mem[script::kBrightness] = script::kForcedBlank;
+    if (flight_) {                // leer: die Art war nicht gebaut
+        vm_.w16(kFlightKind, 0);  // $80C50C
+        vm_.w16(kFlightProgress, script::u16(0x100 + flight_->progress()));
+    }
     flight_.reset();
     flight_out_.reset();
+    // $80BC26-$80BC79: Bild abgeschaltet. Dann $8CEAB5: $8085D8, $8EE08B, ein Bild, $8CAED7, $8F87D4.
+    vm_.mem[script::kBrightness] = script::kForcedBlank;
     actors_.reset_palettes(vm_);  // $90CBCD, auch die Farbzyklen der Karte
     // NOLINTNEXTLINE(bugprone-unchecked-optional-access): eine Karte mit Spielerfigur hat field_.
     field_->cycles = {};

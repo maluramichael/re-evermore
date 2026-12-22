@@ -333,8 +333,6 @@ Image Game::picture(const WideSpec& spec) const {
         debug::draw_overlay(img, overlay_info());
     } else if (message_ttl_ > 0 && !message_.empty()) {
         debug::draw_message(img, message_);
-    } else if (const std::string_view n = flow_->scene().notice(); !n.empty()) {
-        debug::draw_message(img, n);
     }
     return img;
 }

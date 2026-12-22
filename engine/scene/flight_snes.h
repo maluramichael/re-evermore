@@ -14,7 +14,8 @@ class FlightSnes {
 public:
     // Aufbau ($80BE30, $80C192) auf dem Bild before: was der Flug nicht lädt, bleibt im VRAM und in den Registern
     // stehen. Die Sprite-Plätze fangen neu an, die mit fester Grafik sind gesperrt.
-    FlightSnes(const FlightData& data, const PpuState& before, SpriteSnes& sprites);
+    // nmi_count ($0100) bestimmt die blinkende Farbe der Radaranzeige.
+    FlightSnes(const FlightData& data, const PpuState& before, SpriteSnes& sprites, std::uint16_t nmi_count);
 
     // Ende eines Durchlaufs: Jet und Radar in den OAM-Schatten.
     void draw(const Flight& flight, SpriteSnes& sprites) const;
@@ -26,6 +27,7 @@ private:
     void hide_radar(SpriteSnes& sprites) const;
 
     PpuState base_;
+    std::uint16_t radar_color_;
 };
 
 }  // namespace evermore
