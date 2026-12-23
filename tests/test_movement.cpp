@@ -155,10 +155,10 @@ EVERMORE_TEST(movement_camera_follow) {
     const std::array<std::uint16_t, 2> up{496, 231};
     v = c.step(r, evermore::span(&up, 1));
     check(v[1] == 127, "oben 104 Pixel Abstand: Kamera folgt (231 - 104)");
-    const std::array<std::uint16_t, 2> far{496, 0};
-    v = c.step(r, evermore::span(&far, 1));
+    const std::array<std::uint16_t, 2> distant{496, 0};
+    v = c.step(r, evermore::span(&distant, 1));
     check(v[1] == 119, "höchstens 8 Pixel je Bild");
-    for (int i = 0; i < 40; ++i) v = c.step(r, evermore::span(&far, 1));
+    for (int i = 0; i < 40; ++i) v = c.step(r, evermore::span(&distant, 1));
     check(v[1] == 0, "Kartenrand oben");
 }
 

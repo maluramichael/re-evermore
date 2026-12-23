@@ -58,6 +58,9 @@ else()
                       -Wno-missing-field-initializers)
 endif()
 
+# Errors of MSVC that clang reports only on request.
+include(cmake/ReWarnings.cmake)
+
 add_subdirectory(engine)
 add_subdirectory(app)
 if(WIN32)
