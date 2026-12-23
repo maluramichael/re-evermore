@@ -11,7 +11,7 @@
 namespace evermore::launcher {
 
 re::launcher::Info info();
-// Colours, our own icon and our own picture: the box carries nothing of the game.
+// Colours, our own icon and a screenshot of the flight to the jungle.
 re::launcher::ui::Theme theme();
 
 // The box, naming keys as evermore.ini does.

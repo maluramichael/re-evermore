@@ -39,7 +39,7 @@ Playing needs Windows XP SP3 or later (32-bit and 64-bit Windows). Graphics use 
 
 Download `re-evermore-setup.exe` from the [latest release](https://github.com/maluramichael/re-evermore/releases/latest), run it and choose your ROM file; the Start menu and desktop shortcuts open the launcher. It installs for your user only, without admin rights. The setup is not signed, so Windows SmartScreen warns on first start.
 
-![The launcher: the box of the game with our own picture, the settings pages and Play](docs/images/launcher.png)
+![The launcher: the box with a screenshot of the game, the settings pages and Play](docs/images/launcher.png)
 
 Bugs, questions, ideas: come to the [Discord](https://malura.de/go/discord?ref=re-evermore).
 
