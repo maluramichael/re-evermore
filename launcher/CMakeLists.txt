@@ -1,6 +1,13 @@
-# re-evermore-launcher.exe: Startfenster (HANDBUCH.md Abschnitt 11), erste Fassung: ROM wählen, Karte wählen, Play.
-add_executable(re_evermore_launcher WIN32 launcher.cpp settings.cpp settings.h launcher_resource.h launcher.rc launcher.manifest)
-set_target_properties(re_evermore_launcher PROPERTIES OUTPUT_NAME re-evermore-launcher LINK_FLAGS "/SUBSYSTEM:WINDOWS,5.01 /MANIFEST:NO /ENTRY:wWinMainCRTStartup")
-# Steht schon in der .rc: Ninja (tools/check.ps1) bettete das Manifest sonst doppelt ein (CVT1100).
+# What the launcher adds to the one of anvil, as a library so that the tests have it.
+add_library(evermore_launcher_model STATIC evermore_launcher.cpp evermore_launcher.h)
+target_include_directories(evermore_launcher_model PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+target_link_libraries(evermore_launcher_model PUBLIC anvil::launcher_ui evermore_engine)
+anvil_embed(evermore_launcher_model evermore_title art/title.png)
+anvil_embed(evermore_launcher_model evermore_icon ${PROJECT_SOURCE_DIR}/docs/images/icon.png)
+
+# re-evermore-launcher.exe: the start window (handbook chapter 11).
+add_executable(re_evermore_launcher WIN32 main.cpp launcher.rc launcher.manifest)
+set_target_properties(re_evermore_launcher PROPERTIES OUTPUT_NAME re-evermore-launcher LINK_FLAGS "/SUBSYSTEM:WINDOWS,5.01 /MANIFEST:NO")
+# Already named in the .rc: Ninja (tools/check.ps1) would embed the manifest twice (CVT1100).
 set_source_files_properties(launcher.manifest PROPERTIES HEADER_FILE_ONLY ON)
-target_link_libraries(re_evermore_launcher PRIVATE evermore_engine comctl32 comdlg32 shell32)
+target_link_libraries(re_evermore_launcher PRIVATE evermore_launcher_model)

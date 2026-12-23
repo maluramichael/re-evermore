@@ -12,3 +12,7 @@
 #define IDR_LICENSE 2002
 #define IDR_NOTICE 2003
 #define IDR_THIRD_PARTY 2004
+// C++ only, setup/CMakeLists.txt writes the number into the resource script (tools/sauber.py counts macros).
+#ifndef RC_INVOKED
+constexpr int kFontLicenseResource = 2005;
+#endif

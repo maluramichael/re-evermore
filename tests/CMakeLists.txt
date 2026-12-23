@@ -12,11 +12,12 @@ add_executable(evermore_test main.cpp check.h support.cpp support.h test_core.cp
                ${CMAKE_SOURCE_DIR}/app/options.cpp)
 # Fenster-, Launcher- und Prozesstests brauchen Win32 (Fensternachrichten, Dialoge, CreateProcess).
 if(WIN32)
-  target_sources(evermore_test PRIVATE test_window.cpp test_app.cpp test_launcher.cpp ${CMAKE_SOURCE_DIR}/launcher/settings.cpp)
+  target_sources(evermore_test PRIVATE test_window.cpp test_app.cpp test_launcher.cpp)
+  target_link_libraries(evermore_test PRIVATE evermore_launcher_model)
 else()
   target_sources(evermore_test PRIVATE test_window_sdl.cpp)
 endif()
-target_include_directories(evermore_test PRIVATE ${CMAKE_SOURCE_DIR}/app ${CMAKE_SOURCE_DIR}/launcher)
+target_include_directories(evermore_test PRIVATE ${CMAKE_SOURCE_DIR}/app)
 target_link_libraries(evermore_test PRIVATE evermore_testsupport anvil::core)  # re/leak_check.h
 if(MSVC)
   set_target_properties(evermore_test PROPERTIES LINK_FLAGS "/SUBSYSTEM:CONSOLE,5.01 /LARGEADDRESSAWARE")

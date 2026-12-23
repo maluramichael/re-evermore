@@ -141,7 +141,7 @@ Tests drive the same classes the game uses, without a window, sound or real time
 ## Programs
 
 - `evermore.exe` (`app/`): command line (`options`), window, session. `-shot`, `-shot-at` and `-shots` save pictures and exit (`tools/shots.ps1` uses the first two for the README gallery). `-autopilot` and `-showcase` run the autopilot instead of a session; both refuse every other way to start or to feed keys.
-- `re-evermore-launcher.exe` (`launcher/`): ROM choice and a tab for every setting of the engine. Each setting is a switch of `evermore.exe`; `launcher/settings` builds that command line (values escaped for `CommandLineToArgvW`) and holds the table of switches, controls and `launcher.ini` keys. Capture switches, `-quit`, `-background`, `-autopilot` and the `-showcase` switches are not saved. `tests/test_launcher.cpp` reads `app/options.cpp` and fails for a switch without a control or a stated exception, `tests/test_app.cpp` feeds the command line to the engine's parser.
+- `re-evermore-launcher.exe` (`launcher/`): the launcher of [anvil](https://github.com/maluramichael/anvil) (`anvil::launcher` for logic, ini files and the start, `anvil::launcher_ui` for the window in the design "Big Box"). `launcher/evermore_launcher` only describes this game: one control per setting and per start switch, the two ini files (`launcher.ini`, `evermore.ini`), the ROM check, the engine's key names and the box (own picture, `launcher/art/make_art.py`). Capture switches, `-quit`, `-background`, `-autopilot` and the `-showcase` switches are not saved. `tests/test_launcher.cpp` reads `app/options.cpp` and fails for a switch without a control or a stated exception, and feeds the command line to the engine's parser.
 - `re-evermore-setup.exe` (`setup/`): per-user installer, asks for the ROM.
 
 - macOS builds only `evermore` (no launcher, no installer). The platform layer has one implementation per system, CMake picks it: `platform/window.cpp` (Win32) or `window_sdl.cpp` (`re::sdl::Window` from anvil), `audio_out.cpp` or `audio_out_sdl.cpp`, `ini_win32.cpp` or `ini_posix.cpp`, `win32_util.cpp` or `util_posix.cpp`, `gfx/png.cpp` or `png_imageio.cpp`, `ui/text_painter.cpp` or `text_painter_coretext.cpp`. Shared code includes `platform/os.h`, which is `windows.h` on Windows and small stand-ins (`HWND`, `DWORD`, `VK_*` from `re/vk.h`) elsewhere. See `docs/macos.md`.
@@ -156,7 +156,7 @@ callback pair (unknown keys stay), labels through a language callback, drawing o
 virtual pixels with a scale. It never opens when `set_allowed(false)` (background mode, autopilot). It comes from
 [anvil](https://github.com/maluramichael/anvil) (fetched by CMake on a fixed tag, never changed here). In the original-mode the
 menu opens with settings only, `set_developer` stays false. `engine/debug/menu_entries.*` is evermore's table (what `evermore.ini` reads today) and its ini store.
-F10 (changeable: `[keys] menu`, `-menukey`, launcher tab Controls) and Esc open the slot menu; loading is F9 only.
+F10 (changeable: `[keys] menu`, `-menukey`, launcher page Controls) and Esc open the slot menu; loading is F9 only.
 
 The look (#3769) is a separate layer in window resolution, not part of the game picture: `ui/internal_menu` paints a
 small centred panel with tabs on top (Spielstände with the nine slots and preview, then Graphics, Controls, Language,

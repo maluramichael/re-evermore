@@ -1,6 +1,6 @@
 # Third-party sources
 
-The shared engine code (logging, test framework, leak check, menu frame) comes from [anvil](https://github.com/maluramichael/anvil) (Apache-2.0, same author), fetched by CMake on a fixed tag (`FetchContent_Declare(anvil ...)` in `CMakeLists.txt`).
+The shared engine code (logging, test framework, leak check, menu frame, launcher) comes from [anvil](https://github.com/maluramichael/anvil) (Apache-2.0, same author), fetched by CMake on a fixed tag (`FetchContent_Declare(anvil ...)` in `CMakeLists.txt`). With the launcher come the [Archivo](https://github.com/Omnibus-Type/Archivo) fonts (SIL Open Font License 1.1, installed as `LICENSE-font.txt`) and [stb_truetype](https://github.com/nothings/stb) (public domain).
 
 Code taken from other projects lives under `third_party/`, each folder with its license file.
 

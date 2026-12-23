@@ -39,6 +39,8 @@ Playing needs Windows XP SP3 or later (32-bit and 64-bit Windows). Graphics use 
 
 Download `re-evermore-setup.exe` from the [latest release](https://github.com/maluramichael/re-evermore/releases/latest), run it and choose your ROM file; the Start menu and desktop shortcuts open the launcher. It installs for your user only, without admin rights. The setup is not signed, so Windows SmartScreen warns on first start.
 
+![The launcher: the box of the game with our own picture, the settings pages and Play](docs/images/launcher.png)
+
 Bugs, questions, ideas: come to the [Discord](https://malura.de/go/discord?ref=re-evermore).
 
 ## Building
@@ -55,7 +57,7 @@ Tests that need the ROM look for `.local/roms/Secret of Evermore (Europe).sfc` a
 ## Running
 
 ```
-re-evermore-launcher.exe              # choose the ROM, set options on the tabs Game, Graphics, Controls, Developer, then Play
+re-evermore-launcher.exe              # choose the ROM, set options on the pages Game, Picture, Controls, Workshop, then Play
 evermore.exe -rom "Secret of Evermore (Europe).sfc"            # start at the logo, skips the intro by default
 evermore.exe -rom <file> -skipintro off                        # play logos, title sequence and prologue as the original
 evermore.exe -rom <file> -room 16                              # open one map
@@ -85,13 +87,13 @@ evermore.exe -rom <file> -start 72-erste-spielbare-karte                  # star
 - `-load` takes a slot (1 to 9) or a slot file and replays its inputs. Without `-room` and `-start` it uses the start the slot was saved from.
 - `-speed 1|2|4|8|16` sets the initial fast forward step (the keys + and - change it).
 
-The launcher offers every switch as a field or check box (the developer ones on its Developer tab), except `-check`, `-version` and `-help`. It remembers them in `launcher.ini`, except `-shot`, `-shot-at`, `-shots`, `-quit`, `-background`, `-autopilot` and the `-showcase` switches (including `-showcase-record`), which apply to one start only.
+The launcher offers every switch as a field or check box (the developer ones on its Workshop page), except `-check`, `-version` and `-help`. It remembers them in `launcher.ini` (keys and the menu key in `evermore.ini`, where the game reads them), except `-shot`, `-shot-at`, `-shots`, `-quit`, `-background`, `-autopilot` and the `-showcase` switches (including `-showcase-record`), which apply to one start only.
 
 The game starts with "Skip the intro" on: the logo and title build-up run to "Press START", and the prologue after the name entry runs to the first playable map (Esc skips a running film even with the setting off). The skipped frames are played exactly as the original plays them, just without waiting and drawing, so the game state is the same.
 
 German, French or Spanish: put that release's ROM into the same folder as the Europe ROM and pick the language in the internal menu (Language tab), in the launcher or with `-lang german`. Dialogue, menus, item and formula names switch; button labels drawn as graphics stay English.
 
-Keys: arrows = D-pad, W = X, A = Y, S = B, D = A, Q/E = L/R, Enter = Start, Backspace = Select (changeable in `evermore.ini`). Developer keys for quick iteration: F1 overlay, P pause, Tab fast forward, + and - speed, F5 save and F9 load into the selected slot (1 to 9), Esc or F10 (changeable: `[keys] menu` in evermore.ini, `-menukey`, launcher tab Controls) opens the internal menu: a small panel with tabs (Saves with the nine slots and preview image, Graphics, Controls, Language, and Developer when developer options are on), drawn in window resolution with a clean scaled font. Settings apply at once and are written to `launcher.ini` and `evermore.ini`.
+Keys: arrows = D-pad, W = X, A = Y, S = B, D = A, Q/E = L/R, Enter = Start, Backspace = Select (changeable in `evermore.ini`). Developer keys for quick iteration: F1 overlay, P pause, Tab fast forward, + and - speed, F5 save and F9 load into the selected slot (1 to 9), Esc or F10 (changeable: `[keys] menu` in evermore.ini, `-menukey`, launcher page Controls) opens the internal menu: a small panel with tabs (Saves with the nine slots and preview image, Graphics, Controls, Language, and Developer when developer options are on), drawn in window resolution with a clean scaled font. Settings apply at once and are written to `launcher.ini` and `evermore.ini`.
 
 To try a fresh build at a given spot: `pwsh -File tools/try.ps1 [name]` (spots in `tools/try.txt`, for example `kampf` or `dschungel`). With `-Background` the game runs hidden; a click on its taskbar button brings the window onto the main screen, the close button sends it back.
 

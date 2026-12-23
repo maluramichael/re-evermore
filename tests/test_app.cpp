@@ -16,7 +16,6 @@
 #include "debug/debug_keys.h"
 #include "gfx/image.h"
 #include "options.h"
-#include "settings.h"
 #include "support.h"
 
 using namespace evermore;
@@ -165,130 +164,6 @@ EVERMORE_TEST(app_options_iterate) {
     check(parse_options({L"-help"}).help && std::string(usage_text()).find("-goto") != std::string::npos, "-help");
 }
 
-namespace {
-
-// Die Kommandozeile des Launchers so zerlegt, wie Windows sie der Engine gibt.
-std::vector<std::wstring> split_args(const std::wstring& line) {
-    int argc = 0;
-    wchar_t** argv = CommandLineToArgvW((L"evermore.exe" + line).c_str(), &argc);
-    std::vector<std::wstring> args;
-    for (int i = 1; argv && i < argc; ++i) args.emplace_back(argv[i]);
-    // NOLINTNEXTLINE(bugprone-multi-level-implicit-pointer-conversion): LocalFree nimmt void*.
-    LocalFree(argv);
-    return args;
-}
-
-// Kommandozeile des Launchers an die Engine; die Argumente sammeln sich in seen (Abdeckung der Schaltertabelle).
-Options accept(const launcher::Settings& st, std::vector<std::wstring>& seen) {
-    const std::vector<std::wstring> args = split_args(launcher::engine_args(L"x.sfc", st));
-    seen.insert(seen.end(), args.begin(), args.end());
-    return parse_options(args);
-}
-
-// -autopilot und das Schaufenster spielen ab dem Einschalten: gemerkte Einstiege gehen dabei nicht mit.
-void check_language_switch(std::vector<std::wstring>& seen) {
-    launcher::Settings german;
-    german.language = 1;
-    check(accept(german, seen).lang == "german" && !parse_options({L"-lang", L"latin"}).error.empty(),
-          "Reiter Game angekommen: -lang german; nur die Sprachen der Liste");
-}
-
-void check_autopilot_switches(std::vector<std::wstring>& seen) {
-    launcher::Settings fly;
-    fly.autopilot = L"C:\\Meine Spiele\\route";
-    fly.shot = L"a.bmp";
-    const Options a = accept(fly, seen);
-    check(a.error.empty() && a.autopilot == fly.autopilot && a.background && !a.god_mode,
-          "-autopilot angekommen, im Hintergrund");
-    launcher::Settings video;
-    video.showcase_record = L"C:\\Meine Spiele\\lauf.mp4";
-    const Options v = accept(video, seen);
-    check(v.error.empty() && v.showcase_record == video.showcase_record && v.background,
-          "-showcase-record angekommen, im Hintergrund");
-    launcher::Settings watch;
-    watch.showcase = watch.showcase_sound = watch.showcase_hold = true;
-    watch.showcase_window = L"-1280,0,640,560";
-    watch.showcase_speed = L"4";
-    const Options w = accept(watch, seen);
-    check(w.error.empty() && w.showcase && w.showcase_window == Rect{-1280, 0, 640, 560} && w.showcase_speed == 4 &&
-              w.showcase_sound && w.showcase_hold && !w.background,
-          "-showcase mit Kachel, Tempo, Ton und offenem Ende angekommen, ohne Hintergrundmodus");
-    watch.room = 3;
-    watch.start = L"72-erste-spielbare-karte";
-    watch.goto_frame = 5;
-    watch.keys_file = L"k.txt";
-    watch.load = 1;
-    watch.sram = L"a.srm";
-    watch.shot_at = 7;
-    watch.shots = L"1,2";
-    const Options kept = parse_options(split_args(launcher::engine_args(L"x.sfc", watch)));
-    check(kept.error.empty() && kept.showcase && !kept.room && kept.goto_frame < 0 && kept.load.empty(),
-          "gemerkte Einstiege lassen den Start nicht scheitern");
-}
-
-}  // namespace
-
-EVERMORE_TEST(launcher_switches_accepted) {
-    // Alle Schalter, die der Launcher an die Engine gibt (launcher/settings.cpp), nimmt die Engine an.
-    launcher::Settings st;
-    st.hz = 1;
-    st.mode = 2;
-    st.borders = 1;
-    st.integer = false;
-    st.menu_key = L"F11";
-    st.wide = false;
-    st.hud = 1;
-    st.ui_scale = 3;
-    st.renderer = 1;
-    st.room = 3;
-    st.start = L"72-erste-spielbare-karte";
-    st.goto_frame = 18500;
-    st.keys_file = L"C:\\Meine Spiele\\keys boy.txt";
-    st.speed = 3;
-    st.load = 9;
-    st.sram = L"C:\\Meine Spiele\\stand.srm";
-    st.shot = L"C:\\Meine Spiele\\bild.bmp";
-    st.shot_at = 3450;
-    st.quit = L"2.5";
-    st.background = st.god_mode = true;
-    std::vector<std::wstring> seen;
-    const Options o = accept(st, seen);
-    check(o.error.empty(), "keine Meldung der Engine");
-    check(o.sram == st.sram && o.shot == st.shot && o.shot_at == 3450 && o.quit_after == 2.5 && o.background,
-          "Spielstände und Aufnahme angekommen: -sram -shot -shot-at -quit -background");
-    check(o.logic_hz == 50 && o.mode == DisplayMode::Borderless && o.border == BorderMode::Black && !o.integer_scale &&
-              o.renderer == "gdi" && o.skip_intro == true && o.god_mode,
-          "Reiter Game und Graphics angekommen, -godmode");
-    check(o.menu_key == "F11" && parse_options({}).menu_key.empty() && !parse_options({L"-menukey", L""}).error.empty(),
-          "Reiter Controls angekommen: -menukey");
-    check(o.wide == false && o.hud_edges == false && !parse_options({}).wide && !parse_options({}).hud_edges &&
-              !parse_options({L"-wide", L"1"}).error.empty() && !parse_options({L"-hud", L"left"}).error.empty(),
-          "Reiter Graphics angekommen: -wide off, -hud center; nur die Werte der Liste");
-    check(o.ui_scale == 3, "Reiter Graphics angekommen: -uiscale 3");
-    check(parse_options({L"-uiscale", L"3"}).ui_scale == 3 && parse_options({}).ui_scale == 1 &&
-              !parse_options({L"-uiscale", L"5"}).error.empty() && !parse_options({L"-uiscale", L"0"}).error.empty(),
-          "-uiscale 1 bis 4");
-    check(o.room == 3 && o.start == "72-erste-spielbare-karte" && o.goto_frame == 18500 &&
-              o.keys_file == st.keys_file && o.speed == debug::kSpeeds[3] && o.load == L"9",
-          "Reiter Developer angekommen: -room -start -goto -keys @ -speed -load");
-    // -shots schließt -shot-at aus, und beim Aufnehmen der ganzen Karte gibt es weder -goto noch -load.
-    launcher::Settings series;
-    series.shot = L"a.bmp";
-    series.shots = L"70,100";
-    const Options s = accept(series, seen);
-    check(s.error.empty() && s.shots == std::vector<int>{70, 100}, "-shots angekommen");
-    check_autopilot_switches(seen);
-    check_language_switch(seen);
-    std::string missing;
-    for (const launcher::SwitchControl& c : launcher::kSwitchControls)
-        if (std::find(seen.begin(), seen.end(), c.name) == seen.end()) missing += " " + narrow(c.name);
-    check(missing.empty(), "jeder Schalter der Tabelle geht an die Engine" + missing);
-    const Options d = parse_options(split_args(launcher::engine_args(L"x.sfc", launcher::Settings{})));
-    check(d.error.empty() && !d.room && d.start.empty() && d.goto_frame < 0 && d.keys_file.empty() && d.speed == 1 &&
-              d.load.empty() && !d.mode && !d.god_mode,
-          "Vorgaben des Launchers: kein Sprung, Tempo 1");
-}
-
 // Die Zahlen des Schaufensters an ihren Grenzen.
 EVERMORE_TEST(app_options_showcase_limits) {
     const auto parse = [](const wchar_t* name, const wchar_t* value) {
@@ -313,22 +188,15 @@ EVERMORE_TEST(app_options_showcase_limits) {
     check(parse_options({L"-rom", L"x", L"-showcase", L"-showcase-hold"}).showcase_hold, "-showcase-hold");
 }
 
-EVERMORE_TEST(launcher_escapes_values) {
-    // Backslash am Ende, Anführungszeichen und beides zusammen kommen unverändert bei der Engine an
-    // (CommandLineToArgvW-Regeln, platform/win32_util quote_argument).
-    const std::wstring rom = L"C:\\Spiele mit Leerzeichen\\";
-    launcher::Settings st;
-    st.start = L"a\\\"b";
-    st.keys_file = L"C:\\k\\\\";
-    st.sram = L"er sagt \"hallo\".srm";
-    st.shot = L"\\\\server\\freigabe\\";
-    st.shot_at = 5;
-    const Options o = parse_options(split_args(launcher::engine_args(rom, st)));
-    check(o.error.empty(), "keine Meldung der Engine");
-    check(o.rom == rom, "-rom mit Backslash am Ende");
-    check(o.start == "a\\\"b" && o.keys_file == st.keys_file && o.sram == st.sram && o.shot == st.shot,
-          "-start, -keys @, -sram, -shot unverändert");
-    check(o.shot_at == 5 && o.skip_intro == true && o.speed == 1, "die Schalter danach sind nicht verschluckt");
+EVERMORE_TEST(app_options_engine_switch_values) {
+    check(!parse_options({L"-lang", L"latin"}).error.empty(), "-lang: nur die Sprachen der Liste");
+    check(!parse_options({L"-menukey", L""}).error.empty() && parse_options({}).menu_key.empty(), "-menukey leer");
+    check(!parse_options({}).wide && !parse_options({}).hud_edges && !parse_options({L"-wide", L"1"}).error.empty() &&
+              !parse_options({L"-hud", L"left"}).error.empty(),
+          "-wide, -hud: nur die Werte der Liste");
+    check(parse_options({L"-uiscale", L"3"}).ui_scale == 3 && parse_options({}).ui_scale == 1 &&
+              !parse_options({L"-uiscale", L"5"}).error.empty() && !parse_options({L"-uiscale", L"0"}).error.empty(),
+          "-uiscale 1 bis 4");
 }
 
 EVERMORE_TEST(app_starts_invisible_and_quits) {
@@ -369,14 +237,14 @@ DWORD run_setup(const std::wstring& args) {
 }
 }  // namespace
 
-// Das Setup bringt LICENSE, NOTICE und die Hinweise zum fremden Code mit (setup/CMakeLists.txt, Kennungen 2002-2004).
+// Das Setup bringt LICENSE, NOTICE und die Hinweise zum fremden Code mit (setup/CMakeLists.txt, Kennungen 2002-2005).
 EVERMORE_TEST(setup_carries_license_texts) {
     const HMODULE setup =
         LoadLibraryExW(sibling_exe(L"re-evermore-setup.exe").c_str(), nullptr, LOAD_LIBRARY_AS_DATAFILE);
     check(setup != nullptr, "Setup als Datei geladen");
     if (!setup) return;
     const std::pair<int, std::string_view> texts[] = {
-        {2002, "Apache License"}, {2003, "keep this notice"}, {2004, "ares team"}};
+        {2002, "Apache License"}, {2003, "keep this notice"}, {2004, "ares team"}, {2005, "SIL OPEN FONT LICENSE"}};
     for (const auto& [id, needle] : texts) {
         const HRSRC found = FindResourceW(setup, MAKEINTRESOURCEW(id), MAKEINTRESOURCEW(10));  // RT_RCDATA
         const HGLOBAL res = found ? LoadResource(setup, found) : nullptr;
@@ -486,25 +354,18 @@ namespace {
 
 struct LauncherRun {
     DWORD exit_code = 0xFFFFFFFF;
-    bool dialog_seen = false;
-    bool dialog_foreground = false;
-    bool dialog_on_screen = false;
-    int controls = -1;  // Bedienelemente der Schaltertabelle, die im gezeigten Dialog da sind
+    bool window_seen = false;
+    bool window_foreground = false;
+    bool window_visible = false;
 };
 
-int count_controls(HWND dlg) {
-    int n = 0;
-    for (const launcher::SwitchControl& c : launcher::kSwitchControls) n += GetDlgItem(dlg, c.control) ? 1 : 0;
-    return n;
-}
-
-BOOL CALLBACK find_dialog(HWND hwnd, LPARAM lp) {
+BOOL CALLBACK find_launcher(HWND hwnd, LPARAM lp) {
     auto* ctx = reinterpret_cast<std::pair<DWORD, HWND>*>(lp);
     DWORD pid = 0;
     GetWindowThreadProcessId(hwnd, &pid);
     wchar_t cls[64] = {};
     GetClassNameW(hwnd, cls, 64);
-    if (pid == ctx->first && std::wstring(cls) == L"#32770") {
+    if (pid == ctx->first && std::wstring(cls) == L"anvil_launcher") {  // window class of anvil::launcher_ui
         ctx->second = hwnd;
         return FALSE;
     }
@@ -527,13 +388,11 @@ LauncherRun run_launcher(const std::wstring& args) {
     const DWORD begin = GetTickCount();
     while (WaitForSingleObject(pi.hProcess, 20) == WAIT_TIMEOUT && GetTickCount() - begin < kChildLimitMs) {
         std::pair<DWORD, HWND> ctx{pi.dwProcessId, nullptr};
-        EnumWindows(find_dialog, reinterpret_cast<LPARAM>(&ctx));
+        EnumWindows(find_launcher, reinterpret_cast<LPARAM>(&ctx));
         if (ctx.second) {
-            r.dialog_seen = true;
-            if (GetForegroundWindow() == ctx.second) r.dialog_foreground = true;
-            if (on_screen(ctx.second)) r.dialog_on_screen = true;
-            // Erst der gezeigte Dialog hat sicher alle Kinder.
-            if (IsWindowVisible(ctx.second)) r.controls = count_controls(ctx.second);
+            r.window_seen = true;
+            if (GetForegroundWindow() == ctx.second) r.window_foreground = true;
+            if (IsWindowVisible(ctx.second)) r.window_visible = true;
         }
     }
     if (WaitForSingleObject(pi.hProcess, 0) == WAIT_TIMEOUT) TerminateProcess(pi.hProcess, 99);
@@ -549,19 +408,17 @@ LauncherRun run_launcher(const std::wstring& args) {
 EVERMORE_TEST(launcher_starts_invisible_and_quits) {
     const LauncherRun r = run_launcher(L"-quit 1");
     check(r.exit_code == 0, "Launcher: Exitcode 0, ist " + std::to_string(r.exit_code));
-    check(r.dialog_seen, "Launcher: Dialog gefunden");
-    check(!r.dialog_foreground, "Launcher: Dialog nie im Vordergrund");
-    check(!r.dialog_on_screen, "Launcher: Dialog auf keinem Bildschirm");
-    check(r.controls == static_cast<int>(std::size(launcher::kSwitchControls)),
-          "Launcher: jedes Bedienelement der Schaltertabelle im Dialog, gefunden " + std::to_string(r.controls));
+    check(r.window_seen, "Launcher: Fenster gefunden");
+    check(!r.window_foreground, "Launcher: Fenster nie im Vordergrund");
+    check(!r.window_visible, "Launcher: Fenster unsichtbar");
 }
 
 EVERMORE_TEST_DATA(launcher_plays_room) {
     // -play mit gültiger ROM startet die Engine (im Hintergrundmodus mit -quit 1) und beendet sich mit 0;
-    // mit fehlender ROM startet nichts und der Exitcode ist 1.
+    // mit fehlender ROM startet nichts und der Exitcode ist 3 (keine brauchbare ROM).
     const std::wstring eu = evermore::test::rom_file(rom_dir).wstring();
-    const LauncherRun ok = run_launcher(L"-play -rom \"" + eu + L"\"");
-    check(ok.exit_code == 0, "Launcher -play mit Europa-ROM: Exitcode 0");
+    const LauncherRun ok = run_launcher(L"-play -room 3 -rom \"" + eu + L"\"");
+    check(ok.exit_code == 0, "Launcher -play mit Europa-ROM: Exitcode 0, ist " + std::to_string(ok.exit_code));
     const LauncherRun bad = run_launcher(L"-play -rom \"Z:\\missing.sfc\"");
-    check(bad.exit_code == 1, "Launcher -play ohne ROM: Exitcode 1");
+    check(bad.exit_code == 3, "Launcher -play ohne ROM: Exitcode 3, ist " + std::to_string(bad.exit_code));
 }

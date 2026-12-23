@@ -39,11 +39,11 @@ if(MSVC AND NOT RE_CHECK)
 endif()
 
 # Gemeinsamer Code der Nachbauten: anvil (https://github.com/maluramichael/anvil), immer auf einem festen Tag, nie auf
-# master. Lokal gegen einen Checkout: -DFETCHCONTENT_SOURCE_DIR_ANVIL=<pfad>. Hier nur anvil::core (Log, Testrahmen,
-# Leckprüfung, Menügerüst), außerhalb von Windows dazu anvil::sdl (Fenster, Ton, Tasten). Nach ReCheck.cmake, damit anvil
+# master. Lokal gegen einen Checkout: -DFETCHCONTENT_SOURCE_DIR_ANVIL=<pfad>. Hier anvil::core (Log, Testrahmen,
+# Leckprüfung, Menügerüst), für den Launcher anvil::launcher_ui, außerhalb von Windows dazu anvil::sdl (Fenster, Ton, Tasten). Nach ReCheck.cmake, damit anvil
 # dieselbe Runtime und dieselben Prüfschalter bekommt.
 include(FetchContent)
-FetchContent_Declare(anvil GIT_REPOSITORY https://github.com/maluramichael/anvil.git GIT_TAG v0.3.0)
+FetchContent_Declare(anvil GIT_REPOSITORY https://github.com/maluramichael/anvil.git GIT_TAG v0.8.2)
 set(ANVIL_BUILD_TESTS OFF)
 if(NOT WIN32)
   set(ANVIL_SDL ON)

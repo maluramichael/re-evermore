@@ -12,3 +12,5 @@ third_party/lakesnes/LICENSE; an installed copy has the first one as LICENSE-thi
 - S-DSP written after ares, Copyright (c) 2004-2025 ares team, Near et al, ISC license
 - Gaussian table from LakeSnes, Copyright (c) 2021-2023 angelo_wf and contributors, MIT license
 - SPC700 from LakeSnes, used by the test program only, same copyright and license
+- Archivo fonts in the launcher, Copyright (c) the Archivo project authors, SIL Open Font License 1.1
+  (LICENSE-font.txt in an installed copy)
