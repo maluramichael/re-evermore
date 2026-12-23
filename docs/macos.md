@@ -37,7 +37,8 @@ Der Testlauf `evermore_test <rom-ordner>` nimmt Orakeldaten aus Nachbarordnern d
 | Zeit | `game/clock.cpp` (Zeitgeber mit hoher Auflösung) | `game/clock.cpp` (`std::chrono`) |
 | PNG | `gfx/png.cpp` (WIC) | `gfx/png_imageio.cpp` (ImageIO) |
 | Menüschrift | `ui/text_painter.cpp` (GDI) | `ui/text_painter_coretext.cpp` (CoreText) |
-| Launcher, Setup | Win32-Dialoge | gibt es nicht; Einstellungen in `evermore.ini` oder per Startschalter |
+| Launcher | `re-evermore-launcher.exe` | `re-evermore-launcher`, window by SDL; takes the ROM that lies beside it |
+| Setup | Win32 | none |
 
 Gemeinsamer Code kennt nur `platform/os.h`, `platform/ini.h`, `platform/window.h`, `platform/win32_util.h` und `core/file_open.h`. `os.h` zieht unter Windows `windows.h`, sonst kleine Gegenstücke (`DWORD`, `HWND`, `VK_*`). Wide-Strings bleiben die Schnittstelle der Pfade; `wchar_t` ist auf macOS 32 Bit breit, `core/utf8.cpp` wandelt dort selbst.
 

@@ -317,7 +317,12 @@ void Launcher::declare() {
 }
 
 std::vector<std::string> Launcher::folder_candidates() {
-    return {setup_entry("re-evermore", "RomPath")};
+    std::vector<std::string> out{setup_entry("re-evermore", "RomPath")};
+    for (const std::string& name : list_dir(dir(), false)) {  // a ROM beside the program
+        const std::string end = lower(name.size() > 4 ? name.substr(name.size() - 4) : name);
+        if (end == ".sfc" || end == ".smc") out.push_back(join_path(dir(), name));
+    }
+    return out;
 }
 
 FolderState Launcher::check_folder(const std::string& file) {
