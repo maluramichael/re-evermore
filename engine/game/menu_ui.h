@@ -47,10 +47,12 @@ public:
     const Image* overlay();
     // Reiter, der gerade offen ist (0: Spielstände).
     int current_tab() const { return menu_.tab(); }
+    const ui::InternalMenu& internal() const { return menu_; }
 
 private:
     bool pressed(const debug::KeyDown& keys, int vk);
     void refresh();
+    void show_renderer();
     void follow_game_menu(bool open);
     void capture_key(const debug::KeyDown& keys, bool esc);
     void changed();

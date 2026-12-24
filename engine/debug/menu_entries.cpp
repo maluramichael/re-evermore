@@ -14,6 +14,8 @@ constexpr const char* kModes[] = {"window", "borderless", "exclusive"};
 constexpr const char* kBorders[] = {"blur", "black"};
 constexpr const char* kHudPlaces[] = {"edges", "center"};
 constexpr const char* kSpeedNames[] = {"x1", "x2", "x4", "x8", "x16"};
+// Reihenfolge wie in renderer_choice.
+constexpr const char* kRenderers[] = {"direct3d9", "gdi", "sdl2", "no_renderer"};
 
 struct Label {
     const char* id;
@@ -60,6 +62,11 @@ constexpr Label kLabels[] = {
     {"x8", "8x"},
     {"x16", "16x"},
     {"info", "Info overlay"},
+    {"renderer", "Renderer"},
+    {"direct3d9", "Direct3D 9"},
+    {"gdi", "GDI"},
+    {"sdl2", "SDL2"},
+    {"no_renderer", "None yet"},
 };
 
 }  // namespace
@@ -81,6 +88,8 @@ std::vector<re::menu::Entry> menu_entries(const std::vector<const char*>& langua
         {"widescreen", "graphics", Kind::Toggle, nullptr, nullptr, 1},
         {"hud_position", "graphics", Kind::Choice, nullptr, nullptr, 0, 0, 1, 1, kHudPlaces},
         {"ui_size", "graphics", Kind::Number, nullptr, nullptr, 1, 1, 4, 1},
+        // Nur Anzeige: MenuUi sperrt die Zeile und setzt sie aus Window::renderer().
+        {"renderer", "graphics", Kind::Choice, nullptr, nullptr, 3, 0, 3, 1, kRenderers},
         {"menu_key", "controls", Kind::Key, "keys", "menu", kDefaultMenuKey},
         {"game_language", "language", Kind::Choice, "game", "language", 0, 0, static_cast<int>(languages.size()) - 1, 1,
          languages.data()},
@@ -88,6 +97,13 @@ std::vector<re::menu::Entry> menu_entries(const std::vector<const char*>& langua
         {"speed", "developer", Kind::Choice, nullptr, nullptr, 0, 0, 4, 1, kSpeedNames, true},
         {"info", "developer", Kind::Toggle, nullptr, nullptr, 0, 0, 1, 1, nullptr, true},
     };
+}
+
+int renderer_choice(const std::string& name) {
+    if (name == "Direct3D 9") return 0;
+    if (name == "GDI") return 1;
+    if (name.rfind("SDL2", 0) == 0) return 2;
+    return 3;
 }
 
 std::string menu_label(std::string_view id) {

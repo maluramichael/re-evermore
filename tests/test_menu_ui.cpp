@@ -30,7 +30,7 @@ struct Rig {
     std::unique_ptr<Window> window;
     std::unique_ptr<MenuUi> menu;
 
-    explicit Rig(const std::string& rom_dir) {
+    explicit Rig(const std::string& rom_dir, const std::string& renderer = "auto") {
         data = evermore::test::game_data(rom_dir);
         if (!data) return;
         GameSetup setup;
@@ -44,6 +44,7 @@ struct Rig {
         o.test_modes = true;
         o.client_w = 1280;
         o.client_h = 720;
+        o.renderer = renderer;
         window = std::make_unique<Window>(o);
         MenuStart start;
         start.widescreen = true;
@@ -51,6 +52,7 @@ struct Rig {
         start.developer = true;  // mit ihm sind die Reiter am breitesten
         start.exe_dir = std::filesystem::temp_directory_path();
         menu = std::make_unique<MenuUi>(*game, *window, start);
+        window->present(game->picture(menu->wide_spec()));  // legt den Presenter an
     }
 
     void tick() const {
@@ -179,4 +181,54 @@ EVERMORE_TEST_DATA(menu_ui_game_tab_restarts_and_exits) {
     r.tap(VK_RETURN);  // "Exit game"
     r.window->pump();
     check(r.window->closed(), "Exit game schließt das Fenster");
+}
+
+namespace {
+
+// Zeile "renderer" auf dem offenen Reiter Grafik: Anzeigetext, sonst leer.
+std::string renderer_row(const MenuUi& ui) {
+    const re::menu::Menu& m = ui.internal().settings();
+    for (const re::menu::Entry* e : m.rows())
+        if (std::string(e->id) == "renderer") return m.shown(*e);
+    return {};
+}
+
+// Die gewählte Zeile des Reiters Grafik.
+std::string selected_row(const MenuUi& ui) {
+    const re::menu::Menu& m = ui.internal().settings();
+    return m.rows()[static_cast<std::size_t>(m.row())]->id;
+}
+
+void check_renderer_row(const std::string& rom_dir, const std::string& option, const char* expect_if_known) {
+    Rig r(rom_dir, option);
+    if (!r.data) return check(false, "Europa-ROM geladen");
+    r.tap(VK_F10);
+    r.tap(VK_TAB);  // Spiel
+    r.tap(VK_TAB);  // Grafik
+    // Gezeigt wird, was das Fenster wirklich benutzt, auch wenn Direct3D 9 fehlt und es auf GDI zurückfiel.
+    const std::string used = r.window->renderer();
+    check(renderer_row(*r.menu) == used, "Option " + option + ": das Menü zeigt \"" + used + "\", gezeigt: \"" +
+                                             renderer_row(*r.menu) + "\"");
+    if (expect_if_known) check(used == expect_if_known, "Option " + option + " benutzt " + expect_if_known);
+    // Hoch und runter durch alle Zeilen: die Anzeigezeile wird nie gewählt, ihr Wert bleibt.
+    for (int i = 0; i < 20; ++i) {
+        r.tap(i < 10 ? VK_DOWN : VK_UP);
+        check(selected_row(*r.menu) != "renderer", "Pfeile überspringen die Anzeigezeile");
+    }
+    for (int i = 0; i < 4; ++i) r.tap(VK_RETURN), r.tap(VK_LEFT), r.tap(VK_RIGHT);
+    check(renderer_row(*r.menu) == used, "Links, Rechts und Enter ändern den Renderer nicht");
+    check(r.window->renderer() == used, "das Fenster behält seinen Renderer");
+    const auto out_dir = evermore::test::dump_dir(rom_dir, "EVERMORE_E2E_OUT", "e2e") / "menu";
+    std::filesystem::create_directories(out_dir);
+    r.save_composite(out_dir / ("ui-graphics-renderer-" + option + ".png"));
+}
+
+}  // namespace
+
+EVERMORE_TEST_DATA(menu_ui_graphics_tab_names_the_gdi_renderer) {
+    check_renderer_row(rom_dir, "gdi", "GDI");
+}
+
+EVERMORE_TEST_DATA(menu_ui_graphics_tab_names_the_renderer_that_d3d9_ended_up_with) {
+    check_renderer_row(rom_dir, "d3d9", nullptr);
 }
