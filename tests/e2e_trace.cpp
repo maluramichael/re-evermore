@@ -10,6 +10,7 @@
 
 #include "core/bytes.h"
 #include "game/checkpoint.h"
+#include "re/filesystem.h"
 #include "script/memory.h"
 #include "support.h"
 

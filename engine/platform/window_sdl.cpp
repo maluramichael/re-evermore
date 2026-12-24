@@ -11,6 +11,7 @@
 #include "core/log.h"
 #include "core/utf8.h"
 #include "platform/window.h"
+#include "re/optional.h"
 #include "re/sdl/window.h"
 
 namespace evermore {

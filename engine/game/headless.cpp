@@ -3,6 +3,7 @@
 #include <string>
 
 #include "core/log.h"
+#include "re/optional.h"
 
 namespace evermore {
 namespace game {

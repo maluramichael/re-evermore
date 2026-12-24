@@ -1,6 +1,7 @@
 #include "scene/steering.h"
 
 #include "core/bytes.h"
+#include "re/optional.h"
 #include "scene/actors.h"
 #include "scene/figure_ram.h"
 

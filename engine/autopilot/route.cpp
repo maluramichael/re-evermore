@@ -11,6 +11,9 @@
 #include "core/strings.h"
 #include "core/utf8.h"
 #include "game/input.h"
+#include "re/filesystem.h"
+#include "re/optional.h"
+#include "re/string_view.h"
 #include "scene/actors.h"
 
 namespace evermore {

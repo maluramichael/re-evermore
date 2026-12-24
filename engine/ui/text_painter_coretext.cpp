@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "gfx/blend.h"
+#include "re/string_view.h"
 #include "ui/text_painter.h"
 
 namespace evermore {

@@ -24,6 +24,7 @@
 #include "game/game_data.h"
 #include "gfx/ppu_dump.h"
 #include "probe_run.h"
+#include "re/filesystem.h"
 #include "scene/actors.h"
 #include "script/memory.h"
 #include "support.h"

@@ -6,6 +6,8 @@
 #include "core/utf8.h"
 #include "debug/debug_keys.h"
 #include "game/input.h"
+#include "re/filesystem.h"
+#include "re/optional.h"
 #include "rom/rom_check.h"
 #include "text/language.h"
 #include "world/room.h"

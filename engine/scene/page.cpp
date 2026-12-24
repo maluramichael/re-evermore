@@ -2,6 +2,7 @@
 
 #include <algorithm>
 
+#include "re/string_view.h"
 #include "scene/name_entry.h"
 #include "text/language.h"
 

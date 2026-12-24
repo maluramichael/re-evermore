@@ -6,6 +6,7 @@
 
 #include "debug/debug_keys.h"
 #include "debug/debug_text.h"
+#include "re/string_view.h"
 
 namespace evermore {
 namespace debug {

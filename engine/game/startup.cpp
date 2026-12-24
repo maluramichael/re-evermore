@@ -12,6 +12,8 @@
 #include "game/devstate.h"
 #include "game/field_stage.h"
 #include "game/menu_stages.h"
+#include "re/filesystem.h"
+#include "re/optional.h"
 #include "world/room.h"
 
 namespace evermore {

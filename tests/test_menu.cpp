@@ -14,6 +14,7 @@
 #include "platform/display.h"
 #include "platform/ini.h"
 #include "re/menu.h"
+#include "re/string_view.h"
 
 using namespace evermore;
 using namespace evermore::test;

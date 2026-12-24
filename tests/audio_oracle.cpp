@@ -12,6 +12,7 @@
 #include <sstream>
 
 extern "C" {
+#include "re/optional.h"
 #include "spc.h"
 }
 

@@ -4,6 +4,7 @@
 #include <vector>
 
 #include "core/bytes.h"
+#include "re/optional.h"
 #include "scene/actors.h"
 #include "scene/pad.h"
 #include "scene/party.h"

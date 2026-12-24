@@ -10,6 +10,7 @@
 #include "game/menu_stages.h"
 #include "gfx/ppu_dump.h"
 #include "platform/win32_util.h"
+#include "re/filesystem.h"
 #include "scene/pad.h"
 #include "script/memory.h"
 

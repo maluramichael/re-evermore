@@ -2,6 +2,7 @@
 // Helligkeit, Fortschritt, Drehung der Karte, Schaukeln, Farbzyklen, Jet. Ein Wechsel der Reihenfolge verschiebt das
 // Bild: Drehung und Maßstab der Karte hinken einen Durchlauf nach.
 #include "scene/flight.h"
+#include "re/optional.h"
 
 namespace evermore {
 namespace {

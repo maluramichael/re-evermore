@@ -11,6 +11,7 @@
 #include "check.h"
 #include "core/bytes.h"
 #include "e2e_run.h"
+#include "re/optional.h"
 #include "scene/flight.h"
 #include "scene/flight_snes.h"
 #include "scene/sound_command.h"

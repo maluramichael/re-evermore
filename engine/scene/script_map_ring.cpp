@@ -2,6 +2,7 @@
 // Hauptschleife $8EE3EF nicht. Je Videobild: ein Schritt des Rings oder der Zielwahl, Kamera und Streaming ($90987B),
 // Ring bzw. Pfeil, HUD-Figur und Figuren ($8EAE85). Zähler $0B19, Zufall, Skripte, Figurenzüge, Kachelanimation,
 // Farbzyklen und HUD-Kästen stehen; die Musik läuft weiter. Eine Seite ersetzt das Bild ganz (scene/field_page).
+#include "re/optional.h"
 #include "scene/hud.h"
 #include "scene/script_map.h"
 #include "script/text_box.h"

@@ -1,6 +1,7 @@
 // Angriff und Treffer im Figurendurchlauf (scene/player.h): was die Figurenschleife $8FAF5F vor der Steuerung mit
 // anstehenden Treffern macht und was die Animationsbefehle $47, $4C, $2E und $54 an Figuren und Effektliste
 // auslösen. Regeln: engine/combat, Zustand: scene/fight und scene/effects.
+#include "re/optional.h"
 #include "scene/effects.h"
 #include "scene/player.h"
 

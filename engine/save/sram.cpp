@@ -1,4 +1,5 @@
 #include "save/sram.h"
+#include "re/filesystem.h"
 
 #include <algorithm>
 #include <fstream>

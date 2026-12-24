@@ -17,6 +17,8 @@
 #include "core/bytes.h"
 #include "core/strings.h"
 #include "game/game_data.h"
+#include "re/filesystem.h"
+#include "re/string_view.h"
 #include "rom/rom_check.h"
 #include "scene/text_screen_snes.h"
 #include "text/dialogue.h"

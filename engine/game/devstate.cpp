@@ -14,6 +14,7 @@
 #include "re/string_view.h"
 
 #include "platform/win32_util.h"
+#include "re/filesystem.h"
 #include "rom/rom_check.h"
 
 namespace evermore {

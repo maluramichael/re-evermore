@@ -6,6 +6,7 @@
 
 #include "core/log.h"
 #include "core/utf8.h"
+#include "re/filesystem.h"
 
 namespace evermore {
 namespace game {

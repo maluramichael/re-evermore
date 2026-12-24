@@ -13,6 +13,7 @@
 #include "gfx/png.h"
 #include "gfx/ppu_dump.h"
 #include "gfx/ppu_render.h"
+#include "re/filesystem.h"
 
 namespace evermore {
 namespace test {

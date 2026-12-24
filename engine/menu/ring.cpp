@@ -2,6 +2,7 @@
 #include "menu/ring.h"
 
 #include "core/bytes.h"
+#include "re/optional.h"
 
 namespace evermore {
 namespace menu {

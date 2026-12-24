@@ -10,6 +10,7 @@
 #include "game/field_stage.h"
 #include "game/menu_stages.h"
 #include "menu/ring_lists.h"
+#include "re/optional.h"
 #include "scene/actors.h"
 #include "scene/field_target.h"
 #include "script/memory.h"

@@ -6,6 +6,9 @@
 #include <sstream>
 #include "core/format.h"
 
+#include "re/filesystem.h"
+#include "re/optional.h"
+#include "re/string_view.h"
 #include "scene/effects.h"
 #include "script/memory.h"
 

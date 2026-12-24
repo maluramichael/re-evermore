@@ -8,6 +8,8 @@
 #include <thread>
 
 #include "platform/win32_util.h"
+#include "re/filesystem.h"
+#include "re/optional.h"
 #include "re/sdl/window.h"
 
 namespace evermore {

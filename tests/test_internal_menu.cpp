@@ -7,6 +7,7 @@
 #include "debug/menu_entries.h"
 #include "debug/slot_menu.h"
 #include "gfx/png.h"
+#include "re/string_view.h"
 #include "support.h"
 #include "ui/internal_menu.h"
 #include "ui/text_painter.h"

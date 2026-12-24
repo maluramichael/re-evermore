@@ -16,6 +16,8 @@
 #include "check.h"
 #include "e2e_trace.h"
 #include "menu/ring.h"
+#include "re/filesystem.h"
+#include "re/optional.h"
 #include "ring_run.h"
 #include "scene/pad.h"
 #include "support.h"

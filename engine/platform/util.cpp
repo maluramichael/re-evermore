@@ -2,6 +2,8 @@
 #include <fstream>
 
 #include "platform/win32_util.h"
+#include "re/filesystem.h"
+#include "re/string_view.h"
 
 namespace evermore {
 

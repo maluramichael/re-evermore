@@ -15,6 +15,7 @@
 #include "gfx/image.h"
 #include "gfx/ppu.h"
 #include "gfx/wide_layout.h"
+#include "re/string_view.h"
 #include "scene/field_snes.h"
 #include "scene/script_map.h"
 #include "scene/sound_command.h"

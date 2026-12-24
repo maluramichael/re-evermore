@@ -3,6 +3,7 @@
 #include <algorithm>
 
 #include "core/bytes.h"
+#include "re/optional.h"
 #include "script/memory.h"
 #include "sprite/actor_word.h"
 

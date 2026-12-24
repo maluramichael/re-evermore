@@ -6,6 +6,7 @@
 #include "core/format.h"
 
 #include "core/bytes.h"
+#include "re/optional.h"
 #include "scene/player.h"
 #include "script/memory.h"
 #include "script/ops.h"

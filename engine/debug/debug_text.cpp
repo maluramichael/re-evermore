@@ -1,4 +1,5 @@
 #include "debug/debug_text.h"
+#include "re/string_view.h"
 
 #include <algorithm>
 #include <array>

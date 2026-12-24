@@ -5,6 +5,7 @@
 // abgeschaltetem Bild (Lied, Karte, Grafik), hier beginnt der erste Durchlauf im Bild danach.
 #include <string>
 
+#include "re/optional.h"
 #include "scene/hud.h"
 #include "scene/script_map.h"
 #include "script/main_loop.h"

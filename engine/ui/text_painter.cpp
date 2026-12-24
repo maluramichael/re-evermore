@@ -7,6 +7,7 @@
 
 #include "core/utf8.h"
 #include "gfx/blend.h"
+#include "re/string_view.h"
 
 namespace evermore {
 namespace ui {

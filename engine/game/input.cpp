@@ -8,6 +8,9 @@
 #include "core/utf8.h"
 #include "platform/ini.h"
 #include "platform/win32_util.h"
+#include "re/filesystem.h"
+#include "re/optional.h"
+#include "re/string_view.h"
 
 namespace evermore {
 namespace game {

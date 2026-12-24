@@ -6,6 +6,7 @@
 #include "core/format.h"
 
 #include "check.h"
+#include "re/filesystem.h"
 
 namespace evermore {
 namespace test {

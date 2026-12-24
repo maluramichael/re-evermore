@@ -5,6 +5,7 @@
 #include <array>
 #include <utility>
 
+#include "re/string_view.h"
 #include "scene/load_menu.h"
 #include "scene/page.h"
 

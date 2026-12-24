@@ -1,6 +1,7 @@
 #include "scene/hud.h"
 
 #include "core/bytes.h"
+#include "re/optional.h"
 #include "script/memory.h"
 
 namespace evermore {

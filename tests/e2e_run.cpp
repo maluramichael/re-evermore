@@ -10,6 +10,8 @@
 #include "game/field_stage.h"
 #include "game/intro_stage.h"
 #include "game/menu_stages.h"
+#include "re/filesystem.h"
+#include "re/optional.h"
 #include "sprite/actor.h"
 
 namespace evermore {

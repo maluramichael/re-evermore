@@ -1,4 +1,6 @@
 #include "platform/win32_util.h"
+#include "re/filesystem.h"
+#include "re/optional.h"
 
 #include <commdlg.h>
 #include <shellapi.h>  // nach windows.h, braucht dessen Typen

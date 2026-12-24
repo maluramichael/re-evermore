@@ -8,6 +8,8 @@
 #include <sstream>
 
 #include "check.h"
+#include "re/filesystem.h"
+#include "re/string_view.h"
 #include "rom/rom_check.h"
 
 namespace evermore {

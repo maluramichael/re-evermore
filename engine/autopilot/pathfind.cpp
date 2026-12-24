@@ -1,4 +1,5 @@
 #include "autopilot/pathfind.h"
+#include "re/optional.h"
 
 #include <algorithm>
 #include <cstdlib>

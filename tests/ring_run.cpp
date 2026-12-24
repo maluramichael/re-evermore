@@ -7,6 +7,7 @@
 
 #include "core/bytes.h"
 #include "core/strings.h"
+#include "re/filesystem.h"
 #include "support.h"
 
 namespace evermore {

@@ -8,6 +8,7 @@
 #include "autopilot/showcase.h"
 #include "core/strings.h"
 #include "debug/debug_keys.h"
+#include "re/optional.h"
 
 namespace evermore {
 

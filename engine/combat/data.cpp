@@ -1,4 +1,5 @@
 #include "combat/data.h"
+#include "re/optional.h"
 
 namespace evermore {
 namespace combat {

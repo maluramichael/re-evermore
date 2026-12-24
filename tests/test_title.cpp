@@ -25,6 +25,7 @@
 #include "core/span.h"
 
 #include "check.h"
+#include "re/filesystem.h"
 #include "rom/rom_check.h"
 #include "scene/actors.h"
 #include "scene/boot.h"

@@ -5,6 +5,7 @@
 
 #include "core/bytes.h"
 #include "core/item_tables.h"
+#include "re/string_view.h"
 #include "script/memory.h"
 #include "script/text_box.h"
 #include "text/language.h"

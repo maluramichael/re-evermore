@@ -23,6 +23,7 @@
 
 #include "check.h"
 #include "gfx/ppu_dump.h"
+#include "re/filesystem.h"
 #include "scene/intro.h"
 #include "support.h"
 

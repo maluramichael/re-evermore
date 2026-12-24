@@ -11,6 +11,7 @@
 #include "game/game.h"
 #include "game/game_audio.h"
 #include "platform/display.h"
+#include "re/filesystem.h"
 
 namespace evermore {
 namespace autopilot {

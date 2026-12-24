@@ -6,6 +6,8 @@
 #include <limits>
 
 #include "core/bytes.h"
+#include "re/filesystem.h"
+#include "re/string_view.h"
 #include "rom/rom_check.h"
 #include "text/dialogue.h"
 #include "text/rom_read.h"

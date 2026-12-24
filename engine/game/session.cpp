@@ -14,6 +14,8 @@
 #include "game/devstate.h"
 #include "game/headless.h"
 #include "game/menu_ui.h"
+#include "re/filesystem.h"
+#include "re/optional.h"
 #include "save/sram.h"
 
 namespace evermore {

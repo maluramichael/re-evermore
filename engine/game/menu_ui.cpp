@@ -12,6 +12,8 @@
 #include "debug/menu_entries.h"
 #include "game/input.h"
 #include "platform/ini.h"
+#include "re/filesystem.h"
+#include "re/string_view.h"
 
 namespace evermore {
 namespace game {

@@ -3,6 +3,7 @@
 #include <cstdio>
 
 #include "core/bytes.h"
+#include "re/optional.h"
 #include "sprite/actor_fields.h"
 
 namespace evermore {

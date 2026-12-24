@@ -10,6 +10,7 @@
 #include "core/log.h"
 #include "game/scene_carry.h"
 #include "gfx/ppu.h"
+#include "re/optional.h"
 #include "scene/actors.h"
 #include "scene/effects.h"
 #include "scene/hud.h"

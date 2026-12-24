@@ -1,4 +1,5 @@
 #include "core/utf8.h"
+#include "re/string_view.h"
 
 #ifdef _WIN32
 #include <windows.h>

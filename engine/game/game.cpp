@@ -8,6 +8,8 @@
 #include "core/log.h"
 #include "game/clock.h"
 #include "gfx/ppu_render.h"
+#include "re/optional.h"
+#include "re/string_view.h"
 
 namespace evermore {
 namespace game {

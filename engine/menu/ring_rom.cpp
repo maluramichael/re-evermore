@@ -1,4 +1,5 @@
 #include "menu/ring_rom.h"
+#include "re/string_view.h"
 #include "text/language.h"
 
 #include <cstdio>

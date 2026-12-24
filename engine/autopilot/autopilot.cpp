@@ -14,6 +14,9 @@
 #include "game/game_audio.h"
 #include "game/input.h"
 #include "game/menu_stages.h"
+#include "re/filesystem.h"
+#include "re/optional.h"
+#include "re/string_view.h"
 #include "scene/pad.h"
 
 namespace evermore {

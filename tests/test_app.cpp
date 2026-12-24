@@ -16,6 +16,7 @@
 #include "debug/debug_keys.h"
 #include "gfx/image.h"
 #include "options.h"
+#include "re/string_view.h"
 #include "support.h"
 
 using namespace evermore;

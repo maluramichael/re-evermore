@@ -5,6 +5,8 @@
 #include "core/utf8.h"
 #include "debug/debug_keys.h"
 #include "platform/ini.h"
+#include "re/optional.h"
+#include "re/string_view.h"
 
 namespace evermore {
 namespace debug {

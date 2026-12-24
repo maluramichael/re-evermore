@@ -8,6 +8,7 @@
 
 #include "core/log.h"
 #include "game/scene_carry.h"
+#include "re/optional.h"
 
 namespace evermore {
 namespace game {
