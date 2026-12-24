@@ -104,7 +104,8 @@ EVERMORE_TEST(ui_menu_renderer_row_is_locked_and_named_in_every_label_table) {
     re::menu::Hooks hooks;
     hooks.label = [](std::string_view id) { return debug::menu_label(id); };
     ui::InternalMenu menu(debug::menu_entries(), hooks);
-    menu.settings().set_enabled("renderer", false);
+    constexpr bool kLocked = false;
+    menu.settings().set_enabled("renderer", kLocked);
     menu.settings().open();
     for (const char* id : {"renderer", "direct3d9", "gdi", "sdl2", "no_renderer"})
         check(debug::menu_label(id) != id, std::string("Beschriftung: ") + id);
