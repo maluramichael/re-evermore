@@ -207,8 +207,8 @@ void check_renderer_row(const std::string& rom_dir, const std::string& option, c
     r.tap(VK_TAB);  // Grafik
     // Gezeigt wird, was das Fenster wirklich benutzt, auch wenn Direct3D 9 fehlt und es auf GDI zurückfiel.
     const std::string used = r.window->renderer();
-    check(renderer_row(*r.menu) == used, "Option " + option + ": das Menü zeigt \"" + used + "\", gezeigt: \"" +
-                                             renderer_row(*r.menu) + "\"");
+    check(renderer_row(*r.menu) == used,
+          "Option " + option + ": das Menü zeigt \"" + used + "\", gezeigt: \"" + renderer_row(*r.menu) + "\"");
     if (expect_if_known) check(used == expect_if_known, "Option " + option + " benutzt " + expect_if_known);
     // Hoch und runter durch alle Zeilen: die Anzeigezeile wird nie gewählt, ihr Wert bleibt.
     for (int i = 0; i < 20; ++i) {
