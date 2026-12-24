@@ -14,7 +14,7 @@ std::wstring widen(re::string_view utf8) {
     const int len = static_cast<int>(utf8.size());
     const int n = MultiByteToWideChar(CP_UTF8, 0, utf8.data(), len, nullptr, 0);
     std::wstring w(static_cast<std::size_t>(n), L'\0');
-    MultiByteToWideChar(CP_UTF8, 0, utf8.data(), len, w.data(), n);
+    MultiByteToWideChar(CP_UTF8, 0, utf8.data(), len, &w[0], n);
     return w;
 }
 
@@ -23,7 +23,7 @@ std::string narrow(re::wstring_view wide) {
     const int len = static_cast<int>(wide.size());
     const int n = WideCharToMultiByte(CP_UTF8, 0, wide.data(), len, nullptr, 0, nullptr, nullptr);
     std::string s(static_cast<std::size_t>(n), '\0');
-    WideCharToMultiByte(CP_UTF8, 0, wide.data(), len, s.data(), n, nullptr, nullptr);
+    WideCharToMultiByte(CP_UTF8, 0, wide.data(), len, &s[0], n, nullptr, nullptr);
     return s;
 }
 // NOLINTEND(bugprone-suspicious-stringview-data-usage)
