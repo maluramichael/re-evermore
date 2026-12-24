@@ -2,6 +2,9 @@
 # 0. .githooks/re-history (Handbuch 33): keine Merge-Commits, nichts Privates in Texten und Dateien. Liest die
 #    Refs von stdin, prüft sie und startet den Hook mit denselben Refs neu, damit die folgenden Schritte sie lesen können.
 if [ -z "$RE_HISTORY_DONE" ]; then
+# On Windows check.ps1 runs only format and the lint of the changed files here. The builds and the tests with
+# AddressSanitizer run on GitHub after the push (build.yml: check.ps1 -Full), a release is built only after them.
+# The whole check by hand: pwsh -File tools/check.ps1
   rules="$(cd "$(dirname "$0")" && pwd)/re-history"
   if [ ! -f "$rules" ]; then echo "pre-push: $rules fehlt" >&2; exit 1; fi
   refs=$(cat)
@@ -60,7 +63,7 @@ if [ "${RE_CHECK_SKIP:-0}" != 1 ]; then
   else
     if [ $windows = 1 ]; then
       if [ -f tools/check.ps1 ]; then
-        pwsh -NoProfile -File tools/check.ps1 < /dev/null >&2 || { echo "pre-push: tools/check.ps1 fehlgeschlagen" >&2; exit 1; }
+        pwsh -NoProfile -File tools/check.ps1 -Only format,tidy < /dev/null >&2 || { echo "pre-push: tools/check.ps1 fehlgeschlagen" >&2; exit 1; }
       fi
       # Keine Datei schlechter als .sauber-basis.json, neue Dateien sauber (HANDBUCH.md Abschnitt 35). clang-tidy nur
       # über die geänderten .cpp. Nicht in der CI: RE_CHECK_SKIP=1 überspringt es also ganz.
