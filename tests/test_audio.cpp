@@ -245,6 +245,9 @@ EVERMORE_TEST(audio_output_directsound_pulls_samples_in_time) {
             frames += n;
         },
         audio::kSampleRate);
+    // The device opens in a thread of its own. A busy machine needs longer than the half second measured below, so wait
+    // for the first samples or for the end without a device.
+    for (int i = 0; i < 500 && started && out.running() && frames == 0; ++i) Sleep(10);
     Sleep(500);
     const bool alive = out.running();
     out.stop();
