@@ -105,10 +105,20 @@ if(WIN32)
     platform/presenter_d3d9.cpp platform/presenter_d3d9.h platform/presenter_gdi.cpp platform/presenter_gdi.h
     ui/text_painter.cpp)
 else()
-  # macOS: anvil::sdl (Fenster, Ton, Tasten) statt Win32, DirectSound und Direct3D 9.
+  # macOS and Linux: anvil::sdl (Fenster, Ton, Tasten) statt Win32, DirectSound und Direct3D 9.
   target_sources(evermore_engine PRIVATE platform/audio_out_sdl.cpp platform/ini_posix.cpp platform/util_posix.cpp
-    platform/window_sdl.cpp ui/text_painter_coretext.cpp)
-  target_link_libraries(evermore_engine PUBLIC anvil::sdl "-framework CoreText" "-framework CoreGraphics" "-framework CoreFoundation")
+    platform/window_sdl.cpp)
+  target_link_libraries(evermore_engine PUBLIC anvil::sdl)
+  if(APPLE)
+    target_sources(evermore_engine PRIVATE ui/text_painter_coretext.cpp)
+    target_link_libraries(evermore_engine PUBLIC "-framework CoreText" "-framework CoreGraphics" "-framework CoreFoundation")
+  else()
+    # Linux: the font of the system through fontconfig and FreeType.
+    find_package(PkgConfig REQUIRED)
+    pkg_check_modules(EVERMORE_FONT REQUIRED IMPORTED_TARGET freetype2 fontconfig)
+    target_sources(evermore_engine PRIVATE ui/text_painter_freetype.cpp)
+    target_link_libraries(evermore_engine PRIVATE PkgConfig::EVERMORE_FONT)
+  endif()
 endif()
 target_compile_definitions(evermore_engine PUBLIC EVERMORE_VERSION="${EVERMORE_VERSION}")
 if(WIN32)
@@ -126,8 +136,13 @@ target_link_libraries(evermore_testsupport PUBLIC evermore_engine)
 if(WIN32)
   target_sources(evermore_testsupport PRIVATE gfx/png.cpp)
   target_link_libraries(evermore_testsupport PUBLIC windowscodecs)
-else()
+elseif(APPLE)
   # macOS: ImageIO statt WIC.
   target_sources(evermore_testsupport PRIVATE gfx/png_imageio.cpp)
   target_link_libraries(evermore_testsupport PUBLIC "-framework ImageIO" "-framework CoreFoundation" "-framework CoreGraphics")
+else()
+  # Linux: libpng.
+  find_package(PNG REQUIRED)
+  target_sources(evermore_testsupport PRIVATE gfx/png_libpng.cpp)
+  target_link_libraries(evermore_testsupport PRIVATE PNG::PNG)
 endif()

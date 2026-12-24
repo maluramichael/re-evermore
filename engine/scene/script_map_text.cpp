@@ -151,7 +151,7 @@ void ScriptMap::close_pass() {
 // ponytail: die Variante ohne Umlauf (Bit 1 von $0621) setzt kein Text bisher und fehlt.
 bool ScriptMap::start_choice(int first) {
     if (text_.window.choices.empty()) return false;
-    choosing_.emplace();
+    choosing_ = Choosing{};
     choosing_->line = first < static_cast<int>(text_.window.choices.size()) ? first : 0;
     choice_pointer(true);
     return true;

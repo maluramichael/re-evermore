@@ -1,9 +1,13 @@
-// Die Betriebssystem-Helfer aus platform/win32_util.h für macOS: Pfad der Exe, Umgebung, Dateien, Kommandozeile.
+// Die Betriebssystem-Helfer aus platform/win32_util.h für macOS und Linux: Pfad der Exe, Umgebung, Dateien,
+// Kommandozeile.
+#ifdef __APPLE__
 #include <crt_externs.h>
 #include <mach-o/dyld.h>
+#endif
 
 #include <chrono>
 #include <cstdlib>
+#include <fstream>
 #include <limits>
 #include <thread>
 
@@ -13,6 +17,7 @@
 namespace evermore {
 
 std::wstring exe_path() {
+#ifdef __APPLE__
     std::uint32_t size = 0;
     _NSGetExecutablePath(nullptr, &size);  // liefert die nötige Größe samt 0
     std::string buf(size, '\0');
@@ -21,6 +26,11 @@ std::wstring exe_path() {
     std::error_code ec;
     const std::filesystem::path real = std::filesystem::canonical(buf, ec);  // Verknüpfungen und ".." auflösen
     return widen((ec ? std::filesystem::path(buf) : real).string());
+#else
+    std::error_code ec;
+    const std::filesystem::path real = std::filesystem::read_symlink("/proc/self/exe", ec);
+    return ec ? std::wstring() : widen(real.string());
+#endif
 }
 
 std::wstring exe_dir() {
@@ -51,12 +61,22 @@ void wait_for_message(int ms) {
 }
 
 std::optional<std::vector<std::wstring>> command_line_args() {
+#ifdef __APPLE__
     const int argc = *_NSGetArgc();
     char** argv = *_NSGetArgv();
     if (!argv) return std::nullopt;
     std::vector<std::wstring> args;
     for (int i = 1; i < argc; ++i) args.push_back(widen(argv[i]));
     return args;
+#else
+    // Every argument ends with a 0, the first is the program.
+    std::ifstream in("/proc/self/cmdline", std::ios::binary);
+    std::vector<std::wstring> args;
+    std::string arg;
+    if (!std::getline(in, arg, '\0')) return std::nullopt;
+    while (std::getline(in, arg, '\0')) args.push_back(widen(arg));
+    return args;
+#endif
 }
 
 }  // namespace evermore
