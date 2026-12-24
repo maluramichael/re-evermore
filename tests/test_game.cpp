@@ -554,18 +554,10 @@ EVERMORE_TEST_DATA(game_flow_logo_to_intro) {
     // Namenseingabe startet ihr Lied selbst (trace.csv: Lied 22 ab 2187); beides im Takt des Orakels.
     const std::vector<std::pair<int, int>> want = {
         {1, 0}, {422, 1}, {2171 - kSliceStartSoundLag, 0}, {2187 - kSliceNameEntryLag, 22}};
-    check(
-        songs.size() >= 5 && std::vector<std::pair<int, int>>(songs.begin(), songs.begin() + 4) == want &&
-            songs[4].second == 29,
-        "Lieder: still, Titel ab 422, aus nach dem Ausblenden, Namenseingabe, dann Lied 29 im Vorspann:" + [&] {
-            std::string t;
-            for (const auto& kv : songs) {
-                const auto& f = kv.first;
-                const auto& song = kv.second;
-                t += " " + std::to_string(song) + "@" + std::to_string(f);
-            }
-            return t;
-        }());
+    std::string heard;
+    for (const auto& kv : songs) heard += " " + std::to_string(kv.second) + "@" + std::to_string(kv.first);
+    check(songs.size() >= 5 && std::equal(want.begin(), want.end(), songs.begin()) && songs[4].second == 29,
+          "Lieder: still, Titel ab 422, aus nach dem Ausblenden, Namenseingabe, dann Lied 29 im Vorspann:" + heard);
     check(!IsWindowVisible(w.hwnd()), "Fenster blieb unsichtbar");
     while (!sound.commands.empty() && sound.commands.back().frame >= 2173) sound.commands.pop_back();  // bis Namen
     check_title_sounds(rom_dir, sound.commands);

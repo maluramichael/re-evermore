@@ -34,6 +34,7 @@ bool read_file(const re::fs::path& path, std::vector<std::uint8_t>& out) {
     out.clear();
     FILE* raw = nullptr;
     if (_wfopen_s(&raw, path.c_str(), L"rb") != 0 || !raw) return false;
+    // NOLINTNEXTLINE(clang-analyzer-unix.Stream): FileCloser closes it, the check does not see it on the Mac.
     const std::unique_ptr<FILE, FileCloser> f(raw);
     if (_fseeki64(f.get(), 0, SEEK_END) != 0) return false;
     const long long n = _ftelli64(f.get());

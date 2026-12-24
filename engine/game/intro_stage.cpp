@@ -34,7 +34,7 @@ IntroStage::IntroStage(const GameData& data, int first_frame, int inherited_song
       inherited_song_(inherited_song),
       before_(before),
       carry_(std::move(carry)),
-      slot_(slot),
+      slot_(std::move(slot)),
       scene_(std::make_unique<IntroScene>(
           data.rom(), [&data](int map) { return data.room(map); }, start_memory(data, carry_.get()), before_,
           first_frame - (slot_ ? 0 : kLoaderBeforeNameEnd), carry_ ? &carry_->field : nullptr,

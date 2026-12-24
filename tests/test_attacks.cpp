@@ -127,9 +127,7 @@ public:
                                evermore::format("{}: {} von {} gleich, {}", name, t.seen - t.bad, t.seen, t.first));
         }
         for (const auto& kv : differ) {
-            const auto& tick = kv.first;
-            const auto& text = kv.second;
-            if (++shown <= 20) check(false, text);
+            if (++shown <= 20) check(false, kv.second);
         }
         check(bad == 0 && values > 0,
               evermore::format("{}: {} von {} Werten gleich dem Original", c.name, values - bad, values));

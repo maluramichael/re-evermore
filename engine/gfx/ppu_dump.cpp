@@ -25,6 +25,7 @@ struct FileCloser {
 bool read_file(const std::wstring& path, std::vector<std::uint8_t>& out) {
     FILE* raw = open_file(path, L"rb");
     if (!raw) return false;
+    // NOLINTNEXTLINE(clang-analyzer-unix.Stream): FileCloser closes it, the check does not see it on the Mac.
     const std::unique_ptr<FILE, FileCloser> f(raw);
     std::fseek(f.get(), 0, SEEK_END);
     const long n = std::ftell(f.get());
