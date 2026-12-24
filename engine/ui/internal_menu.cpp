@@ -72,7 +72,8 @@ void draw_settings(const Frame& f, const InternalMenu& m) {
     for (std::size_t i = 0; i < rows.size(); ++i, y += line) {
         const bool on = static_cast<int>(i) == m.settings().row();
         if (on) fill(f.img, {f.x + f.px(6), y - f.px(2), f.px(kPanelW - 12), line - f.px(2)}, kRowOn);
-        f.fonts.body.draw(f.img, {f.x + f.px(14), y}, m.label(rows[i]->id), on ? kTabOn : kText);
+        const bool locked = !m.settings().enabled(*rows[i]);  // reine Anzeige (Renderer): grau
+        f.fonts.body.draw(f.img, {f.x + f.px(14), y}, m.label(rows[i]->id), on ? kTabOn : locked ? kGrey : kText);
         const std::string v = m.settings().shown(*rows[i]);
         const std::string shown = rows[i]->kind == re::menu::Kind::Action ? std::string() : (on ? "< " + v + " >" : v);
         f.fonts.body.draw(f.img, {f.x + f.px(kPanelW - 14) - f.fonts.body.width(shown), y}, shown,

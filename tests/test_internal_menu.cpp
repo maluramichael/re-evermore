@@ -96,3 +96,31 @@ EVERMORE_TEST(ui_menu_unit_follows_the_window_height_and_the_ui_scale) {
               ui::menu_unit(2160, 1) == 2 && ui::menu_unit(1080, 2) == 2 && ui::menu_unit(2160, 4) == 8,
           "Einheit 1 bis 1440p, 2 bei 4K, mal der Maßstab");
 }
+
+EVERMORE_TEST(ui_menu_renderer_row_is_locked_and_named_in_every_label_table) {
+    check(debug::renderer_choice("Direct3D 9") == 0 && debug::renderer_choice("GDI") == 1 &&
+              debug::renderer_choice("SDL2 (anvil)") == 2 && debug::renderer_choice("none") == 3,
+          "Namen des Fensters zu Werten der Zeile");
+    re::menu::Hooks hooks;
+    hooks.label = [](std::string_view id) { return debug::menu_label(id); };
+    ui::InternalMenu menu(debug::menu_entries(), hooks);
+    menu.settings().set_enabled("renderer", false);
+    menu.settings().open();
+    for (const char* id : {"renderer", "direct3d9", "gdi", "sdl2", "no_renderer"})
+        check(debug::menu_label(id) != id, std::string("Beschriftung: ") + id);
+    menu.step_tab(+1);  // Spiel
+    menu.step_tab(+1);  // Grafik
+    for (int i = 0; i < 30; ++i) {
+        menu.nav(i % 2 ? re::menu::Nav::Down : re::menu::Nav::Up);
+        const auto rows = menu.settings().rows();
+        check(std::string(rows[static_cast<std::size_t>(menu.settings().row())]->id) != "renderer",
+              "die Anzeigezeile wird nie gewählt");
+    }
+    menu.settings().set("renderer", 1);
+    menu.settings().select(1, 0);
+    check(!menu.settings().select(1, static_cast<int>(menu.settings().rows().size()) - 1) &&
+              menu.settings().value("renderer") == 1,
+          "die Maus wählt die Anzeigezeile nicht");
+    const Image img = menu.paint(1280, 720, 1, sample_saves());
+    check(img.width == 1280, "Reiter Grafik mit gesperrter Zeile gezeichnet");
+}

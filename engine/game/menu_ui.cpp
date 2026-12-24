@@ -61,6 +61,7 @@ MenuUi::MenuUi(Game& game, Window& window, const MenuStart& start)
     re::menu::Menu& m = menu_.settings();
     m.set_allowed(!background_mode() || start.allow_in_background);
     m.set_developer(start.developer);
+    m.set_enabled("renderer", false);  // nur Anzeige: grau, übersprungen, nicht änderbar
     m.set("integer_scale", start.integer_scale);
     m.set("borders", start.black_borders ? 1 : 0);
     m.set("widescreen", wide_);
@@ -81,7 +82,13 @@ bool MenuUi::pressed(const debug::KeyDown& keys, int vk) {
     return edge;
 }
 
+// Der Presenter kann wechseln (Rückfall auf GDI, Gerät verloren): jedes Mal neu lesen, nie aus der Option.
+void MenuUi::show_renderer() {
+    menu_.settings().set("renderer", debug::renderer_choice(window_.renderer()));
+}
+
 void MenuUi::refresh() {
+    show_renderer();
     re::menu::Menu& m = menu_.settings();
     m.set("display_mode", static_cast<int>(window_.mode()));
     for (std::size_t i = 0; i < debug::kSpeeds.size(); ++i)
@@ -122,6 +129,7 @@ void MenuUi::update(const debug::KeyDown& keys) {
                esc = pressed(keys, VK_ESCAPE);
     if (open != was_open_) return follow_game_menu(open);
     if (!open) return;
+    show_renderer();
     using re::menu::Nav;
     if (swallow_vk_ != 0 && !keys(swallow_vk_)) swallow_vk_ = 0;
     if (m.capturing()) return capture_key(keys, esc);
