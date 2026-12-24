@@ -5,11 +5,13 @@
 
 #include "platform/window.h"
 
-namespace evermore::test {
+namespace evermore {
+namespace test {
 
 // Die Tasten gehen als Nachricht an das (unsichtbare) Fenster.
 inline std::function<void(int, bool)> post_to(Window& window) {
     return [&window](int vk, bool down) { window.post_key(vk, down); };
 }
 
-}  // namespace evermore::test
+}  // namespace test
+}  // namespace evermore

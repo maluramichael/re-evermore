@@ -1,6 +1,7 @@
 #include "combat/data.h"
 
-namespace evermore::combat {
+namespace evermore {
+namespace combat {
 namespace {
 
 constexpr std::uint32_t kStatsBank = 0x8E0000;       // $8E:0000, Werteblöcke
@@ -63,9 +64,10 @@ std::uint16_t CombatRom::word(std::uint32_t snes) const {
     return at + 1 < rom_.size() ? peek_u16(rom_, at) : std::uint16_t{0};
 }
 
-std::optional<FighterStats> CombatRom::monster_stats(std::uint16_t record) const {
-    if (record < 0x8000) return std::nullopt;
+re::optional<FighterStats> CombatRom::monster_stats(std::uint16_t record) const {
+    if (record < 0x8000) return re::nullopt;
     return parse_fighter_stats(rom_.subspan(hirom_to_file(kStatsBank) + record, kStatsSize));
 }
 
-}  // namespace evermore::combat
+}  // namespace combat
+}  // namespace evermore

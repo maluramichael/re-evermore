@@ -9,7 +9,7 @@ namespace evermore {
 #ifdef _WIN32
 // die Länge geht ausdrücklich mit, eine Null braucht es nicht.
 // NOLINTBEGIN(bugprone-suspicious-stringview-data-usage)
-std::wstring widen(std::string_view utf8) {
+std::wstring widen(re::string_view utf8) {
     if (utf8.empty()) return {};
     const int len = static_cast<int>(utf8.size());
     const int n = MultiByteToWideChar(CP_UTF8, 0, utf8.data(), len, nullptr, 0);
@@ -18,7 +18,7 @@ std::wstring widen(std::string_view utf8) {
     return w;
 }
 
-std::string narrow(std::wstring_view wide) {
+std::string narrow(re::wstring_view wide) {
     if (wide.empty()) return {};
     const int len = static_cast<int>(wide.size());
     const int n = WideCharToMultiByte(CP_UTF8, 0, wide.data(), len, nullptr, 0, nullptr, nullptr);
@@ -30,7 +30,7 @@ std::string narrow(std::wstring_view wide) {
 #else
 // Außerhalb von Windows ist wchar_t 32 Bit (UTF-32): jede Folge ist ein Codepunkt. Ungültige UTF-8-Bytes werden U+FFFD,
 // wie bei MultiByteToWideChar.
-std::wstring widen(std::string_view utf8) {
+std::wstring widen(re::string_view utf8) {
     std::wstring w;
     w.reserve(utf8.size());
     std::size_t i = 0;
@@ -73,7 +73,7 @@ std::wstring widen(std::string_view utf8) {
     return w;
 }
 
-std::string narrow(std::wstring_view wide) {
+std::string narrow(re::wstring_view wide) {
     std::string s;
     s.reserve(wide.size());
     for (const wchar_t c : wide) {

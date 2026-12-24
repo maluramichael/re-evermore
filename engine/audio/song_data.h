@@ -13,7 +13,8 @@
 #include <string>
 #include <vector>
 
-namespace evermore::audio {
+namespace evermore {
+namespace audio {
 
 constexpr std::uint32_t kDriverRomOffset = 0x0180E0;  // $81:80E0 (HiROM, Datei 0x0180E0)
 constexpr std::uint32_t kDriverSize = 6112;
@@ -66,4 +67,5 @@ SongBank extract_songs(const std::vector<std::uint8_t>& rom);
 bool build_song_aram(const std::vector<std::uint8_t>& rom, int song, std::uint8_t* aram, std::string& err,
                      std::vector<bool>* written = nullptr);
 
-}  // namespace evermore::audio
+}  // namespace audio
+}  // namespace evermore

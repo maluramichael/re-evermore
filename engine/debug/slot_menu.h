@@ -6,13 +6,14 @@
 // Was in den Zeilen steht, baut game/dev_slots.h; hier wird nur gezeichnet (debug liegt unter game).
 #include <array>
 #include <string>
-#include <string_view>
 #include <vector>
+#include "re/string_view.h"
 
 #include "debug/debug_keys.h"
 #include "gfx/image.h"
 
-namespace evermore::debug {
+namespace evermore {
+namespace debug {
 
 constexpr int kMenuScale = 2;
 // Zeichen je Zeile über die ganze Breite eines SNES-Bildes (256 Pixel, 4 Pixel Rand je Seite).
@@ -38,6 +39,7 @@ std::vector<std::string> slot_menu_help();
 void draw_slot_menu(Image& img, const SlotMenuView& view);
 
 // Ladeanzeige: Bild abgedunkelt, Titel mit Prozent ("LOADING SLOT 3 45%"), Balken, darunter "ESC CANCEL".
-void draw_progress(Image& img, std::string_view title, int percent);
+void draw_progress(Image& img, re::string_view title, int percent);
 
-}  // namespace evermore::debug
+}  // namespace debug
+}  // namespace evermore

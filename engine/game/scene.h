@@ -7,10 +7,10 @@
 // ihrer Eingaben), ein Laden ersetzt den Zeiger, nie eine Zuweisung.
 #include <cstdint>
 #include <memory>
-#include <optional>
 #include <string>
 #include <vector>
 #include "core/span.h"
+#include "re/optional.h"
 
 #include "gfx/image.h"
 #include "gfx/ppu.h"
@@ -19,7 +19,8 @@
 #include "scene/script_map.h"
 #include "scene/sound_command.h"
 
-namespace evermore::game {
+namespace evermore {
+namespace game {
 
 enum class SceneKind : std::uint8_t { Boot, NameEntry, LoadSelect, Intro, Field };
 
@@ -47,7 +48,7 @@ struct SceneCarry {
     // Karte am Ende eines Skripts (Vorspann): Zustand, SNES-Ausgabe und Textanzeige, wie sie stehen
     // (scene/script_map.h); die Kartenszene macht damit weiter, statt alles aus dem Speicher neu aufzubauen. Leer bei
     // Titel und Namenseingabe.
-    std::optional<MapHandover> map;
+    re::optional<MapHandover> map;
 };
 
 // Kommando an den Soundtreiber, das eine Szene in Bild frame schickt (Klänge, Lautstärke); Lieder laufen über song().
@@ -71,7 +72,7 @@ public:
     // Bild F wie im Orakel (ppu.frameCount am Bildanfang, PAL).
     virtual int frame() const = 0;
     // Hinweis der Engine über dem Bild (etwas ist noch nicht gebaut), nicht Teil des Spielbilds; leer: keiner.
-    virtual std::string_view notice() const { return {}; }
+    virtual re::string_view notice() const { return {}; }
     // Bild, in dem die nächste Szene aufbaut, wenn exit() sie verlangt (meist dieses).
     virtual int next_first_frame() const { return frame(); }
     // Ein Bild weiter; buttons: Pad-Bits (scene/pad.h), die im laufenden Bild abgefragt wurden.
@@ -79,10 +80,10 @@ public:
     virtual const PpuState& ppu() const = 0;
     // Breitbild (#3726): das Bild mit mehr Karte neben dem Sichtfeld, spec.width Kartenpixel breit; nullopt, wo die
     // Szene es nicht kann (alles außer einem gewöhnlichen Kartenbild: dort bleibt es bei 256x224 mit Rand).
-    virtual std::optional<Image> wide_picture(const WideSpec& spec, std::uint8_t hidden_layers) const {
+    virtual re::optional<Image> wide_picture(const WideSpec& spec, std::uint8_t hidden_layers) const {
         (void)spec;
         (void)hidden_layers;
-        return std::nullopt;
+        return re::nullopt;
     }
     virtual SceneInfo info() const = 0;
     // Lied, das in diesem Bild läuft (0 = still). Aus dem Szenenzustand berechnet, damit ein geladener
@@ -101,4 +102,5 @@ protected:
     Scene(const Scene&) = default;
 };
 
-}  // namespace evermore::game
+}  // namespace game
+}  // namespace evermore

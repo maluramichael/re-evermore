@@ -3,14 +3,15 @@
 // Skriptbefehle zeigen auf sie); ein Schnappschuss spielt deshalb wie BootStage die Eingaben nach.
 #include <cstdint>
 #include <memory>
-#include <optional>
 #include <vector>
+#include "re/optional.h"
 
 #include "game/game_data.h"
 #include "game/scene.h"
 #include "scene/intro.h"
 
-namespace evermore::game {
+namespace evermore {
+namespace game {
 
 constexpr int kIntroEndMap = 70;  // Omnitopia: hier steuert der Spieler nach dem Vorspann den Jungen
 // Wo das Original den Spieler übernimmt (Prüfpunkt 72-erste-spielbare-karte: cam_x 368, cam_y 128, Lied 23).
@@ -28,9 +29,9 @@ public:
     // Titel und Namenseingabe (Speicher der VM, Palettenpuffer, Bank $7F); nullptr: IntroScene::start_memory.
     // slot: statt des neuen Spiels ein geladener Spielstand (IntroScene); first_frame ist dann das erste schwarze Bild.
     IntroStage(const GameData& data, int first_frame, int inherited_song, const PpuState& before,
-               std::shared_ptr<const SceneCarry> carry = nullptr, std::optional<SaveSlot> slot = std::nullopt);
+               std::shared_ptr<const SceneCarry> carry = nullptr, re::optional<SaveSlot> slot = re::nullopt);
     IntroStage(GameData&&, int, int, const PpuState&, std::shared_ptr<const SceneCarry> = nullptr,
-               std::optional<SaveSlot> = std::nullopt) = delete;  // hält eine Referenz auf die Daten
+               re::optional<SaveSlot> = re::nullopt) = delete;  // hält eine Referenz auf die Daten
 
     SceneKind kind() const override { return SceneKind::Intro; }
     const char* name() const override { return "INTRO"; }
@@ -62,8 +63,9 @@ private:
     bool logged_ = false;                // Ende des Nachbaus schon im Protokoll
     PpuState before_;
     std::shared_ptr<const SceneCarry> carry_;
-    std::optional<SaveSlot> slot_;
+    re::optional<SaveSlot> slot_;
     std::unique_ptr<IntroScene> scene_;
 };
 
-}  // namespace evermore::game
+}  // namespace game
+}  // namespace evermore

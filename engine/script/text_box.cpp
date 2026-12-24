@@ -6,7 +6,8 @@
 
 #include "script/memory.h"
 
-namespace evermore::script {
+namespace evermore {
+namespace script {
 
 namespace {
 constexpr std::uint16_t kTextAux = 0x061F;       // von $8CB051 genullt
@@ -213,4 +214,5 @@ std::array<std::string, 0x30> character_names(evermore::span<const std::uint8_t>
     return names;
 }
 
-}  // namespace evermore::script
+}  // namespace script
+}  // namespace evermore

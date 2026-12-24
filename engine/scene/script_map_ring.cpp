@@ -36,7 +36,7 @@ bool ScriptMap::ring_pass() {
         open_ring(owner);
         return true;
     }
-    const std::optional<menu::RingOwner> owner = FieldRing::take_request(vm_.mem);
+    const re::optional<menu::RingOwner> owner = FieldRing::take_request(vm_.mem);
     if (!owner) return false;
     // Eine laufende Meldung geht vorher zu, dafür wartet das Original ein Bild ($8CC906 -> $8CB1AC).
     if (vm_.r16(script::kMessageTimer) & 0x7FFF)

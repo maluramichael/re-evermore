@@ -5,6 +5,9 @@
 #include "sprite/sprite_rom.h"
 
 namespace evermore {
+
+// C++14 wants a definition for a constant that is used by reference.
+constexpr int ObjPaletteSnes::kFirstColor;
 namespace {
 // CGRAM-Warteschlange $7E1294: Ring von $E0 Byte zu 7 Byte je Eintrag ($808643). Mehr Einträge vor einem NMI
 // überschreiben im Original ungesendete; hier werden sie verworfen und gezählt.

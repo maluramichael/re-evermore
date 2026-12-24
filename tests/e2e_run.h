@@ -6,13 +6,13 @@
 #include <cstddef>
 #include <cstdint>
 #include <deque>
-#include <filesystem>
 #include <map>
 #include <memory>
-#include <optional>
 #include <string>
 #include <vector>
 #include "core/span.h"
+#include "re/filesystem.h"
+#include "re/optional.h"
 
 #include "core/bytes.h"
 #include "e2e_fight.h"
@@ -26,28 +26,29 @@
 #include "script/memory.h"
 #include "support.h"
 
-namespace evermore::test {
+namespace evermore {
+namespace test {
 
 // Karte 70 Takt für Takt: Figur (boy_x, boy_y) und Kamera nach jedem Durchlauf gegen trace.csv, Pflicht bis zu diesem
 // Bild des Orakels (Prüfpunkt 78; ab 20157 das Ringmenü). Darin der Lauf des Jungen über die gesuchte Spur ($6C).
-inline constexpr int kE2eFieldTaktUntil = 20155;
-inline constexpr int kE2eFightStart = 21239;  // erstes Bild des Mitschnitts mit Durchlauf nach dem Ringmenü
+constexpr int kE2eFieldTaktUntil = 20155;
+constexpr int kE2eFightStart = 21239;  // erstes Bild des Mitschnitts mit Durchlauf nach dem Ringmenü
 
-inline constexpr std::size_t kWramFigurePhase = 0x0F38;  // Bildtakt der Figurenschleife ($8FAF7B)
+constexpr std::size_t kWramFigurePhase = 0x0F38;  // Bildtakt der Figurenschleife ($8FAF7B)
 // Flug der Fluchtkapsel (Mesen-Mitschnitt ab Prüfpunkt 101): erster Durchlauf der Flugschleife $80C284 in Bild 24328,
 // der Bildzähler $0100 stand beim Aufbau auf $5B51 (das Original zählt ihn beim Lied laden nicht). Bis Prüfpunkt 105
 // (Bild 24846) zählt Bild für Bild ab dem Start des Flugs.
-inline constexpr int kE2eFlightFirstPass = 24328, kE2eFlightUntil = 24846;
-inline constexpr std::uint16_t kE2eFlightNmiCount = 0x5B51;
+constexpr int kE2eFlightFirstPass = 24328, kE2eFlightUntil = 24846;
+constexpr std::uint16_t kE2eFlightNmiCount = 0x5B51;
 // Im Dschungel steht der Bildzähler $0100 des Originals um so viel hinter dem Bild (Prüfpunkte 106 bis 133): er zählt
 // beim Laden von Liedern nicht, beim Wechsel auf Karte 92 läuft er weiter. Das Blinken der Weiter-Marke in den Texten
 // hängt daran ($8CA60F).
-inline constexpr int kE2eJungleNmiLag = 1066;
+constexpr int kE2eJungleNmiLag = 1066;
 // So kurz vor dem nächsten Durchlauf zählt ein Prüfpunkt von dessen Beginn aus (E2eRun::run_to_field).
-inline constexpr int kE2eNearNextPass = 4;
-inline constexpr int kE2eJungleFirstPass = 25083;  // erster Durchlauf nach dem Laden der Karte
+constexpr int kE2eNearNextPass = 4;
+constexpr int kE2eJungleFirstPass = 25083;  // erster Durchlauf nach dem Laden der Karte
 // Figur des Jungen ($4EA3, $4EA5 = Block $4E89 + $1A, + $1C; Spalten boy_x, boy_y in trace.csv) und Kamera ($59, $5B).
-inline constexpr std::size_t kWramBoyX = 0x4EA3, kWramBoyY = 0x4EA5, kWramCamX = 0x0059, kWramCamY = 0x005B;
+constexpr std::size_t kWramBoyX = 0x4EA3, kWramBoyY = 0x4EA5, kWramCamX = 0x0059, kWramCamY = 0x005B;
 
 // Verlorene Bilder des Titels bis Bild F aus title/oracle/nmi.txt (je Bild: Bild, fertig, Takt): F - Takt wächst um
 // jeden verlorenen Takt. Bis Prüfpunkt 16 hat der Slice-Lauf dieselben Takte (WRAM $0B19 der Prüfpunkte 11 bis 16 =
@@ -145,7 +146,7 @@ private:
     std::uint32_t field_ticks_run() const { return peek_u32(scene_memory(scene()), script::kTick) - field_own_tick_; }
     int oracle_frame_of_tick(std::uint32_t n) const { return field_clock_->frame_of(field_base_tick_ + n).value_or(0); }
     // Figur und Kamera im Abbild der Karte, leer ohne sie.
-    std::optional<std::array<int, 4>> field_state() const;
+    re::optional<std::array<int, 4>> field_state() const;
     void step();
     void advance();  // ein Bild mit den Tasten in pad_
     void note_halt(const evermore::game::Scene& now);
@@ -195,7 +196,7 @@ private:
     bool intro_seen_ = false;
     std::uint32_t begun_tick_ = ~0u;
     int flight_start_ = -1;
-    std::optional<evermore::PpuState> held_;
+    re::optional<evermore::PpuState> held_;
     int begun_frame_ = 0;
 };
 
@@ -221,4 +222,5 @@ evermore::game::IntroSeam title_phase_seam(evermore::span<const std::uint8_t> or
 // Läuft bis zum Prüfpunkt c; target ist das eigene Bild, das ihn zeigt. false, wenn der Ablauf nicht hinkommt.
 bool run_to_checkpoint(E2eRun& run, const E2eData& d, const Checkpoint& c, int& target);
 
-}  // namespace evermore::test
+}  // namespace test
+}  // namespace evermore

@@ -54,7 +54,8 @@ std::vector<Segment> load_segments(const std::string& dir) {
     Segment* cur = nullptr;
     while (std::getline(f, line)) {
         if (line.rfind("entry ", 0) == 0) {
-            Segment& s = out.emplace_back();
+            out.emplace_back();
+            Segment& s = out.back();
             s.n = std::atoi(field(line, "n=").c_str());
             s.frame = std::atoi(field(line, "frame=").c_str());
             s.song = std::atoi(field(line, "song=").c_str());

@@ -5,25 +5,27 @@
 //     Bildzustand aus dem Abzug (Register, BG3, Figuren).
 //   - Logo, Titel und Namenseingabe (Karte 0 und 97): der Ablauf ab dem Einschalten mit dem START des Orakels
 //     (Bild 2153) bis zum Bild des Prüfpunkts nachgespielt. Weitere Eingaben (der Name) spielt er nicht nach.
-#include <filesystem>
 #include <memory>
 #include <string>
+#include "re/filesystem.h"
 
 #include "game/game_data.h"
 #include "game/scene.h"
 
-namespace evermore::game {
+namespace evermore {
+namespace game {
 
 // Orakel-Ordner: Umgebungsvariable EVERMORE_ORACLE, sonst <ROM-Ordner>/../oracle.
-std::filesystem::path oracle_root(const std::filesystem::path& rom_file);
+re::fs::path oracle_root(const re::fs::path& rom_file);
 // Ordner des Prüfpunkts: genauer Name ("23-vorspann-podunk-einblenden") oder der Name ohne Nummer. Leer, wenn es
 // keinen gibt.
-std::filesystem::path find_checkpoint(const std::filesystem::path& root, const std::string& name);
+re::fs::path find_checkpoint(const re::fs::path& root, const std::string& name);
 // "frame" aus state.json des Prüfpunkts (erstes Vorkommen, Bildnummer wie die Szenen sie zählen), -1 wenn es fehlt
 // oder keine Zahl ist.
-int checkpoint_frame(const std::filesystem::path& dir);
+int checkpoint_frame(const re::fs::path& dir);
 // Baut die erste Szene; lädt dafür die Karte in data. nullptr mit Fehlertext, wenn der Prüfpunkt fehlt oder keine
 // Szene dazu passt.
-std::unique_ptr<Scene> scene_from_checkpoint(GameData& data, const std::filesystem::path& dir, std::string& error);
+std::unique_ptr<Scene> scene_from_checkpoint(GameData& data, const re::fs::path& dir, std::string& error);
 
-}  // namespace evermore::game
+}  // namespace game
+}  // namespace evermore

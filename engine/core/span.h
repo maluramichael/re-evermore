@@ -6,11 +6,12 @@
 #include <iterator>
 #include <type_traits>
 #include <utility>
+#include "re/cpp17.h"
 
 namespace evermore {
 
 // NOLINTBEGIN(readability-identifier-naming,google-explicit-constructor): Namen und Umwandlungen wie std::span.
-inline constexpr std::size_t dynamic_extent = static_cast<std::size_t>(-1);
+constexpr std::size_t dynamic_extent = static_cast<std::size_t>(-1);
 
 template <class T, std::size_t Extent = dynamic_extent>
 class span;
@@ -25,11 +26,11 @@ template <class T, std::size_t N>
 struct IsSpanOrArray<std::array<T, N>> : std::true_type {};
 
 template <class C>
-using DataElement = std::remove_pointer_t<decltype(std::data(std::declval<C&>()))>;
+using DataElement = std::remove_pointer_t<decltype(re::data(std::declval<C&>()))>;
 
 // Qualifizierung darf nur dazukommen (T -> const T), nie eine Basisklasse.
 template <class From, class To>
-using IfElement = std::enable_if_t<std::is_convertible_v<From (*)[], To (*)[]>, int>;
+using IfElement = std::enable_if_t<std::is_convertible<From (*)[], To (*)[]>::value, int>;
 
 }  // namespace detail
 
@@ -59,16 +60,16 @@ public:
     // Jeder zusammenhängende Behälter (vector, string). Ein Temporärer nur an span<const T>.
     template <class C, std::size_t E = Extent, std::enable_if_t<E == dynamic_extent, int> = 0,
               std::enable_if_t<!detail::IsSpanOrArray<std::remove_cv_t<std::remove_reference_t<C>>>::value &&
-                                   !std::is_array_v<std::remove_reference_t<C>> &&
-                                   (std::is_lvalue_reference_v<C> || std::is_const_v<T>),
+                                   !std::is_array<std::remove_reference_t<C>>::value &&
+                                   (std::is_lvalue_reference<C>::value || std::is_const<T>::value),
                                int> = 0,
               detail::IfElement<detail::DataElement<C>, T> = 0>
-    constexpr span(C&& c) noexcept : data_(std::data(c)), size_(std::size(c)) {}
+    constexpr span(C&& c) noexcept : data_(re::data(c)), size_(re::size(c)) {}
 
-    template <
-        class U, std::size_t N,
-        std::enable_if_t<(Extent == dynamic_extent || Extent == N) && !(std::is_same_v<U, T> && N == Extent), int> = 0,
-        detail::IfElement<U, T> = 0>
+    template <class U, std::size_t N,
+              std::enable_if_t<(Extent == dynamic_extent || Extent == N) && !(std::is_same<U, T>::value && N == Extent),
+                               int> = 0,
+              detail::IfElement<U, T> = 0>
     constexpr span(const span<U, N>& s) noexcept : data_(s.data()), size_(s.size()) {}
 
     constexpr T* data() const noexcept { return data_; }
@@ -94,20 +95,16 @@ private:
     std::size_t size_ = Extent == dynamic_extent ? 0 : Extent;
 };
 
-template <class T>
-span(T*, std::size_t) -> span<T>;
-template <class T, std::size_t N>
-span(T (&)[N]) -> span<T>;
-template <class T, std::size_t N>
-span(std::array<T, N>&) -> span<T>;
-template <class T, std::size_t N>
-span(const std::array<T, N>&) -> span<const T>;
+// span(c) without the type, which only C++17 can deduce.
 template <class C>
-span(C&) -> span<detail::DataElement<C>>;
+span<detail::DataElement<C>> make_span(C& c) noexcept {
+    return {re::data(c), re::size(c)};
+}
 
+// Bytes as unsigned char: std::byte needs C++17.
 template <class T, std::size_t N>
-span<const std::byte> as_bytes(span<T, N> s) noexcept {
-    return {reinterpret_cast<const std::byte*>(s.data()), s.size_bytes()};
+span<const unsigned char> as_bytes(span<T, N> s) noexcept {
+    return {reinterpret_cast<const unsigned char*>(s.data()), s.size_bytes()};
 }
 
 // NOLINTEND(readability-identifier-naming,google-explicit-constructor)

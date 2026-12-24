@@ -1,8 +1,8 @@
 #include "autopilot/route.h"
+#include "core/from_chars.h"
 
 #include <algorithm>
 #include <array>
-#include <charconv>
 #include <fstream>
 #include <iterator>
 #include <sstream>
@@ -13,10 +13,11 @@
 #include "game/input.h"
 #include "scene/actors.h"
 
-namespace evermore::autopilot {
+namespace evermore {
+namespace autopilot {
 namespace {
 
-constexpr std::array<std::pair<std::string_view, menu::RingCommand>, 5> kEntries = {{
+constexpr std::array<std::pair<re::string_view, menu::RingCommand>, 5> kEntries = {{
     {"player-status", menu::RingCommand::BoyStatus},
     {"weapon-skill", menu::RingCommand::WeaponSkill},
     {"targeting", menu::RingCommand::Targeting},
@@ -24,14 +25,14 @@ constexpr std::array<std::pair<std::string_view, menu::RingCommand>, 5> kEntries
     {"control-prefs", menu::RingCommand::ControlPrefs},
 }};
 
-constexpr std::string_view kLimit = "limit=";
+constexpr re::string_view kLimit = "limit=";
 
 using Words = std::vector<std::string>;
 
 bool number(const std::string& text, int& out, int base = 10) {
     const char* end = text.data() + text.size();
-    const auto [stop, ec] = std::from_chars(text.data(), end, out, base);
-    return ec == std::errc{} && stop == end && !text.empty() && out >= 0;
+    const FromCharsResult parsed = from_chars(text.data(), end, out, base);
+    return parsed.ec == std::errc{} && parsed.ptr == end && !text.empty() && out >= 0;
 }
 
 // Bedingung ab words[at]; sie muss die Zeile beenden.
@@ -84,12 +85,12 @@ bool go(const Words& w, Goal& g, const Points& points) {
     } else if (w.size() >= 3 && w[1] == "figure") {
         if (!number(w[2], g.figure) || g.figure < 0 || g.figure >= actors::kNpcCount) return false;
     } else if (w.size() >= 3 && number(w[1], g.x) && number(w[2], g.y)) {
-    } else if (const auto found = points.find(w[1]); found != points.end()) {
+    } else {
+        const auto found = points.find(w[1]);
+        if (found == points.end()) return false;
         g.x = found->second.first;
         g.y = found->second.second;
         at = 2;
-    } else {
-        return false;
     }
     if (at == w.size()) return true;
     g.until = true;
@@ -98,8 +99,11 @@ bool go(const Words& w, Goal& g, const Points& points) {
 
 bool ring_entry(const Words& w, Goal& g) {
     if (w.size() != 2) return false;
-    for (const auto& [name, command] : kEntries)
+    for (const auto& kv : kEntries) {
+        const auto& name = kv.first;
+        const auto& command = kv.second;
         if (w[1] == name) return g.entry = command, g.name = w[1], true;
+    }
     return false;
 }
 
@@ -134,8 +138,7 @@ bool goal(const Words& w, Goal& g, const Points& points) {
 
 }  // namespace
 
-std::optional<Section> parse_section(const std::string& name, std::string_view text, std::string& error,
-                                     Points* shared) {
+re::optional<Section> parse_section(const std::string& name, re::string_view text, std::string& error, Points* shared) {
     Points own;
     Points& points = shared ? *shared : own;
     Section section{name, {}, {}};
@@ -156,7 +159,7 @@ std::optional<Section> parse_section(const std::string& name, std::string_view t
             Goal at;
             if (words.size() != 4 || !number(words[2], at.x) || !number(words[3], at.y)) {
                 error = "Route: unverständliche Zeile " + name + ":" + std::to_string(number_of_line) + ": " + line;
-                return std::nullopt;
+                return re::nullopt;
             }
             points[words[1]] = {at.x, at.y};
             continue;
@@ -171,38 +174,39 @@ std::optional<Section> parse_section(const std::string& name, std::string_view t
         }
         if (!ok || words.empty() || !goal(words, g, points)) {
             error = "Route: unverständliche Zeile " + g.line;
-            return std::nullopt;
+            return re::nullopt;
         }
         section.goals.push_back(std::move(g));
     }
     return section;
 }
 
-std::optional<std::vector<Section>> load_route(const std::filesystem::path& folder, std::string& error) {
-    std::vector<std::filesystem::path> files;
+re::optional<std::vector<Section>> load_route(const re::fs::path& folder, std::string& error) {
+    std::vector<re::fs::path> files;
     std::error_code ec;
-    for (const auto& entry : std::filesystem::directory_iterator(folder, ec))
+    for (const auto& entry : re::fs::directory_iterator(folder, ec))
         if (entry.path().extension() == ".route") files.push_back(entry.path());
     if (ec || files.empty()) {
         error = "Route: keine .route-Datei in " + narrow(folder.wstring());
-        return std::nullopt;
+        return re::nullopt;
     }
     std::sort(files.begin(), files.end());
     std::vector<Section> route;
     Points points;
-    for (const std::filesystem::path& file : files) {
+    for (const re::fs::path& file : files) {
         std::ifstream in(file, std::ios::binary);
         std::ostringstream text;
         text << in.rdbuf();
         if (!in) {
             error = "Route: nicht lesbar: " + narrow(file.wstring());
-            return std::nullopt;
+            return re::nullopt;
         }
         auto section = parse_section(narrow(file.stem().wstring()), text.str(), error, &points);
-        if (!section) return std::nullopt;
+        if (!section) return re::nullopt;
         route.push_back(std::move(*section));
     }
     return route;
 }
 
-}  // namespace evermore::autopilot
+}  // namespace autopilot
+}  // namespace evermore

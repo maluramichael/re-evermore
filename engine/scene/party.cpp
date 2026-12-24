@@ -167,7 +167,8 @@ bool change_items(Vm& vm, ActorEngine& engine) {
 void equip_weapon(Vm& vm, ActorEngine& engine) {
     const SpriteRom& rom = engine.rom();
     constexpr std::uint16_t kNoWeapon = 0x23BF;
-    if (const std::uint16_t x = vm.r16(kWeaponNew); x & 0x8000) {
+    const std::uint16_t x = vm.r16(kWeaponNew);
+    if (x & 0x8000) {
         // $8F9250: alle Waffenbits aus (Einträge 1-13 der Tabellen), keine Waffe ($23BF = 1).
         constexpr unsigned kWeaponEntries = 0x1A;
         for (unsigned k = 2; k <= kWeaponEntries; k += 2) {
@@ -300,7 +301,9 @@ void load_party_palettes(Vm& vm, ActorEngine& engine) {
     for (std::uint16_t r = 0; r < 8; ++r) vm.w16(u16(kRowLast + kRowStep * r), 0);
     vm.w16(actors::kPalKeep, 0);
     for (std::uint16_t r = 0; r < kBoyPaletteRow; ++r) vm.w16(u16(kPalCache + 2 * r), 0);
-    for (const auto& [row, record] : {std::pair{kBoyPaletteRow, kBoyRecord}, std::pair{kDogPaletteRow, kDogRecord}}) {
+    for (const auto& kv : {std::make_pair(kBoyPaletteRow, kBoyRecord), std::make_pair(kDogPaletteRow, kDogRecord)}) {
+        const auto& row = kv.first;
+        const auto& record = kv.second;
         const std::uint16_t pal = vm.r16(u16(record + 0x09));
         vm.w16(u16(kPalCache + 2 * row), pal);
         engine.load_palette(vm, row, pal);

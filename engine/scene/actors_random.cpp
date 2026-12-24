@@ -44,7 +44,9 @@ bool on_the_way(Vm& vm, const CollisionGrid& map, bool& carry) {
         vm.w16(kSniffSet, 0);
         return false;
     }
-    for (const auto& [word, point] : {std::pair{ActorWord::X, kSniffX}, std::pair{ActorWord::Y, kSniffY}}) {
+    for (const auto& kv : {std::make_pair(ActorWord::X, kSniffX), std::make_pair(ActorWord::Y, kSniffY)}) {
+        const auto& word = kv.first;
+        const auto& point = kv.second;
         const std::uint16_t gap = abs16(u16(vm.r16(kDog + w(word)) - vm.r16(point)));
         carry = gap >= kPointReach;
         if (!cmp_negative(gap, kPointReach)) {

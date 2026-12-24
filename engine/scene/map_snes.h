@@ -6,9 +6,9 @@
 #include <algorithm>
 #include <array>
 #include <cstdint>
-#include <optional>
 #include <vector>
 #include "core/span.h"
+#include "re/optional.h"
 
 #include "codec/codecs.h"
 #include "gfx/ppu.h"
@@ -97,10 +97,10 @@ public:
 
 private:
     Bytes rom_;
-    std::optional<FieldSnes> map_;
+    re::optional<FieldSnes> map_;
     PlayerSnes figures_;
     ObjPaletteSnes obj_colors_;
-    std::optional<std::vector<std::uint16_t>> loader_colors_;
+    re::optional<std::vector<std::uint16_t>> loader_colors_;
     TextScreenSnes text_;
     HudAssets hud_;  // HUD-Zeichen und -Farben ($CF86E6), auch ohne sichtbares HUD im VRAM
     PpuState before_;

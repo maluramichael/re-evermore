@@ -12,13 +12,13 @@
 #include <algorithm>
 #include <cstdio>
 #include <cstdlib>
-#include <filesystem>
 #include <fstream>
 #include <map>
 #include <memory>
 #include <sstream>
 #include <string>
 #include <vector>
+#include "re/filesystem.h"
 
 #include "check.h"
 #include "core/bytes.h"
@@ -36,7 +36,7 @@ using evermore::test::skip;
 namespace {
 
 // Ganze Datei, leer wenn sie fehlt (Größen prüfen die Aufrufer).
-std::vector<std::uint8_t> file_bytes(const std::filesystem::path& p) {
+std::vector<std::uint8_t> file_bytes(const re::fs::path& p) {
     std::vector<std::uint8_t> out;
     if (!evermore::test::read_file(p, out)) out.clear();
     return out;
@@ -51,17 +51,16 @@ std::vector<std::uint8_t> hex_bytes(const std::string& s) {
 
 struct Checkpoint {
     std::string name;
-    std::filesystem::path dir;
+    re::fs::path dir;
 };
 
 // Prüfpunkte nach Bildnummer (state.json, "frame"), unabhängig von Nummern und Namen der Ordner.
-std::map<int, Checkpoint> checkpoints(const std::filesystem::path& root) {
+std::map<int, Checkpoint> checkpoints(const re::fs::path& root) {
     std::map<int, Checkpoint> out;
     std::error_code ec;
-    for (auto it = std::filesystem::directory_iterator(root, ec); !ec && it != std::filesystem::directory_iterator();
-         it.increment(ec)) {
+    for (auto it = re::fs::directory_iterator(root, ec); !ec && it != re::fs::directory_iterator(); it.increment(ec)) {
         const auto state = it->path() / "state.json";
-        if (!it->is_directory() || !std::filesystem::exists(it->path() / "oam.bin")) continue;
+        if (!it->is_directory() || !re::fs::exists(it->path() / "oam.bin")) continue;
         std::ifstream f(state);
         std::string line;
         while (std::getline(f, line)) {
@@ -264,7 +263,7 @@ void compare(const Checkpoint& cp, const Replay& r, Score& score) {
 
 // Passt die Spur zum Orakel? An jedem Prüfpunkt nach finalize ($D9 = 1) muss der zuletzt in der Spur abgelegte
 // OAM-Schatten gleich dem Schatten im WRAM-Abzug sein. Sonst ist die Spur veraltet (andere Eingaben im Orakel).
-bool trace_matches_oracle(const std::filesystem::path& trace_path, const std::map<int, Checkpoint>& cps) {
+bool trace_matches_oracle(const re::fs::path& trace_path, const std::map<int, Checkpoint>& cps) {
     std::ifstream trace(trace_path);
     std::string line, last_shadow;
     while (std::getline(trace, line)) {
@@ -345,7 +344,8 @@ EVERMORE_TEST_DATA(sprite_matches_oracle) {
         }
         const int done = std::atoi(line.c_str() + 2);
         frame = done + 1;
-        if (const auto it = cps.find(done); it != cps.end()) {
+        const auto it = cps.find(done);
+        if (it != cps.end()) {
             compare(it->second, r, score);
             if (!r.frame_walker.empty() || r.snes.nmi_ready())
                 compare_actors(it->second, r.frame_walker, score);
@@ -375,7 +375,11 @@ EVERMORE_TEST_DATA(sprite_matches_oracle) {
                 score.oam, score.vram, score.cgram, r.shadows_ok, r.shadows);
     std::printf("  sprite: Anzeigeliste %d von %d Prüfpunkten mit Figuren gleich, Einstieg aus dem WRAM %d von %d\n",
                 score.actors, score.actors_checked, resumed_ok, resumed);
-    for (const auto& [ret, n] : r.direct_calls) std::printf("  sprite: direkt aus $%06X: %d Aufrufe\n", ret, n);
+    for (const auto& kv : r.direct_calls) {
+        const auto& ret = kv.first;
+        const auto& n = kv.second;
+        std::printf("  sprite: direkt aus $%06X: %d Aufrufe\n", ret, n);
+    }
     evermore::test::progress("sprite_checkpoints_oam", score.oam, score.checked);
     evermore::test::progress("sprite_checkpoints_vram", score.vram, score.checked);
     evermore::test::progress("sprite_checkpoints_cgram", score.cgram, score.checked);
@@ -404,9 +408,12 @@ bool anim_block_equal(const ActorBlock& a, const std::vector<std::uint8_t>& b, b
             if (differs(i)) return false;
         return true;
     }
-    for (const auto& [from, to] : kVmFields)
+    for (const auto& kv : kVmFields) {
+        const auto& from = kv.first;
+        const auto& to = kv.second;
         for (std::size_t i = from; i < to; ++i)
             if (differs(i)) return false;
+    }
     return true;
 }
 
@@ -466,7 +473,11 @@ EVERMORE_TEST_DATA(sprite_anim_matches_trace) {
     check(reader.misses() == 0, "Skriptzeiger in der ROM");
     std::printf("  anim: %d Aufrufe, %d ganz nachgebaut, davon %d gleich (%d ganzer Block, %d mit fremder Wirkung)\n",
                 calls, complete, equal, whole, with_outside);
-    for (const auto& [op, n] : stopped) std::printf("  anim: Opcode $%02X nicht nachgebaut: %d Aufrufe\n", op, n);
+    for (const auto& kv : stopped) {
+        const auto& op = kv.first;
+        const auto& n = kv.second;
+        std::printf("  anim: Opcode $%02X nicht nachgebaut: %d Aufrufe\n", op, n);
+    }
     evermore::test::progress("sprite_anim_calls", equal, calls);
 }
 

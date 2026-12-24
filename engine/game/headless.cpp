@@ -4,7 +4,8 @@
 
 #include "core/log.h"
 
-namespace evermore::game {
+namespace evermore {
+namespace game {
 namespace {
 
 WindowOptions hidden() {
@@ -17,7 +18,7 @@ WindowOptions hidden() {
 
 }  // namespace
 
-HeadlessRun::HeadlessRun(Game& game, const std::optional<KeyScript>& script)
+HeadlessRun::HeadlessRun(Game& game, const re::optional<KeyScript>& script)
     : game_(game), first_frame_(game.flow().scene().frame()), script_(script), window_(hidden()) {
     if (script_)
         game_.set_before_step(
@@ -46,4 +47,5 @@ bool HeadlessRun::play_to(int frame) {
     return false;
 }
 
-}  // namespace evermore::game
+}  // namespace game
+}  // namespace evermore

@@ -7,7 +7,8 @@
 #include "core/background.h"
 #include "core/log.h"
 
-namespace evermore::game {
+namespace evermore {
+namespace game {
 namespace {
 
 // Bis hierher reicht das Einschalten: Treiber und Lied 0 sind geladen (Einsprung 3 im Bild 377), Lied 1 folgt erst
@@ -106,4 +107,5 @@ void GameAudio::step(bool hushed) {
     ++steps_;
 }
 
-}  // namespace evermore::game
+}  // namespace game
+}  // namespace evermore

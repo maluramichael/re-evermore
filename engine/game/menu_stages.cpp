@@ -2,7 +2,8 @@
 
 #include "game/scene_carry.h"
 
-namespace evermore::game {
+namespace evermore {
+namespace game {
 namespace {
 
 // Karte des Titels: der Kartenlader lädt Karte 97 ab Bild 387 (trace.csv: map wechselt von 0 auf 97).
@@ -94,4 +95,5 @@ SceneExit LoadMenuStage::exit() const {
 }
 // NOLINTEND(bugprone-unchecked-optional-access)
 
-}  // namespace evermore::game
+}  // namespace game
+}  // namespace evermore

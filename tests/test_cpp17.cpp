@@ -6,6 +6,7 @@
 
 #include "check.h"
 #include "core/format.h"
+#include "core/from_chars.h"
 #include "core/span.h"
 
 using evermore::test::check;
@@ -45,7 +46,7 @@ EVERMORE_TEST(core_span) {
           "Ausschnitte");
     const evermore::span<const int> c = a;
     const evermore::span<int> from_raw(raw);  // ohne Typ: interner Fehler in cl 14.16 (v141)
-    const evermore::span from_array(a);
+    const auto from_array = evermore::make_span(a);
     check(c.size() == 3 && from_raw.size() == 2 && from_array.data() == a.data(), "array");
     evermore::span<const std::int16_t, 4>::element_type zero = 0;
     const std::array<std::int16_t, 4> four = {zero, 1, 2, 3};
@@ -53,4 +54,25 @@ EVERMORE_TEST(core_span) {
     const evermore::span<const std::int16_t> loose = fixed;
     check(loose.size() == 4 && loose[3] == 3, "feste Länge");
     check(evermore::as_bytes(c).size() == 3 * sizeof(int), "as_bytes");
+}
+
+EVERMORE_TEST(core_from_chars) {
+    const auto parse = [](const std::string& s, auto& out, int base = 10) {
+        const evermore::FromCharsResult r = evermore::from_chars(s.data(), s.data() + s.size(), out, base);
+        return std::make_pair(static_cast<int>(r.ptr - s.data()), r.ec);
+    };
+    const std::errc fine{};
+    int i = 7;
+    check(parse("-12x", i) == std::make_pair(3, fine) && i == -12, "stops behind the number");
+    check(parse("-2147483648", i) == std::make_pair(11, fine) && i == INT32_MIN, "smallest int");
+    check(parse("2147483648", i) == std::make_pair(10, std::errc::result_out_of_range) && i == INT32_MIN,
+          "too large: the value stays");
+    for (const char* bad : {"", "-", "+1", " 1", "x"})
+        check(parse(bad, i) == std::make_pair(0, std::errc::invalid_argument), std::string("no number: ") + bad);
+    std::uint16_t u = 0;
+    check(parse("fFfF", u, 16) == std::make_pair(4, fine) && u == 0xFFFF, "hex");
+    check(parse("-1", u) == std::make_pair(0, std::errc::invalid_argument), "no minus for unsigned");
+    std::uint64_t w = 0;
+    check(parse("18446744073709551615", w) == std::make_pair(20, fine) && w == UINT64_MAX, "largest uint64");
+    check(parse("18446744073709551616", w).second == std::errc::result_out_of_range, "one more");
 }

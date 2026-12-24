@@ -15,15 +15,16 @@
 #include <cstdint>
 #include <functional>
 #include <map>
-#include <optional>
 #include <string>
 #include <vector>
 #include "core/span.h"
+#include "re/optional.h"
 
 #include "codec/codecs.h"
 #include "script/memory.h"
 
-namespace evermore::script {
+namespace evermore {
+namespace script {
 
 // Zufall $80859B auf dem WRAM-Abbild mem ($0133-$013A): vier Wörter, jedes rotiert (mit dem Übertrag davor) und um das
 // nächste erhöht. carry: Übertrag hinein und heraus. Für die Skript-VM und den Figurendurchlauf (scene/player).
@@ -161,7 +162,7 @@ private:
     std::uint32_t pc_ = 0;                  // $82-$84
     std::uint16_t list_end_ = 0;            // $86
     bool save_pc_ = true;                   // $83 != 0
-    std::optional<std::uint16_t> answer_;
+    re::optional<std::uint16_t> answer_;
     bool redo_ = false;                 // der laufende Befehl wartet auf die Auswahl und läuft neu
     bool suspended_ = false;            // Läufer steht in einem Befehl, der Durchläufe ausführt
     bool continue_slot_ = true;         // resume() setzt den Slot fort (nicht nach restart_list)
@@ -169,4 +170,5 @@ private:
     std::vector<std::uint16_t> stack_;  // PHA/PLA der Ausdrücke
 };
 
-}  // namespace evermore::script
+}  // namespace script
+}  // namespace evermore

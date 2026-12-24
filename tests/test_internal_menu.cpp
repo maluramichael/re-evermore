@@ -1,7 +1,7 @@
 // Das interne Menü in Fensterauflösung (#3769): Schrift, Reiter und Zeichnen ohne Fenster; Bilder zum Ansehen.
 #include <chrono>
-#include <filesystem>
 #include <string>
+#include "re/filesystem.h"
 
 #include "check.h"
 #include "debug/menu_entries.h"
@@ -46,7 +46,7 @@ EVERMORE_TEST(ui_text_painter_draws_smooth_text_with_alpha) {
 
 EVERMORE_TEST(ui_internal_menu_steps_through_tabs_and_paints_each_one) {
     re::menu::Hooks hooks;
-    hooks.label = [](std::string_view id) { return debug::menu_label(id); };
+    hooks.label = [](re::string_view id) { return debug::menu_label(id); };
     hooks.key_name = [](int vk) { return std::string(vk == 0x79 ? "F10" : "?"); };
     ui::InternalMenu menu(debug::menu_entries(), hooks);
     menu.settings().set_developer(true);
@@ -58,7 +58,7 @@ EVERMORE_TEST(ui_internal_menu_steps_through_tabs_and_paints_each_one) {
     menu.step_tab(-1);
     check(menu.tab() == count - 1, "rückwärts von den Spielständen: der letzte Reiter");
     const auto out_dir = evermore::test::dump_dir(rom_dir, "EVERMORE_E2E_OUT", "e2e") / "menu";
-    std::filesystem::create_directories(out_dir);
+    re::fs::create_directories(out_dir);
     for (int i = 0; i < count; ++i) {
         menu.step_tab(+1);
         const Image img = menu.paint(1280, 720, 1, sample_saves());
@@ -73,7 +73,7 @@ EVERMORE_TEST(ui_internal_menu_steps_through_tabs_and_paints_each_one) {
 
 EVERMORE_TEST(ui_menu_paints_a_4k_window_in_well_under_a_frame) {
     re::menu::Hooks hooks;
-    hooks.label = [](std::string_view id) { return debug::menu_label(id); };
+    hooks.label = [](re::string_view id) { return debug::menu_label(id); };
     ui::InternalMenu menu(debug::menu_entries(), hooks);
     menu.settings().open();
     const auto begin = std::chrono::steady_clock::now();

@@ -27,7 +27,8 @@
 
 #include "audio/apu.h"
 
-namespace evermore::audio {
+namespace evermore {
+namespace audio {
 
 // MUL YA und DIV YA,X wie die Hardware (DIV mit dem 9-Schritt-Verfahren, auch bei Überlauf).
 inline void mul_ya(std::uint8_t& a, std::uint8_t& y) {
@@ -225,4 +226,5 @@ private:
     std::uint16_t seq_mul_ya(std::uint8_t a, std::uint8_t y);  // $1A7F
 };
 
-}  // namespace evermore::audio
+}  // namespace audio
+}  // namespace evermore

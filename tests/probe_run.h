@@ -7,7 +7,6 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
-#include <filesystem>
 #include <fstream>
 #include <map>
 #include <memory>
@@ -17,6 +16,7 @@
 #include <vector>
 #include "core/format.h"
 #include "core/span.h"
+#include "re/filesystem.h"
 
 #include "check.h"
 #include "core/bytes.h"
@@ -32,10 +32,11 @@
 #include "script/vm.h"
 #include "support.h"
 
-namespace evermore::test {
+namespace evermore {
+namespace test {
 
 struct Recording {
-    std::filesystem::path dir;
+    re::fs::path dir;
     Trace trace;
     FightFrames frames;
     std::map<int, std::uint16_t> tick_of;        // Bild -> $0B19 am Ende
@@ -44,7 +45,7 @@ struct Recording {
     std::map<int, std::array<std::uint16_t, 256>> cgram;
     std::map<int, IdleSearch> search;  // Bild -> Leerlaufschleife; ältere Mitschnitte haben keine
 
-    bool load(const std::filesystem::path& from) {
+    bool load(const re::fs::path& from) {
         dir = from;
         constexpr std::array<FightFrames::Range, 1> kExtra = {{{0x1400, 0x147F}}};
         if (!read_trace(dir / "trace.csv", trace) || !frames.load(dir / "frames.bin", kExtra)) return false;
@@ -55,7 +56,7 @@ struct Recording {
             const int frame = std::stoi(line);
             const auto tick = static_cast<std::uint16_t>(std::stoul(line.substr(line.rfind(',') + 1)));
             tick_of[frame] = tick;
-            first.try_emplace(tick, frame);
+            first.emplace(tick, frame);
             last[tick] = frame;
         }
         std::ifstream figures(dir / "figures.txt");
@@ -76,7 +77,7 @@ struct Recording {
 };
 
 // state_<frame>_{vram,cgram,oam}.bin über s.
-inline bool load_recorded_state(const std::filesystem::path& dir, int frame, PpuState& s) {
+inline bool load_recorded_state(const re::fs::path& dir, int frame, PpuState& s) {
     const std::string stem = "state_" + std::to_string(frame) + "_";
     std::vector<std::uint8_t> vram, cgram, oam;
     if (!read_file(dir / (stem + "vram.bin"), vram) || !read_file(dir / (stem + "cgram.bin"), cgram) ||
@@ -102,7 +103,7 @@ inline int oam_differs(const PpuState& got, const PpuState& want) {
 }
 
 // Bild gleich dem Original: Pixel, OAM und CGRAM im Bild frame des Mitschnitts.
-inline void compare_picture(const std::filesystem::path& dir, int frame, const PpuState& got) {
+inline void compare_picture(const re::fs::path& dir, int frame, const PpuState& got) {
     PpuState want = got;
     std::vector<std::uint8_t> rgb;
     if (!load_recorded_state(dir, frame, want) || !read_file(dir / evermore::format("shot_{}.rgb", frame), rgb))
@@ -174,8 +175,10 @@ private:
     }
     void before_figures(script::Vm& vm) {
         const std::uint16_t now = vm.r16(script::kTick);
-        if (const auto it = rec_.rng.find(now); it != rec_.rng.end()) set_trace_rng(vm, it->second);
-        if (const IdleSearch* s = search_of(now); s && s->rounds > 0) {
+        const auto it = rec_.rng.find(now);
+        if (it != rec_.rng.end()) set_trace_rng(vm, it->second);
+        const IdleSearch* s = search_of(now);
+        if (s && s->rounds > 0) {
             vm.w16(kWramSearchBlock, s->block);
             vm.w16(kWramSearchPhase, s->phase);
         }
@@ -195,4 +198,5 @@ private:
     std::unique_ptr<game::FieldStage> stage_;
 };
 
-}  // namespace evermore::test
+}  // namespace test
+}  // namespace evermore

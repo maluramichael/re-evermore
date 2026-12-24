@@ -12,13 +12,14 @@
 #include "game/menu_stages.h"
 #include "sprite/actor.h"
 
-namespace evermore::test {
+namespace evermore {
+namespace test {
 
 using namespace evermore::game;
 
 namespace {
 
-TitleLag read_title_lag(const std::filesystem::path& path) {
+TitleLag read_title_lag(const re::fs::path& path) {
     return {PassClock::from_nmi(load_nmi(path))};
 }
 
@@ -36,27 +37,27 @@ debug::KeyDown keys_for(const KeyMap& map, const std::uint16_t& pad) {
 
 // Mitschnitt der Durchläufe ab Prüfpunkt 72: bis auf Karte 92 (field/trace-s11), sonst bis in den Dschungel
 // (field/trace-slice), sonst der von Karte 70 bis Prüfpunkt 101 (field/trace-map70).
-std::filesystem::path field_passes(const std::string& rom_dir) {
-    std::filesystem::path path;
+re::fs::path field_passes(const std::string& rom_dir) {
+    re::fs::path path;
     for (const char* folder : {"trace-s11", "trace-slice", "trace-map70"}) {
-        path = dump_dir(rom_dir, "EVERMORE_FIELD_TRACE", std::filesystem::path("field") / folder) / "passes.txt";
+        path = dump_dir(rom_dir, "EVERMORE_FIELD_TRACE", re::fs::path("field") / folder) / "passes.txt";
         std::error_code ec;
-        if (std::filesystem::exists(path, ec)) break;
+        if (re::fs::exists(path, ec)) break;
     }
     return path;
 }
 
 // Zufall und Wegsuche im Dschungel (combat_probe.py ab Prüfpunkt 105): bis auf Karte 92, sonst bis in den Dschungel.
-std::filesystem::path jungle_probe(const std::string& rom_dir) {
-    auto s11 = dump_dir(rom_dir, "EVERMORE_JUNGLE", std::filesystem::path("fight") / "jungle-s11");
+re::fs::path jungle_probe(const std::string& rom_dir) {
+    auto s11 = dump_dir(rom_dir, "EVERMORE_JUNGLE", re::fs::path("fight") / "jungle-s11");
     std::error_code ec;
-    if (std::filesystem::exists(s11 / "frames.bin", ec)) return s11;
-    return dump_dir(rom_dir, "EVERMORE_JUNGLE", std::filesystem::path("fight") / "jungle-s10");
+    if (re::fs::exists(s11 / "frames.bin", ec)) return s11;
+    return dump_dir(rom_dir, "EVERMORE_JUNGLE", re::fs::path("fight") / "jungle-s10");
 }
 
 // Prüfpunkte ab 124 aus einem Lauf, der ab Prüfpunkt 123 weitergeht (soe.slice --from): <orakel>/s11 mit eigener
 // trace.csv. Ein ganzer Lauf ab dem Einschalten hat sie schon im Orakel selbst.
-void add_continuation(const std::filesystem::path& oracle, E2eData& d) {
+void add_continuation(const re::fs::path& oracle, E2eData& d) {
     const auto more = oracle / "s11";
     const int last = d.cps.back().number;
     std::vector<Checkpoint> added = list_checkpoints(more);
@@ -202,8 +203,8 @@ bool E2eRun::run_to_flight(int oracle_frame, int limit) {
     while (flight_start_ < 0 && scene().frame() < limit) {
         step();
         if (scene().kind() != SceneKind::Field) continue;
-        if (const ScriptMap* map = static_cast<const FieldStage&>(scene()).script_map(); map && map->flying())
-            flight_start_ = scene().frame();
+        const ScriptMap* map = static_cast<const FieldStage&>(scene()).script_map();
+        if (map && map->flying()) flight_start_ = scene().frame();
     }
     if (flight_start_ < 0) return false;
     run_to(flight_start_ + oracle_frame - kE2eFlightFirstPass + 1);
@@ -226,10 +227,10 @@ int E2eRun::oracle_frame_of(int engine_frame) const {
     return engine_frame + oracle_ahead_;
 }
 
-std::optional<std::array<int, 4>> E2eRun::field_state() const {
-    if (!field_clock_ || scene().kind() != SceneKind::Field) return std::nullopt;
+re::optional<std::array<int, 4>> E2eRun::field_state() const {
+    if (!field_clock_ || scene().kind() != SceneKind::Field) return re::nullopt;
     const Bytes w = static_cast<const FieldStage&>(scene()).wram();
-    if (w.empty()) return std::nullopt;
+    if (w.empty()) return re::nullopt;
     return std::array<int, 4>{peek_u16(w, kWramBoyX), peek_u16(w, kWramBoyY), peek_u16(w, kWramCamX),
                               peek_u16(w, kWramCamY)};
 }
@@ -249,7 +250,7 @@ void E2eRun::advance() {
     const Scene& s = game_.flow().scene();
     const bool in_intro = s.kind() == SceneKind::Intro;
     if (s.kind() == SceneKind::NameEntry) name_carry_ = s.carry();
-    const std::optional<std::array<int, 4>> before = field_state();
+    const re::optional<std::array<int, 4>> before = field_state();
     const std::vector<std::uint32_t> watched =
         before ? FirstFightCheck::watch(scene_memory(scene())) : std::vector<std::uint32_t>{};
     const std::uint32_t pass = field_clock_ ? field_ticks_run() : 0;
@@ -299,10 +300,10 @@ int E2eRun::input_frame(const Scene& s) const {
     // liest die Tasten so viele Bilder nach dem Beginn des letzten Durchlaufs, wie die Engine dort schon steht.
     const std::uint32_t pass = field_ticks_run();
     const int frame = oracle_frame_of_tick(pass) + s.frame() - pass_frame_ + kTraceInputLead;
-    if (s.kind() == SceneKind::Field)
-        if (const ScriptMap* map = static_cast<const FieldStage&>(s).script_map();
-            map && (map->in_ring() || map->name_input()))
-            return frame;  // im Ringmenü und in der Namenseingabe ($7F) gibt es keine Durchläufe
+    if (s.kind() == SceneKind::Field) {
+        const ScriptMap* map = static_cast<const FieldStage&>(s).script_map();
+        if (map && (map->in_ring() || map->name_input())) return frame;
+    }  // im Ringmenü und in der Namenseingabe ($7F) gibt es keine Durchläufe
     // Höchstens bis zum Beginn des nächsten. Wo das Original dazwischen Takte verliert (Lader, Lied), sieht die Engine
     // ein früheres Bild; im Slice liegt dort keine Eingabe.
     return std::min(frame, oracle_frame_of_tick(pass + 1));
@@ -340,7 +341,8 @@ void E2eRun::feed_rng(script::Vm& vm) {
     const bool in_jungle = e2e_jungle_map(vm.r16(script::kMap));
     if (in_jungle) vm.w16(script::kNmiCount, static_cast<std::uint16_t>(begun - kE2eJungleNmiLag));
     // Die Leerlaufschleife dieses Durchlaufs beginnt auf dem Block und in der Phase des Originals (Dschungel und Dorf).
-    if (const auto s = jungle ? jungle->search(next - 1) : std::nullopt; s && s->rounds > 0) {
+    const auto s = jungle ? jungle->search(next - 1) : re::nullopt;
+    if (s && s->rounds > 0) {
         vm.w16(kWramSearchBlock, s->block);
         vm.w16(kWramSearchPhase, s->phase);
     }
@@ -422,14 +424,14 @@ bool load_e2e_data(const std::string& rom_dir, E2eData& d) {
     d.intro_clock = PassClock::from_passes(intro_trace_dir(rom_dir) / "passes.txt");
     const auto passes = field_passes(rom_dir);
     d.field_clock = PassClock::from_passes(passes);
-    d.lag = read_title_lag(std::filesystem::path(rom_dir).parent_path() / "title" / "oracle" / "nmi.txt");
+    d.lag = read_title_lag(re::fs::path(rom_dir).parent_path() / "title" / "oracle" / "nmi.txt");
     if (d.lag.clock.empty()) return missing("title/oracle/nmi.txt fehlt (verlorene Takte des Titels)");
     d.rom = load_europe_rom(rom_dir);
     if (d.rom.empty()) return missing("keine Europa-ROM unter " + rom_dir);
     if (!read_file(oracle / "20-name-junge-eingegeben" / "wram.bin", d.name_wram) ||
         d.name_wram.size() < script::kWramSize)
         return missing("WRAM von Prüfpunkt 20 fehlt unter " + oracle.string());
-    const auto fight = dump_dir(rom_dir, "EVERMORE_FIGHT", std::filesystem::path("fight") / "s7") / "frames.bin";
+    const auto fight = dump_dir(rom_dir, "EVERMORE_FIGHT", re::fs::path("fight") / "s7") / "frames.bin";
     if (!d.jungle.load(passes)) skip("Dschungel nicht je Durchlauf geprüft, field/trace-s11 fehlt");
     // combat_probe.py und search_count.py ab Prüfpunkt 105 bis raptor-schritte, Bilder 24939 bis 28982.
     const auto jungle = jungle_probe(rom_dir);
@@ -441,7 +443,7 @@ bool load_e2e_data(const std::string& rom_dir, E2eData& d) {
         skip("Halter des Jungen und geworfenes Geschoss nicht verglichen, " + (jungle / "frames.bin").string() +
              " fehlt");
     if (!d.fight.load(fight)) skip("Prüfpunkte 93 bis 97 nicht Pflicht, " + fight.string() + " fehlt");
-    const auto first = dump_dir(rom_dir, "EVERMORE_FIRST_FIGHT", std::filesystem::path("fight") / "p5");
+    const auto first = dump_dir(rom_dir, "EVERMORE_FIRST_FIGHT", re::fs::path("fight") / "p5");
     if (!d.first_fight.load(first)) skip("erster Kampf nicht je Durchlauf geprüft, " + first.string() + " fehlt");
     return true;
 }
@@ -470,4 +472,5 @@ bool run_to_checkpoint(E2eRun& run, const E2eData& d, const Checkpoint& c, int& 
     return run.scene().frame() == target;
 }
 
-}  // namespace evermore::test
+}  // namespace test
+}  // namespace evermore

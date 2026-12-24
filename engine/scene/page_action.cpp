@@ -105,8 +105,10 @@ public:
 private:
     // $8D84A5 ff.: je Spalte vier Ziffern, die gewählte nicht in der dritten Farbe (Zeichen 0 steht mit Steuerzeichen).
     void columns(const PageContext& c) {
-        for (const auto& [slot, column] :
-             {std::pair{PageSlot::Third, kBoyColumn}, std::pair{PageSlot::Fourth, kDogColumn}}) {
+        for (const auto& kv :
+             {std::make_pair(PageSlot::Third, kBoyColumn), std::make_pair(PageSlot::Fourth, kDogColumn)}) {
+            const auto& slot = kv.first;
+            const auto& column = kv.second;
             PageWindow* w = screen_.window(slot);
             if (!w) continue;
             w->text = page_window(slot, w->row, w->col, 2, 7, 0).text;

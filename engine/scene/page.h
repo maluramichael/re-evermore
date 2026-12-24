@@ -6,10 +6,10 @@
 #include <cstdint>
 #include <functional>
 #include <memory>
-#include <optional>
-#include <string_view>
 #include <vector>
 #include "core/span.h"
+#include "re/optional.h"
+#include "re/string_view.h"
 
 #include "core/bytes.h"
 #include "menu/ring.h"
@@ -52,7 +52,7 @@ struct PageScreen {
     std::vector<PageFrame> frames;
     std::vector<PageWindow> windows;
     // Vorschaukasten der Window Prefs: Fläche (Kacheln) in Muster und Zierrahmen der Einstellung.
-    std::optional<PageFrame> preview;
+    re::optional<PageFrame> preview;
     // Textfarben des Menüs ($C4:2524) laden, wie Lade- und Speichermenü es tun.
     bool menu_colors = false;
 
@@ -137,7 +137,7 @@ std::vector<std::uint8_t> page_rom_text(Bytes rom, std::uint32_t snes);
 std::vector<std::uint8_t> page_ram_text(Bytes wram, std::size_t at);
 // Ein Aufruf des Textsetzers $8CA198 an der Schreibposition des Fensters.
 void page_print(const PageContext& c, TextWindow& w, std::vector<std::uint8_t> text);
-void page_print(const PageContext& c, TextWindow& w, std::string_view text);
+void page_print(const PageContext& c, TextWindow& w, re::string_view text);
 // Text der ROM in Bank $C5.
 void page_print_rom(const PageContext& c, TextWindow& w, std::uint16_t offset);
 void page_newline(const PageContext& c, TextWindow& w);

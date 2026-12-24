@@ -6,9 +6,10 @@
 
 #include "menu/ring_rom.h"
 
-namespace evermore::menu {
+namespace evermore {
+namespace menu {
 
-inline constexpr std::size_t kEquippedWeapon = 0x0ABA;  // geführte Waffe des Jungen
+constexpr std::size_t kEquippedWeapon = 0x0ABA;  // geführte Waffe des Jungen
 
 // Die Ringplätze der Alchemie im WRAM: je Platz eine Formel, Bit 7 = leer.
 constexpr std::size_t kFormulaSlots = 0x0AD2, kFormulaSlotCount = 9;
@@ -17,7 +18,7 @@ enum class RingOwner : std::uint8_t { Boy, Dog };
 
 // Angelegte Ausrüstung: je Platz ein Satz in Bank $C4 (0 = nichts), mit seiner Adresse im Arbeitsspeicher.
 enum class GearSlot : std::uint8_t { Armor, Helmet, Gloves, Collar };
-inline constexpr std::array<std::uint16_t, 4> kGearAddress = {0x0AC0, 0x0AC2, 0x0AC4, 0x0ABE};
+constexpr std::array<std::uint16_t, 4> kGearAddress = {0x0AC0, 0x0AC2, 0x0AC4, 0x0ABE};
 
 struct RingInventory {
     std::uint16_t weapons = 0;                   // Bit n: Waffe mit Parameter 2 * (n + 1) im Besitz
@@ -78,4 +79,5 @@ RingMark ring_mark(const RingRom& rom, const RingInventory& inventory, std::uint
 // $8E922B: legt das Stück an, oder ab, wenn es schon angelegt ist. Die Werte der Figur rechnet der Aufrufer neu.
 void toggle_gear(RingInventory& inventory, const RingRom& rom, std::uint16_t parameter);
 
-}  // namespace evermore::menu
+}  // namespace menu
+}  // namespace evermore

@@ -8,7 +8,8 @@
 #include "core/utf8.h"
 #include "gfx/blend.h"
 
-namespace evermore::ui {
+namespace evermore {
+namespace ui {
 
 struct TextPainter::Font {
     HDC dc;
@@ -66,14 +67,14 @@ std::vector<std::uint8_t> render_coverage(HDC dc, const std::wstring& w, int tw,
 TextPainter::TextPainter(int height, Weight weight, const wchar_t* face)
     : font_(std::make_shared<const Font>(height, weight, face)), height_(height) {}
 
-int TextPainter::width(std::string_view text) const {
+int TextPainter::width(re::string_view text) const {
     const std::wstring w = widen(text);
     SIZE size = {};
     GetTextExtentPoint32W(font_->dc, w.c_str(), static_cast<int>(w.size()), &size);
     return size.cx;
 }
 
-void TextPainter::draw(Image& dst, Point at, std::string_view text, std::uint32_t argb) const {
+void TextPainter::draw(Image& dst, Point at, re::string_view text, std::uint32_t argb) const {
     const std::wstring w = widen(text);
     const int tw = width(text) + 2, th = height_ + height_ / 2;
     if (w.empty() || tw <= 2) return;
@@ -88,4 +89,5 @@ void TextPainter::draw(Image& dst, Point at, std::string_view text, std::uint32_
     }
 }
 
-}  // namespace evermore::ui
+}  // namespace ui
+}  // namespace evermore

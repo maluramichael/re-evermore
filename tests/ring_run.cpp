@@ -9,7 +9,8 @@
 #include "core/strings.h"
 #include "support.h"
 
-namespace evermore::test {
+namespace evermore {
+namespace test {
 namespace {
 
 // CMB_DUMP der Läufe (ring_probe.py DUMP): je Bild 4 Byte Bildnummer und diese Bereiche.
@@ -25,7 +26,11 @@ constexpr std::size_t kWramBytes = 0x20000;
 
 std::size_t record_size() {
     std::size_t n = 4;
-    for (const auto& [low, high] : kRanges) n += high - low + 1u;
+    for (const auto& kv : kRanges) {
+        const auto& low = kv.low;
+        const auto& high = kv.high;
+        n += high - low + 1u;
+    }
     return n;
 }
 
@@ -35,10 +40,10 @@ long field(const std::string& line, const char* key, int base = 10) {
     return at == std::string::npos ? -1 : std::strtol(line.c_str() + at + std::string(key).size(), nullptr, base);
 }
 
-std::filesystem::path first_state(const std::filesystem::path& dir) {
+re::fs::path first_state(const re::fs::path& dir) {
     std::error_code ec;
-    std::filesystem::path best;
-    for (const auto& entry : std::filesystem::directory_iterator(dir, ec)) {
+    re::fs::path best;
+    for (const auto& entry : re::fs::directory_iterator(dir, ec)) {
         const std::string name = entry.path().filename().string();
         if (starts_with(name, "state_") && ends_with(name, "_wram.bin") && (best.empty() || entry.path() < best))
             best = entry.path();
@@ -48,7 +53,7 @@ std::filesystem::path first_state(const std::filesystem::path& dir) {
 
 }  // namespace
 
-bool RingRun::load(const std::filesystem::path& dir) {
+bool RingRun::load(const re::fs::path& dir) {
     std::vector<std::uint8_t> data;
     if (!read_file(dir / "frames.bin", data) || !read_file(first_state(dir), wram_) || wram_.size() < kWramBytes)
         return false;
@@ -65,7 +70,9 @@ const std::vector<std::uint8_t>& RingRun::wram(int frame) {
     const auto it = frames_.find(frame);
     if (it == frames_.end()) return wram_;
     std::size_t from = 0;
-    for (const auto& [low, high] : kRanges) {
+    for (const auto& kv : kRanges) {
+        const auto& low = kv.low;
+        const auto& high = kv.high;
         const std::size_t n = high - low + 1u;
         std::copy_n(it->second.begin() + static_cast<std::ptrdiff_t>(from), n, wram_.begin() + low);
         from += n;
@@ -123,20 +130,21 @@ void RingRun::log_line(const std::string& line, RingPass& pending) {
     }
 }
 
-void RingRun::read_log(const std::filesystem::path& path) {
+void RingRun::read_log(const re::fs::path& path) {
     std::ifstream in(path);
     std::string line;
     RingPass pending;
     while (std::getline(in, line)) log_line(line, pending);
 }
 
-std::filesystem::path ring_runs_dir(const std::string& rom_dir) {
+re::fs::path ring_runs_dir(const std::string& rom_dir) {
     auto dir = dump_dir(rom_dir, "EVERMORE_RING_RUNS", "ring");
     std::error_code ec;
-    if (std::filesystem::exists(dir, ec)) return dir;
+    if (re::fs::exists(dir, ec)) return dir;
     // <projekte>/re-evermore/.local/roms -> <projekte>/secret-of-evermore-re/assets/dumps/ring
-    const auto repos = std::filesystem::absolute(rom_dir, ec).parent_path().parent_path().parent_path();
+    const auto repos = re::fs::absolute(rom_dir, ec).parent_path().parent_path().parent_path();
     return repos / "secret-of-evermore-re" / "assets" / "dumps" / "ring";
 }
 
-}  // namespace evermore::test
+}  // namespace test
+}  // namespace evermore

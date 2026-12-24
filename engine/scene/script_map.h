@@ -17,9 +17,9 @@
 #include <cstdint>
 #include <functional>
 #include <memory>
-#include <optional>
 #include <vector>
 #include "core/span.h"
+#include "re/optional.h"
 
 #include "codec/codecs.h"
 #include "gfx/ppu.h"
@@ -243,46 +243,46 @@ private:
     void volume_step();
 
     Font font_;
-    TextScreen text_;                // Textfenster der Skripte
-    std::optional<FieldRing> ring_;  // nur mit Spielerfigur
+    TextScreen text_;               // Textfenster der Skripte
+    re::optional<FieldRing> ring_;  // nur mit Spielerfigur
     RingSnes ring_out_;
-    std::optional<FieldTarget> target_;  // Zielwahl, solange der Ring dafür ruht
-    std::optional<FieldPage> page_;      // Statusseite nach dem Ring
-    std::optional<PageSnes> page_out_;   // mit ring_ gesetzt
+    re::optional<FieldTarget> target_;  // Zielwahl, solange der Ring dafür ruht
+    re::optional<FieldPage> page_;      // Statusseite nach dem Ring
+    re::optional<PageSnes> page_out_;   // mit ring_ gesetzt
     // Ring, der auf das Bild wartet, in dem eine laufende Meldung zugeht ($8CC906).
-    std::optional<menu::RingOwner> ring_after_message_;
+    re::optional<menu::RingOwner> ring_after_message_;
     bool ring_window_closing_ = false;  // das Titelfenster geht mit dem nächsten Bild aus der Tilemap
     RoomLookup rooms_;
     const Room* room_ = nullptr;
-    std::optional<Field> field_;
-    std::optional<TextWriter> writer_;
+    re::optional<Field> field_;
+    re::optional<TextWriter> writer_;
     int pause_left_ = 0;
-    std::optional<TextStop> button_wait_;  // der Text wartet auf einen Knopf
+    re::optional<TextStop> button_wait_;  // der Text wartet auf einen Knopf
     struct Closing {
         int rows;  // so hoch steht das Fenster noch
         std::function<void()> then;
     };
-    std::optional<Closing> closing_;  // ein gerahmtes Fenster fährt zu
+    re::optional<Closing> closing_;  // ein gerahmtes Fenster fährt zu
     // Auswahl im Textfenster ($8CAB84): gewählte Zeile; je Bild eine Runde mit eigener Tastenwiederholung.
     struct Choosing {
         int line = 0;
         KeyRepeat repeat{0xDF00};
     };
-    std::optional<Choosing> choosing_;
+    re::optional<Choosing> choosing_;
     // Speichermenü ($8C), eigene Kopie der Spielstände (Schnappschüsse spielen das Speichern nach); saved_: nach außen.
-    std::optional<Sram> save_ram_;
+    re::optional<Sram> save_ram_;
     std::uint8_t sound_option_ = 1;  // $306000 auch ohne Spielstände: die Seite Control Prefs zeigt und schaltet es
     std::function<void(const Sram&)> saved_;
     bool script_page_ = false;                             // die offene Seite gehört einem Skriptbefehl, nicht dem Ring
     std::array<std::uint16_t, 128> colors_before_page_{};  // OBJ-Farben der Karte, für den Rückweg
-    std::optional<int> opening_;               // ein gerahmtes Fenster fährt auf: so viele Zeilen kommen als nächste
+    re::optional<int> opening_;                // ein gerahmtes Fenster fährt auf: so viele Zeilen kommen als nächste
     const FlightData* flight_data_ = nullptr;  // nur mit Spielerfigur
-    std::optional<Flight> flight_;
-    std::optional<FlightSnes> flight_out_;  // mit flight_ gesetzt
-    std::optional<NameEntryScene> naming_;
+    re::optional<Flight> flight_;
+    re::optional<FlightSnes> flight_out_;  // mit flight_ gesetzt
+    re::optional<NameEntryScene> naming_;
     std::uint16_t naming_buffer_ = 0;  // Namenspuffer der laufenden Eingabe im Speicher der VM
-    std::optional<GameOver> over_;
-    std::optional<GameOverSnes> over_out_;  // mit over_ gesetzt, außer ohne Bild beim Tod
+    re::optional<GameOver> over_;
+    re::optional<GameOverSnes> over_out_;  // mit over_ gesetzt, außer ohne Bild beim Tod
     int clear_waits_ = 0;
     TextStep text_step_ = TextStep::Done;
     std::vector<Wait> waits_;  // ausstehende Bildwarten, vorn das nächste

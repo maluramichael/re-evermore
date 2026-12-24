@@ -9,6 +9,10 @@
 
 namespace evermore {
 
+// C++14 wants a definition for a constant that is used by reference.
+constexpr std::array<int, 5> IntroScene::kMaps;
+constexpr int IntroScene::kFirstMap;
+
 using script::u16;
 
 namespace {

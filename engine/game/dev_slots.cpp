@@ -7,7 +7,8 @@
 #include "core/log.h"
 #include "core/utf8.h"
 
-namespace evermore::game {
+namespace evermore {
+namespace game {
 namespace {
 
 constexpr int kSecondsPerMinute = 60;
@@ -29,7 +30,7 @@ void log_slot(int slot, const std::string& text) {
 
 }  // namespace
 
-DevSlots::DevSlots(std::filesystem::path dir, std::string start, std::string rom)
+DevSlots::DevSlots(re::fs::path dir, std::string start, std::string rom)
     : dir_(std::move(dir)), start_(std::move(start)), rom_(std::move(rom)) {
     if (dir_.empty()) return;
     for (int slot = 1; slot <= debug::kDevSlots; ++slot) scan(slot);
@@ -84,7 +85,7 @@ SlotSave DevSlots::save(int slot, Snapshot snap, const DevStateMeta& meta, Image
         if (ok) {
             const auto bmp = devstate_preview_file(dir_, slot);
             std::error_code ec;
-            std::filesystem::remove(bmp, ec);
+            re::fs::remove(bmp, ec);
             if (r.preview.width > 0 && !save_bmp(r.preview, bmp.wstring()))
                 log_slot(slot, narrow(bmp.wstring()) + " nicht schreibbar");
         }
@@ -106,10 +107,10 @@ SlotErase DevSlots::remove(int slot) {
     return SlotErase::Erased;
 }
 
-SlotFile open_devstate(const std::filesystem::path& file, const std::string& rom, const std::string& start,
+SlotFile open_devstate(const re::fs::path& file, const std::string& rom, const std::string& start,
                        DevStateReader& reader) {
     std::error_code ec;
-    if (!std::filesystem::exists(file, ec)) return SlotFile::Missing;
+    if (!re::fs::exists(file, ec)) return SlotFile::Missing;
     if (!reader.open(file)) return SlotFile::Broken;
     if (reader.state().rom != rom) return SlotFile::OtherRom;
     if (reader.state().start != start) return SlotFile::OtherStart;
@@ -180,4 +181,5 @@ std::vector<std::string> slot_details(const SlotRecord& r, const std::string& st
     return d;
 }
 
-}  // namespace evermore::game
+}  // namespace game
+}  // namespace evermore

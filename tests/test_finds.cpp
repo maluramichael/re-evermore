@@ -86,8 +86,11 @@ public:
               evermore::format("{}: {} passes compared (expected {}), {} without a dump", c.name, passes_, c.passes,
                                missing_));
         int shown = 0;
-        for (const auto& [name, d] : differences_)
+        for (const auto& kv : differences_) {
+            const auto& name = kv.first;
+            const auto& d = kv.second;
             if (++shown <= 20) check(false, evermore::format("{}: {} passes differ, {}", name, d.count, d.first));
+        }
         check(differences_.empty() && values_ > 0,
               evermore::format("{}: {} values, {} fields differ", c.name, values_, differences_.size()));
     }
@@ -104,7 +107,7 @@ private:
 };
 
 // Sound effects ($04) of the recording after frame entry up to frame last, in their order.
-std::vector<int> recorded_sounds(const std::filesystem::path& path, int entry, int last) {
+std::vector<int> recorded_sounds(const re::fs::path& path, int entry, int last) {
     std::vector<int> out;
     std::ifstream in(path);
     for (std::string line; std::getline(in, line);) {

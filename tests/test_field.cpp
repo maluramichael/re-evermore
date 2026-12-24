@@ -13,12 +13,12 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
-#include <filesystem>
 #include <map>
 #include <memory>
 #include <string>
 #include <vector>
 #include "core/span.h"
+#include "re/filesystem.h"
 
 #include "check.h"
 #include "core/bytes.h"
@@ -36,7 +36,7 @@ namespace {
 
 using evermore::test::read_file;
 
-std::filesystem::path oracle_root(const std::string& rom_dir) {
+re::fs::path oracle_root(const std::string& rom_dir) {
     return evermore::test::dump_dir(rom_dir, "EVERMORE_ORACLE", "oracle");
 }
 
@@ -48,7 +48,7 @@ std::uint16_t word(evermore::span<const std::uint8_t> v, std::size_t byte) {
 // Ringmenü, Flug und Absturz mit Figuren, Menüs und Effekten, die noch keine Szene baut; die Grenze wächst mit S7 ff.
 constexpr int kFieldCheckpointsUpTo = 73;
 
-int checkpoint_number(const std::filesystem::path& dir) {
+int checkpoint_number(const re::fs::path& dir) {
     return std::atoi(dir.filename().string().c_str());
 }
 
@@ -67,12 +67,11 @@ constexpr std::size_t kWramBoy = 0x4E89;  // Figur des Jungen
 
 // ---- Orakel-Prüfpunkte ----
 
-std::vector<std::filesystem::path> field_checkpoints(const std::filesystem::path& root) {
-    std::vector<std::filesystem::path> dirs;
+std::vector<re::fs::path> field_checkpoints(const re::fs::path& root) {
+    std::vector<re::fs::path> dirs;
     std::error_code ec;
-    for (auto it = std::filesystem::directory_iterator(root, ec); !ec && it != std::filesystem::directory_iterator();
-         it.increment(ec))
-        if (it->is_directory() && std::filesystem::exists(it->path() / "wram.bin") &&
+    for (auto it = re::fs::directory_iterator(root, ec); !ec && it != re::fs::directory_iterator(); it.increment(ec))
+        if (it->is_directory() && re::fs::exists(it->path() / "wram.bin") &&
             checkpoint_number(it->path()) <= kFieldCheckpointsUpTo)
             dirs.push_back(it->path());
     std::sort(dirs.begin(), dirs.end());
@@ -280,7 +279,7 @@ std::vector<CaptureEvent> parse_events(const std::vector<std::uint8_t>& ev) {
 // Ablauf der Aufnahme: Szene je Karte, Ereignisse in Reihenfolge, Vergleich am Ende jedes Bildes.
 class CaptureReplay {
 public:
-    CaptureReplay(Bytes rom, std::filesystem::path dir) : rom_(rom), dir_(std::move(dir)) {}
+    CaptureReplay(Bytes rom, re::fs::path dir) : rom_(rom), dir_(std::move(dir)) {}
 
     void apply(const CaptureEvent& e);
     void compare_frame(int f, Bytes r);
@@ -297,7 +296,7 @@ private:
     bool compare_cgram(int f, Bytes r) const;
 
     Bytes rom_;
-    std::filesystem::path dir_;
+    re::fs::path dir_;
     std::unique_ptr<Room> room_;
     std::unique_ptr<Field> field_;
     std::unique_ptr<FieldSnes> out_;
@@ -470,7 +469,7 @@ void CaptureReplay::compare_frame(int f, Bytes r) {
 
 EVERMORE_TEST_DATA(field_matches_oracle) {
     const auto root = oracle_root(rom_dir);
-    const std::vector<std::filesystem::path> dirs = field_checkpoints(root);
+    const std::vector<re::fs::path> dirs = field_checkpoints(root);
     if (dirs.empty()) return skip("kein Orakel unter " + root.string());
     const std::vector<std::uint8_t> rom = evermore::test::load_europe_rom(rom_dir);
     if (rom.empty()) return check(false, "Europa-ROM geladen");
@@ -507,8 +506,8 @@ EVERMORE_TEST_DATA(field_matches_oracle) {
 // muss am Ende jedes Bildes dieselben BG-Zeichen, Tilemaps und CGRAM-Zeilen haben.
 // Aufnahme: <rom-ordner>/../field/cap5 oder EVERMORE_FIELD_CAPTURE.
 EVERMORE_TEST_DATA(field_sequence_matches_capture) {
-    const std::filesystem::path dir =
-        evermore::test::dump_dir(rom_dir, "EVERMORE_FIELD_CAPTURE", std::filesystem::path("field") / "cap5");
+    const re::fs::path dir =
+        evermore::test::dump_dir(rom_dir, "EVERMORE_FIELD_CAPTURE", re::fs::path("field") / "cap5");
     std::vector<std::uint8_t> bin, ev;
     if (!read_file(dir / "frames.bin", bin) || !read_file(dir / "events.txt", ev)) {
         return skip("keine Feldaufnahme unter " + dir.string());
@@ -522,7 +521,9 @@ EVERMORE_TEST_DATA(field_sequence_matches_capture) {
 
     CaptureReplay replay(rom, dir);
     std::size_t ei = 0;
-    for (const auto& [f, off] : record) {
+    for (const auto& kv : record) {
+        const auto& f = kv.first;
+        const auto& off = kv.second;
         for (; ei < events.size() && events[ei].frame <= f; ++ei) replay.apply(events[ei]);
         replay.compare_frame(f, Bytes(bin).subspan(off, kRec));
     }
@@ -563,9 +564,9 @@ EVERMORE_TEST_DATA(field_streams_window_mirror) {
 EVERMORE_TEST_DATA(field_all_maps_match_loader_dumps) {
     auto root = evermore::test::dump_dir(rom_dir, "EVERMORE_SNESCALL", "snescall");
     std::error_code ec;
-    if (!std::filesystem::exists(root, ec))  // <projekte>/re-evermore/.local/roms -> <projekte>/secret-of-evermore-re
-        root = std::filesystem::absolute(rom_dir, ec).parent_path().parent_path().parent_path() /
-               "secret-of-evermore-re" / "assets" / "dumps" / "snescall";
+    if (!re::fs::exists(root, ec))  // <projekte>/re-evermore/.local/roms -> <projekte>/secret-of-evermore-re
+        root = re::fs::absolute(rom_dir, ec).parent_path().parent_path().parent_path() / "secret-of-evermore-re" /
+               "assets" / "dumps" / "snescall";
     const std::vector<std::uint8_t> rom = evermore::test::load_europe_rom(rom_dir);
     if (rom.empty()) return check(false, "Europa-ROM geladen");
     // Karten, deren Abzug noch abweicht (#3372): Karte 41 hat einen anderen Grafikslot (160), Karte 99 hat

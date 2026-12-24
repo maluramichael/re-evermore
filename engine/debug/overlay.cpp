@@ -7,7 +7,8 @@
 #include "debug/debug_keys.h"
 #include "debug/debug_text.h"
 
-namespace evermore::debug {
+namespace evermore {
+namespace debug {
 namespace {
 
 constexpr int kMargin = 2;
@@ -49,7 +50,7 @@ std::vector<std::string> help_lines() {
     };
 }
 
-void draw_message(Image& img, std::string_view text) {
+void draw_message(Image& img, re::string_view text) {
     const int len = static_cast<int>(text.size());
     const int scale = len * kCellWidth * 2 + 2 * kMargin <= img.width ? 2 : 1;
     darken(img, 0, 0, len * kCellWidth * scale + 2 * kMargin, kCellHeight * scale + 2 * kMargin);
@@ -71,4 +72,5 @@ void draw_overlay(Image& img, const OverlayInfo& info) {
     }
 }
 
-}  // namespace evermore::debug
+}  // namespace debug
+}  // namespace evermore

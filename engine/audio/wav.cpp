@@ -4,7 +4,8 @@
 
 #include "core/file_open.h"
 
-namespace evermore::audio {
+namespace evermore {
+namespace audio {
 
 bool write_wav(const std::wstring& path, const std::vector<std::int16_t>& lr, int rate) {
     FILE* f = open_file(path, L"wb");
@@ -28,4 +29,5 @@ bool write_wav(const std::wstring& path, const std::vector<std::int16_t>& lr, in
     return std::fclose(f) == 0;
 }
 
-}  // namespace evermore::audio
+}  // namespace audio
+}  // namespace evermore

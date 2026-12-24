@@ -8,13 +8,13 @@
 // Ton (game/sound_sink.h): jedes Logikbild treibt ihn um eine Taktlänge, mit den Kommandos und dem Lied der Szene aus
 // diesem Bild. Jeder Sprung (Start, Überspringen, Laden, Neustart, -goto, -load) geht über Game::jumped().
 #include <cstdint>
-#include <filesystem>
 #include <functional>
 #include <memory>
-#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
+#include "re/filesystem.h"
+#include "re/optional.h"
 
 #include "debug/debug_keys.h"
 #include "debug/overlay.h"
@@ -26,14 +26,15 @@
 #include "game/sound_sink.h"
 #include "gfx/image.h"
 
-namespace evermore::game {
+namespace evermore {
+namespace game {
 
 struct GameSetup {
     int logic_hz = 60;
     KeyMap keys = KeyMap::defaults();
-    SoundSink* sound = nullptr;          // Ton, nullptr: stumm; muss länger leben als das Game
-    std::filesystem::path devstate_dir;  // leer: Plätze nur im Speicher
-    std::string start;                   // womit der Ablauf beginnt, für die Platz-Dateien
+    SoundSink* sound = nullptr;  // Ton, nullptr: stumm; muss länger leben als das Game
+    re::fs::path devstate_dir;   // leer: Plätze nur im Speicher
+    std::string start;           // womit der Ablauf beginnt, für die Platz-Dateien
     std::string rom;  // SHA1 der geladenen ROM, für die Platz-Dateien (Plätze anderer ROMs lädt das Spiel nicht)
     // Zeit je Durchlauf für das Nachspielen eines Platzes aus einer Datei; 0: ein Logikbild je Durchlauf (Tests).
     double replay_budget_ms = 10.0;
@@ -124,7 +125,7 @@ private:
         int slot = 1;
         std::unique_ptr<Flow> flow;
         std::unique_ptr<DevStateReader> reader;  // nullptr, sobald gelesen
-        std::optional<Replay> replay;
+        re::optional<Replay> replay;
     };
 
     // Esc neu gedrückt während ein Film läuft: der Film wird übersprungen, Esc gehört dann nicht dem Menü.
@@ -171,4 +172,5 @@ private:
     std::function<void(int frame)> before_step_;
 };
 
-}  // namespace evermore::game
+}  // namespace game
+}  // namespace evermore

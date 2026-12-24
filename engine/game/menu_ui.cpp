@@ -1,4 +1,5 @@
 #include "game/menu_ui.h"
+#include "re/cpp17.h"
 
 #include "platform/os.h"
 
@@ -12,18 +13,19 @@
 #include "game/input.h"
 #include "platform/ini.h"
 
-namespace evermore::game {
+namespace evermore {
+namespace game {
 namespace {
 
 // Schlüssel in launcher.ini [launcher], gleich denen des Launchers (launcher/settings.h, kSwitchControls); was das Menü
 // ändert, sieht der Launcher beim nächsten Start (HANDBUCH.md Abschnitt 10: eine Einstellung, zwei Bedienelemente).
-void write_launcher(const std::filesystem::path& exe_dir, const wchar_t* key, int value) {
+void write_launcher(const re::fs::path& exe_dir, const wchar_t* key, int value) {
     if (background_mode()) return;
     const std::wstring ini = (exe_dir / L"launcher.ini").wstring();
     ini_write(ini, L"launcher", key, std::to_wstring(value));
 }
 
-void write_launcher(const std::filesystem::path& exe_dir, const wchar_t* key, const char* value) {
+void write_launcher(const re::fs::path& exe_dir, const wchar_t* key, const char* value) {
     if (background_mode()) return;
     const std::wstring ini = (exe_dir / L"launcher.ini").wstring();
     ini_write(ini, L"launcher", key, widen(value));
@@ -32,9 +34,9 @@ void write_launcher(const std::filesystem::path& exe_dir, const wchar_t* key, co
 re::menu::Hooks menu_hooks(std::function<void(const char*)> act) {
     re::menu::Hooks h;
     h.act = std::move(act);
-    h.label = [](std::string_view id) { return debug::menu_label(id); };
+    h.label = [](re::string_view id) { return debug::menu_label(id); };
     h.key_name = [](int vk) { return key_name(vk); };
-    h.key_code = [](std::string_view name) { return key_code(name); };
+    h.key_code = [](re::string_view name) { return key_code(name); };
     return h;
 }
 
@@ -182,7 +184,7 @@ void MenuUi::apply(const char* id) {
     } else if (key == "god_mode") {
         game_.set_god_mode(v != 0);
     } else if (key == "speed") {
-        game_.set_speed(debug::kSpeeds[static_cast<std::size_t>(std::clamp(v, 0, 4))]);
+        game_.set_speed(debug::kSpeeds[static_cast<std::size_t>(re::clamp(v, 0, 4))]);
     } else if (key == "info") {
         game_.set_overlay(v != 0);
     }
@@ -229,11 +231,13 @@ const Image* MenuUi::overlay() {
     }
     const Size c = window_.client_size();
     const int unit = ui::menu_unit(c.h, ui_scale_);
-    if (std::string state = paint_state(c, unit); state != overlay_state_) {
+    std::string state = paint_state(c, unit);
+    if (state != overlay_state_) {
         overlay_ = menu_.paint(c.w, c.h, unit, game_.menu_view());
         overlay_state_ = std::move(state);
     }
     return &overlay_;
 }
 
-}  // namespace evermore::game
+}  // namespace game
+}  // namespace evermore

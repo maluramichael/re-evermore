@@ -11,7 +11,9 @@
 namespace evermore {
 namespace {
 
-using figure_ram::in_chain, figure_ram::kChainHead, figure_ram::kMaxActors;
+using figure_ram::in_chain;
+using figure_ram::kChainHead;
+using figure_ram::kMaxActors;
 
 constexpr std::size_t kWramSize = 0x20000, kRamRecords = 0x2000;
 constexpr std::size_t kWramControlled = 0x0F44, kWramSecondTarget = 0x143C, kWramView = 0x0059;
@@ -72,7 +74,7 @@ void FieldActors::follow_camera() {
     camera.x = r16(kWramCamTarget);
     camera.y = r16(kWramCamTarget + 2);
     camera.frac = r16(kWramCamFrac);
-    const auto v = camera.step(camera_rules_from_wram(wram_), evermore::span(targets.data(), n));
+    const auto v = camera.step(camera_rules_from_wram(wram_), {targets.data(), n});
     w16(kWramCamTarget, camera.x);
     w16(kWramCamTarget + 2, camera.y);
     w16(kWramCamFrac, camera.frac);

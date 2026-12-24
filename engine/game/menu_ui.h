@@ -2,12 +2,12 @@
 // Das interne Menü im Fenster (#3769): Tasten, Einstellungen anwenden und speichern, Überlagerung. Der Zustand des
 // Menüs (offen, Platz) gehört dem Spiel (debug::DebugState); hier liegen nur Reiter und Einstellungen
 // (ui/internal_menu, re::menu in common). Eingaben, die das Menü der Plätze nicht meint, bekommt das Spiel gefiltert.
-#include <filesystem>
 #include <map>
 #include <memory>
 #include <string>
 #include <vector>
 #include "core/span.h"
+#include "re/filesystem.h"
 
 #include "debug/debug_keys.h"
 #include "game/game.h"
@@ -16,7 +16,8 @@
 #include "text/language.h"
 #include "ui/internal_menu.h"
 
-namespace evermore::game {
+namespace evermore {
+namespace game {
 
 // Anfangswerte der Einstellungen im Menü (die der Start gewählt hat).
 struct MenuStart {
@@ -28,7 +29,7 @@ struct MenuStart {
     // Das Menü öffnet nie im Hintergrundmodus (HANDBUCH.md Abschnitte 18 und 30); nur Tests heben das auf.
     bool allow_in_background = false;
     int menu_key = debug::kDefaultMenuKey;
-    std::filesystem::path exe_dir;  // evermore.ini und launcher.ini
+    re::fs::path exe_dir;  // evermore.ini und launcher.ini
     // Gefundene Sprachfassungen (gehören der Sitzung); die gewählte steht in text_language().
     evermore::span<const TextLanguage> languages;
 };
@@ -74,4 +75,5 @@ private:
     std::map<std::string, int> last_;
 };
 
-}  // namespace evermore::game
+}  // namespace game
+}  // namespace evermore

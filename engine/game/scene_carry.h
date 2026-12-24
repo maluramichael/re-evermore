@@ -11,7 +11,8 @@
 #include "scene/field.h"
 #include "scene/script_map.h"
 
-namespace evermore::game {
+namespace evermore {
+namespace game {
 
 // Nach einem Game Over mit Flag $496 ($808C02 ff.): der Spielzustand der Karte, wie er steht (der Hund heißt danach
 // "his dog"), mit Flag $499 ($808C9A), an dem das Startskript des neuen Spiels in den Dschungel springt; ohne
@@ -31,4 +32,5 @@ void write_palette_buffer(const Field& field, evermore::span<std::uint8_t> wram)
 std::shared_ptr<const SceneCarry> carry_with_name(const std::shared_ptr<const SceneCarry>& in, bool dog,
                                                   evermore::span<const std::uint8_t> name);
 
-}  // namespace evermore::game
+}  // namespace game
+}  // namespace evermore

@@ -1,21 +1,23 @@
 #include "e2e_trace.h"
+#include "re/cpp17.h"
 
 #include <algorithm>
 #include <cstdlib>
 #include <fstream>
 #include <sstream>
 #include <string>
-#include <string_view>
+#include "re/string_view.h"
 
 #include "core/bytes.h"
 #include "game/checkpoint.h"
 #include "script/memory.h"
 #include "support.h"
 
-namespace evermore::test {
+namespace evermore {
+namespace test {
 namespace {
 
-int column(const std::string& header, std::string_view name) {
+int column(const std::string& header, re::string_view name) {
     std::istringstream h(header);
     std::string cell;
     for (int i = 0; std::getline(h, cell, ','); ++i)
@@ -25,14 +27,14 @@ int column(const std::string& header, std::string_view name) {
 
 std::uint16_t pad_bits(int held) {
     std::uint16_t pad = 0;
-    for (std::size_t b = 0; b < std::size(kOracleButtons); ++b)
+    for (std::size_t b = 0; b < re::size(kOracleButtons); ++b)
         if (held & (1 << b)) pad |= static_cast<std::uint16_t>(kOracleButtons[b]);
     return pad;
 }
 
 }  // namespace
 
-bool read_trace(const std::filesystem::path& path, Trace& out) {
+bool read_trace(const re::fs::path& path, Trace& out) {
     std::ifstream in(path);
     std::string line;
     if (!std::getline(in, line)) return false;
@@ -71,11 +73,10 @@ void set_trace_rng(script::Vm& vm, std::uint64_t rng) {
         vm.w16(static_cast<std::uint16_t>(script::kRng + 2 * i), static_cast<std::uint16_t>(rng >> (48 - 16 * i)));
 }
 
-std::vector<Checkpoint> list_checkpoints(const std::filesystem::path& root) {
+std::vector<Checkpoint> list_checkpoints(const re::fs::path& root) {
     std::vector<Checkpoint> out;
     std::error_code ec;
-    for (auto it = std::filesystem::directory_iterator(root, ec); !ec && it != std::filesystem::directory_iterator();
-         it.increment(ec)) {
+    for (auto it = re::fs::directory_iterator(root, ec); !ec && it != re::fs::directory_iterator(); it.increment(ec)) {
         const std::string dir = it->path().filename().string();
         const std::size_t dash = dir.find('-');
         if (!it->is_directory() || dash == std::string::npos || dash == 0) continue;
@@ -93,4 +94,5 @@ std::uint32_t checkpoint_tick(const Checkpoint& c) {
     return peek_u32(wram, evermore::script::kTick);
 }
 
-}  // namespace evermore::test
+}  // namespace test
+}  // namespace evermore

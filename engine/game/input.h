@@ -14,24 +14,25 @@
 
 #include <array>
 #include <cstdint>
-#include <filesystem>
-#include <optional>
 #include <string>
-#include <string_view>
 #include <vector>
+#include "re/filesystem.h"
+#include "re/optional.h"
+#include "re/string_view.h"
 
 #include "debug/debug_keys.h"
 #include "scene/pad.h"
 
-namespace evermore::game {
+namespace evermore {
+namespace game {
 
 // Virtueller Tastencode zu einem Namen wie in evermore.ini ("Up", "Enter", "Space", "K", "7", "F3"), -1 wenn
 // unbekannt. Groß- und Kleinschreibung egal.
-int key_code(std::string_view name);
+int key_code(re::string_view name);
 // Name zu einem Tastencode (Umkehrung von key_code, großgeschrieben: "F10", "Enter"); Zahl, wenn keiner bekannt.
 std::string key_name(int vk);
 // Pad-Taste zu ihrem Schlüssel in evermore.ini ("up", "b", "start", ...).
-std::optional<Pad> pad_from_name(std::string_view name);
+re::optional<Pad> pad_from_name(re::string_view name);
 
 class KeyMap {
 public:
@@ -40,7 +41,7 @@ public:
     static KeyMap defaults();
     // Ersetzt die Tasten einer Pad-Taste durch eine Liste "Up,W". false mit Fehlertext bei unbekanntem Namen
     // (die Belegung bleibt dann unverändert).
-    bool bind(Pad pad, std::string_view list, std::string& error);
+    bool bind(Pad pad, re::string_view list, std::string& error);
     const std::vector<int>& keys(Pad pad) const;
     // Taste des internen Menüs (debug/debug_keys.h), in der ini [keys] menu=F10; -menukey geht vor.
     int menu() const { return menu_; }
@@ -59,7 +60,7 @@ KeyMap load_key_map(const std::wstring& ini, std::vector<std::string>& errors);
 
 // Tastenliste für -keys @<datei>: derselbe Text wie auf der Kommandozeile, Zeilenumbrüche trennen wie Kommas, ein
 // UTF-8-BOM zählt nicht. Leer mit Fehlertext, wenn die Datei fehlt, leer oder zu groß ist.
-std::optional<std::string> read_key_list(const std::filesystem::path& file, std::string& error);
+re::optional<std::string> read_key_list(const re::fs::path& file, std::string& error);
 
 // Testkanal -keys "<bild>:<taste>[:<bilder>],...": die Taste geht am Anfang von Bild F (Bildnummer wie im Orakel)
 // herunter und nach <bilder> Bildern (Vorgabe 1) wieder hoch, über Window::post_key (unter Windows als WM_KEYDOWN/
@@ -67,7 +68,7 @@ std::optional<std::string> read_key_list(const std::filesystem::path& file, std:
 // "2121:Enter,2300:Right:20".
 class KeyScript {
 public:
-    static std::optional<KeyScript> parse(std::string_view text, std::string& error);
+    static re::optional<KeyScript> parse(re::string_view text, std::string& error);
     // Schickt alle Tastenwechsel bis einschließlich Bild frame, die noch ausstehen, an post (Window::post_key: der
     // Tastenzustand des Fensters stimmt danach sofort).
     void send(const std::function<void(int vk, bool down)>& post, int frame);
@@ -83,4 +84,5 @@ private:
     std::size_t next_ = 0;
 };
 
-}  // namespace evermore::game
+}  // namespace game
+}  // namespace evermore

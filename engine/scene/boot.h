@@ -11,8 +11,8 @@
 #include <array>
 #include <cstdint>
 #include <functional>
-#include <optional>
 #include <vector>
+#include "re/optional.h"
 
 #include "codec/codecs.h"
 #include "gfx/ppu.h"
@@ -170,15 +170,15 @@ private:
     int loop_end_ = 0;  // letztes Bild der Schleife
     // Titelszene: Skript, Karte (Zustand) und ihre SNES-Ausgabe, ab dem Laden von Karte 97.
     script::Vm vm_;
-    std::optional<Field> field_;
-    std::optional<FieldSnes> snes_;
-    std::optional<TitleHost> title_host_;  // Wirt der Skriptbefehle, zeigt auf field_
+    re::optional<Field> field_;
+    re::optional<FieldSnes> snes_;
+    re::optional<TitleHost> title_host_;  // Wirt der Skriptbefehle, zeigt auf field_
     TitleSound sound_;
     std::array<std::uint16_t, 4> rng_seed_;
     RngSource rng_source_;
     SpriteSnes sprites_;
     ObjPaletteSnes obj_pal_;
-    std::optional<TitleActors> actors_;
+    re::optional<TitleActors> actors_;
     std::vector<ObjColorUpload> color_uploads_;
     bool start_taken_ = false;  // Flag $495 kam von Start ($8EE3FB), nicht vom Skript
     enum class ExitPhase : std::uint8_t { Running, Waiting, Fading, Blank, Done };

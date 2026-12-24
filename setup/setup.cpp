@@ -133,7 +133,9 @@ bool install(const std::wstring& rom, bool desktop, std::wstring& err) {
         err = L"Could not write " + launcher + L". Is the launcher still running? Close it and try again.";
         return false;
     }
-    for (const auto& [id, name] : kTexts) {
+    for (const auto& kv : kTexts) {
+        const auto& id = kv.first;
+        const auto& name = kv.second;
         if (!write_payload(id, dir + L"\\" + name)) {
             err = L"Could not write " + dir + L"\\" + name + L".";
             return false;

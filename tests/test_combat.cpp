@@ -6,7 +6,6 @@
 // secret-of-evermore-re. Der Zufall ist überall script::random_step auf einem kleinen Speicher.
 #include <array>
 #include <cstdio>
-#include <filesystem>
 #include <fstream>
 #include <map>
 #include <sstream>
@@ -15,6 +14,7 @@
 #include <utility>
 #include <vector>
 #include "core/format.h"
+#include "re/filesystem.h"
 
 #include "check.h"
 #include "combat/data.h"
@@ -361,7 +361,7 @@ std::vector<std::string> fields_of(const std::string& line) {
 
 class CombatRun {
 public:
-    explicit CombatRun(const std::filesystem::path& dir) {
+    explicit CombatRun(const re::fs::path& dir) {
         load_frames(dir / "frames.bin");
         load_events(dir / "events.txt");
         load_draws(dir / "rng.txt");
@@ -369,7 +369,9 @@ public:
     // n Byte WRAM ab addr am Ende von Bild frame.
     Bytes bytes(int frame, std::uint32_t addr, std::size_t n) const {
         std::size_t at = 0;
-        for (const auto& [lo, hi] : kDumped) {
+        for (const auto& kv : kDumped) {
+            const auto& lo = kv.first;
+            const auto& hi = kv.second;
             if (addr >= lo && addr <= hi) return Bytes(frames_.at(frame)).subspan(at + addr - lo, n);
             at += hi - lo + 1;
         }
@@ -384,9 +386,13 @@ public:
     const std::vector<Event>& events() const { return events_; }
 
 private:
-    void load_frames(const std::filesystem::path& path) {
+    void load_frames(const re::fs::path& path) {
         std::size_t size = 0;
-        for (const auto& [lo, hi] : kDumped) size += hi - lo + 1;
+        for (const auto& kv : kDumped) {
+            const auto& lo = kv.first;
+            const auto& hi = kv.second;
+            size += hi - lo + 1;
+        }
         std::vector<std::uint8_t> data;
         if (!evermore::test::read_file(path, data)) return;
         for (std::size_t at = 0; at + 4 + size <= data.size(); at += 4 + size) {
@@ -396,7 +402,7 @@ private:
         }
     }
     // "<Bild> <pc> a= x= y= c= $4C $02 $12 $3E $40 $42 $44 $46 $48 $4A $0EA2"
-    void load_events(const std::filesystem::path& path) {
+    void load_events(const re::fs::path& path) {
         std::ifstream in(path);
         for (std::string line; std::getline(in, line);) {
             const auto f = fields_of(line);
@@ -406,7 +412,7 @@ private:
         }
     }
     // "<Bild> <Aufrufer> c=<Übertrag> <$0133> <$0135> <$0137> <$0139> s=..."
-    void load_draws(const std::filesystem::path& path) {
+    void load_draws(const re::fs::path& path) {
         std::ifstream in(path);
         for (std::string line; std::getline(in, line);) {
             const auto f = fields_of(line);
@@ -507,12 +513,12 @@ private:
     std::uint16_t threshold_ = 0, power_ = 0, defense_ = 0;
 };
 
-std::filesystem::path combat_runs_dir(const std::string& rom_dir) {
+re::fs::path combat_runs_dir(const std::string& rom_dir) {
     auto dir = evermore::test::dump_dir(rom_dir, "EVERMORE_COMBAT_RUNS", "combat");
     std::error_code ec;
-    if (std::filesystem::exists(dir, ec)) return dir;
+    if (re::fs::exists(dir, ec)) return dir;
     // <projekte>/re-evermore/.local/roms -> <projekte>/secret-of-evermore-re/assets/dumps/combat
-    const auto repos = std::filesystem::absolute(rom_dir, ec).parent_path().parent_path().parent_path();
+    const auto repos = re::fs::absolute(rom_dir, ec).parent_path().parent_path().parent_path();
     return repos / "secret-of-evermore-re" / "assets" / "dumps" / "combat";
 }
 

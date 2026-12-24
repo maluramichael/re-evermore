@@ -10,7 +10,8 @@
 #include "script/memory.h"
 #include "script/text_box.h"
 
-namespace evermore::game {
+namespace evermore {
+namespace game {
 namespace {
 
 constexpr std::size_t kNameBuffer = script::kDogName - script::kBoyName;
@@ -85,4 +86,5 @@ std::shared_ptr<const SceneCarry> carry_with_name(const std::shared_ptr<const Sc
     return c;
 }
 
-}  // namespace evermore::game
+}  // namespace game
+}  // namespace evermore

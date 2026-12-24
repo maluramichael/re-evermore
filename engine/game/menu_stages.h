@@ -3,9 +3,9 @@
 // (NameEntryScene) und Lademenü (LoadMenuScene). Die Takte stammen aus dem Slice-Orakel (docs/slice.md,
 // .local/oracle/trace.csv, Spalten song und map).
 #include <memory>
-#include <optional>
 #include <utility>
 #include <vector>
+#include "re/optional.h"
 
 #include "game/game_data.h"
 #include "game/scene.h"
@@ -14,7 +14,8 @@
 #include "scene/load_menu_snes.h"
 #include "scene/name_entry_snes.h"
 
-namespace evermore::game {
+namespace evermore {
+namespace game {
 
 // Lied der Namenseingabe (Lied 22) 14 Bilder nach ihrem Aufbau (trace.csv: 2187, Aufbau 2173).
 constexpr int kNameSong = 22;
@@ -134,10 +135,11 @@ public:
 
 private:
     const GameData& data_;
-    std::optional<LoadMenuScene> menu_;
-    std::optional<LoadConfirmScene> confirm_;
+    re::optional<LoadMenuScene> menu_;
+    re::optional<LoadConfirmScene> confirm_;
     int inherited_song_ = 0;
     std::shared_ptr<const SceneCarry> carry_;
 };
 
-}  // namespace evermore::game
+}  // namespace game
+}  // namespace evermore

@@ -3,7 +3,8 @@
 #include "script/main_loop.h"
 #include "script/text_box.h"
 
-namespace evermore::script {
+namespace evermore {
+namespace script {
 
 namespace {
 
@@ -355,4 +356,5 @@ void install_common_ops(Vm& vm, ScriptHost& host) {
     install_flight(vm, host);
 }
 
-}  // namespace evermore::script
+}  // namespace script
+}  // namespace evermore

@@ -34,17 +34,18 @@
 // no-enemies (seit 15 s steht und wartet kein Gegner mehr), map <nr>, song <nr>, word <adresse hex> <wert> (Wort im
 // Spielzustand), frames <n> (so viele Bilder vergangen).
 #include <cstdint>
-#include <filesystem>
 #include <map>
-#include <optional>
 #include <string>
-#include <string_view>
 #include <vector>
+#include "re/filesystem.h"
+#include "re/optional.h"
+#include "re/string_view.h"
 
 #include "menu/ring.h"
 #include "scene/pad.h"
 
-namespace evermore::autopilot {
+namespace evermore {
+namespace autopilot {
 
 constexpr int kDefaultLimit = 3000;
 
@@ -99,9 +100,10 @@ struct Section {
 using Points = std::map<std::string, std::pair<int, int>>;
 // Ein Abschnitt aus seinem Text. Leer mit Fehlertext (Datei, Zeile, was falsch ist). points: die bekannten Wegpunkte,
 // neue aus diesem Text kommen dazu; ohne Angabe gelten nur die des Textes.
-std::optional<Section> parse_section(const std::string& name, std::string_view text, std::string& error,
-                                     Points* shared = nullptr);
+re::optional<Section> parse_section(const std::string& name, re::string_view text, std::string& error,
+                                    Points* shared = nullptr);
 // Alle *.route des Ordners, nach Namen sortiert. Leer mit Fehlertext, auch ohne eine einzige Datei.
-std::optional<std::vector<Section>> load_route(const std::filesystem::path& folder, std::string& error);
+re::optional<std::vector<Section>> load_route(const re::fs::path& folder, std::string& error);
 
-}  // namespace evermore::autopilot
+}  // namespace autopilot
+}  // namespace evermore

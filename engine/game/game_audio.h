@@ -24,7 +24,8 @@
 #include "game/sound_sink.h"
 #include "platform/audio_out.h"
 
-namespace evermore::game {
+namespace evermore {
+namespace game {
 
 // Stereo-Samples je Sekunde bei hz Logikschritten (SampleBuffer, Ausgabegerät, Aufnahme).
 int output_rate(int hz);
@@ -73,4 +74,5 @@ private:
     AudioOut out_;  // zuletzt: wird zuerst zerstört und hält vorher den Ausgabethread an
 };
 
-}  // namespace evermore::game
+}  // namespace game
+}  // namespace evermore

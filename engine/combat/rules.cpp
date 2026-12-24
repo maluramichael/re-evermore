@@ -2,7 +2,8 @@
 
 #include "core/bytes.h"
 
-namespace evermore::combat {
+namespace evermore {
+namespace combat {
 namespace {
 
 constexpr std::uint16_t kWeaponBazooka = 0x1A;  // $0ABA
@@ -52,7 +53,7 @@ LoadedAttack load_ammo(std::uint16_t action, std::uint8_t ammo) {
     return {action, static_cast<std::uint8_t>(ammo - 1)};
 }
 
-std::optional<AttackKind> attack_kind(std::uint16_t kind) {
+re::optional<AttackKind> attack_kind(std::uint16_t kind) {
     switch (kind) {
         case 0x00:
             return AttackKind{false, false, false};  // Hieb eines Monsters
@@ -66,7 +67,7 @@ std::optional<AttackKind> attack_kind(std::uint16_t kind) {
         case 0x0E:  // Stich eines Fliegers
             return AttackKind{false, false, false, true};
         default:
-            return std::nullopt;
+            return re::nullopt;
     }
 }
 
@@ -210,4 +211,5 @@ ExperienceGain gain_experience(PartyMember who, const Experience& now, std::uint
     return {total, !below};
 }
 
-}  // namespace evermore::combat
+}  // namespace combat
+}  // namespace evermore

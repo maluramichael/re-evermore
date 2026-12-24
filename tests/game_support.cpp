@@ -5,14 +5,15 @@
 
 #include "support.h"
 
-namespace evermore::test {
+namespace evermore {
+namespace test {
 
 bool same_regs(const PpuRegs& a, const PpuRegs& b) {
     auto key = [](const PpuRegs& r) {
-        return std::tuple(r.inidisp, r.obsel, r.oamaddl, r.oamaddh, r.bgmode, r.mosaic, r.bgsc, r.bg12nba, r.bg34nba,
-                          r.hofs, r.vofs, r.m7sel, r.m7a, r.m7b, r.m7c, r.m7d, r.m7x, r.m7y, r.m7hofs, r.m7vofs,
-                          r.w12sel, r.w34sel, r.wobjsel, r.wh0, r.wh1, r.wh2, r.wh3, r.wbglog, r.wobjlog, r.tm, r.ts,
-                          r.tmw, r.tsw, r.cgwsel, r.cgadsub, r.fixed_color, r.setini);
+        return std::make_tuple(r.inidisp, r.obsel, r.oamaddl, r.oamaddh, r.bgmode, r.mosaic, r.bgsc, r.bg12nba,
+                               r.bg34nba, r.hofs, r.vofs, r.m7sel, r.m7a, r.m7b, r.m7c, r.m7d, r.m7x, r.m7y, r.m7hofs,
+                               r.m7vofs, r.w12sel, r.w34sel, r.wobjsel, r.wh0, r.wh1, r.wh2, r.wh3, r.wbglog, r.wobjlog,
+                               r.tm, r.ts, r.tmw, r.tsw, r.cgwsel, r.cgadsub, r.fixed_color, r.setini);
     };
     return key(a) == key(b);
 }
@@ -38,4 +39,5 @@ std::unique_ptr<game::GameData> game_data(const std::string& rom_dir, const Sram
     return std::make_unique<game::GameData>(std::move(rom), sram);
 }
 
-}  // namespace evermore::test
+}  // namespace test
+}  // namespace evermore

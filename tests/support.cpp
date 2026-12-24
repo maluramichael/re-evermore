@@ -10,7 +10,8 @@
 #include "check.h"
 #include "rom/rom_check.h"
 
-namespace evermore::test {
+namespace evermore {
+namespace test {
 namespace {
 
 struct FileCloser {
@@ -19,8 +20,8 @@ struct FileCloser {
 
 }  // namespace
 
-std::filesystem::path rom_file(const std::string& rom_dir, const std::string& name) {
-    return std::filesystem::path(rom_dir) / name;
+re::fs::path rom_file(const std::string& rom_dir, const std::string& name) {
+    return re::fs::path(rom_dir) / name;
 }
 
 std::vector<std::uint8_t> load_europe_rom(const std::string& rom_dir) {
@@ -29,7 +30,7 @@ std::vector<std::uint8_t> load_europe_rom(const std::string& rom_dir) {
     return rom;
 }
 
-bool read_file(const std::filesystem::path& path, std::vector<std::uint8_t>& out) {
+bool read_file(const re::fs::path& path, std::vector<std::uint8_t>& out) {
     out.clear();
     FILE* raw = nullptr;
     if (_wfopen_s(&raw, path.c_str(), L"rb") != 0 || !raw) return false;
@@ -41,25 +42,25 @@ bool read_file(const std::filesystem::path& path, std::vector<std::uint8_t>& out
     return out.empty() || std::fread(out.data(), 1, out.size(), f.get()) == out.size();
 }
 
-std::filesystem::path dump_dir(const std::string& rom_dir, const char* env, const std::filesystem::path& sub) {
+re::fs::path dump_dir(const std::string& rom_dir, const char* env, const re::fs::path& sub) {
     char buf[MAX_PATH] = {};
     const DWORD n = GetEnvironmentVariableA(env, buf, MAX_PATH);
-    if (n > 0 && n < MAX_PATH) return std::filesystem::path(buf);
-    return std::filesystem::path(rom_dir).parent_path() / sub;
+    if (n > 0 && n < MAX_PATH) return re::fs::path(buf);
+    return re::fs::path(rom_dir).parent_path() / sub;
 }
 
-std::filesystem::path intro_trace_dir(const std::string& rom_dir) {
-    return dump_dir(rom_dir, "EVERMORE_INTRO_TRACE", std::filesystem::path("intro") / "trace2");
+re::fs::path intro_trace_dir(const std::string& rom_dir) {
+    return dump_dir(rom_dir, "EVERMORE_INTRO_TRACE", re::fs::path("intro") / "trace2");
 }
 
-bool require_dump(const std::filesystem::path& path, const std::string& what) {
+bool require_dump(const re::fs::path& path, const std::string& what) {
     std::error_code ec;
-    if (std::filesystem::exists(path, ec)) return true;
+    if (re::fs::exists(path, ec)) return true;
     skip(what + " fehlt: " + path.string());
     return false;
 }
 
-std::vector<SoundCommand> load_port_commands(const std::filesystem::path& path, int from, int end) {
+std::vector<SoundCommand> load_port_commands(const re::fs::path& path, int from, int end) {
     std::vector<SoundCommand> out;
     std::ifstream in(path);
     std::uint8_t port[4] = {};
@@ -75,7 +76,7 @@ std::vector<SoundCommand> load_port_commands(const std::filesystem::path& path, 
     return out;
 }
 
-PassClock PassClock::from_passes(const std::filesystem::path& path) {
+PassClock PassClock::from_passes(const re::fs::path& path) {
     PassClock c;
     std::ifstream in(path);
     for (std::string line; std::getline(in, line);) {
@@ -84,7 +85,7 @@ PassClock PassClock::from_passes(const std::filesystem::path& path) {
         std::string tick;
         if (s >> f >> tick) c.add(f, static_cast<std::uint32_t>(std::stoul(tick, nullptr, 16)));
     }
-    constexpr std::string_view kOpMusic = "33";  // Skriptbefehl $33 MUSIC
+    constexpr re::string_view kOpMusic = "33";  // Skriptbefehl $33 MUSIC
     std::ifstream ops(path.parent_path() / "ops.txt");
     std::uint32_t loading_tick = 0;
     int loading_frame = -1;  // MUSIC, nach dem noch kein Befehl in einem späteren Bild kam
@@ -107,7 +108,7 @@ PassClock PassClock::from_passes(const std::filesystem::path& path) {
     return c;
 }
 
-std::map<int, NmiLine> load_nmi(const std::filesystem::path& path) {
+std::map<int, NmiLine> load_nmi(const re::fs::path& path) {
     std::map<int, NmiLine> out;
     std::ifstream in(path);
     for (std::string line; std::getline(in, line);) {
@@ -121,4 +122,5 @@ std::map<int, NmiLine> load_nmi(const std::filesystem::path& path) {
     return out;
 }
 
-}  // namespace evermore::test
+}  // namespace test
+}  // namespace evermore

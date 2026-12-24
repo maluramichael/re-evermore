@@ -6,7 +6,8 @@
 #include "script/host.h"
 #include "script/vm.h"
 
-namespace evermore::script {
+namespace evermore {
+namespace script {
 
 // host muss länger leben als die VM-Handler.
 void install_common_ops(Vm& vm, ScriptHost& host);
@@ -15,4 +16,5 @@ void install_common_ops(Vm& vm, ScriptHost& host);
 // $8CE92B. Für jede Szene, die $97 umsetzt.
 std::uint16_t fade_color(std::uint16_t c, const ScriptHost::ColorFade& f);
 
-}  // namespace evermore::script
+}  // namespace script
+}  // namespace evermore

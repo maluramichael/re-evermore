@@ -3,21 +3,22 @@
 // Tasten und dem Zustand je Bildende, und die Liste der Prüfpunkte.
 #include <array>
 #include <cstdint>
-#include <filesystem>
 #include <map>
 #include <string>
 #include <vector>
+#include "re/filesystem.h"
 
 #include "scene/pad.h"
 #include "script/vm.h"
 
-namespace evermore::test {
+namespace evermore {
+namespace test {
 
 // Mesen-Bits der Spalte held (slice_oracle.lua, BTN) auf Pad-Bits.
-inline constexpr evermore::Pad kOracleButtons[] = {evermore::Pad::A,      evermore::Pad::B,     evermore::Pad::X,
-                                                   evermore::Pad::Y,      evermore::Pad::L,     evermore::Pad::R,
-                                                   evermore::Pad::Select, evermore::Pad::Start, evermore::Pad::Up,
-                                                   evermore::Pad::Down,   evermore::Pad::Left,  evermore::Pad::Right};
+constexpr evermore::Pad kOracleButtons[] = {evermore::Pad::A,      evermore::Pad::B,     evermore::Pad::X,
+                                            evermore::Pad::Y,      evermore::Pad::L,     evermore::Pad::R,
+                                            evermore::Pad::Select, evermore::Pad::Start, evermore::Pad::Up,
+                                            evermore::Pad::Down,   evermore::Pad::Left,  evermore::Pad::Right};
 
 // Aus trace.csv (eine Zeile je Bild, gut 27000): gehaltene Tasten und Zustand am Bildende.
 struct Trace {
@@ -37,7 +38,7 @@ struct Trace {
 };
 
 // false, wenn die Datei fehlt oder eine Spalte.
-bool read_trace(const std::filesystem::path& path, Trace& out);
+bool read_trace(const re::fs::path& path, Trace& out);
 
 // Setzt den Zufall der Szene auf den Wert einer Zeile (Spalte rng).
 void set_trace_rng(script::Vm& vm, std::uint64_t rng);
@@ -45,13 +46,14 @@ void set_trace_rng(script::Vm& vm, std::uint64_t rng);
 struct Checkpoint {
     int number = 0;
     int frame = 0;
-    std::filesystem::path dir;
+    re::fs::path dir;
     std::string name;  // ohne Nummer
 };
 
 // Alle Prüfpunkte unter root mit Bildnummer, nach Nummer sortiert.
-std::vector<Checkpoint> list_checkpoints(const std::filesystem::path& root);
+std::vector<Checkpoint> list_checkpoints(const re::fs::path& root);
 // Zähler $0B19 des Originals an einem Prüfpunkt (WRAM-Abzug), 0 ohne Abzug.
 std::uint32_t checkpoint_tick(const Checkpoint& c);
 
-}  // namespace evermore::test
+}  // namespace test
+}  // namespace evermore

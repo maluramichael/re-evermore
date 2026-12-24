@@ -4,7 +4,8 @@
 // stehen dort als Kommentar, wo sie benutzt werden.
 #include <cstdint>
 
-namespace evermore::audio {
+namespace evermore {
+namespace audio {
 
 // Register des SPC700 ($F0-$FF)
 namespace io {
@@ -81,4 +82,5 @@ constexpr std::uint16_t kOpcodes = 0x1C51;  // Sequenzbefehle $E0-$FF
 constexpr std::uint16_t kLoader = 0xFE80;   // Lader, wird nach $0000 kopiert
 }  // namespace drv
 
-}  // namespace evermore::audio
+}  // namespace audio
+}  // namespace evermore

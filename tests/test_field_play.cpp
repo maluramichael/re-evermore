@@ -3,12 +3,12 @@
 // und eine Kopie läuft wie ihr Vorbild weiter, ohne die ganze Spielzeit nachzuspielen.
 #include <algorithm>
 #include <cstdint>
-#include <filesystem>
 #include <fstream>
 #include <memory>
 #include <string>
 #include <vector>
 #include "core/format.h"
+#include "re/filesystem.h"
 
 #include "check.h"
 #include "core/bytes.h"
@@ -92,7 +92,7 @@ EVERMORE_TEST_DATA(field_play_lists_its_opcodes) {
     const game::GameData data(std::move(rom), Sram{});
     const game::FieldStage stage(data, *data.room(kStartMap), 0, s.wram, s.base);
     if (!stage.script_map()) return check(false, "Spiel auf Karte 70 ab Prüfpunkt 72");
-    std::ofstream out(std::filesystem::path(evermore::test::exe_dir()) / "opcodes.txt");
+    std::ofstream out(re::fs::path(evermore::test::exe_dir()) / "opcodes.txt");
     for (int op = 0; op < 256; ++op)
         if (stage.script_map()->script().handles(static_cast<std::uint8_t>(op))) out << op << '\n';
     check(static_cast<bool>(out), "opcodes.txt geschrieben");

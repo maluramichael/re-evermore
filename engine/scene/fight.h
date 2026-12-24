@@ -10,9 +10,9 @@
 // Die Figur, deren Zug läuft, gibt der Aufrufer als Arbeitsblock; alle anderen Figuren liest und schreibt Fight im
 // Abbild. Ein Objekt lebt nur für einen Aufruf oder Durchlauf (wie ControlBlocks).
 #include <cstdint>
-#include <optional>
 #include <string>
 #include "core/span.h"
+#include "re/optional.h"
 
 #include "combat/data.h"
 #include "combat/rules.h"
@@ -34,7 +34,7 @@ struct Blow {
 // neue HP-Zahlen im HUD ($8F911A).
 struct Suffered {
     std::uint16_t action = 0;  // Eintrag der Aktionstabelle, 0 = keiner
-    std::optional<std::uint16_t> script;
+    re::optional<std::uint16_t> script;
     bool hud = false;
     bool spared = false;  // immortal hat den Tod verhindert
 };
@@ -42,12 +42,12 @@ struct Suffered {
 // Was der Tod auslöst: die Todesanimation und das Todesskript (+$68 Bit 9, Nummer aus +$66).
 struct Death {
     std::uint16_t action = 0;  // 0 = keine
-    std::optional<std::uint16_t> script;
+    re::optional<std::uint16_t> script;
     bool down = false;  // Junge oder Hund ist gefallen: ihre Palette lädt die Szene neu ($90CDFF)
 };
 
 // $143E: nicht 0 und nicht $FFFF: der Junge ist gefallen, der nächste Durchlauf beginnt das Game Over ($8EE41F).
-inline constexpr std::size_t kGameOverRequest = 0x143E;
+constexpr std::size_t kGameOverRequest = 0x143E;
 
 class Fight final : private combat::RandomSource {
 public:

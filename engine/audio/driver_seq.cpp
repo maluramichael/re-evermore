@@ -8,7 +8,8 @@
 #include "audio/driver.h"
 #include "audio/driver_ram.h"
 
-namespace evermore::audio {
+namespace evermore {
+namespace audio {
 
 // $16F0: Sequenzer-Tick (Timer 1): Spuren in Prioritätsreihenfolge abarbeiten
 void Driver::seq_tick() {
@@ -1033,4 +1034,5 @@ void Driver::seq_note_voice() {
     t(4 + 5);
 }
 
-}  // namespace evermore::audio
+}  // namespace audio
+}  // namespace evermore

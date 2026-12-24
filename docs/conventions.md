@@ -14,7 +14,7 @@ Vorgabe vom 06.12.2026: Der Code soll so sauber wie möglich sein und den üblic
 
 ## C++
 
-- C++17 (baut mit v143 und mit v141, dem Compiler von v141_xp), `/W4 /WX /permissive-`, keine Warnung abschalten außer in `third_party`.
+- C++14, builds as C++17 too: `re::optional`, `re::string_view`, `re::fs`, `re::clamp` (anvil), `evermore::from_chars` and `evermore::make_span` instead of the `std` ones, no structured bindings, no `if` with initialiser, no `if constexpr` (clang reports them as errors) (baut mit v143 und mit v141, dem Compiler von v141_xp), `/W4 /WX /permissive-`, keine Warnung abschalten außer in `third_party`.
 - RAII für jede Ressource (Handles, COM über `Microsoft::WRL::ComPtr`), kein rohes `new`/`delete`, kein `malloc`.
 - Sichten als `evermore::span` (`core/span.h`)/`std::string_view`, Texte mit `evermore::format` (`core/format.h`, Gleitkomma nur mit `{:.Nf}`), Besitz als Wert, `std::vector` oder `std::unique_ptr`.
 - `const` überall, wo es geht; `enum class` statt loser Zahlen; `constexpr` für Tabellen und Konstanten.

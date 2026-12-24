@@ -5,7 +5,8 @@
 
 #include <initializer_list>
 
-namespace evermore::audio {
+namespace evermore {
+namespace audio {
 
 // $1063: Zeiger aus der Tabelle [$1EE0+Y] an Stelle A lesen; Ergebnis in YA und $29/$2A
 void Driver::table_ptr(std::uint8_t a, std::uint8_t y) {
@@ -1500,4 +1501,5 @@ void Driver::div16(std::uint8_t xv) {
     t(3 + 2 + 5);
 }
 
-}  // namespace evermore::audio
+}  // namespace audio
+}  // namespace evermore

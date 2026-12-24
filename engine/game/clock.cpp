@@ -4,7 +4,8 @@
 #include <cmath>
 #include <thread>
 
-namespace evermore::game {
+namespace evermore {
+namespace game {
 namespace {
 #ifdef _WIN32
 constexpr double kHundredNsPerMs = 10000.0;
@@ -90,4 +91,5 @@ void TickWaiter::wait(double ms) {
 }
 #endif
 
-}  // namespace evermore::game
+}  // namespace game
+}  // namespace evermore

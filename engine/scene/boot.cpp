@@ -11,6 +11,10 @@
 #include "sprite/actor_snes.h"
 
 namespace evermore {
+
+// C++14 wants a definition for a constant that is used by reference.
+constexpr std::array<std::uint16_t, 4> BootScene::kOracleRngSeed;
+constexpr int BootScene::kSliceChecked;
 namespace {
 
 // ROM-Adressen der Daten (Europa)
@@ -307,7 +311,7 @@ void BootScene::title_load_script() {
     title_host_.emplace(*field_, vm_);
     install_title_ops(vm_, *title_host_, sound_);
     actors_.emplace(rom_, *field_);
-    actors_->reset(vm_, evermore::span(ppu_.cgram).subspan(ObjPaletteSnes::kFirstColor));
+    actors_->reset(vm_, evermore::make_span(ppu_.cgram).subspan(ObjPaletteSnes::kFirstColor));
     actors_->install(vm_);
     title_host_->on_color_fade = [this](const script::ScriptHost::ColorFade& f) { actors_->color_fade(vm_, f); };
     std::copy(ppu_.cgram.begin() + ObjPaletteSnes::kFirstColor, ppu_.cgram.end(), obj_pal_.cgram.begin());

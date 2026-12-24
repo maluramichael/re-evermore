@@ -7,7 +7,8 @@
 
 #include "audio_oracle.h"
 
-namespace evermore::test {
+namespace evermore {
+namespace test {
 
 // Ordner der APU-Abzüge: <rom-ordner>/../apu/ (nicht im Repo).
 std::string apu_dir(const std::string& rom_dir);
@@ -25,4 +26,5 @@ struct CompareOptions {
 bool compare_driver(const std::string& label, const ApuDump& start, const std::vector<PortWrite>& writes, std::size_t n,
                     const CompareOptions& options = {});
 
-}  // namespace evermore::test
+}  // namespace test
+}  // namespace evermore

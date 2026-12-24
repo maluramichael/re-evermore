@@ -14,7 +14,7 @@ std::wstring exe_file(const wchar_t* name) {
     return exe_dir() + kSeparator + name;
 }
 
-bool read_file_bytes(const std::filesystem::path& path, std::vector<std::uint8_t>& out) {
+bool read_file_bytes(const re::fs::path& path, std::vector<std::uint8_t>& out) {
     std::ifstream f(path, std::ios::binary | std::ios::ate);
     if (!f) return false;
     const std::streamoff size = f.tellg();
@@ -30,7 +30,7 @@ std::wstring trimmed(std::wstring s) {
     return s;
 }
 
-std::wstring quote_argument(std::wstring_view value) {
+std::wstring quote_argument(re::wstring_view value) {
     std::wstring out = L"\"";
     std::size_t backslashes = 0;
     for (const wchar_t c : value) {

@@ -1,6 +1,6 @@
 # Third-party sources
 
-The shared engine code (logging, test framework, leak check, menu frame, launcher) comes from [anvil](https://github.com/maluramichael/anvil) (Apache-2.0, same author), fetched by CMake on a fixed tag (`FetchContent_Declare(anvil ...)` in `CMakeLists.txt`). With the launcher come the [Archivo](https://github.com/Omnibus-Type/Archivo) fonts (SIL Open Font License 1.1, installed as `LICENSE-font.txt`) and [stb_truetype](https://github.com/nothings/stb) (public domain).
+The shared engine code (logging, test framework, leak check, menu frame, launcher) comes from [anvil](https://github.com/maluramichael/anvil) (Apache-2.0, same author), fetched by CMake on a fixed tag (`FetchContent_Declare(anvil ...)` in `CMakeLists.txt`). With the launcher come the [Archivo](https://github.com/Omnibus-Type/Archivo) fonts (SIL Open Font License 1.1, installed as `LICENSE-font.txt`) and [stb_truetype](https://github.com/nothings/stb) (public domain). From its `third_party/backports` come, only in a C++14 build, [optional-lite](https://github.com/martinmoene/optional-lite) and [string-view-lite](https://github.com/martinmoene/string-view-lite) (Boost Software License 1.0) and [ghc::filesystem](https://github.com/gulrak/filesystem) (MIT, Copyright (c) 2018 Steffen Schümann).
 
 Code taken from other projects lives under `third_party/`, each folder with its license file.
 

@@ -2,11 +2,11 @@
 // Fenster ist ein Testfenster mit visible = false, Tasten kommen als Fensternachrichten an genau dieses Fenster
 // (HANDBUCH.md Abschnitt 22), der Ablauf läuft ohne Echtzeit und ohne Ton.
 #include "os_compat.h"
+#include "re/cpp17.h"
 
 #include <algorithm>
 #include <chrono>
 #include <cstdio>
-#include <filesystem>
 #include <fstream>
 #include <limits>
 #include <map>
@@ -15,6 +15,7 @@
 #include <tuple>
 #include <vector>
 #include "core/format.h"
+#include "re/filesystem.h"
 
 #include "check.h"
 #include "debug/debug_keys.h"
@@ -71,12 +72,12 @@ constexpr std::uint16_t bits(Pad p) {
     return static_cast<std::uint16_t>(p);
 }
 
-Window hidden_window() {
+WindowOptions hidden_window() {
     WindowOptions o;
     o.visible = false;
     o.client_w = kSnesWidth;
     o.client_h = kSnesHeight;
-    return Window(o);
+    return o;
 }
 
 void run_until(Game& game, const debug::KeyDown& keys, int frame, int limit = 6000) {
@@ -188,7 +189,7 @@ EVERMORE_TEST(game_key_script_through_window) {
     check(!KeyScript::parse("5:Turbo", err) && !err.empty(), "unbekannte Taste ist ein Fehler");
     check(!KeyScript::parse("x:Enter", err), "Bildnummer muss eine Zahl sein");
     if (!script) return;
-    Window w = hidden_window();
+    Window w(hidden_window());
     const KeyMap m = KeyMap::defaults();
     const debug::KeyDown keys = [&w](int vk) { return w.key_down(vk); };
     std::vector<std::uint16_t> seen;
@@ -262,7 +263,7 @@ EVERMORE_TEST(game_overlay_draws_into_picture) {
 }
 
 EVERMORE_TEST(game_devstate_file_roundtrip) {
-    const std::filesystem::path dir = std::filesystem::path(evermore::test::exe_dir()) / "test-devstates";
+    const re::fs::path dir = re::fs::path(evermore::test::exe_dir()) / "test-devstates";
     const std::vector<std::uint16_t> inputs = {0, 0, 0, bits(Pad::Start), bits(Pad::Start), 0, Pad::Up | Pad::B, 0};
     const auto file = devstate_file(dir, 3);
     DevState saved;
@@ -287,15 +288,15 @@ EVERMORE_TEST(game_devstate_file_roundtrip) {
               head.meta.scene == "NAME ENTRY",
           "nur der Kopf: Metadaten und Zahl der Eingaben, ohne die Eingaben");
     check(!load_devstate(devstate_file(dir, 9), back), "fehlende Datei: false");
-    check(remove_devstate(dir, 3) && !std::filesystem::exists(file), "Platz gelöscht");
+    check(remove_devstate(dir, 3) && !re::fs::exists(file), "Platz gelöscht");
     std::error_code ec;
-    std::filesystem::remove_all(dir, ec);
+    re::fs::remove_all(dir, ec);
 }
 
 EVERMORE_TEST(game_devstate_versions_and_broken) {
-    const std::filesystem::path dir = std::filesystem::path(evermore::test::exe_dir()) / "test-devstates-broken";
+    const re::fs::path dir = re::fs::path(evermore::test::exe_dir()) / "test-devstates-broken";
     std::error_code ec;
-    std::filesystem::create_directories(dir, ec);
+    re::fs::create_directories(dir, ec);
     const auto file = devstate_file(dir, 3);
     // Version 1 (vor den Metadaten) bleibt lesbar, Angaben unbekannt.
     {
@@ -332,7 +333,7 @@ EVERMORE_TEST(game_devstate_versions_and_broken) {
         "re-evermore devstate 3\nstart boot\ninputs 1\n1 0\n1 0\n",      // mehr Zeilen als Eingaben
         "re-evermore devstate 3\nstart boot\nscene " + std::string(600, 'x') + "\ninputs 1\n1 0\n",  // zu lange Zeile
     };
-    for (std::size_t k = 0; k < std::size(broken); ++k) {
+    for (std::size_t k = 0; k < re::size(broken); ++k) {
         {
             std::ofstream out(file, std::ios::binary | std::ios::trunc);
             out << broken[k];
@@ -343,13 +344,13 @@ EVERMORE_TEST(game_devstate_versions_and_broken) {
         check(!load_devstate(file, back) && back.start == "unverändert" && back.inputs == std::vector<std::uint16_t>{1},
               "defekter Platz " + std::to_string(k + 1) + " abgelehnt, Ausgabe unverändert");
     }
-    std::filesystem::remove_all(dir, ec);
+    re::fs::remove_all(dir, ec);
 }
 
 EVERMORE_TEST(game_devstate_limit_and_load_time) {
-    const std::filesystem::path dir = std::filesystem::path(evermore::test::exe_dir()) / "test-devstates-limit";
+    const re::fs::path dir = re::fs::path(evermore::test::exe_dir()) / "test-devstates-limit";
     std::error_code ec;
-    std::filesystem::create_directories(dir, ec);
+    re::fs::create_directories(dir, ec);
     const auto file = devstate_file(dir, 1);
     // Die Obergrenze beim Lesen ist die des Nachspielens: ein Platz mit genau so vielen Eingaben ist gültig.
     {
@@ -386,28 +387,28 @@ EVERMORE_TEST(game_devstate_limit_and_load_time) {
     }
     check(status == DevStateReader::Status::Done && portions == 20 && rising && reader.take().inputs == worst.inputs,
           "in 20 Portionen gelesen, gleich wie am Stück (" + std::to_string(portions) + ")");
-    std::filesystem::remove_all(dir, ec);
+    re::fs::remove_all(dir, ec);
 }
 
 EVERMORE_TEST(game_devstate_dir) {
     std::error_code ec;
     // Das Testprogramm liegt nach tools/build.ps1 in <arbeitsbaum>/.local/bin: dann .local/devstates daneben.
-    const std::filesystem::path exe = evermore::test::exe_dir();
+    const re::fs::path exe = evermore::test::exe_dir();
     const auto found = devstate_dir(exe);
     if (exe.parent_path().filename() == ".local")
         check(found == exe.parent_path() / "devstates", "Ordner der Plätze im Arbeitsbaum: " + found.string());
     // Ein .local ohne .git daneben (wie ~/.local im Benutzerprofil) zählt nicht als Arbeitsbaum.
     // Außerhalb des Repos (sonst fände die Suche dessen .local): eigener Unterordner im Temp-Ordner.
-    const std::filesystem::path fake =
-        std::filesystem::temp_directory_path() / ("re-evermore-test-devstate-" + std::to_string(GetCurrentProcessId()));
-    std::filesystem::create_directories(fake / ".local", ec);
-    std::filesystem::create_directories(fake / "bin", ec);
+    const re::fs::path fake =
+        re::fs::temp_directory_path() / ("re-evermore-test-devstate-" + std::to_string(GetCurrentProcessId()));
+    re::fs::create_directories(fake / ".local", ec);
+    re::fs::create_directories(fake / "bin", ec);
     const auto outside = devstate_dir(fake / "bin");
     check(outside.parent_path().filename() == "re-evermore" && outside.parent_path().parent_path() != fake,
           ".local ohne .git: LOCALAPPDATA/re-evermore/devstates, ist " + outside.string());
-    std::filesystem::create_directories(fake / ".git", ec);
+    re::fs::create_directories(fake / ".git", ec);
     check(devstate_dir(fake / "bin") == fake / ".local" / "devstates", "mit .git: .local/devstates im Arbeitsbaum");
-    std::filesystem::remove_all(fake, ec);
+    re::fs::remove_all(fake, ec);
 }
 
 EVERMORE_TEST(game_options_switches) {
@@ -475,7 +476,7 @@ EVERMORE_TEST_DATA(game_skip_intro) {
     check(game.flow().ticks() == plain.ticks(), "dieselben Logikbilder gespielt, nur ohne Echtzeit");
 
     // Vorspann: START im Titel, Name, START. Der Vorspann wird beim Eintritt übersprungen und endet auf Karte 70.
-    Window w = hidden_window();
+    Window w(hidden_window());
     std::string err;
     auto script = KeyScript::parse(start_keys(evermore::test::kSliceStartStep) + ",2300:Up,2310:S,2320:Enter", err);
     if (!script) return check(false, "-keys gelesen: " + err);
@@ -511,7 +512,7 @@ EVERMORE_TEST_DATA(game_flow_logo_to_intro) {
     // ein Zeichen (hoch, B) und START, weiter in den Vorspann (Karte 49, scene/intro.h).
     const auto data = game_data(rom_dir);
     if (!data) return check(false, "Europa-ROM geladen");
-    Window w = hidden_window();
+    Window w(hidden_window());
     std::vector<std::pair<int, int>> songs;  // Bild, Lied
     evermore::test::SoundLog sound;
     GameSetup setup;
@@ -554,10 +555,15 @@ EVERMORE_TEST_DATA(game_flow_logo_to_intro) {
     const std::vector<std::pair<int, int>> want = {
         {1, 0}, {422, 1}, {2171 - kSliceStartSoundLag, 0}, {2187 - kSliceNameEntryLag, 22}};
     check(
-        songs.size() >= 5 && std::vector(songs.begin(), songs.begin() + 4) == want && songs[4].second == 29,
+        songs.size() >= 5 && std::vector<std::pair<int, int>>(songs.begin(), songs.begin() + 4) == want &&
+            songs[4].second == 29,
         "Lieder: still, Titel ab 422, aus nach dem Ausblenden, Namenseingabe, dann Lied 29 im Vorspann:" + [&] {
             std::string t;
-            for (const auto& [f, song] : songs) t += " " + std::to_string(song) + "@" + std::to_string(f);
+            for (const auto& kv : songs) {
+                const auto& f = kv.first;
+                const auto& song = kv.second;
+                t += " " + std::to_string(song) + "@" + std::to_string(f);
+            }
             return t;
         }());
     check(!IsWindowVisible(w.hwnd()), "Fenster blieb unsichtbar");
@@ -734,7 +740,7 @@ EVERMORE_TEST_DATA(game_flow_load_confirm) {
     }
     const auto data = game_data(rom_dir, sram);
     if (!data) return check(false, "Europa-ROM geladen");
-    Window w = hidden_window();
+    Window w(hidden_window());
     Game game(*data, std::make_unique<BootStage>(*data), GameSetup{});
     std::string err;
     auto script = KeyScript::parse(
@@ -769,7 +775,7 @@ EVERMORE_TEST_DATA(game_flow_name_entry_fades) {
     // nach dem Ende 14 bis 1 Bild für Bild, ein schwarzes Bild, erst dann wechselt der Ablauf in den Vorspann.
     const auto data = game_data(rom_dir);
     if (!data) return check(false, "Europa-ROM geladen");
-    Window w = hidden_window();
+    Window w(hidden_window());
     Game game(*data, std::make_unique<BootStage>(*data), GameSetup{});
     std::string err;
     auto script = KeyScript::parse(start_keys(evermore::test::kSceneRunStartStep) + ",2300:Up,2310:S,2320:Enter", err);

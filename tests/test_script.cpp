@@ -184,7 +184,9 @@ constexpr std::uint16_t kFlagsFirst = kVarsA + 0x91, kFlagsLast = kVarsA + 0x9B;
 std::string compare_tick(const Vm& vm, const TraceTick& t) {
     if (!vm.error.empty()) return vm.error;
     const auto e = engine_view(vm);
-    for (const auto& [key, val] : t.v) {
+    for (const auto& kv : t.v) {
+        const auto& key = kv.first;
+        const auto& val = kv.second;
         if (key == "c5" || key == "c7" || key == "a5" || key == "a7" || key == "a9") continue;
         const auto it = e.find(key);
         if (it == e.end() || it->second != val)

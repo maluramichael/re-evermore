@@ -1,16 +1,16 @@
 #pragma once
-// Ersatz für starts_with und ends_with (C++20) von std::string und std::string_view.
-#include <string_view>
+// Ersatz für starts_with und ends_with (C++20) von std::string und re::string_view.
+#include "re/string_view.h"
 
 namespace evermore {
 
-inline bool starts_with(std::string_view s, std::string_view prefix) {
+inline bool starts_with(re::string_view s, re::string_view prefix) {
     return s.substr(0, prefix.size()) == prefix;
 }
-inline bool starts_with(std::wstring_view s, std::wstring_view prefix) {
+inline bool starts_with(re::wstring_view s, re::wstring_view prefix) {
     return s.substr(0, prefix.size()) == prefix;
 }
-inline bool ends_with(std::string_view s, std::string_view suffix) {
+inline bool ends_with(re::string_view s, re::string_view suffix) {
     return s.size() >= suffix.size() && s.substr(s.size() - suffix.size()) == suffix;
 }
 

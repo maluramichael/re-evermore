@@ -4,20 +4,21 @@
 // $04 und $30 mit ihrem Bild. Ohne die Klänge des Ringmenüs.
 #include <cstddef>
 #include <cstdint>
-#include <filesystem>
 #include <string>
 #include <vector>
 #include "core/span.h"
+#include "re/filesystem.h"
 
 #include "core/bytes.h"
 #include "fight_frames.h"
 #include "scene/sound_command.h"
 
-namespace evermore::test {
+namespace evermore {
+namespace test {
 
 class FirstFightCheck {
 public:
-    bool load(const std::filesystem::path& dir);  // frames.bin und snd.txt
+    bool load(const re::fs::path& dir);  // frames.bin und snd.txt
     bool loaded() const { return !sounds_wanted_.empty(); }
     // Die beobachteten Werte eines Abbilds.
     static std::vector<std::uint32_t> watch(Bytes wram);
@@ -44,4 +45,5 @@ private:
     std::string first_;
 };
 
-}  // namespace evermore::test
+}  // namespace test
+}  // namespace evermore

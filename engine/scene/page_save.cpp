@@ -99,7 +99,7 @@ private:
     }
 
     void answers(const PageContext& c) {
-        constexpr std::array<std::string_view, 2> kAnswers = {"Yes", "No"};
+        constexpr std::array<re::string_view, 2> kAnswers = {"Yes", "No"};
         for (int i = 0; i < 2; ++i) {
             screen_.frames.push_back({1, 8 + 4 * i, 30, 4, i == answer_});
             screen_.windows.push_back(page_window(kSlotWindows[static_cast<std::size_t>(i)], 9 + 4 * i, 2, 28, 2));

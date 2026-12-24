@@ -4,7 +4,8 @@
 
 #include "core/bytes.h"
 
-namespace evermore::menu {
+namespace evermore {
+namespace menu {
 namespace {
 
 // Die Multiplikation der SNES nimmt von |Sinus| / 2 nur das untere Byte.
@@ -36,4 +37,5 @@ RingPoint ring_screen_point(RingPoint world, RingPoint camera) {
     return {wrap16(world.x - camera.x), wrap16(world.y - camera.y)};
 }
 
-}  // namespace evermore::menu
+}  // namespace menu
+}  // namespace evermore

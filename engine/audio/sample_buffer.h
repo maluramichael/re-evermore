@@ -10,7 +10,8 @@
 #include <vector>
 #include "core/span.h"
 
-namespace evermore::audio {
+namespace evermore {
+namespace audio {
 
 class SampleBuffer {
 public:
@@ -30,4 +31,5 @@ private:
     bool filling_ = true;             // wartet auf prime_ Samples
 };
 
-}  // namespace evermore::audio
+}  // namespace audio
+}  // namespace evermore

@@ -13,7 +13,8 @@
 #include "gfx/ppu.h"
 #include "save/sram.h"
 
-namespace evermore::test {
+namespace evermore {
+namespace test {
 
 // Tastenzustand zum Hineinschreiben, ohne Fenster.
 struct FakeKeys {
@@ -50,4 +51,5 @@ struct SoundLog final : game::SoundSink {
     void step(bool) override { ++steps; }
 };
 
-}  // namespace evermore::test
+}  // namespace test
+}  // namespace evermore

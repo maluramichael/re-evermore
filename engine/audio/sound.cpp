@@ -7,7 +7,11 @@
 #include "audio/driver_ram.h"
 #include "core/log.h"
 
-namespace evermore::audio {
+namespace evermore {
+namespace audio {
+
+// C++14 wants a definition for a constant that is used by reference.
+constexpr Sound::PortOffsets Sound::kPortOffsets;
 namespace {
 
 // Nimmt der Treiber ein Kommando so lange nicht an (zwei Bilder in halben SPC-Takten), geht das nächste trotzdem
@@ -33,12 +37,12 @@ void Sound::post_port(double target, int port, std::uint8_t value) {
 }
 
 void Sound::write_port(double target, int port, std::uint8_t value) {
-    std::scoped_lock lock(mutex_);
+    std::lock_guard<std::mutex> lock(mutex_);
     post_port(target, port, value);
 }
 
 void Sound::command(std::uint64_t mc, std::uint8_t cmd, std::uint8_t p0, std::uint8_t p1, PortOffsets offsets) {
-    std::scoped_lock lock(mutex_);
+    std::lock_guard<std::mutex> lock(mutex_);
     queue_command(mc, cmd, p0, p1, offsets);
 }
 
@@ -86,7 +90,7 @@ bool Sound::previous_accepted() {
 }
 
 void Sound::upload_done(std::uint64_t cycle, int song) {
-    std::scoped_lock lock(mutex_);
+    std::lock_guard<std::mutex> lock(mutex_);
     queue_upload(cycle, song);
 }
 
@@ -110,7 +114,7 @@ std::uint64_t Sound::upload_master(int song) const {
 }
 
 bool Sound::play_song(std::uint64_t mc, int song) {
-    std::scoped_lock lock(mutex_);  // alle drei Teile unter einer Sperre: render sieht nie nur einen davon
+    std::lock_guard<std::mutex> lock(mutex_);  // alle drei Teile unter einer Sperre: render sieht nie nur einen davon
     if (!driver_queued_) {
         log_line("Ton: play_song ohne geladenen Treiber (upload_done(…, -1) fehlt)");
         return false;
@@ -175,12 +179,12 @@ void Sound::step_until(std::uint64_t cycle) {
 }
 
 void Sound::run_until(std::uint64_t cycle) {
-    std::scoped_lock lock(mutex_);
+    std::lock_guard<std::mutex> lock(mutex_);
     step_until(cycle);
 }
 
 void Sound::render(std::int16_t* lr, std::size_t frames) {
-    std::scoped_lock lock(mutex_);
+    std::lock_guard<std::mutex> lock(mutex_);
     std::vector<std::int16_t>& s = apu_.samples;
     while (s.size() - read_ < frames * 2 && !driver_.unsupported_pc()) step_until(apu_.cycle + 64);
     report_unsupported();
@@ -195,7 +199,7 @@ void Sound::render(std::int16_t* lr, std::size_t frames) {
 }
 
 void Sound::take_samples(std::vector<std::int16_t>& out, std::uint64_t until) {
-    std::scoped_lock lock(mutex_);
+    std::lock_guard<std::mutex> lock(mutex_);
     std::vector<std::int16_t>& s = apu_.samples;
     // Ein Stereo-Sample je 64 halbe Takte.
     const std::uint64_t ahead = apu_.cycle > until ? apu_.cycle / 64 - until / 64 : 0;
@@ -218,7 +222,8 @@ void Sound::report_unsupported() {
 }
 
 void Sound::load_state(const Sound& from) {
-    std::scoped_lock lock(mutex_, from.mutex_);
+    std::lock(mutex_, from.mutex_);
+    std::lock_guard<std::mutex> lock(mutex_, std::adopt_lock), lock_from(from.mutex_, std::adopt_lock);
     apu_.load_state(from.apu_);
     driver_.load_state(from.driver_);
     entries_ = from.entries_;
@@ -234,4 +239,5 @@ void Sound::load_state(const Sound& from) {
     read_ = 0;
 }
 
-}  // namespace evermore::audio
+}  // namespace audio
+}  // namespace evermore

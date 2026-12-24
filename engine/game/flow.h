@@ -14,7 +14,8 @@
 #include "game/game_data.h"
 #include "game/scene.h"
 
-namespace evermore::game {
+namespace evermore {
+namespace game {
 
 struct Snapshot {
     std::unique_ptr<Scene> scene;
@@ -96,4 +97,5 @@ private:
     SceneReport past_;  // verlassene Szenen
 };
 
-}  // namespace evermore::game
+}  // namespace game
+}  // namespace evermore

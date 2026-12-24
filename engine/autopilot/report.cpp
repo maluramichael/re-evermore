@@ -9,7 +9,8 @@
 #include "script/memory.h"
 #include "sprite/actor_word.h"
 
-namespace evermore::autopilot {
+namespace evermore {
+namespace autopilot {
 namespace {
 
 // Munition $2345-$2347 und Waffe $0ABA (menu/ring_lists.h).
@@ -64,4 +65,5 @@ std::string describe(const game::Flow& flow) {
     return out;
 }
 
-}  // namespace evermore::autopilot
+}  // namespace autopilot
+}  // namespace evermore

@@ -9,10 +9,10 @@
 // BG3 (Tilemap $1000, Zeichen $3E9-$3FD). CGRAM: Zeilen 1 bis 7, mit HUD 8-15.
 #include <array>
 #include <cstdint>
-#include <optional>
 #include <utility>
 #include <vector>
 #include "core/span.h"
+#include "re/optional.h"
 
 #include "gfx/ppu.h"
 #include "gfx/wide_layout.h"
@@ -146,8 +146,8 @@ private:
     int stamp_budget_ = 10;                                   // $1170, im NMI auf 10
     std::vector<std::uint8_t> shown_frame_;                   // Animationsbild je Kanal, das zuletzt in VRAM ging
     std::array<std::uint16_t, 256> synced_colors_{};
-    std::optional<HudAssets> hud_assets_;
-    std::optional<std::array<std::uint16_t, 4>> latched_scroll_;  // BG1 hofs, vofs, BG2 hofs, vofs
+    re::optional<HudAssets> hud_assets_;
+    re::optional<std::array<std::uint16_t, 4>> latched_scroll_;  // BG1 hofs, vofs, BG2 hofs, vofs
 };
 
 }  // namespace evermore

@@ -8,13 +8,13 @@
 #include <algorithm>
 #include <array>
 #include <cstdio>
-#include <filesystem>
 #include <fstream>
 #include <functional>
 #include <string>
 #include <vector>
 #include "core/format.h"
 #include "core/span.h"
+#include "re/filesystem.h"
 
 #include "check.h"
 #include "core/bytes.h"
@@ -150,15 +150,15 @@ EVERMORE_TEST(movement_camera_follow) {
     c.x = 368;
     c.y = 128;
     const std::array<std::uint16_t, 2> in_zone{496, 240};
-    auto v = c.step(r, evermore::span(&in_zone, 1));
+    auto v = c.step(r, {&in_zone, 1});
     check(v[0] == 368 && v[1] == 128, "Figur in der Totzone: Kamera steht");
     const std::array<std::uint16_t, 2> up{496, 231};
-    v = c.step(r, evermore::span(&up, 1));
+    v = c.step(r, {&up, 1});
     check(v[1] == 127, "oben 104 Pixel Abstand: Kamera folgt (231 - 104)");
     const std::array<std::uint16_t, 2> distant{496, 0};
-    v = c.step(r, evermore::span(&distant, 1));
+    v = c.step(r, {&distant, 1});
     check(v[1] == 119, "höchstens 8 Pixel je Bild");
-    for (int i = 0; i < 40; ++i) v = c.step(r, evermore::span(&distant, 1));
+    for (int i = 0; i < 40; ++i) v = c.step(r, {&distant, 1});
     check(v[1] == 0, "Kartenrand oben");
 }
 
@@ -199,10 +199,10 @@ struct Frame {
         return read_u16(bytes, kHead + kLow + (addr - kActorsFrom));
     }
     evermore::span<const std::uint8_t> block(std::uint16_t addr) const {
-        return evermore::span(bytes).subspan(kHead + kLow + (addr - kActorsFrom), ActorBlock::kSize);
+        return evermore::make_span(bytes).subspan(kHead + kLow + (addr - kActorsFrom), ActorBlock::kSize);
     }
     evermore::span<const std::uint8_t> at(std::size_t offset, std::size_t n) const {
-        return evermore::span(bytes).subspan(offset, n);
+        return evermore::make_span(bytes).subspan(offset, n);
     }
     std::uint16_t scroll(int i) const { return read_u16(bytes, kScrollAt + 2 * static_cast<std::size_t>(i)); }
 };
@@ -271,13 +271,13 @@ std::string frame_diff(const game::FieldStage& stage, const Frame& f, RunScore& 
     const PpuState& p = stage.ppu();
     const auto wram = stage.wram();
     const std::string d_oam = first_byte_diff(p.oam, f.at(kOamAt, kOam), 0);
-    const std::string d_vram = first_byte_diff(evermore::span(p.vram).subspan(kSpriteVramBase, kSpriteVram),
+    const std::string d_vram = first_byte_diff(evermore::make_span(p.vram).subspan(kSpriteVramBase, kSpriteVram),
                                                f.at(kSpriteVramAt, kSpriteVram), kSpriteVramBase);
     const std::string d_bg = background_diff(p, f);
     std::vector<std::uint8_t> cg(kCgram);
     for (std::size_t i = 0; i < 256; ++i) write_u16(cg, 2 * i, p.cgram[i]);
     const std::string d_cg =
-        first_byte_diff(evermore::span(cg).subspan(2 * kFirstMapColor),
+        first_byte_diff(evermore::make_span(cg).subspan(2 * kFirstMapColor),
                         f.at(kCgramAt + 2 * kFirstMapColor, kCgram - 2 * kFirstMapColor), 2 * kFirstMapColor);
     s.oam += d_oam.empty();
     s.vram += d_vram.empty();
@@ -297,7 +297,7 @@ std::string frame_diff(const game::FieldStage& stage, const Frame& f, RunScore& 
 
 // Ein Lauf durch den Szenenablauf: FieldStage aus init_wram.bin und den PPU-Abzügen des Prüfpunkts (wie -start),
 // dann Bild für Bild mit den Tasten des Mitschnitts.
-RunScore replay_run(const std::filesystem::path& dir, game::GameData& data) {
+RunScore replay_run(const re::fs::path& dir, game::GameData& data) {
     RunScore s;
     std::vector<std::uint8_t> wram;
     std::ifstream cp_name(dir / "checkpoint.txt");
@@ -360,8 +360,7 @@ constexpr std::size_t kBlocksFrom = 0x3BC0, kBlocksBytes = 0x21F, kDogAddress = 
 // Ein Lauf ab dem WRAM des Mitschnitts. each_pass false: nur der Zufall kommt vom Original, sonst läuft die Engine für
 // sich. true: dazu vor jedem Durchlauf Junge, Hund und Steuerblöcke, geprüft ist dann jeder Schritt einzeln. Gibt die
 // Zahl der gleichen Durchläufe vor der ersten Abweichung, in passes alle verglichenen.
-int replay_dog(const std::filesystem::path& dir, game::GameData& data, bool each_pass, int& passes,
-               std::string& first) {
+int replay_dog(const re::fs::path& dir, game::GameData& data, bool each_pass, int& passes, std::string& first) {
     std::vector<std::uint8_t> wram, all_blocks;
     std::ifstream cp_name(dir / "checkpoint.txt");
     std::string cp, err;
@@ -429,10 +428,9 @@ EVERMORE_TEST_DATA(movement_matches_capture) {
     game::GameData data(std::move(rom), Sram{});
     int runs = 0, frames = 0, equal = 0;
     std::error_code ec;
-    std::vector<std::filesystem::path> dirs;
-    for (auto it = std::filesystem::directory_iterator(root, ec); !ec && it != std::filesystem::directory_iterator();
-         it.increment(ec))
-        if (it->is_directory() && std::filesystem::exists(it->path() / "frames.bin")) dirs.push_back(it->path());
+    std::vector<re::fs::path> dirs;
+    for (auto it = re::fs::directory_iterator(root, ec); !ec && it != re::fs::directory_iterator(); it.increment(ec))
+        if (it->is_directory() && re::fs::exists(it->path() / "frames.bin")) dirs.push_back(it->path());
     std::sort(dirs.begin(), dirs.end());
     for (const auto& dir : dirs) {
         const RunScore s = replay_run(dir, data);

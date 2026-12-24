@@ -16,11 +16,12 @@
 #include "game/menu_ui.h"
 #include "save/sram.h"
 
-namespace evermore::game {
+namespace evermore {
+namespace game {
 namespace {
 
 // Weitere Sprachen aus den ROMs neben der geladenen. Hintergrundläufe haben kein Menü: dort nur auf -lang hin suchen.
-std::vector<TextLanguage> languages_beside(Bytes base, const std::filesystem::path& rom_file, const std::string& lang) {
+std::vector<TextLanguage> languages_beside(Bytes base, const re::fs::path& rom_file, const std::string& lang) {
     if (rom_file.empty() || (background_mode() && lang.empty())) return {};
     return find_text_languages(base, rom_file.parent_path());
 }
@@ -37,7 +38,7 @@ void log_headless(const char* what, const Game& game, std::size_t ticks, int log
 }
 
 // Tastenbelegung: unbeaufsichtigte Läufe lesen die ini nicht (HANDBUCH.md Abschnitt 10).
-KeyMap key_map(const std::filesystem::path& exe_dir) {
+KeyMap key_map(const re::fs::path& exe_dir) {
     if (background_mode()) return KeyMap::defaults();
     std::vector<std::string> errors;
     KeyMap m = load_key_map((exe_dir / "evermore.ini").wstring(), errors);
@@ -90,7 +91,7 @@ std::unique_ptr<Session> Session::create(SessionOptions o, std::string& error) {
     auto s = std::make_unique<Session>(Key{});
     try {
         if (!s->read_keys(o, error)) return nullptr;
-        std::optional<LoadSource> load;
+        re::optional<LoadSource> load;
         if (!o.load.empty()) {
             load.emplace();
             if (!find_load(o.load, devstate_dir(o.exe_dir), *load, error)) return nullptr;
@@ -105,7 +106,7 @@ std::unique_ptr<Session> Session::create(SessionOptions o, std::string& error) {
         if (s->save_file_.empty() && o.keys.empty() && o.load.empty() && o.start.empty() && !o.room && o.goto_frame < 0)
             s->save_file_ = o.exe_dir / L"evermore.srm";
         std::error_code ec;
-        const bool stored = !o.sram.empty() || std::filesystem::exists(s->save_file_, ec);
+        const bool stored = !o.sram.empty() || re::fs::exists(s->save_file_, ec);
         const Sram sram = stored ? load_sram(s->save_file_) : Sram{};
         s->data_ = std::make_unique<GameData>(std::move(o.rom), sram);
         s->languages_ = languages_beside(s->data_->rom(), o.rom_file, o.language);
@@ -165,7 +166,7 @@ void Session::keep_saves(bool was_loading) {
     }
 }
 
-bool Session::jump(const std::optional<LoadSource>& load, int goto_frame, std::string& error) {
+bool Session::jump(const re::optional<LoadSource>& load, int goto_frame, std::string& error) {
     const auto begin = std::chrono::steady_clock::now();
     if (load) {
         std::vector<std::uint16_t> inputs;
@@ -225,7 +226,8 @@ void Session::run(Window& window, double quit_after) {
             window.present(game_->picture(menu.wide_spec()), menu.overlay());
             ++presented;
         }
-        if (const double span = Seconds(now - window_start).count(); span >= 1.0) {
+        const double span = Seconds(now - window_start).count();
+        if (span >= 1.0) {
             // Vorzeichenbehaftet: nach F8 oder F9 kann der Zähler kleiner sein als zu Beginn des Fensters.
             const auto ticks = game_->flow().ticks();
             const auto done = static_cast<long long>(ticks) - static_cast<long long>(ticks_at_window);
@@ -241,4 +243,5 @@ void Session::run(Window& window, double quit_after) {
              std::to_string(game_->flow().ticks()) + " Logikbildern");
 }
 
-}  // namespace evermore::game
+}  // namespace game
+}  // namespace evermore

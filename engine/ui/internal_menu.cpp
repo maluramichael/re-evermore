@@ -1,4 +1,5 @@
 #include "ui/internal_menu.h"
+#include "re/cpp17.h"
 
 #include <algorithm>
 #include <string>
@@ -7,7 +8,8 @@
 #include "platform/display.h"
 #include "ui/text_painter.h"
 
-namespace evermore::ui {
+namespace evermore {
+namespace ui {
 namespace {
 
 constexpr std::uint32_t kDim = 0x90000000u, kPanel = 0xF01A1C24u, kBorder = 0xFF3A3F55u, kTabOn = 0xFFFFFFFFu,
@@ -150,7 +152,8 @@ Image InternalMenu::paint(int w, int h, int unit, const debug::SlotMenuView& sav
 }
 
 int menu_unit(int window_h, int ui_scale) {
-    return std::max(1, (window_h * std::clamp(ui_scale, 1, 4) + 540) / 1080);
+    return std::max(1, (window_h * re::clamp(ui_scale, 1, 4) + 540) / 1080);
 }
 
-}  // namespace evermore::ui
+}  // namespace ui
+}  // namespace evermore

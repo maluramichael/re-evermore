@@ -2,6 +2,7 @@
 // mit visible = false, Eingaben per Nachricht an genau dieses Fenster, nie SendInput oder SetCursorPos, Bilder aus
 // dem eigenen Bildspeicher (offscreen). Mausfang (Abschnitt 8) entfällt: das Spiel hat keine Maus.
 #include <windows.h>
+#include "re/cpp17.h"
 
 #include <algorithm>
 #include <cmath>
@@ -257,15 +258,15 @@ Image compose_naive(const Image& frame, int target_w, int target_h, const Rect& 
             const int u0 = static_cast<int>(std::floor(u)), v0 = static_cast<int>(std::floor(v));
             const float fu = u - static_cast<float>(u0), fv = v - static_cast<float>(v0);
             auto texel = [&](int tx, int ty, int shift) {
-                tx = std::clamp(tx, 0, kBorderW - 1);
-                ty = std::clamp(ty, 0, kBorderH - 1);
+                tx = re::clamp(tx, 0, kBorderW - 1);
+                ty = re::clamp(ty, 0, kBorderH - 1);
                 return static_cast<float>((src.at(tx, ty) >> shift) & 255);
             };
             std::uint32_t p = 0xFF000000u;
             for (int shift = 0; shift <= 16; shift += 8) {
                 const float c = (texel(u0, v0, shift) * (1 - fu) + texel(u0 + 1, v0, shift) * fu) * (1 - fv) +
                                 (texel(u0, v0 + 1, shift) * (1 - fu) + texel(u0 + 1, v0 + 1, shift) * fu) * fv;
-                p |= static_cast<std::uint32_t>(std::clamp(c * kBorderDim + 0.5f, 0.0f, 255.0f)) << shift;
+                p |= static_cast<std::uint32_t>(re::clamp(c * kBorderDim + 0.5f, 0.0f, 255.0f)) << shift;
             }
             out.at(x, y) = p;
         }
@@ -402,8 +403,11 @@ EVERMORE_TEST(window_modes_and_alt_enter) {
 
 EVERMORE_TEST(window_wide_width_and_wide_picture_fill_the_width) {
     // Breitbild (#3726): Breite in SNES-Pixeln = Zeichenfläche durch den Faktor der Fläche 256x224.
-    for (const auto& [cw, ch, want] :
-         {std::tuple{1280, 720, 426}, {1920, 1080, 480}, {768, 672, 256}, {2560, 1440, 426}}) {
+    for (const auto& kv : {std::make_tuple(1280, 720, 426), std::make_tuple(1920, 1080, 480),
+                           std::make_tuple(768, 672, 256), std::make_tuple(2560, 1440, 426)}) {
+        const auto& cw = std::get<0>(kv);
+        const auto& ch = std::get<1>(kv);
+        const auto& want = std::get<2>(kv);
         WindowOptions o;
         o.visible = false;
         o.client_w = cw;

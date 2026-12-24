@@ -109,8 +109,11 @@ std::uint16_t pad_mask(const RingKeys& k) {
     const std::pair<bool, Pad> pairs[] = {{k.left, Pad::Left}, {k.right, Pad::Right}, {k.down, Pad::Down},
                                           {k.up, Pad::Up},     {k.confirm, Pad::B},   {k.back, Pad::Y},
                                           {k.partner, Pad::X}};
-    for (const auto& [on, key] : pairs)
+    for (const auto& kv : pairs) {
+        const auto& on = kv.first;
+        const auto& key = kv.second;
         if (on) m = static_cast<std::uint16_t>(m | static_cast<std::uint16_t>(key));
+    }
     if (k.rest) m = static_cast<std::uint16_t>(m | Pad::A | Pad::L | Pad::R | Pad::Start | Pad::Select);
     return m;
 }
@@ -218,7 +221,7 @@ private:
         expect(word(wrap16(list + 2)) == ring_.list().selected, "gewählter Eintrag");
         for (int i = 0; i < ring_.list().count; ++i)
             expect(word(wrap16(list + 4 + 2 * i)) == ring_.list().ids[static_cast<std::size_t>(i)], "Eintrags-ID");
-        const std::optional<int> marked = ring_.marked();
+        const re::optional<int> marked = ring_.marked();
         expect(word(0x0BFB) == (marked ? *marked : 0xFFFF), "Markierung $0BFB");
         expect(word(0x034B) == ring_.depth(), "Unterring $034B");
         // Bit 1 nimmt die Titelroutine auf der Bazooka heraus
@@ -265,7 +268,7 @@ void compare_log(const std::string& name, const Replay& replay, const test::Ring
           name + ": " + std::to_string(run.texts.size()) + " Texte der Titelzeile, gleich bis " + std::to_string(text));
 }
 
-bool load_run(test::RingRun& run, const std::filesystem::path& dir) {
+bool load_run(test::RingRun& run, const re::fs::path& dir) {
     if (!test::require_dump(dir / "frames.bin", "Ringlauf")) return false;
     if (run.load(dir)) return true;
     skip("Ringlauf nicht lesbar: " + dir.string());
@@ -283,7 +286,7 @@ constexpr SetRun kSetRuns[] = {{"run2", kRun2Keys, 4, 751, 2201, 534, 14, 19},
                                {"run3", kRun3Keys, 5, 1182, 5663, 796, 21, 25},
                                {"run4", kRun4Keys, 4, 308, 1806, 209, 10, 10}};
 
-void replay_scripted(const RingRom& rom, const std::filesystem::path& root, const SetRun& want) {
+void replay_scripted(const RingRom& rom, const re::fs::path& root, const SetRun& want) {
     test::RingRun run;
     if (!load_run(run, root / want.name)) return;
     const std::string name = want.name;
@@ -311,7 +314,9 @@ void check_geometry(const RingRom& rom, test::RingRun& run) {
         const RingPoint center{run.word(f, 0x615), run.word(f, 0x617)};
         const RingPoint camera{run.word(f, 0x59), run.word(f, 0x5B)};
         const std::uint16_t radius = run.word(f, 0x619), angle = run.word(f, 0x61B);
-        for (const auto& [i, seen] : pass->icons) {
+        for (const auto& kv : pass->icons) {
+            const auto& i = kv.first;
+            const auto& seen = kv.second;
             const RingPoint p = ring_icon_point(rom.sine(), center, radius, angle, i, run.word(f, list));
             ring_screen_point(p, camera) == seen ? ++icons : ++wrong;
         }

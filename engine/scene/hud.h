@@ -5,8 +5,8 @@
 // Junge, Bit 0 Hund; fehlt eine, steht der Kasten der anderen in der Mitte). Zeichnen ist Sache der SNES-Ausgabe
 // (hud_box in scene/field_snes.h).
 #include <cstdint>
-#include <optional>
 #include "core/span.h"
+#include "re/optional.h"
 
 #include "scene/field.h"
 
@@ -49,6 +49,6 @@ struct ChargeRow {
 // Ein Durchlauf der Ladezeile von Junge oder Hund (figure: Figurenblock), nur bei sichtbarem Kasten. Ist die Ladung
 // voll, steht erst 15 Durchläufe lang "100%" (Zähler $0B4D bzw. $0B4F), dann der durchgezogene Balken. Leer: die Zeile
 // bleibt, wie sie steht (auch bei Ladungen über $400, die der erste Kampf nicht erreicht).
-std::optional<ChargeRow> charge_row(evermore::span<std::uint8_t> wram, std::uint16_t figure);
+re::optional<ChargeRow> charge_row(evermore::span<std::uint8_t> wram, std::uint16_t figure);
 
 }  // namespace evermore

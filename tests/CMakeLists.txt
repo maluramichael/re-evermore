@@ -36,3 +36,6 @@ else()
 endif()
 target_link_libraries(evermore_test PRIVATE lakesnes_spc)
 re_reserve_windows_names(evermore_test)
+if(MSVC AND CMAKE_CXX_STANDARD LESS 17)
+  target_compile_options(evermore_test PRIVATE /wd4100)  # RE_MAYBE_UNUSED (re/cpp17.h) is empty there
+endif()

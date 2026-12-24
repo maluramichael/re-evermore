@@ -7,13 +7,14 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
-#include <string_view>
 #include "core/span.h"
+#include "re/string_view.h"
 
 #include "core/bytes.h"
 #include "core/item_tables.h"
 
-namespace evermore::menu {
+namespace evermore {
+namespace menu {
 
 // Ringart wie im Stapel (Index der Tabellen ist Art / 2). $06 steht im Stapel des Jungen, wird aber nie gefüllt;
 // die Arten $0C bis $16 und $20 sind nicht untersucht.
@@ -32,7 +33,7 @@ enum class RingKind : std::uint8_t {
 };
 
 // Zahl der Ringarten in den Tabellen $8E9920 bis $8E9968 (Index Art / 2, Arten $00 bis $22).
-inline constexpr std::size_t kRingKinds = 18;
+constexpr std::size_t kRingKinds = 18;
 
 enum class RingStackId : std::uint8_t { Boy, Dog, Equipment, Ammo };
 
@@ -43,10 +44,10 @@ struct RingStack {
 };
 
 // Flags eines Rings ($05AB)
-inline constexpr std::uint16_t kRingKeepsOwner = 0x01;   // X wechselt nicht zur anderen Figur
-inline constexpr std::uint16_t kRingTwoStep = 0x02;      // bestätigen mit zwei B
-inline constexpr std::uint16_t kRingMarksGear = 0x08;    // Markierung der angelegten Ausrüstung
-inline constexpr std::uint16_t kRingMarksWeapon = 0x40;  // Markierung der angelegten Waffe
+constexpr std::uint16_t kRingKeepsOwner = 0x01;   // X wechselt nicht zur anderen Figur
+constexpr std::uint16_t kRingTwoStep = 0x02;      // bestätigen mit zwei B
+constexpr std::uint16_t kRingMarksGear = 0x08;    // Markierung der angelegten Ausrüstung
+constexpr std::uint16_t kRingMarksWeapon = 0x40;  // Markierung der angelegten Waffe
 
 // Parameter der Waffe Bazooka (Eintrag $40, Wert von $0ABA)
 using evermore::kBazooka;
@@ -80,7 +81,7 @@ public:
     const RingStack& stack(RingStackId id) const { return stacks_[static_cast<std::size_t>(id)]; }
     std::uint16_t flags(RingKind kind) const;  // $8E9968
     RingEntry entry(std::uint16_t id) const;   // $8E8000
-    std::string_view name(const RingEntry& entry) const;
+    re::string_view name(const RingEntry& entry) const;
     // Worttabelle $8088A3, Amplitude $100
     evermore::span<const std::int16_t, 256> sine() const { return sine_; }
 
@@ -108,4 +109,5 @@ private:
     std::array<std::int16_t, 256> sine_{};
 };
 
-}  // namespace evermore::menu
+}  // namespace menu
+}  // namespace evermore

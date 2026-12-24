@@ -23,8 +23,8 @@
 namespace evermore {
 
 namespace effect_list {
-inline constexpr std::uint16_t kFirst = 0x6387, kSize = 0x2C, kEnd = 0x64E7, kRing = 0x0EC4;
-inline constexpr int kSlots = 8;
+constexpr std::uint16_t kFirst = 0x6387, kSize = 0x2C, kEnd = 0x64E7, kRing = 0x0EC4;
+constexpr int kSlots = 8;
 }  // namespace effect_list
 
 // $90DC44: alle Plätze frei, Ring auf den ersten.

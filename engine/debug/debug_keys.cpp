@@ -4,7 +4,8 @@
 
 #include <algorithm>
 
-namespace evermore::debug {
+namespace evermore {
+namespace debug {
 namespace {
 
 struct LayerKey {
@@ -99,4 +100,5 @@ void DebugInput::menu_keys(const Edges& e, DebugState& state, DebugActions& a) c
     }
 }
 
-}  // namespace evermore::debug
+}  // namespace debug
+}  // namespace evermore

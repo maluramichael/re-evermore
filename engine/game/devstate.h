@@ -21,14 +21,15 @@
 // ihr.
 #include <cstddef>
 #include <cstdint>
-#include <filesystem>
 #include <functional>
 #include <string>
-#include <string_view>
 #include <utility>
 #include <vector>
+#include "re/filesystem.h"
+#include "re/string_view.h"
 
-namespace evermore::game {
+namespace evermore {
+namespace game {
 
 constexpr int kDevStateVersion = 3;
 // Höchstens so viele Logikbilder hat ein Platz (gut elf Stunden Spiel mit 50 Hz): Obergrenze beim Schreiben, beim
@@ -55,13 +56,13 @@ struct DevState {
 
 // Ordner der Plätze: im Arbeitsbaum des Repos .local/devstates (erster Vorfahr des Exe-Ordners mit .local und .git),
 // sonst %LOCALAPPDATA%\re-evermore\devstates.
-std::filesystem::path devstate_dir(const std::filesystem::path& exe_dir);
-std::filesystem::path devstate_file(const std::filesystem::path& dir, int slot);
-std::filesystem::path devstate_preview_file(const std::filesystem::path& dir, int slot);
+re::fs::path devstate_dir(const re::fs::path& exe_dir);
+re::fs::path devstate_file(const re::fs::path& dir, int slot);
+re::fs::path devstate_preview_file(const re::fs::path& dir, int slot);
 
 // Schreibt immer Version 3 mit s.inputs (s.ticks und s.version zählen nicht). false bei Schreibfehler oder mehr als
 // kMaxDevStateInputs Eingaben (dann bleibt eine vorhandene Datei unverändert).
-bool save_devstate(const std::filesystem::path& file, const DevState& s);
+bool save_devstate(const re::fs::path& file, const DevState& s);
 
 // Liest eine Platzdatei in Portionen: open liest die Bytes (bei 2 Mio Läufen 9 MB, wenige Millisekunden) und den Kopf,
 // advance zerlegt die Läufe, bis stop() true meldet. Zerlegen am Stück dauert für 2 Mio Läufe gut 50 ms
@@ -75,7 +76,7 @@ public:
     DevStateReader& operator=(const DevStateReader&) = delete;
 
     // false, wenn die Datei fehlt, zu groß ist oder der Kopf nicht passt.
-    bool open(const std::filesystem::path& file);
+    bool open(const re::fs::path& file);
     // Kopf (start, rom, Metadaten, ticks); inputs wächst mit advance.
     const DevState& state() const { return state_; }
     // Zerlegt Läufe, bis alle gelesen sind oder stop() true meldet (gefragt nach jeder Zeile, also mindestens eine
@@ -87,7 +88,7 @@ public:
 
 private:
     std::string bytes_;
-    std::string_view rest_;
+    re::string_view rest_;
     std::size_t body_ = 0;   // Bytes der Läufe
     std::size_t lines_ = 0;  // gelesene Lauf-Zeilen
     DevState state_;
@@ -95,11 +96,12 @@ private:
 };
 
 // false, wenn die Datei fehlt oder nicht passt; out bleibt dann unverändert (DevStateReader am Stück).
-bool load_devstate(const std::filesystem::path& file, DevState& out);
+bool load_devstate(const re::fs::path& file, DevState& out);
 // Nur der Kopf (für das Menü beim Programmstart, liest höchstens 4 KiB): inputs bleibt leer, ticks aus der Zeile
 // inputs.
-bool load_devstate_header(const std::filesystem::path& file, DevState& out);
+bool load_devstate_header(const re::fs::path& file, DevState& out);
 // Löscht Platzdatei und Vorschaubild; false, wenn eins davon da war und nicht gelöscht werden konnte.
-bool remove_devstate(const std::filesystem::path& dir, int slot);
+bool remove_devstate(const re::fs::path& dir, int slot);
 
-}  // namespace evermore::game
+}  // namespace game
+}  // namespace evermore

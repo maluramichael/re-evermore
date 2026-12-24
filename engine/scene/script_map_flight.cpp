@@ -47,7 +47,7 @@ void ScriptMap::mode7_flight() {
 
 void ScriptMap::flight_frame() {
     // NOLINTBEGIN(bugprone-unchecked-optional-access): nur mit flight_ gerufen, flight_out_ mit ihm gesetzt.
-    const std::optional<FlightSounds> sounds = flight_->step(vm_.r16(script::kNmiCount));
+    const re::optional<FlightSounds> sounds = flight_->step(vm_.r16(script::kNmiCount));
     if (!sounds) return leave_flight();
     send_apu(kSoundVolume, sounds->volume);
     send_apu(kSoundNoop, sounds->tone);
@@ -85,8 +85,10 @@ void ScriptMap::restore_after_flight(int box) {
         out_.put_hud_frame(hud);
         return wait_frames(1, true, [this, box] { restore_after_flight(box + 1); });
     }
-    for (int i = 0; i < 2; ++i)
-        if (const Field::Hud hud = rebuilt_hud_box(vm_.mem, i); hud.on) out_.put_hud_hp(hud);
+    for (int i = 0; i < 2; ++i) {
+        const Field::Hud hud = rebuilt_hud_box(vm_.mem, i);
+        if (hud.on) out_.put_hud_hp(hud);
+    }
     mark_hud_drawn(vm_.mem);
     out_.figures().full_init();
 }

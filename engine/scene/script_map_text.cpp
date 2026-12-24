@@ -259,7 +259,7 @@ ScriptMap::TextStep ScriptMap::run_writer() {
                     if (clear_waits_ > 0) return TextStep::Wait;
                     break;
                 }
-                [[fallthrough]];
+                // fall through
             case TextStop::Wait85:
             case TextStop::Page86:
                 take_confirm();  // $8CA60B: was schon gedrückt war, zählt nicht

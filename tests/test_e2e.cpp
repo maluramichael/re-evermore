@@ -28,12 +28,12 @@
 #include <algorithm>
 #include <array>
 #include <cstdio>
-#include <filesystem>
 #include <string>
-#include <string_view>
 #include <vector>
 #include "core/format.h"
 #include "core/span.h"
+#include "re/filesystem.h"
+#include "re/string_view.h"
 
 #include "check.h"
 #include "core/bytes.h"
@@ -117,7 +117,7 @@ constexpr int kE2eExitPasses = 325;          // im Ausgangstest ab Prüfpunkt 12
 // und der Ursache, soweit bekannt.
 struct OpenCheckpoints {
     int first, last;
-    std::string_view why;
+    re::string_view why;
 };
 // NOLINTNEXTLINE(readability-identifier-naming): Konstante, nur nicht constexpr
 const std::array<OpenCheckpoints, 0> kE2eOpen = {};  // constexpr: cl 14.16 kann die leere Liste nicht
@@ -225,7 +225,7 @@ void check_map_records(const Checkpoint& c, const Scene& s) {
           c.name + ": Kartensätze ab $7F:3C11 wie im Original");
 }
 
-void visit(E2eRun& run, const E2eData& d, const Checkpoint& c, const std::filesystem::path& out_dir, Tally& tally) {
+void visit(E2eRun& run, const E2eData& d, const Checkpoint& c, const re::fs::path& out_dir, Tally& tally) {
     int target = 0;
     const bool reached = run_to_checkpoint(run, d, c, target);
     const Scene& s = run.scene();
@@ -312,7 +312,7 @@ EVERMORE_TEST_DATA(e2e_jungle_exit_matches_oracle) {
     if (!run.has_jungle()) return skip("fight/jungle-s11 fehlt (docs/slice.md)");
     run.align_to(entry->frame, &d.field_clock, evermore::test::checkpoint_tick(*entry));
     const auto out_dir = evermore::test::dump_dir(rom_dir, "EVERMORE_E2E_OUT", "e2e") / "exit";
-    std::filesystem::create_directories(out_dir);
+    re::fs::create_directories(out_dir);
     int compared = 0;
     for (auto c = entry + 1; c != d.cps.end() && c->number <= kE2eJungleTo; ++c, ++compared) {
         int target = 0;
@@ -337,7 +337,7 @@ void check_name(const E2eRun& run, const Checkpoint& c) {
     std::vector<std::uint8_t> want;
     const auto got = evermore::test::scene_memory(run.scene());
     if (!evermore::test::read_file(c.dir / "wram.bin", want) || want.size() < got.size() || got.empty()) return;
-    const auto name = evermore::span(want).subspan(kDogName);
+    const auto name = evermore::make_span(want).subspan(kDogName);
     const auto length = static_cast<std::size_t>(std::find(name.begin(), name.end(), 0) - name.begin());
     check(length > 0 &&
               std::equal(name.begin(), name.begin() + static_cast<std::ptrdiff_t>(length) + 1, got.begin() + kDogName),
@@ -347,13 +347,12 @@ void check_name(const E2eRun& run, const Checkpoint& c) {
 // Weiter im Dorf (Karte 81): die Frage zum Speichern, das Speichermenü und der geschriebene Platz, Eingaben und
 // Durchläufe aus fight/village.
 void village_and_save(E2eRun& run, E2eData& d, const GameData& data, const std::string& rom_dir,
-                      const std::filesystem::path& out_dir) {
+                      const re::fs::path& out_dir) {
     constexpr int kSlack = 600, kLastAsked = 152, kSavedAt = 142, kBack = 143, kNamed = 147;
-    const auto village =
-        evermore::test::dump_dir(rom_dir, "EVERMORE_VILLAGE", std::filesystem::path("fight") / "village");
+    const auto village = evermore::test::dump_dir(rom_dir, "EVERMORE_VILLAGE", re::fs::path("fight") / "village");
     const std::vector<Checkpoint> asked = evermore::test::list_checkpoints(village / "oracle");
     d.field_clock = evermore::test::PassClock::from_passes(
-        evermore::test::dump_dir(rom_dir, "EVERMORE_VILLAGE_TRACE", std::filesystem::path("field") / "trace-village") /
+        evermore::test::dump_dir(rom_dir, "EVERMORE_VILLAGE_TRACE", re::fs::path("field") / "trace-village") /
         "passes.txt");
     if (asked.empty() || d.field_clock.empty() || !read_trace(village / "oracle" / "trace.csv", d.trace))
         return skip("fight/village oder field/trace-village fehlt (docs/slice.md)");
@@ -404,9 +403,9 @@ EVERMORE_TEST_DATA(e2e_ambush_matches_oracle) {
     static constexpr int kEntry = 133, kSlack = 600, kLoading = 137, kPasses = 13082;
     E2eData d;
     if (!load_e2e_data(rom_dir, d)) return;
-    const auto probe = evermore::test::dump_dir(rom_dir, "EVERMORE_AMBUSH", std::filesystem::path("fight") / "ambush");
+    const auto probe = evermore::test::dump_dir(rom_dir, "EVERMORE_AMBUSH", re::fs::path("fight") / "ambush");
     const auto passes =
-        evermore::test::dump_dir(rom_dir, "EVERMORE_AMBUSH_TRACE", std::filesystem::path("field") / "trace-ambush") /
+        evermore::test::dump_dir(rom_dir, "EVERMORE_AMBUSH_TRACE", re::fs::path("field") / "trace-ambush") /
         "passes.txt";
     const auto entry = std::find_if(d.cps.begin(), d.cps.end(), [](const Checkpoint& c) { return c.number == kEntry; });
     const std::vector<Checkpoint> fight = evermore::test::list_checkpoints(probe / "oracle");
@@ -430,7 +429,7 @@ EVERMORE_TEST_DATA(e2e_ambush_matches_oracle) {
     run.jungle = &d.jungle;
     run.align_to(entry->frame, &d.field_clock, evermore::test::checkpoint_tick(*entry));
     const auto out_dir = evermore::test::dump_dir(rom_dir, "EVERMORE_E2E_OUT", "e2e") / "ambush";
-    std::filesystem::create_directories(out_dir);
+    re::fs::create_directories(out_dir);
     for (const Checkpoint& c : fight) {
         // Verglichen wird je Durchlauf: ein Skriptbefehl, der ein Bild wartet, darf das Bild hinter dem Original
         // liegen.

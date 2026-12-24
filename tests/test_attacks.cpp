@@ -13,7 +13,6 @@
 #include <array>
 #include <cstdint>
 #include <cstdlib>
-#include <filesystem>
 #include <fstream>
 #include <map>
 #include <memory>
@@ -22,6 +21,7 @@
 #include <string>
 #include <vector>
 #include "core/format.h"
+#include "re/filesystem.h"
 
 #include "check.h"
 #include "core/bytes.h"
@@ -117,15 +117,20 @@ public:
         int bad = 0, values = 0, shown = 0;
         // Die abweichenden Felder in der Reihenfolge, in der sie zuerst abweichen.
         std::multimap<std::uint16_t, std::string> differ;
-        for (const auto& [name, t] : fields_) {
+        for (const auto& kv : fields_) {
+            const auto& name = kv.first;
+            const auto& t = kv.second;
             bad += t.bad;
             values += t.seen;
             if (t.bad)
                 differ.emplace(t.tick,
                                evermore::format("{}: {} von {} gleich, {}", name, t.seen - t.bad, t.seen, t.first));
         }
-        for (const auto& [tick, text] : differ)
+        for (const auto& kv : differ) {
+            const auto& tick = kv.first;
+            const auto& text = kv.second;
             if (++shown <= 20) check(false, text);
+        }
         check(bad == 0 && values > 0,
               evermore::format("{}: {} von {} Werten gleich dem Original", c.name, values - bad, values));
     }
@@ -146,7 +151,7 @@ private:
 };
 
 // Klänge $04 des Mitschnitts nach dem Einstieg bis Bild last, in ihrer Reihenfolge.
-std::vector<int> recorded_sounds(const std::filesystem::path& path, int last) {
+std::vector<int> recorded_sounds(const re::fs::path& path, int last) {
     std::vector<int> out;
     std::ifstream in(path);
     for (std::string line; std::getline(in, line);) {
@@ -263,8 +268,9 @@ EVERMORE_TEST_DATA(attacks_dog_level_shows_message) {
                 for (std::size_t at = peek_u16(m, script::kMessageQueue); m[at] != 0; ++at)
                     text += static_cast<char>(m[at]);
             visible |= used() > 0;
-            if (const char* png = std::getenv("EVERMORE_ATTACKS_PNG"); png && ++shown == 60)
-                save_png(render(run.stage().ppu()), std::filesystem::path(png).wstring());
+            const char* png = std::getenv("EVERMORE_ATTACKS_PNG");
+            if (png && ++shown == 60)
+                save_png(render(run.stage().ppu()), re::fs::path(png).wstring());
             else if (!png)
                 ++shown;
         } else {

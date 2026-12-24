@@ -59,7 +59,11 @@ std::vector<std::uint8_t> made_rom() {
     for (int ring = 0x18; ring <= 0x1E; ring += 2) put(rom, 0x8E9968 + ring, 0x0A);
     const std::pair<int, int> status[] = {{0x16, 0},    {0x18, 2},    {0x1A, 6},    {0x1C, 8}, {0x1E, 0x0A},
                                           {0x20, 0x0C}, {0x22, 0x0E}, {0x24, 0x10}, {0x26, 4}};
-    for (const auto& [id, parameter] : status) put_entry(rom, id, parameter);
+    for (const auto& kv : status) {
+        const auto& id = kv.first;
+        const auto& parameter = kv.second;
+        put_entry(rom, id, parameter);
+    }
     put_entry(rom, 0x40, kBazooka);
     put_entry(rom, 0x42, 0);
     // Waffe $0C (Bronze Axe im Spiel): im Besitz-Bit 5 von $22DA, Eintrag $32
@@ -284,7 +288,11 @@ void check_checkpoint_lists(const RingRom& rom, const std::vector<std::uint8_t>&
 void check_poked_lists(const RingRom& rom, std::vector<std::uint8_t> wram) {
     const Poke pokes[] = {{0x2315, 0x0302}, {0x2317, 0x0001}, {0x22DA, 0x2042}, {0x231D, 0x0101}, {0x2329, 0x0101},
                           {0x2335, 0x0001}, {0x2341, 0x0001}, {0x0AD2, 0x0200}, {0x0AD4, 0xFF04}, {0x2258, 0x0007}};
-    for (const auto& [at, value] : pokes) poke(wram, at, value);
+    for (const auto& kv : pokes) {
+        const auto& at = kv.at;
+        const auto& value = kv.value;
+        poke(wram, at, value);
+    }
     RingInventory inv = read_ring_inventory(rom, wram);
     RingLists lists;
     build_ring_lists(lists, rom, inv);

@@ -11,7 +11,8 @@
 #include "audio/driver.h"
 #include "check.h"
 
-namespace evermore::test {
+namespace evermore {
+namespace test {
 namespace {
 
 struct DspWrite {
@@ -146,4 +147,5 @@ bool compare_driver(const std::string& label, const ApuDump& start, const std::v
     return supported && marks.empty() && dsp.empty() && pcm;
 }
 
-}  // namespace evermore::test
+}  // namespace test
+}  // namespace evermore

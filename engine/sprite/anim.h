@@ -9,8 +9,8 @@
 // AnimHost der Szene; was niemand übernimmt ($4B, Skriptaufrufe in $53), meldet der Takt in AnimTick::outside.
 #include <array>
 #include <cstdint>
-#include <optional>
 #include <string>
+#include "re/optional.h"
 
 #include "sprite/actor.h"
 #include "sprite/actor_word.h"
@@ -83,15 +83,15 @@ public:
     virtual bool sound_params(std::uint16_t /*value*/) { return false; }
     // $48 ($908815): die Figur steht auf Grund, der die Aktion beendet ($8FB885); true: sie hat jetzt ihr Standbild,
     // der Takt läuft an ihrem gespeicherten Zeiger weiter. Ohne Szene leer.
-    virtual std::optional<bool> end_on_ground(ActorBlock& /*block*/) { return std::nullopt; }
+    virtual re::optional<bool> end_on_ground(ActorBlock& /*block*/) { return re::nullopt; }
     // $4F bei HP 0 ($9084C4): true, wenn die Figur jetzt ein anderes Skript hat; der Takt läuft dann darin weiter.
     virtual bool die(ActorBlock& /*block*/) { return false; }
     // $53 bei HP 0 ($9083D8): script: das Todesskript +$66 steht noch aus; monster: die Figur geht aus der Kette
     // ($8FB28F). Ohne Szene meldet der Takt den Befehl in outside.
     virtual bool gone(ActorBlock& /*block*/, bool /*script*/, bool /*monster*/) { return false; }
     // Wort der Partnerfigur +$80 für $54; ohne Szene leer.
-    virtual std::optional<std::uint16_t> partner_word(std::uint16_t /*partner*/, ActorWord /*field*/) {
-        return std::nullopt;
+    virtual re::optional<std::uint16_t> partner_word(std::uint16_t /*partner*/, ActorWord /*field*/) {
+        return re::nullopt;
     }
 };
 

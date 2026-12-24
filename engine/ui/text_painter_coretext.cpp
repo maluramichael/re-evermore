@@ -10,7 +10,8 @@
 #include "gfx/blend.h"
 #include "ui/text_painter.h"
 
-namespace evermore::ui {
+namespace evermore {
+namespace ui {
 
 namespace {
 
@@ -23,7 +24,7 @@ template <class T>
 using Cf = std::unique_ptr<std::remove_pointer_t<T>, CfRelease>;
 
 // Die Zeile für den Text (UTF-8) in der Schrift; leer bei Fehler.
-Cf<CTLineRef> make_line(CTFontRef font, std::string_view text) {
+Cf<CTLineRef> make_line(CTFontRef font, re::string_view text) {
     const Cf<CFStringRef> str(CFStringCreateWithBytes(nullptr, reinterpret_cast<const UInt8*>(text.data()),
                                                       static_cast<CFIndex>(text.size()), kCFStringEncodingUTF8, false));
     if (!str) return {};
@@ -58,14 +59,14 @@ struct TextPainter::Font {
 TextPainter::TextPainter(int height, Weight weight, const wchar_t* face)
     : font_(std::make_shared<const Font>(height, weight, face)), height_(height) {}
 
-int TextPainter::width(std::string_view text) const {
+int TextPainter::width(re::string_view text) const {
     if (!font_->font || text.empty()) return 0;
     const Cf<CTLineRef> line = make_line(font_->font, text);
     if (!line) return 0;
     return static_cast<int>(std::ceil(CTLineGetTypographicBounds(line.get(), nullptr, nullptr, nullptr)));
 }
 
-void TextPainter::draw(Image& dst, Point at, std::string_view text, std::uint32_t argb) const {
+void TextPainter::draw(Image& dst, Point at, re::string_view text, std::uint32_t argb) const {
     if (!font_->font || text.empty()) return;
     const int tw = width(text) + 2, th = height_ + height_ / 2;
     if (tw <= 2) return;
@@ -92,4 +93,5 @@ void TextPainter::draw(Image& dst, Point at, std::string_view text, std::uint32_
     }
 }
 
-}  // namespace evermore::ui
+}  // namespace ui
+}  // namespace evermore

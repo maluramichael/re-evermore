@@ -6,11 +6,12 @@
 //
 // Zahlen sind 16 Bit wie im Original; Vergleiche, die dort über das N-Flag laufen, bleiben so (core/bytes.h).
 #include <cstdint>
-#include <optional>
+#include "re/optional.h"
 
 #include "combat/data.h"
 
-namespace evermore::combat {
+namespace evermore {
+namespace combat {
 
 // Der Zufall $80859B gehört der Szene (script::random_step auf ihrem Speicher). Die Regel gibt den Übertrag mit, den
 // das Original an der jeweiligen Stelle hat, und bekommt das neue $0133. Tests setzen so die Wörter des Orakels.
@@ -35,7 +36,7 @@ AttackChoice choose_attack(const FighterStats& attacker, std::uint16_t charge);
 // Schüsse ($480A bis $4839) kosten beim Start des Angriffs ein Stück Munition ($908340); ohne Munition wird daraus
 // der Kolbenschlag.
 bool costs_ammo(std::uint16_t action);
-inline constexpr std::uint16_t kButtStrike = 0x452E;
+constexpr std::uint16_t kButtStrike = 0x452E;
 
 struct LoadedAttack {
     std::uint16_t action = 0;
@@ -53,7 +54,7 @@ struct AttackKind {
 };
 
 // Leer: eine Art ohne Nachbau.
-std::optional<AttackKind> attack_kind(std::uint16_t kind);
+re::optional<AttackKind> attack_kind(std::uint16_t kind);
 
 struct PracticeHit {
     bool boy = false, dog = false;  // wer getroffen hat
@@ -162,8 +163,8 @@ DamageEntry enter_sting(std::uint16_t damage, std::uint16_t state, std::uint16_t
 // --- Wirkung beim Ziel ($8FC185) ---------------------------------------------------------------------------------
 
 // Figur +$12 (Trefferflags).
-inline constexpr std::uint16_t kHitPending = 0x0008, kHitNumber = 0x0010, kHitReaction = 0x0020, kHitMissed = 0x0040;
-inline constexpr std::uint16_t kHitDelay = 0x0400;  // ein Durchlauf Verzug
+constexpr std::uint16_t kHitPending = 0x0008, kHitNumber = 0x0010, kHitReaction = 0x0020, kHitMissed = 0x0040;
+constexpr std::uint16_t kHitDelay = 0x0400;  // ein Durchlauf Verzug
 
 struct Wound {
     std::uint16_t hp = 0;      // +$2A
@@ -216,4 +217,5 @@ struct ExperienceGain {
 // Ab Stufe 99 kommt nichts mehr dazu.
 ExperienceGain gain_experience(PartyMember who, const Experience& now, std::uint32_t reward);
 
-}  // namespace evermore::combat
+}  // namespace combat
+}  // namespace evermore

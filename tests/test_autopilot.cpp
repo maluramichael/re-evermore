@@ -4,11 +4,11 @@
 // autopilot), EVERMORE_PLAY_TO: nur die ersten so vielen Abschnitte.
 #include <cstdio>
 #include <cstdlib>
-#include <filesystem>
 #include <fstream>
 #include <string>
 #include <vector>
 #include "core/format.h"
+#include "re/filesystem.h"
 
 #include "autopilot/autopilot.h"
 #include "autopilot/pathfind.h"
@@ -30,13 +30,14 @@ using evermore::test::skip;
 
 namespace {
 
-std::filesystem::path route_folder() {
-    return std::filesystem::path(__FILE__).parent_path() / "playthrough";
+re::fs::path route_folder() {
+    return re::fs::path(__FILE__).parent_path() / "playthrough";
 }
 
-std::filesystem::path picture_folder() {
-    if (const std::wstring v = environment_variable(L"EVERMORE_PLAY_SHOTS"); !v.empty()) return v;
-    return std::filesystem::path(test::exe_dir()) / L"autopilot";
+re::fs::path picture_folder() {
+    const std::wstring v = environment_variable(L"EVERMORE_PLAY_SHOTS");
+    if (!v.empty()) return v;
+    return re::fs::path(test::exe_dir()) / L"autopilot";
 }
 
 autopilot::Options options(std::vector<std::string>& pictures) {
@@ -45,8 +46,8 @@ autopilot::Options options(std::vector<std::string>& pictures) {
     o.god_mode = true;
     const std::wstring to = environment_variable(L"EVERMORE_PLAY_TO");
     o.last_section = to.empty() ? 0 : static_cast<int>(std::wcstol(to.c_str(), nullptr, 10));
-    const std::filesystem::path folder = picture_folder();
-    std::filesystem::create_directories(folder);
+    const re::fs::path folder = picture_folder();
+    re::fs::create_directories(folder);
     o.picture = [folder, &pictures](const std::string& name, const Image& img) {
         if (save_png(img, (folder / (name + ".png")).wstring())) pictures.push_back(name);
     };
@@ -90,8 +91,8 @@ EVERMORE_TEST(autopilot_route_lines) {
 EVERMORE_TEST_DATA(autopilot_gives_up_at_the_frame_limit) {
     const auto data = test::game_data(rom_dir);
     if (!data) return skip("keine Europa-ROM unter " + rom_dir);
-    const std::filesystem::path folder = std::filesystem::path(test::exe_dir()) / L"autopilot-gegenprobe";
-    std::filesystem::create_directories(folder);
+    const re::fs::path folder = re::fs::path(test::exe_dir()) / L"autopilot-gegenprobe";
+    re::fs::create_directories(folder);
     {
         FILE* f = nullptr;
         if (_wfopen_s(&f, (folder / L"01_nie.route").c_str(), L"wb") != 0 || !f)
@@ -188,16 +189,15 @@ EVERMORE_TEST_DATA(autopilot_records_a_video) {
     o.route = route_folder();
     o.god_mode = true;
     o.last_section = 1;
-    const std::filesystem::path file = std::filesystem::path(test::exe_dir()) / L"record-test.mp4";
+    const re::fs::path file = re::fs::path(test::exe_dir()) / L"record-test.mp4";
     const autopilot::Result r = autopilot::record(*data, o, file, {kWide16By9, WideHud::Edges, 1});
     if (r.failure.find("does not start") != std::string::npos) return skip("ffmpeg fehlt im Suchpfad");
     check(r.arrived(), "die Aufnahme kommt an: " + r.failure);
     check(std::ifstream(file, std::ios::binary | std::ios::ate).tellg() > 10000, "das Video liegt da");
     std::error_code ec;
-    check(!std::filesystem::exists(file.wstring() + L".audio.s16le") &&
-              !std::filesystem::exists(file.wstring() + L".video.mkv"),
+    check(!re::fs::exists(file.wstring() + L".audio.s16le") && !re::fs::exists(file.wstring() + L".video.mkv"),
           "Zwischendateien sind weg");
-    std::filesystem::remove(file, ec);
+    re::fs::remove(file, ec);
 }
 
 // Deutsch, zwei Bilder später gestartet: Targeting öffnet im Ringmenü nicht, weil kein Gegner im Bild steht (#3884).
@@ -205,9 +205,9 @@ EVERMORE_TEST_DATA(autopilot_waits_for_a_target_in_the_ring) {
     const auto data = test::game_data(rom_dir);
     if (!data) return skip("keine Europa-ROM unter " + rom_dir);
     const auto languages = find_text_languages(data->rom(), rom_dir);
-    const std::filesystem::path folder = std::filesystem::path(test::exe_dir()) / L"autopilot-spaeter";
-    std::filesystem::create_directories(folder);
-    for (const auto& file : std::filesystem::directory_iterator(route_folder())) {
+    const re::fs::path folder = re::fs::path(test::exe_dir()) / L"autopilot-spaeter";
+    re::fs::create_directories(folder);
+    for (const auto& file : re::fs::directory_iterator(route_folder())) {
         std::ifstream in(file.path(), std::ios::binary);
         std::string text{std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
         const std::string name = file.path().filename().string();
@@ -261,12 +261,13 @@ EVERMORE_TEST_DATA(autopilot_plays_the_slice) {
 EVERMORE_TEST_DATA(autopilot_melee_beats_the_raptors) {
     const auto data = test::game_data(rom_dir);
     if (!data) return skip("keine Europa-ROM unter " + rom_dir);
-    const std::filesystem::path folder = std::filesystem::path(test::exe_dir()) / L"autopilot-raptoren";
-    std::filesystem::create_directories(folder);
-    for (const auto& file : std::filesystem::directory_iterator(route_folder()))
-        if (const std::string name = file.path().filename().string(); name < "08")
-            std::filesystem::copy_file(file.path(), folder / file.path().filename(),
-                                       std::filesystem::copy_options::overwrite_existing);
+    const re::fs::path folder = re::fs::path(test::exe_dir()) / L"autopilot-raptoren";
+    re::fs::create_directories(folder);
+    for (const auto& file : re::fs::directory_iterator(route_folder())) {
+        const std::string name = file.path().filename().string();
+        if (name < "08")
+            re::fs::copy_file(file.path(), folder / file.path().filename(), re::fs::copy_options::overwrite_existing);
+    }
     std::ofstream(folder / "08_kampf.route", std::ios::binary)
         << "step 12\nwalk 232 200 y until frames 200 limit=600\npress b until frames 600 limit=700\n"
            "fight until frames 12000 limit=12100\nexpect map 92\n";

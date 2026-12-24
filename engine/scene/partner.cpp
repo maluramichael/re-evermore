@@ -59,34 +59,34 @@ void set_off(Dog& d, std::uint16_t mode) {
 
 // $8FD1A0: true, wenn der Hund diesen Takt der Spur folgt; wide sind die Abstände außerhalb enger Räume.
 bool follow(Dog& d, const Limits& wide) {
-    const auto [far, walking, start, near] = d.r16(kNarrow) != 0 ? kNarrowLimits : wide;
-    d.w16(kLimits, far);
-    d.w16(kLimits + 2, walking);
-    d.w16(kLimits + 4, start);
-    d.w16(kLimits + 6, near);
-    const auto length = [&](std::uint16_t limit) {
-        return d.control.trail_length(d.x, static_cast<std::uint8_t>(limit));
+    const Limits limit = d.r16(kNarrow) != 0 ? kNarrowLimits : wide;
+    d.w16(kLimits, limit.far);
+    d.w16(kLimits + 2, limit.walking);
+    d.w16(kLimits + 4, limit.start);
+    d.w16(kLimits + 6, limit.near);
+    const auto length = [&](std::uint16_t cells) {
+        return d.control.trail_length(d.x, static_cast<std::uint8_t>(cells));
     };
     if (d.state() == kRun) {
-        if (length(near).within) return false;
+        if (length(limit.near).within) return false;
         d.control.steer(d.figure, d.x);
         d.actors.run_script(d.block);
         return true;
     }
-    const ControlBlocks::TrailLength t = length(far);
+    const ControlBlocks::TrailLength t = length(limit.far);
     const bool walks = d.state() == kWalk;
     if (!t.within) {
         set_off(d, kRun);
         return true;
     }
     if (!walks) {
-        if (t.cells < start) return false;
+        if (t.cells < limit.start) return false;
         set_off(d, kWalk);
         return true;
     }
-    if (t.cells >= walking) {
+    if (t.cells >= limit.walking) {
         d.control.steer(d.figure, d.x);
-    } else if (t.cells >= near && !(d.r16(kOldFlags) & 1)) {
+    } else if (t.cells >= limit.near && !(d.r16(kOldFlags) & 1)) {
         d.control.follow_trail(d.figure, d.x);
     } else {
         return false;

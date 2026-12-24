@@ -4,11 +4,11 @@
 #include <shellapi.h>
 
 #include <algorithm>
-#include <filesystem>
 #include <fstream>
 #include <iterator>
 #include <string>
 #include <vector>
+#include "re/filesystem.h"
 
 #include "autopilot/showcase.h"
 #include "check.h"
@@ -28,7 +28,7 @@ constexpr char kUsaRomName[] = "Secret of Evermore (USA).sfc";
 
 // Programm neben evermore_test.exe (tools/build.ps1 legt alle Exe in .local/bin).
 std::wstring sibling_exe(const wchar_t* name) {
-    return (std::filesystem::path(evermore::test::exe_dir()) / name).wstring();
+    return (re::fs::path(evermore::test::exe_dir()) / name).wstring();
 }
 
 struct Run {
@@ -243,13 +243,15 @@ EVERMORE_TEST(setup_carries_license_texts) {
         LoadLibraryExW(sibling_exe(L"re-evermore-setup.exe").c_str(), nullptr, LOAD_LIBRARY_AS_DATAFILE);
     check(setup != nullptr, "Setup als Datei geladen");
     if (!setup) return;
-    const std::pair<int, std::string_view> texts[] = {
+    const std::pair<int, re::string_view> texts[] = {
         {2002, "Apache License"}, {2003, "keep this notice"}, {2004, "ares team"}, {2005, "SIL OPEN FONT LICENSE"}};
-    for (const auto& [id, needle] : texts) {
+    for (const auto& kv : texts) {
+        const auto& id = kv.first;
+        const auto& needle = kv.second;
         const HRSRC found = FindResourceW(setup, MAKEINTRESOURCEW(id), MAKEINTRESOURCEW(10));  // RT_RCDATA
         const HGLOBAL res = found ? LoadResource(setup, found) : nullptr;
         const char* data = res ? static_cast<const char*>(LockResource(res)) : nullptr;
-        check(data && std::string_view(data, SizeofResource(setup, found)).find(needle) != std::string_view::npos,
+        check(data && re::string_view(data, SizeofResource(setup, found)).find(needle) != re::string_view::npos,
               "Lizenztext " + std::to_string(id) + " im Setup");
     }
     FreeLibrary(setup);
@@ -283,10 +285,9 @@ EVERMORE_TEST_DATA(app_rom_check_europe) {
 
 EVERMORE_TEST_DATA(app_shots_series_like_single_shots) {
     // -shots in einem Lauf liefert dieselben Bilder wie je ein Lauf mit -shot-at, mit Tasten aus -keys @datei.
-    const auto dir =
-        std::filesystem::path(evermore::test::exe_dir()) / ("test-shots-" + std::to_string(GetCurrentProcessId()));
+    const auto dir = re::fs::path(evermore::test::exe_dir()) / ("test-shots-" + std::to_string(GetCurrentProcessId()));
     std::error_code ec;
-    std::filesystem::create_directories(dir, ec);
+    re::fs::create_directories(dir, ec);
     std::ofstream(dir / "keys.txt") << "2152:Enter:2\n2300:Up\n2310:S\n";
     const std::wstring common = L"-rom \"" + evermore::test::rom_file(rom_dir).wstring() + L"\" -keys \"@" +
                                 (dir / "keys.txt").wstring() + L"\" ";
@@ -307,14 +308,14 @@ EVERMORE_TEST_DATA(app_shots_series_like_single_shots) {
         pictures.push_back(a);
     }
     check(pictures[0].pixels != pictures[1].pixels, "die beiden Bilder sind verschieden");
-    std::filesystem::remove_all(dir, ec);
+    re::fs::remove_all(dir, ec);
 }
 
 EVERMORE_TEST_DATA(app_shots_never_skip_or_go_back) {
     const auto dir =
-        std::filesystem::path(evermore::test::exe_dir()) / ("test-shot-skip-" + std::to_string(GetCurrentProcessId()));
+        re::fs::path(evermore::test::exe_dir()) / ("test-shot-skip-" + std::to_string(GetCurrentProcessId()));
     std::error_code ec;
-    std::filesystem::create_directories(dir, ec);
+    re::fs::create_directories(dir, ec);
     const std::wstring common = L"-rom \"" + evermore::test::rom_file(rom_dir).wstring() + L"\" ";
     const auto shot = [&](const std::wstring& args, const wchar_t* name) {
         return run_engine(common + args + L" -shot \"" + (dir / name).wstring() + L"\"", kChildLimitMs).exit_code;
@@ -328,11 +329,11 @@ EVERMORE_TEST_DATA(app_shots_never_skip_or_go_back) {
               load_bmp((dir / "series-1900.bmp").wstring(), series) && skipped.pixels == plain.pixels &&
               series.pixels == plain.pixels,
           "-skipintro on ändert -shot-at und -shots nicht");
-    check(shot(L"-goto 2000 -shot-at 1000", L"back.bmp") == 1 && !std::filesystem::exists(dir / "back.bmp"),
+    check(shot(L"-goto 2000 -shot-at 1000", L"back.bmp") == 1 && !re::fs::exists(dir / "back.bmp"),
           "-shot-at vor dem Stand: Exitcode 1, keine Datei");
-    check(shot(L"-goto 2000 -shots 1000,2100", L"backs.bmp") == 1 && !std::filesystem::exists(dir / "backs-1000.bmp"),
+    check(shot(L"-goto 2000 -shots 1000,2100", L"backs.bmp") == 1 && !re::fs::exists(dir / "backs-1000.bmp"),
           "-shots mit Ziel vor dem Stand: Exitcode 1, kein Bild unter dieser Nummer");
-    std::filesystem::remove_all(dir, ec);
+    re::fs::remove_all(dir, ec);
 }
 
 EVERMORE_TEST_DATA(app_goto_then_runs_in_window) {

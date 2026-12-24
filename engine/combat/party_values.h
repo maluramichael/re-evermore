@@ -4,12 +4,13 @@
 // Munition und Rüstung. Reine Funktion: die Szene liest den Zustand, ruft sie und schreibt die Sätze ($0A26, $0A70).
 #include <array>
 #include <cstdint>
-#include <optional>
+#include "re/optional.h"
 
 #include "combat/data.h"
 #include "combat/rules.h"
 
-namespace evermore::combat {
+namespace evermore {
+namespace combat {
 
 struct PartyGear {
     std::uint16_t level = 0;  // $0A50 bzw. $0A9A
@@ -25,9 +26,10 @@ struct PartyGear {
 
 struct PartyValues {
     std::uint16_t max_hp = 0, attack = 0, defense = 0, magic_defense = 0, hit = 0, evade = 0;
-    std::optional<std::uint16_t> butt_power;  // $146A: Kolbenschlag, nur mit der Bazooka
+    re::optional<std::uint16_t> butt_power;  // $146A: Kolbenschlag, nur mit der Bazooka
 };
 
 PartyValues party_values(PartyMember who, const PartyGear& gear, const CombatRom& rom);
 
-}  // namespace evermore::combat
+}  // namespace combat
+}  // namespace evermore

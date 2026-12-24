@@ -6,15 +6,16 @@
 #include <array>
 #include <cstdint>
 #include <fstream>
-#include <string_view>
 #include <system_error>
 #include "core/format.h"
+#include "re/string_view.h"
 
 #include "gfx/png.h"
 #include "gfx/ppu_dump.h"
 #include "gfx/ppu_render.h"
 
-namespace evermore::test {
+namespace evermore {
+namespace test {
 namespace {
 
 // Benannte Abweichungen an Pflicht-Prüfpunkten, je mit Grund: Speicherbereiche (Byteadressen bzw. Farbindizes,
@@ -24,30 +25,30 @@ struct Allowed {
     enum class Where : std::uint8_t { Vram, Cgram, Oam } where;
     int first_cp, last_cp;  // Prüfpunktnummern
     std::size_t from, to;
-    std::string_view why;
+    re::string_view why;
 };
-constexpr std::string_view kWhyBolt =
+constexpr re::string_view kWhyBolt =
     "Blitz der Titelszene: Form, Größe und welche Zeichen er aufdeckt zieht das Original aus dem Zufall, den es in der "
     "Leerlaufschleife weiterdreht, so oft die Rechenzeit reicht; mit dem Zufall des Mitschnitts ist die Szene Takt für "
     "Takt gleich (tests/test_title.cpp, set_rng_source)";
-constexpr std::string_view kWhyTitlePhase =
+constexpr re::string_view kWhyTitlePhase =
     "animierte Zeichen der Titelkarte: nach START zählt der Tastendruck, der Ablauf hat bis dahin aber die Takte mehr "
     "gerechnet, die das Original verloren hat (Ruckler, docs/plan.md), die Animation steht in einer anderen Phase; ab "
     "der Namenseingabe unsichtbare Reste";
-constexpr std::string_view kWhyTitleRemnant =
+constexpr re::string_view kWhyTitleRemnant =
     "Zeichen der Titelkarte in der Phase von kWhyTitlePhase, die der Vorspann nie überschreibt: an jedem Prüfpunkt ab "
     "21 dieselben 72 Byte wie an Prüfpunkt 20, im Original wie im Ablauf (EVERMORE_E2E_DUMP); das Bild ist gleich";
-constexpr std::string_view kWhyIntroBolt =
+constexpr re::string_view kWhyIntroBolt =
     "Blitze auf Karte 70 (ab Bild 13552): ihre Form zieht das Original aus dem Zufall der Leerlaufschleife; davon "
     "hängen die Plätze der Sprite-Zeichen, die Reste in unbenutzten Plätzen und die hohen OAM-Bits hinter dem letzten "
     "Eintrag ab, dazu über das Beben die Zeile 3 der Tilemaps BG1/BG2 (Spaltenpuffer $0900/$0940, außerhalb des "
     "Bildes). Mit dem Zufall des Originals ist alles gleich (tests/test_intro.cpp, set_bolt_rng)";
-constexpr std::string_view kWhyColumnBuffer =
+constexpr re::string_view kWhyColumnBuffer =
     "Spaltenpuffer $0900 (Tilemap-Zeile 3): das Original schreibt dort im Vorspann zwischen Prüfpunkt 58 und 59 $E800 "
     "und behält den Wert bis in den Dschungel; im Ablauf steht dort in den Abzügen ab Prüfpunkt 72 $2A2A (wie im "
     "Original bis 58), und an 112 bis 122 landen diese Wörter in der Tilemap. Welcher Schreibzugriff dem Ablauf fehlt "
     "und ob er mit den Blitzen zusammenhängt, ist nicht nachgewiesen; das Bild ist gleich";
-constexpr std::string_view kWhyFlightRemnant =
+constexpr re::string_view kWhyFlightRemnant =
     "Sprite-Plätze von Karte 70, die der Flug nicht belegt: dieselben Bytes wie an Prüfpunkt 101 (Blitze und Kampf), "
     "im Original wie im Ablauf unverändert (EVERMORE_E2E_DUMP); alles, was der Flug schreibt, ist gleich";
 constexpr std::array<Allowed, 31> kE2eAllowed = {{
@@ -92,7 +93,7 @@ constexpr std::array<Allowed, 31> kE2eAllowed = {{
 struct AllowedPixels {
     int cp;
     int x0, y0, x1, y1;
-    std::string_view why;
+    re::string_view why;
 };
 constexpr std::array<AllowedPixels, 3> kE2eAllowedPixels = {{
     {12, 88, 40, 208, 160, kWhyBolt},         // Blitz und der Schriftzug, den er gerade aufdeckt
@@ -141,7 +142,7 @@ void diff_seq(Diff& d, const char* what, Allowed::Where where, int cp, const A& 
 // Register am Bildanfang, die das Bild bestimmen (" Register INIDISP 0E statt 0F").
 void diff_regs(Diff& d, const PpuRegs& g, const PpuRegs& w) {
     std::string out;
-    const auto one = [&out](std::string_view name, int got, int want) {
+    const auto one = [&out](re::string_view name, int got, int want) {
         if (got != want) out += evermore::format(" {} {:X} statt {:X}", name, got, want);
     };
     one("INIDISP", g.inidisp, w.inidisp);
@@ -193,12 +194,12 @@ bool dump_memory() {
     return GetEnvironmentVariableA("EVERMORE_E2E_DUMP", v, sizeof(v)) > 0 && v[0] == '1';
 }
 
-void write_bytes(const std::filesystem::path& path, evermore::span<const std::byte> bytes) {
+void write_bytes(const re::fs::path& path, evermore::span<const unsigned char> bytes) {
     std::ofstream out(path, std::ios::binary);
     out.write(reinterpret_cast<const char*>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
 }
 
-Result compare(const PpuState& got, const Checkpoint& c, const std::filesystem::path& out_dir) {
+Result compare(const PpuState& got, const Checkpoint& c, const re::fs::path& out_dir) {
     Result r;
     Image want;
     PpuState dump;
@@ -219,16 +220,17 @@ Result compare(const PpuState& got, const Checkpoint& c, const std::filesystem::
     diff_seq(r.memory, "VRAM", Allowed::Where::Vram, c.number, got.vram, dump.vram, dump.vram.size());
     diff_seq(r.memory, "CGRAM", Allowed::Where::Cgram, c.number, got.cgram, dump.cgram, dump.cgram.size());
     diff_seq(r.memory, "OAM", Allowed::Where::Oam, c.number, got.oam, dump.oam, dump.oam.size());
-    const std::filesystem::path base = out_dir / c.dir.filename();
+    const re::fs::path base = out_dir / c.dir.filename();
     std::error_code ec;
-    if (r.bad_pixels != 0 || dump_memory()) std::filesystem::create_directories(out_dir, ec);
-    if (r.bad_pixels != 0 || dump_memory()) save_png(img, std::filesystem::path(base).concat(".png").wstring());
+    if (r.bad_pixels != 0 || dump_memory()) re::fs::create_directories(out_dir, ec);
+    if (r.bad_pixels != 0 || dump_memory()) save_png(img, re::fs::path(base).concat(".png").wstring());
     if (dump_memory()) {
-        write_bytes(std::filesystem::path(base).concat(".vram"), evermore::as_bytes(evermore::span(got.vram)));
-        write_bytes(std::filesystem::path(base).concat(".cgram"), evermore::as_bytes(evermore::span(got.cgram)));
-        write_bytes(std::filesystem::path(base).concat(".oam"), evermore::as_bytes(evermore::span(got.oam)));
+        write_bytes(re::fs::path(base).concat(".vram"), evermore::as_bytes(evermore::make_span(got.vram)));
+        write_bytes(re::fs::path(base).concat(".cgram"), evermore::as_bytes(evermore::make_span(got.cgram)));
+        write_bytes(re::fs::path(base).concat(".oam"), evermore::as_bytes(evermore::make_span(got.oam)));
     }
     return r;
 }
 
-}  // namespace evermore::test
+}  // namespace test
+}  // namespace evermore

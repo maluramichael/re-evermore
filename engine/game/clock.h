@@ -6,7 +6,8 @@
 
 #include "debug/debug_keys.h"
 
-namespace evermore::game {
+namespace evermore {
+namespace game {
 
 constexpr int kDefaultLogicHz = 60;
 constexpr int kPalLogicHz = 50;
@@ -52,4 +53,5 @@ private:
 #endif
 };
 
-}  // namespace evermore::game
+}  // namespace game
+}  // namespace evermore

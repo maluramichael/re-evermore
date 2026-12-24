@@ -5,7 +5,8 @@
 // Tests ein Protokoll. Alle Methoden ruft der Logik-Thread, keine wirft im Spieltakt.
 #include "scene/sound_command.h"
 
-namespace evermore::game {
+namespace evermore {
+namespace game {
 
 class SoundSink {
 public:
@@ -24,4 +25,5 @@ public:
     virtual void step(bool hushed) = 0;
 };
 
-}  // namespace evermore::game
+}  // namespace game
+}  // namespace evermore

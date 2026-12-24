@@ -5,23 +5,24 @@
 // Zustand der Entwicklerwerkzeuge, nicht des Spiels: nichts davon gelangt in Szenen oder PpuState.
 #include <array>
 #include <cstdint>
-#include <filesystem>
-#include <optional>
 #include <string>
 #include <vector>
+#include "re/filesystem.h"
+#include "re/optional.h"
 
 #include "debug/debug_keys.h"
 #include "game/devstate.h"
 #include "game/flow.h"
 #include "gfx/image.h"
 
-namespace evermore::game {
+namespace evermore {
+namespace game {
 
 struct SlotRecord {
-    std::optional<Snapshot> memory;  // im Speicher dieses Laufs: lädt sofort
-    bool file = false;               // Platzdatei vorhanden (Kopf lesbar)
-    std::string start;               // Start des Ablaufs, zu dem der Platz gehört
-    std::string rom;                 // SHA1 der ROM, mit der gespielt wurde
+    re::optional<Snapshot> memory;  // im Speicher dieses Laufs: lädt sofort
+    bool file = false;              // Platzdatei vorhanden (Kopf lesbar)
+    std::string start;              // Start des Ablaufs, zu dem der Platz gehört
+    std::string rom;                // SHA1 der ROM, mit der gespielt wurde
     DevStateMeta meta;
     std::size_t ticks = 0;  // Logikbilder seit dem Start
     Image preview;          // halbe Bildgröße; leer: keins
@@ -35,14 +36,14 @@ enum class SlotErase : std::uint8_t { Erased, Empty, Failed };
 
 // Öffnet eine Platzdatei zum Nachspielen und prüft Kopf, ROM und Start (Plätze und -load, game/startup.h); die
 // Eingaben liest reader danach in Portionen (Broken kann dann noch beim Lesen der Läufe kommen).
-SlotFile open_devstate(const std::filesystem::path& file, const std::string& rom, const std::string& start,
+SlotFile open_devstate(const re::fs::path& file, const std::string& rom, const std::string& start,
                        DevStateReader& reader);
 
 class DevSlots {
 public:
     // dir leer: Plätze nur im Speicher. start: Start dieses Laufs (boot, room 49, checkpoint ...). rom: SHA1 der
     // geladenen ROM; Plätze einer anderen ROM sind sichtbar, aber nicht ladbar.
-    DevSlots(std::filesystem::path dir, std::string start, std::string rom);
+    DevSlots(re::fs::path dir, std::string start, std::string rom);
 
     const SlotRecord& at(int slot) const;
     const std::string& start() const { return start_; }
@@ -66,7 +67,7 @@ private:
     SlotRecord& rec(int slot);
     void scan(int slot);
 
-    std::filesystem::path dir_;
+    re::fs::path dir_;
     std::string start_;
     std::string rom_;
     std::array<SlotRecord, debug::kDevSlots> slots_;
@@ -82,4 +83,5 @@ std::string slot_label(int slot, const SlotRecord& r);
 // Angaben zum gewählten Platz im Menü; start und rom: die dieses Laufs (fremde werden genannt).
 std::vector<std::string> slot_details(const SlotRecord& r, const std::string& start, const std::string& rom);
 
-}  // namespace evermore::game
+}  // namespace game
+}  // namespace evermore

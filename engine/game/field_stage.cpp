@@ -1,4 +1,5 @@
 #include "game/field_stage.h"
+#include "re/cpp17.h"
 
 #include <algorithm>
 #include <string>
@@ -17,7 +18,8 @@
 #include "script/memory.h"
 #include "sprite/actor.h"
 
-namespace evermore::game {
+namespace evermore {
+namespace game {
 namespace {
 
 constexpr int kCellPixels = 16;
@@ -25,7 +27,7 @@ constexpr int kCellPixels = 16;
 // zu 16 Pixeln nach, schneller darf die Kamera nicht fahren.
 constexpr int kScrollSpeed = 2;
 constexpr int kFastScrollSpeed = 8;
-static_assert(kFastScrollSpeed <= kCellPixels);
+static_assert(kFastScrollSpeed <= kCellPixels, "kFastScrollSpeed <= kCellPixels");
 
 // WRAM des Spiels (Bank $7E, Versatz im Abzug), wie tests/test_field.cpp.
 // Spielerfigur ($0F44) und Liste der laufenden Ereignisskripte ($2F28, 0 = keins): ohne Skript steuert der Spieler
@@ -52,7 +54,7 @@ MapHandover from_dump(const GameData& data, const Room& room, evermore::span<con
 }
 
 int clamp_camera(int v, int cells, int view) {
-    return std::clamp(v, 0, std::max(0, cells * kCellPixels - view));
+    return re::clamp(v, 0, std::max(0, cells * kCellPixels - view));
 }
 
 }  // namespace
@@ -62,7 +64,7 @@ FieldStage::FieldStage(const Room& room, const Start& start) : frame_(start.firs
     field.set_camera(clamp_camera(start.camera_x, room.width, kSnesWidth),
                      clamp_camera(start.camera_y, room.height, kSnesHeight));
     FieldSnes out(field);
-    view_.emplace(View{&room, std::move(field), std::move(out), std::nullopt, PpuState{}});
+    view_.emplace(View{&room, std::move(field), std::move(out), re::nullopt, PpuState{}});
     view_->out.fill(view_->field);
     compose_view();
 }
@@ -83,7 +85,8 @@ FieldStage::FieldStage(const GameData& data, const Room& room, int frame, evermo
         return;
     }
     Field field = restored_field(room, wram);
-    if (const Field::Hud boy = boy_hud(wram); boy.on) field.hud = boy;
+    const Field::Hud boy = boy_hud(wram);
+    if (boy.on) field.hud = boy;
     start_.camera_x = field.camera_x();
     start_.camera_y = field.camera_y();
     // Zeichen wie im Abzug: dort liegen neben den Grafikslots der Karte auch Vorspann-Texte und Figurengrafik, die
@@ -163,7 +166,8 @@ void FieldStage::step(std::uint16_t buttons) {
                 base_ = std::move(c);
                 inputs_.clear();
             }
-        if (const std::string& e = play_->script().gap(); !e.empty() && !logged_) {
+        const std::string& e = play_->script().gap();
+        if (!e.empty() && !logged_) {
             log_line("Karte: Lücke im Skript in Bild " + std::to_string(frame_) + ": " + e);
             logged_ = true;
         }
@@ -216,17 +220,17 @@ std::shared_ptr<const SceneCarry> FieldStage::carry() const {
     return carry_for_retry(*play_);
 }
 
-std::optional<Image> FieldStage::wide_picture(const WideSpec& spec, std::uint8_t hidden_layers) const {
-    if (!play_) return std::nullopt;
+re::optional<Image> FieldStage::wide_picture(const WideSpec& spec, std::uint8_t hidden_layers) const {
+    if (!play_) return re::nullopt;
     if ((play_->ppu().regs.bgmode & 7) == 7) {  // Flug
         const WideLayout flight = wide_layout_within(spec.width, {spec.width, spec.width});
         return render_wide_flight(play_->ppu(), flight, hidden_layers);
     }
-    if (!play_->plain_field()) return std::nullopt;
+    if (!play_->plain_field()) return re::nullopt;
     const Field& f = field();
     const int view_x = static_cast<std::int16_t>(f.camera_x());
     const WideLayout layout = wide_layout_within(spec.width, play_->field_snes().room_around(view_x, f.layer_y[0]));
-    if (layout.width() == kSnesWidth) return std::nullopt;
+    if (layout.width() == kSnesWidth) return re::nullopt;
     const evermore::span<const std::uint8_t> mem = wram();
     WideActors actors;
     actors.rom = entry_->data->rom();
@@ -288,4 +292,5 @@ int FieldStage::song() const {
     return start_.inherited_song;
 }
 
-}  // namespace evermore::game
+}  // namespace game
+}  // namespace evermore

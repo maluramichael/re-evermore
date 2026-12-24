@@ -10,7 +10,8 @@
 #include "scene/script_map.h"
 #include "world/movement.h"
 
-namespace evermore::autopilot {
+namespace evermore {
+namespace autopilot {
 
 constexpr int kMapScale = 2;
 
@@ -24,4 +25,5 @@ std::vector<TriggerArea> map_triggers(const ScriptMap& map, evermore::span<const
 
 Image map_picture(const ScriptMap& map, const MovementTables& tables, evermore::span<const std::uint8_t> rom);
 
-}  // namespace evermore::autopilot
+}  // namespace autopilot
+}  // namespace evermore

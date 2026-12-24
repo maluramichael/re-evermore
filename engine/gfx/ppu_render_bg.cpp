@@ -3,7 +3,8 @@
 
 #include "gfx/ppu_render_internal.h"
 
-namespace evermore::ppu_internal {
+namespace evermore {
+namespace ppu_internal {
 namespace {
 
 // Mosaik waagerecht: innerhalb eines Blocks gilt das erste Pixel (Farbe, Palette, Priorität).
@@ -185,4 +186,5 @@ void PpuRenderer::draw_mode7(const PpuLineConfig& c, const PpuRegs& r, int layer
     }
 }
 
-}  // namespace evermore::ppu_internal
+}  // namespace ppu_internal
+}  // namespace evermore

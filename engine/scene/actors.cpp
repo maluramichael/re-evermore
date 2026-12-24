@@ -532,7 +532,7 @@ void ActorEngine::reset_follow(Vm& vm, std::uint16_t e, std::uint16_t x) {
 }
 
 void ActorEngine::walk_to(Vm& vm, std::uint16_t e, std::uint16_t x, std::uint16_t y, bool direct) {
-    std::optional<std::uint8_t> trail;
+    re::optional<std::uint8_t> trail;
     if (!direct) trail = static_cast<std::uint8_t>(level_at(x, y));
     with_controls(vm, e, [&](ControlBlocks& c, FigureRef& f) { c.walk_to(f, vm.slot(), x, y, trail); });
 }
@@ -758,8 +758,10 @@ void install_look_ops(Vm& vm, ActorEngine* a) {
         return true;
     });
     // Gesichter ($8CE2E0-$8CE302): +$22 = 0 (Norden), 4 (Osten), 8 (Süden), $0C (Westen).
-    for (const auto [op, facing] :
-         {std::pair{0x74, 0x0}, std::pair{0x77, 0x4}, std::pair{0x75, 0x8}, std::pair{0x76, 0xC}}) {
+    for (const auto kv :
+         {std::make_pair(0x74, 0x0), std::make_pair(0x77, 0x4), std::make_pair(0x75, 0x8), std::make_pair(0x76, 0xC)}) {
+        const auto& op = kv.first;
+        const auto& facing = kv.second;
         vm.set_op(static_cast<std::uint8_t>(op), [facing](Vm& v) {
             v.w16(v.expr() + kFacing, static_cast<std::uint16_t>(facing));
             return true;

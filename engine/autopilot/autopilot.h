@@ -6,22 +6,23 @@
 //
 // Rot wird der Lauf, wenn ein Ziel in seiner Zeitgrenze nicht erreicht ist, eine Skript-VM anhält oder die Engine
 // einen Zweig ohne Nachbau meldet (auch den Tontreiber: der Tonchip rechnet stumm mit).
-#include <filesystem>
 #include <functional>
 #include <string>
 #include <vector>
 #include "core/span.h"
+#include "re/filesystem.h"
 
 #include "game/game.h"
 #include "game/game_data.h"
 #include "gfx/image.h"
 
-namespace evermore::autopilot {
+namespace evermore {
+namespace autopilot {
 
 struct Result;
 
 struct Options {
-    std::filesystem::path route;  // Ordner mit NN_name.route (route.h)
+    re::fs::path route;  // Ordner mit NN_name.route (route.h)
     bool god_mode = false;
     int logic_hz = 60;
     int last_section = 0;  // nur die ersten so vielen Abschnitte spielen, 0 = alle
@@ -58,9 +59,10 @@ struct Result {
 
 // Die Route neben dem Programm: <ordner>/playthrough, sonst tests/playthrough des Repos, wenn ordner dessen
 // .local/bin ist. Leer, wenn keine von beiden da ist.
-std::filesystem::path default_route(const std::filesystem::path& exe_folder);
+re::fs::path default_route(const re::fs::path& exe_folder);
 
 // data muss mit leerem Spielstand geladen sein: die Route beginnt ein neues Spiel.
 Result play(const game::GameData& data, const Options& options);
 
-}  // namespace evermore::autopilot
+}  // namespace autopilot
+}  // namespace evermore

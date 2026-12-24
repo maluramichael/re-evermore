@@ -15,7 +15,8 @@
 #include <cstdint>
 #include <functional>
 
-namespace evermore::debug {
+namespace evermore {
+namespace debug {
 
 // Ebenen als Bits wie im TM-Register ($212C): so kann der Renderer sie direkt ausmaskieren.
 constexpr std::uint8_t kLayerBg1 = 0x01;
@@ -76,4 +77,5 @@ private:
     int menu_key_ = kDefaultMenuKey;
 };
 
-}  // namespace evermore::debug
+}  // namespace debug
+}  // namespace evermore

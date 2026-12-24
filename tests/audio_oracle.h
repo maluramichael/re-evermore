@@ -10,15 +10,16 @@
 #include <functional>
 #include <map>
 #include <memory>
-#include <optional>
 #include <string>
 #include <vector>
+#include "re/optional.h"
 
 #include "audio/apu.h"
 
 struct Spc;
 
-namespace evermore::test {
+namespace evermore {
+namespace test {
 
 struct ApuDump {
     std::vector<std::uint8_t> aram;  // 64 KiB
@@ -37,7 +38,7 @@ struct PortWrite {
     std::uint8_t value = 0;
 };
 // Eine Zeile des Port-Protokolls ("... port=P value=V mc=M target=T spccycle=S"), sonst nichts.
-std::optional<PortWrite> parse_port_line(const std::string& line);
+re::optional<PortWrite> parse_port_line(const std::string& line);
 std::vector<PortWrite> load_port_log(const std::string& path);
 
 // Zustand eines Abzugs (Ton-RAM, DSP-Register und -Innenzustand, Timer, Ports) in eine APU übernehmen. Die
@@ -84,4 +85,5 @@ public:
     std::function<void(char, std::uint16_t)> on_access;
 };
 
-}  // namespace evermore::test
+}  // namespace test
+}  // namespace evermore

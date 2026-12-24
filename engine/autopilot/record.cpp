@@ -12,7 +12,8 @@
 #include "game/game_audio.h"
 #include "platform/display.h"
 
-namespace evermore::autopilot {
+namespace evermore {
+namespace autopilot {
 
 Image record_picture(const Image& picture, const std::string& caption) {
     const Rect middle = display_rect(kWide16By9, kSnesHeight, picture.width, picture.height, 1.0f);
@@ -21,7 +22,7 @@ Image record_picture(const Image& picture, const std::string& caption) {
     return img;
 }
 
-Result record(const game::GameData& data, Options options, const std::filesystem::path& file, const WideSpec& wide) {
+Result record(const game::GameData& data, Options options, const re::fs::path& file, const WideSpec& wide) {
     const int hz = options.logic_hz;
     re::VideoFormat format;
     format.width = kWide16By9;
@@ -59,4 +60,5 @@ Result record(const game::GameData& data, Options options, const std::filesystem
     return result;
 }
 
-}  // namespace evermore::autopilot
+}  // namespace autopilot
+}  // namespace evermore

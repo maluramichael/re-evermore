@@ -16,11 +16,11 @@ std::wstring exe_path() {
     std::uint32_t size = 0;
     _NSGetExecutablePath(nullptr, &size);  // liefert die nötige Größe samt 0
     std::string buf(size, '\0');
-    if (_NSGetExecutablePath(buf.data(), &size) != 0) return {};
+    if (_NSGetExecutablePath(&buf[0], &size) != 0) return {};
     buf.resize(buf.find('\0'));
     std::error_code ec;
-    const std::filesystem::path real = std::filesystem::canonical(buf, ec);  // Verknüpfungen und ".." auflösen
-    return widen((ec ? std::filesystem::path(buf) : real).string());
+    const re::fs::path real = re::fs::canonical(buf, ec);  // Verknüpfungen und ".." auflösen
+    return widen((ec ? re::fs::path(buf) : real).string());
 }
 
 std::wstring exe_dir() {
@@ -34,11 +34,11 @@ std::wstring environment_variable(const wchar_t* name) {
     return v ? widen(v) : std::wstring();
 }
 
-std::optional<std::uint64_t> file_bytes(const std::filesystem::path& path) {
+re::optional<std::uint64_t> file_bytes(const re::fs::path& path) {
     std::error_code ec;
-    if (!std::filesystem::is_regular_file(path, ec) || ec) return std::nullopt;
-    const std::uintmax_t n = std::filesystem::file_size(path, ec);
-    if (ec) return std::nullopt;
+    if (!re::fs::is_regular_file(path, ec) || ec) return re::nullopt;
+    const std::uintmax_t n = re::fs::file_size(path, ec);
+    if (ec) return re::nullopt;
     return static_cast<std::uint64_t>(n);
 }
 
@@ -50,10 +50,10 @@ void wait_for_message(int ms) {
     std::this_thread::sleep_for(std::chrono::milliseconds(ms));
 }
 
-std::optional<std::vector<std::wstring>> command_line_args() {
+re::optional<std::vector<std::wstring>> command_line_args() {
     const int argc = *_NSGetArgc();
     char** argv = *_NSGetArgv();
-    if (!argv) return std::nullopt;
+    if (!argv) return re::nullopt;
     std::vector<std::wstring> args;
     for (int i = 1; i < argc; ++i) args.push_back(widen(argv[i]));
     return args;

@@ -9,7 +9,8 @@
 #include "core/log.h"
 #include "game/scene_carry.h"
 
-namespace evermore::game {
+namespace evermore {
+namespace game {
 namespace {
 
 // Das erste schwarze Bild der Namenseingabe ist schon die Zwangsaustastung des Laders von Karte 49: im Orakel
@@ -27,7 +28,7 @@ std::vector<std::uint8_t> start_memory(const GameData& data, const SceneCarry* c
 }  // namespace
 
 IntroStage::IntroStage(const GameData& data, int first_frame, int inherited_song, const PpuState& before,
-                       std::shared_ptr<const SceneCarry> carry, std::optional<SaveSlot> slot)
+                       std::shared_ptr<const SceneCarry> carry, re::optional<SaveSlot> slot)
     : data_(data),
       first_frame_(first_frame),
       inherited_song_(inherited_song),
@@ -53,7 +54,8 @@ void IntroStage::step(std::uint16_t buttons) {
     // Ton geht über song() an den Ablauf.
     advance(buttons);
     inputs_.push_back(buttons);
-    if (const std::string& e = scene_->script().error; !e.empty() && !logged_)
+    const std::string& e = scene_->script().error;
+    if (!e.empty() && !logged_)
         log_line("Vorspann: Nachbau endet in Bild " + std::to_string(scene_->frame()) + ": " + e);
     logged_ = !scene_->script().error.empty();
 }
@@ -103,4 +105,5 @@ std::unique_ptr<Scene> IntroStage::clone() const {
     return copy;
 }
 
-}  // namespace evermore::game
+}  // namespace game
+}  // namespace evermore

@@ -3,10 +3,10 @@
 // laufenden Szene (Lage, Figuren, Ring, Skripte) und schreibt nie etwas hinein. Die Tasten bringt der Aufrufer ins
 // Spiel (autopilot.h).
 #include <cstdint>
-#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
+#include "re/optional.h"
 
 #include "autopilot/pathfind.h"
 #include "autopilot/route.h"
@@ -16,7 +16,8 @@
 #include "scene/script_map.h"
 #include "world/movement.h"
 
-namespace evermore::autopilot {
+namespace evermore {
+namespace autopilot {
 
 class Pilot {
 public:
@@ -27,13 +28,13 @@ public:
     // Neues Ziel: alles Gemerkte fällt.
     void begin(const Goal& goal);
     // Tasten für das nächste Bild; leer: das Ziel ist erreicht.
-    std::optional<std::uint16_t> drive(const game::Flow& flow);
+    re::optional<std::uint16_t> drive(const game::Flow& flow);
     // Das Ziel ist so nicht erreichbar (z. B. falscher Name steht schon da), leer: nichts.
     const std::string& failure() const { return failure_; }
     // Wegmarke mitten in einem Ziel (eine Seite des Rings steht), einmal abzuholen; leer: keine.
     std::string take_picture() { return std::exchange(picture_, {}); }
     // Bild der begehbaren Fläche der Karte (mapshot); leer ohne Karte mit Spielerfigur.
-    std::optional<Image> map_image(const game::Flow& flow);
+    re::optional<Image> map_image(const game::Flow& flow);
     // Die Auslöser der Karte mit ihren Nummern für goto exit|object, je eine Zeile.
     std::string triggers(const game::Flow& flow) const;
     // Gilt die Bedingung jetzt? (control und frames zählen über mehrere Bilder, siehe drive.)
@@ -42,26 +43,26 @@ public:
 private:
     // Taste antippen: kurz halten, dann loslassen, bevor neu entschieden wird.
     void tap(std::uint16_t buttons, int rest);
-    std::optional<std::uint16_t> tapping();
+    re::optional<std::uint16_t> tapping();
     bool reached(const Condition& c, const game::Flow& flow);
 
-    std::optional<std::uint16_t> name_entry(const game::Flow& flow);
-    std::optional<std::uint16_t> walk(const game::Flow& flow);
-    std::optional<std::uint16_t> go(const game::Flow& flow);
+    re::optional<std::uint16_t> name_entry(const game::Flow& flow);
+    re::optional<std::uint16_t> walk(const game::Flow& flow);
+    re::optional<std::uint16_t> go(const game::Flow& flow);
     // goto exit|object: das Ziel aus dem Auslöser der Karte, die erste Zelle mit Weg; false ohne.
     bool aim_at_trigger(const ScriptMap& map, std::uint16_t player);
     bool plan(const ScriptMap& map, std::uint16_t player, Point to);
     // Steht die Figur auf dieser Ebene an der Stelle frei?
     bool free_at(const ScriptMap& map, std::uint16_t player, Point at);
-    std::optional<std::uint16_t> ring(const game::Flow& flow);
-    std::optional<std::uint16_t> weapon(const game::Flow& flow);
-    std::optional<std::uint16_t> fight(const game::Flow& flow);
+    re::optional<std::uint16_t> ring(const game::Flow& flow);
+    re::optional<std::uint16_t> weapon(const game::Flow& flow);
+    re::optional<std::uint16_t> fight(const game::Flow& flow);
     // Schusswaffe: auf eine Linie mit dem Gegner; Nahkampf: bei voller Leiste heran, sonst Abstand.
     std::uint16_t shoot(const ScriptMap& map, std::uint16_t player, Point enemy);
     std::uint16_t strike(const ScriptMap& map, std::uint16_t player, std::uint16_t target, Point enemy);
     std::uint16_t dodge(const ScriptMap& map, std::uint16_t player, Point enemy, Point step);
     // Nächste Tasten auf dem Weg zu to, neu gesucht, wenn das Ziel wandert oder die Figur steht; leer: kein Weg.
-    std::optional<std::uint16_t> follow(const ScriptMap& map, std::uint16_t player, Point to);
+    re::optional<std::uint16_t> follow(const ScriptMap& map, std::uint16_t player, Point to);
     // Im offenen Ring zum Eintrag mit diesem Parameter in der Ringart kind drehen; true, wenn er gewählt ist.
     bool turn_to(const ScriptMap& map, menu::RingKind kind, std::uint16_t parameter);
     // Läuft die Figur nicht vom Fleck, kurz quer ausweichen.
@@ -85,11 +86,12 @@ private:
     std::vector<Point> path_;
     std::size_t path_at_ = 0;
     int go_still_ = 0, path_age_ = 0, turn_ = 0;
-    std::optional<MovementTables> tables_;
+    re::optional<MovementTables> tables_;
     // ring, weapon
     int phase_ = 0, inside_ = 0, pages_ = 0, lost_ = 0;
     int since_shot_ = 0;            // fight
     int health_ = 0, stalled_ = 0;  // fight: Lebenspunkte aller Gegner und seit wann sie stehen
 };
 
-}  // namespace evermore::autopilot
+}  // namespace autopilot
+}  // namespace evermore

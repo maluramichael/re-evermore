@@ -3,7 +3,8 @@
 #include <algorithm>
 #include <iterator>
 
-namespace evermore::audio {
+namespace evermore {
+namespace audio {
 
 std::uint64_t port_visible_at(std::uint64_t& spc_pos, double target) {
     // Aufholen in Schritten von 2 bis last, ohne Schleife (target kann weit voraus liegen).
@@ -178,4 +179,5 @@ void Apu::io_write(std::uint16_t a, std::uint8_t v) {
     }
 }
 
-}  // namespace evermore::audio
+}  // namespace audio
+}  // namespace evermore

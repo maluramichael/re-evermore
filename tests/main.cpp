@@ -20,18 +20,19 @@
 #include <cstdlib>
 #include <cwchar>
 #include <exception>
-#include <filesystem>
 #include <map>
 #include <string>
 #include <utility>
 #include <vector>
+#include "re/filesystem.h"
 
 #include "check.h"
 #include "platform/win32_util.h"
 #include "re/leak_check.h"
 #include "support.h"
 
-namespace evermore::test {
+namespace evermore {
+namespace test {
 namespace {
 int g_failures = 0;
 bool g_skip = false;
@@ -51,11 +52,11 @@ std::string json_escape(const std::string& s) {
 
 // Im ANSI-Zeichensatz wie rom_dir (tests/support.h), damit Tests beides zusammensetzen können.
 std::string exe_dir() {
-    return std::filesystem::path(evermore::exe_dir()).string();
+    return re::fs::path(evermore::exe_dir()).string();
 }
 
 std::string results_file() {
-    return (std::filesystem::path(exe_dir()) / "test-results.json").string();
+    return (re::fs::path(exe_dir()) / "test-results.json").string();
 }
 
 namespace {
@@ -98,7 +99,8 @@ void progress(const std::string& key, long long done, long long total) {
     std::printf("     Fortschritt %s: %lld von %lld\n", key.c_str(), done, total);
 }
 
-}  // namespace evermore::test
+}  // namespace test
+}  // namespace evermore
 
 #ifdef _WIN32
 // Harte Speichergrenze für den Testlauf (Job Object, gilt auch für gestartete Kindprozesse): Ein Test hat einmal
@@ -106,8 +108,8 @@ void progress(const std::string& key, long long done, long long total) {
 // Job lebt bis zum Prozessende, der Griff wird absichtlich nicht geschlossen.
 void limit_test_memory() {
     std::size_t mb = 4096;
-    if (const std::wstring v = evermore::environment_variable(L"EVERMORE_TEST_MEM_MB"); !v.empty())
-        mb = static_cast<std::size_t>(std::wcstoull(v.c_str(), nullptr, 10));
+    const std::wstring v = evermore::environment_variable(L"EVERMORE_TEST_MEM_MB");
+    if (!v.empty()) mb = static_cast<std::size_t>(std::wcstoull(v.c_str(), nullptr, 10));
     HANDLE job = CreateJobObjectW(nullptr, nullptr);
     if (!job || mb == 0) return;
     JOBOBJECT_EXTENDED_LIMIT_INFORMATION info{};
@@ -192,7 +194,7 @@ int main(int argc, char** argv) {
     const std::string filter = argc > 2 ? argv[2] : "";
     // ROM vorhanden? Ohne sie laufen nur die Fälle, die keine brauchen (EVERMORE_TEST_DATA, check.h).
     std::error_code have_ec;
-    const bool have_data = std::filesystem::is_regular_file(rom_file(game), have_ec);
+    const bool have_data = re::fs::is_regular_file(rom_file(game), have_ec);
     if (!have_data) std::printf("Keine ROM in %s: Fälle mit ROM-Daten werden übersprungen\n", game.c_str());
     std::vector<std::pair<std::string, bool>> cases;
     std::vector<std::string> skipped;

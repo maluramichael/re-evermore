@@ -9,9 +9,9 @@
 // Zustand liegt im WRAM-Abbild der Szene. Während ihres Zugs im Figurendurchlauf stehen die Felder einer Figur in
 // einem Arbeitsblock (scene/player), sonst im Abbild: FigureRef fasst beides.
 #include <cstdint>
-#include <optional>
 #include <string>
 #include "core/span.h"
+#include "re/optional.h"
 
 #include "scene/player.h"
 #include "sprite/actor_word.h"
@@ -57,7 +57,7 @@ public:
     // $8FAA84 (WALK_REL_BYTE $6E, WALK_REL_SUB $6F, WALK_ABS $73): geradewegs nach (x, y). Mit trail (der Ebene am
     // Ziel) $8FAA33 ($6C, $6D, $9D): auf dem gesuchten Weg dorthin. Das Skript slot kann mit WAIT_DEST darauf warten.
     void walk_to(FigureRef& f, std::uint16_t slot, std::uint16_t x, std::uint16_t y,
-                 std::optional<std::uint8_t> trail = std::nullopt);
+                 re::optional<std::uint8_t> trail = re::nullopt);
     // $8F98AF: Block aus +$6A frei.
     void release(FigureRef& f);
     // $8FA893: Bewegung (+$6C) beenden; wartet ein Skript darauf ($3C1A), bekommt dessen Slot die Bits.

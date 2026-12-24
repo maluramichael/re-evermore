@@ -11,9 +11,11 @@
 #include <thread>
 
 #ifndef _WIN32
-namespace re::sdl {
+namespace re {
+namespace sdl {
 class AudioOutput;
-}
+}  // namespace sdl
+}  // namespace re
 #endif
 
 namespace evermore {

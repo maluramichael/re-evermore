@@ -6,9 +6,9 @@
 //   (mit B gehalten schneller). Entwicklerablauf, im Spiel gibt es sie nicht.
 #include <cstdint>
 #include <memory>
-#include <optional>
 #include <vector>
 #include "core/span.h"
+#include "re/optional.h"
 
 #include "game/game_data.h"
 #include "game/scene.h"
@@ -16,7 +16,8 @@
 #include "scene/field_snes.h"
 #include "scene/script_map.h"
 
-namespace evermore::game {
+namespace evermore {
+namespace game {
 
 // Erste Karte des Vorspanns (kPrologueMap, game_data.h): geladen in Bild 2619, Kamera ab Bild 2732 auf (120, 8),
 // Lied 29 ab Bild 2647 (trace.csv).
@@ -53,7 +54,7 @@ public:
     void step(std::uint16_t buttons) override;
     // NOLINTNEXTLINE(bugprone-unchecked-optional-access): Konstruktoren setzen genau play_ oder view_.
     const PpuState& ppu() const override { return play_ ? play_->ppu() : view_->ppu; }
-    std::optional<Image> wide_picture(const WideSpec& spec, std::uint8_t hidden_layers) const override;
+    re::optional<Image> wide_picture(const WideSpec& spec, std::uint8_t hidden_layers) const override;
     SceneInfo info() const override;
     int song() const override;
     evermore::span<const SoundCommand> sounds() const override;
@@ -105,7 +106,7 @@ private:
         const Room* room = nullptr;
         Field field;
         FieldSnes out;
-        std::optional<PpuState> base;  // nur aus einem Abzug: was die Ansicht nicht schreibt (Register, BG3, OAM)
+        re::optional<PpuState> base;  // nur aus einem Abzug: was die Ansicht nicht schreibt (Register, BG3, OAM)
         PpuState ppu;
     };
 
@@ -115,7 +116,7 @@ private:
     void scroll(std::uint16_t buttons);
     void compose_view();
 
-    std::optional<View> view_;
+    re::optional<View> view_;
     std::shared_ptr<const Entry> entry_;
     std::unique_ptr<ScriptMap> play_;
     std::vector<std::uint16_t> inputs_;  // Tasten je Bild seit dem Eintritt ins Spiel
@@ -125,4 +126,5 @@ private:
     bool logged_ = false;  // Halt der Skript-VM schon im Protokoll
 };
 
-}  // namespace evermore::game
+}  // namespace game
+}  // namespace evermore

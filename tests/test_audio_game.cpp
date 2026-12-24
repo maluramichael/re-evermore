@@ -8,10 +8,10 @@
 
 #include <cmath>
 #include <cstdint>
-#include <filesystem>
 #include <memory>
 #include <string>
 #include <vector>
+#include "re/filesystem.h"
 
 #include "audio/sample_buffer.h"
 #include "audio/sound.h"
@@ -364,8 +364,7 @@ EVERMORE_TEST_DATA(audio_follows_goto_and_load_at_start) {
 EVERMORE_TEST_DATA(audio_follows_load_restart_and_fast_forward) {
     const auto data = evermore::test::game_data(rom_dir);
     if (!data) return check(false, "Europa-ROM geladen");
-    const auto dir =
-        std::filesystem::path(evermore::test::exe_dir()) / ("test-audio-" + std::to_string(GetCurrentProcessId()));
+    const auto dir = re::fs::path(evermore::test::exe_dir()) / ("test-audio-" + std::to_string(GetCurrentProcessId()));
     GameSetup setup = skipping();
     setup.devstate_dir = dir;
     setup.start = "boot";
@@ -412,5 +411,5 @@ EVERMORE_TEST_DATA(audio_follows_load_restart_and_fast_forward) {
     check(quiet && !rig.game->loading() && rig.probe.resets == 2, "währenddessen still, danach Neubeginn");
     rig.expect_song(kTitleSong, "Laden aus der Datei");
     std::error_code ec;
-    std::filesystem::remove_all(dir, ec);
+    re::fs::remove_all(dir, ec);
 }

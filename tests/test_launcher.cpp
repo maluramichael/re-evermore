@@ -8,7 +8,6 @@
 
 #include <algorithm>
 #include <chrono>
-#include <filesystem>
 #include <fstream>
 #include <iterator>
 #include <regex>
@@ -17,6 +16,7 @@
 #include <string>
 #include <utility>
 #include <vector>
+#include "re/filesystem.h"
 
 #include "check.h"
 #include "core/utf8.h"
@@ -56,11 +56,11 @@ constexpr Exempt kIniCovered[] = {
 
 constexpr const char* kPadKeys[] = {"up", "down", "left", "right", "a", "b", "x", "y", "l", "r", "start", "select"};
 
-std::filesystem::path repo() {
-    return std::filesystem::path(__FILE__).parent_path().parent_path();
+re::fs::path repo() {
+    return re::fs::path(__FILE__).parent_path().parent_path();
 }
 
-std::string content(const std::filesystem::path& file) {
+std::string content(const re::fs::path& file) {
     const std::ifstream in(file, std::ios::binary);
     std::ostringstream text;
     text << in.rdbuf();
@@ -80,7 +80,7 @@ std::set<std::string> ini_reads() {
     const std::regex pattern("ini_read(?:_int)?\\((?:[^,()]|\\([^()]*\\))+, L\"([a-z_]+)\", ((?:[^,()]|\\(\\))+)[,)]");
     std::set<std::string> reads;
     for (const char* dir : {"app", "engine"})
-        for (const auto& entry : std::filesystem::recursive_directory_iterator(repo() / dir)) {
+        for (const auto& entry : re::fs::recursive_directory_iterator(repo() / dir)) {
             if (entry.path().extension() != ".cpp") continue;
             const std::string code = content(entry.path());
             for (std::sregex_iterator it(code.begin(), code.end(), pattern), end; it != end; ++it)
@@ -107,7 +107,7 @@ struct Rig {
     ui::BoxView view{launcher::theme()};
     launcher::View named{launcher::theme()};
     launcher::Launcher launcher;
-    std::filesystem::path dir;
+    re::fs::path dir;
 
     static Info attended() {
         Info i = evermore::launcher::info();
@@ -117,8 +117,8 @@ struct Rig {
 
     explicit Rig(const std::string& own_ini = {}, const std::string& engine_ini = {}) : launcher(attended(), named) {
         const auto stamp = std::chrono::steady_clock::now().time_since_epoch().count();
-        dir = std::filesystem::path(evermore::test::exe_dir()) / "launcher-model" / std::to_string(stamp);
-        std::filesystem::create_directories(dir);
+        dir = re::fs::path(evermore::test::exe_dir()) / "launcher-model" / std::to_string(stamp);
+        re::fs::create_directories(dir);
         if (!own_ini.empty()) std::ofstream(dir / "launcher.ini", std::ios::binary) << own_ini;
         if (!engine_ini.empty()) std::ofstream(dir / "evermore.ini", std::ios::binary) << engine_ini;
         named.attach(launcher);
@@ -130,7 +130,7 @@ struct Rig {
     Rig& operator=(Rig&&) = delete;
     ~Rig() {
         std::error_code ec;
-        std::filesystem::remove_all(dir, ec);
+        re::fs::remove_all(dir, ec);
     }
     std::string value(const char* id) const { return launcher.model.value(id); }
 
@@ -235,7 +235,11 @@ EVERMORE_TEST(launcher_passes_developer_switches_and_stores_none_of_the_once_one
                                                           {"-background", "1"},
                                                           {"-godmode", "1"}};
     rig.launcher.set("game_dir", "C:\\Spiele mit Leerzeichen\\");
-    for (const auto& [id, value] : values) check(rig.launcher.set(id, value), std::string("set ") + id);
+    for (const auto& kv : values) {
+        const auto& id = kv.first;
+        const auto& value = kv.second;
+        check(rig.launcher.set(id, value), std::string("set ") + id);
+    }
     const Options o = rig.engine();
     check(o.error.empty(), "no message of the engine: " + narrow(o.error));
     check(o.rom == L"C:\\Spiele mit Leerzeichen\\" && o.room == 3 && o.start == "a\\\"b" && o.goto_frame == 18500 &&

@@ -4,8 +4,8 @@
 #include <algorithm>
 #include <chrono>
 #include <cstdio>
-#include <filesystem>
 #include <string>
+#include "re/filesystem.h"
 
 #include "check.h"
 #include "gfx/image.h"
@@ -47,12 +47,11 @@ EVERMORE_TEST(window_sdl_present_offscreen) {
     // Zum Ansehen: ein echtes Spielbild (vom Autopiloten, falls der Lauf es neben dem Testprogramm abgelegt hat).
     Image real;
     std::string err;
-    if (load_png((std::filesystem::path(evermore::test::exe_dir()) / "autopilot" / "02-labor.png").wstring(), real,
-                 err)) {
+    if (load_png((re::fs::path(evermore::test::exe_dir()) / "autopilot" / "02-labor.png").wstring(), real, err)) {
         w.present(real);
         Image shown;
         if (w.read_back(shown))
-            save_png(shown, (std::filesystem::path(evermore::test::exe_dir()) / "window-sdl-spielbild.png").wstring());
+            save_png(shown, (re::fs::path(evermore::test::exe_dir()) / "window-sdl-spielbild.png").wstring());
         w.present(frame);
         w.read_back(got);
     }
@@ -68,7 +67,7 @@ EVERMORE_TEST(window_sdl_present_offscreen) {
           "Pixelprobe im Bild und schwarzer Rand");
     check(!IsWindowVisible(w.hwnd()), "Testfenster bleibt unsichtbar");
     // Das Fensterbild zum Ansehen neben dem Testprogramm.
-    save_png(got, (std::filesystem::path(evermore::test::exe_dir()) / "window-sdl.png").wstring());
+    save_png(got, (re::fs::path(evermore::test::exe_dir()) / "window-sdl.png").wstring());
 }
 
 EVERMORE_TEST(window_sdl_keys_posted_are_seen_and_released) {

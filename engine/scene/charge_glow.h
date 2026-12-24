@@ -3,8 +3,8 @@
 // Palette alle 16 Durchläufe für acht dunkler; ist die Ladung voll ($0B47 = 15 aus $8FCC00), blitzt sie hell und 14
 // Durchläufe später kommt der Klang. $0B49 merkt, dass die Palette verändert ist.
 #include <cstdint>
-#include <optional>
 #include "core/span.h"
+#include "re/optional.h"
 
 #include "scene/actors.h"
 #include "sprite/sprite_rom.h"
@@ -12,11 +12,11 @@
 namespace evermore {
 
 struct ChargeGlow {
-    bool full_sound = false;               // Klang $18 ($8F9590, $8C8662)
-    std::optional<ObjColorUpload> colors;  // neue Farben 1-15 der OBJ-Zeile 6 (Junge) bzw. 7 (Hund)
+    bool full_sound = false;              // Klang $18 ($8F9590, $8C8662)
+    re::optional<ObjColorUpload> colors;  // neue Farben 1-15 der OBJ-Zeile 6 (Junge) bzw. 7 (Hund)
 };
 
-inline constexpr std::uint16_t kChargeFullSound = 0x0018;
+constexpr std::uint16_t kChargeFullSound = 0x0018;
 
 ChargeGlow charge_glow(evermore::span<std::uint8_t> wram, const SpriteRom& rom);
 

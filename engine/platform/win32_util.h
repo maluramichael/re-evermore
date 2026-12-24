@@ -6,13 +6,13 @@
 #include "platform/os.h"
 
 #include <cstdint>
-#include <filesystem>
 #include <memory>
-#include <optional>
 #include <string>
-#include <string_view>
 #include <type_traits>
 #include <vector>
+#include "re/filesystem.h"
+#include "re/optional.h"
+#include "re/string_view.h"
 
 #include "core/utf8.h"  // widen, narrow
 
@@ -20,7 +20,7 @@ namespace evermore {
 
 // Apps-Eintrag (Programme und Features) unter HKEY_CURRENT_USER; das Setup schreibt ihn, der Launcher liest daraus
 // den ROM-Pfad (RomPath).
-inline constexpr wchar_t kUninstallKey[] = L"Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\re-evermore";
+constexpr wchar_t kUninstallKey[] = L"Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\re-evermore";
 
 // Voller Pfad der laufenden Exe und ihr Ordner (ohne abschließenden Backslash; "." wenn er nicht zu ermitteln ist).
 std::wstring exe_path();
@@ -38,20 +38,20 @@ void show_message(const std::wstring& text);
 void wait_for_message(int ms);
 
 // Ganze Datei als Bytes; false, wenn sie fehlt oder nicht ganz lesbar ist.
-bool read_file_bytes(const std::filesystem::path& path, std::vector<std::uint8_t>& out);
-// Größe der Datei in Bytes, leer, wenn sie sich nicht öffnen lässt. Nicht std::filesystem::file_size: sein MSVC-Header
+bool read_file_bytes(const re::fs::path& path, std::vector<std::uint8_t>& out);
+// Größe der Datei in Bytes, leer, wenn sie sich nicht öffnen lässt. Nicht re::fs::file_size: sein MSVC-Header
 // löst im Lint eine Falschmeldung aus (clang-analyzer EnumCastOutOfRange).
-std::optional<std::uint64_t> file_bytes(const std::filesystem::path& path);
+re::optional<std::uint64_t> file_bytes(const re::fs::path& path);
 
 // Ohne Leerzeichen und Anführungszeichen an beiden Enden (Pfade aus Eingabefeldern und Kommandozeilen).
 std::wstring trimmed(std::wstring s);
 
 // Ein Argument so in Anführungszeichen, dass CommandLineToArgvW (also command_line_args) genau value zurückgibt:
 // Anführungszeichen werden maskiert, Backslashes davor und vor dem schließenden Zeichen verdoppelt.
-std::wstring quote_argument(std::wstring_view value);
+std::wstring quote_argument(re::wstring_view value);
 
 // Argumente der Kommandozeile ohne den Programmnamen; leer (nullopt), wenn Windows sie nicht zerlegen kann.
-std::optional<std::vector<std::wstring>> command_line_args();
+re::optional<std::vector<std::wstring>> command_line_args();
 
 #ifdef _WIN32
 // Text eines Dialogfelds, getrimmt (höchstens MAX_PATH Zeichen).

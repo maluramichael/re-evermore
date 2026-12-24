@@ -10,9 +10,9 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
-#include <filesystem>
 #include <string>
 #include <thread>
+#include "re/filesystem.h"
 
 #include <SDL.h>
 
@@ -62,13 +62,13 @@ inline bool SetEnvironmentVariableA(const char* name, const char* value) {
 
 inline DWORD GetFileAttributesW(const wchar_t* path) {
     std::error_code ec;
-    const std::filesystem::path p{std::wstring(path)};
-    if (!std::filesystem::exists(p, ec)) return INVALID_FILE_ATTRIBUTES;
-    return std::filesystem::is_directory(p, ec) ? FILE_ATTRIBUTE_DIRECTORY : 0x80;
+    const re::fs::path p{std::wstring(path)};
+    if (!re::fs::exists(p, ec)) return INVALID_FILE_ATTRIBUTES;
+    return re::fs::is_directory(p, ec) ? FILE_ATTRIBUTE_DIRECTORY : 0x80;
 }
 
 inline DWORD GetTempPathW(DWORD size, wchar_t* buf) {
-    std::wstring t = std::filesystem::temp_directory_path().wstring() + L"/";
+    std::wstring t = re::fs::temp_directory_path().wstring() + L"/";
     if (t.size() + 1 > size) return static_cast<DWORD>(t.size() + 1);
     std::wmemcpy(buf, t.c_str(), t.size() + 1);
     return static_cast<DWORD>(t.size());
@@ -96,13 +96,13 @@ inline long long _ftelli64(std::FILE* f) {
 
 inline bool DeleteFileW(const wchar_t* path) {
     std::error_code ec;
-    return std::filesystem::remove(std::filesystem::path(std::wstring(path)), ec);
+    return re::fs::remove(re::fs::path(std::wstring(path)), ec);
 }
 
 // Legt eine leere Datei "<dir>/<prefix>XXXX" an und schreibt den Pfad nach out (MAX_PATH Zeichen).
 inline UINT GetTempFileNameW(const wchar_t* dir, const wchar_t* prefix, UINT, wchar_t* out) {
     std::string tmpl = evermore::narrow(std::wstring(dir) + L"/" + prefix) + "XXXXXX";
-    const int fd = mkstemp(tmpl.data());
+    const int fd = mkstemp(&tmpl[0]);
     if (fd < 0) return 0;
     close(fd);
     const std::wstring w = evermore::widen(tmpl);

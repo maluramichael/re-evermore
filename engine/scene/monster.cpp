@@ -14,7 +14,8 @@
 namespace evermore {
 namespace {
 
-using figure_ram::kOldFlags, figure_ram::kOldState;
+using figure_ram::kOldFlags;
+using figure_ram::kOldState;
 constexpr std::uint8_t kOpDecide = 0x21;  // Befehl der Animation, an dem neu entschieden wird
 // +$78
 constexpr std::uint16_t kEvade = 3, kStand = 4, kWander = 5, kHome = 6, kAttack = 7, kApproach = 8;
@@ -207,7 +208,8 @@ bool leashed(Monster& m) {
 // $8FD932: zwischen zwei Entscheidungen. Mit Weg folgt er ihm; ohne wartet er, bis er angestoßen ist. true: neu
 // entscheiden.
 bool carry_on(Monster& m) {
-    if (const std::uint16_t x = m.get(ActorWord::Attached1); !negative16(x)) {
+    const std::uint16_t x = m.get(ActorWord::Attached1);
+    if (!negative16(x)) {
         if (m.r16(kOldState) & kStateSteered)
             m.control.steer(m.figure, x);
         else

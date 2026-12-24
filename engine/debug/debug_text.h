@@ -3,11 +3,12 @@
 // Entwickler-Einblendung. Gezeichnet wird ins fertige Bild nach dem Renderer, nie in den PpuState: die Einblendung
 // gehört nicht zum Spielzustand und taucht in keinem Vergleich mit dem Orakel auf.
 #include <cstdint>
-#include <string_view>
+#include "re/string_view.h"
 
 #include "gfx/image.h"
 
-namespace evermore::debug {
+namespace evermore {
+namespace debug {
 
 constexpr int kGlyphWidth = 3;
 constexpr int kGlyphHeight = 5;
@@ -20,7 +21,7 @@ std::uint16_t glyph_bits(char c);
 
 // Text ab (x, y) in Farbe argb, jedes Pixel scale x scale groß (das Menü der Plätze zeichnet doppelt), abgeschnitten
 // am Bildrand. Gibt die Breite in Pixeln zurück.
-int draw_text(Image& img, int x, int y, std::string_view text, std::uint32_t argb, int scale = 1);
+int draw_text(Image& img, int x, int y, re::string_view text, std::uint32_t argb, int scale = 1);
 
 // Rechteck abdunkeln (Hintergrund der Einblendung), abgeschnitten am Bildrand.
 void darken(Image& img, int x, int y, int w, int h);
@@ -29,4 +30,5 @@ void fill_rect(Image& img, int x, int y, int w, int h, std::uint32_t argb);
 // src mit der oberen linken Ecke bei (x, y) hineinkopieren, abgeschnitten am Bildrand.
 void blit(Image& img, const Image& src, int x, int y);
 
-}  // namespace evermore::debug
+}  // namespace debug
+}  // namespace evermore

@@ -13,10 +13,10 @@
 // im WRAM je Feld, gegen einen vom Spiel geschriebenen Stand geprüft). Benannt sind nur die drei Zeichenketten.
 #include <array>
 #include <cstdint>
-#include <filesystem>
 #include <string>
 #include <vector>
 #include "core/span.h"
+#include "re/filesystem.h"
 
 #include "codec/codecs.h"
 
@@ -75,7 +75,7 @@ void capture_slot(SaveSlot& slot, Bytes wram, const std::vector<std::uint8_t>& l
 void restore_slot(const SaveSlot& slot, evermore::span<std::uint8_t> wram);
 
 // .srm-Datei lesen und schreiben (genau 8 KiB). load_sram wirft, wenn die Datei fehlt oder eine andere Größe hat.
-Sram load_sram(const std::filesystem::path& path);
-void save_sram(const std::filesystem::path& path, const Sram& sram);
+Sram load_sram(const re::fs::path& path);
+void save_sram(const re::fs::path& path, const Sram& sram);
 
 }  // namespace evermore

@@ -5,11 +5,12 @@
 #include <cstdint>
 #include <memory>
 #include <string>
-#include <string_view>
+#include "re/string_view.h"
 
 #include "gfx/image.h"
 
-namespace evermore::ui {
+namespace evermore {
+namespace ui {
 
 enum class Weight { Normal, Bold };
 
@@ -23,9 +24,9 @@ public:
     explicit TextPainter(int height, Weight weight = Weight::Normal, const wchar_t* face = L"Segoe UI");
     int height() const { return height_; }
     // Breite des Textes (UTF-8) in Pixeln.
-    int width(std::string_view text) const;
+    int width(re::string_view text) const;
     // Zeichnet den Text mit der linken oberen Ecke bei at in argb (Alpha der Farbe ist die Deckkraft) über dst.
-    void draw(Image& dst, Point at, std::string_view text, std::uint32_t argb) const;
+    void draw(Image& dst, Point at, re::string_view text, std::uint32_t argb) const;
 
 private:
     struct Font;  // Windows: GDI-Gerätekontext und Schrift, macOS: CTFont; räumt sich selbst auf
@@ -33,4 +34,5 @@ private:
     int height_;
 };
 
-}  // namespace evermore::ui
+}  // namespace ui
+}  // namespace evermore

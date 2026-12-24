@@ -5,7 +5,8 @@
 #include "script/memory.h"
 #include "sprite/actor_word.h"
 
-namespace evermore::autopilot {
+namespace evermore {
+namespace autopilot {
 namespace {
 
 constexpr std::uint32_t kFree = 0xFFFFFFFFu, kBlocked = 0xFF303030u, kFine = 0xFFD8E8FFu, kStrong = 0xFF6090E0u,
@@ -86,4 +87,5 @@ Image map_picture(const ScriptMap& map, const MovementTables& tables, evermore::
     return img;
 }
 
-}  // namespace evermore::autopilot
+}  // namespace autopilot
+}  // namespace evermore

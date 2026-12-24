@@ -1,8 +1,8 @@
 #include "scene/fight.h"
 
 #include <array>
-#include <optional>
 #include "core/format.h"
+#include "re/optional.h"
 
 #include "core/bytes.h"
 #include "core/item_tables.h"
@@ -21,7 +21,7 @@ namespace {
 constexpr std::uint16_t kBoy = script::kBoyEntity, kDog = script::kDogEntity;
 // Das Original findet mit Block ^ $01BE die andere Figur der Gruppe.
 constexpr std::uint16_t kPartyToggle = kBoy ^ kDog;
-static_assert(kPartyToggle == 0x01BE);
+static_assert(kPartyToggle == 0x01BE, "kPartyToggle == 0x01BE");
 constexpr std::size_t kMaxActors = 256;  // Schutz gegen eine kaputte Kette im Abbild
 
 // WRAM (Bank $7E).
@@ -217,7 +217,7 @@ bool Fight::target_of(const Blow& blow, const ActorBlock& attacker, std::uint16_
 
 // Die Handler der Angriffsarten; true beendet die Suche nach Zielen.
 bool Fight::apply(const Blow& blow, ActorBlock& attacker, std::uint16_t target) {
-    const std::optional<combat::AttackKind> kind = combat::attack_kind(blow.kind);
+    const re::optional<combat::AttackKind> kind = combat::attack_kind(blow.kind);
     if (!kind) {
         unsupported_ = evermore::format("Angriffsart ${:02X} ($8FB65F)", blow.kind);
         return false;

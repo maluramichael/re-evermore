@@ -1,4 +1,5 @@
 #include "platform/display.h"
+#include "re/cpp17.h"
 
 #include <algorithm>
 #include <cmath>
@@ -117,7 +118,7 @@ public:
             std::uint32_t p = 0xFF000000u;
             for (int ch = 0; ch < 3; ++ch) {
                 const float c = top[x * 3 + ch] * keep + bottom[x * 3 + ch] * v.f;
-                p |= static_cast<std::uint32_t>(std::clamp(c * kBorderDim + 0.5f, 0.0f, 255.0f)) << (ch * 8);
+                p |= static_cast<std::uint32_t>(re::clamp(c * kBorderDim + 0.5f, 0.0f, 255.0f)) << (ch * 8);
             }
             row[x] = p;
         }
@@ -133,7 +134,7 @@ private:
         for (int i = 0; i < n; ++i) {
             const float u = (static_cast<float>(i) + 0.5f) / static_cast<float>(n) * static_cast<float>(count) - 0.5f;
             const int u0 = static_cast<int>(std::floor(u));
-            t[static_cast<std::size_t>(i)] = {std::clamp(u0, 0, count - 1), std::clamp(u0 + 1, 0, count - 1),
+            t[static_cast<std::size_t>(i)] = {re::clamp(u0, 0, count - 1), re::clamp(u0 + 1, 0, count - 1),
                                               u - static_cast<float>(u0)};
         }
         return t;
@@ -151,7 +152,7 @@ Image compose(const Image& frame, int target_w, int target_h, const Rect& r, Bor
     const BorderBlur blur(border == BorderMode::Blur ? &frame : nullptr, target_w, target_h);
     std::vector<int> sx(static_cast<std::size_t>(std::max(r.w, 0)));
     for (int i = 0; i < r.w; ++i) sx[static_cast<std::size_t>(i)] = i * frame.width / r.w;
-    const int in_x0 = std::clamp(r.x, 0, target_w), in_x1 = std::clamp(r.x + r.w, 0, target_w);
+    const int in_x0 = re::clamp(r.x, 0, target_w), in_x1 = re::clamp(r.x + r.w, 0, target_w);
     for (int y = 0; y < target_h; ++y) {
         std::uint32_t* row = &out.pixels[static_cast<std::size_t>(y) * target_w];
         const int dy = y - r.y;

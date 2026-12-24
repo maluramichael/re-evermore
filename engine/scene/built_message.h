@@ -11,7 +11,7 @@
 
 namespace evermore {
 
-inline constexpr std::size_t kMessageBuffer = 0x0B57;  // the next free buffer
+constexpr std::size_t kMessageBuffer = 0x0B57;  // the next free buffer
 
 // $8F973A: "<weapon> is now level <n>". weapon: index as in $0ABA.
 void weapon_level_message(evermore::span<std::uint8_t> wram, const combat::CombatRom& rom, std::uint16_t weapon,

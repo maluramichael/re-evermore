@@ -13,15 +13,16 @@
 #include <deque>
 #include <functional>
 #include <mutex>
-#include <optional>
 #include <utility>
 #include <vector>
+#include "re/optional.h"
 
 #include "audio/apu.h"
 #include "audio/driver.h"
 #include "audio/song_data.h"
 
-namespace evermore::audio {
+namespace evermore {
+namespace audio {
 
 // Ausgaberate des Tonchips: 24,607 MHz / 768 (Mesen2 und die meisten Konsolen, Sollwert 32000 Hz).
 constexpr int kSampleRate = 32040;
@@ -158,19 +159,20 @@ private:
     const SongBank songs_;
     Apu apu_;
     Driver driver_{apu_};
-    std::vector<Entry> entries_;           // ausstehende Enden des Hochladens, nach Takt sortiert
-    std::deque<Command> commands_;         // noch nicht an die Ports gegebene Kommandos, in Aufrufreihenfolge
-    std::optional<std::uint8_t> awaited_;  // Zähler des zuletzt hinausgegebenen Kommandos, bis der Treiber ihn annimmt
-    std::uint64_t awaited_since_ = 0;      // Taktzählerstand, ab dem awaited_ gilt
-    double written_until_ = 0;             // Takt des letzten Port-Zugriffs des zuletzt hinausgegebenen Kommandos
-    bool after_song_start_ = false;        // das zuletzt hinausgegebene startet ein Lied
-    std::uint64_t loader_free_ = 0;        // Master-Takt, ab dem das zuletzt verlangte Lied gestartet ist
-    bool driver_queued_ = false;           // upload_done(…, -1) schon aufgerufen
-    std::uint64_t spc_pos_ = 0;            // Aufholstand der SPC für die Port-Zeitpunkte (port_visible_at)
-    std::uint8_t counter_ = 1;             // zuletzt gesendeter Zähler
-    std::size_t read_ = 0;                 // schon abgeholte Samples in apu_.samples
-    bool reported_ = false;                // nicht nachgebauter Pfad schon protokolliert
+    std::vector<Entry> entries_;          // ausstehende Enden des Hochladens, nach Takt sortiert
+    std::deque<Command> commands_;        // noch nicht an die Ports gegebene Kommandos, in Aufrufreihenfolge
+    re::optional<std::uint8_t> awaited_;  // Zähler des zuletzt hinausgegebenen Kommandos, bis der Treiber ihn annimmt
+    std::uint64_t awaited_since_ = 0;     // Taktzählerstand, ab dem awaited_ gilt
+    double written_until_ = 0;            // Takt des letzten Port-Zugriffs des zuletzt hinausgegebenen Kommandos
+    bool after_song_start_ = false;       // das zuletzt hinausgegebene startet ein Lied
+    std::uint64_t loader_free_ = 0;       // Master-Takt, ab dem das zuletzt verlangte Lied gestartet ist
+    bool driver_queued_ = false;          // upload_done(…, -1) schon aufgerufen
+    std::uint64_t spc_pos_ = 0;           // Aufholstand der SPC für die Port-Zeitpunkte (port_visible_at)
+    std::uint8_t counter_ = 1;            // zuletzt gesendeter Zähler
+    std::size_t read_ = 0;                // schon abgeholte Samples in apu_.samples
+    bool reported_ = false;               // nicht nachgebauter Pfad schon protokolliert
     mutable std::mutex mutex_;
 };
 
-}  // namespace evermore::audio
+}  // namespace audio
+}  // namespace evermore

@@ -2,13 +2,13 @@
 // Ein Spiel in evermore.exe: Daten aus der ROM, erste Szene (Einschalten, -room oder -start), Ton, Tastenbelegung
 // aus evermore.ini und die Hauptschleife mit festem Logik-Takt. app/main.cpp legt nur das Fenster an und ruft das.
 #include <cstdint>
-#include <filesystem>
 #include <functional>
 #include <memory>
-#include <optional>
 #include <string>
 #include <vector>
 #include "core/span.h"
+#include "re/filesystem.h"
+#include "re/optional.h"
 
 #include "game/menu_ui.h"
 
@@ -20,31 +20,32 @@
 #include "gfx/image.h"
 #include "platform/window.h"
 
-namespace evermore::game {
+namespace evermore {
+namespace game {
 
 struct SessionOptions {
     std::vector<std::uint8_t> rom;  // kopflose Europa-ROM
-    std::filesystem::path rom_file;
-    std::optional<int> room;     // -room: Kartenansicht dieser Karte statt Einschalten
-    std::string start;           // -start: Prüfpunkt des Orakels
-    int logic_hz = 60;           // -hz
-    std::filesystem::path sram;  // -sram: Spielstände (.srm), leer = evermore.srm neben der Exe (nur im Fenster)
-    std::string keys;            // -keys: Testkanal
+    re::fs::path rom_file;
+    re::optional<int> room;  // -room: Kartenansicht dieser Karte statt Einschalten
+    std::string start;       // -start: Prüfpunkt des Orakels
+    int logic_hz = 60;       // -hz
+    re::fs::path sram;       // -sram: Spielstände (.srm), leer = evermore.srm neben der Exe (nur im Fenster)
+    std::string keys;        // -keys: Testkanal
     // Breitbild (#3726): mehr Karte links und rechts im Fenster, das HUD am Rand (sonst in der Mitte).
     bool wide = false;
     bool hud_at_edges = true;
     int ui_scale = 1;                                  // Maßstab des HUD am Rand, 1 bis 4
     bool integer_scale = true, black_borders = false;  // Anzeige beim Start, für das Menü
-    std::string menu_key;           // -menukey: Taste des internen Menüs, leer = die der ini oder F10
-    std::string language;           // -lang: Sprache der Dialoge, leer = die der ROM
-    bool skip_intro = false;        // -skipintro: Logo, Titelaufbau und Vorspann überspringen (game/game.h)
-    std::filesystem::path exe_dir;  // evermore.ini und Plätze
+    std::string menu_key;     // -menukey: Taste des internen Menüs, leer = die der ini oder F10
+    std::string language;     // -lang: Sprache der Dialoge, leer = die der ROM
+    bool skip_intro = false;  // -skipintro: Logo, Titelaufbau und Vorspann überspringen (game/game.h)
+    re::fs::path exe_dir;     // evermore.ini und Plätze
     // Schneller Einstieg (nur Entwicklung).
-    std::filesystem::path keys_file;  // -keys @<datei>: Testkanal aus einer Datei statt aus keys
-    std::wstring load;                // -load: Platz 1 bis 9 oder Platzdatei (game/startup.h)
-    int goto_frame = -1;              // -goto: bis zu diesem Bild kopflos vorspielen
-    int speed = 1;                    // -speed: Startstufe des Zeitraffers
-    bool god_mode = false;            // -godmode (game/game.h)
+    re::fs::path keys_file;  // -keys @<datei>: Testkanal aus einer Datei statt aus keys
+    std::wstring load;       // -load: Platz 1 bis 9 oder Platzdatei (game/startup.h)
+    int goto_frame = -1;     // -goto: bis zu diesem Bild kopflos vorspielen
+    int speed = 1;           // -speed: Startstufe des Zeitraffers
+    bool god_mode = false;   // -godmode (game/game.h)
 };
 
 class Session {
@@ -71,15 +72,15 @@ public:
 private:
     bool read_keys(const SessionOptions& o, std::string& error);
     // -load und -goto, in dieser Reihenfolge, stumm und ohne Bild.
-    bool jump(const std::optional<LoadSource>& load, int goto_frame, std::string& error);
+    bool jump(const re::optional<LoadSource>& load, int goto_frame, std::string& error);
     // Reihenfolge: das Spiel zuerst abbauen (es ruft den Ton), dann den Ton, dann die Daten.
     std::vector<TextLanguage> languages_;  // Fassungen neben der ROM
     std::unique_ptr<GameData> data_;
     std::unique_ptr<GameAudio> audio_;
     std::unique_ptr<Game> game_;
-    std::optional<KeyScript> script_;
+    re::optional<KeyScript> script_;
     // Wohin gespeicherte Spiele gehen (leer: nirgends) und wie viele davon schon dort sind.
-    std::filesystem::path save_file_;
+    re::fs::path save_file_;
     int written_ = 0;
     void keep_saves(bool was_loading);
     int logic_hz_ = 60;
@@ -89,4 +90,5 @@ private:
     int speed_ = 1;
 };
 
-}  // namespace evermore::game
+}  // namespace game
+}  // namespace evermore

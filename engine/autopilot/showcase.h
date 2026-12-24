@@ -11,13 +11,14 @@
 #include "platform/os.h"
 
 #include <functional>
-#include <optional>
 #include <string>
+#include "re/optional.h"
 
 #include "autopilot/autopilot.h"
 #include "platform/display.h"
 
-namespace evermore::autopilot {
+namespace evermore {
+namespace autopilot {
 
 constexpr int kMaxShowcaseSpeed = 128;
 constexpr int kShowcaseUnlocked = 2 * kMaxShowcaseSpeed;  // die Stufe darüber: ungebremst
@@ -25,11 +26,11 @@ constexpr int kShowcaseFilmSpeed = 16;                    // Mindesttempo in Fil
 constexpr double kShowcaseLinger = 10;                    // Sekunden Schlussbild
 
 struct ShowcaseOptions {
-    std::optional<Rect> window;  // Außenmaß in echten Pixeln, leer: Startgröße der Engine
-    int speed = 1;               // 1 = Echtzeit, bis kMaxShowcaseSpeed; kShowcaseUnlocked
-    bool sound = false;          // nur mit speed 1: schneller liefe der Ton davon
-    bool visible = true;         // false: Fenster bleibt versteckt (Tests)
-    bool hold = false;           // am Ende offen bis Esc oder Schließen
+    re::optional<Rect> window;  // Außenmaß in echten Pixeln, leer: Startgröße der Engine
+    int speed = 1;              // 1 = Echtzeit, bis kMaxShowcaseSpeed; kShowcaseUnlocked
+    bool sound = false;         // nur mit speed 1: schneller liefe der Ton davon
+    bool visible = true;        // false: Fenster bleibt versteckt (Tests)
+    bool hold = false;          // am Ende offen bis Esc oder Schließen
     double linger = kShowcaseLinger;
     double quit_after = -1;  // nach so vielen Sekunden abbrechen, < 0: ohne Grenze
     // Prüfnaht: das Fenster, nachdem es steht.
@@ -59,4 +60,5 @@ std::string end_caption(const Result& result);
 // Lauf selbst.
 Result showcase(const game::GameData& data, Options options, const ShowcaseOptions& watch);
 
-}  // namespace evermore::autopilot
+}  // namespace autopilot
+}  // namespace evermore

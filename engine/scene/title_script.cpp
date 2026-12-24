@@ -1,7 +1,7 @@
 #include "scene/title_script.h"
 
 #include <string>
-#include <string_view>
+#include "re/string_view.h"
 
 #include "script/ops.h"
 
@@ -11,7 +11,7 @@ using script::Vm;
 
 namespace {
 // Operanden nach Vorlage lesen: B Byte, W Wort, S Ausdruck (soe/script.py, Vorlagen geprüft an allen Skripten).
-void read_operands(Vm& vm, std::string_view pattern) {
+void read_operands(Vm& vm, re::string_view pattern) {
     for (const char c : pattern) {
         if (c == 'B')
             vm.fetch8();
@@ -23,7 +23,7 @@ void read_operands(Vm& vm, std::string_view pattern) {
 }
 
 // Befehl, der (noch) nur seine Operanden liest und weiterläuft (alle mit SEC im Original).
-void install_operand_reader(Vm& vm, std::uint8_t op, std::string_view pattern) {
+void install_operand_reader(Vm& vm, std::uint8_t op, re::string_view pattern) {
     vm.set_op(op, [pattern](Vm& v) {
         read_operands(v, pattern);
         return true;

@@ -2,14 +2,15 @@
 // Vergleich eines Prüfpunkts im Ablauftest (tests/test_e2e.cpp): Bild, Register, VRAM, CGRAM und OAM gegen die Abzüge,
 // mit den benannten Abweichungen (kE2eAllowed, kE2eAllowedPixels in e2e_compare.cpp) und den Abzügen der Engine.
 #include <cstddef>
-#include <filesystem>
 #include <string>
 #include "core/span.h"
+#include "re/filesystem.h"
 
 #include "e2e_trace.h"
 #include "gfx/ppu.h"
 
-namespace evermore::test {
+namespace evermore {
+namespace test {
 
 // Abweichungen einer Folge: alle und die außerhalb der benannten Bereiche (" VRAM 12 Byte anders ab $1234 ...").
 struct Diff {
@@ -26,9 +27,10 @@ struct Result {
 };
 
 // Bei Abweichung im Bild liegt das eigene als <out_dir>/<prüfpunkt>.png.
-Result compare(const PpuState& got, const Checkpoint& c, const std::filesystem::path& out_dir);
+Result compare(const PpuState& got, const Checkpoint& c, const re::fs::path& out_dir);
 // EVERMORE_E2E_DUMP=1: Speicher jedes erreichten Prüfpunkts ablegen (Untersuchung von Abweichungen).
 bool dump_memory();
-void write_bytes(const std::filesystem::path& path, evermore::span<const std::byte> bytes);
+void write_bytes(const re::fs::path& path, evermore::span<const unsigned char> bytes);
 
-}  // namespace evermore::test
+}  // namespace test
+}  // namespace evermore

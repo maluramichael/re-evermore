@@ -3,24 +3,25 @@
 // Bild), ring.txt (Zeichnungen, Texte, Klänge) und ein voller WRAM-Abzug als Grundlage für alles, was die
 // Ausschnitte nicht enthalten.
 #include <cstdint>
-#include <filesystem>
 #include <map>
-#include <optional>
 #include <set>
 #include <string>
 #include <utility>
 #include <vector>
+#include "re/filesystem.h"
+#include "re/optional.h"
 
 #include "menu/ring_geometry.h"
 
-namespace evermore::test {
+namespace evermore {
+namespace test {
 
 // Ein Durchgang der Ringschleife: was zwischen zwei Zeichnungen des HUD-Kopfs ($8FC615) geschah. frame ist das Bild,
 // in dem er begann (ein Durchgang kann über ein Bildende laufen).
 struct RingPass {
     int frame = 0;
     std::map<int, menu::RingPoint> icons;  // Eintrag -> Bildschirm
-    std::optional<menu::RingPoint> cursor;
+    re::optional<menu::RingPoint> cursor;
 };
 
 struct RingText {
@@ -31,7 +32,7 @@ struct RingText {
 class RingRun {
 public:
     // false, wenn eine Datei fehlt.
-    bool load(const std::filesystem::path& dir);
+    bool load(const re::fs::path& dir);
 
     int first_frame() const { return frames_.empty() ? 0 : frames_.begin()->first; }
     int last_frame() const { return frames_.empty() ? 0 : frames_.rbegin()->first; }
@@ -50,7 +51,7 @@ public:
     int icon_draws = 0, cursor_draws = 0;
 
 private:
-    void read_log(const std::filesystem::path& path);
+    void read_log(const re::fs::path& path);
     void log_line(const std::string& line, RingPass& pending);
 
     std::map<int, std::vector<std::uint8_t>> frames_;
@@ -61,6 +62,7 @@ private:
 };
 
 // Ordner der Läufe: EVERMORE_RING_RUNS, sonst <rom-ordner>/../ring, sonst assets/dumps/ring im Nachbarrepo.
-std::filesystem::path ring_runs_dir(const std::string& rom_dir);
+re::fs::path ring_runs_dir(const std::string& rom_dir);
 
-}  // namespace evermore::test
+}  // namespace test
+}  // namespace evermore

@@ -25,15 +25,15 @@
 #include <algorithm>
 #include <array>
 #include <cstdio>
-#include <filesystem>
 #include <fstream>
 #include <map>
 #include <memory>
-#include <optional>
 #include <sstream>
 #include <string>
 #include <vector>
 #include "core/format.h"
+#include "re/filesystem.h"
+#include "re/optional.h"
 
 #include "check.h"
 #include "core/bytes.h"
@@ -82,7 +82,7 @@ struct Hit {
     bool operator!=(const Hit& o) const { return !(*this == o); }
 };
 
-std::vector<Hit> load_hits(const std::filesystem::path& path) {
+std::vector<Hit> load_hits(const re::fs::path& path) {
     std::vector<Hit> out;
     std::ifstream in(path);
     std::string line;
@@ -99,7 +99,7 @@ std::vector<Hit> load_hits(const std::filesystem::path& path) {
 }
 
 // Klangkommandos $04 des Mitschnitts: Animationen und "Ladung voll" ($18).
-std::vector<std::pair<int, int>> load_sounds(const std::filesystem::path& path) {
+std::vector<std::pair<int, int>> load_sounds(const re::fs::path& path) {
     std::vector<std::pair<int, int>> out;
     std::ifstream in(path);
     for (std::string line; std::getline(in, line);) {
@@ -117,7 +117,7 @@ struct FightData {
     test::FightFrames frames;
     test::Trace trace;
     PpuState regs;  // Register des Prüfpunkts 78: derselbe Schirm wie im Kampf
-    std::filesystem::path dir;
+    re::fs::path dir;
 };
 
 // Zustand am Ende eines Bildes, ab dem ein Lauf weiterspielt.
@@ -126,7 +126,7 @@ struct Entry {
     PpuState base;
 };
 
-bool load_state(const std::filesystem::path& dir, int frame, PpuState& s) {
+bool load_state(const re::fs::path& dir, int frame, PpuState& s) {
     const std::string stem = "state_" + std::to_string(frame) + "_";
     std::vector<std::uint8_t> vram, cgram, oam;
     if (!test::read_file(dir / (stem + "vram.bin"), vram) || !test::read_file(dir / (stem + "cgram.bin"), cgram) ||
@@ -147,7 +147,7 @@ bool load_entry(const FightData& d, int frame, Entry& e) {
 
 // false mit skip(), wenn etwas fehlt.
 bool load_fight(const std::string& rom_dir, FightData& d) {
-    d.dir = test::dump_dir(rom_dir, "EVERMORE_FIGHT", std::filesystem::path("fight") / "s7");
+    d.dir = test::dump_dir(rom_dir, "EVERMORE_FIGHT", re::fs::path("fight") / "s7");
     const auto cp = test::dump_dir(rom_dir, "EVERMORE_ORACLE", "oracle") / "78-kampf-beginn";
     bool static_frame = false;
     std::string err;
@@ -239,7 +239,11 @@ struct Tallies {
     std::map<std::string, Tally> fields;
     void add(const std::string& name, int frame, unsigned got, unsigned want) { fields[name].add(frame, got, want); }
     void report() const {
-        for (const auto& [name, tally] : fields) check(tally.bad == 0, tally.text(name));
+        for (const auto& kv : fields) {
+            const auto& name = kv.first;
+            const auto& tally = kv.second;
+            check(tally.bad == 0, tally.text(name));
+        }
     }
 };
 
@@ -283,7 +287,7 @@ void compare_hits(std::vector<Hit>& hits, int frame, Bytes got, std::array<int, 
 // Ein Bild gegen den Abzug: OAM, Sprite-Zeichen $C000-$FFFF, die HP- und die Ladezeile (BG3, Zeilen 25 und 26) und
 // die Farbe der Zahlen (190) und der Gruppe (224-255, Blinken beim Laden). Die übrigen OBJ-Zeilen schließt der Einstieg
 // nicht ein: das Ringmenü gibt den Robotern ihre Farben erst nach Bild 21238 zurück (CGRAM-Warteschlange).
-void compare_screen(int frame, const PpuState& got, const std::filesystem::path& dir) {
+void compare_screen(int frame, const PpuState& got, const re::fs::path& dir) {
     PpuState want;
     if (!load_state(dir, frame, want)) return skip(evermore::format("state_{} fehlt unter {}", frame, dir.string()));
     constexpr std::size_t kHudRows = 0x1000 + 25 * 64, kHudBytes = 2 * 64;
@@ -336,7 +340,11 @@ EVERMORE_TEST_DATA(fight_matches_recording) {
     for (const SoundCommand& s : run.sounds())
         if (s.cmd == kSoundSfx) sounds.emplace_back(s.frame, s.p0);
     std::string heard;
-    for (const auto& [f, p] : sounds) heard += evermore::format(" {}:{:02X}", f, p);
+    for (const auto& kv : sounds) {
+        const auto& f = kv.first;
+        const auto& p = kv.second;
+        heard += evermore::format(" {}:{:02X}", f, p);
+    }
     check(sounds == load_sounds(d.dir / "snd.txt"), "Klänge mit Bild wie snd.txt:" + heard);
     std::printf("     Zweige ohne Nachbau: %d, zuletzt %s\n", run.actors().unsupported(),
                 run.actors().last_unsupported().c_str());

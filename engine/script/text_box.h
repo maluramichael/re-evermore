@@ -11,7 +11,8 @@
 #include "script/host.h"
 #include "script/vm.h"
 
-namespace evermore::script {
+namespace evermore {
+namespace script {
 
 constexpr std::uint16_t kMessageTimer = 0x0B2B;  // Bit 15: Skriptfenster offen, sonst Zähler der Meldungen ($8CC7F9)
 constexpr std::uint16_t kTextWindows = 0x034D;   // erste Fensterstruktur, $2C Byte je Fenster
@@ -59,8 +60,8 @@ void close_text_box(Vm& vm, ScriptHost& host);
 // Meldungen am unteren Bildrand (SHOW_TEXT_UNWIN2 $52): Warteschlange ab $0DFD (neun Einträge zu 3 Byte, Kopf $0B2F,
 // Ende $0B31), Restdauer in $0B2B. Das Original legt dort den aufgelösten Textzeiger ab ($8CD0F6), die Engine die
 // Text-ID (drittes Byte 0) oder, wie das Original, den Zeiger auf einen im WRAM gebauten Text (drittes Byte $7E).
-inline constexpr std::uint16_t kMessageHead = 0x0B2F, kMessageTail = 0x0B31, kMessageQueue = 0x0DFD;
-inline constexpr std::uint32_t kBuiltMessage = 0x7E0000;
+constexpr std::uint16_t kMessageHead = 0x0B2F, kMessageTail = 0x0B31, kMessageQueue = 0x0DFD;
+constexpr std::uint32_t kBuiltMessage = 0x7E0000;
 void append_message(evermore::span<std::uint8_t> mem, std::uint32_t entry);  // $8CC8E4
 void queue_message(Vm& vm, ScriptHost& host, std::uint16_t id);              // $52 ($8CDD87)
 void drop_messages(Vm& vm, ScriptHost& host);    // $5A ($8CC9A5): weg und angehalten (Bit 15)
@@ -80,4 +81,5 @@ void close_message_window(Vm& vm, ScriptHost& host);                        // $
 // Ersatztexte der Namenscodes im Text: 0x81 Junge ($2210), 0x82 Hund ($2234), je als Zeichenkette im Speicher der VM.
 std::array<std::string, 0x30> character_names(evermore::span<const std::uint8_t> mem);
 
-}  // namespace evermore::script
+}  // namespace script
+}  // namespace evermore

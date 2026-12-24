@@ -5,11 +5,11 @@
 // prüft Lage und Steuerung. Offen: das erste sichtbare Bild und die Mitte der Einblendung (die Engine blendet ein
 // Bild früher auf und zeigt die Figuren früher), und die Wege des Hundes und des Mannes danach (Zufall).
 #include <cstdio>
-#include <filesystem>
 #include <string>
 #include <vector>
 #include "core/format.h"
 #include "core/span.h"
+#include "re/filesystem.h"
 
 #include "check.h"
 #include "e2e_compare.h"
@@ -69,17 +69,16 @@ void check_control(const E2eRun& run, const Checkpoint& c) {
 EVERMORE_TEST_DATA(e2e_load_matches_oracle) {
     E2eData d;
     if (!load_e2e_data(rom_dir, d)) return;
-    const auto base = evermore::test::dump_dir(rom_dir, "EVERMORE_LOAD", std::filesystem::path("fight") / "load");
+    const auto base = evermore::test::dump_dir(rom_dir, "EVERMORE_LOAD", re::fs::path("fight") / "load");
     const std::vector<Checkpoint> loaded = evermore::test::list_checkpoints(base / "oracle");
     Trace trace;
-    if (loaded.empty() || !std::filesystem::exists(base / "village.srm") ||
-        !read_trace(base / "oracle" / "trace.csv", trace))
+    if (loaded.empty() || !re::fs::exists(base / "village.srm") || !read_trace(base / "oracle" / "trace.csv", trace))
         return skip("fight/load fehlt (docs/slice.md)");
     d.trace = std::move(trace);
     const game::GameData data(std::move(d.rom), load_sram(base / "village.srm"));
     E2eRun run(data, d.trace, d.fight, d.first_fight, game::IntroSeam{});
     const auto out_dir = evermore::test::dump_dir(rom_dir, "EVERMORE_E2E_OUT", "e2e") / "load";
-    std::filesystem::create_directories(out_dir);
+    re::fs::create_directories(out_dir);
     int visible_at = -1, visible_oracle = 0;
     for (const Checkpoint& c : loaded) {
         if (c.number < kFirstMenu || c.number == kMidFade) continue;  // Logo und Titel: e2e_flow_matches_oracle

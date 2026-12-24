@@ -2,7 +2,8 @@
 #include "core/bytes.h"
 #include "menu/ring.h"
 
-namespace evermore::menu {
+namespace evermore {
+namespace menu {
 namespace {
 
 constexpr int kTurnStep = 4;
@@ -145,4 +146,5 @@ void Ring::confirm(const RingInventory& inventory, RingStep& out) {
     }
 }
 
-}  // namespace evermore::menu
+}  // namespace menu
+}  // namespace evermore

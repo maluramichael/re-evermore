@@ -1,7 +1,7 @@
 #include "sprite/actor_snes.h"
 
 #include <algorithm>
-#include <optional>
+#include "re/optional.h"
 
 namespace evermore {
 namespace {
@@ -41,8 +41,8 @@ std::uint16_t attribute_word(const Actor& a) {
 }
 
 // $8FC765 ff.: Bildschirmlage und Schlüssel.
-std::optional<Placement> place(const Actor& a, const ActorView& v) {
-    if (!a.visible) return std::nullopt;
+re::optional<Placement> place(const Actor& a, const ActorView& v) {
+    if (!a.visible) return re::nullopt;
     auto x = static_cast<std::uint16_t>(a.x - v.cam_x);
     auto y = static_cast<std::uint16_t>(a.y - v.cam_y);
     const int level = (a.level & 3) << kLevelShift;
@@ -51,7 +51,7 @@ std::optional<Placement> place(const Actor& a, const ActorView& v) {
         y = static_cast<std::uint16_t>(a.y - v.bg1_y + 1);
     }
     const auto k = static_cast<std::uint16_t>(((level ^ 0x30) << 1) + kKeyLevelBase + y);
-    if (k & kKeyInvalid) return std::nullopt;
+    if (k & kKeyInvalid) return re::nullopt;
     return Placement{x, y, attribute_word(a), static_cast<std::uint16_t>(k + kKeyOffset)};
 }
 

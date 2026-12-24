@@ -217,8 +217,8 @@ std::uint16_t mix_number_color(std::uint16_t from, std::uint16_t to, std::uint16
     return static_cast<std::uint16_t>(blue << 8 | green << 2 | red);
 }
 
-std::optional<std::uint16_t> tick_numbers(evermore::span<std::uint8_t> wram, const SpriteRom& rom,
-                                          std::vector<SpriteDraw>& draws) {
+re::optional<std::uint16_t> tick_numbers(evermore::span<std::uint8_t> wram, const SpriteRom& rom,
+                                         std::vector<SpriteDraw>& draws) {
     for (int o = static_cast<int>(kLastSlot); o >= 0; o -= static_cast<int>(kSlotSize)) {
         const std::size_t s = kSlots + static_cast<std::size_t>(o);
         if (r16(wram, s + kScript) != 0) run_slot(wram, rom, s, draws);
@@ -226,10 +226,10 @@ std::optional<std::uint16_t> tick_numbers(evermore::span<std::uint8_t> wram, con
     std::uint16_t amount = wrap16(r16(wram, kAmount) + r16(wram, kStep));
     if (amount & 0x8000) amount = 0;
     if (!cmp_negative(amount, kFullAmount)) amount = kFullAmount;
-    if (amount == r16(wram, kAmount)) return std::nullopt;
+    if (amount == r16(wram, kAmount)) return re::nullopt;
     w16(wram, kAmount, amount);
     const std::uint16_t color = mix_number_color(r16(wram, kFrom), r16(wram, kTo), amount);
-    if (color == r16(wram, kShownColor)) return std::nullopt;
+    if (color == r16(wram, kShownColor)) return re::nullopt;
     w16(wram, kShownColor, color);
     return color;
 }

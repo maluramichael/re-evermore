@@ -2,7 +2,8 @@
 
 #include "text/number.h"
 
-namespace evermore::menu {
+namespace evermore {
+namespace menu {
 namespace {
 
 constexpr std::uint16_t kPouchParameter = 8;  // Beutel: ohne Anzahl
@@ -69,4 +70,5 @@ RingTitle ring_title(const RingRom& rom, const RingInventory& inventory, RingKin
     return title;
 }
 
-}  // namespace evermore::menu
+}  // namespace menu
+}  // namespace evermore

@@ -61,8 +61,8 @@ Flight::Flight(const FlightData& data, Bytes rom, const FlightPath& path, std::u
     tick_jet();
 }
 
-std::optional<FlightSounds> Flight::step(std::uint16_t nmi_count) {
-    if (progress_ >= kPathEnd) return std::nullopt;
+re::optional<FlightSounds> Flight::step(std::uint16_t nmi_count) {
+    if (progress_ >= kPathEnd) return re::nullopt;
     place();
     // $80C3E2: Höhe als Parabel über dem Weg.
     int parabola = progress_ >> 1;

@@ -17,7 +17,8 @@
 #include "scene/name_entry.h"
 #include "world/room.h"
 
-namespace evermore::game {
+namespace evermore {
+namespace game {
 
 // Erste Karte des Vorspanns (Podunk), Ziel des Ablaufs nach der Namenseingabe; GameData lädt sie immer.
 constexpr int kPrologueMap = 49;
@@ -70,4 +71,5 @@ private:
     mutable std::map<int, std::unique_ptr<Room>> rooms_;  // Zwischenspeicher, leerer Eintrag: nicht lesbar
 };
 
-}  // namespace evermore::game
+}  // namespace game
+}  // namespace evermore

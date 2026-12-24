@@ -1,10 +1,12 @@
 #include "debug/slot_menu.h"
+#include "re/cpp17.h"
 
 #include <algorithm>
 
 #include "debug/debug_text.h"
 
-namespace evermore::debug {
+namespace evermore {
+namespace debug {
 namespace {
 
 constexpr int kCharW = kCellWidth * kMenuScale;   // 8
@@ -26,11 +28,11 @@ constexpr std::uint32_t kSelectBar = 0xFF203060u;
 constexpr std::uint32_t kFrame = 0xFF606060u;
 constexpr std::uint32_t kEmptyBox = 0xFF101010u;
 
-std::string_view clip(std::string_view s, std::size_t chars) {
+re::string_view clip(re::string_view s, std::size_t chars) {
     return s.substr(0, std::min(s.size(), chars));
 }
 
-int centered_x(const Image& img, std::string_view s) {
+int centered_x(const Image& img, re::string_view s) {
     return std::max(0, (img.width - static_cast<int>(s.size()) * kCharW) / 2);
 }
 
@@ -55,8 +57,8 @@ void draw_preview(Image& img, const SlotMenuView& v, int x) {
         return;
     }
     fill_rect(img, x, kRowsY, kPreviewW, kPreviewH, kEmptyBox);
-    const bool used = v.rows[static_cast<std::size_t>(std::clamp(v.selected, 1, kDevSlots) - 1)].used;
-    const std::string_view text = used ? "NO PICTURE" : "EMPTY";
+    const bool used = v.rows[static_cast<std::size_t>(re::clamp(v.selected, 1, kDevSlots) - 1)].used;
+    const re::string_view text = used ? "NO PICTURE" : "EMPTY";
     const int tx = x + (kPreviewW - static_cast<int>(text.size()) * kCharW) / 2;
     draw_text(img, tx, kRowsY + (kPreviewH - kLineH) / 2, text, kGray, kMenuScale);
 }
@@ -70,7 +72,7 @@ std::vector<std::string> slot_menu_help() {
 void draw_slot_menu(Image& img, const SlotMenuView& v) {
     darken(img, 0, 0, img.width, img.height);
     const auto line = static_cast<std::size_t>(kMenuLineChars);
-    const std::string_view title = v.message.empty() ? std::string_view("DEV SLOTS") : std::string_view(v.message);
+    const re::string_view title = v.message.empty() ? re::string_view("DEV SLOTS") : re::string_view(v.message);
     draw_text(img, kEdge, kTop, clip(title, line), v.message.empty() ? kWhite : kYellow, kMenuScale);
     const int preview_x = img.width - kPreviewW - kEdge;
     draw_rows(img, v, preview_x - 2 * kEdge);
@@ -85,9 +87,9 @@ void draw_slot_menu(Image& img, const SlotMenuView& v) {
         draw_text(img, kEdge, help_y + static_cast<int>(k) * kLineH, clip(help[k], line), kGray, kMenuScale);
 }
 
-void draw_progress(Image& img, std::string_view title, int percent) {
+void draw_progress(Image& img, re::string_view title, int percent) {
     darken(img, 0, 0, img.width, img.height);
-    const int p = std::clamp(percent, 0, 100);
+    const int p = re::clamp(percent, 0, 100);
     const int mid = img.height / 2;
     const std::string text = std::string(title) + " " + std::to_string(p) + "%";
     draw_text(img, centered_x(img, text), mid - 2 * kLineH, text, kWhite, kMenuScale);
@@ -95,8 +97,9 @@ void draw_progress(Image& img, std::string_view title, int percent) {
     fill_rect(img, bar_x - 1, mid - 1, kBarW + 2, kBarH + 2, kFrame);
     fill_rect(img, bar_x, mid, kBarW, kBarH, kEmptyBox);
     fill_rect(img, bar_x, mid, kBarW * p / 100, kBarH, kYellow);
-    const std::string_view cancel = "ESC CANCEL";
+    const re::string_view cancel = "ESC CANCEL";
     draw_text(img, centered_x(img, cancel), mid + kBarH + kLineH, cancel, kGray, kMenuScale);
 }
 
-}  // namespace evermore::debug
+}  // namespace debug
+}  // namespace evermore

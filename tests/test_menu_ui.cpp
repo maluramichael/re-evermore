@@ -2,8 +2,8 @@
 // was ihm gehört.
 #include "os_compat.h"
 
-#include <filesystem>
 #include <memory>
+#include "re/filesystem.h"
 
 #include "check.h"
 #include "game/field_stage.h"
@@ -49,7 +49,7 @@ struct Rig {
         start.widescreen = true;
         start.allow_in_background = true;
         start.developer = true;  // mit ihm sind die Reiter am breitesten
-        start.exe_dir = std::filesystem::temp_directory_path();
+        start.exe_dir = re::fs::temp_directory_path();
         menu = std::make_unique<MenuUi>(*game, *window, start);
     }
 
@@ -59,7 +59,7 @@ struct Rig {
     }
     // Das Bild, das das Fenster zeigt: Spielbild im Fenster, mit der Überlagerung (Belegbild; die PNG-Ausgabe kennt
     // kein Alpha).
-    void save_composite(const std::filesystem::path& file) const {
+    void save_composite(const re::fs::path& file) const {
         const Image pic = game->picture(menu->wide_spec());
         const Image* ov = menu->overlay();
         if (!ov) return;
@@ -104,7 +104,7 @@ EVERMORE_TEST_DATA(menu_ui_tabs_and_settings_work_from_the_keyboard) {
     r.tap(VK_F10);
     check(r.game->debug_state().menu && r.menu->overlay() != nullptr, "F10 öffnet das Menü mit Überlagerung");
     const auto out_dir = evermore::test::dump_dir(rom_dir, "EVERMORE_E2E_OUT", "e2e") / "menu";
-    std::filesystem::create_directories(out_dir);
+    re::fs::create_directories(out_dir);
     r.save_composite(out_dir / "ui-saves.png");
     check(inside_frame(*r.menu->overlay()), "kein Reiter ragt aus dem Fenster (#3982)");
     r.tap(VK_TAB);  // Spiel

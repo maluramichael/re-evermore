@@ -4,7 +4,8 @@
 #include <cstdio>
 #include <stdexcept>
 
-namespace evermore::menu {
+namespace evermore {
+namespace menu {
 namespace {
 
 constexpr std::uint32_t kSineTable = 0x8088A3;
@@ -67,8 +68,9 @@ RingEntry RingRom::entry(std::uint16_t id) const {
     return {word(at), word(at + 2), word(at + 4), word(at + 6)};
 }
 
-std::string_view RingRom::name(const RingEntry& entry) const {
-    if (const std::string_view other = translated(kNameBank + entry.name); !other.empty()) return other;
+re::string_view RingRom::name(const RingEntry& entry) const {
+    const re::string_view other = translated(kNameBank + entry.name);
+    if (!other.empty()) return other;
     const std::size_t at = hirom_to_file(kNameBank + entry.name);
     std::size_t end = at;
     while (end < rom_.size() && rom_[end] != 0) ++end;
@@ -127,4 +129,5 @@ RamFlag RingRom::pouch_flag(int i) const {
     return {word(kPouchAddress + at), word(kPouchMask + at)};
 }
 
-}  // namespace evermore::menu
+}  // namespace menu
+}  // namespace evermore

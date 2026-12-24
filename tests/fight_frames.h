@@ -5,29 +5,31 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
-#include <filesystem>
 #include <fstream>
 #include <map>
 #include <sstream>
 #include <string>
 #include <vector>
 #include "core/span.h"
+#include "re/filesystem.h"
 
 #include "core/bytes.h"
 #include "script/memory.h"
 #include "support.h"
 
-namespace evermore::test {
+namespace evermore {
+namespace test {
 
 class FightFrames {
 public:
     using Range = std::array<std::size_t, 2>;  // erste und letzte WRAM-Adresse
 
     // extra: Bereiche, die der Lauf in CMB_DUMP hinter den gemeinsamen aufgezeichnet hat.
-    bool load(const std::filesystem::path& path, evermore::span<const Range> extra = {}) {
+    bool load(const re::fs::path& path, evermore::span<const Range> extra = {}) {
         std::vector<std::uint8_t> data;
         if (!read_file(path, data)) return false;
-        std::vector<Range> ranges(kRanges.begin(), kRanges.end());
+        const std::array<Range, 8> common = common_ranges();
+        std::vector<Range> ranges(common.begin(), common.end());
         ranges.insert(ranges.end(), extra.begin(), extra.end());
         std::size_t body = 0;
         for (const Range& r : ranges) body += r[1] - r[0] + 1;
@@ -50,14 +52,16 @@ public:
     }
 
 private:
-    static constexpr std::array<Range, 8> kRanges = {{{0x0000, 0x01FF},
-                                                      {0x0A00, 0x0BFF},
-                                                      {0x0E00, 0x0FFF},
-                                                      {0x2200, 0x29FF},
-                                                      {0x3364, 0x3DE4},
-                                                      {0x3DE5, 0x4E88},
-                                                      {0x4E89, 0x50A6},
-                                                      {0x6387, 0x66FF}}};
+    static std::array<Range, 8> common_ranges() {
+        return {{{0x0000, 0x01FF},
+                 {0x0A00, 0x0BFF},
+                 {0x0E00, 0x0FFF},
+                 {0x2200, 0x29FF},
+                 {0x3364, 0x3DE4},
+                 {0x3DE5, 0x4E88},
+                 {0x4E89, 0x50A6},
+                 {0x6387, 0x66FF}}};
+    }
     std::map<int, std::vector<std::uint8_t>> frames_;
 };
 
@@ -67,10 +71,10 @@ struct IdleSearch {
     int rounds = 0;
     std::uint16_t block = 0, phase = 0;
 };
-inline constexpr std::uint16_t kWramSearchBlock = 0x3BC3, kWramSearchPhase = 0x3BC5;
+constexpr std::uint16_t kWramSearchBlock = 0x3BC3, kWramSearchPhase = 0x3BC5;
 
 // Bild -> Leerlaufschleife, leer ohne Datei. Zeilen "Bild Runden Block Phase", Block und Phase hexadezimal.
-inline std::map<int, IdleSearch> load_idle_search(const std::filesystem::path& path) {
+inline std::map<int, IdleSearch> load_idle_search(const re::fs::path& path) {
     std::map<int, IdleSearch> out;
     std::ifstream in(path);
     for (std::string line; std::getline(in, line);) {
@@ -83,7 +87,7 @@ inline std::map<int, IdleSearch> load_idle_search(const std::filesystem::path& p
 }
 
 // Ein Schritt der Wegsuche je Durchlauf, wie das Spiel ihn ohne Naht macht: sechs Steuerblöcke in acht Phasen.
-inline constexpr int kSearchRound = 48;
+constexpr int kSearchRound = 48;
 
 // Macht die Wegsuche nach done Schritten weiter? Bis ihr Zeiger ($3BC3/$3BC5) und der Zufall stehen wie in want, dem
 // Ende des Bildes. Trifft der Zufall in zwei Runden nicht, genügt der Zeiger.
@@ -97,4 +101,5 @@ inline bool search_on(const std::vector<std::uint8_t>& want, evermore::span<cons
     return done < 3 * kSearchRound;
 }
 
-}  // namespace evermore::test
+}  // namespace test
+}  // namespace evermore

@@ -13,10 +13,10 @@
 // selbst.
 #include <algorithm>
 #include <cstdio>
-#include <filesystem>
 #include <string>
 #include <vector>
 #include "core/format.h"
+#include "re/filesystem.h"
 
 #include "check.h"
 #include "core/bytes.h"
@@ -59,10 +59,10 @@ struct RingData {
     test::Trace trace;
     std::vector<std::uint8_t> wram;
     PpuState base;
-    std::filesystem::path dir;
+    re::fs::path dir;
 };
 
-bool load_state(const std::filesystem::path& dir, int frame, PpuState& s) {
+bool load_state(const re::fs::path& dir, int frame, PpuState& s) {
     const std::string stem = "state_" + std::to_string(frame) + "_";
     std::vector<std::uint8_t> vram, cgram, oam;
     if (!test::read_file(dir / (stem + "vram.bin"), vram) || !test::read_file(dir / (stem + "cgram.bin"), cgram) ||
@@ -94,8 +94,8 @@ class Run {
 public:
     Run(const game::GameData& data, RingData& d) : d_(d), stage_(data, *data.room(kMap), kStart, d.wram, d.base) {
         stage_.set_pass_seam([this](script::Vm& vm) {
-            if (const test::Trace::Row* row = d_.trace.row(now_ - 1); row && row->rng != 0)
-                test::set_trace_rng(vm, row->rng);
+            const test::Trace::Row* row = d_.trace.row(now_ - 1);
+            if (row && row->rng != 0) test::set_trace_rng(vm, row->rng);
             if (now_ != kRequest || message_ == 0) return;
             vm.w16(kMessageQueue, message_);
             vm.w16(kMessageTail, 3);

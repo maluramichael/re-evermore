@@ -7,15 +7,16 @@
 // (search.txt, tools/oracle/search_count.py), aus frames.bin einmal der Zeitgeber $0E9A, die Halter des Jungen und die
 // Geschosse: der Junge wirft dem Hund den Stock ($90DEBF).
 #include <cstdint>
-#include <filesystem>
 #include <map>
-#include <optional>
 #include <string>
+#include "re/filesystem.h"
+#include "re/optional.h"
 
 #include "core/bytes.h"
 #include "fight_frames.h"
 
-namespace evermore::test {
+namespace evermore {
+namespace test {
 
 // Die Karten mit diesen Nähten: der südliche Dschungel (56) und die Karte der Raptoren dahinter (92).
 constexpr bool e2e_jungle_map(int map) {
@@ -24,15 +25,15 @@ constexpr bool e2e_jungle_map(int map) {
 
 class JungleCheck {
 public:
-    bool load(const std::filesystem::path& passes);
-    void load_rng(const std::filesystem::path& rng);  // ohne Datei bleibt rng_before leer
+    bool load(const re::fs::path& passes);
+    void load_rng(const re::fs::path& rng);  // ohne Datei bleibt rng_before leer
     // Die vier Wörter vor dem ersten Zug der Figuren im letzten Bild von from bis vor to, das welche hat (Format von
     // set_trace_rng).
-    std::optional<std::uint64_t> rng_before(int from, int to) const;
-    void load_search(const std::filesystem::path& search) { search_ = load_idle_search(search); }
-    std::optional<IdleSearch> search(int frame) const;  // Leerlaufschleife des Bilds
-    bool load_frames(const std::filesystem::path& frames);
-    std::optional<std::uint16_t> timer(int frame) const;  // $0E9A am Ende des Bilds (frames.bin)
+    re::optional<std::uint64_t> rng_before(int from, int to) const;
+    void load_search(const re::fs::path& search) { search_ = load_idle_search(search); }
+    re::optional<IdleSearch> search(int frame) const;  // Leerlaufschleife des Bilds
+    bool load_frames(const re::fs::path& frames);
+    re::optional<std::uint16_t> timer(int frame) const;  // $0E9A am Ende des Bilds (frames.bin)
     bool loaded() const { return !want_.empty(); }
     // Die Figuren eines Abbilds als "Adresse:x/y/+$3C/oben/unten/+$10/+$12/+$22", mit Komma getrennt.
     static std::string figures(Bytes wram);
@@ -80,4 +81,5 @@ private:
     std::string first_, ref_first_, shot_first_;
 };
 
-}  // namespace evermore::test
+}  // namespace test
+}  // namespace evermore

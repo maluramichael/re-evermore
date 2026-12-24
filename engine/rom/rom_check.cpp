@@ -1,8 +1,8 @@
 #include "rom/rom_check.h"
 
-#include <filesystem>
 #include <fstream>
 #include <utility>
+#include "re/filesystem.h"
 
 #include "core/sha1.h"
 
@@ -52,7 +52,7 @@ RomCheck check_rom_file(const std::wstring& path) {
 RomCheck load_rom(const std::wstring& path, std::vector<std::uint8_t>& rom) {
     rom.clear();
     RomCheck c;
-    std::ifstream f(std::filesystem::path(path), std::ios::binary | std::ios::ate);
+    std::ifstream f(re::fs::path(path), std::ios::binary | std::ios::ate);
     if (!f) return c;
     const std::streamoff size = f.tellg();
     // Größer als 16 MiB ist keine SNES-ROM; das schützt vor versehentlich gewählten großen Dateien.

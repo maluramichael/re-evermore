@@ -9,8 +9,8 @@
 // führt Y zurück in den Ring, B schließt ihn.
 #include <array>
 #include <cstdint>
-#include <optional>
 #include "core/span.h"
+#include "re/optional.h"
 
 #include "combat/data.h"
 #include "menu/ring.h"
@@ -22,7 +22,7 @@
 namespace evermore {
 
 // Die Figur, die ein Menü geöffnet hat.
-inline constexpr std::size_t kRequestFigure = 0x05A7;
+constexpr std::size_t kRequestFigure = 0x05A7;
 
 class FieldRing {
 public:
@@ -37,7 +37,7 @@ public:
     static bool requested(Bytes wram);
     // $8EE4D9: holt eine Anforderung ab, erst die des Jungen; die andere bleibt für den nächsten Durchlauf. Leer, wenn
     // keine da ist oder das Bild noch nicht hell ist ($8EA091).
-    static std::optional<menu::RingOwner> take_request(evermore::span<std::uint8_t> wram);
+    static re::optional<menu::RingOwner> take_request(evermore::span<std::uint8_t> wram);
 
     // Ein Videobild: öffnen bzw. ein Schritt mit den Tasten held (Bits wie Pad).
     menu::RingStep open(menu::RingOwner owner, evermore::span<std::uint8_t> wram, std::uint16_t held);
@@ -67,7 +67,7 @@ private:
     const menu::RingRom* tables_;
     menu::Ring ring_;
     SpriteRom rom_;
-    std::optional<combat::CombatRom> combat_;  // Werte nach Anlegen von Rüstung
+    re::optional<combat::CombatRom> combat_;  // Werte nach Anlegen von Rüstung
     std::array<ActorBlock, menu::RingList::kMax> icons_{};
 };
 

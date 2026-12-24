@@ -3,11 +3,11 @@
 // Slice: Bilder mit Figuren und HUD zum Ansehen.
 #include <algorithm>
 #include <cstdio>
-#include <filesystem>
 #include <memory>
-#include <optional>
 #include <string>
 #include <vector>
+#include "re/filesystem.h"
+#include "re/optional.h"
 
 #include "check.h"
 #include "e2e_run.h"
@@ -39,12 +39,12 @@ struct MapDump {
     PpuState state;
 };
 
-std::optional<MapDump> load_dump(const std::filesystem::path& dir, const std::vector<std::uint8_t>& rom, int map) {
+re::optional<MapDump> load_dump(const re::fs::path& dir, const std::vector<std::uint8_t>& rom, int map) {
     std::vector<std::uint8_t> wram, vram, cgram;
     if (!evermore::test::read_file(dir / "wram.bin", wram) || !evermore::test::read_file(dir / "vram.bin", vram) ||
         !evermore::test::read_file(dir / "cgram.bin", cgram) || wram.size() < 0x20000 || vram.size() != 0x10000 ||
         cgram.size() != 512)
-        return std::nullopt;
+        return re::nullopt;
     MapDump d;
     d.state.vram = vram;
     for (std::size_t i = 0; i < 256; ++i)
@@ -100,12 +100,12 @@ int width_jumps(const FieldSnes& snes) {
     return jumps;
 }
 
-std::filesystem::path snescall_root(const std::string& rom_dir) {
+re::fs::path snescall_root(const std::string& rom_dir) {
     auto root = evermore::test::dump_dir(rom_dir, "EVERMORE_SNESCALL", "snescall");
     std::error_code ec;
-    if (!std::filesystem::exists(root, ec))
-        root = std::filesystem::absolute(rom_dir, ec).parent_path().parent_path().parent_path() /
-               "secret-of-evermore-re" / "assets" / "dumps" / "snescall";
+    if (!re::fs::exists(root, ec))
+        root = re::fs::absolute(rom_dir, ec).parent_path().parent_path().parent_path() / "secret-of-evermore-re" /
+               "assets" / "dumps" / "snescall";
     return root;
 }
 
@@ -135,7 +135,7 @@ EVERMORE_TEST_DATA(wide_view_center_is_the_original_picture_and_sides_show_the_m
     if (rom.empty()) return check(false, "Europa-ROM geladen");
     const auto out_dir = evermore::test::dump_dir(rom_dir, "EVERMORE_E2E_OUT", "e2e") / "wide";
     std::error_code ec;
-    std::filesystem::create_directories(out_dir, ec);
+    re::fs::create_directories(out_dir, ec);
     int done = 0;
     for (const int map : {70, 81, 56, 24, 10, 60}) {
         char name[16];
@@ -246,8 +246,8 @@ static bool figure_at_bottom_stays(const game::FieldStage& stage, int cx) {
     };
     put(e + kX, peek_u16(mem, kCamX) + 2);
     put(e + kY, peek_u16(mem, kCamY) + 218);
-    const std::optional<Image> mid = stage.wide_picture({kWant, WideHud::Center, 1}, kBackgrounds);
-    const std::optional<Image> side = stage.wide_picture({kWant, WideHud::Edges, 1}, kBackgrounds);
+    const re::optional<Image> mid = stage.wide_picture({kWant, WideHud::Center, 1}, kBackgrounds);
+    const re::optional<Image> side = stage.wide_picture({kWant, WideHud::Edges, 1}, kBackgrounds);
     put(e + kX, old_x);
     put(e + kY, old_y);
     return mid && side && only_hud_moved(cx, *mid, *side, kBoyAlone) &&
@@ -292,12 +292,12 @@ EVERMORE_TEST_DATA(e2e_wide_pictures_at_slice_checkpoints) {
     evermore::test::E2eRun run(data, d.trace, d.fight, d.first_fight, evermore::test::title_phase_seam(d.name_wram));
     run.jungle = &d.jungle;
     const auto out_dir = evermore::test::dump_dir(rom_dir, "EVERMORE_E2E_OUT", "e2e") / "wide";
-    std::filesystem::create_directories(out_dir);
+    re::fs::create_directories(out_dir);
     for (const evermore::test::Checkpoint& c : d.cps) {
         int target = 0;
         if (!run_to_checkpoint(run, d, c, target)) return check(false, c.name + ": erreicht");
-        const std::optional<Image> mid = run.scene().wide_picture({kWant, WideHud::Center, 1}, 0);
-        const std::optional<Image> side = run.scene().wide_picture({kWant, WideHud::Edges, 1}, 0);
+        const re::optional<Image> mid = run.scene().wide_picture({kWant, WideHud::Center, 1}, 0);
+        const re::optional<Image> side = run.scene().wide_picture({kWant, WideHud::Edges, 1}, 0);
         if (mid && side && c.number != 104)
             check(only_hud_moved(middle_x(render(run.scene().ppu()), *mid), *mid, *side, c.number < 100),
                   c.name + ": nur das HUD wandert an den Rand");
@@ -305,9 +305,9 @@ EVERMORE_TEST_DATA(e2e_wide_pictures_at_slice_checkpoints) {
             c.number != 108 && c.number != 123)
             continue;
         const std::string stem = (out_dir / (std::to_string(c.number) + "-" + c.name)).string();
-        const std::optional<Image> centered = run.scene().wide_picture({kWant, WideHud::Center, 1}, 0);
-        const std::optional<Image> edged = run.scene().wide_picture({kWant, WideHud::Edges, 1}, 0);
-        const std::optional<Image> big = run.scene().wide_picture({kWant, WideHud::Edges, 2}, 0);
+        const re::optional<Image> centered = run.scene().wide_picture({kWant, WideHud::Center, 1}, 0);
+        const re::optional<Image> edged = run.scene().wide_picture({kWant, WideHud::Edges, 1}, 0);
+        const re::optional<Image> big = run.scene().wide_picture({kWant, WideHud::Edges, 2}, 0);
         check(centered.has_value() && edged.has_value() && big.has_value(), c.name + ": Breitbild möglich");
         if (!centered || !edged || !big) continue;
         if (c.number == 104) check(flight_widens_seamlessly(run.scene().ppu(), *centered), "104: Flug breit ohne Naht");
@@ -318,9 +318,9 @@ EVERMORE_TEST_DATA(e2e_wide_pictures_at_slice_checkpoints) {
                   "107: Figur unten bleibt, sie wandert nicht an den Rand");
         }
         if (c.number == 108) check(hud_moved_with_text_open(*centered, *edged), "108: HUD am Rand trotz Textfenster");
-        save_png(*big, std::filesystem::path(stem + "-hud-rand-2x.png").wstring());
-        save_png(*centered, std::filesystem::path(stem + ".png").wstring());
-        save_png(*edged, std::filesystem::path(stem + "-hud-rand.png").wstring());
+        save_png(*big, re::fs::path(stem + "-hud-rand-2x.png").wstring());
+        save_png(*centered, re::fs::path(stem + ".png").wstring());
+        save_png(*edged, re::fs::path(stem + "-hud-rand.png").wstring());
         if (c.number >= 123) break;
     }
 }

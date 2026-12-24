@@ -6,7 +6,8 @@
 // Original).
 #include "audio/sound.h"
 
-namespace evermore::audio {
+namespace evermore {
+namespace audio {
 
 // Alles davon.
 void send_title_sound(Sound& sound);
@@ -14,4 +15,5 @@ void send_title_sound(Sound& sound);
 // (Bild 0: der Treiber beim Einschalten).
 void send_title_frames(Sound& sound, int first, int last);
 
-}  // namespace evermore::audio
+}  // namespace audio
+}  // namespace evermore

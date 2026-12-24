@@ -4,7 +4,8 @@
 #include <cstdint>
 #include "core/span.h"
 
-namespace evermore::menu {
+namespace evermore {
+namespace menu {
 
 struct RingPoint {
     std::uint16_t x = 0, y = 0;
@@ -30,4 +31,5 @@ constexpr bool ring_blink_visible(std::uint16_t frame_counter) {
     return (frame_counter & 8) != 0;
 }
 
-}  // namespace evermore::menu
+}  // namespace menu
+}  // namespace evermore

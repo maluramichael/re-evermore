@@ -2,17 +2,18 @@
 
 #include <algorithm>
 
-namespace evermore::audio {
+namespace evermore {
+namespace audio {
 
 void SampleBuffer::push(evermore::span<const std::int16_t> lr) {
-    std::scoped_lock lock(mutex_);
+    std::lock_guard<std::mutex> lock(mutex_);
     data_.insert(data_.end(), lr.begin(), lr.end());
     if (data_.size() > capacity_ * 2)
         data_.erase(data_.begin(), data_.end() - static_cast<std::ptrdiff_t>(capacity_ * 2));
 }
 
 void SampleBuffer::pull(std::int16_t* lr, std::size_t frames) {
-    std::scoped_lock lock(mutex_);
+    std::lock_guard<std::mutex> lock(mutex_);
     if (filling_ && data_.size() >= prime_ * 2) filling_ = false;
     const std::size_t have = filling_ ? 0 : std::min(frames * 2, data_.size());
     std::copy_n(data_.begin(), have, lr);
@@ -22,14 +23,15 @@ void SampleBuffer::pull(std::int16_t* lr, std::size_t frames) {
 }
 
 void SampleBuffer::clear() {
-    std::scoped_lock lock(mutex_);
+    std::lock_guard<std::mutex> lock(mutex_);
     data_.clear();
     filling_ = true;
 }
 
 std::size_t SampleBuffer::size() const {
-    std::scoped_lock lock(mutex_);
+    std::lock_guard<std::mutex> lock(mutex_);
     return data_.size() / 2;
 }
 
-}  // namespace evermore::audio
+}  // namespace audio
+}  // namespace evermore

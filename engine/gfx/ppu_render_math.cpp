@@ -4,7 +4,8 @@
 
 #include "gfx/ppu_render_internal.h"
 
-namespace evermore::ppu_internal {
+namespace evermore {
+namespace ppu_internal {
 namespace {
 
 // Wirkt Clip oder Verhindern an einem Pixel, das inside (im Farbfenster) liegt oder nicht?
@@ -61,4 +62,5 @@ void PpuRenderer::color_math(const PpuLineConfig& c, PpuLinePixels& ln) const {
     }
 }
 
-}  // namespace evermore::ppu_internal
+}  // namespace ppu_internal
+}  // namespace evermore

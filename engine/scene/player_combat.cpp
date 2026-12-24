@@ -84,11 +84,11 @@ bool FieldActors::sound_params(std::uint16_t value) {
 // $8FB885: Hat die Metasprite oben die Art 6, beschreibt sie dahinter einen Kasten (x, y mit Vorzeichen, Breite,
 // Höhe). Die Aktion läuft weiter, solange keine der vier Zellen, eine innerhalb seiner Ränder, die Grundart 1 hat
 // (Kollisionswort Bits 8-11); sonst Klang $2C und Standbild ($90828E).
-std::optional<bool> FieldActors::end_on_ground(ActorBlock& block) {
+re::optional<bool> FieldActors::end_on_ground(ActorBlock& block) {
     constexpr std::uint8_t kBoxKind = 6;
     constexpr std::uint16_t kGroundMask = 0x0F00, kGroundEnds = 0x0100;
     constexpr std::uint32_t kLandSound = 0x8C872C;  // $8C:8700 + $2C
-    if (!grid_) return std::nullopt;
+    if (!grid_) return re::nullopt;
     const std::uint32_t body = block.body();
     if ((body >> 8) == 0 || rom_.byte(body + 1) != kBoxKind) return false;
     const auto offset = [this, body](std::uint32_t at) { return static_cast<std::int8_t>(rom_.byte(body + at)); };
@@ -102,7 +102,8 @@ std::optional<bool> FieldActors::end_on_ground(ActorBlock& block) {
         for (const int row : {cell(top, 1), cell(bottom, -1)})
             ends = ends || (grid_->attribute_at(col * 16, row * 16) & kGroundMask) == kGroundEnds;
     if (!ends) return false;
-    if (const std::uint16_t command = rom_.word(kLandSound); !negative16(command)) sound(command);
+    const std::uint16_t command = rom_.word(kLandSound);
+    if (!negative16(command)) sound(command);
     stand(block);
     return true;
 }
@@ -113,9 +114,9 @@ void FieldActors::finish_effects(bool complete, ActorBlock& b) {
     pending_effects_.clear();
 }
 
-std::optional<std::uint16_t> FieldActors::partner_word(std::uint16_t partner, ActorWord field) {
+re::optional<std::uint16_t> FieldActors::partner_word(std::uint16_t partner, ActorWord field) {
     const std::size_t at = partner + static_cast<std::size_t>(field);
-    if (at + 1 >= wram_.size()) return std::nullopt;
+    if (at + 1 >= wram_.size()) return re::nullopt;
     return r16(at);
 }
 

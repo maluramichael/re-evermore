@@ -3,10 +3,10 @@
 // tests/test_e2e.cpp.
 #include <array>
 #include <cstdint>
-#include <filesystem>
 #include <string>
 #include <vector>
 #include "core/format.h"
+#include "re/filesystem.h"
 
 #include "check.h"
 #include "core/bytes.h"
@@ -39,7 +39,7 @@ void add_command(std::uint32_t& hash, std::uint8_t command, std::uint16_t param)
 }
 
 // Ein Durchlauf mit dem Bildzähler des Originals (er zählt ab dem Aufbau eins je Bild).
-std::optional<FlightSounds> pass(Flight& f, int n) {
+re::optional<FlightSounds> pass(Flight& f, int n) {
     return f.step(static_cast<std::uint16_t>(kE2eFlightNmiCount + n));
 }
 
@@ -62,11 +62,11 @@ EVERMORE_TEST(flight_path_sound_and_picture_without_data) {
     before.vram[0xA000] = 0x99;  // was der Flug nicht lädt, bleibt
     const FlightSnes out(data, before, sprites);
 
-    const std::optional<FlightSounds> first = pass(f, 1);
+    const re::optional<FlightSounds> first = pass(f, 1);
     check(first && first->volume == 0 && first->tone == 0x96 * 4, "erster Durchlauf: Musik stumm, Höhe 0");
     check(f.x() == 8 && f.y() == 8 && f.brightness() == 0 && f.heading() == 0x3D00, "Anfang: Feld (0, 0), Bild dunkel");
     int passes = 1, loudest = 0, brightest = 0, highest = 0;
-    while (const std::optional<FlightSounds> s = pass(f, passes + 1)) {
+    while (const re::optional<FlightSounds> s = pass(f, passes + 1)) {
         ++passes;
         loudest = std::max<int>(loudest, s->volume);
         brightest = std::max<int>(brightest, f.brightness());
@@ -98,7 +98,7 @@ EVERMORE_TEST_DATA(flight_state_matches_oracle) {
     int done = 0;
     std::uint32_t hash = 0x811C9DC5u;
     const auto advance = [&] {
-        const std::optional<FlightSounds> s = pass(f, done + 1);
+        const re::optional<FlightSounds> s = pass(f, done + 1);
         if (!s) return false;
         ++done;
         add_command(hash, kSoundVolume, s->volume);

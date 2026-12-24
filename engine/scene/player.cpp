@@ -15,7 +15,8 @@ namespace {
 constexpr std::size_t kWramSize = 0x20000;
 
 // WRAM des Spiels (Bank $7E, Versatz im Abbild).
-using figure_ram::in_chain, figure_ram::kMaxActors;
+using figure_ram::in_chain;
+using figure_ram::kMaxActors;
 constexpr std::size_t kWramChainHead = figure_ram::kChainHead, kWramControlled = 0x0F44, kWramPhase = 0x0F38;
 constexpr std::size_t kWramPadLatch = 0x0104, kWramPadHeld = 0x0EC8;
 constexpr std::size_t kWramRunButton = script::kRunButton, kWramAttackButton = script::kAttackButton,
@@ -319,7 +320,8 @@ void FieldActors::control(std::uint16_t address, ActorBlock& b) {
         if (!in_chain(wram_, partner) || !(r16(partner + at(ActorWord::Speed)) & kSpeedPartner))
             b.set(ActorWord::Partner, 0);
     }
-    if (const std::uint16_t control = b.get(ActorWord::Attached2); !(control & 0x8000)) {  // $8FCCCA: Steuerblock
+    const std::uint16_t control = b.get(ActorWord::Attached2);
+    if (!(control & 0x8000)) {  // $8FCCCA: Steuerblock
         if (!steering_) {
             note("Steuerblock +$6C ohne Steuerer ($8FCCCA)");
             return;

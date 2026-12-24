@@ -7,8 +7,8 @@
 #include <initializer_list>
 #include <stdexcept>
 #include <string>
-#include <string_view>
 #include <type_traits>
+#include "re/string_view.h"
 
 namespace evermore {
 namespace detail {
@@ -22,21 +22,22 @@ struct FormatArg {
     std::uint64_t u = 0;
     double f = 0;
     char c = 0;
-    std::string_view text;
+    re::string_view text;
 
-    template <class T,
-              std::enable_if_t<std::is_integral_v<T> && !std::is_same_v<T, bool> && !std::is_same_v<T, char>, int> = 0>
-    FormatArg(T v) : kind(std::is_signed_v<T> ? Kind::Signed : Kind::Unsigned) {
-        if constexpr (std::is_signed_v<T>)
-            i = v;
+    template <class T, std::enable_if_t<std::is_integral<T>::value && !std::is_same<T, bool>::value &&
+                                            !std::is_same<T, char>::value,
+                                        int> = 0>
+    FormatArg(T v) : kind(std::is_signed<T>::value ? Kind::Signed : Kind::Unsigned) {
+        if (kind == Kind::Signed)
+            i = static_cast<std::int64_t>(v);
         else
-            u = v;
+            u = static_cast<std::uint64_t>(v);
     }
     FormatArg(bool v) : kind(Kind::Text), text(v ? "true" : "false") {}
     FormatArg(char v) : kind(Kind::Text), c(v) {}
     FormatArg(double v) : kind(Kind::Float), f(v) {}
     FormatArg(const char* v) : kind(Kind::Text), text(v) {}
-    FormatArg(std::string_view v) : kind(Kind::Text), text(v) {}
+    FormatArg(re::string_view v) : kind(Kind::Text), text(v) {}
     FormatArg(const std::string& v) : kind(Kind::Text), text(v) {}
     template <class T>
     FormatArg(const T*) = delete;  // sonst würde jeder Zeiger zu bool
@@ -49,7 +50,7 @@ struct FormatSpec {
     int width = 0, precision = -1;
 };
 
-inline FormatSpec parse_spec(std::string_view s) {
+inline FormatSpec parse_spec(re::string_view s) {
     FormatSpec spec;
     std::size_t at = 0;
     const auto number = [&] {
@@ -67,14 +68,14 @@ inline FormatSpec parse_spec(std::string_view s) {
     return spec;
 }
 
-inline void append_number(std::string& out, bool negative, std::string_view digits, const FormatSpec& spec) {
+inline void append_number(std::string& out, bool negative, re::string_view digits, const FormatSpec& spec) {
     const char* sign = negative ? "-" : spec.plus ? "+" : "";
-    const std::size_t used = digits.size() + std::string_view(sign).size();
+    const std::size_t used = digits.size() + re::string_view(sign).size();
     const std::size_t fill = static_cast<std::size_t>(spec.width) > used ? spec.width - used : 0;
     if (!spec.zero) out.append(fill, ' ');
     out += sign;
     if (spec.zero) out.append(fill, '0');
-    out += digits;
+    out.append(digits.data(), digits.size());
 }
 
 inline void append_arg(std::string& out, const FormatArg& a, const FormatSpec& spec) {
@@ -85,7 +86,7 @@ inline void append_arg(std::string& out, const FormatArg& a, const FormatSpec& s
         if (a.c)
             out += a.c;
         else
-            out += a.text;
+            out.append(a.text.data(), a.text.size());
         return;
     }
     if (a.kind == Kind::Float) {
@@ -107,10 +108,10 @@ inline void append_arg(std::string& out, const FormatArg& a, const FormatSpec& s
         *--at = "0123456789ABCDEF"[v % base];
         v /= base;
     } while (v);
-    append_number(out, negative, std::string_view(at, static_cast<std::size_t>(end - at)), spec);
+    append_number(out, negative, re::string_view(at, static_cast<std::size_t>(end - at)), spec);
 }
 
-inline std::string vformat(std::string_view fmt, std::initializer_list<FormatArg> args) {
+inline std::string vformat(re::string_view fmt, std::initializer_list<FormatArg> args) {
     std::string out;
     const FormatArg* arg = args.begin();
     for (std::size_t at = 0; at < fmt.size(); ++at) {
@@ -120,8 +121,8 @@ inline std::string vformat(std::string_view fmt, std::initializer_list<FormatArg
             ++at;
         } else if (c == '{') {
             const std::size_t close = fmt.find('}', at);
-            if (close == std::string_view::npos || arg == args.end()) throw std::logic_error("format: Platzhalter");
-            std::string_view spec = fmt.substr(at + 1, close - at - 1);
+            if (close == re::string_view::npos || arg == args.end()) throw std::logic_error("format: Platzhalter");
+            re::string_view spec = fmt.substr(at + 1, close - at - 1);
             if (!spec.empty()) {
                 if (spec.front() != ':') throw std::logic_error("format: Platzhalter");
                 spec.remove_prefix(1);
@@ -140,7 +141,7 @@ inline std::string vformat(std::string_view fmt, std::initializer_list<FormatArg
 }  // namespace detail
 
 template <class... Args>
-std::string format(std::string_view fmt, const Args&... args) {
+std::string format(re::string_view fmt, const Args&... args) {
     return detail::vformat(fmt, {detail::FormatArg(args)...});
 }
 

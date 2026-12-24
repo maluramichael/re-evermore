@@ -15,7 +15,8 @@
 #include "script/memory.h"
 #include "sprite/actor_word.h"
 
-namespace evermore::autopilot {
+namespace evermore {
+namespace autopilot {
 namespace {
 
 constexpr std::uint16_t kIdle = 0;  // nichts gedrückt
@@ -56,7 +57,7 @@ constexpr std::uint32_t kRecordBank = 0x8E0000;
 constexpr unsigned kRamRecords = 0x2000, kRecordType = 0x03;
 constexpr std::uint8_t kTypeMonster = 0;
 
-using Buttons = std::optional<std::uint16_t>;
+using Buttons = re::optional<std::uint16_t>;
 
 constexpr std::uint16_t bits(Pad p) {
     return static_cast<std::uint16_t>(p);
@@ -132,7 +133,7 @@ void Pilot::tap(std::uint16_t buttons, int rest) {
 Buttons Pilot::tapping() {
     if (tap_hold_ > 0) return --tap_hold_, tap_buttons_;
     if (tap_rest_ > 0) return --tap_rest_, std::uint16_t{0};
-    return std::nullopt;
+    return re::nullopt;
 }
 
 bool Pilot::holds(const Condition& c, const game::Flow& flow) const {
@@ -172,7 +173,7 @@ Buttons Pilot::drive(const game::Flow& flow) {
         case Verb::Wait:
             return reached(goal_.condition, flow) ? Buttons{} : Buttons{kIdle};
         case Verb::Press: {
-            if (reached(goal_.condition, flow)) return std::nullopt;
+            if (reached(goal_.condition, flow)) return re::nullopt;
             if (const Buttons held = tapping()) return held;
             // Beim Warten auf die Kontrolle nur tippen, solange ein Skript läuft: danach wäre es schon ein Angriff.
             if (goal_.condition.kind == Condition::Kind::Control && holds(goal_.condition, flow)) return kIdle;
@@ -195,9 +196,9 @@ Buttons Pilot::drive(const game::Flow& flow) {
         case Verb::Shot:
         case Verb::MapShot:
         case Verb::Step:
-            return std::nullopt;  // der Aufrufer erledigt sie ohne Bild
+            return re::nullopt;  // der Aufrufer erledigt sie ohne Bild
     }
-    return std::nullopt;
+    return re::nullopt;
 }
 
 // Cursor im Raster zum Zeichen fahren, B setzt es, am Ende START (scene/name_entry.h).
@@ -210,7 +211,7 @@ Buttons Pilot::name_entry(const game::Flow& flow) {
                                        : nullptr;
     if (!open) {
         if (phase_ == 0) failure_ = "die Namenseingabe ist nicht offen";
-        return std::nullopt;
+        return re::nullopt;
     }
     const NameEntryState& state = *open;
     if (const Buttons held = tapping()) return held;
@@ -219,7 +220,7 @@ Buttons Pilot::name_entry(const game::Flow& flow) {
     const std::string& want = goal_.name;
     if (typed.size() > want.size() || !std::equal(typed.begin(), typed.end(), want.begin())) {
         failure_ = "im Namensfeld steht etwas anderes als " + want;
-        return std::nullopt;
+        return re::nullopt;
     }
     if (typed.size() == want.size()) {
         phase_ = 1;
@@ -230,7 +231,7 @@ Buttons Pilot::name_entry(const game::Flow& flow) {
     const auto found = std::find(grid.begin(), grid.end(), static_cast<std::uint8_t>(want[typed.size()]));
     if (found == grid.end()) {
         failure_ = "das Zeichenraster hat nicht jedes Zeichen von " + want;
-        return std::nullopt;
+        return re::nullopt;
     }
     const int index = static_cast<int>(found - grid.begin()), cursor = state.cursor();
     const int row = index / kNameGridCols, at_row = cursor / kNameGridCols;
@@ -262,11 +263,11 @@ std::uint16_t Pilot::move(const ScriptMap& map, Pad direction) {
 }
 
 Buttons Pilot::walk(const game::Flow& flow) {
-    if (goal_.until && reached(goal_.condition, flow)) return std::nullopt;
+    if (goal_.until && reached(goal_.condition, flow)) return re::nullopt;
     const ScriptMap* map = map_of(flow.scene());
     if (!map) {
         failure_ = "laufen ohne Karte mit Spielerfigur";
-        return std::nullopt;
+        return re::nullopt;
     }
     const std::uint16_t player = peek_u16(map->script().mem, script::kPlayer);
     const int dx = goal_.x - word_of(*map, player, ActorWord::X);
@@ -278,9 +279,9 @@ Buttons Pilot::walk(const game::Flow& flow) {
     return move(*map, dy > 0 ? Pad::Down : Pad::Up);
 }
 
-std::optional<Image> Pilot::map_image(const game::Flow& flow) {
+re::optional<Image> Pilot::map_image(const game::Flow& flow) {
     const ScriptMap* map = map_of(flow.scene());
-    if (!map) return std::nullopt;
+    if (!map) return re::nullopt;
     if (!tables_) tables_ = read_movement_tables(data_.rom());
     return map_picture(*map, *tables_, data_.rom());
 }
@@ -355,7 +356,7 @@ Buttons Pilot::follow(const ScriptMap& map, std::uint16_t player, Point to) {
     if (side_left_ > 0) return --side_left_, bits(side_);
     const bool drifted = std::abs(to.x - path_to_.x) > kTargetDrift || std::abs(to.y - path_to_.y) > kTargetDrift;
     if (path_.empty() || drifted || ++path_age_ >= kReplanEvery)
-        if (!plan(map, player, to)) return std::nullopt;
+        if (!plan(map, player, to)) return re::nullopt;
     if (path_.empty()) return kIdle;
     while (path_at_ + 1 < path_.size() && std::abs(path_[path_at_].x - x) <= kReach &&
            std::abs(path_[path_at_].y - y) <= kReach)
@@ -392,11 +393,11 @@ bool Pilot::aim_at_trigger(const ScriptMap& map, std::uint16_t player) {
 
 // goto: dem gesuchten Weg Ecke für Ecke folgen.
 Buttons Pilot::go(const game::Flow& flow) {
-    if (goal_.until && reached(goal_.condition, flow)) return std::nullopt;
+    if (goal_.until && reached(goal_.condition, flow)) return re::nullopt;
     const ScriptMap* map = map_of(flow.scene());
     if (!map) {
         failure_ = "gehen ohne Karte mit Spielerfigur";
-        return std::nullopt;
+        return re::nullopt;
     }
     const std::uint16_t player = peek_u16(map->script().mem, script::kPlayer);
     const int x = word_of(*map, player, ActorWord::X), y = word_of(*map, player, ActorWord::Y);
@@ -417,7 +418,7 @@ Buttons Pilot::go(const game::Flow& flow) {
     if (!in_control(*map)) return kIdle;  // eine Szene läuft: abwarten, nicht gegen die Tür laufen
     if (goal_.trigger >= 0 && !aim_at_trigger(*map, player)) {
         failure_ = evermore::format("kein Weg zum Auslöser {} auf Karte {}", goal_.trigger, flow.scene().info().map);
-        return std::nullopt;
+        return re::nullopt;
     }
     const Buttons held = follow(*map, player, {goal_.x, goal_.y});
     if (!held)
@@ -439,7 +440,7 @@ Buttons Pilot::ring(const game::Flow& flow) {
     const ScriptMap* map = map_of(flow.scene());
     if (!map || !map->ring()) {
         failure_ = "kein Ringmenü ohne Spielerfigur";
-        return std::nullopt;
+        return re::nullopt;
     }
     const menu::Ring& menu = map->ring()->menu();
     const bool targeting = goal_.entry == menu::RingCommand::Targeting;
@@ -483,7 +484,7 @@ Buttons Pilot::ring(const game::Flow& flow) {
         return kIdle;
     }
     steady_ = map->in_ring() ? 0 : steady_ + 1;
-    if (steady_ >= kSteadyFrames) return std::nullopt;
+    if (steady_ >= kSteadyFrames) return re::nullopt;
     if (map->in_ring()) tap(bits(Pad::Y), 2 * kMenuRest);
     return tapping().value_or(kIdle);
 }
@@ -493,7 +494,7 @@ Buttons Pilot::weapon(const game::Flow& flow) {
     const ScriptMap* map = map_of(flow.scene());
     if (!map || !map->ring()) {
         failure_ = "kein Ringmenü ohne Spielerfigur";
-        return std::nullopt;
+        return re::nullopt;
     }
     const menu::Ring& menu = map->ring()->menu();
     if (const Buttons held = tapping()) return held;
@@ -523,11 +524,11 @@ Buttons Pilot::weapon(const game::Flow& flow) {
 // Wie ein Spieler: den nächsten angreifbaren Gegner suchen, mit der Bazooka aus der Linie schießen, sonst bei
 // voller Leiste zuschlagen und danach wieder auf Abstand gehen.
 Buttons Pilot::fight(const game::Flow& flow) {
-    if (reached(goal_.condition, flow)) return std::nullopt;
+    if (reached(goal_.condition, flow)) return re::nullopt;
     const ScriptMap* map = map_of(flow.scene());
     if (!map) {
         failure_ = "kämpfen ohne Karte mit Spielerfigur";
-        return std::nullopt;
+        return re::nullopt;
     }
     const std::uint16_t player = peek_u16(map->script().mem, script::kPlayer);
     const Point me{word_of(*map, player, ActorWord::X), word_of(*map, player, ActorWord::Y)};
@@ -613,4 +614,5 @@ std::uint16_t Pilot::dodge(const ScriptMap& map, std::uint16_t player, Point ene
     return kIdle;
 }
 
-}  // namespace evermore::autopilot
+}  // namespace autopilot
+}  // namespace evermore

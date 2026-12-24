@@ -2,7 +2,8 @@
 
 #include <limits>
 
-namespace evermore::audio {
+namespace evermore {
+namespace audio {
 namespace {
 
 // Was die SNES-CPU vom Einschalten über das Titelbild bis Lied 37 (60 s) ohne Eingabe an den Tonchip schickt (Europa,
@@ -181,4 +182,5 @@ void send_title_sound(Sound& sound) {
     send_title_frames(sound, 0, std::numeric_limits<int>::max());
 }
 
-}  // namespace evermore::audio
+}  // namespace audio
+}  // namespace evermore

@@ -3,10 +3,11 @@
 // beantwortet (im Spiel die Formprüfung der Bewegung, world/movement.h shape_free). Die Suche kennt weder Karte noch
 // ROM, deshalb lässt sie sich mit einer erfundenen Karte prüfen.
 #include <functional>
-#include <optional>
 #include <vector>
+#include "re/optional.h"
 
-namespace evermore::autopilot {
+namespace evermore {
+namespace autopilot {
 
 struct Point {
     int x = 0, y = 0;
@@ -28,7 +29,8 @@ struct Raster {
 // Weg von from zu to über das Raster, das auf from liegt, in vier Richtungen. Das Ziel gilt als erreicht, sobald ein
 // freier Rasterpunkt auf beiden Achsen weniger als step davon entfernt ist; der Weg endet dann genau auf to. Rückgabe:
 // nur die Ecken des Wegs (ohne from), leer bei from == to; kein Wert, wenn keiner da ist.
-std::optional<std::vector<Point>> find_path(const std::function<bool(int x, int y)>& free, Point from, Point to,
-                                            const Raster& raster);
+re::optional<std::vector<Point>> find_path(const std::function<bool(int x, int y)>& free, Point from, Point to,
+                                           const Raster& raster);
 
-}  // namespace evermore::autopilot
+}  // namespace autopilot
+}  // namespace evermore

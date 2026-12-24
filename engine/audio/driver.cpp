@@ -11,7 +11,8 @@
 
 #include <initializer_list>
 
-namespace evermore::audio {
+namespace evermore {
+namespace audio {
 namespace {
 
 // Der Sprung in den Lader ($0000) kehrt im Original nie zurück, egal aus welcher Tiefe (Kommandos werden auch in der
@@ -1663,4 +1664,5 @@ void Driver::pitch_calc() {
     set_ya(w16(ram::kTemp));
     t(5 + 5);
 }
-}  // namespace evermore::audio
+}  // namespace audio
+}  // namespace evermore

@@ -8,7 +8,8 @@
 
 #include "core/format.h"
 
-namespace evermore::script {
+namespace evermore {
+namespace script {
 
 namespace {
 
@@ -297,4 +298,5 @@ void Vm::expr_shift(bool left) {
     }
 }
 
-}  // namespace evermore::script
+}  // namespace script
+}  // namespace evermore

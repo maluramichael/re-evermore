@@ -44,11 +44,14 @@ void install_hold(Vm& vm, ActorEngine& a) {
         stop(v, v.expr());
         return true;
     });
-    for (const auto [op, mask] : {std::pair{0xBC, 1u}, std::pair{0xBE, 2u}, std::pair{0xC0, 3u}})
+    for (const auto kv : {std::make_pair(0xBC, 1u), std::make_pair(0xBE, 2u), std::make_pair(0xC0, 3u)}) {
+        const auto& op = kv.first;
+        const auto& mask = kv.second;
         vm.set_op(static_cast<std::uint8_t>(op), [stop, mask](Vm& v) {
             masked(v, mask, stop);
             return true;
         });
+    }
     vm.set_op(0x2C, [stop](Vm& v) {  // $8CDF13: Maske als Operandbyte
         masked(v, v.fetch8(), stop);
         return true;
@@ -62,11 +65,14 @@ void install_release(Vm& vm, ActorEngine& a) {
         release(v, v.expr());
         return true;
     });
-    for (const auto [op, mask] : {std::pair{0xBD, 1u}, std::pair{0xBF, 2u}, std::pair{0xC1, 3u}})
+    for (const auto kv : {std::make_pair(0xBD, 1u), std::make_pair(0xBF, 2u), std::make_pair(0xC1, 3u)}) {
+        const auto& op = kv.first;
+        const auto& mask = kv.second;
         vm.set_op(static_cast<std::uint8_t>(op), [release, mask](Vm& v) {
             masked(v, mask, release);
             return true;
         });
+    }
     vm.set_op(0x2D, [release](Vm& v) {  // $8CDEBD: Maske als Operandbyte
         masked(v, v.fetch8(), release);
         return true;

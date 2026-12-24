@@ -31,24 +31,24 @@ std::wstring environment_variable(const wchar_t* name) {
     const DWORD n = GetEnvironmentVariableW(name, nullptr, 0);  // Länge samt 0, 0 wenn sie fehlt
     if (n == 0) return {};
     std::wstring v(n, L'\0');
-    const DWORD got = GetEnvironmentVariableW(name, v.data(), n);
+    const DWORD got = GetEnvironmentVariableW(name, &v[0], n);
     if (got == 0 || got >= n) return {};
     v.resize(got);
     return v;
 }
 
-std::optional<std::uint64_t> file_bytes(const std::filesystem::path& path) {
+re::optional<std::uint64_t> file_bytes(const re::fs::path& path) {
     WIN32_FILE_ATTRIBUTE_DATA data = {};
     if (!GetFileAttributesExW(path.c_str(), GetFileExInfoStandard, &data) ||
         (data.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY))
-        return std::nullopt;
+        return re::nullopt;
     return (static_cast<std::uint64_t>(data.nFileSizeHigh) << 32) | data.nFileSizeLow;
 }
 
-std::optional<std::vector<std::wstring>> command_line_args() {
+re::optional<std::vector<std::wstring>> command_line_args() {
     int argc = 0;
     const std::unique_ptr<wchar_t*, LocalFreer> argv(CommandLineToArgvW(GetCommandLineW(), &argc));
-    if (!argv) return std::nullopt;
+    if (!argv) return re::nullopt;
     std::vector<std::wstring> args;
     for (int i = 1; i < argc; ++i) args.emplace_back(argv.get()[i]);
     return args;

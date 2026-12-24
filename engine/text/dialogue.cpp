@@ -17,7 +17,8 @@ constexpr const char* kAccents[] = {
     "Î", "Ï", "Ç", "ç", "Ñ", "ñ", "Ò", "Ó", "Ô", "Ö", "Ù", "Ú", "Û", "Ü", "à", "á", "â", "ä",
     "è", "é", "ê", "ë", "ì", "í", "î", "ï", "ò", "ó", "ô", "ö", "ù", "ú", "û", "ü",
 };
-static_assert(sizeof(kAccents) / sizeof(kAccents[0]) == 0xF4 - 0xC0);
+static_assert(sizeof(kAccents) / sizeof(kAccents[0]) == 0xF4 - 0xC0,
+              "sizeof(kAccents) / sizeof(kAccents[0]) == 0xF4 - 0xC0");
 
 bool is_glyph(std::uint8_t b) {
     return (b >= 0x21 && b <= 0x7F) || (b >= 0xC0 && b <= 0xF3);

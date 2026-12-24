@@ -2,7 +2,8 @@
 
 #include <algorithm>
 
-namespace evermore::menu {
+namespace evermore {
+namespace menu {
 namespace {
 
 // Adressen im Arbeitsspeicher ($7E)
@@ -202,4 +203,5 @@ void toggle_gear(RingInventory& inventory, const RingRom& rom, std::uint16_t par
     worn = worn == record ? std::uint16_t{0} : record;
 }
 
-}  // namespace evermore::menu
+}  // namespace menu
+}  // namespace evermore

@@ -3,21 +3,23 @@
 // Sprache, Entwickler. Der Reiter Spielstände steht davor und gehört dem Spiel (ui/internal_menu.h). Dazu die ini der
 // Engine als Speicher des Menüs.
 #include <string>
-#include <string_view>
 #include <vector>
+#include "re/string_view.h"
 
 #include "re/menu.h"
 
-namespace evermore::debug {
+namespace evermore {
+namespace debug {
 
 const std::vector<const char*>& default_languages();
 // languages: wählbare Sprachen der Dialoge, die erste ist die der geladenen ROM; muss länger leben als das Menü.
 std::vector<re::menu::Entry> menu_entries(const std::vector<const char*>& languages = default_languages());
 
 // Beschriftung einer Zeile, eines Wertes oder eines Reiters (Englisch, Europe): der Anfang der Sprachschnittstelle.
-std::string menu_label(std::string_view id);
+std::string menu_label(re::string_view id);
 
 // evermore.ini über GetPrivateProfileString/WritePrivateProfileString: unbekannte Schlüssel bleiben stehen.
 re::menu::Store ini_store(const std::wstring& ini);
 
-}  // namespace evermore::debug
+}  // namespace debug
+}  // namespace evermore

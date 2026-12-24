@@ -8,8 +8,8 @@
 // nachgebauten Teil des Spiels nicht vor und sind nicht gebaut.
 #include <array>
 #include <cstdint>
-#include <optional>
 #include <vector>
+#include "re/optional.h"
 
 #include "core/bytes.h"
 #include "scene/field.h"
@@ -58,7 +58,7 @@ public:
     Flight(const FlightData& data, Bytes rom, const FlightPath& path, std::uint16_t nmi_count);
 
     // Ein Durchlauf; leer, wenn der Weg zu Ende ist (dann ändert sich nichts mehr).
-    std::optional<FlightSounds> step(std::uint16_t nmi_count);
+    re::optional<FlightSounds> step(std::uint16_t nmi_count);
 
     const FlightView& view() const { return view_; }
     std::uint8_t brightness() const { return brightness_; }

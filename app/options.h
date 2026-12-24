@@ -1,8 +1,8 @@
 #pragma once
 // Kommandozeile der Engine. Reine Funktion, damit der Test sie ohne Prozess prüfen kann.
-#include <optional>
 #include <string>
 #include <vector>
+#include "re/optional.h"
 
 #include "platform/display.h"
 #include "world/room.h"
@@ -26,14 +26,14 @@ struct Options {
     std::wstring rom;         // -rom <datei>: ROM prüfen; mit -check nur prüfen und beenden
     bool check_only = false;  // -check
     bool version = false;     // -version
-    std::optional<int> room;  // -room <id>: Kartenansicht dieser Karte (0 bis 126) statt Einschalten
+    re::optional<int> room;   // -room <id>: Kartenansicht dieser Karte (0 bis 126) statt Einschalten
     std::wstring shot;        // -shot <datei.bmp>: ganze Karte als Bild speichern und beenden, setzt -background
     // -shot-at <bild>: statt der ganzen Karte das Bild des Ablaufs (Einschalten, -start, -keys) bei diesem Bild
     // aufnehmen, ohne Echtzeit so schnell wie möglich gespielt (Galerie, tools/shots.ps1).
     int shot_at = -1;
     // Anzeige (HANDBUCH.md Abschnitt 5 bis 7). -mode window|borderless|exclusive: Startmodus und Ziel von Alt+Enter,
     // ohne -mode gilt der zuletzt gespeicherte; -borders blur|black; -integer on|off; -renderer auto|d3d9|gdi.
-    std::optional<DisplayMode> mode;
+    re::optional<DisplayMode> mode;
     BorderMode border = BorderMode::Blur;
     bool integer_scale = true;
     std::string renderer = "auto";  // -renderer auto|d3d9|gdi (platform/presenter.h)
@@ -47,21 +47,21 @@ struct Options {
     // Schneller Einstieg zum Iterieren (engine/game/headless.h): alles kopflos, ohne Echtzeit, Bild und Ton.
     std::wstring keys_file;  // -keys @<datei>: die Tastenliste aus einer Datei statt aus der Kommandozeile
     int goto_frame = -1;     // -goto <bild>: bis zu diesem Bild vorspielen, dann normal im Fenster weiter
-    std::optional<Rect> showcase_window;
+    re::optional<Rect> showcase_window;
     std::vector<int> shots;  // -shots <bild,...> mit -shot: je Bild <name>-<bild>.bmp in einem Lauf, aufsteigend
     std::wstring load;       // -load <1 bis 9|datei>: mit diesem Entwickler-Spielstand beginnen (game/dev_slots.h)
     int speed = 1;           // -speed 1|2|4|8|16: Startstufe des Zeitraffers (debug/debug_keys.h)
     bool help = false;       // -help: Schalter ins Protokoll (ohne -background auch als Meldung)
     // -skipintro on|off: Logo, Titelaufbau und Vorspann überspringen (game/game.h). Ohne Angabe: an, im
     // Hintergrundmodus (Tests, Galerie) aus, damit der Ablauf wie im Original bleibt.
-    std::optional<bool> skip_intro;
+    re::optional<bool> skip_intro;
     // -menukey <name>: Taste des internen Menüs (Vorgabe F10, ini [keys] menu); der Name wird erst beim Start geprüft.
     std::string lang;  // -lang english|german|french|spanish: Sprache der Dialoge
     std::string menu_key;
     // Breitbild (#3726): -wide on|off mehr Karte links und rechts (Vorgabe an, im Hintergrundmodus und bei Aufnahmen
     // aus), -hud edges|center das HUD an den Rändern oder in der Mitte (Vorgabe Ränder).
-    std::optional<bool> wide;
-    std::optional<bool> hud_edges;
+    re::optional<bool> wide;
+    re::optional<bool> hud_edges;
     int ui_scale = 1;  // -uiscale 1..4: Maßstab des HUD am Rand (ui_scale in der Einstellungsdatei, HANDBUCH 10)
     // -autopilot <ordner>: die Route dieses Ordners (tests/playthrough) ab dem Einschalten kopflos durchspielen und
     // beenden (engine/autopilot), Exitcode 0 nur ohne Abbruch und ohne Zweig ohne Nachbau. Setzt -background; mit
@@ -82,7 +82,7 @@ std::wstring shot_file(const std::wstring& shot, int frame);
 std::wstring shot_file(const std::wstring& shot, const std::wstring& tag);
 
 // Name eines Anzeigemodus wie auf der Kommandozeile und in evermore.ini ("window", "borderless", "exclusive").
-std::optional<DisplayMode> parse_display_mode(const std::wstring& v);
+re::optional<DisplayMode> parse_display_mode(const std::wstring& v);
 const wchar_t* display_mode_name(DisplayMode m);
 
 }  // namespace evermore

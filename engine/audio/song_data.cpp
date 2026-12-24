@@ -5,7 +5,8 @@
 #include <algorithm>
 #include <stdexcept>
 
-namespace evermore::audio {
+namespace evermore {
+namespace audio {
 
 std::vector<UploadBlock> upload_script(const std::vector<std::uint8_t>& rom, int song, std::string& err) {
     std::vector<UploadBlock> out;
@@ -99,7 +100,8 @@ SongBank extract_songs(const std::vector<std::uint8_t>& rom) {
                 out.clear();
                 break;
             }
-            SongBank::Block& blk = out.emplace_back();
+            out.emplace_back();
+            SongBank::Block& blk = out.back();
             blk.dst = b.dst;
             for (std::uint32_t i = 0; i < b.len; ++i) blk.data.push_back(aram[static_cast<std::uint16_t>(b.dst + i)]);
         }
@@ -119,4 +121,5 @@ void SongBank::load_song(int song, std::uint8_t* aram) const {
         for (std::size_t i = 0; i < b.data.size(); ++i) aram[static_cast<std::uint16_t>(b.dst + i)] = b.data[i];
 }
 
-}  // namespace evermore::audio
+}  // namespace audio
+}  // namespace evermore

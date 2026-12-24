@@ -11,11 +11,11 @@
 
 namespace evermore {
 
-std::optional<DisplayMode> parse_display_mode(const std::wstring& v) {
+re::optional<DisplayMode> parse_display_mode(const std::wstring& v) {
     if (v == L"window") return DisplayMode::Window;
     if (v == L"borderless") return DisplayMode::Borderless;
     if (v == L"exclusive") return DisplayMode::Exclusive;
-    return std::nullopt;
+    return re::nullopt;
 }
 
 const wchar_t* display_mode_name(DisplayMode m) {

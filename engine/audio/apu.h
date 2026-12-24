@@ -12,7 +12,8 @@
 
 #include "snes_dsp.h"
 
-namespace evermore::audio {
+namespace evermore {
+namespace audio {
 
 // SPC-Halbtakte je Master-Takt der SNES (Mesen2 spc.clockRatio, PAL: 32040 Hz * 64 / 21281370 Hz * 2).
 constexpr double kClockRatio = 0.096354698969098;
@@ -93,4 +94,5 @@ private:
     std::vector<Pending> pending_;
 };
 
-}  // namespace evermore::audio
+}  // namespace audio
+}  // namespace evermore

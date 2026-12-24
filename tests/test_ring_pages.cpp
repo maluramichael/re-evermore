@@ -3,9 +3,9 @@
 // Werte der Seite Player Status ($8F8388, $8F855D) gegen das WRAM von Prüfpunkt 80.
 #include <algorithm>
 #include <array>
-#include <filesystem>
 #include <vector>
 #include "core/format.h"
+#include "re/filesystem.h"
 
 #include "check.h"
 #include "core/bytes.h"
@@ -79,7 +79,7 @@ EVERMORE_TEST_DATA(alchemy_setup_scrolls_and_fills_slots) {
         const std::uint16_t at = peek_u16(d.rom, hirom_to_file(0xC502A1 + formula));
         write_u16(d.wram, at, peek_u16(d.wram, at) | peek_u16(d.rom, hirom_to_file(0xC502E7 + formula)));
     }
-    const auto slots = evermore::span(d.wram).subspan(0x0AD2, 9);
+    const auto slots = evermore::make_span(d.wram).subspan(0x0AD2, 9);
     std::fill(slots.begin(), slots.end(), std::uint8_t{0xFF});
     const auto page = make_alchemy_page();
     page->build(c);

@@ -6,7 +6,8 @@
 
 #include "script/vm.h"
 
-namespace evermore::script {
+namespace evermore {
+namespace script {
 
 // Zähler der Durchläufe $0B19 (32 Bit) eins weiter ($8EE417), im WRAM-Abbild einer Szene mit oder ohne Skript-VM
 // (Vm::count_tick, Kartenszene).
@@ -56,4 +57,5 @@ void new_game(Vm& vm);
 // Beim Betreten einer Karte ($808D81): Variablen $2834-$28FB leer (Mitschnitt: Bild 2647, PC $808DAF).
 void clear_map_variables(Vm& vm);
 
-}  // namespace evermore::script
+}  // namespace script
+}  // namespace evermore

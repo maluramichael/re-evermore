@@ -5,8 +5,10 @@
 // (GitHub-Build, tools/build-setup.ps1) werden sie übersprungen und als "skipped" gemeldet, nicht als bestanden.
 #include <string>
 #include <vector>
+#include "re/cpp17.h"
 
-namespace evermore::test {
+namespace evermore {
+namespace test {
 
 using TestFn = void (*)(const std::string& rom_dir);
 
@@ -41,17 +43,18 @@ void progress(const std::string& key, long long done, long long total);
 // Ordner, in dem evermore_test.exe liegt (dort liegt nach tools/build.ps1 auch evermore.exe).
 std::string exe_dir();
 
-}  // namespace evermore::test
+}  // namespace test
+}  // namespace evermore
 
 // name ist ein Bezeichner, kein Ausdruck.
 // NOLINTBEGIN(bugprone-macro-parentheses)
 #define EVERMORE_TEST(name)                                                  \
     static void name(const std::string& rom_dir);                            \
     static const ::evermore::test::Registrar name##_registrar(#name, &name); \
-    static void name([[maybe_unused]] const std::string& rom_dir)
+    static void name(RE_MAYBE_UNUSED const std::string& rom_dir)
 
 #define EVERMORE_TEST_DATA(name)                                                   \
     static void name(const std::string& rom_dir);                                  \
     static const ::evermore::test::Registrar name##_registrar(#name, &name, true); \
-    static void name([[maybe_unused]] const std::string& rom_dir)
+    static void name(RE_MAYBE_UNUSED const std::string& rom_dir)
 // NOLINTEND(bugprone-macro-parentheses)

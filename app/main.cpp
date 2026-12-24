@@ -8,11 +8,11 @@
 #include <chrono>
 #include <cwctype>
 #include <exception>
-#include <filesystem>
 #include <memory>
 #include <string>
 #include <vector>
 #include "core/format.h"
+#include "re/filesystem.h"
 
 #include "autopilot/autopilot.h"
 #include "autopilot/record.h"
@@ -69,10 +69,10 @@ int fly(const Options& o, std::vector<std::uint8_t> rom) {
     re::limit_memory("EVERMORE_TEST_MEM_MB");  // Speichergrenze wie bei Tests (HANDBUCH.md Abschnitte 18 und 31)
     const game::GameData data(std::move(rom), Sram{});
     std::vector<TextLanguage> languages;
-    if (!o.lang.empty()) languages = find_text_languages(data.rom(), std::filesystem::path(o.rom).parent_path());
+    if (!o.lang.empty()) languages = find_text_languages(data.rom(), re::fs::path(o.rom).parent_path());
     select_text_language(languages, o.lang);
     autopilot::Options a;
-    a.route = o.autopilot.empty() ? autopilot::default_route(exe_dir()) : std::filesystem::path(o.autopilot);
+    a.route = o.autopilot.empty() ? autopilot::default_route(exe_dir()) : re::fs::path(o.autopilot);
     if (a.route.empty()) return report("No route folder next to the program (playthrough)", true), 1;
     a.god_mode = o.god_mode;
     a.logic_hz = o.logic_hz;
@@ -179,9 +179,9 @@ std::wstring rom_from_launcher_ini() {
 // Ohne -rom und ohne launcher.ini: die erste ROM-Datei (.sfc, .smc) im Ordner der Exe, in Namensreihenfolge. So startet
 // ./evermore ohne Argumente (macOS, kein Launcher).
 std::wstring rom_next_to_exe() {
-    std::vector<std::filesystem::path> found;
+    std::vector<re::fs::path> found;
     std::error_code ec;
-    for (std::filesystem::directory_iterator it(exe_dir(), ec), end; !ec && it != end; it.increment(ec)) {
+    for (re::fs::directory_iterator it(exe_dir(), ec), end; !ec && it != end; it.increment(ec)) {
         std::wstring ext = it->path().extension().wstring();
         for (wchar_t& c : ext) c = static_cast<wchar_t>(std::towlower(static_cast<wint_t>(c)));
         if ((ext == L".sfc" || ext == L".smc") && it->is_regular_file(ec)) found.push_back(it->path());

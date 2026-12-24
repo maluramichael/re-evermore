@@ -6,7 +6,8 @@
 #include "debug/debug_keys.h"
 #include "platform/ini.h"
 
-namespace evermore::debug {
+namespace evermore {
+namespace debug {
 namespace {
 
 // Namen wie in der ini unter [display] mode (app/options.h, display_mode_name).
@@ -90,7 +91,7 @@ std::vector<re::menu::Entry> menu_entries(const std::vector<const char*>& langua
     };
 }
 
-std::string menu_label(std::string_view id) {
+std::string menu_label(re::string_view id) {
     for (const Label& l : kLabels)
         if (id == l.id) return l.text;
     return std::string(id);
@@ -98,9 +99,9 @@ std::string menu_label(std::string_view id) {
 
 re::menu::Store ini_store(const std::wstring& ini) {
     re::menu::Store s;
-    s.read = [ini](const char* section, const char* key) -> std::optional<std::string> {
+    s.read = [ini](const char* section, const char* key) -> re::optional<std::string> {
         const std::wstring v = ini_read(ini, widen(section).c_str(), widen(key).c_str());
-        if (v.empty()) return std::nullopt;
+        if (v.empty()) return re::nullopt;
         return narrow(v);
     };
     s.write = [ini](const char* section, const char* key, const std::string& value) {
@@ -109,4 +110,5 @@ re::menu::Store ini_store(const std::wstring& ini) {
     return s;
 }
 
-}  // namespace evermore::debug
+}  // namespace debug
+}  // namespace evermore

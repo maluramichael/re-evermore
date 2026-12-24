@@ -2,6 +2,7 @@
 // Zutaten; B legt die gewählte in einen der neun Ringplätze oder nimmt sie heraus, Y oder Start schließt.
 #include <algorithm>
 #include <array>
+#include "re/cpp17.h"
 
 #include "menu/ring_lists.h"
 #include "scene/load_menu.h"
@@ -83,7 +84,7 @@ private:
     PageStep move(const PageContext& c, int by) {
         if (cursor_ + by < 0 || cursor_ + by >= count()) return {};
         cursor_ += by;
-        top_ = std::clamp(top_, std::max(0, cursor_ - kRows + 1), cursor_);
+        top_ = re::clamp(top_, std::max(0, cursor_ - kRows + 1), cursor_);
         layout(c);
         return {PageEvent::Changed, kPageMoveSound};
     }
@@ -107,8 +108,9 @@ private:
             const std::uint8_t formula = c.wram[menu::kFormulaSlots + y];
             if (formula & kEmptySlot) continue;
             const auto block = static_cast<std::uint16_t>(kSymbolBlocks + kBlockSize * symbols_.size());
-            symbols_.emplace_back().start(c, rom_word(c, kAnimation + formula), block,
-                                          static_cast<std::uint8_t>(rom_word(c, kPaletteRow + formula)));
+            symbols_.emplace_back();
+            symbols_.back().start(c, rom_word(c, kAnimation + formula), block,
+                                  static_cast<std::uint8_t>(rom_word(c, kPaletteRow + formula)));
         }
     }
 

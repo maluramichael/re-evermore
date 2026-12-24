@@ -9,7 +9,8 @@
 #include "game/clock.h"
 #include "gfx/ppu_render.h"
 
-namespace evermore::game {
+namespace evermore {
+namespace game {
 namespace {
 
 // So lange ist eine Meldung ohne Einblendung zu sehen, in Sekunden Logik-Takt (gezählt in fälligen Takten, die auch
@@ -188,7 +189,7 @@ bool Game::load_slot() {
     }
     load_ = std::make_unique<PendingLoad>(
         PendingLoad{slot, std::make_unique<Flow>(data_, flow_->origin().clone(), setup_.intro_seam), std::move(reader),
-                    std::nullopt});
+                    re::nullopt});
     load_->flow->set_god_mode(setup_.god_mode);
     debug_.loading = true;
     debug_.menu = false;
@@ -322,7 +323,7 @@ void Game::set_god_mode(bool on) {
 }
 
 Image Game::picture(const WideSpec& spec) const {
-    std::optional<Image> wide;
+    re::optional<Image> wide;
     if (spec.width > kSnesWidth) wide = flow_->scene().wide_picture(spec, debug_.hidden_layers);
     Image img = wide ? std::move(*wide) : render(flow_->scene().ppu(), debug_.hidden_layers);
     if (load_) {
@@ -333,10 +334,14 @@ Image Game::picture(const WideSpec& spec) const {
         debug::draw_overlay(img, overlay_info());
     } else if (message_ttl_ > 0 && !message_.empty()) {
         debug::draw_message(img, message_);
-    } else if (const std::string_view n = flow_->scene().notice(); !n.empty()) {
-        debug::draw_message(img, n);
+    } else {
+        const re::string_view n = flow_->scene().notice();
+        if (!n.empty()) {
+            debug::draw_message(img, n);
+        }
     }
     return img;
 }
 
-}  // namespace evermore::game
+}  // namespace game
+}  // namespace evermore

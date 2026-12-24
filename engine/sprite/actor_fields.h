@@ -6,7 +6,8 @@
 
 #include "sprite/actor_word.h"
 
-namespace evermore::actor_field {
+namespace evermore {
+namespace actor_field {
 
 constexpr std::size_t at(ActorWord w) {
     return static_cast<std::size_t>(w);
@@ -40,4 +41,5 @@ constexpr std::size_t kPartner = at(ActorWord::Partner);
 constexpr std::size_t kDrawKind = at(ActorWord::DrawKind);
 constexpr std::size_t kScriptCall = at(ActorWord::ScriptCall), kScriptArg = at(ActorWord::ScriptArg);
 
-}  // namespace evermore::actor_field
+}  // namespace actor_field
+}  // namespace evermore

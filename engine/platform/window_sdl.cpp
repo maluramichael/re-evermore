@@ -29,7 +29,7 @@ Window::Window(const WindowOptions& options) : options_(options) {
         cw = kSnesWidth * k;
         ch = kSnesHeight * k;
     }
-    std::optional<re::Rect> tile;
+    re::optional<re::Rect> tile;
     if (options.bounds)
         tile = re::Rect{options.bounds->x, options.bounds->y, options.bounds->x + options.bounds->w,
                         options.bounds->y + options.bounds->h};

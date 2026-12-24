@@ -21,7 +21,8 @@ constexpr std::uint32_t kCurrencyNames = 0x8F86DA;  // a 24 bit pointer each
 constexpr std::uint8_t kLastCurrency = 9;
 
 std::string text_at(const combat::CombatRom& rom, std::uint32_t snes) {
-    if (const std::string_view other = translated(snes); !other.empty()) return std::string(other);
+    const re::string_view other = translated(snes);
+    if (!other.empty()) return std::string(other);
     std::string out;
     for (char c = 0; out.size() < kBufferSize && (c = static_cast<char>(rom.word(snes) & 0xFF)) != 0; ++snes) out += c;
     return out;

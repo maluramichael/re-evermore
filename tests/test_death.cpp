@@ -22,15 +22,15 @@
 #include <algorithm>
 #include <array>
 #include <cstdio>
-#include <filesystem>
 #include <fstream>
 #include <map>
 #include <memory>
-#include <optional>
 #include <sstream>
 #include <string>
 #include <vector>
 #include "core/format.h"
+#include "re/filesystem.h"
+#include "re/optional.h"
 
 #include "os_compat.h"
 
@@ -62,7 +62,8 @@ using evermore::test::skip;
 
 namespace {
 
-using test::Poke, test::Recording;
+using test::Poke;
+using test::Recording;
 using Run = test::ProbeRun;
 
 constexpr std::uint16_t kBoy = script::kBoyEntity, kDog = script::kDogEntity;
@@ -154,7 +155,9 @@ public:
               evermore::format("{}: {} Durchläufe verglichen (erwartet {}), {} ohne Abzug", what, passes_, passes,
                                missing_));
         int bad = 0, seen = 0;
-        for (const auto& [name, t] : fields_) {
+        for (const auto& kv : fields_) {
+            const auto& name = kv.first;
+            const auto& t = kv.second;
             bad += t.bad;
             seen += t.seen;
             if (t.bad)
@@ -176,7 +179,7 @@ private:
 };
 
 // Das Bild ohne Sprites: Karte, Farben und HUD. Wo der Hund nach dem Neuversuch gerade läuft, entscheidet der Zufall.
-void compare_background(const std::filesystem::path& dir, int frame, const PpuState& got) {
+void compare_background(const re::fs::path& dir, int frame, const PpuState& got) {
     PpuState mine = got, want = got;
     if (!test::load_recorded_state(dir, frame, want)) return check(false, evermore::format("state_{} fehlt", frame));
     for (PpuState* s : {&mine, &want}) s->regs.tm &= 0x0F, s->regs.ts &= 0x0F;
@@ -297,7 +300,7 @@ void finish(Run& run, GameOver::End end, game::SceneExit exit) {
 }
 
 // OAM, Sprite-Zeichen, HUD-Zeilen und die Farben der Gruppe gegen den Abzug.
-void compare_figures_picture(const std::filesystem::path& dir, int frame, const PpuState& got) {
+void compare_figures_picture(const re::fs::path& dir, int frame, const PpuState& got) {
     PpuState want = got;
     if (!test::load_recorded_state(dir, frame, want)) return check(false, evermore::format("state_{} fehlt", frame));
     constexpr std::size_t kHudRows = 0x1000 + 25 * 64, kHudBytes = 2 * 64;

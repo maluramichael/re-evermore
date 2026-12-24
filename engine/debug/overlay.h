@@ -3,12 +3,13 @@
 // links im fertigen Bild. Ohne Einblendung erscheint die letzte Meldung (gesichert, geladen) kurz allein.
 #include <cstdint>
 #include <string>
-#include <string_view>
 #include <vector>
+#include "re/string_view.h"
 
 #include "gfx/image.h"
 
-namespace evermore::debug {
+namespace evermore {
+namespace debug {
 
 struct OverlayInfo {
     int frame = 0;            // Bild F wie im Orakel
@@ -37,6 +38,7 @@ void draw_overlay(Image& img, const OverlayInfo& info);
 std::vector<std::string> help_lines();
 
 // Nur die Meldung oben links, doppelt groß, wenn sie in die Bildbreite passt.
-void draw_message(Image& img, std::string_view text);
+void draw_message(Image& img, re::string_view text);
 
-}  // namespace evermore::debug
+}  // namespace debug
+}  // namespace evermore

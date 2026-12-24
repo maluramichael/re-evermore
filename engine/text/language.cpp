@@ -21,7 +21,7 @@ constexpr std::uintmax_t kRomSize = 3 << 20;
 // Menütexte und Namen stehen in jeder Fassung als ein Block von 0-Strings in gleicher Reihenfolge, nur woanders. Der
 // Titel "Window Prefs" ist der gemeinsame Bezugspunkt. Geprüft: alle 162 Namen der Ringtabelle in DE, FR und ES.
 constexpr std::size_t kMenuBegin = 0x50700, kMenuTitle = 0x51F79, kMenuEnd = 0x52260;
-constexpr std::pair<std::string_view, std::size_t> kMenuTitles[] = {
+constexpr std::pair<re::string_view, std::size_t> kMenuTitles[] = {
     {"german", 0x520AF}, {"french", 0x41DF3}, {"spanish", 0x421A9}};
 
 void pair_menu(TextLanguage& lang, Bytes base) {
@@ -105,10 +105,10 @@ TextLanguage make_text_language(Bytes base, const char* name, std::vector<std::u
     return lang;
 }
 
-std::vector<TextLanguage> find_text_languages(Bytes base, const std::filesystem::path& dir) {
+std::vector<TextLanguage> find_text_languages(Bytes base, const re::fs::path& dir) {
     std::vector<TextLanguage> out;
     std::error_code ec;
-    for (const auto& f : std::filesystem::directory_iterator(dir, ec)) {
+    for (const auto& f : re::fs::directory_iterator(dir, ec)) {
         const auto ext = f.path().extension();
         if (ext != L".sfc" && ext != L".smc") continue;
         // nicht file_size: clang-tidy meldet dabei einen Fehlalarm in der STL von MSVC
@@ -127,7 +127,7 @@ std::vector<TextLanguage> find_text_languages(Bytes base, const std::filesystem:
     return out;
 }
 
-std::string_view translated(std::uint32_t snes) {
+re::string_view translated(std::uint32_t snes) {
     const TextLanguage* lang = text_language();
     if (!lang) return {};
     const auto at = lang->menu.find(static_cast<std::uint32_t>(hirom_to_file(snes)));
@@ -136,14 +136,14 @@ std::string_view translated(std::uint32_t snes) {
 }
 
 std::vector<std::uint8_t> localized(std::vector<std::uint8_t> english, std::uint32_t snes) {
-    const std::string_view text = translated(snes);
+    const re::string_view text = translated(snes);
     if (text.empty()) return english;
     std::vector<std::uint8_t> out(text.begin(), text.end());
     out.push_back(0);
     return out;
 }
 
-void select_text_language(evermore::span<const TextLanguage> languages, std::string_view name) {
+void select_text_language(evermore::span<const TextLanguage> languages, re::string_view name) {
     text_language() = nullptr;
     for (const TextLanguage& l : languages)
         if (name == l.name) text_language() = &l;

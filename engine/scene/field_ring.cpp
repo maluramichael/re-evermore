@@ -51,8 +51,11 @@ std::uint16_t pad_mask(const RingKeys& k) {
                                                         {k.back, Pad::Y},
                                                         {k.partner, Pad::X}}};
     std::uint16_t m = 0;
-    for (const auto& [on, key] : pairs)
+    for (const auto& kv : pairs) {
+        const auto& on = kv.first;
+        const auto& key = kv.second;
         if (on) m = m | key;
+    }
     if (k.rest) m = static_cast<std::uint16_t>(m | Pad::A | Pad::L | Pad::R | Pad::Start | Pad::Select);
     return m;
 }
@@ -92,17 +95,17 @@ bool FieldRing::requested(Bytes wram) {
     return (word(wram, kRequest) & (kRequestBoy | kRequestDog)) != 0;
 }
 
-std::optional<RingOwner> FieldRing::take_request(evermore::span<std::uint8_t> wram) {
+re::optional<RingOwner> FieldRing::take_request(evermore::span<std::uint8_t> wram) {
     const std::uint16_t request = word(wram, kRequest);
     const std::uint16_t bit = (request & kRequestBoy) ? kRequestBoy : request & kRequestDog;
-    if (bit == 0) return std::nullopt;
+    if (bit == 0) return re::nullopt;
     const RingOwner owner = bit == kRequestBoy ? RingOwner::Boy : RingOwner::Dog;
     write_word(wram, kRequest, static_cast<std::uint16_t>(request & ~bit));
     write_word(wram, kRequestFigure, owner == RingOwner::Boy ? actors::kBoy : actors::kDog);
     const std::uint8_t brightness = script::kBrightness < wram.size() ? wram[script::kBrightness] : 0;
     // Während einer Blende ist die Taste verloren: die Spielerroutine hat sie schon abgeholt.
     if ((brightness & script::kForcedBlank) || brightness < kMinBrightness || (request & kRequestBlocked))
-        return std::nullopt;
+        return re::nullopt;
     return owner;
 }
 

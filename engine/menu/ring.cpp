@@ -3,7 +3,8 @@
 
 #include "core/bytes.h"
 
-namespace evermore::menu {
+namespace evermore {
+namespace menu {
 namespace {
 
 constexpr std::uint16_t kRestRadius = 0x2A;  // Ruheradius 42
@@ -21,8 +22,8 @@ constexpr std::uint8_t kSoundOpen = 0x01, kSoundFly = 0x02;
 
 }  // namespace
 
-std::optional<int> Ring::marked() const {
-    if (marked_ < 0) return std::nullopt;
+re::optional<int> Ring::marked() const {
+    if (marked_ < 0) return re::nullopt;
     return marked_;
 }
 
@@ -267,4 +268,5 @@ void Ring::switch_owner(RingStep& out) {
     enter(out);
 }
 
-}  // namespace evermore::menu
+}  // namespace menu
+}  // namespace evermore

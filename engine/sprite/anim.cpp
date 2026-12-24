@@ -234,7 +234,7 @@ bool Vm::sound_params(std::uint8_t op) {
     if (value == 0) return true;
     if (op == 0x3F) {
         if (!host) return false;  // fremder Block ohne Szene
-        const std::optional<std::uint16_t> charge = host->partner_word(kBoyEntity, ActorWord::Charge);
+        const re::optional<std::uint16_t> charge = host->partner_word(kBoyEntity, ActorWord::Charge);
         if (!charge) return false;
         value = static_cast<std::uint16_t>(~(*charge >> 2));
     }
@@ -265,8 +265,8 @@ bool Vm::partner_jump() {
     bool taken = false;
     if (partner != 0) {
         if (!host) return false;  // fremder Block ohne Szene
-        const std::optional<std::uint16_t> state = host->partner_word(partner, ActorWord::State);
-        const std::optional<std::uint16_t> speed = host->partner_word(partner, ActorWord::Speed);
+        const re::optional<std::uint16_t> state = host->partner_word(partner, ActorWord::State);
+        const re::optional<std::uint16_t> speed = host->partner_word(partner, ActorWord::Speed);
         if (!state || !speed) return false;
         taken = (*state & 0x0100) != 0 && (*speed & 0x0040) != 0;
     }
@@ -280,7 +280,7 @@ bool Vm::partner_jump() {
 // $D08815 (Opcode $48).
 bool Vm::ground_jump() {
     if (!host) return false;
-    const std::optional<bool> ended = host->end_on_ground(e);
+    const re::optional<bool> ended = host->end_on_ground(e);
     if (!ended) return false;
     if (*ended) {
         bank = static_cast<std::uint32_t>(e.bytes[f::kAnimBank]) << 16;

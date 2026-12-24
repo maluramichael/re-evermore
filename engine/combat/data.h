@@ -4,13 +4,14 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
-#include <optional>
+#include "re/optional.h"
 
 #include "core/bytes.h"
 
-namespace evermore::combat {
+namespace evermore {
+namespace combat {
 
-inline constexpr std::size_t kStatsSize = 0x4A;
+constexpr std::size_t kStatsSize = 0x4A;
 
 // Die Felder eines Werteblocks, die die Kampfregeln lesen.
 struct FighterStats {
@@ -62,7 +63,7 @@ public:
     std::uint16_t hit_threshold(std::uint16_t evade, std::uint16_t chance) const;
     // Werteblock $8E:record eines Monsters. Leer unter $8000: dort liegt kein ROM, sondern das WRAM (Junge, Hund;
     // dafür parse_fighter_stats auf dem Speicher der Szene).
-    std::optional<FighterStats> monster_stats(std::uint16_t record) const;
+    re::optional<FighterStats> monster_stats(std::uint16_t record) const;
     // Wort an der SNES-Adresse snes (Stufen- und Waffentabellen der Gruppe, combat/party_values), außerhalb der ROM 0.
     std::uint16_t word(std::uint32_t snes) const;
 
@@ -70,4 +71,5 @@ private:
     Bytes rom_;
 };
 
-}  // namespace evermore::combat
+}  // namespace combat
+}  // namespace evermore

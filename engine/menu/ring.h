@@ -8,13 +8,14 @@
 // "Deterministic").
 #include <array>
 #include <cstdint>
-#include <optional>
+#include "re/optional.h"
 
 #include "menu/ring_geometry.h"
 #include "menu/ring_lists.h"
 #include "menu/ring_title.h"
 
-namespace evermore::menu {
+namespace evermore {
+namespace menu {
 
 // Tasten mit ihrer Wirkung im Ring. Als Eingabe: was gerade in $0104 steht (neu gedrückt und noch nicht abgeholt,
 // scene/pad.h PadLatch). Als Ausgabe: was der Ring daraus abgeholt hat.
@@ -100,7 +101,7 @@ public:
     std::uint16_t radius() const { return radius_; }  // $0619
     std::uint16_t angle() const { return angle_; }    // $061B, wie im Original nicht immer unter 256
     RingPoint center() const { return center_; }      // $0615, $0617
-    std::optional<int> marked() const;                // mit dem ersten B markierter Eintrag ($0BFB), blinkt
+    re::optional<int> marked() const;                 // mit dem ersten B markierter Eintrag ($0BFB), blinkt
     int remembered(RingOwner owner) const { return remembered_[static_cast<std::size_t>(owner)]; }
     // Gemerkter Platz im Stapel, wie der Spielzustand ihn führt (+$90 / 2); außerhalb des Stapels gilt 0.
     void remember(RingOwner owner, int slot) { remembered_[static_cast<std::size_t>(owner)] = slot; }
@@ -168,7 +169,7 @@ private:
     Phase phase_ = Phase::Closed;
     RingStackId stack_ = RingStackId::Boy;
     int slot_ = 0;
-    std::optional<Level> parent_;
+    re::optional<Level> parent_;
     std::array<int, 2> remembered_{};  // Platz im Stapel je Figur (+$90)
     RingPoint center_;
     std::uint16_t radius_ = 0, angle_ = 0;
@@ -178,4 +179,5 @@ private:
     bool window_pending_ = false;  // das Titelfenster geht erst nach dem Aufflug auf
 };
 
-}  // namespace evermore::menu
+}  // namespace menu
+}  // namespace evermore

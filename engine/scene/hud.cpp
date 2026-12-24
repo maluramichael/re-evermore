@@ -79,7 +79,7 @@ HudDraw hud_pass(evermore::span<std::uint8_t> wram) {
     return now & kHudDrawn ? HudDraw::None : HudDraw::Draw;
 }
 
-std::optional<ChargeRow> charge_row(evermore::span<std::uint8_t> wram, std::uint16_t figure) {
+re::optional<ChargeRow> charge_row(evermore::span<std::uint8_t> wram, std::uint16_t figure) {
     const std::size_t count_at = figure == script::kBoyEntity ? kBoyFullCount : kDogFullCount;
     const std::uint16_t charge = peek_u16(wram, figure + kChargeField);
     if (charge == kChargeFull) {  // $8F8B00
@@ -87,9 +87,9 @@ std::optional<ChargeRow> charge_row(evermore::span<std::uint8_t> wram, std::uint
         if (left & 0x8000) return ChargeRow{true, 0};
         write_u16(wram, count_at, left);
         if (left == kFullCount - 1) return ChargeRow{false, 100};
-        return std::nullopt;
+        return re::nullopt;
     }
-    if (!cmp_negative(charge, kChargeFull)) return std::nullopt;
+    if (!cmp_negative(charge, kChargeFull)) return re::nullopt;
     const int percent = (((charge >> 2) & 0xFF) * 100) >> 8;
     if (percent == 0) write_u16(wram, count_at, kFullCount);
     return ChargeRow{false, percent};

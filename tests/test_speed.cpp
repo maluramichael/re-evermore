@@ -4,12 +4,12 @@
 // Testprogramm.
 #include "os_compat.h"
 
-#include <filesystem>
 #include <fstream>
 #include <memory>
 #include <string>
 #include <utility>
 #include <vector>
+#include "re/filesystem.h"
 
 #include "check.h"
 #include "core/background.h"
@@ -42,17 +42,17 @@ constexpr int kTarget = 4000;  // mitten im Vorspann
 
 // Eigener Ordner neben dem Testprogramm. Mit .local und .git darin liegen die Plätze einer Sitzung dort
 // (game/devstate.h, devstate_dir) und nie bei denen des Entwicklers.
-std::filesystem::path own_root(const std::string& name) {
-    const auto dir = std::filesystem::path(evermore::test::exe_dir()) /
-                     ("test-" + name + "-" + std::to_string(GetCurrentProcessId()));
+re::fs::path own_root(const std::string& name) {
+    const auto dir =
+        re::fs::path(evermore::test::exe_dir()) / ("test-" + name + "-" + std::to_string(GetCurrentProcessId()));
     std::error_code ec;
-    std::filesystem::remove_all(dir, ec);
-    std::filesystem::create_directories(dir / ".local", ec);
-    std::filesystem::create_directories(dir / ".git", ec);
+    re::fs::remove_all(dir, ec);
+    re::fs::create_directories(dir / ".local", ec);
+    re::fs::create_directories(dir / ".git", ec);
     return dir;
 }
 
-SessionOptions session_options(const std::string& rom_dir, const std::filesystem::path& root) {
+SessionOptions session_options(const std::string& rom_dir, const re::fs::path& root) {
     set_background_mode(true);  // kein Ton, keine evermore.ini
     SessionOptions o;
     o.rom = evermore::test::load_europe_rom(rom_dir);
@@ -103,7 +103,7 @@ EVERMORE_TEST_DATA(speed_goto_like_playing) {
                   ", Bild " + std::to_string(session->game().flow().scene().frame()));
     }
     std::error_code ec;
-    std::filesystem::remove_all(root, ec);
+    re::fs::remove_all(root, ec);
 }
 
 EVERMORE_TEST_DATA(speed_jump_is_silent) {
@@ -178,7 +178,7 @@ EVERMORE_TEST_DATA(speed_load_like_f10) {
     refused = !Session::create(std::move(o), error);
     check(refused && error.find("plain checkpoint") != std::string::npos, "Pfad statt Prüfpunkt: " + error);
     std::error_code ec;
-    std::filesystem::remove_all(root, ec);
+    re::fs::remove_all(root, ec);
 }
 
 EVERMORE_TEST(speed_key_list_file_and_adopted_start) {
@@ -192,7 +192,7 @@ EVERMORE_TEST(speed_key_list_file_and_adopted_start) {
           "fehlende Datei: Fehler mit Pfad");
     std::ofstream(root / "gross.txt", std::ios::binary) << std::string((1 << 20) + 1, ',');
     check(!read_key_list(root / "gross.txt", error), "über 1 MiB: abgelehnt");
-    std::optional<int> room;
+    re::optional<int> room;
     std::string checkpoint;
     adopt_start("room 16", room, checkpoint);
     check(room == 16 && checkpoint.empty(), "room 16 übernommen");
@@ -208,14 +208,14 @@ EVERMORE_TEST(speed_key_list_file_and_adopted_start) {
         check(refused && checkpoint.empty() && !room, std::string("Prüfpunkt abgelehnt: \"") + name + "\"");
     }
     std::error_code ec;
-    std::filesystem::remove_all(root, ec);
+    re::fs::remove_all(root, ec);
 }
 
 // F9 aus dem Speicher (Szene klonen) muss weiterlaufen wie das Original: Michaels Platz 1 (Dorf, Karte 37), falls da.
 EVERMORE_TEST_DATA(speed_memory_load_continues_like_the_original) {
     const auto data = evermore::test::game_data(rom_dir);
     if (!data) return check(false, "Europa-ROM geladen");
-    const auto file = std::filesystem::absolute(rom_dir).parent_path() / "devstates" / "slot1.txt";
+    const auto file = re::fs::absolute(rom_dir).parent_path() / "devstates" / "slot1.txt";
     DevState st;
     if (!load_devstate(file, st) || st.start != "boot") return evermore::test::skip("kein Platz 1 vom Start boot");
     Flow a(*data, std::make_unique<BootStage>(*data), IntroSeam{});

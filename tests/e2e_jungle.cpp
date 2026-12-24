@@ -9,7 +9,8 @@
 #include "scene/effects.h"
 #include "script/memory.h"
 
-namespace evermore::test {
+namespace evermore {
+namespace test {
 
 namespace {
 constexpr std::size_t kShotOwner = 0x10;  // Platz belegt: Besitzer (scene/effects.h)
@@ -19,10 +20,10 @@ constexpr int kMaxFigures = 40;
 // +$84 is the sort key of the display list ($8FC708), the output sorts by itself (docs/plan/s10-dschungel.md).
 constexpr std::size_t kFigureBytes = 0x8E, kSortKey = 0x84;
 // Züge in rng.txt, mit denen die Figuren eines Durchlaufs beginnen: Zeitgeber ($8FDBE3), Schnüffelpunkt ($8FDCCF).
-constexpr std::string_view kFirstDraws[] = {"8FDBE3", "8FDCCF"};
+constexpr re::string_view kFirstDraws[] = {"8FDBE3", "8FDCCF"};
 }  // namespace
 
-bool JungleCheck::load(const std::filesystem::path& passes) {
+bool JungleCheck::load(const re::fs::path& passes) {
     std::ifstream in(passes);
     for (std::string line; std::getline(in, line);) {
         if (line.find(" m=0038 ") == std::string::npos && line.find(" m=005C ") == std::string::npos) continue;
@@ -37,7 +38,7 @@ bool JungleCheck::load(const std::filesystem::path& passes) {
     return loaded();
 }
 
-void JungleCheck::load_rng(const std::filesystem::path& rng) {
+void JungleCheck::load_rng(const re::fs::path& rng) {
     std::ifstream in(rng);
     // Zeilen "Bild PC c=Übertrag w0 w1 w2 w3 s=...": die Wörter beim Aufruf, $0133 zuerst.
     for (std::string line; std::getline(in, line);) {
@@ -55,20 +56,20 @@ void JungleCheck::load_rng(const std::filesystem::path& rng) {
     }
 }
 
-std::optional<IdleSearch> JungleCheck::search(int frame) const {
+re::optional<IdleSearch> JungleCheck::search(int frame) const {
     const auto it = search_.find(frame);
-    return it == search_.end() ? std::nullopt : std::optional(it->second);
+    return it == search_.end() ? re::nullopt : re::optional<IdleSearch>(it->second);
 }
 
-bool JungleCheck::load_frames(const std::filesystem::path& frames) {
+bool JungleCheck::load_frames(const re::fs::path& frames) {
     // CMB_DUMP des Mitschnitts: die gemeinsamen Bereiche und dahinter der Zeitgeber des Jungen.
     const std::array<FightFrames::Range, 1> extra = {{{0x1460, 0x146F}}};
     return frames_.load(frames, extra);
 }
 
-std::optional<std::uint16_t> JungleCheck::timer(int frame) const {
+re::optional<std::uint16_t> JungleCheck::timer(int frame) const {
     const std::vector<std::uint8_t>* want = frames_.at(frame);
-    return want ? std::optional(peek_u16(*want, kTimerWait)) : std::nullopt;
+    return want ? re::optional<std::uint16_t>(peek_u16(*want, kTimerWait)) : re::nullopt;
 }
 
 void JungleCheck::refs(int frame, Bytes wram_before) {
@@ -121,16 +122,22 @@ void JungleCheck::blocks(int frame, Bytes wram_before, bool timer) {
 
 std::string JungleCheck::block_report() const {
     std::string out;
-    for (const auto& [field, d] : block_fields_) out += evermore::format("; {} {} Mal, {}", field, d.count, d.first);
+    for (const auto& kv : block_fields_) {
+        const auto& field = kv.first;
+        const auto& d = kv.second;
+        out += evermore::format("; {} {} Mal, {}", field, d.count, d.first);
+    }
     return out;
 }
 
-std::optional<std::uint64_t> JungleCheck::rng_before(int from, int to) const {
+re::optional<std::uint64_t> JungleCheck::rng_before(int from, int to) const {
     // Die Figuren eines Durchlaufs laufen im letzten Bild vor dem nächsten, davor warten manche noch.
     const auto end = rng_.lower_bound(to);
-    if (end == rng_.begin()) return std::nullopt;
-    const auto& [frame, words] = *std::prev(end);
-    return frame < from ? std::nullopt : std::optional(words);
+    if (end == rng_.begin()) return re::nullopt;
+    const auto& last = *std::prev(end);
+    const int frame = last.first;
+    const std::uint64_t words = last.second;
+    return frame < from ? re::nullopt : re::optional<std::uint64_t>(words);
 }
 
 std::string JungleCheck::figures(Bytes wram) {
@@ -157,4 +164,5 @@ void JungleCheck::pass(std::uint32_t tick, Bytes wram_before) {
     first_ = evermore::format("Takt {:04X}: {} statt {}", tick, got, it->second);
 }
 
-}  // namespace evermore::test
+}  // namespace test
+}  // namespace evermore

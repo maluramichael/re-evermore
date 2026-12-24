@@ -13,7 +13,8 @@
 extern const unsigned char evermore_title[], evermore_icon[];
 extern const unsigned int evermore_title_size, evermore_icon_size;
 
-namespace evermore::launcher {
+namespace evermore {
+namespace launcher {
 
 using namespace re::launcher;
 namespace ui = re::launcher::ui;
@@ -73,7 +74,7 @@ std::string rom_languages(const std::string& file) {
     const std::wstring path = widen(file);
     load_rom(path, bytes);
     std::string line = "English";
-    for (const TextLanguage& l : find_text_languages(bytes, std::filesystem::path(path).parent_path())) {
+    for (const TextLanguage& l : find_text_languages(bytes, re::fs::path(path).parent_path())) {
         const std::string name = l.name;
         line += name == "german" ? ", Deutsch" : name == "french" ? ", Français" : ", Español";
     }
@@ -332,8 +333,8 @@ FolderState Launcher::check_folder(const std::string& file) {
     return {true, Severity::Ok, describe(c) + " Languages found: " + rom_languages(file) + "."};
 }
 
-std::optional<std::string> Launcher::read_value(const Control& control, const IniFile& ini, const IniRef& ref) {
-    std::optional<std::string> value = ini.get(ref.section, ref.key);
+re::optional<std::string> Launcher::read_value(const Control& control, const IniFile& ini, const IniRef& ref) {
+    re::optional<std::string> value = ini.get(ref.section, ref.key);
     // Earlier launchers wrote -1 for "no frame".
     if (control.id == "-goto" && value == "-1") return std::string();
     // Earlier launchers kept the menu key in launcher.ini; evermore.ini, written by the game, wins.
@@ -341,7 +342,7 @@ std::optional<std::string> Launcher::read_value(const Control& control, const In
         IniFile before(true);
         if (before.load(join_path(dir(), "launcher.ini"))) value = before.get("launcher", "menu_key");
     }
-    return value && value->empty() ? std::nullopt : value;
+    return value && value->empty() ? re::nullopt : value;
 }
 
 bool Launcher::write_value(const Control& control, IniFile& ini, const std::string& ini_id) {
@@ -358,4 +359,5 @@ RunResult Launcher::run_engine(const Run& run) {
     return re::launcher::Launcher::run_engine(r);
 }
 
-}  // namespace evermore::launcher
+}  // namespace launcher
+}  // namespace evermore

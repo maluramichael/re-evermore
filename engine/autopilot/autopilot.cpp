@@ -16,11 +16,12 @@
 #include "game/menu_stages.h"
 #include "scene/pad.h"
 
-namespace evermore::autopilot {
+namespace evermore {
+namespace autopilot {
 namespace {
 
-constexpr std::array kPadButtons = {Pad::B,    Pad::Y,     Pad::Select, Pad::Start, Pad::Up, Pad::Down,
-                                    Pad::Left, Pad::Right, Pad::A,      Pad::X,     Pad::L,  Pad::R};
+constexpr std::array<Pad, 12> kPadButtons = {Pad::B,    Pad::Y,     Pad::Select, Pad::Start, Pad::Up, Pad::Down,
+                                             Pad::Left, Pad::Right, Pad::A,      Pad::X,     Pad::L,  Pad::R};
 
 // Ein Lauf: Spiel, stummer Ton, Tasten und was dabei auffällt.
 class Run {
@@ -116,7 +117,7 @@ private:
         if (goal.verb == Verb::Only) return true;
         if (goal.verb == Verb::Shot) return picture(goal.name), true;
         if (goal.verb == Verb::MapShot) {
-            const std::optional<Image> img = pilot_.map_image(game_.flow());
+            const re::optional<Image> img = pilot_.map_image(game_.flow());
             if (!img) return fail(goal, "mapshot ohne Karte mit Spielerfigur");
             if (options_.picture) options_.picture(prefix_ + goal.name, *img);
             log(goal.name + ": " + describe(game_.flow()) + pilot_.triggers(game_.flow()));
@@ -125,8 +126,9 @@ private:
         if (goal.verb == Verb::Expect)
             return pilot_.holds(goal.condition, game_.flow()) || fail(goal, "Erwartung nicht erfüllt");
         for (int frame = 0;; ++frame) {
-            const std::optional<std::uint16_t> pad = pilot_.drive(game_.flow());
-            if (const std::string name = pilot_.take_picture(); !name.empty()) picture(name);
+            const re::optional<std::uint16_t> pad = pilot_.drive(game_.flow());
+            const std::string name = pilot_.take_picture();
+            if (!name.empty()) picture(name);
             if (!pilot_.failure().empty()) return fail(goal, pilot_.failure());
             if (!pad) return true;
             if (frame >= goal.limit)
@@ -136,8 +138,8 @@ private:
                 result_.stopped = true;
                 return false;
             }
-            if (const std::string halt = game_.flow().report().halt; !halt.empty())
-                return fail(goal, "Skript hält an: " + halt);
+            const std::string halt = game_.flow().report().halt;
+            if (!halt.empty()) return fail(goal, "Skript hält an: " + halt);
         }
     }
 
@@ -147,7 +149,8 @@ private:
         hand_over_sound();
         const game::SceneReport report = game_.flow().report();
         for (const std::string& gap : report.gaps) note(gap);
-        if (const std::string_view notice = game_.flow().scene().notice(); !notice.empty()) note(std::string(notice));
+        const re::string_view notice = game_.flow().scene().notice();
+        if (!notice.empty()) note(std::string(notice));
         if (const std::uint16_t path = audio_.sound() ? audio_.sound()->unsupported_pc() : 0)
             note(evermore::format("Tontreiber: Pfad ${:04X} ohne Nachbau", path));
     }
@@ -197,10 +200,10 @@ private:
 
 }  // namespace
 
-std::filesystem::path default_route(const std::filesystem::path& exe_folder) {
+re::fs::path default_route(const re::fs::path& exe_folder) {
     std::error_code ec;
     for (const auto& folder : {exe_folder / L"playthrough", exe_folder / L".." / L".." / L"tests" / L"playthrough"})
-        if (std::filesystem::is_directory(folder, ec)) return folder;
+        if (re::fs::is_directory(folder, ec)) return folder;
     return {};
 }
 
@@ -215,4 +218,5 @@ Result play(const game::GameData& data, const Options& options) {
     return Run(data, options).play(*route);
 }
 
-}  // namespace evermore::autopilot
+}  // namespace autopilot
+}  // namespace evermore

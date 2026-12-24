@@ -5,7 +5,8 @@
 
 #include "core/bytes.h"
 
-namespace evermore::script {
+namespace evermore {
+namespace script {
 
 namespace {
 // Eine Achse von $909F46: steht das Ziel näher als ein Schritt, springt die Kamera hin, sonst ein Schritt.
@@ -149,4 +150,5 @@ void step_fade(Vm& vm) {
     if (goal == b) vm.w16(kFadeRequest, 0);
 }
 
-}  // namespace evermore::script
+}  // namespace script
+}  // namespace evermore

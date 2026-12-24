@@ -1,4 +1,5 @@
 #include "autopilot/showcase.h"
+#include "re/cpp17.h"
 
 #include <algorithm>
 #include <chrono>
@@ -8,7 +9,8 @@
 #include "game/game.h"
 #include "platform/window.h"
 
-namespace evermore::autopilot {
+namespace evermore {
+namespace autopilot {
 namespace {
 
 constexpr std::uint32_t kCaptionColor = 0xFFFFE060u;
@@ -93,7 +95,7 @@ double showcase_frame_seconds(int logic_hz, const ShowcaseOptions& watch, bool f
 }
 
 double showcase_present_gap(double draw_seconds) {
-    return std::clamp(2 * draw_seconds, 0.007, 0.25);
+    return re::clamp(2 * draw_seconds, 0.007, 0.25);
 }
 
 int showcase_speed_step(int speed, int direction) {
@@ -144,4 +146,5 @@ Result showcase(const game::GameData& data, Options options, const ShowcaseOptio
     return play(data, options);
 }
 
-}  // namespace evermore::autopilot
+}  // namespace autopilot
+}  // namespace evermore

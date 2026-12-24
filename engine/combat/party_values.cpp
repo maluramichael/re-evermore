@@ -5,7 +5,8 @@
 #include "core/bytes.h"
 #include "core/item_tables.h"
 
-namespace evermore::combat {
+namespace evermore {
+namespace combat {
 namespace {
 
 // Stufentabelle und die zweite, die ein Bit in $2261-$2263 wählt.
@@ -78,4 +79,5 @@ PartyValues party_values(PartyMember who, const PartyGear& gear, const CombatRom
     return v;
 }
 
-}  // namespace evermore::combat
+}  // namespace combat
+}  // namespace evermore

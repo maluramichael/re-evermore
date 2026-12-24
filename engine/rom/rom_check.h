@@ -17,7 +17,7 @@ struct KnownRom {
 };
 
 // SHA1 der englischen Europa-Fassung, der einzigen, die die Engine bisher annimmt.
-inline constexpr char kEuropeRomSha1[] = "ae17166919fdfdf26cc5771f83cfd19eaf71806c";
+constexpr char kEuropeRomSha1[] = "ae17166919fdfdf26cc5771f83cfd19eaf71806c";
 
 const std::vector<KnownRom>& known_roms();
 

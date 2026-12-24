@@ -1,8 +1,8 @@
 #include "game/checkpoint.h"
+#include "core/from_chars.h"
 
-#include <charconv>
-#include <string_view>
 #include <vector>
+#include "re/string_view.h"
 
 #include "core/log.h"
 #include "game/field_stage.h"
@@ -13,7 +13,8 @@
 #include "scene/pad.h"
 #include "script/memory.h"
 
-namespace evermore::game {
+namespace evermore {
+namespace game {
 namespace {
 
 constexpr std::size_t kWramMap = 0x0ADB;  // aktuelle Karte
@@ -30,18 +31,18 @@ constexpr int kCheckedFieldMaps[] = {49, 2, 50, 3, 70};
 
 }  // namespace
 
-int checkpoint_frame(const std::filesystem::path& dir) {
+int checkpoint_frame(const re::fs::path& dir) {
     std::vector<std::uint8_t> bytes;
     if (!read_file_bytes(dir / "state.json", bytes)) return -1;
-    const std::string_view text(reinterpret_cast<const char*>(bytes.data()), bytes.size());
-    constexpr std::string_view kKey = "\"frame\":";
+    const re::string_view text(reinterpret_cast<const char*>(bytes.data()), bytes.size());
+    constexpr re::string_view kKey = "\"frame\":";
     std::size_t at = text.find(kKey);
-    if (at == std::string_view::npos) return -1;
+    if (at == re::string_view::npos) return -1;
     at += kKey.size();
     while (at < text.size() && text[at] == ' ') ++at;
     int frame = -1;
-    const auto [end, ec] = std::from_chars(text.data() + at, text.data() + text.size(), frame);
-    return ec == std::errc() && end != text.data() + at && frame >= 0 ? frame : -1;
+    const FromCharsResult parsed = from_chars(text.data() + at, text.data() + text.size(), frame);
+    return parsed.ec == std::errc() && parsed.ptr != text.data() + at && frame >= 0 ? frame : -1;
 }
 
 namespace {
@@ -66,18 +67,17 @@ std::unique_ptr<Scene> replay_boot(const GameData& data, int frame) {
 
 }  // namespace
 
-std::filesystem::path oracle_root(const std::filesystem::path& rom_file) {
+re::fs::path oracle_root(const re::fs::path& rom_file) {
     const std::wstring env = environment_variable(L"EVERMORE_ORACLE");
-    if (!env.empty()) return std::filesystem::path(env);
+    if (!env.empty()) return re::fs::path(env);
     return rom_file.parent_path().parent_path() / "oracle";
 }
 
-std::filesystem::path find_checkpoint(const std::filesystem::path& root, const std::string& name) {
+re::fs::path find_checkpoint(const re::fs::path& root, const std::string& name) {
     std::error_code ec;
-    if (name.empty() || !std::filesystem::is_directory(root, ec)) return {};
-    if (std::filesystem::is_directory(root / name, ec)) return root / name;
-    for (auto it = std::filesystem::directory_iterator(root, ec); !ec && it != std::filesystem::directory_iterator();
-         it.increment(ec)) {
+    if (name.empty() || !re::fs::is_directory(root, ec)) return {};
+    if (re::fs::is_directory(root / name, ec)) return root / name;
+    for (auto it = re::fs::directory_iterator(root, ec); !ec && it != re::fs::directory_iterator(); it.increment(ec)) {
         const std::string dir = it->path().filename().string();
         const std::size_t dash = dir.find('-');
         if (it->is_directory() && dash != std::string::npos && dir.substr(dash + 1) == name) return it->path();
@@ -85,7 +85,7 @@ std::filesystem::path find_checkpoint(const std::filesystem::path& root, const s
     return {};
 }
 
-std::unique_ptr<Scene> scene_from_checkpoint(GameData& data, const std::filesystem::path& dir, std::string& error) {
+std::unique_ptr<Scene> scene_from_checkpoint(GameData& data, const re::fs::path& dir, std::string& error) {
     const std::string name = dir.filename().string();
     std::vector<std::uint8_t> wram;
     const int frame = checkpoint_frame(dir);
@@ -106,4 +106,5 @@ std::unique_ptr<Scene> scene_from_checkpoint(GameData& data, const std::filesyst
     return std::make_unique<FieldStage>(data, *data.room(map), frame, wram, base);
 }
 
-}  // namespace evermore::game
+}  // namespace game
+}  // namespace evermore

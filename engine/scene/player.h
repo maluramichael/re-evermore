@@ -18,11 +18,11 @@
 #include <algorithm>
 #include <cstdint>
 #include <functional>
-#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
 #include "core/span.h"
+#include "re/optional.h"
 
 #include "combat/data.h"
 #include "core/bytes.h"
@@ -75,10 +75,10 @@ class FieldActors;
 struct PathContext;  // scene/steering.h
 
 // Steuertypen der Gegner (Charakterblock +$03 als Versatz in der Sprungtabelle $8FCB75).
-inline constexpr std::uint8_t kEnemyWalker = 0x00;     // $8FD2F5: läuft und greift an (Guardbots)
-inline constexpr std::uint8_t kEnemyRooted = 0x08;     // $8FD6A5: festgewachsen, greift in Reichweite an
-inline constexpr std::uint8_t kEnemyFlyer = 0x0C;      // $8FD4A5: schwebt, sonst wie $8FD2F5
-inline constexpr std::uint8_t kEnemyCommanded = 0x0A;  // $8FD718: Figur auf Befehl (Dorf)
+constexpr std::uint8_t kEnemyWalker = 0x00;     // $8FD2F5: läuft und greift an (Guardbots)
+constexpr std::uint8_t kEnemyRooted = 0x08;     // $8FD6A5: festgewachsen, greift in Reichweite an
+constexpr std::uint8_t kEnemyFlyer = 0x0C;      // $8FD4A5: schwebt, sonst wie $8FD2F5
+constexpr std::uint8_t kEnemyCommanded = 0x0A;  // $8FD718: Figur auf Befehl (Dorf)
 
 // Steuerer außer den Tasten: Skripte (WALK_REL $8FAA33/$8FAA84, WAIT_DEST) und die Hundefolge ($8F98E8, $8FA6D4)
 // lenken Figuren über Steuerblöcke im WRAM ($3BC9 + X, Index in +$6A, +$6C, +$98; z. B. Flags $3C12+X, Ziel
@@ -211,11 +211,11 @@ private:
     bool sound(std::uint16_t command) override;
     bool idle_timer() override;
     bool sound_params(std::uint16_t value) override;
-    std::optional<bool> end_on_ground(ActorBlock& block) override;
+    re::optional<bool> end_on_ground(ActorBlock& block) override;
     bool die(ActorBlock& block) override;
     bool gone(ActorBlock& block, bool script, bool monster) override;
     void defer(const FieldEvent& event);
-    std::optional<std::uint16_t> partner_word(std::uint16_t partner, ActorWord field) override;
+    re::optional<std::uint16_t> partner_word(std::uint16_t partner, ActorWord field) override;
     Fight fight() { return {wram_, rom_, combat_rom()}; }
     void hit_reactions(std::uint16_t address, ActorBlock& b);
     // Gemerkte Wirkungen des Takts ausführen; ein verworfener Takt (complete false) verwirft sie.
@@ -255,7 +255,7 @@ private:
     std::uint16_t saved_idle_ = 0;
     bool idle_carry_ = false;  // C-Flag auf dem Weg durch $8FCD1D bis $8FCE40
 
-    std::optional<combat::CombatRom> combat_;
+    re::optional<combat::CombatRom> combat_;
     std::vector<FieldEvent> events_;
     std::vector<PaletteRequest> palette_requests_;
     std::vector<AnimSound> sounds_;

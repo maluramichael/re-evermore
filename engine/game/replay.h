@@ -9,7 +9,8 @@
 #include <utility>
 #include <vector>
 
-namespace evermore::game {
+namespace evermore {
+namespace game {
 
 class Replay {
 public:
@@ -29,4 +30,5 @@ private:
     std::size_t next_ = 0;
 };
 
-}  // namespace evermore::game
+}  // namespace game
+}  // namespace evermore

@@ -16,7 +16,8 @@
 #include "gfx/image.h"
 #include "gfx/ppu.h"
 
-namespace evermore::ppu_internal {
+namespace evermore {
+namespace ppu_internal {
 
 constexpr std::uint8_t kMathFlag = 0x80;  // Pixel darf an der Farbmathematik teilnehmen (Hauptbild)
 constexpr std::uint8_t kPrioMask = 0x0F;  // Prioritätsstufe in main_flags
@@ -179,4 +180,5 @@ private:
     int mode7_shift_ = 0;
 };
 
-}  // namespace evermore::ppu_internal
+}  // namespace ppu_internal
+}  // namespace evermore

@@ -215,8 +215,14 @@ void SpriteSnes::finalize() {
     }
     high_water_ = d3_;
     // Ende der Warteschlangen; der Index ist hier ein 8-Bit-Register ($809013).
-    if (const std::size_t i = (cb_ & 0xFFu) / 2u; i < small_queue_.size()) small_queue_[i] = 0;
-    if (const std::size_t i = (cd_ & 0xFFu) / 2u; i < large_queue_.size()) large_queue_[i] = 0;
+    {
+        const std::size_t i = (cb_ & 0xFFu) / 2u;
+        if (i < small_queue_.size()) small_queue_[i] = 0;
+    }
+    {
+        const std::size_t i = (cd_ & 0xFFu) / 2u;
+        if (i < large_queue_.size()) large_queue_[i] = 0;
+    }
     d3_ = 0;
     d5_ = 0x01FF;
     d7_ = 0x40;

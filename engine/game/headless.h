@@ -2,13 +2,14 @@
 // Kopfloses Vorspielen für -shot-at, -shots und -goto: ein Logikbild je Durchlauf, ohne Echtzeit und ohne Bild. Die
 // Tasten des Testkanals gehen an ein eigenes, nie gezeigtes Fenster: derselbe Weg wie sonst (Fensternachrichten), aber
 // ohne echte Tastatur und ohne Fokus, also bei gleichen Eingaben immer derselbe Stand.
-#include <optional>
+#include "re/optional.h"
 
 #include "game/game.h"
 #include "game/input.h"
 #include "platform/window.h"
 
-namespace evermore::game {
+namespace evermore {
+namespace game {
 
 // Höchstens so viele Durchläufe je Ziel, gut 30 Minuten Spiel mit 60 Hz.
 constexpr int kMaxHeadlessSteps = 120000;
@@ -17,7 +18,7 @@ class HeadlessRun {
 public:
     // script: der Testkanal -keys, hier als eigene Kopie. Das Original bleibt unberührt und schickt dem sichtbaren
     // Fenster beim Weiterspielen alles bis zum erreichten Bild nach, samt der noch gehaltenen Tasten.
-    HeadlessRun(Game& game, const std::optional<KeyScript>& script);
+    HeadlessRun(Game& game, const re::optional<KeyScript>& script);
     ~HeadlessRun();  // nimmt den Testkanal wieder vom Spiel
     HeadlessRun(const HeadlessRun&) = delete;
     HeadlessRun& operator=(const HeadlessRun&) = delete;
@@ -30,8 +31,9 @@ public:
 private:
     Game& game_;
     int first_frame_;
-    std::optional<KeyScript> script_;
+    re::optional<KeyScript> script_;
     Window window_;
 };
 
-}  // namespace evermore::game
+}  // namespace game
+}  // namespace evermore

@@ -1,4 +1,5 @@
 #include "scene/field_snes.h"
+#include "re/cpp17.h"
 
 #include <algorithm>
 #include <stdexcept>
@@ -99,8 +100,10 @@ bool color_upload_pending(evermore::span<const std::uint8_t> w, const Field::Cyc
     constexpr std::size_t kEntries = 0x1294, kEntry = 7, kRing = 32 * kEntry;
     std::size_t i = read_u16(w, script::kColorQueueRead) % kRing;
     for (std::size_t n = 0; n < kRing / kEntry && i != read_u16(w, script::kColorQueueWrite);
-         ++n, i = (i + kEntry) % kRing)
-        if (const int at = w[kEntries + i + 3]; at >= s.first && at < s.first + s.a + s.b) return true;
+         ++n, i = (i + kEntry) % kRing) {
+        const int at = w[kEntries + i + 3];
+        if (at >= s.first && at < s.first + s.a + s.b) return true;
+    }
     return false;
 }
 
@@ -136,8 +139,8 @@ std::array<std::uint16_t, 30> hud_box(const HudAssets& hud, int hp, int max_hp) 
     // Obere Zeile ab Spalte 2: sieben Plätze, vorbelegt mit der Kante; hp endet vor Platz 3, dort steht "/".
     // Die Anzeige hat drei Stellen je Wert, geprüft sind ein- bis dreistellige Werte (Orakel). Ob das Spiel mehr
     // erreicht, ist nicht verifiziert; begrenzt, damit nie außerhalb des Kastens geschrieben wird.
-    hp = std::clamp(hp, 0, 999);
-    max_hp = std::clamp(max_hp, 0, 999);
+    hp = re::clamp(hp, 0, 999);
+    max_hp = re::clamp(max_hp, 0, 999);
     const auto h = digits(hp), m = digits(max_hp);
     for (std::size_t i = 0; i < h.size() && i < 3; ++i) box[2 + 3 - h.size() + i] = h[i];
     box[5] = kHudSlash;
@@ -152,7 +155,7 @@ std::array<std::uint16_t, 8> hud_charge_entries(bool solid, int percent) {
         row.fill(kHudBarRow);
         return row;
     }
-    int rest = std::clamp(percent, 0, 999);
+    int rest = re::clamp(percent, 0, 999);
     for (std::size_t at = 5; at >= 3; --at) {
         row[at] = static_cast<std::uint16_t>(kHudDigitZero + rest % 10);
         rest /= 10;
@@ -242,9 +245,21 @@ void FieldSnes::put_tilemap(int layer, int index, std::uint16_t v, bool queued) 
 
 void FieldSnes::nmi() {
     // $8083DD: DMA-Warteschlange, dann $808422 die Wörter der Objektstempel; CGRAM über $808393.
-    for (const auto& [o, v] : vram_queue_) vram[static_cast<std::size_t>(o)] = v;
-    for (const auto& [w, v] : word_queue_) write_u16(vram, static_cast<std::size_t>(w) * 2, v);
-    for (const auto& [i, v] : cgram_queue_) cgram[static_cast<std::size_t>(i)] = v;
+    for (const auto& kv : vram_queue_) {
+        const auto& o = kv.first;
+        const auto& v = kv.second;
+        vram[static_cast<std::size_t>(o)] = v;
+    }
+    for (const auto& kv : word_queue_) {
+        const auto& w = kv.first;
+        const auto& v = kv.second;
+        write_u16(vram, static_cast<std::size_t>(w) * 2, v);
+    }
+    for (const auto& kv : cgram_queue_) {
+        const auto& i = kv.first;
+        const auto& v = kv.second;
+        cgram[static_cast<std::size_t>(i)] = v;
+    }
     vram_queue_.clear();
     word_queue_.clear();
     cgram_queue_.clear();

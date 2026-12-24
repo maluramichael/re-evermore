@@ -66,7 +66,7 @@ void page_print(const PageContext& c, TextWindow& w, std::vector<std::uint8_t> t
     TextWriter(w, c.font, std::move(text)).run();
 }
 
-void page_print(const PageContext& c, TextWindow& w, std::string_view text) {
+void page_print(const PageContext& c, TextWindow& w, re::string_view text) {
     std::vector<std::uint8_t> raw(text.begin(), text.end());
     raw.push_back(0);
     page_print(c, w, std::move(raw));

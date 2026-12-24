@@ -7,7 +7,8 @@
 
 #include "core/bytes.h"
 
-namespace evermore::script {
+namespace evermore {
+namespace script {
 
 // 16-Bit-Wert wie in einem 16-Bit-Register des Originals (Überlauf abgeschnitten)
 constexpr std::uint16_t u16(unsigned v) {
@@ -137,4 +138,5 @@ inline void wake_slot(evermore::span<std::uint8_t> wram, std::uint16_t slot, std
     write_u16(wram, at, static_cast<std::uint16_t>(peek_u16(wram, at) | bits));
 }
 
-}  // namespace evermore::script
+}  // namespace script
+}  // namespace evermore

@@ -7,7 +7,8 @@
 
 #include "check.h"
 
-namespace evermore::test {
+namespace evermore {
+namespace test {
 namespace {
 
 // Vom Anlegen der Bazooka (Prüfpunkt 73 bis zur Siegesszene, Prüfpunkt 95).
@@ -49,7 +50,7 @@ bool FirstFightCheck::counted(int frame) {
     return frame >= kFirstFrame && frame <= kLastFrame && (frame < kRingFrom || frame > kRingTo);
 }
 
-bool FirstFightCheck::load(const std::filesystem::path& dir) {
+bool FirstFightCheck::load(const re::fs::path& dir) {
     constexpr std::array<FightFrames::Range, 1> kButt = {{{0x1460, 0x146F}}};  // $146A
     if (!frames_.load(dir / "frames.bin", kButt)) return false;
     std::ifstream in(dir / "snd.txt");
@@ -113,4 +114,5 @@ void FirstFightCheck::report() const {
                            sounds_wanted_.size(), heard));
 }
 
-}  // namespace evermore::test
+}  // namespace test
+}  // namespace evermore

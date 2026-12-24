@@ -7,7 +7,8 @@
 #include "core/log.h"
 #include "scene/intro.h"
 
-namespace evermore::game {
+namespace evermore {
+namespace game {
 namespace {
 
 // $808B87: ist kein Platz gültig, setzt der Start die Tonart ($306000) auf 1 (Stereo).
@@ -48,7 +49,8 @@ bool GameData::any_save() const {
 }
 
 void GameData::load_room(int map) {
-    if (std::unique_ptr<Room>& slot = rooms_[map]; !slot) slot = std::make_unique<Room>(read_room(rom_, map));
+    std::unique_ptr<Room>& slot = rooms_[map];
+    if (!slot) slot = std::make_unique<Room>(read_room(rom_, map));
 }
 
 const Room* GameData::room(int map) const {
@@ -65,4 +67,5 @@ const Room* GameData::room(int map) const {
     return it->second.get();
 }
 
-}  // namespace evermore::game
+}  // namespace game
+}  // namespace evermore

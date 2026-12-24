@@ -8,7 +8,8 @@
 #include "core/bytes.h"
 #include "script/main_loop.h"
 
-namespace evermore::script {
+namespace evermore {
+namespace script {
 
 namespace {
 constexpr std::uint32_t kScripts = 0x938000;     // $93:8000, Kopf der Skripttabelle (Europa)
@@ -569,4 +570,5 @@ void Vm::install_call_ops() {
     });
 }
 
-}  // namespace evermore::script
+}  // namespace script
+}  // namespace evermore

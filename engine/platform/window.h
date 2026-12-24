@@ -7,8 +7,8 @@
 // (platform/display.h, compose) und lässt es von anvil::sdl zeigen.
 #include <array>
 #include <memory>
-#include <optional>
 #include <string>
+#include "re/optional.h"
 
 #include "gfx/image.h"
 #include "gfx/ppu.h"  // kSnesWidth, kSnesHeight
@@ -16,9 +16,11 @@
 #include "platform/os.h"
 
 #ifndef _WIN32
-namespace re::sdl {
+namespace re {
+namespace sdl {
 class Window;
-}
+}  // namespace sdl
+}  // namespace re
 #endif
 
 namespace evermore {
@@ -66,7 +68,7 @@ struct WindowOptions {
     // zeichnet ohne Warten auf den Bildwechsel.
     bool spectator = false;
     // Lage und Außenmaß (mit Rahmen) in echten Pixeln; leer: client_w und client_h an der Stelle von Windows.
-    std::optional<Rect> bounds;
+    re::optional<Rect> bounds;
 };
 
 class Window {

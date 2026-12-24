@@ -6,11 +6,11 @@
 
 #include <algorithm>
 #include <cstdio>
-#include <filesystem>
 #include <fstream>
 #include <memory>
 #include <string>
 #include <vector>
+#include "re/filesystem.h"
 
 #include "check.h"
 #include "debug/debug_keys.h"
@@ -69,11 +69,11 @@ Snapshot snapshot_of(const CountScene& s, std::vector<std::uint16_t> inputs) {
 }  // NOLINT(clang-analyzer-cplusplus.NewDeleteLeaks): unique_ptr besitzt
 
 // Eigener Ordner neben dem Testprogramm, vorher leer.
-std::filesystem::path own_dir(const std::string& name) {
-    const auto dir = std::filesystem::path(evermore::test::exe_dir()) /
-                     ("test-" + name + "-" + std::to_string(GetCurrentProcessId()));
+re::fs::path own_dir(const std::string& name) {
+    const auto dir =
+        re::fs::path(evermore::test::exe_dir()) / ("test-" + name + "-" + std::to_string(GetCurrentProcessId()));
     std::error_code ec;
-    std::filesystem::remove_all(dir, ec);
+    re::fs::remove_all(dir, ec);
     return dir;
 }
 
@@ -102,7 +102,7 @@ struct KeyPresser {
 };
 
 // Kartenszene wie -room 49 mit Plätzen im Ordner dir; Nachspielen ein Logikbild je Durchlauf.
-GameSetup field_setup(const std::filesystem::path& dir) {
+GameSetup field_setup(const re::fs::path& dir) {
     GameSetup setup;
     setup.devstate_dir = dir;
     setup.start = "room 49";
@@ -203,7 +203,7 @@ EVERMORE_TEST(game_dev_slots_store) {
               "Platz 2 gesichert");
         const SlotRecord& r = slots.at(2);
         check(r.memory && r.file && slots.loadable(2) && r.ticks == inputs.size(), "im Speicher und als Datei");
-        check(std::filesystem::exists(devstate_file(dir, 2)) && std::filesystem::exists(devstate_preview_file(dir, 2)),
+        check(re::fs::exists(devstate_file(dir, 2)) && re::fs::exists(devstate_preview_file(dir, 2)),
               "slot2.txt und slot2.bmp nebeneinander");
         std::vector<std::uint16_t> back;
         check(slots.read_inputs(2, back) == SlotFile::Ok && back == inputs, "Eingaben aus der Datei gleich");
@@ -221,16 +221,15 @@ EVERMORE_TEST(game_dev_slots_store) {
         check(d.size() == 4 && d[0] == "LOAD CONFIRM  MAP 70  FRAME 501" && d[1] == "TIME 0:10 (500 / 50 HZ)" &&
                   d[2] == "SAVED 2026-12-06 14:03:12" && d[3] == "FILE (LOAD REPLAYS)",
               "Angaben im Menü: " + (d.empty() ? std::string() : d[0] + " | " + d[1]));
-        check(again.remove(2) == SlotErase::Erased && !again.at(2).used() &&
-                  !std::filesystem::exists(devstate_file(dir, 2)) &&
-                  !std::filesystem::exists(devstate_preview_file(dir, 2)),
+        check(again.remove(2) == SlotErase::Erased && !again.at(2).used() && !re::fs::exists(devstate_file(dir, 2)) &&
+                  !re::fs::exists(devstate_preview_file(dir, 2)),
               "Entf: Speicher, Datei und Vorschaubild weg");
         std::vector<std::uint16_t> back;
         check(again.remove(2) == SlotErase::Empty && again.read_inputs(2, back) == SlotFile::Missing,
               "leerer Platz: nichts zu löschen");
     }
     std::error_code ec;
-    std::filesystem::remove_all(dir, ec);
+    re::fs::remove_all(dir, ec);
 }
 
 EVERMORE_TEST(game_dev_slots_other_start_broken_memory) {
@@ -265,7 +264,7 @@ EVERMORE_TEST(game_dev_slots_other_start_broken_memory) {
               slot_details(memory_only.at(1), "boot", kRomA)[3] == "MEMORY ONLY",
           "ohne Ordner: nur im Speicher");
     std::error_code ec;
-    std::filesystem::remove_all(dir, ec);
+    re::fs::remove_all(dir, ec);
 }
 
 EVERMORE_TEST(game_dev_slots_failures) {
@@ -276,18 +275,18 @@ EVERMORE_TEST(game_dev_slots_failures) {
     // Über der Obergrenze: weder Speicher noch Datei (ließe sich nicht wieder laden).
     const std::vector<std::uint16_t> too_long(kMaxDevStateInputs + 1, 0);
     check(slots.save(1, snapshot_of(scene, too_long), meta, Image()) == SlotSave::TooLong && !slots.at(1).used() &&
-              !std::filesystem::exists(devstate_file(dir, 1)),
+              !re::fs::exists(devstate_file(dir, 1)),
           "mehr als kMaxDevStateInputs: nicht gesichert");
     // Platzdatei nicht schreibbar (ein Ordner sitzt auf der Nachbardatei): das alte Vorschaubild bleibt.
     check(slots.save(3, snapshot_of(scene, {1, 2}), meta, Image(4, 4, 0xFFFF0000u)) == SlotSave::Saved, "Platz 3");
-    std::filesystem::path tmp = devstate_file(dir, 3);
+    re::fs::path tmp = devstate_file(dir, 3);
     tmp += ".tmp";
-    std::filesystem::create_directories(tmp);
+    re::fs::create_directories(tmp);
     Image bmp;
     check(slots.save(3, snapshot_of(scene, {3}), meta, Image(4, 4, 0xFF0000FFu)) == SlotSave::NoFile &&
               load_bmp(devstate_preview_file(dir, 3).wstring(), bmp) && bmp.at(0, 0) == 0xFFFF0000u,
           "Datei nicht schreibbar: NoFile, das Vorschaubild der alten Datei bleibt");
-    std::filesystem::remove(tmp);
+    re::fs::remove(tmp);
 #ifdef _WIN32  // nur dort scheitert das Löschen einer offenen Datei; unter POSIX geht es und die Datei lebt weiter
     // Löschen scheitert, solange die Datei offen ist (fopen teilt kein Löschen): der Platz bleibt belegt.
     FILE* open_file = nullptr;
@@ -298,7 +297,7 @@ EVERMORE_TEST(game_dev_slots_failures) {
 #endif
     check(slots.remove(3) == SlotErase::Erased && !slots.at(3).used(), "danach löschbar");
     std::error_code ec;
-    std::filesystem::remove_all(dir, ec);
+    re::fs::remove_all(dir, ec);
 }
 
 EVERMORE_TEST(game_replay_in_portions) {
@@ -386,7 +385,7 @@ EVERMORE_TEST(game_slot_menu_draw) {
 
 EVERMORE_TEST(game_bmp_roundtrip_and_texts) {
     const auto dir = own_dir("bmp");
-    std::filesystem::create_directories(dir);
+    re::fs::create_directories(dir);
     Image img(5, 3);  // ungerade Breite: Zeilen mit Füllbytes
     for (int y = 0; y < 3; ++y)
         for (int x = 0; x < 5; ++x)
@@ -418,7 +417,7 @@ EVERMORE_TEST(game_bmp_roundtrip_and_texts) {
           "Spielzeit aus Takten und Hz");
     check(local_time_text().size() == 19, "Zeitpunkt JJJJ-MM-TT hh:mm:ss: " + local_time_text());
     std::error_code ec;
-    std::filesystem::remove_all(dir, ec);
+    re::fs::remove_all(dir, ec);
 }
 
 EVERMORE_TEST_DATA(game_slot_menu_in_game) {
@@ -441,7 +440,7 @@ EVERMORE_TEST_DATA(game_slot_menu_in_game) {
     tap(*game, k, VK_DOWN);
     tap(*game, k, 'S');
     check(game->debug_state().slot == 2 && game->message() == "SAVED SLOT 2" && game->slots().at(2).file &&
-              std::filesystem::exists(devstate_file(dir, 2)) && std::filesystem::exists(devstate_preview_file(dir, 2)),
+              re::fs::exists(devstate_file(dir, 2)) && re::fs::exists(devstate_preview_file(dir, 2)),
           "runter, S: Platz 2 mit Datei und Vorschaubild, Meldung " + game->message());
     check(game->picture().pixels != render(game->flow().scene().ppu()).pixels, "Menü im Bild");
     const PpuState saved = game->flow().scene().ppu();
@@ -474,7 +473,7 @@ EVERMORE_TEST_DATA(game_slot_menu_in_game) {
     check(game->debug_state().menu && game->message() == "SLOT 5 EMPTY" && game->flow().ticks() > saved_ticks,
           "Enter auf leerem Platz: Menü bleibt offen, Stand unverändert");
     std::error_code ec;
-    std::filesystem::remove_all(dir, ec);
+    re::fs::remove_all(dir, ec);
 }
 
 EVERMORE_TEST_DATA(game_slot_load_from_file) {
@@ -524,9 +523,8 @@ EVERMORE_TEST_DATA(game_slot_load_from_file) {
     tap(*fresh, k, VK_ESCAPE);
     tap(*fresh, k, VK_DELETE);
     tap(*fresh, k, VK_ESCAPE);
-    check(!fresh->slots().at(2).used() && !std::filesystem::exists(devstate_file(dir, 2)) &&
-              fresh->message() == "ERASED SLOT 2",
+    check(!fresh->slots().at(2).used() && !re::fs::exists(devstate_file(dir, 2)) && fresh->message() == "ERASED SLOT 2",
           "Menü, Entf: Platz 2 gelöscht");
     std::error_code ec;
-    std::filesystem::remove_all(dir, ec);
+    re::fs::remove_all(dir, ec);
 }

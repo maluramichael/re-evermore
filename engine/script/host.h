@@ -10,7 +10,8 @@
 #include <cstdint>
 #include <functional>
 
-namespace evermore::script {
+namespace evermore {
+namespace script {
 
 class ScriptHost {
 public:
@@ -88,4 +89,5 @@ public:
     }
 };
 
-}  // namespace evermore::script
+}  // namespace script
+}  // namespace evermore

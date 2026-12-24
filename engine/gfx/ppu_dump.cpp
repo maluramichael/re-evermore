@@ -6,9 +6,9 @@
 #include <iterator>
 #include <memory>
 #include <sstream>
-#include <string_view>
 #include <type_traits>
 #include <vector>
+#include "re/string_view.h"
 
 #include "core/file_open.h"
 
@@ -34,13 +34,13 @@ bool read_file(const std::wstring& path, std::vector<std::uint8_t>& out) {
 }
 
 // Setzt ein Registerfeld aus dem Wert der Zeile, abgeschnitten auf die Breite des Felds (wie bisher per static_cast).
-template <auto Field>
+template <class Member, Member Field>
 void set_field(PpuRegs& r, long v) {
     using T = std::remove_reference_t<decltype(r.*Field)>;
     r.*Field = static_cast<T>(v);
 }
 
-template <auto Array, std::size_t Index>
+template <class Member, Member Array, std::size_t Index>
 void set_element(PpuRegs& r, long v) {
     using T = typename std::remove_reference_t<decltype(r.*Array)>::value_type;
     (r.*Array)[Index] = static_cast<T>(v);
@@ -48,33 +48,56 @@ void set_element(PpuRegs& r, long v) {
 
 // Schlüssel von regs.txt in den Feldnamen von PpuRegs; Arrays als name0 bis name3.
 struct RegKey {
-    std::string_view key;
+    re::string_view key;
     void (*set)(PpuRegs&, long);
 };
 constexpr RegKey kRegKeys[] = {
-    {"inidisp", set_field<&PpuRegs::inidisp>}, {"obsel", set_field<&PpuRegs::obsel>},
-    {"oamaddl", set_field<&PpuRegs::oamaddl>}, {"oamaddh", set_field<&PpuRegs::oamaddh>},
-    {"bgmode", set_field<&PpuRegs::bgmode>},   {"mosaic", set_field<&PpuRegs::mosaic>},
-    {"bg12nba", set_field<&PpuRegs::bg12nba>}, {"bg34nba", set_field<&PpuRegs::bg34nba>},
-    {"m7sel", set_field<&PpuRegs::m7sel>},     {"w12sel", set_field<&PpuRegs::w12sel>},
-    {"w34sel", set_field<&PpuRegs::w34sel>},   {"wobjsel", set_field<&PpuRegs::wobjsel>},
-    {"wh0", set_field<&PpuRegs::wh0>},         {"wh1", set_field<&PpuRegs::wh1>},
-    {"wh2", set_field<&PpuRegs::wh2>},         {"wh3", set_field<&PpuRegs::wh3>},
-    {"wbglog", set_field<&PpuRegs::wbglog>},   {"wobjlog", set_field<&PpuRegs::wobjlog>},
-    {"tm", set_field<&PpuRegs::tm>},           {"ts", set_field<&PpuRegs::ts>},
-    {"tmw", set_field<&PpuRegs::tmw>},         {"tsw", set_field<&PpuRegs::tsw>},
-    {"cgwsel", set_field<&PpuRegs::cgwsel>},   {"cgadsub", set_field<&PpuRegs::cgadsub>},
-    {"setini", set_field<&PpuRegs::setini>},   {"m7a", set_field<&PpuRegs::m7a>},
-    {"m7b", set_field<&PpuRegs::m7b>},         {"m7c", set_field<&PpuRegs::m7c>},
-    {"m7d", set_field<&PpuRegs::m7d>},         {"m7x", set_field<&PpuRegs::m7x>},
-    {"m7y", set_field<&PpuRegs::m7y>},         {"m7hofs", set_field<&PpuRegs::m7hofs>},
-    {"m7vofs", set_field<&PpuRegs::m7vofs>},   {"fixed_color", set_field<&PpuRegs::fixed_color>},
-    {"bgsc0", set_element<&PpuRegs::bgsc, 0>}, {"bgsc1", set_element<&PpuRegs::bgsc, 1>},
-    {"bgsc2", set_element<&PpuRegs::bgsc, 2>}, {"bgsc3", set_element<&PpuRegs::bgsc, 3>},
-    {"hofs0", set_element<&PpuRegs::hofs, 0>}, {"hofs1", set_element<&PpuRegs::hofs, 1>},
-    {"hofs2", set_element<&PpuRegs::hofs, 2>}, {"hofs3", set_element<&PpuRegs::hofs, 3>},
-    {"vofs0", set_element<&PpuRegs::vofs, 0>}, {"vofs1", set_element<&PpuRegs::vofs, 1>},
-    {"vofs2", set_element<&PpuRegs::vofs, 2>}, {"vofs3", set_element<&PpuRegs::vofs, 3>},
+    {"inidisp", set_field<decltype(&PpuRegs::inidisp), &PpuRegs::inidisp>},
+    {"obsel", set_field<decltype(&PpuRegs::obsel), &PpuRegs::obsel>},
+    {"oamaddl", set_field<decltype(&PpuRegs::oamaddl), &PpuRegs::oamaddl>},
+    {"oamaddh", set_field<decltype(&PpuRegs::oamaddh), &PpuRegs::oamaddh>},
+    {"bgmode", set_field<decltype(&PpuRegs::bgmode), &PpuRegs::bgmode>},
+    {"mosaic", set_field<decltype(&PpuRegs::mosaic), &PpuRegs::mosaic>},
+    {"bg12nba", set_field<decltype(&PpuRegs::bg12nba), &PpuRegs::bg12nba>},
+    {"bg34nba", set_field<decltype(&PpuRegs::bg34nba), &PpuRegs::bg34nba>},
+    {"m7sel", set_field<decltype(&PpuRegs::m7sel), &PpuRegs::m7sel>},
+    {"w12sel", set_field<decltype(&PpuRegs::w12sel), &PpuRegs::w12sel>},
+    {"w34sel", set_field<decltype(&PpuRegs::w34sel), &PpuRegs::w34sel>},
+    {"wobjsel", set_field<decltype(&PpuRegs::wobjsel), &PpuRegs::wobjsel>},
+    {"wh0", set_field<decltype(&PpuRegs::wh0), &PpuRegs::wh0>},
+    {"wh1", set_field<decltype(&PpuRegs::wh1), &PpuRegs::wh1>},
+    {"wh2", set_field<decltype(&PpuRegs::wh2), &PpuRegs::wh2>},
+    {"wh3", set_field<decltype(&PpuRegs::wh3), &PpuRegs::wh3>},
+    {"wbglog", set_field<decltype(&PpuRegs::wbglog), &PpuRegs::wbglog>},
+    {"wobjlog", set_field<decltype(&PpuRegs::wobjlog), &PpuRegs::wobjlog>},
+    {"tm", set_field<decltype(&PpuRegs::tm), &PpuRegs::tm>},
+    {"ts", set_field<decltype(&PpuRegs::ts), &PpuRegs::ts>},
+    {"tmw", set_field<decltype(&PpuRegs::tmw), &PpuRegs::tmw>},
+    {"tsw", set_field<decltype(&PpuRegs::tsw), &PpuRegs::tsw>},
+    {"cgwsel", set_field<decltype(&PpuRegs::cgwsel), &PpuRegs::cgwsel>},
+    {"cgadsub", set_field<decltype(&PpuRegs::cgadsub), &PpuRegs::cgadsub>},
+    {"setini", set_field<decltype(&PpuRegs::setini), &PpuRegs::setini>},
+    {"m7a", set_field<decltype(&PpuRegs::m7a), &PpuRegs::m7a>},
+    {"m7b", set_field<decltype(&PpuRegs::m7b), &PpuRegs::m7b>},
+    {"m7c", set_field<decltype(&PpuRegs::m7c), &PpuRegs::m7c>},
+    {"m7d", set_field<decltype(&PpuRegs::m7d), &PpuRegs::m7d>},
+    {"m7x", set_field<decltype(&PpuRegs::m7x), &PpuRegs::m7x>},
+    {"m7y", set_field<decltype(&PpuRegs::m7y), &PpuRegs::m7y>},
+    {"m7hofs", set_field<decltype(&PpuRegs::m7hofs), &PpuRegs::m7hofs>},
+    {"m7vofs", set_field<decltype(&PpuRegs::m7vofs), &PpuRegs::m7vofs>},
+    {"fixed_color", set_field<decltype(&PpuRegs::fixed_color), &PpuRegs::fixed_color>},
+    {"bgsc0", set_element<decltype(&PpuRegs::bgsc), &PpuRegs::bgsc, 0>},
+    {"bgsc1", set_element<decltype(&PpuRegs::bgsc), &PpuRegs::bgsc, 1>},
+    {"bgsc2", set_element<decltype(&PpuRegs::bgsc), &PpuRegs::bgsc, 2>},
+    {"bgsc3", set_element<decltype(&PpuRegs::bgsc), &PpuRegs::bgsc, 3>},
+    {"hofs0", set_element<decltype(&PpuRegs::hofs), &PpuRegs::hofs, 0>},
+    {"hofs1", set_element<decltype(&PpuRegs::hofs), &PpuRegs::hofs, 1>},
+    {"hofs2", set_element<decltype(&PpuRegs::hofs), &PpuRegs::hofs, 2>},
+    {"hofs3", set_element<decltype(&PpuRegs::hofs), &PpuRegs::hofs, 3>},
+    {"vofs0", set_element<decltype(&PpuRegs::vofs), &PpuRegs::vofs, 0>},
+    {"vofs1", set_element<decltype(&PpuRegs::vofs), &PpuRegs::vofs, 1>},
+    {"vofs2", set_element<decltype(&PpuRegs::vofs), &PpuRegs::vofs, 2>},
+    {"vofs3", set_element<decltype(&PpuRegs::vofs), &PpuRegs::vofs, 3>},
 };
 
 }  // namespace

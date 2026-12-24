@@ -10,12 +10,13 @@
 #include "game/menu_stages.h"
 #include "script/memory.h"
 
-namespace evermore::game {
+namespace evermore {
+namespace game {
 
 // Schnappschüsse sind Kopien der Szenen (clone); BootStage, IntroStage und das Spiel der FieldStage spielen
 // stattdessen nach.
-static_assert(std::is_copy_constructible_v<NameStage>);
-static_assert(std::is_copy_constructible_v<LoadMenuStage>);
+static_assert(std::is_copy_constructible<NameStage>::value, "std::is_copy_constructible<NameStage>::value");
+static_assert(std::is_copy_constructible<LoadMenuStage>::value, "std::is_copy_constructible<LoadMenuStage>::value");
 
 namespace {
 
@@ -90,7 +91,8 @@ std::unique_ptr<Scene> Flow::after_intro(const Scene& s) const {
     if (!room) return nullptr;  // GameData lädt die Karten des Vorspanns immer, den Dschungel beim ersten Zugriff
     // Regulär zu Ende: die Karte übernimmt Zustand und Bild des Vorspanns wie aus einem Abzug (Figuren, Kamera, HUD,
     // Textfenster), die Spielerfigur steuert der Spieler.
-    if (const auto carry = s.carry(); carry && s.info().map == end)
+    const auto carry = s.carry();
+    if (carry && s.info().map == end)
         if (auto field = FieldStage::after_script(data_, *room, s.next_first_frame(), *carry, s.ppu())) {
             field->set_pass_seam(map_seam_, search_seam_);
             return field;
@@ -197,4 +199,5 @@ void Flow::replay(const std::vector<std::uint16_t>& inputs) {
     for (const std::uint16_t b : inputs) step(b);
 }
 
-}  // namespace evermore::game
+}  // namespace game
+}  // namespace evermore

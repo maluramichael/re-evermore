@@ -4,18 +4,20 @@
 // "^" der Pfeil.
 #include <cstdint>
 #include <string>
-#include <string_view>
+#include "re/string_view.h"
 
 #include "menu/ring_lists.h"
 
-namespace evermore::menu {
+namespace evermore {
+namespace menu {
 
 struct RingTitle {
-    std::string_view name;   // Sicht in die ROM
+    re::string_view name;    // Sicht in die ROM
     std::string after_name;  // direkt hinter dem Namen (nur Munition: " *100")
     std::string right;       // rechtsbündig: "* 2", "200^25" oder leer
 };
 
 RingTitle ring_title(const RingRom& rom, const RingInventory& inventory, RingKind ring, std::uint16_t entry_id);
 
-}  // namespace evermore::menu
+}  // namespace menu
+}  // namespace evermore

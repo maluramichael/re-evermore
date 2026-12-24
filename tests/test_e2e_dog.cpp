@@ -3,10 +3,10 @@
 // des ganzen Ablaufs, die Tasten danach kommen aus dem Mitschnitt.
 #include <algorithm>
 #include <cstdio>
-#include <filesystem>
 #include <string>
 #include <vector>
 #include "core/format.h"
+#include "re/filesystem.h"
 
 #include "check.h"
 #include "e2e_compare.h"
@@ -36,7 +36,7 @@ struct Recording {
     const char* folder;
     std::vector<int> only_shown;
     int blink_period = 0;
-    std::filesystem::path out_dir;  // Bilder und Abzüge der Läufe, setzt check_ring_recording
+    re::fs::path out_dir;  // Bilder und Abzüge der Läufe, setzt check_ring_recording
 };
 
 // Ein Prüfpunkt nach 80: am Bild des Mitschnitts vergleichen, wenn er nicht nur gezeigt wird.
@@ -59,19 +59,23 @@ void compare_after_boy_page(E2eRun& run, const Recording& rec, const Checkpoint&
 void check_ring_recording(const std::string& rom_dir, Recording rec) {
     E2eData d;
     if (!load_e2e_data(rom_dir, d)) return;
-    const auto base = evermore::test::dump_dir(rom_dir, "EVERMORE_RING_REC", std::filesystem::path(rec.folder));
+    const auto base = evermore::test::dump_dir(rom_dir, "EVERMORE_RING_REC", re::fs::path(rec.folder));
     const std::vector<Checkpoint> cps = evermore::test::list_checkpoints(base / "oracle");
     Trace later;
     if (cps.empty() || !read_trace(base / "oracle" / "trace.csv", later))
         return skip(std::string(rec.folder) + " fehlt (docs/slice.md)");
     // Die Tasten nach Prüfpunkt 80 kommen aus dem Mitschnitt, nicht aus dem Lauf des ganzen Slice (der drückt dort Y).
     d.trace.held.erase(d.trace.held.upper_bound(cps.front().frame), d.trace.held.end());
-    for (const auto& [frame, pad] : later.held) d.trace.held[frame] = pad;
+    for (const auto& kv : later.held) {
+        const auto& frame = kv.first;
+        const auto& pad = kv.second;
+        d.trace.held[frame] = pad;
+    }
     const game::GameData data(std::move(d.rom), Sram{});
     E2eRun run(data, d.trace, d.fight, d.first_fight, evermore::test::title_phase_seam(d.name_wram));
     run.jungle = &d.jungle;
     rec.out_dir = evermore::test::dump_dir(rom_dir, "EVERMORE_E2E_OUT", "e2e") / rec.folder;
-    std::filesystem::create_directories(rec.out_dir);
+    re::fs::create_directories(rec.out_dir);
     for (const Checkpoint& c : d.cps) {
         if (c.number > kBoyPage) break;
         int target = 0;

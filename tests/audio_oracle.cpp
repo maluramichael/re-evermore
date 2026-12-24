@@ -15,7 +15,8 @@ extern "C" {
 #include "spc.h"
 }
 
-namespace evermore::test {
+namespace evermore {
+namespace test {
 namespace {
 
 std::uint8_t oracle_read(void* mem, std::uint16_t adr) {
@@ -62,9 +63,9 @@ ApuDump load_apu_dump(const std::string& prefix) {
     return d;
 }
 
-std::optional<PortWrite> parse_port_line(const std::string& line) {
+re::optional<PortWrite> parse_port_line(const std::string& line) {
     const size_t p = line.find("port="), v = line.find("value="), t = line.find("target=");
-    if (p == std::string::npos || v == std::string::npos || t == std::string::npos) return std::nullopt;
+    if (p == std::string::npos || v == std::string::npos || t == std::string::npos) return re::nullopt;
     PortWrite w;
     w.port = std::atoi(line.c_str() + p + 5) & 3;
     w.value = static_cast<std::uint8_t>(std::atoi(line.c_str() + v + 6));
@@ -327,4 +328,5 @@ std::vector<std::string> ApuOracle::diff(const ApuDump& d) const {
     return out;
 }
 
-}  // namespace evermore::test
+}  // namespace test
+}  // namespace evermore

@@ -32,9 +32,9 @@
 #include <algorithm>
 #include <cstdio>
 #include <cstdlib>
-#include <filesystem>
 #include <string>
 #include <vector>
+#include "re/filesystem.h"
 
 #include "check.h"
 #include "gfx/png.h"
@@ -51,15 +51,15 @@ using evermore::test::skip;
 
 namespace {
 
-std::filesystem::path dumps_root(const std::string& rom_dir) {
+re::fs::path dumps_root(const std::string& rom_dir) {
     return evermore::test::dump_dir(rom_dir, "EVERMORE_PPU_DUMPS", "ppu-dumps");
 }
 
-std::vector<std::filesystem::path> find_dumps(const std::filesystem::path& root) {
-    std::vector<std::filesystem::path> out;
+std::vector<re::fs::path> find_dumps(const re::fs::path& root) {
+    std::vector<re::fs::path> out;
     std::error_code ec;
-    for (auto it = std::filesystem::recursive_directory_iterator(root, ec);
-         !ec && it != std::filesystem::recursive_directory_iterator(); it.increment(ec)) {
+    for (auto it = re::fs::recursive_directory_iterator(root, ec); !ec && it != re::fs::recursive_directory_iterator();
+         it.increment(ec)) {
         if (it->is_regular_file() && it->path().filename() == "regs.txt") out.push_back(it->path().parent_path());
     }
     std::sort(out.begin(), out.end());
@@ -126,11 +126,10 @@ EVERMORE_TEST_DATA(gfx_render_matches_mesen_dumps) {
 // werden genannt und zählen im Fortschritt als nicht nachgewiesen.
 EVERMORE_TEST_DATA(gfx_render_matches_oracle) {
     const auto root = evermore::test::dump_dir(rom_dir, "EVERMORE_ORACLE", "oracle");
-    std::vector<std::filesystem::path> dirs;
+    std::vector<re::fs::path> dirs;
     std::error_code ec;
-    for (auto it = std::filesystem::directory_iterator(root, ec); !ec && it != std::filesystem::directory_iterator();
-         it.increment(ec))
-        if (it->is_directory() && std::filesystem::exists(it->path() / "state.json")) dirs.push_back(it->path());
+    for (auto it = re::fs::directory_iterator(root, ec); !ec && it != re::fs::directory_iterator(); it.increment(ec))
+        if (it->is_directory() && re::fs::exists(it->path() / "state.json")) dirs.push_back(it->path());
     std::sort(dirs.begin(), dirs.end());
     if (dirs.empty()) return skip("keine Orakel-Prüfpunkte unter " + root.string());
     int exact = 0, compared = 0, not_static = 0;

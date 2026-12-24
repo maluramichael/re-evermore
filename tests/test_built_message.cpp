@@ -5,9 +5,9 @@
 #include <array>
 #include <cstdint>
 #include <string>
-#include <string_view>
 #include <vector>
 #include "core/format.h"
+#include "re/string_view.h"
 
 #include "check.h"
 #include "combat/data.h"
@@ -40,7 +40,7 @@ Sent sent(std::uint16_t tail, std::uint16_t ring, Send send) {
     std::vector<std::uint8_t> wram(script::kWramSize);
     write_u16(wram, script::kMessageTail, tail);
     write_u16(wram, kMessageBuffer, ring);
-    constexpr std::string_view kBoy = "Boy1", kDog = "Dog2";
+    constexpr re::string_view kBoy = "Boy1", kDog = "Dog2";
     std::copy(kBoy.begin(), kBoy.end(), wram.begin() + script::kBoyName);
     std::copy(kDog.begin(), kDog.end(), wram.begin() + script::kDogName);
     send(wram);

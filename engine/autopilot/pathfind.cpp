@@ -4,7 +4,8 @@
 #include <cstdlib>
 #include <deque>
 
-namespace evermore::autopilot {
+namespace evermore {
+namespace autopilot {
 namespace {
 
 constexpr int kNoParent = -1;
@@ -57,10 +58,10 @@ struct Walker {
     }
 
     // Die Ecke, über die es mit höchstens einem Knick (keinem, wenn a und b auf einer Linie liegen) von a nach b geht.
-    std::optional<Point> bend(Point a, Point b) const {
+    re::optional<Point> bend(Point a, Point b) const {
         for (const Point c : {Point{b.x, a.y}, Point{a.x, b.y}})
             if (straight(a, c) && straight(c, b)) return c;
-        return std::nullopt;
+        return re::nullopt;
     }
 };
 
@@ -79,7 +80,7 @@ std::vector<Point> corners(const std::vector<Point>& nodes, Point from, Point to
     Point anchor = from;
     for (std::size_t next = 0; next < nodes.size();) {
         std::size_t k = nodes.size() - 1;
-        std::optional<Point> corner;
+        re::optional<Point> corner;
         while (k > next && !(corner = walker.bend(anchor, nodes[k]))) --k;
         // Ein einzelner Rasterschritt ist frei, sonst hätte die Suche ihn nicht gemacht.
         if (corner && *corner != anchor && *corner != nodes[k]) out.push_back(*corner);
@@ -93,19 +94,21 @@ std::vector<Point> corners(const std::vector<Point>& nodes, Point from, Point to
 
 }  // namespace
 
-std::optional<std::vector<Point>> find_path(const std::function<bool(int x, int y)>& free, Point from, Point to,
-                                            const Raster& raster) {
+re::optional<std::vector<Point>> find_path(const std::function<bool(int x, int y)>& free, Point from, Point to,
+                                           const Raster& raster) {
     const int step = raster.step;
-    if (step <= 0) return std::nullopt;
+    if (step <= 0) return re::nullopt;
     if (from == to) return std::vector<Point>{};
     const Lattice lat(from, raster);
-    if (!lat.inside(0, 0)) return std::nullopt;
+    if (!lat.inside(0, 0)) return re::nullopt;
     std::vector<int> parent(static_cast<std::size_t>(lat.cols) * static_cast<std::size_t>(lat.rows), -2);
     const int start = lat.index(0, 0);
     parent[static_cast<std::size_t>(start)] = kNoParent;
     std::deque<std::pair<int, int>> open{{0, 0}};
     while (!open.empty()) {
-        const auto [i, j] = open.front();
+        const auto cell = open.front();
+        const auto i = cell.first;
+        const auto j = cell.second;
         open.pop_front();
         const Point here = lat.point(i, j);
         if (std::abs(here.x - to.x) < step && std::abs(here.y - to.y) < step)
@@ -119,7 +122,8 @@ std::optional<std::vector<Point>> find_path(const std::function<bool(int x, int 
             open.emplace_back(ni, nj);
         }
     }
-    return std::nullopt;
+    return re::nullopt;
 }
 
-}  // namespace evermore::autopilot
+}  // namespace autopilot
+}  // namespace evermore

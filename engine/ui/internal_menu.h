@@ -5,14 +5,15 @@
 // Spielstände zeigt das Menü der Plätze (debug/slot_menu.h); seine Tasten behandelt das Spiel wie bisher.
 #include <functional>
 #include <string>
-#include <string_view>
 #include <vector>
+#include "re/string_view.h"
 
 #include "debug/slot_menu.h"
 #include "gfx/image.h"
 #include "re/menu.h"
 
-namespace evermore::ui {
+namespace evermore {
+namespace ui {
 
 // Reiter Nummer 0: die Spielstände; danach die Reiter der Einstellungen in der Reihenfolge von re::menu::Menu::tabs().
 constexpr int kSavesTab = 0;
@@ -25,7 +26,7 @@ public:
     const re::menu::Menu& settings() const { return menu_; }
 
     // Beschriftung einer Zeile oder eines Reiters in der Sprache des Spiels.
-    std::string label(std::string_view id) const { return label_ ? label_(id) : std::string(id); }
+    std::string label(re::string_view id) const { return label_ ? label_(id) : std::string(id); }
 
     bool open() const { return menu_.is_open(); }
     int tab() const { return tab_; }
@@ -41,7 +42,7 @@ public:
     Image paint(int w, int h, int unit, const debug::SlotMenuView& saves) const;
 
 private:
-    std::function<std::string(std::string_view)> label_;
+    std::function<std::string(re::string_view)> label_;
     re::menu::Menu menu_;
     int tab_ = kSavesTab;
 };
@@ -50,4 +51,5 @@ private:
 // bei 1080p mit Maßstab 1 etwa ein Drittel der Höhe nimmt.
 int menu_unit(int window_h, int ui_scale);
 
-}  // namespace evermore::ui
+}  // namespace ui
+}  // namespace evermore

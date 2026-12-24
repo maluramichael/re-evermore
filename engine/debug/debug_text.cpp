@@ -3,7 +3,8 @@
 #include <algorithm>
 #include <array>
 
-namespace evermore::debug {
+namespace evermore {
+namespace debug {
 namespace {
 
 constexpr std::uint16_t g(int r0, int r1, int r2, int r3, int r4) {
@@ -42,7 +43,7 @@ std::uint16_t glyph_bits(char c) {
     return kGlyphs[static_cast<std::size_t>(i)];
 }
 
-int draw_text(Image& img, int x, int y, std::string_view text, std::uint32_t argb, int scale) {
+int draw_text(Image& img, int x, int y, re::string_view text, std::uint32_t argb, int scale) {
     const int k = scale < 1 ? 1 : scale;
     int cx = x;
     for (const char c : text) {
@@ -81,4 +82,5 @@ void blit(Image& img, const Image& src, int x, int y) {
         for (int px = x0; px < x1; ++px) img.at(px, py) = src.at(px - x, py - y);
 }
 
-}  // namespace evermore::debug
+}  // namespace debug
+}  // namespace evermore

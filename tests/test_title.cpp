@@ -128,7 +128,7 @@ std::string diff_bytes(const std::uint8_t* mine, const std::uint8_t* want, size_
 std::vector<int> checkpoints(const std::string& dir) {
     std::vector<int> out;
     std::error_code ec;
-    for (const auto& entry : std::filesystem::directory_iterator(dir, ec)) {
+    for (const auto& entry : re::fs::directory_iterator(dir, ec)) {
         const std::string name = entry.path().filename().string();
         if (name.size() > 9 && name[0] == 'f' && name.compare(name.size() - 9, 9, "_vram.bin") == 0)
             out.push_back(std::atoi(name.c_str() + 1));
@@ -154,8 +154,11 @@ struct Tally {
     std::vector<std::pair<int, int>> ranges;  // verschiedene Bilder als Bereiche
     std::string bad_frames() const {
         std::string out;
-        for (const auto& [a, b] : ranges)
+        for (const auto& kv : ranges) {
+            const auto& a = kv.first;
+            const auto& b = kv.second;
             out += " " + (a == b ? std::to_string(a) : std::to_string(a) + "-" + std::to_string(b));
+        }
         return out;
     }
 };
@@ -169,7 +172,7 @@ struct SliceCheckpoint {
 std::vector<SliceCheckpoint> slice_checkpoints(const std::string& root) {
     std::vector<SliceCheckpoint> out;
     std::error_code ec;
-    for (const auto& entry : std::filesystem::directory_iterator(root, ec)) {
+    for (const auto& entry : re::fs::directory_iterator(root, ec)) {
         const std::string name = entry.path().filename().string();
         if (!entry.is_directory(ec) || name[0] == '.') continue;
         const std::string dir = root + "/" + name;

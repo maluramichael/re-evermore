@@ -1,6 +1,7 @@
 #include "game/replay.h"
 
-namespace evermore::game {
+namespace evermore {
+namespace game {
 
 bool Replay::advance(const std::function<void(std::uint16_t)>& step, const std::function<bool()>& stop) {
     // Begrenzt durch die Zahl der Eingaben: jeder Durchlauf rückt next_ um eins vor.
@@ -19,4 +20,5 @@ int Replay::percent() const {
     return p > 99 ? 99 : p;
 }
 
-}  // namespace evermore::game
+}  // namespace game
+}  // namespace evermore

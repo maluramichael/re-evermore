@@ -7,7 +7,7 @@ namespace evermore {
 std::wstring ini_read(const std::wstring& file, const wchar_t* section, const wchar_t* key, const wchar_t* fallback) {
     std::wstring buf(4096, L'\0');
     const DWORD n =
-        GetPrivateProfileStringW(section, key, fallback, buf.data(), static_cast<DWORD>(buf.size()), file.c_str());
+        GetPrivateProfileStringW(section, key, fallback, &buf[0], static_cast<DWORD>(buf.size()), file.c_str());
     buf.resize(n);
     return buf;
 }

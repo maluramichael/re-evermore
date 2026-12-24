@@ -1,5 +1,5 @@
 # re-evermore: eigene Engine für Secret of Evermore (SNES). Bauen: pwsh -File tools/build.ps1
-# Windows XP SP3 (32 Bit) und alles danach: Visual Studio 2022 mit Toolset v141_xp, Win32, C++17, statische Runtime
+# Windows XP SP3 (32 Bit) und alles danach: Visual Studio 2022 mit Toolset v141_xp, Win32, C++14, statische Runtime
 # (Karte #3944, HANDBUCH.md Abschnitt 1). Die Prüf-Builds von tools/check.ps1 (RE_CHECK) laufen mit v143 und x64.
 # macOS (Apple Silicon): nativ mit clang und SDL2 über anvil::sdl, sh tools/build-mac.sh (docs/macos.md).
 cmake_minimum_required(VERSION 3.20)
@@ -9,7 +9,9 @@ if(WIN32 AND (NOT MSVC OR (NOT RE_CHECK AND (NOT CMAKE_GENERATOR_TOOLSET STREQUA
   message(FATAL_ERROR "Nur mit Visual Studio 2022, -A Win32 -T v141_xp konfigurieren (tools/build.ps1)")
 endif()
 
-set(CMAKE_CXX_STANDARD 17)
+if(NOT CMAKE_CXX_STANDARD)
+  set(CMAKE_CXX_STANDARD 14)  # the oldest one supported; -DCMAKE_CXX_STANDARD=17 builds the same code with the types of std
+endif()
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 # Statische Runtime: die Exe läuft ohne installiertes VC-Redistributable.
@@ -43,7 +45,7 @@ endif()
 # Leckprüfung, Menügerüst), für den Launcher anvil::launcher_ui, außerhalb von Windows dazu anvil::sdl (Fenster, Ton, Tasten). Nach ReCheck.cmake, damit anvil
 # dieselbe Runtime und dieselben Prüfschalter bekommt.
 include(FetchContent)
-FetchContent_Declare(anvil GIT_REPOSITORY https://github.com/maluramichael/anvil.git GIT_TAG v0.8.9)
+FetchContent_Declare(anvil GIT_REPOSITORY https://github.com/maluramichael/anvil.git GIT_TAG bedec8c8c7d591a3cce7df85139e90b361abc1d8)  # branch feature/cpp14, after v0.8.9
 set(ANVIL_BUILD_TESTS OFF)
 if(NOT WIN32)
   set(ANVIL_SDL ON)

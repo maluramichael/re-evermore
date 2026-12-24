@@ -1,9 +1,9 @@
 #include "scene/wide_view.h"
 
 #include <algorithm>
-#include <optional>
 #include <utility>
 #include <vector>
+#include "re/optional.h"
 
 #include "gfx/ppu_render.h"
 #include "sprite/actor_snes.h"
@@ -169,13 +169,13 @@ void put_strips(const WideRequest& r, Image& out) {
 }
 
 // Das Bild mit dem HUD an den Rändern; nullopt, solange ein Textfenster offen ist.
-std::optional<Image> with_hud_at_edges(const WideRequest& r, const Image& wide) {
+re::optional<Image> with_hud_at_edges(const WideRequest& r, const Image& wide) {
     const Image plain = center_without_hud(r.center, *r.actors, r.hidden_layers);
     PpuState s = r.center;
     put_sprites(*r.actors, 0, s, r.actors->hud);
     const Image full = render(s, r.hidden_layers);
     Image edged = wide;
-    if (!move_hud_to_edges({full, plain}, r.layout, std::max(1, r.ui_scale), edged)) return std::nullopt;
+    if (!move_hud_to_edges({full, plain}, r.layout, std::max(1, r.ui_scale), edged)) return re::nullopt;
     return edged;
 }
 
@@ -197,7 +197,7 @@ Image render_wide(const WideRequest& r) {
     put_strip(original, 0, r.layout.center_x(), out);
     put_strips(r, out);
     if (r.hud == WideHud::Edges && r.actors)
-        if (std::optional<Image> edged = with_hud_at_edges(r, out)) return std::move(*edged);
+        if (re::optional<Image> edged = with_hud_at_edges(r, out)) return std::move(*edged);
     return out;
 }
 

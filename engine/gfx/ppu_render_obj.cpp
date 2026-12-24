@@ -1,7 +1,8 @@
 // OBJ des Renderers: Auswertung in der Vorzeile (Bereich, Zeit) und Zeichnen ins Haupt- und Nebenbild.
 #include "gfx/ppu_render_internal.h"
 
-namespace evermore::ppu_internal {
+namespace evermore {
+namespace ppu_internal {
 namespace {
 
 // Größen nach OBSEL Bit 5-7 (klein) und mit dem Größenbit aus der OAM-Tabelle (+8).
@@ -122,4 +123,5 @@ void PpuRenderer::draw_sprites(const PpuLineConfig& c, const PpuSpriteLine& spr,
     }
 }
 
-}  // namespace evermore::ppu_internal
+}  // namespace ppu_internal
+}  // namespace evermore

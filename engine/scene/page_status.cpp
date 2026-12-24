@@ -177,12 +177,12 @@ private:
 
     static void equipment(const PageContext& c, TextWindow& w) {
         w.flags |= kTextNoWrap;
-        if (const std::uint16_t weapon = word(c.wram, kWeapon); weapon != 0)
-            page_print_rom(c, w, rom_snes_u16(c.rom, kWeaponName + c.tables.weapon_record(weapon)));
+        const std::uint16_t weapon = word(c.wram, kWeapon);
+        if (weapon != 0) page_print_rom(c, w, rom_snes_u16(c.rom, kWeaponName + c.tables.weapon_record(weapon)));
         for (const std::size_t at : kGear) {
             page_newline(c, w);
-            if (const std::uint16_t record = word(c.wram, at); record != 0)
-                page_print_rom(c, w, rom_snes_u16(c.rom, kGearName + record));
+            const std::uint16_t record = word(c.wram, at);
+            if (record != 0) page_print_rom(c, w, rom_snes_u16(c.rom, kGearName + record));
         }
     }
 
@@ -205,12 +205,14 @@ private:
     void load_icons(const PageContext& c) {
         for (PageIcon& icon : icons_) icon.stop();
         if (dog_) return;
-        if (const std::uint16_t weapon = word(c.wram, kWeapon); weapon != 0)
-            icons_[0].start(c, c.tables.entry(c.tables.weapon_entry(weapon)).animation, kWeaponBlock, 2);
-        for (std::size_t i = 0; i < kGear.size(); ++i)
-            if (const std::uint16_t record = word(c.wram, kGear[i]); record != 0)
+        const std::uint16_t weapon = word(c.wram, kWeapon);
+        if (weapon != 0) icons_[0].start(c, c.tables.entry(c.tables.weapon_entry(weapon)).animation, kWeaponBlock, 2);
+        for (std::size_t i = 0; i < kGear.size(); ++i) {
+            const std::uint16_t record = word(c.wram, kGear[i]);
+            if (record != 0)
                 icons_[i + 1].start(c, c.tables.entry(rom_snes_u16(c.rom, kGearEntry + record)).animation,
                                     static_cast<std::uint16_t>(kWeaponBlock + kBlockSize * (i + 1)), 4);
+        }
     }
 
     // Anim-Befehl $60 ($908D7E): Länge = Wert * 96 / Höchstwert, in ganzen Gliedern zu 16 Pixeln und einem Rest.
@@ -223,7 +225,8 @@ private:
             int x = kBarX;
             for (int full = 0; full < pixels / kBarSegment; ++full, x += kBarSegment)
                 out.push_back(page_sprite(peek_u24(c.rom, hirom_to_file(data)), x, y, kBarAttr));
-            if (const int rest = pixels % kBarSegment; rest != 0)
+            const int rest = pixels % kBarSegment;
+            if (rest != 0)
                 out.push_back(page_sprite(peek_u24(c.rom, hirom_to_file(data + 3u * static_cast<unsigned>(rest))), x, y,
                                           kBarAttr));
         }

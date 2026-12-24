@@ -17,6 +17,9 @@ if(NOT MSVC AND CMAKE_CXX_COMPILER_ID MATCHES "Clang")
     -Werror=implicit-int-conversion    # C4244: int to short or char
     -Wno-shorten-64-to-32              # part of it, but size_t has 32 bits on Windows
     --system-header-prefix=re/)        # headers of anvil: it sets its own warnings
+  if(CMAKE_CXX_STANDARD LESS 17)
+    add_compile_options(-Werror=c++17-extensions)  # clang takes them in C++14 too, other compilers do not
+  endif()
   if(RE_ALLOW_INT_TO_FLOAT)
     add_compile_options(-Wno-implicit-int-float-conversion)
   endif()
