@@ -38,6 +38,8 @@ re::menu::Hooks menu_hooks(std::function<void(const char*)> act) {
     return h;
 }
 
+constexpr bool kLocked = false;  // Argument von Menu::set_enabled: Zeile gesperrt
+
 constexpr const char* kIds[] = {"display_mode", "borders",  "integer_scale", "widescreen", "hud_position", "ui_size",
                                 "menu_key",     "god_mode", "speed",         "info",       "game_language"};
 
@@ -61,7 +63,7 @@ MenuUi::MenuUi(Game& game, Window& window, const MenuStart& start)
     re::menu::Menu& m = menu_.settings();
     m.set_allowed(!background_mode() || start.allow_in_background);
     m.set_developer(start.developer);
-    m.set_enabled("renderer", false);  // nur Anzeige: grau, übersprungen, nicht änderbar
+    m.set_enabled("renderer", kLocked);  // nur Anzeige: grau, übersprungen, nicht änderbar
     m.set("integer_scale", start.integer_scale);
     m.set("borders", start.black_borders ? 1 : 0);
     m.set("widescreen", wide_);
