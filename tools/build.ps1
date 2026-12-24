@@ -38,10 +38,14 @@ if ($Version) {
 	if ($LASTEXITCODE -ne 0) { throw "CMake-Konfiguration fehlgeschlagen" }
 }
 # Höchstens zwei schwere Builds gleichzeitig auf dem Rechner, auch über Projekte hinweg (HANDBUCH.md Abschnitt 1).
-$gate = [System.Threading.Semaphore]::new(2, 2, "re-build")
-if (-not $gate.WaitOne(1800000)) { throw "nach 30 min noch zwei andere Builds: später erneut" }
+# Two slots shared by all re repos, so keep the names. Mutexes, not a semaphore: a semaphore slot is lost for good
+# when its holder is killed before finally runs, the mutex of a dead process passes on as "abandoned" (NFS-6203).
+$slots = [System.Threading.WaitHandle[]]@([System.Threading.Mutex]::new($false, "re-build-slot-1"), [System.Threading.Mutex]::new($false, "re-build-slot-2"))
+try { $slot = [System.Threading.WaitHandle]::WaitAny($slots, 1800000) }
+catch [System.Threading.AbandonedMutexException] { $slot = $_.Exception.MutexIndex }   # ours now
+if ($slot -eq [System.Threading.WaitHandle]::WaitTimeout) { $slots | ForEach-Object Dispose; throw "nach 30 min noch zwei andere Builds: später erneut" }
 try { cmake --build $build --config Release -- /m:4 /nologo /v:minimal /p:XPDeprecationWarning=false; $built = $LASTEXITCODE }
-finally { $null = $gate.Release(); $gate.Dispose() }
+finally { $slots[$slot].ReleaseMutex(); $slots | ForEach-Object Dispose }
 if ($built -ne 0) { throw "Build fehlgeschlagen" }
 
 New-Item -ItemType Directory -Force $bin | Out-Null
