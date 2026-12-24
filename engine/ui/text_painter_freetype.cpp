@@ -35,6 +35,9 @@ Face open_face(const std::string& name, bool bold) {
     FcPatternAddString(wanted, FC_FAMILY, reinterpret_cast<const FcChar8*>(name.c_str()));
     FcPatternAddInteger(wanted, FC_WEIGHT, bold ? FC_WEIGHT_BOLD : FC_WEIGHT_REGULAR);
     FcPatternAddBool(wanted, FC_SCALABLE, FcTrue);
+    // Without Segoe UI the fallback is mostly DejaVu Sans, much wider: the tabs of the menu ran into each other. Its
+    // condensed cut comes close to the width the layout was made for.
+    FcPatternAddInteger(wanted, FC_WIDTH, FC_WIDTH_SEMICONDENSED);
     FcConfigSubstitute(nullptr, wanted, FcMatchPattern);
     FcDefaultSubstitute(wanted);
     FcResult result = FcResultNoMatch;
