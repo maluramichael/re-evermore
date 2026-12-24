@@ -267,10 +267,7 @@ EVERMORE_TEST_DATA(attacks_dog_level_shows_message) {
                     text += static_cast<char>(m[at]);
             visible |= used() > 0;
             const char* png = std::getenv("EVERMORE_ATTACKS_PNG");
-            if (png && ++shown == 60)
-                save_png(render(run.stage().ppu()), re::fs::path(png).wstring());
-            else if (!png)
-                ++shown;
+            if (++shown == 60 && png) save_png(render(run.stage().ppu()), re::fs::path(png).wstring());
         } else {
             gone = shown > 0;
         }
