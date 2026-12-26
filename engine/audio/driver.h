@@ -80,8 +80,9 @@ public:
     // dann nur die APU weiterlaufen (der Lader schreibt weder DSP noch Timer), bis enter() den Treiber neu startet.
     bool in_loader() const { return loader_; }
 
-    // Music silent (-showcase-nomusic): song voices read volume 0 in place of $61, effects keep $62. Cycles and
-    // driver RAM stay as they are, so the run of the driver does not change. Not part of a snapshot.
+    // Music silent (-showcase-nomusic): song voices read volume 0 in place of $61, effects keep $62. The volume
+    // ramp of a silent voice takes other cycles than the original's, so do not compare such a run with the oracle.
+    // Not part of a snapshot.
     void mute_music(bool muted) { music_muted_ = muted; }
 
     // Erste Originaladresse eines nicht nachgebauten Pfades (0 = keiner).
