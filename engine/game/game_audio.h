@@ -47,6 +47,11 @@ public:
     void song(int song) override;
     void step(bool hushed) override;
 
+    // Music off, effects on (-showcase-nomusic).
+    void mute_music(bool muted) {
+        if (sound_) sound_->mute_music(muted);
+    }
+
     bool audible() const { return audible_; }
     audio::Sound* sound() { return sound_.get(); }  // nullptr: stumm
     audio::SampleBuffer& samples() { return buffer_; }

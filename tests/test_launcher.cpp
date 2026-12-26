@@ -267,10 +267,13 @@ EVERMORE_TEST(launcher_autopilot_leaves_entry_points_behind) {
               w.showcase_sound && w.showcase_hold && !w.room && w.goto_frame < 0 && w.load.empty(),
           "watching the autopilot, remembered entry points stay behind: " + narrow(w.error));
     rig.launcher.set("-showcase-record", "C:\\Meine Spiele\\lauf.mp4");
+    rig.launcher.set("-showcase-nomusic", "1");
     const Options v = rig.engine();
+    check(v.error.empty() && v.showcase_nomusic, "a video without music: " + narrow(v.error));
     check(v.error.empty() && v.showcase_record == L"C:\\Meine Spiele\\lauf.mp4" && !v.showcase, "a video instead");
     rig.launcher.set("-showcase-record", "");
     rig.launcher.set("-showcase", "0");
+    rig.launcher.set("-showcase-nomusic", "0");
     rig.launcher.set("-autopilot", "C:\\Meine Spiele\\route");
     const Options a = rig.engine();
     check(a.error.empty() && a.autopilot == L"C:\\Meine Spiele\\route" && !a.showcase && !a.room,

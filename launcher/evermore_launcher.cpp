@@ -245,6 +245,15 @@ void add_autopilot(Model& model) {
     video.with_help("The autopilot's run as a video with sound, needs ffmpeg.")
         .in_group(pilot)
         .as_switch("-showcase-record");
+    model.add("workshop", Kind::Check, "-showcase-nomusic", "No music")
+        .with_help("Watched or recorded run without music, sound effects stay.")
+        .in_group(pilot)
+        .as_flag({"-showcase-nomusic"})
+        .disabled_when([](const Model& m) {
+            return m.checked("-showcase") || !m.value("-showcase-record").empty()
+                       ? ""
+                       : "Needs Watch the autopilot or a video file.";
+        });
     model.add("workshop", Kind::Check, "-showcase", "Watch the autopilot")
         .in_group(pilot)
         .as_flag({"-showcase"})

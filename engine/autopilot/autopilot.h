@@ -35,6 +35,7 @@ struct Options {
     std::function<void(const std::string& line)> log;
     // Zum Zuschauen (showcase.h); play rechnet ohne sie so schnell wie möglich und ohne Fenster.
     bool sound_device = false;  // Ton hörbar; sonst rechnet der Tonchip stumm mit
+    bool music = true;          // false: effects only, no song (-showcase-nomusic)
     // Nach jedem Logikbild, mit dem Slice-Schritt der laufenden Wegmarke; false: abbrechen.
     std::function<bool(const game::Game& game, int step)> shown;
     std::function<void(const game::Game& game, const Result& result)> finished;

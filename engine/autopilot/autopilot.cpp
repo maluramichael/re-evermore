@@ -29,7 +29,9 @@ public:
         : options_(options),
           audio_(data.rom(), options.sound_device, options.logic_hz, options.sound_device),
           pilot_(data),
-          game_(data, std::make_unique<game::BootStage>(data), setup(options, audio_)) {}
+          game_(data, std::make_unique<game::BootStage>(data), setup(options, audio_)) {
+        audio_.mute_music(!options.music);
+    }
 
     Result play(const std::vector<Section>& route) {
         const auto begin = std::chrono::steady_clock::now();

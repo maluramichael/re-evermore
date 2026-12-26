@@ -51,6 +51,7 @@ const char* usage_text() {
            "-showcase  (the same run in a window)  -showcase-window <x>,<y>,<w>,<h>\n"
            "-showcase-speed 1..128|max  (+ and - in the window)  -showcase-sound  -showcase-hold  (keep the window)\n"
            "-showcase-record <file.mp4>  (the same run as a 1920x1080 video with sound, needs ffmpeg)\n"
+           "-showcase-nomusic  (watched or recorded run without music, sound effects stay)\n"
            "-mode window|borderless|exclusive  -borders blur|black  -integer on|off  -renderer auto|d3d9|gdi";
 }
 
@@ -285,6 +286,8 @@ bool parse_iterate(const std::wstring& a, const std::wstring& v, Options& o) {
 void check_autopilot(Options& o) {
     if (!o.showcase && (o.showcase_window || o.showcase_speed != 1 || o.showcase_sound || o.showcase_hold))
         o.error = L"-showcase-window, -showcase-speed, -showcase-sound and -showcase-hold need -showcase";
+    if (o.showcase_nomusic && !o.showcase && o.showcase_record.empty())
+        o.error = L"-showcase-nomusic needs -showcase or -showcase-record";
     if (o.autopilot.empty() && !o.showcase && o.showcase_record.empty()) return;
     if (o.showcase && !o.showcase_record.empty()) o.error = L"use either -showcase or -showcase-record";
     const bool elsewhere = o.room || !o.start.empty() || o.goto_frame >= 0 || !o.load.empty() || !o.sram.empty();
@@ -322,6 +325,8 @@ Options parse_options(const std::vector<std::wstring>& args) {
             o.hidden = true;
         } else if (a == L"-showcase") {
             o.showcase = true;
+        } else if (a == L"-showcase-nomusic") {
+            o.showcase_nomusic = true;
         } else if (a == L"-showcase-sound") {
             o.showcase_sound = true;
         } else if (a == L"-showcase-hold") {

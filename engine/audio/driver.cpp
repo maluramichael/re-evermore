@@ -994,7 +994,7 @@ void Driver::dsp_voice_envelope() {
         t(3 + 4);
     } else {
         t(8);
-        A = m(0x61);
+        A = music_muted_ ? 0 : m(0x61);  // $61: Musiklautstärke, $62: Klänge
         t(3);
     }
     mul_ya(A, Y);

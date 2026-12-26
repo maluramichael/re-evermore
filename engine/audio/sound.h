@@ -120,6 +120,9 @@ public:
     // aus denselben Tondaten gebaut sein; on_enter bleibt.
     void load_state(const Sound& from);
 
+    // Songs silent, effects stay (Driver::mute_music); call before the first run_until().
+    void mute_music(bool muted) { driver_.mute_music(muted); }
+
     // Erste Originaladresse eines nicht nachgebauten Treiberpfades (0 = keiner).
     std::uint16_t unsupported_pc() const { return driver_.unsupported_pc(); }
 

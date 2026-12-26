@@ -80,6 +80,10 @@ public:
     // dann nur die APU weiterlaufen (der Lader schreibt weder DSP noch Timer), bis enter() den Treiber neu startet.
     bool in_loader() const { return loader_; }
 
+    // Music silent (-showcase-nomusic): song voices read volume 0 in place of $61, effects keep $62. Cycles and
+    // driver RAM stay as they are, so the run of the driver does not change. Not part of a snapshot.
+    void mute_music(bool muted) { music_muted_ = muted; }
+
     // Erste Originaladresse eines nicht nachgebauten Pfades (0 = keiner).
     std::uint16_t unsupported_pc() const { return unsupported_; }
 
@@ -92,6 +96,7 @@ private:
     // Zeile für Zeile neben der Disassemblierung lesbar bleibt (Kommentare nennen die Befehle).
     std::uint8_t A = 0, X = 0, Y = 0;
     std::uint16_t unsupported_ = 0;
+    bool music_muted_ = false;
     bool loader_ = true;  // vor dem ersten Einsprung läuft kein Treibercode (IPL-Lader des Tonchips)
 
     // t(n): n SPC700-Takte vergehen lassen (DSP und Timer laufen mit). Die Zahlen hinter den Schritten sind die

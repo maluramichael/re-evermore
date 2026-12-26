@@ -75,6 +75,7 @@ int fly(const Options& o, std::vector<std::uint8_t> rom) {
     a.route = o.autopilot.empty() ? autopilot::default_route(exe_dir()) : std::filesystem::path(o.autopilot);
     if (a.route.empty()) return report("No route folder next to the program (playthrough)", true), 1;
     a.god_mode = o.god_mode;
+    a.music = !o.showcase_nomusic;
     a.logic_hz = o.logic_hz;
     a.shift_section = o.shift_section;
     a.shift_first = o.shift_first;

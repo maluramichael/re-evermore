@@ -262,6 +262,41 @@ EVERMORE_TEST_DATA(audio_command_after_song_start_keeps_song) {
     }
 }
 
+EVERMORE_TEST_DATA(audio_nomusic_keeps_effects) {
+    // -showcase-nomusic: the song is exactly silent, a sound effect over it is heard.
+    const std::vector<std::uint8_t> rom = evermore::test::load_europe_rom(rom_dir);
+    const auto loudness = [](GameAudio& ga, int steps) {
+        std::vector<std::int16_t> pcm;
+        double squares = 0;
+        std::size_t samples = 0;
+        for (int i = 0; i < steps; ++i) {
+            ga.step(false);
+            pcm.resize(ga.samples().size() * 2);
+            ga.samples().pull(pcm.data(), pcm.size() / 2);
+            for (const std::int16_t v : pcm) squares += static_cast<double>(v) * v;
+            samples += pcm.size();
+        }
+        return samples ? std::sqrt(squares / static_cast<double>(samples)) : 0;
+    };
+    for (const bool muted : {false, true}) {
+        GameAudio ga(rom, false, kPalLogicHz);
+        ga.mute_music(muted);
+        ga.reset(false);
+        ga.song(kFieldSong);
+        loudness(ga, 120);  // upload and start
+        const double song = loudness(ga, 120);
+        if (!muted) {
+            check(song > kLoudRms, "with music the song is heard, RMS " + std::to_string(song));
+            continue;
+        }
+        check(song == 0, "muted: the song is silent, RMS " + std::to_string(song));
+        ga.command({0, kSoundSfx, 0x02, 0});
+        const double effect = loudness(ga, 30);
+        check(effect > 0, "muted: the effect is heard, RMS " + std::to_string(effect));
+        check(ga.sound()->unsupported_pc() == 0, "no driver path without a rebuild");
+    }
+}
+
 EVERMORE_TEST_DATA(audio_unsupported_path_does_not_pile_up_commands) {
     // Nach einem nicht nachgebauten Treiberpfad steht der Ton: weitere Kommandos dürfen sich nicht ansammeln.
     GameAudio ga(evermore::test::load_europe_rom(rom_dir), false, kPalLogicHz);

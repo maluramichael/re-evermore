@@ -185,6 +185,9 @@ EVERMORE_TEST(app_options_showcase_limits) {
     check(!parse_options({L"-rom", L"x", L"-showcase", L"-load", L"1"}).error.empty(), "-showcase mit -load");
     check(!parse_options({L"-rom", L"x", L"-autopilot", L"r", L"-goto", L"5"}).error.empty(), "-autopilot mit -goto");
     check(!parse_options({L"-rom", L"x", L"-showcase-hold"}).error.empty(), "-showcase-hold ohne -showcase");
+    check(!parse_options({L"-rom", L"x", L"-showcase-nomusic"}).error.empty(), "-showcase-nomusic alone");
+    check(parse_options({L"-rom", L"x", L"-showcase-record", L"a.mp4", L"-showcase-nomusic"}).showcase_nomusic,
+          "-showcase-nomusic for a video");
     check(parse_options({L"-rom", L"x", L"-showcase", L"-showcase-hold"}).showcase_hold, "-showcase-hold");
 }
 

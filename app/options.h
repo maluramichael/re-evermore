@@ -19,6 +19,8 @@ struct Options {
     bool showcase = false;
     bool showcase_sound = false;
     bool showcase_hold = false;
+    // -showcase-nomusic: the run without the songs, sound effects stay (for videos, with -showcase[-record]).
+    bool showcase_nomusic = false;
     // -showcase-record <datei.mp4>: derselbe Lauf als Video mit Ton, ohne Fenster (engine/autopilot/record.h).
     std::wstring showcase_record;
     bool hidden = false;      // -background ausdrücklich: auch das Schaufenster bleibt versteckt
