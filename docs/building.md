@@ -1,0 +1,79 @@
+# Building
+
+## Requirements
+
+Windows 10 or later, Visual Studio 2022 with the C++ desktop workload plus the components "C++ Windows XP Support for VS 2017 (v141) tools" (toolset `v141_xp`, with the Windows SDK 7.1A), CMake 3.20 or later, PowerShell 7, git, [uv](https://docs.astral.sh/uv/). The game builds as 32-bit (`-A Win32 -T v141_xp`); `tools/build.ps1` configures that, do not run CMake by hand.
+
+```
+pwsh -File tools/build.ps1            # build into .local/bin and run the tests
+pwsh -File tools/build-setup.ps1      # same as the CI: build with a version, test without a ROM
+```
+
+macOS builds natively with `sh tools/build-mac.sh [-t [filter]]`: [macos.md](macos.md).
+
+Tests that need the ROM look for `.local/roms/Secret of Evermore (Europe).sfc` and are skipped when it is missing. Report the number of skipped cases: "passed" with many skipped cases says little about the game.
+
+## Checks
+
+```
+pwsh -File tools/check.ps1 -Only format,tidy              # what the pre-push hook runs on Windows
+pwsh -File tools/check.ps1 -Full                          # the whole check, as the CI does
+uv run --no-project python -I tools/check_files.py        # no game files in the repository
+```
+
+On macOS and Linux `tools/check.sh` takes the place of `check.ps1`.
+
+Git hooks live in `.githooks/`. Switch them on in every clone, with the absolute path of the main work tree, so that other work trees have them too: `git config core.hooksPath "<main tree>/.githooks"`.
+
+## Shared code
+
+The launcher, the log and the test framework come from [anvil](https://github.com/maluramichael/anvil), fetched by CMake on a fixed tag. Changes to it are made there; to try a local checkout, configure with `-DFETCHCONTENT_SOURCE_DIR_ANVIL=<path>`.
+
+## Developer switches
+
+Everything before the window opens runs headless: no waiting, no drawing, no sound.
+
+```
+evermore.exe -rom <file> -keys @docs\images\keys-boy.txt -goto 18500    # play to frame 18500, then continue in the window
+evermore.exe -rom <file> -keys @<file> -shots 3450,8100,18500 -shot s.bmp  # one run, saves s-3450.bmp, s-8100.bmp, s-18500.bmp
+evermore.exe -rom <file> -load 2                                          # start from developer save slot 2 (F5 saved it)
+evermore.exe -rom <file> -load <path to slot file> -speed 8              # start from a slot file, 8 times the speed
+evermore.exe -rom <file> -start 72-erste-spielbare-karte                  # start at a checkpoint of the oracle recordings
+evermore.exe -background -quit 2                                          # unattended run: never takes focus
+```
+
+- `-keys` takes `<frame>:<key>[:<frames>]` entries: the key goes down at the start of that frame and stays down for the given number of frames (default 1). With `@<file>` the engine reads the list from a file, where line breaks separate entries like commas do.
+- `-goto <frame>` ends in the same state as playing there with the same keys. A film that contains the target is not skipped.
+- `-shots` writes the same pictures as one `-shot-at` run per frame. Both never skip a film, whatever `-skipintro` says.
+- A target before the starting point (after `-load`, `-goto` or `-start`) is an error.
+- `-load` takes a slot (1 to 9) or a slot file and replays its inputs. Without `-room` and `-start` it uses the start the slot was saved from.
+- `-speed 1|2|4|8|16` sets the initial fast forward step (the keys + and - change it).
+
+To try a fresh build at a given spot: `pwsh -File tools/try.ps1 [name]` (spots in `tools/try.txt`, for example `kampf` or `dschungel`). With `-Background` the game runs hidden; a click on its taskbar button brings the window onto the main screen, the close button sends it back.
+
+## Autopilot
+
+The autopilot plays the part of the game that exists so far in one run, from power-on to the village, where the dog gets its name, using controller buttons only: no save states, no jumps, no changed game state. It fails when it does not arrive in time, when an event script stops or when the engine reports a path it has not rebuilt yet. A god mode (`-godmode on`, nobody dies) is allowed for this RPG and is switched on in the test, but the run has not needed it. Details in [durchspielen.md](durchspielen.md) (German).
+
+```
+evermore.exe -rom <file> -autopilot tests\playthrough     # headless, silent, a few seconds, exit code 0 or 1
+evermore.exe -rom <file> -showcase -showcase-speed 4       # watch the same run in a window that never takes focus; + and - change the speed, Esc ends it
+evermore.exe -rom <file> -godmode on -showcase-record run.mp4   # the same run as a 1920x1080 video with sound, no window (needs ffmpeg in PATH)
+```
+
+## Gallery
+
+`docs/images/shots.txt` lists the pictures of the README. Take them again with `uv run --no-project --with pillow python -I tools/shots.py` (needs your ROM and a build).
+
+## Layout
+
+| Folder | What is in it |
+|---|---|
+| `engine/` | the engine library, modules in [architecture.md](architecture.md) |
+| `app/` | `evermore.exe`: command line, window, session |
+| `launcher/` | what re-evermore adds to the launcher of anvil, and the launcher pictures |
+| `setup/` | `re-evermore-setup.exe` |
+| `tests/` | `evermore_test.exe`; `tests/playthrough/` the autopilot routes |
+| `tools/` | build, checks, release, progress, gallery |
+| `docs/` | notes on the game and the engine |
+| `progress/` | feature list for the status chart |

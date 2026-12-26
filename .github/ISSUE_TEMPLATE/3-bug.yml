@@ -1,0 +1,49 @@
+name: Crash or bug
+description: It crashes, does not start or gets stuck
+body:
+  - type: markdown
+    attributes:
+      value: Screenshots always help. Please do not attach ROMs, saves or other game files.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: And what you did just before.
+    validations:
+      required: true
+  - type: dropdown
+    id: part
+    attributes:
+      label: Part of the game
+      options: [Title and name, Intro, The villa and the machine, Space station, First fight, Escape pod, Jungle, Raptor ambush, First village, Launcher or setup, Somewhere else]
+    validations:
+      required: false
+  - type: textarea
+    id: log
+    attributes:
+      label: Log or error message
+      description: evermore.log lies beside the program. Remove private paths if there are any.
+  - type: textarea
+    id: screenshots
+    attributes:
+      label: Screenshots or clip
+      description: Drag them in here.
+  - type: dropdown
+    id: language
+    attributes:
+      label: Language you played in
+      options: [English, German, French, Spanish]
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version of the engine
+      description: At the foot of the launcher.
+    validations:
+      required: true
+  - type: input
+    id: setup
+    attributes:
+      label: System, keyboard or gamepad
+      placeholder: Windows 11, gamepad

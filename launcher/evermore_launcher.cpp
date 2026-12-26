@@ -10,8 +10,8 @@
 #include "text/language.h"
 #include "world/room.h"
 
-extern const unsigned char evermore_title[], evermore_icon[];
-extern const unsigned int evermore_title_size, evermore_icon_size;
+extern const unsigned char evermore_title[], evermore_lettering[], evermore_spine[], evermore_icon[];
+extern const unsigned int evermore_title_size, evermore_lettering_size, evermore_spine_size, evermore_icon_size;
 
 namespace evermore::launcher {
 
@@ -284,6 +284,8 @@ ui::Theme theme() {
     t.play = ui::rgb(0xE0BB5A);
     t.on_play = ui::rgb(0x0D1F15);
     ui::decode_png(evermore_title, evermore_title_size, &t.title);
+    ui::decode_png(evermore_lettering, evermore_lettering_size, &t.lettering);
+    ui::decode_png(evermore_spine, evermore_spine_size, &t.spine);
     ui::decode_png(evermore_icon, evermore_icon_size, &t.icon);
     t.name = "Secret of Evermore";
     t.folder_hint = "A .sfc or .smc file of the Europe release.";

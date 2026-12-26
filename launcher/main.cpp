@@ -1,4 +1,4 @@
-// re-evermore-launcher.exe: the launcher of anvil ("Big Box", docs/launcher.md there) with the controls of
+// re-evermore-launcher.exe: the launcher of anvil (docs/launcher.md there) with the controls of
 // evermore_launcher.h. Play saves what was changed to launcher.ini and evermore.ini beside the program and starts
 // evermore.exe (installed: re-evermore.exe). Switches for runs without a mouse: -rom or -data <file>, -ini,
 // -set <id>=<value>, -save, -play, -tab <page or number>, -shot <png>, -quit [s], -background, -size WxH, -scale N.
