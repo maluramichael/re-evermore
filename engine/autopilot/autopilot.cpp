@@ -31,6 +31,7 @@ public:
           pilot_(data),
           game_(data, std::make_unique<game::BootStage>(data), setup(options, audio_)) {
         audio_.mute_music(!options.music);
+        if (!options.music) log("music off (-showcase-nomusic)");
     }
 
     Result play(const std::vector<Section>& route) {
