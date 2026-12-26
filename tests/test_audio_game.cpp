@@ -269,9 +269,8 @@ EVERMORE_TEST_DATA(audio_nomusic_keeps_effects) {
         std::vector<std::int16_t> pcm;
         double squares = 0;
         std::size_t samples = 0;
-        constexpr bool kHushed = false;  // the samples are measured
         for (int i = 0; i < steps; ++i) {
-            ga.step(kHushed);
+            ga.step(false);
             pcm.resize(ga.samples().size() * 2);
             ga.samples().pull(pcm.data(), pcm.size() / 2);
             for (const std::int16_t v : pcm) squares += static_cast<double>(v) * v;
@@ -280,7 +279,8 @@ EVERMORE_TEST_DATA(audio_nomusic_keeps_effects) {
         return samples ? std::sqrt(squares / static_cast<double>(samples)) : 0;
     };
     for (const bool muted : {false, true}) {
-        GameAudio ga(rom, false, kPalLogicHz);
+        constexpr bool kDevice = false;
+        GameAudio ga(rom, kDevice, kPalLogicHz);
         ga.mute_music(muted);
         ga.reset(false);
         ga.song(kFieldSong);
