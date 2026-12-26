@@ -70,8 +70,8 @@ public:
 private:
     using Edges = std::array<bool, 256>;
     bool pressed(const KeyDown& down, int vk);
-    void play_keys(const Edges& e, const KeyDown& down, DebugState& state, DebugActions& a) const;
-    void menu_keys(const Edges& e, DebugState& state, DebugActions& a) const;
+    static void play_keys(const Edges& e, const KeyDown& down, DebugState& state, DebugActions& a);
+    static void menu_keys(const Edges& e, DebugState& state, DebugActions& a);
     std::array<bool, 256> prev_{};
     int menu_key_ = kDefaultMenuKey;
 };

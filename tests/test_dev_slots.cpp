@@ -132,6 +132,18 @@ int count_color(const Image& img, int x0, int y0, int w, int h, std::uint32_t ar
 
 }  // namespace
 
+// The menu key on a key with a job of its own: opening and closing neither saves nor loads.
+EVERMORE_TEST(game_menu_key_on_a_slot_key) {
+    for (const int vk : {VK_F5, VK_F9}) {
+        KeyPresser kp;
+        kp.in.set_menu_key(vk);
+        const auto opened = kp.press(vk);
+        check(kp.st.menu && !opened.save && !opened.load, "opens, nothing else");
+        const auto closed = kp.press(vk);
+        check(!kp.st.menu && closed.menu_closed && !closed.save && !closed.load, "closes, nothing else");
+    }
+}
+
 EVERMORE_TEST(game_slot_menu_keys) {
     KeyPresser kp;
     debug::DebugInput& in = kp.in;

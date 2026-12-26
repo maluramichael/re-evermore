@@ -58,6 +58,11 @@ DebugActions DebugInput::update(const KeyDown& down, DebugState& state) {
     if (std::find(std::begin(kEdgeKeys), std::end(kEdgeKeys), menu_key_) == std::end(kEdgeKeys))
         e[static_cast<std::size_t>(menu_key_)] = pressed(down, menu_key_);
     DebugActions a;
+    // The menu key is only the menu key, also when it sits on F5, F9 or another key with a job: from here on as Esc.
+    if (!state.loading && e[static_cast<std::size_t>(menu_key_)]) {
+        e[static_cast<std::size_t>(menu_key_)] = false;
+        e[VK_ESCAPE] = true;
+    }
     if (state.loading) {
         a.cancel = e[VK_ESCAPE];
     } else if (state.menu) {
@@ -68,7 +73,7 @@ DebugActions DebugInput::update(const KeyDown& down, DebugState& state) {
     return a;
 }
 
-void DebugInput::play_keys(const Edges& e, const KeyDown& down, DebugState& state, DebugActions& a) const {
+void DebugInput::play_keys(const Edges& e, const KeyDown& down, DebugState& state, DebugActions& a) {
     if (e[VK_F1]) state.overlay = !state.overlay;
     if (e['P']) state.paused = !state.paused;
     for (const LayerKey& k : kLayerKeys)
@@ -80,12 +85,12 @@ void DebugInput::play_keys(const Edges& e, const KeyDown& down, DebugState& stat
     a.save = e[VK_F5];
     a.load = e[VK_F9];
     a.restart = e[VK_F8];
-    if (e[VK_ESCAPE] || e[static_cast<std::size_t>(menu_key_)]) state.menu = true;
+    if (e[VK_ESCAPE]) state.menu = true;
     // Alt+Tab-Falle (HANDBUCH.md Abschnitt 9): solange Alt unten ist, gilt Tab als losgelassen.
     a.fast = down(VK_TAB) && !down(VK_MENU);
 }
 
-void DebugInput::menu_keys(const Edges& e, DebugState& state, DebugActions& a) const {
+void DebugInput::menu_keys(const Edges& e, DebugState& state, DebugActions& a) {
     if (e[VK_UP]) state.slot = state.slot <= 1 ? kDevSlots : state.slot - 1;
     if (e[VK_DOWN]) state.slot = state.slot >= kDevSlots ? 1 : state.slot + 1;
     if (const int s = digit_slot(e)) state.slot = s;
@@ -93,7 +98,7 @@ void DebugInput::menu_keys(const Edges& e, DebugState& state, DebugActions& a) c
     a.remove = e[VK_DELETE];
     a.load = e[VK_RETURN] || e[VK_F9];
     // Laden schließt das Menü: danach geht es mit dem geladenen Stand weiter.
-    if (e[VK_ESCAPE] || e[static_cast<std::size_t>(menu_key_)] || a.load) {
+    if (e[VK_ESCAPE] || a.load) {
         state.menu = false;
         a.menu_closed = true;
     }
