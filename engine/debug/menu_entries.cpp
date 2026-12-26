@@ -5,6 +5,7 @@
 #include "core/utf8.h"
 #include "debug/debug_keys.h"
 #include "platform/ini.h"
+#include "world/room.h"
 
 namespace evermore::debug {
 namespace {
@@ -14,6 +15,8 @@ constexpr const char* kModes[] = {"window", "borderless", "exclusive"};
 constexpr const char* kBorders[] = {"blur", "black"};
 constexpr const char* kHudPlaces[] = {"edges", "center"};
 constexpr const char* kSpeedNames[] = {"x1", "x2", "x4", "x8", "x16"};
+// Order of game::Kit.
+constexpr const char* kKits[] = {"kit_carried", "kit_new", "kit_everything"};
 // Reihenfolge wie in renderer_choice.
 constexpr const char* kRenderers[] = {"direct3d9", "gdi", "sdl2", "no_renderer"};
 
@@ -33,6 +36,13 @@ constexpr Label kLabels[] = {
     {"controls", "Controls"},
     {"language", "Language"},
     {"developer", "Developer"},
+    {"teleporter", "Teleporter"},
+    {"teleport_map", "Map"},
+    {"teleport_kit", "Equipment"},
+    {"teleport_go", "Teleport"},
+    {"kit_carried", "As carried"},
+    {"kit_new", "As in a new game"},
+    {"kit_everything", "Everything"},
     {"on", "On"},
     {"off", "Off"},
     {"display_mode", "Display mode"},
@@ -93,6 +103,9 @@ std::vector<re::menu::Entry> menu_entries(const std::vector<const char*>& langua
         {"menu_key", "controls", Kind::Key, "keys", "menu", kDefaultMenuKey},
         {"game_language", "language", Kind::Choice, "game", "language", 0, 0, static_cast<int>(languages.size()) - 1, 1,
          languages.data()},
+        {"teleport_map", "teleporter", Kind::Number, nullptr, nullptr, 0, 0, kRoomCount - 1, 1, nullptr, true},
+        {"teleport_kit", "teleporter", Kind::Choice, nullptr, nullptr, 0, 0, 2, 1, kKits, true},
+        {"teleport_go", "teleporter", Kind::Action, nullptr, nullptr, 0, 0, 1, 1, nullptr, true},
         {"god_mode", "developer", Kind::Toggle, nullptr, nullptr, 0, 0, 1, 1, nullptr, true},
         {"speed", "developer", Kind::Choice, nullptr, nullptr, 0, 0, 4, 1, kSpeedNames, true},
         {"info", "developer", Kind::Toggle, nullptr, nullptr, 0, 0, 1, 1, nullptr, true},

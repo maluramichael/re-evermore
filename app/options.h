@@ -55,6 +55,7 @@ struct Options {
     // -skipintro on|off: Logo, Titelaufbau und Vorspann überspringen (game/game.h). Ohne Angabe: an, im
     // Hintergrundmodus (Tests, Galerie) aus, damit der Ablauf wie im Original bleibt.
     std::optional<bool> skip_intro;
+    bool cheats = false;  // -cheats on|off
     // -menukey <name>: Taste des internen Menüs (Vorgabe F10, ini [keys] menu); der Name wird erst beim Start geprüft.
     std::string lang;  // -lang english|german|french|spanish: Sprache der Dialoge
     std::string menu_key;

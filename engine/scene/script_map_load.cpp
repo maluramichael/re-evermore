@@ -9,6 +9,7 @@
 #include "scene/party.h"
 #include "scene/script_map.h"
 #include "script/main_loop.h"
+#include "script/ops.h"
 #include "script/text_box.h"
 
 namespace evermore {
@@ -145,6 +146,12 @@ void ScriptMap::change_map(int map, std::uint16_t x, std::uint16_t y, std::funct
     loader_hud();
     actors_.teleport_party(vm_, x, y);  // $8FB3E5 aus $8CDF91
     then();
+}
+
+void ScriptMap::teleport(int map, std::uint16_t x, std::uint16_t y) {
+    vm_.clear_slots();  // the old map's scripts must not run while the screen goes off
+    vm_.w16(kGameOverRequest, 0);
+    script::change_to_map(vm_, *this, {map, x, y});
 }
 
 // $9092B1-$9092B7: der Lader nimmt dem HUD sein "gezeichnet" und ruft es ($8F8979), das die Kästen neu aufbaut. Das

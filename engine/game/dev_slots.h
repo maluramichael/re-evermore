@@ -52,6 +52,8 @@ public:
 
     // Sichert in Speicher und Datei. NoFile: die Datei war nicht schreibbar (der Platz im Speicher gilt trotzdem).
     // TooLong: mehr als kMaxDevStateInputs Logikbilder, nichts gesichert.
+    // Without to_file (a teleported run, whose inputs cannot be replayed) the snapshot stays in memory and the slot's
+    // file of an earlier run is kept.
     SlotSave save(int slot, Snapshot snap, const DevStateMeta& meta, Image preview);
     // Löscht Speicher, Datei und Vorschaubild. Failed: die Datei ließ sich nicht löschen, der Platz bleibt belegt.
     SlotErase remove(int slot);

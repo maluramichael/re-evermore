@@ -6,12 +6,7 @@ namespace evermore::menu {
 namespace {
 
 // Adressen im Arbeitsspeicher ($7E)
-constexpr std::size_t kAlchemyFlags = 0x2258;  // fünf Byte bis $225C
 constexpr std::size_t kAlchemyFlagBytes = 5;
-constexpr std::size_t kIngredients = 0x22FF;
-constexpr std::size_t kItemCounts = 0x2315;
-constexpr std::size_t kGearCounts = 0x231D;
-constexpr std::size_t kAmmoCounts = 0x2345;
 constexpr std::size_t kLoadedAmmo = 0x2349;
 constexpr std::size_t kPouchWords = 0x2517;  // 13 Wörter, $8CC7DE
 constexpr int kPouchWordCount = 13;

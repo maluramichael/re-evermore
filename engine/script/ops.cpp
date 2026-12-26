@@ -328,18 +328,23 @@ void install_calls(Vm& vm, ScriptHost& host) {
     vm.set_op(0x22, [h](Vm& v) {  // CHANGE_MAP ($8CDF5A): x, y (Kacheln), Karte
         const std::uint16_t x = u16(v.fetch8() << 3), y = u16(v.fetch8() << 3);
         const int map = v.fetch16() & 0xFF;
-        v.restart_list();
-        h->screen_off([&v, h, map, x, y] {
-            v.clear_slots();
-            v.w16(kMap, static_cast<std::uint16_t>(map));
-            // Lader $908E95 und Figuren ($8FB33F, $8FB3E5 an x, y) gehören zur Szene; danach das Kartenskript.
-            h->change_map(map, x, y, [&v, map] { v.start_map(map); });
-        });
+        change_to_map(v, *h, {map, x, y});
         return false;
     });
 }
 
 }  // namespace
+
+void change_to_map(Vm& v, ScriptHost& host, MapTarget to) {
+    ScriptHost* h = &host;
+    v.restart_list();
+    h->screen_off([&v, h, to] {
+        v.clear_slots();
+        v.w16(kMap, static_cast<std::uint16_t>(to.map));
+        // Lader $908E95 und Figuren ($8FB33F, $8FB3E5 an x, y) gehören zur Szene; danach das Kartenskript.
+        h->change_map(to.map, to.x, to.y, [&v, map = to.map] { v.start_map(map); });
+    });
+}
 
 void install_common_ops(Vm& vm, ScriptHost& host) {
     install_variable_writes(vm);

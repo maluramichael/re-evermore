@@ -13,7 +13,7 @@ namespace {
 constexpr std::uint32_t kDim = 0x90000000u, kPanel = 0xF01A1C24u, kBorder = 0xFF3A3F55u, kTabOn = 0xFFFFFFFFu,
                         kTabOff = 0xFF8A90A8u, kAccent = 0xFFE8B84A, kText = 0xFFD8DCEAu, kMuted = 0xFF7C8298u,
                         kRowOn = 0x40FFFFFFu, kGrey = 0xFF5A5F72u;
-constexpr int kPanelW = 420, kPanelH = 300;  // Einheiten
+constexpr int kPanelW = 480, kPanelH = 300;  // Einheiten
 constexpr int kBody = 15, kSmall = 12;       // Schrifthöhen in Einheiten
 
 // Rechteck mit Alpha über das Ziel ("over").
@@ -65,7 +65,19 @@ void draw_tabs(const Frame& f, const InternalMenu& m) {
     fill(f.img, {f.x, f.y + f.px(34), f.px(kPanelW), 1}, kBorder);
 }
 
-void draw_settings(const Frame& f, const InternalMenu& m) {
+// The picture scaled into box (nearest neighbour), keeping its shape, centred.
+void fit(Image& dst, const Image& src, const Rect& box) {
+    const float scale = std::min(static_cast<float>(box.w) / static_cast<float>(src.width),
+                                 static_cast<float>(box.h) / static_cast<float>(src.height));
+    const int w = std::max(1, static_cast<int>(static_cast<float>(src.width) * scale));
+    const int h = std::max(1, static_cast<int>(static_cast<float>(src.height) * scale));
+    const int left = box.x + (box.w - w) / 2, top = box.y + (box.h - h) / 2;
+    for (int y = std::max(0, -top); y < h && top + y < dst.height; ++y)
+        for (int x = std::max(0, -left); x < w && left + x < dst.width; ++x)
+            dst.at(left + x, top + y) = src.at(x * src.width / w, y * src.height / h) | 0xFF000000u;
+}
+
+void draw_settings(const Frame& f, const InternalMenu& m, const Image* map) {
     const auto rows = m.settings().rows();
     int y = f.y + f.px(44);
     const int line = f.px(24);
@@ -74,11 +86,14 @@ void draw_settings(const Frame& f, const InternalMenu& m) {
         if (on) fill(f.img, {f.x + f.px(6), y - f.px(2), f.px(kPanelW - 12), line - f.px(2)}, kRowOn);
         const bool locked = !m.settings().enabled(*rows[i]);  // reine Anzeige (Renderer): grau
         f.fonts.body.draw(f.img, {f.x + f.px(14), y}, m.label(rows[i]->id), on ? kTabOn : locked ? kGrey : kText);
-        const std::string v = m.settings().shown(*rows[i]);
+        const bool typing = on && !m.settings().typing().empty();
+        const std::string v = typing ? m.settings().typing() + "_" : m.settings().shown(*rows[i]);
         const std::string shown = rows[i]->kind == re::menu::Kind::Action ? std::string() : (on ? "< " + v + " >" : v);
         f.fonts.body.draw(f.img, {f.x + f.px(kPanelW - 14) - f.fonts.body.width(shown), y}, shown,
                           on ? kAccent : kMuted);
     }
+    const int room = f.y + f.px(kPanelH - 26) - y;
+    if (map && room > 0) fit(f.img, *map, {f.x + f.px(14), y, f.px(kPanelW - 28), room});
 }
 
 void draw_saves(const Frame& f, const debug::SlotMenuView& s) {
@@ -143,7 +158,7 @@ Image InternalMenu::paint(int w, int h, int unit, const debug::SlotMenuView& sav
     if (on_saves())
         draw_saves(f, saves);
     else
-        draw_settings(f, *this);
+        draw_settings(f, *this, picture_);
     const char* help = on_saves() ? "Tab next tab   Up/Down slot   Enter load   S save   Del erase   Esc close"
                                   : "Left/Right value   Up/Down row   Tab next tab   Enter change   Esc close";
     fonts.small.draw(img, {f.x + f.px(12), f.y + f.px(kPanelH - 20)}, help, kMuted);

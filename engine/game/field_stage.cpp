@@ -114,6 +114,15 @@ void FieldStage::start_play(std::shared_ptr<const Entry> entry) {
     play_->set_save_ram(entry_->sram, [&data](const Sram& ram) { data.keep_save(ram); });
     start_.song = start_.inherited_song = entry_->inherited_song;
     handed_over_ = entry_->handed_over;
+    if (const Entry::Teleport& t = entry_->teleport; t.map >= 0) play_->teleport(t.map, t.x, t.y);
+}
+
+std::unique_ptr<FieldStage> FieldStage::teleported(int map, std::uint16_t x, std::uint16_t y,
+                                                   std::vector<std::uint8_t> memory) const {
+    if (!play_) return nullptr;
+    auto entry = std::make_shared<const Entry>(Entry{
+        entry_->data, std::move(memory), play_->handover(), frame_, song(), true, entry_->data->card(), {map, x, y}});
+    return std::unique_ptr<FieldStage>(new FieldStage(std::move(entry)));
 }
 
 void FieldStage::set_pass_seam(PassSeam seam, SearchSeam search) {

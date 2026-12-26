@@ -42,7 +42,7 @@ const char* usage_text() {
            "-room <0..126>  -shot <file.bmp>  -shot-at <frame>  -shots <frame,frame,...>\n"
            "-start <checkpoint>  -goto <frame>  -load <1..9|file>  -speed 1|2|4|8|16\n"
            "-keys <frame>:<key>[:<frames>],...  or  -keys @<file>\n"
-           "-sram <file.srm>  -hz 50|60  -skipintro on|off  -godmode on|off  -menukey <key>  "
+           "-sram <file.srm>  -hz 50|60  -skipintro on|off  -godmode on|off  -cheats on|off  -menukey <key>  "
            "-lang english|german|french|spanish  -wide on|off  -hud "
            "edges|center  -uiscale 1..4\n"
            "-autopilot <route folder>  (headless run from power-on, pictures with -shot <file.bmp>)\n"
@@ -212,6 +212,11 @@ bool parse_game(const std::wstring& a, const std::wstring& v, Options& o) {
             o.god_mode = v == L"on";
         else
             o.error = L"-godmode expects on or off";
+    } else if (a == L"-cheats") {
+        if (v == L"on" || v == L"off")
+            o.cheats = v == L"on";
+        else
+            o.error = L"-cheats expects on or off";
     } else if (a == L"-wide") {
         if (v == L"on" || v == L"off")
             o.wide = v == L"on";

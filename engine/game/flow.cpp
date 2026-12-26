@@ -170,7 +170,7 @@ int Flow::skip_film() {
 }
 
 Snapshot Flow::save() const {
-    return {scene_->clone(), entry_->clone(), inputs_, entry_ticks_};
+    return {scene_->clone(), entry_->clone(), inputs_, entry_ticks_, teleported_};
 }
 
 void Flow::load(const Snapshot& s) {
@@ -178,6 +178,7 @@ void Flow::load(const Snapshot& s) {
     entry_ = s.entry->clone();
     inputs_ = s.inputs;
     entry_ticks_ = s.entry_ticks;
+    teleported_ = s.teleported;
     apply_god_mode(*scene_, god_mode_);
 }
 
@@ -193,6 +194,7 @@ void Flow::replay(const std::vector<std::uint16_t>& inputs) {
     entry_ = scene_->clone();
     inputs_.clear();
     entry_ticks_ = 0;
+    teleported_ = false;
     past_ = {};
     for (const std::uint16_t b : inputs) step(b);
 }

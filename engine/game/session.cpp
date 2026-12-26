@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <cstdlib>
 #include <exception>
 #include <utility>
 #include "core/format.h"
@@ -67,7 +68,9 @@ MenuStart menu_start(const SessionOptions& o) {
     start.integer_scale = o.integer_scale;
     start.black_borders = o.black_borders;
     start.god_mode = o.god_mode;
-    start.developer = true;
+    start.developer = o.cheats;
+    // Background runs keep the menu shut; a test of the real program may open it.
+    start.allow_in_background = std::getenv("EVERMORE_MENU_TEST") != nullptr;
     start.exe_dir = o.exe_dir;
     return start;
 }

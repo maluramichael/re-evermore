@@ -40,10 +40,14 @@ public:
     // Maßeinheit des UI (Schrifthöhe 15 Einheiten), ganzzahlig.
     Image paint(int w, int h, int unit, const debug::SlotMenuView& saves) const;
 
+    // Picture below the rows of a tab (the map chosen in the Teleporter), scaled to fit; nullptr: none.
+    void show_picture(const Image* picture) { picture_ = picture; }
+
 private:
     std::function<std::string(std::string_view)> label_;
     re::menu::Menu menu_;
     int tab_ = kSavesTab;
+    const Image* picture_ = nullptr;
 };
 
 // Maßeinheit des UI aus der Höhe des Fensters und dem Maßstab der Oberfläche (ui_scale 1 bis 4): so, dass das Menü

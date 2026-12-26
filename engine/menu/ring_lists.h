@@ -13,6 +13,11 @@ inline constexpr std::size_t kEquippedWeapon = 0x0ABA;  // geführte Waffe des J
 // Die Ringplätze der Alchemie im WRAM: je Platz eine Formel, Bit 7 = leer.
 constexpr std::size_t kFormulaSlots = 0x0AD2, kFormulaSlotCount = 9;
 
+// Inventory in WRAM: the alchemy formulas known (five bytes of flags), then one count per ingredient, item, piece of
+// gear and kind of ammunition, each block ending where the next begins ($2348 after the ammunition).
+constexpr std::size_t kAlchemyFlags = 0x2258, kIngredients = 0x22FF, kItemCounts = 0x2315, kGearCounts = 0x231D,
+                      kAmmoCounts = 0x2345;
+
 enum class RingOwner : std::uint8_t { Boy, Dog };
 
 // Angelegte Ausrüstung: je Platz ein Satz in Bank $C4 (0 = nichts), mit seiner Adresse im Arbeitsspeicher.

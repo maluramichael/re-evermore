@@ -70,7 +70,7 @@ SlotSave DevSlots::save(int slot, Snapshot snap, const DevStateMeta& meta, Image
     r.ticks = snap.inputs.size();
     r.preview = std::move(preview);
     bool ok = true;
-    if (!dir_.empty()) {
+    if (!dir_.empty() && !snap.teleported) {  // a jumped run cannot be replayed
         DevState s;
         s.start = start_;
         s.rom = rom_;

@@ -53,6 +53,7 @@ constexpr int VK_F11 = re::kVkF11;
 constexpr int VK_F12 = re::kVkF12;
 constexpr int VK_ADD = 0x6B;       // Ziffernblock +, anvil::sdl bildet es nicht ab (nur Windows liefert es)
 constexpr int VK_SUBTRACT = 0x6D;  // Ziffernblock -
+constexpr int VK_NUMPAD0 = 0x60;   // number pad 0 to 9, not mapped by anvil::sdl either
 constexpr int VK_OEM_1 = re::kVkOem1;
 constexpr int VK_OEM_PLUS = re::kVkOemPlus;
 constexpr int VK_OEM_COMMA = re::kVkOemComma;

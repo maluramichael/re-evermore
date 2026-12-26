@@ -40,7 +40,10 @@ evermore.exe -rom <file> -load 2                                          # star
 evermore.exe -rom <file> -load <path to slot file> -speed 8              # start from a slot file, 8 times the speed
 evermore.exe -rom <file> -start 72-erste-spielbare-karte                  # start at a checkpoint of the oracle recordings
 evermore.exe -background -quit 2                                          # unattended run: never takes focus
+evermore.exe -rom <file> -cheats on                                       # F10 menu with the tabs Teleporter and Developer
 ```
+
+In background mode the F10 menu stays shut; a test opens it with the environment variable `EVERMORE_MENU_TEST` set.
 
 - `-keys` takes `<frame>:<key>[:<frames>]` entries: the key goes down at the start of that frame and stays down for the given number of frames (default 1). With `@<file>` the engine reads the list from a file, where line breaks separate entries like commas do.
 - `-goto <frame>` ends in the same state as playing there with the same keys. A film that contains the target is not skipped.

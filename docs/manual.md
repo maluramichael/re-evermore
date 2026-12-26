@@ -24,7 +24,17 @@ German, French or Spanish: put that release's ROM into the same folder as the Eu
 
 Arrows = D-pad, W = X, A = Y, S = B, D = A, Q/E = L/R, Enter = Start, Backspace = Select (changeable in the launcher or `evermore.ini`). A gamepad works too.
 
-F1 overlay, P pause, Tab fast forward, + and - speed, F5 save and F9 load into the selected slot (1 to 9). Esc or F10 (changeable: `[keys] menu` in `evermore.ini`, `-menukey`, launcher page Controls) opens the internal menu: a small panel with tabs (Saves with the nine slots and preview pictures, Graphics, Controls, Language, and Developer when developer options are on). Settings apply at once.
+F1 overlay, P pause, Tab fast forward, + and - speed, F5 save and F9 load into the selected slot (1 to 9). Esc or F10 (changeable: `[keys] menu` in `evermore.ini`, `-menukey`, launcher page Controls) opens the internal menu: a small panel with tabs (Saves with the nine slots and preview pictures, Graphics, Controls, Language, and with cheats on Teleporter and Developer). Settings apply at once.
+
+## Teleporter for testers
+
+Switch on "Cheats for testers" on the launcher's Game page (or start with `-cheats on`). Then press F10, in the title menu or while playing, and go to the tab Teleporter:
+
+1. **Map:** type the number (0 to 126) and press Enter, or step with Left and Right. The picture below shows the map.
+2. **Equipment:** "As carried" takes along what you have in the running game, "As in a new game" starts fresh, "Everything" gives every weapon, formula, ingredient, item and piece of gear, and money.
+3. **Teleport:** press Enter.
+
+Every map loads, but many are not finished: the engine is built in story order, so scripts on later maps stop early. That is known. A boy without a weapon gets the first one. After a jump, F5 keeps its slot in memory only, so your slot files stay as they are; saving in the game itself works as usual.
 
 ## Skipping the intro
 

@@ -21,6 +21,7 @@ struct Snapshot {
     std::unique_ptr<Scene> entry;  // Stand beim Eintritt in die Szene (Neustart der Szene)
     std::vector<std::uint16_t> inputs;
     std::size_t entry_ticks = 0;
+    bool teleported = false;
 };
 
 // Prüfnaht Namenseingabe -> Vorspann, nur für den Vergleich mit einem Orakel-Lauf, das Spiel setzt sie nie: sie darf
@@ -54,6 +55,13 @@ public:
     // eines Schnappschusses.
     SceneReport report() const;
     const Scene& scene() const { return *scene_; }
+    // Teleporter: the run goes on in this scene. Its inputs no longer lead there from the start, so saving a slot to a
+    // file is off until the run is replayed, restarted or loaded from before (teleported()).
+    void teleport(std::unique_ptr<Scene> next) {
+        enter(std::move(next));
+        teleported_ = true;
+    }
+    bool teleported() const { return teleported_; }
     // Logikbilder seit dem Start des Ablaufs.
     std::size_t ticks() const { return inputs_.size(); }
     const std::vector<std::uint16_t>& inputs() const { return inputs_; }
@@ -93,6 +101,7 @@ private:
     std::vector<std::uint16_t> inputs_;
     std::size_t entry_ticks_ = 0;
     bool god_mode_ = false;
+    bool teleported_ = false;
     SceneReport past_;  // verlassene Szenen
 };
 

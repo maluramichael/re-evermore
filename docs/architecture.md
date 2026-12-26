@@ -154,18 +154,19 @@ Whoever adds a module, moves code between layers or adds a setting updates this 
 (toggle, choice, number, key, action), navigation, values read from and written to the game's ini through a `Store`
 callback pair (unknown keys stay), labels through a language callback, drawing only through `Canvas` callbacks in
 virtual pixels with a scale. It never opens when `set_allowed(false)` (background mode, autopilot). It comes from
-[anvil](https://github.com/maluramichael/anvil) (fetched by CMake on a fixed tag, never changed here). In the original-mode the
-menu opens with settings only, `set_developer` stays false. `engine/debug/menu_entries.*` is evermore's table (what `evermore.ini` reads today) and its ini store.
+[anvil](https://github.com/maluramichael/anvil) (fetched by CMake on a fixed tag, never changed here). `set_developer` follows the
+cheats switch (`-cheats on`, launcher "Cheats for testers"): without it there are settings and saves only. `engine/debug/menu_entries.*` is evermore's table (what `evermore.ini` reads today) and its ini store.
 F10 (changeable: `[keys] menu`, `-menukey`, launcher page Controls) and Esc open the slot menu; loading is F9 only.
 
 The look (#3769) is a separate layer in window resolution, not part of the game picture: `ui/internal_menu` paints a
 small centred panel with tabs on top (Spielstände with the nine slots and preview, then Graphics, Controls, Language,
-Developer) into an `Image` with alpha, using `ui/text_painter` (system font through GDI, scaled with the HUD/UI size).
+and with cheats Teleporter and Developer) into an `Image` with alpha, using `ui/text_painter` (system font through GDI, scaled with the HUD/UI size).
 `game/menu_ui` glues it to the game: it reads the keys before `Game::update`, applies changed settings (display
 mode, borders, integer scale, widescreen, HUD position, UI size, menu key, developer switches) and writes them to
 `launcher.ini` and `evermore.ini`, and hands the layer to `Window::present(image, overlay)`, which blends it in the
 presenter (Direct3D shader, GDI and software reference alike). The game keeps owning the open/closed state and the
-slots. Texts go through `menu_label` (English table, the start of the language interface); other ROM languages are
+slots. The teleporter (`game/teleport`) leaves the running map through the original's CHANGE_MAP ($8CDF5A), so the
+scripts of the target map start as on a normal way in; a jumped run keeps its developer slots in memory only. Texts go through `menu_label` (English table, the start of the language interface); other ROM languages are
 not extracted yet.
 
 ## Dialogue languages (text/language)

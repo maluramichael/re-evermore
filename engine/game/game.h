@@ -24,6 +24,7 @@
 #include "game/input.h"
 #include "game/replay.h"
 #include "game/sound_sink.h"
+#include "game/teleport.h"
 #include "gfx/image.h"
 
 namespace evermore::game {
@@ -76,7 +77,9 @@ public:
     Image picture(const WideSpec& spec = {}) const;
 
     const Flow& flow() const { return *flow_; }
+    const GameData& data() const { return data_; }
     const debug::DebugState& debug_state() const { return debug_; }
+    void close_menu() { debug_.menu = false; }
     const DevSlots& slots() const { return slots_; }
     const std::string& message() const { return message_; }
     // Die Meldung ist noch zu sehen (auch ohne Einblendung, etwa zwei Sekunden Logik-Takt).
@@ -102,6 +105,9 @@ public:
     void set_external_menu(bool on) { external_menu_ = on; }
     // Von vorn: der Lauf beginnt wieder an seinem Anfang (Einschalten, bei -start der Prüfpunkt), das Menü geht zu.
     void restart_game();
+    // Teleporter of the F10 menu: closes the menu and goes to the map with that equipment (game/teleport.h). false
+    // with a message when the map or a new game cannot be built; the menu then stays open.
+    bool teleport(int map, Kit kit);
     // Zeilen, Vorschau und Meldung des Menüs der Plätze.
     debug::SlotMenuView menu_view() const;
     // Stellt den Stand aus gespeicherten Eingaben her (-load): wie das Laden aus der Datei, aber am Stück und ohne
@@ -158,6 +164,7 @@ private:
     debug::DebugState debug_;
     DevSlots slots_;
     std::unique_ptr<PendingLoad> load_;
+    std::unique_ptr<FieldStage> new_game_;  // the teleporter's new game, built on its first use
     std::string message_;
     int message_ttl_ = 0;         // fällige Takte, die die Meldung noch zu sehen ist
     bool hold_pad_ = false;       // nach Menü oder Laden: beim nächsten Logikbild gehaltene Pad-Tasten merken

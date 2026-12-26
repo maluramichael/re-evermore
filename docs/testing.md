@@ -31,6 +31,8 @@ The video is a longplay of the US release without commentary; the engine plays t
 
 Most of the village and everything after it is not built yet. The current release plays the same parts as the source code on `master`.
 
+To see a later part of the game, switch on "Cheats for testers" and use the [teleporter](manual.md#teleporter-for-testers) (F10). Reports from there are welcome too; say that you jumped.
+
 ## What to look at
 
 **Feel.** Do the boy and the dog walk and run the way you remember? Does the camera follow the way it did? Do the attack and its charge bar react as quickly?

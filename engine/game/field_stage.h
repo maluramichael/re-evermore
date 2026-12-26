@@ -46,6 +46,10 @@ public:
     // (Figurenkette kaputt); im Spieltakt wird nicht geworfen.
     static std::unique_ptr<FieldStage> after_script(const GameData& data, const Room& room, int frame,
                                                     const SceneCarry& carry, const PpuState& base);
+    // Teleporter (game/teleport.h): a new scene that leaves this running map for another one, with memory as the game
+    // state (wram() of this scene, edited). nullptr in the map view.
+    std::unique_ptr<FieldStage> teleported(int map, std::uint16_t x, std::uint16_t y,
+                                           std::vector<std::uint8_t> memory) const;
 
     SceneKind kind() const override { return SceneKind::Field; }
     const char* name() const override { return "FIELD"; }
@@ -100,6 +104,10 @@ private:
         int inherited_song = 0;
         bool handed_over = false;
         Sram sram;
+        struct Teleport {
+            int map = -1;  // -1: none
+            std::uint16_t x = 0, y = 0;
+        } teleport;
     };
     struct View {
         const Room* room = nullptr;

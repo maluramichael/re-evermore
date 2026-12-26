@@ -76,8 +76,8 @@ public:
     // Die Skriptbefehle zeigen auf die Szene: nicht kopierbar (game/field_stage spielt für Schnappschüsse nach).
     ScriptMap(const ScriptMap&) = delete;
     ScriptMap& operator=(const ScriptMap&) = delete;
-
     PassSeam before_figures;  // leer im Spiel; läuft auch beim Start eines Flugs ($0E72 = Art), vor dem Aufbau
+    void teleport(int map, std::uint16_t x, std::uint16_t y);  // game/teleport.h; before the first step
     // Ein Bild weiter; buttons: Pad-Bits (scene/pad.h). Ohne Spielerfigur beenden sie nur Pausen und Knopfwarten.
     void step(std::uint16_t buttons);
     int frame() const { return frame_; }

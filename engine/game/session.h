@@ -45,6 +45,7 @@ struct SessionOptions {
     int goto_frame = -1;              // -goto: bis zu diesem Bild kopflos vorspielen
     int speed = 1;                    // -speed: Startstufe des Zeitraffers
     bool god_mode = false;            // -godmode (game/game.h)
+    bool cheats = false;              // -cheats: tabs Teleporter and Developer in the internal menu
 };
 
 class Session {

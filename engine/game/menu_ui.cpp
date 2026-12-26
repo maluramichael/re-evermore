@@ -10,6 +10,7 @@
 #include "core/utf8.h"
 #include "debug/menu_entries.h"
 #include "game/input.h"
+#include "gfx/room_ppu.h"
 #include "platform/ini.h"
 
 namespace evermore::game {
@@ -104,6 +105,11 @@ void MenuUi::follow_game_menu(bool open) {
     was_open_ = open;
     if (open) {
         menu_.settings().open();
+        // In background mode the menu stays shut, so the game does not stand still behind nothing.
+        if (!menu_.settings().is_open()) {
+            was_open_ = false;
+            return game_.close_menu();
+        }
         refresh();
     } else {
         menu_.settings().close();
@@ -122,6 +128,17 @@ void MenuUi::capture_key(const debug::KeyDown& keys, bool esc) {
     changed();
 }
 
+// Digits and Backspace on a number row (the map of the teleporter); Enter takes the number over.
+void MenuUi::type_number(const debug::KeyDown& keys) {
+    re::menu::Menu& m = menu_.settings();
+    const bool back = pressed(keys, VK_BACK);
+    for (int d = 0; d < 10; ++d) {
+        const bool top = pressed(keys, '0' + d), pad = pressed(keys, VK_NUMPAD0 + d);
+        if ((top || pad) && !menu_.on_saves()) m.type(static_cast<char>('0' + d));
+    }
+    if (back) m.backspace();
+}
+
 void MenuUi::update(const debug::KeyDown& keys) {
     const bool open = game_.debug_state().menu;
     const re::menu::Menu& m = menu_.settings();
@@ -135,6 +152,7 @@ void MenuUi::update(const debug::KeyDown& keys) {
     using re::menu::Nav;
     if (swallow_vk_ != 0 && !keys(swallow_vk_)) swallow_vk_ = 0;
     if (m.capturing()) return capture_key(keys, esc);
+    type_number(keys);
     const bool shift = keys(VK_SHIFT);
     if (tab) return menu_.step_tab(shift ? -1 : +1);
     if (menu_.on_saves()) return;  // zwischen den Reitern nur mit Tab
@@ -159,6 +177,10 @@ void MenuUi::act(const char* id) {
     const std::string key = id;
     if (key == "restart") game_.restart_game();
     if (key == "exit_game") window_.close();
+    if (key == "teleport_go") {
+        const re::menu::Menu& m = menu_.settings();
+        game_.teleport(m.value("teleport_map"), static_cast<Kit>(m.value("teleport_kit")));
+    }
 }
 
 void MenuUi::apply(const char* id) {
@@ -227,9 +249,23 @@ std::string MenuUi::paint_state(Size client, int unit) const {
                     (menu_.settings().capturing() ? "/capture/" : "/") + std::to_string(view.selected) + "/" +
                     view.message + "/" + std::to_string(reinterpret_cast<std::uintptr_t>(view.preview));
     for (const re::menu::Entry* e : menu_.settings().rows()) s += "|" + menu_.settings().shown(*e);
+    s += "|" + menu_.settings().typing() + "|" + view.message;
     for (const debug::SlotRow& r : view.rows) s += "|" + r.label;
     for (const std::string& d : view.details) s += "|" + d;
     return s;
+}
+
+// The whole map of the teleporter's row, drawn once per choice, on that tab only.
+const Image* MenuUi::map_preview() {
+    const re::menu::Menu& m = menu_.settings();
+    const std::vector<const re::menu::Entry*> rows = m.rows();
+    if (menu_.on_saves() || rows.empty() || std::string(rows.front()->tab) != "teleporter") return nullptr;
+    if (const int map = m.value("teleport_map"); map != preview_map_) {
+        preview_map_ = map;
+        const Room* room = game_.data().room(map);
+        preview_ = room ? draw_room_ppu(*room) : Image{};
+    }
+    return preview_.width > 0 ? &preview_ : nullptr;
 }
 
 const Image* MenuUi::overlay() {
@@ -240,6 +276,7 @@ const Image* MenuUi::overlay() {
     const Size c = window_.client_size();
     const int unit = ui::menu_unit(c.h, ui_scale_);
     if (std::string state = paint_state(c, unit); state != overlay_state_) {
+        menu_.show_picture(map_preview());
         overlay_ = menu_.paint(c.w, c.h, unit, game_.menu_view());
         overlay_state_ = std::move(state);
     }

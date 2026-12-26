@@ -83,6 +83,38 @@ bool Game::film_skip_requested(const debug::KeyDown& keys) {
     return true;
 }
 
+bool Game::teleport(int map, Kit kit) {
+    const std::string name = "MAP " + std::to_string(map);
+    const Room* room = data_.room(map);
+    if (load_ || !room) {
+        set_message(name + " NOT READABLE");
+        return false;
+    }
+    const auto* here =
+        flow_->scene().kind() == SceneKind::Field ? static_cast<const FieldStage*>(&flow_->scene()) : nullptr;
+    if (here && !here->script_map()) here = nullptr;  // map view of -room
+    const FieldStage* from = kit == Kit::NewGame ? nullptr : here;
+    if (!from) {
+        if (!new_game_) new_game_ = new_game_stage(data_);
+        from = new_game_.get();
+    }
+    if (!from) {
+        set_message("NO NEW GAME FOR " + name);
+        return false;
+    }
+    auto next = teleport_stage(data_, *from, *room, kit);
+    if (!next) {
+        set_message("NO WAY TO " + name);
+        return false;
+    }
+    flow_->teleport(std::move(next));
+    debug_.menu = false;
+    hold_pad_ = true;  // Enter is also a pad key
+    jumped();
+    set_message("TELEPORT TO " + name);
+    return true;
+}
+
 void Game::restart_game() {
     if (load_) end_load(std::string());
     flow_->replay({});
@@ -139,9 +171,10 @@ void Game::save_slot() {
     const Scene& s = flow_->scene();
     const DevStateMeta meta{s.name(), s.info().map, s.frame(), setup_.logic_hz, local_time_text()};
     // Vorschau ohne ausgeblendete Ebenen und ohne Einblendung: so sah das Spiel aus.
+    const bool memory_only = flow_->teleported();
     switch (slots_.save(slot, flow_->save(), meta, half_size(render(s.ppu())))) {
         case SlotSave::Saved:
-            return set_message("SAVED " + slot_text(slot));
+            return set_message("SAVED " + slot_text(slot) + (memory_only ? " (NO FILE)" : ""));
         case SlotSave::NoFile:
             return set_message("SAVED " + slot_text(slot) + " (NO FILE)");
         case SlotSave::TooLong:
