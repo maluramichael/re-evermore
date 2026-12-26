@@ -40,7 +40,7 @@ struct Exempt {
 // Switches without a control, each with the reason.
 constexpr Exempt kSwitchExempt[] = {
     {"-check", "only checks the ROM and ends; the launcher checks it with the same code and shows the result"},
-    {"-version", "writes the version to the log; the launcher shows it on the box"},
+    {"-version", "writes the version to the log; the launcher shows it on the title picture"},
     {"-help", "lists the switches in the log; in the launcher every switch has a control"},
     {"-autopilot-shift", "a test run over many start offsets (tools/autopilot_sweep.py), nothing for players"},
 };

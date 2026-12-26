@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: How to test
+    url: https://github.com/maluramichael/re-evermore/blob/master/docs/testing.md
+    about: What can be played and what to look at, with links to a video of the original

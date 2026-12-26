@@ -3,6 +3,8 @@ add_library(evermore_launcher_model STATIC evermore_launcher.cpp evermore_launch
 target_include_directories(evermore_launcher_model PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(evermore_launcher_model PUBLIC anvil::launcher_ui evermore_engine)
 anvil_embed(evermore_launcher_model evermore_title art/title.png)
+anvil_embed(evermore_launcher_model evermore_lettering art/lettering.png)
+anvil_embed(evermore_launcher_model evermore_spine art/spine.png)
 anvil_embed(evermore_launcher_model evermore_icon ${PROJECT_SOURCE_DIR}/docs/images/icon.png)
 
 # re-evermore-launcher.exe: the start window (handbook chapter 11).

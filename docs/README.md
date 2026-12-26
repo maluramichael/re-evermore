@@ -2,6 +2,13 @@
 
 Ein Thema je Datei, keine Datei über etwa 300 Zeilen. Wer eine Datei anlegt oder verschiebt, pflegt diese Liste mit.
 
+## Spielen, testen, mitmachen (englisch)
+
+- [manual.md](manual.md): Installation, Launcher, Tasten, Sprachen, Kommandozeile
+- [testing.md](testing.md): was spielbar ist und worauf Tester achten, mit Videozeiten des Originals
+- [building.md](building.md): Bauen, Prüfungen, Entwicklerschalter, Autopilot, Ordner
+- [macos.md](macos.md): Entwicklung auf dem Mac
+
 ## Engine
 
 - [architecture.md](architecture.md): Schichten, Module, Szenen, Datenfluss, Takt, Autopilot, Prüfnähte der Tests, Menü, Breitbild (englisch)

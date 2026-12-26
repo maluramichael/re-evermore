@@ -1,6 +1,7 @@
 // What re-evermore-launcher adds to the launcher of anvil (re::launcher): one control per setting and per start switch
-// of evermore.exe, the two ini files, the ROM as the "game folder", the engine's key names and the box. Window, widgets
-// and logic are anvil's (docs/launcher.md there); tests/test_launcher.cpp holds that nothing of the engine is missing.
+// of evermore.exe, the two ini files, the ROM as the "game folder", the engine's key names and the pictures. Window,
+// widgets and logic are anvil's (docs/launcher.md there); tests/test_launcher.cpp holds that nothing of the engine is
+// missing.
 #pragma once
 #include <optional>
 #include <string>
@@ -11,7 +12,7 @@
 namespace evermore::launcher {
 
 re::launcher::Info info();
-// Colours, our own icon and a screenshot of the flight to the jungle.
+// Colours, our own icon and the pictures of launcher/art, composed from the game's own art.
 re::launcher::ui::Theme theme();
 
 // The box, naming keys as evermore.ini does.

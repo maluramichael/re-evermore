@@ -1,7 +1,7 @@
-# Galerie (HANDBUCH.md Abschnitt 21): name | Bildunterschrift (englisch) | Argumente der Engine
-# Alles aus evermore.exe: -room zeichnet eine ganze Karte (ohne Figuren), -shot-at nimmt ein Bild des Spielablaufs
-# auf (Einschalten, Titel, Namenseingabe, Vorspann), -gif eine Folge davon. keys-boy.txt tippt "Boy" ein wie der
-# Lauf des Mesen-Orakels (aus dessen trace.csv, Spalte held). Bildnummern sind Bilder der Engine bei 60 Hz.
+# Gallery of the README, taken by tools/shots.py (read its head): name | caption (English) | arguments of the engine
+# Everything comes from the engine: -room draws a whole map (no characters), -shot-at takes a picture of the running
+# game, -gif a series of them. keys-boy.txt types "Boy" the way the run of the Mesen oracle does (column held of its
+# trace.csv). Frame numbers are engine frames at 60 Hz.
 title | Title screen | -shot-at 1900
 title-bolts | Title sequence with the lightning | -gif 1640 1880 3
 name | Name entry | -keys @docs/images/keys-boy.txt -shot-at 2596

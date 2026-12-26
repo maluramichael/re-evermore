@@ -1,0 +1,49 @@
+# Manual
+
+## Install
+
+Get `re-evermore-setup.exe` from the [latest release](https://github.com/maluramichael/re-evermore/releases/latest), run it and choose your ROM file. It installs for your user only, without admin rights; the Start menu and desktop shortcuts open the launcher. The setup is not signed, so Windows SmartScreen warns on first start: "More info", then "Run anyway".
+
+Playing needs Windows XP SP3 or later (32-bit and 64-bit Windows). Graphics use Direct3D 9 and fall back to GDI, sound uses DirectSound. The build is checked against the XP export lists in the CI; it has not been run on a real XP machine yet, so reports from XP and Windows 7 are welcome.
+
+You need your own ROM of the game. The engine recognizes all six retail releases and plays the English Europe release (SHA1 `ae17166919fdfdf26cc5771f83cfd19eaf71806c`). It reads the data from your ROM; no emulator and no code from the ROM run.
+
+## Launcher
+
+![The launcher: the title picture with Play, the groups of settings and your ROM](images/launcher.png)
+
+`re-evermore-launcher.exe` shows the title picture with Play and one card for each group of settings (Game, Picture, Controls, and Workshop with the switches for one start). It has a control for every setting, key and command line switch, except `-check`, `-version` and `-help`. Beside an open group of settings stands the spine of the game's case: a click on it, "Back" or Esc leads back.
+
+The launcher remembers settings in `launcher.ini` beside the program (keys and the menu key in `evermore.ini`, where the game reads them). The capture switches, `-quit`, `-background`, `-autopilot` and the `-showcase` switches apply to one start only.
+
+## Languages
+
+German, French or Spanish: put that release's ROM into the same folder as the Europe ROM and pick the language in the internal menu (Language tab), in the launcher or with `-lang german`. Dialogue, menus, item and formula names switch; button labels drawn as graphics stay English.
+
+## Keys
+
+Arrows = D-pad, W = X, A = Y, S = B, D = A, Q/E = L/R, Enter = Start, Backspace = Select (changeable in the launcher or `evermore.ini`). A gamepad works too.
+
+F1 overlay, P pause, Tab fast forward, + and - speed, F5 save and F9 load into the selected slot (1 to 9). Esc or F10 (changeable: `[keys] menu` in `evermore.ini`, `-menukey`, launcher page Controls) opens the internal menu: a small panel with tabs (Saves with the nine slots and preview pictures, Graphics, Controls, Language, and Developer when developer options are on). Settings apply at once.
+
+## Skipping the intro
+
+The game starts with "Skip the intro" on: the logo and title build-up run to "Press START", and the prologue after the name entry runs to the first playable map (Esc skips a running film even with the setting off). The skipped frames are played exactly as the original plays them, just without waiting and drawing, so the game state is the same.
+
+## Command line
+
+```
+re-evermore-launcher.exe                                       # choose the ROM, set options, then Play
+evermore.exe -rom "Secret of Evermore (Europe).sfc"            # start at the logo, skips the intro by default
+evermore.exe -rom <file> -skipintro off                        # play logos, title sequence and prologue as the original
+evermore.exe -rom <file> -room 16                              # open one map
+evermore.exe -rom <file> -room 24 -shot map.bmp                # save the whole map as a picture and exit
+evermore.exe -rom <file> -check                                # check the ROM and exit
+evermore.exe -help                                             # list every switch (in evermore.log)
+```
+
+More switches, for development and testing: [building.md](building.md).
+
+## Problems
+
+Open an [issue](https://github.com/maluramichael/re-evermore/issues/new/choose) or come to the [Discord](https://malura.de/go/discord?ref=re-evermore). The log is `evermore.log` beside the program.
