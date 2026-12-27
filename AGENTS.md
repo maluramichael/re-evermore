@@ -50,10 +50,25 @@ Look at the picture before you say it is right. More switches: [docs/building.md
 
 How the game is built up and what is proven about it: [docs/slice.md](docs/slice.md), [docs/plan.md](docs/plan.md), [docs/loesungsweg.md](docs/loesungsweg.md) (German). What works and what is missing: [docs/progress.md](docs/progress.md).
 
+## Code quality
+
+Write simple, direct code that reads from top to bottom, and leave every place you work in a little cleaner than you found it. Read these two before larger work, they hold for all our game rebuilds: [50 C++ mistakes and how to avoid them](https://github.com/maluramichael/anvil/blob/master/docs/cpp-rules.md) and [clean code](https://github.com/maluramichael/anvil/blob/master/docs/clean-code.md) (structure, managers, ECS, call chains, comments). What this file says about this project goes first.
+
+- Search before you write: use or extend the helper that exists. The same logic or value in two places becomes one, when both change for the same reason.
+- Do not let huge files and functions grow. Put new code into a file of its own and move out the part you work on, by topic.
+- Every resource has one owner that frees it. No `new`, `delete` or `malloc`, a raw pointer never owns, every member has a value where it is declared.
+- Game files, saves and network data are untrusted: check sizes, counts, offsets and nesting before you allocate, index or loop. Broken data throws an exception that names the file, it never crashes.
+- No chains like `a->b()->c()->d()`: pass in what is needed. Name a class after what it does, not `Manager`, `Helper` or `Util`.
+- A variable earns its line when it names something new, is used more than once or is expensive. No leftovers in the diff.
+- A comment says only what the code cannot: a trap, a reason, the source of a fact, an oddity of the original. Never what the next line does. Comments get old, so read the code itself, and change or delete the comment together with the code.
+- A clean-up changes no behaviour and gets its own commit. Anything larger or elsewhere: tell your user and suggest a pull request of its own.
+- Changed a lot? Run the tests of the modules you changed and of those that use them, and compare with the state before. A test that passed before and fails now is yours to fix, not to adapt or skip. Try `uv run --no-project python -I tools/sauber.py` too, it lists long files, duplicates and wrong layers. It is a hint: old findings elsewhere can stay.
+- Everything others see is in English: code, names, comments, commits, branches, issues, pull requests, reviews, messages to other developers and their agents. What you talk about with your own user is up to you.
+
 ## Conventions the compiler does not tell you
 
 - All rules: [docs/conventions.md](docs/conventions.md). The original behaviour is the default or stays selectable, an improvement is an option.
 - A new switch or setting gets its control in `launcher/evermore_launcher.cpp` in the same commit (`tests/test_launcher.cpp` fails otherwise).
 - Tests run unseen and silent. A test never opens a visible window.
 - Code comments, commit messages and new documentation in English. `docs/progress.*` and the status and gallery blocks in the README are generated, do not edit them.
-- One topic per pull request, no unrelated clean-up. Fill in the template, with screenshots when something can be seen.
+- One topic per pull request. Clean-up of the code you touch belongs to it as its own commit, other clean-up does not ([Code quality](#code-quality)). Fill in the template, with screenshots when something can be seen.
