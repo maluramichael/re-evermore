@@ -5,6 +5,7 @@
 #include <vector>
 
 #include "core/log.h"
+#include "game/devstate.h"
 #include "game/field_stage.h"
 #include "game/flow.h"
 #include "game/menu_stages.h"
@@ -41,7 +42,9 @@ int checkpoint_frame(const std::filesystem::path& dir) {
     while (at < text.size() && text[at] == ' ') ++at;
     int frame = -1;
     const auto [end, ec] = std::from_chars(text.data() + at, text.data() + text.size(), frame);
-    return ec == std::errc() && end != text.data() + at && frame >= 0 ? frame : -1;
+    // The start replays the frames one by one: a number from a broken file must not keep it busy for hours.
+    const bool usable = frame >= 0 && static_cast<std::size_t>(frame) <= kMaxDevStateInputs;
+    return ec == std::errc() && end != text.data() + at && usable ? frame : -1;
 }
 
 namespace {

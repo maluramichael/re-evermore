@@ -1,8 +1,9 @@
-// Broken files must end in an error (an exception with a message, or false), never in a crash, a read out of bounds or a
-// giant allocation. The cases change bytes at random places, always the same ones (seeded), and find most under the
+// Broken files must end in an error (an exception with a message, or false), never in a crash, a read out of bounds or
+// a giant allocation. The cases change bytes at random places, always the same ones (seeded), and find most under the
 // sanitizers (job sanitizers in .github/workflows/platforms.yml, docs/cpp-rules.md of anvil).
 // EVERMORE_TEST_BROKEN_ROUNDS sets how often each input is changed.
 #include <algorithm>
+#include <cctype>
 #include <cstdlib>
 #include <cstring>
 #include <filesystem>
@@ -95,6 +96,25 @@ Buffer damaged_file(const Buffer& original, Random& random) {
     damage(bytes, 0, bytes.size(), random);
     if (below(random, 8) == 0) bytes.resize(below(random, bytes.size()));
     return bytes;
+}
+
+// For text formats: changed bytes mostly make a number unreadable, so two in three replace one with a number that is
+// likely to hurt.
+Buffer damaged_text(const Buffer& original, Random& random) {
+    static const char* const kNumbers[] = {"0",          "-1",         "65536",      "1000000000",
+                                           "2147483647", "2147483648", "4294967295", "99999999999999999999"};
+    std::string text(original.begin(), original.end());
+    std::vector<std::size_t> numbers;
+    for (std::size_t i = 0; i < text.size(); ++i)
+        if (std::isdigit(static_cast<unsigned char>(text[i])) != 0 &&
+            (i == 0 || std::isdigit(static_cast<unsigned char>(text[i - 1])) == 0))
+            numbers.push_back(i);
+    if (numbers.empty() || below(random, 3) == 0) return damaged_file(original, random);
+    const std::size_t at = numbers[below(random, numbers.size())];
+    std::size_t end = at;
+    while (end < text.size() && std::isdigit(static_cast<unsigned char>(text[end])) != 0) ++end;
+    text.replace(at, end - at, kNumbers[below(random, std::size(kNumbers))]);
+    return Buffer(text.begin(), text.end());
 }
 
 // An exception with a message is the right answer to broken input. Running out of memory is not: then a size from the
@@ -196,7 +216,7 @@ EVERMORE_TEST(broken_developer_slot) {
     const Buffer original = contents(file);
     Random random(2);
     for (int round = 0; round < rounds(400); ++round) {
-        write(file, round % 8 == 0 ? noise(random, below(random, 2000)) : damaged_file(original, random));
+        write(file, round % 8 == 0 ? noise(random, below(random, 2000)) : damaged_text(original, random));
         must_not_hurt("developer slot, round " + std::to_string(round), [&] {
             game::DevState out;
             game::load_devstate_header(file, out);
@@ -236,13 +256,14 @@ EVERMORE_TEST(broken_checkpoint_folder) {
     write(folder.path / "cgram.bin", noise(random, 512));
     write(folder.path / "oam.bin", noise(random, 544));
     for (int round = 0; round < rounds(400); ++round) {
-        write(folder.path / "state.json", damaged_file(json, random));
+        write(folder.path / "state.json", damaged_text(json, random));
         must_not_hurt("checkpoint, round " + std::to_string(round), [&] {
             PpuState ppu;
             bool static_frame = false;
             std::string error;
             load_oracle_checkpoint(folder.path.wstring(), ppu, static_frame, error);
-            game::checkpoint_frame(folder.path);
+            check(game::checkpoint_frame(folder.path) <= static_cast<int>(game::kMaxDevStateInputs),
+                  "checkpoint: a frame the replay can reach");
             const Buffer text = noise(random, below(random, 200));
             parse_ppu_regs(string_of(text), ppu.regs, error);
         });
@@ -261,13 +282,13 @@ EVERMORE_TEST(broken_route_and_key_files) {
         const std::string what = "text file, round " + std::to_string(round);
         must_not_hurt(what, [&] {
             std::string error;
-            autopilot::parse_section("broken", string_of(damaged_file(route, random)), error);
-            game::KeyScript::parse(string_of(damaged_file(keys, random)), error);
-            write(folder.path / "01_broken.route", damaged_file(route, random));
+            autopilot::parse_section("broken", string_of(damaged_text(route, random)), error);
+            game::KeyScript::parse(string_of(damaged_text(keys, random)), error);
+            write(folder.path / "01_broken.route", damaged_text(route, random));
             autopilot::load_route(folder.path, error);
-            write(folder.path / "keys.txt", damaged_file(keys, random));
+            write(folder.path / "keys.txt", damaged_text(keys, random));
             game::read_key_list(folder.path / "keys.txt", error);
-            write(folder.path / "evermore.ini", damaged_file(ini, random));
+            write(folder.path / "evermore.ini", damaged_text(ini, random));
             std::vector<std::string> errors;
             game::load_key_map((folder.path / "evermore.ini").wstring(), errors);
         });
