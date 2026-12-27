@@ -153,7 +153,7 @@ std::vector<TraceTick> load_trace(const std::string& path) {
             else if (key == "list")
                 continue;  // ganze Slotliste, nur zum Lesen des Mitschnitts
             else
-                t.v[key] = std::stoul(kv.substr(eq + 1), nullptr, 16);
+                t.v[key] = static_cast<uint32_t>(std::stoul(kv.substr(eq + 1), nullptr, 16));
         }
         out.push_back(t);
     }
