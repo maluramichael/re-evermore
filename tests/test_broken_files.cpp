@@ -76,7 +76,7 @@ void change_value(Buffer& bytes, std::size_t at, Random& random) {
             value = kNasty[below(random, std::size(kNasty))];
             break;
         case 1:
-            value = random();
+            value = static_cast<std::uint32_t>(random());
             break;
         default:
             value += static_cast<std::uint32_t>(below(random, 9)) - 4u;
