@@ -211,7 +211,7 @@ std::uint16_t scaled_by_sine(std::uint16_t sine, std::uint16_t speed) {
     const bool negative = negative16(sine);
     const std::uint16_t value = negative ? wrap16(-static_cast<int>(sine)) : sine;
     const unsigned product = ((value >> 1) & 0xFFu) * (speed & 0xFFu);
-    std::uint16_t result = wrap16(static_cast<int>(negative ? 0u - product : product) << 1);
+    std::uint16_t result = wrap16(static_cast<int>(negative ? 0u - product : product) * 2);
     if (speed & 1) result = wrap16(negative ? result - speed : result + speed);
     const auto high = static_cast<std::uint16_t>(result >> 8);
     return negative ? static_cast<std::uint16_t>(high | 0xFF00) : high;

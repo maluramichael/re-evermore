@@ -58,8 +58,8 @@ void Field::layer_positions() {
     if (mode != 2 && mode != 3) return;
     // $909B7A (BG1) bzw. $909B93 (BG2) mit Parallaxe, die andere Ebene folgt der Kamera.
     const Parallax& p = parallax;
-    const auto mx = static_cast<std::uint16_t>(((cx - p.sub_x) << 4) + p.base);
-    const auto my = static_cast<std::uint16_t>(((cy - p.sub_y) << 4) + p.base);
+    const auto mx = static_cast<std::uint16_t>((cx - p.sub_x) * 16 + p.base);
+    const auto my = static_cast<std::uint16_t>((cy - p.sub_y) * 16 + p.base);
     const std::size_t layer = mode == 2 ? 0 : 1;
     layer_x[layer] = static_cast<std::uint16_t>(ppu_mul_high(mx, static_cast<std::uint8_t>(p.mul_x)) + p.add_x);
     layer_y[layer] = static_cast<std::uint16_t>(ppu_mul_high(my, static_cast<std::uint8_t>(p.mul_y)) + p.add_y);

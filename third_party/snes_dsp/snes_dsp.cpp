@@ -113,7 +113,7 @@ void Dsp::brr_decode(int v) {
         std::int32_t smp = static_cast<std::int16_t>(static_cast<std::uint16_t>(nybbles)) >> 12;
         nybbles <<= 4;
         if (shift <= 12) {
-            smp = (smp << shift) >> 1;
+            smp = (smp * (1 << shift)) >> 1;  // smp is signed: no left shift of a negative value
         } else {
             smp = smp < 0 ? -0x800 : 0;
         }
@@ -123,8 +123,8 @@ void Dsp::brr_decode(int v) {
         const std::int32_t p2 = vc.buffer[o2] >> 1;
         switch (filter) {
         case 1: smp += p1 + ((-p1) >> 4); break;
-        case 2: smp += (p1 << 1) + ((-((p1 << 1) + p1)) >> 5) - p2 + (p2 >> 4); break;
-        case 3: smp += (p1 << 1) + ((-(p1 + (p1 << 2) + (p1 << 3))) >> 6) - p2 + (((p2 << 1) + p2) >> 4); break;
+        case 2: smp += p1 * 2 + ((-p1 * 3) >> 5) - p2 + (p2 >> 4); break;
+        case 3: smp += p1 * 2 + ((-p1 * 13) >> 6) - p2 + ((p2 * 3) >> 4); break;
         default: break;
         }
         // auf 16 Bit begrenzen, dann auf 15 Bit abschneiden (das Verdoppeln läuft über)
