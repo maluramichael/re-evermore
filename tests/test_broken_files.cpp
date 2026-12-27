@@ -101,8 +101,8 @@ Buffer damaged_file(const Buffer& original, Random& random) {
 // For text formats: changed bytes mostly make a number unreadable, so two in three replace one with a number that is
 // likely to hurt.
 Buffer damaged_text(const Buffer& original, Random& random) {
-    static const char* const kNumbers[] = {"0",          "-1",         "65536",      "1000000000",
-                                           "2147483647", "2147483648", "4294967295", "99999999999999999999"};
+    static constexpr const char* kNumbers[] = {"0",          "-1",         "65536",      "1000000000",
+                                               "2147483647", "2147483648", "4294967295", "99999999999999999999"};
     std::string text(original.begin(), original.end());
     std::vector<std::size_t> numbers;
     for (std::size_t i = 0; i < text.size(); ++i)
@@ -135,7 +135,9 @@ struct TempFolder {
     fs::path path = fs::temp_directory_path() / ("evermore-broken-" + std::to_string(GetCurrentProcessId()));
     TempFolder() { fs::create_directories(path); }
     TempFolder(const TempFolder&) = delete;
+    TempFolder(TempFolder&&) = delete;
     TempFolder& operator=(const TempFolder&) = delete;
+    TempFolder& operator=(TempFolder&&) = delete;
     ~TempFolder() {
         std::error_code ec;
         fs::remove_all(path, ec);
