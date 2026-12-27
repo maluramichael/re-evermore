@@ -44,8 +44,9 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y libsdl2-dev libgl1-mesa-dev libfreetype-dev libfontconfig1-dev libpng-dev
       - run: cmake -S . -B .local/build-sanitizers -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ "-DCMAKE_C_FLAGS=$FLAGS" "-DCMAKE_CXX_FLAGS=$FLAGS" "-DCMAKE_RUNTIME_OUTPUT_DIRECTORY=$PWD/.local/bin-sanitizers"
       - run: cmake --build .local/build-sanitizers --parallel "$(nproc)" -- -k
+      # .local/no-game is not there: tests write their pictures beside the game folder, so it must be inside the checkout.
       # Mesa stays loaded to the end, otherwise its leaks have no name in the report and the exceptions do not match.
-      - run: LD_PRELOAD="$(ls /usr/lib/x86_64-linux-gnu/libgallium-*.so)" .local/bin-sanitizers/evermore_test /nonexistent
+      - run: LD_PRELOAD="$(ls /usr/lib/x86_64-linux-gnu/libgallium-*.so)" .local/bin-sanitizers/evermore_test .local/no-game
         env:
           # A size from a broken file that is believed must fail at once, not fill the runner.
           ASAN_OPTIONS: verify_asan_link_order=0:max_allocation_size_mb=1024
