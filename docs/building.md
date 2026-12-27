@@ -23,6 +23,8 @@ uv run --no-project python -I tools/check_files.py        # no game files in the
 
 On macOS and Linux `tools/check.sh` takes the place of `check.ps1`.
 
+MSVC has no check for undefined behaviour. The job `sanitizers` in `.github/workflows/platforms.yml` builds with clang on Linux and runs the tests without game data under the address, leak and undefined behaviour sanitizers (`tests/lsan.supp` lists the leaks of system libraries). `tests/test_broken_files.cpp` damages every kind of file the engine reads, with a fixed seed; `EVERMORE_TEST_BROKEN_ROUNDS` sets how often, for long runs. A new file reader gets a case there.
+
 Git hooks live in `.githooks/`. Switch them on in every clone, with the absolute path of the main work tree, so that other work trees have them too: `git config core.hooksPath "<main tree>/.githooks"`.
 
 ## Shared code

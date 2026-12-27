@@ -79,9 +79,12 @@ EVERMORE_TEST(ui_menu_paints_a_4k_window_in_well_under_a_frame) {
     const auto begin = std::chrono::steady_clock::now();
     const Image img = menu.paint(3840, 2160, ui::menu_unit(2160, 1), sample_saves());
     const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - begin).count();
-    // Der Debug-Heap des Leak-Builds (_DEBUG) bremst auf dem CI-Runner auf 135 bis 230 ms; die Grenze von 100 ms
-    // gilt für den Release-Build, der Prüf-Build bekommt das Vierfache.
-#ifdef _DEBUG
+    // The limit of 100 ms is for the release build. The debug heap of the leak build slows drawing down several times,
+    // and under the address sanitizer the time depends on what else the machine does: there the limit only catches a
+    // hang.
+#if defined(__SANITIZE_ADDRESS__)
+    constexpr double kLimitMs = 5000.0;
+#elif defined(_DEBUG)
     constexpr double kLimitMs = 400.0;
 #else
     constexpr double kLimitMs = 100.0;
