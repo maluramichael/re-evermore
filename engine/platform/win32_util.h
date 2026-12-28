@@ -28,6 +28,11 @@ std::wstring exe_dir();
 
 // Wert einer Umgebungsvariable; leer, wenn sie fehlt (oder länger als 32767 Zeichen wäre).
 std::wstring environment_variable(const wchar_t* name);
+#ifndef _WIN32
+// Folder for the program's own data: macOS ~/Library/Application Support, Linux the XDG data folder. Empty without
+// HOME.
+std::wstring user_data_dir();
+#endif
 
 // Datei name im Ordner der Exe (mit dem Pfadtrenner der Plattform).
 std::wstring exe_file(const wchar_t* name);

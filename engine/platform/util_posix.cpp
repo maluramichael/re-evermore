@@ -44,6 +44,21 @@ std::wstring environment_variable(const wchar_t* name) {
     return v ? widen(v) : std::wstring();
 }
 
+std::wstring user_data_dir() {
+#ifndef __APPLE__
+    // XDG Base Directory Specification: a relative or empty value counts as unset.
+    const std::wstring xdg = environment_variable(L"XDG_DATA_HOME");
+    if (xdg.rfind(L'/', 0) == 0) return xdg;
+#endif
+    const std::wstring home = environment_variable(L"HOME");
+    if (home.empty()) return home;
+#ifdef __APPLE__
+    return home + L"/Library/Application Support";
+#else
+    return home + L"/.local/share";
+#endif
+}
+
 std::optional<std::uint64_t> file_bytes(const std::filesystem::path& path) {
     std::error_code ec;
     if (!std::filesystem::is_regular_file(path, ec) || ec) return std::nullopt;

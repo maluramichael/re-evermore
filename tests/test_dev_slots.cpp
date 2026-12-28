@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <cstdio>
+#include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <memory>
@@ -542,3 +543,18 @@ EVERMORE_TEST_DATA(game_slot_load_from_file) {
     std::error_code ec;
     std::filesystem::remove_all(dir, ec);
 }
+
+#ifdef __linux__
+// Outside a work tree the slots are below the XDG data folder, not below the macOS one.
+EVERMORE_TEST(devstate_dir_follows_xdg_on_linux) {
+    const char* const old = std::getenv("XDG_DATA_HOME");
+    const std::string before = old ? old : "";
+    SetEnvironmentVariableA("XDG_DATA_HOME", "/xdg");
+    check(devstate_dir("/no-work-tree") == "/xdg/re-evermore/devstates", "below $XDG_DATA_HOME");
+    SetEnvironmentVariableA("XDG_DATA_HOME", "relative");
+    const std::filesystem::path home = std::getenv("HOME");
+    check(devstate_dir("/no-work-tree") == home / ".local/share/re-evermore/devstates",
+          "without an absolute $XDG_DATA_HOME below ~/.local/share");
+    SetEnvironmentVariableA("XDG_DATA_HOME", old ? before.c_str() : nullptr);
+}
+#endif

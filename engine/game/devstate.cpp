@@ -40,9 +40,7 @@ std::filesystem::path local_appdata() {
         if (SUCCEEDED(SHGetFolderPathW(nullptr, CSIDL_LOCAL_APPDATA, nullptr, SHGFP_TYPE_CURRENT, buf))) v = buf;
     }
 #else
-    // macOS: ~/Library/Application Support, der Ort für Daten des Programms außerhalb des Programmordners.
-    std::wstring v = environment_variable(L"HOME");
-    if (!v.empty()) v += L"/Library/Application Support";
+    const std::wstring v = user_data_dir();
 #endif
     return v.empty() ? std::filesystem::temp_directory_path() : std::filesystem::path(v);
 }
