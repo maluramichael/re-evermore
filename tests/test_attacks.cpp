@@ -149,7 +149,7 @@ private:
 std::vector<int> recorded_sounds(const std::filesystem::path& path, int last) {
     std::vector<int> out;
     std::ifstream in(path);
-    for (std::string line; std::getline(in, line);) {
+    for (std::string line; evermore::test::read_line(in, line);) {
         std::istringstream s(line);
         int frame = 0;
         std::string pc, cmd, p0;
@@ -218,6 +218,19 @@ EVERMORE_TEST_DATA(attacks_of_flyers_match_recording) {
                        8});
 }
 
+namespace {
+
+// Entries in the 30 columns of the message window (BG3 row $14, two high, like tests/test_ring_field.cpp) that are
+// not the empty tile (its number, $8CB1AC).
+int window_entries(const PpuState& ppu) {
+    constexpr std::size_t kRows = 0x1000 + 64 * 20;
+    int n = 0;
+    for (std::size_t at = kRows + 2; at < kRows + 128; at += 2) n += (peek_u16(ppu.vram, at) & 0x03FF) != 0x03FF;
+    return n;
+}
+
+}  // namespace
+
 // The dog defeats the plant of the first recording with its practice ($0B07) one hit short of a level: $8F9787 raises
 // the charge limit and the message comes up at the bottom of the screen, is on screen for 120 passes and goes again.
 // The recording has no level, so this is only compared with the code ($8F97A9, tests/test_built_message.cpp).
@@ -225,8 +238,6 @@ EVERMORE_TEST_DATA(attacks_of_flyers_match_recording) {
 EVERMORE_TEST_DATA(attacks_dog_level_shows_message) {
     constexpr std::size_t kDogPractice = script::kDogPractice, kDogChargeCap = 0x0A9C, kTimer = script::kMessageTimer;
     constexpr std::size_t kWindowState = script::kTextWindows + script::kTextState;
-    // BG3 rows of the window (row $14, two high) in VRAM, like tests/test_ring_field.cpp.
-    static constexpr std::size_t kRows = 0x1000 + 64 * 20, kRowsEnd = kRows + 128;
     auto rom = test::load_europe_rom(rom_dir);
     if (rom.empty()) return skip("no Europe ROM in " + rom_dir);
     const auto dir = test::dump_dir(rom_dir, "EVERMORE_ATTACKS", "attacks") / "plant";
@@ -244,13 +255,7 @@ EVERMORE_TEST_DATA(attacks_dog_level_shows_message) {
     const game::GameData data(std::move(rom), Sram{});
     test::ProbeRun run(data, rec, kJungle, kEntry, {}, wram, base);
     if (!run.playable()) return check(false, "map 56 playable from frame 27340");
-    // Entries of the 30 columns of the window that are not the empty tile (its number, $8CB1AC).
-    const auto used = [&run] {
-        int n = 0;
-        for (std::size_t at = kRows + 2; at < kRowsEnd; at += 2)
-            n += (peek_u16(run.stage().ppu().vram, at) & 0x03FF) != 0x03FF;
-        return n;
-    };
+    const auto used = [&run] { return window_entries(run.stage().ppu()); };
     int shown = 0;
     std::string text;
     const int before = used();
