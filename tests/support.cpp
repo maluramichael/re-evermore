@@ -59,11 +59,17 @@ bool require_dump(const std::filesystem::path& path, const std::string& what) {
     return false;
 }
 
+bool read_line(std::istream& in, std::string& line) {
+    if (!std::getline(in, line)) return false;
+    if (!line.empty() && line.back() == '\r') line.pop_back();
+    return true;
+}
+
 std::vector<SoundCommand> load_port_commands(const std::filesystem::path& path, int from, int end) {
     std::vector<SoundCommand> out;
     std::ifstream in(path);
     std::uint8_t port[4] = {};
-    for (std::string line; std::getline(in, line);) {
+    for (std::string line; evermore::test::read_line(in, line);) {
         int f = 0, p = 0;
         unsigned v = 0;
         if (std::sscanf(line.c_str(), "frame=%d port=%d value=%u", &f, &p, &v) != 3 || p < 0 || p > 3) continue;
@@ -78,7 +84,7 @@ std::vector<SoundCommand> load_port_commands(const std::filesystem::path& path, 
 PassClock PassClock::from_passes(const std::filesystem::path& path) {
     PassClock c;
     std::ifstream in(path);
-    for (std::string line; std::getline(in, line);) {
+    for (std::string line; evermore::test::read_line(in, line);) {
         std::istringstream s(line);
         int f = 0;
         std::string tick;
@@ -88,7 +94,7 @@ PassClock PassClock::from_passes(const std::filesystem::path& path) {
     std::ifstream ops(path.parent_path() / "ops.txt");
     std::uint32_t loading_tick = 0;
     int loading_frame = -1;  // MUSIC, nach dem noch kein Befehl in einem späteren Bild kam
-    for (std::string line; std::getline(ops, line);) {
+    for (std::string line; evermore::test::read_line(ops, line);) {
         std::istringstream s(line);
         int f = 0;
         std::string tick, pc, op;
@@ -110,7 +116,7 @@ PassClock PassClock::from_passes(const std::filesystem::path& path) {
 std::map<int, NmiLine> load_nmi(const std::filesystem::path& path) {
     std::map<int, NmiLine> out;
     std::ifstream in(path);
-    for (std::string line; std::getline(in, line);) {
+    for (std::string line; evermore::test::read_line(in, line);) {
         std::istringstream s(line);
         int f = 0, done = 0, pending = 0;
         std::uint32_t tick = 0;

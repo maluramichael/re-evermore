@@ -57,7 +57,7 @@ bool load_oracle(const std::string& dir, Oracle& o) {
     std::ifstream regs(dir + "/regs.txt");
     if (!regs) return false;
     std::string line;
-    while (std::getline(regs, line)) {
+    while (evermore::test::read_line(regs, line)) {
         std::istringstream in(line);
         int f = 0;
         if (!(in >> f)) continue;
@@ -188,7 +188,7 @@ std::vector<SliceCheckpoint> slice_checkpoints(const std::string& root) {
 std::map<std::uint32_t, int> load_pass_frames(const std::string& path) {
     std::map<std::uint32_t, int> out;
     std::ifstream in(path);
-    for (std::string line; std::getline(in, line);) {
+    for (std::string line; evermore::test::read_line(in, line);) {
         std::istringstream s(line);
         std::uint32_t tick = 0;
         int frames = 0;
@@ -201,7 +201,7 @@ std::map<std::uint32_t, int> load_pass_frames(const std::string& path) {
 std::map<std::uint32_t, std::array<std::uint16_t, 4>> load_rng(const std::string& path) {
     std::map<std::uint32_t, std::array<std::uint16_t, 4>> out;
     std::ifstream in(path);
-    for (std::string line; std::getline(in, line);) {
+    for (std::string line; evermore::test::read_line(in, line);) {
         std::istringstream s(line);
         int frame = 0;
         std::string tick, kv;
@@ -302,7 +302,7 @@ int find_press_tick(const std::string& script_path, int start_frame) {
     const auto pos = static_cast<std::size_t>(3 + 2 * byte);
     const unsigned mask = 1u << (kStartFlag & 7);
     std::ifstream in(script_path);
-    for (std::string line; std::getline(in, line);) {
+    for (std::string line; evermore::test::read_line(in, line);) {
         std::istringstream ls(line);
         int frame = 0;
         std::string tick, kv;

@@ -8,6 +8,7 @@
 
 #include "scene/effects.h"
 #include "script/memory.h"
+#include "support.h"
 
 namespace evermore::test {
 
@@ -24,7 +25,7 @@ constexpr std::string_view kFirstDraws[] = {"8FDBE3", "8FDCCF"};
 
 bool JungleCheck::load(const std::filesystem::path& passes) {
     std::ifstream in(passes);
-    for (std::string line; std::getline(in, line);) {
+    for (std::string line; evermore::test::read_line(in, line);) {
         if (line.find(" m=0038 ") == std::string::npos && line.find(" m=005C ") == std::string::npos) continue;
         const std::size_t at = line.find(" ent=");
         if (at == std::string::npos) continue;
@@ -40,7 +41,7 @@ bool JungleCheck::load(const std::filesystem::path& passes) {
 void JungleCheck::load_rng(const std::filesystem::path& rng) {
     std::ifstream in(rng);
     // Zeilen "Bild PC c=Übertrag w0 w1 w2 w3 s=...": die Wörter beim Aufruf, $0133 zuerst.
-    for (std::string line; std::getline(in, line);) {
+    for (std::string line; evermore::test::read_line(in, line);) {
         std::istringstream fields(line);
         int frame = 0;
         std::string pc, carry;

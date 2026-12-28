@@ -40,7 +40,7 @@ struct TracePass {
 std::vector<TracePass> load_passes(const std::filesystem::path& path) {
     std::vector<TracePass> out;
     std::ifstream in(path);
-    for (std::string line; std::getline(in, line);) {
+    for (std::string line; evermore::test::read_line(in, line);) {
         std::istringstream s(line);
         TracePass p;
         std::string tick, kv;
@@ -368,7 +368,7 @@ using BoltRng = std::map<std::uint32_t, std::array<std::uint16_t, 4>>;
 BoltRng load_bolt_rng(const std::filesystem::path& path) {
     BoltRng out;
     std::ifstream in(path);
-    for (std::string line; std::getline(in, line);) {
+    for (std::string line; evermore::test::read_line(in, line);) {
         std::istringstream s(line);
         int frame = 0;
         std::uint32_t tick = 0;
@@ -403,7 +403,7 @@ void compare_sounds(const std::string& rom_dir, const IntroScene& scene, const e
     };
     std::vector<Cmd> want;
     int port[4] = {};
-    for (std::string line; std::getline(in, line);) {
+    for (std::string line; evermore::test::read_line(in, line);) {
         int frame = 0, p = 0, value = 0;
         if (std::sscanf(line.c_str(), "frame=%d port=%d value=%d", &frame, &p, &value) != 3 || p < 0 || p > 3) continue;
         port[p] = value;

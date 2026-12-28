@@ -52,7 +52,7 @@ std::vector<Segment> load_segments(const std::string& dir) {
     std::ifstream f(dir + "ports.txt");
     std::string line;
     Segment* cur = nullptr;
-    while (std::getline(f, line)) {
+    while (evermore::test::read_line(f, line)) {
         if (line.rfind("entry ", 0) == 0) {
             Segment& s = out.emplace_back();
             s.n = std::atoi(field(line, "n=").c_str());

@@ -86,8 +86,8 @@ std::vector<Hit> load_hits(const std::filesystem::path& path) {
     std::vector<Hit> out;
     std::ifstream in(path);
     std::string line;
-    std::getline(in, line);  // Kopf
-    while (std::getline(in, line)) {
+    evermore::test::read_line(in, line);  // Kopf
+    while (evermore::test::read_line(in, line)) {
         std::istringstream s(line);
         std::array<std::string, 5> cell;
         for (std::string& c : cell) std::getline(s, c, ',');
@@ -102,7 +102,7 @@ std::vector<Hit> load_hits(const std::filesystem::path& path) {
 std::vector<std::pair<int, int>> load_sounds(const std::filesystem::path& path) {
     std::vector<std::pair<int, int>> out;
     std::ifstream in(path);
-    for (std::string line; std::getline(in, line);) {
+    for (std::string line; evermore::test::read_line(in, line);) {
         std::istringstream s(line);
         int frame = 0;
         std::string pc, cmd, p0;

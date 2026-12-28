@@ -137,7 +137,7 @@ struct TraceTick {
 std::vector<TraceTick> load_trace(const std::string& path) {
     std::vector<TraceTick> out;
     std::ifstream in(path);
-    for (std::string line; std::getline(in, line);) {
+    for (std::string line; evermore::test::read_line(in, line);) {
         std::istringstream s(line);
         TraceTick t;
         std::string tick, kv;

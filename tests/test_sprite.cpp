@@ -64,7 +64,7 @@ std::map<int, Checkpoint> checkpoints(const std::filesystem::path& root) {
         if (!it->is_directory() || !std::filesystem::exists(it->path() / "oam.bin")) continue;
         std::ifstream f(state);
         std::string line;
-        while (std::getline(f, line)) {
+        while (evermore::test::read_line(f, line)) {
             const auto at = line.find("\"frame\":");
             if (at == std::string::npos) continue;
             out[std::atoi(line.c_str() + at + 8)] = {it->path().filename().string(), it->path()};
@@ -267,7 +267,7 @@ void compare(const Checkpoint& cp, const Replay& r, Score& score) {
 bool trace_matches_oracle(const std::filesystem::path& trace_path, const std::map<int, Checkpoint>& cps) {
     std::ifstream trace(trace_path);
     std::string line, last_shadow;
-    while (std::getline(trace, line)) {
+    while (evermore::test::read_line(trace, line)) {
         if (line.rfind("H ", 0) == 0) last_shadow = line.substr(2);
         if (line.rfind("f ", 0) != 0) continue;
         const auto it = cps.find(std::atoi(line.c_str() + 2));
@@ -329,7 +329,7 @@ EVERMORE_TEST_DATA(sprite_matches_oracle) {
     int frame = 0, resumed = 0, resumed_ok = 0;
     const Checkpoint* actors_due = nullptr;  // Prüfpunkt, dessen Durchlauf erst im nächsten Bild finalize erreicht
     std::string line;
-    while (std::getline(trace, line)) {
+    while (evermore::test::read_line(trace, line)) {
         if (line.empty()) continue;
         // Der Durchlauf der Hauptschleife reicht bis finalize; ein neuer Bildbeginn (R) heißt, dass der Durchlauf
         // des Abzugs keine Figuren gezeichnet hat.
@@ -425,7 +425,7 @@ EVERMORE_TEST_DATA(sprite_anim_matches_trace) {
     std::string line, first_bad;
     int calls = 0, complete = 0, equal = 0, with_outside = 0, bad_shown = 0, malformed = 0, whole = 0;
     std::map<int, int> stopped;
-    while (std::getline(in, line)) {
+    while (evermore::test::read_line(in, line)) {
         std::istringstream ls(line);
         std::string tag, before, ops, after;
         int frame = 0;

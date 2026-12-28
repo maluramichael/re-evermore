@@ -73,7 +73,7 @@ inline constexpr std::uint16_t kWramSearchBlock = 0x3BC3, kWramSearchPhase = 0x3
 inline std::map<int, IdleSearch> load_idle_search(const std::filesystem::path& path) {
     std::map<int, IdleSearch> out;
     std::ifstream in(path);
-    for (std::string line; std::getline(in, line);) {
+    for (std::string line; evermore::test::read_line(in, line);) {
         std::istringstream fields(line);
         int frame = 0;
         IdleSearch s;

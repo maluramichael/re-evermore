@@ -259,7 +259,7 @@ void compare_game_over(const Recording& rec, int death_frame, int wait_frame, co
     for (const SoundCommand& c : seen.sounds)
         if (c.cmd == 0x28 || c.cmd == 0x1A || c.cmd == 0x1C) mine.push_back({c.cmd, c.p1 == 0x1C ? 0 : c.p0, c.p1});
     std::ifstream in(rec.dir / "snd.txt");
-    for (std::string line; std::getline(in, line);) {
+    for (std::string line; evermore::test::read_line(in, line);) {
         std::istringstream s(line);
         int frame = 0;
         std::string pc, cmd, p0, p1;

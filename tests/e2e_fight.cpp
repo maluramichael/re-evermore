@@ -6,6 +6,7 @@
 #include "core/format.h"
 
 #include "check.h"
+#include "support.h"
 
 namespace evermore::test {
 namespace {
@@ -53,7 +54,7 @@ bool FirstFightCheck::load(const std::filesystem::path& dir) {
     constexpr std::array<FightFrames::Range, 1> kButt = {{{0x1460, 0x146F}}};  // $146A
     if (!frames_.load(dir / "frames.bin", kButt)) return false;
     std::ifstream in(dir / "snd.txt");
-    for (std::string line; std::getline(in, line);) {
+    for (std::string line; evermore::test::read_line(in, line);) {
         std::istringstream s(line);
         int frame = 0;
         std::string pc, cmd, param;

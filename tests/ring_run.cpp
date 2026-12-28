@@ -127,7 +127,7 @@ void RingRun::read_log(const std::filesystem::path& path) {
     std::ifstream in(path);
     std::string line;
     RingPass pending;
-    while (std::getline(in, line)) log_line(line, pending);
+    while (evermore::test::read_line(in, line)) log_line(line, pending);
 }
 
 std::filesystem::path ring_runs_dir(const std::string& rom_dir) {

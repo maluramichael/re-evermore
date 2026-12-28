@@ -35,13 +35,13 @@ std::uint16_t pad_bits(int held) {
 bool read_trace(const std::filesystem::path& path, Trace& out) {
     std::ifstream in(path);
     std::string line;
-    if (!std::getline(in, line)) return false;
+    if (!evermore::test::read_line(in, line)) return false;
     const int held_col = column(line, "held"), inidisp_col = column(line, "inidisp");
     const int boy_x_col = column(line, "boy_x"), boy_y_col = column(line, "boy_y");
     const int cam_x_col = column(line, "cam_x"), cam_y_col = column(line, "cam_y"), rng_col = column(line, "rng");
     if (held_col <= 0 || inidisp_col <= 0 || boy_x_col <= 0 || boy_y_col <= 0 || cam_x_col <= 0 || cam_y_col <= 0)
         return false;
-    while (std::getline(in, line)) {
+    while (evermore::test::read_line(in, line)) {
         std::istringstream s(line);
         std::string cell;
         int frame = -1, held = 0;

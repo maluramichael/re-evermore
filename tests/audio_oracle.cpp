@@ -54,7 +54,7 @@ ApuDump load_apu_dump(const std::string& prefix) {
     read_file(prefix + "dsp.bin", d.dsp);
     std::ifstream f(prefix + "state.txt");
     std::string line;
-    while (std::getline(f, line)) {
+    while (evermore::test::read_line(f, line)) {
         const size_t eq = line.find('=');
         if (eq != std::string::npos) d.state[line.substr(0, eq)] = line.substr(eq + 1);
     }
@@ -89,7 +89,7 @@ std::vector<PortWrite> load_port_log(const std::string& path) {
     std::vector<PortWrite> out;
     std::ifstream f(path);
     std::string line;
-    while (std::getline(f, line))
+    while (evermore::test::read_line(f, line))
         if (const auto w = parse_port_line(line)) out.push_back(*w);
     return out;
 }

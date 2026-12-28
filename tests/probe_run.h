@@ -50,8 +50,8 @@ struct Recording {
         if (!read_trace(dir / "trace.csv", trace) || !frames.load(dir / "frames.bin", kExtra)) return false;
         std::ifstream in(dir / "trace.csv");
         std::string line;
-        std::getline(in, line);  // Kopf, der Takt steht in der letzten Spalte
-        while (std::getline(in, line)) {
+        evermore::test::read_line(in, line);  // Kopf, der Takt steht in der letzten Spalte
+        while (evermore::test::read_line(in, line)) {
             const int frame = std::stoi(line);
             const auto tick = static_cast<std::uint16_t>(std::stoul(line.substr(line.rfind(',') + 1)));
             tick_of[frame] = tick;
@@ -59,7 +59,7 @@ struct Recording {
             last[tick] = frame;
         }
         std::ifstream figures(dir / "figures.txt");
-        for (int frame = 0; std::getline(figures, line);) {
+        for (int frame = 0; evermore::test::read_line(figures, line);) {
             std::istringstream s(line);
             std::string tick, words;
             s >> frame >> tick >> words;

@@ -107,7 +107,7 @@ private:
 std::vector<int> recorded_sounds(const std::filesystem::path& path, int entry, int last) {
     std::vector<int> out;
     std::ifstream in(path);
-    for (std::string line; std::getline(in, line);) {
+    for (std::string line; evermore::test::read_line(in, line);) {
         std::istringstream s(line);
         int frame = 0;
         std::string pc, cmd, p0;

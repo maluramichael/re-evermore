@@ -398,7 +398,7 @@ private:
     // "<Bild> <pc> a= x= y= c= $4C $02 $12 $3E $40 $42 $44 $46 $48 $4A $0EA2"
     void load_events(const std::filesystem::path& path) {
         std::ifstream in(path);
-        for (std::string line; std::getline(in, line);) {
+        for (std::string line; evermore::test::read_line(in, line);) {
             const auto f = fields_of(line);
             if (f.size() < 17) continue;
             events_.push_back({std::stoi(f[0]), f[1], hex16(f[2].substr(2)), hex16(f[4].substr(2)), hex16(f[6]),
@@ -408,7 +408,7 @@ private:
     // "<Bild> <Aufrufer> c=<Übertrag> <$0133> <$0135> <$0137> <$0139> s=..."
     void load_draws(const std::filesystem::path& path) {
         std::ifstream in(path);
-        for (std::string line; std::getline(in, line);) {
+        for (std::string line; evermore::test::read_line(in, line);) {
             const auto f = fields_of(line);
             if (f.size() < 7) continue;
             draws_[{std::stoi(f[0]), f[1]}].push_back(

@@ -97,7 +97,7 @@ bool load_dump(const std::string& dir, NameDump& o) {
     std::ifstream regs(dir + "/regs.txt");
     if (!regs) return false;
     std::string line;
-    while (std::getline(regs, line)) {
+    while (evermore::test::read_line(regs, line)) {
         std::istringstream in(line);
         int f = 0;
         if (!(in >> f)) continue;

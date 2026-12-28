@@ -302,7 +302,7 @@ RunScore replay_run(const std::filesystem::path& dir, game::GameData& data) {
     std::vector<std::uint8_t> wram;
     std::ifstream cp_name(dir / "checkpoint.txt");
     std::string cp;
-    std::getline(cp_name, cp);
+    evermore::test::read_line(cp_name, cp);
     PpuState base;
     bool static_frame = false;
     std::string err;
@@ -365,7 +365,7 @@ int replay_dog(const std::filesystem::path& dir, game::GameData& data, bool each
     std::vector<std::uint8_t> wram, all_blocks;
     std::ifstream cp_name(dir / "checkpoint.txt");
     std::string cp, err;
-    std::getline(cp_name, cp);
+    evermore::test::read_line(cp_name, cp);
     PpuState base;
     bool static_frame = false;
     passes = 0;

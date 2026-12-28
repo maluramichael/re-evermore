@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <cstdint>
 #include <filesystem>
+#include <istream>
 #include <iterator>
 #include <limits>
 #include <map>
@@ -58,6 +59,8 @@ std::filesystem::path intro_trace_dir(const std::string& rom_dir);
 // true, wenn path existiert. Sonst meldet es den laufenden Fall mit skip() als übersprungen (what und Pfad im Text)
 // und gibt false; der Fall kehrt dann zurück: if (!require_dump(p, "PPU-Abzüge")) return;
 bool require_dump(const std::filesystem::path& path, const std::string& what);
+// std::getline for the text files of the recordings: they are written on Windows, whose CR stays elsewhere.
+bool read_line(std::istream& in, std::string& line);
 
 // Kommandos der SNES-CPU an den Tontreiber aus einem Port-Protokoll (Zeilen "frame=F port=P value=V ..."): je
 // Schreibzugriff auf Port 3 eines, mit den zuletzt geschriebenen Ports 0 und 1, für Bilder from bis vor end. Ohne die

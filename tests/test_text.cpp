@@ -19,6 +19,7 @@
 #include "game/game_data.h"
 #include "rom/rom_check.h"
 #include "scene/text_screen_snes.h"
+#include "support.h"
 #include "text/dialogue.h"
 #include "text/font.h"
 #include "text/language.h"
@@ -152,7 +153,7 @@ EVERMORE_TEST_DATA(text_all_match_python) {
     const auto raws = decode_all(rom, decoded);
     int same = 0, lines = 0;
     std::string line;
-    while (std::getline(in, line)) {
+    while (evermore::test::read_line(in, line)) {
         if (!line.empty() && line.back() == '\r') line.pop_back();
         const size_t t1 = line.find('\t'), t2 = line.find('\t', t1 + 1);
         if (t1 == std::string::npos || t2 == std::string::npos) continue;
