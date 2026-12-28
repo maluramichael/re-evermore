@@ -115,7 +115,7 @@ std::vector<re::menu::Entry> menu_entries(const std::vector<const char*>& langua
 int renderer_choice(const std::string& name) {
     if (name == "Direct3D 9") return 0;
     if (name == "GDI") return 1;
-    if (name.rfind("SDL2", 0) == 0) return 2;
+    if (name == "SDL2") return 2;
     return 3;
 }
 

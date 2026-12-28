@@ -226,7 +226,11 @@ void check_renderer_row(const std::string& rom_dir, const std::string& option, c
 }  // namespace
 
 EVERMORE_TEST_DATA(menu_ui_graphics_tab_names_the_gdi_renderer) {
+#ifdef _WIN32
     check_renderer_row(rom_dir, "gdi", "GDI");
+#else
+    check_renderer_row(rom_dir, "gdi", "SDL2");  // the SDL window has one renderer, whatever the option says
+#endif
 }
 
 EVERMORE_TEST_DATA(menu_ui_graphics_tab_names_the_renderer_that_d3d9_ended_up_with) {

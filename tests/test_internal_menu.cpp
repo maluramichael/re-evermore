@@ -102,7 +102,7 @@ EVERMORE_TEST(ui_menu_unit_follows_the_window_height_and_the_ui_scale) {
 
 EVERMORE_TEST(ui_menu_renderer_row_is_locked_and_named_in_every_label_table) {
     check(debug::renderer_choice("Direct3D 9") == 0 && debug::renderer_choice("GDI") == 1 &&
-              debug::renderer_choice("SDL2 (anvil)") == 2 && debug::renderer_choice("none") == 3,
+              debug::renderer_choice("SDL2") == 2 && debug::renderer_choice("none") == 3,
           "Namen des Fensters zu Werten der Zeile");
     re::menu::Hooks hooks;
     hooks.label = [](std::string_view id) { return debug::menu_label(id); };

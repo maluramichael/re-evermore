@@ -55,7 +55,7 @@ void Window::close() {
 }
 
 std::string Window::renderer() const {
-    return "SDL2 (anvil)";
+    return "SDL2";
 }
 
 bool Window::modes_allowed() const {
