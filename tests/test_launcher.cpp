@@ -20,10 +20,13 @@
 
 #include "check.h"
 #include "core/utf8.h"
+#include "debug/menu_entries.h"
 #include "evermore_launcher.h"
+#include "game/input.h"
 #include "options.h"
 #include "platform/ini.h"
 #include "re/launcher/command.h"
+#include "re/menu.h"
 
 using namespace evermore;
 using namespace re::launcher;
@@ -218,6 +221,21 @@ EVERMORE_TEST(launcher_shares_the_menu_key_and_the_buttons_with_the_game) {
     check(rig.launcher.save(), "save");
     check(content(rig.dir / "evermore.ini") == "[display]\r\nmode=window\r\n[keys]\r\nmenu=F4\r\na=K\r\nb=J,Space\r\n",
           "written where the engine reads it: " + content(rig.dir / "evermore.ini"));
+}
+
+EVERMORE_TEST(launcher_starts_with_the_key_chosen_in_the_menu_of_the_game) {
+    // Change and save through the store of the menu (MenuUi::apply), then build the launcher's engine command line.
+    const std::filesystem::path file = std::filesystem::temp_directory_path() / "re-evermore-test-menu-to-launcher.ini";
+    std::filesystem::remove(file);
+    re::menu::Hooks hooks;
+    hooks.key_name = [](int vk) { return game::key_name(vk); };
+    hooks.key_code = [](std::string_view name) { return game::key_code(name); };
+    re::menu::Menu menu(debug::menu_entries(), hooks);
+    menu.set("menu_key", VK_F11);
+    menu.save(debug::ini_store(file.wstring()));
+    Rig rig("[launcher]\r\nmenu_key=F9\r\n", content(file));
+    check(rig.engine().menu_key == "F11", "the key chosen in the game: " + rig.engine().menu_key);
+    std::filesystem::remove(file);
 }
 
 EVERMORE_TEST(launcher_passes_developer_switches_and_stores_none_of_the_once_ones) {
