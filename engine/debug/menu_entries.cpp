@@ -39,7 +39,7 @@ constexpr Label kLabels[] = {
     {"controls", "Controls"},
     {"language", "Language"},
     {"developer", "Developer"},
-    {"teleporter", "Teleporter"},
+    {"teleporter", "Cheats"},
     {"teleport_map", "Map"},
     {"teleport_kit", "Equipment"},
     {"teleport_go", "Teleport"},

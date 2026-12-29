@@ -25,7 +25,7 @@ struct MenuStart {
     int ui_scale = 1;
     int logic_hz = 60;  // frames per second the performance display measures against
     bool integer_scale = true, black_borders = false, god_mode = false;
-    bool developer = false;  // cheats: tabs Teleporter and Developer
+    bool developer = false;  // cheats: tabs Cheats and Developer
     // Das Menü öffnet nie im Hintergrundmodus (HANDBUCH.md Abschnitte 18 und 30); nur Tests heben das auf.
     bool allow_in_background = false;
     int menu_key = debug::kDefaultMenuKey;
@@ -73,7 +73,7 @@ private:
     bool wide_ = false, hud_edges_ = true;
     int ui_scale_ = 1;
     Image overlay_;
-    Image preview_;  // the map chosen on the tab Teleporter
+    Image preview_;  // the map chosen on the tab Cheats
     int preview_map_ = -1;
     std::string overlay_state_;  // wovon overlay_ gezeichnet ist; gleich: nicht neu zeichnen
     std::string paint_state(Size client, int unit) const;

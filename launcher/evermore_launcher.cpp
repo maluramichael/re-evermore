@@ -108,8 +108,8 @@ void add_game_page(Model& model) {
     setting(model, Kind::Choice, {"game", "-hz", "Logic rate", "hz"})
         .with_choices({{"0", "60 Hz", "60"}, {"1", "50 Hz (like the European original)", "50"}})
         .with_default("0");
-    flag(model, {"game", "-cheats", "Cheats for testers", "cheats"}, "0")
-        .with_help("F10 then has the tabs Teleporter (into any map) and Developer.");
+    flag(model, {"game", "-cheats", "Cheats", "cheats"}, "0")
+        .with_help("F10 then has the tabs Cheats (teleport into any map) and Developer.");
 }
 
 void add_picture_page(Model& model) {

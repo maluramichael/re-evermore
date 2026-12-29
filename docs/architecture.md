@@ -155,12 +155,12 @@ Whoever adds a module, moves code between layers or adds a setting updates this 
 callback pair (unknown keys stay), labels through a language callback, drawing only through `Canvas` callbacks in
 virtual pixels with a scale. It never opens when `set_allowed(false)` (background mode, autopilot). It comes from
 [anvil](https://github.com/maluramichael/anvil) (fetched by CMake on a fixed tag, never changed here). `set_developer` follows the
-cheats switch (`-cheats on`, launcher "Cheats for testers"): without it there are settings and saves only. `engine/debug/menu_entries.*` is evermore's table (what `evermore.ini` reads today) and its ini store.
+cheats switch (`-cheats on`, launcher "Cheats"): without it there are settings and saves only. `engine/debug/menu_entries.*` is evermore's table (what `evermore.ini` reads today) and its ini store.
 F10 (changeable: `[keys] menu`, `-menukey`, launcher page Controls) and Esc open the slot menu; loading is F9 only.
 
 The look (#3769) is a separate layer in window resolution, not part of the game picture: `ui/internal_menu` paints a
 small centred panel with tabs on top (Spielstände with the nine slots and preview, then Graphics, Controls, Language,
-and with cheats Teleporter and Developer) into an `Image` with alpha, using `ui/text_painter` (system font through GDI, scaled with the HUD/UI size).
+and with cheats on also Cheats and Developer) into an `Image` with alpha, using `ui/text_painter` (system font through GDI, scaled with the HUD/UI size).
 `game/menu_ui` glues it to the game: it reads the keys before `Game::update`, applies changed settings (display
 mode, borders, integer scale, widescreen, HUD position, UI size, menu key, developer switches) and writes them to
 `launcher.ini` and `evermore.ini`, and hands the layer to `Window::present(image, overlay)`, which blends it in the

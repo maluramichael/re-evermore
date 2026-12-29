@@ -24,11 +24,11 @@ German, French or Spanish: put that release's ROM into the same folder as the Eu
 
 Arrows = D-pad, W = X, A = Y, S = B, D = A, Q/E = L/R, Enter = Start, Backspace = Select (changeable in the launcher or `evermore.ini`). A gamepad works too.
 
-F1 overlay, P pause, Tab fast forward, + and - speed, F5 save and F9 load into the selected slot (1 to 9). Esc or F10 (changeable: `[keys] menu` in `evermore.ini`, `-menukey`, launcher page Controls) opens the internal menu: a small panel with tabs (Saves with the nine slots and preview pictures, Graphics, Controls, Language, and with cheats on Teleporter and Developer). Settings apply at once. Ctrl+F11 switches the performance display (frames per second and frame time): small, detailed, off. It is off by default; level and corner are also on the Graphics tab, in the launcher (page Picture) and in `evermore.ini` (`[display] performance_display = off|small|detailed`, `performance_corner = top_left|top_right|bottom_left|bottom_right`). It is drawn on the window only, never into screenshots or recordings.
+F1 overlay, P pause, Tab fast forward, + and - speed, F5 save and F9 load into the selected slot (1 to 9). Esc or F10 (changeable: `[keys] menu` in `evermore.ini`, `-menukey`, launcher page Controls) opens the internal menu: a small panel with tabs (Saves with the nine slots and preview pictures, Graphics, Controls, Language, and with cheats on Cheats and Developer). Settings apply at once. Ctrl+F11 switches the performance display (frames per second and frame time): small, detailed, off. It is off by default; level and corner are also on the Graphics tab, in the launcher (page Picture) and in `evermore.ini` (`[display] performance_display = off|small|detailed`, `performance_corner = top_left|top_right|bottom_left|bottom_right`). It is drawn on the window only, never into screenshots or recordings.
 
-## Teleporter for testers
+## Cheats
 
-Switch on "Cheats for testers" on the launcher's Game page (or start with `-cheats on`). Then press F10, in the title menu or while playing, and go to the tab Teleporter:
+Switch on "Cheats" on the launcher's Game page (or start with `-cheats on`). Then press F10, in the title menu or while playing, and go to the tab Cheats:
 
 1. **Map:** type the number (0 to 126) and press Enter, or step with Left and Right. The picture below shows the map.
 2. **Equipment:** "As carried" takes along what you have in the running game, "As in a new game" starts fresh, "Everything" gives every weapon, formula, ingredient, item and piece of gear, and money.

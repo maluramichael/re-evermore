@@ -102,7 +102,7 @@ struct Rig {
         return m.rows()[static_cast<std::size_t>(m.row())]->id;
     }
     std::vector<std::string> tabs() const { return menu->internal().settings().tabs(); }
-    // Tab until the tab Teleporter is chosen.
+    // Tab until the tab Cheats is chosen.
     bool to_teleporter() const {
         for (int i = 0; i < 8; ++i) {
             const re::menu::Menu& m = menu->internal().settings();
@@ -130,7 +130,7 @@ struct Rig {
 void jump(Rig& r, int map, int kit, const std::filesystem::path& picture = {}) {
     r.tap(VK_F10);
     check(r.open(), "F10 opens the menu");
-    check(r.to_teleporter(), "there is a tab Teleporter");
+    check(r.to_teleporter(), "there is a tab Cheats");
     // The menu reopens on the row it was closed on.
     for (int i = 0; i < 3 && r.selected() != "teleport_map"; ++i) r.tap(VK_DOWN);
     for (const char c : std::to_string(map)) r.tap(c);

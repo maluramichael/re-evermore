@@ -31,7 +31,7 @@ The video is a longplay of the US release without commentary; the engine plays t
 
 Most of the village and everything after it is not built yet. The current release plays the same parts as the source code on `master`.
 
-To see a later part of the game, switch on "Cheats for testers" and use the [teleporter](manual.md#teleporter-for-testers) (F10). Reports from there are welcome too; say that you jumped.
+To see a later part of the game, switch on "Cheats" and use the [teleporter](manual.md#cheats) (F10). Reports from there are welcome too; say that you jumped.
 
 ## What to look at
 

@@ -43,7 +43,7 @@ evermore.exe -rom <file> -load 2                                          # star
 evermore.exe -rom <file> -load <path to slot file> -speed 8              # start from a slot file, 8 times the speed
 evermore.exe -rom <file> -start 72-erste-spielbare-karte                  # start at a checkpoint of the oracle recordings
 evermore.exe -background -quit 2                                          # unattended run: never takes focus
-evermore.exe -rom <file> -cheats on                                       # F10 menu with the tabs Teleporter and Developer
+evermore.exe -rom <file> -cheats on                                       # F10 menu with the tabs Cheats and Developer
 ```
 
 In background mode the F10 menu stays shut; a test opens it with the environment variable `EVERMORE_MENU_TEST` set.
