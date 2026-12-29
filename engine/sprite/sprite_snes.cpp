@@ -78,12 +78,6 @@ void SpriteSnes::write_shadow(std::size_t at, evermore::span<const std::uint8_t>
     for (std::size_t i = 0; i < bytes.size() && at + i < kOamSize; ++i)
         set(static_cast<std::uint32_t>(kShadow + at + i), bytes[i]);
 }
-std::uint16_t SpriteSnes::small_slot_block(int slot) const {
-    return read_u16(mem_, kSmall.slot_block - kMemBase + 2 * static_cast<std::size_t>(slot));
-}
-std::uint16_t SpriteSnes::large_slot_block(int slot) const {
-    return read_u16(mem_, kLarge.slot_block - kMemBase + 2 * static_cast<std::size_t>(slot));
-}
 
 // --- Listen ------------------------------------------------------------------------------------------------------
 

@@ -70,8 +70,6 @@ public:
 
     // OAM-Schatten $7EAC42 und die Belegung (für Prüfungen).
     evermore::span<const std::uint8_t> shadow() const;
-    std::uint16_t small_slot_block(int slot) const;
-    std::uint16_t large_slot_block(int slot) const;
     // Zugriffe auf WRAM außerhalb des nachgebildeten Bereichs (große Blocknummern, Überläufe) und ROM-Lesungen
     // außerhalb der ROM; sollte 0 bleiben.
     int stray_accesses() const { return stray_ + rom_.misses(); }

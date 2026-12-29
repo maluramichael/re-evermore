@@ -93,10 +93,6 @@ std::uint16_t FieldActors::camera_y(Bytes wram) {
     return w(wram, kWramView + 2);
 }
 
-std::uint16_t FieldActors::camera_frac(Bytes wram) {
-    return w(wram, kWramCamFrac);
-}
-
 std::vector<Actor> FieldActors::actors(Bytes wram) {
     std::vector<Actor> out;
     const std::uint16_t prio = w(wram, kWramPrioFlag);

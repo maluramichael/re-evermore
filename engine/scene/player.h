@@ -185,7 +185,6 @@ public:
     // Field), Figuren in Kettenfolge für die Anzeigeliste, Lage der Ebenen und die HUD-Figur.
     static std::uint16_t camera_x(Bytes wram);
     static std::uint16_t camera_y(Bytes wram);
-    static std::uint16_t camera_frac(Bytes wram);
     static std::vector<Actor> actors(Bytes wram);
     static ActorView view(Bytes wram);
     // Junge, dann Hund.

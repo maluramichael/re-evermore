@@ -92,11 +92,6 @@ public:
     void sync(const Field& field);
     // Andere BG-Farben (Ringmenü: abgedunkelt und zurück) ab Farbe first in die CGRAM-Warteschlange.
     void queue_colors(int first, evermore::span<const std::uint16_t> colors);
-    // Scrollregister wie im NMI aus den Schatten übernehmen (vor den Takten des Bildes aufrufen): write() zeigt dann
-    // den Stand vom Bildanfang, passend zu den Tilemaps, die das Nachladen des Vorbilds im NMI geschrieben hat. Ohne
-    // Aufruf zeigt write() den Stand nach den Takten (Titel, Vorspann). Geprüft mit der Spielerfigur
-    // (tests/test_movement.cpp).
-    void latch_scroll(const Field& field);
 
     // VRAM ($0000-$0FFF Tilemaps, $4000-$BFFF Zeichen), CGRAM 16-127 und die BG-Register; mit HUD dazu dessen
     // Zeichen, CGRAM 8-15, die Kasten-Einträge der BG3-Tilemap und BG3 auf dem Hauptschirm. Den Rest von BG3
@@ -147,7 +142,6 @@ private:
     std::vector<std::uint8_t> shown_frame_;                   // Animationsbild je Kanal, das zuletzt in VRAM ging
     std::array<std::uint16_t, 256> synced_colors_{};
     std::optional<HudAssets> hud_assets_;
-    std::optional<std::array<std::uint16_t, 4>> latched_scroll_;  // BG1 hofs, vofs, BG2 hofs, vofs
 };
 
 }  // namespace evermore
