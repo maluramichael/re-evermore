@@ -18,13 +18,20 @@ Bring your own ROM of the game, the engine does the rest.
 
 </div>
 
+> [!WARNING]
+> **Brand new and barely tested.** We are pushing hard to get this playable, so expect bugs, crashes and things that feel wrong.
+>
+> **How far can you play?** The opening: intro, first fight, escape pod, the jungle and into the first village, where you can save and name the dog. That is where it ends for now, most of the village and everything after it is not built yet.
+>
+> **We need testers and helpers.** [Play a bit and tell us what breaks](docs/testing.md), or come and say hi on [Discord](https://malura.de/go/discord?ref=re-evermore).
+
 ## Testers wanted
 
 Do you remember how Secret of Evermore felt? Play the opening next to the original and tell us what is off: how the boy and the dog move, damage and timing, the music, or the texts in your language. You need your own ROM of the game, no code. [How to help with testing](docs/testing.md)
 
 ## What you get
 
-- **The opening, playable**: logo, title, name entry and intro, the first fight, the flight in the escape pod, the jungle and the first village with saving.
+- **The opening, playable**: from the logo and the title screen to the first village.
 - **Faithful**: the intro up to the first playable map runs frame for frame like the original, checked against recordings of it.
 - **Four languages**: English from the Europe ROM, German, French and Spanish when that release's ROM lies beside it.
 - **Modern screens**: widescreen, window or fullscreen, sharp whole-number scaling.
@@ -39,7 +46,7 @@ Do you remember how Secret of Evermore felt? Play the opening next to the origin
 ![Progress](docs/progress.svg)
 <!-- status:end -->
 
-This is an early version: the game ends for now in the first village, most of which is not built yet. Still missing are the four worlds beyond the opening, bosses, alchemy and shops. The engine draws all 127 maps of the game from your ROM.
+The numbers count features with a passing test, not how close the game feels to the original. Bosses, alchemy and shops are among the things still missing. The engine draws all 127 maps of the game from your ROM.
 
 ## Screenshots
 
@@ -92,7 +99,7 @@ The pictures are from the engine itself and show data of the original game.
 2. Choose your ROM file of the Europe release.
 3. Start the launcher and press Play.
 
-It is made for Windows XP SP3 and later, a real XP machine has not been tried yet. Windows SmartScreen may warn about the unsigned file: "More info", then "Run anyway". Everything else is in the [manual](docs/manual.md). Bugs, questions, ideas: come to the [Discord](https://malura.de/go/discord?ref=re-evermore).
+It is made for Windows XP SP3 and later, a real XP machine has not been tried yet. Windows SmartScreen may warn about the unsigned file: "More info", then "Run anyway". Everything else is in the [manual](docs/manual.md).
 
 ## Documentation
 
