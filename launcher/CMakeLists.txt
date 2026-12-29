@@ -13,6 +13,6 @@ set_target_properties(re_evermore_launcher PROPERTIES OUTPUT_NAME re-evermore-la
 if(WIN32)
   set_target_properties(re_evermore_launcher PROPERTIES LINK_FLAGS "/SUBSYSTEM:WINDOWS,5.01 /MANIFEST:NO")
 endif()
-# Already named in the .rc: Ninja (tools/check.ps1) would embed the manifest twice (CVT1100).
+# Already named in the .rc: Ninja (tools/check.py) would embed the manifest twice (CVT1100).
 set_source_files_properties(launcher.manifest PROPERTIES HEADER_FILE_ONLY ON)
 target_link_libraries(re_evermore_launcher PRIVATE evermore_launcher_model)

@@ -2,7 +2,7 @@
 if(WIN32)
   add_executable(evermore WIN32 main.cpp options.cpp options.h evermore.rc evermore.manifest)
   set_target_properties(evermore PROPERTIES LINK_FLAGS "/SUBSYSTEM:WINDOWS,5.01 /LARGEADDRESSAWARE /MANIFEST:NO /ENTRY:wWinMainCRTStartup")
-  # Steht schon in der .rc: Ninja (tools/check.ps1) bettete das Manifest sonst doppelt ein (CVT1100).
+  # Steht schon in der .rc: Ninja (tools/check.py) bettete das Manifest sonst doppelt ein (CVT1100).
   set_source_files_properties(evermore.manifest PROPERTIES HEADER_FILE_ONLY ON)
 else()
   add_executable(evermore main.cpp options.cpp options.h)

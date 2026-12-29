@@ -1,12 +1,12 @@
-# re-evermore: eigene Engine für Secret of Evermore (SNES). Bauen: pwsh -File tools/build.ps1
+# re-evermore: eigene Engine für Secret of Evermore (SNES). Bauen: uv run --no-project python -I tools/build.py
 # Windows XP SP3 (32 Bit) und alles danach: Visual Studio 2022 mit Toolset v141_xp, Win32, C++17, statische Runtime
-# (Karte #3944, HANDBUCH.md Abschnitt 1). Die Prüf-Builds von tools/check.ps1 (RE_CHECK) laufen mit v143 und x64.
+# (Karte #3944, HANDBUCH.md Abschnitt 1). Die Prüf-Builds von tools/check.py (RE_CHECK) laufen mit v143 und x64.
 # macOS (Apple Silicon): nativ mit clang und SDL2 über anvil::sdl, sh tools/build-mac.sh (docs/macos.md).
 cmake_minimum_required(VERSION 3.20)
 project(evermore LANGUAGES CXX)
 
 if(WIN32 AND (NOT MSVC OR (NOT RE_CHECK AND (NOT CMAKE_GENERATOR_TOOLSET STREQUAL "v141_xp" OR NOT CMAKE_SIZEOF_VOID_P EQUAL 4))))
-  message(FATAL_ERROR "Nur mit Visual Studio 2022, -A Win32 -T v141_xp konfigurieren (tools/build.ps1)")
+  message(FATAL_ERROR "Nur mit Visual Studio 2022, -A Win32 -T v141_xp konfigurieren (tools/build.py)")
 endif()
 
 set(CMAKE_CXX_STANDARD 17)
@@ -29,9 +29,9 @@ else()
   add_compile_options(-ffp-contract=off)
 endif()
 
-set(EVERMORE_VERSION "dev" CACHE STRING "Versionsnummer in Engine, Setup und Apps-Eintrag (tools/build.ps1 -Version)")
+set(EVERMORE_VERSION "dev" CACHE STRING "Versionsnummer in Engine, Setup und Apps-Eintrag (tools/build.py --version)")
 
-# Prüf-Builds von tools/check.ps1 (RE_CHECK): nach den eigenen Einstellungen, weil sie die Runtime überschreiben.
+# Prüf-Builds von tools/check.py (RE_CHECK): nach den eigenen Einstellungen, weil sie die Runtime überschreiben.
 include(cmake/ReCheck.cmake)
 # /MP nur im normalen Build: die Prüf-Builds verteilt Ninja selbst, und clang-tidy meldet den Schalter in jeder Datei.
 if(MSVC AND NOT RE_CHECK)

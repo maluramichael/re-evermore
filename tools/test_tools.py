@@ -1,0 +1,137 @@
+"""Tests of the logic in the tools:
+
+    uv run --no-project python -I tools/test_tools.py               (with "--with pillow" also the icon)
+"""
+from __future__ import annotations
+
+import contextlib
+import importlib
+import io
+import os
+import re
+import struct
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
+from pathlib import Path
+from unittest import mock
+
+TOOLS = Path(__file__).resolve().parent
+sys.path.insert(0, str(TOOLS))
+import build
+import build_setup
+import check
+import check_names
+import desktop_link
+import machine
+import release
+
+try_tool = importlib.import_module("try")  # "try" is a keyword
+
+try:
+    import make_icon
+except ImportError:  # no pillow
+    make_icon = None
+
+
+class Machine(unittest.TestCase):
+    @unittest.skipUnless(machine.WINDOWS, "named mutexes")
+    def test_a_taken_mutex_stops_after_the_limit_and_a_killed_holder_frees_it(self):
+        name = f"re-test-slot-{os.getpid()}"
+        hold = (f"import sys, time; sys.path.insert(0, {str(TOOLS)!r}); import machine\n"
+                f"with machine.mutex(({name!r},), 10, 'busy'): print('held', flush=True); time.sleep(60)")
+        with subprocess.Popen([sys.executable, "-c", hold], stdout=subprocess.PIPE, encoding="utf-8") as holder:
+            self.assertEqual(holder.stdout.readline().strip(), "held")
+            begin = time.monotonic()
+            with self.assertRaisesRegex(SystemExit, "busy"), machine.mutex((name,), 1.5, "busy"):
+                pass
+            self.assertLess(time.monotonic() - begin, 5)
+            holder.kill()
+            holder.wait()
+        with machine.mutex((name,), 5, "busy"):  # abandoned: ours
+            pass
+
+
+class Check(unittest.TestCase):
+    def test_steps(self):
+        self.assertEqual(check.options([]).steps, ["format", "tidy", "asan", "linux"])
+        self.assertEqual(check.options(["--full"]).steps, list(check.STEPS))
+        self.assertEqual(check.options(["--only", "format,tidy"]).steps, ["format", "tidy"])
+        self.assertEqual(check.options(["--fix"]).steps, ["format"])
+        with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+            check.options(["--only", "test"])
+
+    def test_leaks(self):
+        self.assertEqual(check.leak_problem("leaks: 0 bytes in 3 measurements\n"), "")
+        self.assertIn("5 bytes", check.leak_problem("leaks: 5 bytes in 3 measurements\n"))
+        self.assertIn("nothing", check.leak_problem("all tests passed\n"))
+
+    def test_check_sh_and_sauber_can_read_the_settings(self):
+        text = (TOOLS / "check.py").read_text(encoding="utf-8")
+        for name in ("ARCH", "FOLDERS", "EXTENSIONS", "TEST_EXE", "BACKGROUND_ENV", "TIDY_SKIP"):
+            self.assertRegex(text, rf'(?m)^{name} = "', name)
+
+    def test_one_build_lock_for_build_and_check(self):
+        self.assertEqual(build.BUILD_LOCK, check.BUILD_LOCK)
+
+
+class Names(unittest.TestCase):
+    def test_the_same_name_in_two_headers_stops(self):
+        with tempfile.TemporaryDirectory() as folder, contextlib.redirect_stdout(io.StringIO()) as out:
+            (Path(folder) / "engine").mkdir()
+            (Path(folder) / "engine/a.h").write_text("namespace a {\nstruct Vertex {\n}  // namespace a\n", encoding="utf-8")
+            check_names.main(Path(folder))
+            (Path(folder) / "engine/b.h").write_text("namespace a {\nclass Vertex : Base {\n", encoding="utf-8")
+            with self.assertRaises(SystemExit):
+                check_names.main(Path(folder))
+        self.assertIn("a::Vertex: engine/a.h, engine/b.h", out.getvalue())
+
+
+class Release(unittest.TestCase):
+    def test_the_github_address_of_origin(self):
+        urls = "git@host:me/game.git\nhttps://github.com/me/game.git"
+        self.assertEqual(release.github_slug(urls), "me/game")
+        self.assertEqual(release.github_slug("git@github.com:me/game"), "me/game")
+        self.assertEqual(release.github_slug("git@host:me/game.git"), "")
+
+    def test_a_wrong_version_stops_before_git(self):
+        with mock.patch.object(release, "git") as git, self.assertRaisesRegex(SystemExit, "0.3.0"):
+            release.main(["--version", "v1"])
+        git.assert_not_called()
+
+
+class Try(unittest.TestCase):
+    def test_every_spot_of_the_list(self):
+        known = try_tool.spots((TOOLS / "try.txt").read_text(encoding="utf-8-sig"))
+        self.assertTrue(known)
+        for name, (description, switches) in known.items():
+            self.assertTrue(re.fullmatch(r"\S+", name) and description, name)  # a spot may have no switches
+        self.assertEqual(try_tool.spots("# c\n\na | text | -room 1  -wide off\n"), {"a": ("text", ["-room", "1", "-wide", "off"])})
+
+
+class Windows(unittest.TestCase):
+    def test_elsewhere_the_windows_tools_say_so(self):
+        with mock.patch.object(machine, "WINDOWS", False):
+            for tool in (build.main, build_setup.main, desktop_link.main, try_tool.main):
+                with self.assertRaisesRegex(SystemExit, "(?i)windows"):
+                    tool([])
+
+
+@unittest.skipUnless(make_icon, "needs pillow")
+class Icon(unittest.TestCase):
+    def test_ico_has_all_sizes_as_bmp(self):
+        from PIL import Image
+        frames = [Image.new("RGBA", (size, size), (1, 2, 3, 255)) for size in make_icon.SIZES]
+        data = make_icon.ico(frames)
+        self.assertEqual(struct.unpack_from("<HHH", data), (0, 1, 5))
+        for i, size in enumerate(make_icon.SIZES):
+            width, *_, length, offset = struct.unpack_from("<BBBBHHII", data, 6 + 16 * i)
+            self.assertEqual(width, size % 256)
+            self.assertEqual(struct.unpack_from("<Iii", data, offset), (40, size, 2 * size))
+            self.assertEqual(length, 40 + size * size * 4 + (size + 31) // 32 * 4 * size)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -2,7 +2,7 @@
 // Minimaler Testrahmen nach re-sacredgold tests/check.h: Jede tests/test_*.cpp registriert Fälle mit
 // EVERMORE_TEST(name) { ... } und prüft mit check(bedingung, text). Fälle bekommen den ROM-Ordner als Argument.
 // EVERMORE_TEST_DATA(name) für Fälle, die die ROM brauchen: ohne <rom-ordner>/Secret of Evermore (Europe).sfc
-// (GitHub-Build, tools/build-setup.ps1) werden sie übersprungen und als "skipped" gemeldet, nicht als bestanden.
+// (GitHub-Build, tools/build_setup.py) werden sie übersprungen und als "skipped" gemeldet, nicht als bestanden.
 #include <string>
 #include <vector>
 
@@ -38,7 +38,7 @@ void skip(const std::string& why);
 // die Zahl selbst nachgewiesen hat.
 void progress(const std::string& key, long long done, long long total);
 
-// Ordner, in dem evermore_test.exe liegt (dort liegt nach tools/build.ps1 auch evermore.exe).
+// Ordner, in dem evermore_test.exe liegt (dort liegt nach tools/build.py auch evermore.exe).
 std::string exe_dir();
 
 }  // namespace evermore::test

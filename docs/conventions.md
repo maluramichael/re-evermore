@@ -25,10 +25,10 @@ Vorgabe vom 06.12.2026: Der Code soll so sauber wie möglich sein und den üblic
 
 ## Form
 
-- Formatierung: `.clang-format`, prüfen mit `pwsh -File tools/check.ps1 -Only format`, formatieren mit `-Fix` (alle Dateien). Immer clang-format aus Visual Studio 2022, nie aus dem PATH. Neue und geänderte Dateien vor dem Commit formatieren.
-- Prüfsystem: `pwsh -File tools/check.ps1` (Format, clang-tidy über die gegen `origin/master` geänderten Dateien, Tests mit AddressSanitizer ohne Spieldaten) läuft auch im Pre-Push-Hook; `-Full` prüft mit Spieldaten. Gemeinsamer Code kommt aus anvil (FetchContent, fester Tag in `CMakeLists.txt`) und wird nie hier geändert.
+- Formatierung: `.clang-format`, prüfen mit `uv run --no-project python -I tools/check.py --only format`, formatieren mit `--fix` (alle Dateien). Immer clang-format aus Visual Studio 2022, nie aus dem PATH. Neue und geänderte Dateien vor dem Commit formatieren.
+- Prüfsystem: `uv run --no-project python -I tools/check.py` (Format, clang-tidy über die gegen `origin/master` geänderten Dateien, Tests mit AddressSanitizer ohne Spieldaten) läuft auch im Pre-Push-Hook; `--full` prüft mit Spieldaten. Gemeinsamer Code kommt aus anvil (FetchContent, fester Tag in `CMakeLists.txt`) und wird nie hier geändert.
 - Neue Kommentare, Commit-Texte und neue Doku englisch (vorhandene deutsche Texte werden erst beim Umschreiben übersetzt), keine Em-Dashes (U+2014). Sie sagen, warum etwas so ist und woher es kommt (Adresse, Abzug, Quelle), nicht, was die nächste Zeile tut.
-- Doppelte Typnamen zwischen Modulen prüft `tools/check-names.ps1` (läuft in `build.ps1`).
+- Doppelte Typnamen zwischen Modulen prüft `tools/check_names.py` (läuft in `build.py`).
 
 ## Tests
 

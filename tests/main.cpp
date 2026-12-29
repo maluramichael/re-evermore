@@ -215,7 +215,7 @@ int main(int argc, char** argv) {
         const CaseWatchdog watchdog(limit);
 #endif
         const int before = g_failures;
-        // Im Leck-Build (tools/check.ps1 -Only leak) läuft jeder Fall zweimal: er muss wiederholbar sein.
+        // Im Leck-Build (tools/check.py --only leak) läuft jeder Fall zweimal: er muss wiederholbar sein.
         const long long leaked = re::leaked_bytes([&] {
             g_skip = false;
             try {

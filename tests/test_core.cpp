@@ -31,7 +31,7 @@ EVERMORE_TEST(core_sha1_vectors) {
 }
 
 EVERMORE_TEST(core_background_env) {
-    // Der Test läuft selbst im Hintergrundmodus (tools/build.ps1); Zustand merken und am Ende zurücksetzen.
+    // Der Test läuft selbst im Hintergrundmodus (tools/build.py); Zustand merken und am Ende zurücksetzen.
     const bool before = background_mode();
     set_background_mode(false);
     check(!background_mode(), "aus nach set_background_mode(false)");

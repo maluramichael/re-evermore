@@ -391,7 +391,7 @@ EVERMORE_TEST(game_devstate_limit_and_load_time) {
 
 EVERMORE_TEST(game_devstate_dir) {
     std::error_code ec;
-    // Das Testprogramm liegt nach tools/build.ps1 in <arbeitsbaum>/.local/bin: dann .local/devstates daneben.
+    // Das Testprogramm liegt nach tools/build.py in <arbeitsbaum>/.local/bin: dann .local/devstates daneben.
     const std::filesystem::path exe = evermore::test::exe_dir();
     const auto found = devstate_dir(exe);
     if (exe.parent_path().filename() == ".local")

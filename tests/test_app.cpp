@@ -26,7 +26,7 @@ namespace {
 
 constexpr char kUsaRomName[] = "Secret of Evermore (USA).sfc";
 
-// Programm neben evermore_test.exe (tools/build.ps1 legt alle Exe in .local/bin).
+// Programm neben evermore_test.exe (tools/build.py legt alle Exe in .local/bin).
 std::wstring sibling_exe(const wchar_t* name) {
     return (std::filesystem::path(evermore::test::exe_dir()) / name).wstring();
 }

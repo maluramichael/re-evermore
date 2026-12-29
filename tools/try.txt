@@ -1,4 +1,4 @@
-# Stellen zum Anspielen für tools/try.ps1: name | Beschreibung | Argumente der Engine (Prüfpunkte aus .local/oracle)
+# Stellen zum Anspielen für tools/try.py: name | Beschreibung | Argumente der Engine (Prüfpunkte aus .local/oracle)
 titel | Einschalten, Titel, Namenseingabe wie im Original | -skipintro
 vorspann | Vorspann ab Anfang, ohne Filmüberspringen | 
 erste-karte | Erste spielbare Karte, Junge und Hund | -start 73-erste-spielbare-karte-ruhe

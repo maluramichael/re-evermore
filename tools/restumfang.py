@@ -1,6 +1,6 @@
 """Zählt, welche Skriptbefehle, Flüge und Alchemie-Aufrufe die Engine je Karte noch nicht kann (docs/plan/restumfang.md).
 
-    pwsh -File tools/build.ps1 -Filter field_play_lists_its_opcodes     (schreibt .local/bin/opcodes.txt)
+    uv run --no-project python -I tools/build.py --filter field_play_lists_its_opcodes     (schreibt .local/bin/opcodes.txt)
     uv run --no-project tools/restumfang.py <Europa-ROM> [Pfad zu secret-of-evermore-re]
 
 Statisch: Start- und Zonenskripte aller 127 Karten samt allem, was sie aufrufen. Die Ausgabe enthält nur Zahlen.

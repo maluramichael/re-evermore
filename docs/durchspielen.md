@@ -5,7 +5,7 @@ Der Autopilot spielt den Slice in einem Lauf vom Einschalten bis zum Ende (Playb
 ## Aufruf
 
 ```
-pwsh -File tools/build.ps1 -Filter autopilot                      # bauen und durchspielen (auch im Pre-Push-Hook)
+uv run --no-project python -I tools/build.py --filter autopilot    # bauen und durchspielen (auch im Pre-Push-Hook)
 evermore.exe -rom <rom> -autopilot tests\playthrough              # kopflos, ohne Ton, Exitcode 0 oder 1
 evermore.exe -rom <rom> -autopilot tests\playthrough -shot a.bmp  # dazu je Wegmarke a-<marke>.bmp
 evermore.exe -rom <rom> -showcase -showcase-speed 4               # zuschauen (Abschnitt 31), nur von Hand starten

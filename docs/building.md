@@ -2,11 +2,11 @@
 
 ## Requirements
 
-Windows 10 or later, Visual Studio 2022 with the C++ desktop workload plus the components "C++ Windows XP Support for VS 2017 (v141) tools" (toolset `v141_xp`, with the Windows SDK 7.1A), CMake 3.20 or later, PowerShell 7, git, [uv](https://docs.astral.sh/uv/). The game builds as 32-bit (`-A Win32 -T v141_xp`); `tools/build.ps1` configures that, do not run CMake by hand.
+Windows 10 or later, Visual Studio 2022 with the C++ desktop workload plus the components "C++ Windows XP Support for VS 2017 (v141) tools" (toolset `v141_xp`, with the Windows SDK 7.1A), CMake 3.20 or later, git, [uv](https://docs.astral.sh/uv/). The game builds as 32-bit (`-A Win32 -T v141_xp`); `tools/build.py` configures that, do not run CMake by hand.
 
 ```
-pwsh -File tools/build.ps1            # build into .local/bin and run the tests
-pwsh -File tools/build-setup.ps1      # same as the CI: build with a version, test without a ROM
+uv run --no-project python -I tools/build.py          # build into .local/bin and run the tests
+uv run --no-project python -I tools/build_setup.py    # same as the CI: build with a version, test without a ROM
 ```
 
 macOS builds natively with `sh tools/build-mac.sh [-t [filter]]`: [macos.md](macos.md).
@@ -16,12 +16,12 @@ Tests that need the ROM look for `.local/roms/Secret of Evermore (Europe).sfc` a
 ## Checks
 
 ```
-pwsh -File tools/check.ps1 -Only format,tidy              # what the pre-push hook runs on Windows
-pwsh -File tools/check.ps1 -Full                          # the whole check, as the CI does
+uv run --no-project python -I tools/check.py --only format,tidy   # what the pre-push hook runs on Windows
+uv run --no-project python -I tools/check.py --full               # the whole check, as the CI does
 uv run --no-project python -I tools/check_files.py        # no game files in the repository
 ```
 
-On macOS and Linux `tools/check.sh` takes the place of `check.ps1`.
+On macOS and Linux `tools/check.sh` takes the place of `check.py`.
 
 MSVC has no check for undefined behaviour. The job `sanitizers` in `.github/workflows/platforms.yml` builds with clang on Linux and runs the tests without game data under the address, leak and undefined behaviour sanitizers (`tests/lsan.supp` lists the leaks of system libraries). `tests/test_broken_files.cpp` damages every kind of file the engine reads, with a fixed seed; `EVERMORE_TEST_BROKEN_ROUNDS` sets how often, for long runs. A new file reader gets a case there.
 
@@ -54,7 +54,7 @@ In background mode the F10 menu stays shut; a test opens it with the environment
 - `-load` takes a slot (1 to 9) or a slot file and replays its inputs. Without `-room` and `-start` it uses the start the slot was saved from.
 - `-speed 1|2|4|8|16` sets the initial fast forward step (the keys + and - change it).
 
-To try a fresh build at a given spot: `pwsh -File tools/try.ps1 [name]` (spots in `tools/try.txt`, for example `kampf` or `dschungel`). With `-Background` the game runs hidden; a click on its taskbar button brings the window onto the main screen, the close button sends it back.
+To try a fresh build at a given spot: `uv run --no-project python -I tools/try.py [name]` (spots in `tools/try.txt`, for example `kampf` or `dschungel`). With `--background` the game runs hidden; a click on its taskbar button brings the window onto the main screen, the close button sends it back.
 
 ## Autopilot
 
