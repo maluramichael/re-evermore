@@ -43,6 +43,9 @@ public:
     virtual bool lost() const = 0;
 
 protected:
+    re::perf::Display* performance() const { return performance_; }
+
+private:
     re::perf::Display* performance_ = nullptr;
 };
 

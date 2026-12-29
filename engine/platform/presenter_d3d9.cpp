@@ -200,7 +200,7 @@ bool PresenterD3D9::draw(const Image& frame, int target_w, int target_h, const R
     // Direct3D übernimmt nur Anzeige, Bildwechsel und Vollbild.
     Image out = compose(frame, target_w, target_h, r, border,
                         overlay && overlay->width == target_w && overlay->height == target_h ? overlay : nullptr);
-    draw_performance(out, performance_);
+    draw_performance(out, performance());
     D3DLOCKED_RECT lr = {};
     if (FAILED(d.upload->LockRect(&lr, nullptr, 0))) return false;
     const std::size_t row = static_cast<std::size_t>(target_w) * 4;
