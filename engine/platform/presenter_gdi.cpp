@@ -7,6 +7,7 @@ bool PresenterGdi::draw(const Image& frame, int target_w, int target_h, const Re
                         const Image* overlay) {
     if (target_w <= 0 || target_h <= 0 || frame.width <= 0 || frame.height <= 0) return false;
     last_ = compose(frame, target_w, target_h, r, border, overlay);
+    draw_performance(last_, performance_);
     if (!hwnd_) return true;
     BITMAPINFO bi = {};
     bi.bmiHeader.biSize = sizeof(bi.bmiHeader);

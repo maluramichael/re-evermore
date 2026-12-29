@@ -57,6 +57,8 @@ constexpr Exempt kIniCovered[] = {
     {"game L\"language\"", "Game, Game language (-lang)"},
     {"keys key.c_str()", "Controls, the twelve buttons of the pad"},
     {"keys L\"menu\"", "Controls, Internal menu"},
+    {"display L\"performance_display\"", "Picture, Performance display"},
+    {"display L\"performance_corner\"", "Picture, Corner of the display"},
     {"launcher L\"rom\"", "Your ROM"},
 };
 

@@ -6,6 +6,7 @@
 #include "core/utf8.h"
 #include "debug/debug_keys.h"
 #include "game/input.h"
+#include "re/launcher/performance.h"
 #include "rom/rom_check.h"
 #include "text/language.h"
 #include "world/room.h"
@@ -137,6 +138,8 @@ void add_picture_page(Model& model) {
         .with_default("1")
         .with_help("At the window edges only.")
         .in_group("HUD");
+    // evermore.ini [display], the keys the menu of the game writes.
+    add_performance_display(model, "picture", "game", "display");
 }
 
 void add_controls_page(Model& model) {
@@ -161,7 +164,7 @@ void add_controls_page(Model& model) {
         .in_group("Shortcuts")
         .with_default(
             "Esc: skip a film, otherwise the menu with nine save slots. F5 save, F9 load, Tab fast "
-            "forward, F1 overlay.");
+            "forward, F1 overlay, Ctrl+F11 performance display.");
 }
 
 void add_entry_points(Model& model) {

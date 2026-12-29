@@ -169,4 +169,11 @@ Image compose(const Image& frame, int target_w, int target_h, const Rect& r, Bor
     return out;
 }
 
+void draw_performance(Image& window_picture, re::perf::Display* display) {
+    if (!display) return;
+    if (const re::perf::Image* i = display->image(window_picture.width, window_picture.height))
+        re::perf::blend(*i, window_picture.pixels.data(), window_picture.width, window_picture.height,
+                        window_picture.width);
+}
+
 }  // namespace evermore

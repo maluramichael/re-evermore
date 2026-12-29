@@ -2,9 +2,12 @@
 
 #include "platform/os.h"
 
+#include <algorithm>
+
 #include "core/utf8.h"
 #include "debug/debug_keys.h"
 #include "platform/ini.h"
+#include "re/perf.h"
 #include "world/room.h"
 
 namespace evermore::debug {
@@ -58,6 +61,14 @@ constexpr Label kLabels[] = {
     {"edges", "At the edges"},
     {"center", "In the middle"},
     {"ui_size", "Interface size"},
+    {"performance_display", "Performance display"},
+    {"performance_corner", "Display corner"},
+    {"small", "Small"},
+    {"detailed", "Detailed"},
+    {"top_left", "Top left"},
+    {"top_right", "Top right"},
+    {"bottom_left", "Bottom left"},
+    {"bottom_right", "Bottom right"},
     {"menu_key", "Menu key"},
     {"game_language", "Game language"},
     {"english", "English (Europe)"},
@@ -89,7 +100,7 @@ const std::vector<const char*>& default_languages() {
 std::vector<re::menu::Entry> menu_entries(const std::vector<const char*>& languages) {
     using re::menu::Entry;
     using re::menu::Kind;
-    return {
+    std::vector<Entry> entries = {
         {"restart", "game", Kind::Action},
         {"exit_game", "game", Kind::Action},
         {"display_mode", "graphics", Kind::Choice, "display", "mode", 0, 0, 2, 1, kModes},
@@ -110,6 +121,12 @@ std::vector<re::menu::Entry> menu_entries(const std::vector<const char*>& langua
         {"speed", "developer", Kind::Choice, nullptr, nullptr, 0, 0, 4, 1, kSpeedNames, true},
         {"info", "developer", Kind::Toggle, nullptr, nullptr, 0, 0, 1, 1, nullptr, true},
     };
+    // Before the display-only renderer row of the tab Graphics.
+    const auto renderer = std::find_if(entries.begin(), entries.end(),
+                                       [](const Entry& e) { return std::string_view(e.id) == "renderer"; });
+    const std::vector<Entry> performance = re::perf::menu_entries("graphics", "display");
+    entries.insert(renderer, performance.begin(), performance.end());
+    return entries;
 }
 
 int renderer_choice(const std::string& name) {

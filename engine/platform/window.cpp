@@ -208,6 +208,7 @@ void Window::redraw() {
             presenter_ = make_presenter("gdi", hwnd_);
         }
         presenter_->set_vsync(!options_.spectator);
+        presenter_->set_performance(&performance_);
         log_line("Anzeige: " + presenter_->describe());
     };
     if (!presenter_) create();

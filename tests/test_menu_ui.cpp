@@ -98,6 +98,53 @@ bool inside_frame(const Image& ov) {
 
 }  // namespace
 
+EVERMORE_TEST_DATA(menu_ui_ctrl_f11_switches_the_performance_display) {
+    Rig r(rom_dir);
+    if (!r.data) return check(false, "Europa-ROM geladen");
+    re::perf::Display& perf = r.window->performance();
+    const re::perf::Level first = perf.level();
+    r.tap(VK_F11);
+    check(perf.level() == first, "F11 alone does nothing");
+    r.keys.down[VK_CONTROL] = true;
+    for (int i = 1; i <= 3; ++i) {
+        r.tap(VK_F11);
+        check(static_cast<int>(perf.level()) == (static_cast<int>(first) + i) % 3, "Ctrl+F11: next level in the game");
+    }
+    // Proof pictures: what the window shows at each level, in the game.
+    const auto out_dir = evermore::test::dump_dir(rom_dir, "EVERMORE_E2E_OUT", "e2e") / "performance";
+    std::filesystem::create_directories(out_dir);
+    r.run(120);
+    for (const char* name : re::perf::kLevelNames) {
+        perf.set_level(re::perf::level_from(name));
+        for (int i = 0; i < 90; ++i) {
+            r.window->present(r.game->picture(r.menu->wide_spec()), r.menu->overlay());
+            r.run(1);
+        }
+        Image shown;
+        check(
+            r.window->read_back(shown) && save_png(shown, (out_dir / (std::string("game-") + name + ".png")).wstring()),
+            "picture of the level " + std::string(name));
+    }
+    perf.set_level(first);
+    r.keys.down[VK_F11] = true;
+    check(!r.menu->filter(r.keys.query())(VK_F11), "the game does not get the F11 of Ctrl+F11");
+    r.keys.down[VK_F11] = false;
+    r.tick();
+    r.keys.down[VK_CONTROL] = false;
+    r.tap(VK_F10);
+    r.keys.down[VK_CONTROL] = true;
+    r.tap(VK_F11);
+    r.keys.down[VK_CONTROL] = false;
+    const re::menu::Menu& m = r.menu->internal().settings();
+    check(m.value("performance_display") == static_cast<int>(perf.level()) && perf.level() != first,
+          "Ctrl+F11 with the menu open: the row follows");
+    perf.set_level(re::perf::Level::Detailed);
+    r.window->present(r.game->picture(r.menu->wide_spec()), r.menu->overlay());
+    Image shown;
+    check(r.window->read_back(shown) && save_png(shown, (out_dir / "menu-detailed.png").wstring()),
+          "picture with the menu open");
+}
+
 EVERMORE_TEST_DATA(menu_ui_tabs_and_settings_work_from_the_keyboard) {
     Rig r(rom_dir);
     if (!r.data) return check(false, "Europa-ROM geladen");

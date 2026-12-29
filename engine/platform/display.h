@@ -5,6 +5,7 @@
 #include <cstdint>
 
 #include "gfx/image.h"
+#include "re/perf.h"
 
 namespace evermore {
 
@@ -46,5 +47,8 @@ Image border_source(const Image& frame);
 // overlay (optional, Größe des Ziels): Bild mit Alpha, über alles gelegt (wie der Shader: lerp je Kanal).
 Image compose(const Image& frame, int target_w, int target_h, const Rect& r, BorderMode border,
               const Image* overlay = nullptr);
+
+// The performance display (re/perf.h) on a finished window picture, nullptr or off: nothing. Never on a game frame.
+void draw_performance(Image& window_picture, re::perf::Display* display);
 
 }  // namespace evermore

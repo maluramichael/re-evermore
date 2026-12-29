@@ -31,6 +31,8 @@ public:
     // Fensterauflösung).
     virtual bool draw(const Image& frame, int target_w, int target_h, const Rect& r, BorderMode border,
                       const Image* overlay = nullptr) = 0;
+    // draw() puts this display on the finished picture; must live as long as it is set, nullptr for none.
+    void set_performance(re::perf::Display* display) { performance_ = display; }
     // Inhalt des letzten Ziels als Bild (Größe der Zeichenfläche).
     virtual bool read_back(Image& out) = 0;
     // Exklusives Vollbild (nur außerhalb des Hintergrundmodus); false, wenn die Umsetzung es nicht kann.
@@ -39,6 +41,9 @@ public:
     virtual void set_vsync(bool on) = 0;
     // Gerät verloren: dann den Presenter verwerfen und über die Fabrik neu anlegen.
     virtual bool lost() const = 0;
+
+protected:
+    re::perf::Display* performance_ = nullptr;
 };
 
 // Fabrik nach Name: "auto" (Direct3D 9, sonst GDI; Vorgabe), "d3d9" (nur Direct3D 9, wirft ohne Gerät), "gdi".

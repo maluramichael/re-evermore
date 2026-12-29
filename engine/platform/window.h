@@ -95,6 +95,9 @@ public:
     // overlay (optional): Menü in Fensterauflösung (client_size), mit Alpha über das Bild gelegt; bleibt bis zum
     // nächsten Aufruf.
     void present(const Image& image, const Image* overlay = nullptr);
+    // Frames per second on top of the window picture (re/perf.h), off until someone sets a level. present() counts
+    // the frames.
+    re::perf::Display& performance() { return performance_; }
     // Größe der Zeichenfläche in Pixeln.
     Size client_size() const;
     // Ränder und ganzzahlige Skalierung im laufenden Fenster ändern (Menü, #3769).
@@ -135,6 +138,7 @@ private:
     WindowOptions options_;
     Image image_;
     Image overlay_;
+    re::perf::Display performance_;
     Rect rect_;
     ShowPlan plan_ = ShowPlan::Hidden;
     bool closed_ = false;

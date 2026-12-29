@@ -30,6 +30,7 @@ void Window::set_integer_scale(bool on) {
 void Window::present(const Image& image, const Image* overlay) {
     image_ = image;
     overlay_ = overlay ? *overlay : Image();
+    performance_.frame();
     redraw();
 }
 

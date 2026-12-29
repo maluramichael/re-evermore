@@ -84,6 +84,7 @@ void Window::redraw() {
     const float s = display_scale(cw, ch, image_.width, image_.height, options_.integer_scale, options_.allow_crop);
     rect_ = display_rect(cw, ch, image_.width, image_.height, s);
     last_ = compose(image_, cw, ch, rect_, options_.border, overlay_.width > 0 ? &overlay_ : nullptr);
+    draw_performance(last_, &performance_);
     sdl_->present(last_.pixels.data(), last_.width, last_.height);
 }
 

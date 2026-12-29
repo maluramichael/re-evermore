@@ -41,8 +41,9 @@ re::menu::Hooks menu_hooks(std::function<void(const char*)> act) {
 
 constexpr bool kLocked = false;  // Argument von Menu::set_enabled: Zeile gesperrt
 
-constexpr const char* kIds[] = {"display_mode", "borders",  "integer_scale", "widescreen", "hud_position", "ui_size",
-                                "menu_key",     "god_mode", "speed",         "info",       "game_language"};
+constexpr const char* kIds[] = {"display_mode",  "borders",           "integer_scale",     "widescreen", "hud_position",
+                                "ui_size",       "menu_key",          "god_mode",          "speed",      "info",
+                                "game_language", re::perf::kLevelKey, re::perf::kCornerKey};
 
 std::vector<const char*> language_names(evermore::span<const TextLanguage> languages) {
     std::vector<const char*> names = debug::default_languages();
@@ -74,7 +75,32 @@ MenuUi::MenuUi(Game& game, Window& window, const MenuStart& start)
     m.set("god_mode", start.god_mode);
     for (std::size_t i = 0; i < start.languages.size(); ++i)
         if (&start.languages[i] == text_language()) m.set("game_language", static_cast<int>(i) + 1);
+    start_performance();
     game_.set_external_menu(true);
+}
+
+// evermore.ini [display] performance_display and performance_corner (menu, launcher). Test runs never show it.
+void MenuUi::start_performance() {
+    const std::wstring ini = (start_.exe_dir / L"evermore.ini").wstring();
+    re::perf::Display& perf = window_.performance();
+    perf.set_allowed(!background_mode() || start_.allow_in_background);
+    perf.set_target_fps(start_.logic_hz);
+    perf.set_level(re::perf::level_from(narrow(ini_read(ini, L"display", L"performance_display"))));
+    perf.set_corner(re::perf::corner_from(narrow(ini_read(ini, L"display", L"performance_corner"))));
+    menu_.settings().set(re::perf::kLevelKey, static_cast<int>(perf.level()));
+    menu_.settings().set(re::perf::kCornerKey, static_cast<int>(perf.corner()));
+}
+
+// Ctrl+F11, in the menu and in the game: the next level, stored at once.
+void MenuUi::performance_key(const debug::KeyDown& keys) {
+    re::perf::Display& perf = window_.performance();
+    if (!pressed(keys, re::perf::kKey) || !perf.key(re::perf::kKey, keys(VK_CONTROL))) return;
+    const int level = static_cast<int>(perf.level());
+    menu_.settings().set(re::perf::kLevelKey, level);
+    last_[re::perf::kLevelKey] = level;
+    if (!background_mode())
+        ini_write((start_.exe_dir / L"evermore.ini").wstring(), L"display", L"performance_display",
+                  widen(re::perf::kLevelNames[level]));
 }
 
 bool MenuUi::pressed(const debug::KeyDown& keys, int vk) {
@@ -140,6 +166,7 @@ void MenuUi::type_number(const debug::KeyDown& keys) {
 }
 
 void MenuUi::update(const debug::KeyDown& keys) {
+    performance_key(keys);
     const bool open = game_.debug_state().menu;
     const re::menu::Menu& m = menu_.settings();
     // Alle Tasten jedes Mal lesen, damit eine beim Öffnen gehaltene Taste nichts auslöst.
@@ -217,18 +244,23 @@ void MenuUi::apply(const char* id) {
         game_.set_speed(debug::kSpeeds[static_cast<std::size_t>(std::clamp(v, 0, 4))]);
     } else if (key == "info") {
         game_.set_overlay(v != 0);
+    } else if (key == re::perf::kLevelKey) {
+        window_.performance().set_level(static_cast<re::perf::Level>(v));
+    } else if (key == re::perf::kCornerKey) {
+        window_.performance().set_corner(static_cast<re::perf::Corner>(v));
     }
-    // Zeilen mit Schlüssel in evermore.ini (Anzeigemodus, Menütaste) gehen dorthin.
+    // Zeilen mit Schlüssel in evermore.ini (Anzeigemodus, Menütaste, Leistungsanzeige) gehen dorthin.
     if (!background_mode()) m.save(debug::ini_store((start_.exe_dir / L"evermore.ini").wstring()));
 }
 
 debug::KeyDown MenuUi::filter(const debug::KeyDown& keys) const {
-    if (!game_.debug_state().menu) return keys;
-    const bool capturing = menu_ui_capturing();
-    const bool settings = !menu_.on_saves();
-    const int swallow = swallow_vk_;
+    const bool menu = game_.debug_state().menu;
+    const bool capturing = menu && menu_ui_capturing();
+    const bool settings = menu && !menu_.on_saves();
+    const int swallow = menu ? swallow_vk_ : 0;
     return [keys, capturing, settings, swallow](int vk) {
         if (capturing || vk == swallow) return false;
+        if (vk == re::perf::kKey && keys(VK_CONTROL)) return false;  // Ctrl+F11 is the performance display's
         if (settings && (vk == VK_UP || vk == VK_DOWN || vk == VK_RETURN || vk == 'S' || vk == VK_DELETE ||
                          (vk >= '1' && vk <= '9') || vk == VK_F5))
             return false;

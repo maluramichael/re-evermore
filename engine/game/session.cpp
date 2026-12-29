@@ -65,6 +65,7 @@ MenuStart menu_start(const SessionOptions& o) {
     start.widescreen = o.wide;
     start.hud_edges = o.hud_at_edges;
     start.ui_scale = o.ui_scale;
+    start.logic_hz = o.logic_hz;
     start.integer_scale = o.integer_scale;
     start.black_borders = o.black_borders;
     start.god_mode = o.god_mode;

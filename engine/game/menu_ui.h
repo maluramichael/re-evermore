@@ -23,6 +23,7 @@ struct MenuStart {
     bool widescreen = false;
     bool hud_edges = true;
     int ui_scale = 1;
+    int logic_hz = 60;  // frames per second the performance display measures against
     bool integer_scale = true, black_borders = false, god_mode = false;
     bool developer = false;  // cheats: tabs Teleporter and Developer
     // Das Menü öffnet nie im Hintergrundmodus (HANDBUCH.md Abschnitte 18 und 30); nur Tests heben das auf.
@@ -52,6 +53,8 @@ public:
 private:
     bool pressed(const debug::KeyDown& keys, int vk);
     void refresh();
+    void start_performance();
+    void performance_key(const debug::KeyDown& keys);
     void show_renderer();
     void follow_game_menu(bool open);
     void capture_key(const debug::KeyDown& keys, bool esc);
