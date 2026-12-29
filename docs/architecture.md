@@ -156,6 +156,7 @@ callback pair (unknown keys stay), labels through a language callback, drawing o
 virtual pixels with a scale. It never opens when `set_allowed(false)` (background mode, autopilot). It comes from
 [anvil](https://github.com/maluramichael/anvil) (fetched by CMake on a fixed tag, never changed here). `set_developer` follows the
 cheats switch (`-cheats on`, launcher "Cheats"): without it there are settings and saves only. `engine/debug/menu_entries.*` is evermore's table (what `evermore.ini` reads today) and its ini store.
+Skip the intro and Logic rate (tab Game) only take effect at the next start: the menu writes them into `launcher.ini` under the launcher's keys (`skip_intro`, `hz`), and the launcher passes them as `-skipintro` and `-hz`.
 F10 (changeable: `[keys] menu`, `-menukey`, launcher page Controls) and Esc open the slot menu; loading is F9 only.
 
 The look (#3769) is a separate layer in window resolution, not part of the game picture: `ui/internal_menu` paints a

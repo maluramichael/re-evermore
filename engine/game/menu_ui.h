@@ -24,6 +24,7 @@ struct MenuStart {
     bool hud_edges = true;
     int ui_scale = 1;
     int logic_hz = 60;  // frames per second the performance display measures against
+    bool skip_intro = true;
     bool integer_scale = true, black_borders = false, god_mode = false;
     bool developer = false;  // cheats: tabs Cheats and Developer
     // Das Menü öffnet nie im Hintergrundmodus (HANDBUCH.md Abschnitte 18 und 30); nur Tests heben das auf.

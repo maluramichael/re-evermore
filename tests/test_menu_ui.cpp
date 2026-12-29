@@ -6,12 +6,15 @@
 #include <memory>
 
 #include "check.h"
+#include "core/background.h"
+#include "core/utf8.h"
 #include "game/field_stage.h"
 #include "game/game.h"
 #include "game/menu_ui.h"
 #include "game_support.h"
 #include "gfx/png.h"
 #include "platform/display.h"
+#include "platform/ini.h"
 #include "platform/window.h"
 #include "support.h"
 #include "world/room.h"
@@ -30,7 +33,8 @@ struct Rig {
     std::unique_ptr<Window> window;
     std::unique_ptr<MenuUi> menu;
 
-    explicit Rig(const std::string& rom_dir, const std::string& renderer = "auto") {
+    explicit Rig(const std::string& rom_dir, const std::string& renderer = "auto",
+                 const std::filesystem::path& exe_dir = std::filesystem::temp_directory_path()) {
         data = evermore::test::game_data(rom_dir);
         if (!data) return;
         GameSetup setup;
@@ -50,7 +54,7 @@ struct Rig {
         start.widescreen = true;
         start.allow_in_background = true;
         start.developer = true;  // mit ihm sind die Reiter am breitesten
-        start.exe_dir = std::filesystem::temp_directory_path();
+        start.exe_dir = exe_dir;
         menu = std::make_unique<MenuUi>(*game, *window, start);
         window->present(game->picture(menu->wide_spec()));  // legt den Presenter an
     }
@@ -178,6 +182,38 @@ EVERMORE_TEST_DATA(menu_ui_tabs_and_settings_work_from_the_keyboard) {
     check(r.game->menu_key() == 'K', "Menütaste neu belegt: K");
     r.tap(VK_ESCAPE);
     check(!r.game->debug_state().menu && r.menu->overlay() == nullptr, "Esc schließt, die Überlagerung ist weg");
+}
+
+// The launcher's settings that the menu can change too. Outside background mode only for the two taps that write: the
+// window is hidden already, and launcher.ini lies in a folder of its own.
+EVERMORE_TEST_DATA(menu_ui_game_tab_writes_skip_intro_and_logic_rate_for_the_next_start) {
+    const std::filesystem::path dir = std::filesystem::temp_directory_path() / "re-evermore-test-next-start";
+    std::filesystem::remove_all(dir);
+    std::filesystem::create_directories(dir);
+    const std::wstring ini = (dir / "launcher.ini").wstring();
+    ini_write(ini, L"launcher", L"mine", L"kept");
+    Rig r(rom_dir, "auto", dir);
+    if (!r.data) return check(false, "Europa-ROM geladen");
+    r.tap(VK_F10);
+    r.tap(VK_TAB);   // Game
+    r.tap(VK_DOWN);  // past "Restart game" and "Exit game"
+    r.tap(VK_DOWN);
+    const bool background = background_mode();
+    set_background_mode(false);
+    r.tap(VK_RIGHT);  // Skip the intro
+    r.tap(VK_DOWN);
+    r.tap(VK_RIGHT);  // Logic rate
+    set_background_mode(background);
+    const std::wstring skip = ini_read(ini, L"launcher", L"skip_intro");
+    const std::wstring rate = ini_read(ini, L"launcher", L"hz");
+    check(skip == L"0", "skip_intro as the launcher reads it: " + narrow(skip));
+    check(rate == L"1", "hz as the launcher reads it (1: 50 Hz): " + narrow(rate));
+    check(ini_read(ini, L"launcher", L"mine") == L"kept", "an unknown key stays");
+    const auto out_dir = evermore::test::dump_dir(rom_dir, "EVERMORE_E2E_OUT", "e2e") / "menu";
+    std::filesystem::create_directories(out_dir);
+    r.save_composite(out_dir / "ui-game-next-start.png");
+    check(inside_frame(*r.menu->overlay()), "the longest value stays inside the panel");
+    std::filesystem::remove_all(dir);
 }
 
 EVERMORE_TEST_DATA(menu_ui_stays_open_when_the_display_mode_changes) {

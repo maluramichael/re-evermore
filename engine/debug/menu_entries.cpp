@@ -16,6 +16,8 @@ namespace {
 // Namen wie in der ini unter [display] mode (app/options.h, display_mode_name).
 constexpr const char* kModes[] = {"window", "borderless", "exclusive"};
 constexpr const char* kBorders[] = {"blur", "black"};
+// Order of the launcher's choice "hz" (launcher.ini).
+constexpr const char* kRates[] = {"hz_60", "hz_50"};
 constexpr const char* kHudPlaces[] = {"edges", "center"};
 constexpr const char* kSpeedNames[] = {"x1", "x2", "x4", "x8", "x16"};
 // Order of game::Kit.
@@ -35,6 +37,10 @@ constexpr Label kLabels[] = {
     {"game", "Game"},
     {"restart", "Restart game"},
     {"exit_game", "Exit game"},
+    {"skip_intro", "Skip the intro"},
+    {"hz", "Logic rate"},
+    {"hz_60", "60 Hz"},
+    {"hz_50", "50 Hz (like the European original)"},
     {"graphics", "Graphics"},
     {"controls", "Controls"},
     {"language", "Language"},
@@ -103,6 +109,9 @@ std::vector<re::menu::Entry> menu_entries(const std::vector<const char*>& langua
     std::vector<Entry> entries = {
         {"restart", "game", Kind::Action},
         {"exit_game", "game", Kind::Action},
+        // Ids are the keys of launcher.ini: the engine reads them as switches at the next start only.
+        {"skip_intro", "game", Kind::Toggle, nullptr, nullptr, 1},
+        {"hz", "game", Kind::Choice, nullptr, nullptr, 0, 0, 1, 1, kRates},
         {"display_mode", "graphics", Kind::Choice, "display", "mode", 0, 0, 2, 1, kModes},
         {"borders", "graphics", Kind::Choice, nullptr, nullptr, 0, 0, 1, 1, kBorders},
         {"integer_scale", "graphics", Kind::Toggle, nullptr, nullptr, 1},
@@ -140,6 +149,11 @@ std::string menu_label(std::string_view id) {
     for (const Label& l : kLabels)
         if (id == l.id) return l.text;
     return std::string(id);
+}
+
+std::string menu_hint(std::string_view id) {
+    if (id == "skip_intro" || id == "hz") return "Applies from the next start with the launcher.";
+    return {};
 }
 
 re::menu::Store ini_store(const std::wstring& ini) {

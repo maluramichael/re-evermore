@@ -27,6 +27,12 @@ public:
     // Beschriftung einer Zeile oder eines Reiters in der Sprache des Spiels.
     std::string label(std::string_view id) const { return label_ ? label_(id) : std::string(id); }
 
+    // Line about the selected row of a settings tab (Hooks::hint), empty: none.
+    std::string hint() const {
+        const auto rows = menu_.rows();
+        return hint_ && !rows.empty() ? hint_(rows[static_cast<std::size_t>(menu_.row())]->id) : std::string();
+    }
+
     bool open() const { return menu_.is_open(); }
     int tab() const { return tab_; }
     bool on_saves() const { return tab_ == kSavesTab; }
@@ -45,6 +51,7 @@ public:
 
 private:
     std::function<std::string(std::string_view)> label_;
+    std::function<std::string(std::string_view)> hint_;
     re::menu::Menu menu_;
     int tab_ = kSavesTab;
     const Image* picture_ = nullptr;

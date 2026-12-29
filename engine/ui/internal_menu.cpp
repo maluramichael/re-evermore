@@ -92,6 +92,8 @@ void draw_settings(const Frame& f, const InternalMenu& m, const Image* map) {
         f.fonts.body.draw(f.img, {f.x + f.px(kPanelW - 14) - f.fonts.body.width(shown), y}, shown,
                           on ? kAccent : kMuted);
     }
+    if (const std::string hint = m.hint(); !hint.empty())
+        f.fonts.small.draw(f.img, {f.x + f.px(14), f.y + f.px(kPanelH - 38)}, hint, kMuted);
     const int room = f.y + f.px(kPanelH - 26) - y;
     if (map && room > 0) fit(f.img, *map, {f.x + f.px(14), y, f.px(kPanelW - 28), room});
 }
@@ -124,7 +126,7 @@ void draw_saves(const Frame& f, const debug::SlotMenuView& s) {
 }  // namespace
 
 InternalMenu::InternalMenu(std::vector<re::menu::Entry> entries, re::menu::Hooks hooks)
-    : label_(hooks.label), menu_(std::move(entries), std::move(hooks)) {}
+    : label_(hooks.label), hint_(hooks.hint), menu_(std::move(entries), std::move(hooks)) {}
 
 void InternalMenu::step_tab(int direction) {
     const int count = tab_count();

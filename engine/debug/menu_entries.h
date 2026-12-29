@@ -21,6 +21,9 @@ int renderer_choice(const std::string& name);
 // Beschriftung einer Zeile, eines Wertes oder eines Reiters (Englisch, Europe): der Anfang der Sprachschnittstelle.
 std::string menu_label(std::string_view id);
 
+// Line about the selected row, empty for most.
+std::string menu_hint(std::string_view id);
+
 // evermore.ini über GetPrivateProfileString/WritePrivateProfileString: unbekannte Schlüssel bleiben stehen.
 re::menu::Store ini_store(const std::wstring& ini);
 

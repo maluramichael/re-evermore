@@ -34,6 +34,7 @@ re::menu::Hooks menu_hooks(std::function<void(const char*)> act) {
     re::menu::Hooks h;
     h.act = std::move(act);
     h.label = [](std::string_view id) { return debug::menu_label(id); };
+    h.hint = [](std::string_view id) { return debug::menu_hint(id); };
     h.key_name = [](int vk) { return key_name(vk); };
     h.key_code = [](std::string_view name) { return key_code(name); };
     return h;
@@ -41,9 +42,10 @@ re::menu::Hooks menu_hooks(std::function<void(const char*)> act) {
 
 constexpr bool kLocked = false;  // Argument von Menu::set_enabled: Zeile gesperrt
 
-constexpr const char* kIds[] = {"display_mode",  "borders",           "integer_scale",     "widescreen", "hud_position",
-                                "ui_size",       "menu_key",          "god_mode",          "speed",      "info",
-                                "game_language", re::perf::kLevelKey, re::perf::kCornerKey};
+constexpr const char* kIds[] = {
+    "display_mode",  "borders",           "integer_scale",      "widescreen", "hud_position",
+    "ui_size",       "menu_key",          "god_mode",           "speed",      "info",
+    "game_language", re::perf::kLevelKey, re::perf::kCornerKey, "skip_intro", "hz"};
 
 std::vector<const char*> language_names(evermore::span<const TextLanguage> languages) {
     std::vector<const char*> names = debug::default_languages();
@@ -66,6 +68,8 @@ MenuUi::MenuUi(Game& game, Window& window, const MenuStart& start)
     m.set_allowed(!background_mode() || start.allow_in_background);
     m.set_developer(start.developer);
     m.set_enabled("renderer", kLocked);  // nur Anzeige: grau, übersprungen, nicht änderbar
+    m.set("skip_intro", start.skip_intro);
+    m.set("hz", start.logic_hz == 50 ? 1 : 0);
     m.set("integer_scale", start.integer_scale);
     m.set("borders", start.black_borders ? 1 : 0);
     m.set("widescreen", wide_);
@@ -227,6 +231,8 @@ void MenuUi::apply(const char* id) {
     } else if (key == "widescreen") {
         wide_ = v != 0;
         write_launcher(start_.exe_dir, L"widescreen", v);
+    } else if (key == "skip_intro" || key == "hz") {
+        write_launcher(start_.exe_dir, widen(key).c_str(), v);
     } else if (key == "hud_position") {
         hud_edges_ = v == 0;
         write_launcher(start_.exe_dir, L"hud", v);
