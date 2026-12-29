@@ -8,6 +8,7 @@ Ein Thema je Datei, keine Datei über etwa 300 Zeilen. Wer eine Datei anlegt ode
 - [testing.md](testing.md): was spielbar ist und worauf Tester achten, mit Videozeiten des Originals
 - [building.md](building.md): Bauen, Prüfungen, Entwicklerschalter, Autopilot, Ordner
 - [macos.md](macos.md): Entwicklung auf dem Mac
+- [linux.md](linux.md): Bauen und Spielen unter Linux (englisch)
 
 ## Engine
 

@@ -9,7 +9,7 @@ uv run --no-project python -I tools/build.py          # build into .local/bin an
 uv run --no-project python -I tools/build_setup.py    # same as the CI: build with a version, test without a ROM
 ```
 
-macOS builds natively with `sh tools/build-mac.sh [-t [filter]]`: [macos.md](macos.md).
+macOS builds natively with `sh tools/build-mac.sh [-t [filter]]`: [macos.md](macos.md). Linux does the same with `sh tools/build-linux.sh [-t [filter]]`: [linux.md](linux.md).
 
 Tests that need the ROM look for `.local/roms/Secret of Evermore (Europe).sfc` and are skipped when it is missing. Report the number of skipped cases: "passed" with many skipped cases says little about the game.
 

@@ -24,6 +24,7 @@ re-evermore is a new engine in C++ for Secret of Evermore (Squaresoft, SNES, 199
 |---|---|
 | Windows | `uv run --no-project python -I tools/build.py [--filter <part of a test name>]`, the only way to build (no CMake by hand); `tools/xp_check.py` checks the setup for imports Windows XP lacks |
 | macOS (arm64, native, SDL2 over `anvil::sdl`, no Wine) | `sh tools/build-mac.sh [-t [filter]]`, game data outside the repo, details in [docs/macos.md](docs/macos.md) |
+| Linux (native, SDL2, the same parts as macOS) | `sh tools/build-linux.sh [-t [filter]]`, details in [docs/linux.md](docs/linux.md) |
 | Before a pull request | Windows `uv run --no-project python -I tools/check.py`, macOS and Linux `tools/check.sh`; everywhere `uv run --no-project python -I tools/check_files.py` |
 
 Tests that need the ROM skip themselves without it, so report the number of skipped cases. A new file reader gets a case in `tests/test_broken_files.cpp`; the CI job `sanitizers` runs it under clang's address, leak and undefined behaviour checks on Linux ([docs/building.md](docs/building.md)). Git hooks live in `.githooks/`; switch them on in every clone with the absolute path of the main work tree: `git config core.hooksPath "<main tree>/.githooks"`.

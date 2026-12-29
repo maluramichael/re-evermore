@@ -8,15 +8,19 @@ add_executable(evermore_test main.cpp check.h support.cpp support.h test_core.cp
                e2e_jungle.cpp e2e_jungle.h
                test_audio.cpp test_audio_slice.cpp test_audio_game.cpp audio_compare.cpp audio_compare.h audio_oracle.cpp audio_oracle.h
                test_speed.cpp test_menu.cpp test_internal_menu.cpp test_menu_ui.cpp test_teleport.cpp test_wide.cpp test_autopilot.cpp
+               test_launcher.cpp
                test_broken_files.cpp test_ring.cpp test_ring_oracle.cpp test_ring_field.cpp test_ring_pages.cpp ring_run.cpp ring_run.h
                ${CMAKE_SOURCE_DIR}/app/options.cpp)
-# Fenster-, Launcher- und Prozesstests brauchen Win32 (Fensternachrichten, Dialoge, CreateProcess).
+# Fenster- und Prozesstests von test_window.cpp und test_app.cpp brauchen Win32 (Fensternachrichten, Dialoge,
+# CreateProcess). Elsewhere the built programs are tried by test_launcher_program.cpp.
 if(WIN32)
-  target_sources(evermore_test PRIVATE test_window.cpp test_app.cpp test_launcher.cpp)
-  target_link_libraries(evermore_test PRIVATE evermore_launcher_model)
+  target_sources(evermore_test PRIVATE test_window.cpp test_app.cpp)
 else()
-  target_sources(evermore_test PRIVATE test_window_sdl.cpp)
+  target_sources(evermore_test PRIVATE test_window_sdl.cpp test_launcher_program.cpp)
+  # It starts both, looked for beside the test: CMAKE_RUNTIME_OUTPUT_DIRECTORY (tools/build-mac.sh).
+  add_dependencies(evermore_test re_evermore_launcher evermore)
 endif()
+target_link_libraries(evermore_test PRIVATE evermore_launcher_model)
 target_include_directories(evermore_test PRIVATE ${CMAKE_SOURCE_DIR}/app)
 target_link_libraries(evermore_test PRIVATE evermore_testsupport anvil::core)  # re/leak_check.h
 if(MSVC)

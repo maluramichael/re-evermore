@@ -47,7 +47,7 @@ Gemeinsamer Code kennt nur `platform/os.h`, `platform/ini.h`, `platform/window.h
 - Fenstergrößen sind echte Pixel. Auf Retina ist das Fenster in Punkten halb so groß.
 - "Exklusiv" gibt es nicht, es wird zu randlos (Vollbild über den Desktop).
 - clang läuft mit `-ffp-contract=off`, damit die Gleitkommarechnung nicht durch Fused-Multiply-Add abweicht. `long` ist 8 Byte breit; Dateiformate nutzen feste Breiten.
-- Der Windows-Test `window_*`, `app_*` und `launcher_*` (Fensternachrichten, Dialoge, `CreateProcess`) läuft nur unter Windows. Dass ein Spielstand nicht gelöscht wird, solange die Datei offen ist, gilt nur dort.
+- Die Windows-Tests in `test_window.cpp` und `test_app.cpp` (Fensternachrichten, Dialoge, `CreateProcess`) laufen nur unter Windows. Die Modelltests des Launchers (`launcher_*`) laufen überall, dazu außerhalb von Windows `launcher_program_*` mit den gebauten Programmen. Dass ein Spielstand nicht gelöscht wird, solange die Datei offen ist, gilt nur dort.
 
 ## Offen
 

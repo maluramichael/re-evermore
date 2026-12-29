@@ -2,9 +2,11 @@
 // of players keep working and the command line reaches the parser of the engine. The first tests read the sources
 // beside the test program: a new switch in app/options.cpp without a control turns the run red. The window itself is
 // checked in tests/test_app.cpp.
+#ifdef _WIN32
 #include <windows.h>
 
 #include <shellapi.h>
+#endif
 
 #include <algorithm>
 #include <chrono>
@@ -25,6 +27,7 @@
 #include "game/input.h"
 #include "options.h"
 #include "platform/ini.h"
+#include "platform/os.h"
 #include "re/launcher/command.h"
 #include "re/menu.h"
 
@@ -137,15 +140,20 @@ struct Rig {
     }
     std::string value(const char* id) const { return launcher.model.value(id); }
 
-    // The command line as Windows hands it to the engine, read by the engine's parser.
+    // What the launcher hands to the engine, read by the engine's parser. On Windows one command line that the system
+    // splits again, elsewhere the arguments one by one.
     Options engine() const {
+        std::vector<std::wstring> args;
+#ifdef _WIN32
         const std::wstring line = L"evermore.exe " + widen(join_command_line(launcher.model.arguments()));
         int argc = 0;
         wchar_t** argv = CommandLineToArgvW(line.c_str(), &argc);
-        std::vector<std::wstring> args;
         for (int i = 1; argv && i < argc; ++i) args.emplace_back(argv[i]);
         // NOLINTNEXTLINE(bugprone-multi-level-implicit-pointer-conversion): LocalFree takes void*.
         LocalFree(argv);
+#else
+        for (const std::string& arg : launcher.model.arguments()) args.push_back(widen(arg));
+#endif
         return parse_options(args);
     }
 };

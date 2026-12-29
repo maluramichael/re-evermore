@@ -24,7 +24,7 @@ The code you bring is your own. How you find out what the original does is up to
 
 ## How to build and test
 
-[docs/building.md](docs/building.md) for Windows, [docs/macos.md](docs/macos.md) for the Mac. Tests that need the ROM skip themselves when you have none, and GitHub runs the others for you. We run the tests with the ROM before merging.
+[docs/building.md](docs/building.md) for Windows, [docs/macos.md](docs/macos.md) for the Mac, [docs/linux.md](docs/linux.md) for Linux. Tests that need the ROM skip themselves when you have none, and GitHub runs the others for you. We run the tests with the ROM before merging.
 
 A bug fix or a new behaviour comes with a test when it can be tested. Code follows `.clang-format` and [docs/conventions.md](docs/conventions.md), code comments and commit messages are in English.
 

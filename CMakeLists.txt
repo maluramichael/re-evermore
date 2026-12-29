@@ -2,6 +2,7 @@
 # Windows XP SP3 (32 Bit) und alles danach: Visual Studio 2022 mit Toolset v141_xp, Win32, C++17, statische Runtime
 # (Karte #3944, HANDBUCH.md Abschnitt 1). Die Prüf-Builds von tools/check.py (RE_CHECK) laufen mit v143 und x64.
 # macOS (Apple Silicon): nativ mit clang und SDL2 über anvil::sdl, sh tools/build-mac.sh (docs/macos.md).
+# Linux: the same parts as on the Mac, sh tools/build-linux.sh (docs/linux.md).
 cmake_minimum_required(VERSION 3.20)
 project(evermore LANGUAGES CXX)
 
@@ -63,9 +64,7 @@ include(cmake/ReWarnings.cmake)
 
 add_subdirectory(engine)
 add_subdirectory(app)
-if(WIN32 OR APPLE)
-  add_subdirectory(launcher)
-endif()
+add_subdirectory(launcher)
 if(WIN32)
   add_subdirectory(setup)
 endif()
