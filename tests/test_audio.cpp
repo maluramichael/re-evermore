@@ -152,6 +152,33 @@ EVERMORE_TEST_DATA(audio_tempo_step_matches_original) {
           evermore::format("tempo step {} times, sequencer {} times", coverage[0x0737], coverage[0x073E]));
 }
 
+// The track list holds 20 places: with 21 tracks the place after them stays $FF and $1707 goes straight on to $1713. No
+// song of the game has that many, so song 1 gets a head of its own here.
+EVERMORE_TEST_DATA(audio_empty_track_place_matches_original) {
+    const std::string dir = apu_dir(rom_dir);
+    if (!test::require_dump(dir + "s1z_aram.bin", "Abzug mit gelöschtem RAM")) return;
+    test::ApuDump start = test::load_apu_dump(dir + "s1z_");
+    if (!start.ok) return check(false, "dump s1z_ read");
+    std::vector<std::uint8_t>& aram = start.aram;
+    constexpr std::uint16_t kSongHeads = 0x1EFA, kHead = 0xD300, kTrack = 0xD340;
+    constexpr int kTracks = 21;
+    const auto put = [&aram](int at, int value) {
+        aram[static_cast<std::size_t>(at)] = static_cast<std::uint8_t>(value);
+        aram[static_cast<std::size_t>(at) + 1] = static_cast<std::uint8_t>(value >> 8);
+    };
+    put(aram[kSongHeads] | aram[kSongHeads + 1] << 8, kHead);
+    aram[kHead] = kTracks;
+    for (int i = 0; i < kTracks; ++i) put(kHead + 1 + 2 * i, kTrack);
+    std::fill_n(aram.begin() + kTrack, 32, std::uint8_t{0xDF});  // rests of 32 ticks
+    aram[kTrack + 32] = 0xF0;                                    // end of the track
+    std::vector<std::uint32_t> coverage(0x10000);
+    test::CompareOptions opt;
+    opt.coverage = &coverage;
+    test::compare_driver("21 tracks", start, test::load_port_log(dir + "s1z_ports.txt"), 32040 * 5, opt);
+    const std::uint32_t empty = coverage[0x1707] - coverage[0x1709];  // BMI reached, the instruction behind it not
+    check(empty > 0, evermore::format("empty place skipped {} times", empty));
+}
+
 // Die Referenz-APU (LakeSnes-SPC700 am Bus der Engine-APU) muss den echten Treiber genauso weiterlaufen lassen wie
 // Mesen2: Start im Abzug beim Einsprung nach dem Hochladen von Lied 1, Kommandos der SNES-CPU aus dem Protokoll,
 // Vergleich mit späteren Abzügen (ARAM samt Echopuffer, DSP-Register und -Innenzustand, Timer, SPC700-Register).

@@ -214,6 +214,7 @@ private:
     void voice_sample(std::uint8_t x);                         // $143A
     void pitch_calc();                                         // $14BC
     void seq_tick();                                           // $16F0 Sequenzer (Timer 1)
+    bool seq_next();                                           // $1713
     void seq_priority();                                       // $176A
     void seq_release(std::uint8_t x);                          // $17B0
     void seq_reduce(std::uint8_t a, std::uint8_t y);           // $171B

@@ -36,9 +36,9 @@ void Driver::seq_tick() {
         t(3);
         A = m(static_cast<std::uint16_t>(0x0107 + X));
         t(5);
-        if (br((A & 0x80) != 0)) {
-            unsupported(0x1713);
-            return;
+        if (br((A & 0x80) != 0)) {  // BMI $1713: empty place, the list holds 20 tracks and the song has more
+            if (!seq_next()) break;
+            continue;
         }
         X = A;
         t(2);
@@ -71,13 +71,18 @@ void Driver::seq_tick() {
             unsupported(target);
         }
         if (unsupported_) return;
-        mark(0x1713);
-        ++m(0x8A);
-        t(4);
-        t(6);  // CMP $8A,$88
-        if (!br(m(0x8A) != m(0x88))) break;
+        if (!seq_next()) break;
     }
     t(5);
+}
+
+// $1713: next place of the track list; false after the last one
+bool Driver::seq_next() {
+    mark(0x1713);
+    ++m(0x8A);
+    t(4);
+    t(6);  // CMP $8A,$88
+    return br(m(0x8A) != m(0x88));
 }
 
 // $176A: Spuren nach Priorität ($02B2+X) in die Liste $0107 einsortieren, wenn sich etwas geändert hat
