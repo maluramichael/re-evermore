@@ -155,9 +155,9 @@ void ScriptMap::lay_down() {
     actors_.reset_figures(vm_);
     for (const Field16& f : kWindow) vm_.w16(u16(script::kTextWindows + f.at), f.value);
     text_box();
-    vm_.w16(kSong, kGameOverSong + 1);
     send_apu(kSoundKeyOff, 0x8080);
     send_apu(kSoundKeyOffAll, 0);
+    vm_.w16(kSong, kGameOverSong + 1);
     vm_.mem[script::kApuCounter] = 3;  // wie nach jedem Hochladen (ScriptMap::music)
     actors_.pose(vm_, script::kBoyEntity, kBoyPose);
     actors_.pose(vm_, script::kDogEntity, vm_.r16(kDogPose));

@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cstdio>
+#include <iterator>
 #include <string>
 
 #include "audio/driver_ram.h"
@@ -20,6 +21,8 @@ constexpr std::uint64_t kSongStartTimeout = 50 * 41006;
 constexpr std::uint8_t kCmdUploadMode = 0x0E;
 constexpr std::uint8_t kCmdAfterUpload = 0x02;
 constexpr std::uint8_t kCmdStartSong = 0x06;
+// Commands that start effect number port 0: $0DAE looks it up in the table that $1EEE points to.
+constexpr std::uint8_t kEffectCommands[] = {0x04, 0x08, 0x26};
 constexpr std::uint8_t kCounterAfterUpload = 2;  // erster Zähler nach jedem Hochladen
 constexpr std::uint16_t kBootLoaderVar = 0x43;
 constexpr std::uint16_t kBootStackByte = 0xEF;
@@ -66,6 +69,11 @@ void Sound::release_commands() {
             if (now < written_until_ || driver_.in_loader() || !previous_accepted()) return;
         }
         commands_.pop_front();
+        if (const int song = song_at(std::max(own, now)); effect_missing(c, song)) {
+            log_line("Sound: effect " + std::to_string(c.values[0]) + " left out, song " + std::to_string(song) +
+                     " does not bring it");
+            continue;
+        }
         after_song_start_ = c.starts_song;
         const double shift = std::max(0.0, now - own);
         for (int p = 0; p < 4; ++p)
@@ -74,6 +82,26 @@ void Sound::release_commands() {
         awaited_since_ = static_cast<std::uint64_t>(own + shift);
         written_until_ = static_cast<double>(c.mc + c.offsets[3]) * kClockRatio + shift;
     }
+}
+
+// Song 0 brings effects $00 to $3D, every song some of its own above that. The table entry of any other effect is 0 or
+// points into data that a later upload has overwritten. The original plays it all the same: it reads the number of
+// parts from $0000, takes any bytes as instrument and echo length, and the echo then overwrites the variables of the
+// driver, which jumps into data ($01CE in page 1, for example) or stays silent. That is no behaviour to rebuild.
+bool Sound::effect_missing(const Command& c, int song) const {
+    if (song < 0 ||
+        std::find(std::begin(kEffectCommands), std::end(kEffectCommands), c.values[3]) == std::end(kEffectCommands))
+        return false;
+    const auto entry = static_cast<std::uint16_t>(kEffectTable + 2 * c.values[0]);
+    return !songs_.writes(0, entry) && !songs_.writes(song, entry);
+}
+
+// Commands go to the ports ahead of their time, so an upload between now and cycle still counts.
+int Sound::song_at(double cycle) const {
+    int song = loaded_song_;
+    for (const Entry& e : entries_)
+        if (static_cast<double>(e.cycle) <= cycle) song = e.song;
+    return song;
 }
 
 bool Sound::previous_accepted() {
@@ -138,6 +166,7 @@ void Sound::enter(const Entry& e) {
         boot_leftovers();
     } else
         songs_.load_song(e.song, apu_.ram);
+    loaded_song_ = e.song;
     // Letzter Schritt des Laders vor JMP $0700: MOV $F1,#$B0 (Timer aus, Eingangsports gelöscht, IPL-ROM an).
     apu_.io_write(0xF1, kLoaderControl);
     // Der Treiber beginnt neu, $ED ist gelöscht. Ein schon geplantes Kommando nach dem Hochladen ($02, $06) steht noch
@@ -221,6 +250,7 @@ void Sound::load_state(const Sound& from) {
     std::scoped_lock lock(mutex_, from.mutex_);
     apu_.load_state(from.apu_);
     driver_.load_state(from.driver_);
+    loaded_song_ = from.loaded_song_;
     entries_ = from.entries_;
     commands_ = from.commands_;
     awaited_ = from.awaited_;

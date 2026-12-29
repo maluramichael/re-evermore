@@ -36,13 +36,17 @@ std::unique_ptr<game::GameData> game_data(const std::string& rom_dir, const Sram
 
 // Ton des Ablaufs als Protokoll statt Tonchip: was in welcher Reihenfolge ankommt.
 struct SoundLog final : game::SoundSink {
+    std::function<void(const SoundCommand&)> on_command;
     std::function<void(int song)> on_song;  // zusätzlich, z. B. um das Bild der Szene zu merken
     std::vector<int> songs;
     std::vector<SoundCommand> commands;
     int resets = 0, steps = 0;
 
     void reset(bool) override { ++resets; }
-    void command(const SoundCommand& c) override { commands.push_back(c); }
+    void command(const SoundCommand& c) override {
+        commands.push_back(c);
+        if (on_command) on_command(c);
+    }
     void song(int song) override {
         songs.push_back(song);
         if (on_song) on_song(song);

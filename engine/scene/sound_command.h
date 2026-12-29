@@ -19,6 +19,9 @@ constexpr std::uint8_t kSoundSfxParams = 0x30;  // Klangparameter
 struct SoundCommand {
     int frame = 0;
     std::uint8_t cmd = 0, p0 = 0, p1 = 0;
+    // Song the scene wanted when it sent this command, 0: not said. It tells whether the command belongs before or
+    // after a change of song in the same frame; not part of the comparison with the oracle.
+    int song = 0;
     bool operator==(const SoundCommand& o) const {
         return frame == o.frame && cmd == o.cmd && p0 == o.p0 && p1 == o.p1;
     }

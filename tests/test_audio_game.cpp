@@ -17,6 +17,7 @@
 #include "audio/sound.h"
 #include "audio/title_sound.h"
 #include "check.h"
+#include "core/format.h"
 #include "core/sha1.h"
 #include "game/field_stage.h"
 #include "game/game.h"
@@ -296,6 +297,66 @@ EVERMORE_TEST_DATA(audio_nomusic_keeps_effects) {
         check(effect > 0, "muted: the effect is heard, RMS " + std::to_string(effect));
         check(ga.sound()->unsupported_pc() == 0, "no driver path without a rebuild");
     }
+}
+
+EVERMORE_TEST_DATA(audio_effect_without_data_keeps_the_sound) {
+    // Every song brings effects of its own ($3E and up). One that the loaded song does not have made the driver read
+    // page 0 as the sound, jump to $1713, $01CE, $173B and others, and the game stayed silent until the next start.
+    const std::vector<std::uint8_t> rom = evermore::test::load_europe_rom(rom_dir);
+    constexpr bool kDevice = false;
+    GameAudio ga(rom, kDevice, kPalLogicHz);
+    constexpr std::uint8_t kFirstOwn = 0x3E, kLastOwn = 0x59;
+    constexpr int kVillageSong = 43;
+    for (const int song : {kPrologueSong, kVillageSong}) {
+        ga.reset(false);
+        ga.song(song);
+        for (int i = 0; i < 120; ++i) ga.step(true);
+        for (int e = kFirstOwn; e <= kLastOwn; ++e) {
+            ga.command({0, kSoundSfx, static_cast<std::uint8_t>(e), 0});
+            for (int i = 0; i < 20; ++i) ga.step(true);
+        }
+        check(ga.sound()->unsupported_pc() == 0 && ga.sound()->queued_commands() == 0,
+              evermore::format("song {}: the driver runs on (first open path ${:04X})", song,
+                               ga.sound()->unsupported_pc()));
+        std::vector<std::int16_t> pcm(ga.samples().size() * 2);
+        ga.samples().pull(pcm.data(), pcm.size() / 2);
+        ga.command({0, kSoundSfx, 0x02, 0});
+        double squares = 0;
+        for (int i = 0; i < 30; ++i) {
+            ga.step(false);
+            pcm.resize(ga.samples().size() * 2);
+            ga.samples().pull(pcm.data(), pcm.size() / 2);
+            for (const std::int16_t v : pcm) squares += static_cast<double>(v) * v;
+        }
+        check(squares > 0, evermore::format("song {}: still to be heard", song));
+    }
+}
+
+EVERMORE_TEST_DATA(audio_effect_after_song_change_waits_for_the_song) {
+    // The prologue changes to song 40 and plays effect $42 of that song in the same frame. In the original the script
+    // waits until the song is loaded (effect in frame 7368, entry of the driver in frame 7360).
+    const auto data = evermore::test::game_data(rom_dir);
+    if (!data) return check(false, "Europa-ROM geladen");
+    const audio::SongBank songs = audio::extract_songs(data->rom());
+    constexpr int kFrames = 7600;
+    evermore::test::SoundLog log;
+    int wrong = 0, own = 0;
+    GameSetup setup;
+    setup.sound = &log;
+    Game game(*data, std::make_unique<BootStage>(*data), setup);
+    std::string error;
+    const auto script = KeyScript::parse("2152:Enter:2,2300:Up,2310:S,2320:Enter", error);
+    if (!script) return check(false, "-keys gelesen: " + error);
+    log.on_command = [&](const SoundCommand& c) {
+        if (c.cmd != kSoundSfx || log.songs.empty()) return;
+        const auto entry = static_cast<std::uint16_t>(audio::kEffectTable + 2 * c.p0);
+        if (songs.writes(0, entry)) return;
+        ++own;
+        if (!songs.writes(log.songs.back(), entry)) ++wrong;
+    };
+    check(HeadlessRun(game, script).play_to(kFrames), "prologue played");
+    check(own > 0 && wrong == 0,
+          evermore::format("{} effects that belong to a song, {} before their song", own, wrong));
 }
 
 EVERMORE_TEST_DATA(audio_unsupported_path_does_not_pile_up_commands) {

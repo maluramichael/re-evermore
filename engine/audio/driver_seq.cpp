@@ -68,6 +68,8 @@ void Driver::seq_tick() {
         } else if (target == 0x1856) {
             seq_track(X);
         } else if (target != 0x1713) {
+            // The table has four states, $17E8 is the only one left out. Any other target means that the track state
+            // was overwritten: the original runs data as code there (Sound::effect_missing).
             unsupported(target);
         }
         if (unsupported_) return;

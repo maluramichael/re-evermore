@@ -152,6 +152,8 @@ private:
     void queue_upload(std::uint64_t cycle, int song);
     void post_port(double target, int port, std::uint8_t value);
     void release_commands();
+    bool effect_missing(const Command& c, int song) const;  // plays an effect that song has no data for
+    int song_at(double cycle) const;                        // song loaded at that time
     void report_unsupported();
     void enter(const Entry& e);
     void boot_loader_copy();
@@ -161,6 +163,7 @@ private:
     const SongBank songs_;
     Apu apu_;
     Driver driver_{apu_};
+    int loaded_song_ = -1;                 // song of the last upload, -1: none, or a loaded dump
     std::vector<Entry> entries_;           // ausstehende Enden des Hochladens, nach Takt sortiert
     std::deque<Command> commands_;         // noch nicht an die Ports gegebene Kommandos, in Aufrufreihenfolge
     std::optional<std::uint8_t> awaited_;  // Zähler des zuletzt hinausgegebenen Kommandos, bis der Treiber ihn annimmt

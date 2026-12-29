@@ -147,7 +147,8 @@ void Game::run_steps(const debug::KeyDown& keys, int steps) {
             skip_film();
             continue;
         }
-        // Reihenfolge wie im Original: erst die Kommandos des Bildes, dann ein neues Lied, dann läuft der Ton weiter.
+        // The order of the original: the commands before a change of song, the song, the commands after it (the script
+        // waits there until the song is loaded). Then the sound goes on.
         sync_sounds(false);
         sync_song();
         if (SoundSink* s = sink()) s->step(fast_ || debug_.speed > 1);
@@ -290,7 +291,10 @@ void Game::unmute() {
 }
 
 void Game::sync_song() {
-    const int want = flow_->scene().song();
+    want_song(flow_->scene().song());
+}
+
+void Game::want_song(int want) {
     if (want == song_) return;
     song_ = want;
     if (SoundSink* s = sink()) s->song(want);
@@ -308,7 +312,13 @@ void SoundForward::sync(const Scene& s, bool jumped, const std::function<void(co
 
 void Game::sync_sounds(bool jumped) {
     std::function<void(const SoundCommand&)> send;  // leer ohne Ton; die Kommandos zählen trotzdem als geschickt
-    if (SoundSink* s = sink()) send = [s](const SoundCommand& c) { s->command(c); };
+    if (SoundSink* s = sink())
+        send = [this, s](const SoundCommand& c) {
+            // An effect after the change needs the data of the new song: under the old one the driver reads page 0 as
+            // the sound and overwrites its own variables.
+            if (c.song) want_song(c.song);
+            s->command(c);
+        };
     sounds_.sync(flow_->scene(), jumped, send);
 }
 

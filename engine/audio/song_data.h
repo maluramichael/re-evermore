@@ -26,6 +26,7 @@ constexpr std::uint32_t kLoaderSize = 0x61;
 constexpr std::uint16_t kLoaderAram = 0xFE80;  // $81:9903, 3 Byte je Lied
 // Lieder 0..70: Eintrag 71 zeigt nicht mehr in die Ladeskripte (Bänke $8A/$8B), dort beginnt eine andere Tabelle.
 constexpr int kSongCount = 71;
+constexpr std::uint16_t kEffectTable = 0x2070;  // sound RAM: address of each effect, $1EEE points here
 
 struct UploadBlock {
     std::uint32_t src = 0;  // SNES-Adresse
@@ -55,6 +56,8 @@ struct SongBank {
     // Treiber-Abbild samt Lader bzw. Lied song ins Ton-RAM schreiben (wie der IPL-Lader des Spiels).
     void load_driver(std::uint8_t* aram) const;
     void load_song(int song, std::uint8_t* aram) const;
+    // Does the upload of song write the byte at address of the sound RAM?
+    bool writes(int song, std::uint16_t address) const;
 };
 
 // Wirft std::runtime_error, wenn Treiber oder Skripttabelle nicht in der ROM liegen. Ein Lied, dessen Skript auf

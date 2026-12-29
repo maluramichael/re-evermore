@@ -119,4 +119,12 @@ void SongBank::load_song(int song, std::uint8_t* aram) const {
         for (std::size_t i = 0; i < b.data.size(); ++i) aram[static_cast<std::uint16_t>(b.dst + i)] = b.data[i];
 }
 
+bool SongBank::writes(int song, std::uint16_t address) const {
+    if (song < 0 || song >= static_cast<int>(songs.size())) return false;
+    const std::vector<Block>& blocks = songs[static_cast<std::size_t>(song)];
+    return std::any_of(blocks.begin(), blocks.end(), [address](const Block& b) {
+        return address >= b.dst && static_cast<std::size_t>(address - b.dst) < b.data.size();
+    });
+}
+
 }  // namespace evermore::audio

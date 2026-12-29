@@ -42,7 +42,7 @@ void ScriptMap::send_apu(std::uint8_t cmd, std::uint16_t param) {
     std::uint8_t& counter = vm_.mem[kApuCounter];
     counter = static_cast<std::uint8_t>(counter + 1);
     if (counter == 0) counter = 1;
-    apu_.push_back({frame_, cmd, static_cast<std::uint8_t>(param), static_cast<std::uint8_t>(param >> 8)});
+    apu_.push_back({frame_, cmd, static_cast<std::uint8_t>(param), static_cast<std::uint8_t>(param >> 8), song()});
 }
 
 void ScriptMap::sound(std::uint8_t id) {
