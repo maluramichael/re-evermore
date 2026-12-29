@@ -4,11 +4,13 @@
 
 .github/workflows/build.yml does the rest: it builds the setup from exactly that commit and makes the GitHub release
 with tools/release-notes.md (English), without that file GitHub writes the text from the commits (handbook 13).
-Refuses a dirty work tree, a commit that is not origin/master and a tag that exists.
+Refuses a dirty work tree, a commit that is not origin/master, a tag that exists, notes that do not name the version
+and a commit without a green run of build.yml on GitHub (needs gh, logged in), also with --dry-run.
 """
 from __future__ import annotations
 
 import argparse
+import json
 import re
 import subprocess
 import sys
@@ -44,9 +46,18 @@ def main(argv: list[str] | None = None) -> None:
         sys.exit("HEAD is not origin/master: push or pull first")
     if git("tag", "-l", tag):
         sys.exit(f"tag {tag} exists")
+    if o.version not in (REPO / "tools/release-notes.md").read_text(encoding="utf-8"):
+        sys.exit(f"tools/release-notes.md does not name {o.version}")
     slug = github_slug(git("remote", "get-url", "--push", "--all", "origin"))
     if not slug:
         sys.exit("origin has no GitHub push address (handbook 15)")
+    runs = subprocess.run(["gh", "run", "list", "-R", slug, "-c", head, "--workflow", "build.yml", "--json",
+                           "conclusion"], cwd=REPO, capture_output=True, encoding="utf-8")
+    if runs.returncode:
+        sys.exit(f"gh run list failed: {runs.stderr.strip()}")
+    if not any(r["conclusion"] == "success" for r in json.loads(runs.stdout)):
+        # A commit of documents only starts no build (paths-ignore), and the release commit is often one.
+        sys.exit(f"no green build of {head[:7]} on GitHub yet, start one with: gh workflow run build.yml --ref master")
     if o.dry_run:
         print(f"dry run: would set {tag} on {head[:7]} and push it to origin ({slug})")
         return
