@@ -544,6 +544,30 @@ EVERMORE_TEST_DATA(game_slot_load_from_file) {
     std::filesystem::remove_all(dir, ec);
 }
 
+EVERMORE_TEST(game_devstate_dir) {
+    std::error_code ec;
+    // Das Testprogramm liegt nach tools/build.py in <arbeitsbaum>/.local/bin: dann .local/devstates daneben.
+    const std::filesystem::path exe = evermore::test::exe_dir();
+    const auto found = devstate_dir(exe);
+    if (exe.parent_path().filename() == ".local")
+        check(found == exe.parent_path() / "devstates", "Ordner der Plätze im Arbeitsbaum: " + found.string());
+    // Ein .local ohne .git daneben (wie ~/.local im Benutzerprofil) zählt nicht als Arbeitsbaum.
+    // The temp folder may itself lie in a work tree (TMPDIR), so the expected result is the one without this folder.
+    const std::filesystem::path temp = std::filesystem::temp_directory_path();
+    const std::filesystem::path fake = temp / ("re-evermore-test-devstate-" + std::to_string(GetCurrentProcessId()));
+    std::filesystem::create_directories(fake / ".local", ec);
+    std::filesystem::create_directories(fake / "bin", ec);
+    const auto outside = devstate_dir(fake / "bin");
+    check(outside == devstate_dir(temp) && outside != fake / ".local" / "devstates",
+          ".local without .git is passed over: " + outside.string());
+    const auto fallback = devstate_dir("/no-work-tree");
+    check(fallback.filename() == "devstates" && fallback.parent_path().filename() == "re-evermore",
+          "no work tree: re-evermore/devstates in the user's folder: " + fallback.string());
+    std::filesystem::create_directories(fake / ".git", ec);
+    check(devstate_dir(fake / "bin") == fake / ".local" / "devstates", "mit .git: .local/devstates im Arbeitsbaum");
+    std::filesystem::remove_all(fake, ec);
+}
+
 #ifdef __linux__
 // Outside a work tree the slots are below the XDG data folder, not below the macOS one.
 EVERMORE_TEST(devstate_dir_follows_xdg_on_linux) {

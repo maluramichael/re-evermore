@@ -389,27 +389,6 @@ EVERMORE_TEST(game_devstate_limit_and_load_time) {
     std::filesystem::remove_all(dir, ec);
 }
 
-EVERMORE_TEST(game_devstate_dir) {
-    std::error_code ec;
-    // Das Testprogramm liegt nach tools/build.py in <arbeitsbaum>/.local/bin: dann .local/devstates daneben.
-    const std::filesystem::path exe = evermore::test::exe_dir();
-    const auto found = devstate_dir(exe);
-    if (exe.parent_path().filename() == ".local")
-        check(found == exe.parent_path() / "devstates", "Ordner der Plätze im Arbeitsbaum: " + found.string());
-    // Ein .local ohne .git daneben (wie ~/.local im Benutzerprofil) zählt nicht als Arbeitsbaum.
-    // Außerhalb des Repos (sonst fände die Suche dessen .local): eigener Unterordner im Temp-Ordner.
-    const std::filesystem::path fake =
-        std::filesystem::temp_directory_path() / ("re-evermore-test-devstate-" + std::to_string(GetCurrentProcessId()));
-    std::filesystem::create_directories(fake / ".local", ec);
-    std::filesystem::create_directories(fake / "bin", ec);
-    const auto outside = devstate_dir(fake / "bin");
-    check(outside.parent_path().filename() == "re-evermore" && outside.parent_path().parent_path() != fake,
-          ".local ohne .git: LOCALAPPDATA/re-evermore/devstates, ist " + outside.string());
-    std::filesystem::create_directories(fake / ".git", ec);
-    check(devstate_dir(fake / "bin") == fake / ".local" / "devstates", "mit .git: .local/devstates im Arbeitsbaum");
-    std::filesystem::remove_all(fake, ec);
-}
-
 EVERMORE_TEST(game_options_switches) {
     check(!parse_options({}).room && parse_options({}).logic_hz == 60, "Vorgaben: ohne -room Einschalten, 60 Hz");
     const Options o = parse_options({L"-rom", L"x.sfc", L"-hz", L"50", L"-start", L"name-junge", L"-sram", L"a.srm",
