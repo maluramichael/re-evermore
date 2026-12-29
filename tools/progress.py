@@ -278,16 +278,29 @@ def still_in_source(names: set[str]) -> set[str]:
     return {n for n in names if known and re.fullmatch(known, n)}
 
 
+def sources_in_if(cmake: str) -> set[str]:
+    """The sources that a CMakeLists.txt adds only inside an if(), by target_sources."""
+    names, depth = set(), 0
+    for m in re.finditer(r"^[ \t]*(?:(if|endif)[ \t]*\(|target_sources[ \t]*\(([^)]*)\))", cmake, re.M):
+        if m[1]:
+            depth += 1 if m[1] == "if" else -1
+        elif depth:
+            names.update(re.findall(r"[^\s\"]+\.cpp", m[2]))
+    return names
+
+
 def required_cases() -> set[str]:
     """The test cases that the test program has on every system: neither inside an #if nor in a file that
-    tests/CMakeLists.txt leaves out on some system."""
-    left_out = [r.replace("\\\\", "\\")
-                for r in re.findall(r'EXCLUDE REGEX "([^"]+)"', read_text(REPO / "tests" / "CMakeLists.txt"))]
+    tests/CMakeLists.txt leaves out on some system or adds only inside an if()."""
+    cmake = read_text(REPO / "tests" / "CMakeLists.txt")
+    left_out = [r.replace("\\\\", "\\") for r in re.findall(r'EXCLUDE REGEX "([^"]+)"', cmake)]
+    conditional = sources_in_if(cmake)
     # An #if, its end, or a case.
     mark = re.compile(rf"^[ \t]*(?:#[ \t]*(if|endif)|(?:{'|'.join(TEST_MACROS)})\(\s*(\w+)\s*\))", re.M)
     names = set()
     for path in (REPO / "tests").rglob("*.cpp"):
-        if any(re.search(r, path.as_posix()) for r in left_out):
+        if path.relative_to(REPO / "tests").as_posix() in conditional or any(re.search(r, path.as_posix())
+                                                                          for r in left_out):
             continue
         # Without the macro definitions, a case in one of them has a placeholder for its name.
         text = re.sub(r"^[ \t]*#[ \t]*define\b(?:.*\\\n)*.*", "",
