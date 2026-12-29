@@ -9,6 +9,17 @@ if [ -z "$RE_HISTORY_DONE" ]; then
   if [ ! -f "$rules" ]; then echo "pre-push: $rules fehlt" >&2; exit 1; fi
   refs=$(cat)
   printf '%s\n' "$refs" | sh "$rules" push "$1" || exit 1
+  pass_on() {  # to the global hook of the user (git lfs), which this one hides
+    global=$(git config --global --path core.hooksPath)
+    if [ -n "$global" ] && [ -x "$global/pre-push" ]; then
+      if [ -n "$refs" ]; then printf '%s\n' "$refs"; fi | "$global/pre-push" "$@"
+      exit $?
+    fi
+    exit 0
+  }
+  # A push that only deletes branches carries no code: no progress, no build, no tests (PLY-6229). The local commit of a
+  # deleted ref is all zeros.
+  if [ -n "$refs" ] && ! printf '%s\n' "$refs" | awk '{print $2}' | grep -qv '^0*$'; then pass_on "$@"; fi
   printf '%s\n' "$refs" | RE_HISTORY_DONE=1 sh "$0" "$@"
   exit $?
 fi
