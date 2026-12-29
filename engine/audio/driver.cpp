@@ -81,12 +81,20 @@ void Driver::main_loop() {
         if (!br(A == 0)) {
             A = m(0xCD);
             t(3);
-            if (!br(A == 0)) {  // Tempo-Akkumulator $CE += $CD
-                unsupported(0x0737);
-                return;
+            bool due = br(A == 0);  // BEQ $073E: no tempo step, the sequencer runs on every timer tick
+            if (!due) {
+                // $0737: with a tempo step (event $FA) $CE += $CD, and the sequencer runs only when that overflows
+                const int sum = A + m(0xCE);
+                A = static_cast<std::uint8_t>(sum);
+                t(2 + 3);
+                m(0xCE) = A;
+                t(4);
+                due = !br(sum <= 0xFF);  // BCC $0741
             }
-            t(8);
-            seq_tick();
+            if (due) {
+                t(8);
+                seq_tick();
+            }
         }
     }
     mark(0x0741);

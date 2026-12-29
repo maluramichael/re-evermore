@@ -31,6 +31,19 @@ using evermore::test::check;
 using evermore::test::hex;
 using evermore::test::skip;
 
+namespace {
+
+// Changes the port log of song 1: command $06 (start song) gets the number of another song.
+void start_song_instead(std::vector<test::PortWrite>& writes, int song) {
+    test::PortWrite* parameter = nullptr;
+    for (test::PortWrite& w : writes) {
+        if (w.port == 0) parameter = &w;
+        if (w.port == 3 && w.value == 0x06 && parameter) parameter->value = static_cast<std::uint8_t>(song - 1);
+    }
+}
+
+}  // namespace
+
 // BRR-Dekoder und Hüllkurve des DSP an einem synthetischen Sample: ein Block mit Filter 0, Verschiebung 12,
 // Nibble 1 ergibt 0x800 (12 Bit links, dann 1 rechts) und nach dem Abschneiden auf 15 Bit 0x1000 im Puffer.
 EVERMORE_TEST(dsp_brr_direct_gain) {
@@ -116,6 +129,27 @@ EVERMORE_TEST_DATA(audio_instrument_without_pitch_conversion) {
     const std::uint32_t taken = coverage[0x09A4] - coverage[0x09A7];  // BBS ausgeführt, CALL danach nicht
     check(!records.empty() && taken > 0,
           evermore::format("{} Instrumente geändert, Zweig {} Mal genommen", records.size(), taken));
+}
+
+// Song 12 sets a tempo step (event $FA): $0737 adds it up and lets the sequencer run only when the sum overflows. Port
+// against the original driver with the sound RAM of the song from the ROM.
+EVERMORE_TEST_DATA(audio_tempo_step_matches_original) {
+    const std::string dir = apu_dir(rom_dir);
+    if (!test::require_dump(dir + "s1z_aram.bin", "Abzug mit gelöschtem RAM")) return;
+    constexpr int kSong = 12;
+    std::string err;
+    test::ApuDump start = test::load_apu_dump(dir + "s1z_");
+    if (!start.ok) return check(false, "dump s1z_ read");
+    check(audio::build_song_aram(test::load_europe_rom(rom_dir), kSong, start.aram.data(), err),
+          "sound RAM built " + err);
+    std::vector<test::PortWrite> writes = test::load_port_log(dir + "s1z_ports.txt");
+    start_song_instead(writes, kSong);
+    std::vector<std::uint32_t> coverage(0x10000);
+    test::CompareOptions opt;
+    opt.coverage = &coverage;
+    test::compare_driver("song 12", start, writes, 32040 * 10, opt);
+    check(coverage[0x0737] > coverage[0x073E] && coverage[0x073E] > 0,
+          evermore::format("tempo step {} times, sequencer {} times", coverage[0x0737], coverage[0x073E]));
 }
 
 // Die Referenz-APU (LakeSnes-SPC700 am Bus der Engine-APU) muss den echten Treiber genauso weiterlaufen lassen wie
