@@ -14,7 +14,7 @@
 A boy, his dog and a world that turns out to be four.<br>
 Bring your own ROM of the game, the engine does the rest.
 
-**[Download](https://github.com/maluramichael/re-evermore/releases/latest)** · [Manual](docs/manual.md) · [Help test](docs/testing.md) · [Build it](docs/building.md) · [Progress](docs/progress.md)
+**[Download](https://github.com/maluramichael/re-evermore/releases/latest)** · [Manual](docs/manual.md) · [Help test](docs/testing.md) · [Build it](docs/building.md) · [Progress](docs/progress.md) · [All our games](https://games.devnetik.de)
 
 </div>
 
@@ -23,11 +23,7 @@ Bring your own ROM of the game, the engine does the rest.
 >
 > **How far can you play?** The opening: intro, first fight, escape pod, the jungle and into the first village, where you can save and name the dog. That is where it ends for now, most of the village and everything after it is not built yet.
 >
-> **We need testers and helpers.** [Play a bit and tell us what breaks](docs/testing.md), or come and say hi on [Discord](https://malura.de/go/discord?ref=re-evermore).
-
-## Testers wanted
-
-Do you remember how Secret of Evermore felt? Play the opening next to the original and tell us what is off: how the boy and the dog move, damage and timing, the music, or the texts in your language. You need your own ROM of the game, no code. [How to help with testing](docs/testing.md)
+> **Testers and helpers wanted.** Do you remember how Secret of Evermore felt? Play the opening next to the original and tell us what is off: how the boy and the dog move, damage and timing, the music, or the texts in your language. You need your own ROM of the game, no code. [How to help with testing](docs/testing.md), or come and say hi on [Discord](https://malura.de/go/discord?ref=re-evermore).
 
 ## What you get
 
@@ -41,12 +37,30 @@ Do you remember how Secret of Evermore felt? Play the opening next to the origin
 ## Status
 
 <!-- status:start -->
-**Features: 29 of 71 (41 %).** Foundation 6/7, Extraction 6/9, Graphics 5/11, Characters 2/7, World 1/6, Scripts 2/5, Combat 0/8, Menus 4/8, Sound 3/4, Game 0/6. As of 2026-12-10 17:19, details in [docs/progress.md](docs/progress.md).
+**29 of 71 known features tested.** As of 10 Dec 2026, details in [docs/progress.md](docs/progress.md).
 
-![Progress](docs/progress.svg)
+<p align="center">
+<picture>
+<source media="(prefers-color-scheme: dark)" srcset="docs/progress-dark.svg">
+<img src="docs/progress.svg" alt="29 of 71 known features tested" width="100%">
+</picture>
+</p>
 <!-- status:end -->
 
-The numbers count features with a passing test, not how close the game feels to the original. Bosses, alchemy and shops are among the things still missing. The engine draws all 127 maps of the game from your ROM.
+Take these numbers with a grain of salt. "Known" is our own list of what the game can do, and we have surely missed things. "Tested" means an automated test passes, not that it feels like the original. Found something that is not on the list? Tell us.
+
+Still missing: bosses, alchemy and shops, among other things. The engine draws all 127 maps of the game from your ROM.
+
+## Your ideas wanted
+
+This is our own engine, so we can build whatever we want. Tell us what you would love to see, on [Discord](https://malura.de/go/discord?ref=re-evermore) or as an [issue](https://github.com/maluramichael/re-evermore/issues/new/choose). No idea is too weird.
+
+The goal: as close to the original as we can get, with cool extras you can switch on if you like, and everything open to extend. What we are aiming for:
+
+- **Mods**: change and extend the game without touching the engine.
+- **Modern systems**: today's screens, controls and hardware.
+- **Quality of life**: the small things you always missed back then.
+- **Runs everywhere**: from Windows XP up to current Windows, plus Linux and macOS.
 
 ## Screenshots
 
@@ -125,6 +139,10 @@ AI tools are welcome, for code, texts and research. The same rules hold as witho
 <td align="center"><a href="docs/testing.md"><b>You?</b></a><br><sub>testing, code,<br>translation</sub></td>
 </tr>
 </table>
+
+## More games
+
+Secret of Evermore is one of the classics we are rebuilding. You can find all of them on [games.devnetik.de](https://games.devnetik.de).
 
 ## Legal
 
