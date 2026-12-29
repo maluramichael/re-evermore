@@ -4,6 +4,7 @@
 #include "platform/os.h"
 
 #ifndef _WIN32
+#include <time.h>
 #include <unistd.h>
 
 #include <chrono>
@@ -110,3 +111,20 @@ inline UINT GetTempFileNameW(const wchar_t* dir, const wchar_t* prefix, UINT, wc
     return 1;
 }
 #endif
+
+// CPU time of the calling thread in milliseconds: unlike a wall clock it stands still while other programs have the
+// core. Windows counts in steps of about 16 ms. Not std::clock: that is wall time with MSVC.
+inline double thread_cpu_ms() {
+#ifdef _WIN32
+    FILETIME created{}, exited{}, kernel{}, user{};
+    if (!GetThreadTimes(GetCurrentThread(), &created, &exited, &kernel, &user)) return 0;
+    const auto ticks = [](const FILETIME& t) {
+        return static_cast<double>(t.dwHighDateTime) * 4294967296.0 + static_cast<double>(t.dwLowDateTime);
+    };
+    return (ticks(kernel) + ticks(user)) / 10000.0;  // in steps of 100 ns
+#else
+    timespec t{};
+    if (clock_gettime(CLOCK_THREAD_CPUTIME_ID, &t) != 0) return 0;
+    return static_cast<double>(t.tv_sec) * 1000.0 + static_cast<double>(t.tv_nsec) / 1000000.0;
+#endif
+}

@@ -1,5 +1,5 @@
 // Das interne Menü in Fensterauflösung (#3769): Schrift, Reiter und Zeichnen ohne Fenster; Bilder zum Ansehen.
-#include <chrono>
+#include <algorithm>
 #include <filesystem>
 #include <string>
 
@@ -7,6 +7,7 @@
 #include "debug/menu_entries.h"
 #include "debug/slot_menu.h"
 #include "gfx/png.h"
+#include "os_compat.h"
 #include "support.h"
 #include "ui/internal_menu.h"
 #include "ui/text_painter.h"
@@ -76,12 +77,8 @@ EVERMORE_TEST(ui_menu_paints_a_4k_window_in_well_under_a_frame) {
     hooks.label = [](std::string_view id) { return debug::menu_label(id); };
     ui::InternalMenu menu(debug::menu_entries(), hooks);
     menu.settings().open();
-    const auto begin = std::chrono::steady_clock::now();
-    const Image img = menu.paint(3840, 2160, ui::menu_unit(2160, 1), sample_saves());
-    const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - begin).count();
     // The limit of 100 ms is for the release build. The debug heap of the leak build slows drawing down several times,
-    // and under the address sanitizer the time depends on what else the machine does: there the limit only catches a
-    // hang.
+    // and under the address sanitizer the limit only catches a hang.
 #if defined(__SANITIZE_ADDRESS__)
     constexpr double kLimitMs = 5000.0;
 #elif defined(_DEBUG)
@@ -89,9 +86,19 @@ EVERMORE_TEST(ui_menu_paints_a_4k_window_in_well_under_a_frame) {
 #else
     constexpr double kLimitMs = 100.0;
 #endif
-    check(img.width == 3840 && ms < kLimitMs, "4K gezeichnet in " + std::to_string(ms) + " ms (Grenze " +
-                                                  std::to_string(static_cast<int>(kLimitMs)) +
-                                                  " ms, nur bei Änderung)");
+    // CPU time and the best of a few runs: other builds on the machine take the core away and empty its caches, a
+    // wall clock failed on that (100 to 395 ms). Drawing that really got slower is over the limit in every run.
+    constexpr int kRuns = 5;
+    double best = 0;
+    for (int run = 0; run < kRuns && (run == 0 || best >= kLimitMs); ++run) {
+        const double begin = thread_cpu_ms();
+        const Image img = menu.paint(3840, 2160, ui::menu_unit(2160, 1), sample_saves());
+        const double ms = thread_cpu_ms() - begin;
+        check(img.width == 3840, "4K gezeichnet");
+        best = run == 0 ? ms : std::min(best, ms);
+    }
+    check(best < kLimitMs, "4K in " + std::to_string(best) + " ms CPU time (limit " +
+                               std::to_string(static_cast<int>(kLimitMs)) + " ms, only drawn on a change)");
 }
 
 EVERMORE_TEST(ui_menu_unit_follows_the_window_height_and_the_ui_scale) {
