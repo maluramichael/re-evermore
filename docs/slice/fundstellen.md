@@ -27,4 +27,4 @@ uv run python <re-evermore>/tools/oracle/death_probe.py <re-evermore>/.local/fin
 - `gourd`: `DTH_KEYS=27330-27378:down;27379-27428:right;27429-27432:down;27433-27443:up;27444-27445:b`
 - `raptor`: `DTH_KEYS=28953-28995:up;28996-29058:left;29059-29100:up;29101-29135:right;29136-29210:up;29211-29255:left;29256-29257:b;29500-29501:b`
 
-The trigger lists of the maps hold `y0, x0, y1, x1` in cells, minus the offset in the first two bytes of the map header. `soe.maps` in `secret-of-evermore-re` names them `x1, y1, x2, y2`, so x and y are swapped there.
+The trigger lists of the maps hold `y0, x0, y1, x1` in cells, minus the offset in the first two bytes of the map header.

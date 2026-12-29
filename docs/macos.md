@@ -25,6 +25,27 @@ Ohne `-rom` nimmt die Engine die ROM aus `launcher.ini` (`[launcher] rom=`) nebe
 
 Der Testlauf `evermore_test <rom-ordner>` nimmt Orakeldaten aus Nachbarordnern des ROM-Ordners (`<rom-ordner>/../oracle`, `../ppu-dumps`, `../title` und so weiter, oder die Umgebungsvariablen aus `tests/support.h`). Kopiert man sie von einem Windows-Rechner, muss man die Textdateien auf LF umstellen (`sed -i '' $'s/\r$//'`), die Tests lesen sie ohne Windows-Textmodus.
 
+## Recording the original
+
+The recordings of the original (`soe.slice` and the other Mesen runs of [secret-of-evermore-re](https://github.com/maluramichael/secret-of-evermore-re)) run on macOS too. Once per machine, outside both repositories, get Mesen 2.1.1 (SHA256 of the download `c16068b3d934f7b993b782a0652b8f0e7fc0cde7464862fea91d5e76b68a813f`):
+
+```
+mkdir -p ~/Games/mesen && cd ~/Games/mesen
+curl -fsSLO https://github.com/SourMesen/Mesen2/releases/download/2.1.1/Mesen_2.1.1_macOS_ARM64_AppleSilicon.zip
+unzip Mesen_2.1.1_macOS_ARM64_AppleSilicon.zip && unzip Mesen.app.zip
+echo '{"Debug":{"ScriptWindow":{"AllowIoOsAccess":true,"ScriptTimeout":5}}}' > Mesen.app/Contents/MacOS/settings.json
+```
+
+The `settings.json` next to the executable makes Mesen portable and lets the Lua scripts write files. Without that permission a run writes nothing and hangs until its time limit. Then, in `secret-of-evermore-re`:
+
+```
+export MESEN=~/Games/mesen/Mesen.app
+export SOE_ROM=~/Games/evermore/"Secret of Evermore (Europe).sfc"
+uv run python -m soe.slice
+```
+
+Mesen runs without a window and without sound, one instance at a time. The whole run from power-on takes about five minutes on Apple Silicon. It writes into `.local/oracle` of a `re-evermore` folder next to `secret-of-evermore-re`, or into the folder given with `--out`.
+
 ## Aufbau der Plattformschicht
 
 | Teil | Windows | macOS |
