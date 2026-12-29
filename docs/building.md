@@ -19,6 +19,7 @@ Tests that need the ROM look for `.local/roms/Secret of Evermore (Europe).sfc` a
 uv run --no-project python -I tools/check.py --only format,tidy   # what the pre-push hook runs on Windows
 uv run --no-project python -I tools/check.py --full               # the whole check, as the CI does
 uv run --no-project python -I tools/check_files.py        # no game files in the repository
+uv run --no-project python -I tools/test_tools.py         # the tests of the tools themselves
 ```
 
 On macOS and Linux `tools/check.sh` takes the place of `check.py`.
