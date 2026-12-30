@@ -15,7 +15,7 @@ Set on 2026-12-06: the code is to be as clean as possible and follow the usual r
 ## C++
 
 - C++17 (builds with v143 and with v141, the compiler of v141_xp), `/W4 /WX`, `/permissive-` in the check builds (the SDK 7.1A of the XP build does not allow it), no warning switched off except in `third_party`.
-- RAII for every resource (handles, COM through `evermore::ComPtr` in `engine/core/com_ptr.h`, because the SDK 7.1A has no `wrl/client.h`), no raw `new`/`delete`, no `malloc`.
+- RAII for every resource (handles, COM through `re::ComPtr` of anvil (`re/com_ptr.h`), because the SDK 7.1A has no `wrl/client.h`), no raw `new`/`delete`, no `malloc`.
 - Views as `evermore::span` (`core/span.h`) and `std::string_view`, texts with `evermore::format` (`core/format.h`, floating point only with `{:.Nf}`), ownership as a value, `std::vector` or `std::unique_ptr`.
 - `const` wherever it works, `enum class` instead of loose numbers, `constexpr` for tables and constants.
 - No mutable global variables. Macros only for test registration, resource IDs (.rc) and build switches.

@@ -8,7 +8,7 @@
 #include <cstdint>
 #include <vector>
 
-#include "core/com_ptr.h"
+#include "re/com_ptr.h"
 
 namespace evermore {
 namespace {
@@ -35,17 +35,17 @@ private:
 bool load_png(const std::wstring& path, Image& out, std::string& error) {
     const ComScope com;
     if (!com.ready()) return error = "COM nicht verfügbar", false;
-    ComPtr<IWICImagingFactory> factory;
-    if (FAILED(CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&factory))))
+    re::ComPtr<IWICImagingFactory> factory;
+    if (FAILED(CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(factory.put()))))
         return error = "WIC nicht verfügbar", false;
-    ComPtr<IWICBitmapDecoder> decoder;
+    re::ComPtr<IWICBitmapDecoder> decoder;
     if (FAILED(factory->CreateDecoderFromFilename(path.c_str(), nullptr, GENERIC_READ, WICDecodeMetadataCacheOnDemand,
-                                                  &decoder)))
+                                                  decoder.put())))
         return error = "Bild nicht lesbar", false;
-    ComPtr<IWICBitmapFrameDecode> frame;
-    if (FAILED(decoder->GetFrame(0, &frame))) return error = "kein Bild in der Datei", false;
-    ComPtr<IWICFormatConverter> conv;
-    if (FAILED(factory->CreateFormatConverter(&conv)) ||
+    re::ComPtr<IWICBitmapFrameDecode> frame;
+    if (FAILED(decoder->GetFrame(0, frame.put()))) return error = "kein Bild in der Datei", false;
+    re::ComPtr<IWICFormatConverter> conv;
+    if (FAILED(factory->CreateFormatConverter(conv.put())) ||
         FAILED(conv->Initialize(frame.get(), GUID_WICPixelFormat32bppBGRA, WICBitmapDitherTypeNone, nullptr, 0.0,
                                 WICBitmapPaletteTypeCustom)))
         return error = "Umwandlung nach BGRA fehlgeschlagen", false;
@@ -64,18 +64,18 @@ bool load_png(const std::wstring& path, Image& out, std::string& error) {
 bool save_png(const Image& img, const std::wstring& path) {
     const ComScope com;
     if (!com.ready()) return false;
-    ComPtr<IWICImagingFactory> factory;
-    if (FAILED(CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&factory))))
+    re::ComPtr<IWICImagingFactory> factory;
+    if (FAILED(CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(factory.put()))))
         return false;
-    ComPtr<IWICStream> stream;
-    if (FAILED(factory->CreateStream(&stream)) || FAILED(stream->InitializeFromFilename(path.c_str(), GENERIC_WRITE)))
+    re::ComPtr<IWICStream> stream;
+    if (FAILED(factory->CreateStream(stream.put())) || FAILED(stream->InitializeFromFilename(path.c_str(), GENERIC_WRITE)))
         return false;
-    ComPtr<IWICBitmapEncoder> encoder;
-    if (FAILED(factory->CreateEncoder(GUID_ContainerFormatPng, nullptr, &encoder)) ||
+    re::ComPtr<IWICBitmapEncoder> encoder;
+    if (FAILED(factory->CreateEncoder(GUID_ContainerFormatPng, nullptr, encoder.put())) ||
         FAILED(encoder->Initialize(stream.get(), WICBitmapEncoderNoCache)))
         return false;
-    ComPtr<IWICBitmapFrameEncode> frame;
-    if (FAILED(encoder->CreateNewFrame(&frame, nullptr)) || FAILED(frame->Initialize(nullptr))) return false;
+    re::ComPtr<IWICBitmapFrameEncode> frame;
+    if (FAILED(encoder->CreateNewFrame(frame.put(), nullptr)) || FAILED(frame->Initialize(nullptr))) return false;
     if (FAILED(frame->SetSize(static_cast<UINT>(img.width), static_cast<UINT>(img.height)))) return false;
     WICPixelFormatGUID fmt = GUID_WICPixelFormat24bppBGR;
     if (FAILED(frame->SetPixelFormat(&fmt))) return false;

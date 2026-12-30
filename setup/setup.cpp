@@ -18,7 +18,6 @@
 #include <string>
 #include <vector>
 
-#include "core/com_ptr.h"
 #include "core/win_handle.h"
 #include "payload.h"
 #include "platform/win32_util.h"
@@ -98,15 +97,15 @@ bool write_payload(int id, const std::wstring& path) {
 
 bool make_link(const std::wstring& lnk, const std::wstring& target, const std::wstring& args,
                const std::wstring& workdir) {
-    ComPtr<IShellLinkW> sl;
-    if (FAILED(CoCreateInstance(CLSID_ShellLink, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&sl)))) return false;
+    re::ComPtr<IShellLinkW> sl;
+    if (FAILED(CoCreateInstance(CLSID_ShellLink, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(sl.put())))) return false;
     sl->SetPath(target.c_str());
     sl->SetArguments(args.c_str());
     sl->SetWorkingDirectory(workdir.c_str());
     sl->SetIconLocation(target.c_str(), 0);  // eigenes Icon der Engine (HANDBUCH.md Abschnitt 14)
     sl->SetDescription(L"Secret of Evermore with the re-evermore engine");
-    ComPtr<IPersistFile> pf;
-    return SUCCEEDED(sl.as(&pf)) && SUCCEEDED(pf->Save(lnk.c_str(), TRUE));
+    re::ComPtr<IPersistFile> pf;
+    return SUCCEEDED(sl.as(pf.put())) && SUCCEEDED(pf->Save(lnk.c_str(), TRUE));
 }
 
 // Installiert re-evermore, merkt sich die ROM (darf leer sein, dann fragt später die Engine). Fehlertext in err.
