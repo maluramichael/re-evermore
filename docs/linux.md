@@ -61,7 +61,7 @@ Two choices on the Picture page are those of Windows: the renderer has no effect
 
 ## Tests
 
-The CI (`.github/workflows/platforms.yml`) builds everything with clang on Ubuntu 24.04, runs the launcher tests (`launcher_*`) with the normal build and all tests without game data with the sanitizers of clang. Left out are the cases for Win32 only (`test_window.cpp`, `test_window_shown.cpp`, `test_app.cpp`); `test_window_sdl.cpp` and `test_launcher_program.cpp` stand in for them.
+The CI (`.github/workflows/platforms.yml`) builds everything with clang on Ubuntu 24.04, runs the launcher tests (`launcher_*`) with the normal build and all tests without game data with the sanitizers of clang. Left out are the cases for Win32 only (`test_window.cpp`, `test_window_shown.cpp`, `test_app.cpp`, `test_setup.cpp`); `test_window_sdl.cpp` and `test_launcher_program.cpp` stand in for them.
 
 Tried on Ubuntu 24.04 (clang 18, WSL; tests and sanitizers) and in an Arch Linux container (gcc 16, SDL 2 through sdl2-compat over SDL3, virtual X screen with a window manager): the launcher finds the ROM beside it, and Play starts the game with the chosen settings.
 

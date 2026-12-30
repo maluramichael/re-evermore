@@ -11,4 +11,4 @@ Switches, examples and game keys are in the [manual](manual.md#command-line), th
 
 ## Setup
 
-Silent setup: `re-evermore-setup.exe /S /rom <file> [/desktop] [/force]`, `/S /uninstall`; exit codes 0 ok, 1 error, 2 ROM unknown or not supported, 3 ROM missing. The log is `%TEMP%\re-evermore-setup.log`. All switches: [installer.md](installer.md).
+Silent setup: `re-evermore-setup.exe /S /game <file> [/desktop] [/force]` (`/rom` works too), `/S /uninstall`; exit codes 0 ok, 1 error, 2 ROM unknown or not supported, 3 ROM missing. The log is `%TEMP%\re-evermore-setup.log`. All switches: [installer.md](installer.md).

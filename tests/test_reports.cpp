@@ -1,6 +1,6 @@
 // Reports of players (re-playbook handbook 57): a report about one game of the family counts for all of them, so each
 // kind has a fixed case name starting with report_. None of them needs the game's data. tools/family.txt names the
-// kinds that cannot happen here.
+// kinds that cannot happen here. report_no_original_content is in tests/test_setup.cpp.
 #include "os_compat.h"
 
 #include <algorithm>
@@ -19,7 +19,6 @@
 #include "game/devstate.h"
 #include "gfx/ppu.h"
 #include "gfx/wide_layout.h"
-#include "payload.h"
 #include "platform/display.h"
 #include "platform/settings_file.h"
 #include "program_run.h"
@@ -188,20 +187,6 @@ EVERMORE_TEST(report_long_uptime) {
             check(steps == 600, "uptime " + std::to_string(uptime) + " ms, " + std::to_string(per_second) +
                                     " per second: " + std::to_string(steps) + " steps");
         }
-}
-
-// The setup carries our two programs and licence texts, so no release holds anything of the original.
-EVERMORE_TEST(report_no_original_content) {
-    const auto starts = [](const std::wstring& name, const wchar_t* head) { return name.rfind(head, 0) == 0; };
-    const auto ends = [](const std::wstring& name, const std::wstring& tail) {
-        return name.size() >= tail.size() && name.compare(name.size() - tail.size(), tail.size(), tail) == 0;
-    };
-    for (const auto& [id, name] : kPrograms)
-        check(starts(name, L"re-evermore") && ends(name, L".exe"), "program " + std::to_string(id) + " is our own");
-    for (const auto& [id, name] : kTexts)
-        check((starts(name, L"LICENSE") || starts(name, L"NOTICE")) && ends(name, L".txt"),
-              "file " + std::to_string(id) + " is a licence text");
-    check(std::size(kPrograms) == 2, "two programs");
 }
 
 namespace {

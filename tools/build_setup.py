@@ -35,7 +35,7 @@ from machine import REPO, run
 PROJECT = "re-evermore"  # setup: .local/bin/re-evermore-setup.exe
 TEST_EXE = "evermore_test.exe"  # test program in .local/bin
 BACKGROUND_ENV = "EVERMORE_BACKGROUND"  # background mode (handbook 18)
-# The portable zip: file in the repo and its name in the zip, in this order. What the installer ships (setup/payload.h),
+# The portable zip: file in the repo and its name in the zip, in this order. What the installer ships (setup/CMakeLists.txt),
 # the engine under its installed name. README.txt is setup/portable-readme.txt. The font licence comes with anvil.
 PORTABLE = ((".local/bin/evermore.exe", "re-evermore.exe"),
             (".local/bin/re-evermore-launcher.exe", "re-evermore-launcher.exe"),

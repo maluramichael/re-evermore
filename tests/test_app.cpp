@@ -218,67 +218,6 @@ EVERMORE_TEST(app_rom_exit_codes) {
     check(run_engine(L"-unknown", kChildLimitMs).exit_code == 1, "falsche Option: Exitcode 1");
 }
 
-namespace {
-// Startet re-evermore-setup.exe still; nur Aufrufe, die ablehnen und nichts installieren (sonst fasst der Test
-// Startmenü und Apps-Einträge des Benutzers an).
-DWORD run_setup(const std::wstring& args) {
-    const std::wstring exe = sibling_exe(L"re-evermore-setup.exe");
-    std::wstring line = L"\"" + exe + L"\" " + args;
-    std::vector<wchar_t> buf(line.begin(), line.end());
-    buf.push_back(0);
-    STARTUPINFOW si = {};
-    si.cb = sizeof(si);
-    PROCESS_INFORMATION pi = {};
-    if (!CreateProcessW(exe.c_str(), buf.data(), nullptr, nullptr, FALSE, 0, nullptr, nullptr, &si, &pi))
-        return 0xFFFFFFFF;
-    if (WaitForSingleObject(pi.hProcess, kChildLimitMs) == WAIT_TIMEOUT) TerminateProcess(pi.hProcess, 99);
-    DWORD code = 0xFFFFFFFF;
-    GetExitCodeProcess(pi.hProcess, &code);
-    CloseHandle(pi.hThread);
-    CloseHandle(pi.hProcess);
-    return code;
-}
-}  // namespace
-
-// Das Setup bringt LICENSE, NOTICE und die Hinweise zum fremden Code mit (setup/CMakeLists.txt, Kennungen 2002-2005).
-EVERMORE_TEST(setup_carries_license_texts) {
-    const HMODULE setup =
-        LoadLibraryExW(sibling_exe(L"re-evermore-setup.exe").c_str(), nullptr, LOAD_LIBRARY_AS_DATAFILE);
-    check(setup != nullptr, "Setup als Datei geladen");
-    if (!setup) return;
-    const std::pair<int, std::string_view> texts[] = {
-        {2002, "Apache License"}, {2003, "keep this notice"}, {2004, "ares team"}, {2005, "SIL OPEN FONT LICENSE"}};
-    for (const auto& [id, needle] : texts) {
-        const HRSRC found = FindResourceW(setup, MAKEINTRESOURCEW(id), MAKEINTRESOURCEW(10));  // RT_RCDATA
-        const HGLOBAL res = found ? LoadResource(setup, found) : nullptr;
-        const char* data = res ? static_cast<const char*>(LockResource(res)) : nullptr;
-        check(data && std::string_view(data, SizeofResource(setup, found)).find(needle) != std::string_view::npos,
-              "Lizenztext " + std::to_string(id) + " im Setup");
-    }
-    FreeLibrary(setup);
-}
-
-EVERMORE_TEST(setup_rejects_bad_roms) {
-    check(run_setup(L"/S /rom \"Z:\\missing.sfc\"") == 3, "Setup: fehlende ROM ergibt Exitcode 3");
-    check(run_setup(L"/S") == 3, "Setup: ohne ROM ergibt Exitcode 3");
-    wchar_t dir[MAX_PATH], path[MAX_PATH];
-    GetTempPathW(MAX_PATH, dir);
-    GetTempFileNameW(dir, L"evr", 0, path);
-    HANDLE f = CreateFileW(path, GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
-    const char junk[1024] = {1, 2, 3};
-    DWORD written = 0;
-    WriteFile(f, junk, sizeof(junk), &written, nullptr);
-    CloseHandle(f);
-    check(run_setup(L"/S /rom \"" + std::wstring(path) + L"\"") == 2, "Setup: unbekannte ROM ergibt Exitcode 2");
-    DeleteFileW(path);
-}
-
-EVERMORE_TEST_DATA(setup_rejects_unsupported_release) {
-    const std::wstring us = evermore::test::rom_file(rom_dir, kUsaRomName).wstring();
-    if (GetFileAttributesW(us.c_str()) == INVALID_FILE_ATTRIBUTES) return skip("keine US-ROM im ROM-Ordner");
-    check(run_setup(L"/S /rom \"" + us + L"\"") == 2, "Setup: US-ROM (noch) abgelehnt, Exitcode 2");
-}
-
 EVERMORE_TEST_DATA(app_rom_check_europe) {
     const std::wstring eu = evermore::test::rom_file(rom_dir).wstring();
     check(run_engine(L"-rom \"" + eu + L"\" -check", kChildLimitMs).exit_code == 0, "Europa-ROM: Exitcode 0");

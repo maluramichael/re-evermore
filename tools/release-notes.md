@@ -30,6 +30,7 @@ re-evermore 0.10.0 makes the first village work: its inn and item shop, healing 
 
 **Downloads**
 - A portable zip for use without the setup.
+- The setup lets you choose the install folder and updates an earlier version in place.
 - A first download for Linux and Steam Deck (64-bit x86). Not tried on a real Steam Deck.
 
 **Known limits:**

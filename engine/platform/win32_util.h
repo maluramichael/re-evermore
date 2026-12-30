@@ -1,8 +1,6 @@
 #pragma once
-// Kleine Betriebssystem-Helfer, die Engine, Launcher, Setup und Tests gemeinsam brauchen: Pfad der Exe, UTF-8/UTF-16,
-// Kommandozeile, Dialogtexte, ROM-Auswahl und der Apps-Eintrag des Setups. Eine Stelle statt je einer Kopie. Pfad,
-// Umgebung, Dateien und Kommandozeile gibt es auf jeder Plattform (win32_util.cpp, util_posix.cpp); Dialoge und
-// Registry nur unter Windows.
+// Small helpers of the operating system that engine, launcher, setup and tests share: program folder, environment,
+// files, command line and messages. On every platform (win32_util.cpp, util_posix.cpp).
 #include "platform/os.h"
 
 #include <cstdint>
@@ -17,15 +15,6 @@
 #include "core/utf8.h"  // widen, narrow
 
 namespace evermore {
-
-// Apps-Eintrag (Programme und Features) unter HKEY_CURRENT_USER; das Setup schreibt ihn, der Launcher liest daraus
-// den ROM-Pfad (RomPath).
-inline constexpr wchar_t kUninstallKey[] = L"Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\re-evermore";
-
-#ifdef _WIN32
-// Full path of the running program, for the setup that copies itself. The folder is re::executable_dir.
-std::wstring exe_path();
-#endif
 
 // The folder of the program as a path (re::executable_dir is UTF-8).
 std::filesystem::path program_folder();
@@ -58,21 +47,5 @@ std::wstring quote_argument(std::wstring_view value);
 
 // Argumente der Kommandozeile ohne den Programmnamen; leer (nullopt), wenn Windows sie nicht zerlegen kann.
 std::optional<std::vector<std::wstring>> command_line_args();
-
-#ifdef _WIN32
-// Text eines Dialogfelds, getrimmt (höchstens MAX_PATH Zeichen).
-std::wstring dialog_text(HWND dlg, int id);
-// Dateiauswahl für die ROM (.sfc, .smc); die gewählte Datei landet im Feld edit_id. Abbrechen ändert nichts.
-void browse_rom(HWND dlg, int edit_id);
-
-// Zeichenkette name unter HKEY_CURRENT_USER\key; leer, wenn Schlüssel oder Wert fehlen oder kein REG_SZ sind.
-std::wstring read_user_registry(const wchar_t* key, const wchar_t* name);
-
-struct RegKeyCloser {
-    void operator()(HKEY k) const { RegCloseKey(k); }
-};
-// Geöffneter Registry-Schlüssel, schließt sich selbst.
-using UniqueRegKey = std::unique_ptr<std::remove_pointer_t<HKEY>, RegKeyCloser>;
-#endif
 
 }  // namespace evermore

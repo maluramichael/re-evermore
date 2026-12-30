@@ -7,7 +7,7 @@ add_library(evermore_engine STATIC
   audio/song_data.cpp audio/song_data.h
   audio/sound.cpp audio/sound.h audio/title_sound.cpp audio/title_sound.h
   audio/sample_buffer.cpp audio/sample_buffer.h
-  core/background.h core/bytes.h core/color.h core/item_tables.h core/shop_list.h core/win_handle.h
+  core/background.h core/bytes.h core/color.h core/item_tables.h core/shop_list.h
   combat/data.cpp combat/data.h combat/rules.cpp combat/rules.h combat/party_values.cpp combat/party_values.h
   core/log_line.h
   core/utf8.cpp core/utf8.h
@@ -108,7 +108,7 @@ else()
 endif()
 target_compile_definitions(evermore_engine PUBLIC EVERMORE_VERSION="${EVERMORE_VERSION}")
 if(WIN32)
-  target_link_libraries(evermore_engine PUBLIC anvil::win32 user32 gdi32 ole32 shell32 comdlg32)
+  target_link_libraries(evermore_engine PUBLIC anvil::win32 user32 gdi32 ole32 shell32)
 endif()
 
 # Only for tests: the old software drawing of the maps (compared with the PPU way). Never linked by the engine's program.

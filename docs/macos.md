@@ -67,7 +67,7 @@ Shared code knows only `platform/os.h`, `platform/settings_file.h`, `platform/wi
 - Window sizes are real pixels. On Retina the window is half as big in points.
 - There is no "exclusive", it becomes borderless (fullscreen over the desktop).
 - clang runs with `-ffp-contract=off` so that floating point math does not differ through fused multiply-add. `long` is 8 bytes wide; file formats use fixed widths.
-- The Windows tests in `test_window.cpp`, `test_window_shown.cpp` and `test_app.cpp` (window messages, dialogs, `CreateProcess`) run on Windows only. The model tests of the launcher (`launcher_*`) run everywhere, and outside Windows also `launcher_program_*` with the built programs. That a save is not deleted while the file is open holds only on Windows.
+- The Windows tests in `test_window.cpp`, `test_window_shown.cpp`, `test_app.cpp` and `test_setup.cpp` (window messages, dialogs, `CreateProcess`) run on Windows only. The model tests of the launcher (`launcher_*`) run everywhere, and outside Windows also `launcher_program_*` with the built programs. That a save is not deleted while the file is open holds only on Windows.
 
 ## Open
 

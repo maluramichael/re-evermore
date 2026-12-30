@@ -10,7 +10,7 @@ Foundation | Recognize all six ROM releases, accept Europe | rom_known_table,rom
 Foundation | Background mode for unattended runs | core_background_env,window_background_shows_behind,app_starts_invisible_and_quits
 Foundation | Window with fitting start size and own icon | window_invisible_lifecycle
 Foundation | Command line and exit codes | app_options,app_rom_exit_codes,app_rom_check_europe
-Foundation | Installer that asks for the ROM | setup_rejects_bad_roms,setup_rejects_unsupported_release
+Foundation | Installer that asks for the ROM | setup_rejects_bad_roms,setup_rejects_unsupported_release,setup_round_trip,setup_takes_rom_and_game
 Foundation | Launcher: choose the ROM and a map, play | launcher_starts_invisible_and_quits,launcher_plays_room
 Foundation | Accept the USA release | -
 Extraction | Decompress LZSS and the 2D word codec of maps | codec_lzss_synthetic,room_16_matches_reference,room_56_grass_counter

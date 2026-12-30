@@ -11,10 +11,14 @@ add_executable(evermore_test main.cpp check.h support.cpp support.h test_core.cp
                test_launcher.cpp test_performance.cpp test_reports.cpp program_run.cpp program_run.h
                test_broken_files.cpp test_ring.cpp test_ring_oracle.cpp test_ring_field.cpp test_ring_pages.cpp ring_run.cpp ring_run.h
                ${CMAKE_SOURCE_DIR}/app/options.cpp)
-# Fenster- und Prozesstests von test_window.cpp und test_app.cpp brauchen Win32 (Fensternachrichten, Dialoge,
+# Fenster- und Prozesstests von test_window.cpp, test_app.cpp und test_setup.cpp brauchen Win32 (Fensternachrichten, Dialoge,
 # CreateProcess). Elsewhere the built programs are tried by test_launcher_program.cpp.
 if(WIN32)
-  target_sources(evermore_test PRIVATE test_window.cpp test_window_shown.cpp test_window_device.cpp test_app.cpp)
+  target_sources(evermore_test PRIVATE test_window.cpp test_window_shown.cpp test_window_device.cpp test_app.cpp test_setup.cpp)
+  # Its list of files (anvil_setup.h, generated) and the places it installs to.
+  target_include_directories(evermore_test PRIVATE $<TARGET_PROPERTY:re_evermore_setup,INCLUDE_DIRECTORIES>)
+  target_link_libraries(evermore_test PRIVATE anvil::setup)
+  add_dependencies(evermore_test re_evermore_setup)
   # Its seams for tests: a lost Direct3D 9 device, the display mode of the exclusive full screen.
   target_include_directories(evermore_test PRIVATE ${anvil_SOURCE_DIR}/win32)
 else()
@@ -23,7 +27,7 @@ else()
   add_dependencies(evermore_test re_evermore_launcher evermore)
 endif()
 target_link_libraries(evermore_test PRIVATE evermore_launcher_model)
-target_include_directories(evermore_test PRIVATE ${CMAKE_SOURCE_DIR}/app ${CMAKE_SOURCE_DIR}/setup)
+target_include_directories(evermore_test PRIVATE ${CMAKE_SOURCE_DIR}/app)
 target_link_libraries(evermore_test PRIVATE evermore_testsupport anvil::core anvil::audio)  # re/leak_check.h, re/wave.h
 if(MSVC)
   set_target_properties(evermore_test PROPERTIES LINK_FLAGS "/SUBSYSTEM:CONSOLE,5.01 /LARGEADDRESSAWARE")

@@ -1,6 +1,5 @@
 #include "platform/win32_util.h"
 
-#include <commdlg.h>
 #include <shellapi.h>  // nach windows.h, braucht dessen Typen
 
 #include <fstream>
@@ -14,12 +13,6 @@ struct LocalFreer {
 };
 
 }  // namespace
-
-std::wstring exe_path() {
-    wchar_t buf[MAX_PATH] = {};
-    const DWORD n = GetModuleFileNameW(nullptr, buf, MAX_PATH);
-    return std::wstring(buf, n);
-}
 
 std::string system_name() {
     // RtlGetVersion tells the truth; GetVersionEx answers what the manifest asks for.
@@ -59,35 +52,6 @@ void show_message(const std::wstring& text) {
 
 void wait_for_message(int ms) {
     MsgWaitForMultipleObjects(0, nullptr, FALSE, static_cast<DWORD>(ms), QS_ALLINPUT);
-}
-
-std::wstring dialog_text(HWND dlg, int id) {
-    wchar_t buf[MAX_PATH] = {};
-    GetDlgItemTextW(dlg, id, buf, MAX_PATH);
-    return trimmed(buf);
-}
-
-void browse_rom(HWND dlg, int edit_id) {
-    wchar_t path[MAX_PATH] = {};
-    OPENFILENAMEW ofn = {};
-    ofn.lStructSize = sizeof(ofn);
-    ofn.hwndOwner = dlg;
-    ofn.lpstrFilter = L"SNES ROM (*.sfc;*.smc)\0*.sfc;*.smc\0All files\0*.*\0";
-    ofn.lpstrFile = path;
-    ofn.nMaxFile = MAX_PATH;
-    ofn.lpstrTitle = L"Choose your Secret of Evermore ROM";
-    ofn.Flags = OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST | OFN_HIDEREADONLY;
-    if (GetOpenFileNameW(&ofn)) SetDlgItemTextW(dlg, edit_id, path);
-}
-
-std::wstring read_user_registry(const wchar_t* key, const wchar_t* name) {
-    HKEY raw = nullptr;
-    if (RegOpenKeyExW(HKEY_CURRENT_USER, key, 0, KEY_READ, &raw) != ERROR_SUCCESS) return L"";
-    const UniqueRegKey k(raw);
-    wchar_t buf[MAX_PATH] = {};
-    DWORD size = sizeof(buf) - sizeof(wchar_t), type = 0;
-    const LONG r = RegQueryValueExW(k.get(), name, nullptr, &type, reinterpret_cast<BYTE*>(buf), &size);
-    return r == ERROR_SUCCESS && type == REG_SZ ? buf : L"";
 }
 
 }  // namespace evermore
