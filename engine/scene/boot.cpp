@@ -348,26 +348,18 @@ void BootScene::title_exit_fade() {
     // $8EE563: je Bild Lautstärke ($28, Zähler * 16) und Helligkeit = Zähler, dann Zähler - 1; bei 0 oder darunter
     // alle Stimmen aus ($1A, $1C), dann schaltet $8085D8 im nächsten Bild das Bild ab ($8F). Abzug mit Start in Bild
     // 2200: F, E bis 1, dann $8F; ohne Start (Bild 2624) dasselbe bei abgeschaltetem Bild: 8F, 8E bis 81, 8F.
-    if (exit_phase_ == ExitPhase::Waiting) {
-        // Nach dem letzten Durchlauf wartet die Leerlaufschleife $8F97C8 auf den NMI, dann $8EE563 ($80858C) auf den
-        // nächsten: erst danach kommt die erste Stufe (Abzug mit Start in Bild 2200: E in Bild 2205).
-        exit_phase_ = ExitPhase::Fading;
-    } else if (exit_phase_ == ExitPhase::Fading) {
-        // Lautstärke zwei Bilder vor der Helligkeit, die sie zeigt (Port-Mitschnitt mit START in Bild 2153: $28 F0 in
-        // Bild 2155, $1A und $1C in 2169; Namenseingabe ab 2173 wie im Orakel).
-        sound_.frame = frame_ - 2 + lost_;
-        sound_.send(TitleSound::kVolume, static_cast<std::uint16_t>(exit_counter_ << 4));
-        sh_.inidisp = static_cast<std::uint8_t>((sh_.inidisp & 0x80) | exit_counter_);
-        if (--exit_counter_ <= 0) {
-            sound_.send(TitleSound::kKeyOffAll, 0);
-            sound_.send(TitleSound::kKeyOff, 0x8000);
-            sound_.faded_out = true;
-            exit_phase_ = ExitPhase::Blank;
-        }
-    } else if (exit_phase_ == ExitPhase::Blank) {
-        sh_.inidisp = 0x8F;
-        exit_phase_ = ExitPhase::Done;
-    }
+    // Nach dem letzten Durchlauf wartet die Leerlaufschleife $8F97C8 auf den NMI, dann $8EE563 ($80858C) auf den
+    // nächsten: erst danach kommt die erste Stufe (Abzug mit Start in Bild 2200: E in Bild 2205).
+    const LeaveFade::Sound sound = leave_->step(sh_.inidisp);
+    if (!sound.volume) return;
+    // Lautstärke zwei Bilder vor der Helligkeit, die sie zeigt (Port-Mitschnitt mit START in Bild 2153: $28 F0 in
+    // Bild 2155, $1A und $1C in 2169; Namenseingabe ab 2173 wie im Orakel).
+    sound_.frame = frame_ - 2 + lost_;
+    sound_.send(TitleSound::kVolume, *sound.volume);
+    if (!sound.voices_off) return;
+    sound_.send(TitleSound::kKeyOffAll, 0);
+    sound_.send(TitleSound::kKeyOff, 0x8000);
+    sound_.faded_out = true;
 }
 
 void BootScene::copy_map_vram() {
@@ -396,10 +388,7 @@ void BootScene::title_tick(bool first, std::uint16_t pad_new) {
         sound_.tick();
         script::move_camera(vm_);
     }
-    if (script::title_exit_flags(vm_)) {
-        exit_phase_ = ExitPhase::Waiting;
-        exit_counter_ = vm_.mem[script::kBrightness] & 0x0F;
-    }
+    if (script::title_exit_flags(vm_)) leave_.emplace(vm_.mem[script::kBrightness]);
     // Anfang des nächsten Durchlaufs ($8EE3FB): Start setzt dort Flag $495, bevor dessen Skripte laufen.
     constexpr std::uint16_t kStartFlagByte = script::kVarsA + (0x495 >> 3);
     constexpr std::uint8_t kStartFlagBit = 1 << (0x495 & 7);

@@ -18,6 +18,7 @@
 #include "gfx/ppu.h"
 #include "scene/field.h"
 #include "scene/field_snes.h"
+#include "scene/leave_fade.h"
 #include "scene/ppu_writer.h"
 #include "scene/snes_frame.h"
 #include "scene/title_script.h"
@@ -81,12 +82,12 @@ public:
     static constexpr std::uint16_t kPadStart = 0x1000;
     // Die Kartenschleife hat die Titelszene verlassen ($8EE518: nach einem Durchlauf mit den Flags $493, $494 und
     // $495); danach blendet $8EE563 je Bild eine Stufe aus und schaltet das Bild ab.
-    bool title_done() const { return exit_phase_ != ExitPhase::Running; }
+    bool title_done() const { return leave_.has_value(); }
     // Ausblenden fertig, das Bild ist abgeschaltet ($8F). Wohin es weitergeht, sagt title_exit(): mit Start lädt im
     // nächsten Bild die Namenseingabe (NameEntryScene mit state() als Startzustand, geprüft gegen name/oracle_boy,
     // Bilder 2172/2173), ohne Start lädt das Spiel die Startkarte neu und spielt die Vorführung (Karte 49, dann 24,
     // 10, 25 ...; Bild 2665 mit Skript $93:E1D4), die nicht mehr zur Titelszene gehört.
-    bool title_faded() const { return exit_phase_ == ExitPhase::Done; }
+    bool title_faded() const { return leave_ && leave_->done(); }
     enum class TitleExit : std::uint8_t { None, Start, Attract };
     TitleExit title_exit() const {
         if (!title_faded()) return TitleExit::None;
@@ -180,10 +181,8 @@ private:
     ObjPaletteSnes obj_pal_;
     std::optional<TitleActors> actors_;
     std::vector<ObjColorUpload> color_uploads_;
-    bool start_taken_ = false;  // Flag $495 kam von Start ($8EE3FB), nicht vom Skript
-    enum class ExitPhase : std::uint8_t { Running, Waiting, Fading, Blank, Done };
-    ExitPhase exit_phase_ = ExitPhase::Running;
-    int exit_counter_ = 0;  // $0B7F in $8EE563
+    bool start_taken_ = false;        // Flag $495 kam von Start ($8EE3FB), nicht vom Skript
+    std::optional<LeaveFade> leave_;  // die Kartenschleife ist verlassen
 };
 
 }  // namespace evermore
