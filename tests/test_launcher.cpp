@@ -201,11 +201,12 @@ EVERMORE_TEST(launcher_covers_every_ini_key) {
 }
 
 EVERMORE_TEST(launcher_keeps_ini_files_of_players) {
-    // As the launcher before wrote it.
+    // As the launcher before wrote it. It also remembered the developer switches room to load: they stay in the file,
+    // but no longer start the game somewhere else.
     const std::string own =
-        "[launcher]\r\nrom=C:\\spiele\\rom.sfc\r\nroom=-1\r\nskip_intro=0\r\nhz=1\r\nlanguage=german\r\nmode=2\r\n"
+        "[launcher]\r\nrom=C:\\spiele\\rom.sfc\r\nroom=5\r\nskip_intro=0\r\nhz=1\r\nlanguage=german\r\nmode=2\r\n"
         "borders=1\r\ninteger=0\r\nmenu_key=F9\r\nwidescreen=0\r\nhud=1\r\nui_scale=3\r\nrenderer=1\r\nstart=\r\n"
-        "goto=-1\r\nkeys_file=\r\nspeed=3\r\nload=2\r\nsram=\r\n;mine\r\n";
+        "goto=300\r\nkeys_file=\r\nspeed=3\r\nload=2\r\nsram=C:\\spiele\\stand.srm\r\n;mine\r\n";
     Rig rig(own);
     check(rig.value("-rom").empty() && rig.value("game_dir") == "C:\\spiele\\rom.sfc",
           "the ROM: " + rig.value("game_dir"));
@@ -213,8 +214,9 @@ EVERMORE_TEST(launcher_keeps_ini_files_of_players) {
     check(o.error.empty(), "no message of the engine: " + narrow(o.error));
     check(o.skip_intro == false && o.logic_hz == 50 && o.lang == "german" && o.mode == DisplayMode::Borderless &&
               o.border == BorderMode::Black && !o.integer_scale && o.wide == false && o.hud_edges == false &&
-              o.ui_scale == 3 && o.renderer == "gdi" && o.speed == 8 && o.load == L"2" && !o.room && o.goto_frame < 0,
+              o.ui_scale == 3 && o.renderer == "gdi" && o.sram == L"C:\\spiele\\stand.srm",
           "every old setting arrives at the engine");
+    check(o.speed == Options{}.speed && o.load.empty() && !o.room && o.goto_frame < 0, "no old developer switch does");
     check(o.menu_key == "F9", "the menu key of the earlier launcher: " + o.menu_key);
     check(rig.launcher.save() && content(rig.dir / "launcher.ini") == own, "nothing changed, nothing written");
     rig.launcher.set("-wide", "1");
@@ -279,12 +281,12 @@ EVERMORE_TEST(launcher_passes_developer_switches_and_stores_none_of_the_once_one
           "pictures and unattended runs arrived");
     check(rig.launcher.save(), "save");
     const std::string ini = content(rig.dir / "launcher.ini");
-    for (const char* once : {"shot", "quit=", "background", "godmode", "autopilot", "showcase", "freigabe"})
+    for (const char* once : {"room", "start=", "goto", "keys_file", "speed", "load", "shot", "quit=", "background",
+                             "godmode", "autopilot", "showcase", "freigabe"})
         check(ini.find(once) == std::string::npos, std::string("for one start only: ") + once + " in " + ini);
     const std::wstring file = (rig.dir / "launcher.ini").wstring();
     const re::IniFile stored = load_settings(file);
-    check(stored.get_int("launcher", "room", -1) == 3 && stored.get_int("launcher", "goto", -1) == 18500,
-          "stored, as the engine reads it: " + ini);
+    check(stored.get("launcher", "sram") == "C:\\Meine Spiele\\stand.srm", "the save file is remembered: " + ini);
 }
 
 EVERMORE_TEST(launcher_autopilot_leaves_entry_points_behind) {

@@ -14,7 +14,7 @@ You need your own ROM of the game. The engine recognizes all six retail releases
 
 `re-evermore-launcher.exe` shows the title picture with Play and one card for each group of settings (Game, Picture, Controls, and Workshop with the switches for one start). It has a control for every setting, key and command line switch, except `-check`, `-version` and `-help`. Beside an open group of settings stands the spine of the game's case: a click on it, "Back" or Esc leads back.
 
-The launcher remembers settings in `launcher.ini` beside the program (keys and the menu key in `evermore.ini`, where the game reads them). The capture switches, `-quit`, `-background`, `-autopilot` and the `-showcase` switches apply to one start only.
+The launcher remembers settings in `launcher.ini` beside the program (keys and the menu key in `evermore.ini`, where the game reads them). The save file (`-sram`) is on the Game page and is remembered too. Everything on the Workshop page applies to one start only; values an older launcher stored for it stay in the file but are ignored.
 
 ## Where your files are
 

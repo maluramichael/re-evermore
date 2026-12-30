@@ -92,6 +92,11 @@ Control& setting(Model& model, Kind kind, const Stored& at) {
     return model.add(at.page, kind, at.name, at.label).stored("own", "launcher", at.key).as_switch(at.name);
 }
 
+// A switch for developers, for one start: nothing is stored, anvil reads no stored value on a developer page.
+Control& one_start(Model& model, Kind kind, const char* name, const char* label) {
+    return model.add("workshop", kind, name, label).as_switch(name);
+}
+
 // An on/off switch of the engine, stored in launcher.ini.
 Control& flag(Model& model, const Stored& at, const char* value) {
     Control& c = model.add(at.page, Kind::Check, at.name, at.label);
@@ -111,6 +116,10 @@ void add_game_page(Model& model) {
         .with_default("0");
     flag(model, {"game", "-cheats", "Cheats", "cheats"}, "0")
         .with_help("F10 then has the tabs Cheats (teleport into any map) and Developer.");
+    Control& sram = setting(model, Kind::Path, {"game", "-sram", "Save file (.srm)", "sram"});
+    sram.path_kind = PathKind::OpenFile;
+    sram.filter = "Save file|*.srm";
+    sram.disabled_when(unless_autopilot);
 }
 
 void add_picture_page(Model& model) {
@@ -171,17 +180,15 @@ void add_controls_page(Model& model) {
 void add_entry_points(Model& model) {
     model.add_page("workshop", "Workshop").developer = true;
     const char* const start = "Where it starts";
-    Control& room = setting(model, Kind::Choice, {"workshop", "-room", "Open a map", "room"});
+    Control& room = one_start(model, Kind::Choice, "-room", "Open a map");
     room.choices.push_back({"-1", "None: play from the start"});
     for (int i = 0; i < kRoomCount; ++i)
         room.choices.push_back(
             {std::to_string(i), "Map " + std::to_string(i) + (i == kCathedralRoom ? " (cathedral)" : "")});
     room.with_default("-1").in_group(start).disabled_when(unless_autopilot);
     room.arg.none = "-1";
-    setting(model, Kind::Text, {"workshop", "-start", "Start at checkpoint", "start"})
-        .in_group(start)
-        .disabled_when(unless_autopilot);
-    Control& jump = setting(model, Kind::Number, {"workshop", "-goto", "Jump to frame", "goto"})
+    one_start(model, Kind::Text, "-start", "Start at checkpoint").in_group(start).disabled_when(unless_autopilot);
+    Control& jump = one_start(model, Kind::Number, "-goto", "Jump to frame")
                         .with_range(0, 1000000)
                         .in_group(start)
                         .disabled_when(unless_autopilot);
@@ -189,21 +196,17 @@ void add_entry_points(Model& model) {
     std::vector<Choice> slots = numbered({"None"});
     for (int slot = 1; slot <= debug::kDevSlots; ++slot)
         slots.push_back({std::to_string(slot), "Slot " + std::to_string(slot)});
-    Control& load = setting(model, Kind::Choice, {"workshop", "-load", "Load save slot", "load"})
+    Control& load = one_start(model, Kind::Choice, "-load", "Load save slot")
                         .with_choices(std::move(slots))
                         .with_default("0")
                         .in_group(start)
                         .disabled_when(unless_autopilot);
     load.arg.none = "0";
-    Control& sram = setting(model, Kind::Path, {"workshop", "-sram", "Save file (.srm)", "sram"});
-    sram.path_kind = PathKind::OpenFile;
-    sram.filter = "Save file|*.srm";
-    sram.in_group(start).disabled_when(unless_autopilot);
-    Control& keys = setting(model, Kind::Path, {"workshop", "-keys", "Key list file", "keys_file"});
+    Control& keys = one_start(model, Kind::Path, "-keys", "Key list file");
     keys.path_kind = PathKind::OpenFile;
     keys.arg.prefix = "@";
     keys.in_group(start).disabled_when(unless_autopilot);
-    Control& speed = setting(model, Kind::Choice, {"workshop", "-speed", "Game speed", "speed"});
+    Control& speed = one_start(model, Kind::Choice, "-speed", "Game speed");
     for (std::size_t i = 0; i < debug::kSpeeds.size(); ++i)
         speed.choices.push_back(
             {std::to_string(i), std::to_string(debug::kSpeeds[i]) + "x", std::to_string(debug::kSpeeds[i])});
@@ -211,7 +214,6 @@ void add_entry_points(Model& model) {
 }
 
 void add_unattended(Model& model) {
-    // From here on for one start only: a remembered capture or -quit would end or hide every later start.
     const char* const record = "Pictures and unattended runs";
     Control& god = model.add("workshop", Kind::Check, "-godmode", "God mode, nobody dies");
     god.in_group(record).as_flag({"-godmode", "on"});
@@ -351,8 +353,6 @@ FolderState Launcher::check_folder(const std::string& file) {
 
 std::optional<std::string> Launcher::read_value(const Control& control, const IniFile& ini, const IniRef& ref) {
     std::optional<std::string> value = ini.get(ref.section, ref.key);
-    // Earlier launchers wrote -1 for "no frame".
-    if (control.id == "-goto" && value == "-1") return std::string();
     // Earlier launchers kept the menu key in launcher.ini; evermore.ini, written by the game, wins.
     if (control.id == "-menukey" && !value && !background()) {
         IniFile before(true);
