@@ -56,7 +56,7 @@ def main(argv: list[str] | None = None) -> None:
         sys.exit("tools/build.py builds with Visual Studio on Windows; on macOS use sh tools/build-mac.sh")
     below_normal()
     # A work tree has no ROMs of its own.
-    roms = o.roms or REPO / ".local/roms"
+    roms = Path(o.roms).resolve() if o.roms else REPO / ".local/roms"  # the tests start programs in other folders
     if not o.roms and not roms.is_dir():
         roms = machine.main_worktree() / ".local/roms"
 
