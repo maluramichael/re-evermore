@@ -21,7 +21,10 @@
 #include "audio_oracle.h"
 #include "check.h"
 #include "core/background.h"
+#include "game/clock.h"
+#include "game/game_audio.h"
 #include "platform/audio_out.h"
+#include "scene/sound_command.h"
 #include "snes_dsp.h"
 #include "support.h"
 
@@ -40,6 +43,48 @@ void start_song_instead(std::vector<test::PortWrite>& writes, int song) {
         if (w.port == 0) parameter = &w;
         if (w.port == 3 && w.value == 0x06 && parameter) parameter->value = static_cast<std::uint8_t>(song - 1);
     }
+}
+
+// The sound of the game without a device: a song or silence, effects over it, and what comes out.
+class Player {
+public:
+    explicit Player(const std::vector<std::uint8_t>& rom) : audio(rom, kDevice, game::kPalLogicHz) {
+        audio.reset(kPowerOn);
+    }
+    void effect() { audio.command({0, kSoundSfx, 0x02, 0}); }
+    // Samples of the next PAL frames.
+    std::vector<std::int16_t> play(int frames) {
+        std::vector<std::int16_t> out;
+        for (int i = 0; i < frames; ++i) {
+            audio.step(false);
+            const std::size_t at = out.size(), fresh = audio.samples().size();
+            out.resize(at + fresh * 2);
+            audio.samples().pull(out.data() + at, fresh);
+        }
+        return out;
+    }
+    // A song over kStart frames (upload and start included), then an effect over it.
+    std::vector<std::int16_t> song_with_effect() {
+        audio.song(kSong);
+        std::vector<std::int16_t> out = play(kStart);
+        effect();
+        const std::vector<std::int16_t> rest = play(kRest);
+        out.insert(out.end(), rest.begin(), rest.end());
+        return out;
+    }
+
+    static constexpr int kSong = 23;  // map 70 after the prologue
+    static constexpr int kStart = 240, kRest = 200;
+    game::GameAudio audio;
+
+private:
+    static constexpr bool kDevice = false, kPowerOn = false;
+};
+
+int peak(const std::vector<std::int16_t>& pcm) {
+    int top = 0;
+    for (const std::int16_t v : pcm) top = std::max(top, std::abs(static_cast<int>(v)));
+    return top;
 }
 
 }  // namespace
@@ -219,6 +264,74 @@ EVERMORE_TEST_DATA(audio_pitch_slide_matches_original) {
     for (const int pc :
          {0x173B, 0x1744, 0x174F, 0x1757, 0x175A, 0x183A, 0x1849, 0x184E, 0x18FC, 0x190D, 0x1911, 0x19BA})
         check(coverage[static_cast<std::size_t>(pc)] > 0, "the original comes past $" + hex(pc, 4));
+}
+
+EVERMORE_TEST_DATA(audio_volumes_at_100_change_nothing) {
+    const std::vector<std::uint8_t> rom = test::load_europe_rom(rom_dir);
+    Player plain(rom), full(rom);
+    full.audio.set_music_volume(100);
+    full.audio.set_effects_volume(100);
+    const std::vector<std::int16_t> pcm = plain.song_with_effect();
+    check(peak(pcm) > 0 && pcm == full.song_with_effect(), "both at 100: bit-equal to a run without the factors");
+}
+
+EVERMORE_TEST_DATA(audio_music_volume_0_is_mute_music) {
+    const std::vector<std::uint8_t> rom = test::load_europe_rom(rom_dir);
+    Player muted(rom), zero(rom);
+    muted.audio.mute_music(true);
+    zero.audio.set_music_volume(0);
+    const std::vector<std::int16_t> pcm = muted.song_with_effect();
+    check(peak(pcm) > 0 && pcm == zero.song_with_effect(), "music at 0: bit-equal to mute_music, the effect is heard");
+}
+
+EVERMORE_TEST_DATA(audio_effects_volume_0_is_silent) {
+    // Until long after the end of the effect: a voice set free reads the music volume.
+    const std::vector<std::uint8_t> rom = test::load_europe_rom(rom_dir);
+    for (const int percent : {100, 0}) {
+        Player p(rom);
+        p.audio.set_effects_volume(percent);
+        p.play(20);
+        p.effect();
+        const int top = peak(p.play(200));
+        check((top > 0) == (percent > 0), evermore::format("only an effect, at {}: peak {}", percent, top));
+    }
+}
+
+EVERMORE_TEST_DATA(audio_music_volume_50_is_softer) {
+    const std::vector<std::uint8_t> rom = test::load_europe_rom(rom_dir);
+    int peaks[2] = {};
+    for (const bool half : {false, true}) {
+        Player p(rom);
+        if (half) p.audio.set_music_volume(50);
+        p.audio.song(Player::kSong);
+        peaks[half] = peak(p.play(Player::kStart + Player::kRest));
+        check(p.audio.sound()->unsupported_pc() == 0, "no driver path without a rebuild");
+    }
+    check(peaks[1] > 0 && peaks[1] < peaks[0], evermore::format("peak {} at 100, {} at 50", peaks[0], peaks[1]));
+}
+
+EVERMORE_TEST_DATA(audio_volume_changes_while_a_song_plays) {
+    const std::vector<std::uint8_t> rom = test::load_europe_rom(rom_dir);
+    Player loud(rom), changed(rom);
+    for (Player* p : {&loud, &changed}) {
+        p->audio.song(Player::kSong);
+        p->play(Player::kStart);
+    }
+    changed.audio.set_music_volume(0);
+    check(loud.play(1) != changed.play(1), "100 to 0: heard in the next frame of sound");
+    loud.play(10);  // the echo of the song fades out
+    changed.play(10);
+    const int with = peak(loud.play(10)), without = peak(changed.play(10));
+    check(without < with / 10, evermore::format("then only a rest of the echo: peak {} of {}", without, with));
+    // Up and down while the song plays: no note may run into a path of the driver that is not rebuilt.
+    for (int i = 0; i < 400; ++i) {
+        changed.audio.set_music_volume(i % 3 * 50);
+        changed.play(5);
+    }
+    check(changed.audio.sound()->unsupported_pc() == 0, "no driver path without a rebuild");
+    changed.audio.set_music_volume(100);
+    changed.play(20);
+    check(peak(changed.play(50)) > 0, "back at 100 the song is heard");
 }
 
 // Die Referenz-APU (LakeSnes-SPC700 am Bus der Engine-APU) muss den echten Treiber genauso weiterlaufen lassen wie

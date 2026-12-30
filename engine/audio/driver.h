@@ -22,6 +22,7 @@
 // nicht weiter geteilt sind seq_track (154 Zeilen), seq_note_voice, voice_setup, dsp_tick, dsp_voice_envelope,
 // lfo_setup und env_tail; das ist offen. Deshalb liegen auch driver.cpp, driver_voice.cpp und driver_seq.cpp über 800
 // Zeilen.
+#include <algorithm>
 #include <cstdint>
 #include <functional>
 
@@ -71,6 +72,7 @@ public:
         Y = from.Y;
         unsupported_ = from.unsupported_;
         loader_ = from.loader_;
+        effect_voices_ = from.effect_voices_;
     }
 
     // Läuft, bis mindestens n Stereo-Samples erzeugt sind.
@@ -80,10 +82,14 @@ public:
     // dann nur die APU weiterlaufen (der Lader schreibt weder DSP noch Timer), bis enter() den Treiber neu startet.
     bool in_loader() const { return loader_; }
 
-    // Music silent (-showcase-nomusic): song voices read volume 0 in place of $61, effects keep $62. The volume
-    // ramp of a silent voice takes other cycles than the original's, so do not compare such a run with the oracle.
-    // Not part of a snapshot.
-    void mute_music(bool muted) { music_muted_ = muted; }
+    // The player's volumes in percent, 0 to 100 (values outside are clamped): song voices read $61 times the one,
+    // effects $62 times the other. A change is heard from the next DSP tick (50 Hz) on, also while a song plays. At 100
+    // the port reads the original's values. Below that the volume ramp of a voice takes other cycles than the
+    // original's, so never compare such a run with the oracle. Not part of a snapshot.
+    void set_music_volume(int percent) { music_percent_ = std::clamp(percent, 0, 100); }
+    void set_effects_volume(int percent) { effects_percent_ = std::clamp(percent, 0, 100); }
+    // Music volume 0 or 100 (-showcase-nomusic).
+    void mute_music(bool muted) { set_music_volume(muted ? 0 : 100); }
 
     // Erste Originaladresse eines nicht nachgebauten Pfades (0 = keiner).
     std::uint16_t unsupported_pc() const { return unsupported_; }
@@ -97,8 +103,10 @@ private:
     // Zeile für Zeile neben der Disassemblierung lesbar bleibt (Kommentare nennen die Befehle).
     std::uint8_t A = 0, X = 0, Y = 0;
     std::uint16_t unsupported_ = 0;
-    bool music_muted_ = false;
-    bool loader_ = true;  // vor dem ersten Einsprung läuft kein Treibercode (IPL-Lader des Tonchips)
+    int music_percent_ = 100;
+    int effects_percent_ = 100;
+    std::uint8_t effect_voices_ = 0;  // one bit per voice: it played an effect last
+    bool loader_ = true;              // vor dem ersten Einsprung läuft kein Treibercode (IPL-Lader des Tonchips)
 
     // t(n): n SPC700-Takte vergehen lassen (DSP und Timer laufen mit). Die Zahlen hinter den Schritten sind die
     // Taktzahlen der Originalbefehle in Programmreihenfolge, z. B. t(5 + 4) für MOV A,!abs; MOV dp,A.
@@ -173,6 +181,7 @@ private:
     void volume_target();                                      // $08EC
     void dsp_voice_sample_switch();                            // $084A
     void dsp_voice_pitch();                                    // $0962
+    std::uint8_t player_volume(std::uint8_t volume);           // $61 or $62 with the factor
     void dsp_voice_envelope();                                 // $09D0
     void dsp_voice_hold();                                     // $0ACB
     bool hold_expired();                                       // $0ADF

@@ -47,6 +47,13 @@ public:
     void song(int song) override;
     void step(bool hushed) override;
 
+    // The player's volumes in percent, 0 to 100, also while a song plays; reset() keeps them.
+    void set_music_volume(int percent) {
+        if (sound_) sound_->set_music_volume(percent);
+    }
+    void set_effects_volume(int percent) {
+        if (sound_) sound_->set_effects_volume(percent);
+    }
     // Music off, effects on (-showcase-nomusic).
     void mute_music(bool muted) {
         if (sound_) sound_->mute_music(muted);

@@ -120,7 +120,10 @@ public:
     // aus denselben Tondaten gebaut sein; on_enter bleibt.
     void load_state(const Sound& from);
 
-    // Songs silent, effects stay (Driver::mute_music); call before the first run_until().
+    // The player's volumes in percent, at any time (Driver::set_music_volume). load_state keeps them.
+    void set_music_volume(int percent) { driver_.set_music_volume(percent); }
+    void set_effects_volume(int percent) { driver_.set_effects_volume(percent); }
+    // Songs silent, effects stay (Driver::mute_music).
     void mute_music(bool muted) { driver_.mute_music(muted); }
 
     // Erste Originaladresse eines nicht nachgebauten Treiberpfades (0 = keiner).

@@ -949,6 +949,19 @@ void Driver::dsp_voice_pitch() {
     t(6);
 }
 
+// The volume $61 or $62 with the player's factor for voice X. A voice that was set free fades out with $61 in the
+// original, whatever it played: the factor is the one of its last sound, else a muted effect would be heard at its end.
+std::uint8_t Driver::player_volume(std::uint8_t volume) {
+    const std::uint8_t state = m(static_cast<std::uint16_t>(tab::kVoiceState + X));
+    const auto bit = static_cast<std::uint8_t>(1 << X);
+    if (state == 0x80)
+        effect_voices_ |= bit;
+    else if (state != 0)
+        effect_voices_ &= static_cast<std::uint8_t>(~bit);
+    const int percent = (effect_voices_ & bit) ? effects_percent_ : music_percent_;
+    return static_cast<std::uint8_t>(volume * percent / 100);
+}
+
 // $09D0: Stimme X: Hüllkurve über GAIN, Lautstärke und Tonhöhe schreiben
 void Driver::dsp_voice_envelope() {
     m(ram::kVoice) = X;
@@ -998,11 +1011,11 @@ void Driver::dsp_voice_envelope() {
     t(2);
     if (m(static_cast<std::uint16_t>(tab::kVoiceState + X)) == A) {
         t(6);
-        A = m(0x62);
+        A = player_volume(m(0x62));
         t(3 + 4);
     } else {
         t(8);
-        A = music_muted_ ? 0 : m(0x61);  // $61: Musiklautstärke, $62: Klänge
+        A = player_volume(m(0x61));  // $61: Musiklautstärke, $62: Klänge
         t(3);
     }
     mul_ya(A, Y);
@@ -1087,12 +1100,16 @@ void Driver::dsp_voice_envelope() {
         t(3 + 2);
         if (!br(A < 0x60)) {
             t(2);
-            if (br(Y < 0x60)) {
-                unsupported(0x0A66);
-                return;
+            if (br(Y < 0x60)) {  // $0A66: soft attack on a loud voice; no comparison with the original reaches it
+                t(2);
+                if (!br(Y >= 0x20)) {
+                    Y = 0x9E;
+                    t(2);
+                }
+            } else {
+                Y = 0xDF;
+                t(2 + 4);
             }
-            Y = 0xDF;
-            t(2 + 4);
         }
         write_gain = true;
     }
