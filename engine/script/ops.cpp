@@ -362,7 +362,8 @@ void install_calls(Vm& vm, ScriptHost& host) {
         return false;
     };
     vm.set_op(0xA3, call_sub);
-    vm.set_op(0x22, [h](Vm& v) {  // CHANGE_MAP ($8CDF5A): x, y (Kacheln), Karte
+    vm.set_op(0xB0, Vm::with_args(call_sub));  // $8CD786, falls through into $A3
+    vm.set_op(0x22, [h](Vm& v) {               // CHANGE_MAP ($8CDF5A): x, y (Kacheln), Karte
         const std::uint16_t x = u16(v.fetch8() << 3), y = u16(v.fetch8() << 3);
         const int map = v.fetch16() & 0xFF;
         change_to_map(v, *h, {map, x, y});

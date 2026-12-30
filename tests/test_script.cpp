@@ -441,6 +441,49 @@ EVERMORE_TEST(script_common_ops) {
     check(logged(host, "change_map 50 32 40") && vm.r16(kMap) == 50, "CHANGE_MAP: Karte, Lage in Pixeln, $0ADB");
 }
 
+// Calls with arguments ($AF, $B0, $B2, $B4): the called script copies its two locals to $2258 and $225A, the caller
+// writes $2258 = 1 after the call. So $2258 tells who ran last.
+namespace {
+void run_call_with_args(MiniRom& r, std::initializer_list<std::uint8_t> call, std::uint16_t first,
+                        const std::string& order) {
+    r.put(0x938080, {0x18, 0x00, 0x00, 0x93, 0x00, 0x18, 0x02, 0x00, 0x93, 0x02, 0x00});
+    std::vector<std::uint8_t> code(call);
+    code.insert(code.end(), {0x18, 0x00, 0x00, 0xB1, 0x00});
+    std::copy(code.begin(), code.end(), r.bytes.begin() + (0x938100 & 0x3FFFFF));
+    Vm vm(r.bytes);
+    MockHost host;
+    host.vm = &vm;
+    install_common_ops(vm, host);
+    vm.spawn(0x100);  // the caller at $93:8100
+    vm.tick();
+    check(vm.error.empty(), "no error: " + vm.error);
+    check(vm.r16(kVarsA + 2) == 7, "the called script sees the second argument");
+    check(vm.r16(kVarsA) == first, order);
+}
+}  // namespace
+
+EVERMORE_TEST(script_call_args_absolute) {
+    MiniRom r;  // $AF: two arguments (5, 7), then $93:8080 as for $29
+    run_call_with_args(r, {0xAF, 0x02, 0xB5, 0xB7, 0x80, 0x00, 0x00}, 1, "the caller goes on after the child");
+}
+
+EVERMORE_TEST(script_call_args_relative) {
+    MiniRom r;  // $B2: one byte offset from the command byte, $93:8100 - $80
+    run_call_with_args(r, {0xB2, 0x02, 0xB5, 0xB7, 0x80}, 1, "the caller goes on after the child");
+}
+
+EVERMORE_TEST(script_call_args_new_slot) {
+    MiniRom r;  // $B4: as $07, the child runs later in the same pass
+    run_call_with_args(r, {0xB4, 0x02, 0xB5, 0xB7, 0x80, 0x00, 0x00}, 5, "the child runs after the caller");
+}
+
+EVERMORE_TEST(script_call_args_sub_script) {
+    MiniRom r;  // $B0: entry 1 of the sub-script table at $93:8200
+    r.put(0x938008, {0x00, 0x02});
+    r.put(0x938203, {0x80, 0x00, 0x00});
+    run_call_with_args(r, {0xB0, 0x02, 0xB5, 0xB7, 0x01}, 1, "the caller goes on after the child");
+}
+
 // The purse beside a dialogue ($9F, $A0, $A1): window record $0435, the money of the area's currency, one frame of
 // waiting before it closes.
 EVERMORE_TEST(script_purse) {

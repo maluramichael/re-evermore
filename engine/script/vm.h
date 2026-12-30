@@ -91,6 +91,9 @@ public:
 
     void set_op(std::uint8_t op, Op fn) { ops_[op] = std::move(fn); }
     bool handles(std::uint8_t op) const { return static_cast<bool>(ops_[op]); }
+    // A call with arguments in front ($AF, $B0, $B4): reads the list for the new slot, then does what the plain call
+    // does.
+    static Op with_args(Op plain);
 
     // Kartenobjekte (Abschnitt 3) gehören zur Kartenszene; WAIT_DEST fragt sie hierüber ab ($0FB0, $1080/$10D0).
     std::function<int()> object_count = [] { return 0; };

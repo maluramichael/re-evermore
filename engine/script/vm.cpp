@@ -533,6 +533,13 @@ void Vm::read_args() {
     for (unsigned k = 0; k < n; ++k) w16(kArgs + 2 * k, expr());
 }
 
+Vm::Op Vm::with_args(Op plain) {
+    return [plain = std::move(plain)](Vm& vm) {
+        vm.read_args();
+        return vm.error.empty() && plain(vm);
+    };
+}
+
 void Vm::install_call_ops() {
     const Op call_new_slot = [](Vm& vm) {  // CALL_ABS24 ($8CD7E9): eigener Slot hinten in der Liste
         const std::uint16_t x = vm.alloc(vm.fetch24());
@@ -549,7 +556,9 @@ void Vm::install_call_ops() {
     };
     set_op(0x07, call_new_slot);
     set_op(0x29, call_abs24);
-    set_op(0xA4, [](Vm& vm) {  // CALL_16 ($8CD77E): Nummer in der globalen Skripttabelle
+    set_op(0xAF, with_args(call_abs24));     // $8CD7AF, falls through into $29
+    set_op(0xB4, with_args(call_new_slot));  // $8CD7E6, falls through into $07
+    set_op(0xA4, [](Vm& vm) {                // CALL_16 ($8CD77E): Nummer in der globalen Skripttabelle
         const std::uint16_t id = vm.fetch16();
         const std::uint32_t t = kScripts + u16(id + vm.rom16(kScripts));
         vm.call(vm.rom16(t) | static_cast<std::uint32_t>(vm.rom8(t + 2)) << 16);
@@ -562,6 +571,12 @@ void Vm::install_call_ops() {
     set_op(0xA6, [](Vm& vm) {  // CALL_16_REL ($8CD729)
         const std::uint32_t at = vm.pc() - 1;
         return vm.call_relative(at, vm.fetch16());
+    });
+    set_op(0xB2, [](Vm& vm) {  // CALL_MULTI_R8 ($8CD735): arguments, then the call of $A5
+        const std::uint32_t at = vm.pc() - 1;
+        vm.read_args();
+        if (!vm.error.empty()) return false;
+        return vm.call_relative(at, u16(0xFF00 | vm.fetch8()));
     });
     set_op(0xB3, [](Vm& vm) {  // CALL_MULTI_R16 ($8CD71A): Argumente, dann relativer Aufruf
         const std::uint32_t at = vm.pc() - 1;
