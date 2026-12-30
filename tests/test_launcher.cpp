@@ -125,8 +125,7 @@ struct Rig {
     }
 
     // Without folder: one of its own that no other test has.
-    explicit Rig(const std::string& own_ini = {}, const std::string& engine_ini = {},
-                 std::filesystem::path folder = {})
+    explicit Rig(const std::string& own_ini = {}, const std::string& engine_ini = {}, std::filesystem::path folder = {})
         : launcher(attended(), named), dir(std::move(folder)) {
         const auto stamp = std::chrono::steady_clock::now().time_since_epoch().count();
         if (dir.empty())
