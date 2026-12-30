@@ -30,7 +30,7 @@ Git hooks live in `.githooks/`. Switch them on in every clone, with the absolute
 
 ## Shared code
 
-The launcher, the log and the test framework come from [anvil](https://github.com/maluramichael/anvil), fetched by CMake on a fixed tag. Changes to it are made there; to try a local checkout, configure with `-DFETCHCONTENT_SOURCE_DIR_ANVIL=<path>`.
+The launcher, the log and the test framework come from [anvil](https://github.com/maluramichael/anvil), fetched by CMake on a fixed tag. Changes to it are made there; to try a local checkout, configure with `-DFETCHCONTENT_SOURCE_DIR_ANVIL=<path>`. To raise the tag, run `uv run tools/anvil_bump.py --to <tag>` (or `latest`): it keeps the new tag only when the check of this system passes.
 
 ## Developer switches
 
