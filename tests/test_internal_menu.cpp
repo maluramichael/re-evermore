@@ -45,6 +45,23 @@ EVERMORE_TEST(ui_text_painter_draws_smooth_text_with_alpha) {
     check(img.at(0, 0) == 0x00000000u && img.at(199, 59) == 0x00000000u, "außerhalb des Textes bleibt es durchsichtig");
 }
 
+EVERMORE_TEST(ui_text_painter_keeps_umlauts_inside_the_measured_box) {
+    const ui::TextPainter text(24);
+    const std::string_view word = "Grün Öl";
+    const int width = text.width(word);
+    check(width > 0 && text.width("ü") > 0 && text.width("ü") < width, "an umlaut counts as one glyph");
+    Image img(width + 40, 100, 0x00000000u);
+    text.draw(img, {10, 20}, word, 0xFFFFFFFFu);
+    int covered = 0, outside = 0;
+    for (int y = 0; y < img.height; ++y)
+        for (int x = 0; x < img.width; ++x) {
+            if ((img.at(x, y) >> 24) == 0) continue;
+            ++covered;
+            outside += x < 10 || x > 10 + width + 2 || y < 16 || y > 20 + 36;
+        }
+    check(covered > 40 && outside == 0, "drawn inside width and height (" + std::to_string(outside) + " outside)");
+}
+
 EVERMORE_TEST(ui_internal_menu_steps_through_tabs_and_paints_each_one) {
     re::menu::Hooks hooks;
     hooks.label = [](std::string_view id) { return debug::menu_label(id); };
