@@ -54,7 +54,7 @@ struct EffectScriptTick {
 EffectScriptTick tick_effect_scripts(script::Vm& vm, ActorEngine& actors);
 
 // The palette part of the map pass ($90CBB8), after the color cycles of the map: cycles an effect runs on a sprite row
-// ($90D582, slots 16 to 31) and the blend of the background rows 1 to 7 ($90D4A5).
+// ($90D582, slots 16 to 31) and the blend of the background rows 1 to 7 ($90D4A4).
 void tick_effect_colors(script::Vm& vm, ActorEngine& actors, Field& field);
 
 }  // namespace evermore
