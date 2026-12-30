@@ -10,7 +10,6 @@
 #include "picture_file.h"
 #include "support.h"
 #include "ui/internal_menu.h"
-#include "ui/text_painter.h"
 
 using namespace evermore;
 using evermore::test::check;
@@ -29,12 +28,12 @@ debug::SlotMenuView sample_saves() {
 
 }  // namespace
 
-EVERMORE_TEST(ui_text_painter_draws_smooth_text_with_alpha) {
-    const ui::TextPainter small(15), big(30);
+EVERMORE_TEST(ui_menu_text_draws_smooth_text_with_alpha) {
+    const re::SystemFont small = ui::menu_font(15), big = ui::menu_font(30);
     check(small.width("Graphics") > 20 && big.width("Graphics") > small.width("Graphics") * 3 / 2,
           "die Breite wächst mit der Höhe");
     Image img(200, 60, 0x00000000u);
-    small.draw(img, {4, 4}, "Graphics", 0xFFFFFFFFu);
+    ui::draw_text(img, small, {4, 4}, "Graphics", 0xFFFFFFFFu);
     int covered = 0, partial = 0;
     for (const std::uint32_t p : img.pixels) {
         covered += (p >> 24) != 0;
@@ -45,13 +44,13 @@ EVERMORE_TEST(ui_text_painter_draws_smooth_text_with_alpha) {
     check(img.at(0, 0) == 0x00000000u && img.at(199, 59) == 0x00000000u, "außerhalb des Textes bleibt es durchsichtig");
 }
 
-EVERMORE_TEST(ui_text_painter_keeps_umlauts_inside_the_measured_box) {
-    const ui::TextPainter text(24);
+EVERMORE_TEST(ui_menu_text_keeps_umlauts_inside_the_measured_box) {
+    const re::SystemFont text = ui::menu_font(24);
     const std::string_view word = "Grün Öl";
     const int width = text.width(word);
     check(width > 0 && text.width("ü") > 0 && text.width("ü") < width, "an umlaut counts as one glyph");
     Image img(width + 40, 100, 0x00000000u);
-    text.draw(img, {10, 20}, word, 0xFFFFFFFFu);
+    ui::draw_text(img, text, {10, 20}, word, 0xFFFFFFFFu);
     int covered = 0, outside = 0;
     for (int y = 0; y < img.height; ++y)
         for (int x = 0; x < img.width; ++x) {

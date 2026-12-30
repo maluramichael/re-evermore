@@ -41,16 +41,14 @@ endif()
 
 # Gemeinsamer Code der Nachbauten: anvil (https://github.com/maluramichael/anvil), immer auf einem festen Tag, nie auf
 # master. Lokal gegen einen Checkout: -DFETCHCONTENT_SOURCE_DIR_ANVIL=<pfad>. Hier anvil::core (Log, Testrahmen,
-# Leckprüfung, Menügerüst), für den Launcher anvil::launcher_ui, unter Windows anvil::win32 (Ton), sonst anvil::sdl
-# (Fenster, Ton, Tasten), unter Linux anvil::text (Menüschrift). Nach ReCheck.cmake, damit anvil dieselbe Runtime und dieselben Prüfschalter bekommt.
+# Leckprüfung, Menügerüst), anvil::text (Menüschrift), für den Launcher anvil::launcher_ui, unter Windows anvil::win32 (Ton), sonst anvil::sdl
+# (Fenster, Ton, Tasten). Nach ReCheck.cmake, damit anvil dieselbe Runtime und dieselben Prüfschalter bekommt.
 include(FetchContent)
 FetchContent_Declare(anvil GIT_REPOSITORY https://github.com/maluramichael/anvil.git GIT_TAG v0.55.1)
 set(ANVIL_BUILD_TESTS OFF)
+set(ANVIL_TEXT ON)
 if(NOT WIN32)
   set(ANVIL_SDL ON)
-  if(NOT APPLE)
-    set(ANVIL_TEXT ON)
-  endif()
 endif()
 FetchContent_MakeAvailable(anvil)
 

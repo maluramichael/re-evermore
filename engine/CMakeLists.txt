@@ -73,7 +73,7 @@ add_library(evermore_engine STATIC
   debug/overlay.cpp debug/overlay.h
   debug/slot_menu.cpp debug/slot_menu.h
 debug/menu_entries.cpp debug/menu_entries.h
-game/menu_ui.cpp game/menu_ui.h ui/text_painter.h ui/internal_menu.cpp ui/internal_menu.h
+game/menu_ui.cpp game/menu_ui.h ui/internal_menu.cpp ui/internal_menu.h
   game/scene.h
   game/game_data.cpp game/game_data.h
   game/menu_stages.cpp game/menu_stages.h
@@ -98,24 +98,15 @@ game/menu_ui.cpp game/menu_ui.h ui/text_painter.h ui/internal_menu.cpp ui/intern
   ${CMAKE_SOURCE_DIR}/third_party/snes_dsp/snes_dsp.cpp ${CMAKE_SOURCE_DIR}/third_party/snes_dsp/snes_dsp.h
 )
 target_include_directories(evermore_engine PUBLIC ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_SOURCE_DIR}/third_party/snes_dsp)
-target_link_libraries(evermore_engine PUBLIC anvil::core)  # re/menu.h
+target_link_libraries(evermore_engine PUBLIC anvil::core anvil::text)  # re/menu.h, re/system_font.h
 if(WIN32)
   target_sources(evermore_engine PRIVATE
     platform/win32_util.cpp platform/window.cpp
-    platform/presenter_d3d9.cpp platform/presenter_d3d9.h platform/presenter_gdi.cpp platform/presenter_gdi.h
-    ui/text_painter.cpp)
+    platform/presenter_d3d9.cpp platform/presenter_d3d9.h platform/presenter_gdi.cpp platform/presenter_gdi.h)
 else()
   # macOS and Linux: anvil::sdl (Fenster, Ton, Tasten) statt Win32 und Direct3D 9.
   target_sources(evermore_engine PRIVATE platform/util_posix.cpp platform/window_sdl.cpp)
   target_link_libraries(evermore_engine PUBLIC anvil::sdl)
-  if(APPLE)
-    target_sources(evermore_engine PRIVATE ui/text_painter_coretext.cpp)
-    target_link_libraries(evermore_engine PUBLIC "-framework CoreText" "-framework CoreGraphics" "-framework CoreFoundation")
-  else()
-    # Linux: the font of the system through anvil::text.
-    target_sources(evermore_engine PRIVATE ui/text_painter_anvil.cpp)
-    target_link_libraries(evermore_engine PRIVATE anvil::text)
-  endif()
 endif()
 target_compile_definitions(evermore_engine PUBLIC EVERMORE_VERSION="${EVERMORE_VERSION}")
 if(WIN32)

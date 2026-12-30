@@ -1,6 +1,6 @@
 # Linux build (native, SDL2)
 
-The engine and its launcher build natively on Linux with clang or gcc and SDL2, without Wine or another compatibility layer. Linux uses the same POSIX and SDL2 platform parts as macOS ([macos.md](macos.md)); only the menu font is its own, `anvil::text` over FreeType and fontconfig.
+The engine and its launcher build natively on Linux with clang or gcc and SDL2, without Wine or another compatibility layer. Linux uses the same POSIX and SDL2 platform parts as macOS ([macos.md](macos.md)). The menu font is `re::SystemFont` of anvil as everywhere, here over FreeType and fontconfig.
 
 ## Download
 
