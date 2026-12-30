@@ -44,7 +44,7 @@ endif()
 # Leckprüfung, Menügerüst), für den Launcher anvil::launcher_ui, außerhalb von Windows dazu anvil::sdl (Fenster, Ton, Tasten). Nach ReCheck.cmake, damit anvil
 # dieselbe Runtime und dieselben Prüfschalter bekommt.
 include(FetchContent)
-FetchContent_Declare(anvil GIT_REPOSITORY https://github.com/maluramichael/anvil.git GIT_TAG v0.14.0)
+FetchContent_Declare(anvil GIT_REPOSITORY https://github.com/maluramichael/anvil.git GIT_TAG v0.35.0)
 set(ANVIL_BUILD_TESTS OFF)
 if(NOT WIN32)
   set(ANVIL_SDL ON)
