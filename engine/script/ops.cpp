@@ -175,7 +175,7 @@ void install_layers(Vm& vm, ScriptHost& host) {
     vm.set_op(0x83, layers(kMapLayers));
 }
 
-void install_color_fade(Vm& vm, ScriptHost& host) {
+void install_colors(Vm& vm, ScriptHost& host) {
     ScriptHost* h = &host;
     vm.set_op(0x97, [h](Vm& v) {  // ?OP_7SUB ($8CE8B2): Rot, Grün, Blau dazu, Anteil, Zielfarbe, erste Farbe, Anzahl
         ScriptHost::ColorFade f;
@@ -187,6 +187,16 @@ void install_color_fade(Vm& vm, ScriptHost& host) {
         f.first = v.expr();
         f.count = v.expr();
         h->color_fade(f);
+        return true;
+    });
+    vm.set_op(0xB6, [h](Vm& v) {  // TILE_FLASH ($8CEC5E): palette row, first and last color, passes per step
+        ScriptHost::ColorCycle c;
+        c.row = v.expr();
+        c.first = v.expr();
+        const int last = v.expr();
+        c.length = last - c.first + 1;
+        c.speed = static_cast<std::int16_t>(v.expr());
+        h->cycle_colors(c);
         return true;
     });
 }
@@ -393,7 +403,7 @@ void install_common_ops(Vm& vm, ScriptHost& host) {
     install_layers(vm, host);
     install_shake(vm);
     install_audio(vm, host);
-    install_color_fade(vm, host);
+    install_colors(vm, host);
     install_objects(vm, host);
     install_text(vm, host);
     install_calls(vm, host);

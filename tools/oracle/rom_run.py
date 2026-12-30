@@ -1,9 +1,9 @@
 """Run single routines of the original in a small 65816 interpreter, as a reference where no recording exists.
 
-    uv run --no-project python tools/oracle/rom_run.py <europe-rom.sfc> throws|messages
+    uv run --no-project python tools/oracle/rom_run.py <europe-rom.sfc> throws|messages|cycles
 
 Needs the secret-of-evermore-re checkout next to this repository (its opcode table), or SOE_REPO. Prints the numbers
-tests/test_throws.cpp expects. No interrupts, no timing; of the hardware only the multiplier and the divider. An
+tests/test_throws.cpp and tests/test_color_cycles.cpp (cycles) expect. No interrupts, no timing; of the hardware only the multiplier and the divider. An
 opcode or mode the routines do not use raises an error instead of being guessed.
 """
 import os
@@ -326,6 +326,51 @@ def message(rom: bytes, routine: int, words: dict, *, tail: int = 0, ring: int =
             f"0A52 {cpu.r16(0x0A52):04X} 0A9C {cpu.r16(0x0A9C):04X}")
 
 
+# Script command $B6 (color cycle) with its four operands as script bytes, then passes of the cycles ($90D582).
+CYCLE_FIELDS = (0x1374, 0x1394, 0x13B4, 0x13D4, 0x13F4)  # first color, a, b, speed, counter
+
+
+def start_cycle(cpu: Cpu, operands: str):
+    script, end = 0x7F0000, 0xEFFF  # the handler returns with RTS to the script runner in its own bank
+    for i, byte in enumerate(bytes.fromhex(operands)):
+        cpu.write8(script + i, byte)
+    cpu.db = 0x7E
+    cpu.w16(0x82, script & 0xFFFF)
+    cpu.w16(0x84, script >> 16)
+    cpu.push(end, 2)
+    pc = 0x8CEC5E
+    while pc != 0x8C0000 + end + 1:
+        pc = cpu.step(pc)
+    if cpu.r16(0x82) != len(bytes.fromhex(operands)):
+        raise RuntimeError("the command did not read all operands")
+
+
+def cycles(cpu: Cpu) -> dict:
+    places = {x: [cpu.ram[at + x] for at in CYCLE_FIELDS] for x in range(32)}
+    return {x: fields for x, fields in places.items() if any(fields)}
+
+
+def color_cycles(rom: bytes):
+    cpu = Cpu(rom)
+    cpu.w16(0x23CB, 0x20)
+    start_cycle(cpu, "bab1bfb0")  # as the script of map 37: row 10, colors 1 to 15, speed 0
+    print(cycles(cpu), f"row palette {cpu.r16(0x127A + 2 * 2):04X}",
+          [f"{cpu.r16(0x6187 + 2 * (160 + i)):04X}" for i in range(1, 15)])
+    cpu = Cpu(rom)
+    start_cycle(cpu, "beb1beb5")
+    print(cycles(cpu))
+    for _ in range(5):
+        cpu.call(0x90D582)
+    print("after five passes", cycles(cpu))
+    cpu = Cpu(rom)
+    start_cycle(cpu, "beb1becb")
+    print("backward", cycles(cpu))
+    cpu = Cpu(rom)
+    for operands in ("b3b1b4b5", "b3b8bab6", "b3bcbeb7"):
+        start_cycle(cpu, operands)
+    print("three on background row 3", cycles(cpu))
+
+
 def main():
     rom = Path(sys.argv[1]).read_bytes()
     if sys.argv[2] == "throws":
@@ -333,6 +378,8 @@ def main():
         for record, facing, to in runs + [(AIMED, 4, to) for to in TARGETS]:
             print("{{0x{:04X}, {}, 0x{:X}, 0x{:X}, 0x{:04X}, 0x{:04X}, {}, {}, 0x{:04X}, 0x{:04X}, 0x{:04X}, {}}},".format(
                 record, facing, *to, *throw(rom, record, facing, to)[2:]))
+    elif sys.argv[2] == "cycles":
+        color_cycles(rom)
     else:
         for weapon in range(2, 0x1A, 2):
             print(weapon, message(rom, 0x8F9714, {0x0ABA: weapon, 0x0ADD + weapon: 0x01FE}))

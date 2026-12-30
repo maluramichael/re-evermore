@@ -367,6 +367,9 @@ struct MockHost final : ScriptHost {
     void show_purse(std::uint32_t amount) override { log.push_back(evermore::format("purse {}", amount)); }
     void close_purse() override { log.push_back("close_purse"); }
     void color_fade(const ColorFade& f) override { fade = f; }
+    void cycle_colors(const ColorCycle& c) override {
+        log.push_back(evermore::format("cycle_colors {} {} {} {}", c.row, c.first, c.length, c.speed));
+    }
     void set_layers(std::array<std::uint8_t, 4> v) override {
         log.push_back(evermore::format("layers {:02X} {:02X} {:02X} {:02X}", v[0], v[1], v[2], v[3]));
     }
@@ -482,6 +485,33 @@ EVERMORE_TEST(script_call_args_sub_script) {
     r.put(0x938008, {0x00, 0x02});
     r.put(0x938203, {0x80, 0x00, 0x00});
     run_call_with_args(r, {0xB0, 0x02, 0xB5, 0xB7, 0x01}, 1, "the caller goes on after the child");
+}
+
+// $B6: palette row, first and last color, passes per step. The script goes on behind the fourth operand.
+namespace {
+void run_cycle_colors(std::initializer_list<std::uint8_t> operands, const std::string& expected) {
+    MiniRom r;
+    std::vector<std::uint8_t> code = {0xB6};
+    code.insert(code.end(), operands.begin(), operands.end());
+    code.insert(code.end(), {0x18, 0x00, 0x00, 0xB7, 0x00});  // $2258 = 7, END
+    std::copy(code.begin(), code.end(), r.bytes.begin() + (0x938000 & 0x3FFFFF));
+    Vm vm(r.bytes);
+    MockHost host;
+    host.vm = &vm;
+    install_common_ops(vm, host);
+    vm.spawn(0);
+    vm.tick();
+    check(vm.error.empty(), "no error: " + vm.error);
+    check(host.log == std::vector<std::string>{expected},
+          "the host gets " + expected + ", not " + (host.log.empty() ? "nothing" : host.log.front()));
+    check(vm.r16(kVarsA) == 7, "the script goes on behind the operands");
+}
+}  // namespace
+
+EVERMORE_TEST(script_cycle_colors_operands) {
+    run_cycle_colors({0xBA, 0xB1, 0xBF, 0xB0}, "cycle_colors 10 1 15 0");  // as on map 37
+    run_cycle_colors({0xBF, 0xB1, 0xBE, 0xB5}, "cycle_colors 15 1 14 5");
+    run_cycle_colors({0x02, 0x0E, 0x29, 0x31, 0x9A, 0xB2, 0x84, 0x06, 0x00, 0xCB}, "cycle_colors 15 2 5 -5");
 }
 
 // The purse beside a dialogue ($9F, $A0, $A1): window record $0435, the money of the area's currency, one frame of

@@ -4,6 +4,7 @@
 #include <string>
 #include <utility>
 
+#include "scene/color_cycles.h"
 #include "scene/script_map.h"
 #include "script/ops.h"
 
@@ -126,6 +127,7 @@ void ScriptMap::camera_placed() {
     // $9094B0 mit $90937E/$9093AF: Tilemaps ganz neu nach der Lage der Ebenen.
     sync_field_camera();
     out_.map().set_window_mirror(out_.text().mirror_rows());
+    // NOLINTNEXTLINE(bugprone-unchecked-optional-access): the map is loaded.
     out_.map().fill(*field_);
 }
 
@@ -148,6 +150,11 @@ void ScriptMap::color_fade(const ColorFade& f) {
         obj.count = f.first + f.count - obj.first;
         actors_.color_fade(vm_, obj);
     }
+}
+
+void ScriptMap::cycle_colors(const ColorCycle& c) {
+    // NOLINTNEXTLINE(bugprone-unchecked-optional-access): the map is loaded.
+    start_color_cycle(vm_, actors_, *field_, c);
 }
 
 void ScriptMap::set_layers(std::array<std::uint8_t, 4> v) {

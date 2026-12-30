@@ -82,6 +82,12 @@ public:
         int first = 0, count = 0;
     };
     virtual void color_fade(const ColorFade& /*f*/) {}
+    // Color cycle $B6 ($8CEC5E): length colors of a palette row (0 to 7 background, 8 to 15 sprites) from color first
+    // turn by one every |speed| passes, backward with a negative speed. Speed 0 turns nothing.
+    struct ColorCycle {
+        int row = 0, first = 0, length = 0, speed = 0;
+    };
+    virtual void cycle_colors(const ColorCycle& /*c*/) {}
 
     // Hauptschirm, Nebenschirm, CGADSUB, CGWSEL ($82, $83 schreiben sie direkt in die Register).
     virtual void set_layers(std::array<std::uint8_t, 4> /*tm_ts_cgadsub_cgwsel*/) {}

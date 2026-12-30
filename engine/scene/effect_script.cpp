@@ -552,9 +552,8 @@ void tick_effect_colors(Vm& vm, ActorEngine& actors, Field& field) {
         for (std::size_t i = 0; i < cycles.size(); ++i) {
             const Field::CycleSlot& s = cycles[i];
             if (s.speed == 0 || before[i].counter != 1) continue;
-            const auto from = colors.begin() + s.first;
-            const auto count = std::min<std::ptrdiff_t>(s.a + s.b, colors.end() - from);
-            actors.queue_colors({s.first, {from, from + count}});
+            const std::size_t end = std::min<std::size_t>(std::size_t{s.first} + s.a + s.b, colors.size());
+            actors.queue_colors({s.first, {colors.data() + s.first, colors.data() + end}});
         }
     }
     if (!(vm.r16(kBlendOn) & 1)) return;
