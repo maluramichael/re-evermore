@@ -26,8 +26,13 @@ struct Point {
 
 // The menu text: the font of the system in pixel height, smoothed, in window resolution (the pixel font of the game
 // stays in the game picture). draw_text blends it over dst with the upper left corner at at.
-re::SystemFont menu_font(int height, bool bold = false);
-void draw_text(Image& dst, const re::SystemFont& font, Point at, std::string_view text, std::uint32_t argb);
+enum class Weight { Normal, Bold };
+struct Line {
+    std::string_view text;
+    std::uint32_t argb;
+};
+re::SystemFont menu_font(int height, Weight weight = Weight::Normal);
+void draw_text(Image& dst, const re::SystemFont& font, Point at, const Line& line);
 
 class InternalMenu {
 public:

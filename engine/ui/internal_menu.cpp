@@ -33,7 +33,9 @@ void blit(Image& dst, const Image& src, Point at, int scale) {
 struct Fonts {
     re::SystemFont body, small, title;
     explicit Fonts(int unit)
-        : body(menu_font(kBody * unit)), small(menu_font(kSmall * unit)), title(menu_font(kBody * unit, true)) {}
+        : body(menu_font(kBody * unit)),
+          small(menu_font(kSmall * unit)),
+          title(menu_font(kBody * unit, Weight::Bold)) {}
 };
 
 struct Frame {
@@ -57,7 +59,7 @@ void draw_tabs(const Frame& f, const InternalMenu& m) {
     for (int i = 0; i < m.tab_count(); ++i) {
         const std::string& label = labels[static_cast<std::size_t>(i)];
         const bool on = i == m.tab();
-        draw_text(f.img, f.fonts.title, {x, f.y + f.px(8)}, label, on ? kTabOn : kTabOff);
+        draw_text(f.img, f.fonts.title, {x, f.y + f.px(8)}, {label, on ? kTabOn : kTabOff});
         const int w = f.fonts.title.width(label);
         if (on) fill(f.img, {x, f.y + f.px(8) + f.px(kBody) + f.px(3), w, std::max(1, f.px(2))}, kAccent);
         x += w + gap;
@@ -85,15 +87,18 @@ void draw_settings(const Frame& f, const InternalMenu& m, const Image* map) {
         const bool on = static_cast<int>(i) == m.settings().row();
         if (on) fill(f.img, {f.x + f.px(6), y - f.px(2), f.px(kPanelW - 12), line - f.px(2)}, kRowOn);
         const bool locked = !m.settings().enabled(*rows[i]);  // reine Anzeige (Renderer): grau
-        draw_text(f.img, f.fonts.body, {f.x + f.px(14), y}, m.label(rows[i]->id), on ? kTabOn : locked ? kGrey : kText);
+        draw_text(f.img, f.fonts.body, {f.x + f.px(14), y},
+                  {m.label(rows[i]->id), on       ? kTabOn
+                                         : locked ? kGrey
+                                                  : kText});
         const bool typing = on && !m.settings().typing().empty();
         const std::string v = typing ? m.settings().typing() + "_" : m.settings().shown(*rows[i]);
         const std::string shown = rows[i]->kind == re::menu::Kind::Action ? std::string() : (on ? "< " + v + " >" : v);
-        draw_text(f.img, f.fonts.body, {f.x + f.px(kPanelW - 14) - f.fonts.body.width(shown), y}, shown,
-                  on ? kAccent : kMuted);
+        draw_text(f.img, f.fonts.body, {f.x + f.px(kPanelW - 14) - f.fonts.body.width(shown), y},
+                  {shown, on ? kAccent : kMuted});
     }
     if (const std::string hint = m.hint(); !hint.empty())
-        draw_text(f.img, f.fonts.small, {f.x + f.px(14), f.y + f.px(kPanelH - 38)}, hint, kMuted);
+        draw_text(f.img, f.fonts.small, {f.x + f.px(14), f.y + f.px(kPanelH - 38)}, {hint, kMuted});
     const int room = f.y + f.px(kPanelH - 26) - y;
     if (map && room > 0) fit(f.img, *map, {f.x + f.px(14), y, f.px(kPanelW - 28), room});
 }
@@ -108,7 +113,7 @@ void draw_saves(const Frame& f, const debug::SlotMenuView& s) {
                                 : !s.rows[i].loadable ? kGrey
                                 : s.rows[i].used      ? kText
                                                       : kMuted;
-        draw_text(f.img, f.fonts.small, {f.x + f.px(12), y}, s.rows[i].label, c);
+        draw_text(f.img, f.fonts.small, {f.x + f.px(12), y}, {s.rows[i].label, c});
     }
     const int px = f.x + f.px(216);
     if (s.preview) {
@@ -117,33 +122,33 @@ void draw_saves(const Frame& f, const debug::SlotMenuView& s) {
     }
     int dy = f.y + f.px(44) + f.px(112) * 3 / 4 * 2 + f.px(8);
     for (const std::string& d : s.details) {
-        draw_text(f.img, f.fonts.small, {px, dy}, d, kMuted);
+        draw_text(f.img, f.fonts.small, {px, dy}, {d, kMuted});
         dy += f.px(15);
     }
-    if (!s.message.empty()) draw_text(f.img, f.fonts.small, {px, f.y + f.px(kPanelH - 38)}, s.message, kAccent);
+    if (!s.message.empty()) draw_text(f.img, f.fonts.small, {px, f.y + f.px(kPanelH - 38)}, {s.message, kAccent});
 }
 
 }  // namespace
 
 // Semi condensed on Linux only: without Segoe UI the fallback there is mostly DejaVu Sans, much wider, and the tabs of
 // the menu ran into each other.
-re::SystemFont menu_font(int height, bool bold) {
+re::SystemFont menu_font(int height, Weight weight) {
 #if defined(_WIN32) || defined(__APPLE__)
     constexpr bool kNarrow = false;
 #else
     constexpr bool kNarrow = true;
 #endif
-    return re::SystemFont("Segoe UI", height, {bold, kNarrow, re::FontHeight::Pixels});
+    return re::SystemFont("Segoe UI", height, {weight == Weight::Bold, kNarrow, re::FontHeight::Pixels});
 }
 
-void draw_text(Image& dst, const re::SystemFont& font, Point at, std::string_view text, std::uint32_t argb) {
+void draw_text(Image& dst, const re::SystemFont& font, Point at, const Line& line) {
     const int baseline = at.y + font.ascent();
-    const std::uint32_t base_alpha = argb >> 24;
-    font.draw(text, [&](int x, int y, std::uint8_t covered) {
+    const std::uint32_t base_alpha = line.argb >> 24;
+    font.draw(line.text, [&](int x, int y, std::uint8_t covered) {
         const int ox = at.x + 1 + x, oy = baseline + y;  // 1 pixel of margin on the left
         if (ox < 0 || oy < 0 || ox >= dst.width || oy >= dst.height) return;
         const std::uint32_t a = covered * base_alpha / 255u;
-        if (a != 0) dst.at(ox, oy) = blend_over(dst.at(ox, oy), argb, a);
+        if (a != 0) dst.at(ox, oy) = blend_over(dst.at(ox, oy), line.argb, a);
     });
 }
 
@@ -185,7 +190,7 @@ Image InternalMenu::paint(int w, int h, int unit, const debug::SlotMenuView& sav
         draw_settings(f, *this, picture_);
     const char* help = on_saves() ? "Tab next tab   Up/Down slot   Enter load   S save   Del erase   Esc close"
                                   : "Left/Right value   Up/Down row   Tab next tab   Enter change   Esc close";
-    draw_text(img, fonts.small, {f.x + f.px(12), f.y + f.px(kPanelH - 20)}, help, kMuted);
+    draw_text(img, fonts.small, {f.x + f.px(12), f.y + f.px(kPanelH - 20)}, {help, kMuted});
     return img;
 }
 

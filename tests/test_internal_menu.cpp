@@ -33,7 +33,7 @@ EVERMORE_TEST(ui_menu_text_draws_smooth_text_with_alpha) {
     check(small.width("Graphics") > 20 && big.width("Graphics") > small.width("Graphics") * 3 / 2,
           "die Breite wächst mit der Höhe");
     Image img(200, 60, 0x00000000u);
-    ui::draw_text(img, small, {4, 4}, "Graphics", 0xFFFFFFFFu);
+    ui::draw_text(img, small, {4, 4}, {"Graphics", 0xFFFFFFFFu});
     int covered = 0, partial = 0;
     for (const std::uint32_t p : img.pixels) {
         covered += (p >> 24) != 0;
@@ -50,7 +50,7 @@ EVERMORE_TEST(ui_menu_text_keeps_umlauts_inside_the_measured_box) {
     const int width = text.width(word);
     check(width > 0 && text.width("ü") > 0 && text.width("ü") < width, "an umlaut counts as one glyph");
     Image img(width + 40, 100, 0x00000000u);
-    ui::draw_text(img, text, {10, 20}, word, 0xFFFFFFFFu);
+    ui::draw_text(img, text, {10, 20}, {word, 0xFFFFFFFFu});
     int covered = 0, outside = 0;
     for (int y = 0; y < img.height; ++y)
         for (int x = 0; x < img.width; ++x) {
