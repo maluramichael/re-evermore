@@ -43,7 +43,7 @@ constexpr std::uint16_t kHitScript = 0x0100, kDeathScript = 0x0200;           //
 constexpr std::uint16_t kStoryDefeat = 0x17B2;  // +$66: Todesskript des Jungen im Hinterhalt auf Karte 92
 // Belohnung: Erfahrung (32 Bit) und Stufe je Satz, nächste Stufe und HP im Figurenblock; Geld je Währung ($2348).
 constexpr std::size_t kBoyExperience = 0x0A49, kBoyLevel = 0x0A50, kDogExperience = 0x0A93, kDogLevel = 0x0A9A;
-constexpr std::size_t kNextLevel = 0x94, kHidden = 0x2261, kMoney = 0x0AC6, kCurrency = 0x2348;
+constexpr std::size_t kNextLevel = 0x94, kHidden = 0x2261;
 constexpr std::uint16_t kMoneyMessage = 500;  // ab so viel meldet das Original das Geld in einem Fenster
 constexpr std::uint16_t kWaitFrames = 20;     // +$38 nach einem Wurf
 constexpr std::array<std::size_t, 4> kStatusSlots = {0x46, 0x4C, 0x52, 0x58};  // Junge und Hund
@@ -131,12 +131,12 @@ std::uint16_t Fight::reward(const combat::FighterStats& monster) {
     const combat::ExperienceRecipients who = combat::experience_recipients(r16(kHidden), r16(kDog + at(ActorWord::Hp)));
     if (who.boy) gain(combat::PartyMember::Boy, monster.experience);
     if (who.dog) gain(combat::PartyMember::Dog, monster.experience);
-    const std::size_t money = kMoney + wram_[kCurrency];
+    const std::size_t money = script::kMoney + wram_[script::kCurrency];
     write_u32(wram_, money, combat::add_money(peek_u32(wram_, money), monster.money));
     const std::uint16_t message_ring = r16(script::kMessageTail);
     // $8F868D: BMI, ab $8000 plus 500 also wieder ohne Meldung.
     if (tables_ && !cmp_negative(monster.money, kMoneyMessage))
-        money_message(wram_, *tables_, monster.money, wram_[kCurrency]);
+        money_message(wram_, *tables_, monster.money, wram_[script::kCurrency]);
     return message_ring;
 }
 
