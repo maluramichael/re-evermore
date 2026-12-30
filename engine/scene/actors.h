@@ -107,6 +107,8 @@ public:
     // eingeblendet ($8FC3A4), Paletten ($90CD19); $0341 = Block. flags: DP $08 ($3C: Operand, $BA: 0).
     std::uint16_t create(script::Vm& vm, std::uint16_t record, std::uint16_t x, std::uint16_t y,
                          std::uint16_t flags = 0);
+    // $8FDE42: the next free entry of the spawner list. No figure yet, spawner_ring makes it (actors_spawner.cpp).
+    void add_spawner(script::Vm& vm, std::uint16_t record, std::uint16_t x, std::uint16_t y, std::uint16_t flags = 0);
     // $8FB055 für einen Block, der schon in der wartenden Liste steht: Ebene aus dem Kollisionswort am Ziel,
     // init_fields, Lage, show, npc_palette.
     void spawn(script::Vm& vm, std::uint16_t e, std::uint16_t record, std::uint16_t x, std::uint16_t y,

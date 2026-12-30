@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
+#include <initializer_list>
 #include <memory>
 #include <string>
 #include <vector>
@@ -16,10 +17,12 @@
 #include "game/flow.h"
 #include "game/game_data.h"
 #include "gfx/ppu_dump.h"
+#include "scene/actors.h"
 #include "scene/pad.h"
 #include "scene/player.h"
 #include "scene/script_map.h"
 #include "script/memory.h"
+#include "script/vm.h"
 #include "support.h"
 
 using namespace evermore;
@@ -166,4 +169,82 @@ EVERMORE_TEST_DATA(field_play_god_mode_survives_restart) {
     check(immortal(), "nach dem Nachspielen");
     flow.load(before);
     check(immortal(), "nach dem Laden eines Stands ohne god mode");
+}
+
+namespace {
+
+// A script at $938000 of a copy of the ROM, run on empty figure lists without a map.
+struct SpawnScript {
+    std::vector<std::uint8_t> rom;
+    script::Vm vm;
+    ActorEngine engine;
+    SpawnScript(const std::vector<std::uint8_t>& original, std::initializer_list<std::uint8_t> code)
+        : rom(with_code(original, code)), vm(rom), engine(rom) {
+        engine.reset_new(vm);
+        engine.reset_map(vm);
+        install_actor_ops(vm, engine);
+        vm.w16(actors::kSpawnField40, 0xFFFF);
+    }
+    void run() {
+        vm.spawn(0);
+        vm.tick();
+    }
+    std::uint16_t entry(int n, std::uint16_t word) const {
+        return vm.r16(static_cast<std::uint32_t>(actors::kSpawnerFirst + n * actors::kSpawnerSize + word));
+    }
+    int filled() const {
+        int n = 0;
+        while (n < actors::kSpawnerTotal && entry(n, 0x0C) != 0) ++n;
+        return n;
+    }
+
+private:
+    static std::vector<std::uint8_t> with_code(std::vector<std::uint8_t> rom,
+                                               std::initializer_list<std::uint8_t> code) {
+        std::copy(code.begin(), code.end(), rom.begin() + (0x938000 & 0x3FFFFF));
+        return rom;
+    }
+};
+
+constexpr std::uint32_t kFigureTable = 0x8EB55A, kFigureBank = 0x8E0000, kLeash = 0x17;
+
+std::uint16_t rom_word(const std::vector<std::uint8_t>& rom, std::uint32_t snes) {
+    return peek_u16(rom, snes & 0x3FFFFF);
+}
+
+}  // namespace
+
+// $C2 ($8CE0C4): type, x and y in tiles; one entry of the spawner list, no figure yet.
+EVERMORE_TEST_DATA(field_play_c2_makes_a_spawner) {
+    const auto rom = evermore::test::load_europe_rom(rom_dir);
+    if (rom.empty()) return skip("no Europe ROM in " + rom_dir);
+    constexpr std::uint8_t kType = 0x05;
+    // $C2 type 5 at (29, 45) and (30, 46), then $2258 = 1.
+    SpawnScript s(rom, {0xC2, kType, 29, 45, 0xC2, kType, 30, 46, 0x18, 0x00, 0x00, 0xB1, 0x00});
+    s.vm.w16(actors::kLastNpc, 0x1234);
+    s.run();
+    const std::uint16_t record = rom_word(rom, kFigureTable + 2 * kType);
+    check(s.vm.error.empty() && s.vm.r16(script::kVarsA) == 1, "three bytes read each: " + s.vm.error);
+    check(s.filled() == 2 && s.vm.r16(actors::kSpawnerNext) == actors::kSpawnerFirst + 2 * actors::kSpawnerSize,
+          evermore::format("{} entries", s.filled()));
+    check(s.entry(0, 0x00) == record && s.entry(0, 0x02) == 232 && s.entry(0, 0x04) == 360 && s.entry(1, 0x02) == 240 &&
+              s.entry(1, 0x04) == 368,
+          "figure and place in pixels");
+    check(s.entry(0, 0x06) == 0 && s.entry(0, 0x08) == 0 && s.entry(0, 0x0A) == 600 && s.entry(0, 0x0C) == 1,
+          "no flags, no waiting time, 600 passes, one figure");
+    check(s.entry(0, 0x0E) == rom_word(rom, kFigureBank + record + kLeash), "leash of the type");
+    check(s.vm.r16(actors::kWaiting) == 0 && s.vm.r16(actors::kLastNpc) == 0x1234, "no figure made");
+}
+
+// The original drops spawner 61 with a note for its debug screen ($8FDE8C).
+EVERMORE_TEST_DATA(field_play_c2_full_list) {
+    const auto rom = evermore::test::load_europe_rom(rom_dir);
+    if (rom.empty()) return skip("no Europe ROM in " + rom_dir);
+    SpawnScript s(rom, {0xC2, 0x05, 29, 45, 0xC2, 0x05, 30, 46, 0x00});
+    constexpr std::uint16_t kEnd = actors::kSpawnerFirst + actors::kSpawnerTotal * actors::kSpawnerSize;
+    s.vm.w16(actors::kSpawnerNext, kEnd - actors::kSpawnerSize);
+    s.vm.w16(kEnd, 0x5555);
+    s.run();
+    check(s.vm.error.empty() && s.entry(actors::kSpawnerTotal - 1, 0x02) == 232, "the last entry: " + s.vm.error);
+    check(s.vm.r16(kEnd) == 0x5555 && s.vm.r16(actors::kSpawnerNext) == kEnd, "nothing written behind the list");
 }

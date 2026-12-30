@@ -691,6 +691,12 @@ void install_spawn_ops(Vm& vm, ActorEngine* a) {
         a->create(v, a->rom().word(kNpcRecords + 2u * type), x, y);
         return true;
     });
+    vm.set_op(0xC2, [a](Vm& v) {  // $8CE0C4: a spawner of a type, x and y in tiles; $0341 stays
+        const std::uint8_t type = v.fetch8();
+        const std::uint16_t x = tiles(v), y = tiles(v);
+        a->add_spawner(v, a->rom().word(kNpcRecords + 2u * type), x, y);
+        return true;
+    });
     // LOAD_NPC ($8CE0ED) und SPAWN_NPC ($8CE09B) enden beide in $8CE11A: Versatz in der Typtabelle, Zustandsbits
     // (DP $08), x, y; $3C nennt die Lage als Bytes in Kacheln, $A2 als Ausdrücke in Pixeln.
     const auto load = [a](Vm& v, std::uint16_t offset, std::uint16_t flags, std::uint16_t x, std::uint16_t y) {
