@@ -28,6 +28,9 @@ Der Weg in Spielreihenfolge, so weit die Engine ihn hat. Beleg je Schritt: **gef
 | 22 | Inn, hut at (800, 448): talk to the innkeeper, "Sure." for 10 talons, in the morning boy and dog are healed. Saving is offered | gefahren, Orakel |
 | 23 | The left pot of the inn holds a Nectar; "Sell items." in the item shop gives 10 talons for it | gefahren, Orakel |
 | 24 | Out of the east gate (976, 768 to 1008, 848) onto map 91 | gefahren, Orakel ([treibsand.md](slice/treibsand.md)) |
+| 25 | Map 91 to its east exit (848, 248), map 89 over the quicksand to the south exit (400, 1224) | gefahren, Orakel ([kaefernest.md](slice/kaefernest.md)) |
+| 26 | Tar pits (map 103): Wax at (192, 336), Oil at (80, 608) and (320, 832), exit at (976, 970) into the hive | gefahren, Orakel ([kaefernest.md](slice/kaefernest.md)) |
+| 27 | The hive: map 22 to (416, 124), map 23 with two bridges outside, up to the exit to the boss at (232, 100) | gefahren, Orakel ([kaefernest.md](slice/kaefernest.md)) |
 
 ## Quellen
 
