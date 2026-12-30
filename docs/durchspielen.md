@@ -70,7 +70,7 @@ Start verpufft in den ersten Wartestellen: wer einen Kampf streuen will, setzt s
 (Hütten, Truhen, Gespräche), dem Spieler grün und den Figuren rot, 2 Kartenpixel je Bildpixel. Dazu steht die Figurenliste
 mit Koordinaten im Lauf-Protokoll. So entsteht eine Route aus den Schritten der Lösung ohne Probieren.
 
-## Stand je Abschnitt (09.12.2026)
+## Stand je Abschnitt (30.12.2026)
 
 | Abschnitt | Inhalt | Slice-Schritte | Ende bei Spielbild |
 |---|---|---|---|
@@ -78,13 +78,15 @@ mit Koordinaten im Lauf-Protokoll. So entsteht eine Route aus den Schritten der 
 | `02_vorspann` | Vorspann bis zur Kontrolle im Labor | S5, S6 | 18560 |
 | `03_bazooka` | Behälter, Bazooka, die Roboter erscheinen | S6, S7 | 19342 |
 | `04_ringmenue` | fünf Einträge des Statusrings, Waffe und Munition | S8 | 20786 |
-| `05_kampf` | beide Guardbots, Siegesszene | S7 | 22103 |
-| `06_flucht` | zweite Welle, Fluchtkapsel, Flug, Absturz, Dschungel, ein paar Schritte | S9, S10 | 25754 |
-| `07_raptoren` | Weg aus dem südlichen Dschungel, Karte der Raptoren bis zur Kontrolle | S11 | 27093 |
-| `08_dorf` | Hinterhalt der Raptoren bis zur Niederlage, Dorf, Speichern mit "Sure", Kontrolle | S12 | 52886 |
-| `09_huette` | aus der Hütte ins Dorf (Karte 37), zum Mann vor Fire Eyes' Hütte, Ansprechen, Hund benennen ("Rex") | S13 | 53744 |
+| `05_kampf` | beide Guardbots, Siegesszene | S7 | 21488 |
+| `06_flucht` | zweite Welle, Fluchtkapsel, Flug, Absturz, Dschungel, ein paar Schritte | S9, S10 | 25140 |
+| `07_raptoren` | Weg aus dem südlichen Dschungel, Karte der Raptoren bis zur Kontrolle | S11 | 26462 |
+| `08_dorf` | Hinterhalt der Raptoren, gekämpft bis kein Gegner mehr steht | S12 | 37444 |
+| `08a_niederlage` | nur nach der Niederlage (Karte 81): Speichern mit "Sure", Kontrolle | S12 | ausgelassen |
+| `08b_sieg` | nur nach dem Sieg (Karte 92): ins Dorf (Karte 37), in Fire Eyes' Hütte | S12 | 38745 |
+| `09_huette` | aus der Hütte ins Dorf, zum Mann vor Fire Eyes' Hütte, Hund benennen ("Rex"), Alchemie-Unterricht | S13 | 43720 |
 
-Der ganze Lauf braucht rund 10 Sekunden, auf einem voll ausgelasteten Rechner mehrere Minuten. Hilfen: keine. God-Mode ist im Test eingeschaltet und hat nie eingegriffen; im Hinterhalt, dessen Niederlage zur Geschichte gehört, fängt er niemanden ab.
+Der ganze Lauf braucht rund 10 Sekunden, auf einem voll ausgelasteten Rechner mehrere Minuten. Hilfen: keine. God-Mode ist im Test eingeschaltet und hat nie eingegriffen. Der Hinterhalt kann so oder so ausgehen; in diesem Lauf gewinnt der Junge, deshalb wird `08a_niederlage` ausgelassen.
 
 ## Bekannte Lücken
 
