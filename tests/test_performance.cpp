@@ -6,7 +6,7 @@
 
 #include "check.h"
 #include "core/utf8.h"
-#include "gfx/png.h"
+#include "picture_file.h"
 #include "platform/window.h"
 
 using namespace evermore;

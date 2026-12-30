@@ -1,6 +1,6 @@
 # Builds the Linux download (tools/linux_package.py). Template: re-playbook/templates/tools/linux/Dockerfile.
 # Every package here serves SDL2, OpenGL and the build itself; a game with more libraries (video, sound, network) adds
-# their -devel packages to the dnf line (re-evermore: FreeType, fontconfig and libpng, which every desktop has) and links them statically or checks that old systems have them.
+# their -devel packages to the dnf line (re-evermore: FreeType and fontconfig, which every desktop has) and links them statically or checks that old systems have them.
 # The base decides the oldest system the programs start on: they ask
 # for the glibc they were linked against or a newer one. AlmaLinux 8 has 2.28 (2018), gets updates until 2029, and brings
 # a current gcc as gcc-toolset. That covers Debian 10, Ubuntu 20.04, SteamOS 3 (Steam Deck) and everything newer.
@@ -13,7 +13,7 @@ RUN dnf -y install --setopt=install_weak_deps=False \
       libX11-devel libXext-devel libXcursor-devel libXi-devel libXrandr-devel libXfixes-devel libXScrnSaver-devel \
       wayland-devel libxkbcommon-devel mesa-libGL-devel mesa-libEGL-devel \
       alsa-lib-devel pulseaudio-libs-devel dbus-devel systemd-devel \
-      freetype-devel fontconfig-devel libpng-devel \
+      freetype-devel fontconfig-devel \
       mesa-dri-drivers xorg-x11-server-Xvfb \
     && dnf clean all
 

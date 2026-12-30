@@ -66,7 +66,7 @@ flock -w 900 9 || { echo "another Linux check of $1 has been running for 15 minu
 # its content changed, so Ninja rebuilds exactly that, whichever worktree it comes from.
 timeout 600 rsync --links --checksum --files-from="$list" --ignore-missing-args . "$root/src/"
 (cd "$root/src" && find . \( -type f -o -type l \) -printf '%P\n' | LC_ALL=C sort | LC_ALL=C comm -23 - <(LC_ALL=C sort "$list") | xargs -r -d '\n' rm -f --)
-hint="packages: apt-get install -y clang cmake ninja-build rsync libsdl2-dev libgl1-mesa-dev libfreetype-dev libfontconfig1-dev libpng-dev"
+hint="packages: apt-get install -y clang cmake ninja-build rsync libsdl2-dev libgl1-mesa-dev libfreetype-dev libfontconfig1-dev"
 timeout 600 cmake -S "$root/src" -B "$root/build" -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ > "$root/build.log" 2>&1 || { tail -n 30 "$root/build.log"; echo "$hint"; exit 1; }
 timeout 1800 cmake --build "$root/build" --parallel 4 -- -k 0 > "$root/build.log" 2>&1 || { grep -v '^\[[0-9]*/[0-9]*\]' "$root/build.log" | grep -B 3 -A 6 -E 'error|FAILED' | cut -c 1-400 | head -n 60; echo "full log in WSL: $root/build.log"; exit 1; }
 """

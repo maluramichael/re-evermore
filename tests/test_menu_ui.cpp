@@ -12,7 +12,7 @@
 #include "game/game.h"
 #include "game/menu_ui.h"
 #include "game_support.h"
-#include "gfx/png.h"
+#include "picture_file.h"
 #include "platform/display.h"
 #include "platform/settings_file.h"
 #include "platform/window.h"

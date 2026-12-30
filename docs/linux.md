@@ -1,6 +1,6 @@
 # Linux build (native, SDL2)
 
-The engine and its launcher build natively on Linux with clang or gcc and SDL2, without Wine or another compatibility layer. Linux uses the same POSIX and SDL2 platform parts as macOS ([macos.md](macos.md)); only the menu font (FreeType and fontconfig) and PNG (libpng) are its own.
+The engine and its launcher build natively on Linux with clang or gcc and SDL2, without Wine or another compatibility layer. Linux uses the same POSIX and SDL2 platform parts as macOS ([macos.md](macos.md)); only the menu font (FreeType and fontconfig) is its own.
 
 ## Download
 
@@ -25,13 +25,13 @@ uv run --no-project python -I tools/linux_package.py try --data <folder with the
 
 ## Build and start
 
-Requirements: cmake 3.20 or newer, a C++17 compiler, git, Python 3, SDL2 2.0.16 or newer, FreeType, fontconfig, libpng and OpenGL, each with its development headers.
+Requirements: cmake 3.20 or newer, a C++17 compiler, git, Python 3, SDL2 2.0.16 or newer, FreeType, fontconfig and OpenGL, each with its development headers.
 
 ```
 # Ubuntu 24.04
-sudo apt-get install -y cmake clang git libsdl2-dev libgl1-mesa-dev libfreetype-dev libfontconfig1-dev libpng-dev
+sudo apt-get install -y cmake clang git libsdl2-dev libgl1-mesa-dev libfreetype-dev libfontconfig1-dev
 # Arch Linux
-sudo pacman -S --needed base-devel cmake clang git python sdl2-compat freetype2 fontconfig libpng libglvnd
+sudo pacman -S --needed base-devel cmake clang git python sdl2-compat freetype2 fontconfig libglvnd
 ```
 
 ```

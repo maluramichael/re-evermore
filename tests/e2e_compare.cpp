@@ -10,9 +10,9 @@
 #include <system_error>
 #include "core/format.h"
 
-#include "gfx/png.h"
 #include "gfx/ppu_dump.h"
 #include "gfx/ppu_render.h"
+#include "picture_file.h"
 
 namespace evermore::test {
 namespace {

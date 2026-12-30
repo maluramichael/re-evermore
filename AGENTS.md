@@ -29,7 +29,7 @@ re-evermore is a new engine in C++ for Secret of Evermore (Squaresoft, SNES, 199
 
 Tests that need the ROM skip themselves without it, so report the number of skipped cases. A new file reader gets a case in `tests/test_broken_files.cpp`; the CI job `sanitizers` runs it under clang's address, leak and undefined behaviour checks on Linux ([docs/building.md](docs/building.md)). Git hooks live in `.githooks/`; switch them on in every clone with the absolute path of the main work tree: `git config core.hooksPath "<main tree>/.githooks"`.
 
-Platform code belongs only in `*_sdl`, `*_posix`, `*_coretext`, `*_imageio`, `*_freetype`, `*_libpng` (Linux) and `platform/os.h`. The Windows path stays as it is and has to be built on Windows after a change to shared code.
+Platform code belongs only in `*_sdl`, `*_posix`, `*_coretext`, `*_freetype` and `platform/os.h`. The Windows path stays as it is and has to be built on Windows after a change to shared code.
 
 See a change without opening a window (needs the ROM):
 

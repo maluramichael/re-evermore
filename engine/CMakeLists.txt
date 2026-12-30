@@ -125,24 +125,10 @@ if(WIN32)
   target_link_libraries(evermore_engine PUBLIC user32 gdi32 ole32 dsound shell32 comdlg32)
 endif()
 
-# Nur für Tests: PNG über WIC, das alte Software-Zeichnen der Karten (Vergleich mit dem PPU-Weg)
+# Nur für Tests: das alte Software-Zeichnen der Karten (Vergleich mit dem PPU-Weg)
 # und die Wahl des Monitormodus, die die Engine noch nicht nutzt. Nur evermore_test linkt das, nie die Exe der Engine.
 add_library(evermore_testsupport STATIC
-  gfx/png.h
   gfx/room_draw.cpp gfx/room_draw.h
   platform/screen_mode.cpp platform/screen_mode.h
 )
 target_link_libraries(evermore_testsupport PUBLIC evermore_engine)
-if(WIN32)
-  target_sources(evermore_testsupport PRIVATE gfx/png.cpp)
-  target_link_libraries(evermore_testsupport PUBLIC windowscodecs)
-elseif(APPLE)
-  # macOS: ImageIO statt WIC.
-  target_sources(evermore_testsupport PRIVATE gfx/png_imageio.cpp)
-  target_link_libraries(evermore_testsupport PUBLIC "-framework ImageIO" "-framework CoreFoundation" "-framework CoreGraphics")
-else()
-  # Linux: libpng.
-  find_package(PNG REQUIRED)
-  target_sources(evermore_testsupport PRIVATE gfx/png_libpng.cpp)
-  target_link_libraries(evermore_testsupport PRIVATE PNG::PNG)
-endif()

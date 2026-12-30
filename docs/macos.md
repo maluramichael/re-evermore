@@ -56,7 +56,6 @@ Mesen runs without a window and without sound, one instance at a time. The whole
 | Ini files | `re::IniFile` of anvil | the same |
 | Program path, environment, messages | `platform/win32_util.cpp` | `platform/util_posix.cpp` |
 | Time | `game/clock.cpp` (high resolution timer) | `game/clock.cpp` (`std::chrono`) |
-| PNG | `gfx/png.cpp` (WIC) | `gfx/png_imageio.cpp` (ImageIO) |
 | Menu font | `ui/text_painter.cpp` (GDI) | `ui/text_painter_coretext.cpp` (CoreText) |
 | Launcher | `re-evermore-launcher.exe` | `re-evermore-launcher`, window by SDL; takes the ROM that lies beside it |
 | Setup | Win32 | none |

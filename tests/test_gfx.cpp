@@ -8,9 +8,9 @@
 
 #include "check.h"
 #include "core/bytes.h"
-#include "gfx/png.h"
 #include "gfx/ppu_dump.h"
 #include "gfx/ppu_render.h"
+#include "picture_file.h"
 #include "sprite/actor.h"
 #include "sprite/actor_fields.h"
 

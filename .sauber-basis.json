@@ -63,7 +63,6 @@
  "engine/game/sound_sink.h|cppcoreguidelines-special-member-functions": 1,
  "engine/game/startup.cpp|readability-function-size": 2,
  "engine/gfx/image.cpp|cppcoreguidelines-owning-memory": 2,
- "engine/gfx/png.cpp|cppcoreguidelines-special-member-functions": 1,
  "engine/gfx/ppu.h|cppcoreguidelines-pro-type-member-init": 1,
  "engine/gfx/ppu_dump.cpp|cppcoreguidelines-owning-memory": 1,
  "engine/gfx/ppu_dump.cpp|misc-const-correctness": 2,

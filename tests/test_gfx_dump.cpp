@@ -37,11 +37,11 @@
 #include <vector>
 
 #include "check.h"
-#include "gfx/png.h"
 #include "gfx/ppu_dump.h"
 #include "gfx/ppu_render.h"
 #include "gfx/room_draw.h"
 #include "gfx/room_ppu.h"
+#include "picture_file.h"
 #include "support.h"
 #include "world/room.h"
 
