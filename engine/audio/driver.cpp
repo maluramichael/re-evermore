@@ -1037,14 +1037,14 @@ void Driver::dsp_voice_envelope() {
     t(4);
     A = static_cast<std::uint8_t>(m(ram::kVoiceBit) & m(0x59));
     t(3 + 3);
-    if (br(A != 0)) {
-        unsupported(0x0A32);
-        return;
+    bool attack = false;
+    if (!br(A != 0)) {  // $59: the voice sounds on without a new attack (event $FC)
+        A = static_cast<std::uint8_t>(m(0x58) & m(ram::kVoiceBit));
+        t(3 + 3);
+        attack = br(A != 0);
     }
-    A = static_cast<std::uint8_t>(m(0x58) & m(ram::kVoiceBit));
-    t(3 + 3);
     bool write_gain;
-    if (!br(A != 0)) {
+    if (!attack) {
         mark(0x0A32);
         A = m(0x3E);
         t(3);
@@ -1105,22 +1105,20 @@ void Driver::dsp_voice_envelope() {
         iow(4, 4, io::kDspAddr, A);
         A = m(static_cast<std::uint16_t>(tab::kVolTargetL + X));
         t(5 + 4);
-        const bool echo_vol = (m(ram::kVoiceBit) & m(0x59)) != 0;
+        const bool keep_volume = (m(ram::kVoiceBit) & m(0x59)) != 0;
         t(3 + 3 + 4);
-        if (br(echo_vol)) {
-            unsupported(0x0A88);
-            return;
+        if (!br(keep_volume)) {
+            iow(4, 4, io::kDspData, A);  // VOL L
+            t(3);                        // INC $F2
+            {
+                const std::uint8_t r = apu_.io_read(io::kDspAddr);
+                t(1);
+                apu_.io_write(io::kDspAddr, static_cast<std::uint8_t>(r + 1));
+            }
+            A = m(static_cast<std::uint16_t>(tab::kVolTargetR + X));
+            t(5);
+            iow(4, 4, io::kDspData, A);  // VOL R
         }
-        iow(4, 4, io::kDspData, A);  // VOL L
-        t(3);                        // INC $F2
-        {
-            const std::uint8_t r = apu_.io_read(io::kDspAddr);
-            t(1);
-            apu_.io_write(io::kDspAddr, static_cast<std::uint8_t>(r + 1));
-        }
-        A = m(static_cast<std::uint16_t>(tab::kVolTargetR + X));
-        t(5);
-        iow(4, 4, io::kDspData, A);  // VOL R
         A = m(static_cast<std::uint16_t>(0x07E7 + X));
         t(5);
         iow(4, 4, io::kDspAddr, A);

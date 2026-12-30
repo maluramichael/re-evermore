@@ -3,7 +3,7 @@
 # menu (Ringmenü, reiner Zustand) liegt über text und braucht nur text und core.
 add_library(evermore_engine STATIC
   audio/apu.cpp audio/apu.h
-  audio/driver.cpp audio/driver_voice.cpp audio/driver_seq.cpp audio/driver.h audio/driver_ram.h
+  audio/driver.cpp audio/driver_voice.cpp audio/driver_seq.cpp audio/driver_slide.cpp audio/driver.h audio/driver_ram.h
   audio/song_data.cpp audio/song_data.h
   audio/sound.cpp audio/sound.h audio/title_sound.cpp audio/title_sound.h audio/wav.cpp audio/wav.h
   audio/sample_buffer.cpp audio/sample_buffer.h

@@ -228,7 +228,16 @@ private:
     std::uint8_t seq_byte_x();                                 // $1A2C
     void seq_note(std::uint8_t dur);                           // $18CB
     void seq_note_on(std::uint8_t a);                          // $18E9
-    void seq_note_voice();                                     // $1959
+    void seq_sound();                                          // $18EE
+    bool seq_keep_voice();                                     // $18FF
+    void seq_note_voice();                                     // $195B
+    void seq_voice_pitch(std::uint8_t pitch_hi);               // $19BA, $1DB4
+    void seq_sound_end();                                      // $1A22
+    bool seq_slide_start();                                    // $1762
+    bool seq_slide_wait();                                     // $173B
+    bool seq_slide();                                          // $17E8
+    void seq_slide_by(std::uint8_t step);                      // $1808
+    void seq_slide_hold(std::uint8_t ticks);                   // $1825
     std::uint16_t seq_mul_ya(std::uint8_t a, std::uint8_t y);  // $1A7F
 };
 

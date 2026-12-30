@@ -179,6 +179,48 @@ EVERMORE_TEST_DATA(audio_empty_track_place_matches_original) {
     check(empty > 0, evermore::format("empty place skipped {} times", empty));
 }
 
+// Events $EB and $EC let a track slide in pitch ($173B waits for the end of a step). No song of the game uses them, so
+// song 1 gets one track of its own here. Every kind of step is in it, and the two events that keep the voice sounding
+// ($F4, $FC), because they take the same way through the driver.
+EVERMORE_TEST_DATA(audio_pitch_slide_matches_original) {
+    const std::string dir = apu_dir(rom_dir);
+    if (!test::require_dump(dir + "s1z_aram.bin", "Abzug mit gelöschtem RAM")) return;
+    test::ApuDump start = test::load_apu_dump(dir + "s1z_");
+    if (!start.ok) return check(false, "dump s1z_ read");
+    constexpr std::uint8_t kTrack[] = {
+        0xF2, 0x7F, 0xF5, 0x42,              // volume, instrument
+        0xF4, 0x9C, 0x20,                    // $F4 without a voice to keep, then $EB slides the note while it sounds
+        0xEB, 0xF4, 0xF4, 0x14, 0x90, 0x32,  // steps up and down, one without length, then the next
+        0x01, 0x10,                          // wait 16 ticks
+        0x05, 0x30, 0x05, 0xD0,              // wide steps, up and down
+        0xC6, 0x00,                          // one more step, back to the events
+        0x98, 0x10, 0xEC, 0xA4, 0x64,        // $EC releases the note first
+        0x02, 0xA3, 0x00,                    // release within the slide
+        0x9A, 0x10, 0xF4, 0x9E, 0x10,        // the next note without a new attack
+        0xFC, 0xA0, 0x10,                    // the same after event $FC
+        0xF0};
+    // From here on as in audio_empty_track_place_matches_original: a head with this one track.
+    std::vector<std::uint8_t>& aram = start.aram;
+    constexpr std::uint16_t kSongHeads = 0x1EFA, kHead = 0xD300;
+    const std::size_t heads = static_cast<std::size_t>(aram[kSongHeads] | aram[kSongHeads + 1] << 8);
+    aram[heads] = kHead & 0xFF;
+    aram[heads + 1] = kHead >> 8;
+    const std::uint8_t head[] = {1, (kHead + 3) & 0xFF, kHead >> 8};
+    std::copy(std::begin(kTrack), std::end(kTrack), std::copy(std::begin(head), std::end(head), aram.begin() + kHead));
+    std::vector<std::uint32_t> coverage(0x10000);
+    test::CompareOptions opt;
+    opt.coverage = &coverage;
+    std::vector<std::int16_t> samples;
+    opt.reference = &samples;
+    test::compare_driver("pitch slide", start, test::load_port_log(dir + "s1z_ports.txt"), 32040 * 8, opt);
+    check(std::any_of(samples.begin(), samples.end(), [](std::int16_t v) { return v > 100; }), "the track is heard");
+    // $1744 end of a step, $174F back to the events, $183A wait, $1849 release, $184E wide step, $190D voice kept,
+    // $1911 no voice to keep
+    for (const int pc :
+         {0x173B, 0x1744, 0x174F, 0x1757, 0x175A, 0x183A, 0x1849, 0x184E, 0x18FC, 0x190D, 0x1911, 0x19BA})
+        check(coverage[static_cast<std::size_t>(pc)] > 0, "the original comes past $" + hex(pc, 4));
+}
+
 // Die Referenz-APU (LakeSnes-SPC700 am Bus der Engine-APU) muss den echten Treiber genauso weiterlaufen lassen wie
 // Mesen2: Start im Abzug beim Einsprung nach dem Hochladen von Lied 1, Kommandos der SNES-CPU aus dem Protokoll,
 // Vergleich mit späteren Abzügen (ARAM samt Echopuffer, DSP-Register und -Innenzustand, Timer, SPC700-Register).

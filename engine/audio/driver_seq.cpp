@@ -67,9 +67,12 @@ void Driver::seq_tick() {
             }
         } else if (target == 0x1856) {
             seq_track(X);
+        } else if (target == 0x173B) {
+            if (seq_slide_wait()) seq_track(X);
         } else if (target != 0x1713) {
-            // The table has four states, $17E8 is the only one left out. Any other target means that the track state
-            // was overwritten: the original runs data as code there (Sound::effect_missing).
+            // The table has five states. $17E8 is never seen here, the slide leaves it within the same tick. Any other
+            // target means that the track state was overwritten: the original runs data as code there
+            // (Sound::effect_missing).
             unsupported(target);
         }
         if (unsupported_) return;
@@ -416,6 +419,20 @@ bool Driver::seq_command(std::uint16_t target) {
             track_init();
             t(3);
             return !unsupported_;
+        case 0x1757:  // $EC: release the note, then slide
+            t(8);
+            seq_release(X);
+            if (unsupported_) return false;
+            mark(0x175A);
+            [[fallthrough]];
+        case 0x175A:  // $EB: slide
+            A = 0;
+            t(2);
+            m(static_cast<std::uint16_t>(0x02C6 + X)) = 0;
+            t(6);
+            m(static_cast<std::uint16_t>(0x02DA + X)) = 0;
+            t(6);
+            return seq_slide_start();
         case 0x1C3E:  // $E7
             t(8);
             unsupported(0x1CE2);
@@ -830,6 +847,12 @@ void Driver::seq_note_on(std::uint8_t a) {
     t(2);
     m(static_cast<std::uint16_t>(tab::kTrackState + X)) = A;
     t(6 + 5);
+    seq_sound();
+}
+
+// $18EE: sound the note of the track, $8C = 0: without a new attack
+void Driver::seq_sound() {
+    mark(0x18EE);
     A = static_cast<std::uint8_t>(m(static_cast<std::uint16_t>(0x037A + X)) & 0x01);
     t(5 + 2);
     if (br(A != 0)) {
@@ -838,19 +861,14 @@ void Driver::seq_note_on(std::uint8_t a) {
     }
     A = m(0x8C);
     t(3);
-    if (br(A == 0)) {
-        unsupported(0x18FF);
-        return;
+    bool keep = br(A == 0);
+    if (!keep) {
+        t(8);
+        seq_release(X);
+        if (unsupported_) return;
+        keep = !br(!(m(ram::kState7) & 0x08), 5, 7);  // $07.3: event $FC
     }
-    t(8);
-    seq_release(X);
-    if (unsupported_) return;
-    if (m(ram::kState7) & 0x08) {
-        t(5);
-        unsupported(0x18FF);
-        return;
-    }
-    t(7);
+    if (keep && seq_keep_voice()) return;
     mark(0x1915);
     A = 0xFF;
     t(2);
@@ -881,11 +899,7 @@ void Driver::seq_note_on(std::uint8_t a) {
     if (unsupported_) return;
     if (br((A & 0x80) != 0)) {  // keine Stimme frei
         t(3);                   // JMP $1A22
-        mark(0x1A22);
-        ++m(0x8C);
-        t(4);
-        m(ram::kState7) &= static_cast<std::uint8_t>(~0x08);
-        t(4 + 5);
+        seq_sound_end();
         return;
     }
     A = static_cast<std::uint8_t>(m(static_cast<std::uint16_t>(0x037A + X)) & 0xFD);
@@ -905,16 +919,25 @@ void Driver::seq_note_on(std::uint8_t a) {
         return;
     }
     t(7);
-    seq_note_voice();
-}
-
-// $1959: Stimme X für die Note der Spur $8B belegen: Instrument, Tonhöhe, Lautstärke
-void Driver::seq_note_voice() {
     mark(0x1959);
     A = X;
     t(2);
     Y = A;
     t(2);
+    seq_note_voice();
+}
+
+// $1A22: the note is set
+void Driver::seq_sound_end() {
+    mark(0x1A22);
+    ++m(0x8C);
+    t(4);
+    m(ram::kState7) &= static_cast<std::uint8_t>(~0x08);
+    t(4 + 5);
+}
+
+// $195B: Stimme A (auch in Y) für die Note der Spur $8B belegen: Instrument, Tonhöhe, Lautstärke
+void Driver::seq_note_voice() {
     X = m(ram::kTrack);
     t(3);
     m(static_cast<std::uint16_t>(0x0627 + X)) = A;
@@ -924,7 +947,8 @@ void Driver::seq_note_voice() {
     m(static_cast<std::uint16_t>(0x00D2 + Y)) = A;
     t(6);
     A = m(0x8C);
-    t(3 + 2);  // BEQ $196A (Ziel gleich der Folgeadresse)
+    t(3);
+    br(A == 0);  // BEQ $196A (Ziel gleich der Folgeadresse)
     m(0xCB) = Y;
     t(4);
     A = 1;
@@ -973,7 +997,8 @@ void Driver::seq_note_voice() {
     Y = m(0x8C);
     t(3);
     if (!br(Y != 0)) {
-        unsupported(0x19BA);
+        seq_voice_pitch(A);
+        seq_sound_end();
         return;
     }
     A = m(static_cast<std::uint16_t>(tab::kTrackVolume + X));
@@ -1033,11 +1058,7 @@ void Driver::seq_note_voice() {
     t(8);
     voice_setup(A);
     if (unsupported_) return;
-    mark(0x1A22);
-    ++m(0x8C);
-    t(4);
-    m(ram::kState7) &= static_cast<std::uint8_t>(~0x08);
-    t(4 + 5);
+    seq_sound_end();
 }
 
 }  // namespace evermore::audio
