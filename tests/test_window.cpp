@@ -452,6 +452,18 @@ EVERMORE_TEST(window_overlay_is_blended_over_the_scaled_picture) {
 // F10 ohne Alt kommt als Systemtaste (WM_SYSKEYDOWN); das Fenster behandelt sie selbst und gibt sie nicht an
 // DefWindowProc (dort öffnete F10 die Menüleiste und hielte die Schleife an).
 EVERMORE_TEST(window_plain_f10_stays_with_the_window) {
+    WindowOptions o;
+    o.visible = false;
+    Window w(o);
+    check(SendMessageW(w.hwnd(), WM_SYSKEYDOWN, VK_F10, 1) == 0 && w.key_down(VK_F10), "F10 is a key");
+    check(SendMessageW(w.hwnd(), WM_SYSKEYUP, VK_F10, static_cast<LPARAM>(0xC0000001u)) == 0 && !w.key_down(VK_F10),
+          "and is let go");
+    w.post_key(VK_F10, true);
+    check(w.key_down(VK_F10), "posted: down at once");
+    w.post_key(VK_F10, false);
+    check(!w.key_down(VK_F10) && w.pump(), "up at once, no system menu");
+    SendMessageW(w.hwnd(), WM_KEYDOWN, VK_ESCAPE, 1);
+    check(w.pump() && w.key_down(VK_ESCAPE), "Esc is a key, it does not close the window");
     check(is_plain_f10(VK_F10, 1) && !is_plain_f10(VK_F10, 1 << 29) && !is_plain_f10(VK_F4, 1 << 29),
           "F10 ohne Alt bleibt beim Fenster, Alt+F10 und Alt+F4 gehen an DefWindowProc");
 }
