@@ -1,7 +1,9 @@
 // Ringmenü (engine/menu): ohne Spieldaten Geometrie und Zustandsmaschine gegen ein selbst gebautes ROM-Abbild (nur
 // die Tabellen, die die Abläufe brauchen), mit ROM die Ringlisten und Titelzeilen aus dem WRAM von Prüfpunkt 78 und
 // den Pokes der Läufe run2 und run3. Die Läufe selbst: test_ring_oracle.cpp.
+#include <algorithm>
 #include <cmath>
+#include <filesystem>
 #include <initializer_list>
 #include <stdexcept>
 #include <string>
@@ -9,6 +11,7 @@
 
 #include "check.h"
 #include "core/bytes.h"
+#include "core/shop_list.h"
 #include "menu/ring.h"
 #include "menu/ring_rom.h"
 #include "scene/page.h"
@@ -53,6 +56,15 @@ std::vector<std::uint8_t> made_rom() {
         put(rom, at[s], static_cast<int>(stacks[s].size()));
         for (std::size_t k = 0; k < stacks[s].size(); ++k)
             put(rom, at[s] + 2 + 2 * static_cast<std::uint32_t>(k), stacks[s][k]);
+    }
+    // The five rings of a shop, one stack each, found by the kind bits of the shop list.
+    const std::pair<std::uint32_t, int> shops[] = {
+        {0x8CE77E, 0x0C}, {0x8CE780, 0x0E}, {0x8CE784, 0x20}, {0x8CF43A, 0x10}, {0x8CF43C, 0x12}};
+    for (const auto& [table, kind] : shops) {
+        const int stack = 0x9A00 + 4 * kind;
+        put(rom, table, stack);
+        put(rom, 0x8E0000 + static_cast<std::uint32_t>(stack), 1);
+        put(rom, 0x8E0002 + static_cast<std::uint32_t>(stack), kind);
     }
     put(rom, 0x8E9968 + 0x04, 0x42);  // Waffen
     put(rom, 0x8E9968 + 0x22, 0x02);  // Munition
@@ -237,6 +249,7 @@ void check_rom_limits() {
     check(broken(0x8E998C, 0).find("$8E998C") != std::string::npos, "Stapel ohne Ring wirft mit Adresse");
     check(broken(0x8E998C, 6).find("$8E998C") != std::string::npos, "mehr als fünf Ringe werfen");
     check(broken(0x8E999A, 0x24).find("$8E999A") != std::string::npos, "Ringart hinter den Tabellen wirft");
+    check(broken(0x8CE77E, 0x9F00).find("$8E9F00") != std::string::npos, "the stack of a shop is checked too");
     check(broken(0x8E99C8, 0x03).find("$8E99C8") != std::string::npos, "ungerade Ringart wirft");
 
     auto bytes = made_rom();
@@ -245,6 +258,53 @@ void check_rom_limits() {
     std::vector<std::uint8_t> wram(0x10000);
     wram[0xFFFF] = 0x01;
     check(read_ring_inventory(RingRom(bytes), wram).weapons == 1u << 5, "Wort an $FFFF: nur das untere Byte");
+}
+
+// --- Rings of a shop (docs/slice/laden.md) -----------------------------------------------------------------------
+
+std::vector<std::uint8_t> shop_memory(int kinds, const std::vector<std::uint8_t>& items,
+                                      const std::vector<std::uint16_t>& prices) {
+    std::vector<std::uint8_t> wram(0x10000);
+    std::copy(items.begin(), items.end(), wram.begin() + kShopItems);
+    wram[kShopItems + items.size()] = 0xFF;
+    for (std::size_t n = 0; n < prices.size(); ++n) write_u16(wram, kShopPrices + 2 * n, prices[n]);
+    write_u16(wram, kShopKinds, wrap16(kinds));
+    return wram;
+}
+
+void check_shop_kinds() {
+    const Made m;
+    RingLists lists;
+    ShopList shop;
+    for (const int kinds : {0, 1, 6, 0x0C, 0x0E, 0xFFFF}) {
+        shop.kinds = wrap16(kinds);
+        check(!build_buy_ring(lists, m.rom, shop) && !build_sell_ring(lists, m.rom, shop, m.inventory),
+              "no ring for a mix of kinds or none");
+    }
+    shop.kinds = 8;
+    check(build_buy_ring(lists, m.rom, shop) == RingStackId::BuyIngredients, "ingredients can be bought");
+    check(!build_sell_ring(lists, m.rom, shop, m.inventory), "ingredients cannot be sold");
+    shop.kinds = 4;
+    const auto sell = build_sell_ring(lists, m.rom, shop, m.inventory);
+    check(sell == RingStackId::SellGear && lists.of(RingKind::SellGear).count == 0, "nothing to sell: an empty ring");
+}
+
+void check_shop_limits() {
+    const Made m;
+    check(read_shop_list(std::vector<std::uint8_t>(0x1000)).count == 0, "memory too short: an empty list");
+    const ShopList full = read_shop_list(shop_memory(2, std::vector<std::uint8_t>(20, 1), {}));
+    check(full.count == RingList::kMax, "a list without an end stops at the size of the ring");
+
+    RingInventory inv;
+    inv.gear[39] = 1;
+    RingLists lists;
+    ShopList shop;
+    shop.kinds = 4;
+    build_sell_ring(lists, m.rom, shop, inv);
+    check(lists.of(RingKind::SellGear).count == 0, "the last piece of gear is never offered");
+    inv.gear.fill(1);
+    build_sell_ring(lists, m.rom, shop, inv);
+    check(lists.of(RingKind::SellGear).count == 16, "sixteen pieces at most");
 }
 
 // --- Mit ROM -----------------------------------------------------------------------------------------------------
@@ -256,6 +316,62 @@ std::vector<std::uint16_t> ids(const RingList& list) {
 std::string title_of(const RingRom& rom, const RingInventory& inv, RingKind ring, std::uint16_t id) {
     const RingTitle t = ring_title(rom, inv, ring, id);
     return std::string(t.name) + t.after_name + (t.right.empty() ? "" : " " + t.right);
+}
+
+std::string shop_line(const RingRom& rom, const RingInventory& inv, const ShopEntry& selected) {
+    const RingTitle t = shop_title(rom, inv, selected);
+    return std::string(t.name) + t.after_name + " " + t.right;
+}
+
+// One checkpoint of the shop on map 81: the ring list $0BA3 of the original and the title of its selected entry.
+void check_shop_checkpoint(const RingRom& rom, const std::vector<std::uint8_t>& wram, bool sells,
+                           const std::string& title) {
+    constexpr std::size_t kCount = 0x0BA3, kSelected = 0x0BA5, kIds = 0x0BA7, kSellPrice = 0x0BF7;
+    const RingKind ring = sells ? RingKind::SellItems : RingKind::BuyItems;
+    const ShopList shop = read_shop_list(wram);
+    const RingInventory inv = read_ring_inventory(rom, wram);
+    RingLists lists;
+    RingList& list = lists.of(ring);
+    list.selected = peek_u16(wram, kSelected);
+    const auto stack = sells ? build_sell_ring(lists, rom, shop, inv) : build_buy_ring(lists, rom, shop);
+    check(stack && rom.stack(*stack).count == 1 && rom.stack(*stack).kinds[0] == ring, title + ": the ring");
+    std::vector<std::uint16_t> original(peek_u16(wram, kCount));
+    for (std::size_t n = 0; n < original.size(); ++n) original[n] = peek_u16(wram, kIds + 2 * n);
+    check(ids(list) == original && list.selected == peek_u16(wram, kSelected), title + ": entries as in the recording");
+    const ShopEntry selected = shop_entry(rom, shop, ring, list);
+    const std::string line = shop_line(rom, inv, selected);
+    check(line == title, title + ": title, here " + line);
+    if (sells) check(selected.price == peek_u16(wram, kSellPrice), title + ": price in $0BF7");
+}
+
+// The states of "run B" in docs/slice/laden.md: gear and ingredients, which the shop on map 81 does not sell.
+void check_shop_gear_and_ingredients(const RingRom& rom) {
+    auto wram = shop_memory(8, {1, 0, 4, 3}, {30, 80, 60, 60});
+    wram[kIngredients + 1] = 90;
+    ShopList shop = read_shop_list(wram);
+    RingLists lists;
+    build_buy_ring(lists, rom, shop);
+    const RingList& list = lists.of(RingKind::BuyIngredients);
+    check(ids(list) == std::vector<std::uint16_t>{0x013E, 0x0140, 0x0138, 0x013A}, "ingredients in the shop's order");
+    const auto line = [&](const RingInventory& inv, RingKind ring) {
+        return shop_line(rom, inv, shop_entry(rom, shop, ring, lists.of(ring)));
+    };
+    check(line(read_ring_inventory(rom, wram), RingKind::BuyIngredients) == "Water *90 5@30", "price for five");
+
+    wram = shop_memory(4, {2}, {120});
+    wram[kGearCounts] = 2;
+    wram[kGearCounts + 1] = 1;
+    shop = read_shop_list(wram);
+    const RingInventory inv = read_ring_inventory(rom, wram);
+    lists.of(RingKind::BuyIngredients).selected = 3;
+    build_buy_ring(lists, rom, shop);
+    check(list.selected == 0, "all shop rings share the selected place, one that does not fit becomes 0");
+    check(line(inv, RingKind::BuyGear) == "Grass Vest *2 120", "buy gear");
+    build_sell_ring(lists, rom, shop, inv);
+    check(ids(list) == std::vector<std::uint16_t>{0xA0, 0xA2}, "gear in the order of memory");
+    check(line(inv, RingKind::SellGear) == "Grass Vest *2 60", "half of the shop's own price");
+    lists.of(RingKind::SellGear).selected = 1;
+    check(line(inv, RingKind::SellGear) == "Shell Plate *1 50", "price from the table");
 }
 
 struct Poke {
@@ -329,6 +445,42 @@ EVERMORE_TEST(ring_state_machine) {
 
 EVERMORE_TEST(ring_rom_limits) {
     check_rom_limits();
+}
+
+EVERMORE_TEST(ring_shop_rules) {
+    check_shop_kinds();
+    check_shop_limits();
+}
+
+EVERMORE_TEST_DATA(ring_shop_gear_and_ingredients) {
+    const auto bytes = test::load_europe_rom(rom_dir);
+    if (bytes.empty()) return skip("Europa-ROM nicht lesbar");
+    check_shop_gear_and_ingredients(RingRom(bytes));
+}
+
+// The item shop on map 81 against the recording of docs/slice/dorf.md.
+EVERMORE_TEST_DATA(ring_shop_lists_match_oracle) {
+    struct Shown {
+        const char* checkpoint;
+        bool sells;
+        const char* title;
+    };
+    constexpr Shown kShown[] = {
+        {"166-shop-buy-ring", false, "Petals *0 15"},        {"167-shop-buy-ring-turned", false, "Pixie Dust *0 150"},
+        {"169-shop-bought", false, "Petals *1 15"},          {"174-shop-sell-ring", true, "Petals *1 7"},
+        {"175-shop-sell-ring-turned", true, "Nectar *1 10"}, {"176-shop-sold", true, "Petals *1 7"}};
+    const auto bytes = test::load_europe_rom(rom_dir);
+    if (bytes.empty()) return skip("Europa-ROM nicht lesbar");
+    const RingRom rom(bytes);
+    const auto base =
+        test::dump_dir(rom_dir, "EVERMORE_VILLAGE_SHOP", std::filesystem::path("fight") / "village-shop") / "oracle";
+    for (const Shown& shown : kShown) {
+        std::vector<std::uint8_t> wram;
+        const auto path = base / shown.checkpoint / "wram.bin";
+        if (!test::require_dump(path, shown.checkpoint)) return;
+        if (!test::read_file(path, wram) || wram.size() < 0x10000) return skip("WRAM dump too short");
+        check_shop_checkpoint(rom, wram, shown.sells, shown.title);
+    }
 }
 
 // Seite Action nach $8D85F8: B schaltet Junge, Hund, Leiste Junge, Leiste Hund; die Leisten enden an der Stufe.

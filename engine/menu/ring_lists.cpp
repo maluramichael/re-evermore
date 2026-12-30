@@ -2,6 +2,8 @@
 
 #include <algorithm>
 
+#include "core/shop_list.h"
+
 namespace evermore::menu {
 namespace {
 
@@ -114,6 +116,29 @@ void build_gear(RingList& list, const RingRom& rom, const RingInventory& inv, co
     }
 }
 
+// In the order of memory. The last piece (Spot's Collar) is never offered: the original counts one too few ($8E9CA1).
+void build_sell_gear(RingList& list, const RingRom& rom, const RingInventory& inv) {
+    for (std::uint16_t param = 2; param < kDogGear.last; param = wrap16(param + 2))
+        if (inv.gear[param / 2u - 1] != 0) list.add(rom.gear_entry(param));
+}
+
+void build_sell_items(RingList& list, const RingRom& rom, const RingInventory& inv) {
+    for (std::size_t n = 0; n < inv.items.size(); ++n)
+        if (inv.items[n] != 0) list.add(rom.item_entry(static_cast<int>(n)));
+}
+
+std::uint16_t buy_entry(const RingRom& rom, RingStackId stack, std::uint8_t item) {
+    if (stack == RingStackId::BuyGear) return rom.gear_entry(item);
+    return stack == RingStackId::BuyItems ? rom.item_entry(item) : rom.ingredient_entry(item);
+}
+
+// Half of the shop's own price when it sells the thing itself, else the price of the table ($8EAB92, $8EAC74).
+std::uint16_t sell_price(const RingRom& rom, const ShopList& shop, RingKind ring, std::uint16_t parameter) {
+    for (std::size_t n = 0; n < static_cast<std::size_t>(shop.count); ++n)
+        if (shop.items[n] == parameter) return shop.prices[n] / 2;
+    return ring == RingKind::SellGear ? rom.gear_price(parameter) : rom.item_price(parameter);
+}
+
 }  // namespace
 
 RingInventory read_ring_inventory(const RingRom& rom, Bytes wram) {
@@ -161,6 +186,50 @@ void build_equipment_rings(RingLists& lists, const RingRom& rom, const RingInven
     }
     build_gear(lists.of(kDogGear.ring), rom, inventory, kDogGear);
     for (const GearRange& range : kBoyGear) lists.of(range.ring).clear();
+}
+
+ShopList read_shop_list(Bytes wram) {
+    constexpr std::uint8_t kEnd = 0x80;
+    ShopList shop;
+    if (wram.size() < kInventoryWram) return shop;
+    shop.kinds = peek_u16(wram, kShopKinds);
+    for (std::size_t n = 0; n < shop.items.size() && (wram[kShopItems + n] & kEnd) == 0; ++n) {
+        shop.items[n] = wram[kShopItems + n];
+        shop.prices[n] = peek_u16(wram, kShopPrices + 2 * n);
+        ++shop.count;
+    }
+    return shop;
+}
+
+std::optional<RingStackId> build_buy_ring(RingLists& lists, const RingRom& rom, const ShopList& shop) {
+    const std::optional<RingStackId> stack = RingRom::buy_stack(shop.kinds);
+    if (!stack) return stack;
+    RingList& list = lists.of(rom.stack(*stack).kinds[0]);
+    list.clear();
+    for (int n = 0; n < shop.count; ++n) list.add(buy_entry(rom, *stack, shop.items[static_cast<std::size_t>(n)]));
+    keep_selected(list);
+    return stack;
+}
+
+std::optional<RingStackId> build_sell_ring(RingLists& lists, const RingRom& rom, const ShopList& shop,
+                                           const RingInventory& inventory) {
+    const std::optional<RingStackId> stack = RingRom::sell_stack(shop.kinds);
+    if (!stack) return stack;
+    RingList& list = lists.of(rom.stack(*stack).kinds[0]);
+    list.clear();
+    if (*stack == RingStackId::SellGear)
+        build_sell_gear(list, rom, inventory);
+    else
+        build_sell_items(list, rom, inventory);
+    keep_selected(list);
+    return stack;
+}
+
+ShopEntry shop_entry(const RingRom& rom, const ShopList& shop, RingKind ring, const RingList& list) {
+    const std::uint16_t id = list.current();
+    if (ring != RingKind::SellItems && ring != RingKind::SellGear)
+        return {ring, id, shop.prices[static_cast<std::size_t>(list.selected)]};
+    return {ring, id, sell_price(rom, shop, ring, rom.entry(id).parameter)};
 }
 
 int formula_uses(const RingRom& rom, const RingInventory& inventory, std::uint16_t parameter) {

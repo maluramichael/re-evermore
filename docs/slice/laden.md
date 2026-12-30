@@ -125,14 +125,14 @@ Call Bead (item 7) is worth 0 in `$C501A2`. It can be sold for nothing (code).
 
 The first B (55644), a refusal (55812) and the reload (56858) make no sound of their own. The closing after the last sale has none either (code).
 
-## Tables that `menu::RingRom` does not read yet
+## Tables the engine reads
 
-`entry()`, `name()`, `item_entry()`, `gear_entry()`, `gear_record()` and `flags()` already fit. Missing:
+`menu::RingRom` reads them, `build_buy_ring`, `build_sell_ring` and `shop_entry` (`engine/menu/ring_lists.h`) make the entries and prices from them, `shop_title` (`ring_title.h`) the title line. `tests/test_ring.cpp` compares them with the checkpoints `shop-buy-ring` to `shop-sold` and with run B. No scene opens a shop ring yet.
 
 | Table | Content |
 |---|---|
 | `$8CE77C`, `$8CF438` | stack by kind bits for buying (2, 4, 8) and selling (2, 4) |
-| `$8E999C`, `$8E99A0`, `$8E99A4`, `$8E99A8`, `$8E99AC` | the five stacks of one ring each. `RingKind` lacks `$0C`, `$0E`, `$10`, `$12`, `$20` |
+| `$8E999C`, `$8E99A0`, `$8E99A4`, `$8E99A8`, `$8E99AC` | the five stacks of one ring each |
 | `$C50176` | 22 ring entries by ingredient number |
 | `$C501A2` | 8 selling prices of items |
 | `$C501B0` | selling prices of gear, word at the parameter `$02` to `$50` |

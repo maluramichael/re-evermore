@@ -15,6 +15,11 @@ std::string times(int n) {
     return "* " + game_number(static_cast<std::uint32_t>(n));
 }
 
+// Count of thing n, directly behind the name.
+std::string stock(Bytes counts, std::size_t n) {
+    return " *" + game_number(n < counts.size() ? counts[n] : 0u);
+}
+
 // $8EA456: außer bei der Bazooka der Angriff der angelegten und der gewählten Waffe.
 void weapon_title(RingTitle& title, const RingRom& rom, const RingInventory& inv, std::uint16_t param) {
     if (param == kBazooka) return;
@@ -23,8 +28,7 @@ void weapon_title(RingTitle& title, const RingRom& rom, const RingInventory& inv
 
 // $8EA51D: Vorrat hinter dem Namen, rechts der Angriff jetzt (mit Bazooka: der geladenen Munition) und danach.
 void ammo_title(RingTitle& title, const RingRom& rom, const RingInventory& inv, std::uint16_t param) {
-    const std::size_t kind = param / 2u;
-    title.after_name = " *" + game_number(kind < inv.ammo.size() ? inv.ammo[kind] : 0u);
+    title.after_name = stock(inv.ammo, param / 2u);
     std::uint16_t x = inv.equipped_weapon;
     if (x == kBazooka) x = wrap16(x + inv.loaded_ammo);
     title.right = compare(rom.attack(rom.weapon_record(x)), rom.attack(rom.ammo_record(param)));
@@ -65,6 +69,23 @@ RingTitle ring_title(const RingRom& rom, const RingInventory& inventory, RingKin
             break;
         default:
             break;  // Statusringe: nur der Name
+    }
+    return title;
+}
+
+RingTitle shop_title(const RingRom& rom, const RingInventory& inventory, const ShopEntry& selected) {
+    const RingEntry entry = rom.entry(selected.id);
+    const RingKind ring = selected.ring;
+    RingTitle title;
+    title.name = rom.name(entry);
+    title.right = game_number(selected.price);
+    if (ring == RingKind::BuyIngredients) {
+        title.after_name = stock(inventory.ingredients, entry.parameter);
+        title.right.insert(0, "5@");
+    } else if (ring == RingKind::BuyGear || ring == RingKind::SellGear) {
+        title.after_name = stock(inventory.gear, entry.parameter / 2u - 1u);  // parameter 0 wraps: count 0
+    } else {
+        title.after_name = stock(inventory.items, entry.parameter);
     }
     return title;
 }

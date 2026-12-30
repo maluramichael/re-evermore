@@ -7,7 +7,7 @@ add_library(evermore_engine STATIC
   audio/song_data.cpp audio/song_data.h
   audio/sound.cpp audio/sound.h audio/title_sound.cpp audio/title_sound.h audio/wav.cpp audio/wav.h
   audio/sample_buffer.cpp audio/sample_buffer.h
-  core/background.h core/bytes.h core/color.h core/item_tables.h core/win_handle.h
+  core/background.h core/bytes.h core/color.h core/item_tables.h core/shop_list.h core/win_handle.h
   combat/data.cpp combat/data.h combat/rules.cpp combat/rules.h combat/party_values.cpp combat/party_values.h
   core/log_line.h
   core/utf8.cpp core/utf8.h

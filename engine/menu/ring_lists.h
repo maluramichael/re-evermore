@@ -3,6 +3,7 @@
 // "Listenaufbau"). Reine Funktionen: sie kennen keine Eingabe und kein Bild.
 #include <array>
 #include <cstdint>
+#include <optional>
 
 #include "menu/ring_rom.h"
 
@@ -53,13 +54,21 @@ struct RingList {
     std::uint16_t current() const { return ids[static_cast<std::size_t>(selected)]; }
 };
 
+constexpr bool is_shop_ring(RingKind kind) {
+    return kind == RingKind::BuyItems || kind == RingKind::BuyGear || kind == RingKind::BuyIngredients ||
+           kind == RingKind::SellItems || kind == RingKind::SellGear;
+}
+
 class RingLists {
 public:
     RingList& of(RingKind kind) { return lists_[index(kind)]; }
     const RingList& of(RingKind kind) const { return lists_[index(kind)]; }
 
 private:
-    static std::size_t index(RingKind kind) { return static_cast<std::uint8_t>(kind) / 2u; }
+    // The five rings of a shop share one list, and with it the selected place ($0BA3, table $8E9920).
+    static std::size_t index(RingKind kind) {
+        return static_cast<std::uint8_t>(is_shop_ring(kind) ? RingKind::BuyItems : kind) / 2u;
+    }
     std::array<RingList, kRingKinds> lists_{};
 };
 
@@ -69,6 +78,31 @@ void build_ring_lists(RingLists& lists, const RingRom& rom, const RingInventory&
 void build_ammo_ring(RingLists& lists, const RingInventory& inventory);
 // Beim Unterring: Ausrüstung der Figur ($8E9DAE).
 void build_equipment_rings(RingLists& lists, const RingRom& rom, const RingInventory& inventory, RingOwner owner);
+
+// What a script put on sale ($88, $89): item bytes and prices in the same order, and the kind bits.
+struct ShopList {
+    std::array<std::uint8_t, RingList::kMax> items{};
+    std::array<std::uint16_t, RingList::kMax> prices{};
+    int count = 0;
+    std::uint16_t kinds = 0;
+};
+// Memory that is too short gives an empty list. A list ends at 16 entries, as many as a ring holds: in the original the
+// ring entry of a 17th would overwrite the first price ($0BA7 + 32 = $0BC7).
+ShopList read_shop_list(Bytes wram);
+
+// Fills the ring in which the player buys ($8E9BF4, $8E9BC1, $8E9C28) or sells ($8E9C68, $8E9CA1) and says which stack
+// opens. None: the shop has no such ring. An empty sell list means that the player has nothing to sell.
+std::optional<RingStackId> build_buy_ring(RingLists& lists, const RingRom& rom, const ShopList& shop);
+std::optional<RingStackId> build_sell_ring(RingLists& lists, const RingRom& rom, const ShopList& shop,
+                                           const RingInventory& inventory);
+// The selected entry of a shop ring and its price: what buying takes (for ingredients five of them), what selling one
+// gives.
+struct ShopEntry {
+    RingKind ring = RingKind::BuyItems;
+    std::uint16_t id = 0;
+    std::uint16_t price = 0;
+};
+ShopEntry shop_entry(const RingRom& rom, const ShopList& shop, RingKind ring, const RingList& list);
 
 // $91CD0B: wie oft die Zutaten für die Formel reichen.
 int formula_uses(const RingRom& rom, const RingInventory& inventory, std::uint16_t parameter);

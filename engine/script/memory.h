@@ -6,6 +6,7 @@
 #include "core/span.h"
 
 #include "core/bytes.h"
+#include "core/shop_list.h"
 
 namespace evermore::script {
 
@@ -51,8 +52,7 @@ enum class SlotState : std::uint16_t {
 constexpr std::uint16_t kMoney = 0x0AC6;       // vier Währungen zu je 24 Bit
 constexpr std::uint16_t kCurrency = 0x2348;    // byte: offset of the area's currency in kMoney (0, 3, 6 or 9)
 constexpr std::uint16_t kPurseShown = 0x0CB5;  // not 0: the main loop draws the coin beside the purse ($8EE455)
-// Shop list of the script commands $88 and $89: item bytes ($FF ends them), price words and one bit per kind of item.
-constexpr std::uint16_t kShopItems = 0x0B97, kShopPrices = 0x0BC7, kShopKinds = 0x0E6E;
+using evermore::kShopItems, evermore::kShopKinds, evermore::kShopPrices;
 constexpr std::uint16_t kTick = 0x0B19;  // Zähler der Hauptschleife, 32 Bit
 constexpr std::uint16_t kRng = 0x0133;   // Zufall, 4 Wörter
 // Parallaxe von BG2: Faktoren (Byte), Abzug und Zuschlag; Lader und Skripte setzen sie, der Grundwert ist $0F3A.

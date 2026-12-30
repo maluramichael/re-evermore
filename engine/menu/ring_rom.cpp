@@ -15,6 +15,9 @@ constexpr std::uint32_t kStackBoy = 0x8E998C;   // Anzahl, dann Ringarten
 constexpr std::uint32_t kStackDog = 0x8E9998;
 constexpr std::uint32_t kStackEquipment = 0x8E99B4;
 constexpr std::uint32_t kStackAmmo = 0x8E99C6;
+constexpr std::uint32_t kBuyStacks = 0x8CE77C;   // word at the kind bits of the shop list: stack in bank $8E
+constexpr std::uint32_t kSellStacks = 0x8CF438;  // the same, without an entry for ingredients
+constexpr std::uint16_t kShopItemsBit = 2, kShopGearBit = 4, kShopIngredientsBit = 8;
 constexpr std::uint32_t kPouchAddress = 0x8CBF91;
 constexpr std::uint32_t kPouchMask = 0x8CBFB9;
 constexpr std::uint32_t kWeaponEntryField = 0xC4001E;
@@ -22,6 +25,9 @@ constexpr std::uint32_t kGearRecords = 0xC43ED4;
 constexpr std::uint32_t kNameBank = 0xC50000;
 constexpr std::uint32_t kItemEntries = 0xC50114;
 constexpr std::uint32_t kGearEntries = 0xC50124;
+constexpr std::uint32_t kIngredientEntries = 0xC50176;
+constexpr std::uint32_t kItemPrices = 0xC501A2;
+constexpr std::uint32_t kGearPrices = 0xC501B0;
 constexpr std::uint32_t kFormulaEntries = 0xC50215;
 constexpr std::uint32_t kFormulaCosts = 0xC50685;
 
@@ -52,10 +58,32 @@ RingStack RingRom::read_stack(std::uint32_t snes) const {
 
 RingRom::RingRom(Bytes rom) : rom_(rom) {
     require_bytes(rom_, 0, kRingRomSize);
-    constexpr std::array<std::uint32_t, 4> kStacks = {kStackBoy, kStackDog, kStackEquipment, kStackAmmo};
-    for (std::size_t i = 0; i < kStacks.size(); ++i) stacks_[i] = read_stack(kStacks[i]);
+    const auto shop_stack = [this](std::uint32_t table, std::uint16_t bit) { return kEntryBank + word(table + bit); };
+    const std::array<std::uint32_t, kRingStacks> stacks = {kStackBoy,
+                                                           kStackDog,
+                                                           kStackEquipment,
+                                                           kStackAmmo,
+                                                           shop_stack(kBuyStacks, kShopItemsBit),
+                                                           shop_stack(kBuyStacks, kShopGearBit),
+                                                           shop_stack(kBuyStacks, kShopIngredientsBit),
+                                                           shop_stack(kSellStacks, kShopItemsBit),
+                                                           shop_stack(kSellStacks, kShopGearBit)};
+    for (std::size_t i = 0; i < stacks.size(); ++i) stacks_[i] = read_stack(stacks[i]);
     for (std::size_t i = 0; i < sine_.size(); ++i)
         sine_[i] = static_cast<std::int16_t>(word(kSineTable + static_cast<std::uint32_t>(2 * i)));
+}
+
+std::optional<RingStackId> RingRom::buy_stack(std::uint16_t shop_kinds) {
+    if (shop_kinds == kShopItemsBit) return RingStackId::BuyItems;
+    if (shop_kinds == kShopGearBit) return RingStackId::BuyGear;
+    if (shop_kinds == kShopIngredientsBit) return RingStackId::BuyIngredients;
+    return std::nullopt;
+}
+
+std::optional<RingStackId> RingRom::sell_stack(std::uint16_t shop_kinds) {
+    if (shop_kinds == kShopItemsBit) return RingStackId::SellItems;
+    if (shop_kinds == kShopGearBit) return RingStackId::SellGear;
+    return std::nullopt;
 }
 
 std::uint16_t RingRom::flags(RingKind kind) const {
@@ -120,6 +148,18 @@ FormulaCost RingRom::formula_cost(std::uint16_t parameter) const {
 
 std::uint16_t RingRom::item_entry(int n) const {
     return word(kItemEntries + 2u * static_cast<std::uint32_t>(n));
+}
+
+std::uint16_t RingRom::ingredient_entry(int n) const {
+    return word(kIngredientEntries + 2u * static_cast<std::uint32_t>(n));
+}
+
+std::uint16_t RingRom::item_price(std::uint16_t param) const {
+    return word(kItemPrices + 2u * param);
+}
+
+std::uint16_t RingRom::gear_price(std::uint16_t param) const {
+    return word(kGearPrices + param);
 }
 
 RamFlag RingRom::pouch_flag(int i) const {

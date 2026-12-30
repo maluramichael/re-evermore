@@ -7,6 +7,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <string_view>
 #include "core/span.h"
 
@@ -16,7 +17,7 @@
 namespace evermore::menu {
 
 // Ringart wie im Stapel (Index der Tabellen ist Art / 2). $06 steht im Stapel des Jungen, wird aber nie gefüllt;
-// die Arten $0C bis $16 und $20 sind nicht untersucht.
+// $14 und $16 sind nicht untersucht. Die Ringe eines Ladens: docs/slice/laden.md.
 enum class RingKind : std::uint8_t {
     Status = 0x00,
     Alchemy = 0x02,
@@ -24,17 +25,33 @@ enum class RingKind : std::uint8_t {
     Unused = 0x06,
     Items = 0x08,
     DogStatus = 0x0A,
+    BuyItems = 0x0C,
+    BuyGear = 0x0E,
+    SellItems = 0x10,
+    SellGear = 0x12,
     Armor = 0x18,
     Helmets = 0x1A,
     Gloves = 0x1C,
     Collars = 0x1E,
+    BuyIngredients = 0x20,
     Ammo = 0x22,
 };
 
 // Zahl der Ringarten in den Tabellen $8E9920 bis $8E9968 (Index Art / 2, Arten $00 bis $22).
 inline constexpr std::size_t kRingKinds = 18;
 
-enum class RingStackId : std::uint8_t { Boy, Dog, Equipment, Ammo };
+enum class RingStackId : std::uint8_t {
+    Boy,
+    Dog,
+    Equipment,
+    Ammo,
+    BuyItems,
+    BuyGear,
+    BuyIngredients,
+    SellItems,
+    SellGear,
+};
+inline constexpr std::size_t kRingStacks = 9;
 
 // Ringarten, zwischen denen oben und unten wechseln.
 struct RingStack {
@@ -78,6 +95,9 @@ public:
     explicit RingRom(Bytes rom);
 
     const RingStack& stack(RingStackId id) const { return stacks_[static_cast<std::size_t>(id)]; }
+    // Ring of a shop by the kind bits of its list ($0E6E). None for a mix of kinds, nor for selling ingredients.
+    static std::optional<RingStackId> buy_stack(std::uint16_t shop_kinds);
+    static std::optional<RingStackId> sell_stack(std::uint16_t shop_kinds);
     std::uint16_t flags(RingKind kind) const;  // $8E9968
     RingEntry entry(std::uint16_t id) const;   // $8E8000
     std::string_view name(const RingEntry& entry) const;
@@ -97,6 +117,9 @@ public:
     std::uint16_t formula_entry(std::uint8_t value) const;    // $C50215, value als Byteversatz
     FormulaCost formula_cost(std::uint16_t parameter) const;  // $C50685
     std::uint16_t item_entry(int n) const;                    // $C50114
+    std::uint16_t ingredient_entry(int n) const;              // $C50176
+    std::uint16_t item_price(std::uint16_t param) const;      // $C501A2, what a shop pays for an item it does not sell
+    std::uint16_t gear_price(std::uint16_t param) const;      // $C501B0, the same for gear
     RamFlag pouch_flag(int i) const;                          // $8CBF91, $8CBFB9
 
 private:
@@ -104,7 +127,7 @@ private:
     RingStack read_stack(std::uint32_t snes) const;  // wirft bei Anzahl oder Ringart außerhalb der Tabellen
 
     Bytes rom_;
-    std::array<RingStack, 4> stacks_{};
+    std::array<RingStack, kRingStacks> stacks_{};
     std::array<std::int16_t, 256> sine_{};
 };
 
