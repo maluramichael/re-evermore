@@ -1,14 +1,14 @@
-# Entwicklertasten, Plätze, Exitcodes
+# Developer keys, slots, exit codes
 
-Schalter, Beispiele und Spieltasten stehen im [README](../README.md#running), die ganze Liste gibt `evermore.exe -help` (`app/options.cpp`).
+Switches, examples and game keys are in the [manual](manual.md#command-line), the full list comes from `evermore.exe -help` (`app/options.cpp`).
 
-- `-room` startet direkt die Kartenansicht dieser Karte, `-start` aus einem Prüfpunkt des Orakels (läuft dort kein Ereignisskript, z. B. ab `72-erste-spielbare-karte`, steuern die Pfeiltasten den Jungen statt der Kamera; nur Entwicklung; dafür liegt das Laden der Mesen-Abzüge, `gfx/ppu_dump`, in der Engine-Bibliothek und damit in der Exe, gebraucht wird es nur mit `.local/oracle`)
-- Entwicklertasten (`engine/debug/debug_keys.h`): F1 Einblendung mit Tastenhilfe, P Pause, Punkt ein Bild, Tab schneller Vorlauf, + und - Geschwindigkeit 1x bis 16x, F2/F3/F4/F6 BG1/BG2/BG3/Figuren aus, 1 bis 9 Platz, F5 sichern, F9 laden, F8 Szene neu, Strg+F11 Leistungsanzeige (klein, ausführlich, aus; `evermore.ini` `[display] performance_display`, `performance_corner`), Esc oder F10 (einstellbar: `[keys] menu` in `evermore.ini`, `-menukey`, Launcher Seite Controls) internes Menü mit den neun Plätzen mit Szene, Karte, Bild, Spielzeit, Speicherzeitpunkt und Vorschaubild (hoch/runter wählen, Enter laden, F5 oder S sichern, Entf löschen)
-- Plätze auch als Datei mit Vorschaubild unter `.local/devstates` (Format in `engine/game/devstate.h`)
-- Geladen wird eine Datei durch Nachspielen der Eingaben, verteilt über mehrere Bilder mit Fortschrittsanzeige, abbrechbar mit Esc
-- Exitcodes: 0 ok, 1 Fehler, 2 ROM unbekannt oder nicht unterstützt, 3 ROM fehlt
-- Protokoll in `evermore.log` neben der Exe.
+- `-room` opens the map view of that map directly, `-start` a checkpoint of the oracle (if no event script runs there, for example from `72-erste-spielbare-karte` on, the arrow keys steer the boy instead of the camera; development only; for this the loading of the Mesen dumps, `gfx/ppu_dump`, is part of the engine library and so of the exe, it is only needed with `.local/oracle`)
+- Developer keys (`engine/debug/debug_keys.h`): F1 overlay with key help, P pause, period one frame, Tab fast forward, + and - speed 1x to 16x, F2/F3/F4/F6 BG1/BG2/BG3/characters off, 1 to 9 slot, F5 save, F9 load, F8 restart the scene, Ctrl+F11 performance display (small, detailed, off; `evermore.ini` `[display] performance_display`, `performance_corner`), Esc or F10 (changeable: `[keys] menu` in `evermore.ini`, `-menukey`, launcher page Controls) the internal menu. Its Saves tab has the nine slots with scene, map, frame, play time, save time and preview picture (up/down to choose, Enter to load, F5 or S to save, Del to delete)
+- Slots are also files with a preview picture (format in `engine/game/devstate.h`). Where they are depends on where the program runs: inside a work tree of the repo (a folder above the exe with `.local` and `.git`) they are under `.local/devstates`, otherwise under `%LOCALAPPDATA%\re-evermore\devstates` (macOS `~/Library/Application Support/re-evermore/devstates`)
+- A file is loaded by replaying the inputs, spread over several frames with a progress display, Esc cancels
+- Exit codes: 0 ok, 1 error, 2 ROM unknown or not supported, 3 ROM missing
+- The log is `evermore.log` beside the program.
 
 ## Setup
 
-Setup still: `re-evermore-setup.exe /S /rom <datei> [/desktop] [/force]`, `/S /uninstall`; Exitcodes 0 ok, 1 Fehler, 2 ROM unbekannt oder nicht unterstützt, 3 ROM fehlt. Protokoll `%TEMP%\re-evermore-setup.log`.
+Silent setup: `re-evermore-setup.exe /S /rom <file> [/desktop] [/force]`, `/S /uninstall`; exit codes 0 ok, 1 error, 2 ROM unknown or not supported, 3 ROM missing. The log is `%TEMP%\re-evermore-setup.log`. All switches: [installer.md](installer.md).
