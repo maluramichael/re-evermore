@@ -42,6 +42,10 @@ fight until song 26                # die Gegner der Karte bekämpfen, bis die Be
 talk 0                             # follow the 0th figure and press B until its talk begins
 press b until choice               # until a text waits for an answer
 trade petals                       # in the open shop ring: buy or sell one, then shut the ring
+trade petals 5                     # up to five, as long as the talons last
+heal petals 18                     # to the end of the section: a Petal for the boy or the dog whenever they have less than 18 HP
+avoid triggers                     # to the end of the section: goto goes around exits, scenes and quicksand if it can
+cross 352 744 352 790              # over quicksand: wait on its edge until the hole is shut and nobody stands in the way
 use petals                         # ring menu: the boy uses one on himself
 press up until frames 3            # eine Taste einmal antippen (zum Hinsehen)
 press b until frames 3             # B einmal: den Mann ansprechen
@@ -58,7 +62,7 @@ solange es einen solchen gibt. `mapshot` nummeriert Ausgänge und Objekte im Ber
 is one or two pixels wide; when the 8 pixel lattice misses it, `goto` takes a free way with one corner from nearby.
 
 `fight` schießt mit der Bazooka bzw. schlägt im Nahkampf: in die Reihe des Gegners stellen, seinen Anlauf abwarten,
-bei voller Leiste zuschlagen, beim Laden Abstand halten. `fight until no-enemies` endet, wenn seit 15 Sekunden kein
+bei voller Leiste zuschlagen, beim Laden Abstand halten. Ein Gegner, der nicht anläuft (Maden, Blumen), wird nach zwei Sekunden selbst aufgesucht. `fight until no-enemies` endet, wenn seit 15 Sekunden kein
 Gegner mehr steht oder wartet (die Raptoren kommen in Wellen).
 
 Hat die Geschichte zwei Ausgänge, spielt je ein Abschnitt einen davon: `only <bedingung>` lässt den Rest des
@@ -88,11 +92,12 @@ mit Koordinaten im Lauf-Protokoll. So entsteht eine Route aus den Schritten der 
 | `05_kampf` | beide Guardbots, Siegesszene | S7 | 21488 |
 | `06_flucht` | zweite Welle, Fluchtkapsel, Flug, Absturz, Dschungel, ein paar Schritte | S9, S10 | 25140 |
 | `07_raptoren` | Weg aus dem südlichen Dschungel, Karte der Raptoren bis zur Kontrolle | S11 | 26462 |
-| `08_dorf` | Hinterhalt der Raptoren, gekämpft bis kein Gegner mehr steht | S12 | 37444 |
+| `08_dorf` | Hinterhalt der Raptoren, gekämpft bis kein Gegner mehr steht | S12 | 36112 |
 | `08a_niederlage` | nur nach der Niederlage (Karte 81): Speichern mit "Sure", Kontrolle | S12 | ausgelassen |
-| `08b_sieg` | nur nach dem Sieg (Karte 92): ins Dorf (Karte 37), in Fire Eyes' Hütte | S12 | 38745 |
-| `09_huette` | aus der Hütte ins Dorf, zum Mann vor Fire Eyes' Hütte, Hund benennen ("Rex"), Alchemie-Unterricht | S13 | 43720 |
-| `10_dorf` | the village: two villagers, 30 talons from a gourd, buy and use a Petal, a night in the inn, sell the Nectar of the inn, out of the east gate onto map 91 | S14 | 51113 |
+| `08b_sieg` | nur nach dem Sieg (Karte 92): ins Dorf (Karte 37), in Fire Eyes' Hütte | S12 | 37323 |
+| `09_huette` | aus der Hütte ins Dorf, zum Mann vor Fire Eyes' Hütte, Hund benennen ("Rex"), Alchemie-Unterricht | S13 | 42267 |
+| `10_dorf` | the village: two villagers, 30 talons from a gourd, buy and use a Petal, a night in the inn, sell the Nectar of the inn, Petals for the rest, out of the east gate onto map 91 | S14 | 50064 |
+| `11_treibsand` | map 91 to its east exit, over the quicksand of map 89, around the tar of map 103 into the hive (map 22) | S14 | 61523 |
 
 Der ganze Lauf braucht rund 10 bis 25 Sekunden, auf einem voll ausgelasteten Rechner mehrere Minuten. Hilfen: keine. God-Mode ist im Test eingeschaltet und hat nie eingegriffen. Der Hinterhalt kann so oder so ausgehen; in diesem Lauf gewinnt der Junge, deshalb wird `08a_niederlage` ausgelassen.
 

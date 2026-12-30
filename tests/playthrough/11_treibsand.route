@@ -1,0 +1,61 @@
+# East of the village (S14): map 91 to its east exit, over the quicksand of map 89, around the tar of map 103 and through
+# its south exit into the hive (map 22). The way is the one of the recorded original: docs/slice/kaefernest.md.
+# The enemies hit for 10 to 17 of 39 hit points, so boy and dog get a Petal whenever one more hit could be the last.
+heal petals 18
+avoid triggers
+goto exit 2 until map 89 limit=3000
+wait control limit=900
+shot quicksand-field
+goto 56 344
+goto 232 344
+# The current at (240, 336) pushes up past the sand.
+walk 280 320 x limit=600
+goto 424 320
+goto 456 416
+# Firm ground: whoever is here would push the boy into the sand in the narrow place further on.
+goto 480 460
+fight until frames 1200
+shot maggots
+goto 424 568
+goto 450 536
+fight until frames 1200
+cross 424 614 358 616 limit=6000
+walk 358 640 y limit=600
+goto 336 716
+# Five strips of quicksand: stepping on the edge opens the hole, 280 frames later it is shut again. Then straight across,
+# the sand swallows whoever stays on it for 25 passes.
+cross 352 744 352 790 limit=6000
+shot sand
+walk 376 794 y
+cross 376 808 376 872 limit=6000
+goto 350 900
+cross 338 920 338 968 limit=6000
+goto 338 984
+cross 408 984 408 1032 limit=6000
+cross 408 1048 408 1096 limit=6000
+goto 408 1136
+goto 328 1136
+goto 328 1224
+goto exit 27 until map 103
+wait control limit=900
+shot tar-pits
+goto 176 344
+goto 152 464
+shot tar-skull
+goto 152 740
+goto 264 728
+goto 392 728
+goto 488 584
+walk 536 584 x
+walk 536 320 y
+goto 680 344
+goto 808 344
+goto 808 480
+goto 776 696
+goto 712 792
+goto 744 1040
+goto 976 1080
+shot hive-entry
+goto exit 6 until map 22
+wait control limit=900
+shot hive

@@ -1,5 +1,6 @@
 # The village (S14): 30 talons from a gourd, a Petal from the item shop used at once, a night in the inn, the Nectar of
-# the inn sold in the shop, out of the east gate onto map 91. After the lost ambush the purse is empty here: the 30
+# the inn sold in the shop and Petals bought for what is left (at most six fit in the bag, after the lost ambush the
+# talons pay one), out of the east gate onto map 91. After the lost ambush the purse is empty here: the 30
 # talons pay the Petal (15) and the night (10). The original does the same: docs/slice/dorf.md.
 step 14
 goto exit 2 until map 37 limit=900
@@ -74,6 +75,11 @@ press b until choice
 press down until frames 3
 press b until frames 3
 trade nectar
+press b until control
+talk 0
+press b until choice
+press b until frames 3
+trade petals 5
 press b until control
 goto exit 4 until map 37
 wait control
