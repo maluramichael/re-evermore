@@ -49,7 +49,7 @@ Bring your own ROM of the game, the engine does the rest.
 
 Take these numbers with a grain of salt. "Known" is our own list of what the game can do, and we have surely missed things. "Tested" means an automated test passes, not that it feels like the original. Found something that is not on the list? Tell us.
 
-Still missing: bosses, alchemy and shops, among other things. The engine draws all 127 maps of the game from your ROM.
+Still missing: bosses and alchemy, among other things. The engine draws all 127 maps of the game from your ROM.
 
 ## Your ideas wanted
 
@@ -99,6 +99,10 @@ The goal: as close to the original as we can get, with cool extras you can switc
 <td width="50%"><img src="docs/images/jungle.jpg" alt="The jungle after the crash, with the dog"><br>The jungle after the crash, with the dog</td>
 </tr>
 <tr>
+<td width="50%"><img src="docs/images/shop.jpg" alt="Buying in the item shop of the first village"><br>Buying in the item shop of the first village</td>
+<td width="50%"><img src="docs/images/inn.jpg" alt="A night at the inn"><br>A night at the inn</td>
+</tr>
+<tr>
 <td width="50%"><img src="docs/images/glass-hall.jpg" alt="Glass hall of the castle, whole map drawn from the ROM data (map 16)"><br>Glass hall of the castle, whole map drawn from the ROM data (map 16)</td>
 <td width="50%"><img src="docs/images/alchemist-hut.jpg" alt="Jungle with the alchemist&#x27;s hut, whole map (map 1)"><br>Jungle with the alchemist&#x27;s hut, whole map (map 1)</td>
 </tr>
@@ -113,7 +117,7 @@ The pictures are from the engine itself and show data of the original game.
 2. Choose your ROM file of the Europe release.
 3. Start the launcher and press Play.
 
-There is no download for Linux or macOS yet. Both build the game and the launcher from the source, `sh tools/build-linux.sh` and `sh tools/build-mac.sh`: [Linux](docs/linux.md), [macOS](docs/macos.md).
+Without the setup, take the [portable zip](docs/installer.md#portable-zip). Linux and Steam Deck have their own download, `re-evermore-linux-x86_64.tar.gz` ([what it needs](docs/linux.md)). There is no download for macOS: build from the source with `sh tools/build-mac.sh` ([macOS](docs/macos.md)).
 
 It is made for Windows XP SP3 and later, 64 bit Windows 10 and 11 work too; a real XP machine has not been tried yet. Windows SmartScreen may warn about the unsigned file: "More info", then "Run anyway". Everything else is in the [manual](docs/manual.md).
 

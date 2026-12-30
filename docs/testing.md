@@ -27,9 +27,9 @@ The video is a longplay of the US release without commentary; the engine plays t
 | The escape pod | the flight and the crash | [6:00](https://www.youtube.com/watch?v=B7zYt-q_7SU&t=360s) |
 | Jungle | the dog comes back changed, plants, finds, the way north-east | [6:40](https://www.youtube.com/watch?v=B7zYt-q_7SU&t=400s) |
 | Raptor ambush | the fight that leads to the village | [11:40](https://www.youtube.com/watch?v=B7zYt-q_7SU&t=700s) |
-| First village | waking up, saving, naming the dog | [12:50](https://www.youtube.com/watch?v=B7zYt-q_7SU&t=770s) |
+| First village | waking up, naming the dog, the inn, the item shop, the east gate | [12:50](https://www.youtube.com/watch?v=B7zYt-q_7SU&t=770s) |
 
-Most of the village and everything after it is not built yet. The current release plays the same parts as the source code on `master`.
+Everything after the village and the jungle east of it is not built yet. The current release plays the same parts as the source code on `master`.
 
 To see a later part of the game, switch on "Cheats" and use the [teleporter](manual.md#cheats) (F10). Reports from there are welcome too; say that you jumped.
 

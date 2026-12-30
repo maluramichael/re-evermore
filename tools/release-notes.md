@@ -1,50 +1,46 @@
 > [!WARNING]
 > **Brand new and barely tested.** We are pushing hard to get this playable, so expect bugs, crashes and things that feel wrong.
 >
-> **How far can you play?** The opening: intro, first fight, escape pod, the jungle and into the first village, where you can save and name the dog. That is where it ends for now, most of the village and everything after it is not built yet.
+> **How far can you play?** The opening: intro, first fight, escape pod, the jungle and the first village, where you can name the dog, rest and save at the inn, trade in the item shop and use what you bought. You can walk out of the east gate into the jungle behind it. That is where it ends for now, everything after it is not built yet.
 >
 > **Testers and helpers wanted.** Do you remember how Secret of Evermore felt? Play the opening next to the original and tell us what is off: how the boy and the dog move, damage and timing, the music, or the texts in your language. You need your own ROM of the game, no code. [How to help with testing](https://github.com/maluramichael/re-evermore/blob/master/docs/testing.md), or come and say hi on [Discord](https://malura.de/go/discord?ref=re-evermore).
 
 All the games we are rebuilding: [games.devnetik.de](https://games.devnetik.de).
 
-re-evermore 0.9.0 plays the start of Secret of Evermore from your own ROM (English Europe release), from the logo and title to the first village.
+re-evermore 0.10.0 makes the first village work: its inn and item shop, healing items and the way out to the east. You play it from your own ROM (English Europe release).
 
-![The launcher](https://raw.githubusercontent.com/maluramichael/re-evermore/v0.9.0/docs/images/launcher.png)
+![The item shop of the first village](https://raw.githubusercontent.com/maluramichael/re-evermore/v0.10.0/docs/images/shop.jpg)
 
-## New since 0.8.0
+## New since 0.9.0
 
-**For testers**
-- A teleporter into all 127 maps. Switch on "Cheats" in the launcher (page Game), press F10 and open the tab Cheats ([how it works](https://github.com/maluramichael/re-evermore/blob/master/docs/manual.md#cheats)). Many later maps are not finished, and their scripts stop early.
-- `evermore.log` now names the version, your system, the ROM and the last step the game reached.
+**The village**
+- The item shop buys and sells, with the ring menu of the original around the shopkeeper.
+- The inn shows your purse and lets you sleep for the night.
+- Petals, Nectar, Honey, Essence and Dog Biscuits can be used from the ring menu. Pixie Dust, Wings and Call Bead do not work yet and stay in the bag.
+- Beyond the east gate, enemies come back in the jungle the way they do in the original.
 
-**Menu and launcher**
-- Ctrl+F11 shows frames per second and frame time. It is off by default.
-- The F10 menu has a tab Game with "Skip the intro" and the logic rate. Both apply from the next start with the launcher.
-- The Graphics tab of the F10 menu names the renderer in use.
-- A menu key set to F5, F9 or a digit now only opens and closes the menu.
-- The launcher remembers its window size, comes up in front of other windows and has a new title picture.
+**Title screen**
+- Left alone, the title screen now plays the demo of the original. START leaves it.
 
-**Saves, folders and ROMs**
-- The save slots of F5, F9 and the menu now lie in the folder `slots` beside the program. Slots from an earlier version stay where they are and are still used.
-- A folder with letters outside your Windows code page is now remembered by the launcher and reaches the game.
-- A ROM the game cannot use gives one message that names the file and says what to do.
+**Sound**
+- Master, music and effects volume: in the launcher, in the F10 menu and as start switches (`-mastervolume`, `-musicvolume`, `-sfxvolume`).
 
-**Fixes**
-- A title screen left without pressing START starts over at the logo instead of staying black.
-- Sound: an effect waits for its song, and several cases where the music fell silent are fixed.
-- A flight that is not built yet no longer stops the story script.
-- Broken game files are tested more thoroughly, and a damaged checkpoint can no longer keep the start busy for hours.
+**Launcher**
+- The choice of the save file moved to the Game page.
 
-**Linux and macOS**
-- The game and the launcher now build and run on Linux, and the launcher also runs on macOS. There is no download for either, you build from the source.
+**Downloads**
+- A portable zip for use without the setup.
+- A first download for Linux and Steam Deck (64-bit x86). Not tried on a real Steam Deck.
 
 **Known limits:**
-- Most of the village behind the jungle is not built yet.
+- Everything after the first village and the jungle east of it is not built yet, bosses and alchemy among it.
 - Not tested on a real Windows XP machine, nor on Windows 7. Reports are welcome.
 
-**Install:** download `re-evermore-setup.exe`, run it, choose your ROM, start re-evermore from the Start menu or desktop shortcut. Per-user install without admin rights; the setup is not signed, so Windows SmartScreen warns on first start.
+**Install on Windows:** download `re-evermore-setup.exe`, run it, choose your ROM, start re-evermore from the Start menu or desktop shortcut. Per-user install without admin rights; the setup is not signed, so Windows SmartScreen warns on first start. Without the setup: unpack `re-evermore-0.10.0-portable.zip` and put your ROM beside the programs.
 
-**Where it runs:** Windows XP SP3 and later, 64 bit Windows 10 and 11 included. There is no download for Linux or macOS: build the game and the launcher from the source ([Linux](https://github.com/maluramichael/re-evermore/blob/master/docs/linux.md), [macOS](https://github.com/maluramichael/re-evermore/blob/master/docs/macos.md)).
+**Linux:** unpack `re-evermore-linux-x86_64.tar.gz`, choose your ROM in the launcher ([what it needs](https://github.com/maluramichael/re-evermore/blob/master/docs/linux.md)).
+
+**Where it runs:** Windows XP SP3 and later, 64 bit Windows 10 and 11 included, and Linux with glibc 2.28 or newer. There is no download for macOS: build from the source ([macOS](https://github.com/maluramichael/re-evermore/blob/master/docs/macos.md)).
 
 **Which ROM:** the English Europe release. German, French and Spanish texts come from those releases' ROMs beside it, the US release does not work yet.
 

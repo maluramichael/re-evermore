@@ -31,6 +31,8 @@ wait frames 100
 shot shop
 press b until choice
 press b until frames 3
+wait frames 40
+shot buying
 trade petals
 press b until control
 use petals
