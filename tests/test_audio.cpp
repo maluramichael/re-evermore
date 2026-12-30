@@ -8,6 +8,9 @@
 #include <atomic>
 #include <cmath>
 #include <cstdlib>
+#include <filesystem>
+#include <fstream>
+#include <iterator>
 #include <optional>
 #include <set>
 #include <string>
@@ -17,14 +20,16 @@
 #include "audio/song_data.h"
 #include "audio/sound.h"
 #include "audio/title_sound.h"
-#include "audio/wav.h"
 #include "audio_compare.h"
 #include "audio_oracle.h"
 #include "check.h"
 #include "core/background.h"
+#include "core/utf8.h"
 #include "game/clock.h"
 #include "game/game_audio.h"
 #include "re/audio_output.h"
+#include "re/file.h"
+#include "re/wave.h"
 #include "scene/sound_command.h"
 #include "snes_dsp.h"
 #include "support.h"
@@ -36,6 +41,11 @@ using evermore::test::hex;
 using evermore::test::skip;
 
 namespace {
+
+// A 16 bit stereo WAV file of the interleaved samples lr, for listening to test output.
+bool save_stereo_wav(const std::wstring& path, const std::vector<std::int16_t>& lr) {
+    return re::write_file(narrow(path), re::encode_wav(lr.data(), lr.size() / 2, 2, audio::kSampleRate));
+}
 
 // Changes the port log of song 1: command $06 (start song) gets the number of another song.
 void start_song_instead(std::vector<test::PortWrite>& writes, int song) {
@@ -145,8 +155,7 @@ EVERMORE_TEST_DATA(audio_driver_matches_original) {
                          32040 * 30, opt);
     // Ausgabe des echten Treibers zum Anhören (EVERMORE_AUDIO_REF_WAV=<datei>, nicht im Repo)
     wchar_t ref_wav[MAX_PATH] = {};
-    if (GetEnvironmentVariableW(L"EVERMORE_AUDIO_REF_WAV", ref_wav, MAX_PATH) > 0)
-        audio::write_wav(ref_wav, ref, audio::kSampleRate);
+    if (GetEnvironmentVariableW(L"EVERMORE_AUDIO_REF_WAV", ref_wav, MAX_PATH) > 0) save_stereo_wav(ref_wav, ref);
 }
 
 // Bit 6 eines Instruments überspringt die Umrechnung der Tonhöhe ($09A4: BBS $4F.6,$09AA). Die Abzüge enthalten kein
@@ -430,7 +439,7 @@ EVERMORE_TEST_DATA(audio_sound_title_from_rom) {
     check(rms > 300, "Pegel: RMS " + std::to_string(static_cast<int>(rms)));
     wchar_t wav[MAX_PATH] = {};
     if (GetEnvironmentVariableW(L"EVERMORE_AUDIO_WAV", wav, MAX_PATH) > 0)
-        check(audio::write_wav(wav, pcm, audio::kSampleRate), "WAV geschrieben");
+        check(save_stereo_wav(wav, pcm), "WAV geschrieben");
 }
 
 // Im Hintergrundmodus (alle Testläufe) öffnet die Tonausgabe kein Gerät.
@@ -478,4 +487,22 @@ EVERMORE_TEST(audio_output_directsound_pulls_samples_in_time) {
     check(seconds > 0.35 && seconds < 0.75, "Samples im Takt des Geräts: " + std::to_string(seconds) + " s in 0,5 s");
     // A lead too short for the driver runs dry about 25 times a second; a busy machine may miss once or twice.
     check(underruns < 5, "the device does not run dry: " + std::to_string(underruns) + " underruns");
+}
+
+// The bytes of a 16 bit stereo WAV file as the own writer made them before anvil's re::encode_wav (EVE-7421).
+EVERMORE_TEST(audio_wav_file_bytes_pinned) {
+    const std::vector<std::int16_t> lr = {0, 0, 1, -1, 32767, -32768, 12345, -12345};
+    const std::vector<std::uint8_t> want = {
+        0x52, 0x49, 0x46, 0x46, 0x34, 0x00, 0x00, 0x00, 0x57, 0x41, 0x56, 0x45, 0x66, 0x6D, 0x74,
+        0x20, 0x10, 0x00, 0x00, 0x00, 0x01, 0x00, 0x02, 0x00, 0x28, 0x7D, 0x00, 0x00, 0xA0, 0xF4,
+        0x01, 0x00, 0x04, 0x00, 0x10, 0x00, 0x64, 0x61, 0x74, 0x61, 0x10, 0x00, 0x00, 0x00, 0x00,
+        0x00, 0x00, 0x00, 0x01, 0x00, 0xFF, 0xFF, 0xFF, 0x7F, 0x00, 0x80, 0x39, 0x30, 0xC7, 0xCF,
+    };
+    const std::filesystem::path file = std::filesystem::temp_directory_path() / "evermore_wav_pin.wav";
+    check(save_stereo_wav(file.wstring(), lr), "WAV geschrieben");
+    std::ifstream in(file, std::ios::binary);
+    const std::vector<std::uint8_t> got((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    in.close();
+    std::filesystem::remove(file);
+    check(got == want, "Bytes wie vor EVE-7421 (" + std::to_string(got.size()) + " Bytes)");
 }
