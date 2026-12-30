@@ -14,3 +14,14 @@ Release build (`-O3`), 300 calls per variant, two runs: the mean is the higher o
 | macOS 26.6, arm64 | Apple M5 Max | Apple clang 21.0.0 | 2026-12-30 | 426x224 (widescreen) | yes | 6.32 | 7.52 | yes |
 
 The machine was in use, with a load average of 7 to 9 on 18 cores. The worst call of the other run of the 256x224 picture with overlay was 9.57 ms. A slower processor will take longer than these numbers.
+
+On Windows the same calls take far longer than 8 ms. Release build as shipped (32 bit, toolset `v141_xp`), 300 calls per variant, four runs: the mean is the highest of the four, the worst is the slowest single call of all 1200. The measuring program was written again from the description above, so the content of the game picture may differ from the macOS one.
+
+| System | Processor | Compiler | Date | Picture | Overlay | Mean ms | Worst ms | Within 8 ms |
+|---|---|---|---|---|---|---|---|---|
+| Windows 11 (26100), x86 build | AMD Ryzen 5 5600X | MSVC 19.16.27054 (`v141_xp`) | 2026-12-30 | 256x224 | no | 107.31 | 153.51 | no |
+| Windows 11 (26100), x86 build | AMD Ryzen 5 5600X | MSVC 19.16.27054 (`v141_xp`) | 2026-12-30 | 256x224 | yes | 143.30 | 195.89 | no |
+| Windows 11 (26100), x86 build | AMD Ryzen 5 5600X | MSVC 19.16.27054 (`v141_xp`) | 2026-12-30 | 426x224 (widescreen) | no | 29.86 | 46.97 | no |
+| Windows 11 (26100), x86 build | AMD Ryzen 5 5600X | MSVC 19.16.27054 (`v141_xp`) | 2026-12-30 | 426x224 (widescreen) | yes | 54.50 | 83.58 | no |
+
+The machine was in use, with a processor load of 50 to 100 percent. Runs at different loads gave similar means, so the load does not explain the gap.
