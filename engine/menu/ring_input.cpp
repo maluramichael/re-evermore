@@ -137,6 +137,12 @@ void Ring::confirm(const RingInventory& inventory, RingStep& out) {
             out.outcome = RingOutcome::UseItem;
             phase_ = Phase::Suspended;
             break;
+        case RingKind::BuyItems:
+        case RingKind::BuyGear:
+        case RingKind::BuyIngredients:
+            out.outcome = RingOutcome::Buy;
+            begin_title(out);
+            break;
         default:  // Ausrüstung: der Ring bleibt, die Titelroutine läuft neu
             out.sound = kSoundConfirm;
             out.outcome = RingOutcome::ToggleGear;

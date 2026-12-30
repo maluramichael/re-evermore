@@ -219,13 +219,14 @@ EVERMORE_TEST_DATA(village_shop_list_matches_oracle) {
     check(bytes == 0 && kinds == original_kinds, "shop list, prices and kinds as in the recording");
 }
 
-// The buy ring of that shop: open, turned, the entry marked.
+// The buy ring of that shop: open, turned, the entry marked, one Petal bought.
 EVERMORE_TEST_DATA(village_shop_buying_matches_oracle) {
     struct Stop {
         const char* name;
         Place place;
     };
-    constexpr Stop kStops[] = {{"shop-buy-ring", Place::Ring}, {"shop-buy-ring-turned", Place::Ring}, {"shop-buy-marked", Place::Ring}};
+    constexpr Stop kStops[] = {
+        {"shop-buy-ring", Place::Ring}, {"shop-buy-ring-turned", Place::Ring}, {"shop-buy-marked", Place::Ring}, {"shop-bought", Place::Ring}};
     VillageRun village;
     if (!village.start(rom_dir, "shop")) return;
     for (const Stop& stop : kStops) {

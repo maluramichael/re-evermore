@@ -28,6 +28,7 @@ constexpr std::size_t kWeaponRequest = 0x2441, kLoadedAmmo = 0x2349, kAmmoReset 
 constexpr std::uint16_t kIconBlocks = 0x06A3, kIconBlockSize = 16;
 // Results of a shop ring in $05A9 ($8E8E39): the ring closes at once.
 constexpr std::uint16_t kTooPoor = 0x10, kNoRoom = 0x20;
+constexpr std::uint8_t kSoundTraded = 0x43;
 
 std::uint16_t word(Bytes wram, std::size_t at) {
     return peek_u16(wram, at);
@@ -80,6 +81,30 @@ void gray_monsters(evermore::span<std::uint8_t> wram) {
         if (word(wram, e + actors::w(ActorWord::State)) & kMonsterState)
             write_word(wram, e + actors::w(ActorWord::Attributes), kGrayRow);
     });
+}
+
+// What one purchase adds to which count, and the most the player can own ($8E8E39, $8E8F06, $8E8D6C).
+struct Purchase {
+    std::size_t count_at = 0;
+    int amount = 1, most = 6;
+};
+
+Purchase purchase(menu::RingKind ring, std::uint16_t parameter) {
+    if (ring == menu::RingKind::BuyIngredients) return {menu::kIngredients + parameter, 5, 99};
+    if (ring == menu::RingKind::BuyGear) return {menu::kGearCounts + parameter / 2u - 1u};
+    return {menu::kItemCounts + parameter};
+}
+
+// Takes the price and hands over the goods, or gives the reason why not. Money comes first, then the room.
+std::uint16_t buy(evermore::span<std::uint8_t> wram, const Purchase& goods, std::uint16_t price) {
+    const std::size_t purse = std::size_t{script::kMoney} + wram[script::kCurrency];
+    const std::uint32_t money = peek_u24(wram, purse);
+    if (money < price) return kTooPoor;
+    const int count = wram[goods.count_at] + goods.amount;
+    if (count > goods.most) return kNoRoom;
+    wram[goods.count_at] = static_cast<std::uint8_t>(count);
+    write_u24(wram, purse, money - price);
+    return 0;
 }
 
 }  // namespace
@@ -152,6 +177,12 @@ std::uint16_t FieldRing::buy_result(Bytes wram) {
 }
 
 menu::RingStep FieldRing::after(menu::RingStep step, evermore::span<std::uint8_t> wram) {
+    if (step.outcome == RingOutcome::Buy) {
+        const menu::ShopEntry entry =
+            menu::shop_entry(*tables_, menu::read_shop_list(wram), ring_.kind(), ring_.list());
+        const std::uint16_t refused = buy(wram, purchase(entry.ring, step.parameter), entry.price);
+        if (refused == 0) step.sound = kSoundTraded;
+    }
     if (step.icons_loaded) load_icons();
     if (step.drawn) animate_icons();
     apply_outcome(step, wram);

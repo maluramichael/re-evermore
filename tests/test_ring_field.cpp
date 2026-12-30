@@ -442,7 +442,7 @@ struct ShopRing {
 
 constexpr std::uint16_t kItemShop = 2, kGearShop = 4, kIngredientShop = 8;
 
-void check_opening(const menu::RingRom& tables, Bytes rom) {
+void check_purchase(const menu::RingRom& tables, Bytes rom) {
     ShopRing shop(tables, rom, {kItemShop, 15, 0}, 0x10005);
     const std::uint8_t& petals = shop.wram[menu::kItemCounts];
     shop.open();
@@ -456,9 +456,12 @@ void check_opening(const menu::RingRom& tables, Bytes rom) {
           "the first B only marks");
     shop.tap(Pad::Y);
     check(shop.is_open() && !shop.menu().marked(), "Y takes the mark back");
+    shop.buy();
+    check(shop.money() == 0x0FFF6 && petals == 1 && shop.sounds == 1, "two B buy one: 24 bits of money, sound $43");
+    check(shop.is_open() && !shop.menu().marked(), "the ring stays open, the next purchase takes two B again");
     shop.tap(Pad::Y);
     for (int i = 0; i < 25; ++i) shop.tap(Pad::A);
-    check(!shop.is_open() && shop.result() == 0, "closed with Y: 0");
+    check(!shop.is_open() && shop.result() == 0, "closed with Y: 0, also after a purchase");
 }
 
 }  // namespace
@@ -467,7 +470,7 @@ EVERMORE_TEST_DATA(ring_of_a_shop_sells_to_the_player) {
     const auto rom = test::load_europe_rom(rom_dir);
     if (rom.empty()) return skip("Europa-ROM nicht lesbar");
     const menu::RingRom tables(rom);
-    check_opening(tables, rom);
+    check_purchase(tables, rom);
     ShopRing mixed(tables, rom, {kItemShop | kGearShop, 15, 0}, 100);
     mixed.open();
     check(!mixed.is_open() && mixed.result() == 0, "a list of two kinds has no ring");

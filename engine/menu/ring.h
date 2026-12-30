@@ -60,6 +60,7 @@ enum class RingOutcome : std::uint8_t {
     ToggleGear,   // Ausrüstung parameter an- oder ablegen (toggle_gear), Ring bleibt
     UseItem,      // Gegenstand parameter anwenden (nicht untersucht); danach resume() oder close_now()
     CastFormula,  // Formel parameter wirken (nicht untersucht); danach resume() oder close_now()
+    Buy,          // buy the selected entry; the ring stays, a refusal closes it with close_now()
 };
 
 // Was in einem Videobild geschah.
