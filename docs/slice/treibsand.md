@@ -39,6 +39,12 @@ The flower below the entry and the one at (280, 472) are placed by the enter scr
 - **Leaving the map:** in frame 61574 (map 89 loaded) `+$0C` of every entry is 0.
 - `hits.csv` of the oracle lists the figures taken out of sight as hits with the HP going to 0 (frames 60022, 60797, 60847, 61048, 61088, 61203, 61288, 61299, 61463, 61514). They are removals, not hits. The real hits: the flower (59927 and 59949), the figure of spawner 6 (60224 and 60460) and the dog (61381, 10 HP).
 
+## A figure that only stands: control type 2
+
+The enter script of map 89 places a figure with the character record `$BDB2` at (520, 320), in block `$45A9`. Its control type (`+$03` of the record) is 2: the table `$8FCB75` leads to `$8FD714`, a single jump to `$90828E`, which starts the standing animation (`+$32` of the record). It never turns, walks or attacks.
+
+In the recording the script holds the figure (bit `$20` in `+$10`), and a held figure goes to `$90828E` at `$8FCC9A`, before its control type is looked up. The recording alone therefore does not reach the table. The test `fight_standing_enemy_matches_recording` compares the block after every pass on map 89 twice: as recorded, and with that bit taken off, so that the figure goes through the table.
+
 ## Files
 
 Everything lies in `.local/fight/east/` and stays local:

@@ -42,6 +42,8 @@
 #include "game/field_stage.h"
 #include "game/game_data.h"
 #include "gfx/ppu_dump.h"
+#include "probe_run.h"
+#include "scene/actors.h"
 #include "scene/effects.h"
 #include "scene/player.h"
 #include "scene/steering.h"
@@ -456,4 +458,93 @@ EVERMORE_TEST_DATA(fight_thrown_projectile_falls) {
     check(unsupported.empty() && ticks == 48 && peak == 276,
           evermore::format("48 Takte, Scheitel 276: {} Takte, Scheitel {} {}", ticks, peak, unsupported));
     check((x >> 4) == kStart + 47 * 4, evermore::format("je Takt vier Pixel nach rechts: bei {}", x >> 4));
+}
+
+namespace {
+
+// Map 89 from the west: the figure with character record $BDB2 (control type 2) in the recording of
+// docs/slice/treibsand.md. The run starts at checkpoint 188 on map 91 and walks over.
+constexpr int kEastState = 61126, kEastLast = 61800, kQuicksandPath = 89;
+constexpr std::uint16_t kStandingFigure = 0x45A9, kStandingRecord = 0xBDB2, kHeldByScript = 0x0020;
+constexpr std::uint16_t kSortKey = 0x84;  // sort key of the display list, belongs to the output (docs/plan.md, S10)
+
+struct Standing {
+    Tallies words;
+    int passes = 0, animated = 0;  // passes compared, changes of its animation in the original
+};
+
+constexpr std::uint16_t kStandingState = kStandingFigure + static_cast<std::uint16_t>(ActorWord::State);
+
+bool stands_there(Bytes wram) {
+    return peek_u16(wram, kStandingFigure + static_cast<std::size_t>(ActorWord::Stats)) == kStandingRecord;
+}
+
+// Takes the hold bit off the figure as soon as it stands there.
+std::vector<test::Poke> release_figure(const test::Recording& rec) {
+    for (int f = kEastState; f <= kEastLast; ++f) {
+        const auto* m = rec.frames.at(f);
+        if (m && stands_there(*m))
+            return {
+                {f, kStandingState, static_cast<std::uint16_t>(peek_u16(*m, kStandingState) & ~kHeldByScript), false}};
+    }
+    return {};
+}
+
+// The block of the figure after every pass on map 89, as recorded or with the figure released.
+Standing compare_standing(const game::GameData& data, const test::Recording& rec, const Entry& entry, bool free) {
+    Standing out;
+    test::ProbeRun run(data, rec, peek_u16(entry.wram, script::kMap), kEastState,
+                       free ? release_figure(rec) : std::vector<test::Poke>{}, entry.wram, entry.base);
+    if (!run.playable()) {
+        check(false, "playable from checkpoint 188");
+        return out;
+    }
+    std::uint16_t script = 0;
+    while (run.tick() != rec.tick_of.at(kEastLast) && run.stage().report().halt.empty()) {
+        run.step(run.keys());
+        const auto* want = run.want();
+        if (peek_u16(run.wram(), script::kMap) != kQuicksandPath || !want || !stands_there(*want)) continue;
+        // The poke takes effect in the second pass on the map.
+        if (free && out.passes == 0 && (peek_u16(run.wram(), kStandingState) & kHeldByScript)) continue;
+        ++out.passes;
+        out.animated += peek_u16(*want, kStandingFigure) != script;
+        script = peek_u16(*want, kStandingFigure);
+        for (std::uint16_t f = 0; f < actors::kNpcSize; f += 2) {
+            if (f == kSortKey) continue;
+            const std::uint16_t at = kStandingFigure + f;
+            const bool held = free && at == kStandingState;
+            out.words.add(evermore::format("figure +${:02X}", f), rec.last.at(run.tick()), peek_u16(run.wram(), at),
+                          held ? peek_u16(*want, at) & ~kHeldByScript : peek_u16(*want, at));
+        }
+    }
+    check(run.stage().report().halt.empty(), "no script stops: " + run.stage().report().halt);
+    for (const std::string& gap : run.stage().actors()->gaps()) check(false, "not built: " + gap);
+    return out;
+}
+
+}  // namespace
+
+// Control type 2 ($8FD714) only plays the standing animation. In the recording a script holds the figure ($0020 in
+// +$10), and a held one stands before the control type is looked up ($8FCC9A). So a second run takes the bit off: the
+// figure then goes through the table $8FCB75 and has to do the same.
+EVERMORE_TEST_DATA(fight_standing_enemy_matches_recording) {
+    auto rom = test::load_europe_rom(rom_dir);
+    if (rom.empty()) return skip("no Europe ROM in " + rom_dir);
+    const auto dir = test::dump_dir(rom_dir, "EVERMORE_EAST", std::filesystem::path("fight") / "east" / "run");
+    const auto cp = dir.parent_path() / "oracle" / "188-east-back";
+    test::Recording rec;
+    Entry entry;
+    bool static_frame = false;
+    std::string err;
+    if (!rec.load(dir, {{actors::kSpawnerFirst, 0x6186}}) ||
+        !load_oracle_checkpoint(cp.wstring(), entry.base, static_frame, err) ||
+        !test::read_file(cp / "wram.bin", entry.wram) || entry.wram.size() != script::kWramSize)
+        return skip("recording missing in " + dir.string() + " (docs/slice/treibsand.md)");
+    const game::GameData data(std::move(rom), Sram{});
+    for (const bool free : {false, true}) {
+        const Standing s = compare_standing(data, rec, entry, free);
+        s.words.report();
+        check(s.passes > 90 && s.animated > 10, evermore::format("{}: {} passes compared, {} animation steps",
+                                                                 free ? "free" : "held", s.passes, s.animated));
+    }
 }
