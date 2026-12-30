@@ -1,19 +1,19 @@
-# macOS-Build (nativ, SDL2)
+# macOS build (native, SDL2)
 
-Die Engine baut auf macOS nativ mit clang (Apple Silicon), ohne Wine oder andere Kompatibilitätsschicht. Der Windows-Pfad (XP, Direct3D 9 und GDI, DirectSound) bleibt unverändert; jede Plattform hat genau eine Umsetzung der Plattformteile, CMake wählt sie.
+The engine builds natively on macOS with clang (Apple Silicon), without Wine or another compatibility layer. The Windows path (XP, Direct3D 9 and GDI, DirectSound) stays unchanged; every platform has exactly one implementation of the platform parts, CMake picks it.
 
-## Bauen und starten
+## Build and start
 
 ```
 brew install cmake sdl2
-sh tools/build-mac.sh            # baut nach .local/bin-mac
-sh tools/build-mac.sh -t         # baut und lässt evermore_test laufen (Hintergrundmodus, ohne Fenster)
-sh tools/build-mac.sh -t window  # nur Testfälle, deren Name "window" enthält
+sh tools/build-mac.sh            # builds into .local/bin-mac
+sh tools/build-mac.sh -t         # builds and runs evermore_test (background mode, no window)
+sh tools/build-mac.sh -t window  # only test cases whose name contains "window"
 ```
 
-Das erste Konfigurieren lädt anvil (gemeinsamer Code, fester Tag in `CMakeLists.txt`) von GitHub und braucht Netz. Gegen einen lokalen Checkout: `ANVIL_DIR=<pfad> sh tools/build-mac.sh`.
+The first configuration fetches anvil (shared code, fixed tag in `CMakeLists.txt`) from GitHub and needs a network. Against a local checkout: `ANVIL_DIR=<path> sh tools/build-mac.sh`.
 
-Spieldaten liegen nie im Repo. Die ROM (`Secret of Evermore (Europe).sfc`, SHA1 `ae17166919fdfdf26cc5771f83cfd19eaf71806c`) kommt per `rsync` oder `scp` in einen Ordner außerhalb, zum Beispiel `~/Games/evermore`. Installieren und starten:
+Game data is never in the repo. The ROM (`Secret of Evermore (Europe).sfc`, SHA1 `ae17166919fdfdf26cc5771f83cfd19eaf71806c`) goes by `rsync` or `scp` into a folder outside, for example `~/Games/evermore`. Install and start:
 
 ```
 mkdir -p ~/Games/evermore
@@ -21,9 +21,9 @@ cp .local/bin-mac/evermore ~/Games/evermore/
 cd ~/Games/evermore && ./evermore
 ```
 
-Ohne `-rom` nimmt die Engine die ROM aus `launcher.ini` (`[launcher] rom=`) neben dem Programm, sonst die erste `.sfc` oder `.smc` im Programmordner. Also reicht `cd ~/Games/evermore && ./evermore`. `evermore.ini` und `evermore.log` entstehen im selben Ordner. Alle Startschalter (`./evermore -help`) gelten wie unter Windows, `-background` oder `EVERMORE_BACKGROUND=1` startet ohne sichtbares Fenster und ohne Ton.
+Without `-rom` the engine takes the ROM from `launcher.ini` (`[launcher] rom=`) beside the program, else the first `.sfc` or `.smc` in the program folder. So `cd ~/Games/evermore && ./evermore` is enough. `evermore.ini` and `evermore.log` are created in the same folder. All start switches (`./evermore -help`) work as on Windows, `-background` or `EVERMORE_BACKGROUND=1` starts without a visible window and without sound.
 
-Der Testlauf `evermore_test <rom-ordner>` nimmt Orakeldaten aus Nachbarordnern des ROM-Ordners (`<rom-ordner>/../oracle`, `../ppu-dumps`, `../title` und so weiter, oder die Umgebungsvariablen aus `tests/support.h`). Kopiert man sie von einem Windows-Rechner, muss man die Textdateien auf LF umstellen (`sed -i '' $'s/\r$//'`), die Tests lesen sie ohne Windows-Textmodus.
+The test run `evermore_test <rom folder>` takes oracle data from neighbor folders of the ROM folder (`<rom folder>/../oracle`, `../ppu-dumps`, `../title` and so on, or the environment variables from `tests/support.h`). If you copy them from a Windows machine, you have to convert the text files to LF (`sed -i '' $'s/\r$//'`), the tests read them without the Windows text mode.
 
 ## Recording the original
 
@@ -46,35 +46,35 @@ uv run python -m soe.slice
 
 Mesen runs without a window and without sound, one instance at a time. The whole run from power-on takes about five minutes on Apple Silicon. It writes into `.local/oracle` of a `re-evermore` folder next to `secret-of-evermore-re`, or into the folder given with `--out`.
 
-## Aufbau der Plattformschicht
+## Structure of the platform layer
 
-| Teil | Windows | macOS |
+| Part | Windows | macOS |
 |---|---|---|
-| Fenster, Eingabe, Bildausgabe | `platform/window.cpp` (Win32), Presenter `presenter_d3d9.cpp` / `presenter_gdi.cpp` | `platform/window_sdl.cpp`, Adapter auf `re::sdl::Window` (anvil::sdl). Skalierung, Ränder und Einblendung rechnet `platform/display.cpp` auf der CPU, SDL zeigt das fertige Bild 1:1 |
-| Tastencodes | Virtual-Keys | `platform/os.h` mit den Werten aus `re/vk.h` (anvil), `re::sdl::vk_from_key` bildet SDL-Tasten darauf ab |
-| Ton | `platform/audio_out.cpp` (DirectSound) | `platform/audio_out_sdl.cpp`, Adapter auf `re::sdl::AudioOutput` |
-| Ini-Dateien | `platform/ini_win32.cpp` (`GetPrivateProfileString`) | `platform/ini_posix.cpp` |
-| Programmpfad, Umgebung, Meldungen | `platform/win32_util.cpp` | `platform/util_posix.cpp` |
-| Zeit | `game/clock.cpp` (Zeitgeber mit hoher Auflösung) | `game/clock.cpp` (`std::chrono`) |
+| Window, input, picture output | `platform/window.cpp` (Win32), presenter `presenter_d3d9.cpp` / `presenter_gdi.cpp` | `platform/window_sdl.cpp`, adapter on `re::sdl::Window` (anvil::sdl). `platform/display.cpp` computes scaling, borders and overlay on the CPU, SDL shows the finished picture 1:1 |
+| Key codes | virtual keys | `platform/os.h` with the values from `re/vk.h` (anvil), `re::sdl::vk_from_key` maps SDL keys onto them |
+| Sound | `platform/audio_out.cpp` (DirectSound) | `platform/audio_out_sdl.cpp`, adapter on `re::sdl::AudioOutput` |
+| Ini files | `platform/ini_win32.cpp` (`GetPrivateProfileString`) | `platform/ini_posix.cpp` |
+| Program path, environment, messages | `platform/win32_util.cpp` | `platform/util_posix.cpp` |
+| Time | `game/clock.cpp` (high resolution timer) | `game/clock.cpp` (`std::chrono`) |
 | PNG | `gfx/png.cpp` (WIC) | `gfx/png_imageio.cpp` (ImageIO) |
-| Menüschrift | `ui/text_painter.cpp` (GDI) | `ui/text_painter_coretext.cpp` (CoreText) |
+| Menu font | `ui/text_painter.cpp` (GDI) | `ui/text_painter_coretext.cpp` (CoreText) |
 | Launcher | `re-evermore-launcher.exe` | `re-evermore-launcher`, window by SDL; takes the ROM that lies beside it |
 | Setup | Win32 | none |
 
-Gemeinsamer Code kennt nur `platform/os.h`, `platform/ini.h`, `platform/window.h`, `platform/win32_util.h` und `core/file_open.h`. `os.h` zieht unter Windows `windows.h`, sonst kleine Gegenstücke (`DWORD`, `HWND`, `VK_*`). Wide-Strings bleiben die Schnittstelle der Pfade; `wchar_t` ist auf macOS 32 Bit breit, `core/utf8.cpp` wandelt dort selbst.
+Shared code knows only `platform/os.h`, `platform/ini.h`, `platform/window.h`, `platform/win32_util.h` and `core/file_open.h`. On Windows `os.h` pulls in `windows.h`, otherwise small stand-ins (`DWORD`, `HWND`, `VK_*`). Wide strings remain the interface of paths; `wchar_t` is 32 bits wide on macOS, `core/utf8.cpp` converts there itself.
 
-## Eigenheiten
+## Peculiarities
 
-- Fenstergrößen sind echte Pixel. Auf Retina ist das Fenster in Punkten halb so groß.
-- "Exklusiv" gibt es nicht, es wird zu randlos (Vollbild über den Desktop).
-- clang läuft mit `-ffp-contract=off`, damit die Gleitkommarechnung nicht durch Fused-Multiply-Add abweicht. `long` ist 8 Byte breit; Dateiformate nutzen feste Breiten.
-- Die Windows-Tests in `test_window.cpp` und `test_app.cpp` (Fensternachrichten, Dialoge, `CreateProcess`) laufen nur unter Windows. Die Modelltests des Launchers (`launcher_*`) laufen überall, dazu außerhalb von Windows `launcher_program_*` mit den gebauten Programmen. Dass ein Spielstand nicht gelöscht wird, solange die Datei offen ist, gilt nur dort.
+- Window sizes are real pixels. On Retina the window is half as big in points.
+- There is no "exclusive", it becomes borderless (fullscreen over the desktop).
+- clang runs with `-ffp-contract=off` so that floating point math does not differ through fused multiply-add. `long` is 8 bytes wide; file formats use fixed widths.
+- The Windows tests in `test_window.cpp` and `test_app.cpp` (window messages, dialogs, `CreateProcess`) run on Windows only. The model tests of the launcher (`launcher_*`) run everywhere, and outside Windows also `launcher_program_*` with the built programs. That a save is not deleted while the file is open holds only on Windows.
 
-## Offen
+## Open
 
-- App-Bundle in `/Applications`, Icons, Signatur.
+- App bundle in `/Applications`, icons, signature.
 - Gamepad.
-- Einstellungen (`evermore.ini`) und Log in `~/Library/Application Support` statt neben dem Programm; die Entwicklerplätze (`devstate`) liegen dort schon.
+- Settings (`evermore.ini`) and log in `~/Library/Application Support` instead of beside the program; the developer slots (`devstate`) outside a work tree are there already.
 
 ## Checks before a push
 
