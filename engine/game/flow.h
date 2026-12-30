@@ -66,8 +66,8 @@ public:
     std::size_t ticks() const { return inputs_.size(); }
     const std::vector<std::uint16_t>& inputs() const { return inputs_; }
 
-    // Läuft gerade ein Film, den man überspringen kann: Logo und Titelaufbau bis "Press START", oder der Vorspann bis
-    // zur ersten Karte.
+    // A film runs that can be skipped: logo and title up to "Press START", the prologue up to the first map, or the
+    // demo up to the logo.
     bool film_running() const;
     // Spielt den laufenden Film ohne Tasten und ohne Echtzeit zu Ende (genau die Logikbilder des Originals, nur nicht
     // gezeigt), also bis "Press START" bzw. bis zur Szene danach. Gibt die Zahl der Logikbilder zurück, 0 ohne Film.

@@ -12,6 +12,10 @@ constexpr int kLogoMap = 0;
 
 }  // namespace
 
+SceneExit after_start(const GameData& data) {
+    return data.any_save() ? SceneExit::LoadSelect : SceneExit::NameEntry;
+}
+
 void BootStage::step(std::uint16_t buttons) {
     // Titel ohne START verlassen: der Ablauf wechselt die Szene (exit()). Eine Stage für sich allein steht dann, damit
     // clone() nicht mit jedem Bild länger nachspielt.
@@ -40,11 +44,9 @@ SceneInfo BootStage::info() const {
 }
 
 SceneExit BootStage::exit() const {
-    // Stand-in: without START the original starts its demo here (docs/slice/eingaben.md, fade from frame 2615), which
-    // is not built yet. Until then the game starts over at the logo instead of staying black.
-    if (boot_->title_exit() == BootScene::TitleExit::Attract) return SceneExit::Title;
+    if (boot_->title_exit() == BootScene::TitleExit::Attract) return SceneExit::Demo;
     if (boot_->title_exit() != BootScene::TitleExit::Start) return SceneExit::None;
-    return data_.any_save() ? SceneExit::LoadSelect : SceneExit::NameEntry;
+    return after_start(data_);
 }
 
 std::unique_ptr<Scene> BootStage::clone() const {

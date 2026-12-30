@@ -7,7 +7,9 @@
 #include <vector>
 
 #include "core/log_line.h"
+#include "game/menu_stages.h"
 #include "game/scene_carry.h"
+#include "script/memory.h"
 
 namespace evermore::game {
 namespace {
@@ -59,6 +61,12 @@ void IntroStage::step(std::uint16_t buttons) {
 }
 
 SceneExit IntroStage::exit() const {
+    if (scene_->demo()) {
+        if (scene_->restarts() || !scene_->script().error.empty()) return SceneExit::Title;
+        // The next scene begins in the frame after the first black one, as after the title.
+        const bool black = scene_->ppu().regs.inidisp & script::kForcedBlank;
+        return scene_->leaving() && scene_->leaving()->done() && black ? after_start(data_) : SceneExit::None;
+    }
     return scene_->done() || !scene_->script().error.empty() ? SceneExit::Field : SceneExit::None;
 }
 
@@ -69,6 +77,7 @@ SceneReport IntroStage::report() const {
 }
 
 std::shared_ptr<const SceneCarry> IntroStage::carry() const {
+    if (scene_->leaving()) return carry_from_demo(*scene_, data_.rom());
     // Nur am regulären Ende: wo der Nachbau abbricht, ist der Stand nicht der des Originals (Rückfall im Ablauf).
     if (!scene_->done()) return nullptr;
     auto c = std::make_shared<SceneCarry>();
@@ -91,6 +100,7 @@ SceneInfo IntroStage::info() const {
 }
 
 int IntroStage::song() const {
+    if (scene_->leaving() && scene_->leaving()->silent()) return 0;
     // Bis das erste Lied des Vorspanns lädt (Bild 2647), läuft das der Namenseingabe weiter.
     return scene_->song() ? scene_->song() : inherited_song_;
 }

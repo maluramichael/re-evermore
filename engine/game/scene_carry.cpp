@@ -7,6 +7,7 @@
 #include "menu/ring_lists.h"
 #include "scene/fight.h"
 #include "scene/hud.h"
+#include "script/main_loop.h"
 #include "script/memory.h"
 #include "script/text_box.h"
 
@@ -19,7 +20,36 @@ constexpr std::uint32_t kDefaultDogName = 0xC50713;  // "The Dog", mit 0 abgesch
 constexpr std::uint16_t kDefaultWindowPattern = 0x1FE4;
 // Die neun Plätze der Alchemie ($0AD2-$0ADA), $FF = leer; mit Nullen stünde dort neunmal die erste Formel.
 
+// $808BBD: before the name entry the boy has no name and the dog that of the rom.
+void reset_names(std::vector<std::uint8_t>& memory, Bytes rom) {
+    memory[script::kBoyName] = 0;
+    for (std::size_t i = 0; i + 1 < kNameBuffer; ++i) {
+        const std::uint8_t ch = read_u8(rom, hirom_to_file(kDefaultDogName) + i);
+        memory[script::kDogName + i] = ch;
+        if (ch == 0) break;
+    }
+}
+
+// The state of a map that the next scene takes over: memory, palette buffer and SNES output.
+std::shared_ptr<SceneCarry> carry_from_map(const ScriptMap& map) {
+    auto c = std::make_shared<SceneCarry>();
+    c->field = map.field_snes().carry();
+    c->memory = map.script().mem;
+    c->memory.resize(script::kWramSize, 0);
+    write_palette_buffer(map.field(), c->memory);
+    return c;
+}
+
 }  // namespace
+
+std::shared_ptr<const SceneCarry> carry_from_demo(const ScriptMap& map, Bytes rom) {
+    auto c = carry_from_map(map);
+    constexpr std::uint8_t kOthers = 0xFF ^ (1 << (script::kDemoFlag & 7));
+    c->memory[script::kVarsA + (script::kDemoFlag >> 3)] &= kOthers;
+    init_hud_boxes(c->memory);  // $8F86E6 from $808BB9
+    reset_names(c->memory, rom);
+    return c;
+}
 
 std::shared_ptr<const SceneCarry> carry_from_title(const BootScene& boot, Bytes rom) {
     auto c = std::make_shared<SceneCarry>();
@@ -40,11 +70,7 @@ std::shared_ptr<const SceneCarry> carry_from_title(const BootScene& boot, Bytes 
     std::fill_n(c->memory.begin() + menu::kFormulaSlots, menu::kFormulaSlotCount, std::uint8_t{0xFF});
     // Das neue Spiel benennt den Hund beim Verlassen des Titels (Orakel: $7E2234 leer an Prüfpunkt 17, gesetzt an 18);
     // wer einen Spielstand lädt, bekommt dessen Namen.
-    for (std::size_t i = 0; i + 1 < kNameBuffer; ++i) {
-        const std::uint8_t ch = read_u8(rom, hirom_to_file(kDefaultDogName) + i);
-        c->memory[script::kDogName + i] = ch;
-        if (ch == 0) break;
-    }
+    reset_names(c->memory, rom);
     // Ton: Musiklautstärke und Zähler der Kommandos an den Treiber führt die Titelszene außerhalb der VM (TitleSound).
     c->memory[script::kMusicVolume] = boot.sound().volume;
     c->memory[script::kVolumeStep] = boot.sound().fade;
@@ -55,11 +81,7 @@ std::shared_ptr<const SceneCarry> carry_from_title(const BootScene& boot, Bytes 
 std::shared_ptr<const SceneCarry> carry_for_retry(const ScriptMap& map) {
     constexpr std::size_t kRetryByte = script::kVarsA + (0x499 >> 3);
     constexpr std::uint8_t kRetryBit = 1 << (0x499 & 7);
-    auto c = std::make_shared<SceneCarry>();
-    c->field = map.field_snes().carry();
-    c->memory = map.script().mem;
-    c->memory.resize(script::kWramSize, 0);
-    write_palette_buffer(map.field(), c->memory);
+    auto c = carry_from_map(map);
     c->memory[kRetryByte] |= kRetryBit;
     for (const std::size_t a : {std::size_t{script::kMessageTimer}, std::size_t{script::kMessageHead},
                                 std::size_t{script::kMessageTail}, kGameOverRequest})

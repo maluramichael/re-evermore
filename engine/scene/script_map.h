@@ -33,6 +33,7 @@
 #include "scene/flight_snes.h"
 #include "scene/game_over.h"
 #include "scene/game_over_snes.h"
+#include "scene/leave_fade.h"
 #include "scene/map_handover.h"
 #include "scene/map_snes.h"
 #include "scene/name_entry_snes.h"
@@ -74,6 +75,8 @@ public:
     const NameEntryState* name_input() const { return naming_ ? &naming_->logic() : nullptr; }  // Skript $7F
     // Das Game Over nach dem Tod des Jungen, sonst nullptr; mit Phase Done ist die Karte zu Ende.
     const GameOver* game_over() const { return over_ ? &*over_ : nullptr; }
+    // START ends the demo: the fade out of the map loop, otherwise nullptr.
+    const LeaveFade* leaving() const { return leaving_ ? &*leaving_ : nullptr; }
     const script::Vm& script() const { return vm_; }
     void recover_gaps();  // im Spiel: ein Skript mit Lücke endet, Fenster zu, Figuren frei (script::Vm::gap)
     int map() const { return vm_.r16(script::kMap); }
@@ -116,6 +119,7 @@ public:
     void music_volume(std::uint8_t volume) override;
     void music_tempo(std::uint16_t tempo) override;
     void set_object(int index, std::uint16_t target, bool immediate) override;
+    void set_tile_animation(int group, std::uint16_t start, std::uint16_t end) override;
     int object_count() const override;
     bool object_at_target(int index) const override;
     void screen_off(std::function<void()> then) override;
@@ -125,6 +129,7 @@ public:
     void text_box() override;
     void open_window() override;
     void show_text(int id) override;
+    void set_font(int index) override;
     void clear_text() override;
     void close_window(std::function<void()> then) override;
     void show_message(std::uint32_t entry) override;
@@ -212,6 +217,7 @@ private:
     void start_game_over();
     void lay_down();
     void game_over_frame();
+    void leave_frame();
     void play_figure_sounds();
     void draw_hud_boxes(int next);
     void inner_pass();
@@ -283,13 +289,17 @@ private:
     std::uint16_t naming_buffer_ = 0;  // Namenspuffer der laufenden Eingabe im Speicher der VM
     std::optional<GameOver> over_;
     std::optional<GameOverSnes> over_out_;  // mit over_ gesetzt, außer ohne Bild beim Tod
+    std::optional<LeaveFade> leaving_;
     int clear_waits_ = 0;
     TextStep text_step_ = TextStep::Done;
     std::vector<Wait> waits_;  // ausstehende Bildwarten, vorn das nächste
     // Rest eines Durchlaufs nach einem Bildwarten außerhalb des Läufers (HUD-Kästen, $8F87D4 -> $80858C).
     std::function<void()> pass_rest_;
     bool nmi_ = true;
-    bool player_ = false;        // die Tasten steuern (Karte), sonst läuft ein Film ohne Tasten (Vorspann)
+    bool player_ = false;  // die Tasten steuern (Karte), sonst läuft ein Film ohne Tasten (Vorspann)
+    // The map runs whole passes like in the game: figures with triggers, camera on the boy, path search. The demo of
+    // the title does, its scripts walk the boy over maps of the game.
+    bool plays_map() const;
     std::uint16_t buttons_ = 0;  // Tasten des laufenden Bildes
     std::vector<SoundCommand> apu_;
     int frame_ = 0;

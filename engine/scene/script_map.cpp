@@ -126,6 +126,7 @@ std::unique_ptr<ScriptMap> ScriptMap::copy() const {
     c->grid_before_ = grid_before_;
     c->first_pass_frame_ = first_pass_frame_;
     c->text_ = text_;
+    c->font_ = font_;
     c->room_ = room_;
     c->field_.emplace(*field_);
     c->nmi_ = nmi_;
@@ -185,6 +186,7 @@ void ScriptMap::step(std::uint16_t buttons) {
     }
     if (frame_ < first_pass_frame_) return;  // Lader des neuen Spiels, Bild abgeschaltet
     if (over_) return game_over_frame();
+    if (leaving_) return leave_frame();
     if (flight_) return flight_frame();
     if (pass_rest_) {
         const std::function<void()> rest = std::move(pass_rest_);
@@ -209,6 +211,10 @@ void ScriptMap::step(std::uint16_t buttons) {
     if (script_page_) return script_page_frame();
     if (writer_) return writer_frame();
     if (ring_pass()) return;
+    if (script::demo_running(vm_) && script::title_exit_flags(vm_)) {  // $8EE514, after a whole pass
+        leaving_.emplace(vm_.mem[script::kBrightness]);
+        return leave_frame();
+    }
     begin_pass();
     if (over_) return game_over_frame();
     vm_.run_slots();
@@ -223,7 +229,18 @@ void ScriptMap::writer_frame() {
     continue_pass();
 }
 
+void ScriptMap::leave_frame() {
+    // NOLINTNEXTLINE(bugprone-unchecked-optional-access): only called with leaving_.
+    const LeaveFade::Sound sound = leaving_->step(vm_.mem[script::kBrightness]);
+    if (sound.volume) send_apu(kSoundVolume, *sound.volume);
+    if (!sound.voices_off) return;
+    send_apu(kSoundKeyOffAll, 0);
+    send_apu(kSoundKeyOff, 0x8000);
+}
+
 void ScriptMap::begin_pass() {
+    // $8EE3FB. Every pass does this in the original, not only those of the demo.
+    if (script::demo_running(vm_)) script::poll_start(vm_, pressed(peek_u16(vm_.mem, kPadLatchAddress), Pad::Start));
     vm_.count_tick();
     pass_begins();
     // $8EE41F: der Junge ist im vorigen Durchlauf gefallen. Gelesen wird $143E nur hier (Bytesuche der ROM nach
@@ -262,6 +279,10 @@ void ScriptMap::inner_pass() {
     vm_.w16(kRunnerGuard, 0);
 }
 
+bool ScriptMap::plays_map() const {
+    return player_ || script::demo_running(vm_);
+}
+
 void ScriptMap::figure_pass() {
     // Figuren $8FAF5F (außer mit $143E = $FFFF, $8EE427). Der Verzug für den Zufallszug zählt die Bilder der Engine
     // seit dem vorigen Durchlauf; verlorene Takte des Originals gibt es hier nicht (docs/plan.md).
@@ -272,7 +293,7 @@ void ScriptMap::figure_pass() {
         redraw_hp(script::kDogEntity);
     }
     const int frames = std::max(1, frame_ - last_figure_frame_);
-    if (player_) {
+    if (plays_map()) {
         actors_.tick_player(vm_, buttons_, frames);
         start_triggers();
     } else {
@@ -399,7 +420,7 @@ void ScriptMap::finish_pass() {
     // Leerlaufarbeit des Originals ($8F97C8, tests/test_intro.cpp).
     script::shake_camera(vm_);
     // $909E98: im Film fährt die Kamera nur auf die Ziele der Skripte, auf der Karte folgt sie auch der Figur.
-    if (player_) {
+    if (plays_map()) {
         actors_.follow_camera(vm_);
     } else {
         script::move_camera(vm_);
@@ -463,7 +484,7 @@ void ScriptMap::message_pass() {
 void ScriptMap::search_paths() {
     // $8F97C8 in der Leerlaufschleife: das Original sucht, solange das Bild Zeit lässt; die Engine macht je Durchlauf
     // eine volle Runde. Der Vorspann (kein Spieler) hat keine Wege.
-    if (!player_) return;
+    if (!plays_map()) return;
     const CollisionGrid map = grid();
     const PathContext path = actors_.figure_pass().path_context(map);
     ControlBlocks control(vm_.mem, &path);

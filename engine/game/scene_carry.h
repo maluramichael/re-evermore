@@ -18,6 +18,9 @@ namespace evermore::game {
 // Meldungen und ohne die Anforderung des Game Over ($808CC1: $8CAED7, STZ $143E).
 std::shared_ptr<const SceneCarry> carry_for_retry(const ScriptMap& map);
 
+// START in the demo ($808C83): the state of the map without the flag of the demo and with the names of a new game.
+std::shared_ptr<const SceneCarry> carry_from_demo(const ScriptMap& map, Bytes rom);
+
 // Titelszene am Ende: Speicher ihrer Skript-VM, Palettenpuffer ihrer Karte, Lautstärke und Kommandozähler des Tons;
 // dazu getrennt die SNES-Ausgabe der Karte (Bank $7F, Streaming-Puffer) und der Name, den der Hund aus der rom bekommt.
 std::shared_ptr<const SceneCarry> carry_from_title(const BootScene& boot, Bytes rom);

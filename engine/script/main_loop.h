@@ -42,6 +42,11 @@ void poll_start(Vm& vm, bool start_pressed);
 // Die Kartenschleife endet nach einem Durchlauf, in dem die Flags $493, $494 und $495 stehen ($8EE518).
 bool title_exit_flags(const Vm& vm);
 
+// Flag $49A, the demo: the title script sets it when nobody pressed START ($93:E753), the enter script of map 49 and
+// those of the demo's maps branch on it ($93:E812).
+inline constexpr std::uint16_t kDemoFlag = 0x49A;
+bool demo_running(const Vm& vm);
+
 // Grundwerte beim Einschalten, soweit Skripte sie lesen:
 // - Flag $492 = kein gültiger Spielstand im SRAM ($808B76 nach der Prüfung $8DC663). Die Titelszene führt damit
 //   von "Press START" direkt zur Namenseingabe statt ins Ladmenü.

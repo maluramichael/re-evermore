@@ -20,7 +20,7 @@ Danach läuft der Vorspann ohne Eingabe, auch alle Textboxen. Ab der ersten spie
 
 ## Demo
 
-What the original does when nobody presses START on the title. Read in the ROM and recorded without input; the engine does not play the demo yet.
+What the original does when nobody presses START on the title. Read in the ROM and recorded without input. The engine plays it (`engine/scene/intro.h`), `tests/test_demo.cpp` compares it with the recording pass by pass; Esc skips it like every film.
 
 **From the title to the demo.** The title script sleeps 480 passes at `$93E753`, sets flag `$49A` ("demo"), fades picture and music out and sets flags `$494` and `$495`. With `$493`, which it set at its start, that ends the map loop (`$8EE514`). The main program tests `$49A` at `$808BED`: when it is set, there is no name entry and no load menu, `$808C70` starts a new game on the first map (word at `$938002`: 49). The enter script of map 49 (`$93E812`) tests the flag too and calls the start of the demo, `$93D35B`. Map 49 itself is never seen, the screen stays off.
 

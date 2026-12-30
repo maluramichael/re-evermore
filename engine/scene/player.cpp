@@ -44,8 +44,9 @@ constexpr std::size_t kRamRecords = 0x2000;
 
 // Charakterblock (+$60): Typ (Sprungtabelle $8FCB75), Radius, Ladetempo, Skripteinträge.
 constexpr int kRecType = 0x03, kRecRadius = 0x0D, kRecCharge = 0x2E, kRecStand = 0x32, kRecWalk = 0x34, kRecRun = 0x36;
-constexpr std::uint16_t kTypePlayer = 4;  // $8FCFF3: der Junge, gesteuert über $8FCD1D
-constexpr std::uint16_t kTypeDog = 6;     // $8FD03D: der Hund, als Begleiter über seine Spur
+constexpr std::uint16_t kTypeStanding = 2;  // $8FD714: only stands ($90828E)
+constexpr std::uint16_t kTypePlayer = 4;    // $8FCFF3: der Junge, gesteuert über $8FCD1D
+constexpr std::uint16_t kTypeDog = 6;       // $8FD03D: der Hund, als Begleiter über seine Spur
 
 // Bits des Figurenblocks.
 constexpr std::uint16_t kStateSkip = 0x1000, kStateFrozen = 0x0001, kStateWake = 0x2000, kStateHeld = 0x0800;
@@ -338,6 +339,7 @@ void FieldActors::control(std::uint16_t address, ActorBlock& b) {
     const auto type = static_cast<std::uint8_t>(record(b.get(ActorWord::Stats), kRecType));
     const bool figure = type == kEnemyWalker || type == kEnemyRooted || type == kEnemyFlyer || type == kEnemyCommanded;
     if (figure && address < kBoy && steering_) return steering_->enemy(*this, address, b, type, rom_.byte(b.script()));
+    if (type == kTypeStanding) return stand(b);
     if (type == kTypePlayer && address == controlled && address == kBoy) return player_input(b);
     if (type == kTypeDog && address != controlled && steering_)
         return steering_->partner(*this, address, b, b.get(ActorWord::Attached3));

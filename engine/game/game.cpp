@@ -142,8 +142,10 @@ void Game::run_steps(const debug::KeyDown& keys, int steps) {
         if (before_step_) before_step_(flow_->scene().frame());
         const SceneKind before = flow_->scene().kind();
         flow_->step(pad(keys));
-        // Ein neuer Film beginnt (Namenseingabe -> Vorspann): mit der Einstellung gleich zu Ende spielen.
-        if (setup_.skip_intro && flow_->scene().kind() != before && flow_->film_running()) {
+        // Ein neuer Film beginnt (Namenseingabe -> Vorspann): mit der Einstellung gleich zu Ende spielen. Not the demo:
+        // only who waits on the title gets there, and skipping it would lead back to the title at once.
+        const SceneKind now = flow_->scene().kind();
+        if (setup_.skip_intro && now != before && now != SceneKind::Demo && flow_->film_running()) {
             skip_film();
             continue;
         }

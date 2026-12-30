@@ -5,6 +5,9 @@
 // Die Hauptschleife, den Wirt der Skriptbefehle und die SNES-Ausgabe teilt er mit der Kartenszene (scene/script_map);
 // hier steht nur das neue Spiel, mit dem er beginnt, und woran er endet. Er läuft als Film ohne Spielerfigur; Tasten
 // beenden wie im Original Pausen und Knopfwarten im Text.
+//
+// The demo of the title is the same new game: with flag $49A the enter script of map 49 goes to its maps (24, 10, 25,
+// 26, 16, 84) instead of the prologue (docs/slice/eingaben.md, section Demo).
 #include <array>
 #include <cstdint>
 #include <functional>
@@ -53,6 +56,10 @@ public:
     // Das Skript von Karte 70 (nach einem Game Over: des Dschungels) ist zu Ende: der Spieler hat die Kontrolle
     // (Prüfpunkt erste-spielbare-karte).
     bool done() const;
+    // The film is the demo of the title, not the prologue (script::kDemoFlag): it never gets to done(). It ends with
+    // opcode $AB (restarts) or, after START, with the fade of ScriptMap::leaving.
+    bool demo() const { return demo_; }
+    bool restarts() const { return restarts_; }
 
     // Wird zu Beginn jedes Durchlaufs gerufen (nach $0B19++, vor dem Läufer), wie der Mitschnitt ihn aufnimmt.
     std::function<void(const IntroScene&)> on_pass;
@@ -68,6 +75,7 @@ private:
     void keep_previous_grid(evermore::span<const std::uint8_t> bank7f);
 
     std::uint32_t first_pass_tick_ = 0;
+    bool demo_ = false, restarts_ = false;
     int slot_map_ = -1;  // Karte des geladenen Spielstands, sonst -1
 };
 

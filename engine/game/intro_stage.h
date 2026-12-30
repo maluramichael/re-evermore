@@ -1,6 +1,7 @@
 #pragma once
 // Vorspann als Szene des Ablaufs (scene/intro.h): folgt auf die Namenseingabe. Die Szene ist nicht kopierbar (die
 // Skriptbefehle zeigen auf sie); ein Schnappschuss spielt deshalb wie BootStage die Eingaben nach.
+// After a title without START the same stage plays the demo (IntroScene::demo).
 #include <cstdint>
 #include <memory>
 #include <optional>
@@ -32,16 +33,19 @@ public:
     IntroStage(GameData&&, int, int, const PpuState&, std::shared_ptr<const SceneCarry> = nullptr,
                std::optional<SaveSlot> = std::nullopt) = delete;  // hält eine Referenz auf die Daten
 
-    SceneKind kind() const override { return SceneKind::Intro; }
-    const char* name() const override { return "INTRO"; }
+    SceneKind kind() const override { return scene_->demo() ? SceneKind::Demo : SceneKind::Intro; }
+    const char* name() const override { return scene_->demo() ? "DEMO" : "INTRO"; }
     int frame() const override { return scene_->frame(); }
+    // After START in the demo the next scene begins like after START on the title (BootStage).
+    int next_first_frame() const override { return scene_->leaving() ? frame() + 1 : frame(); }
     void step(std::uint16_t buttons) override;
     const PpuState& ppu() const override { return scene_->ppu(); }
     SceneInfo info() const override;
     int song() const override;
     evermore::span<const SoundCommand> sounds() const override { return sounds_; }
     // Nach dem Vorspann (IntroScene::done) oder wo der Nachbau endet (Befehl ohne Nachbau, Vm::error) geht es auf
-    // Karte 70 weiter (kIntroEndMap), statt dass das Bild still stehen bleibt.
+    // Karte 70 weiter (kIntroEndMap), statt dass das Bild still stehen bleibt. The demo leads back to the title or,
+    // after START, to what follows the title.
     SceneExit exit() const override;
     // Am Ende des Vorspanns: Speicher der VM und Bank $7F der Karte 70 (für die Kartenszene als WRAM-Abbild).
     std::shared_ptr<const SceneCarry> carry() const override;

@@ -285,6 +285,12 @@ void install_objects(Vm& vm, ScriptHost& host) {
         h->set_object(index, set ? 0x7F : 0, v.mem[kBrightness] & kForcedBlank);
         return true;
     });
+    vm.set_op(0x62, [h](Vm& v) {  // $8CE3D0: tile animations of a group
+        const int group = v.fetch8();
+        const std::uint16_t start = v.fetch16();
+        h->set_tile_animation(group, start, v.fetch16());
+        return true;
+    });
     vm.object_count = [h] { return h->object_count(); };
     vm.object_at_target = [h](int i) { return h->object_at_target(i); };
 }
@@ -310,6 +316,10 @@ void install_text(Vm& vm, ScriptHost& host) {
     });
     vm.set_op(0x51, [h](Vm& v) {  // SHOW_TEXT ($8CDDF3): Wort / 3 = Text-ID
         h->show_text(v.fetch_text());
+        return true;
+    });
+    vm.set_op(0x9A, [h](Vm& v) {  // SET_FONT ($8CEAD0): offset into the word table $8CEAE7
+        h->set_font(v.expr() / 2);
         return true;
     });
     vm.set_op(0x80, [h](Vm& v) {  // UNHIDE_TEXT ($8CE604, $8CC920)

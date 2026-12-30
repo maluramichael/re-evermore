@@ -55,6 +55,10 @@ public:
     // NMI mit den Figuren ($90A288).
     static constexpr int kAnimChangesPerTick = 10;
     int tick_animation();
+    // Script command $62 ($90A2A7) for the channels of a group. start: $FF goes on from the picture that stands there,
+    // 0 and 1 begin with the first one, n with picture n - 1. end: below the number of pictures it stops at that
+    // picture, $FF never stops, from $0100 on its low byte is the number of changes.
+    void set_tile_animation(int group, std::uint16_t start, std::uint16_t end);
 
     struct CycleSlot {
         std::uint8_t first = 0, a = 0, b = 0, counter = 0;  // $1374, $1394, $13B4, $13F4

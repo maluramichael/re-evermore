@@ -59,6 +59,8 @@ std::unique_ptr<Scene> Flow::next_scene() const {
                 return std::make_unique<IntroStage>(data_, s.next_first_frame(), s.song(), s.ppu(), intro_carry(s));
             if (s.kind() == SceneKind::Intro) return after_intro(s);
             return field_scene(s);
+        case SceneExit::Demo:
+            return std::make_unique<IntroStage>(data_, s.frame(), s.song(), s.ppu(), s.carry());
         case SceneExit::Title:
             return std::make_unique<BootStage>(data_, true);
         case SceneExit::Retry: {
@@ -155,7 +157,7 @@ void Flow::step(std::uint16_t buttons) {
 bool Flow::film_running() const {
     const Scene& s = *scene_;
     if (s.exit() != SceneExit::None) return false;
-    if (s.kind() == SceneKind::Intro) return true;
+    if (s.kind() == SceneKind::Intro || s.kind() == SceneKind::Demo) return true;
     return s.kind() == SceneKind::Boot && s.frame() < kTitlePressStartFrame;
 }
 

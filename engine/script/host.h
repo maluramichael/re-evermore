@@ -29,6 +29,8 @@ public:
     virtual void set_object(int /*index*/, std::uint16_t /*target*/, bool /*immediate*/) {}
     virtual int object_count() const { return 0; }
     virtual bool object_at_target(int /*index*/) const { return true; }
+    // Tile animations of the map ($62), arguments as in Field::set_tile_animation.
+    virtual void set_tile_animation(int /*group*/, std::uint16_t /*start*/, std::uint16_t /*end*/) {}
 
     // $8085D8: ein Bild warten, Bild abschalten ($0106 = $8F), noch ein Bild warten.
     // NOLINTNEXTLINE(performance-unnecessary-value-param): Überschreibungen behalten then, deshalb als Wert.
@@ -51,6 +53,8 @@ public:
     // Hauptschleife), der Befehl kehrt erst danach zurück. Wer Bilder zählt, hält dafür den Läufer an.
     virtual void open_window() { text_box(); }
     virtual void show_text(int /*id*/) {}
+    // The font of the next texts ($9A), index for read_font.
+    virtual void set_font(int /*index*/) {}
     virtual void clear_text() {}
     // $8CB1AC aus CLEAR_TEXT: gerahmte Fenster fährt das Original Zeile für Zeile zu (je ein Durchlauf der
     // Hauptschleife), then() ist der Rest des Befehls. Wer Bilder zählt, hält dafür den Läufer an.

@@ -39,6 +39,11 @@ IntroScene::IntroScene(Bytes rom, RoomLookup rooms, evermore::span<const std::ui
     keep_previous_grid(first.bank7f);
     // Neues Spiel ($808CC1): Variablen und Slotliste, Figurenlisten ($8FB15D), Junge und Hund ($8F803C).
     script::new_game(vm_);
+    demo_ = !slot && script::demo_running(vm_);
+    vm_.set_op(0xAB, [this](script::Vm&) {  // $8CECB2: soft reset, the end of the demo ($93:D452)
+        restarts_ = true;
+        return false;
+    });
     actors_.reset_new(vm_);
     new_party(vm_, actors_);
     if (slot) {

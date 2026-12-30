@@ -75,12 +75,38 @@ int Field::tick_animation() {
         if (st.timer >= 0 || budget == 0) continue;
         const auto& frames = room_.anims[x].frames;
         const int n = static_cast<int>(frames.size());
-        st.frame = static_cast<std::uint8_t>(st.frame + 1 == n ? 0 : st.frame + 1);
+        // >= instead of the == of the original: $62 can set a picture behind the last one, there it reads on.
+        st.frame = static_cast<std::uint8_t>(st.frame + 1 >= n ? 0 : st.frame + 1);
         st.timer = static_cast<std::int8_t>(st.timer + (n ? frames[st.frame].ticks : 0));
         if (st.count != 0xFF) --st.count;
         --budget;
     }
     return kAnimChangesPerTick - budget;
+}
+
+void Field::set_tile_animation(int group, std::uint16_t start, std::uint16_t end) {
+    const auto in_group = [group](const AnimChannel& c) { return c.group == group; };
+    const auto first = std::find_if(room_.anims.begin(), room_.anims.end(), in_group);
+    const auto last = std::find_if_not(first, room_.anims.end(), in_group);
+    const auto start_byte = static_cast<std::uint8_t>(start), end_byte = static_cast<std::uint8_t>(end);
+    const bool restart = start_byte != 0xFF;
+    for (auto channel = first; channel != last; ++channel) {
+        AnimState& st = anim[static_cast<std::size_t>(channel - room_.anims.begin())];
+        if (restart) {
+            // The next tick changes the picture at once and counts up before it does.
+            st.frame = static_cast<std::uint8_t>(start_byte == 0 ? 0xFF : start_byte - 2);
+            st.timer = 0;
+        }
+        const int n = static_cast<int>(channel->frames.size());
+        if (end >= 0x100) {
+            st.count = static_cast<std::uint8_t>(end_byte + (restart ? 1 : 0));
+        } else if (end_byte == 0xFF) {
+            st.count = 0xFF;
+        } else {
+            const auto changes = static_cast<std::int8_t>(std::min<int>(end_byte, n) - st.frame);
+            st.count = static_cast<std::uint8_t>(changes < 0 ? changes + n : changes);
+        }
+    }
 }
 
 void cycle_step(std::int8_t speed, std::uint8_t& a, std::uint8_t& b) {

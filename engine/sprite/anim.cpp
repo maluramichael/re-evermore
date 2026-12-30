@@ -182,6 +182,13 @@ bool Vm::field_op(std::uint8_t op) {
             if (e.word(f::kHeight) | e.word(f::kHeight2))
                 e.set_word(f::kAnimWait, static_cast<std::uint16_t>(e.word(f::kAnimWait) + 1));
             return true;
+        case 0x44: {  // $9086D9: a flyer above the height of the moment glides on with this picture
+            const std::optional<std::uint16_t> height = host ? host->flight_height() : std::nullopt;
+            if (!height) return false;
+            if (e.word(f::kHeight) >= *height)
+                e.set_word(f::kAnimWait, static_cast<std::uint16_t>(e.word(f::kAnimWait) + 1));
+            return true;
+        }
         case 0x45:  // $D086EA: Absprung (Raptoren): Steigen = Wort, ab Höhe $0640 nicht höher
             e.set_word(f::kHeight2, cmp_negative(e.word(f::kHeight), kJumpCeiling) ? word() : 0);
             skip(2);

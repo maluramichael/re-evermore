@@ -109,8 +109,8 @@ bool ActorEngine::lag_carry(Vm& vm, int frames) {
 }
 
 void ActorEngine::timer_random(Vm& vm) {
-    // $8FDBDE: Zeitgeber $0E9A; läuft er ab, zwei Züge für seine neue Dauer und $0E98 (Bedeutung offen). Beide
-    // Additionen nehmen den Übertrag ihres Zugs mit; in den ersten geht der Übertrag aus dem Ring davor.
+    // $8FDBDE: Zeitgeber $0E9A; läuft er ab, zwei Züge für seine neue Dauer und $0E98 (Höhe für den Animationsbefehl
+    // $44). Beide Additionen nehmen den Übertrag ihres Zugs mit; in den ersten geht der Übertrag aus dem Ring davor.
     bool carry = spawner_ring(vm);
     const std::uint16_t left = u16(vm.r16(kTimerWait) - 1);
     vm.w16(kTimerWait, left);

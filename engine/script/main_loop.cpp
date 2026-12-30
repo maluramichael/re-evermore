@@ -107,6 +107,10 @@ bool title_exit_flags(const Vm& vm) {
     return (vm.mem[kVarsA + (0x493 >> 3)] & kFlags493to495) == kFlags493to495;
 }
 
+bool demo_running(const Vm& vm) {
+    return (vm.mem[kVarsA + (kDemoFlag >> 3)] & (1u << (kDemoFlag & 7))) != 0;
+}
+
 void init_game_variables(Vm& vm, bool save_present) {
     constexpr std::uint16_t kFlagNoSave = 0x492;
     constexpr std::uint16_t kVar2DD = kVarsA + 0x2DD;

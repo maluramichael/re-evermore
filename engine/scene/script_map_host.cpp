@@ -106,6 +106,10 @@ void ScriptMap::set_object(int index, std::uint16_t target, bool immediate) {
     field_->set_object(index, target, immediate);
 }
 
+void ScriptMap::set_tile_animation(int group, std::uint16_t start, std::uint16_t end) {
+    field_->set_tile_animation(group, start, end);
+}
+
 int ScriptMap::object_count() const {
     return static_cast<int>(field_->objects.size());
 }

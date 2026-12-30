@@ -86,6 +86,11 @@ void ScriptMap::open_pass() {
     continue_pass();
 }
 
+void ScriptMap::set_font(int index) {
+    if (index >= kFontCount) return vm_.fail("SET_FONT behind the table $8CEAE7");
+    font_ = read_font(rom_, index);
+}
+
 void ScriptMap::show_text(int id) {
     // $8CA198: der Setzer läuft im Befehl; je Pause, langsamer Glyphe und Bild im Warten ein innerer Durchlauf.
     sync_text_from_vm(text_.main);

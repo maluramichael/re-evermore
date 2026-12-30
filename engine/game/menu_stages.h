@@ -20,6 +20,9 @@ namespace evermore::game {
 constexpr int kNameSong = 22;
 constexpr int kNameSongDelay = 2187 - 2173;
 
+// Where START on the title or in the demo leads: to the load menu when there is a save, otherwise to the name entry.
+SceneExit after_start(const GameData& data);
+
 // Logo und Titel. START reicht die Stufe als neu gedrückte Taste an die Szene durch; den Ausstieg mit Ausblenden
 // macht die Szene selbst (BootScene::title_faded). BootScene ist nicht kopierbar (die Skript-VM zeigt auf die eigene
 // Karte): ein Schnappschuss spielt die Eingaben seit dem Einschalten in einer neuen Szene nach.
