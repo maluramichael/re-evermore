@@ -7,23 +7,40 @@
 
 All the games we are rebuilding: [games.devnetik.de](https://games.devnetik.de).
 
-A new launcher. This build of re-evermore plays the start of Secret of Evermore from your own ROM (English Europe release): logo and title, name entry, the 1965 prologue, the first map in Omnitopia, the fight against the two guard robots, the escape pod flight, the crash into the jungle and the way from there through the raptor ambush to the village, where you can save.
+re-evermore 0.9.0 plays the start of Secret of Evermore from your own ROM (English Europe release), from the logo and title to the first village.
 
-![The new launcher](https://raw.githubusercontent.com/maluramichael/re-evermore/v0.8.0/docs/images/launcher.png)
+![The launcher](https://raw.githubusercontent.com/maluramichael/re-evermore/v0.9.0/docs/images/launcher.png)
 
-**New since v0.7.0:**
-- The launcher is new. The settings are on the pages Game, Picture, Controls and Workshop, with a search over all of them, and it works with mouse or keyboard alone. Your existing `launcher.ini` and `evermore.ini` are kept.
-- All twelve pad buttons can be bound in the launcher.
-- The key that opens the internal menu is one setting now: a key you choose in the game is no longer overridden by the launcher at the next start.
-- Boy and dog level up, and the messages for money, weapon levels, dog and level appear.
-- A script step that is not built yet no longer freezes the game: the window closes and you keep control.
-- Widescreen: the picture width no longer jumps while scrolling, only the HUD moves to the screen edges, and sleeping runners and flyers no longer stand frozen in the side strips.
-- The tabs of the internal menu stay inside the window.
-- Started without arguments, the game takes the ROM from its own folder if no other is set.
+## New since 0.8.0
+
+**For testers**
+- A teleporter into all 127 maps. Switch on "Cheats" in the launcher (page Game), press F10 and open the tab Cheats ([how it works](https://github.com/maluramichael/re-evermore/blob/master/docs/manual.md#cheats)). Many later maps are not finished, and their scripts stop early.
+- `evermore.log` now names the version, your system, the ROM and the last step the game reached.
+
+**Menu and launcher**
+- Ctrl+F11 shows frames per second and frame time. It is off by default.
+- The F10 menu has a tab Game with "Skip the intro" and the logic rate. Both apply from the next start with the launcher.
+- The Graphics tab of the F10 menu names the renderer in use.
+- A menu key set to F5, F9 or a digit now only opens and closes the menu.
+- The launcher remembers its window size, comes up in front of other windows and has a new title picture.
+
+**Saves, folders and ROMs**
+- The save slots of F5, F9 and the menu now lie in the folder `slots` beside the program. Slots from an earlier version stay where they are and are still used.
+- A folder with letters outside your Windows code page is now remembered by the launcher and reaches the game.
+- A ROM the game cannot use gives one message that names the file and says what to do.
+
+**Fixes**
+- A title screen left without pressing START starts over at the logo instead of staying black.
+- Sound: an effect waits for its song, and several cases where the music fell silent are fixed.
+- A flight that is not built yet no longer stops the story script.
+- Broken game files are tested more thoroughly, and a damaged checkpoint can no longer keep the start busy for hours.
+
+**Linux and macOS**
+- The game and the launcher now build and run on Linux, and the launcher also runs on macOS. There is no download for either, you build from the source.
 
 **Known limits:**
 - Most of the village behind the jungle is not built yet.
-- The launcher has been tested on Windows 11, not yet on a real Windows XP or Windows 7 machine. Reports are welcome.
+- Not tested on a real Windows XP machine, nor on Windows 7. Reports are welcome.
 
 **Install:** download `re-evermore-setup.exe`, run it, choose your ROM, start re-evermore from the Start menu or desktop shortcut. Per-user install without admin rights; the setup is not signed, so Windows SmartScreen warns on first start.
 
