@@ -10,6 +10,7 @@ One topic per file, no file over about 300 lines. Whoever adds or moves a file k
 - [building.md](building.md): building, checks, developer switches, autopilot, folders
 - [macos.md](macos.md): development on the Mac
 - [linux.md](linux.md): building and playing on Linux
+- [performance.md](performance.md): measured times of scaling and borders
 
 ## Engine
 
