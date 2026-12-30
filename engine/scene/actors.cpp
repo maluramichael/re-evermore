@@ -157,7 +157,8 @@ std::uint16_t ActorEngine::record_word(const Vm& vm, std::uint16_t rec, unsigned
     return a < kRamRecords - 1 ? vm.r16(a) : rom_.word(kRecordBank | a);
 }
 
-std::uint16_t ActorEngine::create(Vm& vm, std::uint16_t record, std::uint16_t x, std::uint16_t y, std::uint16_t flags) {
+std::uint16_t ActorEngine::make_figure(Vm& vm, std::uint16_t record, std::uint16_t x, std::uint16_t y,
+                                       std::uint16_t flags) {
     // $8FB26F: Block aus der Freiliste vorn in die wartende Liste.
     const std::uint16_t e = vm.r16(kFree);
     if (e == 0) {
@@ -169,7 +170,12 @@ std::uint16_t ActorEngine::create(Vm& vm, std::uint16_t record, std::uint16_t x,
     vm.w16(kWaiting, e);
     vm.w16(e + kState, kStateWaiting);
     spawn(vm, e, record, x, y, flags);
-    vm.w16(kLastNpc, e);
+    return e;
+}
+
+std::uint16_t ActorEngine::create(Vm& vm, std::uint16_t record, std::uint16_t x, std::uint16_t y, std::uint16_t flags) {
+    const std::uint16_t e = make_figure(vm, record, x, y, flags);
+    if (e != 0) vm.w16(kLastNpc, e);
     return e;
 }
 
@@ -305,7 +311,7 @@ bool ActorEngine::visible_now(const Vm& vm, std::uint16_t e) const {
     // Ausschnitt ($59, $5B) bis 16 Pixel davor liegt.
     if (!negative16(vm.r16(e + kPath6C))) return true;
     if (u16(vm.r16(kActiveCount) + 2) < vm.r16(kActiveLimit)) return true;
-    if (vm.r16(e + w(ActorWord::Field8C)) != 0) return true;
+    if (vm.r16(e + w(ActorWord::Spawner)) != 0) return true;
     const auto inside = [](std::uint16_t d) { return !cmp_negative(d, 0xFFF0) && cmp_negative(d, 0x0110); };
     return inside(u16(vm.r16(e + kX) - vm.r16(script::kScrollX))) &&
            inside(u16(vm.r16(e + kY) - vm.r16(script::kScrollY)));

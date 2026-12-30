@@ -9,6 +9,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
+#include <initializer_list>
 #include <map>
 #include <memory>
 #include <sstream>
@@ -44,10 +45,12 @@ struct Recording {
     std::map<int, std::array<std::uint16_t, 256>> cgram;
     std::map<int, IdleSearch> search;  // Bild -> Leerlaufschleife; ältere Mitschnitte haben keine
 
-    bool load(const std::filesystem::path& from) {
+    // extra: the ranges of DTH_EXTRA, in its order.
+    bool load(const std::filesystem::path& from, std::initializer_list<FightFrames::Range> extra = {}) {
         dir = from;
-        constexpr std::array<FightFrames::Range, 1> kExtra = {{{0x1400, 0x147F}}};
-        if (!read_trace(dir / "trace.csv", trace) || !frames.load(dir / "frames.bin", kExtra)) return false;
+        std::vector<FightFrames::Range> ranges = {{0x1400, 0x147F}};
+        ranges.insert(ranges.end(), extra);
+        if (!read_trace(dir / "trace.csv", trace) || !frames.load(dir / "frames.bin", ranges)) return false;
         std::ifstream in(dir / "trace.csv");
         std::string line;
         evermore::test::read_line(in, line);  // Kopf, der Takt steht in der letzten Spalte

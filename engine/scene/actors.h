@@ -48,6 +48,7 @@ constexpr std::uint16_t w(ActorWord f) {
 
 // Spielvariablen
 constexpr std::uint16_t kActiveCount = 0x1072, kWaitingCount = 0x1074, kNpcCount2 = 0x1076, kActiveLimit = 0x1078;
+constexpr std::uint16_t kNpcLimit = 0x2435;  // spawners make no figure once $1076 reaches it
 constexpr std::uint16_t kLagPasses = 0x107C, kSmoothPasses = 0x107E;
 constexpr std::uint16_t kPalCache = 0x127A, kPalKeep = 0x1434;
 constexpr std::uint16_t kPaletteOverrideBase = 0xA7D0;  // the palettes scripts name in $23CB, $23CD and $23CF
@@ -103,8 +104,11 @@ public:
     // $13D4-$13F3 = 0 (Bedeutung offen).
     void reset_palettes(script::Vm& vm);
 
-    // LOAD_NPC_B ($8CE0DA): Block aus der Freiliste ($8FB26F), Felder aus dem Typ ($8FB055), Lage ($8FC279),
-    // eingeblendet ($8FC3A4), Paletten ($90CD19); $0341 = Block. flags: DP $08 ($3C: Operand, $BA: 0).
+    // $8FB045: Block aus der Freiliste ($8FB26F), Felder aus dem Typ ($8FB055), Lage ($8FC279), eingeblendet
+    // ($8FC3A4), Paletten ($90CD19). flags: DP $08 ($3C: Operand, $BA: 0).
+    std::uint16_t make_figure(script::Vm& vm, std::uint16_t record, std::uint16_t x, std::uint16_t y,
+                              std::uint16_t flags);
+    // LOAD_NPC_B ($8CE0DA): make_figure, dann $0341 = Block.
     std::uint16_t create(script::Vm& vm, std::uint16_t record, std::uint16_t x, std::uint16_t y,
                          std::uint16_t flags = 0);
     // $8FDE42: the next free entry of the spawner list. No figure yet, spawner_ring makes it (actors_spawner.cpp).
@@ -206,6 +210,9 @@ private:
     bool lag_carry(script::Vm& vm, int frames);
     // $8FDD65: ten spawners per pass; returns the carry it ends with (actors_spawner.cpp).
     bool spawner_ring(script::Vm& vm);
+    bool spawner_due(script::Vm& vm, std::uint16_t at, bool& carry);
+    void back_to_spawner(script::Vm& vm, std::uint16_t e);
+    void spawner_make(script::Vm& vm, std::uint16_t at, bool carry);
     void timer_random(script::Vm& vm);
     void sniff_random(script::Vm& vm, int frames);
     void pass_random(script::Vm& vm, int frames);

@@ -164,7 +164,7 @@ void ActorEngine::check_sight(Vm& vm, std::uint16_t e) {
     if (inside(u16(vm.r16(e + w(ActorWord::X)) - vm.r16(script::kScrollX))) &&
         inside(u16(vm.r16(e + w(ActorWord::Y)) - vm.r16(script::kScrollY))))
         return;
-    if (vm.r16(e + w(ActorWord::Field8C)) != 0) return pass_.note("Figur mit +$8C außer Sicht ($8FDEEB)");
+    if (vm.r16(e + w(ActorWord::Spawner)) != 0) return back_to_spawner(vm, e);
     deactivate(vm, e);
 }
 

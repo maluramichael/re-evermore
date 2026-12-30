@@ -109,6 +109,7 @@ void ScriptMap::load_map(int map, FieldCarry carry, evermore::span<const std::ui
     vm_.w16(kParticlePasses, 0);    // $908EA7
     actors_.reset_map(vm_);
     vm_.w16(actors::kActiveLimit, 6);  // $908EB8
+    vm_.w16(actors::kNpcLimit, 21);    // $908EE7
     request_gear_again(vm_);           // $908F3E
     // $90CBCD (aus $908F64): Merker der OBJ-Paletten leer. CGRAM-Füllung ($90CBCD), Palettenladen ($90D043) und
     // Sprite-Tabellen ($808E99 aus $9092A5) macht die SNES-Ausgabe, bevor sie das nächste Mal Figuren oder Farben

@@ -66,6 +66,7 @@ EVERMORE_TEST_DATA(field_play_exit_changes_map) {
     if (rom.empty() || !load_start(rom_dir, s)) return skip("ROM oder Prüfpunkt 72 fehlt");
     game::GameData data(std::move(rom), Sram{});
     put_boy(s.wram, kBelowExitX, kBelowExitY);
+    write_u16(s.wram, actors::kNpcLimit, 0);
     game::FieldStage stage(data, *data.room(kStartMap), 0, s.wram, s.base);
     if (!stage.script_map()) return check(false, "Spiel auf Karte 70 ab Prüfpunkt 72");
     for (int i = 0; i < kExitFrames && stage.script_map()->map() == kStartMap; ++i) stage.step(held(Pad::Up));
@@ -74,6 +75,7 @@ EVERMORE_TEST_DATA(field_play_exit_changes_map) {
     const ScriptMap& map = *stage.script_map();
     check(map.map() == kExitMap && &map.field().room() == data.room(kExitMap),
           evermore::format("der Ausgang führt auf Karte {} (jetzt {}) {}", kExitMap, map.map(), map.script().error));
+    check(peek_u16(stage.wram(), actors::kNpcLimit) == 21, "the loader sets the figure limit of the spawners");
 
     // Ohne die Karte (hier verweigert der Nachschlag sie) bleibt Karte 70 stehen, die VM hält an.
     game::FieldStage before(data, *data.room(kStartMap), 0, s.wram, s.base);
