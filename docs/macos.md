@@ -61,7 +61,7 @@ Mesen runs without a window and without sound, one instance at a time. The whole
 | Launcher | `re-evermore-launcher.exe` | `re-evermore-launcher`, window by SDL; takes the ROM that lies beside it |
 | Setup | Win32 | none |
 
-Shared code knows only `platform/os.h`, `platform/settings_file.h`, `platform/window.h`, `platform/win32_util.h` and `core/file_open.h`. On Windows `os.h` pulls in `windows.h`, otherwise small stand-ins (`DWORD`, `HWND`, `VK_*`). Wide strings remain the interface of paths; `wchar_t` is 32 bits wide on macOS, `core/utf8.cpp` converts there itself.
+Shared code knows only `platform/os.h`, `platform/settings_file.h`, `platform/window.h`, `platform/win32_util.h` and `re/file.h` of anvil. On Windows `os.h` pulls in `windows.h`, otherwise small stand-ins (`DWORD`, `HWND`, `VK_*`). Wide strings remain the interface of paths; `wchar_t` is 32 bits wide on macOS, `core/utf8.cpp` converts there itself.
 
 ## Peculiarities
 
