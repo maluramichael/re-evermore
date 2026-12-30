@@ -11,23 +11,20 @@
 #include "debug/menu_entries.h"
 #include "game/input.h"
 #include "gfx/room_ppu.h"
-#include "platform/ini.h"
+#include "platform/settings_file.h"
 
 namespace evermore::game {
 namespace {
 
 // Schlüssel in launcher.ini [launcher], gleich denen des Launchers (launcher/settings.h, kSwitchControls); was das Menü
 // ändert, sieht der Launcher beim nächsten Start (HANDBUCH.md Abschnitt 10: eine Einstellung, zwei Bedienelemente).
-void write_launcher(const std::filesystem::path& exe_dir, const wchar_t* key, int value) {
+void write_launcher(const std::filesystem::path& exe_dir, const char* key, const std::string& value) {
     if (background_mode()) return;
-    const std::wstring ini = (exe_dir / L"launcher.ini").wstring();
-    ini_write(ini, L"launcher", key, std::to_wstring(value));
+    write_setting(exe_dir / L"launcher.ini", "launcher", key, value);
 }
 
-void write_launcher(const std::filesystem::path& exe_dir, const wchar_t* key, const char* value) {
-    if (background_mode()) return;
-    const std::wstring ini = (exe_dir / L"launcher.ini").wstring();
-    ini_write(ini, L"launcher", key, widen(value));
+void write_launcher(const std::filesystem::path& exe_dir, const char* key, int value) {
+    write_launcher(exe_dir, key, std::to_string(value));
 }
 
 re::menu::Hooks menu_hooks(std::function<void(const char*)> act) {
@@ -85,12 +82,12 @@ MenuUi::MenuUi(Game& game, Window& window, const MenuStart& start)
 
 // evermore.ini [display] performance_display and performance_corner (menu, launcher). Test runs never show it.
 void MenuUi::start_performance() {
-    const std::wstring ini = (start_.exe_dir / L"evermore.ini").wstring();
+    const re::IniFile ini = load_settings(start_.exe_dir / L"evermore.ini");
     re::perf::Display& perf = window_.performance();
     perf.set_allowed(!background_mode() || start_.allow_in_background);
     perf.set_target_fps(start_.logic_hz);
-    perf.set_level(re::perf::level_from(narrow(ini_read(ini, L"display", L"performance_display"))));
-    perf.set_corner(re::perf::corner_from(narrow(ini_read(ini, L"display", L"performance_corner"))));
+    perf.set_level(re::perf::level_from(ini.get("display", "performance_display").value_or("")));
+    perf.set_corner(re::perf::corner_from(ini.get("display", "performance_corner").value_or("")));
     menu_.settings().set(re::perf::kLevelKey, static_cast<int>(perf.level()));
     menu_.settings().set(re::perf::kCornerKey, static_cast<int>(perf.corner()));
 }
@@ -103,8 +100,8 @@ void MenuUi::performance_key(const debug::KeyDown& keys) {
     menu_.settings().set(re::perf::kLevelKey, level);
     last_[re::perf::kLevelKey] = level;
     if (!background_mode())
-        ini_write((start_.exe_dir / L"evermore.ini").wstring(), L"display", L"performance_display",
-                  widen(re::perf::kLevelNames[level]));
+        write_setting(start_.exe_dir / L"evermore.ini", "display", "performance_display",
+                      re::perf::kLevelNames[level]);
 }
 
 bool MenuUi::pressed(const debug::KeyDown& keys, int vk) {
@@ -224,24 +221,24 @@ void MenuUi::apply(const char* id) {
         last_[id] = m.value(id);
     } else if (key == "borders") {
         window_.set_border(v == 1 ? BorderMode::Black : BorderMode::Blur);
-        write_launcher(start_.exe_dir, L"borders", v);
+        write_launcher(start_.exe_dir, "borders", v);
     } else if (key == "integer_scale") {
         window_.set_integer_scale(v != 0);
-        write_launcher(start_.exe_dir, L"integer", v);
+        write_launcher(start_.exe_dir, "integer", v);
     } else if (key == "widescreen") {
         wide_ = v != 0;
-        write_launcher(start_.exe_dir, L"widescreen", v);
+        write_launcher(start_.exe_dir, "widescreen", v);
     } else if (key == "skip_intro" || key == "hz") {
-        write_launcher(start_.exe_dir, widen(key).c_str(), v);
+        write_launcher(start_.exe_dir, std::string(key).c_str(), v);
     } else if (key == "hud_position") {
         hud_edges_ = v == 0;
-        write_launcher(start_.exe_dir, L"hud", v);
+        write_launcher(start_.exe_dir, "hud", v);
     } else if (key == "ui_size") {
         ui_scale_ = v;
-        write_launcher(start_.exe_dir, L"ui_scale", v);
+        write_launcher(start_.exe_dir, "ui_scale", v);
     } else if (key == "game_language") {
         text_language() = v > 0 ? &start_.languages[static_cast<std::size_t>(v) - 1] : nullptr;
-        write_launcher(start_.exe_dir, L"language", language_names_[static_cast<std::size_t>(v)]);
+        write_launcher(start_.exe_dir, "language", language_names_[static_cast<std::size_t>(v)]);
     } else if (key == "menu_key") {
         game_.set_menu_key(v);
     } else if (key == "god_mode") {

@@ -53,7 +53,7 @@ Mesen runs without a window and without sound, one instance at a time. The whole
 | Window, input, picture output | `platform/window.cpp` (Win32), presenter `presenter_d3d9.cpp` / `presenter_gdi.cpp` | `platform/window_sdl.cpp`, adapter on `re::sdl::Window` (anvil::sdl). `platform/display.cpp` computes scaling, borders and overlay on the CPU, SDL shows the finished picture 1:1 |
 | Key codes | virtual keys | `platform/os.h` with the values from `re/vk.h` (anvil), `re::sdl::vk_from_key` maps SDL keys onto them |
 | Sound | `platform/audio_out.cpp` (DirectSound) | `platform/audio_out_sdl.cpp`, adapter on `re::sdl::AudioOutput` |
-| Ini files | `platform/ini_win32.cpp` (`GetPrivateProfileString`) | `platform/ini_posix.cpp` |
+| Ini files | `re::IniFile` of anvil | the same |
 | Program path, environment, messages | `platform/win32_util.cpp` | `platform/util_posix.cpp` |
 | Time | `game/clock.cpp` (high resolution timer) | `game/clock.cpp` (`std::chrono`) |
 | PNG | `gfx/png.cpp` (WIC) | `gfx/png_imageio.cpp` (ImageIO) |
@@ -61,7 +61,7 @@ Mesen runs without a window and without sound, one instance at a time. The whole
 | Launcher | `re-evermore-launcher.exe` | `re-evermore-launcher`, window by SDL; takes the ROM that lies beside it |
 | Setup | Win32 | none |
 
-Shared code knows only `platform/os.h`, `platform/ini.h`, `platform/window.h`, `platform/win32_util.h` and `core/file_open.h`. On Windows `os.h` pulls in `windows.h`, otherwise small stand-ins (`DWORD`, `HWND`, `VK_*`). Wide strings remain the interface of paths; `wchar_t` is 32 bits wide on macOS, `core/utf8.cpp` converts there itself.
+Shared code knows only `platform/os.h`, `platform/settings_file.h`, `platform/window.h`, `platform/win32_util.h` and `core/file_open.h`. On Windows `os.h` pulls in `windows.h`, otherwise small stand-ins (`DWORD`, `HWND`, `VK_*`). Wide strings remain the interface of paths; `wchar_t` is 32 bits wide on macOS, `core/utf8.cpp` converts there itself.
 
 ## Peculiarities
 

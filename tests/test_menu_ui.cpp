@@ -14,7 +14,7 @@
 #include "game_support.h"
 #include "gfx/png.h"
 #include "platform/display.h"
-#include "platform/ini.h"
+#include "platform/settings_file.h"
 #include "platform/window.h"
 #include "support.h"
 #include "world/room.h"
@@ -191,7 +191,7 @@ EVERMORE_TEST_DATA(menu_ui_game_tab_writes_skip_intro_and_logic_rate_for_the_nex
     std::filesystem::remove_all(dir);
     std::filesystem::create_directories(dir);
     const std::wstring ini = (dir / "launcher.ini").wstring();
-    ini_write(ini, L"launcher", L"mine", L"kept");
+    write_setting(ini, "launcher", "mine", "kept");
     Rig r(rom_dir, "auto", dir);
     if (!r.data) return check(false, "Europa-ROM geladen");
     r.tap(VK_F10);
@@ -204,11 +204,11 @@ EVERMORE_TEST_DATA(menu_ui_game_tab_writes_skip_intro_and_logic_rate_for_the_nex
     r.tap(VK_DOWN);
     r.tap(VK_RIGHT);  // Logic rate
     set_background_mode(background);
-    const std::wstring skip = ini_read(ini, L"launcher", L"skip_intro");
-    const std::wstring rate = ini_read(ini, L"launcher", L"hz");
-    check(skip == L"0", "skip_intro as the launcher reads it: " + narrow(skip));
-    check(rate == L"1", "hz as the launcher reads it (1: 50 Hz): " + narrow(rate));
-    check(ini_read(ini, L"launcher", L"mine") == L"kept", "an unknown key stays");
+    const std::string skip = read_setting(ini, "launcher", "skip_intro");
+    const std::string rate = read_setting(ini, "launcher", "hz");
+    check(skip == "0", "skip_intro as the launcher reads it: " + skip);
+    check(rate == "1", "hz as the launcher reads it (1: 50 Hz): " + rate);
+    check(read_setting(ini, "launcher", "mine") == "kept", "an unknown key stays");
     const auto out_dir = evermore::test::dump_dir(rom_dir, "EVERMORE_E2E_OUT", "e2e") / "menu";
     std::filesystem::create_directories(out_dir);
     r.save_composite(out_dir / "ui-game-next-start.png");

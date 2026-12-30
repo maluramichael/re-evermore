@@ -21,7 +21,7 @@
 #include "gfx/wide_layout.h"
 #include "payload.h"
 #include "platform/display.h"
-#include "platform/ini.h"
+#include "platform/settings_file.h"
 #include "program_run.h"
 #include "re/launcher/system.h"
 #include "rom/rom_check.h"
@@ -231,7 +231,7 @@ EVERMORE_TEST(report_folder_names) {
     check_refused(run_game(folder, {}), rom.filename().u8string(), "beside the program");
 
     const std::wstring ini = (folder / "evermore.ini").wstring();
-    check(ini_write(ini, L"display", L"mode", L"window") && ini_read(ini, L"display", L"mode") == L"window",
+    check(write_setting(ini, "display", "mode", "window") && read_setting(ini, "display", "mode") == "window",
           "evermore.ini written and read");
 
     Sram card;
@@ -259,7 +259,7 @@ EVERMORE_TEST(report_portable) {
     check_refused(run_game(folder, {}), "beside.sfc", "found without any setting");
 
     write_made_up_rom(elsewhere / "from-ini.sfc");
-    ini_write((folder / "launcher.ini").wstring(), L"launcher", L"rom", (elsewhere / "from-ini.sfc").wstring());
+    write_setting(folder / "launcher.ini", "launcher", "rom", (elsewhere / "from-ini.sfc").u8string());
     check_refused(run_game(folder, {}), "from-ini.sfc", "named in launcher.ini");
 
     write_made_up_rom(elsewhere / "from-switch.sfc");

@@ -22,7 +22,7 @@
 #include "game/session.h"
 #include "gfx/room_ppu.h"
 #include "options.h"
-#include "platform/ini.h"
+#include "platform/settings_file.h"
 #include "platform/win32_util.h"
 #include "platform/window.h"
 #include "re/mem_limit.h"
@@ -130,7 +130,7 @@ game::SessionOptions session_options(const Options& o, std::vector<std::uint8_t>
     // -lang, sonst die im Menü gewählte Sprache (evermore.ini [game] language), nur im Fenster.
     s.language = o.lang;
     if (s.language.empty() && !background_mode()) {
-        s.language = narrow(ini_read(exe_file(L"evermore.ini"), L"game", L"language"));
+        s.language = read_setting(exe_file(L"evermore.ini"), "game", "language");
     }
     // Standard: Film überspringen; unbeaufsichtigte Läufe spielen wie das Original (Tests, Galerie). Aufnahmen zählen
     // Bilder des Ablaufs und überspringen nie, auch nicht mit -skipintro on (der Launcher gibt es mit).
@@ -150,7 +150,7 @@ game::SessionOptions session_options(const Options& o, std::vector<std::uint8_t>
 // Fenster auf, spielen (ohne ROM nur das leere Fenster) und den Anzeigemodus merken.
 int play(const Options& o, game::Session* session) {
     const std::wstring ini = exe_file(L"evermore.ini");
-    const std::wstring saved = ini_read(ini, L"display", L"mode", L"window");
+    const std::wstring saved = widen(read_setting(ini, "display", "mode"));
     const DisplayMode mode = o.mode.value_or(parse_display_mode(saved).value_or(DisplayMode::Window));
     WindowOptions wo;
     wo.border = o.border;
@@ -170,14 +170,14 @@ int play(const Options& o, game::Session* session) {
             break;
         wait_for_message(16);
     }
-    if (!background_mode()) ini_write(ini, L"display", L"mode", display_mode_name(window.mode()));
+    if (!background_mode()) write_setting(ini, "display", "mode", narrow(display_mode_name(window.mode())));
     return 0;
 }
 
 // Ohne -rom die ROM, die der Launcher gewählt hat (launcher.ini neben der Exe, [launcher] rom): ein Doppelklick auf
 // evermore.exe zeigt sonst nur ein schwarzes Fenster.
 std::wstring rom_from_launcher_ini() {
-    return ini_read(exe_file(L"launcher.ini"), L"launcher", L"rom");
+    return widen(read_setting(exe_file(L"launcher.ini"), "launcher", "rom"));
 }
 
 // Ohne -rom und ohne launcher.ini: die erste ROM-Datei (.sfc, .smc) im Ordner der Exe, in Namensreihenfolge. So startet

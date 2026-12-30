@@ -6,7 +6,7 @@
 #include "core/utf8.h"
 #include "debug/debug_keys.h"
 #include "game/input.h"
-#include "platform/ini.h"
+#include "re/file.h"
 #include "re/launcher/performance.h"
 #include "rom/rom_check.h"
 #include "text/language.h"
@@ -361,13 +361,24 @@ std::optional<std::string> Launcher::read_value(const Control& control, const In
     return value && value->empty() ? std::nullopt : value;
 }
 
+// anvil writes UTF-16 only into a new file, so an ini in the code page is turned into UTF-16 here. A file that cannot
+// be read is left alone.
+void make_unicode(const std::string& file) {
+    std::string bytes;
+    if (!re::read_file(file, &bytes) && re::file_exists(file)) return;
+    if (bytes.compare(0, 2, "\xFF\xFE") == 0) return;
+    const bool utf8 = bytes.compare(0, 3, "\xEF\xBB\xBF") == 0;
+    const std::wstring wide = L'\xFEFF' + widen(utf8 ? bytes.substr(3) : re::from_ansi(bytes));
+    re::write_file(file, std::string(reinterpret_cast<const char*>(wide.data()), wide.size() * sizeof(wchar_t)));
+}
+
 bool Launcher::save() {
     // A path of the player may hold letters the code page lacks: launcher.ini has to take them before anvil writes.
     std::string ansi;
     for (const Control& c : model.controls())
         if (ini_allowed(0) && !c.ini.empty() && c.ini[0].ini == "own" && !to_ansi(c.value, &ansi)) {
             const std::string file = switches().ini.empty() ? join_path(dir(), "launcher.ini") : switches().ini;
-            ini_make_unicode(widen(file));
+            make_unicode(file);
             break;
         }
     return re::launcher::Launcher::save();

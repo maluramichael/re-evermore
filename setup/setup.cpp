@@ -21,6 +21,7 @@
 #include "core/win_handle.h"
 #include "payload.h"
 #include "platform/win32_util.h"
+#include "re/com_ptr.h"
 #include "resource.h"
 #include "rom/rom_check.h"
 

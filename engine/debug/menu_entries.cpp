@@ -6,7 +6,7 @@
 
 #include "core/utf8.h"
 #include "debug/debug_keys.h"
-#include "platform/ini.h"
+#include "platform/settings_file.h"
 #include "re/perf.h"
 #include "world/room.h"
 
@@ -159,12 +159,12 @@ std::string menu_hint(std::string_view id) {
 re::menu::Store ini_store(const std::wstring& ini) {
     re::menu::Store s;
     s.read = [ini](const char* section, const char* key) -> std::optional<std::string> {
-        const std::wstring v = ini_read(ini, widen(section).c_str(), widen(key).c_str());
+        const std::string v = read_setting(ini, section, key);
         if (v.empty()) return std::nullopt;
-        return narrow(v);
+        return v;
     };
     s.write = [ini](const char* section, const char* key, const std::string& value) {
-        ini_write(ini, widen(section).c_str(), widen(key).c_str(), widen(value));
+        write_setting(ini, section, key, value);
     };
     return s;
 }

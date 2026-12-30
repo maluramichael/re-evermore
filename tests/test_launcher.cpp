@@ -26,7 +26,7 @@
 #include "evermore_launcher.h"
 #include "game/input.h"
 #include "options.h"
-#include "platform/ini.h"
+#include "platform/settings_file.h"
 #include "platform/os.h"
 #include "program_run.h"
 #include "re/launcher/command.h"
@@ -54,13 +54,13 @@ constexpr Exempt kSwitchExempt[] = {
 
 // Where the engine reads its ini files (section and expression for the key, as in the source).
 constexpr Exempt kIniCovered[] = {
-    {"display L\"mode\"", "Picture, Display mode (-mode); the engine stores the last one itself"},
-    {"game L\"language\"", "Game, Game language (-lang)"},
-    {"keys key.c_str()", "Controls, the twelve buttons of the pad"},
-    {"keys L\"menu\"", "Controls, Internal menu"},
-    {"display L\"performance_display\"", "Picture, Performance display"},
-    {"display L\"performance_corner\"", "Picture, Corner of the display"},
-    {"launcher L\"rom\"", "Your ROM"},
+    {"display \"mode\"", "Picture, Display mode (-mode); the engine stores the last one itself"},
+    {"game \"language\"", "Game, Game language (-lang)"},
+    {"keys std::string(p.name)", "Controls, the twelve buttons of the pad"},
+    {"keys \"menu\"", "Controls, Internal menu"},
+    {"display \"performance_display\"", "Picture, Performance display"},
+    {"display \"performance_corner\"", "Picture, Corner of the display"},
+    {"launcher \"rom\"", "Your ROM"},
 };
 
 constexpr const char* kPadKeys[] = {"up", "down", "left", "right", "a", "b", "x", "y", "l", "r", "start", "select"};
@@ -84,9 +84,11 @@ std::vector<std::string> switches_in(const std::string& code) {
     return {names.begin(), names.end()};
 }
 
-std::set<std::string> ini_reads() {
-    // ini_read(<file>, L"section", <key>[, ...]) of platform/ini.h; the file expression may hold brackets.
-    const std::regex pattern("ini_read(?:_int)?\\((?:[^,()]|\\([^()]*\\))+, L\"([a-z_]+)\", ((?:[^,()]|\\(\\))+)[,)]");
+std::set<std::string> keys_read() {
+    // read_setting(<file>, "section", <key>) and settings.get("section", <key>); the file expression may hold brackets.
+    const std::regex pattern(
+        "(?:read_setting\\((?:[^,()]|\\([^()]*\\))+, |settings\\.get\\(|ini\\.get\\()\"([a-z_]+)\", "
+        "((?:[^,()]|\\((?:[^()])*\\))+)\\)");
     std::set<std::string> reads;
     for (const char* dir : {"app", "engine"})
         for (const auto& entry : std::filesystem::recursive_directory_iterator(repo() / dir)) {
@@ -188,7 +190,7 @@ EVERMORE_TEST(launcher_covers_every_switch) {
 EVERMORE_TEST(launcher_covers_every_ini_key) {
     std::set<std::string> known;
     for (const Exempt& e : kIniCovered) known.insert(e.name);
-    const std::set<std::string> reads = ini_reads();
+    const std::set<std::string> reads = keys_read();
     std::string found;
     for (const std::string& r : reads) found += " [" + r + "]";
     check(reads == known, "the engine reads exactly the known ini keys:" + found);
@@ -280,7 +282,8 @@ EVERMORE_TEST(launcher_passes_developer_switches_and_stores_none_of_the_once_one
     for (const char* once : {"shot", "quit=", "background", "godmode", "autopilot", "showcase", "freigabe"})
         check(ini.find(once) == std::string::npos, std::string("for one start only: ") + once + " in " + ini);
     const std::wstring file = (rig.dir / "launcher.ini").wstring();
-    check(ini_read_int(file, L"launcher", L"room", -1) == 3 && ini_read_int(file, L"launcher", L"goto", -1) == 18500,
+    const re::IniFile stored = load_settings(file);
+    check(stored.get_int("launcher", "room", -1) == 3 && stored.get_int("launcher", "goto", -1) == 18500,
           "stored, as the engine reads it: " + ini);
 }
 
@@ -365,9 +368,9 @@ EVERMORE_TEST(report_folder_names_launcher) {
     check(std::filesystem::exists(folder / "evermore.ini"), "evermore.ini beside the program");
 
     const std::wstring ini = (folder / "launcher.ini").wstring();
-    check(ini_read(ini, L"launcher", L"rom") == rom.wstring(),
-          "the ROM as the game reads it: " + narrow(ini_read(ini, L"launcher", L"rom")));
-    check(ini_read(ini, L"launcher", L"sram") == save.wstring(), "the save file");
+    check(widen(read_setting(ini, "launcher", "rom")) == rom.wstring(),
+          "the ROM as the game reads it: " + read_setting(ini, "launcher", "rom"));
+    check(widen(read_setting(ini, "launcher", "sram")) == save.wstring(), "the save file");
 
     const evermore::test::GameRun run = evermore::test::run_game(folder, {});
     check(run.exit_code == evermore::test::kUnknownRomExit && run.log.find(rom.u8string()) != std::string::npos,

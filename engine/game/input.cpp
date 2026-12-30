@@ -6,7 +6,7 @@
 
 #include "core/strings.h"
 #include "core/utf8.h"
-#include "platform/ini.h"
+#include "platform/settings_file.h"
 #include "platform/win32_util.h"
 
 namespace evermore::game {
@@ -161,18 +161,14 @@ std::uint16_t KeyMap::buttons(const debug::KeyDown& down) const {
 
 KeyMap load_key_map(const std::wstring& ini, std::vector<std::string>& errors) {
     KeyMap m = KeyMap::defaults();
+    const re::IniFile settings = load_settings(ini);
     for (const NamedPad& p : kNamedPads) {
-        const std::wstring key(p.name.begin(), p.name.end());
-        const std::wstring buf = ini_read(ini, L"keys", key.c_str());
-        if (buf.empty()) continue;
-        std::string value;
-        for (const wchar_t c : buf) value += c < 128 ? static_cast<char>(c) : '?';
+        const std::string value = settings.get("keys", std::string(p.name)).value_or("");
+        if (value.empty()) continue;
         std::string error;
         if (!m.bind(p.pad, value, error)) errors.push_back("[keys] " + std::string(p.name) + ": " + error);
     }
-    if (const std::wstring menu = ini_read(ini, L"keys", L"menu"); !menu.empty()) {
-        std::string name;
-        for (const wchar_t c : menu) name += c < 128 ? static_cast<char>(c) : '?';
+    if (const std::string name = settings.get("keys", "menu").value_or(""); !name.empty()) {
         if (const int vk = key_code(name); vk >= 0)
             m.set_menu(vk);
         else
