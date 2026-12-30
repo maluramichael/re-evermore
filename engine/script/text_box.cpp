@@ -5,6 +5,7 @@
 #include <utility>
 
 #include "script/memory.h"
+#include "text/number.h"
 
 namespace evermore::script {
 
@@ -13,6 +14,7 @@ constexpr std::uint16_t kTextAux = 0x061F;       // von $8CB051 genullt
 constexpr std::uint16_t kPattern0 = 0x1F64;      // Hintergrundkachel 0 der Fenster in Bank $C4
 constexpr std::uint16_t kMessagesKept = 0x23D3;  // nicht 0: $52 räumt die laufende Meldung nicht ab
 constexpr std::uint16_t kHudSlide = 0x0B79;
+constexpr std::size_t kTextValues = 0x2535;  // eight words the text codes $A1 to $A8 insert
 constexpr std::uint16_t kFlagCentered = 0x0010;
 constexpr std::uint16_t kQueueLast = 0x18, kMessageShort = 0x3C, kMessageLong = 0x78;
 
@@ -241,6 +243,9 @@ std::array<std::string, 0x30> character_names(evermore::span<const std::uint8_t>
     for (std::size_t n = 0; n < 2; ++n)
         for (std::size_t i = 0; i + 1 < kNameBytes && mem[at[n] + i] != 0; ++i)
             names[n + 1] += static_cast<char>(mem[at[n] + i]);
+    // $8CA38D: codes $A1 to $A8 insert a word as a number; the index wraps at 16 bytes, $A8 reads the first word.
+    for (std::size_t code = 0x21; code <= 0x28; ++code)
+        names[code] = game_number(peek_u16(mem, kTextValues + ((code * 2) & 0xF)));
     return names;
 }
 

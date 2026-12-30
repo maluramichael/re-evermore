@@ -88,7 +88,8 @@ void build_purse_window(Vm& vm, std::uint16_t record);  // only its record: the 
 void show_purse(const Vm& vm, ScriptHost& host);
 void close_purse(Vm& vm, ScriptHost& host);
 
-// Ersatztexte der Namenscodes im Text: 0x81 Junge ($2210), 0x82 Hund ($2234), je als Zeichenkette im Speicher der VM.
+// Ersatztexte der Namenscodes im Text: 0x81 Junge ($2210), 0x82 Hund ($2234), je als Zeichenkette im Speicher der VM;
+// 0xA1-0xA8 numbers from the words at $2535.
 std::array<std::string, 0x30> character_names(evermore::span<const std::uint8_t> mem);
 
 }  // namespace evermore::script

@@ -19,6 +19,7 @@
 #include "game/game_data.h"
 #include "rom/rom_check.h"
 #include "scene/text_screen_snes.h"
+#include "script/text_box.h"
 #include "support.h"
 #include "text/dialogue.h"
 #include "text/font.h"
@@ -530,4 +531,16 @@ EVERMORE_TEST_DATA(text_language_in_game) {
     std::filesystem::remove_all(route);
     check(!english.empty() && !german.empty(), "beide Läufe kommen beim Text an");
     check(english != german, "der Vorspann zeigt den deutschen Text");
+}
+
+// Found 30 talons: a script puts the amount into $2537, the text has code $A1.
+EVERMORE_TEST(text_inserted_numbers) {
+    std::vector<std::uint8_t> mem(0x3000);
+    write_u16(mem, 0x2535, 7);
+    write_u16(mem, 0x2537, 30);
+    write_u16(mem, 0x2543, 12345);
+    const auto texts = script::character_names(mem);
+    check(texts[0x21] == "30" && texts[0x27] == "12,345", "codes $A1 and $A7 read $2537 and $2543");
+    check(texts[0x28] == "7", "$A8 wraps to the first word");
+    check(texts[0x22] == "0", "an empty word is 0");
 }
