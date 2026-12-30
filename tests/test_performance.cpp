@@ -14,7 +14,7 @@ using evermore::test::check;
 
 namespace {
 
-// renderer: a name for make_presenter; the SDL window has only its own way and ignores it.
+// renderer: WindowOptions::renderer; the SDL window has only its own way and ignores it.
 void check_renderer(const std::string& renderer) {
     WindowOptions o;
     o.renderer = renderer;

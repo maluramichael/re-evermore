@@ -6,7 +6,7 @@ re-evermore is a C++17 engine for Secret of Evermore (SNES, 1995) for Windows. I
 
 1. **Meaning first, SNES output second.** Game logic, the script VM, actors, menus and windows keep state with a meaning (map, camera, a figure at x/y with an animation frame, a window, a cursor). Only a separate output layer turns that state into SNES form (`PpuState`: VRAM, CGRAM, OAM and registers). Today every scene produces `PpuState` because the tests compare each frame byte for byte with recordings of the real game. Later a native output can draw the same state without the SNES limits.
 2. **Data, not ROM code.** Bytecode (event scripts, animation scripts) and big tables (metasprites, songs) are read through a data view over the checked ROM. No ROM code runs.
-3. **Swappable graphics.** The window and the scenes know only the `Presenter` interface. Direct3D 9 (runs from Windows XP) is the default, GDI the fallback; both show the same software-composed picture, so they are pixel-identical.
+3. **Swappable graphics.** The scenes know only `Window::present`. On Windows Direct3D 9 (`re::win32::D3d9Presenter` of anvil, runs from Windows XP) is the default, GDI (`re::win32::Window::present`) the fallback; both show the same software-composed picture 1:1, so they are pixel-identical.
 4. **Deterministic.** One logic frame is one step of a scene. The same inputs give the same frames, so a save slot is "the inputs since the start" and can be replayed. Frames the original loses under CPU load are never reproduced; tests compare such places tick by tick.
 5. **Oracle tests.** Mesen2 recordings (checkpoints with VRAM, CGRAM, OAM, registers, sound) are the reference. A step is done when the engine equals them.
 6. **Different dice.** The game rolls differently than the original. The original keeps turning its random number generator in an idle loop for as long as CPU time is left in a frame (`$8F97C8`), so the sequence cannot be computed from the game state; only a cycle-accurate emulation could. Formulas and thresholds are the original ones. Tests take the random words from the recording through a named seam. Evidence: secret-of-evermore-re `docs/rng.md`.
@@ -21,7 +21,7 @@ app/ launcher/ setup/          programs: evermore.exe, launcher, installer
   engine/game                  session, game loop, flow of scenes, save slots, dev tools
   engine/scene  engine/debug   scenes (boot, name entry, load menu, intro, field), overlay and slot menu
   engine/script engine/sprite  script VM, actors, animation VM, sprite output
-  engine/platform engine/menu  window, Direct3D 9 and GDI presenters, audio out; ring menu state
+  engine/platform engine/menu  window with the picture through Direct3D 9 or GDI, audio out; ring menu state
   engine/gfx    engine/text    PPU renderer and map drawing, text and windows
   engine/audio                 sound driver port (APU)
   engine/world  engine/combat  maps, movement and collision; combat rules without state of their own
@@ -44,7 +44,7 @@ app/ launcher/ setup/          programs: evermore.exe, launcher, installer
 | `scene` | the scenes themselves, see below |
 | `game` | session, `Game`, `Flow`, stages, save slots, input, clock |
 | `debug` | overlay, key help, slot menu (developer tools, not part of the game) |
-| `platform` | Win32 window, display modes and Alt+Enter, presenter, audio output |
+| `platform` | Win32 window, display modes and Alt+Enter, picture output, audio output |
 | `autopilot` | the route (`route`, goals read from text files), the pilot that chooses the buttons for the next frame from what it sees (`pilot`), its path search on the collision grid (`pathfind`) and the map picture for routes (`map_picture`), the run with its limits and findings (`autopilot`), the state dump (`report`) and the viewing window (`showcase`) |
 
 ## Scenes
@@ -73,7 +73,7 @@ What a scene leaves for the next one (the original cleans up nothing, the next s
 keys (window) -> KeyMap -> pad bits -> Flow::step -> current Scene::step
                                               |            |
                                    next_scene() on exit    v
-                                                        PpuState -> ppu_render -> Image -> Presenter -> screen
+                                                        PpuState -> ppu_render -> Image -> Window -> screen
                                                         sounds,  -> SoundSink (GameAudio) -> sound driver port
                                                         song           one logic step of sound
                                                                        -> SampleBuffer ==> audio out (own thread)
@@ -165,8 +165,8 @@ small centred panel with tabs on top (Spielstände with the nine slots and previ
 and with cheats on also Cheats and Developer) into an `Image` with alpha, with the system font (`re::SystemFont` from anvil, scaled with the HUD/UI size).
 `game/menu_ui` glues it to the game: it reads the keys before `Game::update`, applies changed settings (display
 mode, borders, integer scale, widescreen, HUD position, UI size, menu key, developer switches) and writes them to
-`launcher.ini` and `evermore.ini`, and hands the layer to `Window::present(image, overlay)`, which blends it in the
-presenter (Direct3D shader, GDI and software reference alike). The game keeps owning the open/closed state and the
+`launcher.ini` and `evermore.ini`, and hands the layer to `Window::present(image, overlay)`, which blends it in
+software (`compose`), the same for Direct3D 9 and GDI. The game keeps owning the open/closed state and the
 slots. The teleporter (`game/teleport`) leaves the running map through the original's CHANGE_MAP ($8CDF5A), so the
 scripts of the target map start as on a normal way in; a jumped run keeps its developer slots in memory only. Texts go through `menu_label` (English table, the start of the language interface); other ROM languages are
 not extracted yet.

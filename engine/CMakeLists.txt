@@ -65,7 +65,6 @@ add_library(evermore_engine STATIC
   menu/ring_rom.cpp menu/ring_rom.h menu/ring_lists.cpp menu/ring_lists.h menu/ring_title.cpp menu/ring_title.h
   menu/ring_geometry.cpp menu/ring_geometry.h menu/ring.cpp menu/ring_input.cpp menu/ring.h text/number.h
   platform/display.cpp platform/display.h platform/os.h platform/settings_file.h
-  platform/presenter.h
   platform/window.h platform/window_common.cpp
   platform/win32_util.h platform/util.cpp
   debug/debug_text.cpp debug/debug_text.h
@@ -101,8 +100,7 @@ target_include_directories(evermore_engine PUBLIC ${CMAKE_CURRENT_SOURCE_DIR} ${
 target_link_libraries(evermore_engine PUBLIC anvil::core anvil::text)  # re/menu.h, re/system_font.h
 if(WIN32)
   target_sources(evermore_engine PRIVATE
-    platform/win32_util.cpp platform/window.cpp
-    platform/presenter_d3d9.cpp platform/presenter_d3d9.h platform/presenter_gdi.cpp platform/presenter_gdi.h)
+    platform/win32_util.cpp platform/window.cpp)
 else()
   # macOS and Linux: anvil::sdl (Fenster, Ton, Tasten) statt Win32 und Direct3D 9.
   target_sources(evermore_engine PRIVATE platform/util_posix.cpp platform/window_sdl.cpp)

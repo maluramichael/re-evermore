@@ -58,7 +58,7 @@ struct Rig {
         start.exe_dir = exe_dir;
         if (adjust) adjust(start);
         menu = std::make_unique<MenuUi>(*game, *window, start);
-        window->present(game->picture(menu->wide_spec()));  // legt den Presenter an
+        window->present(game->picture(menu->wide_spec()));  // the window chooses its renderer
     }
 
     void tick() const {

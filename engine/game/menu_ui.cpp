@@ -127,7 +127,7 @@ bool MenuUi::pressed(const debug::KeyDown& keys, int vk) {
     return edge;
 }
 
-// Der Presenter kann wechseln (Rückfall auf GDI, Gerät verloren): jedes Mal neu lesen, nie aus der Option.
+// The window can go over to GDI while it runs: read it every time, never from the option.
 void MenuUi::show_renderer() {
     menu_.settings().set("renderer", debug::renderer_choice(window_.renderer()));
 }

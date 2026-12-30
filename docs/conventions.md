@@ -7,7 +7,7 @@ Set on 2026-12-06: the code is to be as clean as possible and follow the usual r
 - Dependencies go from top to bottom only ([architecture.md](architecture.md), "Layers"). No cycles, and `core`, `codec` and `world` never reach back to windows, graphics or scenes.
 - Game logic, script VM, characters and menus hold state with meaning (map, camera, character at x/y with animation frame, window, cursor). Only the SNES output turns that into `PpuState` (VRAM, OAM, CGRAM, registers). Game logic never touches VRAM, OAM or registers ([plan.md](plan.md), "Path to an engine of its own").
 - What only serves byte equality with the original (register leftovers, ring buffer remains, the order of writes) belongs to the SNES output and is commented as such there.
-- The graphics layer can be exchanged: window and scenes know only the `Presenter` interface.
+- The graphics layer can be exchanged: the scenes know only `Window::present`.
 - Data at run time: no ROM code runs. VMs and scenes read bytecode (event scripts, animation scripts) and large tables (metasprites, songs) through a data view (today the checked ROM image in memory, later an own data file, M1b). This view is the only place that knows where the bytes come from. Small data (palettes, window patterns, fonts) is fetched into structures of our own by the extraction beforehand.
 - One task per file and per function. Guide values: a function up to 60 lines, a file up to 800 lines. Whoever goes beyond them gives a reason or splits.
 - No duplicate code: shared helpers (reading bytes, converting ROM addresses, BGR555) live once in `core` or `codec`.

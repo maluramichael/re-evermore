@@ -9,6 +9,7 @@
 
 #include "check.h"
 #include "core/background.h"
+#include "display_switch.h"  // anvil, win32/
 #include "platform/window.h"
 
 using namespace evermore;
@@ -19,10 +20,23 @@ namespace {
 
 constexpr LPARAM kAlt = 1 << 29, kHeld = 1 << 30;
 
+// The display mode asked for last, 0 x 0: that of the desktop. A test never changes the real one.
+Size& asked_mode() {
+    static Size mode;
+    return mode;
+}
+
+LONG only_note_the_mode(const wchar_t*, DEVMODEW* mode, DWORD) {
+    asked_mode() = mode ? Size{static_cast<int>(mode->dmPelsWidth), static_cast<int>(mode->dmPelsHeight)} : Size{};
+    return DISP_CHANGE_SUCCESSFUL;
+}
+
 void on_own_desktop(bool background, const std::function<void()>& body) {
     const HDESK desktop = CreateDesktopW(L"evermore_test", nullptr, nullptr, 0, GENERIC_ALL, nullptr);
     if (!desktop) return skip("no desktop of its own (error " + std::to_string(GetLastError()) + ")");
     const bool before = background_mode();
+    const auto display_switch = re::win32::exchange_display_switch(only_note_the_mode);
+    asked_mode() = {};
     std::string error;
     std::thread([&] {
         if (!SetThreadDesktop(desktop)) {
@@ -36,6 +50,7 @@ void on_own_desktop(bool background, const std::function<void()>& body) {
             error = e.what();
         }
     }).join();
+    re::win32::exchange_display_switch(display_switch);
     set_background_mode(before);
     CloseDesktop(desktop);
     check(error.empty(), "no error on the desktop of its own " + error);
@@ -141,11 +156,14 @@ EVERMORE_TEST(window_shown_alt_enter_covers_the_monitor_and_comes_back) {
         check(w.mode() == DisplayMode::Window && w.toggles() == 2 && same(outer(w), before), "back to where it was");
         check(has_area(w, 512, 448) && picture_fills_the_window(w), "with the old client area");
 
-        // GDI has no exclusive full screen: the choice is kept, the window looks borderless.
         w.set_mode(DisplayMode::Exclusive);
+        const RECT whole = monitor(w);
+        check(asked_mode().w == whole.right - whole.left && asked_mode().h == whole.bottom - whole.top,
+              "exclusive keeps the resolution of the desktop");
         check(w.mode() == DisplayMode::Exclusive && same(outer(w), monitor(w)), "exclusive covers the monitor");
         w.set_mode(DisplayMode::Window);
         check(w.mode() == DisplayMode::Window && same(outer(w), before), "and comes back");
+        check(asked_mode().w == 0, "the desktop has its own mode again");
         check((GetWindowLongW(w.hwnd(), GWL_EXSTYLE) & WS_EX_TOPMOST) == 0, "not above all other windows");
     });
 }

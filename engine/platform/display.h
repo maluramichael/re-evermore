@@ -1,7 +1,7 @@
 #pragma once
 // Anzeige-Rechnung ohne Windows-Header: Skalierung (HANDBUCH.md Abschnitt 5), Bildlage, Maus zurück, Ränder
 // (Abschnitt 6). Reine Funktionen, getestet in
-// tests/test_window.cpp; der Direct3D-11-Pfad (presenter) und die Software-Referenz zeichnen nach denselben Zahlen.
+// tests/test_window.cpp; das Fenster zeigt das Bild aus compose.
 #include <cstdint>
 
 #include "gfx/image.h"

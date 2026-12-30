@@ -14,7 +14,9 @@ add_executable(evermore_test main.cpp check.h support.cpp support.h test_core.cp
 # Fenster- und Prozesstests von test_window.cpp und test_app.cpp brauchen Win32 (Fensternachrichten, Dialoge,
 # CreateProcess). Elsewhere the built programs are tried by test_launcher_program.cpp.
 if(WIN32)
-  target_sources(evermore_test PRIVATE test_window.cpp test_window_shown.cpp test_app.cpp)
+  target_sources(evermore_test PRIVATE test_window.cpp test_window_shown.cpp test_window_device.cpp test_app.cpp)
+  # Its seams for tests: a lost Direct3D 9 device, the display mode of the exclusive full screen.
+  target_include_directories(evermore_test PRIVATE ${anvil_SOURCE_DIR}/win32)
 else()
   target_sources(evermore_test PRIVATE test_window_sdl.cpp test_launcher_program.cpp)
   # It starts both, looked for beside the test: CMAKE_RUNTIME_OUTPUT_DIRECTORY (tools/build-mac.sh).

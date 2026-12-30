@@ -1,7 +1,7 @@
 #pragma once
 // The game's window, a thin class on re::Window of anvil: Win32 in window.cpp, SDL (macOS, Linux) in window_sdl.cpp.
-// anvil has the window, background mode, full screen and the messages; here are the picture (platform/presenter with
-// Direct3D 9 or GDI on Windows, platform/display.h, compose, elsewhere), the key state the game reads and posted keys.
+// anvil has the window, background mode, full screen and the messages; here are the picture (platform/display.h,
+// compose; on Windows shown with Direct3D 9 or GDI), the key state the game reads and posted keys.
 #include <array>
 #include <memory>
 #include <optional>
@@ -13,9 +13,13 @@
 #include "platform/os.h"
 #include "re/window.h"
 
-namespace evermore {
+#ifdef _WIN32
+namespace re::win32 {
+class D3d9Presenter;
+}
+#endif
 
-class Presenter;
+namespace evermore {
 
 struct WindowOptions {
     std::wstring title = L"re-evermore";
@@ -29,7 +33,7 @@ struct WindowOptions {
     bool allow_crop = false;
     DisplayMode fullscreen = DisplayMode::Borderless;  // Ziel von Alt+Enter
     DisplayMode start_mode = DisplayMode::Window;
-    std::string renderer = "auto";  // Name für make_presenter (platform/presenter.h)
+    std::string renderer = "auto";  // "gdi", else Direct3D 9 and GDI where there is none; only Windows
     // Nur für unsichtbare Testfenster: Moduswechsel auch im Hintergrundmodus anwenden (unsichtbar, kein exklusives
     // Vollbild, das wird dann randlos durchgespielt).
     bool test_modes = false;
@@ -100,12 +104,12 @@ private:
     std::array<bool, 256> keys_{};  // Windows: from the events of the window; SDL: keys set by post_key
     std::unique_ptr<re::Window> window_;
 #ifdef _WIN32
-    void create_presenter();
+    void open_renderer();
+    void show(const Image& picture);
     void take_keys();
-    std::unique_ptr<Presenter> presenter_;  // after window_: goes first and leaves an exclusive full screen
-#else
-    Image last_;  // the window picture shown last (read_back)
+    std::unique_ptr<re::win32::D3d9Presenter> d3d9_;  // after window_: goes first. nullptr: GDI
 #endif
+    Image shown_;  // the window picture shown last
 };
 
 }  // namespace evermore

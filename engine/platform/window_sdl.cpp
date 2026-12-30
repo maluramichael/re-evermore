@@ -1,6 +1,6 @@
 // Das Fenster der Engine auf macOS: ein dünner Adapter auf re::sdl::Window (anvil::sdl: SDL2, Tasten,
 // Alt/Option/Cmd+Enter, Hintergrundmodus). Skalieren, Ränder und das Menü darüber rechnet die Engine selbst
-// (platform/display.h, compose), wie der GDI-Presenter unter Windows; anvil bekommt ein fertiges Bild in Fenstergröße
+// (platform/display.h, compose), wie unter Windows; anvil bekommt ein fertiges Bild in Fenstergröße
 // und zeigt es 1:1. So gelten dieselben Regeln für Faktor, Ränder und Breitbild wie unter Windows (HANDBUCH.md
 // Abschnitte 4 bis 7).
 #include <SDL.h>
@@ -77,14 +77,14 @@ void Window::redraw() {
     if (cw <= 0 || ch <= 0) return;  // minimiert: nichts zu zeichnen
     const float s = display_scale(cw, ch, image_.width, image_.height, options_.integer_scale, options_.allow_crop);
     rect_ = display_rect(cw, ch, image_.width, image_.height, s);
-    last_ = compose(image_, cw, ch, rect_, options_.border, overlay_.width > 0 ? &overlay_ : nullptr);
-    draw_performance(last_, &performance_);
-    window_->present(last_.pixels.data(), last_.width, last_.height);
+    shown_ = compose(image_, cw, ch, rect_, options_.border, overlay_.width > 0 ? &overlay_ : nullptr);
+    draw_performance(shown_, &performance_);
+    window_->present(shown_.pixels.data(), shown_.width, shown_.height);
 }
 
 bool Window::read_back(Image& out) {
-    if (last_.width <= 0) return false;
-    out = last_;
+    if (shown_.width <= 0) return false;
+    out = shown_;
     return true;
 }
 

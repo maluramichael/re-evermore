@@ -1,14 +1,12 @@
 // The game's window on Windows: a thin adapter on re::win32::Window (anvil::win32: window, background mode, full
-// screen, keys). Here is what only this game needs: the presenter (Direct3D 9 or GDI), the key state the game reads and
-// posted keys.
+// screen, keys) and re::win32::D3d9Presenter. Here is what only this game needs: which of the two shows the picture,
+// the key state the game reads and posted keys.
 #include "platform/window.h"
-
-#include <exception>
 
 #include "core/background.h"
 #include "core/log_line.h"
 #include "core/utf8.h"
-#include "platform/presenter.h"
+#include "re/win32/present_d3d9.h"
 
 namespace evermore {
 namespace {
@@ -22,6 +20,14 @@ Size start_size(const WindowOptions& options) {
     if (options.client_w > 0 && options.client_h > 0) return {options.client_w, options.client_h};
     const int k = re::Window::fitting_scale(kSnesWidth, kSnesHeight, kBackgroundEnv);
     return {kSnesWidth * k, kSnesHeight * k};
+}
+
+Size monitor_size(HWND window) {
+    MONITORINFO info = {};
+    info.cbSize = sizeof(info);
+    GetMonitorInfoW(MonitorFromWindow(window, MONITOR_DEFAULTTONEAREST), &info);
+    const RECT& r = info.rcMonitor;
+    return {static_cast<int>(r.right - r.left), static_cast<int>(r.bottom - r.top)};
 }
 
 // Outer rectangle of a spectator window without one of its own: where a normal window would open.
@@ -47,9 +53,7 @@ Window::Window(const WindowOptions& options) : options_(options) {
     // Somebody watches a spectator window: background mode does not send it off the screen (no variable has this name).
     o.background_env = options.spectator ? "" : kBackgroundEnv;
     o.visible = options.visible;
-    // pump() switches: Direct3D has to leave its exclusive full screen before the window gets its frame back.
-    o.alt_enter_switches = false;
-    o.renderer_exclusive = true;
+    o.alt_enter_switches = false;  // pump() switches
     o.events = true;
     o.oversize = true;  // 4K recordings on a smaller monitor
     window_ = std::make_unique<re::Window>(narrow(options.title), size.w, size.h, o);
@@ -68,7 +72,8 @@ void Window::close() {
 }
 
 std::string Window::renderer() const {
-    return presenter_ ? presenter_->name() : "none";
+    if (shown_.width <= 0) return "none";
+    return d3d9_ ? "Direct3D 9" : "GDI";
 }
 
 bool Window::modes_allowed() const {
@@ -78,11 +83,13 @@ bool Window::modes_allowed() const {
 
 void Window::set_mode(DisplayMode mode) {
     if (mode == mode_ || !modes_allowed()) return;
-    // Exclusive needs the device; a test plays it through as borderless.
-    if (mode == DisplayMode::Exclusive && (background_mode() || !presenter_)) mode = DisplayMode::Borderless;
-    if (mode_ == DisplayMode::Exclusive) presenter_->set_exclusive(false);
+    if (mode == DisplayMode::Exclusive && background_mode()) mode = DisplayMode::Borderless;  // a test plays it through
+    if (mode == DisplayMode::Exclusive) {
+        // The picture is scaled to the desktop, the monitor does not switch its resolution.
+        const Size desktop = monitor_size(hwnd());
+        window_->set_exclusive_size(desktop.w, desktop.h);
+    }
     window_->set_mode(anvil_mode(mode));
-    if (mode == DisplayMode::Exclusive) presenter_->set_exclusive(true);
     mode_ = mode;
     redraw();
 }
@@ -91,16 +98,26 @@ Size Window::client_size() const {
     return {window_->width(), window_->height()};
 }
 
-void Window::create_presenter() {
-    try {
-        presenter_ = make_presenter(options_.renderer, hwnd());
-    } catch (const std::exception& e) {
-        log_line(std::string("Anzeige: GDI, weil ") + e.what());
-        presenter_ = make_presenter("gdi", hwnd());
+void Window::open_renderer() {
+    if (options_.renderer != "gdi") {
+        re::win32::D3d9PresentOptions o;
+        o.vsync = !options_.spectator && !background_mode();
+        d3d9_ = std::make_unique<re::win32::D3d9Presenter>(hwnd(), o);  // logs the graphics card or why there is none
+        if (!d3d9_->ok()) d3d9_.reset();
     }
-    presenter_->set_vsync(!options_.spectator);
-    presenter_->set_performance(&performance_);
-    log_line("Anzeige: " + presenter_->describe());
+    if (!d3d9_) log_line("Picture: GDI");
+    window_->set_paint([this] { redraw(); });  // before the first picture the window is black
+}
+
+// Direct3D 9 shows nothing while its device is lost and goes on by itself. After an error that waiting does not cure,
+// GDI takes over.
+void Window::show(const Image& picture) {
+    if (d3d9_) {
+        if (d3d9_->present(picture.pixels.data(), picture.width, picture.height) || d3d9_->ok()) return;
+        d3d9_.reset();
+        log_line("Picture: GDI");
+    }
+    window_->present(picture.pixels.data(), picture.width, picture.height);
 }
 
 void Window::redraw() {
@@ -109,21 +126,25 @@ void Window::redraw() {
     if (w <= 0 || h <= 0) return;  // a tile smaller than its frame
     const float s = display_scale(w, h, image_.width, image_.height, options_.integer_scale, options_.allow_crop);
     rect_ = display_rect(w, h, image_.width, image_.height, s);
-    if (!presenter_) {
-        create_presenter();
-        window_->set_paint([this] { redraw(); });  // before the first picture the window is black
-    }
-    const Image* const overlay = overlay_.width > 0 ? &overlay_ : nullptr;
-    if (presenter_->draw(image_, w, h, rect_, options_.border, overlay) || !presenter_->lost()) return;
-    log_line("Anzeige: Gerät verloren, lege es neu an");
-    presenter_.reset();
-    create_presenter();
-    if (mode_ == DisplayMode::Exclusive && !presenter_->set_exclusive(true)) mode_ = DisplayMode::Borderless;
-    presenter_->draw(image_, w, h, rect_, options_.border, overlay);
+    if (shown_.width <= 0) open_renderer();
+    // Made in software (display.h), so that Direct3D 9, GDI and the tests show the same pixels.
+    shown_ = compose(image_, w, h, rect_, options_.border, overlay_.width > 0 ? &overlay_ : nullptr);
+    draw_performance(shown_, &performance_);
+    show(shown_);
 }
 
 bool Window::read_back(Image& out) {
-    return presenter_ && presenter_->read_back(out);
+    if (!d3d9_) {
+        if (shown_.width <= 0) return false;
+        out = shown_;
+        return true;
+    }
+    int w = 0, h = 0;
+    std::vector<std::uint32_t> pixels;
+    if (!d3d9_->read_back(&pixels, &w, &h)) return false;
+    out = Image(w, h);
+    out.pixels = std::move(pixels);
+    return true;
 }
 
 bool Window::key_down(int vk) const {
