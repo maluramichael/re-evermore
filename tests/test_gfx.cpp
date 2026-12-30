@@ -172,16 +172,14 @@ EVERMORE_TEST(gfx_regs_text) {
 
 EVERMORE_TEST(gfx_png_roundtrip) {
     Image img(3, 2);
-    img.at(0, 0) = 0xFF123456u;
-    img.at(2, 1) = 0xFFFFFFFFu;
+    img.pixels = {0xFF123456u, 0xFF000000u, 0xFFFF0000u, 0xFF00FF00u, 0xFF0000FFu, 0xFFFFFFFFu};
     wchar_t tmp[MAX_PATH] = {};
     GetTempPathW(MAX_PATH, tmp);
     const std::wstring path = std::wstring(tmp) + L"evermore_test_png.png";
     Image back;
     std::string err;
-    check(save_png(img, path) && load_png(path, back, err), "PNG schreiben und lesen (WIC) " + err);
-    check(back.width == 3 && back.height == 2 && back.at(0, 0) == 0xFF123456u && back.at(2, 1) == 0xFFFFFFFFu &&
-              back.at(1, 0) == 0xFF000000u,
-          "PNG pixelgleich");
+    check(save_png(img, path) && load_png(path, back, err), "PNG write and read " + err);
+    check(back.width == img.width && back.height == img.height && back.pixels == img.pixels,
+          "PNG round trip keeps every pixel, alpha included");
     DeleteFileW(path.c_str());
 }
