@@ -33,6 +33,10 @@ float display_scale(int screen_w, int screen_h, int virt_w, int virt_h, bool int
 // negativ werden, dann fallen die Ränder des Bildes weg).
 Rect display_rect(int screen_w, int screen_h, int virt_w, int virt_h, float scale);
 
+// Width of the widescreen picture: what a window of this size shows at the scale of the 256 x 224 picture, never less
+// than 256.
+int wide_picture_width(int screen_w, int screen_h, bool integer, bool allow_crop);
+
 // Bildschirmpunkt zurück auf die virtuelle Fläche (für Maus und Tests); false außerhalb des Bildes.
 bool to_virtual(const Rect& r, int virt_w, int virt_h, int sx, int sy, int& vx, int& vy);
 

@@ -12,9 +12,7 @@ ShowPlan show_plan(bool visible, bool background, bool spectator) {
 
 int Window::wide_width() const {
     const Size cs = client_size();
-    if (cs.w <= 0 || cs.h <= 0) return kSnesWidth;
-    const float s = display_scale(cs.w, cs.h, kSnesWidth, kSnesHeight, options_.integer_scale, options_.allow_crop);
-    return s > 0 ? std::max(kSnesWidth, static_cast<int>(static_cast<float>(cs.w) / s)) : kSnesWidth;
+    return wide_picture_width(cs.w, cs.h, options_.integer_scale, options_.allow_crop);
 }
 
 void Window::set_border(BorderMode border) {

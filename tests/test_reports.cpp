@@ -11,6 +11,9 @@
 #include <vector>
 
 #include "check.h"
+#include "gfx/ppu.h"
+#include "gfx/wide_layout.h"
+#include "platform/display.h"
 #include "re/launcher/system.h"
 #include "rom/rom_check.h"
 #include "support.h"
@@ -99,4 +102,52 @@ EVERMORE_TEST(report_other_edition_start_ends_cleanly) {
             check(has(line, "no-evermore.sfc"), "the message names the file: " + line);
     std::error_code ec;
     fs::remove_all(folder, ec);
+}
+
+namespace {
+
+// The shown picture lies in the window, keeps its shape, and the mouse reaches its corners and middle.
+void check_picture(int screen_w, int screen_h, int virt_w, bool integer) {
+    const int virt_h = kSnesHeight;
+    // The game's window never crops (WindowOptions::allow_crop).
+    const float scale = display_scale(screen_w, screen_h, virt_w, virt_h, integer, false);
+    const Rect r = display_rect(screen_w, screen_h, virt_w, virt_h, scale);
+    const std::string where = std::to_string(screen_w) + "x" + std::to_string(screen_h) + " picture " +
+                              std::to_string(virt_w) + (integer ? " whole factor" : " any factor") + ": ";
+    check(r.x >= 0 && r.y >= 0 && r.x + r.w <= screen_w && r.y + r.h <= screen_h, where + "inside the window");
+    check(std::abs(static_cast<long long>(r.w) * virt_h - static_cast<long long>(r.h) * virt_w) <=
+              std::max(virt_w, virt_h),
+          where + "keeps its shape");
+    check(r.h * 4 >= screen_h * 3, where + "uses at least three quarters of the height");
+    check(std::abs((screen_w - r.w) / 2 - r.x) <= 1 && std::abs((screen_h - r.h) / 2 - r.y) <= 1, where + "centred");
+
+    const auto maps = [&](int sx, int sy, int vx, int vy) {
+        int got_x = -1, got_y = -1;
+        check(to_virtual(r, virt_w, virt_h, sx, sy, got_x, got_y) && std::abs(got_x - vx) <= 1 &&
+                  std::abs(got_y - vy) <= 1,
+              where + "screen " + std::to_string(sx) + "," + std::to_string(sy) + " is " + std::to_string(vx) + "," +
+                  std::to_string(vy) + ", got " + std::to_string(got_x) + "," + std::to_string(got_y));
+    };
+    const int right = r.x + r.w - 1, bottom = r.y + r.h - 1;
+    maps(r.x, r.y, 0, 0);
+    maps(right, r.y, virt_w - 1, 0);
+    maps(r.x, bottom, 0, virt_h - 1);
+    maps(right, bottom, virt_w - 1, virt_h - 1);
+    maps(r.x + r.w / 2, r.y + r.h / 2, virt_w / 2, virt_h / 2);
+    int x = 0, y = 0;
+    check(!to_virtual(r, virt_w, virt_h, r.x - 1, r.y, x, y) && !to_virtual(r, virt_w, virt_h, r.x + r.w, r.y, x, y),
+          where + "nothing beside the picture");
+}
+
+}  // namespace
+
+EVERMORE_TEST(report_wide_screen) {
+    // Two ultrawide screens, each full screen and as a maximized window (title bar and taskbar taken off).
+    for (const Size screen : {Size{3440, 1440}, Size{5120, 1440}, Size{3440, 1377}, Size{5120, 1377}})
+        for (const bool integer : {true, false}) {
+            const int wide = wide_picture_width(screen.w, screen.h, integer, false);
+            // These screens are wider than 16:9, so the widescreen picture is too.
+            check(wide > kWide16By9, "widescreen picture " + std::to_string(wide));
+            for (const int virt_w : {kSnesWidth, kWide16By9, wide}) check_picture(screen.w, screen.h, virt_w, integer);
+        }
 }

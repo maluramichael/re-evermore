@@ -4,6 +4,8 @@
 #include <cmath>
 #include <vector>
 
+#include "gfx/ppu.h"
+
 namespace evermore {
 
 float display_scale(int screen_w, int screen_h, int virt_w, int virt_h, bool integer, bool allow_crop,
@@ -29,6 +31,12 @@ Rect display_rect(int screen_w, int screen_h, int virt_w, int virt_h, float scal
     r.x = static_cast<int>(std::floor((screen_w - r.w) / 2.0));
     r.y = static_cast<int>(std::floor((screen_h - r.h) / 2.0));
     return r;
+}
+
+int wide_picture_width(int screen_w, int screen_h, bool integer, bool allow_crop) {
+    if (screen_w <= 0 || screen_h <= 0) return kSnesWidth;
+    const float s = display_scale(screen_w, screen_h, kSnesWidth, kSnesHeight, integer, allow_crop);
+    return std::max(kSnesWidth, static_cast<int>(static_cast<float>(screen_w) / s));
 }
 
 bool to_virtual(const Rect& r, int virt_w, int virt_h, int sx, int sy, int& vx, int& vy) {
