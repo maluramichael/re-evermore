@@ -3,7 +3,9 @@
 // kinds that cannot happen here.
 #include "os_compat.h"
 
+#include <algorithm>
 #include <cstdint>
+#include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <sstream>
@@ -30,7 +32,8 @@ constexpr const char* kEngine = "evermore.exe";
 #else
 constexpr const char* kEngine = "evermore";
 #endif
-constexpr int kUnknownRom = 2;  // exit code of the engine (app/main.cpp)
+constexpr int kUnknownRom = 2;   // exit code of the engine (app/main.cpp)
+constexpr bool kNoCrop = false;  // the game's window never crops (WindowOptions::allow_crop)
 
 std::vector<std::uint8_t> made_up_rom(std::size_t size) {
     std::vector<std::uint8_t> data(size);
@@ -56,7 +59,7 @@ EVERMORE_TEST(report_other_edition) {
     RomCheck other;
     other.status = RomStatus::Unsupported;
     other.name = "Secret of Evermore (USA)";
-    RomCheck missing;
+    const RomCheck missing;
 
     for (const RomCheck& c : {unknown, other, missing}) {
         const std::string message = rom_refusal(c, "games/my rom.sfc");
@@ -74,36 +77,34 @@ EVERMORE_TEST(report_other_edition) {
     check(with_header.copier_header && with_header.sha1 == unknown.sha1, "copier header ignored");
 }
 
-// The built program with a file that is no ROM: one message with its name, then a clean end.
+// The built program with a file that is no ROM: one message with its name, then a clean end. It runs where it is built,
+// beside the test, so it finds what it needs there; its log is written beside it.
 EVERMORE_TEST(report_other_edition_start_ends_cleanly) {
-    namespace fs = std::filesystem;
-    const fs::path folder = fs::path(evermore::test::exe_dir()) / "report-other-edition";
-    fs::remove_all(folder);
-    fs::create_directories(folder);
-    fs::copy_file(fs::path(evermore::test::exe_dir()) / kEngine, folder / kEngine);
+    const std::filesystem::path bin = evermore::test::exe_dir();
+    const std::filesystem::path rom = bin / "report-no-evermore.sfc";
     const std::vector<std::uint8_t> data = made_up_rom(4096);
-    std::ofstream(folder / "no-evermore.sfc", std::ios::binary)
+    std::ofstream(rom, std::ios::binary)
         .write(reinterpret_cast<const char*>(data.data()), static_cast<std::streamsize>(data.size()));
 
     re::launcher::Run start;
-    start.exe = (folder / kEngine).string();
-    start.args = {"-background", "-rom", (folder / "no-evermore.sfc").string(), "-check"};
+    start.exe = (bin / kEngine).u8string();
+    start.args = {"-background", "-rom", rom.u8string(), "-check"};
     start.capture = true;
     start.timeout_ms = 90000;  // a guard against a hang, not a measure of speed
     const re::launcher::RunResult result = re::launcher::run(start);
     check(result.started && !result.timed_out && result.exit_code == kUnknownRom,
           "ends with exit code 2, is " + std::to_string(result.exit_code) + " " + result.error);
     std::vector<std::uint8_t> log;
-    evermore::test::read_file(folder / "evermore.log", log);
+    evermore::test::read_file(bin / "evermore.log", log);
     const std::string text(log.begin(), log.end());
     // The message of the dialog is the log line that says what the engine needs.
     check(count(text, "re-evermore needs") == 1, "one message: " + text);
     std::istringstream lines(text);
     for (std::string line; std::getline(lines, line);)
         if (has(line, "re-evermore needs"))
-            check(has(line, "no-evermore.sfc"), "the message names the file: " + line);
+            check(has(line, "report-no-evermore.sfc"), "the message names the file: " + line);
     std::error_code ec;
-    fs::remove_all(folder, ec);
+    std::filesystem::remove(rom, ec);
 }
 
 namespace {
@@ -111,8 +112,7 @@ namespace {
 // The shown picture lies in the window, keeps its shape, and the mouse reaches its corners and middle.
 void check_picture(int screen_w, int screen_h, int virt_w, bool integer) {
     const int virt_h = kSnesHeight;
-    // The game's window never crops (WindowOptions::allow_crop).
-    const float scale = display_scale(screen_w, screen_h, virt_w, virt_h, integer, false);
+    const float scale = display_scale(screen_w, screen_h, virt_w, virt_h, integer, kNoCrop);
     const Rect r = display_rect(screen_w, screen_h, virt_w, virt_h, scale);
     const std::string where = std::to_string(screen_w) + "x" + std::to_string(screen_h) + " picture " +
                               std::to_string(virt_w) + (integer ? " whole factor" : " any factor") + ": ";
@@ -147,7 +147,7 @@ EVERMORE_TEST(report_wide_screen) {
     // Two ultrawide screens, each full screen and as a maximized window (title bar and taskbar taken off).
     for (const Size screen : {Size{3440, 1440}, Size{5120, 1440}, Size{3440, 1377}, Size{5120, 1377}})
         for (const bool integer : {true, false}) {
-            const int wide = wide_picture_width(screen.w, screen.h, integer, false);
+            const int wide = wide_picture_width(screen.w, screen.h, integer, kNoCrop);
             // These screens are wider than 16:9, so the widescreen picture is too.
             check(wide > kWide16By9, "widescreen picture " + std::to_string(wide));
             for (const int virt_w : {kSnesWidth, kWide16By9, wide}) check_picture(screen.w, screen.h, virt_w, integer);

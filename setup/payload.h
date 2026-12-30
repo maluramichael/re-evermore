@@ -10,8 +10,7 @@ namespace evermore {
 inline constexpr wchar_t kExeName[] = L"re-evermore.exe";
 inline constexpr wchar_t kLauncherName[] = L"re-evermore-launcher.exe";
 
-inline constexpr std::pair<int, const wchar_t*> kPrograms[] = {{IDR_PAYLOAD, kExeName},
-                                                               {IDR_LAUNCHER, kLauncherName}};
+inline constexpr std::pair<int, const wchar_t*> kPrograms[] = {{IDR_PAYLOAD, kExeName}, {IDR_LAUNCHER, kLauncherName}};
 // Licence texts beside the program: Apache-2.0 with NOTICE, and those of the code of others (THIRD_PARTY.md).
 inline constexpr std::pair<int, const wchar_t*> kTexts[] = {{IDR_LICENSE, L"LICENSE.txt"},
                                                             {IDR_NOTICE, L"NOTICE.txt"},
