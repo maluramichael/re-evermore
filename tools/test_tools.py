@@ -12,6 +12,7 @@ import re
 import struct
 import subprocess
 import sys
+import tarfile
 import tempfile
 import time
 import unittest
@@ -26,6 +27,7 @@ import build_setup
 import check
 import check_names
 import desktop_link
+import linux_package
 import machine
 import release
 
@@ -144,6 +146,23 @@ class Portable(unittest.TestCase):
         self.assertEqual(sorted(names), [f"re-evermore/{name}" for name in sorted((
             "re-evermore.exe", "re-evermore-launcher.exe", "LICENSE.txt", "NOTICE.txt", "LICENSE-third-party.txt",
             "LICENSE-font.txt", "README.txt"))])
+
+
+class LinuxArchive(unittest.TestCase):
+    def test_exactly_the_two_programs_the_licences_and_a_readme(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            made = [f"stage/{name}" for name in (*linux_package.PROGRAMS.values(), linux_package.SDL_LICENSE)]
+            made += [f"repo/{file[0] if isinstance(file, tuple) else file}" for file in linux_package.FILES]
+            for path in made:
+                (root / path).parent.mkdir(parents=True, exist_ok=True)
+                (root / path).write_text(path, encoding="utf-8")
+            linux_package.pack(root / "stage", root / "repo", root / "out.tar.gz")
+            with tarfile.open(root / "out.tar.gz") as packed:
+                names = packed.getnames()
+        self.assertEqual(sorted(names), ["re-evermore", *(f"re-evermore/{name}" for name in sorted((
+            "evermore", "re-evermore-launcher", "LICENSE.txt", "NOTICE.txt", "LICENSE-third-party.txt",
+            "LICENSE-font.txt", "SDL2-LICENSE.txt", "README.txt")))])
 
 
 class Try(unittest.TestCase):

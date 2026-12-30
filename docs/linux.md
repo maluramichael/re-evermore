@@ -1,6 +1,27 @@
 # Linux build (native, SDL2)
 
-The engine and its launcher build natively on Linux with clang or gcc and SDL2, without Wine or another compatibility layer. Linux uses the same POSIX and SDL2 platform parts as macOS ([macos.md](macos.md)); only the menu font (FreeType and fontconfig) and PNG (libpng) are its own. There is no download yet, you build it yourself.
+The engine and its launcher build natively on Linux with clang or gcc and SDL2, without Wine or another compatibility layer. Linux uses the same POSIX and SDL2 platform parts as macOS ([macos.md](macos.md)); only the menu font (FreeType and fontconfig) and PNG (libpng) are its own.
+
+## Download
+
+A release carries `re-evermore-linux-x86_64.tar.gz` (from the first release after 0.9.0). It holds the game, the launcher, the licences and a `README.txt`, no game data.
+
+```
+mkdir -p ~/Games && tar xzf re-evermore-linux-x86_64.tar.gz -C ~/Games
+cp "Secret of Evermore (Europe).sfc" ~/Games/re-evermore/    # or choose it in the launcher
+~/Games/re-evermore/re-evermore-launcher
+```
+
+The system needs a 64-bit x86 processor, glibc 2.28 or newer (Debian 10, Ubuntu 20.04, Fedora 29, SteamOS 3), X11 or Wayland, a graphics driver with OpenGL, FreeType, fontconfig and libpng 1.6. A desktop system has all of them. SDL2 is built into the programs; to use another one set `SDL_DYNAMIC_API=<libSDL2-2.0.so.0>`. Browse in the launcher needs `zenity` or `kdialog`.
+
+On a Steam Deck unpack it in Desktop mode and add `re-evermore-launcher` to Steam as a non-Steam game, without Proton. Not tried on a real Steam Deck.
+
+`tools/linux_package.py` builds the archive and starts it on Debian 12 (needs Docker; on a Mac the tests in the container fail at copying programs on the mounted folder):
+
+```
+uv run --no-project python -I tools/linux_package.py build --version 1.2.3
+uv run --no-project python -I tools/linux_package.py try --data <folder with the ROM>
+```
 
 ## Build and start
 
@@ -53,4 +74,4 @@ Not tried: a real desktop with a graphics card, a real mouse, sound output, a ga
 
 ## Open
 
-- No setup, no package, no entry in the menu of the desktop.
+- No setup, no distribution package, no entry in the menu of the desktop.

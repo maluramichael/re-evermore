@@ -30,6 +30,7 @@ jobs:
       - run: python3 -I tools/test_shots.py
       - run: python3 -I tools/test_xp_check.py
       - run: python3 -I tools/test_anvil_bump.py
+      - run: python3 -I tools/test_linux_package.py
       - run: sudo apt-get update && sudo apt-get install -y libsdl2-dev libgl1-mesa-dev libfreetype-dev libfontconfig1-dev libpng-dev
       # One folder for all programs: the launcher starts the game beside it, the tests look for both beside them.
       - run: cmake -S . -B .local/build-linux -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ "-DCMAKE_RUNTIME_OUTPUT_DIRECTORY=$PWD/.local/bin-linux"
