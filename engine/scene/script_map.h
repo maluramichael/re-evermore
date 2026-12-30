@@ -32,6 +32,7 @@
 #include "scene/flight_snes.h"
 #include "scene/game_over.h"
 #include "scene/game_over_snes.h"
+#include "scene/map_handover.h"
 #include "scene/map_snes.h"
 #include "scene/name_entry_snes.h"
 #include "scene/page_snes.h"
@@ -46,16 +47,6 @@
 #include "world/room.h"
 
 namespace evermore {
-
-// Was eine Szene mit Karte der nächsten außer dem Spielzustand hinterlässt: die Karte, wie sie steht, die SNES-Ausgabe
-// samt ihren Resten und Warteschlangen, die Textanzeige und das zuletzt gezeigte Bild. Das Original räumt beim
-// Szenenwechsel nichts auf (ein im letzten Durchlauf geschlossenes Fenster ist erst nach dem nächsten NMI weg).
-struct MapHandover {
-    Field field;
-    MapSnes out;
-    TextScreen text;
-    PpuState shown;
-};
 
 // Prüfnaht vor den Figuren jedes Durchlaufs: das Original dreht den Zufall in der Leerlaufschleife weiter, so oft die
 // Rechenzeit reicht; Wege, Hund und Gegner hängen daran. Der Vergleich mit dem Orakel setzt ihn hier, das Spiel nie.
