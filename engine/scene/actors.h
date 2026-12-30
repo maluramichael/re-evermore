@@ -42,6 +42,7 @@ constexpr std::uint16_t kAnchorWaiting = 0x3D83;  // +$5E = $3DE1: angelegt, noc
 constexpr std::uint16_t kAnchorFree = 0x3D85;     // +$5E = $3DE3: frei
 constexpr std::uint16_t kChain = 0x3DDF, kWaiting = 0x3DE1, kFree = 0x3DE3;
 constexpr std::uint16_t kLastNpc = 0x0341;
+constexpr std::uint32_t kNpcRecords = 0x8EB55A;  // ROM: Zeiger je Figurennummer in Bank $8E
 constexpr std::uint16_t w(ActorWord f) {
     return static_cast<std::uint16_t>(f);
 }

@@ -38,7 +38,6 @@ constexpr std::uint16_t kLink86 = 0x86;       // $8FC4B1: Zeiger auf ein Wort, d
 constexpr std::uint16_t kStateGone = 0x0008;  // $8FB2C4: besiegt, nur noch von Haltern gebraucht
 
 // ROM
-constexpr std::uint32_t kNpcRecords = 0x8EB55A;  // Zeiger je Figurennummer in Bank $8E
 constexpr std::uint32_t kRecordBank = 0x8E0000;
 constexpr std::uint16_t kRamRecords = 0x2000;                     // Bank $8E darunter: WRAM-Spiegel
 constexpr std::uint16_t kRecordType = 0x03;                       // Steuerart im Werteblock (player.h)

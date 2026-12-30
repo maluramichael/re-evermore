@@ -208,7 +208,7 @@ private:
     }
 };
 
-constexpr std::uint32_t kFigureTable = 0x8EB55A, kFigureBank = 0x8E0000, kLeash = 0x17;
+constexpr std::uint32_t kFigureBank = 0x8E0000, kLeash = 0x17;
 
 std::uint16_t rom_word(const std::vector<std::uint8_t>& rom, std::uint32_t snes) {
     return peek_u16(rom, snes & 0x3FFFFF);
@@ -225,7 +225,7 @@ EVERMORE_TEST_DATA(field_play_c2_makes_a_spawner) {
     SpawnScript s(rom, {0xC2, kType, 29, 45, 0xC2, kType, 30, 46, 0x18, 0x00, 0x00, 0xB1, 0x00});
     s.vm.w16(actors::kLastNpc, 0x1234);
     s.run();
-    const std::uint16_t record = rom_word(rom, kFigureTable + 2 * kType);
+    const std::uint16_t record = rom_word(rom, actors::kNpcRecords + 2 * kType);
     check(s.vm.error.empty() && s.vm.r16(script::kVarsA) == 1, "three bytes read each: " + s.vm.error);
     check(s.filled() == 2 && s.vm.r16(actors::kSpawnerNext) == actors::kSpawnerFirst + 2 * actors::kSpawnerSize,
           evermore::format("{} entries", s.filled()));
@@ -265,7 +265,7 @@ EVERMORE_TEST_DATA(field_play_state_bit_15_makes_a_spawner) {
     s.vm.w16(actors::kSpawnCount, 2);
     s.run();
     check(s.vm.error.empty() && s.vm.r16(script::kVarsA) == 1 && s.filled() == 2, "two entries: " + s.vm.error);
-    const std::uint16_t record = rom_word(rom, kFigureTable + 10);
+    const std::uint16_t record = rom_word(rom, actors::kNpcRecords + 10);
     check(s.entry(0, 0x00) == record && s.entry(0, 0x02) == 232 && s.entry(0, 0x04) == 360 && s.entry(0, 0x06) == 0x20,
           "$3C: figure, place and bits without bit 15");
     check(s.entry(1, 0x00) == record && s.entry(1, 0x02) == 0x121 && s.entry(1, 0x04) == 0x143 && s.entry(1, 0x06) == 2,
