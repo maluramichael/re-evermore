@@ -23,10 +23,14 @@ int frame_at(std::uint64_t cycle) {
     return static_cast<int>((mc - audio::kVblankMaster) / audio::kMasterPerFrame) + 1;
 }
 
-// Puffer zur Ausgabe in Stereo-Samples. Anlaufen erst mit einem Logikschritt und einem Gerätepuffer (je gut 500 bis
-// 640, platform/audio_out), voll bei gut 100 ms: so viel kann der Ton höchstens hinter dem Bild liegen.
+// Puffer zur Ausgabe in Stereo-Samples. Anlaufen erst mit einem Logikschritt und einem Gerätepuffer (gemessen
+// meist bis 20 ms, unter Last bis 40 ms), voll bei gut 100 ms: so viel kann der Ton höchstens hinter dem Bild liegen.
 constexpr std::size_t kOutputPrime = 1280;
 constexpr std::size_t kOutputCapacity = 3200;
+// How far the device is filled ahead of what is heard, on top of the buffer above. Measured with DirectSound on
+// Windows 11: at 48 ms it runs dry about 25 times a second, at 60 to 70 ms now and then under load, from 80 ms on
+// never.
+constexpr int kDeviceAheadMs = 80;
 
 // Der Tonchip liefert je 64 halbe SPC700-Takte ein Sample.
 constexpr double kCyclesPerSample = 64;
@@ -38,6 +42,14 @@ constexpr double kCyclesPerSample = 64;
 int output_rate(int hz) {
     const std::uint64_t second = audio::steps_master(hz, static_cast<std::uint64_t>(hz));
     return static_cast<int>(std::lround(static_cast<double>(second) * audio::kClockRatio / kCyclesPerSample));
+}
+
+re::AudioOutputOptions output_options() {
+    re::AudioOutputOptions options;
+    options.background_env = kBackgroundEnv;
+    options.silence = re::Silence::InBackground;
+    options.ahead_ms = kDeviceAheadMs;
+    return options;
 }
 
 GameAudio::GameAudio(const std::vector<std::uint8_t>& rom, bool device, int logic_hz, bool demanded)
@@ -54,12 +66,14 @@ GameAudio::GameAudio(const std::vector<std::uint8_t>& rom, bool device, int logi
     reset(true);
     if (!device) return;
     audio::SampleBuffer* b = &buffer_;
-    audible_ = out_.start([b](std::int16_t* lr, std::size_t frames) { b->pull(lr, frames); }, output_rate(hz_));
-    if (!audible_) sound_.reset();
-}
-
-GameAudio::~GameAudio() {
-    out_.stop();  // vor buffer_: der Ausgabethread liest daraus
+    out_.emplace(
+        static_cast<std::uint32_t>(output_rate(hz_)),
+        [b](std::int16_t* lr, std::size_t frames) { b->pull(lr, frames); }, output_options());
+    audible_ = out_->has_output();
+    if (!audible_) {  // nobody hears it: no pulling and no sound chip
+        out_.reset();
+        sound_.reset();
+    }
 }
 
 std::uint64_t GameAudio::now() const {

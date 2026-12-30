@@ -6,6 +6,7 @@
 #include "core/background.h"
 #include "core/sha1.h"
 #include "os_compat.h"
+#include "re/background.h"
 
 using namespace evermore;
 using evermore::test::check;
@@ -35,6 +36,7 @@ EVERMORE_TEST(core_background_env) {
     const bool before = background_mode();
     set_background_mode(false);
     check(!background_mode(), "aus nach set_background_mode(false)");
+    check(!re::background_mode(kBackgroundEnv), "anvil sees it switched off");
     SetEnvironmentVariableA("EVERMORE_BACKGROUND", "0");
     check(!background_mode(), "\"0\" heißt aus");
     SetEnvironmentVariableA("EVERMORE_BACKGROUND", "");
@@ -43,5 +45,6 @@ EVERMORE_TEST(core_background_env) {
     check(background_mode(), "jeder andere Wert heißt an");
     set_background_mode(true);
     check(background_mode(), "an nach set_background_mode(true)");
+    check(re::background_mode(kBackgroundEnv), "anvil sees it switched on");
     set_background_mode(before);
 }

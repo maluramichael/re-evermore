@@ -24,16 +24,18 @@
 
 namespace evermore {
 
+constexpr const char* kBackgroundEnv = "EVERMORE_BACKGROUND";
+
 // Linke obere Ecke der Fenster im Hintergrundmodus: dorthin legt Windows auch minimierte Fenster.
 constexpr int kBackgroundPos = -32000;
 
 inline bool background_mode() {
 #ifdef _WIN32
     char buf[8] = {};
-    const DWORD n = GetEnvironmentVariableA("EVERMORE_BACKGROUND", buf, sizeof(buf));
+    const DWORD n = GetEnvironmentVariableA(kBackgroundEnv, buf, sizeof(buf));
     return n > 0 && n < sizeof(buf) && std::strcmp(buf, "0") != 0;
 #else
-    const char* v = std::getenv("EVERMORE_BACKGROUND");
+    const char* v = std::getenv(kBackgroundEnv);
     return v != nullptr && *v != '\0' && std::strcmp(v, "0") != 0;
 #endif
 }
@@ -41,12 +43,13 @@ inline bool background_mode() {
 // Für -background: setzt die Variable im eigenen Prozess, Kindprozesse erben sie.
 inline void set_background_mode(bool on) {
 #ifdef _WIN32
-    SetEnvironmentVariableA("EVERMORE_BACKGROUND", on ? "1" : nullptr);
+    // Not SetEnvironmentVariableA: std::getenv, which anvil reads (re/background.h), would keep the old value.
+    _putenv_s(kBackgroundEnv, on ? "1" : "");
 #elif defined(__APPLE__) || defined(__linux__)
     if (on)
-        setenv("EVERMORE_BACKGROUND", "1", 1);
+        setenv(kBackgroundEnv, "1", 1);
     else
-        unsetenv("EVERMORE_BACKGROUND");
+        unsetenv(kBackgroundEnv);
 #endif
 }
 

@@ -8,6 +8,7 @@
 #include <atomic>
 #include <cmath>
 #include <cstdlib>
+#include <optional>
 #include <set>
 #include <string>
 #include <vector>
@@ -23,7 +24,7 @@
 #include "core/background.h"
 #include "game/clock.h"
 #include "game/game_audio.h"
-#include "platform/audio_out.h"
+#include "re/audio_output.h"
 #include "scene/sound_command.h"
 #include "snes_dsp.h"
 #include "support.h"
@@ -436,10 +437,10 @@ EVERMORE_TEST_DATA(audio_sound_title_from_rom) {
 EVERMORE_TEST(audio_output_silent_in_background) {
     const bool was = background_mode();
     set_background_mode(true);
-    AudioOut out;
-    const bool started = out.start([](std::int16_t* lr, std::size_t n) { std::fill(lr, lr + n * 2, std::int16_t{0}); },
-                                   audio::kSampleRate);
-    check(!started && !out.running(), "Hintergrundmodus: keine Tonausgabe");
+    const re::AudioOutput out(
+        audio::kSampleRate, [](std::int16_t* lr, std::size_t n) { std::fill(lr, lr + n * 2, std::int16_t{0}); },
+        game::output_options());
+    check(!out.has_output() && out.frames_written() == 0, "background mode: no sound output");
     set_background_mode(was);
 }
 
@@ -454,23 +455,27 @@ EVERMORE_TEST(audio_output_directsound_pulls_samples_in_time) {
     const bool was = background_mode();
     set_background_mode(false);
     std::atomic<std::size_t> frames{0};
-    AudioOut out;
-    const bool started = out.start(
+    std::optional<re::AudioOutput> out;
+    out.emplace(
+        audio::kSampleRate,
         [&frames](std::int16_t* lr, std::size_t n) {
             std::fill(lr, lr + n * 2, std::int16_t{0});
             frames += n;
         },
-        audio::kSampleRate);
-    // The device opens in a thread of its own. A busy machine needs longer than the half second measured below, so wait
-    // for the first samples or for the end without a device.
-    for (int i = 0; i < 500 && started && out.running() && frames == 0; ++i) Sleep(10);
+        game::output_options());
+    // The samples are pulled in a thread of its own. A busy machine needs longer than the half second measured below,
+    // so wait for the first samples.
+    for (int i = 0; i < 500 && out->has_output() && frames == 0; ++i) Sleep(10);
     Sleep(500);
-    const bool alive = out.running();
-    out.stop();
+    const bool alive = out->has_output();
+    const std::uint32_t underruns = out->underruns();
+    out.reset();
     set_background_mode(was);
-    if (!started || !alive) return skip("kein Audiogerät (DirectSound)");
-    // Vorfüllung 3 x 512 und etwa 0,5 s Abspielen: die Quelle muss im Takt gerufen worden sein, nicht zu selten und
+    if (!alive) return skip("kein Audiogerät (DirectSound)");
+    // Vorfüllung (80 ms) und etwa 0,5 s Abspielen: die Quelle muss im Takt gerufen worden sein, nicht zu selten und
     // nicht ohne Bremse.
     const double seconds = static_cast<double>(frames) / audio::kSampleRate;
     check(seconds > 0.35 && seconds < 0.75, "Samples im Takt des Geräts: " + std::to_string(seconds) + " s in 0,5 s");
+    // A lead too short for the driver runs dry about 25 times a second; a busy machine may miss once or twice.
+    check(underruns < 5, "the device does not run dry: " + std::to_string(underruns) + " underruns");
 }

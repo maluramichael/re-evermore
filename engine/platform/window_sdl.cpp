@@ -15,7 +15,6 @@
 
 namespace evermore {
 namespace {
-constexpr const char* kBackgroundEnv = "EVERMORE_BACKGROUND";
 
 re::WindowMode sdl_mode(DisplayMode m) {
     return m == DisplayMode::Window ? re::WindowMode::Windowed : re::WindowMode::Borderless;

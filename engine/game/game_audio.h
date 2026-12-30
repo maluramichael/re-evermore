@@ -1,5 +1,5 @@
 #pragma once
-// Ton des Ablaufs: der Nachbau des Soundtreibers (audio::Sound) über DirectSound.
+// Ton des Ablaufs: der Nachbau des Soundtreibers (audio::Sound) über re::AudioOutput (anvil: DirectSound, sonst SDL2).
 //
 // Eine Zeitquelle, die Logik (HANDBUCH.md Abschnitt 28): Der Tonchip geht nur mit step() weiter, je Logikschritt um
 // genau eine Taktlänge (audio::steps_master: bei 50 Hz ein PAL-Bild, bei 60 Hz ein Sechzigstel Sekunde), und was die
@@ -16,28 +16,32 @@
 // Im Hintergrundmodus (und damit in allen Tests) bleibt alles stumm: kein Gerät, keine Tondaten.
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <vector>
 
 #include "audio/sample_buffer.h"
 #include "audio/sound.h"
 #include "game/clock.h"
 #include "game/sound_sink.h"
-#include "platform/audio_out.h"
+#include "re/audio_output.h"
 
 namespace evermore::game {
 
 // Stereo-Samples je Sekunde bei hz Logikschritten (SampleBuffer, Ausgabegerät, Aufnahme).
 int output_rate(int hz);
 
+// The settings of the output device: silent in background mode.
+re::AudioOutputOptions output_options();
+
 class GameAudio final : public SoundSink {
 public:
     // Holt die Tondaten einmal aus der ROM (audio::extract_songs); danach liest der Ton die ROM nicht mehr.
     // device = false (Tests): Ton ohne Ausgabegerät, auch im Hintergrundmodus, abzuholen über samples().
     // logic_hz: Logikschritte je Sekunde, wie der Ablauf sie rechnet (-hz).
-    // demanded: das Gerät auch im Hintergrundmodus öffnen (-showcase-sound).
+    // demanded: den Tonchip auch im Hintergrundmodus vorbereiten (-showcase-sound); das Gerät bleibt dort trotzdem zu.
     explicit GameAudio(const std::vector<std::uint8_t>& rom, bool device = true, int logic_hz = kDefaultLogicHz,
                        bool demanded = false);
-    ~GameAudio() override;
+    ~GameAudio() override = default;
     GameAudio(const GameAudio&) = delete;
     GameAudio& operator=(const GameAudio&) = delete;
 
@@ -82,7 +86,7 @@ private:
     std::uint64_t delivered_ = 0;             // Stereo-Samples seit reset()
     bool playing_ = false;                    // ein Lied läuft
     bool audible_ = false;
-    AudioOut out_;  // zuletzt: wird zuerst zerstört und hält vorher den Ausgabethread an
+    std::optional<re::AudioOutput> out_;  // zuletzt: wird zuerst zerstört und hält vorher den Ausgabethread an
 };
 
 }  // namespace evermore::game

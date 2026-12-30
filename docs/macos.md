@@ -52,7 +52,7 @@ Mesen runs without a window and without sound, one instance at a time. The whole
 |---|---|---|
 | Window, input, picture output | `platform/window.cpp` (Win32), presenter `presenter_d3d9.cpp` / `presenter_gdi.cpp` | `platform/window_sdl.cpp`, adapter on `re::sdl::Window` (anvil::sdl). `platform/display.cpp` computes scaling, borders and overlay on the CPU, SDL shows the finished picture 1:1 |
 | Key codes | virtual keys | `platform/os.h` with the values from `re/vk.h` (anvil), `re::sdl::vk_from_key` maps SDL keys onto them |
-| Sound | `platform/audio_out.cpp` (DirectSound) | `platform/audio_out_sdl.cpp`, adapter on `re::sdl::AudioOutput` |
+| Sound | `re::AudioOutput` of anvil on DirectSound (`anvil::win32`) | the same class on SDL2 (`anvil::sdl`) |
 | Ini files | `re::IniFile` of anvil | the same |
 | Program path, environment, messages | `platform/win32_util.cpp` | `platform/util_posix.cpp` |
 | Time | `game/clock.cpp` (high resolution timer) | `game/clock.cpp` (`std::chrono`) |
