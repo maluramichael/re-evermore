@@ -1,6 +1,6 @@
 # Prüfpunkte
 
-Stand: Lauf vom 06.12.2026 (Runde 2), 123 Prüfpunkte vom Einschalten bis zu den ersten Schritten im Dschungel (Frame 27328, gut 9 Minuten Spielzeit). Die Namen der Szenen stammen aus dem Lauf: Texte stehen so, wie sie im Bild zu lesen sind. "Karte" ist `$0ADB`, "Lied" `$0E4D`, "BG-Modus" die unteren 3 Bit von `$2105` am Bildanfang. Frame-Angaben gelten für genau diese Eingaben.
+Die Tabelle hat 133 Prüfpunkte: 1 bis 123 aus dem Lauf vom 06.12.2026 (Runde 2) vom Einschalten bis zu den ersten Schritten im Dschungel (Frame 27328, gut 9 Minuten Spielzeit), 124 bis 133 aus einem späteren Lauf bis vor den Hinterhalt auf Karte 92. Die Prüfpunkte 134 bis 152 stehen nicht in der Tabelle ([hinterhalt.md](hinterhalt.md), [speichern-laden.md](speichern-laden.md)). Die Namen der Szenen stammen aus dem Lauf: Texte stehen so, wie sie im Bild zu lesen sind. "Karte" ist `$0ADB`, "Lied" `$0E4D`, "BG-Modus" die unteren 3 Bit von `$2105` am Bildanfang. Frame-Angaben gelten für genau diese Eingaben.
 
 Prüfpunkte am besten über den Namen ansprechen: die Nummern verschieben sich, sobald ein Prüfpunkt eingefügt wird (in Runde 2 haben sich nur die Nummern ab 74 und die Namen `vorspann-podunk-totale`, `vorspann-blitz`, `vorspann-30-jahre`, `vorspann-eingang-offen`, `vorspann-teleport-blitz`, `vorspann-ankunft` geändert; Frames bis Prüfpunkt 73 sind gleich geblieben). Die Namen sind ASCII-Bezeichner für Ordner und vermeiden deshalb Wörter mit Umlaut oder ß. Ab 100 sind die Nummern dreistellig; `soe.slice` sortiert numerisch.
 
@@ -140,7 +140,7 @@ Prüfpunkte am besten über den Namen ansprechen: die Nummern verschieben sich, 
 | `132-raptor-kontrolle` | 28952 | 149 | 92 | 9 | 1 | `0F` | Skriptliste leer, der Spieler steuert |
 | `133-raptor-schritte` | 28979 | 27 | 92 | 9 | 1 | `0F` | Junge bei (232, 321), vor dem Hinterhalt (Auslöser y 240 bis 255) |
 
-Die Prüfpunkte 124 bis 133 stammen aus einem Lauf ab dem Spielstand von Prüfpunkt 123 (`soe.slice --from dschungel-schritte-2`). Weil jeder `--from`-Lauf `trace.csv` neu schreibt, liegt er in einem eigenen Ordner und seine Ablage unter `.local/oracle/s11/` (Prüfpunkte, `trace.csv`, `hits.csv`); der Ablauftest hängt sie an. Ein ganzer Lauf ab dem Einschalten legt alle 133 direkt in `.local/oracle/`.
+Die Prüfpunkte 124 bis 133 stammen aus einem Lauf ab dem Spielstand von Prüfpunkt 123 (`soe.slice --from dschungel-schritte-2`). Weil jeder `--from`-Lauf `trace.csv` neu schreibt, liegt er in einem eigenen Ordner und seine Ablage unter `.local/oracle/s11/` (Prüfpunkte, `trace.csv`, `hits.csv`); der Ablauftest hängt sie an. Ein ganzer Lauf ab dem Einschalten legt alle Prüfpunkte direkt in `.local/oracle/`.
 
 ```
 uv run python -m soe.slice --from dschungel-schritte-2 --out <re-evermore>/.local/oracle-s11   # vorher 123-dschungel-schritte-2 dorthin kopieren
