@@ -1,0 +1,1 @@
+engine/platform/display.*  picture rectangle, mouse back and borders are not re/viewport.h: a 256x224 picture in a 1280x720 window without whole-number scaling is 822 wide here and 823 with fit_view, which also has no allow_crop (the factor itself comes from re/scale.h)

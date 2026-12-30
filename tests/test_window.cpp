@@ -13,8 +13,10 @@
 
 #include "check.h"
 #include "core/background.h"
+#include "gfx/wide_layout.h"
 #include "platform/display.h"
 #include "platform/window.h"
+#include "re/viewport.h"
 
 using namespace evermore;
 using evermore::test::check;
@@ -89,6 +91,38 @@ EVERMORE_TEST(display_scale_table) {
     const Rect r = display_rect(1920, 1080, 256, 224, 5.0f);
     check(r.x == 320 && r.y == -20 && r.w == 1280 && r.h == 1120,
           "Faktor 5 bei 1080p: oben und unten je 20 Zeilen weg");
+}
+
+// The game's own rectangles. display_rect is not re/viewport.h: it floors the size where fit_view rounds it, floors a
+// negative origin where fit_view truncates, and knows no allow_crop (tools/anvil_first.txt).
+EVERMORE_TEST(display_rect_pinned) {
+    struct Row {
+        int sw, sh;
+        Rect snes_whole, snes_free, wide_whole, wide_free;
+    };
+    const Row rows[] = {
+        {800, 600, {57, 0, 685, 600}, {57, 0, 685, 600}, {2, 76, 796, 448}, {0, 75, 800, 450}},
+        {1001, 733, {116, 30, 768, 672}, {82, 0, 837, 733}, {102, 142, 796, 448}, {0, 85, 1001, 563}},
+        {1280, 720, {256, 24, 768, 672}, {229, 0, 822, 720}, {43, 24, 1194, 672}, {0, 0, 1279, 720}},
+        {1366, 768, {299, 48, 768, 672}, {244, 0, 877, 768}, {86, 48, 1194, 672}, {1, 0, 1364, 768}},
+        {1600, 900, {288, 2, 1024, 896}, {286, 0, 1028, 900}, {4, 2, 1592, 896}, {0, 0, 1599, 900}},
+        {1920, 1080, {320, -20, 1280, 1120}, {343, 0, 1234, 1080}, {-35, -20, 1990, 1120}, {1, 0, 1918, 1080}},
+        {2000, 855, {488, -21, 1024, 896}, {511, 0, 977, 855}, {204, -21, 1592, 896}, {240, 0, 1519, 855}},
+        {2560, 1440, {512, 48, 1536, 1344}, {457, 0, 1645, 1440}, {86, 48, 2388, 1344}, {1, 0, 2558, 1440}},
+        {3440, 1440, {952, 48, 1536, 1344}, {897, 0, 1645, 1440}, {526, 48, 2388, 1344}, {441, 0, 2558, 1440}},
+        {3840, 2160, {640, -40, 2560, 2240}, {686, 0, 2468, 2160}, {-70, -40, 3980, 2240}, {1, 0, 3837, 2160}},
+    };
+    for (const Row& row : rows) {
+        const auto rect = [&row](int w, bool integer) {
+            return display_rect(row.sw, row.sh, w, kSnesHeight,
+                                display_scale(row.sw, row.sh, w, kSnesHeight, integer));
+        };
+        check(rect(kSnesWidth, true) == row.snes_whole && rect(kSnesWidth, false) == row.snes_free &&
+                  rect(kWide16By9, true) == row.wide_whole && rect(kWide16By9, false) == row.wide_free,
+              std::to_string(row.sw) + "x" + std::to_string(row.sh) + ": the picture rectangle");
+    }
+    // Should this ever agree, look at the exception again.
+    check(re::fit_view(kSnesWidth, kSnesHeight, 1280, 720, false).w == 823, "fit_view rounds: 823 wide, not 822");
 }
 
 EVERMORE_TEST(display_mouse_back) {

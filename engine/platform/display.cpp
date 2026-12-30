@@ -5,23 +5,13 @@
 #include <vector>
 
 #include "gfx/ppu.h"
+#include "re/scale.h"
 
 namespace evermore {
 
 float display_scale(int screen_w, int screen_h, int virt_w, int virt_h, bool integer, bool allow_crop,
                     float max_scale) {
-    if (screen_w <= 0 || screen_h <= 0 || virt_w <= 0 || virt_h <= 0) return 1.0f;
-    float s = std::min(static_cast<float>(screen_w) / static_cast<float>(virt_w),
-                       static_cast<float>(screen_h) / static_cast<float>(virt_h));
-    if (max_scale > 0 && s > max_scale) s = max_scale;
-    if (integer && s >= 1) {
-        const float down = std::floor(s), up = std::floor(s + 0.5f);
-        const bool fits = static_cast<float>(virt_w) * up <= static_cast<float>(screen_w) * 1.1f &&
-                          static_cast<float>(virt_h) * up <= static_cast<float>(screen_h) * 1.1f;
-        const float k = (allow_crop && up > down && fits) ? up : down;
-        if (k >= 0.75f * s) s = k;  // sonst gebrochen: abrunden würde zu klein
-    }
-    return s;
+    return re::fit(screen_w, screen_h, virt_w, virt_h, integer, max_scale, allow_crop).scale;
 }
 
 Rect display_rect(int screen_w, int screen_h, int virt_w, int virt_h, float scale) {
