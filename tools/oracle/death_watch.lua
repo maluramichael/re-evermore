@@ -13,11 +13,13 @@
 --   DTH_STATE    "frame,..." full WRAM, VRAM, CGRAM, OAM as state_<F>_<name>.bin
 --   DTH_SHOT     "from-to/step,..." visible picture as shot_<F>.rgb (256x224 RGB)
 --   DTH_EXTRA    "lo-hi,..." more WRAM ranges (hex) for frames.bin, behind the fixed ones
+--   DTH_OAM      "1": write oam.bin as well
 -- Output (frame numbers as the slice oracle):
 --   trace.csv    one row per frame, the columns re-evermore's tests/e2e_trace.cpp reads plus party values
 --   frames.bin   per frame: u32 frame, then WRAM $0000-01FF,0A00-0BFF,0E00-0FFF,2200-29FF,3364-3DE4,3DE5-4E88,
 --                4E89-50A6,6387-66FF,1400-147F (the ranges of tests/fight_frames.h plus the last one), then DTH_EXTRA
 --   cgram.bin    per frame: u32 frame, then CGRAM
+--   oam.bin      per frame: u32 frame, then OAM ($220 bytes), only with DTH_OAM=1
 --   figures.txt  "<frame> <tick> <rng 4 words>" before the figures of every pass ($8FAF5F)
 --   search.txt   the idle loop $8F97C8 of every pass (format of idle_loop.lua; DTH_IDLE is the path of that file)
 --   events.txt   "<frame> <label> <tick> over=<$143E> bright=<$0106>" at the addresses of the death path
@@ -90,6 +92,7 @@ local trace = io.open(OUT .. "trace.csv", "w")
 trace:write("frame,held,inidisp,boy_x,boy_y,cam_x,cam_y,rng,map,song,boy_hp,dog_hp,dog_x,dog_y,over,tick\n")
 local bin = io.open(OUT .. "frames.bin", "wb")
 local cg = io.open(OUT .. "cgram.bin", "wb")
+local oam = env("DTH_OAM", "") == "1" and io.open(OUT .. "oam.bin", "wb") or nil
 local figures = io.open(OUT .. "figures.txt", "w")
 local events = io.open(OUT .. "events.txt", "w")
 local snd = io.open(OUT .. "snd.txt", "w")
@@ -192,6 +195,10 @@ emu.addEventCallback(function()
   bin:write(table.concat(t))
   cg:write(string.pack("<I4", frame))
   dump(emu.memType.snesCgRam, 0x200, cg)
+  if oam then
+    oam:write(string.pack("<I4", frame))
+    dump(emu.memType.snesSpriteRam, 0x220, oam)
+  end
   if STATE_AT[frame] then
     for name, m in pairs({ wram = { W, 0x20000 }, vram = { emu.memType.snesVideoRam, 0x10000 },
                            cgram = { emu.memType.snesCgRam, 0x200 }, oam = { emu.memType.snesSpriteRam, 0x220 } }) do
@@ -211,6 +218,7 @@ emu.addEventCallback(function()
   mask = maskFor(frame + 1)
   if frame % 200 == 0 then trace:flush(); bin:flush(); cg:flush(); figures:flush(); snd:flush() end
   if frame >= END then
+    if oam then oam:close() end
     trace:close(); bin:close(); cg:close(); figures:close(); events:close(); snd:close(); close_search()
     emu.stop(0)
   end
