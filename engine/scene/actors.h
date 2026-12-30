@@ -61,13 +61,15 @@ constexpr std::uint16_t kNpcScriptA = 0x0EA4, kNpcScriptB = 0x0EAE, kNpcSlots = 
 constexpr std::uint16_t kSightCursor = 0x0EBE;  // $8FDC4F: Zeiger der Sichtprüfung, anfangs $3DE5
 constexpr std::uint16_t kIdleTimer = 0x1466;    // Zeitgeber, $8FB23E aus dem Zufall
 // Listen, die $8FB15D leert: $90D7EE (vier Wörter ab $0ECC im Abstand $1B, $0F36), $90DC44 (Effektliste,
-// scene/effects), $8FDEBE (60 Plätze zu $10 Byte ab $5DC3, Ringe $0EC0/$0EC2, Zähler $2431-$2433 und $6183/$6185;
-// Bedeutung offen).
+// scene/effects), $8FDEBE (the spawners below).
 constexpr std::uint16_t kFxStop = 0x0F36, kFxClear = 0x0ECC;
 constexpr int kFxClearLast = 0x51, kFxClearStep = 0x1B;
-constexpr std::uint16_t kListBTimerA = 0x2433, kListBTimerB = 0x2431, kListBCountA = 0x6183, kListBCountB = 0x6185;
-constexpr std::uint16_t kListBRingA = 0x0EC0, kListBRingB = 0x0EC2, kListBFirst = 0x5DC3, kListBSize = 0x10;
-constexpr int kListBCount = 60;
+// Spawners (actors_spawner.cpp, docs/slice/treibsand.md): 60 entries of $10 bytes, the one looked at last and the next
+// free one; passes of the last and of the running lap through the list; what a new entry gets: how many figures it
+// makes and the base of its waiting time.
+constexpr std::uint16_t kSpawnCount = 0x2433, kSpawnWait = 0x2431, kSpawnerLap = 0x6183, kSpawnerLapNow = 0x6185;
+constexpr std::uint16_t kSpawnerCursor = 0x0EC0, kSpawnerNext = 0x0EC2, kSpawnerFirst = 0x5DC3, kSpawnerSize = 0x10;
+constexpr int kSpawnerTotal = 60;
 constexpr std::uint16_t kLastBlockNext = kNpcFirst + (kNpcCount - 1) * kNpcSize + w(ActorWord::Next);    // $4E59
 constexpr std::uint16_t kLastBlockState = kNpcFirst + (kNpcCount - 1) * kNpcSize + w(ActorWord::State);  // $4E0B
 
@@ -200,6 +202,7 @@ public:
 
 private:
     bool lag_carry(script::Vm& vm, int frames);
+    // $8FDD65: ten spawners per pass; returns the carry it ends with (actors_spawner.cpp).
     bool spawner_ring(script::Vm& vm);
     void timer_random(script::Vm& vm);
     void sniff_random(script::Vm& vm, int frames);

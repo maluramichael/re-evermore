@@ -13,17 +13,17 @@ constexpr std::uint16_t kNext = w(ActorWord::Next), kState = w(ActorWord::State)
 }  // namespace
 
 void ActorEngine::clear_effects(Vm& vm) {
-    // $90D7EE, $90DC44 (Geschosse und Blitze), $8FDEBE (Bedeutung der übrigen Listen offen, actors.h).
+    // $90D7EE, $90DC44 (Geschosse und Blitze), $8FDEBE (Brutplätze).
     vm.w16(kFxStop, 0);
     for (int x = kFxClearLast; x >= 0; x -= kFxClearStep) vm.w16(u16(kFxClear + x), 0);
     clear_effect_list(vm.mem);
-    vm.w16(kListBTimerA, 1);
-    vm.w16(kListBTimerB, 0x0258);
-    vm.w16(kListBCountA, 0);
-    vm.w16(kListBCountB, 0);
-    vm.w16(kListBRingA, kListBFirst);
-    vm.w16(kListBRingB, kListBFirst);
-    for (int k = 0; k < kListBCount; ++k) vm.w16(u16(kListBFirst + k * kListBSize + 0x0C), 0);
+    vm.w16(kSpawnCount, 1);
+    vm.w16(kSpawnWait, 0x0258);
+    vm.w16(kSpawnerLap, 0);
+    vm.w16(kSpawnerLapNow, 0);
+    vm.w16(kSpawnerCursor, kSpawnerFirst);
+    vm.w16(kSpawnerNext, kSpawnerFirst);
+    for (int k = 0; k < kSpawnerTotal; ++k) vm.w16(u16(kSpawnerFirst + k * kSpawnerSize + 0x0C), 0);
 }
 
 void ActorEngine::reset_figures(Vm& vm) {

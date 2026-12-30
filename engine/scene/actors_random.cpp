@@ -1,8 +1,8 @@
 // Die Zufallszüge, die jeder Figurendurchlauf vor den Figuren macht: Zeitgeber $0E9A ($8FDBDE), der Zähler der
 // Durchläufe mit Verzug ($8FDBFD) und der Zug $8FDC7A, der dem Hund einen Schnüffelpunkt sucht. Reihenfolge und
 // Überträge zählen: sie verschieben die Würfe aller Figuren danach. Deshalb läuft hier auch der Ring der Brutplätze
-// ($8FDD65) mit: aus ihm kommt der Übertrag in den Zeitgeber. Am Ende prüft jeder Durchlauf sechs Nebenfiguren auf
-// Sicht ($8FDC4F).
+// ($8FDD65, actors_spawner.cpp) mit: aus ihm kommt der Übertrag in den Zeitgeber. Am Ende prüft jeder Durchlauf sechs
+// Nebenfiguren auf Sicht ($8FDC4F).
 #include "scene/actors.h"
 #include "scene/figure_ram.h"
 
@@ -23,9 +23,7 @@ constexpr std::uint16_t kTimerWait = 0x0E9A, kTimerValue = 0x0E98;
 constexpr std::uint16_t kPointReach = 0x80;  // weiter weg als das gibt der Hund den Punkt auf
 constexpr std::uint16_t kScent = 0x8000;     // Kollisionswort ohne Bits 8-11: Bit 15
 constexpr std::uint16_t kScentCross = 0x0200;
-constexpr int kSpawnersPerPass = 10;            // $8FDD68
-constexpr std::uint16_t kSpawnerActive = 0x0C;  // Wort eines Brutplatzes: nicht 0 = belegt
-constexpr int kSightsPerPass = 6;               // $8FDC4F
+constexpr int kSightsPerPass = 6;  // $8FDC4F
 // +$10: in der Zeichenkette, in der wartenden Liste, bleibt auch außer Sicht
 constexpr std::uint16_t kListActive = 0x0100, kListWaiting = 0x0200, kStayActive = 0x0030;
 
@@ -108,29 +106,6 @@ bool ActorEngine::lag_carry(Vm& vm, int frames) {
         }
     }
     return carry;
-}
-
-bool ActorEngine::spawner_ring(Vm& vm) {
-    // $8FDD65: je Durchlauf zehn der 60 Plätze ab $5DC3, Zeiger $0EC0; am Ende der Liste merkt sich $6183 die Zahl der
-    // Durchläufe einer Runde. Der Übertrag am Ende ist der des letzten Vergleichs mit dem Listenende. Belegte Plätze
-    // (Gegner, die nachwachsen) sind nicht nachgebaut.
-    constexpr std::uint16_t kEnd = kListBFirst + kListBCount * kListBSize;
-    vm.w16(kListBCountB, u16(vm.r16(kListBCountB) + 1));
-    std::uint16_t at = vm.r16(kListBRingA);
-    if (at < kListBFirst || at >= kEnd) return false;  // Liste nie angelegt
-    bool wrapped = false;
-    for (int i = 0; i < kSpawnersPerPass; ++i) {
-        at = u16(at + kListBSize);
-        wrapped = at >= kEnd;
-        if (wrapped) {
-            vm.w16(kListBCountA, vm.r16(kListBCountB));
-            vm.w16(kListBCountB, 0);
-            at = kListBFirst;
-        }
-        if (vm.r16(at + kSpawnerActive) != 0) pass_.note("Brutplatz belegt ($8FDD8D)");
-    }
-    vm.w16(kListBRingA, at);
-    return wrapped;
 }
 
 void ActorEngine::timer_random(Vm& vm) {
