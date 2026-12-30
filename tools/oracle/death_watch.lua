@@ -12,10 +12,11 @@
 --   DTH_END      last frame
 --   DTH_STATE    "frame,..." full WRAM, VRAM, CGRAM, OAM as state_<F>_<name>.bin
 --   DTH_SHOT     "from-to/step,..." visible picture as shot_<F>.rgb (256x224 RGB)
+--   DTH_EXTRA    "lo-hi,..." more WRAM ranges (hex) for frames.bin, behind the fixed ones
 -- Output (frame numbers as the slice oracle):
 --   trace.csv    one row per frame, the columns re-evermore's tests/e2e_trace.cpp reads plus party values
 --   frames.bin   per frame: u32 frame, then WRAM $0000-01FF,0A00-0BFF,0E00-0FFF,2200-29FF,3364-3DE4,3DE5-4E88,
---                4E89-50A6,6387-66FF,1400-147F (the ranges of tests/fight_frames.h plus the last one)
+--                4E89-50A6,6387-66FF,1400-147F (the ranges of tests/fight_frames.h plus the last one), then DTH_EXTRA
 --   cgram.bin    per frame: u32 frame, then CGRAM
 --   figures.txt  "<frame> <tick> <rng 4 words>" before the figures of every pass ($8FAF5F)
 --   search.txt   the idle loop $8F97C8 of every pass (format of idle_loop.lua; DTH_IDLE is the path of that file)
@@ -95,6 +96,7 @@ local snd = io.open(OUT .. "snd.txt", "w")
 
 local RANGES = { { 0x0000, 0x01FF }, { 0x0A00, 0x0BFF }, { 0x0E00, 0x0FFF }, { 0x2200, 0x29FF }, { 0x3364, 0x3DE4 },
                  { 0x3DE5, 0x4E88 }, { 0x4E89, 0x50A6 }, { 0x6387, 0x66FF }, { 0x1400, 0x147F } }
+for lo, hi in env("DTH_EXTRA", ""):gmatch("(%x+)%-(%x+)") do RANGES[#RANGES + 1] = { tonumber(lo, 16), tonumber(hi, 16) } end
 
 local function rng() return string.format("%04X%04X%04X%04X", w16(0x0133), w16(0x0135), w16(0x0137), w16(0x0139)) end
 
