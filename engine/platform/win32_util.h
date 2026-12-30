@@ -22,9 +22,13 @@ namespace evermore {
 // den ROM-Pfad (RomPath).
 inline constexpr wchar_t kUninstallKey[] = L"Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\re-evermore";
 
-// Voller Pfad der laufenden Exe und ihr Ordner (ohne abschließenden Backslash; "." wenn er nicht zu ermitteln ist).
+#ifdef _WIN32
+// Full path of the running program, for the setup that copies itself. The folder is re::executable_dir.
 std::wstring exe_path();
-std::wstring exe_dir();
+#endif
+
+// The folder of the program as a path (re::executable_dir is UTF-8).
+std::filesystem::path program_folder();
 
 // The system this runs on, for the log: name, version and, where it says something, the processor.
 std::string system_name();
@@ -44,12 +48,6 @@ std::wstring exe_file(const wchar_t* name);
 void show_message(const std::wstring& text);
 // Höchstens ms warten, unter Windows vorzeitig, wenn eine Fensternachricht kommt.
 void wait_for_message(int ms);
-
-// Ganze Datei als Bytes; false, wenn sie fehlt oder nicht ganz lesbar ist.
-bool read_file_bytes(const std::filesystem::path& path, std::vector<std::uint8_t>& out);
-// Größe der Datei in Bytes, leer, wenn sie sich nicht öffnen lässt. Nicht std::filesystem::file_size: sein MSVC-Header
-// löst im Lint eine Falschmeldung aus (clang-analyzer EnumCastOutOfRange).
-std::optional<std::uint64_t> file_bytes(const std::filesystem::path& path);
 
 // Ohne Leerzeichen und Anführungszeichen an beiden Enden (Pfade aus Eingabefeldern und Kommandozeilen).
 std::wstring trimmed(std::wstring s);

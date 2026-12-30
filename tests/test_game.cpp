@@ -28,6 +28,7 @@
 #include "game/game.h"
 #include "game/game_data.h"
 #include "game/input.h"
+#include "re/file.h"
 #include "game/intro_stage.h"
 #include "game/menu_stages.h"
 #include "game/replay.h"
@@ -371,7 +372,7 @@ EVERMORE_TEST(game_devstate_limit_and_load_time) {
     const auto t0 = std::chrono::steady_clock::now();
     const bool ok = load_devstate(file, back);
     const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
-    std::printf("     Lesen: 2 Mio Läufe (%llu Byte) in %.0f ms\n", file_bytes(file).value_or(0), ms);
+    std::printf("     Lesen: 2 Mio Läufe (%llu Byte) in %.0f ms\n", re::file_size(file.u8string()), ms);
     check(ok && back.inputs == worst.inputs, "2 Mio Läufe gelesen und gleich");
     // Im Spieltakt in Portionen (game/game.h): hier je 100000 Zeilen, dasselbe Ergebnis.
     DevStateReader reader;

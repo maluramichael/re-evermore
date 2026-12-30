@@ -1,9 +1,7 @@
-// Die Betriebssystem-Helfer aus platform/win32_util.h für macOS und Linux: Pfad der Exe, Umgebung, Dateien,
-// Kommandozeile.
+// Die Betriebssystem-Helfer aus platform/win32_util.h für macOS und Linux: Umgebung und Kommandozeile.
 #include <sys/utsname.h>
 #ifdef __APPLE__
 #include <crt_externs.h>
-#include <mach-o/dyld.h>
 #include <sys/sysctl.h>
 #endif
 
@@ -17,29 +15,6 @@
 #include "re/sdl/window.h"
 
 namespace evermore {
-
-std::wstring exe_path() {
-#ifdef __APPLE__
-    std::uint32_t size = 0;
-    _NSGetExecutablePath(nullptr, &size);  // liefert die nötige Größe samt 0
-    std::string buf(size, '\0');
-    if (_NSGetExecutablePath(buf.data(), &size) != 0) return {};
-    buf.resize(buf.find('\0'));
-    std::error_code ec;
-    const std::filesystem::path real = std::filesystem::canonical(buf, ec);  // Verknüpfungen und ".." auflösen
-    return widen((ec ? std::filesystem::path(buf) : real).string());
-#else
-    std::error_code ec;
-    const std::filesystem::path real = std::filesystem::read_symlink("/proc/self/exe", ec);
-    return ec ? std::wstring() : widen(real.string());
-#endif
-}
-
-std::wstring exe_dir() {
-    const std::wstring p = exe_path();
-    const std::size_t cut = p.find_last_of(L'/');
-    return cut == std::wstring::npos ? L"." : p.substr(0, cut);
-}
 
 std::string system_name() {
     utsname u = {};
@@ -72,14 +47,6 @@ std::wstring user_data_dir() {
 #else
     return home + L"/.local/share";
 #endif
-}
-
-std::optional<std::uint64_t> file_bytes(const std::filesystem::path& path) {
-    std::error_code ec;
-    if (!std::filesystem::is_regular_file(path, ec) || ec) return std::nullopt;
-    const std::uintmax_t n = std::filesystem::file_size(path, ec);
-    if (ec) return std::nullopt;
-    return static_cast<std::uint64_t>(n);
 }
 
 void show_message(const std::wstring& text) {

@@ -24,6 +24,7 @@
 #include "platform/display.h"
 #include "platform/win32_util.h"
 #include "platform/window.h"
+#include "re/file.h"
 #include "support.h"
 #include "world/room.h"
 
@@ -256,11 +257,11 @@ EVERMORE_TEST_DATA(game_teleport_keeps_the_slot_files) {
     r.run(30);
     r.tap(VK_F5);
     const auto file = devstate_file(dir, 1);
-    const auto written = file_bytes(file).value_or(0);
+    const auto written = re::file_size(file.u8string());
     check(r.game->teleport(kJungleMap, Kit::Carried), "jumped");
     r.run(100);
     r.tap(VK_F5);
-    check(written > 0 && file_bytes(file).value_or(0) == written, "the slot file of before the jump is kept");
+    check(written > 0 && re::file_size(file.u8string()) == written, "the slot file of before the jump is kept");
     check(r.game->message() == "SAVED SLOT 1 (NO FILE)", r.game->message());
     r.tap(VK_F9);
     check(r.map() == kJungleMap, "the slot in memory is the jumped run");

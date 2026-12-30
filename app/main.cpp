@@ -26,6 +26,7 @@
 #include "platform/settings_file.h"
 #include "platform/win32_util.h"
 #include "platform/window.h"
+#include "re/file.h"
 #include "re/mem_limit.h"
 #include "rom/rom_check.h"
 #include "text/language.h"
@@ -73,7 +74,7 @@ int fly(const Options& o, std::vector<std::uint8_t> rom) {
     if (!o.lang.empty()) languages = find_text_languages(data.rom(), std::filesystem::path(o.rom).parent_path());
     select_text_language(languages, o.lang);
     autopilot::Options a;
-    a.route = o.autopilot.empty() ? autopilot::default_route(exe_dir()) : std::filesystem::path(o.autopilot);
+    a.route = o.autopilot.empty() ? autopilot::default_route(program_folder()) : std::filesystem::path(o.autopilot);
     if (a.route.empty()) return report("No route folder next to the program (playthrough)", true), 1;
     a.god_mode = o.god_mode;
     a.music = !o.showcase_nomusic;
@@ -149,7 +150,7 @@ game::SessionOptions session_options(const Options& o, std::vector<std::uint8_t>
     s.ui_scale = o.ui_scale;
     s.integer_scale = o.integer_scale;
     s.black_borders = o.border == BorderMode::Black;
-    s.exe_dir = exe_dir();
+    s.exe_dir = program_folder();
     return s;
 }
 
@@ -203,7 +204,7 @@ std::wstring rom_from_launcher_ini() {
 std::wstring rom_next_to_exe() {
     std::vector<std::filesystem::path> found;
     std::error_code ec;
-    for (std::filesystem::directory_iterator it(exe_dir(), ec), end; !ec && it != end; it.increment(ec)) {
+    for (std::filesystem::directory_iterator it(program_folder(), ec), end; !ec && it != end; it.increment(ec)) {
         std::wstring ext = it->path().extension().wstring();
         for (wchar_t& c : ext) c = static_cast<wchar_t>(std::towlower(static_cast<wint_t>(c)));
         if ((ext == L".sfc" || ext == L".smc") && it->is_regular_file(ec)) found.push_back(it->path());

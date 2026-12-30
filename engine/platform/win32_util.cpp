@@ -21,12 +21,6 @@ std::wstring exe_path() {
     return std::wstring(buf, n);
 }
 
-std::wstring exe_dir() {
-    const std::wstring p = exe_path();
-    const std::size_t cut = p.find_last_of(L"\\/");
-    return cut == std::wstring::npos ? L"." : p.substr(0, cut);
-}
-
 std::string system_name() {
     // RtlGetVersion tells the truth; GetVersionEx answers what the manifest asks for.
     using GetVersion = LONG(WINAPI*)(OSVERSIONINFOW*);
@@ -48,14 +42,6 @@ std::wstring environment_variable(const wchar_t* name) {
     if (got == 0 || got >= n) return {};
     v.resize(got);
     return v;
-}
-
-std::optional<std::uint64_t> file_bytes(const std::filesystem::path& path) {
-    WIN32_FILE_ATTRIBUTE_DATA data = {};
-    if (!GetFileAttributesExW(path.c_str(), GetFileExInfoStandard, &data) ||
-        (data.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY))
-        return std::nullopt;
-    return (static_cast<std::uint64_t>(data.nFileSizeHigh) << 32) | data.nFileSizeLow;
 }
 
 std::optional<std::vector<std::wstring>> command_line_args() {

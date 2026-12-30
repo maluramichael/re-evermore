@@ -1,27 +1,15 @@
-// Plattformfreie Helfer aus platform/win32_util.h: ganze Datei lesen, Pfad trimmen, Argument quoten.
-#include <fstream>
-
+// Platform free helpers of platform/win32_util.h: program folder, trim a path, quote an argument.
 #include "platform/win32_util.h"
+#include "re/file.h"
 
 namespace evermore {
 
-std::wstring exe_file(const wchar_t* name) {
-#ifdef _WIN32
-    constexpr wchar_t kSeparator = L'\\';
-#else
-    constexpr wchar_t kSeparator = L'/';
-#endif
-    return exe_dir() + kSeparator + name;
+std::filesystem::path program_folder() {
+    return std::filesystem::u8path(re::executable_dir());
 }
 
-bool read_file_bytes(const std::filesystem::path& path, std::vector<std::uint8_t>& out) {
-    std::ifstream f(path, std::ios::binary | std::ios::ate);
-    if (!f) return false;
-    const std::streamoff size = f.tellg();
-    if (size < 0) return false;
-    out.resize(static_cast<std::size_t>(size));
-    f.seekg(0);
-    return out.empty() || static_cast<bool>(f.read(reinterpret_cast<char*>(out.data()), size));
+std::wstring exe_file(const wchar_t* name) {
+    return widen(re::join_path(re::executable_dir(), narrow(name)));
 }
 
 std::wstring trimmed(std::wstring s) {

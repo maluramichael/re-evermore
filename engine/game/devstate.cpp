@@ -15,6 +15,7 @@
 
 #include "debug/debug_keys.h"  // kDevSlots
 #include "platform/win32_util.h"
+#include "re/file.h"
 #include "rom/rom_check.h"
 
 namespace evermore::game {
@@ -74,9 +75,8 @@ bool takes_files(const std::filesystem::path& dir) {
 
 // Höchstens max Bytes vom Anfang der Datei; mit whole muss die ganze Datei hineinpassen.
 bool read_bytes(const std::filesystem::path& file, std::size_t max, bool whole, std::string& out) {
-    const auto found = file_bytes(file);
-    if (!found || (whole && *found > max)) return false;
-    const std::uint64_t size = *found;
+    const std::uint64_t size = re::file_size(file.u8string());  // 0 if missing
+    if (whole && size > max) return false;
     std::ifstream in(file, std::ios::binary);
     if (!in) return false;
     out.resize(static_cast<std::size_t>(size < max ? size : max));

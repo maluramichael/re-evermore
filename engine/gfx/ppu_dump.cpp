@@ -1,36 +1,25 @@
 #include "gfx/ppu_dump.h"
 
 #include <algorithm>
-#include <cstdio>
 #include <cstdlib>
 #include <iterator>
-#include <memory>
 #include <sstream>
 #include <string_view>
 #include <type_traits>
 #include <vector>
 
-#include "core/file_open.h"
-
 #include "core/bytes.h"
 #include "core/utf8.h"
+#include "re/file.h"
 
 namespace evermore {
 namespace {
 
-struct FileCloser {
-    void operator()(FILE* f) const { std::fclose(f); }
-};
-
 bool read_file(const std::wstring& path, std::vector<std::uint8_t>& out) {
-    FILE* raw = open_file(path, L"rb");
-    if (!raw) return false;
-    const std::unique_ptr<FILE, FileCloser> f(raw);
-    std::fseek(f.get(), 0, SEEK_END);
-    const long n = std::ftell(f.get());
-    std::fseek(f.get(), 0, SEEK_SET);
-    out.resize(n > 0 ? static_cast<std::size_t>(n) : 0);
-    return out.empty() || std::fread(out.data(), 1, out.size(), f.get()) == out.size();
+    std::string data;
+    if (!re::read_file(narrow(path), &data)) return false;
+    out.assign(data.begin(), data.end());
+    return true;
 }
 
 // Setzt ein Registerfeld aus dem Wert der Zeile, abgeschnitten auf die Breite des Felds (wie bisher per static_cast).

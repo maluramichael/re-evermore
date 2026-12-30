@@ -1,28 +1,28 @@
 #include "gfx/image.h"
 
-#include <cstdio>
 #include <utility>
 
 #include "core/bytes.h"
-#include "core/file_open.h"
+#include "core/utf8.h"
+#include "re/file.h"
 
 namespace evermore {
 
 bool save_bmp(const Image& img, const std::wstring& path) {
-    FILE* f = open_file(path, L"wb");
-    if (!f) return false;
     const int row = (img.width * 3 + 3) & ~3;
     const std::uint32_t data_size = static_cast<std::uint32_t>(row * img.height);
+    std::vector<std::uint8_t> out;
+    out.reserve(54 + static_cast<std::size_t>(data_size));
     auto put16 = [&](std::uint16_t v) {
-        std::fputc(v & 0xFF, f);
-        std::fputc(v >> 8, f);
+        out.push_back(static_cast<std::uint8_t>(v));
+        out.push_back(static_cast<std::uint8_t>(v >> 8));
     };
     auto put32 = [&](std::uint32_t v) {
         put16(static_cast<std::uint16_t>(v));
         put16(static_cast<std::uint16_t>(v >> 16));
     };
-    std::fputc('B', f);
-    std::fputc('M', f);
+    out.push_back('B');
+    out.push_back('M');
     put32(54 + data_size);
     put32(0);
     put32(54);
@@ -48,11 +48,9 @@ bool save_bmp(const Image& img, const std::wstring& path) {
             line[static_cast<std::size_t>(3 * x + 2)] = static_cast<std::uint8_t>(p >> 16);
             // NOLINTEND(bugprone-misplaced-widening-cast)
         }
-        std::fwrite(line.data(), 1, line.size(), f);
+        out.insert(out.end(), line.begin(), line.end());
     }
-    const bool ok = std::ferror(f) == 0;
-    std::fclose(f);
-    return ok;
+    return re::write_file(narrow(path), out);
 }
 
 namespace {
@@ -63,19 +61,13 @@ constexpr std::size_t kBmpHeaderMin = kBmpInfoAt + 40;
 constexpr std::uint32_t kBmpUncompressed = 0;  // BI_RGB
 
 bool read_all(const std::wstring& path, std::vector<std::uint8_t>& out) {
-    FILE* f = open_file(path, L"rb");
-    if (!f) return false;
-    constexpr long kMaxBytes = static_cast<long>(kBmpHeaderMin) + 4L * kMaxBmpSide * kMaxBmpSide;
-    std::fseek(f, 0, SEEK_END);
-    const long size = std::ftell(f);
-    std::fseek(f, 0, SEEK_SET);
-    bool ok = size > 0 && size <= kMaxBytes;
-    if (ok) {
-        out.resize(static_cast<std::size_t>(size));
-        ok = std::fread(out.data(), 1, out.size(), f) == out.size();
-    }
-    std::fclose(f);
-    return ok;
+    constexpr std::uint64_t kMaxBytes = kBmpHeaderMin + std::uint64_t{4} * kMaxBmpSide * kMaxBmpSide;
+    const std::string file = narrow(path);
+    std::string data;
+    // Size first: a wrong huge file is not even read into memory.
+    if (re::file_size(file) > kMaxBytes || !re::read_file(file, &data)) return false;
+    out.assign(data.begin(), data.end());
+    return true;
 }
 
 }  // namespace

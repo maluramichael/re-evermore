@@ -28,6 +28,7 @@
 
 #include "check.h"
 #include "platform/win32_util.h"
+#include "re/file.h"
 #include "re/leak_check.h"
 #include "support.h"
 
@@ -51,7 +52,7 @@ std::string json_escape(const std::string& s) {
 
 // Im ANSI-Zeichensatz wie rom_dir (tests/support.h), damit Tests beides zusammensetzen können.
 std::string exe_dir() {
-    return std::filesystem::path(evermore::exe_dir()).string();
+    return std::filesystem::u8path(re::executable_dir()).string();
 }
 
 std::string results_file() {

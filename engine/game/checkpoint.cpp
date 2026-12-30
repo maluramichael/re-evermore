@@ -11,6 +11,7 @@
 #include "game/menu_stages.h"
 #include "gfx/ppu_dump.h"
 #include "platform/win32_util.h"
+#include "re/file.h"
 #include "scene/pad.h"
 #include "script/memory.h"
 
@@ -32,9 +33,9 @@ constexpr int kCheckedFieldMaps[] = {49, 2, 50, 3, 70};
 }  // namespace
 
 int checkpoint_frame(const std::filesystem::path& dir) {
-    std::vector<std::uint8_t> bytes;
-    if (!read_file_bytes(dir / "state.json", bytes)) return -1;
-    const std::string_view text(reinterpret_cast<const char*>(bytes.data()), bytes.size());
+    std::string bytes;
+    if (!re::read_file((dir / "state.json").u8string(), &bytes)) return -1;
+    const std::string_view text = bytes;
     constexpr std::string_view kKey = "\"frame\":";
     std::size_t at = text.find(kKey);
     if (at == std::string_view::npos) return -1;
@@ -90,9 +91,11 @@ std::filesystem::path find_checkpoint(const std::filesystem::path& root, const s
 
 std::unique_ptr<Scene> scene_from_checkpoint(GameData& data, const std::filesystem::path& dir, std::string& error) {
     const std::string name = dir.filename().string();
-    std::vector<std::uint8_t> wram;
+    std::string bytes;
     const int frame = checkpoint_frame(dir);
-    if (!read_file_bytes(dir / "wram.bin", wram) || wram.size() < script::kWramSize || frame < 0) {
+    const bool found = re::read_file((dir / "wram.bin").u8string(), &bytes);
+    const std::vector<std::uint8_t> wram(bytes.begin(), bytes.end());
+    if (!found || wram.size() < script::kWramSize || frame < 0) {
         error = "checkpoint " + name + ": wram.bin or state.json missing";
         return nullptr;
     }

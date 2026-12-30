@@ -7,7 +7,7 @@
 #include "core/strings.h"
 #include "core/utf8.h"
 #include "platform/settings_file.h"
-#include "platform/win32_util.h"
+#include "re/file.h"
 
 namespace evermore::game {
 namespace {
@@ -179,13 +179,13 @@ KeyMap load_key_map(const std::wstring& ini, std::vector<std::string>& errors) {
 
 std::optional<std::string> read_key_list(const std::filesystem::path& file, std::string& error) {
     // Größe vor dem Lesen: eine falsch gewählte Datei (Film, Abbild) wird gar nicht erst in den Speicher geholt.
-    const auto size = file_bytes(file);
-    std::vector<std::uint8_t> bytes;
-    if (!size || *size == 0 || *size > kMaxKeyListBytes || !read_file_bytes(file, bytes)) {
+    const std::string name = file.u8string();
+    const std::uint64_t size = re::file_size(name);  // 0 if missing
+    std::string text;
+    if (size == 0 || size > kMaxKeyListBytes || !re::read_file(name, &text)) {
         error = "-keys: cannot read a key list from " + narrow(file.wstring());
         return std::nullopt;
     }
-    std::string text(bytes.begin(), bytes.end());
     if (starts_with(text, kUtf8Bom)) text.erase(0, kUtf8Bom.size());
     std::replace(text.begin(), text.end(), '\n', ',');
     return text;
