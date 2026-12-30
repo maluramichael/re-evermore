@@ -35,7 +35,7 @@ std::uint16_t take(evermore::span<std::uint8_t> wram, std::uint16_t figure);
 std::vector<Segment> segments_at(evermore::span<const std::uint8_t> wram, std::uint16_t address);
 
 void set_count(evermore::span<std::uint8_t> slot, std::size_t count);
-void set_picture(evermore::span<std::uint8_t> slot, std::size_t segment, std::uint32_t picture);
+void set_picture(evermore::span<std::uint8_t> slot, std::size_t n, std::uint32_t picture);
 
 // Command $59: the segment at the byte offset at of the slot moves to a place, in so many steps per axis.
 struct Order {

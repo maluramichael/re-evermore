@@ -236,7 +236,7 @@ private:
     // Steuerblöcke für die Figur e im Abbild der VM; Zweige ohne Nachbau halten die VM an.
     template <class F>
     void with_controls(script::Vm& vm, std::uint16_t e, F&& f);
-    bool visible_now(const script::Vm& vm, std::uint16_t e) const;
+    static bool visible_now(const script::Vm& vm, std::uint16_t e);
     // $8F98C7 auf +$6C ohne Wecken ($8FB2D5, $8FB3D8).
     void drop_motion(script::Vm& vm, std::uint16_t e);
     // $8FC4A9: aus der Zeichenkette in die wartende Liste.

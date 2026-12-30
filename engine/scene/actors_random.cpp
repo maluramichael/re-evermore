@@ -147,6 +147,17 @@ void ActorEngine::sight_ring(Vm& vm) {
     vm.w16(kSightCursor, e);
 }
 
+// $8FC40F: without a motion block, with many active figures ($1072 + 2 >= $1078) and without a spawner a figure comes
+// into view only within 16 pixels of the picture ($59, $5B).
+bool ActorEngine::visible_now(const Vm& vm, std::uint16_t e) {
+    if (!negative16(vm.r16(e + w(ActorWord::Attached2)))) return true;
+    if (u16(vm.r16(kActiveCount) + 2) < vm.r16(kActiveLimit)) return true;
+    if (vm.r16(e + w(ActorWord::Spawner)) != 0) return true;
+    const auto inside = [](std::uint16_t d) { return !cmp_negative(d, 0xFFF0) && cmp_negative(d, 0x0110); };
+    return inside(u16(vm.r16(e + w(ActorWord::X)) - vm.r16(script::kScrollX))) &&
+           inside(u16(vm.r16(e + w(ActorWord::Y)) - vm.r16(script::kScrollY)));
+}
+
 // $8FC3A4: eine wartende Figur kommt in den Ausschnitt in die Zeichenkette (eine tote ohne Halter wird frei); eine
 // aktive geht, wenn die Grenze $1078 erreicht ist und sie weiter als 48 Pixel außerhalb steht, zurück in die wartende
 // Liste.

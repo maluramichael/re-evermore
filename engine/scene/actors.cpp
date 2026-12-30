@@ -311,17 +311,6 @@ void ActorEngine::show(Vm& vm, std::uint16_t e) {
     start_animation(vm, e, record_word(vm, rec, 0x32));
 }
 
-bool ActorEngine::visible_now(const Vm& vm, std::uint16_t e) const {
-    // $8FC40F: ohne Bewegung, bei vielen aktiven Figuren ($1072 + 2 >= $1078) und ohne +$8C nur, wenn sie im
-    // Ausschnitt ($59, $5B) bis 16 Pixel davor liegt.
-    if (!negative16(vm.r16(e + kPath6C))) return true;
-    if (u16(vm.r16(kActiveCount) + 2) < vm.r16(kActiveLimit)) return true;
-    if (vm.r16(e + w(ActorWord::Spawner)) != 0) return true;
-    const auto inside = [](std::uint16_t d) { return !cmp_negative(d, 0xFFF0) && cmp_negative(d, 0x0110); };
-    return inside(u16(vm.r16(e + kX) - vm.r16(script::kScrollX))) &&
-           inside(u16(vm.r16(e + kY) - vm.r16(script::kScrollY)));
-}
-
 void ActorEngine::start_animation(Vm& vm, std::uint16_t e, std::uint16_t entry) {
     // $90817B über ActorBlock::start_script: Zeiger und Marke, +$0E = 0, Bank, Warten 1.
     ActorBlock b;
