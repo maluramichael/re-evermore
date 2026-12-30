@@ -134,7 +134,7 @@ void ScriptMap::close_window(std::function<void()> then) {
         clear_text();
         return then();
     }
-    closing_ = Closing{text_.main.content.height, std::move(then)};
+    closing_ = WindowClosing{text_.main.content.height, std::move(then)};
     vm_.suspend();
 }
 
@@ -142,7 +142,7 @@ void ScriptMap::close_pass() {
     // $8CB247-$8CB2B6: solange mindestens drei Zeilen stehen, je eine weniger und ein Durchlauf; dann der Rest auf
     // einmal und der Befehl kehrt zurück.
     // NOLINTNEXTLINE(bugprone-unchecked-optional-access): nur mit closing_ gerufen.
-    Closing& c = *closing_;
+    WindowClosing& c = *closing_;
     if (c.rows >= 3) {
         out_.text().roll_up(text_.main.content, placement(text_.main), --c.rows);
         return inner_pass();
@@ -159,7 +159,7 @@ void ScriptMap::close_pass() {
 // ponytail: die Variante ohne Umlauf (Bit 1 von $0621) setzt kein Text bisher und fehlt.
 bool ScriptMap::start_choice(int first) {
     if (text_.main.content.choices.empty()) return false;
-    choosing_ = Choosing{};
+    choosing_ = ChoiceInput{};
     choosing_->line = first < static_cast<int>(text_.main.content.choices.size()) ? first : 0;
     choice_pointer(true);
     return true;
@@ -176,7 +176,7 @@ void ScriptMap::choice_pass() {
     constexpr std::uint16_t kBack = 0x0A00, kOn = 0x0500, kAll = 0xFFF0;
     constexpr std::uint16_t kMoveSound = 0x0003, kPickSound = 0x0012;
     // NOLINTNEXTLINE(bugprone-unchecked-optional-access): nur mit choosing_ gerufen.
-    Choosing& c = *choosing_;
+    ChoiceInput& c = *choosing_;
     const std::uint16_t keys = c.repeat.update(peek_u16(vm_.mem, kPadLatchAddress) & 0xDF00);
     const auto lines = static_cast<int>(text_.main.content.choices.size());
     const bool back = (keys & kBack) != 0, on = !back && (keys & kOn) != 0;

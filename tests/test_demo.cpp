@@ -183,12 +183,50 @@ bool black(const PpuState& p) {
 // The flow in the demo, frames steps after the first picture of a map.
 std::unique_ptr<game::Flow> flow_in_demo(const game::GameData& data, int map, int frames) {
     auto flow = std::make_unique<game::Flow>(data, std::make_unique<game::BootStage>(data));
-    for (int i = 0; i < 9000 && !(flow->scene().kind() == game::SceneKind::Demo && flow->scene().info().map == map &&
-                                  !black(flow->scene().ppu()));
-         ++i)
-        flow->step(0);
+    const auto there = [&s = *flow, map] {
+        return s.scene().kind() == game::SceneKind::Demo && s.scene().info().map == map && !black(s.scene().ppu());
+    };
+    for (int i = 0; i < 9000 && !there(); ++i) flow->step(0);
     for (int i = 0; i < frames; ++i) flow->step(0);
     return flow;
+}
+
+// Every button but START in turn, each held for four frames.
+std::uint16_t other_button(int i) {
+    constexpr Pad kButtons[] = {Pad::A,      Pad::B,  Pad::X,    Pad::Y,    Pad::L,    Pad::R,
+                                Pad::Select, Pad::Up, Pad::Down, Pad::Left, Pad::Right};
+    return i % 20 < 4 ? static_cast<std::uint16_t>(kButtons[i / 20 % 11]) : std::uint16_t{0};
+}
+
+// What the flow shows from the title on: scenes, maps of the demo and songs with their frame, and the longest black.
+struct Seen {
+    std::string text;
+    int longest_black = 0;
+    bool title_again = false;
+    game::SceneKind kind = game::SceneKind::Boot;
+    int map = -1, song = -1, dark = 0;
+    bool waited = false, restarted = false;  // black counts from the waiting title on
+};
+
+void look(Seen& seen, const game::Scene& s, int i) {
+    if (s.kind() != seen.kind) {
+        seen.kind = s.kind();
+        seen.map = seen.song = -1;
+        seen.text += evermore::format(" {}@{}", s.name(), i);
+        seen.restarted = seen.kind == game::SceneKind::Boot;
+    }
+    if (seen.kind == game::SceneKind::Demo && s.info().map != seen.map) {
+        seen.map = s.info().map;
+        seen.text += evermore::format(" map {}@{}", seen.map, i);
+    }
+    if (s.song() != seen.song && s.song() != 0) {
+        seen.song = s.song();
+        seen.text += evermore::format(" song {}@{}", seen.song, i);
+    }
+    seen.waited = seen.waited || s.frame() > game::kTitlePressStartFrame;
+    seen.dark = black(s.ppu()) && seen.waited ? seen.dark + 1 : 0;
+    seen.longest_black = std::max(seen.longest_black, seen.dark);
+    seen.title_again = seen.restarted && s.frame() >= game::kTitlePressStartFrame;
 }
 
 }  // namespace
@@ -200,34 +238,17 @@ EVERMORE_TEST_DATA(game_flow_title_without_start_plays_demo) {
     std::vector<std::string> runs;
     for (const bool tapped : {false, true}) {
         game::Flow flow(*data, std::make_unique<game::BootStage>(*data));
-        std::string seen;
-        game::SceneKind kind = game::SceneKind::Boot;
-        int map = -1, song = -1, dark = 0, longest = 0, back_at = 0;
-        bool counts = false, done = false;
-        for (int i = 0; i < 9000 && !done; ++i) {
-            constexpr Pad kButtons[] = {Pad::A,      Pad::B,  Pad::X,    Pad::Y,    Pad::L,    Pad::R,
-                                        Pad::Select, Pad::Up, Pad::Down, Pad::Left, Pad::Right};
-            const bool press = tapped && kind == game::SceneKind::Demo && i % 20 < 4;
-            flow.step(press ? static_cast<std::uint16_t>(kButtons[i / 20 % 11]) : 0);
-            const game::Scene& s = flow.scene();
-            if (s.kind() != kind) {
-                kind = s.kind();
-                map = song = -1;
-                seen += evermore::format(" {}@{}", s.name(), i);
-                if (kind == game::SceneKind::Boot) back_at = i;
-            }
-            if (kind == game::SceneKind::Demo && s.info().map != map)
-                seen += evermore::format(" map {}@{}", map = s.info().map, i);
-            if (s.song() != song && s.song() != 0) seen += evermore::format(" song {}@{}", song = s.song(), i);
-            counts = counts || s.frame() > game::kTitlePressStartFrame;  // from the waiting title on
-            dark = black(s.ppu()) && counts ? dark + 1 : 0;
-            longest = std::max(longest, dark);
-            done = back_at != 0 && s.frame() >= game::kTitlePressStartFrame;
+        Seen seen;
+        for (int i = 0; i < 9000 && !seen.title_again; ++i) {
+            const bool press = tapped && flow.scene().kind() == game::SceneKind::Demo;
+            flow.step(press ? other_button(i) : std::uint16_t{0});
+            look(seen, flow.scene(), i);
         }
-        check(done, "the title stands again:" + seen);
-        check(longest <= kLongestBlack,
-              evermore::format("never black longer than the original: {} of {} frames", longest, kLongestBlack));
-        runs.push_back(seen);
+        check(seen.title_again, "the title stands again:" + seen.text);
+        check(seen.longest_black <= kLongestBlack,
+              evermore::format("never black longer than the original: {} of {} frames", seen.longest_black,
+                               kLongestBlack));
+        runs.push_back(seen.text);
     }
     check(runs[0] == runs[1], "buttons other than START change nothing:" + runs[1]);
 }

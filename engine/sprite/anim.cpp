@@ -56,6 +56,7 @@ struct Vm {
     bool frame_op(std::uint8_t op);
     bool flow_op(std::uint8_t op);
     bool field_op(std::uint8_t op);
+    bool air_op(std::uint8_t op);
     bool outside_op(std::uint8_t op);
     void sound(std::uint8_t op);
     bool sound_params(std::uint8_t op);
@@ -178,21 +179,6 @@ bool Vm::field_op(std::uint8_t op) {
             e.bytes[f::kPaletteRow] = kRow2;
             skip(2);
             return true;
-        case 0x43:  // $D086C8: in der Luft Wartezeit verlängern (16-Bit-Erhöhung)
-            if (e.word(f::kHeight) | e.word(f::kHeight2))
-                e.set_word(f::kAnimWait, static_cast<std::uint16_t>(e.word(f::kAnimWait) + 1));
-            return true;
-        case 0x44: {  // $9086D9: a flyer above the height of the moment glides on with this picture
-            const std::optional<std::uint16_t> height = host ? host->flight_height() : std::nullopt;
-            if (!height) return false;
-            if (e.word(f::kHeight) >= *height)
-                e.set_word(f::kAnimWait, static_cast<std::uint16_t>(e.word(f::kAnimWait) + 1));
-            return true;
-        }
-        case 0x45:  // $D086EA: Absprung (Raptoren): Steigen = Wort, ab Höhe $0640 nicht höher
-            e.set_word(f::kHeight2, cmp_negative(e.word(f::kHeight), kJumpCeiling) ? word() : 0);
-            skip(2);
-            return true;
         case 0x50:  // $D085AD: die Felder +$42 und +$44
             e.set_word(f::kField42, word());
             e.set_word(f::kField44, word(2));
@@ -215,6 +201,29 @@ bool Vm::field_op(std::uint8_t op) {
         case 0x5A:  // $D0844C: Zeichenart
             e.bytes[f::kDrawKind] = byte();
             skip(1);
+            return true;
+        default:
+            return false;
+    }
+}
+
+// In the air.
+bool Vm::air_op(std::uint8_t op) {
+    switch (op) {
+        case 0x43:  // $D086C8: in der Luft Wartezeit verlängern (16-Bit-Erhöhung)
+            if (e.word(f::kHeight) | e.word(f::kHeight2))
+                e.set_word(f::kAnimWait, static_cast<std::uint16_t>(e.word(f::kAnimWait) + 1));
+            return true;
+        case 0x44: {  // $9086D9: a flyer above the height of the moment glides on with this picture
+            const std::optional<std::uint16_t> height = host ? host->flight_height() : std::nullopt;
+            if (!height) return false;
+            if (e.word(f::kHeight) >= *height)
+                e.set_word(f::kAnimWait, static_cast<std::uint16_t>(e.word(f::kAnimWait) + 1));
+            return true;
+        }
+        case 0x45:  // $D086EA: Absprung (Raptoren): Steigen = Wort, ab Höhe $0640 nicht höher
+            e.set_word(f::kHeight2, cmp_negative(e.word(f::kHeight), kJumpCeiling) ? word() : 0);
+            skip(2);
             return true;
         default:
             return false;
@@ -411,7 +420,7 @@ AnimTick anim_tick(const SpriteRom& rom, ActorBlock& block, std::uint16_t entity
         vm.skip(1);
         const std::uint8_t code = op & ~kFinal;
         vm.last = (op & kFinal) != 0;
-        if (!vm.frame_op(code) && !vm.flow_op(code) && !vm.field_op(code) && !vm.outside_op(code)) {
+        if (!vm.frame_op(code) && !vm.flow_op(code) && !vm.field_op(code) && !vm.air_op(code) && !vm.outside_op(code)) {
             tick.complete = false;
             tick.stopped_at = code;
             return tick;

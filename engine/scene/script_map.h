@@ -217,6 +217,7 @@ private:
     void start_game_over();
     void lay_down();
     void game_over_frame();
+    bool start_leaves_demo();
     void leave_frame();
     void play_figure_sounds();
     void draw_hud_boxes(int next);
@@ -264,17 +265,8 @@ private:
     std::optional<TextWriter> writer_;
     int pause_left_ = 0;
     std::optional<TextStop> button_wait_;  // der Text wartet auf einen Knopf
-    struct Closing {
-        int rows;  // so hoch steht das Fenster noch
-        std::function<void()> then;
-    };
-    std::optional<Closing> closing_;  // ein gerahmtes Fenster fährt zu
-    // Auswahl im Textfenster ($8CAB84): gewählte Zeile; je Bild eine Runde mit eigener Tastenwiederholung.
-    struct Choosing {
-        int line = 0;
-        KeyRepeat repeat{0xDF00};
-    };
-    std::optional<Choosing> choosing_;
+    std::optional<WindowClosing> closing_;
+    std::optional<ChoiceInput> choosing_;
     // Speichermenü ($8C), eigene Kopie der Spielstände (Schnappschüsse spielen das Speichern nach); saved_: nach außen.
     std::optional<Sram> save_ram_;
     std::uint8_t sound_option_ = 1;  // $306000 auch ohne Spielstände: die Seite Control Prefs zeigt und schaltet es
@@ -297,8 +289,6 @@ private:
     std::function<void()> pass_rest_;
     bool nmi_ = true;
     bool player_ = false;  // die Tasten steuern (Karte), sonst läuft ein Film ohne Tasten (Vorspann)
-    // The map runs whole passes like in the game: figures with triggers, camera on the boy, path search. The demo of
-    // the title does, its scripts walk the boy over maps of the game.
     bool plays_map() const;
     std::uint16_t buttons_ = 0;  // Tasten des laufenden Bildes
     std::vector<SoundCommand> apu_;

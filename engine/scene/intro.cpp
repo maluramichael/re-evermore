@@ -31,7 +31,8 @@ std::vector<std::uint8_t> IntroScene::start_memory(bool save_present) {
 
 IntroScene::IntroScene(Bytes rom, RoomLookup rooms, evermore::span<const std::uint8_t> memory, const PpuState& before,
                        int load_frame, const FieldCarry* carry, const SaveSlot* slot)
-    : ScriptMap(rom, std::move(rooms), memory, MapSnes(rom), load_frame - 1) {
+    : ScriptMap(rom, std::move(rooms), memory, MapSnes(rom), load_frame - 1),
+      demo_(!slot && script::demo_running(vm_)) {
     first_pass_frame_ = load_frame + 1;
     first_pass_tick_ = vm_.r32(script::kTick) + 1;
     // Bank $7F und Streaming-Puffer (Reste des Titels) aus carry, sonst aus dem Speicher (Abzug).
@@ -39,7 +40,6 @@ IntroScene::IntroScene(Bytes rom, RoomLookup rooms, evermore::span<const std::ui
     keep_previous_grid(first.bank7f);
     // Neues Spiel ($808CC1): Variablen und Slotliste, Figurenlisten ($8FB15D), Junge und Hund ($8F803C).
     script::new_game(vm_);
-    demo_ = !slot && script::demo_running(vm_);
     vm_.set_op(0xAB, [this](script::Vm&) {  // $8CECB2: soft reset, the end of the demo ($93:D452)
         restarts_ = true;
         return false;

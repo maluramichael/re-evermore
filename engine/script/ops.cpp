@@ -343,6 +343,14 @@ void install_text(Vm& vm, ScriptHost& host) {
             resume_messages(v, *h);
         return true;
     });
+    vm.set_op(0x55, [h](Vm& v) {  // CLEAR_TEXT ($8CDD71)
+        close_text_box(v, *h);
+        return true;
+    });
+}
+
+void install_purse(Vm& vm, ScriptHost& host) {
+    ScriptHost* h = &host;
     vm.set_op(0x9F, [h](Vm& v) {  // CURR_PREP ($8CE9B1)
         open_purse(v, *h);
         return true;
@@ -353,10 +361,6 @@ void install_text(Vm& vm, ScriptHost& host) {
     });
     vm.set_op(0xA1, [h](Vm& v) {  // CURR_HIDE ($8CEA60)
         close_purse(v, *h);
-        return true;
-    });
-    vm.set_op(0x55, [h](Vm& v) {  // CLEAR_TEXT ($8CDD71)
-        close_text_box(v, *h);
         return true;
     });
 }
@@ -416,6 +420,7 @@ void install_common_ops(Vm& vm, ScriptHost& host) {
     install_colors(vm, host);
     install_objects(vm, host);
     install_text(vm, host);
+    install_purse(vm, host);
     install_calls(vm, host);
     install_flight(vm, host);
 }

@@ -211,10 +211,7 @@ void ScriptMap::step(std::uint16_t buttons) {
     if (script_page_) return script_page_frame();
     if (writer_) return writer_frame();
     if (ring_pass()) return;
-    if (script::demo_running(vm_) && script::title_exit_flags(vm_)) {  // $8EE514, after a whole pass
-        leaving_.emplace(vm_.mem[script::kBrightness]);
-        return leave_frame();
-    }
+    if (start_leaves_demo()) return leave_frame();
     begin_pass();
     if (over_) return game_over_frame();
     vm_.run_slots();
@@ -227,6 +224,13 @@ void ScriptMap::writer_frame() {
     if (text_step_ == TextStep::Wait) return;
     writer_.reset();
     continue_pass();
+}
+
+// $8EE514, after a whole pass.
+bool ScriptMap::start_leaves_demo() {
+    if (!script::demo_running(vm_) || !script::title_exit_flags(vm_)) return false;
+    leaving_.emplace(vm_.mem[script::kBrightness]);
+    return true;
 }
 
 void ScriptMap::leave_frame() {
@@ -279,6 +283,8 @@ void ScriptMap::inner_pass() {
     vm_.w16(kRunnerGuard, 0);
 }
 
+// The map runs whole passes like in the game: figures with triggers, camera on the boy, path search. The demo of the
+// title does, its scripts walk the boy over maps of the game.
 bool ScriptMap::plays_map() const {
     return player_ || script::demo_running(vm_);
 }

@@ -3,7 +3,9 @@
 // tilemap, tiles and colors on BG3 is the SNES output (scene/text_screen_snes). The intro fills both and passes them on
 // to the map scene (game/scene.h, SceneCarry).
 #include <cstdint>
+#include <functional>
 
+#include "scene/pad.h"
 #include "script/text_box.h"
 #include "text/window.h"
 
@@ -22,6 +24,18 @@ struct TextScreen {
     // The purse beside a dialogue, open between the script commands $9F ($8CE9B1) and $A1 ($8CEA60), and beside a shop
     // ring, there with the record $03DD.
     ScriptWindow second{script::kSecondTextWindow, {}, false};
+};
+
+// A framed window rolls shut.
+struct WindowClosing {
+    int rows;  // the height that still stands
+    std::function<void()> then;
+};
+
+// A choice in the text window ($8CAB84): the chosen line; a round per frame with a key repeat of its own.
+struct ChoiceInput {
+    int line = 0;
+    KeyRepeat repeat{0xDF00};
 };
 
 }  // namespace evermore
