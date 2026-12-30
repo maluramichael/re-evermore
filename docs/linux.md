@@ -30,7 +30,7 @@ cp "Secret of Evermore (Europe).sfc" ~/Games/evermore/
 ~/Games/evermore/evermore                # the game without the launcher
 ```
 
-`evermore.ini`, `launcher.ini` and `evermore.log` are written into the same folder.
+Settings, saves, save slots and the log are written into the same folder ([manual.md](manual.md#where-your-files-are)).
 
 ## Launcher
 

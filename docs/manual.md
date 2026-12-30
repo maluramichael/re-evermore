@@ -16,6 +16,24 @@ You need your own ROM of the game. The engine recognizes all six retail releases
 
 The launcher remembers settings in `launcher.ini` beside the program (keys and the menu key in `evermore.ini`, where the game reads them). The capture switches, `-quit`, `-background`, `-autopilot` and the `-showcase` switches apply to one start only.
 
+## Where your files are
+
+Everything lies beside the program, so a folder you copy elsewhere is a whole installation. Nothing is written to the registry by the game or the launcher.
+
+| File | What it holds |
+|---|---|
+| `launcher.ini` | the launcher's settings and the ROM you chose |
+| `evermore.ini` | keys, display mode, settings changed in the game |
+| `evermore.srm` | what you save inside the game |
+| `slots` (folder) | the nine slots of F5, F9 and the internal menu |
+| `evermore.log` | the log of the last start: version, system, ROM and the last step reached |
+
+This holds with the setup (it installs to `%LOCALAPPDATA%\Programs\re-evermore`; uninstalling leaves settings and saves) and without it, in any folder you can write to. Umlauts, Cyrillic letters and spaces in folder and file names are fine.
+
+Earlier versions kept the slots in `%LOCALAPPDATA%\re-evermore\devstates` (macOS `~/Library/Application Support/re-evermore/devstates`, Linux `~/.local/share/re-evermore/devstates`). If yours are there, they stay there and are used on.
+
+In a folder without write rights, such as `C:\Program Files`, only the slots are kept (in the folder above): settings, saves and log are not written. Put the program into a folder of your own.
+
 ## Languages
 
 German, French or Spanish: put that release's ROM into the same folder as the Europe ROM and pick the language in the internal menu (Language tab), in the launcher or with `-lang german`. Dialogue, menus, item and formula names switch; button labels drawn as graphics stay English.

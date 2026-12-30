@@ -74,7 +74,7 @@ Shared code knows only `platform/os.h`, `platform/ini.h`, `platform/window.h`, `
 
 - App bundle in `/Applications`, icons, signature.
 - Gamepad.
-- Settings (`evermore.ini`) and log in `~/Library/Application Support` instead of beside the program; the developer slots (`devstate`) outside a work tree are there already.
+- Settings, saves and log in `~/Library/Application Support` instead of beside the program, which an app bundle needs.
 
 ## Checks before a push
 
