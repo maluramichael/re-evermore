@@ -15,6 +15,7 @@ import sys
 import tempfile
 import time
 import unittest
+import zipfile
 from pathlib import Path
 from unittest import mock
 
@@ -128,6 +129,21 @@ class Release(unittest.TestCase):
         calls = self.dry_run("New in 0.9.0", '[{"conclusion": "failure"}, {"conclusion": "success"}]')
         self.assertIn(["gh", "run", "list", "-R", "me/game", "-c", "a" * 40, "--workflow", "build.yml",
                        "--json", "conclusion"], calls)
+
+
+class Portable(unittest.TestCase):
+    def test_exactly_the_two_programs_the_licences_and_a_readme(self):
+        with tempfile.TemporaryDirectory() as folder:
+            repo = Path(folder)
+            for source, _ in build_setup.PORTABLE:
+                (repo / source).parent.mkdir(parents=True, exist_ok=True)
+                (repo / source).write_text(source, encoding="utf-8")
+            archive = build_setup.portable("0.0.0", repo)
+            with zipfile.ZipFile(archive) as zipped:
+                names = zipped.namelist()
+        self.assertEqual(sorted(names), [f"re-evermore/{name}" for name in sorted((
+            "re-evermore.exe", "re-evermore-launcher.exe", "LICENSE.txt", "NOTICE.txt", "LICENSE-third-party.txt",
+            "LICENSE-font.txt", "README.txt"))])
 
 
 class Try(unittest.TestCase):

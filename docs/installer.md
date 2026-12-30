@@ -8,6 +8,12 @@
 - A Start menu shortcut, and a desktop shortcut if you want one (checked by default in the window). Both open the launcher.
 - An entry under Apps (`HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\re-evermore`). It remembers the install folder (`InstallLocation`) and the ROM path (`RomPath`), which the launcher and the setup window read.
 
+## Portable zip
+
+Each release and CI build also has `re-evermore-<version>-portable.zip` for use without the setup: one folder `re-evermore` with `re-evermore.exe`, `re-evermore-launcher.exe`, the four license texts and a `README.txt` (source: `setup/portable-readme.txt`). No game data. Build it with `python -I tools/build_setup.py --version <x.y.z> --portable`.
+
+Unpack it into a folder you can write to, no admin rights needed. Put your ROM beside the programs, choose it in the launcher, or pass `re-evermore.exe -rom <file>`. Settings (`launcher.ini`, `evermore.ini`), the save file `evermore.srm`, the save state `slots` and `evermore.log` lie in that folder. Nothing is written to the registry. Delete the folder to remove it.
+
 ## Why it asks for a ROM file
 
 The game is one file, so there is no game folder to point to. The setup checks it with the engine's own code (`engine/rom/rom_check`): the SHA-1 of the file, without the 512-byte copier header if there is one. Only Secret of Evermore (Europe) is accepted. The ROM is not copied or changed, only its path is stored.

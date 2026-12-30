@@ -92,7 +92,7 @@ jobs:
         shell: pwsh
         run: |
           $version = if ($env:GITHUB_REF_TYPE -eq "tag") { $env:GITHUB_REF_NAME.TrimStart("v") } else { "dev-$($env:GITHUB_SHA.Substring(0, 7))" }
-          python -I tools/build_setup.py --version $version
+          python -I tools/build_setup.py --version $version --portable
           if ($LASTEXITCODE -ne 0) { throw "tools/build_setup.py fehlgeschlagen" }
 
       # Setup samt eingebetteter PEs: x86, höchstens 5.1, nur Importe, die XP SP3 exportiert (HANDBUCH.md Abschnitt 1).
@@ -107,6 +107,12 @@ jobs:
         with:
           name: ${{ env.PROJECT }}-setup
           path: .local/bin/${{ env.PROJECT }}-setup.exe
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ env.PROJECT }}-portable
+          path: .local/bin/${{ env.PROJECT }}-*-portable.zip
           if-no-files-found: error
 
       - uses: actions/upload-artifact@v7
@@ -129,5 +135,5 @@ jobs:
           $noteArgs = @("--generate-notes")
           if (Test-Path $notes) { $noteArgs = @("--notes-file", $notes) }
           # LICENSE und NOTICE als eigene Assets: Apache-2.0 verlangt beide bei jeder Weitergabe.
-          gh release create $env:GITHUB_REF_NAME ".local/bin/$env:PROJECT-setup.exe" LICENSE NOTICE --title "$env:PROJECT $version" @noteArgs
+          gh release create $env:GITHUB_REF_NAME ".local/bin/$env:PROJECT-setup.exe" ".local/bin/$env:PROJECT-$version-portable.zip" LICENSE NOTICE --title "$env:PROJECT $version" @noteArgs
           if ($LASTEXITCODE -ne 0) { throw "gh release create fehlgeschlagen" }

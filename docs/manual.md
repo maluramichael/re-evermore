@@ -2,7 +2,7 @@
 
 ## Install
 
-Get `re-evermore-setup.exe` from the [latest release](https://github.com/maluramichael/re-evermore/releases/latest), run it and choose your ROM file. It installs for your user only, without admin rights; the Start menu and desktop shortcuts open the launcher. The setup is not signed, so Windows SmartScreen warns on first start: "More info", then "Run anyway".
+Get `re-evermore-setup.exe` from the [latest release](https://github.com/maluramichael/re-evermore/releases/latest), run it and choose your ROM file. It installs for your user only, without admin rights; the Start menu and desktop shortcuts open the launcher. Without the setup, unpack the [portable zip](installer.md#portable-zip). The setup is not signed, so Windows SmartScreen warns on first start: "More info", then "Run anyway".
 
 Playing needs Windows XP SP3 or later (32-bit and 64-bit Windows). Graphics use Direct3D 9 and fall back to GDI, sound uses DirectSound. The build is checked against the XP export lists in the CI; it has not been run on a real XP machine yet, so reports from XP and Windows 7 are welcome.
 
