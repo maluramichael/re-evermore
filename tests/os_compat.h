@@ -23,10 +23,6 @@ constexpr DWORD MAX_PATH = 1024;
 constexpr DWORD INVALID_FILE_ATTRIBUTES = 0xFFFFFFFFu;
 constexpr DWORD FILE_ATTRIBUTE_DIRECTORY = 0x10;
 
-inline DWORD GetCurrentProcessId() {
-    return static_cast<DWORD>(getpid());
-}
-
 // HWND ist auf macOS der SDL_Window*.
 inline bool IsWindowVisible(HWND window) {
     return window && (SDL_GetWindowFlags(static_cast<SDL_Window*>(window)) & SDL_WINDOW_SHOWN) != 0;
