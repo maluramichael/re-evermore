@@ -54,8 +54,11 @@ struct DevState {
 };
 
 // Ordner der Plätze: im Arbeitsbaum des Repos .local/devstates (erster Vorfahr des Exe-Ordners mit .local und .git),
-// sonst %LOCALAPPDATA%\re-evermore\devstates.
+// sonst player_slot_dir mit dem Benutzerordner (%LOCALAPPDATA%\re-evermore\devstates).
 std::filesystem::path devstate_dir(const std::filesystem::path& exe_dir);
+// A player's slots lie in slots beside the program, so a copied folder is a whole installation. Slots of an earlier
+// version stay in user_dir, and so do new ones when the program folder takes no files.
+std::filesystem::path player_slot_dir(const std::filesystem::path& exe_dir, const std::filesystem::path& user_dir);
 std::filesystem::path devstate_file(const std::filesystem::path& dir, int slot);
 std::filesystem::path devstate_preview_file(const std::filesystem::path& dir, int slot);
 

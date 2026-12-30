@@ -558,8 +558,7 @@ EVERMORE_TEST(game_devstate_dir) {
     std::filesystem::create_directories(fake / ".local", ec);
     std::filesystem::create_directories(fake / "bin", ec);
     const auto outside = devstate_dir(fake / "bin");
-    check(outside == devstate_dir(temp) && outside != fake / ".local" / "devstates",
-          ".local without .git is passed over: " + outside.string());
+    check(outside != fake / ".local" / "devstates", ".local without .git is passed over: " + outside.string());
     const auto fallback = devstate_dir("/no-work-tree");
     check(fallback.filename() == "devstates" && fallback.parent_path().filename() == "re-evermore",
           "no work tree: re-evermore/devstates in the user's folder: " + fallback.string());

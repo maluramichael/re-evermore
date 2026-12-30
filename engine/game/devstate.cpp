@@ -13,6 +13,7 @@
 #include <system_error>
 #include <utility>
 
+#include "debug/debug_keys.h"  // kDevSlots
 #include "platform/win32_util.h"
 #include "rom/rom_check.h"
 
@@ -52,6 +53,23 @@ void write_runs(std::ostream& out, const std::vector<std::uint16_t>& inputs) {
         out << std::dec << run << ' ' << std::hex << inputs[i] << '\n';
         i += run;
     }
+}
+
+bool holds_slots(const std::filesystem::path& dir) {
+    std::error_code ec;
+    for (int slot = 1; slot <= debug::kDevSlots; ++slot)
+        if (std::filesystem::exists(devstate_file(dir, slot), ec)) return true;
+    return false;
+}
+
+// Creating a file is the only answer that counts: rights, a read-only medium and Program Files all show up there.
+bool takes_files(const std::filesystem::path& dir) {
+    if (dir.empty()) return false;
+    const std::filesystem::path probe = dir / "slots.probe";
+    if (!std::ofstream(probe, std::ios::binary)) return false;
+    std::error_code ec;
+    std::filesystem::remove(probe, ec);
+    return true;
 }
 
 // Höchstens max Bytes vom Anfang der Datei; mit whole muss die ganze Datei hineinpassen.
@@ -158,6 +176,11 @@ bool read_run(std::string_view& rest, std::size_t ticks, std::size_t& lines, std
 
 }  // namespace
 
+std::filesystem::path player_slot_dir(const std::filesystem::path& exe_dir, const std::filesystem::path& user_dir) {
+    if (holds_slots(user_dir) || !takes_files(exe_dir)) return user_dir;
+    return exe_dir / "slots";
+}
+
 std::filesystem::path devstate_dir(const std::filesystem::path& exe_dir) {
     std::error_code ec;
     for (std::filesystem::path p = exe_dir; !p.empty(); p = p.parent_path()) {
@@ -167,7 +190,7 @@ std::filesystem::path devstate_dir(const std::filesystem::path& exe_dir) {
             return p / ".local" / "devstates";
         if (p == p.parent_path()) break;
     }
-    return local_appdata() / "re-evermore" / "devstates";
+    return player_slot_dir(exe_dir, local_appdata() / "re-evermore" / "devstates");
 }
 
 std::filesystem::path devstate_file(const std::filesystem::path& dir, int slot) {

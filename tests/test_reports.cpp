@@ -13,17 +13,29 @@
 #include <vector>
 
 #include "check.h"
+#include "core/sha1.h"
+#include "core/utf8.h"
 #include "game/clock.h"
+#include "game/devstate.h"
 #include "gfx/ppu.h"
 #include "gfx/wide_layout.h"
 #include "payload.h"
 #include "platform/display.h"
+#include "platform/ini.h"
+#include "program_run.h"
 #include "re/launcher/system.h"
 #include "rom/rom_check.h"
+#include "save/sram.h"
 #include "support.h"
 
 using namespace evermore;
 using evermore::test::check;
+using evermore::test::fresh_folder;
+using evermore::test::GameRun;
+using evermore::test::install_game;
+using evermore::test::made_up_rom;
+using evermore::test::run_game;
+using evermore::test::write_made_up_rom;
 
 namespace {
 
@@ -32,14 +44,7 @@ constexpr const char* kEngine = "evermore.exe";
 #else
 constexpr const char* kEngine = "evermore";
 #endif
-constexpr int kUnknownRom = 2;   // exit code of the engine (app/main.cpp)
 constexpr bool kNoCrop = false;  // the game's window never crops (WindowOptions::allow_crop)
-
-std::vector<std::uint8_t> made_up_rom(std::size_t size) {
-    std::vector<std::uint8_t> data(size);
-    for (std::size_t i = 0; i < size; ++i) data[i] = static_cast<std::uint8_t>(i * 7);
-    return data;
-}
 
 bool has(const std::string& text, const std::string& part) {
     return text.find(part) != std::string::npos;
@@ -92,7 +97,7 @@ EVERMORE_TEST(report_other_edition_start_ends_cleanly) {
     start.capture = true;
     start.timeout_ms = 90000;  // a guard against a hang, not a measure of speed
     const re::launcher::RunResult result = re::launcher::run(start);
-    check(result.started && !result.timed_out && result.exit_code == kUnknownRom,
+    check(result.started && !result.timed_out && result.exit_code == evermore::test::kUnknownRomExit,
           "ends with exit code 2, is " + std::to_string(result.exit_code) + " " + result.error);
     std::vector<std::uint8_t> log;
     evermore::test::read_file(bin / "evermore.log", log);
@@ -197,4 +202,59 @@ EVERMORE_TEST(report_no_original_content) {
         check((starts(name, L"LICENSE") || starts(name, L"NOTICE")) && ends(name, L".txt"),
               "file " + std::to_string(id) + " is a licence text");
     check(std::size(kPrograms) == 2, "two programs");
+}
+
+namespace {
+
+// The start was refused and the log names this ROM.
+void check_refused(const GameRun& run, const std::string& rom_name, const std::string& what) {
+    check(run.error.empty() && run.exit_code == evermore::test::kUnknownRomExit,
+          what + ": ends with exit code 2, is " + std::to_string(run.exit_code) + " " + run.error);
+    check(has(run.log, rom_name), what + ": the log names " + rom_name + ":\n" + run.log);
+}
+
+}  // namespace
+
+// Use without an installer: a plain folder is the whole installation.
+EVERMORE_TEST(report_portable) {
+    const auto folder = fresh_folder("report-portable");
+    const auto elsewhere = fresh_folder("report-portable-roms");
+    install_game(folder);
+    write_made_up_rom(folder / "beside.sfc");
+    check_refused(run_game(folder, {}), "beside.sfc", "found without any setting");
+
+    write_made_up_rom(elsewhere / "from-ini.sfc");
+    ini_write((folder / "launcher.ini").wstring(), L"launcher", L"rom", (elsewhere / "from-ini.sfc").wstring());
+    check_refused(run_game(folder, {}), "from-ini.sfc", "named in launcher.ini");
+
+    write_made_up_rom(elsewhere / "from-switch.sfc");
+    check_refused(run_game(folder, {"-rom", (elsewhere / "from-switch.sfc").u8string(), "-check"}), "from-switch.sfc",
+                  "named with -rom, no launcher here");
+
+    const auto user = fresh_folder("report-portable-user");
+    check(game::player_slot_dir(folder, user) == folder / "slots", "slots beside the program");
+    check(game::player_slot_dir(folder / "no-such-folder", user) == user, "no writable program folder: the user's");
+    std::ofstream(game::devstate_file(user, 3), std::ios::binary) << "x";
+    check(game::player_slot_dir(folder, user) == user, "slots of an earlier version stay where they are");
+
+    std::error_code ec;
+    for (const auto& used : {folder, elsewhere, user}) std::filesystem::remove_all(used, ec);
+}
+
+// A copied folder leaves no trace: neither the game nor its launcher writes to the registry. The setup does.
+EVERMORE_TEST(report_portable_without_registry) {
+    const std::filesystem::path repo = std::filesystem::path(__FILE__).parent_path().parent_path();
+    int files = 0;
+    for (const char* dir : {"engine", "app", "launcher"})
+        for (const auto& entry : std::filesystem::recursive_directory_iterator(repo / dir)) {
+            const auto extension = entry.path().extension();
+            if (extension != ".cpp" && extension != ".h") continue;
+            std::vector<std::uint8_t> bytes;
+            evermore::test::read_file(entry.path(), bytes);
+            const std::string code(bytes.begin(), bytes.end());
+            ++files;
+            for (const char* write : {"RegSetValue", "RegSetKeyValue", "RegCreateKey", "RegDelete", "SHSetValue"})
+                check(!has(code, write), std::string("no ") + write + " in " + entry.path().u8string());
+        }
+    check(files > 100, "sources read: " + std::to_string(files));
 }
