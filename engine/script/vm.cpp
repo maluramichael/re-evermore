@@ -534,7 +534,7 @@ void Vm::read_args() {
 }
 
 void Vm::install_call_ops() {
-    set_op(0x07, [](Vm& vm) {  // CALL_ABS24 ($8CD7E9): eigener Slot hinten in der Liste
+    const Op call_new_slot = [](Vm& vm) {  // CALL_ABS24 ($8CD7E9): eigener Slot hinten in der Liste
         const std::uint16_t x = vm.alloc(vm.fetch24());
         if (!x) return false;
         const std::uint16_t ent = vm.r16(vm.slot() + kSlotEntity);
@@ -542,11 +542,13 @@ void Vm::install_call_ops() {
         if (ent) vm.w16(ent + kEntityRefs, u16(vm.r16(ent + kEntityRefs) + 1));
         vm.append(x);
         return true;
-    });
-    set_op(0x29, [](Vm& vm) {  // CALL_ABS24b ($8CD7B2)
+    };
+    const Op call_abs24 = [](Vm& vm) {  // CALL_ABS24b ($8CD7B2)
         vm.call(vm.fetch24());
         return false;
-    });
+    };
+    set_op(0x07, call_new_slot);
+    set_op(0x29, call_abs24);
     set_op(0xA4, [](Vm& vm) {  // CALL_16 ($8CD77E): Nummer in der globalen Skripttabelle
         const std::uint16_t id = vm.fetch16();
         const std::uint32_t t = kScripts + u16(id + vm.rom16(kScripts));

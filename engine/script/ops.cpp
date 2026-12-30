@@ -355,12 +355,13 @@ void install_flight(Vm& vm, ScriptHost& host) {
 
 void install_calls(Vm& vm, ScriptHost& host) {
     ScriptHost* h = &host;
-    vm.set_op(0xA3, [](Vm& v) {  // CALL_SUB ($8CD789): Eintrag Byte * 3 der Tabelle ab $93:8000 + [$93:8008]
+    const Vm::Op call_sub = [](Vm& v) {  // CALL_SUB ($8CD789): Eintrag Byte * 3 der Tabelle ab $93:8000 + [$93:8008]
         const std::uint16_t n = v.fetch8();
         const std::uint32_t t = 0x938000u + u16(n * 3 + v.rom16(kSubScripts) + v.rom16(0x938000));
         v.call_packed(v.rom16(t) | static_cast<std::uint32_t>(v.rom8(t + 2)) << 16);
         return false;
-    });
+    };
+    vm.set_op(0xA3, call_sub);
     vm.set_op(0x22, [h](Vm& v) {  // CHANGE_MAP ($8CDF5A): x, y (Kacheln), Karte
         const std::uint16_t x = u16(v.fetch8() << 3), y = u16(v.fetch8() << 3);
         const int map = v.fetch16() & 0xFF;
