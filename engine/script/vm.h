@@ -76,8 +76,9 @@ public:
     // Ausdruck $2C ($8CF040, Auswahl im Textfenster): choose bekommt den Wert davor als erste Zeile. Mit true wartet
     // die VM, bis answer() kommt, und wertet dann denselben Befehl neu aus; mit false gibt es keine Auswahl.
     std::function<bool(std::uint16_t first)> choose;
-    // Expression $5A ($8CF3A3): opens the buy ring around the figure given; answered like choose, false gives 0.
-    void set_buy_ring(std::function<bool(std::uint16_t keeper)> open) { buy_ring_ = std::move(open); }
+    // Expressions $5A ($8CF3A3) and $5B ($8CF3E7): open the buy or sell ring around the figure given; answered like
+    // choose. With false the value is 0, or what answer() gave at once.
+    void set_shop_ring(std::function<bool(std::uint16_t keeper, bool sell)> open) { shop_ring_ = std::move(open); }
     void answer(std::uint16_t value) { answer_ = value; }
     bool suspended() const { return suspended_; }
 
@@ -168,7 +169,7 @@ private:
     std::uint16_t list_end_ = 0;            // $86
     bool save_pc_ = true;                   // $83 != 0
     std::optional<std::uint16_t> answer_;
-    std::function<bool(std::uint16_t)> buy_ring_;
+    std::function<bool(std::uint16_t, bool)> shop_ring_;
     bool redo_ = false;                 // the running command waits for answer() and runs again
     bool suspended_ = false;            // Läufer steht in einem Befehl, der Durchläufe ausführt
     bool continue_slot_ = true;         // resume() setzt den Slot fort (nicht nach restart_list)

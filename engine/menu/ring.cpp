@@ -56,6 +56,25 @@ RingStep Ring::open_buy(const ShopList& shop, RingPoint feet) {
     return out;
 }
 
+RingStep Ring::open_sell(const ShopList& shop, const RingInventory& inventory, RingPoint feet) {
+    RingStep out;
+    if (const auto stack = build_sell_ring(lists_, *rom_, shop, inventory)) enter_stack(*stack, 0, feet, out);
+    return out;
+}
+
+RingStep Ring::restock_sell(const ShopList& shop, const RingInventory& inventory) {
+    RingStep out;
+    build_sell_ring(lists_, *rom_, shop, inventory);
+    current_list().selected = 0;
+    if (list().count == 0) {
+        close(out);
+        return out;
+    }
+    load_icons(out);
+    begin_reload(out);
+    return out;
+}
+
 void Ring::enter_stack(RingStackId stack, int slot, RingPoint feet, RingStep& out) {
     center_ = {feet.x, wrap16(feet.y - kCenterRise)};
     stack_ = stack;

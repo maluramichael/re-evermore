@@ -60,9 +60,11 @@ void ScriptMap::ring_frame(const menu::RingStep& step) {
             return;
         }
     }
+    // $8E9101: the purse is written before a sale of the last piece closes the ring.
+    if (step.outcome == menu::RingOutcome::Buy || step.outcome == menu::RingOutcome::Sell)
+        script::show_purse(vm_, *this);
     if (!ring_->active()) return close_ring();
     if (step.outcome == menu::RingOutcome::Targeting) return start_target();
-    if (step.outcome == menu::RingOutcome::Buy) script::show_purse(vm_, *this);
     if (step.icons_loaded) ring_out_.load_palettes(*ring_, out_);
     if (step.window_opened) open_ring_title();
     if (step.title) {

@@ -158,10 +158,10 @@ int differing_colors(const PpuState& got, const PpuState& want) {
     return n;
 }
 
-// The buy ring: windows, prices and the whole picture, and what the purchase leaves in the memory.
-void compare_shop(const test::E2eRun& run, const Checkpoint& c, const std::filesystem::path& out_dir) {
+// A shop ring: windows, prices and the whole picture, and what the trade leaves in the memory.
+void compare_shop(const test::E2eRun& run, const Checkpoint& c, const std::filesystem::path& out_dir, bool sell) {
     constexpr std::size_t kWindowTilesEnd = 0x3E00;
-    constexpr std::size_t kPetals = 0x2315;
+    constexpr std::size_t kPetals = 0x2315, kNectar = 0x2316;
     PpuState want;
     bool static_frame = false;
     std::string error;
@@ -179,14 +179,14 @@ void compare_shop(const test::E2eRun& run, const Checkpoint& c, const std::files
     const std::uint32_t money = peek_u24(memory, script::kMoney), original = peek_u24(wram, script::kMoney);
     std::printf(
         "     %s: tilemap %d, window tiles %d, colors %d, OAM %d, picture %d (%d,%d to %d,%d) differ; money %u "
-        "(original %u), Petals %d (original %d)\n",
+        "(original %u), Petals %d (original %d), Nectar %d (original %d)\n",
         c.name.c_str(), map, tiles, colors, oam, picture.bad_pixels, picture.x0, picture.y0, picture.x1, picture.y1,
-        money, original, memory[kPetals], wram[kPetals]);
+        money, original, memory[kPetals], wram[kPetals], memory[kNectar], wram[kNectar]);
     check(map == 0 && tiles == 0 && colors == 0, c.name + ": windows and colors as in the recording");
     check(picture.counted_pixels == 0 && oam == 0, c.name + ": picture and sprites as in the recording");
-    check(money == original && memory[kPetals] == wram[kPetals] &&
-              FieldRing::buy_result(memory) == FieldRing::buy_result(wram),
-          c.name + ": money, Petals and result as in the recording");
+    check(money == original && memory[kPetals] == wram[kPetals] && memory[kNectar] == wram[kNectar] &&
+              FieldRing::shop_result(memory, sell) == FieldRing::shop_result(wram, sell),
+          c.name + ": money, Petals, Nectar and result as in the recording");
 }
 
 }  // namespace
@@ -244,10 +244,36 @@ EVERMORE_TEST_DATA(village_shop_buying_matches_oracle) {
         const Checkpoint* c = village.checkpoint(stop.name);
         if (!c || !village.run_to(*c, stop.place))
             return check(false, std::string(stop.name) + ": reached; " + village.run().halt());
-        compare_shop(village.run(), *c, village.out_dir());
+        compare_shop(village.run(), *c, village.out_dir(), false);
     }
     // docs/slice/laden.md, "Sounds": run A
     check(village.ring_sounds() == std::vector<int>{0x01, 0x03, 0x03, 0x43, 0x01, 0x02},
           "sounds: open, turned twice, bought, open again, shut");
+    check(village.run().halt().empty(), "no script stops: " + village.run().halt());
+}
+
+// Selling in that shop after talking again: the sell ring open, turned to the Nectar, the Nectar sold (the list built
+// anew with only the Petals), closed with Y and the shop left.
+EVERMORE_TEST_DATA(village_shop_selling_matches_oracle) {
+    struct Stop {
+        const char* name;
+        Place place;
+    };
+    constexpr Stop kStops[] = {{"shop-sell-ring", Place::Ring},
+                               {"shop-sell-ring-turned", Place::Ring},
+                               {"shop-sold", Place::Ring},
+                               {"shop-sell-closed", Place::Map}};
+    VillageRun village;
+    if (!village.start(rom_dir, "shop-buy-closed")) return;  // search.txt has no pass at shop-question-sell
+    for (const Stop& stop : kStops) {
+        const Checkpoint* c = village.checkpoint(stop.name);
+        if (!c || !village.run_to(*c, stop.place))
+            return check(false, std::string(stop.name) + ": reached; " + village.run().halt());
+        compare_shop(village.run(), *c, village.out_dir(), true);
+    }
+    // docs/slice/laden.md, "Sounds": run A. The first $03 is the pointer of the choice moving to "Sell items."
+    check(village.ring_sounds() == std::vector<int>{0x03, 0x01, 0x03, 0x43, 0x02}, "sounds: open, turned, sold, shut");
+    const Checkpoint* left = village.checkpoint("shop-left");
+    check(left && village.run_to(*left, Place::Map), "the boy leaves the shop; " + village.run().halt());
     check(village.run().halt().empty(), "no script stops: " + village.run().halt());
 }

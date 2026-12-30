@@ -401,7 +401,8 @@ EVERMORE_TEST(ring_requests_are_taken_one_at_a_time) {
 
 namespace {
 
-// The buy ring of a shop without a map: the shop list and the money in an empty memory, one step per video frame.
+// The buy or sell ring of a shop without a map: the shop list and the money in an empty memory, one step per video
+// frame.
 struct ShopRing {
     struct Offer {
         std::uint16_t kinds, price;
@@ -409,7 +410,8 @@ struct ShopRing {
     };
     static constexpr std::uint16_t kKeeper = actors::kNpcFirst;
     std::vector<std::uint8_t> wram = std::vector<std::uint8_t>(script::kWramSize);
-    int sounds = 0;  // sounds $43 of a purchase
+    int sounds = 0;  // sounds $43 of a purchase or sale
+    bool sell = false;
     FieldRing ring;
 
     ShopRing(const menu::RingRom& tables, Bytes rom, const Offer& offer, std::uint32_t money) : ring(tables, rom) {
@@ -421,8 +423,9 @@ struct ShopRing {
         write_u16(wram, kKeeper + 0x1A, 100);
         write_u16(wram, kKeeper + 0x1C, 80);
     }
-    void open() {
-        ring.open_buy(wram, kKeeper);
+    void open(bool selling = false) {
+        sell = selling;
+        ring.open_shop(wram, kKeeper, sell);
         for (int i = 0; i < 30; ++i) step(0);  // flies in, then writes the title
     }
     void tap(Pad key) {
@@ -436,7 +439,7 @@ struct ShopRing {
     bool is_open() const { return ring.active(); }
     const menu::Ring& menu() const { return ring.menu(); }
     std::uint32_t money() const { return peek_u24(wram, script::kMoney); }
-    int result() const { return FieldRing::buy_result(wram); }
+    int result() const { return FieldRing::shop_result(wram, sell); }
     void step(std::uint16_t held) { sounds += ring.step(wram, held).sound == 0x43; }
 };
 
@@ -500,7 +503,67 @@ void check_refusals(const menu::RingRom& tables, Bytes rom) {
     }
 }
 
+// docs/slice/laden.md, "Selling": one piece per second B, the list built anew after the last one of a kind, the ring
+// closed after the last piece of all.
+void check_sale(const menu::RingRom& tables, Bytes rom) {
+    ShopRing shop(tables, rom, {kItemShop, 15, 0}, 5);
+    std::uint8_t* items = &shop.wram[menu::kItemCounts];
+    items[0] = 2;  // Petals, the shop sells them for 15
+    items[1] = 1;  // Nectar, it does not
+    shop.open(true);
+    check(shop.is_open() && shop.menu().kind() == menu::RingKind::SellItems && shop.menu().list().count == 2,
+          "the sell ring lists what the player owns");
+    shop.tap(Pad::B);
+    check(shop.money() == 5 && items[0] == 2, "the first B only marks");
+    shop.tap(Pad::B);
+    check(shop.money() == 12 && items[0] == 1 && shop.sounds == 1, "the second B sells one for half the price");
+    check(shop.is_open() && shop.menu().list().count == 2, "a piece left: the list stays");
+    check(shop.menu().list().selected == 0, "still on the Petals");
+    shop.buy();
+    check(items[0] == 0 && shop.money() == 19 && shop.sounds == 2, "the last Petal sold");
+    check(shop.is_open() && shop.menu().list().count == 1 && shop.menu().list().selected == 0,
+          "the list is built anew without them, on its first place");
+    for (int i = 0; i < 10; ++i) shop.step(0);  // until the reloaded ring takes keys again
+    shop.buy();
+    const std::uint32_t nectar = tables.item_price(1);
+    check(items[1] == 0 && shop.money() == 19 + nectar && shop.sounds == 3,
+          evermore::format("the Nectar sold for {} from the table", nectar));
+    check(!shop.is_open() && shop.result() == 1, "nothing left: the ring closes at once, value 1");
+
+    ShopRing empty(tables, rom, {kItemShop, 15, 0}, 5);
+    empty.open(true);
+    check(!empty.is_open() && empty.result() == 2, "nothing to sell: no ring, value 2");
+    ShopRing mixed(tables, rom, {kItemShop | kGearShop, 15, 0}, 5);
+    mixed.wram[menu::kItemCounts] = 1;
+    mixed.open(true);
+    check(!mixed.is_open() && mixed.result() == 0, "a list of two kinds has no sell ring");
+}
+
+// A worn piece of gear is sold only when there is a spare one (run B with a worn Grass Vest).
+void check_worn_gear(const menu::RingRom& tables, Bytes rom) {
+    constexpr std::uint16_t kVest = 2;
+    ShopRing shop(tables, rom, {kGearShop, 120, kVest}, 0);
+    std::uint8_t& vests = shop.wram[menu::kGearCounts];
+    vests = 2;
+    write_u16(shop.wram, menu::kGearAddress[0], tables.gear_record(kVest));
+    shop.open(true);
+    check(shop.is_open() && shop.menu().kind() == menu::RingKind::SellGear, "a gear shop buys gear");
+    shop.buy();
+    check(vests == 1 && shop.money() == 60 && shop.is_open(), "the spare vest sold for half of 120");
+    shop.buy();
+    check(vests == 1 && shop.money() == 60 && shop.sounds == 1, "the worn one is kept");
+    check(!shop.is_open() && shop.result() == 3, "and the ring closes at once, value 3");
+}
+
 }  // namespace
+
+EVERMORE_TEST_DATA(ring_of_a_shop_buys_from_the_player) {
+    const auto rom = test::load_europe_rom(rom_dir);
+    if (rom.empty()) return skip("Europa-ROM nicht lesbar");
+    const menu::RingRom tables(rom);
+    check_sale(tables, rom);
+    check_worn_gear(tables, rom);
+}
 
 EVERMORE_TEST_DATA(ring_of_a_shop_sells_to_the_player) {
     const auto rom = test::load_europe_rom(rom_dir);

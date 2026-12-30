@@ -68,9 +68,10 @@ public:
     virtual void show_purse(std::uint32_t /*amount*/) {}
     virtual void close_purse() {}
 
-    // The buy ring of a shop (expression $5A, $8CF3A3) around the figure keeper. true: it is open, the host has stopped
-    // the runner and resumes it with Vm::answer(). false: this shop list has no ring, the expression is 0.
-    virtual bool open_buy_ring(std::uint16_t /*keeper*/) { return false; }
+    // The buy or sell ring of a shop (expressions $5A, $5B) around the figure keeper. true: it is open, the host has
+    // stopped the runner and resumes it with Vm::answer(). false: no ring opened, the expression is 0, or the value the
+    // host gave at once with Vm::answer() (nothing to sell).
+    virtual bool open_shop_ring(std::uint16_t /*keeper*/, bool /*sell*/) { return false; }
 
     // Farbblende $97 ($8CE8B2, $90D36F): count Farben ab first aus dem Palettenpuffer $7E6187, je Kanal
     // (c * (256 - factor) + target * factor) >> 8 (factor 0: unverändert, ab 256: target), dann + add je Kanal,

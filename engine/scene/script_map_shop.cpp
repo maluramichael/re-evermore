@@ -1,14 +1,18 @@
-// The buy ring of a shop on the map (script expression $5A, docs/slice/laden.md). The script stands while it is open:
-// the ring runs in ring_pass() like the one of a figure (script_map_ring.cpp), beside it stands the purse.
+// The buy and sell rings of a shop on the map (script expressions $5A and $5B, docs/slice/laden.md). The script stands
+// while it is open: the ring runs in ring_pass() like the one of a figure (script_map_ring.cpp), beside it stands the
+// purse.
 #include "scene/script_map.h"
 #include "script/text_box.h"
 
 namespace evermore {
 
-bool ScriptMap::open_buy_ring(std::uint16_t keeper) {
+bool ScriptMap::open_shop_ring(std::uint16_t keeper, bool sell) {
     if (!ring_) return false;
-    const menu::RingStep step = ring_->open_buy(vm_.mem, keeper);
-    if (!ring_->active()) return false;
+    const menu::RingStep step = ring_->open_shop(vm_.mem, keeper, sell);
+    if (!ring_->active()) {
+        vm_.answer(FieldRing::shop_result(vm_.mem, sell));
+        return false;
+    }
     text_.second.record = script::kShopPurseWindow;
     script::build_purse_window(vm_, text_.second.record);
     open_second_window();
@@ -28,7 +32,7 @@ void ScriptMap::close_shop_windows() {
         vm_.w16(text_.second.record + script::kTextState, 0);
         close_purse();
         text_.second.record = script::kSecondTextWindow;
-        vm_.answer(FieldRing::buy_result(vm_.mem));
+        vm_.answer(FieldRing::shop_result(vm_.mem, ring_->selling()));
     };
     wait_frame(close_title);
     wait_frame(close_purse_window);

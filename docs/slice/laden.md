@@ -127,11 +127,11 @@ The first B (55644), a refusal (55812) and the reload (56858) make no sound of t
 
 ## Tables the engine reads
 
-`menu::RingRom` reads them, `build_buy_ring`, `build_sell_ring` and `shop_entry` (`engine/menu/ring_lists.h`) make the entries and prices from them, `shop_title` (`ring_title.h`) the title line. `tests/test_ring.cpp` compares them with the checkpoints `shop-buy-ring` to `shop-sold` and with run B. The sell ring is not opened by a scene yet.
+`menu::RingRom` reads them, `build_buy_ring`, `build_sell_ring` and `shop_entry` (`engine/menu/ring_lists.h`) make the entries and prices from them, `shop_title` (`ring_title.h`) the title line. `tests/test_ring.cpp` compares them with the checkpoints `shop-buy-ring` to `shop-sold` and with run B.
 
 ## In the engine
 
-The expression `$5A` asks its host for the ring (`ScriptHost::open_buy_ring`) and stops the script; the value comes with `Vm::answer` when the ring is shut. `scene/field_ring` opens the ring from the shop list and does the purchase, `scene/ring_snes` adds the two coins and the piece of window pattern, `scene/script_map_shop` opens and closes the windows. `tests/test_ring_field.cpp` checks purchase, limits and refusals of all three kinds from the code, `tests/test_village.cpp` compares the item shop with the checkpoints `shop-buy-ring` to `shop-buy-closed`: windows, colors, sprites, picture, money, count and sounds are equal.
+The expressions `$5A` and `$5B` ask their host for the ring (`ScriptHost::open_shop_ring`) and stop the script; the value comes with `Vm::answer` when the ring is shut. With nothing to sell no ring opens and the host answers 2 at once. `scene/field_ring` opens the ring from the shop list or the inventory and does the purchase or the sale (`menu::Ring::restock_sell` builds the sell list anew after the last piece of a kind), `scene/ring_snes` adds the two coins and the piece of window pattern, `scene/script_map_shop` opens and closes the windows. `tests/test_ring_field.cpp` checks purchase, limits and refusals of all three kinds and selling items and worn gear from the code, `tests/test_village.cpp` compares the item shop with the checkpoints `shop-buy-ring` to `shop-buy-closed` and `shop-sell-ring` to `shop-sell-closed`: windows, colors, sprites, picture, money, counts and sounds are equal.
 
 - After a ring was shut the original has more sprite colors loaded than the engine: it copies colors `$81` to `$FF` from its palette buffer (`$7E6289`, `$90CC8C`), with rows that earlier maps left there. No figure uses them, the picture is the same.
 - Not copied: the write into the next figure record after a refusal (below).

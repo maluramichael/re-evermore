@@ -226,10 +226,13 @@ bool Vm::expr_special(std::uint8_t i) {
             return set(r16(kTick), 0);
         case 0x59:
             return set(r16(kTick + 2u), 0);
-        case 0x5A: {  // $8CF3A3: buy ring of the shop, around the figure in the value before; 0 without a ring
+        case 0x5A:    // $8CF3A3: buy ring of the shop, around the figure in the value before; 0 without a ring
+        case 0x5B: {  // $8CF3E7: sell ring, the same way
+            if (!shop_ring_) return false;
             const std::uint16_t keeper = lo_;
+            const bool sell = i == 0x5B;
             set(0, 0);
-            return expr_answered(buy_ring_, keeper);
+            return expr_answered([this, sell](std::uint16_t k) { return shop_ring_(k, sell); }, keeper);
         }
         case 0x5C: {  // $8CF075: Figur lebt, wenn +$2A größer als +$76
             const std::uint16_t y = lo_;
@@ -241,19 +244,21 @@ bool Vm::expr_special(std::uint8_t i) {
 }
 
 // A value the player gives: ask opens the menu for it, and the command runs again when answer() has come. If ask opens
-// nothing, the value stays as it is.
+// nothing, the value is what ask answered at once, else it stays as it is.
 bool Vm::expr_answered(const std::function<bool(std::uint16_t)>& ask, std::uint16_t argument) {
-    if (answer_) {
-        lo_ = *answer_;
-        hi_ = 0;
-        answer_.reset();
-        return true;
+    if (!answer_) {
+        if (!ask) return false;
+        if (ask(argument)) {
+            redo_ = true;
+            suspend();
+            lo_ = hi_ = 0;
+            return true;
+        }
+        if (!answer_) return true;
     }
-    if (!ask) return false;
-    if (!ask(argument)) return true;
-    redo_ = true;
-    suspend();
-    lo_ = hi_ = 0;
+    lo_ = *answer_;
+    hi_ = 0;
+    answer_.reset();
     return true;
 }
 

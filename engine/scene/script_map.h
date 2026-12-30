@@ -133,7 +133,7 @@ public:
     void open_purse() override;
     void show_purse(std::uint32_t amount) override;
     void close_purse() override;
-    bool open_buy_ring(std::uint16_t keeper) override;
+    bool open_shop_ring(std::uint16_t keeper, bool sell) override;
     void set_layers(std::array<std::uint8_t, 4> v) override;
     void color_fade(const ColorFade& f) override;
     void change_map(int map, std::uint16_t x, std::uint16_t y, std::function<void()> then) override;

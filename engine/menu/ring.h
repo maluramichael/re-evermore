@@ -61,6 +61,7 @@ enum class RingOutcome : std::uint8_t {
     UseItem,      // Gegenstand parameter anwenden (nicht untersucht); danach resume() oder close_now()
     CastFormula,  // Formel parameter wirken (nicht untersucht); danach resume() oder close_now()
     Buy,          // buy the selected entry; the ring stays, a refusal closes it with close_now()
+    Sell,         // sell one of the selected entry; the ring stays, restock_sell() after the last one
 };
 
 // Was in einem Videobild geschah.
@@ -87,6 +88,11 @@ public:
     // $8E9FA8: the ring in which the player buys, around the shopkeeper at feet. It stays closed without a ring for the
     // shop list and for an empty one (assumption: no script opens one, the original would search on forever).
     RingStep open_buy(const ShopList& shop, RingPoint feet);
+    // $8E9EBE: the ring in which the player sells what they own of the shop's kind. Closed when there is nothing.
+    RingStep open_sell(const ShopList& shop, const RingInventory& inventory, RingPoint feet);
+    // $8E915C: after the last piece of a kind was sold the list is built anew, on its first place, and comes back with
+    // the short reload. An empty list closes the ring at once.
+    RingStep restock_sell(const ShopList& shop, const RingInventory& inventory);
     // Ein Videobild. Ohne offenen Ring und während eines Zwischenspiels (suspended()) geschieht nichts.
     RingStep step(const RingKeys& latched, const RingInventory& inventory);
     // Nach Zielwahl, Gegenstand oder Formel: zurück in den Ring, oder sofort zu ($8EAD67).
