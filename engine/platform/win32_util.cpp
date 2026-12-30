@@ -27,6 +27,19 @@ std::wstring exe_dir() {
     return cut == std::wstring::npos ? L"." : p.substr(0, cut);
 }
 
+std::string system_name() {
+    // RtlGetVersion tells the truth; GetVersionEx answers what the manifest asks for.
+    using GetVersion = LONG(WINAPI*)(OSVERSIONINFOW*);
+    const auto get = reinterpret_cast<GetVersion>(GetProcAddress(GetModuleHandleW(L"ntdll.dll"), "RtlGetVersion"));
+    OSVERSIONINFOW v = {};
+    v.dwOSVersionInfoSize = sizeof(v);
+    if (!get || get(&v) != 0) return "Windows";
+    std::string name = "Windows " + std::to_string(v.dwMajorVersion) + "." + std::to_string(v.dwMinorVersion) + "." +
+                       std::to_string(v.dwBuildNumber);
+    if (v.szCSDVersion[0]) name += " " + narrow(v.szCSDVersion);
+    return name;
+}
+
 std::wstring environment_variable(const wchar_t* name) {
     const DWORD n = GetEnvironmentVariableW(name, nullptr, 0);  // Länge samt 0, 0 wenn sie fehlt
     if (n == 0) return {};

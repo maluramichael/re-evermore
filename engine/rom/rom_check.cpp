@@ -88,6 +88,12 @@ std::string describe(const RomCheck& c) {
     return {};
 }
 
+std::string identify(const RomCheck& c) {
+    if (c.status == RomStatus::Missing) return "not found or not readable";
+    return (c.name.empty() ? std::string("unknown version") : c.name) + (c.copier_header ? " (copier header)" : "") +
+           ", SHA1 " + c.sha1;
+}
+
 std::string rom_refusal(const RomCheck& c, const std::string& file) {
     std::string text = file + ": " + describe(c);
     if (c.status == RomStatus::Missing) text += " re-evermore needs Secret of Evermore (Europe).";

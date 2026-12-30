@@ -48,6 +48,8 @@ RomCheck load_rom(const std::wstring& path, std::vector<std::uint8_t>& rom);
 
 // Kurzer englischer Text für Oberfläche, Log und Setup.
 std::string describe(const RomCheck& c);
+// Which version the file is, for the log: name or "unknown version", with the SHA1.
+std::string identify(const RomCheck& c);
 // The one message of a start that is refused: the file, why, which version works and what to do.
 std::string rom_refusal(const RomCheck& c, const std::string& file);
 

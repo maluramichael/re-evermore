@@ -26,6 +26,9 @@ inline constexpr wchar_t kUninstallKey[] = L"Software\\Microsoft\\Windows\\Curre
 std::wstring exe_path();
 std::wstring exe_dir();
 
+// The system this runs on, for the log: name, version and, where it says something, the processor.
+std::string system_name();
+
 // Wert einer Umgebungsvariable; leer, wenn sie fehlt (oder länger als 32767 Zeichen wäre).
 std::wstring environment_variable(const wchar_t* name);
 #ifndef _WIN32

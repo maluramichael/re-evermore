@@ -157,9 +157,11 @@ int play(const Options& o, game::Session* session) {
     wo.integer_scale = o.integer_scale;
     wo.renderer = o.renderer;
     if (mode != DisplayMode::Window) wo.fullscreen = mode;  // Ziel von Alt+Enter
+    log_step("window");
     Window window(wo);
     if (session) window.present(session->picture());  // das Fenster schreibt das Gerät ins Protokoll
     window.set_mode(mode);  // nach dem ersten Bild: exklusiv braucht das Gerät; im Hintergrundmodus wirkungslos
+    log_step(session ? "game running" : "empty window running");
     const auto start = std::chrono::steady_clock::now();
     if (session) session->run(window, o.quit_after);
     while (!session && window.pump()) {
@@ -197,29 +199,39 @@ int run(const Options& given) {
     Options o = given;
     if (o.rom.empty() && !o.version && !o.help) o.rom = rom_from_launcher_ini();
     if (o.rom.empty() && !o.version && !o.help) o.rom = rom_next_to_exe();
-    if (o.version) {
-        log_line("re-evermore " EVERMORE_VERSION);
-        return 0;
-    }
+    if (o.version) return 0;  // the first line of the log says it
     if (o.help) return report(usage_text()), 0;
-    if (o.rom.empty()) return play(o, nullptr);
+    if (o.rom.empty()) {
+        log_step("window without a ROM");
+        return play(o, nullptr);
+    }
     // Aus der eigenen Extraktion: ROM einmal lesen und in eigene Daten umsetzen, danach arbeitet die Engine nur
     // noch mit diesen Daten. Eine Datendatei auf der Platte folgt mit M1b.
+    log_step("ROM check");
     std::vector<std::uint8_t> rom;
     const RomCheck c = load_rom(o.rom, rom);
+    log_line("ROM " + narrow(o.rom) + ": " + identify(c));
     if (c.status != RomStatus::Supported) {
         report(rom_refusal(c, narrow(o.rom)), o.showcase);
         return c.status == RomStatus::Missing ? 3 : 2;
     }
-    log_line("ROM " + narrow(o.rom) + ": " + describe(c));
     if (o.check_only) return 0;
     const bool frame_shots = o.shot_at >= 0 || !o.shots.empty();
-    if (o.showcase || !o.autopilot.empty() || !o.showcase_record.empty()) return fly(o, std::move(rom));
-    if (!o.shot.empty() && !frame_shots) return shoot_room(o, rom);
+    if (o.showcase || !o.autopilot.empty() || !o.showcase_record.empty()) {
+        log_step("autopilot");
+        return fly(o, std::move(rom));
+    }
+    if (!o.shot.empty() && !frame_shots) {
+        log_step("map picture");
+        return shoot_room(o, rom);
+    }
+    log_step("game data");
     std::string err;
     const auto session = game::Session::create(session_options(o, std::move(rom)), err);
     if (!session) return report(err), 1;
-    return frame_shots ? shoot_frames(o, *session) : play(o, session.get());
+    if (!frame_shots) return play(o, session.get());
+    log_step("pictures");
+    return shoot_frames(o, *session);
 }
 
 }  // namespace
@@ -230,23 +242,24 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, LPWSTR, int) {
 int main() {  // die Kommandozeile liest command_line_args
 #endif
     const auto args = command_line_args();
-    if (!args) {
-        log_open(exe_file(L"evermore.log"));
-        report("Command line could not be read");
-        return 1;
-    }
-    const Options o = parse_options(*args);
+    const Options o = args ? parse_options(*args) : Options{};
     if (o.background) set_background_mode(true);
     log_open(exe_file(L"evermore.log"));
     log_line("re-evermore " EVERMORE_VERSION);
-    if (!o.error.empty()) {
+    log_line("System: " + system_name());
+    log_step("command line");
+    int code = 1;
+    if (!args) {
+        report("Command line could not be read");
+    } else if (!o.error.empty()) {
         report("Command line: " + narrow(o.error), o.showcase);
-        return 1;
+    } else {
+        try {
+            code = run(o);
+        } catch (const std::exception& e) {
+            report(std::string("Error: ") + e.what(), o.showcase);
+        }
     }
-    try {
-        return run(o);
-    } catch (const std::exception& e) {
-        report(std::string("Error: ") + e.what(), o.showcase);
-        return 1;
-    }
+    log_end(code);
+    return code;
 }

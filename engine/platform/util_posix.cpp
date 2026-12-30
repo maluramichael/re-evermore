@@ -1,8 +1,10 @@
 // Die Betriebssystem-Helfer aus platform/win32_util.h für macOS und Linux: Pfad der Exe, Umgebung, Dateien,
 // Kommandozeile.
+#include <sys/utsname.h>
 #ifdef __APPLE__
 #include <crt_externs.h>
 #include <mach-o/dyld.h>
+#include <sys/sysctl.h>
 #endif
 
 #include <chrono>
@@ -37,6 +39,19 @@ std::wstring exe_dir() {
     const std::wstring p = exe_path();
     const std::size_t cut = p.find_last_of(L'/');
     return cut == std::wstring::npos ? L"." : p.substr(0, cut);
+}
+
+std::string system_name() {
+    utsname u = {};
+    if (uname(&u) != 0) return "unknown";
+#ifdef __APPLE__
+    // Players know the macOS version, not the Darwin one.
+    char version[32] = {};
+    std::size_t size = sizeof(version) - 1;
+    if (sysctlbyname("kern.osproductversion", version, &size, nullptr, 0) == 0)
+        return "macOS " + std::string(version) + " " + u.machine;
+#endif
+    return std::string(u.sysname) + " " + u.release + " " + u.machine;
 }
 
 std::wstring environment_variable(const wchar_t* name) {

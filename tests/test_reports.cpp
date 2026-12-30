@@ -293,3 +293,29 @@ EVERMORE_TEST(report_portable_without_registry) {
         }
     check(files > 100, "sources read: " + std::to_string(files));
 }
+
+// The first lines say what ran where and on what, the last one how far it got.
+EVERMORE_TEST(report_start_failure_log) {
+    const auto folder = fresh_folder("report-start-log");
+    install_game(folder);
+    write_made_up_rom(folder / "made-up.sfc");
+    const std::vector<std::uint8_t> data = made_up_rom(4096);
+
+    const GameRun run = run_game(folder, {});
+    check_refused(run, "made-up.sfc", "start");
+    check(run.lines.size() >= 4, "log:\n" + run.log);
+    if (run.lines.size() < 4) return;
+    check(run.lines[0].rfind("re-evermore ", 0) == 0, "version first: " + run.lines[0]);
+    check(run.lines[1].rfind("System: ", 0) == 0 && run.lines[1].size() > 12, "system second: " + run.lines[1]);
+    const std::string rom_line = "made-up.sfc: unknown version, SHA1 " + sha1_hex(data.data(), data.size());
+    check(has(run.log, rom_line), "the ROM's version: " + run.log);
+    check(run.lines.back() == "End: exit code 2 after step: ROM check", "last line: " + run.lines.back());
+
+    const GameRun missing = run_game(folder, {"-rom", (folder / "gone.sfc").u8string(), "-check"});
+    check(missing.exit_code == 3 && !missing.lines.empty() &&
+              missing.lines.back() == "End: exit code 3 after step: ROM check",
+          "a ROM that is not there: " + missing.log);
+
+    std::error_code ec;
+    std::filesystem::remove_all(folder, ec);
+}
