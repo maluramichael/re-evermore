@@ -100,8 +100,7 @@ void MenuUi::performance_key(const debug::KeyDown& keys) {
     menu_.settings().set(re::perf::kLevelKey, level);
     last_[re::perf::kLevelKey] = level;
     if (!background_mode())
-        write_setting(start_.exe_dir / L"evermore.ini", "display", "performance_display",
-                      re::perf::kLevelNames[level]);
+        write_setting(start_.exe_dir / L"evermore.ini", "display", "performance_display", re::perf::kLevelNames[level]);
 }
 
 bool MenuUi::pressed(const debug::KeyDown& keys, int vk) {

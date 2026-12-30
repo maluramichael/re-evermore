@@ -159,7 +159,7 @@ std::string menu_hint(std::string_view id) {
 re::menu::Store ini_store(const std::wstring& ini) {
     re::menu::Store s;
     s.read = [ini](const char* section, const char* key) -> std::optional<std::string> {
-        const std::string v = read_setting(ini, section, key);
+        std::string v = read_setting(ini, section, key);
         if (v.empty()) return std::nullopt;
         return v;
     };
