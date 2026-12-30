@@ -21,6 +21,13 @@ Der Weg in Spielreihenfolge, so weit die Engine ihn hat. Beleg je Schritt: **gef
 | 15 | Nach dem Sieg oben hinaus ins Dorf (Karte 37) und in Fire Eyes' Hütte (Karte 81) | gefahren |
 | 16 | Aus der Hütte ins Dorf, zum Mann vor Fire Eyes' Hütte, mit B ansprechen und dem Hund einen Namen geben | gefahren |
 | 17 | Alchemie-Unterricht: B legt Flash in den letzten Ringplatz, noch einmal B nimmt die Formel heraus, Y schließt die Seite; die Texte weiter bis zur Kontrolle | gefahren |
+| 18 | Out of Fire Eyes' hut into the village; B talks to the villagers | gefahren |
+| 19 | Hut at (656, 384): B in front of the right gourd, 30 talons | gefahren, Orakel ([dorf.md](slice/dorf.md)) |
+| 20 | Item shop, hut at (256, 480): talk to the shopkeeper, "Buy items.", two B on the Petals (15 talons), Y shuts the ring | gefahren, Orakel |
+| 21 | Ring menu (Y), Down to the items, Petals, B, B on the boy: his hit points come back | gefahren, Orakel |
+| 22 | Inn, hut at (800, 448): talk to the innkeeper, "Sure." for 10 talons, in the morning boy and dog are healed. Saving is offered | gefahren, Orakel |
+| 23 | The left pot of the inn holds a Nectar; "Sell items." in the item shop gives 10 talons for it | gefahren, Orakel |
+| 24 | Out of the east gate (976, 768 to 1008, 848) onto map 91 | gefahren, Orakel ([treibsand.md](slice/treibsand.md)) |
 
 ## Quellen
 

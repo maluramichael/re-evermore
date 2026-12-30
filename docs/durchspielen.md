@@ -39,6 +39,10 @@ goto exit 0 until map 92           # zum n-ten Ausgang (Trittauslöser der Karte
 goto object 3                      # zum n-ten Knopfauslöser (Truhe, Hütte)
 goto figure 0                      # neben eine wandernde Figur und zu ihr drehen
 fight until song 26                # die Gegner der Karte bekämpfen, bis die Bedingung gilt
+talk 0                             # follow the 0th figure and press B until its talk begins
+press b until choice               # until a text waits for an answer
+trade petals                       # in the open shop ring: buy or sell one, then shut the ring
+use petals                         # ring menu: the boy uses one on himself
 press up until frames 3            # eine Taste einmal antippen (zum Hinsehen)
 press b until frames 3             # B einmal: den Mann ansprechen
 mapshot dorf-karte                 # Bild der Karte zum Ablesen der Koordinaten
@@ -49,6 +53,9 @@ mapshot dorf-karte                 # Bild der Karte zum Ablesen der Koordinaten
 (`autopilot/pathfind.h`). Türen und Skripte, die Zellen umstellen, gelten ab dem nächsten Suchen; steht die Figur
 20 Bilder still, sucht der Pilot neu. Läuft ein Skript, wartet er. Zu Gegnern und anderen Figuren hält der Weg Abstand,
 solange es einen solchen gibt. `mapshot` nummeriert Ausgänge und Objekte im Bericht.
+
+`talk` never presses B in front of a pot or gourd: B would search it when the figure is a step too far away. A hut door
+is one or two pixels wide; when the 8 pixel lattice misses it, `goto` takes a free way with one corner from nearby.
 
 `fight` schießt mit der Bazooka bzw. schlägt im Nahkampf: in die Reihe des Gegners stellen, seinen Anlauf abwarten,
 bei voller Leiste zuschlagen, beim Laden Abstand halten. `fight until no-enemies` endet, wenn seit 15 Sekunden kein
@@ -85,8 +92,9 @@ mit Koordinaten im Lauf-Protokoll. So entsteht eine Route aus den Schritten der 
 | `08a_niederlage` | nur nach der Niederlage (Karte 81): Speichern mit "Sure", Kontrolle | S12 | ausgelassen |
 | `08b_sieg` | nur nach dem Sieg (Karte 92): ins Dorf (Karte 37), in Fire Eyes' Hütte | S12 | 38745 |
 | `09_huette` | aus der Hütte ins Dorf, zum Mann vor Fire Eyes' Hütte, Hund benennen ("Rex"), Alchemie-Unterricht | S13 | 43720 |
+| `10_dorf` | the village: two villagers, 30 talons from a gourd, buy and use a Petal, a night in the inn, sell the Nectar of the inn, out of the east gate onto map 91 | S14 | 51113 |
 
-Der ganze Lauf braucht rund 10 Sekunden, auf einem voll ausgelasteten Rechner mehrere Minuten. Hilfen: keine. God-Mode ist im Test eingeschaltet und hat nie eingegriffen. Der Hinterhalt kann so oder so ausgehen; in diesem Lauf gewinnt der Junge, deshalb wird `08a_niederlage` ausgelassen.
+Der ganze Lauf braucht rund 10 bis 25 Sekunden, auf einem voll ausgelasteten Rechner mehrere Minuten. Hilfen: keine. God-Mode ist im Test eingeschaltet und hat nie eingegriffen. Der Hinterhalt kann so oder so ausgehen; in diesem Lauf gewinnt der Junge, deshalb wird `08a_niederlage` ausgelassen.
 
 ## Bekannte Lücken
 

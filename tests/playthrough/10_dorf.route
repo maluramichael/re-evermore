@@ -1,0 +1,80 @@
+# The village (S14): 30 talons from a gourd, a Petal from the item shop used at once, a night in the inn, the Nectar of
+# the inn sold in the shop, out of the east gate onto map 91. After the lost ambush the purse is empty here: the 30
+# talons pay the Petal (15) and the night (10). The original does the same: docs/slice/dorf.md.
+step 14
+goto exit 2 until map 37 limit=900
+wait control limit=600
+talk 12
+wait frames 60
+shot villager
+press b until control
+talk 4
+wait frames 60
+shot neighbor
+press b until control
+# The hut north of the square. The right gourd holds the talons.
+goto exit 2 until map 81 limit=2500
+wait control limit=600
+goto 432 134
+press up until frames 3
+press b until frames 3
+wait frames 60
+shot talons
+press b until control
+goto exit 7 until map 37
+wait control
+# The item shop: "Buy items." is the first choice.
+goto exit 7 until map 81
+wait control
+talk 0
+wait frames 100
+shot shop
+press b until choice
+press b until frames 3
+trade petals
+press b until control
+use petals
+wait frames 60
+shot healing
+wait frames 300
+shot healed
+goto exit 4 until map 37
+wait control
+# The inn: "Sure." for 10 talons, song 27 plays in the night. Its question about saving gets "Not right now."
+goto exit 3 until map 81
+wait control
+talk 0
+wait frames 100
+shot inn
+press b until song 27
+wait frames 100
+shot night
+wait song 6
+wait frames 100
+shot rested
+press b until choice
+press down until frames 3
+press b until control
+# The left pot of the inn.
+goto 608 150
+press up until frames 3
+press b until frames 3
+wait frames 60
+shot nectar
+press b until control
+goto exit 6 until map 37
+wait control
+goto exit 7 until map 81
+wait control
+# "Sell items." is the second choice.
+talk 0
+press b until choice
+press down until frames 3
+press b until frames 3
+trade nectar
+press b until control
+goto exit 4 until map 37
+wait control
+goto exit 11 until map 91
+wait control
+shot east
