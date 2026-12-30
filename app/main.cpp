@@ -155,15 +155,18 @@ game::SessionOptions session_options(const Options& o, std::vector<std::uint8_t>
 }
 
 // The start in named steps, and the line that closes the log: what was reached, also when the program dies or gives up.
-std::string last_step = "start";
+std::string& last_step() {
+    static std::string step = "start";
+    return step;
+}
 
 void log_step(const char* name) {
-    last_step = name;
+    last_step() = name;
     log_line(std::string("Step: ") + name);
 }
 
 void log_end(int exit_code) {
-    log_line("End: exit code " + std::to_string(exit_code) + " after step: " + last_step);
+    log_line("End: exit code " + std::to_string(exit_code) + " after step: " + last_step());
 }
 
 // Fenster auf, spielen (ohne ROM nur das leere Fenster) und den Anzeigemodus merken.
