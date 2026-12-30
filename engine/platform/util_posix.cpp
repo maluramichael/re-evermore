@@ -66,7 +66,7 @@ std::wstring user_data_dir() {
     if (xdg.rfind(L'/', 0) == 0) return xdg;
 #endif
     const std::wstring home = environment_variable(L"HOME");
-    if (home.empty()) return home;
+    if (home.empty()) return {};
 #ifdef __APPLE__
     return home + L"/Library/Application Support";
 #else
