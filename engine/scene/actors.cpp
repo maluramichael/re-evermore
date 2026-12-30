@@ -156,8 +156,7 @@ std::uint16_t ActorEngine::record_word(const Vm& vm, std::uint16_t rec, unsigned
     return a < kRamRecords - 1 ? vm.r16(a) : rom_.word(kRecordBank | a);
 }
 
-std::uint16_t ActorEngine::make_figure(Vm& vm, std::uint16_t record, std::uint16_t x, std::uint16_t y,
-                                       std::uint16_t flags) {
+std::uint16_t ActorEngine::make_figure(Vm& vm, const NewFigure& figure) {
     // $8FB26F: Block aus der Freiliste vorn in die wartende Liste.
     const std::uint16_t e = vm.r16(kFree);
     if (e == 0) {
@@ -168,12 +167,12 @@ std::uint16_t ActorEngine::make_figure(Vm& vm, std::uint16_t record, std::uint16
     vm.w16(e + kNext, vm.r16(kWaiting));
     vm.w16(kWaiting, e);
     vm.w16(e + kState, kStateWaiting);
-    spawn(vm, e, record, x, y, flags);
+    spawn(vm, e, figure.record, figure.x, figure.y, figure.flags);
     return e;
 }
 
 std::uint16_t ActorEngine::create(Vm& vm, std::uint16_t record, std::uint16_t x, std::uint16_t y, std::uint16_t flags) {
-    const std::uint16_t e = make_figure(vm, record, x, y, flags);
+    const std::uint16_t e = make_figure(vm, {record, x, y, flags});
     if (e != 0) vm.w16(kLastNpc, e);
     return e;
 }
@@ -699,7 +698,7 @@ void install_spawn_ops(Vm& vm, ActorEngine* a) {
     vm.set_op(0xC2, [a](Vm& v) {  // $8CE0C4: a spawner of a type, x and y in tiles; $0341 stays
         const std::uint8_t type = v.fetch8();
         const std::uint16_t x = tiles(v), y = tiles(v);
-        a->add_spawner(v, a->rom().word(kNpcRecords + 2u * type), x, y);
+        a->add_spawner(v, {a->rom().word(kNpcRecords + 2u * type), x, y});
         return true;
     });
     // LOAD_NPC ($8CE0ED) und SPAWN_NPC ($8CE09B) enden beide in $8CE11A: Versatz in der Typtabelle, Zustandsbits
@@ -709,7 +708,7 @@ void install_spawn_ops(Vm& vm, ActorEngine* a) {
         constexpr std::uint16_t kAsSpawner = 0x8000;
         const std::uint16_t record = a->rom().word(kNpcRecords + offset);
         if (flags & kAsSpawner)
-            a->add_spawner(v, record, x, y, u16(flags & ~kAsSpawner));
+            a->add_spawner(v, {record, x, y, u16(flags & ~kAsSpawner)});
         else
             a->create(v, record, x, y, flags);
         return true;

@@ -28,29 +28,9 @@ constexpr std::uint16_t kToMake = 0x0C;    // figures still to make
 constexpr std::uint16_t kLeash = 0x0E;     // +$40 of the figure
 constexpr std::uint16_t kRecordLeash = 0x17;
 
-}  // namespace
-
-void ActorEngine::add_spawner(Vm& vm, std::uint16_t record, std::uint16_t x, std::uint16_t y, std::uint16_t flags) {
-    const std::uint16_t at = vm.r16(kSpawnerNext);
-    if (at >= kSpawnerEnd) return;  // the original only leaves a note for its debug screen ($8FDE8C)
-    const std::uint16_t leash = vm.r16(kSpawnField40);
-    const std::pair<std::uint16_t, std::uint16_t> words[] = {
-        {kFigure, record},
-        {kPlaceX, x},
-        {kPlaceY, y},
-        {kFlags, flags},
-        {kWaitLeft, std::uint16_t{0}},
-        {kWaitBase, vm.r16(kSpawnWait)},
-        {kToMake, vm.r16(kSpawnCount)},
-        {kLeash, negative16(leash) ? record_word(vm, record, kRecordLeash) : leash},
-    };
-    for (const auto& [word, value] : words) vm.w16(at + word, value);
-    vm.w16(kSpawnerNext, u16(at + kSpawnerSize));
-}
-
 // $8FDD88-$8FDDE3: does the entry make its figure in this pass? Its waiting time runs down here, by the passes of the
 // last lap. carry is the one of the last comparison: it goes into the next random step.
-bool ActorEngine::spawner_due(Vm& vm, std::uint16_t at, bool& carry) {
+bool spawner_due(Vm& vm, std::uint16_t at, bool& carry) {
     if (vm.r16(at + kToMake) == 0) return false;
     if (const std::uint16_t left = vm.r16(at + kWaitLeft); left != 0) {
         const std::uint16_t lap = vm.r16(kSpawnerLap);
@@ -75,6 +55,26 @@ bool ActorEngine::spawner_due(Vm& vm, std::uint16_t at, bool& carry) {
     return false;
 }
 
+}  // namespace
+
+void ActorEngine::add_spawner(Vm& vm, const NewFigure& figure) {
+    const std::uint16_t at = vm.r16(kSpawnerNext);
+    if (at >= kSpawnerEnd) return;  // the original only leaves a note for its debug screen ($8FDE8C)
+    const std::uint16_t leash = vm.r16(kSpawnField40);
+    const std::pair<std::uint16_t, std::uint16_t> words[] = {
+        {kFigure, figure.record},
+        {kPlaceX, figure.x},
+        {kPlaceY, figure.y},
+        {kFlags, figure.flags},
+        {kWaitLeft, std::uint16_t{0}},
+        {kWaitBase, vm.r16(kSpawnWait)},
+        {kToMake, vm.r16(kSpawnCount)},
+        {kLeash, negative16(leash) ? record_word(vm, figure.record, kRecordLeash) : leash},
+    };
+    for (const auto& [word, value] : words) vm.w16(at + word, value);
+    vm.w16(kSpawnerNext, u16(at + kSpawnerSize));
+}
+
 // $8FDDED: the time to the next figure is random, about half the base to one and a half times of it.
 void ActorEngine::spawner_make(Vm& vm, std::uint16_t at, bool carry) {
     vm.w16(at + kToMake, u16(vm.r16(at + kToMake) - 1));
@@ -85,8 +85,8 @@ void ActorEngine::spawner_make(Vm& vm, std::uint16_t at, bool carry) {
     const unsigned doubled = (part & 0xFFFF) << 1;  // two ASL, the carry of the second goes into the ADC
     vm.w16(at + kWaitLeft, u16(u16((doubled & 0xFFFF) + base + (doubled >> 16)) >> 1));
     constexpr std::uint16_t kNotInChain = 0xFEFF;
-    const std::uint16_t e = make_figure(vm, vm.r16(at + kFigure), vm.r16(at + kPlaceX), vm.r16(at + kPlaceY),
-                                        vm.r16(at + kFlags) & kNotInChain);
+    const std::uint16_t e = make_figure(
+        vm, {vm.r16(at + kFigure), vm.r16(at + kPlaceX), vm.r16(at + kPlaceY), u16(vm.r16(at + kFlags) & kNotInChain)});
     if (e == 0) return;
     vm.w16(e + w(ActorWord::Spawner), at);
     vm.w16(e + w(ActorWord::Leash), vm.r16(at + kLeash));

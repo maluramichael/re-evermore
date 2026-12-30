@@ -84,6 +84,11 @@ constexpr std::uint16_t kTargetX = 0x3C1C, kTargetY = 0x3C1E, kMotionStep = 0x3C
 constexpr std::uint16_t kControlBlocksEnd = 6 * kControlStep;                        // $8F989E: sechs Blöcke
 }  // namespace actors
 
+// What the script commands name for a figure or its spawner: type record in bank $8E, place in pixels, bits for +$10.
+struct NewFigure {
+    std::uint16_t record = 0, x = 0, y = 0, flags = 0;
+};
+
 class ActorEngine {
 public:
     explicit ActorEngine(Bytes rom);
@@ -107,13 +112,12 @@ public:
 
     // $8FB045: Block aus der Freiliste ($8FB26F), Felder aus dem Typ ($8FB055), Lage ($8FC279), eingeblendet
     // ($8FC3A4), Paletten ($90CD19). flags: DP $08 ($3C: Operand, $BA: 0).
-    std::uint16_t make_figure(script::Vm& vm, std::uint16_t record, std::uint16_t x, std::uint16_t y,
-                              std::uint16_t flags);
+    std::uint16_t make_figure(script::Vm& vm, const NewFigure& figure);
     // LOAD_NPC_B ($8CE0DA): make_figure, dann $0341 = Block.
     std::uint16_t create(script::Vm& vm, std::uint16_t record, std::uint16_t x, std::uint16_t y,
                          std::uint16_t flags = 0);
     // $8FDE42: the next free entry of the spawner list. No figure yet, spawner_ring makes it (actors_spawner.cpp).
-    void add_spawner(script::Vm& vm, std::uint16_t record, std::uint16_t x, std::uint16_t y, std::uint16_t flags = 0);
+    void add_spawner(script::Vm& vm, const NewFigure& figure);
     // $8FB055 für einen Block, der schon in der wartenden Liste steht: Ebene aus dem Kollisionswort am Ziel,
     // init_fields, Lage, show, npc_palette.
     void spawn(script::Vm& vm, std::uint16_t e, std::uint16_t record, std::uint16_t x, std::uint16_t y,
@@ -211,7 +215,6 @@ private:
     bool lag_carry(script::Vm& vm, int frames);
     // $8FDD65: ten spawners per pass; returns the carry it ends with (actors_spawner.cpp).
     bool spawner_ring(script::Vm& vm);
-    bool spawner_due(script::Vm& vm, std::uint16_t at, bool& carry);
     void back_to_spawner(script::Vm& vm, std::uint16_t e);
     void spawner_make(script::Vm& vm, std::uint16_t at, bool carry);
     void timer_random(script::Vm& vm);
