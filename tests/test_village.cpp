@@ -88,6 +88,14 @@ public:
         return in_ring();
     }
     test::E2eRun& run() { return *run_; }
+    // The sounds of a shop ring among those the map has played: open, shut, turned, traded.
+    std::vector<int> ring_sounds() const {
+        std::vector<int> out;
+        for (const SoundCommand& c : static_cast<const game::FieldStage&>(run_->scene()).sounds())
+            if (c.cmd == kSoundSfx && (c.p0 == 0x01 || c.p0 == 0x02 || c.p0 == 0x03 || c.p0 == 0x43))
+                out.push_back(c.p0);
+        return out;
+    }
 
     Bytes wram() const { return wram_; }  // of the first checkpoint
     const std::filesystem::path& out_dir() const { return out_dir_; }
@@ -219,14 +227,17 @@ EVERMORE_TEST_DATA(village_shop_list_matches_oracle) {
     check(bytes == 0 && kinds == original_kinds, "shop list, prices and kinds as in the recording");
 }
 
-// The buy ring of that shop: open, turned, the entry marked, one Petal bought.
+// Buying in that shop: the ring open, turned, the entry marked, one Petal bought, a second one refused, the ring that
+// the script opens again after the refusal, and closed with Y.
 EVERMORE_TEST_DATA(village_shop_buying_matches_oracle) {
     struct Stop {
         const char* name;
         Place place;
     };
-    constexpr Stop kStops[] = {
-        {"shop-buy-ring", Place::Ring}, {"shop-buy-ring-turned", Place::Ring}, {"shop-buy-marked", Place::Ring}, {"shop-bought", Place::Ring}};
+    constexpr Stop kStops[] = {{"shop-buy-ring", Place::Ring},   {"shop-buy-ring-turned", Place::Ring},
+                               {"shop-buy-marked", Place::Ring}, {"shop-bought", Place::Ring},
+                               {"shop-too-poor", Place::Map},    {"shop-buy-ring-again", Place::Ring},
+                               {"shop-buy-closed", Place::Map}};
     VillageRun village;
     if (!village.start(rom_dir, "shop")) return;
     for (const Stop& stop : kStops) {
@@ -235,5 +246,8 @@ EVERMORE_TEST_DATA(village_shop_buying_matches_oracle) {
             return check(false, std::string(stop.name) + ": reached; " + village.run().halt());
         compare_shop(village.run(), *c, village.out_dir());
     }
+    // docs/slice/laden.md, "Sounds": run A
+    check(village.ring_sounds() == std::vector<int>{0x01, 0x03, 0x03, 0x43, 0x01, 0x02},
+          "sounds: open, turned twice, bought, open again, shut");
     check(village.run().halt().empty(), "no script stops: " + village.run().halt());
 }

@@ -464,6 +464,42 @@ void check_purchase(const menu::RingRom& tables, Bytes rom) {
     check(!shop.is_open() && shop.result() == 0, "closed with Y: 0, also after a purchase");
 }
 
+struct Refusal {
+    const char* what;
+    std::uint16_t kinds;
+    std::uint8_t item, owned;
+    std::uint32_t money;
+    std::size_t count_at;
+    int bought, result;  // pieces after the first try, value of the expression
+};
+
+void check_refusals(const menu::RingRom& tables, Bytes rom) {
+    constexpr std::uint16_t kPrice = 100;
+    const Refusal cases[] = {
+        {"one talon too few", kItemShop, 0, 0, 99, menu::kItemCounts, 0, 2},
+        {"exactly enough", kItemShop, 0, 0, 100, menu::kItemCounts, 1, 0},
+        {"the sixth item", kItemShop, 0, 5, 500, menu::kItemCounts, 1, 0},
+        {"a seventh item", kItemShop, 0, 6, 500, menu::kItemCounts, 0, 1},
+        {"no money and no room", kItemShop, 0, 6, 99, menu::kItemCounts, 0, 2},
+        {"the second gear", kGearShop, 4, 1, 500, menu::kGearCounts + 1, 1, 0},
+        {"a seventh piece of gear", kGearShop, 4, 6, 500, menu::kGearCounts + 1, 0, 1},
+        {"94 of an ingredient", kIngredientShop, 1, 94, 500, menu::kIngredients + 1, 5, 0},
+        {"95 of an ingredient", kIngredientShop, 1, 95, 500, menu::kIngredients + 1, 0, 1},
+    };
+    for (const Refusal& c : cases) {
+        ShopRing shop(tables, rom, {c.kinds, kPrice, c.item}, c.money);
+        shop.wram[c.count_at] = c.owned;
+        write_u16(shop.wram, 0x05A9, 0x8030);  // an earlier refusal; bit 15 is left by a normal ring
+        shop.open();
+        shop.buy();
+        const std::uint32_t left = c.money - (c.bought != 0 ? kPrice : 0u);
+        check(shop.wram[c.count_at] == c.owned + c.bought && shop.money() == left && shop.sounds == (c.bought != 0),
+              evermore::format("{}: {} bought, money {}", c.what, c.bought, shop.money()));
+        check(shop.is_open() == (c.result == 0) && shop.result() == c.result,
+              evermore::format("{}: value {}", c.what, shop.result()));
+    }
+}
+
 }  // namespace
 
 EVERMORE_TEST_DATA(ring_of_a_shop_sells_to_the_player) {
@@ -471,6 +507,7 @@ EVERMORE_TEST_DATA(ring_of_a_shop_sells_to_the_player) {
     if (rom.empty()) return skip("Europa-ROM nicht lesbar");
     const menu::RingRom tables(rom);
     check_purchase(tables, rom);
+    check_refusals(tables, rom);
     ShopRing mixed(tables, rom, {kItemShop | kGearShop, 15, 0}, 100);
     mixed.open();
     check(!mixed.is_open() && mixed.result() == 0, "a list of two kinds has no ring");

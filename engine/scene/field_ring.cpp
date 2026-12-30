@@ -181,7 +181,9 @@ menu::RingStep FieldRing::after(menu::RingStep step, evermore::span<std::uint8_t
         const menu::ShopEntry entry =
             menu::shop_entry(*tables_, menu::read_shop_list(wram), ring_.kind(), ring_.list());
         const std::uint16_t refused = buy(wram, purchase(entry.ring, step.parameter), entry.price);
-        if (refused == 0) step.sound = kSoundTraded;
+        write_word(wram, kRequest, static_cast<std::uint16_t>(word(wram, kRequest) | refused));
+        if (refused != 0) return ring_.close_now();  // $8EAD67: without a picture
+        step.sound = kSoundTraded;
     }
     if (step.icons_loaded) load_icons();
     if (step.drawn) animate_icons();
