@@ -37,12 +37,12 @@ Bring your own ROM of the game, the engine does the rest.
 ## Status
 
 <!-- status:start -->
-**29 of 71 known features tested.** As of 10 Dec 2026, details in [docs/progress.md](docs/progress.md).
+**49 of 79 known features tested.** As of 30 Dec 2026, details in [docs/progress.md](docs/progress.md).
 
 <p align="center">
 <picture>
 <source media="(prefers-color-scheme: dark)" srcset="docs/progress-dark.svg">
-<img src="docs/progress.svg" alt="29 of 71 known features tested" width="100%">
+<img src="docs/progress.svg" alt="49 of 79 known features tested" width="100%">
 </picture>
 </p>
 <!-- status:end -->
