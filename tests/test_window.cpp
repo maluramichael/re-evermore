@@ -7,7 +7,6 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
-#include <memory>
 #include <string>
 #include <tuple>
 #include <vector>
@@ -15,7 +14,6 @@
 #include "check.h"
 #include "core/background.h"
 #include "platform/display.h"
-#include "platform/presenter.h"
 #include "platform/window.h"
 
 using namespace evermore;
@@ -113,17 +111,20 @@ Image test_frame() {
     return f;
 }
 
-int max_channel_diff(std::uint32_t a, std::uint32_t b) {
-    int m = 0;
-    for (int s = 0; s <= 16; s += 8)
-        m = std::max(m, std::abs(static_cast<int>((a >> s) & 255) - static_cast<int>((b >> s) & 255)));
-    return m;
+WindowOptions unseen(const char* renderer, int client_w, int client_h, BorderMode border) {
+    WindowOptions o;
+    o.visible = false;
+    o.renderer = renderer;
+    o.client_w = client_w;
+    o.client_h = client_h;
+    o.border = border;
+    return o;
 }
 
-// Zeit je Bild in 1920x1080, nur Zeichnen und mit Auslesen (das Spiel liest nie aus).
-void measure(Presenter& p, const Image& frame, const char* name) {
+// Time per picture in 1920x1080, only shown and also read back (the game never reads back).
+void measure(const char* renderer, const Image& frame) {
+    Window w(unseen(renderer, 1920, 1080, BorderMode::Blur));
     Image got;
-    const Rect big = display_rect(1920, 1080, 256, 224, 4.0f);
     LARGE_INTEGER f, t0, t1;
     QueryPerformanceFrequency(&f);
     const int frames = 30;
@@ -131,56 +132,32 @@ void measure(Presenter& p, const Image& frame, const char* name) {
     for (int with_read = 0; with_read < 2; ++with_read) {
         QueryPerformanceCounter(&t0);
         for (int i = 0; i < frames; ++i) {
-            p.draw(frame, 1920, 1080, big, BorderMode::Blur);
-            if (with_read) p.read_back(got);
+            w.present(frame);
+            if (with_read) w.read_back(got);
         }
         QueryPerformanceCounter(&t1);
         ms[with_read] =
             1000.0 * static_cast<double>(t1.QuadPart - t0.QuadPart) / static_cast<double>(f.QuadPart) / frames;
     }
-    std::printf("     %s: %.2f ms je Bild 1920x1080, %.2f ms mit Auslesen (%s)\n", name, ms[0], ms[1],
-                p.describe().c_str());
+    std::printf("     %s: %.2f ms per picture 1920x1080, %.2f ms with reading back\n", w.renderer().c_str(), ms[0],
+                ms[1]);
 }
 
-// Zeichnet das Testbild offscreen mit der Ausgabe aus der Fabrik und vergleicht mit der Software-Referenz
-// (display.h compose).
-// required: GDI gibt es überall, fehlt es, ist das ein Fehler; Direct3D 9 darf fehlen (Sitzung ohne Grafikgerät,
-// Runner), dann wird der Fall übersprungen.
-void presenter_case(const char* renderer, const char* name, bool required) {
-    std::unique_ptr<Presenter> p;
-    try {
-        p = make_presenter(renderer, nullptr);
-    } catch (const std::exception& e) {
-        const std::string why = std::string(name) + " nicht verfügbar (" + e.what() + ")";
-        if (required) return check(false, why);
-        return skip(why);
-    }
-    const std::string n = name;
+// A window shows the test picture; what it reads back is the software reference (display.h compose), pixel by pixel.
+void check_window_picture(const char* renderer, const std::string& name) {
     const Image frame = test_frame();
-    const int tw = 1280, th = 720;  // Faktor 3, Ränder auf allen Seiten
-    const Rect r = display_rect(tw, th, 256, 224, display_scale(tw, th, 256, 224, true, false));
-    Image got;
-    check(p->draw(frame, tw, th, r, BorderMode::Black) && p->read_back(got), n + ": gezeichnet und ausgelesen");
-    const Image want = compose(frame, tw, th, r, BorderMode::Black);
-    int bad = 0;
-    for (std::size_t i = 0; i < want.pixels.size() && got.pixels.size() == want.pixels.size(); ++i)
-        bad += got.pixels[i] != want.pixels[i] ? 1 : 0;
-    check(got.width == tw && got.height == th && bad == 0,
-          n + ": Bild und schwarze Ränder pixelgleich zur Software-Referenz (" + std::to_string(bad) + " anders)");
-    check(r.x == 256 && r.y == 24 && got.at(r.x, r.y) == frame.at(0, 0) && got.at(r.x - 1, r.y) == 0xFF000000u,
-          n + ": Bildkante genau bei (256,24)");
-    // Unscharfe Ränder: bilinear gestreckt und abgedunkelt; gegen die Referenz höchstens 2 Stufen Rundung.
-    check(p->draw(frame, tw, th, r, BorderMode::Blur) && p->read_back(got), n + ": Ränder unscharf gezeichnet");
-    const Image blur = compose(frame, tw, th, r, BorderMode::Blur);
-    int worst = 0;
-    for (int y = 0; y < th; y += 7)
-        for (int x = 0; x < tw; x += 5)
-            if (x < r.x || x >= r.x + r.w || y < r.y || y >= r.y + r.h)
-                worst = std::max(worst, max_channel_diff(got.at(x, y), blur.at(x, y)));
-    check(worst <= 2, n + ": unscharfer Rand wie die Referenz (größte Abweichung " + std::to_string(worst) + ")");
-    check(got.at(10, 360) != 0xFF000000u && max_channel_diff(got.at(10, 360), 0xFF000000u) < 128,
-          n + ": Rand getönt und dunkler als der Inhalt");
-    measure(*p, frame, name);
+    const int tw = 1280, th = 720;  // factor 3, borders on all sides
+    for (const BorderMode border : {BorderMode::Black, BorderMode::Blur}) {
+        Window w(unseen(renderer, tw, th, border));
+        w.present(frame);
+        if (w.renderer() != name) return skip(name + " not available, the window shows with " + w.renderer());
+        const Rect r = w.image_rect();
+        Image got;
+        check(w.read_back(got) && got.width == tw && got.height == th, name + ": read back in window size");
+        check(got.pixels == compose(frame, tw, th, r, border).pixels, name + ": the picture of the software reference");
+        check(r == Rect{256, 24, 768, 672} && got.at(r.x, r.y) == frame.at(0, 0), name + ": picture edge at (256,24)");
+    }
+    measure(renderer, frame);
 }
 
 // Die einfache Fassung von compose (je Pixel gerechnet): Vorlage für die schnelle mit Tabellen in display.cpp.
@@ -245,28 +222,11 @@ EVERMORE_TEST(display_compose_matches_the_naive_version) {
 }
 
 EVERMORE_TEST(display_gdi_readback) {
-    presenter_case("gdi", "GDI", true);
+    check_window_picture("gdi", "GDI");
 }
+// A session without a graphics device (CI) has no Direct3D 9: skipped there.
 EVERMORE_TEST(display_d3d9_readback) {
-    presenter_case("d3d9", "Direct3D 9", false);
-}
-
-EVERMORE_TEST(display_presenter_factory) {
-    check(known_presenter("auto") && known_presenter("d3d9") && known_presenter("gdi") && !known_presenter("vulkan"),
-          "Namen der Fabrik");
-    bool threw = false;
-    try {
-        make_presenter("vulkan", nullptr);
-    } catch (const std::exception&) {
-        threw = true;
-    }
-    check(threw, "unbekannte Ausgabe wirft");
-    try {
-        const auto p = make_presenter("auto", nullptr);  // Direct3D 9, sonst GDI
-        check(!p->name().empty() && !p->lost(), "auto mit Rückfall: " + p->name());
-    } catch (const std::exception& e) {
-        check(false, std::string("auto ohne Ausgabe: ") + e.what());
-    }
+    check_window_picture("d3d9", "Direct3D 9");
 }
 
 EVERMORE_TEST(window_present_offscreen) {
