@@ -506,20 +506,26 @@ EVERMORE_TEST_DATA(field_matches_oracle) {
 // derselben Reihenfolge (die Scrollwerte aus den Schattenregistern beim Aufruf, solange Kamera und Skripte fehlen) und
 // muss am Ende jedes Bildes dieselben BG-Zeichen, Tilemaps und CGRAM-Zeilen haben.
 // Aufnahme: <rom-ordner>/../field/cap5 oder EVERMORE_FIELD_CAPTURE.
-// Parallax ($909B7A, $909B93, maps with scroll mode 2 or 3): from the camera of the WRAM dump the layer positions
-// come out as the scroll values the game keeps at $010E (the engine counts layer_y as VOFS + 1).
-EVERMORE_TEST_DATA(field_parallax_matches_oracle) {
-    const auto root = oracle_root(rom_dir);
-    const std::vector<std::uint8_t> rom = evermore::test::load_europe_rom(rom_dir);
-    if (rom.empty()) return check(false, "Europa-ROM geladen");
+// Every checkpoint with a WRAM dump, the ones from 124 on in <root>/s11.
+static std::vector<std::filesystem::path> all_checkpoints(const std::filesystem::path& root) {
     std::vector<std::filesystem::path> dirs;
     std::error_code ec;
     for (const auto& folder : {root, root / "s11"})
         for (auto it = std::filesystem::directory_iterator(folder, ec);
              !ec && it != std::filesystem::directory_iterator(); it.increment(ec))
             if (std::filesystem::exists(it->path() / "wram.bin")) dirs.push_back(it->path());
-    if (dirs.empty()) return skip("kein Orakel unter " + root.string());
     std::sort(dirs.begin(), dirs.end());
+    return dirs;
+}
+
+// Parallax ($909B7A, $909B93, maps with scroll mode 2 or 3): from the camera of the WRAM dump the layer positions
+// come out as the scroll values the game keeps at $010E (the engine counts layer_y as VOFS + 1).
+EVERMORE_TEST_DATA(field_parallax_matches_oracle) {
+    const auto root = oracle_root(rom_dir);
+    const std::vector<std::uint8_t> rom = evermore::test::load_europe_rom(rom_dir);
+    if (rom.empty()) return check(false, "Europa-ROM geladen");
+    const std::vector<std::filesystem::path> dirs = all_checkpoints(root);
+    if (dirs.empty()) return skip("kein Orakel unter " + root.string());
     std::map<int, std::unique_ptr<Room>> rooms;
     int compared = 0, shifted = 0;
     for (const auto& dir : dirs) {
