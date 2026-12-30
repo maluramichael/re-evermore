@@ -209,6 +209,7 @@
   "menu_key_comes_from_the_ini",
   "menu_key_opens_and_f10_no_longer_loads",
   "menu_number_groups_thousands",
+  "menu_settings_write_changes_only_its_line",
   "menu_ui_ctrl_f11_switches_the_performance_display",
   "menu_ui_game_tab_restarts_and_exits",
   "menu_ui_game_tab_writes_skip_intro_and_logic_rate_for_the_next_start",
