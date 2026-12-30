@@ -92,8 +92,9 @@ public:
     void put_hud_charge(const Field::Hud& box, bool solid, int percent);
 
     // Bild im SNES-Format: Reste der vorigen Szene, Karte, Figuren, OBJ-Farben, Schirme, Textanzeige.
-    void compose(const Field& field, std::uint8_t inidisp, const TextScreen& text, const WindowPlacement& place,
-                 PpuState& out);
+    // memory: WRAM image with the window records.
+    void compose(const Field& field, std::uint8_t inidisp, const TextScreen& text,
+                 evermore::span<const std::uint8_t> memory, PpuState& out);
 
 private:
     Bytes rom_;

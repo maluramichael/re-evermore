@@ -47,7 +47,7 @@ MapHandover from_dump(const GameData& data, const Room& room, evermore::span<con
                       const PpuState& base) {
     MapHandover h{restored_field(room, wram), MapSnes(data.rom()), TextScreen{}, base};
     h.out.restore(h.field, wram, base);
-    h.out.compose(h.field, wram[script::kBrightness], h.text, window_placement(wram), h.shown);
+    h.out.compose(h.field, wram[script::kBrightness], h.text, wram, h.shown);
     return h;
 }
 

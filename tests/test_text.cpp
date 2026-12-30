@@ -53,6 +53,16 @@ std::string hex(const std::vector<std::uint8_t>& v) {
     return s;
 }
 
+// WRAM image with one window record.
+std::vector<std::uint8_t> window_memory(std::uint16_t record, const WindowPlacement& p) {
+    std::vector<std::uint8_t> memory(0x20000);
+    write_u16(memory, record + script::kTextRow, static_cast<std::uint16_t>(p.map_row));
+    write_u16(memory, record + script::kTextCol, static_cast<std::uint16_t>(p.map_col));
+    write_u16(memory, record + script::kTextVram, static_cast<std::uint16_t>(p.vram_word));
+    write_u16(memory, record + script::kTextAttr, p.attr);
+    return memory;
+}
+
 }  // namespace
 
 EVERMORE_TEST(text_expand_synthetic) {
@@ -371,7 +381,10 @@ EVERMORE_TEST_DATA(text_screen_close) {
     window.width = 10;
     window.height = 3;
     constexpr int kRow = 5, kCol = 4;
+    TextScreen text;
+    text.main.content = window;
     const WindowPlacement place{kRow, kCol, 0x0C00, 0x2000};
+    const std::vector<std::uint8_t> memory = window_memory(text.main.record, place);
     screen.fill(0, 28, 0, 32, kBg3BlankEntry);
     screen.place(window, place);
     const auto entry = [&](int row, int col) {
@@ -380,7 +393,7 @@ EVERMORE_TEST_DATA(text_screen_close) {
     check(entry(kRow, kCol) != kBg3BlankEntry && entry(kRow + 2, kCol + 9) != kBg3BlankEntry, "Fenster eingetragen");
 
     PpuState shown;
-    screen.write(shown, window, place);
+    screen.write(shown, text, memory);
     check(read_u16(shown.vram, kBg3MapByte + 2 * (kRow * 32 + kCol)) == entry(kRow, kCol),
           "write übernimmt die Tilemap ins Bild");
     check(shown.cgram[1] != 0 || shown.cgram[2] != 0, "Textfarben 1-3 im Bild");
@@ -397,8 +410,34 @@ EVERMORE_TEST_DATA(text_screen_close) {
     check(outside, "übrige Tilemap bleibt");
     check(read_u16(shown.vram, kBg3MapByte + 2 * (kRow * 32 + kCol)) != kBg3ClosedEntry,
           "das Bild zeigt das Fenster, bis write() es übernimmt");
-    screen.write(shown, window, place);
+    screen.write(shown, text, memory);
     check(read_u16(shown.vram, kBg3MapByte + 2 * (kRow * 32 + kCol)) == kBg3ClosedEntry, "danach ist es zu");
+}
+
+// The second window of the display ($0435) puts nothing into VRAM while it is closed; open, its tiles go where its own
+// record says.
+EVERMORE_TEST(text_screen_second_window) {
+    constexpr std::size_t kPattern = 0x040000 + kWindowPattern0;
+    std::vector<std::uint8_t> rom(0x50000);
+    std::fill_n(rom.begin() + kPattern, 16, std::uint8_t{0x5A});
+    TextScreenSnes screen(rom);
+    TextScreen text;
+    text.second.content.width = 2;
+    text.second.content.height = 1;
+    constexpr std::size_t kTiles = 0x1880 * 2, kTilesEnd = kTiles + 2 * 16;
+    const std::vector<std::uint8_t> memory = window_memory(text.second.record, {2, 20, 0x1880});
+
+    const std::vector<std::uint8_t> before = screen.vram;
+    PpuState shown;
+    screen.write(shown, text, memory);
+    check(screen.vram == before, "closed: VRAM unchanged");
+
+    text.second.open = true;
+    screen.write(shown, text, memory);
+    check(std::all_of(shown.vram.begin() + kTiles, shown.vram.begin() + kTilesEnd,
+                      [](std::uint8_t b) { return b == 0x5A; }) &&
+              shown.vram[kTiles - 1] == 0 && shown.vram[kTilesEnd] == 0,
+          "open: its tiles at $1880, nothing beside them");
 }
 
 // Kartenlader ($8CB397 lädt nur die Zeilen 0-27): von der Namenseingabe kommen nur die Zeilen 28-31 der BG3-Tilemap

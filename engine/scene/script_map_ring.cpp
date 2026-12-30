@@ -19,7 +19,7 @@ bool ScriptMap::ring_pass() {
         // $8EA3BA wartet nach den Farben ein Bild und schließt dann das Titelfenster, $8CC920 baut eine angehaltene
         // Meldung wieder auf. Danach folgt ein Durchlauf ($8EE514): eine zweite Anforderung kommt erst danach dran.
         ring_window_closing_ = false;
-        out_.text().close(text_.window, placement());
+        out_.text().close(text_.main.content, placement(text_.main));
         script::resume_messages(vm_, *this);
         return false;
     }
@@ -66,9 +66,9 @@ void ScriptMap::ring_frame(const menu::RingStep& step, bool opened) {
     if (step.icons_loaded) ring_out_.load_palettes(*ring_, out_);
     if (step.window_opened) open_ring_title();
     if (step.title) {
-        text_window_clear(text_.window);  // $8CB2F2
-        ring_->write_title(text_.window, font_, vm_.mem);
-        sync_text_to_vm();
+        text_window_clear(text_.main.content);  // $8CB2F2
+        ring_->write_title(text_.main.content, font_, vm_.mem);
+        sync_text_to_vm(text_.main);
     }
     // Den Bildzähler $0100 führt die Engine nicht: das markierte Symbol blinkt nach der eigenen Bildnummer.
     std::vector<SpriteDraw> draws;
@@ -108,9 +108,9 @@ void ScriptMap::target_frame() {
 
 void ScriptMap::show_target(bool title) {
     if (title) {
-        text_window_clear(text_.window);  // $8CB2F2
-        TextWriter(text_.window, font_, target_->title(vm_.mem)).run();
-        sync_text_to_vm();
+        text_window_clear(text_.main.content);  // $8CB2F2
+        TextWriter(text_.main.content, font_, target_->title(vm_.mem)).run();
+        sync_text_to_vm(text_.main);
     }
     standing_frame(target_->draws(vm_.mem), true);
 }
@@ -168,11 +168,12 @@ void ScriptMap::leave_page() {
 }
 
 void ScriptMap::open_ring_title() {
+    ScriptWindow& w = text_.main;
     FieldRing::setup_title_window(vm_.mem);
-    sync_text_from_vm();
-    text_window_clear(text_.window);
-    out_.text().place(text_.window, placement());
-    out_.text().frame(text_.window, placement());
+    sync_text_from_vm(w);
+    text_window_clear(w.content);
+    out_.text().place(w.content, placement(w));
+    out_.text().frame(w.content, placement(w));
 }
 
 void ScriptMap::close_ring() {

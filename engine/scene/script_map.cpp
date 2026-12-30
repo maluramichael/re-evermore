@@ -107,7 +107,7 @@ void ScriptMap::recover_gaps() {
         for (const std::uint16_t e : {entity, script::kBoyEntity, script::kDogEntity})
             if (e != 0) release_figure(vm, actors_, e);
         vm.mem[script::kBrightness] = script::kFullBrightness;
-        if (text_.open) script::close_text_box(vm, *this);
+        if (text_.main.open) script::close_text_box(vm, *this);
     });
 }
 
@@ -161,7 +161,7 @@ void ScriptMap::compose() {
         out_.write_sprites(shown_);
         return;
     }
-    out_.compose(*field_, vm_.mem[script::kBrightness], text_, placement(), shown_);
+    out_.compose(*field_, vm_.mem[script::kBrightness], text_, vm_.mem, shown_);
 }
 
 void ScriptMap::step(std::uint16_t buttons) {

@@ -156,8 +156,8 @@ void MapSnes::put_hud_charge(const Field::Hud& box, bool solid, int percent) {
     for (int x = 0; x < 8; ++x) text_.put_entry(box.row + 1, box.col + 1 + x, entries[static_cast<std::size_t>(x)]);
 }
 
-void MapSnes::compose(const Field& field, std::uint8_t inidisp, const TextScreen& text, const WindowPlacement& place,
-                      PpuState& out) {
+void MapSnes::compose(const Field& field, std::uint8_t inidisp, const TextScreen& text,
+                      evermore::span<const std::uint8_t> memory, PpuState& out) {
     // Was die Szene nicht schreibt, bleibt wie nach der vorigen Szene (VRAM-Reste, CGRAM 0-15 außer den
     // Textfarben, Register ohne Bedeutung im Feld).
     out = before_;
@@ -177,7 +177,7 @@ void MapSnes::compose(const Field& field, std::uint8_t inidisp, const TextScreen
     r.vofs[2] = kBg3Vofs;
     // Farbe 0 (Hintergrund) setzt auch die Farbblende ($97 mit erster Farbe 0); CGRAM 1-3 sind die Textfarben.
     out.cgram[0] = field.colors[0];
-    text_.write(out, text.window, place);
+    text_.write(out, text, memory);
 }
 
 }  // namespace evermore

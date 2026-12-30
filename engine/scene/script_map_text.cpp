@@ -27,50 +27,52 @@ int window_clear_frames(int width, int height) {
 
 }  // namespace
 
-void ScriptMap::sync_text_from_vm() {
+void ScriptMap::sync_text_from_vm(ScriptWindow& w) {
     using namespace script;
-    const auto f = [this](std::uint16_t field) { return static_cast<std::int16_t>(vm_.r16(kTextWindows + field)); };
-    text_.window.x = f(kTextX);
-    text_.window.y = f(kTextY);
-    text_.window.space = f(kTextSpace);
-    text_.window.spacing = f(kTextSpacing);
-    text_.window.line_gap = f(kTextGap);
-    text_.window.margin = f(kTextMargin);
-    text_.window.top = f(kTextTop);
-    text_.window.flags = vm_.r16(kTextWindows + kTextFlags);
-    text_.window.width = f(kTextWidth);
-    text_.window.height = f(kTextHeight);
+    const auto f = [this, &w](std::uint16_t field) { return static_cast<std::int16_t>(vm_.r16(w.record + field)); };
+    w.content.x = f(kTextX);
+    w.content.y = f(kTextY);
+    w.content.space = f(kTextSpace);
+    w.content.spacing = f(kTextSpacing);
+    w.content.line_gap = f(kTextGap);
+    w.content.margin = f(kTextMargin);
+    w.content.top = f(kTextTop);
+    w.content.flags = vm_.r16(w.record + kTextFlags);
+    w.content.width = f(kTextWidth);
+    w.content.height = f(kTextHeight);
 }
 
-void ScriptMap::sync_text_to_vm() {
+void ScriptMap::sync_text_to_vm(const ScriptWindow& w) {
     using namespace script;
-    vm_.w16(kTextWindows + kTextX, u16(text_.window.x));
-    vm_.w16(kTextWindows + kTextY, u16(text_.window.y));
-    vm_.w16(kTextWindows + kTextFlags, u16(text_.window.flags));
-    vm_.w16(kChoiceCount, u16(static_cast<unsigned>(text_.window.choices.size())));
+    vm_.w16(w.record + kTextX, u16(w.content.x));
+    vm_.w16(w.record + kTextY, u16(w.content.y));
+    vm_.w16(w.record + kTextFlags, u16(w.content.flags));
+    vm_.w16(kChoiceCount, u16(static_cast<unsigned>(w.content.choices.size())));
 }
 
-bool ScriptMap::framed_window() const {
-    return !(vm_.r16(script::kTextWindows + script::kTextState) & 1);
+bool ScriptMap::framed_window(const ScriptWindow& w) const {
+    return !(vm_.r16(w.record + script::kTextState) & 1);
 }
 
 void ScriptMap::text_box() {
-    sync_text_from_vm();
-    text_window_clear(text_.window);
-    text_.open = true;
-    out_.text().place(text_.window, placement());
-    if (framed_window()) out_.text().frame(text_.window, placement());
+    ScriptWindow& w = text_.main;
+    sync_text_from_vm(w);
+    text_window_clear(w.content);
+    w.open = true;
+    out_.text().place(w.content, placement(w));
+    if (framed_window(w)) out_.text().frame(w.content, placement(w));
 }
 
 void ScriptMap::open_window() {
+    ScriptWindow& w = text_.main;
     // $8CB097: zwei Zeilen sofort, dann je Durchlauf eine ($8CB165-$8CB1A4), bei abgeschaltetem Bild alle auf einmal
     // ($8CB184).
-    sync_text_from_vm();
+    sync_text_from_vm(w);
     const bool rolls =
-        framed_window() && !(vm_.mem[script::kBrightness] & script::kForcedBlank) && text_.window.height > 2;
+        framed_window(w) && !(vm_.mem[script::kBrightness] & script::kForcedBlank) && w.content.height > 2;
     if (!rolls) return text_box();
-    text_window_clear(text_.window);
-    text_.open = true;
+    text_window_clear(w.content);
+    w.open = true;
     opening_ = 2;
     vm_.suspend();
 }
@@ -78,16 +80,16 @@ void ScriptMap::open_window() {
 void ScriptMap::open_pass() {
     // NOLINTNEXTLINE(bugprone-unchecked-optional-access): nur mit opening_ gerufen.
     const int rows = (*opening_)++;
-    out_.text().roll_down(text_.window, placement(), rows);
-    if (rows < text_.window.height) return inner_pass();  // ein Game Over daraus bricht das Auffahren ab
+    out_.text().roll_down(text_.main.content, placement(text_.main), rows);
+    if (rows < text_.main.content.height) return inner_pass();  // ein Game Over daraus bricht das Auffahren ab
     opening_.reset();
     continue_pass();
 }
 
 void ScriptMap::show_text(int id) {
     // $8CA198: der Setzer läuft im Befehl; je Pause, langsamer Glyphe und Bild im Warten ein innerer Durchlauf.
-    sync_text_from_vm();
-    writer_.emplace(text_.window, font_, vm_.text(id), script::character_names(vm_.mem), true);
+    sync_text_from_vm(text_.main);
+    writer_.emplace(text_.main.content, font_, vm_.text(id), script::character_names(vm_.mem), true);
     pause_left_ = 0;
     clear_waits_ = 0;
     button_wait_.reset();
@@ -99,10 +101,11 @@ void ScriptMap::show_text(int id) {
 void ScriptMap::show_message(std::uint32_t entry) {
     // $8CA198 aus $8CC7F9: der Text steht in einem Zug; Pausen und langsame Glyphen haben Meldungen nicht.
     text_box();
-    TextWriter writer(text_.window, font_, script::message_text(vm_, entry), script::character_names(vm_.mem), true);
+    TextWriter writer(text_.main.content, font_, script::message_text(vm_, entry), script::character_names(vm_.mem),
+                      true);
     TextStop stop = writer.next();
     while (stop == TextStop::Pause && writer.pause_frames() == 0) stop = writer.next();
-    sync_text_to_vm();
+    sync_text_to_vm(text_.main);
     if (stop != TextStop::End) vm_.fail("Meldung mit Pause oder Warten, ohne Nachbau");
 }
 
@@ -115,18 +118,18 @@ void ScriptMap::clear_window(int width, int height, std::function<void()> then) 
 void ScriptMap::clear_text() {
     // $8CB1AC setzt nur die Tilemap des Fensters zurück; die Kacheln mit dem letzten Text bleiben im VRAM stehen
     // (Abzug Prüfpunkt 27), bis MSGBOX sie wieder leert.
-    text_.open = false;
-    out_.text().close(text_.window, placement());
+    text_.main.open = false;
+    out_.text().close(text_.main.content, placement(text_.main));
 }
 
 void ScriptMap::close_window(std::function<void()> then) {
     // $8CB27B: nur offene gerahmte Fenster fahren zu, bei abgeschaltetem Bild ohne Durchläufe ($8CB29A).
-    const std::uint16_t state = vm_.r16(script::kTextWindows + script::kTextState);
-    if (!framed_window() || !(state & 2) || (vm_.mem[script::kBrightness] & script::kForcedBlank)) {
+    const std::uint16_t state = vm_.r16(text_.main.record + script::kTextState);
+    if (!framed_window(text_.main) || !(state & 2) || (vm_.mem[script::kBrightness] & script::kForcedBlank)) {
         clear_text();
         return then();
     }
-    closing_ = Closing{text_.window.height, std::move(then)};
+    closing_ = Closing{text_.main.content.height, std::move(then)};
     vm_.suspend();
 }
 
@@ -136,7 +139,7 @@ void ScriptMap::close_pass() {
     // NOLINTNEXTLINE(bugprone-unchecked-optional-access): nur mit closing_ gerufen.
     Closing& c = *closing_;
     if (c.rows >= 3) {
-        out_.text().roll_up(text_.window, placement(), --c.rows);
+        out_.text().roll_up(text_.main.content, placement(text_.main), --c.rows);
         return inner_pass();
     }
     const std::function<void()> then = std::move(c.then);
@@ -150,18 +153,18 @@ void ScriptMap::close_pass() {
 // links eine Antwort zurück, runter und rechts eine vor, mit Umlauf; B wählt, Y bricht mit $FFFF ab.
 // ponytail: die Variante ohne Umlauf (Bit 1 von $0621) setzt kein Text bisher und fehlt.
 bool ScriptMap::start_choice(int first) {
-    if (text_.window.choices.empty()) return false;
+    if (text_.main.content.choices.empty()) return false;
     choosing_ = Choosing{};
-    choosing_->line = first < static_cast<int>(text_.window.choices.size()) ? first : 0;
+    choosing_->line = first < static_cast<int>(text_.main.content.choices.size()) ? first : 0;
     choice_pointer(true);
     return true;
 }
 
 void ScriptMap::choice_pointer(bool shown) {
     // NOLINTNEXTLINE(bugprone-unchecked-optional-access): nur mit choosing_ gerufen.
-    const TextChoice& at = text_.window.choices[static_cast<std::size_t>(choosing_->line)];
-    text_blit(text_.window, font_, at.glyph, at.x, at.y);
-    if (!shown) text_.window.glyphs.back().style |= kTextErase;
+    const TextChoice& at = text_.main.content.choices[static_cast<std::size_t>(choosing_->line)];
+    text_blit(text_.main.content, font_, at.glyph, at.x, at.y);
+    if (!shown) text_.main.content.glyphs.back().style |= kTextErase;
 }
 
 void ScriptMap::choice_pass() {
@@ -170,7 +173,7 @@ void ScriptMap::choice_pass() {
     // NOLINTNEXTLINE(bugprone-unchecked-optional-access): nur mit choosing_ gerufen.
     Choosing& c = *choosing_;
     const std::uint16_t keys = c.repeat.update(peek_u16(vm_.mem, kPadLatchAddress) & 0xDF00);
-    const auto lines = static_cast<int>(text_.window.choices.size());
+    const auto lines = static_cast<int>(text_.main.content.choices.size());
     const bool back = (keys & kBack) != 0, on = !back && (keys & kOn) != 0;
     const bool cancel = !back && !on && (keys & static_cast<std::uint16_t>(Pad::Y)) != 0,
                pick = !back && !on && !cancel && (keys & static_cast<std::uint16_t>(Pad::B)) != 0;
@@ -187,7 +190,7 @@ void ScriptMap::choice_pass() {
     }
     take_buttons(vm_.mem, kAll);
     vm_.answer(pick ? static_cast<std::uint16_t>(c.line) : std::uint16_t{0xFFFF});
-    text_.window.choices.clear();
+    text_.main.content.choices.clear();
     vm_.w16(kChoiceCount, 0);
     choosing_.reset();
     continue_pass();
@@ -199,7 +202,7 @@ bool ScriptMap::take_confirm() {
 
 void ScriptMap::more_mark(bool shown) {
     // Nur gerahmte Fenster zeigen sie ($8CB925).
-    if (framed_window()) out_.text().more_mark(text_.window, placement(), shown);
+    if (framed_window(text_.main)) out_.text().more_mark(text_.main.content, placement(text_.main), shown);
 }
 
 ScriptMap::TextStep ScriptMap::wait_for_button() {
@@ -223,7 +226,7 @@ ScriptMap::TextStep ScriptMap::advance_text() {
         const bool clears = *button_wait_ != TextStop::Wait85;  // $8CA6AD, nach 0x85 geht es im Fenster weiter
         if (button_wait_ != TextStop::Full) more_mark(false);
         button_wait_.reset();
-        if (clears) clear_waits_ = window_clear_frames(text_.window.width, text_.window.height);
+        if (clears) clear_waits_ = window_clear_frames(text_.main.content.width, text_.main.content.height);
         if (clear_waits_ > 0) return TextStep::Wait;
     }
     // Eine Taste beendet auch die Pause ($8CA5EF).
@@ -237,7 +240,7 @@ ScriptMap::TextStep ScriptMap::run_writer() {
     for (;;) {
         // NOLINTNEXTLINE(bugprone-unchecked-optional-access): advance_text läuft nur mit gesetztem writer_.
         const TextStop s = writer_->next();
-        sync_text_to_vm();
+        sync_text_to_vm(text_.main);
         switch (s) {
             case TextStop::End:
                 return TextStep::Done;
@@ -249,13 +252,13 @@ ScriptMap::TextStep ScriptMap::run_writer() {
             case TextStop::Frame:
                 return TextStep::Pass;
             case TextStop::Clear87:  // $8CA6B5 leert das Fenster ($8CB2F2)
-                clear_waits_ = window_clear_frames(text_.window.width, text_.window.height);
+                clear_waits_ = window_clear_frames(text_.main.content.width, text_.main.content.height);
                 if (clear_waits_ > 0) return TextStep::Wait;
                 break;
             case TextStop::Full:
                 // $8CA735: bei abgeschaltetem Bild wartet das volle Fenster nicht, es wird nur geleert.
                 if (vm_.mem[script::kBrightness] & script::kForcedBlank) {
-                    clear_waits_ = window_clear_frames(text_.window.width, text_.window.height);
+                    clear_waits_ = window_clear_frames(text_.main.content.width, text_.main.content.height);
                     if (clear_waits_ > 0) return TextStep::Wait;
                     break;
                 }

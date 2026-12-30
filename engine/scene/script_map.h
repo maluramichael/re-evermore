@@ -92,8 +92,8 @@ public:
     int map() const { return vm_.r16(script::kMap); }
     const Field& field() const { return *field_; }  // NOLINT(bugprone-unchecked-optional-access): Karte geladen
     const FieldSnes& field_snes() const { return out_.map(); }
-    const TextWindow& text() const { return text_.window; }
-    bool text_shown() const { return text_.open; }
+    const TextWindow& text() const { return text_.main.content; }
+    bool text_shown() const { return text_.main.open; }
     // Figuren der Zeichenkette $3DDF (Adresse) in ihrer Reihenfolge.
     std::vector<std::uint16_t> figures() const;
     // Der Figurendurchlauf mit den Ereignissen und Zweigen ohne Nachbau des letzten Bildes.
@@ -175,7 +175,7 @@ private:
     };
     enum class TextStep : std::uint8_t { Pass, Wait, Done };
 
-    WindowPlacement placement() const { return window_placement(vm_.mem); }
+    WindowPlacement placement(const ScriptWindow& w) const { return window_placement(vm_.mem, w.record); }
     void sync_field_camera();
     void request_loader_output();
     void begin_pass();
@@ -234,16 +234,16 @@ private:
     // Warten auf einen Knopf im Text ($8CA605, $8CA66A).
     TextStep wait_for_button();
     bool take_confirm();
-    bool framed_window() const;
+    bool framed_window(const ScriptWindow& w) const;
     void more_mark(bool shown);
-    void sync_text_from_vm();
-    void sync_text_to_vm();
+    void sync_text_from_vm(ScriptWindow& w);
+    void sync_text_to_vm(const ScriptWindow& w);
     void send_apu(std::uint8_t cmd, std::uint16_t param);
     void play_sound(std::uint16_t command);
     void volume_step();
 
     Font font_;
-    TextScreen text_;                // Textfenster der Skripte
+    TextScreen text_;                // Textfenster der Skripte; writer, choice and rolling belong to its main window
     std::optional<FieldRing> ring_;  // nur mit Spielerfigur
     RingSnes ring_out_;
     std::optional<FieldTarget> target_;  // Zielwahl, solange der Ring dafür ruht

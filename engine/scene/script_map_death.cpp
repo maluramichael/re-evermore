@@ -138,7 +138,7 @@ void ScriptMap::start_game_over() {
     vm_.w16(0x0B2F, 0);
     vm_.w16(0x0B31, 0);
     vm_.w16(script::kMessageTimer, 0x8000);
-    if (text_.open) clear_text();
+    if (text_.main.open) clear_text();
     for (std::uint16_t a = kShake; a < kShake + 8; a = u16(a + 2)) vm_.w16(a, 0);
     if (!(vm_.mem[kDogNamed] & 1)) {
         const std::vector<std::uint8_t> name = text_at(rom_, kDogUnnamed);
@@ -162,7 +162,7 @@ void ScriptMap::lay_down() {
     actors_.pose(vm_, script::kBoyEntity, kBoyPose);
     actors_.pose(vm_, script::kDogEntity, vm_.r16(kDogPose));
     play_figure_sounds();
-    writer_.emplace(text_.window, font_, text_at(rom_, kText), script::character_names(vm_.mem), true);
+    writer_.emplace(text_.main.content, font_, text_at(rom_, kText), script::character_names(vm_.mem), true);
 }
 
 void ScriptMap::game_over_frame() {
@@ -202,8 +202,8 @@ void ScriptMap::game_over_frame() {
             inner_pass();
             if (over.step < GameOver::kFadeSteps) return;
             // $8EE3A9: der Text "86": warten auf einen Knopf, dann leert sich das Fenster.
-            writer_.emplace(text_.window, font_, std::vector<std::uint8_t>{0x86, 0x00}, std::array<std::string, 0x30>{},
-                            true);
+            writer_.emplace(text_.main.content, font_, std::vector<std::uint8_t>{0x86, 0x00},
+                            std::array<std::string, 0x30>{}, true);
             over.phase = GameOver::Phase::Wait;
             return;
         }

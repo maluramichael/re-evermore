@@ -10,6 +10,7 @@
 
 #include "codec/codecs.h"
 #include "gfx/ppu.h"
+#include "scene/text_screen.h"
 #include "text/window.h"
 #include "text/window_snes.h"
 
@@ -25,8 +26,8 @@ constexpr std::size_t kBg3MapBytes = 0x800;  // ganze 32x32-Tilemap, dahinter li
 constexpr std::size_t kBg3PlainBytes = 24 * 64;
 constexpr std::uint16_t kBg3BlankEntry = 0x0FFF;  // Leerkachel $3FF der Fenster
 
-// Lage des Fensters 0 aus der Struktur im WRAM-Abbild ($034D + $14, $16, $1A, $28).
-WindowPlacement window_placement(evermore::span<const std::uint8_t> memory);
+// Placement of a window from its record in the WRAM image (+ $14, $16, $1A, $26, $28).
+WindowPlacement window_placement(evermore::span<const std::uint8_t> memory, std::uint16_t record);
 
 class TextScreenSnes {
 public:
@@ -67,13 +68,16 @@ public:
         return evermore::span<const std::uint8_t>(vram).subspan(kBg3MapByte, kBg3PlainBytes);
     }
 
-    // Textanzeige ins Bild: Textfarben 1-3, Tilemap-Teil des VRAM und die Kacheln des Fensters.
-    void write(PpuState& s, const TextWindow& window, const WindowPlacement& p);
+    // Text display into the picture: text colors 1-3, the tilemap part of the VRAM and the tiles of the windows.
+    // memory: WRAM image with the window records.
+    void write(PpuState& s, const TextScreen& text, evermore::span<const std::uint8_t> memory);
 
 private:
+    void upload(const ScriptWindow& window, evermore::span<const std::uint8_t> memory);
+
     Bytes rom_;                                   // Hintergrundkacheln der Fenster ($C4:1F64 bis $C4:1FE4)
     std::array<std::uint16_t, 4> text_colors_{};  // CGRAM 0-3 der Fenster ($C4:24E4)
-    bool built_ = false;  // ein Fenster stand schon in der Tilemap: seine Kacheln gehören ins VRAM
+    bool built_ = false;  // das Hauptfenster stand schon in der Tilemap: seine Kacheln gehören ins VRAM
 };
 
 }  // namespace evermore

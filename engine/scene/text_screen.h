@@ -1,14 +1,26 @@
 #pragma once
-// Textanzeige einer Szene mit Skripten, Zustand mit Bedeutung: das Textfenster der Skripte und ob es offen ist. Wie
-// daraus Tilemap, Kacheln und Farben auf BG3 werden, steht in der SNES-Ausgabe (scene/text_screen_snes). Der Vorspann
-// führt beides und reicht es in der Übergabe an die Kartenszene weiter (game/scene.h, SceneCarry).
+// Text display of a scene with scripts, the state with meaning: its windows and whether they are open. How this becomes
+// tilemap, tiles and colors on BG3 is the SNES output (scene/text_screen_snes). The intro fills both and passes them on
+// to the map scene (game/scene.h, SceneCarry).
+#include <cstdint>
+
+#include "script/text_box.h"
 #include "text/window.h"
 
 namespace evermore {
 
+// One window. Its position, tiles and frame kind stay in its record in the memory of the VM and are read there
+// (window_placement, ScriptMap::framed_window): scripts, ring menu and game over write the record directly.
+struct ScriptWindow {
+    std::uint16_t record = script::kTextWindows;
+    TextWindow content;  // writing position, gaps, flags, size, placed glyphs
+    bool open = false;   // main window: between MSGBOX ($47) and CLEAR_TEXT ($55)
+};
+
 struct TextScreen {
-    TextWindow window;  // Fenster 0 ($034D): Schreibposition, Abstände, Flags, Größe, gesetzte Glyphen
-    bool open = false;  // zwischen MSGBOX ($47) und CLEAR_TEXT ($55)
+    ScriptWindow main;
+    // The purse beside a dialogue ($8CE9B1). Always closed: nothing opens it yet.
+    ScriptWindow second{script::kSecondTextWindow, {}, false};
 };
 
 }  // namespace evermore

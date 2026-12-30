@@ -13,15 +13,15 @@ constexpr int kMapRing = 32;                    // Zeilen und Spalten der Tilema
 constexpr std::uint16_t kLastPattern = 0x1FE4;  // neun Muster zu 16 Byte ab kWindowPattern0
 }  // namespace
 
-WindowPlacement window_placement(evermore::span<const std::uint8_t> memory) {
+WindowPlacement window_placement(evermore::span<const std::uint8_t> memory, std::uint16_t record) {
     using namespace script;
     WindowPlacement p;
-    p.map_row = peek_u16(memory, kTextWindows + kTextRow);
-    p.map_col = peek_u16(memory, kTextWindows + kTextCol);
-    p.vram_word = peek_u16(memory, kTextWindows + kTextVram);
-    p.attr = peek_u16(memory, kTextWindows + kTextAttr);
+    p.map_row = peek_u16(memory, record + kTextRow);
+    p.map_col = peek_u16(memory, record + kTextCol);
+    p.vram_word = peek_u16(memory, record + kTextVram);
+    p.attr = peek_u16(memory, record + kTextAttr);
     // Ein Wert außerhalb der neun Muster (noch kein Fenster gesetzt) gilt als Muster 0.
-    const std::uint16_t pattern = peek_u16(memory, kTextWindows + kTextPattern);
+    const std::uint16_t pattern = peek_u16(memory, record + kTextPattern);
     if (pattern >= kWindowPattern0 && pattern <= kLastPattern) p.pattern = pattern;
     return p;
 }
@@ -88,10 +88,18 @@ void TextScreenSnes::reset_after_menu(evermore::span<const std::uint8_t> menu_vr
     built_ = false;
 }
 
-void TextScreenSnes::write(PpuState& s, const TextWindow& window, const WindowPlacement& p) {
+void TextScreenSnes::upload(const ScriptWindow& window, evermore::span<const std::uint8_t> memory) {
+    const WindowPlacement p = window_placement(memory, window.record);
+    text_window_upload(window.content, window_pattern(rom_, p.pattern), p, vram);
+}
+
+void TextScreenSnes::write(PpuState& s, const TextScreen& text, evermore::span<const std::uint8_t> memory) {
     // CGRAM 1-3 sind die Textfarben; Farbe 0 (Hintergrund) setzt die Szene mit der Farbblende.
     std::copy(text_colors_.begin() + 1, text_colors_.end(), s.cgram.begin() + 1);
-    if (built_) text_window_upload(window, window_pattern(rom_, p.pattern), p, vram);
+    // The original uploads in the order of the calls ($808650 fills a queue): scripts open the dialogue, then the purse
+    // (for example $9788C6). The main window also counts while closed: the ring title is drawn without opening it.
+    if (built_) upload(text.main, memory);
+    if (text.second.open) upload(text.second, memory);
     std::copy(vram.begin() + kBg3MapByte, vram.begin() + kBg3HudCharsByte, s.vram.begin() + kBg3MapByte);
 }
 
