@@ -1,10 +1,13 @@
-"""uv run templates/tools/test_xp_check.py"""
+"""uv run --no-project python -I tools/test_xp_check.py"""
 
 from __future__ import annotations
 
 import struct
+import sys
 import unittest
+from pathlib import Path
 
+sys.path.append(str(Path(__file__).resolve().parent))  # -I leaves the folder of the script out
 import xp_check
 
 BASE = 0x1000  # RVA der einzigen Sektion
