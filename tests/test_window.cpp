@@ -97,7 +97,7 @@ EVERMORE_TEST(display_scale_table) {
 // negative origin where fit_view truncates, and knows no allow_crop (tools/anvil_first.txt).
 EVERMORE_TEST(display_rect_pinned) {
     struct Row {
-        int sw, sh;
+        int sw = 0, sh = 0;
         Rect snes_whole, snes_free, wide_whole, wide_free;
     };
     const Row rows[] = {
