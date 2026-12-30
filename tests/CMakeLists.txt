@@ -21,7 +21,7 @@ else()
   add_dependencies(evermore_test re_evermore_launcher evermore)
 endif()
 target_link_libraries(evermore_test PRIVATE evermore_launcher_model)
-target_include_directories(evermore_test PRIVATE ${CMAKE_SOURCE_DIR}/app)
+target_include_directories(evermore_test PRIVATE ${CMAKE_SOURCE_DIR}/app ${CMAKE_SOURCE_DIR}/setup)
 target_link_libraries(evermore_test PRIVATE evermore_testsupport anvil::core)  # re/leak_check.h
 if(MSVC)
   set_target_properties(evermore_test PROPERTIES LINK_FLAGS "/SUBSYSTEM:CONSOLE,5.01 /LARGEADDRESSAWARE")

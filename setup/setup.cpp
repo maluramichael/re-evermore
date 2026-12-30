@@ -20,6 +20,7 @@
 
 #include "core/com_ptr.h"
 #include "core/win_handle.h"
+#include "payload.h"
 #include "platform/win32_util.h"
 #include "resource.h"
 #include "rom/rom_check.h"
@@ -32,15 +33,8 @@ using namespace evermore;
 
 namespace {
 
-const wchar_t kExeName[] = L"re-evermore.exe";
 const wchar_t kSetupName[] = L"re-evermore-setup.exe";
 const wchar_t kLinkName[] = L"re-evermore.lnk";  // zeigt auf den Launcher
-const wchar_t kLauncherName[] = L"re-evermore-launcher.exe";
-// Lizenztexte neben dem Programm: Apache-2.0 mit NOTICE, dazu die Hinweise zum fremden Code (THIRD_PARTY.md).
-const std::pair<int, const wchar_t*> kTexts[] = {{IDR_LICENSE, L"LICENSE.txt"},
-                                                 {IDR_NOTICE, L"NOTICE.txt"},
-                                                 {IDR_THIRD_PARTY, L"LICENSE-third-party.txt"},
-                                                 {kFontLicenseResource, L"LICENSE-font.txt"}};
 
 struct FileCloser {
     void operator()(FILE* f) const { std::fclose(f); }
@@ -184,7 +178,8 @@ bool install(const std::wstring& rom, bool desktop, std::wstring& err) {
 bool uninstall(std::wstring& err) {
     const std::wstring dir = install_dir();
     note(L"Deinstallieren aus " + dir);
-    for (const wchar_t* name : {kExeName, kLauncherName}) {
+    for (const auto& program : kPrograms) {
+        const wchar_t* name = program.second;
         const std::wstring exe = dir + L"\\" + name;
         if (exists(exe) && !DeleteFileW(exe.c_str())) {
             err =

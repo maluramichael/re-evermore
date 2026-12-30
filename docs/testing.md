@@ -69,3 +69,11 @@ Whoever sends a report that helps gets a place with their avatar in the [README]
 - Does it run on a real Windows XP or Windows 7 machine?
 - Do saves of your cartridge or emulator (`.srm`) load?
 - Does it run on a Mac ([macos.md](macos.md))?
+
+## What of the original is in this repo
+
+None of the game's program code and none of its files: no ROM, no saves, no memory dumps, no graphics, music or texts taken out of the ROM. The engine reads all of that from your ROM. The setup carries our two programs and licence texts, nothing else.
+
+What you do find here: the screenshots and the launcher and banner art show the game, tests and notes quote a few names, short lines and numbers that they expect, and `engine/audio/apu.cpp` holds the 64-byte boot program of the SNES sound chip, which belongs to the console, not to the game.
+
+The tools on the original's side (`tools/oracle/`, `tools/field/`, the Lua scripts of the emulator) run your own ROM, or single routines of it, record what happens and write the output to a folder you name, outside the repo. `tools/check_files.py` refuses ROMs, saves and programs in the repo.

@@ -14,6 +14,7 @@
 #include "game/clock.h"
 #include "gfx/ppu.h"
 #include "gfx/wide_layout.h"
+#include "payload.h"
 #include "platform/display.h"
 #include "re/launcher/system.h"
 #include "rom/rom_check.h"
@@ -182,4 +183,18 @@ EVERMORE_TEST(report_long_uptime) {
             check(steps == 600, "uptime " + std::to_string(uptime) + " ms, " + std::to_string(per_second) +
                                     " per second: " + std::to_string(steps) + " steps");
         }
+}
+
+// The setup carries our two programs and licence texts, so no release holds anything of the original.
+EVERMORE_TEST(report_no_original_content) {
+    const auto starts = [](const std::wstring& name, const wchar_t* head) { return name.rfind(head, 0) == 0; };
+    const auto ends = [](const std::wstring& name, const std::wstring& tail) {
+        return name.size() >= tail.size() && name.compare(name.size() - tail.size(), tail.size(), tail) == 0;
+    };
+    for (const auto& [id, name] : kPrograms)
+        check(starts(name, L"re-evermore") && ends(name, L".exe"), "program " + std::to_string(id) + " is our own");
+    for (const auto& [id, name] : kTexts)
+        check((starts(name, L"LICENSE") || starts(name, L"NOTICE")) && ends(name, L".txt"),
+              "file " + std::to_string(id) + " is a licence text");
+    check(std::size(kPrograms) == 2, "two programs");
 }
