@@ -22,5 +22,6 @@ Das Orakel ist der Maßstab für Slice 1 (`docs/plan.md`, Schritt S0): ein Mesen
 | [hinterhalt.md](slice/hinterhalt.md) | Der Hinterhalt | Raptoren auf Karte 92 |
 | [speichern-laden.md](slice/speichern-laden.md) | Speicherpunkt und Hund, Laden | Speicherpunkt im Dorf, Hundename, Laden |
 | [dorf.md](slice/dorf.md) | The village: inn, shop, healing item | purse window, buying, selling, too little money, one Petal used |
+| [laden.md](slice/laden.md) | The rings of a shop | buying, selling, checks, prices, result for the script |
 | [karten-lieder.md](slice/karten-lieder.md) | Was der Slice braucht | Karten, Lieder, Skriptadressen, Grafik |
 | [geprueft-offen.md](slice/geprueft-offen.md) | Geprüft, Offen | was am Orakel belegt ist, was fehlt |
