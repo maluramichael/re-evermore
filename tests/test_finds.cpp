@@ -121,7 +121,10 @@ void run_case(const std::string& rom_dir, const Case& c) {
     auto rom = test::load_europe_rom(rom_dir);
     if (rom.empty()) return skip("no Europe ROM in " + rom_dir);
     const auto dir = test::dump_dir(rom_dir, "EVERMORE_FINDS", "finds") / c.name;
-    const auto cp = test::dump_dir(rom_dir, "EVERMORE_ORACLE", "oracle") / c.checkpoint;
+    const auto oracle = test::dump_dir(rom_dir, "EVERMORE_ORACLE", "oracle");
+    // Checkpoints from 124 on can sit in <oracle>/s11, a run that continues from 123 (e2e_run.cpp).
+    auto cp = oracle / c.checkpoint;
+    if (!std::filesystem::exists(cp)) cp = oracle / "s11" / c.checkpoint;
     test::Recording rec;
     PpuState base;
     bool static_frame = false;

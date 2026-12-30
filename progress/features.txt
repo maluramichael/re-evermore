@@ -19,19 +19,20 @@ Extraction | Decode sprite blocks | sprite_block_codec,sprite_matches_oracle
 Extraction | Decode all 127 maps from the ROM | room_all_decode
 Extraction | Decode fonts, menu text and map names | -
 Extraction | Decode story dialogue (Europe) | text_expand_synthetic,text_tokens_synthetic,text_all_decode,text_all_match_python
-Extraction | Extract event scripts and animation scripts | -
+Extraction | Extract event scripts and animation scripts | script_title_matches_mesen,intro_matches_mesen_trace,sprite_anim_matches_trace
 Extraction | Extract music sequences and BRR samples | audio_song_from_rom_matches_original,audio_song_from_rom_matches_zero_ram_original,dsp_brr_direct_gain
 Extraction | Write and read the own data file on first start | -
 Graphics | Direct3D 9 renderer with GDI fallback | display_gdi_readback,display_d3d9_readback,gfx_render_matches_mesen_dumps,gfx_render_matches_oracle
 Graphics | Draw a whole map from the extracted data | room_16_matches_reference,room_56_grass_counter
-Graphics | BG priorities and parallax of the front layer | -
+Graphics | BG priorities and parallax of the front layer | gfx_render_matches_mesen_dumps,field_parallax_matches_oracle
 Graphics | Palettes and palette animation | field_matches_oracle,field_sequence_matches_capture
-Graphics | Scrolling camera, more map on wide screens | -
-Graphics | HUD anchored to the screen edge | -
+Graphics | Scrolling camera, more map on wide screens | movement_camera_follow,wide_layout_keeps_the_view_in_the_middle_and_clamps_at_the_map_edge,wide_view_center_is_the_original_picture_and_sides_show_the_map
+Graphics | HUD anchored to the screen edge | e2e_wide_pictures_at_slice_checkpoints
 Graphics | Integer scale with 10 % rule and 25 % limit | display_scale_table
-Graphics | Blurred or black borders | -
+Graphics | Blurred or black borders | display_compose_matches_the_naive_version
 Graphics | Window, borderless, fullscreen, Alt+Enter | window_modes_and_alt_enter,display_choose_screen_mode
 Graphics | Mode 7 (Windwalker flight) | -
+Graphics | Mode 7 flight of the escape pod | flight_state_matches_oracle,flight_path_sound_and_picture_without_data
 Graphics | Weather and special effects | -
 Characters | Animation VM from the ROM | sprite_anim_matches_trace,player_anim_motion
 Characters | Metasprites and sprite priorities | sprite_matches_oracle,sprite_actor_order,sprite_slot_lru
@@ -39,12 +40,15 @@ Characters | The boy | -
 Characters | The dog and its four forms | -
 Characters | NPCs | -
 Characters | Enemies and bosses on screen | -
-Characters | Walking behind scenery | -
-World | Keyboard and gamepad input, remappable | -
+Characters | Walking behind scenery | sprite_walks_behind_scenery
+World | Keyboard input, every key can be changed | game_key_map,game_key_script_through_window,launcher_box_takes_keys_as_the_game_spells_them
+World | Gamepad input | -
 World | Collision with the map | movement_walls_and_slide,movement_cell_rules,player_actor_collision,movement_matches_capture
 World | Movement and running with stamina | -
-World | Dog follows and switches control | -
-World | Triggers and map transitions | -
+World | The dog follows the boy | movement_dog_follows
+World | Switch control between boy and dog | -
+World | Triggers and map transitions | room_70_trigger_lists,player_talk_and_button,field_play_exit_changes_map,e2e_jungle_exit_matches_oracle
+World | Finding ingredients and gourds on the ground | finds_ingredient_matches_recording,finds_gourd_matches_recording,finds_full_inventory_matches_recording,finds_on_the_raptor_map_match_recording
 World | Mouse capture rules | -
 Scripts | Event script VM | script_flow,script_expressions,script_common_ops,script_title_matches_mesen,intro_matches_mesen_trace
 Scripts | Text boxes with the original font | text_fonts,text_window_synthetic,text_windows_match_oracle
@@ -52,24 +56,28 @@ Scripts | Story flags | -
 Scripts | Cutscenes | -
 Scripts | Shops and trading in the markets | -
 Combat | Weapons with charge attacks | -
-Combat | Damage and hit formulas | -
+Combat | Damage and hit formulas | combat_rules_arithmetic,combat_spec_vectors,combat_oracle_runs
 Combat | Enemy AI | -
 Combat | Boss fights | -
 Combat | Alchemy with ingredients and levels | -
 Combat | Call beads | -
 Combat | Status effects | -
-Combat | Experience and levels for boy and dog | -
+Combat | Experience and levels for boy and dog | combat_level_up,combat_party_values
+Combat | Death, game over and retry | death_takes_the_control_and_the_game_goes_on,death_with_retry_flag_starts_again_in_the_jungle,death_boy_in_jungle_matches_recording,death_dog_matches_recording,death_both_matches_recording
 Menus | Title screen and new game | title_boot_matches_mesen,title_start_matches_mesen,name_entry_oracle_boy,load_menu_new_game,game_flow_logo_to_intro,e2e_flow_matches_oracle
-Menus | Ring menu | -
+Menus | Ring menu: rings, targeting and pages | ring_state_machine,ring_on_the_field_matches_recording,ring_on_the_field_closes,ring_page_and_way_back_match_recording,ring_targeting_walks_the_figures,e2e_ring_dog_page_matches_oracle,e2e_ring_action_page_matches_oracle
+Menus | Using items and formulas from the ring menu | -
 Menus | Inventory, weapons, armor | -
-Menus | Alchemy selection | -
-Menus | Options and settings file | -
+Menus | Alchemy selection | alchemy_setup_scrolls_and_fills_slots
+Menus | Options and settings file | menu_entries_of_evermore_round_trip_through_evermore_ini,menu_ui_tabs_and_settings_work_from_the_keyboard,menu_ui_game_tab_writes_skip_intro_and_logic_rate_for_the_next_start,ring_window_prefs_change_pattern_and_style,ring_control_prefs_toggle_buttons
 Menus | Save and load | save_checksum_and_slots,save_from_game_loads,save_ours_loads_in_game,load_menu_new_game,load_menu_load,load_confirm_no,load_confirm_yes,game_flow_load_confirm
 Menus | Import SNES save files | save_from_game_loads
 Menus | Dialogue, menus and names in German, French and Spanish | text_second_language,text_language_in_game
+Menus | Nine snapshot slots with preview | game_dev_slots_store,game_slot_menu_draw,game_slot_menu_in_game,game_slot_load_from_file
+Menus | Pause, single step and fast forward | game_debug_keys_loading_and_speed,game_pause_step_and_snapshot
 Sound | S-DSP with BRR samples, envelopes and echo | dsp_brr_direct_gain,audio_oracle_matches_mesen
 Sound | Music sequencer of the sound driver | audio_driver_matches_original,audio_song_from_rom_matches_original,audio_title_sound_matches_original
-Sound | Sound effects | -
+Sound | Sound effects | audio_sound_chain_matches_original,audio_nomusic_keeps_effects,audio_effect_after_song_change_waits_for_the_song
 Sound | Silent in background mode | audio_output_silent_in_background
 Game | Prehistoria | -
 Game | Antiqua | -

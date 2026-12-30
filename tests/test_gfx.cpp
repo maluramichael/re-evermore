@@ -11,6 +11,8 @@
 #include "gfx/png.h"
 #include "gfx/ppu_dump.h"
 #include "gfx/ppu_render.h"
+#include "sprite/actor.h"
+#include "sprite/actor_fields.h"
 
 using namespace evermore;
 using evermore::test::check;
@@ -96,6 +98,31 @@ EVERMORE_TEST(gfx_sprite_over_bg) {
     Image b = render(s);
     check(b.at(4, 2) == bgr555_to_argb(0x0010) && b.at(10, 9) == bgr555_to_argb(0x7C00),
           "Priorität 0 hinter BG1, daneben sichtbar");
+}
+
+// A figure on the level of the ground gets sprite priority 2 and is drawn behind scenery tiles with the priority bit,
+// one that stands in front gets 3 and is drawn over them ($8FC708 to $CFC759).
+EVERMORE_TEST(sprite_walks_behind_scenery) {
+    std::vector<std::uint8_t> block(actor_field::kSize, 0);
+    const Actor behind = actor_from_bytes(block, 0, 0);
+    write_u16(block, actor_field::kVisibility, 0x1000);
+    const Actor front = actor_from_bytes(block, 0, 0);
+    check(behind.priority == 2 && front.priority == 3, "Ebene gleich: 2, vorn: 3");
+
+    PpuState s = scene();
+    s.regs.tm = 0x11;
+    s.oam[0] = 4;
+    s.oam[1] = 2;
+    s.oam[2] = 1;
+    s.cgram[128 + 1] = 0x7C00;
+    put_word(s, 0x400, 0x2801);  // BG1 tile with priority bit
+    s.oam[3] = static_cast<std::uint8_t>(behind.priority << 4);
+    Image a = render(s);
+    check(a.at(4, 2) == bgr555_to_argb(0x0010) && a.at(10, 9) == bgr555_to_argb(0x7C00),
+          "behind the scenery tile, visible beside it");
+    s.oam[3] = static_cast<std::uint8_t>(front.priority << 4);
+    Image b = render(s);
+    check(b.at(4, 2) == bgr555_to_argb(0x7C00), "in front of the scenery tile");
 }
 
 EVERMORE_TEST(gfx_color_math_and_window) {

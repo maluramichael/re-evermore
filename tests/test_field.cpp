@@ -506,6 +506,47 @@ EVERMORE_TEST_DATA(field_matches_oracle) {
 // derselben Reihenfolge (die Scrollwerte aus den Schattenregistern beim Aufruf, solange Kamera und Skripte fehlen) und
 // muss am Ende jedes Bildes dieselben BG-Zeichen, Tilemaps und CGRAM-Zeilen haben.
 // Aufnahme: <rom-ordner>/../field/cap5 oder EVERMORE_FIELD_CAPTURE.
+// Parallax ($909B7A, $909B93, maps with scroll mode 2 or 3): from the camera of the WRAM dump the layer positions
+// come out as the scroll values the game keeps at $010E (the engine counts layer_y as VOFS + 1).
+EVERMORE_TEST_DATA(field_parallax_matches_oracle) {
+    const auto root = oracle_root(rom_dir);
+    const std::vector<std::uint8_t> rom = evermore::test::load_europe_rom(rom_dir);
+    if (rom.empty()) return check(false, "Europa-ROM geladen");
+    std::vector<std::filesystem::path> dirs;
+    std::error_code ec;
+    for (const auto& folder : {root, root / "s11"})
+        for (auto it = std::filesystem::directory_iterator(folder, ec);
+             !ec && it != std::filesystem::directory_iterator(); it.increment(ec))
+            if (std::filesystem::exists(it->path() / "wram.bin")) dirs.push_back(it->path());
+    if (dirs.empty()) return skip("kein Orakel unter " + root.string());
+    std::sort(dirs.begin(), dirs.end());
+    std::map<int, std::unique_ptr<Room>> rooms;
+    int compared = 0, shifted = 0;
+    for (const auto& dir : dirs) {
+        std::vector<std::uint8_t> wram;
+        if (!read_file(dir / "wram.bin", wram) || wram.size() < 0x20000) continue;
+        const int map = wram[kWramMap];
+        if (map == 0 || map >= kRoomCount) continue;
+        auto& room = rooms[map];
+        if (!room) room = std::make_unique<Room>(read_room(rom, map));
+        const int mode = room->header[8];
+        if (mode != 2 && mode != 3) continue;
+        Field field(*room);
+        field.restore_from_wram(wram);
+        const std::size_t layer = mode == 2 ? 0 : 1;
+        const std::uint16_t x = word(wram, kWramScrollShadow + 4 * layer);
+        const std::uint16_t y = word(wram, kWramScrollShadow + 4 * layer + 2);
+        ++compared;
+        shifted += field.layer_x[layer] != field.camera_x() || field.layer_y[layer] != field.camera_y() ? 1 : 0;
+        check(field.layer_x[layer] == x && field.layer_y[layer] == y + 1,
+              dir.filename().string() + ": Karte " + std::to_string(map) + ", Ebene " +
+                  std::to_string(field.layer_x[layer]) + "/" + std::to_string(field.layer_y[layer]) + ", Original " +
+                  std::to_string(x) + "/" + std::to_string(y));
+    }
+    check(compared > 0 && shifted > 0,
+          std::to_string(compared) + " Parallaxe-Pruefpunkte, " + std::to_string(shifted) + " davon verschoben");
+}
+
 EVERMORE_TEST_DATA(field_sequence_matches_capture) {
     const std::filesystem::path dir =
         evermore::test::dump_dir(rom_dir, "EVERMORE_FIELD_CAPTURE", std::filesystem::path("field") / "cap5");

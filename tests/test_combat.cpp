@@ -598,6 +598,15 @@ EVERMORE_TEST_DATA(combat_level_up) {
     check(peek_u16(wram, 0x0A50) == 2 && max > 30, "Stufe 2 mit mehr HP");
     check(peek_u16(wram, 0x0A35) == max && peek_u16(wram, script::kBoyEntity + 0x2Au) == max, "volle HP");
     check(peek_u16(wram, script::kBoyEntity + 0x94u) == rom.word(0x8C8F6Bu), "Grenze der Stufe 2");
+
+    // The dog has tables of its own ($8F84E5).
+    write_u16(wram, 0x0A9A, 1);
+    write_u16(wram, script::kDogEntity + 0x2Au, 5);
+    level_up(wram, rom, PartyMember::Dog);
+    const std::uint16_t dog_max = party_values(PartyMember::Dog, gear, rom).max_hp;
+    check(peek_u16(wram, 0x0A9A) == 2 && peek_u16(wram, script::kDogEntity + 0x2Au) == dog_max && dog_max > 5,
+          "Hund: Stufe 2, volle HP");
+    check(peek_u16(wram, script::kDogEntity + 0x94u) == rom.word(0x8C9097u), "Hund: Grenze der Stufe 2");
 }
 
 // $8F8388: je ein Anhängerbit wählt die zweite Stufentabelle genau eines Werts.
