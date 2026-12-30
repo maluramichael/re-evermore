@@ -37,6 +37,7 @@ struct SessionOptions {
     bool integer_scale = true, black_borders = false;  // Anzeige beim Start, für das Menü
     std::string menu_key;           // -menukey: Taste des internen Menüs, leer = die der ini oder F10
     std::string language;           // -lang: Sprache der Dialoge, leer = die der ROM
+    VolumeSwitches volumes;         // over evermore.ini [sound]
     bool skip_intro = false;        // -skipintro: Logo, Titelaufbau und Vorspann überspringen (game/game.h)
     std::filesystem::path exe_dir;  // evermore.ini und Plätze
     // Schneller Einstieg (nur Entwicklung).

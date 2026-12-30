@@ -256,6 +256,25 @@ EVERMORE_TEST(launcher_starts_with_the_key_chosen_in_the_menu_of_the_game) {
     std::filesystem::remove(file);
 }
 
+// The sliders are stored in evermore.ini, where the menu of the game writes them, and reach the engine as switches.
+EVERMORE_TEST(launcher_volume_sliders_reach_the_engine_and_evermore_ini) {
+    Rig rig({}, "[sound]\r\nmusic_volume=40\r\n");
+    check(rig.value("music_volume") == "40" && rig.value("sfx_volume") == "100",
+          "the file, else full volume: " + rig.value("music_volume"));
+    rig.launcher.set("master_volume", "50");
+    rig.launcher.set("sfx_volume", "0");
+    const Options o = rig.engine();
+    check(o.error.empty() && o.volumes.master == 50 && o.volumes.music == 40 && o.volumes.sfx == 0,
+          "-mastervolume, -musicvolume, -sfxvolume: " + narrow(o.error));
+    const game::Volumes heard = o.volumes.over({});
+    check(heard.music_percent() == 20 && heard.effects_percent() == 0, "the master scales both");
+    check(rig.launcher.save(), "save");
+    check(content(rig.dir / "evermore.ini") == "[sound]\r\nmusic_volume=40\r\nmaster_volume=50\r\nsfx_volume=0\r\n",
+          "written: " + content(rig.dir / "evermore.ini"));
+    check(!parse_options({L"-musicvolume", L"101"}).error.empty(), "101 is refused");
+    check(!parse_options({L"-sfxvolume", L"-5"}).error.empty(), "-5 is refused");
+}
+
 EVERMORE_TEST(launcher_passes_developer_switches_and_stores_none_of_the_once_ones) {
     Rig rig;
     const std::pair<const char*, const char*> values[] = {{"-room", "3"},

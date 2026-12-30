@@ -34,7 +34,8 @@ struct Rig {
     std::unique_ptr<MenuUi> menu;
 
     explicit Rig(const std::string& rom_dir, const std::string& renderer = "auto",
-                 const std::filesystem::path& exe_dir = std::filesystem::temp_directory_path()) {
+                 const std::filesystem::path& exe_dir = std::filesystem::temp_directory_path(),
+                 const Volumes& volumes = {}, std::function<void(const Volumes&)> apply_volumes = {}) {
         data = evermore::test::game_data(rom_dir);
         if (!data) return;
         GameSetup setup;
@@ -55,6 +56,8 @@ struct Rig {
         start.allow_in_background = true;
         start.developer = true;  // mit ihm sind die Reiter am breitesten
         start.exe_dir = exe_dir;
+        start.volumes = volumes;
+        start.apply_volumes = std::move(apply_volumes);
         menu = std::make_unique<MenuUi>(*game, *window, start);
         window->present(game->picture(menu->wide_spec()));  // legt den Presenter an
     }
@@ -175,6 +178,9 @@ EVERMORE_TEST_DATA(menu_ui_tabs_and_settings_work_from_the_keyboard) {
     r.tap(VK_RIGHT);
     check(r.menu->wide_spec().ui_scale == 2, "Rechts auf Interface size: 2");
     check(r.game->debug_state().slot == 1, "Pfeile auf einem Reiter der Einstellungen wählen keinen Platz");
+    r.tap(VK_TAB);  // Ton
+    r.save_composite(out_dir / "ui-sound.png");
+    check(inside_frame(*r.menu->overlay()), "the tab Sound stays inside the panel");
     r.tap(VK_TAB);  // Steuerung
     r.tap(VK_RETURN);
     r.save_composite(out_dir / "ui-controls-capture.png");
@@ -213,6 +219,30 @@ EVERMORE_TEST_DATA(menu_ui_game_tab_writes_skip_intro_and_logic_rate_for_the_nex
     std::filesystem::create_directories(out_dir);
     r.save_composite(out_dir / "ui-game-next-start.png");
     check(inside_frame(*r.menu->overlay()), "the longest value stays inside the panel");
+    std::filesystem::remove_all(dir);
+}
+
+// A change applies at once and is stored. A volume given for this start only (-musicvolume) is not stored with it.
+EVERMORE_TEST_DATA(menu_ui_sound_tab_applies_and_stores_the_volume) {
+    const std::filesystem::path dir = std::filesystem::temp_directory_path() / "re-evermore-test-sound";
+    std::filesystem::remove_all(dir);
+    std::filesystem::create_directories(dir);
+    std::optional<Volumes> heard;
+    Volumes chosen;
+    chosen.music = 40;
+    Rig r(rom_dir, "auto", dir, chosen, [&heard](const Volumes& v) { heard = v; });
+    if (!r.data) return check(false, "Europa-ROM geladen");
+    r.tap(VK_F10);
+    for (int i = 0; i < 3; ++i) r.tap(VK_TAB);  // Game, Graphics, Sound
+    check(!heard, "nothing changed yet");
+    const bool background = background_mode();
+    set_background_mode(false);
+    r.tap(VK_LEFT);  // Master, one step down
+    set_background_mode(background);
+    check(heard && heard->master == 95 && heard->music == 40, "applied at once");
+    const std::wstring ini = (dir / "evermore.ini").wstring();
+    check(read_setting(ini, "sound", "master_volume") == "95", "stored");
+    check(read_setting(ini, "sound", "music_volume").empty(), "the volume of this start stays unwritten");
     std::filesystem::remove_all(dir);
 }
 

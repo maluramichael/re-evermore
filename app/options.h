@@ -4,6 +4,7 @@
 #include <string>
 #include <vector>
 
+#include "game/volumes.h"
 #include "platform/display.h"
 #include "world/room.h"
 
@@ -59,7 +60,8 @@ struct Options {
     std::optional<bool> skip_intro;
     bool cheats = false;  // -cheats on|off
     // -menukey <name>: Taste des internen Menüs (Vorgabe F10, ini [keys] menu); der Name wird erst beim Start geprüft.
-    std::string lang;  // -lang english|german|french|spanish: Sprache der Dialoge
+    std::string lang;              // -lang english|german|french|spanish: Sprache der Dialoge
+    game::VolumeSwitches volumes;  // -mastervolume, -musicvolume, -sfxvolume <0..100>
     std::string menu_key;
     // Breitbild (#3726): -wide on|off mehr Karte links und rechts (Vorgabe an, im Hintergrundmodus und bei Aufnahmen
     // aus), -hud edges|center das HUD an den Rändern oder in der Mitte (Vorgabe Ränder).

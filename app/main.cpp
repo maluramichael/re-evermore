@@ -134,6 +134,7 @@ game::SessionOptions session_options(const Options& o, std::vector<std::uint8_t>
     s.god_mode = o.god_mode;
     s.cheats = o.cheats;
     s.menu_key = o.menu_key;
+    s.volumes = o.volumes;
     // -lang, sonst die im Menü gewählte Sprache (evermore.ini [game] language), nur im Fenster.
     s.language = o.lang;
     if (s.language.empty() && !background_mode()) {

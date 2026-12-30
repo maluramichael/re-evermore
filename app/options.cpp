@@ -45,6 +45,7 @@ const char* usage_text() {
            "-sram <file.srm>  -hz 50|60  -skipintro on|off  -godmode on|off  -cheats on|off  -menukey <key>  "
            "-lang english|german|french|spanish  -wide on|off  -hud "
            "edges|center  -uiscale 1..4\n"
+           "-mastervolume <0..100>  -musicvolume <0..100>  -sfxvolume <0..100>\n"
            "-autopilot <route folder>  (headless run from power-on, pictures with -shot <file.bmp>)\n"
            "-autopilot-shift <section>:<first>-<last>[:<last section>]  (rerun from that section with extra idle "
            "frames)\n"
@@ -251,6 +252,24 @@ bool parse_game(const std::wstring& a, const std::wstring& v, Options& o) {
     return true;
 }
 
+bool parse_volume(const std::wstring& a, const std::wstring& v, Options& o) {
+    std::optional<int>* volume = nullptr;
+    if (a == L"-mastervolume")
+        volume = &o.volumes.master;
+    else if (a == L"-musicvolume")
+        volume = &o.volumes.music;
+    else if (a == L"-sfxvolume")
+        volume = &o.volumes.sfx;
+    else
+        return false;
+    int percent = 0;
+    if (parse_frame(v, percent) && percent <= re::settings::kVolumeMax)
+        *volume = percent;
+    else
+        o.error = a + L" expects 0 to 100";
+    return true;
+}
+
 // Schneller Einstieg zum Iterieren.
 bool parse_iterate(const std::wstring& a, const std::wstring& v, Options& o) {
     if (a == L"-goto") {
@@ -339,7 +358,7 @@ Options parse_options(const std::vector<std::wstring>& args) {
             o.help = true;
         } else if (i + 1 < args.size() && (parse_base(a, args[i + 1], o) || parse_display(a, args[i + 1], o) ||
                                            parse_game(a, args[i + 1], o) || parse_iterate(a, args[i + 1], o) ||
-                                           parse_showcase(a, args[i + 1], o))) {
+                                           parse_showcase(a, args[i + 1], o) || parse_volume(a, args[i + 1], o))) {
             ++i;
         } else {
             o.error = L"unknown option: " + a;

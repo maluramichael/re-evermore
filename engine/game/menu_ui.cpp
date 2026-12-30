@@ -37,12 +37,27 @@ re::menu::Hooks menu_hooks(std::function<void(const char*)> act) {
     return h;
 }
 
+// Gives the menu the volumes of this start as loaded values: saving another row then leaves evermore.ini [sound] as it
+// is, also after -musicvolume.
+re::menu::Store volume_store(const Volumes& v) {
+    re::menu::Store s;
+    s.read = [v](const char*, const char* key) -> std::optional<std::string> {
+        const std::string name = key;
+        if (name == "master_volume") return std::to_string(v.master);
+        if (name == "music_volume") return std::to_string(v.music);
+        if (name == "sfx_volume") return std::to_string(v.sfx);
+        return std::nullopt;
+    };
+    return s;
+}
+
 constexpr bool kLocked = false;  // Argument von Menu::set_enabled: Zeile gesperrt
 
 constexpr const char* kIds[] = {
     "display_mode",  "borders",           "integer_scale",      "widescreen", "hud_position",
     "ui_size",       "menu_key",          "god_mode",           "speed",      "info",
-    "game_language", re::perf::kLevelKey, re::perf::kCornerKey, "skip_intro", "hz"};
+    "game_language", re::perf::kLevelKey, re::perf::kCornerKey, "skip_intro", "hz",
+    "master_volume", "music_volume",      "sfx_volume"};
 
 std::vector<const char*> language_names(evermore::span<const TextLanguage> languages) {
     std::vector<const char*> names = debug::default_languages();
@@ -62,6 +77,7 @@ MenuUi::MenuUi(Game& game, Window& window, const MenuStart& start)
       hud_edges_(start.hud_edges),
       ui_scale_(start.ui_scale) {
     re::menu::Menu& m = menu_.settings();
+    m.load(volume_store(start.volumes));  // first: load resets every row
     m.set_allowed(!background_mode() || start.allow_in_background);
     m.set_developer(start.developer);
     m.set_enabled("renderer", kLocked);  // nur Anzeige: grau, übersprungen, nicht änderbar
@@ -238,6 +254,9 @@ void MenuUi::apply(const char* id) {
     } else if (key == "game_language") {
         text_language() = v > 0 ? &start_.languages[static_cast<std::size_t>(v) - 1] : nullptr;
         write_launcher(start_.exe_dir, "language", language_names_[static_cast<std::size_t>(v)]);
+    } else if (key == "master_volume" || key == "music_volume" || key == "sfx_volume") {
+        if (start_.apply_volumes)
+            start_.apply_volumes({m.value("master_volume"), m.value("music_volume"), m.value("sfx_volume")});
     } else if (key == "menu_key") {
         game_.set_menu_key(v);
     } else if (key == "god_mode") {

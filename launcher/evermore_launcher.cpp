@@ -8,6 +8,7 @@
 #include "game/input.h"
 #include "re/file.h"
 #include "re/launcher/performance.h"
+#include "re/launcher/standard.h"
 #include "rom/rom_check.h"
 #include "text/language.h"
 #include "world/room.h"
@@ -150,6 +151,17 @@ void add_picture_page(Model& model) {
         .in_group("HUD");
     // evermore.ini [display], the keys the menu of the game writes.
     add_performance_display(model, "picture", "game", "display");
+}
+
+// evermore.ini [sound], the keys the menu of the game writes.
+void add_sound_page(Model& model) {
+    model.add_page("sound", "Sound");
+    const auto add = [&model](re::settings::Volume channel, const char* label, const char* option) {
+        add_volume(model, "game", "sound", channel).as_switch(option).label = label;
+    };
+    add(re::settings::Volume::Master, "Master", "-mastervolume");
+    add(re::settings::Volume::Music, "Music", "-musicvolume");
+    add(re::settings::Volume::Sfx, "Effects", "-sfxvolume");
 }
 
 void add_controls_page(Model& model) {
@@ -329,6 +341,7 @@ void Launcher::declare() {
     rom.filter = "SNES ROM|*.sfc;*.smc";
     add_game_page(model);
     add_picture_page(model);
+    add_sound_page(model);
     add_controls_page(model);
     add_entry_points(model);
     add_unattended(model);

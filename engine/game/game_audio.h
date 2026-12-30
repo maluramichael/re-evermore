@@ -23,6 +23,7 @@
 #include "audio/sound.h"
 #include "game/clock.h"
 #include "game/sound_sink.h"
+#include "game/volumes.h"
 #include "re/audio_output.h"
 
 namespace evermore::game {
@@ -52,6 +53,10 @@ public:
     void step(bool hushed) override;
 
     // The player's volumes in percent, 0 to 100, also while a song plays; reset() keeps them.
+    void set_volumes(const Volumes& v) {
+        set_music_volume(v.music_percent());
+        set_effects_volume(v.effects_percent());
+    }
     void set_music_volume(int percent) {
         if (sound_) sound_->set_music_volume(percent);
     }

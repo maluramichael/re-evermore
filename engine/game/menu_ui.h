@@ -3,6 +3,7 @@
 // Menüs (offen, Platz) gehört dem Spiel (debug::DebugState); hier liegen nur Reiter und Einstellungen
 // (ui/internal_menu, re::menu in common). Eingaben, die das Menü der Plätze nicht meint, bekommt das Spiel gefiltert.
 #include <filesystem>
+#include <functional>
 #include <map>
 #include <memory>
 #include <string>
@@ -11,6 +12,7 @@
 
 #include "debug/debug_keys.h"
 #include "game/game.h"
+#include "game/volumes.h"
 #include "gfx/wide_layout.h"
 #include "platform/window.h"
 #include "text/language.h"
@@ -25,6 +27,8 @@ struct MenuStart {
     int ui_scale = 1;
     int logic_hz = 60;  // frames per second the performance display measures against
     bool skip_intro = true;
+    Volumes volumes;
+    std::function<void(const Volumes&)> apply_volumes;  // a changed row of the tab Sound, at once
     bool integer_scale = true, black_borders = false, god_mode = false;
     bool developer = false;  // cheats: tabs Cheats and Developer
     // Das Menü öffnet nie im Hintergrundmodus (HANDBUCH.md Abschnitte 18 und 30); nur Tests heben das auf.

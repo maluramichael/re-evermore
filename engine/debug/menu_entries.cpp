@@ -7,6 +7,7 @@
 #include "core/utf8.h"
 #include "debug/debug_keys.h"
 #include "platform/settings_file.h"
+#include "re/menu_standard.h"
 #include "re/perf.h"
 #include "world/room.h"
 
@@ -42,6 +43,9 @@ constexpr Label kLabels[] = {
     {"hz_60", "60 Hz"},
     {"hz_50", "50 Hz (like the European original)"},
     {"graphics", "Graphics"},
+    {"master_volume", "Master"},
+    {"music_volume", "Music"},
+    {"sfx_volume", "Effects"},
     {"controls", "Controls"},
     {"language", "Language"},
     {"developer", "Developer"},
@@ -135,6 +139,11 @@ std::vector<re::menu::Entry> menu_entries(const std::vector<const char*>& langua
                                        [](const Entry& e) { return std::string_view(e.id) == "renderer"; });
     const std::vector<Entry> performance = re::perf::menu_entries("graphics", "display");
     entries.insert(renderer, performance.begin(), performance.end());
+    // The tab Sound stands before Controls (family order, re/menu_standard.h).
+    const auto controls = std::find_if(entries.begin(), entries.end(),
+                                       [](const Entry& e) { return std::string_view(e.tab) == "controls"; });
+    const std::vector<Entry> volumes = re::menu::volume_entries("sound", {"master", "music", "sfx"});
+    entries.insert(controls, volumes.begin(), volumes.end());
     return entries;
 }
 

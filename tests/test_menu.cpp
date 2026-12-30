@@ -41,8 +41,8 @@ EVERMORE_TEST(menu_entries_of_evermore_round_trip_through_evermore_ini) {
     const std::string buf = read_setting(file.wstring(), "display", "mode");
     const std::string pad = read_setting(file.wstring(), "keys", "b");
     check(buf == "borderless" && pad == "K", "geschrieben, die Belegung der Pad-Tasten bleibt");
-    check(menu.tabs() == std::vector<std::string>{"game", "graphics", "controls", "language"},
-          "Reiter: Spiel, Grafik, Steuerung, Sprache");
+    check(menu.tabs() == std::vector<std::string>{"game", "graphics", "Sound", "controls", "language"},
+          "Reiter: Spiel, Grafik, Ton, Steuerung, Sprache");
     std::filesystem::remove(file);
 }
 
@@ -100,5 +100,24 @@ EVERMORE_TEST(menu_key_comes_from_the_ini) {
     write_setting(file.wstring(), "keys", "menu", "Quatsch");
     check(game::load_key_map(file.wstring(), errors).menu() == VK_F10 && errors.size() == 1,
           "unbekannter Name: F10 und eine Meldung");
+    std::filesystem::remove(file);
+}
+
+EVERMORE_TEST(menu_volume_rows_round_trip_through_evermore_ini) {
+    const std::filesystem::path file = std::filesystem::temp_directory_path() / "re-evermore-test-volumes.ini";
+    std::filesystem::remove(file);
+    write_setting(file.wstring(), "sound", "music_volume", "35");
+    const m::Store store = debug::ini_store(file.wstring());
+    m::Menu menu(debug::menu_entries(), {});
+    menu.load(store);
+    check(menu.value("music_volume") == 35 && menu.value("sfx_volume") == 100 && menu.value("master_volume") == 100,
+          "the file, else full volume");
+    menu.set("music_volume", 70);
+    menu.set("sfx_volume", 0);
+    menu.save(store);
+    m::Menu again(debug::menu_entries(), {});
+    again.load(store);
+    check(again.value("music_volume") == 70 && again.value("sfx_volume") == 0, "both rows read back");
+    check(read_setting(file.wstring(), "sound", "master_volume").empty(), "an untouched row is not written");
     std::filesystem::remove(file);
 }

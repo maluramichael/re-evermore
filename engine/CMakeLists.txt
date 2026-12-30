@@ -88,7 +88,7 @@ game/menu_ui.cpp game/menu_ui.h ui/internal_menu.cpp ui/internal_menu.h
   game/checkpoint.cpp game/checkpoint.h
   game/startup.cpp game/startup.h
   game/headless.cpp game/headless.h
-  game/game_audio.cpp game/game_audio.h game/sound_sink.h
+  game/game_audio.cpp game/game_audio.h game/sound_sink.h game/volumes.h
   game/game.cpp game/game.h
   game/session.cpp game/session.h
   autopilot/autopilot.cpp autopilot/autopilot.h autopilot/pilot.cpp autopilot/pilot.h autopilot/pilot_ring.cpp autopilot/pilot_shared.h

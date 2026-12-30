@@ -11,10 +11,12 @@
 #include "core/log_line.h"
 #include "core/sha1.h"
 #include "core/utf8.h"
+#include "debug/menu_entries.h"
 #include "game/clock.h"
 #include "game/devstate.h"
 #include "game/headless.h"
 #include "game/menu_ui.h"
+#include "re/menu_standard.h"
 #include "save/sram.h"
 
 namespace evermore::game {
@@ -44,6 +46,18 @@ KeyMap key_map(const std::filesystem::path& exe_dir) {
     KeyMap m = load_key_map((exe_dir / "evermore.ini").wstring(), errors);
     for (const std::string& e : errors) log_line("evermore.ini: " + e);
     return m;
+}
+
+// evermore.ini [sound], unless the start overrides it. Unattended runs read no ini.
+Volumes start_volumes(const SessionOptions& o) {
+    Volumes stored;
+    if (!background_mode()) {
+        // The rows of the tab Sound, so the start and the menu read a value the same way.
+        re::menu::Menu rows(re::menu::volume_entries("sound", {"master", "music", "sfx"}), {});
+        rows.load(debug::ini_store((o.exe_dir / L"evermore.ini").wstring()));
+        stored = {rows.value("master_volume"), rows.value("music_volume"), rows.value("sfx_volume")};
+    }
+    return o.volumes.over(stored);
 }
 
 // Alles am Ablauf, was nicht an -goto und -load hängt: Takt, Tasten, Plätze und Ton.
@@ -119,6 +133,8 @@ std::unique_ptr<Session> Session::create(SessionOptions o, std::string& error) {
         auto first = first_scene(*s->data_, o.rom_file, o.room, o.start, start, error);
         if (!first) return nullptr;
         s->audio_ = std::make_unique<GameAudio>(s->data_->rom(), true, o.logic_hz);
+        const Volumes volumes = start_volumes(o);
+        s->audio_->set_volumes(volumes);
         GameSetup setup = game_setup(o, *s->data_, *s->audio_);
         setup.start = std::move(start);
         // Beim Sprung kein Ton und kein Überspringen: Filme laufen dabei ohnehin ohne Bild, und ein Ziel darin darf
@@ -137,6 +153,8 @@ std::unique_ptr<Session> Session::create(SessionOptions o, std::string& error) {
         s->logic_hz_ = o.logic_hz;
         s->menu_start_ = menu_start(o);
         s->menu_start_.languages = s->languages_;
+        s->menu_start_.volumes = volumes;
+        s->menu_start_.apply_volumes = [audio = s->audio_.get()](const Volumes& v) { audio->set_volumes(v); };
         s->speed_ = o.speed;
         s->game_ = std::make_unique<Game>(*s->data_, std::move(first), std::move(setup));
         log_line(std::string("Ablauf: Start ") + s->game_->flow().scene().name() + ", Logik " +
