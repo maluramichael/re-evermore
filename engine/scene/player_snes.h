@@ -28,11 +28,11 @@ public:
     void begin_frame();
     // Nach Figurenlogik (FieldActors::tick auf wram) und Kachelanimation (tiles_left: Restzähler $90A1B9,
     // 10 - Bildwechsel). effects: direkt gezeichnete Glieder aus dem Figurendurchlauf (Blitze, $91CA8D), vor dem
-    // Budget der Kachelanimation. shots: die Geschosse stellt nur die Hauptschleife in die Anzeigeliste ($90DBC1 aus
-    // $8EE469); im Ringmenü sind sie nicht zu sehen. numbers: die Schadenszahlen, direkt gezeichnet nach der HUD-Figur
-    // und vor der Anzeigeliste ($90D800 aus $8EE46D).
+    // Budget der Kachelanimation. shots: Geschosse und Bilder der Wirkungen stellt nur die Hauptschleife in die
+    // Anzeigeliste ($90DBC1 aus $8EE469, $9198EE); im Ringmenü sind sie nicht zu sehen. numbers: die Schadenszahlen,
+    // direkt gezeichnet nach der HUD-Figur und vor der Anzeigeliste ($90D800 aus $8EE46D).
     void compose(evermore::span<const std::uint8_t> wram, const ActorView& view, int tiles_left,
-                 evermore::span<const SpriteDraw> effects = {}, bool shots = true,
+                 evermore::span<const SpriteDraw> effects = {}, evermore::span<const ShotSprite> shots = {},
                  evermore::span<const SpriteDraw> numbers = {});
     // Ein Durchgang eines Menübilds: nur diese Figuren, ohne HUD-Figur und Figuren der Karte.
     void compose_menu(evermore::span<const SpriteDraw> draws);

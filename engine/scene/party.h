@@ -34,6 +34,14 @@ void refresh_party_values(evermore::span<std::uint8_t> wram, const combat::Comba
 // $8F8310 (Junge) bzw. $8F84E5 (Hund): eine Stufe mehr, neue Grenze und Werte, volle HP.
 void level_up(evermore::span<std::uint8_t> wram, const combat::CombatRom& rom, combat::PartyMember who);
 
+// $8FC03A: hit points up to the most the record of the figure allows, and no damage is still to come. The caller
+// writes the number in the HUD.
+void heal_figure(script::Vm& vm, std::uint16_t figure, std::uint16_t amount);
+
+// $91B896: all status effects of kind 2 off a figure, with only one the effect $154 instead.
+// ponytail: without calculating the values again; the engine does not put status effects on anyone yet.
+void remove_status_effects(script::Vm& vm, std::uint16_t figure, bool only_one = false);
+
 // $90CDFF (Tod): die Palette der gefallenen Figur (Junge oder Hund) neu in ihre Zeile.
 void restore_party_palette(script::Vm& vm, ActorEngine& engine, std::uint16_t figure);
 

@@ -14,6 +14,7 @@
 #include <algorithm>
 #include <cstdio>
 #include <filesystem>
+#include <memory>
 #include <string>
 #include <vector>
 #include "core/format.h"
@@ -27,6 +28,7 @@
 #include "gfx/ppu_render.h"
 #include "ring_run.h"
 #include "scene/actors.h"
+#include "scene/charge_glow.h"
 #include "scene/field_ring.h"
 #include "script/memory.h"
 #include "script/vm.h"
@@ -574,4 +576,141 @@ EVERMORE_TEST_DATA(ring_of_a_shop_sells_to_the_player) {
     ShopRing mixed(tables, rom, {kItemShop | kGearShop, 15, 0}, 100);
     mixed.open();
     check(!mixed.is_open() && mixed.result() == 0, "a list of two kinds has no ring");
+}
+
+namespace {
+
+// docs/slice/ringmenue.md, "Using an item": the boy opens the ring on map 70, turns it to the only item in the bag
+// and uses it.
+struct ItemRun {
+    static constexpr std::size_t kBoyMax = 0x0A35, kDogMax = 0x0A7F, kHp = 0x2A;
+    static constexpr std::uint16_t kFirstScript = 0x3378;  // script word of the first effect slot
+    std::unique_ptr<Run> run;
+    int now = kStart;
+    std::uint16_t item = 0;
+
+    ItemRun(const game::GameData& data, RingData& d, std::uint16_t what, std::uint16_t boy_hp, std::uint16_t dog_hp)
+        : item(what) {
+        for (std::size_t i = 0; i < 9; ++i) d.wram[menu::kItemCounts + i] = 0;
+        d.wram[menu::kItemCounts + what] = 2;
+        write_u16(d.wram, kBoyMax, 200);
+        write_u16(d.wram, kDogMax, 60);
+        write_u16(d.wram, actors::kBoy + kHp, boy_hp);
+        write_u16(d.wram, actors::kDog + kHp, dog_hp);
+        // The dog of the recording is off the screen: beside the boy.
+        for (const std::size_t at : {std::size_t{0x1A}, std::size_t{0x1C}, std::size_t{0x18}, std::size_t{0x3A},
+                                     std::size_t{0x3C}, std::size_t{0x62}})
+            write_u16(d.wram, actors::kDog + at, peek_u16(d.wram, actors::kBoy + at));
+        run = std::make_unique<Run>(data, d);
+    }
+    void step(std::uint16_t held) { run->step(++now, held); }
+    void tap(Pad key) {
+        step(static_cast<std::uint16_t>(key));
+        for (int i = 0; i < 3; ++i) step(0);
+    }
+    const FieldRing& ring() const { return *run->map().ring(); }
+    int count() const { return run->word(menu::kItemCounts + item) & 0xFF; }
+    int hp(std::uint16_t figure) const { return run->word(figure + kHp); }
+    bool running() const { return run->word(kFirstScript) != 0; }
+    std::string gap() const { return run->map().actors().last_unsupported(); }
+    // The ring on the items; false if it never comes to them.
+    bool open() {
+        tap(Pad::Y);
+        for (int i = 0; i < 30; ++i) step(0);
+        for (int turns = 0; turns < 5 && ring().menu().kind() != menu::RingKind::Items; ++turns) {
+            tap(Pad::Down);
+            for (int i = 0; i < 40; ++i) step(0);
+        }
+        return ring().active() && ring().menu().kind() == menu::RingKind::Items;
+    }
+    // B on the item, B on the target. Returns the number of passes until the effect is over.
+    int use() {
+        tap(Pad::B);
+        tap(Pad::B);
+        int passes = 0;
+        for (; running() && passes < 1000; ++passes) step(0);
+        return passes;
+    }
+};
+
+struct Healing {
+    const char* what;
+    std::uint16_t item, before, after;
+};
+
+}  // namespace
+
+EVERMORE_TEST_DATA(ring_item_heals_the_boy) {
+    RingData d;
+    if (!load(rom_dir, d)) return;
+    const game::GameData data(test::load_europe_rom(rom_dir), Sram{});
+    constexpr Healing kCases[] = {{"Petals", 0, 100, 140},
+                                  {"Petals near the most", 0, 191, 200},
+                                  {"Nectar", 1, 50, 170},
+                                  {"Honey", 2, 1, 200},
+                                  {"Essence", 5, 100, 100}};
+    for (const Healing& c : kCases) {
+        ItemRun r(data, d, c.item, c.before, 30);
+        check(r.open(), std::string(c.what) + ": ring on the items");
+        r.tap(Pad::B);
+        check(r.ring().menu().suspended() && r.count() == 2, std::string(c.what) + ": the target is chosen first");
+        r.tap(Pad::Y);
+        check(r.ring().active() && !r.ring().menu().suspended() && r.count() == 2, "Y goes back into the ring");
+        for (int i = 0; i < 40; ++i) r.step(0);  // it flies in again
+        const int passes = r.use();
+        check(!r.ring().active() && r.count() == 1, std::string(c.what) + ": ring closed, one piece less");
+        check(passes > 60 && passes < 400 && r.hp(actors::kBoy) == c.after,
+              evermore::format("{}: {} to {} HP after {} passes", c.what, c.before, r.hp(actors::kBoy), passes));
+        check(r.gap().empty(), "no gap: " + r.gap());
+    }
+}
+
+EVERMORE_TEST_DATA(ring_item_wakes_the_dog) {
+    RingData d;
+    if (!load(rom_dir, d)) return;
+    const game::GameData data(test::load_europe_rom(rom_dir), Sram{});
+    ItemRun down(data, d, 3, 100, 0);
+    check(down.open(), "ring on the items");
+    down.tap(Pad::B);
+    const auto dog = [&down](std::uint16_t at) { return down.run->word(actors::kDog + at); };
+    check(down.ring().menu().suspended(),
+          evermore::format("target: the dog at {}, {}, state {:04X}", dog(0x1A), dog(0x1C), dog(0x10)));
+    const int passes = down.use();
+    check(down.count() == 1 && down.hp(actors::kDog) == 60 && passes < 400,
+          evermore::format("Dog Biscuit: {} HP after {} passes", down.hp(actors::kDog), passes));
+    check(down.gap().empty(), "no gap: " + down.gap());
+
+    ItemRun well(data, d, 3, 100, 20);
+    check(well.open(), "ring on the items");
+    well.tap(Pad::B);
+    check(well.ring().active() && !well.ring().menu().suspended() && well.count() == 2,
+          "a dog on its feet needs no Biscuit: no target, the ring goes on");
+}
+
+EVERMORE_TEST_DATA(ring_item_without_an_effect_is_a_gap) {
+    RingData d;
+    if (!load(rom_dir, d)) return;
+    const game::GameData data(test::load_europe_rom(rom_dir), Sram{});
+    for (const std::uint16_t item : {std::uint16_t{4}, std::uint16_t{6}, std::uint16_t{7}}) {
+        ItemRun r(data, d, item, 100, 30);
+        check(r.open(), "ring on the items");
+        r.tap(Pad::B);
+        check(r.count() == 2 && r.ring().active() && !r.ring().menu().suspended() && !r.gap().empty(),
+              evermore::format("item {}: kept, the ring goes on, reported: {}", item, r.gap()));
+    }
+}
+
+// $0B4B holds the glow of a charge while an effect works on the palette of the figure ($8F950B).
+EVERMORE_TEST_DATA(charge_glow_waits_for_an_effect) {
+    RingData d;
+    if (!load(rom_dir, d)) return;
+    const std::vector<std::uint8_t> image = test::load_europe_rom(rom_dir);
+    constexpr std::size_t kFullTimer = 0x0B47, kPaused = 0x0B4B;
+    write_u16(d.wram, kFullTimer, 5);
+    write_u16(d.wram, kPaused, 1);
+    charge_glow(d.wram, SpriteRom(image));
+    check(peek_u16(d.wram, kFullTimer) == 5, "paused: the flash stands");
+    write_u16(d.wram, kPaused, 0);
+    charge_glow(d.wram, SpriteRom(image));
+    check(peek_u16(d.wram, kFullTimer) == 4, "free: it goes on");
 }

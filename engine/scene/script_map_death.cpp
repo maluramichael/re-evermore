@@ -9,6 +9,7 @@
 
 #include "core/bytes.h"
 #include "scene/fight.h"
+#include "scene/party.h"
 #include "scene/script_map.h"
 #include "script/main_loop.h"
 #include "script/text_box.h"
@@ -76,38 +77,17 @@ std::vector<std::uint8_t> text_at(Bytes rom, std::uint32_t address) {
 // $8CE821 ($95): Figur und Betrag als Ausdrücke, dann $8FC03A: KP dazu bis zum Höchstwert, kein Schaden steht mehr an.
 void ScriptMap::install_heal_op() {
     // $AA ($8CEBF0): Statuseffekte von Junge und Hund nehmen ($91B896): alle der Art 2, mit $23C7 nur den Effekt $154.
-    // ponytail: ohne das Neurechnen der Werte ($90CDFF); die Engine legt noch keine Statuseffekte an.
     vm_.set_op(0xAA, [](script::Vm& v) {
-        constexpr std::uint16_t kNone = 0xFFFF, kFirst = 0x46, kSize = 6, kSlots = 4, kSingle = 0x23C7, kEffect = 0x154;
+        constexpr std::uint16_t kSingle = 0x23C7;
         const bool one = v.r16(kSingle) != 0;
         if (one) v.w16(kSingle, 0);
-        for (const std::uint16_t e : {script::kBoyEntity, script::kDogEntity}) {
-            for (unsigned slot = e + kFirst; slot < static_cast<unsigned>(e + kFirst + kSize * kSlots); slot += kSize) {
-                const std::uint16_t at = u16(slot);
-                const std::uint16_t id = v.r16(at);
-                if (id == kNone) continue;
-                const std::uint16_t effect = id & 0x7FFF;
-                if (one ? effect != kEffect : (v.rom16(0x91AE17u + effect) & 0xFF) != 2) continue;
-                v.w16(at, kNone);
-                v.w16(u16(at + 2), 0);
-                v.w16(u16(at + 4), 0);
-                if (one) break;
-            }
-        }
+        for (const std::uint16_t e : {script::kBoyEntity, script::kDogEntity}) remove_status_effects(v, e, one);
         return true;
     });
     vm_.set_op(0x95, [this](script::Vm& v) {
-        constexpr std::uint16_t kMaxHp = 0x0F, kRamRecords = 0x2000, kFlagsKept = 0xFB87;
         const std::uint16_t e = v.expr();
-        const std::uint16_t amount = v.expr();
-        const auto field = [e](ActorWord w) { return u16(e + static_cast<unsigned>(w)); };
-        const std::uint16_t record = u16(v.r16(field(ActorWord::Stats)) + kMaxHp);
-        const std::uint16_t max = record < kRamRecords ? v.r16(record) : v.rom16(0x8E0000u | record);
-        const std::uint16_t sum = u16(v.r16(field(ActorWord::Hp)) + amount);
-        v.w16(field(ActorWord::Hp), cmp_negative(sum, max) ? sum : max);
+        heal_figure(v, e, v.expr());
         if (e >= script::kBoyEntity) redraw_hp(e);
-        v.w16(field(ActorWord::Field76), 0);
-        v.w16(field(ActorWord::Flags), v.r16(field(ActorWord::Flags)) & kFlagsKept);
         return true;
     });
 }

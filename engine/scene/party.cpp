@@ -285,6 +285,33 @@ void request_gear_again(Vm& vm) {
     if (vm.r16(kDogGearNew) == 0) vm.w16(kDogGearNew, vm.r16(kDogGear));
 }
 
+void heal_figure(Vm& vm, std::uint16_t figure, std::uint16_t amount) {
+    constexpr std::uint16_t kMaxHp = 0x0F, kRamRecords = 0x2000, kFlagsKept = 0xFB87;
+    const auto field = [figure](ActorWord w) { return u16(figure + actors::w(w)); };
+    const std::uint16_t record = u16(vm.r16(field(ActorWord::Stats)) + kMaxHp);
+    const std::uint16_t max = record < kRamRecords ? vm.r16(record) : vm.rom16(0x8E0000u | record);
+    const std::uint16_t sum = u16(vm.r16(field(ActorWord::Hp)) + amount);
+    vm.w16(field(ActorWord::Hp), cmp_negative(sum, max) ? sum : max);
+    vm.w16(field(ActorWord::Field76), 0);
+    vm.w16(field(ActorWord::Flags), vm.r16(field(ActorWord::Flags)) & kFlagsKept);
+}
+
+void remove_status_effects(Vm& vm, std::uint16_t figure, bool only_one) {
+    constexpr std::uint16_t kNone = 0xFFFF, kFirst = 0x46, kSize = 6, kSlots = 4, kEffect = 0x154;
+    for (unsigned slot = figure + kFirst; slot < static_cast<unsigned>(figure + kFirst + kSize * kSlots);
+         slot += kSize) {
+        const std::uint16_t at = u16(slot);
+        const std::uint16_t id = vm.r16(at);
+        if (id == kNone) continue;
+        const std::uint16_t effect = id & 0x7FFF;
+        if (only_one ? effect != kEffect : (vm.rom16(0x91AE17u + effect) & 0xFF) != 2) continue;
+        vm.w16(at, kNone);
+        vm.w16(u16(at + 2), 0);
+        vm.w16(u16(at + 4), 0);
+        if (only_one) return;
+    }
+}
+
 void restore_party_palette(Vm& vm, ActorEngine& engine, std::uint16_t figure) {
     const bool boy = figure == script::kBoyEntity;
     const int row = boy ? kBoyPaletteRow : kDogPaletteRow;

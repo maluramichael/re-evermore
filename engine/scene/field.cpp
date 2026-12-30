@@ -115,8 +115,12 @@ void apply_cycle(const Field::CycleSlot& s, std::uint8_t a, std::uint8_t b,
 
 void register_cycle(std::array<Field::CycleSlot, 32>& slots, std::uint8_t b0, std::int8_t speed, std::uint8_t length) {
     // $90D532: Platz 2 * Zeile, bei Belegung der Nachbar darüber oder darunter.
-    int x = ((b0 & 0x70) >> 4) * 2;
-    const auto first = static_cast<std::uint8_t>(x * 8 + (b0 & 0x0F));
+    const int x = ((b0 & 0x70) >> 4) * 2;
+    register_cycle_at(slots, x, static_cast<std::uint8_t>(x * 8 + (b0 & 0x0F)), speed, length);
+}
+
+void register_cycle_at(std::array<Field::CycleSlot, 32>& slots, int x, std::uint8_t first, std::int8_t speed,
+                       std::uint8_t length) {
     auto at = [&](int i) -> Field::CycleSlot& { return slots[static_cast<std::size_t>(i & 31)]; };
     if (at(x).speed != 0 && at(x).first != first) {
         ++x;

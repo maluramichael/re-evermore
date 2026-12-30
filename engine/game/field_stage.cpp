@@ -241,7 +241,7 @@ std::optional<Image> FieldStage::wide_picture(const WideSpec& spec, std::uint8_t
     WideActors actors;
     actors.rom = entry_->data->rom();
     actors.list = FieldActors::actors(mem);
-    actors.shots = projectile_sprites(mem);
+    actors.shots = play_->shot_sprites();
     actors.parked = parked_actors(mem, SpriteRom(actors.rom));
     for (const HudFigure& h : FieldActors::hud_figures(mem)) {
         if (!h.visible) continue;

@@ -24,6 +24,7 @@
 #include "codec/codecs.h"
 #include "gfx/ppu.h"
 #include "scene/actors.h"
+#include "scene/effect_script.h"
 #include "scene/field.h"
 #include "scene/field_page.h"
 #include "scene/field_ring.h"
@@ -92,6 +93,8 @@ public:
     FieldActors& actors() { return actors_.figure_pass(); }
     const std::vector<SoundCommand>& apu_commands() const { return apu_; }
     std::array<std::uint8_t, 4> layers() const { return out_.layers; }
+    // What flies or shines at figures in the last pass ($90DBC1, $9081F0), for the display list and the wide picture.
+    std::vector<ShotSprite> shot_sprites() const;
     // Ringmenü offen, angefordert oder eine seiner Seiten: Videobilder ohne Durchlauf der Hauptschleife.
     bool in_ring() const {
         return (ring_ && ring_->active()) || page_ || ring_after_message_ || FieldRing::requested(vm_.mem);
@@ -192,7 +195,10 @@ private:
     void close_ring();
     void open_second_window();
     void close_shop_windows();
+    std::vector<SpriteDraw> run_effect_scripts();
     void start_target();
+    void start_item_target(std::uint16_t item);
+    void open_target(std::uint16_t mode, std::uint16_t first);
     void target_frame();
     void show_target(bool title);
     // Ein Bild einer Statusseite; false, wenn sie in diesem Bild aufs Feld zurückgekehrt ist.
@@ -244,8 +250,10 @@ private:
     std::optional<FieldRing> ring_;  // nur mit Spielerfigur
     RingSnes ring_out_;
     std::optional<FieldTarget> target_;  // Zielwahl, solange der Ring dafür ruht
-    std::optional<FieldPage> page_;      // Statusseite nach dem Ring
-    std::optional<PageSnes> page_out_;   // mit ring_ gesetzt
+    std::optional<ItemUse> item_;        // the item target_ is chosen for, otherwise the target of the Targeting entry
+    std::vector<ShotSprite> effect_sprites_;  // of the last pass
+    std::optional<FieldPage> page_;           // Statusseite nach dem Ring
+    std::optional<PageSnes> page_out_;        // mit ring_ gesetzt
     // Ring, der auf das Bild wartet, in dem eine laufende Meldung zugeht ($8CC906).
     std::optional<menu::RingOwner> ring_after_message_;
     bool ring_window_closing_ = false;  // das Titelfenster geht mit dem nächsten Bild aus der Tilemap

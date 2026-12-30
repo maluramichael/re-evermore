@@ -171,7 +171,8 @@ EVERMORE_TEST_DATA(ring_targeting_walks_the_figures) {
     put_figure(d.wram, kOutside, 600, 100, kSecond);
     put_figure(d.wram, kSecond, 120, 80, 0);
     FieldTarget target(d.rom);
-    check(target.start(d.wram) && target.target() == kFirst, "ohne letztes Ziel der erste Kandidat");
+    check(target.start(d.wram, FieldTarget::kFightMode, 0) && target.target() == kFirst,
+          "ohne letztes Ziel der erste Kandidat");
     const auto key = [&](Pad pad) {
         target.step(d.wram, 0);
         return target.step(d.wram, static_cast<std::uint16_t>(pad));
@@ -180,11 +181,14 @@ EVERMORE_TEST_DATA(ring_targeting_walks_the_figures) {
     check(key(Pad::Down).changed && target.target() == kFirst, "im Kreis");
     check(key(Pad::Left).changed && target.target() == kSecond, "links: voriger");
     check(key(Pad::Y).result == FieldTarget::Result::Cancelled, "Y zurück");
-    check(key(Pad::B).result == FieldTarget::Result::Chosen && peek_u16(d.wram, 0x05AF) == kSecond &&
-              peek_u16(d.wram, 0x1451) == kSecond,
+    check(key(Pad::B).result == FieldTarget::Result::Chosen && peek_u16(d.wram, 0x05AF) == kSecond,
           "B merkt und wählt das Ziel");
+    target.remember_for_fight(d.wram);
+    check(peek_u16(d.wram, 0x1451) == kSecond, "Ziel des Kampfes");
     FieldTarget again(d.rom);
-    check(again.start(d.wram) && again.target() == kSecond, "das letzte Ziel zuerst");
+    check(again.start(d.wram, FieldTarget::kFightMode, peek_u16(d.wram, FieldTarget::kLastTarget)) &&
+              again.target() == kSecond,
+          "das letzte Ziel zuerst");
 }
 
 EVERMORE_TEST_DATA(ring_status_values_match_recording) {

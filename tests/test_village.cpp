@@ -20,6 +20,7 @@
 #include "game/game_data.h"
 #include "gfx/ppu_dump.h"
 #include "scene/field_ring.h"
+#include "scene/numbers.h"
 #include "script/memory.h"
 #include "support.h"
 
@@ -146,47 +147,77 @@ void compare_purse(const test::E2eRun& run, const Checkpoint& c, const std::file
 }
 
 // Colors 1 to 255 without the sprite rows the engine never loaded: closing a ring, the original also loads what earlier
-// maps left in its palette buffer ($90CC8C), and no figure uses those rows.
+// maps left in its palette buffer ($90CC8C), and no figure uses those rows. The color of the damage numbers is written
+// on its own and does not mean that its row was loaded.
 int differing_colors(const PpuState& got, const PpuState& want) {
     constexpr std::size_t kObjFirst = 128, kRow = 16;
     int n = differing(got.cgram, want.cgram, 1, kObjFirst);
     for (std::size_t row = kObjFirst; row < got.cgram.size(); row += kRow) {
-        const auto first = got.cgram.begin() + static_cast<std::ptrdiff_t>(row);
-        const bool loaded = std::any_of(first, first + kRow, [](std::uint16_t c) { return c != 0; });
+        bool loaded = false;
+        for (std::size_t i = row; i < row + kRow; ++i) loaded |= got.cgram[i] != 0 && i != kNumberColorIndex;
         if (loaded) n += differing(got.cgram, want.cgram, row, row + kRow);
     }
     return n;
 }
 
-// A shop ring: windows, prices and the whole picture, and what the trade leaves in the memory.
-void compare_shop(const test::E2eRun& run, const Checkpoint& c, const std::filesystem::path& out_dir, bool sell) {
-    constexpr std::size_t kWindowTilesEnd = 0x3E00;
-    constexpr std::size_t kPetals = 0x2315, kNectar = 0x2316;
+// Windows, colors, sprites and the whole picture; the dump of the original in wram. false: the dump is not readable.
+bool compare_display(const test::E2eRun& run, const Checkpoint& c, const std::filesystem::path& out_dir,
+                     std::vector<std::uint8_t>& wram) {
+    constexpr std::size_t kWindowTiles = 0x1800, kWindowTilesEnd = 0x3E00;
     PpuState want;
     bool static_frame = false;
     std::string error;
-    std::vector<std::uint8_t> wram;
     if (!load_oracle_checkpoint(c.dir.wstring(), want, static_frame, error) ||
-        !test::read_file(c.dir / "wram.bin", wram))
-        return check(false, c.name + ": dump not readable " + error);
+        !test::read_file(c.dir / "wram.bin", wram)) {
+        check(false, c.name + ": dump not readable " + error);
+        return false;
+    }
     const PpuState& got = run.picture();
-    const auto memory = test::scene_memory(run.scene());
     const int map = differing(got.vram, want.vram, kTilemap, kTilemapEnd);
-    const int tiles = differing(got.vram, want.vram, 0x1800, kWindowTilesEnd);
+    const int tiles = differing(got.vram, want.vram, kWindowTiles, kWindowTilesEnd);
     const int colors = differing_colors(got, want);
     const int oam = differing(got.oam, want.oam, 0, got.oam.size());
     const test::Result picture = test::compare(got, c, out_dir);
-    const std::uint32_t money = peek_u24(memory, script::kMoney), original = peek_u24(wram, script::kMoney);
-    std::printf(
-        "     %s: tilemap %d, window tiles %d, colors %d, OAM %d, picture %d (%d,%d to %d,%d) differ; money %u "
-        "(original %u), Petals %d (original %d), Nectar %d (original %d)\n",
-        c.name.c_str(), map, tiles, colors, oam, picture.bad_pixels, picture.x0, picture.y0, picture.x1, picture.y1,
-        money, original, memory[kPetals], wram[kPetals], memory[kNectar], wram[kNectar]);
+    std::printf("     %s: tilemap %d, window tiles %d, colors %d, OAM %d, picture %d (%d,%d to %d,%d) differ\n",
+                c.name.c_str(), map, tiles, colors, oam, picture.bad_pixels, picture.x0, picture.y0, picture.x1,
+                picture.y1);
     check(map == 0 && tiles == 0 && colors == 0, c.name + ": windows and colors as in the recording");
     check(picture.counted_pixels == 0 && oam == 0, c.name + ": picture and sprites as in the recording");
+    return true;
+}
+
+constexpr std::size_t kPetals = 0x2315, kNectar = 0x2316;
+
+// A shop ring: the display with its prices, and what the trade leaves in the memory.
+void compare_shop(const test::E2eRun& run, const Checkpoint& c, const std::filesystem::path& out_dir, bool sell) {
+    std::vector<std::uint8_t> wram;
+    if (!compare_display(run, c, out_dir, wram)) return;
+    const auto memory = test::scene_memory(run.scene());
+    const std::uint32_t money = peek_u24(memory, script::kMoney), original = peek_u24(wram, script::kMoney);
+    std::printf("     money %u (original %u), Petals %d (original %d), Nectar %d (original %d)\n", money, original,
+                memory[kPetals], wram[kPetals], memory[kNectar], wram[kNectar]);
     check(money == original && memory[kPetals] == wram[kPetals] && memory[kNectar] == wram[kNectar] &&
               FieldRing::shop_result(memory, sell) == FieldRing::shop_result(wram, sell),
           c.name + ": money, Petals, Nectar and result as in the recording");
+}
+
+// Using the Petal: the display, the bag, the boy and the effect at work on him.
+void compare_item(const test::E2eRun& run, const Checkpoint& c, const std::filesystem::path& out_dir) {
+    struct Word {
+        const char* what;
+        std::size_t at;
+    };
+    constexpr Word kWords[] = {{"HP of the boy", 0x4EB3},      {"his state", 0x4E99},         {"his flags", 0x4E9D},
+                               {"effect script", 0x3378},      {"passes to wait", 0x337A},    {"amount", 0x338E},
+                               {"palette of the row", 0x127E}, {"palette of the boy", 0x1286}};
+    std::vector<std::uint8_t> wram;
+    if (!compare_display(run, c, out_dir, wram)) return;
+    const auto memory = test::scene_memory(run.scene());
+    check(memory[kPetals] == wram[kPetals], c.name + ": Petals as in the recording");
+    for (const Word& w : kWords) {
+        const int got = peek_u16(memory, w.at), original = peek_u16(wram, w.at);
+        check(got == original, evermore::format("{}: {} {:04X} (original {:04X})", c.name, w.what, got, original));
+    }
 }
 
 }  // namespace
@@ -275,5 +306,28 @@ EVERMORE_TEST_DATA(village_shop_selling_matches_oracle) {
     check(village.ring_sounds() == std::vector<int>{0x03, 0x01, 0x03, 0x43, 0x02}, "sounds: open, turned, sold, shut");
     const Checkpoint* left = village.checkpoint("shop-left");
     check(left && village.run_to(*left, Place::Map), "the boy leaves the shop; " + village.run().halt());
+    check(village.run().halt().empty(), "no script stops: " + village.run().halt());
+}
+
+// Using the Petal in the jungle south of the village: the ring on the weapons, on the items, the boy as target, the
+// effect at work, and his hit points afterwards.
+EVERMORE_TEST_DATA(village_healing_item_matches_oracle) {
+    struct Stop {
+        const char* name;
+        Place place;
+    };
+    constexpr Stop kStops[] = {{"item-ring-weapon", Place::Ring},
+                               {"item-ring", Place::Ring},
+                               {"item-target", Place::Ring},
+                               {"item-effect", Place::Map},
+                               {"item-used", Place::Map}};
+    VillageRun village;
+    if (!village.start(rom_dir, "jungle-hit")) return;
+    for (const Stop& stop : kStops) {
+        const Checkpoint* c = village.checkpoint(stop.name);
+        if (!c || !village.run_to(*c, stop.place))
+            return check(false, std::string(stop.name) + ": reached; " + village.run().halt());
+        compare_item(village.run(), *c, village.out_dir());
+    }
     check(village.run().halt().empty(), "no script stops: " + village.run().halt());
 }

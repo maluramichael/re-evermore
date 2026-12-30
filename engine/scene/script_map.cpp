@@ -5,6 +5,8 @@
 
 #include "core/log_line.h"
 #include "scene/charge_glow.h"
+#include "scene/effect_script.h"
+#include "scene/effects.h"
 #include "scene/hud.h"
 #include "scene/numbers.h"
 #include "scene/pad.h"
@@ -139,6 +141,7 @@ std::unique_ptr<ScriptMap> ScriptMap::copy() const {
     c->page_out_ = page_out_;
     c->ring_window_closing_ = ring_window_closing_;
     c->ring_after_message_ = ring_after_message_;
+    c->effect_sprites_ = effect_sprites_;
     c->save_ram_ = save_ram_;
     c->sound_option_ = sound_option_;
     c->saved_ = saved_;
@@ -405,6 +408,7 @@ void ScriptMap::finish_pass() {
     const int tile_changes = field_->tick_animation();
     // Farbzyklen $90D582, ausgesetzt, solange Bit 0 von $22EB steht ($90D58C).
     if (!(vm_.mem[kPaletteHold] & 1)) field_->tick_palettes();
+    tick_effect_colors(vm_, actors_, *field_);
     FieldSnes& map_out = out_.map();
     map_out.set_window_mirror(out_.text().mirror_rows());  // Zellen unter dem Kartenrand lesen den BG3-Spiegel
     map_out.stream(*field_);
@@ -415,14 +419,32 @@ void ScriptMap::finish_pass() {
     view.bg1_x = field_->layer_x[0];
     view.bg1_y = field_->layer_y[0];
     out_.apply_loader_output();
-    std::vector<SpriteDraw> numbers;  // Schadenszahlen $90D800
+    std::vector<SpriteDraw> numbers = run_effect_scripts();  // the particles, then the damage numbers $90D800
     if (const auto color = tick_numbers(vm_.mem, actors_.rom(), numbers))
         actors_.queue_color(kNumberColorIndex, *color);
-    out_.figures().compose(vm_.mem, view, Field::kAnimChangesPerTick - tile_changes, actors_.bolt_draws(), true,
-                           numbers);
+    out_.figures().compose(vm_.mem, view, Field::kAnimChangesPerTick - tile_changes, actors_.bolt_draws(),
+                           shot_sprites(), numbers);
     message_pass();
 }
 // NOLINTEND(bugprone-unchecked-optional-access)
+
+// $9198EE, called from $8EE465.
+std::vector<SpriteDraw> ScriptMap::run_effect_scripts() {
+    EffectScriptTick tick = tick_effect_scripts(vm_, actors_);
+    for (const std::uint16_t id : tick.sounds) play_sound(id);
+    for (const std::uint16_t figure : tick.hp_changed)
+        if (figure >= script::kBoyEntity) redraw_hp(figure);
+    if (!tick.unsupported.empty()) actors_.figure_pass().note(tick.unsupported);
+    effect_sprites_ = std::move(tick.sprites);
+    return std::move(tick.particles);
+}
+
+std::vector<ShotSprite> ScriptMap::shot_sprites() const {
+    std::vector<ShotSprite> all = effect_sprites_;
+    const std::vector<ShotSprite> flying = projectile_sprites(vm_.mem);
+    all.insert(all.end(), flying.begin(), flying.end());
+    return all;
+}
 
 void ScriptMap::message_pass() {
     // $8CC7F9; Aufbauen und Schließen warten ein Bild, danach geht der Durchlauf weiter.

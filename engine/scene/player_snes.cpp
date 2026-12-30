@@ -2,7 +2,6 @@
 
 #include <algorithm>
 
-#include "scene/effects.h"
 #include "sprite/actor_snes.h"
 
 namespace evermore {
@@ -26,7 +25,7 @@ void PlayerSnes::begin_frame() {
 }
 
 void PlayerSnes::compose(evermore::span<const std::uint8_t> wram, const ActorView& view, int tiles_left,
-                         evermore::span<const SpriteDraw> effects, bool shots,
+                         evermore::span<const SpriteDraw> effects, evermore::span<const ShotSprite> shots,
                          evermore::span<const SpriteDraw> numbers) {
     for (const SpriteDraw& d : effects) sprites_.compose(d);
     sprites_.share_budget_with_tiles(static_cast<std::uint16_t>(tiles_left));
@@ -42,8 +41,7 @@ void PlayerSnes::compose(evermore::span<const std::uint8_t> wram, const ActorVie
     }
     for (const SpriteDraw& d : numbers) sprites_.compose(d);
     const auto list = FieldActors::actors(wram);
-    const auto flying = shots ? projectile_sprites(wram) : std::vector<ShotSprite>{};
-    for (const SpriteDraw& d : actor_draws(list, view, flying)) sprites_.compose(d);
+    for (const SpriteDraw& d : actor_draws(list, view, shots)) sprites_.compose(d);
     sprites_.finalize();
 }
 

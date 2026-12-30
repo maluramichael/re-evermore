@@ -11,7 +11,8 @@ namespace {
 namespace f = actor_field;
 using Block = std::array<std::uint8_t, ActorBlock::kSize>;
 
-constexpr std::uint16_t kBoyEntity = 0x4E89;                       // $D083ED: Figuren davor sind Nebenfiguren
+constexpr std::uint16_t kBoyEntity = 0x4E89;  // $D083ED: Figuren davor sind Nebenfiguren
+constexpr std::size_t kEffectDone = 0x26;     // in an effect slot; no figure has $5D in its animations
 constexpr std::uint16_t kSoundFirst = 0x3DE5, kSoundEnd = 0x4FE5;  // $D08926: Figuren mit Tonsperre
 constexpr std::uint8_t kSoundMuted = 0x20;                         // +$14 Bit 5
 constexpr std::uint8_t kBodyBankBase = 0xA9;                       // $D0841F: Bank = Opcode + $A9
@@ -119,6 +120,9 @@ bool Vm::flow_op(std::uint8_t op) {
             return true;
         case 0x2D:  // $D08782: zur Schleifenmarke
             jump(e.word(f::kAnimLoop));
+            return true;
+        case 0x5D:  // $908C7A: an effect's animation is over (scene/effect_script)
+            e.bytes[kEffectDone] |= 2;
             return true;
         case 0x30:  // $D08AE5
             e.set_word(f::kAnimLoop, cur);

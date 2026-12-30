@@ -2,6 +2,7 @@
 // Hauptschleife $8EE3EF nicht. Je Videobild: ein Schritt des Rings oder der Zielwahl, Kamera und Streaming ($90987B),
 // Ring bzw. Pfeil, HUD-Figur und Figuren ($8EAE85). Zähler $0B19, Zufall, Skripte, Figurenzüge, Kachelanimation,
 // Farbzyklen und HUD-Kästen stehen; die Musik läuft weiter. Eine Seite ersetzt das Bild ganz (scene/field_page).
+#include "core/format.h"
 #include "scene/hud.h"
 #include "scene/script_map.h"
 #include "script/text_box.h"
@@ -65,6 +66,7 @@ void ScriptMap::ring_frame(const menu::RingStep& step) {
         script::show_purse(vm_, *this);
     if (!ring_->active()) return close_ring();
     if (step.outcome == menu::RingOutcome::Targeting) return start_target();
+    if (step.outcome == menu::RingOutcome::UseItem) return start_item_target(step.parameter);
     if (step.icons_loaded) ring_out_.load_palettes(*ring_, out_);
     if (step.window_opened) open_ring_title();
     if (step.title) {
@@ -88,14 +90,27 @@ void ScriptMap::standing_frame(evermore::span<const SpriteDraw> draws, bool comp
     ActorView view = FieldActors::view(vm_.mem);
     view.bg1_x = field_->layer_x[0];
     view.bg1_y = field_->layer_y[0];
-    out_.figures().compose(vm_.mem, view, Field::kAnimChangesPerTick, draws, false);  // ohne Geschosse
+    out_.figures().compose(vm_.mem, view, Field::kAnimChangesPerTick, draws, {});  // ohne Geschosse
 }
 
 // $8E917A: statt Ring und Cursor steht der Zielpfeil, die Titelzeile nennt das Ziel.
 void ScriptMap::start_target() {
+    item_.reset();
+    open_target(FieldTarget::kFightMode, vm_.r16(FieldTarget::kLastTarget));
+}
+
+// $8E8CA7: the selection starts at the figure that opened the ring. Without a free effect slot the ring goes on.
+void ScriptMap::start_item_target(std::uint16_t item) {
+    item_ = item_use(rom_, item);
+    if (!item_) actors_.figure_pass().note(evermore::format("item {} from the ring: effect not built ($8EA873)", item));
+    if (!item_ || free_effect_slot(vm_.mem) == 0) return ring_frame(ring_->resume(vm_.mem));
+    open_target(item_->target_mode, vm_.r16(kRequestFigure));
+}
+
+void ScriptMap::open_target(std::uint16_t mode, std::uint16_t first) {
     target_.emplace(rom_);
     out_.load_obj_palette(FieldTarget::kPaletteRow, FieldTarget::kPalette);
-    if (target_->start(vm_.mem)) return show_target(true);
+    if (target_->start(vm_.mem, mode, first)) return show_target(true);
     target_.reset();
     ring_frame(ring_->resume(vm_.mem));
 }
@@ -103,8 +118,12 @@ void ScriptMap::start_target() {
 void ScriptMap::target_frame() {
     const FieldTarget::Step step = target_->step(vm_.mem, buttons_);
     if (step.result == FieldTarget::Result::None) return show_target(step.changed);
-    target_.reset();
     const bool cancelled = step.result == FieldTarget::Result::Cancelled;
+    if (!cancelled && item_)
+        start_item_effect(vm_, *item_, free_effect_slot(vm_.mem), vm_.r16(kRequestFigure), target_->target());
+    else if (!cancelled)
+        target_->remember_for_fight(vm_.mem);
+    target_.reset();
     ring_frame(cancelled ? ring_->resume(vm_.mem) : ring_->close_now(vm_.mem));
 }
 

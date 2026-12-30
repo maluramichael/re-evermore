@@ -8,8 +8,8 @@
 // A shop opens its buy and sell rings here too (open_shop): a trade changes money and inventory
 // (docs/slice/laden.md).
 //
-// Seiten führt scene/field_page, die Zielwahl scene/field_target. Gegenstände und Formeln fehlen: aus ihrer Zielwahl
-// führt Y zurück in den Ring, B schließt ihn.
+// Seiten führt scene/field_page, die Zielwahl scene/field_target, die Wirkung eines Gegenstands scene/effect_script.
+// Formeln fehlen: aus ihrer Zielwahl führt Y zurück in den Ring, B schließt ihn.
 #include <array>
 #include <cstdint>
 #include <optional>

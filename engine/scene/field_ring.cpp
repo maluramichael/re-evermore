@@ -150,7 +150,7 @@ menu::RingStep FieldRing::step(evermore::span<std::uint8_t> wram, std::uint16_t 
     const menu::RingInventory inventory = menu::read_ring_inventory(*tables_, wram);
     menu::RingStep out;
     if (ring_.suspended()) {
-        // Gegenstand und Formel fehlen: Y führt zurück in den Ring, B schließt ihn ($8EAD67).
+        // Die Formel fehlt: Y führt zurück in den Ring, B schließt ihn ($8EAD67).
         if (latch.take(static_cast<std::uint16_t>(Pad::Y)))
             out = ring_.resume();
         else if (latch.take(static_cast<std::uint16_t>(Pad::B)))

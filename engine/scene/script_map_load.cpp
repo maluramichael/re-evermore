@@ -5,6 +5,7 @@
 #include <utility>
 
 #include "core/bytes.h"
+#include "scene/effect_script.h"
 #include "scene/hud.h"
 #include "scene/party.h"
 #include "scene/script_map.h"
@@ -104,6 +105,8 @@ void ScriptMap::load_map(int map, FieldCarry carry, evermore::span<const std::ui
     if (!write_parallax_start(vm_, *room_)) return vm_.fail("Scrollart ohne Nachbau");
     script::clear_map_variables(vm_);
     script::reset_text_windows(vm_);
+    clear_effect_scripts(vm_.mem);  // $908E9C
+    vm_.w16(kParticlePasses, 0);    // $908EA7
     actors_.reset_map(vm_);
     vm_.w16(actors::kActiveLimit, 6);  // $908EB8
     request_gear_again(vm_);           // $908F3E

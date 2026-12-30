@@ -1,7 +1,8 @@
 #pragma once
-// Zielwahl des Ringmenüs ($8C8C6A, Eintrag Targeting) auf dem Feld: Kandidaten aus der Zeichenkette der Figuren, das
-// gewählte Ziel, der wippende Pfeil darüber und der Name für die Titelzeile. Ein Schritt ist ein Videobild, die
-// Hauptschleife steht. Die Leerlaufschleife $8F97C8, die das Original dabei weiter ruft, fehlt wie sonst im Ring.
+// Zielwahl des Ringmenüs ($8C8C6A, Eintrag Targeting und Gegenstände) auf dem Feld: Kandidaten aus der Zeichenkette der
+// Figuren, das gewählte Ziel, der wippende Pfeil darüber und der Name für die Titelzeile. Ein Schritt ist ein
+// Videobild, die Hauptschleife steht. Die Leerlaufschleife $8F97C8, die das Original dabei weiter ruft, fehlt wie sonst
+// im Ring.
 #include <cstdint>
 #include <vector>
 #include "core/span.h"
@@ -21,6 +22,11 @@ public:
     // OBJ-Palette des Pfeils (Zeiger in Bank $90) und ihre Zeile ($8C8C86).
     static constexpr std::uint16_t kPalette = 0xA930;
     static constexpr int kPaletteRow = 3;
+    // Who can be chosen ($05AD, $8C89F6). Mode bits: $0004 also off the screen, $0008 boy and dog, $0010 enemies,
+    // $0020 figures with state bit 1, $0040 also held ones, $0400 only the dog, $0800 only the boy, $1000 only without
+    // hit points, $0080 also without. Bit $0002 allows one target only; choosing all of them is not built.
+    static constexpr std::uint16_t kFightMode = 0x0012;
+    static constexpr std::size_t kLastTarget = 0x05AF;
 
     enum class Result : std::uint8_t { None, Cancelled, Chosen };
     struct Step {
@@ -31,8 +37,10 @@ public:
     // rom muss länger leben.
     explicit FieldTarget(Bytes rom) : rom_(rom) {}
 
-    // Pfeil laden und das letzte Ziel ($05AF), sonst den ersten Kandidaten wählen; false ohne Kandidaten.
-    bool start(evermore::span<std::uint8_t> wram);
+    // Pfeil laden und first, sonst den ersten Kandidaten wählen; false ohne Kandidaten.
+    bool start(evermore::span<std::uint8_t> wram, std::uint16_t mode, std::uint16_t first);
+    // $8E919A: the dog and shots of the boy go for the chosen target ($1451, $1453).
+    void remember_for_fight(evermore::span<std::uint8_t> wram) const;
     // Tasten aus $0104: links und oben voriges, rechts und unten nächstes Ziel, Y zurück, B wählt.
     Step step(evermore::span<std::uint8_t> wram, std::uint16_t held);
     // Ein Takt der Pfeilanimation und der Pfeil über dem Ziel ($8C8C2D, $8C8C39).
@@ -47,6 +55,7 @@ private:
     Bytes rom_;
     ActorBlock arrow_{};
     std::uint16_t target_ = 0;
+    std::uint16_t mode_ = kFightMode;
 };
 
 }  // namespace evermore
