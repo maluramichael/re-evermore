@@ -3,6 +3,7 @@
 #include <chrono>
 #include <cmath>
 #include <thread>
+#include <utility>
 
 namespace evermore::game {
 namespace {
@@ -17,30 +18,31 @@ int logic_steps(bool paused, bool step_once, bool fast, int speed, int due) {
     return due * (fast && factor < kFastForward ? kFastForward : factor);
 }
 
-FrameClock::FrameClock(int hz) {
+TickSource system_ticks() {
 #ifdef _WIN32
     LARGE_INTEGER f;
     QueryPerformanceFrequency(&f);
-    freq_ = f.QuadPart;
+    const auto now = []() -> long long {
+        LARGE_INTEGER t;
+        QueryPerformanceCounter(&t);
+        return t.QuadPart;
+    };
+    return {now, f.QuadPart};
 #else
-    freq_ = std::chrono::steady_clock::period::den / std::chrono::steady_clock::period::num;  // Takte je Sekunde
+    const auto now = []() -> long long {
+        return static_cast<long long>(std::chrono::steady_clock::now().time_since_epoch().count());
+    };
+    return {now, std::chrono::steady_clock::period::den / std::chrono::steady_clock::period::num};
 #endif
-    period_ = freq_ / (hz > 0 ? hz : kDefaultLogicHz);
-    next_ = now() + period_;
 }
 
-long long FrameClock::now() const {
-#ifdef _WIN32
-    LARGE_INTEGER t;
-    QueryPerformanceCounter(&t);
-    return t.QuadPart;
-#else
-    return static_cast<long long>(std::chrono::steady_clock::now().time_since_epoch().count());
-#endif
+FrameClock::FrameClock(int hz, TickSource ticks) : ticks_(std::move(ticks)) {
+    period_ = ticks_.per_second / (hz > 0 ? hz : kDefaultLogicHz);
+    next_ = ticks_.now() + period_;
 }
 
 int FrameClock::due() {
-    const long long t = now();
+    const long long t = ticks_.now();
     int n = 0;
     while (t >= next_ && n < kMaxCatchUp) {
         next_ += period_;
@@ -51,8 +53,8 @@ int FrameClock::due() {
 }
 
 double FrameClock::ms_to_next() const {
-    const long long left = next_ - now();
-    return left > 0 ? 1000.0 * static_cast<double>(left) / static_cast<double>(freq_) : 0.0;
+    const long long left = next_ - ticks_.now();
+    return left > 0 ? 1000.0 * static_cast<double>(left) / static_cast<double>(ticks_.per_second) : 0.0;
 }
 
 #ifdef _WIN32

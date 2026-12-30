@@ -4,6 +4,8 @@
 // folgen den Logikbildern (game/game_audio.h).
 #include "platform/os.h"
 
+#include <functional>
+
 #include "debug/debug_keys.h"
 
 namespace evermore::game {
@@ -20,18 +22,25 @@ constexpr int kMaxCatchUp = 4;
 // kFastForward-fache. Reine Entscheidung, getestet ohne Uhr.
 int logic_steps(bool paused, bool step_once, bool fast, int speed, int due);
 
-// Zählt fällige Takte über den Leistungszähler (QueryPerformanceCounter, sonst std::chrono::steady_clock).
+// The counter the clock reads; a test gives one that starts at any uptime.
+struct TickSource {
+    std::function<long long()> now;
+    long long per_second = 1;
+};
+// QueryPerformanceCounter, outside Windows std::chrono::steady_clock.
+TickSource system_ticks();
+
+// Zählt fällige Takte über den Leistungszähler.
 class FrameClock {
 public:
-    explicit FrameClock(int hz);
+    explicit FrameClock(int hz, TickSource ticks = system_ticks());
     // Takte seit dem letzten Aufruf, höchstens kMaxCatchUp.
     int due();
     // Millisekunden bis zum nächsten Takt (0, wenn er schon da ist).
     double ms_to_next() const;
 
 private:
-    long long now() const;
-    long long freq_ = 1;
+    TickSource ticks_;
     long long period_ = 1;
     long long next_ = 0;
 };

@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "check.h"
+#include "game/clock.h"
 #include "gfx/ppu.h"
 #include "gfx/wide_layout.h"
 #include "platform/display.h"
@@ -149,5 +150,36 @@ EVERMORE_TEST(report_wide_screen) {
             // These screens are wider than 16:9, so the widescreen picture is too.
             check(wide > kWide16By9, "widescreen picture " + std::to_string(wide));
             for (const int virt_w : {kSnesWidth, kWide16By9, wide}) check_picture(screen.w, screen.h, virt_w, integer);
+        }
+}
+
+namespace {
+
+// Logic steps of ten seconds at 60 Hz, asked once a millisecond, when the counter starts at this uptime.
+int steps_in_ten_seconds(long long uptime_ms, long long per_second) {
+    const long long per_ms = per_second / 1000;
+    long long counter = uptime_ms * per_ms;
+    game::FrameClock clock(game::kDefaultLogicHz, {[&counter] { return counter; }, per_second});
+    int steps = 0;
+    for (int ms = 0; ms < 10000; ++ms) {
+        counter += per_ms;
+        steps += clock.due();
+        const double wait = clock.ms_to_next();
+        if (wait < 0 || wait > 17) return -1;
+    }
+    return steps;
+}
+
+}  // namespace
+
+EVERMORE_TEST(report_long_uptime) {
+    constexpr long long kDayMs = 24LL * 60 * 60 * 1000;
+    constexpr long long kWrapMs = 1LL << 32;  // 49.7 days: a 32 bit millisecond counter starts over here
+    // QueryPerformanceCounter is usually 10 MHz, std::chrono::steady_clock counts nanoseconds.
+    for (const long long per_second : {10'000'000LL, 1'000'000'000LL})
+        for (const long long uptime : {0LL, 28 * kDayMs, kWrapMs - 5000, 400 * kDayMs}) {
+            const int steps = steps_in_ten_seconds(uptime, per_second);
+            check(steps == 600, "uptime " + std::to_string(uptime) + " ms, " + std::to_string(per_second) +
+                                    " per second: " + std::to_string(steps) + " steps");
         }
 }
