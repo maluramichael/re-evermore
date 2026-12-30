@@ -15,7 +15,7 @@ re-evermore is a new engine in C++ for Secret of Evermore (Squaresoft, SNES, 199
 - Base branch `master`, a straight history without merge commits. The one exception is a contributor's pull request: its commits keep their SHAs, and if `master` moved on, `master` is merged into the pull request's branch.
 - Formats, compression, maps, sprites, text, script VM, RAM map, labels and ROM extraction: [secret-of-evermore-re](https://github.com/maluramichael/secret-of-evermore-re) (Python, `python -m soe`).
 - The primary target is the Europe/PAL ROM, SHA1 `ae17166919fdfdf26cc5771f83cfd19eaf71806c`.
-- Platform: Windows XP SP3 and later, Win32 with toolset `v141_xp`, C++17. Details: [docs/plan.md](docs/plan.md) (German).
+- Platform: Windows XP SP3 and later, Win32 with toolset `v141_xp`, C++17. Details: [docs/plan.md](docs/plan.md).
 - Shared code comes from [anvil](https://github.com/maluramichael/anvil), fetched by CMake on a fixed tag in `CMakeLists.txt`: never on `master`, never changed here. A local checkout: `-DFETCHCONTENT_SOURCE_DIR_ANVIL=<path>`.
 
 ## Build and test
@@ -49,7 +49,7 @@ Look at the picture before you say it is right. More switches: [docs/building.md
 | `app/`, `launcher/`, `setup/` | command line, launcher, installer |
 | `tests/` | `test_<module>.cpp`; `tests/playthrough/` the autopilot routes |
 
-How the game is built up and what is proven about it: [docs/slice.md](docs/slice.md), [docs/plan.md](docs/plan.md), [docs/loesungsweg.md](docs/loesungsweg.md) (German). What works and what is missing: [docs/progress.md](docs/progress.md).
+How the game is built up and what is proven about it: [docs/slice.md](docs/slice.md), [docs/plan.md](docs/plan.md), [docs/loesungsweg.md](docs/loesungsweg.md) (German except plan.md). What works and what is missing: [docs/progress.md](docs/progress.md).
 
 ## Code quality
 

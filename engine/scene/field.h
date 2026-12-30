@@ -3,7 +3,7 @@
 // Kachelanimation, Farbzyklen, Objekte aus Abschnitt 3 und der HUD-Kasten. Nachgebaut nach dem Code des Spiels
 // (Adressen im Kommentar, Europa-ROM), geprüft gegen das Slice-Orakel und Mesen-Aufnahmen Bild für Bild
 // (tests/test_field.cpp). Hier steht nichts über VRAM, Tilemaps oder Register: daraus macht scene/field_snes das
-// Bild im SNES-Format (docs/plan.md, "Weg zur eigenen Engine").
+// Bild im SNES-Format (docs/plan.md, "Path to an engine of its own").
 //
 // Noch nicht nachgebaut: die Scrollarten 1, 4 und 5 (weder der Vorspann noch Karte 70 nutzen sie) und die
 // Kameragrenzen (die Kamera kommt bis zur Figurensteuerung von außen).

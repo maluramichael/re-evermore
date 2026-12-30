@@ -1,75 +1,83 @@
-# Plan und Technik
+# Plan and technology
 
-Eigene Engine für Secret of Evermore (Squaresoft, SNES, 1995). Herleitung, Quellen und Entscheidungen stehen in [archiv/exploration.md](archiv/exploration.md); hier steht, wie gebaut wird und wie weit es ist. Ersetzt `docs/xp-build.md` der anderen re-Projekte, weil es kein XP-Ziel gibt.
+An engine of its own for Secret of Evermore (Squaresoft, SNES, 1995). Derivation, sources and decisions are in [archiv/exploration.md](archiv/exploration.md) (German). This document says how it is built and how far it is.
 
-## Ziel
+## Goal
 
-`evermore.exe` bekommt die eigene ROM des Spielers (Secret of Evermore (Europe)), setzt sie beim ersten Start einmalig in eigene Daten um und läuft danach nur mit diesen Daten. Kein Emulator und kein ROM-Code zur Laufzeit. Skripte und Animationen kommen als Bytecode aus der ROM und laufen in eigenen Interpretern, Grafik und Ton sind eigener Code, die übrige Spiellogik ist nachgebaut. Am Ende ist das ganze Spiel vom Titel bis zum Abspann spielbar.
+`evermore.exe` takes the player's own ROM (Secret of Evermore (Europe)), converts it once on first start into data of its own, and then runs on that data only. Today it still reads the ROM at every start. No emulator and no ROM code at run time. Scripts and animations come from the ROM as bytecode and run in interpreters of our own, graphics and sound are our own code, the rest of the game logic is rebuilt. In the end the whole game can be played from the title to the credits.
 
-## Technik
+## Technology
 
-- **Plattform:** Windows XP SP3 (32 Bit) und alles danach (Karte #3944, vorher nur Windows 10 x64). Visual Studio 2022 mit Toolset v141_xp, Win32, C++17, statische Runtime, CMake ab 3.20, wie im Playbook (HANDBUCH.md Abschnitt 1). Grafik Direct3D 9 mit GDI als Rückfall, Ton DirectSound, kein Import, den XP nicht exportiert (`tools/xp_check.py` in der CI). Gebaut wird nur mit `tools/build.py` (`-A Win32 -T v141_xp`, Ordner `.local/build-xp`); die Prüf-Builds von `tools/check.py` (Format, Tidy, ASan) laufen weiter mit v143 und x64. Ob es auf echtem XP und Windows 7 läuft, prüft ein externer Tester; bis dahin gilt die Importprüfung.
-- **Bauen:** `uv run --no-project python -I tools/build.py` (höchstens 4 parallele Jobs, Test im Hintergrundmodus gegen `.local/roms`). `tools/build_setup.py [--version x.y.z]` baut wie die CI und testet ohne ROM.
-- **Compiler-Optionen:** `/W4 /WX /utf-8 /EHsc /permissive- /Zc:__cplusplus /MP4`, Definitionen `WIN32_LEAN_AND_MEAN NOMINMAX _WIN32_WINNT=0x0A00 UNICODE`.
-- **Grafik (ab M2):** Die Grafikschicht ist austauschbar (Vorgabe vom 06.12.2026: später etwa OpenGL oder Vulkan): `Presenter` ist eine schmale Schnittstelle mit Fabrik nach Name, Direct3D 9 (ab Windows XP) und GDI die Umsetzungen (seit #3944, vorher Direct3D 11 mit WARP). Das Bild entsteht immer mit der Software-Referenz (`compose`), Direct3D 9 zeigt es nur an (Bildwechsel, exklusives Vollbild); damit sind beide pixelgleich, und Bildtests laufen in der CI ohne Grafikgerät mit GDI. Virtuelle Fläche 256x224, ganzzahlig skaliert nach HANDBUCH.md Abschnitt 5, mehr Karte auf breiten Schirmen, Status-Streifen am unteren Rand verankert.
-- **Ton (ab S2):** Sequenzer des Square-Treibers und ein S-DSP (BRR, ADSR, Gauß-Interpolation, Echo) als eigener Code oder LakeSnes-DSP (MIT), Ausgabe über DirectSound oder WASAPI. Kein SPC700 zur Laufzeit.
-- **Takt:** Spiellogik mit festen 60 Hz wie die US-Fassung, Tempo der Europa-Daten angepasst; Anzeige frei. Die Logik ist auch die Uhr des Tons (docs/architecture.md, "One time source"): jedes Logikbild treibt den Tonchip um eine Taktlänge, Lied- und Klangstarts gelten ab ihrem Logikbild, ohne Logikbild (Pause, Menü, Laden) ist es still. Bei 60 Hz ist die Taktlänge ein Sechzigstel Sekunde, die Musik behält so das Tempo ihrer Timer im Tonchip.
-- **Fehler des Originals:** treu nachgebaut, jede Behebung als eigene Option.
-- **ROM:** Erkennung über SHA1 der kopflosen Datei, alle sechs Verkaufsfassungen mit Namen, angenommen nur Europa (US folgt früh). Daten aus der ROM landen später in einer eigenen Datendatei unter `%LOCALAPPDATA%\re-evermore` (Formatversion und ROM-Hash im Kopf).
-- **Orakel:** Mesen2 mit Lua als Werkzeug für die Entwicklung (Dumps von VRAM, CGRAM, OAM, WRAM), nie Teil der Engine. Tests mit ROM-Daten laufen lokal und auf GitHub als übersprungen.
+- **Platform:** Windows XP SP3 (32-bit) and everything after it (card #3944, before that only Windows 10 x64). Visual Studio 2022 with toolset v141_xp, Win32, C++17, static runtime, CMake 3.20 or newer, as in the playbook of the re- rebuilds (HANDBUCH.md section 1, not in this repo). Graphics Direct3D 9 with GDI as fallback, sound DirectSound, no import that XP does not export (`tools/xp_check.py` in CI). The game is built with `tools/build.py` only (`-A Win32 -T v141_xp`, folder `.local/build-xp`); the check builds of `tools/check.py` (format, tidy, ASan) still run with v143 and x64. Whether it runs on a real XP and Windows 7 is checked by an external tester; until then the import check counts. macOS and Linux build natively over SDL2 ([macos.md](macos.md), [linux.md](linux.md)).
+- **Build:** `uv run --no-project python -I tools/build.py` (at most 4 parallel jobs, tests in background mode against `.local/roms`). `tools/build_setup.py [--version x.y.z]` builds like CI does and tests without a ROM.
+- **Compiler options** (`CMakeLists.txt`): `/W4 /WX /utf-8 /EHsc /Zc:threadSafeInit- /Zc:__cplusplus`, `/MP4` in the normal build, `/permissive-` only in the check builds (`RE_CHECK`), definitions `WIN32_LEAN_AND_MEAN NOMINMAX _WIN32_WINNT=0x0501 WINVER=0x0501 UNICODE _UNICODE _CRT_SECURE_NO_WARNINGS`. `/Zc:threadSafeInit-` because thread-safe initialization of static locals needs TLS calls that XP does not know.
+- **Graphics (from M2):** the graphics layer can be exchanged (set on 2026-12-06: later for example OpenGL or Vulkan): `Presenter` is a narrow interface with a factory by name, Direct3D 9 (from Windows XP) and GDI are the implementations (since #3944, before that Direct3D 11 with WARP). The picture is always made by the software reference (`compose`), Direct3D 9 only shows it (page flip, exclusive fullscreen). So both are pixel-identical, and picture tests run in CI without a graphics device with GDI. Virtual area 256x224, integer scaled after HANDBUCH.md section 5, more map on wide screens, status bar anchored to the bottom edge.
+- **Sound (from S2):** a sequencer of the Square driver and an S-DSP (BRR, ADSR, Gaussian interpolation, echo) as our own code (`third_party/snes_dsp`, written after ares, Gaussian table from LakeSnes), output through DirectSound (SDL2 on macOS and Linux). No SPC700 at run time.
+- **Tick:** game logic at a fixed 60 Hz like the US release, the tempo of the Europe data adjusted; `-hz 50` (or the logic rate setting) runs it at the PAL rate. The display is free. The logic is also the clock of the sound ([architecture.md](architecture.md), "One time source"): every logic frame drives the sound chip by one tick length, song and effect starts apply from their logic frame on, without a logic frame (pause, menu, loading) it is silent. At 60 Hz the tick length is one sixtieth of a second, so the music keeps the tempo of its timers in the sound chip.
+- **Bugs of the original:** rebuilt faithfully, each fix as an option of its own.
+- **ROM:** recognized by the SHA1 of the headerless file, all six retail releases by name, only Europe is accepted to play (US follows soon). The German, French and Spanish releases add their texts when they lie beside it. Data from the ROM will later go into a data file of its own under `%LOCALAPPDATA%\re-evermore` (format version and ROM hash in the header).
+- **Oracle:** Mesen2 with Lua as a development tool (dumps of VRAM, CGRAM, OAM, WRAM), never part of the engine. Tests with ROM data run locally and count as skipped on GitHub.
 
-## Aufbau
+## Structure
 
-Schichten, Module und Datenfluss: [architecture.md](architecture.md).
+Layers, modules and data flow: [architecture.md](architecture.md).
 
-## Meilensteine: Slice 1 in Spielreihenfolge
+## Milestones: slice 1 in game order
 
-Vorgabe vom 06.12.2026: ein sauberer Slice von Anfang an, in Spielreihenfolge: Menü und Musik, Spielstände anlegen, laden und speichern, Intro, das erste Level, die ersten beiden Gegner, das Ringmenü, der Jet, die Bruchlandung und der Dschungel. Nichts außer der Reihe, alles von Anfang an korrekt.
+Set on 2026-12-06: a clean slice from the start, in game order: menu and music, create, load and save saves, intro, the first level, the first two enemies, the ring menu, the jet, the crash landing and the jungle. Nothing out of order, everything correct from the start.
 
-Daraus folgt: Gebaut wird in der Reihenfolge, in der das Spiel abläuft, und jeder Schritt ist erst fertig, wenn er gleich dem Original ist. "Gleich" heißt: Bild und Zustand am Prüfpunkt des Orakels stimmen (Bild pixelgleich im 256x224-Ausschnitt, bei Musik die Ausgabe gegen den APU-Abzug desselben Moments). `evermore.exe` startet wie das Spiel beim Einschalten; die Kartenwahl im Launcher bleibt ein Entwicklerwerkzeug.
+From that follows: things are built in the order in which the game runs, and a step is only done when it equals the original. "Equal" means: picture and state at the checkpoint of the oracle match (picture pixel-identical in the 256x224 cut, for music the output against the APU dump of the same moment). `evermore.exe` starts like the game at power-on; the map selection in the launcher remains a developer tool.
 
-**Orakel:** ein Mesen2-Lauf ab dem Einschalten mit festen Eingaben (`secret-of-evermore-re/tools/mesen/slice_oracle.lua`), der an jedem Prüfpunkt Bild, VRAM, CGRAM, OAM, WRAM, PPU-Register und APU-Zustand ablegt und Spielstände für den Einstieg mitten im Slice speichert. Er legt auch fest, welche Karten, Skripte, Lieder und Grafiken der Slice braucht (`docs/slice.md`). Mesen läuft nur über `soe.mesen.run` (eine Instanz je Rechner).
+**Oracle:** a Mesen2 run from power-on with fixed inputs (`secret-of-evermore-re/tools/mesen/slice_oracle.lua`) that stores picture, VRAM, CGRAM, OAM, WRAM, PPU registers and APU state at every checkpoint, and save states for entering in the middle of the slice. It also fixes which maps, scripts, songs and graphics the slice needs ([slice.md](slice.md), German). Mesen runs only through `soe.mesen.run` (one instance per machine).
 
-| Nr | Schritt (Namen aus der Erinnerung, das Orakel bestätigt sie) | Fertig, wenn | Stand |
+| No | Step (names from memory, the oracle confirms them) | Done when | State |
 |---|---|---|---|
-| S0 | Orakel ab dem Einschalten, Prüfpunkte, `docs/slice.md` | alle Prüfpunkte bis zur ersten spielbaren Karte reproduzierbar abgelegt | fertig: Prüfpunkte vom Einschalten bis zum Hinterhalt, zwei Läufe byte-gleich ([slice.md](slice.md)) |
-| S1 | Einschalten: Logos, Vorspann bis zum Titel | jedes Bild gleich dem Orakel, gleicher Takt | in Arbeit: Logo Bilder 1 bis 386 ganz gleich; Titelszene Register bis 2300, VRAM, CGRAM, OAM bis zum Blitz (1636); offen: Blitz, Titelschrift, Sprites, Kamera aus dem Skript |
-| S2 | Titelbild mit Titelmusik | Bild gleich, Musik gleich dem APU-Abzug | in Arbeit: Titellied (Lied 1) 30 s bit-gleich zum echten Treiber, nur aus der ROM; Bild wie S1 |
-| S3 | Titelmenü: neues Spiel, laden | Bilder und Ablauf gleich | in Arbeit: Lademenü und Ladefrage pixelgleich (`e2e_load_matches_oracle`) |
-| S4 | Namen eingeben, Spielstände anlegen, speichern, laden (SRAM-Format, Import echter Spielstände) | Spielstand des Originals lädt, eigener Spielstand lädt im Emulator | in Arbeit: Speichern byte-gleich zum SRAM des Originals, Laden des Platzes aus dem Dorf gleich; Hund benennen nicht aufgenommen |
-| S5 | Vorspann (Podunk 1965) aus den Skripten des Spiels | jedes Bild am Prüfpunkt gleich | in Arbeit: Vorspann Takt für Takt gleich; offen HUD am Ende und einige Prüfpunkte ([Stand](plan/s05-vorspann.md)) |
-| S6 | Erste spielbare Karte: laufen, Kamera, Kollision, Hund | Bild gleich, Bewegung gleich bei gleichen Eingaben | in Arbeit: Laufen, Kamera, Auslöser und Hund gleich; offen Rennen und Kampfzweige ([Stand](plan/s06-erste-karte.md)) |
-| S7 | Erster Kampf: die beiden Roboter | gleiche Treffer und Schäden bei gleichen Eingaben, besiegbar | gleich bis zur Siegesszene (E2E 93 bis 97 Pflicht) ([Stand](plan/s07-erster-kampf.md)) |
-| S8 | Ringmenü mit allen Menüpunkten | jedes Menübild gleich | in Arbeit: Ringe und Seiten gleich; offen Alchemie, Gegenstände und Formeln ([Stand](plan/s08-ringmenue.md)) |
-| S9 | Jet und Bruchlandung | Bilder gleich | in Arbeit: Siegesskript und Flug gleich; offen Aufbau des Flugs ([Stand](plan/s09-flug.md)) |
-| S10 | Dschungel: rumlaufen | Bild und Bewegung gleich | gleich bis zum Ende des Orakellaufs (E2E 106 bis 123), Tod und Game Over gebaut ([Stand](plan/s10-dschungel.md)) |
-| S11 | Aus dem Dschungel zur Karte der Raptoren (92) | Bild gleich, Spieler steuert dort | Weg nach Karte 92, Hinterhalt, Dorf und Hütte bis zum Alchemie-Unterricht gleich (`e2e_ambush_matches_oracle`) ([Stand](plan/s11-raptoren.md)) |
+| S0 | Oracle from power-on, checkpoints, [slice.md](slice.md) | all checkpoints up to the first playable map stored reproducibly | done: checkpoints from power-on to the ambush, two runs byte-identical |
+| S1 | Power-on: logos, opening up to the title | every picture equals the oracle, same tick | title scene built including lightning and lettering (`title_slice_checkpoints`, `e2e_flow_matches_oracle`); lost ticks of the original are not rebuilt |
+| S2 | Title picture with title music | picture equal, music equal to the APU dump | title song (song 1) 30 s bit-identical to the real driver, from the ROM only; picture as S1 |
+| S3 | Title menu: new game, load | pictures and flow equal | in progress: load menu and load question pixel-identical (`e2e_load_matches_oracle`) |
+| S4 | Enter names, create saves, save, load (SRAM format, import of real saves) | a save of the original loads, our own save loads in the emulator | in progress: saving byte-identical to the SRAM of the original, loading the slot from the village equal, naming the dog built and compared ([recording](slice/speichern-laden.md), German) |
+| S5 | Prologue (Podunk 1965) from the scripts of the game | every picture at the checkpoint equal | in progress: prologue tick by tick equal; open: HUD at the end and some checkpoints ([state](plan/s05-vorspann.md)) |
+| S6 | First playable map: walking, camera, collision, dog | picture equal, movement equal for equal inputs | in progress: walking, camera, triggers and dog equal; open: running and combat branches ([state](plan/s06-erste-karte.md)) |
+| S7 | First fight: the two robots | equal hits and damage for equal inputs, beatable | equal up to the victory scene (E2E 93 to 97 required) ([state](plan/s07-erster-kampf.md)) |
+| S8 | Ring menu with all menu items | every menu picture equal | in progress: rings and pages equal; open: alchemy, items and formulas ([state](plan/s08-ringmenue.md)) |
+| S9 | Jet and crash landing | pictures equal | in progress: victory script and flight equal; open: how the flight is set up ([state](plan/s09-flug.md)) |
+| S10 | Jungle: walking around | picture and movement equal | equal to the end of the oracle run (E2E 106 to 123), death and game over built ([state](plan/s10-dschungel.md)) |
+| S11 | From the jungle to the map of the raptors (92) | picture equal, player controls there | the way to map 92, ambush, village and hut up to the alchemy lesson equal (`e2e_ambush_matches_oracle`) ([state](plan/s11-raptoren.md)) |
 
-**Weg zur eigenen Engine ohne SNES-Grenzen** (Vorgabe vom 06.12.2026: erst im SNES-Format, aber mit eigenem Zustand für eine spätere Ausgabe ohne SNES): Vorerst bauen die Szenen den Bildzustand im SNES-Format (`PpuState`), weil sich nur so jedes Bild byte-genau gegen das Orakel beweisen lässt. Ziel ist danach eine eigene Ausgabe ohne SNES-Grenzen (breiter, mehr Karte, keine Sprite-Grenzen, HUD am Rand). Deshalb gilt schon jetzt:
-- Jede Szene hält ihren Zustand mit Bedeutung (Karte, Kamera, Figuren mit Position und Animation, Textfenster, Paletten, Menücursor) getrennt von dem Teil, der daraus VRAM, OAM und Register macht. Spiellogik liest und schreibt nie VRAM oder Register.
-- Was nur für die Gleichheit mit dem Original nötig ist (Reste in Registern, Ringpuffer-Altlasten, Reihenfolge von Schreibzugriffen), bleibt in der SNES-Ausgabe und ist dort als solches kommentiert.
-- Logo und Titel sind feste Bildfolgen und dürfen ganz auf der SNES-Ebene bleiben.
-Später kommt eine zweite Ausgabe, die denselben Zustand direkt zeichnet; die SNES-Ausgabe bleibt als Prüfwerkzeug.
+The state documents under `plan/` are German. The table ends with S11, the last step of the first slice. What is still missing after it is counted in [plan/restumfang.md](plan/restumfang.md) (German), features in [progress.md](progress.md).
 
-Grundlagen, die der Slice unterwegs braucht (frühere Meilensteine, Karten 3369 bis 3372):
+## Path to an engine of its own
 
-| Nr | Inhalt | Stand |
+Without SNES limits (set on 2026-12-06: first in SNES format, but with state of our own for a later output without the SNES). For now the scenes build the picture state in SNES format (`PpuState`), because only that way can every picture be proven byte-exact against the oracle. The goal after that is an output of our own without SNES limits (wider, more map, no sprite limits, HUD at the edge). So this already holds now:
+
+- Every scene keeps its state with meaning (map, camera, characters with position and animation, text window, palettes, menu cursor) separate from the part that makes VRAM, OAM and registers from it. Game logic never reads or writes VRAM or registers.
+- What is only needed for equality with the original (leftovers in registers, ring buffer remains, order of writes) stays in the SNES output and is commented as such there.
+- Logo and title are fixed picture sequences and may stay entirely on the SNES level.
+
+A second output comes later that draws the same state directly; the SNES output stays as a test tool.
+
+Basics the slice needs on the way (earlier milestones, cards 3369 to 3372):
+
+| No | Content | State |
 |---|---|---|
-| M0 | Gerüst, ROM-Prüfung, Hintergrundmodus, Icon, Setup, CI | fertig (#3369) |
-| M1a | Formatlücken: Karten | alle 127 Karten in Raster und Stempeln byte-genau gleich dem Lader des Spiels (`secret-of-evermore-re/tools/verify_rooms.py`, Commit 047144c); offen: CHR und Paletten genau beim Rücksprung des Laders, Europa-Dialoge (#3370) |
-| M1b | Extraktion in C++, eigene Datendatei | Codecs und Raumparser in C++; Datendatei fehlt (#3371) |
-| M2 | Zeichnen | Software-Zeichnen, D3D11 mit WARP (seit #3944 Direct3D 9 und GDI), Prioritäten, Parallaxe, Animation, Kamera, Anzeige-Tests, `-shot`, Galerie; alle 127 Karten gegen die Abzüge des Laders (`field_all_maps_match_loader_dumps`, Referenzen `secret-of-evermore-re/assets/dumps/snescall`): Zeichen gleich bis auf Karte 41 (Slot 160), Farben gleich bis auf 2 Karten (99 eine Palettenzeile, 100 mitten in einer Farbüberblendung) und den Grafikslot 160 auf Karte 41; offen sind diese 3 (`kOpen` in tests/test_field.cpp), beim Einstieg steht ein Farbzyklus nur dann eine Drehung zurück, wenn sein Upload noch in der CGRAM-Warteschlange wartet ($1292 bis $1290, $8085FA) (#3372); Breitbild im Fenster (`-wide`, `-hud`, `-uiscale`, `scene/wide_view`, #3726): mehr Karte links und rechts samt Figuren, HUD am Rand, Mitte genau das Bild des Originals |
+| M0 | Skeleton, ROM check, background mode, icon, setup, CI | done (#3369) |
+| M1a | Format gaps: maps | all 127 maps in grid and stamps byte-exactly equal to the loader of the game (`secret-of-evermore-re/tools/verify_rooms.py`, commit 047144c); Europe dialogues decoded (`text_all_decode`, `text_all_match_python`); CHR and palettes: see M2 (#3370) |
+| M1b | Extraction in C++, own data file | codecs and room parser in C++; the data file is missing (#3371) |
+| M2 | Drawing | software drawing, Direct3D 9 and GDI (before #3944 D3D11 with WARP), priorities, parallax, animation, camera, display tests, `-shot`, gallery; all 127 maps against the dumps of the loader (`field_all_maps_match_loader_dumps`, references `secret-of-evermore-re/assets/dumps/snescall`): tiles equal except map 41 (slot 160), colors equal except 2 maps (99 one palette row, 100 in the middle of a color fade) and graphics slot 160 on map 41; open are these 3 (`kOpen` in `tests/test_field.cpp`); on entry a color cycle is only one rotation behind if its upload still waits in the CGRAM queue ($1292 to $1290, $8085FA) (#3372); wide screen in the window (`-wide`, `-hud`, `-uiscale`, `scene/wide_view`, #3726): more map left and right including characters, HUD at the edge, the middle exactly the picture of the original |
 
-Ton rückt nach vorn (S2 statt M8), weil schon das Titelbild Musik hat. Der Musiktreiber ist als C++-Nachbau des Square-Treibers gebaut (bit-genau, kein SPC700 zur Laufzeit), so auch öffentlich (Entscheidung vom 06.12.2026).
+Sound moves forward (S2 instead of M8), because the title picture already has music. The music driver is built as a C++ rebuild of the Square driver (bit-exact, no SPC700 at run time), also in public (decision of 2026-12-06).
 
-Verlorene Takte: Wo das Original unter CPU-Last Hauptschleifen-Durchläufe verliert (z. B. Titel ab dem Blitz), prüfen die Tests Takt für Takt (Bild F des Orakels gegen den Szenenstand nach so vielen Takten, wie das Original bis F geschafft hat). Entscheidung vom 06.12.2026: Ruckler und verlorene Takte des Originals werden nie nachgebaut, auch nicht als Option (alles verbessern); die Engine läuft immer flüssig. Vorhersagen ließen sie sich nur mit einem CPU-Zeitmodell. Folge, die so gewollt ist: Wo das Original Takte verliert (z. B. Titel ab dem Blitz ohne Tastendruck), läuft unser Ablauf etwas früher weiter als eine Aufnahme des Originals.
+## Lost ticks
 
-Dasselbe gilt für Arbeit, die das Original in der übrigen Rechenzeit eines Bilds macht: die Leerlaufschleife `$8F97C8` (Wegsuche der Steuerblöcke) dreht dabei den Zufall weiter, so oft die Zeit reicht (secret-of-evermore-re docs/movement.md). Die Engine baut das nicht nach; wo der Zufall sichtbar wird (Beben, Blitze), prüfen die Tests nur, was nicht vom Zufall abhängt (benannte Ausnahmen in tests/test_intro.cpp und tests/test_e2e.cpp). Auslegung der Entscheidung oben, nicht ausdrücklich bestätigt. Ebenso hängt der Bildtakt der Figurenschleife `$0F38` beim Verlassen des Titels im Original davon ab, wann START kommt und wie viele Takte bis dahin verloren gingen; er ist damit Spielereingabe, kein Zustand. Der Vergleich mit dem Orakel übernimmt ihn an einer benannten Prüfnaht (`IntroSeam` in `engine/game/flow.h`, gesetzt nur von `tests/test_e2e.cpp`) aus Prüfpunkt 20, wie er die Eingabezeitpunkte übernimmt; das Spiel setzt die Naht nie (Entscheidung vom 06.12.2026).
+Where the original loses main loop passes under CPU load (for example the title from the lightning on), the tests check tick by tick (picture F of the oracle against the scene state after as many ticks as the original managed up to F). Decision of 2026-12-06: stutter and lost ticks of the original are never rebuilt, not even as an option (improve everything); the engine always runs smoothly. They could only be predicted with a CPU timing model. An intended consequence: where the original loses ticks (for example the title from the lightning on without a key press), our flow runs on a little earlier than a recording of the original.
 
-Öffentlich auf GitHub geht das Repo mit dem ersten Bild aus der eigenen Extraktion (Entscheidung vom 05.12.2026), mit normaler History (HANDBUCH.md Abschnitt 15).
+The same holds for work the original does in the rest of the computing time of a frame: the idle loop `$8F97C8` (path search of the control blocks) keeps advancing the random number as often as there is time (secret-of-evermore-re docs/movement.md). The engine does not rebuild that; where the random number becomes visible (quakes, lightning) the tests only check what does not depend on it (named exceptions in `tests/test_intro.cpp` and `tests/test_e2e.cpp`). This is an interpretation of the decision above, not expressly confirmed. Likewise the frame phase of the character loop `$0F38` when leaving the title depends in the original on when START comes and how many ticks were lost up to then; so it is player input, not state. The comparison with the oracle takes it at a named test seam (`IntroSeam` in `engine/game/flow.h`, set only by `tests/test_e2e.cpp`) from checkpoint 20, as it takes the input times; the game never sets the seam (decision of 2026-12-06).
 
-## Offene Punkte
+The repo goes public on GitHub with the first picture from its own extraction (decision of 2026-12-05), with a normal history (HANDBUCH.md section 15).
 
-- Zeichnen in 1920x1080 mit Rändern unscharf: `compose` 7 ms, Direct3D 9 insgesamt 9 ms je Bild auf dem Build-Rechner (vorher Direct3D 11 Hardware 3,5 bis 4,3 ms); das Auslesen (`GetRenderTargetData`) braucht rund 45 ms und kommt nur in Tests und `-shot` vor. GDI auf dem GitHub-Runner noch nicht gemessen.
-- Auf Karten mit Parallaxe (z. B. 56, 65) liegt die vordere Ebene in `-shot` versetzt, weil sie im Spiel anders scrollt; kommt mit M2.
-- Das Setup nimmt noch keine ROM in einer .zip an.
+## Open points
+
+- Drawing in 1920x1080 with blurred borders: `compose` 7 ms, Direct3D 9 in total 9 ms per frame on the build machine (before with Direct3D 11 hardware 3.5 to 4.3 ms); the read-back (`GetRenderTargetData`) takes about 45 ms and only happens in tests and `-shot`. GDI on the GitHub runner is not measured yet.
+- On maps with parallax (for example 56, 65) the front layer sits offset in `-shot` because it scrolls differently in the game; comes with M2.
+- The setup does not yet accept a ROM in a .zip.

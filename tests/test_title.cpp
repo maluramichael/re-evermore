@@ -407,7 +407,7 @@ void feed_oracle(BootScene& scene, const RngLog& rng, const PassFrames& frames) 
 
 // Ein Lauf des Titels gegen einen Abzug von title_dump.lua (dir) mit nmi.txt und passes.txt aus
 // tools/mesen/title_sprite_probe.lua und dem Skript-Mitschnitt desselben Laufs (script_dir, für den Zufall). Takt für
-// Takt (docs/plan.md, "Verlorene Takte"): die Szene macht je Bild einen Takt der Hauptschleife, das Original verliert
+// Takt (docs/plan.md, "Lost ticks"): die Szene macht je Bild einen Takt der Hauptschleife, das Original verliert
 // ab dem Blitz Takte, und manche NMI fallen mitten in einen Durchlauf. nmi.txt nennt je Bild F den NMI davor: Takt t
 // ($0B19), ob der Durchlauf fertig war (finalize, $D9 und $0F3C frei) und wie viele CGRAM-Aufträge er mitnahm. Bild F
 // zeigt den Stand nach Takt t; bei einem NMI mitten im Takt t gelten OAM und Sprite-Zeichen von Takt t - 1 (Sprites
