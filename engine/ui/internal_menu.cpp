@@ -90,7 +90,7 @@ void draw_settings(const Frame& f, const InternalMenu& m, const Image* map) {
         const std::string v = typing ? m.settings().typing() + "_" : m.settings().shown(*rows[i]);
         const std::string shown = rows[i]->kind == re::menu::Kind::Action ? std::string() : (on ? "< " + v + " >" : v);
         draw_text(f.img, f.fonts.body, {f.x + f.px(kPanelW - 14) - f.fonts.body.width(shown), y}, shown,
-                          on ? kAccent : kMuted);
+                  on ? kAccent : kMuted);
     }
     if (const std::string hint = m.hint(); !hint.empty())
         draw_text(f.img, f.fonts.small, {f.x + f.px(14), f.y + f.px(kPanelH - 38)}, hint, kMuted);
