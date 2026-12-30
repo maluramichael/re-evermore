@@ -21,7 +21,7 @@ constexpr std::uint32_t kBoyMetasprite = 0xCB0165, kSelectButtonSprite = 0xCD415
 using SmallBlock = std::array<std::uint8_t, 32>;
 using LargeBlock = std::array<std::uint8_t, 128>;
 
-// Datensicht für Bytecode und große Tabellen (docs/conventions.md "Daten zur Laufzeit"): heute das geprüfte
+// Datensicht für Bytecode und große Tabellen (docs/conventions.md "Data at run time"): heute das geprüfte
 // ROM-Abbild, später die eigene Datendatei (M1b); nur diese Klasse weiß, woher die Bytes kommen.
 // Lesen im Spiel-Takt ohne Ausnahmen: SNES-Adressen (Bänke $C0-$FF und ihre Spiegel), außerhalb der
 // ROM liest es 0 und zählt das in misses() (kaputter Zeiger; die Tests verlangen 0).

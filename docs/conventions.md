@@ -1,40 +1,40 @@
-# Code-Regeln
+# Code rules
 
-Vorgabe vom 06.12.2026: Der Code soll so sauber wie möglich sein und den üblichen Regeln folgen. Diese Regeln gelten für jeden Commit, auch für Agents. Was ein Werkzeug prüft, steht dabei.
+Set on 2026-12-06: the code is to be as clean as possible and follow the usual rules. These rules hold for every commit, for agents too. Where a tool checks a rule, it says so.
 
-## Aufbau
+## Structure
 
-- Abhängigkeiten nur von oben nach unten (docs/architecture.md, "Layers"). Keine Kreise, kein Rückgriff von `core`, `codec`, `world` auf Fenster, Grafik oder Szenen.
-- Spiellogik, Skript-VM, Figuren und Menüs halten Zustand mit Bedeutung (Karte, Kamera, Figur an x/y mit Animationsbild, Fenster, Cursor). Nur die SNES-Ausgabe macht daraus `PpuState` (VRAM, OAM, CGRAM, Register). Spiellogik fasst nie VRAM, OAM oder Register an (docs/plan.md, "Weg zur eigenen Engine").
-- Was nur der Byte-Gleichheit mit dem Original dient (Registerreste, Ringpuffer-Altlasten, Reihenfolge von Schreibzugriffen), steht in der SNES-Ausgabe und ist dort so kommentiert.
-- Die Grafikschicht ist austauschbar: Fenster und Szenen kennen nur die Schnittstelle `Presenter`.
-- Daten zur Laufzeit: Kein ROM-Code läuft. Bytecode (Ereignisskripte, Animationsskripte) und große Tabellen (Metasprites, Lieder) lesen VMs und Szenen über eine Datensicht (heute das geprüfte ROM-Abbild im Speicher, später die eigene Datendatei, M1b). Diese Sicht ist die einzige Stelle, die weiß, woher die Bytes kommen. Kleine Daten (Paletten, Fenstermuster, Schriften) holt die Extraktion vorab in eigene Strukturen.
-- Eine Aufgabe je Datei und je Funktion. Richtwerte: Funktion bis 60 Zeilen, Datei bis 800 Zeilen. Wer darüber liegt, begründet es oder teilt.
-- Kein doppelter Code: gemeinsame Helfer (Bytes lesen, ROM-Adressen umrechnen, BGR555) liegen einmal in `core` oder `codec`.
+- Dependencies go from top to bottom only ([architecture.md](architecture.md), "Layers"). No cycles, and `core`, `codec` and `world` never reach back to windows, graphics or scenes.
+- Game logic, script VM, characters and menus hold state with meaning (map, camera, character at x/y with animation frame, window, cursor). Only the SNES output turns that into `PpuState` (VRAM, OAM, CGRAM, registers). Game logic never touches VRAM, OAM or registers ([plan.md](plan.md), "Path to an engine of its own").
+- What only serves byte equality with the original (register leftovers, ring buffer remains, the order of writes) belongs to the SNES output and is commented as such there.
+- The graphics layer can be exchanged: window and scenes know only the `Presenter` interface.
+- Data at run time: no ROM code runs. VMs and scenes read bytecode (event scripts, animation scripts) and large tables (metasprites, songs) through a data view (today the checked ROM image in memory, later an own data file, M1b). This view is the only place that knows where the bytes come from. Small data (palettes, window patterns, fonts) is fetched into structures of our own by the extraction beforehand.
+- One task per file and per function. Guide values: a function up to 60 lines, a file up to 800 lines. Whoever goes beyond them gives a reason or splits.
+- No duplicate code: shared helpers (reading bytes, converting ROM addresses, BGR555) live once in `core` or `codec`.
 
 ## C++
 
-- C++17 (baut mit v143 und mit v141, dem Compiler von v141_xp), `/W4 /WX /permissive-`, keine Warnung abschalten außer in `third_party`.
-- RAII für jede Ressource (Handles, COM über `Microsoft::WRL::ComPtr`), kein rohes `new`/`delete`, kein `malloc`.
-- Sichten als `evermore::span` (`core/span.h`)/`std::string_view`, Texte mit `evermore::format` (`core/format.h`, Gleitkomma nur mit `{:.Nf}`), Besitz als Wert, `std::vector` oder `std::unique_ptr`.
-- `const` überall, wo es geht; `enum class` statt loser Zahlen; `constexpr` für Tabellen und Konstanten.
-- Keine globalen veränderlichen Variablen. Makros nur für Testregistrierung, Ressourcen-IDs (.rc) und Build-Schalter.
-- Fehler: Ladefehler der ROM und kaputte Daten werfen an der Extraktionsgrenze (`std::runtime_error` mit Adresse im Text); im Spiel-Takt wird nicht geworfen.
-- Namen: Typen `PascalCase`, Funktionen und Variablen `snake_case`, Member mit `_` am Ende, Konstanten `kName`.
-- ROM-Adressen als benannte Konstanten mit der SNES-Adresse im Namen oder Kommentar (`$92:8000`), keine nackten Zahlen im Code.
+- C++17 (builds with v143 and with v141, the compiler of v141_xp), `/W4 /WX`, `/permissive-` in the check builds (the SDK 7.1A of the XP build does not allow it), no warning switched off except in `third_party`.
+- RAII for every resource (handles, COM through `evermore::ComPtr` in `engine/core/com_ptr.h`, because the SDK 7.1A has no `wrl/client.h`), no raw `new`/`delete`, no `malloc`.
+- Views as `evermore::span` (`core/span.h`) and `std::string_view`, texts with `evermore::format` (`core/format.h`, floating point only with `{:.Nf}`), ownership as a value, `std::vector` or `std::unique_ptr`.
+- `const` wherever it works, `enum class` instead of loose numbers, `constexpr` for tables and constants.
+- No mutable global variables. Macros only for test registration, resource IDs (.rc) and build switches.
+- Errors: loading errors of the ROM and broken data throw at the extraction boundary (`std::runtime_error` with the address in the text). The game tick never throws.
+- Names: types `PascalCase`, functions and variables `snake_case`, members with a trailing `_`, constants `kName`.
+- ROM addresses as named constants with the SNES address in the name or a comment (`$92:8000`), no bare numbers in the code.
 
 ## Form
 
-- Formatierung: `.clang-format`, prüfen mit `uv run --no-project python -I tools/check.py --only format`, formatieren mit `--fix` (alle Dateien). Immer clang-format aus Visual Studio 2022, nie aus dem PATH. Neue und geänderte Dateien vor dem Commit formatieren.
-- Prüfsystem: `uv run --no-project python -I tools/check.py` (Format, clang-tidy über die gegen `origin/master` geänderten Dateien, Tests mit AddressSanitizer ohne Spieldaten) läuft auch im Pre-Push-Hook; `--full` prüft mit Spieldaten. Gemeinsamer Code kommt aus anvil (FetchContent, fester Tag in `CMakeLists.txt`) und wird nie hier geändert.
-- Neue Kommentare, Commit-Texte und neue Doku englisch (vorhandene deutsche Texte werden erst beim Umschreiben übersetzt), keine Em-Dashes (U+2014). Sie sagen, warum etwas so ist und woher es kommt (Adresse, Abzug, Quelle), nicht, was die nächste Zeile tut.
-- Doppelte Typnamen zwischen Modulen prüft `tools/check_names.py` (läuft in `build.py`).
+- Formatting: `.clang-format`. On Windows check with `uv run --no-project python -I tools/check.py --only format` and format with `--fix` (all files), always with the clang-format of Visual Studio 2022, never one from the PATH. On macOS and Linux `sh tools/check.sh` does the same with a fixed version through `uvx`. Format new and changed files before the commit.
+- Check system: `uv run --no-project python -I tools/check.py` (format, clang-tidy over the files changed against `origin/master`, tests with AddressSanitizer without game data). `--full` also checks for leaks and runs the tests with game data, and CI runs that. The pre-push hook on Windows runs less: format and lint (`--only format,tidy`), `tools/sauber.py --gate` and the autopilot tests (`tools/build.py --filter autopilot`). On macOS and Linux it runs `tools/check.sh` (format, lint, AddressSanitizer build and tests) and `tools/sauber.py --gate`. Shared code comes from anvil (FetchContent, fixed tag in `CMakeLists.txt`) and is never changed here.
+- New comments, commit messages and new documentation in English (existing German texts are translated only when they are rewritten), no em dashes (U+2014). They say why something is so and where it comes from (address, dump, source), not what the next line does.
+- `tools/check_names.py` checks for type names that appear twice between modules (runs in `build.py`).
 
 ## Tests
 
-- Jede nicht triviale Logik hat einen Test. Gleichheit mit dem Original wird gegen Orakel-Abzüge geprüft; ohne Spieldaten gilt der Fall als übersprungen (`skip()`), nie als bestanden.
-- Tests laufen unsichtbar im Hintergrundmodus und ohne Ton.
+- Every piece of non-trivial logic has a test. Equality with the original is checked against oracle dumps. Without game data the case counts as skipped (`skip()`), never as passed.
+- Tests run unseen in background mode and without sound.
 
 ## Review
 
-- Jeder Agent-Branch wird vor dem Merge gegen diese Regeln und auf Fehler geprüft (Review-Agent auf dem Diff). Funde werden vor dem Merge behoben oder als Ticket festgehalten.
+- Every agent branch is checked against these rules and for bugs before the merge (review agent on the diff). Findings are fixed before the merge or recorded as a ticket.

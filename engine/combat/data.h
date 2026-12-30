@@ -48,7 +48,7 @@ struct ProjectileSpec {
 // (Bank $8E spiegelt dort den unteren Speicher). Wirft std::runtime_error, wenn block kürzer als kStatsSize ist.
 FighterStats parse_fighter_stats(Bytes block);
 
-// Datensicht der Kampfregeln auf die geprüfte ROM (docs/conventions.md, "Daten zur Laufzeit"). Der Konstruktor ist
+// Datensicht der Kampfregeln auf die geprüfte ROM (docs/conventions.md, "Data at run time"). Der Konstruktor ist
 // die Extraktionsgrenze und wirft, wenn die Bänke fehlen; danach liest die Sicht ohne Ausnahmen.
 class CombatRom {
 public:

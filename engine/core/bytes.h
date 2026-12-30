@@ -1,6 +1,6 @@
 #pragma once
 // Little-endian lesen und schreiben (ROM, WRAM-Abzüge, VRAM) und ROM-Adressen umrechnen. Die einzige Stelle dafür
-// (docs/conventions.md, "Kein doppelter Code").
+// (docs/conventions.md, "No duplicate code").
 //
 // read_u8/read_u16/read_u24 prüfen die Länge und werfen std::runtime_error mit dem Dateioffset im Text: sie sind für
 // die Extraktionsgrenze gedacht (kaputte oder zu kurze Daten). write_u16 prüft nicht; es schreibt im Spiel-Takt in

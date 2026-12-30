@@ -1,5 +1,5 @@
 #pragma once
-// SNES-Farben (BGR555) nach 32 Bit, die einzige Stelle dafür (docs/conventions.md, "Kein doppelter Code").
+// SNES-Farben (BGR555) nach 32 Bit, die einzige Stelle dafür (docs/conventions.md, "No duplicate code").
 #include <cstdint>
 
 namespace evermore {
