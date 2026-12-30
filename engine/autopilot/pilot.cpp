@@ -6,6 +6,7 @@
 #include "core/format.h"
 
 #include "autopilot/map_picture.h"
+#include "autopilot/pilot_shared.h"
 #include "core/bytes.h"
 #include "game/field_stage.h"
 #include "game/menu_stages.h"
@@ -18,10 +19,7 @@
 namespace evermore::autopilot {
 namespace {
 
-constexpr std::uint16_t kIdle = 0;  // nichts gedrückt
 constexpr int kTapFrames = 2;
-// So lange muss etwas gelten, bis es zählt: Blenden und Skriptpausen gehen durch kurze ruhige Bilder.
-constexpr int kSteadyFrames = 30;
 constexpr int kReach = 2;         // so nah gilt eine Kartenstelle als erreicht
 constexpr int kStuck = 6;         // Bilder ohne Bewegung, dann quer
 constexpr int kSidestep = 10;     // so lange quer
@@ -44,31 +42,15 @@ constexpr int kEnemyBerth = 40, kFigureBerth = 14;  // goto hält so viel Abstan
 constexpr int kReplanEvery = 45;                    // Figuren wandern: den Weg auffrischen
 // Verliert so lange kein Gegner Lebenspunkte, stimmt die Stellung nicht: zurück zum Standort beim Kampfbeginn.
 constexpr int kStalled = 480, kRegroup = 90;
-// Eine Seite ist eingeblendet und lässt sich ansehen.
-constexpr int kPageSettles = 60;
-constexpr int kMenuRest = 20;
 constexpr std::size_t kSeenLimit = 256;  // Schutz gegen eine Liste im Kreis
-constexpr int kTargetTries = 3;          // B auf Targeting ohne Ziel, dann Ring zu
-constexpr int kTargetWait = 60;          // Bilder auf dem Feld, bis neu geöffnet wird
 // Werteblock einer Figur (+$60): Zeiger in Bank $8E, unter $2000 im Arbeitsspeicher; Byte +3 ist die Steuerart
 // (scene/player.cpp: 0 Gegner).
 constexpr std::uint32_t kRecordBank = 0x8E0000;
 constexpr unsigned kRamRecords = 0x2000, kRecordType = 0x03;
 constexpr std::uint8_t kTypeMonster = 0;
 
-using Buttons = std::optional<std::uint16_t>;
-
-constexpr std::uint16_t bits(Pad p) {
-    return static_cast<std::uint16_t>(p);
-}
-
 std::uint16_t word_of(const ScriptMap& map, std::uint16_t figure, ActorWord field) {
     return peek_u16(map.script().mem, static_cast<std::size_t>(figure) + static_cast<std::size_t>(field));
-}
-
-const ScriptMap* map_of(const game::Scene& scene) {
-    if (scene.kind() != game::SceneKind::Field) return nullptr;
-    return static_cast<const game::FieldStage&>(scene).script_map();
 }
 
 // Der Spieler steuert: kein Ereignisskript läuft, eine Figur gehört ihm, das Bild ist hell, kein Menü ist offen.
@@ -424,100 +406,6 @@ Buttons Pilot::go(const game::Flow& flow) {
         failure_ = evermore::format("kein Weg von {},{} nach {},{} auf Karte {}", x, y, goal_.x, goal_.y,
                                     flow.scene().info().map);
     return held;
-}
-
-bool Pilot::turn_to(const ScriptMap& map, menu::RingKind kind, std::uint16_t parameter) {
-    const menu::Ring& ring = map.ring()->menu();
-    if (ring.kind() != kind) return tap(bits(Pad::Down), kMenuRest), false;  // nächste Ringart
-    if (data_.ring_tables().entry(ring.list().current()).parameter != parameter)
-        return tap(bits(Pad::Right), kMenuRest), false;
-    return true;
-}
-
-// phase_ 0: mit Y öffnen, zum Eintrag drehen, B. 1: die Seite bzw. die Zielwahl benutzen und mit Y zurück aufs Feld.
-Buttons Pilot::ring(const game::Flow& flow) {
-    const ScriptMap* map = map_of(flow.scene());
-    if (!map || !map->ring()) {
-        failure_ = "kein Ringmenü ohne Spielerfigur";
-        return std::nullopt;
-    }
-    const menu::Ring& menu = map->ring()->menu();
-    const bool targeting = goal_.entry == menu::RingCommand::Targeting;
-    const bool opened = map->in_ring() && (targeting ? menu.suspended() : !menu.active());
-    inside_ = opened ? inside_ + 1 : 0;
-    if (const Buttons held = tapping()) return held;
-    // Ohne Ziel im Bild öffnet Targeting nicht (FieldTarget::start), und im offenen Ring steht das Spiel: Ring zu,
-    // die Gegner herankommen lassen, neu öffnen.
-    if (phase_ == 0 && lost_ >= kTargetTries && targeting) {
-        if (map->in_ring()) {
-            tap(bits(Pad::Y), 2 * kMenuRest);
-        } else {
-            lost_ = 0;
-            tap(0, kTargetWait);
-        }
-        return tapping().value_or(kIdle);
-    }
-    if (phase_ == 0) {
-        if (!map->in_ring())
-            tap(bits(Pad::Y), kMenuRest);
-        else if (menu.active() && turn_to(*map, menu::RingKind::Status, static_cast<std::uint16_t>(goal_.entry))) {
-            tap(bits(Pad::B), kMenuRest);
-            phase_ = 1;
-        }
-        return tapping().value_or(kIdle);
-    }
-    if (phase_ == 1) {
-        // Ein B, während der Ring noch fliegt, geht wie bei einem Spieler verloren: dann noch einmal.
-        if (!opened && menu.active()) phase_ = 0, ++lost_;
-        if (inside_ < kPageSettles) return kIdle;
-        // Weapon Skill: mit R durch die Waffenarten. Zielwahl: einmal zum nächsten Ziel.
-        const int turns = goal_.entry == menu::RingCommand::WeaponSkill ? 2 : (targeting ? 1 : 0);
-        if (pages_ < turns) {
-            ++pages_;
-            inside_ = 0;
-            tap(bits(targeting ? Pad::Right : Pad::R), kMenuRest);
-            return tapping();
-        }
-        picture_ = "ring-" + goal_.name;
-        phase_ = 2;
-        return kIdle;
-    }
-    steady_ = map->in_ring() ? 0 : steady_ + 1;
-    if (steady_ >= kSteadyFrames) return std::nullopt;
-    if (map->in_ring()) tap(bits(Pad::Y), 2 * kMenuRest);
-    return tapping().value_or(kIdle);
-}
-
-// Waffenring: Bazooka (B öffnet den Munitionsring), dort B lädt die gewählte Munition und schließt.
-Buttons Pilot::weapon(const game::Flow& flow) {
-    const ScriptMap* map = map_of(flow.scene());
-    if (!map || !map->ring()) {
-        failure_ = "kein Ringmenü ohne Spielerfigur";
-        return std::nullopt;
-    }
-    const menu::Ring& menu = map->ring()->menu();
-    if (const Buttons held = tapping()) return held;
-    if (phase_ == 2 && menu.active() && menu.kind() == menu::RingKind::Ammo) phase_ = 1;  // B ging verloren
-    if (phase_ == 2) {
-        steady_ = map->in_ring() ? 0 : steady_ + 1;
-        return steady_ >= kSteadyFrames ? Buttons{} : Buttons{kIdle};
-    }
-    if (!map->in_ring()) {
-        tap(bits(Pad::Y), kMenuRest);
-    } else if (!menu.active()) {
-        return kIdle;
-    } else if (phase_ == 1 && menu.kind() == menu::RingKind::Ammo) {
-        picture_ = "ring-munition";
-        tap(bits(Pad::B), kMenuRest);
-        phase_ = 2;
-        return kIdle;  // das Bild vor dem Druck
-    } else if (menu.kind() != menu::RingKind::Ammo && turn_to(*map, menu::RingKind::Weapons, menu::kBazooka)) {
-        picture_ = "ring-waffe";
-        tap(bits(Pad::B), kMenuRest);
-        phase_ = 1;
-        return kIdle;
-    }
-    return tapping().value_or(kIdle);
 }
 
 // Wie ein Spieler: den nächsten angreifbaren Gegner suchen, mit der Bazooka aus der Linie schießen, sonst bei
