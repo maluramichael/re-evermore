@@ -44,9 +44,9 @@ inline DWORD GetEnvironmentVariableA(const char* name, char* buf, DWORD size) {
 }
 
 inline DWORD GetEnvironmentVariableW(const wchar_t* name, wchar_t* buf, DWORD size) {
-    const std::wstring v =
-        evermore::widen(std::getenv(evermore::narrow(name).c_str()) ? std::getenv(evermore::narrow(name).c_str()) : "");
-    if (!std::getenv(evermore::narrow(name).c_str())) return 0;
+    const char* raw = std::getenv(evermore::narrow(name).c_str());
+    if (!raw) return 0;
+    const std::wstring v = evermore::widen(raw);
     if (v.size() + 1 > size) return static_cast<DWORD>(v.size() + 1);
     std::wmemcpy(buf, v.c_str(), v.size() + 1);
     return static_cast<DWORD>(v.size());
