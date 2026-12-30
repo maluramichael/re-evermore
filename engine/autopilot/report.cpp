@@ -4,6 +4,7 @@
 
 #include "core/bytes.h"
 #include "game/field_stage.h"
+#include "menu/ring_lists.h"
 #include "scene/actors.h"
 #include "scene/script_map.h"
 #include "script/memory.h"
@@ -14,6 +15,8 @@ namespace {
 
 // Munition $2345-$2347 und Waffe $0ABA (menu/ring_lists.h).
 constexpr std::size_t kAmmo = 0x2345, kWeapon = 0x0ABA;
+// Level and experience as on the status page (scene/page_status.cpp).
+constexpr std::size_t kBoyLevel = 0x0A50, kDogLevel = 0x0A9A, kBoyExperience = 0x0A49;
 
 std::string figures(const ScriptMap& map) {
     const Bytes mem = map.script().mem;
@@ -61,6 +64,9 @@ std::string describe(const game::Flow& flow) {
     out += "\n" + figures(*map) + "\n" + scripts(mem);
     out += evermore::format("\nInventar: Waffe {}, Munition {}/{}/{}, Ringmenü {}", peek_u16(mem, kWeapon), mem[kAmmo],
                             mem[kAmmo + 1], mem[kAmmo + 2], map->in_ring() ? "offen" : "zu");
+    out += evermore::format("; level {}/{}, experience {}, talons {}, petals {}, nectar {}", peek_u16(mem, kBoyLevel),
+                            peek_u16(mem, kDogLevel), peek_u16(mem, kBoyExperience), peek_u16(mem, script::kMoney),
+                            mem[menu::kItemCounts], mem[menu::kItemCounts + 1]);
     return out;
 }
 

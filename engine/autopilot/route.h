@@ -16,14 +16,21 @@
 //                                     ebenso zum n-ten Trittauslöser (Ausgang) bzw. Knopfauslöser (Truhe, Hütte)
 //                                     der Kartendaten; mapshot listet sie mit Nummer. figure: neben den n-ten
 //                                     Figurenblock gehen (Figuren wandern) und zu ihm drehen
+//   cross <x0> <y0> <x1> <y1>         over quicksand: to its edge (the first two), wait there until the hole it opens
+//   is
+//                                     shut again, then straight to the other side
 //   talk <n>                          go to the n-th figure and press B until its talk begins
 //   point <name> <x> <y>              Wegpunkt für goto (gilt ab dieser Zeile in allen Abschnitten)
 //   ring <eintrag>                    Ringmenü: Eintrag des Statusrings öffnen und wieder verlassen
 //                                     (player-status, weapon-skill, targeting, window-prefs, control-prefs)
 //   weapon bazooka                    Ringmenü: Bazooka wählen und Munition laden
-//   trade <item>                      in the open ring of a shop: buy or sell one of the item (petals, nectar) and
-//                                     shut the ring
+//   trade <item> [count]              in the open ring of a shop: buy or sell one of the item (petals, nectar), or up
+//                                     to count of it while the talons last, and shut the ring
 //   use <item>                        ring menu: the boy uses one of the item on himself
+//   heal <item> <hp>                  from here to the end of the section: whenever the boy or the dog has fewer hit
+//                                     points than hp on the way or in a fight, the item is used on them (ring menu)
+//   avoid triggers                    from here to the end of the section goto goes around exits, scenes and quicksand
+//                                     (step triggers) as long as there is another way
 //   fight until <bedingung>           gegen die stehenden Gegner der Karte kämpfen, bis die Bedingung gilt
 //   expect <bedingung>                muss jetzt gelten
 //   only <bedingung>                  gilt sie jetzt nicht, entfällt der Rest des Abschnitts (Verzweigung der
@@ -45,6 +52,7 @@
 #include <string_view>
 #include <vector>
 
+#include "autopilot/pathfind.h"
 #include "menu/ring.h"
 #include "scene/pad.h"
 
@@ -58,17 +66,20 @@ enum class Verb : std::uint8_t {
     Name,
     Walk,
     Goto,
+    Cross,
     Talk,
     Ring,
     Weapon,
     Trade,
     Use,
+    Heal,
     Fight,
     Expect,
     Only,
     Shot,
     MapShot,
-    Step
+    Step,
+    Avoid
 };
 
 struct Condition {
@@ -83,8 +94,10 @@ struct Goal {
     std::string line;     // wie in der Datei, mit Datei und Zeilennummer davor (für Meldungen)
     std::string name;     // Name (name), Bildname (shot)
     int x = 0, y = 0;     // walk, goto
-    int value = 0;        // step; trade, use: number of the item
+    Point edge;           // cross: where to wait
+    int value = 0;        // step; trade, use, heal: number of the item
     int trigger = -1;     // goto exit|object: Nummer des Auslösers, -1 ohne
+    int count = 1;        // trade: at most so many; heal: below so many hit points
     bool object = false;  // goto object: Knopf- statt Trittauslöser
     int figure = -1;      // goto figure, talk: Nummer des Figurenblocks, -1 ohne
     bool facing = false;  // goto figure: davor angekommen und zu ihr gedreht

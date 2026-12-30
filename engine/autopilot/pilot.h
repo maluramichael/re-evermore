@@ -2,12 +2,14 @@
 // Wählt für ein Ziel der Route die Controller-Tasten des nächsten Bildes, wie ein Spieler: es liest den Zustand der
 // laufenden Szene (Lage, Figuren, Ring, Skripte) und schreibt nie etwas hinein. Die Tasten bringt der Aufrufer ins
 // Spiel (autopilot.h).
+#include <array>
 #include <cstdint>
 #include <optional>
 #include <string>
 #include <utility>
 #include <vector>
 
+#include "autopilot/map_picture.h"
 #include "autopilot/pathfind.h"
 #include "autopilot/route.h"
 #include "game/flow.h"
@@ -26,6 +28,8 @@ public:
 
     // Neues Ziel: alles Gemerkte fällt.
     void begin(const Goal& goal);
+    // goto and fight go around the step triggers of the map (exits, scenes, quicksand) while there is another way.
+    void avoid_triggers(bool on) { avoid_triggers_ = on; }
     // Tasten für das nächste Bild; leer: das Ziel ist erreicht.
     std::optional<std::uint16_t> drive(const game::Flow& flow);
     // Das Ziel ist so nicht erreichbar (z. B. falscher Name steht schon da), leer: nichts.
@@ -36,6 +40,8 @@ public:
     std::optional<Image> map_image(const game::Flow& flow);
     // Die Auslöser der Karte mit ihren Nummern für goto exit|object, je eine Zeile.
     std::string triggers(const game::Flow& flow) const;
+    // Someone in the party has fewer hit points than the heal goal allows, and there is an item left for them.
+    bool needs(const Goal& heal, const game::Flow& flow) const;
     // Gilt die Bedingung jetzt? (control und frames zählen über mehrere Bilder, siehe drive.)
     bool holds(const Condition& c, const game::Flow& flow) const;
 
@@ -48,10 +54,17 @@ private:
     std::optional<std::uint16_t> name_entry(const game::Flow& flow);
     std::optional<std::uint16_t> walk(const game::Flow& flow);
     std::optional<std::uint16_t> go(const game::Flow& flow);
+    std::optional<std::uint16_t> cross(const game::Flow& flow);
+    bool off_line(Point me) const;
+    bool way_blocked(const ScriptMap& map) const;
+    // A strike at an enemy beside the boy, without a step.
+    std::uint16_t hit_in_reach(const ScriptMap& map, std::uint16_t player);
     bool faces_object(const ScriptMap& map) const;
     std::optional<std::uint16_t> talk(const game::Flow& flow);
     // goto exit|object: das Ziel aus dem Auslöser der Karte, die erste Zelle mit Weg; false ohne.
     bool aim_at_trigger(const ScriptMap& map, std::uint16_t player);
+    // The step triggers with avoid triggers, none without.
+    std::vector<TriggerArea> triggers_to_avoid(const ScriptMap& map) const;
     bool plan(const ScriptMap& map, std::uint16_t player, Point to);
     // Steht die Figur auf dieser Ebene an der Stelle frei?
     bool free_at(const ScriptMap& map, std::uint16_t player, Point at);
@@ -61,6 +74,11 @@ private:
     std::optional<std::uint16_t> weapon(const game::Flow& flow);
     std::optional<std::uint16_t> trade(const game::Flow& flow);
     std::optional<std::uint16_t> use(const game::Flow& flow);
+    std::optional<std::uint16_t> heal(const game::Flow& flow);
+    // Who has to be healed first, 0 for nobody.
+    std::uint16_t patient(const Goal& heal, const game::Flow& flow) const;
+    // One of the item of the goal for this figure of the party; empty when it is used and the ring is shut.
+    std::optional<std::uint16_t> use_on(const ScriptMap& map, std::uint16_t figure);
     std::optional<std::uint16_t> fight(const game::Flow& flow);
     // Schusswaffe: auf eine Linie mit dem Gegner; Nahkampf: bei voller Leiste heran, sonst Abstand.
     std::uint16_t shoot(const ScriptMap& map, std::uint16_t player, Point enemy);
@@ -90,12 +108,18 @@ private:
     std::uint16_t target_ = 0;
     std::vector<Point> path_;
     std::size_t path_at_ = 0;
+    bool avoid_triggers_ = false;
     int go_still_ = 0, path_age_ = 0, turn_ = 0;
     std::optional<MovementTables> tables_;
     // ring, weapon, trade, use
     int phase_ = 0, inside_ = 0, pages_ = 0, lost_ = 0;
-    int owned_ = 0;                 // trade, use: pieces of the item before
+    int owned_ = 0;              // trade, use, heal: pieces of the item before
+    int purse_ = 0;              // trade: talons before
+    std::uint16_t patient_ = 0;  // heal: who gets the item now, 0 for nobody
+    // heal: when the boy and the dog got the last item, in ticks of the flow. Kept over goals.
+    std::array<std::optional<std::uint64_t>, 2> dosed_;
     int since_shot_ = 0;            // fight
+    int waited_ = 0;                // fight: frames with a loaded weapon and no enemy in reach
     int health_ = 0, stalled_ = 0;  // fight: Lebenspunkte aller Gegner und seit wann sie stehen
 };
 

@@ -99,6 +99,8 @@ public:
     }
     bool choosing() const { return choosing_.has_value(); }              // a text waits for an answer
     const FieldRing* ring() const { return ring_ ? &*ring_ : nullptr; }  // nullptr ohne Spielerfigur (Film)
+    // The figure the pointer of the target choice is on, 0 without a choice.
+    std::uint16_t pointed_at() const { return target_ ? target_->target() : std::uint16_t{0}; }
     // Ein gewöhnliches Kartenbild: weder der Flug noch ein Menübild (Breitbild, scene/wide_view).
     bool plain_field() const { return !flight_ && !(page_ && page_->on_menu_screen()); }
     // Lied, das gerade läuft (Nummer der .spc wie $0E4D), 0 = keins.

@@ -70,10 +70,33 @@ EVERMORE_TEST(autopilot_route_lines) {
     const auto exit = autopilot::parse_section("t", "walk 776 90 until map 92 limit=900\n", error);
     check(exit && exit->goals.size() == 1 && exit->goals[0].until && exit->goals[0].condition.value == 92,
           "walk mit until: die Bedingung beendet das Laufen: " + error);
-    for (const char* bad :
-         {"teleport 1 2", "walk 1", "press b song 61", "wait word 2865", "fight", "fight until", "ring alchemy",
-          "walk 1 2 limit=0", "limit=5", "walk 1 2 until", "walk 1 2 z", "walk 1 2 y map 92", "only", "only map",
-          "trade", "trade sword", "use petals nectar", "talk", "talk 30"})
+    for (const char* bad : {"teleport 1 2",
+                            "walk 1",
+                            "press b song 61",
+                            "wait word 2865",
+                            "fight",
+                            "fight until",
+                            "ring alchemy",
+                            "walk 1 2 limit=0",
+                            "limit=5",
+                            "walk 1 2 until",
+                            "walk 1 2 z",
+                            "walk 1 2 y map 92",
+                            "only",
+                            "only map",
+                            "trade",
+                            "trade sword",
+                            "trade petals 0",
+                            "use petals nectar",
+                            "talk",
+                            "talk 30",
+                            "heal petals",
+                            "heal petals 0",
+                            "heal sword 18",
+                            "cross 1 2 3",
+                            "cross 1 2 3 x",
+                            "avoid",
+                            "avoid exits"})
         check(!autopilot::parse_section("t", bad, error), std::string("abgelehnt: ") + bad);
     const auto branch = autopilot::parse_section("t", "only map 81\nfight until no-enemies\n", error);
     check(branch && branch->goals.size() == 2 && branch->goals[0].verb == autopilot::Verb::Only &&
@@ -87,6 +110,14 @@ EVERMORE_TEST(autopilot_route_lines) {
               items->goals[0].verb == autopilot::Verb::Trade && items->goals[0].value == 0 &&
               items->goals[1].verb == autopilot::Verb::Use && items->goals[1].value == 1,
           "trade and use name an item of the inventory, talk a figure: " + error);
+    const auto careful = autopilot::parse_section(
+        "t", "heal petals 18\navoid triggers\ntrade petals 5\ncross 352 744 352 790 limit=6000\n", error);
+    check(careful && careful->goals.size() == 4 && careful->goals[0].verb == autopilot::Verb::Heal &&
+              careful->goals[0].count == 18 && careful->goals[1].verb == autopilot::Verb::Avoid &&
+              careful->goals[2].count == 5 && careful->goals[3].verb == autopilot::Verb::Cross &&
+              careful->goals[3].edge == autopilot::Point{352, 744} && careful->goals[3].y == 790 &&
+              careful->goals[3].limit == 6000,
+          "heal below so many hit points, trade several, cross from the edge to the other side: " + error);
     const auto gaps = autopilot::parse_section("t", "# warum\ngap Steuerung nach Typ ($8FCB75)\n", error);
     check(gaps && gaps->goals.empty() && gaps->known_gaps == std::vector<std::string>{"Steuerung nach Typ ($8FCB75)"},
           "gap ist eine bekannte Lücke mit wortgleicher Meldung, kein Ziel");

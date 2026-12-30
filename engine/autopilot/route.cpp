@@ -78,6 +78,10 @@ bool walk(const Words& w, Goal& g) {
     return w[at] == "until" && condition(w, at + 1, g.condition);
 }
 
+bool cross(const Words& w, Goal& g) {
+    return w.size() == 5 && number(w[1], g.edge.x) && number(w[2], g.edge.y) && number(w[3], g.x) && number(w[4], g.y);
+}
+
 bool figure_number(const std::string& text, int& out) {
     return number(text, out) && out < actors::kNpcCount;
 }
@@ -116,8 +120,9 @@ bool ring_entry(const Words& w, Goal& g) {
 }
 
 bool item(const Words& w, Goal& g) {
-    g.verb = w.front() == "trade" ? Verb::Trade : Verb::Use;
-    if (w.size() != 2) return false;
+    g.verb = w.front() == "trade" ? Verb::Trade : w.front() == "heal" ? Verb::Heal : Verb::Use;
+    const bool counted = w.size() == 3 && g.verb != Verb::Use;
+    if (counted ? !number(w[2], g.count) || g.count == 0 : w.size() != 2 || g.verb == Verb::Heal) return false;
     for (const auto& [name, number] : kItems)
         if (w[1] == name) return g.value = number, g.name = w[1], true;
     return false;
@@ -139,10 +144,12 @@ bool goal(const Words& w, Goal& g, const Points& points) {
     if (verb == "press") return g.verb = Verb::Press, press(w, g);
     if (verb == "walk") return g.verb = Verb::Walk, walk(w, g);
     if (verb == "goto") return g.verb = Verb::Goto, go(w, g, points);
+    if (verb == "cross") return g.verb = Verb::Cross, cross(w, g);
     if (verb == "talk") return g.verb = Verb::Talk, talk(w, g);
     if (verb == "ring") return g.verb = Verb::Ring, ring_entry(w, g);
     if (verb == "weapon") return g.verb = Verb::Weapon, w.size() == 2 && w[1] == "bazooka";
-    if (verb == "trade" || verb == "use") return item(w, g);
+    if (verb == "trade" || verb == "use" || verb == "heal") return item(w, g);
+    if (verb == "avoid") return g.verb = Verb::Avoid, w.size() == 2 && w[1] == "triggers";
     if (verb == "fight") return g.verb = Verb::Fight, w.size() > 2 && w[1] == "until" && condition(w, 2, g.condition);
     if (verb == "step") return g.verb = Verb::Step, w.size() == 2 && number(w[1], g.value);
     if (verb == "name" || verb == "shot" || verb == "mapshot") {

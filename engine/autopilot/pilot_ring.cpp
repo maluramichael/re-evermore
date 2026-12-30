@@ -1,7 +1,14 @@
 // The goals of the pilot in the ring menu: status entries, weapon, shop and items.
+#include <cstdlib>
+#include <iterator>
+
 #include "autopilot/pilot.h"
 #include "autopilot/pilot_shared.h"
+#include "core/bytes.h"
 #include "menu/ring_lists.h"
+#include "scene/actors.h"
+#include "script/memory.h"
+#include "sprite/actor_word.h"
 
 namespace evermore::autopilot {
 namespace {
@@ -9,6 +16,9 @@ namespace {
 // Eine Seite ist eingeblendet und lässt sich ansehen.
 constexpr int kPageSettles = 60;
 constexpr int kTargetTries = 3;  // B auf Targeting ohne Ziel, dann Ring zu
+constexpr std::uint16_t kParty[] = {actors::kBoy, actors::kDog};
+// An item heals over a while, and who is out of the picture cannot be chosen: so long until the next try.
+constexpr std::uint64_t kDoseFrames = 300;
 constexpr int kTargetWait = 60;  // Bilder auf dem Feld, bis neu geöffnet wird
 
 }  // namespace
@@ -109,15 +119,17 @@ Buttons Pilot::weapon(const game::Flow& flow) {
     return tapping().value_or(kIdle);
 }
 
-// In the open ring of a shop: turn to the item, B until the count changes (the first marks it, the second trades), then
-// Y until the ring is shut.
+// In the open ring of a shop: turn to the item, B until the count changes (the first marks it, the second trades),
+// again while more is wanted and possible, then Y until the ring is shut.
 Buttons Pilot::trade(const game::Flow& flow) {
     const ScriptMap* map = map_of(flow.scene());
     if (!map || !map->ring()) {
         failure_ = "no shop ring without a player figure";
         return std::nullopt;
     }
-    const int owned = map->script().mem[menu::kItemCounts + static_cast<std::size_t>(goal_.value)];
+    const Bytes mem = map->script().mem;
+    const int owned = mem[menu::kItemCounts + static_cast<std::size_t>(goal_.value)];
+    const int purse = peek_u16(mem, script::kMoney);
     if (const Buttons held = tapping()) return held;
     const menu::Ring& menu = map->ring()->menu();
     const bool open = menu.active() && menu.shop();
@@ -125,11 +137,16 @@ Buttons Pilot::trade(const game::Flow& flow) {
         if (!open) return kIdle;  // the script opens it
         phase_ = 1;
         owned_ = owned;
+        purse_ = purse;
     }
-    if (phase_ == 1 && owned != owned_) {
-        phase_ = 2;
-        picture_ = "trade-" + goal_.name;
-        return kIdle;
+    const int traded = std::abs(owned - owned_);
+    if (phase_ == 1 && traded > 0) {
+        const bool more = owned > owned_ ? purse >= (purse_ - purse) / traded : owned > 0;
+        if (traded >= goal_.count || !more) {
+            phase_ = 2;
+            picture_ = "trade-" + goal_.name;
+            return kIdle;
+        }
     }
     if (phase_ == 1 && !open) {
         failure_ = "the shop ring closed without trading " + goal_.name;
@@ -145,14 +162,47 @@ Buttons Pilot::trade(const game::Flow& flow) {
     return tapping().value_or(kIdle);
 }
 
-// Open the ring with Y, turn to the item, B, and B again on the boy, whom the target choice starts with.
 Buttons Pilot::use(const game::Flow& flow) {
     const ScriptMap* map = map_of(flow.scene());
     if (!map || !map->ring()) {
         failure_ = "no ring menu without a player figure";
         return std::nullopt;
     }
-    const int owned = map->script().mem[menu::kItemCounts + static_cast<std::size_t>(goal_.value)];
+    return use_on(*map, actors::kBoy);
+}
+
+// Whoever is down (0 hit points) cannot be helped with an item.
+std::uint16_t Pilot::patient(const Goal& heal, const game::Flow& flow) const {
+    const ScriptMap* map = map_of(flow.scene());
+    if (!map || !map->ring()) return 0;
+    const Bytes mem = map->script().mem;
+    if (mem[menu::kItemCounts + static_cast<std::size_t>(heal.value)] == 0) return 0;
+    for (std::size_t i = 0; i < std::size(kParty); ++i) {
+        const int hp = peek_u16(mem, kParty[i] + static_cast<std::size_t>(ActorWord::Hp));
+        const auto now = static_cast<std::uint64_t>(flow.ticks());
+        const bool waits = dosed_[i] && now >= *dosed_[i] && now - *dosed_[i] < kDoseFrames;
+        if (hp > 0 && hp < heal.count && !waits) return kParty[i];
+    }
+    return 0;
+}
+
+bool Pilot::needs(const Goal& heal, const game::Flow& flow) const {
+    const ScriptMap* map = map_of(flow.scene());
+    return map && in_control(*map) && patient(heal, flow) != 0;
+}
+
+Buttons Pilot::heal(const game::Flow& flow) {
+    const ScriptMap* map = map_of(flow.scene());
+    if (patient_ == 0) patient_ = patient(goal_, flow);
+    if (patient_ == 0 || !map) return std::nullopt;
+    const Buttons held = use_on(*map, patient_);
+    if (!held) dosed_[patient_ == kParty[0] ? 0 : 1] = static_cast<std::uint64_t>(flow.ticks());
+    return held;
+}
+
+// Open the ring with Y, turn to the item, B, turn the pointer of the target choice to the figure, B again.
+Buttons Pilot::use_on(const ScriptMap& map, std::uint16_t figure) {
+    const int owned = map.script().mem[menu::kItemCounts + static_cast<std::size_t>(goal_.value)];
     if (const Buttons held = tapping()) return held;
     if (phase_ == 0) {
         if (owned == 0) {
@@ -162,21 +212,28 @@ Buttons Pilot::use(const game::Flow& flow) {
         phase_ = 1;
         owned_ = owned;
     }
-    if (owned < owned_) {
-        steady_ = map->in_ring() ? 0 : steady_ + 1;
+    constexpr int kGivenUp = 3;  // phase_: the figure is out of the picture, the choice does not offer it
+    if (owned < owned_ || phase_ == kGivenUp) {
+        if (phase_ == kGivenUp && map.in_ring()) return tap(bits(Pad::Y), 2 * kMenuRest), tapping();
+        steady_ = map.in_ring() ? 0 : steady_ + 1;
         return steady_ >= kSteadyFrames ? Buttons{} : Buttons{kIdle};
     }
-    const menu::Ring& menu = map->ring()->menu();
-    if (!map->in_ring()) {
+    const menu::Ring& menu = map.ring()->menu();
+    if (!map.in_ring()) {
         tap(bits(Pad::Y), kMenuRest);
     } else if (menu.suspended()) {
+        if (map.pointed_at() != 0 && map.pointed_at() != figure) {
+            if (++lost_ > kTargetTries) phase_ = kGivenUp;
+            tap(bits(Pad::Right), kMenuRest);
+            return tapping();
+        }
         if (phase_ == 1) {
             phase_ = 2;
             picture_ = "target-" + goal_.name;
             return kIdle;  // the picture before the button
         }
         tap(bits(Pad::B), kMenuRest);
-    } else if (menu.active() && turn_to(*map, menu::RingKind::Items, static_cast<std::uint16_t>(goal_.value))) {
+    } else if (menu.active() && turn_to(map, menu::RingKind::Items, static_cast<std::uint16_t>(goal_.value))) {
         tap(bits(Pad::B), kMenuRest);
     }
     return tapping().value_or(kIdle);

@@ -29,6 +29,7 @@ public:
         : options_(options),
           audio_(data.rom(), options.sound_device, options.logic_hz, options.sound_device),
           pilot_(data),
+          medic_(data),
           game_(data, std::make_unique<game::BootStage>(data), setup(options, audio_)) {
         audio_.mute_music(!options.music);
         if (!options.music) log("music off (-showcase-nomusic)");
@@ -101,6 +102,8 @@ private:
         expected_.insert(expected_.end(), section.known_gaps.begin(), section.known_gaps.end());
         // "02_vorspann" -> "02-", die Bilder eines Laufs sortieren so in Spielreihenfolge.
         prefix_ = section.name.substr(0, section.name.find('_')) + "-";
+        healing_.reset();
+        pilot_.avoid_triggers(false);
         for (const Goal& goal : section.goals) {
             if (goal.verb == Verb::Only && !pilot_.holds(goal.condition, game_.flow())) break;
             if (!play_goal(goal)) return false;
@@ -115,6 +118,8 @@ private:
 
     bool play_goal(const Goal& goal) {
         pilot_.begin(goal);
+        if (goal.verb == Verb::Avoid) return pilot_.avoid_triggers(true), true;
+        if (goal.verb == Verb::Heal) return healing_ = goal, true;
         if (goal.verb == Verb::Step) return slice_step_ = goal.value, true;
         if (goal.verb == Verb::Only) return true;
         if (goal.verb == Verb::Shot) return picture(goal.name), true;
@@ -127,10 +132,24 @@ private:
         }
         if (goal.verb == Verb::Expect)
             return pilot_.holds(goal.condition, game_.flow()) || fail(goal, "Erwartung nicht erfüllt");
+        return drive(pilot_, goal);
+    }
+
+    // The healing in between: a pilot of its own, so that the goal on the way goes on where it was.
+    bool heal_first(const Goal& goal) {
+        const bool on_the_way =
+            goal.verb == Verb::Walk || goal.verb == Verb::Goto || goal.verb == Verb::Cross || goal.verb == Verb::Fight;
+        if (!healing_ || !on_the_way || !medic_.needs(*healing_, game_.flow())) return true;
+        medic_.begin(*healing_);
+        return drive(medic_, *healing_);
+    }
+
+    bool drive(Pilot& pilot, const Goal& goal) {
         for (int frame = 0;; ++frame) {
-            const std::optional<std::uint16_t> pad = pilot_.drive(game_.flow());
-            if (const std::string name = pilot_.take_picture(); !name.empty()) picture(name);
-            if (!pilot_.failure().empty()) return fail(goal, pilot_.failure());
+            if (!heal_first(goal)) return false;
+            const std::optional<std::uint16_t> pad = pilot.drive(game_.flow());
+            if (const std::string name = pilot.take_picture(); !name.empty()) picture(name);
+            if (!pilot.failure().empty()) return fail(goal, pilot.failure());
             if (!pad) return true;
             if (frame >= goal.limit)
                 return fail(goal, evermore::format("nach {} Spielbildern nicht erreicht", goal.limit));
@@ -179,7 +198,8 @@ private:
 
     const Options& options_;
     game::GameAudio audio_;  // vor game_: das Spiel ruft den Ton
-    Pilot pilot_;
+    Pilot pilot_, medic_;
+    std::optional<Goal> healing_;  // heal of this section
     std::uint16_t pad_ = 0;
     const game::KeyMap map_ = game::KeyMap::defaults();
     // Die gehaltenen Controller-Tasten als Tastaturzustand: derselbe Weg ins Spiel wie von der Tastatur.
