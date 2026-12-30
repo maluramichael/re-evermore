@@ -114,8 +114,7 @@ EVERMORE_TEST(display_rect_pinned) {
     };
     for (const Row& row : rows) {
         const auto rect = [&row](int w, bool integer) {
-            return display_rect(row.sw, row.sh, w, kSnesHeight,
-                                display_scale(row.sw, row.sh, w, kSnesHeight, integer));
+            return display_rect(row.sw, row.sh, w, kSnesHeight, display_scale(row.sw, row.sh, w, kSnesHeight, integer));
         };
         check(rect(kSnesWidth, true) == row.snes_whole && rect(kSnesWidth, false) == row.snes_free &&
                   rect(kWide16By9, true) == row.wide_whole && rect(kWide16By9, false) == row.wide_free,
