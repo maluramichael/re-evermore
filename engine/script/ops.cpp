@@ -10,7 +10,8 @@ namespace {
 constexpr std::uint32_t kSubScripts = 0x938008;  // $93:8008: Versatz der Unterskripttabelle für $A3 ($8CD789)
 constexpr std::uint16_t kHudShown = 0x0B29;      // Bit 0: HUD sichtbar, folgt Flag $497 ($8CE648)
 constexpr std::uint16_t kHudFlagByte = kVarsA + (0x497 >> 3);
-constexpr std::uint16_t kScriptLayers = 0x235B;  // dieselben vier aus Skriptvariablen ($2258 + $103)
+constexpr std::uint16_t kScriptLayers = 0x235B;     // dieselben vier aus Skriptvariablen ($2258 + $103)
+constexpr std::uint32_t kShopItemTable = 0x8CE712;  // shop list byte of an item number
 
 void install_variable_writes(Vm& vm) {
     // $8CDBED/$8CDBE8: Byte = Ausdruck; $14/$15 nutzen denselben Handler wie $10/$11, $1C/$1D wie $18/$19.
@@ -73,6 +74,33 @@ void install_words(Vm& vm) {
         const std::uint16_t offset = v.expr();
         const std::uint16_t low = v.fetch16();
         add_money(v, offset, low | static_cast<std::uint32_t>(v.fetch8()) << 16);
+        return true;
+    });
+}
+
+void install_shop(Vm& vm) {
+    vm.set_op(0x88, [](Vm& v) {  // SHOP_CLEAR ($8CE6AB)
+        v.w16(kShopItems, 0xFFFF);
+        v.w16(kShopKinds, 0);
+        return true;
+    });
+    vm.set_op(0x89, [](Vm& v) {  // SHOP_ADD ($8CE6B6): item number, price
+        // The original looks for the $FF that ends the list without a limit and never checks whether the list is full:
+        // item 48 puts its $FF into the first price. The limit here only stops a script that did not clear the list.
+        constexpr unsigned kSearched = 0x100;
+        unsigned count = 0;
+        while (count < kSearched && !(v.mem[kShopItems + count] & 0x80)) ++count;
+        if (count == kSearched) {
+            v.fail("$89: the shop list has no end");
+            return true;
+        }
+        const std::uint16_t item = v.expr();
+        // One kind bit by the range of the item number; what the three ranges are is not decoded.
+        const unsigned kind = item < 8 ? 0x02u : item < 0x30 ? 0x04u : 0x08u;
+        v.w16(kShopKinds, u16(v.r16(kShopKinds) | kind));
+        v.mem[kShopItems + count] = v.rom8(kShopItemTable + item);
+        v.mem[kShopItems + count + 1] = 0xFF;
+        v.w16(kShopPrices + 2 * count, v.expr());
         return true;
     });
 }
@@ -357,6 +385,7 @@ void change_to_map(Vm& v, ScriptHost& host, MapTarget to) {
 void install_common_ops(Vm& vm, ScriptHost& host) {
     install_variable_writes(vm);
     install_words(vm);
+    install_shop(vm);
     install_brightness(vm, host);
     install_layers(vm, host);
     install_shake(vm);

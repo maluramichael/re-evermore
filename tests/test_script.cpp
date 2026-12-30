@@ -612,6 +612,52 @@ EVERMORE_TEST(script_figure_ops) {
     check(vm.r16(kVarsA) == 1, "danach geht es hinter beiden Wörtern weiter");
 }
 
+// The shop list ($88, $89): item bytes from the table $8CE712 at $0B97 with $FF behind, price words at $0BC7, one kind
+// bit per item in $0E6E.
+EVERMORE_TEST(script_shop_list) {
+    MiniRom r;
+    r.put(0x938000, {0x88,                          // SHOP_CLEAR
+                     0x89, 0xB0, 0x82, 0x0F,        // item 0, price 15
+                     0x89, 0xB8, 0x84, 0x2C, 0x01,  // item 8, price 300
+                     0x89, 0x82, 0x30, 0x82, 0x96,  // item $30, price 150
+                     0x00});
+    r.put(0x938100, {0x89, 0xB0, 0x82, 0x0F, 0x00});  // one more item, the list as it is
+    r.put(0x8CE712, {0x11});
+    r.put(0x8CE71A, {0x22});
+    r.put(0x8CE742, {0x33});
+    Vm vm(r.bytes);
+    MockHost host;
+    host.vm = &vm;
+    install_common_ops(vm, host);
+    vm.mem[kShopKinds] = vm.mem[kShopKinds + 1] = 0x55;
+    vm.spawn(0);
+    vm.tick();
+    check(vm.error.empty(), "no error: " + vm.error);
+    const auto bytes = [&vm](std::uint16_t at, std::size_t n) {
+        return std::vector<std::uint8_t>(vm.mem.begin() + at, vm.mem.begin() + at + static_cast<std::ptrdiff_t>(n));
+    };
+    check(bytes(kShopItems, 4) == std::vector<std::uint8_t>{0x11, 0x22, 0x33, 0xFF}, "items, $FF behind them");
+    check(bytes(kShopPrices, 7) == std::vector<std::uint8_t>{15, 0, 0x2C, 0x01, 150, 0, 0}, "price words");
+    check(vm.r16(kShopKinds) == 0x000E, "cleared, then one bit for each of the three kinds");
+
+    // A full list: 47 items fill $0B97 to $0BC5. The original has no check, so the next $FF lands on the first price.
+    constexpr unsigned kRoom = kShopPrices - kShopItems - 1;
+    for (unsigned i = 0; i < kRoom; ++i) vm.mem[kShopItems + i] = 0x01;
+    vm.mem[kShopItems + kRoom] = 0xFF;
+    vm.spawn(0x100);
+    vm.tick();
+    check(vm.error.empty(), "no error: " + vm.error);
+    check(bytes(kShopPrices - 2, 4) == std::vector<std::uint8_t>{0x01, 0x11, 0xFF, 0},
+          "the 48th item ends the list in the first price");
+    check(vm.r16(kShopPrices + 2 * kRoom) == 15, "its price stands at index 47");
+
+    // No $FF anywhere near: stop instead of writing through the memory.
+    for (unsigned i = 0; i < 0x200; ++i) vm.mem[kShopItems + i] = 0;
+    vm.spawn(0x100);
+    vm.tick();
+    check(!vm.error.empty(), "a list without an end stops the script");
+}
+
 EVERMORE_TEST(script_unhide_text) {
     MiniRom r;
     r.put(0x938000, {0x80, 0x00});
