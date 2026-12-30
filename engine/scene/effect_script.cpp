@@ -6,6 +6,7 @@
 #include "core/format.h"
 #include "menu/ring_lists.h"
 #include "scene/charge_glow.h"
+#include "scene/color_cycles.h"
 #include "scene/field_ring.h"
 #include "scene/figure_ram.h"
 #include "scene/numbers.h"
@@ -37,7 +38,6 @@ constexpr std::uint16_t kStrongerHealing = 0x2262, kStrongerBit = 0x0008;
 constexpr std::uint16_t kStatusFlags = 0x9A, kStatusSlots = 0x46;
 constexpr std::uint32_t kStatusTable = 0x91AE15;
 
-constexpr std::size_t kObjCycles = 16;
 constexpr std::uint16_t kBlendOn = 0x150E, kBlendAmount = 0x1510, kBlendEnd = 0x1512, kBlendStep = 0x1514;
 constexpr std::uint16_t kBlendTargets = 0x65D1;  // a long pointer in four bytes per palette row
 
@@ -230,7 +230,7 @@ std::optional<bool> SlotRun::color_command(std::uint16_t code) {
             next(3);
             return false;
         case 0x1A:  // $91C539
-            vm_.w16(u16(kCycleSpeed + kObjCycles + (get(kAttributes) & 0x0E)), 0);
+            vm_.w16(u16(kCycleSpeed + kSpriteCycles + (get(kAttributes) & 0x0E)), 0);
             next(0);
             return true;
         case 0x1C:  // $919F33
@@ -385,35 +385,14 @@ void SlotRun::own_palettes() {
     });
 }
 
-using Cycles = std::array<Field::CycleSlot, 32>;
-
-Cycles load_cycles(const Vm& vm) {
-    Cycles out{};
-    for (std::size_t i = kObjCycles; i < out.size(); ++i)
-        out[i] = {vm.mem[kCycleFirst + i], vm.mem[kCycleA + i], vm.mem[kCycleB + i], vm.mem[kCycleCounter + i],
-                  static_cast<std::int8_t>(vm.mem[kCycleSpeed + i])};
-    return out;
-}
-
-void store_cycles(Vm& vm, const Cycles& cycles) {
-    for (std::size_t i = kObjCycles; i < cycles.size(); ++i) {
-        const Field::CycleSlot& s = cycles[i];
-        vm.mem[kCycleFirst + i] = s.first;
-        vm.mem[kCycleA + i] = s.a;
-        vm.mem[kCycleB + i] = s.b;
-        vm.mem[kCycleCounter + i] = s.counter;
-        vm.mem[kCycleSpeed + i] = static_cast<std::uint8_t>(s.speed);
-    }
-}
-
 // $90D529: a cycle on the sprite row of the slot.
 void SlotRun::cycle_colors() {
-    Cycles cycles = load_cycles(vm_);
-    const int place = static_cast<int>(kObjCycles) + (get(kAttributes) & 0x0E);
+    ColorCycles cycles = load_sprite_cycles(vm_);
+    const int place = static_cast<int>(kSpriteCycles) + (get(kAttributes) & 0x0E);
     register_cycle_at(cycles, place,
                       {static_cast<std::uint8_t>(place * 8 + operand(1)), 0, static_cast<std::uint8_t>(operand(2)), 0,
                        static_cast<std::int8_t>(operand(3))});
-    store_cycles(vm_, cycles);
+    store_sprite_cycles(vm_, cycles);
 }
 
 // $90D42B: all rows toward the same 16 colors.
@@ -560,16 +539,16 @@ EffectScriptTick tick_effect_scripts(Vm& vm, ActorEngine& actors) {
 }
 
 void tick_effect_colors(Vm& vm, ActorEngine& actors, Field& field) {
-    const Cycles before = load_cycles(vm);
+    const ColorCycles before = load_sprite_cycles(vm);
     const bool cycling = std::any_of(before.begin(), before.end(), [](const auto& s) { return s.speed != 0; });
     if (cycling) {
         std::array<std::uint16_t, 256> palette{};
         for (std::size_t i = 0; i < palette.size(); ++i)
             palette[i] = vm.r16(script::kPaletteBuffer + 2 * static_cast<std::uint32_t>(i));
         std::array<std::uint16_t, 256> colors = palette;
-        Cycles cycles = before;
+        ColorCycles cycles = before;
         tick_cycles(cycles, palette, colors);
-        store_cycles(vm, cycles);
+        store_sprite_cycles(vm, cycles);
         for (std::size_t i = 0; i < cycles.size(); ++i) {
             const Field::CycleSlot& s = cycles[i];
             if (s.speed == 0 || before[i].counter != 1) continue;

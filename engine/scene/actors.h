@@ -50,6 +50,7 @@ constexpr std::uint16_t w(ActorWord f) {
 constexpr std::uint16_t kActiveCount = 0x1072, kWaitingCount = 0x1074, kNpcCount2 = 0x1076, kActiveLimit = 0x1078;
 constexpr std::uint16_t kLagPasses = 0x107C, kSmoothPasses = 0x107E;
 constexpr std::uint16_t kPalCache = 0x127A, kPalKeep = 0x1434;
+constexpr std::uint16_t kPaletteOverrideBase = 0xA7D0;  // the palettes scripts name in $23CB, $23CD and $23CF
 constexpr std::uint16_t kPalBuffer = script::kPaletteBuffer,
                         kFadeBuffer = 0x65F1;  // $7E6187: Farbe 0; $7E65F1: Blendziel
 constexpr std::uint16_t kSpawnLevel = 0x23DB, kSpawnHomeX = 0x23DF, kSpawnHomeY = 0x23E1, kSpawnField40 = 0x23DD;

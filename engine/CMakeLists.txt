@@ -29,7 +29,7 @@ add_library(evermore_engine STATIC
   scene/effects.cpp scene/effects.h scene/effect_script.cpp scene/effect_script.h scene/pass_seam.h scene/fight.cpp scene/fight.h scene/numbers.cpp scene/numbers.h
   scene/built_message.cpp scene/built_message.h
   scene/game_over.h scene/game_over_snes.cpp scene/game_over_snes.h scene/script_map_death.cpp
-  scene/charge_glow.cpp scene/charge_glow.h
+  scene/charge_glow.cpp scene/charge_glow.h scene/color_cycles.cpp scene/color_cycles.h
   scene/intro.cpp scene/intro.h scene/text_screen.h scene/text_screen_snes.cpp scene/text_screen_snes.h
   scene/script_map.cpp scene/script_map_load.cpp scene/script_map_host.cpp scene/script_map.h
   scene/map_snes.cpp scene/map_snes.h scene/map_handover.h

@@ -38,8 +38,8 @@ constexpr std::uint16_t kItemAdd = 0x243D, kItemRemove = 0x243F, kWeaponNew = 0x
 constexpr std::uint16_t kWeapon = 0x0ABA, kWeaponShown = 0x1436, kDogGear = 0x2363;
 constexpr std::uint32_t kItemFlagAddr = 0x8CBF91, kItemFlagBits = 0x8CBFB9;
 constexpr std::uint32_t kDogGearIndex = 0x8F9433, kDogGearBank = 0x8F0000;
-constexpr std::uint16_t kBoyPaletteOverride = 0x23CD, kDogPaletteOverride = 0x23CF, kPaletteOverrideBase = 0xA7D0;
-using actors::kPalCache;
+constexpr std::uint16_t kBoyPaletteOverride = 0x23CD, kDogPaletteOverride = 0x23CF;
+using actors::kPalCache, actors::kPaletteOverrideBase;
 constexpr int kBoyPaletteRow = 6, kDogPaletteRow = 7;
 
 // Werte nach Stufe und Ausrüstung: Stufe $0A50/$0A9A, Rüstung $0ABE-$0AC4, Flags $2261-$2263; im Figurenblock die
