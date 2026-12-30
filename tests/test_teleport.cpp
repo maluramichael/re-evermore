@@ -12,7 +12,7 @@
 #include "core/background.h"
 #include "core/bytes.h"
 #include "core/format.h"
-#include "core/log.h"
+#include "core/log_line.h"
 #include "game/field_stage.h"
 #include "game/game.h"
 #include "game/menu_stages.h"

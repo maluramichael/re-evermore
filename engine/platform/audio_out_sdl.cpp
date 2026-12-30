@@ -2,7 +2,7 @@
 // den Rückruf aus der Quelle (im Spiel audio::SampleBuffer). Im Hintergrundmodus (und damit in allen Tests) wird nichts
 // geöffnet: start() gibt false zurück, es ist nichts zu hören.
 #include "core/background.h"
-#include "core/log.h"
+#include "core/log_line.h"
 #include "platform/audio_out.h"
 #include "re/sdl/audio_output.h"
 

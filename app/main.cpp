@@ -10,6 +10,7 @@
 #include <exception>
 #include <filesystem>
 #include <memory>
+#include <sstream>
 #include <string>
 #include <vector>
 #include "core/format.h"
@@ -18,7 +19,7 @@
 #include "autopilot/record.h"
 #include "autopilot/showcase.h"
 #include "core/background.h"
-#include "core/log.h"
+#include "core/log_line.h"
 #include "game/session.h"
 #include "gfx/room_ppu.h"
 #include "options.h"
@@ -102,7 +103,12 @@ int fly(const Options& o, std::vector<std::uint8_t> rom) {
     for (const std::string& gap : r.gaps) log_line("Autopilot: ohne Nachbau: " + gap);
     for (const std::string& gap : r.known) log_line("Autopilot: bekannte Lücke: " + gap);
     for (const std::string& gap : r.stale) log_line("Autopilot: Lücke geschlossen, aus der Route streichen: " + gap);
-    if (!r.failure.empty()) log_line("Autopilot: " + r.failure + "\n" + r.state);
+    if (!r.failure.empty()) {
+        // Line by line: re::log_line cuts a line at 2047 bytes, the state is longer.
+        log_line("Autopilot: " + r.failure);
+        std::istringstream state(r.state);
+        for (std::string line; std::getline(state, line);) log_line(line);
+    }
     log_line(evermore::format("Autopilot: {} nach {} Bildern in {:.1f} s, god mode griff {} Mal ein",
                               r.stopped   ? "abgebrochen"
                               : r.clean() ? "durchgespielt"
@@ -145,6 +151,18 @@ game::SessionOptions session_options(const Options& o, std::vector<std::uint8_t>
     s.black_borders = o.border == BorderMode::Black;
     s.exe_dir = exe_dir();
     return s;
+}
+
+// The start in named steps, and the line that closes the log: what was reached, also when the program dies or gives up.
+std::string last_step = "start";
+
+void log_step(const char* name) {
+    last_step = name;
+    log_line(std::string("Step: ") + name);
+}
+
+void log_end(int exit_code) {
+    log_line("End: exit code " + std::to_string(exit_code) + " after step: " + last_step);
 }
 
 // Fenster auf, spielen (ohne ROM nur das leere Fenster) und den Anzeigemodus merken.
@@ -244,7 +262,7 @@ int main() {  // die Kommandozeile liest command_line_args
     const auto args = command_line_args();
     const Options o = args ? parse_options(*args) : Options{};
     if (o.background) set_background_mode(true);
-    log_open(exe_file(L"evermore.log"));
+    re::log_open(narrow(exe_file(L"evermore.log")));
     log_line("re-evermore " EVERMORE_VERSION);
     log_line("System: " + system_name());
     log_step("command line");

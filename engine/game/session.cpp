@@ -8,7 +8,7 @@
 #include "core/format.h"
 
 #include "core/background.h"
-#include "core/log.h"
+#include "core/log_line.h"
 #include "core/sha1.h"
 #include "core/utf8.h"
 #include "game/clock.h"

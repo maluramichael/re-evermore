@@ -2,7 +2,7 @@
 
 #include <string>
 
-#include "core/log.h"
+#include "core/log_line.h"
 
 namespace evermore::game {
 namespace {

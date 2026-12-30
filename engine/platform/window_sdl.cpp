@@ -8,7 +8,7 @@
 #include <algorithm>
 
 #include "core/background.h"
-#include "core/log.h"
+#include "core/log_line.h"
 #include "core/utf8.h"
 #include "platform/window.h"
 #include "re/sdl/window.h"

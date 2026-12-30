@@ -4,7 +4,7 @@
 #include <string_view>
 #include <vector>
 
-#include "core/log.h"
+#include "core/log_line.h"
 #include "game/devstate.h"
 #include "game/field_stage.h"
 #include "game/flow.h"

@@ -4,7 +4,7 @@
 #include <type_traits>
 #include <utility>
 
-#include "core/log.h"
+#include "core/log_line.h"
 #include "game/field_stage.h"
 #include "game/intro_stage.h"
 #include "game/menu_stages.h"

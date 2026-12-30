@@ -5,7 +5,7 @@
 #include <stdexcept>
 
 #include "core/background.h"
-#include "core/log.h"
+#include "core/log_line.h"
 #include "platform/presenter.h"
 
 namespace evermore {

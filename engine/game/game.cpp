@@ -5,7 +5,7 @@
 #include <chrono>
 #include <utility>
 
-#include "core/log.h"
+#include "core/log_line.h"
 #include "game/clock.h"
 #include "gfx/ppu_render.h"
 

@@ -4,7 +4,7 @@
 #include <string>
 #include <utility>
 
-#include "core/log.h"
+#include "core/log_line.h"
 #include "scene/intro.h"
 
 namespace evermore::game {

@@ -6,7 +6,7 @@
 #include <vector>
 
 #include "core/bytes.h"
-#include "core/log.h"
+#include "core/log_line.h"
 #include "game/scene_carry.h"
 #include "gfx/ppu.h"
 #include "scene/actors.h"

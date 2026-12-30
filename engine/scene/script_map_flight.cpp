@@ -9,7 +9,7 @@
 // bleibt dunkel, der Weg zurück zur Karte läuft wie nach jedem Flug, und das Skript macht weiter.
 #include <string>
 
-#include "core/log.h"
+#include "core/log_line.h"
 #include "scene/hud.h"
 #include "scene/script_map.h"
 #include "script/main_loop.h"

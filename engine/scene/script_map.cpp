@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <utility>
 
-#include "core/log.h"
+#include "core/log_line.h"
 #include "scene/charge_glow.h"
 #include "scene/hud.h"
 #include "scene/numbers.h"

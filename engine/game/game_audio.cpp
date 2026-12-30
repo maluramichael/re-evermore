@@ -5,7 +5,7 @@
 
 #include "audio/title_sound.h"
 #include "core/background.h"
-#include "core/log.h"
+#include "core/log_line.h"
 
 namespace evermore::game {
 namespace {

@@ -4,7 +4,7 @@
 #include <utility>
 #include "core/format.h"
 
-#include "core/log.h"
+#include "core/log_line.h"
 #include "core/utf8.h"
 
 namespace evermore::game {

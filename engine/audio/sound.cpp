@@ -6,7 +6,7 @@
 #include <string>
 
 #include "audio/driver_ram.h"
-#include "core/log.h"
+#include "core/log_line.h"
 
 namespace evermore::audio {
 namespace {

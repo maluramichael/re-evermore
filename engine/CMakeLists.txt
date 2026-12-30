@@ -9,7 +9,7 @@ add_library(evermore_engine STATIC
   audio/sample_buffer.cpp audio/sample_buffer.h
   core/background.h core/bytes.h core/color.h core/item_tables.h core/win_handle.h
   combat/data.cpp combat/data.h combat/rules.cpp combat/rules.h combat/party_values.cpp combat/party_values.h
-  core/log.cpp core/log.h
+  core/log_line.h
   core/utf8.cpp core/utf8.h
   core/sha1.cpp core/sha1.h
   codec/codecs.cpp codec/codecs.h
