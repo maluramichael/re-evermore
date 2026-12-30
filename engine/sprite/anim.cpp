@@ -4,6 +4,7 @@
 
 #include "core/bytes.h"
 #include "sprite/actor_fields.h"
+#include "sprite/segments.h"
 
 namespace evermore {
 namespace {
@@ -57,6 +58,7 @@ struct Vm {
     bool flow_op(std::uint8_t op);
     bool field_op(std::uint8_t op);
     bool air_op(std::uint8_t op);
+    bool segment_op(std::uint8_t op);
     bool outside_op(std::uint8_t op);
     void sound(std::uint8_t op);
     bool sound_params(std::uint8_t op);
@@ -228,6 +230,42 @@ bool Vm::air_op(std::uint8_t op) {
         default:
             return false;
     }
+}
+
+// The segments of a figure (sprite/segments.h).
+bool Vm::segment_op(std::uint8_t op) {
+    if (op < 0x57 || op > 0x59) return false;
+    const evermore::span<std::uint8_t> slot =
+        host ? host->segment_slot(e.word(f::kSegments)) : evermore::span<std::uint8_t>{};
+    if (slot.empty()) return false;
+    if (op == 0x58) {  // $908880: one step; the head is where the figure hits and is hit
+        const segments::Place head = segments::advance(slot, rom);
+        e.set_word(f::kField42, static_cast<std::uint16_t>(head.x));
+        e.set_word(f::kField44, static_cast<std::uint16_t>(head.y));
+        return true;
+    }
+    if (op == 0x59) {  // $9088B3
+        const auto operand = [this](int at) { return rom.byte(bank | static_cast<std::uint16_t>(cur + at)); };
+        const auto offset = [&operand](int at) { return static_cast<std::int8_t>(operand(at)); };
+        const segments::Order order{operand(0), offset(1), operand(2), operand(3), {offset(4), offset(5)}};
+        skip(6);
+        return segments::send(slot, order);
+    }
+    // $908872 ($8FC997): the number of segments, then runs of a length and the picture for so many of them.
+    const std::size_t count = byte();
+    skip(1);
+    if (count == 0 || count > segments::kMaxSegments) return false;
+    segments::set_count(slot, count);
+    for (std::size_t n = 0; n < count;) {
+        int run = byte();
+        skip(1);
+        const std::uint32_t picture = static_cast<std::uint32_t>(word()) | static_cast<std::uint32_t>(word(2) & 0xFF)
+                                                                               << 16;
+        skip(3);
+        do segments::set_picture(slot, n++, picture);
+        while (n < count && --run != 0);
+    }
+    return true;
 }
 
 // $D08926 (Opcode $2E) und $D08953 ($2F): Klang aus der Tabelle $8C:8700; Figuren mit Tonsperre lesen den Operanden
@@ -420,7 +458,8 @@ AnimTick anim_tick(const SpriteRom& rom, ActorBlock& block, std::uint16_t entity
         vm.skip(1);
         const std::uint8_t code = op & ~kFinal;
         vm.last = (op & kFinal) != 0;
-        if (!vm.frame_op(code) && !vm.flow_op(code) && !vm.field_op(code) && !vm.air_op(code) && !vm.outside_op(code)) {
+        if (!vm.frame_op(code) && !vm.flow_op(code) && !vm.field_op(code) && !vm.air_op(code) && !vm.segment_op(code) &&
+            !vm.outside_op(code)) {
             tick.complete = false;
             tick.stopped_at = code;
             return tick;

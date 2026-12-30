@@ -19,6 +19,7 @@
 #include <sstream>
 #include <string>
 #include <vector>
+#include "core/format.h"
 
 #include "check.h"
 #include "core/bytes.h"
@@ -639,4 +640,21 @@ EVERMORE_TEST(sprite_actor_order) {
     Actor hidden = actor(100, 0, 0xC30100);
     hidden.visible = false;
     check(actor_draws(std::vector<Actor>{hidden}, ActorView{}).empty(), "unsichtbare Figur zeichnet nichts");
+}
+
+// $8FC801: drawing kind 4 shows the segments instead of the figure's own picture, each with its own place and order.
+EVERMORE_TEST(sprite_segments_replace_the_figure) {
+    Actor a;
+    a.x = 64;
+    a.y = 100;
+    a.body = 0xC30100;
+    a.draw_kind = kDrawSegments;
+    a.parts = {{0xCE0AAC, 8, {21, -27}}, {0xCE0D98, 1, {3, -9}}, {0xCE0D9F, -128, {0, 0}}};
+    const auto draws = actor_draws(std::vector<Actor>{a}, ActorView{});
+    check(draws.size() == 3 && draws[0].metasprite == 0xCE0AAC && draws[0].x == 85 && draws[0].y == 73 &&
+              draws[1].metasprite == 0xCE0D98 && draws[1].x == 67 && draws[1].y == 91 &&
+              draws[2].metasprite == 0xCE0D9F,
+          evermore::format("{} segments, the one with the highest order in front", draws.size()));
+    a.visible = false;
+    check(actor_draws(std::vector<Actor>{a}, ActorView{}).empty(), "a hidden figure shows no segments");
 }

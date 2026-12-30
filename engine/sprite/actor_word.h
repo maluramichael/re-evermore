@@ -52,7 +52,8 @@ enum class ActorWord : std::uint8_t {
     Behaviour = 0x78,       // Zustand der Gegnerlogik und des Begleiters
     BehaviourUntil = 0x7A,  // sein Ende im Bildtakt $0B19
     Partner = 0x80,
-    DrawKind = 0x82,  // 0 zeichnen, 2 nur Lage, 4 eigene Routine
+    DrawKind = 0x82,  // 0: its own picture, 2: only its place, 4: its segments
+    Segments = 0x86,  // slot of its segments (sprite/segments.h), 0 = none
     ScriptCall = 0x88,
     ScriptArg = 0x8A,
     Spawner = 0x8C,  // entry of the spawner list that made the figure, 0 = none; such a figure joins the chain at once

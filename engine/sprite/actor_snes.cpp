@@ -81,6 +81,17 @@ void add_nodes(const Actor& a, const Placement& p, const ActorView& v, std::vect
     nodes.push_back({draw_of(p.x, y, attr, a.body), p.key, static_cast<int>(nodes.size())});
 }
 
+// $8FC801: one picture per segment, sorted by the key of the figure plus its own order.
+void add_segments(const Actor& a, const Placement& p, std::vector<Node>& nodes) {
+    for (const segments::Segment& s : a.parts) {
+        const auto key = static_cast<std::uint16_t>(p.key + s.order);
+        if (static_cast<std::int16_t>(key) <= 0) continue;
+        nodes.push_back({draw_of(static_cast<std::uint16_t>(p.x + s.at.x), static_cast<std::uint16_t>(p.y + s.at.y),
+                                 p.attr, s.picture),
+                         key, static_cast<int>(nodes.size())});
+    }
+}
+
 // $90DBC1: ein Geschoss steht mit Priorität 3 in der Liste; der Schlüssel kommt von seinem Standpunkt.
 void add_shot(const ShotSprite& s, const ActorView& v, std::vector<Node>& nodes) {
     const int level = (s.level & 3) << kLevelShift;
@@ -109,8 +120,13 @@ std::vector<SpriteDraw> actor_draws(evermore::span<const Actor> actors, const Ac
                                     evermore::span<const ShotSprite> shots) {
     std::vector<Node> nodes;
     for (const Actor& a : actors) {
-        if (a.draw_kind != 0) continue;  // 2: nur Lage ($8FC6EF); 4: eigene Routine $8FC801, nicht nachgebaut
-        if (const auto p = place(a, view)) add_nodes(a, *p, view, nodes);
+        if (a.draw_kind != 0 && a.draw_kind != kDrawSegments) continue;  // 2: only its place ($8FC6EF)
+        const auto p = place(a, view);
+        if (!p) continue;
+        if (a.draw_kind == kDrawSegments)
+            add_segments(a, *p, nodes);
+        else
+            add_nodes(a, *p, view, nodes);
     }
     for (const ShotSprite& s : shots) add_shot(s, view, nodes);
     std::sort(nodes.begin(), nodes.end(), walked_before);

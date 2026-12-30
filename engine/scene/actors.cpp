@@ -12,6 +12,7 @@
 #include "sprite/actor_fields.h"
 #include "sprite/anim.h"
 #include "sprite/obj_palette_snes.h"
+#include "sprite/segments.h"
 
 namespace evermore {
 
@@ -34,17 +35,18 @@ constexpr std::uint16_t kPath6A = w(ActorWord::Attached1);
 constexpr std::uint16_t kPath6C = w(ActorWord::Attached2), kFollow98 = w(ActorWord::Attached3);
 constexpr std::uint16_t kPalRow = w(ActorWord::Palette), kAttr = w(ActorWord::Attributes);
 constexpr std::uint16_t kScript88 = w(ActorWord::ScriptCall);
-constexpr std::uint16_t kLink86 = 0x86;       // $8FC4B1: Zeiger auf ein Wort, das beim Entfernen 0 wird
+constexpr std::uint16_t kSegments = w(ActorWord::Segments);
 constexpr std::uint16_t kStateGone = 0x0008;  // $8FB2C4: besiegt, nur noch von Haltern gebraucht
 
 // ROM
 constexpr std::uint32_t kRecordBank = 0x8E0000;
-constexpr std::uint16_t kRamRecords = 0x2000;                     // Bank $8E darunter: WRAM-Spiegel
-constexpr std::uint16_t kRecordType = 0x03;                       // Steuerart im Werteblock (player.h)
-constexpr std::uint32_t kActionIndex = 0xC442D2;                  // Aktion -> Eintrag ($8CE53D)
-constexpr std::uint32_t kRowMask = 0x80A8A0;                      // Palettenzeile * 2 -> Bitmaske
-constexpr std::uint32_t kFxTypes = 0x90D9A9, kFxBank = 0x900000;  // Effektsatz je Typ ($90DCE3)
-constexpr std::uint16_t kFxLightning = 0xDB19;                    // Satz des Blitzes, Verteiler $0C -> $90DD49
+constexpr std::uint16_t kRamRecords = 0x2000;                      // Bank $8E darunter: WRAM-Spiegel
+constexpr std::uint16_t kRecordType = 0x03;                        // Steuerart im Werteblock (player.h)
+constexpr std::uint16_t kRecordTraits = 0x07, kTraitSegments = 1;  // the figure is a row of segments
+constexpr std::uint32_t kActionIndex = 0xC442D2;                   // Aktion -> Eintrag ($8CE53D)
+constexpr std::uint32_t kRowMask = 0x80A8A0;                       // Palettenzeile * 2 -> Bitmaske
+constexpr std::uint32_t kFxTypes = 0x90D9A9, kFxBank = 0x900000;   // Effektsatz je Typ ($90DCE3)
+constexpr std::uint16_t kFxLightning = 0xDB19;                     // Satz des Blitzes, Verteiler $0C -> $90DD49
 
 // Suchfolge der Palettenzeilen für Effekte ($90CDA3) und die freien Zeilen danach ($90CDD2).
 constexpr int kFxRowsSearch[] = {4, 5, 0, 1, 2};
@@ -294,9 +296,14 @@ void ActorEngine::show(Vm& vm, std::uint16_t e) {
     if (st & kStateNoScriptMove) return;
     if (!(st & 0x0070) && !visible_now(vm, e)) return;  // $8FC40F: wartet, bis sie eingeblendet wird
     const std::uint16_t rec = vm.r16(e + kRecord);
-    if (record_word(vm, rec, 0x07) & 1) return vm.fail("Figur mit Platz in $58AF ($8FC458) ohne Nachbau");
     vm.w16(kActiveCount, u16(vm.r16(kActiveCount) + 1));
     vm.w16(kWaitingCount, u16(vm.r16(kWaitingCount) - 1));
+    if (record_word(vm, rec, kRecordTraits) & kTraitSegments) {
+        const std::uint16_t slot = segments::take(vm.mem, e);
+        // $8FC46B: with all slots taken the figure stays hidden, but the two counts above have already moved.
+        if (slot == 0) return;
+        vm.w16(e + kSegments, slot);
+    }
     vm.w16(e + kState, u16(st ^ kStateActiveToggle));
     move_between(vm, e, kAnchorWaiting, kAnchorActive);
     for (const std::uint16_t f : {kSpeed, w(ActorWord::Behaviour), w(ActorWord::Body), u16(0x08), u16(0x0A)})
@@ -466,9 +473,9 @@ void ActorEngine::release(Vm& vm, std::uint16_t e) {
 void ActorEngine::deactivate(Vm& vm, std::uint16_t e) {
     vm.w16(kActiveCount, u16(vm.r16(kActiveCount) - 1));
     vm.w16(kWaitingCount, u16(vm.r16(kWaitingCount) + 1));
-    if (const std::uint16_t link = vm.r16(e + kLink86)) {
-        vm.w16(link, 0);
-        vm.w16(e + kLink86, 0);
+    if (const std::uint16_t slot = vm.r16(e + kSegments)) {
+        vm.w16(slot, 0);
+        vm.w16(e + kSegments, 0);
     }
     release_control(vm, e);  // +$6A
     for (const std::uint16_t f : {w(ActorWord::Behaviour), kSpeed, kHeight, kHeight2}) vm.w16(u16(e + f), 0);
@@ -635,7 +642,7 @@ std::vector<Actor> ActorEngine::actors(const Vm& vm) const {
     std::vector<Actor> out;
     const std::uint16_t prio = vm.r16(kPrioFlag);
     for (std::uint16_t e = vm.r16(kChain); e != 0 && out.size() < kNpcCount + 2u; e = vm.r16(e + kNext))
-        out.push_back(actor_from_bytes(vm.mem, e, prio));
+        out.push_back(actor_in_wram(vm.mem, e, prio));
     return out;
 }
 

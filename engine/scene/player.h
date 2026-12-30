@@ -30,6 +30,7 @@
 #include "scene/pad.h"
 #include "sprite/actor.h"
 #include "sprite/anim.h"
+#include "sprite/segments.h"
 #include "sprite/sprite_rom.h"
 #include "world/movement.h"
 #include "world/path.h"
@@ -217,6 +218,9 @@ private:
     bool launch(ActorBlock& owner, const AnimLaunch& shot) override;
     bool sound(std::uint16_t command) override;
     bool idle_timer() override;
+    evermore::span<std::uint8_t> segment_slot(std::uint16_t address) override {
+        return segments::slot_at(wram_, address);
+    }
     std::optional<std::uint16_t> flight_height() override { return r16(0x0E98); }
     bool sound_params(std::uint16_t value) override;
     std::optional<bool> end_on_ground(ActorBlock& block) override;

@@ -37,7 +37,7 @@ constexpr std::size_t kField42 = at(ActorWord::Field42), kField44 = at(ActorWord
 constexpr std::size_t kNext = at(ActorWord::Next);
 constexpr std::size_t kField68 = at(ActorWord::Talk), kField76 = at(ActorWord::Field76);
 constexpr std::size_t kPartner = at(ActorWord::Partner);
-constexpr std::size_t kDrawKind = at(ActorWord::DrawKind);
+constexpr std::size_t kDrawKind = at(ActorWord::DrawKind), kSegments = at(ActorWord::Segments);
 constexpr std::size_t kScriptCall = at(ActorWord::ScriptCall), kScriptArg = at(ActorWord::ScriptArg);
 
 }  // namespace evermore::actor_field

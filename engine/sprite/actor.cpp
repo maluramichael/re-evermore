@@ -73,13 +73,19 @@ Actor actor_from_bytes(evermore::span<const std::uint8_t> mem, std::size_t at, s
     return a;
 }
 
+Actor actor_in_wram(evermore::span<const std::uint8_t> wram, std::size_t at, std::uint16_t prio_flag) {
+    Actor a = actor_from_bytes(wram, at, prio_flag);
+    if (a.draw_kind == kDrawSegments) a.parts = segments::segments_at(wram, peek_u16(wram, at + f::kSegments));
+    return a;
+}
+
 std::vector<Actor> actors_from_wram(evermore::span<const std::uint8_t> wram) {
     require_bytes(wram, 0, kWramSize);
     const std::uint16_t prio_flag = peek_u16(wram, kWramPrioFlag);
     std::vector<Actor> out;
     for (std::size_t e = peek_u16(wram, kWramActorHead); e != 0; e = peek_u16(wram, e + f::kNext)) {
         if (out.size() == kMaxActors) throw std::runtime_error("Figurenkette $7E3DDF länger als 256 Figuren");
-        out.push_back(actor_from_bytes(wram, e, prio_flag));
+        out.push_back(actor_in_wram(wram, e, prio_flag));
     }
     return out;
 }

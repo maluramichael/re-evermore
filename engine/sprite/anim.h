@@ -11,6 +11,7 @@
 #include <cstdint>
 #include <optional>
 #include <string>
+#include "core/span.h"
 
 #include "sprite/actor.h"
 #include "sprite/actor_word.h"
@@ -79,6 +80,8 @@ public:
     virtual bool launch(ActorBlock& /*owner*/, const AnimLaunch& /*shot*/) { return false; }    // $4C ($90DCC7)
     virtual bool sound(std::uint16_t /*command*/) { return false; }                             // $2E ($8C8662)
     virtual std::optional<std::uint16_t> flight_height() { return std::nullopt; }               // $0E98, for $44
+    // The slot of a figure's segments ($57 to $59), empty without one.
+    virtual evermore::span<std::uint8_t> segment_slot(std::uint16_t /*address*/) { return {}; }
     virtual bool idle_timer() { return false; }  // $51 ($8FB23E): Zeitgeber $1466 aus dem Zufall
     // $3F, $40 ($9088C1, $9088F8): Kommando $30 mit value, die Parameter des nächsten Klangs.
     virtual bool sound_params(std::uint16_t /*value*/) { return false; }

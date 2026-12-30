@@ -23,6 +23,7 @@
 #include "scene/script_map.h"
 #include "script/memory.h"
 #include "script/vm.h"
+#include "sprite/segments.h"
 #include "support.h"
 
 using namespace evermore;
@@ -273,4 +274,36 @@ EVERMORE_TEST_DATA(field_play_state_bit_15_makes_a_spawner) {
     check(s.entry(0, 0x0A) == 0x100 && s.entry(0, 0x0C) == 2 && s.entry(0, 0x0E) == 0xC8,
           "waiting time, number of figures and leash as a script has set them");
     check(s.vm.r16(actors::kWaiting) == 0 && s.vm.r16(actors::kLastNpc) == 0x1234, "no figure made");
+}
+
+// Enemy type $0A, the tar skull: bit 0 in +$07 of its record asks for a slot for its segments ($8FC458). There are ten.
+EVERMORE_TEST_DATA(field_play_tar_skull_takes_a_slot) {
+    const auto rom = evermore::test::load_europe_rom(rom_dir);
+    if (rom.empty()) return skip("no Europe ROM in " + rom_dir);
+    constexpr std::uint16_t kSegments = static_cast<std::uint16_t>(ActorWord::Segments);
+    constexpr std::uint16_t kState = static_cast<std::uint16_t>(ActorWord::State);
+    constexpr std::uint16_t kInView = 0x0100;
+    constexpr int kSlots = (segments::kSlotEnd - segments::kSlotFirst) / segments::kSlotSize;
+    SpawnScript s(rom, {0xBA, 0x0A, 10, 10, 0xBA, 0x0A, 12, 10, 0x00});
+    s.vm.w16(actors::kActiveLimit, 0x20);
+    s.vm.w16(segments::kSlotFirst + 2, 0x5555);
+    s.run();
+    const std::uint16_t second = s.vm.r16(actors::kLastNpc), first = s.vm.r16(segments::kSlotFirst);
+    constexpr std::uint16_t kSecondSlot = segments::kSlotFirst + segments::kSlotSize;
+    check(s.vm.error.empty() && first != 0 && first != second, "two figures made: " + s.vm.error);
+    check((s.vm.r16(first + kState) & kInView) != 0 && s.vm.r16(first + kSegments) == segments::kSlotFirst &&
+              s.vm.r16(kSecondSlot) == second && s.vm.r16(second + kSegments) == kSecondSlot,
+          "both are in view, each with a slot of its own");
+    check(s.vm.r16(segments::kSlotFirst + 2) == 0, "a new slot is empty");
+    s.engine.release(s.vm, first);
+    check(s.vm.r16(segments::kSlotFirst) == 0 && s.vm.r16(first + kSegments) == 0, "a removed figure frees its slot");
+
+    SpawnScript full(rom, {0xBA, 0x0A, 10, 10, 0x00});
+    full.vm.w16(actors::kActiveLimit, 0x20);
+    for (int n = 0; n < kSlots; ++n) full.vm.w16(segments::kSlotFirst + n * segments::kSlotSize, 0x1234);
+    full.run();
+    const std::uint16_t hidden = full.vm.r16(actors::kLastNpc);
+    check(full.vm.error.empty() && hidden != 0 && (full.vm.r16(hidden + kState) & kInView) == 0 &&
+              full.vm.r16(actors::kWaiting) == hidden,
+          "with all ten taken the figure waits unseen: " + full.vm.error);
 }

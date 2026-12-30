@@ -9,7 +9,11 @@
 #include <vector>
 #include "core/span.h"
 
+#include "sprite/segments.h"
+
 namespace evermore {
+
+constexpr std::uint16_t kDrawSegments = 4;
 
 struct Actor {
     std::uint16_t x = 0, y = 0;  // Kartenpixel
@@ -24,8 +28,9 @@ struct Actor {
     bool chunk_palette = true;  // keine eigene Palette: die Stücke bringen ihre mit
     std::uint8_t palette = 0;   // OBJ-Palette 0 bis 7
     bool flip_x = false, flip_y = false;
-    std::uint16_t other_attributes = 0;  // übrige Bits des Attributworts der Figur, unverändert weitergereicht
-    std::uint16_t draw_kind = 0;         // 0 zeichnen, 2 nur Lage, 4 eigene Zeichenroutine $8FC801 (fehlt)
+    std::uint16_t other_attributes = 0;    // übrige Bits des Attributworts der Figur, unverändert weitergereicht
+    std::uint16_t draw_kind = 0;           // 0: its own picture, 2: only its place, kDrawSegments: its segments
+    std::vector<segments::Segment> parts;  // its segments, from the head on
 };
 
 // Bezug: Kamera, Scrollart des Raums (bei 2 folgen Figuren der Ebene 0 der BG1-Lage) und die Höhe, ab der der
@@ -50,6 +55,8 @@ struct ShotSprite {
 // Figur aus einem Figurenblock ab Versatz at (WRAM-Abzug oder einzelner Block); prio_flag ist $7E23C1. Wirft, wenn
 // der Block nicht ganz in mem liegt (Einstieg aus einem Abzug).
 Actor actor_from_bytes(evermore::span<const std::uint8_t> mem, std::size_t at, std::uint16_t prio_flag);
+// The same for the figure at address at of a whole WRAM image, with its segments.
+Actor actor_in_wram(evermore::span<const std::uint8_t> wram, std::size_t at, std::uint16_t prio_flag);
 // Figurenkette und Bezug aus einem WRAM-Abzug (128 KB, $7E0000 bei 0); wirft bei zu kurzem Abzug oder einer Kette
 // über 256 Figuren.
 std::vector<Actor> actors_from_wram(evermore::span<const std::uint8_t> wram);
