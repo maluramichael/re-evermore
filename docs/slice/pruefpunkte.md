@@ -1,6 +1,6 @@
 # Prüfpunkte
 
-Die Tabelle hat 133 Prüfpunkte: 1 bis 123 aus dem Lauf vom 06.12.2026 (Runde 2) vom Einschalten bis zu den ersten Schritten im Dschungel (Frame 27328, gut 9 Minuten Spielzeit), 124 bis 133 aus einem späteren Lauf bis vor den Hinterhalt auf Karte 92. Die Prüfpunkte 134 bis 152 stehen nicht in der Tabelle ([hinterhalt.md](hinterhalt.md), [speichern-laden.md](speichern-laden.md)). Die Namen der Szenen stammen aus dem Lauf: Texte stehen so, wie sie im Bild zu lesen sind. "Karte" ist `$0ADB`, "Lied" `$0E4D`, "BG-Modus" die unteren 3 Bit von `$2105` am Bildanfang. Frame-Angaben gelten für genau diese Eingaben.
+Die Tabelle hat 166 Prüfpunkte: 1 bis 123 aus dem Lauf vom 06.12.2026 (Runde 2) vom Einschalten bis zu den ersten Schritten im Dschungel (Frame 27328, gut 9 Minuten Spielzeit), 124 bis 133 aus einem späteren Lauf bis vor den Hinterhalt auf Karte 92, 153 bis 185 aus einem Lauf ab Prüfpunkt 152 durch das Dorf ([dorf.md](dorf.md)). Die Prüfpunkte 134 bis 152 stehen nicht in der Tabelle ([hinterhalt.md](hinterhalt.md), [speichern-laden.md](speichern-laden.md)). Die Namen der Szenen stammen aus dem Lauf: Texte stehen so, wie sie im Bild zu lesen sind. "Karte" ist `$0ADB`, "Lied" `$0E4D`, "BG-Modus" die unteren 3 Bit von `$2105` am Bildanfang. Frame-Angaben gelten für genau diese Eingaben.
 
 Prüfpunkte am besten über den Namen ansprechen: die Nummern verschieben sich, sobald ein Prüfpunkt eingefügt wird (in Runde 2 haben sich nur die Nummern ab 74 und die Namen `vorspann-podunk-totale`, `vorspann-blitz`, `vorspann-30-jahre`, `vorspann-eingang-offen`, `vorspann-teleport-blitz`, `vorspann-ankunft` geändert; Frames bis Prüfpunkt 73 sind gleich geblieben). Die Namen sind ASCII-Bezeichner für Ordner und vermeiden deshalb Wörter mit Umlaut oder ß. Ab 100 sind die Nummern dreistellig; `soe.slice` sortiert numerisch.
 
@@ -139,6 +139,39 @@ Prüfpunkte am besten über den Namen ansprechen: die Nummern verschieben sich, 
 | `131-raptor-szene` | 28803 | 61 | 92 | 9 | 1 | `0F` | Junge und Hund sind hereingelaufen |
 | `132-raptor-kontrolle` | 28952 | 149 | 92 | 9 | 1 | `0F` | Skriptliste leer, der Spieler steuert |
 | `133-raptor-schritte` | 28979 | 27 | 92 | 9 | 1 | `0F` | Junge bei (232, 321), vor dem Hinterhalt (Auslöser y 240 bis 255) |
+| `153-village-talons` | 51624 | 1099 | 81 | 6 | 1 | `0F` | "Found 30 talons": the right gourd of the hut at (656, 384) |
+| `154-inn` | 52194 | 570 | 81 | 6 | 1 | `0F` | map 81, the inn, the innkeeper at the left |
+| `155-inn-welcome` | 52411 | 217 | 81 | 6 | 1 | `0F` | "Hello, friend. Welcome to my inn." |
+| `156-inn-purse-open` | 52542 | 131 | 81 | 6 | 1 | `0F` | "Would you like to rest for 10 talons?", pointer on "Sure.", purse window open with 30 |
+| `157-inn-purse-paid` | 52565 | 23 | 81 | 6 | 1 | `0F` | text box gone, purse window with 20, the boy walks to the bed |
+| `158-inn-purse-closed` | 52797 | 232 | 81 | 27 | 1 | `0F` | purse window closed, boy and dog in bed |
+| `159-inn-rested` | 53480 | 683 | 81 | 6 | 1 | `0F` | "I hope you had a good rest." |
+| `160-inn-save-question` | 53633 | 153 | 81 | 6 | 1 | `0F` | "Would you like for me to record your progress?", pointer on "OK." |
+| `161-inn-control` | 53819 | 186 | 81 | 6 | 1 | `0F` | the player has control again, nothing saved |
+| `162-inn-nectar` | 53971 | 152 | 81 | 6 | 1 | `0F` | "Found some Nectar": the left pot of the inn |
+| `163-shop` | 54866 | 895 | 81 | 6 | 1 | `0F` | map 81, the item shop, the shopkeeper at the left |
+| `164-shop-welcome` | 55211 | 345 | 81 | 6 | 1 | `0F` | "Hello, traveler. I'm the source for goods in this village." |
+| `165-shop-question` | 55364 | 153 | 81 | 6 | 1 | `0F` | "What can I do for you?", pointer on "Buy items." |
+| `166-shop-buy-ring` | 55517 | 153 | 81 | 6 | 1 | `0F` | buy ring open: Petals x0, 15, purse 20 |
+| `167-shop-buy-ring-turned` | 55580 | 63 | 81 | 6 | 1 | `0F` | after one turn of the ring: Pixie Dust x0, 150 |
+| `168-shop-buy-marked` | 55695 | 115 | 81 | 6 | 1 | `0F` | back on Petals, the item is marked, nothing bought yet |
+| `169-shop-bought` | 55758 | 63 | 81 | 6 | 1 | `0F` | one Petal bought: Petals x1, purse 5, the ring stays open |
+| `170-shop-too-poor` | 56013 | 255 | 81 | 6 | 1 | `0F` | "I'm sorry. You don't have enough talons to purchase that item." |
+| `171-shop-buy-ring-again` | 56166 | 153 | 81 | 6 | 1 | `0F` | the buy ring is open again |
+| `172-shop-buy-closed` | 56240 | 74 | 81 | 6 | 1 | `0F` | ring closed, the talk is over |
+| `173-shop-question-sell` | 56588 | 348 | 81 | 6 | 1 | `0F` | "What can I do for you?", pointer on "Sell items." |
+| `174-shop-sell-ring` | 56741 | 153 | 81 | 6 | 1 | `0F` | sell ring open: Petals x1, 7, purse 5 |
+| `175-shop-sell-ring-turned` | 56804 | 63 | 81 | 6 | 1 | `0F` | after one turn of the ring: Nectar x1, 10 |
+| `176-shop-sold` | 56919 | 115 | 81 | 6 | 1 | `0F` | the Nectar sold: purse 15, only the Petals left in the ring |
+| `177-shop-sell-closed` | 56993 | 74 | 81 | 6 | 1 | `0F` | ring closed, the talk is over |
+| `178-shop-left` | 57188 | 195 | 37 | 6 | 1 | `0F` | map 37 in front of the shop, 15 talons and one Petal |
+| `179-jungle` | 58023 | 835 | 56 | 9 | 1 | `0F` | map 56 at its north entry |
+| `180-jungle-hit` | 58526 | 503 | 56 | 9 | 1 | `0F` | a plant has bitten the boy: 21 of 30 HP, the dog has killed it |
+| `181-item-ring-weapon` | 58769 | 243 | 56 | 9 | 1 | `0F` | ring open on the weapons: Bone Crusher |
+| `182-item-ring` | 58832 | 63 | 56 | 9 | 1 | `0F` | ring open on items: Petals x1 |
+| `183-item-target` | 58915 | 83 | 56 | 9 | 1 | `0F` | "Boy", pointer above the boy |
+| `184-item-effect` | 59038 | 123 | 56 | 9 | 1 | `0F` | the Petal at work: the boy is blue, a ring around him |
+| `185-item-used` | 59210 | 172 | 56 | 9 | 1 | `0F` | 30 of 30 HP, the number "40" below the boy |
 
 Die Prüfpunkte 124 bis 133 stammen aus einem Lauf ab dem Spielstand von Prüfpunkt 123 (`soe.slice --from dschungel-schritte-2`). Weil jeder `--from`-Lauf `trace.csv` neu schreibt, liegt er in einem eigenen Ordner und seine Ablage unter `.local/oracle/s11/` (Prüfpunkte, `trace.csv`, `hits.csv`); der Ablauftest hängt sie an. Ein ganzer Lauf ab dem Einschalten legt alle Prüfpunkte direkt in `.local/oracle/`.
 

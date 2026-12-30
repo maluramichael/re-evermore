@@ -2,7 +2,7 @@
 
 Das Orakel ist der Maßstab für Slice 1 (`docs/plan.md`, Schritt S0): ein Mesen2-Lauf ab dem Einschalten mit festen, frame-genauen Eingaben, der an benannten Prüfpunkten den kompletten Zustand der Maschine ablegt. Jeder Schritt S1 bis S11 gilt als fertig, wenn Bild und Zustand am Prüfpunkt gleich dem Orakel sind.
 
-- Lua-Skript mit den Eingaben: `secret-of-evermore-re/tools/mesen/slice_oracle.lua` (Liste `STEPS` am Ende; bis Prüfpunkt `152-unterricht-kontrolle`, dem Ende des Alchemie-Unterrichts)
+- Lua-Skript mit den Eingaben: `secret-of-evermore-re/tools/mesen/slice_oracle.lua` (Liste `STEPS` am Ende; bis Prüfpunkt `185-item-used`, dem Heilen nach Gasthaus und Laden im Dorf)
 - Treiber: `secret-of-evermore-re/soe/slice.py`
 - Ablage: `re-evermore/.local/oracle/` (nicht im Repo, enthält Spieldaten)
 
@@ -21,5 +21,6 @@ Das Orakel ist der Maßstab für Slice 1 (`docs/plan.md`, Schritt S0): ein Mesen
 | [fundstellen.md](slice/fundstellen.md) | Finds on the ground | ingredients and gourds, B in front of the spot |
 | [hinterhalt.md](slice/hinterhalt.md) | Der Hinterhalt | Raptoren auf Karte 92 |
 | [speichern-laden.md](slice/speichern-laden.md) | Speicherpunkt und Hund, Laden | Speicherpunkt im Dorf, Hundename, Laden |
+| [dorf.md](slice/dorf.md) | The village: inn, shop, healing item | purse window, buying, selling, too little money, one Petal used |
 | [karten-lieder.md](slice/karten-lieder.md) | Was der Slice braucht | Karten, Lieder, Skriptadressen, Grafik |
 | [geprueft-offen.md](slice/geprueft-offen.md) | Geprüft, Offen | was am Orakel belegt ist, was fehlt |
