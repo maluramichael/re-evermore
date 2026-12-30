@@ -4,6 +4,9 @@
 #include <array>
 
 #include "core/format.h"
+#include "menu/ring_lists.h"
+#include "scene/charge_glow.h"
+#include "scene/field_ring.h"
 #include "scene/figure_ram.h"
 #include "scene/numbers.h"
 #include "scene/party.h"
@@ -25,19 +28,15 @@ constexpr std::uint16_t kAnimationDone = 0x0002;
 
 constexpr std::uint32_t kScriptBank = 0x910000, kScripts = 0x9180A6, kPaletteBank = 0x900000, kSoundTable = 0x8C8700;
 constexpr std::uint32_t kItemModes = 0xC500EA, kItemScripts = 0xC500F8, kItemAmounts = 0xC50106;
-constexpr std::uint16_t kItemCounts = 0x2315;
 
 constexpr std::uint8_t kDark = 5;  // at this brightness and below nothing is waited for any more
-constexpr std::uint16_t kRingRequest = 0x05A9, kRingBlocked = 0x0001;
+constexpr std::uint16_t kRingBlocked = 0x0001;
 constexpr std::uint16_t kHeld = 0x1000, kUntouchable = 0x0100, kBusy = 0x0100;  // +$10, +$14, +$16
 constexpr std::uint16_t kHealColor = 0x7E80, kMostHealed = 999, kBiscuitHp = 100;
 constexpr std::uint16_t kStrongerHealing = 0x2262, kStrongerBit = 0x0008;
-constexpr std::uint16_t kGlowPaused = 0x0B4B, kStatusFlags = 0x9A, kStatusSlots = 0x46;
+constexpr std::uint16_t kStatusFlags = 0x9A, kStatusSlots = 0x46;
 constexpr std::uint32_t kStatusTable = 0x91AE15;
 
-// Color cycles: first color, colors in front, colors behind, speed, counter; one byte per slot each.
-constexpr std::uint16_t kCycleFirst = 0x1374, kCycleA = 0x1394, kCycleB = 0x13B4, kCycleSpeed = 0x13D4,
-                        kCycleCounter = 0x13F4;
 constexpr std::size_t kObjCycles = 16;
 constexpr std::uint16_t kBlendOn = 0x150E, kBlendAmount = 0x1510, kBlendEnd = 0x1512, kBlendStep = 0x1514;
 constexpr std::uint16_t kBlendTargets = 0x65D1;  // a long pointer in four bytes per palette row
@@ -123,8 +122,11 @@ private:
         set(kAnimation, get(kAnimation) & ~kAnimationDone);
     }
 
-    // One command; true: the next one follows in this pass.
+    // One command; true: the next one follows in this pass. Its parts give nothing for a command of another part.
     bool command();
+    std::optional<bool> slot_command(std::uint16_t code);
+    std::optional<bool> color_command(std::uint16_t code);
+    std::optional<bool> figure_command(std::uint16_t code);
     bool play_animation();
     bool wait();
     bool heal();
@@ -145,7 +147,17 @@ private:
 };
 
 bool SlotRun::command() {
-    const std::uint16_t code = operand(0), p = operand(1);
+    const std::uint16_t code = operand(0);
+    std::optional<bool> more = slot_command(code);
+    if (!more) more = color_command(code);
+    if (!more) more = figure_command(code);
+    if (!more) stop(evermore::format("effect command ${:02X} ($918000)", code));
+    return more.value_or(false);
+}
+
+// The slot itself: animation, waiting, sound, particles.
+std::optional<bool> SlotRun::slot_command(std::uint16_t code) {
+    const std::uint16_t p = operand(1);
     switch (code) {
         case 0x00:  // $919B8B
             start_animation(p);
@@ -167,6 +179,39 @@ bool SlotRun::command() {
             for (std::uint16_t at = kWait; at <= kCount; at = u16(at + 2)) set(at, 0);
             next(0);
             return true;
+        case 0x20:
+            return play_animation();
+        case 0x22:  // $919B5C
+            set(kCursor, 0);
+            return false;
+        case 0x28:
+            return wait();
+        case 0x34:  // $9199D8: one pass goes by in any case
+            if (!(vm_.r16(u16(get(kCaster) + w(ActorWord::Speed))) & kBusy)) next(0);
+            return false;
+        case 0x36:  // $9199EC
+            if (const std::uint16_t command = vm_.rom16(kSoundTable + p); !(command & 0x8000))
+                out_.sounds.push_back(command);
+            next(1);
+            return true;
+        case 0x3E: {  // $919C1A: any word from the slot on. The Dog Biscuit writes 0 to slot + $15CE; assumption: meant
+                      // was the counter $15CE itself.
+            const std::uint16_t value = operand(2);
+            next(2);
+            vm_.w16(u16(slot_ + p), value);
+            return true;
+        }
+        case 0x60:
+            return draw_particles();
+        default:
+            return std::nullopt;
+    }
+}
+
+// Palettes, color cycles and the glow that must not touch them.
+std::optional<bool> SlotRun::color_command(std::uint16_t code) {
+    const std::uint16_t p = operand(1);
+    switch (code) {
         case 0x12:  // $91C4C5
             actors_.share_palette_row(vm_, 2, p);
             set(kAttributes, 4);
@@ -192,37 +237,6 @@ bool SlotRun::command() {
             start_blend();
             next(4);
             return false;
-        case 0x20:
-            return play_animation();
-        case 0x22:  // $919B5C
-            set(kCursor, 0);
-            return false;
-        case 0x28:
-            return wait();
-        case 0x2C:  // $919E48
-        case 0x2E:
-            for_each_target([&](std::uint16_t f) { change(f, ActorWord::State, kHeld, code == 0x2C ? kHeld : 0); });
-            next(0);
-            return true;
-        case 0x34:  // $9199D8: one pass goes by in any case
-            if (!(vm_.r16(u16(get(kCaster) + w(ActorWord::Speed))) & kBusy)) next(0);
-            return false;
-        case 0x36:  // $9199EC
-            if (const std::uint16_t command = vm_.rom16(kSoundTable + p); !(command & 0x8000))
-                out_.sounds.push_back(command);
-            next(1);
-            return true;
-        case 0x3C:  // $91ACB8
-            for_each_target([this](std::uint16_t f) { remove_status_effects(vm_, f); });
-            next(1);
-            return true;
-        case 0x3E: {  // $919C1A: any word from the slot on. The Dog Biscuit writes 0 to slot + $15CE; assumption: meant
-                      // was the counter $15CE itself.
-            const std::uint16_t value = operand(2);
-            next(2);
-            vm_.w16(u16(slot_ + p), value);
-            return true;
-        }
         case 0x42:  // $91AC38
             pause_glow();
             next(0);
@@ -230,6 +244,23 @@ bool SlotRun::command() {
         case 0x44:  // $91AC64
             resume_glow();
             next(0);
+            return true;
+        default:
+            return std::nullopt;
+    }
+}
+
+// What happens to the targets.
+std::optional<bool> SlotRun::figure_command(std::uint16_t code) {
+    switch (code) {
+        case 0x2C:  // $919E48
+        case 0x2E:
+            for_each_target([&](std::uint16_t f) { change(f, ActorWord::State, kHeld, code == 0x2C ? kHeld : 0); });
+            next(0);
+            return true;
+        case 0x3C:  // $91ACB8
+            for_each_target([this](std::uint16_t f) { remove_status_effects(vm_, f); });
+            next(1);
             return true;
         case 0x48:  // $919E66
             clear_damage();
@@ -239,8 +270,6 @@ bool SlotRun::command() {
             for_each_target([this](std::uint16_t f) { change(f, ActorWord::Flags14, 0xF000, 0); });
             next(0);
             return true;
-        case 0x60:
-            return draw_particles();
         case 0x76:  // $91A048: the boy cannot open a ring
         case 0x78:  // $91A060
             if (get(kCaster) == script::kBoyEntity)
@@ -255,8 +284,7 @@ bool SlotRun::command() {
             next(0);
             return true;
         default:
-            stop(evermore::format("effect command ${:02X} ($918000)", code));
-            return false;
+            return std::nullopt;
     }
 }
 
@@ -382,8 +410,9 @@ void store_cycles(Vm& vm, const Cycles& cycles) {
 void SlotRun::cycle_colors() {
     Cycles cycles = load_cycles(vm_);
     const int place = static_cast<int>(kObjCycles) + (get(kAttributes) & 0x0E);
-    register_cycle_at(cycles, place, static_cast<std::uint8_t>(place * 8 + operand(1)),
-                      static_cast<std::int8_t>(operand(3)), static_cast<std::uint8_t>(operand(2)));
+    register_cycle_at(cycles, place,
+                      {static_cast<std::uint8_t>(place * 8 + operand(1)), 0, static_cast<std::uint8_t>(operand(2)), 0,
+                       static_cast<std::int8_t>(operand(3))});
     store_cycles(vm_, cycles);
 }
 
@@ -410,7 +439,7 @@ void SlotRun::clear_damage() {
 }
 
 void SlotRun::pause_glow() {
-    vm_.w16(kGlowPaused, 1);
+    vm_.w16(kChargeGlowPaused, 1);
     for_each_target([this](std::uint16_t f) {
         if (f == script::kBoyEntity || f == script::kDogEntity) vm_.w16(u16(f + kStatusFlags), 0);
     });
@@ -418,7 +447,7 @@ void SlotRun::pause_glow() {
 
 // +$9A of boy and dog again from their status effects.
 void SlotRun::resume_glow() {
-    vm_.w16(kGlowPaused, 0);
+    vm_.w16(kChargeGlowPaused, 0);
     for (const std::uint16_t f : {script::kBoyEntity, script::kDogEntity}) {
         std::uint16_t flags = 0;
         for (int i = 0; i < 4; ++i) {
@@ -511,8 +540,10 @@ std::uint16_t free_effect_slot(Bytes wram) {
     return 0;
 }
 
-void start_item_effect(Vm& vm, const ItemUse& use, std::uint16_t slot, std::uint16_t caster, std::uint16_t target) {
-    --vm.mem[kItemCounts + use.item];
+void start_item_effect(Vm& vm, const ItemUse& use, std::uint16_t caster, std::uint16_t target) {
+    const std::uint16_t slot = free_effect_slot(vm.mem);
+    if (slot == 0) return;
+    --vm.mem[menu::kItemCounts + use.item];
     vm.w16(u16(slot + kList), target);
     vm.w16(u16(slot + kList + 2), 0);
     vm.w16(u16(slot + kAmount), use.amount);

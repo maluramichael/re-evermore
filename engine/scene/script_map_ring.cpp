@@ -65,7 +65,10 @@ void ScriptMap::ring_frame(const menu::RingStep& step) {
     if (step.outcome == menu::RingOutcome::Buy || step.outcome == menu::RingOutcome::Sell)
         script::show_purse(vm_, *this);
     if (!ring_->active()) return close_ring();
-    if (step.outcome == menu::RingOutcome::Targeting) return start_target();
+    if (step.outcome == menu::RingOutcome::Targeting) {
+        item_.reset();
+        return start_target(FieldTarget::kFightMode, vm_.r16(FieldTarget::kLastTarget));
+    }
     if (step.outcome == menu::RingOutcome::UseItem) return start_item_target(step.parameter);
     if (step.icons_loaded) ring_out_.load_palettes(*ring_, out_);
     if (step.window_opened) open_ring_title();
@@ -93,21 +96,16 @@ void ScriptMap::standing_frame(evermore::span<const SpriteDraw> draws, bool comp
     out_.figures().compose(vm_.mem, view, Field::kAnimChangesPerTick, draws, {});  // ohne Geschosse
 }
 
-// $8E917A: statt Ring und Cursor steht der Zielpfeil, die Titelzeile nennt das Ziel.
-void ScriptMap::start_target() {
-    item_.reset();
-    open_target(FieldTarget::kFightMode, vm_.r16(FieldTarget::kLastTarget));
-}
-
 // $8E8CA7: the selection starts at the figure that opened the ring. Without a free effect slot the ring goes on.
 void ScriptMap::start_item_target(std::uint16_t item) {
     item_ = item_use(rom_, item);
     if (!item_) actors_.figure_pass().note(evermore::format("item {} from the ring: effect not built ($8EA873)", item));
     if (!item_ || free_effect_slot(vm_.mem) == 0) return ring_frame(ring_->resume(vm_.mem));
-    open_target(item_->target_mode, vm_.r16(kRequestFigure));
+    start_target(item_->target_mode, vm_.r16(kRequestFigure));
 }
 
-void ScriptMap::open_target(std::uint16_t mode, std::uint16_t first) {
+// $8E917A: statt Ring und Cursor steht der Zielpfeil, die Titelzeile nennt das Ziel.
+void ScriptMap::start_target(std::uint16_t mode, std::uint16_t first) {
     target_.emplace(rom_);
     out_.load_obj_palette(FieldTarget::kPaletteRow, FieldTarget::kPalette);
     if (target_->start(vm_.mem, mode, first)) return show_target(true);
@@ -120,7 +118,7 @@ void ScriptMap::target_frame() {
     if (step.result == FieldTarget::Result::None) return show_target(step.changed);
     const bool cancelled = step.result == FieldTarget::Result::Cancelled;
     if (!cancelled && item_)
-        start_item_effect(vm_, *item_, free_effect_slot(vm_.mem), vm_.r16(kRequestFigure), target_->target());
+        start_item_effect(vm_, *item_, vm_.r16(kRequestFigure), target_->target());
     else if (!cancelled)
         target_->remember_for_fight(vm_.mem);
     target_.reset();

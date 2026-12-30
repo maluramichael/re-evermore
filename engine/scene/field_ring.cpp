@@ -17,7 +17,6 @@ using menu::RingKeys;
 using menu::RingOutcome;
 using menu::RingOwner;
 
-constexpr std::size_t kRequest = 0x05A9;
 constexpr std::uint16_t kRequestBoy = 0x0002, kRequestDog = 0x0004, kRequestBlocked = 0x0001, kRingRan = 0x8000;
 constexpr std::uint8_t kMinBrightness = 8;
 constexpr std::size_t kRingFigureWord = 0x143C;
@@ -113,19 +112,19 @@ std::uint16_t buy(evermore::span<std::uint8_t> wram, const Purchase& goods, std:
 void FieldRing::request(evermore::span<std::uint8_t> wram, std::uint16_t figure) {
     write_word(wram, kRequestFigure, figure);
     const std::uint16_t bit = figure == actors::kDog ? kRequestDog : kRequestBoy;
-    write_word(wram, kRequest, static_cast<std::uint16_t>(word(wram, kRequest) | bit));
+    write_word(wram, kRingRequest, static_cast<std::uint16_t>(word(wram, kRingRequest) | bit));
 }
 
 bool FieldRing::requested(Bytes wram) {
-    return (word(wram, kRequest) & (kRequestBoy | kRequestDog)) != 0;
+    return (word(wram, kRingRequest) & (kRequestBoy | kRequestDog)) != 0;
 }
 
 std::optional<RingOwner> FieldRing::take_request(evermore::span<std::uint8_t> wram) {
-    const std::uint16_t request = word(wram, kRequest);
+    const std::uint16_t request = word(wram, kRingRequest);
     const std::uint16_t bit = (request & kRequestBoy) ? kRequestBoy : request & kRequestDog;
     if (bit == 0) return std::nullopt;
     const RingOwner owner = bit == kRequestBoy ? RingOwner::Boy : RingOwner::Dog;
-    write_word(wram, kRequest, static_cast<std::uint16_t>(request & ~bit));
+    write_word(wram, kRingRequest, static_cast<std::uint16_t>(request & ~bit));
     write_word(wram, kRequestFigure, owner == RingOwner::Boy ? actors::kBoy : actors::kDog);
     const std::uint8_t brightness = script::kBrightness < wram.size() ? wram[script::kBrightness] : 0;
     // Während einer Blende ist die Taste verloren: die Spielerroutine hat sie schon abgeholt.
@@ -137,7 +136,7 @@ std::optional<RingOwner> FieldRing::take_request(evermore::span<std::uint8_t> wr
 menu::RingStep FieldRing::open(RingOwner owner, evermore::span<std::uint8_t> wram, std::uint16_t held) {
     store_pad_latch(wram, read_pad_latch(wram, held));
     gray_monsters(wram);
-    write_word(wram, kRequest, static_cast<std::uint16_t>(word(wram, kRequest) | kRingRan));
+    write_word(wram, kRingRequest, static_cast<std::uint16_t>(word(wram, kRingRequest) | kRingRan));
     // Die gemerkte Ringart steht im Figurenblock (+$90), auch nach Übergaben und Abzügen.
     ring_.remember(RingOwner::Boy, word(wram, actors::kBoy + kRememberedRing) / 2);
     ring_.remember(RingOwner::Dog, word(wram, actors::kDog + kRememberedRing) / 2);
@@ -168,19 +167,19 @@ menu::RingStep FieldRing::open_shop(evermore::span<std::uint8_t> wram, std::uint
     selling_ = sell;
     write_word(wram, kRequestFigure, keeper);
     const std::uint16_t bits = sell ? kSoldOut | kNothingToSell | kWorn : kTooPoor | kNoRoom;
-    write_word(wram, kRequest, static_cast<std::uint16_t>(word(wram, kRequest) & ~bits));
+    write_word(wram, kRingRequest, static_cast<std::uint16_t>(word(wram, kRingRequest) & ~bits));
     const menu::RingPoint feet{word(wram, keeper + actors::w(ActorWord::X)),
                                word(wram, keeper + actors::w(ActorWord::Y))};
     const menu::ShopList shop = menu::read_shop_list(wram);
     if (!sell) return after(ring_.open_buy(shop, feet), wram);
     const menu::RingStep step = after(ring_.open_sell(shop, menu::read_ring_inventory(*tables_, wram), feet), wram);
     // $8E9EDB: a ring for the shop, but nothing in it. The original writes the whole word.
-    if (!ring_.active() && menu::RingRom::sell_stack(shop.kinds)) write_word(wram, kRequest, kNothingToSell);
+    if (!ring_.active() && menu::RingRom::sell_stack(shop.kinds)) write_word(wram, kRingRequest, kNothingToSell);
     return step;
 }
 
 std::uint16_t FieldRing::shop_result(Bytes wram, bool sell) {
-    const std::uint16_t bits = word(wram, kRequest);
+    const std::uint16_t bits = word(wram, kRingRequest);
     if (sell) {
         if (bits & kSoldOut) return 1;
         if (bits & kNothingToSell) return 2;
@@ -201,7 +200,7 @@ menu::RingStep FieldRing::sell(menu::RingStep step, evermore::span<std::uint8_t>
         const std::uint16_t record = tables_->gear_record(step.parameter);
         for (const std::uint16_t at : menu::kGearAddress) {
             if (word(wram, at) != record) continue;
-            write_word(wram, kRequest, static_cast<std::uint16_t>(word(wram, kRequest) | kWorn));
+            write_word(wram, kRingRequest, static_cast<std::uint16_t>(word(wram, kRingRequest) | kWorn));
             return ring_.close_now();  // $8EAD67: without a picture
         }
     }
@@ -212,7 +211,7 @@ menu::RingStep FieldRing::sell(menu::RingStep step, evermore::span<std::uint8_t>
     step.sound = kSoundTraded;
     if (wram[count_at] != 0) return step;
     menu::RingStep reload = ring_.restock_sell(shop, menu::read_ring_inventory(*tables_, wram));
-    if (!ring_.active()) write_word(wram, kRequest, kSoldOut);  // $8E9167: the whole word
+    if (!ring_.active()) write_word(wram, kRingRequest, kSoldOut);  // $8E9167: the whole word
     reload.sound = kSoundTraded;
     reload.outcome = RingOutcome::Sell;
     return reload;
@@ -223,7 +222,7 @@ menu::RingStep FieldRing::after(menu::RingStep step, evermore::span<std::uint8_t
         const menu::ShopEntry entry =
             menu::shop_entry(*tables_, menu::read_shop_list(wram), ring_.kind(), ring_.list());
         const std::uint16_t refused = buy(wram, purchase(entry.ring, step.parameter), entry.price);
-        write_word(wram, kRequest, static_cast<std::uint16_t>(word(wram, kRequest) | refused));
+        write_word(wram, kRingRequest, static_cast<std::uint16_t>(word(wram, kRingRequest) | refused));
         if (refused != 0) return ring_.close_now();  // $8EAD67: without a picture
         step.sound = kSoundTraded;
     }

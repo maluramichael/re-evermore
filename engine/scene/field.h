@@ -107,12 +107,14 @@ private:
     std::size_t stamp_cell_ = 0;
 };
 
+// The color cycles in the memory of the game, one byte per place and field.
+inline constexpr std::size_t kCycleFirst = 0x1374, kCycleA = 0x1394, kCycleB = 0x13B4, kCycleSpeed = 0x13D4,
+                             kCycleCounter = 0x13F4;
 // Farbzyklus anmelden ($90D532; b0: Zeile in Bits 4-6, erste Farbe darin in Bits 0-3) und alle einen Takt weiter
 // ($90D582), auch für den Flug (scene/flight).
 void register_cycle(std::array<Field::CycleSlot, 32>& slots, std::uint8_t b0, std::int8_t speed, std::uint8_t length);
-// The same at a given place for any first color ($90D536).
-void register_cycle_at(std::array<Field::CycleSlot, 32>& slots, int place, std::uint8_t first, std::int8_t speed,
-                       std::uint8_t length);
+// The same at a given place ($90D536): cycle has the first color, the speed and the length in b.
+void register_cycle_at(std::array<Field::CycleSlot, 32>& slots, int place, Field::CycleSlot cycle);
 void tick_cycles(std::array<Field::CycleSlot, 32>& slots, const std::array<std::uint16_t, 256>& palette,
                  std::array<std::uint16_t, 256>& colors);
 

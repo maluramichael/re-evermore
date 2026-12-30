@@ -297,15 +297,15 @@ void heal_figure(Vm& vm, std::uint16_t figure, std::uint16_t amount) {
 }
 
 void remove_status_effects(Vm& vm, std::uint16_t figure, bool only_one) {
-    constexpr std::uint16_t kNone = 0xFFFF, kFirst = 0x46, kSize = 6, kSlots = 4, kEffect = 0x154;
+    constexpr std::uint16_t kFirst = 0x46, kSize = 6, kSlots = 4, kEffect = 0x154;
     for (unsigned slot = figure + kFirst; slot < static_cast<unsigned>(figure + kFirst + kSize * kSlots);
          slot += kSize) {
         const std::uint16_t at = u16(slot);
         const std::uint16_t id = vm.r16(at);
-        if (id == kNone) continue;
+        if (id == 0xFFFF) continue;  // free
         const std::uint16_t effect = id & 0x7FFF;
         if (only_one ? effect != kEffect : (vm.rom16(0x91AE17u + effect) & 0xFF) != 2) continue;
-        vm.w16(at, kNone);
+        vm.w16(at, 0xFFFF);
         vm.w16(u16(at + 2), 0);
         vm.w16(u16(at + 4), 0);
         if (only_one) return;

@@ -19,6 +19,7 @@
 #include "game/field_stage.h"
 #include "game/game_data.h"
 #include "gfx/ppu_dump.h"
+#include "menu/ring_lists.h"
 #include "scene/field_ring.h"
 #include "scene/numbers.h"
 #include "script/memory.h"
@@ -186,7 +187,7 @@ bool compare_display(const test::E2eRun& run, const Checkpoint& c, const std::fi
     return true;
 }
 
-constexpr std::size_t kPetals = 0x2315, kNectar = 0x2316;
+constexpr std::size_t kPetals = menu::kItemCounts, kNectar = kPetals + 1;
 
 // A shop ring: the display with its prices, and what the trade leaves in the memory.
 void compare_shop(const test::E2eRun& run, const Checkpoint& c, const std::filesystem::path& out_dir, bool sell) {

@@ -583,20 +583,22 @@ namespace {
 // docs/slice/ringmenue.md, "Using an item": the boy opens the ring on map 70, turns it to the only item in the bag
 // and uses it.
 struct ItemRun {
+    struct Hp {
+        std::uint16_t boy, dog;
+    };
     static constexpr std::size_t kBoyMax = 0x0A35, kDogMax = 0x0A7F, kHp = 0x2A;
     static constexpr std::uint16_t kFirstScript = 0x3378;  // script word of the first effect slot
     std::unique_ptr<Run> run;
     int now = kStart;
     std::uint16_t item = 0;
 
-    ItemRun(const game::GameData& data, RingData& d, std::uint16_t what, std::uint16_t boy_hp, std::uint16_t dog_hp)
-        : item(what) {
+    ItemRun(const game::GameData& data, RingData& d, std::uint16_t what, Hp before) : item(what) {
         for (std::size_t i = 0; i < 9; ++i) d.wram[menu::kItemCounts + i] = 0;
         d.wram[menu::kItemCounts + what] = 2;
         write_u16(d.wram, kBoyMax, 200);
         write_u16(d.wram, kDogMax, 60);
-        write_u16(d.wram, actors::kBoy + kHp, boy_hp);
-        write_u16(d.wram, actors::kDog + kHp, dog_hp);
+        write_u16(d.wram, actors::kBoy + kHp, before.boy);
+        write_u16(d.wram, actors::kDog + kHp, before.dog);
         // The dog of the recording is off the screen: beside the boy.
         for (const std::size_t at : {std::size_t{0x1A}, std::size_t{0x1C}, std::size_t{0x18}, std::size_t{0x3A},
                                      std::size_t{0x3C}, std::size_t{0x62}})
@@ -650,7 +652,7 @@ EVERMORE_TEST_DATA(ring_item_heals_the_boy) {
                                   {"Honey", 2, 1, 200},
                                   {"Essence", 5, 100, 100}};
     for (const Healing& c : kCases) {
-        ItemRun r(data, d, c.item, c.before, 30);
+        ItemRun r(data, d, c.item, {c.before, 30});
         check(r.open(), std::string(c.what) + ": ring on the items");
         r.tap(Pad::B);
         check(r.ring().menu().suspended() && r.count() == 2, std::string(c.what) + ": the target is chosen first");
@@ -669,7 +671,7 @@ EVERMORE_TEST_DATA(ring_item_wakes_the_dog) {
     RingData d;
     if (!load(rom_dir, d)) return;
     const game::GameData data(test::load_europe_rom(rom_dir), Sram{});
-    ItemRun down(data, d, 3, 100, 0);
+    ItemRun down(data, d, 3, {100, 0});
     check(down.open(), "ring on the items");
     down.tap(Pad::B);
     const auto dog = [&down](std::uint16_t at) { return down.run->word(actors::kDog + at); };
@@ -680,7 +682,7 @@ EVERMORE_TEST_DATA(ring_item_wakes_the_dog) {
           evermore::format("Dog Biscuit: {} HP after {} passes", down.hp(actors::kDog), passes));
     check(down.gap().empty(), "no gap: " + down.gap());
 
-    ItemRun well(data, d, 3, 100, 20);
+    ItemRun well(data, d, 3, {100, 20});
     check(well.open(), "ring on the items");
     well.tap(Pad::B);
     check(well.ring().active() && !well.ring().menu().suspended() && well.count() == 2,
@@ -692,7 +694,7 @@ EVERMORE_TEST_DATA(ring_item_without_an_effect_is_a_gap) {
     if (!load(rom_dir, d)) return;
     const game::GameData data(test::load_europe_rom(rom_dir), Sram{});
     for (const std::uint16_t item : {std::uint16_t{4}, std::uint16_t{6}, std::uint16_t{7}}) {
-        ItemRun r(data, d, item, 100, 30);
+        ItemRun r(data, d, item, {100, 30});
         check(r.open(), "ring on the items");
         r.tap(Pad::B);
         check(r.count() == 2 && r.ring().active() && !r.ring().menu().suspended() && !r.gap().empty(),
@@ -705,12 +707,11 @@ EVERMORE_TEST_DATA(charge_glow_waits_for_an_effect) {
     RingData d;
     if (!load(rom_dir, d)) return;
     const std::vector<std::uint8_t> image = test::load_europe_rom(rom_dir);
-    constexpr std::size_t kFullTimer = 0x0B47, kPaused = 0x0B4B;
-    write_u16(d.wram, kFullTimer, 5);
-    write_u16(d.wram, kPaused, 1);
+    write_u16(d.wram, kChargeFullTimer, 5);
+    write_u16(d.wram, kChargeGlowPaused, 1);
     charge_glow(d.wram, SpriteRom(image));
-    check(peek_u16(d.wram, kFullTimer) == 5, "paused: the flash stands");
-    write_u16(d.wram, kPaused, 0);
+    check(peek_u16(d.wram, kChargeFullTimer) == 5, "paused: the flash stands");
+    write_u16(d.wram, kChargeGlowPaused, 0);
     charge_glow(d.wram, SpriteRom(image));
-    check(peek_u16(d.wram, kFullTimer) == 4, "free: it goes on");
+    check(peek_u16(d.wram, kChargeFullTimer) == 4, "free: it goes on");
 }

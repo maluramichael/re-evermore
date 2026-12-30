@@ -37,6 +37,7 @@
 #include "scene/map_snes.h"
 #include "scene/name_entry_snes.h"
 #include "scene/page_snes.h"
+#include "scene/pass_seam.h"
 #include "scene/ring_snes.h"
 #include "scene/sound_command.h"
 #include "scene/text_screen.h"
@@ -48,12 +49,6 @@
 #include "world/room.h"
 
 namespace evermore {
-
-// Prüfnaht vor den Figuren jedes Durchlaufs: das Original dreht den Zufall in der Leerlaufschleife weiter, so oft die
-// Rechenzeit reicht; Wege, Hund und Gegner hängen daran. Der Vergleich mit dem Orakel setzt ihn hier, das Spiel nie.
-using PassSeam = std::function<void(script::Vm&)>;
-// Prüfnaht der Wegsuche in der Leerlaufschleife (FieldActors::idle_search), ebenso nur für Tests.
-using SearchSeam = std::function<bool(span<const std::uint8_t> wram, int done)>;
 
 class ScriptMap : public script::ScriptHost {
 public:
@@ -196,9 +191,8 @@ private:
     void open_second_window();
     void close_shop_windows();
     std::vector<SpriteDraw> run_effect_scripts();
-    void start_target();
+    void start_target(std::uint16_t mode, std::uint16_t first);
     void start_item_target(std::uint16_t item);
-    void open_target(std::uint16_t mode, std::uint16_t first);
     void target_frame();
     void show_target(bool title);
     // Ein Bild einer Statusseite; false, wenn sie in diesem Bild aufs Feld zurückgekehrt ist.

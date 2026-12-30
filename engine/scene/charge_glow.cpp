@@ -8,7 +8,7 @@ namespace evermore {
 namespace {
 
 constexpr std::size_t kPaletteHold = 0x22EB, kControlled = 0x0F44, kPass = 0x0B19;
-constexpr std::size_t kFullTimer = 0x0B47, kChanged = 0x0B49, kPaused = 0x0B4B;
+constexpr std::size_t kChanged = 0x0B49;
 constexpr std::size_t kBoyPalette = 0x0A2F, kDogPalette = 0x0A79, kFigureField9A = 0x9A;
 constexpr std::uint16_t kFull = 0x0400, kFlashFrame = 15;
 constexpr int kBoyFirstColor = 225, kDogFirstColor = 241, kColors = 15;
@@ -59,9 +59,9 @@ ChargeGlow charge_glow(evermore::span<std::uint8_t> wram, const SpriteRom& rom) 
     const Figure f = peek_u16(wram, kControlled) == script::kBoyEntity
                          ? Figure{script::kBoyEntity, kBoyPalette, kBoyFirstColor}
                          : Figure{script::kDogEntity, kDogPalette, kDogFirstColor};
-    if (peek_u16(wram, kPaused) != 0 || peek_u16(wram, f.address + kFigureField9A) != 0) return out;
-    if (const std::uint16_t timer = peek_u16(wram, kFullTimer)) {
-        write_u16(wram, kFullTimer, wrap16(timer - 1));
+    if (peek_u16(wram, kChargeGlowPaused) != 0 || peek_u16(wram, f.address + kFigureField9A) != 0) return out;
+    if (const std::uint16_t timer = peek_u16(wram, kChargeFullTimer)) {
+        write_u16(wram, kChargeFullTimer, wrap16(timer - 1));
         if (timer == 1) {
             out.full_sound = true;
             out.colors = restored(wram, f);

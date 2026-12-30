@@ -1,6 +1,7 @@
 #include "scene/field.h"
 
 #include <algorithm>
+#include <utility>
 
 #include "core/bytes.h"
 #include "script/memory.h"
@@ -11,8 +12,6 @@ namespace {
 // WRAM-Adressen des Feldzustands (Bank $7E, Versatz im Abzug).
 constexpr std::size_t kWramCameraX = 0x0059, kWramCameraY = 0x005B;
 constexpr std::size_t kWramAnimTimer = 0x5018, kWramAnimFrame = 0x4FE6, kWramAnimCount = 0x504A;
-constexpr std::size_t kWramCycleFirst = 0x1374, kWramCycleA = 0x1394, kWramCycleB = 0x13B4, kWramCycleSpeed = 0x13D4,
-                      kWramCycleCounter = 0x13F4;
 constexpr std::size_t kWramObjectTarget = 0x1080, kWramObjectState = 0x10D0, kWramObjectTimer = 0x1120,
                       kWramObjectsActive = 0x0FB2;
 constexpr std::size_t kWramBank7F = 0x10000;  // $7F0000 im 128-KB-Abzug
@@ -115,23 +114,20 @@ void apply_cycle(const Field::CycleSlot& s, std::uint8_t a, std::uint8_t b,
 
 void register_cycle(std::array<Field::CycleSlot, 32>& slots, std::uint8_t b0, std::int8_t speed, std::uint8_t length) {
     // $90D532: Platz 2 * Zeile, bei Belegung der Nachbar darüber oder darunter.
-    const int x = ((b0 & 0x70) >> 4) * 2;
-    register_cycle_at(slots, x, static_cast<std::uint8_t>(x * 8 + (b0 & 0x0F)), speed, length);
+    const int place = ((b0 & 0x70) >> 4) * 2;
+    register_cycle_at(slots, place, {static_cast<std::uint8_t>(place * 8 + (b0 & 0x0F)), 0, length, 0, speed});
 }
 
-void register_cycle_at(std::array<Field::CycleSlot, 32>& slots, int x, std::uint8_t first, std::int8_t speed,
-                       std::uint8_t length) {
+void register_cycle_at(std::array<Field::CycleSlot, 32>& slots, int place, Field::CycleSlot cycle) {
     auto at = [&](int i) -> Field::CycleSlot& { return slots[static_cast<std::size_t>(i & 31)]; };
-    if (at(x).speed != 0 && at(x).first != first) {
-        ++x;
-        if (at(x).first != first && at(x).speed != 0) x -= 2;
+    const auto taken = [&](int i) { return at(i).speed != 0 && at(i).first != cycle.first; };
+    if (taken(place)) {
+        ++place;
+        if (taken(place)) place -= 2;
     }
-    Field::CycleSlot& s = at(x);
-    s.first = first;
-    s.speed = speed;
-    s.counter = static_cast<std::uint8_t>(speed >= 0 ? speed : -speed);
-    s.a = speed >= 0 ? 0 : length;
-    s.b = speed >= 0 ? length : 0;
+    cycle.counter = static_cast<std::uint8_t>(cycle.speed >= 0 ? cycle.speed : -cycle.speed);
+    if (cycle.speed < 0) std::swap(cycle.a, cycle.b);
+    at(place) = cycle;
 }
 
 void tick_cycles(std::array<Field::CycleSlot, 32>& slots, const std::array<std::uint16_t, 256>& palette,
@@ -272,8 +268,8 @@ void Field::restore_from_wram(evermore::span<const std::uint8_t> w) {
         anim[x] = {static_cast<std::int8_t>(w[kWramAnimTimer + x]), w[kWramAnimFrame + x], w[kWramAnimCount + x]};
     for (std::size_t x = 0; x < cycles.size(); ++x) {
         CycleSlot& s = cycles[x];
-        s = {w[kWramCycleFirst + x], w[kWramCycleA + x], w[kWramCycleB + x], w[kWramCycleCounter + x],
-             static_cast<std::int8_t>(w[kWramCycleSpeed + x])};
+        s = {w[kCycleFirst + x], w[kCycleA + x], w[kCycleB + x], w[kCycleCounter + x],
+             static_cast<std::int8_t>(w[kCycleSpeed + x])};
         if (s.speed != 0) apply_cycle(s, s.a, s.b, palette, colors);
     }
     // Ein Stempel, der beim Abzug noch läuft ($B0 != 0), wird nicht übernommen.

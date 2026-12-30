@@ -24,6 +24,9 @@
 
 namespace evermore {
 
+// Requests for a ring and its answers to a script (bits in field_ring.cpp); bit 0: the boy cannot open one.
+inline constexpr std::size_t kRingRequest = 0x05A9;
+
 // Die Figur, die ein Menü geöffnet hat.
 inline constexpr std::size_t kRequestFigure = 0x05A7;
 

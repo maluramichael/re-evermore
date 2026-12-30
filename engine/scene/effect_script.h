@@ -39,9 +39,8 @@ std::optional<ItemUse> item_use(Bytes rom, std::uint16_t item);
 void clear_effect_scripts(evermore::span<std::uint8_t> wram);
 // $919759: the first free slot, 0 if all are taken.
 std::uint16_t free_effect_slot(Bytes wram);
-// Takes one piece out of the bag and starts the effect on target in the free slot.
-void start_item_effect(script::Vm& vm, const ItemUse& use, std::uint16_t slot, std::uint16_t caster,
-                       std::uint16_t target);
+// Takes one piece out of the bag and starts the effect on target in a free slot; with none free nothing happens.
+void start_item_effect(script::Vm& vm, const ItemUse& use, std::uint16_t caster, std::uint16_t target);
 
 // What one pass of the effects asks of the scene.
 struct EffectScriptTick {
