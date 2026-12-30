@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cstdlib>
 #include <deque>
+#include <utility>
 
 namespace evermore::autopilot {
 namespace {
@@ -73,6 +74,10 @@ std::vector<Point> trail(const Lattice& lat, const std::vector<int>& parent, int
     return nodes;
 }
 
+// A hut door is a slot one or two pixels wide that the lattice can miss: without a way on the lattice,
+// a free way with one corner from this near to the goal counts too, checked pixel by pixel.
+constexpr int kDoorSteps = 3;
+
 // Auf wenige Ecken gekürzt: von jedem Anker aus der fernste Punkt, der mit einer einzigen Ecke frei erreichbar ist.
 std::vector<Point> corners(const std::vector<Point>& nodes, Point from, Point to, const Walker& walker) {
     std::vector<Point> out;
@@ -91,6 +96,22 @@ std::vector<Point> corners(const std::vector<Point>& nodes, Point from, Point to
     return out;
 }
 
+bool within(Point a, Point b, int distance) {
+    return std::abs(a.x - b.x) < distance && std::abs(a.y - b.y) < distance;
+}
+
+// The way to the goal through a door: the lattice point in front of it and the corner between the two.
+struct DoorWay {
+    int cell = 0;
+    Point before, corner;
+};
+
+std::vector<Point> through_door(std::vector<Point> path, const DoorWay& door, Point to) {
+    if (door.corner != door.before && door.corner != to) path.push_back(door.corner);
+    path.push_back(to);
+    return path;
+}
+
 }  // namespace
 
 std::optional<std::vector<Point>> find_path(const std::function<bool(int x, int y)>& free, Point from, Point to,
@@ -104,12 +125,14 @@ std::optional<std::vector<Point>> find_path(const std::function<bool(int x, int 
     const int start = lat.index(0, 0);
     parent[static_cast<std::size_t>(start)] = kNoParent;
     std::deque<std::pair<int, int>> open{{0, 0}};
+    std::optional<DoorWay> door;
     while (!open.empty()) {
         const auto [i, j] = open.front();
         open.pop_front();
         const Point here = lat.point(i, j);
-        if (std::abs(here.x - to.x) < step && std::abs(here.y - to.y) < step)
-            return corners(trail(lat, parent, lat.index(i, j)), from, to, {free, step});
+        if (within(here, to, step)) return corners(trail(lat, parent, lat.index(i, j)), from, to, {free, step});
+        if (!door && within(here, to, kDoorSteps * step))
+            if (const auto corner = Walker{free, 1}.bend(here, to)) door = DoorWay{lat.index(i, j), here, *corner};
         for (int d = 0; d < kDirections; ++d) {
             const int ni = i + kDx[d], nj = j + kDy[d];
             if (!lat.inside(ni, nj) || parent[static_cast<std::size_t>(lat.index(ni, nj))] != -2) continue;
@@ -119,7 +142,10 @@ std::optional<std::vector<Point>> find_path(const std::function<bool(int x, int 
             open.emplace_back(ni, nj);
         }
     }
-    return std::nullopt;
+    if (!door) return std::nullopt;
+    std::vector<Point> path;
+    if (door->before != from) path = corners(trail(lat, parent, door->cell), from, door->before, {free, step});
+    return through_door(std::move(path), *door, to);
 }
 
 }  // namespace evermore::autopilot

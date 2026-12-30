@@ -24,6 +24,9 @@ constexpr std::array<std::pair<std::string_view, menu::RingCommand>, 5> kEntries
     {"control-prefs", menu::RingCommand::ControlPrefs},
 }};
 
+// Numbers of the items as in the inventory from $2315 on.
+constexpr std::array<std::pair<std::string_view, int>, 2> kItems = {{{"petals", 0}, {"nectar", 1}}};
+
 constexpr std::string_view kLimit = "limit=";
 
 using Words = std::vector<std::string>;
@@ -44,6 +47,7 @@ bool condition(const Words& words, std::size_t at, Condition& c) {
         if (kind == "press-start") return c.kind = Kind::PressStart, true;
         if (kind == "name-entry") return c.kind = Kind::NameEntry, true;
         if (kind == "control") return c.kind = Kind::Control, true;
+        if (kind == "choice") return c.kind = Kind::Choice, true;
         if (kind == "no-enemies") return c.kind = Kind::NoEnemies, true;
         return false;
     }
@@ -74,6 +78,14 @@ bool walk(const Words& w, Goal& g) {
     return w[at] == "until" && condition(w, at + 1, g.condition);
 }
 
+bool figure_number(const std::string& text, int& out) {
+    return number(text, out) && out < actors::kNpcCount;
+}
+
+bool talk(const Words& w, Goal& g) {
+    return w.size() == 2 && figure_number(w[1], g.figure);
+}
+
 // goto: zwei Zahlen oder der Name eines Wegpunkts, dann wie bei walk ein optionales until.
 bool go(const Words& w, Goal& g, const Points& points) {
     if (w.size() < 2) return false;
@@ -82,7 +94,7 @@ bool go(const Words& w, Goal& g, const Points& points) {
         g.object = w[1] == "object";
         if (!number(w[2], g.trigger) || g.trigger < 0) return false;
     } else if (w.size() >= 3 && w[1] == "figure") {
-        if (!number(w[2], g.figure) || g.figure < 0 || g.figure >= actors::kNpcCount) return false;
+        if (!figure_number(w[2], g.figure)) return false;
     } else if (w.size() >= 3 && number(w[1], g.x) && number(w[2], g.y)) {
     } else if (const auto found = points.find(w[1]); found != points.end()) {
         g.x = found->second.first;
@@ -103,6 +115,14 @@ bool ring_entry(const Words& w, Goal& g) {
     return false;
 }
 
+bool item(const Words& w, Goal& g) {
+    g.verb = w.front() == "trade" ? Verb::Trade : Verb::Use;
+    if (w.size() != 2) return false;
+    for (const auto& [name, number] : kItems)
+        if (w[1] == name) return g.value = number, g.name = w[1], true;
+    return false;
+}
+
 bool press(const Words& w, Goal& g) {
     if (w.size() < 4 || w[2] != "until") return false;
     const auto button = game::pad_from_name(w[1]);
@@ -119,8 +139,10 @@ bool goal(const Words& w, Goal& g, const Points& points) {
     if (verb == "press") return g.verb = Verb::Press, press(w, g);
     if (verb == "walk") return g.verb = Verb::Walk, walk(w, g);
     if (verb == "goto") return g.verb = Verb::Goto, go(w, g, points);
+    if (verb == "talk") return g.verb = Verb::Talk, talk(w, g);
     if (verb == "ring") return g.verb = Verb::Ring, ring_entry(w, g);
     if (verb == "weapon") return g.verb = Verb::Weapon, w.size() == 2 && w[1] == "bazooka";
+    if (verb == "trade" || verb == "use") return item(w, g);
     if (verb == "fight") return g.verb = Verb::Fight, w.size() > 2 && w[1] == "until" && condition(w, 2, g.condition);
     if (verb == "step") return g.verb = Verb::Step, w.size() == 2 && number(w[1], g.value);
     if (verb == "name" || verb == "shot" || verb == "mapshot") {

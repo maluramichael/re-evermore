@@ -94,8 +94,8 @@ public:
     bool in_ring() const {
         return (ring_ && ring_->active()) || page_ || ring_after_message_ || FieldRing::requested(vm_.mem);
     }
-    // nullptr ohne Spielerfigur (Film).
-    const FieldRing* ring() const { return ring_ ? &*ring_ : nullptr; }
+    bool choosing() const { return choosing_.has_value(); }              // a text waits for an answer
+    const FieldRing* ring() const { return ring_ ? &*ring_ : nullptr; }  // nullptr ohne Spielerfigur (Film)
     // Ein gewöhnliches Kartenbild: weder der Flug noch ein Menübild (Breitbild, scene/wide_view).
     bool plain_field() const { return !flight_ && !(page_ && page_->on_menu_screen()); }
     // Lied, das gerade läuft (Nummer der .spc wie $0E4D), 0 = keins.

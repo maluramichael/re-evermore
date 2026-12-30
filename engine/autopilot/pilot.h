@@ -48,13 +48,19 @@ private:
     std::optional<std::uint16_t> name_entry(const game::Flow& flow);
     std::optional<std::uint16_t> walk(const game::Flow& flow);
     std::optional<std::uint16_t> go(const game::Flow& flow);
+    bool faces_object(const ScriptMap& map) const;
+    std::optional<std::uint16_t> talk(const game::Flow& flow);
     // goto exit|object: das Ziel aus dem Auslöser der Karte, die erste Zelle mit Weg; false ohne.
     bool aim_at_trigger(const ScriptMap& map, std::uint16_t player);
     bool plan(const ScriptMap& map, std::uint16_t player, Point to);
     // Steht die Figur auf dieser Ebene an der Stelle frei?
     bool free_at(const ScriptMap& map, std::uint16_t player, Point at);
     std::optional<std::uint16_t> ring(const game::Flow& flow);
+    // The page or the target choice of the entry is in the picture: look at it, then phase 2.
+    std::optional<std::uint16_t> ring_page(bool active, bool opened, bool targeting);
     std::optional<std::uint16_t> weapon(const game::Flow& flow);
+    std::optional<std::uint16_t> trade(const game::Flow& flow);
+    std::optional<std::uint16_t> use(const game::Flow& flow);
     std::optional<std::uint16_t> fight(const game::Flow& flow);
     // Schusswaffe: auf eine Linie mit dem Gegner; Nahkampf: bei voller Leiste heran, sonst Abstand.
     std::uint16_t shoot(const ScriptMap& map, std::uint16_t player, Point enemy);
@@ -86,8 +92,9 @@ private:
     std::size_t path_at_ = 0;
     int go_still_ = 0, path_age_ = 0, turn_ = 0;
     std::optional<MovementTables> tables_;
-    // ring, weapon
+    // ring, weapon, trade, use
     int phase_ = 0, inside_ = 0, pages_ = 0, lost_ = 0;
+    int owned_ = 0;                 // trade, use: pieces of the item before
     int since_shot_ = 0;            // fight
     int health_ = 0, stalled_ = 0;  // fight: Lebenspunkte aller Gegner und seit wann sie stehen
 };

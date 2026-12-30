@@ -127,6 +127,8 @@ bool Pilot::holds(const Condition& c, const game::Flow& flow) const {
             return scene.kind() == game::SceneKind::NameEntry || (map && map->name_input());
         case Condition::Kind::Control:
             return map && in_control(*map);
+        case Condition::Kind::Choice:
+            return map && map->choosing();
         case Condition::Kind::NoEnemies:
             return map && standing_enemies(data_, *map).empty();
         case Condition::Kind::Map:
@@ -167,10 +169,16 @@ Buttons Pilot::drive(const game::Flow& flow) {
             return walk(flow);
         case Verb::Goto:
             return go(flow);
+        case Verb::Talk:
+            return talk(flow);
         case Verb::Ring:
             return ring(flow);
         case Verb::Weapon:
             return weapon(flow);
+        case Verb::Trade:
+            return trade(flow);
+        case Verb::Use:
+            return use(flow);
         case Verb::Fight:
             return fight(flow);
         case Verb::Expect:
@@ -392,8 +400,12 @@ Buttons Pilot::go(const game::Flow& flow) {
             const Pad face = row ? (dx > 0 ? Pad::Right : Pad::Left) : (dy > 0 ? Pad::Down : Pad::Up);
             return Buttons{bits(face)};
         }
-        goal_.x = x + dx - (row ? (dx > 0 ? 16 : -16) : 0);
-        goal_.y = y + dy - (row ? 0 : (dy > 0 ? 16 : -16));
+        const Point nearest{x + dx - (row ? (dx > 0 ? 16 : -16) : 0), y + dy - (row ? 0 : (dy > 0 ? 16 : -16))};
+        const Point across{x + dx - (row ? 0 : (dx > 0 ? 16 : -16)), y + dy - (row ? (dy > 0 ? 16 : -16) : 0)};
+        // Something may stand on the nearest side (the fire of the inn): then the side across.
+        const Point spot = free_at(*map, player, nearest) || !free_at(*map, player, across) ? nearest : across;
+        goal_.x = spot.x;
+        goal_.y = spot.y;
     } else if (goal_.trigger < 0 && std::abs(goal_.x - x) <= kReach && std::abs(goal_.y - y) <= kReach)
         return goal_.until ? Buttons{kIdle} : Buttons{};
     if (!in_control(*map)) return kIdle;  // eine Szene läuft: abwarten, nicht gegen die Tür laufen
@@ -406,6 +418,40 @@ Buttons Pilot::go(const game::Flow& flow) {
         failure_ = evermore::format("kein Weg von {},{} nach {},{} auf Karte {}", x, y, goal_.x, goal_.y,
                                     flow.scene().info().map);
     return held;
+}
+
+// B would search a pot or gourd instead when the figure is a step too far away ($8FAC35 looks 16 pixels ahead).
+bool Pilot::faces_object(const ScriptMap& map) const {
+    constexpr int kAhead = 16, kUp = 0, kRight = 6, kDown = 8;  // ActorWord::Facing up to kRight looks right
+    const std::uint16_t player = peek_u16(map.script().mem, script::kPlayer);
+    const int facing = word_of(map, player, ActorWord::Facing);
+    Point at{word_of(map, player, ActorWord::X), word_of(map, player, ActorWord::Y)};
+    if (facing == kUp || facing == kDown)
+        at.y += facing == kUp ? -kAhead : kAhead;
+    else
+        at.x += facing <= kRight ? kAhead : -kAhead;
+    const std::vector<TriggerArea> areas = map_triggers(map, data_.rom(), TriggerKind::Button);
+    return std::any_of(areas.begin(), areas.end(), [at](const TriggerArea& a) {
+        return at.x >= a.x0 && at.x < a.x1 && at.y >= a.y0 && at.y < a.y1;
+    });
+}
+
+// Figures wander, a B beside them is lost: follow and press again until a script takes over.
+Buttons Pilot::talk(const game::Flow& flow) {
+    const ScriptMap* map = map_of(flow.scene());
+    if (map && phase_ == 1 && !in_control(*map)) return std::nullopt;
+    if (const Buttons held = tapping()) return held;
+    const Buttons held = go(flow);
+    if (map && !failure_.empty()) {  // out of reach for now, the figure walks on
+        failure_.clear();
+        return kIdle;
+    }
+    if (held || !map) return held;
+    goal_.facing = false;
+    if (faces_object(*map)) return kIdle;
+    phase_ = 1;
+    tap(bits(Pad::B), kMenuRest);
+    return tapping();
 }
 
 // Wie ein Spieler: den nächsten angreifbaren Gegner suchen, mit der Bazooka aus der Linie schießen, sonst bei

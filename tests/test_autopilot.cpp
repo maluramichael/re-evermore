@@ -72,12 +72,21 @@ EVERMORE_TEST(autopilot_route_lines) {
           "walk mit until: die Bedingung beendet das Laufen: " + error);
     for (const char* bad :
          {"teleport 1 2", "walk 1", "press b song 61", "wait word 2865", "fight", "fight until", "ring alchemy",
-          "walk 1 2 limit=0", "limit=5", "walk 1 2 until", "walk 1 2 z", "walk 1 2 y map 92", "only", "only map"})
+          "walk 1 2 limit=0", "limit=5", "walk 1 2 until", "walk 1 2 z", "walk 1 2 y map 92", "only", "only map",
+          "trade", "trade sword", "use petals nectar", "talk", "talk 30"})
         check(!autopilot::parse_section("t", bad, error), std::string("abgelehnt: ") + bad);
     const auto branch = autopilot::parse_section("t", "only map 81\nfight until no-enemies\n", error);
     check(branch && branch->goals.size() == 2 && branch->goals[0].verb == autopilot::Verb::Only &&
               branch->goals[1].condition.kind == autopilot::Condition::Kind::NoEnemies,
           "only verzweigt, no-enemies ist eine Bedingung: " + error);
+    const auto choice = autopilot::parse_section("t", "press b until choice\n", error);
+    check(choice && choice->goals[0].condition.kind == autopilot::Condition::Kind::Choice,
+          "choice is a condition: " + error);
+    const auto items = autopilot::parse_section("t", "trade petals\nuse nectar\ntalk 3\n", error);
+    check(items && items->goals.size() == 3 && items->goals[2].figure == 3 &&
+              items->goals[0].verb == autopilot::Verb::Trade && items->goals[0].value == 0 &&
+              items->goals[1].verb == autopilot::Verb::Use && items->goals[1].value == 1,
+          "trade and use name an item of the inventory, talk a figure: " + error);
     const auto gaps = autopilot::parse_section("t", "# warum\ngap Steuerung nach Typ ($8FCB75)\n", error);
     check(gaps && gaps->goals.empty() && gaps->known_gaps == std::vector<std::string>{"Steuerung nach Typ ($8FCB75)"},
           "gap ist eine bekannte Lücke mit wortgleicher Meldung, kein Ziel");
@@ -305,6 +314,12 @@ EVERMORE_TEST(autopilot_pathfinding_goes_around_a_wall) {
     check(clear, "keine Teilstrecke trifft die Wand");
     check(!autopilot::find_path([](int x, int) { return x < 96 || x >= 104; }, {20, 20}, {180, 20}, {8, area}),
           "ganz zugemauert: kein Weg");
+    // A door one pixel wide at x = 53, off the lattice of 8 that starts at 20.
+    const auto door = [](int x, int y) { return y >= 100 || (x == 53 && y >= 84); };
+    const auto inside = autopilot::find_path(door, {20, 120}, {53, 84}, {8, area});
+    check(inside && inside->back() == autopilot::Point{53, 84} && inside->size() >= 2 &&
+              (*inside)[inside->size() - 2].x == 53,
+          "a door narrower than the lattice is entered in its line");
     const auto here = autopilot::find_path(wall_map_free, {20, 20}, {20, 20}, {8, area});
     check(here && here->empty(), "schon am Ziel: leerer Weg");
 }

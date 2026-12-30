@@ -16,10 +16,14 @@
 //                                     ebenso zum n-ten Trittauslöser (Ausgang) bzw. Knopfauslöser (Truhe, Hütte)
 //                                     der Kartendaten; mapshot listet sie mit Nummer. figure: neben den n-ten
 //                                     Figurenblock gehen (Figuren wandern) und zu ihm drehen
+//   talk <n>                          go to the n-th figure and press B until its talk begins
 //   point <name> <x> <y>              Wegpunkt für goto (gilt ab dieser Zeile in allen Abschnitten)
 //   ring <eintrag>                    Ringmenü: Eintrag des Statusrings öffnen und wieder verlassen
 //                                     (player-status, weapon-skill, targeting, window-prefs, control-prefs)
 //   weapon bazooka                    Ringmenü: Bazooka wählen und Munition laden
+//   trade <item>                      in the open ring of a shop: buy or sell one of the item (petals, nectar) and
+//                                     shut the ring
+//   use <item>                        ring menu: the boy uses one of the item on himself
 //   fight until <bedingung>           gegen die stehenden Gegner der Karte kämpfen, bis die Bedingung gilt
 //   expect <bedingung>                muss jetzt gelten
 //   only <bedingung>                  gilt sie jetzt nicht, entfällt der Rest des Abschnitts (Verzweigung der
@@ -32,7 +36,7 @@
 //
 // Bedingungen: press-start (Titel wartet auf START), name-entry, control (der Spieler steuert, kein Skript läuft),
 // no-enemies (seit 15 s steht und wartet kein Gegner mehr), map <nr>, song <nr>, word <adresse hex> <wert> (Wort im
-// Spielzustand), frames <n> (so viele Bilder vergangen).
+// Spielzustand), choice (a text waits for an answer), frames <n> (so viele Bilder vergangen).
 #include <cstdint>
 #include <filesystem>
 #include <map>
@@ -54,8 +58,11 @@ enum class Verb : std::uint8_t {
     Name,
     Walk,
     Goto,
+    Talk,
     Ring,
     Weapon,
+    Trade,
+    Use,
     Fight,
     Expect,
     Only,
@@ -65,7 +72,7 @@ enum class Verb : std::uint8_t {
 };
 
 struct Condition {
-    enum class Kind : std::uint8_t { PressStart, NameEntry, Control, NoEnemies, Map, Song, Word, Frames };
+    enum class Kind : std::uint8_t { PressStart, NameEntry, Control, Choice, NoEnemies, Map, Song, Word, Frames };
     Kind kind = Kind::Control;
     std::uint16_t address = 0;  // Word
     int value = 0;              // Map, Song, Word, Frames
@@ -76,10 +83,10 @@ struct Goal {
     std::string line;     // wie in der Datei, mit Datei und Zeilennummer davor (für Meldungen)
     std::string name;     // Name (name), Bildname (shot)
     int x = 0, y = 0;     // walk, goto
-    int value = 0;        // step
+    int value = 0;        // step; trade, use: number of the item
     int trigger = -1;     // goto exit|object: Nummer des Auslösers, -1 ohne
     bool object = false;  // goto object: Knopf- statt Trittauslöser
-    int figure = -1;      // goto figure: Nummer des Figurenblocks, -1 ohne
+    int figure = -1;      // goto figure, talk: Nummer des Figurenblocks, -1 ohne
     bool facing = false;  // goto figure: davor angekommen und zu ihr gedreht
     bool x_first = true;
     bool until = false;                                      // walk ... until: die Bedingung beendet das Laufen
