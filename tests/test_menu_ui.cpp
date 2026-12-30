@@ -35,7 +35,7 @@ struct Rig {
 
     explicit Rig(const std::string& rom_dir, const std::string& renderer = "auto",
                  const std::filesystem::path& exe_dir = std::filesystem::temp_directory_path(),
-                 const Volumes& volumes = {}, std::function<void(const Volumes&)> apply_volumes = {}) {
+                 const std::function<void(MenuStart&)>& adjust = {}) {
         data = evermore::test::game_data(rom_dir);
         if (!data) return;
         GameSetup setup;
@@ -56,8 +56,7 @@ struct Rig {
         start.allow_in_background = true;
         start.developer = true;  // mit ihm sind die Reiter am breitesten
         start.exe_dir = exe_dir;
-        start.volumes = volumes;
-        start.apply_volumes = std::move(apply_volumes);
+        if (adjust) adjust(start);
         menu = std::make_unique<MenuUi>(*game, *window, start);
         window->present(game->picture(menu->wide_spec()));  // legt den Presenter an
     }
@@ -228,9 +227,10 @@ EVERMORE_TEST_DATA(menu_ui_sound_tab_applies_and_stores_the_volume) {
     std::filesystem::remove_all(dir);
     std::filesystem::create_directories(dir);
     std::optional<Volumes> heard;
-    Volumes chosen;
-    chosen.music = 40;
-    Rig r(rom_dir, "auto", dir, chosen, [&heard](const Volumes& v) { heard = v; });
+    Rig r(rom_dir, "auto", dir, [&heard](MenuStart& start) {
+        start.volumes.music = 40;
+        start.apply_volumes = [&heard](const Volumes& v) { heard = v; };
+    });
     if (!r.data) return check(false, "Europa-ROM geladen");
     r.tap(VK_F10);
     for (int i = 0; i < 3; ++i) r.tap(VK_TAB);  // Game, Graphics, Sound

@@ -72,6 +72,8 @@ public:
 
 private:
     bool read_keys(const SessionOptions& o, std::string& error);
+    // The menu's start values; the volumes go to the sound at once.
+    void prepare_menu(const SessionOptions& o);
     // -load und -goto, in dieser Reihenfolge, stumm und ohne Bild.
     bool jump(const std::optional<LoadSource>& load, int goto_frame, std::string& error);
     // Reihenfolge: das Spiel zuerst abbauen (es ruft den Ton), dann den Ton, dann die Daten.

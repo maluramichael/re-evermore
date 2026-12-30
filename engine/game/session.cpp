@@ -133,8 +133,6 @@ std::unique_ptr<Session> Session::create(SessionOptions o, std::string& error) {
         auto first = first_scene(*s->data_, o.rom_file, o.room, o.start, start, error);
         if (!first) return nullptr;
         s->audio_ = std::make_unique<GameAudio>(s->data_->rom(), true, o.logic_hz);
-        const Volumes volumes = start_volumes(o);
-        s->audio_->set_volumes(volumes);
         GameSetup setup = game_setup(o, *s->data_, *s->audio_);
         setup.start = std::move(start);
         // Beim Sprung kein Ton und kein Überspringen: Filme laufen dabei ohnehin ohne Bild, und ein Ziel darin darf
@@ -151,10 +149,7 @@ std::unique_ptr<Session> Session::create(SessionOptions o, std::string& error) {
             }
         }
         s->logic_hz_ = o.logic_hz;
-        s->menu_start_ = menu_start(o);
-        s->menu_start_.languages = s->languages_;
-        s->menu_start_.volumes = volumes;
-        s->menu_start_.apply_volumes = [audio = s->audio_.get()](const Volumes& v) { audio->set_volumes(v); };
+        s->prepare_menu(o);
         s->speed_ = o.speed;
         s->game_ = std::make_unique<Game>(*s->data_, std::move(first), std::move(setup));
         log_line(std::string("Ablauf: Start ") + s->game_->flow().scene().name() + ", Logik " +
@@ -169,6 +164,14 @@ std::unique_ptr<Session> Session::create(SessionOptions o, std::string& error) {
         return nullptr;
     }
     return s;
+}
+
+void Session::prepare_menu(const SessionOptions& o) {
+    menu_start_ = menu_start(o);
+    menu_start_.languages = languages_;
+    menu_start_.volumes = start_volumes(o);
+    menu_start_.apply_volumes = [audio = audio_.get()](const Volumes& v) { audio->set_volumes(v); };
+    audio_->set_volumes(menu_start_.volumes);
 }
 
 void Session::keep_saves(bool was_loading) {
