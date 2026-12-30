@@ -80,6 +80,13 @@ jobs:
           python -I tools/check.py --full --base $base
           if ($LASTEXITCODE -ne 0) { throw "tools/check.py fehlgeschlagen" }
 
+      # One test of the tools (named mutexes) runs on Windows only; the other tool tests run in platforms.yml.
+      - name: Tests of the tools
+        shell: pwsh
+        run: |
+          python -I tools/test_tools.py
+          if ($LASTEXITCODE -ne 0) { throw "tools/test_tools.py failed" }
+
       # Version: beim Tag v1.2.3 "1.2.3", sonst "dev-<commit>".
       - name: Engine und Setup bauen, Tests ohne Spieldaten
         shell: pwsh
