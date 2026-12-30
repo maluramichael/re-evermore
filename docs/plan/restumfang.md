@@ -6,7 +6,7 @@ As of 2026-12-29. Counted with `tools/restumfang.py` (the call is in the head of
 
 - 65583 commands are reachable, 136 distinct ones. 30 of those are missing at 1758 sites.
 - 30 of 127 maps have no missing commands. 125 maps can be reached from the built part through map changes.
-- `$C2` alone has 699 sites and is not decoded yet.
+- `$C2` alone has 699 sites. It is built since 2026-12-30 ([treibsand.md](../slice/treibsand.md)), the tables below still count it.
 - Flights (`$99`): eight kinds in ten calls are missing (1, 2, 5, 11, 20, 21, 22, 23). Only kind 4 (escape pod) is built.
 - Alchemy: `CAST_SPELL` is missing (45 sites). Alchemy Setup (`$63`) is built; the alchemy page of the ring menu and the use of formulas and items are missing.
 
