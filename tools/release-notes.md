@@ -27,4 +27,10 @@ A new launcher. This build of re-evermore plays the start of Secret of Evermore 
 
 **Install:** download `re-evermore-setup.exe`, run it, choose your ROM, start re-evermore from the Start menu or desktop shortcut. Per-user install without admin rights; the setup is not signed, so Windows SmartScreen warns on first start.
 
+**Where it runs:** Windows XP SP3 and later, 64 bit Windows 10 and 11 included. There is no download for Linux or macOS: build the game and the launcher from the source ([Linux](https://github.com/maluramichael/re-evermore/blob/master/docs/linux.md), [macOS](https://github.com/maluramichael/re-evermore/blob/master/docs/macos.md)).
+
+**Which ROM:** the English Europe release. German, French and Spanish texts come from those releases' ROMs beside it, the US release does not work yet.
+
+**Something wrong?** The log is `evermore.log` beside the program. [How to report a problem](https://github.com/maluramichael/re-evermore/blob/master/docs/testing.md).
+
 Fights roll their random numbers with the original formulas but a different sequence: the original's random generator depends on spare CPU time, which cannot be reproduced without emulating the processor.

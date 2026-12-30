@@ -113,9 +113,13 @@ The pictures are from the engine itself and show data of the original game.
 2. Choose your ROM file of the Europe release.
 3. Start the launcher and press Play.
 
-There is no download for Linux or macOS yet. Both build the game and the launcher from the source: [Linux](docs/linux.md), [macOS](docs/macos.md).
+There is no download for Linux or macOS yet. Both build the game and the launcher from the source, `sh tools/build-linux.sh` and `sh tools/build-mac.sh`: [Linux](docs/linux.md), [macOS](docs/macos.md).
 
-It is made for Windows XP SP3 and later, a real XP machine has not been tried yet. Windows SmartScreen may warn about the unsigned file: "More info", then "Run anyway". Everything else is in the [manual](docs/manual.md).
+It is made for Windows XP SP3 and later, 64 bit Windows 10 and 11 work too; a real XP machine has not been tried yet. Windows SmartScreen may warn about the unsigned file: "More info", then "Run anyway". Everything else is in the [manual](docs/manual.md).
+
+**Which ROM:** the English Europe release starts the game, with or without a copier header. The German, French and Spanish releases only add their texts when they lie beside it, the US release does not work yet.
+
+**Something wrong?** The log is `evermore.log` beside the program (the setup installs to `%LOCALAPPDATA%\Programs\re-evermore`). [How to report a problem](docs/testing.md).
 
 ## Documentation
 
