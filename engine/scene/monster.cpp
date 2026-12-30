@@ -1,9 +1,9 @@
-// Die Gegnerlogik, je Bild im Zug des Gegners: festgewachsene (Typ 8, $8FD6A5) greifen nur an, fliegende (Typ $0C,
-// $8FD4A5) schweben und folgen dann der Logik der laufenden (Typ 0, $8FD2F5). Zustand +$78: 3 beim Nachladen
-// ausweichen, 4 stehen, 5 umherlaufen, 6 zurück zur Heimat, 7 Angriff, 8 auf das Ziel zu. Neu entschieden wird am
-// Befehl $21 seiner Animation oder ohne Zustand; sonst folgt er seinem Weg oder wartet, bis er angestoßen ist. Wege und
-// Wegsuche sind dieselben Steuerblöcke wie beim Hund (scene/steering). Herleitung: secret-of-evermore-re
-// docs/combat.md, "Gegner-KI".
+// Die Gegnerlogik, je Bild im Zug des Gegners: festgewachsene (Typ 8, $8FD6A5) und der Teerschädel (Typ $0E, $8FD6BF)
+// greifen nur an, fliegende (Typ $0C, $8FD4A5) schweben und folgen dann der Logik der laufenden (Typ 0, $8FD2F5).
+// Zustand +$78: 3 beim Nachladen ausweichen, 4 stehen, 5 umherlaufen, 6 zurück zur Heimat, 7 Angriff, 8 auf das Ziel
+// zu. Neu entschieden wird am Befehl $21 seiner Animation oder ohne Zustand; sonst folgt er seinem Weg oder wartet, bis
+// er angestoßen ist. Wege und Wegsuche sind dieselben Steuerblöcke wie beim Hund (scene/steering). Herleitung:
+// secret-of-evermore-re docs/combat.md, "Gegner-KI".
 #include "scene/figure_ram.h"
 #include "scene/steering.h"
 
@@ -30,7 +30,7 @@ constexpr std::uint16_t kHeightReach = 0x140;  // Höhenabstand für einen Schus
 constexpr std::uint16_t kChargeFull = 0x0400;
 constexpr std::size_t kAnimTicks = 0x0E;
 constexpr int kRecRadius = 0x0D, kRecRange = 0x13, kRecWalk = 0x34;  // Charakterblock (+$60)
-constexpr int kRecChance = 0x15;                // Typ 8: Angriff, wenn der Zufall (8 Bit) darunter liegt
+constexpr int kRecChance = 0x15;                // types 8 and $0E: Angriff, wenn der Zufall (8 Bit) darunter liegt
 constexpr std::uint16_t kFlutterBits = 0x0E96;  // Schieberegister aller Fluggegner ($8FD4B5)
 constexpr std::uint16_t kFlightLow = 0x50, kFlightHigh = 0x280, kFlightStep = 0x10;
 
@@ -142,14 +142,19 @@ bool in_line(const Monster& m) {
     return abs16(m.dy) < narrow;
 }
 
-// $8FD9F5, $8FDBC7: Blick zum Ziel und Angriff.
-void attack(Monster& m) {
-    m.control.release(m.figure);
+// $8FDBC7: the attack on the target, in the direction it faces.
+void strike(Monster& m) {
     const std::uint16_t target = m.get(ActorWord::Target);
-    m.set(ActorWord::Facing, quadrant(m.dx, m.dy));
     if (m.of(target, ActorWord::Partner) == 0) m.w16(target + static_cast<std::size_t>(ActorWord::Partner), m.self);
     m.state(kAttack);
     m.actors.attack(m.self, m.block);
+}
+
+// $8FD9F5: Blick zum Ziel und Angriff.
+void attack(Monster& m) {
+    m.control.release(m.figure);
+    m.set(ActorWord::Facing, quadrant(m.dx, m.dy));
+    strike(m);
 }
 
 // $8FDA17: auf das Ziel zu, über seinen Weg; ohne Steuerblock nach Gefühl ($8FAB43).
@@ -244,25 +249,46 @@ void think(Monster& m, std::uint8_t opcode) {
     engage(m);
 }
 
-// $8FD6A5 mit $8FD645: festgewachsen. Geladen würfelt er gegen +$15 seines Satzes und greift den Jungen ($0F40),
-// sonst den Hund ($0F42) an, der waagerecht und senkrecht näher als +$13 steht; sonst steht er.
-void rooted(Monster& m) {
-    if (cmp_negative(m.get(ActorWord::Charge), kChargeFull)) return m.actors.stand(m.block);
+// $8FD645, $8FD6BF: an enemy that never leaves its place attacks when it is charged and a random byte lies below +$15
+// of its record.
+bool strikes_now(Monster& m) {
+    if (cmp_negative(m.get(ActorWord::Charge), kChargeFull)) return false;
     bool carry = true;  // CMP #$0400 ging gleich oder größer aus
-    const std::uint16_t stats = m.get(ActorWord::Stats);
     const std::uint16_t roll = m.random(carry) & 0xFF;
-    if (!cmp_negative(roll, m.actors.record(stats, kRecChance))) return m.actors.stand(m.block);
-    const std::uint16_t range = m.actors.record(stats, kRecRange);
+    return cmp_negative(roll, m.actors.record(m.get(ActorWord::Stats), kRecChance));
+}
+
+// Sets the distance to the target; true when it is below +$13 of the record on both axes.
+bool in_reach(Monster& m, std::uint16_t target) {
+    const std::uint16_t range = m.actors.record(m.get(ActorWord::Stats), kRecRange);
+    m.dx = wrap16(m.of(target, ActorWord::X) - m.get(ActorWord::X));
+    m.dy = wrap16(m.of(target, ActorWord::Y) - m.get(ActorWord::Y));
+    return abs16(m.dx) < range && abs16(m.dy) < range;
+}
+
+// $8FD6A5 mit $8FD645: festgewachsen. Greift den Jungen ($0F40), sonst den Hund ($0F42) an, der in Reichweite steht;
+// sonst steht er.
+void rooted(Monster& m) {
+    if (!strikes_now(m)) return m.actors.stand(m.block);
     for (const std::uint16_t holder : {script::kBoy, script::kDog}) {
         const std::uint16_t target = m.r16(holder);
         if (target == 0 || m.of(target, ActorWord::Hp) == 0) continue;
-        m.dx = wrap16(m.of(target, ActorWord::X) - m.get(ActorWord::X));
-        m.dy = wrap16(m.of(target, ActorWord::Y) - m.get(ActorWord::Y));
-        if (abs16(m.dx) >= range || abs16(m.dy) >= range) continue;
+        if (!in_reach(m, target)) continue;
         m.set(ActorWord::Target, target);
         return attack(m);
     }
     m.actors.stand(m.block);
+}
+
+// $8FD6BF: the tar skull. It only looks at the controlled figure, turns to one of eight directions and strikes, also at
+// one without HP. Its neck and the hits are in its animation (sprite/segments.h).
+void tar_skull(Monster& m) {
+    const std::uint16_t target = m.r16(script::kPlayer);
+    // $90824B is the walking action; for a figure that may not step it is the standing one.
+    if (!strikes_now(m) || !in_reach(m, target)) return m.actors.walk(m.block);
+    m.set(ActorWord::Facing, compass(m.dx, m.dy));
+    m.set(ActorWord::Target, target);
+    strike(m);
 }
 
 // $8FD4A5: vor der Gegnerlogik 16 Einheiten auf oder ab, zwischen den Grenzen nach dem nächsten Bit von $0E96.
@@ -302,6 +328,8 @@ void ScriptSteering::enemy(FieldActors& actors, std::uint16_t actor, ActorBlock&
     Monster m{actors, actor, block, c, figure, path};
     if (type == kEnemyRooted) {
         rooted(m);
+    } else if (type == kEnemyTarSkull) {
+        tar_skull(m);
     } else if (type == kEnemyCommanded) {
         commanded(m, opcode);
     } else {

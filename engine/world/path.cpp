@@ -104,6 +104,18 @@ std::uint16_t quadrant(std::uint16_t dx, std::uint16_t dy) {
     return cmp_negative(dx, dy) ? 0x0C : 0x00;
 }
 
+std::uint16_t compass(std::uint16_t dx, std::uint16_t dy) {
+    const bool up = negative16(dy), left = negative16(dx);
+    const int across = left ? wrap16(-dx) : dx, along = up ? wrap16(-dy) : dy;
+    // An axis exactly twice as long as the other: upwards the vertical one wins, downwards the horizontal one.
+    const bool vertical = up ? 2 * across <= along : 2 * across < along;
+    const bool horizontal = up ? across > 2 * along : across >= 2 * along;
+    if (vertical) return up ? 0x00 : 0x08;
+    if (horizontal) return left ? 0x0C : 0x04;
+    if (up) return left ? 0x0E : 0x02;
+    return left ? 0x0A : 0x06;
+}
+
 void step_blind(PathCell& at, int direction, const CollisionGrid& grid) {
     at.x = static_cast<std::uint8_t>(at.x + kStepX[dir_index(direction)]);
     at.y = static_cast<std::uint8_t>(at.y + kStepY[dir_index(direction)]);

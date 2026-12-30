@@ -9,7 +9,6 @@
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
-#include <initializer_list>
 #include <map>
 #include <memory>
 #include <sstream>
@@ -46,10 +45,10 @@ struct Recording {
     std::map<int, IdleSearch> search;  // Bild -> Leerlaufschleife; ältere Mitschnitte haben keine
 
     // extra: the ranges of DTH_EXTRA, in its order.
-    bool load(const std::filesystem::path& from, std::initializer_list<FightFrames::Range> extra = {}) {
+    bool load(const std::filesystem::path& from, const std::vector<FightFrames::Range>& extra = {}) {
         dir = from;
         std::vector<FightFrames::Range> ranges = {{0x1400, 0x147F}};
-        ranges.insert(ranges.end(), extra);
+        ranges.insert(ranges.end(), extra.begin(), extra.end());
         if (!read_trace(dir / "trace.csv", trace) || !frames.load(dir / "frames.bin", ranges)) return false;
         std::ifstream in(dir / "trace.csv");
         std::string line;
@@ -104,19 +103,25 @@ inline int oam_differs(const PpuState& got, const PpuState& want) {
     return differ;
 }
 
+// Pixels of the image that are not those of a shot_<frame>.rgb.
+inline int pixels_that_differ(const Image& image, const std::vector<std::uint8_t>& rgb) {
+    int pixels = 0;
+    for (std::size_t i = 0; i < image.pixels.size() && 3 * i + 2 < rgb.size(); ++i) {
+        const std::uint32_t expected = 0xFF000000u | rgb[3 * i] << 16 | rgb[3 * i + 1] << 8 | rgb[3 * i + 2];
+        pixels += image.pixels[i] != expected;
+    }
+    return pixels;
+}
+
 // Bild gleich dem Original: Pixel, OAM und CGRAM im Bild frame des Mitschnitts.
 inline void compare_picture(const std::filesystem::path& dir, int frame, const PpuState& got) {
     PpuState want = got;
     std::vector<std::uint8_t> rgb;
     if (!load_recorded_state(dir, frame, want) || !read_file(dir / evermore::format("shot_{}.rgb", frame), rgb))
         return check(false, evermore::format("state_{} und shot_{} liegen unter {}", frame, frame, dir.string()));
-    const Image image = render(got);
-    int pixels = 0, colors = 0;
+    const int pixels = pixels_that_differ(render(got), rgb);
+    int colors = 0;
     const int oam = oam_differs(got, want);
-    for (std::size_t i = 0; i < image.pixels.size() && 3 * i + 2 < rgb.size(); ++i) {
-        const std::uint32_t expected = 0xFF000000u | rgb[3 * i] << 16 | rgb[3 * i + 1] << 8 | rgb[3 * i + 2];
-        pixels += image.pixels[i] != expected;
-    }
     for (std::size_t i = 0; i < want.cgram.size(); ++i) colors += got.cgram[i] != want.cgram[i];
     check(pixels == 0 && oam == 0 && colors == 0,
           evermore::format("Bild {}: {} Pixel anders, {} Sprites, CGRAM {} Farben", frame, pixels, oam, colors));
@@ -142,6 +147,7 @@ public:
     }
     bool playable() const { return stage_->actors() != nullptr; }
     game::FieldStage& stage() { return *stage_; }
+    const game::FieldStage& stage() const { return *stage_; }
     std::unique_ptr<game::FieldStage> release() { return std::move(stage_); }
     Bytes wram() const { return stage_->wram(); }
     std::uint16_t tick() const { return peek_u16(wram(), script::kTick); }
@@ -152,6 +158,11 @@ public:
         if (it == rec_.first.end()) return 0;
         const auto held = rec_.trace.held.find(it->second);
         return held == rec_.trace.held.end() ? 0 : held->second;
+    }
+    // The last frame of the original in the pass of the engine; 0 when the recording lacks it.
+    int frame() const {
+        const auto it = rec_.last.find(tick());
+        return it == rec_.last.end() ? 0 : it->second;
     }
     void step(std::uint16_t buttons) { stage_->step(buttons); }
     // Das WRAM des Originals am Ende des Durchlaufs mit dem Takt der Engine.

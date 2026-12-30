@@ -10,6 +10,12 @@
 //           27345:4EB3:63,27345:4F61:63
 //           zwei Flieger ohne Leine neben den Jungen gesetzt, Junge und Hund mit 99 KP
 // Die Pokes macht der Test an derselben Stelle (vor den Figuren des Durchlaufs nach ihrem Bild).
+//
+// The tar skull ($8FD6BF) comes from the bug mazes instead: EVERMORE_BUGMUCK, else <rom folder>/../fight/bugmuck, with
+// the commands of docs/slice/kaefernest.md. There the slots of the segments ($58AF, sprite/segments.h) and the sprites
+// on screen are compared as well, and the picture where the recording has one (shot_<frame>.rgb).
+// EVERMORE_ATTACKS_SHOTS=<folder> saves the engine's picture of every pass.
+#include <algorithm>
 #include <array>
 #include <cstdint>
 #include <cstdlib>
@@ -33,7 +39,9 @@
 #include "scene/effects.h"
 #include "script/memory.h"
 #include "script/text_box.h"
+#include "sprite/segments.h"
 #include "support.h"
+#include "world/path.h"
 
 using namespace evermore;
 using evermore::test::check;
@@ -42,8 +50,9 @@ using evermore::test::skip;
 namespace {
 
 constexpr int kJungle = 56, kEntry = 27340;
+constexpr int kTarPits = 103, kTarPitsEntry = 65649;
 constexpr std::uint16_t kBoy = script::kBoyEntity, kDog = script::kDogEntity;
-constexpr std::uint16_t kPlant = 0x41C7, kFlyerA = 0x40AB, kFlyerB = 0x3E73;
+constexpr std::uint16_t kPlant = 0x41C7, kFlyerA = 0x40AB, kFlyerB = 0x3E73, kTarSkull = 0x3DE5;
 constexpr std::size_t kChain = 0x3DDF, kNext = 0x5E, kHp = 0x2A, kState = 0x78, kFigureBytes = 0x8E;
 // +$84: Sortierschlüssel der Anzeigeliste ($8FC708), gehört der Ausgabe (docs/plan.md, S10).
 constexpr std::size_t kSortKey = 0x84;
@@ -51,13 +60,48 @@ constexpr std::uint16_t kAttacking = 7;  // +$78
 // Erfahrung ($0A49, 32 Bit) und Geld ($0AC6).
 constexpr std::array<std::size_t, 3> kRewards = {0x0A49, 0x0A4B, 0x0AC6};
 
+// Where a recording lies and the state it starts from.
+struct Source {
+    std::filesystem::path recording, checkpoint;
+    int map, entry;
+    bool own_state;  // the recording has the state of the entry frame, else it is the one of the checkpoint
+    std::vector<test::FightFrames::Range> extra;  // DTH_EXTRA, compared word by word too
+};
+
+struct Attacker {
+    std::string name;
+    std::vector<std::uint16_t> figures;
+    int attacks;
+};
+
 // Was der Mitschnitt zeigen muss, damit er den Angriff belegt: so viele Angriffe beginnen je Angreifer, so oft sinken
 // KP, so viele Durchläufe werden verglichen.
 struct Case {
     std::string name;
     std::vector<test::Poke> pokes;
-    int passes, plant, flyers, dog, hits;
+    int passes;
+    std::vector<Attacker> attackers;
+    int hits;
 };
+
+Source jungle(const std::string& rom_dir, const std::string& name) {
+    return {test::dump_dir(rom_dir, "EVERMORE_ATTACKS", "attacks") / name,
+            test::dump_dir(rom_dir, "EVERMORE_ORACLE", "oracle") / "123-dschungel-schritte-2",
+            kJungle,
+            kEntry,
+            true,
+            {}};
+}
+
+Source tar_pits(const std::string& rom_dir) {
+    const auto dir = test::dump_dir(rom_dir, "EVERMORE_BUGMUCK", std::filesystem::path("fight") / "bugmuck");
+    return {dir / "run-fight",
+            dir / "oracle" / "189-tar-pits",
+            kTarPits,
+            kTarPitsEntry,
+            false,
+            {{segments::kSlotFirst, segments::kSlotEnd - 1u}, {segments::kSlotEnd, 0x6186}}};
+}
 
 std::vector<std::uint16_t> chain(Bytes wram) {
     std::vector<std::uint16_t> out;
@@ -72,8 +116,23 @@ struct Tally {
     std::string first;
 };
 
+// oam.bin (DTH_OAM): the sprites at the end of every frame.
+std::map<int, std::vector<std::uint8_t>> recorded_sprites(const std::filesystem::path& path) {
+    constexpr std::size_t kOam = 0x220;
+    std::map<int, std::vector<std::uint8_t>> out;
+    std::vector<std::uint8_t> data;
+    if (!test::read_file(path, data)) return out;
+    for (std::size_t at = 0; at + 4 + kOam <= data.size(); at += 4 + kOam) {
+        const auto first = data.begin() + static_cast<std::ptrdiff_t>(at + 4);
+        out[static_cast<int>(peek_u32(data, at))] = {first, first + kOam};
+    }
+    return out;
+}
+
 class Compare {
 public:
+    Compare(const Case& c, const Source& from)
+        : case_(c), from_(from), sprites_(recorded_sprites(from.recording / "oam.bin")) {}
     void add(const test::ProbeRun& run) {
         const auto* want = run.want();
         if (!want) {
@@ -92,11 +151,25 @@ public:
             note("Geschossplatz belegt", run, peek_u16(got, slot + 0x10), peek_u16(*want, slot + 0x10));
         for (const std::size_t at : kRewards)
             note(evermore::format("${:04X}", at), run, peek_u16(got, at), peek_u16(*want, at));
+        if (!from_.extra.empty())
+            for (std::size_t at = segments::kSlotFirst; at < segments::kSlotEnd; at += 2)
+                note(evermore::format("slot ${:04X}", at), run, peek_u16(got, at), peek_u16(*want, at));
+        if (!sprites_.empty()) note("sprites that differ", run, sprites_that_differ(run), 0);
+        std::vector<std::uint8_t> shot;
+        if (test::read_file(from_.recording / evermore::format("shot_{}.rgb", run.frame()), shot))
+            note("pixels that differ", run, test::pixels_that_differ(render(run.stage().ppu()), shot), 0);
+        if (const char* folder = std::getenv("EVERMORE_ATTACKS_SHOTS"))
+            save_png(render(run.stage().ppu()),
+                     (std::filesystem::path(folder) / evermore::format("{}.png", run.frame())).wstring());
         events(*want);
     }
     // Angriffe und Treffer, wie sie im Mitschnitt stehen.
     void events(const std::vector<std::uint8_t>& want) {
-        for (const std::uint16_t e : {kPlant, kFlyerA, kFlyerB, kDog, kBoy}) {
+        std::vector<std::uint16_t> figures = {kBoy, kDog};
+        for (const Attacker& a : case_.attackers)
+            for (const std::uint16_t e : a.figures)
+                if (e != kDog) figures.push_back(e);
+        for (const std::uint16_t e : figures) {
             const std::uint16_t state = peek_u16(want, e + kState), hp = peek_u16(want, e + kHp);
             if (seen_.count(e) != 0) {
                 if (e != kBoy && state == kAttacking && seen_[e].first != kAttacking) ++attacks_[e];
@@ -105,15 +178,18 @@ public:
             seen_[e] = {state, hp};
         }
     }
-    void report(const Case& c) {
+    void report() {
+        const Case& c = case_;
         check(passes_ == c.passes && missing_ == 0,
               evermore::format("{}: {} Durchläufe verglichen (erwartet {}), {} ohne Abzug", c.name, passes_, c.passes,
                                missing_));
-        const int flyers = attacks_[kFlyerA] + attacks_[kFlyerB];
-        check(attacks_[kPlant] == c.plant && flyers == c.flyers && attacks_[kDog] == c.dog && hits_ == c.hits,
-              evermore::format("{}: Angriffe Pflanze {}, Flieger {}, Hund {}, Treffer {} (erwartet {}, {}, {}, {})",
-                               c.name, attacks_[kPlant], flyers, attacks_[kDog], hits_, c.plant, c.flyers, c.dog,
-                               c.hits));
+        for (const Attacker& a : c.attackers) {
+            int attacks = 0;
+            for (const std::uint16_t e : a.figures) attacks += attacks_[e];
+            check(attacks == a.attacks,
+                  evermore::format("{}: {} attacks of {} (expected {})", c.name, attacks, a.name, a.attacks));
+        }
+        check(hits_ == c.hits, evermore::format("{}: {} hits (expected {})", c.name, hits_, c.hits));
         int bad = 0, values = 0, shown = 0;
         // Die abweichenden Felder in der Reihenfolge, in der sie zuerst abweichen.
         std::multimap<std::uint16_t, std::string> differ;
@@ -131,6 +207,18 @@ public:
     }
 
 private:
+    // At the end of the pass, or one frame later where the original did not finish in time (when the boy gets a level).
+    unsigned sprites_that_differ(const test::ProbeRun& run) const {
+        unsigned fewest = 128;
+        for (const int frame : {run.frame(), run.frame() + 1}) {
+            const auto it = sprites_.find(frame);
+            if (it == sprites_.end()) continue;
+            PpuState want = run.stage().ppu();
+            std::copy(it->second.begin(), it->second.end(), want.oam.begin());
+            fewest = std::min(fewest, static_cast<unsigned>(test::oam_differs(run.stage().ppu(), want)));
+        }
+        return fewest;
+    }
     void note(const std::string& name, const test::ProbeRun& run, unsigned got, unsigned want) {
         Tally& t = fields_[name];
         ++t.seen;
@@ -139,6 +227,9 @@ private:
             t.first = evermore::format("zuerst Takt {:04X}: {:X} statt {:X}", run.tick(), got, want);
         }
     }
+    const Case& case_;
+    const Source& from_;
+    std::map<int, std::vector<std::uint8_t>> sprites_;  // frame -> OAM, where the recording has it
     std::map<std::string, Tally> fields_;
     std::map<std::uint16_t, std::pair<std::uint16_t, std::uint16_t>> seen_;  // Figur -> +$78, KP
     std::map<std::uint16_t, int> attacks_;
@@ -146,7 +237,7 @@ private:
 };
 
 // Klänge $04 des Mitschnitts nach dem Einstieg bis Bild last, in ihrer Reihenfolge.
-std::vector<int> recorded_sounds(const std::filesystem::path& path, int last) {
+std::vector<int> recorded_sounds(const std::filesystem::path& path, int entry, int last) {
     std::vector<int> out;
     std::ifstream in(path);
     for (std::string line; evermore::test::read_line(in, line);) {
@@ -154,31 +245,36 @@ std::vector<int> recorded_sounds(const std::filesystem::path& path, int last) {
         int frame = 0;
         std::string pc, cmd, p0;
         s >> frame >> pc >> cmd >> p0;
-        if (frame > kEntry && frame <= last && cmd == "04")
-            out.push_back(static_cast<int>(std::stoul(p0, nullptr, 16)));
+        if (frame > entry && frame <= last && cmd == "04") out.push_back(static_cast<int>(std::stoul(p0, nullptr, 16)));
     }
     return out;
 }
 
-void run_case(const std::string& rom_dir, const Case& c) {
-    auto rom = test::load_europe_rom(rom_dir);
-    if (rom.empty()) return skip("keine Europa-ROM unter " + rom_dir);
-    const auto dir = test::dump_dir(rom_dir, "EVERMORE_ATTACKS", "attacks") / c.name;
-    const auto cp = test::dump_dir(rom_dir, "EVERMORE_ORACLE", "oracle") / "123-dschungel-schritte-2";
-    test::Recording rec;
-    PpuState base;
+// The state the run starts from.
+bool load_entry(const Source& from, std::vector<std::uint8_t>& wram, PpuState& base) {
     bool static_frame = false;
     std::string err;
+    if (!load_oracle_checkpoint(from.checkpoint.wstring(), base, static_frame, err)) return false;
+    if (from.own_state && !test::load_recorded_state(from.recording, from.entry, base)) return false;
+    const auto file = from.own_state ? from.recording / evermore::format("state_{}_wram.bin", from.entry)
+                                     : from.checkpoint / "wram.bin";
+    return test::read_file(file, wram) && wram.size() == script::kWramSize;
+}
+
+void run_case(const std::string& rom_dir, const Case& c, const Source& from) {
+    auto rom = test::load_europe_rom(rom_dir);
+    if (rom.empty()) return skip("keine Europa-ROM unter " + rom_dir);
+    const std::filesystem::path& dir = from.recording;
+    test::Recording rec;
+    PpuState base;
     std::vector<std::uint8_t> wram;
-    if (!rec.load(dir) || !load_oracle_checkpoint(cp.wstring(), base, static_frame, err) ||
-        !test::load_recorded_state(dir, kEntry, base) ||
-        !test::read_file(dir / evermore::format("state_{}_wram.bin", kEntry), wram) || wram.size() != script::kWramSize)
+    if (!rec.load(dir, from.extra) || !load_entry(from, wram, base))
         return skip("Angriffs-Mitschnitt fehlt unter " + dir.string() + " (Kopf von tests/test_attacks.cpp)");
     if (rec.search.empty()) return check(false, "search.txt fehlt unter " + dir.string());
     const game::GameData data(std::move(rom), Sram{});
-    test::ProbeRun run(data, rec, kJungle, kEntry, c.pokes, wram, base);
-    if (!run.playable()) return check(false, "Spiel auf Karte 56 ab Bild 27340");
-    Compare compare;
+    test::ProbeRun run(data, rec, from.map, from.entry, c.pokes, wram, base);
+    if (!run.playable()) return check(false, evermore::format("map {} playable from frame {}", from.map, from.entry));
+    Compare compare(c, from);
     std::vector<int> sounds;
     std::size_t heard = run.stage().sounds().size();
     const std::uint16_t end = rec.tick_of.rbegin()->second;
@@ -193,9 +289,10 @@ void run_case(const std::string& rom_dir, const Case& c) {
     }
     check(run.stage().report().halt.empty(), "keine Skript-VM hält an: " + run.stage().report().halt);
     for (const std::string& gap : run.stage().actors()->gaps()) check(false, "nicht nachgebaut: " + gap);
-    compare.report(c);
+    compare.report();
     const auto last = rec.last.find(run.tick());
-    const std::vector<int> want = recorded_sounds(dir / "snd.txt", last == rec.last.end() ? kEntry : last->second);
+    const std::vector<int> want =
+        recorded_sounds(dir / "snd.txt", from.entry, last == rec.last.end() ? from.entry : last->second);
     check(!sounds.empty() && sounds == want,
           evermore::format("{}: {} Klänge wie snd.txt ({} im Original)", c.name, sounds.size(), want.size()));
 }
@@ -203,19 +300,40 @@ void run_case(const std::string& rom_dir, const Case& c) {
 }  // namespace
 
 EVERMORE_TEST_DATA(attacks_of_plant_and_dog_match_recording) {
-    run_case(rom_dir, {"plant", {}, 1359, 2, 0, 3, 4});
+    run_case(rom_dir, {"plant", {}, 1359, {{"plant", {kPlant}, 2}, {"dog", {kDog}, 3}}, 4}, jungle(rom_dir, "plant"));
 }
 
 EVERMORE_TEST_DATA(attacks_of_flyers_match_recording) {
     const auto at = [](std::size_t address, std::uint16_t value) { return test::Poke{27345, address, value, false}; };
-    run_case(rom_dir, {"flyers",
-                       {at(0x40C5, 0x1F8), at(0x40C7, 0x3C8), at(0x40EB, 0), at(0x3E8D, 0x228), at(0x3E8F, 0x398),
-                        at(0x3EB3, 0), at(0x4EB3, 99), at(0x4F61, 99)},
-                       1159,
-                       2,
-                       4,
-                       5,
-                       8});
+    run_case(rom_dir,
+             {"flyers",
+              {at(0x40C5, 0x1F8), at(0x40C7, 0x3C8), at(0x40EB, 0), at(0x3E8D, 0x228), at(0x3E8F, 0x398), at(0x3EB3, 0),
+               at(0x4EB3, 99), at(0x4F61, 99)},
+              1159,
+              {{"plant", {kPlant}, 2}, {"flyers", {kFlyerA, kFlyerB}, 4}, {"dog", {kDog}, 5}},
+              8},
+             jungle(rom_dir, "flyers"));
+}
+
+// $80ADEF, with the cases where one axis is exactly twice as long as the other.
+EVERMORE_TEST(attacks_turn_to_eight_directions) {
+    struct Turn {
+        int dx, dy, facing;
+    };
+    const std::vector<Turn> turns = {{0, 0, 4},     {0, 9, 8},     {0, -9, 0},   {9, 0, 4},      {-9, 0, 12},
+                                     {10, 10, 6},   {-10, 10, 10}, {10, -10, 2}, {-10, -10, 14}, {10, 20, 6},
+                                     {10, 21, 8},   {20, 10, 4},   {19, 10, 6},  {-20, 10, 12},  {10, -20, 0},
+                                     {10, -19, 2},  {20, -10, 2},  {21, -10, 4}, {-20, -10, 14}, {-21, -10, 12},
+                                     {-10, -20, 0}, {-10, -19, 14}};
+    for (const Turn& t : turns) {
+        const int got = compass(static_cast<std::uint16_t>(t.dx), static_cast<std::uint16_t>(t.dy));
+        check(got == t.facing, evermore::format("({}, {}): direction {} (expected {})", t.dx, t.dy, got, t.facing));
+    }
+}
+
+// The whole fight with the tar skull of docs/slice/kaefernest.md, from the frame it comes into view to its death.
+EVERMORE_TEST_DATA(attacks_of_tar_skull_match_recording) {
+    run_case(rom_dir, {"tar skull", {}, 1534, {{"tar skull", {kTarSkull}, 4}}, 13}, tar_pits(rom_dir));
 }
 
 namespace {

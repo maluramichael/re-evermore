@@ -52,6 +52,9 @@ std::uint8_t diagonal(std::uint8_t dx, std::uint8_t dy);
 std::uint16_t octant(std::uint16_t dx, std::uint16_t dy);
 // $80AE77: eine der vier Richtungen (0, 4, 8, 12) zu einem Pixelabstand, die längere Achse.
 std::uint16_t quadrant(std::uint16_t dx, std::uint16_t dy);
+// $80ADEF: one of eight directions (0, 2, to 14) to a distance in pixels, diagonal when neither axis is twice as long
+// as the other.
+std::uint16_t compass(std::uint16_t dx, std::uint16_t dy);
 
 // $8FA409: eine Zelle weiter in direction ohne Prüfung, die Ebene aus der neuen Zelle.
 void step_blind(PathCell& at, int direction, const CollisionGrid& grid);

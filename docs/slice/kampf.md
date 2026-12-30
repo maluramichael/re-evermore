@@ -28,3 +28,51 @@ Der Orakellauf greift niemanden an. Zwei Mitschnitte ab Prüfpunkt 123 (`tools/o
 - `flyers`: dazu zwei Flieger, deren Lage und Leine das Lua-Skript so setzt, dass sie neben dem Jungen stehen (`$8FD4A5`). Ihr Stich ist die Angriffsart `$0E` (`$8FB788`): Schaden ohne Reaktion (`$8FC0D8`).
 
 `tests/test_attacks.cpp` vergleicht je Durchlauf alle Figuren der Kette Wort für Wort (außer `+$84`), die belegten Geschossplätze, Erfahrung und Geld, dazu die Klänge. Das geworfene Geschoss (`$90DEBF`) ist der Stock, den der Junge im Orakellauf wirft; seine 58 Durchläufe vergleicht `tests/test_e2e.cpp`. Die anderen Wurfsätze (`$90:D9F9`, `$90:DA11`, `$90:DA59`) kommen bis dahin nicht vor; `tests/test_built_message.cpp` vergleicht sie mit den Routinen des Originals, die `tools/oracle/rom_run.py` ausführt (Tempo, Durchläufe, Scheitel, Ende, Stärke).
+
+## The tar skull: control type `$0E`
+
+Enemy type `$0A` (record `$8ED4D2`) stands on maps 103 and 22. It never leaves its place, only its head comes over on a neck of bones. Three things work together.
+
+### The slot for its segments
+
+Bit 0 in `+$07` of the character record asks for a slot when the figure comes into view (`$8FC458`): the first free of ten at `$58AF`, `$82` bytes each. The slot is cleared (`$8FC4E9`), its first word becomes the address of the figure, and `+$86` of the figure the address of the slot. When the figure leaves the display chain (out of view or defeated, `$8FC4A9`), the first word is 0 again and the slot is free.
+
+With all ten taken the figure stays hidden and tries again at its next sight check. The two counts of shown and waiting figures (`$1072`, `$1074`) have moved by then and are not put back. The engine keeps that.
+
+| Slot | |
+|---|---|
+| `+$00` | the figure, 0 = free |
+| `+$02` | number of segments, the tar skull has eight |
+| from `+$04` | `$0E` bytes per segment, the head first |
+
+| Segment | |
+|---|---|
+| `+$00` | picture, 24 bit pointer to a metasprite |
+| `+$03` | added to the sorting key of the figure, signed |
+| `+$04`, `+$05` | steps left, x and y |
+| `+$06`, `+$08` | place relative to the figure, x and y: a byte of fraction, a signed byte of pixels |
+| `+$0A`, `+$0B` | speed, x and y |
+| `+$0C`, `+$0D` | target, x and y |
+
+### Its animation
+
+Three commands of the animation scripts work on the slot, and nothing else moves the neck:
+
+- `$57` (`$908872`, `$8FC997`): the number of segments, then runs of a length and a picture until all have one.
+- `$59` (`$9088B3`, `$8FC873`): sends one segment to a target: its offset in the slot, sorting, steps for x and y, target.
+- `$58` (`$908880`, `$8FC89A`): one step of all segments. With fewer than three steps left a segment is put on its target. Otherwise the count goes down by one, and the step is the way still to go times a factor plus the speed times another factor, both looked up by the steps left (`$8FCAAD`, `$8FC9E5`, in 1/256). The new speed is a sixteenth of the step, rounded. Then the place of the head goes to `+$42` and `+$44` of the figure: there it hits, and there it can be hit.
+
+With drawing kind 4 (`+$82`) the segments are drawn in place of the figure's own picture (`$8FC6F6`, `$8FC801`), all with the attributes of the figure.
+
+### Its behaviour
+
+`$8FD6BF`, once per pass, unless a script or a running animation holds it:
+
+1. With a charge (`+$2E`) below `$0400` it does not attack.
+2. It draws a random byte. At `+$15` of the record (4) or more it does not attack.
+3. It looks at the controlled figure only (`$0F44`). At `+$13` of the record (70) pixels or more on one of the axes it does not attack. It does not ask for the HP of its target.
+4. It turns to the target, in eight directions: diagonal when neither axis is twice as long as the other (`$80ADEF`), and attacks (`$8FDBC7`, shared with the other enemies).
+
+When it does not attack it starts its walking action (`$90824B`).
+
+`tests/test_attacks.cpp` compares the whole fight of [kaefernest.md](kaefernest.md) pass by pass: every word of all figures in the chain (except `+$84`), the ten slots, experience, money, sounds, the sprites on screen, and the picture in the frames that have one. In that fight the tar skull only ever turns to the right, so the other directions are checked against the code alone.

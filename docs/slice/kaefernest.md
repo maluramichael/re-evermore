@@ -63,7 +63,7 @@ It is the figure in block `$3DE5`. "Attack" is `+$78` = 7, "standing" is `+$78` 
 
 The boy is also hit in frame 66488 (13), while the tar skull stands. `hits.csv` does not say who hits, maggots are near too, so the hits above are listed by time only.
 
-The behaviour of control type `$0E`, read in `$8FD6BF`: the figure stands. In a pass in which its charge (`+$2E`) is at least `$0400` it draws a random byte. When that is below `+$15` of the record (4 of 256) and the controlled character (`$0F44`) is less than `+$13` (70) pixels away on both axes, it turns to the character (`$80ADEF`) and attacks (`$8FDBC7`). Otherwise it goes on standing (`$90824B`).
+The behaviour of control type `$0E`, read in `$8FD6BF`: the figure stands. In a pass in which its charge (`+$2E`) is at least `$0400` it draws a random byte. When that is below `+$15` of the record (4 of 256) and the controlled character (`$0F44`) is less than `+$13` (70) pixels away on both axes, it turns to the character (`$80ADEF`) and attacks (`$8FDBC7`). Otherwise it starts its walking action (`$90824B`), in which it stays where it is. The rest is in [kampf.md](kampf.md#the-tar-skull-control-type-0e).
 
 Bit 0 in `+$07` of the record gives the figure a slot of its own when it comes into view (`$8FC458`): the first free of ten at `$58AF`, `$82` bytes each, right before the spawners at `$5DC3`. `$8FC4E9` clears it, its word `+$00` is then the address of the figure, and `+$86` of the figure the address of the slot. With all ten taken the figure is not shown.
 
