@@ -10,4 +10,4 @@ Fertig, wenn: Bild gleich, Bewegung gleich bei gleichen Eingaben. Stand in Kurzf
 - Die Auslöser starten ihre Skripte (`$8CD241`), das Behälterskript `$9CC913` läuft samt Meldung "Received Bazooka", Klappen, Lauf des Jungen über die gesuchte Spur (`$6C`, `world/path`, `scene/trail`) und Robotern bis zum Kampfbeginn: E2E 75 bis 78 pixelgleich und Pflicht, 802 von 802 Durchläufen mit Figur und Kamera gleich (mit dem Zufall des Originals als Prüfnaht)
 - Der Hund heißt wie im Original und folgt im Dschungel (`tests/test_movement.cpp`, `tools/field/dog_capture.py`: 1130 Durchläufe Schritt für Schritt gleich, für sich 568, danach weicht die Wegsuche zum Schnüffelpunkt ab: wie oft und mit welchem Zufall das Original sie je Bild laufen lässt, hängt an seiner Leerlaufzeit (`$8F97C8`), die Engine macht je Durchlauf eine feste Runde)
 - Den Schnüffelpunkt `$1455` setzt die Engine selbst (`$8FDC7A`, im Hundetest mit dem Original verglichen)
-- Offen: Rennen und Angriff, Kampfzweige des Hundes (`$8FD97B`-`$8FDBD4`)
+- Offen: Rennen, Kampfzweige des Hundes (`$8FD97B`-`$8FDBD4`)
