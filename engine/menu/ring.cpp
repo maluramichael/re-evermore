@@ -45,11 +45,22 @@ RingStep Ring::open(RingOwner owner, const RingActors& actors, const RingInvento
 
 // $8EA0DE: Mitte, gemerkter Ring der Figur (leere überspringen), Aufflug.
 void Ring::enter(RingStep& out) {
-    const RingFigure& figure = owner_ == RingOwner::Boy ? actors_.boy : actors_.dog;
-    center_ = {figure.position.x, wrap16(figure.position.y - kCenterRise)};
-    stack_ = owner_ == RingOwner::Boy ? RingStackId::Boy : RingStackId::Dog;
+    const bool boy = owner_ == RingOwner::Boy;
+    enter_stack(boy ? RingStackId::Boy : RingStackId::Dog, remembered(owner_),
+                (boy ? actors_.boy : actors_.dog).position, out);
+}
+
+RingStep Ring::open_buy(const ShopList& shop, RingPoint feet) {
+    RingStep out;
+    if (const auto stack = build_buy_ring(lists_, *rom_, shop)) enter_stack(*stack, 0, feet, out);
+    return out;
+}
+
+void Ring::enter_stack(RingStackId stack, int slot, RingPoint feet, RingStep& out) {
+    center_ = {feet.x, wrap16(feet.y - kCenterRise)};
+    stack_ = stack;
     parent_.reset();
-    slot_ = remembered(owner_) < stacks().count ? remembered(owner_) : 0;
+    slot_ = slot < stacks().count ? slot : 0;
     if (list().count == 0 && !find_ring(+1)) {
         phase_ = Phase::Closed;
         out.outcome = RingOutcome::Closed;
@@ -126,7 +137,7 @@ void Ring::leave_level() {
 // Merkt sich den Ring der Figur (den unter einem Unterring).
 void Ring::close(RingStep& out) {
     leave_level();
-    remembered_[static_cast<std::size_t>(owner_)] = slot_;
+    if (!shop()) remembered_[static_cast<std::size_t>(owner_)] = slot_;  // $8EA3CE
     marked_ = -1;
     phase_ = Phase::Closed;
     if (out.outcome == RingOutcome::None) out.outcome = RingOutcome::Closed;

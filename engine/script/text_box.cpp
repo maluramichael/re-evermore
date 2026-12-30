@@ -208,9 +208,13 @@ void close_message_window(Vm& vm, ScriptHost& host) {
     host.clear_text();
 }
 
+void build_purse_window(Vm& vm, std::uint16_t record) {
+    build_line(vm, record, 13, 8);
+}
+
 void open_purse(Vm& vm, ScriptHost& host) {
     // Assumption: $72 is 0 here like in the recordings (open_box), otherwise $8CB051 would wait a frame first.
-    build_line(vm, kSecondTextWindow, 13, 8);
+    build_purse_window(vm, kSecondTextWindow);
     vm.w16(kPurseShown, u16(vm.r16(kPurseShown) + 1));
     host.open_purse();
 }

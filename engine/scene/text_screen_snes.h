@@ -24,6 +24,7 @@ constexpr std::size_t kBg3HudCharsByte = 0x3E90;
 constexpr std::size_t kBg3MapBytes = 0x800;  // ganze 32x32-Tilemap, dahinter liegen die Fensterkacheln
 // Zeilen 0-23: dort steht im Abbild dasselbe wie im Spiegel $7F:C800; darunter liegen die HUD-Kästen nur im VRAM.
 constexpr std::size_t kBg3PlainBytes = 24 * 64;
+constexpr std::uint16_t kBg3HoleEntry = 0x23FF;   // cleared cells, for the HUD boxes and the coin in a shop title
 constexpr std::uint16_t kBg3BlankEntry = 0x0FFF;  // Leerkachel $3FF der Fenster
 
 // Placement of a window from its record in the WRAM image (+ $14, $16, $1A, $26, $28).

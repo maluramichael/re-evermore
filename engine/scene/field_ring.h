@@ -5,6 +5,8 @@
 // scene/ring_snes Sprites, Farben und Rahmen. Solange ein Ring offen ist, läuft die Hauptschleife nicht; ein Schritt
 // ist ein Videobild. Herleitung: secret-of-evermore-re docs/ring-menu.md.
 //
+// A shop opens its buy ring here too (open_buy, docs/slice/laden.md).
+//
 // Seiten führt scene/field_page, die Zielwahl scene/field_target. Gegenstände und Formeln fehlen: aus ihrer Zielwahl
 // führt Y zurück in den Ring, B schließt ihn.
 #include <array>
@@ -42,6 +44,10 @@ public:
     // Ein Videobild: öffnen bzw. ein Schritt mit den Tasten held (Bits wie Pad).
     menu::RingStep open(menu::RingOwner owner, evermore::span<std::uint8_t> wram, std::uint16_t held);
     menu::RingStep step(evermore::span<std::uint8_t> wram, std::uint16_t held);
+    // $8CF3A3: the buy ring of the shop list, around the figure keeper. Not active() afterwards: the list has no ring.
+    menu::RingStep open_buy(evermore::span<std::uint8_t> wram, std::uint16_t keeper);
+    // What the script gets when the buy ring is shut: 0 closed with Y, 1 no room for more, 2 not enough money.
+    static std::uint16_t buy_result(Bytes wram);
     // Nach einem Zwischenspiel (Zielwahl): zurück in den Ring, oder sofort zu ($8EAD67).
     menu::RingStep resume(evermore::span<std::uint8_t> wram) { return after(ring_.resume(), wram); }
     menu::RingStep close_now(evermore::span<std::uint8_t> wram) { return after(ring_.close_now(), wram); }
@@ -60,6 +66,7 @@ public:
 
 private:
     menu::RingStep after(menu::RingStep step, evermore::span<std::uint8_t> wram);
+    menu::RingTitle title(Bytes wram) const;
     void load_icons();
     void animate_icons();
     void apply_outcome(const menu::RingStep& step, evermore::span<std::uint8_t> wram) const;

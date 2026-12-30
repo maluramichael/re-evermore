@@ -83,6 +83,9 @@ public:
 
     // $8EA0B3: Listen bauen und den gemerkten Ring der Figur öffnen; zeichnet das erste Bild.
     RingStep open(RingOwner owner, const RingActors& actors, const RingInventory& inventory);
+    // $8E9FA8: the ring in which the player buys, around the shopkeeper at feet. It stays closed without a ring for the
+    // shop list and for an empty one (assumption: no script opens one, the original would search on forever).
+    RingStep open_buy(const ShopList& shop, RingPoint feet);
     // Ein Videobild. Ohne offenen Ring und während eines Zwischenspiels (suspended()) geschieht nichts.
     RingStep step(const RingKeys& latched, const RingInventory& inventory);
     // Nach Zielwahl, Gegenstand oder Formel: zurück in den Ring, oder sofort zu ($8EAD67).
@@ -91,6 +94,8 @@ public:
 
     bool active() const { return phase_ != Phase::Closed; }
     bool suspended() const { return phase_ == Phase::Suspended; }
+    bool shop() const { return is_shop_ring(kind()); }            // the open ring, or the last one
+    bool titled() const { return active() && !window_pending_; }  // the title window is open
     RingOwner owner() const { return owner_; }
     RingKind kind() const { return stacks().kinds[static_cast<std::size_t>(slot_)]; }
     std::uint16_t flags() const { return rom_->flags(kind()); }  // kRing*
@@ -138,6 +143,7 @@ private:
 
     void draw(RingStep& out, bool cursor);
     void enter(RingStep& out);
+    void enter_stack(RingStackId stack, int slot, RingPoint feet, RingStep& out);
     bool find_ring(int direction);
     void load_icons(RingStep& out);
     void begin_open(RingStep& out);

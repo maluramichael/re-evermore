@@ -13,7 +13,6 @@ constexpr std::uint16_t kBg3Vofs = 0x3FF;  // Schatten $0118 im Feld
 constexpr std::size_t kHudColor = 8;
 // Fläche der HUD-Kästen auf BG3, die $8F87D4 und $8F8A20 im Spiegel $7F:C800 leeren (Zeilen 24-27, Spalten 3-30).
 constexpr int kHudAreaRow = 24, kHudAreaRows = 4, kHudAreaCol = 3, kHudAreaCols = 28;
-constexpr std::uint16_t kHudAreaEntry = 0x23FF;
 constexpr int kBg3Rows = 28, kBg3Cols = 32;
 
 // Das Fenstersystem ($8CAED7) füllt per DMA Kachel $3FE mit $FF und die Leerkachel $3FF mit 0 (VRAM-Wort $1FF0 und
@@ -125,7 +124,7 @@ void MapSnes::return_from_flight(std::uint16_t style) {
 }
 
 void MapSnes::clear_hud_area() {
-    text_.fill(kHudAreaRow, kHudAreaRows, kHudAreaCol, kHudAreaCols, kHudAreaEntry);
+    text_.fill(kHudAreaRow, kHudAreaRows, kHudAreaCol, kHudAreaCols, kBg3HoleEntry);
 }
 
 void MapSnes::put_hud_box(const Field::Hud& box) {

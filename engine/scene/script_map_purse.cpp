@@ -9,13 +9,16 @@ namespace evermore {
 
 void ScriptMap::open_purse() {
     constexpr int kCoinRow = 2;
-    constexpr std::uint16_t kCoinPalette = 0xAAD0;  // $8CEA20
+    open_second_window();
+    actors_.share_palette_row(vm_, kCoinRow, kCoinPalette);
+}
+
+void ScriptMap::open_second_window() {
     ScriptWindow& w = text_.second;
     sync_text_from_vm(w);
     text_window_clear(w.content);
     w.open = true;
     text_window_tilemap(w.content, placement(w), out_.text().vram);
-    actors_.share_palette_row(vm_, kCoinRow, kCoinPalette);
 }
 
 void ScriptMap::show_purse(std::uint32_t amount) {

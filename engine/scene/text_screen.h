@@ -19,7 +19,8 @@ struct ScriptWindow {
 
 struct TextScreen {
     ScriptWindow main;
-    // The purse beside a dialogue, open between the script commands $9F ($8CE9B1) and $A1 ($8CEA60).
+    // The purse beside a dialogue, open between the script commands $9F ($8CE9B1) and $A1 ($8CEA60), and beside a shop
+    // ring, there with the record $03DD.
     ScriptWindow second{script::kSecondTextWindow, {}, false};
 };
 

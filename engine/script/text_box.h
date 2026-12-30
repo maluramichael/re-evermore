@@ -18,6 +18,7 @@ constexpr std::uint16_t kTextWindows = 0x034D;   // erste Fensterstruktur, $2C B
 constexpr std::uint16_t kTextWindowSize = 0x2C;
 // Sixth record, used for the purse; the eight records are not evenly spaced ($8CAED7).
 constexpr std::uint16_t kSecondTextWindow = 0x0435;
+constexpr std::uint16_t kShopPurseWindow = 0x03DD;  // fourth record: the purse of a shop ring ($8EA059)
 
 enum TextField : std::uint16_t {
     kTextX = 0x00,
@@ -83,6 +84,7 @@ void close_message_window(Vm& vm, ScriptHost& host);                        // $
 // it ($0CB5). $9F ($8CE9B1) opens the window empty, $A0 ($8CEA29) writes the amount as it is now, $A1 ($8CEA60) waits
 // a frame and closes it.
 void open_purse(Vm& vm, ScriptHost& host);
+void build_purse_window(Vm& vm, std::uint16_t record);  // only its record: the same window in a shop ring ($8EA005)
 void show_purse(const Vm& vm, ScriptHost& host);
 void close_purse(Vm& vm, ScriptHost& host);
 

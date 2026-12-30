@@ -76,6 +76,8 @@ public:
     // Ausdruck $2C ($8CF040, Auswahl im Textfenster): choose bekommt den Wert davor als erste Zeile. Mit true wartet
     // die VM, bis answer() kommt, und wertet dann denselben Befehl neu aus; mit false gibt es keine Auswahl.
     std::function<bool(std::uint16_t first)> choose;
+    // Expression $5A ($8CF3A3): opens the buy ring around the figure given; answered like choose, false gives 0.
+    void set_buy_ring(std::function<bool(std::uint16_t keeper)> open) { buy_ring_ = std::move(open); }
     void answer(std::uint16_t value) { answer_ = value; }
     bool suspended() const { return suspended_; }
 
@@ -149,6 +151,7 @@ private:
     bool expr_arith(std::uint8_t index);
     bool expr_compare(std::uint8_t index);
     bool expr_special(std::uint8_t index);
+    bool expr_answered(const std::function<bool(std::uint16_t)>& ask, std::uint16_t argument);
     void expr_mul();
     void expr_div();
     void expr_shift(bool left);
@@ -165,7 +168,8 @@ private:
     std::uint16_t list_end_ = 0;            // $86
     bool save_pc_ = true;                   // $83 != 0
     std::optional<std::uint16_t> answer_;
-    bool redo_ = false;                 // der laufende Befehl wartet auf die Auswahl und läuft neu
+    std::function<bool(std::uint16_t)> buy_ring_;
+    bool redo_ = false;                 // the running command waits for answer() and runs again
     bool suspended_ = false;            // Läufer steht in einem Befehl, der Durchläufe ausführt
     bool continue_slot_ = true;         // resume() setzt den Slot fort (nicht nach restart_list)
     std::uint16_t lo_ = 0, hi_ = 0;     // $02/$04: Wert des Ausdrucks, hi entscheidet über das Vorzeichen

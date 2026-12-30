@@ -146,9 +146,14 @@ std::array<HudFigure, 2> FieldActors::hud_figures(Bytes wram) {
 // $8EE455: one step of the animation block $0DED, whose only command ($63, $908D32) draws the coin of the currency at
 // a fixed place in color row 2 ($90CEB5). The block itself is not kept.
 HudFigure FieldActors::purse_coin(Bytes wram) {
+    const std::uint32_t coin = coin_sprite(wram);
+    if (w(wram, script::kPurseShown) == 0 || coin == 0) return {};
+    return {true, coin, kPurseCoinX, kPurseCoinY, 0x34};
+}
+
+std::uint32_t FieldActors::coin_sprite(Bytes wram) {
     const std::size_t currency = wram[script::kCurrency] / 3u;
-    if (w(wram, script::kPurseShown) == 0 || currency >= kCoinSprites.size()) return {};
-    return {true, kCoinSprites[currency], 0x60, 0xA2, 0x34};
+    return currency < kCoinSprites.size() ? kCoinSprites[currency] : 0;
 }
 
 }  // namespace evermore

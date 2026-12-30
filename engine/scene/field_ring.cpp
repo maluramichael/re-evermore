@@ -26,6 +26,8 @@ constexpr std::uint16_t kFigureUnavailable = 0x1021, kMonsterState = 0x0300;
 constexpr std::uint16_t kGrayRow = 0x0008, kOwnRowBits = 0x000E;  // Attributwort: OBJ-Zeile
 constexpr std::size_t kWeaponRequest = 0x2441, kLoadedAmmo = 0x2349, kAmmoReset = 0x1436;
 constexpr std::uint16_t kIconBlocks = 0x06A3, kIconBlockSize = 16;
+// Results of a shop ring in $05A9 ($8E8E39): the ring closes at once.
+constexpr std::uint16_t kTooPoor = 0x10, kNoRoom = 0x20;
 
 std::uint16_t word(Bytes wram, std::size_t at) {
     return peek_u16(wram, at);
@@ -135,13 +137,29 @@ menu::RingStep FieldRing::step(evermore::span<std::uint8_t> wram, std::uint16_t 
     return after(out, wram);
 }
 
+menu::RingStep FieldRing::open_buy(evermore::span<std::uint8_t> wram, std::uint16_t keeper) {
+    write_word(wram, kRequestFigure, keeper);
+    write_word(wram, kRequest, static_cast<std::uint16_t>(word(wram, kRequest) & ~(kTooPoor | kNoRoom)));
+    const menu::RingPoint feet{word(wram, keeper + actors::w(ActorWord::X)),
+                               word(wram, keeper + actors::w(ActorWord::Y))};
+    return after(ring_.open_buy(menu::read_shop_list(wram), feet), wram);
+}
+
+std::uint16_t FieldRing::buy_result(Bytes wram) {
+    const std::uint16_t bits = word(wram, kRequest);
+    if (bits & kNoRoom) return 1;
+    return (bits & kTooPoor) ? 2 : 0;
+}
+
 menu::RingStep FieldRing::after(menu::RingStep step, evermore::span<std::uint8_t> wram) {
     if (step.icons_loaded) load_icons();
     if (step.drawn) animate_icons();
     apply_outcome(step, wram);
     // $143C: Figur des offenen Rings, die Kamera folgt ihr mit ($909EC3).
-    if (ring_.active())
-        write_word(wram, kRingFigureWord, ring_.owner() == RingOwner::Dog ? actors::kDog : actors::kBoy);
+    if (ring_.active()) {
+        const std::uint16_t owner = ring_.owner() == RingOwner::Dog ? actors::kDog : actors::kBoy;
+        write_word(wram, kRingFigureWord, ring_.shop() ? word(wram, kRequestFigure) : owner);
+    }
     return step;
 }
 
@@ -194,9 +212,10 @@ void FieldRing::leave(evermore::span<std::uint8_t> wram) const {
         write_word(wram, e + actors::w(ActorWord::Attributes),
                    static_cast<std::uint16_t>(word(wram, e + actors::w(ActorWord::Palette)) & kOwnRowBits));
     });
+    write_word(wram, kRingFigureWord, 0);
+    if (ring_.shop()) return;  // $8EA3CE: only a figure remembers its ring
     const std::uint16_t figure = ring_.owner() == RingOwner::Dog ? actors::kDog : actors::kBoy;
     write_word(wram, figure + kRememberedRing, static_cast<std::uint16_t>(2 * ring_.remembered(ring_.owner())));
-    write_word(wram, kRingFigureWord, 0);
 }
 
 void FieldRing::setup_title_window(evermore::span<std::uint8_t> wram) {
@@ -222,15 +241,26 @@ void FieldRing::setup_title_window(evermore::span<std::uint8_t> wram) {
     set(kTextState, 2);
 }
 
+menu::RingTitle FieldRing::title(Bytes wram) const {
+    const menu::RingInventory inventory = menu::read_ring_inventory(*tables_, wram);
+    if (!ring_.shop()) return ring_.title(inventory);
+    return menu::shop_title(*tables_, inventory,
+                            menu::shop_entry(*tables_, menu::read_shop_list(wram), ring_.kind(), ring_.list()));
+}
+
 void FieldRing::write_title(TextWindow& window, const Font& font, Bytes wram) const {
-    const menu::RingTitle title = ring_.title(menu::read_ring_inventory(*tables_, wram));
-    std::string left(title.name);
-    left += title.after_name;
+    constexpr int kCoinMargin = 16;  // $8EAA38: the price leaves room for the coin
+    const menu::RingTitle text = title(wram);
+    std::string left(text.name);
+    left += text.after_name;
     TextWriter(window, font, std::vector<std::uint8_t>(left.begin(), left.end())).run();
-    if (title.right.empty()) return;
+    if (text.right.empty()) return;
+    const int margin = window.margin;
+    if (ring_.shop()) window.x = window.margin = kCoinMargin;
     window.flags |= kTextRight;  // $8EA48A: Zusatz rechtsbündig
-    TextWriter(window, font, std::vector<std::uint8_t>(title.right.begin(), title.right.end())).run();
+    TextWriter(window, font, std::vector<std::uint8_t>(text.right.begin(), text.right.end())).run();
     window.flags &= ~kTextRight;
+    window.margin = margin;
 }
 
 }  // namespace evermore

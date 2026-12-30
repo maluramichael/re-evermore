@@ -133,6 +133,7 @@ public:
     void open_purse() override;
     void show_purse(std::uint32_t amount) override;
     void close_purse() override;
+    bool open_buy_ring(std::uint16_t keeper) override;
     void set_layers(std::array<std::uint8_t, 4> v) override;
     void color_fade(const ColorFade& f) override;
     void change_map(int map, std::uint16_t x, std::uint16_t y, std::function<void()> then) override;
@@ -184,11 +185,13 @@ private:
     // Ringmenü (script_map_ring.cpp): true, wenn dieses Bild dem Ring gehört.
     bool ring_pass();
     void open_ring(menu::RingOwner owner);
-    void ring_frame(const menu::RingStep& step, bool opened);
+    void ring_frame(const menu::RingStep& step);
     // Ein Bild ohne Durchlauf: Kamera, Streaming und, mit compose_figures, draws, HUD-Figur und Figuren.
     void standing_frame(span<const SpriteDraw> draws, bool compose_figures);
     void open_ring_title();
     void close_ring();
+    void open_second_window();
+    void close_shop_windows();
     void start_target();
     void target_frame();
     void show_target(bool title);

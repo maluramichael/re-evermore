@@ -26,6 +26,7 @@
 #include "gfx/ppu_dump.h"
 #include "gfx/ppu_render.h"
 #include "ring_run.h"
+#include "scene/actors.h"
 #include "scene/field_ring.h"
 #include "script/memory.h"
 #include "script/vm.h"
@@ -396,4 +397,78 @@ EVERMORE_TEST(ring_requests_are_taken_one_at_a_time) {
     FieldRing::request(wram, 0x4E89);
     wram[script::kBrightness] = 0x07;
     check(!FieldRing::take_request(wram) && !FieldRing::requested(wram), "im Dunkeln ist die Taste verloren");
+}
+
+namespace {
+
+// The buy ring of a shop without a map: the shop list and the money in an empty memory, one step per video frame.
+struct ShopRing {
+    struct Offer {
+        std::uint16_t kinds, price;
+        std::uint8_t item;
+    };
+    static constexpr std::uint16_t kKeeper = actors::kNpcFirst;
+    std::vector<std::uint8_t> wram = std::vector<std::uint8_t>(script::kWramSize);
+    int sounds = 0;  // sounds $43 of a purchase
+    FieldRing ring;
+
+    ShopRing(const menu::RingRom& tables, Bytes rom, const Offer& offer, std::uint32_t money) : ring(tables, rom) {
+        wram[script::kShopItems] = offer.item;
+        wram[script::kShopItems + 1] = 0xFF;
+        write_u16(wram, script::kShopPrices, offer.price);
+        write_u16(wram, script::kShopKinds, offer.kinds);
+        write_u24(wram, script::kMoney, money);
+        write_u16(wram, kKeeper + 0x1A, 100);
+        write_u16(wram, kKeeper + 0x1C, 80);
+    }
+    void open() {
+        ring.open_buy(wram, kKeeper);
+        for (int i = 0; i < 30; ++i) step(0);  // flies in, then writes the title
+    }
+    void tap(Pad key) {
+        step(static_cast<std::uint16_t>(key));
+        for (int i = 0; i < 3; ++i) step(0);
+    }
+    void buy() {
+        tap(Pad::B);
+        tap(Pad::B);
+    }
+    bool is_open() const { return ring.active(); }
+    const menu::Ring& menu() const { return ring.menu(); }
+    std::uint32_t money() const { return peek_u24(wram, script::kMoney); }
+    int result() const { return FieldRing::buy_result(wram); }
+    void step(std::uint16_t held) { sounds += ring.step(wram, held).sound == 0x43; }
+};
+
+constexpr std::uint16_t kItemShop = 2, kGearShop = 4, kIngredientShop = 8;
+
+void check_opening(const menu::RingRom& tables, Bytes rom) {
+    ShopRing shop(tables, rom, {kItemShop, 15, 0}, 0x10005);
+    const std::uint8_t& petals = shop.wram[menu::kItemCounts];
+    shop.open();
+    check(shop.is_open() && shop.menu().center().x == 100 && shop.menu().center().y == 80 - 13 &&
+              peek_u16(shop.wram, kRingFigure) == ShopRing::kKeeper,
+          "the ring stands around the shopkeeper, the camera follows");
+    shop.tap(Pad::X);
+    shop.tap(Pad::Down);
+    shop.tap(Pad::B);
+    check(shop.is_open() && shop.menu().marked() == 0 && shop.money() == 0x10005 && petals == 0,
+          "the first B only marks");
+    shop.tap(Pad::Y);
+    check(shop.is_open() && !shop.menu().marked(), "Y takes the mark back");
+    shop.tap(Pad::Y);
+    for (int i = 0; i < 25; ++i) shop.tap(Pad::A);
+    check(!shop.is_open() && shop.result() == 0, "closed with Y: 0");
+}
+
+}  // namespace
+
+EVERMORE_TEST_DATA(ring_of_a_shop_sells_to_the_player) {
+    const auto rom = test::load_europe_rom(rom_dir);
+    if (rom.empty()) return skip("Europa-ROM nicht lesbar");
+    const menu::RingRom tables(rom);
+    check_opening(tables, rom);
+    ShopRing mixed(tables, rom, {kItemShop | kGearShop, 15, 0}, 100);
+    mixed.open();
+    check(!mixed.is_open() && mixed.result() == 0, "a list of two kinds has no ring");
 }

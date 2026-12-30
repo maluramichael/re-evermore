@@ -78,7 +78,8 @@ void install_words(Vm& vm) {
     });
 }
 
-void install_shop(Vm& vm) {
+void install_shop(Vm& vm, ScriptHost& host) {
+    vm.set_buy_ring([h = &host](std::uint16_t keeper) { return h->open_buy_ring(keeper); });
     vm.set_op(0x88, [](Vm& v) {  // SHOP_CLEAR ($8CE6AB)
         v.w16(kShopItems, 0xFFFF);
         v.w16(kShopKinds, 0);
@@ -387,7 +388,7 @@ void change_to_map(Vm& v, ScriptHost& host, MapTarget to) {
 void install_common_ops(Vm& vm, ScriptHost& host) {
     install_variable_writes(vm);
     install_words(vm);
-    install_shop(vm);
+    install_shop(vm, host);
     install_brightness(vm, host);
     install_layers(vm, host);
     install_shake(vm);

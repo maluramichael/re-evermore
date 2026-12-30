@@ -200,18 +200,8 @@ bool Vm::expr_special(std::uint8_t i) {
             if (r16(x + kEntityRefs) == 0) w16(x + kEntityRefs, 1);
             return set(x, 0);
         }
-        case 0x2C: {  // $8CF040: Auswahl im Textfenster ($8CAB84)
-            if (answer_) {
-                const std::uint16_t v = *answer_;
-                answer_.reset();
-                return set(v, 0);
-            }
-            if (!choose) return false;
-            if (!choose(lo_)) return true;  // ohne Antworten bleibt der Wert
-            redo_ = true;
-            suspend();
-            return set(0, 0);
-        }
+        case 0x2C:  // $8CF040: Auswahl im Textfenster ($8CAB84); ohne Antworten bleibt der Wert
+            return expr_answered(choose, lo_);
         case 0x2E:
             return set(r16(slot_ + kSlotEntity), 0);
         case 0x50:
@@ -236,6 +226,11 @@ bool Vm::expr_special(std::uint8_t i) {
             return set(r16(kTick), 0);
         case 0x59:
             return set(r16(kTick + 2u), 0);
+        case 0x5A: {  // $8CF3A3: buy ring of the shop, around the figure in the value before; 0 without a ring
+            const std::uint16_t keeper = lo_;
+            set(0, 0);
+            return expr_answered(buy_ring_, keeper);
+        }
         case 0x5C: {  // $8CF075: Figur lebt, wenn +$2A größer als +$76
             const std::uint16_t y = lo_;
             return set((u16(r16(y + 0x2Au) - r16(y + 0x76u) - 1u) & 0x8000) ? 0u : 1u, 0);
@@ -243,6 +238,23 @@ bool Vm::expr_special(std::uint8_t i) {
         default:
             return false;
     }
+}
+
+// A value the player gives: ask opens the menu for it, and the command runs again when answer() has come. If ask opens
+// nothing, the value stays as it is.
+bool Vm::expr_answered(const std::function<bool(std::uint16_t)>& ask, std::uint16_t argument) {
+    if (answer_) {
+        lo_ = *answer_;
+        hi_ = 0;
+        answer_.reset();
+        return true;
+    }
+    if (!ask) return false;
+    if (!ask(argument)) return true;
+    redo_ = true;
+    suspend();
+    lo_ = hi_ = 0;
+    return true;
 }
 
 // $8CF24D: Betrag mal Betrag, untere 16 Bit; negativ zählt nur mit hi != 0

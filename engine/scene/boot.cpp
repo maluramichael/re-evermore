@@ -1,5 +1,6 @@
 #include "scene/boot.h"
 
+#include "scene/text_screen_snes.h"
 #include "scene/title_script.h"
 #include "script/main_loop.h"
 
@@ -65,7 +66,6 @@ constexpr std::size_t kVramMaps = 0x1000;     // Tilemaps BG1/BG2 der Karte
 constexpr std::size_t kVramBgChars = 0x8000;  // BG-Zeichen der Karte ab kVramChrBase
 constexpr std::size_t kBank7fBg3 = 0xC800;    // $7F:C800, Puffer der BG3-Tilemap
 constexpr std::size_t kHudRow0 = 24, kHudRow1 = 28, kHudCol0 = 3, kHudCol1 = 31;  // HUD-Rechteck ($8F87D4)
-constexpr std::uint16_t kHudRectTile = 0x23FF;
 constexpr std::size_t kCgHud = 0, kCgHud2 = 8, kCgRoom = 16, kCgObjA = 225, kCgObjB = 241, kCgObjShared = 193;
 constexpr std::size_t kCgCleared = 190;  // $7E6303 nach dem Löschen des WRAM
 
@@ -287,7 +287,7 @@ void BootScene::title_vram() {
     bg3_.fill();
     for (std::size_t row = kHudRow0; row < kHudRow1; ++row)
         for (std::size_t col = kHudCol0; col < kHudCol1; ++col)
-            write_u16(bg3_.map(), kVramBg3Map + 2 * (row * 32 + col), kHudRectTile);
+            write_u16(bg3_.map(), kVramBg3Map + 2 * (row * 32 + col), kBg3HoleEntry);
     bg3_.upload(v);
     put_vram(v, kVramPatternTiles, d_.window_base.pattern_tiles);    // BG3-Zeilen 28 und 29
     put_vram(v, kVramPatternTiles2, d_.window_base.pattern_tiles2);  // Zeichen $3E8
@@ -507,7 +507,7 @@ void BootScene::step(std::uint16_t pad_new) {
     if (f == kTitleSecond) {
         title_palettes(true);
         fill_multiply(ppu_.regs, writer_, kMirrorFill);
-        fill_multiply(ppu_.regs, writer_, kHudRectTile);
+        fill_multiply(ppu_.regs, writer_, kBg3HoleEntry);
     }
     if (f == kTitleScript) title_load_script();
     if (f == kTitleMap) title_vram();

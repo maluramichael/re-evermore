@@ -8,8 +8,6 @@
 #include "text/dialogue.h"
 
 namespace evermore {
-namespace {}  // namespace
-
 // field_ ab load_map gesetzt; ring_ nur auf einer Karte mit Spielerfigur, und nur sie fordert den Ring an.
 // NOLINTBEGIN(bugprone-unchecked-optional-access)
 bool ScriptMap::ring_pass() {
@@ -27,7 +25,7 @@ bool ScriptMap::ring_pass() {
         if (target_)
             target_frame();
         else
-            ring_frame(ring_->step(vm_.mem, buttons_), false);
+            ring_frame(ring_->step(vm_.mem, buttons_));
         return true;
     }
     if (ring_after_message_) {
@@ -48,12 +46,13 @@ bool ScriptMap::ring_pass() {
 
 void ScriptMap::open_ring(menu::RingOwner owner) {
     script::hold_messages(vm_, *this);
-    ring_frame(ring_->open(owner, vm_.mem, buttons_), true);
+    const menu::RingStep step = ring_->open(owner, vm_.mem, buttons_);
+    ring_out_.darken(*ring_, *field_, out_);
+    ring_frame(step);
 }
 
-void ScriptMap::ring_frame(const menu::RingStep& step, bool opened) {
+void ScriptMap::ring_frame(const menu::RingStep& step) {
     if (step.sound != 0) play_sound(step.sound);  // $8C8662, Kommando $04
-    if (opened) ring_out_.darken(*field_, out_);
     if (step.outcome == menu::RingOutcome::Page) {
         // $8E92AE: eine Seite verlässt den Ring ohne Animation; Farben, Gegner und $143C bleiben bis zum Rückweg.
         if (std::unique_ptr<Page> page = make_page(step.command)) {
@@ -95,7 +94,7 @@ void ScriptMap::start_target() {
     out_.load_obj_palette(FieldTarget::kPaletteRow, FieldTarget::kPalette);
     if (target_->start(vm_.mem)) return show_target(true);
     target_.reset();
-    ring_frame(ring_->resume(vm_.mem), false);
+    ring_frame(ring_->resume(vm_.mem));
 }
 
 void ScriptMap::target_frame() {
@@ -103,7 +102,7 @@ void ScriptMap::target_frame() {
     if (step.result == FieldTarget::Result::None) return show_target(step.changed);
     target_.reset();
     const bool cancelled = step.result == FieldTarget::Result::Cancelled;
-    ring_frame(cancelled ? ring_->resume(vm_.mem) : ring_->close_now(vm_.mem), false);
+    ring_frame(cancelled ? ring_->resume(vm_.mem) : ring_->close_now(vm_.mem));
 }
 
 void ScriptMap::show_target(bool title) {
@@ -174,11 +173,13 @@ void ScriptMap::open_ring_title() {
     text_window_clear(w.content);
     out_.text().place(w.content, placement(w));
     out_.text().frame(w.content, placement(w));
+    if (ring_->menu().shop()) out_.text().fill(2, 2, 28, 2, kBg3HoleEntry);  // $8EA1BD: for the coin
 }
 
 void ScriptMap::close_ring() {
     ring_->leave(vm_.mem);
     ring_out_.restore(*field_, vm_.mem, out_);
+    if (ring_->menu().shop()) return close_shop_windows();
     vm_.w16(script::kTextWindows + script::kTextState, 0);
     ring_window_closing_ = true;
 }

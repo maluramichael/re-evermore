@@ -19,6 +19,7 @@
 #include "game/field_stage.h"
 #include "game/game_data.h"
 #include "gfx/ppu_dump.h"
+#include "scene/field_ring.h"
 #include "script/memory.h"
 #include "support.h"
 
@@ -44,6 +45,75 @@ const Checkpoint* find(const std::vector<Checkpoint>& all, const std::string& na
     return it == all.end() ? nullptr : &*it;
 }
 
+enum class Place { Map, Ring };
+
+// A run of the engine from the dump of a checkpoint with the buttons of the recording.
+class VillageRun {
+public:
+    // false with a skip when the recording is missing.
+    bool start(const std::string& rom_dir, const char* checkpoint) {
+        const auto base =
+            test::dump_dir(rom_dir, "EVERMORE_VILLAGE_SHOP", std::filesystem::path("fight") / "village-shop") /
+            "oracle";
+        all_ = test::list_checkpoints(base);
+        const Checkpoint* start = find(all_, checkpoint);
+        idle_.load_search(base.parent_path() / "search.txt");
+        bool static_frame = false;
+        std::string error;
+        if (!start || !idle_.search(start->frame + 2) || !test::read_trace(base / "trace.csv", trace_) ||
+            !test::read_file(start->dir / "wram.bin", wram_) ||
+            !load_oracle_checkpoint(start->dir.wstring(), shown_, static_frame, error)) {
+            skip("fight/village-shop is missing (docs/slice/dorf.md)");
+            return false;
+        }
+        clock_ = test::trace_clock(trace_);
+        data_ = std::make_unique<game::GameData>(test::load_europe_rom(rom_dir), Sram{});
+        run_ = std::make_unique<test::E2eRun>(
+            *data_, trace_, no_fight_, no_first_fight_,
+            std::make_unique<game::FieldStage>(*data_, *data_->room(wram_[script::kMap]), start->frame, wram_, shown_));
+        run_->jungle = &idle_;
+        run_->align_to(start->frame, &clock_, test::checkpoint_tick(*start));
+        out_dir_ = test::dump_dir(rom_dir, "EVERMORE_E2E_OUT", "e2e") / "village";
+        std::filesystem::create_directories(out_dir_);
+        return true;
+    }
+    const Checkpoint* checkpoint(const char* name) const { return find(all_, name); }
+    // On the map pass by pass, to a checkpoint inside a shop ring frame by frame: no pass begins there.
+    bool run_to(const Checkpoint& c, Place place) {
+        const int limit = c.frame + kSlack;
+        if (place == Place::Map) return run_->run_to_field(c.frame, limit);
+        while (!in_ring() && run_->halt().empty() && run_->scene().frame() < limit)
+            run_->run_to(run_->scene().frame() + 1);
+        if (in_ring()) run_->run_to(run_->menu_frame_at(c.frame));
+        return in_ring();
+    }
+    test::E2eRun& run() { return *run_; }
+
+    Bytes wram() const { return wram_; }  // of the first checkpoint
+    const std::filesystem::path& out_dir() const { return out_dir_; }
+
+private:
+    static constexpr int kSlack = 600;
+    bool in_ring() const {
+        const auto* stage = run_->scene().kind() == game::SceneKind::Field
+                                ? static_cast<const game::FieldStage&>(run_->scene()).script_map()
+                                : nullptr;
+        return stage && stage->in_ring();
+    }
+
+    std::vector<Checkpoint> all_;
+    std::vector<std::uint8_t> wram_;
+    std::filesystem::path out_dir_;
+    test::Trace trace_;
+    test::JungleCheck idle_;  // how far the original searches paths in its idle loop: the figures walk by it
+    PpuState shown_;
+    test::PassClock clock_;
+    std::unique_ptr<game::GameData> data_;
+    test::FightFrames no_fight_;
+    test::FirstFightCheck no_first_fight_;
+    std::unique_ptr<test::E2eRun> run_;
+};
+
 // The purse of the inn: open with 30 talons, open with 20 after paying, closed.
 void compare_purse(const test::E2eRun& run, const Checkpoint& c, const std::filesystem::path& out_dir) {
     PpuState want;
@@ -67,77 +137,74 @@ void compare_purse(const test::E2eRun& run, const Checkpoint& c, const std::file
     check(money == original, c.name + ": money as in the recording");
 }
 
+// Colors 1 to 255 without the sprite rows the engine never loaded: closing a ring, the original also loads what earlier
+// maps left in its palette buffer ($90CC8C), and no figure uses those rows.
+int differing_colors(const PpuState& got, const PpuState& want) {
+    constexpr std::size_t kObjFirst = 128, kRow = 16;
+    int n = differing(got.cgram, want.cgram, 1, kObjFirst);
+    for (std::size_t row = kObjFirst; row < got.cgram.size(); row += kRow) {
+        const auto first = got.cgram.begin() + static_cast<std::ptrdiff_t>(row);
+        const bool loaded = std::any_of(first, first + kRow, [](std::uint16_t c) { return c != 0; });
+        if (loaded) n += differing(got.cgram, want.cgram, row, row + kRow);
+    }
+    return n;
+}
+
+// The buy ring: windows, prices and the whole picture, and what the purchase leaves in the memory.
+void compare_shop(const test::E2eRun& run, const Checkpoint& c, const std::filesystem::path& out_dir) {
+    constexpr std::size_t kWindowTilesEnd = 0x3E00;
+    constexpr std::size_t kPetals = 0x2315;
+    PpuState want;
+    bool static_frame = false;
+    std::string error;
+    std::vector<std::uint8_t> wram;
+    if (!load_oracle_checkpoint(c.dir.wstring(), want, static_frame, error) ||
+        !test::read_file(c.dir / "wram.bin", wram))
+        return check(false, c.name + ": dump not readable " + error);
+    const PpuState& got = run.picture();
+    const auto memory = test::scene_memory(run.scene());
+    const int map = differing(got.vram, want.vram, kTilemap, kTilemapEnd);
+    const int tiles = differing(got.vram, want.vram, 0x1800, kWindowTilesEnd);
+    const int colors = differing_colors(got, want);
+    const int oam = differing(got.oam, want.oam, 0, got.oam.size());
+    const test::Result picture = test::compare(got, c, out_dir);
+    const std::uint32_t money = peek_u24(memory, script::kMoney), original = peek_u24(wram, script::kMoney);
+    std::printf(
+        "     %s: tilemap %d, window tiles %d, colors %d, OAM %d, picture %d (%d,%d to %d,%d) differ; money %u "
+        "(original %u), Petals %d (original %d)\n",
+        c.name.c_str(), map, tiles, colors, oam, picture.bad_pixels, picture.x0, picture.y0, picture.x1, picture.y1,
+        money, original, memory[kPetals], wram[kPetals]);
+    check(map == 0 && tiles == 0 && colors == 0, c.name + ": windows and colors as in the recording");
+    check(picture.counted_pixels == 0 && oam == 0, c.name + ": picture and sprites as in the recording");
+    check(money == original && memory[kPetals] == wram[kPetals] &&
+              FieldRing::buy_result(memory) == FieldRing::buy_result(wram),
+          c.name + ": money, Petals and result as in the recording");
+}
+
 }  // namespace
 
 EVERMORE_TEST_DATA(village_inn_purse_matches_oracle) {
-    constexpr int kSlack = 600;
-    const auto base =
-        test::dump_dir(rom_dir, "EVERMORE_VILLAGE_SHOP", std::filesystem::path("fight") / "village-shop") / "oracle";
-    const std::vector<Checkpoint> all = test::list_checkpoints(base);
-    const Checkpoint* start = find(all, "inn");
-    test::Trace trace;
-    test::JungleCheck idle;  // how far the original searches paths in its idle loop: the figures walk by it
-    idle.load_search(base.parent_path() / "search.txt");
-    std::vector<std::uint8_t> wram;
-    PpuState shown;
-    bool static_frame = false;
-    std::string error;
-    if (!start || !idle.search(start->frame + 2) || !test::read_trace(base / "trace.csv", trace) ||
-        !test::read_file(start->dir / "wram.bin", wram) ||
-        !load_oracle_checkpoint(start->dir.wstring(), shown, static_frame, error))
-        return skip("fight/village-shop is missing (docs/slice/dorf.md)");
-    const test::PassClock clock = test::trace_clock(trace);
-    const game::GameData data(test::load_europe_rom(rom_dir), Sram{});
-    const test::FightFrames no_fight;
-    test::FirstFightCheck no_first_fight;
-    test::E2eRun run(
-        data, trace, no_fight, no_first_fight,
-        std::make_unique<game::FieldStage>(data, *data.room(wram[script::kMap]), start->frame, wram, shown));
-    run.jungle = &idle;
-    run.align_to(start->frame, &clock, test::checkpoint_tick(*start));
-    const auto out_dir = test::dump_dir(rom_dir, "EVERMORE_E2E_OUT", "e2e") / "village";
-    std::filesystem::create_directories(out_dir);
+    VillageRun village;
+    if (!village.start(rom_dir, "inn")) return;
     for (const char* name : {"inn-welcome", "inn-purse-open", "inn-purse-paid", "inn-purse-closed"}) {
-        const Checkpoint* c = find(all, name);
-        if (!c || !run.run_to_field(c->frame, c->frame + kSlack))
-            return check(false, std::string(name) + ": reached; " + run.halt());
-        compare_purse(run, *c, out_dir);
+        const Checkpoint* c = village.checkpoint(name);
+        if (!c || !village.run_to(*c, Place::Map))
+            return check(false, std::string(name) + ": reached; " + village.run().halt());
+        compare_purse(village.run(), *c, village.out_dir());
     }
-    check(run.halt().empty(), "no script stops: " + run.halt());
+    check(village.run().halt().empty(), "no script stops: " + village.run().halt());
 }
 
 // The item shop on map 81: talking to the shopkeeper runs the script that fills the shop list ($88, $89). The list and
 // its prices are compared with the dump of the checkpoint at which the original shows the buy ring.
 EVERMORE_TEST_DATA(village_shop_list_matches_oracle) {
-    constexpr int kSlack = 600;
-    const auto base =
-        test::dump_dir(rom_dir, "EVERMORE_VILLAGE_SHOP", std::filesystem::path("fight") / "village-shop") / "oracle";
-    const std::vector<Checkpoint> all = test::list_checkpoints(base);
-    const Checkpoint* start = find(all, "shop");
-    const Checkpoint* ring = find(all, "shop-buy-ring");
-    test::Trace trace;
-    test::JungleCheck idle;
-    idle.load_search(base.parent_path() / "search.txt");
-    std::vector<std::uint8_t> wram, original;
-    PpuState shown;
-    bool static_frame = false;
-    std::string error;
-    if (!start || !ring || !test::read_trace(base / "trace.csv", trace) ||
-        !test::read_file(start->dir / "wram.bin", wram) || !test::read_file(ring->dir / "wram.bin", original) ||
-        !load_oracle_checkpoint(start->dir.wstring(), shown, static_frame, error))
-        return skip("fight/village-shop is missing (docs/slice/dorf.md)");
-    const test::PassClock clock = test::trace_clock(trace);
-    const game::GameData data(test::load_europe_rom(rom_dir), Sram{});
-    const test::FightFrames no_fight;
-    test::FirstFightCheck no_first_fight;
-    test::E2eRun run(
-        data, trace, no_fight, no_first_fight,
-        std::make_unique<game::FieldStage>(data, *data.room(wram[script::kMap]), start->frame, wram, shown));
-    run.jungle = &idle;
-    run.align_to(start->frame, &clock, test::checkpoint_tick(*start));
-    // The ring itself is not built yet: the script stops behind the list, so the run does not reach the checkpoint.
-    run.run_to_field(ring->frame, ring->frame + kSlack);
-    const auto memory = test::scene_memory(run.scene());
+    VillageRun village;
+    if (!village.start(rom_dir, "shop")) return;
+    const Checkpoint* ring = village.checkpoint("shop-buy-ring");
+    std::vector<std::uint8_t> original;
+    if (!ring || !test::read_file(ring->dir / "wram.bin", original)) return skip("checkpoint shop-buy-ring is missing");
+    check(village.run_to(*ring, Place::Ring), "the ring opens; " + village.run().halt());
+    const auto memory = test::scene_memory(village.run().scene());
     // What the two commands write: the items with their $FF, one price word for each and the kind bits. The bytes
     // behind the $FF belong to the ring the original has opened by then.
     constexpr int kItems = 4;
@@ -146,8 +213,26 @@ EVERMORE_TEST_DATA(village_shop_list_matches_oracle) {
     const std::uint32_t kinds = peek_u16(memory, script::kShopKinds);
     const std::uint32_t original_kinds = peek_u16(original, script::kShopKinds);
     std::printf("     shop list: %d of %d bytes differ from checkpoint %s, kinds %04X (original %04X); %s\n", bytes,
-                3 * kItems + 1, ring->name.c_str(), kinds, original_kinds, run.halt().c_str());
+                3 * kItems + 1, ring->name.c_str(), kinds, original_kinds, village.run().halt().c_str());
     check(original[script::kShopItems + kItems] == 0xFF, "the original list has four items");
-    check(peek_u16(wram, script::kShopPrices) == 0, "the run starts without a list");
+    check(peek_u16(village.wram(), script::kShopPrices) == 0, "the run starts without a list");
     check(bytes == 0 && kinds == original_kinds, "shop list, prices and kinds as in the recording");
+}
+
+// The buy ring of that shop: open, turned, the entry marked.
+EVERMORE_TEST_DATA(village_shop_buying_matches_oracle) {
+    struct Stop {
+        const char* name;
+        Place place;
+    };
+    constexpr Stop kStops[] = {{"shop-buy-ring", Place::Ring}, {"shop-buy-ring-turned", Place::Ring}, {"shop-buy-marked", Place::Ring}};
+    VillageRun village;
+    if (!village.start(rom_dir, "shop")) return;
+    for (const Stop& stop : kStops) {
+        const Checkpoint* c = village.checkpoint(stop.name);
+        if (!c || !village.run_to(*c, stop.place))
+            return check(false, std::string(stop.name) + ": reached; " + village.run().halt());
+        compare_shop(village.run(), *c, village.out_dir());
+    }
+    check(village.run().halt().empty(), "no script stops: " + village.run().halt());
 }

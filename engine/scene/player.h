@@ -73,6 +73,8 @@ struct HudFigure {
 
 // Metasprites of the four coins in the order of the money at $0AC6, from the animation script $CA5D8C.
 inline constexpr std::array<std::uint32_t, 4> kCoinSprites = {0xD146CA, 0xD146D1, 0xD146D8, 0xD146DF};
+inline constexpr std::uint16_t kCoinPalette = 0xAAD0;                   // $8CEA20, $8E9FDD
+inline constexpr std::uint16_t kPurseCoinX = 0x60, kPurseCoinY = 0xA2;  // beside the purse ($908D6C)
 
 class FieldActors;
 struct PathContext;  // scene/steering.h
@@ -194,6 +196,7 @@ public:
     static std::array<HudFigure, 2> hud_figures(Bytes wram);
     // The coin beside the purse, while a script shows it.
     static HudFigure purse_coin(Bytes wram);
+    static std::uint32_t coin_sprite(Bytes wram);  // coin of the area's currency ($2348), 0 without one
 
 private:
     std::uint16_t r16(std::size_t at) const;
