@@ -250,3 +250,27 @@ EVERMORE_TEST_DATA(field_play_c2_full_list) {
     check(s.vm.error.empty() && s.entry(actors::kSpawnerTotal - 1, 0x02) == 232, "the last entry: " + s.vm.error);
     check(s.vm.r16(kEnd) == 0x5555 && s.vm.r16(actors::kSpawnerNext) == kEnd, "nothing written behind the list");
 }
+
+// $3C ($8CE0ED) and $A2 ($8CE09B) with bit 15 of the state bits: the same entry, with the other bits for the figure.
+EVERMORE_TEST_DATA(field_play_state_bit_15_makes_a_spawner) {
+    const auto rom = evermore::test::load_europe_rom(rom_dir);
+    if (rom.empty()) return skip("no Europe ROM in " + rom_dir);
+    // $3C table offset 10, bits $8020, (29, 45) tiles; $A2 the same with bits $8002, pixels ($84: word operand).
+    SpawnScript s(rom, {0x3C, 0x0A, 0x00, 0x20, 0x80, 29,   45,                            //
+                        0xA2, 0x0A, 0x00, 0x02, 0x80, 0x84, 0x21, 0x01, 0x84, 0x43, 0x01,  //
+                        0x18, 0x00, 0x00, 0xB1, 0x00});
+    s.vm.w16(actors::kLastNpc, 0x1234);
+    s.vm.w16(actors::kSpawnField40, 0x00C8);
+    s.vm.w16(actors::kSpawnWait, 0x0100);
+    s.vm.w16(actors::kSpawnCount, 2);
+    s.run();
+    check(s.vm.error.empty() && s.vm.r16(script::kVarsA) == 1 && s.filled() == 2, "two entries: " + s.vm.error);
+    const std::uint16_t record = rom_word(rom, kFigureTable + 10);
+    check(s.entry(0, 0x00) == record && s.entry(0, 0x02) == 232 && s.entry(0, 0x04) == 360 && s.entry(0, 0x06) == 0x20,
+          "$3C: figure, place and bits without bit 15");
+    check(s.entry(1, 0x00) == record && s.entry(1, 0x02) == 0x121 && s.entry(1, 0x04) == 0x143 && s.entry(1, 0x06) == 2,
+          "$A2: the place in pixels");
+    check(s.entry(0, 0x0A) == 0x100 && s.entry(0, 0x0C) == 2 && s.entry(0, 0x0E) == 0xC8,
+          "waiting time, number of figures and leash as a script has set them");
+    check(s.vm.r16(actors::kWaiting) == 0 && s.vm.r16(actors::kLastNpc) == 0x1234, "no figure made");
+}

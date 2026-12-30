@@ -704,13 +704,15 @@ void install_spawn_ops(Vm& vm, ActorEngine* a) {
         return true;
     });
     // LOAD_NPC ($8CE0ED) und SPAWN_NPC ($8CE09B) enden beide in $8CE11A: Versatz in der Typtabelle, Zustandsbits
-    // (DP $08), x, y; $3C nennt die Lage als Bytes in Kacheln, $A2 als Ausdrücke in Pixeln.
+    // (DP $08), x, y; $3C nennt die Lage als Bytes in Kacheln, $A2 als Ausdrücke in Pixeln. Bit 15 of the state bits
+    // makes a spawner like $C2, with the other bits for its figures.
     const auto load = [a](Vm& v, std::uint16_t offset, std::uint16_t flags, std::uint16_t x, std::uint16_t y) {
-        if (flags & 0x8000) {
-            v.fail("Figur anlegen mit Bit 15 ($8FDE42) ohne Nachbau");
-            return false;
-        }
-        a->create(v, a->rom().word(kNpcRecords + offset), x, y, flags);
+        constexpr std::uint16_t kAsSpawner = 0x8000;
+        const std::uint16_t record = a->rom().word(kNpcRecords + offset);
+        if (flags & kAsSpawner)
+            a->add_spawner(v, record, x, y, u16(flags & ~kAsSpawner));
+        else
+            a->create(v, record, x, y, flags);
         return true;
     };
     vm.set_op(0x3C, [load](Vm& v) {
