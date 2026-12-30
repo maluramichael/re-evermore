@@ -3,6 +3,7 @@
 // auslösen. Regeln: engine/combat, Zustand: scene/fight und scene/effects.
 #include "scene/effects.h"
 #include "scene/player.h"
+#include "script/memory.h"
 
 namespace evermore {
 
@@ -34,6 +35,8 @@ bool FieldActors::die(ActorBlock& block) {
     if (!f.unsupported().empty()) note(f.unsupported());
     if (death.script) defer({FieldEvent::Kind::Death, *death.script, current_});
     if (death.down) defer({FieldEvent::Kind::Down, 0, current_});
+    if (death.boy_level) defer({FieldEvent::Kind::HudHp, 0, script::kBoyEntity});
+    if (death.dog_level) defer({FieldEvent::Kind::HudHp, 0, script::kDogEntity});
     return death.action != 0 && block.switch_script(action_script(rom_, death.action));
 }
 

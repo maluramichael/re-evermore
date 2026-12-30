@@ -44,6 +44,7 @@ struct Death {
     std::uint16_t action = 0;  // 0 = keine
     std::optional<std::uint16_t> script;
     bool down = false;  // Junge oder Hund ist gefallen: ihre Palette lädt die Szene neu ($90CDFF)
+    bool boy_level = false, dog_level = false;  // a level gained, with new HP numbers in the HUD ($8F911A)
 };
 
 // $143E: nicht 0 und nicht $FFFF: der Junge ist gefallen, der nächste Durchlauf beginnt das Game Over ($8EE41F).
@@ -90,8 +91,8 @@ private:
     bool apply(const Blow& blow, ActorBlock& attacker, std::uint16_t target);
     bool roll(const Blow& blow, ActorBlock& attacker, std::uint16_t target);
     void fall(std::uint16_t address, ActorBlock& block, Death& death);
-    std::uint16_t reward(const combat::FighterStats& monster);
-    void gain(combat::PartyMember who, std::uint32_t reward);
+    std::uint16_t reward(const combat::FighterStats& monster, Death& death);
+    bool gain(combat::PartyMember who, std::uint32_t reward);
     void wound(const Blow& blow, const ActorBlock& attacker, std::uint16_t target, std::uint16_t power, bool sting);
     void practise(bool boy);  // Waffenübung nach einem tödlichen Treffer
     void notice(std::uint16_t attacker, std::uint16_t attacker_record, std::uint16_t target);

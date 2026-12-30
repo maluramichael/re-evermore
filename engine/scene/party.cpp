@@ -255,7 +255,6 @@ void refresh_party_values(evermore::span<std::uint8_t> wram, const combat::Comba
     if (v.butt_power) write_u16(wram, kButtPower, *v.butt_power);
 }
 
-// ponytail: ohne den Effekt $8F911A (#3377).
 void level_up(evermore::span<std::uint8_t> wram, const combat::CombatRom& rom, combat::PartyMember who) {
     const bool boy = who == combat::PartyMember::Boy;
     const std::size_t level_at = boy ? kBoyLevel : kDogLevel;

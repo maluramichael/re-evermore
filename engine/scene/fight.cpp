@@ -98,7 +98,7 @@ Death Fight::die(std::uint16_t address, ActorBlock& block) {
         return death;
     }
     const combat::FighterStats monster = stats(block.get(ActorWord::Stats));
-    const std::uint16_t message_ring = reward(monster);
+    const std::uint16_t message_ring = reward(monster, death);
     if (!combat::roll_loot(monster, message_ring, *this)) {
         death.action = monster.death;
         return death;
@@ -127,10 +127,10 @@ void Fight::fall(std::uint16_t address, ActorBlock& block, Death& death) {
 }
 
 // $8F827A und $8F8669. Gibt $0B31 vor der Geldroutine zurück (roll_loot).
-std::uint16_t Fight::reward(const combat::FighterStats& monster) {
+std::uint16_t Fight::reward(const combat::FighterStats& monster, Death& death) {
     const combat::ExperienceRecipients who = combat::experience_recipients(r16(kHidden), r16(kDog + at(ActorWord::Hp)));
-    if (who.boy) gain(combat::PartyMember::Boy, monster.experience);
-    if (who.dog) gain(combat::PartyMember::Dog, monster.experience);
+    if (who.boy) death.boy_level = gain(combat::PartyMember::Boy, monster.experience);
+    if (who.dog) death.dog_level = gain(combat::PartyMember::Dog, monster.experience);
     const std::size_t money = script::kMoney + wram_[script::kCurrency];
     write_u32(wram_, money, combat::add_money(peek_u32(wram_, money), monster.money));
     const std::uint16_t message_ring = r16(script::kMessageTail);
@@ -140,14 +140,17 @@ std::uint16_t Fight::reward(const combat::FighterStats& monster) {
     return message_ring;
 }
 
-void Fight::gain(combat::PartyMember who, std::uint32_t reward) {
+// true: a new level.
+bool Fight::gain(combat::PartyMember who, std::uint32_t reward) {
     const bool boy = who == combat::PartyMember::Boy;
     const std::size_t total = boy ? kBoyExperience : kDogExperience, figure = boy ? kBoy : kDog;
     const combat::Experience now{peek_u32(wram_, total), r16(boy ? kBoyLevel : kDogLevel),
                                  peek_u32(wram_, figure + kNextLevel)};
     const combat::ExperienceGain gained = combat::gain_experience(who, now, reward);
     write_u32(wram_, total, gained.total);
-    if (gained.level_up && tables_) level_up(wram_, *tables_, who);
+    if (!gained.level_up || !tables_) return false;
+    level_up(wram_, *tables_, who);
+    return true;
 }
 
 std::uint16_t Fight::attack(ActorBlock& block) {
