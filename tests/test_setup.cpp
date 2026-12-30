@@ -28,7 +28,8 @@ namespace fs = std::filesystem;
 
 constexpr char kUsaRomName[] = "Secret of Evermore (USA).sfc";
 constexpr char kSetup[] = "re-evermore-setup.exe";
-constexpr int kLimitMs = 90000;  // a guard against a hang, not a measure of speed
+constexpr bool kOfMachine = false;  // the setup writes for the user only
+constexpr int kLimitMs = 90000;     // a guard against a hang, not a measure of speed
 
 fs::path built_setup() {
     return fs::path(evermore::test::exe_dir()) / kSetup;
@@ -41,6 +42,12 @@ int exit_code(const fs::path& exe, const std::vector<std::string>& args) {
     start.wait = true;
     start.timeout_ms = kLimitMs;
     return re::launcher::run(start).exit_code;
+}
+
+// The installed setup deletes itself and then its folder, about a second after its end.
+bool goes_away(const fs::path& path) {
+    for (int wait = 0; wait < 100 && fs::exists(path); ++wait) Sleep(100);
+    return !fs::exists(path);
 }
 
 std::string text(const fs::path& file) {
@@ -68,18 +75,17 @@ struct Installation {
     }
     int install(const std::vector<std::string>& args) const { return run(built_setup(), args); }
 
-    // The installed copy, as the Apps entry starts it. It deletes itself about a second after its end.
+    // The installed copy, as the Apps entry starts it.
     void uninstall() const {
         const fs::path own = app / kSetup;
         const int code = run(own, {"/uninstall"});
         check(code == 0, "uninstall ends with 0, is " + std::to_string(code));
-        for (int wait = 0; wait < 100 && fs::exists(own); ++wait) Sleep(100);
-        check(!fs::exists(own), "the installed setup is gone");
+        check(goes_away(own), "the installed setup is gone");
     }
 
     std::string rom_path() const {
         const re::setup::Places places = re::setup::places_for(re::setup::packed_spec(), "", root.u8string());
-        return re::launcher::registry_value(false, places.apps_key, "RomPath");
+        return re::launcher::registry_value(kOfMachine, places.apps_key, "RomPath");
     }
 };
 
@@ -165,6 +171,6 @@ EVERMORE_TEST_DATA(setup_takes_rom_and_game) {
         check(setup.rom_path() == rom, "the Apps entry names the ROM: " + setup.rom_path());
         check(exit_code(setup.app / "re-evermore.exe", {"-rom", rom, "-check"}) == 0, "the installed engine takes it");
         setup.uninstall();
-        check(!fs::exists(setup.app), "nothing is left");
+        check(goes_away(setup.app), "nothing is left");
     }
 }
