@@ -122,4 +122,8 @@ bool ini_write(const std::wstring& file, const wchar_t* section, const wchar_t* 
     return static_cast<bool>(out);
 }
 
+bool ini_make_unicode(const std::wstring&) {
+    return true;
+}
+
 }  // namespace evermore

@@ -6,6 +6,7 @@
 #include "core/utf8.h"
 #include "debug/debug_keys.h"
 #include "game/input.h"
+#include "platform/ini.h"
 #include "re/launcher/performance.h"
 #include "rom/rom_check.h"
 #include "text/language.h"
@@ -360,11 +361,21 @@ std::optional<std::string> Launcher::read_value(const Control& control, const In
     return value && value->empty() ? std::nullopt : value;
 }
 
-bool Launcher::write_value(const Control& control, IniFile& ini, const std::string& ini_id) {
-    // A ROM path the ANSI file cannot hold is passed to the engine all the same, it is only not remembered.
+bool Launcher::save() {
+    // A path of the player may hold letters the code page lacks: launcher.ini has to take them before anvil writes.
     std::string ansi;
-    if (control.id == "game_dir" && !to_ansi(control.value, &ansi)) return true;
-    return re::launcher::Launcher::write_value(control, ini, ini_id);
+    for (const Control& c : model.controls())
+        if (ini_allowed(0) && !c.ini.empty() && c.ini[0].ini == "own" && !to_ansi(c.value, &ansi)) {
+            const std::string file = switches().ini.empty() ? join_path(dir(), "launcher.ini") : switches().ini;
+            ini_make_unicode(widen(file));
+            break;
+        }
+    return re::launcher::Launcher::save();
+}
+
+bool Launcher::write_value(const Control& control, IniFile& ini, const std::string& ini_id) {
+    // A ROM path the file cannot take after all is passed to the engine all the same, it is only not remembered.
+    return re::launcher::Launcher::write_value(control, ini, ini_id) || control.id == "game_dir";
 }
 
 RunResult Launcher::run_engine(const Run& run) {

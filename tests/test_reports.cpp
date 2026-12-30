@@ -215,6 +215,41 @@ void check_refused(const GameRun& run, const std::string& rom_name, const std::s
 
 }  // namespace
 
+// Program, ROM and user folder with umlauts, Cyrillic letters and spaces. The launcher's part is in test_launcher.cpp.
+EVERMORE_TEST(report_folder_names) {
+    const auto folder = fresh_folder(u8"report-names Größe Игры 2");
+    install_game(folder);
+    const auto rom = folder / std::filesystem::u8path(u8"Мой ром für Ärger.sfc");
+    write_made_up_rom(rom);
+    const std::vector<std::uint8_t> data = made_up_rom(4096);
+    // The hash shows that the file was read, not only named.
+    const std::string sha1 = sha1_hex(data.data(), data.size());
+
+    const GameRun by_switch = run_game(folder, {"-rom", rom.u8string(), "-check"});
+    check_refused(by_switch, rom.filename().u8string(), "-rom");
+    check(has(by_switch.log, sha1), "the ROM was read: " + by_switch.log);
+    check_refused(run_game(folder, {}), rom.filename().u8string(), "beside the program");
+
+    const std::wstring ini = (folder / "evermore.ini").wstring();
+    check(ini_write(ini, L"display", L"mode", L"window") && ini_read(ini, L"display", L"mode") == L"window",
+          "evermore.ini written and read");
+
+    Sram card;
+    card.bytes[0] = 0x5A;
+    save_sram(folder / "evermore.srm", card);
+    check(load_sram(folder / "evermore.srm").bytes == card.bytes, "save written and read");
+
+    const auto user = fresh_folder(u8"report-names user Пользователь");
+    game::DevState state;
+    state.start = "room 49";
+    const auto slot = game::devstate_file(game::player_slot_dir({}, user), 1);
+    check(game::save_devstate(slot, state) && std::filesystem::exists(slot), "slot written: " + slot.u8string());
+
+    std::error_code ec;
+    std::filesystem::remove_all(folder, ec);
+    std::filesystem::remove_all(user, ec);
+}
+
 // Use without an installer: a plain folder is the whole installation.
 EVERMORE_TEST(report_portable) {
     const auto folder = fresh_folder("report-portable");

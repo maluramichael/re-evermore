@@ -28,6 +28,7 @@
 #include "options.h"
 #include "platform/ini.h"
 #include "platform/os.h"
+#include "program_run.h"
 #include "re/launcher/command.h"
 #include "re/menu.h"
 
@@ -123,9 +124,13 @@ struct Rig {
         return i;
     }
 
-    explicit Rig(const std::string& own_ini = {}, const std::string& engine_ini = {}) : launcher(attended(), named) {
+    // Without folder: one of its own that no other test has.
+    explicit Rig(const std::string& own_ini = {}, const std::string& engine_ini = {},
+                 std::filesystem::path folder = {})
+        : launcher(attended(), named), dir(std::move(folder)) {
         const auto stamp = std::chrono::steady_clock::now().time_since_epoch().count();
-        dir = std::filesystem::path(evermore::test::exe_dir()) / "launcher-model" / std::to_string(stamp);
+        if (dir.empty())
+            dir = std::filesystem::path(evermore::test::exe_dir()) / "launcher-model" / std::to_string(stamp);
         std::filesystem::create_directories(dir);
         if (!own_ini.empty()) std::ofstream(dir / "launcher.ini", std::ios::binary) << own_ini;
         if (!engine_ini.empty()) std::ofstream(dir / "evermore.ini", std::ios::binary) << engine_ini;
@@ -341,4 +346,35 @@ EVERMORE_TEST(launcher_theme_is_readable) {
     const std::vector<std::string> problems = ui::theme_problems(launcher::theme());
     check(problems.empty(), "colours:" + listed(problems));
     check(!launcher::theme().title.empty() && !launcher::theme().icon.empty(), "title picture and icon are in the exe");
+}
+
+// A program folder and a ROM with umlauts and Cyrillic letters: what the launcher stores, the game reads back.
+EVERMORE_TEST(report_folder_names_launcher) {
+    const auto folder = evermore::test::fresh_folder(u8"report-launcher Größe Игры 2");
+    const auto roms = folder / std::filesystem::u8path(u8"ROMs Мой ü");  // not beside the program
+    std::filesystem::create_directories(roms);
+    const auto rom = roms / std::filesystem::u8path(u8"Мой ром.sfc");
+    evermore::test::write_made_up_rom(rom);
+    evermore::test::install_game(folder);
+
+    Rig rig({}, {}, folder);
+    const std::filesystem::path save = roms / std::filesystem::u8path(u8"Сейв.srm");
+    rig.launcher.set("game_dir", rom.u8string());
+    rig.launcher.set("-sram", save.u8string());
+    rig.launcher.set("b", "J,Space");
+    check(rig.launcher.save(), "save");
+    check(std::filesystem::exists(folder / "evermore.ini"), "evermore.ini beside the program");
+
+    const std::wstring ini = (folder / "launcher.ini").wstring();
+    check(ini_read(ini, L"launcher", L"rom") == rom.wstring(),
+          "the ROM as the game reads it: " + narrow(ini_read(ini, L"launcher", L"rom")));
+    check(ini_read(ini, L"launcher", L"sram") == save.wstring(), "the save file");
+
+    const evermore::test::GameRun run = evermore::test::run_game(folder, {});
+    check(run.exit_code == evermore::test::kUnknownRomExit && run.log.find(rom.u8string()) != std::string::npos,
+          "the game takes that ROM: " + std::to_string(run.exit_code) + " " + run.error + "\n" + run.log);
+
+    const Rig again({}, {}, folder);
+    check(again.value("game_dir") == rom.u8string() && again.value("-sram") == save.u8string(),
+          "the launcher reads it back: " + again.value("game_dir"));
 }

@@ -27,6 +27,7 @@ protected:
 class Launcher : public re::launcher::Launcher {
 public:
     using re::launcher::Launcher::Launcher;
+    bool save() override;
 
 protected:
     void declare() override;

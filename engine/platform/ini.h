@@ -15,5 +15,8 @@ std::wstring ini_read(const std::wstring& file, const wchar_t* section, const wc
 int ini_read_int(const std::wstring& file, const wchar_t* section, const wchar_t* key, int fallback);
 // Schreibt [section] key = value (legt Datei und Abschnitt an). false, wenn die Datei nicht beschreibbar ist.
 bool ini_write(const std::wstring& file, const wchar_t* section, const wchar_t* key, const std::wstring& value);
+// Makes the file, also a new one, hold any character before a value outside the code page goes in: Windows turns it
+// into UTF-16, which its profile functions read in full. Elsewhere the files are UTF-8 already. false if not written.
+bool ini_make_unicode(const std::wstring& file);
 
 }  // namespace evermore
