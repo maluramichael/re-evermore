@@ -207,9 +207,11 @@ int run(const Options& given) {
     // noch mit diesen Daten. Eine Datendatei auf der Platte folgt mit M1b.
     std::vector<std::uint8_t> rom;
     const RomCheck c = load_rom(o.rom, rom);
+    if (c.status != RomStatus::Supported) {
+        report(rom_refusal(c, narrow(o.rom)), o.showcase);
+        return c.status == RomStatus::Missing ? 3 : 2;
+    }
     log_line("ROM " + narrow(o.rom) + ": " + describe(c));
-    if (c.status == RomStatus::Missing) return report(describe(c), o.showcase), 3;
-    if (c.status != RomStatus::Supported) return report(describe(c), o.showcase), 2;
     if (o.check_only) return 0;
     const bool frame_shots = o.shot_at >= 0 || !o.shots.empty();
     if (o.showcase || !o.autopilot.empty() || !o.showcase_record.empty()) return fly(o, std::move(rom));

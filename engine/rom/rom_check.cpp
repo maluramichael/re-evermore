@@ -88,4 +88,10 @@ std::string describe(const RomCheck& c) {
     return {};
 }
 
+std::string rom_refusal(const RomCheck& c, const std::string& file) {
+    std::string text = file + ": " + describe(c);
+    if (c.status == RomStatus::Missing) text += " re-evermore needs Secret of Evermore (Europe).";
+    return text + " Choose that ROM in the launcher or start with -rom <file>.";
+}
+
 }  // namespace evermore
