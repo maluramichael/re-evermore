@@ -2,7 +2,7 @@
 
 Das Orakel ist der Maßstab für Slice 1 (`docs/plan.md`, Schritt S0): ein Mesen2-Lauf ab dem Einschalten mit festen, frame-genauen Eingaben, der an benannten Prüfpunkten den kompletten Zustand der Maschine ablegt. Jeder Schritt S1 bis S11 gilt als fertig, wenn Bild und Zustand am Prüfpunkt gleich dem Orakel sind.
 
-- Lua-Skript mit den Eingaben: `secret-of-evermore-re/tools/mesen/slice_oracle.lua` (Liste `STEPS` am Ende; bis Prüfpunkt `189-east-89`, auf Karte 89 östlich des Dorfs; mit `SOE_FLASH=1` bis `201-boss-door`, vor dem Boss des Käfernests)
+- Lua-Skript mit den Eingaben: `secret-of-evermore-re/tools/mesen/slice_oracle.lua` (Liste `STEPS` am Ende; bis Prüfpunkt `189-east-89`, auf Karte 89 östlich des Dorfs; mit `SOE_FLASH=1` bis `221-second-over`, nach Thraxx und dem zweiten Boss auf Karte 24)
 - Treiber: `secret-of-evermore-re/soe/slice.py`
 - Ablage: `re-evermore/.local/oracle/` (nicht im Repo, enthält Spieldaten)
 
@@ -25,5 +25,6 @@ Das Orakel ist der Maßstab für Slice 1 (`docs/plan.md`, Schritt S0): ein Mesen
 | [laden.md](slice/laden.md) | The rings of a shop | buying, selling, checks, prices, result for the script |
 | [treibsand.md](slice/treibsand.md) | East of the village: maps 91 and 89, enemies that come back | spawners of `$C2`, one enemy defeated, one made again, every frame with the spawner list |
 | [kaefernest.md](slice/kaefernest.md) | The bug mazes: a tar skull defeated, Flash cast once, up to the boss door | a fight with enemy type `$0A` and the formula Flash, every frame with OAM; the way over maps 89, 103, 22 and 23 |
+| [thraxx.md](slice/thraxx.md) | Thraxx on map 24 from the entry to the Spider's Claw, then Coleoptera on the same map | every frame of both fights with OAM: each attack, the spells `$00`, `$02` and `$28`, larvae, the victory, tile animations of command `$62` |
 | [karten-lieder.md](slice/karten-lieder.md) | Was der Slice braucht | Karten, Lieder, Skriptadressen, Grafik |
 | [geprueft-offen.md](slice/geprueft-offen.md) | Geprüft, Offen | was am Orakel belegt ist, was fehlt |

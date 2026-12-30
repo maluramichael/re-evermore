@@ -1,0 +1,170 @@
+# Thraxx: the whole fight on map 24, and the other boss of that map
+
+Oracle checkpoints 202 to 221, continued from checkpoint 201 of [kaefernest.md](kaefernest.md) (`boss-door`): the step from map 23 onto map 24, the fight against Thraxx up to his last heart hit, the scene after it with the Spider's Claw and Strong Heart, and a visit to Coleoptera, the boss that stands on the same map late in the game.
+
+Next to the checkpoints there are three recordings of every frame in the format `tests/probe_run.h` reads: `run-fight`, `run-victory` and `run-second` ([Files](#files)).
+
+## Two bosses, three spells
+
+The scripts of map 24 cast three spells with command `$AC`, but **Thraxx casts only one of them**. The other two belong to Coleoptera, who is made by the enter script when the flags `$044` (Thraxx is beaten) and `$423` are set and `$486` is not. Her name and hit points are those of the monster lists of the game's guides.
+
+| Spell | Name | Cast by | Strength | Start of the cast (frame, pass) | Checkpoint |
+|---|---|---|---|---|---|
+| `$00` | Acid Rain | Thraxx, script `$94CF7F` | 50 | 79861 `$1803` and 83047 `$246B` | 210 `thraxx-rain` |
+| `$02` | Flash | Coleoptera, script `$94CFDC` | 200 | 92308 `$4652` | 219 `second-spell-02` |
+| `$28` | Storm | Coleoptera, script `$94CFB0` | 200 | 90877 `$40C3` | 218 `second-spell-28` |
+
+The targets are always boy and dog. The start is the frame in which the slot of the spell gets its script (`+$14`).
+
+- `$00` and `$28` take one slot for both targets, `$40` bytes, the first one at `$3364` (`$919759`). `$02` and `$16` take the large slots, `$76` bytes from `$3564` (`$919777`), one per target: here `$3564` for the boy and `$35DA` for the dog. The choice is made in `$8CD4C9`.
+- `+$28` is the caster (`$3F01`, the body), the targets follow from `+$2E` up to a 0, `+$2A` is the strength. `$91ACF7` makes it from the strength S of the command: `(S + S / 4) * 2 / (targets + 1)`, three quarters of it plus a random part.
+- The spells do their damage right after their slot is free again:
+
+| Spell | Slot is free | Damage |
+|---|---|---|
+| Acid Rain, first | 80168 | 80170: boy 31, dog 33 |
+| Acid Rain, second | 83353 | 83355: boy 25, dog 26 |
+| Storm | 90981 | 90982: boy 125, dog 126 |
+| Flash | 92426 (dog), 92445 (boy) | 92427: dog 128, 92446: boy 127 |
+
+The effect list `$6387` stays as it is during Acid Rain and Flash. It changes during Storm (90915 to 90951), during the lightning (93734 to 93865) and in the explosions after the victory (86981 to 87028, 87092 to 87137, 87956 to 87979). CGRAM: Storm changes colours 16 to 127 (90917 to 90952), Flash colours 240 to 255 (92391 to 92406) and 224 to 239 (92429 to 92444). Colours 176 to 191 change in most of the fight, also without a spell; who writes them was not looked up.
+
+## Pokes
+
+`pokes.csv` in `oracle/` lists all of them, the one of a run those of its frames, as `frame,address,value` (hexadecimal, a word of WRAM, written at the end of that frame). A test that plays a run has to repeat them.
+
+| Frame | What | Why |
+|---|---|---|
+| 76672 | HP and maximum HP of boy and dog = 999 (`$4EB3`, `$0A35`, `$4F61`, `$0A7F`) | the boy has 48 HP, the heart needs 16 hits here |
+| 82403 | the same | the dog reaches a new level, the game sets both values anew (54) |
+| 89589 | flag `$423` (`$22DC` bit 3) | brings Coleoptera, on map 23 before the way back in |
+| 89754 | HP and maximum HP = 999 | the map change worked them out again |
+
+The HUD does not follow a poke, it keeps the old numbers until the game itself changes HP: up to checkpoint 208 it shows 239/250.
+
+Attack, defence, the random numbers and the HP of the bosses are as the game makes them. Checkpoint 201 itself was reached with the pokes of [kaefernest.md](kaefernest.md#pokes).
+
+## Checkpoints
+
+Positions are map pixels, frames are PAL (50 per second), "pass" is the main loop counter `$0B19` at the end of the frame.
+
+| No. | Name | Frame | Pass | On screen |
+|---|---|---|---|---|
+| 202 | `thraxx-entry` | 76671 | `$0B95` | map 24 from the south, the boy at (184, 456) (map 24 from frame 76542) |
+| 203 | `thraxx-fight` | 77549 | `$0F03` | the scene at the start is over (from frame 76678), control again at (193, 301) |
+| 204 | `thraxx-larvae` | 77569 | `$0F16` | the first four larvae |
+| 205 | `thraxx-left-arm` | 77601 | `$0F36` | the arm on the left strikes |
+| 206 | `thraxx-right-arm` | 77609 | `$0F3E` | the arm on the right strikes |
+| 207 | `thraxx-open` | 77740 | `$0FBF` | third hit on the ribs, the heart is bare |
+| 208 | `thraxx-throw` | 77871 | `$1042` | the boy is thrown back after his first hit on the heart |
+| 209 | `thraxx-stamp` | 78226 | `$11A4` | Thraxx stamps |
+| 210 | `thraxx-rain` | 79905 | `$182E` | Acid Rain, the clouds over boy and dog |
+| 211 | `thraxx-dead` | 85948 | `$2FBB` | the body has 0 HP, the boy reaches a new level |
+| 212 | `thraxx-burst` | 86761 | `$329C` | the explosions |
+| 213 | `thraxx-claw` | 87606 | `$3515` | "Received a Spider's Claw" |
+| 214 | `thraxx-over` | 87870 | `$35CF` | the scene is over, the cocoon hangs in the middle |
+| 215 | `strong-heart` | 89213 | `$3AEC` | Strong Heart has talked, given 10 Wax and 10 Oil and is gone |
+| 216 | `second-entry` | 89753 | `$3C5F` | map 24 again, now with Coleoptera |
+| 217 | `second-fight` | 90629 | `$3FCB` | control at (193, 301) |
+| 218 | `second-spell-28` | 90936 | `$40FB` | Storm |
+| 219 | `second-spell-02` | 92367 | `$468C` | Flash |
+| 220 | `second-lightning` | 93753 | `$4BF2` | the lightning at the boy |
+| 221 | `second-over` | 94253 | `$4DB4` | nothing runs any more; the fight is not won here |
+
+Songs: 2 in both fights, then 40 (from 86273), 26 (87168), 61 (87486, the claw) and 18 (87764).
+
+The buttons are not a fixed list, the oracle reads them off the game: go to the place in front of the ribs, about (192, 211), and press B upwards. The buttons of every frame are the column `held` of `trace.csv`.
+
+## The figures
+
+| Block | Type | Character record | Control type | HP | Part |
+|---|---|---|---|---|---|
+| `$3DE5` | `$10` | `$8ED9BC` | 8 | 250 | the arm on the left, (152, 112) |
+| `$3E73` | `$11` | `$8EDA06` | 8 | 250 | the arm on the right, (232, 112) |
+| `$3F01` | `$14` | `$8ED894` | 2 | 600 | the body with the heart, (192, 152) |
+| from `$3F8F` | `$1C` | `$8ED6D8` | 0 | 30 | larvae |
+
+Control type 8 is the one of the plant in the jungle (`$8FD6A5`): it stands and strikes, `+$78` is 7 meanwhile. Coleoptera has the same three blocks with types `$85` (2250 HP), `$86` (2500) and `$84` (6000), and no larvae.
+
+## How the fight goes
+
+The script variables are words from `$2834` on. The loop `$94D7F0` makes one round in 60 passes.
+
+- **Larvae** (`$94CC20`). `+$29` counts them. With fewer than two alive the loop fills the empty ones of four places (pointers `+$21` to `+$27`), each larva starts at one of eight spots by chance. This happens in frames 77562, 79327, 81339, 82455, 84406 and 85518. Each gives 4 of the money, Thraxx himself 750.
+- **Ribs** (`$94D0D3`). B in front of them counts in `+$2D` and takes 3, 4 and 5 HP. The third hit opens them (`$94CE92`) for 120 passes, then `+$1F` goes up by one and they close (`$94CE9E`). With `+$1F` at 4 they do not close any more: here they stay open from 80578 on. They also open for the time of a stamp and of a throw.
+- **Heart** (`$94CCCA`). The weapon hits the body itself, the script adds damage: `+$2F` counts the hits, the extra is `+$2F * ((random & 9) + 1)`, so 1, 2, 9 or 10 times the count. After 21 passes Thraxx stamps without damage (`$94CEC8`), 36 passes later he throws the boy back in seven steps (`+$09` counts them, `$94CD88`), at the end of it the boy loses 5 HP.
+- **Attack** (`$94CF3B`), when `+$31` is above 25, so every 26 rounds: bit 2 of `$2834` clear is a stamp (5 HP for boy and dog) and sets the bit, bit 2 set is Acid Rain and clears it.
+- **Victory** (`$94D45F`). Flag `$044` is set, boy and dog walk to their places, `$94D24E` makes the explosions, then comes the Spider's Claw. The four larvae that are left die in 86086, 86229 (two) and 87035.
+
+Coleoptera (`$94D8EA`) attacks every 18 rounds with `$94CF8E`, which goes round by three bits of `$2834`: bit 2 Storm, bit 3 Flash, bit 4 a lightning drawn by script command `$B5` (from the body, two for the boy, then two for the dog if it is alive, 70 HP each). Her ribs open for 20 passes in every round.
+
+## Where each attack is
+
+| Attack | Frames |
+|---|---|
+| The arm on the left strikes (`+$78` from 0 to 7) | 77594, 77699, 78522, 79145, 79402, 80373, 80646, 80977, 81383, 81910, 82730, 83809, 83890, 84401, 84847, 84936, 85188, 85273, 85572, 85751 |
+| The arm on the right strikes | 77589, 77667, 78512, 78687, 79153, 80370, 80986, 81404, 81647, 81913, 82088, 82742, 83827, 84405, 84842, 84964, 85216, 85580, 85759, 85938 |
+| Stamp, damage one frame later | 78215 (`$1199`), 81400 (`$1E01`), 84584 (`$2A69`) |
+| Acid Rain, spell `$00` | 79861 (`$1803`), 83047 (`$246B`) |
+| The throw starts (`+$09` is 1), 5 HP about 42 frames later | 77857, 78039, 78823, 78851, 79600, 79841, 80699, 81124, 81692, 82284, 82911, 83955, 84590, 84992, 85340 |
+| A larva dies | 78195 (block `$40AB`, gone in 78235), 78385, 79279, 80296, 80886, 81337, 81575, 82109, 82403, 82468, 84295, 84351, 84500, 84775, 85510 (two) |
+| Hits on the heart | 77800, 77982, 78765, 78799, 79543, 79784, 80642, 81067, 81635, 82227, 82854, 83898, 84533, 84935, 85283, 85948 |
+| Storm, spell `$28` | 90877 (`$40C3`) |
+| Flash, spell `$02` | 92308 (`$4652`) |
+| Lightning, command `$B5` | 93734 (`$4BE1`, boy 70 HP), 93756 (dog 70 HP) |
+
+The frames are those at whose end the value stands in WRAM. The boy's HP goes down in frame 85948 from 903 to 57 and the dog's from 907 to 63: that is a new level, not a hit. The same goes for the dog in frame 82403.
+
+## Tile animations (command `$62`)
+
+`$4FE6` (picture), `$5018` (timer) and `$504A` (changes left, `$FF` endless) are lists with one byte per animation. `$507D` holds the start of each group. Map 24 has four groups, `$62` (`$90A2A7`) starts a whole group:
+
+| Group | Bytes | Pictures | What |
+|---|---|---|---|
+| 0 | 0 to 4 | 4 and 5 | runs by itself all the time |
+| 1 | 5 to 26 | 2 | the ribs: picture 1 closed, 0 open |
+| 2 | 27 to 37 | 2 | to picture 1 at the start of a stamp, a throw or the lightning, back to 0 at its end |
+| 3 | 38 to 41 | 6 | from picture 0 to 5 in the same time, then back to 0 |
+
+When larvae are made, and in Coleoptera's Storm and Flash, the scripts set groups 1 to 3 there and back within one pass: nothing of it is seen.
+
+Changes to compare with, all in `run-fight`: group 1 opens in 77736 (byte 5 is done in 77754) and closes in 77855 (done in 77875); group 2 starts in 78215 (done in 78220) and goes back in 78314; group 3 starts in 78215, its pictures change in 78250, 78252, 78254, 78262 and 78264.
+
+## Files
+
+Everything lies in `.local/fight/thraxx/` and stays local:
+
+| Folder | Content |
+|---|---|
+| `oracle/` | the checkpoint folders 201 (copied) and 202 to 221 ([ablageformat.md](ablageformat.md)), `trace.csv`, `hits.csv` and `pokes.csv` of the oracle |
+| `run-fight/` | every frame from 76499 to 86000: the step onto map 24, the start, the whole fight |
+| `run-victory/` | every frame from 85949 to 89213: explosions, claw, Strong Heart |
+| `run-second/` | every frame from 89754 to 94253: Coleoptera with Storm, Flash and the lightning |
+
+The files of a run are those of [treibsand.md](treibsand.md#files), with `oam.bin` and `pokes.csv`. All figure blocks (`$3DE5` to `$50A6`, which includes the three lists of the tile animations), the spell slots (`$3364` to `$3913`), the effect list and the script variables are in the common ranges: `Recording::load(dir)` of `tests/probe_run.h` needs no extra range. The random state before the figures is in `figures.txt`, how far the path search got in `search.txt`.
+
+States (`state_<frame>_*`, WRAM, VRAM, CGRAM, OAM) are there for every checkpoint of a run except its first, and shortly before each big attack: 78210 (stamp), 79855 (Acid Rain), 90870 (Storm), 92300 (Flash), 93728 (lightning). Pictures (`shot_<frame>.rgb`) of every frame are there for 78210 to 78329, 79855 to 80154, 90870 to 91169, 92300 to 92549 and 93728 to 93927, otherwise one every 60 frames.
+
+## Recording again
+
+The steps are the section "Slice part 7" in `tools/mesen/slice_oracle.lua` of `secret-of-evermore-re`, they run with `SOE_FLASH=1`. In that folder, with ROM and Mesen as in [orakel-starten.md](orakel-starten.md):
+
+1. Copy the folder `201-boss-door` from `.local/fight/bugmuck/oracle` to `.local/fight/thraxx/oracle`.
+2. The checkpoints (about five minutes):
+
+```
+$env:SOE_FLASH = "1"
+uv run python -m soe.slice --from 201 --out <re-evermore>/.local/fight/thraxx/oracle --timeout 1500
+```
+
+3. Every frame (about five minutes together). `death_probe.py` repeats the pokes from `oracle/pokes.csv`:
+
+```
+$thraxx = "<re-evermore>/.local/fight/thraxx"
+$probe = "<re-evermore>/tools/oracle/death_probe.py"
+uv run python $probe $thraxx/run-fight $thraxx/oracle 201-boss-door 86000 DTH_REPLAY=86000 DTH_OAM=1 DTH_STATE=76671,77549,77569,77601,77609,77740,77871,78210,78226,79855,79905,85948 DTH_SHOT=78210-78329/1,79855-80154/1,76500-86000/60
+uv run python $probe $thraxx/run-victory $thraxx/oracle 211-thraxx-dead 89213 DTH_REPLAY=89213 DTH_OAM=1 DTH_STATE=85948,86761,87606,87870,89213 DTH_SHOT=85960-89213/60
+uv run python $probe $thraxx/run-second $thraxx/oracle 216-second-entry 94253 DTH_REPLAY=94253 DTH_OAM=1 DTH_STATE=90629,90870,90936,92300,92367,93728,93753,94253 DTH_SHOT=90870-91169/1,92300-92549/1,93728-93927/1,89760-94253/60
+```
+
+Two runs of each step gave the same files byte for byte (`diff -r`), the states of the runs are byte for byte those of the checkpoints.
