@@ -103,13 +103,16 @@ for lo, hi in env("DTH_EXTRA", ""):gmatch("(%x+)%-(%x+)") do RANGES[#RANGES + 1]
 
 local function rng() return string.format("%04X%04X%04X%04X", w16(0x0133), w16(0x0135), w16(0x0137), w16(0x0139)) end
 
-local function dump(mt, len, h)
-  for from = 0, len - 1, 4096 do
-    local t = {}
-    for a = from, math.min(from + 4095, len - 1) do t[#t + 1] = string.char(emu.read(a, mt)) end
-    h:write(table.concat(t))
-  end
+-- Bytes from..to of a memory, four at a time: every frame needs thousands of them.
+local function bytes(from, to, mt)
+  local t = {}
+  local a = from
+  while a + 3 <= to do t[#t + 1] = string.pack("<I4", emu.read32(a, mt)); a = a + 4 end
+  while a <= to do t[#t + 1] = string.char(emu.read(a, mt)); a = a + 1 end
+  return table.concat(t)
 end
+
+local function dump(mt, len, h) h:write(bytes(0, len - 1, mt)) end
 
 local function shot(path)
   local buf, w = emu.getScreenBuffer(), emu.getScreenSize().width
@@ -188,11 +191,8 @@ emu.addEventCallback(function()
   trace:write(string.format("%d,%d,%d,%d,%d,%d,%d,%s,%d,%d,%d,%d,%d,%d,%d,%d\n", frame, mask, rd(0x0106),
     w16(0x4EA3), w16(0x4EA5), w16(0x0059), w16(0x005B), rng(), rd(0x0ADB), rd(0x0E4D), w16(0x4EB3), w16(0x4F61),
     w16(0x4F51), w16(0x4F53), w16(0x143E), w16(0x0B19)))
-  local t = { string.pack("<I4", frame) }
-  for _, r in ipairs(RANGES) do
-    for a = r[1], r[2] do t[#t + 1] = string.char(rd(a)) end
-  end
-  bin:write(table.concat(t))
+  bin:write(string.pack("<I4", frame))
+  for _, r in ipairs(RANGES) do bin:write(bytes(r[1], r[2], W)) end
   cg:write(string.pack("<I4", frame))
   dump(emu.memType.snesCgRam, 0x200, cg)
   if oam then

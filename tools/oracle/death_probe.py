@@ -7,6 +7,9 @@ SOE_REPO to it.
 
 The oracle directory is only read (savestate and resume file of <from-checkpoint>, trace.csv for the buttons).
 KEY=VALUE pairs are the DTH_* settings of death_watch.lua.
+
+When the oracle has a pokes.csv (frame,address,value), what it wrote into WRAM in the recorded frames is repeated and
+the lines go to pokes.csv of <out>, so that a test can do the same.
 """
 import os
 import sys
@@ -23,6 +26,11 @@ frame = (oracle / start / "resume.txt").read_text().split()[0]
 env = {"DTH_OUT": out.as_posix() + "/", "DTH_MSS": (oracle / start / "savestate.mss").as_posix(),
        "DTH_FRAME": frame, "DTH_TRACE": (oracle / "trace.csv").as_posix(), "DTH_END": end}
 env |= dict(e.split("=", 1) for e in sys.argv[5:])
+if (oracle / "pokes.csv").exists():
+    lines = (oracle / "pokes.csv").read_text().splitlines()
+    pokes = [p for p in lines[1:] if int(frame) < int(p.split(",")[0]) <= int(end)]
+    (out / "pokes.csv").write_text("\n".join(lines[:1] + pokes) + "\n", newline="\n")
+    env["DTH_POKE"] = ",".join([p.replace(",", ":") for p in pokes] + [v for v in [env.get("DTH_POKE")] if v])
 script = Path(__file__).resolve().with_name("death_watch.lua")
 env["DTH_IDLE"] = script.with_name("idle_loop.lua").as_posix()
 check = out / "lua_check.txt"
