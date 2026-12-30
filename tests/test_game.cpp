@@ -544,6 +544,24 @@ EVERMORE_TEST_DATA(game_flow_logo_to_intro) {
     check_title_sounds(rom_dir, sound.commands);
 }
 
+EVERMORE_TEST_DATA(game_flow_title_without_start_restarts) {
+    const auto data = game_data(rom_dir);
+    if (!data) return check(false, "Europa-ROM geladen");
+    Flow flow(*data, std::make_unique<BootStage>(*data));
+    // Without a button the title fades out long after "Press START"; the restart counts frames from 1 again.
+    int last = 0;
+    for (int i = 0; i < 3000 && flow.scene().frame() >= last; ++i) {
+        last = flow.scene().frame();
+        flow.step(0);
+    }
+    check(flow.scene().kind() == SceneKind::Boot && flow.scene().frame() < last && last > kTitlePressStartFrame + 300,
+          "after the faded title the logo starts over, last frame " + std::to_string(last));
+    check(flow.scene().info().map == 0, "logo map again");
+    for (int i = 0; i < 600 && flow.scene().song() == 0; ++i) flow.step(0);
+    check(flow.scene().song() == 1 && flow.scene().frame() < kTitlePressStartFrame,
+          "song of the logo starts again at frame " + std::to_string(flow.scene().frame()));
+}
+
 EVERMORE_TEST_DATA(game_flow_load_menu_new_game) {
     // Mit gültigem Spielstand führt START ins Lademenü; dreimal hoch auf "New Game", B: Namenseingabe.
     Sram sram;
