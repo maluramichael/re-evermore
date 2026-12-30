@@ -1,8 +1,8 @@
 # Slice 1: Orakel und Prüfpunkte
 
-Das Orakel ist der Maßstab für Slice 1 (`docs/plan.md`, Schritt S0): ein Mesen2-Lauf ab dem Einschalten mit festen, frame-genauen Eingaben, der an benannten Prüfpunkten den kompletten Zustand der Maschine ablegt. Jeder Schritt S1 bis S10 gilt als fertig, wenn Bild und Zustand am Prüfpunkt gleich dem Orakel sind.
+Das Orakel ist der Maßstab für Slice 1 (`docs/plan.md`, Schritt S0): ein Mesen2-Lauf ab dem Einschalten mit festen, frame-genauen Eingaben, der an benannten Prüfpunkten den kompletten Zustand der Maschine ablegt. Jeder Schritt S1 bis S11 gilt als fertig, wenn Bild und Zustand am Prüfpunkt gleich dem Orakel sind.
 
-- Lua-Skript mit den Eingaben: `secret-of-evermore-re/tools/mesen/slice_oracle.lua` (Liste `STEPS` am Ende; bis Prüfpunkt 133, auf Karte 92 vor dem Hinterhalt der Raptoren)
+- Lua-Skript mit den Eingaben: `secret-of-evermore-re/tools/mesen/slice_oracle.lua` (Liste `STEPS` am Ende; bis Prüfpunkt `152-unterricht-kontrolle`, dem Ende des Alchemie-Unterrichts)
 - Treiber: `secret-of-evermore-re/soe/slice.py`
 - Ablage: `re-evermore/.local/oracle/` (nicht im Repo, enthält Spieldaten)
 
