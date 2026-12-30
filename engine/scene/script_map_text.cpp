@@ -47,7 +47,7 @@ void ScriptMap::sync_text_to_vm(const ScriptWindow& w) {
     vm_.w16(w.record + kTextX, u16(w.content.x));
     vm_.w16(w.record + kTextY, u16(w.content.y));
     vm_.w16(w.record + kTextFlags, u16(w.content.flags));
-    vm_.w16(kChoiceCount, u16(static_cast<unsigned>(w.content.choices.size())));
+    if (w.record == kTextWindows) vm_.w16(kChoiceCount, u16(static_cast<unsigned>(w.content.choices.size())));
 }
 
 bool ScriptMap::framed_window(const ScriptWindow& w) const {

@@ -363,6 +363,9 @@ struct MockHost final : ScriptHost {
     void text_box() override { log.push_back("text_box"); }
     void show_text(int id) override { log.push_back(evermore::format("show_text {}", id)); }
     void clear_text() override { log.push_back("clear_text"); }
+    void open_purse() override { log.push_back("open_purse"); }
+    void show_purse(std::uint32_t amount) override { log.push_back(evermore::format("purse {}", amount)); }
+    void close_purse() override { log.push_back("close_purse"); }
     void color_fade(const ColorFade& f) override { fade = f; }
     void set_layers(std::array<std::uint8_t, 4> v) override {
         log.push_back(evermore::format("layers {:02X} {:02X} {:02X} {:02X}", v[0], v[1], v[2], v[3]));
@@ -436,6 +439,36 @@ EVERMORE_TEST(script_common_ops) {
     vm.resume();
     check(vm.error.empty(), "kein Fehler nach dem Kartenwechsel: " + vm.error);
     check(logged(host, "change_map 50 32 40") && vm.r16(kMap) == 50, "CHANGE_MAP: Karte, Lage in Pixeln, $0ADB");
+}
+
+// The purse beside a dialogue ($9F, $A0, $A1): window record $0435, the money of the area's currency, one frame of
+// waiting before it closes.
+EVERMORE_TEST(script_purse) {
+    MiniRom r;
+    r.put(0x938000, {0x9F, 0xA0, 0xA1, 0x00});
+    Vm vm(r.bytes);
+    MockHost host;
+    host.vm = &vm;
+    install_common_ops(vm, host);
+    vm.mem[kCurrency] = 3;  // the second currency, a byte offset
+    vm.w16(kMoney, 30);
+    vm.w16(kMoney + 3, 0xD687);
+    vm.mem[kMoney + 5] = 0x12;
+    vm.spawn(0);
+    vm.tick();
+    check(vm.error.empty(), "no error: " + vm.error);
+    check(host.log == std::vector<std::string>{"open_purse", "purse 1234567", "wait_frame"},
+          "window, then the amount, then one frame before it closes");
+    const auto field = [&vm](TextField f) { return vm.r16(kSecondTextWindow + f); };
+    check(field(kTextCol) == 13 && field(kTextRow) == 20 && field(kTextWidth) == 8 && field(kTextHeight) == 2 &&
+              field(kTextLineWidth) == 0x40 && field(kTextPattern) == 0x1F64 && field(kTextFlags) == 0,
+          "record $0435 as $8CE9B1 fills it");
+    check(field(kTextState) == 3 && vm.r16(kPurseShown) == 1, "open, without a frame, with the coin");
+    check(vm.r16(kTextWindows + kTextState) == 0, "the dialogue window is not touched");
+    host.pending();
+    vm.resume();
+    check(vm.error.empty() && host.log.back() == "close_purse", "closed after the frame");
+    check(field(kTextState) == 0 && vm.r16(kPurseShown) == 0, "record and coin off");
 }
 
 // Setzer mit Halt (timed): Pause 0x80 nn tt und langsame Schrift 0x96 halten an, ohne timed läuft alles durch.

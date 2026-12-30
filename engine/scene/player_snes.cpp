@@ -30,7 +30,8 @@ void PlayerSnes::compose(evermore::span<const std::uint8_t> wram, const ActorVie
                          evermore::span<const SpriteDraw> numbers) {
     for (const SpriteDraw& d : effects) sprites_.compose(d);
     sprites_.share_budget_with_tiles(static_cast<std::uint16_t>(tiles_left));
-    for (const HudFigure& h : FieldActors::hud_figures(wram)) {
+    const auto party = FieldActors::hud_figures(wram);
+    for (const HudFigure& h : {FieldActors::purse_coin(wram), party[0], party[1]}) {
         if (!h.visible) continue;
         SpriteDraw d;
         d.x = h.x;

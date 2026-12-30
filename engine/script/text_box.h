@@ -79,6 +79,13 @@ void show_current_message(Vm& vm, ScriptHost& host);  // $8CC826: Fensterfelder,
 std::vector<std::uint8_t> message_text(const Vm& vm, std::uint32_t entry);  // the bytes, up to and with the 0
 void close_message_window(Vm& vm, ScriptHost& host);                        // $8CB1AC ab $8CB1B4
 
+// The purse beside a dialogue: the money in the currency of the area ($2348) in the window $0435 and the coin beside
+// it ($0CB5). $9F ($8CE9B1) opens the window empty, $A0 ($8CEA29) writes the amount as it is now, $A1 ($8CEA60) waits
+// a frame and closes it.
+void open_purse(Vm& vm, ScriptHost& host);
+void show_purse(const Vm& vm, ScriptHost& host);
+void close_purse(Vm& vm, ScriptHost& host);
+
 // Ersatztexte der Namenscodes im Text: 0x81 Junge ($2210), 0x82 Hund ($2234), je als Zeichenkette im Speicher der VM.
 std::array<std::string, 0x30> character_names(evermore::span<const std::uint8_t> mem);
 

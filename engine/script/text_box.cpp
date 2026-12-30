@@ -34,6 +34,31 @@ void build_window(Vm& vm, std::uint16_t y, std::uint16_t flags) {
     vm.w16(y + kTextFlags, flags);
 }
 
+// Two rows without a frame in row 20, for the messages ($8CC826) and the purse ($8CE9B1).
+void build_line(Vm& vm, std::uint16_t y, int col, int width) {
+    struct Field {
+        std::uint16_t at, value;
+    };
+    constexpr std::array<Field, 11> kFields = {{
+        {kTextMargin, 0},
+        {kTextTop, 0},
+        {kTextSpace, 4},
+        {kTextSpacing, 1},
+        {kTextGap, 0},
+        {kTextRow, 0x14},
+        {kTextHeight, 2},
+        {kTextPixelHeight, 0x10},
+        {kTextAttr, 0},
+        {kTextPattern, kPattern0},
+        {kTextState, 1},
+    }};
+    for (const Field& f : kFields) vm.w16(y + f.at, f.value);
+    vm.w16(y + kTextCol, u16(col));
+    vm.w16(y + kTextWidth, u16(width));
+    vm.w16(y + 0x24u, 0);
+    build_window(vm, y, 0);
+}
+
 // Läuft eine Meldung ($0B2B & $7FFF), schließt $8CB1AC ihr Fenster nach einem Bild; dann then().
 void close_running_message(Vm& vm, ScriptHost& host, std::function<void()> then) {
     if (!(vm.r16(kMessageTimer) & 0x7FFF)) return then();
@@ -163,28 +188,8 @@ MessageStep step_messages(Vm& vm) {
 }
 
 void show_current_message(Vm& vm, ScriptHost& host) {
-    const std::uint16_t y = window_at(0);
-    struct Field {
-        std::uint16_t at, value;
-    };
-    constexpr std::array<Field, 13> kFields = {{
-        {kTextMargin, 0},
-        {kTextTop, 0},
-        {kTextSpace, 4},
-        {kTextSpacing, 1},
-        {kTextGap, 0},
-        {kTextCol, 1},
-        {kTextRow, 0x14},
-        {kTextWidth, 0x1E},
-        {kTextHeight, 2},
-        {kTextPixelHeight, 0x10},
-        {kTextAttr, 0},
-        {kTextPattern, kPattern0},
-        {kTextState, 1},
-    }};
-    for (const Field& f : kFields) vm.w16(y + f.at, f.value);
-    vm.w16(y + 0x24u, 0);
-    build_window(vm, y, kFlagCentered);
+    build_line(vm, window_at(0), 1, 0x1E);
+    vm.w16(window_at(0) + kTextFlags, kFlagCentered);
     const std::uint32_t entry = std::uint32_t{kMessageQueue} + vm.r16(kMessageHead);
     host.show_message(vm.r16(entry) | static_cast<std::uint32_t>(vm.mem[entry + 2]) << 16);
 }
@@ -201,6 +206,28 @@ void close_message_window(Vm& vm, ScriptHost& host) {
     if (!(vm.r16(window_at(0) + kTextState) & 2)) return;
     vm.w16(window_at(0) + kTextState, 0);
     host.clear_text();
+}
+
+void open_purse(Vm& vm, ScriptHost& host) {
+    // Assumption: $72 is 0 here like in the recordings (open_box), otherwise $8CB051 would wait a frame first.
+    build_line(vm, kSecondTextWindow, 13, 8);
+    vm.w16(kPurseShown, u16(vm.r16(kPurseShown) + 1));
+    host.open_purse();
+}
+
+void show_purse(const Vm& vm, ScriptHost& host) {
+    const std::uint16_t at = u16(kMoney + vm.mem[kCurrency]);
+    host.show_purse(vm.r16(at) | static_cast<std::uint32_t>(vm.mem[at + 2u]) << 16);
+}
+
+void close_purse(Vm& vm, ScriptHost& host) {
+    host.wait_frame([&vm, &host] {  // $8CB1AC, as in close_text_box
+        if (vm.r16(kSecondTextWindow + kTextState) & 2) {
+            vm.w16(kSecondTextWindow + kTextState, 0);
+            host.close_purse();
+        }
+        vm.w16(kPurseShown, 0);
+    });
 }
 
 std::array<std::string, 0x30> character_names(evermore::span<const std::uint8_t> mem) {

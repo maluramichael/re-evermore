@@ -62,6 +62,11 @@ public:
     // Meldung ($52): Fenster aus den Feldern im Speicher der VM aufbauen und den Text (message_text) in einem Zug
     // setzen.
     virtual void show_message(std::uint32_t /*entry*/) {}
+    // The purse beside a dialogue ($9F, $A0, $A1): its window from the record $0435 in the memory of the VM and the
+    // color row of its coin, the amount as text in it, and the window gone.
+    virtual void open_purse() {}
+    virtual void show_purse(std::uint32_t /*amount*/) {}
+    virtual void close_purse() {}
 
     // Farbblende $97 ($8CE8B2, $90D36F): count Farben ab first aus dem Palettenpuffer $7E6187, je Kanal
     // (c * (256 - factor) + target * factor) >> 8 (factor 0: unverändert, ab 256: target), dann + add je Kanal,

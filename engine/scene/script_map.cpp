@@ -109,6 +109,7 @@ void ScriptMap::recover_gaps() {
             if (e != 0) release_figure(vm, actors_, e);
         vm.mem[script::kBrightness] = script::kFullBrightness;
         if (text_.main.open) script::close_text_box(vm, *this);
+        if (text_.second.open) script::close_purse(vm, *this);
     });
 }
 

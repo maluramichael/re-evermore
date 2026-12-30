@@ -1,6 +1,6 @@
 # The village: inn, shop, healing item
 
-Oracle checkpoints 153 to 185, recorded from the save state of checkpoint 152 (`unterricht-kontrolle`, the end of the alchemy lesson). They show the purse window of the inn, buying and selling in the item shop, a purchase without enough money, and one Petal used by the boy below full health. The engine is not compared with them yet.
+Oracle checkpoints 153 to 185, recorded from the save state of checkpoint 152 (`unterricht-kontrolle`, the end of the alchemy lesson). They show the purse window of the inn, buying and selling in the item shop, a purchase without enough money, and one Petal used by the boy below full health. `tests/test_village.cpp` compares the engine with checkpoints 155 to 158 (the purse of the inn): BG3 and the whole picture are equal. The rest is not compared yet.
 
 At checkpoint 152 the purse is empty and the boy has 30 of 30 HP. So the way first takes 30 talons from a gourd, and after the shop it leads to a biting plant in the jungle south of the village.
 
@@ -46,7 +46,7 @@ At checkpoint 152 the purse is empty and the boy has 30 of 30 HP. So the way fir
 
 ## What the recording shows
 
-- **Inn:** the night costs 10 talons. The money is gone in the frame of B on "Sure.", with the purse window still open. The script commands are `CURR_PREP` (`$9F`), `CURR_SHOW` (`$A0`) and `CURR_HIDE` (`$A1`, at `$95D728`). Right after `CURR_HIDE` the song changes to 27: the upload holds the main loop for 66 frames, and half of the purse window (the talon, not the number) stays on screen for that time. Checkpoint 158 comes after it.
+- **Inn:** the night costs 10 talons. The money is gone in the frame of B on "Sure.", with the purse window still open. The script commands are `CURR_PREP` (`$9F`), `CURR_SHOW` (`$A0`) and `CURR_HIDE` (`$A1`, at `$95D728`). The coin beside the number is a sprite, not part of the window: `$9F` counts `$0CB5` up and starts an animation block at `$0DED`, and the main loop (`$8EE455`) draws it at (96, 162) as long as `$0CB5` is not 0. With bit 0 of `$05AB` set it draws a second one at (232, 20) (`$908D32`; assumption: beside the price in a shop ring), which the engine does not do yet. Right after `CURR_HIDE` the song changes to 27: the upload holds the main loop for 66 frames, and half of the purse window (the talon, not the number) stays on screen for that time. Checkpoint 158 comes after it.
 - **Shop list:** `SHOP_ADD` (`$8CE6B6`) writes one byte per item from `$0B97` on and one price word each from `$0BC7` on, `$FF` ends the item list. This shop: Petals 15, Essence 15, Dog Biscuit 50, Pixie Dust 150. The list stays in memory after the talk.
 - **Buying and selling take two B:** the first marks the item in front, the second one buys or sells it. The ring stays open afterwards.
 - **Not enough money:** the ring closes for the text and opens again after it. `$05A9` changes to 16 with the second B and to 0 when B closes the text. Before that it is still `$8000`: this bit stays set after a ring has run (`docs/ring-menu.md` in `secret-of-evermore-re`), so it does not say that a ring is open.
@@ -76,6 +76,12 @@ The steps are the section "Slice part 4" in `tools/mesen/slice_oracle.lua` of `s
 ```
 $env:SOE_ORACLE_OUT = "<re-evermore>/.local/fight/village-shop/oracle"
 uv run python -m soe.slice 185 --from 152
+```
+
+3. The rounds of the idle loop (`search.txt`, about 1 minute): the original searches paths there, and the dog, the boy and the innkeeper walk by them. Without the file the test counts as skipped.
+
+```
+uv run python <re-evermore>/tools/oracle/search_count.py <re-evermore>/.local/fight/village-shop <re-evermore>/.local/fight/village-shop/oracle 154-inn item-used
 ```
 
 Two runs give the same files byte for byte. A single part is quicker from a checkpoint in between, for example `item-used --from shop-left`. Address the checkpoints by name in tests, the numbers move when one is added before them.

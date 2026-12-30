@@ -137,6 +137,9 @@ public:
     // $90CF5D: Farben 1-15 der Palette ptr in Zeile row (Palettenpuffer und CGRAM-Auftrag); den Merker $127A + 2 * row
     // setzt der Aufrufer.
     void load_palette(script::Vm& vm, int row, std::uint16_t ptr);
+    // $90CEB5: palette ptr into the shared row (2 or 3) unless it is there already. Figures that use row 2 go back to
+    // their own row, except keeper.
+    void share_palette_row(script::Vm& vm, int row, std::uint16_t ptr, std::uint16_t keeper = 0);
     // Eine Farbe über die CGRAM-Warteschlange ($8085FA), index 0-255.
     void queue_color(int index, std::uint16_t color) { uploads_.push_back({index, {color}}); }
     void queue_colors(ObjColorUpload upload) { uploads_.push_back(std::move(upload)); }

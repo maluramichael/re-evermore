@@ -585,12 +585,16 @@ void ActorEngine::apply_palette_requests(Vm& vm) {
             entity_palette(vm, r.actor, r.palette);
             continue;
         }
-        const auto cache = static_cast<std::uint16_t>(kPalCache + 2 * r.row);
-        if (vm.r16(cache) == r.palette) continue;
-        if (r.row == 2) leave_row(vm, r.row, r.actor);  // $90CED9 (Befehl $4A)
-        vm.w16(cache, r.palette);
-        load_palette(vm, r.row, r.palette);
+        share_palette_row(vm, r.row, r.palette, r.actor);
     }
+}
+
+void ActorEngine::share_palette_row(Vm& vm, int row, std::uint16_t ptr, std::uint16_t keeper) {
+    const auto cache = static_cast<std::uint16_t>(kPalCache + 2 * row);
+    if (vm.r16(cache) == ptr) return;
+    if (row == 2) leave_row(vm, row, keeper);  // $90CED9 (Befehl $4A)
+    vm.w16(cache, ptr);
+    load_palette(vm, row, ptr);
 }
 
 void ActorEngine::after_figures(Vm& vm) {
