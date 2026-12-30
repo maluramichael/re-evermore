@@ -96,6 +96,7 @@ std::vector<std::uint16_t> ScriptMap::figures() const {
 }
 
 MapHandover ScriptMap::handover() const {
+    // NOLINTNEXTLINE(bugprone-unchecked-optional-access): the map is loaded.
     MapHandover h{*field_, out_, text_, shown_};
     h.out.queue_colors(actors_.pending_uploads());  // sonst käme mit dem nächsten NMI der folgenden Szene nichts an
     return h;
@@ -161,6 +162,7 @@ void ScriptMap::compose() {
         out_.write_sprites(shown_);
         return;
     }
+    // NOLINTNEXTLINE(bugprone-unchecked-optional-access): the map is loaded.
     out_.compose(*field_, vm_.mem[script::kBrightness], text_, vm_.mem, shown_);
 }
 

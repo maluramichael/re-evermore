@@ -205,6 +205,7 @@ void FieldStage::scroll(std::uint16_t buttons) {
 void FieldStage::compose_view() {
     // Aus einem Abzug bleibt der Rest des Bildes (Register, BG3, Figuren) wie dort; sonst baut die SNES-Ausgabe das
     // ganze Bild einer Kartenansicht.
+    // NOLINTNEXTLINE(bugprone-unchecked-optional-access): without play_ the constructors set view_.
     View& v = *view_;
     if (v.base) {
         v.ppu = *v.base;
@@ -268,6 +269,7 @@ evermore::span<const SoundCommand> FieldStage::sounds() const {
 }
 
 std::unique_ptr<Scene> FieldStage::clone() const {
+    // NOLINTNEXTLINE(bugprone-unchecked-optional-access): without play_ the constructors set view_.
     if (!play_) return std::unique_ptr<Scene>(new FieldStage(*view_, start_, frame_));
     std::unique_ptr<FieldStage> copy(new FieldStage(entry_));
     if (base_) {
