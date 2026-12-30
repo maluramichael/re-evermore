@@ -361,6 +361,8 @@ std::optional<std::string> Launcher::read_value(const Control& control, const In
     return value && value->empty() ? std::nullopt : value;
 }
 
+namespace {
+
 // anvil writes UTF-16 only into a new file, so an ini in the code page is turned into UTF-16 here. A file that cannot
 // be read is left alone.
 void make_unicode(const std::string& file) {
@@ -371,6 +373,8 @@ void make_unicode(const std::string& file) {
     const std::wstring wide = L'\xFEFF' + widen(utf8 ? bytes.substr(3) : re::from_ansi(bytes));
     re::write_file(file, std::string(reinterpret_cast<const char*>(wide.data()), wide.size() * sizeof(wchar_t)));
 }
+
+}  // namespace
 
 bool Launcher::save() {
     // A path of the player may hold letters the code page lacks: launcher.ini has to take them before anvil writes.
