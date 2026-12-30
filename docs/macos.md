@@ -50,7 +50,7 @@ Mesen runs without a window and without sound, one instance at a time. The whole
 
 | Part | Windows | macOS |
 |---|---|---|
-| Window, input, picture output | `platform/window.cpp` (Win32), presenter `presenter_d3d9.cpp` / `presenter_gdi.cpp` | `platform/window_sdl.cpp`, adapter on `re::sdl::Window` (anvil::sdl). `platform/display.cpp` computes scaling, borders and overlay on the CPU, SDL shows the finished picture 1:1 |
+| Window, input, picture output | `platform/window.cpp`, adapter on `re::win32::Window` (anvil::win32), presenter `presenter_d3d9.cpp` / `presenter_gdi.cpp` | `platform/window_sdl.cpp`, adapter on `re::sdl::Window` (anvil::sdl). `platform/display.cpp` computes scaling, borders and overlay on the CPU, SDL shows the finished picture 1:1 |
 | Key codes | virtual keys | `platform/os.h` with the values from `re/vk.h` (anvil), `re::sdl::vk_from_key` maps SDL keys onto them |
 | Sound | `re::AudioOutput` of anvil on DirectSound (`anvil::win32`) | the same class on SDL2 (`anvil::sdl`) |
 | Ini files | `re::IniFile` of anvil | the same |
@@ -67,7 +67,7 @@ Shared code knows only `platform/os.h`, `platform/settings_file.h`, `platform/wi
 - Window sizes are real pixels. On Retina the window is half as big in points.
 - There is no "exclusive", it becomes borderless (fullscreen over the desktop).
 - clang runs with `-ffp-contract=off` so that floating point math does not differ through fused multiply-add. `long` is 8 bytes wide; file formats use fixed widths.
-- The Windows tests in `test_window.cpp` and `test_app.cpp` (window messages, dialogs, `CreateProcess`) run on Windows only. The model tests of the launcher (`launcher_*`) run everywhere, and outside Windows also `launcher_program_*` with the built programs. That a save is not deleted while the file is open holds only on Windows.
+- The Windows tests in `test_window.cpp`, `test_window_shown.cpp` and `test_app.cpp` (window messages, dialogs, `CreateProcess`) run on Windows only. The model tests of the launcher (`launcher_*`) run everywhere, and outside Windows also `launcher_program_*` with the built programs. That a save is not deleted while the file is open holds only on Windows.
 
 ## Open
 

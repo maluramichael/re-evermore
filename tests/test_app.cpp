@@ -50,7 +50,7 @@ BOOL CALLBACK find_window(HWND hwnd, LPARAM lp) {
     GetWindowThreadProcessId(hwnd, &pid);
     wchar_t cls[64] = {};
     GetClassNameW(hwnd, cls, 64);
-    if (pid == ctx->first && std::wstring(cls) == L"re-evermore") {
+    if (pid == ctx->first && std::wstring(cls) == L"anvil_window") {
         ctx->second = hwnd;
         return FALSE;
     }

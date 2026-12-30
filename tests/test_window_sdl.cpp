@@ -11,7 +11,6 @@
 #include "gfx/image.h"
 #include "os_compat.h"
 #include "picture_file.h"
-#include "platform/screen_mode.h"
 #include "platform/window.h"
 
 using namespace evermore;

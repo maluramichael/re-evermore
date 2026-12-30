@@ -209,8 +209,9 @@ EVERMORE_TEST(window_spectator_lies_on_its_tile_without_the_focus) {
         w.pump();
         check(same(outer(w), RECT{40, 50, 680, 610}) && IsWindowVisible(w.hwnd()) != FALSE, "shown on the tile");
         const LONG extended = GetWindowLongW(w.hwnd(), GWL_EXSTYLE);
-        check((extended & WS_EX_NOACTIVATE) != 0 && (extended & WS_EX_APPWINDOW) != 0 && (extended & WS_EX_TOPMOST) == 0,
-              "never activated, on the taskbar, not above all others");
+        check(
+            (extended & WS_EX_NOACTIVATE) != 0 && (extended & WS_EX_APPWINDOW) != 0 && (extended & WS_EX_TOPMOST) == 0,
+            "never activated, on the taskbar, not above all others");
         check(GetActiveWindow() != w.hwnd(), "not active");
         alt_enter(w);
         w.set_mode(DisplayMode::Borderless);

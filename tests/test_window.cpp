@@ -16,31 +16,11 @@
 #include "core/background.h"
 #include "platform/display.h"
 #include "platform/presenter.h"
-#include "platform/screen_mode.h"
 #include "platform/window.h"
 
 using namespace evermore;
 using evermore::test::check;
 using evermore::test::skip;
-
-EVERMORE_TEST(window_fitting_scale) {
-    // Arbeitsfläche abzüglich Taskleiste, Rahmen eines Fensters bei 100 % (16x39 px).
-    check(fitting_scale(1920, 1040, 16, 39) == 4, "1080p: Faktor 4 (1024x896)");
-    check(fitting_scale(2560, 1400, 16, 39) == 6, "1440p: Faktor 6 (1536x1344)");
-    check(fitting_scale(3840, 2120, 16, 39) == 9, "2160p: Faktor 9 (2304x2016)");
-    check(fitting_scale(1280, 680, 16, 39) == 2, "720p: Faktor 2 (512x448)");
-    check(fitting_scale(200, 150, 16, 39) == 1, "zu klein: nie unter 1");
-    check(fitting_scale(640, 480, 0, 0, 640, 480) == 1, "eigene virtuelle Fläche");
-}
-
-EVERMORE_TEST(window_show_plan) {
-    check(show_plan(false, false) == ShowPlan::Hidden, "unsichtbar bleibt unsichtbar");
-    check(show_plan(false, true) == ShowPlan::Hidden, "unsichtbar auch im Hintergrundmodus");
-    check(show_plan(true, false) == ShowPlan::Normal, "sichtbar ohne Hintergrundmodus: normal");
-    check(show_plan(true, true) == ShowPlan::BottomNoActivate, "Hintergrundmodus: hinten, ohne Aktivierung");
-    check(show_plan(true, false, true) == ShowPlan::TopNoActivate && show_plan(false, false, true) == ShowPlan::Hidden,
-          "Zuschauerfenster: vorn ohne Aktivierung, versteckt bleibt versteckt");
-}
 
 EVERMORE_TEST(window_invisible_lifecycle) {
     WindowOptions o;
@@ -73,36 +53,10 @@ EVERMORE_TEST(window_background_shows_behind) {
         o.client_h = 224;
         Window w(o);
         w.pump();
-        check(w.plan() == ShowPlan::BottomNoActivate, "Plan: hinten ohne Aktivierung");
         check(IsWindowVisible(w.hwnd()) != FALSE, "Fenster gezeigt");
         check(MonitorFromWindow(w.hwnd(), MONITOR_DEFAULTTONULL) == nullptr, "Fenster auf keinem Bildschirm");
         check(GetForegroundWindow() != w.hwnd(), "Fenster nicht im Vordergrund");
         check(GetActiveWindow() != w.hwnd(), "Fenster nicht aktiv");
-    }
-    set_background_mode(before);
-}
-
-EVERMORE_TEST(window_background_can_be_called_from_the_taskbar) {
-    check(Window::is_taskbar_click(WM_ACTIVATE, WA_CLICKACTIVE), "Aktivieren ist ein Klick");
-    check(!Window::is_taskbar_click(WM_ACTIVATE, WA_INACTIVE), "Deaktivieren nicht");
-    check(
-        Window::is_taskbar_click(WM_SYSCOMMAND, SC_RESTORE | 2) && Window::is_taskbar_click(WM_SYSCOMMAND, SC_MINIMIZE),
-        "Wiederherstellen und Minimieren sind Klicks");
-    check(!Window::is_taskbar_click(WM_SYSCOMMAND, SC_CLOSE), "Schließen nicht");
-    const bool before = background_mode();
-    set_background_mode(true);
-    {
-        WindowOptions o;
-        o.client_w = 256;
-        o.client_h = 224;
-        Window w(o);
-        w.pump();
-        check(w.offscreen(), "Hintergrundfenster liegt außerhalb");
-        w.reveal(false);
-        check(w.offscreen() && MonitorFromWindow(w.hwnd(), MONITOR_DEFAULTTONULL) == nullptr,
-              "Wegschicken ohne Wirkung");
-        SendMessageW(w.hwnd(), WM_CLOSE, 0, 0);
-        check(w.closed(), "X beendet ein nicht geholtes Fenster");
     }
     set_background_mode(before);
 }
@@ -146,13 +100,6 @@ EVERMORE_TEST(display_mouse_back) {
     check(to_virtual(r, 256, 224, r.x + 4 * 100 + 3, r.y + 4 * 50 + 1, vx, vy) && vx == 100 && vy == 50,
           "Bildschirmpunkt zurück auf dieselbe Stelle");
     check(!to_virtual(r, 256, 224, r.x - 1, r.y, vx, vy), "Rand liegt außerhalb");
-}
-
-EVERMORE_TEST(display_choose_screen_mode) {
-    const std::vector<ScreenMode> modes = {{1280, 720, 60}, {1920, 1080, 60}, {1920, 1080, 144}, {2560, 1440, 60}};
-    check(choose_screen_mode(modes, 1920, 1080) == 2, "gleiche Größe, höchste Bildwiederholrate");
-    check(choose_screen_mode(modes, 1900, 1000) == 2, "nächste Größe");
-    check(choose_screen_mode({}, 640, 480) == -1, "keine Modi");
 }
 
 namespace {
@@ -342,11 +289,6 @@ EVERMORE_TEST(window_present_offscreen) {
 }
 
 EVERMORE_TEST(window_modes_and_alt_enter) {
-    check(alt_enter_toggles(VK_RETURN, 1 << 29, false), "Alt+Enter schaltet");
-    check(!alt_enter_toggles(VK_RETURN, (1 << 29) | (1 << 30), false), "gehalten: nicht nochmal");
-    check(!alt_enter_toggles(VK_RETURN, 0, false), "Enter ohne Alt schaltet nicht");
-    check(!alt_enter_toggles(VK_RETURN, 1 << 29, true), "Hintergrundmodus: wirkungslos");
-
     const bool before = background_mode();
     set_background_mode(true);
     {
@@ -357,6 +299,7 @@ EVERMORE_TEST(window_modes_and_alt_enter) {
         o.client_h = 448;
         Window w(o);
         SendMessageW(w.hwnd(), WM_SYSKEYDOWN, VK_RETURN, 1 << 29);
+        w.pump();
         check(w.mode() == DisplayMode::Window && w.toggles() == 0, "Hintergrundmodus: Alt+Enter wirkungslos");
     }
     {
@@ -366,35 +309,28 @@ EVERMORE_TEST(window_modes_and_alt_enter) {
         o.client_h = 448;
         o.test_modes = true;
         Window w(o);
+        // A window that is not shown only records the mode; what it looks like: tests/test_window_shown.cpp.
         SendMessageW(w.hwnd(), WM_SYSKEYDOWN, VK_RETURN, 1 << 29);
-        MONITORINFO mi = {};
-        mi.cbSize = sizeof(mi);
-        GetMonitorInfoW(MonitorFromWindow(w.hwnd(), MONITOR_DEFAULTTONEAREST), &mi);
-        RECT wr = {};
-        GetWindowRect(w.hwnd(), &wr);
-        const LONG_PTR style = GetWindowLongPtrW(w.hwnd(), GWL_STYLE);
+        w.pump();
         check(w.mode() == DisplayMode::Borderless && w.toggles() == 1, "Alt+Enter: randlos");
-        check((style & WS_POPUP) && !(style & WS_CAPTION), "randlos: WS_POPUP ohne Titelleiste");
-        check(EqualRect(&wr, &mi.rcMonitor) != FALSE, "randlos: Lage gleich rcMonitor");
         SendMessageW(w.hwnd(), WM_SYSKEYDOWN, VK_RETURN, (1 << 29) | (1 << 30));
+        w.pump();
         check(w.mode() == DisplayMode::Borderless && w.toggles() == 1, "gehalten: kein zweites Umschalten");
         check(SendMessageW(w.hwnd(), WM_SYSCHAR, VK_RETURN, 1 << 29) == 0, "WM_SYSCHAR mit Enter verschluckt");
         check(!w.key_down(VK_RETURN), "Enter von Alt+Enter ist keine Taste");
         SendMessageW(w.hwnd(), WM_SYSKEYDOWN, VK_RETURN, 1 << 29);
-        RECT cr = {};
-        GetClientRect(w.hwnd(), &cr);
-        check(w.mode() == DisplayMode::Window && (GetWindowLongPtrW(w.hwnd(), GWL_STYLE) & WS_CAPTION) &&
-                  cr.right == 512 && cr.bottom == 448,
-              "zurück ins Fenster mit alter Zeichenfläche 512x448, ist " + std::to_string(cr.right) + "x" +
-                  std::to_string(cr.bottom));
+        w.pump();
+        check(w.mode() == DisplayMode::Window && w.toggles() == 2, "zurück ins Fenster");
         w.set_mode(DisplayMode::Exclusive);
         check(w.mode() == DisplayMode::Borderless, "exklusiv im Test nur randlos durchgespielt");
         check(!IsWindowVisible(w.hwnd()), "Testfenster bleibt unsichtbar");
         // Eingaben: Enter allein ist eine Taste, Fokusverlust löscht alle Tasten (auch Alt).
         SendMessageW(w.hwnd(), WM_KEYDOWN, VK_RETURN, 0);
         SendMessageW(w.hwnd(), WM_SYSKEYDOWN, VK_MENU, 1 << 29);
+        w.pump();
         check(w.key_down(VK_RETURN) && w.key_down(VK_MENU), "Enter allein und Alt sind Tasten");
         SendMessageW(w.hwnd(), WM_KILLFOCUS, 0, 0);
+        w.pump();
         check(!w.key_down(VK_RETURN) && !w.key_down(VK_MENU), "Fokusverlust löscht alle Tasten");
     }
     set_background_mode(before);
@@ -455,8 +391,9 @@ EVERMORE_TEST(window_plain_f10_stays_with_the_window) {
     WindowOptions o;
     o.visible = false;
     Window w(o);
-    check(SendMessageW(w.hwnd(), WM_SYSKEYDOWN, VK_F10, 1) == 0 && w.key_down(VK_F10), "F10 is a key");
-    check(SendMessageW(w.hwnd(), WM_SYSKEYUP, VK_F10, static_cast<LPARAM>(0xC0000001u)) == 0 && !w.key_down(VK_F10),
+    check(SendMessageW(w.hwnd(), WM_SYSKEYDOWN, VK_F10, 1) == 0 && w.pump() && w.key_down(VK_F10), "F10 is a key");
+    check(SendMessageW(w.hwnd(), WM_SYSKEYUP, VK_F10, static_cast<LPARAM>(0xC0000001u)) == 0 && w.pump() &&
+              !w.key_down(VK_F10),
           "and is let go");
     w.post_key(VK_F10, true);
     check(w.key_down(VK_F10), "posted: down at once");
@@ -464,6 +401,4 @@ EVERMORE_TEST(window_plain_f10_stays_with_the_window) {
     check(!w.key_down(VK_F10) && w.pump(), "up at once, no system menu");
     SendMessageW(w.hwnd(), WM_KEYDOWN, VK_ESCAPE, 1);
     check(w.pump() && w.key_down(VK_ESCAPE), "Esc is a key, it does not close the window");
-    check(is_plain_f10(VK_F10, 1) && !is_plain_f10(VK_F10, 1 << 29) && !is_plain_f10(VK_F4, 1 << 29),
-          "F10 ohne Alt bleibt beim Fenster, Alt+F10 und Alt+F4 gehen an DefWindowProc");
 }

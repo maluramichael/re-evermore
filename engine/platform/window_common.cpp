@@ -1,14 +1,6 @@
-#include <algorithm>
-
 #include "platform/window.h"
 
 namespace evermore {
-
-ShowPlan show_plan(bool visible, bool background, bool spectator) {
-    if (!visible) return ShowPlan::Hidden;
-    if (spectator) return ShowPlan::TopNoActivate;
-    return background ? ShowPlan::BottomNoActivate : ShowPlan::Normal;
-}
 
 int Window::wide_width() const {
     const Size cs = client_size();

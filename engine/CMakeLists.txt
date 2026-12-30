@@ -113,10 +113,8 @@ if(WIN32)
   target_link_libraries(evermore_engine PUBLIC anvil::win32 user32 gdi32 ole32 shell32 comdlg32)
 endif()
 
-# Nur für Tests: das alte Software-Zeichnen der Karten (Vergleich mit dem PPU-Weg)
-# und die Wahl des Monitormodus, die die Engine noch nicht nutzt. Nur evermore_test linkt das, nie die Exe der Engine.
+# Only for tests: the old software drawing of the maps (compared with the PPU way). Never linked by the engine's program.
 add_library(evermore_testsupport STATIC
   gfx/room_draw.cpp gfx/room_draw.h
-  platform/screen_mode.cpp platform/screen_mode.h
 )
 target_link_libraries(evermore_testsupport PUBLIC evermore_engine)

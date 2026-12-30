@@ -7,8 +7,7 @@
 // Test -> Engine) sie erben. -quit und andere unbeaufsichtigte Läufe setzen sie auch.
 //
 // Wirkung, überall wo die Engine sonst Vordergrund nähme:
-// - Fenster: ohne Aktivierung hinter allen anderen und außerhalb aller Bildschirme (SetWindowPos(HWND_BOTTOM,
-//   kBackgroundPos, ..., SWP_NOACTIVATE | SWP_SHOWWINDOW) statt ShowWindow, siehe platform/window.cpp), kein Fokus.
+// - Fenster: ohne Aktivierung hinter allen anderen und außerhalb aller Bildschirme (re::Window von anvil), kein Fokus.
 //   Nur "hinten" reicht nicht: auf freiem Desktop blitzten die Testfenster auf.
 // - Kein Vollbild, Alt+Enter wirkungslos, keine Moduswechsel des Monitors.
 // - Maus nie einfangen (kein ClipCursor), Mauszeiger nicht verstecken.
@@ -25,9 +24,6 @@
 namespace evermore {
 
 constexpr const char* kBackgroundEnv = "EVERMORE_BACKGROUND";
-
-// Linke obere Ecke der Fenster im Hintergrundmodus: dorthin legt Windows auch minimierte Fenster.
-constexpr int kBackgroundPos = -32000;
 
 inline bool background_mode() {
 #ifdef _WIN32
