@@ -5,6 +5,7 @@ Ein Thema je Datei, keine Datei über etwa 300 Zeilen. Wer eine Datei anlegt ode
 ## Spielen, testen, mitmachen (englisch)
 
 - [manual.md](manual.md): Installation, Launcher, Tasten, Sprachen, Kommandozeile
+- [installer.md](installer.md): what the setup does, its switches and exit codes (English)
 - [testing.md](testing.md): was spielbar ist und worauf Tester achten, mit Videozeiten des Originals
 - [building.md](building.md): Bauen, Prüfungen, Entwicklerschalter, Autopilot, Ordner
 - [macos.md](macos.md): Entwicklung auf dem Mac
