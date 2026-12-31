@@ -256,41 +256,16 @@ bool move(Mover& m, int distance, int facing, const MoveContext& ctx) {
     int dx = kDx[(facing >> 1) & 7] * d, dy = kDy[(facing >> 1) & 7] * d;
     Try t{m, ctx};
     if (!(m.flags & kFlagNoCellEffect) && (m.cell_attr & kAttrRamp)) {
-        // Sprungtabelle $8FAED9 nach dem Nibble der Zelle unter der Figur.
+        // Sprungtabelle $8FAED9 nach dem Nibble der Zelle unter der Figur: 1 and 2 are ramps, 8 to F push.
+        static constexpr int kPushX[8] = {0, 1, 2, 1, -1, -2, -1, 0};
+        static constexpr int kPushY[8] = {-2, -1, 0, 1, -1, 0, 1, 2};
+        const int nibble = m.cell_attr & kAttrNibble;
         const bool odd = ((m.x ^ m.y) & 4) != 0;
-        switch (m.cell_attr & kAttrNibble) {
-            case 0x1:
-                if (odd && dx != 0) return ramp(t, dx, dx < 0 ? kRampStep : -kRampStep);
-                break;
-            case 0x2:
-                if (odd && dx != 0) return ramp(t, dx, dx < 0 ? -kRampStep : kRampStep);
-                break;
-            case 0x8:
-                dy -= 2;
-                break;
-            case 0x9:
-                ++dx, --dy;
-                break;
-            case 0xA:
-                dx += 2;
-                break;
-            case 0xB:
-                ++dx, ++dy;
-                break;
-            case 0xC:
-                --dx, --dy;
-                break;
-            case 0xD:
-                dx -= 2;
-                break;
-            case 0xE:
-                --dx, ++dy;
-                break;
-            case 0xF:
-                dy += 2;
-                break;
-            default:
-                break;
+        if (nibble == 0x1 && odd && dx != 0) return ramp(t, dx, dx < 0 ? kRampStep : -kRampStep);
+        if (nibble == 0x2 && odd && dx != 0) return ramp(t, dx, dx < 0 ? -kRampStep : kRampStep);
+        if (nibble >= 0x8) {
+            dx += kPushX[nibble - 0x8];
+            dy += kPushY[nibble - 0x8];
         }
     }
     return step_or_slide(t, dx, dy, distance);
