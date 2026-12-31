@@ -33,20 +33,22 @@ Buttons Pilot::cross(const game::Flow& flow) {
     const bool there = std::abs(dx) <= kReach && std::abs(dy) <= kReach;
     if (there && phase_ == 2) return std::nullopt;
     if (there && phase_ == 0) phase_ = 1, steady_ = 0;
-    if (phase_ == 1) {
-        ++steady_;
-        // Knocked away from the edge: back and wait again.
-        if (std::abs(dx) > 2 * kReach || std::abs(dy) > 2 * kReach)
-            phase_ = 0;
-        else if (steady_ >= kSandSettles + kClearWait || (steady_ >= kSandSettles && !way_blocked(*map)))
-            phase_ = 2;
-        return hit_in_reach(*map, player);
-    }
+    if (phase_ == 1) return wait_at_edge(*map, player, {dx, dy});
     // Pushed off the line or back over the edge: all over again.
     if (phase_ == 2 && off_line(me)) phase_ = 0;
     if (phase_ == 0) return follow(*map, player, to).value_or(kIdle);
     if (std::abs(dx) > std::abs(dy)) return move(*map, dx > 0 ? Pad::Right : Pad::Left);
     return move(*map, dy > 0 ? Pad::Down : Pad::Up);
+}
+
+Buttons Pilot::wait_at_edge(const ScriptMap& map, std::uint16_t player, Point d) {
+    ++steady_;
+    // Knocked away from the edge: back and wait again.
+    if (std::abs(d.x) > 2 * kReach || std::abs(d.y) > 2 * kReach)
+        phase_ = 0;
+    else if (steady_ >= kSandSettles + kClearWait || (steady_ >= kSandSettles && !way_blocked(map)))
+        phase_ = 2;
+    return hit_in_reach(map, player);
 }
 
 bool Pilot::off_line(Point me) const {

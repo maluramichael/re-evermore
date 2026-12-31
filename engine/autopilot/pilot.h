@@ -61,6 +61,9 @@ private:
     // goto a figure: the goal is the free side of it nearest to the player.
     void aim_beside_figure(const ScriptMap& map, std::uint16_t player, Point me, Point d);
     std::optional<std::uint16_t> cross(const game::Flow& flow);
+    // cross, phase 1: strike whoever comes until the sand has settled and the way is clear
+    // (d from the player to the edge).
+    std::optional<std::uint16_t> wait_at_edge(const ScriptMap& map, std::uint16_t player, Point d);
     bool off_line(Point me) const;
     bool way_blocked(const ScriptMap& map) const;
     // A strike at an enemy beside the boy, without a step.

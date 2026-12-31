@@ -440,7 +440,6 @@ Buttons Pilot::go(const game::Flow& flow) {
     return held;
 }
 
-// d: from the player to the figure.
 Buttons Pilot::face_figure(Point d) {
     if (goal_.facing) return goal_.until ? Buttons{kIdle} : Buttons{};
     goal_.facing = true;
