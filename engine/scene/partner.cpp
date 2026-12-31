@@ -1,7 +1,7 @@
-// Der Hund als Begleiter ($8FD03D, Typ 6): Ziel seiner Spur (+$98) ist der Junge; je nach Länge der Spur läuft, geht
-// oder rennt er ($8FD169); mit einem Ziel in Sicht kämpft er ($8FD07F), sonst ruht er: stehen, sich umsehen, ein
-// paar Schritte ($8FD0A1). Ohne KP bleibt er liegen und kommt nur nach, wenn der Junge weit weg ist ($8FD236). Mit L
-// oder R wittert er ($8FCFAD).
+// The dog as companion ($8FD03D, type 6): the target of his trail (+$98) is the boy; depending on trail length he runs,
+// walks, or sprints ($8FD169); with a target in sight he fights ($8FD07F), otherwise he rests: stands, looks around, or
+// a few steps ($8FD0A1). Without KP he lies down and only catches up when the boy is far away ($8FD236). With L
+// or R he sniffs ($8FCFAD).
 #include "scene/figure_ram.h"
 #include "scene/steering.h"
 
@@ -13,21 +13,22 @@ namespace evermore {
 namespace {
 
 using figure_ram::kOldFlags;
-constexpr std::size_t kNarrow = 0x23C3;  // nicht 0: kurze Folgeabstände
-constexpr std::size_t kLimits = 0x146C;  // vier Wörter: weit, gehen, losgehen, nah (in Zellen)
-constexpr std::size_t kSight = 0x0B0D;   // Sichtstufe des Hundes für Ziele
+constexpr std::size_t kNarrow = 0x23C3;  // nonzero: short following distances
+constexpr std::size_t kLimits = 0x146C;  // four words: far, walk, start walking, near (in cells)
+constexpr std::size_t kSight = 0x0B0D;   // dog's sight range for targets
 constexpr std::size_t kForcedTarget = 0x1451;
-// $1445-$144F: Aktionseinträge der Ausrüstung ($8F9441).
+// $1445-$144F: equipment action entries ($8F9441).
 constexpr std::size_t kActStand = 0x1445, kActWalk = 0x1447, kActDown = 0x1449, kActRest = 0x144B, kActStep = 0x144D;
 constexpr std::uint16_t kPadShoulder = 0x0030;
 constexpr std::uint16_t kTargetState = 0x0100, kTargetMask = 0x4106, kTargetHidden = 0x0040;
-constexpr std::uint16_t kTargetListed = 0x0300;                // aktiv oder wartend
+constexpr std::uint16_t kTargetListed = 0x0300;                // active or waiting
 constexpr std::uint16_t kFound = 0x0020, kPointPath = 0x1000;  // $3C12: Weg steht; Block aus $8F9855
 constexpr std::size_t kFlagsAt = 0x3C12;
 // +$78 des Hundes
 constexpr std::uint16_t kRun = 1, kWalk = 2, kDown = 0x0A, kRest = 0x0B, kStep = 0x0C, kTurn = 0x0D;
 
-// Folgeabstände in Zellen: weit, gehen, losgehen, nah ($8FD169, ohne KP $8FD236); in engen Räumen ($23C3) eigene.
+// Following distances in cells: far, walk, start walking, near ($8FD169, without KP $8FD236); separate values in tight
+// spaces ($23C3).
 struct Limits {
     std::uint16_t far, walking, start, near;
 };
@@ -47,7 +48,7 @@ struct Dog {
     std::uint16_t random(bool& carry) { return script::random_step(actors.wram(), carry); }
 };
 
-// $8FD20A (rennen, gibt +$6A frei) bzw. $8FD222 (gehen): neu losgehen; die Lenkung nimmt dabei Block 0.
+// $8FD20A (run, free +$6A) or $8FD222 (walk): start moving again; steering uses block 0 here.
 void set_off(Dog& d, std::uint16_t mode) {
     if (mode == kRun) d.control.release(d.figure);
     d.state(mode);
@@ -57,7 +58,7 @@ void set_off(Dog& d, std::uint16_t mode) {
     d.actors.walk(d.block);
 }
 
-// $8FD1A0: true, wenn der Hund diesen Takt der Spur folgt; wide sind die Abstände außerhalb enger Räume.
+// $8FD1A0: true if the dog follows the trail this tick; wide distances apply outside tight spaces.
 bool follow(Dog& d, const Limits& wide) {
     const auto [far, walking, start, near] = d.r16(kNarrow) != 0 ? kNarrowLimits : wide;
     d.w16(kLimits, far);
@@ -95,7 +96,7 @@ bool follow(Dog& d, const Limits& wide) {
     return true;
 }
 
-// $8FD7D9: ist e angreifbar und waagerecht wie senkrecht näher als reach an der Figur from? Dann der Abstand.
+// $8FD7D9: if e is attackable and closer than reach to character from on both axes, return that distance.
 bool reachable(Dog& d, std::uint16_t e, std::uint16_t from, std::uint16_t reach, Engagement& out) {
     const auto word = [&](std::uint16_t figure, ActorWord f) { return d.r16(figure + static_cast<std::size_t>(f)); };
     if (word(e, ActorWord::Hp) == 0 || ((word(e, ActorWord::State) ^ kTargetState) & kTargetMask)) return false;
@@ -106,7 +107,7 @@ bool reachable(Dog& d, std::uint16_t e, std::uint16_t from, std::uint16_t reach,
     return abs16(out.dy) < reach;
 }
 
-// Das nächste Ziel um die Spielerfigur ($8FD797): jeder Treffer zieht die Grenze auf seinen senkrechten Abstand.
+// The nearest target around the player character ($8FD797): each hit moves the limit to its vertical distance.
 std::uint16_t nearest_to_player(Dog& d, std::uint16_t reach) {
     const std::uint16_t player = d.r16(script::kPlayer);
     std::uint16_t best = 0;
@@ -121,7 +122,7 @@ std::uint16_t nearest_to_player(Dog& d, std::uint16_t reach) {
     return best;
 }
 
-// $8FD731: das befohlene Ziel ($1451), sein Angreifer (+$80), das alte (+$24), sonst das nächste um die Spielerfigur.
+// $8FD731: commanded target ($1451), its attacker (+$80), previous target (+$24), otherwise nearest around the player.
 // 0 = keins; out: Abstand vom Hund.
 std::uint16_t find_target(Dog& d, std::uint16_t reach, Engagement& out) {
     const std::uint16_t dog = d.figure.address();
@@ -154,7 +155,7 @@ std::uint16_t find_target(Dog& d, std::uint16_t reach, Engagement& out) {
     return delta(best, 0, 0);
 }
 
-// $8FD07F-$8FD09E: mit Sichtstufe $0B0D und Ziel kämpft er wie ein Gegner. false: er hat keins.
+// $8FD07F-$8FD09E: with sight range $0B0D and a target, he fights like an enemy. false: no target.
 bool fight(Dog& d, FieldActors& actors) {
     const std::uint16_t sight = d.r16(kSight);
     if (sight == 0) {
@@ -163,7 +164,7 @@ bool fight(Dog& d, FieldActors& actors) {
     }
     Engagement e;
     if (find_target(d, actors.path_context().path.dog_sight[sight & 7], e) == 0) return false;
-    // $8FD087: bis zu seiner Ladegrenze weicht er aus. Die Ladung dieses Takts steht schon im Block ($4F65 = +$2E).
+    // $8FD087: he dodges up to his charge limit. This tick's charge is already in the block ($4F65 = +$2E).
     e.charged = !cmp_negative(d.block.get(ActorWord::Charge), actors.partner_charge_limit(actors::kDog));
     engage_target(actors, d.figure.address(), d.block, d.control, e);
     return true;
@@ -206,7 +207,7 @@ void rest(Dog& d) {
     d.actors.start_action(d.block, d.r16(kActRest));
 }
 
-// $8F9855 und $8FA75B: ein Weg zum Witterpunkt. Negativ: kein Block frei.
+// $8F9855 and $8FA75B: path to the sniff point. Negative: no block is available.
 std::uint16_t path_to_point(Dog& d) {
     const std::uint16_t x = d.control.take_path(d.figure);
     if (x & 0x8000) return x;
@@ -239,8 +240,9 @@ void idle(Dog& d) {
     rest(d);
 }
 
-// $8FCFAD: L oder R gehalten. Er wittert: zum Witterpunkt, ohne Punkt oder Weg bleibt er stehen. Anders als beim
-// Ruhen lenkt er auch ohne fertigen Weg schon dorthin ($8F9BD5 vor der Prüfung) und lässt seinen Block belegt.
+// $8FCFAD: L or R held. He sniffs: moves to the sniff point, stands still if there is no point or path. Unlike when
+// While resting, he is already steered there without a completed path ($8F9BD5 before the check) and keeps his block
+// occupied.
 void sniff(Dog& d) {
     d.state(figure_ram::kDogToSniff);
     if (d.r16(figure_ram::kSniffSet) != 0) {
@@ -253,7 +255,7 @@ void sniff(Dog& d) {
     d.actors.start_action(d.block, d.r16(kActStand));
 }
 
-// $8FD236: ohne KP. Er gibt seinen Weg frei und liegt (Eintrag $1449), außer der Junge ist ihm weit voraus.
+// $8FD236: without KP. He frees his path and lies down (entry $1449), unless the boy is far ahead.
 void down(Dog& d) {
     d.control.release(d.figure);
     if (follow(d, kDownLimits)) return;
@@ -276,7 +278,7 @@ void ScriptSteering::partner(FieldActors& actors, std::uint16_t actor, ActorBloc
         if (!c.unsupported.empty()) actors.note(c.unsupported);
         return;
     }
-    // L oder R: in engen Räumen folgt er erst und wittert dann ($8FD05C), sonst wittert er gleich ($8FD071).
+    // L or R: in tight spaces he follows first and then sniffs ($8FD05C); otherwise he sniffs immediately ($8FD071).
     const bool shoulder = (actors.pad_held() & kPadShoulder) != 0;
     if (shoulder && d.r16(kNarrow) == 0) {
         sniff(d);

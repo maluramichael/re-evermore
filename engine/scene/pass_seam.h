@@ -1,5 +1,5 @@
 #pragma once
-// Prüfnähte der Hauptschleife für den Vergleich mit dem Orakel; das Spiel setzt sie nie.
+// Main loop test seams for comparison with the oracle; the game never sets them.
 #include <cstdint>
 #include <functional>
 #include "core/span.h"
@@ -8,10 +8,10 @@
 
 namespace evermore {
 
-// Prüfnaht vor den Figuren jedes Durchlaufs: das Original dreht den Zufall in der Leerlaufschleife weiter, so oft die
-// Rechenzeit reicht; Wege, Hund und Gegner hängen daran.
+// Test seam before characters on each pass: the original advances random state in its idle loop as often as
+// available CPU time allows; paths, the dog, and enemies depend on it.
 using PassSeam = std::function<void(script::Vm&)>;
-// Prüfnaht der Wegsuche in der Leerlaufschleife (FieldActors::idle_search).
+// Test seam for pathfinding in the idle loop (FieldActors::idle_search).
 using SearchSeam = std::function<bool(span<const std::uint8_t> wram, int done)>;
 
 }  // namespace evermore

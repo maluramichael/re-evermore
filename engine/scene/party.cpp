@@ -14,26 +14,26 @@ using script::Vm;
 
 namespace {
 
-// Sätze der Gruppe: $94 Byte ab $8E:B678 nach $0A26 (MVN in $8F803C), Junge ab $0A26, Hund ab $0A70.
+// Party records: $94 bytes from $8E:B678 to $0A26 (MVN at $8F803C), boy at $0A26, dog at $0A70.
 constexpr std::uint32_t kPartyRecords = 0x8EB678;
 constexpr std::uint16_t kBoyRecord = 0x0A26, kDogRecord = 0x0A70, kRecordsSize = 0x94;
 constexpr std::uint16_t kBoyRecordPtr = 0x23E5, kDogRecordPtr = 0x23E7;
 constexpr std::uint16_t kBoyHolder = 0x0F40, kDogHolder = 0x0F42, kControlled = 0x0F44;
 constexpr std::uint16_t kSpawnFlags = 0x0024;  // DP $08 vor $8FB055
-// Grundwerte der Stufe 1 aus Bank $8C ($8F80E3-$8F80F1, $8F816B-$8F8179): Feld +$94 der Figur, $0A47/$0A45 bzw.
+// Level 1 base values from bank $8C ($8F80E3-$8F80F1, $8F816B-$8F8179): field +$94 of the character, $0A47/$0A45 or
 // $0A91/$0A8F im Satz.
 constexpr std::uint32_t kBoyField94 = 0x8C8F68, kBoyRecord21 = 0x8C929A, kBoyRecord1F = 0x8C91BC;
 constexpr std::uint32_t kDogField94 = 0x8C9094, kDogRecord21 = 0x8C9456, kDogRecord1F = 0x8C9378;
 constexpr std::uint16_t kBoyField8E = 0x051D, kDogField8E = 0x0561;
-// Zähler je Figur, die $8F803C setzt ($0B09/$0B0B Junge, $0B0D/$0B0F Hund; Bedeutung offen) und $0B07.
+// Per-character counters set by $8F803C ($0B09/$0B0B boy, $0B0D/$0B0F dog; meaning unknown) and $0B07.
 constexpr std::uint16_t kGearBase = 0x0B07, kBoyCountA = 0x0B09, kBoyCountB = 0x0B0B;
 constexpr std::uint16_t kDogCountA = 0x0B0D, kDogCountB = 0x0B0F;
 // Waffe anlegen ($8F9288): 24-Bit-Zeiger $145F, Art $2360, Nummer $235F (Byte); feste Aktion $0A6C ($8F8234).
 constexpr std::uint16_t kWeaponPointer = 0x145F, kWeaponKindNow = 0x2360, kWeaponByte = 0x235F;
 constexpr std::uint16_t kBoyAction6C = 0x0A6C, kBoyAction6CValue = 0x478E;
 
-// Ausrüstung ($8F91E6): Gegenstand dazu/weg ($243D/$243F, Bit aus $8C:BF91/$8C:BFB9), neue Waffe ($2441, Tabellen in
-// core/item_tables.h), Waffe ($0ABA) und die gezeigte ($1436); Hund ($8F9441: $2443, Tabelle $8F:9433).
+// Equipment ($8F91E6): add/remove item ($243D/$243F, bit from $8C:BF91/$8C:BFB9), new weapon ($2441, tables in
+// core/item_tables.h), weapon ($0ABA) and shown weapon ($1436); dog ($8F9441: $2443, table $8F:9433).
 constexpr std::uint16_t kItemAdd = 0x243D, kItemRemove = 0x243F, kWeaponNew = 0x2441, kDogGearNew = 0x2443;
 constexpr std::uint16_t kWeapon = 0x0ABA, kWeaponShown = 0x1436, kDogGear = 0x2363;
 constexpr std::uint32_t kItemFlagAddr = 0x8CBF91, kItemFlagBits = 0x8CBFB9;
@@ -42,29 +42,29 @@ constexpr std::uint16_t kBoyPaletteOverride = 0x23CD, kDogPaletteOverride = 0x23
 using actors::kPalCache, actors::kPaletteOverrideBase;
 constexpr int kBoyPaletteRow = 6, kDogPaletteRow = 7;
 
-// Werte nach Stufe und Ausrüstung: Stufe $0A50/$0A9A, Rüstung $0ABE-$0AC4, Flags $2261-$2263; im Figurenblock die
-// Zuschläge ab +$A0 und die HP +$2A, im Satz die Felder +$0F und +$19 bis +$21.
+// Values from level and equipment: level $0A50/$0A9A, armor $0ABE-$0AC4, flags $2261-$2263; in the character block,
+// bonuses from +$A0 and HP at +$2A; in the record, fields +$0F and +$19 through +$21.
 using script::kBoyLevel, script::kDogLevel;
 constexpr std::uint16_t kDogArmor = 0x0ABE, kBoyArmor = 0x0AC0;
-constexpr std::uint16_t kFlags2261 = 0x2261, kAmmoKind = 0x2349;  // $2349: gewählte Munitionssorte * 2
+constexpr std::uint16_t kFlags2261 = 0x2261, kAmmoKind = 0x2349;  // $2349: selected ammo type * 2
 constexpr std::uint16_t kFigureNextLevel = 0x94;
 constexpr std::uint16_t kFigureHp = 0x2A, kAttackBonus = 0xA0, kDefenseBonus = 0xA2, kEvadeBonus = 0xA4;
 constexpr std::uint16_t kHitBonus = 0xA6, kMagicBonus = 0xA8, kButtPower = 0x146A;
 constexpr std::uint16_t kRecMaxHp = 0x0F, kRecAttack = 0x19, kRecDefense = 0x1B, kRecMagic = 0x1D;
 constexpr std::uint16_t kRecEvade = 0x1F, kRecHit = 0x21;
 
-// Felder der Figurenblöcke, die $8F803C selbst setzt (Versatz im Block).
+// Character block fields set directly by $8F803C (offset in the block).
 constexpr std::uint16_t kNext = 0x5E, kState = 0x10, kAttr = 0x0C, kPalRows = 0x74, kField3E = 0x3E;
 constexpr std::uint16_t kControl6A = 0x6A, kFollow98 = 0x98, kField9A = 0x9A, kField9C = 0x9C, kField9E = 0x9E;
 constexpr std::uint16_t kField8E = 0x8E, kField94 = 0x94, kPointers6E = 0x6E;
 
-// Ziel im WRAM und Versatz in der Tabelle.
+// WRAM destination and table offset.
 struct FieldFrom {
     std::uint16_t at;
     unsigned off;
 };
 
-// Fester Wert für ein Wort im WRAM.
+// Fixed value for a word in WRAM.
 struct WordAt {
     std::uint16_t at, value;
 };
@@ -93,12 +93,12 @@ combat::PartyGear gear_of(Bytes wram, combat::PartyMember who) {
     return g;
 }
 
-// Nur mit den Kampfbänken (Testdaten haben sie nicht).
+// Only available with combat banks (test data does not have them).
 void refresh_values(Vm& vm, ActorEngine& engine, combat::PartyMember who) {
     if (const combat::CombatRom* rom = engine.figure_pass().combat_rom()) refresh_party_values(vm.mem, *rom, who);
 }
 
-// $8F81C9: Felder und Palette der Waffe x des Jungen.
+// $8F81C9: fields and palette for the boy's weapon x.
 void boy_weapon(Vm& vm, ActorEngine& engine, std::uint16_t x) {
     const SpriteRom& rom = engine.rom();
     const std::uint16_t t = x == kBazooka ? rom.word(kAmmoRecords + vm.mem[kAmmoKind]) : rom.word(kWeaponRecords + x);
@@ -115,7 +115,7 @@ void boy_weapon(Vm& vm, ActorEngine& engine, std::uint16_t x) {
     vm.w16(kBoyRecord + 0x09u, pal);
     vm.w16(kPalCache + 2 * kBoyPaletteRow, pal);
     engine.load_palette(vm, kBoyPaletteRow, pal);
-    // Stufe der Waffe ($0ADE + x) doppelt, höchstens bis $0B0B; $0A52 = Byte getauscht und verdoppelt.
+    // Weapon level ($0ADE + x) doubled, capped at $0B0B; $0A52 = byte-swapped and doubled.
     constexpr std::uint16_t kWeaponLevels = 0x0ADE, kLevelCap = 0x0B0B, kLevelWord = 0x0A52;
     const std::uint16_t w = vm.r16(kWeapon);
     const auto level = u16(vm.mem[kWeaponLevels + w] * 2);
@@ -123,8 +123,8 @@ void boy_weapon(Vm& vm, ActorEngine& engine, std::uint16_t x) {
     vm.w16(kLevelWord, u16(u16((level << 8) | (level >> 8)) << 1));
 }
 
-// $8F92CA ($23BF gesetzt): Junge ohne Waffe, einmal je Wechsel ($1436 = 0): feste Aktionen, +$2E = $0400 und +$12
-// Bit 11 aus bei Junge und Hund, Palette $AD10 (oder $23CD) in Zeile 6.
+// $8F92CA ($23BF set): boy without a weapon, once per change ($1436 = 0): fixed actions, +$2E = $0400 and +$12
+// bit 11 clear for boy and dog, palette $AD10 (or $23CD) in row 6.
 void boy_without_weapon(Vm& vm, ActorEngine& engine) {
     if (vm.r16(kWeaponShown) == 0) return;
     vm.w16(kWeaponShown, 0);
@@ -146,7 +146,7 @@ void boy_without_weapon(Vm& vm, ActorEngine& engine) {
     engine.load_palette(vm, kBoyPaletteRow, pal);
 }
 
-// $8F91E6-$8F9248: Gegenstand dazu und weg, danach die Werte beider neu. true, wenn einer dabei war (HUD-Zahlen).
+// $8F91E6-$8F9248: add and remove item, then update both sets of values. true if either was present (HUD numbers).
 bool change_items(Vm& vm, ActorEngine& engine) {
     const SpriteRom& rom = engine.rom();
     bool changed = false;
@@ -169,7 +169,7 @@ void equip_weapon(Vm& vm, ActorEngine& engine) {
     const SpriteRom& rom = engine.rom();
     constexpr std::uint16_t kNoWeapon = 0x23BF;
     if (const std::uint16_t x = vm.r16(kWeaponNew); x & 0x8000) {
-        // $8F9250: alle Waffenbits aus (Einträge 1-13 der Tabellen), keine Waffe ($23BF = 1).
+        // $8F9250: clear all weapon bits (entries 1-13 of the tables), no weapon ($23BF = 1).
         constexpr unsigned kWeaponEntries = 0x1A;
         for (unsigned k = 2; k <= kWeaponEntries; k += 2) {
             const std::uint16_t at = rom.word(kWeaponOwnedAddress + k);
@@ -212,7 +212,7 @@ void equip_dog(Vm& vm, ActorEngine& engine) {
                                      {0x0AA2, 0x0A}, {0x0AA4, 0x0C}, {0x0AA6, 0x0E}, {0x0AB8, 0x10}, {0x0AB0, 0x12},
                                      {0x0AA8, 0x14}, {0x0AAA, 0x16}, {0x0AAC, 0x18}, {0x0AAE, 0x1A}, {0x1445, 0x1C},
                                      {0x1447, 0x1E}, {0x1449, 0x20}, {0x144B, 0x22}, {0x144D, 0x24}, {0x144F, 0x26}};
-    for (const FieldFrom& f : kFields) vm.w16(f.at, d(f.off));  // in dieser Reihenfolge, Wörter überlappen
+    for (const FieldFrom& f : kFields) vm.w16(f.at, d(f.off));  // in this order; words overlap
     vm.w16(script::kDogEntity + kPalRows, 0x0E0E);
     vm.w16(script::kDogEntity + kAttr, 0x000E);
     const std::uint16_t over = vm.r16(kDogPaletteOverride);
@@ -263,7 +263,7 @@ void level_up(evermore::span<std::uint8_t> wram, const combat::CombatRom& rom, c
     const std::uint16_t record = boy ? kBoyRecord : kDogRecord;
     const std::uint16_t level = static_cast<std::uint16_t>(peek_u16(wram, level_at) + 1);
     write_u16(wram, level_at, level);
-    // Die nächste Grenze, 24 Bit je Stufe; die Tabellenwerte für Stufe 1 liegen bei kBoyField94 bzw. kDogField94.
+    // The next threshold, 24 bits per level; table values for level 1 are at kBoyField94 or kDogField94.
     const std::uint32_t row = (boy ? kBoyField94 : kDogField94) + (level - 1u) * 3u;
     write_u16(wram, figure + kFigureNextLevel, rom.word(row));
     wram[figure + kFigureNextLevel + 2] = static_cast<std::uint8_t>(rom.word(row + 1) >> 8);
@@ -321,7 +321,7 @@ void restore_party_palette(Vm& vm, ActorEngine& engine, std::uint16_t figure) {
 }
 
 void load_party_palettes(Vm& vm, ActorEngine& engine) {
-    constexpr std::uint16_t kRowLast = 0x62A5, kRowStep = 0x20;         // Farbe 15 der OBJ-Zeile 0
+    constexpr std::uint16_t kRowLast = 0x62A5, kRowStep = 0x20;         // color 15 of OBJ row 0
     constexpr std::uint16_t kGlowColor = 0x6303, kGlowSource = 0x0F52;  // Farbe 190
     constexpr int kGlowIndex = 190;
     for (std::uint16_t r = 0; r < 8; ++r) vm.w16(u16(kRowLast + kRowStep * r), 0);
