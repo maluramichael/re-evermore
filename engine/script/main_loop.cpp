@@ -8,8 +8,8 @@
 namespace evermore::script {
 
 namespace {
-// Eine Achse von $909F46: steht das Ziel näher als ein Schritt, springt die Kamera hin, sonst ein Schritt.
-// Die Vergleiche prüfen wie im Original nur das Vorzeichen der 16-Bit-Differenz.
+// One axis of $909F46: if the target is closer than one step, the camera jumps to it; otherwise it moves one step.
+// As in the original, comparisons check only the sign of the 16-bit difference.
 std::uint16_t approach(std::uint16_t from, std::uint16_t target, std::uint16_t step) {
     const std::uint16_t d = u16(target - from);
     if (d == 0) return target;
@@ -42,7 +42,7 @@ void move_camera(Vm& vm) {
     vm.w16(kCamY, y);
     vm.w16(kScrollX, clamp_view(x, vm.r16(kShakeX), vm.r16(kScrollMaxX)));
     vm.w16(kScrollY, clamp_view(y, vm.r16(kShakeY), vm.r16(kScrollMaxY)));
-    // $2401-$2407: Ränder des Ausschnitts für Figuren und Auslöser
+    // $2401-$2407: viewport edges for actors and triggers
     vm.w16(kCamView, x);
     vm.w16(kCamView + 2u, u16(x + 0x100));
     vm.w16(kCamView + 4u, y);
@@ -74,11 +74,11 @@ void set_map_bounds(Vm& vm, const MapBounds& b) {
 
 void place_camera(Vm& vm) {
     // $9094B0: mit negativem $242B steht die gesteuerte Figur ($0F44) in der Mitte, sonst das Ziel; beides begrenzt auf
-    // die Kartenränder.
+    // the map edges.
     std::uint16_t want_x = vm.r16(kCamTargetX), want_y = vm.r16(kCamTargetY);
     if (want_x & 0x8000) {
         const std::uint16_t figure = vm.r16(kPlayer);
-        if (figure == 0) return;  // ohne Figur (Titel) bliebe im Original zufälliger Speicher
+        if (figure == 0) return;  // without an actor (title), the original would leave random memory
         want_x = u16(vm.r16(figure + kEntityX) - 0x80);
         want_y = u16(vm.r16(figure + kEntityY) - 0x70);
     }
@@ -116,8 +116,8 @@ void init_game_variables(Vm& vm, bool save_present) {
     constexpr std::uint16_t kVar2DD = kVarsA + 0x2DD;
     if (!save_present) vm.mem[kVarsA + (kFlagNoSave >> 3)] |= 1u << (kFlagNoSave & 7);
     vm.w16(kVar2DD, 1);
-    // Tastenbelegung: im Orakel ab Prüfpunkt 6 gesetzt (Titelkarte laden, Bilder 298-507; Schreibzugriffe nicht über
-    // $7E oder $00 beobachtet, die Routine $CD:9EFA setzt sie im Menü "Control Prefs", der Start ist nicht verfolgt).
+    // Key bindings: set in the oracle from checkpoint 6 (load title map, frames 298-507; writes were not observed
+    // through $7E or $00; routine $CD:9EFA sets them in the "Control Prefs" menu, startup was not traced).
     vm.w16(kRunButton, kRunButtonDefault);
     vm.w16(kAttackButton, kAttackButtonDefault);
 }

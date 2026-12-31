@@ -8,21 +8,21 @@
 
 namespace evermore::script {
 
-// Zähler der Durchläufe $0B19 (32 Bit) eins weiter ($8EE417), im WRAM-Abbild einer Szene mit oder ohne Skript-VM
+// Increment the iteration counter $0B19 (32-bit) once ($8EE417), in the WRAM image of a scene with or without a script VM
 // (Vm::count_tick, Kartenszene).
 void count_pass(evermore::span<std::uint8_t> memory);
 
-// Kamera ($909E98): fährt mit $242F/16 Pixel je Durchlauf auf ($242B, $242D) zu, Bruchteile sammelt $0F3A; der
+// Camera ($909E98): moves toward ($242B, $242D) by $242F/16 pixels per iteration; $0F3A accumulates fractions. The
 // sichtbare Ausschnitt $59/$5B ist Kamera plus Beben, begrenzt auf 0 bis $08F6/$08F8. Ist $242B negativ, folgt
 // die Kamera im Original der Figur ($909EB5); das ist noch nicht nachgebaut, die Kamera bleibt dann stehen.
 void move_camera(Vm& vm);
 
 // Beben ($9098AA, vor der Kamera): solange $C3 steht, je Durchlauf ein Zufallszug; Versatz $C5 aus dem unteren Byte
-// des Ergebnisses, $C7 aus dem oberen Byte von $0133 danach, je im Bereich -a bis a ($2409, $240B). carry: Übertrag
+// of the result, then $C7 from the high byte of $0133, each in the range -a to a ($2409, $240B). carry: carry bit
 // in den Zufall (im Original der Stand nach $90A6F4).
 void shake_camera(Vm& vm, bool carry = false);
 
-// Kartengrenzen in Pixeln ($23E9-$23EF), vom Kartenlader gesetzt, dazu der größte Ausschnitt $08F6/$08F8.
+// Map bounds in pixels ($23E9-$23EF), set by the map loader, and the maximum viewport size $08F6/$08F8.
 struct MapBounds {
     std::uint16_t left = 0, top = 0, right = 0, bottom = 0;
 };
@@ -32,10 +32,10 @@ void set_map_bounds(Vm& vm, const MapBounds& b);
 void place_camera(Vm& vm);
 
 // Blende ($8EE5AE): solange Bit 15 von $0B83 steht und das Bild nicht abgeschaltet ist, geht die Helligkeit
-// $0106 je Durchlauf eine Stufe auf das Ziel im unteren Byte zu (höchstens $0B8B).
+// $0106 moves one step per iteration toward the target in the low byte (up to $0B8B).
 void step_fade(Vm& vm);
 
-// Anfang eines Durchlaufs ($8EE3FB): ist Flag $493 gesetzt und Start neu gedrückt ($0104 Bit 12), setzt das Spiel
+// Start of an iteration ($8EE3FB): if flag $493 is set and Start was pressed again ($0104 bit 12), the game sets
 // Flag $495. Die Titelszene setzt $493 gleich zu Beginn und fragt $495 in ihren Schleifen ab.
 void poll_start(Vm& vm, bool start_pressed);
 
@@ -48,14 +48,14 @@ inline constexpr std::uint16_t kDemoFlag = 0x49A;
 bool demo_running(const Vm& vm);
 
 // Grundwerte beim Einschalten, soweit Skripte sie lesen:
-// - Flag $492 = kein gültiger Spielstand im SRAM ($808B76 nach der Prüfung $8DC663). Die Titelszene führt damit
-//   von "Press START" direkt zur Namenseingabe statt ins Ladmenü.
+// - Flag $492 = no valid save in SRAM ($808B76 after check $8DC663). The title scene then goes
+//   from "Press START" straight to name entry instead of the load menu.
 // - Variable $2DD ($2535) = 1 ($808D15). Die Titelszene fragt Bit 0 und 1 ab ($93:E455), Bedeutung noch offen.
 void init_game_variables(Vm& vm, bool save_present);
 
 // Neues Spiel nach der Namenseingabe ($808CC1): Variablen $2258-$2558 leer bis auf die Flags $22E9 Bit 5, $22EA
 // Bit 2 (kein Spielstand) und $22EB Bits 1 und 2, Slotliste leer, $2535 = 1. Fenster setzt
-// script::reset_text_windows zurück, Figuren ActorEngine::reset_new (scene/actors.h).
+// script::reset_text_windows, actors ActorEngine::reset_new (scene/actors.h).
 void new_game(Vm& vm);
 
 // Beim Betreten einer Karte ($808D81): Variablen $2834-$28FB leer (Mitschnitt: Bild 2647, PC $808DAF).

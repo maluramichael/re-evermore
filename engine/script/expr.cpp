@@ -1,9 +1,9 @@
-// Ausdrücke der Skript-VM ($8CEE44, Sprungtabelle $8CF442).
+// Script VM expressions ($8CEE44, jump table $8CF442).
 //
 // Ein Ausdruck ist eine Bytefolge bis zum ersten Byte mit Bit 7. Der laufende Wert steht wie im Original in $02 (lo)
 // und $04 (hi); hi entscheidet bei Vergleichen, Multiplikation und Division, ob ein lo mit Bit 15 negativ ist.
-// Binäre Operatoren holen den linken Wert vom Stapel, den $29 dort ablegt (erst lo, dann hi). Viele Operatoren
-// lassen hi stehen; das ist nachgebaut, weil spätere Vergleiche davon abhängen.
+// Binary operators get the left value from the stack, where $29 puts it (lo first, then hi). Many operators
+// leave hi in place; this is reproduced because later comparisons depend on it.
 #include "script/vm.h"
 
 #include "core/format.h"
@@ -12,7 +12,7 @@ namespace evermore::script {
 
 namespace {
 
-// Vergleichswert ($8CEF6B): hi zählt nur, wenn lo negativ ist.
+// Comparison value ($8CEF6B): hi counts only when lo is negative.
 std::uint32_t wide(std::uint16_t lo, std::uint16_t hi) {
     return (static_cast<std::uint32_t>((lo & 0x8000) ? hi : 0) << 16) | lo;
 }
@@ -29,8 +29,8 @@ std::uint16_t Vm::pop() {
 }
 
 std::uint16_t Vm::expr() {
-    // Im Original liegen abgelegte Werte auf dem CPU-Stapel; bleibt einer übrig, stürzt das Spiel beim RTL ab. Hier
-    // hält die VM dann mit Fehler an.
+    // In the original, pushed values are on the CPU stack; if one remains, the game crashes at RTL. Here
+    // the VM stops with an error instead.
     stack_.clear();
     const auto done = [&] {
         if (!stack_.empty()) fail("Ausdruck: Stapel nicht leer");
@@ -73,8 +73,8 @@ bool Vm::expr_constant(std::uint8_t i) {
     }
 }
 
-// Variablen ($05-$13): drei Gruppen ($2258 + Wort, $2834 + Wort, lokal + Byte) zu je fünf Arten: Bit, Byte mit
-// Vorzeichen (hi in beiden Fällen $FFFF, $8CF1A2), Byte, Wort mit hi = $FFFF, Wort mit hi = 0.
+// Variables ($05-$13): three groups ($2258 + word, $2834 + word, local + byte), each with five types: bit, signed byte
+// (hi is $FFFF in both cases, $8CF1A2), byte, word with hi = $FFFF, word with hi = 0.
 bool Vm::expr_variable(std::uint8_t i) {
     if (i < 0x05 || i > 0x13) return false;
     const unsigned group = (i - 0x05u) / 5, kind = (i - 0x05u) % 5;
@@ -105,7 +105,7 @@ bool Vm::expr_variable(std::uint8_t i) {
     return true;
 }
 
-// Einstellige und binäre Rechnung ($14-$1D, $24-$29)
+// Unary and binary arithmetic ($14-$1D, $24-$29)
 bool Vm::expr_arith(std::uint8_t i) {
     const auto binary = [&](auto f) {
         pop();  // hi des linken Werts verwirft das Original hier
@@ -183,7 +183,7 @@ bool Vm::expr_compare(std::uint8_t i) {
     return true;
 }
 
-// Zufall, Figuren, Slotfelder, Zähler ($2A-$2E, $50-$5C)
+// Random, actors, slot fields, counters ($2A-$2E, $50-$5C)
 bool Vm::expr_special(std::uint8_t i) {
     const auto set = [&](unsigned lo, std::uint16_t hi) {
         lo_ = u16(lo);
@@ -195,7 +195,7 @@ bool Vm::expr_special(std::uint8_t i) {
             return set(rand(), 0);
         case 0x2B:
             return set((static_cast<std::uint32_t>(rand()) * lo_) >> 16, 0);  // $8CF097: Zufall mal Bereich
-        case 0x2D: {  // $8CF062: die Figur hält mindestens ein Skript
+        case 0x2D: {  // $8CF062: the actor holds at least one script
             const std::uint16_t x = r16(kLastNpc);
             if (r16(x + kEntityRefs) == 0) w16(x + kEntityRefs, 1);
             return set(x, 0);
@@ -234,7 +234,7 @@ bool Vm::expr_special(std::uint8_t i) {
             set(0, 0);
             return expr_answered([this, sell](std::uint16_t k) { return shop_ring_(k, sell); }, keeper);
         }
-        case 0x5C: {  // $8CF075: Figur lebt, wenn +$2A größer als +$76
+        case 0x5C: {  // $8CF075: actor is alive when +$2A is greater than +$76
             const std::uint16_t y = lo_;
             return set((u16(r16(y + 0x2Au) - r16(y + 0x76u) - 1u) & 0x8000) ? 0u : 1u, 0);
         }
@@ -262,7 +262,7 @@ bool Vm::expr_answered(const std::function<bool(std::uint16_t)>& ask, std::uint1
     return true;
 }
 
-// $8CF24D: Betrag mal Betrag, untere 16 Bit; negativ zählt nur mit hi != 0
+// $8CF24D: magnitude times magnitude, low 16 bits; a negative value counts only when hi != 0
 void Vm::expr_mul() {
     const std::uint16_t lh = pop(), ll = pop();
     int negatives = 0;

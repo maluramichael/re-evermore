@@ -13,7 +13,7 @@
 
 namespace evermore::script {
 
-constexpr std::uint16_t kMessageTimer = 0x0B2B;  // Bit 15: Skriptfenster offen, sonst Zähler der Meldungen ($8CC7F9)
+constexpr std::uint16_t kMessageTimer = 0x0B2B;  // bit 15: script window open, otherwise message counter ($8CC7F9)
 constexpr std::uint16_t kTextWindows = 0x034D;   // erste Fensterstruktur, $2C Byte je Fenster
 constexpr std::uint16_t kTextWindowSize = 0x2C;
 // Sixth record, used for the purse; the eight records are not evenly spaced ($8CAED7).
@@ -44,23 +44,23 @@ enum TextField : std::uint16_t {
 
 struct TextBoxArgs {
     int window = 0, col = 0, row = 0, width = 0, height = 0;
-    bool framed = false;  // $44-$46: mit Zierrahmen, Muster aus $0B15, linksbündig
+    bool framed = false;  // $44-$46: with decorative frame, pattern from $0B15, left aligned
 };
 
 // MSGBOX $44-$47 ($8CDC79, $8CB051): Felder setzen, Fenster aufbauen (leer, Schreibposition auf Rand und erste
 // Zeile); $47 zentriert und ohne Rahmen. Wartet ein Bild, wenn seit dem letzten Warten ein NMI kam ($72); danach
 // host.text_box().
 void open_text_box(Vm& vm, ScriptHost& host, const TextBoxArgs& a);
-// Fenstersystem neu ($8CAED7, beim neuen Spiel und beim Laden einer Karte): Meldungszähler $0B2B/$0B2F/$0B31 = 0,
-// Textpuffer und VRAM-Kacheln der acht Fenster, Zustand +$2A = 0. Den VRAM-Teil (Kacheln $3FE/$3FF, Textfarben,
+// Reset window system ($8CAED7, on new game and map load): message counters $0B2B/$0B2F/$0B31 = 0,
+// text buffers and VRAM tiles for the eight windows, state +$2A = 0. The VRAM part (tiles $3FE/$3FF, text colors,
 // BG3-Spiegel) macht die SNES-Ausgabe der Szene.
 void reset_text_windows(Vm& vm);
-// CLEAR_TEXT $55 ($8CDD71, $8CB1AC): ein Bild warten, dann das Fenster schließen (host.close_window()); eine
+// CLEAR_TEXT $55 ($8CDD71, $8CB1AC): wait one frame, then close the window (host.close_window()); a
 // angehaltene Meldung kommt danach wieder ($8CC920).
 void close_text_box(Vm& vm, ScriptHost& host);
 
-// Meldungen am unteren Bildrand (SHOW_TEXT_UNWIN2 $52): Warteschlange ab $0DFD (neun Einträge zu 3 Byte, Kopf $0B2F,
-// Ende $0B31), Restdauer in $0B2B. Das Original legt dort den aufgelösten Textzeiger ab ($8CD0F6), die Engine die
+// Messages at the bottom of the screen (SHOW_TEXT_UNWIN2 $52): queue at $0DFD (nine 3-byte entries, head $0B2F,
+// end $0B31), remaining duration in $0B2B. The original stores the resolved text pointer there ($8CD0F6); the engine stores the
 // Text-ID (drittes Byte 0) oder, wie das Original, den Zeiger auf einen im WRAM gebauten Text (drittes Byte $7E) oder
 // auf einen Namen in der ROM (drittes Byte $C5).
 inline constexpr std::uint16_t kMessageHead = 0x0B2F, kMessageTail = 0x0B31, kMessageQueue = 0x0DFD;
@@ -70,8 +70,8 @@ void queue_message(Vm& vm, ScriptHost& host, std::uint16_t id);              // 
 void drop_messages(Vm& vm, ScriptHost& host);    // $5A ($8CC9A5): weg und angehalten (Bit 15)
 void hide_messages(Vm& vm, ScriptHost& host);    // $81 ($8CC906): laufende zu, angehalten
 void resume_messages(Vm& vm, ScriptHost& host);  // $8CC920 ($80, nach $55, $5B und dem Ringmenü)
-// $8CC906 (vor dem Ringmenü): eine laufende Meldung geht zu, Bit 15 hält die Meldungen an. Das eine Bild, das das
-// Original beim Schließen wartet ($8CB1AC), wartet der Aufrufer.
+// $8CC906 (before the ring menu): close an active message, bit 15 pauses messages. The caller waits for the one frame
+// that the original waits during close ($8CB1AC).
 void hold_messages(Vm& vm, ScriptHost& host);
 // $8CC7F9 am Ende jedes Durchlaufs. Show: das Original baut das Fenster der Meldung nach einem Bild Warten ($8CB051),
 // die Szene ruft dann show_current_message(). Close: nach einem Bild Warten close_message_window().
