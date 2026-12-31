@@ -2,7 +2,7 @@
 
 You need your own ROM of the game and an evening. No code, no tools. The best testers are people who remember how Secret of Evermore felt.
 
-The automated tests know that the opening can be played through. They do not know whether it feels right. That is what we ask you for.
+The automated tests know that the road from the opening through Thraxx can be played through. They do not know whether it feels right. That is what we ask you for.
 
 ## How it works
 
@@ -29,7 +29,7 @@ The video is a longplay of the US release without commentary; the engine plays t
 | Raptor ambush | the fight that leads to the village | [11:40](https://www.youtube.com/watch?v=B7zYt-q_7SU&t=700s) |
 | First village | waking up, naming the dog, the inn, the item shop, the east gate | [12:50](https://www.youtube.com/watch?v=B7zYt-q_7SU&t=770s) |
 
-Everything after the village and the jungle east of it is not built yet. The current release plays the same parts as the source code on `master`.
+Everything after the fight against Thraxx is not built yet. The current release plays the same parts as the source code on `master`.
 
 To see a later part of the game, switch on "Cheats" and use the [teleporter](manual.md#cheats) (F10). Reports from there are welcome too; say that you jumped.
 

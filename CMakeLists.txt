@@ -4,7 +4,7 @@
 # macOS (Apple Silicon): nativ mit clang und SDL2 über anvil::sdl, sh tools/build-mac.sh (docs/macos.md).
 # Linux: the same parts as on the Mac, sh tools/build-linux.sh (docs/linux.md).
 cmake_minimum_required(VERSION 3.20)
-project(evermore LANGUAGES CXX)
+project(evermore VERSION 0.11.0 LANGUAGES CXX)
 
 if(WIN32 AND (NOT MSVC OR (NOT RE_CHECK AND (NOT CMAKE_GENERATOR_TOOLSET STREQUAL "v141_xp" OR NOT CMAKE_SIZEOF_VOID_P EQUAL 4))))
   message(FATAL_ERROR "Nur mit Visual Studio 2022, -A Win32 -T v141_xp konfigurieren (tools/build.py)")

@@ -21,13 +21,13 @@ Bring your own ROM of the game, the engine does the rest.
 > [!WARNING]
 > **Brand new and barely tested.** We are pushing hard to get this playable, so expect bugs, crashes and things that feel wrong.
 >
-> **How far can you play?** The opening: intro, first fight, escape pod, the jungle and the first village, where you can name the dog, rest and save at the inn, trade in the item shop and use what you bought. Out of the east gate the way goes on over the quicksand and through the bug mazes to the first boss, Thraxx. That is where it ends for now: you can beat him and take the Spider's Claw, everything after it is not built yet.
+> **How far can you play?** From the intro through the first village, the quicksand, both bug mazes and the fight against Thraxx. You need your own ROM. [See the parts you can play](docs/testing.md).
 >
 > **Testers and helpers wanted.** Do you remember how Secret of Evermore felt? Play the opening next to the original and tell us what is off: how the boy and the dog move, damage and timing, the music, or the texts in your language. You need your own ROM of the game, no code. [How to help with testing](docs/testing.md), or come and say hi on [Discord](https://malura.de/go/discord?ref=re-evermore).
 
 ## What you get
 
-- **The opening, playable**: from the logo and the title screen to the first village.
+- **The road to Thraxx, playable**: from the logo and title screen, through the first village and bug mazes, to Thraxx.
 - **Faithful**: the intro up to the first playable map runs frame for frame like the original, checked against recordings of it.
 - **Four languages**: English from the Europe ROM, German, French and Spanish when that release's ROM lies beside it.
 - **Modern screens**: widescreen, window or fullscreen, sharp whole-number scaling.
@@ -49,7 +49,7 @@ Bring your own ROM of the game, the engine does the rest.
 
 Take these numbers with a grain of salt. "Known" is our own list of what the game can do, and we have surely missed things. "Tested" means an automated test passes, not that it feels like the original. Found something that is not on the list? Tell us.
 
-Still missing: bosses and alchemy, among other things. The engine draws all 127 maps of the game from your ROM.
+Still missing: everything after the fight against Thraxx, and alchemy. The engine draws all 127 maps of the game from your ROM.
 
 ## Your ideas wanted
 

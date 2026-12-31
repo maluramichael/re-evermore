@@ -1,71 +1,101 @@
-"""Release: puts the tag v<version> on the pushed master and pushes it to both push addresses of origin.
+"""Release: puts the tag v<version of CMakeLists.txt> on the pushed master and pushes it.
 
-    uv run --no-project python -I tools/release.py --version 0.3.0 [--dry-run]
+    uv run --no-project python -I tools/release.py --dry-run     only checks
+    uv run --no-project python -I tools/release.py
 
-.github/workflows/build.yml does the rest: it builds the setup from exactly that commit and makes the GitHub release
-with tools/release-notes.md (English), without that file GitHub writes the text from the commits (handbook 13).
-Refuses a dirty work tree, a commit that is not origin/master, a tag that exists, notes that do not name the version
-and a commit without a green run of build.yml on GitHub (needs gh, logged in), also with --dry-run.
+.github/workflows/build.yml builds from exactly that commit and makes the GitHub release with tools/release-notes.md.
+Before: update the warning box in README.md and at the top of tools/release-notes.md (handbook 13 and 15).
+Refuses a dirty work tree, a commit that is not origin/master, a tag that exists, notes that do not name the version or
+do not have the shared shape (notes_problems, handbook 13), a commit whose build on GitHub is not green and a green
+build that lacks an artifact named in RELEASE_FILES.
 """
-from __future__ import annotations
-
-import argparse
 import json
 import re
 import subprocess
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-import machine
-from machine import REPO, git, run
+# Project
+# Artifacts of build.yml that a release must have, e.g. ["re-x-setup", "re-x-portable", "re-x-linux"]; empty: not asked.
+RELEASE_FILES: list[str] = ["re-evermore-setup", "re-evermore-portable", "re-evermore-linux"]
+
+REPO = Path(__file__).resolve().parent.parent
 
 
-def github_slug(push_urls: str) -> str:
-    """account/repo of the first GitHub address, "" without one."""
-    found = re.search(r"github\.com[:/](.+?)(?:\.git)?$", push_urls, re.M | re.I)
-    return found[1] if found else ""
+def run(*args: str) -> str:
+    done = subprocess.run(args, cwd=REPO, capture_output=True, text=True)
+    if done.returncode:
+        raise SystemExit(f"{' '.join(args)}: {done.stderr.strip()}")
+    return done.stdout.strip()
 
 
-def main(argv: list[str] | None = None) -> None:
-    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("--version", required=True)
-    p.add_argument("--dry-run", action="store_true")
-    o = p.parse_args(argv)
-    if not re.fullmatch(r"\d+\.\d+\.\d+", o.version):
-        sys.exit("give the version like 0.3.0")
-    tag = f"v{o.version}"
-    # "git" of machine.py is silent on errors, so a failed status or fetch would look clean: run() ends the tool.
-    status = subprocess.run(["git", "status", "--porcelain", "--untracked-files=no"], cwd=REPO, capture_output=True,
-                            encoding="utf-8")
-    if status.returncode or status.stdout.strip():
-        sys.exit("work tree not clean: commit first")
-    run("git", "fetch", "-q", "origin")
-    head = git("rev-parse", "HEAD")
-    if not head or head != git("rev-parse", "origin/master"):
-        sys.exit("HEAD is not origin/master: push or pull first")
-    if git("tag", "-l", tag):
-        sys.exit(f"tag {tag} exists")
-    if o.version not in (REPO / "tools/release-notes.md").read_text(encoding="utf-8"):
-        sys.exit(f"tools/release-notes.md does not name {o.version}")
-    slug = github_slug(git("remote", "get-url", "--push", "--all", "origin"))
+def number(version: str) -> tuple[int, ...]:
+    return tuple(int(part) for part in version.removeprefix("v").split("."))
+
+
+def previous_version(tags: list[str], version: str) -> str | None:
+    """The highest tag v<number> below the version, without the v; None for the first release."""
+    older = [t.removeprefix("v") for t in tags if re.fullmatch(r"v[0-9]+(\.[0-9]+)*", t) and number(t) < number(version)]
+    return max(older, key=number, default=None)
+
+
+def notes_problems(text: str, version: str, previous: str | None) -> list[str]:
+    """What is wrong with the release notes of this version; previous is None for the first release."""
+    problems = []
+    lines = [line.rstrip() for line in text.lstrip("\ufeff").splitlines()]
+    version = version.removeprefix("v")
+    if not re.search(rf"(?<![0-9.]){re.escape(version)}(?!\.?[0-9])", text):
+        problems.append(f"the notes do not name {version}")
+    if not lines or lines[0] != "> [!WARNING]":
+        problems.append("the first line is not '> [!WARNING]' (templates/docs/warning-box.md)")
+    wanted = f"## New since {previous.removeprefix('v')}" if previous else "## First release"
+    if wanted not in [line.replace("## New since v", "## New since ") for line in lines]:
+        problems.append(f"there is no line '{wanted}'")
+    return problems
+
+
+def missing_release_files(artifact_names: list[str], wanted: list[str]) -> list[str]:
+    """The artifacts of `wanted` that the build did not upload."""
+    return [name for name in wanted if name not in artifact_names]
+
+
+def main() -> None:
+    found = re.search(r"project\((\S+) VERSION ([0-9.]+)", (REPO / "CMakeLists.txt").read_text(encoding="utf-8"))
+    if not found:
+        raise SystemExit("no version in CMakeLists.txt")
+    version, tag = found[2], f"v{found[2]}"
+    if run("git", "status", "--porcelain", "--untracked-files=no"):
+        raise SystemExit("work tree not clean: commit first")
+    run("git", "fetch", "-q", "--tags", "origin")
+    head = run("git", "rev-parse", "HEAD")
+    if head != run("git", "rev-parse", "origin/master"):
+        raise SystemExit("HEAD is not origin/master: push or pull first")
+    if run("git", "tag", "-l", tag):
+        raise SystemExit(f"tag {tag} exists: raise the version in CMakeLists.txt")
+    previous = previous_version(run("git", "tag", "-l").splitlines(), version)
+    problems = notes_problems((REPO / "tools/release-notes.md").read_text(encoding="utf-8"), version, previous)
+    if problems:
+        raise SystemExit("\n".join(f"tools/release-notes.md: {p}" for p in problems))
+    github = next((u for u in run("git", "remote", "get-url", "--all", "--push", "origin").splitlines() if "github.com" in u), "")
+    slug = re.sub(r"^.*github\.com[:/]|\.git$", "", github)
     if not slug:
-        sys.exit("origin has no GitHub push address (handbook 15)")
-    runs = subprocess.run(["gh", "run", "list", "-R", slug, "-c", head, "--workflow", "build.yml", "--json",
-                           "conclusion"], cwd=REPO, capture_output=True, encoding="utf-8")
-    if runs.returncode:
-        sys.exit(f"gh run list failed: {runs.stderr.strip()}")
-    if not any(r["conclusion"] == "success" for r in json.loads(runs.stdout)):
-        # A commit of documents only starts no build (paths-ignore), and the release commit is often one.
-        sys.exit(f"no green build of {head[:7]} on GitHub yet, start one with: gh workflow run build.yml --ref master")
-    if o.dry_run:
-        print(f"dry run: would set {tag} on {head[:7]} and push it to origin ({slug})")
+        raise SystemExit("origin does not push to GitHub")
+    runs = json.loads(run("gh", "run", "list", "-R", slug, "-c", head, "--workflow", "build.yml",
+                          "--json", "conclusion,databaseId"))
+    green = next((r["databaseId"] for r in runs if r["conclusion"] == "success"), None)
+    if green is None:
+        raise SystemExit(f"no green build of {head[:7]} on GitHub yet")
+    if RELEASE_FILES:
+        uploaded = json.loads(run("gh", "api", f"repos/{slug}/actions/runs/{green}/artifacts?per_page=100"))
+        missing = missing_release_files([a["name"] for a in uploaded["artifacts"]], RELEASE_FILES)
+        if missing:
+            raise SystemExit(f"the green build of {head[:7]} has no {', '.join(missing)}: build.yml has to upload it")
+    if "--dry-run" in sys.argv[1:]:
+        print(f"would tag {head[:7]} as {tag} and push it")
         return
-    run("git", "tag", "-a", tag, "-m", f"{machine.main_worktree().name} {o.version}")
-    run("git", "push", "origin", tag, failure=f"tag {tag} not pushed")
-    print(f"pushed {tag}; GitHub builds the setup and makes the release:")
-    print(f"  gh run list -R {slug} --workflow build.yml --limit 1")
-    print(f"  https://github.com/{slug}/releases/tag/{tag}")
+    run("git", "tag", "-a", tag, "-m", f"{found[1]} {version}")
+    run("git", "push", "origin", tag)
+    print(f"pushed {tag}; GitHub builds and releases it: gh run list -R {slug} --workflow build.yml --limit 1")
 
 
 if __name__ == "__main__":

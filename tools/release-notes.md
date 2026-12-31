@@ -1,50 +1,44 @@
 > [!WARNING]
 > **Brand new and barely tested.** We are pushing hard to get this playable, so expect bugs, crashes and things that feel wrong.
 >
-> **How far can you play?** The opening: intro, first fight, escape pod, the jungle and the first village, where you can name the dog, rest and save at the inn, trade in the item shop and use what you bought. You can walk out of the east gate into the jungle behind it. That is where it ends for now, everything after it is not built yet.
+> **How far can you play?** From the intro through the first village, the quicksand, both bug mazes and the fight against Thraxx. You need your own ROM. [See the parts you can play](https://github.com/maluramichael/re-evermore/blob/master/docs/testing.md).
 >
-> **Testers and helpers wanted.** Do you remember how Secret of Evermore felt? Play the opening next to the original and tell us what is off: how the boy and the dog move, damage and timing, the music, or the texts in your language. You need your own ROM of the game, no code. [How to help with testing](https://github.com/maluramichael/re-evermore/blob/master/docs/testing.md), or come and say hi on [Discord](https://malura.de/go/discord?ref=re-evermore).
+> **Testers and helpers wanted.** Play next to the original and tell us what feels different: movement, damage, timing, music or text. You need your own ROM, no code. [How to help with testing](https://github.com/maluramichael/re-evermore/blob/master/docs/testing.md), or come and say hi on [Discord](https://malura.de/go/discord?ref=re-evermore).
 
-All the games we are rebuilding: [games.devnetik.de](https://games.devnetik.de).
+re-evermore 0.11.0 rebuilds the road from the first village to Thraxx in Secret of Evermore. You need your own copy of the game.
 
-re-evermore 0.10.0 makes the first village work: its inn and item shop, healing items and the way out to the east. You play it from your own ROM (English Europe release).
+## New since 0.10.0
 
-![The item shop of the first village](https://raw.githubusercontent.com/maluramichael/re-evermore/v0.10.0/docs/images/shop.jpg)
+**The road to Thraxx**
+- Play through the quicksand and tar pits, cross both bug mazes and reach the door to Thraxx.
+- Fight Thraxx and see the battle through to victory, including his Acid Rain spell and the Spider's Claw.
+- Coleoptera can cast Flash and Storm, with their animated effects.
 
-## New since 0.9.0
-
-**The village**
-- The item shop buys and sells, with the ring menu of the original around the shopkeeper.
-- The inn shows your purse and lets you sleep for the night.
-- Petals, Nectar, Honey, Essence and Dog Biscuits can be used from the ring menu. Pixie Dust, Wings and Call Bead do not work yet and stay in the bag.
-- Beyond the east gate, enemies come back in the jungle the way they do in the original.
-
-**Title screen**
-- Left alone, the title screen now plays the demo of the original. START leaves it.
+**Controls and launcher**
+- The launcher now has the standard Game, Graphics and Controls pages.
+- Rebind all twelve gamepad buttons in the F10 menu.
+- Existing launcher setting names continue to load.
 
 **Sound**
-- Master, music and effects volume: in the launcher, in the F10 menu and as start switches (`-mastervolume`, `-musicvolume`, `-sfxvolume`).
+- A warning sound plays when health is low.
 
-**Launcher**
-- The choice of the save file moved to the Game page.
+## Not there yet
 
-**Downloads**
-- A portable zip for use without the setup.
-- The setup lets you choose the install folder and updates an earlier version in place.
-- A first download for Linux and Steam Deck (64-bit x86). Not tried on a real Steam Deck.
+- The game does not continue past the fight against Thraxx.
+- Fights use the original random formulas, but their random sequence differs because the original depends on spare CPU time.
+- Windows XP and Windows 7 have not been tested on real machines.
 
-**Known limits:**
-- Everything after the first village and the jungle east of it is not built yet, bosses and alchemy among it.
-- Not tested on a real Windows XP machine, nor on Windows 7. Reports are welcome.
+## What you need
 
-**Install on Windows:** download `re-evermore-setup.exe`, run it, choose your ROM, start re-evermore from the Start menu or desktop shortcut. Per-user install without admin rights; the setup is not signed, so Windows SmartScreen warns on first start. Without the setup: unpack `re-evermore-0.10.0-portable.zip` and put your ROM beside the programs.
+- The English Europe release ROM. German, French and Spanish text is read from the matching ROM when it is beside the English one. The US release does not work yet.
+- Windows XP SP3 or newer, or Linux with glibc 2.28 or newer. macOS users can build from [source](https://github.com/maluramichael/re-evermore/blob/master/docs/macos.md).
 
-**Linux:** unpack `re-evermore-linux-x86_64.tar.gz`, choose your ROM in the launcher ([what it needs](https://github.com/maluramichael/re-evermore/blob/master/docs/linux.md)).
+## Install
 
-**Where it runs:** Windows XP SP3 and later, 64 bit Windows 10 and 11 included, and Linux with glibc 2.28 or newer. There is no download for macOS: build from the source ([macOS](https://github.com/maluramichael/re-evermore/blob/master/docs/macos.md)).
+**Windows:** download `re-evermore-setup.exe`, run it, choose your ROM and start the game from the Start menu or desktop shortcut. The per-user setup needs no admin rights. It is not signed, so SmartScreen warns on first start.
 
-**Which ROM:** the English Europe release. German, French and Spanish texts come from those releases' ROMs beside it, the US release does not work yet.
+**Linux:** unpack `re-evermore-linux-x86_64.tar.gz` and choose your ROM in the launcher. See [Linux requirements](https://github.com/maluramichael/re-evermore/blob/master/docs/linux.md).
 
-**Something wrong?** The log is `evermore.log` beside the program. [How to report a problem](https://github.com/maluramichael/re-evermore/blob/master/docs/testing.md).
+## Portable
 
-Fights roll their random numbers with the original formulas but a different sequence: the original's random generator depends on spare CPU time, which cannot be reproduced without emulating the processor.
+Unpack `re-evermore-0.11.0-portable.zip` and put your ROM beside the programs.
