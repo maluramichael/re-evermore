@@ -67,9 +67,11 @@ void ScriptMap::ring_frame(const menu::RingStep& step) {
     if (!ring_->active()) return close_ring();
     if (step.outcome == menu::RingOutcome::Targeting) {
         item_.reset();
+        formula_.reset();
         return start_target(FieldTarget::kFightMode, vm_.r16(FieldTarget::kLastTarget));
     }
     if (step.outcome == menu::RingOutcome::UseItem) return start_item_target(step.parameter);
+    if (step.outcome == menu::RingOutcome::CastFormula) return start_formula_target(step.parameter);
     if (step.icons_loaded) ring_out_.load_palettes(*ring_, out_);
     if (step.window_opened) open_ring_title();
     if (step.title) {
@@ -98,10 +100,26 @@ void ScriptMap::standing_frame(evermore::span<const SpriteDraw> draws, bool comp
 
 // $8E8CA7: the selection starts at the figure that opened the ring. Without a free effect slot the ring goes on.
 void ScriptMap::start_item_target(std::uint16_t item) {
+    formula_.reset();
     item_ = item_use(rom_, item);
     if (!item_) actors_.figure_pass().note(evermore::format("item {} from the ring: effect not built ($8EA873)", item));
     if (!item_ || free_effect_slot(vm_.mem) == 0) return ring_frame(ring_->resume(vm_.mem));
     start_target(item_->target_mode, vm_.r16(kRequestFigure));
+}
+
+// $8E890C: without the ingredients the ring just stays; without a free slot it comes back like from the target choice.
+void ScriptMap::start_formula_target(std::uint16_t formula) {
+    item_.reset();
+    formula_ = formula_use(formula);
+    if (!formula_) {
+        actors_.figure_pass().note(evermore::format("formula {} from the ring: not built ($8EA777)", formula / 2));
+        return ring_frame(ring_->resume(vm_.mem));
+    }
+    const menu::RingRom& tables = ring_->tables();
+    if (menu::formula_uses(tables, menu::read_ring_inventory(tables, vm_.mem), formula) == 0)
+        return ring_frame(ring_->refuse(vm_.mem));
+    if (free_spell_slot(vm_.mem) == 0) return ring_frame(ring_->resume(vm_.mem));
+    start_target(formula_->target_mode, vm_.r16(FieldTarget::kLastTarget));
 }
 
 // $8E917A: statt Ring und Cursor steht der Zielpfeil, die Titelzeile nennt das Ziel.
@@ -117,7 +135,10 @@ void ScriptMap::target_frame() {
     const FieldTarget::Step step = target_->step(vm_.mem, buttons_);
     if (step.result == FieldTarget::Result::None) return show_target(step.changed);
     const bool cancelled = step.result == FieldTarget::Result::Cancelled;
-    if (!cancelled && item_)
+    if (!cancelled && formula_)
+        cast_formula(vm_, actors_, *formula_, ring_->tables().formula_cost(formula_->formula), vm_.r16(kRequestFigure),
+                     target_->targets());
+    else if (!cancelled && item_)
         start_item_effect(vm_, *item_, vm_.r16(kRequestFigure), target_->target());
     else if (!cancelled)
         target_->remember_for_fight(vm_.mem);

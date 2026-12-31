@@ -16,7 +16,9 @@ namespace {
 constexpr std::uint16_t kFirstBuffer = 0x3074, kBufferSize = 0x40, kBuffersEnd = 0x3274;
 constexpr std::uint32_t kTextBank = 0xC50000;
 constexpr std::uint32_t kDogAttackText = 0xC51DC3, kWeaponLevelText = 0xC51DD9, kReachesText = 0xC51DE8;
-constexpr std::uint32_t kReceivedText = 0xC51E04;
+constexpr std::uint32_t kReceivedText = 0xC51E04, kFormulaLevelText = 0xC51DF8;
+constexpr std::uint32_t kFormulaNames = 0xC5036F;
+constexpr std::uint32_t kEmptyText = 0xC5074E;
 constexpr std::uint32_t kCurrencyNames = 0x8F86DA;  // a 24 bit pointer each
 constexpr std::uint8_t kLastCurrency = 9;
 
@@ -69,6 +71,16 @@ void party_level_message(evermore::span<std::uint8_t> wram, const combat::Combat
                          std::uint16_t level) {
     const std::size_t name = who == combat::PartyMember::Boy ? script::kBoyName : script::kDogName;
     send(wram, name_at(wram, name) + text_at(rom, kReachesText) + game_number(level));
+}
+
+void formula_level_message(evermore::span<std::uint8_t> wram, const combat::CombatRom& rom, std::uint16_t formula,
+                           std::uint16_t level) {
+    write_u16(wram, script::kMessageHead, 0);  // $8CC8B9
+    write_u16(wram, script::kMessageTail, 0);
+    write_u16(wram, script::kMessageTimer, peek_u16(wram, script::kMessageTimer) & 0x8000);
+    script::append_message(wram, kEmptyText);  // $91CC89: the original sends an empty message first
+    send(wram, text_at(rom, kTextBank + rom.word(kFormulaNames + formula)) + text_at(rom, kFormulaLevelText) +
+                   std::to_string(level));
 }
 
 }  // namespace evermore

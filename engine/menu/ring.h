@@ -59,7 +59,7 @@ enum class RingOutcome : std::uint8_t {
     LoadAmmo,     // Munition parameter laden ($2349), Bazooka anfordern, Ring zu
     ToggleGear,   // Ausrüstung parameter an- oder ablegen (toggle_gear), Ring bleibt
     UseItem,      // choose a target for item parameter; danach resume() oder close_now()
-    CastFormula,  // Formel parameter wirken (nicht untersucht); danach resume() oder close_now()
+    CastFormula,  // cast the formula parameter; then resume(), refuse() or close_now()
     Buy,          // buy the selected entry; the ring stays, a refusal closes it with close_now()
     Sell,         // sell one of the selected entry; the ring stays, restock_sell() after the last one
 };
@@ -97,6 +97,8 @@ public:
     RingStep step(const RingKeys& latched, const RingInventory& inventory);
     // Nach Zielwahl, Gegenstand oder Formel: zurück in den Ring, oder sofort zu ($8EAD67).
     RingStep resume();
+    // $8EA6CD: the entry has no effect now (no ingredients); the ring stays as it is, with its title written again.
+    RingStep refuse();
     RingStep close_now();
 
     bool active() const { return phase_ != Phase::Closed; }

@@ -57,6 +57,7 @@ public:
     static std::uint16_t shop_result(Bytes wram, bool sell);
     // Nach einem Zwischenspiel (Zielwahl): zurück in den Ring, oder sofort zu ($8EAD67).
     menu::RingStep resume(evermore::span<std::uint8_t> wram) { return after(ring_.resume(), wram); }
+    menu::RingStep refuse(evermore::span<std::uint8_t> wram) { return after(ring_.refuse(), wram); }
     menu::RingStep close_now(evermore::span<std::uint8_t> wram) { return after(ring_.close_now(), wram); }
     // $8EA39E, nachdem der Ring zu ist: graue Gegner zurück, Ringart nach +$90, $143C frei.
     void leave(evermore::span<std::uint8_t> wram) const;

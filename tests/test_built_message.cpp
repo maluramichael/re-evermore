@@ -167,6 +167,9 @@ EVERMORE_TEST_DATA(built_messages_match_original_code) {
            "Boy1 reaches level 12", 0x7E3074, 3, 0x30B4);
     expect(sent(0, 0x3074, [&](auto& w) { party_level_message(w, rom, combat::PartyMember::Dog, 99); }),
            "Dog2 reaches level 99", 0x7E3074, 3, 0x30B4);
+    // The first message of a formula's new level is empty, the queue starts again for it ($91CC89).
+    expect(sent(3, 0x3074, [&](auto& w) { formula_level_message(w, rom, 0x1E, 1); }), "Flash now level 1", 0x7E3074, 6,
+           0x30B4);
     // An unset pointer (a save state of an older version) must not write into the direct page.
     expect(sent(0, 0, [&](auto& w) { dog_attack_message(w, rom, 1); }), "Dog attack now level 1", 0x7E3074, 3, 0x30B4);
 }

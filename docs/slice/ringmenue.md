@@ -69,7 +69,7 @@ A gap is reported (`FieldActors::note`), the ring goes on and the item stays in 
 
 ### Who can be chosen
 
-`$8C89F6` tests every figure of the chain with the mode in `$05AD`: `$0004` also off the screen, `$0008` boy and dog, `$0010` enemies, `$0020` figures with state bit 1, `$0040` also held ones, `$0080` also without hit points, `$0400` only the dog, `$0800` only the boy, `$1000` only without hit points, `$0002` one target only. Without `$0002` "all" follows after the last figure, with `$0200` all are taken at once: both are not built, no built item needs them. The entry Targeting uses `$0012`. Only that entry also writes the target for the dog and for shots (`$1451`, `$1453`).
+`$8C89F6` tests every figure of the chain with the mode in `$05AD`: `$0004` also off the screen, `$0008` boy and dog, `$0010` enemies, `$0020` figures with state bit 1, `$0040` also held ones, `$0080` also without hit points, `$0400` only the dog, `$0800` only the boy, `$1000` only without hit points, `$0002` one target only. Without `$0002` "all" stands between the last figure and the first one ([Several targets](#several-targets)). With `$0200` all are taken at once: not built, no built item needs it. The entry Targeting uses `$0012`. Only that entry also writes the target for the dog and for shots (`$1451`, `$1453`).
 
 ### Effect scripts
 
@@ -100,3 +100,56 @@ Oddity: the script of the Dog Biscuit ends with command `$3E` and offset `$15CE`
 - **Petal:** `village_healing_item_matches_oracle` compares checkpoints 181 to 185. Picture, sprites, tilemap, colors, hit points, state of the boy and the slot are equal.
 - **Dog Biscuit:** compared once with a recording of its own, made from checkpoint `jungle-hit` with one Biscuit and a dog without hit points written into the memory. The particles, the bright picture, the dog standing up and his 36 of 36 HP are equal. Not equal was an insect of the map: it follows the random numbers, which already differed before the ring opened. There is no permanent test against that recording, `ring_item_wakes_the_dog` checks the values.
 - **Nectar, Honey, Essence:** only read in the original. Nectar and Honey run the script of the Petal with another amount.
+
+## Casting a formula
+
+Read in the original for Flash and compared pass by pass with the cast on a tar skull ([kaefernest.md](kaefernest.md#flash)). The engine's part is `scene/formula` (ingredients, strength, practice), `scene/field_target`, `scene/effect_script` and `scene/effect_ball`.
+
+### From B to the cast
+
+B on a formula goes through the table at `$8EA777`, one routine per formula. Flash is number 15 (parameter `$1E`, twice the number) with the routine `$8E890C`:
+
+1. The number of uses is worked out from the ingredients (`$91CD0B`, the number in the title). With 0 the ring simply goes on, without a sound (`$8EA6CD`).
+2. The routine looks for a free slot of the second list (`$919777`: eight slots of `$76` bytes from `$7E3564`). With none free the ring comes back like after Y in the target choice.
+3. The target is chosen in the ring with mode `$2010`: enemies, one or several. It starts at the last target (`$05AF`). Y goes back into the ring, nothing is used up.
+4. With B on the target the strength is drawn, the practice goes up and the ingredients leave the pouch, in this order (`$91CBB7`).
+5. The caster plays the action `$477E` and takes no keys until it is over (`$91CDD1`).
+6. The slot gets the caster, the target, the strength and the script (number 6 in bytes of the table `$9180A6`), and the ring closes at once. Every further target gets a slot of its own with the same strength. Targets that find none share the first slot.
+
+Any other formula is a gap: it is reported (`FieldActors::note`), the ring goes on and nothing is used up.
+
+### Strength, practice and ingredients
+
+- Strength: the factor of the level (`$C5020B`: 2, 4, 7, 11, 15, 20, 26, 32, 39, 46) times the power of the formula (`$C504D1`, 27 for Flash), divided by the number of targets plus one. Half of it is sure, of the other half a random part is added.
+- Every cast adds to the practice of the formula (`$2F52` + parameter): 10 percent on the first level, then 5, 4, 3, 2, 2, 1, 1 and 1 (`$C50202`). At 100 the level (`$2F98` + parameter, counted from 0) goes up, the practice starts again at 0 and "Flash now level 1" appears (the text shows the stored number); messages that still wait are dropped. On the last level the practice stands still.
+- The two ingredients and their amounts are four bytes at `$C50685` + twice the parameter. The amounts leave the pouch (`$22FF` + ingredient) and are added to a count of everything used so far (`$2FDE` + ingredient).
+
+### Several targets
+
+`$8C8AB7` to `$8C8D7D`. Right of the last figure and left of the first one stand all of them together, with an arrow over each and "Multiple" in the title (`$C51F70`). At most eight are taken. With bit `$2000` in the mode, as for Flash, only the three nearest to the boy, nearest first. The distance is the sum of the halved squares of both axes, with a multiplier for one byte: more than 255 pixels away it is wrong, the engine keeps that. After a cast on several figures the next choice starts at the first one again.
+
+### The effect
+
+The slots of the second list run right after those of the first one. They have the same commands and more words, for a ball that flies. New commands:
+
+| Command | Meaning |
+|---|---|
+| `$52` | throw the spell back, for figures that can; the boy's own spells skip it |
+| `$04` | the ball starts at the caster: speed, two gains of its steering, its animation |
+| `$06` | how many passes the ball may fly (120), and where the script goes on when it never arrives |
+| `$5C` | the ball flies until it is at the target |
+| `$4A` | the next commands only for some levels of a formula; Flash has a brighter blend of the background on each |
+| `$1E` | the damage |
+| `$24` | the end: the ball gives its controller back |
+
+- **The ball** (`$919A94`, `$919823`) flies at the target with speed 3. It starts in a random direction and a small controller turns it back to the target, from this comes the bow. There are eight controllers of `$1A` bytes from `$7E3294` on. The animation of the ball moves and draws it (command `$5F`).
+- **It arrives** (`$9197E5`) from 8 pixels left to 7 right and from 16 above to 15 below the target, counted with its height.
+- **Damage** (`$919C86`): an enemy with resistance r (its value block `+$1D`) takes (64 - r) / 64 of the strength (r is negative for figures that are weak against alchemy, like the Bone Buzzard), boy and dog the strength minus r, at least 1 and at most 999. A blocking figure takes none, like from a blow. There is no pass of delay and no attacker is noted.
+- **Palettes**: the display list of the figures is made before the scripts run, so a new palette of a figure shows one pass later.
+
+Known differences: a map change during the flight frees the controller in the engine, in the original it stays taken for good. Reflection (`$52`) for other casters is a gap and is reported, no enemy casts yet.
+
+### What is compared
+
+- **Flash on a tar skull:** `attacks_flash_cast_matches_recording` opens the ring from checkpoint 194, chooses Flash and the target with the keys of the recording and compares the 402 passes after it: every figure, both lists of effect scripts, hit points, sprites, colors and sounds, and the pixels in all pictures the recording has (frames 69143 to 69340). Left out are the numbers of the sprite tiles: they depend on what the ring showed before the checkpoint.
+- **Only read in the original:** a cast on several enemies, the next level with its message, a ball that never arrives, damage to boy and dog. `ring_formula_*`, `ring_targeting_takes_the_three_nearest`, `fight_spell_damage` and `built_messages_match_original_code` check the values.

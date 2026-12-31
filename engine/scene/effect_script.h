@@ -5,8 +5,10 @@
 // display list of the figures and the damage numbers; while a ring is open everything stands.
 // Derivation: docs/slice/ringmenue.md, "Using an item".
 //
+// A second list of eight longer slots ($7E3564, $76 bytes each) runs after it, for the formulas
+// (scene/formula).
+//
 // Built are the commands of the items in item_use. A command without a counterpart ends its slot and is reported.
-// The original has a second list for its longer scripts ($7E3564, $76 bytes each); no item uses it.
 #include <cstdint>
 #include <optional>
 #include <string>
@@ -35,12 +37,19 @@ struct ItemUse {
 // Nothing for an item whose effect is not built: Wings, Pixie Dust (a status effect), Call Bead and the pouch.
 std::optional<ItemUse> item_use(Bytes rom, std::uint16_t item);
 
-// $919795: every slot free (map loader).
+// $919795: every slot of both lists free (map loader).
 void clear_effect_scripts(evermore::span<std::uint8_t> wram);
 // $919759: the first free slot, 0 if all are taken.
 std::uint16_t free_effect_slot(Bytes wram);
 // Takes one piece out of the bag and starts the effect on target in a free slot; with none free nothing happens.
 void start_item_effect(script::Vm& vm, const ItemUse& use, std::uint16_t caster, std::uint16_t target);
+
+// $919777: the first free slot of the second list, 0 if all are taken.
+std::uint16_t free_spell_slot(Bytes wram);
+// $8E8976: starts the script at a byte offset of the script table once per target, each in a slot of the second list.
+// Targets that find no free slot join the first one. The caller has checked that there is a free slot.
+void start_spell_effects(script::Vm& vm, std::uint16_t script, std::uint16_t caster,
+                         const std::vector<std::uint16_t>& targets, std::uint16_t strength);
 
 // What one pass of the effects asks of the scene.
 struct EffectScriptTick {

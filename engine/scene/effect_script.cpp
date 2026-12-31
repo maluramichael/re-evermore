@@ -21,10 +21,14 @@ using actors::w;
 using script::u16;
 using script::Vm;
 
-constexpr std::uint16_t kSlots = 0x3364, kSlotSize = 0x40, kSlotsEnd = 0x3564;
+struct SlotRange {
+    std::uint16_t first, size, end;
+};
+constexpr SlotRange kItemSlots = {0x3364, 0x40, 0x3564}, kSpellSlots = {0x3564, 0x76, 0x3914};
 // Fields of a slot; the first $10 bytes are an animation block like that of a figure.
 constexpr std::uint16_t kFront = 0x06, kBack = 0x09, kAttributes = 0x0C, kScript = 0x12, kCursor = 0x14, kWait = 0x16;
 constexpr std::uint16_t kCount = 0x24, kAnimation = 0x26, kCaster = 0x28, kAmount = 0x2A, kListAt = 0x2C, kList = 0x2E;
+constexpr std::uint16_t kListEnd = 0x40;
 constexpr std::uint16_t kAnimationDone = 0x0002;
 
 constexpr std::uint32_t kScriptBank = 0x910000, kScripts = 0x9180A6, kPaletteBank = 0x900000, kSoundTable = 0x8C8700;
@@ -68,8 +72,8 @@ private:
 
 class SlotRun {
 public:
-    SlotRun(Vm& vm, ActorEngine& actors, std::uint16_t slot, EffectScriptTick& out)
-        : vm_(vm), actors_(actors), slot_(slot), out_(out) {}
+    SlotRun(Vm& vm, ActorEngine& actors, std::uint16_t slot, std::uint16_t size, EffectScriptTick& out)
+        : vm_(vm), actors_(actors), slot_(slot), size_(size), out_(out) {}
 
     void run() {
         // A script of the original yields after a few commands; the limit is against a broken memory image.
@@ -88,7 +92,7 @@ private:
 
     template <class F>
     void for_each_target(F&& f) {
-        for (std::uint16_t at = kList; at < kSlotSize && get(at) != 0; at = u16(at + 2)) f(get(at));
+        for (std::uint16_t at = kList; at < kListEnd && get(at) != 0; at = u16(at + 2)) f(get(at));
     }
     void change(std::uint16_t figure, ActorWord field, std::uint16_t clear, std::uint16_t set_bits) {
         const std::uint16_t at = u16(figure + w(field));
@@ -102,10 +106,10 @@ private:
     // The animation of the slot: one tick, and a new one.
     ActorBlock block() const {
         ActorBlock b;
-        std::copy_n(vm_.mem.begin() + slot_, kSlotSize, b.bytes.begin());
+        std::copy_n(vm_.mem.begin() + slot_, size_, b.bytes.begin());
         return b;
     }
-    void store(const ActorBlock& b) { std::copy_n(b.bytes.begin(), kSlotSize, vm_.mem.begin() + slot_); }
+    void store(const ActorBlock& b) { std::copy_n(b.bytes.begin(), size_, vm_.mem.begin() + slot_); }
     void animate() {
         ActorBlock b = block();
         EffectAnimation host(vm_, out_);
@@ -142,7 +146,7 @@ private:
 
     Vm& vm_;
     ActorEngine& actors_;
-    std::uint16_t slot_;
+    std::uint16_t slot_, size_;
     EffectScriptTick& out_;
 };
 
@@ -500,6 +504,26 @@ bool SlotRun::draw_particles() {
     return false;
 }
 
+std::uint16_t first_free(Bytes wram, const SlotRange& slots) {
+    for (std::uint16_t s = slots.first; s < slots.end; s = u16(s + slots.size))
+        if (peek_u16(wram, s + kCursor) == 0) return s;
+    return 0;
+}
+
+struct EffectStart {
+    std::uint16_t script, caster, target, amount;  // script: byte offset in the script table
+};
+
+void start_effect(Vm& vm, std::uint16_t slot, const EffectStart& start) {
+    vm.w16(u16(slot + kList), start.target);
+    vm.w16(u16(slot + kList + 2), 0);
+    vm.w16(u16(slot + kAmount), start.amount);
+    vm.w16(u16(slot + kCaster), start.caster);
+    const std::uint16_t script = vm.rom16(kScripts + start.script);
+    vm.w16(u16(slot + kScript), script);
+    vm.w16(u16(slot + kCursor), script);
+}
+
 }  // namespace
 
 std::optional<ItemUse> item_use(Bytes rom, std::uint16_t item) {
@@ -510,31 +534,46 @@ std::optional<ItemUse> item_use(Bytes rom, std::uint16_t item) {
 }
 
 void clear_effect_scripts(evermore::span<std::uint8_t> wram) {
-    for (std::uint16_t s = kSlots; s < kSlotsEnd; s = u16(s + kSlotSize)) write_u16(wram, s + kCursor, 0);
+    for (const SlotRange& slots : {kItemSlots, kSpellSlots})
+        for (std::uint16_t s = slots.first; s < slots.end; s = u16(s + slots.size)) write_u16(wram, s + kCursor, 0);
 }
 
 std::uint16_t free_effect_slot(Bytes wram) {
-    for (std::uint16_t s = kSlots; s < kSlotsEnd; s = u16(s + kSlotSize))
-        if (peek_u16(wram, s + kCursor) == 0) return s;
-    return 0;
+    return first_free(wram, kItemSlots);
+}
+
+std::uint16_t free_spell_slot(Bytes wram) {
+    return first_free(wram, kSpellSlots);
+}
+
+void start_spell_effects(Vm& vm, std::uint16_t script, std::uint16_t caster, const std::vector<std::uint16_t>& targets,
+                         std::uint16_t strength) {
+    const std::uint16_t first = free_spell_slot(vm.mem);
+    std::uint16_t end = u16(first + kList);
+    for (const std::uint16_t target : targets) {
+        if (const std::uint16_t slot = free_spell_slot(vm.mem); slot != 0) {
+            start_effect(vm, slot, {script, caster, target, strength});
+            if (slot == first) end = u16(end + 2);
+        } else if (end < first + kListEnd - 2) {
+            vm.w16(end, target);
+            end = u16(end + 2);
+            vm.w16(end, 0);
+        }
+    }
 }
 
 void start_item_effect(Vm& vm, const ItemUse& use, std::uint16_t caster, std::uint16_t target) {
     const std::uint16_t slot = free_effect_slot(vm.mem);
     if (slot == 0) return;
     --vm.mem[menu::kItemCounts + use.item];
-    vm.w16(u16(slot + kList), target);
-    vm.w16(u16(slot + kList + 2), 0);
-    vm.w16(u16(slot + kAmount), use.amount);
-    vm.w16(u16(slot + kCaster), caster);
-    const std::uint16_t script = vm.rom16(kScripts + use.script);
-    vm.w16(u16(slot + kScript), script);
-    vm.w16(u16(slot + kCursor), script);
+    start_effect(vm, slot, {use.script, caster, target, use.amount});
 }
 
 EffectScriptTick tick_effect_scripts(Vm& vm, ActorEngine& actors) {
     EffectScriptTick out;
-    for (std::uint16_t s = kSlots; s < kSlotsEnd; s = u16(s + kSlotSize)) SlotRun(vm, actors, s, out).run();
+    for (const SlotRange& slots : {kItemSlots, kSpellSlots})
+        for (std::uint16_t s = slots.first; s < slots.end; s = u16(s + slots.size))
+            SlotRun(vm, actors, s, slots.size, out).run();
     return out;
 }
 

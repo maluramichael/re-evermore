@@ -191,6 +191,45 @@ EVERMORE_TEST_DATA(ring_targeting_walks_the_figures) {
           "das letzte Ziel zuerst");
 }
 
+// $8C8AB7, $8C8B39: Flash can take several enemies at once.
+EVERMORE_TEST_DATA(ring_targeting_takes_the_three_nearest) {
+    PageData d;
+    if (!load(rom_dir, d)) return;
+    constexpr std::uint16_t kSeveral = (FieldTarget::kFightMode & ~0x0002u) | 0x2000;
+    constexpr std::array<std::uint16_t, 4> kFigures = {0x3F01, 0x3F8F, 0x401D, 0x40AB};
+    write_u16(d.wram, actors::kBoy + actors::w(ActorWord::X), 100);
+    write_u16(d.wram, actors::kBoy + actors::w(ActorWord::Y), 100);
+    write_u16(d.wram, actors::kChain, kFigures[0]);
+    put_figure(d.wram, kFigures[0], 180, 100, kFigures[1]);
+    put_figure(d.wram, kFigures[1], 120, 100, kFigures[2]);
+    put_figure(d.wram, kFigures[2], 100, 140, kFigures[3]);
+    put_figure(d.wram, kFigures[3], 100, 70, 0);
+    FieldTarget target(d.rom);
+    const auto key = [&](Pad pad) {
+        target.step(d.wram, 0);
+        return target.step(d.wram, static_cast<std::uint16_t>(pad));
+    };
+    using Targets = std::vector<std::uint16_t>;
+    const Targets nearest = {kFigures[1], kFigures[3], kFigures[2]};
+    check(target.start(d.wram, kSeveral, 0) && target.targets() == Targets{kFigures[0]}, "starts with one");
+    check(key(Pad::Left).changed && target.targets() == nearest, "left of the first: the three nearest, nearest first");
+    check(target.draws(d.wram).size() == 3, "an arrow over each");
+    const std::vector<std::uint8_t> title = target.title(d.wram);
+    check(std::string(title.begin(), title.end() - 1) == "Multiple", "the title says so");
+    check(key(Pad::Left).changed && target.targets() == Targets{kFigures[3]}, "left again: the last one");
+    check(key(Pad::Right).changed && target.targets() == nearest, "right of the last: all again");
+    check(key(Pad::Right).changed && target.targets() == Targets{kFigures[0]}, "right again: the first one");
+    key(Pad::Left);
+    check(key(Pad::B).result == FieldTarget::Result::Chosen && peek_u16(d.wram, FieldTarget::kLastTarget) == 0,
+          "several targets are not remembered");
+    write_u16(d.wram, kFigures[0] + actors::w(ActorWord::Next), 0);
+    FieldTarget single(d.rom);
+    check(single.start(d.wram, kSeveral, 0), "one enemy left");
+    single.step(d.wram, 0);
+    single.step(d.wram, static_cast<std::uint16_t>(Pad::Right));
+    check(single.targets() == Targets{kFigures[0]}, "it stays the target");
+}
+
 EVERMORE_TEST_DATA(ring_status_values_match_recording) {
     PageData d;
     if (!load(rom_dir, d)) return;

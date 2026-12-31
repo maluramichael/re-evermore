@@ -16,6 +16,9 @@ constexpr std::size_t kMode = 0x05AD, kChosenTarget = 0x1451, kChosenStats = 0x1
 constexpr int kLeftMargin = -8, kRightEdge = 0x108, kBottomEdge = 0xF8;
 constexpr std::uint32_t kStatsBank = 0x8E0000;
 constexpr std::size_t kNameLimit = 64;
+constexpr std::uint32_t kAllText = 0xC51F70;  // "Multiple"
+constexpr std::uint16_t kOneOnly = 0x0002, kNearestOnly = 0x2000;
+constexpr std::size_t kMostTargets = 8, kNearest = 3;
 
 std::uint16_t field(Bytes wram, std::uint16_t figure, ActorWord w) {
     return peek_u16(wram, figure + actors::w(w));
@@ -51,6 +54,24 @@ bool targetable(Bytes wram, std::uint16_t figure, std::uint16_t mode) {
     return !(state & kHeld) || (mode & 0x0040);
 }
 
+// $8C8BD8: the square of the way to the boy, halved, with multipliers of one byte.
+unsigned distance(Bytes wram, std::uint16_t figure) {
+    const auto square = [&](ActorWord w) {
+        const std::uint16_t way = abs16(wrap16(field(wram, figure, w) - field(wram, actors::kBoy, w)));
+        const unsigned side = (way | way >> 8) & 0xFFu;
+        return side * side / 2;
+    };
+    return square(ActorWord::X) + square(ActorWord::Y);
+}
+
+// The name at an address of the ROM or of the RAM, with its 0.
+std::vector<std::uint8_t> name_at(Bytes from, std::size_t at) {
+    std::vector<std::uint8_t> out;
+    for (; at < from.size() && out.size() < kNameLimit && from[at] != 0; ++at) out.push_back(from[at]);
+    out.push_back(0);
+    return out;
+}
+
 }  // namespace
 
 std::vector<std::uint16_t> FieldTarget::candidates(Bytes wram) const {
@@ -70,8 +91,33 @@ bool FieldTarget::start(evermore::span<std::uint8_t> wram, std::uint16_t mode, s
     arrow_.start_script(action_script(SpriteRom(rom_), kArrowAnimation));
     const std::vector<std::uint16_t> all = candidates(wram);
     if (all.empty()) return false;
-    target_ = std::find(all.begin(), all.end(), first) != all.end() ? first : all.front();
+    targets_ = {std::find(all.begin(), all.end(), first) != all.end() ? first : all.front()};
     return true;
+}
+
+// $8C8B39
+void FieldTarget::choose_all(Bytes wram, const std::vector<std::uint16_t>& from) {
+    targets_.assign(from.begin(), from.begin() + static_cast<std::ptrdiff_t>(std::min(from.size(), kMostTargets)));
+    if (!(mode_ & kNearestOnly) || targets_.size() <= kNearest) return;
+    std::stable_sort(targets_.begin(), targets_.end(),
+                     [wram](std::uint16_t a, std::uint16_t b) { return distance(wram, a) < distance(wram, b); });
+    targets_.resize(kNearest);
+}
+
+void FieldTarget::move(Bytes wram, const std::vector<std::uint16_t>& from, bool back) {
+    const std::uint16_t first = from.front(), last = from.back();
+    if (targets_.size() > 1) {
+        targets_ = {back ? last : first};
+    } else if (target() == (back ? first : last)) {
+        if (mode_ & kOneOnly)
+            targets_ = {back ? last : first};
+        else
+            choose_all(wram, from);
+    } else {
+        const auto at = std::find(from.begin(), from.end(), target());
+        const auto i = at == from.end() ? std::size_t{0} : static_cast<std::size_t>(at - from.begin());
+        targets_ = {from[(i + (back ? from.size() - 1 : 1)) % from.size()]};
+    }
 }
 
 FieldTarget::Step FieldTarget::step(evermore::span<std::uint8_t> wram, std::uint16_t held) {
@@ -85,52 +131,48 @@ FieldTarget::Step FieldTarget::step(evermore::span<std::uint8_t> wram, std::uint
     if (back || forward) {
         const std::vector<std::uint16_t> all = candidates(wram);
         if (all.empty()) return out;
-        const auto at = std::find(all.begin(), all.end(), target_);
-        const auto i = at == all.end() ? std::size_t{0} : static_cast<std::size_t>(at - all.begin());
-        target_ = all[(i + (back ? all.size() - 1 : 1)) % all.size()];
+        move(wram, all, back);
         out.changed = true;
     } else if (pressed(got, Pad::Y)) {
         out.result = Result::Cancelled;
     } else if (pressed(got, Pad::B)) {  // $8C8D5F
         out.result = Result::Chosen;
-        write_u16(wram, kLastTarget, target_);
+        write_u16(wram, kLastTarget, targets_.size() > 1 ? std::uint16_t{0} : target());
     }
     return out;
 }
 
 void FieldTarget::remember_for_fight(evermore::span<std::uint8_t> wram) const {
-    write_u16(wram, kChosenTarget, target_);
-    write_u16(wram, kChosenStats, field(wram, target_, ActorWord::Stats));
+    write_u16(wram, kChosenTarget, target());
+    write_u16(wram, kChosenStats, field(wram, target(), ActorWord::Stats));
 }
 
 std::vector<SpriteDraw> FieldTarget::draws(Bytes wram) {
     anim_tick(SpriteRom(rom_), arrow_, kArrowBlock);
     if (!arrow_.body()) return {};
-    SpriteDraw d;
-    d.x = wrap16(relative(wram, target_, ActorWord::X, FieldActors::camera_x(wram)) +
-                 field(wram, target_, ActorWord::Field42));
-    d.y = wrap16(relative(wram, target_, ActorWord::Y, FieldActors::camera_y(wram)) - kAboveFigure +
-                 field(wram, target_, ActorWord::Field44));
-    d.attr = kArrowAttr;
-    d.metasprite = arrow_.body();
-    return {d};
+    std::vector<SpriteDraw> out;
+    for (const std::uint16_t f : targets_) {
+        SpriteDraw d;
+        d.x = wrap16(relative(wram, f, ActorWord::X, FieldActors::camera_x(wram)) + field(wram, f, ActorWord::Field42));
+        d.y = wrap16(relative(wram, f, ActorWord::Y, FieldActors::camera_y(wram)) - kAboveFigure +
+                     field(wram, f, ActorWord::Field44));
+        d.attr = kArrowAttr;
+        d.metasprite = arrow_.body();
+        out.push_back(d);
+    }
+    return out;
 }
 
 std::vector<std::uint8_t> FieldTarget::title(Bytes wram) const {
     // Werteblock +0: Langzeiger auf den Namen ($8C8D91). Boy and dog have both in the RAM, the player named them.
     constexpr std::uint32_t kRamRecords = 0x2000, kRamBank = 0x7E0000;
-    const std::uint16_t stats = field(wram, target_, ActorWord::Stats);
+    if (targets_.size() > 1) return localized(name_at(rom_, hirom_to_file(kAllText)), kAllText);
+    const std::uint16_t stats = field(wram, target(), ActorWord::Stats);
     const bool party = stats < kRamRecords;
     const std::uint32_t name = party ? peek_u24(wram, stats) : peek_u24(rom_, hirom_to_file(kStatsBank + stats));
     const bool in_ram = name >> 16 == kRamBank >> 16;
-    const Bytes from = in_ram ? wram : rom_;
-    std::vector<std::uint8_t> out;
-    for (std::size_t at = in_ram ? name - kRamBank : hirom_to_file(name);
-         at < from.size() && out.size() < kNameLimit && from[at] != 0; ++at)
-        out.push_back(from[at]);
-    out.push_back(0);
-    if (in_ram) return out;
-    return localized(std::move(out), name);
+    if (in_ram) return name_at(wram, name - kRamBank);
+    return localized(name_at(rom_, hirom_to_file(name)), name);
 }
 
 }  // namespace evermore

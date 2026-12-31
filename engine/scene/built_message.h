@@ -24,5 +24,8 @@ void money_message(evermore::span<std::uint8_t> wram, const combat::CombatRom& r
 // $8F8344, $8F8519: "<name> reaches level <n>".
 void party_level_message(evermore::span<std::uint8_t> wram, const combat::CombatRom& rom, combat::PartyMember who,
                          std::uint16_t level);
+// $91CC3C: "<formula> now level <n>". formula: twice its number. Messages that still wait are dropped.
+void formula_level_message(evermore::span<std::uint8_t> wram, const combat::CombatRom& rom, std::uint16_t formula,
+                           std::uint16_t level);
 
 }  // namespace evermore

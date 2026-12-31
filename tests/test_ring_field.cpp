@@ -611,19 +611,20 @@ struct ItemRun {
         for (int i = 0; i < 3; ++i) step(0);
     }
     const FieldRing& ring() const { return *run->map().ring(); }
-    int count() const { return run->word(menu::kItemCounts + item) & 0xFF; }
+    int byte(std::size_t at) const { return run->word(at) & 0xFF; }
+    int count() const { return byte(menu::kItemCounts + item); }
     int hp(std::uint16_t figure) const { return run->word(figure + kHp); }
     bool running() const { return run->word(kFirstScript) != 0; }
     std::string gap() const { return run->map().actors().last_unsupported(); }
-    // The ring on the items; false if it never comes to them.
-    bool open() {
+    // The ring on the items (or formulas); false if it never comes to them.
+    bool open(menu::RingKind kind = menu::RingKind::Items) {
         tap(Pad::Y);
         for (int i = 0; i < 30; ++i) step(0);
-        for (int turns = 0; turns < 5 && ring().menu().kind() != menu::RingKind::Items; ++turns) {
+        for (int turns = 0; turns < 5 && ring().menu().kind() != kind; ++turns) {
             tap(Pad::Down);
             for (int i = 0; i < 40; ++i) step(0);
         }
-        return ring().active() && ring().menu().kind() == menu::RingKind::Items;
+        return ring().active() && ring().menu().kind() == kind;
     }
     // B on the item, B on the target. Returns the number of passes until the effect is over.
     int use() {
@@ -714,4 +715,72 @@ EVERMORE_TEST_DATA(charge_glow_waits_for_an_effect) {
     write_u16(d.wram, kChargeGlowPaused, 0);
     charge_glow(d.wram, SpriteRom(image));
     check(peek_u16(d.wram, kChargeFullTimer) == 4, "free: it goes on");
+}
+
+namespace {
+
+// docs/slice/ringmenue.md, "Casting a formula".
+constexpr std::uint16_t kWax = 0, kOil = 4, kFlash = 0x1E;
+constexpr std::size_t kUsed = 0x2FDE;  // ingredients used so far
+
+struct Pouch {
+    std::uint8_t wax, oil;
+};
+
+void teach(RingData& d, std::uint16_t formula, Pouch pouch) {
+    for (std::size_t i = 0; i < menu::kFormulaSlotCount; ++i) d.wram[menu::kFormulaSlots + i] = 0xFF;
+    d.wram[menu::kFormulaSlots] = static_cast<std::uint8_t>(formula);
+    d.wram[menu::kIngredients + kWax] = pouch.wax;
+    d.wram[menu::kIngredients + kOil] = pouch.oil;
+}
+
+std::string pouch_of(const ItemRun& r) {
+    return evermore::format("{} Wax, {} Oil", r.byte(menu::kIngredients + kWax), r.byte(menu::kIngredients + kOil));
+}
+
+}  // namespace
+
+EVERMORE_TEST_DATA(ring_formula_flash_uses_its_ingredients) {
+    RingData d;
+    if (!load(rom_dir, d)) return;
+    const game::GameData data(test::load_europe_rom(rom_dir), Sram{});
+    teach(d, kFlash, {2, 5});
+    write_u16(d.wram, kFormulaPractice + kFlash, 95);
+    ItemRun r(data, d, 0, {200, 30});
+    check(r.open(menu::RingKind::Alchemy), "ring on the formulas");
+    r.tap(Pad::B);
+    check(r.ring().menu().suspended() && pouch_of(r) == "2 Wax, 5 Oil", "the target first: " + pouch_of(r));
+    r.tap(Pad::Y);
+    check(r.ring().active() && !r.ring().menu().suspended() && pouch_of(r) == "2 Wax, 5 Oil", "Y goes back");
+    for (int i = 0; i < 40; ++i) r.step(0);
+    r.tap(Pad::B);
+    r.tap(Pad::B);
+    check(!r.ring().active() && pouch_of(r) == "1 Wax, 3 Oil", "ring closed, one Wax and two Oil: " + pouch_of(r));
+    check(r.byte(kUsed + kWax) - d.wram[kUsed + kWax] == 1 && r.byte(kUsed + kOil) - d.wram[kUsed + kOil] == 2,
+          "and counted as used");
+    check(r.run->word(kFormulaLevels + kFlash) == 1 && r.run->word(kFormulaPractice + kFlash) == 0,
+          "95 and 10 percent are the next level");
+}
+
+EVERMORE_TEST_DATA(ring_formula_that_cannot_be_cast) {
+    RingData d;
+    if (!load(rom_dir, d)) return;
+    const game::GameData data(test::load_europe_rom(rom_dir), Sram{});
+    teach(d, kFlash, {1, 1});
+    ItemRun poor(data, d, 0, {200, 30});
+    check(poor.open(menu::RingKind::Alchemy), "ring on the formulas");
+    poor.tap(Pad::B);
+    check(poor.ring().active() && !poor.ring().menu().suspended() && pouch_of(poor) == "1 Wax, 1 Oil" &&
+              poor.gap().empty(),
+          "one Oil too few: nothing happens, the ring goes on, " + pouch_of(poor));
+
+    constexpr std::uint16_t kAcidRain = 0;
+    teach(d, kAcidRain, {50, 50});
+    for (std::size_t i = 0; i < 22; ++i) d.wram[menu::kIngredients + i] = 50;
+    ItemRun other(data, d, 0, {200, 30});
+    check(other.open(menu::RingKind::Alchemy), "ring on the formulas");
+    other.tap(Pad::B);
+    check(other.ring().active() && !other.ring().menu().suspended() && !other.gap().empty() &&
+              pouch_of(other) == "50 Wax, 50 Oil",
+          "another formula: kept, the ring goes on, reported: " + other.gap());
 }

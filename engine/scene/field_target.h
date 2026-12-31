@@ -24,7 +24,8 @@ public:
     static constexpr int kPaletteRow = 3;
     // Who can be chosen ($05AD, $8C89F6). Mode bits: $0004 also off the screen, $0008 boy and dog, $0010 enemies,
     // $0020 figures with state bit 1, $0040 also held ones, $0400 only the dog, $0800 only the boy, $1000 only without
-    // hit points, $0080 also without. Bit $0002 allows one target only; choosing all of them is not built.
+    // hit points, $0080 also without. Bit $0002 allows one target only, without it "all" stands between the last
+    // and the first one; bit $2000 takes the three nearest to the boy when there are more.
     static constexpr std::uint16_t kFightMode = 0x0012;
     static constexpr std::size_t kLastTarget = 0x05AF;
 
@@ -47,14 +48,17 @@ public:
     std::vector<SpriteDraw> draws(Bytes wram);
     // Name des Ziels aus seinem Werteblock, mit der abschließenden Null.
     std::vector<std::uint8_t> title(Bytes wram) const;
-    std::uint16_t target() const { return target_; }
+    std::uint16_t target() const { return targets_.empty() ? std::uint16_t{0} : targets_.front(); }
+    const std::vector<std::uint16_t>& targets() const { return targets_; }  // more than one with "all"
 
 private:
     std::vector<std::uint16_t> candidates(Bytes wram) const;
+    void choose_all(Bytes wram, const std::vector<std::uint16_t>& from);
+    void move(Bytes wram, const std::vector<std::uint16_t>& from, bool back);
 
     Bytes rom_;
     ActorBlock arrow_{};
-    std::uint16_t target_ = 0;
+    std::vector<std::uint16_t> targets_;
     std::uint16_t mode_ = kFightMode;
 };
 

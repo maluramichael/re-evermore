@@ -254,6 +254,12 @@ RingStep Ring::resume() {
     return out;
 }
 
+RingStep Ring::refuse() {
+    RingStep out;
+    if (phase_ == Phase::Suspended) begin_title(out);
+    return out;
+}
+
 RingStep Ring::close_now() {
     RingStep out;
     if (phase_ != Phase::Closed) close(out);

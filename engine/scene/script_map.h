@@ -31,6 +31,7 @@
 #include "scene/field_target.h"
 #include "scene/flight.h"
 #include "scene/flight_snes.h"
+#include "scene/formula.h"
 #include "scene/game_over.h"
 #include "scene/game_over_snes.h"
 #include "scene/leave_fade.h"
@@ -199,6 +200,7 @@ private:
     std::vector<SpriteDraw> run_effect_scripts();
     void start_target(std::uint16_t mode, std::uint16_t first);
     void start_item_target(std::uint16_t item);
+    void start_formula_target(std::uint16_t formula);
     void target_frame();
     void show_target(bool title);
     // Ein Bild einer Statusseite; false, wenn sie in diesem Bild aufs Feld zurückgekehrt ist.
@@ -252,7 +254,9 @@ private:
     std::optional<FieldRing> ring_;  // nur mit Spielerfigur
     RingSnes ring_out_;
     std::optional<FieldTarget> target_;  // Zielwahl, solange der Ring dafür ruht
-    std::optional<ItemUse> item_;        // the item target_ is chosen for, otherwise the target of the Targeting entry
+    // What target_ is chosen for; without both for the Targeting entry.
+    std::optional<ItemUse> item_;
+    std::optional<FormulaUse> formula_;
     std::vector<ShotSprite> effect_sprites_;  // of the last pass
     std::optional<FieldPage> page_;           // Statusseite nach dem Ring
     std::optional<PageSnes> page_out_;        // mit ring_ gesetzt
