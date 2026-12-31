@@ -8,10 +8,10 @@
 namespace evermore {
 namespace {
 
-// Schutz gegen kaputte Zeiger, weit über dem längsten Text (477 Byte).
+// Guard against broken pointers, well above the longest text (477 bytes).
 constexpr std::size_t kExpandLimit = 0x50 * 64;
 
-// Glyphen ab 0xC0 (Schrift 0 bei $C4:0000): Akzente und Sonderzeichen in Glyphenreihenfolge.
+// Glyphs from 0xC0 (font 0 at $C4:0000): accented and special characters in glyph order.
 constexpr const char* kAccents[] = {
     "¡", "¿", "ª", "º", "«", "»", "ß", "☺", "À", "Á", "Â", "Ä", "È", "É", "Ê", "Ë", "Ì", "Í",
     "Î", "Ï", "Ç", "ç", "Ñ", "ñ", "Ò", "Ó", "Ô", "Ö", "Ù", "Ú", "Û", "Ü", "à", "á", "â", "ä",
@@ -34,17 +34,17 @@ TextPointer text_pointer(Bytes rom, int id) {
         throw std::out_of_range("text id out of range");
     const std::size_t o = kTextPointerTable + 3 * static_cast<std::size_t>(id);
     const unsigned b0 = rom_u8(rom, o), b1 = rom_u8(rom, o + 1), b2 = rom_u8(rom, o + 2);
-    // $8CD0B8: Adresse = Wort & 0x7FFF, Bank = 0xC0 + ((b2 << 1 | b1 >> 7) & 0xFF), Bit 7 von b2 = gepackt.
+    // $8CD0B8: address = word & 0x7FFF, bank = 0xC0 + ((b2 << 1 | b1 >> 7) & 0xFF), bit 7 of b2 = compressed.
     const unsigned addr = (b0 | b1 << 8) & 0x7FFF;
     const unsigned bank = (0xC0 + ((b2 << 1 | b1 >> 7) & 0xFF)) & 0xFF;
     return {static_cast<std::size_t>((bank & 0x3F) << 16 | addr), (b2 & 0x80) != 0};
 }
 
 std::vector<std::uint8_t> text_expand(Bytes rom, std::size_t src) {
-    // $8CD147: Nibbles, im Byte zuerst das untere. 1-13 Folgetabelle[14*prev + n], 14 einmal Eintrag 0,
-    // 15 zweimal Eintrag 0 (mit neuem prev), 0 ein Literal: nach einem oberen Nibble das ganze nächste Byte
-    // (mit Prüfung auf 0), nach einem unteren das obere Nibble dieses Bytes und das untere des nächsten
-    // (ohne Prüfung auf 0). Jedes ausgegebene Byte wird das neue prev, prev beginnt bei 0.
+    // $8CD147: nibbles, low one first in each byte. 1-13 follow_table[14*prev + n], 14 repeats entry 0 once,
+    // 15 repeats entry 0 twice (with a new prev), 0 is a literal: after a high nibble, the whole next byte
+    // (checking for 0); after a low nibble, the high nibble of this byte and the low nibble of the next
+    // (without checking for 0). Each output byte becomes the new prev; prev starts at 0.
     std::vector<std::uint8_t> out;
     unsigned prev = 0;
     const std::size_t table = follow_table(rom);
@@ -116,7 +116,7 @@ std::vector<TextToken> text_tokens(const std::vector<std::uint8_t>& raw) {
         } else if (is_glyph(b)) {
             out.push_back({TextTokenKind::Glyph, b, 0});
         } else if (b == 0x80) {
-            // 0x80 nn tt: der Setzer kopiert genau drei Bytes ($8CA3C7).
+            // 0x80 nn tt: the text renderer copies exactly three bytes ($8CA3C7).
             out.push_back({TextTokenKind::Pause, b, i < raw.size() ? raw[i] : std::uint8_t{0},
                            i + 1 < raw.size() ? raw[i + 1] : std::uint8_t{0}});
             i += 2;

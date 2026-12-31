@@ -7,7 +7,7 @@ namespace {
 
 constexpr std::size_t kNameChars = 0x0CB9B9;  // $8C:B9B9
 
-// Tabstopps $7E:2000, wie $8CA17C sie füllt: 15, 31, 47, ... 255. $8CAEC1 nimmt den ersten Stopp >= x + 1.
+// Tab stops at $7E:2000 as filled by $8CA17C: 15, 31, 47, ... 255. $8CAEC1 takes the first stop >= x + 1.
 int tab_stop(int x) {
     for (int k = 0; k < 16; ++k)
         if (16 * k + 15 >= x + 1) return 16 * k + 15;
@@ -46,15 +46,15 @@ void text_blit(TextWindow& w, const Font& font, int g, int x, int y) {
 }
 
 void text_newline(TextWindow& w, const Font& font) {
-    // $8CA8BC: LDA $0B3D / CLC / ADC Zeilenabstand / ADC y, ohne CLC dazwischen: der Übertrag der ersten Addition
-    // geht in die zweite ein (Abstand -1 ergibt +12 statt +11, Lademenü).
+    // $8CA8BC: LDA $0B3D / CLC / ADC line spacing / ADC y, with no CLC between additions.
+    // The first addition carries into the second (spacing -1 gives +12 instead of +11 in the load menu).
     const unsigned first = static_cast<unsigned>(font.height) + (static_cast<unsigned>(w.line_gap) & 0xFFFFu);
     w.x = w.margin;
     w.y = static_cast<std::int16_t>((static_cast<unsigned>(w.y) + first + (first >> 16)) & 0xFFFFu);
 }
 
 void TextWriter::draw(std::uint8_t c) {
-    // $8CA761 und $8CA8BC.
+    // $8CA761 and $8CA8BC.
     if (c == 0) return;
     if (c >= 0x84 && c < 0xC0) return draw_control(c);
     const int code = c >= 0xC0 ? c - 0x39 : c;
@@ -122,7 +122,7 @@ void TextWriter::draw_control(std::uint8_t c) {
 }
 
 int TextWriter::measure_word() {
-    // $8CA1D9: nächstes Wort messen, ohne die Leseposition zu bewegen. pending_ bleibt vom vorigen Wort stehen.
+    // $8CA1D9: measure the next word without moving the read position. pending_ retains the previous word's value.
     int word = 0;
     std::size_t i = pos_;
     for (;;) {
@@ -161,7 +161,7 @@ int TextWriter::measure_word() {
 }
 
 TextWriter::Copy TextWriter::copy_word() {
-    // $8CA313: Wort samt folgendem Leerzeichen in den Zeilenpuffer kopieren.
+    // $8CA313: copy the word and its trailing space to the line buffer.
     for (;;) {
         const std::uint8_t c = at(pos_++);
         if (c >= 0x80 && c < 0xC0) {
@@ -188,7 +188,7 @@ std::optional<TextWriter::Copy> TextWriter::copy_control(std::uint8_t c) {
         src_.assign(text.begin(), text.end());
         src_.push_back(0);
         pos_ = 0;
-        return Copy::Resume;  // vom Namen aus weiter messen
+        return Copy::Resume;  // resume measuring at the name
     }
     switch (c) {
         case 0x86:
@@ -211,8 +211,8 @@ std::optional<TextWriter::Copy> TextWriter::copy_control(std::uint8_t c) {
         case 0x88:
         case 0x89:
         case 0x95:
-            // Das Spiel bleibt hier im Setzer hängen; ohne Ausnahme im Spieltakt endet der Text an dieser
-            // Stelle (kein Text der Europa-ROM enthält diese Codes, tests/test_text.cpp).
+            // The game's renderer hangs here. This ends the text without throwing during the tick.
+            // No text in the Europe ROM contains these codes (tests/test_text.cpp).
             w_.flags |= kTextDone;
             return Copy::LineDone;
         default:
@@ -241,25 +241,25 @@ bool TextWriter::measure_and_copy() {
         pending_ = 0;
     }
     const int word = measure_word();
-    // $8CA2F0: passt das Wort noch in die Zeile?
+    // $8CA2F0: check whether the word still fits on the line.
     const int total = word + lu_;
     if (total <= line_w_)
         lu_ = total;
     else if (w_.flags & kTextNoWrap)
-        lu_ = static_cast<int>(w_.flags);  // das Spiel speichert hier A
+        lu_ = static_cast<int>(w_.flags);  // the game stores A here
     else if (word >= line_w_)
         lu_ = word;
     else
-        return true;  // umbrechen: die Zeile ist fertig
+        return true;  // wrap once the current line is complete
     return copy_word() == Copy::LineDone;
 }
 
 bool TextWriter::render_line(TextStop& stop) {
-    // $8CA529: Zeile zeichnen; Halte unterbrechen sie.
+    // $8CA529: draw the line until a stop interrupts drawing.
     while (k_ < line_.size()) {
         const std::uint8_t c = line_[k_++];
         if (c == 0x80) {
-            // Pause $8CA5D1: ((tt << 8 | nn) >> 1) & $3FFF Durchläufe
+            // Pause $8CA5D1: ((tt << 8 | nn) >> 1) & $3FFF passes
             pause_ = ((line_.size() > k_ + 1 ? line_[k_ + 1] : 0) << 8 | (k_ < line_.size() ? line_[k_] : 0)) >> 1;
             pause_ &= 0x3FFF;
             k_ += 2;
@@ -278,8 +278,8 @@ bool TextWriter::render_line(TextStop& stop) {
             return true;
         } else {
             draw(c);
-            // $8CA6C4: mit langsamer Schrift wechselt kTextSlowPhase je Glyphe, beim Setzen folgt ein Durchlauf;
-            // ohne langsame Schrift wird das Bit gelöscht.
+            // $8CA6C4: slow text toggles kTextSlowPhase per glyph and yields a pass when the bit is set.
+            // Normal text clears the bit.
             const bool wait = (w_.flags & kTextSlow) && !(w_.flags & kTextSlowPhase);
             w_.flags = wait ? (w_.flags | kTextSlowPhase) : (w_.flags & ~kTextSlowPhase);
             if (wait && timed_) {
@@ -369,7 +369,7 @@ void text_draw_grid(TextWindow& w, const Font& font, evermore::span<const std::u
             w.x = cell_w / 2 + w.margin;
             w.y += cell_h;
         }
-        // Der Raster ruft den Zeichner $8CA960 direkt: ohne Abstand, Fettdruck oder Steuercodes.
+        // The grid calls the renderer $8CA960 directly, with no spacing, bold text, or control codes.
         text_blit(w, font, g, w.x - half, w.y);
         w.x += cell_w;
     }

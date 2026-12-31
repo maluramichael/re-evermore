@@ -1,5 +1,5 @@
 #pragma once
-// $80B21F: Zahl als Dezimaltext mit Komma alle drei Stellen ("67,890"), 0 als "0".
+// $80B21F: decimal text with a comma every three digits ("67,890"), 0 as "0".
 #include <cstdint>
 #include <string>
 

@@ -13,13 +13,13 @@
 namespace evermore {
 namespace {
 
-constexpr std::size_t kScriptHead = 0x138000;  // $93:8000, Kopf der Skripttabelle
+constexpr std::size_t kScriptHead = 0x138000;  // $93:8000, script table header
 constexpr std::size_t kMapEnter = kScriptHead + 0x1B;
 constexpr int kMaps = 127;
 constexpr std::uintmax_t kRomSize = 3 << 20;
 
-// Menütexte und Namen stehen in jeder Fassung als ein Block von 0-Strings in gleicher Reihenfolge, nur woanders. Der
-// Titel "Window Prefs" ist der gemeinsame Bezugspunkt. Geprüft: alle 162 Namen der Ringtabelle in DE, FR und ES.
+// Each edition stores menu text and names as a block of null-terminated strings. Their order stays the same,
+// and "Window Prefs" is the common anchor. Verified for all 162 names in the ring table in DE, FR, and ES.
 constexpr std::size_t kMenuBegin = 0x50700, kMenuTitle = 0x51F79, kMenuEnd = 0x52260;
 constexpr std::pair<std::string_view, std::size_t> kMenuTitles[] = {
     {"german", 0x520AF}, {"french", 0x41DF3}, {"spanish", 0x421A9}};
@@ -49,15 +49,15 @@ void pair_menu(TextLanguage& lang, Bytes base) {
     }
 }
 
-// 3-Byte-Zeiger der Skripttabellen -> Dateioffset, 0: kein Skript.
+// 3-byte pointers from the script tables become file offsets. 0 means no script.
 std::uint32_t script_at(Bytes rom, std::size_t entry) {
     const std::uint32_t v = rom_u16(rom, entry) | static_cast<std::uint32_t>(rom_u8(rom, entry + 2)) << 16;
     if (!v) return 0;
     return static_cast<std::uint32_t>(kScriptHead + (v & 0x7FFF) + ((v & 0xFF8000) << 1));
 }
 
-// Alle Skriptanfänge in Tabellenreihenfolge: die große Zeigertabelle (bis zum ersten Skript) und die Karten-
-// Startskripte.
+// All script starts in table order: the main pointer table (up to the first script), then the map entry
+// scripts.
 std::vector<std::uint32_t> script_starts(Bytes rom) {
     std::vector<std::uint32_t> out;
     std::size_t end = std::numeric_limits<std::size_t>::max();
@@ -70,9 +70,9 @@ std::vector<std::uint32_t> script_starts(Bytes rom) {
     return out;
 }
 
-// Sucht ein paar Bytes um die erwartete Stelle denselben Befehl; es gewinnt die Stelle, deren Nachbarbytes am besten
-// passen (eine Sprache hat vereinzelt einen Befehl mehr), bei Gleichstand die nähere. So gemessen: alle Textbefehle
-// aller Skripte in DE, FR und ES richtig.
+// Look a few bytes around the expected position for the same command. Prefer the best match on surrounding bytes,
+// since one language occasionally has an extra command. Break ties by distance. Verified for all text commands
+// in all scripts in DE, FR, and ES.
 struct Match {
     static constexpr int kReach = 8;
     std::size_t at = 0;
@@ -84,7 +84,7 @@ struct Match {
             if (rom_u8(lang.rom, m) != rom_u8(base, pos)) continue;
             int equal = 0;
             for (int k = -kReach; k < kReach + 3; ++k)
-                if (k != 1 && k != 2)  // das Textwort selbst darf abweichen
+                if (k != 1 && k != 2)  // the text word itself may differ
                     equal += rom_u8(lang.rom, m + static_cast<std::size_t>(k)) ==
                              rom_u8(base, pos + static_cast<std::size_t>(k));
             const int d = s < 0 ? -s : s;
@@ -111,10 +111,10 @@ std::vector<TextLanguage> find_text_languages(Bytes base, const std::filesystem:
     for (const auto& f : std::filesystem::directory_iterator(dir, ec)) {
         const auto ext = f.path().extension();
         if (ext != L".sfc" && ext != L".smc") continue;
-        // nicht file_size: clang-tidy meldet dabei einen Fehlalarm in der STL von MSVC
+        // file_size gives a clang-tidy false positive in the MSVC STL.
         const auto size =
             static_cast<std::uintmax_t>(std::ifstream(f.path(), std::ios::binary | std::ios::ate).tellg());
-        if (size != kRomSize && size != kRomSize + 512) continue;  // alle Fassungen: 3 MiB, mit oder ohne Kopierkopf
+        if (size != kRomSize && size != kRomSize + 512) continue;  // all editions: 3 MiB, with or without copier header
         std::vector<std::uint8_t> rom;
         const RomCheck c = load_rom(f.path().wstring(), rom);
         if (!c.language || rom.empty()) continue;
@@ -150,7 +150,7 @@ void select_text_language(evermore::span<const TextLanguage> languages, std::str
 }
 
 std::vector<std::uint8_t> language_text(const TextLanguage& lang, Bytes base, std::uint32_t operand) {
-    const auto pos = static_cast<std::uint32_t>(hirom_to_file(operand) - 1);  // das Befehlsbyte
+    const auto pos = static_cast<std::uint32_t>(hirom_to_file(operand) - 1);  // the command byte
     const auto next = std::upper_bound(lang.scripts.begin(), lang.scripts.end(), pos,
                                        [](std::uint32_t p, const auto& s) { return p < s.first; });
     if (next == lang.scripts.begin()) return {};

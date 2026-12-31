@@ -8,9 +8,9 @@
 namespace evermore {
 namespace {
 
-// Das Spiel adressiert den Spiegel $7F:C800 fortlaufend (row * 64 + col * 2, $8CB0AC, $8CB1E1, $8CBA0E): was rechts
-// über Spalte 31 hinausgeht, landet am Anfang der nächsten Zeile. Außerhalb der 32x32-Tilemap schreibt nichts (im
-// Original läge es hinter dem Spiegel; kein Fenster der geprüften Szenen reicht so weit).
+// The game addresses the $7F:C800 mirror linearly (row * 64 + col * 2, $8CB0AC, $8CB1E1, $8CBA0E). Writes past
+// column 31 wrap to the start of the next row. Writes outside the 32x32 tilemap are ignored here. The original
+// would write past the mirror, but none of the windows in the scenes checked reach that far.
 void put_map(evermore::span<std::uint8_t> vram, int map_word, int row, int col, std::uint16_t v) {
     const int entry = row * 32 + col;
     if (entry < 0 || entry >= 32 * 32) return;
@@ -18,9 +18,9 @@ void put_map(evermore::span<std::uint8_t> vram, int map_word, int row, int col, 
     if (at + 1 < vram.size()) write_u16(vram, at, v);
 }
 
-// $8CA960: Zeile für Zeile, je Glyphenspalte; der 16-Bit-Wert byte << (8 - x & 7) teilt sich auf die Kachelspalte
-// (oberes Byte) und die nächste (unteres Byte). Schatten = Wert >> 1, eine Zeile tiefer. Glyphe Farbe 1 und
-// Schatten Farbe 2; invertiert ($8CAAA6) Schatten Farbe 1 und Glyphe Farbe 2; Farbe 3 setzt beide Ebenen.
+// $8CA960: For each glyph column, work row by row. The 16-bit value byte << (8 - x & 7) spans the current tile
+// column (high byte) and the next (low byte). The shadow uses value >> 1 one row down. The glyph uses color 1
+// and the shadow color 2. Inverted ($8CAAA6), the shadow uses color 1 and the glyph color 2. Color 3 sets both planes.
 void blit(std::vector<std::uint8_t>& b, int win_width, int win_height, const PlacedGlyph& g) {
     const int hp = win_height * 8;
     const int shift = g.x & 7, col = g.x >> 3;
@@ -39,7 +39,7 @@ void blit(std::vector<std::uint8_t>& b, int win_width, int win_height, const Pla
                 const std::size_t o = static_cast<std::size_t>(tc) * static_cast<std::size_t>(hp) * 2 +
                                       static_cast<std::size_t>(g.y + r) * 2;
                 if (o + 1 >= b.size()) continue;
-                const bool row_below = o + 3 < b.size();  // die Schattenzeile liegt noch im Puffer
+                const bool row_below = o + 3 < b.size();  // the shadow row still fits in the buffer
                 const bool shadow = !(f & kTextNoShadow) && row_below;
                 const std::size_t s_on = (f & kTextInverted) ? o + 2 : o + 3,
                                   s_off = (f & kTextInverted) ? o + 3 : o + 2;
@@ -62,7 +62,7 @@ void blit(std::vector<std::uint8_t>& b, int win_width, int win_height, const Pla
     }
 }
 
-// $8CACE6: Grundmuster zurück, wo ein Auswahlzeiger stand.
+// $8CACE6: Restore the base pattern where a selection cursor was drawn.
 void erase(std::vector<std::uint8_t>& b, int win_height, const WindowPattern& pattern, const PlacedGlyph& g) {
     const auto stride = static_cast<std::size_t>(win_height) * 16;
     for (int x = g.x; x <= g.x + g.glyph.width; ++x) {
@@ -139,8 +139,8 @@ void text_window_border(const TextWindow& w, const WindowPlacement& p, evermore:
 
 void text_window_frame(const TextWindow& w, const WindowPlacement& p, evermore::span<std::uint8_t> vram, int map_word) {
     constexpr std::uint16_t kMirrorX = 0x4000, kMirrorY = 0x8000;
-    const int last = w.width + 1;  // rechte Spalte des Rahmens
-    // Obere Zeile: Ecke, Ansatz, Leiste, Mittelstück; die rechte Hälfte ist die linke gespiegelt.
+    const int last = w.width + 1;  // rightmost border column
+    // Top row: corner, joint, bar, center piece. The right half mirrors the left.
     for (int i = 0; i <= last; ++i) {
         const int from_edge = std::min(i, last - i);
         const int part = from_edge < 2 ? from_edge : from_edge == w.width / 2 ? 3 : 2;
