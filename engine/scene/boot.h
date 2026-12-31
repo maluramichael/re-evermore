@@ -1,13 +1,13 @@
 #pragma once
-// Einschalten bis zum Titelbild als Szene (Slice 1, Schritte S1 und S2, docs/plan.md).
+// Power-on through the title screen as a scene (slice 1, steps S1 and S2, docs/plan.md).
 //
-// Die Szene baut Bild für Bild den PpuState so, wie ihn das Spiel ab dem Einschalten (Kaltstart, ohne Eingabe)
-// aufbaut: dieselben Registerschreibungen in derselben Reihenfolge, dieselben VRAM- und CGRAM-Inhalte, derselbe
-// Takt. Kein ROM-Code läuft: Grafik, Paletten, Tilemaps und Tabellen kommen über extract_boot() aus der ROM, die
-// Abläufe sind aus dem Spielcode nachgebaut (Herleitung mit Adressen: secret-of-evermore-re/docs/title.md).
+// The scene builds PpuState frame by frame as the game does from power-on (cold boot, no input)
+// builds: the same register writes in the same order, the same VRAM and CGRAM contents, the same
+// tick. No ROM code runs: graphics, palettes, tilemaps, and tables come from the ROM through extract_boot(); behavior
+// is reconstructed from game code (address references: secret-of-evermore-re/docs/title.md).
 //
-// Bildnummer F wie im Orakel: ppu.frameCount von Mesen2 am Bildanfang, das erste Bild nach dem Einschalten ist F = 1.
-// Die Europa-ROM läuft mit 50 Hz (PAL), alle Bildzahlen sind PAL-Bilder. state() ist der Stand am Anfang von Bild F.
+// Frame number F as in the oracle: Mesen2 ppu.frameCount at frame start; the first frame after power-on is F = 1.
+// The Europe ROM runs at 50 Hz (PAL); all frame numbers are PAL frames. state() is the state at the start of frame F.
 #include <array>
 #include <cstdint>
 #include <functional>
@@ -30,109 +30,109 @@
 
 namespace evermore {
 
-// Daten des Squaresoft-Logos ($80B5B6), einmal aus der ROM gelesen.
+// Squaresoft logo data ($80B5B6), read from the ROM once.
 struct BootData {
-    std::vector<std::uint8_t> logo_chr;                 // $C7:0100, LZSS, 0x1800 Byte, 4bpp für BG1/BG2 -> VRAM $8000
-    std::vector<std::uint8_t> logo_map;                 // $C7:13A0, LZSS, 0x800 Byte, Tilemap BG1/BG2 -> VRAM $0000
-    std::vector<std::uint8_t> presents_chr;             // $C7:163B, LZSS, 0x1400 Byte, 2bpp für BG3 -> VRAM $4000
-    std::array<std::uint8_t, 0x60> presents_map{};      // $C7:1B2D, drei Tilemap-Zeilen zu 16 Einträgen ("PRESENTS")
-    std::array<std::uint16_t, 256> palette{};           // $C7:0000, ganze CGRAM
-    std::array<std::uint16_t, 4> palette_head{};        // $C7:1633, Farben 0-3
-    std::array<std::int16_t, 32> wobble1{}, wobble2{};  // $80B531, $80B551: Wellentabellen der Logo-Schleife
+    std::vector<std::uint8_t> logo_chr;                 // $C7:0100, LZSS, 0x1800 bytes, 4bpp for BG1/BG2 -> VRAM $8000
+    std::vector<std::uint8_t> logo_map;                 // $C7:13A0, LZSS, 0x800 bytes, BG1/BG2 tilemap -> VRAM $0000
+    std::vector<std::uint8_t> presents_chr;             // $C7:163B, LZSS, 0x1400 bytes, 2bpp for BG3 -> VRAM $4000
+    std::array<std::uint8_t, 0x60> presents_map{};      // $C7:1B2D, three tilemap rows of 16 entries ("PRESENTS")
+    std::array<std::uint16_t, 256> palette{};           // $C7:0000, full CGRAM
+    std::array<std::uint16_t, 4> palette_head{};        // $C7:1633, colors 0-3
+    std::array<std::int16_t, 32> wobble1{}, wobble2{};  // $80B531, $80B551: logo loop wave tables
 
-    // Titelszene: Karte 97 im normalen Kartenlader, dazu HUD- und Sprite-Paletten der Engine.
-    int title_room = 0;                           // $938006 (Kopf der Skripttabelle), 97
-    std::array<std::uint8_t, 4> title_screens{};  // Kopfbytes 4-7 der Karte: TM, TS, CGADSUB, CGWSEL ($90901E)
+    // Title scene: map 97 through the normal map loader, plus engine HUD and sprite palettes.
+    int title_room = 0;                           // $938006 (script table header), 97
+    std::array<std::uint8_t, 4> title_screens{};  // map header bytes 4-7: TM, TS, CGADSUB, CGWSEL ($90901E)
     std::array<std::array<std::uint16_t, 16>, 7>
-        room_palettes{};                            // BG-Paletten 1-7 der Karte ($9D:C323 + 32 * Familie)
-    WindowBaseData window_base;                     // Fenstermuster 0 ($C4:1FF4, $C4:2054), Farben 0-7
-    HudAssets hud;                                  // $C4:3D44 Zeichen $3E9-$3FD, $C4:3EA4 Farben 8-15
-    std::array<std::uint16_t, 15> obj_palette_a{};  // $90:AD72: Farben 1-15 einer Sprite-Zeile
+        room_palettes{};                            // map BG palettes 1-7 ($9D:C323 + 32 * family)
+    WindowBaseData window_base;                     // window pattern 0 ($C4:1FF4, $C4:2054), colors 0-7
+    HudAssets hud;                                  // $C4:3D44 characters $3E9-$3FD, $C4:3EA4 colors 8-15
+    std::array<std::uint16_t, 15> obj_palette_a{};  // $90:AD72: colors 1-15 of one sprite row
     std::array<std::uint16_t, 15> obj_palette_b{};  // $90:AE12
-    Room title_room_data;                           // Karte 97
-    std::vector<std::uint8_t> hud_char_3fe;         // $C4:3E94, 16 Byte: Zeichen $3FE (die Titelszene lädt es mit)
-    std::uint8_t blank_fill = 0, blank_fill2 = 0;   // Bytes an $8CAFD9/$8CAFDB: VRAM $3FF0 und $3FE0 (16 Byte)
+    Room title_room_data;                           // map 97
+    std::vector<std::uint8_t> hud_char_3fe;         // $C4:3E94, 16 bytes: character $3FE (also loaded by the title scene)
+    std::uint8_t blank_fill = 0, blank_fill2 = 0;   // bytes at $8CAFD9/$8CAFDB: VRAM $3FF0 and $3FE0 (16 bytes)
 };
 
-// Liest die Daten aus der kopflosen Europa-ROM. Wirft bei zu kurzer oder falscher ROM.
+// Read data from the headerless Europe ROM. Throws if the ROM is too short or invalid.
 BootData extract_boot(Bytes rom);
 
 class BootScene {
 public:
-    // rom: für die Skript-VM der Titelszene (Startskript von Karte 97) und die Figuren. rng_seed: Zufall $0133-$0139
-    // beim Start der Titelszene (Bild 506). Auf echter Hardware hängt er von PPU-Zählern und offenem Bus beim
-    // Einschalten ab ($8081A1); Vorgabe ist der Stand im Orakel (Mesen2, RAM mit Nullen).
+    // rom: for the title scene's script VM (start script for map 97) and figures. rng_seed: random state $0133-$0139
+    // when the title scene starts (frame 506). On real hardware it depends on PPU counters and the open bus at
+    // power-on ($8081A1); the default is the oracle state (Mesen2, zeroed RAM).
     static constexpr std::array<std::uint16_t, 4> kOracleRngSeed = {0x75FA, 0xEF97, 0xB9C8, 0xB6CD};
-    // Restart: der Neustart nach dem Game Over ($8084C9, Bootart 1): das Logo ($80B5B1) beenden B, Y, Select, Start,
-    // A, X, L oder R, und nach dem Logo folgt gleich der Titel (der Treiber wird nicht neu hochgeladen).
+    // Restart: restart after Game Over ($8084C9, boot type 1): B, Y, Select, Start, A, X, L, or R exits the logo
+    // ($80B5B1), then the title follows immediately (the driver is not uploaded again).
     enum class Kind : std::uint8_t { PowerOn, Restart };
     BootScene(const BootData& data, Bytes rom, std::array<std::uint16_t, 4> rng_seed = kOracleRngSeed,
               Kind kind = Kind::PowerOn);
-    // Die Handler der Skript-VM zeigen auf die eigene Karte: nicht kopieren, nicht verschieben.
+    // Script VM handlers point to this scene: do not copy or move it.
     BootScene(const BootScene&) = delete;
     BootScene& operator=(const BootScene&) = delete;
 
     int frame() const { return frame_; }
     const PpuState& state() const { return ppu_; }
-    // Ein Bild weiter: führt aus, was das Spiel zwischen dem Anfang von Bild F und dem von F + 1 tut (NMI-Kopie der
-    // Schattenregister, danach die Arbeit der Hauptschleife in der Austastlücke).
-    // pad_new: in diesem Bild neu gedrückte Tasten wie $0104 (Start = kPadStart). Die Titelszene wertet Start aus,
-    // sobald ihr Skript Flag $493 gesetzt hat (ab dem Laden der Karte).
+    // Advance one frame: run what the game does between the start of frame F and F + 1 (NMI copies shadow registers,
+    // then the main loop runs during VBlank).
+    // pad_new: buttons newly pressed this frame, such as $0104 (Start = kPadStart). The title scene checks Start
+    // once its script sets flag $493 (from map load onward).
     void step(std::uint16_t pad_new = 0);
     static constexpr std::uint16_t kPadStart = 0x1000;
-    // Die Kartenschleife hat die Titelszene verlassen ($8EE518: nach einem Durchlauf mit den Flags $493, $494 und
-    // $495); danach blendet $8EE563 je Bild eine Stufe aus und schaltet das Bild ab.
+    // The map loop has left the title scene ($8EE518: after one pass with flags $493, $494, and $495); then $8EE563
+    // fades out one step per frame and disables the screen.
     bool title_done() const { return leave_.has_value(); }
-    // Ausblenden fertig, das Bild ist abgeschaltet ($8F). Wohin es weitergeht, sagt title_exit(): mit Start lädt im
-    // nächsten Bild die Namenseingabe (NameEntryScene mit state() als Startzustand, geprüft gegen name/oracle_boy,
-    // Bilder 2172/2173), ohne Start lädt das Spiel die Startkarte neu und spielt die Vorführung (Karte 49, dann 24,
-    // 10, 25 ...; Bild 2665 mit Skript $93:E1D4), die nicht mehr zur Titelszene gehört.
+    // Fade complete, screen disabled ($8F). title_exit() selects what follows: with Start, load name entry next frame
+    // (NameEntryScene with state() as its initial state, checked against name/oracle_boy at frames 2172/2173); without
+    // Start, reload the starting map and play the demo (map 49, then 24, 10, 25 ...; frame 2665 with script $93:E1D4),
+    // which is no longer part of the title scene.
     bool title_faded() const { return leave_ && leave_->done(); }
     enum class TitleExit : std::uint8_t { None, Start, Attract };
     TitleExit title_exit() const {
         if (!title_faded()) return TitleExit::None;
         return start_taken_ ? TitleExit::Start : TitleExit::Attract;
     }
-    // Ton: alle Befehle an den Tontreiber bis zum laufenden Bild (out, je mit seinem Bild im Takt des Originals:
-    // Aufbau 386/387, Lader 422/505, Takte im Bild davor, Ausblenden zwei Bilder vor der Helligkeit; ohne Ruckler,
-    // außer rng_source liefert sie), Lautstärke, Lied; nach dem Ausblenden ist die Musik aus (faded_out).
+    // Sound: all commands sent to the sound driver through the current frame (out, each paired with its frame at the
+    // original timing: setup 386/387, loader 422/505, ticks in the preceding frame, fade two frames before brightness;
+    // no frame drops unless rng_source supplies them), volume, and song; music is off after the fade (faded_out).
     const TitleSound& sound() const { return sound_; }
-    // Übergabe an die nächste Karte (Bank $7F, Streaming-Puffer der Titelszene).
+    // Handoff to the next map (bank $7F, title scene streaming buffer).
     FieldCarry carry() const { return snes_ ? snes_->carry() : FieldCarry{}; }
-    // Karte der Titelszene (Zustand mit Palettenpuffer $7E6187), nullptr vor dem Laden; Übergabe an die nächste Szene.
+    // Title scene map (state with palette buffer $7E6187), nullptr before loading; handed to the next scene.
     const Field* title_field() const { return field_ ? &*field_ : nullptr; }
-    // Spielzustand der Titelszene (Skriptvariablen, Kamera, Helligkeit, Figuren) im Speicher der VM.
+    // Title scene game state (script variables, camera, brightness, figures) in VM memory.
     const script::Vm& script() const { return vm_; }
-    // Was ein Durchlauf des Originals von der CPU-Zeit übernimmt: den Zufall ($0133-$0139), den das Spiel auch in der
-    // Leerlaufschleife $8F97C8 zieht, so oft die übrige Zeit des Bildes reicht (ein- bis viermal), und die Zahl der
-    // Bilder seit dem vorigen Durchlauf ($0100, mehr als 1 unter Last ab dem Blitz). Beides lässt sich ohne
-    // CPU-Zeitmodell nicht vorhersagen; die Szene zieht in der Leerlaufschleife nicht und braucht ein Bild je Takt.
-    // Vor jedem Takt darf der Aufrufer beides setzen (tick wie $0B19 nach dem Hochzählen; true = übernehmen), die Tests
-    // mit dem Stand des Orakels.
+    // What one original pass consumes from CPU time: random state ($0133-$0139), which the game also draws in idle loop
+    // $8F97C8 as often as the frame's remaining time allows (one to four times), and frames since the previous pass
+    // ($0100, more than 1 under load from the lightning onward). Neither can be predicted without a CPU timing model;
+    // the scene does not draw in the idle loop and needs one frame per tick.
+    // Before each tick, the caller may set both (tick like $0B19 after incrementing; true = use the supplied values), as
+    // the tests do with the oracle state.
     struct PassInput {
         std::array<std::uint16_t, 4> rng{};
         int frames = 1;
     };
     using RngSource = std::function<bool(std::uint32_t tick, PassInput& in)>;
     void set_rng_source(RngSource source) { rng_source_ = std::move(source); }
-    // SNES-Ausgabe der Figuren (OAM-Schatten, Platzlisten) für Prüfungen.
+    // Figure SNES output (OAM shadow, slot lists) for tests.
     const SpriteSnes& sprites() const { return sprites_; }
-    // CGRAM-Aufträge, die der NMI am Ende des letzten step() gesendet hat, in ihrer Reihenfolge.
+    // CGRAM uploads sent by NMI at the end of the last step(), in order.
     const std::vector<ObjColorUpload>& color_uploads() const { return color_uploads_; }
-    // Figuren und Blitze der Titelszene (ab dem Laden der Karte), für Prüfungen.
+    // Title scene figures and lightning (from map load onward), for tests.
     const TitleActors* title_actors() const { return actors_ ? &*actors_ : nullptr; }
 
-    // Wie weit die Szene das Original nachbaut (tests/test_title.cpp, Takt für Takt mit nmi.txt): Register, VRAM,
-    // CGRAM und OAM in jedem Bild bis kLastFrame (ohne Eingabe; die Ladebilder 387-506 in der Zwangsaustastung nur in
-    // den Registern, und das VRAM nicht in Bildern, in denen der NMI mitten in einen Takt fiel). Danach (letzter Takt
-    // $809 mit dem HUD aus UPD_LAYERS, Übergang zur Vorführung) offen. Mit Start bis zum abgeschalteten Bild.
-    // kSliceChecked: bis hier auch die Prüfpunkte des Slice-Orakels einzeln (dahinter verliert das Original Takte).
+    // How far the scene reconstructs the original (tests/test_title.cpp, tick by tick against nmi.txt): registers, VRAM,
+    // CGRAM and OAM each frame through kLastFrame (no input; loading frames 387-506 only compare registers during forced
+    // blank, and skip VRAM in frames where NMI interrupted a tick). Afterward (last tick
+    // $809 with HUD from UPD_LAYERS, transition to demo) left open. With Start, through the disabled screen.
+    // kSliceChecked: individual slice oracle checkpoints through this frame (afterward the original loses ticks).
     static constexpr int kLastFrame = 2616;
     static constexpr int kSliceChecked = 1635;
 
 private:
     void reset_registers();
-    // Neustart: Knopf im Logo und der Sprung vom Ende des Logos zum Aufbau des Titels.
+    // Restart: button press in the logo and transition from logo end to title setup.
     void restart_logo(std::uint16_t pad_new);
     void nmi_copy();
     void logo_registers();
@@ -157,23 +157,23 @@ private:
     Bytes rom_;
     PpuState ppu_;
     PpuRegWriter writer_;
-    TilemapMirror bg3_;  // $7F:C800, BG3-Tilemap der Engine-Initialisierung
-    NmiShadows sh_;      // Schattenregister im WRAM ($0106, $010E-$011D, $0122-$0124)
+    TilemapMirror bg3_;  // $7F:C800, BG3 tilemap from engine initialization
+    NmiShadows sh_;      // shadow registers in WRAM ($0106, $010E-$011D, $0122-$0124)
     Kind kind_ = Kind::PowerOn;
-    int skip_fade_ = -1;  // Stufen bis zum Abschalten nach einem Knopf im Logo ($80B708), -1 = keiner
+    int skip_fade_ = -1;  // steps until screen-off after a button press in the logo ($80B708), -1 = none
     bool skipped_ = false;
     int frame_ = 1;
-    int lost_ = 0;  // Bilder, die das Original länger brauchte (PassInput::frames, nur mit rng_source)
+    int lost_ = 0;  // extra frames the original needed (PassInput::frames, only with rng_source)
     bool nmi_on_ = false;
-    // Zustand der Logo-Schleife $80B66B (direkte Seite $02-$0E).
+    // State of logo loop $80B66B (direct page $02-$0E).
     std::uint16_t x1_ = 0, y1_ = 0, x2_ = 0, y2_ = 0, wobble_ = 0, fade_ = 0;
     bool loop_on_ = false;
-    int loop_end_ = 0;  // letztes Bild der Schleife
-    // Titelszene: Skript, Karte (Zustand) und ihre SNES-Ausgabe, ab dem Laden von Karte 97.
+    int loop_end_ = 0;  // last frame of the loop
+    // Title scene: script, map state, and SNES output, from map 97 load onward.
     script::Vm vm_;
     std::optional<Field> field_;
     std::optional<FieldSnes> snes_;
-    std::optional<TitleHost> title_host_;  // Wirt der Skriptbefehle, zeigt auf field_
+    std::optional<TitleHost> title_host_;  // script command host, points to field_
     TitleSound sound_;
     std::array<std::uint16_t, 4> rng_seed_;
     RngSource rng_source_;
@@ -181,8 +181,8 @@ private:
     ObjPaletteSnes obj_pal_;
     std::optional<TitleActors> actors_;
     std::vector<ObjColorUpload> color_uploads_;
-    bool start_taken_ = false;        // Flag $495 kam von Start ($8EE3FB), nicht vom Skript
-    std::optional<LeaveFade> leave_;  // die Kartenschleife ist verlassen
+    bool start_taken_ = false;        // flag $495 came from Start ($8EE3FB), not the script
+    std::optional<LeaveFade> leave_;  // the map loop has been left
 };
 
 }  // namespace evermore

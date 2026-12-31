@@ -14,16 +14,16 @@
 namespace evermore {
 namespace {
 
-// ROM-Adressen der Daten (Europa)
+// ROM addresses of the data (Europe)
 constexpr std::uint32_t kLogoChr = 0xC70100, kLogoMap = 0xC713A0, kPresentsChr = 0xC7163B;  // LZSS
 constexpr std::uint32_t kPresentsMap = 0xC71B2D, kLogoPalette = 0xC70000, kLogoPaletteHead = 0xC71633;
 constexpr std::uint32_t kWobble1 = 0x80B531, kWobble2 = 0x80B551;
-constexpr std::uint32_t kTitleRoomByte = 0x938006;  // Kopf der Skripttabelle: Karte der Titelszene
+constexpr std::uint32_t kTitleRoomByte = 0x938006;  // script table header: title scene map
 constexpr std::uint32_t kObjPaletteA = 0x90AD72, kObjPaletteB = 0x90AE12;
 constexpr std::uint32_t kBlankFill = 0x8CAFD9, kBlankFill2 = 0x8CAFDB;
-constexpr std::uint32_t kHudChar3FE = 0xC43E94;  // nach den 0x150 Byte von $C4:3D44
+constexpr std::uint32_t kHudChar3FE = 0xC43E94;  // after the 0x150 bytes at $C4:3D44
 
-// Ausschnitt der ROM ab einer SNES-Adresse; wirft an der Extraktionsgrenze, wenn die ROM zu kurz ist.
+// ROM slice from a SNES address; throws at the extraction boundary if the ROM is too short.
 Bytes rom_at(Bytes rom, std::uint32_t snes, std::size_t n) {
     const std::size_t at = hirom_to_file(snes);
     if (at + n > rom.size()) throw std::runtime_error(evermore::format("ROM zu kurz für ${:06X} + {}", snes, n));
@@ -36,44 +36,44 @@ void read_words(Bytes rom, std::uint32_t snes, T* out) {
     for (std::size_t i = 0; i < N; ++i) out[i] = static_cast<T>(read_u16(b, 2 * i));
 }
 
-// Bildzahlen, die von CPU-Zeit abhängen statt von Daten, gemessen mit Mesen2 2.1.1 (Europa-ROM, Kaltstart,
-// tools/mesen/title_dump.lua mit den Schaltern des Slice-Orakels: RAM mit Nullen, Controller an Port 1, SRAM leer;
-// docs/slice.md): ab hier gilt der Zustand am Bildanfang. Mit Zufalls-RAM verschiebt sich die Titelszene um Bilder.
-constexpr int kFirstNmi = 4;         // erste Kopie der Schattenregister (nach der Toninitialisierung $8C8300)
-constexpr int kLogoRegisters = 7;    // $80B3B0 schreibt die Register des Logos
-constexpr int kBlank = 8;            // INIDISP-Schatten $80 (Zwangsaustastung zum Laden)
-constexpr int kChrLoaded = 20;       // $C7:0100 entpackt und nach VRAM $8000 (Entpacken ab Bild 8)
-constexpr int kMapLoaded = 23;       // $C7:13A0 nach VRAM $0000
-constexpr int kPresentsLoaded = 29;  // $C7:163B nach VRAM $4000, BG3-Tilemap gefüllt
-constexpr int kDisplayOn = 30;       // Zeilen "PRESENTS", Paletten und Schatten fertig, Bild an
-// Aus dem Code: $80B639 wartet 24 Bilder ($12 = $18), dann läuft die Schleife $80B66B ein Bild pro Runde.
+// Frame numbers that depend on CPU timing rather than data, measured with Mesen2 2.1.1 (Europe ROM, cold boot,
+// tools/mesen/title_dump.lua with the slice oracle settings: zeroed RAM, controller on port 1, empty SRAM;
+// docs/slice.md): from here, state is at the start of the frame. Randomized RAM shifts the title scene by frames.
+constexpr int kFirstNmi = 4;         // first copy of shadow registers (after sound initialization $8C8300)
+constexpr int kLogoRegisters = 7;    // $80B3B0 writes the logo registers
+constexpr int kBlank = 8;            // INIDISP shadow $80 (forced blank during loading)
+constexpr int kChrLoaded = 20;       // $C7:0100 decompressed into VRAM $8000 (decompression starts at frame 8)
+constexpr int kMapLoaded = 23;       // $C7:13A0 copied to VRAM $0000
+constexpr int kPresentsLoaded = 29;  // $C7:163B after VRAM $4000, BG3 tilemap filled
+constexpr int kDisplayOn = 30;       // "PRESENTS" rows, palettes, and shadows ready; screen on
+// From code: $80B639 waits 24 frames ($12 = $18), then loop $80B66B runs once per frame.
 constexpr int kLoopFirst = kDisplayOn + 0x18;
 
-// Titelszene, ebenso gemessen. Ab dem Laden der Karte steuert das Startskript den Ablauf (Skript-VM).
-constexpr int kTitleOam = 386;     // OAM mit dem Byte an $808DB2 gefüllt ($808F26)
-constexpr int kTitleSetup = 387;   // Register ($8EE08B, Lader $909010), erste Paletten, NMI wieder an
-constexpr int kTitleSecond = 420;  // zweiter Durchlauf der Engine-Initialisierung: Paletten, Multiplikator
-constexpr int kTitleScript = 422;  // Startskript von Karte 97 bis MUSIC (Port-Mitschnitt: $1A $2A $2C in Bild 422)
-constexpr int kTitleFadeIn = 507;  // Helligkeit 1 bis 15 und Kamerafahrt beginnen
-constexpr int kTitleMap = 506;     // Ergebnis des Kartenladers im VRAM, BG1-Tilemap gefüllt ($909380)
+// Title scene, measured the same way. From map load onward, the start script drives the sequence (script VM).
+constexpr int kTitleOam = 386;     // OAM filled with the byte at $808DB2 ($808F26)
+constexpr int kTitleSetup = 387;   // registers ($8EE08B, loader $909010), first palettes, NMI enabled again
+constexpr int kTitleSecond = 420;  // second pass of engine initialization: palettes, multiplier
+constexpr int kTitleScript = 422;  // start script for map 97 through MUSIC (port capture: $1A $2A $2C in frame 422)
+constexpr int kTitleFadeIn = 507;  // brightness 1 through 15 and camera movement begin
+constexpr int kTitleMap = 506;     // map loader result in VRAM, BG1 tilemap filled ($909380)
 
-// VRAM (Byteadressen) und CGRAM (Farbnummern) der Titelszene
+// Title scene VRAM (byte addresses) and CGRAM (color indices)
 constexpr unsigned kVramLogoChr = 0x8000, kVramLogoMap = 0x0000, kVramPresentsChr = 0x4000;  // Logo
-constexpr std::size_t kVramBg3Map = 0x1000;                                                  // BG3-Tilemap, Wort $0800
-constexpr std::size_t kVramHudChars = 0x3E90;  // Zeichen $3E9-$3FD (HudAssets), danach $3FE
+constexpr std::size_t kVramBg3Map = 0x1000;                                                  // BG3 tilemap, word $0800
+constexpr std::size_t kVramHudChars = 0x3E90;  // characters $3E9-$3FD (HudAssets), followed by $3FE
 constexpr std::size_t kVramBlank2 = 0x3FE0, kVramBlank = 0x3FF0, kVramChrBase = 0x4000;
-constexpr std::size_t kVramMaps = 0x1000;     // Tilemaps BG1/BG2 der Karte
-constexpr std::size_t kVramBgChars = 0x8000;  // BG-Zeichen der Karte ab kVramChrBase
-constexpr std::size_t kBank7fBg3 = 0xC800;    // $7F:C800, Puffer der BG3-Tilemap
-constexpr std::size_t kHudRow0 = 24, kHudRow1 = 28, kHudCol0 = 3, kHudCol1 = 31;  // HUD-Rechteck ($8F87D4)
+constexpr std::size_t kVramMaps = 0x1000;     // map tilemaps for BG1/BG2
+constexpr std::size_t kVramBgChars = 0x8000;  // map BG characters from kVramChrBase
+constexpr std::size_t kBank7fBg3 = 0xC800;    // $7F:C800, BG3 tilemap buffer
+constexpr std::size_t kHudRow0 = 24, kHudRow1 = 28, kHudCol0 = 3, kHudCol1 = 31;  // HUD rectangle ($8F87D4)
 constexpr std::size_t kCgHud = 0, kCgHud2 = 8, kCgRoom = 16, kCgObjA = 225, kCgObjB = 241, kCgObjShared = 193;
-constexpr std::size_t kCgCleared = 190;  // $7E6303 nach dem Löschen des WRAM
+constexpr std::size_t kCgCleared = 190;  // $7E6303 after clearing WRAM
 
 }  // namespace
 
 BootData extract_boot(Bytes rom) {
     BootData d;
-    rom_at(rom, kPresentsMap, d.presents_map.size());  // Länge prüfen, bevor die Entpacker lesen
+    rom_at(rom, kPresentsMap, d.presents_map.size());  // validate length before decompressors read it
     d.logo_chr = lzss_decompress(rom, hirom_to_file(kLogoChr));
     d.logo_map = lzss_decompress(rom, hirom_to_file(kLogoMap));
     d.presents_chr = lzss_decompress(rom, hirom_to_file(kPresentsChr));
@@ -107,10 +107,10 @@ BootData extract_boot(Bytes rom) {
 
 BootScene::BootScene(const BootData& data, Bytes rom, std::array<std::uint16_t, 4> rng_seed, Kind kind)
     : d_(data), rom_(rom), vm_(rom), kind_(kind), rng_seed_(rng_seed), sprites_(rom), obj_pal_(rom) {
-    // Reset ($808020): Register belegen, VRAM und WRAM mit dem Byte an $808000 (0) füllen. CGRAM und OAM schreibt
-    // der Reset nicht; bis zum ersten Schreiben gilt der Einschaltzustand, hier wie im Orakel 0.
+    // Reset ($808020) initializes registers and fills VRAM and WRAM with the byte at $808000 (0). It does not write
+    // CGRAM or OAM; until their first write, the power-on state applies, here 0 as in the oracle.
     reset_registers();
-    // Schatten nach dem Löschen des WRAM: $0106 = $8F, die VOFS-Schatten $0110, $0114, $0118, $011C = $00FF ($808175).
+    // Shadow registers after clearing WRAM: $0106 = $8F, VOFS shadows $0110, $0114, $0118, $011C = $00FF ($808175).
     sh_.vofs = {0x00FF, 0x00FF, 0x00FF, 0x00FF};
 }
 
@@ -120,7 +120,7 @@ void BootScene::reset_registers() {
     w(0x2100, 0x8F);
     for (unsigned a : {0x2101u, 0x2105u, 0x2106u, 0x2107u, 0x2108u, 0x2109u, 0x210Au, 0x210Bu, 0x210Cu}) w(a, 0);
     for (unsigned a = 0x210D; a <= 0x2114; ++a) {
-        const std::uint8_t v = (a & 1) ? 0x00 : 0xFF;  // HOFS 0, VOFS $FF, je zweimal
+        const std::uint8_t v = (a & 1) ? 0x00 : 0xFF;  // HOFS 0, VOFS $FF, twice each
         w(a, v);
         w(a, v);
     }
@@ -149,15 +149,15 @@ void BootScene::nmi_copy() {
 }
 
 void BootScene::logo_registers() {
-    // $80B3B0: Mode 1, BG3 vorn, BG1 und BG2 mit 16x16-Kacheln auf derselben Tilemap, BG1 Haupt-, BG2 Nebenbild,
-    // Farbmathematik halbe Addition auf BG1, BG2 und Hintergrund.
+    // $80B3B0: Mode 1, BG3 in front, BG1 and BG2 use 16x16 tiles on the same tilemap, BG1 main and BG2 sub screen,
+    // half-add color math on BG1, BG2, and the background.
     PpuRegs& r = ppu_.regs;
     const unsigned seq[][2] = {{0x2101, 0x03}, {0x2107, 0x00}, {0x2108, 0x00}, {0x2109, 0x08},
                                {0x210B, 0x44}, {0x210C, 0x02}, {0x2105, 0x79}, {0x212C, 0x05},
                                {0x212D, 0x02}, {0x212E, 0x00}, {0x212F, 0x00}, {0x2123, 0x00},
                                {0x2124, 0x00}, {0x2125, 0x00}, {0x2131, 0x63}, {0x2130, 0x02}};
     for (const auto& s : seq) writer_.write(r, s[0], static_cast<std::uint8_t>(s[1]));
-    // Der Code setzt $0122 zweimal auf 0 und lässt $0123/$0124 stehen; nach dem Löschen des WRAM sind alle drei 0.
+    // The code sets $0122 to 0 twice and leaves $0123/$0124 untouched; after clearing WRAM all three are 0.
     sh_.w12sel = 0;
 }
 
@@ -167,7 +167,7 @@ void BootScene::vram_copy(unsigned byte_addr, const std::uint8_t* src, std::size
 
 void BootScene::logo_upload_presents() {
     vram_copy(kVramPresentsChr, d_.presents_chr.data(), d_.presents_chr.size());
-    // $80B49F: BG3-Tilemap ab Wort $0800 mit $240 Einträgen $2000 (Kachel 0, Priorität) füllen.
+    // $80B49F: fill BG3 tilemap from word $0800 with $240 entries of $2000 (tile 0, priority).
     for (unsigned i = 0; i < 0x240; ++i) {
         ppu_.vram[kVramBg3Map + 2 * i] = 0x00;
         ppu_.vram[kVramBg3Map + 2 * i + 1] = 0x20;
@@ -175,14 +175,14 @@ void BootScene::logo_upload_presents() {
 }
 
 void BootScene::logo_upload_rest() {
-    // $80B4B1: drei Zeilen zu 16 Einträgen nach Wort $08A0, $08C0, $08E0 (Zeilen 5 bis 7 von BG3).
+    // $80B4B1: write three rows of 16 entries at words $08A0, $08C0, $08E0 (BG3 rows 5 through 7).
     for (unsigned row = 0; row < 3; ++row) vram_copy(0x1140 + row * 0x40, d_.presents_map.data() + row * 0x20, 0x20);
-    // $80B4CF, $80B4EA: ganze Palette, dann Farben 0-3; $80B620: Farben 2 und 3 schwarz (blendet "PRESENTS" ein).
-    // CGRAM hält 15 Bit je Farbe, Bit 15 des geschriebenen Worts fällt weg.
+    // $80B4CF, $80B4EA: full palette, then colors 0-3; $80B620: colors 2 and 3 black (fades in "PRESENTS").
+    // CGRAM stores 15 bits per color; bit 15 of each written word is discarded.
     for (std::size_t i = 0; i < ppu_.cgram.size(); ++i) ppu_.cgram[i] = d_.palette[i] & 0x7FFF;
     for (std::size_t i = 0; i < d_.palette_head.size(); ++i) ppu_.cgram[i] = d_.palette_head[i] & 0x7FFF;
     ppu_.cgram[2] = ppu_.cgram[3] = 0;
-    // $80B5FD: Startwerte der Scroll-Schatten, $80B633: Bild an.
+    // $80B5FD: initial scroll shadow values; $80B633: screen on.
     sh_.hofs[0] = 0x0128;
     sh_.vofs[0] = 0xFFBF;
     sh_.hofs[1] = 0x0120;
@@ -190,7 +190,7 @@ void BootScene::logo_upload_rest() {
     sh_.hofs[2] = 0;
     sh_.vofs[2] = 0x000F;
     sh_.inidisp = 0x0F;
-    // $80B64A: Startwerte der Schleife.
+    // $80B64A: loop initial values.
     x1_ = sh_.hofs[0];
     y1_ = sh_.vofs[0];
     x2_ = sh_.hofs[1];
@@ -200,9 +200,9 @@ void BootScene::logo_upload_rest() {
 }
 
 void BootScene::logo_iteration_before_nmi() {
-    // $80B66B: BG1 und BG2 wandern zwei Zeilen pro Bild nach oben und ein Pixel nach links, mit Welle aus zwei
-    // Tabellen.
-    const unsigned i = wobble_ >> 1;  // X ist ein Byteversatz in Viererschritten, die Tabellen sind Wörter
+    // $80B66B: BG1 and BG2 move up two rows and left one pixel per frame, with a wave from two
+    // tables.
+    const unsigned i = wobble_ >> 1;  // X is a byte offset in steps of four; table entries are words
     x1_ = static_cast<std::uint16_t>(x1_ - 1);
     sh_.hofs[0] = static_cast<std::uint16_t>(x1_ + d_.wobble1[i]);
     y1_ = static_cast<std::uint16_t>(y1_ + 2);
@@ -215,34 +215,34 @@ void BootScene::logo_iteration_before_nmi() {
 }
 
 void BootScene::logo_iteration_after_nmi() {
-    // $80B6B9: Farben 2 und 3 ("PRESENTS") in der Austastlücke nach der NMI, Zähler $0E von -11 bis $F1.
+    // $80B6B9: colors 2 and 3 ("PRESENTS") during VBlank after NMI, counter $0E from -11 to $F1.
     const auto a = static_cast<std::int16_t>(fade_);
     int v = -1;
     if (a < 0x51) {
         fade_ = static_cast<std::uint16_t>(fade_ + 1);
-        if (static_cast<std::int16_t>(fade_) >= 0) v = fade_ >> 2;  // einblenden
+        if (static_cast<std::int16_t>(fade_) >= 0) v = fade_ >> 2;  // fade in
     } else {
         fade_ = static_cast<std::uint16_t>(fade_ + 1);
-        if (a < 0xF1) v = ((0xF0 - a) >> 1) >> 2;  // ausblenden
+        if (a < 0xF1) v = ((0xF0 - a) >> 1) >> 2;  // fade out
     }
     if (v >= 0) {
         ppu_.cgram[2] = static_cast<std::uint16_t>(v & 0xFF);
         ppu_.cgram[3] = static_cast<std::uint16_t>((v & 0xFF) >> 1);
     }
-    // $80B6FE: Ende, sobald BG1-VOFS $01BD erreicht.
+    // $80B6FE: end when BG1-VOFS reaches $01BD.
     if (static_cast<std::int16_t>(y1_ - 0x01BD) >= 0) loop_on_ = false;
 }
 
 void BootScene::title_registers() {
     PpuRegs& r = ppu_.regs;
-    // $8EE08B, Zwangsaustastung. Der 16-Bit-Schreibzugriff auf $2100 trifft auch $2101.
+    // $8EE08B, forced blank. The 16-bit write to $2100 also reaches $2101.
     const unsigned seq[][2] = {{0x2100, 0x8F}, {0x2101, 0x00}, {0x2101, 0x03}, {0x2107, 0x00}, {0x2108, 0x04},
                                {0x2109, 0x08}, {0x210B, 0x22}, {0x210C, 0x00}, {0x2105, 0x39}, {0x212C, 0x17},
                                {0x212D, 0x11}, {0x212E, 0x00}, {0x212F, 0x00}, {0x2131, 0x42}, {0x2130, 0x02}};
     for (const auto& s : seq) writer_.write(r, s[0], static_cast<std::uint8_t>(s[1]));
     sh_.vofs[2] = 0xFFFF;
     sh_.hofs[2] = 0;
-    // Kartenlader $909010: MOSAIC aus, dann TM, TS, CGADSUB, CGWSEL aus dem Kopf der Karte.
+    // Map loader $909010: disable MOSAIC, then use TM, TS, CGADSUB, CGWSEL from the map header.
     writer_.write(r, 0x2106, 0x00);
     writer_.write(r, 0x212C, d_.title_screens[0]);
     writer_.write(r, 0x212D, d_.title_screens[1]);
@@ -252,7 +252,7 @@ void BootScene::title_registers() {
 }
 
 void BootScene::title_palettes(bool second) {
-    // Reihenfolge der CGRAM-Übertragungen in der Initialisierung (docs/title.md dort).
+    // Order of CGRAM transfers during initialization (see docs/title.md).
     auto& c = ppu_.cgram;
     auto put = [&](std::size_t at, const std::uint16_t* src, std::size_t n) {
         for (std::size_t i = 0; i < n; ++i) c[at + i] = src[i] & 0x7FFF;
@@ -264,8 +264,8 @@ void BootScene::title_palettes(bool second) {
         put(kCgObjShared, d_.obj_palette_a.data(), 15);
         put(kCgObjShared, d_.obj_palette_b.data(), 15);
         put_window_palettes();
-        std::fill(c.begin() + kCgRoom, c.end(), std::uint16_t{0});  // $90CBF1: Farben 16-255 aus der Null an $808000
-        for (std::size_t r = 0; r < 7; ++r) put(kCgRoom + 16 * r, d_.room_palettes[r].data(), 16);  // über $7E61A7
+        std::fill(c.begin() + kCgRoom, c.end(), std::uint16_t{0});  // $90CBF1: colors 16-255 from the zero at $808000
+        for (std::size_t r = 0; r < 7; ++r) put(kCgRoom + 16 * r, d_.room_palettes[r].data(), 16);  // via $7E61A7
     } else {
         put(kCgObjA, d_.obj_palette_a.data(), 15);
         put(kCgObjB, d_.obj_palette_b.data(), 15);
@@ -280,29 +280,29 @@ void BootScene::put_window_palettes() {
 }
 
 void BootScene::title_vram() {
-    // Ergebnis der Engine-Initialisierung (Bilder 386-505, Zwangsaustastung): HUD-Grafik ($8CAF6F, $8CAFB5) und
-    // BG3-Tilemap aus dem Puffer $7FC800 ($8CB39C, $700 Byte), den $8CB3C5 mit $0FFF und dem HUD-Rechteck
-    // ($8F87D4: x 3, y 24, 28 x 4) mit $23FF gefüllt hat.
+    // Engine initialization result (frames 386-505, forced blank): HUD graphics ($8CAF6F, $8CAFB5) and
+    // BG3 tilemap from buffer $7FC800 ($8CB39C, $700 bytes), which $8CB3C5 fills with $0FFF and the HUD rectangle
+    // ($8F87D4: x 3, y 24, 28 x 4) filled with $23FF.
     auto& v = ppu_.vram;
     bg3_.fill();
     for (std::size_t row = kHudRow0; row < kHudRow1; ++row)
         for (std::size_t col = kHudCol0; col < kHudCol1; ++col)
             write_u16(bg3_.map(), kVramBg3Map + 2 * (row * 32 + col), kBg3HoleEntry);
     bg3_.upload(v);
-    put_vram(v, kVramPatternTiles, d_.window_base.pattern_tiles);    // BG3-Zeilen 28 und 29
-    put_vram(v, kVramPatternTiles2, d_.window_base.pattern_tiles2);  // Zeichen $3E8
+    put_vram(v, kVramPatternTiles, d_.window_base.pattern_tiles);    // BG3 rows 28 and 29
+    put_vram(v, kVramPatternTiles2, d_.window_base.pattern_tiles2);  // character $3E8
     std::copy(d_.hud.chars.begin(), d_.hud.chars.end(), v.begin() + kVramHudChars);
     std::copy(d_.hud_char_3fe.begin(), d_.hud_char_3fe.end(), v.begin() + kVramHudChars + d_.hud.chars.size());
-    std::fill(v.begin() + kVramBlank2, v.begin() + kVramBlank, d_.blank_fill2);  // DMA mit festem Quellbyte
+    std::fill(v.begin() + kVramBlank2, v.begin() + kVramBlank, d_.blank_fill2);  // DMA with a fixed source byte
     std::fill(v.begin() + kVramBlank, v.begin() + kVramChrBase, d_.blank_fill);
     title_load_map();
 }
 
 void BootScene::title_load_script() {
-    // Kartenlader und Startskript von Karte 97 im ersten Takt der Hauptschleife (Bilder 421-506): das Skript läuft
-    // bis zu seinem ersten YIELD, Befehl $26 setzt die Kamera aufs Ziel (0, 528). Sein MUSIC schickt das Original in
-    // Bild 422 (Port-Mitschnitt) und wartet im Lader, bis das Lied läuft; die Befehle danach kommen in Bild 505, kurz
-    // bevor der Lader fertig ist. Zu sehen ist davon bis zum Ende des Laders nichts (Zwangsaustastung, title_load_map).
+    // Map loader and start script for map 97 in the first main-loop tick (frames 421-506): the script runs
+    // until its first YIELD; command $26 sets the camera target to (0, 528). Its MUSIC sends the original into
+    // in frame 422 (port capture) and waits in the loader until the song starts; following commands run in frame 505, shortly
+    // before the loader finishes. Nothing is visible until then (forced blank, title_load_map).
     field_.emplace(d_.title_room_data);
     title_host_.emplace(*field_, vm_);
     install_title_ops(vm_, *title_host_, sound_);
@@ -313,12 +313,12 @@ void BootScene::title_load_script() {
     std::copy(ppu_.cgram.begin() + ObjPaletteSnes::kFirstColor, ppu_.cgram.end(), obj_pal_.cgram.begin());
     for (std::size_t i = 0; i < rng_seed_.size(); ++i)
         vm_.w16(static_cast<std::uint32_t>(script::kRng + 2 * i), rng_seed_[i]);
-    script::init_game_variables(vm_, false);  // wie das Orakel: SRAM leer
+    script::init_game_variables(vm_, false);  // as in the oracle: SRAM empty
     script::set_map_bounds(vm_, {0, 0, static_cast<std::uint16_t>(d_.title_room_data.width * 16),
                                  static_cast<std::uint16_t>(d_.title_room_data.height * 16)});
     vm_.mem[script::kBrightness] = sh_.inidisp;
     vm_.w32(script::kTick, 1);
-    // Das Startskript $93:E1D4, das Karte 97 lädt, belegt Slot $28FC noch; das Kartenskript bekommt den nächsten.
+    // The start script $93:E1D4 that loads map 97 still occupies slot $28FC; the map script gets the next one.
     vm_.w16(script::kSlotBase + script::kSlotState, static_cast<std::uint16_t>(script::SlotState::Run));
     vm_.start_map(d_.title_room);
     sound_.music_wait = kTitleMap - 1 - kTitleScript;
@@ -327,11 +327,11 @@ void BootScene::title_load_script() {
     vm_.w16(script::kSlotBase + script::kSlotState, static_cast<std::uint16_t>(script::SlotState::Free));
 }
 
-// step() ruft diese erst, wenn field_ und actors_ (Bild 422) und snes_ (Bild 506) stehen.
+// step() calls this only after field_ and actors_ (frame 422) and snes_ (frame 506) are ready.
 // NOLINTBEGIN(bugprone-unchecked-optional-access)
 void BootScene::title_load_map() {
-    // Ende des Laders: Rest des ersten Takts ($8FAF5F bis $8C89B7) und die Tilemaps nach der Kamera des Skripts.
-    FieldCarry before;  // Bank $7F vor dem Lader: nur der BG3-Puffer $7FC800
+    // End of loader: finish the first tick ($8FAF5F through $8C89B7) and update tilemaps after the script camera.
+    FieldCarry before;  // bank $7F before the loader: only BG3 buffer $7FC800
     before.bank7f.assign(0x10000, 0);
     std::copy_n(bg3_.map().begin() + kVramBg3Map, 0x800, before.bank7f.begin() + kBank7fBg3);
     snes_.emplace(*field_, std::move(before), ppu_.vram);
@@ -345,15 +345,15 @@ void BootScene::title_load_map() {
 }
 
 void BootScene::title_exit_fade() {
-    // $8EE563: je Bild Lautstärke ($28, Zähler * 16) und Helligkeit = Zähler, dann Zähler - 1; bei 0 oder darunter
-    // alle Stimmen aus ($1A, $1C), dann schaltet $8085D8 im nächsten Bild das Bild ab ($8F). Abzug mit Start in Bild
-    // 2200: F, E bis 1, dann $8F; ohne Start (Bild 2624) dasselbe bei abgeschaltetem Bild: 8F, 8E bis 81, 8F.
-    // Nach dem letzten Durchlauf wartet die Leerlaufschleife $8F97C8 auf den NMI, dann $8EE563 ($80858C) auf den
-    // nächsten: erst danach kommt die erste Stufe (Abzug mit Start in Bild 2200: E in Bild 2205).
+    // $8EE563: each frame set volume ($28, counter * 16) and brightness to counter, then decrement counter; at 0 or less
+    // turn off all voices ($1A, $1C), then $8085D8 disables the screen ($8F) next frame. Starting the fade with Start in frame
+    // 2200: $0F, $0E through $01, then $8F; without Start (frame 2624), the same with the screen already disabled: $8F, $8E
+    // through $81, then $8F. After the last pass, idle loop $8F97C8 waits for NMI, then $8EE563 ($80858C) waits a frame.
+    // The next frame begins at 2200, and the first fade step follows (capture with Start in frame 2200: $0E in frame 2205).
     const LeaveFade::Sound sound = leave_->step(sh_.inidisp);
     if (!sound.volume) return;
-    // Lautstärke zwei Bilder vor der Helligkeit, die sie zeigt (Port-Mitschnitt mit START in Bild 2153: $28 F0 in
-    // Bild 2155, $1A und $1C in 2169; Namenseingabe ab 2173 wie im Orakel).
+    // Volume is set two frames before the brightness that displays it (port capture with START in frame 2153: $28 F0 in
+    // frame 2155, $1A and $1C in 2169; name entry from 2173, as in the oracle).
     sound_.frame = frame_ - 2 + lost_;
     sound_.send(TitleSound::kVolume, *sound.volume);
     if (!sound.voices_off) return;
@@ -363,13 +363,13 @@ void BootScene::title_exit_fade() {
 }
 
 void BootScene::copy_map_vram() {
-    // SNES-Ausgabe der Karte: Tilemaps BG1/BG2 und BG-Zeichen; BG3, HUD und Sprites bleiben.
+    // Map SNES output: BG1/BG2 tilemaps and BG characters; BG3, HUD, and sprites remain.
     std::copy_n(snes_->vram.begin(), kVramMaps, ppu_.vram.begin());
     std::copy_n(snes_->vram.begin() + kVramChrBase, kVramBgChars, ppu_.vram.begin() + kVramChrBase);
 }
 
 void BootScene::title_tick(bool first, std::uint16_t pad_new) {
-    // Ein Takt der Hauptschleife ($8EE417); im ersten Bild nach dem Laden zeigt das Bild noch den Ladetakt.
+    // One main loop tick ($8EE417); the first frame after loading still displays the loader tick.
     sprites_.begin_frame();  // $808F84 nach dem NMI
     if (!first) {
         PassInput in;
@@ -378,7 +378,7 @@ void BootScene::title_tick(bool first, std::uint16_t pad_new) {
         if (rng_source_ && rng_source_(vm_.r32(script::kTick) + 1, in))
             for (std::size_t i = 0; i < in.rng.size(); ++i)
                 vm_.w16(static_cast<std::uint32_t>(script::kRng + 2 * i), in.rng[i]);
-        // Der Takt läuft im Bild vor dem, das ihn zeigt (Port-Mitschnitt: Klang des Blitzes in Bild 1635).
+        // The tick runs one frame before it is displayed (port capture: lightning sound in frame 1635).
         lost_ += in.frames - 1;
         sound_.frame = frame_ - 1 + lost_;
         vm_.tick();
@@ -389,7 +389,7 @@ void BootScene::title_tick(bool first, std::uint16_t pad_new) {
         script::move_camera(vm_);
     }
     if (script::title_exit_flags(vm_)) leave_.emplace(vm_.mem[script::kBrightness]);
-    // Anfang des nächsten Durchlaufs ($8EE3FB): Start setzt dort Flag $495, bevor dessen Skripte laufen.
+    // Start of the next pass ($8EE3FB): Start sets flag $495 there before its scripts run.
     constexpr std::uint16_t kStartFlagByte = script::kVarsA + (0x495 >> 3);
     constexpr std::uint8_t kStartFlagBit = 1 << (0x495 & 7);
     const bool before = vm_.mem[kStartFlagByte] & kStartFlagBit;
@@ -401,7 +401,7 @@ void BootScene::title_tick(bool first, std::uint16_t pad_new) {
         sh_.hofs[i] = field_->layer_x[i];
         sh_.vofs[i] = static_cast<std::uint16_t>(field_->layer_y[i] - 1);
     }
-    // SNES-Ausgabe: Kachelanimation, Nachladen und Objektstempel überträgt die NMI; hier gleich ins VRAM.
+    // SNES output: NMI transfers tile animation, streaming, and object stamps; write directly to VRAM here.
     const int tile_changes = field_->tick_animation();
     title_sprites(first ? 0 : tile_changes);
     snes_->stream(*field_);
@@ -413,8 +413,8 @@ void BootScene::title_tick(bool first, std::uint16_t pad_new) {
 }
 
 void BootScene::title_sprites(int tile_changes) {
-    // Reihenfolge eines Durchlaufs im Mitschnitt: Blitze direkt an sprite_compose ($91CA8D, im Figurendurchlauf),
-    // dann nimmt die Kachelanimation ihr Budget ($90A288), dann die Anzeigeliste ($8FC5B3/$8096BA), dann $808FED.
+    // Order of one pass in the capture: lightning directly in sprite_compose ($91CA8D, during figure pass),
+    // then tile animation uses its budget ($90A288), then the display list ($8FC5B3/$8096BA), then $808FED.
     for (const SpriteDraw& d : actors_->bolt_draws()) sprites_.compose(d);
     constexpr int kTileUploads = 10;  // $90A1BF
     sprites_.share_budget_with_tiles(static_cast<std::uint16_t>(kTileUploads - tile_changes));
@@ -427,7 +427,7 @@ void BootScene::title_sprites(int tile_changes) {
 }
 
 void BootScene::title_sprites_nmi() {
-    // NMI: Sprite-Zeichen und OAM (nur nach finalize), CGRAM-Warteschlange der Paletten und Blenden.
+    // NMI: sprite characters and OAM (only after finalize), CGRAM queue for palettes and blends.
     color_uploads_ = actors_->take_uploads();
     for (const ObjColorUpload& u : color_uploads_) obj_pal_.queue(u.first, u.colors);
     sprites_.nmi();
@@ -439,23 +439,23 @@ void BootScene::title_sprites_nmi() {
 
 void BootScene::restart_logo(std::uint16_t pad_new) {
     constexpr std::uint16_t kSkipButtons = 0xF0F0;  // $0E6B ($80B5B1)
-    constexpr int kBlackBeforeTitle = 5;            // Mitschnitt: Karte 97 fünf Bilder nach dem Ende des Logos
+    constexpr int kBlackBeforeTitle = 5;            // capture: map 97 starts five frames after the logo ends
     if (kind_ != Kind::Restart) return;
-    // Ohne Knopf endet das Logo von selbst; beim Einschalten lädt dann der Treiber, hier nicht.
+    // Without a button the logo ends on its own; on power-up the driver loads then, but not here.
     if (!skipped_ && loop_end_ > 0 && frame_ == loop_end_ + 3) frame_ = kTitleOam - kBlackBeforeTitle;
-    if (skip_fade_ == 0) {  // $8085D8, dann der Titel
+    if (skip_fade_ == 0) {  // $8085D8, then the title
         sh_.inidisp = 0x8F;
         skip_fade_ = -1;
         frame_ = kTitleOam - kBlackBeforeTitle;
         return;
     }
-    if (skip_fade_ > 0) {  // $8EE53B: je Bild eine Stufe dunkler
+    if (skip_fade_ > 0) {  // $8EE53B: one step darker per frame
         sh_.inidisp = static_cast<std::uint8_t>(skip_fade_--);
         return;
     }
     if (skipped_ || !(pad_new & kSkipButtons) || frame_ < kDisplayOn || (loop_end_ > 0 && !loop_on_)) return;
     skipped_ = true;
-    // In der Standzeit gleich abschalten ($80B647), in der Schleife erst ausblenden.
+    // During the pause, switch off immediately ($80B647); in the loop, fade out first.
     skip_fade_ = loop_on_ ? sh_.inidisp & 0x0F : 0;
     loop_on_ = false;
     loop_end_ = 0;
@@ -464,26 +464,26 @@ void BootScene::restart_logo(std::uint16_t pad_new) {
 void BootScene::step(std::uint16_t pad_new) {
     restart_logo(pad_new);
     const int f = ++frame_;
-    // Tonbefehle im Takt des Originals: Bild f, mit rng_source plus die Bilder, die das Original bis hier länger
-    // brauchte (nur in den Tests; das Spiel baut keine Ruckler nach, docs/plan.md).
+    // Sound commands at the original's timing: frame f, plus rng_source and the extra frames the original needed by this point
+    // needed (tests only; the game does not reconstruct frame drops, docs/plan.md).
     sound_.release(f + lost_);
     sound_.frame = f + lost_;
 
-    // Hauptschleife vor der NMI.
+    // Main loop before NMI.
     if (f == kBlank) sh_.inidisp = 0x80;
     if (f == kDisplayOn) logo_upload_rest();
     if (f == kLoopFirst && !skipped_) loop_on_ = true;
     const bool iterate = loop_on_;
     if (iterate) logo_iteration_before_nmi();
-    // Nach der Schleife ($80B718): $8085D8 wartet ein Bild, setzt $0106 = $8F, wartet; dann $80858C und NMI aus.
+    // After the loop ($80B718): $8085D8 waits one frame, sets $0106 = $8F, and waits; then $80858C and disable NMI.
     if (loop_end_ > 0 && f == loop_end_ + 2) sh_.inidisp = 0x8F;
 
-    // Titelszene vor der NMI.
-    if (f == kTitleOam) {  // $808E99: OAM-Schatten, Tabellen und OAM leer
+    // Title scene before NMI.
+    if (f == kTitleOam) {  // $808E99: OAM shadow, tables, and OAM empty
         sprites_.full_init();
         sprites_.write(ppu_);
-        // Tonbefehle beim Aufbau (Port-Mitschnitt des Slice-Orakels, .local/apu/slice/ports.txt): $16 in Bild 386,
-        // nach der NMI $1A und $1C in Bild 387.
+        // Sound commands during setup (slice oracle port capture, .local/apu/slice/ports.txt): $16 in frame 386,
+        // then $1A and $1C after NMI in frame 387.
         sound_.send(TitleSound::kPanning, 0);
     }
     if (f == kTitleSetup) {
@@ -509,7 +509,7 @@ void BootScene::step(std::uint16_t pad_new) {
     if (nmi_on_) nmi_copy();
     if (loop_end_ > 0 && f == loop_end_ + 3) nmi_on_ = false;
 
-    // Austastlücke nach der NMI und Ladezeit in der Zwangsaustastung.
+    // VBlank after NMI and loading time during forced blank.
     if (f == kLogoRegisters) logo_registers();
     if (f == kChrLoaded) vram_copy(kVramLogoChr, d_.logo_chr.data(), d_.logo_chr.size());
     if (f == kMapLoaded) vram_copy(kVramLogoMap, d_.logo_map.data(), d_.logo_map.size());
