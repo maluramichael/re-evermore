@@ -145,8 +145,7 @@ void ScriptMap::change_map(int map, std::uint16_t x, std::uint16_t y, std::funct
     const std::vector<std::uint8_t> vram = out_.map().vram;
     // Restore map BG colors 0-127 to the palette buffer. The actor engine maintains the OBJ rows there.
     for (std::size_t i = 0; i < ObjPaletteSnes::kFirstColor; ++i)
-        // NOLINTNEXTLINE(bugprone-unchecked-optional-access): field_ is set by load_map. change_map checks it
-        // first.
+        // NOLINTNEXTLINE(bugprone-unchecked-optional-access): load_map sets field_, checked by change_map.
         vm_.w16(kPaletteBuffer + 2 * static_cast<std::uint32_t>(i), field_->palette[i]);
     out_.drop_map();
     field_.reset();

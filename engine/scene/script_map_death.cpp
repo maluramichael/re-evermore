@@ -154,8 +154,7 @@ void ScriptMap::game_over_frame() {
     switch (over.phase) {
         case GameOver::Phase::Dim:
             ++over.step;
-            // NOLINTNEXTLINE(bugprone-unchecked-optional-access): set on a visible death, with field_ set by
-            // loading.
+            // NOLINTNEXTLINE(bugprone-unchecked-optional-access): over_out_ on visible death, field_ on load.
             over_out_->scene(over.scene_light(), *field_, actors_, vm_.mem);
             inner_pass();
             if (over.step < GameOver::kFadeSteps) return;

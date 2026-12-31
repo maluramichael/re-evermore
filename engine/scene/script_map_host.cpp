@@ -147,8 +147,7 @@ void ScriptMap::color_fade(const ColorFade& f) {
     // only their own entries.
     for (int i = 0; i < f.count; ++i) {
         const auto n = static_cast<std::size_t>((f.first + i) & 0xFF);
-        // NOLINTNEXTLINE(bugprone-unchecked-optional-access): field_ is set by load_map. change_map checks it
-        // first.
+        // NOLINTNEXTLINE(bugprone-unchecked-optional-access): load_map sets field_, checked by change_map.
         field_->colors[n] = script::fade_color(field_->palette[n], f);
     }
     // The actor engine computes OBJ colors from its part of the palette buffer.
