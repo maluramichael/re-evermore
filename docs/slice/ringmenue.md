@@ -114,7 +114,7 @@ B on a formula goes through the table at `$8EA777`, one routine per formula. Fla
 3. The target is chosen in the ring with mode `$2010`: enemies, one or several. It starts at the last target (`$05AF`). Y goes back into the ring, nothing is used up.
 4. With B on the target the strength is drawn, the practice goes up and the ingredients leave the pouch, in this order (`$91CBB7`).
 5. The caster plays the action `$477E` and takes no keys until it is over (`$91CDD1`).
-6. The slot gets the caster, the target, the strength and the script (number 6 in bytes of the table `$9180A6`), and the ring closes at once. Every further target gets a slot of its own with the same strength. Targets that find none share the first slot.
+6. The slot gets the caster, the target, the strength and the script (number 6 in bytes of the table `$9180A6`), and the ring closes at once. Every further target gets a slot of its own with the same strength. If the first slot is the last free one, all targets share it; if the slots run out later, the targets left over get nothing (`$8E896D`).
 
 Any other formula is a gap: it is reported (`FieldActors::note`), the ring goes on and nothing is used up.
 
@@ -147,7 +147,7 @@ The slots of the second list run right after those of the first one. They have t
 - **Damage** (`$919C86`): an enemy with resistance r (its value block `+$1D`) takes (64 - r) / 64 of the strength (r is negative for figures that are weak against alchemy, like the Bone Buzzard), boy and dog the strength minus r, at least 1 and at most 999. A blocking figure takes none, like from a blow. There is no pass of delay and no attacker is noted.
 - **Palettes**: the display list of the figures is made before the scripts run, so a new palette of a figure shows one pass later.
 
-Known differences: a map change during the flight frees the controller in the engine, in the original it stays taken for good. Reflection (`$52`) for other casters is a gap and is reported, no enemy casts yet.
+Known differences: a map change during the flight frees the controller in the engine, in the original it stays taken for good.
 
 ### What is compared
 

@@ -42,7 +42,7 @@ The spells that the scripts of map 24 (from `$94CB2A` on) cast, in rising order:
 - The number is a byte offset, not a formula of the ring menu (there Flash is `$1E`): the word at `$C505FD` + spell is the offset in the script table `$9180A6`, and the word there is the effect script in bank `$91`. `$91973E` puts it into the slot, at `+$12` and `+$14`. The word at `$C5062B` + spell points at the name in bank `$C5`, which appears as a message (`$8CC8E4`). These addresses are read from the ROM and the code, not compared with the recording.
 - `$AC` (`$8CD4A8`) and `$9E` (`$8CD4B5`) share all of it: caster, spell, strength, then targets up to a 0. `$AC` looks at the dog's HP before it reads them and leaves a dog without HP out of the list. The cast happens also when no target is left.
 - With no free slot nothing is cast. The original then reads caster, spell, strength and the list a second time from where the script stands (`$8CD5DF`), so it runs past the 0 into the commands behind it. This is read from the code, no recording has the case, and the engine does not do it.
-- The engine reads both commands (`ScriptHost::cast_spell`) and casts the spells that are built (`engine/scene/script_spell.cpp`): Acid Rain. Any other one is reported as a gap with its number and the script goes on.
+- The engine reads both commands (`ScriptHost::cast_spell`) and casts the spells that are built (`engine/scene/script_spell.cpp`): Acid Rain and Flash. Any other one is reported as a gap with its number and the script goes on.
 
 ## Acid Rain
 
@@ -66,6 +66,37 @@ One slot of the first list for both targets, script `$9186F0`. It uses the comma
 - **The name** is a pointer into bank `$C5` (`$C50E75`) and stays for 120 passes. The pass that opens or closes the message waits one frame (`$8CC7F9`) and sets its sprites only after that (`$8096BA`).
 
 `attacks_acid_rain_cast_matches_recording` (`tests/test_attacks.cpp`) compares frames 79856 to 80240 with the recording, from the last throw before the cast until the damage numbers are gone: all figures, the slots, the sounds, every sprite, the colors and every pixel where there is a picture. Two things are left out. Colors and picture of the first pass, because the state of 79855 does not show what was on its way to the PPU. And the two text rows in the frame in which the message opens: the original has only set part of the letters by then, the engine sets the text at once.
+
+## Flash
+
+Script `$918756`, the one the formula Flash of the ring menu runs as well ([ringmenue.md](ringmenue.md#the-effect)). What is different is the cast, `$8CD4D6`:
+
+- **A slot per target.** The first free slot of the second list takes the whole list of targets, then every target but the first moves to a slot of its own, as long as there is one. If only one slot is free, all targets stay in it. If the slots run out later, the targets left over get nothing: they stand in the first slot behind a 0, where nobody looks. Read from the code, no recording has it; the ring menu does the same (`$8E895F`).
+- **The name once per slot.** With boy and dog as targets "Flash" stands on screen twice in a row, 120 passes each.
+- **Strength** (`$91ACF7`, drawn once): 200 makes (200 + 50) * 2 / 3 = 166, 125 of it are sure and up to 41 are luck. Here it is 136 for both.
+- **No target**, no cast: the original would send a ball at the target of the cast before, no script on map 24 asks for that.
+
+| Boy, slot `$3564` | Dog, slot `$35DA` | Commands | What |
+|---|---|---|---|
+| 92308 | 92308 | `$34` | the slot gets its script |
+| 92310 | 92310 | `$52`, `$04` | the ball starts at the caster, in a direction by chance that is not the same for both |
+| 92311 | 92311 | `$06`, `$12`, `$36`, `$5C` | its palette `$C190`, sound `$98`, it flies, 120 passes at most |
+| 92389 | 92371 | `$5C` | it has arrived |
+| 92390 | 92372 | `$12`, `$00`, `$4A`, `$3E`, `$20` | palette `$BFF0`, the flash plays at the target for `$12` passes |
+| 92408 | 92390 | `$2C`, `$42`, `$14`, `$18` | the target is held and gets the palette `$BFF0` with a color cycle over 14 colors, the flash plays to its end |
+| 92426 | 92408 | `$3E`, `$28` | wait 15 passes |
+| 92442 | 92423 | `$1A`, `$16` | the cycle stops, the own palette is back |
+| 92443 | 92424 | `$44`, `$2E`, `$1E` | the target is free, the damage |
+| 92445 | 92426 | `$24` | the slot is free, the ball gives its controller back |
+| 92446 | 92427 | | the hit points go down: boy 127, dog 128 |
+
+The brighter background of the ring menu's Flash (`$4A`) goes by the level of the boy's formula, also in this cast. His is 0 here, so there is none.
+
+`attacks_spell_flash_cast_matches_recording` compares frames 92300 to 92560 with the recording, until damage numbers and both messages are gone: all figures, the slots, the sounds, every sprite, the colors and every pixel where there is a picture (up to 92549, then one every 60 frames). Left out is the same as for Acid Rain.
+
+## Coleoptera's colors
+
+Map 24 has two sets of seven palette families for the background. The boss is drawn with row 3: red for Thraxx, blue-green for Coleoptera. Her enter script writes 7 to `$2437` (at `$94D701`), the number of families to leave out. The palette pass (`$90CBB8`) compares it with `$0F8C`, which holds what is loaded, and loads up to seven families from there on (`$90D043`). The map loader sets both to 0 (`$909083`). The enter scripts of other maps use the same word.
 
 ## Pokes
 
