@@ -257,7 +257,11 @@ private:
     Mover mover(const ActorBlock& b) const;
     MoveContext move_context(const ActorBlock& self);  // self has to live as long as the result
     bool actor_free(const ActorBlock& self, int x, int y, std::uint16_t level);
-    bool runs_into(const ActorBlock& self, const ActorBlock& o, int x, int y, std::uint16_t level) const;
+    struct Target {
+        int x, y;
+        std::uint16_t level;
+    };
+    bool runs_into(const ActorBlock& self, const ActorBlock& o, Target to) const;
     std::uint16_t rng(bool carry_in, bool& carry_out);
     void follow_camera();
 

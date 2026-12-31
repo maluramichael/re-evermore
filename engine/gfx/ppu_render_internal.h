@@ -133,6 +133,11 @@ struct PpuSpriteLine {
     PpuSpriteLine() { prio.fill(0xFF); }
 };
 
+// Horizontal and vertical scroll values of a BG layer, or the offset words for one tile column.
+struct BgScroll {
+    std::uint16_t h = 0, v = 0;
+};
+
 class PpuRenderer {
 public:
     PpuRenderer(const PpuState& s, std::uint8_t hidden, int mode7_shift)
@@ -162,9 +167,15 @@ private:
         std::uint16_t map = 0;
         std::uint16_t chr[4] = {};
     };
+    // One tile of a layer line: its column on the screen, the row in the layer and the horizontal scroll value.
+    struct BgSpot {
+        int col = 0;
+        int yy = 0;
+        std::uint16_t hs = 0;
+    };
     void fetch_bg_tiles(const PpuLineConfig& c, int layer, int bpp, int real_y, BgTile (&tiles)[33]) const;
-    void read_tile_offset(const PpuLineConfig& c, int prev, std::uint16_t& h_off, std::uint16_t& v_off) const;
-    void fetch_bg_tile(const PpuLayerConfig& l, int bpp, int col, int yy, std::uint16_t hs, BgTile& t) const;
+    void read_tile_offset(const PpuLineConfig& c, int prev, BgScroll& off) const;
+    void fetch_bg_tile(const PpuLayerConfig& l, int bpp, BgSpot spot, BgTile& t) const;
     void draw_bg(const PpuLineConfig& c, int layer, int bpp, int lo, int hi, int pal_base, int scanline,
                  int mosaic_counter, PpuLinePixels& ln) const;
     void draw_mode7(const PpuLineConfig& c, const PpuRegs& r, int layer, int lo, int hi, int scanline,

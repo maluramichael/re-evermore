@@ -685,16 +685,16 @@ void FieldActors::do_move(ActorBlock& b, int distance, int facing) {
     }
 }
 
-// Would self at x, y on level run into o? Not when the two overlap already where self stands.
-bool FieldActors::runs_into(const ActorBlock& self, const ActorBlock& o, int x, int y, std::uint16_t level) const {
+// Would self at `to` run into o? Not when the two overlap already where self stands.
+bool FieldActors::runs_into(const ActorBlock& self, const ActorBlock& o, Target to) const {
     const std::uint16_t r2 = record(o.get(ActorWord::Stats), kRecRadius);
     if (r2 == 0) return false;
     const int reach = wrap16(r2 + record(self.get(ActorWord::Stats), kRecRadius));
-    if (abs16(wrap16(o.get(ActorWord::Y) - y)) * 2 >= reach) return false;
-    if (abs16(wrap16(o.get(ActorWord::X) - x)) >= reach) return false;
+    if (abs16(wrap16(o.get(ActorWord::Y) - to.y)) * 2 >= reach) return false;
+    if (abs16(wrap16(o.get(ActorWord::X) - to.x)) >= reach) return false;
     if (abs16(wrap16(o.get(ActorWord::Height) - self.get(ActorWord::Height))) >= kHeightReach) return false;
     const std::uint16_t lv = o.get(ActorWord::Level);
-    if (!(lv & 0x40) && (lv ^ level) != 0 && !((lv ^ level) & 0x40)) return false;
+    if (!(lv & 0x40) && (lv ^ to.level) != 0 && !((lv ^ to.level) & 0x40)) return false;
     return abs16(wrap16(o.get(ActorWord::Y) - self.get(ActorWord::Y))) * 2 >= reach ||
            abs16(wrap16(o.get(ActorWord::X) - self.get(ActorWord::X))) >= reach;
 }
@@ -705,7 +705,7 @@ bool FieldActors::actor_free(const ActorBlock& self, int x, int y, std::uint16_t
     if (record(self.get(ActorWord::Stats), kRecRadius) == 0) return true;
     const auto blocked_by = [&](std::uint16_t address) {
         const ActorBlock o = load(address);
-        if (!runs_into(self, o, x, y, level)) return false;
+        if (!runs_into(self, o, {x, y, level})) return false;
         // $8FB4DD: damaging contact only when either side is attacking (+$16 bits 14/15); not implemented.
         if ((self.get(ActorWord::Speed) | o.get(ActorWord::Speed)) & kSpeedDash)
             note("Berührung mit Angriff ($8FB4DD)");
