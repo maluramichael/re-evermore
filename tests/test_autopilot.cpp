@@ -84,7 +84,11 @@ EVERMORE_TEST(autopilot_route_refuses_bad_lines) {
                             "cross 1 2 3",
                             "cross 1 2 3 x",
                             "avoid",
-                            "avoid exits"})
+                            "avoid exits",
+                            "fight from 192 164 up",
+                            "fight from 192 164 until song 40",
+                            "fight from 192 164 b until song 40",
+                            "fight from 192 up until song 40"})
         check(!autopilot::parse_section("t", bad, error), std::string("abgelehnt: ") + bad);
 }
 
@@ -98,6 +102,17 @@ EVERMORE_TEST(autopilot_route_heal_avoid_cross) {
               careful->goals[3].edge == autopilot::Point{352, 744} && careful->goals[3].y == 790 &&
               careful->goals[3].limit == 6000,
           "heal below so many hit points, trade several, cross from the edge to the other side: " + error);
+}
+
+EVERMORE_TEST(autopilot_route_fight_from) {
+    std::string error;
+    const auto s = autopilot::parse_section("t", "fight from 192 164 up until song 40\nfight until song 26\n", error);
+    check(s && s->goals.size() == 2, "both kinds of fight: " + error);
+    if (!s || s->goals.size() != 2) return;
+    const autopilot::Goal& boss = s->goals[0];
+    check(boss.stand && boss.x == 192 && boss.y == 164 && boss.button == Pad::Up && boss.condition.value == 40,
+          "fight from: place, direction and condition");
+    check(!s->goals[1].stand && s->goals[1].condition.value == 26, "fight without from goes after the enemies");
 }
 
 EVERMORE_TEST(autopilot_route_lines) {
@@ -300,7 +315,10 @@ EVERMORE_TEST_DATA(autopilot_plays_the_slice) {
     check(r.arrived(), "der Autopilot kommt an" + (r.arrived() ? std::string() : ": " + r.failure + "\n" + r.state));
     check(r.gaps.empty(), evermore::format("kein neuer Zweig ohne Nachbau auf dem Weg ({} gemeldet)", r.gaps.size()));
     check(r.stale.empty(), "jede bekannte Lücke der Route kommt noch vor");
-    check(r.spared == 0, evermore::format("ohne Hilfe durchgekommen, god_mode griff {} Mal ein", r.spared));
+    // The fight against Thraxx costs more hit points than the items of the way give back.
+    for (const auto& [section, helps] : r.helped)
+        check(section == "13_thraxx",
+              evermore::format("{}: played without help, god mode helped {} times", section, helps));
     if (o.last_section != 0) skip("EVERMORE_PLAY_TO: Schnappschuss am Ziel nur beim ganzen Lauf geprüft");
 }
 

@@ -90,7 +90,7 @@ game/menu_ui.cpp game/menu_ui.h ui/internal_menu.cpp ui/internal_menu.h
   game/game_audio.cpp game/game_audio.h game/sound_sink.h game/volumes.h
   game/game.cpp game/game.h
   game/session.cpp game/session.h
-  autopilot/autopilot.cpp autopilot/autopilot.h autopilot/pilot.cpp autopilot/pilot.h autopilot/pilot_cross.cpp autopilot/pilot_ring.cpp autopilot/pilot_shared.h
+  autopilot/autopilot.cpp autopilot/autopilot.h autopilot/pilot.cpp autopilot/pilot.h autopilot/pilot_cross.cpp autopilot/pilot_stand.cpp autopilot/pilot_ring.cpp autopilot/pilot_shared.h
   autopilot/map_picture.cpp autopilot/map_picture.h autopilot/pathfind.cpp autopilot/pathfind.h autopilot/route.cpp autopilot/route.h autopilot/report.cpp autopilot/report.h
   autopilot/showcase.cpp autopilot/showcase.h autopilot/record.cpp autopilot/record.h
   gfx/ppu_dump.cpp gfx/ppu_dump.h  # Orakel-Abzüge: Tests und -start (game/checkpoint, nur Entwicklung)

@@ -41,7 +41,8 @@ public:
     // Die Auslöser der Karte mit ihren Nummern für goto exit|object, je eine Zeile.
     std::string triggers(const game::Flow& flow) const;
     // Someone in the party has fewer hit points than the heal goal allows, and there is an item left for them.
-    bool needs(const Goal& heal, const game::Flow& flow) const;
+    // in_fight: also while a script runs beside the figure, a boss fight is one.
+    bool needs(const Goal& heal, const game::Flow& flow, bool in_fight) const;
     // Gilt die Bedingung jetzt? (control und frames zählen über mehrere Bilder, siehe drive.)
     bool holds(const Condition& c, const game::Flow& flow) const;
 
@@ -60,6 +61,8 @@ private:
     // A strike at an enemy beside the boy, without a step.
     std::uint16_t hit_in_reach(const ScriptMap& map, std::uint16_t player);
     bool faces_object(const ScriptMap& map) const;
+    // B in this direction reaches a button trigger.
+    bool object_ahead(const ScriptMap& map, std::uint16_t player, Pad direction) const;
     std::optional<std::uint16_t> talk(const game::Flow& flow);
     // goto exit|object: das Ziel aus dem Auslöser der Karte, die erste Zelle mit Weg; false ohne.
     bool aim_at_trigger(const ScriptMap& map, std::uint16_t player);
@@ -80,6 +83,10 @@ private:
     // One of the item of the goal for this figure of the party; empty when it is used and the ring is shut.
     std::optional<std::uint16_t> use_on(const ScriptMap& map, std::uint16_t figure);
     std::optional<std::uint16_t> fight(const game::Flow& flow);
+    // fight from: strike in one direction from the open spot (pilot_stand.cpp).
+    std::uint16_t fight_from(const ScriptMap& map, std::uint16_t player);
+    // The place of the goal while the way into it is open, else in front of what bars it.
+    Point open_spot(const ScriptMap& map, std::uint16_t player);
     // Schusswaffe: auf eine Linie mit dem Gegner; Nahkampf: bei voller Leiste heran, sonst Abstand.
     std::uint16_t shoot(const ScriptMap& map, std::uint16_t player, Point enemy);
     std::uint16_t strike(const ScriptMap& map, std::uint16_t player, std::uint16_t target, Point enemy);

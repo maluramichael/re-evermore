@@ -439,14 +439,20 @@ Buttons Pilot::go(const game::Flow& flow) {
 
 // B would search a pot or gourd instead when the figure is a step too far away ($8FAC35 looks 16 pixels ahead).
 bool Pilot::faces_object(const ScriptMap& map) const {
-    constexpr int kAhead = 16, kUp = 0, kRight = 6, kDown = 8;  // ActorWord::Facing up to kRight looks right
+    constexpr int kUp = 0, kRight = 6, kDown = 8;  // ActorWord::Facing up to kRight looks right
     const std::uint16_t player = peek_u16(map.script().mem, script::kPlayer);
     const int facing = word_of(map, player, ActorWord::Facing);
+    if (facing == kUp || facing == kDown) return object_ahead(map, player, facing == kUp ? Pad::Up : Pad::Down);
+    return object_ahead(map, player, facing <= kRight ? Pad::Right : Pad::Left);
+}
+
+bool Pilot::object_ahead(const ScriptMap& map, std::uint16_t player, Pad direction) const {
+    constexpr int kAhead = 16;
     Point at{word_of(map, player, ActorWord::X), word_of(map, player, ActorWord::Y)};
-    if (facing == kUp || facing == kDown)
-        at.y += facing == kUp ? -kAhead : kAhead;
+    if (direction == Pad::Up || direction == Pad::Down)
+        at.y += direction == Pad::Up ? -kAhead : kAhead;
     else
-        at.x += facing <= kRight ? kAhead : -kAhead;
+        at.x += direction == Pad::Right ? kAhead : -kAhead;
     const std::vector<TriggerArea> areas = map_triggers(map, data_.rom(), TriggerKind::Button);
     return std::any_of(areas.begin(), areas.end(), [at](const TriggerArea& a) { return inside(a, at); });
 }
@@ -480,6 +486,7 @@ Buttons Pilot::fight(const game::Flow& flow) {
     }
     const std::uint16_t player = peek_u16(map->script().mem, script::kPlayer);
     const Point me{word_of(*map, player, ActorWord::X), word_of(*map, player, ActorWord::Y)};
+    if (goal_.stand) return fight_from(*map, player);
     if (home_ == Point{}) home_ = me;
     std::vector<Point> enemies;
     Point nearest;

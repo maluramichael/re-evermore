@@ -187,9 +187,9 @@ std::uint16_t Pilot::patient(const Goal& heal, const game::Flow& flow) const {
     return 0;
 }
 
-bool Pilot::needs(const Goal& heal, const game::Flow& flow) const {
+bool Pilot::needs(const Goal& heal, const game::Flow& flow, bool in_fight) const {
     const ScriptMap* map = map_of(flow.scene());
-    return map && in_control(*map) && patient(heal, flow) != 0;
+    return map && (in_fight ? obeys(*map) : in_control(*map)) && patient(heal, flow) != 0;
 }
 
 Buttons Pilot::heal(const game::Flow& flow) {

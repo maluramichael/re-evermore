@@ -139,7 +139,18 @@ bool lone_condition(const Words& w, Goal& g) {
     return condition(w, 1, g.condition);
 }
 
+bool is_direction(Pad p) {
+    return p == Pad::Up || p == Pad::Down || p == Pad::Left || p == Pad::Right;
+}
+
 bool fight(const Words& w, Goal& g) {
+    if (w.size() > 6 && w[1] == "from") {
+        const auto direction = game::pad_from_name(w[4]);
+        if (!number(w[2], g.x) || !number(w[3], g.y) || !direction || !is_direction(*direction)) return false;
+        g.stand = true;
+        g.button = *direction;
+        return w[5] == "until" && condition(w, 6, g.condition);
+    }
     return w.size() > 2 && w[1] == "until" && condition(w, 2, g.condition);
 }
 

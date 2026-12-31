@@ -42,6 +42,18 @@ inline bool in_control(const ScriptMap& map) {
            mem[script::kBrightness] == script::kFullBrightness;
 }
 
+// The figure of the player obeys the pad, also while a script runs beside it (the loop of a boss fight): no script
+// holds it (State bits 0 and 5), it is not in the middle of a blow or a fall (bit 6) and no script steers it
+// (Attached2).
+inline bool obeys(const ScriptMap& map) {
+    const Bytes mem = map.script().mem;
+    const std::uint16_t player = peek_u16(mem, script::kPlayer);
+    if (player == 0 || map.in_ring() || mem[script::kBrightness] != script::kFullBrightness) return false;
+    constexpr std::uint16_t kHeld = 0x0061, kNotSteered = 0x8000;
+    const auto field = [&](ActorWord w) { return peek_u16(mem, std::size_t{player} + static_cast<std::size_t>(w)); };
+    return !(field(ActorWord::State) & kHeld) && (field(ActorWord::Attached2) & kNotSteered);
+}
+
 inline std::uint16_t word_of(const ScriptMap& map, std::uint16_t figure, ActorWord field) {
     return peek_u16(map.script().mem, static_cast<std::size_t>(figure) + static_cast<std::size_t>(field));
 }

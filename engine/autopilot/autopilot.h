@@ -9,6 +9,7 @@
 #include <filesystem>
 #include <functional>
 #include <string>
+#include <utility>
 #include <vector>
 #include "core/span.h"
 
@@ -50,9 +51,10 @@ struct Result {
     std::vector<std::string> known;  // ebenso, in der Route als bekannt eingetragen (gap)
     std::vector<std::string> stale;  // als bekannt eingetragen, aber nicht mehr gemeldet
     int spared = 0;                  // so oft hat god_mode den Tod verhindert
-    long long frames = 0;            // gespielte Logikbilder
-    double seconds = 0;              // echte Dauer
-    bool stopped = false;            // von außen beendet (Fenster zu, Esc, -quit)
+    std::vector<std::pair<std::string, int>> helped;  // the same per section, only those with help
+    long long frames = 0;                             // gespielte Logikbilder
+    double seconds = 0;                               // echte Dauer
+    bool stopped = false;                             // von außen beendet (Fenster zu, Esc, -quit)
     bool arrived() const { return failure.empty() && !stopped; }
     bool clean() const { return arrived() && gaps.empty() && stale.empty(); }
 };

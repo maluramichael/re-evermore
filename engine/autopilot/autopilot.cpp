@@ -70,9 +70,13 @@ private:
     bool play_sections(const std::vector<Section>& route, std::size_t first, std::size_t end) {
         for (std::size_t i = first; i < end; ++i) {
             const Section& section = route[i];
+            const int spared = game_.flow().report().spared;
             if (!play_section(section)) return false;
-            log(evermore::format("{}: erreicht bei Bild {} ({} gespielt){}", section.name, game_.flow().scene().frame(),
-                                 game_.flow().ticks(), party_hp(game_.flow())));
+            const int helps = game_.flow().report().spared - spared;
+            if (helps != 0) result_.helped.emplace_back(section.name, helps);
+            log(evermore::format("{}: erreicht bei Bild {} ({} gespielt){}{}", section.name,
+                                 game_.flow().scene().frame(), game_.flow().ticks(), party_hp(game_.flow()),
+                                 helps != 0 ? evermore::format(", Hilfen {}", helps) : std::string()));
         }
         return true;
     }
@@ -139,7 +143,7 @@ private:
     bool heal_first(const Goal& goal) {
         const bool on_the_way =
             goal.verb == Verb::Walk || goal.verb == Verb::Goto || goal.verb == Verb::Cross || goal.verb == Verb::Fight;
-        if (!healing_ || !on_the_way || !medic_.needs(*healing_, game_.flow())) return true;
+        if (!healing_ || !on_the_way || !medic_.needs(*healing_, game_.flow(), goal.stand)) return true;
         medic_.begin(*healing_);
         return drive(medic_, *healing_);
     }

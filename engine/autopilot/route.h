@@ -32,6 +32,9 @@
 //   avoid triggers                    from here to the end of the section goto goes around exits, scenes and quicksand
 //                                     (step triggers) as long as there is another way
 //   fight until <bedingung>           gegen die stehenden Gegner der Karte kämpfen, bis die Bedingung gilt
+//   fight from <x> <y> <direction> until <condition>
+//                                     a boss that stands: go to this place, or as near as the way into it is open, and
+//                                     strike in the direction again and again, also while a script runs
 //   expect <bedingung>                muss jetzt gelten
 //   only <bedingung>                  gilt sie jetzt nicht, entfällt der Rest des Abschnitts (Verzweigung der
 //   Geschichte) shot <name>                       Bild an dieser Wegmarke mapshot <name>                    Bild der
@@ -102,8 +105,9 @@ struct Goal {
     int figure = -1;      // goto figure, talk: Nummer des Figurenblocks, -1 ohne
     bool facing = false;  // goto figure: davor angekommen und zu ihr gedreht
     bool x_first = true;
+    bool stand = false;                                      // fight from: x, y the place, button the direction
     bool until = false;                                      // walk ... until: die Bedingung beendet das Laufen
-    Pad button = Pad::B;                                     // press
+    Pad button = Pad::B;                                     // press, fight from
     Condition condition;                                     // wait, press, fight, expect, walk ... until
     menu::RingCommand entry = menu::RingCommand::BoyStatus;  // ring
     int limit = kDefaultLimit;
