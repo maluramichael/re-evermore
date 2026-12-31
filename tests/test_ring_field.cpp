@@ -30,6 +30,7 @@
 #include "scene/actors.h"
 #include "scene/charge_glow.h"
 #include "scene/field_ring.h"
+#include "scene/formula.h"
 #include "script/memory.h"
 #include "script/vm.h"
 #include "support.h"
@@ -721,7 +722,6 @@ namespace {
 
 // docs/slice/ringmenue.md, "Casting a formula".
 constexpr std::uint16_t kWax = 0, kOil = 4, kFlash = 0x1E;
-constexpr std::size_t kUsed = 0x2FDE;              // ingredients used so far
 constexpr std::size_t kFirstSpellScript = 0x3578;  // script word of the first slot of the second list
 
 struct Pouch {
@@ -759,7 +759,8 @@ EVERMORE_TEST_DATA(ring_formula_flash_uses_its_ingredients) {
     const int before = target != 0 ? r.hp(target) : 0;
     r.tap(Pad::B);
     check(!r.ring().active() && pouch_of(r) == "1 Wax, 3 Oil", "ring closed, one Wax and two Oil: " + pouch_of(r));
-    check(r.byte(kUsed + kWax) - d.wram[kUsed + kWax] == 1 && r.byte(kUsed + kOil) - d.wram[kUsed + kOil] == 2,
+    check(r.byte(kIngredientsUsed + kWax) - d.wram[kIngredientsUsed + kWax] == 1 &&
+              r.byte(kIngredientsUsed + kOil) - d.wram[kIngredientsUsed + kOil] == 2,
           "and counted as used");
     check(r.run->word(kFormulaLevels + kFlash) == 1 && r.run->word(kFormulaPractice + kFlash) == 0,
           "95 and 10 percent are the next level");

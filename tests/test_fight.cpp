@@ -557,7 +557,7 @@ EVERMORE_TEST_DATA(fight_spell_damage) {
     const SpriteRom rom(image);
     const combat::CombatRom tables(image);
     std::vector<std::uint8_t> wram(script::kWramSize);
-    constexpr std::uint16_t kRecord = 0x0A26, kEnemy = 0x3DE5;
+    constexpr std::uint16_t kRecord = 0x1000, kEnemy = actors::kNpcFirst;  // the record: any place in the RAM
     const auto on = [](std::uint16_t figure, ActorWord word) { return figure + static_cast<std::size_t>(word); };
     write_u16(wram, on(kBoy, ActorWord::Stats), kRecord);
     write_u16(wram, kRecord + 0x1D, 5);

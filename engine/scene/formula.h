@@ -20,12 +20,18 @@ struct FormulaUse {
 // Nothing for a formula that is not built.
 std::optional<FormulaUse> formula_use(std::uint16_t formula);
 
+inline constexpr std::uint16_t kIngredientsUsed = 0x2FDE;  // a byte per ingredient, counted since the start of the game
+
 // Practice of every formula in WRAM, a word at + formula: its level from 0 to 9 and the way to the next one in percent.
 inline constexpr std::uint16_t kFormulaLevels = 0x2F98, kFormulaPractice = 0x2F52;
 
 // $8E8945: takes the ingredients (cost) and starts the effect at every target, each in a slot of its own. Whether there
 // are ingredients (menu::formula_uses) and a free slot (free_spell_slot) is asked before the target is chosen.
-void cast_formula(script::Vm& vm, ActorEngine& actors, const FormulaUse& use, const menu::FormulaCost& cost,
-                  std::uint16_t caster, const std::vector<std::uint16_t>& targets);
+struct FormulaCast {
+    menu::FormulaCost cost;
+    std::uint16_t caster = 0;
+    std::vector<std::uint16_t> targets;
+};
+void cast_formula(script::Vm& vm, ActorEngine& actors, const FormulaUse& use, const FormulaCast& cast);
 
 }  // namespace evermore

@@ -61,19 +61,18 @@ void clear_balls(evermore::span<std::uint8_t> wram) {
     for (std::uint16_t c = kFirst; c < kEnd; c = u16(c + kSize)) write_u16(wram, c + kUsed, 0);
 }
 
-bool launch_ball(Vm& vm, const SpriteRom& rom, ActorBlock& slot, const BallLaunch& launch, std::uint16_t caster,
-                 std::uint16_t target) {
+bool launch_ball(Vm& vm, const SpriteRom& rom, ActorBlock& slot, const BallLaunch& launch) {
     std::uint16_t controller = kFirst;
     while (controller < kEnd && (vm.r16(u16(controller + kUsed)) & 1)) controller = u16(controller + kSize);
     if (controller >= kEnd) return false;
 
     const std::uint16_t swing = wrap16(((vm.rand(false) & 0xFF) ^ 0x80) - 0x80);  // the low byte with its sign
     slot.set_word(kSpeed, launch.speed);
-    slot.set_word(kX, vm.r16(u16(caster + w(ActorWord::X))));
-    slot.set_word(kY, vm.r16(u16(caster + w(ActorWord::Y))));
+    slot.set_word(kX, vm.r16(u16(launch.caster + w(ActorWord::X))));
+    slot.set_word(kY, vm.r16(u16(launch.caster + w(ActorWord::Y))));
     slot.set_word(kSwing, swing);
-    slot.set_word(
-        kAim, direction_to(rom, slot, vm.r16(u16(target + w(ActorWord::X))), vm.r16(u16(target + w(ActorWord::Y)))));
+    slot.set_word(kAim, direction_to(rom, slot, vm.r16(u16(launch.target + w(ActorWord::X))),
+                                     vm.r16(u16(launch.target + w(ActorWord::Y)))));
     slot.set_word(kDirection, u16(swing + slot.word(kAim)));
     slot.set_word(kController, controller);
 

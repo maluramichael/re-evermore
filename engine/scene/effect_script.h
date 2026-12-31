@@ -49,8 +49,10 @@ void start_item_effect(script::Vm& vm, const ItemUse& use, std::uint16_t caster,
 std::uint16_t free_spell_slot(Bytes wram);
 // $8E8976: starts the script at a byte offset of the script table once per target, each in a slot of the second list.
 // Targets that find no free slot join the first one. The caller has checked that there is a free slot.
-void start_spell_effects(script::Vm& vm, std::uint16_t script, std::uint16_t caster,
-                         const std::vector<std::uint16_t>& targets, std::uint16_t strength);
+struct SpellEffect {
+    std::uint16_t script = 0, caster = 0, strength = 0;
+};
+void start_spell_effects(script::Vm& vm, const SpellEffect& spell, const std::vector<std::uint16_t>& targets);
 
 // What one pass of the effects asks of the scene.
 struct EffectScriptTick {

@@ -53,10 +53,10 @@ Sent sent(std::uint16_t tail, std::uint16_t ring, Send send) {
     return out;
 }
 
-void expect(const Sent& got, const std::string& text, std::uint32_t pointer, std::uint16_t tail, std::uint16_t next) {
-    check(got.text == text && got.pointer == pointer && got.tail == tail && got.next == next,
+void expect(const Sent& got, const Sent& want) {
+    check(got.text == want.text && got.pointer == want.pointer && got.tail == want.tail && got.next == want.next,
           evermore::format("\"{}\" at ${:06X}, tail {:02X}, next ${:04X} (original: \"{}\")", got.text, got.pointer,
-                           got.tail, got.next, text));
+                           got.tail, got.next, want.text));
 }
 
 // One throw of tools/oracle/rom_run.py: record, facing, aimed at; speed per axis, passes, highest point, last
@@ -155,23 +155,24 @@ EVERMORE_TEST_DATA(built_messages_match_original_code) {
     for (std::size_t i = 0; i < kWeapons.size(); ++i)
         expect(
             sent(0, 0x3074, [&](auto& w) { weapon_level_message(w, rom, static_cast<std::uint16_t>(2 * i + 2), 2); }),
-            std::string(kWeapons[i]) + " is now level 2", 0x7E3074, 3, 0x30B4);
+            {std::string(kWeapons[i]) + " is now level 2", 0x7E3074, 3, 0x30B4});
     // The last entry of the queue and the last buffer: both start again.
-    expect(sent(0x18, 0x3234, [&](auto& w) { dog_attack_message(w, rom, 3); }), "Dog attack now level 3", 0x7E3234, 0,
-           0x3074);
+    expect(sent(0x18, 0x3234, [&](auto& w) { dog_attack_message(w, rom, 3); }),
+           {"Dog attack now level 3", 0x7E3234, 0, 0x3074});
     constexpr std::array<const char*, 4> kCurrencies = {"talons", "jewels", "gold pieces", "credits"};
     for (std::size_t i = 0; i < kCurrencies.size(); ++i)
         expect(sent(0, 0x3074, [&](auto& w) { money_message(w, rom, 12345, static_cast<std::uint8_t>(3 * i)); }),
-               std::string("Received 12,345 ") + kCurrencies[i], 0x7E3074, 3, 0x30B4);
+               {std::string("Received 12,345 ") + kCurrencies[i], 0x7E3074, 3, 0x30B4});
     expect(sent(0, 0x3074, [&](auto& w) { party_level_message(w, rom, combat::PartyMember::Boy, 12); }),
-           "Boy1 reaches level 12", 0x7E3074, 3, 0x30B4);
+           {"Boy1 reaches level 12", 0x7E3074, 3, 0x30B4});
     expect(sent(0, 0x3074, [&](auto& w) { party_level_message(w, rom, combat::PartyMember::Dog, 99); }),
-           "Dog2 reaches level 99", 0x7E3074, 3, 0x30B4);
+           {"Dog2 reaches level 99", 0x7E3074, 3, 0x30B4});
     // The first message of a formula's new level is empty, the queue starts again for it ($91CC89).
-    expect(sent(3, 0x3074, [&](auto& w) { formula_level_message(w, rom, 0x1E, 1); }), "Flash now level 1", 0x7E3074, 6,
-           0x30B4);
+    expect(sent(3, 0x3074, [&](auto& w) { formula_level_message(w, rom, 0x1E, 1); }),
+           {"Flash now level 1", 0x7E3074, 6, 0x30B4});
     // An unset pointer (a save state of an older version) must not write into the direct page.
-    expect(sent(0, 0, [&](auto& w) { dog_attack_message(w, rom, 1); }), "Dog attack now level 1", 0x7E3074, 3, 0x30B4);
+    expect(sent(0, 0, [&](auto& w) { dog_attack_message(w, rom, 1); }),
+           {"Dog attack now level 1", 0x7E3074, 3, 0x30B4});
 }
 
 EVERMORE_TEST_DATA(thrown_projectiles_match_original_code) {

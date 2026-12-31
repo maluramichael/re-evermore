@@ -17,7 +17,6 @@ constexpr std::uint16_t kFirstBuffer = 0x3074, kBufferSize = 0x40, kBuffersEnd =
 constexpr std::uint32_t kTextBank = 0xC50000;
 constexpr std::uint32_t kDogAttackText = 0xC51DC3, kWeaponLevelText = 0xC51DD9, kReachesText = 0xC51DE8;
 constexpr std::uint32_t kReceivedText = 0xC51E04, kFormulaLevelText = 0xC51DF8;
-constexpr std::uint32_t kFormulaNames = 0xC5036F;
 constexpr std::uint32_t kEmptyText = 0xC5074E;
 constexpr std::uint32_t kCurrencyNames = 0x8F86DA;  // a 24 bit pointer each
 constexpr std::uint8_t kLastCurrency = 9;

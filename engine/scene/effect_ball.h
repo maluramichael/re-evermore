@@ -14,6 +14,7 @@
 namespace evermore {
 
 struct BallLaunch {
+    std::uint16_t caster = 0, target = 0;  // figures; it starts at the feet of the caster
     std::uint16_t speed = 0;
     // How strongly the angle itself and the sum of all angles so far push back.
     std::uint16_t angle_gain = 0, sum_gain = 0;
@@ -21,9 +22,8 @@ struct BallLaunch {
 
 // Every controller free, for a new map.
 void clear_balls(evermore::span<std::uint8_t> wram);
-// The ball starts at the feet of caster, for the figure target. False without a free controller.
-bool launch_ball(script::Vm& vm, const SpriteRom& rom, ActorBlock& slot, const BallLaunch& launch, std::uint16_t caster,
-                 std::uint16_t target);
+// False without a free controller.
+bool launch_ball(script::Vm& vm, const SpriteRom& rom, ActorBlock& slot, const BallLaunch& launch);
 // One pass of its flight.
 void steer_ball(script::Vm& vm, const SpriteRom& rom, ActorBlock& slot, std::uint16_t target);
 bool ball_arrived(const script::Vm& vm, const ActorBlock& slot, std::uint16_t target);

@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 
+#include "core/item_tables.h"
 #include "menu/ring_lists.h"
 #include "scene/load_menu.h"
 #include "scene/page.h"
@@ -11,7 +12,7 @@ namespace evermore {
 namespace {
 
 constexpr std::uint32_t kSetupTitle = 0xC520ED;
-constexpr std::uint32_t kFormulaName = 0xC5036F, kDescription = 0xC503B7;        // Wort je Formel: Text in Bank $C5
+constexpr std::uint32_t kDescription = 0xC503B7;                                 // Wort je Formel: Text in Bank $C5
 constexpr std::uint32_t kAnimation = 0xC503FF, kPaletteRow = 0xC5048B;           // Wort je Formel: Ringsymbol
 constexpr std::uint32_t kKnownAddress = 0xC502A1, kKnownMask = 0xC502E7;         // Wort je Formel: Merker "gelernt"
 constexpr std::uint32_t kIngredientSprite = 0xC5032D, kSymbolPlaces = 0x8DBBD9;  // 3 Byte je Zutat; x, y je Symbol
@@ -133,7 +134,7 @@ private:
         if (std::find(slots.begin(), slots.end(), formula) == slots.end()) w.flags |= kTextColor3;
         w.x = 0;
         w.y = kFirstText + kRowHeight * r;
-        page_print_rom(c, w, rom_word(c, kFormulaName + formula));
+        page_print_rom(c, w, rom_word(c, kFormulaNames + formula));
         int x = kFirstAmount;  // die Schleife setzt dafür eigene Tabstopps (E:2000 = 104, 136)
         for (const std::uint8_t amount : c.tables.formula_cost(formula).amount) {
             w.x = x;

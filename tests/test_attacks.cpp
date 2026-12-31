@@ -310,6 +310,23 @@ bool load_entry(const Source& from, std::vector<std::uint8_t>& wram, PpuState& b
     return test::read_file(file, wram) && wram.size() == script::kWramSize;
 }
 
+// One pass with the keys of the recording, together with the ring if it opens one: the pass counter stands still there,
+// so its keys come frame by frame. False when the ring outlasts the recording.
+bool step_pass(test::ProbeRun& run, test::Recording& rec) {
+    int ring_frame = 0;
+    for (;;) {
+        const std::uint16_t before = run.tick();
+        const bool in_ring = run.stage().script_map()->in_ring();
+        if (in_ring && ring_frame == 0) ring_frame = rec.first.at(before);
+        run.step(in_ring ? rec.trace.held[++ring_frame] : run.keys());
+        if (in_ring && run.tick() == before) {
+            if (rec.trace.row(ring_frame) == nullptr) return false;
+            continue;
+        }
+        if (!run.stage().script_map()->in_ring()) return true;  // else the original goes on in this pass afterwards
+    }
+}
+
 void run_case(const std::string& rom_dir, const Case& c, const Source& from) {
     auto rom = test::load_europe_rom(rom_dir);
     if (rom.empty()) return skip("keine Europa-ROM unter " + rom_dir);
@@ -327,22 +344,12 @@ void run_case(const std::string& rom_dir, const Case& c, const Source& from) {
     std::vector<int> sounds;
     std::size_t heard = run.stage().sounds().size();
     const std::uint16_t end = rec.tick_of.rbegin()->second;
-    int ring_frame = 0;  // the frame of the original while the ring is open: the pass counter stands still there
     // Der letzte Durchlauf des Mitschnitts kann unvollständig sein.
     while (run.tick() + 1 < end) {
-        const std::uint16_t before = run.tick();
-        const bool in_ring = run.stage().script_map()->in_ring();
-        if (!in_ring) ring_frame = 0;
-        if (in_ring && ring_frame == 0) ring_frame = rec.first.at(before);
-        run.step(in_ring ? rec.trace.held[++ring_frame] : run.keys());
+        if (!step_pass(run, rec)) return check(false, c.name + ": the ring never closes");
         const evermore::span<const SoundCommand> all = run.stage().sounds();
         for (; heard < all.size(); ++heard)
             if (all[heard].cmd == 0x04) sounds.push_back(all[heard].p0);
-        if (in_ring && run.tick() == before) {
-            if (rec.trace.row(ring_frame) == nullptr) return check(false, c.name + ": the ring never closes");
-            continue;
-        }
-        if (run.stage().script_map()->in_ring()) continue;  // the original goes on in this pass when the ring is closed
         compare.add(run);
         compare.add_colors(run, rec);
         if (!run.stage().report().halt.empty()) break;

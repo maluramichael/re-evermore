@@ -31,7 +31,6 @@
 #include "scene/field_target.h"
 #include "scene/flight.h"
 #include "scene/flight_snes.h"
-#include "scene/formula.h"
 #include "scene/game_over.h"
 #include "scene/game_over_snes.h"
 #include "scene/leave_fade.h"
@@ -253,16 +252,13 @@ private:
     TextScreen text_;                // Textfenster der Skripte; writer, choice and rolling belong to its main window
     std::optional<FieldRing> ring_;  // nur mit Spielerfigur
     RingSnes ring_out_;
-    std::optional<FieldTarget> target_;  // Zielwahl, solange der Ring dafür ruht
-    // What target_ is chosen for; without both for the Targeting entry.
-    std::optional<ItemUse> item_;
-    std::optional<FormulaUse> formula_;
-    std::vector<ShotSprite> effect_sprites_;  // of the last pass
-    std::optional<FieldPage> page_;           // Statusseite nach dem Ring
-    std::optional<PageSnes> page_out_;        // mit ring_ gesetzt
-    // Ring, der auf das Bild wartet, in dem eine laufende Meldung zugeht ($8CC906).
-    std::optional<menu::RingOwner> ring_after_message_;
-    bool ring_window_closing_ = false;  // das Titelfenster geht mit dem nächsten Bild aus der Tilemap
+    std::optional<FieldTarget> target_;                  // Zielwahl, solange der Ring dafür ruht
+    std::function<void(ScriptMap&)> on_target_;          // what the choice of target_ starts
+    std::vector<ShotSprite> effect_sprites_;             // of the last pass
+    std::optional<FieldPage> page_;                      // Statusseite nach dem Ring
+    std::optional<PageSnes> page_out_;                   // mit ring_ gesetzt
+    std::optional<menu::RingOwner> ring_after_message_;  // waits for the frame that closes a message ($8CC906)
+    bool ring_window_closing_ = false;                   // das Titelfenster geht mit dem nächsten Bild aus der Tilemap
     RoomLookup rooms_;
     const Room* room_ = nullptr;
     std::optional<Field> field_;

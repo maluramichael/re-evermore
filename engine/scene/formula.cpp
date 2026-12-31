@@ -17,7 +17,6 @@ constexpr std::uint16_t kManyEnemies = 0x2010;  // enemies, one or up to three a
 constexpr std::uint16_t kCastingAnimation = 0x477E;
 constexpr std::uint16_t kStateNoControl = 0x0040;
 
-constexpr std::uint16_t kIngredientsUsed = 0x2FDE;  // a byte per ingredient, counted since the start of the game
 constexpr std::uint32_t kPracticePerCast = 0xC50202, kLevelFactors = 0xC5020B;  // a byte per level
 constexpr std::uint32_t kFormulaPower = 0xC504D1;
 constexpr std::uint16_t kFullPractice = 100, kLevels = 10;
@@ -63,15 +62,14 @@ std::optional<FormulaUse> formula_use(std::uint16_t formula) {
     return FormulaUse{kFlash, kManyEnemies, kFlashScript};
 }
 
-void cast_formula(Vm& vm, ActorEngine& actors, const FormulaUse& use, const menu::FormulaCost& cost,
-                  std::uint16_t caster, const std::vector<std::uint16_t>& targets) {
-    const std::uint16_t strength = draw_strength(vm, use.formula, targets.size());
+void cast_formula(Vm& vm, ActorEngine& actors, const FormulaUse& use, const FormulaCast& cast) {
+    const std::uint16_t strength = draw_strength(vm, use.formula, cast.targets.size());
     practise(vm, actors, use.formula);
-    take_ingredients(vm, cost);
-    vm.w16(u16(caster + w(ActorWord::Behaviour)), 0);  // $91CDD1
-    vm.w16(u16(caster + w(ActorWord::State)), vm.r16(u16(caster + w(ActorWord::State))) | kStateNoControl);
-    actors.set_animation(vm, caster, kCastingAnimation);
-    start_spell_effects(vm, use.script, caster, targets, strength);
+    take_ingredients(vm, cast.cost);
+    vm.w16(u16(cast.caster + w(ActorWord::Behaviour)), 0);  // $91CDD1
+    vm.w16(u16(cast.caster + w(ActorWord::State)), vm.r16(u16(cast.caster + w(ActorWord::State))) | kStateNoControl);
+    actors.set_animation(vm, cast.caster, kCastingAnimation);
+    start_spell_effects(vm, {use.script, cast.caster, strength}, cast.targets);
 }
 
 }  // namespace evermore

@@ -359,14 +359,13 @@ void SlotRun::show_animation(std::uint16_t entry) {
 
 // $919A94
 bool SlotRun::start_ball() {
-    const BallLaunch launch{operand(1), operand(3), operand(2)};
+    const BallLaunch launch{get(kCaster), get(kList), operand(1), operand(3), operand(2)};
     if (operand(4) != 0) return stop("a ball whose angle is steered by its change ($919A94)"), false;
     set(kBallTime, kNoTime);
     show_animation(operand(5));
     next(5);
     ActorBlock b = block();
-    if (!launch_ball(vm_, actors_.rom(), b, launch, get(kCaster), get(kList)))
-        return stop("no free controller for a ball ($8EDF85)"), false;
+    if (!launch_ball(vm_, actors_.rom(), b, launch)) return stop("no free controller for a ball ($8EDF85)"), false;
     store(b);
     return false;
 }
@@ -655,13 +654,12 @@ std::uint16_t free_spell_slot(Bytes wram) {
     return first_free(wram, kSpellSlots);
 }
 
-void start_spell_effects(Vm& vm, std::uint16_t script, std::uint16_t caster, const std::vector<std::uint16_t>& targets,
-                         std::uint16_t strength) {
+void start_spell_effects(Vm& vm, const SpellEffect& spell, const std::vector<std::uint16_t>& targets) {
     const std::uint16_t first = free_spell_slot(vm.mem);
     std::uint16_t end = u16(first + kList);
     for (const std::uint16_t target : targets) {
         if (const std::uint16_t slot = free_spell_slot(vm.mem); slot != 0) {
-            start_effect(vm, slot, {script, caster, target, strength});
+            start_effect(vm, slot, {spell.script, spell.caster, target, spell.strength});
             if (slot == first) end = u16(end + 2);
         } else if (end < first + kListEnd - 2) {
             vm.w16(end, target);
