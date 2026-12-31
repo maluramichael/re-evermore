@@ -16,6 +16,8 @@ You need your own ROM of the game. The engine recognizes all six retail releases
 
 The launcher remembers settings in `launcher.ini` beside the program (keys and the menu key in `evermore.ini`, where the game reads them). The save file (`-sram`) is on the Game page and is remembered too. Values an older launcher stored for switches it no longer offers (a map to open, a checkpoint, a save slot and so on) stay in the file and start nothing.
 
+The names are the same as in our other rebuilds. In `evermore.ini`: `[display] window = windowed|borderless|fullscreen` (`fullscreen` is the exclusive mode) and `[keys] menu_key`. In `launcher.ini` `[launcher]`: `skip_intro`, `cheats` and `integer_scale` (`0` or `1`), `borders = blur|black`, `renderer = auto|gdi`. Names of earlier releases (`mode`, `menu`, `integer`, numbers for borders and renderer) are still read; the game or the launcher writes the new ones.
+
 ## Where your files are
 
 Everything lies beside the program, so a folder you copy elsewhere is a whole installation. Nothing is written to the registry by the game or the launcher.
@@ -42,7 +44,7 @@ German, French or Spanish: put that release's ROM into the same folder as the Eu
 
 Arrows = D-pad, W = X, A = Y, S = B, D = A, Q/E = L/R, Enter = Start, Backspace = Select (changeable in the launcher or `evermore.ini`).
 
-F1 overlay, P pause, Tab fast forward, + and - speed, F5 save and F9 load into the selected slot (1 to 9). Esc or F10 (changeable: `[keys] menu` in `evermore.ini`, `-menukey`, launcher page Controls) opens the internal menu: a small panel with tabs (Saves with the nine slots and preview pictures, Graphics, Sound, Controls, Language, and with cheats on Cheats and Developer). Settings apply at once, except Skip the intro and Logic rate on the tab Game: they apply from the next start with the launcher. Ctrl+F11 switches the performance display (frames per second and frame time): small, detailed, off. It is off by default; level and corner are also on the Graphics tab, in the launcher (page Picture) and in `evermore.ini` (`[display] performance_display = off|small|detailed`, `performance_corner = top_left|top_right|bottom_left|bottom_right`). It is drawn on the window only, never into screenshots or recordings.
+F1 overlay, P pause, Tab fast forward, + and - speed, F5 save and F9 load into the selected slot (1 to 9). Esc or F10 (changeable: `[keys] menu_key` in `evermore.ini`, `-menukey`, launcher page Controls) opens the internal menu: a small panel with tabs (Saves with the nine slots and preview pictures, Graphics, Sound, Controls, Language, and with cheats on Cheats and Developer). Settings apply at once, except Skip the intro and Logic rate on the tab Game: they apply from the next start with the launcher. Ctrl+F11 switches the performance display (frames per second and frame time): small, detailed, off. It is off by default; level and corner are also on the Graphics tab, in the launcher (page Picture) and in `evermore.ini` (`[display] performance_display = off|small|detailed`, `performance_corner = top_left|top_right|bottom_left|bottom_right`). It is drawn on the window only, never into screenshots or recordings.
 
 Volume: Master, Music and Effects, 0 to 100 in steps of 5, on the tab Sound (heard at once), on the launcher's page Sound and in `evermore.ini` (`[sound] master_volume`, `music_volume`, `sfx_volume`). Master scales the other two. `-mastervolume`, `-musicvolume` and `-sfxvolume <0..100>` set them for one start. Videos (`-showcase-record`) and watched autopilot runs ignore them.
 

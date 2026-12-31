@@ -9,7 +9,7 @@
 //   [keys]
 //   b=K,Space
 //   start=Enter
-//   menu=F10
+//   menu_key=F10
 #include "platform/os.h"
 
 #include <array>
@@ -41,7 +41,7 @@ public:
     // (die Belegung bleibt dann unverändert).
     bool bind(Pad pad, std::string_view list, std::string& error);
     const std::vector<int>& keys(Pad pad) const;
-    // Taste des internen Menüs (debug/debug_keys.h), in der ini [keys] menu=F10; -menukey geht vor.
+    // Taste des internen Menüs (debug/debug_keys.h), in der ini [keys] menu_key=F10; -menukey geht vor.
     int menu() const { return menu_; }
     void set_menu(int vk) { menu_ = vk; }
     // Pad-Bits aus dem Tastenzustand.

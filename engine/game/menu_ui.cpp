@@ -12,6 +12,7 @@
 #include "game/input.h"
 #include "gfx/room_ppu.h"
 #include "platform/settings_file.h"
+#include "re/settings_keys.h"
 
 namespace evermore::game {
 namespace {
@@ -236,10 +237,10 @@ void MenuUi::apply(const char* id) {
         last_[id] = m.value(id);
     } else if (key == "borders") {
         window_.set_border(v == 1 ? BorderMode::Black : BorderMode::Blur);
-        write_launcher(start_.exe_dir, "borders", v);
+        write_launcher(start_.exe_dir, re::settings::kBordersKey, re::settings::kBordersValues[v]);
     } else if (key == "integer_scale") {
         window_.set_integer_scale(v != 0);
-        write_launcher(start_.exe_dir, "integer", v);
+        write_launcher(start_.exe_dir, re::settings::kIntegerScaleKey, v);
     } else if (key == "widescreen") {
         wide_ = v != 0;
         write_launcher(start_.exe_dir, "widescreen", v);

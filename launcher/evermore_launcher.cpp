@@ -70,16 +70,21 @@ Control& setting(Model& model, Kind kind, const Stored& at) {
     return model.add(at.page, kind, at.name, at.label).stored("own", "launcher", at.key).as_switch(at.name);
 }
 
-// An on/off switch of the engine, stored in launcher.ini.
+// An on/off switch of the engine.
+Control& flag(Control& c, const char* name) {
+    return c.as_flag({name, "on"}, {name, "off"});
+}
+
+// A setting only this game has, stored in launcher.ini.
 Control& flag(Model& model, const Stored& at, const char* value) {
     Control& c = model.add(at.page, Kind::Check, at.name, at.label);
     c.stored("own", "launcher", at.key);
-    return c.with_default(value).as_flag({at.name, "on"}, {at.name, "off"});
+    return flag(c.with_default(value), at.name);
 }
 
 void add_game_page(Model& model) {
     add_standard_page(model, "game");
-    flag(model, {"game", "-skipintro", "Skip the intro", "skip_intro"}, "1").with_help("Logos, opening and prologue.");
+    flag(add_skip_intro(model, "own", "launcher"), "-skipintro").with_help("Logos, opening and prologue.");
     setting(model, Kind::Choice, {"game", "-lang", "Game language", "language"})
         .with_choices({{"english", "English"}, {"german", "Deutsch"}, {"french", "Français"}, {"spanish", "Español"}})
         .with_default("english")
@@ -87,7 +92,7 @@ void add_game_page(Model& model) {
     setting(model, Kind::Choice, {"game", "-hz", "Logic rate", "hz"})
         .with_choices({{"0", "60 Hz", "60"}, {"1", "50 Hz (like the European original)", "50"}})
         .with_default("0");
-    flag(model, {"game", "-cheats", "Cheats", "cheats"}, "0")
+    flag(add_cheats(model, "own", "launcher"), "-cheats")
         .with_help("F10 then has the tabs Cheats (teleport into any map) and Developer.");
     Control& sram = setting(model, Kind::Path, {"game", "-sram", "Save file (.srm)", "sram"});
     sram.path_kind = PathKind::OpenFile;
@@ -96,20 +101,15 @@ void add_game_page(Model& model) {
 
 void add_picture_page(Model& model) {
     add_standard_page(model, "picture");
-    Control& mode = setting(model, Kind::Choice, {"picture", "-mode", "Display mode", "mode"})
-                        .with_choices({{"0", "As last used"},
-                                       {"1", "Window", "window"},
-                                       {"2", "Borderless fullscreen", "borderless"},
-                                       {"3", "Exclusive fullscreen", "exclusive"}})
-                        .with_default("0");
-    mode.arg.none = "0";
-    setting(model, Kind::Choice, {"picture", "-renderer", "Renderer", "renderer"})
-        .with_choices({{"0", "Automatic (Direct3D 9)", "auto"}, {"1", "Software (GDI)", "gdi"}})
-        .with_default("0");
-    setting(model, Kind::Choice, {"picture", "-borders", "Borders around the picture", "borders"})
-        .with_choices({{"0", "Blurred picture", "blur"}, {"1", "Black", "black"}})
-        .with_default("0");
-    flag(model, {"picture", "-integer", "Whole-number scaling", "integer"}, "1");
+    // evermore.ini [display] window, the key the game writes when it ends.
+    Control& window = add_window_mode(model, "game", "display", true, re::settings::kWindowValues[0])
+                          .formerly("display", "mode", {{"window", "windowed"}, {"exclusive", "fullscreen"}})
+                          .as_switch("-mode");
+    for (Choice& choice : window.choices)  // the words of the command line
+        choice.arg = choice.value == "windowed" ? "window" : choice.value == "fullscreen" ? "exclusive" : "";
+    add_renderer(model, "own", "launcher", {"auto", "gdi"}).as_switch("-renderer");
+    add_borders(model, "own", "launcher").as_switch("-borders");
+    flag(add_integer_scale(model, "own", "launcher", true).formerly("launcher", "integer"), "-integer");
     flag(model, {"picture", "-wide", "Widescreen", "widescreen"}, "1").with_help("Shows more of the map at the sides.");
     setting(model, Kind::Choice, {"picture", "-hud", "HUD position", "hud"})
         .with_choices({{"0", "At the window edges", "edges"}, {"1", "In the middle", "center"}})
@@ -148,10 +148,10 @@ void add_controls_page(Model& model) {
         c.with_default(keys);
     }
     // One setting with the internal menu of the game, which writes the same key.
-    Control& menu = model.add("controls", Kind::Keys, "-menukey", "Internal menu");
-    menu.stored("game", "keys", "menu").as_switch("-menukey").with_default(game::key_name(debug::kDefaultMenuKey));
+    Control& menu = add_menu_key(model, "game", "keys", game::key_name(debug::kDefaultMenuKey))
+                        .formerly("keys", "menu")
+                        .as_switch("-menukey");
     menu.key_names = names;
-    menu.max_keys = 1;
     menu.in_group("Shortcuts");
     model.add("controls", Kind::Message, "shortcuts", "Fixed")
         .in_group("Shortcuts")
@@ -234,11 +234,26 @@ FolderState Launcher::check_folder(const std::string& file) {
 
 std::optional<std::string> Launcher::read_value(const Control& control, const IniFile& ini, const IniRef& ref) {
     std::optional<std::string> value = ini.get(ref.section, ref.key);
-    // Earlier launchers kept the menu key in launcher.ini; evermore.ini, written by the game, wins.
-    if (control.id == "-menukey" && !value && !background()) {
+    // Under the old names two settings of evermore.ini could also stand in launcher.ini.
+    if (!background() && (ref.key == "mode" || (ref.key == "menu" && !value))) {
         IniFile before(true);
-        if (before.load(join_path(dir(), "launcher.ini"))) value = before.get("launcher", "menu_key");
+        if (before.load(join_path(dir(), "launcher.ini"))) {
+            if (ref.key == "menu") {
+                value = before.get("launcher", "menu_key");  // earlier launchers; the game's own file wins
+            } else {
+                // "0" was "as last used". A chosen mode was passed on every start and so beat evermore.ini.
+                const std::string mode = before.get("launcher", "mode").value_or("0");
+                if (mode == "1") value = "window";
+                if (mode == "2") value = "borderless";
+                if (mode == "3") value = "exclusive";
+            }
+        }
     }
+    // Earlier releases stored the number of the choice.
+    if (value && control.id == re::settings::kBordersKey)
+        value = *value == "0" ? "blur" : *value == "1" ? "black" : *value;
+    if (value && control.id == re::settings::kRendererKey)
+        value = *value == "0" ? "auto" : *value == "1" ? "gdi" : *value;
     return value && value->empty() ? std::nullopt : value;
 }
 

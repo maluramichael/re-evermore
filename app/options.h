@@ -1,5 +1,6 @@
 #pragma once
 // Kommandozeile der Engine. Reine Funktion, damit der Test sie ohne Prozess prüfen kann.
+#include <filesystem>
 #include <optional>
 #include <string>
 #include <vector>
@@ -89,5 +90,9 @@ std::wstring shot_file(const std::wstring& shot, const std::wstring& tag);
 // Name eines Anzeigemodus wie auf der Kommandozeile und in evermore.ini ("window", "borderless", "exclusive").
 std::optional<DisplayMode> parse_display_mode(const std::wstring& v);
 const wchar_t* display_mode_name(DisplayMode m);
+// The mode of the last run, as evermore.ini [display] window holds it (before that: mode, with the words above).
+std::optional<DisplayMode> saved_display_mode(const std::filesystem::path& ini);
+// The word of evermore.ini [display] window for a mode.
+const char* display_mode_setting(DisplayMode m);
 
 }  // namespace evermore

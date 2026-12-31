@@ -7,7 +7,10 @@
 
 #include "autopilot/showcase.h"
 #include "core/strings.h"
+#include "core/utf8.h"
 #include "debug/debug_keys.h"
+#include "platform/settings_file.h"
+#include "re/settings_keys.h"
 
 namespace evermore {
 
@@ -20,6 +23,20 @@ std::optional<DisplayMode> parse_display_mode(const std::wstring& v) {
 
 const wchar_t* display_mode_name(DisplayMode m) {
     return m == DisplayMode::Window ? L"window" : m == DisplayMode::Borderless ? L"borderless" : L"exclusive";
+}
+
+const char* display_mode_setting(DisplayMode m) {
+    return re::settings::kWindowValues[static_cast<int>(m)];
+}
+
+std::optional<DisplayMode> saved_display_mode(const std::filesystem::path& ini) {
+    const re::IniFile settings = load_settings(ini);
+    if (const auto word = settings.get("display", re::settings::kWindowKey)) {
+        for (const DisplayMode m : {DisplayMode::Window, DisplayMode::Borderless, DisplayMode::Exclusive})
+            if (*word == display_mode_setting(m)) return m;
+        return std::nullopt;
+    }
+    return parse_display_mode(widen(settings.get("display", "mode").value_or("")));
 }
 
 std::wstring shot_file(const std::wstring& shot, int frame) {

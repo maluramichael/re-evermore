@@ -10,6 +10,7 @@
 #include "platform/settings_file.h"
 #include "re/file.h"
 #include "re/key_names.h"
+#include "re/settings_keys.h"
 
 namespace evermore::game {
 namespace {
@@ -151,11 +152,13 @@ KeyMap load_key_map(const std::wstring& ini, std::vector<std::string>& errors) {
         std::string error;
         if (!m.bind(p.pad, value, error)) errors.push_back("[keys] " + std::string(p.name) + ": " + error);
     }
-    if (const std::string name = settings.get("keys", "menu").value_or(""); !name.empty()) {
+    std::string name = settings.get("keys", re::settings::kMenuKeyKey).value_or("");
+    if (name.empty()) name = settings.get("keys", "menu").value_or("");  // the name of earlier releases
+    if (!name.empty()) {
         if (const int vk = key_code(name); vk >= 0)
             m.set_menu(vk);
         else
-            errors.push_back("[keys] menu: unknown key name: " + name);
+            errors.push_back("[keys] menu_key: unknown key name: " + name);
     }
     return m;
 }

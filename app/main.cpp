@@ -173,8 +173,7 @@ void log_end(int exit_code) {
 // Fenster auf, spielen (ohne ROM nur das leere Fenster) und den Anzeigemodus merken.
 int play(const Options& o, game::Session* session) {
     const std::wstring ini = exe_file(L"evermore.ini");
-    const std::wstring saved = widen(read_setting(ini, "display", "mode"));
-    const DisplayMode mode = o.mode.value_or(parse_display_mode(saved).value_or(DisplayMode::Window));
+    const DisplayMode mode = o.mode.value_or(saved_display_mode(ini).value_or(DisplayMode::Window));
     WindowOptions wo;
     wo.border = o.border;
     wo.integer_scale = o.integer_scale;
@@ -193,7 +192,8 @@ int play(const Options& o, game::Session* session) {
             break;
         wait_for_message(16);
     }
-    if (!background_mode()) write_setting(ini, "display", "mode", narrow(display_mode_name(window.mode())));
+    if (!background_mode())
+        write_setting(ini, "display", re::settings::kWindowKey, display_mode_setting(window.mode()));
     return 0;
 }
 

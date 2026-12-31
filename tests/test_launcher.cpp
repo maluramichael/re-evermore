@@ -76,10 +76,12 @@ constexpr const char* kCommandLineOnly[] = {
 
 // Where the engine reads its ini files (section and expression for the key, as in the source).
 constexpr Exempt kIniCovered[] = {
-    {"display \"mode\"", "Picture, Display mode (-mode); the engine stores the last one itself"},
+    {"display re::settings::kWindowKey", "Picture, Window mode (-mode); the engine stores the last one itself"},
+    {"display \"mode\"", "the name of earlier releases for the window mode"},
     {"game \"language\"", "Game, Game language (-lang)"},
     {"keys std::string(p.name)", "Controls, the twelve buttons of the pad"},
-    {"keys \"menu\"", "Controls, Internal menu"},
+    {"keys re::settings::kMenuKeyKey", "Controls, Menu key"},
+    {"keys \"menu\"", "the name of earlier releases for the menu key"},
     {"display \"performance_display\"", "Picture, Performance display"},
     {"display \"performance_corner\"", "Picture, Corner of the display"},
     {"launcher \"rom\"", "Your ROM"},
@@ -248,7 +250,7 @@ EVERMORE_TEST(launcher_covers_every_ini_key) {
     for (const std::string& r : reads) found += " [" + r + "]";
     check(reads == known, "the engine reads exactly the known ini keys:" + found);
     const Rig rig;
-    std::vector<std::pair<std::string, std::string>> keys{{"keys", "menu"}};
+    std::vector<std::pair<std::string, std::string>> keys{{"keys", "menu_key"}};
     for (const char* key : kPadKeys) keys.emplace_back("keys", key);
     check(rig.launcher.model.uncovered_keys("game", keys).empty(), "every key of evermore.ini [keys] has a control");
 }
@@ -269,26 +271,32 @@ EVERMORE_TEST(launcher_keeps_ini_files_of_players) {
               o.ui_scale == 3 && o.renderer == "gdi" && o.sram == L"C:\\spiele\\stand.srm",
           "every old setting arrives at the engine");
     check(o.menu_key == "F9", "the menu key of the earlier launcher: " + o.menu_key);
-    check(rig.launcher.save() && content(rig.dir / "launcher.ini") == own, "nothing changed, nothing written");
+    // Nothing changed, yet the renamed setting moves to its name of today.
+    std::string after = own;
+    after.erase(after.find("integer=0\r\n"), 11);
+    after += "integer_scale=0\r\n";
+    check(rig.launcher.save() && content(rig.dir / "launcher.ini") == after,
+          "only the renamed line moved: " + content(rig.dir / "launcher.ini"));
     rig.launcher.set("-wide", "1");
     check(rig.launcher.save(), "save");
-    std::string after = own;
     after.replace(after.find("widescreen=0"), 12, "widescreen=1");
     check(content(rig.dir / "launcher.ini") == after, "only the changed line: " + content(rig.dir / "launcher.ini"));
 }
 
 EVERMORE_TEST(launcher_shares_the_menu_key_and_the_buttons_with_the_game) {
-    // The internal menu of the game writes [keys] menu in evermore.ini: it wins over what a launcher stored earlier.
-    const std::string engine_ini = "[display]\r\nmode=window\r\n[keys]\r\nmenu=F11\r\na=K\r\n";
+    // The internal menu of the game writes [keys] menu_key in evermore.ini: it wins over what a launcher stored
+    // earlier.
+    const std::string engine_ini = "[display]\r\nwindow=windowed\r\n[keys]\r\nmenu_key=F11\r\na=K\r\n";
     Rig rig("[launcher]\r\nmenu_key=F10\r\n", engine_ini);
     check(rig.engine().menu_key == "F11", "the key chosen in the game: " + rig.engine().menu_key);
     check(rig.value("a") == "K" && rig.value("up") == "Up" && rig.value("select") == "Backspace",
           "buttons: the file, else the defaults of the engine");
     check(rig.launcher.save() && content(rig.dir / "evermore.ini") == engine_ini, "nothing changed, nothing written");
     rig.launcher.set("b", "J,Space");
-    rig.launcher.set("-menukey", "F4");
+    rig.launcher.set("menu_key", "F4");
     check(rig.launcher.save(), "save");
-    check(content(rig.dir / "evermore.ini") == "[display]\r\nmode=window\r\n[keys]\r\nmenu=F4\r\na=K\r\nb=J,Space\r\n",
+    check(content(rig.dir / "evermore.ini") ==
+              "[display]\r\nwindow=windowed\r\n[keys]\r\nmenu_key=F4\r\na=K\r\nb=J,Space\r\n",
           "written where the engine reads it: " + content(rig.dir / "evermore.ini"));
 }
 
@@ -305,6 +313,41 @@ EVERMORE_TEST(launcher_starts_with_the_key_chosen_in_the_menu_of_the_game) {
     Rig rig("[launcher]\r\nmenu_key=F9\r\n", content(file));
     check(rig.engine().menu_key == "F11", "the key chosen in the game: " + rig.engine().menu_key);
     std::filesystem::remove(file);
+}
+
+// The ini files as the last release wrote them (launcher.ini by the launcher and the menu of the game, evermore.ini by
+// the game): every control of the launcher and the engine get what the player had chosen.
+EVERMORE_TEST(launcher_reads_the_names_of_the_last_release) {
+    const std::string own =
+        "[launcher]\r\nrom=C:\\spiele\\rom.sfc\r\nmode=2\r\nborders=1\r\ninteger=0\r\nrenderer=1\r\n"
+        "skip_intro=0\r\ncheats=1\r\n";
+    const std::string engine = "[display]\r\nmode=exclusive\r\n[keys]\r\nmenu=F9\r\n";
+    Rig rig(own, engine);
+    const std::vector<std::pair<const char*, const char*>> shown{
+        {"window", "borderless"}, {"borders", "black"}, {"integer_scale", "0"}, {"renderer", "gdi"},
+        {"skip_intro", "0"},      {"cheats", "1"},      {"menu_key", "F9"}};
+    for (const auto& [id, value] : shown) check(rig.value(id) == value, std::string(id) + ": " + rig.value(id));
+    const Options o = rig.engine();
+    check(o.error.empty() && o.mode == DisplayMode::Borderless && o.border == BorderMode::Black && !o.integer_scale &&
+              o.renderer == "gdi" && o.skip_intro == false && o.cheats && o.menu_key == "F9",
+          "the engine gets the same: " + narrow(o.error));
+    check(setting_problems(rig.launcher.model).empty(), "names:" + listed(setting_problems(rig.launcher.model)));
+    check(standard_problems(rig.launcher.model).empty(), "pages");
+
+    // The game started without the launcher reads evermore.ini itself.
+    const std::filesystem::path ini = rig.dir / "evermore.ini";
+    check(saved_display_mode(ini) == DisplayMode::Exclusive, "the display mode under its old name");
+    std::vector<std::string> errors;
+    check(game::load_key_map(ini.wstring(), errors).menu() == VK_F9 && errors.empty(), "the menu key, old name");
+
+    // The next save moves them to the names of today.
+    check(rig.launcher.save(), "save");
+    check(content(ini) == "[display]\r\nwindow=borderless\r\n[keys]\r\nmenu_key=F9\r\n", "moved: " + content(ini));
+    check(saved_display_mode(ini) == DisplayMode::Borderless, "and read back");
+    check(game::load_key_map(ini.wstring(), errors).menu() == VK_F9, "the menu key, new name");
+    const Rig again(content(rig.dir / "launcher.ini"), content(ini));
+    for (const auto& [id, value] : shown)
+        check(again.value(id) == value, std::string("again ") + id + ": " + again.value(id));
 }
 
 // The sliders are stored in evermore.ini, where the menu of the game writes them, and reach the engine as switches.
@@ -386,7 +429,7 @@ EVERMORE_TEST(launcher_box_takes_keys_as_the_game_spells_them) {
     };
     check(bind("a", VK_PRIOR) == "PageUp", "Page up: " + rig.value("a"));
     check(bind("b", VK_OEM_PLUS) == "=", "plus: " + rig.value("b"));
-    check(bind("-menukey", VK_F4) == "F4", "F4: " + rig.value("-menukey"));
+    check(bind("menu_key", VK_F4) == "F4", "F4: " + rig.value("menu_key"));
     check(rig.engine().menu_key == "F4", "the engine takes it");
 }
 

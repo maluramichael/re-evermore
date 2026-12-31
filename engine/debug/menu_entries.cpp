@@ -9,14 +9,12 @@
 #include "platform/settings_file.h"
 #include "re/menu_standard.h"
 #include "re/perf.h"
+#include "re/settings_keys.h"
 #include "world/room.h"
 
 namespace evermore::debug {
 namespace {
 
-// Namen wie in der ini unter [display] mode (app/options.h, display_mode_name).
-constexpr const char* kModes[] = {"window", "borderless", "exclusive"};
-constexpr const char* kBorders[] = {"blur", "black"};
 // Order of the launcher's choice "hz" (launcher.ini).
 constexpr const char* kRates[] = {"hz_60", "hz_50"};
 constexpr const char* kHudPlaces[] = {"edges", "center"};
@@ -59,9 +57,9 @@ constexpr Label kLabels[] = {
     {"on", "On"},
     {"off", "Off"},
     {"display_mode", "Display mode"},
-    {"window", "Window"},
+    {"windowed", "Window"},
     {"borderless", "Borderless"},
-    {"exclusive", "Exclusive"},
+    {"fullscreen", "Exclusive"},
     {"borders", "Picture borders"},
     {"blur", "Blurred"},
     {"black", "Black"},
@@ -116,15 +114,17 @@ std::vector<re::menu::Entry> menu_entries(const std::vector<const char*>& langua
         // Ids are the keys of launcher.ini: the engine reads them as switches at the next start only.
         {"skip_intro", "game", Kind::Toggle, nullptr, nullptr, 1},
         {"hz", "game", Kind::Choice, nullptr, nullptr, 0, 0, 1, 1, kRates},
-        {"display_mode", "graphics", Kind::Choice, "display", "mode", 0, 0, 2, 1, kModes},
-        {"borders", "graphics", Kind::Choice, nullptr, nullptr, 0, 0, 1, 1, kBorders},
+        // The index is the DisplayMode, the names are the words of the ini.
+        {"display_mode", "graphics", Kind::Choice, "display", re::settings::kWindowKey, 0, 0, 2, 1,
+         re::settings::kWindowValues},
+        {"borders", "graphics", Kind::Choice, nullptr, nullptr, 0, 0, 1, 1, re::settings::kBordersValues},
         {"integer_scale", "graphics", Kind::Toggle, nullptr, nullptr, 1},
         {"widescreen", "graphics", Kind::Toggle, nullptr, nullptr, 1},
         {"hud_position", "graphics", Kind::Choice, nullptr, nullptr, 0, 0, 1, 1, kHudPlaces},
         {"ui_size", "graphics", Kind::Number, nullptr, nullptr, 1, 1, 4, 1},
         // Nur Anzeige: MenuUi sperrt die Zeile und setzt sie aus Window::renderer().
         {"renderer", "graphics", Kind::Choice, nullptr, nullptr, 3, 0, 3, 1, kRenderers},
-        {"menu_key", "controls", Kind::Key, "keys", "menu", kDefaultMenuKey},
+        {"menu_key", "controls", Kind::Key, "keys", re::settings::kMenuKeyKey, kDefaultMenuKey},
         {"game_language", "language", Kind::Choice, "game", "language", 0, 0, static_cast<int>(languages.size()) - 1, 1,
          languages.data()},
         {"teleport_map", "teleporter", Kind::Number, nullptr, nullptr, 0, 0, kRoomCount - 1, 1, nullptr, true},

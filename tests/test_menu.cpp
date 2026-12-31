@@ -24,8 +24,8 @@ namespace m = re::menu;
 EVERMORE_TEST(menu_entries_of_evermore_round_trip_through_evermore_ini) {
     const std::filesystem::path file = std::filesystem::temp_directory_path() / "re-evermore-test-menu-entries.ini";
     std::filesystem::remove(file);
-    write_setting(file.wstring(), "display", "mode", "exclusive");
-    write_setting(file.wstring(), "keys", "menu", "F11");
+    write_setting(file.wstring(), "display", "window", "fullscreen");
+    write_setting(file.wstring(), "keys", "menu_key", "F11");
     write_setting(file.wstring(), "keys", "b", "K");
     m::Hooks h;
     h.key_code = [](std::string_view n) { return game::key_code(n); };
@@ -36,9 +36,10 @@ EVERMORE_TEST(menu_entries_of_evermore_round_trip_through_evermore_ini) {
     check(menu.value("display_mode") == 2 && menu.value("menu_key") == VK_F11,
           "Anzeigemodus und Menütaste aus evermore.ini");
     check(display_mode_name(DisplayMode::Exclusive) == std::wstring(L"exclusive"), "Name wie ihn die Engine schreibt");
+    check(display_mode_setting(DisplayMode::Exclusive) == std::string("fullscreen"), "the word of the ini");
     menu.set("display_mode", 1);
     menu.save(store);
-    const std::string buf = read_setting(file.wstring(), "display", "mode");
+    const std::string buf = read_setting(file.wstring(), "display", "window");
     const std::string pad = read_setting(file.wstring(), "keys", "b");
     check(buf == "borderless" && pad == "K", "geschrieben, die Belegung der Pad-Tasten bleibt");
     check(menu.tabs() == std::vector<std::string>{"game", "graphics", "Sound", "controls", "language"},
