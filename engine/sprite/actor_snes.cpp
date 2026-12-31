@@ -6,17 +6,17 @@
 namespace evermore {
 namespace {
 
-// Attributwort ($06 = OAM-Attribut, $07 = Maske der Stückflags) nach $8FC708.
-constexpr std::uint16_t kMaskNoChunkPriority = 0xCC00;  // Stücke ohne eigene Priorität und Palette
-constexpr std::uint16_t kMaskChunkPriority = 0xFC00;    // Stücke setzen ihre Priorität selbst
-constexpr std::uint16_t kChunkPaletteMask = 0x0200;     // +$0C = 0: Stücke bringen ihre Palette mit
+// Attribute word ($06 = OAM attribute, $07 = chunk flag mask) from $8FC708.
+constexpr std::uint16_t kMaskNoChunkPriority = 0xCC00;  // chunks have no own priority or palette
+constexpr std::uint16_t kMaskChunkPriority = 0xFC00;    // chunks set their own priority
+constexpr std::uint16_t kChunkPaletteMask = 0x0200;     // +$0C = 0: chunks use their own palette
 constexpr std::uint16_t kPriority3 = 0x0030, kPriority2 = 0x0020;
-constexpr std::uint16_t kHighClear = 0xCFFF;       // $CFC6C2: hoch über dem Boden, Maskenbits 4-5 weg
-constexpr std::uint16_t kShotAttributes = 0xC030;  // $90DBE5: Priorität 3, die Stücke bringen nur die Spiegelung mit
-constexpr std::uint8_t kWalkerMaskClear = 0x01;    // $80903F löscht Bit 0 der Maske
+constexpr std::uint16_t kHighClear = 0xCFFF;       // $CFC6C2: above ground, clear mask bits 4-5
+constexpr std::uint16_t kShotAttributes = 0xC030;  // $90DBE5: priority 3, chunks only provide mirroring
+constexpr std::uint8_t kWalkerMaskClear = 0x01;    // $80903F clears bit 0 of the mask
 
-// Sortierschlüssel ($08): Bildzeile plus Ebenenzuschlag; Schlüssel mit Bits 9-15 vor dem Zuschlag $80 sind nicht
-// zu sehen. Die untere Ebene steht 10 Punkte dahinter ($CFC68F).
+// Sort key ($08): image row plus level offset. Bits 9-15 set before adding $80 mean the sprite is hidden.
+// The lower level sorts 10 points behind ($CFC68F).
 constexpr int kKeyLevelBase = 0x40, kKeyOffset = 0x80, kKeyFeet = 10;
 constexpr std::uint16_t kKeyInvalid = 0xFE00;
 constexpr int kLevelShift = 4;
@@ -25,7 +25,7 @@ constexpr std::uint16_t kScrollFollowsBg1 = 2;
 struct Node {
     SpriteDraw draw;
     std::uint16_t key = 0;
-    int order = 0;  // Einfügereihenfolge
+    int order = 0;  // insertion order
 };
 
 struct Placement {
@@ -40,7 +40,7 @@ std::uint16_t attribute_word(const Actor& a) {
                                       a.other_attributes);
 }
 
-// $8FC765 ff.: Bildschirmlage und Schlüssel.
+// $8FC765 onward: screen position and key.
 std::optional<Placement> place(const Actor& a, const ActorView& v) {
     if (!a.visible) return std::nullopt;
     auto x = static_cast<std::uint16_t>(a.x - v.cam_x);
@@ -65,8 +65,8 @@ SpriteDraw draw_of(std::uint16_t x, std::uint16_t y, std::uint16_t attr, std::ui
     return d;
 }
 
-// $8FC662: untere Ebene, dann obere; eine Ebene ohne Zeiger (Bank und High-Byte 0) fehlt. Ab der Höhe $23C5 steht
-// der Körper mit Priorität 3 vor allem.
+// $8FC662: lower level, then upper; a level without a pointer (bank and high byte 0) is absent. From height $23C5,
+// the body is drawn in front of everything with priority 3.
 void add_nodes(const Actor& a, const Placement& p, const ActorView& v, std::vector<Node>& nodes) {
     if ((a.feet >> 8) != 0 && !a.hide_feet)
         nodes.push_back({draw_of(p.x, p.y, p.attr, a.feet), static_cast<std::uint16_t>(p.key - kKeyFeet),
@@ -92,7 +92,7 @@ void add_segments(const Actor& a, const Placement& p, std::vector<Node>& nodes) 
     }
 }
 
-// $90DBC1: ein Geschoss steht mit Priorität 3 in der Liste; der Schlüssel kommt von seinem Standpunkt.
+// $90DBC1: a projectile is in the list with priority 3; its key comes from its position.
 void add_shot(const ShotSprite& s, const ActorView& v, std::vector<Node>& nodes) {
     const int level = (s.level & 3) << kLevelShift;
     const auto ground = static_cast<std::uint16_t>(s.y - v.cam_y);
@@ -104,9 +104,9 @@ void add_shot(const ShotSprite& s, const ActorView& v, std::vector<Node>& nodes)
                      static_cast<std::uint16_t>(k + kKeyOffset), static_cast<int>(nodes.size())});
 }
 
-// $809609 sortiert in 16 Fächer nach Schlüssel-Bits 6-9 ein (Anker als Grenzen), innerhalb aufsteigend, ein neuer
-// Knoten über allen gleichen; $8096BA arbeitet vom höchsten Fach und Schlüssel abwärts ab. Gilt für Schlüssel
-// unter $8000 (die Suche vergleicht abwärts mit, aufwärts ohne Vorzeichen).
+// $809609 sorts into 16 buckets by key bits 6-9 (anchors as boundaries), ascending within each, with a new node
+// above all equal keys; $8096BA processes from the highest bucket and key downward. Applies to keys below $8000
+// (the search compares descending as signed, ascending as unsigned).
 bool walked_before(const Node& a, const Node& b) {
     const int fa = (a.key & 0x3C0) >> 6, fb = (b.key & 0x3C0) >> 6;
     if (fa != fb) return fa > fb;

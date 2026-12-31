@@ -10,21 +10,20 @@ namespace {
 
 namespace f = actor_field;
 
-// WRAM der Figurenkette und des Bezugs.
+// WRAM addresses for the actor chain and its frame of reference.
 constexpr std::size_t kWramSize = 0x20000;
-constexpr std::size_t kWramActorHead = 0x3DDF;  // erste Figur, weiter über +$5E
+constexpr std::size_t kWramActorHead = 0x3DDF;  // first actor, next at +$5E
 constexpr std::size_t kWramCamX = 0x59, kWramCamY = 0x5B, kWramScrollMode = 0x241F, kWramBg1X = 0x010E;
 constexpr std::size_t kWramBg1Y = 0x0110, kWramPrioFlag = 0x23C1, kWramHighThreshold = 0x23C5;
-constexpr std::size_t kMaxActors = 256;  // Schutz gegen eine kaputte Kette im Abzug
+constexpr std::size_t kMaxActors = 256;  // guard against a broken chain in the dump
 
-// Bits des Figurenblocks.
-constexpr std::uint16_t kStateFront = 0x0400;  // +$10: vorn, solange $23C1 gesetzt ist
+constexpr std::uint16_t kStateFront = 0x0400;  // +$10: in front while $23C1 is set
 constexpr std::uint16_t kVisMask = 0x0F00, kVisHidden = 0x0800, kVisSpecial = 0x0400, kVisFront = 0x1000;
 constexpr std::uint16_t kLevelBits = 0x30;
 constexpr std::uint16_t kHideFeet = 0x4000, kHideBody = 0x8000;
 constexpr std::uint16_t kAttrPalette = 0x000E, kAttrFlipX = 0x0040, kAttrFlipY = 0x0080;
 
-// $8FC708 bis $CFC759: sichtbar und Priorität aus Zustand, Sichtbarkeit und Ebene der Figur.
+// $8FC708 through $CFC759: visible and priority from actor state, visibility, and level.
 void appearance(Actor& a, std::uint16_t state, std::uint16_t vis, std::uint16_t level_bits, std::uint16_t prio_flag) {
     if ((state & kStateFront) && prio_flag != 0) {
         a.visible = true;
@@ -42,7 +41,7 @@ void appearance(Actor& a, std::uint16_t state, std::uint16_t vis, std::uint16_t 
     }
 }
 
-// $CFC75B: Attributwort +$0C; 0 heißt, die Stücke bringen ihre Palette mit (Maske $CE statt $CC).
+// $CFC75B: attribute word +$0C; 0 means the chunks use their own palette (mask $CE instead of $CC).
 void attributes(Actor& a, std::uint16_t w) {
     a.chunk_palette = w == 0;
     a.palette = static_cast<std::uint8_t>((w & kAttrPalette) >> 1);

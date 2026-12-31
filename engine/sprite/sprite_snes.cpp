@@ -6,8 +6,8 @@
 
 namespace evermore {
 
-// Eine der beiden Platzlisten: Karte Block -> Platz (Byte), Platz -> Block (Wort), doppelt verkettete Listen
-// next/prev mit den Wächtern free (freie Plätze, älteste zuerst) und used (in diesem Bild benutzt).
+// One of two slot lists: block-to-slot map (byte), slot-to-block map (word), and doubly linked next/prev lists.
+// The free sentinel tracks free slots, oldest first. The used sentinel tracks slots used in this frame.
 struct SpriteSlotLists {
     std::uint32_t map, slot_block, next, prev;
     std::uint8_t slots, free, used, cost;
@@ -15,20 +15,20 @@ struct SpriteSlotLists {
 
 namespace {
 
-// WRAM-Bereich $7E7D51-$7EAE61, Adressen als Bankversatz.
+// WRAM range $7E7D51-$7EAE61, with addresses as bank offsets.
 constexpr std::uint32_t kMemBase = 0x7D51, kMemEnd = 0xAE62;
-constexpr std::uint32_t kShadow = 0xAC42;  // OAM-Schatten, 512 + 32 Byte
+constexpr std::uint32_t kShadow = 0xAC42;  // OAM shadow, 512 + 32 bytes
 constexpr std::size_t kOamSize = 544;
-constexpr std::uint8_t kEmptyOam = 0xE0;          // Füllbyte $808DB2
-constexpr std::uint8_t kEmptyBlock = 0xFF;        // Füllbyte $808DB1
+constexpr std::uint8_t kEmptyOam = 0xE0;          // fill byte at $808DB2
+constexpr std::uint8_t kEmptyBlock = 0xFF;        // fill byte at $808DB1
 constexpr std::uint8_t kBudget = 0x96;            // $808FE5
-constexpr std::uint16_t kSmallVramWord = 0x6000;  // $80A4E8: Wort $6000 + 16 * Platz
-constexpr std::uint16_t kOamFull = 0xFE00;        // $80910D: ab 128 Einträgen ($D3 >= $200) Schluss
+constexpr std::uint16_t kSmallVramWord = 0x6000;  // $80A4E8: word $6000 + 16 * slot
+constexpr std::uint16_t kOamFull = 0xFE00;        // $80910D: stop at 128 entries ($D3 >= $200)
 
 constexpr SpriteSlotLists kSmall{0x7D51, 0x95AE, 0x96AE, 0x9730, 0x80, 0x80, 0x81, 3};  // $80A4B4
 constexpr SpriteSlotLists kLarge{0x97B2, 0xAABC, 0xAB7C, 0xABDE, 0x60, 0x60, 0x61, 7};  // $8096FD
 
-// WRAM für restore_from_wram.
+// WRAM for restore_from_wram.
 constexpr std::size_t kWramSize = 0x20000;
 constexpr std::size_t kWramCb = 0xCB, kWramCd = 0xCD, kWramCf = 0xCF, kWramD1 = 0xD1, kWramD3 = 0xD3;
 constexpr std::size_t kWramD5 = 0xD5, kWramD7 = 0xD7, kWramD8 = 0xD8, kWramD9 = 0xD9, kWramHighWater = 0x143A;
@@ -47,7 +47,7 @@ std::uint16_t add16(std::uint16_t a, std::uint16_t b) {
 SpriteSnes::SpriteSnes(evermore::span<const std::uint8_t> rom)
     : rom_(rom), large_(read_large_slot_tables(rom)), mem_(kMemEnd - kMemBase, 0) {}
 
-// --- nachgebildeter WRAM-Bereich --------------------------------------------------------------------------------
+// --- Emulated WRAM ----------------------------------------------------------------------------------------------
 
 std::uint8_t SpriteSnes::mem(std::uint32_t addr) {
     if (addr < kMemBase || addr >= kMemEnd) {
@@ -79,9 +79,9 @@ void SpriteSnes::write_shadow(std::size_t at, evermore::span<const std::uint8_t>
         set(static_cast<std::uint32_t>(kShadow + at + i), bytes[i]);
 }
 
-// --- Listen ------------------------------------------------------------------------------------------------------
+// --- Lists ------------------------------------------------------------------------------------------------------
 
-// $808F42: alle Plätze frei in aufsteigender Reihenfolge, used leer.
+// $808F42: all slots free in ascending order, used list empty.
 void SpriteSnes::init_lists(const SpriteSlotLists& l) {
     std::uint8_t x = l.free;
     for (std::uint8_t y = 0; y != l.used; ++y) {
@@ -95,7 +95,7 @@ void SpriteSnes::init_lists(const SpriteSlotLists& l) {
     }
 }
 
-// $808F9B: die in diesem Bild benutzten Plätze (zuletzt benutzter zuerst) hinten an die freie Liste.
+// $808F9B: append the slots used this frame to the free list, most recently used first.
 void SpriteSnes::age(const SpriteSlotLists& l) {
     const std::uint8_t head = mem(l.next + l.used);
     if (head != l.used) {
@@ -125,8 +125,8 @@ void SpriteSnes::push_used(const SpriteSlotLists& l, std::uint8_t s) {
     set(l.prev + s, l.used);
 }
 
-// Platz für einen Block ($809157 ff. / $809236 ff.): Treffer über die Karte, sonst der älteste freie Platz, wenn
-// das Budget reicht. -1: kein Platz, das Stück fehlt in diesem Bild.
+// Slot for a block ($809157 onward / $809236 onward): use the mapped slot on a hit, otherwise the oldest free
+// slot if the budget allows. -1 means no slot, so the chunk is missing from this frame.
 int SpriteSnes::allocate(const SpriteSlotLists& l, std::uint16_t block) {
     const std::uint8_t s = mem(l.map + block);
     if (mem16(l.slot_block + 2u * s) == block) {
@@ -142,8 +142,8 @@ int SpriteSnes::allocate(const SpriteSlotLists& l, std::uint16_t block) {
     return head;
 }
 
-// Lader $80A4B4 / $8096FD: Platz s (Kopf der freien Liste) nach used, Karte und Platz-zu-Block setzen, Grafik in
-// den Puffer und die VRAM-Adresse in die Warteschlange. Der alte Karteneintrag des vorigen Blocks bleibt stehen.
+// Loaders $80A4B4 / $8096FD: move slot s (head of the free list) to used, update both maps, write the graphics to
+// the buffer, and queue the VRAM address. The previous block's old map entry stays in place.
 void SpriteSnes::load(const SpriteSlotLists& l, std::uint8_t s, std::uint16_t block) {
     const std::uint8_t next = mem(l.next + s);
     set(l.next + l.free, next);
@@ -168,7 +168,7 @@ void SpriteSnes::load(const SpriteSlotLists& l, std::uint8_t s, std::uint16_t bl
     }
 }
 
-// --- Bildablauf --------------------------------------------------------------------------------------------------
+// --- Frame processing -------------------------------------------------------------------------------------------
 
 void SpriteSnes::full_init() {
     std::fill_n(mem_.begin() + (kSmall.slot_block - kMemBase), 0x100, kEmptyBlock);
@@ -200,15 +200,15 @@ void SpriteSnes::reset_body() {
 }
 
 void SpriteSnes::finalize() {
-    // Einträge von [$143A] abwärts bis $D3 leeren. Beide sind Vielfache von 4; ein Abstand, der es nicht ist
-    // (kaputter WRAM-Abzug), ließe das Original endlos laufen: hier endet es unter $D3 und zählt als Fehlzugriff.
+    // Clear entries from [$143A] down to $D3. Both are multiples of 4. A gap that is not a multiple of 4 (broken WRAM
+    // dump) would loop forever in the original. Here it stops below $D3 and counts as an invalid access.
     if (d3_ < high_water_) {
         if ((high_water_ - d3_) % 4 != 0) ++stray_;
         for (int x = high_water_ - 4; x >= d3_; x -= 4)
             for (int i = 0; i < 4; ++i) set(kShadow + static_cast<std::uint32_t>(x + i), kEmptyOam);
     }
     high_water_ = d3_;
-    // Ende der Warteschlangen; der Index ist hier ein 8-Bit-Register ($809013).
+    // End of the queues. The index here is an 8-bit register ($809013).
     if (const std::size_t i = (cb_ & 0xFFu) / 2u; i < small_queue_.size()) small_queue_[i] = 0;
     if (const std::size_t i = (cd_ & 0xFFu) / 2u; i < large_queue_.size()) large_queue_[i] = 0;
     d3_ = 0;
@@ -217,8 +217,8 @@ void SpriteSnes::finalize() {
     d9_ = 1;
 }
 
-// $808268-$808309: 8x8-Kacheln (32 Byte je Eintrag), 16x16 (64 Byte an die Adresse, 64 an Adresse | $100), dann
-// der OAM-Schatten. Die Quelle läuft über die Einträge hinweg weiter, wie die DMA-Adresse im Original.
+// $808268-$808309: 8x8 tiles (32 bytes per entry), 16x16 (64 bytes at the address, 64 at address | $100), then
+// the OAM shadow. The source continues across entries like the original DMA address.
 void SpriteSnes::nmi() {
     if (d9_ == 0) return;
     auto put = [&](std::uint16_t word, const std::uint8_t* src, std::size_t n) {
@@ -238,8 +238,8 @@ void SpriteSnes::nmi() {
 
 // --- sprite_compose ----------------------------------------------------------------------------------------------
 
-// $809049 ff.: ab drei Stücken prüft ein Rahmen im Kopf (links, oben, Breite, Höhe), ob das Metasprite ganz
-// außerhalb liegt (nichts), ganz im Bild (schneller Weg ohne Einzelprüfung, 8-Bit-Additionen) oder am Rand.
+// $809049 onward: with three or more chunks, header bounds (left, top, width, height) classify the metasprite as
+// offscreen (skip it), fully visible (fast path with 8-bit additions and no per-chunk check), or clipped.
 void SpriteSnes::compose(const SpriteDraw& d) {
     const int count = rom_.byte(d.metasprite);
     if (count == 0) return;
@@ -258,7 +258,7 @@ void SpriteSnes::compose(const SpriteDraw& d) {
     compose_chunks(d, count, fast_x && top_in && top + hdr(5) < 0xE0);
 }
 
-// Stück für Stück ab dataoff ($8090F7 / $8092EC); der Stückzeiger ist ein 8-Bit-Index.
+// Read each chunk from dataoff ($8090F7 / $8092EC). The chunk pointer is an 8-bit index.
 void SpriteSnes::compose_chunks(const SpriteDraw& d, int count, bool fast) {
     std::uint8_t off = rom_.byte(d.metasprite + 1);
     for (int left = count; left > 0; --left, off = static_cast<std::uint8_t>(off + 5)) {
@@ -271,8 +271,8 @@ void SpriteSnes::compose_chunks(const SpriteDraw& d, int count, bool fast) {
     }
 }
 
-// $8091D6 / $8092BF: Bit der hohen Tabelle weiterrücken; true, wenn ein neues Byte beginnt (es wird dann
-// überschrieben, spätere Einträge desselben Bytes ODERn hinein).
+// $8091D6 / $8092BF: advance the high-table bit. True at the start of a new byte, which is overwritten.
+// Later entries in the same byte are ORed into it.
 bool SpriteSnes::advance_high() {
     if ((d7_ << 1) & 0x80) {
         d5_ = add16(d5_, 1);
@@ -291,12 +291,12 @@ void SpriteSnes::put_entry(std::uint8_t x, std::uint8_t y, std::uint8_t tile, st
     d3_ = add16(d3_, 4);
 }
 
-// Langsamer Weg ($80911D / $8091FC): Position 16 Bit, Stück weg, wenn es ganz außerhalb liegt.
+// Slow path ($80911D / $8091FC): 16-bit positions. Skip a chunk if it is entirely offscreen.
 void SpriteSnes::emit_slow(const SpriteDraw& d, std::uint8_t flags, std::uint8_t off) {
     const bool large = flags & 1;
     const std::uint32_t xo = static_cast<std::uint8_t>(off + 1);
     const std::uint16_t x = add16(sign_extend(rom_.byte(d.metasprite + xo)), d.x);
-    const int edge = large ? 0xFFF1 : 0xFFF9;  // -15 bzw. -7
+    const int edge = large ? 0xFFF1 : 0xFFF9;  // -15 or -7
     if (negative16(x - edge) || !negative16(x - 0x100)) return;
     const std::uint16_t y = add16(sign_extend(rom_.byte(d.metasprite + xo + 1)), d.y);
     if (negative16(y - edge) || !negative16(y - 0xE0)) return;
@@ -324,7 +324,7 @@ void SpriteSnes::emit_slow(const SpriteDraw& d, std::uint8_t flags, std::uint8_t
     }
 }
 
-// Schneller Weg ($809316 / $8093C0): ganzes Metasprite im Bild, Positionen als 8-Bit-Summen, X-Bit 8 bleibt 0.
+// Fast path ($809316 / $8093C0): the whole metasprite is on screen, positions are 8-bit sums, and X bit 8 stays 0.
 void SpriteSnes::emit_fast(const SpriteDraw& d, std::uint8_t flags, std::uint8_t off) {
     const bool large = flags & 1;
     const auto xo = static_cast<std::uint8_t>(off + 1);
@@ -347,7 +347,7 @@ void SpriteSnes::emit_fast(const SpriteDraw& d, std::uint8_t flags, std::uint8_t
         set(kShadow + d5_, mem(kShadow + d5_) | static_cast<std::uint8_t>(d7_ << 1));
 }
 
-// $90A288: 16-Bit-Rechnung auf $D8/$D9 (das High-Byte ist der finalize-Merker), unter 0 wird 0.
+// $90A288: 16-bit arithmetic on $D8/$D9 (the high byte is the finalize flag), clamped to 0.
 void SpriteSnes::share_budget_with_tiles(std::uint16_t tiles_left) {
     const auto uploads = static_cast<std::uint16_t>(10 - tiles_left);
     auto word = static_cast<std::uint16_t>((d8_ | d9_ << 8) - static_cast<std::uint16_t>(uploads * 12));
@@ -356,10 +356,10 @@ void SpriteSnes::share_budget_with_tiles(std::uint16_t tiles_left) {
     d9_ = static_cast<std::uint8_t>(word >> 8);
 }
 
-// --- fremde Grafik in den Sprite-Plätzen -------------------------------------------------------------------------
+// --- Sprite slots for other graphics ----------------------------------------------------------------------------
 
-// $808DB4: Plätze [first, end) aus den Listen nehmen und auf sich selbst verketten. Fehler des Originals: im
-// 8-Bit-Modus schreibt es $FF als Byte nach Platz-zu-Block + s statt + 2s (trifft das Wort von Platz s/2).
+// $808DB4: remove slots [first, end) from the lists and link each to itself. The original has a bug in 8-bit mode:
+// it writes byte $FF at slot-to-block + s instead of + 2s, affecting the word for slot s/2.
 void SpriteSnes::reserve_range(const SpriteSlotLists& l, std::uint8_t first, std::uint8_t end, bool check_first) {
     std::uint8_t s = first;
     if (check_first && s == end) return;
@@ -386,7 +386,7 @@ void SpriteSnes::reserve(std::uint16_t first_word, std::uint16_t last_word) {
     reserve_range(kLarge, static_cast<std::uint8_t>(first), static_cast<std::uint8_t>(end), true);
 }
 
-// $808E51: selbstverkettete Plätze von oben nach unten vorn in die freie Liste.
+// $808E51: prepend the self-linked slots to the free list, highest to lowest.
 void SpriteSnes::unreserve() {
     for (const SpriteSlotLists* l : {&kSmall, &kLarge}) {
         for (int s = l->slots - 1; s >= 0; --s) {
@@ -400,7 +400,7 @@ void SpriteSnes::unreserve() {
     }
 }
 
-// --- Ein- und Ausgabe --------------------------------------------------------------------------------------------
+// --- Input and output -------------------------------------------------------------------------------------------
 
 void SpriteSnes::restore_from_wram(evermore::span<const std::uint8_t> wram) {
     require_bytes(wram, 0, kWramSize);

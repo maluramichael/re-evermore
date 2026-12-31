@@ -1,12 +1,12 @@
 #pragma once
-// Animations-VM der Figuren (Verteiler $9080D2, Sprungtabelle $908000, Europa-ROM; secret-of-evermore-re
-// docs/sprites.md): ein Takt je Figur und Bild setzt aus dem Animationsskript die Metasprite-Zeiger, Wartezähler,
-// Schleifenmarke, Tempo und Zeichenart. Geprüft Aufruf für Aufruf gegen die Spur tools/mesen/sprite_anim.lua.
+// Actor animation VM (dispatcher $9080D2, jump table $908000, Europe ROM, secret-of-evermore-re
+// docs/sprites.md): one tick per actor and frame sets the metasprite pointers, wait counter, loop marker, speed, and
+// draw mode from the animation script. Checked call by call against tools/mesen/sprite_anim.lua.
 //
-// Die VM arbeitet auf dem Figurenblock, wie er im WRAM steht, weil einzelne Opcodes ($32, $39) beliebige Felder
-// setzen. Nach außen gibt ActorBlock nur benannte Zugriffe (Lage, Richtung, Bild, Skriptstart); die Versätze kennt
-// nur engine/sprite. Was Opcodes außerhalb der Animation auslösen (Bewegung, Hieb, Geschoss, Ton), geht an den
-// AnimHost der Szene; was niemand übernimmt ($4B, Skriptaufrufe in $53), meldet der Takt in AnimTick::outside.
+// The VM works on the actor block as laid out in WRAM because some opcodes ($32, $39) can write arbitrary fields.
+// ActorBlock exposes only named accessors (position, direction, image, script start). Only engine/sprite knows
+// the offsets. Opcodes that trigger effects outside animation (movement, hit, projectile, sound) go to the scene's
+// AnimHost; effects with no handler ($4B, script calls in $53) are reported in AnimTick::outside.
 #include <array>
 #include <cstdint>
 #include <optional>
@@ -22,45 +22,45 @@ namespace evermore {
 class ActorBlock {
 public:
     static constexpr std::size_t kSize = 0xAE;
-    std::array<std::uint8_t, kSize> bytes{};  // wie im WRAM, für Einstieg und Prüfung
+    std::array<std::uint8_t, kSize> bytes{};  // as in WRAM, for entry and checking
 
     std::uint16_t get(ActorWord w) const;
     void set(ActorWord w, std::uint16_t v);
-    // Wort an einem beliebigen Versatz (Opcodes $32, $39); jenseits des Blocks 0 bzw. ohne Wirkung.
+    // Word at an arbitrary offset (opcodes $32, $39). Outside the block, reads return 0 and writes do nothing.
     std::uint16_t word(std::size_t at) const;
     void set_word(std::size_t at, std::uint16_t v);
     std::uint16_t x() const;
     std::uint16_t y() const;
     void set_position(std::uint16_t x, std::uint16_t y);
-    std::uint8_t facing() const;              // Richtung * 4 (0 oben, 4 rechts, 8 unten, 12 links)
-    std::uint32_t body() const;               // Metasprite oben, 24 Bit
-    std::uint32_t feet() const;               // Metasprite unten
-    std::uint32_t script() const;             // Animationsskript: Bank und Zeiger
-    void start_script(std::uint32_t script);  // wie $90817B: Zeiger und Marke setzen, Warten 1
-    // $908124: wie start_script, aber ein Skript, das schon läuft (Marke und Bank gleich), bleibt. true: neu.
+    std::uint8_t facing() const;              // direction * 4 (0 up, 4 right, 8 down, 12 left)
+    std::uint32_t body() const;               // upper metasprite, 24 bits
+    std::uint32_t feet() const;               // lower metasprite
+    std::uint32_t script() const;             // animation script bank and pointer
+    void start_script(std::uint32_t script);  // as in $90817B: set pointer and marker, wait 1
+    // $908124: like start_script, but a script already running (same marker and bank) stays. true: starts a new one.
     bool switch_script(std::uint32_t script);
-    // Figur mit Bedeutung für die Anzeige (prio_flag wie actor_from_bytes).
+    // Actor state used for display (prio_flag as in actor_from_bytes).
     Actor actor(std::uint16_t prio_flag) const;
 };
 
 struct AnimTick {
-    bool complete = true;         // false: der Takt wurde nicht übernommen (Opcode nicht nachgebaut oder kein Ende)
-    std::uint8_t stopped_at = 0;  // der Opcode dazu ($FF: 256 Opcodes ohne Ende)
-    std::string outside;          // ausgelöste, nicht nachgebaute Wirkungen, z. B. "41 2E "
-    std::uint16_t palette_request = 0;  // $4B: Palette (Zeiger in Bank $90) für $90CD7F, 0 = keine
-    std::uint16_t row_palette = 0;      // $49: Palette für die OBJ-Zeile 3 ($90CE9B), 0 = keine
-    std::uint16_t row2_palette = 0;     // $4A: Palette für die OBJ-Zeile 2 ($90CEB5), 0 = keine
-    // $53 am Schleifenende mit +$88: Slot der Skript-VM (+$88) bekommt die Bits +$8A in +9 ($8CD3D9); 0 = keiner.
+    bool complete = true;               // false: tick was not committed (opcode unimplemented or no terminator)
+    std::uint8_t stopped_at = 0;        // opcode where the tick stopped ($FF: 256 opcodes without an end)
+    std::string outside;                // triggered, unimplemented effects, e.g. "41 2E "
+    std::uint16_t palette_request = 0;  // $4B: palette (pointer in bank $90) for $90CD7F, 0 = none
+    std::uint16_t row_palette = 0;      // $49: palette for OBJ row 3 ($90CE9B), 0 = none
+    std::uint16_t row2_palette = 0;     // $4A: palette for OBJ row 2 ($90CEB5), 0 = none
+    // $53 at loop end with +$88: script VM slot (+$88) gets bits +$8A in +9 ($8CD3D9). 0 = no slot.
     std::uint16_t wake_slot = 0, wake_bits = 0;
 };
 
-// Hiebkasten des Befehls $47: Mitte relativ zur Figur, Breite und Höhe.
+// Hit box for command $47: center relative to the actor, width, and height.
 struct AnimStrike {
     std::int8_t dx = 0, dy = 0;
     std::uint8_t width = 0, height = 0;
 };
 
-// Abschuss des Befehls $4C: Geschoss-Satz in Bank $90, Versatz zur Figur und Höhe (in 16 Pixeln).
+// Launch for command $4C: projectile set in bank $90, offset from the actor, and height (in 16-pixel units).
 struct AnimLaunch {
     std::uint16_t record = 0;
     std::int8_t dx = 0, dy = 0, dz = 0;
@@ -71,15 +71,15 @@ struct ColorBlend {
     std::uint16_t colors = 0, amount = 0, end = 0, step = 0;
 };
 
-// Was Opcodes außerhalb der Animation auslösen und Karte oder Figuren braucht: die Szene führt es aus (scene/player),
-// auf dem Block des laufenden Takts. Wer step, stop oder random überschreibt, bekommt die Bewegung und den Zufall;
-// die übrigen Rufe sind freiwillig (false: der Takt meldet den Befehl in outside).
+// Opcodes that trigger effects outside animation and need map or actor state are handled by the scene (scene/player)
+// on the block for the current tick. Overriding step, stop, or random enables movement and randomness; the other calls
+// are optional (false: tick reports the command in outside).
 class AnimHost {
 public:
     virtual ~AnimHost() = default;
-    virtual void step(ActorBlock& block, std::int8_t operand) = 0;  // $42 ($D08671 über $8FAD02)
+    virtual void step(ActorBlock& block, std::int8_t operand) = 0;  // $42 ($D08671 via $8FAD02)
     virtual void stop(ActorBlock& block) = 0;                       // $41 ($D086AE)
-    // Zufall $80859B auf dem Speicher der Szene (Wartezeit $1F); carry: Übertrag hinein.
+    // Random $80859B on scene memory (wait time $1F); carry: incoming carry.
     virtual std::uint16_t random(bool carry) = 0;
     virtual bool strike(ActorBlock& /*attacker*/, const AnimStrike& /*box*/) { return false; }  // $47 ($8FB597)
     virtual bool launch(ActorBlock& /*owner*/, const AnimLaunch& /*shot*/) { return false; }    // $4C ($90DCC7)
@@ -90,25 +90,25 @@ public:
     virtual bool blend(const ColorBlend& /*to*/) { return false; }  // $3E ($908AAC)
     // The slot of a figure's segments ($57 to $59), empty without one.
     virtual evermore::span<std::uint8_t> segment_slot(std::uint16_t /*address*/) { return {}; }
-    virtual bool idle_timer() { return false; }  // $51 ($8FB23E): Zeitgeber $1466 aus dem Zufall
-    // $3F, $40 ($9088C1, $9088F8): Kommando $30 mit value, die Parameter des nächsten Klangs.
+    virtual bool idle_timer() { return false; }  // $51 ($8FB23E): set timer $1466 from the random number
+    // $3F, $40 ($9088C1, $9088F8): command $30 with value, parameters for the next sound.
     virtual bool sound_params(std::uint16_t /*value*/) { return false; }
-    // $48 ($908815): die Figur steht auf Grund, der die Aktion beendet ($8FB885); true: sie hat jetzt ihr Standbild,
-    // der Takt läuft an ihrem gespeicherten Zeiger weiter. Ohne Szene leer.
+    // $48 ($908815): the actor is on ground that ends the action ($8FB885). True when its standing image is ready;
+    // tick resumes at its saved pointer. Empty without a scene.
     virtual std::optional<bool> end_on_ground(ActorBlock& /*block*/) { return std::nullopt; }
-    // $4F bei HP 0 ($9084C4): true, wenn die Figur jetzt ein anderes Skript hat; der Takt läuft dann darin weiter.
+    // $4F at 0 HP ($9084C4): true if the actor now has another script; tick continues in that script.
     virtual bool die(ActorBlock& /*block*/) { return false; }
-    // $53 bei HP 0 ($9083D8): script: das Todesskript +$66 steht noch aus; monster: die Figur geht aus der Kette
-    // ($8FB28F). Ohne Szene meldet der Takt den Befehl in outside.
+    // $53 at 0 HP ($9083D8): script means death script +$66 is pending. With monster, the actor leaves the chain
+    // ($8FB28F). Without a scene the tick reports the command in outside.
     virtual bool gone(ActorBlock& /*block*/, bool /*script*/, bool /*monster*/) { return false; }
-    // Wort der Partnerfigur +$80 für $54; ohne Szene leer.
+    // partner actor word +$80 for $54; empty without a scene.
     virtual std::optional<std::uint16_t> partner_word(std::uint16_t /*partner*/, ActorWord /*field*/) {
         return std::nullopt;
     }
 };
 
-// Ein Takt für die Figur am WRAM-Platz entity (die VM unterscheidet Figuren nach ihrer Adresse, $D083ED,
-// $D08926). Nur bei complete ändert sich block. Ohne host meldet der Takt $41, $42 und die übrigen Wirkungen in
+// One tick for the actor at WRAM location entity (the VM distinguishes actors by address, $D083ED, $D08926). Only
+// complete ticks change block. Without a host, tick reports $41, $42, and other effects in
 // outside.
 AnimTick anim_tick(const SpriteRom& rom, ActorBlock& block, std::uint16_t entity, AnimHost* host = nullptr);
 

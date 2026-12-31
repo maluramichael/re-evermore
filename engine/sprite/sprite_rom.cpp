@@ -7,15 +7,15 @@
 namespace evermore {
 namespace {
 
-constexpr std::uint32_t kSmallBlockTable = 0xD90000;  // 3 Byte je Block, Index = Block * 3
+constexpr std::uint32_t kSmallBlockTable = 0xD90000;  // 3 bytes per block, index = block * 3
 constexpr std::uint32_t kLargeBlockTable = 0xEE0000;
-constexpr std::uint8_t kSmallBankBase = 0xD2;  // Bank = Basis + (Byte 2 & $7F) ($80A504 / $80A7F9)
+constexpr std::uint8_t kSmallBankBase = 0xD2;  // bank = base + (byte 2 & $7F) ($80A504 / $80A7F9)
 constexpr std::uint8_t kLargeBankBase = 0xDA;  // ($80974A / $80A2DF)
 constexpr std::uint32_t kPaletteBank = 0x900000;
 constexpr std::uint32_t kLargeNameTable = 0x809478, kLargeTile = 0x8094D8, kLargeVramWord = 0x809538;
 
-// Block-Nullwortcodec (docs/compression.md, Lader $80A517 ff.): je 8 Wörter ein Statusbyte, gesetztes Bit = Wort
-// $0000, gelöschtes Bit = Wort aus dem Strom.
+// Block zero-word codec (docs/compression.md, loader at $80A517 onward): one status byte per 8 words.
+// A set bit means word $0000. A cleared bit reads a word from the stream.
 template <std::size_t N>
 std::array<std::uint8_t, N> decode_block(const SpriteRom& rom, std::uint32_t src, bool compressed) {
     std::array<std::uint8_t, N> out{};

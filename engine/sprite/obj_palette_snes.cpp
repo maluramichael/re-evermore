@@ -6,8 +6,8 @@
 
 namespace evermore {
 namespace {
-// CGRAM-Warteschlange $7E1294: Ring von $E0 Byte zu 7 Byte je Eintrag ($808643). Mehr Einträge vor einem NMI
-// überschreiben im Original ungesendete; hier werden sie verworfen und gezählt.
+// CGRAM queue $7E1294: $E0-byte ring with 7 bytes per entry ($808643). Extra entries before an NMI overwrite unsent
+// entries in the original. Here they are dropped and counted.
 constexpr std::size_t kQueueEntries = 0xE0 / 7;
 }  // namespace
 

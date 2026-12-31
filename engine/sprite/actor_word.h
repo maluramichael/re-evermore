@@ -1,56 +1,56 @@
 #pragma once
-// Wörter des Figurenblocks im WRAM (174 Byte je Figur, Junge ab $7E4E89, Hund ab $7E4F37, Plätze vor $4E89 sind $8E
-// Byte lang; secret-of-evermore-re docs/sprites.md "Entity block" und docs/movement.md). Die einzige Stelle der
-// Versätze: Animations-VM und Lesen aus Abzügen (actor_fields.h) wie Steuerung und Bewegung (scene/player) benutzen
-// sie über ActorBlock::get/set.
+// Words in the actor block in WRAM (174 bytes per actor, boy at $7E4E89, dog at $7E4F37, slots before $4E89 are $8E
+// bytes long, see secret-of-evermore-re docs/sprites.md "Entity block" and docs/movement.md). This is the only source
+// of offsets: the animation VM and dump reader (actor_fields.h), as well as control and movement (scene/player), use
+// them through ActorBlock::get/set.
 #include <cstdint>
 
 namespace evermore {
 
 enum class ActorWord : std::uint8_t {
-    AnimCursor = 0x00,  // Zeiger des Animationsskripts, Bank im Byte +$02
-    AnimLoop = 0x03,    // Schleifenmarke
-    Body = 0x06,        // Metasprite oben (24 Bit, Bank im Byte +$08)
-    Attributes = 0x0C,  // Palette, Spiegelung, Maskenerweiterung
+    AnimCursor = 0x00,  // animation script pointer, bank in byte +$02
+    AnimLoop = 0x03,    // loop marker
+    Body = 0x06,        // upper metasprite (24 bits, bank in byte +$08)
+    Attributes = 0x0C,  // palette, mirroring, mask extension
     AnimTicks = 0x0E,
     State = 0x10,
-    Flags = 0x12,  // Bit 8/9 Schleife, Bit 14/15 Ebene ausblenden; Bewegung: Bit 0 angestoßen, Bit 1 ausgewichen
+    Flags = 0x12,  // bits 8/9 loop, bits 14/15 hide level; movement: bit 0 hit, bit 1 dodged
     Flags14 = 0x14,
-    Speed = 0x16,  // Tempo der Animation ($4D), Bit 0 ohne Ausweichen
+    Speed = 0x16,  // animation speed ($4D), bit 0 without dodging
     Level = 0x18,  // Bits 4-5
     X = 0x1A,
     Y = 0x1C,
     Height = 0x1E,
     Height2 = 0x20,
-    Facing = 0x22,  // Richtung * 2 (0 oben, 4 rechts, 8 unten, 12 links)
-    Target = 0x24,  // Ziel der Figur; beim Anlegen aus $2533 ($8FB100)
-    HomeX = 0x26,   // Heimatlage: $23DF/$23E1 oder die Lage beim Anlegen
+    Facing = 0x22,  // direction * 2 (0 up, 4 right, 8 down, 12 left)
+    Target = 0x24,  // actor target, initialized from $2533 ($8FB100)
+    HomeX = 0x26,   // home position: $23DF/$23E1 or position at creation
     HomeY = 0x28,
     Hp = 0x2A,
     Field2C = 0x2C,
-    Charge = 0x2E,  // Ladestand bis $0400 (die Animations-VM setzt ihn mit $4E und $52 auf 0)
+    Charge = 0x2E,  // charge up to $0400 (the animation VM clears it with $4E and $52)
     Timer = 0x36,
     Timer2 = 0x38,
-    Cell = 0x3A,      // Byteversatz der Zelle im Raster
-    CellAttr = 0x3C,  // Kollisionswort der Zelle; Bits 8-11 und 12 sind die Sichtbarkeit der Anzeige
-    Refs = 0x3E,      // Zahl der Skripte, die die Figur halten
-    Leash = 0x40,     // Gegner: so weit darf sie von der Heimat weg ($8FDA51), 0 = ohne
+    Cell = 0x3A,      // byte offset of the cell in the grid
+    CellAttr = 0x3C,  // cell collision word. Bits 8-11 and 12 control display visibility.
+    Refs = 0x3E,      // number of scripts holding the actor
+    Leash = 0x40,     // enemy's maximum distance from home ($8FDA51), 0 = unlimited
     Field42 = 0x42,
     Field44 = 0x44,
-    Next = 0x5E,  // nächste Figur der Kette
+    Next = 0x5E,  // next actor in the chain
     Stats = 0x60,
     CellPos = 0x62,
     MaxStep = 0x64,
-    NpcScript = 0x66,  // SET_NPC_SCRIPT: zweites Wort (Skriptnummer)
-    Talk = 0x68,       // Bit 6: ansprechbar; Bit 9 für $53
+    NpcScript = 0x66,  // SET_NPC_SCRIPT: second word (script number)
+    Talk = 0x68,       // bit 6: can be talked to; bit 9 for $53
     Attached1 = 0x6A,
     Attached2 = 0x6C,
-    HudSprite = 0x6E,  // Metasprite der HUD-Figur, Bank im Wort +$70
+    HudSprite = 0x6E,  // HUD actor's metasprite, bank in word +$70
     HudSpriteBank = 0x70,
-    Palette = 0x74,  // Palettenwort der Figur ($90CD19)
+    Palette = 0x74,  // actor palette word ($90CD19)
     Field76 = 0x76,
-    Behaviour = 0x78,       // Zustand der Gegnerlogik und des Begleiters
-    BehaviourUntil = 0x7A,  // sein Ende im Bildtakt $0B19
+    Behaviour = 0x78,       // enemy and companion behavior state
+    BehaviourUntil = 0x7A,  // when that state ends, in frame ticks ($0B19)
     Partner = 0x80,
     DrawKind = 0x82,  // 0: its own picture, 2: only its place, 4: its segments
     Segments = 0x86,  // slot of its segments (sprite/segments.h), 0 = none
@@ -60,8 +60,8 @@ enum class ActorWord : std::uint8_t {
                      // ($8FC41E)
     HudSlot = 0x8E,
     Attached3 = 0x98,
-    LastDamage = 0xAA,  // Junge und Hund: letzter Schaden ($8FC1F5)
-    Revive = 0xAC,      // Junge und Hund: nicht 0 = die Figur steht beim nächsten Tod wieder auf ($9084EB)
+    LastDamage = 0xAA,  // boy and dog: last damage ($8FC1F5)
+    Revive = 0xAC,      // boy and dog: nonzero means the actor revives at next death ($9084EB)
 };
 
 }  // namespace evermore
