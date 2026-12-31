@@ -1,7 +1,7 @@
 #pragma once
-// Befehle der Skript-VM, die jede Szene gleich braucht: Variablen, Blenden, Helligkeit, Ebenen, Ton, Kartenobjekte,
+// Script VM commands needed by every scene: variables, fades, brightness, layers, sound, map objects,
 // Subscripts from the table, text windows, and map transitions. Effects outside VM memory go to the
-// ScriptHost der Szene. Figurenbefehle stehen in scene/actors.h. Herleitung mit Adressen:
+// and the scene's ScriptHost. Actor commands are in scene/actors.h. Derivation with addresses:
 // secret-of-evermore-re/docs/scripts.md, "Interpreter".
 #include "script/host.h"
 #include "script/vm.h"

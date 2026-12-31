@@ -17,7 +17,7 @@ class ScriptHost {
 public:
     virtual ~ScriptHost() = default;
 
-    // Ton (engine/audio): Lied laden ($8CDABF, id ist der Skriptwert vor der Tabelle $8C87E0), Klang ($8CDA90),
+    // Sound (engine/audio): load song ($8CDABF, id is the script value before table $8C87E0), sound ($8CDA90),
     // Fade volume in and out ($8CE088, $8CE075).
     virtual void music(std::uint8_t /*id*/) {}
     virtual void sound(std::uint8_t /*id*/) {}
@@ -26,14 +26,14 @@ public:
     virtual void music_volume(std::uint8_t /*volume*/) {}
     virtual void music_tempo(std::uint16_t /*tempo*/) {}
 
-    // Kartenobjekte aus Abschnitt 3 ($5C, WAIT_DEST mit Bit 8).
+    // Map objects from section 3 ($5C, WAIT_DEST with bit 8).
     virtual void set_object(int /*index*/, std::uint16_t /*target*/, bool /*immediate*/) {}
     virtual int object_count() const { return 0; }
     virtual bool object_at_target(int /*index*/) const { return true; }
     // Tile animations of the map ($62), arguments as in Field::set_tile_animation.
     virtual void set_tile_animation(int /*group*/, std::uint16_t /*start*/, std::uint16_t /*end*/) {}
 
-    // $8085D8: ein Bild warten, Bild abschalten ($0106 = $8F), noch ein Bild warten.
+    // $8085D8: wait one frame, turn the screen off ($0106 = $8F), wait one more frame.
     // NOLINTNEXTLINE(performance-unnecessary-value-param): overrides keep then, so pass it by value.
     virtual void screen_off(std::function<void()> then) { then(); }
     // $9094B0 sets the camera and viewport to the target; the loader rebuilds the tilemaps ($90937E).
@@ -47,8 +47,7 @@ public:
     // NOLINTNEXTLINE(performance-unnecessary-value-param): overrides keep then, so pass it by value.
     virtual void clear_window(int /*width*/, int /*height*/, std::function<void()> then) { then(); }
 
-    // Textfenster $034D: Rahmen setzen ($47, Felder schon im Speicher der VM), Text setzen ($51, Text-ID), leeren
-    // and close ($55).
+    // Text window $034D: set frame ($47, fields already in VM memory), set text ($51, text ID), clear and close ($55).
     virtual void text_box() {}
     // $8CB051 from MSGBOX: the original opens framed windows one row at a time ($8CB165, one main-loop iteration
     // each); the command returns only afterward. A frame-counting caller suspends the runner for this.
@@ -64,8 +63,7 @@ public:
         clear_text();
         then();
     }
-    // Meldung ($52): Fenster aus den Feldern im Speicher der VM aufbauen und den Text (message_text) in einem Zug
-    // setzen.
+    // Message ($52): build the window from fields in VM memory and set the text (message_text) in one step.
     virtual void show_message(std::uint32_t /*entry*/) {}
     // The purse beside a dialogue ($9F, $A0, $A1): its window from the record $0435 in the memory of the VM and the
     // color row of its coin, the amount as text in it, and the window gone.
@@ -78,9 +76,9 @@ public:
     // host gave at once with Vm::answer() (nothing to sell).
     virtual bool open_shop_ring(std::uint16_t /*keeper*/, bool /*sell*/) { return false; }
 
-    // Farbblende $97 ($8CE8B2, $90D36F): count Farben ab first aus dem Palettenpuffer $7E6187, je Kanal
+    // Color fade $97 ($8CE8B2, $90D36F): count colors from first in palette buffer $7E6187, per channel
     // (c * (256 - factor) + target * factor) >> 8 (factor 0: unchanged, 256 or more: target), then + add per channel,
-    // begrenzt auf 0-31; das Ergebnis geht in die CGRAM ($8085FA), nicht in den Puffer.
+    // clamped to 0-31; the result goes to CGRAM ($8085FA), not the buffer.
     struct ColorFade {
         int add_r = 0, add_g = 0, add_b = 0, factor = 0;
         std::uint16_t target = 0;
@@ -102,15 +100,15 @@ public:
     };
     virtual void cast_spell(const SpellCast& /*c*/) {}
 
-    // Hauptschirm, Nebenschirm, CGADSUB, CGWSEL ($82, $83 schreiben sie direkt in die Register).
+    // Main screen, sub screen, CGADSUB, CGWSEL ($82 and $83 write them directly to registers).
     virtual void set_layers(std::array<std::uint8_t, 4> /*tm_ts_cgadsub_cgwsel*/) {}
 
-    // Mode-7-Flug ($99, $8CEA70 -> $80BC00): eine eigene Schleife des Spiels mit eigenem Lied; der Befehl hat die
+    // Mode 7 flight ($99, $8CEA70 -> $80BC00): a separate game loop with its own song; the command has the
     // arguments already stored starting at $0E72. A scene showing the flight suspends the runner until it ends.
     virtual void mode7_flight() {}
 
     // Map transition ($8CDF5A): after screen_off, the game loads the map ($908E95) and resets the actors
-    // ($8FB33F), stellt Junge und Hund an (x, y) ($8FB3E5); then() startet das Kartenskript.
+    // ($8FB33F), places the boy and dog at (x, y) ($8FB3E5); then() starts the map script.
     // NOLINTNEXTLINE(performance-unnecessary-value-param): overrides keep then, so pass it by value.
     virtual void change_map(int /*map*/, std::uint16_t /*x*/, std::uint16_t /*y*/, std::function<void()> then) {
         then();

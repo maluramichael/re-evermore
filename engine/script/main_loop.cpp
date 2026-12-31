@@ -67,13 +67,13 @@ void set_map_bounds(Vm& vm, const MapBounds& b) {
     vm.w16(kMapBounds + 2u, b.top);
     vm.w16(kMapBounds + 4u, b.right);
     vm.w16(kMapBounds + 6u, b.bottom);
-    // Im Abzug von Karte 97 (Bild 1600) gilt $08F6 = rechts - 256 und $08F8 = unten - 224.
+    // In the dump of map 97 (frame 1600), $08F6 = right - 256 and $08F8 = bottom - 224.
     vm.w16(kScrollMaxX, u16(b.right - 0x100));
     vm.w16(kScrollMaxY, u16(b.bottom - 0xE0));
 }
 
 void place_camera(Vm& vm) {
-    // $9094B0: mit negativem $242B steht die gesteuerte Figur ($0F44) in der Mitte, sonst das Ziel; beides begrenzt auf
+    // $9094B0: with negative $242B, the controlled actor ($0F44) is centered; otherwise the target is, both clamped to
     // the map edges.
     std::uint16_t want_x = vm.r16(kCamTargetX), want_y = vm.r16(kCamTargetY);
     if (want_x & 0x8000) {
