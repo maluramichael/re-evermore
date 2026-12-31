@@ -422,7 +422,8 @@ void Vm::install_control_ops() {
         vm.jump_rel(static_cast<std::int16_t>(vm.fetch8() - 0x100 - 2));
         return true;
     });
-    // Money: 24 bits per currency from $0AC6; the expression is the offset. IF_MONEY_GE, IF_MONEY_LT ($8CD87A, $8CD8B9).
+    // Money: 24 bits per currency from $0AC6; the expression is the offset. IF_MONEY_GE, IF_MONEY_LT ($8CD87A,
+    // $8CD8B9).
     for (const std::uint8_t op : {std::uint8_t{0x0A}, std::uint8_t{0x0B}}) {
         set_op(op, [op](Vm& vm) {
             const std::uint16_t at = u16(kMoney + vm.expr());

@@ -123,7 +123,8 @@ public:
     std::uint8_t rom8(std::uint32_t snes) const;
     std::uint16_t rom16(std::uint32_t snes) const;  // word (low byte first), 0 outside the ROM
 
-    // Unimplemented command or expression byte: the VM stops and error says where. No exception is thrown during a tick.
+    // Unimplemented command or expression byte: the VM stops and error says where. No exception is thrown during a
+    // tick.
     std::string error;
     void fail(const std::string& what);
 

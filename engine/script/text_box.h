@@ -67,8 +67,8 @@ inline constexpr std::uint16_t kMessageHead = 0x0B2F, kMessageTail = 0x0B31, kMe
 inline constexpr std::uint32_t kBuiltMessage = 0x7E0000, kRomMessage = 0x800000;
 void append_message(evermore::span<std::uint8_t> mem, std::uint32_t entry);  // $8CC8E4
 void queue_message(Vm& vm, ScriptHost& host, std::uint16_t id);              // $52 ($8CDD87)
-void drop_messages(Vm& vm, ScriptHost& host);    // $5A ($8CC9A5): remove and pause (bit 15)
-void hide_messages(Vm& vm, ScriptHost& host);    // $81 ($8CC906): laufende zu, angehalten
+void drop_messages(Vm& vm, ScriptHost& host);                                // $5A ($8CC9A5): remove and pause (bit 15)
+void hide_messages(Vm& vm, ScriptHost& host);                                // $81 ($8CC906): laufende zu, angehalten
 void resume_messages(Vm& vm, ScriptHost& host);  // $8CC920 ($80, after $55, $5B, and the ring menu)
 // $8CC906 (before the ring menu): close an active message, bit 15 pauses messages. The caller waits for the one frame
 // that the original waits during close ($8CB1AC).
