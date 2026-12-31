@@ -10,6 +10,7 @@
 //
 // Built are the commands of the items in item_use, of the formula Flash and of the spells in scene/script_spell. A
 // command without a counterpart ends its slot and is reported.
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <string>
@@ -47,12 +48,14 @@ void start_item_effect(script::Vm& vm, const ItemUse& use, std::uint16_t caster,
 
 // $919777: the first free slot of the second list, 0 if all are taken.
 std::uint16_t free_spell_slot(Bytes wram);
-// $8E8976: starts the script at a byte offset of the script table once per target, each in a slot of the second list.
-// Targets that find no free slot join the first one. The caller has checked that there is a free slot.
+// $8E8958, $8CD521: starts the script at a byte offset of the script table once per target (at most eight), each in a
+// slot of the second list, and returns how many it started. The caller has checked that there is a free slot. If it is
+// the last one, all targets share it. If the slots run out later, the targets left over get nothing: they stay in the
+// list of the first slot, but behind a 0.
 struct SpellEffect {
     std::uint16_t script = 0, caster = 0, strength = 0;
 };
-void start_spell_effects(script::Vm& vm, const SpellEffect& spell, const std::vector<std::uint16_t>& targets);
+std::size_t start_spell_effects(script::Vm& vm, const SpellEffect& spell, const std::vector<std::uint16_t>& targets);
 // $8CD583: the script in a slot of the first list that all targets share, at most eight. The caller has checked that
 // there is a free slot.
 void start_shared_effect(script::Vm& vm, const SpellEffect& spell, const std::vector<std::uint16_t>& targets);

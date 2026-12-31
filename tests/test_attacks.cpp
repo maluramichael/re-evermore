@@ -16,8 +16,8 @@
 // on screen are compared as well, and the picture where the recording has one (shot_<frame>.rgb).
 // From there comes the cast of Flash too (run-flash): the keys of the ring frame by frame, then the cast with the slots
 // of the effect scripts and the colors.
-// Acid Rain, the spell Thraxx casts, comes from EVERMORE_THRAXX, else <rom folder>/../fight/thraxx
-// (docs/slice/thraxx.md). The scripts of that fight never stop, so the run goes on from their slots.
+// The spells of map 24, Acid Rain and Flash, come from EVERMORE_THRAXX, else <rom folder>/../fight/thraxx
+// (docs/slice/thraxx.md). The scripts of these fights never stop, so the run goes on from their slots.
 // EVERMORE_ATTACKS_SHOTS=<folder> saves the engine's picture of every pass.
 #include <algorithm>
 #include <array>
@@ -57,9 +57,13 @@ constexpr int kJungle = 56, kEntry = 27340;
 constexpr int kTarPits = 103, kTarPitsEntry = 65649;
 constexpr std::uint16_t kBoy = script::kBoyEntity, kDog = script::kDogEntity;
 constexpr int kFlashEntry = 68901;
-constexpr int kThraxxMap = 24, kRainEntry = 79855, kRainOver = 80240;
+constexpr int kThraxxMap = 24;
+struct Frames {
+    int entry, last;
+};
+constexpr Frames kRain = {79855, 80240}, kSpellFlash = {92300, 92560};
 constexpr std::uint16_t kPlant = 0x41C7, kFlyerA = 0x40AB, kFlyerB = 0x3E73, kTarSkull = 0x3DE5;
-constexpr std::uint16_t kFlashedSkull = 0x41C7, kThraxx = 0x3F01;
+constexpr std::uint16_t kFlashedSkull = 0x41C7, kThraxx = 0x3F01, kColeoptera = 0x3F01;
 constexpr std::size_t kChain = 0x3DDF, kNext = 0x5E, kHp = 0x2A, kState = 0x78, kFigureBytes = 0x8E;
 // +$84: Sortierschlüssel der Anzeigeliste ($8FC708), gehört der Ausgabe (docs/plan.md, S10).
 constexpr std::size_t kSortKey = 0x84;
@@ -131,11 +135,12 @@ Source flash(const std::string& rom_dir) {
     return from;
 }
 
-Source thraxx_rain(const std::string& rom_dir) {
+// A spell on map 24, from shortly before its cast.
+Source map_24_spell(const std::string& rom_dir, const char* run, const char* checkpoint, Frames frames) {
     const auto dir = test::dump_dir(rom_dir, "EVERMORE_THRAXX", std::filesystem::path("fight") / "thraxx");
-    Source from{dir / "run-fight", dir / "oracle" / "210-thraxx-rain", kThraxxMap, kRainEntry, true, {}};
-    from.last = kRainOver;
-    from.first_picture = kRainEntry + 1;
+    Source from{dir / run, dir / "oracle" / checkpoint, kThraxxMap, frames.entry, true, {}};
+    from.last = frames.last;
+    from.first_picture = frames.entry + 1;
     return from;
 }
 
@@ -450,7 +455,15 @@ EVERMORE_TEST_DATA(attacks_flash_cast_matches_recording) {
 // Thraxx casts Acid Rain on boy and dog (docs/slice/thraxx.md, "Acid Rain"): from shortly before the cast until the
 // damage numbers are gone.
 EVERMORE_TEST_DATA(attacks_acid_rain_cast_matches_recording) {
-    run_case(rom_dir, {"Acid Rain", {}, 383, {{"Thraxx", {kThraxx}, 0}}, 2}, thraxx_rain(rom_dir));
+    run_case(rom_dir, {"Acid Rain", {}, 383, {{"Thraxx", {kThraxx}, 0}}, 2},
+             map_24_spell(rom_dir, "run-fight", "210-thraxx-rain", kRain));
+}
+
+// Coleoptera casts Flash on boy and dog (docs/slice/thraxx.md, "Flash"): a ball for each of them, until the damage
+// numbers and both messages are gone.
+EVERMORE_TEST_DATA(attacks_spell_flash_cast_matches_recording) {
+    run_case(rom_dir, {"spell Flash", {}, 260, {{"Coleoptera", {kColeoptera}, 0}}, 2},
+             map_24_spell(rom_dir, "run-second", "219-second-spell-02", kSpellFlash));
 }
 
 namespace {

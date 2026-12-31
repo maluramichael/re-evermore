@@ -674,19 +674,20 @@ std::uint16_t free_spell_slot(Bytes wram) {
     return first_free(wram, kSpellSlots);
 }
 
-void start_spell_effects(Vm& vm, const SpellEffect& spell, const std::vector<std::uint16_t>& targets) {
+std::size_t start_spell_effects(Vm& vm, const SpellEffect& spell, const std::vector<std::uint16_t>& targets) {
+    if (targets.empty()) return 0;
     const std::uint16_t first = free_spell_slot(vm.mem);
-    std::uint16_t end = u16(first + kList);
-    for (const std::uint16_t target : targets) {
-        if (const std::uint16_t slot = free_spell_slot(vm.mem); slot != 0) {
-            start_effect(vm, slot, spell, {target});
-            if (slot == first) end = u16(end + 2);
-        } else if (end < first + kListEnd - 2) {
-            vm.w16(end, target);
-            end = u16(end + 2);
-            vm.w16(end, 0);
-        }
+    start_effect(vm, first, spell, targets);
+    std::uint16_t listed = u16(first + kList);
+    std::size_t started = 1;
+    for (; started < targets.size(); ++started) {
+        const std::uint16_t slot = free_spell_slot(vm.mem);
+        if (slot == 0) break;
+        start_effect(vm, slot, spell, {targets[started]});
+        listed = u16(listed + 2);
+        vm.w16(listed, 0);
     }
+    return started;
 }
 
 void start_shared_effect(Vm& vm, const SpellEffect& spell, const std::vector<std::uint16_t>& targets) {
