@@ -1,7 +1,7 @@
 #pragma once
-// SNES-Ausgabe des Game Over (Zustand: scene/game_over): die Farben, die $8EE1A8-$8EE3A2 je Schritt rechnen. Quelle ist
-// die Kopie des Palettenpuffers $7E6187 beim Beginn ($7FB400), nicht das Bild: in OBJ-Zeilen ohne Figur steht dort
-// mehr als im CGRAM. Gemischt wird zurück in den Puffer, deshalb drehen die Farbzyklen der Karte die gedimmten Farben.
+// SNES output for Game Over (state: scene/game_over): Colors calculated by $8EE1A8-$8EE3A2 on each step. The
+// source is the initial copy of palette buffer $7E6187 ($7FB400), which has more entries than CGRAM in OBJ
+// rows without a figure. The blend goes back into the buffer so the map's color cycles rotate the dimmed colors.
 #include <array>
 #include <cstdint>
 #include "core/span.h"
@@ -13,17 +13,17 @@
 
 namespace evermore {
 
-// $90D36F gegen Schwarz: je Kanal (c * light) >> 8, light 0 bis 256.
+// $90D36F blends toward black: (c * light) >> 8 per channel, light 0 through 256.
 std::uint16_t dim_color(std::uint16_t color, int light);
 
 class GameOverSnes {
 public:
-    // Puffer beim Beginn: Karte (field.palette) und die OBJ-Farben im WRAM. hud: die HUD-Farben der ROM ($C4:3EA4).
+    // Initial buffer: Map (field.palette) and OBJ colors in WRAM. hud: HUD colors from ROM ($C4:3EA4).
     GameOverSnes(const Field& field, Bytes wram, const HudAssets& hud);
-    // Farben 16-223 (Karte und die OBJ-Zeilen 0-5). Wie $90D36F landet das Ergebnis im Puffer (field.palette, wram).
+    // Colors 16-223 (map and OBJ rows 0-5). As in $90D36F, the result goes to the buffer (field.palette, wram).
     void scene(int light, Field& field, ActorEngine& actors, evermore::span<std::uint8_t> wram) const;
-    // Junge, Hund (OBJ-Zeilen 6 und 7) und das HUD; hud_out sind die Farben 8-15 des Bilds. Wie $8EE39E gehen die
-    // übrigen OBJ-Farben mit, jetzt schwarz.
+    // Boy, dog (OBJ rows 6 and 7) and HUD. hud_out holds screen colors 8-15. As in $8EE39E, the other OBJ colors
+    // are included and are now black.
     void party(int light, ActorEngine& actors, evermore::span<std::uint8_t> wram,
                std::array<std::uint16_t, 8>& hud_out) const;
 

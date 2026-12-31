@@ -8,9 +8,9 @@
 namespace evermore {
 namespace {
 
-constexpr std::size_t kFirstFaded = 16, kFirstObj = 128, kFirstParty = 224;  // CGRAM-Farben
+constexpr std::size_t kFirstFaded = 16, kFirstObj = 128, kFirstParty = 224;  // CGRAM colors
 
-// OBJ-Farben ab first: in den Palettenpuffer und in die CGRAM-Warteschlange.
+// OBJ colors from first go into the palette buffer and CGRAM queue.
 void put_obj(std::size_t first, std::vector<std::uint16_t> colors, ActorEngine& actors,
              evermore::span<std::uint8_t> wram) {
     for (std::size_t i = 0; i < colors.size(); ++i)

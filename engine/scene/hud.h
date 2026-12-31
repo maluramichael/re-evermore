@@ -1,9 +1,9 @@
 #pragma once
-// HUD der Gruppe unten im Bild: je ein Kasten für Junge und Hund auf BG3 ($8F86E6, $8F8979, $8F87D4). Der Zustand steht
-// wie im Original im Spielzustand: $0B29 (Bit 0 an, Bit 1 gezeichnet, Bit 2 Kasten des Jungen aus, Bit 3 Kasten des
-// Hundes aus), Spalte und Zeile je Kasten ($051D/$051F Junge, $0561/$0563 Hund), ausgeblendete Figuren in $2261 (Bit 1
-// Junge, Bit 0 Hund; fehlt eine, steht der Kasten der anderen in der Mitte). Zeichnen ist Sache der SNES-Ausgabe
-// (hud_box in scene/field_snes.h).
+// Party HUD at the bottom of the screen: One BG3 box each for the boy and dog ($8F86E6, $8F8979, $8F87D4).
+// The game state holds the original fields: $0B29 (bit 0 on, bit 1 drawn, bit 2 boy's box off, bit 3 dog's
+// box off), column and row for each box ($051D/$051F boy, $0561/$0563 dog), and hidden figures in $2261 (bit 1
+// boy, bit 0 dog). If one is absent, the other box is centered. The SNES output draws them (hud_box in
+// scene/field_snes.h).
 #include <cstdint>
 #include <optional>
 #include "core/span.h"
@@ -12,43 +12,43 @@
 
 namespace evermore {
 
-// Feste Lage der Kästen aus $8F8728-$8F87CD (Teil von $8F86E6, im Original beim Laden der Titelkarte): Junge Spalte
-// 3, Hund Spalte 19, beide Zeile 25. Die Kachelwörter der Kästen dort ($0521-$0533, $0545-$0551 und beim Hund) braucht
-// die Ausgabe nicht, sie zeichnet aus der Vorlage $CF8000.
+// Default box positions from $8F8728-$8F87CD (part of $8F86E6, called when loading the title map in the
+// original): Boy at column 3, dog at column 19, both at row 25. The renderer uses template $CF8000 instead
+// of the box tile words stored there ($0521-$0533, $0545-$0551 and the dog's words).
 void init_hud_boxes(evermore::span<std::uint8_t> wram);
 
-// Was ein Durchlauf von $8F8979 an der BG3-Fläche tut: nichts, die Zeilen 24-27 leeren ($8F8A20, HUD aus) oder leeren
-// und die Kästen neu zeichnen ($8F87D4, HUD an und noch nicht gezeichnet).
+// One pass of $8F8979 leaves the BG3 area alone, clears rows 24-27 ($8F8A20, HUD off), or clears and redraws
+// the boxes ($8F87D4, HUD on and not yet drawn).
 enum class HudDraw : std::uint8_t { None, Clear, Draw };
 
-// $8F8979: Bits 1-3 von $0B29 und die Spalten nach $2261, dann was zu zeichnen ist.
+// $8F8979: Update bits 1-3 of $0B29 and columns from $2261, then decide what to draw.
 HudDraw hud_pass(evermore::span<std::uint8_t> wram);
 
-// Kasten einer Figur (Junge oder Hund, nach Lage der Figur im Speicher) mit Spalte, Zeile und Lebenspunkten; on, wenn
-// das HUD an ist, die Figur existiert und ihr Kasten nicht aus ist.
+// Box for a figure (boy or dog, determined by location in memory), with column, row and hit points. on if
+// the HUD is enabled, the figure exists and its box is enabled.
 Field::Hud boy_hud(evermore::span<const std::uint8_t> wram);
 Field::Hud dog_hud(evermore::span<const std::uint8_t> wram);
 
-// Neuaufbau nach einem Bildschirm, der die BG3-Fläche gelöscht hat: $8F86E6 stellt die Kästen an ihren Platz und
-// schaltet das HUD an ($0B29 = 1), nach dem Zeichnen setzt $8F87D4 "gezeichnet".
+// Rebuild after a screen cleared the BG3 area: $8F86E6 positions the boxes and enables the HUD ($0B29 = 1).
+// $8F87D4 sets "drawn" after drawing.
 void reset_hud(evermore::span<std::uint8_t> wram);
 void mark_hud_drawn(evermore::span<std::uint8_t> wram);
-// Nur "gezeichnet" zurück ($9092B1, Kartenlader): der nächste hud_pass baut die Kästen neu auf.
+// Clear only "drawn" ($9092B1, map loader). The next hud_pass rebuilds the boxes.
 void forget_hud(evermore::span<std::uint8_t> wram);
 
-// Kasten, wie $8F87D4 ihn beim Neuaufbau zeichnet (box 0 Junge, 1 Hund): on, wenn die Figur existiert, nicht
-// ausgeblendet ($2261) und ihr Kasten nicht aus ist. Ob das HUD an ist ($0B29 Bit 0), fragt die Routine nicht.
+// Box as drawn by $8F87D4 on rebuild (box 0 boy, 1 dog). on if the figure exists, is visible ($2261) and its
+// box is enabled. The routine ignores the HUD enable bit ($0B29 bit 0).
 Field::Hud rebuilt_hud_box(evermore::span<const std::uint8_t> wram, int box);
 
-// Ladezeile unter den HP ($8F8ABA): Prozent der Ladung, oder voll durchgezogen.
+// Charge row under the HP ($8F8ABA): Charge percentage or full bar.
 struct ChargeRow {
     bool solid = false;
     int percent = 0;
 };
 
-// Ein Durchlauf der Ladezeile von Junge oder Hund (figure: Figurenblock), nur bei sichtbarem Kasten. Ist die Ladung
-// voll, steht erst 15 Durchläufe lang "100%" (Zähler $0B4D bzw. $0B4F), dann der durchgezogene Balken. Leer: die Zeile
-// bleibt, wie sie steht (auch bei Ladungen über $400, die der erste Kampf nicht erreicht).
+// One pass for the boy's or dog's charge row (figure: figure block), only with the box visible. At full
+// charge it shows "100%" for 15 passes (counter $0B4D or $0B4F), then a solid bar. Empty leaves the row as
+// it was (including charges above $400, which the first fight does not reach).
 std::optional<ChargeRow> charge_row(evermore::span<std::uint8_t> wram, std::uint16_t figure);
 
 // One pass of the warning at low HP ($8F8A55), only for the boy and only while his box is visible: with at most 50 HP

@@ -8,11 +8,11 @@ namespace {
 
 constexpr std::size_t kHudFlags = 0x0B29;
 constexpr std::uint16_t kHudOn = 0x0001, kHudDrawn = 0x0002, kBoyBoxOff = 0x0004, kDogBoxOff = 0x0008;
-constexpr std::size_t kHidden = 0x2261;  // Bit 1 Junge, Bit 0 Hund ausgeblendet
+constexpr std::size_t kHidden = 0x2261;  // Bit 1 hides the boy, bit 0 hides the dog.
 constexpr std::uint16_t kBoyHidden = 0x0002, kDogHidden = 0x0001;
 constexpr std::size_t kBoyCol = 0x051D, kBoyRow = 0x051F, kDogCol = 0x0561, kDogRow = 0x0563;
 constexpr std::uint16_t kSideCol = 3, kDogSideCol = 0x13, kCenterCol = 0x0B, kBoxRow = 0x19;
-// Lebenspunkte im Figurenblock (+$2A) und der Höchstwert im Werteblock (Zeiger +$60, dort +$0F).
+// Hit points in the figure block (+$2A), maximum in the value block (pointer at +$60, then +$0F).
 constexpr std::size_t kHpField = 0x2A, kStatsField = 0x60, kStatsMaxHp = 0x0F, kWramMask = 0x1FFF;
 constexpr std::size_t kChargeField = 0x2E, kBoyFullCount = 0x0B4D, kDogFullCount = 0x0B4F;
 constexpr std::uint16_t kChargeFull = 0x0400, kFullCount = 15;
@@ -28,8 +28,8 @@ void set_flags(evermore::span<std::uint8_t> w, std::uint16_t v) {
     write_u16(w, kHudFlags, v);
 }
 
-// Ein Kasten aus ($2261-Bit gesetzt): sein Bit in $0B29 an, beim Wechsel neu zeichnen, die andere Figur in die Mitte.
-// Sonst: Bit aus, beim Wechsel neu zeichnen, die andere Figur an ihre Seite ($8F898A-$8F89EB).
+// If a box is off ($2261 bit set), set its bit in $0B29, redraw on change and center the other figure's box.
+// Otherwise clear the bit, redraw on change and move the other box back to its side ($8F898A-$8F89EB).
 void layout(evermore::span<std::uint8_t> w, bool hidden, std::uint16_t off_bit, std::size_t other_col,
             std::uint16_t other_side) {
     const std::uint16_t f = flags(w);
