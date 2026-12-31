@@ -107,7 +107,7 @@ EVERMORE_TEST(app_options) {
     check(o.error.empty() && o.rom == L"x.sfc" && o.check_only, "-rom x.sfc -check");
     check(!parse_options({L"-check"}).error.empty(), "-check requires -rom");
     o = parse_options({L"-rom", L"x.sfc", L"-shot", L"a.bmp", L"-shot-at", L"2200"});
-    check(o.error.empty() && o.shot_at == 2200 && o.background, "-shot-at 2200 mit -shot");
+    check(o.error.empty() && o.shot_at == 2200 && o.background, "-shot-at 2200 with -shot");
     check(!parse_options({L"-rom", L"x.sfc", L"-shot-at", L"5"}).error.empty(), "-shot-at requires -shot");
     check(!parse_options({L"-rom", L"x.sfc", L"-shot", L"a.bmp", L"-shot-at", L"-1"}).error.empty(),
           "-shot-at accepts values from 0");
