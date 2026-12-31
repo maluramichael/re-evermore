@@ -19,6 +19,7 @@ FighterStats parse_fighter_stats(Bytes block) {
     s.flags = peek_u16(block, 0x07);
     s.attack = peek_u16(block, 0x19);
     s.defense = peek_u16(block, 0x1B);
+    s.resistance = peek_u16(block, 0x1D);
     s.evade = peek_u16(block, 0x1F);
     s.hit = peek_u16(block, 0x21);
     s.experience = peek_u32(block, 0x23);

@@ -8,7 +8,8 @@
 // A second list of eight longer slots ($7E3564, $76 bytes each) runs after it, for the formulas
 // (scene/formula).
 //
-// Built are the commands of the items in item_use. A command without a counterpart ends its slot and is reported.
+// Built are the commands of the items in item_use and the damage of a formula. A command without a
+// counterpart ends its slot and is reported.
 #include <cstdint>
 #include <optional>
 #include <string>

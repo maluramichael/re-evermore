@@ -29,6 +29,7 @@ struct FighterStats {
     std::uint16_t reaction = 0;                    // +$40: Treffer-Reaktion
     std::uint16_t evasion = 0;                     // +$48: Ausweichen bei einem Fehlschlag, 0 = keine Animation
     std::uint16_t death = 0, death_with_loot = 0;  // +$42, +$44: Todesanimation
+    std::uint16_t resistance = 0;                  // +$1D: against alchemy
 };
 
 // Satz eines Geschosses in Bank $90, den der Animationsbefehl $4C nennt (docs/combat.md, "Geschosse").

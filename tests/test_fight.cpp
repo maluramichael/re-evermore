@@ -45,6 +45,7 @@
 #include "probe_run.h"
 #include "scene/actors.h"
 #include "scene/effects.h"
+#include "scene/fight.h"
 #include "scene/player.h"
 #include "scene/steering.h"
 #include "script/memory.h"
@@ -546,5 +547,33 @@ EVERMORE_TEST_DATA(fight_standing_enemy_matches_recording) {
         s.words.report();
         check(s.passes > 90 && s.animated > 10, evermore::format("{}: {} passes compared, {} animation steps",
                                                                  free ? "free" : "held", s.passes, s.animated));
+    }
+}
+
+// $919CA6: a spell against the resistance +$1D of the value block. No recording has a spell on the boy.
+EVERMORE_TEST_DATA(fight_spell_damage) {
+    const auto image = test::load_europe_rom(rom_dir);
+    if (image.empty()) return skip("no Europe ROM in " + rom_dir);
+    const SpriteRom rom(image);
+    const combat::CombatRom tables(image);
+    std::vector<std::uint8_t> wram(script::kWramSize);
+    constexpr std::uint16_t kRecord = 0x0A26, kEnemy = 0x3DE5;
+    const auto on = [](std::uint16_t figure, ActorWord word) { return figure + static_cast<std::size_t>(word); };
+    write_u16(wram, on(kBoy, ActorWord::Stats), kRecord);
+    write_u16(wram, kRecord + 0x1D, 5);
+    Fight fight(wram, rom, &tables);
+    check(fight.enchant(kBoy, 27) == 22 && peek_u16(wram, on(kBoy, ActorWord::Field76)) == 22,
+          "the boy: strength minus resistance, entered as damage");
+    check(fight.enchant(kBoy, 3) == 1, "at least 1");
+    check(fight.enchant(kBoy, 5000) == 999, "at most 999");
+    struct Enemy {
+        const char* name;
+        std::uint16_t record, damage;
+    };
+    for (const Enemy& e : {Enemy{"Tar Skull, resistance 0", 0xD4D2, 100}, Enemy{"Maggot, 16 of 64", 0xD6D8, 75},
+                           Enemy{"Sphere Bot, 64 of 64", 0xDB78, 1}, Enemy{"Bone Buzzard, weak", 0xD43E, 198}}) {
+        write_u16(wram, on(kEnemy, ActorWord::Stats), e.record);
+        const std::uint16_t damage = fight.enchant(kEnemy, 100);
+        check(damage == e.damage, evermore::format("{}: {} of 100", e.name, damage));
     }
 }

@@ -78,6 +78,9 @@ public:
     // $8FC0B6, without reaction $8FC103: damage from a script, suffer() takes it in the next pass. Unlike a blow it
     // asks for no immunity, has no upper limit, names no attacker and does not wait a pass (kHitDelay).
     void hurt(std::uint16_t target, const ScriptDamage& damage);
+    // $919CA6, $8FC068: a spell of this strength; the figure's resistance takes a part off, a blocking figure all of
+    // it. Returns the damage as the script counts it.
+    std::uint16_t enchant(std::uint16_t target, std::uint16_t strength);
     // $8FC150 nach einem Fehlschlag: Eintrag der Ausweich-Animation, 0 = keine; ohne sie steht "daneben" über ihr.
     std::uint16_t evade(std::uint16_t address, ActorBlock& block);
     // $9084C4 (Befehl $4F bei HP 0): Todesskript, dann für ein Monster Erfahrung, Geld und Beutewurf (mit Beute wird
@@ -102,6 +105,7 @@ private:
     void fall(std::uint16_t address, ActorBlock& block, Death& death);
     std::uint16_t reward(const combat::FighterStats& monster, Death& death);
     bool gain(combat::PartyMember who, std::uint32_t reward);
+    void enter(std::uint16_t target, const combat::DamageEntry& entry);
     void wound(const Blow& blow, const ActorBlock& attacker, std::uint16_t target, std::uint16_t power, bool sting);
     void practise(bool boy);  // Waffenübung nach einem tödlichen Treffer
     void notice(std::uint16_t attacker, std::uint16_t attacker_record, std::uint16_t target);

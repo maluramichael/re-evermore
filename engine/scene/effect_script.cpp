@@ -8,6 +8,7 @@
 #include "scene/charge_glow.h"
 #include "scene/color_cycles.h"
 #include "scene/field_ring.h"
+#include "scene/fight.h"
 #include "scene/figure_ram.h"
 #include "scene/numbers.h"
 #include "scene/party.h"
@@ -131,7 +132,9 @@ private:
     std::optional<bool> slot_command(std::uint16_t code);
     std::optional<bool> color_command(std::uint16_t code);
     std::optional<bool> figure_command(std::uint16_t code);
+    std::optional<bool> spell_command(std::uint16_t code);
     bool play_animation();
+    bool strike();
     bool wait();
     bool heal();
     void own_row(std::uint16_t palette);
@@ -155,6 +158,7 @@ bool SlotRun::command() {
     std::optional<bool> more = slot_command(code);
     if (!more) more = color_command(code);
     if (!more) more = figure_command(code);
+    if (!more) more = spell_command(code);
     if (!more) stop(evermore::format("effect command ${:02X} ($918000)", code));
     return more.value_or(false);
 }
@@ -290,6 +294,27 @@ std::optional<bool> SlotRun::figure_command(std::uint16_t code) {
         default:
             return std::nullopt;
     }
+}
+
+// Formulas (scene/formula).
+std::optional<bool> SlotRun::spell_command(std::uint16_t code) {
+    switch (code) {
+        case 0x1E:
+            return strike();
+        default:
+            return std::nullopt;
+    }
+}
+
+// $919C86
+bool SlotRun::strike() {
+    const std::uint16_t strength = get(kAmount);
+    std::uint16_t sum = 0;
+    Fight fight(vm_.mem, actors_.rom(), actors_.figure_pass().combat_rom());
+    for_each_target([&](std::uint16_t f) { sum = u16(sum + fight.enchant(f, strength)); });
+    set(kAmount, sum);
+    next(0);
+    return false;
 }
 
 // $919BAA: a tick of the animation and its pictures at every target. Ends with the animation, or after +$24 passes if

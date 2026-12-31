@@ -279,14 +279,34 @@ void Fight::wound(const Blow& blow, const ActorBlock& attacker, std::uint16_t ta
                   bool sting) {
     const std::uint16_t defense = stats(r16(target + at(ActorWord::Stats))).defense;
     const std::uint16_t damage = combat::roll_damage(strength, defense, *this);
-    const std::size_t flags = target + at(ActorWord::Flags), pending = target + at(kPending);
+    const std::size_t flags = target + at(ActorWord::Flags);
     const std::uint16_t state = r16(target + at(ActorWord::State)), flags14 = r16(target + at(ActorWord::Flags14));
     const combat::DamageEntry entry =
         sting ? combat::enter_sting(damage, state, flags14) : combat::enter_damage(damage, state, flags14, r16(flags));
+    enter(target, entry);
+    notice(blow.attacker, attacker.get(ActorWord::Stats), target);
+}
+
+void Fight::enter(std::uint16_t target, const combat::DamageEntry& entry) {
+    const std::size_t flags = target + at(ActorWord::Flags), pending = target + at(kPending);
     w16(kLastDamage, entry.amount);
     w16(flags, r16(flags) | entry.flags);
     w16(pending, wrap16(r16(pending) + entry.amount));
-    notice(blow.attacker, attacker.get(ActorWord::Stats), target);
+}
+
+std::uint16_t Fight::enchant(std::uint16_t target, std::uint16_t strength) {
+    constexpr std::uint16_t kMost = 999;
+    const std::uint16_t resistance = stats(r16(target + at(ActorWord::Stats))).resistance;
+    std::uint16_t damage = wrap16(strength - resistance);
+    if (target < kBoy) {  // 64ths, with the signed multiplier of the console
+        const auto part = static_cast<std::int8_t>(0x40 - resistance);
+        damage = wrap16((static_cast<std::int16_t>(wrap16(4 * strength)) * part) >> 8);
+    }
+    if (cmp_negative(damage, 1)) damage = 1;
+    if (!cmp_negative(damage, kMost)) damage = kMost;
+    enter(target, combat::enter_damage(damage, r16(target + at(ActorWord::State)), r16(target + at(ActorWord::Flags14)),
+                                       r16(target + at(ActorWord::Flags))));
+    return damage;
 }
 
 void Fight::hurt(std::uint16_t target, const ScriptDamage& damage) {
