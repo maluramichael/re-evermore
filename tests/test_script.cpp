@@ -198,6 +198,26 @@ bool start_flag(const TraceTick& t) {
     return t.flags.size() >= 4 && (std::stoul(t.flags.substr(2, 2), nullptr, 16) & 0x20);
 }
 
+constexpr int kTickToFrame = 506;
+
+// Welcher Durchlauf den Druck sieht, hängt im Original davon ab, wo im Bild der Durchlauf beginnt (ab dem Blitz
+// überspannen die Durchläufe Bildgrenzen). Maßgeblich ist daher die erste Zeile ab Bild F mit Flag $495. -1: keine.
+int find_press_frame(const std::vector<TraceTick>& trace, int start_frame) {
+    for (std::size_t i = 0; start_frame > 0 && i < trace.size(); ++i)
+        if (trace[i].frame >= start_frame && start_flag(trace[i])) return static_cast<int>(i) + kTickToFrame;
+    return -1;
+}
+
+// Nach dem Verlassen: $8EE563 blendet je Bild eine Stufe aus, dann $8F; INIDISP je Bild.
+std::string fade_out(BootScene& scene) {
+    std::string fade;
+    for (int i = 0; i < 21 && scene.title_done() && !scene.title_faded(); ++i) {
+        scene.step();
+        fade += evermore::format("{:X} ", scene.state().regs.inidisp);
+    }
+    return fade;
+}
+
 // Titelszene (BootScene mit Skript-VM, Karte und Objekten) Takt für Takt gegen einen Mitschnitt. Zeile k des
 // Mitschnitts ist der Stand am Anfang von Takt k + 1, also nach Takt k: in der Szene Bild k + 506. Start in Bild F
 // des Mitschnitts (SOE_INPUT) setzt Flag $495 am Anfang eines Durchlaufs (Zeile k); in der Szene ist das das Ende
@@ -210,15 +230,7 @@ void run_title_trace(const std::string& rom_dir, const std::string& trace_dir, i
     const std::vector<TraceTick> trace = load_trace(path);
     if (trace.size() < 3) return skip("kein Mitschnitt " + path + " (secret-of-evermore-re/docs/title.md)");
 
-    constexpr int kTickToFrame = 506;
-    // Welcher Durchlauf den Druck sieht, hängt im Original davon ab, wo im Bild der Durchlauf beginnt (ab dem Blitz
-    // überspannen die Durchläufe Bildgrenzen). Maßgeblich ist daher die erste Zeile ab Bild F mit Flag $495.
-    int press_frame = -1;
-    for (std::size_t i = 0; start_frame > 0 && i < trace.size(); ++i)
-        if (trace[i].frame >= start_frame && start_flag(trace[i])) {
-            press_frame = static_cast<int>(i) + kTickToFrame;
-            break;
-        }
+    const int press_frame = find_press_frame(trace, start_frame);
     check(start_frame == 0 || press_frame > 0, trace_dir + ": Start-Flag $495 im Mitschnitt gefunden");
     if (start_frame > 0 && press_frame < 0) return;
     const BootData data = extract_boot(rom);
@@ -234,14 +246,9 @@ void run_title_trace(const std::string& rom_dir, const std::string& trace_dir, i
         bad = compare_tick(scene.script(), trace[k]);
     }
     if (k == trace.size()) scene.step();  // der letzte Durchlauf steht im Mitschnitt nicht mehr
-    // Nach dem Verlassen: $8EE563 blendet je Bild eine Stufe aus, dann $8F (Abzug mit Start in Bild 2200: ein Bild
-    // Warten, F, E .. 1, $8F).
-    std::string fade;
-    for (int i = 0; i < 21 && scene.title_done() && !scene.title_faded(); ++i) {
-        scene.step();
-        fade += evermore::format("{:X} ", scene.state().regs.inidisp);
-    }
-    // Erst wartet das Spiel ein Bild (Leerlaufschleife, dann $80858C), dann F bis 1 und $8F.
+    const std::string fade = fade_out(scene);
+    // Abzug mit Start in Bild 2200: erst wartet das Spiel ein Bild (Leerlaufschleife, dann $80858C), dann F bis 1 und
+    // $8F.
     if (start_frame >= 2200) check(fade == "F F E D C B A 9 8 7 6 5 4 3 2 1 8F ", trace_dir + ": Ausblenden " + fade);
     if (at_handover) {
         check(scene.title_faded(), trace_dir + ": Ausblenden fertig, Übergabe erreicht");
