@@ -11,6 +11,7 @@
 #include "gfx/ppu_dump.h"
 #include "gfx/ppu_render.h"
 #include "picture_file.h"
+#include "scene/ppu_writer.h"
 #include "sprite/actor.h"
 #include "sprite/actor_fields.h"
 
@@ -168,6 +169,31 @@ EVERMORE_TEST(gfx_regs_text) {
               r.bgsc[2] == 8 && r.hofs[1] == 300 && r.m7b == -181 && r.fixed_color == 31,
           "regs.txt gelesen");
     check(!parse_ppu_regs("inidsp=15\n", r, err), "Tippfehler im Schlüssel wird abgelehnt");
+}
+
+EVERMORE_TEST(ppu_reg_writer_latches) {
+    PpuRegs r;
+    PpuRegWriter w;
+    w.write(r, 0x2100, 0x0F);
+    w.write(r, 0x2109, 0x44);
+    w.write(r, 0x212C, 0x13);
+    w.write(r, 0x2133, 0x08);
+    w.write(r, 0x2102, 0x77);  // OAM address: ignored
+    check(r.inidisp == 0x0F && r.bgsc[2] == 0x44 && r.tm == 0x13 && r.setini == 0x08 && r.oamaddl == 0,
+          "plain byte registers, $2102 ignored");
+    w.write_pair(r, 0x210F, 0x0123);
+    w.write_pair(r, 0x2114, 0x0155);
+    check(r.hofs[1] == 0x123 && r.vofs[3] == 0x155, "BG2 HOFS and BG4 VOFS through the scroll latch");
+    w.write_pair(r, 0x210D, 0x1234);
+    check(r.hofs[0] == 0x234 && r.m7hofs == 0x1234, "$210D sets BG1 HOFS and M7HOFS");
+    w.write_pair(r, 0x210E, 0x0567);
+    check(r.vofs[0] == 0x167 && r.m7vofs == 0x0567, "$210E sets BG1 VOFS and M7VOFS");
+    w.write_pair(r, 0x211B, 0x0100);
+    w.write_pair(r, 0x2120, 0xFFE0);
+    check(r.m7a == 0x0100 && r.m7y == -0x20 && r.m7b == 0, "Mode 7 words through their latch");
+    w.write(r, 0x2132, 0x3F);
+    w.write(r, 0x2132, 0xC5);
+    check(r.fixed_color == 0x14BF, "$2132 sets the fixed color per channel");
 }
 
 EVERMORE_TEST(gfx_png_roundtrip) {
