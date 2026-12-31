@@ -100,16 +100,17 @@ void add_game_page(Model& model) {
 }
 
 void add_picture_page(Model& model) {
+    constexpr bool kHasExclusive = true, kSharpByDefault = true;
     add_standard_page(model, "picture");
     // evermore.ini [display] window, the key the game writes when it ends.
-    Control& window = add_window_mode(model, "game", "display", true, re::settings::kWindowValues[0])
+    Control& window = add_window_mode(model, "game", "display", kHasExclusive, re::settings::kWindowValues[0])
                           .formerly("display", "mode", {{"window", "windowed"}, {"exclusive", "fullscreen"}})
                           .as_switch("-mode");
     for (Choice& choice : window.choices)  // the words of the command line
         choice.arg = choice.value == "windowed" ? "window" : choice.value == "fullscreen" ? "exclusive" : "";
     add_renderer(model, "own", "launcher", {"auto", "gdi"}).as_switch("-renderer");
     add_borders(model, "own", "launcher").as_switch("-borders");
-    flag(add_integer_scale(model, "own", "launcher", true).formerly("launcher", "integer"), "-integer");
+    flag(add_integer_scale(model, "own", "launcher", kSharpByDefault).formerly("launcher", "integer"), "-integer");
     flag(model, {"picture", "-wide", "Widescreen", "widescreen"}, "1").with_help("Shows more of the map at the sides.");
     setting(model, Kind::Choice, {"picture", "-hud", "HUD position", "hud"})
         .with_choices({{"0", "At the window edges", "edges"}, {"1", "In the middle", "center"}})
@@ -158,6 +159,25 @@ void add_controls_page(Model& model) {
         .with_default(
             "Esc: skip a film, otherwise the menu with nine save slots. F5 save, F9 load, Tab fast "
             "forward, F1 overlay, Ctrl+F11 performance display.");
+}
+
+// The mode an earlier launcher had stored, as the word of the command line. "0" was "as last used", a chosen mode was
+// passed on every start and so beat evermore.ini.
+std::optional<std::string> chosen_mode(const IniFile& launcher_ini) {
+    const std::string number = launcher_ini.get("launcher", "mode").value_or("0");
+    if (number == "1") return "window";
+    if (number == "2") return "borderless";
+    if (number == "3") return "exclusive";
+    return std::nullopt;
+}
+
+// Earlier releases stored the number of these two choices.
+std::string word_for_number(const std::string& id, const std::string& value) {
+    if (value != "0" && value != "1") return value;
+    const bool first = value == "0";
+    if (id == re::settings::kBordersKey) return re::settings::kBordersValues[first ? 0 : 1];
+    if (id == re::settings::kRendererKey) return first ? "auto" : "gdi";
+    return value;
 }
 
 }  // namespace
@@ -234,26 +254,18 @@ FolderState Launcher::check_folder(const std::string& file) {
 
 std::optional<std::string> Launcher::read_value(const Control& control, const IniFile& ini, const IniRef& ref) {
     std::optional<std::string> value = ini.get(ref.section, ref.key);
-    // Under the old names two settings of evermore.ini could also stand in launcher.ini.
-    if (!background() && (ref.key == "mode" || (ref.key == "menu" && !value))) {
+    // Under their old names two settings of evermore.ini could also stand in launcher.ini.
+    const bool old_mode = ref.key == "mode", old_menu_key = ref.key == "menu" && !value;
+    if ((old_mode || old_menu_key) && !background()) {
         IniFile before(true);
         if (before.load(join_path(dir(), "launcher.ini"))) {
-            if (ref.key == "menu") {
+            if (old_mode)
+                value = chosen_mode(before).value_or(value.value_or(""));
+            else
                 value = before.get("launcher", "menu_key");  // earlier launchers; the game's own file wins
-            } else {
-                // "0" was "as last used". A chosen mode was passed on every start and so beat evermore.ini.
-                const std::string mode = before.get("launcher", "mode").value_or("0");
-                if (mode == "1") value = "window";
-                if (mode == "2") value = "borderless";
-                if (mode == "3") value = "exclusive";
-            }
         }
     }
-    // Earlier releases stored the number of the choice.
-    if (value && control.id == re::settings::kBordersKey)
-        value = *value == "0" ? "blur" : *value == "1" ? "black" : *value;
-    if (value && control.id == re::settings::kRendererKey)
-        value = *value == "0" ? "auto" : *value == "1" ? "gdi" : *value;
+    if (value) value = word_for_number(control.id, *value);
     return value && value->empty() ? std::nullopt : value;
 }
 
