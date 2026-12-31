@@ -597,7 +597,6 @@ struct TileAnimationRun {
     std::vector<TileAnimationCommand> commands;
 };
 
-constexpr std::size_t kWramPass = 0x0B19;
 constexpr std::size_t kWramAnimPicture = 0x4FE6, kWramAnimTimer = 0x5018, kWramAnimLeft = 0x504A;
 
 bool same_animations(const Field& field, const std::vector<std::uint8_t>& wram) {
@@ -633,15 +632,15 @@ void check_tile_animation_run(const Room& room, const std::filesystem::path& dir
     check(compare_chars(room, before, want, slots) > 0, name + ": the original changes tiles");
 
     int equal = 0, first_bad = -1;
-    std::uint16_t pass = word(wram, kWramPass);
+    std::uint16_t pass = word(wram, script::kTick);
     for (int frame = run.from + 1; frame <= run.to; ++frame) {
         const std::vector<std::uint8_t>* recorded = frames.at(frame);
         if (!recorded) return check(false, name + ": frame " + std::to_string(frame) + " is recorded");
         out.nmi();
         for (const TileAnimationCommand& c : run.commands)
             if (c.frame == frame) field.set_tile_animation(c.group, c.start, c.end);
-        if (word(*recorded, kWramPass) != pass) field.tick_animation();
-        pass = word(*recorded, kWramPass);
+        if (word(*recorded, script::kTick) != pass) field.tick_animation();
+        pass = word(*recorded, script::kTick);
         out.sync(field);
         if (same_animations(field, *recorded))
             ++equal;
