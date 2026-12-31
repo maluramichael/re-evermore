@@ -12,8 +12,9 @@ namespace {
 constexpr std::uint32_t kDim = 0x90000000u, kPanel = 0xF01A1C24u, kBorder = 0xFF3A3F55u, kTabOn = 0xFFFFFFFFu,
                         kTabOff = 0xFF8A90A8u, kAccent = 0xFFE8B84A, kText = 0xFFD8DCEAu, kMuted = 0xFF7C8298u,
                         kRowOn = 0x40FFFFFFu, kGrey = 0xFF5A5F72u;
-constexpr int kPanelW = 480, kPanelH = 300;  // Einheiten
-constexpr int kBody = 15, kSmall = 12;       // Schrifthöhen in Einheiten
+constexpr int kPanelW = 480, kPanelH = 300;   // Einheiten
+constexpr int kBody = 15, kSmall = 12;        // Schrifthöhen in Einheiten
+constexpr int kRowsTop = 44, kRowPitch = 24;  // Zeilen eines Reiters der Einstellungen
 
 // Rechteck mit Alpha über das Ziel ("over").
 void fill(Image& dst, const Rect& r, std::uint32_t argb) {
@@ -81,11 +82,15 @@ void fit(Image& dst, const Image& src, const Rect& box) {
 
 void draw_settings(const Frame& f, const InternalMenu& m, const Image* map) {
     const auto rows = m.settings().rows();
-    int y = f.y + f.px(44);
-    const int line = f.px(24);
+    int y = f.y + f.px(kRowsTop);
+    // A tab with many rows (Controls) closes them up so that they end above the hint.
+    const int above_hint = kPanelH - 38 - kRowsTop;
+    const int line = f.px(std::min(kRowPitch, above_hint / std::max(1, static_cast<int>(rows.size()))));
     for (std::size_t i = 0; i < rows.size(); ++i, y += line) {
         const bool on = static_cast<int>(i) == m.settings().row();
-        if (on) fill(f.img, {f.x + f.px(6), y - f.px(2), f.px(kPanelW - 12), line - f.px(2)}, kRowOn);
+        // Centred on the letters, 9 units below the top of the row at every pitch.
+        const int bar = line - f.px(2);
+        if (on) fill(f.img, {f.x + f.px(6), y + f.px(9) - bar / 2, f.px(kPanelW - 12), bar}, kRowOn);
         const bool locked = !m.settings().enabled(*rows[i]);  // reine Anzeige (Renderer): grau
         draw_text(f.img, f.fonts.body, {f.x + f.px(14), y},
                   {m.label(rows[i]->id), on       ? kTabOn

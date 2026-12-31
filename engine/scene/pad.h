@@ -24,6 +24,30 @@ enum class Pad : std::uint16_t {
     R = 0x0010,
 };
 
+// The twelve buttons as settings, in the order of the launcher and the menu: key in evermore.ini [keys], label, group
+// of the launcher and the key name of the default. Arrows for the D-pad, WASD like the diamond of the SNES pad.
+struct PadButton {
+    Pad pad;
+    const char* key;
+    const char* label;
+    const char* group;
+    const char* default_key;
+};
+constexpr PadButton kPadButtons[] = {
+    {Pad::Up, "up", "Up", "Move", "Up"},
+    {Pad::Down, "down", "Down", "Move", "Down"},
+    {Pad::Left, "left", "Left", "Move", "Left"},
+    {Pad::Right, "right", "Right", "Move", "Right"},
+    {Pad::A, "a", "A button", "Buttons", "D"},
+    {Pad::B, "b", "B button", "Buttons", "S"},
+    {Pad::X, "x", "X button", "Buttons", "W"},
+    {Pad::Y, "y", "Y button", "Buttons", "A"},
+    {Pad::L, "l", "L button", "Buttons", "Q"},
+    {Pad::R, "r", "R button", "Buttons", "E"},
+    {Pad::Start, "start", "Start", "Buttons", "Enter"},
+    {Pad::Select, "select", "Select", "Buttons", "Backspace"},
+};
+
 constexpr std::uint16_t operator|(Pad a, Pad b) {
     return static_cast<std::uint16_t>(static_cast<std::uint16_t>(a) | static_cast<std::uint16_t>(b));
 }

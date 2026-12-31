@@ -181,6 +181,12 @@ EVERMORE_TEST_DATA(menu_ui_tabs_and_settings_work_from_the_keyboard) {
     r.save_composite(out_dir / "ui-sound.png");
     check(inside_frame(*r.menu->overlay()), "the tab Sound stays inside the panel");
     r.tap(VK_TAB);  // Steuerung
+    r.save_composite(out_dir / "ui-controls.png");
+    check(inside_frame(*r.menu->overlay()), "the twelve buttons stay inside the panel");
+    r.tap(VK_RETURN);  // a row of several keys: the hint says what the next press does
+    r.save_composite(out_dir / "ui-controls-pad-capture.png");
+    r.tap(VK_ESCAPE);
+    r.tap(VK_UP);  // from the first row around to the last: the menu key
     r.tap(VK_RETURN);
     r.save_composite(out_dir / "ui-controls-capture.png");
     r.tap('K');

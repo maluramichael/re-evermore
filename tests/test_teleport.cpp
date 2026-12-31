@@ -208,6 +208,34 @@ EVERMORE_TEST_DATA(menu_ui_teleporter_jumps_from_a_map_with_each_equipment) {
     check(r.map() == kJungleMap && r.field() && owned(*r.field()) == 0x3FFE, "as carried: the weapons come along");
 }
 
+// Arrows and Enter drive the menu, but a row that waits for a key must take them too. The game gets the new keys
+// when the menu closes.
+EVERMORE_TEST_DATA(menu_ui_pad_keys_apply_when_the_menu_closes) {
+    const Rig r(rom_dir, Cheats::Off, From::Map);
+    if (!r.data) return check(false, "Europe ROM loaded");
+    const auto up = [&r] { return r.game->keys().keys(Pad::Up); };
+    r.tap(VK_F10);
+    while (r.menu->current_tab() != 4) r.tap(VK_TAB);
+    r.tap(VK_RETURN);
+    r.tap('J');
+    check(up() == std::vector<int>({VK_UP}), "not before the menu closes");
+    r.tap(VK_RETURN);
+    r.tap(VK_UP);
+    r.tap(VK_F10);
+    r.tick();
+    check(up() == std::vector<int>({'J'}), "J added, the arrow removed");
+    r.tap(VK_F10);
+    r.tap(VK_RETURN);
+    r.tap('J');
+    r.tap(VK_F10);
+    r.tick();
+    check(up() == std::vector<int>({VK_UP}), "a button is never left without a key: the default comes back");
+    r.tap(VK_F10);
+    r.tap(VK_RETURN);
+    r.tap(VK_ESCAPE);
+    check(r.open(), "Esc cancels the waiting row and leaves the menu open");
+}
+
 EVERMORE_TEST_DATA(menu_ui_stays_shut_in_background_mode) {
     Rig r(rom_dir, Cheats::On, From::Map);
     if (!r.data) return check(false, "Europe ROM loaded");

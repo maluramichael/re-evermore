@@ -62,9 +62,8 @@ private:
     void performance_key(const debug::KeyDown& keys);
     void show_renderer();
     void follow_game_menu(bool open);
-    void capture_key(const debug::KeyDown& keys, bool esc);
+    void capture_key(const debug::KeyDown& keys);
     void type_number(const debug::KeyDown& keys);
-    void changed();
     void act(const char* id);
     void apply(const char* id);
     const Image* map_preview();
@@ -85,7 +84,6 @@ private:
     std::array<bool, 256> prev_{};
     bool was_open_ = false;
     int swallow_vk_ = 0;  // eben belegte Taste: für das Spiel unten, bis sie losgelassen ist
-    std::map<std::string, int> last_;
 };
 
 }  // namespace evermore::game

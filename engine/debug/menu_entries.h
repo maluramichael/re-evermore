@@ -24,7 +24,8 @@ std::string menu_label(std::string_view id);
 // Line about the selected row, empty for most.
 std::string menu_hint(std::string_view id);
 
-// evermore.ini über GetPrivateProfileString/WritePrivateProfileString: unbekannte Schlüssel bleiben stehen.
+// evermore.ini über GetPrivateProfileString/WritePrivateProfileString: unbekannte Schlüssel bleiben stehen. Rows
+// the launcher offers too are written to launcher.ini in the same folder.
 re::menu::Store ini_store(const std::wstring& ini);
 
 }  // namespace evermore::debug

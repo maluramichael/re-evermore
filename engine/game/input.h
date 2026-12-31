@@ -15,6 +15,7 @@
 #include <array>
 #include <cstdint>
 #include <filesystem>
+#include <iterator>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -34,13 +35,12 @@ std::optional<Pad> pad_from_name(std::string_view name);
 
 class KeyMap {
 public:
-    static constexpr int kPadButtons = 12;
-
     static KeyMap defaults();
     // Ersetzt die Tasten einer Pad-Taste durch eine Liste "Up,W". false mit Fehlertext bei unbekanntem Namen
     // (die Belegung bleibt dann unverändert).
     bool bind(Pad pad, std::string_view list, std::string& error);
     const std::vector<int>& keys(Pad pad) const;
+    void set_keys(Pad pad, std::vector<int> codes);
     // Taste des internen Menüs (debug/debug_keys.h), in der ini [keys] menu_key=F10; -menukey geht vor.
     int menu() const { return menu_; }
     void set_menu(int vk) { menu_ = vk; }
@@ -48,7 +48,7 @@ public:
     std::uint16_t buttons(const debug::KeyDown& down) const;
 
 private:
-    std::array<std::vector<int>, kPadButtons> keys_;
+    std::array<std::vector<int>, std::size(kPadButtons)> keys_;
     int menu_ = debug::kDefaultMenuKey;
 };
 

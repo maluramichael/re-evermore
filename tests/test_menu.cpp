@@ -69,6 +69,56 @@ EVERMORE_TEST(menu_settings_write_changes_only_its_line) {
     std::filesystem::remove(file);
 }
 
+// The twelve pad keys: rows of several keys on the tab Controls, in [keys] of evermore.ini.
+EVERMORE_TEST(menu_pad_keys_keep_their_lists_and_leave_unknown_keys) {
+    const std::filesystem::path file = std::filesystem::temp_directory_path() / "re-evermore-test-padkeys.ini";
+    std::filesystem::remove(file);
+    write_setting(file.wstring(), "keys", "b", "K,Space");
+    write_setting(file.wstring(), "keys", "mine", "1");
+    const m::Store store = debug::ini_store(file.wstring());
+    m::Menu menu(debug::menu_entries(), {});
+    menu.load(store);
+    check(menu.keys("b") == std::vector<int>({'K', VK_SPACE}), "b=K,Space");
+    check(menu.keys("up") == std::vector<int>({VK_UP}), "a button the file does not name has its default");
+    menu.set_keys("a", {'J'});
+    menu.save(store);
+    check(read_setting(file.wstring(), "keys", "b") == "K,Space", "both keys stay when another button changes");
+    menu.set_keys("b", {'K', VK_SPACE, 'M'});
+    menu.save(store);
+    std::vector<std::string> errors;
+    check(game::load_key_map(file.wstring(), errors).keys(Pad::B) == std::vector<int>({'K', VK_SPACE, 'M'}), "added");
+    menu.set_keys("b", {'M'});
+    menu.save(store);
+    const game::KeyMap map = game::load_key_map(file.wstring(), errors);
+    check(map.keys(Pad::B) == std::vector<int>({'M'}) && map.keys(Pad::A) == std::vector<int>({'J'}), "cleared");
+    check(errors.empty() && read_setting(file.wstring(), "keys", "mine") == "1", "the unknown key survives");
+    std::filesystem::remove(file);
+}
+
+// The rows the launcher reads go to launcher.ini beside evermore.ini, in the launcher's words.
+EVERMORE_TEST(menu_rows_of_the_launcher_go_to_launcher_ini) {
+    const std::filesystem::path dir = std::filesystem::temp_directory_path() / "re-evermore-test-launcher-rows";
+    std::filesystem::create_directories(dir);
+    const std::filesystem::path own = dir / "launcher.ini", engine = dir / "evermore.ini";
+    std::filesystem::remove(own);
+    std::filesystem::remove(engine);
+    m::Menu menu(debug::menu_entries(), {});
+    for (const char* id : {"skip_intro", "integer_scale", "widescreen"}) menu.set(id, 0);
+    menu.set("borders", 1);
+    menu.set("hz", 1);
+    menu.set("hud_position", 1);
+    menu.set("ui_size", 3);
+    menu.save(debug::ini_store(engine.wstring()));
+    const std::pair<const char*, const char*> want[] = {
+        {"skip_intro", "0"}, {"integer_scale", "0"}, {"widescreen", "0"}, {"borders", "black"},
+        {"hz", "1"},         {"hud", "1"},           {"ui_scale", "3"}};
+    for (const auto& [key, value] : want)
+        check(read_setting(own.wstring(), "launcher", key) == value,
+              std::string(key) + ": " + read_setting(own.wstring(), "launcher", key));
+    check(read_setting(engine.wstring(), "launcher", "hz").empty(), "not in evermore.ini");
+    std::filesystem::remove_all(dir);
+}
+
 EVERMORE_TEST(menu_key_opens_and_f10_no_longer_loads) {
     debug::DebugInput input;
     debug::DebugState state;

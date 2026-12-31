@@ -12,26 +12,18 @@
 #include "game/input.h"
 #include "gfx/room_ppu.h"
 #include "platform/settings_file.h"
+#include "re/key_names.h"
 #include "re/menu_standard.h"
 #include "re/settings_keys.h"
+#include "scene/pad.h"
 
 namespace evermore::game {
 namespace {
 
-// Schlüssel in launcher.ini [launcher], gleich denen des Launchers (launcher/settings.h, kSwitchControls); was das Menü
-// ändert, sieht der Launcher beim nächsten Start (HANDBUCH.md Abschnitt 10: eine Einstellung, zwei Bedienelemente).
-void write_launcher(const std::filesystem::path& exe_dir, const char* key, const std::string& value) {
-    if (background_mode()) return;
-    write_setting(exe_dir / L"launcher.ini", "launcher", key, value);
-}
-
-void write_launcher(const std::filesystem::path& exe_dir, const char* key, int value) {
-    write_launcher(exe_dir, key, std::to_string(value));
-}
-
-re::menu::Hooks menu_hooks(std::function<void(const char*)> act) {
+re::menu::Hooks menu_hooks(std::function<void(const char*)> act, std::function<void(const char*)> changed) {
     re::menu::Hooks h;
     h.act = std::move(act);
+    h.changed = [changed = std::move(changed)](const char* id, int) { changed(id); };
     h.label = [](std::string_view id) { return debug::menu_label(id); };
     h.hint = [](std::string_view id) { return debug::menu_hint(id); };
     h.key_name = [](int vk) { return key_name(vk); };
@@ -39,27 +31,37 @@ re::menu::Hooks menu_hooks(std::function<void(const char*)> act) {
     return h;
 }
 
-// Gives the menu the volumes of this start as loaded values: saving another row then leaves evermore.ini [sound] as it
-// is, also after -musicvolume.
-re::menu::Store volume_store(const Volumes& v) {
+// The values this start runs with, as the ini files would hold them. Loaded rather than set: a save then writes only
+// what the player changes, never a switch of the command line.
+re::menu::Store start_store(const MenuStart& start, const Game& game, const Window& window,
+                            const std::vector<const char*>& languages) {
+    std::map<std::string, std::string> values{
+        {re::settings::kWindowKey, re::settings::kWindowValues[static_cast<int>(window.mode())]},
+        {re::settings::kBordersKey, re::settings::kBordersValues[start.black_borders ? 1 : 0]},
+        {re::settings::kIntegerScaleKey, std::to_string(start.integer_scale)},
+        {re::settings::kSkipIntroKey, std::to_string(start.skip_intro)},
+        {re::settings::kMenuKeyKey, key_name(start.menu_key)},
+        {"widescreen", std::to_string(start.widescreen)},
+        {"hud", start.hud_edges ? "edges" : "center"},
+        {"ui_scale", std::to_string(start.ui_scale)},
+        {"hz", start.logic_hz == 50 ? "hz_50" : "hz_60"},
+        {"master_volume", std::to_string(start.volumes.master)},
+        {"music_volume", std::to_string(start.volumes.music)},
+        {"sfx_volume", std::to_string(start.volumes.sfx)},
+    };
+    for (std::size_t i = 0; i < start.languages.size(); ++i)
+        if (&start.languages[i] == text_language()) values["language"] = languages[i + 1];
+    for (const PadButton& b : kPadButtons) values[b.key] = re::key_list_text(game.keys().keys(b.pad));
     re::menu::Store s;
-    s.read = [v](const char*, const char* key) -> std::optional<std::string> {
-        const std::string name = key;
-        if (name == "master_volume") return std::to_string(v.master);
-        if (name == "music_volume") return std::to_string(v.music);
-        if (name == "sfx_volume") return std::to_string(v.sfx);
-        return std::nullopt;
+    s.read = [values](const char*, const char* key) -> std::optional<std::string> {
+        const auto it = values.find(key);
+        if (it == values.end()) return std::nullopt;
+        return it->second;
     };
     return s;
 }
 
 constexpr bool kLocked = false;  // Argument von Menu::set_enabled: Zeile gesperrt
-
-constexpr const char* kIds[] = {
-    "window",        "borders",           "integer_scale",      "widescreen", "hud_position",
-    "ui_size",       "menu_key",          "god_mode",           "speed",      "info",
-    "game_language", re::perf::kLevelKey, re::perf::kCornerKey, "skip_intro", "hz",
-    "master_volume", "music_volume",      "sfx_volume"};
 
 std::vector<const char*> language_names(evermore::span<const TextLanguage> languages) {
     std::vector<const char*> names = debug::default_languages();
@@ -73,27 +75,18 @@ MenuUi::MenuUi(Game& game, Window& window, const MenuStart& start)
     : game_(game),
       window_(window),
       language_names_(language_names(start.languages)),
-      menu_(debug::menu_entries(language_names_), menu_hooks([this](const char* id) { act(id); })),
+      menu_(debug::menu_entries(language_names_),
+            menu_hooks([this](const char* id) { act(id); }, [this](const char* id) { apply(id); })),
       start_(start),
       wide_(start.widescreen),
       hud_edges_(start.hud_edges),
       ui_scale_(start.ui_scale) {
     re::menu::Menu& m = menu_.settings();
-    m.load(volume_store(start.volumes));  // first: load resets every row
+    m.load(start_store(start_, game_, window_, language_names_));  // first: load resets every row
     m.set_allowed(!background_mode() || start.allow_in_background);
     m.set_developer(start.developer);
     m.set_enabled("renderer", kLocked);  // nur Anzeige: grau, übersprungen, nicht änderbar
-    m.set("skip_intro", start.skip_intro);
-    m.set("hz", start.logic_hz == 50 ? 1 : 0);
-    m.set("integer_scale", start.integer_scale);
-    m.set("borders", start.black_borders ? 1 : 0);
-    m.set("widescreen", wide_);
-    m.set("hud_position", hud_edges_ ? 0 : 1);
-    m.set("ui_size", ui_scale_);
-    m.set("menu_key", start.menu_key);
     m.set("god_mode", start.god_mode);
-    for (std::size_t i = 0; i < start.languages.size(); ++i)
-        if (&start.languages[i] == text_language()) m.set("game_language", static_cast<int>(i) + 1);
     start_performance();
     game_.set_external_menu(true);
 }
@@ -116,7 +109,6 @@ void MenuUi::performance_key(const debug::KeyDown& keys) {
     if (!pressed(keys, re::perf::kKey) || !perf.key(re::perf::kKey, keys(VK_CONTROL))) return;
     const int level = static_cast<int>(perf.level());
     menu_.settings().set(re::perf::kLevelKey, level);
-    last_[re::perf::kLevelKey] = level;
     if (!background_mode())
         write_setting(start_.exe_dir / L"evermore.ini", "display", "performance_display", re::perf::kLevelNames[level]);
 }
@@ -141,7 +133,6 @@ void MenuUi::refresh() {
     for (std::size_t i = 0; i < debug::kSpeeds.size(); ++i)
         if (debug::kSpeeds[i] == game_.debug_state().speed) m.set("speed", static_cast<int>(i));
     m.set("info", game_.debug_state().overlay);
-    for (const char* id : kIds) last_[id] = m.value(id);
 }
 
 // Das Menü wurde im Spiel (F10, Esc) auf- oder zugemacht: Einstellungen neu einlesen bzw. schließen.
@@ -157,19 +148,23 @@ void MenuUi::follow_game_menu(bool open) {
         refresh();
     } else {
         menu_.settings().close();
+        for (const PadButton& b : kPadButtons) game_.set_pad_keys(b.pad, menu_.settings().keys(b.key));
     }
 }
 
-// Eine Taste wird für eine Belegung erwartet: Esc bricht ab, die erste andere Taste gilt.
-void MenuUi::capture_key(const debug::KeyDown& keys, bool esc) {
+// Eine Taste wird für eine Belegung erwartet: Esc bricht ab, die erste andere Taste gilt. The key that ends the
+// wait stays hidden from the game until it is released.
+void MenuUi::capture_key(const debug::KeyDown& keys) {
     re::menu::Menu& m = menu_.settings();
-    if (esc) return m.nav(re::menu::Nav::Back);
+    if (pressed(keys, VK_ESCAPE)) {
+        swallow_vk_ = VK_ESCAPE;
+        return m.nav(re::menu::Nav::Back);
+    }
     for (int vk = 1; vk < 255; ++vk)
         if (vk != VK_ESCAPE && vk != VK_TAB && pressed(keys, vk) && m.capture(vk)) {
             swallow_vk_ = vk;
             break;
         }
-    changed();
 }
 
 // Digits and Backspace on a number row (the map of the teleporter); Enter takes the number over.
@@ -187,16 +182,20 @@ void MenuUi::update(const debug::KeyDown& keys) {
     performance_key(keys);
     const bool open = game_.debug_state().menu;
     const re::menu::Menu& m = menu_.settings();
+    if (swallow_vk_ != 0 && !keys(swallow_vk_)) swallow_vk_ = 0;
+    // Before the menu's own keys are read: a waiting row must see the press of an arrow or of Enter too.
+    if (open && was_open_ && m.capturing()) {
+        show_renderer();
+        return capture_key(keys);
+    }
     // Alle Tasten jedes Mal lesen, damit eine beim Öffnen gehaltene Taste nichts auslöst.
     const bool tab = pressed(keys, VK_TAB), left = pressed(keys, VK_LEFT), right = pressed(keys, VK_RIGHT),
-               up = pressed(keys, VK_UP), down = pressed(keys, VK_DOWN), enter = pressed(keys, VK_RETURN),
-               esc = pressed(keys, VK_ESCAPE);
+               up = pressed(keys, VK_UP), down = pressed(keys, VK_DOWN), enter = pressed(keys, VK_RETURN);
+    pressed(keys, VK_ESCAPE);  // the game closes the menu on Esc, here only the edge counts for a waiting row
     if (open != was_open_) return follow_game_menu(open);
     if (!open) return;
     show_renderer();
     using re::menu::Nav;
-    if (swallow_vk_ != 0 && !keys(swallow_vk_)) swallow_vk_ = 0;
-    if (m.capturing()) return capture_key(keys, esc);
     type_number(keys);
     const bool shift = keys(VK_SHIFT);
     if (tab) return menu_.step_tab(shift ? -1 : +1);
@@ -206,15 +205,6 @@ void MenuUi::update(const debug::KeyDown& keys) {
     if (left) menu_.nav(Nav::Left);
     if (right) menu_.nav(Nav::Right);
     if (enter) menu_.nav(Nav::Activate);
-    changed();
-}
-
-void MenuUi::changed() {
-    for (const char* id : kIds)
-        if (menu_.settings().value(id) != last_[id]) {
-            last_[id] = menu_.settings().value(id);
-            apply(id);
-        }
 }
 
 // Zeilen ohne Wert: neu anfangen, Spiel beenden.
@@ -235,27 +225,18 @@ void MenuUi::apply(const char* id) {
     if (key == "window") {
         window_.set_mode(static_cast<DisplayMode>(v));
         m.set(id, static_cast<int>(window_.mode()));  // exklusives Vollbild geht nicht überall: dann bleibt es randlos
-        last_[id] = m.value(id);
     } else if (key == "borders") {
         window_.set_border(v == 1 ? BorderMode::Black : BorderMode::Blur);
-        write_launcher(start_.exe_dir, re::settings::kBordersKey, re::settings::kBordersValues[v]);
     } else if (key == "integer_scale") {
         window_.set_integer_scale(v != 0);
-        write_launcher(start_.exe_dir, re::settings::kIntegerScaleKey, v);
     } else if (key == "widescreen") {
         wide_ = v != 0;
-        write_launcher(start_.exe_dir, "widescreen", v);
-    } else if (key == "skip_intro" || key == "hz") {
-        write_launcher(start_.exe_dir, std::string(key).c_str(), v);
     } else if (key == "hud_position") {
         hud_edges_ = v == 0;
-        write_launcher(start_.exe_dir, "hud", v);
     } else if (key == "ui_size") {
         ui_scale_ = v;
-        write_launcher(start_.exe_dir, "ui_scale", v);
     } else if (key == "game_language") {
         text_language() = v > 0 ? &start_.languages[static_cast<std::size_t>(v) - 1] : nullptr;
-        write_launcher(start_.exe_dir, "language", language_names_[static_cast<std::size_t>(v)]);
     } else if (key == "master_volume" || key == "music_volume" || key == "sfx_volume") {
         if (start_.apply_volumes)
             start_.apply_volumes({m.value("master_volume"), m.value("music_volume"), m.value("sfx_volume")});
@@ -272,7 +253,10 @@ void MenuUi::apply(const char* id) {
     } else if (key == re::perf::kCornerKey) {
         window_.performance().set_corner(static_cast<re::perf::Corner>(v));
     }
-    // Zeilen mit Schlüssel in evermore.ini (Anzeigemodus, Menütaste, Leistungsanzeige) gehen dorthin.
+    // A button is never left without a key: an empty list would mean the default at the next start anyway.
+    for (const PadButton& b : kPadButtons)
+        if (key == b.key && m.keys(id).empty()) m.set_keys(id, {re::key_from_name(b.default_key)});
+    // Rows with a section go to evermore.ini, those the launcher offers too to launcher.ini.
     if (!background_mode()) m.save(debug::ini_store((start_.exe_dir / L"evermore.ini").wstring()));
 }
 

@@ -47,7 +47,10 @@ public:
     // Line about the selected row of a settings tab (Hooks::hint), empty: none.
     std::string hint() const {
         const auto rows = menu_.rows();
-        return hint_ && !rows.empty() ? hint_(rows[static_cast<std::size_t>(menu_.row())]->id) : std::string();
+        if (rows.empty()) return {};
+        const re::menu::Entry& row = *rows[static_cast<std::size_t>(menu_.row())];
+        if (menu_.capturing() && row.kind == re::menu::Kind::KeyList) return label("key_list_hint");
+        return hint_ ? hint_(row.id) : std::string();
     }
 
     bool open() const { return menu_.is_open(); }

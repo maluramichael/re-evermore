@@ -79,7 +79,7 @@ constexpr Exempt kIniCovered[] = {
     {"display re::settings::kWindowKey", "Picture, Window mode (-mode); the engine stores the last one itself"},
     {"display \"mode\"", "the name of earlier releases for the window mode"},
     {"game \"language\"", "Game, Game language (-lang)"},
-    {"keys std::string(p.name)", "Controls, the twelve buttons of the pad"},
+    {"keys p.key", "Controls, the twelve buttons of the pad"},
     {"keys re::settings::kMenuKeyKey", "Controls, Menu key"},
     {"keys \"menu\"", "the name of earlier releases for the menu key"},
     {"display \"performance_display\"", "Picture, Performance display"},

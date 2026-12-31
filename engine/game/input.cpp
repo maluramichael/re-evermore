@@ -18,28 +18,6 @@ namespace {
 // Spellings this game wrote before anvil's table, still in players' ini files.
 constexpr std::pair<std::string_view, int> kOldKeyNames[] = {{"plus", VK_OEM_PLUS}, {"minus", VK_OEM_MINUS}};
 
-struct NamedPad {
-    std::string_view name;
-    Pad pad;
-};
-constexpr NamedPad kNamedPads[] = {
-    {"up", Pad::Up}, {"down", Pad::Down}, {"left", Pad::Left},   {"right", Pad::Right},
-    {"a", Pad::A},   {"b", Pad::B},       {"x", Pad::X},         {"y", Pad::Y},
-    {"l", Pad::L},   {"r", Pad::R},       {"start", Pad::Start}, {"select", Pad::Select},
-};
-
-struct DefaultBinding {
-    Pad pad;
-    std::string_view keys;
-};
-constexpr DefaultBinding kDefaults[] = {
-    // Vorgabe: Pfeiltasten Steuerkreuz, WASD wie die Tastenraute des SNES-Pads (X oben, Y links,
-    // B unten, A rechts), Q/E Schultertasten.
-    {Pad::Up, "Up"}, {Pad::Down, "Down"}, {Pad::Left, "Left"},   {Pad::Right, "Right"},
-    {Pad::X, "W"},   {Pad::Y, "A"},       {Pad::B, "S"},         {Pad::A, "D"},
-    {Pad::L, "Q"},   {Pad::R, "E"},       {Pad::Start, "Enter"}, {Pad::Select, "Backspace"},
-};
-
 constexpr int kFirstPadBit = 4;                    // Pad::R = 0x0010
 constexpr int kMaxScriptFrame = 1 << 24;           // gut 93 Stunden mit 50 Hz
 constexpr std::size_t kMaxKeyListBytes = 1 << 20;  // gut 90000 Einträge, mehr ist keine Tastenliste
@@ -104,15 +82,15 @@ std::string key_name(int vk) {
 
 std::optional<Pad> pad_from_name(std::string_view name) {
     const std::string n = lower(trim(name));
-    for (const NamedPad& p : kNamedPads)
-        if (p.name == n) return p.pad;
+    for (const PadButton& p : kPadButtons)
+        if (p.key == n) return p.pad;
     return std::nullopt;
 }
 
 KeyMap KeyMap::defaults() {
     KeyMap m;
     std::string unused;
-    for (const DefaultBinding& d : kDefaults) m.bind(d.pad, d.keys, unused);
+    for (const PadButton& p : kPadButtons) m.bind(p.pad, p.default_key, unused);
     return m;
 }
 
@@ -131,13 +109,17 @@ bool KeyMap::bind(Pad pad, std::string_view list, std::string& error) {
     return true;
 }
 
+void KeyMap::set_keys(Pad pad, std::vector<int> codes) {
+    keys_[pad_index(pad)] = std::move(codes);
+}
+
 const std::vector<int>& KeyMap::keys(Pad pad) const {
     return keys_[pad_index(pad)];
 }
 
 std::uint16_t KeyMap::buttons(const debug::KeyDown& down) const {
     std::uint16_t b = 0;
-    for (const NamedPad& p : kNamedPads)
+    for (const PadButton& p : kPadButtons)
         for (const int vk : keys(p.pad))
             if (down(vk)) b = b | p.pad;
     return b;
@@ -146,11 +128,11 @@ std::uint16_t KeyMap::buttons(const debug::KeyDown& down) const {
 KeyMap load_key_map(const std::wstring& ini, std::vector<std::string>& errors) {
     KeyMap m = KeyMap::defaults();
     const re::IniFile settings = load_settings(ini);
-    for (const NamedPad& p : kNamedPads) {
-        const std::string value = settings.get("keys", std::string(p.name)).value_or("");
+    for (const PadButton& p : kPadButtons) {
+        const std::string value = settings.get("keys", p.key).value_or("");
         if (value.empty()) continue;
         std::string error;
-        if (!m.bind(p.pad, value, error)) errors.push_back("[keys] " + std::string(p.name) + ": " + error);
+        if (!m.bind(p.pad, value, error)) errors.push_back("[keys] " + std::string(p.key) + ": " + error);
     }
     std::string name = settings.get("keys", re::settings::kMenuKeyKey).value_or("");
     if (name.empty()) name = settings.get("keys", "menu").value_or("");  // the name of earlier releases

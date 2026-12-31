@@ -22,23 +22,6 @@ namespace ui = re::launcher::ui;
 
 namespace {
 
-// The keys of evermore.ini [keys], in the order of the controls page.
-constexpr struct {
-    Pad pad;
-    const char *key, *label, *group;
-} kPads[] = {{Pad::Up, "up", "Up", "Move"},
-             {Pad::Down, "down", "Down", "Move"},
-             {Pad::Left, "left", "Left", "Move"},
-             {Pad::Right, "right", "Right", "Move"},
-             {Pad::A, "a", "A button", "Buttons"},
-             {Pad::B, "b", "B button", "Buttons"},
-             {Pad::X, "x", "X button", "Buttons"},
-             {Pad::Y, "y", "Y button", "Buttons"},
-             {Pad::L, "l", "L button", "Buttons"},
-             {Pad::R, "r", "R button", "Buttons"},
-             {Pad::Start, "start", "Start", "Buttons"},
-             {Pad::Select, "select", "Select", "Buttons"}};
-
 // Every name game::key_code knows.
 std::vector<std::string> engine_keys() {
     std::vector<std::string> names;
@@ -140,7 +123,7 @@ void add_controls_page(Model& model) {
     add_standard_page(model, "controls");
     const game::KeyMap defaults = game::KeyMap::defaults();
     const std::vector<std::string> names = engine_keys();
-    for (const auto& pad : kPads) {
+    for (const PadButton& pad : kPadButtons) {
         Control& c = model.add("controls", Kind::Keys, pad.key, pad.label);
         c.stored("game", "keys", pad.key).in_group(pad.group);
         c.key_names = names;

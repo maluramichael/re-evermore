@@ -99,6 +99,9 @@ public:
     // Einstellungen aus dem internen Menü (game/menu_ui): God Mode, Taste des Menüs, Einblendung.
     void set_god_mode(bool on);
     void set_menu_key(int vk) { debug_input_.set_menu_key(vk); }
+    // Keyboard keys of the pad buttons.
+    const KeyMap& keys() const { return setup_.keys; }
+    void set_pad_keys(Pad pad, std::vector<int> codes) { setup_.keys.set_keys(pad, std::move(codes)); }
     int menu_key() const { return debug_input_.menu_key(); }
     void set_overlay(bool on) { debug_.overlay = on; }
     // Das Menü der Plätze zeichnet das Fenster als Überlagerung (ui/internal_menu), nicht ins Bild.
