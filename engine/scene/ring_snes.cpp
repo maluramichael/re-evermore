@@ -11,7 +11,7 @@ namespace {
 constexpr std::uint16_t kGrayPalette = 0xA8F0;  // $90:A8F0
 constexpr int kGrayRow = 4;
 constexpr std::size_t kDimFirst = 0x11, kDimEnd = 0x80, kMapFirst = 0x10;
-constexpr std::uint16_t kHalfColor = 0x3DEF;         // je Kanal ohne das oberste Bit nach dem Halbieren
+constexpr std::uint16_t kHalfColor = 0x3DEF;         // Clears the top bit of each channel after halving
 constexpr std::uint16_t kPriceBackPalette = 0xAAF0;  // $8E9FE7
 // The nine window patterns as sprites, from the animation script $CA5D6E.
 constexpr std::uint32_t kPriceBackSprites = 0xD1468B, kPriceBackBytes = 7, kPriceBacks = 9;
@@ -19,7 +19,7 @@ constexpr std::uint32_t kCursorSprite = 0xCD32C9;
 constexpr std::uint8_t kCursorAttr = 0x3C, kIconAttr = 0x30;
 constexpr std::uint32_t kMarkerSprites = 0xC500DB, kMarkerAttrs = 0x8EB506, kCollarMarkers = 0x8EB512;
 constexpr std::size_t kCollarStyle = 0x2363;
-// $90CC8C: Farbe $BE (OBJ-Zeile 3, Farbe 14) kommt aus $0F52.
+// $90CC8C: color $BE (OBJ row 3, color 14) comes from $0F52.
 constexpr std::size_t kChargeColor = 0x0F52, kChargeColorIndex = 0xBE;
 
 SpriteDraw draw_at(menu::RingPoint screen, std::uint8_t attr, std::uint32_t metasprite) {
@@ -42,8 +42,8 @@ void RingSnes::darken(const FieldRing& ring, const Field& field, MapSnes& out) {
     out.map().queue_colors(static_cast<int>(kDimFirst), dim);
 }
 
-// $90CF10: the row of a palette as attribute bits, loaded into a free one if it is new. Sind alle drei Plätze belegt,
-// ist es Zeile 0 ($90CF58).
+// $90CF10: encode the palette row as attribute bits, loading a new palette into a free row. If all three slots are
+// occupied, use row 0 ($90CF58).
 std::uint8_t RingSnes::place_palette(std::uint16_t palette, MapSnes& out) {
     auto slot = std::find(slots_.begin(), slots_.end(), palette);
     if (slot == slots_.end()) {
@@ -102,7 +102,7 @@ std::vector<SpriteDraw> RingSnes::draws(const FieldRing& ring, Bytes wram, bool 
         const std::uint16_t parameter = ring.tables().entry(menu.list().ids[n]).parameter;
         const menu::RingMark mark = menu::ring_mark(ring.tables(), inventory, menu.flags(), parameter);
         if (mark != menu::RingMark::None) {
-            // Versatz in den Markierungstabellen, beim Halsband nach seiner Art ($2363).
+            // Offset in the marker tables. For a collar it depends on its type ($2363).
             std::size_t marker = 0;
             if (mark == menu::RingMark::Collar)
                 marker = peek_u16(rom_, hirom_to_file(kCollarMarkers) + peek_u16(wram, kCollarStyle));

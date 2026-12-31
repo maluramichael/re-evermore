@@ -1,20 +1,20 @@
 #pragma once
-// Kommando an den Soundtreiber, wie das Spiel es über $8C84F1 schickt: Bild F (wie im Port-Mitschnitt des Orakels),
-// Kommando (Port 3), Parameter (Port 0 und 1). Szenen sammeln sie in Reihenfolge, der Ablauf gibt sie an den Ton
-// (game::Scene::sounds). Lieder laufen über Scene::song: Hochladen ($0E), $02 und Start $06 schickt engine/audio.
+// Sound driver command as sent by the game through $8C84F1: frame F (as in the oracle's port recording), command
+// (port 3), parameter (ports 0 and 1). Scenes collect commands in order and the game flow passes them to audio
+// (game::Scene::sounds). Songs use Scene::song: engine/audio sends the upload ($0E), $02 and start $06.
 #include <cstdint>
 
 namespace evermore {
 
-// Kommandos (Port 3) aus secret-of-evermore-re docs/audio.md, "Command protocol".
-constexpr std::uint8_t kSoundSfx = 0x04;        // Klang
-constexpr std::uint8_t kSoundPanning = 0x16;    // feste Stereolage
-constexpr std::uint8_t kSoundKeyOffAll = 0x1A;  // alle Stimmen aus
-constexpr std::uint8_t kSoundKeyOff = 0x1C;     // Stimmen aus nach Parameter
-constexpr std::uint8_t kSoundVolume = 0x28;     // Musiklautstärke
+// Commands (port 3) from secret-of-evermore-re docs/audio.md, "Command protocol".
+constexpr std::uint8_t kSoundSfx = 0x04;        // Sound effect
+constexpr std::uint8_t kSoundPanning = 0x16;    // Fixed stereo position
+constexpr std::uint8_t kSoundKeyOffAll = 0x1A;  // Key off all voices
+constexpr std::uint8_t kSoundKeyOff = 0x1C;     // Key off voices selected by the parameter
+constexpr std::uint8_t kSoundVolume = 0x28;     // Music volume
 constexpr std::uint8_t kSoundTempo = 0x2A;
 constexpr std::uint8_t kSoundNoop = 0x2C;
-constexpr std::uint8_t kSoundSfxParams = 0x30;  // Klangparameter
+constexpr std::uint8_t kSoundSfxParams = 0x30;  // Sound effect parameters
 
 struct SoundCommand {
     int frame = 0;
