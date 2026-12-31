@@ -1,7 +1,7 @@
-// Laufbefehle der Ereignisskripte ($8CDE11-$8CDEAD) und WAIT_DEST auf eine Figur ($8CD636), über die Steuerblöcke
-// (scene/steering). Alle sechs lesen zuerst die Figur ($8CF08F), dann das Ziel: $6C/$6E Kacheln (Byte * 8),
-// $6D/$6F Abstand in Zellen (Ausdruck * 16 zur Lage der Figur), $73/$9D Pixel (Ausdrücke). $6E, $6F und $73 gehen
-// geradewegs ($8FAA84), $6C, $6D und $9D auf dem gesuchten Weg ($8FAA33).
+// Movement commands for event scripts ($8CDE11-$8CDEAD) and WAIT_DEST for a figure ($8CD636), using control blocks
+// (scene/steering). All six read the figure first ($8CF08F), then the target: $6C/$6E tiles (byte * 8), $6D/$6F cell
+// offsets (expression * 16 added to the figure's position), and $73/$9D pixels (expressions). $6E, $6F, and $73 move
+// directly ($8FAA84); $6C, $6D, and $9D follow a found path ($8FAA33).
 #include "scene/actors.h"
 
 namespace evermore {
@@ -13,7 +13,7 @@ namespace {
 
 enum class Target : std::uint8_t { Tiles, Cells, Pixels };
 
-// $8CDE8F: eine Nebenfigur ohne +$2A geht nicht; sonst $8FAA84 (geradewegs) oder $8FAA33 (Weg).
+// $8CDE8F: a side character without +$2A does not move; otherwise use $8FAA84 (direct) or $8FAA33 (path).
 void walk(Vm& v, ActorEngine& a, Target target, bool direct) {
     const std::uint16_t e = v.expr();
     std::uint16_t x = 0, y = 0;

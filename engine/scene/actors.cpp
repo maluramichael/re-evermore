@@ -21,7 +21,7 @@ using namespace actors;
 
 namespace {
 
-constexpr int kListLimit = kNpcCount + 2;  // länger kann keine Liste der Blöcke sein: sonst ein Ring (Fehler)
+constexpr int kListLimit = kNpcCount + 2;  // longer cannot be a block list: otherwise a ring (error)
 constexpr std::uint16_t kNext = w(ActorWord::Next);
 constexpr std::uint16_t kState = w(ActorWord::State), kFlags = w(ActorWord::Flags);
 constexpr std::uint16_t kState14 = w(ActorWord::Flags14), kSpeed = w(ActorWord::Speed);
@@ -48,7 +48,7 @@ constexpr std::uint32_t kRowMask = 0x80A8A0;                       // Palettenze
 constexpr std::uint32_t kFxTypes = 0x90D9A9, kFxBank = 0x900000;   // Effektsatz je Typ ($90DCE3)
 constexpr std::uint16_t kFxLightning = 0xDB19;                     // Satz des Blitzes, Verteiler $0C -> $90DD49
 
-// Suchfolge der Palettenzeilen für Effekte ($90CDA3) und die freien Zeilen danach ($90CDD2).
+// Search sequence of palette lines for effects ($90CDA3) and the free lines afterwards ($90CDD2).
 constexpr int kFxRowsSearch[] = {4, 5, 0, 1, 2};
 constexpr int kFxRowsFree[] = {4, 5, 0, 1};
 
@@ -57,8 +57,8 @@ constexpr std::uint16_t kStateNoScriptMove = 0x0008;
 
 using script::u16;
 
-// ?OP_2SUB $A9 ($8CEAEB, Tabelle $8CEAF9): Wert 0-$0E ist die Blickrichtung, die übrigen setzen oder löschen Bits in
-// +$10, +$12 oder +$14. $12 und $14 setzen außerdem +$76 = 0 und löschen Bits in +$12 ($8CEB3B, $8CEB53).
+// ?OP_2SUB $A9 ($8CEAEB, Table $8CEAF9): Value 0-$0E is the view direction, the rest set or clear bits in
+// +$10, +$12 or +$14. $12 and $14 also set +$76 = 0 and clear bits in +$12 ($8CEB3B, $8CEB53).
 struct FlagOp {
     std::uint8_t field;
     bool set;
@@ -95,9 +95,9 @@ std::vector<Actor> parked_actors(Bytes wram, const SpriteRom& rom) {
         if ((peek_u16(wram, e + kState) & kStateNoScriptMove) || peek_u16(wram, e + kActive) == 0) continue;
         ActorBlock block;
         std::copy_n(wram.begin() + e, ActorBlock::kSize, block.bytes.begin());
-        if (block.body() == 0) {  // wie show(): Skript aus Typ + $32, ein Takt
-            // Läufer und Flieger, die noch nie wach waren, stünden als Standbild da (#3979): das Original zeigt sie
-            // erst am Rand. Festgewachsene stehen ohnehin.
+        if (block.body() == 0) {  // as in show(): script from type + $32, one tick
+            // Runners and flyers that have never woken up would stand motionless there (#3979): the original only shows
+            // them at the edge. Stationary figures remain in place anyway.
             const auto t = static_cast<std::uint16_t>(peek_u16(wram, e + kRecord) + kRecordType);
             const auto type =
                 static_cast<std::uint8_t>(t < kRamRecords - 1 ? peek_u16(wram, t) : rom.word(kRecordBank | t));
@@ -141,7 +141,7 @@ std::uint16_t ActorEngine::level_at(std::uint16_t x, std::uint16_t y) const {
 }
 
 void ActorEngine::move_between(Vm& vm, std::uint16_t e, std::uint16_t from, std::uint16_t to) {
-    // $8FB24C: e aus der Liste ab Anker from lösen und vorn an die Liste ab Anker to hängen.
+    // $8FB24C: remove e from the list at anchor from and prepend it to the list at anchor to.
     std::uint16_t p = from;
     for (int guard = 0; vm.r16(p + kNext) != e; ++guard) {
         p = vm.r16(p + kNext);
@@ -153,16 +153,16 @@ void ActorEngine::move_between(Vm& vm, std::uint16_t e, std::uint16_t from, std:
 }
 
 std::uint16_t ActorEngine::record_word(const Vm& vm, std::uint16_t rec, unsigned offset) const {
-    // Bank $8E: unter $2000 der Spiegel des WRAM (Sätze von Junge und Hund ab $0A26), sonst ROM.
+    // Bank $8E: below $2000, this is a WRAM mirror (Boy and Dog records from $0A26); otherwise it is ROM.
     const auto a = static_cast<std::uint16_t>(rec + offset);
     return a < kRamRecords - 1 ? vm.r16(a) : rom_.word(kRecordBank | a);
 }
 
 std::uint16_t ActorEngine::make_figure(Vm& vm, const NewFigure& figure) {
-    // $8FB26F: Block aus der Freiliste vorn in die wartende Liste.
+    // $8FB26F: move the first block from the free list to the front of the waiting list.
     const std::uint16_t e = vm.r16(kFree);
     if (e == 0) {
-        vm.fail("keine freie Figur ($3DE3)");  // das Original hält mit BRK an
+        vm.fail("keine freie Figur ($3DE3)");  // the original halts with BRK
         return 0;
     }
     vm.w16(kFree, vm.r16(e + kNext));
@@ -181,8 +181,8 @@ std::uint16_t ActorEngine::create(Vm& vm, std::uint16_t record, std::uint16_t x,
 
 void ActorEngine::spawn(Vm& vm, std::uint16_t e, std::uint16_t record, std::uint16_t x, std::uint16_t y,
                         std::uint16_t flags) {
-    // $8FB055: Ebene aus dem Kollisionswort am Ziel ($90981A, $8FA8EC), Felder, Lage ($8FC279), eingeblendet
-    // ($8FC3A4), Paletten ($90CD19).
+    // $8FB055: level from the target collision word ($90981A, $8FA8EC), then fields, position ($8FC279), visibility
+    // ($8FC3A4), and palettes ($90CD19).
     const std::uint16_t level = level_at(x, y);
     init_fields(vm, e, record, x, y, flags);
     set_position(vm, e, level, x, y);
@@ -192,14 +192,14 @@ void ActorEngine::spawn(Vm& vm, std::uint16_t e, std::uint16_t record, std::uint
 
 void ActorEngine::init_fields(Vm& vm, std::uint16_t e, std::uint16_t rec, std::uint16_t x, std::uint16_t y,
                               std::uint16_t flags) {
-    // $8FB055 (die Ebene $44 bestimmt $8FA8EC vorher).
+    // $8FB055 (level $44 is determined earlier by $8FA8EC).
     const auto r = [&](unsigned off) { return record_word(vm, rec, off); };
     vm.w16(kWaitingCount, u16(vm.r16(kWaitingCount) + 1));
     vm.w16(kNpcCount2, u16(vm.r16(kNpcCount2) + 1));
     vm.w16(e + kRecord, rec);
     vm.w16(e + kState, u16(vm.r16(e + kState) | flags | r(0x05)));
     vm.w16(e + kFacing, 8);
-    // Felder in der Reihenfolge von $8FB081-$8FB0F1.
+    // Fields in the order of $8FB081-$8FB0F1.
     for (const int f : {0x46, 0x4C, 0x52, 0x58, 0x6A, 0x6C, 0x66}) vm.w16(u16(e + f), 0xFFFF);
     for (const int f : {0x06, 0x08, 0x0A, 0x3E, 0x12, 0x14, 0x82, 0x42, 0x44, 0x48, 0x4A, 0x4E, 0x50, 0x54, 0x56,
                         0x5A, 0x5C, 0x68, 0x64, 0x76, 0x78, 0x7A, 0x7C, 0x7E, 0x1E, 0x20, 0x80, 0x36, 0x38, 0x8C})
@@ -213,7 +213,7 @@ void ActorEngine::init_fields(Vm& vm, std::uint16_t e, std::uint16_t rec, std::u
     vm.w16(e + w(ActorWord::Field2C), r(0x11));
     vm.w16(e + w(ActorWord::Leash), r(0x17));
     if (!negative16(vm.r16(kSpawnField40))) vm.w16(e + w(ActorWord::Leash), vm.r16(kSpawnField40));
-    // $8FB129: Heimat aus $23DF/$23E1, wenn gesetzt, sonst die Lage.
+    // $8FB129: use home from $23DF/$23E1 when set, otherwise use the position.
     if (vm.r16(kSpawnHomeX) != 0x8000) {
         vm.w16(e + w(ActorWord::HomeX), vm.r16(kSpawnHomeX));
         vm.w16(e + w(ActorWord::HomeY), vm.r16(kSpawnHomeY));
@@ -226,7 +226,7 @@ void ActorEngine::init_fields(Vm& vm, std::uint16_t e, std::uint16_t rec, std::u
 }
 
 void ActorEngine::set_position(Vm& vm, std::uint16_t e, std::uint16_t level, std::uint16_t x, std::uint16_t y) {
-    // $8FC279 wie world/movement place(): außerhalb des Rasters bleiben +$3A und +$3C stehen.
+    // $8FC279, as in world/movement place(): +$3A and +$3C retain their values outside the grid.
     Mover m;
     m.cell = vm.r16(e + kCell);
     m.cell_attr = vm.r16(e + kVis);
@@ -238,7 +238,7 @@ void ActorEngine::set_position(Vm& vm, std::uint16_t e, std::uint16_t level, std
     vm.w16(e + kCellXY, m.cell_pos);
     vm.w16(e + kCell, m.cell);
     vm.w16(e + kVis, m.cell_attr);
-    // $8FC2DF: die Steuerblöcke der Figur (+$6A, +$6C, bei Junge und Hund +$98) bekommen die neue Lage ($8FA784).
+    // $8FC2DF: update the figure's control blocks (+$6A, +$6C; also +$98 for Boy and Dog) with the new position ($8FA784).
     for (const std::uint16_t field : {kPath6A, kPath6C, kFollow98}) {
         if (field == kFollow98 && e < kBoy) continue;
         const std::uint16_t block = vm.r16(e + field);
@@ -248,8 +248,8 @@ void ActorEngine::set_position(Vm& vm, std::uint16_t e, std::uint16_t level, std
 }
 
 void ActorEngine::teleport_party(Vm& vm, std::uint16_t x, std::uint16_t y) {
-    // $8FB3E5: Ebene aus dem Kollisionswort am Ziel ($8FA8EC), dann Junge und Hund ($0F40, $0F42) dorthin ($8FC279)
-    // mit dem Animationsskript ihres Typs + $32, das gleich einen Takt läuft ($9080CE).
+    // $8FB3E5: get the level from the target collision word ($8FA8EC), then move Boy and Dog ($0F40, $0F42) there ($8FC279)
+    // and start each one's type animation script + $32 for one tick ($9080CE).
     const std::uint16_t level = level_at(x, y);
     for (const std::uint16_t holder : {script::kBoy, script::kDog}) {
         const std::uint16_t e = vm.r16(holder);
@@ -275,7 +275,7 @@ void ActorEngine::pose(Vm& vm, std::uint16_t e, std::uint16_t entry) {
 }
 
 void ActorEngine::place(Vm& vm, std::uint16_t e, std::uint16_t x, std::uint16_t y) {
-    // $8FC266: Ebene aus der alten (+$18) und dem Kollisionswort am Ziel ($8FA8C5).
+    // $8FC266: get the level from the old one (+$18) and the target collision word ($8FA8C5).
     std::uint16_t level = vm.r16(e + kLevel);
     const std::uint16_t c = attribute_at(x, y);
     if (!(c & 0x2040))
@@ -288,13 +288,13 @@ void ActorEngine::place(Vm& vm, std::uint16_t e, std::uint16_t x, std::uint16_t 
 }
 
 void ActorEngine::show(Vm& vm, std::uint16_t e) {
-    // $8FC3A4 für eine neue Figur: noch nicht aktiv, +$2A gesetzt; mit Bit 3 bleibt sie verborgen, mit Bits 4-6 kommt
-    // sie ohne Sichtprüfung in die Zeichenkette ($8FC446) und bekommt ihr Animationsskript aus Typ + $32.
+    // $8FC3A4 for a new figure: not yet active, +$2A set; bit 3 keeps it hidden, while bits 4-6 add it to the active
+    // chain without a visibility check ($8FC446) and assign its animation script from type + $32.
     const std::uint16_t st = vm.r16(e + kState);
     if (st & kStateActive) return vm.fail("Figur schon aktiv ($8FC3AE) ohne Nachbau");
     if (vm.r16(e + kActive) == 0) return vm.fail("Figur ohne +$2A ($8FC3F8) ohne Nachbau");
     if (st & kStateNoScriptMove) return;
-    if (!(st & 0x0070) && !visible_now(vm, e)) return;  // $8FC40F: wartet, bis sie eingeblendet wird
+    if (!(st & 0x0070) && !visible_now(vm, e)) return;  // $8FC40F: waits until it is displayed
     const std::uint16_t rec = vm.r16(e + kRecord);
     vm.w16(kActiveCount, u16(vm.r16(kActiveCount) + 1));
     vm.w16(kWaitingCount, u16(vm.r16(kWaitingCount) - 1));
@@ -312,7 +312,7 @@ void ActorEngine::show(Vm& vm, std::uint16_t e) {
 }
 
 void ActorEngine::start_animation(Vm& vm, std::uint16_t e, std::uint16_t entry) {
-    // $90817B über ActorBlock::start_script: Zeiger und Marke, +$0E = 0, Bank, Warten 1.
+    // $90817B via ActorBlock::start_script: pointer and marker, +$0E = 0, bank, wait 1.
     ActorBlock b;
     std::copy_n(vm.mem.begin() + e, ActorBlock::kSize, b.bytes.begin());
     b.start_script(action_script(rom_, entry));
@@ -320,8 +320,8 @@ void ActorEngine::start_animation(Vm& vm, std::uint16_t e, std::uint16_t entry) 
 }
 
 void ActorEngine::set_animation(Vm& vm, std::uint16_t e, std::uint16_t x) {
-    // $908124: Richtungsvarianten (Bankwort Bit 15: 2 * +$22, Bit 14: Tabelle $90815B); nur neu starten, wenn Skript
-    // oder Bank sich ändern.
+    // $908124: direction variants (bank word bit 15: 2 * +$22, bit 14: table $90815B); restart only when the script
+    // or bank changes.
     x = facing_entry(rom_, x, vm.r16(e + kFacing));
     const std::uint32_t script = action_script(rom_, x);
     const auto ptr = static_cast<std::uint16_t>(script);
@@ -331,7 +331,7 @@ void ActorEngine::set_animation(Vm& vm, std::uint16_t e, std::uint16_t x) {
 }
 
 void ActorEngine::set_sprite(Vm& vm, std::uint16_t e, std::uint16_t action, std::uint16_t variant) {
-    // SET_SPRITE ($8CE4B1): eine verborgene Nebenfigur (+$2A = 0) übernimmt die Aktion nur mit $23D9 und ohne +$10
+    // SET_SPRITE ($8CE4B1): a hidden side sprite (+$2A = 0) takes over the action only with $23D9 and without +$10
     // Bit 3; $23D9 danach 0.
     const bool npc = e < kBoy;
     if (npc && vm.r16(e + kActive) == 0 && ((vm.r16(e + kState) & kStateNoScriptMove) || vm.r16(kActionGate) == 0)) {
@@ -364,15 +364,15 @@ void ActorEngine::set_sprite(Vm& vm, std::uint16_t e, std::uint16_t action, std:
         default:
             return vm.fail(evermore::format("SET_SPRITE mit Variante {} ohne Nachbau", variant));
     }
-    // $8CE53A: Aktion -> Eintrag ($C4:42D2, mit Bit 15 aus dem Typ + $32).
+    // $8CE53A: action -> entry ($C4:42D2, with bit 15 from type + $32).
     const std::uint16_t entry = (action & 0x8000) ? record_word(vm, vm.r16(e + kRecord), (action & 0x7FFFu) + 0x32u)
                                                   : rom_.word(kActionIndex + action);
     set_animation(vm, e, entry);
 }
 
 void ActorEngine::npc_palette(Vm& vm, std::uint16_t e) {
-    // $90CD19: eigene Paletten aus dem Typ (+$0B Zeile 1, +$09 Zeile 0) oder eine Effektzeile (+$09 allein) oder
-    // keine (Palette 4 als Attribut, Zeilenbyte 8).
+    // $90CD19: use the type's own palettes (+$0B row 1, +$09 row 0), an effect row (+$09 alone), or
+    // none (palette 4 as attribute, row byte 8).
     const std::uint16_t rec = vm.r16(e + kRecord);
     const std::uint16_t p1 = record_word(vm, rec, 0x0B), p0 = record_word(vm, rec, 0x09);
     if (p1 != 0) {
@@ -398,7 +398,7 @@ void ActorEngine::npc_palette(Vm& vm, std::uint16_t e) {
 }
 
 void ActorEngine::entity_palette(Vm& vm, std::uint16_t e, std::uint16_t ptr) {
-    // $90CD7F: Zeilenbyte vorläufig 4, dann Zeile suchen oder laden ($90CDA3); Attribut und Zeilenbytes = 2 * Zeile.
+    // $90CD7F: temporarily set the row byte to 4, then find or load a row ($90CDA3); attribute and row bytes = 2 * row.
     vm.w16(e + kPalRow, 0x0404);
     const int row = fx_palette(vm, ptr);
     if (row < 0) return;
@@ -408,7 +408,7 @@ void ActorEngine::entity_palette(Vm& vm, std::uint16_t e, std::uint16_t ptr) {
 }
 
 void ActorEngine::reclaim_palettes(Vm& vm) {
-    // $90CE43: Zeilen, die keine Figur der beiden Ketten nennt (+$75) und $1434 nicht schützt, werden frei.
+    // $90CE43: free rows not referenced by a figure in either chain (+$75), unless protected by $1434.
     std::uint16_t keep = vm.r16(kPalKeep);
     for (const std::uint16_t anchor : {kAnchorActive, kAnchorWaiting}) {
         int n = 0;
@@ -436,7 +436,7 @@ int ActorEngine::fx_palette(Vm& vm, std::uint16_t ptr) {
 }
 
 void ActorEngine::load_palette(Vm& vm, int row, std::uint16_t ptr) {
-    // $90CF5D: Farben 1-15 in den Palettenpuffer und über die CGRAM-Warteschlange.
+    // $90CF5D: Colors 1-15 into the palette buffer and via the CGRAM queue.
     const auto colors = rom_.obj_palette(ptr);
     ObjColorUpload u{ObjPaletteSnes::row_first_color(row), std::vector<std::uint16_t>(colors.begin(), colors.end())};
     for (std::size_t i = 0; i < colors.size(); ++i)
@@ -445,7 +445,7 @@ void ActorEngine::load_palette(Vm& vm, int row, std::uint16_t ptr) {
 }
 
 void ActorEngine::release(Vm& vm, std::uint16_t e) {
-    // $8FB28F: wartende Skripte wecken (+$88, und die der Bewegung in $8FA893), HP 0.
+    // $8FB28F: wake waiting scripts (+$88 and movement scripts in $8FA893); set HP to 0.
     if (const std::uint16_t slot = vm.r16(e + kScript88)) {
         script::wake_slot(vm.mem, slot, vm.r16(e + kScript88 + 2));
         vm.w16(e + kScript88, 0);
@@ -473,7 +473,7 @@ void ActorEngine::deactivate(Vm& vm, std::uint16_t e) {
 }
 
 void ActorEngine::free_npc(Vm& vm, std::uint16_t e) {
-    // $8FB2CF: Bewegungsblock frei, aus der Kette nehmen ($8FC4A9), Felder leeren, hinten an die Freiliste.
+    // $8FB2CF: free the movement block, remove it from the chain ($8FC4A9), clear fields, and append it to the free list.
     drop_motion(vm, e);
     if (vm.r16(e + kState) & kStateActive) deactivate(vm, e);
     vm.w16(kWaitingCount, u16(vm.r16(kWaitingCount) - 1));
@@ -481,7 +481,7 @@ void ActorEngine::free_npc(Vm& vm, std::uint16_t e) {
     for (const std::uint16_t f :
          {kState, kFlags, kState14, kSpeed, w(ActorWord::Target), w(ActorWord::Partner), kTimer36, kTimer38, kActive})
         vm.w16(u16(e + f), 0);
-    // $8FB310: aus der wartenden Liste lösen (das Original sucht ohne Ende-Prüfung).
+    // $8FB310: remove from the waiting list (the original search has no end check).
     std::uint16_t p = kAnchorWaiting;
     for (int guard = 0; vm.r16(p + kNext) != e; ++guard) {
         p = vm.r16(p + kNext);
@@ -498,7 +498,7 @@ void ActorEngine::free_npc(Vm& vm, std::uint16_t e) {
 }
 
 void ActorEngine::color_fade(Vm& vm, const script::ScriptHost::ColorFade& f) {
-    // $8CE8B2: rechnet count + 1 Farben aus dem Palettenpuffer nach $7E65F1 und schickt count davon ins CGRAM.
+    // $8CE8B2: calculate count + 1 colors from the palette buffer into $7E65F1 and send count of them to CGRAM.
     const auto first = u16(f.first), count = u16(f.count);
     ObjColorUpload u{first, {}};
     for (unsigned i = 0; i <= count; ++i) {
@@ -545,7 +545,7 @@ std::uint16_t ActorEngine::wait_bits(Vm& vm, std::uint16_t e) {
 
 void ActorEngine::tick_standing(Vm& vm, int frames) {
     pass_random(vm, frames);
-    // $8FAF5F für alle Szenen in FieldActors; Zweige ohne Nachbau halten die VM an, statt zu raten.
+    // $8FAF5F for all scenes in FieldActors; unsupported branches halt the VM instead of guessing.
     const int unsupported = pass_.unsupported();
     pass_.pass(vm.mem, grid ? grid() : CollisionGrid{});
     if (!pass_.error().empty()) return vm.fail("Figurendurchlauf: " + pass_.error());
@@ -555,9 +555,9 @@ void ActorEngine::tick_standing(Vm& vm, int frames) {
 }
 
 void ActorEngine::tick_player(Vm& vm, std::uint16_t held, int frames) {
-    // Den Zeitgeber ziehen nur Karten mit Spielerfigur: im Titel und Vorspann hängt sein Takt am Zufall der
-    // Leerlaufschleife, den die Engine nicht nachbaut; dort verschöbe er nur die Formen der Blitze und das Beben.
-    // Das Original zählt ihn dort weiter: darum steht $0E9A am Beginn der Karte 70 anders (docs/slice/takt.md).
+    // Only maps with a player character advance the timer: in the title and intro its timing depends on randomness in
+    // the idle loop, which the engine does not reconstruct; there it would only shift the lightning shapes and quake.
+    // The original keeps counting it there: this is why $0E9A differs at the start of map 70 (docs/slice/takt.md).
     timer_random(vm);
     pass_random(vm, frames);
     pass_.figures(vm.mem, held, grid ? grid() : CollisionGrid{});
@@ -565,8 +565,8 @@ void ActorEngine::tick_player(Vm& vm, std::uint16_t held, int frames) {
     after_figures(vm);
 }
 
-// $90CED9: Figuren beider Ketten, die gerade in Zeile row stehen (+$74), gehen zurück in ihre eigene (+$75). Die
-// bittende Figure keeper hat die Zeile eben erst bekommen und bleibt.
+// $90CED9: figures in both chains currently on row row (+$74) return to their own row (+$75). The requesting Figure
+// keeper has just received the row and stays there.
 void ActorEngine::leave_row(Vm& vm, int row, std::uint16_t keeper) {
     for (const std::uint16_t anchor : {kAnchorActive, kAnchorWaiting}) {
         int n = 0;
@@ -640,7 +640,7 @@ std::uint16_t tiles(Vm& v) {
     return u16(v.fetch8() << 3);
 }
 
-// $8CE41E: versetzen, außer die Figur hat +$10 Bit 3; mit $23DB >= 0 in diese Ebene ($8FC279), sonst $8FC266.
+// $8CE41E: move unless the figure has bit 3 of +$10; with $23DB >= 0 use this level ($8FC279), otherwise $8FC266.
 void teleport(Vm& v, ActorEngine& a, std::uint16_t e, std::uint16_t x, std::uint16_t y) {
     if (v.r16(e + kState) & kStateNoScriptMove) return;
     const std::uint16_t level = v.r16(kSpawnLevel);
@@ -650,14 +650,14 @@ void teleport(Vm& v, ActorEngine& a, std::uint16_t e, std::uint16_t x, std::uint
 }
 
 void set_npc_script(Vm& v, std::uint16_t who, std::uint16_t first, std::uint16_t second) {
-    // $8CE161. Figur: +$68 = erstes, +$66 = zweites Wort; mit Bit $0400 startet $8CD232 gleich ein Skript für sie.
+    // $8CE161. Figure: +$68 = first word, +$66 = second word; bit $0400 makes $8CD232 start a script for it immediately.
     if (who >= 0x2000) {
         v.w16(who + w(ActorWord::Talk), first);
         v.w16(who + w(ActorWord::NpcScript), second);
         if (first & 0x0400) v.fail("SET_NPC_SCRIPT mit Skriptstart ($8CD232) ohne Nachbau");
         return;
     }
-    // NPC-Nummer n (1-5): $0EA4 + 2(n-1) = erstes Wort, $0EAE + 2(n-1) = zweites oder $FFFF, wenn das erste 0 ist.
+    // NPC number n (1-5): $0EA4 + 2(n-1) = first word, $0EAE + 2(n-1) = second or $FFFF, if the first is zero.
     if (who == 0 || who > kNpcSlots)
         return v.fail(evermore::format("SET_NPC_SCRIPT mit NPC-Nummer {} ohne Nachbau", who));
     const std::uint16_t i = u16(2 * (who - 1));
@@ -671,19 +671,19 @@ void install_moves(Vm& vm, ActorEngine* a) {
         teleport(v, *a, e, x, y);
         return true;
     });
-    vm.set_op(0x42, [a](Vm& v) {  // TP_ENT_BYTE ($8CE3EF): Figur, x und y in Kacheln
+    vm.set_op(0x42, [a](Vm& v) {  // TP_ENT_BYTE ($8CE3EF): Figure, x and y in tiles
         const std::uint16_t e = v.expr(), x = tiles(v), y = tiles(v);
         teleport(v, *a, e, x, y);
         return true;
     });
-    vm.set_op(0x20, [a](Vm& v) {  // TELEPORT_BOTH ($8CDFD9, $8FB3E5): Junge und Hund an x, y in Kacheln
+    vm.set_op(0x20, [a](Vm& v) {  // TELEPORT_BOTH ($8CDFD9, $8FB3E5): Boy and dog at x, y in tiles
         const std::uint16_t x = tiles(v), y = tiles(v);
         a->teleport_party(v, x, y);
         return true;
     });
 }
 
-// Figuren anlegen und freigeben, Blitz.
+// Create and release figures, and spawn lightning.
 void install_spawn_ops(Vm& vm, ActorEngine* a) {
     vm.set_op(0xBA, [a](Vm& v) {  // LOAD_NPC_B ($8CE0DA): Typ, x, y in Kacheln
         const std::uint8_t type = v.fetch8();
@@ -697,8 +697,8 @@ void install_spawn_ops(Vm& vm, ActorEngine* a) {
         a->add_spawner(v, {a->rom().word(kNpcRecords + 2u * type), x, y});
         return true;
     });
-    // LOAD_NPC ($8CE0ED) und SPAWN_NPC ($8CE09B) enden beide in $8CE11A: Versatz in der Typtabelle, Zustandsbits
-    // (DP $08), x, y; $3C nennt die Lage als Bytes in Kacheln, $A2 als Ausdrücke in Pixeln. Bit 15 of the state bits
+    // LOAD_NPC ($8CE0ED) and SPAWN_NPC ($8CE09B) both end in $8CE11A: Offset in the type table, State bits
+    // (DP $08), x, y; $3C gives position in tile bytes, $A2 in pixel expressions. Bit 15 of the state bits
     // makes a spawner like $C2, with the other bits for its figures.
     const auto load = [a](Vm& v, std::uint16_t offset, std::uint16_t flags, std::uint16_t x, std::uint16_t y) {
         constexpr std::uint16_t kAsSpawner = 0x8000;
@@ -736,14 +736,14 @@ void install_spawn_ops(Vm& vm, ActorEngine* a) {
     });
 }
 
-// Bild, Flags, Gespräch und Blickrichtung einer Figur.
+// Image, flags, dialogue, and facing direction of a figure.
 void install_look_ops(Vm& vm, ActorEngine* a) {
     vm.set_op(0x78, [a](Vm& v) {  // SET_SPRITE ($8CE4B1): Figur, Aktion, Art
         const std::uint16_t e = v.expr(), action = v.fetch16(), kind = v.expr();
         a->set_sprite(v, e, action, kind);
         return true;
     });
-    vm.set_op(0x79, [a](Vm& v) {  // SET_SPRITE2 ($8CE557): wie $78, dann wartet der Slot auf das Ende der Animation
+    vm.set_op(0x79, [a](Vm& v) {  // SET_SPRITE2 ($8CE557): like $78, then the slot waits for the end of the animation
         const std::uint16_t e = v.expr(), action = v.fetch16(), kind = v.expr();
         a->set_sprite(v, e, action, kind);
         if (v.r16(e + kScript88) != 0) return false;
@@ -766,15 +766,15 @@ void install_look_ops(Vm& vm, ActorEngine* a) {
         v.w16(e + w(ActorWord::Talk), kTalkable);
         return true;
     });
-    // SET_NPC_SCRIPT ($8CE161): Figur oder NPC-Nummer, dann zwei Wörter. Ist bei einer NPC-Nummer das erste 0,
-    // überspringt das Original das zweite ungelesen ($8CE1A5); hier wird es gelesen und verworfen, der Zeiger steht
-    // danach gleich.
+    // SET_NPC_SCRIPT ($8CE161): figure or NPC number, then two words. If the first word is 0 for an NPC number,
+    // the original skips the second without reading it ($8CE1A5); here it is read and discarded, leaving the pointer
+    // at the same position.
     vm.set_op(0x3F, [](Vm& v) {
         const std::uint16_t who = v.expr(), first = v.fetch16(), second = v.fetch16();
         set_npc_script(v, who, first, second);
         return true;
     });
-    // Gesichter ($8CE2E0-$8CE302): +$22 = 0 (Norden), 4 (Osten), 8 (Süden), $0C (Westen).
+    // Facing ($8CE2E0-$8CE302): +$22 = 0 (north), 4 (east), 8 (south), $0C (west).
     for (const auto [op, facing] :
          {std::pair{0x74, 0x0}, std::pair{0x77, 0x4}, std::pair{0x75, 0x8}, std::pair{0x76, 0xC}}) {
         vm.set_op(static_cast<std::uint8_t>(op), [facing](Vm& v) {

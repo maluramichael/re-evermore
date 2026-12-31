@@ -1,4 +1,4 @@
-// Figuren anhalten und freigeben ($2A-$2D, $BC-$C1) und zueinander drehen ($70, $71) in den Ereignisskripten.
+// Hold and release figures ($2A-$2D, $BC-$C1), and turn them toward each other ($70, $71) in event scripts.
 #include "scene/actors.h"
 
 namespace evermore {
@@ -19,7 +19,7 @@ void hold(ActorEngine& a, Vm& v, std::uint16_t e) {
     v.w16(e + kState, u16(v.r16(e + kState) | 0x0020));
 }
 
-// $8FCCE2: Bewegung beendet, Bits 0/5 in +$10 und 8/9 in +$12 aus, Folge von Junge und Hund auf die Figur.
+// $8FCCE2: stop movement, clear bits 0/5 in +$10 and 8/9 in +$12, and make Boy and Dog follow this figure.
 void let_go(ActorEngine& a, Vm& v, std::uint16_t e) {
     a.stop_motion(v, e);
     v.w16(e + kState, v.r16(e + kState) & 0xDFDE);
@@ -28,7 +28,7 @@ void let_go(ActorEngine& a, Vm& v, std::uint16_t e) {
     if (e >= kBoy && !negative16(v.r16(e + kFollow98))) a.reset_follow(v, e, v.r16(e + kFollow98));
 }
 
-// $8CDF1A/$8CDEC4: Bit 3 die Figur des Skripts (Slot +$0D), Bit 0 Junge, Bit 1 Hund.
+// $8CDF1A/$8CDEC4: bit 3 selects the script's figure (slot +$0D), bit 0 Boy, and bit 1 Dog.
 template <typename F>
 void masked(Vm& v, unsigned mask, const F& f) {
     if (mask & 8)
@@ -37,10 +37,10 @@ void masked(Vm& v, unsigned mask, const F& f) {
     if (mask & 2) f(v, kDog);
 }
 
-// Anhalten: $2A (Figur), $BC/$BE/$C0 (feste Maske 1/2/3), $2C (Maske als Operandbyte).
+// Hold: $2A (figure), $BC/$BE/$C0 (fixed mask 1/2/3), $2C (mask as operand byte).
 void install_hold(Vm& vm, ActorEngine& a) {
     const auto stop = [&a](Vm& v, std::uint16_t e) { hold(a, v, e); };
-    vm.set_op(0x2A, [stop](Vm& v) {  // Figur anhalten ($8CDF50)
+    vm.set_op(0x2A, [stop](Vm& v) {  // hold figure ($8CDF50)
         stop(v, v.expr());
         return true;
     });
@@ -49,16 +49,16 @@ void install_hold(Vm& vm, ActorEngine& a) {
             masked(v, mask, stop);
             return true;
         });
-    vm.set_op(0x2C, [stop](Vm& v) {  // $8CDF13: Maske als Operandbyte
+    vm.set_op(0x2C, [stop](Vm& v) {  // $8CDF13: mask as operand byte
         masked(v, v.fetch8(), stop);
         return true;
     });
 }
 
-// Freigeben: $2B (Figur), $BD/$BF/$C1 (feste Maske 1/2/3), $2D (Maske als Operandbyte).
+// Release: $2B (figure), $BD/$BF/$C1 (fixed mask 1/2/3), $2D (mask as operand byte).
 void install_release(Vm& vm, ActorEngine& a) {
     const auto release = [&a](Vm& v, std::uint16_t e) { let_go(a, v, e); };
-    vm.set_op(0x2B, [release](Vm& v) {  // Figur freigeben ($8CDEFA)
+    vm.set_op(0x2B, [release](Vm& v) {  // release figure ($8CDEFA)
         release(v, v.expr());
         return true;
     });
@@ -67,14 +67,14 @@ void install_release(Vm& vm, ActorEngine& a) {
             masked(v, mask, release);
             return true;
         });
-    vm.set_op(0x2D, [release](Vm& v) {  // $8CDEBD: Maske als Operandbyte
+    vm.set_op(0x2D, [release](Vm& v) {  // $8CDEBD: mask as operand byte
         masked(v, v.fetch8(), release);
         return true;
     });
 }
 
-// $70 FACE_ENT / $71 FACE_EACH ($8CE30E/$8CE31E, Unterprogramm $8CE334): die erste Figur schaut zur zweiten, bei $71
-// schaut die zweite in die Gegenrichtung. Der größere Abstand entscheidet, bei Gleichstand die Senkrechte.
+// $70 FACE_ENT / $71 FACE_EACH ($8CE30E/$8CE31E, subroutine $8CE334): the first figure faces the second; for $71,
+// the second faces the opposite direction. The larger distance determines the direction; vertical wins ties.
 std::uint16_t face_to(Vm& v, std::uint16_t who, std::uint16_t target) {
     const int dx = static_cast<std::int16_t>(v.r16(who + kX) - v.r16(target + kX));
     const int dy = static_cast<std::int16_t>(v.r16(who + kY) - v.r16(target + kY));

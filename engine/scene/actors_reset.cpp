@@ -1,7 +1,7 @@
 #include "scene/actors.h"
 
-// Listen der Figuren-Engine zurücksetzen: neues Spiel ($8FB15D), Kartenlader ($8FB1DA) und Palettenmerker ($90CBF4).
-// Getrennt von actors.cpp, damit beide Dateien unter der Längengrenze bleiben.
+// Reset the figure engine's lists: new game ($8FB15D), map loader ($8FB1DA), and palette markers ($90CBF4).
+// Kept separate from actors.cpp so both files stay below the length limit.
 namespace evermore {
 
 using script::u16;
@@ -13,7 +13,7 @@ constexpr std::uint16_t kNext = w(ActorWord::Next), kState = w(ActorWord::State)
 }  // namespace
 
 void ActorEngine::clear_effects(Vm& vm) {
-    // $90D7EE, $90DC44 (Geschosse und Blitze), $8FDEBE (Brutplätze).
+    // $90D7EE, $90DC44 (projectiles and lightning), $8FDEBE (spawners).
     vm.w16(kFxStop, 0);
     for (int x = kFxClearLast; x >= 0; x -= kFxClearStep) vm.w16(u16(kFxClear + x), 0);
     clear_effect_list(vm.mem);
@@ -27,8 +27,8 @@ void ActorEngine::clear_effects(Vm& vm) {
 }
 
 void ActorEngine::reset_figures(Vm& vm) {
-    // $8FB33F (CHANGE_MAP vor dem Lader): Junge und Hund stehen ($8FB385 mit ihrer Stehanimation $0A58 bzw.
-    // $0AA2), jede angelegte Nebenfigur wird frei ($8FB2CF), die Effektlisten leer.
+    // $8FB33F (CHANGE_MAP before the loader): Boy and Dog stop ($8FB385 with standing animations $0A58 and $0AA2),
+    // every created side character is freed ($8FB2CF), and effect lists are cleared.
     constexpr std::uint16_t kPartnerHeld = 0x0F46, kBoyStand = 0x0A58, kDogStand = 0x0AA2;
     vm.w16(kPartnerHeld, 0);
     reset_party_member(vm, kBoy, vm.r16(kBoyStand));
@@ -55,15 +55,15 @@ void ActorEngine::reset_party_member(Vm& vm, std::uint16_t e, std::uint16_t entr
 
 void ActorEngine::reset_new(Vm& vm) {
     uploads_.clear();
-    // $8FB15D: Effektlisten frei ($90D7EE, $90DC44, $8FDEBE), Zähler 0, Heimat aus der Lage, Zeitgeber $1466 aus dem
-    // Zufall ($8FB23E), Zeichenkette leer, alle 30 Blöcke der Reihe nach in der Freiliste (Block 29 zuletzt, +$10 = 0
-    // für die Blöcke 0-28), NPC-Skripte leer, Steuerblöcke frei ($3BC7 = 0, $59, $B2, ..., zuletzt $FFFF). Die
-    // wartende Liste $3DE1 setzt $8FB15D nicht; das neue Spiel ($8F803C) schreibt sie selbst.
+    // $8FB15D: clear effect lists ($90D7EE, $90DC44, $8FDEBE), zero counters, set home from position, randomize timer
+    // $1466 ($8FB23E), empty active chain, link all 30 blocks in order on the free list (block 29 last, +$10 = 0 for
+    // blocks 0-28), clear NPC scripts, and free control blocks ($3BC7 = 0, $59, $B2, ..., $FFFF last). $8FB15D does
+    // not reset waiting list $3DE1; new game setup ($8F803C) does that itself.
     clear_effects(vm);
     for (const std::uint16_t a : {kNpcCount2, kActiveCount, kWaitingCount, kSpawnField24}) vm.w16(a, 0);
     vm.w16(kSpawnHomeX, 0x8000);
     vm.w16(kSpawnHomeY, 0x8000);
-    bool carry = false;  // aus der letzten Addition in $8FDEBE
+    bool carry = false;  // from the last addition in $8FDEBE
     const std::uint16_t r = script::random_step(vm.mem, carry);
     vm.w16(kIdleTimer, u16((r & 0x07FF) + 0x04B0 + (carry ? 1 : 0)));
     vm.w16(kChain, 0);
@@ -89,10 +89,10 @@ void ActorEngine::reset_new(Vm& vm) {
 }
 
 void ActorEngine::reset_map(Vm& vm) {
-    uploads_.clear();  // CGRAM-Aufträge der vorigen Karte gehen nicht mehr hinaus
-    // $8FB1DA (Kartenlader $908E95): Zeichenkette Hund, Junge; benutzte Liste leer; Blöcke 0-28 frei und der Reihe
-    // nach verkettet, Block 29 mit Verkettung 0 ($4E59) und Zustand 0 ($4E0B); Steuerblöcke $59, $B2, $10B, $164,
-    // $1BD frei (Block 0 bleibt dem Hund, +$98).
+    uploads_.clear();  // do not send CGRAM uploads from the previous map
+    // $8FB1DA (map loader $908E95): active chain Dog, Boy; used list empty; blocks 0-28 free and linked in order,
+    // block 29 with next link 0 ($4E59) and state 0 ($4E0B); control blocks $59, $B2, $10B, $164, $1BD free (block 0
+    // remains assigned to the Dog via +$98).
     vm.w16(kNpcCount2, 2);
     vm.w16(kActiveCount, 2);
     vm.w16(kWaitingCount, 0);

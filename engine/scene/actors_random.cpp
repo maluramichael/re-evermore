@@ -1,8 +1,7 @@
-// Die Zufallszüge, die jeder Figurendurchlauf vor den Figuren macht: Zeitgeber $0E9A ($8FDBDE), der Zähler der
-// Durchläufe mit Verzug ($8FDBFD) und der Zug $8FDC7A, der dem Hund einen Schnüffelpunkt sucht. Reihenfolge und
-// Überträge zählen: sie verschieben die Würfe aller Figuren danach. Deshalb läuft hier auch der Ring der Brutplätze
-// ($8FDD65, actors_spawner.cpp) mit: aus ihm kommt der Übertrag in den Zeitgeber. Am Ende prüft jeder Durchlauf sechs
-// Nebenfiguren auf Sicht ($8FDC4F).
+// The random draws each figure pass makes before processing figures: timer $0E9A ($8FDBDE), delayed-pass counter
+// ($8FDBFD), and draw $8FDC7A, which searches for a sniffing point for the Dog. Order and carry matter: they shift all
+// later figure rolls. The spawner ring ($8FDD65, actors_spawner.cpp) also runs here and carries into the timer. Each
+// pass then checks six side characters for visibility ($8FDC4F).
 #include "scene/actors.h"
 #include "scene/figure_ram.h"
 
@@ -20,22 +19,21 @@ using namespace figure_ram;
 namespace {
 
 constexpr std::uint16_t kTimerWait = 0x0E9A, kTimerValue = 0x0E98;
-constexpr std::uint16_t kPointReach = 0x80;  // weiter weg als das gibt der Hund den Punkt auf
-constexpr std::uint16_t kScent = 0x8000;     // Kollisionswort ohne Bits 8-11: Bit 15
+constexpr std::uint16_t kPointReach = 0x80;  // beyond this distance the Dog gives up on the point
+constexpr std::uint16_t kScent = 0x8000;     // collision word with bits 8-11 removed: bit 15
 constexpr std::uint16_t kScentCross = 0x0200;
 constexpr int kSightsPerPass = 6;  // $8FDC4F
-// +$10: in der Zeichenkette, in der wartenden Liste, bleibt auch außer Sicht
+// +$10: in the active chain or waiting list; remains even when out of view
 constexpr std::uint16_t kListActive = 0x0100, kListWaiting = 0x0200, kStayActive = 0x0030;
 
-// $8FDC82, $8FDD0D: hier gibt es etwas zu schnüffeln.
+// $8FDC82, $8FDD0D: there is something to sniff here.
 bool sniffable(std::uint16_t attr) {
     if (!(attr & kAttrCross)) return (attr & kScent) != 0;
     return ((attr ^ kScentCross) & kAttrCross) == 0;
 }
 
-// $8FDC7A bis $8FDCCC: einen gesetzten Punkt, an dem nichts mehr zu schnüffeln ist oder der zu weit weg liegt, gibt
-// der Hund auf. true: er ist auf dem Weg zum Punkt, dann gibt es keinen Zug. Sonst steht in carry der Übertrag in den
-// Zug.
+// $8FDC7A-$8FDCCC: the Dog gives up a set point if there is nothing to sniff there or it is too far away. true means
+// it is heading to the point, so no draw is made. Otherwise carry receives the carry from the draw.
 bool on_the_way(Vm& vm, const CollisionGrid& map, bool& carry) {
     if (vm.r16(kSniffSet) == 0) return false;
     if (!sniffable(map.attribute(vm.r16(kSniffCell) / 2))) {
@@ -55,10 +53,10 @@ bool on_the_way(Vm& vm, const CollisionGrid& map, bool& carry) {
     return behaviour == kDogToSniff;
 }
 
-// $8FDCD3: eine Zelle höchstens 8 Zellen waagerecht und senkrecht vom Hund; taugt sie, wird sie der Punkt.
+// $8FDCD3: choose a cell at most 8 cells horizontally and vertically from the Dog; if suitable, make it the point.
 void pick_point(Vm& vm, const CollisionGrid& map, std::uint16_t roll, bool carry) {
     const std::uint16_t cell = vm.r16(kDog + w(ActorWord::CellPos));
-    // 8-Bit-Additionen mit den Überträgen des Zugs, von LSR und der ersten Addition.
+    // 8-bit additions including the draw carry, the LSR carry, and the first addition's carry.
     const auto offset = [](unsigned at, unsigned add, bool c) {
         const unsigned sum = at + add + (c ? 1u : 0u);
         return (sum & 0xFF) + 0xF8 + (sum > 0xFF ? 1u : 0u);
@@ -76,7 +74,7 @@ void pick_point(Vm& vm, const CollisionGrid& map, std::uint16_t roll, bool carry
     vm.w16(kSniffCell, u16(index * 2));
     vm.w16(kSniffX, px);
     vm.w16(kSniffY, py);
-    // Das Original liest die Ebene hier an dem Punkt, der noch in DP $46/$48 steht; die Engine nimmt die des Punkts.
+    // The original reads the level here from the point still in DP $46/$48; the engine uses the point's level.
     vm.w16(kSniffLevel, cell_level(attr));
     vm.w16(kSniffSet, 1);
 }
@@ -84,9 +82,9 @@ void pick_point(Vm& vm, const CollisionGrid& map, std::uint16_t roll, bool carry
 }  // namespace
 
 bool ActorEngine::lag_carry(Vm& vm, int frames) {
-    // $8FDBFD: Durchläufe ohne und mit Verzug zählen; der Übertrag der letzten Prüfung geht in den Zufallszug
-    // $8FDCCF ($8FDC7A). Beim dritten Durchlauf mit Verzug in Folge setzt das Spiel die Grenze $1078 auf die Zahl
-    // der aktiven Figuren, sobald es mindestens fünf sind (in der Titelszene Pass $4D0, Bild 1750).
+    // $8FDBFD: count passes with and without delay; the last check's carry goes into random draw $8FDCCF ($8FDC7A).
+    // On the third delayed pass in a row, the game sets limit $1078 to the active figure count once there are at least
+    // five (title scene pass $4D0, frame 1750).
     bool carry = false;
     if (frames == 1) {
         vm.w16(kLagPasses, 0);
@@ -109,8 +107,8 @@ bool ActorEngine::lag_carry(Vm& vm, int frames) {
 }
 
 void ActorEngine::timer_random(Vm& vm) {
-    // $8FDBDE: Zeitgeber $0E9A; läuft er ab, zwei Züge für seine neue Dauer und $0E98 (Höhe für den Animationsbefehl
-    // $44). Beide Additionen nehmen den Übertrag ihres Zugs mit; in den ersten geht der Übertrag aus dem Ring davor.
+    // $8FDBDE: timer $0E9A; when it expires, make two draws for its new duration and $0E98 (height for animation command
+    // $44). Both additions include their draw carry; the first also receives the carry from the preceding ring.
     bool carry = spawner_ring(vm);
     const std::uint16_t left = u16(vm.r16(kTimerWait) - 1);
     vm.w16(kTimerWait, left);
@@ -135,7 +133,7 @@ void ActorEngine::pass_random(Vm& vm, int frames) {
     sight_ring(vm);
 }
 
-// $8FDC4F-$8FDC76: je Durchlauf sechs Nebenfiguren ab dem Zeiger $0EBE auf Sicht prüfen ($8FC3A4).
+// $8FDC4F-$8FDC76: check six side characters per pass for visibility ($8FC3A4), starting at pointer $0EBE.
 void ActorEngine::sight_ring(Vm& vm) {
     std::uint16_t e = vm.r16(kSightCursor);
     if (e < kNpcFirst || e >= kBoy) return;  // Liste nie angelegt
@@ -158,9 +156,8 @@ bool ActorEngine::visible_now(const Vm& vm, std::uint16_t e) {
            inside(u16(vm.r16(e + w(ActorWord::Y)) - vm.r16(script::kScrollY)));
 }
 
-// $8FC3A4: eine wartende Figur kommt in den Ausschnitt in die Zeichenkette (eine tote ohne Halter wird frei); eine
-// aktive geht, wenn die Grenze $1078 erreicht ist und sie weiter als 48 Pixel außerhalb steht, zurück in die wartende
-// Liste.
+// $8FC3A4: a waiting figure enters the viewport and active chain (a dead one without holders is freed); an active
+// figure returns to the waiting list when the limit $1078 is reached and it is more than 48 pixels outside the viewport.
 void ActorEngine::check_sight(Vm& vm, std::uint16_t e) {
     const std::uint16_t state = vm.r16(e + w(ActorWord::State));
     const std::uint16_t hp = vm.r16(e + w(ActorWord::Hp));
