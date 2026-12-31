@@ -94,6 +94,16 @@ MenuStart menu_start(const SessionOptions& o) {
     return start;
 }
 
+Sram load_default_save(const std::filesystem::path& exe_dir, std::filesystem::path& write_file) {
+    write_file = std::filesystem::u8path(re::data_file("re-evermore", exe_dir.u8string(), "evermore.srm"));
+    std::error_code ec;
+    const bool stored = std::filesystem::exists(write_file, ec);
+    const Sram sram = stored ? load_sram(write_file) : Sram{};
+    if (!re::dir_writable(write_file.parent_path().u8string()))
+        write_file = std::filesystem::u8path(re::data_dir("re-evermore", exe_dir.u8string())) / "evermore.srm";
+    return sram;
+}
+
 }  // namespace
 
 bool Session::read_keys(const SessionOptions& o, std::string& error) {
@@ -126,14 +136,13 @@ std::unique_ptr<Session> Session::create(SessionOptions o, std::string& error) {
         s->save_file_ = o.sram;
         const bool default_save =
             s->save_file_.empty() && o.keys.empty() && o.load.empty() && o.start.empty() && !o.room && o.goto_frame < 0;
+        Sram sram;
         if (default_save) {
-            s->save_file_ = std::filesystem::u8path(re::data_file("re-evermore", o.exe_dir.u8string(), "evermore.srm"));
+            sram = load_default_save(o.exe_dir, s->save_file_);
+        } else {
+            std::error_code ec;
+            if (!o.sram.empty() || std::filesystem::exists(s->save_file_, ec)) sram = load_sram(s->save_file_);
         }
-        std::error_code ec;
-        const bool stored = !o.sram.empty() || std::filesystem::exists(s->save_file_, ec);
-        const Sram sram = stored ? load_sram(s->save_file_) : Sram{};
-        if (default_save && !re::dir_writable(s->save_file_.parent_path().u8string()))
-            s->save_file_ = std::filesystem::u8path(re::data_dir("re-evermore", o.exe_dir.u8string())) / "evermore.srm";
         s->data_ = std::make_unique<GameData>(std::move(o.rom), sram);
         s->languages_ = languages_beside(s->data_->rom(), o.rom_file, o.language);
         select_text_language(s->languages_, o.language);
