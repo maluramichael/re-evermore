@@ -12,7 +12,7 @@ namespace {
 using script::u16;
 using script::Vm;
 
-constexpr std::uint16_t kAcidRain = 0x00, kFlash = 0x02;
+constexpr std::uint16_t kAcidRain = 0x00, kFlash = 0x02, kStorm = 0x28;
 // By the number of the spell: the offset of its script in the table of all effect scripts, and its name in bank $C5.
 constexpr std::uint32_t kSpellScripts = 0xC505FD, kSpellNames = 0xC5062B, kTextBank = 0xC50000;
 
@@ -26,7 +26,7 @@ std::uint16_t draw_strength(Vm& vm, std::uint16_t strength, std::size_t targets)
 }  // namespace
 
 bool cast_script_spell(Vm& vm, const script::ScriptHost::SpellCast& cast) {
-    if (cast.spell != kAcidRain && cast.spell != kFlash) return false;
+    if (cast.spell != kAcidRain && cast.spell != kFlash && cast.spell != kStorm) return false;
     const bool slot_per_target = cast.spell == kFlash;  // $8CD4C9, there also for $16
     if ((slot_per_target ? free_spell_slot(vm.mem) : free_effect_slot(vm.mem)) == 0) return true;
     const SpellEffect effect{vm.rom16(kSpellScripts + cast.spell), cast.caster,

@@ -16,7 +16,7 @@
 // on screen are compared as well, and the picture where the recording has one (shot_<frame>.rgb).
 // From there comes the cast of Flash too (run-flash): the keys of the ring frame by frame, then the cast with the slots
 // of the effect scripts and the colors.
-// The spells of map 24, Acid Rain and Flash, come from EVERMORE_THRAXX, else <rom folder>/../fight/thraxx
+// The spells of map 24, Acid Rain, Storm and Flash, come from EVERMORE_THRAXX, else <rom folder>/../fight/thraxx
 // (docs/slice/thraxx.md). The scripts of these fights never stop, so the run goes on from their slots.
 // EVERMORE_ATTACKS_SHOTS=<folder> saves the engine's picture of every pass.
 #include <algorithm>
@@ -61,7 +61,7 @@ constexpr int kThraxxMap = 24;
 struct Frames {
     int entry, last;
 };
-constexpr Frames kRain = {79855, 80240}, kSpellFlash = {92300, 92560};
+constexpr Frames kRain = {79855, 80240}, kStorm = {90870, 91120}, kSpellFlash = {92300, 92560};
 constexpr std::uint16_t kPlant = 0x41C7, kFlyerA = 0x40AB, kFlyerB = 0x3E73, kTarSkull = 0x3DE5;
 constexpr std::uint16_t kFlashedSkull = 0x41C7, kThraxx = 0x3F01, kColeoptera = 0x3F01;
 constexpr std::size_t kChain = 0x3DDF, kNext = 0x5E, kHp = 0x2A, kState = 0x78, kFigureBytes = 0x8E;
@@ -457,6 +457,13 @@ EVERMORE_TEST_DATA(attacks_flash_cast_matches_recording) {
 EVERMORE_TEST_DATA(attacks_acid_rain_cast_matches_recording) {
     run_case(rom_dir, {"Acid Rain", {}, 383, {{"Thraxx", {kThraxx}, 0}}, 2},
              map_24_spell(rom_dir, "run-fight", "210-thraxx-rain", kRain));
+}
+
+// Coleoptera casts Storm on boy and dog (docs/slice/thraxx.md, "Storm"): from shortly before the cast until the message
+// and the damage numbers are gone.
+EVERMORE_TEST_DATA(attacks_storm_cast_matches_recording) {
+    run_case(rom_dir, {"Storm", {}, 243, {{"Coleoptera", {kColeoptera}, 0}}, 2},
+             map_24_spell(rom_dir, "run-second", "218-second-spell-28", kStorm));
 }
 
 // Coleoptera casts Flash on boy and dog (docs/slice/thraxx.md, "Flash"): a ball for each of them, until the damage

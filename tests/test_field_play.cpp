@@ -115,12 +115,12 @@ EVERMORE_TEST_DATA(field_play_reports_spells_of_scripts) {
     const std::unique_ptr<ScriptMap> map = stage.script_map()->copy();
     if (!map) return check(false, "a copy of the map");
     const std::size_t before = map->actors().gaps().size();
-    for (const std::uint16_t spell : {std::uint16_t{0x16}, std::uint16_t{0x28}, std::uint16_t{0x16}})
+    for (const std::uint16_t spell : {std::uint16_t{0x16}, std::uint16_t{0x2A}, std::uint16_t{0x16}})
         map->cast_spell({script::kBoyEntity, spell, 50, {script::kDogEntity}});
     const std::vector<std::string>& gaps = map->actors().gaps();
     check(gaps.size() == before + 2, "one gap for each spell");
     check(gaps.size() >= 2 && gaps[gaps.size() - 2].find("$16") != std::string::npos &&
-              gaps.back().find("$28") != std::string::npos,
+              gaps.back().find("$2A") != std::string::npos,
           "the gaps name the spells");
     check(map->script().gap().empty(), "no script stops: " + map->script().gap());
 }
