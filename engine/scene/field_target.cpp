@@ -10,7 +10,7 @@ namespace evermore {
 namespace {
 
 constexpr std::uint16_t kArrowAnimation = 0x5D72, kArrowBlock = 0x087A;
-constexpr std::uint8_t kArrowAttr = 0x36;  // Priorität 3, OBJ-Zeile 3
+constexpr std::uint8_t kArrowAttr = 0x36;  // Priority 3, OBJ row 3
 constexpr int kAboveFigure = 0x18;
 constexpr std::size_t kMode = 0x05AD, kChosenTarget = 0x1451, kChosenStats = 0x1453;
 constexpr int kLeftMargin = -8, kRightEdge = 0x108, kBottomEdge = 0xF8;
@@ -164,7 +164,7 @@ std::vector<SpriteDraw> FieldTarget::draws(Bytes wram) {
 }
 
 std::vector<std::uint8_t> FieldTarget::title(Bytes wram) const {
-    // Werteblock +0: Langzeiger auf den Namen ($8C8D91). Boy and dog have both in the RAM, the player named them.
+    // Value block +0: Long pointer to the name ($8C8D91). Boy and dog have both in the RAM, the player named them.
     constexpr std::uint32_t kRamRecords = 0x2000, kRamBank = 0x7E0000;
     if (targets_.size() > 1) return localized(name_at(rom_, hirom_to_file(kAllText)), kAllText);
     const std::uint16_t stats = field(wram, target(), ActorWord::Stats);

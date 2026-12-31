@@ -20,9 +20,9 @@ using menu::RingOwner;
 constexpr std::uint16_t kRequestBoy = 0x0002, kRequestDog = 0x0004, kRequestBlocked = 0x0001, kRingRan = 0x8000;
 constexpr std::uint8_t kMinBrightness = 8;
 constexpr std::size_t kRingFigureWord = 0x143C;
-constexpr std::size_t kRememberedRing = 0x90;  // Figurenblock: Platz im Stapel mal 2
+constexpr std::size_t kRememberedRing = 0x90;  // Figure block: stack slot times 2
 constexpr std::uint16_t kFigureUnavailable = 0x1021, kMonsterState = 0x0300;
-constexpr std::uint16_t kGrayRow = 0x0008, kOwnRowBits = 0x000E;  // Attributwort: OBJ-Zeile
+constexpr std::uint16_t kGrayRow = 0x0008, kOwnRowBits = 0x000E;  // Attribute word: OBJ row
 constexpr std::size_t kWeaponRequest = 0x2441, kLoadedAmmo = 0x2349, kAmmoReset = 0x1436;
 constexpr std::uint16_t kIconBlocks = 0x06A3, kIconBlockSize = 16;
 // Results of a shop ring in $05A9 ($8E8E39, $8E8FD0): the ring closes at once, or opens not at all.
@@ -69,7 +69,7 @@ menu::RingActors ring_actors(Bytes wram) {
     return {figure(actors::kBoy), figure(actors::kDog)};
 }
 
-// Alle Nebenfiguren-Plätze, auch freie: so laufen $90CCD8 und $90CC8C.
+// All secondary figure slots, including empty ones, as in $90CCD8 and $90CC8C.
 template <class F>
 void for_each_npc_block(F&& f) {
     for (std::uint16_t i = 0; i < actors::kNpcCount; ++i)
@@ -127,7 +127,7 @@ std::optional<RingOwner> FieldRing::take_request(evermore::span<std::uint8_t> wr
     write_word(wram, kRingRequest, static_cast<std::uint16_t>(request & ~bit));
     write_word(wram, kRequestFigure, owner == RingOwner::Boy ? actors::kBoy : actors::kDog);
     const std::uint8_t brightness = script::kBrightness < wram.size() ? wram[script::kBrightness] : 0;
-    // Während einer Blende ist die Taste verloren: die Spielerroutine hat sie schon abgeholt.
+    // A button press during a fade is lost because the player routine already consumed it.
     if ((brightness & script::kForcedBlank) || brightness < kMinBrightness || (request & kRequestBlocked))
         return std::nullopt;
     return owner;
@@ -137,7 +137,7 @@ menu::RingStep FieldRing::open(RingOwner owner, evermore::span<std::uint8_t> wra
     store_pad_latch(wram, read_pad_latch(wram, held));
     gray_monsters(wram);
     write_word(wram, kRingRequest, static_cast<std::uint16_t>(word(wram, kRingRequest) | kRingRan));
-    // Die gemerkte Ringart steht im Figurenblock (+$90), auch nach Übergaben und Abzügen.
+    // The figure block (+$90) remembers the ring type even across handovers and dumps.
     ring_.remember(RingOwner::Boy, word(wram, actors::kBoy + kRememberedRing) / 2);
     ring_.remember(RingOwner::Dog, word(wram, actors::kDog + kRememberedRing) / 2);
     const menu::RingInventory inventory = menu::read_ring_inventory(*tables_, wram);
@@ -149,7 +149,7 @@ menu::RingStep FieldRing::step(evermore::span<std::uint8_t> wram, std::uint16_t 
     const menu::RingInventory inventory = menu::read_ring_inventory(*tables_, wram);
     menu::RingStep out;
     if (ring_.suspended()) {
-        // Die Formel fehlt: Y führt zurück in den Ring, B schließt ihn ($8EAD67).
+        // The formula is missing. Y returns to the ring and B closes it ($8EAD67).
         if (latch.take(static_cast<std::uint16_t>(Pad::Y)))
             out = ring_.resume();
         else if (latch.take(static_cast<std::uint16_t>(Pad::B)))
@@ -233,7 +233,7 @@ menu::RingStep FieldRing::after(menu::RingStep step, evermore::span<std::uint8_t
     if (step.icons_loaded) load_icons();
     if (step.drawn) animate_icons();
     apply_outcome(step, wram);
-    // $143C: Figur des offenen Rings, die Kamera folgt ihr mit ($909EC3).
+    // $143C: Figure whose ring is open. The camera follows it ($909EC3).
     if (ring_.active()) {
         const std::uint16_t owner = ring_.owner() == RingOwner::Dog ? actors::kDog : actors::kBoy;
         write_word(wram, kRingFigureWord, ring_.shop() ? word(wram, kRequestFigure) : owner);
@@ -241,7 +241,7 @@ menu::RingStep FieldRing::after(menu::RingStep step, evermore::span<std::uint8_t
     return step;
 }
 
-// $8EAEBC: je Eintrag die Animation aus seinem Satz mit einem ersten Takt ($9080CE).
+// $8EAEBC: Load each entry's animation from its record and run the first tick ($9080CE).
 void FieldRing::load_icons() {
     for (int i = 0; i < ring_.list().count; ++i) {
         const auto n = static_cast<std::size_t>(i);
@@ -252,7 +252,7 @@ void FieldRing::load_icons() {
     }
 }
 
-// Jede Zeichnung ist ein Takt jedes Symbols ($8EB431), auch des gerade ausgeblendeten.
+// Each draw ticks every icon ($8EB431), including the currently hidden one.
 void FieldRing::animate_icons() {
     for (int i = 0; i < ring_.list().count; ++i)
         anim_tick(rom_, icons_[static_cast<std::size_t>(i)],
@@ -311,7 +311,7 @@ void FieldRing::setup_title_window(evermore::span<std::uint8_t> wram) {
     set(kTextGap, 0);
     set(kTextAttr, 0);
     set(kTextPattern, word(wram, script::kWindowPatternOption));
-    // $8CB051: Zeilenbreite und Schreibposition; mit Rahmen, ohne Aufrollen.
+    // $8CB051: Line width and write position. Draw the frame and disable scrolling.
     set(kTextLineWidth, 28 * 8 - 2 * 4);
     set(kTextX, 4);
     set(kTextY, 2);
@@ -335,7 +335,7 @@ void FieldRing::write_title(TextWindow& window, const Font& font, Bytes wram) co
     if (text.right.empty()) return;
     const int margin = window.margin;
     if (ring_.shop()) window.x = window.margin = kCoinMargin;
-    window.flags |= kTextRight;  // $8EA48A: Zusatz rechtsbündig
+    window.flags |= kTextRight;  // $8EA48A: Right-align the extra text.
     TextWriter(window, font, std::vector<std::uint8_t>(text.right.begin(), text.right.end())).run();
     window.flags &= ~kTextRight;
     window.margin = margin;
