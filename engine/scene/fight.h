@@ -39,6 +39,12 @@ struct Suffered {
     bool spared = false;  // immortal hat den Tod verhindert
 };
 
+// Damage a script gives a figure: defended takes the defence off and rolls like a blow, reacts starts the hit reaction.
+struct ScriptDamage {
+    std::uint16_t amount = 0;
+    bool defended = false, reacts = true;
+};
+
 // Was der Tod auslöst: die Todesanimation und das Todesskript (+$68 Bit 9, Nummer aus +$66).
 struct Death {
     std::uint16_t action = 0;  // 0 = keine
@@ -69,6 +75,9 @@ public:
     // $8FC185 für eine Figur mit anstehendem Schaden: HP, Zahl über dem Kopf, Flags und Reaktion.
     // immortal (god mode): Junge und Hund behalten mindestens 1 KP.
     Suffered suffer(std::uint16_t address, ActorBlock& block, bool immortal = false);
+    // $8FC0B6, without reaction $8FC103: damage from a script, suffer() takes it in the next pass. Unlike a blow it
+    // asks for no immunity, has no upper limit, names no attacker and does not wait a pass (kHitDelay).
+    void hurt(std::uint16_t target, const ScriptDamage& damage);
     // $8FC150 nach einem Fehlschlag: Eintrag der Ausweich-Animation, 0 = keine; ohne sie steht "daneben" über ihr.
     std::uint16_t evade(std::uint16_t address, ActorBlock& block);
     // $9084C4 (Befehl $4F bei HP 0): Todesskript, dann für ein Monster Erfahrung, Geld und Beutewurf (mit Beute wird

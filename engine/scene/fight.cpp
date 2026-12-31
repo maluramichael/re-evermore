@@ -289,6 +289,14 @@ void Fight::wound(const Blow& blow, const ActorBlock& attacker, std::uint16_t ta
     notice(blow.attacker, attacker.get(ActorWord::Stats), target);
 }
 
+void Fight::hurt(std::uint16_t target, const ScriptDamage& damage) {
+    std::uint16_t amount = damage.amount;
+    if (damage.defended) amount = combat::roll_damage(amount, stats(r16(target + at(ActorWord::Stats))).defense, *this);
+    const std::size_t flags = target + at(ActorWord::Flags), pending = target + at(kPending);
+    w16(pending, wrap16(r16(pending) + amount));
+    w16(flags, r16(flags) | combat::kHitPending | combat::kHitNumber | (damage.reacts ? combat::kHitReaction : 0));
+}
+
 // $8FC114: wer getroffen ist, kennt den Angreifer; Monster derselben Art nehmen ihn auch ins Ziel.
 void Fight::notice(std::uint16_t attacker, std::uint16_t attacker_record, std::uint16_t target) {
     w16(target + at(ActorWord::Target), attacker);

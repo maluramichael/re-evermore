@@ -711,6 +711,56 @@ EVERMORE_TEST(script_drop_hold) {
           "$9B frees it with the last hold");
 }
 
+// $92: damage waits on the figure for its next pass. $23D5: no reaction, $23D7: the defence counts.
+EVERMORE_TEST(script_damage) {
+    FigureWorld world;
+    constexpr std::uint16_t kRec = 0x1000, kNoReaction = 0x23D5, kCountDefense = 0x23D7;
+    world.rom.put(0x938000, {0x92, 0x84, 0xE5, 0x3D, 0x84, 0xD0, 0x07, 0x00});  // 2000 HP to $3DE5
+    Vm vm(world.rom.bytes);
+    ActorEngine engine(world.rom.bytes);
+    world.attach(engine, vm);
+    vm.w16(kRec + 0x05, 0x0020);
+    vm.w16(kRec + 0x0F, 50);
+    vm.w16(kRec + 0x1B, 40);  // defence
+    vm.w16(kRec + 0x32, 0x0100);
+    const std::uint16_t f = engine.create(vm, kRec, 24, 40);
+    install_actor_ops(vm, engine);
+    const auto field = [&](ActorWord word) { return vm.r16(f + w(word)); };
+    const auto run = [&] {
+        vm.w16(f + w(ActorWord::Flags), 0);
+        vm.w16(f + w(ActorWord::Field76), 5);
+        vm.spawn(0);
+        vm.tick();
+        check(vm.error.empty(), "no error: " + vm.error);
+    };
+    run();
+    check(field(ActorWord::Field76) == 2005 && field(ActorWord::Flags) == 0x0038,
+          "added to what is pending, without a limit, with number and reaction, no pass of delay");
+    check(field(ActorWord::Hp) == 50, "HP fall in the next pass");
+
+    vm.w16(kNoReaction, 1);
+    vm.w16(kCountDefense, 1);
+    run();
+    check(field(ActorWord::Field76) == 2005 && field(ActorWord::Flags) == 0x0018, "$23D5: no reaction, full damage");
+    check(vm.r16(kNoReaction) == 0 && vm.r16(kCountDefense) == 1, "$23D5 is used up, $23D7 not");
+
+    run();  // 2000 - 40 / 4 = 1990, a roll between three and five quarters of it
+    const int rolled = field(ActorWord::Field76) - 5;
+    check(rolled >= 1990 * 3 / 4 && rolled <= 1990 * 5 / 4 && rolled != 2000, "$23D7: rolled against the defence");
+    check(vm.r16(kCountDefense) == 0 && field(ActorWord::Flags) == 0x0038, "$23D7 is used up");
+
+    vm.w16(kNoReaction, 1);
+    vm.w16(kCountDefense, 1);
+    vm.w16(f + w(ActorWord::State), field(ActorWord::State) | 0x1000);
+    run();
+    check(field(ActorWord::Field76) == 5 && field(ActorWord::Flags) == 0, "+$10 bit 12: no damage from scripts");
+    vm.w16(f + w(ActorWord::State), field(ActorWord::State) & 0xEFFF);
+    vm.w16(f + w(ActorWord::Hp), 0);
+    run();
+    check(field(ActorWord::Field76) == 5 && field(ActorWord::Flags) == 0, "nothing for a figure without HP");
+    check(vm.r16(kNoReaction) == 0 && vm.r16(kCountDefense) == 1, "$23D5 is used up all the same, $23D7 not");
+}
+
 // The shop list ($88, $89): item bytes from the table $8CE712 at $0B97 with $FF behind, price words at $0BC7, one kind
 // bit per item in $0E6E.
 EVERMORE_TEST(script_shop_list) {

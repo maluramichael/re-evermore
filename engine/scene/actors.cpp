@@ -791,6 +791,7 @@ void install_actor_ops(Vm& vm, ActorEngine& engine) {
     install_moves(vm, &engine);
     install_hold_ops(vm, engine);
     install_walk_ops(vm, engine);
+    install_fight_ops(vm, engine);
 }
 
 }  // namespace evermore
