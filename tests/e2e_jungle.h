@@ -47,9 +47,11 @@ public:
     // und verglichen, wenn auf einer der beiden Seiten ein Platz belegt ist.
     void shots(int frame, Bytes wram_before);
     // Every figure of the chain word by word (up to +$8C, without the sort key +$84) after the pass against the end of
-    // frame, with timer also $0E9A (only once the seam has set it, docs/slice/takt.md).
+    // frame, and the two words of the low HP warning, with timer also $0E9A (only once the seam has set it,
+    // docs/slice/takt.md).
     void blocks(int frame, Bytes wram_before, bool timer);
     int block_passes() const { return block_passes_; }
+    int warning_bad() const;  // differences in the words of the low HP warning
     int block_bad() const { return static_cast<int>(block_fields_.size()); }
     std::string block_report() const;  // the differing fields, each with its count and first difference
     int timer_passes() const { return timer_passes_; }

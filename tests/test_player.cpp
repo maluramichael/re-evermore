@@ -209,6 +209,27 @@ EVERMORE_TEST(hud_pass_layout) {
     check(hud_pass(w) == HudDraw::Clear && hud_pass(w) == HudDraw::None, "aus: einmal leeren");
 }
 
+// $8F8A55: five sounds, 18 passes apart, then silence until the HP change; nothing above 50 HP or a quarter.
+EVERMORE_TEST(hud_warns_at_low_hp) {
+    static constexpr std::size_t kBoyHp = 0x4E89 + 0x2A, kStats = 0x0A26, kMaxHp = kStats + 0x0F;
+    std::vector<std::uint8_t> w(0x20000, 0);
+    write_u16(w, 0x0F40, 0x4E89);
+    write_u16(w, 0x4E89 + 0x60, kStats);
+    const auto sounds = [&w](int hp, int max_hp) {
+        write_u16(w, kBoyHp, wrap16(hp));
+        write_u16(w, kMaxHp, wrap16(max_hp));
+        std::vector<int> passes;
+        for (int pass = 1; pass <= 200; ++pass)
+            if (low_hp_warning(w)) passes.push_back(pass);
+        return passes;
+    };
+    const std::vector<int> five = {18, 36, 54, 72, 90};
+    check(sounds(8, 30).empty() && sounds(51, 400).empty(), "8 of 30 HP and 51 of 400 HP: no warning");
+    check(sounds(7, 30) == five, "7 of 30 HP: five sounds, 18 passes apart, then silence");
+    check(sounds(7, 30).empty() && sounds(6, 30) == five, "again only after the HP changed");
+    check(sounds(50, 200) == five, "50 of 200 HP: warning");
+}
+
 EVERMORE_TEST(player_talk_and_button) {
     const auto rom = fake_rom();
     const TestMap map;

@@ -51,4 +51,8 @@ struct ChargeRow {
 // bleibt, wie sie steht (auch bei Ladungen über $400, die der erste Kampf nicht erreicht).
 std::optional<ChargeRow> charge_row(evermore::span<std::uint8_t> wram, std::uint16_t figure);
 
+// One pass of the warning at low HP ($8F8A55), only for the boy and only while his box is visible: with at most 50 HP
+// and at most a quarter of the maximum, true every 18th pass. After five times it is silent until his HP change.
+bool low_hp_warning(evermore::span<std::uint8_t> wram);
+
 }  // namespace evermore

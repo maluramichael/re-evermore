@@ -17,6 +17,7 @@ constexpr std::size_t kShotOwner = 0x10;  // Platz belegt: Besitzer (scene/effec
 constexpr std::size_t kTimerWait = 0x0E9A;
 constexpr std::size_t kChain = 0x3DDF, kNext = 0x5E;
 constexpr int kMaxFigures = 40;
+constexpr std::size_t kLowHpWarning[] = {0x006E, 0x0070};  // low_hp_warning (scene/hud.h)
 // +$84 is the sort key of the display list ($8FC708), the output sorts by itself (docs/plan/s10-dschungel.md).
 constexpr std::size_t kFigureBytes = 0x8E, kSortKey = 0x84;
 // Züge in rng.txt, mit denen die Figuren eines Durchlaufs beginnen: Zeitgeber ($8FDBE3), Schnüffelpunkt ($8FDCCF).
@@ -109,6 +110,8 @@ void JungleCheck::blocks(int frame, Bytes wram_before, bool timer) {
         FieldDiff& d = block_fields_[field];
         if (!d.count++) d.first = evermore::format("Bild {}: {:04X} statt {:04X}", frame, got, then);
     };
+    for (const std::size_t at : kLowHpWarning)
+        note(evermore::format("${:04X}", at), peek_u16(wram_before, at), peek_u16(*want, at));
     int n = 0;
     for (std::uint16_t e = peek_u16(*want, kChain); e != 0 && n < kMaxFigures; e = peek_u16(*want, e + kNext), ++n)
         for (std::size_t f = 0; f < kFigureBytes; f += 2)
@@ -118,6 +121,15 @@ void JungleCheck::blocks(int frame, Bytes wram_before, bool timer) {
     ++timer_passes_;
     const std::uint16_t got = peek_u16(wram_before, kTimerWait), then = peek_u16(*want, kTimerWait);
     if (got != then && !timer_bad_++) timer_first_ = evermore::format("Bild {}: {:04X} statt {:04X}", frame, got, then);
+}
+
+int JungleCheck::warning_bad() const {
+    int bad = 0;
+    for (const std::size_t at : kLowHpWarning) {
+        const auto it = block_fields_.find(evermore::format("${:04X}", at));
+        if (it != block_fields_.end()) bad += it->second.count;
+    }
+    return bad;
 }
 
 std::string JungleCheck::block_report() const {

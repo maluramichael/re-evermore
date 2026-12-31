@@ -449,6 +449,10 @@ EVERMORE_TEST_DATA(e2e_ambush_matches_oracle) {
     check(d.jungle.passes() == kPasses && d.jungle.bad() == 0,
           evermore::format("{} Durchläufe (verlangt {}), davon {} anders; zuerst {}", d.jungle.passes(), kPasses,
                            d.jungle.bad(), d.jungle.first()));
+    check(d.jungle.block_passes() > 0 && d.jungle.warning_bad() == 0,
+          evermore::format("low HP warning ($6E, $70) in {} passes as in frames.bin, {} differ{}",
+                           d.jungle.block_passes(), d.jungle.warning_bad(),
+                           d.jungle.warning_bad() ? d.jungle.block_report() : ""));
 
     village_and_save(run, d, data, rom_dir, out_dir);
 }

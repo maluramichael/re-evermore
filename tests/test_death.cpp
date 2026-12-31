@@ -145,6 +145,8 @@ public:
             }
         }
         note("$143E", run, word(run.wram(), kOver), word(*want, kOver));
+        note("warning count $6E", run, word(run.wram(), 0x6E), word(*want, 0x6E));
+        note("warned HP $70", run, word(run.wram(), 0x70), word(*want, 0x70));
         note("Lied", run, word(run.wram(), kSongAt), word(*want, kSongAt));
         note("Flags $22EA", run, run.wram()[kEndFlags], (*want)[kEndFlags]);
     }
@@ -196,11 +198,25 @@ void add_stage(std::vector<Stage>& stages, const std::array<std::uint16_t, 256>&
     if (stages.empty() || stages.back() != s) stages.push_back(s);
 }
 
+constexpr int kWarningSound = 0x3D;
+using PassSound = std::array<int, 3>;  // pass ($0B19), command, parameter
+
 struct GameOverSeen {
     std::map<GameOver::Phase, int> ticks;  // Durchläufe je Phase
     std::vector<Stage> stages;
     std::vector<SoundCommand> sounds;
+    std::vector<PassSound> effects;  // before the game over
+    std::size_t heard = 0;           // sounds of the stage already in effects
 };
+
+// The effects the engine sent since the last call, with the pass that is over now.
+void add_effects(const Run& run, GameOverSeen& seen) {
+    const evermore::span<const SoundCommand> all = run.stage().sounds();
+    for (; seen.heard < all.size(); ++seen.heard) {
+        const SoundCommand& s = all[seen.heard];
+        if (s.cmd == kSoundSfx || s.cmd == kSoundSfxParams) seen.effects.push_back({run.tick(), s.cmd, s.p0});
+    }
+}
 
 // Lauf bis zum Warten auf den Knopf; vergleicht unterwegs Werte und die Bilder in pictures.
 bool run_to_wait(Run& run, const Recording& rec, Compare& compare, const std::vector<int>& pictures,
@@ -216,7 +232,10 @@ bool run_to_wait(Run& run, const Recording& rec, Compare& compare, const std::ve
         // Nach dem letzten Blendschritt legt $8EE22C die Figuren und lädt das Lied; das Original steht am Ende dieses
         // Takts mitten darin, die Engine macht es in einem Bild.
         if (!(was_dim && over->phase == GameOver::Phase::Text)) compare.add(run);
-        if (!over) continue;
+        if (!over) {
+            add_effects(run, seen);
+            continue;
+        }
         seen.ticks[over->phase] += static_cast<std::uint16_t>(run.tick() - before);
         // Ab dem ersten Blendschritt (compare_game_over überspringt im Original das Bild davor).
         if (was_over) add_stage(seen.stages, run.stage().ppu().cgram);
@@ -271,6 +290,27 @@ void compare_game_over(const Recording& rec, int death_frame, int wait_frame, co
     }
     check(mine == theirs,
           evermore::format("Musik blendet aus wie im Original: {} Kommandos, dort {}", mine.size(), theirs.size()));
+}
+
+// The sounds (commands $30 and $04) up to the frame death_frame, each with its pass, equal the recording. The warning
+// at low HP ($8F8A55) has to be heard warnings times.
+void compare_effects(const Recording& rec, int entry, int death_frame, const std::vector<PassSound>& mine,
+                     int warnings) {
+    std::vector<PassSound> theirs;
+    std::ifstream in(rec.dir / "snd.txt");
+    for (std::string line; evermore::test::read_line(in, line);) {
+        std::istringstream s(line);
+        int frame = 0;
+        std::string pc, cmd, p0;
+        s >> frame >> pc >> cmd >> p0;
+        if (frame <= entry || frame >= death_frame || (cmd != "04" && cmd != "30")) continue;
+        theirs.push_back({rec.tick_of.at(frame), std::stoi(cmd, nullptr, 16), std::stoi(p0, nullptr, 16)});
+    }
+    const auto heard = std::count_if(mine.begin(), mine.end(),
+                                     [](const PassSound& s) { return s[1] == kSoundSfx && s[2] == kWarningSound; });
+    check(mine == theirs && heard == warnings,
+          evermore::format("sounds before the game over: {}, original {}, {} of them warnings (expected {})",
+                           mine.size(), theirs.size(), heard, warnings));
 }
 
 void check_phases(const GameOverSeen& seen, int text_ticks) {
@@ -568,13 +608,20 @@ EVERMORE_TEST_DATA(death_with_retry_flag_starts_again_in_the_jungle) {
     die_once_and_be_healed(*stage, hitter);
     hitter.retry = true;
     hitter.hits = 1;
-    // Der letzte Platz laufender Geschosse: das Game Over leert ihn ($8EE13A).
-    stage->set_pass_seam([hit = hitter.seam()](script::Vm& vm) {
+    // The 16 slots of running effects and shots: the game over clears them ($8EE13A).
+    std::vector<std::uint16_t> slots;
+    for (std::uint16_t slot = 0x3378; slot <= 0x3578; slot += 0x40) slots.push_back(slot);
+    for (std::uint16_t slot = 0x35EE; slot <= 0x38B2; slot += 0x76) slots.push_back(slot);
+    stage->set_pass_seam([hit = hitter.seam(), &slots](script::Vm& vm) {
         hit(vm);
-        if (vm.mem[kEndFlags] & 0x40) vm.w16(0x38B2, 1);
+        if (vm.mem[kEndFlags] & 0x40)
+            for (const std::uint16_t slot : slots) vm.w16(slot, 1);
     });
     check(wait_for_button(*stage), "Game Over");
-    check(word(stage->wram(), 0x38B2) == 0, "Game Over leert die Plätze der Geschosse");
+    const auto left = std::count_if(slots.begin(), slots.end(),
+                                    [&stage](std::uint16_t slot) { return word(stage->wram(), slot) != 0; });
+    check(slots.size() == 16 && left == 0,
+          evermore::format("the game over clears {} slots of effects and shots, {} left", slots.size(), left));
     for (int i = 0; i < 100 && stage->exit() == game::SceneExit::None; ++i)
         stage->step(i % 20 < 2 ? pad(Pad::B) : std::uint16_t{0});
     check(stage->exit() == game::SceneExit::Retry, "mit Flag $496: Namenseingabe und neues Spiel");
@@ -873,11 +920,13 @@ EVERMORE_TEST_DATA(death_boy_in_first_fight_matches_recording) {
     for (int i = 0; i < 400 && run.tick() < l.rec.tick_of.at(21430); ++i) {
         run.step(run.keys());
         compare.add(run);
+        add_effects(run, seen);
     }
     check(run.tick() >= l.rec.tick_of.at(21430), "der Takt erreicht Bild 21430 in 400 Bildern");
     check(word(run.wram(), kBoy + kHp) == kMaxHpBoy && !run.over(), "nach dem ersten Tod 30 KP und weiter im Kampf");
     check(run_to_wait(run, l.rec, compare, {21900, 22100}, seen), "Game Over bis zum Warten auf den Knopf");
     if (!run.over()) return;
+    compare_effects(l.rec, c.entry, 21538, seen.effects, 2);
     compare.report("der Junge stirbt im ersten Kampf", 705);
     compare_game_over(l.rec, 21538, 22199, seen);
     check_phases(seen, 261);

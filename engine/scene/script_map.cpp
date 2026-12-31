@@ -27,6 +27,7 @@ namespace {
 constexpr std::uint16_t kRunnerGuard = 0x1438;
 constexpr std::uint16_t kPaletteHold = 0x22EB;
 constexpr std::uint16_t kSkipFigures = kGameOverRequest;  // $FFFF: Durchlauf ohne Läufer und Figuren ($8EE41F)
+constexpr std::uint32_t kLowHpSound = 0x8C87C0;           // number of the warning sound, a word of the sound table
 constexpr std::uint16_t kSlotLevel = 9, kTriggerLevel = 0x2427;
 // Sechs Steuerblöcke zu je acht Phasen ($8F97C8).
 constexpr int kSearchSteps = 48;
@@ -371,11 +372,15 @@ void ScriptMap::glow_pass() {
     if (glow.full_sound) play_sound(kChargeFullSound);
 }
 
-// $8F89FA-$8F8A1E: die Ladezeilen der sichtbaren Kästen.
+// $8F89FA-$8F8A1E: die Ladezeilen der sichtbaren Kästen, beim Jungen davor der Warnklang.
 void ScriptMap::charge_rows() {
     for (const std::uint16_t figure : {script::kBoyEntity, script::kDogEntity}) {
         const Field::Hud box = figure == script::kBoyEntity ? boy_hud(vm_.mem) : dog_hud(vm_.mem);
         if (!box.on) continue;
+        if (figure == script::kBoyEntity && low_hp_warning(vm_.mem)) {
+            send_apu(kSoundSfxParams, 0);
+            send_apu(kSoundSfx, vm_.rom16(kLowHpSound));
+        }
         if (const auto row = charge_row(vm_.mem, figure)) out_.put_hud_charge(box, row->solid, row->percent);
     }
 }

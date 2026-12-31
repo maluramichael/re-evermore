@@ -8,6 +8,8 @@ Der Orakellauf stirbt nie. Die Mitschnitte macht `tools/oracle/death_probe.py` (
 - Die Folge ruft `$4F` ein zweites Mal. Ohne Skript (`$9084E4`) folgt der Tod: Wiederbelebung, wenn `+$AC` gesetzt ist (`$919759`), sonst Palette zurück und Zustände weg (`$91BA16`). Der Junge schreibt `$143E` (`$908559`).
 - Der Hund bleibt liegen (`$8FD236`: Verhalten `$0A`, Aktion `$1449`) und läuft dem Jungen nach, wenn der weit weg ist, mit den Abständen 13/10/8/4 (enge Räume 4/3/3/1). Er bleibt tot.
 
+**Warning at low HP** (`$8F8A55`, only the boy, only while his HUD box is visible): with at most 50 HP and at most a quarter of the maximum, a counter (`$6E`) runs with every pass. Every 18th pass plays a sound (command `$30` with 0, then `$04` with the word at `$8C87C0`, sound `$3D`). After the fifth the original notes the HP (`$70`) and is silent until they change. The dog has no warning. In the recordings `death/boy` (two sounds) and `fight/ambush` (five, twice).
+
 **Game Over** (`$8EE124`, beginnt mit dem nächsten Durchlauf, `$8EE41F`):
 
 1. HUD, Meldungen und Beben weg, ein Hund ohne eigenen Namen heißt "his dog", die Musik blendet aus.

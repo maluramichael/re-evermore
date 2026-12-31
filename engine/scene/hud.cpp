@@ -16,6 +16,9 @@ constexpr std::uint16_t kSideCol = 3, kDogSideCol = 0x13, kCenterCol = 0x0B, kBo
 constexpr std::size_t kHpField = 0x2A, kStatsField = 0x60, kStatsMaxHp = 0x0F, kWramMask = 0x1FFF;
 constexpr std::size_t kChargeField = 0x2E, kBoyFullCount = 0x0B4D, kDogFullCount = 0x0B4F;
 constexpr std::uint16_t kChargeFull = 0x0400, kFullCount = 15;
+// Warning at low HP: passes since the last sound (low byte) and sounds so far (high byte), HP it has warned about.
+constexpr std::size_t kWarnCount = 0x006E, kWarnedHp = 0x0070;
+constexpr std::uint16_t kWarnMaxHp = 50, kWarnPasses = 18, kWarnSounds = 5;
 
 std::uint16_t flags(evermore::span<const std::uint8_t> w) {
     return peek_u16(w, kHudFlags);
@@ -93,6 +96,19 @@ std::optional<ChargeRow> charge_row(evermore::span<std::uint8_t> wram, std::uint
     const int percent = (((charge >> 2) & 0xFF) * 100) >> 8;
     if (percent == 0) write_u16(wram, count_at, kFullCount);
     return ChargeRow{false, percent};
+}
+
+bool low_hp_warning(evermore::span<std::uint8_t> wram) {
+    const Field::Hud box = boy_hud(wram);
+    if (box.hp == peek_u16(wram, kWarnedHp) || box.hp > kWarnMaxHp || box.hp > box.max_hp / 4) return false;
+    const std::uint16_t count = wrap16(peek_u16(wram, kWarnCount) + 1);
+    write_u16(wram, kWarnCount, count);
+    if ((count & 0xFF) < kWarnPasses) return false;
+    const int sounds = (count >> 8) + 1;
+    const bool last = sounds == kWarnSounds;
+    write_u16(wram, kWarnCount, last ? std::uint16_t{0} : wrap16(sounds << 8));
+    if (last) write_u16(wram, kWarnedHp, wrap16(box.hp));
+    return true;
 }
 
 Field::Hud boy_hud(evermore::span<const std::uint8_t> wram) {
