@@ -571,8 +571,7 @@ EVERMORE_TEST_DATA(death_takes_the_control_and_the_game_goes_on) {
     bool waiting = false;
     for (; frames < 2000 && !waiting; ++frames) {
         const GameOver* over = busy->script_map()->game_over();
-        // Buttons end pauses in text (as in the original), so only directions and shoulder buttons are used during
-        // text.
+        // Use only directions and shoulder buttons during text: other buttons end pauses in the original.
         const bool text = over && over->phase >= GameOver::Phase::Text;
         std::uint16_t keys = pad(kKeys[static_cast<std::size_t>(frames / 3) % (text ? 6 : kKeys.size())]);
         if (!over && word(busy->wram(), kBoy + kHp) != 0) keys = 0;  // Until the hit lands.
@@ -608,8 +607,7 @@ EVERMORE_TEST_DATA(death_takes_the_control_and_the_game_goes_on) {
     game::BootStage logo(*p.data, true);
     int skipped = 0;
     for (; skipped < 1000 && logo.song() != 1; ++skipped) logo.step(skipped == 60 ? pad(Pad::B) : std::uint16_t{0});
-    check(skipped > 60 && skipped < 160,
-          evermore::format("only {} frames when a button is pressed during the logo", skipped));
+    check(skipped > 60 && skipped < 160, evermore::format("logo button skips to the title in {} frames", skipped));
 }
 
 EVERMORE_TEST_DATA(death_with_retry_flag_starts_again_in_the_jungle) {
