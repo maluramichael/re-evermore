@@ -13,22 +13,22 @@ constexpr std::size_t kSlots = 0x0ECA, kSlotSize = 0x1B, kLastSlot = 3 * kSlotSi
 constexpr std::size_t kTimer = 0x00, kScript = 0x02, kTarget = 0x04, kCount = 0x06, kSpacing = 0x07;
 constexpr std::size_t kHeight = 0x08, kRise = 0x0D, kGlyph = 0x12, kValue = 0x17, kColor = 0x19;
 constexpr int kMaxDigits = 5;
-// Farbblende der Ziffern: Ausgangs- und Zielfarbe, Anteil und Schritt je Durchlauf; $0F52 ist die gezeigte Farbe.
+// Digit color fade: source and target colors, fraction and step per pass; $0F52 is the displayed color.
 constexpr std::size_t kShownColor = 0x0F52, kFrom = 0x0F54, kTo = 0x0F56, kAmount = 0x0F58, kStep = 0x0F5A;
 constexpr std::uint16_t kFullAmount = 0x0100;
 constexpr std::size_t kPass = 0x0B19, kCameraX = 0x0059, kCameraY = 0x005B;
 
-// Skripte in Bank $90: Paare (Routine, Bilder) ab Zeiger + 4. Ab $D68E nimmt eine Zahl nichts mehr dazu.
+// Scripts in bank $90: (routine, frames) pairs from pointer + 4. From $D68E onward, a number no longer accumulates.
 constexpr std::uint32_t kScriptBank = 0x900000, kGlyphTable = 0x90D640, kGlyphBank = 0xCD0000;
 constexpr std::uint16_t kNumberScript = 0xD67A, kMissScript = 0xD69E, kOldFrom = 0xD68E;
-// Die Routinen der Schritte ($90:D6B0-$90:D766). Die ersten vier ($90:D6B2 bis $90:D706) stellen nur die Farbblende.
+// Step routines ($90:D6B0-$90:D766). The first four ($90:D6B2 to $90:D706) only set the color fade.
 constexpr std::uint16_t kOwnColor = 0xD6B2, kFadeBlack = 0xD6E7, kFlashWhite = 0xD6F5, kFlashBack = 0xD706;
 constexpr std::uint16_t kWait = 0xD6B0, kSpread = 0xD70E, kFly = 0xD71C, kGather = 0xD755;
 constexpr std::uint8_t kMissGlyph = 0x1E, kMissRise = 0x14;
 constexpr std::uint8_t kFirstRise[kMaxDigits] = {0x12, 0x14, 0x16, 0x11, 0x15};
-// Große Werte haben größere Ziffern ($90D945).
+// Larger values use larger digits ($90D945).
 constexpr std::uint16_t kMedium = 50, kBig = 150, kMediumShift = 0x0A, kBigShift = 0x14;
-constexpr std::uint8_t kDrawAttributes = 0x36;  // Priorität 3, OBJ-Palette 3
+constexpr std::uint8_t kDrawAttributes = 0x36;  // priority 3, OBJ palette 3
 constexpr int kBaseLift = 15;
 
 std::uint16_t r16(evermore::span<const std::uint8_t> w, std::size_t at) {
@@ -47,7 +47,7 @@ void write_digits(evermore::span<std::uint8_t> w, std::size_t s) {
     w[s + kCount] = static_cast<std::uint8_t>(count);
     for (int i = 0; i < count; ++i) w[s + kGlyph + i] = static_cast<std::uint8_t>(digits[count - 1 - i]);
     if (count < kMaxDigits) w[s + kGlyph + count] = 0xFF;
-    // $90D945: die Addition läuft wortweise; bei den großen Ziffern auch die fünfte.
+    // $90D945: addition is word-wise; for large digits, the fifth digit too.
     if (value < kMedium) return;
     const std::uint16_t shift = value >= kBig ? kBigShift : kMediumShift;
     const auto both = static_cast<std::uint16_t>(shift << 8 | shift);
@@ -74,7 +74,7 @@ void start_slot(evermore::span<std::uint8_t> w, std::size_t s, std::uint16_t val
     write_digits(w, s);
 }
 
-// $90D71E-$90D744: jede Ziffer steigt mit abnehmendem Schwung und prallt unten ab.
+// $90D71E-$90D744: each digit rises with decreasing momentum and bounces at the bottom.
 void bounce(evermore::span<std::uint8_t> w, std::size_t s) {
     const int count = std::max<int>(1, w[s + kCount]);
     for (int i = 0; i < count && i < kMaxDigits; ++i) {
@@ -88,7 +88,7 @@ void bounce(evermore::span<std::uint8_t> w, std::size_t s) {
     }
 }
 
-// $90D76C: die Ziffern mittig über der Figur.
+// $90D76C: digits centered above the character.
 void draw(evermore::span<const std::uint8_t> w, const SpriteRom& rom, std::size_t s, std::vector<SpriteDraw>& draws) {
     const int count = std::max<int>(1, w[s + kCount]);
     const std::uint16_t target = r16(w, s + kTarget);
@@ -106,7 +106,7 @@ void draw(evermore::span<const std::uint8_t> w, const SpriteRom& rom, std::size_
     }
 }
 
-// Die Routinen, die nur die Farbblende stellen (laufen im selben Durchlauf weiter). false: keine davon.
+// Routines that only set the color fade (continue in the same pass). false: none of them.
 bool color_routine(evermore::span<std::uint8_t> w, std::size_t s, std::uint16_t routine) {
     const auto fade = [&](std::uint16_t to, std::uint16_t amount, std::uint16_t step) {
         w16(w, kTo, to);
@@ -136,24 +136,24 @@ bool color_routine(evermore::span<std::uint8_t> w, std::size_t s, std::uint16_t 
     }
 }
 
-// Die Routinen, die einen Durchlauf lang laufen: bewegen, zeichnen, am Ende den Platz räumen.
+// Routines that run for one pass: move, draw, and clear the slot at the end.
 void frame_routine(evermore::span<std::uint8_t> w, const SpriteRom& rom, std::size_t s, std::uint16_t routine,
                    std::vector<SpriteDraw>& draws) {
     switch (routine) {
         case kWait:
             return;
-        case kSpread:  // die Ziffern gehen auseinander, in jedem zweiten Durchlauf einen Punkt
+        case kSpread:  // digits spread apart by one point every other pass
             if (!(r16(w, kPass) & 1)) ++w[s + kSpacing];
             break;
         case kFly:
             break;
-        case kGather:  // sie laufen zusammen, in jedem zweiten Bild ($0100 zählt die NMIs); dann ist der Platz frei
+        case kGather:  // they converge every other frame ($0100 counts NMIs); then the slot is free
             if (!(w[script::kNmiCount] & 1)) {
                 --w[s + kSpacing];
                 if (w[s + kSpacing] & 0x80) return w16(w, s + kScript, 0);
             }
             return draw(w, rom, s, draws);
-        default:  // $90:D766 und Unbekanntes: frei
+        default:  // $90:D766 and unknown values: free
             return w16(w, s + kScript, 0);
     }
     bounce(w, s);
@@ -162,7 +162,7 @@ void frame_routine(evermore::span<std::uint8_t> w, const SpriteRom& rom, std::si
 
 void run_slot(evermore::span<std::uint8_t> w, const SpriteRom& rom, std::size_t s, std::vector<SpriteDraw>& draws) {
     bool advance = r16(w, s + kTimer) == 0;
-    // Höchstens die Schritte eines Skripts, gegen ein kaputtes Abbild.
+    // At most the steps of one script, to guard against a broken image.
     for (int guard = 0; guard < 16; ++guard) {
         if (advance) {
             const std::uint16_t next = wrap16(r16(w, s + kScript) + 4);
@@ -207,7 +207,8 @@ void show_number(evermore::span<std::uint8_t> wram, std::uint16_t value, std::ui
 std::uint16_t mix_number_color(std::uint16_t from, std::uint16_t to, std::uint16_t amount) {
     const int a = amount & 0xFF;
     if (a == 0) return amount ? to : from;
-    // Jeder Anteil in seiner Lage: Rot 0-31, Grün in Achteln, Blau in Vierteln (so rechnet das Original in 8 Bit).
+    // Each component in its own position: red 0-31, green in eighths, blue in quarters (the original computes this in 8
+    // bits).
     const auto part = [a](int f, int t, int round_down) {
         return t >= f ? f + ((a * (t - f)) >> 8) : (f | round_down) - ((a * (f - t)) >> 8);
     };

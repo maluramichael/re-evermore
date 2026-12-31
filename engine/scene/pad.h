@@ -1,5 +1,5 @@
 #pragma once
-// Eingabe der Szenen: Tasten wie der Controller sie liefert und die Tastenwiederholung des Spiels.
+// Scene input: buttons as reported by the controller and the game's key repeat behavior.
 #include <cstddef>
 #include <cstdint>
 #include "core/span.h"
@@ -59,14 +59,13 @@ constexpr bool pressed(std::uint16_t buttons, Pad p) {
 }
 constexpr std::uint16_t kPadDirections = Pad::Up | Pad::Down | Pad::Left | Pad::Right;
 
-// $808838: eine neue Taste wirkt sofort, eine gehaltene nach 15 Bildern ($0347), danach alle 5 ($0349). mask wie
-// der Aufrufer sie anlegt (Namenseingabe $DF00, Lademenü $9F00). Wie im Original zählt eine neu gedrückte Taste als
-// gehalten, solange eine Taste des vorigen Drucks noch gehalten ist (BIT $0345): sie wirkt dann erst mit der
-// Wiederholung.
+// $808838: a new button acts immediately, a held one after 15 frames ($0347), then every 5 ($0349). mask is set up by
+// the caller (name entry $DF00, load menu $9F00). As in the original, a newly pressed button counts as held
+// while any button from the previous press is still held (BIT $0345): it then acts only on repeat.
 class KeyRepeat {
 public:
     explicit KeyRepeat(std::uint16_t mask) : mask_(mask) {}
-    // Tasten, die in diesem Bild wirken.
+    // Buttons that act in this frame.
     std::uint16_t update(std::uint16_t buttons);
 
 private:
@@ -75,17 +74,17 @@ private:
     int count_ = 15;               // $0343
 };
 
-// $0104 wie die Joypad-Abfrage im NMI ($80847A) es führt: $0104 = gehalten & ~(vorher gehalten ^ $0104). Eine neu
-// gedrückte Taste setzt ihr Bit; es bleibt, solange sie gehalten wird und niemand es abholt (TRB $0104, $808597).
-// Abgeholt bleibt es leer, bis die Taste losgelassen und neu gedrückt wird. Menüs, die nie abholen, sehen darin den
-// gehaltenen Stand (KeyRepeat), die Ladefrage holt ab und sieht nur neue Drücke.
+// $0104 as maintained by the joypad poll in the NMI ($80847A): $0104 = held & ~(previously held ^ $0104). A newly
+// pressed button sets its bit; it remains set while held and until consumed (TRB $0104, $808597).
+// After consumption it stays clear until the button is released and pressed again. Menus that never consume it see
+// the held state (KeyRepeat); the load prompt consumes it and sees only new presses.
 class PadLatch {
 public:
     void update(std::uint16_t held) {
         latch_ = static_cast<std::uint16_t>(held & ~(prev_ ^ latch_));
         prev_ = held;
     }
-    // Bits aus mask, die anliegen; sie sind danach abgeholt.
+    // Bits from mask that are set; they are consumed afterward.
     std::uint16_t take(std::uint16_t mask) {
         const auto got = static_cast<std::uint16_t>(latch_ & mask);
         latch_ = static_cast<std::uint16_t>(latch_ & ~got);
@@ -104,7 +103,7 @@ private:
     std::uint16_t latch_ = 0;  // $0104
 };
 
-// $0104 und $0EC8 im Spielzustand ($7E).
+// $0104 and $0EC8 in game state ($7E).
 constexpr std::size_t kPadLatchAddress = 0x0104, kPadHeldAddress = 0x0EC8;
 
 // $0104 aus dem Abbild nach dem NMI eines Bildes mit den Tasten held ($80847A).
@@ -121,7 +120,7 @@ inline void store_pad_latch(evermore::span<std::uint8_t> wram, const PadLatch& l
     write_u16(wram, kPadLatchAddress, latch.latched());
 }
 
-// $808597 (TRB $0104): die Bits aus mask abholen, die im Abbild anliegen.
+// $808597 (TRB $0104): consume bits from mask that are set in the image.
 inline std::uint16_t take_buttons(evermore::span<std::uint8_t> wram, std::uint16_t mask) {
     const std::uint16_t latch = peek_u16(wram, kPadLatchAddress);
     write_u16(wram, kPadLatchAddress, static_cast<std::uint16_t>(latch & ~mask));
