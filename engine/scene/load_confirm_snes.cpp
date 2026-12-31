@@ -10,33 +10,33 @@
 namespace evermore {
 namespace {
 
-// Fensterlagen aus $8DD628 in der Reihenfolge von LoadConfirmState::Win.
+// Window positions from $8DD628, in LoadConfirmState::Win order.
 constexpr WindowPlacement kWin[LoadConfirmState::kWins] = {
     {1, 2, 0x1230, 0},  {7, 5, 0x0C00, 0},  {7, 9, 0x0CA0, 0}, {14, 5, 0x0DE0, 0}, {14, 9, 0x0E80, 0},
     {19, 9, 0x0FC0, 0}, {7, 24, 0x1140, 0}, {5, 2, 0x13E0, 0}, {12, 2, 0x14D0, 0},
 };
 
-// $8DDBCC: OBJ-Paletten der Zeilen 0 bis 2 (Bank $90), Zeile 3 für den Hund.
+// $8DDBCC: OBJ palettes for rows 0 through 2 (bank $90), with row 3 for the dog.
 constexpr std::uint16_t kObjPalettes[3] = {0xAA70, 0xAAD0, 0xAD10};
 
-// Zeichenaufträge je Bild ($8DDC80, $8DDCE5, $8DDD48): Metasprite, Anker, Attribut.
-constexpr std::uint16_t kCursorY[2] = {0x37, 0x4B};  // $8DDD6A: Ja, Nein
+// Draw commands per frame ($8DDC80, $8DDCE5, $8DDD48): Metasprite, anchor, attribute.
+constexpr std::uint16_t kCursorY[2] = {0x37, 0x4B};  // $8DDD6A: Yes, No
 
 }  // namespace
 
 LoadConfirmSnes::LoadConfirmSnes(const NameEntryData& base, const LoadConfirmData& data,
                                  evermore::span<const std::uint8_t> rom, const PpuState& start)
     : base_(base), d_(data), ppu_(start), sh_(NmiShadows::from(start.regs)), sprites_(rom), palettes_(rom) {
-    sprites_.full_init();  // ohne restore_sprites: leere Platzlisten wie nach dem Einschalten
+    sprites_.full_init();  // Without restore_sprites, slot lists start empty as on power-on.
     sprites_.vram = start.vram;
     sprites_.oam = start.oam;
     std::copy(start.cgram.begin() + ObjPaletteSnes::kFirstColor, start.cgram.end(), palettes_.cgram.begin());
 }
 
 void LoadConfirmSnes::setup(const LoadConfirmState& st) {
-    // $8CB3B2 (vom Aufrufer), $8DD628: Textpalette, ein Rahmen, neun Fenster. Die Rollschatten stehen noch vom
-    // Menübild ($8CBB0A, vofs $FFFF); in den Registern steht davon nur der 10-Bit-Rest, die Schreibzwischenspeicher
-    // brauchen den vollen Wert.
+    // $8CB3B2 (caller), $8DD628: Text palette, one frame, nine windows. Scroll shadows retain the menu
+    // background values ($8CBB0A, vofs $FFFF). The registers hold only the 10-bit remainder. The write latches
+    // need the full value.
     menu_scroll(sh_);
     fill_multiply(ppu_.regs, writer_, kMirrorFill);
     put_palette(ppu_.cgram, 0, base_.pal_menu_text);
@@ -67,7 +67,7 @@ void LoadConfirmSnes::render(const LoadConfirmState& st) {
     const int f = st.frame() - 1;
     const int first = st.first_frame();
     if (f == first) setup(st);
-    // Die vierte Palette (Hund) kommt im Original erst einen NMI später an als die ersten drei (am Abzug gemessen).
+    // The fourth palette (dog) arrives one NMI after the first three in the original (measured in a dump).
     if (f == first + LoadConfirmState::kFadeAfter)
         for (int row = 0; row < 3; ++row) palettes_.load(row, kObjPalettes[row], false);
     if (f == first + LoadConfirmState::kLoopAfter) {

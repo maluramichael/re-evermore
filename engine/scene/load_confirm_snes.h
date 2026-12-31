@@ -1,6 +1,6 @@
 #pragma once
-// SNES-Ausgabe der Ladefrage: Fenster und Rahmen wie die anderen Menüs, Porträts, Symbole und Cursor über die
-// Figuren-Engine (engine/sprite: SpriteSnes für OAM und Sprite-Plätze, ObjPaletteSnes für die OBJ-Paletten).
+// SNES output for load confirmation: Windows and frames as in other menus, with portraits, icons and cursor
+// through the figure engine (engine/sprite: SpriteSnes for OAM and sprite slots, ObjPaletteSnes for OBJ palettes).
 #include <cstdint>
 #include "core/span.h"
 
@@ -18,14 +18,14 @@ class LoadConfirmSnes {
 public:
     LoadConfirmSnes(const NameEntryData& base, const LoadConfirmData& data, evermore::span<const std::uint8_t> rom,
                     const PpuState& start);
-    // hält Referenzen auf die Daten
+    // Keeps references to the data.
     LoadConfirmSnes(NameEntryData&&, const LoadConfirmData&, evermore::span<const std::uint8_t>,
                     const PpuState&) = delete;
     LoadConfirmSnes(const NameEntryData&, LoadConfirmData&&, evermore::span<const std::uint8_t>,
                     const PpuState&) = delete;
 
-    // Tabellen der Sprite-Plätze, wie das Spiel sie bis hierher geführt hat (WRAM-Abzug, 128 KB). Ohne das beginnt
-    // die Engine leer (full_init): dieselben Bilder, aber andere Plätze im VRAM.
+    // Sprite slot tables as the game has tracked them to this point (WRAM dump, 128 KB). Without these, the
+    // engine starts empty (full_init), so the same pictures occupy different VRAM slots.
     void restore_sprites(evermore::span<const std::uint8_t> wram) { sprites_.restore_from_wram(wram); }
     void render(const LoadConfirmState& st);
     const PpuState& ppu() const { return ppu_; }
@@ -43,7 +43,7 @@ private:
     ObjPaletteSnes palettes_;
 };
 
-// Szene = Zustand + SNES-Ausgabe.
+// Scene = state + SNES output.
 class LoadConfirmScene {
 public:
     using Choice = LoadConfirmState::Choice;

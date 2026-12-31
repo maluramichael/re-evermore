@@ -7,7 +7,7 @@
 namespace evermore {
 namespace {
 
-constexpr std::uint32_t kTitleText = 0xC52200;  // vom Aufrufer $8DCB64 übergeben
+constexpr std::uint32_t kTitleText = 0xC52200;  // Passed by caller $8DCB64
 constexpr std::uint32_t kLabelText = 0xC5223A;
 constexpr std::uint32_t kYesNoText = 0xC52247;
 constexpr std::uint32_t kDogMetasprites = 0x8DDCD0;
@@ -16,14 +16,14 @@ constexpr std::uint32_t kDogPalettes = 0x8DDC72;
 struct WinShape {
     int width, height, top, line_gap, space;
 };
-// Fensterstrukturen aus $8DD628 (am WRAM-Abzug abgelesen): $046D, $034D, $0379, $03A5, $03DD, $0409, $0435, $0499,
-// $04C5.
+// Window structures from $8DD628 (read from the WRAM dump): $046D, $034D, $0379, $03A5, $03DD, $0409, $0435,
+// $0499, $04C5.
 constexpr WinShape kShape[LoadConfirmState::kWins] = {
     {18, 3, 7, 1, 4}, {4, 5, 0, 0, 3}, {8, 5, 0, 0, 3},  {4, 5, 0, 0, 3},  {8, 5, 0, 0, 3},
     {8, 6, 0, 0, 3},  {5, 6, 0, 8, 3}, {15, 2, 0, 8, 3}, {15, 2, 0, 8, 3},
 };
 
-// Zahl wie $80B21F und Zeilenwechsel wie $8CA761 mit 0x0A.
+// Numbers as in $80B21F and line breaks with 0x0A as in $8CA761.
 void number_line(TextWindow& w, const Font& f, std::uint32_t n, bool newline) {
     text_draw(w, f, with_zero(menu_number(n)));
     if (newline) text_newline(w, f);
@@ -93,10 +93,10 @@ void LoadConfirmState::build_windows(const NameEntryData& base, const LoadConfir
 void LoadConfirmState::step(std::uint16_t buttons) {
     const int f = frame_;
     sound_ = 0;
-    // Die Joypad-Abfrage im NMI am Ende des vorigen Bildes führt $0104 nach; die Schleife holt ab, was anliegt.
+    // The joypad read in the previous frame's NMI updates $0104. The loop consumes the pending input.
     latch_.update(pending_);
     pending_ = buttons;
-    if (f == first_ + kFadeAfter) fade_in_ = 0;  // $0B83 = $800F: Einblenden ab Helligkeit 0
+    if (f == first_ + kFadeAfter) fade_in_ = 0;  // $0B83 = $800F: Fade in from brightness 0
     if (f > first_ + kLoopAfter && choice_ == Choice::None) {
         const std::uint16_t act = latch_.take(kPadDirections | Pad::B | Pad::Y);  // $0104 & $CF00, TRB $0104
         if (act & kPadDirections) {
@@ -114,8 +114,8 @@ void LoadConfirmState::step(std::uint16_t buttons) {
         brightness_ = fade_in_++;
         blank_ = false;
     }
-    // Ausblenden nach der Wahl wie im Lademenü ($8EE53B): 14 bis 1, dann schwarz (Orakel menu_c/menu_d: Taste in
-    // Bild B, ausgewertet in B+1, Helligkeit 14 in B+4, schwarz ab B+18).
+    // Fade out after a choice as in the load menu ($8EE53B): 14 through 1, then black (oracle menu_c/menu_d:
+    // button in frame B, processed in B+1, brightness 14 in B+4, black from B+18).
     if (chosen_at_ >= 0 && f >= chosen_at_ + 2) {
         brightness_ = 14 - (f - chosen_at_ - 2);
         blank_ = brightness_ < 1;
