@@ -1,14 +1,14 @@
 #pragma once
-// Angriff und Treffer auf den Figurenblöcken im WRAM-Abbild der Szene. Die Regeln stehen in engine/combat; hier wird
-// der Zustand gelesen, die Regel gerufen und das Ergebnis dorthin geschrieben, wo das Spiel es führt (Figurenblöcke,
-// Munition $2345, $0EA2). Herleitung: secret-of-evermore-re docs/combat.md.
+// Attacks and hits on figure blocks in the scene's WRAM image. This code reads the state, applies the rules
+// from engine/combat, and writes the result where the game stores it (figure blocks, ammunition $2345, $0EA2).
+// Derivation: secret-of-evermore-re docs/combat.md.
 //
-// Der Zufall ist der der Szene ($80859B auf $0133-$013A). Das Original dreht ihn zusätzlich in der Leerlaufschleife
-// weiter, so oft die Rechenzeit reicht; das Spiel baut das nicht nach, nur Tests setzen den Stand aus dem Mitschnitt
+// Uses the scene's random state ($80859B on $0133-$013A). The original also advances it in the idle loop as
+// often as CPU time allows. The engine omits that loop, and tests alone restore the recorded state
 // (PassSeam, docs/architecture.md).
 //
-// Die Figur, deren Zug läuft, gibt der Aufrufer als Arbeitsblock; alle anderen Figuren liest und schreibt Fight im
-// Abbild. Ein Objekt lebt nur für einen Aufruf oder Durchlauf (wie ControlBlocks).
+// The caller supplies the working block for the figure whose turn is active. Fight reads and writes all
+// other figures in the image. An instance lives for one call or pass (like ControlBlocks).
 #include <cstdint>
 #include <optional>
 #include <string>
@@ -21,22 +21,22 @@
 
 namespace evermore {
 
-// Ein Angriff, der Ziele sucht: wer ihn führt, sein Trefferkasten, die Angriffsart (Index in $8FB65F, $0E9C) und bei
-// Geschossen ihre Stärke ($0E9E).
+// An attack looking for targets: its attacker, hitbox, attack type (index in $8FB65F, $0E9C) and, for
+// projectiles, strength ($0E9E).
 struct Blow {
-    std::uint16_t attacker = 0;  // Figurenblock im Abbild
+    std::uint16_t attacker = 0;  // Figure block in the image
     combat::StrikeArea area;
     std::uint16_t kind = 0;
     std::uint16_t power = 0;
 };
 
-// Was ein Treffer beim Ziel auslöst: die Reaktion, die der Aufrufer startet, ein Skript der Figur (+$68 Bit 8) und
-// neue HP-Zahlen im HUD ($8F911A).
+// What a hit triggers on the target: a reaction started by the caller, a figure script (+$68 bit 8) and new
+// HP numbers in the HUD ($8F911A).
 struct Suffered {
-    std::uint16_t action = 0;  // Eintrag der Aktionstabelle, 0 = keiner
+    std::uint16_t action = 0;  // Action table entry, 0 = none
     std::optional<std::uint16_t> script;
     bool hud = false;
-    bool spared = false;  // immortal hat den Tod verhindert
+    bool spared = false;  // immortal prevented death
 };
 
 // Damage a script gives a figure: defended takes the defence off and rolls like a blow, reacts starts the hit reaction.
@@ -45,35 +45,35 @@ struct ScriptDamage {
     bool defended = false, reacts = true, number = true;  // number: it floats over the head
 };
 
-// Was der Tod auslöst: die Todesanimation und das Todesskript (+$68 Bit 9, Nummer aus +$66).
+// What death triggers: the death animation and death script (+$68 bit 9, number from +$66).
 struct Death {
-    std::uint16_t action = 0;  // 0 = keine
+    std::uint16_t action = 0;  // 0 = none
     std::optional<std::uint16_t> script;
-    bool down = false;  // Junge oder Hund ist gefallen: ihre Palette lädt die Szene neu ($90CDFF)
+    bool down = false;                          // The boy or dog has fallen. The scene reloads their palette ($90CDFF).
     bool boy_level = false, dog_level = false;  // a level gained, with new HP numbers in the HUD ($8F911A)
 };
 
-// $143E: nicht 0 und nicht $FFFF: der Junge ist gefallen, der nächste Durchlauf beginnt das Game Over ($8EE41F).
+// $143E: A value other than 0 or $FFFF means the boy has fallen. The next pass starts Game Over ($8EE41F).
 inline constexpr std::size_t kGameOverRequest = 0x143E;
 
 class Fight final : private combat::RandomSource {
 public:
-    // wram: 128 KiB, $7E0000 bei 0. tables: nullptr ohne die Kampfbänke (Testdaten), dann trifft nichts.
+    // wram: 128 KiB, $7E0000 at 0. tables: nullptr without combat banks (test data), so no attacks hit.
     Fight(evermore::span<std::uint8_t> wram, const SpriteRom& rom, const combat::CombatRom* tables)
         : wram_(wram), rom_(rom), tables_(tables) {}
 
-    // $9082D8: Angriff der Figur in block. Zieht die Munition ab, setzt Blick und +$10 und gibt den Eintrag der
-    // Aktionstabelle, den der Aufrufer startet ($908124); 0 = kein Angriff.
+    // $9082D8: The figure in block attacks. Deducts ammunition, sets facing and +$10, and returns the action
+    // table entry the caller starts ($908124). 0 = no attack.
     std::uint16_t attack(ActorBlock& block);
-    // $8FB597 (Befehl $47): der Hieb der Figur address mit der Lage, die ihr Block jetzt hat.
+    // $8FB597 (command $47): The strike of the figure at address, using its current block position.
     Blow aim(std::uint16_t address, const ActorBlock& block, const AnimStrike& box) const;
-    // Der Hieb gegen die Ziele; block ist der Arbeitsblock des Angreifers.
+    // The strike against targets. block is the attacker's working block.
     void strike(const Blow& blow, ActorBlock& block);
-    // $8FB5A3: blow gegen alle Figuren der Kette; attacker ist der Block des Angreifers (bei Geschossen sein
-    // Besitzer). true, wenn der Angriff verbraucht ist (ein Geschoss hat getroffen).
+    // $8FB5A3: Apply blow to all figures in the chain. attacker is the attacker's block (the owner for
+    // projectiles). Returns true when the attack is spent (a projectile hit).
     bool resolve(const Blow& blow, ActorBlock& attacker);
-    // $8FC185 für eine Figur mit anstehendem Schaden: HP, Zahl über dem Kopf, Flags und Reaktion.
-    // immortal (god mode): Junge und Hund behalten mindestens 1 KP.
+    // $8FC185 for a figure with pending damage: HP, number above the head, flags and reaction.
+    // immortal (god mode): The boy and dog keep at least 1 HP.
     Suffered suffer(std::uint16_t address, ActorBlock& block, bool immortal = false);
     // $8FC0B6, without reaction $8FC103, without number and reaction $8FC0C7: damage from a script, suffer() takes it
     // in the next pass. Unlike a blow it asks for no immunity, has no upper limit, names no attacker and does not wait
@@ -82,17 +82,17 @@ public:
     // $919CA6, $8FC068: a spell of this strength; the figure's resistance takes a part off, a blocking figure all of
     // it. Returns the damage as the script counts it.
     std::uint16_t enchant(std::uint16_t target, std::uint16_t strength);
-    // $8FC150 nach einem Fehlschlag: Eintrag der Ausweich-Animation, 0 = keine; ohne sie steht "daneben" über ihr.
+    // $8FC150 after a miss: Dodge animation entry, 0 = none. Without an animation, "miss" appears above the figure.
     std::uint16_t evade(std::uint16_t address, ActorBlock& block);
-    // $9084C4 (Befehl $4F bei HP 0): Todesskript, dann für ein Monster Erfahrung, Geld und Beutewurf (mit Beute wird
-    // es ansprechbar). Junge und Hund: mit Todesskript tut das Original sonst nichts (das Skript entscheidet, auf Karte
-    // 70 heilt es), ohne Skript fallen sie: der Hund bleibt liegen (scene/partner), mit dem Jungen endet das Spiel
+    // $9084C4 (command $4F at 0 HP): Death script, then for a monster, experience, money and a loot roll (loot
+    // makes it interactable). The original leaves the boy and dog to their death script, which heals them on map
+    // 70. Without a script, they fall. The dog stays down (scene/partner), and the boy's death ends the game
     // (kGameOverRequest).
     Death die(std::uint16_t address, ActorBlock& block);
-    // $8FBFC0: Stärke eines Hiebs oder Schusses dieser Figur nach ihrer Ladung.
+    // $8FBFC0: Strength of this figure's strike or shot, based on its charge.
     std::uint16_t power(std::uint16_t address, const ActorBlock& block) const;
 
-    // Zweig ohne Nachbau seit dem letzten Abholen, leer = keiner.
+    // Unimplemented branch since the last read. Empty means none.
     const std::string& unsupported() const { return unsupported_; }
 
 private:
@@ -108,7 +108,7 @@ private:
     bool gain(combat::PartyMember who, std::uint32_t reward);
     void enter(std::uint16_t target, const combat::DamageEntry& entry);
     void wound(const Blow& blow, const ActorBlock& attacker, std::uint16_t target, std::uint16_t power, bool sting);
-    void practise(bool boy);  // Waffenübung nach einem tödlichen Treffer
+    void practise(bool boy);  // Weapon practice after a killing blow
     void notice(std::uint16_t attacker, std::uint16_t attacker_record, std::uint16_t target);
 
     evermore::span<std::uint8_t> wram_;

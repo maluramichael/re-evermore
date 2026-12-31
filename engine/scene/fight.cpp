@@ -19,20 +19,20 @@ namespace evermore {
 namespace {
 
 constexpr std::uint16_t kBoy = script::kBoyEntity, kDog = script::kDogEntity;
-// Das Original findet mit Block ^ $01BE die andere Figur der Gruppe.
+// The original finds the other party member with Block ^ $01BE.
 constexpr std::uint16_t kPartyToggle = kBoy ^ kDog;
 static_assert(kPartyToggle == 0x01BE);
-constexpr std::size_t kMaxActors = 256;  // Schutz gegen eine kaputte Kette im Abbild
+constexpr std::size_t kMaxActors = 256;  // Guard against a broken chain in the image.
 
 // WRAM (Bank $7E).
 constexpr std::size_t kChain = 0x3DDF, kControlled = 0x0F44;
 constexpr std::size_t kAttackKind = 0x0E9C, kShotPower = 0x0E9E, kLastDamage = 0x0EA2;
 constexpr std::size_t kWeapon = 0x0ABA, kButtPower = 0x146A, kHitFlags = 0x2262;
-constexpr std::size_t kNoSting = 0x2261;  // Bit 7: Stiche treffen nicht ($8FB788)
-// Übungsstand der Waffe (Junge je Waffe, Hund) und die Ladegrenze, die eine Stufe hebt.
+constexpr std::size_t kNoSting = 0x2261;  // Bit 7: Thrusts miss ($8FB788).
+// Weapon practice (per weapon for the boy, and for the dog) and the charge limit raised by a level.
 constexpr std::size_t kBoyChargeCap = 0x0A52, kDogChargeCap = 0x0A9C;
-constexpr std::size_t kAmmo = 0x2345, kAmmoKind = 0x2349;  // ein Byte je Sorte; gewählte Sorte * 2
-constexpr std::uint16_t kRamRecords = 0x2000;              // Werteblöcke darunter liegen im WRAM (Junge, Hund)
+constexpr std::size_t kAmmo = 0x2345, kAmmoKind = 0x2349;  // One byte per type. Selected type * 2.
+constexpr std::uint16_t kRamRecords = 0x2000;  // The value blocks below this address are in WRAM (boy and dog).
 constexpr std::uint16_t kBoyRecord = 0x0A26, kDogRecord = 0x0A70;
 
 constexpr std::uint16_t kStateAction = 0x0040, kStateReactionClear = 0xDFFE;  // +$10
@@ -40,21 +40,21 @@ constexpr std::uint16_t kSpeedStruck = 0x0010;                                //
 constexpr std::uint16_t kFlags14Charged = 0x0200, kFlags14Hurt = 0x0400;      // +$14
 constexpr std::uint16_t kFlagsLoop = 0x0300;                                  // +$12
 constexpr std::uint16_t kHitScript = 0x0100, kDeathScript = 0x0200;           // +$68
-constexpr std::uint16_t kStoryDefeat = 0x17B2;  // +$66: Todesskript des Jungen im Hinterhalt auf Karte 92
-// Belohnung: Erfahrung (32 Bit) und Stufe je Satz, nächste Stufe und HP im Figurenblock; Geld je Währung ($2348).
+constexpr std::uint16_t kStoryDefeat = 0x17B2;  // +$66: The boy's death script in the ambush on map 92
+// Reward: Experience (32 bits) and level per record, next level and HP in the figure block, money per currency ($2348).
 using script::kBoyExperience, script::kBoyLevel, script::kDogExperience, script::kDogLevel;
 constexpr std::size_t kNextLevel = 0x94, kHidden = 0x2261;
-constexpr std::uint16_t kMoneyMessage = 500;  // ab so viel meldet das Original das Geld in einem Fenster
-constexpr std::uint16_t kWaitFrames = 20;     // +$38 nach einem Wurf
-constexpr std::array<std::size_t, 4> kStatusSlots = {0x46, 0x4C, 0x52, 0x58};  // Junge und Hund
+constexpr std::uint16_t kMoneyMessage = 500;  // At or above this amount, the original reports the money in a window.
+constexpr std::uint16_t kWaitFrames = 20;     // +$38 after a roll
+constexpr std::array<std::size_t, 4> kStatusSlots = {0x46, 0x4C, 0x52, 0x58};  // Boy and dog
 
-// Felder des Figurenblocks mit ihrer Bedeutung im Kampf.
+// Figure block fields and their meanings in combat.
 constexpr std::size_t at(ActorWord w) {
     return static_cast<std::size_t>(w);
 }
 constexpr ActorWord kLastAttacker = ActorWord::Timer;   // +$36
 constexpr ActorWord kAttackerWait = ActorWord::Timer2;  // +$38
-constexpr ActorWord kPending = ActorWord::Field76;      // +$76: anstehender Schaden
+constexpr ActorWord kPending = ActorWord::Field76;      // +$76: Pending damage
 
 }  // namespace
 
@@ -91,10 +91,10 @@ Death Fight::die(std::uint16_t address, ActorBlock& block) {
     Death death;
     if (block.get(ActorWord::Talk) & kDeathScript) {
         block.set(ActorWord::Talk, wrap16(block.get(ActorWord::Talk) & ~kDeathScript));
-        death.script = block.get(ActorWord::NpcScript);  // vor der Beute, die +$66 ersetzt
+        death.script = block.get(ActorWord::NpcScript);  // Before loot replaces +$66.
     }
     if (address >= kBoy) {
-        if (!death.script) fall(address, block, death);  // $9084DB: mit Skript geht es ohne weiteres zurück
+        if (!death.script) fall(address, block, death);  // $9084DB: Return immediately if there is a script.
         return death;
     }
     const combat::FighterStats monster = stats(block.get(ActorWord::Stats));
@@ -103,7 +103,7 @@ Death Fight::die(std::uint16_t address, ActorBlock& block) {
         death.action = monster.death;
         return death;
     }
-    block.set(ActorWord::Talk, r16(actors::kNpcScriptA));  // $908580: die Leiche bleibt ansprechbar
+    block.set(ActorWord::Talk, r16(actors::kNpcScriptA));  // $908580: The corpse can still be interacted with.
     block.set(ActorWord::NpcScript, r16(actors::kNpcScriptB));
     death.action = monster.death_with_loot;
     return death;
@@ -112,11 +112,11 @@ Death Fight::die(std::uint16_t address, ActorBlock& block) {
 // $9084E4-$90855C.
 void Fight::fall(std::uint16_t address, ActorBlock& block, Death& death) {
     if (block.get(ActorWord::Revive) != 0) {
-        unsupported_ = "Wiederbelebung ($9084F0)";  // kommt aus der Alchemie, die es noch nicht gibt
+        unsupported_ = "Wiederbelebung ($9084F0)";  // Comes from alchemy, which is not yet implemented.
         return;
     }
-    // $91BA16: Palettenzeile wieder die der Figur ($90CDFF: +$75 nach +$0C und +$74), die vier Plätze der Zustände
-    // ($FFFF = frei) leer.
+    // $91BA16: Restore the figure's palette row ($90CDFF: +$75 to +$0C and +$74) and clear the four status slots
+    // ($FFFF = free).
     const auto row = static_cast<std::uint8_t>(block.get(ActorWord::Palette) >> 8);
     block.set(ActorWord::Attributes, wrap16((block.get(ActorWord::Attributes) & 0xFF00) | row));
     block.set(ActorWord::Palette, wrap16(row * 0x0101));
@@ -126,7 +126,7 @@ void Fight::fall(std::uint16_t address, ActorBlock& block, Death& death) {
     if (address != kDog) w16(kGameOverRequest, address);  // $908559
 }
 
-// $8F827A und $8F8669. Gibt $0B31 vor der Geldroutine zurück (roll_loot).
+// $8F827A and $8F8669. Returns $0B31 before the money routine (roll_loot).
 std::uint16_t Fight::reward(const combat::FighterStats& monster, Death& death) {
     const combat::ExperienceRecipients who = combat::experience_recipients(r16(kHidden), r16(kDog + at(ActorWord::Hp)));
     if (who.boy) death.boy_level = gain(combat::PartyMember::Boy, monster.experience);
@@ -134,7 +134,7 @@ std::uint16_t Fight::reward(const combat::FighterStats& monster, Death& death) {
     const std::size_t money = script::kMoney + wram_[script::kCurrency];
     write_u32(wram_, money, combat::add_money(peek_u32(wram_, money), monster.money));
     const std::uint16_t message_ring = r16(script::kMessageTail);
-    // $8F868D: BMI, ab $8000 plus 500 also wieder ohne Meldung.
+    // $8F868D: BMI suppresses the message again from $8000 plus 500 onward.
     if (tables_ && !cmp_negative(monster.money, kMoneyMessage))
         money_message(wram_, *tables_, monster.money, wram_[script::kCurrency]);
     return message_ring;
@@ -158,12 +158,12 @@ std::uint16_t Fight::attack(ActorBlock& block) {
         combat::choose_attack(stats(block.get(ActorWord::Stats)), block.get(ActorWord::Charge));
     if (choice.charged) block.set(ActorWord::Flags14, block.get(ActorWord::Flags14) | kFlags14Charged);
     if (choice.action == 0) return 0;
-    // $908323: die Munition sinkt beim Start des Angriffs.
+    // $908323: Ammunition decreases when the attack starts.
     const std::size_t slot = kAmmo + ((r16(kAmmoKind) & 0xFE) >> 1);
     const combat::LoadedAttack loaded = combat::load_ammo(choice.action, wram_[slot]);
     wram_[slot] = loaded.ammo;
     const std::uint16_t action = loaded.action;
-    if (rom_.word(kActionTable + action + 2u) & kActionFourWay)  // $90834F: nur vier Blickrichtungen
+    if (rom_.word(kActionTable + action + 2u) & kActionFourWay)  // $90834F: Only four facing directions.
         block.set(ActorWord::Facing, rom_.word(kFourWayFacing + block.get(ActorWord::Facing)));
     block.set(ActorWord::State, block.get(ActorWord::State) | kStateAction);  // $90811B
     return action;
@@ -218,14 +218,14 @@ bool Fight::target_of(const Blow& blow, const ActorBlock& attacker, std::uint16_
     return combat::strikes({attacker.get(ActorWord::State), blow.attacker < kBoy}, blow.area, t);
 }
 
-// Die Handler der Angriffsarten; true beendet die Suche nach Zielen.
+// Attack-type handlers. true ends the search for targets.
 bool Fight::apply(const Blow& blow, ActorBlock& attacker, std::uint16_t target) {
     const std::optional<combat::AttackKind> kind = combat::attack_kind(blow.kind);
     if (!kind) {
         unsupported_ = evermore::format("Angriffsart ${:02X} ($8FB65F)", blow.kind);
         return false;
     }
-    // $8FB98D: ein immunes Ziel bekommt vom Geschoss keinen Wurf und keinen Fehlschlag.
+    // $8FB98D: A projectile skips both the roll and the miss for an immune target.
     if (kind->projectile && combat::immune_to_projectiles(stats(r16(target + at(ActorWord::Stats))))) return false;
     if (kind->sting && (r16(kNoSting) & 0x0080)) return false;
     if (!roll(blow, attacker, target)) return false;
@@ -238,9 +238,9 @@ bool Fight::apply(const Blow& blow, ActorBlock& attacker, std::uint16_t target) 
     return kind->spent_on_hit;
 }
 
-// $8F9714, $8F9787. Eine neue Stufe hebt die Ladegrenze ($0A52, $0A9C) und meldet sich am unteren Bildrand.
+// $8F9714, $8F9787. A new level raises the charge limit ($0A52, $0A9C) and is announced at the bottom of the screen.
 void Fight::practise(bool boy) {
-    // Das Original prüft den Index nicht; ein kaputter ($0ABA aus einem Spielstand) träfe dort fremde Werte.
+    // The original leaves the index unchecked. A corrupt index ($0ABA from a save) would reach unrelated values.
     if (boy && (r16(kWeapon) > kBazooka || (r16(kWeapon) & 1) != 0)) return;
     const std::size_t at = boy ? script::kBoyPractice + r16(kWeapon) : script::kDogPractice;
     const std::uint16_t before = r16(at), after = combat::practise(before, boy);
@@ -255,7 +255,7 @@ void Fight::practise(bool boy) {
         dog_attack_message(wram_, *tables_, level);
 }
 
-// $8FB99B: Trefferwurf; auch ein Fehlschlag sperrt den Angreifer für dieses Ziel 20 Bilder lang.
+// $8FB99B: Hit roll. A miss also locks out the attacker against this target for 20 frames.
 bool Fight::roll(const Blow& blow, ActorBlock& attacker, std::uint16_t target) {
     attacker.set(ActorWord::Speed, attacker.get(ActorWord::Speed) | kSpeedStruck);
     attacker.set(ActorWord::Flags14, wrap16(attacker.get(ActorWord::Flags14) & ~kFlags14Charged));
@@ -274,7 +274,7 @@ bool Fight::roll(const Blow& blow, ActorBlock& attacker, std::uint16_t target) {
     return false;
 }
 
-// $8FC002, $8FC068, $8FC114: Schaden würfeln und beim Ziel eintragen.
+// $8FC002, $8FC068, $8FC114: Roll damage and record it on the target.
 void Fight::wound(const Blow& blow, const ActorBlock& attacker, std::uint16_t target, std::uint16_t strength,
                   bool sting) {
     const std::uint16_t defense = stats(r16(target + at(ActorWord::Stats))).defense;
@@ -318,7 +318,7 @@ void Fight::hurt(std::uint16_t target, const ScriptDamage& damage) {
                    (damage.reacts ? combat::kHitReaction : 0));
 }
 
-// $8FC114: wer getroffen ist, kennt den Angreifer; Monster derselben Art nehmen ihn auch ins Ziel.
+// $8FC114: A hit target identifies the attacker. Monsters of the same kind also target that attacker.
 void Fight::notice(std::uint16_t attacker, std::uint16_t attacker_record, std::uint16_t target) {
     w16(target + at(ActorWord::Target), attacker);
     w16(target + at(ActorWord::Partner), attacker);
@@ -344,7 +344,7 @@ Suffered Fight::suffer(std::uint16_t address, ActorBlock& block, bool immortal) 
     if (w.hp != 0 && (w.flags & combat::kHitDelay) && (block.get(ActorWord::Talk) & kHitScript))
         out.script = block.get(ActorWord::NpcScript);  // $8FC1B0
     combat::WoundResult r = combat::suffer(w);
-    // Im Hinterhalt der Raptoren führt die Niederlage weiter (ins Dorf): dort fängt God-Mode niemanden ab.
+    // Losing the raptor ambush advances the story (to the village), so God-Mode lets the party fall there.
     if (immortal && address >= kBoy && w.hp != 0 && r.hp == 0 && r16(kBoy + at(ActorWord::NpcScript)) != kStoryDefeat) {
         r.hp = 1;
         out.spared = true;
@@ -358,7 +358,7 @@ Suffered Fight::suffer(std::uint16_t address, ActorBlock& block, bool immortal) 
         out.hud = block.get(ActorWord::HudSlot) != 0;
     }
     if (!r.react) return out;
-    // $8FC225: Blick zum Angreifer, ohne Steuerung, Aktion aus dem Werteblock.
+    // $8FC225: Face the attacker, with controls disabled and the action taken from the value block.
     if (const std::uint16_t from = block.get(kLastAttacker))
         block.set(ActorWord::Facing, r16(from + at(ActorWord::Facing)) ^ 0x0008);
     block.set(ActorWord::State, (block.get(ActorWord::State) & kStateReactionClear) | kStateAction);
