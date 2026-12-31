@@ -366,6 +366,10 @@ bool Vm::outside_op(std::uint8_t op) {
         case 0x2F:
             sound(op);
             return true;
+        case 0x3E:  // $908AAC
+            if (!host || !host->blend({word(), word(2), word(4), word(6)})) outside(op);
+            skip(8);
+            return true;
         case 0x3F:
         case 0x40:
             return sound_params(op);

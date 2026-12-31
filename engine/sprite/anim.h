@@ -66,6 +66,11 @@ struct AnimLaunch {
     std::int8_t dx = 0, dy = 0, dz = 0;
 };
 
+// The blend of the background palettes ($90D42B): toward 16 colors in bank $90, from one amount to another in steps.
+struct ColorBlend {
+    std::uint16_t colors = 0, amount = 0, end = 0, step = 0;
+};
+
 // Was Opcodes außerhalb der Animation auslösen und Karte oder Figuren braucht: die Szene führt es aus (scene/player),
 // auf dem Block des laufenden Takts. Wer step, stop oder random überschreibt, bekommt die Bewegung und den Zufall;
 // die übrigen Rufe sind freiwillig (false: der Takt meldet den Befehl in outside).
@@ -82,6 +87,7 @@ public:
     virtual std::optional<std::uint16_t> flight_height() { return std::nullopt; }               // $0E98, for $44
     // $5F ($908989): the block is an effect that flies; it goes on and is drawn at its place with the new picture.
     virtual bool fly(ActorBlock& /*block*/) { return false; }
+    virtual bool blend(const ColorBlend& /*to*/) { return false; }  // $3E ($908AAC)
     // The slot of a figure's segments ($57 to $59), empty without one.
     virtual evermore::span<std::uint8_t> segment_slot(std::uint16_t /*address*/) { return {}; }
     virtual bool idle_timer() { return false; }  // $51 ($8FB23E): Zeitgeber $1466 aus dem Zufall

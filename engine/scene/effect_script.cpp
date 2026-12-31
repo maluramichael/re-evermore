@@ -60,8 +60,20 @@ constexpr std::uint16_t kAngleMask = 0x01FE;
 constexpr std::uint8_t kParticleAttributes = 0x34;  // priority 3, sprite row 2
 constexpr int kMostParticles = 128;                 // as many as the screen has sprites
 
-// An effect stands at its target or flies there: of what an animation can ask for, sounds, random numbers and the
-// flight are left.
+// $90D42B: all rows toward the same 16 colors.
+void start_blend(Vm& vm, const ColorBlend& blend) {
+    for (std::uint16_t row = 0; row < 8; ++row) {
+        vm.w16(u16(kBlendTargets + 4 * row), blend.colors);
+        vm.w16(u16(kBlendTargets + 4 * row + 2), kPaletteBank >> 16);
+    }
+    vm.w16(kBlendAmount, blend.amount);
+    vm.w16(kBlendEnd, blend.end);
+    vm.w16(kBlendStep, blend.step);
+    vm.w16(kBlendOn, vm.r16(kBlendOn) | 1);
+}
+
+// An effect stands at its target or flies there: of what an animation can ask for, sounds, random numbers, the blend of
+// the background and the flight are left.
 class EffectAnimation : public AnimHost {
 public:
     EffectAnimation(Vm& vm, const SpriteRom& rom, EffectScriptTick& out) : vm_(vm), rom_(rom), out_(out) {}
@@ -70,6 +82,10 @@ public:
     std::uint16_t random(bool carry) override { return vm_.rand(carry); }
     bool sound(std::uint16_t command) override {
         out_.sounds.push_back(command);
+        return true;
+    }
+    bool blend(const ColorBlend& to) override {
+        start_blend(vm_, to);
         return true;
     }
     bool fly(ActorBlock& slot) override {
@@ -162,7 +178,6 @@ private:
     void own_row(std::uint16_t palette);
     void own_palettes();
     void cycle_colors();
-    void start_blend();
     void clear_damage();
     void pause_glow();
     void resume_glow();
@@ -261,7 +276,7 @@ std::optional<bool> SlotRun::color_command(std::uint16_t code) {
             next(0);
             return true;
         case 0x1C:  // $919F33
-            start_blend();
+            start_blend(vm_, {operand(1), operand(2), operand(3), operand(4)});
             next(4);
             return false;
         case 0x42:  // $91AC38
@@ -523,18 +538,6 @@ void SlotRun::cycle_colors() {
                       {static_cast<std::uint8_t>(place * 8 + operand(1)), 0, static_cast<std::uint8_t>(operand(2)), 0,
                        static_cast<std::int8_t>(operand(3))});
     store_sprite_cycles(vm_, cycles);
-}
-
-// $90D42B: all rows toward the same 16 colors.
-void SlotRun::start_blend() {
-    for (std::uint16_t row = 0; row < 8; ++row) {
-        vm_.w16(u16(kBlendTargets + 4 * row), operand(1));
-        vm_.w16(u16(kBlendTargets + 4 * row + 2), kPaletteBank >> 16);
-    }
-    vm_.w16(kBlendAmount, operand(2));
-    vm_.w16(kBlendEnd, operand(3));
-    vm_.w16(kBlendStep, operand(4));
-    vm_.w16(kBlendOn, vm_.r16(kBlendOn) | 1);
 }
 
 // Switches +$14 bit 8, so at the start and at the end of a script, and forgets the damage that is still to come.
