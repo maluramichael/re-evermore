@@ -163,6 +163,8 @@ private:
         std::uint16_t chr[4] = {};
     };
     void fetch_bg_tiles(const PpuLineConfig& c, int layer, int bpp, int real_y, BgTile (&tiles)[33]) const;
+    void read_tile_offset(const PpuLineConfig& c, int prev, std::uint16_t& h_off, std::uint16_t& v_off) const;
+    void fetch_bg_tile(const PpuLayerConfig& l, int bpp, int col, int yy, std::uint16_t hs, BgTile& t) const;
     void draw_bg(const PpuLineConfig& c, int layer, int bpp, int lo, int hi, int pal_base, int scanline,
                  int mosaic_counter, PpuLinePixels& ln) const;
     void draw_mode7(const PpuLineConfig& c, const PpuRegs& r, int layer, int lo, int hi, int scanline,

@@ -32,6 +32,20 @@ std::uint16_t direct_color(int color, int pal) {
                                       (((color & 0xC0) | ((pal & 4) << 3)) << 7));
 }
 
+// Offset per tile: bit 13 enables it for BG1, bit 14 for BG2. In Mode 4 one word holds either direction (bit 15).
+void apply_tile_offset(int mode, int layer, std::uint16_t h_off, std::uint16_t v_off, std::uint16_t& hs,
+                       std::uint16_t& vs) {
+    if (!h_off && !v_off) return;
+    const std::uint16_t enable = layer == 0 ? 0x2000 : 0x4000;
+    if (mode == 4) {
+        if (!(h_off & 0x8000) && (h_off & enable)) hs = static_cast<std::uint16_t>((hs & 7) | (h_off & 0x3F8));
+        if ((h_off & 0x8000) && (h_off & enable)) vs = h_off & 0x3FF;
+    } else {
+        if (h_off & enable) hs = static_cast<std::uint16_t>((hs & 7) | (h_off & 0x3F8));
+        if (v_off & enable) vs = v_off & 0x3FF;
+    }
+}
+
 }  // namespace
 
 // Die 33 Kacheln (Tilemap-Wort und Bitebenen der Zeile), die eine Zeile von BG layer anschneidet; in Mode 2, 4 und 6
@@ -39,52 +53,47 @@ std::uint16_t direct_color(int color, int pal) {
 void PpuRenderer::fetch_bg_tiles(const PpuLineConfig& c, int layer, int bpp, int real_y, BgTile (&tiles)[33]) const {
     const PpuLayerConfig& l = c.bg[layer];
     const bool opt = c.mode == 2 || c.mode == 4 || c.mode == 6;
-    const PpuLayerConfig& b3 = c.bg[2];
     std::uint16_t h_off = 0, v_off = 0;  // Offset pro Kachel aus BG3, gilt jeweils für die nächste Spalte
     for (int col = 0; col < 33; ++col) {
-        if (opt && col > 0) {
-            const int prev = col - 1;
-            const int co = (((prev << 3) + (b3.hofs & ~7)) >> 3) & (b3.wide ? 0x3F : 0x1F);
-            const int ro = (b3.vofs >> 3) & (b3.tall ? 0x3F : 0x1F);
-            h_off = vram(static_cast<std::uint32_t>(b3.tilemap + co + (ro << 5)));
-            if (c.mode != 4) {
-                const int to = co + (ro << 5);
-                v_off = vram(static_cast<std::uint32_t>(b3.tilemap + ((to + 0x20) & (b3.tall ? 0x7FF : 0x3FF))));
-            }
-        }
+        if (opt && col > 0) read_tile_offset(c, col - 1, h_off, v_off);
         std::uint16_t vs = l.vofs, hs = l.hofs;
-        if (h_off || v_off) {
-            const std::uint16_t enable = layer == 0 ? 0x2000 : 0x4000;
-            if (c.mode == 4) {
-                if (!(h_off & 0x8000) && (h_off & enable)) hs = static_cast<std::uint16_t>((hs & 7) | (h_off & 0x3F8));
-                if ((h_off & 0x8000) && (h_off & enable)) vs = h_off & 0x3FF;
-            } else {
-                if (h_off & enable) hs = static_cast<std::uint16_t>((hs & 7) | (h_off & 0x3F8));
-                if (v_off & enable) vs = v_off & 0x3FF;
-            }
-        }
-        const int yy = real_y + vs;
-        const int row = (yy >> (l.large ? 4 : 3)) & 0xFFFF;
-        const int v_screen = l.tall ? ((row & 0x20) << (l.wide ? 6 : 5)) : 0;
-        int column = col + (hs >> 3);
-        if (l.large) column >>= 1;
-        const int addr =
-            l.tilemap + v_screen + ((row & 0x1F) << 5) + (column & 0x1F) + (l.wide ? (column & 0x20) << 5 : 0);
-        BgTile& t = tiles[col];
-        t.map = vram(static_cast<std::uint32_t>(addr));
-        const bool vflip = (t.map & 0x8000) != 0, hflip = (t.map & 0x4000) != 0;
-        int tile = t.map & 0x3FF;
-        if (l.large) {
-            const bool second = (((col << 3) + l.hofs) & 8) != 0;  // rechte Hälfte, mit dem Scrollwert ohne Offset
-            tile = (tile + ((yy & 8) ? (vflip ? 0 : 16) : (vflip ? 16 : 0)) +
-                    (second ? (hflip ? 0 : 1) : (hflip ? 1 : 0))) &
-                   0x3FF;
-        }
-        const std::uint16_t start = static_cast<std::uint16_t>(l.chr + tile * 4 * bpp);
-        const int y_in = vflip ? 7 - (yy & 7) : (yy & 7);
-        for (int plane = 0; plane < bpp / 2; ++plane)
-            t.chr[plane] = vram(static_cast<std::uint32_t>(start + y_in + (plane << 3)));
+        apply_tile_offset(c.mode, layer, h_off, v_off, hs, vs);
+        fetch_bg_tile(l, bpp, col, real_y + vs, hs, tiles[col]);
     }
+}
+
+// The BG3 tilemap words that shift the column after `prev`; Mode 4 reads only the first.
+void PpuRenderer::read_tile_offset(const PpuLineConfig& c, int prev, std::uint16_t& h_off, std::uint16_t& v_off) const {
+    const PpuLayerConfig& b3 = c.bg[2];
+    const int co = (((prev << 3) + (b3.hofs & ~7)) >> 3) & (b3.wide ? 0x3F : 0x1F);
+    const int ro = (b3.vofs >> 3) & (b3.tall ? 0x3F : 0x1F);
+    h_off = vram(static_cast<std::uint32_t>(b3.tilemap + co + (ro << 5)));
+    if (c.mode != 4) {
+        const int to = co + (ro << 5);
+        v_off = vram(static_cast<std::uint32_t>(b3.tilemap + ((to + 0x20) & (b3.tall ? 0x7FF : 0x3FF))));
+    }
+}
+
+// Tilemap word and bitplanes of column col in layer row yy, scrolled by hs.
+void PpuRenderer::fetch_bg_tile(const PpuLayerConfig& l, int bpp, int col, int yy, std::uint16_t hs, BgTile& t) const {
+    const int row = (yy >> (l.large ? 4 : 3)) & 0xFFFF;
+    const int v_screen = l.tall ? ((row & 0x20) << (l.wide ? 6 : 5)) : 0;
+    int column = col + (hs >> 3);
+    if (l.large) column >>= 1;
+    const int addr = l.tilemap + v_screen + ((row & 0x1F) << 5) + (column & 0x1F) + (l.wide ? (column & 0x20) << 5 : 0);
+    t.map = vram(static_cast<std::uint32_t>(addr));
+    const bool vflip = (t.map & 0x8000) != 0, hflip = (t.map & 0x4000) != 0;
+    int tile = t.map & 0x3FF;
+    if (l.large) {
+        const bool second = (((col << 3) + l.hofs) & 8) != 0;  // rechte Hälfte, mit dem Scrollwert ohne Offset
+        tile =
+            (tile + ((yy & 8) ? (vflip ? 0 : 16) : (vflip ? 16 : 0)) + (second ? (hflip ? 0 : 1) : (hflip ? 1 : 0))) &
+            0x3FF;
+    }
+    const std::uint16_t start = static_cast<std::uint16_t>(l.chr + tile * 4 * bpp);
+    const int y_in = vflip ? 7 - (yy & 7) : (yy & 7);
+    for (int plane = 0; plane < bpp / 2; ++plane)
+        t.chr[plane] = vram(static_cast<std::uint32_t>(start + y_in + (plane << 3)));
 }
 
 void PpuRenderer::draw_bg(const PpuLineConfig& c, int layer, int bpp, int lo, int hi, int pal_base, int scanline,
