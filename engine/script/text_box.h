@@ -60,9 +60,9 @@ void reset_text_windows(Vm& vm);
 void close_text_box(Vm& vm, ScriptHost& host);
 
 // Messages at the bottom of the screen (SHOW_TEXT_UNWIN2 $52): queue at $0DFD (nine 3-byte entries, head $0B2F,
-// end $0B31), remaining duration in $0B2B. The original stores the resolved text pointer there ($8CD0F6); the engine stores the
-// Text-ID (drittes Byte 0) oder, wie das Original, den Zeiger auf einen im WRAM gebauten Text (drittes Byte $7E) oder
-// auf einen Namen in der ROM (drittes Byte $C5).
+// end $0B31), remaining duration in $0B2B. The original stores the resolved text pointer there ($8CD0F6); the engine
+// stores the Text-ID (drittes Byte 0) oder, wie das Original, den Zeiger auf einen im WRAM gebauten Text (drittes Byte
+// $7E) oder auf einen Namen in der ROM (drittes Byte $C5).
 inline constexpr std::uint16_t kMessageHead = 0x0B2F, kMessageTail = 0x0B31, kMessageQueue = 0x0DFD;
 inline constexpr std::uint32_t kBuiltMessage = 0x7E0000, kRomMessage = 0x800000;
 void append_message(evermore::span<std::uint8_t> mem, std::uint32_t entry);  // $8CC8E4

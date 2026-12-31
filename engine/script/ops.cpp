@@ -177,18 +177,19 @@ void install_layers(Vm& vm, ScriptHost& host) {
 
 void install_colors(Vm& vm, ScriptHost& host) {
     ScriptHost* h = &host;
-    vm.set_op(0x97, [h](Vm& v) {  // ?OP_7SUB ($8CE8B2): red, green, blue additions, amount, target color, first color, count
-        ScriptHost::ColorFade f;
-        f.add_r = static_cast<std::int16_t>(v.expr());
-        f.add_g = static_cast<std::int16_t>(v.expr());
-        f.add_b = static_cast<std::int16_t>(v.expr());
-        f.factor = v.expr();
-        f.target = v.expr();
-        f.first = v.expr();
-        f.count = v.expr();
-        h->color_fade(f);
-        return true;
-    });
+    vm.set_op(0x97,
+              [h](Vm& v) {  // ?OP_7SUB ($8CE8B2): red, green, blue additions, amount, target color, first color, count
+                  ScriptHost::ColorFade f;
+                  f.add_r = static_cast<std::int16_t>(v.expr());
+                  f.add_g = static_cast<std::int16_t>(v.expr());
+                  f.add_b = static_cast<std::int16_t>(v.expr());
+                  f.factor = v.expr();
+                  f.target = v.expr();
+                  f.first = v.expr();
+                  f.count = v.expr();
+                  h->color_fade(f);
+                  return true;
+              });
     vm.set_op(0xB6, [h](Vm& v) {  // TILE_FLASH ($8CEC5E): palette row, first and last color, passes per step
         ScriptHost::ColorCycle c;
         c.row = v.expr();
@@ -210,8 +211,8 @@ std::uint16_t fade_color(std::uint16_t c, const ScriptHost::ColorFade& fade) {
     const std::uint16_t raw_b = u16(fade.add_b);
     const std::uint16_t add_b = u16(u16((raw_b << 8) | (raw_b >> 8)) << 2);
     const std::uint16_t f = u16(fade.factor), target = fade.target;
-    // $90D36F: for each channel, two 8x8 products ($4202/$4203) in bits 8 to 12, source times (256 - amount) through the
-    // complement + 1, target times amount. Amount 0: source; from $100 (positive): target.
+    // $90D36F: for each channel, two 8x8 products ($4202/$4203) in bits 8 to 12, source times (256 - amount) through
+    // the complement + 1, target times amount. Amount 0: source; from $100 (positive): target.
     if (f == 0) {
         // unchanged
     } else if (f >= 0x0100 && !(f & 0x8000)) {

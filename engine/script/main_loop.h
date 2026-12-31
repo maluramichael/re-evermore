@@ -8,8 +8,8 @@
 
 namespace evermore::script {
 
-// Increment the iteration counter $0B19 (32-bit) once ($8EE417), in the WRAM image of a scene with or without a script VM
-// (Vm::count_tick, Kartenszene).
+// Increment the iteration counter $0B19 (32-bit) once ($8EE417), in the WRAM image of a scene with or without a script
+// VM (Vm::count_tick, Kartenszene).
 void count_pass(evermore::span<std::uint8_t> memory);
 
 // Camera ($909E98): moves toward ($242B, $242D) by $242F/16 pixels per iteration; $0F3A accumulates fractions. The
