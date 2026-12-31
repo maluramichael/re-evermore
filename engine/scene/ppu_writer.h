@@ -1,13 +1,13 @@
 #pragma once
-// Schreibzugriffe auf die PPU-Register $2100-$2133 so, wie die Hardware sie annimmt.
+// Writes to PPU registers $2100-$2133 as accepted by the hardware.
 //
-// Die Szenen bauen den Bildzustand, indem sie dieselben Registerschreibungen wie das Spiel in derselben Reihenfolge
-// ausführen (z. B. die Kopie der Schattenregister im NMI-Handler $80823E). Damit stimmen auch die Register, die zweimal
-// geschrieben werden, byte-genau: Scrollregister teilen sich ein Latch, die Mode-7-Register ($211B-$2120, $210D,
-// $210E) ein zweites, und $2132 setzt die Fixfarbe kanalweise. Dieselben Regeln baut das Orakel-Skript
-// secret-of-evermore-re/tools/mesen/title_dump.lua aus den CPU-Schreibzugriffen nach. Mode-7-Werte stehen wie im
-// Slice-Orakel (docs/slice.md) als 16-Bit-Wort, wie geschrieben; die Hardware nutzt von m7x, m7y, m7hofs, m7vofs
-// nur die unteren 13 Bit.
+// Scenes build frame state by performing the same register writes as the game in the same order
+// (for example the copy of shadow registers in NMI handler $80823E). This also makes registers written twice
+// match byte for byte: scroll registers share a latch, Mode 7 registers ($211B-$2120, $210D,
+// $210E) share another, and $2132 sets the fixed color per channel. The oracle script builds the same rules
+// secret-of-evermore-re/tools/mesen/title_dump.lua reconstructs them from CPU writes. As in the slice oracle
+// (docs/slice.md), Mode 7 values are 16-bit words as written; the hardware uses only the low 13 bits of m7x, m7y,
+// m7hofs, m7vofs.
 #include <cstdint>
 
 #include "gfx/ppu.h"
@@ -16,18 +16,18 @@ namespace evermore {
 
 class PpuRegWriter {
 public:
-    // Ein Byte an $2100-$2133. Datenports (VRAM, CGRAM, OAM) und unbekannte Adressen werden ignoriert.
+    // One byte to $2100-$2133. Data ports (VRAM, CGRAM, OAM) and unknown addresses are ignored.
     void write(PpuRegs& r, unsigned addr, std::uint8_t v);
-    // Zwei Schreibzugriffe nacheinander, erst das niedrige Byte (Scroll- und Mode-7-Register).
+    // Two consecutive writes, low byte first (scroll and Mode 7 registers).
     void write_pair(PpuRegs& r, unsigned addr, std::uint16_t v) {
         write(r, addr, static_cast<std::uint8_t>(v));
         write(r, addr, static_cast<std::uint8_t>(v >> 8));
     }
 
 private:
-    std::uint8_t bg_latch_ = 0;  // gemeinsames Latch der BG-Scrollregister
-    std::uint8_t h_latch_ = 0;   // untere drei Bits des letzten HOFS-Werts
-    std::uint8_t m7_latch_ = 0;  // Latch der Mode-7-Register
+    std::uint8_t bg_latch_ = 0;  // shared latch for BG scroll registers
+    std::uint8_t h_latch_ = 0;   // low three bits of the last HOFS value
+    std::uint8_t m7_latch_ = 0;  // latch for Mode 7 registers
 };
 
 }  // namespace evermore
