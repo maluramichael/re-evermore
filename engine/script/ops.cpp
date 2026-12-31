@@ -295,6 +295,35 @@ void install_objects(Vm& vm, ScriptHost& host) {
     vm.object_at_target = [h](int i) { return h->object_at_target(i); };
 }
 
+// $8CD4B8: caster, spell, strength, then targets up to a zero. A target equal to skipped is left out, 0 skips none.
+void cast_spell(Vm& v, ScriptHost& host, std::uint16_t skipped) {
+    // The list of a slot of $40 bytes, from +$2E on with a 0 behind it. The original does not check it.
+    constexpr std::size_t kMaxTargets = 8;
+    ScriptHost::SpellCast cast;
+    cast.caster = v.expr();
+    cast.spell = v.expr();
+    cast.strength = v.expr();
+    std::size_t listed = 0;
+    while (const std::uint16_t target = v.expr()) {
+        if (++listed > kMaxTargets) return v.fail("a spell with more than 8 targets");
+        if (target != skipped) cast.targets.push_back(target);
+    }
+    if (v.error.empty()) host.cast_spell(cast);
+}
+
+void install_spells(Vm& vm, ScriptHost& host) {
+    ScriptHost* h = &host;
+    vm.set_op(0xAC, [h](Vm& v) {  // CAST_SPELL_ALIVE ($8CD4A8): a dog without HP is no target
+        constexpr std::uint16_t kDogHp = kDogEntity + 0x2A;
+        cast_spell(v, *h, v.r16(kDogHp) == 0 ? kDogEntity : std::uint16_t{0});
+        return true;
+    });
+    vm.set_op(0x9E, [h](Vm& v) {  // CAST_SPELL ($8CD4B5)
+        cast_spell(v, *h, 0);
+        return true;
+    });
+}
+
 void install_text(Vm& vm, ScriptHost& host) {
     ScriptHost* h = &host;
     for (const std::uint8_t op : {std::uint8_t{0x44}, std::uint8_t{0x45}, std::uint8_t{0x46}, std::uint8_t{0x47}}) {
@@ -419,6 +448,7 @@ void install_common_ops(Vm& vm, ScriptHost& host) {
     install_audio(vm, host);
     install_colors(vm, host);
     install_objects(vm, host);
+    install_spells(vm, host);
     install_text(vm, host);
     install_purse(vm, host);
     install_calls(vm, host);

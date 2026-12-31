@@ -9,6 +9,7 @@
 #include <array>
 #include <cstdint>
 #include <functional>
+#include <vector>
 
 namespace evermore::script {
 
@@ -92,6 +93,14 @@ public:
         int row = 0, first = 0, length = 0, speed = 0;
     };
     virtual void cycle_colors(const ColorCycle& /*c*/) {}
+
+    // A spell cast by a script ($AC, $9E). spell is the byte offset in the spell tables ($C505FD), not a formula of the
+    // ring menu.
+    struct SpellCast {
+        std::uint16_t caster = 0, spell = 0, strength = 0;
+        std::vector<std::uint16_t> targets;
+    };
+    virtual void cast_spell(const SpellCast& /*c*/) {}
 
     // Hauptschirm, Nebenschirm, CGADSUB, CGWSEL ($82, $83 schreiben sie direkt in die Register).
     virtual void set_layers(std::array<std::uint8_t, 4> /*tm_ts_cgadsub_cgwsel*/) {}

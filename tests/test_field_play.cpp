@@ -104,6 +104,27 @@ EVERMORE_TEST_DATA(field_play_lists_its_opcodes) {
     check(static_cast<bool>(out), "opcodes.txt geschrieben");
 }
 
+// A spell of a script that is not built is a gap with its number, the script does not stop.
+EVERMORE_TEST_DATA(field_play_reports_spells_of_scripts) {
+    Start s;
+    auto rom = evermore::test::load_europe_rom(rom_dir);
+    if (rom.empty() || !load_start(rom_dir, s)) return skip("ROM or checkpoint 72 is missing");
+    const game::GameData data(std::move(rom), Sram{});
+    const game::FieldStage stage(data, *data.room(kStartMap), 0, s.wram, s.base);
+    if (!stage.script_map()) return check(false, "map 70 from checkpoint 72");
+    const std::unique_ptr<ScriptMap> map = stage.script_map()->copy();
+    if (!map) return check(false, "a copy of the map");
+    const std::size_t before = map->actors().gaps().size();
+    for (const std::uint16_t spell : {std::uint16_t{0x02}, std::uint16_t{0x28}, std::uint16_t{0x02}})
+        map->cast_spell({script::kBoyEntity, spell, 50, {script::kDogEntity}});
+    const std::vector<std::string>& gaps = map->actors().gaps();
+    check(gaps.size() == before + 2, "one gap for each spell");
+    check(gaps.size() >= 2 && gaps[gaps.size() - 2].find("$02") != std::string::npos &&
+              gaps.back().find("$28") != std::string::npos,
+          "the gaps name the spells");
+    check(map->script().gap().empty(), "no script stops: " + map->script().gap());
+}
+
 EVERMORE_TEST_DATA(field_play_clone_keeps_state) {
     Start s;
     auto rom = evermore::test::load_europe_rom(rom_dir);

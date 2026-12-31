@@ -4,6 +4,7 @@
 #include <string>
 #include <utility>
 
+#include "core/format.h"
 #include "scene/color_cycles.h"
 #include "scene/script_map.h"
 #include "script/ops.h"
@@ -159,6 +160,11 @@ void ScriptMap::color_fade(const ColorFade& f) {
 void ScriptMap::cycle_colors(const ColorCycle& c) {
     // NOLINTNEXTLINE(bugprone-unchecked-optional-access): the map is loaded.
     start_color_cycle(vm_, actors_, *field_, c);
+}
+
+void ScriptMap::cast_spell(const SpellCast& c) {
+    // No spell of a script is built yet, the script goes on without it.
+    actors().note(evermore::format("spell ${:02X} cast by a script ($8CD4B8)", c.spell));
 }
 
 void ScriptMap::set_layers(std::array<std::uint8_t, 4> v) {

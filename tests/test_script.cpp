@@ -366,6 +366,11 @@ struct MockHost final : ScriptHost {
     void set_tile_animation(int group, std::uint16_t start, std::uint16_t end) override {
         log.push_back(evermore::format("tile_animation {} {} {}", group, start, end));
     }
+    void cast_spell(const SpellCast& c) override {
+        std::string line = evermore::format("cast {:X} {:X} {}:", c.caster, c.spell, c.strength);
+        for (const std::uint16_t target : c.targets) line += evermore::format(" {:X}", target);
+        log.push_back(line);
+    }
     void set_layers(std::array<std::uint8_t, 4> v) override {
         log.push_back(evermore::format("layers {:02X} {:02X} {:02X} {:02X}", v[0], v[1], v[2], v[3]));
     }
@@ -621,6 +626,54 @@ EVERMORE_TEST(script_shop_list) {
     vm.spawn(0x100);
     vm.tick();
     check(!vm.error.empty(), "a list without an end stops the script");
+}
+
+// $AC and $9E: caster, spell, strength, targets up to a zero. Only $AC leaves out a dog without HP.
+EVERMORE_TEST(script_cast_spell) {
+    constexpr std::uint16_t kDogHp = kDogEntity + 0x2A;
+    MiniRom r;
+    for (const std::uint8_t op : {std::uint8_t{0xAC}, std::uint8_t{0x9E}}) {
+        r.put(0x938000, {op,   0x84, 0x01, 0x3F, 0x82, 0x28, 0x82, 0xC8,  // from $3F01, spell $28, strength 200
+                         0x84, 0x37, 0x4F, 0x84, 0x89, 0x4E, 0xB0,        // dog, boy
+                         0x18, 0x06, 0x00, 0xB9, 0x00});                  // $225E = 9, END
+        r.put(0x938100, {op, 0x84, 0x01, 0x3F, 0xB0, 0xB1, 0x84, 0x37, 0x4F, 0xB0, 0x00});  // the dog alone
+        Vm vm(r.bytes);
+        MockHost host;
+        host.vm = &vm;
+        install_common_ops(vm, host);
+        const auto run = [&](std::uint32_t script, std::uint16_t dog_hp, const std::string& cast) {
+            host.log.clear();
+            vm.w16(kDogHp, dog_hp);
+            vm.w16(kVarsA + 6u, 0);
+            vm.spawn(script);
+            vm.tick();
+            check(vm.error.empty(), "no error: " + vm.error);
+            check(host.log == std::vector<std::string>{cast},
+                  evermore::format("${:02X}, dog with {} HP: {}", op, dog_hp, cast));
+        };
+        run(0, 50, "cast 3F01 28 200: 4F37 4E89");
+        check(vm.r16(kVarsA + 6u) == 9, "the script goes on behind the list");
+        run(0, 0, op == 0xAC ? "cast 3F01 28 200: 4E89" : "cast 3F01 28 200: 4F37 4E89");
+        check(vm.r16(kVarsA + 6u) == 9, "the script goes on behind the list");
+        run(0x100, 0, op == 0xAC ? "cast 3F01 0 1:" : "cast 3F01 0 1: 4F37");
+    }
+}
+
+// More targets than a spell slot holds: the original writes into the next slot, the engine stops the script.
+EVERMORE_TEST(script_cast_spell_long_list) {
+    MiniRom r;
+    r.put(0x938000, {0x9E, 0xB1, 0xB0, 0xB1, 0xB1, 0xB1, 0xB1, 0xB1, 0xB1, 0xB1, 0xB1, 0xB1, 0xB0, 0x00});        // 8
+    r.put(0x938100, {0x9E, 0xB1, 0xB0, 0xB1, 0xB1, 0xB1, 0xB1, 0xB1, 0xB1, 0xB1, 0xB1, 0xB1, 0xB1, 0xB0, 0x00});  // 9
+    Vm vm(r.bytes);
+    MockHost host;
+    host.vm = &vm;
+    install_common_ops(vm, host);
+    vm.spawn(0);
+    vm.tick();
+    check(vm.error.empty() && host.log.size() == 1, "eight targets fit: " + vm.error);
+    vm.spawn(0x100);
+    vm.tick();
+    check(!vm.error.empty() && host.log.size() == 1, "nine do not, nothing is cast");
 }
 
 EVERMORE_TEST(script_unhide_text) {
