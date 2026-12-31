@@ -61,9 +61,10 @@ void close_text_box(Vm& vm, ScriptHost& host);
 
 // Meldungen am unteren Bildrand (SHOW_TEXT_UNWIN2 $52): Warteschlange ab $0DFD (neun Einträge zu 3 Byte, Kopf $0B2F,
 // Ende $0B31), Restdauer in $0B2B. Das Original legt dort den aufgelösten Textzeiger ab ($8CD0F6), die Engine die
-// Text-ID (drittes Byte 0) oder, wie das Original, den Zeiger auf einen im WRAM gebauten Text (drittes Byte $7E).
+// Text-ID (drittes Byte 0) oder, wie das Original, den Zeiger auf einen im WRAM gebauten Text (drittes Byte $7E) oder
+// auf einen Namen in der ROM (drittes Byte $C5).
 inline constexpr std::uint16_t kMessageHead = 0x0B2F, kMessageTail = 0x0B31, kMessageQueue = 0x0DFD;
-inline constexpr std::uint32_t kBuiltMessage = 0x7E0000;
+inline constexpr std::uint32_t kBuiltMessage = 0x7E0000, kRomMessage = 0x800000;
 void append_message(evermore::span<std::uint8_t> mem, std::uint32_t entry);  // $8CC8E4
 void queue_message(Vm& vm, ScriptHost& host, std::uint16_t id);              // $52 ($8CDD87)
 void drop_messages(Vm& vm, ScriptHost& host);    // $5A ($8CC9A5): weg und angehalten (Bit 15)

@@ -5,6 +5,7 @@
 #include <utility>
 
 #include "script/memory.h"
+#include "text/language.h"
 #include "text/number.h"
 
 namespace evermore::script {
@@ -198,6 +199,13 @@ void show_current_message(Vm& vm, ScriptHost& host) {
 
 std::vector<std::uint8_t> message_text(const Vm& vm, std::uint32_t entry) {
     if (entry < kBuiltMessage) return vm.text(static_cast<int>(entry));
+    if (entry >= kRomMessage) {
+        constexpr std::size_t kLongest = 0x40;
+        std::vector<std::uint8_t> name;
+        for (std::uint32_t at = entry; name.size() < kLongest && vm.rom8(at) != 0; ++at) name.push_back(vm.rom8(at));
+        name.push_back(0);
+        return localized(std::move(name), entry);
+    }
     const auto from = vm.mem.begin() + u16(entry);
     std::vector<std::uint8_t> text(from, std::find(from, vm.mem.begin() + 0x10000, std::uint8_t{0}));
     text.push_back(0);
