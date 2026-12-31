@@ -452,13 +452,16 @@ void ScriptMap::finish_pass() {
     view.bg1_y = field_->layer_y[0];
     // The list has the figures as they are before the effect scripts: a new palette of theirs shows one pass later.
     const std::vector<Actor> figures = FieldActors::actors(vm_.mem);
+    const auto hud = FieldActors::hud_draws(vm_.mem);
     out_.apply_loader_output();
     std::vector<SpriteDraw> numbers = run_effect_scripts();  // particles and balls, then the damage numbers $90D800
     if (const auto color = tick_numbers(vm_.mem, actors_.rom(), numbers))
         actors_.queue_color(kNumberColorIndex, *color);
-    out_.figures().compose(vm_.mem, figures, view, Field::kAnimChangesPerTick - tile_changes, actors_.bolt_draws(),
-                           shot_sprites(), numbers);
-    message_pass();
+    message_pass([this, hud, figures, view, numbers = std::move(numbers), shots = shot_sprites(),
+                  tiles_left = Field::kAnimChangesPerTick - tile_changes] {
+        out_.figures().compose(hud, figures, view, tiles_left, actors_.bolt_draws(), shots, numbers);
+        search_paths();
+    });
 }
 // NOLINTEND(bugprone-unchecked-optional-access)
 
@@ -480,17 +483,17 @@ std::vector<ShotSprite> ScriptMap::shot_sprites() const {
     return all;
 }
 
-void ScriptMap::message_pass() {
-    // $8CC7F9; Aufbauen und Schließen warten ein Bild, danach geht der Durchlauf weiter.
+void ScriptMap::message_pass(std::function<void()> then) {
+    // $8CC7F9; Aufbauen und Schließen warten ein Bild, danach geht der Durchlauf mit der Anzeigeliste ($8096BA) weiter.
     const script::MessageStep step = script::step_messages(vm_);
-    if (step == script::MessageStep::None) return search_paths();
-    pass_rest_ = [this, step] {
+    if (step == script::MessageStep::None) return then();
+    pass_rest_ = [this, step, then = std::move(then)] {
         if (step == script::MessageStep::Show) {
             script::show_current_message(vm_, *this);
         } else {
             script::close_message_window(vm_, *this);
         }
-        search_paths();
+        then();
     };
 }
 

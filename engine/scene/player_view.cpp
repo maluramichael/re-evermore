@@ -150,6 +150,10 @@ HudFigure FieldActors::purse_coin(Bytes wram) {
     if (w(wram, script::kPurseShown) == 0 || coin == 0) return {};
     return {true, coin, kPurseCoinX, kPurseCoinY, 0x34};
 }
+std::array<HudFigure, 3> FieldActors::hud_draws(Bytes wram) {
+    const std::array<HudFigure, 2> party = hud_figures(wram);
+    return {purse_coin(wram), party[0], party[1]};
+}
 
 std::uint32_t FieldActors::coin_sprite(Bytes wram) {
     const std::size_t currency = wram[script::kCurrency] / 3u;

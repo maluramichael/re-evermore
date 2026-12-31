@@ -205,6 +205,8 @@ public:
     static std::array<HudFigure, 2> hud_figures(Bytes wram);
     // The coin beside the purse, while a script shows it.
     static HudFigure purse_coin(Bytes wram);
+    // Both together, in the order they are drawn.
+    static std::array<HudFigure, 3> hud_draws(Bytes wram);
     static std::uint32_t coin_sprite(Bytes wram);  // coin of the area's currency ($2348), 0 without one
 
 private:

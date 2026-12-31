@@ -95,8 +95,8 @@ void ScriptMap::standing_frame(evermore::span<const SpriteDraw> draws, bool comp
     ActorView view = FieldActors::view(vm_.mem);
     view.bg1_x = field_->layer_x[0];
     view.bg1_y = field_->layer_y[0];
-    out_.figures().compose(vm_.mem, FieldActors::actors(vm_.mem), view, Field::kAnimChangesPerTick, draws,
-                           {});  // ohne Geschosse
+    out_.figures().compose(FieldActors::hud_draws(vm_.mem), FieldActors::actors(vm_.mem), view,
+                           Field::kAnimChangesPerTick, draws, {});  // ohne Geschosse
 }
 
 // $8E8CA7: the selection starts at the figure that opened the ring. Without a free effect slot the ring goes on.

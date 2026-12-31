@@ -31,7 +31,8 @@ public:
     // Budget der Kachelanimation. shots: Geschosse und Bilder der Wirkungen stellt nur die Hauptschleife in die
     // Anzeigeliste ($90DBC1 aus $8EE469, $9198EE); im Ringmenü sind sie nicht zu sehen. numbers: die Schadenszahlen,
     // direkt gezeichnet nach der HUD-Figur und vor der Anzeigeliste ($90D800 aus $8EE46D).
-    void compose(evermore::span<const std::uint8_t> wram, evermore::span<const Actor> figures, const ActorView& view,
+    // hud: FieldActors::hud_draws, taken with the figures: before the effect scripts of the pass.
+    void compose(evermore::span<const HudFigure> hud, evermore::span<const Actor> figures, const ActorView& view,
                  int tiles_left, evermore::span<const SpriteDraw> effects = {},
                  evermore::span<const ShotSprite> shots = {}, evermore::span<const SpriteDraw> numbers = {});
     // Ein Durchgang eines Menübilds: nur diese Figuren, ohne HUD-Figur und Figuren der Karte.

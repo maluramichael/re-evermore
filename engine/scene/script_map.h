@@ -199,7 +199,7 @@ private:
     // Ein Bild einer Statusseite; false, wenn sie in diesem Bild aufs Feld zurückgekehrt ist.
     bool page_frame();
     void leave_page();
-    void message_pass();
+    void message_pass(std::function<void()> then);
     // Flug (script_map_flight.cpp): ein Durchlauf seiner Schleife und der Weg zurück.
     void flight_frame();
     void leave_flight();
