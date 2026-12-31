@@ -201,6 +201,12 @@ EVERMORE_TEST(app_options_engine_switch_values) {
     check(parse_options({L"-uiscale", L"3"}).ui_scale == 3 && parse_options({}).ui_scale == 1 &&
               !parse_options({L"-uiscale", L"5"}).error.empty() && !parse_options({L"-uiscale", L"0"}).error.empty(),
           "-uiscale accepts 1 to 4");
+    check(parse_options({L"-godmode", L"on"}).god_mode && !parse_options({}).god_mode &&
+              parse_options({L"-cheats", L"on"}).cheats && !parse_options({L"-cheats", L"off"}).cheats,
+          "-godmode and -cheats on and off");
+    check(parse_options({L"-godmode", L"yes"}).error == L"-godmode expects on or off" &&
+              parse_options({L"-cheats", L"1"}).error == L"-cheats expects on or off",
+          "-godmode and -cheats name themselves in the error");
 }
 
 EVERMORE_TEST(app_starts_invisible_and_quits) {
