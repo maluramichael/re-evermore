@@ -1,7 +1,7 @@
-// Der Autopilot spielt den Slice in einem Lauf vom Einschalten an, nur mit Controller-Tasten (engine/autopilot,
-// tests/playthrough/*.route, docs/durchspielen.md). Rot, wenn er nicht ankommt, eine Skript-VM anhält oder die Engine
-// einen Zweig ohne Nachbau meldet. EVERMORE_PLAY_SHOTS: Ordner für die Bilder der Wegmarken (sonst .local/bin/
-// autopilot), EVERMORE_PLAY_TO: nur die ersten so vielen Abschnitte.
+// The autopilot plays the slice from power-on in one run using only controller buttons (engine/autopilot,
+// tests/playthrough/*.route, docs/durchspielen.md). The test fails if the route falls short, a script VM halts or the
+// engine reports an unimplemented branch. EVERMORE_PLAY_SHOTS sets the waypoint image folder (defaults to .local/bin/
+// autopilot). EVERMORE_PLAY_TO limits the run to the given number of sections.
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
@@ -89,7 +89,7 @@ EVERMORE_TEST(autopilot_route_refuses_bad_lines) {
                             "fight from 192 164 until song 40",
                             "fight from 192 164 b until song 40",
                             "fight from 192 up until song 40"})
-        check(!autopilot::parse_section("t", bad, error), std::string("abgelehnt: ") + bad);
+        check(!autopilot::parse_section("t", bad, error), std::string("rejected: ") + bad);
 }
 
 EVERMORE_TEST(autopilot_route_heal_avoid_cross) {
@@ -119,20 +119,20 @@ EVERMORE_TEST(autopilot_route_lines) {
     std::string error;
     const auto good = autopilot::parse_section(
         "t", "# Kommentar\nwalk 520 215 y limit=900\npress b until song 61  # Text\nexpect word 2865 2\n", error);
-    check(good && good->goals.size() == 3, "drei Ziele aus vier Zeilen: " + error);
+    check(good && good->goals.size() == 3, "three targets from four lines: " + error);
     if (!good || good->goals.size() != 3) return;
     const autopilot::Goal& walk = good->goals[0];
-    check(walk.x == 520 && walk.y == 215 && !walk.x_first && walk.limit == 900, "walk mit Achse und Zeitgrenze");
+    check(walk.x == 520 && walk.y == 215 && !walk.x_first && walk.limit == 900, "walk with an axis and a time limit");
     check(good->goals[1].condition.value == 61 && good->goals[1].limit == autopilot::kDefaultLimit,
-          "press mit Bedingung, ohne limit die Vorgabe");
-    check(good->goals[2].condition.address == 0x2865, "word mit Adresse hexadezimal");
+          "press with a condition and the default if limit is omitted");
+    check(good->goals[2].condition.address == 0x2865, "word with a hexadecimal address");
     const auto exit = autopilot::parse_section("t", "walk 776 90 until map 92 limit=900\n", error);
     check(exit && exit->goals.size() == 1 && exit->goals[0].until && exit->goals[0].condition.value == 92,
-          "walk mit until: die Bedingung beendet das Laufen: " + error);
+          "walk with until stops when the condition is met: " + error);
     const auto branch = autopilot::parse_section("t", "only map 81\nfight until no-enemies\n", error);
     check(branch && branch->goals.size() == 2 && branch->goals[0].verb == autopilot::Verb::Only &&
               branch->goals[1].condition.kind == autopilot::Condition::Kind::NoEnemies,
-          "only verzweigt, no-enemies ist eine Bedingung: " + error);
+          "only branches, no-enemies is a condition: " + error);
     const auto choice = autopilot::parse_section("t", "press b until choice\n", error);
     check(choice && choice->goals[0].condition.kind == autopilot::Condition::Kind::Choice,
           "choice is a condition: " + error);
@@ -143,13 +143,13 @@ EVERMORE_TEST(autopilot_route_lines) {
           "trade and use name an item of the inventory, talk a figure: " + error);
     const auto gaps = autopilot::parse_section("t", "# warum\ngap Steuerung nach Typ ($8FCB75)\n", error);
     check(gaps && gaps->goals.empty() && gaps->known_gaps == std::vector<std::string>{"Steuerung nach Typ ($8FCB75)"},
-          "gap ist eine bekannte Lücke mit wortgleicher Meldung, kein Ziel");
+          "gap records a known gap with the exact message and creates no target");
     error.clear();
     const auto route = autopilot::load_route(route_folder(), error);
-    check(route && route->size() >= 6, "die Route des Slice ist lesbar: " + error);
+    check(route && route->size() >= 6, "the slice route can be parsed: " + error);
 }
 
-// Gegenprobe: ein Ziel, das nie eintritt, macht den Lauf rot und endet an seiner Zeitgrenze.
+// A target that never occurs makes the run fail at its time limit.
 EVERMORE_TEST_DATA(autopilot_gives_up_at_the_frame_limit) {
     const auto data = test::game_data(rom_dir);
     if (!data) return skip("keine Europa-ROM unter " + rom_dir);
@@ -158,7 +158,7 @@ EVERMORE_TEST_DATA(autopilot_gives_up_at_the_frame_limit) {
     {
         FILE* f = nullptr;
         if (_wfopen_s(&f, (folder / L"01_nie.route").c_str(), L"wb") != 0 || !f)
-            return check(false, "Route der Gegenprobe schreiben");
+            return check(false, "write the route for the failure case");
         std::fputs("wait map 126 limit=300\n", f);
         std::fclose(f);
     }
@@ -166,13 +166,13 @@ EVERMORE_TEST_DATA(autopilot_gives_up_at_the_frame_limit) {
     o.route = folder;
     const autopilot::Result r = autopilot::play(*data, o);
     check(!r.arrived() && r.frames == 300 && r.failure.find("300") != std::string::npos,
-          evermore::format("nicht angekommen nach {} Bildern: {}", r.frames, r.failure));
-    check(!r.state.empty(), "mit Angaben zur Stelle");
+          evermore::format("failed to reach the goal after {} frames: {}", r.frames, r.failure));
+    check(!r.state.empty(), "includes the location");
 }
 
-// Das Schaufenster, nur versteckt: Fenster ohne Fokus auf der Kachel, nicht dauerhaft oben, kein Hintergrundmodus
-// nötig, jeder Schritt gezeichnet. Ohne Zeitgrenze in Sekunden: unter Last wird das Zeichnen langsam, die Route
-// begrenzt den Lauf in Bildern.
+// Hidden showcase: a window on the tile without focus or always-on-top, no background mode needed, every step drawn.
+// Under load rendering slows down, so the route limits the run in frames
+// instead of seconds.
 EVERMORE_TEST_DATA(autopilot_showcase_hidden) {
     const auto data = test::game_data(rom_dir);
     if (!data) return skip("keine Europa-ROM unter " + rom_dir);
@@ -191,59 +191,59 @@ EVERMORE_TEST_DATA(autopilot_showcase_hidden) {
         const LONG_PTR style = GetWindowLongPtrW(window, GWL_EXSTYLE);
         RECT r{};
         GetWindowRect(window, &r);
-        check((style & WS_EX_NOACTIVATE) != 0 && (style & WS_EX_TOPMOST) == 0, "ohne Fokus, nicht dauerhaft oben");
-        check(!IsWindowVisible(window) && GetForegroundWindow() != window, "im Test versteckt");
+        check((style & WS_EX_NOACTIVATE) != 0 && (style & WS_EX_TOPMOST) == 0, "no focus or always-on-top");
+        check(!IsWindowVisible(window) && GetForegroundWindow() != window, "hidden during the test");
         check(r.left == 40 && r.top == 50 && r.right - r.left == 640 && r.bottom - r.top == 560,
-              "Außenmaß genau auf der Kachel");
+              "outer bounds match the tile exactly");
 #else
-        (void)window;  // Fensterstile und Außenmaß prüft nur der Windows-Lauf
+        (void)window;  // Only the Windows run checks the window styles and outer bounds.
 #endif
     };
     const autopilot::Result r = autopilot::showcase(*data, o, watch);
-    check(seen && r.arrived() && r.frames > 2000, evermore::format("erster Abschnitt gezeigt: {} Bilder", r.frames));
+    check(seen && r.arrived() && r.frames > 2000, evermore::format("first section displayed: {} frames", r.frames));
     check(autopilot::step_caption(7, 2) == "Schritt S7, Hilfen: 2" && autopilot::end_caption(r) == "fertig, Hilfen: 0",
-          "Einblendung: Schritt und Hilfen, am Ende fertig");
+          "overlay shows the step and assists, then completion");
     autopilot::ShowcaseOptions end;
-    check(autopilot::lingering(end, 9.9) && !autopilot::lingering(end, 10.1), "Schlussbild rund 10 s, dann Ende");
+    check(autopilot::lingering(end, 9.9) && !autopilot::lingering(end, 10.1), "final frame for about 10 s, then exit");
     end.hold = true;
-    check(autopilot::lingering(end, 3600), "-showcase-hold: offen bis zum Schließen");
+    check(autopilot::lingering(end, 3600), "-showcase-hold: stays open until closed");
     end.visible = false;
-    check(!autopilot::lingering(end, 10.1), "versteckt hält nichts offen");
+    check(!autopilot::lingering(end, 10.1), "hidden windows do not stay open");
     autopilot::ShowcaseOptions film;
     check(autopilot::showcase_frame_seconds(60, film, false) == 1.0 / 60 &&
               autopilot::showcase_frame_seconds(60, film, true) == 1.0 / (60 * autopilot::kShowcaseFilmSpeed),
-          "Filme im Zeitraffer, das Spiel im Originaltempo");
+          "movies fast-forward, gameplay runs at original speed");
     using autopilot::showcase_speed_step;
     int speed = 1;
     std::string steps;
     for (int i = 0; i < 9; ++i, speed = showcase_speed_step(speed, 1)) steps += autopilot::speed_caption(speed) + " ";
     check(steps == "1x 2x 4x 8x 16x 32x 64x 128x max " && showcase_speed_step(speed, 1) == speed,
-          "+ verdoppelt bis 128x, dann max: " + steps);
-    check(showcase_speed_step(speed, -1) == 128 && showcase_speed_step(1, -1) == 1, "- halbiert, nie unter 1x");
+          "+ doubles up to 128x, then max: " + steps);
+    check(showcase_speed_step(speed, -1) == 128 && showcase_speed_step(1, -1) == 1, "- halves speed down to 1x");
     using autopilot::showcase_present_gap;
     check(showcase_present_gap(0.001) == 0.007 && showcase_present_gap(0.012) == 0.024 &&
               showcase_present_gap(1.0) == 0.25,
-          "Pause nach dem Zeichnen: doppelte Zeichendauer, 7 ms bis 0,25 s");
+          "pause after rendering: twice the render time, 7 ms to 0.25 s");
     film.speed = autopilot::kShowcaseUnlocked;
-    check(autopilot::showcase_frame_seconds(60, film, false) == 0.0, "max: ohne Warten");
+    check(autopilot::showcase_frame_seconds(60, film, false) == 0.0, "max: no wait");
     film.speed = 1;
     film.sound = true;
-    check(autopilot::showcase_frame_seconds(60, film, true) == 1.0 / 60, "mit Ton kein Zeitraffer im Film");
+    check(autopilot::showcase_frame_seconds(60, film, true) == 1.0 / 60, "movies run at normal speed with audio");
 }
 
 EVERMORE_TEST(recorded_picture_fills_16_by_9) {
     const Image wide = autopilot::record_picture(Image(kWide16By9, kSnesHeight, 0xFF808080u), "S1");
-    check(wide.width == kWide16By9 && wide.height == kSnesHeight, "Videobild 398x224");
-    check(wide.at(0, 100) == 0xFF808080u && wide.at(kWide16By9 - 1, 100) == 0xFF808080u, "Breitbild ohne Rand");
-    check(wide.at(kWide16By9 - 1, 0) != 0xFF808080u, "Einblendung oben rechts");
+    check(wide.width == kWide16By9 && wide.height == kSnesHeight, "video frame 398x224");
+    check(wide.at(0, 100) == 0xFF808080u && wide.at(kWide16By9 - 1, 100) == 0xFF808080u, "widescreen without borders");
+    check(wide.at(kWide16By9 - 1, 0) != 0xFF808080u, "overlay in the upper right");
     const Image narrow = autopilot::record_picture(Image(kSnesWidth, kSnesHeight, 0xFF808080u), "S1");
     check(narrow.at(71, 100) == 0xFF808080u && narrow.at(71 + kSnesWidth - 1, 100) == 0xFF808080u,
-          "schmales Bild mittig, unverzerrt");
+          "narrow frame centered without distortion");
     check(narrow.at(70, 100) == 0xFF404040u && narrow.at(71 + kSnesWidth, 100) == 0xFF404040u,
-          "daneben der abgedunkelte unscharfe Rand");
+          "darkened, blurred border beside it");
 }
 
-// Aufnahme des ersten Abschnitts (Einschalten bis Titel): ein Video mit Bild und Ton, keine Reste daneben.
+// Capture of the first section (power-on to title) produces a video with picture and sound and no leftover files.
 EVERMORE_TEST_DATA(autopilot_records_a_video) {
     const auto data = test::game_data(rom_dir);
     if (!data) return skip("keine Europa-ROM unter " + rom_dir);
@@ -254,16 +254,16 @@ EVERMORE_TEST_DATA(autopilot_records_a_video) {
     const std::filesystem::path file = std::filesystem::path(test::exe_dir()) / L"record-test.mp4";
     const autopilot::Result r = autopilot::record(*data, o, file, {kWide16By9, WideHud::Edges, 1});
     if (r.failure.find("does not start") != std::string::npos) return skip("ffmpeg fehlt im Suchpfad");
-    check(r.arrived(), "die Aufnahme kommt an: " + r.failure);
-    check(std::ifstream(file, std::ios::binary | std::ios::ate).tellg() > 10000, "das Video liegt da");
+    check(r.arrived(), "recording completes: " + r.failure);
+    check(std::ifstream(file, std::ios::binary | std::ios::ate).tellg() > 10000, "the video exists");
     std::error_code ec;
     check(!std::filesystem::exists(file.wstring() + L".audio.s16le") &&
               !std::filesystem::exists(file.wstring() + L".video.mkv"),
-          "Zwischendateien sind weg");
+          "temporary files are gone");
     std::filesystem::remove(file, ec);
 }
 
-// Deutsch, zwei Bilder später gestartet: Targeting öffnet im Ringmenü nicht, weil kein Gegner im Bild steht (#3884).
+// German, started two frames later: targeting does not open in the ring menu because no enemy is on screen (#3884).
 EVERMORE_TEST_DATA(autopilot_waits_for_a_target_in_the_ring) {
     const auto data = test::game_data(rom_dir);
     if (!data) return skip("keine Europa-ROM unter " + rom_dir);
@@ -285,7 +285,7 @@ EVERMORE_TEST_DATA(autopilot_waits_for_a_target_in_the_ring) {
     const autopilot::Result r = autopilot::play(*data, o);
     select_text_language(languages, "");
     if (languages.empty()) return skip("keine deutsche ROM neben der europäischen");
-    check(r.arrived(), "bis zum Ende des ersten Kampfs: " + r.failure);
+    check(r.arrived(), "reaches the end of the first fight: " + r.failure);
 }
 
 EVERMORE_TEST_DATA(autopilot_plays_the_slice) {
@@ -293,7 +293,7 @@ EVERMORE_TEST_DATA(autopilot_plays_the_slice) {
     if (!data) return skip("keine Europa-ROM unter " + rom_dir);
     std::vector<std::string> pictures;
     autopilot::Options o = options(pictures);
-    // Ein Schnappschuss (Slots, F5/F10) am Ziel: die Karte spielt ihre Eingaben samt der Kartenwechsel nach.
+    // A snapshot (slots, F5/F10) at the goal replays the route's inputs, including map transitions.
     bool snapshot_equal = false;
     o.finished = [&snapshot_equal](const game::Game& game, const autopilot::Result&) {
         const game::Scene& now = game.flow().scene();
@@ -306,15 +306,16 @@ EVERMORE_TEST_DATA(autopilot_plays_the_slice) {
                          copy->ppu().oam == now.ppu().oam;
     };
     const autopilot::Result r = autopilot::play(*data, o);
-    if (o.last_section == 0) check(snapshot_equal, "ein Schnappschuss am Ziel zeigt dasselbe Bild");
+    if (o.last_section == 0) check(snapshot_equal, "a snapshot at the goal shows the same frame");
     std::printf("     %lld Bilder in %.1f s, god_mode hat %d Mal den Tod verhindert, %zu Bilder in %s\n", r.frames,
                 r.seconds, r.spared, pictures.size(), picture_folder().string().c_str());
     for (const std::string& gap : r.gaps) std::printf("     ohne Nachbau: %s\n", gap.c_str());
     for (const std::string& gap : r.known) std::printf("     bekannte Lücke: %s\n", gap.c_str());
     for (const std::string& gap : r.stale) std::printf("     nicht mehr gemeldet: %s\n", gap.c_str());
-    check(r.arrived(), "der Autopilot kommt an" + (r.arrived() ? std::string() : ": " + r.failure + "\n" + r.state));
-    check(r.gaps.empty(), evermore::format("kein neuer Zweig ohne Nachbau auf dem Weg ({} gemeldet)", r.gaps.size()));
-    check(r.stale.empty(), "jede bekannte Lücke der Route kommt noch vor");
+    check(r.arrived(),
+          "the autopilot reaches the goal" + (r.arrived() ? std::string() : ": " + r.failure + "\n" + r.state));
+    check(r.gaps.empty(), evermore::format("no new unimplemented branch on the route ({} reported)", r.gaps.size()));
+    check(r.stale.empty(), "every known gap in the route still occurs");
     // The fight against Thraxx costs more hit points than the items of the way give back.
     for (const auto& [section, helps] : r.helped)
         check(section == "13_thraxx",
@@ -322,8 +323,8 @@ EVERMORE_TEST_DATA(autopilot_plays_the_slice) {
     if (o.last_section != 0) skip("EVERMORE_PLAY_TO: Schnappschuss am Ziel nur beim ganzen Lauf geprüft");
 }
 
-// Nahkampf (fight ohne Bazooka): im Hinterhalt der Raptoren weicht der Junge aus, schlägt bei voller Leiste und
-// überlebt. Ohne Hilfe, god_mode greift dort nicht.
+// Melee (fight without Bazooka): in the raptor ambush the boy dodges, attacks with a full gauge
+// and survives unaided. god_mode does not apply there.
 EVERMORE_TEST_DATA(autopilot_melee_beats_the_raptors) {
     const auto data = test::game_data(rom_dir);
     if (!data) return skip("keine Europa-ROM unter " + rom_dir);
@@ -340,12 +341,12 @@ EVERMORE_TEST_DATA(autopilot_melee_beats_the_raptors) {
     o.route = folder;
     o.god_mode = true;
     const autopilot::Result r = autopilot::play(*data, o);
-    check(r.arrived(), "der Junge steht am Ende noch im Dschungel: " + r.failure);
+    check(r.arrived(), "the boy is still in the jungle at the end: " + r.failure);
 }
 
 namespace {
 
-// Erfundene Karte: 200 x 200 Pixel, eine Wand bei x = 100 von y = 0 bis 150 mit Lücke darunter.
+// Synthetic map: 200 x 200 pixels, a wall at x = 100 from y = 0 to 150 with a gap below it.
 bool wall_map_free(int x, int y) {
     return x < 96 || x >= 104 || y >= 150;
 }
@@ -355,10 +356,10 @@ bool wall_map_free(int x, int y) {
 EVERMORE_TEST(autopilot_pathfinding_goes_around_a_wall) {
     const autopilot::Area area{0, 0, 200, 200};
     const auto path = autopilot::find_path(wall_map_free, {20, 20}, {180, 20}, {8, area});
-    check(path.has_value(), "ein Weg um die Wand existiert");
+    check(path.has_value(), "a path around the wall exists");
     if (!path) return;
-    check(path->back() == autopilot::Point{180, 20}, "der Weg endet genau auf dem Ziel");
-    check(path->size() <= 4, "wenige Ecken statt einer Treppe: " + std::to_string(path->size()));
+    check(path->back() == autopilot::Point{180, 20}, "the path ends exactly at the goal");
+    check(path->size() <= 4, "the path has few turns: " + std::to_string(path->size()));
     autopilot::Point at{20, 20};
     bool axes = true, clear = true;
     for (const autopilot::Point p : *path) {
@@ -367,10 +368,10 @@ EVERMORE_TEST(autopilot_pathfinding_goes_around_a_wall) {
             clear = clear && wall_map_free(at.x + (p.x - at.x) * t / 20, at.y + (p.y - at.y) * t / 20);
         at = p;
     }
-    check(axes, "jede Teilstrecke läuft auf einer Achse");
-    check(clear, "keine Teilstrecke trifft die Wand");
+    check(axes, "each segment runs along one axis");
+    check(clear, "no segment hits the wall");
     check(!autopilot::find_path([](int x, int) { return x < 96 || x >= 104; }, {20, 20}, {180, 20}, {8, area}),
-          "ganz zugemauert: kein Weg");
+          "a solid wall leaves no path");
     // A door one pixel wide at x = 53, off the lattice of 8 that starts at 20.
     const auto door = [](int x, int y) { return y >= 100 || (x == 53 && y >= 84); };
     const auto inside = autopilot::find_path(door, {20, 120}, {53, 84}, {8, area});
@@ -378,24 +379,24 @@ EVERMORE_TEST(autopilot_pathfinding_goes_around_a_wall) {
               (*inside)[inside->size() - 2].x == 53,
           "a door narrower than the lattice is entered in its line");
     const auto here = autopilot::find_path(wall_map_free, {20, 20}, {20, 20}, {8, area});
-    check(here && here->empty(), "schon am Ziel: leerer Weg");
+    check(here && here->empty(), "already at the goal: empty path");
 }
 
 EVERMORE_TEST(autopilot_route_goto_and_points) {
     std::string error;
     const auto s =
         autopilot::parse_section("t", "point huette 300 120\ngoto huette limit=900\ngoto 10 20 until map 5\n", error);
-    check(s && s->goals.size() == 2, "point ist keine Zeile des Laufs: " + error);
+    check(s && s->goals.size() == 2, "point is not a route step: " + error);
     if (!s || s->goals.size() != 2) return;
     check(s->goals[0].verb == autopilot::Verb::Goto && s->goals[0].x == 300 && s->goals[0].y == 120 &&
               s->goals[0].limit == 900,
-          "goto mit Wegpunkt");
-    check(s->goals[1].x == 10 && s->goals[1].until && s->goals[1].condition.value == 5, "goto mit Zahlen und until");
+          "goto with a waypoint");
+    check(s->goals[1].x == 10 && s->goals[1].until && s->goals[1].condition.value == 5, "goto with numbers and until");
     const auto exits = autopilot::parse_section("t", "goto exit 2 until map 92\ngoto object 0\n", error);
     check(exits && exits->goals.size() == 2 && exits->goals[0].trigger == 2 && !exits->goals[0].object &&
               exits->goals[1].trigger == 0 && exits->goals[1].object,
-          "goto exit und goto object nennen einen Auslöser der Karte: " + error);
+          "goto exit and goto object name a map trigger: " + error);
     for (const char* bad : {"goto", "goto nirgends", "goto 1", "point a 1", "goto 1 2 map 5", "goto exit",
                             "goto exit x", "goto object -1", "goto figure 30"})
-        check(!autopilot::parse_section("t", bad, error), std::string("abgelehnt: ") + bad);
+        check(!autopilot::parse_section("t", bad, error), std::string("rejected: ") + bad);
 }
