@@ -1,7 +1,7 @@
-// Menü der Plätze, Plätze als Datei mit Vorschaubild, verteiltes Nachspielen und Geschwindigkeitsstufen
-// (engine/debug/slot_menu.h, engine/game/dev_slots.h, engine/game/replay.h). Die Fälle ohne Spieldaten laufen mit einer
-// Zählszene statt einer echten Szene; Dateien entstehen nur in eigenen Ordnern neben dem Testprogramm (.local/bin im
-// Arbeitsbaum), nie im gemeinsamen Temp-Ordner. Tasten kommen als Tastenzustand (FakeKeys), nie von der Tastatur.
+// Slot menu, slot files with previews, replay in batches and speed levels
+// (engine/debug/slot_menu.h, engine/game/dev_slots.h, engine/game/replay.h). Tests without game data use a counting
+// scene. Files go into dedicated folders beside the test program (.local/bin in the
+// worktree), outside the shared temp folder. FakeKeys supplies key states without using the keyboard.
 #include "os_compat.h"
 
 #include <algorithm>
@@ -39,13 +39,13 @@ using evermore::test::tap;
 
 namespace {
 
-// Szene ohne Daten: zählt Bilder und mischt jede Eingabe in eine Prüfsumme (Reihenfolge zählt).
+// Data-free scene: counts frames and mixes each input into a checksum that depends on their order.
 class CountScene final : public Scene {
 public:
     std::uint64_t sum = 0;
     int count = 1;
     SceneKind kind() const override { return SceneKind::Field; }
-    const char* name() const override { return "LOAD CONFIRM"; }  // längster Szenenname des Ablaufs
+    const char* name() const override { return "LOAD CONFIRM"; }  // longest scene name in the flow
     int frame() const override { return count; }
     void step(std::uint16_t b) override {
         ++count;
@@ -61,15 +61,15 @@ private:
     PpuState ppu_;
 };
 
-// ROM-Kennungen der Tests (sonst SHA1 der geladenen ROM).
+// Test ROM IDs stand in for the SHA1 of the loaded ROM.
 constexpr char kRomA[] = "rom-a";
 constexpr char kRomB[] = "rom-b";
 
 Snapshot snapshot_of(const CountScene& s, std::vector<std::uint16_t> inputs) {
     return {s.clone(), s.clone(), std::move(inputs), 0};
-}  // NOLINT(clang-analyzer-cplusplus.NewDeleteLeaks): unique_ptr besitzt
+}  // NOLINT(clang-analyzer-cplusplus.NewDeleteLeaks): unique_ptr owns the allocation
 
-// Eigener Ordner neben dem Testprogramm, vorher leer.
+// Dedicated folder beside the test program, empty at the start.
 std::filesystem::path own_dir(const std::string& name) {
     const auto dir = std::filesystem::path(evermore::test::exe_dir()) /
                      ("test-" + name + "-" + std::to_string(GetCurrentProcessId()));
@@ -88,7 +88,7 @@ std::vector<std::uint16_t> some_inputs(std::size_t n) {
     return v;
 }
 
-// Entwicklertasten ohne Fenster: eine Taste drücken und im nächsten Durchlauf loslassen.
+// Developer keys without a window: hold a key and release it on the next pass.
 struct KeyPresser {
     debug::DebugInput in;
     debug::DebugState st;
@@ -102,7 +102,7 @@ struct KeyPresser {
     }
 };
 
-// Kartenszene wie -room 49 mit Plätzen im Ordner dir; Nachspielen ein Logikbild je Durchlauf.
+// A map scene like -room 49 with slots in dir, replaying one logic frame per pass.
 GameSetup field_setup(const std::filesystem::path& dir) {
     GameSetup setup;
     setup.devstate_dir = dir;
@@ -117,7 +117,7 @@ std::unique_ptr<Game> field_game(const GameData& data, const GameSetup& setup) {
                                   setup);
 }
 
-// n Bilder rechts und runter rollen.
+// scroll right and down for n frames
 void walk(Game& game, FakeKeys& k, int n) {
     k.down[VK_RIGHT] = k.down[VK_DOWN] = true;
     for (int i = 0; i < n; ++i) game.update(k.query(), 1);
@@ -152,55 +152,55 @@ EVERMORE_TEST(game_slot_menu_keys) {
     FakeKeys& k = kp.k;
     const auto press = [&kp](int vk) { return kp.press(vk); };
     check(press(VK_F9).load && !press(VK_F5).load && press(VK_F5).save && !press(VK_F5).load,
-          "ohne Menü: F9 lädt, F5 sichert");
+          "with the menu closed: F9 loads, F5 saves");
     press(VK_ESCAPE);
-    check(st.menu, "Esc öffnet das Menü");
+    check(st.menu, "Esc opens the menu");
     press('P');
     press(VK_F2);
-    check(!st.paused && st.hidden_layers == 0, "im Menü wirken P und F2 nicht");
-    check(press(VK_UP).save == false && st.slot == debug::kDevSlots, "hoch von Platz 1: Platz 9 (rundum)");
+    check(!st.paused && st.hidden_layers == 0, "P and F2 do nothing in the menu");
+    check(press(VK_UP).save == false && st.slot == debug::kDevSlots, "up from slot 1 wraps to slot 9");
     press(VK_DOWN);
-    check(st.slot == 1, "runter von Platz 9: Platz 1");
+    check(st.slot == 1, "down from slot 9 reaches slot 1");
     press(VK_DOWN);
     press(VK_DOWN);
-    check(st.slot == 3, "zweimal runter: Platz 3");
+    check(st.slot == 3, "down twice reaches slot 3");
     press('7');
-    check(st.slot == 7, "7 wählt Platz 7");
-    check(press('S').save && press(VK_F5).save, "S und F5 sichern im Menü");
-    check(press(VK_DELETE).remove && st.menu, "Entf löscht, das Menü bleibt offen");
+    check(st.slot == 7, "7 selects slot 7");
+    check(press('S').save && press(VK_F5).save, "S and F5 save in the menu");
+    check(press(VK_DELETE).remove && st.menu, "Delete clears the slot and leaves the menu open");
     const auto load = press(VK_RETURN);
-    check(load.load && load.menu_closed && !st.menu, "Enter lädt und schließt das Menü");
+    check(load.load && load.menu_closed && !st.menu, "Enter loads and closes the menu");
     press(VK_ESCAPE);
     const auto closed = press(VK_ESCAPE);
-    check(!st.menu && closed.menu_closed && !closed.load, "Esc schließt das Menü ohne zu laden");
-    // Eine Taste, die beim Öffnen schon unten ist, löst im Menü nichts aus (Flanken laufen in jedem Modus mit).
+    check(!st.menu && closed.menu_closed && !closed.load, "Esc closes the menu without loading");
+    // A key already held when the menu opens does nothing there because key edges are tracked in every mode.
     k.down[VK_RETURN] = true;
     in.update(k.query(), st);
     press(VK_ESCAPE);
-    check(st.menu && !in.update(k.query(), st).load, "Enter gehalten beim Öffnen: kein Laden");
+    check(st.menu && !in.update(k.query(), st).load, "Enter held while opening does not load");
     k.down[VK_RETURN] = false;
     press(VK_ESCAPE);
-    check(!st.menu, "Esc schließt wieder");
+    check(!st.menu, "Esc closes the menu again");
 }
 
 EVERMORE_TEST(game_debug_keys_loading_and_speed) {
     KeyPresser kp;
     debug::DebugState& st = kp.st;
     const auto press = [&kp](int vk) { return kp.press(vk); };
-    // Beim Nachspielen wirkt nur Esc (Abbruch).
+    // Only Esc has an effect during replay and cancels it.
     st.loading = true;
     check(!press(VK_F5).save && !press(VK_F10).load && press(VK_ESCAPE).cancel && !st.menu,
-          "beim Laden: F5 und F10 nichts, Esc bricht ab");
+          "while loading: F5 and F10 do nothing, Esc cancels");
     st.loading = false;
-    // Geschwindigkeit mit + und - (auch Ziffernblock), Stufe bleibt an den Enden stehen.
+    // Speed changes with + and - (including the keypad) and clamps at either end.
     press(VK_OEM_PLUS);
     press(VK_ADD);
-    check(st.speed == 4, "zweimal +: 4x");
+    check(st.speed == 4, "+ twice: 4x");
     for (int i = 0; i < 5; ++i) press(VK_OEM_PLUS);
-    check(st.speed == 16, "oben bleibt es bei 16x");
+    check(st.speed == 16, "stays at the upper limit of 16x");
     press(VK_OEM_MINUS);
     press(VK_SUBTRACT);
-    check(st.speed == 4, "zweimal -: 4x");
+    check(st.speed == 4, "- twice: 4x");
 }
 
 EVERMORE_TEST(game_dev_slots_store) {
@@ -211,36 +211,36 @@ EVERMORE_TEST(game_dev_slots_store) {
     const DevStateMeta meta{scene.name(), 70, scene.frame(), 50, "2026-12-06 14:03:12"};
     {
         DevSlots slots(dir, "room 49", kRomA);
-        check(!slots.at(2).used() && slot_label(2, slots.at(2)) == "2 EMPTY", "leerer Platz: \"2 EMPTY\"");
+        check(!slots.at(2).used() && slot_label(2, slots.at(2)) == "2 EMPTY", "empty slot: \"2 EMPTY\"");
         check(slots.save(2, snapshot_of(scene, inputs), meta, Image(128, 112, 0xFF336699u)) == SlotSave::Saved,
-              "Platz 2 gesichert");
+              "slot 2 saved");
         const SlotRecord& r = slots.at(2);
-        check(r.memory && r.file && slots.loadable(2) && r.ticks == inputs.size(), "im Speicher und als Datei");
+        check(r.memory && r.file && slots.loadable(2) && r.ticks == inputs.size(), "both in memory and on disk");
         check(std::filesystem::exists(devstate_file(dir, 2)) && std::filesystem::exists(devstate_preview_file(dir, 2)),
-              "slot2.txt und slot2.bmp nebeneinander");
+              "slot2.txt and slot2.bmp side by side");
         std::vector<std::uint16_t> back;
-        check(slots.read_inputs(2, back) == SlotFile::Ok && back == inputs, "Eingaben aus der Datei gleich");
+        check(slots.read_inputs(2, back) == SlotFile::Ok && back == inputs, "inputs from the file match");
     }
     {
-        // Neustart des Programms: Kopf und Vorschaubild aus den Dateien, kein Schnappschuss im Speicher.
+        // After restarting, the header and preview come from the files because there is no snapshot in memory.
         DevSlots again(dir, "room 49", kRomA);
         const SlotRecord& r = again.at(2);
         check(r.file && !r.memory && again.loadable(2) && r.meta.scene == "LOAD CONFIRM" && r.meta.map == 70 &&
                   r.meta.frame == 501 && r.meta.logic_hz == 50 && r.ticks == inputs.size() && r.rom == kRomA,
-              "nach Neustart: Platz 2 aus der Datei mit Metadaten und ROM");
+              "after restarting: slot 2 read from file with metadata and ROM ID");
         check(r.preview.width == 128 && r.preview.height == 112 && r.preview.at(5, 5) == 0xFF336699u,
-              "Vorschaubild aus slot2.bmp");
+              "preview from slot2.bmp");
         const auto d = slot_details(r, "room 49", kRomA);
         check(d.size() == 4 && d[0] == "LOAD CONFIRM  MAP 70  FRAME 501" && d[1] == "TIME 0:10 (500 / 50 HZ)" &&
                   d[2] == "SAVED 2026-12-06 14:03:12" && d[3] == "FILE (LOAD REPLAYS)",
-              "Angaben im Menü: " + (d.empty() ? std::string() : d[0] + " | " + d[1]));
+              "menu details: " + (d.empty() ? std::string() : d[0] + " | " + d[1]));
         check(again.remove(2) == SlotErase::Erased && !again.at(2).used() &&
                   !std::filesystem::exists(devstate_file(dir, 2)) &&
                   !std::filesystem::exists(devstate_preview_file(dir, 2)),
-              "Entf: Speicher, Datei und Vorschaubild weg");
+              "Delete clears memory, file and preview");
         std::vector<std::uint16_t> back;
         check(again.remove(2) == SlotErase::Empty && again.read_inputs(2, back) == SlotFile::Missing,
-              "leerer Platz: nichts zu löschen");
+              "empty slot: nothing to delete");
     }
     std::error_code ec;
     std::filesystem::remove_all(dir, ec);
@@ -253,22 +253,22 @@ EVERMORE_TEST(game_dev_slots_other_start_broken_memory) {
     for (const auto b : inputs) scene.step(b);
     const DevStateMeta meta{scene.name(), 70, scene.frame(), 50, "2026-12-06 14:03:12"};
     {
-        // Platz eines anderen Starts oder einer anderen ROM: sichtbar, aber nicht ladbar; kaputte Datei: Broken.
+        // A slot from another start or ROM is visible but cannot load. A damaged file is marked Broken.
         DevSlots boot(dir, "boot", kRomA);
         boot.save(4, snapshot_of(scene, inputs), meta, Image());
         DevSlots room(dir, "room 49", kRomA);
         std::vector<std::uint16_t> back;
         check(room.at(4).used() && !room.loadable(4) && room.read_inputs(4, back) == SlotFile::OtherStart &&
                   slot_details(room.at(4), "room 49", kRomA).back() == "OTHER START: boot",
-              "Platz eines anderen Starts: gezeigt, nicht geladen");
+              "slot from another start: shown, cannot load");
         DevSlots other_rom(dir, "boot", kRomB);
         check(other_rom.at(4).used() && !other_rom.loadable(4) &&
                   other_rom.read_inputs(4, back) == SlotFile::OtherRom &&
                   slot_details(other_rom.at(4), "boot", kRomB).back() == "OTHER ROM: rom-a",
-              "Platz einer anderen ROM: gezeigt, nicht geladen");
+              "slot from another ROM: shown, cannot load");
         std::ofstream(devstate_file(dir, 5), std::ios::binary) << "re-evermore devstate 2\nstart room 49\nxyz\n";
         DevSlots broken(dir, "room 49", kRomA);
-        check(!broken.at(5).used() && broken.read_inputs(5, back) == SlotFile::Broken, "kaputte Datei: Broken");
+        check(!broken.at(5).used() && broken.read_inputs(5, back) == SlotFile::Broken, "damaged file: Broken");
     }
     DevSlots memory_only({}, "boot", kRomA);
     std::vector<std::uint16_t> back;
@@ -276,7 +276,7 @@ EVERMORE_TEST(game_dev_slots_other_start_broken_memory) {
               memory_only.at(1).memory && !memory_only.at(1).file &&
               memory_only.read_inputs(1, back) == SlotFile::Missing &&
               slot_details(memory_only.at(1), "boot", kRomA)[3] == "MEMORY ONLY",
-          "ohne Ordner: nur im Speicher");
+          "without a folder: in memory only");
     std::error_code ec;
     std::filesystem::remove_all(dir, ec);
 }
@@ -286,36 +286,37 @@ EVERMORE_TEST(game_dev_slots_failures) {
     CountScene scene;
     const DevStateMeta meta{scene.name(), 70, scene.frame(), 50, "2026-12-06 14:03:12"};
     DevSlots slots(dir, "boot", kRomA);
-    // Über der Obergrenze: weder Speicher noch Datei (ließe sich nicht wieder laden).
+    // An input count above the limit cannot be loaded back, so nothing is kept in memory or on disk.
     const std::vector<std::uint16_t> too_long(kMaxDevStateInputs + 1, 0);
     check(slots.save(1, snapshot_of(scene, too_long), meta, Image()) == SlotSave::TooLong && !slots.at(1).used() &&
               !std::filesystem::exists(devstate_file(dir, 1)),
-          "mehr als kMaxDevStateInputs: nicht gesichert");
-    // Platzdatei nicht schreibbar (ein Ordner sitzt auf der Nachbardatei): das alte Vorschaubild bleibt.
-    check(slots.save(3, snapshot_of(scene, {1, 2}), meta, Image(4, 4, 0xFFFF0000u)) == SlotSave::Saved, "Platz 3");
+          "more than kMaxDevStateInputs: no save");
+    // When the slot file cannot be written (a directory occupies the adjacent path), the old preview is retained.
+    check(slots.save(3, snapshot_of(scene, {1, 2}), meta, Image(4, 4, 0xFFFF0000u)) == SlotSave::Saved, "slot 3");
     std::filesystem::path tmp = devstate_file(dir, 3);
     tmp += ".tmp";
     std::filesystem::create_directories(tmp);
     Image bmp;
     check(slots.save(3, snapshot_of(scene, {3}), meta, Image(4, 4, 0xFF0000FFu)) == SlotSave::NoFile &&
               load_bmp(devstate_preview_file(dir, 3).wstring(), bmp) && bmp.at(0, 0) == 0xFFFF0000u,
-          "Datei nicht schreibbar: NoFile, das Vorschaubild der alten Datei bleibt");
+          "file cannot be written: NoFile, the previous preview stays");
     std::filesystem::remove(tmp);
-#ifdef _WIN32  // nur dort scheitert das Löschen einer offenen Datei; unter POSIX geht es und die Datei lebt weiter
-    // Löschen scheitert, solange die Datei offen ist (fopen teilt kein Löschen): der Platz bleibt belegt.
+#ifdef _WIN32  // Only Windows fails to delete an open file. POSIX unlinks it and keeps it alive while open.
+    // fopen does not share delete access, so deletion fails while the file is open and the slot stays occupied.
     FILE* open_file = nullptr;
     _wfopen_s(&open_file, devstate_file(dir, 3).c_str(), L"rb");
     const SlotErase blocked = slots.remove(3);
     if (open_file) std::fclose(open_file);
-    check(open_file && blocked == SlotErase::Failed && slots.at(3).used(), "Datei offen: nicht gelöscht, Platz belegt");
+    check(open_file && blocked == SlotErase::Failed && slots.at(3).used(),
+          "file open: deletion fails and slot stays occupied");
 #endif
-    check(slots.remove(3) == SlotErase::Erased && !slots.at(3).used(), "danach löschbar");
+    check(slots.remove(3) == SlotErase::Erased && !slots.at(3).used(), "deletion works after closing");
     std::error_code ec;
     std::filesystem::remove_all(dir, ec);
 }
 
 EVERMORE_TEST(game_replay_in_portions) {
-    // Am Stück und in Portionen nachgespielt ergibt dasselbe; jede Portion mindestens ein Schritt.
+    // Replaying in one go and in batches gives the same result. Each batch advances at least one step.
     const auto inputs = some_inputs(1000);
     CountScene whole;
     for (const auto b : inputs) whole.step(b);
@@ -336,34 +337,36 @@ EVERMORE_TEST(game_replay_in_portions) {
         rising = rising && r.percent() >= last_percent;
         last_percent = r.percent();
     }
-    check(parts.sum == whole.sum && parts.count == whole.count, "Prüfsumme und Bildzahl wie am Stück");
+    check(parts.sum == whole.sum && parts.count == whole.count,
+          "the checksum and frame count match the continuous replay");
     check(sizes.size() == 143 && *std::max_element(sizes.begin(), sizes.end()) == 7 && sizes.back() == 6,
-          "1000 Eingaben in Portionen zu 7: 143 Portionen, die letzte mit 6");
-    check(rising && last_percent == 100, "Fortschritt fällt nie und endet bei 100");
+          "1000 inputs in batches of 7: 143 batches, the last with 6");
+    check(rising && last_percent == 100, "progress never decreases and ends at 100");
     Replay one(some_inputs(3));
     int steps = 0;
     one.advance([&steps](std::uint16_t) { ++steps; }, [] { return true; });
-    check(steps == 1 && !one.done() && one.percent() == 33, "Budget sofort aus: trotzdem ein Schritt, 33 %");
+    check(steps == 1 && !one.done() && one.percent() == 33, "budget immediately exhausted: still one step, 33 %");
     Replay empty(std::vector<std::uint16_t>{});
     check(empty.advance([](std::uint16_t) {}, [] { return false; }) && empty.percent() == 100,
-          "leerer Platz: sofort fertig");
+          "empty slot completes immediately");
 }
 
 EVERMORE_TEST(game_slot_menu_draw) {
     for (const std::string& h : debug::slot_menu_help())
-        check(static_cast<int>(h.size()) <= debug::kMenuLineChars, "Tastenzeile passt in die Breite: " + h);
-    check(debug::kMenuLineChars * debug::kCellWidth * debug::kMenuScale + 4 <= 256, "31 Zeichen doppelt: 252 Pixel");
-    // Längste Zeile links: ">" + Bezeichnung, neben dem Vorschaubild (128 Pixel) und zwei Rändern.
+        check(static_cast<int>(h.size()) <= debug::kMenuLineChars, "key hints fit the available width: " + h);
+    check(debug::kMenuLineChars * debug::kCellWidth * debug::kMenuScale + 4 <= 256,
+          "31 characters at double scale: 252 pixels");
+    // Longest row on the left: ">" + label, beside the preview (128 pixels) and two margins.
     check((1 + static_cast<int>(kSlotLabelChars)) * debug::kCellWidth * debug::kMenuScale <= 256 - 128 - 6,
-          "Platzzeilen passen neben das Vorschaubild");
+          "slot rows fit beside the preview");
     for (const char* name : {"BOOT", "NAME ENTRY", "LOAD MENU", "LOAD CONFIRM", "INTRO", "FIELD"}) {
         SlotRecord r;
         r.file = true;
         r.meta.scene = name;
-        check(slot_label(9, r).size() <= kSlotLabelChars, std::string("Bezeichnung ungekürzt: 9 ") + name);
+        check(slot_label(9, r).size() <= kSlotLabelChars, std::string("untruncated label: 9 ") + name);
     }
     for (const std::string& l : debug::help_lines())
-        check(static_cast<int>(l.size()) * debug::kCellWidth <= 256, "Hilfezeile der Einblendung passt: " + l);
+        check(static_cast<int>(l.size()) * debug::kCellWidth <= 256, "overlay help line fits: " + l);
 
     constexpr std::uint32_t kGrey = 0xFF808080u, kRed = 0xFFFF0000u;
     const Image preview(128, 112, kRed);
@@ -375,32 +378,32 @@ EVERMORE_TEST(game_slot_menu_draw) {
     v.preview = &preview;
     Image img(256, 224, kGrey);
     debug::draw_slot_menu(img, v);
-    check(count_color(img, 126, 20, 128, 112, kRed) == 128 * 112, "Vorschaubild rechts oben in halber Größe");
-    check(count_color(img, 0, 0, 256, 224, kGrey) == 0, "das ganze Bild abgedunkelt");
-    check(count_color(img, 0, 20 + 2 * 12, 120, 12, 0xFFFFD040u) > 40, "gewählte Zeile gelb");
+    check(count_color(img, 126, 20, 128, 112, kRed) == 128 * 112, "half-size preview in the upper right");
+    check(count_color(img, 0, 0, 256, 224, kGrey) == 0, "the whole frame is dimmed");
+    check(count_color(img, 0, 20 + 2 * 12, 120, 12, 0xFFFFD040u) > 40, "selected row is yellow");
 
     Image bar(256, 224, kGrey);
     debug::draw_progress(bar, "LOADING SLOT 3", 50);
     int yellow = 0;
     for (int x = 0; x < 256; ++x) yellow += bar.at(x, 112 + 5) == 0xFFFFD040u;
-    check(yellow == 80, "Balken bei 50 %: halbe Breite gelb, ist " + std::to_string(yellow));
+    check(yellow == 80, "bar at 50 %: expected yellow across half its width, got " + std::to_string(yellow));
 
     Image toast(256, 224, kGrey);
     debug::draw_message(toast, "SAVED SLOT 3");
     check(count_color(toast, 0, 0, 120, 20, 0xFFFFD040u) > 40 && toast.at(255, 223) == kGrey,
-          "Meldung ohne Einblendung: oben links, Rest unverändert");
+          "message without overlay: top left, rest unchanged");
     debug::OverlayInfo info;
     info.speed = 4;
     const auto lines = debug::overlay_lines(info);
-    check(lines.size() > 5 && lines[5].rfind("RUN 4X", 0) == 0, "Einblendung zeigt die Stufe: " + lines[5]);
+    check(lines.size() > 5 && lines[5].rfind("RUN 4X", 0) == 0, "overlay shows the speed: " + lines[5]);
     info.fast = true;
-    check(debug::overlay_lines(info)[5].rfind("FAST 8X", 0) == 0, "Tab mit Stufe 4x: FAST 8X");
+    check(debug::overlay_lines(info)[5].rfind("FAST 8X", 0) == 0, "Tab with speed 4x: FAST 8X");
 }
 
 EVERMORE_TEST(game_bmp_roundtrip_and_texts) {
     const auto dir = own_dir("bmp");
     std::filesystem::create_directories(dir);
-    Image img(5, 3);  // ungerade Breite: Zeilen mit Füllbytes
+    Image img(5, 3);  // Odd width requires padding bytes in each row.
     for (int y = 0; y < 3; ++y)
         for (int x = 0; x < 5; ++x)
             img.at(x, y) = 0xFF000000u | static_cast<std::uint32_t>(x * 40 << 16 | y * 80 << 8 | 7);
@@ -408,7 +411,7 @@ EVERMORE_TEST(game_bmp_roundtrip_and_texts) {
     Image back;
     check(
         save_bmp(img, file) && load_bmp(file, back) && back.width == 5 && back.height == 3 && back.pixels == img.pixels,
-        "BMP geschrieben und gleich zurückgelesen");
+        "BMP written and read back unchanged");
     {
         std::vector<std::uint8_t> bytes;
         evermore::test::read_file(dir / "a.bmp", bytes);
@@ -418,26 +421,26 @@ EVERMORE_TEST(game_bmp_roundtrip_and_texts) {
     }
     Image keep(1, 1, 0xFF123456u);
     check(!load_bmp((dir / "b.bmp").wstring(), keep) && keep.width == 1 && keep.at(0, 0) == 0xFF123456u,
-          "abgeschnittene Datei abgelehnt, Bild unverändert");
-    check(!load_bmp((dir / "fehlt.bmp").wstring(), keep), "fehlende Datei: false");
+          "truncated file rejected, image unchanged");
+    check(!load_bmp((dir / "fehlt.bmp").wstring(), keep), "missing file: false");
     Image four(4, 2, 0xFF000000u);
     four.at(0, 0) = 0xFFFFFFFFu;
     four.at(1, 0) = 0xFFFFFFFFu;
     const Image half = half_size(four);
     check(half.width == 2 && half.height == 1 && half.at(0, 0) == 0xFF7F7F7Fu && half.at(1, 0) == 0xFF000000u,
-          "halbe Größe: 2x2 gemittelt");
+          "half size averages 2x2 pixels");
     check(play_time_text(0, 50) == "0:00" && play_time_text(75 * 50, 50) == "1:15" &&
               play_time_text(3661 * 60, 60) == "1:01:01" && play_time_text(100, 0) == "?",
-          "Spielzeit aus Takten und Hz");
-    check(local_time_text().size() == 19, "Zeitpunkt JJJJ-MM-TT hh:mm:ss: " + local_time_text());
+          "play time from ticks and Hz");
+    check(local_time_text().size() == 19, "timestamp YYYY-MM-DD hh:mm:ss: " + local_time_text());
     std::error_code ec;
     std::filesystem::remove_all(dir, ec);
 }
 
 EVERMORE_TEST_DATA(game_slot_menu_in_game) {
-    // Menü und Plätze im echten Ablauf (Kartenszene wie -room 49), unsichtbar und ohne Ton.
+    // Menu and slots in the real flow (map scene like -room 49), hidden and silent.
     const auto data = evermore::test::game_data(rom_dir);
-    if (!data) return check(false, "Europa-ROM geladen");
+    if (!data) return check(false, "Europe ROM loaded");
     const auto dir = own_dir("devslots-game");
     const auto game = field_game(*data, field_setup(dir));
     FakeKeys k;
@@ -450,50 +453,47 @@ EVERMORE_TEST_DATA(game_slot_menu_in_game) {
     k.down[VK_RIGHT] = false;
     check(
         game->debug_state().menu && game->flow().scene().frame() == at && same_ppu(game->flow().scene().ppu(), before),
-        "Menü offen: das Spiel steht, Pfeiltasten gehen nicht ans Spiel");
+        "menu open: the game pauses and arrow keys stay in the menu");
     tap(*game, k, VK_DOWN);
     tap(*game, k, 'S');
     check(game->debug_state().slot == 2 && game->message() == "SAVED SLOT 2" && game->slots().at(2).file &&
               std::filesystem::exists(devstate_file(dir, 2)) && std::filesystem::exists(devstate_preview_file(dir, 2)),
-          "runter, S: Platz 2 mit Datei und Vorschaubild, Meldung " + game->message());
-    check(game->picture().pixels != render(game->flow().scene().ppu()).pixels, "Menü im Bild");
+          "down then S: slot 2 with file and preview, message " + game->message());
+    check(game->picture().pixels != render(game->flow().scene().ppu()).pixels, "menu visible in the frame");
     const PpuState saved = game->flow().scene().ppu();
     const auto saved_ticks = game->flow().ticks();
-    // Enter lädt und schließt; das gehaltene Enter (START) kommt danach nicht beim Spiel an, neue Tasten schon.
+    // Enter loads and closes. Held Enter (START) is suppressed in the game afterward, but new presses get through.
     k.down[VK_RETURN] = true;
     game->update(k.query(), 0);
     game->update(k.query(), 1);
-    check(!game->debug_state().menu && game->flow().inputs().back() == 0,
-          "Enter gehalten nach dem Schließen: kein START");
+    check(!game->debug_state().menu && game->flow().inputs().back() == 0, "Enter held after closing: no START");
     k.down[VK_RIGHT] = true;
     game->update(k.query(), 1);
     k.down[VK_RIGHT] = k.down[VK_RETURN] = false;
-    check(game->flow().inputs().back() == static_cast<std::uint16_t>(Pad::Right),
-          "neu gedrückt: Rechts geht ans Spiel");
-    check(game->message_visible(), "Meldung ohne Einblendung sichtbar");
+    check(game->flow().inputs().back() == static_cast<std::uint16_t>(Pad::Right), "fresh Right press goes to the game");
+    check(game->message_visible(), "message visible without overlay");
     game->update(k.query(), 2 * 50);
-    check(!game->message_visible(), "nach zwei Sekunden Takt nicht mehr");
-    // F9 lädt sofort aus dem Speicher; + verdoppelt das Tempo.
+    check(!game->message_visible(), "gone after two seconds of ticks");
+    // F9 loads immediately from memory. + doubles the speed.
     tap(*game, k, VK_F9);
-    check(same_ppu(game->flow().scene().ppu(), saved) && game->flow().ticks() == saved_ticks, "F9: Stand von Platz 2");
+    check(same_ppu(game->flow().scene().ppu(), saved) && game->flow().ticks() == saved_ticks, "F9: state from slot 2");
     tap(*game, k, VK_OEM_PLUS);
     const int f0 = game->flow().scene().frame();
     game->update(k.query(), 1);
-    check(game->debug_state().speed == 2 && game->flow().scene().frame() == f0 + 2, "Stufe 2x: zwei Bilder je Takt");
-    // Enter auf einem leeren Platz: das Menü bleibt offen und zeigt die Meldung.
+    check(game->debug_state().speed == 2 && game->flow().scene().frame() == f0 + 2, "speed 2x: two frames per tick");
     tap(*game, k, VK_ESCAPE);
     tap(*game, k, '5');
     tap(*game, k, VK_RETURN);
     check(game->debug_state().menu && game->message() == "SLOT 5 EMPTY" && game->flow().ticks() > saved_ticks,
-          "Enter auf leerem Platz: Menü bleibt offen, Stand unverändert");
+          "Enter on empty slot: menu stays open, state unchanged");
     std::error_code ec;
     std::filesystem::remove_all(dir, ec);
 }
 
 EVERMORE_TEST_DATA(game_slot_load_from_file) {
-    // Neustart des Programms: der Platz liegt nur als Datei vor, Laden spielt über viele Durchläufe nach.
+    // After restarting, the slot exists only as a file, so loading replays across many passes.
     const auto data = evermore::test::game_data(rom_dir);
-    if (!data) return check(false, "Europa-ROM geladen");
+    if (!data) return check(false, "Europe ROM loaded");
     const auto dir = own_dir("devslots-file");
     FakeKeys k;
     PpuState saved;
@@ -508,50 +508,50 @@ EVERMORE_TEST_DATA(game_slot_load_from_file) {
     }
     const auto fresh = field_game(*data, field_setup(dir));
     check(fresh->slots().at(2).file && !fresh->slots().at(2).memory && fresh->slots().at(2).preview.width == 128,
-          "nach Neustart: Platz 2 aus der Datei mit Vorschaubild");
+          "after restarting: slot 2 from file with preview");
     tap(*fresh, k, '2');
     tap(*fresh, k, VK_F9);
-    check(fresh->loading() && fresh->flow().ticks() == 0, "F9: Laden aus der Datei beginnt, der Ablauf bleibt");
-    check(fresh->picture().pixels != render(fresh->flow().scene().ppu()).pixels, "Ladeanzeige im Bild");
+    check(fresh->loading() && fresh->flow().ticks() == 0, "F9: disk load starts and the flow stays the same");
+    check(fresh->picture().pixels != render(fresh->flow().scene().ppu()).pixels, "loading indicator visible");
     tap(*fresh, k, VK_ESCAPE);
     check(!fresh->loading() && fresh->flow().ticks() == 0 && fresh->message() == "LOAD SLOT 2 CANCELLED",
-          "Esc bricht das Laden ab, Stand unverändert");
+          "Esc cancels loading, state unchanged");
     k.down[VK_RIGHT] = true;
     fresh->update(k.query(), 1);
     k.down[VK_RIGHT] = false;
-    check(fresh->flow().inputs().back() == 0, "nach dem Abbruch wie nach dem Laden: gehaltene Pad-Tasten gesperrt");
+    check(fresh->flow().inputs().back() == 0, "held pad keys are suppressed after canceling, just as after loading");
     tap(*fresh, k, VK_F9);
     int rounds = 0, last = -1;
     bool rising = true;
-    k.down[VK_RIGHT] = true;  // Eingaben beim Laden zählen nicht
+    k.down[VK_RIGHT] = true;  // Inputs during loading are ignored.
     for (; rounds < 1000 && fresh->loading(); ++rounds) {
         fresh->update(k.query(), 1);
         rising = rising && fresh->load_percent() >= last;
         last = fresh->load_percent();
     }
     k.down[VK_RIGHT] = false;
-    check(!fresh->loading() && rounds > 10 && rising, "verteilt über " + std::to_string(rounds) + " Durchläufe");
+    check(!fresh->loading() && rounds > 10 && rising, "spread across " + std::to_string(rounds) + " passes");
     check(same_ppu(fresh->flow().scene().ppu(), saved) && fresh->flow().ticks() == saved_ticks &&
               fresh->message() == "LOADED SLOT 2 FROM FILE" && fresh->slots().at(2).memory,
-          "nachgespielt: derselbe PpuState wie beim Sichern, danach auch im Speicher");
+          "replay matches the saved PpuState and then keeps it in memory");
     tap(*fresh, k, VK_ESCAPE);
     tap(*fresh, k, VK_DELETE);
     tap(*fresh, k, VK_ESCAPE);
     check(!fresh->slots().at(2).used() && !std::filesystem::exists(devstate_file(dir, 2)) &&
               fresh->message() == "ERASED SLOT 2",
-          "Menü, Entf: Platz 2 gelöscht");
+          "menu, Delete: slot 2 cleared");
     std::error_code ec;
     std::filesystem::remove_all(dir, ec);
 }
 
 EVERMORE_TEST(game_devstate_dir) {
     std::error_code ec;
-    // Das Testprogramm liegt nach tools/build.py in <arbeitsbaum>/.local/bin: dann .local/devstates daneben.
+    // tools/build.py puts the test program in <worktree>/.local/bin, so slots go alongside it in .local/devstates.
     const std::filesystem::path exe = evermore::test::exe_dir();
     const auto found = devstate_dir(exe);
     if (exe.parent_path().filename() == ".local")
-        check(found == exe.parent_path() / "devstates", "Ordner der Plätze im Arbeitsbaum: " + found.string());
-    // Ein .local ohne .git daneben (wie ~/.local im Benutzerprofil) zählt nicht als Arbeitsbaum.
+        check(found == exe.parent_path() / "devstates", "slot folder in the worktree: " + found.string());
+    // A .local without a neighboring .git (like ~/.local in the user profile) does not count as a worktree.
     // The temp folder may itself lie in a work tree (TMPDIR), so the expected result is the one without this folder.
     const std::filesystem::path temp = std::filesystem::temp_directory_path();
     const std::filesystem::path fake = temp / ("re-evermore-test-devstate-" + std::to_string(GetCurrentProcessId()));
@@ -563,7 +563,7 @@ EVERMORE_TEST(game_devstate_dir) {
     check(fallback.filename() == "devstates" && fallback.parent_path().filename() == "re-evermore",
           "no work tree: re-evermore/devstates in the user's folder: " + fallback.string());
     std::filesystem::create_directories(fake / ".git", ec);
-    check(devstate_dir(fake / "bin") == fake / ".local" / "devstates", "mit .git: .local/devstates im Arbeitsbaum");
+    check(devstate_dir(fake / "bin") == fake / ".local" / "devstates", "with .git: .local/devstates in the worktree");
     std::filesystem::remove_all(fake, ec);
 }
 
