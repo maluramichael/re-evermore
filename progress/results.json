@@ -284,6 +284,7 @@
   "player_phase_one_step_per_pass",
   "player_talk_and_button",
   "playthrough_from_victory_to_jungle",
+  "ppu_reg_writer_latches",
   "recorded_picture_fills_16_by_9",
   "report_folder_names",
   "report_folder_names_launcher",
