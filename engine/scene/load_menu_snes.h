@@ -1,7 +1,7 @@
 #pragma once
-// SNES-Ausgabe des Lademenüs: macht aus LoadMenuState (scene/load_menu.h) Bild für Bild den PpuState. Takt der
-// Zugriffe wie im Spiel: direkte Registerschreibzugriffe (Mosaik) stehen im nächsten Bild, über den Tilemap-Spiegel
-// Gezeichnetes ($8CB397, DMA im NMI) ein Bild später.
+// SNES output for the load menu. Builds a PpuState from LoadMenuState (scene/load_menu.h) frame by frame.
+// As in the game, direct register writes (mosaic) appear in the next frame, and drawing through the tilemap
+// mirror ($8CB397, DMA in NMI) appears one frame later.
 #include <cstdint>
 
 #include "gfx/ppu.h"
@@ -16,10 +16,10 @@ namespace evermore {
 class LoadMenuSnes {
 public:
     LoadMenuSnes(const NameEntryData& base, const LoadMenuData& data, const PpuState& start);
-    // hält Referenzen auf die Daten
+    // Keeps references to the data.
     LoadMenuSnes(NameEntryData&&, const LoadMenuData&, const PpuState&) = delete;
     LoadMenuSnes(const NameEntryData&, LoadMenuData&&, const PpuState&) = delete;
-    // Nach LoadMenuState::step: das Bild, das daraus entsteht.
+    // Frame produced after LoadMenuState::step.
     void render(const LoadMenuState& st);
     const PpuState& ppu() const { return ppu_; }
 
@@ -37,17 +37,17 @@ private:
     bool upload_queued_ = false;
 };
 
-// Szene = Zustand + SNES-Ausgabe, für Tests und Abspielen gegen das Orakel.
+// Scene = state + SNES output, for tests and playback against the oracle.
 class LoadMenuScene {
 public:
     using Choice = LoadMenuState::Choice;
     static constexpr int kLoopAfter = LoadMenuState::kLoopAfter;
 
-    // first_frame: Bild, in dem das Spiel das Menü aufbaut (nach dem Titel wie bei der Namenseingabe 2173).
+    // first_frame: Frame in which the game builds the menu (after the title, 2173 as for name entry).
     LoadMenuScene(const NameEntryData& base, const LoadMenuData& data, const Sram& sram, const PpuState& start,
                   int first_frame)
         : state_(base, data, sram, first_frame), snes_(base, data, start) {}
-    // Neu aufgebaut nach "No" in der Ladefrage, Cursor auf dem gewählten Platz.
+    // Rebuilt after "No" in load confirmation, with the cursor on the selected slot.
     LoadMenuScene(const NameEntryData& base, const LoadMenuData& data, const Sram& sram, const PpuState& start,
                   int first_frame, int cursor)
         : state_(base, data, sram, first_frame, LoadMenuState::Entry::Rebuild, cursor), snes_(base, data, start) {}

@@ -59,9 +59,9 @@ LoadMenuState::LoadMenuState(const NameEntryData& base, const LoadMenuData& data
 }
 
 void LoadMenuState::build_windows(const NameEntryData& base, const LoadMenuData& d, const Sram& sram) {
-    // $8DC6B1: "New Game" zentriert ($035F = $10), Plätze mit Zeilenabstand -1. Ein gültiger Platz ($8DC993): Ort,
-    // bei x = $70 "LV: " und LV, bei x = $A8 "HP: " und HP, neue Zeile ($8DCA1F: A = $0A, JSL $8CA761), Name des
-    // Jungen, bei x = $70 "Exp: " und Exp. Ein leerer: "Empty" in Farbe 3.
+    // $8DC6B1: "New Game" centered ($035F = $10), slot lines spaced at -1. A valid slot ($8DC993) shows the location,
+    // "LV: " and LV at x = $70, "HP: " and HP at x = $A8, a line break ($8DCA1F: A = $0A, JSL $8CA761), the boy's name,
+    // and "Exp: " and Exp at x = $70. An empty slot shows "Empty" in color 3.
     const Font& f = base.font;
     windows_[0] = menu_window(28, 2, 3, 0);
     windows_[0].flags |= kTextCenter;
@@ -93,7 +93,7 @@ void LoadMenuState::build_windows(const NameEntryData& base, const LoadMenuData&
 }
 
 void LoadMenuState::handle(std::uint16_t act) {
-    const bool back = pressed(act, Pad::Up) || pressed(act, Pad::Left);  // vor runter/rechts geprüft ($8DCAC7)
+    const bool back = pressed(act, Pad::Up) || pressed(act, Pad::Left);  // Checked before Down/Right ($8DCAC7)
     const bool ahead = pressed(act, Pad::Down) || pressed(act, Pad::Right);
     if (back || ahead) {
         if (back)
@@ -104,7 +104,7 @@ void LoadMenuState::handle(std::uint16_t act) {
     } else if (pressed(act, Pad::B)) {
         sound_ = 0x12;
         if (cursor_ >= 0 && !valid_[static_cast<std::size_t>(cursor_)]) {
-            flash_step_ = 1;  // $8CBF53 schreibt den ersten Schritt noch in diesem Bild
+            flash_step_ = 1;  // $8CBF53 writes the first step in this same frame.
             flash_next_ = 2;
         } else {
             choice_ = cursor_ < 0 ? Choice::NewGame : Choice::Load;
@@ -114,8 +114,8 @@ void LoadMenuState::handle(std::uint16_t act) {
 }
 
 void LoadMenuState::step_brightness(int f) {
-    // Einblenden 1 pro Bild bis 15; nach der Wahl ($8EE53B) ab dem dritten Bild 14 bis 1, dann Zwangsaustastung,
-    // im Bild danach übernimmt die nächste Szene.
+    // Fade in by 1 per frame through 15. After choosing ($8EE53B), run 14 through 1 starting on the third frame,
+    // then force blank. The next scene takes over one frame later.
     if (fade_in_ > 0 && fade_in_ <= 15) {
         brightness_ = fade_in_++;
         blank_ = false;
@@ -132,7 +132,7 @@ void LoadMenuState::step(std::uint16_t buttons) {
     sound_ = 0;
     flash_step_ = 0;
     if (f == first_ + loop_after()) {
-        fade_in_ = 1;  // $808C5B Einblenden, dann $8DCA9D
+        fade_in_ = 1;  // $808C5B fade-in, then $8DCA9D
         loop_on_ = true;
     } else if (flash_next_ > 0) {
         flash_step_ = flash_next_;

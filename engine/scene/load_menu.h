@@ -1,19 +1,19 @@
 #pragma once
-// Lademenü (Slice 1, Schritt S3, docs/plan.md): nach START im Titel, wenn mindestens ein Spielstand gültig ist. Eine
-// Zeile "New Game" und die vier Plätze (leer: "Empty", sonst Ort, Name des Jungen, LV, HP, Exp).
+// Load menu (Slice 1, step S3, docs/plan.md): Shown after START on the title screen with at least one valid
+// save. One "New Game" line and four slots (empty: "Empty", otherwise location, boy's name, LV, HP, Exp).
 //
-// Herleitung am Spielcode (secret-of-evermore-re docs/save.md, Abschnitt "Title with a valid save"):
-//   $808C2A  Titel mit Spielstand: $808CAD (dieselbe Grundlage wie die Namenseingabe), Klangoption, $8DC6B1
-//            (Textpalette $C4:2524, fünf Fenster, fünf Rahmen, Texte), Musik, Einblenden, $8DCA9D
-//   $8DCA9D  Schleife: Cursor $0B3B (-1 "New Game", 0/2/4/6 Platz * 2, Anfang $306001 & 7 aus $808B73),
-//            Tasten mit Wiederholung $808838 (Maske $9F00): hoch/links eins zurück, runter/rechts eins vor, mit
-//            Umlauf über alle fünf Zeilen, auch leere Plätze. B: "New Game" blendet aus und baut die Namenseingabe
-//            auf ($8D8000); leerer Platz blinkt ($8CBF53, Mosaik); gültiger Platz blendet aus und fragt
-//            "Load this game?" ($8DD628, hier noch nicht nachgebaut).
+// Derived from the game code (secret-of-evermore-re docs/save.md, "Title with a valid save" section):
+//   $808C2A  Title with a save: $808CAD (same base as name entry), sound setting, $8DC6B1 (text palette
+//            $C4:2524, five windows, five frames, text), music, fade-in, $8DCA9D
+//   $8DCA9D  Loop: Cursor $0B3B (-1 "New Game", 0/2/4/6 slot * 2, initial $306001 & 7 from $808B73).
+//            Button repeat $808838 (mask $9F00): Up/Left moves back, Down/Right moves forward, wrapping over
+//            all five lines including empty slots. B on "New Game" fades out and builds name entry ($8D8000).
+//            An empty slot blinks ($8CBF53, mosaic). A valid slot fades out to "Load this game?" ($8DD628,
+//            not yet implemented here).
 //
-// Diese Datei hält den Zustand mit Bedeutung (Zeilen, Cursor, Blinken, Helligkeit, Wahl); das Bild im SNES-Format
-// baut scene/load_menu_snes.h. Anders als in der Namenseingabe wertet das Spiel die Tasten noch in der
-// Austastlücke nach dem Abfragen aus: step(buttons) mit den in diesem Bild abgefragten Tasten.
+// Logical state (lines, cursor, blink, brightness, choice) for the SNES renderer in scene/load_menu_snes.h.
+// The game processes buttons in the same blanking interval as the poll. Pass the current frame's buttons
+// to step(buttons).
 #include <array>
 #include <cstdint>
 #include <vector>
@@ -26,7 +26,7 @@
 
 namespace evermore {
 
-// Texte der Plätze, auch im Speichermenü.
+// Slot text shared with the save menu.
 constexpr std::uint32_t kEmptyText = 0xC521F1, kLvText = 0xC521E1, kHpText = 0xC521E6, kExpText = 0xC521EB;
 
 struct LoadMenuData {
@@ -39,14 +39,14 @@ struct LoadMenuData {
 
 LoadMenuData extract_load_menu(Bytes rom);
 
-// Text mit abschließender 0, wie der Setzer ihn erwartet.
+// Text terminated with 0, as expected by the typesetter.
 std::vector<std::uint8_t> with_zero(std::vector<std::uint8_t> s);
 
-// $80B21F: Zahl als Dezimaltext mit Komma alle drei Stellen ("67,890"), 0 als "0".
+// $80B21F: Decimal text with a comma every three digits ("67,890"), with 0 formatted as "0".
 std::vector<std::uint8_t> menu_number(std::uint32_t n);
 
-// Was ein gültiger Platz im Menü zeigt (Platz +$09D LV, +$06E HP, +$09A Exp mit drei Byte). Ein Platz, dessen Karte
-// (+$111) es nicht gibt, gilt als leer: das Original würde sie laden und abstürzen, hier bliebe das Bild schwarz.
+// Menu details for a valid slot (slot +$09D LV, +$06E HP, +$09A Exp in three bytes). A slot with a missing
+// map (+$111) counts as empty. The original tries to load it and crashes. Here the screen would stay black.
 struct SlotSummary {
     bool valid = false;
     std::vector<std::uint8_t> location, boy;
@@ -58,16 +58,16 @@ SlotSummary slot_summary(const Sram& sram, int k);
 class LoadMenuState {
 public:
     enum class Choice : std::uint8_t { None, NewGame, Load };
-    static constexpr int kLines = 1 + kSaveSlots;  // "New Game" und die Plätze
-    // Woher: aus dem Titel ($808C2A, Grundlage $808CAD, Musik) oder neu aufgebaut nach "No" in der Ladefrage
-    // ($8DCB81: $8CB3B2, $8DC6B1, ohne Grundlage und Musik; der Cursor bleibt auf dem Platz).
+    static constexpr int kLines = 1 + kSaveSlots;  // "New Game" and the slots
+    // Entry from the title ($808C2A, base $808CAD, music) or rebuild after "No" on load confirmation
+    // ($8DCB81: $8CB3B2, $8DC6B1, without base setup or music, with the cursor staying on the slot).
     enum class Entry : std::uint8_t { Title, Rebuild };
-    // Takt, am Orakel gemessen (menu_a, menu_c): die Schleife beginnt so viele Bilder nach dem Aufbau.
+    // Timing measured against the oracle (menu_a, menu_c): Frames from setup to the start of the loop.
     static constexpr int kLoopAfter = 93;
     static constexpr int kLoopAfterRebuild = 5;
     static constexpr int kKeepCursor = -2;
 
-    // cursor: kKeepCursor nimmt den zuletzt benutzten Platz aus der SRAM ($808B73), sonst -1 bis 3.
+    // cursor: kKeepCursor takes the last used slot from SRAM ($808B73). Otherwise -1 through 3.
     LoadMenuState(const NameEntryData& base, const LoadMenuData& data, const Sram& sram, int first_frame,
                   Entry entry = Entry::Title, int cursor = kKeepCursor);
     Entry entry() const { return entry_; }
@@ -77,14 +77,14 @@ public:
     int frame() const { return frame_; }
     int first_frame() const { return first_; }
     bool loop_started() const { return loop_on_; }
-    // Fensterinhalt: 0 "New Game", 1-4 die Plätze.
+    // Window contents: 0 "New Game", 1-4 the slots.
     const std::array<TextWindow, kLines>& windows() const { return windows_; }
-    int cursor() const { return cursor_; }          // -1 "New Game", sonst Platz 0-3
-    int flash_step() const { return flash_step_; }  // Mosaik-Blinken 1-10, 0 = aus
+    int cursor() const { return cursor_; }          // -1 "New Game", otherwise slot 0-3
+    int flash_step() const { return flash_step_; }  // Mosaic blink 1-10, 0 = off
     int brightness() const { return brightness_; }
     bool blank() const { return blank_; }
-    // Fertig: ausgeblendet, ab frame() übernimmt die Namenseingabe (Choice::NewGame, NameEntryState::From::LoadMenu)
-    // bzw. die Ladefrage (Choice::Load, noch nicht nachgebaut).
+    // Done after fade-out. At frame(), name entry (Choice::NewGame, NameEntryState::From::LoadMenu) or load
+    // confirmation (Choice::Load, not yet implemented) takes over.
     bool done() const { return done_; }
     Choice choice() const { return choice_; }
     int sound() const { return sound_; }
