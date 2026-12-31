@@ -11,15 +11,15 @@ using script::u16;
 
 namespace {
 // $3C12 + X
-constexpr std::uint16_t kFlagNear = 0x1000;      // Folge genügt ein Abstand unter 2 Zellen ($8FA6FF)
-constexpr std::uint16_t kFlagDirect = 0x0200;    // geradewegs aufs Ziel $3C1C/$3C1E ($8FAA84)
-constexpr std::uint16_t kFlagsWalk = 0x0230;     // $8FAA84: Bit 9 und die Ankunftsbits 4-5
-constexpr std::uint16_t kStateHeld = 0x0020;     // +$10 Bit 5: steht, die Steuerung geht nicht an Tasten
+constexpr std::uint16_t kFlagNear = 0x1000;      // Following only requires a distance of less than 2 cells ($8FA6FF)
+constexpr std::uint16_t kFlagDirect = 0x0200;    // Head straight for target $3C1C/$3C1E ($8FAA84)
+constexpr std::uint16_t kFlagsWalk = 0x0230;     // $8FAA84: bit 9 and arrival bits 4-5
+constexpr std::uint16_t kStateHeld = 0x0020;     // +$10 bit 5: actor stays still and control does not go to the buttons
 constexpr std::uint16_t kStateSteered = 0x0800;  // +$10 Bit 11: $8F9BC6
-constexpr std::uint16_t kRunClear = 0xF7FF;      // +$14 Bit 11 (rennen) aus ($8FA8B3)
-constexpr std::uint16_t kTrailPoint = 3;         // Zelle x, Zelle y, Ebene
-constexpr std::uint16_t kTrailBytes = 0x2D;      // $8FA84B: kein Punkt dazu, wenn die Spur voll ist
-constexpr std::uint16_t kMaxStepShort = 0xFFF0;  // $8F9DEC: kürzere Reste werden die Schrittweite
+constexpr std::uint16_t kRunClear = 0xF7FF;      // Clear +$14 bit 11 (running) ($8FA8B3)
+constexpr std::uint16_t kTrailPoint = 3;         // Cell x, cell y, level
+constexpr std::uint16_t kTrailBytes = 0x2D;      // $8FA84B: skip adding a point if the trail is full
+constexpr std::uint16_t kMaxStepShort = 0xFFF0;  // $8F9DEC: use shorter remaining distances as stride length
 }  // namespace
 
 void FigureRef::set(ActorWord w, std::uint16_t v) {
@@ -45,8 +45,8 @@ void ControlBlocks::note(const char* where) {
 }
 
 std::uint16_t ControlBlocks::claim(FigureRef& f, ActorWord slot, std::uint16_t x, bool from_free) {
-    // $8F987C ($8F983B): aus der Freiliste ausgehängt, Halter und Feld der Figur gesetzt, DP $4E = x ($8F9884,
-    // $8F9846), Merker leer, Folge auf die Figur.
+    // $8F987C ($8F983B): remove from the free list, set the owner and the actor's field, set DP $4E = x ($8F9884,
+    // $8F9846), clear flags and start the trail at the actor.
     if (from_free) w16(kControlFree, r16(kControlLink + x));
     w16(kControlUsed + x, f.address());
     f.set(slot, x);
@@ -65,7 +65,7 @@ std::uint16_t ControlBlocks::take_motion(FigureRef& f) {
     // $8F9866
     if (const std::uint16_t own = f.get(ActorWord::Attached2); !negative16(own)) return use(own);
     if (const std::uint16_t x = r16(kControlFree); !negative16(x)) return claim(f, ActorWord::Attached2, x, true);
-    // $8F988F: kein freier Block; genommen wird der erste, den sein Halter als +$6A führt (der verliert ihn).
+    // $8F988F: when no block is free, take the first one its owner holds in +$6A, and detach it from that owner.
     for (std::uint16_t x = 0; x != kControlBlocksEnd; x = u16(x + kControlStep)) {
         const std::uint16_t holder = r16(kControlUsed + x);
         if (r16(holder + w(ActorWord::Attached1)) != x) continue;
@@ -85,8 +85,8 @@ std::uint16_t ControlBlocks::take_path(FigureRef& f) {
 
 void ControlBlocks::walk_to(FigureRef& f, std::uint16_t slot, std::uint16_t tx, std::uint16_t ty,
                             std::optional<std::uint8_t> trail) {
-    // $8FAA84 (Ebene des Ziels $44 = 0) bzw. $8FAA33 (Ebene am Ziel), dann $8FA75B: Ziel in Pixeln und als Zelle
-    // ($3BF9 Wort, $3BFA und $3BFB als Byte darüber), $3C16 = 0, $8FA6D4.
+    // $8FAA84 (target level $44 = 0) or $8FAA33 (level at the target), then $8FA75B: target in pixels and as a cell
+    // (word $3BF9, with $3BFA and $3BFB as bytes over it), $3C16 = 0, $8FA6D4.
     const std::uint16_t x = take_motion(f);
     if (negative16(x)) return;
     w16(kMotionWaitBits + x, 0);
@@ -95,7 +95,7 @@ void ControlBlocks::walk_to(FigureRef& f, std::uint16_t slot, std::uint16_t tx, 
     if (!trail) w16(kFollowFlags + x, u16(r16(kFollowFlags + x) | kFlagsWalk));
     f.set(ActorWord::State, u16(f.get(ActorWord::State) | kStateHeld));
     f.set(ActorWord::Behaviour, 0);
-    // $8FAA6A: über die Spur und schon auf der Zielzelle: gleich fertig.
+    // $8FAA6A: when following a trail and already on the target cell, finish immediately.
     if (trail && f.get(ActorWord::CellPos) == r16(kFollowAt + x) && (f.get(ActorWord::Level) & 0xFF) == *trail)
         stop_motion(f);
 }
@@ -133,7 +133,7 @@ void ControlBlocks::drop_motion(FigureRef& f) {
 }
 
 void ControlBlocks::stop_motion(FigureRef& f) {
-    // $8FA893, das Wecken über $8CD3D9.
+    // $8FA893, with wakeup via $8CD3D9.
     if (const std::uint16_t x = f.get(ActorWord::Attached2); !negative16(x)) {
         if (const std::uint16_t bits = r16(kMotionWaitBits + x)) script::wake_slot(m_, r16(kMotionWaitSlot + x), bits);
         free_block(x);
@@ -143,8 +143,8 @@ void ControlBlocks::stop_motion(FigureRef& f) {
 }
 
 void ControlBlocks::reset_follow(FigureRef& f, std::uint16_t x) {
-    // $8F98E8: ein Punkt, die Zelle der Figur; zwei überlappende Wortzugriffe wie im Original ($3BCA = Wort ab dem
-    // Byte vor der Ebene, dann $3BC9 = +$62).
+    // $8F98E8: one point, the actor's cell. Two overlapping word writes as in the original ($3BCA = word starting
+    // at the byte before the level, then $3BC9 = +$62).
     w16(kFollowWrite + x, x);
     w16(kFollowRead + x, u16(x + kTrailPoint));
     w16(kFollowCount + x, 0);
@@ -156,7 +156,7 @@ void ControlBlocks::reset_follow(FigureRef& f, std::uint16_t x) {
 }
 
 void ControlBlocks::follow_check(std::uint16_t x) {
-    // $8FA6D4: mit Bit 12 genügt ein Abstand unter 2 je Achse (Bytevergleich).
+    // $8FA6D4: with bit 12, a distance under 2 per axis is enough (byte comparison).
     const std::uint16_t y = r16(kFollowRead + x);
     const std::uint16_t flags = r16(kFollowFlags + x);
     bool on_point;
@@ -172,7 +172,8 @@ void ControlBlocks::follow_check(std::uint16_t x) {
 }
 
 void ControlBlocks::arrive(FigureRef& f, std::uint16_t x) {
-    // $8FA871: am Ziel. Der Bewegungsblock endet ($8FA893), jeder andere schrumpft auf einen Punkt, die Zelle.
+    // $8FA871: target reached. The movement block ends ($8FA893) and every other block shrinks to one point, the
+    // cell.
     if (x == f.get(ActorWord::Attached2)) return stop_motion(f);
     w16(kFollowRead + x, u16(x + kTrailPoint));
     w16(kFollowCount + x, 0xFFFF);
@@ -182,7 +183,7 @@ void ControlBlocks::arrive(FigureRef& f, std::uint16_t x) {
 }
 
 void ControlBlocks::moved(FigureRef& f, std::uint16_t x) {
-    // $8FA784, davor $8FC2E4: DP $4E = x
+    // $8FA784, preceded by $8FC2E4: DP $4E = x
     use(x);
     if (r16(kFollowFlags + x) & kFlagDirect) {
         if (r16(kTargetX + x) == f.get(ActorWord::X) && r16(kTargetY + x) == f.get(ActorWord::Y)) arrive(f, x);
@@ -202,8 +203,9 @@ void ControlBlocks::moved(FigureRef& f, std::uint16_t x) {
 }
 
 void ControlBlocks::trail_step(FigureRef& f, std::uint16_t x) {
-    // $8FA7F0: der erste Punkt rückt eine Zelle auf den zweiten zu; liegt er dann auf der Figur, wird er ihre Zelle
-    // mit Ebene. Sonst prüft $8F9E74 den Schritt von der Figur zum ersten Punkt und die Spur bekommt ihre Zelle davor.
+    // $8FA7F0: move the first point one cell toward the second. If it then reaches the actor, replace it with the
+    // actor's cell and level. Otherwise $8F9E74 checks the step from the actor to the first point, and the actor's
+    // cell is prepended to the trail.
     const auto toward = [](std::uint8_t a, std::uint8_t b) {
         return static_cast<std::uint8_t>(a == b ? a : (a > b ? a - 1 : a + 1));
     };
@@ -232,14 +234,14 @@ void ControlBlocks::trail_step(FigureRef& f, std::uint16_t x) {
 }
 
 void ControlBlocks::steer(FigureRef& f, std::uint16_t x) {
-    // $8F9BC6: +$10 Bit 11 bleibt auf dem geraden Weg stehen.
+    // $8F9BC6: +$10 bit 11 stays set on a direct path.
     f.set(ActorWord::State, u16(f.get(ActorWord::State) | kStateSteered));
     follow_trail(f, x);
 }
 
 bool ControlBlocks::face_point(FigureRef& f, std::uint16_t tx, std::uint16_t ty) {
-    // Richtung aus den Vorzeichen von dx und dy (0 oben, 2 oben rechts, ... $0E oben links), Rest auf der Achse bzw.
-    // der kleinere der beiden. Der Übertrag: auf einer Achse der von tx - x, sonst |dx| >= |dy|.
+    // Direction from the signs of dx and dy (0 up, 2 up-right, ... $0E up-left). The remainder is the distance
+    // along the axis or the smaller of the two distances. Carry is from tx - x on an axis, otherwise |dx| >= |dy|.
     const std::uint16_t dx = u16(tx - f.get(ActorWord::X));
     const std::uint16_t dy = u16(ty - f.get(ActorWord::Y));
     const bool no_borrow = tx >= f.get(ActorWord::X);
@@ -247,7 +249,7 @@ bool ControlBlocks::face_point(FigureRef& f, std::uint16_t tx, std::uint16_t ty)
         f.set(ActorWord::MaxStep, 0);
         return no_borrow;
     }
-    // Richtung je Lage: Zeile dx (negativ, 0, positiv), Spalte dy (negativ, 0, positiv).
+    // Direction table: row by dx (negative, 0, positive), column by dy (negative, 0, positive).
     constexpr std::uint16_t kFacing[3][3] = {{0x0E, 0x0C, 0x0A}, {0x00, 0x00, 0x08}, {0x02, 0x04, 0x06}};
     const auto sign = [](std::uint16_t v) { return v == 0 ? 1 : (negative16(v) ? 0 : 2); };
     f.set(ActorWord::Facing, kFacing[sign(dx)][sign(dy)]);
@@ -264,8 +266,8 @@ bool ControlBlocks::face_point(FigureRef& f, std::uint16_t tx, std::uint16_t ty)
 }
 
 std::uint16_t ControlBlocks::wait_bits(FigureRef& f, std::uint16_t slot) {
-    // $8CD636: auf die eigene Bewegung der Figur (Bit 4 aus $8FA893), sonst auf das Ende ihrer Animation (Bit 5 über
-    // +$88/+$8A, Animationsbefehl $53), wenn sie eine hat und kein Skript darauf wartet.
+    // $8CD636: wait for the actor's own movement (bit 4 from $8FA893), or for its animation to end (bit 5 via
+    // +$88/+$8A, animation command $53) if it has one and no script is waiting for it.
     if (const std::uint16_t x = f.get(ActorWord::Attached2); !negative16(x) && r16(kMotionWaitSlot + x) == slot) {
         constexpr std::uint16_t kMotionBit = 0x10;
         w16(kMotionWaitBits + x, kMotionBit);

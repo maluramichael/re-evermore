@@ -1,5 +1,5 @@
-// Steuern entlang der Spur eines Steuerblocks ($8F9BD5/$8F9BE4, $8FAB43) und das Maß ihrer Länge ($8FAABC). Die Spur
-// selbst baut und glättet die Wegsuche (trail_search.cpp).
+// Follow a steering block's trail ($8F9BD5/$8F9BE4, $8FAB43) and measure its length ($8FAABC). Pathfinding builds
+// and smooths the trail (trail_search.cpp).
 #include "scene/figure_ram.h"
 #include "scene/steering.h"
 
@@ -13,16 +13,16 @@ using namespace actors;
 using script::u16;
 
 namespace {
-constexpr std::uint16_t kFlagDirect = 0x0200, kFlagFound = 0x0020;  // $3C12: geradewegs; ein Weg zum Ziel steht
+constexpr std::uint16_t kFlagDirect = 0x0200, kFlagFound = 0x0020;  // $3C12: direct movement, path found
 constexpr std::uint16_t kStateSteered = 0x0800;                     // +$10 Bit 11
-constexpr std::uint16_t kFlagsOnPath = 0x0004;                      // +$12 Bit 2: keine Zellwirkung
+constexpr std::uint16_t kFlagsOnPath = 0x0004;                      // +$12 bit 2: no cell effect
 constexpr std::uint16_t kSpeedAlwaysTurn = 0x0004;                  // +$16
 using figure_ram::kOldFlags;
-constexpr std::uint16_t kTurnBits = 0x0E96;  // Zufallsbits des geraden Laufs ($8FAB4D)
-constexpr std::size_t kAnimWait = 0x0E;      // +$0E: Wartezähler der Animation
-constexpr unsigned kPoint = 3;               // Zelle x, Zelle y, Ebene
+constexpr std::uint16_t kTurnBits = 0x0E96;  // Random bits for direct movement ($8FAB4D)
+constexpr std::size_t kAnimWait = 0x0E;      // +$0E: animation wait counter
+constexpr unsigned kPoint = 3;               // Cell x, cell y, level
 
-// $8F9CD3: Richtung eines schrägen Wegstücks zum Zielpunkt; ein Rest entlang einer Achse wird gerade gegangen.
+// $8F9CD3: direction of a diagonal segment toward the target. Any remainder along one axis is walked straight.
 std::uint8_t slant_aim(std::uint8_t dx, std::uint8_t dy) {
     const auto negative = [](std::uint8_t v) { return (v & 0x80) != 0; };
     const auto minus = [](std::uint8_t v) { return static_cast<std::uint8_t>(0x100 - v); };
@@ -42,7 +42,7 @@ std::uint8_t slant_aim(std::uint8_t dx, std::uint8_t dy) {
 }  // namespace
 
 PathCell ControlBlocks::point(unsigned at) const {
-    // Bit 16 bleibt: absolute,X reicht über die Bankgrenze (follow_trail ohne Block).
+    // Keep bit 16: absolute,X crosses the bank boundary (follow_trail without a block).
     const auto byte = [this](unsigned a) { return m_[(kControlLink + a) & 0x1FFFF]; };
     return {byte(at), byte(at + 1), byte(at + 2)};
 }
@@ -53,7 +53,7 @@ PathWalker ControlBlocks::walker(std::uint16_t holder) const {
 }
 
 void ControlBlocks::set_low(FigureRef& f, ActorWord word, std::uint8_t v) {
-    f.set(word, u16((f.get(word) & 0xFF00) | v));  // STA in 8 Bit
+    f.set(word, u16((f.get(word) & 0xFF00) | v));  // STA in 8 bits
 }
 
 void ControlBlocks::halt(FigureRef& f) {
@@ -64,8 +64,8 @@ void ControlBlocks::halt(FigureRef& f) {
 
 void ControlBlocks::follow_trail(FigureRef& f, std::uint16_t x) {
     use(x);
-    // Ohne Maske wie absolute,X im Original: mit x = $FFFF (kein Block, nur über DP $4E, $8FDAAD) liegen die Felder in
-    // den Kartensätzen in Bank $7F.
+    // Like absolute,X in the original, do not mask the address. With x = $FFFF (no block, only via DP $4E,
+    // $8FDAAD), the fields land in the map sets in bank $7F.
     const auto field = [this, x](std::size_t at) { return peek_u16(m_, at + x); };
     const std::uint16_t flags = field(kFollowFlags);
     if (flags & kFlagDirect) {  // $8F9D57
@@ -82,7 +82,7 @@ void ControlBlocks::follow_trail(FigureRef& f, std::uint16_t x) {
 }
 
 void ControlBlocks::head_along(FigureRef& f, std::uint16_t x) {
-    // $8F9BFF: zum zweiten Punkt der Spur, ein Zellschritt voraus vom ersten ($8F9E74) gezielt.
+    // $8F9BFF: aim at the second point of the trail, one cell step ahead of the first ($8F9E74).
     if (!path_) return note("Spur ohne Karte ($8F9BE4)");
     const std::uint16_t cell = f.get(ActorWord::CellPos);
     const PathCell next = point(x + kPoint);
@@ -93,7 +93,7 @@ void ControlBlocks::head_along(FigureRef& f, std::uint16_t x) {
     PathCell at = point(x);
     const Heading along = heading(static_cast<std::uint8_t>(next.x - at.x), static_cast<std::uint8_t>(next.y - at.y));
     int kind = 0;
-    int aim_x = next.x * 16 + 8, aim_y = next.y * 16 + 8;  // gesperrt: auf die Mitte des zweiten Punkts
+    int aim_x = next.x * 16 + 8, aim_y = next.y * 16 + 8;  // When blocked, aim at the center of the second point
     if (walker(f.address()).one(at, along.direction & 0x0E, &kind)) {
         aim_x = at.x * 16 + path_->path.aim_x[static_cast<std::size_t>(kind)];
         aim_y = at.y * 16 + path_->path.aim_y[static_cast<std::size_t>(kind)];
@@ -101,7 +101,7 @@ void ControlBlocks::head_along(FigureRef& f, std::uint16_t x) {
     const auto dx = static_cast<std::uint8_t>(aim_x - f.get(ActorWord::X));
     const auto dy = static_cast<std::uint8_t>(aim_y - f.get(ActorWord::Y));
     std::uint8_t facing = 0, step = 0;
-    if (!(along.direction & 2)) {  // gerades Wegstück
+    if (!(along.direction & 2)) {  // Straight segment
         const Heading h = heading(dx, dy);
         facing = h.direction;
         step = (facing & 2) ? short_side(dx, dy) : h.count;
@@ -114,14 +114,14 @@ void ControlBlocks::head_along(FigureRef& f, std::uint16_t x) {
 }
 
 void ControlBlocks::head_open(FigureRef& f, std::uint16_t tx, std::uint16_t ty) {
-    // Das Zufallsbit kommt aus $0E96, die Streuung aus $8FAB1F.
+    // The random bit comes from $0E96 and the spread from $8FAB1F.
     const bool free_turn = (f.get(ActorWord::Speed) & kSpeedAlwaysTurn) != 0;
     if (!(f.word(kAnimWait) & 0x1F)) {
         bool bit = (r16(kTurnBits) & 1) != 0;
         const std::uint16_t rest = u16(r16(kTurnBits) >> 1);
         w16(kTurnBits, rest);
         if (rest == 0) {
-            bool carry = bit;  // herausgeschoben aus $0E96: 1, außer das Wort war noch nie belegt
+            bool carry = bit;  // Shifted out of $0E96: 1 unless the word was never set
             const std::uint16_t random = script::random_step(m_, carry);
             w16(kTurnBits, u16(0x8000 | random >> 1));
             bit = (random & 1) != 0;
@@ -142,7 +142,7 @@ void ControlBlocks::head_open(FigureRef& f, std::uint16_t tx, std::uint16_t ty) 
 void ControlBlocks::aim_at(const FigureRef& target, std::uint16_t x) {
     w16(kTargetX + x, target.get(ActorWord::X));
     w16(kTargetY + x, target.get(ActorWord::Y));
-    // $3BFA bekommt das Wort ab +$17 (Ebene im hohen Byte), $3BF9 darüber die Zelle.
+    // $3BFA gets the word at +$17 (level in the high byte), then the cell is written over it at $3BF9.
     w16(kFollowAt + 1u + x, target.word(w(ActorWord::Level) - 1u));
     w16(kFollowAt + x, target.get(ActorWord::CellPos));
     w16(kMotionStep + x, 0);
@@ -152,7 +152,7 @@ void ControlBlocks::aim_at(const FigureRef& target, std::uint16_t x) {
 ControlBlocks::TrailLength ControlBlocks::trail_length(std::uint16_t x, std::uint8_t limit) const {
     if (!(r16(kFollowFlags + x) & kFlagFound)) return {true, 0};
     const auto byte = [this](unsigned a) { return m_[u16(kControlLink + a)]; };
-    // Abschnitte vom Ende her; die Beträge rechnet das Original negativ.
+    // Walk segments backward from the end. The original computes lengths as negative values.
     const auto down = [](std::uint8_t v) { return static_cast<std::uint8_t>((v & 0x80) ? v : 0x100 - v); };
     std::uint8_t left = limit;
     for (int at = r16(kFollowRead + x) - 5; at >= x; at -= 3) {
