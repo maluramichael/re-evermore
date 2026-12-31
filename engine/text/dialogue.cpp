@@ -41,7 +41,7 @@ TextPointer text_pointer(Bytes rom, int id) {
 }
 
 std::vector<std::uint8_t> text_expand(Bytes rom, std::size_t src) {
-    // $8CD147: Nibbles, im Byte zuerst das untere. 1-13 Folgetabelle[14*prev + n], 14 einmal Eintrag 0,
+    // $8CD147: nibbles, low one first in each byte. 1-13 follow_table[14*prev + n], 14 repeats entry 0 once,
     // 15 repeats entry 0 twice (with a new prev), 0 is a literal: after a high nibble, the whole next byte
     // (checking for 0); after a low nibble, the high nibble of this byte and the low nibble of the next
     // (without checking for 0). Each output byte becomes the new prev; prev starts at 0.
