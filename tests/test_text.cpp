@@ -257,6 +257,55 @@ WindowPlacement make_placement(const WindowCase& c) {
     return {c.map_row, c.map_col, c.vram_word, 0};
 }
 
+int wram_word(const std::vector<std::uint8_t>& wram, unsigned at) {
+    return wram[at] | wram[at + 1] << 8;
+}
+
+// Die Definition muss der Fensterstruktur im WRAM des Abzugs entsprechen.
+bool definition_matches(const std::vector<std::uint8_t>& wram, const WindowCase& c, const TextWindow& w,
+                        const WindowPlacement& p) {
+    const auto f16 = [&](unsigned o) { return wram_word(wram, c.wram + o); };
+    return f16(0x04) == w.space && f16(0x06) == w.spacing && f16(0x08) == w.line_gap && f16(0x0A) == w.margin &&
+           f16(0x0C) == w.top && f16(0x14) == p.map_row && f16(0x16) == p.map_col && f16(0x1A) == p.vram_word &&
+           f16(0x1C) == w.width && f16(0x1E) == w.height && f16(0x26) == kWindowPattern0 && f16(0x28) == p.attr;
+}
+
+// A text of the table, or the string at a ROM offset up to and with its zero.
+std::vector<std::uint8_t> piece_bytes(const std::vector<std::uint8_t>& rom, const TextPiece& t) {
+    if (t.id >= 0) return text_raw(rom, t.id);
+    std::vector<std::uint8_t> raw;
+    for (std::size_t o = t.off;; ++o) {
+        raw.push_back(rom[o]);
+        if (!rom[o]) break;
+    }
+    return raw;
+}
+
+void draw_texts(TextWindow& w, const Font (&fonts)[2], const std::vector<std::uint8_t>& rom, const WindowCase& c) {
+    for (size_t i = 0; i < c.texts.size(); ++i) {
+        const TextPiece& t = c.texts[i];
+        const bool last = i + 1 == c.texts.size();
+        text_draw(w, fonts[t.font], piece_bytes(rom, t), last && c.stops ? c.stops : 1 << 30);
+    }
+}
+
+// Tilemap im Rechteck des Fensters, mit Rahmen
+bool tilemap_matches(const TextWindow& w, const WindowPlacement& p, bool border,
+                     const std::vector<std::uint8_t>& vram) {
+    std::vector<std::uint8_t> map(0x10000, 0);
+    text_window_tilemap(w, p, map);
+    if (border) text_window_border(w, p, map);
+    const int r0 = p.map_row - (border ? 1 : 0), c0 = p.map_col - (border ? 1 : 0);
+    const int r1 = p.map_row + w.height + (border ? 1 : 0), c1 = p.map_col + w.width + (border ? 1 : 0);
+    bool map_ok = true;
+    for (int r = r0; r < r1; ++r)
+        for (int col = c0; col < c1; ++col) {
+            const std::size_t o = 0x1000 + static_cast<std::size_t>(r * 32 + col) * 2;
+            map_ok = map_ok && map[o] == vram[o] && map[o + 1] == vram[o + 1];
+        }
+    return map_ok;
+}
+
 }  // namespace
 
 EVERMORE_TEST(text_window_synthetic) {
@@ -324,48 +373,18 @@ EVERMORE_TEST_DATA(text_windows_match_oracle) {
         std::snprintf(name, sizeof name, "%s $%04X", c.dump, c.wram);
         TextWindow w = make_window(c);
         const WindowPlacement p = make_placement(c);
-        // Die Definition muss der Fensterstruktur im WRAM des Abzugs entsprechen.
-        auto f16 = [&](int o) { return wram[c.wram + o] | wram[c.wram + o + 1] << 8; };
-        const bool def_ok = f16(0x04) == w.space && f16(0x06) == w.spacing && f16(0x08) == w.line_gap &&
-                            f16(0x0A) == w.margin && f16(0x0C) == w.top && f16(0x14) == p.map_row &&
-                            f16(0x16) == p.map_col && f16(0x1A) == p.vram_word && f16(0x1C) == w.width &&
-                            f16(0x1E) == w.height && f16(0x26) == kWindowPattern0 && f16(0x28) == p.attr;
-        check(def_ok, std::string(name) + ": Fensterdefinition gleich der Struktur im WRAM");
+        check(definition_matches(wram, c, w, p), std::string(name) + ": Fensterdefinition gleich der Struktur im WRAM");
         text_window_clear(w);
         if (c.grid) {
             const auto codes = name_chars(rom);
-            text_draw_grid(w, fonts[0], codes, f16(0x2E));
+            text_draw_grid(w, fonts[0], codes, wram_word(wram, c.wram + 0x2E));
         }
-        for (size_t i = 0; i < c.texts.size(); ++i) {
-            const TextPiece& t = c.texts[i];
-            std::vector<std::uint8_t> raw;
-            if (t.id >= 0)
-                raw = text_raw(rom, t.id);
-            else
-                for (std::size_t o = t.off;; ++o) {
-                    raw.push_back(rom[o]);
-                    if (!rom[o]) break;
-                }
-            const bool last = i + 1 == c.texts.size();
-            text_draw(w, fonts[t.font], raw, last && c.stops ? c.stops : 1 << 30);
-        }
-        // Kacheln
+        draw_texts(w, fonts, rom, c);
         const std::size_t base = static_cast<std::size_t>(p.vram_word) * 2;
         size_t eq = 0;
         const auto tiles = text_window_tiles(w, window_pattern(rom));
         for (size_t i = 0; i < tiles.size(); ++i) eq += tiles[i] == vram[base + i] ? 1 : 0;
-        // Tilemap im Rechteck des Fensters, mit Rahmen
-        std::vector<std::uint8_t> map(0x10000, 0);
-        text_window_tilemap(w, p, map);
-        if (c.border) text_window_border(w, p, map);
-        const int r0 = p.map_row - (c.border ? 1 : 0), c0 = p.map_col - (c.border ? 1 : 0);
-        const int r1 = p.map_row + w.height + (c.border ? 1 : 0), c1 = p.map_col + w.width + (c.border ? 1 : 0);
-        bool map_ok = true;
-        for (int r = r0; r < r1; ++r)
-            for (int col = c0; col < c1; ++col) {
-                const std::size_t o = 0x1000 + static_cast<std::size_t>(r * 32 + col) * 2;
-                map_ok = map_ok && map[o] == vram[o] && map[o + 1] == vram[o + 1];
-            }
+        const bool map_ok = tilemap_matches(w, p, c.border, vram);
         const bool ok = eq == tiles.size() && map_ok;
         same += ok ? 1 : 0;
         check(ok, std::string(name) + ": Kacheln " + std::to_string(eq) + "/" + std::to_string(tiles.size()) +
