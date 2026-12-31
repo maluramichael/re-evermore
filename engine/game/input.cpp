@@ -3,25 +3,19 @@
 #include <algorithm>
 #include <cctype>
 #include <charconv>
+#include <utility>
 
 #include "core/strings.h"
 #include "core/utf8.h"
 #include "platform/settings_file.h"
 #include "re/file.h"
+#include "re/key_names.h"
 
 namespace evermore::game {
 namespace {
 
-struct NamedKey {
-    std::string_view name;
-    int vk;
-};
-constexpr NamedKey kNamedKeys[] = {
-    {"up", VK_UP},         {"down", VK_DOWN},      {"left", VK_LEFT},     {"right", VK_RIGHT},     {"enter", VK_RETURN},
-    {"space", VK_SPACE},   {"backspace", VK_BACK}, {"shift", VK_SHIFT},   {"ctrl", VK_CONTROL},    {"tab", VK_TAB},
-    {"escape", VK_ESCAPE}, {"insert", VK_INSERT},  {"delete", VK_DELETE}, {"home", VK_HOME},       {"end", VK_END},
-    {"pageup", VK_PRIOR},  {"pagedown", VK_NEXT},  {"plus", VK_OEM_PLUS}, {"minus", VK_OEM_MINUS},
-};
+// Spellings this game wrote before anvil's table, still in players' ini files.
+constexpr std::pair<std::string_view, int> kOldKeyNames[] = {{"plus", VK_OEM_PLUS}, {"minus", VK_OEM_MINUS}};
 
 struct NamedPad {
     std::string_view name;
@@ -45,8 +39,7 @@ constexpr DefaultBinding kDefaults[] = {
     {Pad::L, "Q"},   {Pad::R, "E"},       {Pad::Start, "Enter"}, {Pad::Select, "Backspace"},
 };
 
-constexpr int kFirstPadBit = 4;  // Pad::R = 0x0010
-constexpr int kMaxFunctionKey = 12;
+constexpr int kFirstPadBit = 4;                    // Pad::R = 0x0010
 constexpr int kMaxScriptFrame = 1 << 24;           // gut 93 Stunden mit 50 Hz
 constexpr std::size_t kMaxKeyListBytes = 1 << 20;  // gut 90000 Einträge, mehr ist keine Tastenliste
 constexpr std::string_view kUtf8Bom = "\xEF\xBB\xBF";
@@ -95,27 +88,17 @@ std::optional<int> parse_int(std::string_view s) {
 }  // namespace
 
 int key_code(std::string_view name) {
-    const std::string n = lower(trim(name));
-    if (n.size() == 1 && std::isalnum(static_cast<unsigned char>(n[0])))
-        return std::toupper(static_cast<unsigned char>(n[0]));  // 'A'-'Z', '0'-'9' wie die virtuellen Codes
-    for (const NamedKey& k : kNamedKeys)
-        if (k.name == n) return k.vk;
-    if (n.size() >= 2 && n[0] == 'f')
-        if (const auto f = parse_int(std::string_view(n).substr(1)); f && *f >= 1 && *f <= kMaxFunctionKey)
-            return VK_F1 + *f - 1;
-    return -1;
+    const std::string_view n = trim(name);
+    for (const auto& [old, vk] : kOldKeyNames)
+        if (lower(n) == old) return vk;
+    const int vk = re::key_from_name(n);
+    return vk > 0 ? vk : -1;
 }
 
 std::string key_name(int vk) {
-    if ((vk >= '0' && vk <= '9') || (vk >= 'A' && vk <= 'Z')) return std::string(1, static_cast<char>(vk));
-    if (vk >= VK_F1 && vk <= VK_F1 + kMaxFunctionKey - 1) return "F" + std::to_string(vk - VK_F1 + 1);
-    for (const NamedKey& k : kNamedKeys)
-        if (k.vk == vk) {
-            std::string n(k.name);
-            n[0] = static_cast<char>(std::toupper(static_cast<unsigned char>(n[0])));
-            return n;
-        }
-    return std::to_string(vk);
+    if (vk == VK_OEM_COMMA) return "Comma";  // "," is the separator of a key list
+    const std::string name = re::key_name(vk);
+    return name.empty() ? std::to_string(vk) : name;
 }
 
 std::optional<Pad> pad_from_name(std::string_view name) {

@@ -162,7 +162,7 @@ EVERMORE_TEST(game_frame_clock) {
 EVERMORE_TEST(game_key_map) {
     check(key_code("Up") == VK_UP && key_code("enter") == VK_RETURN && key_code("k") == 'K' && key_code("F3") == VK_F3,
           "Tastennamen: Up, enter, k, F3");
-    check(key_code("Hyper") < 0 && key_code("F13") < 0, "unbekannte Namen: -1");
+    check(key_code("Hyper") < 0 && key_code("F25") < 0, "unbekannte Namen: -1");
     check(pad_from_name("Start") == Pad::Start && !pad_from_name("turbo"), "Pad-Namen der ini");
     KeyMap m = KeyMap::defaults();
     FakeKeys k;

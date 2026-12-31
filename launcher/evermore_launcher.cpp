@@ -7,6 +7,7 @@
 #include "debug/debug_keys.h"
 #include "game/input.h"
 #include "re/file.h"
+#include "re/key_names.h"
 #include "re/launcher/performance.h"
 #include "re/launcher/standard.h"
 #include "rom/rom_check.h"
@@ -44,8 +45,7 @@ constexpr struct {
 std::vector<std::string> engine_keys() {
     std::vector<std::string> names;
     for (int vk = 1; vk < 256; ++vk) {
-        const std::string name = game::key_name(vk);
-        if (game::key_code(name) == vk) names.push_back(name);
+        if (*re::key_name(vk)) names.push_back(game::key_name(vk));
     }
     return names;
 }

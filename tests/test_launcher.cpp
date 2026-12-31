@@ -350,8 +350,8 @@ EVERMORE_TEST(launcher_box_takes_keys_as_the_game_spells_them) {
         rig.named.key(input);
         return rig.value(id);
     };
-    check(bind("a", VK_PRIOR) == "Pageup", "Page up: " + rig.value("a"));
-    check(bind("b", VK_OEM_PLUS) == "Plus", "plus: " + rig.value("b"));
+    check(bind("a", VK_PRIOR) == "PageUp", "Page up: " + rig.value("a"));
+    check(bind("b", VK_OEM_PLUS) == "=", "plus: " + rig.value("b"));
     check(bind("-menukey", VK_F4) == "F4", "F4: " + rig.value("-menukey"));
     check(rig.engine().menu_key == "F4", "the engine takes it");
 }

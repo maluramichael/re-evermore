@@ -25,10 +25,9 @@
 
 namespace evermore::game {
 
-// Virtueller Tastencode zu einem Namen wie in evermore.ini ("Up", "Enter", "Space", "K", "7", "F3"), -1 wenn
-// unbekannt. Groß- und Kleinschreibung egal.
+// Virtual-key code of a name as evermore.ini writes it ("Up", "Enter", "K", "F3"; re/key_names.h), -1 if unknown.
 int key_code(std::string_view name);
-// Name zu einem Tastencode (Umkehrung von key_code, großgeschrieben: "F10", "Enter"); Zahl, wenn keiner bekannt.
+// The reverse; the number for a code without a name.
 std::string key_name(int vk);
 // Pad-Taste zu ihrem Schlüssel in evermore.ini ("up", "b", "start", ...).
 std::optional<Pad> pad_from_name(std::string_view name);

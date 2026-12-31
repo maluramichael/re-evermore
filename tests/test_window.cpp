@@ -13,6 +13,7 @@
 
 #include "check.h"
 #include "core/background.h"
+#include "game/input.h"
 #include "gfx/wide_layout.h"
 #include "platform/display.h"
 #include "platform/window.h"
@@ -394,4 +395,20 @@ EVERMORE_TEST(window_plain_f10_stays_with_the_window) {
     check(!w.key_down(VK_F10) && w.pump(), "up at once, no system menu");
     SendMessageW(w.hwnd(), WM_KEYDOWN, VK_ESCAPE, 1);
     check(w.pump() && w.key_down(VK_ESCAPE), "Esc is a key, it does not close the window");
+}
+
+// Every name the key table of the game wrote before anvil's: an old evermore.ini keeps its keys.
+EVERMORE_TEST(window_old_key_names_are_read) {
+    const std::pair<const char*, int> old[] = {
+        {"Up", VK_UP},         {"Down", VK_DOWN},     {"Left", VK_LEFT},      {"Right", VK_RIGHT},
+        {"Enter", VK_RETURN},  {"Space", VK_SPACE},   {"Backspace", VK_BACK}, {"Shift", VK_SHIFT},
+        {"Ctrl", VK_CONTROL},  {"Tab", VK_TAB},       {"Escape", VK_ESCAPE},  {"Insert", VK_INSERT},
+        {"Delete", VK_DELETE}, {"Home", VK_HOME},     {"End", VK_END},        {"Pageup", VK_PRIOR},
+        {"Pagedown", VK_NEXT}, {"Plus", VK_OEM_PLUS}, {"Minus", VK_OEM_MINUS}};
+    for (const auto& [name, vk] : old) check(game::key_code(name) == vk, std::string("old name: ") + name);
+    for (int vk = '0'; vk <= 'Z'; ++vk)
+        if (vk <= '9' || vk >= 'A') check(game::key_code(std::string(1, static_cast<char>(vk))) == vk, "letter, digit");
+    for (int f = 1; f <= 12; ++f) check(game::key_code("F" + std::to_string(f)) == VK_F1 + f - 1, "F key");
+    for (int vk = 1; vk < 256; ++vk)
+        if (vk >= 10) check(game::key_code(game::key_name(vk)) == vk, "name and back: " + game::key_name(vk));
 }
