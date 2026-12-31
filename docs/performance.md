@@ -25,3 +25,11 @@ On Windows the same calls take far longer than 8 ms. Release build as shipped (3
 | Windows 11 (26100), x86 build | AMD Ryzen 5 5600X | MSVC 19.16.27054 (`v141_xp`) | 2026-12-30 | 426x224 (widescreen) | yes | 54.50 | 83.58 | no |
 
 The machine was in use, with a processor load of 50 to 100 percent. Runs at different loads gave similar means, so the load does not explain the gap.
+
+## Decision
+
+2026-12-31, from the two tables above:
+
+- **macOS: scaling stays on the processor.** Every mean is within 8 ms. The single calls above it came with the menu open on a machine in use.
+- **Windows: the graphics card scales.** Every mean is above 8 ms, from 30 to 143 ms. The game picture and the overlay go to the Direct3D 9 presenter of anvil as two textures. `compose` stays as the reference of the tests and as the path without Direct3D 9 (GDI). This is not built yet: until then Windows still uses `compose` for every picture.
+- **Linux: not measured, so nothing changes.** It shares the path of macOS.
