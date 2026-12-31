@@ -387,21 +387,14 @@ bool read_start(const std::filesystem::path& oracle, std::vector<std::uint8_t>& 
            load_oracle_checkpoint(dir.wstring(), before, still, err);
 }
 
-// Kommandos an den Soundtreiber gegen das Port-Protokoll des Slice-Laufs (tools/mesen/apu_slice.lua, ports.txt:
-// Port 0-3 je Kommando, Port 3 zuletzt), im Takt des Originals (Bild über trace in den Takt, Bild der Engine über run),
-// bis zum letzten Takt der Szene. Lieder startet der Ablauf (song()): $0E und die zwei Kommandos des Laders davor
-// ($8C85E7: $1C, $1A) sowie $02 und $06 nach dem Hochladen zählen nicht.
-void compare_sounds(const std::string& rom_dir, const IntroScene& scene, const evermore::test::PassClock& trace,
-                    const evermore::test::PassClock& run, std::uint32_t last_tick) {
-    const auto file =
-        evermore::test::dump_dir(rom_dir, "EVERMORE_APU_SLICE", std::filesystem::path("apu") / "slice") / "ports.txt";
-    std::ifstream in(file);
-    if (!in) return skip("kein Port-Protokoll unter " + file.string());
-    struct Cmd {
-        std::uint32_t tick;
-        int cmd, p0, p1;
-    };
-    std::vector<Cmd> want;
+struct SoundCmd {
+    std::uint32_t tick;
+    int cmd, p0, p1;
+    bool operator==(const SoundCmd& o) const { return tick == o.tick && cmd == o.cmd && p0 == o.p0 && p1 == o.p1; }
+};
+
+std::vector<SoundCmd> logged_sounds(std::istream& in, const evermore::test::PassClock& trace, std::uint32_t last_tick) {
+    std::vector<SoundCmd> want;
     int port[4] = {};
     for (std::string line; evermore::test::read_line(in, line);) {
         int frame = 0, p = 0, value = 0;
@@ -418,25 +411,42 @@ void compare_sounds(const std::string& rom_dir, const IntroScene& scene, const e
         if (value == 0x02 || value == 0x06) continue;
         want.push_back({at.tick, value, port[0], port[1]});
     }
-    std::vector<Cmd> got;
+    return want;
+}
+
+std::vector<SoundCmd> engine_sounds(const IntroScene& scene, const evermore::test::PassClock& run,
+                                    std::uint32_t last_tick) {
+    std::vector<SoundCmd> got;
     for (const SoundCommand& c : scene.apu_commands()) {
         evermore::test::PassClock::At at;
         if (run.at(c.frame, at) && (at.tick < last_tick || (at.tick == last_tick && at.frames_after == 0)))
             got.push_back({at.tick, c.cmd, c.p0, c.p1});
     }
+    return got;
+}
+
+std::string sound_at(const std::vector<SoundCmd>& v, std::size_t i) {
+    return i < v.size() ? evermore::format("Takt {:X} ${:02X} {:02X} {:02X}", v[i].tick, v[i].cmd, v[i].p0, v[i].p1)
+                        : std::string("keins");
+}
+
+// Kommandos an den Soundtreiber gegen das Port-Protokoll des Slice-Laufs (tools/mesen/apu_slice.lua, ports.txt:
+// Port 0-3 je Kommando, Port 3 zuletzt), im Takt des Originals (Bild über trace in den Takt, Bild der Engine über run),
+// bis zum letzten Takt der Szene. Lieder startet der Ablauf (song()): $0E und die zwei Kommandos des Laders davor
+// ($8C85E7: $1C, $1A) sowie $02 und $06 nach dem Hochladen zählen nicht.
+void compare_sounds(const std::string& rom_dir, const IntroScene& scene, const evermore::test::PassClock& trace,
+                    const evermore::test::PassClock& run, std::uint32_t last_tick) {
+    const auto file =
+        evermore::test::dump_dir(rom_dir, "EVERMORE_APU_SLICE", std::filesystem::path("apu") / "slice") / "ports.txt";
+    std::ifstream in(file);
+    if (!in) return skip("kein Port-Protokoll unter " + file.string());
+    const std::vector<SoundCmd> want = logged_sounds(in, trace, last_tick);
+    const std::vector<SoundCmd> got = engine_sounds(scene, run, last_tick);
     std::size_t same = 0;
-    while (same < want.size() && same < got.size() && want[same].tick == got[same].tick &&
-           want[same].cmd == got[same].cmd && want[same].p0 == got[same].p0 && want[same].p1 == got[same].p1)
-        ++same;
+    while (same < want.size() && same < got.size() && want[same] == got[same]) ++same;
     std::string diff;
-    if (same < std::max(want.size(), got.size())) {
-        const auto show = [](const std::vector<Cmd>& v, std::size_t i) {
-            return i < v.size()
-                       ? evermore::format("Takt {:X} ${:02X} {:02X} {:02X}", v[i].tick, v[i].cmd, v[i].p0, v[i].p1)
-                       : std::string("keins");
-        };
-        diff = ", erstes anderes: " + show(got, same) + " statt " + show(want, same);
-    }
+    if (same < std::max(want.size(), got.size()))
+        diff = ", erstes anderes: " + sound_at(got, same) + " statt " + sound_at(want, same);
     check(same == want.size() && same == got.size(),
           evermore::format("Ton-Kommandos bis Takt {:X}: {} von {} gleich{}", last_tick, same, want.size(), diff));
 }
