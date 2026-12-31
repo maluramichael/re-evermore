@@ -1,7 +1,7 @@
 #pragma once
 // Checked reads from the headerless Europe ROM, only during extraction (text, fonts, menus). HiROM: the
 // File offset of a SNES address is address & 0x3FFFFF. Throws std::runtime_error with the offset in the message.
-// TODO: move to core/bytes.h once checked readers are available there (cleanup agent, round 3).
+// The checked readers may move to core/bytes.h once available there (cleanup agent, round 3).
 #include <cstdint>
 #include <cstdio>
 #include <stdexcept>

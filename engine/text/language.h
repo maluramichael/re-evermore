@@ -40,7 +40,7 @@ std::string_view translated(std::uint32_t snes);
 std::vector<std::uint8_t> localized(std::vector<std::uint8_t> english, std::uint32_t snes);
 
 // Selected language, nullptr: the language of the loaded ROM.
-// TODO: one choice for the whole process; if two sessions run side by side, this belongs in GameData.
+// A process-wide choice belongs in GameData if two sessions can run side by side.
 inline const TextLanguage*& text_language() {
     static const TextLanguage* chosen = nullptr;
     return chosen;
