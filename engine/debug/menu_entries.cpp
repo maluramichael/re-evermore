@@ -121,12 +121,14 @@ std::vector<re::menu::Entry> menu_entries(const std::vector<const char*>& langua
          languages.data()},
     });
     // The index of the window row is the DisplayMode. Borders and scaling go to launcher.ini (game/menu_ui), so they
-    // have no place in evermore.ini.
-    constexpr bool kExclusive = true;
-    std::vector<Entry> window = re::menu::window_entries("display", kExclusive);
-    for (Entry& e : window)
-        if (std::string_view(e.id) != re::settings::kWindowKey) e.section = e.key = nullptr;
-    add(window);
+    // have no section. Not re::menu::window_entries: clang-tidy on Windows reports an uninitialised value inside it.
+    add({
+        {re::settings::kWindowKey, kTabPicture, Kind::Choice, "display", re::settings::kWindowKey, 0, 0, 2, 1,
+         re::settings::kWindowValues},
+        {re::settings::kIntegerScaleKey, kTabPicture, Kind::Toggle, nullptr, nullptr, 1},
+        {re::settings::kBordersKey, kTabPicture, Kind::Choice, nullptr, nullptr, 0, 0, 1, 1,
+         re::settings::kBordersValues},
+    });
     add({
         {"widescreen", kTabPicture, Kind::Toggle, nullptr, nullptr, 1},
         {"hud_position", kTabPicture, Kind::Choice, nullptr, nullptr, 0, 0, 1, 1, kHudPlaces},
