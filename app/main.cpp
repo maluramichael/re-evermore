@@ -66,17 +66,9 @@ int shoot_frames(const Options& o, game::Session& session) {
     return ok ? 0 : 1;
 }
 
-// -autopilot: ohne Fenster und Tongerät; -showcase: derselbe Lauf im Zuschauerfenster. Bericht ins Protokoll.
-// Keiner liest oder schreibt eine ini.
-int fly(const Options& o, std::vector<std::uint8_t> rom) {
-    re::limit_memory("EVERMORE_TEST_MEM_MB");  // Speichergrenze wie bei Tests (HANDBUCH.md Abschnitte 18 und 31)
-    const game::GameData data(std::move(rom), Sram{});
-    std::vector<TextLanguage> languages;
-    if (!o.lang.empty()) languages = find_text_languages(data.rom(), std::filesystem::path(o.rom).parent_path());
-    select_text_language(languages, o.lang);
+// Everything but the route.
+autopilot::Options autopilot_options(const Options& o) {
     autopilot::Options a;
-    a.route = o.autopilot.empty() ? autopilot::default_route(program_folder()) : std::filesystem::path(o.autopilot);
-    if (a.route.empty()) return report("No route folder next to the program (playthrough)", true), 1;
     a.god_mode = o.god_mode;
     a.music = !o.showcase_nomusic;
     a.logic_hz = o.logic_hz;
@@ -90,6 +82,10 @@ int fly(const Options& o, std::vector<std::uint8_t> rom) {
             const std::wstring file = shot_file(o.shot, widen(name));
             if (!save_bmp(img, file)) log_line("Could not write " + narrow(file));
         };
+    return a;
+}
+
+autopilot::ShowcaseOptions showcase_options(const Options& o) {
     autopilot::ShowcaseOptions watch;
     watch.window = o.showcase_window;
     watch.speed = o.showcase_speed;
@@ -97,11 +93,10 @@ int fly(const Options& o, std::vector<std::uint8_t> rom) {
     watch.hold = o.showcase_hold;
     watch.visible = !o.hidden;
     watch.quit_after = o.quit_after;
-    const WideSpec wide{o.wide.value_or(true) ? kWide16By9 : 0,
-                        o.hud_edges.value_or(true) ? WideHud::Edges : WideHud::Center, o.ui_scale};
-    const autopilot::Result r = !o.showcase_record.empty() ? autopilot::record(data, a, o.showcase_record, wide)
-                                : o.showcase               ? autopilot::showcase(data, a, watch)
-                                                           : autopilot::play(data, a);
+    return watch;
+}
+
+void log_autopilot(const autopilot::Result& r) {
     for (const std::string& gap : r.gaps) log_line("Autopilot: ohne Nachbau: " + gap);
     for (const std::string& gap : r.known) log_line("Autopilot: bekannte Lücke: " + gap);
     for (const std::string& gap : r.stale) log_line("Autopilot: Lücke geschlossen, aus der Route streichen: " + gap);
@@ -116,6 +111,26 @@ int fly(const Options& o, std::vector<std::uint8_t> rom) {
                               : r.clean() ? "durchgespielt"
                                           : "nicht bestanden",
                               r.frames, r.seconds, r.spared));
+}
+
+// -autopilot: ohne Fenster und Tongerät; -showcase: derselbe Lauf im Zuschauerfenster. Bericht ins Protokoll.
+// Keiner liest oder schreibt eine ini.
+int fly(const Options& o, std::vector<std::uint8_t> rom) {
+    re::limit_memory("EVERMORE_TEST_MEM_MB");  // Speichergrenze wie bei Tests (HANDBUCH.md Abschnitte 18 und 31)
+    const game::GameData data(std::move(rom), Sram{});
+    std::vector<TextLanguage> languages;
+    if (!o.lang.empty()) languages = find_text_languages(data.rom(), std::filesystem::path(o.rom).parent_path());
+    select_text_language(languages, o.lang);
+    autopilot::Options a = autopilot_options(o);
+    a.route = o.autopilot.empty() ? autopilot::default_route(program_folder()) : std::filesystem::path(o.autopilot);
+    if (a.route.empty()) return report("No route folder next to the program (playthrough)", true), 1;
+    const autopilot::ShowcaseOptions watch = showcase_options(o);
+    const WideSpec wide{o.wide.value_or(true) ? kWide16By9 : 0,
+                        o.hud_edges.value_or(true) ? WideHud::Edges : WideHud::Center, o.ui_scale};
+    const autopilot::Result r = !o.showcase_record.empty() ? autopilot::record(data, a, o.showcase_record, wide)
+                                : o.showcase               ? autopilot::showcase(data, a, watch)
+                                                           : autopilot::play(data, a);
+    log_autopilot(r);
     return r.stopped || r.clean() ? 0 : 1;
 }
 
@@ -223,6 +238,26 @@ std::wstring rom_next_to_exe() {
     return found.front().wstring();
 }
 
+// A checked ROM: autopilot, map picture, pictures of the running game or the game in the window.
+int play_rom(const Options& o, std::vector<std::uint8_t> rom) {
+    const bool frame_shots = o.shot_at >= 0 || !o.shots.empty();
+    if (o.showcase || !o.autopilot.empty() || !o.showcase_record.empty()) {
+        log_step("autopilot");
+        return fly(o, std::move(rom));
+    }
+    if (!o.shot.empty() && !frame_shots) {
+        log_step("map picture");
+        return shoot_room(o, rom);
+    }
+    log_step("game data");
+    std::string err;
+    const auto session = game::Session::create(session_options(o, std::move(rom)), err);
+    if (!session) return report(err), 1;
+    if (!frame_shots) return play(o, session.get());
+    log_step("pictures");
+    return shoot_frames(o, *session);
+}
+
 int run(const Options& given) {
     Options o = given;
     if (o.rom.empty() && !o.version && !o.help) o.rom = rom_from_launcher_ini();
@@ -244,22 +279,7 @@ int run(const Options& given) {
         return c.status == RomStatus::Missing ? 3 : 2;
     }
     if (o.check_only) return 0;
-    const bool frame_shots = o.shot_at >= 0 || !o.shots.empty();
-    if (o.showcase || !o.autopilot.empty() || !o.showcase_record.empty()) {
-        log_step("autopilot");
-        return fly(o, std::move(rom));
-    }
-    if (!o.shot.empty() && !frame_shots) {
-        log_step("map picture");
-        return shoot_room(o, rom);
-    }
-    log_step("game data");
-    std::string err;
-    const auto session = game::Session::create(session_options(o, std::move(rom)), err);
-    if (!session) return report(err), 1;
-    if (!frame_shots) return play(o, session.get());
-    log_step("pictures");
-    return shoot_frames(o, *session);
+    return play_rom(o, std::move(rom));
 }
 
 }  // namespace
