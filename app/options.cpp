@@ -108,6 +108,15 @@ std::string ascii(const std::wstring& w) {
     return s;
 }
 
+// "on" or "off"; anything else leaves `flag` as it is and is an error.
+template <class Flag>
+void set_on_off(const std::wstring& a, const std::wstring& v, Flag& flag, Options& o) {
+    if (v == L"on" || v == L"off")
+        flag = v == L"on";
+    else
+        o.error = a + L" expects on or off";
+}
+
 // Grenzen für -showcase-window: Lage wie Windows sie führt (16 Bit), Größe von winzig bis weit über jeden Schirm.
 constexpr long kMinPosition = -32768, kMaxPosition = 32767;
 constexpr long kMinWindow = 64, kMaxWindow = 16384;
@@ -181,7 +190,7 @@ bool parse_base(const std::wstring& a, const std::wstring& v, Options& o) {
     return true;
 }
 
-// Anzeige (HANDBUCH.md Abschnitt 5 bis 7).
+// Display (HANDBUCH.md sections 5 to 7).
 bool parse_display(const std::wstring& a, const std::wstring& v, Options& o) {
     if (a == L"-mode") {
         if (const auto m = parse_display_mode(v))
@@ -194,10 +203,7 @@ bool parse_display(const std::wstring& a, const std::wstring& v, Options& o) {
         else
             o.error = L"-borders expects blur or black";
     } else if (a == L"-integer") {
-        if (v == L"on" || v == L"off")
-            o.integer_scale = v == L"on";
-        else
-            o.error = L"-integer expects on or off";
+        set_on_off(a, v, o.integer_scale, o);
     } else if (a == L"-renderer") {
         if (v == L"auto" || v == L"d3d9" || v == L"gdi")
             o.renderer = v == L"auto" ? "auto" : v == L"d3d9" ? "d3d9" : "gdi";
@@ -209,7 +215,34 @@ bool parse_display(const std::wstring& a, const std::wstring& v, Options& o) {
     return true;
 }
 
-// Szenenablauf (engine/game).
+// The switches of the scene flow that take on or off.
+bool parse_game_switch(const std::wstring& a, const std::wstring& v, Options& o) {
+    if (a == L"-godmode")
+        set_on_off(a, v, o.god_mode, o);
+    else if (a == L"-cheats")
+        set_on_off(a, v, o.cheats, o);
+    else if (a == L"-wide")
+        set_on_off(a, v, o.wide, o);
+    else if (a == L"-skipintro")
+        set_on_off(a, v, o.skip_intro, o);
+    else
+        return false;
+    return true;
+}
+
+// "@<file>": the path stays wide, the session reads the file later (game/input.h, read_key_list).
+void parse_keys(const std::wstring& v, Options& o) {
+    const bool from_file = starts_with(v, L"@");
+    o.keys = from_file ? std::string() : ascii(v);
+    o.keys_file = from_file ? v.substr(1) : std::wstring();
+    if (v == L"@") o.error = L"-keys @ expects a file";
+}
+
+bool is_language(const std::string& lang) {
+    return lang == "english" || lang == "german" || lang == "french" || lang == "spanish";
+}
+
+// Scene flow (engine/game).
 bool parse_game(const std::wstring& a, const std::wstring& v, Options& o) {
     if (a == L"-start") {
         o.start = ascii(v);
@@ -221,26 +254,7 @@ bool parse_game(const std::wstring& a, const std::wstring& v, Options& o) {
     } else if (a == L"-sram") {
         o.sram = v;
     } else if (a == L"-keys") {
-        // "@<datei>": der Pfad bleibt breit, die Datei liest erst die Sitzung (game/input.h, read_key_list).
-        const bool from_file = starts_with(v, L"@");
-        o.keys = from_file ? std::string() : ascii(v);
-        o.keys_file = from_file ? v.substr(1) : std::wstring();
-        if (v == L"@") o.error = L"-keys @ expects a file";
-    } else if (a == L"-godmode") {
-        if (v == L"on" || v == L"off")
-            o.god_mode = v == L"on";
-        else
-            o.error = L"-godmode expects on or off";
-    } else if (a == L"-cheats") {
-        if (v == L"on" || v == L"off")
-            o.cheats = v == L"on";
-        else
-            o.error = L"-cheats expects on or off";
-    } else if (a == L"-wide") {
-        if (v == L"on" || v == L"off")
-            o.wide = v == L"on";
-        else
-            o.error = L"-wide expects on or off";
+        parse_keys(v, o);
     } else if (a == L"-hud") {
         if (v == L"edges" || v == L"center")
             o.hud_edges = v == L"edges";
@@ -253,18 +267,12 @@ bool parse_game(const std::wstring& a, const std::wstring& v, Options& o) {
             o.error = L"-uiscale expects 1 to 4";
     } else if (a == L"-lang") {
         o.lang = ascii(v);
-        if (o.lang != "english" && o.lang != "german" && o.lang != "french" && o.lang != "spanish")
-            o.error = L"-lang expects english, german, french or spanish";
+        if (!is_language(o.lang)) o.error = L"-lang expects english, german, french or spanish";
     } else if (a == L"-menukey") {
         o.menu_key = ascii(v);
         if (o.menu_key.empty()) o.error = L"-menukey expects a key name such as F10";
-    } else if (a == L"-skipintro") {
-        if (v == L"on" || v == L"off")
-            o.skip_intro = v == L"on";
-        else
-            o.error = L"-skipintro expects on or off";
     } else {
-        return false;
+        return parse_game_switch(a, v, o);
     }
     return true;
 }
