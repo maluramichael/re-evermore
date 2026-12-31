@@ -69,6 +69,9 @@ ScriptMap::ScriptMap(Bytes rom, RoomLookup rooms, evermore::span<const std::uint
         return true;
     });
     actors_.grid = [this] { return grid(); };
+    actors_.figure_pass().happened = [this](const FieldEvent& e) {
+        if (plays_map()) start_event(e);
+    };
 }
 
 ScriptMap::ScriptMap(Bytes rom, RoomLookup rooms, evermore::span<const std::uint8_t> memory, const MapHandover& from,
@@ -303,7 +306,6 @@ void ScriptMap::figure_pass() {
     const int frames = std::max(1, frame_ - last_figure_frame_);
     if (plays_map()) {
         actors_.tick_player(vm_, buttons_, frames);
-        start_triggers();
     } else {
         actors_.tick_standing(vm_, frames);
     }
@@ -319,13 +321,9 @@ void ScriptMap::play_figure_sounds() {
     }
 }
 
-void ScriptMap::start_triggers() {
+void ScriptMap::start_event(const FieldEvent& e) {
     // Tritt- und Knopfauslöser ($8CD241), Gespräch ($8CD232: Skript und Figur des Angesprochenen). Y und X fordern
     // das Ringmenü für den Anfang des nächsten Durchlaufs an.
-    for (const FieldEvent& e : actors_.figure_pass().events()) start_event(e);
-}
-
-void ScriptMap::start_event(const FieldEvent& e) {
     // $8CD232: ein Skript der Figur, im Slot +9 der Anlass.
     const auto start = [this](std::uint16_t script, std::uint16_t actor, std::uint16_t level) {
         const std::uint16_t slot = vm_.start(script, actor);

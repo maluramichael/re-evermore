@@ -174,7 +174,6 @@ private:
     void begin_pass();
     void end_pass();
     void figure_pass();
-    void start_triggers();
     void start_event(const FieldEvent& event);
     void glow_pass();
     void charge_rows();

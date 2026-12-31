@@ -145,6 +145,9 @@ public:
     // Kamera $909E98 ($BF/$C1, $0F3A, $59/$5B, $2401-$2407): Ziel eines Skripts oder die Spielerfigur.
     void camera(evermore::span<std::uint8_t> wram);
     const std::vector<FieldEvent>& events() const { return events_; }
+    // Called for every event right after the turn of its figure: the original starts the scripts and takes a beaten
+    // monster out of the chain there, so the next figure already walks through its place.
+    std::function<void(const FieldEvent&)> happened;
     int unsupported() const { return unsupported_; }
     const std::string& last_unsupported() const { return last_unsupported_; }
     // Alle verschiedenen Orte seit Beginn der Szene, in der Reihenfolge des ersten Auftretens.
@@ -237,6 +240,7 @@ private:
     bool die(ActorBlock& block) override;
     bool gone(ActorBlock& block, bool script, bool monster) override;
     void defer(const FieldEvent& event);
+    void report_events();
     std::optional<std::uint16_t> partner_word(std::uint16_t partner, ActorWord field) override;
     Fight fight() { return {wram_, rom_, combat_rom()}; }
     void hit_reactions(std::uint16_t address, ActorBlock& b);
@@ -281,6 +285,7 @@ private:
 
     std::optional<combat::CombatRom> combat_;
     std::vector<FieldEvent> events_;
+    std::size_t reported_ = 0;  // so many of them went to happened
     std::vector<PaletteRequest> palette_requests_;
     std::vector<AnimSound> sounds_;
     int unsupported_ = 0;

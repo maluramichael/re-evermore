@@ -141,6 +141,7 @@ bool FieldActors::attach(evermore::span<std::uint8_t> wram, const CollisionGrid&
         return false;
     }
     events_.clear();
+    reported_ = 0;
     palette_requests_.clear();
     wram_ = wram;
     grid_ = &grid;
@@ -201,6 +202,7 @@ void FieldActors::figures(evermore::span<std::uint8_t> wram, std::uint16_t held,
             }
         }
     }
+    report_events();
     w16(kWramPadHeld, pad_.held());
     w16(kWramPadLatch, pad_.latched());
     grid_ = nullptr;
@@ -238,7 +240,7 @@ void FieldActors::run_chain() {
         pending_moved_.clear();
     };
     std::size_t n = 0;
-    for (std::uint16_t e = r16(kWramChainHead); e != 0; e = r16(e + at(ActorWord::Next))) {
+    for (std::uint16_t e = r16(kWramChainHead), next = 0; e != 0; e = next) {
         if (++n > kMaxActors) {
             error_ = kChainBroken;
             return;
@@ -248,7 +250,13 @@ void FieldActors::run_chain() {
         const ActorBlock before = b;
         turn(e, b);
         store(e, before, b);
+        next = r16(e + at(ActorWord::Next));  // an event can take the figure out of the chain
+        report_events();
     }
+}
+
+void FieldActors::report_events() {
+    while (happened && reported_ < events_.size()) happened(FieldEvent(events_[reported_++]));
 }
 
 void FieldActors::request_palettes(std::uint16_t address, const AnimTick& t) {
