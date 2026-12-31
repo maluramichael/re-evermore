@@ -1,8 +1,8 @@
 #pragma once
-// Figuren der Titelszene auf der gemeinsamen Figuren-Engine (scene/actors.h): die Nebenfiguren, die das Startskript
-// von Karte 97 lädt (Blitzkopf, Copyright und "Press START"), ihre Paletten, die Farbblenden und dazu die Blitze
-// ($B5, Effektliste in scene/effects.h), die nur die Titelszene kennt. Junge und Hund stehen im Original außerhalb des
-// Bildes in der Kette; sie zeichnen nichts und ändern nichts, was die Titelszene zeigt.
+// Title scene actors on the shared actor engine (scene/actors.h): NPCs loaded by the map 97 startup script
+// (lightning head, copyright and "Press START"), their palettes and color fades, and title-only lightning bolts
+// ($B5, effect list in scene/effects.h). The boy and dog are offscreen in the original's actor chain and have no
+// visible effect on the title scene.
 #include <cstdint>
 #include <vector>
 #include "core/span.h"
@@ -21,16 +21,16 @@ public:
     TitleActors(const TitleActors&) = delete;
     TitleActors& operator=(const TitleActors&) = delete;
 
-    // Listen wie nach dem Kartenlader ($8FB15D), Effekte frei ($90DC44); cgram: Farben 128-255 als Palettenpuffer.
+    // Lists as after the map loader ($8FB15D), effects free ($90DC44). cgram: colors 128-255 as palette buffer.
     void reset(script::Vm& vm, evermore::span<const std::uint16_t> obj_cgram);
-    // Figurenbefehle der Engine (mit Blitz $B5); $C0 bleibt ohne Wirkung (Junge und Hund außerhalb des Bildes).
+    // Engine actor commands, including lightning $B5. $C0 has no effect because the boy and dog are offscreen.
     void install(script::Vm& vm);
     void color_fade(script::Vm& vm, const script::ScriptHost::ColorFade& f) { engine_.color_fade(vm, f); }
-    // Figurendurchlauf $8FAF5F nach den Skripten, danach die Blitze ($90DE81). Leert vorher bolt_draws.
+    // Actor pass $8FAF5F after scripts, then lightning ($90DE81). First clears bolt_draws.
     void tick(script::Vm& vm, int frames = 1);
     std::vector<Actor> actors(const script::Vm& vm) const { return engine_.actors(vm); }
 
-    // Glieder der Blitze des letzten Durchlaufs (direkt an sprite_compose).
+    // Lightning segments from the last pass (passed directly to sprite_compose).
     const std::vector<SpriteDraw>& bolt_draws() const { return engine_.bolt_draws(); }
     std::vector<ObjColorUpload> take_uploads() { return engine_.take_uploads(); }
 

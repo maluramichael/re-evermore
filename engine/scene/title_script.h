@@ -1,7 +1,7 @@
 #pragma once
-// Befehle des Startskripts von Karte 97 (Titelszene, $93:E48C): die gemeinsamen Befehle (script/ops.h) mit der Karte
-// als Wirt für die Kartenobjekte, dazu der Ton als Zustand (TitleSound). Das Titelskript wartet nirgends selbst auf
-// Bilder; die Wartestellen laufen daher sofort weiter. Die Figurenbefehle stehen in scene/title_script_actors.h.
+// Startup script commands for map 97 (title scene, $93:E48C): shared commands (script/ops.h), with the map as host
+// for map objects and TitleSound as sound state. The title script never waits for frames, so wait commands continue
+// immediately. Actor commands are in scene/title_script_actors.h.
 #include <cstdint>
 #include <vector>
 
@@ -12,31 +12,31 @@
 
 namespace evermore {
 
-// Ton der Titelszene als Zustand: Musiklautstärke $9A, Blendschritt $9B (je Durchlauf, mit Vorzeichen), das zuletzt
-// verlangte Lied und alle Befehle an den Treiber seit dem Einschalten (secret-of-evermore-re docs/audio.md, "Command
-// protocol": $04 Klang, $16 feste Stereolage, $1A alle Stimmen aus, $1C Stimmen aus nach Parameter, $28
-// Musiklautstärke, $2A Tempo, $30 Klangparameter), jeder mit seinem Bild im Takt des Originals (boot.h, sound).
+// Title sound state: music volume $9A, signed fade step $9B (per pass), the last song requested and all driver
+// commands since power on (secret-of-evermore-re docs/audio.md, "Command protocol": $04 sound effect, $16 fixed
+// stereo position, $1A key off all voices, $1C key off selected voices, $28 music volume, $2A tempo, $30 sound
+// parameters). Each command carries its frame in the original's timing (boot.h, sound).
 struct TitleSound {
     static constexpr std::uint8_t kSfx = kSoundSfx, kKeyOffAll = kSoundKeyOffAll, kKeyOff = kSoundKeyOff;
     static constexpr std::uint8_t kVolume = kSoundVolume, kPanning = kSoundPanning, kTempo = kSoundTempo;
     static constexpr std::uint8_t kNoop = kSoundNoop, kSfxParams = kSoundSfxParams;
     std::uint8_t volume = 0;   // $9A
-    std::uint8_t fade = 0;     // $9B, Bit 7 = leiser
-    int song = -1;             // Lied aus MUSIC ($8C87E0, wie der Treiber zählt: Lied 1 = 0), -1 = keins
-    bool faded_out = false;    // Musik ausgeblendet und abgeschaltet ($8C89B7 oder $8EE563), bis zum nächsten MUSIC
-    std::uint8_t counter = 1;  // $9F, Zähler des zuletzt gesendeten Kommandos (Port 2)
-    int now = 0;               // Bild, in dem die Szene steht (setzt sie)
-    int frame = 0;             // Bild für die nächsten Befehle (setzt die Szene; später als now: gehalten)
-    // MUSIC wartet im Lader $8C85E7, bis das Lied hochgeladen und gestartet ist: so viele Bilder nach dem MUSIC
-    // kommen die folgenden Befehle desselben Durchlaufs (setzt die Szene, 0 = gleich).
+    std::uint8_t fade = 0;     // $9B, bit 7 = decrease
+    int song = -1;             // Song from MUSIC ($8C87E0, driver numbering: song 1 = 0), -1 = none
+    bool faded_out = false;    // Music faded out and stopped ($8C89B7 or $8EE563) until the next MUSIC
+    std::uint8_t counter = 1;  // $9F, counter of the last command sent (port 2)
+    int now = 0;               // Current frame, set by the scene
+    int frame = 0;             // Frame for the next commands, set by the scene. Later than now means hold them.
+    // MUSIC waits in loader $8C85E7 until the song is uploaded and started. This is the number of frames after
+    // MUSIC at which following commands in the same pass run (set by the scene, 0 = immediately).
     int music_wait = 0;
-    std::vector<SoundCommand> out;   // alle Befehle, die hinausgegangen sind, in Reihenfolge
-    std::vector<SoundCommand> held;  // Befehle hinter einem wartenden MUSIC, bis ihr Bild erreicht ist
+    std::vector<SoundCommand> out;   // Commands already sent, in order
+    std::vector<SoundCommand> held;  // Commands after a waiting MUSIC, held until their frame
 
     void send(std::uint8_t command, std::uint16_t param);
-    // Bild f beginnt: now = f, gehaltene Befehle bis Bild f hinausgeben.
+    // At the start of frame f, set now = f and send held commands through frame f.
     void release(int f);
-    // $8C89B7, einmal je Durchlauf der Hauptschleife: Lautstärke um $9B weiter, am Ende alle Stimmen aus.
+    // $8C89B7, once per main loop pass: adjust volume by $9B and key off all voices at the end.
     void tick();
 };
 
@@ -46,16 +46,16 @@ public:
     void set_object(int index, std::uint16_t target, bool immediate) override;
     int object_count() const override;
     bool object_at_target(int index) const override;
-    // Was das Titelskript nicht braucht, hält die VM an (Vm::error), statt still weiterzulaufen. Was es braucht,
-    // bleibt bei den Vorgaben: Ebenen ($82/$83) und Bild abschalten (Übergabe an die Namenseingabe, $93:E77A) baut
-    // die Titelszene selbst (boot.cpp), dort laufen sie sofort weiter.
+    // Commands unused by the title script stop the VM (Vm::error). Commands the script uses keep their default
+    // handlers. The title scene itself (boot.cpp) handles layers ($82/$83) and disabling the display (handoff to
+    // name entry, $93:E77A), so those commands continue immediately.
     void wait_frame(std::function<void()> then) override;
     void clear_window(int width, int height, std::function<void()> then) override;
     void text_box() override;
     void show_text(int id) override;
     void clear_text() override;
     void change_map(int map, std::uint16_t x, std::uint16_t y, std::function<void()> then) override;
-    // Farbblende $97 (gemeinsamer Befehl) geht an die Figuren der Szene (TitleActors::color_fade).
+    // Color fade $97 (shared command) goes to the scene's actors (TitleActors::color_fade).
     void color_fade(const ColorFade& f) override;
     std::function<void(const ColorFade&)> on_color_fade;
 
@@ -65,8 +65,8 @@ private:
     script::Vm& vm_;
 };
 
-// host und sound müssen länger leben als die VM-Handler. Die Tonbefehle ($30, $31, $33, $59, $86) ersetzen die
-// gemeinsamen, damit die Szene die Treiberbefehle selbst festhält.
+// host and sound must outlive the VM handlers. Sound commands ($30, $31, $33, $59, $86) replace the shared handlers
+// so the scene can record driver commands itself.
 void install_title_ops(script::Vm& vm, TitleHost& host, TitleSound& sound);
 
 }  // namespace evermore

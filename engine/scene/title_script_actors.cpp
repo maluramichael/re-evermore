@@ -13,9 +13,9 @@ TitleActors::TitleActors(Bytes rom, Field& field) : engine_(rom) {
 
 void TitleActors::reset(Vm& vm, evermore::span<const std::uint16_t> obj_cgram) {
     engine_.reset_new(vm);
-    // Zähler nach dem ersten Durchlauf der Karte (WRAM-Abzug von Bild 507): Junge und Hund aktiv, Grenze 6, ein
-    // Durchlauf ohne Verzug; $23DB/$23DD = $FFFF wie im Kartenlader ($908F24). Den Kartenlader baut die Titelszene
-    // nicht Schritt für Schritt nach.
+    // Counters after the map's first pass (WRAM dump from frame 507): boy and dog active, limit 6, one pass without
+    // delay. $23DB/$23DD = $FFFF as in the map loader ($908F24). The title scene sets the result without replaying
+    // the loader.
     using namespace actors;
     vm.w16(kActiveCount, 2);
     vm.w16(kNpcCount2, 2);
@@ -30,12 +30,12 @@ void TitleActors::reset(Vm& vm, evermore::span<const std::uint16_t> obj_cgram) {
 
 void TitleActors::install(Vm& vm) {
     install_actor_ops(vm, engine_);
-    vm.set_op(0xC0, [](Vm&) { return true; });  // Junge und Hund anhalten ($8CDF0E): außerhalb des Bildes
+    vm.set_op(0xC0, [](Vm&) { return true; });  // Stop the boy and dog ($8CDF0E): both are offscreen
 }
 
 void TitleActors::tick(Vm& vm, int frames) {
     engine_.tick_standing(vm, frames);
-    // Die Titelszene spielt keine Animationsklänge ($2E); käme einer, zählt er, statt sich zu sammeln.
+    // The title scene plays no animation sounds ($2E). If one occurs, count it rather than queueing it.
     if (!engine_.figure_pass().take_sounds().empty()) engine_.figure_pass().note("Animationsklang im Titel ($2E)");
 }
 
