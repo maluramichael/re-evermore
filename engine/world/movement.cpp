@@ -250,13 +250,13 @@ bool shape_free(int x, int y, std::uint16_t level, MoverKind kind, const MoveCon
 bool move(Mover& m, int distance, int facing, const MoveContext& ctx) {
     if (static_cast<unsigned>(distance) >= m.max_step) distance = m.max_step;
     const int d = distance;
-    // Sprungtabelle $8FAEC9 nach der Richtung.
+    // Jump table $8FAEC9 by the direction.
     static constexpr int kDx[8] = {0, 1, 1, 1, 0, -1, -1, -1};
     static constexpr int kDy[8] = {-1, -1, 0, 1, 1, 1, 0, -1};
     int dx = kDx[(facing >> 1) & 7] * d, dy = kDy[(facing >> 1) & 7] * d;
     Try t{m, ctx};
     if (!(m.flags & kFlagNoCellEffect) && (m.cell_attr & kAttrRamp)) {
-        // Sprungtabelle $8FAED9 nach dem Nibble der Zelle unter der Figur: 1 and 2 are ramps, 8 to F push.
+        // Jump table $8FAED9 by the nibble of the cell under the figure: 1 and 2 are ramps, 8 to F push.
         static constexpr int kPushX[8] = {0, 1, 2, 1, -1, -2, -1, 0};
         static constexpr int kPushY[8] = {-2, -1, 0, 1, -1, 0, 1, 2};
         const int nibble = m.cell_attr & kAttrNibble;
