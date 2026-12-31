@@ -1,0 +1,68 @@
+# The two bug mazes (S14): map 22 to its north exit, map 23 round the hive and over the bone bridges of map 103 to the
+# door of Thraxx. The way is the one of the recorded original: docs/slice/kaefernest.md. The section ends in front of
+# the exit to map 24.
+heal petals 18
+avoid triggers
+goto 440 1120
+goto 590 1120
+goto 590 870
+# Two gaps one or two pixels wide, at x = 456 and x = 392: straight through, the lattice of goto misses them.
+goto 456 860
+walk 456 976 x limit=1200
+goto 392 976
+walk 392 768 x limit=1200
+goto 240 768
+goto 240 632
+shot middle
+goto 120 624
+goto 128 480
+goto 400 472
+goto 608 472
+# The bridge at (608, 232) breaks behind the boy.
+goto 608 250
+shot bridge
+walk 608 180 y limit=900
+wait control limit=900
+shot broken
+goto exit 25 until map 23
+wait control limit=900
+shot second
+# Up to the upper floor and out at the left, over the bone bridge, in again on the middle floor.
+goto 224 250
+walk 24 250 x until map 103 limit=900
+wait control limit=900
+shot left-rock
+walk 640 424 x limit=600
+walk 616 440 x limit=600
+walk 616 520 y limit=600
+walk 700 496 x limit=600
+walk 880 496 x limit=600
+shot left-bridge
+walk 940 496 x until map 23 limit=600
+wait control limit=900
+shot middle-floor
+# A maggot on the narrow floor bars the way. The floor changes its level on the way, goto finds no path there.
+walk 112 400 x limit=900
+fight until frames 900
+walk 112 400 x limit=900
+walk 424 400 x limit=900
+walk 480 400 x until map 103 limit=600
+wait control limit=900
+shot right-rock
+walk 1290 520 x limit=600
+walk 1320 520 x limit=600
+walk 1320 600 y limit=600
+walk 1230 592 x limit=600
+walk 1096 592 x limit=600
+walk 1000 592 x until map 23 limit=600
+wait control limit=900
+shot lowest-floor
+# Maggots wander in the left column, too narrow to pass them.
+goto 112 544
+fight until frames 900
+goto 112 544
+goto 112 160
+goto 232 100
+wait control limit=300
+expect map 23
+shot boss-door

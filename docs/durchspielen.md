@@ -98,6 +98,7 @@ mit Koordinaten im Lauf-Protokoll. So entsteht eine Route aus den Schritten der 
 | `09_huette` | aus der Hütte ins Dorf, zum Mann vor Fire Eyes' Hütte, Hund benennen ("Rex"), Alchemie-Unterricht | S13 | 42267 |
 | `10_dorf` | the village: two villagers, 30 talons from a gourd, buy and use a Petal, a night in the inn, sell the Nectar of the inn, Petals for the rest, out of the east gate onto map 91 | S14 | 50064 |
 | `11_treibsand` | map 91 to its east exit, over the quicksand of map 89, around the tar of map 103 into the hive (map 22) | S14 | 61523 |
+| `12_kaefernest` | the bug mazes: map 22 to its north exit, map 23 round the hive and over the bone bridges of map 103, up to the door of Thraxx | S14 | 69635 |
 
 Der ganze Lauf braucht rund 10 bis 25 Sekunden, auf einem voll ausgelasteten Rechner mehrere Minuten. Hilfen: keine. God-Mode ist im Test eingeschaltet und hat nie eingegriffen. Der Hinterhalt kann so oder so ausgehen; in diesem Lauf gewinnt der Junge, deshalb wird `08a_niederlage` ausgelassen.
 

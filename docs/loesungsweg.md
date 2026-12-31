@@ -30,7 +30,7 @@ Der Weg in Spielreihenfolge, so weit die Engine ihn hat. Beleg je Schritt: **gef
 | 24 | Out of the east gate (976, 768 to 1008, 848) onto map 91 | gefahren, Orakel ([treibsand.md](slice/treibsand.md)) |
 | 25 | Map 91 to its east exit (848, 248), map 89 over the quicksand to the south exit (400, 1224): five strips, each time wait on the edge, then straight across | gefahren, Orakel ([kaefernest.md](slice/kaefernest.md)), autopilot `11_treibsand` |
 | 26 | Tar pits (map 103): Wax at (192, 336), Oil at (80, 608) and (320, 832), exit at (976, 970) into the hive | gefahren, Orakel ([kaefernest.md](slice/kaefernest.md)), autopilot `11_treibsand` without the ingredients |
-| 27 | The hive: map 22 to (416, 124), map 23 with two bridges outside, up to the exit to the boss at (232, 100) | gefahren, Orakel ([kaefernest.md](slice/kaefernest.md)) |
+| 27 | The hive: map 22 to (416, 124), map 23 with two bridges outside, up to the exit to the boss at (232, 100) | gefahren, Orakel ([kaefernest.md](slice/kaefernest.md)), autopilot `12_kaefernest` |
 
 ## Quellen
 
