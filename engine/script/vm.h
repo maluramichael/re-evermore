@@ -88,6 +88,9 @@ public:
     void clear_slots();
     // Liste leeren, Slots behalten ihren Zustand (Start eines neuen Spiels: der Titel-Slot bleibt belegt).
     void reset_list();
+    // After mem was filled from another run: the end of its list ($86 is not in the memory of a map). Without this the
+    // next script takes the place of the first one in the list, which then never runs again.
+    void find_list_end();
     // Ende eines Kartenwechsels ($8CDF99): der laufende Slot speichert seinen Zeiger nicht, der Läufer fängt die
     // (neue) Liste im selben Durchlauf vorne an ($80 = $FFFE).
     void restart_list();

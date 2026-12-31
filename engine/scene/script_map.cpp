@@ -46,6 +46,7 @@ ScriptMap::ScriptMap(Bytes rom, RoomLookup rooms, evermore::span<const std::uint
       frame_(frame),
       last_figure_frame_(frame) {
     std::copy_n(memory.begin(), std::min(memory.size(), vm_.mem.size()), vm_.mem.begin());
+    vm_.find_list_end();
     script::install_common_ops(vm_, *this);
     install_actor_ops(vm_, actors_);
     install_heal_op();

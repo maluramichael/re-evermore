@@ -308,6 +308,11 @@ void Vm::reset_list() {
     w16(kList, 0);
 }
 
+void Vm::find_list_end() {
+    list_end_ = 0;
+    while (kList + list_end_ + 2u < mem.size() && r16(kList + list_end_) != 0) list_end_ = u16(list_end_ + 2);
+}
+
 void Vm::restart_list() {
     index_ = 0xFFFE;
     save_pc_ = false;
