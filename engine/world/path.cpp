@@ -129,30 +129,36 @@ std::uint8_t PathWalker::block(int cell, std::uint8_t level) const {
 }
 
 int PathWalker::cardinal(int cell, int direction, std::uint8_t level, std::uint8_t nibble) const {
+    if (direction == 0 || direction == 8) return vertical(cell, direction == 0, level, nibble);
+    return sideways(cell, direction == 4, level, nibble);
+}
+
+// $9EFA, $9FD3
+int PathWalker::vertical(int cell, bool up, std::uint8_t level, std::uint8_t nibble) const {
     const int w = grid_.width;
-    if (direction == 0 || direction == 8) {  // $9EFA, $9FD3
-        const bool up = direction == 0;
-        const int target = cell + (up ? -w : w);
-        const std::uint8_t out = tables_.leave[nibble] & (up ? 0x83 : 0x38);
-        const std::uint8_t in = tables_.enter_vertical[block(target, level)] & out;
-        if (in & (up ? 0x01 : 0x10)) return up ? 0 : 4;
-        // Über die Seite: der Nachbar links (sonst rechts) muss sich schräg verlassen lassen.
-        struct Side {
-            std::uint8_t bit;
-            int dx;
-            std::uint8_t exit;
-            int kind;
-        };
-        const Side left = up ? Side{0x80, -1, 0x02, 1} : Side{0x20, -1, 0x08, 3};
-        const Side right = up ? Side{0x02, 1, 0x80, 7} : Side{0x08, 1, 0x20, 5};
-        for (const Side& s : {left, right}) {
-            if (!(in & s.bit)) continue;
-            const std::uint8_t through = tables_.leave[block(cell + s.dx, level)] & s.exit;
-            return through && (tables_.enter_vertical[block(target + s.dx, level)] & through) ? s.kind : -1;
-        }
-        return -1;
+    const int target = cell + (up ? -w : w);
+    const std::uint8_t out = tables_.leave[nibble] & (up ? 0x83 : 0x38);
+    const std::uint8_t in = tables_.enter_vertical[block(target, level)] & out;
+    if (in & (up ? 0x01 : 0x10)) return up ? 0 : 4;
+    // Über die Seite: der Nachbar links (sonst rechts) muss sich schräg verlassen lassen.
+    struct Side {
+        std::uint8_t bit;
+        int dx;
+        std::uint8_t exit;
+        int kind;
+    };
+    const Side left = up ? Side{0x80, -1, 0x02, 1} : Side{0x20, -1, 0x08, 3};
+    const Side right = up ? Side{0x02, 1, 0x80, 7} : Side{0x08, 1, 0x20, 5};
+    for (const Side& s : {left, right}) {
+        if (!(in & s.bit)) continue;
+        const std::uint8_t through = tables_.leave[block(cell + s.dx, level)] & s.exit;
+        return through && (tables_.enter_vertical[block(target + s.dx, level)] & through) ? s.kind : -1;
     }
-    const bool right = direction == 4;  // $A0AC, $A113
+    return -1;
+}
+
+// $A0AC, $A113
+int PathWalker::sideways(int cell, bool right, std::uint8_t level, std::uint8_t nibble) const {
     const std::uint8_t out = tables_.leave[nibble] & (right ? 0x0E : 0xE0);
     const std::uint8_t in = tables_.enter_side[block(cell + (right ? 1 : -1), level)] & out;
     if (in & (right ? 0x04 : 0x40)) return right ? 2 : 6;

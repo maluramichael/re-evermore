@@ -75,6 +75,8 @@ private:
     std::uint8_t block(int cell, std::uint8_t level) const;
     // Ein Schritt ab Zelle cell; nibble ist die Sperrform unter der Figur. Gibt die Art zurück, -1 wenn gesperrt.
     int cardinal(int cell, int direction, std::uint8_t level, std::uint8_t nibble) const;
+    int vertical(int cell, bool up, std::uint8_t level, std::uint8_t nibble) const;
+    int sideways(int cell, bool right, std::uint8_t level, std::uint8_t nibble) const;
     int slant(int cell, int direction, std::uint8_t level, std::uint8_t nibble) const;
 
     const CollisionGrid& grid_;
