@@ -466,7 +466,7 @@ void BootScene::step(std::uint16_t pad_new) {
     restart_logo(pad_new);
     const int f = ++frame_;
     // Sound commands at the original's timing: frame f, plus rng_source and the extra frames the original needed by
-    // this point needed (tests only; the game does not reconstruct frame drops, docs/plan.md).
+    // this point (tests only; the game does not reconstruct frame drops, docs/plan.md).
     sound_.release(f + lost_);
     sound_.frame = f + lost_;
 
@@ -479,7 +479,20 @@ void BootScene::step(std::uint16_t pad_new) {
     // After the loop ($80B718): $8085D8 waits one frame, sets $0106 = $8F, and waits; then $80858C and disable NMI.
     if (loop_end_ > 0 && f == loop_end_ + 2) sh_.inidisp = 0x8F;
 
-    // Title scene before NMI.
+    title_before_nmi(f, pad_new);
+
+    if (f == kFirstNmi) nmi_on_ = true;
+    if (nmi_on_) nmi_copy();
+    if (loop_end_ > 0 && f == loop_end_ + 3) nmi_on_ = false;
+
+    logo_loads(f);
+    if (iterate) {
+        logo_iteration_after_nmi();
+        if (!loop_on_) loop_end_ = f;
+    }
+}
+
+void BootScene::title_before_nmi(int f, std::uint16_t pad_new) {
     if (f == kTitleOam) {  // $808E99: OAM shadow, tables, and OAM empty
         sprites_.full_init();
         sprites_.write(ppu_);
@@ -505,20 +518,14 @@ void BootScene::step(std::uint16_t pad_new) {
         title_tick(f == kTitleFadeIn, pad_new);
     else if (title_done())
         title_exit_fade();
+}
 
-    if (f == kFirstNmi) nmi_on_ = true;
-    if (nmi_on_) nmi_copy();
-    if (loop_end_ > 0 && f == loop_end_ + 3) nmi_on_ = false;
-
-    // VBlank after NMI and loading time during forced blank.
+// VBlank after NMI and loading time during forced blank.
+void BootScene::logo_loads(int f) {
     if (f == kLogoRegisters) logo_registers();
     if (f == kChrLoaded) vram_copy(kVramLogoChr, d_.logo_chr.data(), d_.logo_chr.size());
     if (f == kMapLoaded) vram_copy(kVramLogoMap, d_.logo_map.data(), d_.logo_map.size());
     if (f == kPresentsLoaded) logo_upload_presents();
-    if (iterate) {
-        logo_iteration_after_nmi();
-        if (!loop_on_) loop_end_ = f;
-    }
 }
 
 }  // namespace evermore

@@ -133,6 +133,9 @@ private:
     void reset_registers();
     // Restart: button press in the logo and transition from logo end to title setup.
     void restart_logo(std::uint16_t pad_new);
+    // Frame f of the title scene before NMI.
+    void title_before_nmi(int f, std::uint16_t pad_new);
+    void logo_loads(int f);
     void nmi_copy();
     void logo_registers();
     void logo_upload_presents();
