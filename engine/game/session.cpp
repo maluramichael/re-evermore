@@ -104,6 +104,15 @@ Sram load_default_save(const std::filesystem::path& exe_dir, std::filesystem::pa
     return sram;
 }
 
+Sram load_save(const SessionOptions& options, std::filesystem::path& save_file) {
+    save_file = options.sram;
+    const bool default_save = save_file.empty() && options.keys.empty() && options.load.empty() &&
+                              options.start.empty() && !options.room && options.goto_frame < 0;
+    if (default_save) return load_default_save(options.exe_dir, save_file);
+    std::error_code ec;
+    return !save_file.empty() || std::filesystem::exists(save_file, ec) ? load_sram(save_file) : Sram{};
+}
+
 }  // namespace
 
 bool Session::read_keys(const SessionOptions& o, std::string& error) {
@@ -133,16 +142,7 @@ std::unique_ptr<Session> Session::create(SessionOptions o, std::string& error) {
         }
         // Ohne -sram bekommt nur ein gewöhnlicher Start die eigene Datei: Testläufe mit vorgegebenen Tasten oder
         // Sprüngen spielen immer ohne Spielstand.
-        s->save_file_ = o.sram;
-        const bool default_save =
-            s->save_file_.empty() && o.keys.empty() && o.load.empty() && o.start.empty() && !o.room && o.goto_frame < 0;
-        Sram sram;
-        if (default_save) {
-            sram = load_default_save(o.exe_dir, s->save_file_);
-        } else {
-            std::error_code ec;
-            if (!o.sram.empty() || std::filesystem::exists(s->save_file_, ec)) sram = load_sram(s->save_file_);
-        }
+        const Sram sram = load_save(o, s->save_file_);
         s->data_ = std::make_unique<GameData>(std::move(o.rom), sram);
         s->languages_ = languages_beside(s->data_->rom(), o.rom_file, o.language);
         select_text_language(s->languages_, o.language);
