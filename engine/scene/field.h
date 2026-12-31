@@ -68,6 +68,10 @@ public:
     std::array<std::uint16_t, 256> palette{};  // Palettenpuffer $7E6187 (Quelle der Zyklen)
     std::array<std::uint16_t, 256> colors{};   // sichtbare Farben nach den Zyklen
     void tick_palettes();
+    // $90D043: the background palettes from family skipped of the map on, at most seven. With no family left everything
+    // stays. The original sends the sprite rows of a map with more than seven families again too, nothing changes
+    // there.
+    void load_families(std::size_t skipped);
 
     // Objekte aus Abschnitt 3: Zustand, Ziel und Zeitzähler je Objekt ($10D0, $1080, $1120; 0xFF = ruht).
     struct ObjectState {

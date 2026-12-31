@@ -115,14 +115,39 @@ EVERMORE_TEST_DATA(field_play_reports_spells_of_scripts) {
     const std::unique_ptr<ScriptMap> map = stage.script_map()->copy();
     if (!map) return check(false, "a copy of the map");
     const std::size_t before = map->actors().gaps().size();
-    for (const std::uint16_t spell : {std::uint16_t{0x02}, std::uint16_t{0x28}, std::uint16_t{0x02}})
+    for (const std::uint16_t spell : {std::uint16_t{0x16}, std::uint16_t{0x28}, std::uint16_t{0x16}})
         map->cast_spell({script::kBoyEntity, spell, 50, {script::kDogEntity}});
     const std::vector<std::string>& gaps = map->actors().gaps();
     check(gaps.size() == before + 2, "one gap for each spell");
-    check(gaps.size() >= 2 && gaps[gaps.size() - 2].find("$02") != std::string::npos &&
+    check(gaps.size() >= 2 && gaps[gaps.size() - 2].find("$16") != std::string::npos &&
               gaps.back().find("$28") != std::string::npos,
           "the gaps name the spells");
     check(map->script().gap().empty(), "no script stops: " + map->script().gap());
+}
+
+// The enter script of map 24 gives Coleoptera colors of her own by leaving out the first seven palette families
+// ($2437). Without her the map keeps the colors of Thraxx.
+EVERMORE_TEST_DATA(field_play_script_changes_map_palettes) {
+    constexpr int kThraxxMap = 24;
+    constexpr std::size_t kThraxxBeaten = 0x2260, kColeopteraWaits = 0x22DC;  // flags $044 and $423
+    constexpr std::size_t kBossRow = 3;
+    Start s;
+    auto rom = evermore::test::load_europe_rom(rom_dir);
+    if (rom.empty() || !load_start(rom_dir, s)) return skip("ROM or checkpoint 72 is missing");
+    const game::GameData data(std::move(rom), Sram{});
+    const Room& room = *data.room(kThraxxMap);
+    const game::FieldStage before(data, *data.room(kStartMap), 0, s.wram, s.base);
+    s.wram[kThraxxBeaten] |= 1 << 4;
+    for (const bool waits : {false, true}) {
+        if (waits) s.wram[kColeopteraWaits] |= 1 << 3;
+        const std::unique_ptr<game::FieldStage> stage = before.teleported(kThraxxMap, 184, 456, s.wram);
+        if (!stage) return check(false, "map 24 playable");
+        for (int i = 0; i < 120; ++i) stage->step(0);
+        const auto& want = room.family_colors.at(kBossRow - 1 + (waits ? kRoomBgFamilies : 0));
+        const auto shown = stage->ppu().cgram.begin() + 16 * kBossRow;
+        check(std::equal(want.begin() + 1, want.end(), shown + 1),
+              std::string(waits ? "Coleoptera" : "without her") + ": colors of her palette family");
+    }
 }
 
 EVERMORE_TEST_DATA(field_play_clone_keeps_state) {

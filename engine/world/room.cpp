@@ -1,5 +1,6 @@
 #include "world/room.h"
 
+#include <algorithm>
 #include <cstdio>
 #include <stdexcept>
 #include <string>
@@ -153,9 +154,12 @@ void load_chars(Bytes rom, Room& r) {
 
 // BG-Paletten 1 bis 7 aus den ersten sieben Familien.
 void load_palettes(Bytes rom, Room& r) {
-    for (std::size_t f = 0; f < r.families.size() && f < kRoomBgFamilies; ++f)
-        for (std::size_t k = 0; k < 16; ++k)
-            r.cgram[f + 1][k] = read_u16(rom, kPaletteBase + 32u * r.families[f] + 2 * k);
+    for (const std::uint16_t family : r.families) {
+        std::array<std::uint16_t, 16>& colors = r.family_colors.emplace_back();
+        for (std::size_t k = 0; k < colors.size(); ++k)
+            colors[k] = read_u16(rom, kPaletteBase + std::size_t{32} * family + 2 * k);
+    }
+    std::copy_n(r.family_colors.begin(), std::min(r.family_colors.size(), kRoomBgFamilies), r.cgram.begin() + 1);
 }
 
 }  // namespace

@@ -70,6 +70,10 @@ constexpr std::uint16_t kWaitChange = 0x2429;
 constexpr std::uint16_t kMap = 0x0ADB;        // laufende Karte
 constexpr std::uint16_t kMapLayers = 0x0F82;  // TM, TS, CGADSUB, CGWSEL aus dem Kartenkopf ($90901E)
 
+// Families of the map that the background palettes leave out: what the scripts want ($2437), and what is loaded
+// ($0F8C). When the two differ, the palette pass loads them again ($90CBB8).
+constexpr std::uint16_t kFamiliesSkipped = 0x2437, kFamiliesLoaded = 0x0F8C;
+
 // Kamera ($909E98)
 constexpr std::uint16_t kCamTargetX = kVarsA + 0x1D3;  // $242B, negativ = folgt der Figur
 constexpr std::uint16_t kCamTargetY = kVarsA + 0x1D5;  // $242D

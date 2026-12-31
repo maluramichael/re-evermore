@@ -43,6 +43,17 @@ std::uint16_t Field::tile(int layer, int cell) const {
     return layer == 0 ? s.bg1 : s.bg2;
 }
 
+void Field::load_families(std::size_t skipped) {
+    const auto& families = room_.family_colors;
+    if (skipped >= families.size()) return;
+    const std::size_t rows = std::min(families.size() - skipped, kRoomBgFamilies);
+    for (std::size_t r = 0; r < rows; ++r) {
+        const auto first = static_cast<std::ptrdiff_t>(16 * (r + 1));
+        std::copy(families[skipped + r].begin(), families[skipped + r].end(), palette.begin() + first);
+    }
+    std::copy(palette.begin() + 16, palette.begin() + 16 * (1 + kRoomBgFamilies), colors.begin() + 16);
+}
+
 void Field::set_camera(int x, int y) {
     cam_x_ = x;
     cam_y_ = y;
@@ -279,6 +290,7 @@ void Field::restore_palette_from_wram(evermore::span<const std::uint8_t> w) {
 
 void Field::restore_from_wram(evermore::span<const std::uint8_t> w) {
     if (w.size() < 0x20000) return;
+    if (const std::uint16_t skipped = read_u16(w, script::kFamiliesLoaded); skipped != 0) load_families(skipped);
     cam_x_ = read_u16(w, kWramCameraX);
     cam_y_ = read_u16(w, kWramCameraY);
     parallax = {w[script::kParallaxX],

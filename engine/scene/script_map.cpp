@@ -438,6 +438,10 @@ void ScriptMap::finish_pass() {
     }
     sync_field_camera();
     const int tile_changes = field_->tick_animation();
+    if (const std::uint16_t skipped = vm_.r16(script::kFamiliesSkipped); skipped != vm_.r16(script::kFamiliesLoaded)) {
+        field_->load_families(skipped);  // $90CBB8
+        vm_.w16(script::kFamiliesLoaded, skipped);
+    }
     // Farbzyklen $90D582, ausgesetzt, solange Bit 0 von $22EB steht ($90D58C).
     if (!(vm_.mem[kPaletteHold] & 1)) field_->tick_palettes();
     tick_effect_colors(vm_, actors_, *field_);

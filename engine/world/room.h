@@ -84,6 +84,7 @@ struct Room {
     TriggerList step_triggers;            // Trittauslöser ($1064/$1066)
     TriggerList button_triggers;          // Knopfauslöser, B vor der Zelle ($1069/$106B)
     std::vector<std::uint16_t> families;  // Palettenfamilien, BG-Paletten 1-7 sind die ersten sieben
+    std::vector<std::array<std::uint16_t, 16>> family_colors;  // of every family, also those after the seventh
     std::vector<std::uint16_t> graphics;  // Grafik-IDs je Slot: Block 1, dann Bild 0 jedes Animationskanals
     std::vector<std::uint16_t> grid;      // w*h Stempel-IDs (base + 8 * index)
     std::vector<Stamp> stamps;
