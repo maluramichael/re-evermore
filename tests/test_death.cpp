@@ -292,10 +292,8 @@ void compare_game_over(const Recording& rec, int death_frame, int wait_frame, co
           evermore::format("Musik blendet aus wie im Original: {} Kommandos, dort {}", mine.size(), theirs.size()));
 }
 
-// The sounds (commands $30 and $04) up to the frame death_frame, each with its pass, equal the recording. The warning
-// at low HP ($8F8A55) has to be heard warnings times.
-void compare_effects(const Recording& rec, int entry, int death_frame, const std::vector<PassSound>& mine,
-                     int warnings) {
+// The effects of the recording (commands $30 and $04) after the frame entry and before death_frame, with their passes.
+std::vector<PassSound> recorded_effects(const Recording& rec, int entry, int death_frame) {
     std::vector<PassSound> theirs;
     std::ifstream in(rec.dir / "snd.txt");
     for (std::string line; evermore::test::read_line(in, line);) {
@@ -306,6 +304,11 @@ void compare_effects(const Recording& rec, int entry, int death_frame, const std
         if (frame <= entry || frame >= death_frame || (cmd != "04" && cmd != "30")) continue;
         theirs.push_back({rec.tick_of.at(frame), std::stoi(cmd, nullptr, 16), std::stoi(p0, nullptr, 16)});
     }
+    return theirs;
+}
+
+// The warning at low HP ($8F8A55) has to be heard warnings times.
+void compare_effects(const std::vector<PassSound>& mine, const std::vector<PassSound>& theirs, int warnings) {
     const auto heard = std::count_if(mine.begin(), mine.end(),
                                      [](const PassSound& s) { return s[1] == kSoundSfx && s[2] == kWarningSound; });
     check(mine == theirs && heard == warnings,
@@ -420,6 +423,21 @@ struct Hitter {
 
 constexpr std::uint16_t pad(Pad p) {
     return static_cast<std::uint16_t>(p);
+}
+
+// The 16 slots of running effects and shots: the game over clears them ($8EE13A).
+std::vector<std::uint16_t> effect_slots() {
+    std::vector<std::uint16_t> slots;
+    for (std::uint16_t slot = 0x3378; slot <= 0x3578; slot += 0x40) slots.push_back(slot);
+    for (std::uint16_t slot = 0x35EE; slot <= 0x38B2; slot += 0x76) slots.push_back(slot);
+    return slots;
+}
+
+void check_slots_cleared(const std::vector<std::uint16_t>& slots, Bytes wram) {
+    const auto left =
+        std::count_if(slots.begin(), slots.end(), [wram](std::uint16_t slot) { return word(wram, slot) != 0; });
+    check(slots.size() == 16 && left == 0,
+          evermore::format("the game over clears {} slots of effects and shots, {} left", slots.size(), left));
 }
 
 void idle(game::Scene& s, int frames) {
@@ -608,20 +626,14 @@ EVERMORE_TEST_DATA(death_with_retry_flag_starts_again_in_the_jungle) {
     die_once_and_be_healed(*stage, hitter);
     hitter.retry = true;
     hitter.hits = 1;
-    // The 16 slots of running effects and shots: the game over clears them ($8EE13A).
-    std::vector<std::uint16_t> slots;
-    for (std::uint16_t slot = 0x3378; slot <= 0x3578; slot += 0x40) slots.push_back(slot);
-    for (std::uint16_t slot = 0x35EE; slot <= 0x38B2; slot += 0x76) slots.push_back(slot);
+    const std::vector<std::uint16_t> slots = effect_slots();
     stage->set_pass_seam([hit = hitter.seam(), &slots](script::Vm& vm) {
         hit(vm);
         if (vm.mem[kEndFlags] & 0x40)
             for (const std::uint16_t slot : slots) vm.w16(slot, 1);
     });
     check(wait_for_button(*stage), "Game Over");
-    const auto left = std::count_if(slots.begin(), slots.end(),
-                                    [&stage](std::uint16_t slot) { return word(stage->wram(), slot) != 0; });
-    check(slots.size() == 16 && left == 0,
-          evermore::format("the game over clears {} slots of effects and shots, {} left", slots.size(), left));
+    check_slots_cleared(slots, stage->wram());
     for (int i = 0; i < 100 && stage->exit() == game::SceneExit::None; ++i)
         stage->step(i % 20 < 2 ? pad(Pad::B) : std::uint16_t{0});
     check(stage->exit() == game::SceneExit::Retry, "mit Flag $496: Namenseingabe und neues Spiel");
@@ -926,7 +938,7 @@ EVERMORE_TEST_DATA(death_boy_in_first_fight_matches_recording) {
     check(word(run.wram(), kBoy + kHp) == kMaxHpBoy && !run.over(), "nach dem ersten Tod 30 KP und weiter im Kampf");
     check(run_to_wait(run, l.rec, compare, {21900, 22100}, seen), "Game Over bis zum Warten auf den Knopf");
     if (!run.over()) return;
-    compare_effects(l.rec, c.entry, 21538, seen.effects, 2);
+    compare_effects(seen.effects, recorded_effects(l.rec, c.entry, 21538), 2);
     compare.report("der Junge stirbt im ersten Kampf", 705);
     compare_game_over(l.rec, 21538, 22199, seen);
     check_phases(seen, 261);

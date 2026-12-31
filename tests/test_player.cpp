@@ -211,12 +211,12 @@ EVERMORE_TEST(hud_pass_layout) {
 
 // $8F8A55: five sounds, 18 passes apart, then silence until the HP change; nothing above 50 HP or a quarter.
 EVERMORE_TEST(hud_warns_at_low_hp) {
-    static constexpr std::size_t kBoyHp = 0x4E89 + 0x2A, kStats = 0x0A26, kMaxHp = kStats + 0x0F;
+    static constexpr std::size_t kHpOfBoy = script::kBoyEntity + 0x2A, kStats = 0x0A26, kMaxHp = kStats + 0x0F;
     std::vector<std::uint8_t> w(0x20000, 0);
-    write_u16(w, 0x0F40, 0x4E89);
-    write_u16(w, 0x4E89 + 0x60, kStats);
+    write_u16(w, 0x0F40, script::kBoyEntity);
+    write_u16(w, script::kBoyEntity + 0x60, kStats);
     const auto sounds = [&w](int hp, int max_hp) {
-        write_u16(w, kBoyHp, wrap16(hp));
+        write_u16(w, kHpOfBoy, wrap16(hp));
         write_u16(w, kMaxHp, wrap16(max_hp));
         std::vector<int> passes;
         for (int pass = 1; pass <= 200; ++pass)
