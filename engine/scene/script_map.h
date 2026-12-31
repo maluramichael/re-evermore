@@ -1,18 +1,18 @@
 #pragma once
-// Karte mit Skripten: die Hauptschleife des Spiels ($8EE3EF) mit Skript-VM und deren Wirt (script::ScriptHost), geteilt
-// vom Vorspann (scene/intro) und der Kartenszene (game/field_stage). Der Vorspann läuft ohne Tasten als Film, auf der
-// Karte steuern die Tasten die Spielerfigur.
+// Scripted map: the main game loop ($8EE3EF), the script VM and its host (script::ScriptHost), shared by the intro
+// (scene/intro) and the field scene (game/field_stage). The intro runs as a cutscene without input. On the map,
+// buttons control the player character.
 //
-// Zustand mit Bedeutung: Speicher der VM (Variablen, Slots, Kamera, Helligkeit, Textfensterstruktur, Figurenblöcke),
-// Karte (Field), Textfenster (TextScreen), Figuren (ActorEngine, scene/actors.h), Ton als Befehle mit Bildnummer. Die
-// SNES-Ausgabe steht in MapSnes (scene/map_snes); hier wird sie nur beauftragt.
+// Scene state includes VM memory (variables, slots, camera, brightness, text window structure, actor blocks), the
+// map (Field), text windows (TextScreen), actors (ActorEngine, scene/actors.h), and sound commands with frame
+// numbers. MapSnes (scene/map_snes) handles SNES output on behalf of this scene.
 //
-// Takt wie im Original: ein Bild ist ein Durchlauf der Hauptschleife. Befehle, die im Original selbst auf Bilder
-// warten, unterbrechen den Läufer: Bildwarten ($80858C, $8085D8), Texte (je Pause und langsamer Glyphe ein innerer
-// Durchlauf ohne Läufer, $1438) und Kartenwechsel (Lader in der Zwangsaustastung). Rechenzeit des Originals (Lied
-// laden, Lader) baut die Engine nicht nach (docs/plan.md, verlorene Takte).
+// Timing follows the original: one main loop pass per frame. Commands that wait for frames in the original suspend
+// the script runner: frame waits ($80858C, $8085D8), text (one inner pass without the runner for each pause and
+// slow glyph, $1438), and map changes (loader during forced blank). The engine omits the original's processing time
+// for song uploads and loading (lost cycles in docs/plan.md).
 //
-// Bildnummer F wie im Orakel (Mesen ppu.frameCount, PAL).
+// Frame number F follows the oracle (Mesen ppu.frameCount, PAL).
 #include <array>
 #include <cstdint>
 #include <functional>
@@ -56,62 +56,66 @@ public:
     using RoomLookup = std::function<const Room*(int map)>;
     static constexpr std::uint16_t kSong = 0x0E4D;
 
-    // Spiel auf einer Karte: memory ist der Spielzustand (128 KiB, $7E0000 bei 0, ohne laufendes Skript), from Karte
-    // und Ausgabe, wie die vorige Szene sie hinterlässt. rom, die Karten aus rooms, die Tabellen des Ringmenüs und
-    // das Menübild seiner Seiten und die Daten des Flugs müssen länger leben.
+    // Enter a map with memory (128 KiB, $7E0000 at 0, no running script), map from, and output as left by the
+    // previous scene. rom, the maps from rooms, the ring menu tables and page backdrop, and the flight data must
+    // all outlive this scene.
     ScriptMap(Bytes rom, RoomLookup rooms, span<const std::uint8_t> memory, const MapHandover& from, int frame,
               const menu::RingRom& ring_tables, const NameEntryData& menu_screen, const FlightData& flight_data);
-    // Die Skriptbefehle zeigen auf die Szene: nicht kopierbar (game/field_stage spielt für Schnappschüsse nach).
+    // Script commands point to the scene, so it cannot be copied (game/field_stage replays to make snapshots).
     ScriptMap(const ScriptMap&) = delete;
     ScriptMap& operator=(const ScriptMap&) = delete;
-    PassSeam before_figures;  // leer im Spiel; läuft auch beim Start eines Flugs ($0E72 = Art), vor dem Aufbau
+    PassSeam before_figures;  // Empty during play. Also runs at flight start ($0E72 = type), before setup.
     void teleport(int map, std::uint16_t x, std::uint16_t y);  // game/teleport.h; before the first step
-    // Ein Bild weiter; buttons: Pad-Bits (scene/pad.h). Ohne Spielerfigur beenden sie nur Pausen und Knopfwarten.
+    // Advance one frame. buttons contains pad bits (scene/pad.h). Without a player character they only end pauses
+    // and button waits.
     void step(std::uint16_t buttons);
     int frame() const { return frame_; }
-    // Flug der Fluchtkapsel ($99, script_map_flight.cpp): die Karte steht, je Bild ein Durchlauf; flight() ist er.
+    // Escape pod flight ($99, script_map_flight.cpp): the map pauses and the flight runs one pass per frame,
+    // exposed by flight().
     bool flying() const { return flight_.has_value(); }
     const Flight* flight() const { return flight_ ? &*flight_ : nullptr; }
-    const NameEntryState* name_input() const { return naming_ ? &naming_->logic() : nullptr; }  // Skript $7F
-    // Das Game Over nach dem Tod des Jungen, sonst nullptr; mit Phase Done ist die Karte zu Ende.
+    const NameEntryState* name_input() const { return naming_ ? &naming_->logic() : nullptr; }  // Script $7F
+    // Game Over after the boy's death, otherwise nullptr. Phase Done ends the map.
     const GameOver* game_over() const { return over_ ? &*over_ : nullptr; }
     // START ends the demo: the fade out of the map loop, otherwise nullptr.
     const LeaveFade* leaving() const { return leaving_ ? &*leaving_ : nullptr; }
     const script::Vm& script() const { return vm_; }
-    void recover_gaps();  // im Spiel: ein Skript mit Lücke endet, Fenster zu, Figuren frei (script::Vm::gap)
+    void recover_gaps();  // In game, a script gap ends the script, closes the window and releases the actors
+                          // (script::Vm::gap)
     int map() const { return vm_.r16(script::kMap); }
-    const Field& field() const { return *field_; }  // NOLINT(bugprone-unchecked-optional-access): Karte geladen
+    const Field& field() const { return *field_; }  // NOLINT(bugprone-unchecked-optional-access): map loaded
     const FieldSnes& field_snes() const { return out_.map(); }
     const TextWindow& text() const { return text_.main.content; }
     bool text_shown() const { return text_.main.open; }
-    // Figuren der Zeichenkette $3DDF (Adresse) in ihrer Reihenfolge.
+    // Actors in draw chain $3DDF (address), in chain order.
     std::vector<std::uint16_t> figures() const;
-    // Der Figurendurchlauf mit den Ereignissen und Zweigen ohne Nachbau des letzten Bildes.
+    // The last frame's actor pass, including events and unimplemented branches.
     const FieldActors& actors() const { return actors_.figure_pass(); }
     FieldActors& actors() { return actors_.figure_pass(); }
     const std::vector<SoundCommand>& apu_commands() const { return apu_; }
     std::array<std::uint8_t, 4> layers() const { return out_.layers; }
     // What flies or shines at figures in the last pass ($90DBC1, $9081F0), for the display list and the wide picture.
     std::vector<ShotSprite> shot_sprites() const;
-    // Ringmenü offen, angefordert oder eine seiner Seiten: Videobilder ohne Durchlauf der Hauptschleife.
+    // An open or pending ring menu or one of its pages gets video frames without main loop passes.
     bool in_ring() const {
         return (ring_ && ring_->active()) || page_ || ring_after_message_ || FieldRing::requested(vm_.mem);
     }
     bool choosing() const { return choosing_.has_value(); }              // a text waits for an answer
-    const FieldRing* ring() const { return ring_ ? &*ring_ : nullptr; }  // nullptr ohne Spielerfigur (Film)
+    const FieldRing* ring() const { return ring_ ? &*ring_ : nullptr; }  // Null in cutscenes without a player
     std::uint16_t pointed_at() const { return target_ ? target_->target() : std::uint16_t{0}; }  // in a target choice
-    // Ein gewöhnliches Kartenbild: weder der Flug noch ein Menübild (Breitbild, scene/wide_view).
+    // A regular map frame, excluding flight and menu frames (widescreen, scene/wide_view).
     bool plain_field() const { return !flight_ && !(page_ && page_->on_menu_screen()); }
-    int song() const { return vm_.r16(kSong); }  // Lied, das gerade läuft (Nummer der .spc wie $0E4D), 0 = keins
-    // Bild F im SNES-Format (am NMI gebaut, MapSnes::compose).
+    int song() const { return vm_.r16(kSong); }  // Current song (.spc number as in $0E4D), 0 = none
+    // Frame F in SNES format (built at NMI, MapSnes::compose).
     const PpuState& ppu() const { return shown_; }
-    // Karte, Ausgabe und Textanzeige am Ende des letzten Durchlaufs, vor dem NMI, der ihn ins Bild bringt.
+    // Map, output and text display at the end of the last pass, before NMI presents it.
     MapHandover handover() const;
-    // Gleiche Szene noch einmal, nullptr, solange ein Befehl auf Bilder wartet oder ein Text läuft (zeigt auf diese).
+    // Replay this scene. Returns nullptr while a command waits for frames or text is running, since commands refer
+    // to them.
     std::unique_ptr<ScriptMap> copy() const;
     void set_save_ram(const Sram& ram, std::function<void(const Sram&)> saved);
 
-    CollisionGrid grid() const;  // Kollisionsraster der Karte (auch für die Wegfindung des Autopiloten)
+    CollisionGrid grid() const;  // Map collision grid, also used by autopilot pathfinding
     // ScriptHost
     void music(std::uint8_t id) override;
     void sound(std::uint8_t id) override;
@@ -145,12 +149,12 @@ public:
     void mode7_flight() override;
 
 protected:
-    // Noch ohne Karte: wer so beginnt, lädt sie mit load_map (Vorspann, neues Spiel).
+    // No map yet. The intro and new game start here and load it with load_map.
     ScriptMap(Bytes rom, RoomLookup rooms, span<const std::uint8_t> memory, MapSnes out, int frame);
-    void loader_hud();  // $9092B1: das HUD des Laders (Kästen, HP, Ladezeile)
-    // Zu Beginn jedes Durchlaufs (nach $0B19++, vor dem Läufer).
+    void loader_hud();  // $9092B1: loader HUD (boxes, HP, charge bar)
+    // At the start of each pass (after $0B19++, before the script runner).
     virtual void pass_begins() {}
-    // Ergebnis des Kartenladers $908E95, soweit Skripte, Kamera und Ausgabe es lesen.
+    // Output of map loader $908E95 used by scripts, camera and renderer.
     void load_map(int map, FieldCarry carry, span<const std::uint8_t> vram_before);
     void compose();
 
@@ -159,12 +163,12 @@ protected:
     ActorEngine actors_;
     MapSnes out_;
     GridBefore grid_before_;
-    int first_pass_frame_ = 0;  // davor steht die Hauptschleife noch (Lader des neuen Spiels)
+    int first_pass_frame_ = 0;  // The main loop is paused before this frame (new game loader)
 
 private:
     struct Wait {
-        bool nmi = true;              // NMI läuft in diesem Bild (aus beim Lied laden)
-        std::function<void()> after;  // nach dem Bild, vor dem nächsten
+        bool nmi = true;              // NMI runs this frame (off during song loading)
+        std::function<void()> after;  // After this frame and before the next
     };
     enum class TextStep : std::uint8_t { Pass, Wait, Done };
 
@@ -180,11 +184,11 @@ private:
     void charge_rows();
     void redraw_hp(std::uint16_t figure);
     void finish_pass();
-    // Ringmenü (script_map_ring.cpp): true, wenn dieses Bild dem Ring gehört.
+    // Ring menu (script_map_ring.cpp): true if the ring owns this frame.
     bool ring_pass();
     void open_ring(menu::RingOwner owner);
     void ring_frame(const menu::RingStep& step);
-    // Ein Bild ohne Durchlauf: Kamera, Streaming und, mit compose_figures, draws, HUD-Figur und Figuren.
+    // A frame without a pass: camera and streaming, with compose_figures, draws, the HUD figure and actors.
     void standing_frame(span<const SpriteDraw> draws, bool compose_figures);
     void open_ring_title();
     void close_ring();
@@ -196,18 +200,18 @@ private:
     void start_formula_target(std::uint16_t formula);
     void target_frame();
     void show_target(bool title);
-    // Ein Bild einer Statusseite; false, wenn sie in diesem Bild aufs Feld zurückgekehrt ist.
+    // One status page frame. Returns false if the page returned to the field on this frame.
     bool page_frame();
     void leave_page();
     void message_pass(std::function<void()> then);
-    // Flug (script_map_flight.cpp): ein Durchlauf seiner Schleife und der Weg zurück.
+    // Flight (script_map_flight.cpp): one pass of its loop and the return to the map.
     void flight_frame();
     void leave_flight();
     void restore_after_flight(int box);
-    void open_name_input(std::uint16_t operand);  // $7F (script_map_naming.cpp), der Befehl wartet bis zum Ende
+    void open_name_input(std::uint16_t operand);  // $7F (script_map_naming.cpp), the command waits until input ends
     void name_input_frame();
     void search_paths();
-    // Tod (script_map_death.cpp): Heilbefehl $95, Beginn und je Bild ein Schritt des Game Over.
+    // Death (script_map_death.cpp): heal command $95, Game Over setup and one step per frame.
     void install_heal_op();
     void start_game_over();
     void lay_down();
@@ -220,18 +224,18 @@ private:
     void continue_pass();
     void after_runner();
     void wait_frames(int n, bool nmi, const std::function<void()>& then);
-    // Ein Schritt des Zufahrens bzw. Auffahrens eines gerahmten Fensters (script_map_text.cpp).
+    // One step of closing or opening a framed window (script_map_text.cpp).
     void close_pass();
     void open_pass();
     bool start_choice(int first);
     void open_script_page(std::unique_ptr<Page> page);
     void script_page_frame();
-    void writer_frame();  // ein Bild, solange der Textsetzer läuft
+    void writer_frame();  // One frame while the text writer runs
     void choice_pointer(bool shown);
     void choice_pass();
     TextStep advance_text();
     TextStep run_writer();
-    // Warten auf einen Knopf im Text ($8CA605, $8CA66A).
+    // Wait for a button during text ($8CA605, $8CA66A).
     TextStep wait_for_button();
     bool take_confirm();
     bool framed_window(const ScriptWindow& w) const;
@@ -243,51 +247,51 @@ private:
     void volume_step();
 
     Font font_;
-    TextScreen text_;                // Textfenster der Skripte; writer, choice and rolling belong to its main window
-    std::optional<FieldRing> ring_;  // nur mit Spielerfigur
+    TextScreen text_;                // Script text windows. writer, choice and rolling belong to the main window.
+    std::optional<FieldRing> ring_;  // Only present with a player character
     RingSnes ring_out_;
-    std::optional<FieldTarget> target_;                  // Zielwahl, solange der Ring dafür ruht
+    std::optional<FieldTarget> target_;                  // Target selection while the ring is paused
     std::function<void(ScriptMap&)> on_target_;          // what the choice of target_ starts
     std::vector<ShotSprite> effect_sprites_;             // of the last pass
-    std::optional<FieldPage> page_;                      // Statusseite nach dem Ring
-    std::optional<PageSnes> page_out_;                   // mit ring_ gesetzt
+    std::optional<FieldPage> page_;                      // Status page opened from the ring
+    std::optional<PageSnes> page_out_;                   // Set together with ring_
     std::optional<menu::RingOwner> ring_after_message_;  // waits for the frame that closes a message ($8CC906)
-    bool ring_window_closing_ = false;                   // das Titelfenster geht mit dem nächsten Bild aus der Tilemap
+    bool ring_window_closing_ = false;                   // The title window leaves the tilemap on the next frame
     RoomLookup rooms_;
     const Room* room_ = nullptr;
     std::optional<Field> field_;
     std::optional<TextWriter> writer_;
     int pause_left_ = 0;
-    std::optional<TextStop> button_wait_;  // der Text wartet auf einen Knopf
+    std::optional<TextStop> button_wait_;
     std::optional<WindowClosing> closing_;
     std::optional<ChoiceInput> choosing_;
-    // Speichermenü ($8C), eigene Kopie der Spielstände (Schnappschüsse spielen das Speichern nach); saved_: nach außen.
+    // Save menu ($8C), with its own copy of the saves for replaying saves in snapshots. saved_ reports the result.
     std::optional<Sram> save_ram_;
-    std::uint8_t sound_option_ = 1;  // $306000 auch ohne Spielstände: die Seite Control Prefs zeigt und schaltet es
+    std::uint8_t sound_option_ = 1;  // $306000 even without saves. Control Prefs displays and toggles it.
     std::function<void(const Sram&)> saved_;
-    bool script_page_ = false;                             // die offene Seite gehört einem Skriptbefehl, nicht dem Ring
-    std::array<std::uint16_t, 128> colors_before_page_{};  // OBJ-Farben der Karte, für den Rückweg
-    std::optional<int> opening_;               // ein gerahmtes Fenster fährt auf: so viele Zeilen kommen als nächste
-    const FlightData* flight_data_ = nullptr;  // nur mit Spielerfigur
+    bool script_page_ = false;  // The open page belongs to a script command instead of the ring
+    std::array<std::uint16_t, 128> colors_before_page_{};  // Map OBJ colors to restore when returning to the field
+    std::optional<int> opening_;                           // Number of rows to add next while a framed window opens
+    const FlightData* flight_data_ = nullptr;              // Only present with a player character
     std::optional<Flight> flight_;
-    std::optional<FlightSnes> flight_out_;  // mit flight_ gesetzt
+    std::optional<FlightSnes> flight_out_;  // Set together with flight_
     std::optional<NameEntryScene> naming_;
-    std::uint16_t naming_buffer_ = 0;  // Namenspuffer der laufenden Eingabe im Speicher der VM
+    std::uint16_t naming_buffer_ = 0;  // Name buffer in VM memory for the active name prompt
     std::optional<GameOver> over_;
-    std::optional<GameOverSnes> over_out_;  // mit over_ gesetzt, außer ohne Bild beim Tod
+    std::optional<GameOverSnes> over_out_;  // Set with over_ unless the screen was blank on death
     std::optional<LeaveFade> leaving_;
     int clear_waits_ = 0;
     TextStep text_step_ = TextStep::Done;
-    std::vector<Wait> waits_;  // ausstehende Bildwarten, vorn das nächste
-    // Rest eines Durchlaufs nach einem Bildwarten außerhalb des Läufers (HUD-Kästen, $8F87D4 -> $80858C).
+    std::vector<Wait> waits_;  // Pending frame waits, next one first
+    // Remainder of a pass after a frame wait outside the script runner (HUD boxes, $8F87D4 -> $80858C).
     std::function<void()> pass_rest_;
     bool nmi_ = true;
-    bool player_ = false;  // die Tasten steuern (Karte), sonst läuft ein Film ohne Tasten (Vorspann)
+    bool player_ = false;  // True for button control on the map, false for a cutscene without input (intro)
     bool plays_map() const;
-    std::uint16_t buttons_ = 0;  // Tasten des laufenden Bildes
+    std::uint16_t buttons_ = 0;
     std::vector<SoundCommand> apu_;
     int frame_ = 0;
-    int last_figure_frame_ = 0;  // Bild des vorigen Figurendurchlaufs (Verzugszähler $8FDBFD)
+    int last_figure_frame_ = 0;  // Frame of the previous actor pass (delay counter $8FDBFD)
     PpuState shown_;
 };
 
