@@ -22,6 +22,7 @@
 
 #include "check.h"
 #include "core/bytes.h"
+#include "fight_frames.h"
 #include "gfx/ppu_dump.h"
 #include "scene/field.h"
 #include "scene/field_snes.h"
@@ -579,6 +580,110 @@ EVERMORE_TEST_DATA(field_sequence_matches_capture) {
     check(replay.bank_ok() == replay.bank_checked(), "Bank $7F bis $A000 beim Füllen gleich in " +
                                                          std::to_string(replay.bank_ok()) + " von " +
                                                          std::to_string(replay.bank_checked()) + " Abzügen");
+}
+
+// Script command $62 against the recording of the fight on map 24 (docs/slice/thraxx.md, "Tile animations"): from the
+// state of one frame, with the commands of the original in their frames, picture, timer and changes left of every
+// animation have to be equal in every frame, and the BG characters in the last one.
+// Recording: <rom folder>/../fight/thraxx or EVERMORE_THRAXX.
+namespace {
+struct TileAnimationCommand {
+    int frame, group;
+    std::uint16_t start, end;
+};
+
+struct TileAnimationRun {
+    int from, chars_at, to;  // chars_at: a frame with a dump of the VRAM
+    std::vector<TileAnimationCommand> commands;
+};
+
+constexpr std::size_t kWramPass = 0x0B19;
+constexpr std::size_t kWramAnimPicture = 0x4FE6, kWramAnimTimer = 0x5018, kWramAnimLeft = 0x504A;
+
+bool same_animations(const Field& field, const std::vector<std::uint8_t>& wram) {
+    for (std::size_t k = 0; k < field.anim.size(); ++k) {
+        const Field::AnimState& a = field.anim[k];
+        if (a.frame != wram[kWramAnimPicture + k] || static_cast<std::uint8_t>(a.timer) != wram[kWramAnimTimer + k] ||
+            a.count != wram[kWramAnimLeft + k])
+            return false;
+    }
+    return true;
+}
+
+void check_tile_animation_run(const Room& room, const std::filesystem::path& dir,
+                              const evermore::test::FightFrames& frames, const TileAnimationRun& run) {
+    const auto dump = [&dir](int frame, const char* part) {
+        std::vector<std::uint8_t> data;
+        read_file(dir / ("state_" + std::to_string(frame) + "_" + part + ".bin"), data);
+        return data;
+    };
+    const std::vector<std::uint8_t> wram = dump(run.from, "wram");
+    PpuState before, want;
+    before.vram = dump(run.from, "vram");
+    want.vram = dump(run.chars_at, "vram");
+    const std::string name = "frames " + std::to_string(run.from) + " to " + std::to_string(run.to);
+    if (wram.size() != 0x20000 || before.vram.size() != 0x10000 || want.vram.size() != 0x10000)
+        return check(false, name + ": dumps are there");
+
+    Field field(room);
+    field.restore_from_wram(wram);
+    FieldSnes out(field);
+    out.restore_from_wram(field, wram);
+    std::string slots;
+    check(compare_chars(room, before, want, slots) > 0, name + ": the original changes tiles");
+
+    int equal = 0, first_bad = -1;
+    std::uint16_t pass = word(wram, kWramPass);
+    for (int frame = run.from + 1; frame <= run.to; ++frame) {
+        const std::vector<std::uint8_t>* recorded = frames.at(frame);
+        if (!recorded) return check(false, name + ": frame " + std::to_string(frame) + " is recorded");
+        out.nmi();
+        for (const TileAnimationCommand& c : run.commands)
+            if (c.frame == frame) field.set_tile_animation(c.group, c.start, c.end);
+        if (word(*recorded, kWramPass) != pass) field.tick_animation();
+        pass = word(*recorded, kWramPass);
+        out.sync(field);
+        if (same_animations(field, *recorded))
+            ++equal;
+        else if (first_bad < 0)
+            first_bad = frame;
+        if (frame != run.chars_at) continue;
+        PpuState got = want;
+        out.write(field, got);
+        slots.clear();
+        const int bad = compare_chars(room, got, want, slots);
+        check(bad == 0, name + ": " + std::to_string(bad) + " slots differ in frame " + std::to_string(frame) + slots);
+    }
+    check(equal == run.to - run.from, name + ": animations equal in " + std::to_string(equal) + " of " +
+                                          std::to_string(run.to - run.from) + ", first difference in " +
+                                          std::to_string(first_bad));
+}
+}  // namespace
+
+EVERMORE_TEST_DATA(field_tile_animation_by_number_matches_recording) {
+    const auto dir =
+        evermore::test::dump_dir(rom_dir, "EVERMORE_THRAXX", std::filesystem::path("fight") / "thraxx") / "run-fight";
+    evermore::test::FightFrames frames;
+    if (!frames.load(dir / "frames.bin", std::vector<evermore::test::FightFrames::Range>{{0x1400, 0x147F}}))
+        return skip("no recording under " + dir.string());
+    const std::vector<std::uint8_t> rom = evermore::test::load_europe_rom(rom_dir);
+    if (rom.empty()) return check(false, "Europa-ROM geladen");
+    const Room room = read_room(rom, 24);
+    // The ribs (group 1) open, Thraxx winds up for the throw, the ribs close.
+    check_tile_animation_run(
+        room, dir, frames,
+        {77609, 77871, 77880, {{77736, 1, 0xFF, 0}, {77821, 2, 0xFF, 1}, {77821, 3, 0xFF, 5}, {77855, 1, 0xFF, 1}}});
+    // The stamp there and back, three groups at once: more changes than fit into one pass.
+    check_tile_animation_run(room, dir, frames,
+                             {78210,
+                              78226,
+                              78329,
+                              {{78215, 1, 0xFF, 0},
+                               {78215, 2, 0xFF, 1},
+                               {78215, 3, 0xFF, 5},
+                               {78314, 1, 0xFF, 1},
+                               {78314, 2, 0xFF, 0},
+                               {78314, 3, 0xFF, 0}}});
 }
 
 // Unter dem Kartenrand lesen Füllen und Streaming Bank $7F weiter. Auf Karte 70 zeigt die Zelle (36, 51) auf

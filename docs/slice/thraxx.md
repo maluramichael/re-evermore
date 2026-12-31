@@ -117,7 +117,11 @@ The frames are those at whose end the value stands in WRAM. The boy's HP goes do
 
 ## Tile animations (command `$62`)
 
-`$4FE6` (picture), `$5018` (timer) and `$504A` (changes left, `$FF` endless) are lists with one byte per animation. `$507D` holds the start of each group. Map 24 has four groups, `$62` (`$90A2A7`) starts a whole group:
+`$4FE6` (picture), `$5018` (timer) and `$504A` (changes left, `$FF` endless) are lists with one byte per animation. `$507D` holds the start of each group. Map 24 has four groups, `$62` (`$90A2A7`) starts a whole group.
+
+The command has the number of the group as a byte and two words. The first word is the start: `$FF` goes on from the picture that stands there, 0 and 1 begin with the first picture, n with picture n - 1. The second word is the end: below the number of pictures it stops at that picture, `$FF` runs on without an end, from `$0100` on its low byte is the number of changes. Map 24 only uses the start `$FF` and a picture as the end. The passes after the command do the changes, at most ten each, so a group of 22 needs at least three (`$90A1B9`).
+
+The groups:
 
 | Group | Bytes | Pictures | What |
 |---|---|---|---|
@@ -128,7 +132,7 @@ The frames are those at whose end the value stands in WRAM. The boy's HP goes do
 
 When larvae are made, and in Coleoptera's Storm and Flash, the scripts set groups 1 to 3 there and back within one pass: nothing of it is seen.
 
-Changes to compare with, all in `run-fight`: group 1 opens in 77736 (byte 5 is done in 77754) and closes in 77855 (done in 77875); group 2 starts in 78215 (done in 78220) and goes back in 78314; group 3 starts in 78215, its pictures change in 78250, 78252, 78254, 78262 and 78264.
+Changes to compare with, all in `run-fight`: group 1 opens in 77736 (byte 5 is done in 77754) and closes in 77855 (done in 77875), and again for the stamp in 78215 and 78314; group 2 starts in 77821 and 78215 (done in 78220) and goes back in 78314; group 3 starts in 77821 and 78215 and goes back in 78314, in the stamp its pictures change in 78250, 78252, 78254, 78262 and 78264. The case `field_tile_animation_by_number_matches_recording` (`tests/test_field.cpp`) compares them.
 
 ## Files
 

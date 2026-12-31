@@ -363,6 +363,9 @@ struct MockHost final : ScriptHost {
     void cycle_colors(const ColorCycle& c) override {
         log.push_back(evermore::format("cycle_colors {} {} {} {}", c.row, c.first, c.length, c.speed));
     }
+    void set_tile_animation(int group, std::uint16_t start, std::uint16_t end) override {
+        log.push_back(evermore::format("tile_animation {} {} {}", group, start, end));
+    }
     void set_layers(std::array<std::uint8_t, 4> v) override {
         log.push_back(evermore::format("layers {:02X} {:02X} {:02X} {:02X}", v[0], v[1], v[2], v[3]));
     }
@@ -480,12 +483,10 @@ EVERMORE_TEST(script_call_args_sub_script) {
     run_call_with_args(r, {0xB0, 0x02, 0xB5, 0xB7, 0x01}, 1, "the caller goes on after the child");
 }
 
-// $B6: palette row, first and last color, passes per step. The script goes on behind the fourth operand.
+// One command with its operands: what the host gets, and that the script goes on behind the last operand.
 namespace {
-void run_cycle_colors(std::initializer_list<std::uint8_t> operands, const std::string& expected) {
+void run_host_command(std::vector<std::uint8_t> code, const std::string& expected) {
     MiniRom r;
-    std::vector<std::uint8_t> code = {0xB6};
-    code.insert(code.end(), operands.begin(), operands.end());
     code.insert(code.end(), {0x18, 0x00, 0x00, 0xB7, 0x00});  // $2258 = 7, END
     std::copy(code.begin(), code.end(), r.bytes.begin() + (0x938000 & 0x3FFFFF));
     Vm vm(r.bytes);
@@ -501,10 +502,17 @@ void run_cycle_colors(std::initializer_list<std::uint8_t> operands, const std::s
 }
 }  // namespace
 
+// $B6: palette row, first and last color, passes per step.
 EVERMORE_TEST(script_cycle_colors_operands) {
-    run_cycle_colors({0xBA, 0xB1, 0xBF, 0xB0}, "cycle_colors 10 1 15 0");  // as on map 37
-    run_cycle_colors({0xBF, 0xB1, 0xBE, 0xB5}, "cycle_colors 15 1 14 5");
-    run_cycle_colors({0x02, 0x0E, 0x29, 0x31, 0x9A, 0xB2, 0x84, 0x06, 0x00, 0xCB}, "cycle_colors 15 2 5 -5");
+    run_host_command({0xB6, 0xBA, 0xB1, 0xBF, 0xB0}, "cycle_colors 10 1 15 0");  // as on map 37
+    run_host_command({0xB6, 0xBF, 0xB1, 0xBE, 0xB5}, "cycle_colors 15 1 14 5");
+    run_host_command({0xB6, 0x02, 0x0E, 0x29, 0x31, 0x9A, 0xB2, 0x84, 0x06, 0x00, 0xCB}, "cycle_colors 15 2 5 -5");
+}
+
+// $62 ($8CE3D0): the group as a byte, start and end as words, no expressions.
+EVERMORE_TEST(script_tile_animation_operands) {
+    run_host_command({0x62, 0x03, 0xFF, 0x00, 0x05, 0x00}, "tile_animation 3 255 5");  // $94CED0 on map 24
+    run_host_command({0x62, 0x01, 0x34, 0x12, 0x02, 0x01}, "tile_animation 1 4660 258");
 }
 
 // The purse beside a dialogue ($9F, $A0, $A1): window record $0435, the money of the area's currency, one frame of
