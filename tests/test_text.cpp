@@ -106,6 +106,10 @@ EVERMORE_TEST(text_tokens_synthetic) {
     check(glyph_index('A') == 0x21 && glyph_index(0xC0) == 0x67 && glyph_index(0xF3) == 0x9A, "Glyphenindex");
     check(text_pause_frames(0x3D, 0x80) == 0x1E && text_pause_frames(0x69, 0x81) == 180,
           "Pausenlänge mit drittem Byte");
+    check(text_control_name(0x09) == "{TAB}" && text_control_name(0x99) == "{UNINVERT}" &&
+              text_control_name(0xA1) == "{VALUE:1}" && text_control_name(0xA8) == "{VALUE:8}" &&
+              text_control_name(0x88).empty() && text_control_name(0xA9).empty() && text_control_name('A').empty(),
+          "control code names, unknown codes have none");
 }
 
 EVERMORE_TEST_DATA(text_fonts) {
