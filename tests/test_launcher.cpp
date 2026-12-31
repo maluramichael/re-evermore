@@ -1,7 +1,7 @@
-// Every start switch and every ini key of the engine has a control in the launcher (handbook chapter 11), the ini files
-// of players keep working and the command line reaches the parser of the engine. The first tests read the sources
-// beside the test program: a new switch in app/options.cpp without a control turns the run red. The window itself is
-// checked in tests/test_app.cpp.
+// Every setting of the engine has a control in the launcher and developer switches have none (handbook chapter 11),
+// the ini files of players keep working and the command line reaches the parser of the engine. The first tests read the
+// sources beside the test program: a new switch in app/options.cpp without a control or a place in kCommandLineOnly
+// turns the run red. The window itself is checked in tests/test_app.cpp.
 #ifdef _WIN32
 #include <windows.h>
 
@@ -30,6 +30,7 @@
 #include "platform/settings_file.h"
 #include "program_run.h"
 #include "re/launcher/command.h"
+#include "re/launcher/standard.h"
 #include "re/menu.h"
 
 using namespace evermore;
@@ -44,12 +45,33 @@ struct Exempt {
     const char* reason;
 };
 
-// Switches without a control, each with the reason.
-constexpr Exempt kSwitchExempt[] = {
-    {"-check", "only checks the ROM and ends; the launcher checks it with the same code and shows the result"},
-    {"-version", "writes the version to the log; the launcher shows it on the title picture"},
-    {"-help", "lists the switches in the log; in the launcher every switch has a control"},
-    {"-autopilot-shift", "a test run over many start offsets (tools/autopilot_sweep.py), nothing for players"},
+// Start switches for developers and unattended runs: no control in the launcher, they work on the command line and
+// reach the game through the launcher as `-set -<switch>=<value>`.
+constexpr const char* kCommandLineOnly[] = {
+    "-check",
+    "-version",
+    "-help",
+    "-room",
+    "-start",
+    "-goto",
+    "-load",
+    "-keys",
+    "-speed",  // entry
+    "-godmode",
+    "-shot",
+    "-shot-at",
+    "-shots",
+    "-quit",
+    "-background",
+    "-autopilot",
+    "-autopilot-shift",
+    "-showcase",
+    "-showcase-record",
+    "-showcase-nomusic",
+    "-showcase-window",
+    "-showcase-speed",
+    "-showcase-sound",
+    "-showcase-hold",
 };
 
 // Where the engine reads its ini files (section and expression for the key, as in the source).
@@ -106,10 +128,16 @@ std::string listed(const std::vector<std::string>& names) {
     return out;
 }
 
-// Switches without a control and without an exception.
-std::vector<std::string> uncovered(const Model& model, std::vector<std::string> found) {
-    for (const Exempt& e : kSwitchExempt) found.erase(std::remove(found.begin(), found.end(), e.name), found.end());
-    return model.uncovered_switches(found);
+// Switches with both a control and a place in kCommandLineOnly, or with neither.
+std::vector<std::string> misplaced(const Model& model, const std::vector<std::string>& found) {
+    std::vector<std::string> out;
+    for (const std::string& name : found) {
+        const bool control = model.uncovered_switches({name}).empty();
+        const bool command_line =
+            std::find(std::begin(kCommandLineOnly), std::end(kCommandLineOnly), name) != std::end(kCommandLineOnly);
+        if (control == command_line) out.push_back(name);
+    }
+    return out;
 }
 
 // The launcher without a window, in a folder of its own. Attended: it reads and writes the ini files there, as a
@@ -126,8 +154,10 @@ struct Rig {
         return i;
     }
 
-    // Without folder: one of its own that no other test has.
-    explicit Rig(const std::string& own_ini = {}, const std::string& engine_ini = {}, std::filesystem::path folder = {})
+    // Without folder: one of its own that no other test has. With `set` pairs the launcher is started as with
+    // `-set PAIR ... -dump dump.txt`, which also switches it to the background: it reads no ini file then.
+    explicit Rig(const std::string& own_ini = {}, const std::string& engine_ini = {}, std::filesystem::path folder = {},
+                 const std::vector<std::string>& set = {})
         : launcher(attended(), named), dir(std::move(folder)) {
         const auto stamp = std::chrono::steady_clock::now().time_since_epoch().count();
         if (dir.empty())
@@ -136,7 +166,10 @@ struct Rig {
         if (!own_ini.empty()) std::ofstream(dir / "launcher.ini", std::ios::binary) << own_ini;
         if (!engine_ini.empty()) std::ofstream(dir / "evermore.ini", std::ios::binary) << engine_ini;
         named.attach(launcher);
-        launcher.start(narrow(dir.wstring()), {});
+        std::vector<std::string> args;
+        if (!set.empty()) args = {"-dump", (dir / "dump.txt").u8string()};
+        for (const std::string& pair : set) args.insert(args.end(), {"-set", pair});
+        launcher.start(narrow(dir.wstring()), args);
     }
     Rig(const Rig&) = delete;
     Rig& operator=(const Rig&) = delete;
@@ -164,6 +197,16 @@ struct Rig {
 #endif
         return parse_options(args);
     }
+
+    // The command line -dump writes: the controls and behind them what -set handed over.
+    Options dumped() {
+        check(launcher.run_switches() == 0, "the launcher takes its switches");
+        std::string line = content(dir / "dump.txt");
+        while (!line.empty() && (line.back() == '\n' || line.back() == '\r')) line.pop_back();
+        std::vector<std::wstring> args;
+        for (const std::string& arg : split_command_line(line)) args.push_back(widen(arg));
+        return parse_options(args);
+    }
 };
 
 }  // namespace
@@ -174,7 +217,11 @@ EVERMORE_TEST(launcher_covers_every_switch) {
     check(found.size() >= 20, "switches found in app/options.cpp: " + std::to_string(found.size()));
     const Rig rig;
     const Model& model = rig.launcher.model;
-    check(uncovered(model, found).empty(), "no control for" + listed(uncovered(model, found)));
+    check(misplaced(model, found).empty(),
+          "a control or a place in kCommandLineOnly, not both and not neither:" + listed(misplaced(model, found)));
+    for (const char* name : kCommandLineOnly)
+        check(std::find(found.begin(), found.end(), name) != found.end(),
+              std::string("a switch of the engine: ") + name);
     for (const Control& control : model.controls()) {
         if (!control.has_arg) continue;
         const std::string name = control.arg.form == Form::Flag ? control.arg.on.at(0) : control.arg.name;
@@ -184,7 +231,13 @@ EVERMORE_TEST(launcher_covers_every_switch) {
     for (const std::string& name : found) check(usage.find(name) != std::string::npos, "-help names " + name);
     // Counter check: an invented switch in the parser is noticed.
     const std::string with_new = code + "\n} else if (a == L\"-brandnew\") {\n";
-    check(uncovered(model, switches_in(with_new)) == std::vector<std::string>{"-brandnew"}, "-brandnew is reported");
+    check(misplaced(model, switches_in(with_new)) == std::vector<std::string>{"-brandnew"}, "-brandnew is reported");
+}
+
+EVERMORE_TEST(launcher_follows_the_standard_pages) {
+    const Rig rig;
+    const std::vector<std::string> problems = standard_problems(rig.launcher.model);
+    check(problems.empty(), "pages:" + listed(problems));
 }
 
 EVERMORE_TEST(launcher_covers_every_ini_key) {
@@ -201,8 +254,7 @@ EVERMORE_TEST(launcher_covers_every_ini_key) {
 }
 
 EVERMORE_TEST(launcher_keeps_ini_files_of_players) {
-    // As the launcher before wrote it. It also remembered the developer switches room to load: they stay in the file,
-    // but no longer start the game somewhere else.
+    // As the launcher before wrote it, with lines of developer switches it no longer has.
     const std::string own =
         "[launcher]\r\nrom=C:\\spiele\\rom.sfc\r\nroom=5\r\nskip_intro=0\r\nhz=1\r\nlanguage=german\r\nmode=2\r\n"
         "borders=1\r\ninteger=0\r\nmenu_key=F9\r\nwidescreen=0\r\nhud=1\r\nui_scale=3\r\nrenderer=1\r\nstart=\r\n"
@@ -216,7 +268,6 @@ EVERMORE_TEST(launcher_keeps_ini_files_of_players) {
               o.border == BorderMode::Black && !o.integer_scale && o.wide == false && o.hud_edges == false &&
               o.ui_scale == 3 && o.renderer == "gdi" && o.sram == L"C:\\spiele\\stand.srm",
           "every old setting arrives at the engine");
-    check(o.speed == Options{}.speed && o.load.empty() && !o.room && o.goto_frame < 0, "no old developer switch does");
     check(o.menu_key == "F9", "the menu key of the earlier launcher: " + o.menu_key);
     check(rig.launcher.save() && content(rig.dir / "launcher.ini") == own, "nothing changed, nothing written");
     rig.launcher.set("-wide", "1");
@@ -275,65 +326,48 @@ EVERMORE_TEST(launcher_volume_sliders_reach_the_engine_and_evermore_ini) {
     check(!parse_options({L"-sfxvolume", L"-5"}).error.empty(), "-5 is refused");
 }
 
-EVERMORE_TEST(launcher_passes_developer_switches_and_stores_none_of_the_once_ones) {
-    Rig rig;
-    const std::pair<const char*, const char*> values[] = {{"-room", "3"},
-                                                          {"-start", "a\\\"b"},
-                                                          {"-goto", "18500"},
-                                                          {"-keys", "C:\\k\\\\"},
-                                                          {"-speed", "3"},
-                                                          {"-load", "9"},
-                                                          {"-sram", "C:\\Meine Spiele\\stand.srm"},
-                                                          {"-shot", "\\\\server\\freigabe\\"},
-                                                          {"-shot-at", "3450"},
-                                                          {"-quit", "2.5"},
-                                                          {"-background", "1"},
-                                                          {"-godmode", "1"}};
-    rig.launcher.set("game_dir", "C:\\Spiele mit Leerzeichen\\");
-    for (const auto& [id, value] : values) check(rig.launcher.set(id, value), std::string("set ") + id);
+// Earlier launchers had these controls and stored them: the lines stay in the file and start nothing.
+EVERMORE_TEST(launcher_drops_the_developer_switches_of_older_versions) {
+    const std::string own =
+        "[launcher]\r\nroom=5\r\nstart=72\r\ngoto=300\r\nkeys_file=C:\\k.txt\r\nload=2\r\nspeed=3\r\n";
+    Rig rig(own);
     const Options o = rig.engine();
+    check(o.error.empty() && !o.room && o.start.empty() && o.goto_frame < 0 && o.keys_file.empty() && o.load.empty() &&
+              o.speed == Options{}.speed,
+          "no old line starts anything: " + narrow(o.error));
+    check(rig.launcher.save() && content(rig.dir / "launcher.ini") == own, "nothing changed, nothing written");
+}
+
+EVERMORE_TEST(launcher_passes_a_switch_without_a_control) {
+    Rig rig({}, {}, {},
+            {"-room=3", "-start=a\\\"b", "-goto=18500", "-keys=@C:\\k\\\\", "-speed=8", "-load=9",
+             "-shot=\\\\server\\freigabe\\", "-shot-at=3450", "-quit=2.5", "-background", "-godmode=on"});
+    rig.launcher.set("game_dir", "C:\\Spiele mit Leerzeichen\\");
+    rig.launcher.set("-sram", "C:\\Meine Spiele\\stand.srm");
+    const Options o = rig.dumped();
     check(o.error.empty(), "no message of the engine: " + narrow(o.error));
     check(o.rom == L"C:\\Spiele mit Leerzeichen\\" && o.room == 3 && o.start == "a\\\"b" && o.goto_frame == 18500 &&
               o.keys_file == L"C:\\k\\\\" && o.speed == 8 && o.load == L"9" && o.sram == L"C:\\Meine Spiele\\stand.srm",
           "where it starts arrived, escaped values unchanged");
     check(o.shot == L"\\\\server\\freigabe\\" && o.shot_at == 3450 && o.quit_after == 2.5 && o.background && o.god_mode,
           "pictures and unattended runs arrived");
-    check(rig.launcher.save(), "save");
-    const std::string ini = content(rig.dir / "launcher.ini");
-    for (const char* once : {"room", "start=", "goto", "keys_file", "speed", "load", "shot", "quit=", "background",
-                             "godmode", "autopilot", "showcase", "freigabe"})
-        check(ini.find(once) == std::string::npos, std::string("for one start only: ") + once + " in " + ini);
-    const std::wstring file = (rig.dir / "launcher.ini").wstring();
-    const re::IniFile stored = load_settings(file);
-    check(stored.get("launcher", "sram") == "C:\\Meine Spiele\\stand.srm", "the save file is remembered: " + ini);
 }
 
+// The autopilot plays from power-on: the remembered save file stays behind, or the engine refuses the start.
 EVERMORE_TEST(launcher_autopilot_leaves_entry_points_behind) {
-    Rig rig;
-    rig.launcher.set("-room", "3");
-    rig.launcher.set("-goto", "5");
-    rig.launcher.set("-load", "1");
-    rig.launcher.set("-shot-at", "7");
-    for (const char* id : {"-showcase", "-showcase-sound", "-showcase-hold"}) rig.launcher.set(id, "1");
-    rig.launcher.set("-showcase-window", "-1280,0,640,560");
-    rig.launcher.set("-showcase-speed", "4");
-    rig.launcher.set("game_dir", "x.sfc");
-    const Options w = rig.engine();
-    check(w.error.empty() && w.showcase && w.showcase_window == Rect{-1280, 0, 640, 560} && w.showcase_speed == 4 &&
-              w.showcase_sound && w.showcase_hold && !w.room && w.goto_frame < 0 && w.load.empty(),
-          "watching the autopilot, remembered entry points stay behind: " + narrow(w.error));
-    rig.launcher.set("-showcase-record", "C:\\Meine Spiele\\lauf.mp4");
-    rig.launcher.set("-showcase-nomusic", "1");
-    const Options v = rig.engine();
-    check(v.error.empty() && v.showcase_nomusic, "a video without music: " + narrow(v.error));
-    check(v.error.empty() && v.showcase_record == L"C:\\Meine Spiele\\lauf.mp4" && !v.showcase, "a video instead");
-    rig.launcher.set("-showcase-record", "");
-    rig.launcher.set("-showcase", "0");
-    rig.launcher.set("-showcase-nomusic", "0");
-    rig.launcher.set("-autopilot", "C:\\Meine Spiele\\route");
-    const Options a = rig.engine();
-    check(a.error.empty() && a.autopilot == L"C:\\Meine Spiele\\route" && !a.showcase && !a.room,
-          "the autopilot without a window: " + narrow(a.error));
+    const std::vector<std::vector<std::string>> pilots{
+        {"-autopilot", "route"}, {"-showcase"}, {"-showcase-record", "run.mp4"}, {}};
+    for (const std::vector<std::string>& pilot : pilots) {
+        std::vector<std::string> args{"-rom", "x.sfc", "-sram", "stand.srm"};
+        args.insert(args.end(), pilot.begin(), pilot.end());
+        launcher::leave_save_file_for_autopilot(args);
+        std::vector<std::wstring> wide;
+        wide.reserve(args.size());
+        for (const std::string& arg : args) wide.push_back(widen(arg));
+        const Options o = parse_options(wide);
+        check(o.error.empty() && o.sram.empty() == !pilot.empty(),
+              (pilot.empty() ? std::string("a normal start keeps it") : pilot.front()) + ": " + narrow(o.error));
+    }
 }
 
 EVERMORE_TEST(launcher_box_takes_keys_as_the_game_spells_them) {

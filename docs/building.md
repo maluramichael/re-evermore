@@ -34,9 +34,12 @@ The launcher, the log and the test framework come from [anvil](https://github.co
 
 ## Developer switches
 
+These switches have no control in the launcher. Start `evermore.exe` with them, or hand them through the launcher, which stores nothing of it: `re-evermore-launcher.exe -set -room=16 -play` (`-set -<switch>` for one without a value). With `-autopilot` and the `-showcase` switches it leaves the remembered save file out.
+
 Everything before the window opens runs headless: no waiting, no drawing, no sound.
 
 ```
+evermore.exe -rom <file> -room 16                                        # start in map 16
 evermore.exe -rom <file> -keys @docs\images\keys-boy.txt -goto 18500    # play to frame 18500, then continue in the window
 evermore.exe -rom <file> -keys @<file> -shots 3450,8100,18500 -shot s.bmp  # one run, saves s-3450.bmp, s-8100.bmp, s-18500.bmp
 evermore.exe -rom <file> -load 2                                          # start from developer save slot 2 (F5 saved it)

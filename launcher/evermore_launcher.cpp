@@ -1,7 +1,6 @@
 #include "evermore_launcher.h"
 
-#include <iterator>
-#include <utility>
+#include <algorithm>
 
 #include "core/utf8.h"
 #include "debug/debug_keys.h"
@@ -12,7 +11,6 @@
 #include "re/launcher/standard.h"
 #include "rom/rom_check.h"
 #include "text/language.h"
-#include "world/room.h"
 
 extern const unsigned char evermore_title[], evermore_lettering[], evermore_spine[], evermore_icon[];
 extern const unsigned int evermore_title_size, evermore_lettering_size, evermore_spine_size, evermore_icon_size;
@@ -50,27 +48,6 @@ std::vector<std::string> engine_keys() {
     return names;
 }
 
-bool plays_itself(const Model& m) {
-    return m.checked("-showcase") || !m.value("-autopilot").empty() || !m.value("-showcase-record").empty();
-}
-
-// The autopilot plays from power-on (app/options.cpp, check_autopilot): entry points and inputs stay behind.
-std::string unless_autopilot(const Model& m) {
-    return plays_itself(m) ? "The autopilot plays from power-on." : "";
-}
-
-std::string only_watching(const Model& m) {
-    if (!m.value("-showcase-record").empty()) return "A video is recorded instead.";
-    return m.checked("-showcase") ? "" : "Needs Watch the autopilot.";
-}
-
-std::vector<Choice> numbered(const std::vector<std::string>& labels) {
-    std::vector<Choice> out;
-    out.reserve(labels.size());
-    for (std::size_t i = 0; i < labels.size(); ++i) out.push_back({std::to_string(i), labels[i]});
-    return out;
-}
-
 std::string rom_languages(const std::string& file) {
     std::vector<std::uint8_t> bytes;
     const std::wstring path = widen(file);
@@ -93,11 +70,6 @@ Control& setting(Model& model, Kind kind, const Stored& at) {
     return model.add(at.page, kind, at.name, at.label).stored("own", "launcher", at.key).as_switch(at.name);
 }
 
-// A switch for developers, for one start: nothing is stored, anvil reads no stored value on a developer page.
-Control& one_start(Model& model, Kind kind, const char* name, const char* label) {
-    return model.add("workshop", kind, name, label).as_switch(name);
-}
-
 // An on/off switch of the engine, stored in launcher.ini.
 Control& flag(Model& model, const Stored& at, const char* value) {
     Control& c = model.add(at.page, Kind::Check, at.name, at.label);
@@ -106,7 +78,7 @@ Control& flag(Model& model, const Stored& at, const char* value) {
 }
 
 void add_game_page(Model& model) {
-    model.add_page("game", "Game");
+    add_standard_page(model, "game");
     flag(model, {"game", "-skipintro", "Skip the intro", "skip_intro"}, "1").with_help("Logos, opening and prologue.");
     setting(model, Kind::Choice, {"game", "-lang", "Game language", "language"})
         .with_choices({{"english", "English"}, {"german", "Deutsch"}, {"french", "Français"}, {"spanish", "Español"}})
@@ -120,11 +92,10 @@ void add_game_page(Model& model) {
     Control& sram = setting(model, Kind::Path, {"game", "-sram", "Save file (.srm)", "sram"});
     sram.path_kind = PathKind::OpenFile;
     sram.filter = "Save file|*.srm";
-    sram.disabled_when(unless_autopilot);
 }
 
 void add_picture_page(Model& model) {
-    model.add_page("picture", "Picture");
+    add_standard_page(model, "picture");
     Control& mode = setting(model, Kind::Choice, {"picture", "-mode", "Display mode", "mode"})
                         .with_choices({{"0", "As last used"},
                                        {"1", "Window", "window"},
@@ -155,7 +126,7 @@ void add_picture_page(Model& model) {
 
 // evermore.ini [sound], the keys the menu of the game writes.
 void add_sound_page(Model& model) {
-    model.add_page("sound", "Sound");
+    add_standard_page(model, "sound");
     const auto add = [&model](re::settings::Volume channel, const char* label, const char* option) {
         add_volume(model, "game", "sound", channel).as_switch(option).label = label;
     };
@@ -165,7 +136,7 @@ void add_sound_page(Model& model) {
 }
 
 void add_controls_page(Model& model) {
-    model.add_page("controls", "Controls");
+    add_standard_page(model, "controls");
     const game::KeyMap defaults = game::KeyMap::defaults();
     const std::vector<std::string> names = engine_keys();
     for (const auto& pad : kPads) {
@@ -187,113 +158,6 @@ void add_controls_page(Model& model) {
         .with_default(
             "Esc: skip a film, otherwise the menu with nine save slots. F5 save, F9 load, Tab fast "
             "forward, F1 overlay, Ctrl+F11 performance display.");
-}
-
-void add_entry_points(Model& model) {
-    model.add_page("workshop", "Workshop").developer = true;
-    const char* const start = "Where it starts";
-    Control& room = one_start(model, Kind::Choice, "-room", "Open a map");
-    room.choices.push_back({"-1", "None: play from the start"});
-    for (int i = 0; i < kRoomCount; ++i)
-        room.choices.push_back(
-            {std::to_string(i), "Map " + std::to_string(i) + (i == kCathedralRoom ? " (cathedral)" : "")});
-    room.with_default("-1").in_group(start).disabled_when(unless_autopilot);
-    room.arg.none = "-1";
-    one_start(model, Kind::Text, "-start", "Start at checkpoint").in_group(start).disabled_when(unless_autopilot);
-    Control& jump = one_start(model, Kind::Number, "-goto", "Jump to frame")
-                        .with_range(0, 1000000)
-                        .in_group(start)
-                        .disabled_when(unless_autopilot);
-    jump.whole = true;
-    std::vector<Choice> slots = numbered({"None"});
-    for (int slot = 1; slot <= debug::kDevSlots; ++slot)
-        slots.push_back({std::to_string(slot), "Slot " + std::to_string(slot)});
-    Control& load = one_start(model, Kind::Choice, "-load", "Load save slot")
-                        .with_choices(std::move(slots))
-                        .with_default("0")
-                        .in_group(start)
-                        .disabled_when(unless_autopilot);
-    load.arg.none = "0";
-    Control& keys = one_start(model, Kind::Path, "-keys", "Key list file");
-    keys.path_kind = PathKind::OpenFile;
-    keys.arg.prefix = "@";
-    keys.in_group(start).disabled_when(unless_autopilot);
-    Control& speed = one_start(model, Kind::Choice, "-speed", "Game speed");
-    for (std::size_t i = 0; i < debug::kSpeeds.size(); ++i)
-        speed.choices.push_back(
-            {std::to_string(i), std::to_string(debug::kSpeeds[i]) + "x", std::to_string(debug::kSpeeds[i])});
-    speed.with_default("0").in_group(start);
-}
-
-void add_unattended(Model& model) {
-    const char* const record = "Pictures and unattended runs";
-    Control& god = model.add("workshop", Kind::Check, "-godmode", "God mode, nobody dies");
-    god.in_group(record).as_flag({"-godmode", "on"});
-    Control& shot = model.add("workshop", Kind::Path, "-shot", "Screenshot file (.bmp)");
-    shot.path_kind = PathKind::SaveFile;
-    shot.filter = "Bitmap|*.bmp";
-    shot.in_group(record).as_switch("-shot");
-    Control& shot_at = model.add("workshop", Kind::Number, "-shot-at", "Screenshot at frame")
-                           .with_range(0, 1000000)
-                           .in_group(record)
-                           .as_switch("-shot-at")
-                           .disabled_when(unless_autopilot);
-    shot_at.whole = true;
-    model.add("workshop", Kind::Text, "-shots", "Screenshots at frames")
-        .with_help("70,100,2200, for example.")
-        .in_group(record)
-        .as_switch("-shots")
-        .disabled_when(unless_autopilot);
-    model.add("workshop", Kind::Number, "-quit", "Quit after seconds")
-        .with_range(0, 100000, 0.5)
-        .in_group(record)
-        .as_switch("-quit");
-    model.add("workshop", Kind::Check, "-background", "Run in the background")
-        .in_group(record)
-        .as_flag({"-background"});
-}
-
-void add_autopilot(Model& model) {
-    const char* const pilot = "Autopilot";
-    Control& route = model.add("workshop", Kind::Path, "-autopilot", "Autopilot route folder");
-    route.in_group(pilot).as_switch("-autopilot");
-    Control& video = model.add("workshop", Kind::Path, "-showcase-record", "Video file (.mp4)");
-    video.path_kind = PathKind::SaveFile;
-    video.filter = "Video|*.mp4";
-    video.with_help("The autopilot's run as a video with sound, needs ffmpeg.")
-        .in_group(pilot)
-        .as_switch("-showcase-record");
-    model.add("workshop", Kind::Check, "-showcase-nomusic", "No music")
-        .with_help("Watched or recorded run without music, sound effects stay.")
-        .in_group(pilot)
-        .as_flag({"-showcase-nomusic"})
-        .disabled_when([](const Model& m) {
-            return m.checked("-showcase") || !m.value("-showcase-record").empty()
-                       ? ""
-                       : "Needs Watch the autopilot or a video file.";
-        });
-    model.add("workshop", Kind::Check, "-showcase", "Watch the autopilot")
-        .in_group(pilot)
-        .as_flag({"-showcase"})
-        .disabled_when(
-            [](const Model& m) { return m.value("-showcase-record").empty() ? "" : "A video is recorded instead."; });
-    model.add("workshop", Kind::Text, "-showcase-window", "Watch window (x,y,w,h)")
-        .in_group(pilot)
-        .as_switch("-showcase-window")
-        .disabled_when(only_watching);
-    model.add("workshop", Kind::Text, "-showcase-speed", "Watch speed")
-        .with_help("1 to 128, or max.")
-        .in_group(pilot)
-        .as_switch("-showcase-speed")
-        .disabled_when(only_watching);
-    model.add("workshop", Kind::Check, "-showcase-sound", "Watch with sound")
-        .in_group(pilot)
-        .as_flag({"-showcase-sound"})
-        .disabled_when(only_watching);
-    model.add("workshop", Kind::Check, "-showcase-hold", "Keep the window open")
-        .in_group(pilot)
-        .as_flag({"-showcase-hold"})
-        .disabled_when(only_watching);
 }
 
 }  // namespace
@@ -321,6 +185,13 @@ ui::Theme theme() {
     return t;
 }
 
+void leave_save_file_for_autopilot(std::vector<std::string>& args) {
+    const auto at = [&args](const char* name) { return std::find(args.begin(), args.end(), name); };
+    if (at("-autopilot") == args.end() && at("-showcase") == args.end() && at("-showcase-record") == args.end()) return;
+    const auto sram = at("-sram");
+    if (args.end() - sram >= 2) args.erase(sram, sram + 2);
+}
+
 std::string View::key_name(const ui::KeyInput& input) const {
     // The Windows key code is what the engine stores names for; without one (controller) the name has to do.
     return input.code ? game::key_name(input.code) : input.name;
@@ -343,9 +214,6 @@ void Launcher::declare() {
     add_picture_page(model);
     add_sound_page(model);
     add_controls_page(model);
-    add_entry_points(model);
-    add_unattended(model);
-    add_autopilot(model);
 }
 
 std::vector<std::string> Launcher::folder_candidates() {
@@ -408,6 +276,7 @@ bool Launcher::write_value(const Control& control, IniFile& ini, const std::stri
 
 RunResult Launcher::run_engine(const Run& run) {
     Run r = run;
+    leave_save_file_for_autopilot(r.args);
     // An unattended launcher run: the engine ends by itself.
     if (background()) r.args.insert(r.args.end(), {"-quit", "1"});
     return re::launcher::Launcher::run_engine(r);

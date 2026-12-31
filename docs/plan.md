@@ -26,7 +26,7 @@ Layers, modules and data flow: [architecture.md](architecture.md).
 
 Set on 2026-12-06: a clean slice from the start, in game order: menu and music, create, load and save saves, intro, the first level, the first two enemies, the ring menu, the jet, the crash landing and the jungle. Nothing out of order, everything correct from the start.
 
-From that follows: things are built in the order in which the game runs, and a step is only done when it equals the original. "Equal" means: picture and state at the checkpoint of the oracle match (picture pixel-identical in the 256x224 cut, for music the output against the APU dump of the same moment). `evermore.exe` starts like the game at power-on; the map selection in the launcher remains a developer tool.
+From that follows: things are built in the order in which the game runs, and a step is only done when it equals the original. "Equal" means: picture and state at the checkpoint of the oracle match (picture pixel-identical in the 256x224 cut, for music the output against the APU dump of the same moment). `evermore.exe` starts like the game at power-on; opening a single map (`-room`) remains a developer tool of the command line.
 
 **Oracle:** a Mesen2 run from power-on with fixed inputs (`secret-of-evermore-re/tools/mesen/slice_oracle.lua`) that stores picture, VRAM, CGRAM, OAM, WRAM, PPU registers and APU state at every checkpoint, and save states for entering in the middle of the slice. It also fixes which maps, scripts, songs and graphics the slice needs ([slice.md](slice.md), German). Mesen runs only through `soe.mesen.run` (one instance per machine).
 

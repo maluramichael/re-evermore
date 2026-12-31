@@ -359,8 +359,13 @@ EVERMORE_TEST_DATA(launcher_plays_room) {
     // -play mit gültiger ROM startet die Engine (im Hintergrundmodus mit -quit 1) und beendet sich mit 0;
     // mit fehlender ROM startet nichts und der Exitcode ist 3 (keine brauchbare ROM).
     const std::wstring eu = evermore::test::rom_file(rom_dir).wstring();
-    const LauncherRun ok = run_launcher(L"-play -room 3 -rom \"" + eu + L"\"");
+    const std::filesystem::path map = std::filesystem::path(evermore::test::exe_dir()) / "launcher-room.bmp";
+    std::filesystem::remove(map);
+    const LauncherRun ok =
+        run_launcher(L"-play -set -room=3 -set \"-shot=" + map.wstring() + L"\" -rom \"" + eu + L"\"");
     check(ok.exit_code == 0, "Launcher -play mit Europa-ROM: Exitcode 0, ist " + std::to_string(ok.exit_code));
+    check(std::filesystem::exists(map), "die Engine hat die gewählte Karte gezeichnet");
+    std::filesystem::remove(map);
     const LauncherRun bad = run_launcher(L"-play -rom \"Z:\\missing.sfc\"");
     check(bad.exit_code == 3, "Launcher -play ohne ROM: Exitcode 3, ist " + std::to_string(bad.exit_code));
 }
