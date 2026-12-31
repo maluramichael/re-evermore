@@ -1,8 +1,8 @@
 #pragma once
-// SNES-Ausgabe der Textanzeige (Zustand: scene/text_screen) auf BG3: der Spiegel der Tilemap ($7F:C800) mit den
-// Fensterrändern und den HUD-Kästen, und was daraus im VRAM und in den Textfarben wird. Das Original schließt ein
-// Fenster nicht in dem Bild, in dem ein Skript es schließt, sondern lädt die Zeilen erst im NMI danach hoch ($8CB1AC,
-// $808650, $8083DD): wer die Anzeige übernimmt, schreibt sie erst mit seinem ersten NMI ins Bild.
+// SNES output for text on BG3 (state in scene/text_screen): the tilemap mirror ($7F:C800) with window borders and
+// HUD boxes, and how it maps to VRAM and text colors. When a script closes a window, the original uploads the
+// affected rows in the next NMI ($8CB1AC, $808650, $8083DD). A scene that takes over the display writes it to the
+// picture on its first NMI.
 #include <array>
 #include <cstdint>
 #include <vector>
@@ -16,55 +16,55 @@
 
 namespace evermore {
 
-// VRAM-Bytes der BG3-Tilemap ($1000, 32x32 Einträge) und die Grenzen ihres Teils im Spiegel: $8CB397 lädt die Zeilen
-// 0-27 hoch (bis $1700), die HUD-Zeichen ab $3E90 sind nicht Teil der Textanzeige.
+// VRAM bytes of the BG3 tilemap ($1000, 32x32 entries) and the limits of the mirrored portion: $8CB397 uploads rows
+// 0-27 (through $1700). HUD glyphs from $3E90 are outside the text display.
 constexpr std::size_t kBg3MapByte = 0x1000;
 constexpr std::size_t kBg3MirrorBytes = 0x700;
 constexpr std::size_t kBg3HudCharsByte = 0x3E90;
-constexpr std::size_t kBg3MapBytes = 0x800;  // ganze 32x32-Tilemap, dahinter liegen die Fensterkacheln
-// Zeilen 0-23: dort steht im Abbild dasselbe wie im Spiegel $7F:C800; darunter liegen die HUD-Kästen nur im VRAM.
+constexpr std::size_t kBg3MapBytes = 0x800;  // Full 32x32 tilemap, followed by window tiles
+// Rows 0-23 in this image match the mirror at $7F:C800. Below them, HUD boxes exist only in VRAM.
 constexpr std::size_t kBg3PlainBytes = 24 * 64;
 constexpr std::uint16_t kBg3HoleEntry = 0x23FF;   // cleared cells, for the HUD boxes and the coin in a shop title
-constexpr std::uint16_t kBg3BlankEntry = 0x0FFF;  // Leerkachel $3FF der Fenster
+constexpr std::uint16_t kBg3BlankEntry = 0x0FFF;  // Blank window tile $3FF
 
 // Placement of a window from its record in the WRAM image (+ $14, $16, $1A, $26, $28).
 WindowPlacement window_placement(evermore::span<const std::uint8_t> memory, std::uint16_t record);
 
 class TextScreenSnes {
 public:
-    // rom: Hintergrundkachel der Fenster ($C4:1F64) und Textfarben ($C4:24E4).
+    // rom provides the window background tile ($C4:1F64) and text colors ($C4:24E4).
     explicit TextScreenSnes(Bytes rom);
 
-    // VRAM-Abbild der Textanzeige (64 KiB, nur $1000-$3E90 gelangt ins Bild); put_entry, fill, place, close und
-    // reset_map schreiben hinein, was das Spiel in den Spiegel und die Übertragungen des NMI schreibt.
+    // Text display VRAM image (64 KiB, only $1000-$3E90 appears on screen). put_entry, fill, place, close and
+    // reset_map write here what the game writes to the mirror and NMI transfer queue.
     std::vector<std::uint8_t> vram = std::vector<std::uint8_t>(0x10000);
 
-    // Ein Eintrag der BG3-Tilemap (Zeile und Spalte wie im 32x32-Ring).
+    // One BG3 tilemap entry (row and column in the 32x32 ring).
     void put_entry(int row, int col, std::uint16_t entry);
     void fill(int row0, int rows, int col0, int cols, std::uint16_t entry);
-    // $8CB097: Tilemap-Einträge des Fensters; sie bleiben nach dem Schließen stehen, bis ein Fenster sie überschreibt.
+    // $8CB097: the window's tilemap entries persist after closing until a window overwrites them.
     void place(const TextWindow& window, const WindowPlacement& p);
-    // $8CB1AC (Fenster der Skripte, +$2A Bit 0: ohne Schließ-Animation): das Fenster samt einer Kachel Rand auf $03FF.
+    // $8CB1AC (script windows, +$2A bit 0: no closing animation): fill the window and a one-tile border with $03FF.
     void close(const TextWindow& window, const WindowPlacement& p);
-    // Ein Schritt des Zufahrens gerahmter Fenster ($8CB247-$8CB280): die untere Rahmenzeile leer, der Rahmen neu um
-    // height Zeilen ($8CB426).
+    // One step of closing a framed window ($8CB247-$8CB280): blank the bottom border row and draw the frame around
+    // height rows ($8CB426).
     void roll_up(const TextWindow& window, const WindowPlacement& p, int height);
-    // Ein Schritt des Auffahrens ($8CB097-$8CB1A4): die ersten rows Zeilen des Fensters (Kachelnummern wie bei voller
-    // Höhe) und der Rahmen um sie.
+    // One step of opening ($8CB097-$8CB1A4): draw the first `rows` rows and the frame around them, using the
+    // full-height tile numbers.
     void roll_down(const TextWindow& window, const WindowPlacement& p, int rows);
-    // Zierrahmen um das Fenster (Titelfenster des Ringmenüs, +$2A ohne Bit 0).
+    // Decorative window border (ring menu title window, +$2A without bit 0).
     void frame(const TextWindow& window, const WindowPlacement& p);
-    // Marke "es geht weiter" der gerahmten Fenster ($8CB922 an, $8CB96B aus): zwei Zellen vor dem rechten Rand in
-    // der Zeile unter dem Text.
+    // Continuation marker for framed windows ($8CB922 on, $8CB96B off): two cells before the right edge in the row
+    // below the text.
     void more_mark(const TextWindow& window, const WindowPlacement& p, bool shown);
-    // Beim Laden einer Karte steht der Spiegel danach ganz auf der Leerkachel (Abzug Prüfpunkt 27); die Zeilen 28-31
-    // im VRAM sind wieder die der Namenseingabe (before: deren VRAM, Abzüge Prüfpunkt 42 und 43). Die Fensterkacheln
-    // ab $1800 fasst der Lader nicht an (Orakel: an 26/27, 34/35 und 42/43 über den Wechsel Byte für Byte gleich).
+    // After loading a map, the entire mirror holds the blank tile (checkpoint 27 dump). VRAM rows 28-31 again match
+    // name entry (before: its VRAM, checkpoint 42 and 43 dumps). The loader leaves window tiles from $1800 alone
+    // (oracle: identical across transitions 26/27, 34/35 and 42/43).
     void reset_map(evermore::span<const std::uint8_t> before);
-    // Fenstersystem neu nach einem Menübild ($8CAED7): VRAM-Reste des Menüs, der Spiegel auf der Leerkachel, kein
-    // Fenster mehr, dessen Kacheln nachgeladen würden.
+    // Rebuild windows after a menu screen ($8CAED7): leftover menu VRAM, blank tile throughout the mirror, and no
+    // open window whose tiles need uploading.
     void reset_after_menu(evermore::span<const std::uint8_t> menu_vram);
-    // Der Teil des Spiegels, den die Kartenausgabe beim Streaming mitliest (FieldSnes::set_window_mirror).
+    // The part of the mirror read by map output during streaming (FieldSnes::set_window_mirror).
     evermore::span<const std::uint8_t> mirror_rows() const {
         return evermore::span<const std::uint8_t>(vram).subspan(kBg3MapByte, kBg3PlainBytes);
     }
@@ -76,9 +76,9 @@ public:
 private:
     void upload(const ScriptWindow& window, evermore::span<const std::uint8_t> memory);
 
-    Bytes rom_;                                   // Hintergrundkacheln der Fenster ($C4:1F64 bis $C4:1FE4)
-    std::array<std::uint16_t, 4> text_colors_{};  // CGRAM 0-3 der Fenster ($C4:24E4)
-    bool built_ = false;  // das Hauptfenster stand schon in der Tilemap: seine Kacheln gehören ins VRAM
+    Bytes rom_;                                   // Window background tiles ($C4:1F64 through $C4:1FE4)
+    std::array<std::uint16_t, 4> text_colors_{};  // Window CGRAM 0-3 ($C4:24E4)
+    bool built_ = false;  // The main window has appeared in the tilemap, so its tiles belong in VRAM
 };
 
 }  // namespace evermore

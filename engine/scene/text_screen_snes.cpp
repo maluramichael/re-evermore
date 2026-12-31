@@ -8,9 +8,9 @@
 namespace evermore {
 
 namespace {
-constexpr std::size_t kTextColors = 0x0424E4;   // $C4:24E4: CGRAM 0-3 der Textfenster (docs/text.md)
-constexpr int kMapRing = 32;                    // Zeilen und Spalten der Tilemap
-constexpr std::uint16_t kLastPattern = 0x1FE4;  // neun Muster zu 16 Byte ab kWindowPattern0
+constexpr std::size_t kTextColors = 0x0424E4;   // $C4:24E4: CGRAM 0-3 for text windows (docs/text.md)
+constexpr int kMapRing = 32;                    // Tilemap rows and columns
+constexpr std::uint16_t kLastPattern = 0x1FE4;  // Nine patterns of 16 bytes starting at kWindowPattern0
 }  // namespace
 
 WindowPlacement window_placement(evermore::span<const std::uint8_t> memory, std::uint16_t record) {
@@ -20,14 +20,14 @@ WindowPlacement window_placement(evermore::span<const std::uint8_t> memory, std:
     p.map_col = peek_u16(memory, record + kTextCol);
     p.vram_word = peek_u16(memory, record + kTextVram);
     p.attr = peek_u16(memory, record + kTextAttr);
-    // Ein Wert außerhalb der neun Muster (noch kein Fenster gesetzt) gilt als Muster 0.
+    // A value outside the nine patterns (no window set yet) is treated as pattern 0.
     const std::uint16_t pattern = peek_u16(memory, record + kTextPattern);
     if (pattern >= kWindowPattern0 && pattern <= kLastPattern) p.pattern = pattern;
     return p;
 }
 
 TextScreenSnes::TextScreenSnes(Bytes rom) : rom_(rom) {
-    window_pattern(rom, kLastPattern);  // Extraktionsgrenze: alle Muster liegen in der ROM
+    window_pattern(rom, kLastPattern);  // Check the extraction boundary for all patterns
     for (std::size_t i = 0; i < text_colors_.size(); ++i) text_colors_[i] = read_u16(rom, kTextColors + 2 * i);
 }
 
@@ -71,7 +71,7 @@ void TextScreenSnes::frame(const TextWindow& window, const WindowPlacement& p) {
 }
 
 void TextScreenSnes::more_mark(const TextWindow& window, const WindowPlacement& p, bool shown) {
-    constexpr std::uint16_t kMoreMark = 0x27E8, kMoreGone = 0xE572;  // Tilemap-Wörter im Rahmen
+    constexpr std::uint16_t kMoreMark = 0x27E8, kMoreGone = 0xE572;  // Tilemap words within the border
     put_entry(p.map_row + window.height, p.map_col + window.width - 2, shown ? kMoreMark : kMoreGone);
 }
 
@@ -94,7 +94,7 @@ void TextScreenSnes::upload(const ScriptWindow& window, evermore::span<const std
 }
 
 void TextScreenSnes::write(PpuState& s, const TextScreen& text, evermore::span<const std::uint8_t> memory) {
-    // CGRAM 1-3 sind die Textfarben; Farbe 0 (Hintergrund) setzt die Szene mit der Farbblende.
+    // CGRAM 1-3 are text colors. The scene sets color 0 (background) through the color fade.
     std::copy(text_colors_.begin() + 1, text_colors_.end(), s.cgram.begin() + 1);
     // The original uploads in the order of the calls ($808650 fills a queue): scripts open the dialogue, then the purse
     // (for example $9788C6). The main window also counts while closed: the ring title is drawn without opening it.

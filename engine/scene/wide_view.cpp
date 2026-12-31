@@ -13,15 +13,16 @@ namespace evermore {
 namespace {
 
 constexpr std::uint8_t kBg3Layer = 0x04, kObjLayer = 0x10;
-// Figuren weiter als so viele Pixel außerhalb des Streifens zeichnet der Streifen nicht: sie würden nur Kachelplätze
-// belegen und die sichtbaren Figuren verdrängen (Figuren am Rand verschwanden).
+// Cull actors farther than this many pixels outside the strip. They would take tile slots from visible actors,
+// which caused actors near the edge to disappear.
 constexpr int kSpriteMargin = 96;
-constexpr int kLoadPasses = 6;  // ohne Ladebudget: so viele Durchgänge, bis alle Blöcke im VRAM der Plätze stehen
-// Zwei Spalten gehören zu einem Kasten, wenn weniger als so viele Pixel dazwischen frei sind.
+constexpr int kLoadPasses = 6;  // Without a load budget, this many passes load all blocks into their slots in VRAM
+// Two columns belong to the same box if fewer than this many blank pixels separate them.
 constexpr int kHudGap = 12;
-// Breiter als ein Lebenskasten (gut 90 Pixel) ist ein Textfenster.
+// A span wider than a health box (a little over 90 pixels) is a text window.
 constexpr int kMaxHudBoxWidth = 130;
-// Abstand des HUD vom Rand des Fensters: wie im Original (Junge ab Pixel 9, Hund bis 9 vor dem rechten Rand).
+// HUD inset from the window edges matches the original (boy from pixel 9, dog through 9 pixels before the right
+// edge).
 constexpr int kHudMargin = 9;
 
 void hide_layers(PpuState& s, std::uint8_t layers) {
@@ -29,8 +30,8 @@ void hide_layers(PpuState& s, std::uint8_t layers) {
     s.regs.ts = static_cast<std::uint8_t>(s.regs.ts & ~layers);
 }
 
-// Streifen mit dem Versatz shift (links negativ) ins breite Bild: die Spalten, die dort liegen, aus dem 256 breiten
-// Bild des Streifens.
+// Copy the columns that fall inside the wide picture from the 256-pixel strip at offset shift (negative on the
+// left).
 void put_strip(const Image& strip, int shift, int center_x, Image& out) {
     for (int x = 0; x < strip.width; ++x) {
         const int ox = center_x + shift + x;
@@ -39,8 +40,8 @@ void put_strip(const Image& strip, int shift, int center_x, Image& out) {
     }
 }
 
-// OAM und Sprite-Zeichen eines Streifens: die Figuren des Bildes, um shift verschoben, in frischen Plätzen. Das
-// Original lädt höchstens 150 Punkte je Bild; hier läuft der Auftrag so oft, bis alles geladen ist.
+// OAM and sprite tiles for one strip: load the frame's actors shifted by shift into fresh slots. The original
+// uploads up to 150 points per frame. Here the upload repeats until everything is loaded.
 void put_sprites(const WideActors& a, int shift, PpuState& s, const std::vector<SpriteDraw>& first = {}) {
     ActorView view = a.view;
     view.cam_x = static_cast<std::uint16_t>(view.cam_x + shift);
@@ -54,7 +55,8 @@ void put_sprites(const WideActors& a, int shift, PpuState& s, const std::vector<
                y > kSnesHeight + kSpriteMargin;
     };
     draws.erase(std::remove_if(draws.begin(), draws.end(), outside), draws.end());
-    draws.insert(draws.begin(), first.begin(), first.end());  // die HUD-Köpfe, wie im Original vor der Anzeigeliste
+    // HUD portraits precede the display list as in the original.
+    draws.insert(draws.begin(), first.begin(), first.end());
     SpriteSnes sprites(a.rom);
     sprites.full_init();
     for (int pass = 0; pass < kLoadPasses; ++pass) {
@@ -67,15 +69,15 @@ void put_sprites(const WideActors& a, int shift, PpuState& s, const std::vector<
     sprites.write(s);
 }
 
-// Die Bilder, aus denen das HUD an den Rand wandert, beide mit denselben Figuren aus frischen Plätzen: mit HUD und
-// ohne (ohne BG3 und ohne die Köpfe). Sie unterscheiden sich nur im HUD; gegen das Bild des Originals verglichen
-// wanderten auch Figurenteile mit, die dort anders liegen (#3980).
+// Render both sources for moving the HUD to the edges with the same actors in fresh slots. One includes the HUD,
+// and one omits BG3 and portraits. Only the HUD differs. Comparing against the original's frame also moved actor
+// pixels whose positions differed (#3980).
 struct HudImages {
     const Image& full;
     const Image& plain;
 };
 
-// Spaltenbereiche [first, last] der Kästen: Spalten, in denen das HUD Pixel setzt, Lücken ab kHudGap trennen.
+// Column spans [first, last] for the boxes: columns with HUD pixels, separated by gaps of at least kHudGap.
 std::vector<std::pair<int, int>> hud_boxes(const HudImages& im) {
     std::vector<std::pair<int, int>> boxes;
     for (int x = 0; x < im.full.width; ++x) {
@@ -90,20 +92,19 @@ std::vector<std::pair<int, int>> hud_boxes(const HudImages& im) {
     return boxes;
 }
 
-// Ein Textfenster, das in die HUD-Zeilen ragt, macht aus den beiden Kästen einen breiten: dann lässt sich das HUD nicht
-// mehr vom Fenster trennen und bleibt in der Mitte. Ein Textfenster oberhalb des HUD stört nicht: die Zeilen darüber
-// bleiben, wie sie sind.
+// A text window extending into the HUD rows joins the two boxes into one span. The HUD stays centered because it
+// cannot be separated from the window. A text window above the HUD leaves those upper rows intact.
 bool text_window_in_hud(const std::vector<std::pair<int, int>>& boxes) {
     return std::any_of(boxes.begin(), boxes.end(),
                        [](const auto& b) { return b.second - b.first + 1 > kMaxHudBoxWidth; });
 }
 
-// Wohin ein Kasten kommt: linke Spalte, oberste Zeile und Maßstab (jedes Pixel scale x scale).
+// Box placement: left column, top row and scale (each pixel becomes scale x scale).
 struct HudPlace {
     int x0, top, scale;
 };
 
-// Ein Kasten [first, last] an seinen Platz.
+// Move box [first, last] into position.
 void paste_hud_box(const HudImages& im, std::pair<int, int> box, const HudPlace& at, Image& out) {
     for (int y = kHudTopRow; y < im.full.height; ++y)
         for (int x = box.first; x <= box.second; ++x) {
@@ -117,8 +118,8 @@ void paste_hud_box(const HudImages& im, std::pair<int, int> box, const HudPlace&
         }
 }
 
-// HUD an die Ränder: die Kästen (was links der Mitte liegt, an den linken Rand, was rechts liegt, an den rechten); die
-// Mitte zeigt in den unteren 32 Zeilen das Bild ohne HUD. false, wenn ein Textfenster ins HUD ragt.
+// Move each HUD box to the edge on its side of center. Use the frame without HUD for the bottom 32 rows of the
+// center. Return false if a text window overlaps the HUD.
 bool move_hud_to_edges(const HudImages& im, const WideLayout& layout, int scale, Image& out) {
     const std::vector<std::pair<int, int>> boxes = hud_boxes(im);
     if (text_window_in_hud(boxes)) return false;
@@ -136,8 +137,8 @@ bool move_hud_to_edges(const HudImages& im, const WideLayout& layout, int scale,
 
 }  // namespace
 
-// Das Bild der Mitte ohne HUD: BG3 aus (das HUD liegt auf BG3), die Figuren aus den eigenen Plätzen (ohne die
-// HUD-Figuren).
+// Render the center without HUD: turn off BG3 (which holds the HUD) and draw actors from their own slots without
+// HUD figures.
 Image center_without_hud(const PpuState& center, const WideActors& actors, std::uint8_t hidden_layers) {
     PpuState s = center;
     hide_layers(s, kBg3Layer);
@@ -147,7 +148,7 @@ Image center_without_hud(const PpuState& center, const WideActors& actors, std::
 
 namespace {
 
-// Die Streifen links und rechts der Mitte, je 256 Pixel breit, so viele, wie das Bild breit ist: strip(shift).
+// Draw as many 256-pixel strips on either side of center as the picture needs, using strip(shift).
 template <class Strip>
 void for_strips(const WideLayout& layout, Strip&& strip) {
     const int lefts = (layout.left + kSnesWidth - 1) / kSnesWidth,
@@ -168,7 +169,7 @@ void put_strips(const WideRequest& r, Image& out) {
     });
 }
 
-// Das Bild mit dem HUD an den Rändern; nullopt, solange ein Textfenster offen ist.
+// Frame with HUD at the edges, or nullopt while a text window is open.
 std::optional<Image> with_hud_at_edges(const WideRequest& r, const Image& wide) {
     const Image plain = center_without_hud(r.center, *r.actors, r.hidden_layers);
     PpuState s = r.center;
