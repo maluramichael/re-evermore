@@ -8,7 +8,7 @@
 namespace evermore {
 namespace {
 
-// Schutz gegen kaputte Zeiger, weit über dem längsten Text (477 Byte).
+// Guard against broken pointers, well above the longest text (477 bytes).
 constexpr std::size_t kExpandLimit = 0x50 * 64;
 
 // Glyphen ab 0xC0 (Schrift 0 bei $C4:0000): Akzente und Sonderzeichen in Glyphenreihenfolge.
@@ -42,9 +42,9 @@ TextPointer text_pointer(Bytes rom, int id) {
 
 std::vector<std::uint8_t> text_expand(Bytes rom, std::size_t src) {
     // $8CD147: Nibbles, im Byte zuerst das untere. 1-13 Folgetabelle[14*prev + n], 14 einmal Eintrag 0,
-    // 15 zweimal Eintrag 0 (mit neuem prev), 0 ein Literal: nach einem oberen Nibble das ganze nächste Byte
-    // (mit Prüfung auf 0), nach einem unteren das obere Nibble dieses Bytes und das untere des nächsten
-    // (ohne Prüfung auf 0). Jedes ausgegebene Byte wird das neue prev, prev beginnt bei 0.
+    // 15 repeats entry 0 twice (with a new prev), 0 is a literal: after a high nibble, the whole next byte
+    // (checking for 0); after a low nibble, the high nibble of this byte and the low nibble of the next
+    // (without checking for 0). Each output byte becomes the new prev; prev starts at 0.
     std::vector<std::uint8_t> out;
     unsigned prev = 0;
     const std::size_t table = follow_table(rom);

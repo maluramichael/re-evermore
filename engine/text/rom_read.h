@@ -1,7 +1,7 @@
 #pragma once
-// Geprüftes Lesen aus der kopflosen Europa-ROM, nur bei der Extraktion (Text, Schriften, Menüs). HiROM: der
-// Dateioffset einer SNES-Adresse ist adresse & 0x3FFFFF. Wirft std::runtime_error mit dem Offset im Text.
-// ponytail: zieht nach core/bytes.h um, sobald dort geprüfte Leser liegen (Aufräum-Agent, Runde 3).
+// Checked reads from the headerless Europe ROM, only during extraction (text, fonts, menus). HiROM: the
+// File offset of a SNES address is address & 0x3FFFFF. Throws std::runtime_error with the offset in the message.
+// TODO: move to core/bytes.h once checked readers are available there (cleanup agent, round 3).
 #include <cstdint>
 #include <cstdio>
 #include <stdexcept>
@@ -37,7 +37,7 @@ inline std::vector<std::uint8_t> rom_bytes(Bytes rom, std::size_t off, std::size
                                      rom.begin() + static_cast<std::ptrdiff_t>(off + n));
 }
 
-// Nullterminierte Zeichenkette; with_zero: die 0 gehört dazu (so erwartet der Setzer Texte).
+// Null-terminated string; with_zero: include the 0 (the renderer expects text this way).
 inline std::vector<std::uint8_t> rom_cstr(Bytes rom, std::size_t off, bool with_zero = false) {
     std::vector<std::uint8_t> out;
     for (std::size_t o = off; rom_u8(rom, o) != 0; ++o) out.push_back(rom[o]);
