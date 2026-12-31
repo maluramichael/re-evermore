@@ -9,15 +9,15 @@
 namespace evermore {
 namespace {
 
-// WRAM-Adressen des Feldzustands (Bank $7E, Versatz im Abzug).
+// WRAM addresses for field state (bank $7E, offsets in the dump).
 constexpr std::size_t kWramCameraX = 0x0059, kWramCameraY = 0x005B;
 constexpr std::size_t kWramAnimTimer = 0x5018, kWramAnimFrame = 0x4FE6, kWramAnimCount = 0x504A;
 constexpr std::size_t kWramObjectTarget = 0x1080, kWramObjectState = 0x10D0, kWramObjectTimer = 0x1120,
                       kWramObjectsActive = 0x0FB2;
-constexpr std::size_t kWramBank7F = 0x10000;  // $7F0000 im 128-KB-Abzug
+constexpr std::size_t kWramBank7F = 0x10000;  // $7F0000 in the 128-KB dump
 constexpr std::uint8_t kTimerIdle = 0xFF;
 
-// PPU-Multiplikation wie $211B/$211C/$2135: 16 Bit mit Vorzeichen mal 8 Bit mit Vorzeichen, Bits 8 bis 23.
+// PPU multiplication as at $211B/$211C/$2135: signed 16-bit times signed 8-bit, taking bits 8 to 23.
 std::uint16_t ppu_mul_high(std::uint16_t a, std::uint8_t b) {
     const std::int32_t p = static_cast<std::int16_t>(a) * static_cast<std::int8_t>(b);
     return static_cast<std::uint16_t>(p >> 8);
@@ -66,7 +66,7 @@ void Field::layer_positions() {
     layer_y = {cy, cy};
     const int mode = room_.header[8];
     if (mode != 2 && mode != 3) return;
-    // $909B7A (BG1) bzw. $909B93 (BG2) mit Parallaxe, die andere Ebene folgt der Kamera.
+    // $909B7A (BG1) or $909B93 (BG2) with parallax. The other layer follows the camera.
     const Parallax& p = parallax;
     const auto mx = static_cast<std::uint16_t>((cx - p.sub_x) * 16 + p.base);
     const auto my = static_cast<std::uint16_t>((cy - p.sub_y) * 16 + p.base);
@@ -76,8 +76,8 @@ void Field::layer_positions() {
 }
 
 int Field::tick_animation() {
-    // $90A1B9: Zeitzähler je Kanal herunter; läuft er unter 0, kommt das nächste Bild. Höchstens 10 Bildwechsel je
-    // Takt, danach zählen die übrigen Kanäle nur noch herunter ($90A278).
+    // $90A1B9: Decrement each channel's timer. When it drops below 0, advance to the next frame. At most 10 frame
+    // changes per tick. The remaining channels only decrement their timers ($90A278).
     int budget = kAnimChangesPerTick;
     for (std::size_t x = 0; x < anim.size(); ++x) {
         AnimState& st = anim[x];
@@ -150,7 +150,7 @@ void apply_cycle(const Field::CycleSlot& s, std::uint8_t a, std::uint8_t b,
 }
 
 void register_cycle(std::array<Field::CycleSlot, 32>& slots, std::uint8_t b0, std::int8_t speed, std::uint8_t length) {
-    // $90D532: Platz 2 * Zeile, bei Belegung der Nachbar darüber oder darunter.
+    // $90D532: Slot 2 * row. If occupied, use the adjacent slot above or below.
     const int place = ((b0 & 0x70) >> 4) * 2;
     register_cycle_at(slots, place, {static_cast<std::uint8_t>(place * 8 + (b0 & 0x0F)), 0, length, 0, speed});
 }
@@ -169,10 +169,10 @@ void register_cycle_at(std::array<Field::CycleSlot, 32>& slots, int place, Field
 
 void tick_cycles(std::array<Field::CycleSlot, 32>& slots, const std::array<std::uint16_t, 256>& palette,
                  std::array<std::uint16_t, 256>& colors) {
-    // $90D582: Plätze 31 bis 0 paarweise; ein Platz dreht seinen Farbabschnitt alle |speed| Takte um eins.
+    // $90D582: Slots 31 through 0 in pairs. A slot rotates its color range by one every |speed| ticks.
     for (int x = 30; x >= 0; x -= 2) {
         for (int j = 0; j < 2; ++j) {
-            // NOLINTNEXTLINE(bugprone-misplaced-widening-cast): höchstens 31.
+            // NOLINTNEXTLINE(bugprone-misplaced-widening-cast): At most 31.
             Field::CycleSlot& s = slots[static_cast<std::size_t>(x + j)];
             if (s.speed == 0 || --s.counter != 0) continue;
             s.counter = static_cast<std::uint8_t>(s.speed > 0 ? s.speed : -s.speed);
@@ -197,9 +197,9 @@ void Field::run_stamp(const std::function<bool()>& may_continue,
     if (stamp_object_ < 0) return;
     const ObjectStep& st =
         room_.objects[static_cast<std::size_t>(stamp_object_)].steps[static_cast<std::size_t>(stamp_step_)];
-    // $90A4AB geht das ganze Rechteck ab und fragt vor jeder Zelle das Budget, auch vor Zellen ohne Änderung.
+    // $90A4AB visits the entire rectangle and checks the budget before every cell, even unchanged cells.
     auto next = std::find_if(st.cells.begin(), st.cells.end(), [&](const ObjectStep::Cell& c) {
-        // Maße des Stempelrechtecks sind Bytes.
+        // The stamp rectangle's dimensions are bytes.
         // NOLINTBEGIN(bugprone-misplaced-widening-cast)
         return static_cast<std::size_t>(c.dy * st.width + c.dx) >= stamp_cell_;
     });
@@ -235,8 +235,8 @@ void Field::set_object(int index, int target, bool immediate) {
     }
     o.timer = immediate ? kTimerIdle : 0;
     if (!immediate) return;
-    // $90A3B1: alle Schritte sofort. Das Original schiebt dabei die Fenstergrenzen aus dem Bild, schreibt also nur
-    // das Raster; ein noch laufender Stempel wird vorher fertig gemacht (Bildwartezeiten nicht nachgebaut).
+    // $90A3B1: Apply all steps immediately. The original moves the window bounds offscreen so only the grid is
+    // written. It first finishes any stamp still in progress (frame waits are omitted).
     auto always = [] { return true; };
     run_stamp(always, nullptr);
     while (o.state != t) {
@@ -250,7 +250,7 @@ void Field::set_object(int index, int target, bool immediate) {
 }
 
 void Field::tick_objects() {
-    // $90A421: höchstens ein Objekt macht je Takt einen Schritt (das höchste, dessen Zähler abgelaufen ist).
+    // $90A421: At most one object takes a step per tick (the highest one whose timer has expired).
     const int n = static_cast<int>(objects.size());
     auto count_down = [&](int from) {
         for (int x = from; x >= 0; --x) {
@@ -265,7 +265,7 @@ void Field::tick_objects() {
         ObjectState& o = objects[static_cast<std::size_t>(x)];
         if (o.timer & 0x80) continue;
         ++objects_active_;
-        // NOLINTNEXTLINE(bugprone-inc-dec-in-conditions): && legt die Reihenfolge fest, das Herunterzählen ist Absicht.
+        // NOLINTNEXTLINE(bugprone-inc-dec-in-conditions): && controls evaluation order. The decrement is intentional.
         if (o.timer != 0 && --o.timer != 0) continue;
         const bool up = static_cast<std::int8_t>(o.state - o.target) < 0;
         if (up) {
@@ -275,7 +275,7 @@ void Field::tick_objects() {
         }
         const auto& steps = room_.objects[static_cast<std::size_t>(x)].steps;
         o.timer = o.state == o.target ? kTimerIdle : steps[o.state].delay;
-        count_down(up ? x - 1 : x);  // abwärts zählt das Original den neuen Zähler gleich einmal mit herunter
+        count_down(up ? x - 1 : x);  // On downward steps the original also decrements the new timer once.
         return;
     }
 }
@@ -310,7 +310,7 @@ void Field::restore_from_wram(evermore::span<const std::uint8_t> w) {
              static_cast<std::int8_t>(w[kCycleSpeed + x])};
         if (s.speed != 0) apply_cycle(s, s.a, s.b, palette, colors);
     }
-    // Ein Stempel, der beim Abzug noch läuft ($B0 != 0), wird nicht übernommen.
+    // A stamp still running at the time of the dump ($B0 != 0) is omitted.
     for (std::size_t x = 0; x < objects.size(); ++x)
         objects[x] = {w[kWramObjectState + x], w[kWramObjectTarget + x], w[kWramObjectTimer + x]};
     objects_active_ = w[kWramObjectsActive];

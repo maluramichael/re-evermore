@@ -6,8 +6,8 @@
 namespace evermore {
 namespace {
 
-// $8EE53B: ab dem zweiten Bild die Helligkeit 14 bis 1, dann Zwangsaustastung; danach ein Bild mit leerer
-// Anzeigeliste und im nächsten der Aufbau.
+// $8EE53B: From the second frame, brightness goes from 14 to 1, followed by forced blanking, one frame with an
+// empty display list, then setup in the next frame.
 constexpr int kLastStep = 15, kBlankStep = 16, kClearStep = 17, kBuildStep = 18;
 constexpr std::uint8_t kBlank = 0x8F;
 
