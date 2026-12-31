@@ -1,4 +1,6 @@
-// What the script of a fight does to a figure directly: damage ($92).
+// What the script of a fight does to a figure directly: damage ($92) and a push ($B9).
+#include <optional>
+
 #include "scene/actors.h"
 #include "scene/fight.h"
 
@@ -10,10 +12,11 @@ using namespace actors;
 
 namespace {
 
-constexpr std::uint16_t kState = w(ActorWord::State);
-constexpr std::uint16_t kStateNoScriptDamage = 0x1000;
+constexpr std::uint16_t kState = w(ActorWord::State), kX = w(ActorWord::X), kY = w(ActorWord::Y);
+constexpr std::uint16_t kStateNoScriptDamage = 0x1000, kStateNoScriptMove = 0x0008, kStateNoCollision = 0x0800;
 // Switches a script sets for its next $92; the command clears the one it uses.
 constexpr std::uint16_t kNoReaction = 0x23D5, kCountDefense = 0x23D7;
+constexpr std::uint16_t kPushed = 0x23E3;  // result of $B9: 1 the figure stands where it should, 0 it was held up
 
 }  // namespace
 
@@ -33,9 +36,31 @@ void ActorEngine::damage_figure(Vm& vm) {
     Fight(vm.mem, rom_, pass_.combat_rom()).hurt(e, damage);
 }
 
+// $8CE441: figure, dx, dy in pixels.
+void ActorEngine::push_figure(Vm& vm) {
+    const std::uint16_t e = vm.expr(), dx = vm.expr(), dy = vm.expr();
+    const auto push = [&] {
+        if (dx == 0 && dy == 0) return true;
+        const std::uint16_t state = vm.r16(e + kState);
+        if (state & kStateNoScriptMove) return false;
+        vm.w16(e + kState, u16(state & ~kStateNoCollision));  // stays off, also when the way is blocked
+        const std::uint16_t x = u16(vm.r16(e + kX) + dx), y = u16(vm.r16(e + kY) + dy);
+        const std::optional<std::uint16_t> level = pass_.free_level(vm.mem, grid ? grid() : CollisionGrid{}, {e, x, y});
+        if (!pass_.error().empty()) vm.fail("$B9: " + pass_.error());
+        if (!level) return false;
+        set_position(vm, e, *level, x, y);
+        return true;
+    };
+    vm.w16(kPushed, push() ? 1 : 0);
+}
+
 void install_fight_ops(Vm& vm, ActorEngine& engine) {
     vm.set_op(0x92, [&engine](Vm& v) {
         engine.damage_figure(v);
+        return true;
+    });
+    vm.set_op(0xB9, [&engine](Vm& v) {
+        engine.push_figure(v);
         return true;
     });
 }

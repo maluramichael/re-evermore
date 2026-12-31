@@ -101,6 +101,8 @@ struct MoveContext {
 // $8FAD02: Schritt um distance in Richtung facing mit Anstoßen, Ausweichen an Kanten und Zellwirkungen (Bit 13).
 // Kommt die Figur an eine neue Stelle, setzt move Lage, Ebene und die Zellfelder ($8FC279) und gibt true zurück.
 bool move(Mover& m, int distance, int facing, const MoveContext& ctx);
+// $8FAEF9: may the figure stand at (x, y)? level is the level there afterwards.
+bool try_at(const Mover& m, int x, int y, std::uint16_t& level, const MoveContext& ctx);
 // $8FC279 ohne Schritt: Ebene und Lage übernehmen, Zellfelder neu.
 void place(Mover& m, int x, int y, std::uint16_t level, const CollisionGrid& grid);
 

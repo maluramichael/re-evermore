@@ -168,6 +168,13 @@ public:
     // $9080D2 außerhalb des Durchlaufs (z. B. nach $9080CE): ein Animationstakt der Figur address auf wram. Ein Takt
     // ohne Nachbau wird verworfen und zählt unsupported().
     void animate(evermore::span<std::uint8_t> wram, const CollisionGrid& grid, std::uint16_t address);
+    // $8FAEF9 outside of the pass: the level the figure would have at the spot, nothing when a wall, the edge of
+    // the map or another figure is in the way.
+    struct Spot {
+        std::uint16_t figure = 0, x = 0, y = 0;
+    };
+    std::optional<std::uint16_t> free_level(evermore::span<std::uint8_t> wram, const CollisionGrid& grid,
+                                            const Spot& spot);
     // Paletten, um die Animationstakte des letzten Durchlaufs gebeten haben ($4B, für $90CD7F; $49 und $4A mit fester
     // Zeile, $90CE9B und $90CEB5), in ihrer Reihenfolge.
     struct PaletteRequest {
@@ -252,6 +259,8 @@ private:
     bool find_trigger(std::uint32_t list, int bytes, int x, int y, std::uint16_t& script) const;
     void run(ActorBlock& b);
     void do_move(ActorBlock& b, int distance, int facing);
+    Mover mover(const ActorBlock& b) const;
+    MoveContext move_context(const ActorBlock& self);  // self has to live as long as the result
     bool actor_free(const ActorBlock& self, int x, int y, std::uint16_t level);
     std::uint16_t rng(bool carry_in, bool& carry_out);
     void follow_camera();

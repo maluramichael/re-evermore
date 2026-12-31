@@ -45,24 +45,6 @@ bool in_bounds(int x, int y, const MoveBounds& b) {
            cmp_negative(x, b.x_max);
 }
 
-// $8FAEF9: darf die Figur nach (x, y)? level ist danach die Ebene am Ziel.
-bool try_at(const Mover& m, int x, int y, std::uint16_t& level, const MoveContext& ctx) {
-    level = m.level;
-    if (m.state & kStateNoCollision) {
-        level_from_cell(ctx.grid.attribute_at(x, y), level);
-        return true;
-    }
-    if (m.state & kStateBoundsOnly) {
-        if (!in_bounds(x, y, ctx.bounds)) return false;
-        level_from_cell(ctx.grid.attribute_at(x, y), level);
-        return true;
-    }
-    if (!level_allows(ctx.grid.attribute_at(x, y), level)) return false;
-    if (!shape_free(x, y, level, m.kind, ctx)) return false;
-    if (m.state & kStateNoActors) return true;
-    return !ctx.actor_free || ctx.actor_free(x, y, level);
-}
-
 // Vorzeichen eines Schritts ($8FAE9B: XBA/ORA/DEC/BMI mit TDC für 0 bei positivem Wert und Direktseite 0).
 int sign(int v) {
     return v > 0 ? 1 : (v < 0 ? -1 : 0);
@@ -114,6 +96,23 @@ bool step_or_slide(Try& t, int dx, int dy, int distance) {
 }
 
 }  // namespace
+
+bool try_at(const Mover& m, int x, int y, std::uint16_t& level, const MoveContext& ctx) {
+    level = m.level;
+    if (m.state & kStateNoCollision) {
+        level_from_cell(ctx.grid.attribute_at(x, y), level);
+        return true;
+    }
+    if (m.state & kStateBoundsOnly) {
+        if (!in_bounds(x, y, ctx.bounds)) return false;
+        level_from_cell(ctx.grid.attribute_at(x, y), level);
+        return true;
+    }
+    if (!level_allows(ctx.grid.attribute_at(x, y), level)) return false;
+    if (!shape_free(x, y, level, m.kind, ctx)) return false;
+    if (m.state & kStateNoActors) return true;
+    return !ctx.actor_free || ctx.actor_free(x, y, level);
+}
 
 std::uint16_t cell_level(std::uint16_t attr) {  // $8FA8EC
     const std::uint16_t level = attr & kAttrLevel;

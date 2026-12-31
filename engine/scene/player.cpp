@@ -600,7 +600,7 @@ void FieldActors::stop(ActorBlock& b) {
     if (b.get(ActorWord::CellAttr) & kAttrRamp) do_move(b, 0, b.get(ActorWord::Facing));
 }
 
-void FieldActors::do_move(ActorBlock& b, int distance, int facing) {
+Mover FieldActors::mover(const ActorBlock& b) const {
     Mover m;
     m.kind = kind_of(current_);
     m.state = b.get(ActorWord::State);
@@ -613,11 +613,32 @@ void FieldActors::do_move(ActorBlock& b, int distance, int facing) {
     m.cell_attr = b.get(ActorWord::CellAttr);
     m.cell_pos = b.get(ActorWord::CellPos);
     m.max_step = b.get(ActorWord::MaxStep);
-    const ActorBlock self = b;
+    return m;
+}
+
+MoveContext FieldActors::move_context(const ActorBlock& self) {
     const MoveBounds bounds{r16(kWramBounds), r16(kWramBounds + 2), r16(kWramBounds + 4), r16(kWramBounds + 6)};
-    const MoveContext ctx{*grid_, tables_, bounds,
-                          [&](int x, int y, std::uint16_t level) { return actor_free(self, x, y, level); }};
-    const bool moved = move(m, distance, facing, ctx);
+    return {*grid_, tables_, bounds,
+            [this, &self](int x, int y, std::uint16_t level) { return actor_free(self, x, y, level); }};
+}
+
+std::optional<std::uint16_t> FieldActors::free_level(evermore::span<std::uint8_t> wram, const CollisionGrid& grid,
+                                                     const Spot& spot) {
+    if (!attach(wram, grid)) return std::nullopt;
+    current_ = spot.figure;
+    const ActorBlock self = load(spot.figure);
+    std::uint16_t level = 0;
+    const bool free = try_at(mover(self), spot.x, spot.y, level, move_context(self));
+    grid_ = nullptr;
+    wram_ = {};
+    if (!free) return std::nullopt;
+    return level;
+}
+
+void FieldActors::do_move(ActorBlock& b, int distance, int facing) {
+    Mover m = mover(b);
+    const ActorBlock self = b;
+    const bool moved = move(m, distance, facing, move_context(self));
     b.set(ActorWord::Flags, m.flags);
     if (!moved) return;
     b.set(ActorWord::Level, m.level);

@@ -761,6 +761,39 @@ EVERMORE_TEST(script_damage) {
     check(vm.r16(kNoReaction) == 0 && vm.r16(kCountDefense) == 1, "$23D5 is used up all the same, $23D7 not");
 }
 
+// $B9: a push with the collision test, the result is in $23E3.
+EVERMORE_TEST(script_push) {
+    FigureWorld world;
+    world.stamps.push_back(Stamp{0, 0, 0x0020});                                            // another level
+    world.cells[2 * 4 + 3] = 40;                                                            // cell (3, 2)
+    world.rom.put(0x938000, {0xB9, 0x84, 0xE5, 0x3D, 0x82, 0x04, 0x84, 0xFE, 0xFF, 0x00});  // 4, -2
+    world.rom.put(0x938100, {0xB9, 0x84, 0xE5, 0x3D, 0x82, 0x18, 0xB0, 0x00});              // 24, 0
+    world.rom.put(0x938200, {0xB9, 0x84, 0xE5, 0x3D, 0xB0, 0xB0, 0x00});                    // 0, 0
+    Vm vm(world.rom.bytes);
+    ActorEngine engine(world.rom.bytes);
+    world.attach(engine, vm);
+    const std::uint16_t f = engine.create(vm, 0xC000, 24, 40);
+    install_actor_ops(vm, engine);
+    vm.w16(kMoveBounds + 4u, 64);
+    vm.w16(kMoveBounds + 6u, 64);
+    const auto field = [&](ActorWord word) { return vm.r16(f + w(word)); };
+    const auto run = [&](std::uint32_t script, std::uint16_t result, int x, int y, const std::string& what) {
+        vm.w16(0x23E3, 0x5555);
+        vm.spawn(script);
+        vm.tick();
+        check(vm.error.empty(), "no error: " + vm.error);
+        check(vm.r16(0x23E3) == result && field(ActorWord::X) == x && field(ActorWord::Y) == y, what);
+    };
+    constexpr std::uint16_t kNoCollision = 0x0800, kFixed = 0x0008;
+    vm.w16(f + w(ActorWord::State), field(ActorWord::State) | kNoCollision);
+    run(0, 1, 28, 38, "free: the figure moves");
+    check((field(ActorWord::State) & kNoCollision) == 0, "+$10 bit 11 is off, the push asks for collisions");
+    run(0x100, 0, 28, 38, "blocked by another level: it stays");
+    vm.w16(f + w(ActorWord::State), field(ActorWord::State) | kFixed);
+    run(0, 0, 28, 38, "+$10 bit 3: scripts do not move it");
+    run(0x200, 1, 28, 38, "no way at all is always free");
+}
+
 // The shop list ($88, $89): item bytes from the table $8CE712 at $0B97 with $FF behind, price words at $0BC7, one kind
 // bit per item in $0E6E.
 EVERMORE_TEST(script_shop_list) {

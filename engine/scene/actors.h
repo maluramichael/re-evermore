@@ -163,8 +163,9 @@ public:
     // $8FB28F: Figur weg. Mit Haltern (+$3E) verlässt sie nur die Zeichenkette. Nach ?DEALLOC $9B ($8CE134, Halter
     // herunter) und wenn ein besiegtes Monster seine Todesanimation beendet.
     void release(script::Vm& vm, std::uint16_t e);
-    // The script command $92 with its operands (actors_fight.cpp).
+    // The script commands $92 and $B9 with their operands (actors_fight.cpp).
     void damage_figure(script::Vm& vm);
+    void push_figure(script::Vm& vm);
     // Farbblende $97 für die OBJ-Farben: Ergebnis nach $7E65F1 und in die CGRAM-Aufträge.
     void color_fade(script::Vm& vm, const script::ScriptHost::ColorFade& f);
 
@@ -260,13 +261,13 @@ private:
 std::vector<Actor> parked_actors(evermore::span<const std::uint8_t> wram, const SpriteRom& rom);
 
 // Skriptbefehle der Figuren an der Engine: $20, $2A, $2B, $3F, $42, $43, $6C-$6F, $73-$77, $78, $92, $9B,
-// $9C, $9D, $A9, $BA, $C0 und WAIT_DEST auf eine Figur. engine muss länger leben als die Handler.
+// $9C, $9D, $A9, $B9, $BA, $C0 und WAIT_DEST auf eine Figur. engine muss länger leben als die Handler.
 void install_actor_ops(script::Vm& vm, ActorEngine& engine);
 // Davon die Laufbefehle $6C-$6F, $73, $9D ($8CDE11-$8CDEAD) und WAIT_DEST auf eine Figur (actors_walk.cpp).
 void install_walk_ops(script::Vm& vm, ActorEngine& engine);
 // Anhalten, Freigeben und Zudrehen von Figuren (scene/actors_hold.cpp).
 void install_hold_ops(script::Vm& vm, ActorEngine& engine);
-// Damage (scene/actors_fight.cpp).
+// Damage and push (scene/actors_fight.cpp).
 void install_fight_ops(script::Vm& vm, ActorEngine& engine);
 // Die Freigabe von $2B ($8FCCE2) außerhalb eines Skripts.
 void release_figure(script::Vm& vm, ActorEngine& engine, std::uint16_t entity);
