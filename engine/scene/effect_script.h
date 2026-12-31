@@ -8,8 +8,8 @@
 // A second list of eight longer slots ($7E3564, $76 bytes each) runs after it, for the formulas with a ball that flies
 // to the target (scene/effect_ball, scene/formula).
 //
-// Built are the commands of the items in item_use and of the formula Flash. A command without a counterpart ends its
-// slot and is reported.
+// Built are the commands of the items in item_use, of the formula Flash and of the spells in scene/script_spell. A
+// command without a counterpart ends its slot and is reported.
 #include <cstdint>
 #include <optional>
 #include <string>
@@ -53,6 +53,9 @@ struct SpellEffect {
     std::uint16_t script = 0, caster = 0, strength = 0;
 };
 void start_spell_effects(script::Vm& vm, const SpellEffect& spell, const std::vector<std::uint16_t>& targets);
+// $8CD583: the script in a slot of the first list that all targets share, at most eight. The caller has checked that
+// there is a free slot.
+void start_shared_effect(script::Vm& vm, const SpellEffect& spell, const std::vector<std::uint16_t>& targets);
 
 // What one pass of the effects asks of the scene.
 struct EffectScriptTick {

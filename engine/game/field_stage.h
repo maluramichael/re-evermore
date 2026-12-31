@@ -39,8 +39,10 @@ public:
     FieldStage(const Room& room, const Start& start);
     // Einstieg aus einem Orakel-Abzug (wie tests/test_field.cpp): ohne laufendes Skript als Spiel, sonst als
     // Kartenansicht, deren Bild (Register, BG3, Figuren) wie in base bleibt. data muss länger leben als die Szene.
+    // go_on: a game also while scripts run (a boss fight). They go on from their slots, so the state must be one where
+    // they only wait, with no text or ring open.
     FieldStage(const GameData& data, const Room& room, int frame, evermore::span<const std::uint8_t> wram,
-               const PpuState& base);
+               const PpuState& base, bool go_on = false);
     // Übernahme nach einem Skript im Spieltakt (Ende des Vorspanns): Spielzustand (Speicher der VM), Karte und
     // Ausgabe aus carry; ohne Karte darin wie aus einem Abzug gelesen. nullptr, wenn der Zustand nicht lesbar ist
     // (Figurenkette kaputt); im Spieltakt wird nicht geworfen.

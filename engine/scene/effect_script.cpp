@@ -43,6 +43,7 @@ constexpr std::uint32_t kItemModes = 0xC500EA, kItemScripts = 0xC500F8, kItemAmo
 constexpr std::uint8_t kDark = 5;  // at this brightness and below nothing is waited for any more
 constexpr std::uint16_t kRingBlocked = 0x0001;
 constexpr std::uint16_t kHeld = 0x1000, kUntouchable = 0x0100, kBusy = 0x0100;  // +$10, +$14, +$16
+constexpr std::uint16_t kThrowsBack = 0x0010;                                   // +$14
 constexpr std::uint16_t kHealColor = 0x7E80, kMostHealed = 999, kBiscuitHp = 100;
 constexpr std::uint16_t kStrongerHealing = 0x2262, kStrongerBit = 0x0008;
 constexpr std::uint16_t kStatusFlags = 0x9A, kStatusSlots = 0x46;
@@ -154,6 +155,7 @@ private:
     bool play_animation();
     bool start_ball();
     bool fly_ball();
+    void throw_back();
     bool strike();
     bool wait();
     bool heal();
@@ -338,8 +340,8 @@ std::optional<bool> SlotRun::spell_command(std::uint16_t code) {
                 next(4);
             return true;
         }
-        case 0x52:  // $919C3E: figures can throw a spell back, but not one of the boy
-            if (get(kCaster) != script::kBoyEntity) return std::nullopt;
+        case 0x52:
+            throw_back();
             next(0);
             return true;
         case 0x5C:
@@ -385,6 +387,24 @@ bool SlotRun::fly_ball() {
     }
     animate();
     return false;
+}
+
+// $919C3E: the caster takes the place of every target that throws the spell back; if that makes two, the caster is the
+// only target. Nobody throws a spell of the boy back.
+void SlotRun::throw_back() {
+    const std::uint16_t caster = get(kCaster);
+    if (caster == script::kBoyEntity) return;
+    int thrown = 0;
+    for (std::uint16_t at = kList; at < kListEnd && get(at) != 0; at = u16(at + 2)) {
+        const std::uint16_t figure = get(at);
+        if (!(vm_.r16(u16(figure + w(ActorWord::Flags14))) & kThrowsBack)) continue;
+        change(figure, ActorWord::State, kHeld, 0);
+        set(at, caster);
+        ++thrown;
+    }
+    if (thrown != 2) return;
+    set(kList, caster);
+    set(kList + 2, 0);
 }
 
 // $919C86
@@ -616,16 +636,16 @@ std::uint16_t first_free(Bytes wram, const SlotRange& slots) {
     return 0;
 }
 
-struct EffectStart {
-    std::uint16_t script, caster, target, amount;  // script: byte offset in the script table
-};
-
-void start_effect(Vm& vm, std::uint16_t slot, const EffectStart& start) {
-    vm.w16(u16(slot + kList), start.target);
-    vm.w16(u16(slot + kList + 2), 0);
-    vm.w16(u16(slot + kAmount), start.amount);
-    vm.w16(u16(slot + kCaster), start.caster);
-    const std::uint16_t script = vm.rom16(kScripts + start.script);
+void start_effect(Vm& vm, std::uint16_t slot, const SpellEffect& spell, const std::vector<std::uint16_t>& targets) {
+    std::uint16_t end = u16(slot + kList);
+    for (const std::uint16_t target : targets) {
+        vm.w16(end, target);
+        end = u16(end + 2);
+    }
+    vm.w16(end, 0);
+    vm.w16(u16(slot + kAmount), spell.strength);
+    vm.w16(u16(slot + kCaster), spell.caster);
+    const std::uint16_t script = vm.rom16(kScripts + spell.script);
     vm.w16(u16(slot + kScript), script);
     vm.w16(u16(slot + kCursor), script);
 }
@@ -659,7 +679,7 @@ void start_spell_effects(Vm& vm, const SpellEffect& spell, const std::vector<std
     std::uint16_t end = u16(first + kList);
     for (const std::uint16_t target : targets) {
         if (const std::uint16_t slot = free_spell_slot(vm.mem); slot != 0) {
-            start_effect(vm, slot, {spell.script, spell.caster, target, spell.strength});
+            start_effect(vm, slot, spell, {target});
             if (slot == first) end = u16(end + 2);
         } else if (end < first + kListEnd - 2) {
             vm.w16(end, target);
@@ -669,11 +689,15 @@ void start_spell_effects(Vm& vm, const SpellEffect& spell, const std::vector<std
     }
 }
 
+void start_shared_effect(Vm& vm, const SpellEffect& spell, const std::vector<std::uint16_t>& targets) {
+    start_effect(vm, free_effect_slot(vm.mem), spell, targets);
+}
+
 void start_item_effect(Vm& vm, const ItemUse& use, std::uint16_t caster, std::uint16_t target) {
     const std::uint16_t slot = free_effect_slot(vm.mem);
     if (slot == 0) return;
     --vm.mem[menu::kItemCounts + use.item];
-    start_effect(vm, slot, {use.script, caster, target, use.amount});
+    start_effect(vm, slot, {use.script, caster, use.amount}, {target});
 }
 
 EffectScriptTick tick_effect_scripts(Vm& vm, ActorEngine& actors) {

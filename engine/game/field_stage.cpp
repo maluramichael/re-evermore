@@ -32,8 +32,11 @@ static_assert(kFastScrollSpeed <= kCellPixels);
 // (in allen Prüfpunkten des Vorspanns läuft ein Skript, ab 72-erste-spielbare-karte keins).
 constexpr std::size_t kWramControlled = 0x0F44;
 
+bool has_player(evermore::span<const std::uint8_t> wram) {
+    return read_u16(wram, kWramControlled) != 0;
+}
 bool player_has_control(evermore::span<const std::uint8_t> wram) {
-    return read_u16(wram, kWramControlled) != 0 && read_u16(wram, script::kList) == 0;
+    return has_player(wram) && read_u16(wram, script::kList) == 0;
 }
 
 Field restored_field(const Room& room, evermore::span<const std::uint8_t> wram) {
@@ -68,11 +71,11 @@ FieldStage::FieldStage(const Room& room, const Start& start) : frame_(start.firs
 }
 
 FieldStage::FieldStage(const GameData& data, const Room& room, int frame, evermore::span<const std::uint8_t> wram,
-                       const PpuState& base)
+                       const PpuState& base, bool go_on)
     : frame_(frame) {
     start_.first_frame = frame;
     start_.song = start_.inherited_song = wram[ScriptMap::kSong];
-    if (player_has_control(wram)) {
+    if (go_on ? has_player(wram) : player_has_control(wram)) {
         start_play(std::make_shared<const Entry>(Entry{&data,
                                                        {wram.begin(), wram.end()},
                                                        from_dump(data, room, wram, base),

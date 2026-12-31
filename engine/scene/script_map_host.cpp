@@ -7,6 +7,7 @@
 #include "core/format.h"
 #include "scene/color_cycles.h"
 #include "scene/script_map.h"
+#include "scene/script_spell.h"
 #include "script/ops.h"
 
 namespace evermore {
@@ -163,7 +164,8 @@ void ScriptMap::cycle_colors(const ColorCycle& c) {
 }
 
 void ScriptMap::cast_spell(const SpellCast& c) {
-    // No spell of a script is built yet, the script goes on without it.
+    if (cast_script_spell(vm_, c)) return;
+    // The script goes on without a spell that is not built.
     actors().note(evermore::format("spell ${:02X} cast by a script ($8CD4B8)", c.spell));
 }
 

@@ -141,7 +141,7 @@ public:
              evermore::span<const std::uint8_t> wram, const PpuState& base)
         : rec_(rec),
           pokes_(std::move(pokes)),
-          stage_(std::make_unique<game::FieldStage>(data, *data.room(map), entry, wram, base)) {
+          stage_(std::make_unique<game::FieldStage>(data, *data.room(map), entry, wram, base, true)) {
         stage_->set_pass_seam([this](script::Vm& vm) { before_figures(vm); },
                               [this](evermore::span<const std::uint8_t> w, int done) { return searches(w, done); });
     }
@@ -195,6 +195,9 @@ private:
         }
         const auto started = rec_.first.find(now);
         if (started == rec_.first.end()) return;
+        // The engine has no lost frames, so its count of the NMIs falls behind the one of the original.
+        if (const auto* memory = rec_.frames.at(started->second))
+            vm.w16(script::kNmiCount, peek_u16(*memory, script::kNmiCount));
         const auto done = [&](const Poke& p) {
             if (started->second <= p.frame) return false;
             const auto at = static_cast<std::uint32_t>(p.at);

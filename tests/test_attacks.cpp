@@ -16,6 +16,8 @@
 // on screen are compared as well, and the picture where the recording has one (shot_<frame>.rgb).
 // From there comes the cast of Flash too (run-flash): the keys of the ring frame by frame, then the cast with the slots
 // of the effect scripts and the colors.
+// Acid Rain, the spell Thraxx casts, comes from EVERMORE_THRAXX, else <rom folder>/../fight/thraxx
+// (docs/slice/thraxx.md). The scripts of that fight never stop, so the run goes on from their slots.
 // EVERMORE_ATTACKS_SHOTS=<folder> saves the engine's picture of every pass.
 #include <algorithm>
 #include <array>
@@ -55,14 +57,18 @@ constexpr int kJungle = 56, kEntry = 27340;
 constexpr int kTarPits = 103, kTarPitsEntry = 65649;
 constexpr std::uint16_t kBoy = script::kBoyEntity, kDog = script::kDogEntity;
 constexpr int kFlashEntry = 68901;
+constexpr int kThraxxMap = 24, kRainEntry = 79855, kRainOver = 80240;
 constexpr std::uint16_t kPlant = 0x41C7, kFlyerA = 0x40AB, kFlyerB = 0x3E73, kTarSkull = 0x3DE5;
-constexpr std::uint16_t kFlashedSkull = 0x41C7;
+constexpr std::uint16_t kFlashedSkull = 0x41C7, kThraxx = 0x3F01;
 constexpr std::size_t kChain = 0x3DDF, kNext = 0x5E, kHp = 0x2A, kState = 0x78, kFigureBytes = 0x8E;
 // +$84: Sortierschlüssel der Anzeigeliste ($8FC708), gehört der Ausgabe (docs/plan.md, S10).
 constexpr std::size_t kSortKey = 0x84;
 constexpr std::uint16_t kAttacking = 7;  // +$78
 // Erfahrung ($0A49, 32 Bit) und Geld ($0AC6).
 constexpr std::array<std::size_t, 3> kRewards = {0x0A49, 0x0A4B, 0x0AC6};
+// The two rows of the message window (BG3 row $14) in the picture, 256 pixels wide.
+constexpr int kTextFrom = 160 * 256, kTextPixels = 16 * 256;
+constexpr std::uint32_t kBlack = 0xFF000000u;
 constexpr std::size_t kEffectSlots = 0x3364, kEffectSlotsEnd = 0x3914;  // both lists of scene/effect_script
 
 // Where a recording lies and the state it starts from.
@@ -75,6 +81,10 @@ struct Source {
     // depends on the entry the ring stood on before the checkpoint, which the engine cannot know: then the numbers of
     // the tiles are left out, the pictures show that the right ones are in the slots.
     bool same_tile_slots = true;
+    int last = 0;  // the frame to stop at, 0: the end of the recording
+    // Colors and picture are compared after this frame: at the entry the original may have some on the way to the PPU
+    // that its WRAM does not show.
+    int first_picture = 0;
 };
 
 struct Attacker {
@@ -121,6 +131,14 @@ Source flash(const std::string& rom_dir) {
     return from;
 }
 
+Source thraxx_rain(const std::string& rom_dir) {
+    const auto dir = test::dump_dir(rom_dir, "EVERMORE_THRAXX", std::filesystem::path("fight") / "thraxx");
+    Source from{dir / "run-fight", dir / "oracle" / "210-thraxx-rain", kThraxxMap, kRainEntry, true, {}};
+    from.last = kRainOver;
+    from.first_picture = kRainEntry + 1;
+    return from;
+}
+
 std::vector<std::uint16_t> chain(Bytes wram) {
     std::vector<std::uint16_t> out;
     for (std::uint16_t e = peek_u16(wram, kChain); e != 0 && out.size() < 40; e = peek_u16(wram, e + kNext))
@@ -151,7 +169,7 @@ class Compare {
 public:
     Compare(const Case& c, const Source& from)
         : case_(c), from_(from), sprites_(recorded_sprites(from.recording / "oam.bin")) {}
-    void add(const test::ProbeRun& run) {
+    void add(const test::ProbeRun& run, const test::Recording& rec) {
         const auto* want = run.want();
         if (!want) {
             ++missing_;
@@ -175,13 +193,31 @@ public:
             for (std::size_t at = segments::kSlotFirst; at < segments::kSlotEnd; at += 2)
                 note(evermore::format("slot ${:04X}", at), run, peek_u16(got, at), peek_u16(*want, at));
         if (!sprites_.empty()) note("sprites that differ", run, sprites_that_differ(run), 0);
-        std::vector<std::uint8_t> shot;
-        if (test::read_file(from_.recording / evermore::format("shot_{}.rgb", run.frame()), shot))
-            note("pixels that differ", run, test::pixels_that_differ(render(run.stage().ppu()), shot), 0);
+        if (run.frame() > from_.first_picture) add_pixels(run, rec.first.at(run.tick()));
         if (const char* folder = std::getenv("EVERMORE_ATTACKS_SHOTS"))
             save_png(render(run.stage().ppu()),
                      (std::filesystem::path(folder) / evermore::format("{}.png", run.frame())).wstring());
         events(*want);
+    }
+    // A pass has a frame more when a message opens or closes, in the engine too: its first step is the first frame of
+    // the pass, the second step the next one. The engine has no lost frames, there the first one counts. After a ring
+    // the picture is the one of the last frame.
+    void add_pixels(const test::ProbeRun& run, int first) {
+        step_ = run.tick() == tick_ ? step_ + 1 : 0;
+        tick_ = run.tick();
+        Image picture = render(run.stage().ppu());
+        // The original still sets the text in the frame a message opens: its rows count from the next frame on.
+        const bool text_half_set = step_ != 0;
+        if (text_half_set) std::fill_n(picture.pixels.begin() + kTextFrom, kTextPixels, kBlack);
+        int fewest = -1;
+        for (const int frame : {std::min(first + step_, run.frame()), run.frame()}) {
+            std::vector<std::uint8_t> shot;
+            if (!test::read_file(from_.recording / evermore::format("shot_{}.rgb", frame), shot)) continue;
+            if (text_half_set) std::fill_n(shot.begin() + 3 * kTextFrom, 3 * kTextPixels, std::uint8_t{0});
+            const int differ = test::pixels_that_differ(picture, shot);
+            if (fewest < 0 || differ < fewest) fewest = differ;
+        }
+        if (fewest >= 0) note("pixels that differ", run, static_cast<unsigned>(fewest), 0);
     }
     // The colors in a frame of the pass. In a pass that took the original two frames, the second one already has the
     // colors of the next pass.
@@ -191,7 +227,7 @@ public:
             const auto it = rec.cgram.find(frame);
             if (it != rec.cgram.end()) fewest = std::min(fewest, colors_that_differ(run.stage().ppu(), it->second));
         }
-        note("colors that differ", run, fewest, 0);
+        if (run.frame() > from_.first_picture) note("colors that differ", run, fewest, 0);
     }
     // Angriffe und Treffer, wie sie im Mitschnitt stehen.
     void events(const std::vector<std::uint8_t>& want) {
@@ -283,6 +319,8 @@ private:
     std::map<std::uint16_t, std::pair<std::uint16_t, std::uint16_t>> seen_;  // Figur -> +$78, KP
     std::map<std::uint16_t, int> attacks_;
     int passes_ = 0, missing_ = 0, hits_ = 0;
+    int step_ = 0;  // of the pass tick_
+    std::uint16_t tick_ = 0;
 };
 
 // Klänge $04 des Mitschnitts nach dem Einstieg bis Bild last, in ihrer Reihenfolge.
@@ -343,14 +381,14 @@ void run_case(const std::string& rom_dir, const Case& c, const Source& from) {
     Compare compare(c, from);
     std::vector<int> sounds;
     std::size_t heard = run.stage().sounds().size();
-    const std::uint16_t end = rec.tick_of.rbegin()->second;
+    const std::uint16_t end = from.last != 0 ? rec.tick_of.at(from.last) : rec.tick_of.rbegin()->second;
     // Der letzte Durchlauf des Mitschnitts kann unvollständig sein.
     while (run.tick() + 1 < end) {
         if (!step_pass(run, rec)) return check(false, c.name + ": the ring never closes");
         const evermore::span<const SoundCommand> all = run.stage().sounds();
         for (; heard < all.size(); ++heard)
             if (all[heard].cmd == 0x04) sounds.push_back(all[heard].p0);
-        compare.add(run);
+        compare.add(run, rec);
         compare.add_colors(run, rec);
         if (!run.stage().report().halt.empty()) break;
     }
@@ -407,6 +445,12 @@ EVERMORE_TEST_DATA(attacks_of_tar_skull_match_recording) {
 // the flicker.
 EVERMORE_TEST_DATA(attacks_flash_cast_matches_recording) {
     run_case(rom_dir, {"Flash", {}, 402, {{"tar skull", {kFlashedSkull}, 0}}, 1}, flash(rom_dir));
+}
+
+// Thraxx casts Acid Rain on boy and dog (docs/slice/thraxx.md, "Acid Rain"): from shortly before the cast until the
+// damage numbers are gone.
+EVERMORE_TEST_DATA(attacks_acid_rain_cast_matches_recording) {
+    run_case(rom_dir, {"Acid Rain", {}, 383, {{"Thraxx", {kThraxx}, 0}}, 2}, thraxx_rain(rom_dir));
 }
 
 namespace {
