@@ -725,6 +725,11 @@ void install_spawn_ops(Vm& vm, ActorEngine* a) {
         a->release(v, e);
         return true;
     });
+    vm.set_op(0x9C, [](Vm& v) {  // $8CE142: one hold less, the figure stays even without any
+        const std::uint16_t e = v.expr();
+        v.w16(e + kRefs, u16(v.r16(e + kRefs) - 1));
+        return true;
+    });
     vm.set_op(0xB5, [a](Vm& v) {  // Blitz ($8CEC1C)
         a->spawn_bolt(v);
         return true;

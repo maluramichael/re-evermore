@@ -685,6 +685,32 @@ EVERMORE_TEST(script_figure_ops) {
     check(vm.r16(kVarsA) == 1, "danach geht es hinter beiden Wörtern weiter");
 }
 
+// $9B and $9C take one hold off a figure; only $9B frees it when none is left.
+EVERMORE_TEST(script_drop_hold) {
+    FigureWorld world;
+    world.rom.put(0x938000, {0x9C, 0x84, 0xE5, 0x3D, 0x00});
+    world.rom.put(0x938100, {0x9B, 0x84, 0xE5, 0x3D, 0x00});
+    Vm vm(world.rom.bytes);
+    ActorEngine engine(world.rom.bytes);
+    world.attach(engine, vm);
+    const std::uint16_t f = engine.create(vm, 0xC000, 24, 40);
+    install_actor_ops(vm, engine);
+    vm.w16(f + w(ActorWord::Refs), 2);
+    const std::uint16_t free = vm.r16(actors::kFree);
+    for (const std::uint16_t left : {std::uint16_t{1}, std::uint16_t{0}}) {
+        vm.spawn(0);
+        vm.tick();
+        check(vm.error.empty(), "no error: " + vm.error);
+        check(vm.r16(f + w(ActorWord::Refs)) == left, "one hold less");
+        check(vm.r16(actors::kChain) == f && vm.r16(actors::kFree) == free, "the figure stays");
+    }
+    vm.w16(f + w(ActorWord::Refs), 1);
+    vm.spawn(0x100);
+    vm.tick();
+    check(vm.error.empty() && vm.r16(actors::kChain) != f && vm.r16(actors::kWaiting) == 0,
+          "$9B frees it with the last hold");
+}
+
 // The shop list ($88, $89): item bytes from the table $8CE712 at $0B97 with $FF behind, price words at $0BC7, one kind
 // bit per item in $0E6E.
 EVERMORE_TEST(script_shop_list) {
