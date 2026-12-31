@@ -42,7 +42,7 @@ constexpr std::uint16_t kFlagsLoop = 0x0300;                                  //
 constexpr std::uint16_t kHitScript = 0x0100, kDeathScript = 0x0200;           // +$68
 constexpr std::uint16_t kStoryDefeat = 0x17B2;  // +$66: Todesskript des Jungen im Hinterhalt auf Karte 92
 // Belohnung: Erfahrung (32 Bit) und Stufe je Satz, nächste Stufe und HP im Figurenblock; Geld je Währung ($2348).
-constexpr std::size_t kBoyExperience = 0x0A49, kBoyLevel = 0x0A50, kDogExperience = 0x0A93, kDogLevel = 0x0A9A;
+using script::kBoyExperience, script::kBoyLevel, script::kDogExperience, script::kDogLevel;
 constexpr std::size_t kNextLevel = 0x94, kHidden = 0x2261;
 constexpr std::uint16_t kMoneyMessage = 500;  // ab so viel meldet das Original das Geld in einem Fenster
 constexpr std::uint16_t kWaitFrames = 20;     // +$38 nach einem Wurf

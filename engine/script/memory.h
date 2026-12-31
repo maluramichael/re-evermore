@@ -49,8 +49,9 @@ enum class SlotState : std::uint16_t {
 };
 
 // Spielzustand, den Ausdrücke und Befehle lesen
-constexpr std::uint16_t kMoney = 0x0AC6;       // vier Währungen zu je 24 Bit
-constexpr std::uint16_t kCurrency = 0x2348;    // byte: offset of the area's currency in kMoney (0, 3, 6 or 9)
+constexpr std::uint16_t kMoney = 0x0AC6;     // vier Währungen zu je 24 Bit
+constexpr std::uint16_t kCurrency = 0x2348;  // byte: offset of the area's currency in kMoney (0, 3, 6 or 9)
+constexpr std::uint16_t kBoyExperience = 0x0A49, kBoyLevel = 0x0A50, kDogExperience = 0x0A93, kDogLevel = 0x0A9A;
 constexpr std::uint16_t kPurseShown = 0x0CB5;  // not 0: the main loop draws the coin beside the purse ($8EE455)
 using evermore::kShopItems, evermore::kShopKinds, evermore::kShopPrices;
 constexpr std::uint16_t kTick = 0x0B19;  // Zähler der Hauptschleife, 32 Bit

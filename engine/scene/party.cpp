@@ -44,7 +44,8 @@ constexpr int kBoyPaletteRow = 6, kDogPaletteRow = 7;
 
 // Werte nach Stufe und Ausrüstung: Stufe $0A50/$0A9A, Rüstung $0ABE-$0AC4, Flags $2261-$2263; im Figurenblock die
 // Zuschläge ab +$A0 und die HP +$2A, im Satz die Felder +$0F und +$19 bis +$21.
-constexpr std::uint16_t kBoyLevel = 0x0A50, kDogLevel = 0x0A9A, kDogArmor = 0x0ABE, kBoyArmor = 0x0AC0;
+using script::kBoyLevel, script::kDogLevel;
+constexpr std::uint16_t kDogArmor = 0x0ABE, kBoyArmor = 0x0AC0;
 constexpr std::uint16_t kFlags2261 = 0x2261, kAmmoKind = 0x2349;  // $2349: gewählte Munitionssorte * 2
 constexpr std::uint16_t kFigureNextLevel = 0x94;
 constexpr std::uint16_t kFigureHp = 0x2A, kAttackBonus = 0xA0, kDefenseBonus = 0xA2, kEvadeBonus = 0xA4;
