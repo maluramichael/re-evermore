@@ -30,8 +30,8 @@ inline constexpr int kSlots = 8;
 // $90DC44: free all slots and point the ring at the first one.
 void clear_effect_list(evermore::span<std::uint8_t> wram);
 
-// Command $4C ($90DCC7) for figure owner, whose work block is block. Projectile types without reconstruction are listed in
-// unsupported.
+// Command $4C ($90DCC7) for figure owner, whose work block is block. Projectile types without reconstruction are listed
+// in unsupported.
 void launch_projectile(evermore::span<std::uint8_t> wram, const SpriteRom& rom, const combat::CombatRom& tables,
                        const Fight& fight, std::uint16_t owner, const ActorBlock& block, const AnimLaunch& shot,
                        std::string& unsupported);

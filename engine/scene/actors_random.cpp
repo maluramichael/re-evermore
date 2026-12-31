@@ -107,8 +107,8 @@ bool ActorEngine::lag_carry(Vm& vm, int frames) {
 }
 
 void ActorEngine::timer_random(Vm& vm) {
-    // $8FDBDE: timer $0E9A; when it expires, make two draws for its new duration and $0E98 (height for animation command
-    // $44). Both additions include their draw carry; the first also receives the carry from the preceding ring.
+    // $8FDBDE: timer $0E9A; when it expires, make two draws for its new duration and $0E98 (height for animation
+    // command $44). Both additions include their draw carry; the first also receives the carry from the preceding ring.
     bool carry = spawner_ring(vm);
     const std::uint16_t left = u16(vm.r16(kTimerWait) - 1);
     vm.w16(kTimerWait, left);
@@ -157,7 +157,8 @@ bool ActorEngine::visible_now(const Vm& vm, std::uint16_t e) {
 }
 
 // $8FC3A4: a waiting figure enters the viewport and active chain (a dead one without holders is freed); an active
-// figure returns to the waiting list when the limit $1078 is reached and it is more than 48 pixels outside the viewport.
+// figure returns to the waiting list when the limit $1078 is reached and it is more than 48 pixels outside the
+// viewport.
 void ActorEngine::check_sight(Vm& vm, std::uint16_t e) {
     const std::uint16_t state = vm.r16(e + w(ActorWord::State));
     const std::uint16_t hp = vm.r16(e + w(ActorWord::Hp));

@@ -32,7 +32,7 @@ constexpr std::uint32_t kSineTable = 0x8088A3;       // 256 signed directions, m
 constexpr std::uint32_t kBoltSegments = 0xC9060A;    // 7 bytes each: metasprite (24-bit), dx, dy
 constexpr std::uint16_t kSegmentStop = 12;           // stop within 12 pixels of target ($91CAAC)
 constexpr std::uint8_t kBoltPriority = 0x30;         // $90DFF8: Attribut | $30
-constexpr int kMaxSegments = 64;                     // segments per lightning bolt; each segment travels 14 to 15 pixels
+constexpr int kMaxSegments = 64;  // segments per lightning bolt; each segment travels 14 to 15 pixels
 
 constexpr std::size_t actor_at(ActorWord w) {
     return static_cast<std::size_t>(w);
@@ -45,7 +45,8 @@ std::uint16_t r16(Bytes wram, std::size_t a) {
 // $90DC58: take the next slot in the ring, even if it is occupied.
 std::uint16_t take_slot(evermore::span<std::uint8_t> wram) {
     std::uint16_t slot = r16(wram, kRing);
-    if (slot < kFirst || slot >= kEnd || (slot - kFirst) % kSize != 0) slot = kFirst;  // broken ring: never go out of bounds
+    if (slot < kFirst || slot >= kEnd || (slot - kFirst) % kSize != 0)
+        slot = kFirst;  // broken ring: never go out of bounds
     const std::uint16_t next = wrap16(slot + kSize);
     write_u16(wram, kRing, next < kEnd ? next : kFirst);
     return slot;
@@ -108,7 +109,8 @@ bool flies_as_projectile(std::uint16_t flight) {
 }
 
 // Sprite and end of flight: straight projectiles count down remaining frames ($90DEAF); lobbed projectiles fall
-// ($90DEBF: rise +$24 decreases by one per tick and the projectile is removed on landing). false means the slot is free.
+// ($90DEBF: rise +$24 decreases by one per tick and the projectile is removed on landing). false means the slot is
+// free.
 bool still_flying(evermore::span<std::uint8_t> wram, const SpriteRom& rom, std::uint16_t slot, EffectTick& out) {
     if (r16(wram, slot + kFlight) != kFlightLob) {
         const std::uint16_t life = wrap16(r16(wram, slot + kLife) - 1);

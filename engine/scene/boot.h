@@ -43,15 +43,14 @@ struct BootData {
     // Title scene: map 97 through the normal map loader, plus engine HUD and sprite palettes.
     int title_room = 0;                           // $938006 (script table header), 97
     std::array<std::uint8_t, 4> title_screens{};  // map header bytes 4-7: TM, TS, CGADSUB, CGWSEL ($90901E)
-    std::array<std::array<std::uint16_t, 16>, 7>
-        room_palettes{};                            // map BG palettes 1-7 ($9D:C323 + 32 * family)
-    WindowBaseData window_base;                     // window pattern 0 ($C4:1FF4, $C4:2054), colors 0-7
+    std::array<std::array<std::uint16_t, 16>, 7> room_palettes{};  // map BG palettes 1-7 ($9D:C323 + 32 * family)
+    WindowBaseData window_base;                                    // window pattern 0 ($C4:1FF4, $C4:2054), colors 0-7
     HudAssets hud;                                  // $C4:3D44 characters $3E9-$3FD, $C4:3EA4 colors 8-15
     std::array<std::uint16_t, 15> obj_palette_a{};  // $90:AD72: colors 1-15 of one sprite row
     std::array<std::uint16_t, 15> obj_palette_b{};  // $90:AE12
     Room title_room_data;                           // map 97
-    std::vector<std::uint8_t> hud_char_3fe;         // $C4:3E94, 16 bytes: character $3FE (also loaded by the title scene)
-    std::uint8_t blank_fill = 0, blank_fill2 = 0;   // bytes at $8CAFD9/$8CAFDB: VRAM $3FF0 and $3FE0 (16 bytes)
+    std::vector<std::uint8_t> hud_char_3fe;  // $C4:3E94, 16 bytes: character $3FE (also loaded by the title scene)
+    std::uint8_t blank_fill = 0, blank_fill2 = 0;  // bytes at $8CAFD9/$8CAFDB: VRAM $3FF0 and $3FE0 (16 bytes)
 };
 
 // Read data from the headerless Europe ROM. Throws if the ROM is too short or invalid.
@@ -107,8 +106,8 @@ public:
     // $8F97C8 as often as the frame's remaining time allows (one to four times), and frames since the previous pass
     // ($0100, more than 1 under load from the lightning onward). Neither can be predicted without a CPU timing model;
     // the scene does not draw in the idle loop and needs one frame per tick.
-    // Before each tick, the caller may set both (tick like $0B19 after incrementing; true = use the supplied values), as
-    // the tests do with the oracle state.
+    // Before each tick, the caller may set both (tick like $0B19 after incrementing; true = use the supplied values),
+    // as the tests do with the oracle state.
     struct PassInput {
         std::array<std::uint16_t, 4> rng{};
         int frames = 1;
@@ -122,11 +121,11 @@ public:
     // Title scene figures and lightning (from map load onward), for tests.
     const TitleActors* title_actors() const { return actors_ ? &*actors_ : nullptr; }
 
-    // How far the scene reconstructs the original (tests/test_title.cpp, tick by tick against nmi.txt): registers, VRAM,
-    // CGRAM and OAM each frame through kLastFrame (no input; loading frames 387-506 only compare registers during forced
-    // blank, and skip VRAM in frames where NMI interrupted a tick). Afterward (last tick
-    // $809 with HUD from UPD_LAYERS, transition to demo) left open. With Start, through the disabled screen.
-    // kSliceChecked: individual slice oracle checkpoints through this frame (afterward the original loses ticks).
+    // How far the scene reconstructs the original (tests/test_title.cpp, tick by tick against nmi.txt): registers,
+    // VRAM, CGRAM and OAM each frame through kLastFrame (no input; loading frames 387-506 only compare registers during
+    // forced blank, and skip VRAM in frames where NMI interrupted a tick). Afterward (last tick $809 with HUD from
+    // UPD_LAYERS, transition to demo) left open. With Start, through the disabled screen. kSliceChecked: individual
+    // slice oracle checkpoints through this frame (afterward the original loses ticks).
     static constexpr int kLastFrame = 2616;
     static constexpr int kSliceChecked = 1635;
 

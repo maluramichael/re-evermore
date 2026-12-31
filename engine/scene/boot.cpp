@@ -62,9 +62,9 @@ constexpr unsigned kVramLogoChr = 0x8000, kVramLogoMap = 0x0000, kVramPresentsCh
 constexpr std::size_t kVramBg3Map = 0x1000;                                                  // BG3 tilemap, word $0800
 constexpr std::size_t kVramHudChars = 0x3E90;  // characters $3E9-$3FD (HudAssets), followed by $3FE
 constexpr std::size_t kVramBlank2 = 0x3FE0, kVramBlank = 0x3FF0, kVramChrBase = 0x4000;
-constexpr std::size_t kVramMaps = 0x1000;     // map tilemaps for BG1/BG2
-constexpr std::size_t kVramBgChars = 0x8000;  // map BG characters from kVramChrBase
-constexpr std::size_t kBank7fBg3 = 0xC800;    // $7F:C800, BG3 tilemap buffer
+constexpr std::size_t kVramMaps = 0x1000;                                         // map tilemaps for BG1/BG2
+constexpr std::size_t kVramBgChars = 0x8000;                                      // map BG characters from kVramChrBase
+constexpr std::size_t kBank7fBg3 = 0xC800;                                        // $7F:C800, BG3 tilemap buffer
 constexpr std::size_t kHudRow0 = 24, kHudRow1 = 28, kHudCol0 = 3, kHudCol1 = 31;  // HUD rectangle ($8F87D4)
 constexpr std::size_t kCgHud = 0, kCgHud2 = 8, kCgRoom = 16, kCgObjA = 225, kCgObjB = 241, kCgObjShared = 193;
 constexpr std::size_t kCgCleared = 190;  // $7E6303 after clearing WRAM
@@ -301,8 +301,8 @@ void BootScene::title_vram() {
 void BootScene::title_load_script() {
     // Map loader and start script for map 97 in the first main-loop tick (frames 421-506): the script runs
     // until its first YIELD; command $26 sets the camera target to (0, 528). Its MUSIC sends the original into
-    // in frame 422 (port capture) and waits in the loader until the song starts; following commands run in frame 505, shortly
-    // before the loader finishes. Nothing is visible until then (forced blank, title_load_map).
+    // in frame 422 (port capture) and waits in the loader until the song starts; following commands run in frame 505,
+    // shortly before the loader finishes. Nothing is visible until then (forced blank, title_load_map).
     field_.emplace(d_.title_room_data);
     title_host_.emplace(*field_, vm_);
     install_title_ops(vm_, *title_host_, sound_);
@@ -345,11 +345,12 @@ void BootScene::title_load_map() {
 }
 
 void BootScene::title_exit_fade() {
-    // $8EE563: each frame set volume ($28, counter * 16) and brightness to counter, then decrement counter; at 0 or less
-    // turn off all voices ($1A, $1C), then $8085D8 disables the screen ($8F) next frame. Starting the fade with Start in frame
-    // 2200: $0F, $0E through $01, then $8F; without Start (frame 2624), the same with the screen already disabled: $8F, $8E
-    // through $81, then $8F. After the last pass, idle loop $8F97C8 waits for NMI, then $8EE563 ($80858C) waits a frame.
-    // The next frame begins at 2200, and the first fade step follows (capture with Start in frame 2200: $0E in frame 2205).
+    // $8EE563: each frame set volume ($28, counter * 16) and brightness to counter, then decrement counter; at 0 or
+    // less turn off all voices ($1A, $1C), then $8085D8 disables the screen ($8F) next frame. Starting the fade with
+    // Start in frame 2200: $0F, $0E through $01, then $8F; without Start (frame 2624), the same with the screen already
+    // disabled: $8F, $8E through $81, then $8F. After the last pass, idle loop $8F97C8 waits for NMI, then $8EE563
+    // ($80858C) waits a frame. The next frame begins at 2200, and the first fade step follows (capture with Start in
+    // frame 2200: $0E in frame 2205).
     const LeaveFade::Sound sound = leave_->step(sh_.inidisp);
     if (!sound.volume) return;
     // Volume is set two frames before the brightness that displays it (port capture with START in frame 2153: $28 F0 in
@@ -464,8 +465,8 @@ void BootScene::restart_logo(std::uint16_t pad_new) {
 void BootScene::step(std::uint16_t pad_new) {
     restart_logo(pad_new);
     const int f = ++frame_;
-    // Sound commands at the original's timing: frame f, plus rng_source and the extra frames the original needed by this point
-    // needed (tests only; the game does not reconstruct frame drops, docs/plan.md).
+    // Sound commands at the original's timing: frame f, plus rng_source and the extra frames the original needed by
+    // this point needed (tests only; the game does not reconstruct frame drops, docs/plan.md).
     sound_.release(f + lost_);
     sound_.frame = f + lost_;
 

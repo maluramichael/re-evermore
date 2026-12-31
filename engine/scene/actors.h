@@ -1,6 +1,6 @@
 #pragma once
-// Character Engine for all scenes with map (Title, Intro, Player Scene): Character blocks in the WRAM image of the scene
-// (memory of its script VM, $7E0000 at offset 0), side characters of $8E bytes from $7E3DE5 with free list $3DE3,
+// Character Engine for all scenes with map (Title, Intro, Player Scene): Character blocks in the WRAM image of the
+// scene (memory of its script VM, $7E0000 at offset 0), side characters of $8E bytes from $7E3DE5 with free list $3DE3,
 // waiting list $3DE1 and active chain $3DDF, Boy $4E89 and Dog $4F37 of $AE bytes; palette rows $127A, palette buffer
 // $7E6187. Rebuilt from game code (addresses at functions); unsupported branches call fail and halt the scene VM
 // instead of guessing. Derivation: secret-of-evermore-re docs/sprites.md, docs/movement.md.
@@ -124,8 +124,8 @@ public:
     // $8FB055: initialize block fields from its type (record in bank $8E), home from $23DF/$23E1 or (x, y).
     void init_fields(script::Vm& vm, std::uint16_t e, std::uint16_t record, std::uint16_t x, std::uint16_t y,
                      std::uint16_t flags);
-    // $8FB3E5 (TELEPORT_BOTH, map change): move Boy and Dog to (x, y), use the target level, restart their type animation
-    // with one tick ($9080CE).
+    // $8FB3E5 (TELEPORT_BOTH, map change): move Boy and Dog to (x, y), use the target level, restart their type
+    // animation with one tick ($9080CE).
     void teleport_party(script::Vm& vm, std::uint16_t x, std::uint16_t y);
     // $8FC266: use the old level and the collision word at the target ($8FA8C5), then call set_position.
     void place(script::Vm& vm, std::uint16_t e, std::uint16_t x, std::uint16_t y);

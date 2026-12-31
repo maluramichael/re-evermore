@@ -238,7 +238,8 @@ void ActorEngine::set_position(Vm& vm, std::uint16_t e, std::uint16_t level, std
     vm.w16(e + kCellXY, m.cell_pos);
     vm.w16(e + kCell, m.cell);
     vm.w16(e + kVis, m.cell_attr);
-    // $8FC2DF: update the figure's control blocks (+$6A, +$6C; also +$98 for Boy and Dog) with the new position ($8FA784).
+    // $8FC2DF: update the figure's control blocks (+$6A, +$6C; also +$98 for Boy and Dog) with the new position
+    // ($8FA784).
     for (const std::uint16_t field : {kPath6A, kPath6C, kFollow98}) {
         if (field == kFollow98 && e < kBoy) continue;
         const std::uint16_t block = vm.r16(e + field);
@@ -248,8 +249,8 @@ void ActorEngine::set_position(Vm& vm, std::uint16_t e, std::uint16_t level, std
 }
 
 void ActorEngine::teleport_party(Vm& vm, std::uint16_t x, std::uint16_t y) {
-    // $8FB3E5: get the level from the target collision word ($8FA8EC), then move Boy and Dog ($0F40, $0F42) there ($8FC279)
-    // and start each one's type animation script + $32 for one tick ($9080CE).
+    // $8FB3E5: get the level from the target collision word ($8FA8EC), then move Boy and Dog ($0F40, $0F42) there
+    // ($8FC279) and start each one's type animation script + $32 for one tick ($9080CE).
     const std::uint16_t level = level_at(x, y);
     for (const std::uint16_t holder : {script::kBoy, script::kDog}) {
         const std::uint16_t e = vm.r16(holder);
@@ -473,7 +474,8 @@ void ActorEngine::deactivate(Vm& vm, std::uint16_t e) {
 }
 
 void ActorEngine::free_npc(Vm& vm, std::uint16_t e) {
-    // $8FB2CF: free the movement block, remove it from the chain ($8FC4A9), clear fields, and append it to the free list.
+    // $8FB2CF: free the movement block, remove it from the chain ($8FC4A9), clear fields, and append it to the free
+    // list.
     drop_motion(vm, e);
     if (vm.r16(e + kState) & kStateActive) deactivate(vm, e);
     vm.w16(kWaitingCount, u16(vm.r16(kWaitingCount) - 1));
@@ -650,7 +652,8 @@ void teleport(Vm& v, ActorEngine& a, std::uint16_t e, std::uint16_t x, std::uint
 }
 
 void set_npc_script(Vm& v, std::uint16_t who, std::uint16_t first, std::uint16_t second) {
-    // $8CE161. Figure: +$68 = first word, +$66 = second word; bit $0400 makes $8CD232 start a script for it immediately.
+    // $8CE161. Figure: +$68 = first word, +$66 = second word; bit $0400 makes $8CD232 start a script for it
+    // immediately.
     if (who >= 0x2000) {
         v.w16(who + w(ActorWord::Talk), first);
         v.w16(who + w(ActorWord::NpcScript), second);
