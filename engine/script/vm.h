@@ -1,16 +1,16 @@
 #pragma once
-// Skript-VM der Ereignisskripte (Karten, Vorspann, Titel), nachgebaut aus dem Spielcode in Bank $8C.
+// Script VM for event scripts (maps, opening, title), recreated from game code in bank $8C.
 //
-// Herleitung mit Adressen: secret-of-evermore-re/docs/scripts.md, Abschnitt "Interpreter".
+// Derivation with addresses: secret-of-evermore-re/docs/scripts.md, section "Interpreter".
 //
-// Zustand: die VM arbeitet auf einem Abbild des Arbeitsspeichers (Bank $7E/$7F, 128 KiB), weil die Skripte ihre
-// Variablen über Adressen ansprechen: Flags und Wörter ab $2258 und $2834, Slots ab $28FC, Figurenfelder über
-// Zeiger wie $0F40. Das Abbild ist Spielzustand, kein PPU-Zustand: die VM liest und schreibt nie VRAM, OAM oder
-// Register. Was ein Befehl außerhalb der VM bewirkt (Figuren, Ton, Helligkeit), erledigt ein Handler, den die
-// Szene mit set_op() einträgt; er arbeitet ebenfalls nur auf Zustand.
+// State: the VM works on a memory image (banks $7E/$7F, 128 KiB), because scripts address their variables by
+// address: flags and words from $2258 and $2834, slots from $28FC, actor fields through pointers such as $0F40.
+// The image is game state, not PPU state: the VM never reads or writes VRAM, OAM, or registers. Commands that affect
+// things outside the VM (actors, sound, brightness) use a handler registered by the scene with set_op(); it also
+// works only on state.
 //
-// Ablauf wie im Spiel: tick() ist ein Durchlauf der Hauptschleife ($8EE417 zählt $0B19 hoch, $8CD3E2 lässt jeden
-// Slot der Liste $2F28 laufen, bis er abgibt).
+// Execution follows the game: tick() is one pass of the main loop ($8EE417 increments $0B19, $8CD3E2 lets each slot
+// in list $2F28 run until it yields).
 #include <array>
 #include <cstdint>
 #include <functional>
@@ -25,56 +25,56 @@
 
 namespace evermore::script {
 
-// Zufall $80859B auf dem WRAM-Abbild mem ($0133-$013A): vier Wörter, jedes rotiert (mit dem Übertrag davor) und um das
-// nächste erhöht. carry: Übertrag hinein und heraus. Für die Skript-VM und den Figurendurchlauf (scene/player).
+// Random $80859B on the WRAM image mem ($0133-$013A): four words, each rotated (with the incoming carry) and
+// incremented by the next one. carry: carry in and out. Used by the script VM and actor update (scene/player).
 std::uint16_t random_step(evermore::span<std::uint8_t> mem, bool& carry);
 
 class Vm {
 public:
-    // Handler eines Befehls (Opcode schon gelesen): liest seine Operanden mit fetch*/expr und gibt true zurück, wenn
-    // der Slot im selben Durchlauf weiterläuft (SEC im Original), false, wenn er abgibt (CLC).
+    // Command handler (opcode already read): reads operands with fetch*/expr and returns true if the slot continues
+    // in the same pass (SEC in the original), false if it yields (CLC).
     using Op = std::function<bool(Vm&)>;
 
     explicit Vm(Bytes rom);
 
-    std::vector<std::uint8_t> mem;  // Arbeitsspeicher $7E:0000-$7F:FFFF, beim Kaltstart null wie im Orakel
+    std::vector<std::uint8_t> mem;  // working memory $7E:0000-$7F:FFFF, zeroed at cold start as in the oracle
     std::uint16_t r16(std::uint32_t addr) const;
     std::uint32_t r32(std::uint32_t addr) const;
     void w16(std::uint32_t addr, std::uint16_t value);
     void w32(std::uint32_t addr, std::uint32_t value);
 
-    // Übernimmt den Stand einer anderen VM (Speicher, Läufer, Fehler), nicht ihre Befehle: für Kopien einer Szene.
+    // Copies another VM's state (memory, runner, error), not its commands: used for scene copies.
     void copy_state(const Vm& from);
-    // Startskript einer Karte ($8CD27E): Slot mit dem Zeiger aus $93:801B + 5 * Karte, Figur = $0F44.
+    // Map start script ($8CD27E): slot with the pointer from $93:801B + 5 * map, actor = $0F44.
     void start_map(int map);
-    // Skript eines Auslösers oder Gesprächs ($8CD241): Eintrag script der Tabelle ab $93:8000 für die Figur actor, die
-    // der Slot hält (+$3E). Läuft ab dem nächsten Durchlauf. 0, wenn kein Slot frei ist.
+    // Trigger or conversation script ($8CD241): script entry from the table at $93:8000 for actor, held by the slot
+    // (+$3E). Starts on the next pass. 0 if no slot is free.
     std::uint16_t start(std::uint16_t script, std::uint16_t actor);
-    // Neuer Slot mit gepacktem Skriptzeiger ($8CD2FD), hinten an die Liste gehängt ($8CD26B).
+    // New slot with packed script pointer ($8CD2FD), appended to the list ($8CD26B).
     std::uint16_t spawn(std::uint32_t packed);
-    // Ein Durchlauf der Hauptschleife: $0B19 hochzählen, dann alle Slots.
+    // One main loop pass: increment $0B19, then run all slots.
     void tick();
-    // Nur der Läufer $8CD3EB, ohne den Zähler.
+    // Only the runner $8CD3EB, without the counter.
     void run_slots();
-    // Nur der Zähler: Durchläufe, in denen der Läufer gesperrt ist ($1438, siehe suspend).
+    // Only the counter: passes while the runner is blocked ($1438, see suspend).
     void count_tick();
 
-    // Im Spiel gesetzt, gegen das Orakel leer: ein Slot mit Fehler hält die VM dann nicht an. Er wird samt seinen
-    // Rufern frei, abandoned bekommt seine Figur (0: keine) und den Fehler, die übrigen Slots laufen weiter.
+    // Set during gameplay, empty for the oracle: a slot error does not stop the VM. The slot and its callers are
+    // freed, abandoned receives its actor (0: none) and the error, and the other slots keep running.
     using Abandoned = std::function<void(Vm&, std::uint16_t, const std::string&)>;
     void set_abandoned(Abandoned fn) { abandoned_ = std::move(fn); }
     bool recovers() const { return static_cast<bool>(abandoned_); }
-    // Erste Lücke: der abgebrochene Slot oder der Halt der VM, leer ohne.
+    // First gap: the aborted slot or the VM stop; empty if neither occurred.
     const std::string& gap() const { return first_gap_.empty() ? error : first_gap_; }
 
-    // Ein Befehl, der im Original selbst Durchläufe der Hauptschleife ausführt (SHOW_TEXT setzt den Text und ruft
-    // je Pause und langsamer Glyphe $8EE3EF), unterbricht den Läufer: der Handler ruft suspend() und gibt false
-    // zurück. Bis resume() laufen keine Slots (im Original sperrt $1438 den Läufer in den inneren Durchläufen);
-    // resume() setzt den Slot nach dem Befehl fort und danach den Rest der Liste, wie die Rückkehr mit SEC.
+    // A command that runs main loop passes in the original (SHOW_TEXT sets text and calls $8EE3EF for each pause and
+    // slow glyph) suspends the runner: the handler calls suspend() and returns false. No slots run until resume()
+    // (in the original, $1438 blocks the runner in the inner passes); resume() continues the slot after the command,
+    // then runs the rest of the list, as on return with SEC.
     void suspend();
     void resume();
-    // Ausdruck $2C ($8CF040, Auswahl im Textfenster): choose bekommt den Wert davor als erste Zeile. Mit true wartet
-    // die VM, bis answer() kommt, und wertet dann denselben Befehl neu aus; mit false gibt es keine Auswahl.
+    // Expression $2C ($8CF040, selection in text window): choose gets the preceding value as the first row. With true,
+    // the VM waits for answer() and evaluates the same command again; with false, there is no selection.
     std::function<bool(std::uint16_t first)> choose;
     // Expressions $5A ($8CF3A3) and $5B ($8CF3E7): open the buy or sell ring around the figure given; answered like
     // choose. With false the value is 0, or what answer() gave at once.
@@ -82,17 +82,17 @@ public:
     void answer(std::uint16_t value) { answer_ = value; }
     bool suspended() const { return suspended_; }
 
-    // Für Befehle: Unterskript, das den Rufer in der Liste ersetzt und sofort läuft ($8CD7C3, gepackter Zeiger).
+    // For commands: subscript that replaces its caller in the list and runs immediately ($8CD7C3, packed pointer).
     void call_packed(std::uint32_t packed);
-    // $8CD2CE: alle Slots frei, Liste leer, Flag $4B0 aus, Halter von Junge und Hund auf $4000.
+    // $8CD2CE: free all slots, clear the list, clear flag $4B0, set the boy's and dog's holder counts to $4000.
     void clear_slots();
-    // Liste leeren, Slots behalten ihren Zustand (Start eines neuen Spiels: der Titel-Slot bleibt belegt).
+    // Clear the list while slots keep their state (new game start: the title slot remains occupied).
     void reset_list();
     // After mem was filled from another run: the end of its list ($86 is not in the memory of a map). Without this the
     // next script takes the place of the first one in the list, which then never runs again.
     void find_list_end();
-    // Ende eines Kartenwechsels ($8CDF99): der laufende Slot speichert seinen Zeiger nicht, der Läufer fängt die
-    // (neue) Liste im selben Durchlauf vorne an ($80 = $FFFE).
+    // End of a map change ($8CDF99): the running slot does not save its pointer; the runner starts the (new) list
+    // from the beginning in the same pass ($80 = $FFFE).
     void restart_list();
 
     void set_op(std::uint8_t op, Op fn) { ops_[op] = std::move(fn); }
@@ -101,29 +101,30 @@ public:
     // does.
     static Op with_args(Op plain);
 
-    // Kartenobjekte (Abschnitt 3) gehören zur Kartenszene; WAIT_DEST fragt sie hierüber ab ($0FB0, $1080/$10D0).
+    // Map objects (section 3) belong to the map scene; WAIT_DEST queries them here ($0FB0, $1080/$10D0).
     std::function<int()> object_count = [] { return 0; };
     std::function<bool(int)> object_at_target = [](int) { return true; };
-    // Figuren gehören zur Szene: WAIT_DEST auf eine Figur ($8CD636) fragt hier, auf welche Ereignisbits der laufende
-    // Slot warten soll (0 = er gibt nur ab). Leer: Befehl ohne Nachbau.
+    // Actors belong to the scene: WAIT_DEST on an actor ($8CD636) queries which event bits the running slot should
+    // wait for (0 = it only yields). Empty: command not implemented.
     std::function<std::uint16_t(Vm&, std::uint16_t)> wait_figure;
 
-    // Für Handler: Operanden des laufenden Befehls.
+    // For handlers: operands of the running command.
     std::uint8_t fetch8();
     std::uint16_t fetch16();
     std::uint32_t fetch24();
-    // Wort eines Textbefehls -> Text-ID; die Stelle bleibt für andere Sprachen gemerkt (text/language.h).
+    // Word from a text command -> text ID; the location is remembered for other languages (text/language.h).
     int fetch_text();
-    std::vector<std::uint8_t> text(int id) const;  // Bytes in der gewählten Sprache
-    std::uint16_t expr();                          // Ausdruck ($8CEE44), Ergebnis wie das Original: das untere Wort
+    std::vector<std::uint8_t> text(int id) const;  // bytes in the selected language
+    std::uint16_t expr();                          // expression ($8CEE44), result as in the original: the low word
     std::uint16_t slot() const { return slot_; }
     std::uint32_t pc() const { return pc_; }
-    void set_state(std::uint16_t state, std::uint16_t arg);  // Slot wartet (+3 Zustand, +5 Wert)
-    std::uint16_t rand(bool carry = false);                  // Zufall $80859B über $0133-$013A
+    void set_state(std::uint16_t state, std::uint16_t arg);  // slot is waiting (+3 state, +5 value)
+    std::uint16_t rand(bool carry = false);                  // random $80859B through $0133-$013A
     std::uint8_t rom8(std::uint32_t snes) const;
-    std::uint16_t rom16(std::uint32_t snes) const;  // Wort (unteres Byte zuerst), außerhalb der ROM 0
+    std::uint16_t rom16(std::uint32_t snes) const;  // word (low byte first), 0 outside the ROM
 
-    // Befehl oder Ausdrucksbyte ohne Nachbau: die VM hält an, error sagt wo. Im Takt wird nicht geworfen.
+    // Unimplemented command or expression byte: the VM stops and error says where. No exception is thrown during a
+    // tick.
     std::string error;
     void fail(const std::string& what);
 
@@ -161,12 +162,12 @@ private:
     void expr_shift(bool left);
     std::uint16_t pop();
 
-    Bytes rom_;  // nicht besitzende Sicht: die ROM muss länger leben als die VM
+    Bytes rom_;  // non-owning view: the ROM must outlive the VM
     std::array<Op, 256> ops_{};
     Abandoned abandoned_;
     std::string first_gap_;
     std::uint16_t slot_ = 0;                // $7E
-    std::uint16_t index_ = 0;               // $80: Stelle in der Liste
+    std::uint16_t index_ = 0;               // $80: position in the list
     std::map<int, std::uint32_t> text_at_;  // Text-ID -> SNES-Adresse ihres Textbefehlsworts
     std::uint32_t pc_ = 0;                  // $82-$84
     std::uint16_t list_end_ = 0;            // $86
@@ -174,10 +175,10 @@ private:
     std::optional<std::uint16_t> answer_;
     std::function<bool(std::uint16_t, bool)> shop_ring_;
     bool redo_ = false;                 // the running command waits for answer() and runs again
-    bool suspended_ = false;            // Läufer steht in einem Befehl, der Durchläufe ausführt
-    bool continue_slot_ = true;         // resume() setzt den Slot fort (nicht nach restart_list)
-    std::uint16_t lo_ = 0, hi_ = 0;     // $02/$04: Wert des Ausdrucks, hi entscheidet über das Vorzeichen
-    std::vector<std::uint16_t> stack_;  // PHA/PLA der Ausdrücke
+    bool suspended_ = false;            // runner is paused in a command that runs passes
+    bool continue_slot_ = true;         // resume() continues the slot (not after restart_list)
+    std::uint16_t lo_ = 0, hi_ = 0;     // $02/$04: expression value, hi determines the sign
+    std::vector<std::uint16_t> stack_;  // PHA/PLA for expressions
 };
 
 }  // namespace evermore::script

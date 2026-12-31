@@ -11,8 +11,8 @@
 namespace evermore::script {
 
 namespace {
-constexpr std::uint32_t kScripts = 0x938000;     // $93:8000, Kopf der Skripttabelle (Europa)
-constexpr std::uint32_t kMapScripts = 0x93801B;  // $93:801B, 5 Byte je Karte, die ersten 3 sind der Startzeiger
+constexpr std::uint32_t kScripts = 0x938000;     // $93:8000, start of the script table (Europe)
+constexpr std::uint32_t kMapScripts = 0x93801B;  // $93:801B, 5 bytes per map, first 3 are the start pointer
 
 }  // namespace
 
@@ -39,7 +39,7 @@ void Vm::w32(std::uint32_t a, std::uint32_t v) {
 
 std::uint8_t Vm::rom8(std::uint32_t snes) const {
     const std::size_t off = hirom_to_file(snes);
-    return off < rom_.size() ? rom_[off] : 0;  // außerhalb: 0, im Takt wird nicht geworfen
+    return off < rom_.size() ? rom_[off] : 0;  // out of range: 0; no exception is thrown during a tick
 }
 
 std::uint16_t Vm::rom16(std::uint32_t snes) const {
@@ -58,7 +58,7 @@ void Vm::fail(const std::string& what) {
 
 std::uint8_t Vm::fetch8() {
     const std::uint8_t b = rom8(pc_);
-    pc_ = (pc_ & 0xFF0000) | ((pc_ + 1) & 0xFFFF);  // INC $82 trägt nicht in die Bank
+    pc_ = (pc_ & 0xFF0000) | ((pc_ + 1) & 0xFFFF);  // INC $82 does not carry into the bank
     return b;
 }
 std::uint16_t Vm::fetch16() {
@@ -115,8 +115,8 @@ void Vm::set_state(std::uint16_t state, std::uint16_t arg) {
 // Slots
 // ---------------------------------------------------------------------------------------------------------------
 std::uint16_t Vm::alloc(std::uint32_t packed) {
-    // $8CD2FD: erster freie Slot ab $28FC. Das Original prüft keine Obergrenze und überschriebe mit dem 21. Slot die
-    // Laufliste $2F28; hier hält die VM dann mit Fehler an. +7 bleibt stehen. Gibt 0 zurück, wenn kein Slot frei ist.
+    // $8CD2FD: first free slot from $28FC. The original does not check an upper bound and the 21st slot would
+    // overwrite the run list $2F28; the VM stops with an error here. +7 remains set. Returns 0 if no slot is free.
     std::uint16_t x = kSlotBase;
     while (x < kList && r16(x + kSlotState) != 0) x = u16(x + kSlotSize);
     if (x >= kList) {
@@ -176,10 +176,10 @@ std::uint16_t Vm::start(std::uint16_t script, std::uint16_t actor) {
 }
 
 void Vm::start_map(int map) {
-    // $8CD27E, ohne die Kartenvariablen ($23D3 usw.), die der Kartenlader setzt
+    // $8CD27E, without map variables ($23D3, etc.) set by the map loader
     const std::uint32_t e = kMapScripts + 5u * static_cast<std::uint32_t>(map);
     const std::uint32_t packed = rom16(e) | static_cast<std::uint32_t>(rom8(e + 2)) << 16;
-    // Wie im Original zählt der Start den Halter der Figur ($3E) nicht hoch, END zählt ihn trotzdem herunter.
+    // As in the original, starting does not increment the actor's holder count ($3E), but END still decrements it.
     const std::uint16_t x = alloc(packed);
     if (!x) return;
     w16(x + kSlotEntity, r16(kPlayer));
@@ -187,7 +187,7 @@ void Vm::start_map(int map) {
 }
 
 // ---------------------------------------------------------------------------------------------------------------
-// Läufer ($8CD3EB, Zustände $8CD40E)
+// Runner ($8CD3EB, states $8CD40E)
 // ---------------------------------------------------------------------------------------------------------------
 bool Vm::slot_ready(std::uint16_t y) {
     switch (static_cast<SlotState>(r16(y + kSlotState))) {
@@ -205,7 +205,7 @@ bool Vm::slot_ready(std::uint16_t y) {
         case SlotState::WaitObject: {                      // $8CD46B
             return object_at_target(r16(y + kSlotArg));
         }
-        case SlotState::WaitCamera:  // $8CD44A: unteres Byte von $BF/$C1 wie im vorigen Durchlauf
+        case SlotState::WaitCamera:  // $8CD44A: low byte of $BF/$C1 as in the previous pass
             if (mem[kCamX] == mem[y + kSlotArg] && mem[kCamY] == mem[y + kSlotArg + 1u]) return true;
             mem[y + kSlotArg] = mem[kCamX];
             mem[y + kSlotArg + 1u] = mem[kCamY];
@@ -226,9 +226,9 @@ void Vm::run_slot(std::uint16_t y) {
 }
 
 void Vm::step_slot() {
-    // Das Original läuft, bis der Slot abgibt; eine Schleife ohne Abgabe (etwa 04 FD FF) hinge den Takt. Hier hält
-    // die VM nach kMaxStepsPerRun Befehlen mit Fehler an. Während einer Unterbrechung bleibt der Zeiger in $82-$84
-    // (pc_), im Slot steht noch der alte wie im Original.
+    // The original runs until the slot yields; a loop that never yields (such as 04 FD FF) would hang the tick. Here
+    // the VM stops with an error after kMaxStepsPerRun commands. During a suspension the pointer in $82-$84 stays
+    // (pc_); the slot still contains the old one, as in the original.
     constexpr int kMaxStepsPerRun = 100000;
     int steps = 0;
     while (step() && error.empty() && !suspended_) {
@@ -246,7 +246,7 @@ void Vm::step_slot() {
 void Vm::abandon() {
     const std::uint16_t entity = r16(slot_ + kSlotEntity);
     while (const std::uint16_t parent = r16(slot_ + kSlotParent)) {
-        end_slot();  // setzt den Rufer an die Stelle in der Liste
+        end_slot();  // puts the caller in this place in the list
         slot_ = parent;
         index_ = u16(index_ + 2);
     }
@@ -275,8 +275,8 @@ void Vm::suspend() {
 }
 
 void Vm::resume() {
-    // Der Befehl, der unterbrochen hat, kehrt im Original mit SEC zurück: derselbe Slot läuft weiter, danach der Rest
-    // der Liste im selben Durchlauf. Nach restart_list (Kartenwechsel) fängt die Liste vorn an.
+    // The command that suspended execution returns with SEC in the original: the same slot resumes, then the rest
+    // of the list runs in the same pass. After restart_list (map change), the list starts from the beginning.
     if (!suspended_) return;
     if (!error.empty()) {
         if (abandoned_) abandon();
@@ -346,10 +346,10 @@ bool Vm::step() {
 }
 
 // ---------------------------------------------------------------------------------------------------------------
-// Befehle der VM selbst. Szenen tragen die übrigen mit set_op() ein.
+// Commands built into the VM. Scenes register the others with set_op().
 // ---------------------------------------------------------------------------------------------------------------
 void Vm::jump_rel(std::int16_t off) {
-    // $8CD833: Ziel = Ende des Befehls + Abstand; wer $8000-$FFFF verlässt, wechselt die Bank.
+    // $8CD833: target = end of command + offset; leaving $8000-$FFFF switches banks.
     std::uint32_t lo = ((pc_ & 0xFFFF) + static_cast<std::uint32_t>(off)) & 0xFFFF;
     std::uint32_t bank = pc_ >> 16;
     if (!(lo & 0x8000)) {
@@ -360,7 +360,7 @@ void Vm::jump_rel(std::int16_t off) {
 }
 
 bool Vm::sleep(std::uint16_t n) {
-    // $8CD60D: weiter, sobald $0B19 >= jetzt + n - 1; n = 0 läuft sofort weiter
+    // $8CD60D: continue when $0B19 >= current + n - 1; n = 0 continues immediately
     if (n == 0) return true;
     w32(slot_ + kSlotArg, r32(kTick) + n - 1);
     w16(slot_ + kSlotState, static_cast<std::uint16_t>(SlotState::Sleep));
@@ -368,7 +368,7 @@ bool Vm::sleep(std::uint16_t n) {
 }
 
 bool Vm::wait(std::uint16_t what) {
-    // WAIT_DEST ($8CD62D); gibt immer ab
+    // WAIT_DEST ($8CD62D); always yields
     if (what >= 0x2000) {
         if (!wait_figure) {
             fail("WAIT_DEST auf eine Figur ohne Nachbau");
@@ -378,13 +378,13 @@ bool Vm::wait(std::uint16_t what) {
             set_state(static_cast<std::uint16_t>(SlotState::WaitEvents), bits);
         return false;
     }
-    if (what & 0x0100) {  // auf ein Kartenobjekt, nur wenn es das gibt ($8CD6B7)
+    if (what & 0x0100) {  // wait for a map object, only if one exists ($8CD6B7)
         const std::uint16_t i = what & 0xFF;
         if (i < object_count()) set_state(static_cast<std::uint16_t>(SlotState::WaitObject), i);
-    } else if (what == 1) {  // auf einen Wechsel von $2429 ($8CD691)
+    } else if (what == 1) {  // wait for a change to $2429 ($8CD691)
         const std::uint16_t v = r16(kWaitChange);
         if (!(v & 0x8000)) set_state(static_cast<std::uint16_t>(SlotState::WaitChange), v);
-    } else if (what == 2) {  // auf die stehende Kamera ($8CD6A1)
+    } else if (what == 2) {  // wait for the camera to stop ($8CD6A1)
         mem[slot_ + kSlotArg] = mem[kCamX];
         mem[slot_ + kSlotArg + 1u] = mem[kCamY];
         w16(slot_ + kSlotState, static_cast<std::uint16_t>(SlotState::WaitCamera));
@@ -393,7 +393,7 @@ bool Vm::wait(std::uint16_t what) {
 }
 
 bool Vm::end_slot() {
-    // $8CD6CA: Slot frei; mit Rufer kommt der an seine Stelle in der Liste, sonst rückt die Liste auf.
+    // $8CD6CA: free the slot; if it has a caller, the caller takes its place in the list, otherwise the list shifts up.
     w16(slot_ + kSlotState, static_cast<std::uint16_t>(SlotState::Free));
     const std::uint16_t ent = r16(slot_ + kSlotEntity);
     if (ent) w16(ent + kEntityRefs, u16(r16(ent + kEntityRefs) - 1));
@@ -418,11 +418,12 @@ void Vm::install_control_ops() {
         vm.jump_rel(static_cast<std::int16_t>(vm.fetch16()));
         return true;
     });
-    set_op(0x05, [](Vm& vm) {  // SKIP_BACK ($8CD811): Ziel = Befehlsanfang + Byte - 256
+    set_op(0x05, [](Vm& vm) {  // SKIP_BACK ($8CD811): target = start of command + byte - 256
         vm.jump_rel(static_cast<std::int16_t>(vm.fetch8() - 0x100 - 2));
         return true;
     });
-    // Geld: je Währung 24 Bit ab $0AC6, der Ausdruck ist der Versatz. IF_MONEY_GE, IF_MONEY_LT ($8CD87A, $8CD8B9).
+    // Money: 24 bits per currency from $0AC6; the expression is the offset. IF_MONEY_GE, IF_MONEY_LT ($8CD87A,
+    // $8CD8B9).
     for (const std::uint8_t op : {std::uint8_t{0x0A}, std::uint8_t{0x0B}}) {
         set_op(op, [op](Vm& vm) {
             const std::uint16_t at = u16(kMoney + vm.expr());
@@ -433,7 +434,7 @@ void Vm::install_control_ops() {
             return true;
         });
     }
-    set_op(0x7D, [](Vm& vm) {  // TAKE_MONEY ($8CD8EA): ohne Untergrenze wie das Original
+    set_op(0x7D, [](Vm& vm) {  // TAKE_MONEY ($8CD8EA): no lower bound, as in the original
         const std::uint16_t at = u16(kMoney + vm.expr());
         const std::uint32_t price = vm.fetch24();
         const std::uint32_t money = (vm.r16(at) | static_cast<std::uint32_t>(vm.mem[at + 2u]) << 16) - price;
@@ -477,12 +478,12 @@ void Vm::install_variable_ops() {
     };
     set_op(0x18, write_word(kVarsA));
     set_op(0x19, write_word(kVarsB));
-    set_op(0x1A, [](Vm& vm) {  // WRITE_ARG ($8CDB9C): lokales Wort
+    set_op(0x1A, [](Vm& vm) {  // WRITE_ARG ($8CDB9C): local word
         const std::uint32_t a = u16(vm.slot() + kSlotLocals + vm.fetch8());
         vm.w16(a, vm.expr());
         return true;
     });
-    // SET_TWO ($8CDB54) und STORE_2834 ($AD, $8CDB3B): zwei Wörter ab $2258 bzw. $2834 = Kachel * 8.
+    // SET_TWO ($8CDB54) and STORE_2834 ($AD, $8CDB3B): two words from $2258 or $2834 = tile * 8.
     const auto set_two = [](std::uint16_t base) {
         return [base](Vm& vm) {
             const std::uint16_t x = u16(base + vm.fetch16()), y = u16(base + vm.fetch16());
@@ -493,7 +494,7 @@ void Vm::install_variable_ops() {
     };
     set_op(0x1B, set_two(kVarsA));
     set_op(0xAD, set_two(kVarsB));
-    set_op(0xAE, [](Vm& vm) {  // dasselbe mit lokalen Wörtern ($8CDB08)
+    set_op(0xAE, [](Vm& vm) {  // same for local words ($8CDB08)
         const std::uint32_t x = u16(vm.slot() + kSlotLocals + vm.fetch8());
         const std::uint32_t y = u16(vm.slot() + kSlotLocals + vm.fetch8());
         vm.w16(x, u16(vm.fetch8() << 3));
@@ -503,10 +504,10 @@ void Vm::install_variable_ops() {
 }
 
 // ---------------------------------------------------------------------------------------------------------------
-// Aufrufe
+// Calls
 // ---------------------------------------------------------------------------------------------------------------
 void Vm::call(std::uint32_t packed) {
-    // $8CD7C3: das Kind ersetzt den Rufer in der Liste und läuft im selben Durchlauf; END stellt den Rufer zurück.
+    // $8CD7C3: the child replaces its caller in the list and runs in the same pass; END restores the caller.
     const std::uint16_t x = alloc(packed);
     if (!x) return;
     w16(x + kSlotParent, slot_);
@@ -518,8 +519,8 @@ void Vm::call(std::uint32_t packed) {
 }
 
 bool Vm::call_relative(std::uint32_t op_addr, std::uint16_t off) {
-    // $8CD750: Ziel = Befehlsbyte + Abstand, gerechnet im gepackten Format. Das hohe Wort erhält $FFFF plus
-    // Übertrag, also ist der Abstand immer vorzeichenbehaftet gemeint.
+    // $8CD750: target = command byte + offset, calculated in packed format. The high word gets $FFFF plus carry,
+    // so the offset is always signed.
     const std::uint32_t bank = (op_addr >> 16) - 0x93;
     const std::uint32_t lo = (op_addr & 0x7FFF) | ((bank & 1) ? 0x8000 : 0);
     const std::uint32_t sum = lo + off;
@@ -529,9 +530,9 @@ bool Vm::call_relative(std::uint32_t op_addr, std::uint16_t off) {
 }
 
 void Vm::read_args() {
-    // $8CD6FE: Anzahl, dann so viele Ausdrücke nach $0E82
+    // $8CD6FE: count, then that many expressions into $0E82
     const unsigned n = fetch8();
-    if (n > kArgCount) {  // mehr als die 10 Argumentwörter schriebe über $0E96 hinaus
+    if (n > kArgCount) {  // more than 10 argument words would write past $0E96
         fail("mehr als 10 Argumente");
         return;
     }
@@ -546,7 +547,7 @@ Vm::Op Vm::with_args(Op plain) {
 }
 
 void Vm::install_call_ops() {
-    const Op call_new_slot = [](Vm& vm) {  // CALL_ABS24 ($8CD7E9): eigener Slot hinten in der Liste
+    const Op call_new_slot = [](Vm& vm) {  // CALL_ABS24 ($8CD7E9): its own slot at the end of the list
         const std::uint16_t x = vm.alloc(vm.fetch24());
         if (!x) return false;
         const std::uint16_t ent = vm.r16(vm.slot() + kSlotEntity);
@@ -563,7 +564,7 @@ void Vm::install_call_ops() {
     set_op(0x29, call_abs24);
     set_op(0xAF, with_args(call_abs24));     // $8CD7AF, falls through into $29
     set_op(0xB4, with_args(call_new_slot));  // $8CD7E6, falls through into $07
-    set_op(0xA4, [](Vm& vm) {                // CALL_16 ($8CD77E): Nummer in der globalen Skripttabelle
+    set_op(0xA4, [](Vm& vm) {                // CALL_16 ($8CD77E): index in the global script table
         const std::uint16_t id = vm.fetch16();
         const std::uint32_t t = kScripts + u16(id + vm.rom16(kScripts));
         vm.call(vm.rom16(t) | static_cast<std::uint32_t>(vm.rom8(t + 2)) << 16);
@@ -583,7 +584,7 @@ void Vm::install_call_ops() {
         if (!vm.error.empty()) return false;
         return vm.call_relative(at, u16(0xFF00 | vm.fetch8()));
     });
-    set_op(0xB3, [](Vm& vm) {  // CALL_MULTI_R16 ($8CD71A): Argumente, dann relativer Aufruf
+    set_op(0xB3, [](Vm& vm) {  // CALL_MULTI_R16 ($8CD71A): arguments, then the relative call
         const std::uint32_t at = vm.pc() - 1;
         vm.read_args();
         if (!vm.error.empty()) return false;

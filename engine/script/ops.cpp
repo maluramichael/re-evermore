@@ -7,14 +7,14 @@ namespace evermore::script {
 
 namespace {
 
-constexpr std::uint32_t kSubScripts = 0x938008;  // $93:8008: Versatz der Unterskripttabelle für $A3 ($8CD789)
+constexpr std::uint32_t kSubScripts = 0x938008;  // $93:8008: offset of the subscript table for $A3 ($8CD789)
 constexpr std::uint16_t kHudShown = 0x0B29;      // Bit 0: HUD sichtbar, folgt Flag $497 ($8CE648)
 constexpr std::uint16_t kHudFlagByte = kVarsA + (0x497 >> 3);
-constexpr std::uint16_t kScriptLayers = 0x235B;     // dieselben vier aus Skriptvariablen ($2258 + $103)
+constexpr std::uint16_t kScriptLayers = 0x235B;     // same four as script variables ($2258 + $103)
 constexpr std::uint32_t kShopItemTable = 0x8CE712;  // shop list byte of an item number
 
 void install_variable_writes(Vm& vm) {
-    // $8CDBED/$8CDBE8: Byte = Ausdruck; $14/$15 nutzen denselben Handler wie $10/$11, $1C/$1D wie $18/$19.
+    // $8CDBED/$8CDBE8: byte = expression; $14/$15 use the same handler as $10/$11, $1C/$1D as $18/$19.
     const auto write_byte = [](std::uint16_t base) {
         return [base](Vm& v) {
             const std::uint32_t a = u16(base + v.fetch16());
@@ -29,7 +29,7 @@ void install_variable_writes(Vm& vm) {
             return true;
         };
     };
-    vm.set_op(0x17, [](Vm& v) {  // SET_WORD_FAST ($8CDB86): Wort ab $2258 + Wort = Wort
+    vm.set_op(0x17, [](Vm& v) {  // SET_WORD_FAST ($8CDB86): word at $2258 + word = word
         const std::uint32_t a = u16(kVarsA + v.fetch16());
         v.w16(a, v.fetch16());
         return true;
@@ -40,7 +40,7 @@ void install_variable_writes(Vm& vm) {
     vm.set_op(0x15, write_byte(kVarsB));
     vm.set_op(0x1C, write_word(kVarsA));
     vm.set_op(0x1D, write_word(kVarsB));
-    vm.set_op(0x0D, [](Vm& v) {  // SETBIT_2834 ($8CDC17), wie $0C mit $2834
+    vm.set_op(0x0D, [](Vm& v) {  // SETBIT_2834 ($8CDC17), like $0C with $2834
         const std::uint16_t n = v.fetch16();
         const std::uint32_t addr = u16(kVarsB + (n >> 3u));
         if (v.expr())
@@ -51,7 +51,7 @@ void install_variable_writes(Vm& vm) {
     });
 }
 
-// $8CD971 / $8CD940: 24-Bit-Zähler ab $0AC6 + Versatz (Geld je Währung) um einen Betrag erhöhen.
+// $8CD971 / $8CD940: add an amount to the 24-bit counter at $0AC6 + offset (money per currency).
 void add_money(Vm& v, std::uint16_t offset, std::uint32_t amount) {
     const std::uint32_t at = u16(0x0AC6u + offset);
     const std::uint32_t sum = (v.r16(at) | static_cast<std::uint32_t>(v.mem[at + 2]) << 16) + amount;
@@ -60,17 +60,17 @@ void add_money(Vm& v, std::uint16_t offset, std::uint32_t amount) {
 }
 
 void install_words(Vm& vm) {
-    vm.set_op(0x7A, [](Vm& v) {  // WRITE_DEREF ($8CE48F): Wort an die Adresse (Figurenfelder)
+    vm.set_op(0x7A, [](Vm& v) {  // WRITE_DEREF ($8CE48F): word at address (actor fields)
         const std::uint16_t at = v.expr();
         v.w16(at, v.expr());
         return true;
     });
-    vm.set_op(0x84, [](Vm& v) {  // $8CD971: Versatz, Betrag als Ausdruck
+    vm.set_op(0x84, [](Vm& v) {  // $8CD971: offset, amount as expression
         const std::uint16_t offset = v.expr();
         add_money(v, offset, v.expr());
         return true;
     });
-    vm.set_op(0x7C, [](Vm& v) {  // GIVE_MONEY ($8CD940): Versatz als Ausdruck, Betrag in drei Bytes
+    vm.set_op(0x7C, [](Vm& v) {  // GIVE_MONEY ($8CD940): offset as expression, amount in three bytes
         const std::uint16_t offset = v.expr();
         const std::uint16_t low = v.fetch16();
         add_money(v, offset, low | static_cast<std::uint32_t>(v.fetch8()) << 16);
@@ -113,9 +113,9 @@ void install_brightness(Vm& vm, ScriptHost& host) {
         v.w16(kFadeRequest, kFadeRunning);  // Ziel 0
         return true;
     });
-    // $26 ($8CE007) und $91 ($8CE051): ist das Bild aus oder schwarz, erst $8085D8 (nur wenn es nicht schon
-    // abgeschaltet ist), dann Kamera aufs Ziel und Helligkeit 0. $26 blendet danach auf 15 ein, $91 setzt die
-    // Helligkeit sofort auf den Ausdruck.
+    // $26 ($8CE007) and $91 ($8CE051): if the screen is off or black, first call $8085D8 (only if it is not already
+    // off), then move the camera to the target and set brightness to 0. $26 then fades in to 15; $91 sets brightness
+    // immediately to the expression value.
     const auto dark_then = [h](Vm& v, const std::function<void()>& then) {
         const std::uint8_t b = v.mem[kBrightness];
         if (!(b & kForcedBlank) && (b & kFullBrightness) != 0) return then();
@@ -146,7 +146,7 @@ void install_brightness(Vm& vm, ScriptHost& host) {
 }
 
 void install_shake(Vm& vm) {
-    vm.set_op(0x8D, [](Vm& v) {  // SCREEN_SHAKE ($8CE786): an ($90989C, Ausschlag 4) oder aus ($909893)
+    vm.set_op(0x8D, [](Vm& v) {  // SCREEN_SHAKE ($8CE786): on ($90989C, amplitude 4) or off ($909893)
         if (v.fetch8() != 0) {
             constexpr std::uint16_t kDefaultAmount = 4;
             v.w16(kShakeOn, u16(v.r16(kShakeOn) + 1));
@@ -160,8 +160,8 @@ void install_shake(Vm& vm) {
 }
 
 void install_layers(Vm& vm, ScriptHost& host) {
-    // $82 ($8CE610) und $83 ($8CE648) schreiben TM/TS/CGADSUB/CGWSEL direkt in die Register (an den Wirt); Zustand
-    // ist dazu das HUD-Bit $0B29 = Flag $497.
+    // $82 ($8CE610) and $83 ($8CE648) write TM/TS/CGADSUB/CGWSEL directly to registers (through the host); the state
+    // for this is HUD bit $0B29 = flag $497.
     ScriptHost* h = &host;
     const auto layers = [h](std::uint16_t from) {
         return [h, from](Vm& v) {
@@ -177,7 +177,7 @@ void install_layers(Vm& vm, ScriptHost& host) {
 
 void install_colors(Vm& vm, ScriptHost& host) {
     ScriptHost* h = &host;
-    vm.set_op(0x97, [h](Vm& v) {  // ?OP_7SUB ($8CE8B2): Rot, Grün, Blau dazu, Anteil, Zielfarbe, erste Farbe, Anzahl
+    vm.set_op(0x97, [h](Vm& v) {  // ?OP_7SUB ($8CE8B2): RGB additions, amount, target color, first color, count
         ScriptHost::ColorFade f;
         f.add_r = static_cast<std::int16_t>(v.expr());
         f.add_g = static_cast<std::int16_t>(v.expr());
@@ -204,16 +204,16 @@ void install_colors(Vm& vm, ScriptHost& host) {
 }  // namespace
 
 std::uint16_t fade_color(std::uint16_t c, const ScriptHost::ColorFade& fade) {
-    // Zuschläge wie $8CE8E0: Rot so, Grün << 5, Blau mit XBA und zwei ASL (bei negativem Blau nicht dasselbe wie <<
+    // Additions as in $8CE8E0: red as is, green << 5, blue with XBA and two ASL (for negative blue this differs from <<
     // 10).
     const std::uint16_t add_r = u16(fade.add_r), add_g = u16(fade.add_g << 5);
     const std::uint16_t raw_b = u16(fade.add_b);
     const std::uint16_t add_b = u16(u16((raw_b << 8) | (raw_b >> 8)) << 2);
     const std::uint16_t f = u16(fade.factor), target = fade.target;
-    // $90D36F: je Kanal in den Bits 8 bis 12 zwei 8x8-Produkte ($4202/$4203), Quelle mal (256 - Anteil) über das
-    // Komplement + 1, Ziel mal Anteil. Anteil 0: Quelle; ab $100 (positiv): Ziel.
+    // $90D36F: for each channel, two 8x8 products ($4202/$4203) in bits 8 to 12, source times (256 - amount) through
+    // the complement + 1, target times amount. Amount 0: source; from $100 (positive): target.
     if (f == 0) {
-        // unverändert
+        // unchanged
     } else if (f >= 0x0100 && !(f & 0x8000)) {
         c = target;
     } else {
@@ -226,7 +226,7 @@ std::uint16_t fade_color(std::uint16_t c, const ScriptHost::ColorFade& fade) {
                 ((channel(u16(c << 3), u16(target << 3)) >> 3) & 0x3E0) |
                 ((channel(u16(c >> 2), u16(target >> 2)) << 2) & 0x7C00));
     }
-    // $8CE92B: Kanal + Zuschlag; negativ 0, zu groß das Maximum. Blau prüft nur das Vorzeichen.
+    // $8CE92B: channel + addition; negative becomes 0, too large becomes the maximum. Blue checks only the sign.
     const auto clamp = [](std::uint16_t v, std::uint16_t limit, std::uint16_t max) -> std::uint16_t {
         if (v & 0x8000) return 0;
         return v >= limit ? max : v;
@@ -260,11 +260,11 @@ void install_audio(Vm& vm, ScriptHost& host) {
         h->volume_fade(false);
         return true;
     });
-    vm.set_op(0x86, [h](Vm& v) {  // ?AUDIO_VOL ($8CE67C): Musiklautstärke $9A setzen, Kommando $28
+    vm.set_op(0x86, [h](Vm& v) {  // ?AUDIO_VOL ($8CE67C): set music volume $9A, command $28
         h->music_volume(static_cast<std::uint8_t>(v.expr()));
         return true;
     });
-    vm.set_op(0x87, [h](Vm& v) {  // ?AUDIO_SPD ($8CE696): Tempo der Musik, Kommando $2A
+    vm.set_op(0x87, [h](Vm& v) {  // ?AUDIO_SPD ($8CE696): music tempo, command $2A
         h->music_tempo(v.expr());
         return true;
     });
@@ -272,13 +272,13 @@ void install_audio(Vm& vm, ScriptHost& host) {
 
 void install_objects(Vm& vm, ScriptHost& host) {
     ScriptHost* h = &host;
-    vm.set_op(0x5C, [h](Vm& v) {  // SET_OBJ_STATE ($8CE1CC, $90A372): sofort mit Bit 15 oder schwarzem Bild
+    vm.set_op(0x5C, [h](Vm& v) {  // SET_OBJ_STATE ($8CE1CC, $90A372): immediately with bit 15 or a black screen
         const std::uint16_t index = v.expr();
         const std::uint16_t target = v.expr();
         h->set_object(index, target, (target & 0x8000) || (v.mem[kBrightness] & kForcedBlank));
         return true;
     });
-    vm.set_op(0x5D, [h](Vm& v) {  // UNLOAD_OBJ_IF ($8CE200): Ziel $7F, wenn das Flag steht, sonst 0
+    vm.set_op(0x5D, [h](Vm& v) {  // UNLOAD_OBJ_IF ($8CE200): target $7F if the flag is set, otherwise 0
         const std::uint16_t index = v.expr();
         const std::uint16_t flag = v.fetch16();
         const bool set = v.mem[u16(kVarsA + (flag >> 3u))] & v.rom8(kBitMask + (flag & 7u));
@@ -327,7 +327,7 @@ void install_spells(Vm& vm, ScriptHost& host) {
 void install_text(Vm& vm, ScriptHost& host) {
     ScriptHost* h = &host;
     for (const std::uint8_t op : {std::uint8_t{0x44}, std::uint8_t{0x45}, std::uint8_t{0x46}, std::uint8_t{0x47}}) {
-        vm.set_op(op, [h, op](Vm& v) {  // MSGBOX ($8CDC79) für das Fenster $034D + Byte * $2C
+        vm.set_op(op, [h, op](Vm& v) {  // MSGBOX ($8CDC79) for window $034D + byte * $2C
             TextBoxArgs a;
             a.window = v.fetch8();
             a.col = v.fetch8();
@@ -343,7 +343,7 @@ void install_text(Vm& vm, ScriptHost& host) {
         hide_messages(v, *h);
         return true;
     });
-    vm.set_op(0x51, [h](Vm& v) {  // SHOW_TEXT ($8CDDF3): Wort / 3 = Text-ID
+    vm.set_op(0x51, [h](Vm& v) {  // SHOW_TEXT ($8CDDF3): word / 3 = text ID
         h->show_text(v.fetch_text());
         return true;
     });
@@ -355,15 +355,15 @@ void install_text(Vm& vm, ScriptHost& host) {
         resume_messages(v, *h);
         return true;
     });
-    vm.set_op(0x52, [h](Vm& v) {  // SHOW_TEXT_UNWIN2 ($8CDD87): Meldung, Wort / 3 = Text-ID
+    vm.set_op(0x52, [h](Vm& v) {  // SHOW_TEXT_UNWIN2 ($8CDD87): message, word / 3 = text ID
         queue_message(v, *h, u16(v.fetch_text()));
         return true;
     });
-    vm.set_op(0x5A, [h](Vm& v) {  // $8CE290: Meldungen weg und angehalten
+    vm.set_op(0x5A, [h](Vm& v) {  // $8CE290: remove messages and pause
         drop_messages(v, *h);
         return true;
     });
-    vm.set_op(0x5B, [h](Vm& v) {  // $8CE296 ($8CC9CC): wieder frei, außer während das HUD gleitet
+    vm.set_op(0x5B, [h](Vm& v) {  // $8CE296 ($8CC9CC): resume, except while the HUD is sliding
         constexpr std::uint16_t kHudSlide = 0x0B79;
         if (v.mem[kHudSlide] & 0x40) return true;
         if (v.mem[kHudSlide] & 0x80)
@@ -396,7 +396,7 @@ void install_purse(Vm& vm, ScriptHost& host) {
 
 void install_flight(Vm& vm, ScriptHost& host) {
     ScriptHost* h = &host;
-    vm.set_op(0x99, [h](Vm& v) {  // MODE7_MAP ($8CEA70): sechs Ausdrücke nach $0E72-$0E7B, dann der Flug $80BC00
+    vm.set_op(0x99, [h](Vm& v) {  // MODE7_MAP ($8CEA70): six expressions into $0E72-$0E7B, then flight $80BC00
         constexpr std::uint16_t kMode = 0x0E72, kBytes = 0x0E76, kHeading = 0x0E7A;
         v.w16(kMode, v.expr());
         for (std::uint16_t i = 0; i < 4; ++i) v.mem[kBytes + i] = static_cast<std::uint8_t>(v.expr());
@@ -409,7 +409,7 @@ void install_flight(Vm& vm, ScriptHost& host) {
 
 void install_calls(Vm& vm, ScriptHost& host) {
     ScriptHost* h = &host;
-    const Vm::Op call_sub = [](Vm& v) {  // CALL_SUB ($8CD789): Eintrag Byte * 3 der Tabelle ab $93:8000 + [$93:8008]
+    const Vm::Op call_sub = [](Vm& v) {  // CALL_SUB ($8CD789): entry byte * 3 in the table at $93:8000 + [$93:8008]
         const std::uint16_t n = v.fetch8();
         const std::uint32_t t = 0x938000u + u16(n * 3 + v.rom16(kSubScripts) + v.rom16(0x938000));
         v.call_packed(v.rom16(t) | static_cast<std::uint32_t>(v.rom8(t + 2)) << 16);
@@ -417,7 +417,7 @@ void install_calls(Vm& vm, ScriptHost& host) {
     };
     vm.set_op(0xA3, call_sub);
     vm.set_op(0xB0, Vm::with_args(call_sub));  // $8CD786, falls through into $A3
-    vm.set_op(0x22, [h](Vm& v) {               // CHANGE_MAP ($8CDF5A): x, y (Kacheln), Karte
+    vm.set_op(0x22, [h](Vm& v) {               // CHANGE_MAP ($8CDF5A): x, y (tiles), map
         const std::uint16_t x = u16(v.fetch8() << 3), y = u16(v.fetch8() << 3);
         const int map = v.fetch16() & 0xFF;
         change_to_map(v, *h, {map, x, y});
@@ -433,7 +433,7 @@ void change_to_map(Vm& v, ScriptHost& host, MapTarget to) {
     h->screen_off([&v, h, to] {
         v.clear_slots();
         v.w16(kMap, static_cast<std::uint16_t>(to.map));
-        // Lader $908E95 und Figuren ($8FB33F, $8FB3E5 an x, y) gehören zur Szene; danach das Kartenskript.
+        // Loader $908E95 and actors ($8FB33F, $8FB3E5 at x, y) belong to the scene; the map script follows.
         h->change_map(to.map, to.x, to.y, [&v, map = to.map] { v.start_map(map); });
     });
 }

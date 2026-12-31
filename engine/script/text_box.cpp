@@ -12,8 +12,8 @@ namespace evermore::script {
 
 namespace {
 constexpr std::uint16_t kTextAux = 0x061F;       // von $8CB051 genullt
-constexpr std::uint16_t kPattern0 = 0x1F64;      // Hintergrundkachel 0 der Fenster in Bank $C4
-constexpr std::uint16_t kMessagesKept = 0x23D3;  // nicht 0: $52 räumt die laufende Meldung nicht ab
+constexpr std::uint16_t kPattern0 = 0x1F64;      // background tile 0 for windows in bank $C4
+constexpr std::uint16_t kMessagesKept = 0x23D3;  // nonzero: $52 does not remove the current message
 constexpr std::uint16_t kHudSlide = 0x0B79;
 constexpr std::size_t kTextValues = 0x2535;  // eight words the text codes $A1 to $A8 insert
 constexpr std::uint16_t kFlagCentered = 0x0010;
@@ -27,7 +27,7 @@ std::uint16_t next_entry(std::uint16_t i) {
     return i == kQueueLast ? std::uint16_t{0} : u16(i + 3);
 }
 
-// $8CB051 nach dem Leeren ($8CB097): Zeilenbreite, Schreibposition, dann die Flags des Aufrufers (+$12).
+// $8CB051 after clearing ($8CB097): line width, write position, then the caller's flags (+$12).
 void build_window(Vm& vm, std::uint16_t y, std::uint16_t flags) {
     vm.w16(y + kTextLineWidth, u16(vm.r16(y + kTextWidth) * 8 - 2 * vm.r16(y + kTextMargin)));
     vm.w16(y + kTextX, vm.r16(y + kTextMargin));
@@ -62,7 +62,7 @@ void build_line(Vm& vm, std::uint16_t y, int col, int width) {
     build_window(vm, y, 0);
 }
 
-// Läuft eine Meldung ($0B2B & $7FFF), schließt $8CB1AC ihr Fenster nach einem Bild; dann then().
+// If a message is active ($0B2B & $7FFF), $8CB1AC closes its window after one frame; then call then().
 void close_running_message(Vm& vm, ScriptHost& host, std::function<void()> then) {
     if (!(vm.r16(kMessageTimer) & 0x7FFF)) return then();
     host.wait_frame([&vm, &host, then = std::move(then)] {
@@ -71,7 +71,7 @@ void close_running_message(Vm& vm, ScriptHost& host, std::function<void()> then)
     });
 }
 
-// $8CC8B9: laufende Meldung weg, Warteschlange leer, nur Bit 15 bleibt.
+// $8CC8B9: remove current message, clear queue, leave only bit 15.
 void empty_queue(Vm& vm, ScriptHost& host, std::function<void()> then) {
     close_running_message(vm, host, [&vm, then = std::move(then)] {
         vm.w16(kMessageHead, 0);
@@ -97,8 +97,8 @@ void open_box(Vm& vm, ScriptHost& host, const TextBoxArgs& a) {
     vm.w16(y + kTextSpace, 4);
     vm.w16(y + kTextTop, 4);
     vm.w16(y + kTextMargin, 4);
-    // $8CB051 wartet vorher ein Bild, wenn $72 gesetzt ist; im Vorspann steht $72 an dieser Stelle nie (die Bildfolge
-    // im Mitschnitt erklären allein die Wartestellen beim Leeren). Wer $72 setzt, ist noch nicht verfolgt.
+    // $8CB051 waits one frame first if $72 is set; in the opening, $72 is never set here (the image sequence
+    // in the capture only the waits while clearing account for this). Who sets $72 has not been traced yet.
     const std::uint16_t flags = a.framed ? 0 : kFlagCentered;
     host.clear_window(a.width, a.height, [&vm, &host, y, flags] {
         build_window(vm, y, flags);
@@ -108,13 +108,13 @@ void open_box(Vm& vm, ScriptHost& host, const TextBoxArgs& a) {
 }  // namespace
 
 void open_text_box(Vm& vm, ScriptHost& host, const TextBoxArgs& a) {
-    // $8CC906: eine laufende Meldung geht vorher zu.
+    // $8CC906: close a current message first.
     close_running_message(vm, host, [&vm, &host, a] { open_box(vm, host, a); });
 }
 
 void reset_text_windows(Vm& vm) {
-    // $8CAED7: Meldungszähler 0; die acht Fensterstrukturen (nicht in gleichem Abstand) bekommen ihren Textpuffer
-    // (+$18, $A000 + $500 * n) und ihre Kacheln im VRAM (+$1A, Wort $0C00 + $280 * n), Zustand +$2A = 0.
+    // $8CAED7: message counter 0; the eight window structures (not evenly spaced) get their text buffer
+    // (+$18, $A000 + $500 * n) and its VRAM tiles (+$1A, word $0C00 + $280 * n), state +$2A = 0.
     constexpr std::array<std::uint16_t, 8> kWindows = {0x034D, 0x0379, 0x03A5, 0x03DD, 0x0409, 0x0435, 0x046D, 0x0499};
     for (const std::uint16_t a : {kMessageTimer, std::uint16_t{0x0B2F}, std::uint16_t{0x0B31}}) vm.w16(a, 0);
     for (std::size_t n = 0; n < kWindows.size(); ++n) {
@@ -126,11 +126,11 @@ void reset_text_windows(Vm& vm) {
 }
 
 void close_text_box(Vm& vm, ScriptHost& host) {
-    // $8CB1AC mit Y = $034D (Z gelöscht): $72 = 0, ein Bild warten, dann die Tilemap des Fensters zurücksetzen
-    // (SNES-Ausgabe); $8CC920 löscht Bit 15 von $0B2B.
+    // $8CB1AC with Y = $034D (Z cleared): $72 = 0, wait one frame, then reset the window tilemap
+    // (SNES output); $8CC920 clears bit 15 of $0B2B.
     host.wait_frame([&vm, &host] {
         host.close_window([&vm, &host] {
-            vm.w16(window_at(0) + kTextState, 0);  // im Mitschnitt nach jedem CLEAR_TEXT 0 (Bild 7232)
+            vm.w16(window_at(0) + kTextState, 0);  // recording shows 0 after every CLEAR_TEXT (frame 7232)
             resume_messages(vm, host);
         });
     });
@@ -170,7 +170,7 @@ void hold_messages(Vm& vm, ScriptHost& host) {
 void resume_messages(Vm& vm, ScriptHost& host) {
     const std::uint16_t left = vm.r16(kMessageTimer) & 0x7FFF;
     vm.w16(kMessageTimer, left);
-    if (left) show_current_message(vm, host);  // $8CC92B baut die Meldung wieder auf
+    if (left) show_current_message(vm, host);  // $8CC92B rebuilds the message
 }
 
 MessageStep step_messages(Vm& vm) {
@@ -178,7 +178,7 @@ MessageStep step_messages(Vm& vm) {
     const std::uint16_t timer = vm.r16(kMessageTimer);
     if (head == tail || (timer & 0x8000)) return MessageStep::None;
     if (timer == 0) {
-        // Mit Warteschlange kürzer: ab drei weiteren Einträgen. Der Abstand über den Umbruch rechnet wie $8CC83C.
+        // With the queue shorter: from three further entries. Spacing across the wrap is computed as in $8CC83C.
         int queued = tail - head;
         if (queued < 0) queued += 23;
         vm.w16(kMessageTimer, queued >= 9 ? kMessageShort : kMessageLong);
