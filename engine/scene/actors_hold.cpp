@@ -13,7 +13,7 @@ constexpr std::uint16_t kState = w(ActorWord::State), kFlags = w(ActorWord::Flag
 constexpr std::uint16_t kX = w(ActorWord::X), kY = w(ActorWord::Y), kFacing = w(ActorWord::Facing);
 constexpr std::uint16_t kFollow98 = w(ActorWord::Attached3);
 
-// $8FCD0D: Steuerblock frei, +$10 Bit 5 (steht).
+// $8FCD0D: free the control block, +$10 bit 5 (standing).
 void hold(ActorEngine& a, Vm& v, std::uint16_t e) {
     a.release_control(v, e);
     v.w16(e + kState, u16(v.r16(e + kState) | 0x0020));

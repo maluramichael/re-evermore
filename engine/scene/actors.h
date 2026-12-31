@@ -137,7 +137,7 @@ public:
     void set_sprite(script::Vm& vm, std::uint16_t e, std::uint16_t action, std::uint16_t kind);
     // $908124: entry in the action table $C4:0000 with direction variant; leave it if the script is already running.
     void set_animation(script::Vm& vm, std::uint16_t e, std::uint16_t entry);
-    // $90817B: Animationsskript des Eintrags starten.
+    // $90817B: start the entry's animation script.
     void start_animation(script::Vm& vm, std::uint16_t e, std::uint16_t entry);
     // Game Over ($8EE2B9-$8EE2EA): input is disabled (+$10 bit 6), the animation loops (+$12 bit 8), use entry
     // as in set_animation and run one tick ($9080D2).

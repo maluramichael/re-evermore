@@ -41,12 +41,12 @@ constexpr std::uint16_t kStateGone = 0x0008;  // $8FB2C4: besiegt, nur noch von 
 // ROM
 constexpr std::uint32_t kRecordBank = 0x8E0000;
 constexpr std::uint16_t kRamRecords = 0x2000;                      // Bank $8E darunter: WRAM-Spiegel
-constexpr std::uint16_t kRecordType = 0x03;                        // Steuerart im Werteblock (player.h)
+constexpr std::uint16_t kRecordType = 0x03;                        // control type in the value block (player.h)
 constexpr std::uint16_t kRecordTraits = 0x07, kTraitSegments = 1;  // the figure is a row of segments
-constexpr std::uint32_t kActionIndex = 0xC442D2;                   // Aktion -> Eintrag ($8CE53D)
-constexpr std::uint32_t kRowMask = 0x80A8A0;                       // Palettenzeile * 2 -> Bitmaske
-constexpr std::uint32_t kFxTypes = 0x90D9A9, kFxBank = 0x900000;   // Effektsatz je Typ ($90DCE3)
-constexpr std::uint16_t kFxLightning = 0xDB19;                     // Satz des Blitzes, Verteiler $0C -> $90DD49
+constexpr std::uint32_t kActionIndex = 0xC442D2;                   // action -> entry ($8CE53D)
+constexpr std::uint32_t kRowMask = 0x80A8A0;                       // palette row * 2 -> bit mask
+constexpr std::uint32_t kFxTypes = 0x90D9A9, kFxBank = 0x900000;   // effect type per kind ($90DCE3)
+constexpr std::uint16_t kFxLightning = 0xDB19;                     // lightning type, dispatcher $0C -> $90DD49
 
 // Search sequence of palette lines for effects ($90CDA3) and the free lines afterwards ($90CDD2).
 constexpr int kFxRowsSearch[] = {4, 5, 0, 1, 2};
@@ -666,7 +666,7 @@ void set_npc_script(Vm& v, std::uint16_t who, std::uint16_t first, std::uint16_t
 }
 
 void install_moves(Vm& vm, ActorEngine* a) {
-    vm.set_op(0x43, [a](Vm& v) {  // TP_ENT_SUB ($8CE40E): Figur, x, y
+    vm.set_op(0x43, [a](Vm& v) {  // TP_ENT_SUB ($8CE40E): figure, x, y
         const std::uint16_t e = v.expr(), x = v.expr(), y = v.expr();
         teleport(v, *a, e, x, y);
         return true;
@@ -685,7 +685,7 @@ void install_moves(Vm& vm, ActorEngine* a) {
 
 // Create and release figures, and spawn lightning.
 void install_spawn_ops(Vm& vm, ActorEngine* a) {
-    vm.set_op(0xBA, [a](Vm& v) {  // LOAD_NPC_B ($8CE0DA): Typ, x, y in Kacheln
+    vm.set_op(0xBA, [a](Vm& v) {  // LOAD_NPC_B ($8CE0DA): type, x, y in tiles
         const std::uint8_t type = v.fetch8();
         const std::uint16_t x = tiles(v), y = tiles(v);
         a->create(v, a->rom().word(kNpcRecords + 2u * type), x, y);
@@ -730,7 +730,7 @@ void install_spawn_ops(Vm& vm, ActorEngine* a) {
         v.w16(e + kRefs, u16(v.r16(e + kRefs) - 1));
         return true;
     });
-    vm.set_op(0xB5, [a](Vm& v) {  // Blitz ($8CEC1C)
+    vm.set_op(0xB5, [a](Vm& v) {  // lightning ($8CEC1C)
         a->spawn_bolt(v);
         return true;
     });
@@ -738,7 +738,7 @@ void install_spawn_ops(Vm& vm, ActorEngine* a) {
 
 // Image, flags, dialogue, and facing direction of a figure.
 void install_look_ops(Vm& vm, ActorEngine* a) {
-    vm.set_op(0x78, [a](Vm& v) {  // SET_SPRITE ($8CE4B1): Figur, Aktion, Art
+    vm.set_op(0x78, [a](Vm& v) {  // SET_SPRITE ($8CE4B1): figure, action, kind
         const std::uint16_t e = v.expr(), action = v.fetch16(), kind = v.expr();
         a->set_sprite(v, e, action, kind);
         return true;
@@ -754,12 +754,12 @@ void install_look_ops(Vm& vm, ActorEngine* a) {
         v.w16(v.slot() + script::kSlotEvents, 0);
         return false;
     });
-    vm.set_op(0xA9, [](Vm& v) {  // ?OP_2SUB ($8CEAEB): Figur, Wert
+    vm.set_op(0xA9, [](Vm& v) {  // ?OP_2SUB ($8CEAEB): figure, value
         const std::uint16_t e = v.expr();
         flag_op(v, e, v.expr());
         return true;
     });
-    vm.set_op(0x3D, [](Vm& v) {  // SET_NPC_TALK ($8CE14C): Figur, Skriptnummer; ansprechbar (+$68 = Bit 6)
+    vm.set_op(0x3D, [](Vm& v) {  // SET_NPC_TALK ($8CE14C): figure, script number; talkable (+$68 = bit 6)
         const std::uint16_t e = v.expr();
         v.w16(e + w(ActorWord::NpcScript), v.fetch16());
         constexpr std::uint16_t kTalkable = 0x0040;

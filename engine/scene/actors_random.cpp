@@ -136,7 +136,7 @@ void ActorEngine::pass_random(Vm& vm, int frames) {
 // $8FDC4F-$8FDC76: check six side characters per pass for visibility ($8FC3A4), starting at pointer $0EBE.
 void ActorEngine::sight_ring(Vm& vm) {
     std::uint16_t e = vm.r16(kSightCursor);
-    if (e < kNpcFirst || e >= kBoy) return;  // Liste nie angelegt
+    if (e < kNpcFirst || e >= kBoy) return;  // list not initialized
     for (int i = 0; i < kSightsPerPass; ++i) {
         if (vm.r16(e + w(ActorWord::State)) & (kListActive | kListWaiting)) check_sight(vm, e);
         e = u16(e + kNpcSize);
