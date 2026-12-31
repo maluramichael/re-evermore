@@ -11,6 +11,7 @@
 // (0x98) Glyphe 2 und Schatten 1.
 #include <array>
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <vector>
 #include "core/span.h"
@@ -110,10 +111,14 @@ private:
     int used() const { return (w_.flags & (kTextCenter | kTextRight)) ? 0 : w_.x - w_.margin; }
     int measure_word();
     Copy copy_word();
+    std::optional<Copy> copy_control(std::uint8_t c);
+    Copy end_of_source();
     bool measure_and_copy();
     bool render_line(TextStop& stop);
     bool after_line(TextStop& stop);
     void draw(std::uint8_t c);
+    void draw_control(std::uint8_t c);
+    void draw_glyph(int g);
 
     TextWindow& w_;
     const Font& font_;

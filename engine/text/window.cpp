@@ -56,44 +56,7 @@ void text_newline(TextWindow& w, const Font& font) {
 void TextWriter::draw(std::uint8_t c) {
     // $8CA761 und $8CA8BC.
     if (c == 0) return;
-    if (c >= 0x84 && c < 0xC0) {
-        switch (c) {
-            case 0x8A:
-            case 0x8B: {
-                const int pointer = c == 0x8A ? 0x60 : 0x61;
-                w_.choices.push_back({w_.x, w_.y, pointer});
-                w_.x += font_.glyphs[static_cast<std::size_t>(pointer)].width + w_.spacing;
-                break;
-            }
-            case 0x8E:
-                w_.flags &= ~kTextNoShadow;
-                break;
-            case 0x8F:
-                w_.flags |= kTextNoShadow;
-                break;
-            case 0x90:
-                w_.flags |= kTextBold;
-                break;
-            case 0x91:
-                w_.flags &= ~kTextBold;
-                break;
-            case 0x96:
-                w_.flags |= kTextSlow;
-                break;
-            case 0x97:
-                w_.flags &= ~kTextSlow;
-                break;
-            case 0x98:
-                w_.flags |= kTextInverted;
-                break;
-            case 0x99:
-                w_.flags &= ~kTextInverted;
-                break;
-            default:
-                break;
-        }
-        return;
-    }
+    if (c >= 0x84 && c < 0xC0) return draw_control(c);
     const int code = c >= 0xC0 ? c - 0x39 : c;
     if (code == 0x0A) {
         text_newline(w_, font_);
@@ -102,18 +65,59 @@ void TextWriter::draw(std::uint8_t c) {
     } else if (code == 0x20) {
         w_.x += w_.space;
     } else {
-        const int g = code - 0x20;
-        if (g < 0 || g >= kFontGlyphs) return;
-        const int remaining = w_.width * 8 - w_.margin - w_.x;
-        int width = font_.glyphs[g].width;
-        if (width < remaining) {
-            text_blit(w_, font_, g, w_.x, w_.y);
-            if (w_.flags & kTextBold) {
-                text_blit(w_, font_, g, w_.x + 1, w_.y);
-                ++width;
-            }
+        draw_glyph(code - 0x20);
+    }
+}
+
+void TextWriter::draw_glyph(int g) {
+    if (g < 0 || g >= kFontGlyphs) return;
+    const int remaining = w_.width * 8 - w_.margin - w_.x;
+    int width = font_.glyphs[g].width;
+    if (width < remaining) {
+        text_blit(w_, font_, g, w_.x, w_.y);
+        if (w_.flags & kTextBold) {
+            text_blit(w_, font_, g, w_.x + 1, w_.y);
+            ++width;
         }
-        w_.x += width + w_.spacing;
+    }
+    w_.x += width + w_.spacing;
+}
+
+void TextWriter::draw_control(std::uint8_t c) {
+    switch (c) {
+        case 0x8A:
+        case 0x8B: {
+            const int pointer = c == 0x8A ? 0x60 : 0x61;
+            w_.choices.push_back({w_.x, w_.y, pointer});
+            w_.x += font_.glyphs[static_cast<std::size_t>(pointer)].width + w_.spacing;
+            break;
+        }
+        case 0x8E:
+            w_.flags &= ~kTextNoShadow;
+            break;
+        case 0x8F:
+            w_.flags |= kTextNoShadow;
+            break;
+        case 0x90:
+            w_.flags |= kTextBold;
+            break;
+        case 0x91:
+            w_.flags &= ~kTextBold;
+            break;
+        case 0x96:
+            w_.flags |= kTextSlow;
+            break;
+        case 0x97:
+            w_.flags &= ~kTextSlow;
+            break;
+        case 0x98:
+            w_.flags |= kTextInverted;
+            break;
+        case 0x99:
+            w_.flags &= ~kTextInverted;
+            break;
+        default:
+            break;
     }
 }
 
@@ -161,63 +165,72 @@ TextWriter::Copy TextWriter::copy_word() {
     for (;;) {
         const std::uint8_t c = at(pos_++);
         if (c >= 0x80 && c < 0xC0) {
-            if (c == 0x80) {
-                line_.insert(line_.end(), {0x80, at(pos_), at(pos_ + 1)});
-                pos_ += 2;
-                continue;
-            }
-            if (is_name_code(c)) {
-                stack_.push_back({src_, pos_});
-                const std::string text = c == 0x83 ? "player 3" : c == 0x84 ? "player 4" : names_[c - 0x80];
-                src_.assign(text.begin(), text.end());
-                src_.push_back(0);
-                pos_ = 0;
-                return Copy::Resume;  // vom Namen aus weiter messen
-            }
-            switch (c) {
-                case 0x86:
-                case 0x87:
-                    line_.push_back(c);
-                    return Copy::LineDone;
-                case 0x92:
-                    w_.flags = (w_.flags & ~kTextRight) | kTextCenter;
-                    return Copy::Resume;
-                case 0x93:
-                    w_.flags &= ~(kTextCenter | kTextRight);
-                    return Copy::Resume;
-                case 0x94:
-                    w_.flags = (w_.flags & ~kTextCenter) | kTextRight;
-                    return Copy::Resume;
-                case 0x96:
-                case 0x97:
-                    line_.push_back(c);
-                    return Copy::Resume;
-                case 0x88:
-                case 0x89:
-                case 0x95:
-                    // Das Spiel bleibt hier im Setzer hängen; ohne Ausnahme im Spieltakt endet der Text an dieser
-                    // Stelle (kein Text der Europa-ROM enthält diese Codes, tests/test_text.cpp).
-                    w_.flags |= kTextDone;
-                    return Copy::LineDone;
-                default:
-                    line_.push_back(c);
-                    continue;
-            }
+            if (const std::optional<Copy> done = copy_control(c)) return *done;
+            continue;
         }
         if (c == 0x0A) return Copy::LineDone;
-        if (c == 0) {
-            if (!stack_.empty()) {
-                src_ = std::move(stack_.back().src);
-                pos_ = stack_.back().pos;
-                stack_.pop_back();
-                return Copy::Resume;
-            }
-            w_.flags |= kTextDone;
-            return Copy::LineDone;
-        }
+        if (c == 0) return end_of_source();
         line_.push_back(c);
         if (c == 0x20) return Copy::WordDone;
     }
+}
+
+// Empty: the word goes on.
+std::optional<TextWriter::Copy> TextWriter::copy_control(std::uint8_t c) {
+    if (c == 0x80) {
+        line_.insert(line_.end(), {0x80, at(pos_), at(pos_ + 1)});
+        pos_ += 2;
+        return std::nullopt;
+    }
+    if (is_name_code(c)) {
+        stack_.push_back({src_, pos_});
+        const std::string text = c == 0x83 ? "player 3" : c == 0x84 ? "player 4" : names_[c - 0x80];
+        src_.assign(text.begin(), text.end());
+        src_.push_back(0);
+        pos_ = 0;
+        return Copy::Resume;  // vom Namen aus weiter messen
+    }
+    switch (c) {
+        case 0x86:
+        case 0x87:
+            line_.push_back(c);
+            return Copy::LineDone;
+        case 0x92:
+            w_.flags = (w_.flags & ~kTextRight) | kTextCenter;
+            return Copy::Resume;
+        case 0x93:
+            w_.flags &= ~(kTextCenter | kTextRight);
+            return Copy::Resume;
+        case 0x94:
+            w_.flags = (w_.flags & ~kTextCenter) | kTextRight;
+            return Copy::Resume;
+        case 0x96:
+        case 0x97:
+            line_.push_back(c);
+            return Copy::Resume;
+        case 0x88:
+        case 0x89:
+        case 0x95:
+            // Das Spiel bleibt hier im Setzer hängen; ohne Ausnahme im Spieltakt endet der Text an dieser
+            // Stelle (kein Text der Europa-ROM enthält diese Codes, tests/test_text.cpp).
+            w_.flags |= kTextDone;
+            return Copy::LineDone;
+        default:
+            line_.push_back(c);
+            return std::nullopt;
+    }
+}
+
+// The end of a name goes back to the text around it, the end of the text ends it.
+TextWriter::Copy TextWriter::end_of_source() {
+    if (!stack_.empty()) {
+        src_ = std::move(stack_.back().src);
+        pos_ = stack_.back().pos;
+        stack_.pop_back();
+        return Copy::Resume;
+    }
+    w_.flags |= kTextDone;
+    return Copy::LineDone;
 }
 
 bool TextWriter::measure_and_copy() {
