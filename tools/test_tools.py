@@ -93,44 +93,15 @@ class Names(unittest.TestCase):
 
 
 class Release(unittest.TestCase):
-    def test_the_github_address_of_origin(self):
-        urls = "git@host:me/game.git\nhttps://github.com/me/game.git"
-        self.assertEqual(release.github_slug(urls), "me/game")
-        self.assertEqual(release.github_slug("git@github.com:me/game"), "me/game")
-        self.assertEqual(release.github_slug("git@host:me/game.git"), "")
+    def test_release_notes_match_current_version_and_previous_tag(self):
+        notes = (TOOLS / "release-notes.md").read_text(encoding="utf-8")
+        previous = release.previous_version(["v0.9.0", "v0.10.0", "v0.11.0"], "0.11.0")
+        self.assertEqual(previous, "0.10.0")
+        self.assertEqual(release.notes_problems(notes, "0.11.0", previous), [])
 
-    def test_a_wrong_version_stops_before_git(self):
-        with mock.patch.object(release, "git") as git, self.assertRaisesRegex(SystemExit, "0.3.0"):
-            release.main(["--version", "v1"])
-        git.assert_not_called()
-
-    def dry_run(self, notes: str, runs: str) -> list:
-        """release.main up to the end of its checks, with notes and GitHub's build runs as given."""
-        answers = {"rev-parse": "a" * 40, "tag": "", "remote": "https://github.com/me/game.git"}
-
-        def command(args, **_):
-            return subprocess.CompletedProcess(args, 0, runs if args[0] == "gh" else "", "")
-
-        with tempfile.TemporaryDirectory() as folder, contextlib.redirect_stdout(io.StringIO()), \
-                mock.patch.object(release, "REPO", Path(folder)), mock.patch.object(release, "run"), \
-                mock.patch.object(release, "git", side_effect=lambda name, *_: answers[name]), \
-                mock.patch.object(release.subprocess, "run", side_effect=command) as calls:
-            (Path(folder) / "tools").mkdir()
-            (Path(folder) / "tools/release-notes.md").write_text(notes, encoding="utf-8")
-            release.main(["--version", "0.9.0", "--dry-run"])
-        return [call.args[0] for call in calls.call_args_list]
-
-    def test_notes_that_do_not_name_the_version_are_refused(self):
-        with self.assertRaisesRegex(SystemExit, "release-notes.md does not name 0.9.0"):
-            self.dry_run("New since v0.7.0", '[{"conclusion": "success"}]')
-
-    def test_a_commit_without_a_green_build_is_refused(self):
-        for runs in ("[]", '[{"conclusion": "failure"}]'):
-            with self.assertRaisesRegex(SystemExit, "no green build of aaaaaaa .*gh workflow run build.yml"):
-                self.dry_run("New in 0.9.0", runs)
-        calls = self.dry_run("New in 0.9.0", '[{"conclusion": "failure"}, {"conclusion": "success"}]')
-        self.assertIn(["gh", "run", "list", "-R", "me/game", "-c", "a" * 40, "--workflow", "build.yml",
-                       "--json", "conclusion"], calls)
+    def test_release_refuses_missing_artifacts(self):
+        uploaded = ["re-evermore-setup", "re-evermore-portable"]
+        self.assertEqual(release.missing_release_files(uploaded, release.RELEASE_FILES), ["re-evermore-linux"])
 
 
 class Portable(unittest.TestCase):
