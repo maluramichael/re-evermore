@@ -62,7 +62,7 @@ To try a fresh build at a given spot: `uv run --no-project python -I tools/try.p
 
 ## Autopilot
 
-The autopilot plays the part of the game that exists so far in one run, from power-on through the village (dog's name, item shop, inn) to the map east of it, using controller buttons only: no save states, no jumps, no changed game state. It fails when it does not arrive in time, when an event script stops or when the engine reports a path it has not rebuilt yet. A god mode (`-godmode on`, nobody dies) is allowed for this RPG and is switched on in the test, but the run has not needed it. Details in [durchspielen.md](durchspielen.md) (German).
+The autopilot plays the part of the game that exists so far in one run, from power-on through the village (dog's name, item shop, inn), the quicksand and the bug mazes to the victory over Thraxx, using controller buttons only: no save states, no jumps, no changed game state. It fails when it does not arrive in time, when an event script stops or when the engine reports a path it has not rebuilt yet. A god mode (`-godmode on`, nobody dies) is allowed for this RPG and is switched on in the test. The run needs it only in the fight against Thraxx. Details in [durchspielen.md](durchspielen.md) (German).
 
 ```
 evermore.exe -rom <file> -autopilot tests\playthrough     # headless, silent, a few seconds, exit code 0 or 1

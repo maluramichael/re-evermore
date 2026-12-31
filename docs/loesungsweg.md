@@ -31,6 +31,7 @@ Der Weg in Spielreihenfolge, so weit die Engine ihn hat. Beleg je Schritt: **gef
 | 25 | Map 91 to its east exit (848, 248), map 89 over the quicksand to the south exit (400, 1224): five strips, each time wait on the edge, then straight across | gefahren, Orakel ([kaefernest.md](slice/kaefernest.md)), autopilot `11_treibsand` |
 | 26 | Tar pits (map 103): Wax at (192, 336), Oil at (80, 608) and (320, 832), exit at (976, 970) into the hive | gefahren, Orakel ([kaefernest.md](slice/kaefernest.md)), autopilot `11_treibsand` without the ingredients |
 | 27 | The hive: map 22 to (416, 124), map 23 with two bridges outside, up to the exit to the boss at (232, 100) | gefahren, Orakel ([kaefernest.md](slice/kaefernest.md)), autopilot `12_kaefernest` |
+| 28 | Thraxx (map 24): three blows at the ribs open them, then hit the heart from inside at (192, 164), going out before they close; after the fourth time they stay open. 750 talons and the Spider's Claw | gefahren, Orakel ([thraxx.md](slice/thraxx.md)), autopilot `13_thraxx` |
 
 ## Quellen
 

@@ -1,0 +1,21 @@
+# Thraxx (S14): out of map 23 to the north, the fight on map 24, the scene with the Spider's Claw, until the boy is under
+# control again. Three blows at the ribs open them, then the heart is hit from inside, at (192, 164); after the fourth
+# time they stay open (docs/slice/thraxx.md). There is no healing on the way but the Petals that are left, the god mode
+# helps here.
+step 14
+heal petals 25
+goto 232 60 until map 24
+# The scene at the start begins when the boy comes up to the boss.
+walk 192 300 x limit=1500
+shot entry
+fight from 192 164 up until frames 1500
+shot fight
+# Song 40: the heart has had its last hit.
+fight from 192 164 up until song 40 limit=20000
+shot victory
+wait song 61
+wait frames 120
+shot claw
+wait control
+expect map 24
+shot over

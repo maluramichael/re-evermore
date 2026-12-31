@@ -39,6 +39,7 @@ goto exit 0 until map 92           # zum n-ten Ausgang (Trittauslöser der Karte
 goto object 3                      # zum n-ten Knopfauslöser (Truhe, Hütte)
 goto figure 0                      # neben eine wandernde Figur und zu ihr drehen
 fight until song 26                # die Gegner der Karte bekämpfen, bis die Bedingung gilt
+fight from 192 164 up until song 40  # a boss that stands: strike upwards from this place, also while a script runs
 talk 0                             # follow the 0th figure and press B until its talk begins
 press b until choice               # until a text waits for an answer
 trade petals                       # in the open shop ring: buy or sell one, then shut the ring
@@ -65,6 +66,11 @@ is one or two pixels wide; when the 8 pixel lattice misses it, `goto` takes a fr
 bei voller Leiste zuschlagen, beim Laden Abstand halten. Ein Gegner, der nicht anläuft (Maden, Blumen), wird nach zwei Sekunden selbst aufgesucht. `fight until no-enemies` endet, wenn seit 15 Sekunden kein
 Gegner mehr steht oder wartet (die Raptoren kommen in Wellen).
 
+`fight from` is for a boss that is hit from one place. The pilot goes there, or in front of what bars the way in, and
+strikes in the given direction. When the ribs of Thraxx close around the boy there is no way any more: then he strikes
+at a button trigger beside him, which opens them again. The scripts of such a map never stop, so the pilot asks whether
+the figure obeys the pad and not whether a script runs, for healing too.
+
 Hat die Geschichte zwei Ausgänge, spielt je ein Abschnitt einen davon: `only <bedingung>` lässt den Rest des
 Abschnitts aus, wenn sie nicht gilt. Beim Hinterhalt der Raptoren sind das `08a_niederlage` (`only map 81`, man wacht
 im Dorf auf) und `08b_sieg` (`only map 92`, zu Fuß in die Hütte von Fire Eyes).
@@ -81,7 +87,7 @@ Start verpufft in den ersten Wartestellen: wer einen Kampf streuen will, setzt s
 (Hütten, Truhen, Gespräche), dem Spieler grün und den Figuren rot, 2 Kartenpixel je Bildpixel. Dazu steht die Figurenliste
 mit Koordinaten im Lauf-Protokoll. So entsteht eine Route aus den Schritten der Lösung ohne Probieren.
 
-## Stand je Abschnitt (30.12.2026)
+## Stand je Abschnitt (31.12.2026)
 
 | Abschnitt | Inhalt | Slice-Schritte | Ende bei Spielbild |
 |---|---|---|---|
@@ -98,9 +104,10 @@ mit Koordinaten im Lauf-Protokoll. So entsteht eine Route aus den Schritten der 
 | `09_huette` | aus der Hütte ins Dorf, zum Mann vor Fire Eyes' Hütte, Hund benennen ("Rex"), Alchemie-Unterricht | S13 | 42267 |
 | `10_dorf` | the village: two villagers, 30 talons from a gourd, buy and use a Petal, a night in the inn, sell the Nectar of the inn, Petals for the rest, out of the east gate onto map 91 | S14 | 50064 |
 | `11_treibsand` | map 91 to its east exit, over the quicksand of map 89, around the tar of map 103 into the hive (map 22) | S14 | 61523 |
-| `12_kaefernest` | the bug mazes: map 22 to its north exit, map 23 round the hive and over the bone bridges of map 103, up to the door of Thraxx | S14 | 69635 |
+| `12_kaefernest` | the bug mazes: map 22 to its north exit, map 23 round the hive and over the bone bridges of map 103, up to the door of Thraxx | S14 | 69145 |
+| `13_thraxx` | map 24: the fight against Thraxx, the Spider's Claw, until the boy is under control again | S14 | 77055 |
 
-Der ganze Lauf braucht rund 10 bis 25 Sekunden, auf einem voll ausgelasteten Rechner mehrere Minuten. Hilfen: keine. God-Mode ist im Test eingeschaltet und hat nie eingegriffen. Der Hinterhalt kann so oder so ausgehen; in diesem Lauf gewinnt der Junge, deshalb wird `08a_niederlage` ausgelassen.
+Der ganze Lauf braucht rund 40 Sekunden, auf einem voll ausgelasteten Rechner mehrere Minuten. Hilfen: bis zur Tür von Thraxx keine. In `13_thraxx` hat der God-Mode in diesem Lauf 14 Mal einen tödlichen Treffer abgefangen (5 bis 68 Mal bei 48 verschobenen Starts, alle kommen an): der Junge kommt mit 18 von 48 KP und den letzten Petals an, mehr Heilung liegt nicht auf dem Weg. In allen anderen Abschnitten macht eine Hilfe den Test rot (`Result::helped`). Der Hinterhalt kann so oder so ausgehen; in diesem Lauf gewinnt der Junge, deshalb wird `08a_niederlage` ausgelassen.
 
 ## Bekannte Lücken
 

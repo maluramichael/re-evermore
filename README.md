@@ -21,7 +21,7 @@ Bring your own ROM of the game, the engine does the rest.
 > [!WARNING]
 > **Brand new and barely tested.** We are pushing hard to get this playable, so expect bugs, crashes and things that feel wrong.
 >
-> **How far can you play?** The opening: intro, first fight, escape pod, the jungle and the first village, where you can name the dog, rest and save at the inn, trade in the item shop and use what you bought. You can walk out of the east gate into the jungle behind it. That is where it ends for now, everything after it is not built yet.
+> **How far can you play?** The opening: intro, first fight, escape pod, the jungle and the first village, where you can name the dog, rest and save at the inn, trade in the item shop and use what you bought. Out of the east gate the way goes on over the quicksand and through the bug mazes to the first boss, Thraxx. That is where it ends for now: you can beat him and take the Spider's Claw, everything after it is not built yet.
 >
 > **Testers and helpers wanted.** Do you remember how Secret of Evermore felt? Play the opening next to the original and tell us what is off: how the boy and the dog move, damage and timing, the music, or the texts in your language. You need your own ROM of the game, no code. [How to help with testing](docs/testing.md), or come and say hi on [Discord](https://malura.de/go/discord?ref=re-evermore).
 
