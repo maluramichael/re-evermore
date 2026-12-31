@@ -230,6 +230,7 @@ private:
     bool start_choice(int first);
     void open_script_page(std::unique_ptr<Page> page);
     void script_page_frame();
+    void wait_frame();
     void writer_frame();  // One frame while the text writer runs
     void choice_pointer(bool shown);
     void choice_pass();

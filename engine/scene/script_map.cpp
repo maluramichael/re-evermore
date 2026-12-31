@@ -204,17 +204,7 @@ void ScriptMap::step(std::uint16_t buttons) {
         rest();
         return;
     }
-    if (!waits_.empty()) {
-        const Wait w = std::move(waits_.front());
-        waits_.erase(waits_.begin());
-        nmi_ = waits_.empty() || waits_.front().nmi;
-        if (w.after) w.after();
-        if (!waits_.empty()) return;
-        if (closing_) return close_pass();
-        if (opening_) return open_pass();
-        continue_pass();
-        return;
-    }
+    if (!waits_.empty()) return wait_frame();
     if (closing_) return close_pass();
     if (opening_) return open_pass();
     if (choosing_) return choice_pass();
@@ -226,6 +216,18 @@ void ScriptMap::step(std::uint16_t buttons) {
     if (over_) return game_over_frame();
     vm_.run_slots();
     after_runner();
+}
+
+// One frame of the waits queued by the pass; after the last one the pass goes on.
+void ScriptMap::wait_frame() {
+    const Wait w = std::move(waits_.front());
+    waits_.erase(waits_.begin());
+    nmi_ = waits_.empty() || waits_.front().nmi;
+    if (w.after) w.after();
+    if (!waits_.empty()) return;
+    if (closing_) return close_pass();
+    if (opening_) return open_pass();
+    continue_pass();
 }
 
 void ScriptMap::writer_frame() {
