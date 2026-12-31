@@ -52,9 +52,14 @@ private:
     std::optional<std::uint16_t> tapping();
     bool reached(const Condition& c, const game::Flow& flow);
 
+    std::optional<std::uint16_t> press(const game::Flow& flow);
     std::optional<std::uint16_t> name_entry(const game::Flow& flow);
     std::optional<std::uint16_t> walk(const game::Flow& flow);
     std::optional<std::uint16_t> go(const game::Flow& flow);
+    // goto a figure: turn towards it once it is in reach (d from the player to the figure).
+    std::optional<std::uint16_t> face_figure(Point d);
+    // goto a figure: the goal is the free side of it nearest to the player.
+    void aim_beside_figure(const ScriptMap& map, std::uint16_t player, Point me, Point d);
     std::optional<std::uint16_t> cross(const game::Flow& flow);
     bool off_line(Point me) const;
     bool way_blocked(const ScriptMap& map) const;
@@ -68,6 +73,10 @@ private:
     bool aim_at_trigger(const ScriptMap& map, std::uint16_t player);
     // The step triggers with avoid triggers, none without.
     std::vector<TriggerArea> triggers_to_avoid(const ScriptMap& map) const;
+    // The figures besides boy and dog with the distance to keep from each, but none that stands at from or to.
+    std::vector<std::pair<Point, int>> berths(const ScriptMap& map, Point from, Point to) const;
+    // triggers_to_avoid without those at from, and at to unless the goal is a fight.
+    std::vector<TriggerArea> triggers_in_way(const ScriptMap& map, Point from, Point to) const;
     bool plan(const ScriptMap& map, std::uint16_t player, Point to);
     // Steht die Figur auf dieser Ebene an der Stelle frei?
     bool free_at(const ScriptMap& map, std::uint16_t player, Point at);

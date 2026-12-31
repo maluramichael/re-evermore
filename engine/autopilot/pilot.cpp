@@ -144,14 +144,8 @@ Buttons Pilot::drive(const game::Flow& flow) {
     switch (goal_.verb) {
         case Verb::Wait:
             return reached(goal_.condition, flow) ? Buttons{} : Buttons{kIdle};
-        case Verb::Press: {
-            if (reached(goal_.condition, flow)) return std::nullopt;
-            if (const Buttons held = tapping()) return held;
-            // Beim Warten auf die Kontrolle nur tippen, solange ein Skript läuft: danach wäre es schon ein Angriff.
-            if (goal_.condition.kind == Condition::Kind::Control && holds(goal_.condition, flow)) return kIdle;
-            tap(bits(goal_.button), kMenuRest);
-            return tapping();
-        }
+        case Verb::Press:
+            return press(flow);
         case Verb::Name:
             return name_entry(flow);
         case Verb::Walk:
@@ -183,6 +177,15 @@ Buttons Pilot::drive(const game::Flow& flow) {
             return std::nullopt;  // der Aufrufer erledigt sie ohne Bild
     }
     return std::nullopt;
+}
+
+Buttons Pilot::press(const game::Flow& flow) {
+    if (reached(goal_.condition, flow)) return std::nullopt;
+    if (const Buttons held = tapping()) return held;
+    // Beim Warten auf die Kontrolle nur tippen, solange ein Skript läuft: danach wäre es schon ein Angriff.
+    if (goal_.condition.kind == Condition::Kind::Control && holds(goal_.condition, flow)) return kIdle;
+    tap(bits(goal_.button), kMenuRest);
+    return tapping();
 }
 
 // Cursor im Raster zum Zeichen fahren, B setzt es, am Ende START (scene/name_entry.h).
@@ -298,13 +301,16 @@ std::vector<TriggerArea> Pilot::triggers_to_avoid(const ScriptMap& map) const {
     return avoid_triggers_ ? map_triggers(map, data_.rom(), TriggerKind::Step) : std::vector<TriggerArea>{};
 }
 
-bool Pilot::plan(const ScriptMap& map, std::uint16_t player, Point to) {
-    const evermore::span<const std::uint8_t> mem = map.script().mem;
-    const Area area{peek_u16(mem, script::kMoveBounds), peek_u16(mem, script::kMoveBounds + 2),
-                    peek_u16(mem, script::kMoveBounds + 4), peek_u16(mem, script::kMoveBounds + 6)};
-    const Point from{word_of(map, player, ActorWord::X), word_of(map, player, ActorWord::Y)};
-    const auto free = [&](int x, int y) { return free_at(map, player, {x, y}); };
-    // Erst mit Abstand zu Gegnern und im Weg stehenden Figuren, findet sich so keiner, ohne.
+std::vector<TriggerArea> Pilot::triggers_in_way(const ScriptMap& map, Point from, Point to) const {
+    const bool fights = goal_.verb == Verb::Fight;
+    std::vector<TriggerArea> triggers = triggers_to_avoid(map);
+    triggers.erase(std::remove_if(triggers.begin(), triggers.end(),
+                                  [&](const TriggerArea& t) { return inside(t, from) || (!fights && inside(t, to)); }),
+                   triggers.end());
+    return triggers;
+}
+
+std::vector<std::pair<Point, int>> Pilot::berths(const ScriptMap& map, Point from, Point to) const {
     std::vector<std::pair<Point, int>> avoid;
     for (const std::uint16_t figure : map.figures()) {
         if (figure == actors::kBoy || figure == actors::kDog) continue;
@@ -313,6 +319,17 @@ bool Pilot::plan(const ScriptMap& map, std::uint16_t player, Point to) {
         const auto near = [&](Point p) { return std::abs(p.x - at.x) < berth && std::abs(p.y - at.y) < berth; };
         if (!near(from) && !near(to)) avoid.emplace_back(at, berth);
     }
+    return avoid;
+}
+
+bool Pilot::plan(const ScriptMap& map, std::uint16_t player, Point to) {
+    const evermore::span<const std::uint8_t> mem = map.script().mem;
+    const Area area{peek_u16(mem, script::kMoveBounds), peek_u16(mem, script::kMoveBounds + 2),
+                    peek_u16(mem, script::kMoveBounds + 4), peek_u16(mem, script::kMoveBounds + 6)};
+    const Point from{word_of(map, player, ActorWord::X), word_of(map, player, ActorWord::Y)};
+    const auto free = [&](int x, int y) { return free_at(map, player, {x, y}); };
+    // Erst mit Abstand zu Gegnern und im Weg stehenden Figuren, findet sich so keiner, ohne.
+    const std::vector<std::pair<Point, int>> avoid = berths(map, from, to);
     const auto clear = [&](int x, int y) {
         return free(x, y) && std::none_of(avoid.begin(), avoid.end(), [&](const std::pair<Point, int>& a) {
                    return std::abs(x - a.first.x) < a.second && std::abs(y - a.first.y) < a.second;
@@ -320,10 +337,7 @@ bool Pilot::plan(const ScriptMap& map, std::uint16_t player, Point to) {
     };
     // With avoid triggers around those too, except where the figure stands or goto wants to go.
     const bool fights = goal_.verb == Verb::Fight;
-    std::vector<TriggerArea> triggers = triggers_to_avoid(map);
-    triggers.erase(std::remove_if(triggers.begin(), triggers.end(),
-                                  [&](const TriggerArea& t) { return inside(t, from) || (!fights && inside(t, to)); }),
-                   triggers.end());
+    const std::vector<TriggerArea> triggers = triggers_in_way(map, from, to);
     const auto quiet = [&](int x, int y) {
         return std::none_of(triggers.begin(), triggers.end(), [&](const TriggerArea& t) { return inside(t, {x, y}); });
     };
@@ -409,20 +423,9 @@ Buttons Pilot::go(const game::Flow& flow) {
     const int x = word_of(*map, player, ActorWord::X), y = word_of(*map, player, ActorWord::Y);
     if (goal_.figure >= 0) {  // Figuren wandern: das Ziel ist der Platz neben ihr, zuletzt zu ihr drehen
         const auto figure = static_cast<std::uint16_t>(actors::kNpcFirst + goal_.figure * actors::kNpcSize);
-        const int dx = word_of(*map, figure, ActorWord::X) - x, dy = word_of(*map, figure, ActorWord::Y) - y;
-        const bool row = std::abs(dx) >= std::abs(dy);
-        if (std::abs(dx) <= kStrikeX && std::abs(dy) <= kStrikeX && in_control(*map)) {
-            if (goal_.facing) return goal_.until ? Buttons{kIdle} : Buttons{};
-            goal_.facing = true;
-            const Pad face = row ? (dx > 0 ? Pad::Right : Pad::Left) : (dy > 0 ? Pad::Down : Pad::Up);
-            return Buttons{bits(face)};
-        }
-        const Point nearest{x + dx - (row ? (dx > 0 ? 16 : -16) : 0), y + dy - (row ? 0 : (dy > 0 ? 16 : -16))};
-        const Point across{x + dx - (row ? 0 : (dx > 0 ? 16 : -16)), y + dy - (row ? (dy > 0 ? 16 : -16) : 0)};
-        // Something may stand on the nearest side (the fire of the inn): then the side across.
-        const Point spot = free_at(*map, player, nearest) || !free_at(*map, player, across) ? nearest : across;
-        goal_.x = spot.x;
-        goal_.y = spot.y;
+        const Point d{word_of(*map, figure, ActorWord::X) - x, word_of(*map, figure, ActorWord::Y) - y};
+        if (std::abs(d.x) <= kStrikeX && std::abs(d.y) <= kStrikeX && in_control(*map)) return face_figure(d);
+        aim_beside_figure(*map, player, {x, y}, d);
     } else if (goal_.trigger < 0 && std::abs(goal_.x - x) <= kReach && std::abs(goal_.y - y) <= kReach)
         return goal_.until ? Buttons{kIdle} : Buttons{};
     if (!in_control(*map)) return kIdle;  // eine Szene läuft: abwarten, nicht gegen die Tür laufen
@@ -435,6 +438,26 @@ Buttons Pilot::go(const game::Flow& flow) {
         failure_ = evermore::format("kein Weg von {},{} nach {},{} auf Karte {}", x, y, goal_.x, goal_.y,
                                     flow.scene().info().map);
     return held;
+}
+
+// d: from the player to the figure.
+Buttons Pilot::face_figure(Point d) {
+    if (goal_.facing) return goal_.until ? Buttons{kIdle} : Buttons{};
+    goal_.facing = true;
+    const bool row = std::abs(d.x) >= std::abs(d.y);
+    const Pad face = row ? (d.x > 0 ? Pad::Right : Pad::Left) : (d.y > 0 ? Pad::Down : Pad::Up);
+    return Buttons{bits(face)};
+}
+
+void Pilot::aim_beside_figure(const ScriptMap& map, std::uint16_t player, Point me, Point d) {
+    const bool row = std::abs(d.x) >= std::abs(d.y);
+    const int step_x = d.x > 0 ? 16 : -16, step_y = d.y > 0 ? 16 : -16;
+    const Point nearest{me.x + d.x - (row ? step_x : 0), me.y + d.y - (row ? 0 : step_y)};
+    const Point across{me.x + d.x - (row ? 0 : step_x), me.y + d.y - (row ? step_y : 0)};
+    // Something may stand on the nearest side (the fire of the inn): then the side across.
+    const Point spot = free_at(map, player, nearest) || !free_at(map, player, across) ? nearest : across;
+    goal_.x = spot.x;
+    goal_.y = spot.y;
 }
 
 // B would search a pot or gourd instead when the figure is a step too far away ($8FAC35 looks 16 pixels ahead).
