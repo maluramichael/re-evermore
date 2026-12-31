@@ -13,11 +13,11 @@ constexpr std::size_t kBoyPalette = 0x0A2F, kDogPalette = 0x0A79, kFigureField9A
 constexpr std::uint16_t kFull = 0x0400, kFlashFrame = 15;
 constexpr int kBoyFirstColor = 225, kDogFirstColor = 241, kColors = 15;
 constexpr std::uint32_t kPaletteBank = 0x900000;
-// Ziele der Mischung: heller Blitz ($8F:96F6) und das Abdunkeln, das das Original aus den Bytes ab $80:8000 nimmt.
+// Blend targets: bright flash ($8F:96F6) and the darkening values the original reads from bytes at $80:8000.
 constexpr std::uint32_t kFlashColors = 0x8F96F6, kDarkColors = 0x808000;
 constexpr std::uint16_t kFlashAmount = 0x30, kDarkAmount = 0x40;
 
-// $90D392: je Anteil (from * (256 - amount) + to * amount) / 256.
+// $90D392: each channel is (from * (256 - amount) + to * amount) / 256.
 std::uint16_t blend(std::uint16_t from, std::uint16_t to, std::uint16_t amount) {
     std::uint16_t out = 0;
     for (const int shift : {0, 5, 10}) {
@@ -42,7 +42,7 @@ ObjColorUpload tinted(evermore::span<std::uint8_t> wram, const SpriteRom& rom, c
     return u;
 }
 
-// $8F9597: die Farben aus dem Palettenpuffer zurück.
+// $8F9597: restore colors from the palette buffer.
 ObjColorUpload restored(evermore::span<std::uint8_t> wram, const Figure& f) {
     write_u16(wram, kChanged, 0);
     ObjColorUpload u{f.first_color, {}};

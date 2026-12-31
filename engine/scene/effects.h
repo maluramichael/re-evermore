@@ -1,12 +1,12 @@
 #pragma once
-// Effektliste des Spiels im WRAM-Abbild der Szene: acht Plätze zu $2C Byte ab $7E6387, vergeben im Ring ($0EC4).
-// Darin stehen die Geschosse (Animationsbefehl $4C, $90DCC7: Thunder Ball der Bazooka, Schuss der Guardbots) und die
-// Blitze (Skriptbefehl $B5, $90DCE3 mit Satz $90:DB19). Der Takt $90DE81 läuft am Ende des Figurendurchlaufs
-// $8FAF5F; Geschosse kommen über $90DBC1 in die Anzeigeliste, Blitze zeichnet ihr Takt selbst ($91CA79).
+// Game effect list in the scene's WRAM image: eight $2C-byte slots from $7E6387, allocated in a ring ($0EC4).
+// It holds projectiles (animation command $4C, $90DCC7: Bazooka Thunder Ball and Guardbot shots) and lightning
+// (script command $B5, $90DCE3 with type $90:DB19). Tick $90DE81 runs at the end of figure pass $8FAF5F; projectiles
+// enter the display list through $90DBC1, while lightning draws itself during its tick ($91CA79).
 //
-// Platz (Versätze wie im Original): +$00..$0B Animationsblock, +$0C Attribute, +$10 Besitzer (0 = frei), +$14/+$16
-// Lage (Geschoss: Pixel * 16, Blitz: Pixel), +$18 Abschusshöhe, +$1A Blick, +$1E Restbilder, +$20/+$22
-// Geschwindigkeit (Blitz: Ziel), +$24 Lebensdauer des Blitzes, +$26 Taktart, +$28 Stärke, +$2A Angriffsart.
+// Slot (offsets as in the original): +$00..$0B animation block, +$0C attributes, +$10 owner (0 = free), +$14/+$16
+// position (projectile: pixels * 16, lightning: pixels), +$18 launch height, +$1A facing, +$1E frames remaining,
+// +$20/+$22 velocity (lightning: target), +$24 lightning lifetime, +$26 tick type, +$28 power, +$2A attack type.
 #include <cstdint>
 #include <string>
 #include <vector>
@@ -27,41 +27,41 @@ inline constexpr std::uint16_t kFirst = 0x6387, kSize = 0x2C, kEnd = 0x64E7, kRi
 inline constexpr int kSlots = 8;
 }  // namespace effect_list
 
-// $90DC44: alle Plätze frei, Ring auf den ersten.
+// $90DC44: free all slots and point the ring at the first one.
 void clear_effect_list(evermore::span<std::uint8_t> wram);
 
-// Befehl $4C ($90DCC7) der Figur owner, deren Arbeitsblock block ist. Satzarten ohne Nachbau stehen danach in
+// Command $4C ($90DCC7) for figure owner, whose work block is block. Projectile types without reconstruction are listed in
 // unsupported.
 void launch_projectile(evermore::span<std::uint8_t> wram, const SpriteRom& rom, const combat::CombatRom& tables,
                        const Fight& fight, std::uint16_t owner, const ActorBlock& block, const AnimLaunch& shot,
                        std::string& unsupported);
 
-// Blitz vom Skriptbefehl $B5: Start, Ziel und Lebensdauer in Kartenpixeln bzw. Durchläufen.
+// Lightning from script command $B5: start, target, and lifetime in map pixels and passes.
 struct BoltLaunch {
     std::uint16_t owner = 0;
     std::uint16_t x = 0, y = 0, height = 0;
     std::uint16_t target_x = 0, target_y = 0;
     std::uint16_t life = 0;
-    std::uint16_t attributes = 0;  // +$0C: OBJ-Palette * 2
-    std::uint16_t power = 0;       // Satz +$16 ($90DC8E), 0 = die Stärke des Besitzers ($8FBFC0)
-    std::uint16_t kind = 0;        // Satz +$14: Angriffsart
+    std::uint16_t attributes = 0;  // +$0C: OBJ palette * 2
+    std::uint16_t power = 0;       // type +$16 ($90DC8E), 0 = owner's power ($8FBFC0)
+    std::uint16_t kind = 0;        // type +$14: attack type
 };
-// Den Platz füllt wie bei Geschossen $90DC58 (Blick des Besitzers, Stärke, Angriffsart); fight rechnet die Stärke.
+// Fill the slot as for projectiles in $90DC58 (owner's facing, power, attack type); fight computes the power.
 void add_bolt(evermore::span<std::uint8_t> wram, const BoltLaunch& bolt, const Fight& fight);
 
-// $90DE81: jeder belegte Platz einen Takt. Geschosse fliegen und treffen (fight), Blitze hängen ihre Glieder an
-// draws. error bleibt leer, wenn alles nachgebaut ist; unsupported nennt Treffer ohne Nachbau.
+// $90DE81: tick every occupied slot. Projectiles move and hit (fight); lightning appends its segments to draws.
+// error stays empty when everything is reconstructed; unsupported describes hits that are not reconstructed.
 struct EffectTick {
     std::vector<SpriteDraw>& draws;
     std::string error, unsupported;
 };
 void tick_effects(evermore::span<std::uint8_t> wram, const SpriteRom& rom, Fight& fight, EffectTick& out);
 
-// $90DBC1: die Geschosse mit Bild, in Platzfolge, für die Anzeigeliste.
+// $90DBC1: projectiles with a sprite, in slot order, for the display list.
 std::vector<ShotSprite> projectile_sprites(Bytes wram);
 
-// $80AEAB: Richtung von (0, 0) nach (dx, dy) in 256 Stufen (0 rechts, $40 unten), über die Divisionseinheit und die
-// Tabelle $80:8B25; adx und ady sind die Beträge ($12, $14).
+// $80AEAB: direction from (0, 0) to (dx, dy) in 256 steps (0 right, $40 down), using the division unit and table
+// $80:8B25; adx and ady are the absolute values ($12, $14).
 std::uint16_t aim_direction(const SpriteRom& rom, std::int16_t dx, std::int16_t dy, std::uint16_t& adx,
                             std::uint16_t& ady);
 
