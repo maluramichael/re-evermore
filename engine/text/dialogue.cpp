@@ -130,57 +130,27 @@ std::vector<TextToken> text_tokens(const std::vector<std::uint8_t>& raw) {
     return out;
 }
 
+namespace {
+
+struct ControlName {
+    std::uint8_t code;
+    const char* name;
+};
+
+constexpr ControlName kControlNames[] = {
+    {0x00, "{END}"},      {0x09, "{TAB}"},          {0x0A, "{BR}"},           {0x81, "{NAME:Boy}"},
+    {0x82, "{NAME:Dog}"}, {0x83, "{NAME:Player3}"}, {0x84, "{NAME:Player4}"}, {0x85, "{WAIT}"},
+    {0x86, "{PAGE}"},     {0x87, "{CLEAR}"},        {0x8A, "{CHOICE2}"},      {0x8B, "{CHOICE}"},
+    {0x8E, "{SHADOW}"},   {0x8F, "{NOSHADOW}"},     {0x90, "{BOLD}"},         {0x91, "{UNBOLD}"},
+    {0x92, "{CENTER}"},   {0x93, "{LEFT}"},         {0x94, "{RIGHT}"},        {0x96, "{SLOW}"},
+    {0x97, "{FAST}"},     {0x98, "{INVERT}"},       {0x99, "{UNINVERT}"},
+};
+
+}  // namespace
+
 std::string text_control_name(std::uint8_t code) {
-    switch (code) {
-        case 0x00:
-            return "{END}";
-        case 0x09:
-            return "{TAB}";
-        case 0x0A:
-            return "{BR}";
-        case 0x81:
-            return "{NAME:Boy}";
-        case 0x82:
-            return "{NAME:Dog}";
-        case 0x83:
-            return "{NAME:Player3}";
-        case 0x84:
-            return "{NAME:Player4}";
-        case 0x85:
-            return "{WAIT}";
-        case 0x86:
-            return "{PAGE}";
-        case 0x87:
-            return "{CLEAR}";
-        case 0x8A:
-            return "{CHOICE2}";
-        case 0x8B:
-            return "{CHOICE}";
-        case 0x8E:
-            return "{SHADOW}";
-        case 0x8F:
-            return "{NOSHADOW}";
-        case 0x90:
-            return "{BOLD}";
-        case 0x91:
-            return "{UNBOLD}";
-        case 0x92:
-            return "{CENTER}";
-        case 0x93:
-            return "{LEFT}";
-        case 0x94:
-            return "{RIGHT}";
-        case 0x96:
-            return "{SLOW}";
-        case 0x97:
-            return "{FAST}";
-        case 0x98:
-            return "{INVERT}";
-        case 0x99:
-            return "{UNINVERT}";
-        default:
-            break;
-    }
+    for (const ControlName& c : kControlNames)
+        if (c.code == code) return c.name;
     if (code >= 0xA1 && code <= 0xA8) return "{VALUE:" + std::to_string(code - 0xA0) + "}";
     return {};
 }
