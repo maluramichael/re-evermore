@@ -1,5 +1,5 @@
-// Wirt der Skriptbefehle (script::ScriptHost) einer Karte: Ton, Kartenobjekte, Bildwarten, Farbblende und Schirme.
-// Textfenster: script_map_text.cpp, Kartenwechsel: script_map_load.cpp, Flug: script_map_flight.cpp.
+// Script host (script::ScriptHost) for a map: sound, map objects, frame waits, fades and screens. Text windows:
+// script_map_text.cpp. Map changes: script_map_load.cpp. Flight: script_map_flight.cpp.
 #include <algorithm>
 #include <string>
 #include <utility>
@@ -18,30 +18,30 @@ using script::u16;
 
 namespace {
 
-constexpr std::uint32_t kSongTable = 0x8C87E0;  // $8C:87E0: Lied je Skriptwert ($8CDABF), negativ = keins
-constexpr std::uint16_t kSoundHandle = 0x243B;  // Parameter des Kommandos $30 vor jedem Klang ($8CDA90)
+constexpr std::uint32_t kSongTable = 0x8C87E0;  // $8C:87E0: song per script value ($8CDABF), negative = none
+constexpr std::uint16_t kSoundHandle = 0x243B;  // Parameter for command $30 before every sound ($8CDA90)
 constexpr std::uint16_t kLastSound = 0x0E51;
-constexpr std::uint32_t kSoundTable = 0x8C8700;  // Wort je Klangnummer (Byte-Abstand), negativ = keins
+constexpr std::uint32_t kSoundTable = 0x8C8700;  // Word per sound number (byte offset), negative = none
 
 }  // namespace
 
 void ScriptMap::music(std::uint8_t id) {
-    // $8CDABF: Kommandos $1A, $2A ($A0), $2C, dann lädt $8C85E7 das Lied (song(): der Ablauf startet es); nach dem
-    // Hochladen zählt der Treiber von vorn, mit $02 und $06 steht der Zähler auf 3.
+    // $8CDABF: commands $1A, $2A ($A0) and $2C, then $8C85E7 loads the song (the game flow starts it via song()).
+    // The driver restarts its count after upload. After $02 and $06 the counter is 3.
     send_apu(0x1A, 0x0000);
     send_apu(0x2A, 0x00A0);
     send_apu(0x2C, 0x0000);
     const std::uint32_t t = kSongTable + id;
     const int song = vm_.rom16(t);
     if (!(song & 0x8000)) vm_.w16(kSong, u16(song + 1));
-    vm_.mem[kApuCounter] = 3;  // ponytail: Lied 0 (ohne $06) kommt im Slice nicht vor
-    // Das Hochladen hält im Original die Hauptschleife an (NMI aus, je nach Lied 60-90 Bilder); verlorene Takte baut
-    // die Engine nicht nach (docs/plan.md), der Befehl ist sofort fertig.
+    vm_.mem[kApuCounter] = 3;  // ponytail: song 0 (without $06) does not occur in the slice
+    // The original pauses the main loop during upload (NMI off for 60-90 frames depending on the song). The engine
+    // omits these lost cycles (docs/plan.md), so the command finishes immediately.
 }
 
 void ScriptMap::send_apu(std::uint8_t cmd, std::uint16_t param) {
-    // $8C84F1: der Zähler $9F läuft je Kommando eins weiter und überspringt 0 (Port 2; das Original wartet vorher, bis
-    // der Treiber das vorige Kommando bestätigt hat).
+    // $8C84F1: counter $9F advances once per command and skips 0 (port 2). The original waits for the driver to
+    // acknowledge the previous command first.
     std::uint8_t& counter = vm_.mem[kApuCounter];
     counter = static_cast<std::uint8_t>(counter + 1);
     if (counter == 0) counter = 1;
@@ -49,8 +49,8 @@ void ScriptMap::send_apu(std::uint8_t cmd, std::uint16_t param) {
 }
 
 void ScriptMap::sound(std::uint8_t id) {
-    // $8CDA90: erst Kommando $30 mit $243B (danach 0), dann Kommando $04 mit dem Wort ab $8C:8700 + Nummer, wenn es
-    // nicht negativ ist ($8C8662, das untere Byte auch nach $0E51).
+    // $8CDA90: command $30 with $243B first (then clear it to 0). If the word at $8C:8700 + number is nonnegative,
+    // send it with command $04 ($8C8662, also copy the low byte to $0E51).
     send_apu(0x30, vm_.r16(kSoundHandle));
     vm_.w16(kSoundHandle, 0);
     const std::uint32_t t = kSoundTable + id;
@@ -74,14 +74,15 @@ void ScriptMap::music_tempo(std::uint16_t tempo) {
 }
 
 void ScriptMap::volume_fade(bool in) {
-    // $8CE088 / $8CE075: Schritt $9B = +16 oder -16, dann gleich ein Schritt ($8C89B7, sonst einmal je Durchlauf).
+    // $8CE088 / $8CE075: set step $9B to +16 or -16, then step immediately ($8C89B7, otherwise once per pass).
     vm_.mem[kVolumeStep] = in ? 0x10 : 0xF0;
     volume_step();
 }
 
 void ScriptMap::volume_step() {
-    // $8C89B7: Musiklautstärke $9A um $9B weiter, als Kommando $28. Am oberen Ende $FF und Schluss; am unteren Ende
-    // Kommandos $1A und $1C, dann landet der Zähler aus $8C84F1 in $9A und geht mit $1C im oberen Byte hinaus.
+    // $8C89B7: adjust music volume $9A by $9B and send command $28. At the upper limit, stop at $FF. At the lower
+    // limit, send commands $1A and $1C, then put the counter from $8C84F1 in $9A and send it with $1C in the high
+    // byte.
     std::uint8_t& step = vm_.mem[kVolumeStep];
     std::uint8_t& volume = vm_.mem[script::kMusicVolume];
     if (step == 0) return;
@@ -102,7 +103,7 @@ void ScriptMap::volume_step() {
     send_apu(0x28, u16(0x1C00 | volume));
 }
 
-// field_ ab load_map gesetzt, change_map prüft vorher.
+// field_ is set by load_map. change_map checks it first.
 // NOLINTBEGIN(bugprone-unchecked-optional-access)
 void ScriptMap::set_object(int index, std::uint16_t target, bool immediate) {
     field_->set_object(index, target, immediate);
@@ -123,14 +124,14 @@ bool ScriptMap::object_at_target(int index) const {
 // NOLINTEND(bugprone-unchecked-optional-access)
 
 void ScriptMap::screen_off(std::function<void()> then) {
-    // $8085D8: Bild warten, $0106 = $8F, Bild warten, $72 = 0.
+    // $8085D8: wait one frame, $0106 = $8F, wait one frame, $72 = 0.
     waits_.push_back({true, [this] { vm_.mem[script::kBrightness] = 0x8F; }});
     waits_.push_back({true, [then] { then(); }});
     vm_.suspend();
 }
 
 void ScriptMap::camera_placed() {
-    // $9094B0 mit $90937E/$9093AF: Tilemaps ganz neu nach der Lage der Ebenen.
+    // $9094B0 with $90937E/$9093AF: rebuild the tilemaps for the current layer positions.
     sync_field_camera();
     out_.map().set_window_mirror(out_.text().mirror_rows());
     // NOLINTNEXTLINE(bugprone-unchecked-optional-access): the map is loaded.
@@ -142,14 +143,15 @@ void ScriptMap::wait_frame(std::function<void()> then) {
 }
 
 void ScriptMap::color_fade(const ColorFade& f) {
-    // Quelle ist der Palettenpuffer (Field::palette, $7E6187), Ziel die sichtbaren Farben; die Farbzyklen schreiben
-    // danach nur ihre eigenen Plätze neu.
+    // Copy from the palette buffer (Field::palette, $7E6187) to the visible colors. After that, color cycles update
+    // only their own entries.
     for (int i = 0; i < f.count; ++i) {
         const auto n = static_cast<std::size_t>((f.first + i) & 0xFF);
-        // NOLINTNEXTLINE(bugprone-unchecked-optional-access): field_ ab load_map gesetzt, change_map prüft vorher.
+        // NOLINTNEXTLINE(bugprone-unchecked-optional-access): field_ is set by load_map. change_map checks it
+        // first.
         field_->colors[n] = script::fade_color(field_->palette[n], f);
     }
-    // Die OBJ-Farben rechnet die Figuren-Engine aus ihrem Teil des Palettenpuffers.
+    // The actor engine computes OBJ colors from its part of the palette buffer.
     if (f.first + f.count > ObjPaletteSnes::kFirstColor) {
         ColorFade obj = f;
         obj.first = std::max(f.first, ObjPaletteSnes::kFirstColor);

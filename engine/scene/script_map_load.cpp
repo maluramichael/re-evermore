@@ -1,5 +1,5 @@
-// Kartenlader der Karte mit Skripten (scene/script_map.h): was $908E95 in den Spielzustand schreibt, und der
-// Kartenwechsel $8CDF5A.
+// Scripted map loader (scene/script_map.h): the changes $908E95 makes to game state, and the map transition
+// $8CDF5A.
 #include <algorithm>
 #include <string>
 #include <utility>
@@ -21,14 +21,14 @@ using script::Vm;
 
 namespace {
 
-// Die Schreibzugriffe des Laders $908E95 in den Spielzustand, nach Themen.
-// Größe der Karte in Zellen ($08EE/$08F0), Kartengrenzen und der Raum der Figuren; die Zuschläge der Parallaxe auf 0.
+// Writes to game state by loader $908E95, grouped by purpose.
+// Map size in cells ($08EE/$08F0), map and actor bounds, and parallax offsets set to 0.
 void write_map_extent(Vm& vm, const Room& room) {
     vm.w16(script::kMapCells, static_cast<std::uint16_t>(room.width));
     vm.w16(script::kMapCells + 2u, static_cast<std::uint16_t>(room.height));
     script::set_map_bounds(
         vm, {0, 0, static_cast<std::uint16_t>(room.width * 16), static_cast<std::uint16_t>(room.height * 16)});
-    // $908FDA: Figuren bleiben 14 Pixel vom linken und rechten, 7 vom oberen und unteren Kartenrand.
+    // $908FDA: actors stay 14 pixels from the left and right map edges and 7 from the top and bottom.
     constexpr std::uint16_t kMarginX = 0x0E, kMarginY = 0x07;
     vm.w16(script::kMoveBounds, kMarginX);
     vm.w16(script::kMoveBounds + 2u, kMarginY);
@@ -39,7 +39,7 @@ void write_map_extent(Vm& vm, const Room& room) {
         vm.w16(a, 0);  // $908FFB
 }
 
-// Auslöserlisten und ihr Versatz (Bytes 0 und 1 des Raum-Blobs).
+// Trigger lists and their offset (bytes 0 and 1 of the room blob).
 void write_map_triggers(Vm& vm, const Room& room) {
     vm.w16(script::kTriggerOffsetX, room.header[0]);
     vm.w16(script::kTriggerOffsetY, room.header[1]);
@@ -49,34 +49,35 @@ void write_map_triggers(Vm& vm, const Room& room) {
     write_u24(vm.mem, script::kButtonTriggerList, room.button_triggers.address);
 }
 
-// Feste Werte jeder Karte: Kamera folgt (Ziel $FFFF) mit ihrem toten Bereich ($908ECB), Vorgaben der nächsten Figur.
+// Map defaults: follow camera (target $FFFF) with its dead zone ($908ECB), and the next actor's defaults.
 void write_map_defaults(Vm& vm) {
     vm.w16(script::kCamTargetX, 0xFFFF);
     vm.w16(script::kCamTargetY, 0xFFFF);
     vm.w16(script::kCamSpeed, 0x0080);
     for (std::uint16_t i = 0; i < 4; ++i) vm.w16(u16(script::kCamNear + 2 * i), script::kCamNearDefault[i]);
-    // $908EEE-$908EFE: ab der Höhe $23C5 steht ein Körper vor allem (sprite/actor_snes.cpp); ohne den Wert hatte jede
-    // schwebende Figur Priorität 3. Dazu $23C1 (Figuren vorn), $23C3 und $23BF auf 0.
+    // $908EEE-$908EFE: at height $23C5 or above, bodies draw in front of everything (sprite/actor_snes.cpp).
+    // Without this value every floating actor had priority 3. Also clear $23C1 (actors in front), $23C3 and $23BF
+    // to 0.
     vm.w16(0x23C5, 0x2000);
     for (const int a : {0x23C1, 0x23C3, 0x23BF}) vm.w16(u16(a), 0);
-    vm.w16(actors::kSpawnLevel, 0xFFFF);  // $908F24: Ebene und Feld +$40 der nächsten Figur wieder aus der Karte
+    vm.w16(actors::kSpawnLevel, 0xFFFF);  // $908F24: use the map again for the next actor's level and field +$40
     vm.w16(actors::kSpawnField40, 0xFFFF);
     vm.w16(script::kFamiliesSkipped, 0);  // $909083
     vm.w16(script::kFamiliesLoaded, 0);
-    for (std::uint16_t n = 1; n < actors::kNpcSlots; ++n)  // $908F2C: Zweitskripte der NPCs 2-5 leer
+    for (std::uint16_t n = 1; n < actors::kNpcSlots; ++n)  // $908F2C: clear second scripts for NPCs 2-5
         vm.w16(u16(actors::kNpcScriptB + 2 * n), 0xFFFF);
 }
 
-// Parallaxe ($22FA/$22FB, Field::Parallax): der Lader setzt 0, dann die Anfangsroutine der Scrollart (Kopfbyte 8,
-// Tabelle $908E77: $909A86, $909AAF, $909B40, $909B5D) vor dem ersten Durchlauf. Skripte ändern sie danach. false:
-// Scrollart ohne Nachbau.
+// Parallax ($22FA/$22FB, Field::Parallax): the loader sets 0, then runs the initializer for the scroll type (header
+// byte 8, table $908E77: $909A86, $909AAF, $909B40, $909B5D) before the first pass. Scripts can change it later.
+// false means the scroll type has no implementation.
 bool write_parallax_start(Vm& vm, const Room& room) {
     constexpr std::array<std::uint8_t, 4> kParallaxStart = {0x10, 0x10, 0x14, 0x0C};
     const int mode = room.header[8];
     if (mode >= static_cast<int>(kParallaxStart.size())) return false;
     vm.mem[script::kParallaxX] = kParallaxStart[static_cast<std::size_t>(mode)];
     vm.mem[script::kParallaxY] = kParallaxStart[static_cast<std::size_t>(mode)];
-    vm.w16(script::kCamFraction, 0);  // $0F3A: im Mitschnitt nach jedem Laden 0
+    vm.w16(script::kCamFraction, 0);  // $0F3A: 0 after every load in the recording
     return true;
 }
 
@@ -86,24 +87,24 @@ void ScriptMap::load_map(int map, FieldCarry carry, evermore::span<const std::ui
     room_ = rooms_(map);
     if (!room_) return vm_.fail("Karte " + std::to_string(map) + " nicht geladen");
     field_.emplace(*room_);
-    // Der Lader füllt im Palettenpuffer nur die Zeilen der Palettenfamilien der Karte; die übrigen behalten, was
-    // vorher dort stand (Abzug Prüfpunkt 32: Zeile 7 noch vom Titel), die Farben im CGRAM nicht.
+    // The loader fills only the map's palette family rows in the palette buffer. Other rows there keep their old
+    // contents (checkpoint 32 dump still has row 7 from the title), while CGRAM colors do not.
     for (std::size_t i = 16 * (1 + std::min(room_->families.size(), kRoomBgFamilies)); i < ObjPaletteSnes::kFirstColor;
          ++i)
         field_->palette[i] = vm_.r16(kPaletteBuffer + 2 * static_cast<std::uint32_t>(i));
     out_.load_map(*field_, std::move(carry), vram_before);
-    // Der Lader legt Raster und Kartensätze nach $7F:0000; die Lenkung ohne Steuerblock liest dort ($8F9BC6).
-    const FieldCarry carried = out_.map().carry();  // Kopie: begin und end aus demselben Objekt
+    // The loader places the grid and map sets at $7F:0000. Steering without a block reads them there ($8F9BC6).
+    const FieldCarry carried = out_.map().carry();  // Copy so begin and end come from the same object
     std::copy(carried.bank7f.begin(), carried.bank7f.end(), vm_.mem.begin() + 0x10000);
     vm_.w16(script::kMap, static_cast<std::uint16_t>(map));
     write_map_extent(vm_, *room_);
     for (unsigned i = 0; i < 4; ++i) {
         vm_.mem[script::kMapLayers + i] = room_->header[4 + i];
-        out_.layers[i] = room_->header[4 + i];  // der Lader schreibt sie auch in die Register ($90901E)
+        out_.layers[i] = room_->header[4 + i];  // The loader also writes them to the registers ($90901E)
     }
     write_map_triggers(vm_, *room_);
     write_map_defaults(vm_);
-    vm_.mem[script::kBrightness] = script::kForcedBlank | script::kFullBrightness;  // Lader in der Zwangsaustastung
+    vm_.mem[script::kBrightness] = script::kForcedBlank | script::kFullBrightness;  // Loader runs during forced blank
     if (!write_parallax_start(vm_, *room_)) return vm_.fail("Scrollart ohne Nachbau");
     script::clear_map_variables(vm_);
     script::reset_text_windows(vm_);
@@ -113,12 +114,12 @@ void ScriptMap::load_map(int map, FieldCarry carry, evermore::span<const std::ui
     vm_.w16(actors::kActiveLimit, 6);  // $908EB8
     vm_.w16(actors::kNpcLimit, 21);    // $908EE7
     request_gear_again(vm_);           // $908F3E
-    // $90CBCD (aus $908F64): Merker der OBJ-Paletten leer. CGRAM-Füllung ($90CBCD), Palettenladen ($90D043) und
-    // Sprite-Tabellen ($808E99 aus $9092A5) macht die SNES-Ausgabe, bevor sie das nächste Mal Figuren oder Farben
-    // schreibt (MapSnes::apply_loader_output). Den Puffer liest sie jetzt, vor den Paletten der Gruppe.
+    // $90CBCD (from $908F64): clear OBJ palette flags. The SNES output populates CGRAM ($90CBCD), loads palettes
+    // ($90D043) and builds sprite tables ($808E99 from $9092A5) before it next writes actors or colors
+    // (MapSnes::apply_loader_output). It reads the buffer now, before the party palettes.
     actors_.reset_palettes(vm_);
     request_loader_output();
-    load_party_palettes(vm_, actors_);  // $90CC1F aus $9092A9 am Ende des Laders
+    load_party_palettes(vm_, actors_);  // $90CC1F from $9092A9 at the end of the loader
 }
 
 void ScriptMap::request_loader_output() {
@@ -129,28 +130,30 @@ void ScriptMap::request_loader_output() {
 }
 
 void ScriptMap::change_map(int map, std::uint16_t x, std::uint16_t y, std::function<void()> then) {
-    // Gibt es die Karte nicht, bleibt die alte stehen, wieder sichtbar, und die VM hält an: nichts wird abgebaut.
+    // If the destination map is missing, keep the old one, make it visible again and stop the VM without tearing
+    // down the map.
     if (!rooms_(map)) {
         vm_.w16(script::kMap, static_cast<std::uint16_t>(room_->index));
         vm_.mem[script::kBrightness] = script::kFullBrightness;
         return vm_.fail("Karte " + std::to_string(map) + " nicht geladen");
     }
-    // $8FB33F vor dem Lader $908E95; der Lader rechnet im Original 20-29 Bilder ohne Durchlauf, verlorene Takte baut
-    // die Engine nicht nach.
+    // $8FB33F before loader $908E95. The original loader takes 20-29 frames without a pass. The engine omits those
+    // lost cycles.
     actors_.reset_figures(vm_);
     if (!vm_.error.empty()) return;
     const FieldCarry carry = out_.map().carry();
     const std::vector<std::uint8_t> vram = out_.map().vram;
-    // BG-Farben 0-127 der Karte zurück in den Palettenpuffer; die OBJ-Zeilen dort führt die Figuren-Engine.
+    // Restore map BG colors 0-127 to the palette buffer. The actor engine maintains the OBJ rows there.
     for (std::size_t i = 0; i < ObjPaletteSnes::kFirstColor; ++i)
-        // NOLINTNEXTLINE(bugprone-unchecked-optional-access): field_ ab load_map gesetzt, change_map prüft vorher.
+        // NOLINTNEXTLINE(bugprone-unchecked-optional-access): field_ is set by load_map. change_map checks it
+        // first.
         vm_.w16(kPaletteBuffer + 2 * static_cast<std::uint32_t>(i), field_->palette[i]);
     out_.drop_map();
     field_.reset();
     load_map(map, carry, vram);
     out_.text().reset_map(out_.before().vram);
     loader_hud();
-    actors_.teleport_party(vm_, x, y);  // $8FB3E5 aus $8CDF91
+    actors_.teleport_party(vm_, x, y);  // $8FB3E5 from $8CDF91
     then();
 }
 
@@ -160,8 +163,8 @@ void ScriptMap::teleport(int map, std::uint16_t x, std::uint16_t y) {
     script::change_to_map(vm_, *this, {map, x, y});
 }
 
-// $9092B1-$9092B7: der Lader nimmt dem HUD sein "gezeichnet" und ruft es ($8F8979), das die Kästen neu aufbaut. Das
-// Bild ist dabei abgeschaltet; die Bilder, die das Original darin wartet, baut die Engine nicht nach.
+// $9092B1-$9092B7: the loader clears the HUD's drawn flag and calls $8F8979 to rebuild the boxes. The display is
+// off, and the engine omits the frames the original waits here.
 void ScriptMap::loader_hud() {
     forget_hud(vm_.mem);
     if (hud_pass(vm_.mem) != HudDraw::Draw) return;
