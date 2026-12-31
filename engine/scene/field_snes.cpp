@@ -9,36 +9,36 @@
 namespace evermore {
 namespace {
 
-constexpr int kChrByte = 0x4000;               // BG-Zeichen im VRAM
-constexpr int kMapWord[2] = {0x0000, 0x0400};  // Tilemaps BG1, BG2 (Wortadressen, BGnSC $00 und $04)
+constexpr int kChrByte = 0x4000;               // BG characters in VRAM
+constexpr int kMapWord[2] = {0x0000, 0x0400};  // BG1 and BG2 tilemaps (word addresses, BGnSC $00 and $04)
 constexpr int kHudMapByte = 0x1000;            // BG3-Tilemap (BG3SC $08)
-constexpr int kHudCharByte = 0x3E90;           // HUD-Zeichen $3E9 (BG3-Zeichenbasis Wort $0000, 2 bpp)
-constexpr int kColumns = 17;                   // $0FAE im Feld
+constexpr int kHudCharByte = 0x3E90;           // HUD character $3E9 (BG3 character base at word $0000, 2 bpp)
+constexpr int kColumns = 17;                   // $0FAE in the field
 constexpr int kRows = 15;
-// Kartenansicht ohne Skripte (write_view): keine Austastung bei voller Helligkeit, Sprites unter dem Bild (Y $F0),
-// auf den Schirmen nur BG1 und BG2.
+// Map view without scripts (write_view): full brightness with blanking off, sprites below the picture (Y $F0),
+// only BG1 and BG2 on the screens.
 constexpr std::uint8_t kViewInidisp = 0x0F;
 constexpr std::size_t kOamSprites = 128;
 constexpr std::uint8_t kSpriteOffscreenY = 0xF0;
 constexpr std::uint8_t kScreenBg12 = 0x03;
-constexpr int kStampBudget = 10;  // $1170, vom NMI je Bild gesetzt ($808427)
+constexpr int kStampBudget = 10;  // $1170, set by the NMI each frame ($808427)
 
 constexpr std::size_t kHudChars = 0x043D44;   // $C4:3D44
 constexpr std::size_t kHudColors = 0x043EA4;  // $C4:3EA4
 constexpr std::size_t kHudBox = 0x0F8000;     // $CF:8000
 constexpr std::uint16_t kHudDigitZero = 0x2BEC, kHudSlash = 0x2BF8, kHudBarRow = 0x2BFF;
 
-// WRAM-Adressen der SNES-Ausgabe (Versatz im 128-KB-Abzug).
+// WRAM addresses used for SNES output (offsets in the 128-KB dump).
 constexpr std::size_t kWramBank7F = 0x10000;
 constexpr std::size_t kLzssRing = 0xA000;      // $7F:A000
 constexpr std::size_t kGraphicList = 0xC300;   // $7F:C300
-constexpr std::size_t kWindowMirror = 0xC800;  // $7F:C800, Spiegel der BG3-Tilemap
+constexpr std::size_t kWindowMirror = 0xC800;  // $7F:C800, BG3 tilemap mirror
 constexpr std::size_t kWindowMirrorBytes = 0x800;
 constexpr std::size_t kWramStreamCol[2] = {0x0F92, 0x0F9A}, kWramStreamRow[2] = {0x0F8E, 0x0F96};
 constexpr std::size_t kWramRowBuffer[2] = {0x097A, 0x09BA}, kWramColBuffer[2] = {0x08FA, 0x093A};
 constexpr std::size_t kWramDmaRead = 0x013B, kWramDmaWrite = 0x013D, kWramDmaEntries = 0x013F;
 
-// Was der Kartenlader in Bank $7F schreibt (siehe FieldCarry).
+// What the map loader writes to bank $7F (see FieldCarry).
 void load_bank7f(const Room& room, std::vector<std::uint8_t>& bank) {
     bank.resize(0x10000, 0);
     auto put = [&](std::size_t a, std::uint16_t v) {
@@ -51,13 +51,13 @@ void load_bank7f(const Room& room, std::vector<std::uint8_t>& bank) {
         const std::uint16_t w[4] = {room.stamps[k].bg1, room.stamps[k].bg2, room.stamps[k].collision, 0};
         for (std::size_t j = 0; j < 4; ++j) put(base + 8 * k + 2 * j, w[j]);
     }
-    // Der Rastercodec belegt den nächsten freien Satz vor: alle vier Wörter zeigen auf ihn selbst (Mesen-Abzüge).
+    // The grid codec initializes the next free record with all four words pointing back to it (Mesen dumps).
     const std::size_t self = base + 8 * room.stamps.size();
     for (std::size_t j = 0; j < 4; ++j) put(self + 2 * j, static_cast<std::uint16_t>(self));
-    // Ring $7FA000 des LZSS-Entpackers (4 KB): erst die Grafikliste aus Block 1 als Differenzen, darüber Block 3;
-    // $90A0E5 schreibt die Grafik-IDs von Bild 0 der Kanäle an den Anfang. $7FC300: die Grafikliste als Summen.
-    // Gemessen an Karte 97 (WRAM-Abzüge der Titelszene). Raster und Stempel enden in allen 127 Karten unter $8000
-    // (größte: Karte 101 bis $7FB0), der Ring überlappt sie also nie.
+    // The LZSS decoder's ring at $7FA000 (4 KB) first holds the block 1 graphics list as deltas, with block 3
+    // overlaid. $90A0E5 writes the graphics IDs for the channels' frame 0 at the start. $7FC300 holds the
+    // cumulative graphics list. Measured on map 97 (WRAM dumps from the title scene). The grid and stamps end
+    // below $8000 on all 127 maps (map 101 is largest, through $7FB0), so they never overlap the ring.
     const std::size_t block1 = room.graphics.size() - room.anims.size();
     std::uint16_t prev = 0;
     for (std::size_t k = 0; k < block1; ++k) {
@@ -77,7 +77,7 @@ bool empty_word(std::uint16_t w) {
     return w == 0 || w == kEmptyStamp;
 }
 
-// Scrollwerte im Format der PPU: die PPU zeigt in Zeile 0 die Bildzeile vofs + 1.
+// PPU scroll format: Screen line 0 shows source line vofs + 1.
 std::uint16_t hofs(const Field& f, std::size_t layer) {
     return f.layer_x[layer];
 }
@@ -85,16 +85,16 @@ std::uint16_t vofs(const Field& f, std::size_t layer) {
     return static_cast<std::uint16_t>(f.layer_y[layer] - 1);
 }
 
-// Das Register der PPU (10 Bit) als Wert in der Nähe von ref: das Bild der Mitte kommt aus dem Register, das der
-// Streifen aus der Karte; zeigen beide auf verschiedene Stellen (Kamera hat sich seit dem Bild bewegt), müssen die
-// Streifen trotzdem dort anschließen, wo die Mitte aufhört.
+// Interpret the 10-bit PPU register as a value near ref. The center picture comes from the register and the
+// side strip from the map. If the camera has moved since the frame and the two positions differ, the strips
+// still have to join where the center ends.
 int near_scroll(int ref, std::uint16_t reg) {
     const int delta = (reg - ref) & 0x3FF;
     return ref + (delta >= 0x200 ? delta - 0x400 : delta);
 }
 
-// Wartet für den Abschnitt eines Farbzyklus noch ein Upload in der CGRAM-Warteschlange des NMI (7-Byte-Einträge ab
-// $1294, CGRAM-Adresse bei +3, Leseindex $1292, Schreibindex $1290; $8085FA schreibt)?
+// Is an upload for this color cycle range pending in the NMI CGRAM queue (7-byte entries starting at $1294,
+// CGRAM address at +3, read index $1292, write index $1290, writer $8085FA)?
 bool color_upload_pending(evermore::span<const std::uint8_t> w, const Field::CycleSlot& s) {
     constexpr std::size_t kEntries = 0x1294, kEntry = 7, kRing = 32 * kEntry;
     std::size_t i = read_u16(w, script::kColorQueueRead) % kRing;
@@ -133,9 +133,9 @@ std::array<std::uint16_t, 30> hud_box(const HudAssets& hud, int hp, int max_hp) 
         } while (v > 0);
         return d;
     };
-    // Obere Zeile ab Spalte 2: sieben Plätze, vorbelegt mit der Kante; hp endet vor Platz 3, dort steht "/".
-    // Die Anzeige hat drei Stellen je Wert, geprüft sind ein- bis dreistellige Werte (Orakel). Ob das Spiel mehr
-    // erreicht, ist nicht verifiziert; begrenzt, damit nie außerhalb des Kastens geschrieben wird.
+    // The top row has seven slots from column 2, prefilled with the edge. hp ends before slot 3, which holds "/".
+    // Each value has three digits of space. The oracle verifies one to three digits. Values are clamped to the box
+    // because larger values in the original remain unverified.
     hp = std::clamp(hp, 0, 999);
     max_hp = std::clamp(max_hp, 0, 999);
     const auto h = digits(hp), m = digits(max_hp);
@@ -168,8 +168,8 @@ FieldSnes::FieldSnes(const Field& field, FieldCarry carry, evermore::span<const 
       bank7f_(std::move(carry.bank7f)) {
     load_bank7f(room_, bank7f_);
     if (vram_before.size() == vram.size()) {
-        // Der Lader entpackt Block 3 über VRAM $4000 und lädt dann nur die Slots; dazwischen bleibt Block 3 und
-        // davor der alte Inhalt stehen ($9091E2, Titelszene Bilder 507-1636).
+        // The loader decompresses block 3 over VRAM $4000, then loads only the slots. Block 3 remains between them
+        // and old contents remain before it ($9091E2, title scene frames 507-1636).
         std::copy(vram_before.begin(), vram_before.end(), vram.begin());
         const std::size_t np = std::min<std::size_t>(room_.planar.size(), 0x8000);
         std::copy_n(room_.planar.begin(), np, vram.begin() + kChrByte);
@@ -180,10 +180,10 @@ FieldSnes::FieldSnes(const Field& field, FieldCarry carry, evermore::span<const 
     }
     cgram = field.colors;
     synced_colors_ = field.colors;
-    shown_frame_.assign(field.anim.size(), 0);  // room.chars enthält Bild 0 jedes Kanals
+    shown_frame_.assign(field.anim.size(), 0);  // room.chars holds frame 0 for each channel.
 }
 
-// Je Grafikslot vier 8x8-Zeichen ($909350).
+// Four 8x8 characters per graphics slot ($909350).
 void FieldSnes::load_graphic_slots() {
     constexpr int kQuad[4] = {0, 1, 16, 17};
     for (std::size_t slot = 0; slot < room_.graphics.size() && slot < 256; ++slot)
@@ -241,7 +241,7 @@ void FieldSnes::put_tilemap(int layer, int index, std::uint16_t v, bool queued) 
 }
 
 void FieldSnes::nmi() {
-    // $8083DD: DMA-Warteschlange, dann $808422 die Wörter der Objektstempel; CGRAM über $808393.
+    // $8083DD: DMA queue, then object stamp words at $808422. CGRAM goes through $808393.
     for (const auto& [o, v] : vram_queue_) vram[static_cast<std::size_t>(o)] = v;
     for (const auto& [w, v] : word_queue_) write_u16(vram, static_cast<std::size_t>(w) * 2, v);
     for (const auto& [i, v] : cgram_queue_) cgram[static_cast<std::size_t>(i)] = v;
@@ -252,8 +252,8 @@ void FieldSnes::nmi() {
 }
 
 void FieldSnes::fill(const Field& field) {
-    // $90937E/$9093AF: Tilemap löschen (Füllwort $808000 = 0), dann 15 Zeilen zu 17 Einträgen ab der Kamerazelle,
-    // ohne Prüfung des Kartenrands (dahinter liest das Spiel Bank $7F weiter, siehe FieldCarry).
+    // $90937E/$9093AF: Clear the tilemap (fill word $808000 = 0), then write 15 rows of 17 entries from the camera
+    // cell. The game reads on in bank $7F past the map edge (see FieldCarry).
     sync_grid(field);
     for (int layer = 0; layer < 2; ++layer) {
         const auto l = static_cast<std::size_t>(layer);
@@ -295,12 +295,12 @@ void FieldSnes::write_strip(const Field& field, PpuState& s, int shift) const {
         }
         s.regs.hofs[layer] = static_cast<std::uint16_t>((s.regs.hofs[layer] + shift) & 0x3FF);
     }
-    // Das HUD (BG3) gehört zur Mitte; die Figuren eines Streifens setzt der Aufrufer.
+    // The HUD (BG3) belongs to the center. The caller sets up the figures in each strip.
     s.regs.tm = static_cast<std::uint8_t>(s.regs.tm & ~0x04);
     s.regs.ts = static_cast<std::uint8_t>(s.regs.ts & ~0x04);
 }
 
-// Beide Ebenen leer in den Zeilen des Sichtfelds (Wort 0 oder $E800, der leere Stempel mit Priorität).
+// Both layers are empty in the viewport rows (word 0 or $E800, the high-priority empty stamp).
 bool FieldSnes::blank_column(int cx, int row0) const {
     for (int r = 0; r < kRows + 1; ++r) {
         const int cy = row0 + r;
@@ -312,14 +312,14 @@ bool FieldSnes::blank_column(int cx, int row0) const {
 }
 
 WideRoom FieldSnes::room_around(int view_x, int view_y) const {
-    // Die Grenzen werden ab der Bildmitte gesucht: ab dem Rand gesucht spränge die Breite um eine Zelle, sobald eine
-    // leere Spalte ins Sichtfeld rückt (#3981). Die Mitte zeigt sie weiter, die Seiten enden an ihr.
+    // Search from the center. Searching from the edge would jump the width by one cell as soon as an empty
+    // column enters the viewport (#3981). The center still shows it and the sides stop there.
     const int row0 = view_y >> 4;
     const int centre = std::min((view_x + kSnesWidth / 2) >> 4, room_.width - 1);
     WideRoom room;
     int c = centre;
     while (c >= 0 && !blank_column(c, row0)) --c;
-    room.left = std::max(0, view_x - (c + 1) * 16);  // ohne leere Spalte: bis zum Kartenrand
+    room.left = std::max(0, view_x - (c + 1) * 16);  // Without an empty column, continue to the map edge.
     c = std::max(0, centre);
     while (c < room_.width && !blank_column(c, row0)) ++c;
     room.right = std::max(0, c * 16 - (view_x + kSnesWidth));
@@ -327,7 +327,7 @@ WideRoom FieldSnes::room_around(int view_x, int view_y) const {
 }
 
 void FieldSnes::stream(const Field& field) {
-    // $9098FF: je Ebene höchstens eine neue Zeile (zuerst) und eine neue Spalte, immer über die ganzen WRAM-Puffer.
+    // $9098FF: At most one new row (first) and one new column per layer, through the full WRAM buffers.
     sync_grid(field);
     for (int layer = 0; layer < 2; ++layer) {
         const auto l = static_cast<std::size_t>(layer);
@@ -361,8 +361,8 @@ void FieldSnes::stream(const Field& field) {
 }
 
 void FieldSnes::stamp(Field& field) {
-    // $90A4AB: eine Zelle bekommt ein Tilemap-Wort, wenn sich das Kachelwort der Ebene ändert und die Zelle im
-    // zuletzt gestreamten Fenster liegt; vor jeder Zelle hält der Stempel an, sobald das Budget negativ ist.
+    // $90A4AB: A cell gets a tilemap word if the layer's tile word changes and the cell is in the last streamed
+    // window. The stamp pauses before any cell once the budget goes negative.
     auto may_continue = [&] { return stamp_budget_ >= 0; };
     auto changed = [&](int cell, std::uint16_t old, std::uint16_t now) {
         write_u16(bank7f_, 2 * static_cast<std::size_t>(cell), now);
@@ -386,7 +386,7 @@ void FieldSnes::load_anim_graphic(const Field& field, std::size_t channel, int f
     if (ch.frames.empty()) return;
     const AnimFrame& fr = ch.frames[static_cast<std::size_t>(frame) % ch.frames.size()];
     const int c = slot_chr(room_.anim_first_slot + static_cast<int>(channel));
-    // Zwei DMAs zu 64 Byte: Zeichen c, c+1 und c+16, c+17 ($90A249).
+    // Two 64-byte DMAs: Characters c, c+1 and c+16, c+17 ($90A249).
     for (int i = 0; i < 128; ++i) {
         const int o = kChrByte + (i < 64 ? c * 32 + i : (c + 16) * 32 + i - 64);
         if (queued) {
@@ -418,12 +418,12 @@ void FieldSnes::write(const Field& field, PpuState& s) const {
     std::copy_n(vram.begin() + kChrByte, 0x8000, s.vram.begin() + kChrByte);
     std::copy(cgram.begin() + 16, cgram.begin() + 128, s.cgram.begin() + 16);
     PpuRegs& r = s.regs;
-    r.bgmode = 0x39;  // Mode 1, BG3-Priorität, BG1 und BG2 mit 16x16-Kacheln
+    r.bgmode = 0x39;  // Mode 1, BG3 priority, BG1 and BG2 with 16x16 tiles
     r.bgsc[0] = 0x00;
     r.bgsc[1] = 0x04;
     r.bg12nba = 0x22;
     for (std::size_t i = 0; i < 2; ++i) {
-        r.hofs[i] = hofs(field, i) & 0x3FF;  // die PPU übernimmt 10 Bit (Werte nach den Schreib-Latches, ppu.h)
+        r.hofs[i] = hofs(field, i) & 0x3FF;  // The PPU takes 10 bits (values after the write latches, ppu.h).
         r.vofs[i] = vofs(field, i) & 0x3FF;
     }
     r.tm = room_.header[4];
@@ -437,15 +437,15 @@ void FieldSnes::write(const Field& field, PpuState& s) const {
     for (int y = 0; y < 3; ++y)
         for (int x = 0; x < 10; ++x) {
             const int idx = ((field.hud.row + y) & 31) * 32 + ((field.hud.col + x) & 31);
-            // 32x32-Tilemap und 30 Kästchenfelder.
+            // 32x32 tilemap and 30 HUD box entries.
             // NOLINTBEGIN(bugprone-misplaced-widening-cast)
             write_u16(s.vram, static_cast<std::size_t>(kHudMapByte + 2 * idx),
                       box[static_cast<std::size_t>(y * 10 + x)]);
             // NOLINTEND(bugprone-misplaced-widening-cast)
         }
-    r.bgsc[2] = 0x08;  // BG3-Tilemap Wort $0800, 32x32
-    r.bg34nba = 0x00;  // BG3-Zeichen ab Wort $0000 (die HUD-Zeichen $3E9-$3FD liegen unter $4000)
-    r.hofs[2] = 0;     // Schatten $0116/$0118 im Feld: 0 und $FFFF
+    r.bgsc[2] = 0x08;  // BG3 tilemap at word $0800, 32x32
+    r.bg34nba = 0x00;  // BG3 characters from word $0000 (HUD characters $3E9-$3FD are below $4000)
+    r.hofs[2] = 0;     // Field shadows $0116/$0118: 0 and $FFFF
     r.vofs[2] = 0x3FF;
     r.tm |= 0x04;
 }
@@ -498,9 +498,9 @@ void FieldSnes::restore_from_wram(const Field& field, evermore::span<const std::
     vram_queue_.clear();
     word_queue_.clear();
     cgram_queue_.clear();
-    // Ein Kanal, dessen Bild noch in der VRAM-DMA-Warteschlange des NMI wartet (8-Byte-Einträge ab $013F, Ziel-
-    // Wortadresse bei +4, Leseindex $013B, Schreibindex $013D; $808650 schreibt, $8083DD liest), zeigt im VRAM noch
-    // das Bild davor.
+    // A channel whose frame is still in the NMI VRAM DMA queue shows its previous picture in VRAM. Entries are
+    // 8 bytes starting at $013F, with destination word address at +4, read index $013B, write index $013D.
+    // $808650 writes and $8083DD reads.
     std::vector<int> pending;
     for (std::size_t i = read_u16(w, kWramDmaRead) & 0x1F8u; i != (read_u16(w, kWramDmaWrite) & 0x1F8u);
          i = (i + 8) & 0x1F8u)
@@ -514,8 +514,8 @@ void FieldSnes::restore_from_wram(const Field& field, evermore::span<const std::
         if (waiting) load_anim_graphic(field, x, frame, true);
         shown_frame_[x] = static_cast<std::uint8_t>(frame);
     }
-    // Ein Zyklus, der in diesem Bild gedreht hat (Zähler = |speed|) und dessen Upload noch wartet, steht in der CGRAM
-    // eine Drehung zurück. Nach dem Lader ist der Zähler der angemeldete Anfangswert und nichts wartet.
+    // A cycle that rotated this frame (counter = |speed|) and still has a pending upload is one rotation behind
+    // in CGRAM. After the loader runs, the counter is at the registered initial value and the queue is empty.
     cgram = field.palette;
     for (const Field::CycleSlot& s : field.cycles) {
         if (s.speed == 0) continue;
