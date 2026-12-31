@@ -1,9 +1,9 @@
-// Kampfregeln (engine/combat) gegen secret-of-evermore-re docs/combat.md und die Läufe dahinter:
-// 1. ohne Spieldaten die Rechnung und ihre Grenzfälle,
-// 2. mit ROM die Testvektoren der Spezifikation aus Lauf 2 (gemessene Zufallswörter, keine ROM-Daten),
-// 3. mit ROM und Abzügen jeder Treffer- und Schadenswurf der Läufe 2 bis 4 (35 und 21, tools/field/combat_model.py).
-// Abzüge: EVERMORE_COMBAT_RUNS, sonst <rom-ordner>/../combat, sonst assets/dumps/combat im Nachbarrepo
-// secret-of-evermore-re. Der Zufall ist überall script::random_step auf einem kleinen Speicher.
+// Combat rules (engine/combat) compared with secret-of-evermore-re docs/combat.md and its recordings:
+// 1. calculations and boundary cases without game data,
+// 2. specification test vectors from run 2 with a ROM (measured random words, no ROM data),
+// 3. every hit and damage roll from runs 2 to 4 with a ROM and dumps (35 and 21, tools/field/combat_model.py).
+// Dumps: EVERMORE_COMBAT_RUNS, then <rom folder>/../combat, then assets/dumps/combat in the neighboring
+// secret-of-evermore-re repo. All cases use script::random_step on a small memory buffer.
 #include <array>
 #include <cstdio>
 #include <filesystem>
@@ -36,7 +36,7 @@ namespace {
 
 using Words = std::array<std::uint16_t, 4>;  // $0133, $0135, $0137, $0139
 
-// Ein Zug ab gesetzten Wörtern; merkt sich Zahl, Übertrag und Ergebnis.
+// Draw from preset words and retain the number, carry and result.
 class OracleRandom final : public RandomSource {
 public:
     explicit OracleRandom(const Words& words = {}) : mem_(script::kRng + 8) { set(words); }
@@ -63,7 +63,6 @@ private:
     std::vector<std::uint8_t> mem_;
 };
 
-// Ein Zug, der einen festen Wert liefert.
 class FixedRandom final : public RandomSource {
 public:
     explicit FixedRandom(std::uint16_t value) : value_(value) {}
@@ -83,123 +82,123 @@ private:
 void check_hit_rules() {
     FighterStats monster;
     monster.hit = 20;
-    check(hit_chance(monster, {}) == 20, "Trefferzahl: +$21 + 1, auf Vierer abgerundet");
-    check(hit_chance(monster, {false, false, true}) == 8, "Trefferzahl: -10 für Monster mit $2262 Bit 5");
-    check(hit_chance(monster, {false, true, true}) == 20, "Trefferzahl: kein Abzug für die Gruppe");
-    check(hit_chance(monster, {true, false, false}) == 20, "Partnerabzug nur mit +$07 Bit 1");
+    check(hit_chance(monster, {}) == 20, "hit score: +$21 + 1, rounded down to a multiple of four");
+    check(hit_chance(monster, {false, false, true}) == 8, "hit score: -10 for monsters with $2262 bit 5");
+    check(hit_chance(monster, {false, true, true}) == 20, "hit score: no party penalty");
+    check(hit_chance(monster, {true, false, false}) == 20, "partner penalty requires +$07 bit 1");
     monster.flags = 0x0002;
-    check(hit_chance(monster, {true, false, false}) == 0, "Partnerabzug: 20 - 29 wird 0");
+    check(hit_chance(monster, {true, false, false}) == 0, "partner penalty: 20 - 29 clamps to 0");
     monster.hit = 49;
-    check(hit_chance(monster, {true, false, false}) == 20, "Partnerabzug: 49 - 29 = 20");
+    check(hit_chance(monster, {true, false, false}) == 20, "partner penalty: 49 - 29 = 20");
     monster.hit = 48;
-    check(hit_chance(monster, {true, false, false}) == 16, "Partnerabzug: 48 - 29 = 19, abgerundet 16");
+    check(hit_chance(monster, {true, false, false}) == 16, "partner penalty: 48 - 29 = 19, rounded down to 16");
     monster.hit = 500;
-    check(hit_chance(monster, {}) == 100, "Trefferzahl höchstens 100");
-    check(!immune_to_projectiles(monster), "ohne +$07 Bit 4 treffen Geschosse");
+    check(hit_chance(monster, {}) == 100, "hit score capped at 100");
+    check(!immune_to_projectiles(monster), "projectiles hit with +$07 bit 4 clear");
     monster.flags = 0x0010;
-    check(immune_to_projectiles(monster), "+$07 Bit 4: immun gegen Geschosse");
+    check(immune_to_projectiles(monster), "+$07 bit 4: immune to projectiles");
 
     FixedRandom none(0);
-    check(!roll_hit(0, none) && none.draws == 0, "Schwelle 0: daneben ohne Zufallszug");
+    check(!roll_hit(0, none) && none.draws == 0, "threshold 0: miss without a random draw");
     FixedRandom top(0xFFFF);
-    check(roll_hit(0x8000, top) && top.draws == 1 && !top.last_carry, "Schwelle $8000 trifft immer, Übertrag 0");
+    check(roll_hit(0x8000, top) && top.draws == 1 && !top.last_carry, "threshold $8000 always hits, carry 0");
     FixedRandom at(0x2B7F);
-    check(!roll_hit(0x2B7F, at), "Wert gleich Schwelle ist daneben");
+    check(!roll_hit(0x2B7F, at), "a roll equal to the threshold misses");
 }
 
 void check_power_and_damage() {
     const auto power = [](std::uint16_t charge) { return attack_power({100, charge, false, 0, 0}); };
-    check(power(0) == 25 && power(0x1FF) == 25 && power(0x200) == 50 && power(0x3FF) == 50, "Stärke unter $400");
-    check(power(0x400) == 100 && power(0x800) == 200 && power(0xC00) == 400, "Stärke ab $400, $800, $C00");
-    check(attack_power({200, 0x400, true, 0x1A, 23}) == 23, "Junge mit Bazooka: Kolbenschlag statt Angriff");
-    check(attack_power({200, 0x400, false, 0x1A, 23}) == 200, "die Bazooka gilt nur für den Jungen");
-    check(attack_power({200, 0x400, true, 0, 23}) == 200, "andere Waffe: Angriff aus dem Werteblock");
+    check(power(0) == 25 && power(0x1FF) == 25 && power(0x200) == 50 && power(0x3FF) == 50, "strength below $400");
+    check(power(0x400) == 100 && power(0x800) == 200 && power(0xC00) == 400, "strength at $400, $800, $C00");
+    check(attack_power({200, 0x400, true, 0x1A, 23}) == 23, "boy with a Bazooka uses a butt strike in place of attack");
+    check(attack_power({200, 0x400, false, 0x1A, 23}) == 200, "Bazooka applies only to the boy");
+    check(attack_power({200, 0x400, true, 0, 23}) == 200, "other weapon: attack from the stat block");
 
-    check(damage_base(2, 5) == 1 && damage_base(2, 100) == 1 && damage_base(200, 0) == 200, "Basis mindestens 1");
+    check(damage_base(2, 5) == 1 && damage_base(2, 100) == 1 && damage_base(200, 0) == 200, "base of at least 1");
     FixedRandom low(0);
-    check(roll_damage(1, 0, low) == 0 && low.last_carry, "Basis 1 mit r = 0: Schaden 0, Übertrag 1");
+    check(roll_damage(1, 0, low) == 0 && low.last_carry, "base 1 with r = 0: damage 0, carry 1");
     FixedRandom equal(0);
-    check(roll_damage(2, 8, equal) == 0 && !equal.last_carry, "Stärke = Verteidigung / 4: Übertrag 0");
+    check(roll_damage(2, 8, equal) == 0 && !equal.last_carry, "strength = defense / 4: carry 0");
     FixedRandom high(0xFFFF);
-    check(roll_damage(1250, 0, high) == 1562, "größter Wurf, ohne Deckel");
+    check(roll_damage(1250, 0, high) == 1562, "highest roll, uncapped");
     FixedRandom wide(0x8006);
-    check(roll_damage(0x7FFF, 0, wide) == 1, "der Übertrag des ASL ($8FC029) geht in die Addition ein");
+    check(roll_damage(0x7FFF, 0, wide) == 1, "the ASL carry ($8FC029) goes into the addition");
 
     const DamageEntry capped = enter_damage(1170, 0, 0, 0);
-    check(capped.amount == 999 && capped.flags == 0x0438, "Eintrag: höchstens 999");
-    check(enter_damage(1170, 0, 0, 0x2000).amount == 585, "Eintrag: halbiert vor dem Deckel");
+    check(capped.amount == 999 && capped.flags == 0x0438, "written damage capped at 999");
+    check(enter_damage(1170, 0, 0, 0x2000).amount == 585, "written damage halved before the cap");
     const DamageEntry blocked = enter_damage(10, 0, 0x0002, 0);
-    check(blocked.amount == 0 && blocked.flags == 0x0080, "Eintrag: geblockt");
+    check(blocked.amount == 0 && blocked.flags == 0x0080, "written damage blocked");
     check(enter_damage(10, 0x4000, 0, 0).flags == 0 && enter_damage(10, 0, 0x0100, 0).amount == 0,
-          "Eintrag: unverwundbar nach +$10 und +$14");
+          "written damage: invulnerability from +$10 and +$14");
 }
 
 void check_rewards() {
     FighterStats monster;
     monster.loot_chance = 8;
     FixedRandom six(6), eighty_five(85), high_bits(0x0F86);
-    check(roll_loot(monster, 0, six) && !six.last_carry, "Beutewert 6 unter 8: Beute");
-    check(!roll_loot(monster, 0, eighty_five), "Beutewert 85: keine Beute");
-    check(roll_loot(monster, 0, high_bits), "Beute: nur die unteren 7 Bit");
+    check(roll_loot(monster, 0, six) && !six.last_carry, "loot value 6 below 8: loot drops");
+    check(!roll_loot(monster, 0, eighty_five), "loot value 85: no loot");
+    check(roll_loot(monster, 0, high_bits), "loot uses only the low 7 bits");
     monster.money = 499;
     roll_loot(monster, 0x18, six);
-    check(!six.last_carry, "Beute: unter 500 Geld Übertrag 0");
+    check(!six.last_carry, "loot: carry 0 below 500 money");
     monster.money = 500;
     roll_loot(monster, 0x15, six);
-    check(!six.last_carry, "Beute: ab 500 Geld Übertrag 0 vor dem Ende des Meldungsrings");
+    check(!six.last_carry, "loot: carry 0 at 500 money or more before the message ring ends");
     roll_loot(monster, 0x18, six);
-    check(six.last_carry, "Beute: ab 500 Geld Übertrag 1 am Ende des Meldungsrings");
-    check(add_money(0x0000FFFF, 2) == 0x00010001, "Geld mit Übertrag ins obere Wort");
+    check(six.last_carry, "loot: carry 1 at 500 money or more at the end of the message ring");
+    check(add_money(0x0000FFFF, 2) == 0x00010001, "money carries into the high word");
 
-    check(experience_recipients(0, 10).boy && experience_recipients(0, 10).dog, "beide bekommen Erfahrung");
-    check(!experience_recipients(0x0002, 10).boy && experience_recipients(0x0002, 10).dog, "$2261 Bit 1: Junge");
-    check(!experience_recipients(0x0001, 10).dog && !experience_recipients(0, 0).dog, "Hund: Bit 0 oder ohne HP");
+    check(experience_recipients(0, 10).boy && experience_recipients(0, 10).dog, "both gain experience");
+    check(!experience_recipients(0x0002, 10).boy && experience_recipients(0x0002, 10).dog, "$2261 bit 1: boy");
+    check(!experience_recipients(0x0001, 10).dog && !experience_recipients(0, 0).dog, "dog: bit 0 or no HP");
 
     const ExperienceGain under = gain_experience(PartyMember::Boy, {10, 1, 30}, 19);
-    check(under.total == 29 && !under.level_up, "unter der Grenze kein Aufstieg");
-    check(gain_experience(PartyMember::Boy, {10, 1, 30}, 20).level_up, "Grenze erreicht: Aufstieg");
-    check(gain_experience(PartyMember::Boy, {10, 99, 30}, 20).total == 10, "Stufe 99: nichts mehr");
+    check(under.total == 29 && !under.level_up, "no level-up below the threshold");
+    check(gain_experience(PartyMember::Boy, {10, 1, 30}, 20).level_up, "level-up at the threshold");
+    check(gain_experience(PartyMember::Boy, {10, 99, 30}, 20).total == 10, "level 99: no further level-ups");
     check(gain_experience(PartyMember::Dog, {0xFFFF, 5, 0x20000}, 1).total == 0x10000, "32 Bit");
-    check(gain_experience(PartyMember::Boy, {0, 5, 0x1000}, 0x9000).level_up, "Junge: unteres Wort ohne Vorzeichen");
-    check(!gain_experience(PartyMember::Dog, {0, 5, 0x1000}, 0x9000).level_up, "Hund: unteres Wort mit Vorzeichen");
+    check(gain_experience(PartyMember::Boy, {0, 5, 0x1000}, 0x9000).level_up, "boy: unsigned low word");
+    check(!gain_experience(PartyMember::Dog, {0, 5, 0x1000}, 0x9000).level_up, "dog: signed low word");
 }
 
 void check_attack_rules() {
     FighterStats boy;
     boy.attacks = {kButtStrike, 0x480A, 0x480A, 0x480A};
     check(choose_attack(boy, 0x3FF).action == kButtStrike && choose_attack(boy, 0x400).action == 0x480A,
-          "unter voller Ladung der Kolbenschlag, voll der Schuss");
-    check(!choose_attack(boy, 0x7FF).charged && choose_attack(boy, 0x800).charged, "ab $800 als geladen markiert");
+          "butt strike below full charge, shot at full charge");
+    check(!choose_attack(boy, 0x7FF).charged && choose_attack(boy, 0x800).charged, "marked charged from $800");
     check(costs_ammo(0x480A) && costs_ammo(0x4839) && !costs_ammo(0x483A) && !costs_ammo(kButtStrike),
-          "nur die Schüsse $480A-$4839 kosten Munition");
+          "only shots $480A-$4839 consume ammo");
     check(load_ammo(0x480A, 3).ammo == 2 && load_ammo(0x480A, 0).action == kButtStrike &&
               load_ammo(kButtStrike, 0).ammo == 0,
-          "ein Stück je Schuss, ohne Munition der Kolbenschlag");
+          "one round per shot, butt strike without ammo");
     const AttackKind shot = attack_kind(0x02).value_or(AttackKind{});
     const AttackKind pierce = attack_kind(0x04).value_or(AttackKind{});
     check(shot.spent_on_hit && pierce.projectile && !pierce.spent_on_hit && attack_kind(0x00).has_value() &&
               !attack_kind(0x06),
-          "Geschoss verbraucht, durchschlagendes nicht, Art $06 ohne Nachbau");
+          "ordinary projectile consumed, piercing projectile retained, type $06 unimplemented");
     PracticeHit hit{true, false, 0x02, 10, 10};
-    check(trains_weapon(hit), "tödlicher Treffer des Jungen übt");
+    check(trains_weapon(hit), "the boy gains practice from a lethal hit");
     hit.target_hp = 11;
-    check(!trains_weapon(hit), "nicht tödlich: keine Übung");
+    check(!trains_weapon(hit), "a nonlethal hit grants no practice");
     hit = {true, false, 0x1A, 10, 10};
-    check(!trains_weapon(hit), "die Bazooka übt nicht");
+    check(!trains_weapon(hit), "the Bazooka gains no practice");
     check(practise(0x01FC, true) == 0x0200 && practise(0x0200, true) == 0x0202 && practise(0x0010, false) == 0x0012 &&
               practise(0x0300, true) == 0x0300,
-          "Übung: Junge um 4 bis $200, sonst um 2, ab $300 nichts");
-    check(practice_level_up(0x00FE, 0x0102) && !practice_level_up(0x0100, 0x0104), "neue Stufe je oberes Byte");
+          "practice: boy gains 4 below $200, otherwise 2, none from $300");
+    check(practice_level_up(0x00FE, 0x0102) && !practice_level_up(0x0100, 0x0104), "new level for each high byte");
     check(attack_kind(0x0E).value_or(AttackKind{}).sting && enter_sting(7, 0, 0).flags == 0x0418 &&
               enter_sting(7, 0, 0x0002).amount == 7 && enter_sting(7, 0x4000, 0).amount == 0 &&
               enter_sting(7, 0, 0x0100).amount == 0,
-          "Stich: Schaden ohne Reaktion, auch gegen Blocken");
+          "thrust: damage without a reaction, even against a block");
     FighterStats target;
     check(evasion(0, 5, target).miss_sign && !evasion(1, 5, target).miss_sign && !evasion(0, 0, target).miss_sign,
-          "ohne Ausweichaktion die Anzeige, nicht während einer Reaktion oder ohne HP");
+          "indicator without a dodge, suppressed during a reaction or with no HP");
 }
 
-// Maße aus dem Kampf: Trefferkasten 16 x 16 eines Geschosses gegen einen Guardbot mit Radius 10.
+// Measurements from combat: a projectile hit box of 16 x 16 against a Guardbot with radius 10.
 void check_strike_area() {
     const StrikeSide boy{0x0104, false}, robot{0x0100, true};
     const StrikeArea area{200, 116, 16, 16, 0x40, 0xD0};
@@ -208,44 +207,44 @@ void check_strike_area() {
     t.hp = 30;
     t.x = 200;
     t.y = 116;
-    t.dy = 0xFFF0;  // Versatz -16 nach dem Skriptanfang: Körpermitte auf der Fußzeile
+    t.dy = 0xFFF0;  // Offset -16 from the script start: body center at the feet.
     t.radius = 10;
-    check(strikes(boy, area, t), "Junge trifft den Roboter in der Mitte des Kastens");
-    check(!strikes(robot, area, t), "Monster treffen keine Monster");
+    check(strikes(boy, area, t), "the boy hits the robot in the center of the box");
+    check(!strikes(robot, area, t), "monsters do not hit other monsters");
     StrikeTarget side = t;
     side.x = 217;
     check(strikes(boy, area, side), "2 * (17 - 10) < 16");
     side.x = 218;
-    check(!strikes(boy, area, side), "2 * (18 - 10) = 16 liegt außerhalb");
+    check(!strikes(boy, area, side), "2 * (18 - 10) = 16 is outside");
     StrikeTarget held = t;
     held.state |= 0x0020;
-    check(strikes(boy, area, held), "der Junge trifft auch vom Skript gehaltene Monster");
+    check(strikes(boy, area, held), "the boy also hits monsters held by scripts");
     StrikeTarget waits = t;
     waits.attacker_waits = true;
     StrikeTarget gone = t;
     gone.hp = 0;
-    check(!strikes(boy, area, waits) && !strikes(boy, area, gone), "kein Ziel nach dem Wurf und ohne HP");
+    check(!strikes(boy, area, waits) && !strikes(boy, area, gone), "no target after the roll with no HP");
 }
 
 void check_suffering() {
-    // Der Treffer vom Bild 21419: erst fällt der Verzug, im nächsten Durchlauf sinken die HP.
+    // Hit on frame 21419: the delay expires first, then HP drops on the next pass.
     const WoundResult first = suffer({30, 1, 0x0438, 0x0004, 0x0104});
-    check(first.hp == 30 && first.flags == 0x0038 && !first.applied && !first.react, "ein Durchlauf Verzug");
+    check(first.hp == 30 && first.flags == 0x0038 && !first.applied && !first.react, "one pass of delay");
     const WoundResult second = suffer({30, 1, first.flags, 0x0004, 0x0104});
     check(second.hp == 29 && second.damage == 0 && second.flags == 0 && second.react && second.number,
-          "dann Schaden, Zahl und Reaktion");
+          "then damage, number and reaction");
     const WoundResult again = suffer({26, 3, 0x0038, 0x0001, 0x0140});
-    check(again.hp == 23 && !again.react, "zweiter Treffer während der Reaktion startet keine neue");
+    check(again.hp == 23 && !again.react, "a second hit during a reaction starts no new reaction");
     const WoundResult fall = suffer({2, 4, 0x0038, 0x0001, 0x0140});
-    check(fall.hp == 0 && fall.react, "wer fällt, reagiert immer");
-    check(suffer({0, 5, 0x0438, 0, 0}).damage == 0, "ohne HP verfällt der Schaden");
+    check(fall.hp == 0 && fall.react, "a falling target always reacts");
+    check(suffer({0, 5, 0x0438, 0, 0}).damage == 0, "damage is discarded with no HP");
 }
 
-// --- Testvektoren der Spezifikation ------------------------------------------------------------------------------
+// --- Specification test vectors ---
 
 constexpr std::uint16_t kGuardbotRecord = 0xCA20;  // $8E:CA20
 
-// Werte des Jungen mit Bazooka (WRAM-Block $0A26 in Lauf 2) und Stärke seines Kolbenschlags ($146A).
+// Stats for the boy with a Bazooka (WRAM block $0A26 in run 2) and the strength of his butt strike ($146A).
 constexpr FighterStats kBoy{0, 200, 5, 34, 30, 0, 0, 0};
 constexpr std::uint16_t kButtPower = 23;
 
@@ -275,7 +274,7 @@ constexpr HitVector kHits[] = {
     {22226, true, {0x6D98, 0x5DA4, 0xF45E, 0x1EF7}, 0x8000, 0x76C3, true},
 };
 
-// Wer die Stärke liefert: das Geschoss der Bazooka, ihr Kolbenschlag oder der Schuss des Guardbots.
+// Strength comes from the Bazooka projectile, its butt strike or the Guardbot's shot.
 enum class Blow { Shot, Butt, Robot };
 
 struct DamageVector {
@@ -306,7 +305,7 @@ void check_hit_vector(const CombatRom& rom, const FighterStats& robot, const Hit
     OracleRandom random(v.words);
     const bool hit = roll_hit(threshold, random);
     check(threshold == v.threshold && hit == v.hit && (random.last & 0x7FFF) == v.value && !random.last_carry,
-          "Trefferwurf Bild " + std::to_string(v.frame));
+          "hit roll on frame " + std::to_string(v.frame));
 }
 
 void check_damage_vector(const FighterStats& robot, const DamageVector& v) {
@@ -319,31 +318,31 @@ void check_damage_vector(const FighterStats& robot, const DamageVector& v) {
     OracleRandom random(v.words);
     const std::uint16_t damage = roll_damage(power, defense, random);
     check(damage_base(power, defense) == v.base && damage == v.damage && random.last_carry,
-          "Schadenswurf Bild " + std::to_string(v.frame) + ": " + std::to_string(damage));
+          "damage roll on frame " + std::to_string(v.frame) + ": " + std::to_string(damage));
 }
 
 void check_loot_vector(const FighterStats& robot, const Words& words, int value, bool loot) {
     OracleRandom random(words);
     const bool got = roll_loot(robot, 0, random);
     check(got == loot && (random.last & 0x7F) == value && !random.last_carry,
-          "Beutewurf mit Wert " + std::to_string(value));
+          "loot roll with value " + std::to_string(value));
 }
 
-// --- Läufe --------------------------------------------------------------------------------------------------------
+// --- Recordings ---
 
-// frames.bin von tools/mesen/combat_watch.lua: je Bild die Nummer (32 Bit) und diese WRAM-Bereiche (CMB_DUMP).
+// frames.bin from tools/mesen/combat_watch.lua: the frame number (32 bits) and these WRAM ranges per frame (CMB_DUMP).
 constexpr std::pair<std::uint32_t, std::uint32_t> kDumped[] = {
     {0x0000, 0x01FF}, {0x0A00, 0x0BFF}, {0x0E00, 0x0FFF}, {0x2200, 0x29FF},
     {0x3364, 0x3DE4}, {0x3DE5, 0x4E88}, {0x4E89, 0x50A6}, {0x6387, 0x66FF},
 };
 
-struct Event {  // Zeile aus events.txt
+struct Event {
     int frame = 0;
     std::string pc;
     std::uint16_t a = 0, y = 0, attacker = 0 /* $4C */, dp12 = 0, ea2 = 0;
 };
 
-struct Draw {  // Zeile aus rng.txt: Zustand vor einem Zug
+struct Draw {  // Line from rng.txt with the state before a draw.
     bool carry = false;
     Words words{};
 };
@@ -366,7 +365,7 @@ public:
         load_events(dir / "events.txt");
         load_draws(dir / "rng.txt");
     }
-    // n Byte WRAM ab addr am Ende von Bild frame.
+    // n WRAM bytes from addr at the end of frame.
     Bytes bytes(int frame, std::uint32_t addr, std::size_t n) const {
         std::size_t at = 0;
         for (const auto& [lo, hi] : kDumped) {
@@ -376,7 +375,7 @@ public:
         throw std::runtime_error("WRAM-Adresse nicht im Abzug: " + std::to_string(addr));
     }
     std::uint16_t word(int frame, std::uint32_t addr) const { return read_u16(bytes(frame, addr, 2), 0); }
-    // Der nächste noch nicht benutzte Zug dieses Aufrufers in diesem Bild.
+    // The next unused draw for this caller on this frame.
     Draw next_draw(int frame, const std::string& caller) {
         const auto key = std::make_pair(frame, caller);
         return draws_.at(key).at(used_[key]++);
@@ -395,7 +394,7 @@ private:
                                   data.begin() + static_cast<std::ptrdiff_t>(at + 4 + size));
         }
     }
-    // "<Bild> <pc> a= x= y= c= $4C $02 $12 $3E $40 $42 $44 $46 $48 $4A $0EA2"
+    // "<frame> <pc> a= x= y= c= $4C $02 $12 $3E $40 $42 $44 $46 $48 $4A $0EA2"
     void load_events(const std::filesystem::path& path) {
         std::ifstream in(path);
         for (std::string line; evermore::test::read_line(in, line);) {
@@ -405,7 +404,7 @@ private:
                                hex16(f[8]), hex16(f[16])});
         }
     }
-    // "<Bild> <Aufrufer> c=<Übertrag> <$0133> <$0135> <$0137> <$0139> s=..."
+    // "<frame> <caller> c=<carry> <$0133> <$0135> <$0137> <$0139> s=..."
     void load_draws(const std::filesystem::path& path) {
         std::ifstream in(path);
         for (std::string line; evermore::test::read_line(in, line);) {
@@ -422,7 +421,6 @@ private:
     std::map<std::pair<int, std::string>, std::size_t> used_;
 };
 
-// Spielt die Ereignisse eines Laufs nach und zählt Abweichungen.
 class Replay {
 public:
     Replay(const CombatRom& rom, CombatRun& run, std::string name) : rom_(rom), run_(run), name_(std::move(name)) {}
@@ -475,12 +473,12 @@ private:
         if (threshold_ == 0) return expect(random.draws == 0, e, "kein Zug bei Schwelle 0");
         expect((random.last & 0x7FFF) == e.a && random.last_carry == carry, e, "Trefferwert");
     }
-    // Stärke aus dem Zustand: der Junge schießt nur mit voller Ladung, darunter ist es der Kolbenschlag.
+    // Strength comes from the state: the boy shoots only at full charge and uses a butt strike below it.
     void strength(const Event& e) {
         const FighterStats attacker = stats(e.frame, e.attacker);
         const std::uint16_t charge = run_.word(e.frame - 1, e.attacker + 0x2Eu);
         const bool boy = e.attacker == 0x4E89;
-        // $146A liegt nicht im Abzug; Lauf 4 setzt ihn bis Bild 22000 von außen auf 5000 (CMB_POKE).
+        // $146A is absent from the dump. Run 4 overrides it with 5000 until frame 22000 (CMB_POKE).
         const std::uint16_t butt = name_ == "run4" && e.frame < 22000 ? std::uint16_t{5000} : kButtPower;
         power_ = boy && charge >= 0x400
                      ? attacker.attack
@@ -494,7 +492,7 @@ private:
         OracleRandom random = random_for(e, "80AD67", carry);
         expect(roll_damage(power_, defense_, random) == e.a && random.last_carry == carry, e, "Schaden");
     }
-    // $0EA2 des nächsten Ereignisses ist der eingetragene Schaden.
+    // $0EA2 of the next event is the damage written to the target.
     void entry(const Event& e, const Event& next) {
         ++entries;
         const auto field = [&](unsigned at) { return run_.word(e.frame - 1, e.y + at); };
@@ -511,7 +509,7 @@ std::filesystem::path combat_runs_dir(const std::string& rom_dir) {
     auto dir = evermore::test::dump_dir(rom_dir, "EVERMORE_COMBAT_RUNS", "combat");
     std::error_code ec;
     if (std::filesystem::exists(dir, ec)) return dir;
-    // <projekte>/re-evermore/.local/roms -> <projekte>/secret-of-evermore-re/assets/dumps/combat
+    // <projects>/re-evermore/.local/roms -> <projects>/secret-of-evermore-re/assets/dumps/combat
     const auto repos = std::filesystem::absolute(rom_dir, ec).parent_path().parent_path().parent_path();
     return repos / "secret-of-evermore-re" / "assets" / "dumps" / "combat";
 }
@@ -532,33 +530,33 @@ EVERMORE_TEST(combat_rules_arithmetic) {
     } catch (const std::runtime_error&) {
         threw = true;
     }
-    check(threw, "zu kurze ROM wirft an der Extraktionsgrenze");
+    check(threw, "a short ROM throws at the extraction boundary");
 }
 
 EVERMORE_TEST_DATA(combat_spec_vectors) {
     const auto bytes = evermore::test::load_europe_rom(rom_dir);
     if (bytes.empty()) return skip("Europa-ROM nicht lesbar");
     const CombatRom rom(bytes);
-    check(!rom.monster_stats(0x0A26) && !rom.monster_stats(0x7FFF), "unter $8000 liegt kein Block in der ROM");
+    check(!rom.monster_stats(0x0A26) && !rom.monster_stats(0x7FFF), "no ROM block below $8000");
     const auto record = rom.monster_stats(kGuardbotRecord);
-    if (!record) return check(false, "Guardbot: Werteblock in der ROM");
+    if (!record) return check(false, "Guardbot: stat block in the ROM");
     const FighterStats& robot = *record;
     check(robot.attack == 2 && robot.defense == 0 && robot.evade == 0 && robot.hit == 20 && robot.flags == 0,
-          "Guardbot: Kampfwerte aus der ROM");
-    check(robot.experience == 0 && robot.money == 0 && robot.loot_chance == 8, "Guardbot: Erfahrung, Geld, Beute");
+          "Guardbot: combat stats from the ROM");
+    check(robot.experience == 0 && robot.money == 0 && robot.loot_chance == 8, "Guardbot: experience, money and loot");
     for (const HitVector& v : kHits) check_hit_vector(rom, robot, v);
     for (const DamageVector& v : kDamages) check_damage_vector(robot, v);
-    // Der Schadenswurf zieht direkt nach dem Trefferwurf: dessen Zustand danach ist der des Schadenswurfs.
+    // The damage roll follows the hit roll immediately, using the state left by that draw.
     OracleRandom chain(kHits[2].words);
     roll_hit(kHits[2].threshold, chain);
-    check(chain.words() == kDamages[0].words, "Zufallsfolge Treffer -> Schaden in Bild 21419");
-    // Zustände vor den Zügen $908575 aus rng.txt von Lauf 2, Bilder 21581 und 22228.
+    check(chain.words() == kDamages[0].words, "random sequence from hit to damage on frame 21419");
+    // States before the $908575 draws from rng.txt of run 2, frames 21581 and 22228.
     check_loot_vector(robot, {0x2034, 0xFE96, 0x7DF0, 0xBF42}, 6, true);
     check_loot_vector(robot, {0x35AE, 0xB0B1, 0xCF06, 0xD1E2}, 85, false);
 }
 
-// $8F8388 und $8F855D: die Sätze an den Prüfpunkten 21 (Stufe 1 mit der ersten Waffe), 52 (ohne Waffe) und 75
-// (Bazooka mit Thunder Ball) des Slice-Orakels.
+// $8F8388 and $8F855D: records at checkpoints 21 (level 1 with the first weapon), 52 (unarmed) and 75
+// (Bazooka with Thunder Ball) of the slice oracle.
 EVERMORE_TEST_DATA(combat_party_values) {
     const auto bytes = evermore::test::load_europe_rom(rom_dir);
     if (bytes.empty()) return skip("Europa-ROM nicht lesbar");
@@ -569,21 +567,21 @@ EVERMORE_TEST_DATA(combat_party_values) {
         return std::array<std::uint16_t, 6>{v.max_hp, v.attack, v.defense, v.magic_defense, v.evade, v.hit} == want;
     };
     gear.weapon = 2;
-    check(is(party_values(PartyMember::Boy, gear, rom), {30, 17, 5, 5, 34, 30}), "Junge mit der ersten Waffe");
+    check(is(party_values(PartyMember::Boy, gear, rom), {30, 17, 5, 5, 34, 30}), "boy with the first weapon");
     gear.weapon = 0;
     const PartyValues bare = party_values(PartyMember::Boy, gear, rom);
-    check(is(bare, {30, 5, 5, 5, 34, 30}) && !bare.butt_power, "Junge ohne Waffe");
+    check(is(bare, {30, 5, 5, 5, 34, 30}) && !bare.butt_power, "boy without a weapon");
     gear.weapon = 0x1A;
     gear.flags2261 = 0x0001;
     const PartyValues bazooka = party_values(PartyMember::Boy, gear, rom);
-    check(is(bazooka, {30, 200, 5, 5, 34, 30}) && bazooka.butt_power == 23, "Bazooka: Angriff 200, Kolbenschlag 23");
+    check(is(bazooka, {30, 200, 5, 5, 34, 30}) && bazooka.butt_power == 23, "Bazooka: attack 200, butt strike 23");
     PartyGear dog;
     dog.level = 1;
     dog.dog_collar = 2;
-    check(is(party_values(PartyMember::Dog, dog, rom), {36, 17, 10, 4, 38, 33}), "Hund");
+    check(is(party_values(PartyMember::Dog, dog, rom), {36, 17, 10, 4, 38, 33}), "dog");
 }
 
-// $8F8310: eine Stufe mehr, die nächste Grenze aus der Tabelle, volle HP nach neuem Höchstmaß.
+// $8F8310: gain one level, read the next threshold from the table and restore HP to the new maximum.
 EVERMORE_TEST_DATA(combat_level_up) {
     const auto bytes = evermore::test::load_europe_rom(rom_dir);
     if (bytes.empty()) return skip("Europa-ROM nicht lesbar");
@@ -595,9 +593,9 @@ EVERMORE_TEST_DATA(combat_level_up) {
     PartyGear gear;
     gear.level = 2;
     const std::uint16_t max = party_values(PartyMember::Boy, gear, rom).max_hp;
-    check(peek_u16(wram, 0x0A50) == 2 && max > 30, "Stufe 2 mit mehr HP");
-    check(peek_u16(wram, 0x0A35) == max && peek_u16(wram, script::kBoyEntity + 0x2Au) == max, "volle HP");
-    check(peek_u16(wram, script::kBoyEntity + 0x94u) == rom.word(0x8C8F6Bu), "Grenze der Stufe 2");
+    check(peek_u16(wram, 0x0A50) == 2 && max > 30, "level 2 with more HP");
+    check(peek_u16(wram, 0x0A35) == max && peek_u16(wram, script::kBoyEntity + 0x2Au) == max, "full HP");
+    check(peek_u16(wram, script::kBoyEntity + 0x94u) == rom.word(0x8C8F6Bu), "level 2 threshold");
 
     // The dog has tables of its own ($8F84E5).
     write_u16(wram, 0x0A9A, 1);
@@ -605,11 +603,11 @@ EVERMORE_TEST_DATA(combat_level_up) {
     level_up(wram, rom, PartyMember::Dog);
     const std::uint16_t dog_max = party_values(PartyMember::Dog, gear, rom).max_hp;
     check(peek_u16(wram, 0x0A9A) == 2 && peek_u16(wram, script::kDogEntity + 0x2Au) == dog_max && dog_max > 5,
-          "Hund: Stufe 2, volle HP");
-    check(peek_u16(wram, script::kDogEntity + 0x94u) == rom.word(0x8C9097u), "Hund: Grenze der Stufe 2");
+          "dog: level 2, full HP");
+    check(peek_u16(wram, script::kDogEntity + 0x94u) == rom.word(0x8C9097u), "dog: level 2 threshold");
 }
 
-// $8F8388: je ein Anhängerbit wählt die zweite Stufentabelle genau eines Werts.
+// $8F8388: each charm bit selects the second level table for exactly one stat.
 EVERMORE_TEST_DATA(combat_party_charms) {
     const auto bytes = evermore::test::load_europe_rom(rom_dir);
     if (bytes.empty()) return skip("Europa-ROM nicht lesbar");
@@ -634,11 +632,11 @@ EVERMORE_TEST_DATA(combat_party_charms) {
         gear.*c.flags = c.bit;
         const std::uint16_t got = party_values(PartyMember::Boy, gear, rom).*c.value;
         check(got == rom.word(c.table + 2u * gear.level) && got != base.*c.value,
-              evermore::format("Anhänger für Tabelle ${:06X}: {} statt {}", c.table, got, base.*c.value));
+              evermore::format("charm for table ${:06X}: got {}, expected {}", c.table, got, base.*c.value));
     }
 }
 
-// $8F8388 und $8F855D: Rüstungsanhänger, Schwertbonus, Halsband und Deckeln mit Vorzeichen ($8F841E, $8F8440).
+// $8F8388 and $8F855D: armor charm, sword bonus, collar and signed caps ($8F841E, $8F8440).
 EVERMORE_TEST_DATA(combat_party_gear_rules) {
     const auto bytes = evermore::test::load_europe_rom(rom_dir);
     if (bytes.empty()) return skip("Europa-ROM nicht lesbar");
@@ -652,30 +650,30 @@ EVERMORE_TEST_DATA(combat_party_gear_rules) {
     armed.weapon = 2;
     check(rom.word(kWeaponClasses + 2) == 0 && (power >> 2) != 0 &&
               party_values(PartyMember::Boy, armed, rom).attack == base.attack + power + (power >> 2),
-          "Schwert: ein Viertel der Stärke dazu");
+          "sword adds one quarter of strength");
 
     PartyGear armored = gear;
     armored.armor = {record, record, record};
     const int sum = 3 * power;
-    check(party_values(PartyMember::Boy, armored, rom).defense == base.defense + sum, "Rüstung zählt je Stück");
+    check(party_values(PartyMember::Boy, armored, rom).defense == base.defense + sum, "each piece of armor counts");
     armored.flags2261 = 0x20;
     check((sum >> 4) != 0 && party_values(PartyMember::Boy, armored, rom).defense == base.defense + sum + (sum >> 4),
-          "Rüstungsanhänger: ein Sechzehntel dazu");
+          "armor charm adds one sixteenth");
 
     const PartyValues dog = party_values(PartyMember::Dog, gear, rom);
     PartyGear collar = gear;
     collar.dog_collar = 0x0C;
     const PartyValues spiked = party_values(PartyMember::Dog, collar, rom);
-    check(spiked.attack == dog.attack + 0x50 && spiked.defense == dog.defense + 0xFA, "Halsband $0C");
+    check(spiked.attack == dog.attack + 0x50 && spiked.defense == dog.defense + 0xFA, "collar $0C");
 
     PartyGear high = gear;
     high.hit_bonus = high.evade_bonus = 200;
     const PartyValues top = party_values(PartyMember::Boy, high, rom);
-    check(top.hit == 99 && top.evade == 99, "Treffsicherheit und Ausweichen höchstens 99");
+    check(top.hit == 99 && top.evade == 99, "accuracy and evasion capped at 99");
     PartyGear low = gear;
-    low.hit_bonus = 0xFFC0;  // -64: mit Vorzeichen unter der Grenze, vorzeichenlos weit darüber
+    low.hit_bonus = 0xFFC0;  // -64 is under the limit when signed and far above it when unsigned.
     check(party_values(PartyMember::Boy, low, rom).hit == static_cast<std::uint16_t>(base.hit - 64),
-          "negativer Wert wird nicht gedeckelt");
+          "negative value is uncapped");
 }
 
 EVERMORE_TEST_DATA(combat_oracle_runs) {
@@ -692,18 +690,18 @@ EVERMORE_TEST_DATA(combat_oracle_runs) {
         CombatRun run(root / name);
         Replay replay(rom, run, name);
         replay.play();
-        check(replay.mismatches == 0, std::string(name) + ": " + std::to_string(replay.hits) + " Trefferwürfe, " +
-                                          std::to_string(replay.damages) + " Schadenswürfe ohne Abweichung");
+        check(replay.mismatches == 0, std::string(name) + ": " + std::to_string(replay.hits) + " hit rolls, " +
+                                          std::to_string(replay.damages) + " damage rolls matched");
         hits += replay.hits;
         damages += replay.damages;
         entries += replay.entries;
     }
-    check(hits == 35 && damages == 21, "alle 35 Trefferwürfe und 21 Schadenswürfe der Läufe 2 bis 4");
-    check(entries == damages, "jeder Schaden auch als Eintrag beim Ziel geprüft: " + std::to_string(entries));
+    check(hits == 35 && damages == 21, "all 35 hit rolls and 21 damage rolls of runs 2 to 4");
+    check(entries == damages, "each damage value also checked as written to the target: " + std::to_string(entries));
 }
 
-// Ein Gegnerangriff trifft jede Figur einzeln nach ihrer Lage ($8FB5C6): der Junge in der Fläche wird getroffen, der
-// Hund weit weg nicht, und stehen beide darin, bekommen beide den Wurf.
+// An enemy attack checks each character's position separately ($8FB5C6): it hits the boy inside the area, misses the
+// dog far away and rolls for both when both are inside.
 EVERMORE_TEST(strike_hits_only_figures_inside_the_area) {
     const StrikeSide raptor{0, true};
     StrikeArea area;
@@ -722,8 +720,8 @@ EVERMORE_TEST(strike_hits_only_figures_inside_the_area) {
         t.y = static_cast<std::uint16_t>(y - 16);
         return t;
     };
-    check(strikes(raptor, area, party(area.x + 10, area.y + 6)), "Junge in der Trefferfläche");
-    check(!strikes(raptor, area, party(area.x + 400, area.y + 6)), "Hund 400 Pixel weiter rechts");
-    check(!strikes(raptor, area, party(area.x + 10, area.y + 300)), "Hund 300 Pixel weiter unten");
-    check(strikes(raptor, area, party(area.x + 20, area.y + 10)), "Hund neben dem Jungen, beide in der Fläche");
+    check(strikes(raptor, area, party(area.x + 10, area.y + 6)), "boy inside the hit area");
+    check(!strikes(raptor, area, party(area.x + 400, area.y + 6)), "dog 400 pixels to the right");
+    check(!strikes(raptor, area, party(area.x + 10, area.y + 300)), "dog 300 pixels down");
+    check(strikes(raptor, area, party(area.x + 20, area.y + 10)), "dog beside the boy, both inside the area");
 }
