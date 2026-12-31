@@ -30,7 +30,7 @@ constexpr std::uint16_t kSlotBase = 0x28FC;
 constexpr std::uint16_t kSlotSize = 0x4F;
 constexpr std::uint16_t kList = 0x2F28;  // list of running slots, terminated by 0
 enum SlotField : std::uint16_t {
-    kSlotPc = 0x00,      // 24 Bit
+    kSlotPc = 0x00,      // 24-bit
     kSlotState = 0x03,   // SlotState
     kSlotArg = 0x05,     // wake time (32-bit, +5/+7) or wait value
     kSlotEvents = 0x09,  // Event bits for state 6, also the last loaded actor

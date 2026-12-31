@@ -14,7 +14,7 @@
 namespace evermore::script {
 
 constexpr std::uint16_t kMessageTimer = 0x0B2B;  // bit 15: script window open, otherwise message counter ($8CC7F9)
-constexpr std::uint16_t kTextWindows = 0x034D;   // erste Fensterstruktur, $2C Byte je Fenster
+constexpr std::uint16_t kTextWindows = 0x034D;   // first window structure, $2C bytes per window
 constexpr std::uint16_t kTextWindowSize = 0x2C;
 // Sixth record, used for the purse; the eight records are not evenly spaced ($8CAED7).
 constexpr std::uint16_t kSecondTextWindow = 0x0435;
@@ -32,14 +32,14 @@ enum TextField : std::uint16_t {
     kTextFlags = 0x12,
     kTextRow = 0x14,
     kTextCol = 0x16,
-    kTextBuffer = 0x18,  // Textpuffer in Bank $7E
+    kTextBuffer = 0x18,  // text buffer in bank $7E
     kTextVram = 0x1A,
     kTextWidth = 0x1C,
     kTextHeight = 0x1E,
     kTextPixelHeight = 0x20,
     kTextPattern = 0x26,
     kTextAttr = 0x28,
-    kTextState = 0x2A,  // Bit 0: Fenster ohne Rahmen ($47, Meldungen), Bit 1: aufgebaut
+    kTextState = 0x2A,  // bit 0: window without frame ($47, messages), bit 1: built
 };
 
 struct TextBoxArgs {
@@ -55,7 +55,7 @@ void open_text_box(Vm& vm, ScriptHost& host, const TextBoxArgs& a);
 // text buffers and VRAM tiles for the eight windows, state +$2A = 0. The VRAM part (tiles $3FE/$3FF, text colors,
 // BG3 mirror) is handled by the scene's SNES output.
 void reset_text_windows(Vm& vm);
-// CLEAR_TEXT $55 ($8CDD71, $8CB1AC): wait one frame, then close the window (host.close_window()); a
+// CLEAR_TEXT $55 ($8CDD71, $8CB1AC): wait one frame, then close the window (host.close_window());
 // the paused message resumes afterward ($8CC920).
 void close_text_box(Vm& vm, ScriptHost& host);
 
@@ -68,7 +68,7 @@ inline constexpr std::uint32_t kBuiltMessage = 0x7E0000, kRomMessage = 0x800000;
 void append_message(evermore::span<std::uint8_t> mem, std::uint32_t entry);  // $8CC8E4
 void queue_message(Vm& vm, ScriptHost& host, std::uint16_t id);              // $52 ($8CDD87)
 void drop_messages(Vm& vm, ScriptHost& host);                                // $5A ($8CC9A5): remove and pause (bit 15)
-void hide_messages(Vm& vm, ScriptHost& host);                                // $81 ($8CC906): laufende zu, angehalten
+void hide_messages(Vm& vm, ScriptHost& host);    // $81 ($8CC906): close active, pause messages
 void resume_messages(Vm& vm, ScriptHost& host);  // $8CC920 ($80, after $55, $5B, and the ring menu)
 // $8CC906 (before the ring menu): close an active message, bit 15 pauses messages. The caller waits for the one frame
 // that the original waits during close ($8CB1AC).
@@ -77,9 +77,9 @@ void hold_messages(Vm& vm, ScriptHost& host);
 // then the scene calls show_current_message(). Close: after waiting one frame, call close_message_window().
 enum class MessageStep : std::uint8_t { None, Show, Close };
 MessageStep step_messages(Vm& vm);
-void show_current_message(Vm& vm, ScriptHost& host);  // $8CC826: Fensterfelder, host.show_message(entry)
+void show_current_message(Vm& vm, ScriptHost& host);  // $8CC826: window fields, host.show_message(entry)
 std::vector<std::uint8_t> message_text(const Vm& vm, std::uint32_t entry);  // the bytes, up to and with the 0
-void close_message_window(Vm& vm, ScriptHost& host);                        // $8CB1AC ab $8CB1B4
+void close_message_window(Vm& vm, ScriptHost& host);                        // $8CB1AC from $8CB1B4
 
 // The purse beside a dialogue: the money in the currency of the area ($2348) in the window $0435 and the coin beside
 // it ($0CB5). $9F ($8CE9B1) opens the window empty, $A0 ($8CEA29) writes the amount as it is now, $A1 ($8CEA60) waits

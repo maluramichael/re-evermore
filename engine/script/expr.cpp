@@ -1,7 +1,7 @@
 // Script VM expressions ($8CEE44, jump table $8CF442).
 //
-// Ein Ausdruck ist eine Bytefolge bis zum ersten Byte mit Bit 7. Der laufende Wert steht wie im Original in $02 (lo)
-// und $04 (hi); hi entscheidet bei Vergleichen, Multiplikation und Division, ob ein lo mit Bit 15 negativ ist.
+// An expression is a byte sequence through the first byte with bit 7 set. As in the original, its current value is in
+// $02 (lo) and $04 (hi); hi determines for comparisons, multiplication, and division whether lo is negative (bit 15).
 // Binary operators get the left value from the stack, where $29 puts it (lo first, then hi). Many operators
 // leave hi in place; this is reproduced because later comparisons depend on it.
 #include "script/vm.h"
@@ -40,7 +40,7 @@ std::uint16_t Vm::expr() {
         if (!error.empty()) return 0;
         const std::uint8_t b = fetch8();
         const std::uint8_t i = b & 0x7F;
-        if (i == 0x00) return done();  // $8CEE63: endet ohne Blick auf Bit 7
+        if (i == 0x00) return done();  // $8CEE63: ends without checking bit 7
         if (!expr_constant(i) && !expr_variable(i) && !expr_arith(i) && !expr_compare(i) && !expr_special(i)) {
             fail(evermore::format("Ausdrucksbyte ${:02X} ohne Nachbau", b));
             return 0;
@@ -49,7 +49,7 @@ std::uint16_t Vm::expr() {
     }
 }
 
-// Konstanten ($30-$4F, $60-$6F) und Direktwerte ($01-$04)
+// Constants ($30-$4F, $60-$6F) and immediate values ($01-$04)
 bool Vm::expr_constant(std::uint8_t i) {
     const auto set = [&](unsigned lo, std::uint16_t hi) {
         lo_ = u16(lo);
@@ -108,7 +108,7 @@ bool Vm::expr_variable(std::uint8_t i) {
 // Unary and binary arithmetic ($14-$1D, $24-$29)
 bool Vm::expr_arith(std::uint8_t i) {
     const auto binary = [&](auto f) {
-        pop();  // hi des linken Werts verwirft das Original hier
+        pop();  // the original discards hi of the left value here
         lo_ = u16(f(pop(), lo_));
         return true;
     };
@@ -158,7 +158,7 @@ bool Vm::expr_arith(std::uint8_t i) {
     }
 }
 
-// Vergleiche ($1E-$23): Ergebnis 0 oder 1, hi = 0
+// Comparisons ($1E-$23): result 0 or 1, hi = 0
 bool Vm::expr_compare(std::uint8_t i) {
     if (i < 0x1E || i > 0x23) return false;
     const std::uint16_t lh = pop(), ll = pop();
@@ -200,7 +200,7 @@ bool Vm::expr_special(std::uint8_t i) {
             if (r16(x + kEntityRefs) == 0) w16(x + kEntityRefs, 1);
             return set(x, 0);
         }
-        case 0x2C:  // $8CF040: Auswahl im Textfenster ($8CAB84); ohne Antworten bleibt der Wert
+        case 0x2C:  // $8CF040: selection in text window ($8CAB84); with no choices, keep the value
             return expr_answered(choose, lo_);
         case 0x2E:
             return set(r16(slot_ + kSlotEntity), 0);
@@ -210,7 +210,7 @@ bool Vm::expr_special(std::uint8_t i) {
             return set(r16(kDog), 0);
         case 0x52:
             return set(r16(kPlayer), 0);
-        case 0x53: {  // die nicht gesteuerte Figur
+        case 0x53: {  // the uncontrolled actor
             const std::uint16_t p = r16(kPlayer);
             return set(p ? (p ^ kBoyEntity ^ kDogEntity) : 0u, 0);
         }
@@ -280,7 +280,7 @@ void Vm::expr_mul() {
     hi_ = negatives == 1 ? 0xFFFF : 0;
 }
 
-// $8CF2C5: Betrag durch Betrag; der Teiler geht nur mit 8 Bit in WRDIV, durch 0 ergibt $FFFF
+// $8CF2C5: magnitude divided by magnitude; only 8 bits of the divisor go into WRDIV, division by 0 gives $FFFF
 void Vm::expr_div() {
     const std::uint16_t lh = pop(), ll = pop();
     bool negative = false;
@@ -299,7 +299,7 @@ void Vm::expr_div() {
     hi_ = negative ? 0xFFFF : 0;
 }
 
-// $8CEF06 (links), $8CEF17 (rechts). Um 0 geschoben bleibt lo stehen, also 0.
+// $8CEF06 (left), $8CEF17 (right). Shifting by 0 leaves lo unchanged, so the result is 0.
 void Vm::expr_shift(bool left) {
     const std::uint16_t h = pop(), l = pop();
     hi_ = h;

@@ -14,7 +14,7 @@ constexpr std::uint16_t kScriptLayers = 0x235B;     // same four as script varia
 constexpr std::uint32_t kShopItemTable = 0x8CE712;  // shop list byte of an item number
 
 void install_variable_writes(Vm& vm) {
-    // $8CDBED/$8CDBE8: Byte = Ausdruck; $14/$15 nutzen denselben Handler wie $10/$11, $1C/$1D wie $18/$19.
+    // $8CDBED/$8CDBE8: byte = expression; $14/$15 use the same handler as $10/$11, $1C/$1D as $18/$19.
     const auto write_byte = [](std::uint16_t base) {
         return [base](Vm& v) {
             const std::uint32_t a = u16(base + v.fetch16());
@@ -29,7 +29,7 @@ void install_variable_writes(Vm& vm) {
             return true;
         };
     };
-    vm.set_op(0x17, [](Vm& v) {  // SET_WORD_FAST ($8CDB86): Wort ab $2258 + Wort = Wort
+    vm.set_op(0x17, [](Vm& v) {  // SET_WORD_FAST ($8CDB86): word at $2258 + word = word
         const std::uint32_t a = u16(kVarsA + v.fetch16());
         v.w16(a, v.fetch16());
         return true;
@@ -65,12 +65,12 @@ void install_words(Vm& vm) {
         v.w16(at, v.expr());
         return true;
     });
-    vm.set_op(0x84, [](Vm& v) {  // $8CD971: Versatz, Betrag als Ausdruck
+    vm.set_op(0x84, [](Vm& v) {  // $8CD971: offset, amount as expression
         const std::uint16_t offset = v.expr();
         add_money(v, offset, v.expr());
         return true;
     });
-    vm.set_op(0x7C, [](Vm& v) {  // GIVE_MONEY ($8CD940): Versatz als Ausdruck, Betrag in drei Bytes
+    vm.set_op(0x7C, [](Vm& v) {  // GIVE_MONEY ($8CD940): offset as expression, amount in three bytes
         const std::uint16_t offset = v.expr();
         const std::uint16_t low = v.fetch16();
         add_money(v, offset, low | static_cast<std::uint32_t>(v.fetch8()) << 16);
@@ -344,7 +344,7 @@ void install_text(Vm& vm, ScriptHost& host) {
         hide_messages(v, *h);
         return true;
     });
-    vm.set_op(0x51, [h](Vm& v) {  // SHOW_TEXT ($8CDDF3): Wort / 3 = Text-ID
+    vm.set_op(0x51, [h](Vm& v) {  // SHOW_TEXT ($8CDDF3): word / 3 = text ID
         h->show_text(v.fetch_text());
         return true;
     });
@@ -356,7 +356,7 @@ void install_text(Vm& vm, ScriptHost& host) {
         resume_messages(v, *h);
         return true;
     });
-    vm.set_op(0x52, [h](Vm& v) {  // SHOW_TEXT_UNWIN2 ($8CDD87): Meldung, Wort / 3 = Text-ID
+    vm.set_op(0x52, [h](Vm& v) {  // SHOW_TEXT_UNWIN2 ($8CDD87): message, word / 3 = text ID
         queue_message(v, *h, u16(v.fetch_text()));
         return true;
     });
@@ -418,7 +418,7 @@ void install_calls(Vm& vm, ScriptHost& host) {
     };
     vm.set_op(0xA3, call_sub);
     vm.set_op(0xB0, Vm::with_args(call_sub));  // $8CD786, falls through into $A3
-    vm.set_op(0x22, [h](Vm& v) {               // CHANGE_MAP ($8CDF5A): x, y (Kacheln), Karte
+    vm.set_op(0x22, [h](Vm& v) {               // CHANGE_MAP ($8CDF5A): x, y (tiles), map
         const std::uint16_t x = u16(v.fetch8() << 3), y = u16(v.fetch8() << 3);
         const int map = v.fetch16() & 0xFF;
         change_to_map(v, *h, {map, x, y});
