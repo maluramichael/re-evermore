@@ -27,7 +27,7 @@ The targets are always boy and dog. The start is the frame in which the slot of 
 | Storm | 90981 | 90982: boy 125, dog 126 |
 | Flash | 92426 (dog), 92445 (boy) | 92427: dog 128, 92446: boy 127 |
 
-The effect list `$6387` stays as it is during Acid Rain and Flash. It changes during Storm (90915 to 90951), during the lightning (93734 to 93865) and in the explosions after the victory (86981 to 87028, 87092 to 87137, 87956 to 87979). CGRAM: Storm changes colours 16 to 127 (90917 to 90952), Flash colours 240 to 255 (92391 to 92406) and 224 to 239 (92429 to 92444). Colours 176 to 191 change in most of the fight, also without a spell; who writes them was not looked up.
+The effect list `$6387` stays as it is during Acid Rain and Flash. It changes during Storm (90915 to 90951), during the lightning (93734 to 93865) and in the explosions after the victory (86981 to 87028, 87092 to 87137, 87956 to 87979). CGRAM: Storm changes colours 16 to 127 (90917 to 90952), Flash colours 240 to 255 (92391 to 92406) and 224 to 239 (92429 to 92444). Colour 190 changes in most of the fight, also without a spell: it is the one of the damage numbers (`$90D800`). Of the others from 176 to 191 only 177 to 181 change, once in 85949.
 
 ## The spell numbers and their routines
 
@@ -42,7 +42,30 @@ The spells that the scripts of map 24 (from `$94CB2A` on) cast, in rising order:
 - The number is a byte offset, not a formula of the ring menu (there Flash is `$1E`): the word at `$C505FD` + spell is the offset in the script table `$9180A6`, and the word there is the effect script in bank `$91`. `$91973E` puts it into the slot, at `+$12` and `+$14`. The word at `$C5062B` + spell points at the name in bank `$C5`, which appears as a message (`$8CC8E4`). These addresses are read from the ROM and the code, not compared with the recording.
 - `$AC` (`$8CD4A8`) and `$9E` (`$8CD4B5`) share all of it: caster, spell, strength, then targets up to a 0. `$AC` looks at the dog's HP before it reads them and leaves a dog without HP out of the list. The cast happens also when no target is left.
 - With no free slot nothing is cast. The original then reads caster, spell, strength and the list a second time from where the script stands (`$8CD5DF`), so it runs past the 0 into the commands behind it. This is read from the code, no recording has the case, and the engine does not do it.
-- The engine reads both commands (`ScriptHost::cast_spell`), but builds none of the spells: each one is reported as a gap with its number and the script goes on.
+- The engine reads both commands (`ScriptHost::cast_spell`) and casts the spells that are built (`engine/scene/script_spell.cpp`): Acid Rain. Any other one is reported as a gap with its number and the script goes on.
+
+## Acid Rain
+
+One slot of the first list for both targets, script `$9186F0`. It uses the commands of the ring menu's items ([ringmenue.md](ringmenue.md#effect-scripts)) plus `$52` and `$1E` of the formulas. The frames are those of the first cast, the second one has the same distances.
+
+| Frame | Commands | What |
+|---|---|---|
+| 79861 | `$34` | the slot gets its script, the name of the spell goes into the message queue; the caster does not strike, one pass goes by |
+| 79863 | `$52`, `$02` | who can throws the spell back (nobody here); animation `$5E7E` starts, without a picture yet |
+| 79864 to 80103 | `$12`, `$2C`, `$20` | palette `$C1F0` in the shared sprite row 2, boy and dog are held, the animation plays at both: a cloud over the head and yellow drops at the feet, until it says it is over. The sounds come from the animation |
+| 80104 | `$42`, `$14`, `$36`, `$18` | the glow of a charging weapon pauses, both targets get the palette `$C1F0`, sound `$5A`, a color cycle over 14 colors of that row |
+| 80105 to 80165 | `$3E`, `$28` | wait 60 passes |
+| 80166 | `$1A`, `$16` | the cycle stops, both get their own palette back |
+| 80167 | `$44`, `$1E` | the glow goes on, the damage |
+| 80168 | `$2E`, `$22` | the targets are free, the slot is free |
+
+- **Strength** (`$91ACF7`): 50 makes (50 + 12) * 2 / 3 = 41, 31 of it are sure and up to 10 are luck. The first cast has 38, the second 32, the same for both targets.
+- **Damage** (`$919C86`): for boy and dog the strength minus their resistance, here 31 and 33. It is entered in 80167 and leaves the hit points in 80170.
+- **Row 6 for both:** command `$14` takes the row of the first target, the boy, for all of them. So the dog changes to row 6 as well, also its head in the HUD, one pass after the command: the main loop draws the heads and the figures (`$8FC5B3`) before the effect scripts.
+- **Throwing back** (`$919C3E`): a target with bit 4 in `+$14` is let go and the caster takes its place. When exactly two do it, the caster is the only target left. Read from the code, no recording has it.
+- **The name** is a pointer into bank `$C5` (`$C50E75`) and stays for 120 passes. The pass that opens or closes the message waits one frame (`$8CC7F9`) and sets its sprites only after that (`$8096BA`).
+
+`attacks_acid_rain_cast_matches_recording` (`tests/test_attacks.cpp`) compares frames 79856 to 80240 with the recording, from the last throw before the cast until the damage numbers are gone: all figures, the slots, the sounds, every sprite, the colors and every pixel where there is a picture. Two things are left out. Colors and picture of the first pass, because the state of 79855 does not show what was on its way to the PPU. And the two text rows in the frame in which the message opens: the original has only set part of the letters by then, the engine sets the text at once.
 
 ## Pokes
 

@@ -134,7 +134,7 @@ The slots of the second list run right after those of the first one. They have t
 
 | Command | Meaning |
 |---|---|
-| `$52` | throw the spell back, for figures that can; the boy's own spells skip it |
+| `$52` | throw the spell back, for figures that can ([thraxx.md](thraxx.md#acid-rain)); the boy's own spells skip it |
 | `$04` | the ball starts at the caster: speed, two gains of its steering, its animation |
 | `$06` | how many passes the ball may fly (120), and where the script goes on when it never arrives |
 | `$5C` | the ball flies until it is at the target |
