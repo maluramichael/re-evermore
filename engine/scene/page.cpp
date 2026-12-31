@@ -10,7 +10,7 @@ namespace {
 
 constexpr std::size_t kTextLimit = 256;
 constexpr std::uint32_t kTextBank = 0xC50000;
-constexpr std::uint8_t kIconAttr = 0x30;  // Priorität der Seitenfiguren ($06 = $30)
+constexpr std::uint8_t kIconAttr = 0x30;  // priority of page characters ($06 = $30)
 
 }  // namespace
 

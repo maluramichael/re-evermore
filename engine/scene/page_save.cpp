@@ -1,7 +1,7 @@
-// Speichermenü des Skriptbefehls $8C ($8CE79B): "Save Game" mit den vier Plätzen ($8DCC49, Schleife $8DD012), B
-// schreibt den Platz ($8DAF89) und zeigt "Game Saved" ($8DD1E9, Schleife $8DD5B2), Y verlässt das Menü.
-// ponytail: die Rückfrage vor dem Überschreiben ($8DD628) hat hier eine einfache eigene Anordnung, die noch gegen
-// das Original zu messen ist.
+// Save menu for script command $8C ($8CE79B): "Save Game" with four slots ($8DCC49, loop $8DD012), B
+// writes the slot ($8DAF89) and shows "Game Saved" ($8DD1E9, loop $8DD5B2), Y leaves the menu.
+// ponytail: the overwrite prompt ($8DD628) has a simple custom layout here, not yet checked against
+// the original.
 #include <array>
 #include <utility>
 
@@ -22,7 +22,7 @@ public:
     SavePage(Sram& sram, std::vector<std::uint8_t> location, std::function<void()> saved)
         : sram_(sram), location_(std::move(location)), saved_(std::move(saved)) {
         for (int k = 0; k < kSaveSlots; ++k)
-            if (slot_summary(sram_, k).valid) cursor_ = sram_.last_slot();  // sonst der erste ($8DD028)
+            if (slot_summary(sram_, k).valid) cursor_ = sram_.last_slot();  // otherwise the first ($8DD028)
     }
 
     void build(const PageContext& c) override {
@@ -107,7 +107,7 @@ private:
         }
     }
 
-    // Wie die Zeile des Lademenüs ($8DC993): Ort, LV, HP, darunter Name und Erfahrung.
+    // As in the load menu row ($8DC993): place, LV, HP, then name and experience below.
     void describe(const PageContext& c, TextWindow& w, int k) const {
         const SlotSummary s = slot_summary(sram_, k);
         if (!s.valid) {

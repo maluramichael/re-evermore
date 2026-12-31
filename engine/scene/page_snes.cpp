@@ -12,12 +12,12 @@ namespace {
 constexpr std::uint32_t kStyleChars = 0x8CB025, kStyleColors = 0x8CB03B, kStyleBank = 0xC40000;
 constexpr std::uint16_t kLastStyle = 0x14;
 constexpr std::size_t kStyleBytes = 0xA0, kStyleExtra = 0x60, kStyleExtraBytes = 0x10, kFrameColor = 4;
-constexpr std::size_t kPreviewTile = 0x1F78 * 2;  // Muster der Vorschau
+constexpr std::size_t kPreviewTile = 0x1F78 * 2;  // preview pattern
 constexpr std::uint16_t kPreviewEntry = 0x23EF;   // Kachel $3EF
 constexpr std::uint16_t kMapVofs = 0x3FF;         // Schatten $FFFF: erste Zeile
 constexpr std::size_t kPatternBytes = 16;
 
-// VRAM-Wortadresse der Kacheln je Fensterstruktur ($8CAED7).
+// VRAM word address for tiles by window structure ($8CAED7).
 int vram_word(PageSlot slot) {
     switch (slot) {
         case PageSlot::Title:
@@ -81,7 +81,7 @@ void PageSnes::show(const PageScreen& screen, Bytes wram) {
     mirror_.upload(ppu_.vram);
 }
 
-// $8D9A71: Muster an Kachel $3EF, der Kasten damit gefüllt, Zierrahmen des Stils darum.
+// $8D9A71: pattern at tile $3EF, box filled with it, decorative frame of the selected style around it.
 void PageSnes::show_preview(const PageFrame& box, Bytes wram) {
     const std::uint16_t pattern = peek_u16(wram, script::kWindowPatternOption);
     put_vram(ppu_.vram, kPreviewTile, rom_part(rom_, kStyleBank + pattern, kPatternBytes));

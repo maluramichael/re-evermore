@@ -1,4 +1,4 @@
-// Seite Player Status ($8D9F56, Schleife $8DA50F) und die Seite des Hundes ($8DA7B9): R wechselt zur anderen Figur.
+// Player Status page ($8D9F56, loop $8DA50F) and dog page ($8DA7B9): R switches to the other character.
 #include <algorithm>
 #include <array>
 #include <string>
@@ -11,15 +11,15 @@
 namespace evermore {
 namespace {
 
-// Texte in Bank $C5; die Trennlinie und die Striche bei Stufe 99 liegen in Bank $8D.
+// Text in bank $C5; the separator and dashes at level 99 are in bank $8D.
 constexpr std::uint16_t kStats = 0x2007, kStatsAfterS = 0x2010;  // "'s Stats" bzw. "' Stats"
 constexpr std::uint16_t kHp = 0x21E6, kLevel = 0x2018, kExp = 0x201F, kNeeded = 0x2024;
 constexpr std::array<std::uint16_t, 5> kValueNames = {0x202C, 0x203B, 0x204C, 0x2043, 0x2034};  // Attack bis Hit %
 constexpr std::uint32_t kDivider = 0x8DA4FF, kMaxLevelText = 0x8DA2FE;
 // Spielzustand ($7E)
 constexpr std::array<std::size_t, 4> kMoney = {0x0AC6, 0x0AC9, 0x0ACC, 0x0ACF};  // je 24 Bit
-// Was die Seite je Figur liest: Name, Figurenblock, Werte (Angriff bis Treffer), Erfahrung insgesamt ($0A49 bzw. $0A93)
-// und Stufe ($0A50 bzw. $0A9A).
+// What the page reads per character: name, character block, stats (attack through hit), total experience ($0A49 or
+// $0A93) and level ($0A50 or $0A9A).
 struct Who {
     std::size_t name, figure;
     std::array<std::size_t, 5> values;
@@ -29,16 +29,16 @@ constexpr Who kBoyWho = {
     script::kBoyName, script::kBoyEntity, {0x0A3F, 0x0A41, 0x0A43, 0x0A45, 0x0A47}, 0x0A49, 0x0A50};
 constexpr Who kDogWho = {
     script::kDogName, script::kDogEntity, {0x0A89, 0x0A8B, 0x0A8D, 0x0A8F, 0x0A91}, 0x0A93, 0x0A9A};
-// Waffenübung des Hundes (Stufe im oberen, Punkte im unteren Byte) und der Text "Attack Skill:" der Seite.
+// Dog weapon skill (level in the high byte, points in the low byte) and the page's "Attack Skill:" text.
 constexpr std::uint16_t kAttackSkill = 0x2057;
 constexpr std::size_t kHpField = 0x2A, kNextLevelExp = 0x94, kStatsField = 0x60;
 constexpr std::size_t kStatsMaxHp = 0x0F, kStatsExperience = 0x23, kStatsLevel = 0x2A;
 constexpr std::size_t kWeapon = 0x0ABA;
 constexpr std::array<std::size_t, 3> kGear = {0x0AC0, 0x0AC2, 0x0AC4};
 constexpr std::uint16_t kMaxLevel = 99;
-// Sätze in Bank $C4: Name (Bank $C5) und Ringeintrag eines Ausrüstungsstücks bzw. einer Waffe.
+// Records in bank $C4: name (bank $C5) and ring entry for an equipment item or weapon.
 constexpr std::uint32_t kWeaponName = 0xC40002, kGearName = 0xC40004, kGearEntry = 0xC40008;
-// Balken: Skript $5D1E (Opcode $60): ganzes Glied, dann 15 Anfänge zu je drei Byte.
+// Bars: script $5D1E (opcode $60): full segments, then 15 starts of three bytes each.
 constexpr std::uint16_t kBarScript = 0x5D1E, kIconScript = 0x5D22;
 constexpr std::array<int, 5> kBarMax = {255, 199, 99, 100, 100};
 constexpr int kBarX = 120, kBarY = 141, kBarStep = 11, kBarPixels = 96, kBarSegment = 16;
@@ -109,13 +109,13 @@ private:
         const std::vector<std::uint8_t> name = page_ram_text(c.wram, who.name);
         const std::uint8_t last = name.size() > 1 ? name[name.size() - 2] : 0;
         const auto label = page_rom_text(c.rom, 0xC50000U + (last == 's' || last == 'S' ? kStatsAfterS : kStats));
-        const bool leads = label.size() > 1 && label[label.size() - 2] == ' ';  // französisch "Stats de " + Name
+        const bool leads = label.size() > 1 && label[label.size() - 2] == ' ';  // French "Stats de " + name
         if (leads) page_print(c, w, label);
         page_print(c, w, name);
         if (!leads) page_print(c, w, label);
     }
 
-    // Linke Spalte: Beschriftungen, die vier Geldsorten, dann HP, Stufe, Erfahrung und der Rest zur nächsten Stufe.
+    // Left column: labels, the four currencies, then HP, level, experience, and remainder to the next level.
     static void figures(const PageContext& c, const Who& who, TextWindow& w) {
         w.flags |= kTextNoWrap;
         page_print_rom(c, w, kHp);
@@ -150,7 +150,7 @@ private:
         dividers(c, w);
     }
 
-    // $8DA331: zwei Trennlinien aus Strichen ohne Zwischenraum, ein letzter Strich einen Pixel zurück.
+    // $8DA331: two separator lines made of adjacent dashes, with the final dash moved back one pixel.
     static void dividers(const PageContext& c, TextWindow& w) {
         w.spacing = 0;
         w.flags &= ~kTextRight;
@@ -163,8 +163,8 @@ private:
         }
     }
 
-    // $8DA7B9: rechts statt der Ausrüstung die Waffenübung des Hundes, Stufe und Prozent der nächsten wie im Weapon
-    // Skill.
+    // $8DA7B9: on the right, show the dog's weapon skill instead of equipment, with level and percent to next as on the
+    // Weapon Skill.
     static void skill(const PageContext& c, TextWindow& w) {
         w.flags |= kTextNoWrap;
         page_newline(c, w);
@@ -201,7 +201,7 @@ private:
         }
     }
 
-    // $8DA5EB: Symbole der angelegten Waffe (OBJ-Zeile 1) und der Ausrüstung (Zeile 2); der Hund hat keine.
+    // $8DA5EB: icons for equipped weapon (OBJ row 1) and equipment (row 2); the dog has none.
     void load_icons(const PageContext& c) {
         for (PageIcon& icon : icons_) icon.stop();
         if (dog_) return;
@@ -213,7 +213,7 @@ private:
                                     static_cast<std::uint16_t>(kWeaponBlock + kBlockSize * (i + 1)), 4);
     }
 
-    // Anim-Befehl $60 ($908D7E): Länge = Wert * 96 / Höchstwert, in ganzen Gliedern zu 16 Pixeln und einem Rest.
+    // Animation command $60 ($908D7E): length = value * 96 / maximum, in full 16-pixel segments and a remainder.
     static void bars(const PageContext& c, const Who& who, std::vector<SpriteDraw>& out) {
         const std::uint32_t data = script_data(c, kBarScript);
         for (std::size_t i = 0; i < who.values.size(); ++i) {
@@ -229,8 +229,8 @@ private:
         }
     }
 
-    std::array<PageIcon, 4> icons_{};  // Waffe und drei Ausrüstungsstücke ($06A3 ff.)
-    bool dog_ = false;                 // die Seite des Hundes
+    std::array<PageIcon, 4> icons_{};  // weapon and three equipment items ($06A3 ff.)
+    bool dog_ = false;                 // the dog's page
 };
 
 }  // namespace

@@ -1,7 +1,7 @@
-// Seite Action ($8D8274, Schleife $8D8584): zwei Leisten mit sieben Feldern, Junge "DEFENSIVE" bis "AGGRESSIVE"
-// ($0B09), Hund "SEARCH" bis "FIGHT" ($0B0D), rechts je eine Spalte mit den Ziffern 0 bis 3 ($0B0B, $0B0F, Schritt 2).
-// Gemessen ist das Bild der Seite im Orakel (ring-action, Prüfpunkt 82) und der Zeichenablauf aus dem Mitschnitt run4
-// (docs/ring-menu.md); die Tasten sind nur aus der Beschreibung dort, ungemessen.
+// Action page ($8D8274, loop $8D8584): two bars with seven fields, boy "DEFENSIVE" through "AGGRESSIVE"
+// ($0B09), dog "SEARCH" through "FIGHT" ($0B0D), and one column each on the right with digits 0 to 3 ($0B0B, $0B0F,
+// step 2). The page image was measured against the oracle (ring-action, checkpoint 82), as was the drawing sequence
+// from capture run4 (docs/ring-menu.md); the buttons are only from the description there, not measured.
 #include <array>
 
 #include "core/bytes.h"
@@ -17,19 +17,19 @@ constexpr std::uint16_t kTitle = 0x213A, kHelp = 0x2141;  // Bank $C5
 // Ziffern in Bank $8D: "{92}0\n", "1\n", "2\n", "3", je mit 0.
 constexpr std::array<std::uint32_t, 4> kDigitAt = {0x8D8578, 0x8D857C, 0x8D857F, 0x8D8582};
 constexpr std::size_t kBoyValue = 0x0B09, kBoyColumn = 0x0B0B, kDogValue = 0x0B0D, kDogColumn = 0x0B0F;
-// Feld mit dem Blinken ($0D13 / 2), in der Reihenfolge von B: Junge, Hund, Leiste Junge, Leiste Hund.
+// Field that blinks ($0D13 / 2), in B order: boy, dog, boy bar, dog bar.
 constexpr std::array<std::size_t, 4> kAddress = {kBoyValue, kDogValue, kBoyColumn, kDogColumn};
 constexpr int kMaxValue = 6;
-// Die Leisten reichen bis zur Stufe der geführten Waffe ($0ADE + $0ABA) bzw. des Hundes ($0B08), in Schritten von 2.
+// Bars reach the level of the equipped weapon ($0ADE + $0ABA) or dog ($0B08), in steps of 2.
 constexpr std::size_t kSkillLevel = 0x0ADE, kDogLevel = 0x0B08;
-// Sprites (Anker, Zeiger in Bank $CB bis $CD, Attribut): Figuren und Leisten wandern mit ihrem Wert.
+// Sprites (anchor, pointer in banks $CB through $CD, attribute): characters and bars move with their values.
 constexpr std::uint32_t kDog = 0xCC1867, kBracket = 0xCD335A, kBar = 0xCD3F0A, kExit = 0xCD40EC;
 constexpr std::array<std::uint32_t, 4> kLabels = {0xCD417B, 0xCD41AE, 0xCD41E6, 0xCD420A};
 constexpr int kCenterX = 107, kFieldWidth = 24, kBoyY = 89, kDogY = 139, kBracketX = 225, kBoyBracketY = 40,
               kDogBracketY = 125 - 13, kBracketStep = 13;
-constexpr int kBlinkPhase = 10;  // erster Durchgang: Zähler 10, die Figur steht ab dem 6. Durchgang (Mitschnitt)
+constexpr int kBlinkPhase = 10;  // first pass: counter 10, character stops from the 6th pass (capture)
 
-// Die Figuren der Seite kommen über die Anzeigeliste, ohne die Maske $CE von $809032.
+// Page characters use the display list without the $CE mask from $809032.
 SpriteDraw sprite(std::uint32_t meta, int x, int y, std::uint8_t attr) {
     SpriteDraw d = page_sprite(meta, x, y, attr);
     d.mask = 0;
@@ -39,7 +39,7 @@ SpriteDraw sprite(std::uint32_t meta, int x, int y, std::uint8_t attr) {
 class ActionPage final : public Page {
 public:
     void build(const PageContext& c) override {
-        // Hat der Hund das Menü geöffnet ($8D85BE), beginnt die Seite auf seinem Wert.
+        // If the dog opened the menu ($8D85BE), the page starts at its value.
         field_ = peek_u16(c.wram, kRequestFigure) == script::kDogEntity ? 1 : 0;
         screen_ = {};
         screen_.menu_colors = true;
@@ -53,8 +53,8 @@ public:
         columns(c);
     }
 
-    // $8D85F8 bis $8D870B: erst runter/rechts, dann rauf/links, dann B, dann Y oder START. Der Klang der Richtung
-    // ertönt auch am Anschlag.
+    // $8D85F8 to $8D870B: down/right first, then up/left, then B, then Y or START. The direction sound
+    // plays even at the limit.
     PageStep input(const PageContext& c, PadLatch& latch) override {
         const std::uint16_t got = latch.take((Pad::Y | Pad::Start | Pad::B) | kPadDirections);
         const bool on = pressed(got, Pad::Right) || pressed(got, Pad::Down);
@@ -86,14 +86,14 @@ public:
         const int boy = peek_u16(c.wram, kBoyValue), dog = peek_u16(c.wram, kDogValue);
         const int boy_col = peek_u16(c.wram, kBoyColumn) / 2, dog_col = peek_u16(c.wram, kDogColumn) / 2;
         const bool lit = ((pass_ + kBlinkPhase) & 8) == 0;
-        // $8D8734 bis $8D8816: nur das gewählte der vier blinkt.
+        // $8D8734 to $8D8816: only the selected one of the four blinks.
         const auto shown = [&](int field) { return field_ != field || lit; };
         if (shown(0)) out.push_back(sprite(kBoyMetasprite, kCenterX + kFieldWidth * (boy - 3), kBoyY, 0x3C));
         if (shown(1)) out.push_back(sprite(kDog, kCenterX + kFieldWidth * (dog - 3), kDogY, 0x3E));
         if (shown(2)) out.push_back(sprite(kBracket, kBracketX, kBoyBracketY + kBracketStep * boy_col, 0x32));
         if (shown(3)) out.push_back(sprite(kBracket, kBracketX, kDogBracketY + kBracketStep * dog_col, 0x32));
         out.push_back(sprite(kBar, 108, 60, 0x30));
-        out.push_back(page_sprite(kBar, 108, 115, 0x30));  // dieses eine über $809032
+        out.push_back(page_sprite(kBar, 108, 115, 0x30));  // this one goes through $809032
         out.push_back(sprite(kSelectButtonSprite, 160, 14, 0x38));
         out.push_back(sprite(kExit, 210, 14, 0x38));
         const std::array<std::pair<int, int>, 4> at = {{{24, 48}, {143, 48}, {24, 151}, {167, 151}}};
@@ -103,7 +103,8 @@ public:
     }
 
 private:
-    // $8D84A5 ff.: je Spalte vier Ziffern, die gewählte nicht in der dritten Farbe (Zeichen 0 steht mit Steuerzeichen).
+    // $8D84A5 ff.: four digits per column, the selected one not in the third color (digit 0 starts with a control
+    // character).
     void columns(const PageContext& c) {
         for (const auto& [slot, column] :
              {std::pair{PageSlot::Third, kBoyColumn}, std::pair{PageSlot::Fourth, kDogColumn}}) {
@@ -121,7 +122,7 @@ private:
     }
 
     int field_ = 0;  // Index in kAddress
-    int pass_ = 0;   // Durchgänge der Schleife, für das Blinken der Figur
+    int pass_ = 0;   // loop passes, used for character blinking
 };
 
 }  // namespace

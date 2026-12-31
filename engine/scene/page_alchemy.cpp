@@ -1,5 +1,5 @@
-// "Alchemy Setup" des Skriptbefehls $63 ($8CE376, Aufbau $8DB58D, Schleife $8DB738): die gelernten Formeln mit ihren
-// Zutaten; B legt die gewählte in einen der neun Ringplätze oder nimmt sie heraus, Y oder Start schließt.
+// "Alchemy Setup" for script command $63 ($8CE376, setup $8DB58D, loop $8DB738): learned formulas with their
+// Ingredients; B puts the selected one in one of nine ring slots or removes it, Y or Start closes the page.
 #include <algorithm>
 #include <array>
 
@@ -38,7 +38,7 @@ public:
             if (p == last) cursor_ = count();
             items_.push_back(p);
         }
-        // $8DB787: die erste sichtbare Zeile
+        // $8DB787: first visible row
         top_ = count() - cursor_ >= kRows ? cursor_ : cursor_ < kRows ? 0 : count() - kRows;
         palettes_ = {{0, 0xC310}, {1, 0xC330}, {3, 0xAA50}, {4, 0xA990}};
         start_symbols(c);
@@ -62,7 +62,7 @@ public:
         return {PageEvent::Leave, kPagePickSound};
     }
 
-    // Reihenfolge wie die Schleife: Zeiger und Pfeile ($8DBA92), Ringsymbole, Zutaten, Knopfhilfe.
+    // Same order as the loop: pointer and arrows ($8DBA92), ring symbols, ingredients, button help.
     void draw(const PageContext& c, std::vector<SpriteDraw>& out) override {
         if (!items_.empty()) out.push_back(page_sprite(kPointerSprite, 0x0E, row_y(cursor_ - top_), kListAttr));
         if (top_ > 0) out.push_back(page_sprite(kUpSprite, 0x5F, 0x26, kListAttr));
@@ -89,7 +89,7 @@ private:
         return {PageEvent::Changed, kPageMoveSound};
     }
 
-    // $91CB8A: herausnehmen und die Plätze darunter nachrücken; $91CB6F: in den letzten freien Platz, voll: nichts.
+    // $91CB8A: remove it and shift the slots below up; $91CB6F: put it in the last free slot, do nothing if full.
     static void toggle(evermore::span<std::uint8_t> slots, std::uint8_t formula) {
         auto* const held = std::find(slots.begin(), slots.end(), formula);
         if (held != slots.end()) {
@@ -101,7 +101,7 @@ private:
         if (free != slots.rend()) *free = formula;
     }
 
-    // $8DBB55: die Symbole der belegten Plätze, vom letzten zum ersten, Animationen von vorn.
+    // $8DBB55: symbols for occupied slots, last to first, animations from the front.
     void start_symbols(const PageContext& c) {
         symbols_.clear();
         for (std::size_t y = menu::kFormulaSlotCount; y-- > 0;) {
@@ -127,7 +127,7 @@ private:
         if (!items_.empty()) page_print_rom(c, screen_.windows.back().text, rom_word(c, kDescription + selected()));
     }
 
-    // $8DBC7B: Name, dahinter an den Tabulatoren die beiden Mengen; grau, solange sie in keinem Platz liegt.
+    // $8DBC7B: name, then both amounts at tab stops; gray while it is not in a slot.
     void describe_row(const PageContext& c, TextWindow& w, int r) const {
         const std::uint16_t formula = items_[static_cast<std::size_t>(top_) + static_cast<std::size_t>(r)];
         const auto slots = c.wram.subspan(menu::kFormulaSlots, menu::kFormulaSlotCount);
@@ -135,7 +135,7 @@ private:
         w.x = 0;
         w.y = kFirstText + kRowHeight * r;
         page_print_rom(c, w, rom_word(c, kFormulaNames + formula));
-        int x = kFirstAmount;  // die Schleife setzt dafür eigene Tabstopps (E:2000 = 104, 136)
+        int x = kFirstAmount;  // the loop uses its own tab stops for this (E:2000 = 104, 136)
         for (const std::uint8_t amount : c.tables.formula_cost(formula).amount) {
             w.x = x;
             page_print(c, w, with_zero(menu_number(amount)));

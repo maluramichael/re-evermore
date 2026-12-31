@@ -1,5 +1,5 @@
-// Seite Control Prefs ($8D9C9E, Schleife $8D9E23): jede Richtung wechselt die Belegung ($0B21, Renn- und
-// Angriffstaste). Select schaltet Stereo und Mono um (SRAM $306000 Bit 0: 1 Stereo, 0 Mono; Befehl $16 mit Y aus
+// Control Prefs page ($8D9C9E, loop $8D9E23): each direction changes the binding ($0B21, run and
+// attack buttons). Select toggles stereo and mono (SRAM $306000 bit 0: 1 stereo, 0 mono; command $16 with Y from
 // $C5:0008).
 #include <array>
 
@@ -15,7 +15,7 @@ constexpr std::array<std::uint16_t, 2> kConfiguration = {0x2172, 0x2182};  // "C
 constexpr std::size_t kLayout = 0x0B21;
 constexpr std::array<std::uint16_t, 2> kAttackButtons = {0x8000, 0x0080}, kRunButtons = {0x0080, 0x8000};  // $8D9EFE
 constexpr std::uint32_t kPadPicture = 0xCD3619, kMono = 0xCD42B8, kStereo = 0xCD42D7, kExit = 0xCD40EC;
-constexpr std::uint32_t kSoundArguments = 0xC50008;  // je Tonart das Y des Befehls $16
+constexpr std::uint32_t kSoundArguments = 0xC50008;  // Y argument for command $16 for each sound mode
 constexpr std::uint8_t kSoundCommand = 0x16;
 constexpr std::array<std::uint32_t, 2> kAssignment = {0xCD34F5, 0xCD3587};
 constexpr std::uint8_t kAttr = 0x3A;

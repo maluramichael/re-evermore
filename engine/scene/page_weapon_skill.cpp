@@ -1,6 +1,6 @@
-// Seite Weapon Skill ($8D88C6): je Waffenklasse eine Seite mit vier Zeilen, Schleifen $8D90F6 (Schwerter), $8D93EE
-// (Äxte) und $8D96D9 (Speere). R blättert zur nächsten Klasse. Im Orakel sind keine Waffen dieser Klassen im Besitz:
-// Namen, Stufen, Symbole und das Bewegen der Auswahl sind aus dem Code, nicht gemessen.
+// Weapon Skill page ($8D88C6): one page with four rows per weapon class, loops $8D90F6 (swords), $8D93EE
+// (axes) and $8D96D9 (spears). R switches to the next class. The oracle has no weapons of these classes owned:
+// Names, levels, icons, and selection movement are inferred from code, not measured.
 #include <array>
 #include <string>
 
@@ -14,8 +14,8 @@ namespace {
 
 constexpr int kRows = 4;
 
-// Eine Klasse: Titel (Bank $C5), Tabellen in Bank $8D (je Zeile Waffe, je angelegter Waffe die erste Zeile), Grafik
-// der gewählten Waffe und Tastenbild der nächsten Klasse.
+// One class: title (bank $C5), tables in bank $8D (weapon per row, first row for each equipped weapon), graphics
+// for the selected weapon and button image for the next class.
 struct WeaponClass {
     std::uint16_t title;
     std::uint32_t weapons, first_row;
@@ -41,7 +41,7 @@ constexpr std::array<PageSlot, kRows> kRowSlots = {PageSlot::Second, PageSlot::T
 class WeaponSkillPage final : public Page {
 public:
     void build(const PageContext& c) override {
-        if (class_ < 0) {  // $8E93CD: die erste Seite folgt aus der angelegten Waffe
+        if (class_ < 0) {  // $8E93CD: first page follows the equipped weapon
             const int kind = rom_snes_u16(c.rom, kWeaponClasses + peek_u16(c.wram, kWeapon)) / 2;
             class_ = kind < static_cast<int>(kClasses.size()) ? kind : 0;
         }
@@ -61,7 +61,7 @@ public:
     }
 
     PageStep input(const PageContext& c, PadLatch& latch) override {
-        // $8D91EE: Richtungen mit Tastenwiederholung, ohne abzuholen; R, Y und Start.
+        // $8D91EE: directions with key repeat, without consuming; R, Y, and Start.
         const std::uint16_t now = repeat_.update(latch.latched());
         if (pressed(now, Pad::Up) || pressed(now, Pad::Left)) return move(c, -1);
         if (pressed(now, Pad::Down) || pressed(now, Pad::Right)) return move(c, +1);
@@ -101,7 +101,7 @@ private:
         palettes_ = {{1, 0xAA90}, {4, 0xA990}};
     }
 
-    // Name links, rechts Stufe und Prozent der nächsten ($8D8D52).
+    // Name on the left, level and percent to next on the right ($8D8D52).
     void row_text(const PageContext& c, int row) {
         const std::uint16_t w = weapon(c, row);
         PageWindow* line = screen_.window(kRowSlots[static_cast<std::size_t>(row)]);
@@ -117,7 +117,7 @@ private:
         page_print(c, line->text, text);
     }
 
-    // $8D936A: Rahmen der Zeile hervorheben, Palette und Grafik der Waffe, Beschreibung.
+    // $8D936A: highlight the row frame, weapon palette and graphics, description.
     void select(const PageContext& c) {
         for (int i = 0; i < kRows; ++i) screen_.frames[static_cast<std::size_t>(i)].selected = i == row_;
         const std::uint16_t w = weapon(c, row_);

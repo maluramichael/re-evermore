@@ -1,5 +1,6 @@
-// Seite Window Prefs ($8D9A71, Schleife $8D9BBB): links und rechts wählen das Muster ($0B15), oben und unten den
-// Rahmenstil ($0B17) aller Fenster. Die Vorschau und das Wechseln sind aus dem Code, im Orakel nur öffnen und Y.
+// Window Prefs page ($8D9A71, loop $8D9BBB): left and right select the pattern ($0B15), up and down select the
+// frame style ($0B17) for all windows. Preview and switching are inferred from code; the oracle check only opens it and
+// presses Y.
 #include "core/bytes.h"
 #include "scene/page.h"
 #include "script/memory.h"

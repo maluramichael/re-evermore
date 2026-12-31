@@ -1,8 +1,8 @@
 #pragma once
-// Die Statusseiten des Ringmenüs als Zustand mit Bedeutung: Rahmen, Textfenster und Figuren einer Seite und was ihre
-// Tasten bewirken. Je Seite ein Modul (page_status, page_weapon_skill, page_window_prefs, page_control_prefs); den
-// Ablauf um sie herum (Blenden, Rückweg) führt scene/field_page, das Bild im SNES-Format baut scene/page_snes.
-// Herleitung: secret-of-evermore-re docs/ring-menu.md ("Seiten") und der Code ab $8D8000.
+// Ring menu status pages as meaningful state: frame, text window, characters, and what their buttons do.
+// Each page has a module (page_status, page_weapon_skill, page_window_prefs, page_control_prefs); scene/field_page
+// drives their flow (fades, return), and scene/page_snes builds the SNES-format image.
+// Derivation: secret-of-evermore-re docs/ring-menu.md ("Pages") and code from $8D8000.
 #include <cstdint>
 #include <functional>
 #include <memory>
@@ -29,7 +29,7 @@ struct PageFrame {
     bool selected = false;
 };
 
-// Die Textfenster des Spiels, die Seiten benutzen (Adresse der Struktur).
+// Game text windows used by pages (address of the structure).
 enum class PageSlot : std::uint16_t {
     Title = 0x034D,
     Second = 0x0379,
@@ -44,16 +44,16 @@ struct PageWindow {
     PageSlot slot = PageSlot::Title;
     int row = 0, col = 0;  // Kacheln
     TextWindow text;
-    int vram = 0;  // VRAM-Wort der Kacheln, 0 = wie die Statusseiten je Struktur
+    int vram = 0;  // VRAM word for tiles, 0 = as used by status pages for each structure
 };
 
-// Was eine Seite außer ihren Figuren zeigt.
+// What a page shows besides its characters.
 struct PageScreen {
     std::vector<PageFrame> frames;
     std::vector<PageWindow> windows;
-    // Vorschaukasten der Window Prefs: Fläche (Kacheln) in Muster und Zierrahmen der Einstellung.
+    // Window Prefs preview box: area (tiles) filled with the selected pattern and decorative frame.
     std::optional<PageFrame> preview;
-    // Textfarben des Menüs ($C4:2524) laden, wie Lade- und Speichermenü es tun.
+    // Load menu text colors ($C4:2524), as the load and save menus do.
     bool menu_colors = false;
 
     PageWindow* window(PageSlot slot);
@@ -65,20 +65,20 @@ struct PagePalette {
     std::uint16_t pointer = 0;
 };
 
-// Was Seiten lesen und ändern. Alle Zeiger leben länger als die Seite.
+// What pages read and modify. All pointers outlive the page.
 struct PageContext {
     Bytes rom;
     const menu::RingRom& tables;
     const Font& font;
     evermore::span<std::uint8_t> wram;
-    std::uint8_t* sound_option = nullptr;  // SRAM $306000 (1 Stereo, 0 Mono); nullptr: ohne Spielstände
+    std::uint8_t* sound_option = nullptr;  // SRAM $306000 (1 stereo, 0 mono); nullptr: no save data
 };
 
 enum class PageEvent : std::uint8_t {
     None,
     Changed,  // screen() neu zeigen
     Rebuild,  // ausblenden, neu aufbauen, einblenden (R)
-    Leave,    // zurück aufs Feld
+    Leave,    // return to the field
 };
 
 struct PageStep {
@@ -88,7 +88,7 @@ struct PageStep {
     std::uint16_t apu_param = 0;  // dessen Y
 };
 
-// Was Speichermenü und Alchemy Setup gemeinsam haben: die Knopfhilfe oben rechts, Klänge und Tastengruppen.
+// Shared by the save menu and Alchemy Setup: button help in the upper right, sounds, and button groups.
 constexpr std::uint32_t kPageExitIcon = 0xCD40EC;
 constexpr std::uint8_t kPageIconAttr = 0x38, kPageMoveSound = 0x03, kPagePickSound = 0x12;
 constexpr int kPageIconRow = 0x0E, kPageLeftIcon = 0xA0, kPageRightIcon = 0xD2;
@@ -97,11 +97,11 @@ constexpr std::uint16_t kPageKeys = 0xDF00, kPageBack = 0x0A00, kPageOn = 0x0500
 class Page {
 public:
     virtual ~Page() = default;
-    // Inhalt aufbauen: screen() und palettes() gelten danach.
+    // Build contents: screen() and palettes() are valid afterward.
     virtual void build(const PageContext& c) = 0;
-    // Tasten eines Durchgangs der Seitenschleife, aus $0104 abgeholt (latch).
+    // Buttons for one page loop pass, consumed from $0104 (latch).
     virtual PageStep input(const PageContext& c, PadLatch& latch) = 0;
-    // Figuren eines Durchgangs in der Reihenfolge des Originals; jede Zeichnung ist ein Takt der Animationen.
+    // Characters for one pass in original order; each draw advances animations by one tick.
     virtual void draw(const PageContext& c, std::vector<SpriteDraw>& out) = 0;
 
     const PageScreen& screen() const { return screen_; }
@@ -112,33 +112,33 @@ protected:
     std::vector<PagePalette> palettes_;
 };
 
-// Seite zu einem Eintrag des Statusrings, nullptr, wenn sie noch fehlt (Alchemie).
+// Page for a status ring entry, nullptr if it is not implemented yet (alchemy).
 std::unique_ptr<Page> make_page(menu::RingCommand command);
-// Seite Player Status; dog: beginnt mit der Seite des Hundes.
+// Player Status page; dog: start on the dog's page.
 std::unique_ptr<Page> make_status_page(bool dog = false);
 std::unique_ptr<Page> make_weapon_skill_page();
 std::unique_ptr<Page> make_window_prefs_page();
 std::unique_ptr<Page> make_control_prefs_page();
 std::unique_ptr<Page> make_action_page();
-// Speichermenü ($8C): schreibt in sram, ruft danach saved. location: Ort mit abschließender 0.
+// Save menu ($8C): writes to sram, then calls saved. location: place name terminated by 0.
 std::unique_ptr<Page> make_save_page(Sram& sram, std::vector<std::uint8_t> location, std::function<void()> saved);
 
-// "Alchemy Setup" ($63): legt gelernte Formeln in die Ringplätze.
+// "Alchemy Setup" ($63): puts learned formulas in the ring slots.
 std::unique_ptr<Page> make_alchemy_page();
 
-// Bausteine der Seiten (page.cpp).
+// Page building blocks (page.cpp).
 
-// Fenster wie die Seiten sie anlegen: ohne eigenen Rahmen, Leerzeichen 4, Abstand 1, Rand 0, Muster leer.
+// Window setup as used by pages: no custom frame, 4 spaces, spacing 1, margin 0, empty pattern.
 PageWindow page_window(PageSlot slot, int row, int col, int width, int height, int top = 0, int line_gap = 1);
-// Titelfenster der Seiten; in einer anderen Sprache breiter ("Preferencias de Control").
+// Page title window; wider in another language ("Preferencias de Control").
 PageWindow page_heading();
-// Nullterminierter Text der ROM bzw. des WRAM (mit der Null); höchstens 256 Byte.
+// Null-terminated text from ROM or WRAM (including the null); at most 256 bytes.
 std::vector<std::uint8_t> page_rom_text(Bytes rom, std::uint32_t snes);
 std::vector<std::uint8_t> page_ram_text(Bytes wram, std::size_t at);
-// Ein Aufruf des Textsetzers $8CA198 an der Schreibposition des Fensters.
+// One call to text printer $8CA198 at the window's write position.
 void page_print(const PageContext& c, TextWindow& w, std::vector<std::uint8_t> text);
 void page_print(const PageContext& c, TextWindow& w, std::string_view text);
-// Text der ROM in Bank $C5.
+// ROM text in bank $C5.
 void page_print_rom(const PageContext& c, TextWindow& w, std::uint16_t offset);
 void page_newline(const PageContext& c, TextWindow& w);
 
@@ -148,7 +148,7 @@ SpriteDraw page_sprite(std::uint32_t metasprite, int x, int y, std::uint8_t attr
 // Animierte Figur einer Seite: Block mit Animationsskript, je Zeichnung ein Takt ($9080D2, $9081BD).
 class PageIcon {
 public:
-    // animation: Eintrag der Aktionstabelle ($90817B); palette_row: Attributwort +$0C.
+    // animation: action table entry ($90817B); palette_row: attribute word +$0C.
     void start(const PageContext& c, std::uint16_t animation, std::uint16_t block, std::uint8_t palette_row);
     void draw(const PageContext& c, int x, int y, std::vector<SpriteDraw>& out);
     bool active() const { return active_; }
