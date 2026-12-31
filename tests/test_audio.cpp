@@ -1,7 +1,7 @@
-// Ton: S-DSP (third_party/snes_dsp), Referenz-APU (audio_oracle), Nachbau des Treibers, Extraktion und Ton der
-// Engine (engine/audio). Die Fälle mit Spieldaten brauchen neben der ROM die APU-Abzüge aus Mesen2 unter
-// <rom-ordner>/../apu (tools/mesen/apu_dump.lua in secret-of-evermore-re, nicht im Repo). Die Lieder des Slices
-// prüft test_audio_slice.cpp.
+// Audio: S-DSP (third_party/snes_dsp), reference APU (audio_oracle), driver reimplementation, extraction and
+// engine output (engine/audio). Tests with game data need the ROM and Mesen2 APU dumps under
+// <rom folder>/../apu (tools/mesen/apu_dump.lua in secret-of-evermore-re, outside this repo). The slice's songs
+// are tested in test_audio_slice.cpp.
 #include "os_compat.h"
 
 #include <algorithm>
@@ -100,31 +100,31 @@ int peak(const std::vector<std::int16_t>& pcm) {
 
 }  // namespace
 
-// BRR-Dekoder und Hüllkurve des DSP an einem synthetischen Sample: ein Block mit Filter 0, Verschiebung 12,
-// Nibble 1 ergibt 0x800 (12 Bit links, dann 1 rechts) und nach dem Abschneiden auf 15 Bit 0x1000 im Puffer.
+// BRR decoder and DSP envelope with a synthetic sample: one block with filter 0 and shift 12.
+// Nibble 1 gives 0x800 (12 bits left, then 1 right), which becomes 0x1000 in the buffer after truncation to 15 bits.
 EVERMORE_TEST(dsp_brr_direct_gain) {
     static std::uint8_t ram[0x10000] = {};
-    // DIR auf Seite 2, Quelle 0 zeigt auf 0x1000 (Start und Schleife)
+    // DIR on page 2, source 0 points to 0x1000 (start and loop).
     ram[0x200] = 0x00;
     ram[0x201] = 0x10;
     ram[0x202] = 0x00;
     ram[0x203] = 0x10;
-    ram[0x1000] = 0xC3;  // Verschiebung 12, Filter 0, Schleife, Ende
+    ram[0x1000] = 0xC3;  // Shift 12, filter 0, loop, end.
     for (int i = 1; i < 9; ++i) ram[0x1000 + i] = 0x11;
     snes_dsp::Dsp dsp(ram);
     dsp.reset();
-    dsp.write(0x6C, 0x20);  // FLG: kein Reset, nicht stumm, Echo-Schreiben aus
+    dsp.write(0x6C, 0x20);  // FLG: no reset, unmuted, echo writes disabled.
     dsp.write(0x5D, 0x02);  // DIR
     dsp.write(0x00, 0x7F);  // VOL L
     dsp.write(0x01, 0x7F);  // VOL R
     dsp.write(0x02, 0x00);
-    dsp.write(0x03, 0x10);  // Tonhöhe 0x1000 = 32 kHz
-    dsp.write(0x04, 0x00);  // Quelle 0
-    dsp.write(0x05, 0x00);  // GAIN-Modus
-    dsp.write(0x07, 0x7F);  // direkte Hüllkurve 0x7F0
+    dsp.write(0x03, 0x10);  // Pitch 0x1000 = 32 kHz.
+    dsp.write(0x04, 0x00);  // Source 0.
+    dsp.write(0x05, 0x00);  // GAIN mode.
+    dsp.write(0x07, 0x7F);  // Direct envelope 0x7F0.
     dsp.write(0x0C, 0x7F);
     dsp.write(0x1C, 0x7F);
-    dsp.write(0x4C, 0x01);  // KON Stimme 0
+    dsp.write(0x4C, 0x01);  // KON voice 0.
     std::vector<std::int16_t> out;
     for (int i = 0; i < 32 * 64; ++i) {
         dsp.step();
@@ -133,18 +133,18 @@ EVERMORE_TEST(dsp_brr_direct_gain) {
             dsp.clear_sample();
         }
     }
-    check(out.size() == 64, "64 Samples in 64*32 Schritten");
-    check(dsp.s.voice[0].buffer[0] == 0x1000, "BRR: Nibble 1 mit Verschiebung 12 ergibt 0x1000 im Puffer");
-    check(dsp.s.voice[0].env == 0x7F0, "direkte Hüllkurve 0x7F0");
-    // Gleichwert 0x1000 nach Gauß (Summe der vier Gewichte 2048 -> etwa 0x1000), Hüllkurve 0x7F0/0x800,
-    // Stimmen- und Hauptlautstärke je 127/128: etwa 0x1000 * 0.99 * 0.99 * 0.99
+    check(out.size() == 64, "64 samples in 64*32 steps");
+    check(dsp.s.voice[0].buffer[0] == 0x1000, "BRR: nibble 1 with shift 12 gives 0x1000 in the buffer");
+    check(dsp.s.voice[0].env == 0x7F0, "direct envelope 0x7F0");
+    // Constant value 0x1000 after Gaussian interpolation (four weights sum to 2048 -> about 0x1000), envelope
+    // 0x7F0/0x800, voice and master volumes each 127/128: about 0x1000 * 0.99 * 0.99 * 0.99.
     const int last = out.empty() ? 0 : out.back();
-    check(last > 0xF00 && last < 0x1000, "stetiger Ausgang nach dem Einschwingen: " + std::to_string(last));
+    check(last > 0xF00 && last < 0x1000, "steady output after settling: " + std::to_string(last));
 }
 
-// Der Nachbau des Soundtreibers (engine/audio/driver) gegen den echten Treiber in der Referenz-APU, beide ab dem
-// Abzug beim Einsprung nach dem Hochladen von Lied 1 und mit denselben Kommandos der SNES-CPU (Titelbild samt
-// Klang $0A): gleiche Ablaufpunkte, gleiche DSP-Schreibzugriffe und bit-gleiche 32-kHz-Ausgabe über 30 s.
+// Compare the reimplemented sound driver (engine/audio/driver) with the original on the reference APU. Both start from
+// the dump taken at entry after uploading song 1 and receive the same SNES CPU commands (title screen with
+// sound $0A): matching execution checkpoints, DSP writes and bit-exact 32-kHz output over 30 s.
 EVERMORE_TEST_DATA(audio_driver_matches_original) {
     const std::string dir = apu_dir(rom_dir);
     if (!test::require_dump(dir + "s1_aram.bin", "APU-Abzug")) return;
@@ -153,23 +153,23 @@ EVERMORE_TEST_DATA(audio_driver_matches_original) {
     opt.reference = &ref;
     test::compare_driver("Lied 1", test::load_apu_dump(dir + "s1_"), test::load_port_log(dir + "s1_ports.txt"),
                          32040 * 30, opt);
-    // Ausgabe des echten Treibers zum Anhören (EVERMORE_AUDIO_REF_WAV=<datei>, nicht im Repo)
+    // Original driver output for listening (EVERMORE_AUDIO_REF_WAV=<file>, outside the repo).
     wchar_t ref_wav[MAX_PATH] = {};
     if (GetEnvironmentVariableW(L"EVERMORE_AUDIO_REF_WAV", ref_wav, MAX_PATH) > 0) save_stereo_wav(ref_wav, ref);
 }
 
-// Bit 6 eines Instruments überspringt die Umrechnung der Tonhöhe ($09A4: BBS $4F.6,$09AA). Die Abzüge enthalten kein
-// solches Instrument, der Vorspann im Spiel erreicht es aber (Autopilot, Bild 7240): hier bekommen alle Instrumente
-// von Lied 1 das Bit, und Nachbau und echter Treiber müssen gleich bleiben.
+// Bit 6 of an instrument skips pitch conversion ($09A4: BBS $4F.6,$09AA). The dumps contain no such
+// instrument, but the prologue reaches one (autopilot, frame 7240). Set the bit on every instrument in
+// song 1 and require the reimplementation to keep matching the original driver.
 EVERMORE_TEST_DATA(audio_instrument_without_pitch_conversion) {
     const std::string dir = apu_dir(rom_dir);
     if (!test::require_dump(dir + "s1_aram.bin", "APU-Abzug")) return;
     test::ApuDump d = test::load_apu_dump(dir + "s1_");
     const std::vector<test::PortWrite> writes = test::load_port_log(dir + "s1_ports.txt");
     constexpr std::size_t kSamples = 32040 * 10;
-    // Wo die Instrumente liegen, sagt der Treiber selbst: $0F59 liest das erste Byte über den Zeiger in $20/$21.
+    // The driver supplies the instrument location: $0F59 reads the first byte through the pointer in $20/$21.
     test::ApuOracle probe;
-    if (!probe.load(d)) return check(false, "Abzug s1_ gelesen");
+    if (!probe.load(d)) return check(false, "dump s1_ read");
     probe.set_port_log(writes);
     std::set<int> records;
     probe.on_exec = [&probe, &records](std::uint16_t pc) {
@@ -181,9 +181,9 @@ EVERMORE_TEST_DATA(audio_instrument_without_pitch_conversion) {
     test::CompareOptions opt;
     opt.coverage = &coverage;
     test::compare_driver("Lied 1 ohne Tonhöhenumrechnung", d, writes, kSamples, opt);
-    const std::uint32_t taken = coverage[0x09A4] - coverage[0x09A7];  // BBS ausgeführt, CALL danach nicht
+    const std::uint32_t taken = coverage[0x09A4] - coverage[0x09A7];  // BBS executes and the following CALL is skipped.
     check(!records.empty() && taken > 0,
-          evermore::format("{} Instrumente geändert, Zweig {} Mal genommen", records.size(), taken));
+          evermore::format("{} instruments changed, branch taken {} times", records.size(), taken));
 }
 
 // Song 12 sets a tempo step (event $FA): $0737 adds it up and lets the sequencer run only when the sum overflows. Port
@@ -344,14 +344,14 @@ EVERMORE_TEST_DATA(audio_volume_changes_while_a_song_plays) {
     check(peak(changed.play(50)) > 0, "back at 100 the song is heard");
 }
 
-// Die Referenz-APU (LakeSnes-SPC700 am Bus der Engine-APU) muss den echten Treiber genauso weiterlaufen lassen wie
-// Mesen2: Start im Abzug beim Einsprung nach dem Hochladen von Lied 1, Kommandos der SNES-CPU aus dem Protokoll,
-// Vergleich mit späteren Abzügen (ARAM samt Echopuffer, DSP-Register und -Innenzustand, Timer, SPC700-Register).
+// The reference APU (LakeSnes SPC700 on the engine APU bus) must run the original driver exactly as
+// Mesen2 does. Start from the entry dump after uploading song 1, use the SNES CPU commands from the log
+// and compare later dumps (ARAM with echo buffer, DSP registers and internal state, timers, SPC700 registers).
 EVERMORE_TEST_DATA(audio_oracle_matches_mesen) {
     const std::string dir = apu_dir(rom_dir);
     if (!test::require_dump(dir + "s1_aram.bin", "APU-Abzug (tools/mesen/apu_dump.lua)")) return;
     test::ApuOracle o;
-    check(o.load(test::load_apu_dump(dir + "s1_")), "Abzug s1_ gelesen, alle Stimmen still (Hüllkurvenphase bekannt)");
+    check(o.load(test::load_apu_dump(dir + "s1_")), "dump s1_ read, all voices silent (envelope phase known)");
     o.set_port_log(test::load_port_log(dir + "s1_ports.txt"));
     for (const char* f : {"520", "1000", "1600", "1640", "1720", "2000"}) {
         const test::ApuDump later = test::load_apu_dump(dir + "s1_f" + f + "_");
@@ -364,9 +364,9 @@ EVERMORE_TEST_DATA(audio_oracle_matches_mesen) {
     }
 }
 
-// Ton-RAM von Lied 1 aus den Ladeskripten der ROM (audio/song_data) gegen den Mesen-Abzug nach dem Hochladen, dann
-// der Nachbau mit diesem Ton-RAM (statt des Abzugs) gegen den echten Treiber: 30 s bit-gleich. Damit ist der Weg
-// ROM -> eigene Daten -> Ton ohne Emulator-Abzug belegt.
+// Compare song 1 sound RAM built from ROM loading scripts (audio/song_data) with the Mesen dump after upload,
+// then compare the reimplementation using that sound RAM in place of the dump with the original driver for 30 s
+// bit-exact. This covers ROM -> engine data -> sound without an emulator dump.
 EVERMORE_TEST_DATA(audio_song_from_rom_matches_original) {
     const std::string dir = apu_dir(rom_dir);
     if (!test::require_dump(dir + "s1_aram.bin", "APU-Abzug")) return;
@@ -374,27 +374,27 @@ EVERMORE_TEST_DATA(audio_song_from_rom_matches_original) {
     std::string err;
     const std::vector<audio::UploadBlock> s0 = audio::upload_script(rom, 0, err),
                                           s1 = audio::upload_script(rom, 1, err);
-    check(s0.size() == 407 && s1.size() == 34, "Ladeskripte: Lied 0 mit 407, Lied 1 mit 34 Blöcken (" +
+    check(s0.size() == 407 && s1.size() == 34, "loading scripts: song 0 has 407 blocks, song 1 has 34 (" +
                                                    std::to_string(s0.size()) + ", " + std::to_string(s1.size()) + ")");
     std::vector<std::uint8_t> aram(0x10000);
     std::vector<bool> written;
-    check(audio::build_song_aram(rom, 1, aram.data(), err, &written), "Ton-RAM für Lied 1 gebaut " + err);
+    check(audio::build_song_aram(rom, 1, aram.data(), err, &written), "built sound RAM for song 1 " + err);
     const test::ApuDump start = test::load_apu_dump(dir + "s1_");
     if (!start.ok) return skip("Abzug s1_ unvollständig");
     int count = 0, diff = 0;
     for (int a = 0; a < 0x10000; ++a) {
         if (!written[static_cast<size_t>(a)]) continue;
         ++count;
-        // $1087-$108E liegen im Treiber-Abbild, sind aber die Kommando-Warteschlange (Laufzeitdaten)
+        // $1087-$108E are in the driver image and serve as the command queue at runtime.
         if (a >= 0x1087 && a <= 0x108E) continue;
         if (aram[static_cast<size_t>(a)] != start.aram[static_cast<size_t>(a)]) ++diff;
     }
-    check(diff == 0, "alle " + std::to_string(count) + " geladenen Bytes gleich dem Abzug (" + std::to_string(diff) +
-                         " Unterschiede)");
-    // Der Treiber liest beim Liedstart für stille Stimmen den Eintrag von Sample 0 ($1F00) und den Kopf davor
-    // (Rauschflag, Rauschfrequenz). Kein Ladeskript schreibt diesen Eintrag: im Original steht dort, was beim
-    // Einschalten im Ton-RAM lag (in Mesen2 zufällig, je Lauf anders). Für den Vergleich werden genau diese 7 Byte
-    // aus dem Abzug übernommen; die Engine selbst beginnt mit Nullen (audio_song_from_rom_matches_zero_ram_original).
+    check(diff == 0,
+          "all " + std::to_string(count) + " loaded bytes match the dump (" + std::to_string(diff) + " differences)");
+    // At song start the driver reads the sample 0 entry ($1F00) and its preceding header
+    // (noise flag, noise frequency) for silent voices. No loading script writes the entry, so the original uses
+    // whatever was in sound RAM at power-on (random in Mesen2, varying per run). Copy these exact 7 bytes from
+    // the dump for the comparison. The engine itself starts with zeros (audio_song_from_rom_matches_zero_ram_original).
     for (std::uint16_t a = 0x1F00; a < 0x1F04; ++a) aram[a] = start.aram[a];
     const auto s0start = static_cast<std::uint16_t>(aram[0x1F00] | aram[0x1F01] << 8);
     for (int k = 3; k >= 1; --k) {
@@ -406,43 +406,43 @@ EVERMORE_TEST_DATA(audio_song_from_rom_matches_original) {
     test::compare_driver("Lied 1 aus der ROM", start, test::load_port_log(dir + "s1_ports.txt"), 32040 * 30, opt);
 }
 
-// Wie audio_song_from_rom_matches_original, aber gegen einen Lauf des Originals mit gelöschtem RAM beim Einschalten
-// (Mesen2 --snes.ramPowerOnState=AllZeros, Abzug s1z_): dann liegt auch im Original an $1F00 eine Null, und das
-// Ton-RAM der Engine aus der ROM wird ohne jede Übernahme aus dem Abzug verglichen.
+// As in audio_song_from_rom_matches_original, but against the original with RAM cleared at power-on
+// (Mesen2 --snes.ramPowerOnState=AllZeros, dump s1z_). The original then has a zero at $1F00 too, so compare
+// the engine sound RAM built from ROM without copying anything from the dump.
 EVERMORE_TEST_DATA(audio_song_from_rom_matches_zero_ram_original) {
     const std::string dir = apu_dir(rom_dir);
     if (!test::require_dump(dir + "s1z_aram.bin", "Abzug mit gelöschtem RAM")) return;
     const std::vector<std::uint8_t> rom = test::load_europe_rom(rom_dir);
     std::string err;
     std::vector<std::uint8_t> aram(0x10000);
-    check(audio::build_song_aram(rom, 1, aram.data(), err), "Ton-RAM für Lied 1 gebaut " + err);
+    check(audio::build_song_aram(rom, 1, aram.data(), err), "built sound RAM for song 1 " + err);
     const test::ApuDump start = test::load_apu_dump(dir + "s1z_");
-    check(start.ok && start.num("spc.pc") == 0x0700, "Abzug beim Einsprung in den Treiber ($0700)");
+    check(start.ok && start.num("spc.pc") == 0x0700, "dump at driver entry ($0700)");
     test::CompareOptions opt;
     opt.aram = aram.data();
     test::compare_driver("Lied 1 nur aus der ROM", start, test::load_port_log(dir + "s1z_ports.txt"), 32040 * 30, opt);
 }
 
-// Ton der Engine (audio/sound) ohne Abzug, nur mit den extrahierten Daten: wie evermore.exe vom Einschalten bis zum
-// Titelbild (send_title_sound), 90 s erzeugen. Kein nicht
-// nachgebauter Pfad, hörbarer Pegel. EVERMORE_AUDIO_WAV=<datei> schreibt das Ergebnis (zum Anhören, nicht im Repo).
+// Engine audio (audio/sound) with extracted data alone: generate 90 s as evermore.exe does from power-on to
+// the title screen (send_title_sound). Require every driver path to be implemented and the output to be audible.
+// EVERMORE_AUDIO_WAV=<file> writes the output for listening outside the repo.
 EVERMORE_TEST_DATA(audio_sound_title_from_rom) {
     audio::Sound snd(audio::extract_songs(test::load_europe_rom(rom_dir)));
     audio::send_title_sound(snd);
     std::vector<std::int16_t> pcm(static_cast<size_t>(audio::kSampleRate) * 90 * 2);
     snd.render(pcm.data(), pcm.size() / 2);
     check(snd.unsupported_pc() == 0,
-          "90 s ohne nicht nachgebauten Treiberpfad (erster: $" + hex(snd.unsupported_pc(), 4) + ")");
+          "90 s with all driver paths implemented (first gap: $" + hex(snd.unsupported_pc(), 4) + ")");
     double sum = 0;
     for (std::int16_t v : pcm) sum += static_cast<double>(v) * v;
     const double rms = std::sqrt(sum / static_cast<double>(pcm.size()));
-    check(rms > 300, "Pegel: RMS " + std::to_string(static_cast<int>(rms)));
+    check(rms > 300, "level: RMS " + std::to_string(static_cast<int>(rms)));
     wchar_t wav[MAX_PATH] = {};
     if (GetEnvironmentVariableW(L"EVERMORE_AUDIO_WAV", wav, MAX_PATH) > 0)
-        check(save_stereo_wav(wav, pcm), "WAV geschrieben");
+        check(save_stereo_wav(wav, pcm), "wrote WAV");
 }
 
-// Im Hintergrundmodus (alle Testläufe) öffnet die Tonausgabe kein Gerät.
+// In background mode (all test runs), audio output opens no device.
 EVERMORE_TEST(audio_output_silent_in_background) {
     const bool was = background_mode();
     set_background_mode(true);
@@ -453,12 +453,12 @@ EVERMORE_TEST(audio_output_silent_in_background) {
     set_background_mode(was);
 }
 
-// Mit Gerät: DirectSound holt Samples im Takt des Geräts (Stille, damit nichts zu hören ist). Ohne Audiogerät
-// (CI-Runner) wird der Fall übersprungen.
+// DirectSound pulls samples at the device rate (silent samples for the test). Skip this case without a device
+// (as on the CI runner).
 EVERMORE_TEST(audio_output_directsound_pulls_samples_in_time) {
 #ifdef __SANITIZE_ADDRESS__
-    // Mit ASan stürzt der Mischthread der dsound.dll selbst ab, schon bei Play() (ein leerer Puffer genügt): kein
-    // Fehler im Code hier, nur die Prüf-Fassung kann es nicht.
+    // With ASan, the dsound.dll mixer thread crashes in Play() even with an empty buffer.
+    // The crash is specific to the sanitizer build.
     return skip("DirectSound läuft nicht unter ASan");
 #endif
     const bool was = background_mode();
@@ -481,10 +481,10 @@ EVERMORE_TEST(audio_output_directsound_pulls_samples_in_time) {
     out.reset();
     set_background_mode(was);
     if (!alive) return skip("kein Audiogerät (DirectSound)");
-    // Vorfüllung (80 ms) und etwa 0,5 s Abspielen: die Quelle muss im Takt gerufen worden sein, nicht zu selten und
-    // nicht ohne Bremse.
+    // After priming (80 ms) and about 0.5 s of playback, check that the source is called at the device rate,
+    // neither too seldom nor without pacing.
     const double seconds = static_cast<double>(frames) / audio::kSampleRate;
-    check(seconds > 0.35 && seconds < 0.75, "Samples im Takt des Geräts: " + std::to_string(seconds) + " s in 0,5 s");
+    check(seconds > 0.35 && seconds < 0.75, "samples at the device rate: " + std::to_string(seconds) + " s in 0.5 s");
     // A lead too short for the driver runs dry about 25 times a second; a busy machine may miss once or twice.
     check(underruns < 5, "the device does not run dry: " + std::to_string(underruns) + " underruns");
 }
@@ -499,10 +499,10 @@ EVERMORE_TEST(audio_wav_file_bytes_pinned) {
         0x00, 0x00, 0x00, 0x01, 0x00, 0xFF, 0xFF, 0xFF, 0x7F, 0x00, 0x80, 0x39, 0x30, 0xC7, 0xCF,
     };
     const std::filesystem::path file = std::filesystem::temp_directory_path() / "evermore_wav_pin.wav";
-    check(save_stereo_wav(file.wstring(), lr), "WAV geschrieben");
+    check(save_stereo_wav(file.wstring(), lr), "wrote WAV");
     std::ifstream in(file, std::ios::binary);
     const std::vector<std::uint8_t> got((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
     in.close();
     std::filesystem::remove(file);
-    check(got == want, "Bytes wie vor EVE-7421 (" + std::to_string(got.size()) + " Bytes)");
+    check(got == want, "bytes match EVE-7421 baseline (" + std::to_string(got.size()) + " bytes)");
 }

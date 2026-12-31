@@ -1,9 +1,8 @@
-// Ton und Ablauf an einer Zeitquelle (HANDBUCH.md Abschnitt 28): der echte Ablauf (game::Game) treibt den echten Ton
-// (game::GameAudio ohne Gerät), ein Abholer nimmt je Logikschritt dessen Samples aus dem Puffer. Nach jedem Durchlauf
-// liegen Tonzeit und Logikzeit seit dem letzten Sprung höchstens einen Schritt auseinander, und jedes verlangte Lied
-// ist innerhalb seiner Hochladezeit geladen: nach dem Überspringen, nach dem Laden aus Speicher und Datei, nach dem
-// Neustart, beim Szenenwechsel, mit 50 und 60 Hz und im Zeitraffer. Alles ohne Fenster, ohne Echtzeit, ohne
-// Lautsprecher.
+// Audio and game flow share one time source (HANDBUCH.md section 28). The real flow (game::Game) drives real audio
+// (game::GameAudio without a device), and a consumer pulls its samples from the buffer each logic step. After each
+// pass, audio time and logic time since the last jump are within one step, and every requested song loads within its
+// upload window: after skipping, loading from memory and disk, restarting, changing scenes, at 50 and 60 Hz and during
+// fast-forward. Runs without a window, real-time pacing or speakers.
 #include "os_compat.h"
 
 #include <cmath>
@@ -37,17 +36,17 @@ using evermore::test::tap;
 namespace {
 
 constexpr int kTitleSong = 1;
-constexpr int kFieldSong = 23;  // Karte 70 nach dem Vorspann
-// Nach dem Einsprung noch so viele Schritte, bis $02 und $06 das Lied gestartet haben und es zu hören ist.
+constexpr int kFieldSong = 23;  // Map 70 after the prologue.
+// Steps after entry until $02 and $06 have started the song and it is audible.
 constexpr int kAudibleAfterEntry = 90;
 constexpr int kLoudRms = 100;
 
-// Der Ton des Ablaufs samt Abholer. Misst die Tonzeit (gelieferte Samples) seit dem letzten Sprung, wann nach einem
-// Liedwunsch der Treiber neu einspringt und wie laut es danach ist.
+// Audio for the flow with a consumer. Measures audio time (samples delivered) since the last jump, when the driver
+// enters again after a song request, and the volume afterward.
 class AudioProbe final : public SoundSink {
 public:
     AudioProbe(const std::vector<std::uint8_t>& rom, int hz) : ga_(rom, false, hz), hz_(hz) {
-        // Der letzte Einsprung zählt: beim Einschalten lädt Lied 0 noch, wenn bei 60 Hz das Titellied verlangt wird.
+        // The last entry counts: at power-on and 60 Hz, the title song is requested while song 0 is still loading.
         ga_.sound()->on_enter = [this] {
             entry_step_ = steps_;
             squares_ = 0;
@@ -83,37 +82,37 @@ public:
         std::vector<std::int16_t> pcm(ga_.samples().size() * 2);
         ga_.samples().pull(pcm.data(), pcm.size() / 2);
         pulled += pcm.size() / 2;
-        // Hörbar kommt alles Gelieferte an (der Puffer verwirft nichts), im Zeitraffer nichts.
+        // At normal speed the buffer keeps every sample it receives. During fast-forward it emits none.
         if (pcm.size() / 2 != (hushed ? 0 : ga_.delivered() - before)) ++lost;
         if (entry_step_ >= 0)
             for (const std::int16_t v : pcm) squares_ += static_cast<double>(v) * v, ++loud_samples_;
         ++steps_;
     }
 
-    // Tonzeit minus Logikzeit seit dem letzten Sprung, in Logikschritten.
+    // Audio time minus logic time since the last jump, in logic steps.
     double drift() const {
         const double per_step = static_cast<double>(audio::steps_master(hz_, 1)) * audio::kClockRatio / 64;
         return static_cast<double>(ga_.delivered()) / per_step -
                static_cast<double>(game_->flow().ticks() - ticks_at_reset_);
     }
     std::uint64_t cycle() { return ga_.sound()->apu().cycle; }
-    // Schritte, die das Hochladen von Lied s dauert (geschätzt wie im Ton).
+    // Steps to upload song s (same estimate as audio).
     int upload_steps(int s) {
         return static_cast<int>(std::ceil(static_cast<double>(ga_.sound()->upload_master(s)) /
                                           static_cast<double>(audio::steps_master(hz_, 1))));
     }
-    // Schritte vom Liedwunsch bis zum Einsprung, -1: noch keiner.
+    // Steps from song request to entry, -1 if it has not entered yet.
     int entry_after() const { return entry_step_ < 0 ? -1 : entry_step_ - song_step_; }
     double rms() const { return loud_samples_ ? std::sqrt(squares_ / static_cast<double>(loud_samples_)) : 0; }
-    void listen() {  // die Lautstärke ab hier messen
+    void listen() {  // Measure volume from here.
         squares_ = 0;
         loud_samples_ = 0;
     }
 
     int resets = 0;
-    int wanted = 0;          // zuletzt verlangtes Lied seit dem letzten Sprung
-    std::size_t pulled = 0;  // abgeholte Stereo-Samples
-    int lost = 0;            // Schritte, in denen nicht genau das Gelieferte ankam
+    int wanted = 0;          // Last song requested since the last jump.
+    std::size_t pulled = 0;  // Stereo samples pulled.
+    int lost = 0;            // Steps where the samples received did not match those delivered exactly.
 
 private:
     GameAudio ga_;
@@ -125,7 +124,7 @@ private:
     std::size_t loud_samples_ = 0;
 };
 
-// Ein Ablauf mit seinem Ton. run() prüft nach jedem Durchlauf den Abstand zwischen Ton und Logik.
+// A flow with its audio. run() checks the difference between audio and logic after every pass.
 struct Rig {
     Rig(const GameData& data, int hz_in, GameSetup setup) : hz(hz_in), probe(data.rom(), hz_in) {
         setup.logic_hz = hz_in;
@@ -146,24 +145,24 @@ struct Rig {
         keys.down[static_cast<std::size_t>(vk)] = false;
         run(2);
     }
-    // Läuft bis zu passes Durchläufe, bis das Lied s verlangt ist.
+    // Run up to passes passes until song s is requested.
     bool until_song(int s, int passes) {
         for (int i = 0; i < passes && probe.wanted != s; ++i) run(1);
         return probe.wanted == s;
     }
-    // Lied s ist verlangt: der Einsprung kommt nach der Hochladezeit, danach ist es zu hören.
+    // Song s has been requested: the driver enters after the upload and the song becomes audible.
     void expect_song(int s, const std::string& what) {
         const std::string head = what + " (" + std::to_string(hz) + " Hz): Lied " + std::to_string(s);
-        if (!until_song(s, 600)) return check(false, head + " nie verlangt");
+        if (!until_song(s, 600)) return check(false, head + " never requested");
         const int upload = probe.upload_steps(s);
-        run(upload + 2);  // das ganze Hochladefenster, dann zählt der letzte Einsprung darin
+        run(upload + 2);  // Allow the full upload window and count its last driver entry.
         const int after = probe.entry_after();
         check(after >= upload - 1 && after <= upload + 1,
-              head + " geladen nach " + std::to_string(after) + " Schritten, Hochladen " + std::to_string(upload));
+              head + " loaded after " + std::to_string(after) + " steps, upload takes " + std::to_string(upload));
         run(kAudibleAfterEntry);
-        check(probe.rms() > kLoudRms, head + " zu hören, RMS " + std::to_string(static_cast<int>(probe.rms())));
+        check(probe.rms() > kLoudRms, head + " audible, RMS " + std::to_string(static_cast<int>(probe.rms())));
         check(worst <= 1.0 && probe.lost == 0,
-              head + ": Ton und Logik höchstens einen Schritt auseinander (" + std::to_string(worst) + ")");
+              head + ": audio and logic within one step (" + std::to_string(worst) + ")");
     }
 
     const int hz;
@@ -186,49 +185,50 @@ EVERMORE_TEST(audio_sample_buffer_bounded) {
     std::int16_t out[6] = {7, 7, 7, 7, 7, 7};
     b.push(std::vector<std::int16_t>{1, 2});
     b.pull(out, 3);
-    check(out[0] == 0 && out[5] == 0 && b.size() == 1, "unter dem Anlaufstand: Stille, nichts verbraucht");
+    check(out[0] == 0 && out[5] == 0 && b.size() == 1, "below the priming threshold: silence, nothing consumed");
     b.push(std::vector<std::int16_t>{3, 4});
     b.pull(out, 3);
-    check(out[0] == 1 && out[3] == 4 && out[4] == 0 && out[5] == 0 && b.size() == 0, "leer gelaufen: Rest ist Stille");
+    check(out[0] == 1 && out[3] == 4 && out[4] == 0 && out[5] == 0 && b.size() == 0,
+          "underrun: fill the rest with silence");
     for (std::int16_t i = 0; i < 6; ++i) b.push(std::vector<std::int16_t>{i, i});
-    check(b.size() == 4, "voll: höchstens die Kapazität");
+    check(b.size() == 4, "full: size stays within capacity");
     b.pull(out, 1);
-    check(out[0] == 2 && out[1] == 2, "voll: die ältesten sind verworfen");
+    check(out[0] == 2 && out[1] == 2, "full: oldest samples discarded");
     b.clear();
     b.pull(out, 1);
-    check(out[0] == 0 && b.size() == 0, "geleert: Stille");
+    check(out[0] == 0 && b.size() == 0, "cleared: silence");
 }
 
 EVERMORE_TEST_DATA(audio_commands_of_one_step_all_arrive) {
-    // Pünktliche Kommandos desselben Logikschritts dürfen sich an den Ports nicht überschreiben, und was während des
-    // Ladens eines Liedes kommt, gilt nach dessen Start (bei 60 Hz läuft die Szene dem Hochladen davon).
+    // Commands issued on time in the same logic step must not overwrite one another at the ports. Commands issued while
+    // a song loads take effect after it starts (at 60 Hz the scene gets ahead of the upload).
     constexpr std::uint16_t kPanningAt = 0x03A2, kVolumeAt = 0x0061, kAcceptedAt = 0x00ED;
     GameAudio ga(evermore::test::load_europe_rom(rom_dir), false, kDefaultLogicHz);
     const std::uint8_t* ram = ga.sound()->apu().ram;
-    ga.reset(false);  // wie nach einem Sprung: Treiber und Lied 0 geladen
+    ga.reset(false);  // Driver and song 0 already loaded, as after a jump.
     ga.command({0, kSoundPanning, 0x40, 0});
     ga.command({0, kSoundVolume, 0x55, 0});
     for (int i = 0; i < 3; ++i) ga.step(true);
-    check(ram[kPanningAt] == 0x40 && ram[kVolumeAt] == 0x55, "beide Kommandos eines Schritts angekommen");
+    check(ram[kPanningAt] == 0x40 && ram[kVolumeAt] == 0x55, "both commands from one step arrived");
     ga.song(kTitleSong);
     ga.step(true);
     ga.command({0, kSoundVolume, 0x66, 0});
     for (int i = 0; i < 150; ++i) ga.step(true);
     check(ram[kVolumeAt] == 0x66 && ram[kAcceptedAt] == 4,
-          "Kommando während des Ladens kommt nach $02 und $06 an (Zähler " + std::to_string(ram[kAcceptedAt]) + ")");
-    check(ga.sound()->unsupported_pc() == 0, "kein nicht nachgebauter Pfad");
+          "command issued during upload arrives after $02 and $06 (counter " + std::to_string(ram[kAcceptedAt]) + ")");
+    check(ga.sound()->unsupported_pc() == 0, "all driver paths implemented");
 }
 
 namespace {
 
-// Treiber und Lied 0 geladen wie nach einem Sprung, dann Lied song und offset Master-Takte nach $06 ein folgenloses
-// Kommando (0: keins). Ergebnis: RMS von 30 bis 90 PAL-Bilder nach $06.
+// Load the driver and song 0 as after a jump, then play song and send a harmless command offset master clocks after $06
+// (0 sends none). Return RMS from 30 to 90 PAL frames after $06.
 double rms_after_song_start(const audio::SongBank& songs, int song, std::uint64_t offset) {
     audio::Sound s(songs);
     audio::send_title_frames(s, 0, 379);
     const std::uint64_t mc = audio::frame_master(390);
     s.play_song(mc, song);
-    // Der Takt von $06, wie play_song ihn rechnet.
+    // The clock position of $06 as calculated by play_song.
     const std::uint64_t entry = audio::apu_cycle(mc + s.upload_master(song));
     const std::uint64_t start06 =
         static_cast<std::uint64_t>(static_cast<double>(entry + audio::kCommand02Delay) / audio::kClockRatio) +
@@ -236,7 +236,7 @@ double rms_after_song_start(const audio::SongBank& songs, int song, std::uint64_
     if (offset) s.command(start06 + offset, kSoundNoop);
     std::vector<std::int16_t> pcm;
     s.run_until(audio::apu_cycle(start06 + 30 * audio::kMasterPerFrame));
-    s.take_samples(pcm, s.apu().cycle);  // der Anfang zählt nicht
+    s.take_samples(pcm, s.apu().cycle);  // Ignore the start.
     s.run_until(audio::apu_cycle(start06 + 90 * audio::kMasterPerFrame));
     s.take_samples(pcm, s.apu().cycle);
     double squares = 0;
@@ -247,9 +247,9 @@ double rms_after_song_start(const audio::SongBank& songs, int song, std::uint64_
 }  // namespace
 
 EVERMORE_TEST_DATA(audio_command_after_song_start_keeps_song) {
-    // Ein Kommando der Szene kurz nach $06 darf dieses an den Ports nicht überschreiben, bevor der Treiber es
-    // angenommen hat (er ist womöglich noch mit dem Echopuffer beschäftigt): sonst bleibt das Lied stumm. Abstände von
-    // gleich nach den Zugriffen bis zu mehreren Bildern.
+    // A scene command soon after $06 must wait until the driver accepts $06 before overwriting it at the ports.
+    // The driver may still be busy with the echo buffer, and losing $06 leaves the song silent. Delays range from
+    // immediately after the writes to several frames.
     const audio::SongBank songs = audio::extract_songs(evermore::test::load_europe_rom(rom_dir));
     for (const int song : {kTitleSong, kNameSong, kPrologueSong, kFieldSong}) {
         const double alone = rms_after_song_start(songs, song, 0);
@@ -258,8 +258,8 @@ EVERMORE_TEST_DATA(audio_command_after_song_start_keeps_song) {
         for (const std::uint64_t offset : {200u, 1000u, 5000u, 20000u, 100000u, 425568u})
             if (rms_after_song_start(songs, song, offset) < alone / 2 && !silent++) first_silent = offset;
         check(alone > kLoudRms && !silent,
-              "Lied " + std::to_string(song) + " spielt trotz Kommando nach dem Start (stumm bei " +
-                  std::to_string(silent) + " Abständen, zuerst " + std::to_string(first_silent) + " Master-Takte)");
+              "song " + std::to_string(song) + " plays with a command after start (silent at " +
+                  std::to_string(silent) + " offsets, first at " + std::to_string(first_silent) + " master clocks)");
     }
 }
 
@@ -336,7 +336,7 @@ EVERMORE_TEST_DATA(audio_effect_after_song_change_waits_for_the_song) {
     // The prologue changes to song 40 and plays effect $42 of that song in the same frame. In the original the script
     // waits until the song is loaded (effect in frame 7368, entry of the driver in frame 7360).
     const auto data = evermore::test::game_data(rom_dir);
-    if (!data) return check(false, "Europa-ROM geladen");
+    if (!data) return check(false, "Europe ROM loaded");
     const audio::SongBank songs = audio::extract_songs(data->rom());
     constexpr int kFrames = 7600;
     evermore::test::SoundLog log;
@@ -346,7 +346,7 @@ EVERMORE_TEST_DATA(audio_effect_after_song_change_waits_for_the_song) {
     Game game(*data, std::make_unique<BootStage>(*data), setup);
     std::string error;
     const auto script = KeyScript::parse("2152:Enter:2,2300:Up,2310:S,2320:Enter", error);
-    if (!script) return check(false, "-keys gelesen: " + error);
+    if (!script) return check(false, "-keys read: " + error);
     log.on_command = [&](const SoundCommand& c) {
         if (c.cmd != kSoundSfx || log.songs.empty()) return;
         const auto entry = static_cast<std::uint16_t>(audio::kEffectTable + 2 * c.p0);
@@ -360,9 +360,9 @@ EVERMORE_TEST_DATA(audio_effect_after_song_change_waits_for_the_song) {
 }
 
 EVERMORE_TEST_DATA(audio_unsupported_path_does_not_pile_up_commands) {
-    // Nach einem nicht nachgebauten Treiberpfad steht der Ton: weitere Kommandos dürfen sich nicht ansammeln.
+    // Audio halts on an unimplemented driver path, and further commands must not accumulate.
     GameAudio ga(evermore::test::load_europe_rom(rom_dir), false, kPalLogicHz);
-    // Die erste Kommandonummer, deren Weg im Treiber nicht nachgebaut ist (angenommen werden Nummern bis $4C).
+    // First command whose driver path is unimplemented (accepted command numbers go up to $4C).
     int open = -1;
     for (int cmd = 0x08; cmd < 0x4D && open < 0; cmd += 2) {
         ga.reset(false);
@@ -370,7 +370,7 @@ EVERMORE_TEST_DATA(audio_unsupported_path_does_not_pile_up_commands) {
         for (int i = 0; i < 5; ++i) ga.step(false);
         if (ga.sound()->unsupported_pc()) open = cmd;
     }
-    // Wird je jede Nummer nachgebaut, kann dieser Zustand nicht mehr entstehen: dann ist der Fall übersprungen.
+    // Once every command is implemented, this state is unreachable and the test skips.
     if (open < 0) return evermore::test::skip("kein nicht nachgebautes Kommando mehr");
     const std::size_t before = ga.sound()->queued_commands();
     for (int i = 0; i < 100; ++i) {
@@ -378,14 +378,14 @@ EVERMORE_TEST_DATA(audio_unsupported_path_does_not_pile_up_commands) {
         ga.step(false);
     }
     check(ga.sound()->queued_commands() == before,
-          "Warteschlange wächst nicht (" + std::to_string(ga.sound()->queued_commands()) + ")");
+          "queue does not grow (" + std::to_string(ga.sound()->queued_commands()) + ")");
 }
 
 EVERMORE_TEST_DATA(audio_power_on_keeps_original_timing) {
-    // Der echte Ablauf vom Einschalten ohne Überspringen, mit 50 Hz: Treiber, Lied 0 und das Titellied werden zur Zeit
-    // des Originals geladen (Titelskript, am Original gemessen; beim Titellied zählt die geschätzte Hochladezeit).
+    // At 50 Hz from power-on without skipping, the driver, song 0 and the title song load at the same time as
+    // the original (measured from the title script, using the estimated upload time for the title song).
     const auto data = evermore::test::game_data(rom_dir);
-    if (!data) return check(false, "Europa-ROM geladen");
+    if (!data) return check(false, "Europe ROM loaded");
     GameAudio ga(data->rom(), false, kPalLogicHz);
     std::vector<std::uint64_t> entries, measured;
     ga.sound()->on_enter = [&] { entries.push_back(ga.sound()->apu().cycle); };
@@ -398,69 +398,68 @@ EVERMORE_TEST_DATA(audio_power_on_keeps_original_timing) {
     title.on_enter = [&] { measured.push_back(title.apu().cycle); };
     audio::send_title_sound(title);
     title.run_until(audio::apu_cycle(audio::frame_master(600)));
-    if (entries.size() < 3 || measured.size() < 3) return check(false, "drei Einsprünge bis Bild 600");
+    if (entries.size() < 3 || measured.size() < 3) return check(false, "three driver entries by frame 600");
     const double frame = static_cast<double>(audio::kMasterPerFrame) * audio::kClockRatio;
     for (std::size_t i = 0; i < 3; ++i) {
         const double off = (static_cast<double>(entries[i]) - static_cast<double>(measured[i])) / frame;
-        check(std::abs(off) <= 0.34,
-              "Einsprung " + std::to_string(i + 2) + " wie im Original, Abstand in Bildern " + std::to_string(off));
+        check(std::abs(off) <= 0.34, "driver entry " + std::to_string(i + 2) +
+                                         " matches the original, difference in frames " + std::to_string(off));
     }
 }
 
 EVERMORE_TEST_DATA(audio_follows_skip_and_scene_change) {
     const auto data = evermore::test::game_data(rom_dir);
-    if (!data) return check(false, "Europa-ROM geladen");
+    if (!data) return check(false, "Europe ROM loaded");
     for (const int hz : {kPalLogicHz, kDefaultLogicHz}) {
         Rig rig(*data, hz, skipping());
         check(rig.probe.resets == 1 && rig.probe.wanted == kTitleSong,
-              "Start mit übersprungenem Intro: Titellied sofort");
+              "start with intro skipped: title song immediately");
         rig.expect_song(kTitleSong, "Intro übersprungen");
-        rig.press(VK_RETURN);  // START: Ausblenden, Namenseingabe mit ihrem Lied
+        rig.press(VK_RETURN);  // START: fade out, then name entry with its own song.
         rig.expect_song(kNameSong, "Szenenwechsel zur Namenseingabe");
-        check(rig.probe.resets == 1, "Szenenwechsel ist kein Sprung");
+        check(rig.probe.resets == 1, "a scene change does not reset audio");
         rig.press(VK_UP);
         rig.press('S');
-        rig.press(VK_RETURN);  // Name fertig: Vorspann, mit der Einstellung gleich übersprungen
+        rig.press(VK_RETURN);  // Confirm the name to enter the prologue, which the setting skips immediately.
         rig.expect_song(kFieldSong, "Vorspann übersprungen");
-        check(rig.probe.resets == 2, "übersprungener Vorspann: ein Neubeginn");
+        check(rig.probe.resets == 2, "skipping the prologue resets audio");
     }
-    // Vom Einschalten an ohne Überspringen, bei 60 Hz kommt die Szene dem Hochladen des Treibers zuvor.
+    // From power-on without skipping at 60 Hz, the scene gets ahead of the driver upload.
     Rig cold(*data, kDefaultLogicHz, GameSetup{});
     cold.expect_song(kTitleSong, "Einschalten");
-    // Esc im laufenden Film.
     Rig rig(*data, kPalLogicHz, GameSetup{});
     rig.run(30);
     tap(*rig.game, rig.keys, VK_ESCAPE);
-    check(rig.probe.resets == 2, "Esc im Logo: Neubeginn");
+    check(rig.probe.resets == 2, "Esc during the logo resets audio");
     rig.expect_song(kTitleSong, "Esc im Logo");
 }
 
 EVERMORE_TEST_DATA(audio_follows_goto_and_load_at_start) {
-    // -goto und -load wie in game::Session: stumm kopflos vorspielen bzw. Eingaben nachspielen, dann unmute().
+    // As in game::Session, -goto fast-forwards headlessly and -load replays input, both muted until unmute().
     const auto data = evermore::test::game_data(rom_dir);
-    if (!data) return check(false, "Europa-ROM geladen");
+    if (!data) return check(false, "Europe ROM loaded");
     std::string error;
     const auto script = KeyScript::parse("2152:Enter:2,2300:Up,2310:S,2320:Enter", error);
-    if (!script) return check(false, "-keys gelesen: " + error);
+    if (!script) return check(false, "-keys read: " + error);
     GameSetup muted;
     muted.muted = true;
     for (const int hz : {kPalLogicHz, kDefaultLogicHz}) {
         Rig jump(*data, hz, muted);
-        check(HeadlessRun(*jump.game, script).play_to(4000), "-goto: Bild 4000 mitten im Vorspann erreicht");
-        check(jump.probe.resets == 0, "-goto: bis dahin nichts an den Ton");
+        check(HeadlessRun(*jump.game, script).play_to(4000), "-goto: reached frame 4000 in the middle of the prologue");
+        check(jump.probe.resets == 0, "-goto: no audio commands before then");
         jump.game->unmute();
         jump.expect_song(jump.game->flow().scene().song(), "-goto");
         Rig load(*data, hz, muted);
         load.game->restore(jump.game->flow().inputs(), 0);
         load.game->unmute();
-        check(load.probe.resets == 1, "-load: ein Neubeginn");
+        check(load.probe.resets == 1, "-load resets audio");
         load.expect_song(load.game->flow().scene().song(), "-load");
     }
 }
 
 EVERMORE_TEST_DATA(audio_follows_load_restart_and_fast_forward) {
     const auto data = evermore::test::game_data(rom_dir);
-    if (!data) return check(false, "Europa-ROM geladen");
+    if (!data) return check(false, "Europe ROM loaded");
     const auto dir =
         std::filesystem::path(evermore::test::exe_dir()) / ("test-audio-" + std::to_string(GetCurrentProcessId()));
     GameSetup setup = skipping();
@@ -473,40 +472,39 @@ EVERMORE_TEST_DATA(audio_follows_load_restart_and_fast_forward) {
         tap(*rig.game, rig.keys, VK_F5);
         rig.run(100);
         tap(*rig.game, rig.keys, VK_F9);
-        check(rig.probe.resets == 2, "Laden aus dem Speicher: Neubeginn");
+        check(rig.probe.resets == 2, "loading from memory resets audio");
         rig.expect_song(kTitleSong, "Laden aus dem Speicher");
         tap(*rig.game, rig.keys, VK_F8);
-        check(rig.probe.resets == 3, "Neustart der Szene: Neubeginn");
-        rig.expect_song(kTitleSong, "Neustart der Szene");  // das Logo von vorn, das Lied kommt wieder mit dem Titel
-        // Zeitraffer, während das Lied spielt: der Ton läuft mit, ist aber still; danach wieder zu hören.
+        check(rig.probe.resets == 3, "restarting the scene resets audio");
+        rig.expect_song(kTitleSong, "Neustart der Szene");  // The logo restarts, then the song returns with the title.
+        // During fast-forward the audio keeps pace silently, then becomes audible again.
         rig.game->set_speed(16);
         const std::size_t before = rig.probe.pulled;
         rig.run(20);
-        check(rig.probe.pulled == before && rig.worst <= 1.0, "Zeitraffer: stumm und ausgerichtet");
+        check(rig.probe.pulled == before && rig.worst <= 1.0, "fast-forward: silent and in sync");
         rig.game->set_speed(1);
         rig.probe.listen();
         rig.run(60);
         check(rig.probe.rms() > kLoudRms && rig.worst <= 1.0,
-              "danach wieder das Lied, ausgerichtet, RMS " + std::to_string(static_cast<int>(rig.probe.rms())));
-        // Pause: kein Schritt, kein Ton.
+              "then the song is audible and in sync, RMS " + std::to_string(static_cast<int>(rig.probe.rms())));
         tap(*rig.game, rig.keys, 'P');
         const std::uint64_t paused_at = rig.probe.cycle();
         rig.run(20);
-        check(rig.probe.cycle() == paused_at, "Pause: der Tonchip steht");
+        check(rig.probe.cycle() == paused_at, "paused: the audio chip stops");
     }
-    // Ein zweiter Ablauf lädt denselben Platz aus der Datei, über mehrere Durchläufe.
-    setup.replay_budget_ms = 0;  // ein Logikbild je Durchlauf, sonst ist das Nachspielen gleich fertig
+    // A second run loads the same slot from disk over several passes.
+    setup.replay_budget_ms = 0;  // Replay one logic frame per pass so the replay does not finish at once.
     Rig rig(*data, kDefaultLogicHz, setup);
     rig.run(10);
     tap(*rig.game, rig.keys, VK_F9);
-    check(rig.game->loading(), "Laden aus der Datei läuft");
+    check(rig.game->loading(), "loading from file is in progress");
     const std::uint64_t loading_at = rig.probe.cycle();
     bool quiet = true;
     for (int i = 0; i < 60000 && rig.game->loading(); ++i) {
         rig.game->update(rig.keys.query(), 1);
         if (rig.game->loading()) quiet = quiet && rig.probe.cycle() == loading_at;
     }
-    check(quiet && !rig.game->loading() && rig.probe.resets == 2, "währenddessen still, danach Neubeginn");
+    check(quiet && !rig.game->loading() && rig.probe.resets == 2, "silent during loading, then audio restarts");
     rig.expect_song(kTitleSong, "Laden aus der Datei");
     std::error_code ec;
     std::filesystem::remove_all(dir, ec);
