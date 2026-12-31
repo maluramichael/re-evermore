@@ -1,7 +1,7 @@
 #pragma once
-// Einträge des internen Menüs von evermore (re/menu.h aus anvil, HANDBUCH.md Abschnitt 37): Grafik, Steuerung,
-// Sprache, Entwickler. Der Reiter Spielstände steht davor und gehört dem Spiel (ui/internal_menu.h). Dazu die ini der
-// Engine als Speicher des Menüs.
+// Entries of the internal menu (re/menu.h from anvil, playbook handbook section 37), in the tabs of the family standard
+// (re/menu_standard.h) plus Developer. The slot tab stands first and belongs to the game (ui/internal_menu.h). Also the
+// ini of the engine as the store of the menu.
 #include <string>
 #include <string_view>
 #include <vector>

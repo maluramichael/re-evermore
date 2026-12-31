@@ -2,8 +2,6 @@
 
 #include "platform/os.h"
 
-#include <algorithm>
-
 #include "core/utf8.h"
 #include "debug/debug_keys.h"
 #include "platform/settings_file.h"
@@ -33,21 +31,16 @@ struct Label {
 // Tabelle.
 constexpr Label kLabels[] = {
     {"saves", "Saves"},
-    {"game", "Game"},
     {"restart", "Restart game"},
     {"exit_game", "Exit game"},
     {"skip_intro", "Skip the intro"},
     {"hz", "Logic rate"},
     {"hz_60", "60 Hz"},
     {"hz_50", "50 Hz (like the European original)"},
-    {"graphics", "Graphics"},
     {"master_volume", "Master"},
     {"music_volume", "Music"},
     {"sfx_volume", "Effects"},
-    {"controls", "Controls"},
-    {"language", "Language"},
     {"developer", "Developer"},
-    {"teleporter", "Cheats"},
     {"teleport_map", "Map"},
     {"teleport_kit", "Equipment"},
     {"teleport_go", "Teleport"},
@@ -56,7 +49,7 @@ constexpr Label kLabels[] = {
     {"kit_everything", "Everything"},
     {"on", "On"},
     {"off", "Off"},
-    {"display_mode", "Display mode"},
+    {"window", "Display mode"},
     {"windowed", "Window"},
     {"borderless", "Borderless"},
     {"fullscreen", "Exclusive"},
@@ -108,42 +101,50 @@ const std::vector<const char*>& default_languages() {
 std::vector<re::menu::Entry> menu_entries(const std::vector<const char*>& languages) {
     using re::menu::Entry;
     using re::menu::Kind;
+    using re::menu::kTabCheats;
+    using re::menu::kTabControls;
+    using re::menu::kTabGame;
+    using re::menu::kTabPicture;
+    // Tab by tab in the family order (re/menu_standard.h). Ids are the keys of launcher.ini.
     std::vector<Entry> entries = {
-        {"restart", "game", Kind::Action},
-        {"exit_game", "game", Kind::Action},
-        // Ids are the keys of launcher.ini: the engine reads them as switches at the next start only.
-        {"skip_intro", "game", Kind::Toggle, nullptr, nullptr, 1},
-        {"hz", "game", Kind::Choice, nullptr, nullptr, 0, 0, 1, 1, kRates},
-        // The index is the DisplayMode, the names are the words of the ini.
-        {"display_mode", "graphics", Kind::Choice, "display", re::settings::kWindowKey, 0, 0, 2, 1,
-         re::settings::kWindowValues},
-        {"borders", "graphics", Kind::Choice, nullptr, nullptr, 0, 0, 1, 1, re::settings::kBordersValues},
-        {"integer_scale", "graphics", Kind::Toggle, nullptr, nullptr, 1},
-        {"widescreen", "graphics", Kind::Toggle, nullptr, nullptr, 1},
-        {"hud_position", "graphics", Kind::Choice, nullptr, nullptr, 0, 0, 1, 1, kHudPlaces},
-        {"ui_size", "graphics", Kind::Number, nullptr, nullptr, 1, 1, 4, 1},
-        // Nur Anzeige: MenuUi sperrt die Zeile und setzt sie aus Window::renderer().
-        {"renderer", "graphics", Kind::Choice, nullptr, nullptr, 3, 0, 3, 1, kRenderers},
-        {"menu_key", "controls", Kind::Key, "keys", re::settings::kMenuKeyKey, kDefaultMenuKey},
-        {"game_language", "language", Kind::Choice, "game", "language", 0, 0, static_cast<int>(languages.size()) - 1, 1,
+        {"restart", kTabGame, Kind::Action},
+        {"exit_game", kTabGame, Kind::Action},
+    };
+    const auto add = [&entries](const std::vector<Entry>& more) {
+        entries.insert(entries.end(), more.begin(), more.end());
+    };
+    // No section: the engine reads it as a switch at the next start only.
+    entries.push_back(re::menu::skip_intro_entry(nullptr));
+    add({
+        {"hz", kTabGame, Kind::Choice, nullptr, nullptr, 0, 0, 1, 1, kRates},
+        {"game_language", kTabGame, Kind::Choice, "game", "language", 0, 0, static_cast<int>(languages.size()) - 1, 1,
          languages.data()},
-        {"teleport_map", "teleporter", Kind::Number, nullptr, nullptr, 0, 0, kRoomCount - 1, 1, nullptr, true},
-        {"teleport_kit", "teleporter", Kind::Choice, nullptr, nullptr, 0, 0, 2, 1, kKits, true},
-        {"teleport_go", "teleporter", Kind::Action, nullptr, nullptr, 0, 0, 1, 1, nullptr, true},
+    });
+    // The index of the window row is the DisplayMode. Borders and scaling go to launcher.ini (game/menu_ui), so they
+    // have no place in evermore.ini.
+    constexpr bool kExclusive = true;
+    std::vector<Entry> window = re::menu::window_entries("display", kExclusive);
+    for (Entry& e : window)
+        if (std::string_view(e.id) != re::settings::kWindowKey) e.section = e.key = nullptr;
+    add(window);
+    add({
+        {"widescreen", kTabPicture, Kind::Toggle, nullptr, nullptr, 1},
+        {"hud_position", kTabPicture, Kind::Choice, nullptr, nullptr, 0, 0, 1, 1, kHudPlaces},
+        {"ui_size", kTabPicture, Kind::Number, nullptr, nullptr, 1, 1, 4, 1},
+    });
+    add(re::perf::menu_entries(kTabPicture, "display"));
+    // Nur Anzeige: MenuUi sperrt die Zeile und setzt sie aus Window::renderer().
+    entries.push_back({"renderer", kTabPicture, Kind::Choice, nullptr, nullptr, 3, 0, 3, 1, kRenderers});
+    add(re::menu::volume_entries("sound", {"master", "music", "sfx"}));
+    entries.push_back(re::menu::menu_key_entry("keys"));
+    add({
+        {"teleport_map", kTabCheats, Kind::Number, nullptr, nullptr, 0, 0, kRoomCount - 1, 1, nullptr, true},
+        {"teleport_kit", kTabCheats, Kind::Choice, nullptr, nullptr, 0, 0, 2, 1, kKits, true},
+        {"teleport_go", kTabCheats, Kind::Action, nullptr, nullptr, 0, 0, 1, 1, nullptr, true},
         {"god_mode", "developer", Kind::Toggle, nullptr, nullptr, 0, 0, 1, 1, nullptr, true},
         {"speed", "developer", Kind::Choice, nullptr, nullptr, 0, 0, 4, 1, kSpeedNames, true},
         {"info", "developer", Kind::Toggle, nullptr, nullptr, 0, 0, 1, 1, nullptr, true},
-    };
-    // Before the display-only renderer row of the tab Graphics.
-    const auto renderer = std::find_if(entries.begin(), entries.end(),
-                                       [](const Entry& e) { return std::string_view(e.id) == "renderer"; });
-    const std::vector<Entry> performance = re::perf::menu_entries("graphics", "display");
-    entries.insert(renderer, performance.begin(), performance.end());
-    // The tab Sound stands before Controls (family order, re/menu_standard.h).
-    const auto controls = std::find_if(entries.begin(), entries.end(),
-                                       [](const Entry& e) { return std::string_view(e.tab) == "controls"; });
-    const std::vector<Entry> volumes = re::menu::volume_entries("sound", {"master", "music", "sfx"});
-    entries.insert(controls, volumes.begin(), volumes.end());
+    });
     return entries;
 }
 

@@ -25,6 +25,7 @@
 #include "platform/win32_util.h"
 #include "platform/window.h"
 #include "re/file.h"
+#include "re/menu_standard.h"
 #include "support.h"
 #include "world/room.h"
 
@@ -107,7 +108,8 @@ struct Rig {
     bool to_teleporter() const {
         for (int i = 0; i < 8; ++i) {
             const re::menu::Menu& m = menu->internal().settings();
-            if (menu->current_tab() != 0 && std::string(m.rows().front()->tab) == "teleporter") return true;
+            if (menu->current_tab() != 0 && std::string_view(m.rows().front()->tab) == re::menu::kTabCheats)
+                return true;
             tap(VK_TAB);
         }
         return false;
@@ -161,7 +163,8 @@ EVERMORE_TEST_DATA(menu_ui_teleporter_needs_cheats) {
     if (!r.data) return check(false, "Europe ROM loaded");
     r.tap(VK_F10);
     check(r.open(), "F10 opens the menu");
-    for (const std::string& t : r.tabs()) check(t != "teleporter" && t != "developer", "no cheat tab without cheats");
+    for (const std::string& t : r.tabs())
+        check(t != re::menu::kTabCheats && t != "developer", "no cheat tab without cheats");
 }
 
 EVERMORE_TEST_DATA(menu_ui_teleporter_jumps_from_the_title) {

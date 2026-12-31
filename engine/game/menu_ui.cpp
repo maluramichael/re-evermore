@@ -12,6 +12,7 @@
 #include "game/input.h"
 #include "gfx/room_ppu.h"
 #include "platform/settings_file.h"
+#include "re/menu_standard.h"
 #include "re/settings_keys.h"
 
 namespace evermore::game {
@@ -55,7 +56,7 @@ re::menu::Store volume_store(const Volumes& v) {
 constexpr bool kLocked = false;  // Argument von Menu::set_enabled: Zeile gesperrt
 
 constexpr const char* kIds[] = {
-    "display_mode",  "borders",           "integer_scale",      "widescreen", "hud_position",
+    "window",        "borders",           "integer_scale",      "widescreen", "hud_position",
     "ui_size",       "menu_key",          "god_mode",           "speed",      "info",
     "game_language", re::perf::kLevelKey, re::perf::kCornerKey, "skip_intro", "hz",
     "master_volume", "music_volume",      "sfx_volume"};
@@ -136,7 +137,7 @@ void MenuUi::show_renderer() {
 void MenuUi::refresh() {
     show_renderer();
     re::menu::Menu& m = menu_.settings();
-    m.set("display_mode", static_cast<int>(window_.mode()));
+    m.set("window", static_cast<int>(window_.mode()));
     for (std::size_t i = 0; i < debug::kSpeeds.size(); ++i)
         if (debug::kSpeeds[i] == game_.debug_state().speed) m.set("speed", static_cast<int>(i));
     m.set("info", game_.debug_state().overlay);
@@ -231,7 +232,7 @@ void MenuUi::apply(const char* id) {
     re::menu::Menu& m = menu_.settings();
     const int v = m.value(id);
     const std::string key = id;
-    if (key == "display_mode") {
+    if (key == "window") {
         window_.set_mode(static_cast<DisplayMode>(v));
         m.set(id, static_cast<int>(window_.mode()));  // exklusives Vollbild geht nicht überall: dann bleibt es randlos
         last_[id] = m.value(id);
@@ -313,7 +314,7 @@ std::string MenuUi::paint_state(Size client, int unit) const {
 const Image* MenuUi::map_preview() {
     const re::menu::Menu& m = menu_.settings();
     const std::vector<const re::menu::Entry*> rows = m.rows();
-    if (menu_.on_saves() || rows.empty() || std::string(rows.front()->tab) != "teleporter") return nullptr;
+    if (menu_.on_saves() || rows.empty() || std::string_view(rows.front()->tab) != re::menu::kTabCheats) return nullptr;
     if (const int map = m.value("teleport_map"); map != preview_map_) {
         preview_map_ = map;
         const Room* room = game_.data().room(map);

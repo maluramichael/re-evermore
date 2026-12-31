@@ -16,6 +16,7 @@
 #include "platform/display.h"
 #include "platform/settings_file.h"
 #include "re/menu.h"
+#include "re/menu_standard.h"
 
 using namespace evermore;
 using namespace evermore::test;
@@ -33,18 +34,22 @@ EVERMORE_TEST(menu_entries_of_evermore_round_trip_through_evermore_ini) {
     m::Menu menu(debug::menu_entries(), h);
     const m::Store store = debug::ini_store(file.wstring());
     menu.load(store);
-    check(menu.value("display_mode") == 2 && menu.value("menu_key") == VK_F11,
-          "Anzeigemodus und Menütaste aus evermore.ini");
+    check(menu.value("window") == 2 && menu.value("menu_key") == VK_F11, "Anzeigemodus und Menütaste aus evermore.ini");
     check(display_mode_name(DisplayMode::Exclusive) == std::wstring(L"exclusive"), "Name wie ihn die Engine schreibt");
     check(display_mode_setting(DisplayMode::Exclusive) == std::string("fullscreen"), "the word of the ini");
-    menu.set("display_mode", 1);
+    menu.set("window", 1);
     menu.save(store);
     const std::string buf = read_setting(file.wstring(), "display", "window");
     const std::string pad = read_setting(file.wstring(), "keys", "b");
     check(buf == "borderless" && pad == "K", "geschrieben, die Belegung der Pad-Tasten bleibt");
-    check(menu.tabs() == std::vector<std::string>{"game", "graphics", "Sound", "controls", "language"},
-          "Reiter: Spiel, Grafik, Ton, Steuerung, Sprache");
+    check(menu.tabs() == std::vector<std::string>{"Game", "Picture", "Sound", "Controls"},
+          "tabs: Game, Picture, Sound, Controls");
     std::filesystem::remove(file);
+}
+
+EVERMORE_TEST(menu_entries_follow_the_family_standard) {
+    const std::vector<m::Entry> entries = debug::menu_entries();
+    for (const std::string& problem : m::standard_problems(entries.data(), entries.size())) check(false, problem);
 }
 
 // The files of players: what the game does not know survives a change of one value, byte for byte.

@@ -156,12 +156,13 @@ callback pair (unknown keys stay), labels through a language callback, drawing o
 virtual pixels with a scale. It never opens when `set_allowed(false)` (background mode, autopilot). It comes from
 [anvil](https://github.com/maluramichael/anvil) (fetched by CMake on a fixed tag, never changed here). `set_developer` follows the
 cheats switch (`-cheats on`, launcher "Cheats"): without it there are settings and saves only. `engine/debug/menu_entries.*` is evermore's table (what `evermore.ini` reads today) and its ini store.
+Tab names, their order and the shared rows come from `re/menu_standard.h` (the family standard: Game, Picture, Sound, Controls, Saves, Cheats), `tests/test_menu.cpp` checks the table with `re::menu::standard_problems`. The slot tab is not part of the table and stands first.
 The tab Sound (`re::menu::volume_entries`, `[sound]` in `evermore.ini`) reaches the sound at once through `MenuStart::apply_volumes`; `game/volumes.h` multiplies Master into Music and Effects. The volumes of a start (ini, then the switches) enter the menu as loaded values, so saving another row does not store a switch.
 Skip the intro and Logic rate (tab Game) only take effect at the next start: the menu writes them into `launcher.ini` under the launcher's keys (`skip_intro`, `hz`), and the launcher passes them as `-skipintro` and `-hz`.
 F10 (changeable: `[keys] menu_key`, `-menukey`, launcher page Controls) and Esc open the slot menu; loading is F9 only.
 
 The look (#3769) is a separate layer in window resolution, not part of the game picture: `ui/internal_menu` paints a
-small centred panel with tabs on top (Spielstände with the nine slots and preview, then Graphics, Sound, Controls, Language,
+small centred panel with tabs on top (Saves with the nine slots and preview, then Game, Picture, Sound, Controls,
 and with cheats on also Cheats and Developer) into an `Image` with alpha, with the system font (`re::SystemFont` from anvil, scaled with the HUD/UI size).
 `game/menu_ui` glues it to the game: it reads the keys before `Game::update`, applies changed settings (display
 mode, borders, integer scale, widescreen, HUD position, UI size, menu key, developer switches) and writes them to
