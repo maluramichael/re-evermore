@@ -27,7 +27,7 @@ The targets are always boy and dog. The start is the frame in which the slot of 
 | Storm | 90981 | 90982: boy 125, dog 126 |
 | Flash | 92426 (dog), 92445 (boy) | 92427: dog 128, 92446: boy 127 |
 
-The effect list `$6387` stays as it is during Acid Rain and Flash. It changes during Storm (90915 to 90951), during the lightning (93734 to 93865) and in the explosions after the victory (86981 to 87028, 87092 to 87137, 87956 to 87979). CGRAM: Storm changes colours 16 to 127 (90917 to 90952), Flash colours 240 to 255 (92391 to 92406) and 224 to 239 (92429 to 92444). Colour 190 changes in most of the fight, also without a spell: it is the one of the damage numbers (`$90D800`). Of the others from 176 to 191 only 177 to 181 change, once in 85949.
+The effect list `$6387` (up to `$64E6`) stays as it is during all three spells, it changes only during the lightning (93734 to 93865). The recorded range goes on behind it with the blend of the background, the target of each row from `$65D1` on and the blended colors: these change during Storm (90915 to 90951) and in the explosions after the victory (86981 to 87028, 87092 to 87137, 87956 to 87979). CGRAM: Storm changes colours 16 to 127 (90917 to 90952), Flash colours 240 to 255 (92391 to 92406) and 224 to 239 (92429 to 92444). Colour 190 changes in most of the fight, also without a spell: it is the one of the damage numbers (`$90D800`). Of the others from 176 to 191 only 177 to 181 change, once in 85949.
 
 ## The spell numbers and their routines
 
@@ -42,7 +42,7 @@ The spells that the scripts of map 24 (from `$94CB2A` on) cast, in rising order:
 - The number is a byte offset, not a formula of the ring menu (there Flash is `$1E`): the word at `$C505FD` + spell is the offset in the script table `$9180A6`, and the word there is the effect script in bank `$91`. `$91973E` puts it into the slot, at `+$12` and `+$14`. The word at `$C5062B` + spell points at the name in bank `$C5`, which appears as a message (`$8CC8E4`). These addresses are read from the ROM and the code, not compared with the recording.
 - `$AC` (`$8CD4A8`) and `$9E` (`$8CD4B5`) share all of it: caster, spell, strength, then targets up to a 0. `$AC` looks at the dog's HP before it reads them and leaves a dog without HP out of the list. The cast happens also when no target is left.
 - With no free slot nothing is cast. The original then reads caster, spell, strength and the list a second time from where the script stands (`$8CD5DF`), so it runs past the 0 into the commands behind it. This is read from the code, no recording has the case, and the engine does not do it.
-- The engine reads both commands (`ScriptHost::cast_spell`) and casts the spells that are built (`engine/scene/script_spell.cpp`): Acid Rain and Flash. Any other one is reported as a gap with its number and the script goes on.
+- The engine reads both commands (`ScriptHost::cast_spell`) and casts the spells that are built (`engine/scene/script_spell.cpp`): Acid Rain, Flash and Storm. Any other one is reported as a gap with its number and the script goes on.
 
 ## Acid Rain
 
@@ -93,6 +93,35 @@ Script `$918756`, the one the formula Flash of the ring menu runs as well ([ring
 The brighter background of the ring menu's Flash (`$4A`) goes by the level of the boy's formula, also in this cast. His is 0 here, so there is none.
 
 `attacks_spell_flash_cast_matches_recording` compares frames 92300 to 92560 with the recording, until damage numbers and both messages are gone: all figures, the slots, the sounds, every sprite, the colors and every pixel where there is a picture (up to 92549, then one every 60 frames). Left out is the same as for Acid Rain.
+
+## Storm
+
+One slot of the first list for both targets, script `$9181C0`. It is the shortest of the three: the animation `$5E82` does nearly everything, also the sound and the flash of the background.
+
+| Frame | Commands | What |
+|---|---|---|
+| 90877 | `$34` | the slot gets its script |
+| 90879 | `$52`, `$02` | who can throws the spell back (nobody here); animation `$5E82` starts, without a picture yet |
+| 90880 to 90979 | `$12`, `$2C`, `$20` | palette `$C570` in the shared sprite row 2, boy and dog are held, the animation plays at both |
+| 90980 | `$2E`, `$1E` | the targets are free, the damage |
+| 90981 | `$22` | the slot is free |
+| 90982 | | the hit points go down: boy 125, dog 126 |
+
+The animation:
+
+| Frame | What |
+|---|---|
+| 90880 to 90912 | a cloud grows over each target in three pictures of 7 passes each, then it stands |
+| 90913, 90915 | the first lightning, at 90915 with sound `$57` and the background white |
+| 90926, 90928 | the second one, the same |
+| 90936, 90939 | the third one, the same |
+| 90947 to 90979 | the cloud alone, then it shrinks the way it came |
+
+- **The flash** is animation command `$3E` (`$908AAC`), the same blend as effect command `$1C` (`$90D42B`): rows 1 to 7 of the background go toward the 16 colors at `$90C870`, which are all white, starting at amount `$E0` and back to 0 in steps of `$1C`. That is nine passes; the next lightning starts it again.
+- **Strength**: like Flash 125 sure and up to 41 by luck, here 134 for both.
+- **The effect list** `$6387` stays as it is. No lightning of this spell is a bolt of command `$B5`, it is part of the picture.
+
+`attacks_storm_cast_matches_recording` compares frames 90870 to 91120 with the recording, until the message and the damage numbers are gone: all figures, the slots, the sounds, every sprite, the colors and every pixel where there is a picture. Left out is the same as for Acid Rain.
 
 ## Coleoptera's colors
 

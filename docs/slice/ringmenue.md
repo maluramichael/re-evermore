@@ -84,7 +84,7 @@ The main loop runs every used slot once per pass (`$9198EE`, called at `$8EE465`
 | `$36` | sound |
 | `$12`, `$14`, `$16` | palette for the effect, palette for the target, own palette back |
 | `$18`, `$1A` | start and stop a color cycle on the sprite row |
-| `$1C` | blend the rows 1 to 7 of the background to or from another palette |
+| `$1C` | blend the rows 1 to 7 of the background to or from another palette; an animation can do it too (animation command `$3E`, in the spell [Storm](thraxx.md#storm)) |
 | `$0E`, `$60` | particles flying to the target, `$15CE` counts their passes |
 | `$2C`, `$2E` | hold the target, let it go |
 | `$42`, `$44` | pause the glow of a charging weapon, go on |
