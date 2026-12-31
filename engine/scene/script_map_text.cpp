@@ -1,6 +1,6 @@
-// Textfenster der Skripte auf der Karte (scene/script_map.h): aufbauen, Text setzen mit Pausen und Knopfwarten
-// ($8CA198), schließen. Die Fensterstruktur steht im Speicher der VM (script/text_box.h), die Tilemap macht die
-// SNES-Ausgabe (scene/text_screen_snes).
+// Script text windows on the map (scene/script_map.h): open, write text with pauses and button waits ($8CA198), and
+// close. The window structure lives in VM memory (script/text_box.h). SNES output builds the tilemap
+// (scene/text_screen_snes).
 #include <string>
 #include <utility>
 
@@ -16,11 +16,11 @@ using script::u16;
 
 namespace {
 
-// Tasten, die Pausen und Wartestellen im Text beenden ($8CA5EF, $8CA608).
+// Buttons that end pauses and waits in text ($8CA5EF, $8CA608).
 constexpr std::uint16_t kConfirmButtons = Pad::B | Pad::Y | Pad::Start | Pad::A | Pad::X;
-constexpr std::uint16_t kChoiceCount = 0x061F;  // Zahl der Antworten, bis eine gewählt ist
+constexpr std::uint16_t kChoiceCount = 0x061F;  // Number of answers until one is chosen
 
-// $8CB2F2: Breite * Höhe * 16 Byte Kacheln, je voller Block von $800 Byte ein Bild.
+// $8CB2F2: width * height * 16 bytes of tiles, one frame per full block of $800 bytes.
 int window_clear_frames(int width, int height) {
     return (width * height * 16) >> 11;
 }
@@ -65,8 +65,8 @@ void ScriptMap::text_box() {
 
 void ScriptMap::open_window() {
     ScriptWindow& w = text_.main;
-    // $8CB097: zwei Zeilen sofort, dann je Durchlauf eine ($8CB165-$8CB1A4), bei abgeschaltetem Bild alle auf einmal
-    // ($8CB184).
+    // $8CB097: two rows immediately and then one per pass ($8CB165-$8CB1A4). With the display off, open all rows at
+    // once ($8CB184).
     sync_text_from_vm(w);
     const bool rolls =
         framed_window(w) && !(vm_.mem[script::kBrightness] & script::kForcedBlank) && w.content.height > 2;
@@ -78,10 +78,10 @@ void ScriptMap::open_window() {
 }
 
 void ScriptMap::open_pass() {
-    // NOLINTNEXTLINE(bugprone-unchecked-optional-access): nur mit opening_ gerufen.
+    // NOLINTNEXTLINE(bugprone-unchecked-optional-access): only called with opening_ set.
     const int rows = (*opening_)++;
     out_.text().roll_down(text_.main.content, placement(text_.main), rows);
-    if (rows < text_.main.content.height) return inner_pass();  // ein Game Over daraus bricht das Auffahren ab
+    if (rows < text_.main.content.height) return inner_pass();  // A Game Over in the inner pass interrupts the opening
     opening_.reset();
     continue_pass();
 }
@@ -92,19 +92,20 @@ void ScriptMap::set_font(int index) {
 }
 
 void ScriptMap::show_text(int id) {
-    // $8CA198: der Setzer läuft im Befehl; je Pause, langsamer Glyphe und Bild im Warten ein innerer Durchlauf.
+    // $8CA198: the writer runs inside the command, with one inner pass per pause, slow glyph or frame spent
+    // waiting.
     sync_text_from_vm(text_.main);
     writer_.emplace(text_.main.content, font_, vm_.text(id), script::character_names(vm_.mem), true);
     pause_left_ = 0;
     clear_waits_ = 0;
     button_wait_.reset();
     text_step_ = advance_text();
-    if (text_step_ != TextStep::Done) return vm_.suspend();  // after_runner ruft den ersten inneren Durchlauf
+    if (text_step_ != TextStep::Done) return vm_.suspend();  // after_runner calls the first inner pass
     writer_.reset();
 }
 
 void ScriptMap::show_message(std::uint32_t entry) {
-    // $8CA198 aus $8CC7F9: der Text steht in einem Zug; Pausen und langsame Glyphen haben Meldungen nicht.
+    // $8CA198 from $8CC7F9: messages are written in one go, with no pauses or slow glyphs.
     text_box();
     TextWriter writer(text_.main.content, font_, script::message_text(vm_, entry), script::character_names(vm_.mem),
                       true);
@@ -121,14 +122,14 @@ void ScriptMap::clear_window(int width, int height, std::function<void()> then) 
 }
 
 void ScriptMap::clear_text() {
-    // $8CB1AC setzt nur die Tilemap des Fensters zurück; die Kacheln mit dem letzten Text bleiben im VRAM stehen
-    // (Abzug Prüfpunkt 27), bis MSGBOX sie wieder leert.
+    // $8CB1AC resets only the window tilemap. The tiles with the last text remain in VRAM (checkpoint 27 dump)
+    // until MSGBOX clears them.
     text_.main.open = false;
     out_.text().close(text_.main.content, placement(text_.main));
 }
 
 void ScriptMap::close_window(std::function<void()> then) {
-    // $8CB27B: nur offene gerahmte Fenster fahren zu, bei abgeschaltetem Bild ohne Durchläufe ($8CB29A).
+    // $8CB27B: only open framed windows slide shut. With the display off, they close without passes ($8CB29A).
     const std::uint16_t state = vm_.r16(text_.main.record + script::kTextState);
     if (!framed_window(text_.main) || !(state & 2) || (vm_.mem[script::kBrightness] & script::kForcedBlank)) {
         clear_text();
@@ -139,9 +140,9 @@ void ScriptMap::close_window(std::function<void()> then) {
 }
 
 void ScriptMap::close_pass() {
-    // $8CB247-$8CB2B6: solange mindestens drei Zeilen stehen, je eine weniger und ein Durchlauf; dann der Rest auf
-    // einmal und der Befehl kehrt zurück.
-    // NOLINTNEXTLINE(bugprone-unchecked-optional-access): nur mit closing_ gerufen.
+    // $8CB247-$8CB2B6: while at least three rows remain, remove one per pass. Remove the rest at once, then return
+    // from the command.
+    // NOLINTNEXTLINE(bugprone-unchecked-optional-access): only called with closing_ set.
     WindowClosing& c = *closing_;
     if (c.rows >= 3) {
         out_.text().roll_up(text_.main.content, placement(text_.main), --c.rows);
@@ -154,9 +155,10 @@ void ScriptMap::close_pass() {
     continue_pass();
 }
 
-// $8CAB84: Zeiger zeichnen ($8CA960), ein innerer Durchlauf, Tasten ($0104 & $DF00 mit Wiederholung $808838). Hoch und
-// links eine Antwort zurück, runter und rechts eine vor, mit Umlauf; B wählt, Y bricht mit $FFFF ab.
-// ponytail: die Variante ohne Umlauf (Bit 1 von $0621) setzt kein Text bisher und fehlt.
+// $8CAB84: draw the pointer ($8CA960), run one inner pass, then read buttons ($0104 & $DF00 with repeat $808838).
+// Up and left select the previous answer. Down and right select the next, with wraparound. B confirms and Y cancels
+// with $FFFF.
+// ponytail: the non-wrapping variant (bit 1 of $0621) is absent since no text uses it so far.
 bool ScriptMap::start_choice(int first) {
     if (text_.main.content.choices.empty()) return false;
     choosing_ = ChoiceInput{};
@@ -166,7 +168,7 @@ bool ScriptMap::start_choice(int first) {
 }
 
 void ScriptMap::choice_pointer(bool shown) {
-    // NOLINTNEXTLINE(bugprone-unchecked-optional-access): nur mit choosing_ gerufen.
+    // NOLINTNEXTLINE(bugprone-unchecked-optional-access): only called with choosing_ set.
     const TextChoice& at = text_.main.content.choices[static_cast<std::size_t>(choosing_->line)];
     text_blit(text_.main.content, font_, at.glyph, at.x, at.y);
     if (!shown) text_.main.content.glyphs.back().style |= kTextErase;
@@ -175,7 +177,7 @@ void ScriptMap::choice_pointer(bool shown) {
 void ScriptMap::choice_pass() {
     constexpr std::uint16_t kBack = 0x0A00, kOn = 0x0500, kAll = 0xFFF0;
     constexpr std::uint16_t kMoveSound = 0x0003, kPickSound = 0x0012;
-    // NOLINTNEXTLINE(bugprone-unchecked-optional-access): nur mit choosing_ gerufen.
+    // NOLINTNEXTLINE(bugprone-unchecked-optional-access): only called with choosing_ set.
     ChoiceInput& c = *choosing_;
     const std::uint16_t keys = c.repeat.update(peek_u16(vm_.mem, kPadLatchAddress) & 0xDF00);
     const auto lines = static_cast<int>(text_.main.content.choices.size());
@@ -206,13 +208,13 @@ bool ScriptMap::take_confirm() {
 }
 
 void ScriptMap::more_mark(bool shown) {
-    // Nur gerahmte Fenster zeigen sie ($8CB925).
+    // Only framed windows show the marker ($8CB925).
     if (framed_window(text_.main)) out_.text().more_mark(text_.main.content, placement(text_.main), shown);
 }
 
 ScriptMap::TextStep ScriptMap::wait_for_button() {
-    // $8CA60F/$8CA674: je 32 Bilder die Marke an und nach 16 aus, ein Durchlauf, bis eine Taste kommt. Bei vollem
-    // Fenster ($8CA73D) ohne Marke.
+    // $8CA60F/$8CA674: show the marker every 32 frames and hide it after 16, running one pass at a time until a
+    // button is pressed. A full window ($8CA73D) has no marker.
     if (button_wait_ != TextStop::Full) {
         const unsigned phase = vm_.r16(script::kNmiCount) & 0x1F;
         if (phase == 0) more_mark(true);
@@ -222,19 +224,19 @@ ScriptMap::TextStep ScriptMap::wait_for_button() {
 }
 
 ScriptMap::TextStep ScriptMap::advance_text() {
-    // Pass: der Setzer ruft jetzt einen Durchlauf, Wait: er wartet ein Bild ohne Durchlauf (Leeren), Done: fertig.
-    // && legt die Reihenfolge fest, das Herunterzählen ist Absicht.
+    // Pass calls an inner pass, Wait delays one frame without a pass (clearing), and Done finishes.
+    // The order of && operands is significant. The countdown is intentional.
     // NOLINTBEGIN(bugprone-inc-dec-in-conditions)
     if (clear_waits_ > 0 && --clear_waits_ > 0) return TextStep::Wait;
     if (button_wait_) {
         if (!take_confirm()) return wait_for_button();
-        const bool clears = *button_wait_ != TextStop::Wait85;  // $8CA6AD, nach 0x85 geht es im Fenster weiter
+        const bool clears = *button_wait_ != TextStop::Wait85;  // $8CA6AD, 0x85 continues in the same window
         if (button_wait_ != TextStop::Full) more_mark(false);
         button_wait_.reset();
         if (clears) clear_waits_ = window_clear_frames(text_.main.content.width, text_.main.content.height);
         if (clear_waits_ > 0) return TextStep::Wait;
     }
-    // Eine Taste beendet auch die Pause ($8CA5EF).
+    // A button also ends a pause ($8CA5EF).
     if (pause_left_ > 0 && take_confirm()) pause_left_ = 0;
     if (pause_left_ > 0 && --pause_left_ > 0) return TextStep::Pass;
     // NOLINTEND(bugprone-inc-dec-in-conditions)
@@ -243,25 +245,25 @@ ScriptMap::TextStep ScriptMap::advance_text() {
 
 ScriptMap::TextStep ScriptMap::run_writer() {
     for (;;) {
-        // NOLINTNEXTLINE(bugprone-unchecked-optional-access): advance_text läuft nur mit gesetztem writer_.
+        // NOLINTNEXTLINE(bugprone-unchecked-optional-access): advance_text only runs with writer_ set.
         const TextStop s = writer_->next();
         sync_text_to_vm(text_.main);
         switch (s) {
             case TextStop::End:
                 return TextStep::Done;
             case TextStop::Pause:
-                // NOLINTNEXTLINE(bugprone-unchecked-optional-access): advance_text läuft nur mit gesetztem writer_.
+                // NOLINTNEXTLINE(bugprone-unchecked-optional-access): advance_text only runs with writer_ set.
                 pause_left_ = writer_->pause_frames();
                 if (pause_left_ > 0) return TextStep::Pass;
                 break;
             case TextStop::Frame:
                 return TextStep::Pass;
-            case TextStop::Clear87:  // $8CA6B5 leert das Fenster ($8CB2F2)
+            case TextStop::Clear87:  // $8CA6B5 clears the window ($8CB2F2)
                 clear_waits_ = window_clear_frames(text_.main.content.width, text_.main.content.height);
                 if (clear_waits_ > 0) return TextStep::Wait;
                 break;
             case TextStop::Full:
-                // $8CA735: bei abgeschaltetem Bild wartet das volle Fenster nicht, es wird nur geleert.
+                // $8CA735: with the display off, a full window clears immediately.
                 if (vm_.mem[script::kBrightness] & script::kForcedBlank) {
                     clear_waits_ = window_clear_frames(text_.main.content.width, text_.main.content.height);
                     if (clear_waits_ > 0) return TextStep::Wait;
@@ -270,7 +272,7 @@ ScriptMap::TextStep ScriptMap::run_writer() {
                 [[fallthrough]];
             case TextStop::Wait85:
             case TextStop::Page86:
-                take_confirm();  // $8CA60B: was schon gedrückt war, zählt nicht
+                take_confirm();  // $8CA60B: ignore buttons already held
                 button_wait_ = s;
                 return wait_for_button();
         }

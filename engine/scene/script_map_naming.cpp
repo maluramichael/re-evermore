@@ -1,10 +1,10 @@
-// Namenseingabe aus einem Skript (NAME_INPUT $7F, Handler $8CE57B): "What's his name?" im Dorf. Das Spiel schaltet das
-// Bild ab, baut das Menübild ($8CBB0A) und die Fenster der Namenseingabe ($8D8000, wie beim Jungen im Titel,
-// scene/name_entry), blendet ein und läuft in der Eingabeschleife ($8D824F), bis der Name steht. Danach der Rückweg
-// wie aus dem Speichermenü ($8EE08B bis $8F87D4), Helligkeit 0 und Blende auf 15 ($0106, $0B83).
+// Name entry from a script (NAME_INPUT $7F, handler $8CE57B): "What's his name?" in the village. The game disables
+// the display, builds the menu backdrop ($8CBB0A) and name entry windows ($8D8000, as for the boy at the title,
+// scene/name_entry), fades in and runs the input loop ($8D824F) until the name is set. It returns as from the save
+// menu ($8EE08B through $8F87D4), with brightness 0 and fade set to 15 ($0106, $0B83).
 //
-// Nicht gegen das Orakel geprüft (die Aufnahme fehlt, docs/slice.md "Speicherpunkt und Hund"): Takt und Bild folgen
-// der Namenseingabe aus dem Lademenü (kSpritesAfterMenu), die Rückkehr der des Speichermenüs.
+// The oracle recording is missing (save point and dog section of docs/slice.md). Timing and visuals follow name
+// entry from the load menu (kSpritesAfterMenu), and the return follows the save menu.
 #include <algorithm>
 #include <string>
 
@@ -16,7 +16,7 @@
 namespace evermore {
 namespace {
 
-// Tabelle ab $8CE5FE: je Operand (0, 3) Adresse des Namenspuffers (Wort) und Bank (Byte).
+// Table at $8CE5FE: name buffer address (word) and bank (byte) per operand (0, 3).
 constexpr std::uint32_t kBufferTable = 0x8CE5FE;
 constexpr std::size_t kNameBytes = script::kDogName - script::kBoyName;
 
@@ -27,7 +27,7 @@ void ScriptMap::open_name_input(std::uint16_t operand) {
         return vm_.fail("$7F: Namenseingabe ohne Menübild oder mit Operand " + std::to_string(operand));
     const std::uint16_t buffer = rom_snes_u16(rom_, kBufferTable + operand);
     const std::uint8_t* at = vm_.mem.data() + buffer;
-    // $8CE5B8: der Hundename beginnt mit der Vorgabe $C5:0712 (leer).
+    // $8CE5B8: the dog's name starts with the default at $C5:0712 (empty).
     if (buffer == script::kDogName) std::fill_n(vm_.mem.data() + buffer, kNameBytes, std::uint8_t{0});
     const std::vector<std::uint8_t> name(at, std::find(at, at + kNameBytes, std::uint8_t{0}));
     const auto who = buffer == script::kDogName ? NameEntryScene::Who::Dog : NameEntryScene::Who::Boy;
@@ -38,7 +38,7 @@ void ScriptMap::open_name_input(std::uint16_t operand) {
 }
 
 void ScriptMap::name_input_frame() {
-    // NOLINTBEGIN(bugprone-unchecked-optional-access): nur mit naming_ gerufen.
+    // NOLINTBEGIN(bugprone-unchecked-optional-access): only called with naming_ set.
     NameEntryScene& scene = *naming_;
     scene.step(buttons_);
     shown_ = scene.state();
@@ -47,7 +47,7 @@ void ScriptMap::name_input_frame() {
     std::uint8_t* at = vm_.mem.data() + naming_buffer_;
     std::fill_n(at, kNameBytes, std::uint8_t{0});
     std::copy_n(scene.name().begin(), std::min(scene.name().size(), kNameBytes - 1), at);
-    // $8EE08B bis $8F87D4 wie nach dem Speichermenü: Karte, Fenstersystem und HUD neu.
+    // $8EE08B through $8F87D4 as after the save menu: rebuild map, window system and HUD.
     out_.return_from_menu(*field_, scene.state(), vm_.r16(script::kWindowStyleOption));
     out_.queue_colors(
         {ObjColorUpload{ObjPaletteSnes::kFirstColor, {colors_before_page_.begin(), colors_before_page_.end()}}});

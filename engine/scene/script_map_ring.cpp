@@ -1,7 +1,7 @@
-// Ringmenü auf der Karte (scene/script_map.h): solange ein Ring oder eine seiner Seiten offen ist, läuft die
-// Hauptschleife $8EE3EF nicht. Je Videobild: ein Schritt des Rings oder der Zielwahl, Kamera und Streaming ($90987B),
-// Ring bzw. Pfeil, HUD-Figur und Figuren ($8EAE85). Zähler $0B19, Zufall, Skripte, Figurenzüge, Kachelanimation,
-// Farbzyklen und HUD-Kästen stehen; die Musik läuft weiter. Eine Seite ersetzt das Bild ganz (scene/field_page).
+// Ring menu on the map (scene/script_map.h): an open ring or page pauses the main loop $8EE3EF. Each video frame
+// advances the ring or target selection, updates the camera and streams tiles ($90987B), then draws the ring or
+// arrow, the HUD figure and actors ($8EAE85). Counter $0B19, RNG, scripts, actor updates, tile animation, color
+// cycles and HUD boxes are paused while music continues. A page replaces the entire frame (scene/field_page).
 #include "core/format.h"
 #include "scene/formula.h"
 #include "scene/hud.h"
@@ -10,14 +10,14 @@
 #include "text/dialogue.h"
 
 namespace evermore {
-// field_ ab load_map gesetzt; ring_ nur auf einer Karte mit Spielerfigur, und nur sie fordert den Ring an.
+// field_ is set by load_map. ring_ is present only on a map with a player character, which alone requests the ring.
 // NOLINTBEGIN(bugprone-unchecked-optional-access)
 bool ScriptMap::ring_pass() {
     if (!ring_) return false;
     if (page_) return page_frame();
     if (ring_window_closing_) {
-        // $8EA3BA wartet nach den Farben ein Bild und schließt dann das Titelfenster, $8CC920 baut eine angehaltene
-        // Meldung wieder auf. Danach folgt ein Durchlauf ($8EE514): eine zweite Anforderung kommt erst danach dran.
+        // $8EA3BA waits one frame after restoring the colors, then closes the title window. $8CC920 restores a
+        // paused message. A pass follows ($8EE514) before a second request can be handled.
         ring_window_closing_ = false;
         out_.text().close(text_.main.content, placement(text_.main));
         script::resume_messages(vm_, *this);
@@ -38,7 +38,7 @@ bool ScriptMap::ring_pass() {
     }
     const std::optional<menu::RingOwner> owner = FieldRing::take_request(vm_.mem);
     if (!owner) return false;
-    // Eine laufende Meldung geht vorher zu, dafür wartet das Original ein Bild ($8CC906 -> $8CB1AC).
+    // Close any visible message first. The original waits one frame for this ($8CC906 -> $8CB1AC).
     if (vm_.r16(script::kMessageTimer) & 0x7FFF)
         ring_after_message_ = owner;
     else
@@ -54,9 +54,10 @@ void ScriptMap::open_ring(menu::RingOwner owner) {
 }
 
 void ScriptMap::ring_frame(const menu::RingStep& step) {
-    if (step.sound != 0) play_sound(step.sound);  // $8C8662, Kommando $04
+    if (step.sound != 0) play_sound(step.sound);  // $8C8662, command $04
     if (step.outcome == menu::RingOutcome::Page) {
-        // $8E92AE: eine Seite verlässt den Ring ohne Animation; Farben, Gegner und $143C bleiben bis zum Rückweg.
+        // $8E92AE: a page leaves the ring without animation. Colors, enemies and $143C stay as they are until the
+        // return.
         if (std::unique_ptr<Page> page = make_page(step.command)) {
             page_.emplace(std::move(page));
             return;
@@ -79,7 +80,7 @@ void ScriptMap::ring_frame(const menu::RingStep& step) {
         ring_->write_title(text_.main.content, font_, vm_.mem);
         sync_text_to_vm(text_.main);
     }
-    // Den Bildzähler $0100 führt die Engine nicht: das markierte Symbol blinkt nach der eigenen Bildnummer.
+    // The engine uses its own frame number for the blinking icon in place of frame counter $0100.
     std::vector<SpriteDraw> draws;
     if (step.drawn) draws = ring_out_.draws(*ring_, vm_.mem, step.cursor, static_cast<std::uint16_t>(frame_));
     standing_frame(draws, step.drawn);
@@ -96,7 +97,7 @@ void ScriptMap::standing_frame(evermore::span<const SpriteDraw> draws, bool comp
     view.bg1_x = field_->layer_x[0];
     view.bg1_y = field_->layer_y[0];
     out_.figures().compose(FieldActors::hud_draws(vm_.mem), FieldActors::actors(vm_.mem), view,
-                           Field::kAnimChangesPerTick, draws, {});  // ohne Geschosse
+                           Field::kAnimChangesPerTick, draws, {});  // Without projectiles
 }
 
 // $8E8CA7: the selection starts at the figure that opened the ring. Without a free effect slot the ring goes on.
@@ -127,7 +128,7 @@ void ScriptMap::start_formula_target(std::uint16_t formula) {
     start_target(use->target_mode, vm_.r16(FieldTarget::kLastTarget));
 }
 
-// $8E917A: statt Ring und Cursor steht der Zielpfeil, die Titelzeile nennt das Ziel.
+// $8E917A: the target arrow replaces the ring and cursor, and the title names the target.
 void ScriptMap::start_target(std::uint16_t mode, std::uint16_t first) {
     target_.emplace(rom_);
     out_.load_obj_palette(FieldTarget::kPaletteRow, FieldTarget::kPalette);
@@ -160,7 +161,7 @@ bool ScriptMap::page_frame() {
     if (step.sound != 0) play_sound(step.sound);
     if (step.apu_cmd != 0) {
         send_apu(step.apu_cmd, step.apu_param);
-        // Das Original schreibt $306000 sofort ins Batterie-RAM.
+        // The original writes $306000 to battery-backed RAM immediately.
         if (save_ram_) save_ram_->set_sound_option(sound_option_);
         if (save_ram_ && saved_) saved_(*save_ram_);
     }
@@ -176,7 +177,7 @@ bool ScriptMap::page_frame() {
     return false;
 }
 
-// $8CE79B, $8CE376: ausblenden, Menüseite, zurück auf die Karte; der Befehl wartet, bis die Seite verlassen ist.
+// $8CE79B, $8CE376: fade out, show a menu page and return to the map. The command waits for the page to close.
 void ScriptMap::open_script_page(std::unique_ptr<Page> page) {
     if (!ring_ || !page_out_) return vm_.fail("Menüseite eines Skripts ohne Menübild");
     page_.emplace(std::move(page));
@@ -191,7 +192,7 @@ void ScriptMap::script_page_frame() {
     continue_pass();
 }
 
-// $8EE08B bis $8F87D4: Karte, Fenstersystem und HUD neu, der Ring ist verlassen, anstehende Meldungen sind verworfen.
+// $8EE08B through $8F87D4: rebuild map, window system and HUD, leave the ring and discard pending messages.
 void ScriptMap::leave_page() {
     if (!script_page_) ring_->leave(vm_.mem);
     out_.return_from_menu(*field_, page_out_->ppu(), vm_.r16(script::kWindowStyleOption));
