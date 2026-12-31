@@ -154,13 +154,6 @@ protected:
     void load_map(int map, FieldCarry carry, span<const std::uint8_t> vram_before);
     void compose();
 
-    // Kollisionsraster vor dem Laden der Karte (das neue Spiel stellt Junge und Hund auf das der Karte davor).
-    struct GridBefore {
-        std::vector<std::uint16_t> cells;
-        std::vector<Stamp> stamps;
-        int width = 0, height = 0, base = 0;
-    };
-
     Bytes rom_;
     script::Vm vm_;
     ActorEngine actors_;
