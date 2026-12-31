@@ -7,12 +7,19 @@
 #include "core/utf8.h"
 #include "re/file.h"
 #include "re/ini.h"
+#include "re/user_dir.h"
 
 namespace evermore {
 
+inline std::filesystem::path settings_file(const std::filesystem::path& file) {
+    const std::string folder = file.parent_path().u8string();
+    const std::string name = file.filename().u8string();
+    return std::filesystem::u8path(re::data_file("re-evermore", folder, name));
+}
+
 inline re::IniFile load_settings(const std::filesystem::path& file) {
     re::IniFile ini(true);
-    ini.load(narrow(file.wstring()));
+    ini.load(narrow(settings_file(file).wstring()));
     return ini;
 }
 
@@ -24,10 +31,14 @@ inline std::string read_setting(const std::filesystem::path& file, const char* s
 // Changes one line and keeps the rest. false: not written. A file that is there but cannot be read is left alone.
 inline bool write_setting(const std::filesystem::path& file, const char* section, const char* key,
                           const std::string& value) {
-    const std::string path = narrow(file.wstring());
+    const std::string path = narrow(settings_file(file).wstring());
     re::IniFile ini(true);
     if (!ini.load(path) && re::file_exists(path)) return false;
-    return ini.set(section, key, value) && ini.save(path);
+    if (!ini.set(section, key, value)) return false;
+    if (ini.save(path)) return true;
+    const std::string fallback =
+        re::data_dir("re-evermore", file.parent_path().u8string()) + "/" + file.filename().u8string();
+    return fallback != path && ini.save(fallback);
 }
 
 }  // namespace evermore

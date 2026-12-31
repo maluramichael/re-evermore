@@ -32,6 +32,7 @@
 #include "re/launcher/command.h"
 #include "re/launcher/standard.h"
 #include "re/menu.h"
+#include "re/user_dir.h"
 
 using namespace evermore;
 using namespace re::launcher;
@@ -440,6 +441,14 @@ EVERMORE_TEST(launcher_refuses_a_missing_or_wrong_rom) {
     std::ofstream(rig.dir / "junk.sfc", std::ios::binary) << std::string(1024, 'x');
     rig.launcher.set("game_dir", narrow((rig.dir / "junk.sfc").wstring()));
     check(!rig.launcher.folder_state().ok, "an unknown file blocks Play: " + rig.launcher.folder_state().text);
+}
+
+EVERMORE_TEST(report_start_failure) {
+    const Info game = launcher::info();
+    check(game.log_file == "evermore.log", "launcher names the game log");
+    const std::string folder = evermore::test::exe_dir();
+    check(re::data_file(game.id, folder, game.log_file) == join_path(folder, "evermore.log"),
+          "launcher resolves the log beside a writable program folder");
 }
 
 EVERMORE_TEST(launcher_theme_is_readable) {

@@ -166,7 +166,9 @@ std::string word_for_number(const std::string& id, const std::string& value) {
 }  // namespace
 
 Info info() {
-    return {"re-evermore", "Secret of Evermore", EVERMORE_VERSION, "EVERMORE", {"evermore", "re-evermore"}};
+    Info i{"re-evermore", "Secret of Evermore", EVERMORE_VERSION, "EVERMORE", {"evermore", "re-evermore"}};
+    i.log_file = "evermore.log";
+    return i;
 }
 
 ui::Theme theme() {
@@ -205,7 +207,7 @@ void Launcher::declare() {
     IniSpec own{"own", "launcher.ini"};
     IniSpec engine{"game", "evermore.ini"};
     own.ansi = engine.ansi = true;  // the engine reads both with the functions of Windows
-    own.beside_only = engine.beside_only = true;
+    own.beside_only = engine.beside_only = false;
     add_ini(own);  // first: the one -ini names
     add_ini(engine);
 

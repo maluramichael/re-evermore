@@ -28,6 +28,7 @@
 #include "platform/window.h"
 #include "re/file.h"
 #include "re/mem_limit.h"
+#include "re/user_dir.h"
 #include "rom/rom_check.h"
 #include "text/language.h"
 #include "world/room.h"
@@ -138,7 +139,9 @@ game::SessionOptions session_options(const Options& o, std::vector<std::uint8_t>
     // -lang, sonst die im Menü gewählte Sprache (evermore.ini [game] language), nur im Fenster.
     s.language = o.lang;
     if (s.language.empty() && !background_mode()) {
-        s.language = read_setting(exe_file(L"evermore.ini"), "game", "language");
+        const std::wstring ini =
+            widen(re::data_file("re-evermore", narrow(program_folder().wstring()), "evermore.ini"));
+        s.language = read_setting(ini, "game", "language");
     }
     // Standard: Film überspringen; unbeaufsichtigte Läufe spielen wie das Original (Tests, Galerie). Aufnahmen zählen
     // Bilder des Ablaufs und überspringen nie, auch nicht mit -skipintro on (der Launcher gibt es mit).
@@ -172,7 +175,7 @@ void log_end(int exit_code) {
 
 // Fenster auf, spielen (ohne ROM nur das leere Fenster) und den Anzeigemodus merken.
 int play(const Options& o, game::Session* session) {
-    const std::wstring ini = exe_file(L"evermore.ini");
+    const std::wstring ini = widen(re::data_file("re-evermore", narrow(program_folder().wstring()), "evermore.ini"));
     const DisplayMode mode = o.mode.value_or(saved_display_mode(ini).value_or(DisplayMode::Window));
     WindowOptions wo;
     wo.border = o.border;
@@ -200,7 +203,9 @@ int play(const Options& o, game::Session* session) {
 // Ohne -rom die ROM, die der Launcher gewählt hat (launcher.ini neben der Exe, [launcher] rom): ein Doppelklick auf
 // evermore.exe zeigt sonst nur ein schwarzes Fenster.
 std::wstring rom_from_launcher_ini() {
-    return widen(read_setting(exe_file(L"launcher.ini"), "launcher", "rom"));
+    const std::string app_dir = narrow(program_folder().wstring());
+    const std::wstring ini = widen(re::data_file("re-evermore", app_dir, "launcher.ini"));
+    return widen(read_setting(ini, "launcher", "rom"));
 }
 
 // Ohne -rom und ohne launcher.ini: die erste ROM-Datei (.sfc, .smc) im Ordner der Exe, in Namensreihenfolge. So startet
@@ -267,7 +272,7 @@ int main() {  // die Kommandozeile liest command_line_args
     const auto args = command_line_args();
     const Options o = args ? parse_options(*args) : Options{};
     if (o.background) set_background_mode(true);
-    re::log_open(narrow(exe_file(L"evermore.log")));
+    re::log_open(re::data_dir("re-evermore", narrow(program_folder().wstring())) + "/evermore.log");
     log_line("re-evermore " EVERMORE_VERSION);
     log_line("System: " + system_name());
     log_step("command line");

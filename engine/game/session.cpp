@@ -17,6 +17,7 @@
 #include "game/headless.h"
 #include "game/menu_ui.h"
 #include "re/menu_standard.h"
+#include "re/user_dir.h"
 #include "save/sram.h"
 
 namespace evermore::game {
@@ -43,7 +44,8 @@ void log_headless(const char* what, const Game& game, std::size_t ticks, int log
 KeyMap key_map(const std::filesystem::path& exe_dir) {
     if (background_mode()) return KeyMap::defaults();
     std::vector<std::string> errors;
-    KeyMap m = load_key_map((exe_dir / "evermore.ini").wstring(), errors);
+    KeyMap m = load_key_map(
+        std::filesystem::u8path(re::data_file("re-evermore", exe_dir.u8string(), "evermore.ini")).wstring(), errors);
     for (const std::string& e : errors) log_line("evermore.ini: " + e);
     return m;
 }
@@ -54,7 +56,8 @@ Volumes start_volumes(const SessionOptions& o) {
     if (!background_mode()) {
         // The rows of the tab Sound, so the start and the menu read a value the same way.
         re::menu::Menu rows(re::menu::volume_entries("sound", {"master", "music", "sfx"}), {});
-        rows.load(debug::ini_store((o.exe_dir / L"evermore.ini").wstring()));
+        rows.load(debug::ini_store(
+            std::filesystem::u8path(re::data_file("re-evermore", o.exe_dir.u8string(), "evermore.ini")).wstring()));
         stored = {rows.value("master_volume"), rows.value("music_volume"), rows.value("sfx_volume")};
     }
     return o.volumes.over(stored);
@@ -121,11 +124,16 @@ std::unique_ptr<Session> Session::create(SessionOptions o, std::string& error) {
         // Ohne -sram bekommt nur ein gewöhnlicher Start die eigene Datei: Testläufe mit vorgegebenen Tasten oder
         // Sprüngen spielen immer ohne Spielstand.
         s->save_file_ = o.sram;
-        if (s->save_file_.empty() && o.keys.empty() && o.load.empty() && o.start.empty() && !o.room && o.goto_frame < 0)
-            s->save_file_ = o.exe_dir / L"evermore.srm";
+        const bool default_save =
+            s->save_file_.empty() && o.keys.empty() && o.load.empty() && o.start.empty() && !o.room && o.goto_frame < 0;
+        if (default_save) {
+            s->save_file_ = std::filesystem::u8path(re::data_file("re-evermore", o.exe_dir.u8string(), "evermore.srm"));
+        }
         std::error_code ec;
         const bool stored = !o.sram.empty() || std::filesystem::exists(s->save_file_, ec);
         const Sram sram = stored ? load_sram(s->save_file_) : Sram{};
+        if (default_save && !re::dir_writable(s->save_file_.parent_path().u8string()))
+            s->save_file_ = std::filesystem::u8path(re::data_dir("re-evermore", o.exe_dir.u8string())) / "evermore.srm";
         s->data_ = std::make_unique<GameData>(std::move(o.rom), sram);
         s->languages_ = languages_beside(s->data_->rom(), o.rom_file, o.language);
         select_text_language(s->languages_, o.language);

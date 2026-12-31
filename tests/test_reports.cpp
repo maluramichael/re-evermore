@@ -10,6 +10,7 @@
 #include <fstream>
 #include <sstream>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "check.h"
@@ -23,6 +24,7 @@
 #include "platform/settings_file.h"
 #include "program_run.h"
 #include "re/launcher/system.h"
+#include "re/user_dir.h"
 #include "rom/rom_check.h"
 #include "save/sram.h"
 #include "support.h"
@@ -56,6 +58,19 @@ std::size_t count(const std::string& text, const std::string& part) {
 }
 
 }  // namespace
+
+EVERMORE_TEST(report_folder_names_no_write_rights) {
+    const std::string program = "program folder";
+    const std::string user = re::user_dir("re-evermore");
+    for (const auto& choice : {std::pair<bool, std::string>{false, user}, {true, program}}) {
+        const std::string selected = re::choose_data_dir(program, user, choice.first);
+        check(selected == choice.second, choice.first ? "writable program folder stays in place"
+                                                      : "read-only program folder uses the user folder");
+        for (const char* name : {"evermore.ini", "launcher.ini", "evermore.srm", "evermore.log"})
+            check((std::filesystem::u8path(selected) / name).parent_path() == std::filesystem::u8path(selected),
+                  std::string(name) + " follows the selected data folder");
+    }
+}
 
 EVERMORE_TEST(report_other_edition) {
     const std::vector<std::uint8_t> data = made_up_rom(2048);

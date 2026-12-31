@@ -15,6 +15,7 @@
 #include "re/key_names.h"
 #include "re/menu_standard.h"
 #include "re/settings_keys.h"
+#include "re/user_dir.h"
 #include "scene/pad.h"
 
 namespace evermore::game {
