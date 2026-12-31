@@ -1,7 +1,7 @@
 #pragma once
-// SNES-Ausgabe der Namenseingabe: macht aus NameEntryState (scene/name_entry.h) Bild für Bild den PpuState, so wie
-// das Spiel VRAM, OAM, CGRAM und Register setzt. Alles, was nur der Byte-Gleichheit dient (Registerreste der
-// Multiplikation, Reihenfolge der NMI-Schreibzugriffe, Sprite-Plätze des Platzverwalters), steht hier.
+// SNES output for name entry: turns NameEntryState (scene/name_entry.h) into the PpuState frame by frame, as the game
+// sets VRAM, OAM, CGRAM, and registers. Details used only for byte equality (register leftovers from
+// multiplication, order of NMI writes, sprite slots from the allocator) are here.
 #include <cstdint>
 #include <vector>
 
@@ -12,19 +12,19 @@
 
 namespace evermore {
 
-// $8CBB0A: Menübild (Register, BG1-Hintergrund, Rahmenkacheln, Paletten); auch die Statusseiten des Ringmenüs.
+// $8CBB0A: menu screen (registers, BG1 background, frame tiles, palettes); also used by ring menu status pages.
 void menu_screen_setup(const NameEntryData& d, PpuState& ppu, PpuRegWriter& w);
-// Grundlage der Menübilder ($808CAD), gemeinsam mit dem Lademenü: Fenstersystem $8CAED7 (Kacheln $3FE/$3FF,
-// Textfarben, Fenstermuster) und Menübild $8CBB0A.
+// Base for menu screens ($808CAD), shared with the load menu: window system $8CAED7 (tiles $3FE/$3FF,
+// text colors, window pattern) and menu screen $8CBB0A.
 void menu_base_setup(const NameEntryData& d, PpuState& ppu, PpuRegWriter& w);
-// $8CBB0A: BG1 bis BG3 ungerollt (vofs $FFFF wegen der ersten Zeile).
+// $8CBB0A: BG1 through BG3 unscrolled (vofs $FFFF because of the first row).
 void menu_scroll(NmiShadows& sh);
 
 class NameEntrySnes {
 public:
     NameEntrySnes(const NameEntryData& data, const PpuState& start);
-    NameEntrySnes(NameEntryData&&, const PpuState&) = delete;  // hält eine Referenz auf die Daten
-    // Nach NameEntryState::step: das Bild, das daraus entsteht.
+    NameEntrySnes(NameEntryData&&, const PpuState&) = delete;  // holds a reference to the data
+    // After NameEntryState::step: the resulting frame.
     void render(const NameEntryState& st);
     const PpuState& ppu() const { return ppu_; }
 
@@ -42,7 +42,7 @@ private:
     int uploaded_revision_ = -1;
 };
 
-// Szene = Zustand + SNES-Ausgabe, für Tests und Abspielen gegen das Orakel.
+// Scene = state + SNES output, for tests and playback against the oracle.
 class NameEntryScene {
 public:
     using Who = NameEntryState::Who;
@@ -50,8 +50,8 @@ public:
     static constexpr int kSpritesAfter = NameEntryState::kSpritesAfter;
     static constexpr int kSpritesAfterMenu = NameEntryState::kSpritesAfterMenu;
 
-    // first_frame: Bild, in dem das Spiel die Namenseingabe aufbaut (nach dem Titel 2173). start: Bildzustand am
-    // Anfang dieses Bildes (Ende der vorigen Szene).
+    // first_frame: frame where the game sets up name entry (after title frame 2173). start: frame state at the
+    // beginning of that frame (end of the previous scene).
     NameEntryScene(const NameEntryData& data, const PpuState& start, int first_frame, Who who = Who::Boy,
                    From from = From::Title, const std::vector<std::uint8_t>& name = {})
         : state_(data, first_frame, who, from, name), snes_(data, start) {}

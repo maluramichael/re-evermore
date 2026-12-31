@@ -8,7 +8,7 @@
 namespace evermore {
 namespace {
 
-// ROM-Adressen der Namenseingabe (SNES-Adressen, HiROM).
+// ROM addresses for name entry (SNES addresses, HiROM).
 constexpr std::uint32_t kDefaultBoy = 0xC50711;
 constexpr std::uint32_t kDefaultDog = 0xC50712;
 constexpr std::uint32_t kBorderTiles = 0xC42534;  // 0x80 Byte
@@ -20,7 +20,7 @@ constexpr std::uint32_t kPalBg1 = 0xC435B4;
 constexpr std::uint32_t kPalObj = 0x90A8D2;
 constexpr std::uint32_t kGridCursor = 0xCD335A;  // Metasprite
 constexpr std::uint32_t kNameCursor = 0xCD3353;  // Metasprite
-// Sprite-Grafikblöcke: Tabellen $D9:0000 (8x8) und $EE:0000 (16x16), 3 Byte je Block; Bank des Blocks = Byte 2
+// Sprite graphics blocks: tables $D9:0000 (8x8) and $EE:0000 (16x16), 3 bytes per block; the block bank is byte 2.
 // & 0x7F + 0x52 bzw. + 0x5A.
 constexpr std::uint32_t kBlockTable8 = 0xD90000;
 constexpr std::uint32_t kBlockTable16 = 0xEE0000;
@@ -35,7 +35,7 @@ std::vector<SpriteChunk> metasprite(Bytes rom, std::uint32_t snes) {
         const std::size_t c = base + static_cast<std::size_t>(dataoff) + 5 * static_cast<std::size_t>(i);
         SpriteChunk ch;
         ch.flags = rom_u8(rom, c);
-        // die Versätze sind vorzeichenbehaftet, Vorzeichen erweitern ist gewollt.
+        // The offsets are signed; sign extension is intentional.
         // NOLINTBEGIN(bugprone-signed-char-misuse)
         ch.x = static_cast<std::int8_t>(rom_u8(rom, c + 1));
         ch.y = static_cast<std::int8_t>(rom_u8(rom, c + 2));
@@ -47,8 +47,8 @@ std::vector<SpriteChunk> metasprite(Bytes rom, std::uint32_t snes) {
 }
 
 // Sprite-Grafikblock (docs/sprites.md "Sprite graphics blocks", docs/compression.md "Zero-word sprite codec"):
-// 8x8 über $D90000 (Bank Byte2 & 0x7F + 0x52, 32 Byte), 16x16 über $EE0000 (+ 0x5A, 128 Byte); Bit 7 von Byte 2:
-// Nullwort-Codec, je Statusbyte 8 Wörter, gesetztes Bit = 0x0000, sonst zwei Bytes.
+// 8x8 via $D90000 (bank byte2 & 0x7F + 0x52, 32 bytes), 16x16 via $EE0000 (+ 0x5A, 128 bytes); bit 7 of byte 2:
+// zero-word codec, 8 words per status byte, set bit = 0x0000, otherwise two bytes.
 std::vector<std::uint8_t> sprite_block(Bytes rom, std::uint16_t block, bool big) {
     const std::size_t e = rom_offset(big ? kBlockTable16 : kBlockTable8) + 3u * block;
     const unsigned b2 = rom_u8(rom, e + 2);
@@ -138,7 +138,7 @@ NameEntryState::NameEntryState(const NameEntryData& data, int first_frame, Who w
 }
 
 void NameEntryState::create_cursors() {
-    // $8CBC0C: zwei Cursor-Objekte, dann zeichnet die Schleife im ersten Bild zweimal ($8CBC2A).
+    // $8CBC0C: two cursor objects, then the loop draws twice on the first frame ($8CBC2A).
     cursors_created_ = true;
     blink_ = 0;
     tick_blink();
@@ -169,7 +169,7 @@ void NameEntryState::handle(std::uint16_t act) {
     if (pressed(act, Pad::Left) || pressed(act, Pad::Right) || pressed(act, Pad::Up) || pressed(act, Pad::Down)) {
         move(act);
     } else if (pressed(act, Pad::B)) {
-        blink_ = 0;  // $908115 setzt die Blinkschleife zurück
+        blink_ = 0;  // $908115 resets the blink loop
         const std::uint8_t c = d_.chars[static_cast<std::size_t>(cursor_)];
         if (c == 0x7F) {
             sound_ = 0x3F;
@@ -190,14 +190,14 @@ void NameEntryState::handle(std::uint16_t act) {
     if (finish) {
         sound_ = 0x12;
         if (name_.empty())
-            flash_frame_ = frame_;  // $8D824F: leerer Name, blinken und weiter
+            flash_frame_ = frame_;  // $8D824F: empty name, blink, and continue
         else
             finish_frame_ = frame_;
     }
 }
 
 void NameEntryState::add_char(std::uint8_t c) {
-    // $8CBD6E: nur wenn die Glyphe noch passt (x + Breite < Zeilenbreite + Rand), dann $8CA761.
+    // $8CBD6E: only if the glyph still fits (x + width < line width + margin), then $8CA761.
     const int g = glyph_index(c);
     if (g < 0) return;
     TextWindow& w = name_win_;
@@ -214,9 +214,9 @@ void NameEntryState::add_char(std::uint8_t c) {
 }
 
 void NameEntryState::delete_char() {
-    // $8CBDA9: letztes Zeichen weg; ein Leerzeichen setzt nur die Schreibposition zurück. Sonst überschreibt das Spiel
-    // das Rechteck (Breite + 1) x (Höhe + 1) ab der neuen Position mit der Hintergrundkachel ($8CACE6), genau Glyphe
-    // und Schatten des letzten Zeichens: dessen Eintrag fällt weg, die Schreibposition geht an seinen Anfang.
+    // $8CBDA9: remove the last character; a space only resets the write position. Otherwise the game overwrites
+    // the rectangle (width + 1) x (height + 1) from the new position with the background tile ($8CACE6), exactly
+    // the glyph and shadow of the last character: its entry is removed and the write position moves to its start.
     if (name_.empty()) return;
     const std::uint8_t c = name_.back();
     name_.pop_back();
@@ -233,9 +233,9 @@ void NameEntryState::delete_char() {
 
 void NameEntryState::step_brightness(int f) {
     // Einblenden 1 pro Bild bis 15, Ausblenden vier Bilder nach dem Ende 1 pro Bild bis 1, im Bild danach
-    // Zwangsaustastung ($808C70: $8EE563 nach der Rückkehr aus $8D824F; Orakel: Helligkeit 1 in 2619, $8F ab 2620).
-    // Fertig ist die Szene ein Bild nach dem ersten schwarzen (auch 2621 ist im Orakel schwarz): so zeigt der Ablauf
-    // das schwarze Bild noch, bevor er wechselt, und es bleibt kein harter Schnitt.
+    // Forced blanking ($808C70: $8EE563 after returning from $8D824F; oracle: brightness 1 at 2619, $8F from 2620).
+    // The scene finishes one frame after the first black frame (2621 is also black in the oracle): this lets the flow
+    // show the black frame before switching, avoiding a hard cut.
     if (fade_in_ > 0 && fade_in_ <= 15) {
         brightness_ = fade_in_++;
         blank_ = false;
@@ -258,8 +258,8 @@ void NameEntryState::step(std::uint16_t buttons) {
         create_cursors();
         fade_in_ = 1;
     } else if (flash_frame_ >= 0) {
-        // $8CBF53, ein Schritt pro Bild ($8CBA02), dann $8D824F zurück in die Eingabe ($8CBBE4 legt die Cursor
-        // neu an, die Cursorposition bleibt).
+        // $8CBF53, one step per frame ($8CBA02), then $8D824F returns to input ($8CBBE4 places the cursor
+        // again; the cursor position stays the same).
         const int k = f - flash_frame_;
         if (k >= 1 && k <= kMenuFlashSteps) flash_step_ = k;
         if (k == kMenuFlashSteps + 1) {

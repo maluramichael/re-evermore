@@ -10,7 +10,7 @@ namespace {
 
 static_assert(kMosaicFlash.size() == kMenuFlashSteps, "Mosaik-Tabelle und Schrittzahl des Zustands");
 
-// Fenster der Namenseingabe ($8D8000): Lage, Größe in Kacheln, erste Textzeile.
+// Name entry window ($8D8000): position, size in tiles, first text line.
 struct WinDef {
     WindowPlacement at;
     int width, height, top;
@@ -23,11 +23,11 @@ constexpr WinDef kNameWin{{5, 2, 0x0E80, 0},
 constexpr WinDef kGridWin{{9, 2, 0x1100, 0}, 28, 8, 4};   // $7E:03A5, Raster 18 x 4
 constexpr WinDef kHelpWin{{19, 2, 0x1880, 0}, 28, 6, 4};  // $7E:0435
 
-// Sprite-Plätze im VRAM, wie der Platzverwalter des Spiels sie an dieser Stelle vergibt (am Abzug gemessen,
-// der Verwalter $7D51/$97B2 ist nicht nachgebaut): vier 8x8-Plätze ab Kachel 9, ein 16x16-Platz bei $104.
+// Sprite slots in VRAM as the game's allocator assigns them here (measured from a dump;
+// allocator $7D51/$97B2 is not implemented): four 8x8 slots from tile 9, one 16x16 slot at $104.
 constexpr int kGridSlot = 0x009;
 constexpr int kNameSlot = 0x104;
-constexpr std::uint16_t kSpriteAttr = 0x36;  // $9080D2 mit A = $36: Priorität 3, Palette 3
+constexpr std::uint16_t kSpriteAttr = 0x36;  // $9080D2 with A = $36: priority 3, palette 3
 constexpr std::size_t kObjChr = 0xC000;      // OBJ-Kacheln ab VRAM-Byte $C000 ($2101 = $03)
 
 TextWindow make_window(const WinDef& w) {
@@ -48,7 +48,7 @@ void menu_scroll(NmiShadows& sh) {
 }
 
 void menu_screen_setup(const NameEntryData& d, PpuState& ppu, PpuRegWriter& w) {
-    // $8CBB0A, Menübild: Mode 4, BG1 8bpp-Hintergrund, BG2 Text, Farbmathematik halbe Addition von BG2 auf BG1.
+    // $8CBB0A, menu screen: Mode 4, BG1 8bpp background, BG2 text, color math adds half of BG2 to BG1.
     PpuRegs& r = ppu.regs;
     auto& v = ppu.vram;
     constexpr unsigned kSeq[][2] = {{0x2100, 0x8F}, {0x2101, 0x03}, {0x2107, 0x00}, {0x2108, 0x08},
@@ -67,7 +67,7 @@ void menu_base_setup(const NameEntryData& d, PpuState& ppu, PpuRegWriter& w) {
     PpuRegs& r = ppu.regs;
     auto& v = ppu.vram;
     // $8CAED7, Fenstersystem: Kachel $3FF leer, $3FE voll (feste DMA aus $8C:AFD9 / $8C:AFDB), Textfarben,
-    // Fenstermuster 0 ($0B17 = 0), Tilemap-Spiegel mit $0FFF gefüllt ($8CB3B2 über die Mode-7-Multiplikation).
+    // Window pattern 0 ($0B17 = 0), tilemap mirror filled with $0FFF ($8CB3B2 via Mode 7 multiplication).
     std::fill(v.begin() + 0x3FF0, v.begin() + 0x4000, std::uint8_t{0});
     std::fill(v.begin() + 0x3FE0, v.begin() + 0x3FF0, std::uint8_t{0xFF});
     put_palette(ppu.cgram, 0, d.window_base.pal_text);
@@ -82,12 +82,12 @@ NameEntrySnes::NameEntrySnes(const NameEntryData& data, const PpuState& start)
     : d_(data), ppu_(start), sh_(NmiShadows::from(start.regs)) {}
 
 void NameEntrySnes::setup(const NameEntryState& st) {
-    // Aus dem Titel zuerst die Grundlage; aus dem Lademenü steht sie schon (auch dessen Textpalette bleibt).
+    // From the title, set up the base first; from the load menu it is already set (its text palette also remains).
     if (st.from() == NameEntryState::From::Title) menu_base_setup(d_, ppu_, writer_);
     if (st.from() == NameEntryState::From::Field) menu_screen_setup(d_, ppu_, writer_);  // $8CBB0A
     menu_scroll(sh_);
-    // $8D8000: Rahmen in den Spiegel, vier Fenster, Texte und Raster. Das Spiel zeichnet über mehrere Bilder (so
-    // lange rechnet die CPU, alles in der Zwangsaustastung); hier entsteht der Endstand in einem Bild.
+    // $8D8000: frame into the mirror, four windows, text, and grid. The game draws across multiple frames (so
+    // while the CPU is busy, all during forced blanking); here the final state is produced in one frame.
     fill_multiply(ppu_.regs, writer_, kMirrorFill);
     TilemapMirror mirror;
     mirror.fill();
@@ -109,7 +109,7 @@ void NameEntrySnes::setup(const NameEntryState& st) {
 }
 
 void NameEntrySnes::load_cursor_graphics() {
-    // $8CBC0C: Sprite-Palette ($90CFDB, A = $A8D0, X = 6), Grafik der Cursor in die Sprite-Plätze.
+    // $8CBC0C: sprite palette ($90CFDB, A = $A8D0, X = 6), cursor graphics into the sprite slots.
     put_palette(ppu_.cgram, 0xB1, d_.pal_obj);
     for (std::size_t i = 0; i < d_.grid_blocks.size(); ++i)
         put_vram(ppu_.vram, kObjChr + 32 * (kGridSlot + i), d_.grid_blocks[i]);
@@ -122,7 +122,7 @@ void NameEntrySnes::load_cursor_graphics() {
 
 void NameEntrySnes::emit(const std::vector<SpriteChunk>& ms, int x, int y, int& slot_index) {
     // sprite_compose $809032: je Teil ein OAM-Eintrag, X/Y = Teil + Position, Attribut = (flags & $CE) + Basis,
-    // Bit 8 der Kachelnummer in Attribut-Bit 0, Größe (16x16) und X-Bit 8 in die Zusatztabelle.
+    // Tile number bit 8 into attribute bit 0, size (16x16) and X bit 8 into the extra table.
     for (std::size_t k = 0; k < ms.size(); ++k) {
         const SpriteChunk& c = ms[k];
         const bool big = c.flags & 1;
@@ -135,13 +135,13 @@ void NameEntrySnes::emit(const std::vector<SpriteChunk>& ms, int x, int y, int& 
         o[4 * i + 2] = static_cast<std::uint8_t>(slot);
         o[4 * i + 3] = static_cast<std::uint8_t>(((c.flags & 0xCE) + kSpriteAttr) | (slot >> 8));
         const int byte = 0x200 + i / 4, shift = 2 * (i % 4);
-        if (i % 4 == 0) o[byte] = 0;  // die Gruppe wird neu aufgebaut
+        if (i % 4 == 0) o[byte] = 0;  // rebuild the group
         o[byte] = static_cast<std::uint8_t>(o[byte] | ((sx >> 8) & 1) << shift | (big ? 2 : 0) << shift);
     }
 }
 
 void NameEntrySnes::compose_cursors(const NameEntryState& st) {
-    // OAM-Schatten: nach jeder Übertragung mit $E0 gefüllt, dann die Cursor ($8CBE20, $8CBDF5, $8096BA).
+    // OAM shadow: filled with $E0 after every transfer, then the cursors ($8CBE20, $8CBDF5, $8096BA).
     std::fill(ppu_.oam.begin(), ppu_.oam.begin() + 512, std::uint8_t{0xE0});
     if (!st.cursors_visible()) return;
     int n = 0;
