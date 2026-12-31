@@ -10,9 +10,9 @@
 
 namespace evermore {
 
-// Was eine Szene mit Karte der nächsten außer dem Spielzustand hinterlässt: die Karte, wie sie steht, die SNES-Ausgabe
-// samt ihren Resten und Warteschlangen, die Textanzeige und das zuletzt gezeigte Bild. Das Original räumt beim
-// Szenenwechsel nichts auf (ein im letzten Durchlauf geschlossenes Fenster ist erst nach dem nächsten NMI weg).
+// In addition to game state, a map scene passes on the current map, SNES output with leftovers and queues,
+// text rendering, and the last picture shown. The original leaves these intact across scene changes. A
+// window closed in the last pass disappears only after the next NMI.
 struct MapHandover {
     Field field;
     MapSnes out;
