@@ -14,6 +14,8 @@
 // The tar skull ($8FD6BF) comes from the bug mazes instead: EVERMORE_BUGMUCK, else <rom folder>/../fight/bugmuck, with
 // the commands of docs/slice/kaefernest.md. There the slots of the segments ($58AF, sprite/segments.h) and the sprites
 // on screen are compared as well, and the picture where the recording has one (shot_<frame>.rgb).
+// From there comes the cast of Flash too (run-flash): the keys of the ring frame by frame, then the cast with the slots
+// of the effect scripts and the colors.
 // EVERMORE_ATTACKS_SHOTS=<folder> saves the engine's picture of every pass.
 #include <algorithm>
 #include <array>
@@ -52,13 +54,16 @@ namespace {
 constexpr int kJungle = 56, kEntry = 27340;
 constexpr int kTarPits = 103, kTarPitsEntry = 65649;
 constexpr std::uint16_t kBoy = script::kBoyEntity, kDog = script::kDogEntity;
+constexpr int kFlashEntry = 68901;
 constexpr std::uint16_t kPlant = 0x41C7, kFlyerA = 0x40AB, kFlyerB = 0x3E73, kTarSkull = 0x3DE5;
+constexpr std::uint16_t kFlashedSkull = 0x41C7;
 constexpr std::size_t kChain = 0x3DDF, kNext = 0x5E, kHp = 0x2A, kState = 0x78, kFigureBytes = 0x8E;
 // +$84: Sortierschlüssel der Anzeigeliste ($8FC708), gehört der Ausgabe (docs/plan.md, S10).
 constexpr std::size_t kSortKey = 0x84;
 constexpr std::uint16_t kAttacking = 7;  // +$78
 // Erfahrung ($0A49, 32 Bit) und Geld ($0AC6).
 constexpr std::array<std::size_t, 3> kRewards = {0x0A49, 0x0A4B, 0x0AC6};
+constexpr std::size_t kEffectSlots = 0x3364, kEffectSlotsEnd = 0x3914;  // both lists of scene/effect_script
 
 // Where a recording lies and the state it starts from.
 struct Source {
@@ -66,6 +71,10 @@ struct Source {
     int map, entry;
     bool own_state;  // the recording has the state of the entry frame, else it is the one of the checkpoint
     std::vector<test::FightFrames::Range> extra;  // DTH_EXTRA, compared word by word too
+    // The tiles of a sprite lie in the slot that was not used for the longest time. With a ring in the recording that
+    // depends on the entry the ring stood on before the checkpoint, which the engine cannot know: then the numbers of
+    // the tiles are left out, the pictures show that the right ones are in the slots.
+    bool same_tile_slots = true;
 };
 
 struct Attacker {
@@ -101,6 +110,15 @@ Source tar_pits(const std::string& rom_dir) {
             kTarPitsEntry,
             false,
             {{segments::kSlotFirst, segments::kSlotEnd - 1u}, {segments::kSlotEnd, 0x6186}}};
+}
+
+Source flash(const std::string& rom_dir) {
+    Source from = tar_pits(rom_dir);
+    from.recording = from.recording.parent_path() / "run-flash";
+    from.checkpoint = from.checkpoint.parent_path() / "194-flash-before";
+    from.entry = kFlashEntry;
+    from.same_tile_slots = false;
+    return from;
 }
 
 std::vector<std::uint16_t> chain(Bytes wram) {
@@ -149,6 +167,8 @@ public:
                          peek_u16(*want, e + f));
         for (std::size_t slot = effect_list::kFirst; slot < effect_list::kEnd; slot += effect_list::kSize)
             note("Geschossplatz belegt", run, peek_u16(got, slot + 0x10), peek_u16(*want, slot + 0x10));
+        for (std::size_t at = kEffectSlots; at < kEffectSlotsEnd; at += 2)
+            note(evermore::format("effect script ${:04X}", at), run, peek_u16(got, at), peek_u16(*want, at));
         for (const std::size_t at : kRewards)
             note(evermore::format("${:04X}", at), run, peek_u16(got, at), peek_u16(*want, at));
         if (!from_.extra.empty())
@@ -162,6 +182,16 @@ public:
             save_png(render(run.stage().ppu()),
                      (std::filesystem::path(folder) / evermore::format("{}.png", run.frame())).wstring());
         events(*want);
+    }
+    // The colors in a frame of the pass. In a pass that took the original two frames, the second one already has the
+    // colors of the next pass.
+    void add_colors(const test::ProbeRun& run, const test::Recording& rec) {
+        unsigned fewest = 256;
+        for (int frame = rec.first.at(run.tick()); frame <= run.frame(); ++frame) {
+            const auto it = rec.cgram.find(frame);
+            if (it != rec.cgram.end()) fewest = std::min(fewest, colors_that_differ(run.stage().ppu(), it->second));
+        }
+        note("colors that differ", run, fewest, 0);
     }
     // Angriffe und Treffer, wie sie im Mitschnitt stehen.
     void events(const std::vector<std::uint8_t>& want) {
@@ -207,6 +237,24 @@ public:
     }
 
 private:
+    static void copy_tiles(const PpuState& from, PpuState& to) {
+        for (std::size_t at = 0; at < 4 * 128; at += 4) {
+            to.oam[at + 2] = from.oam[at + 2];
+            to.oam[at + 3] = static_cast<std::uint8_t>((to.oam[at + 3] & 0xFE) | (from.oam[at + 3] & 1));
+        }
+    }
+    // Colors of the map and of the palettes that a sprite on screen uses. A ring loads the others back from a buffer
+    // of the original that the engine does not have (scene/ring_snes.h).
+    static unsigned colors_that_differ(const PpuState& got, const std::array<std::uint16_t, 256>& want) {
+        constexpr std::size_t kObj = 128, kHidden = 0xE0;
+        std::array<bool, 8> used{};
+        for (std::size_t at = 0; at < 4 * 128; at += 4)
+            if (got.oam[at + 1] != kHidden) used[(got.oam[at + 3] >> 1) & 7] = true;
+        unsigned differ = 0;
+        for (std::size_t i = 0; i < want.size(); ++i)
+            if (i < kObj || used[(i - kObj) / 16]) differ += got.cgram[i] != want[i];
+        return differ;
+    }
     // At the end of the pass, or one frame later where the original did not finish in time (when the boy gets a level).
     unsigned sprites_that_differ(const test::ProbeRun& run) const {
         unsigned fewest = 128;
@@ -215,6 +263,7 @@ private:
             if (it == sprites_.end()) continue;
             PpuState want = run.stage().ppu();
             std::copy(it->second.begin(), it->second.end(), want.oam.begin());
+            if (!from_.same_tile_slots) copy_tiles(run.stage().ppu(), want);
             fewest = std::min(fewest, static_cast<unsigned>(test::oam_differs(run.stage().ppu(), want)));
         }
         return fewest;
@@ -278,13 +327,24 @@ void run_case(const std::string& rom_dir, const Case& c, const Source& from) {
     std::vector<int> sounds;
     std::size_t heard = run.stage().sounds().size();
     const std::uint16_t end = rec.tick_of.rbegin()->second;
+    int ring_frame = 0;  // the frame of the original while the ring is open: the pass counter stands still there
     // Der letzte Durchlauf des Mitschnitts kann unvollständig sein.
     while (run.tick() + 1 < end) {
-        run.step(run.keys());
+        const std::uint16_t before = run.tick();
+        const bool in_ring = run.stage().script_map()->in_ring();
+        if (!in_ring) ring_frame = 0;
+        if (in_ring && ring_frame == 0) ring_frame = rec.first.at(before);
+        run.step(in_ring ? rec.trace.held[++ring_frame] : run.keys());
         const evermore::span<const SoundCommand> all = run.stage().sounds();
         for (; heard < all.size(); ++heard)
             if (all[heard].cmd == 0x04) sounds.push_back(all[heard].p0);
+        if (in_ring && run.tick() == before) {
+            if (rec.trace.row(ring_frame) == nullptr) return check(false, c.name + ": the ring never closes");
+            continue;
+        }
+        if (run.stage().script_map()->in_ring()) continue;  // the original goes on in this pass when the ring is closed
         compare.add(run);
+        compare.add_colors(run, rec);
         if (!run.stage().report().halt.empty()) break;
     }
     check(run.stage().report().halt.empty(), "keine Skript-VM hält an: " + run.stage().report().halt);
@@ -334,6 +394,12 @@ EVERMORE_TEST(attacks_turn_to_eight_directions) {
 // The whole fight with the tar skull of docs/slice/kaefernest.md, from the frame it comes into view to its death.
 EVERMORE_TEST_DATA(attacks_of_tar_skull_match_recording) {
     run_case(rom_dir, {"tar skull", {}, 1534, {{"tar skull", {kTarSkull}, 4}}, 13}, tar_pits(rom_dir));
+}
+
+// Flash on a tar skull (docs/slice/ringmenue.md, "Casting a formula"): the ring, the target, the ball, the damage and
+// the flicker.
+EVERMORE_TEST_DATA(attacks_flash_cast_matches_recording) {
+    run_case(rom_dir, {"Flash", {}, 402, {{"tar skull", {kFlashedSkull}, 0}}, 1}, flash(rom_dir));
 }
 
 namespace {

@@ -7,9 +7,11 @@
 #include "menu/ring_lists.h"
 #include "scene/charge_glow.h"
 #include "scene/color_cycles.h"
+#include "scene/effect_ball.h"
 #include "scene/field_ring.h"
 #include "scene/fight.h"
 #include "scene/figure_ram.h"
+#include "scene/formula.h"
 #include "scene/numbers.h"
 #include "scene/party.h"
 #include "script/ops.h"
@@ -30,6 +32,9 @@ constexpr SlotRange kItemSlots = {0x3364, 0x40, 0x3564}, kSpellSlots = {0x3564, 
 constexpr std::uint16_t kFront = 0x06, kBack = 0x09, kAttributes = 0x0C, kScript = 0x12, kCursor = 0x14, kWait = 0x16;
 constexpr std::uint16_t kCount = 0x24, kAnimation = 0x26, kCaster = 0x28, kAmount = 0x2A, kListAt = 0x2C, kList = 0x2E;
 constexpr std::uint16_t kListEnd = 0x40;
+// Only in the longer slots: passes until a ball gives up, and where the script goes on then.
+constexpr std::uint16_t kBallTime = 0x54, kBallLost = 0x56, kNoTime = 0xFFFF;
+constexpr std::uint8_t kInFront = 0x30;
 constexpr std::uint16_t kAnimationDone = 0x0002;
 
 constexpr std::uint32_t kScriptBank = 0x910000, kScripts = 0x9180A6, kPaletteBank = 0x900000, kSoundTable = 0x8C8700;
@@ -54,10 +59,11 @@ constexpr std::uint16_t kAngleMask = 0x01FE;
 constexpr std::uint8_t kParticleAttributes = 0x34;  // priority 3, sprite row 2
 constexpr int kMostParticles = 128;                 // as many as the screen has sprites
 
-// An effect stands at its target: of what an animation can ask for, only sounds and random numbers are left.
+// An effect stands at its target or flies there: of what an animation can ask for, sounds, random numbers and the
+// flight are left.
 class EffectAnimation : public AnimHost {
 public:
-    EffectAnimation(Vm& vm, EffectScriptTick& out) : vm_(vm), out_(out) {}
+    EffectAnimation(Vm& vm, const SpriteRom& rom, EffectScriptTick& out) : vm_(vm), rom_(rom), out_(out) {}
     void step(ActorBlock& /*block*/, std::int8_t /*operand*/) override { out_.unsupported = "an effect that moves"; }
     void stop(ActorBlock& /*block*/) override { out_.unsupported = "an effect that stops"; }
     std::uint16_t random(bool carry) override { return vm_.rand(carry); }
@@ -65,9 +71,20 @@ public:
         out_.sounds.push_back(command);
         return true;
     }
+    bool fly(ActorBlock& slot) override {
+        steer_ball(vm_, rom_, slot, vm_.r16(slot.word(kListAt)));
+        SpriteDraw d;
+        d.x = u16((ball_x(slot) - FieldActors::camera_x(vm_.mem)) & 0xFFFE);
+        d.y = u16((ball_y(slot) - FieldActors::camera_y(vm_.mem)) & 0xFFFE);
+        d.attr = static_cast<std::uint8_t>(slot.word(kAttributes) | kInFront);
+        d.metasprite = slot.body();
+        out_.direct.push_back(d);
+        return true;
+    }
 
 private:
     Vm& vm_;
+    const SpriteRom& rom_;
     EffectScriptTick& out_;
 };
 
@@ -113,7 +130,7 @@ private:
     void store(const ActorBlock& b) { std::copy_n(b.bytes.begin(), size_, vm_.mem.begin() + slot_); }
     void animate() {
         ActorBlock b = block();
-        EffectAnimation host(vm_, out_);
+        EffectAnimation host(vm_, actors_.rom(), out_);
         const AnimTick tick = anim_tick(actors_.rom(), b, slot_, &host);
         store(b);
         if (!tick.complete || !tick.outside.empty())
@@ -133,7 +150,10 @@ private:
     std::optional<bool> color_command(std::uint16_t code);
     std::optional<bool> figure_command(std::uint16_t code);
     std::optional<bool> spell_command(std::uint16_t code);
+    void show_animation(std::uint16_t entry);
     bool play_animation();
+    bool start_ball();
+    bool fly_ball();
     bool strike();
     bool wait();
     bool heal();
@@ -172,10 +192,7 @@ std::optional<bool> SlotRun::slot_command(std::uint16_t code) {
             next(1);
             return true;
         case 0x02:  // $919B42
-            if (p != 0xFFFF) start_animation(p);
-            set(kAnimation, get(kAnimation) & ~kAnimationDone);
-            for (std::uint16_t at = kFront; at <= kAttributes; at = u16(at + 2)) set(at, 0);
-            set(kListAt, u16(slot_ + kList));
+            show_animation(p);
             next(1);
             return false;
         case 0x0E:  // $91A859: one figure of particles at a time
@@ -299,11 +316,76 @@ std::optional<bool> SlotRun::figure_command(std::uint16_t code) {
 // Formulas (scene/formula).
 std::optional<bool> SlotRun::spell_command(std::uint16_t code) {
     switch (code) {
+        case 0x04:
+            return start_ball();
+        case 0x06:  // $919B27
+            set(kBallTime, operand(1));
+            set(kBallLost, operand(2));
+            next(2);
+            return true;
         case 0x1E:
             return strike();
+        case 0x24:  // $919B58
+            release_ball(vm_, block());
+            set(kAnimation, 0);
+            set(kCursor, 0);
+            return false;
+        case 0x4A: {  // $919DFA: the next commands only for these levels of a formula
+            const std::uint16_t level = vm_.r16(u16(kFormulaLevels + operand(1)));
+            if (level < operand(2) || level > operand(3))
+                set(kCursor, operand(4));
+            else
+                next(4);
+            return true;
+        }
+        case 0x52:  // $919C3E: figures can throw a spell back, but not one of the boy
+            if (get(kCaster) != script::kBoyEntity) return std::nullopt;
+            next(0);
+            return true;
+        case 0x5C:
+            return fly_ball();
         default:
             return std::nullopt;
     }
+}
+
+// $9197BD: a new animation without a picture yet; it plays at the first target.
+void SlotRun::show_animation(std::uint16_t entry) {
+    if (entry != 0xFFFF) start_animation(entry);
+    set(kAnimation, get(kAnimation) & ~kAnimationDone);
+    for (std::uint16_t at = kFront; at <= kAttributes; at = u16(at + 2)) set(at, 0);
+    set(kListAt, u16(slot_ + kList));
+}
+
+// $919A94
+bool SlotRun::start_ball() {
+    const BallLaunch launch{operand(1), operand(3), operand(2)};
+    if (operand(4) != 0) return stop("a ball whose angle is steered by its change ($919A94)"), false;
+    set(kBallTime, kNoTime);
+    show_animation(operand(5));
+    next(5);
+    ActorBlock b = block();
+    if (!launch_ball(vm_, actors_.rom(), b, launch, get(kCaster), get(kList)))
+        return stop("no free controller for a ball ($8EDF85)"), false;
+    store(b);
+    return false;
+}
+
+// $919B62
+bool SlotRun::fly_ball() {
+    if (ball_arrived(vm_, block(), vm_.r16(get(kListAt)))) {
+        next(0);
+        return false;
+    }
+    if (const std::uint16_t left = get(kBallTime); !(left & 0x8000)) {
+        set(kBallTime, u16(left - 1));
+        if (left == 1) {
+            set(kCursor, get(kBallLost));
+            return false;
+        }
+    }
+    animate();
+    return false;
 }
 
 // $919C86
@@ -520,7 +602,7 @@ bool SlotRun::draw_particles() {
         d.y = place(kWaves / 2, vm_.r16(kWaveOffset + 2), vm_.r16(kParticleY));
         d.attr = kParticleAttributes;
         d.metasprite = block().body();
-        out_.particles.push_back(d);
+        out_.direct.push_back(d);
     }
     for (unsigned i = 0; i < kWaves; ++i) {
         const std::uint16_t at = u16(kWave + 2 * i);
@@ -561,6 +643,8 @@ std::optional<ItemUse> item_use(Bytes rom, std::uint16_t item) {
 void clear_effect_scripts(evermore::span<std::uint8_t> wram) {
     for (const SlotRange& slots : {kItemSlots, kSpellSlots})
         for (std::uint16_t s = slots.first; s < slots.end; s = u16(s + slots.size)) write_u16(wram, s + kCursor, 0);
+    // Not in the original, where a ball that a new map ends keeps its controller for good.
+    clear_balls(wram);
 }
 
 std::uint16_t free_effect_slot(Bytes wram) {

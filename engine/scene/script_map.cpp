@@ -450,11 +450,13 @@ void ScriptMap::finish_pass() {
     ActorView view = FieldActors::view(vm_.mem);
     view.bg1_x = field_->layer_x[0];
     view.bg1_y = field_->layer_y[0];
+    // The list has the figures as they are before the effect scripts: a new palette of theirs shows one pass later.
+    const std::vector<Actor> figures = FieldActors::actors(vm_.mem);
     out_.apply_loader_output();
-    std::vector<SpriteDraw> numbers = run_effect_scripts();  // the particles, then the damage numbers $90D800
+    std::vector<SpriteDraw> numbers = run_effect_scripts();  // particles and balls, then the damage numbers $90D800
     if (const auto color = tick_numbers(vm_.mem, actors_.rom(), numbers))
         actors_.queue_color(kNumberColorIndex, *color);
-    out_.figures().compose(vm_.mem, view, Field::kAnimChangesPerTick - tile_changes, actors_.bolt_draws(),
+    out_.figures().compose(vm_.mem, figures, view, Field::kAnimChangesPerTick - tile_changes, actors_.bolt_draws(),
                            shot_sprites(), numbers);
     message_pass();
 }
@@ -468,7 +470,7 @@ std::vector<SpriteDraw> ScriptMap::run_effect_scripts() {
         if (figure >= script::kBoyEntity) redraw_hp(figure);
     if (!tick.unsupported.empty()) actors_.figure_pass().note(tick.unsupported);
     effect_sprites_ = std::move(tick.sprites);
-    return std::move(tick.particles);
+    return std::move(tick.direct);
 }
 
 std::vector<ShotSprite> ScriptMap::shot_sprites() const {

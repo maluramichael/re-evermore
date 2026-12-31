@@ -721,7 +721,8 @@ namespace {
 
 // docs/slice/ringmenue.md, "Casting a formula".
 constexpr std::uint16_t kWax = 0, kOil = 4, kFlash = 0x1E;
-constexpr std::size_t kUsed = 0x2FDE;  // ingredients used so far
+constexpr std::size_t kUsed = 0x2FDE;              // ingredients used so far
+constexpr std::size_t kFirstSpellScript = 0x3578;  // script word of the first slot of the second list
 
 struct Pouch {
     std::uint8_t wax, oil;
@@ -754,12 +755,20 @@ EVERMORE_TEST_DATA(ring_formula_flash_uses_its_ingredients) {
     check(r.ring().active() && !r.ring().menu().suspended() && pouch_of(r) == "2 Wax, 5 Oil", "Y goes back");
     for (int i = 0; i < 40; ++i) r.step(0);
     r.tap(Pad::B);
+    const std::uint16_t target = r.run->map().pointed_at();
+    const int before = target != 0 ? r.hp(target) : 0;
     r.tap(Pad::B);
     check(!r.ring().active() && pouch_of(r) == "1 Wax, 3 Oil", "ring closed, one Wax and two Oil: " + pouch_of(r));
     check(r.byte(kUsed + kWax) - d.wram[kUsed + kWax] == 1 && r.byte(kUsed + kOil) - d.wram[kUsed + kOil] == 2,
           "and counted as used");
     check(r.run->word(kFormulaLevels + kFlash) == 1 && r.run->word(kFormulaPractice + kFlash) == 0,
           "95 and 10 percent are the next level");
+    int passes = 0;
+    for (; r.run->word(kFirstSpellScript) != 0 && passes < 1000; ++passes) r.step(0);
+    for (int i = 0; i < 30; ++i) r.step(0);
+    check(target != 0 && passes > 60 && passes < 400 && r.hp(target) < before,
+          evermore::format("{} to {} HP after {} passes", before, r.hp(target), passes));
+    check(r.gap().empty(), "no gap: " + r.gap());
 }
 
 EVERMORE_TEST_DATA(ring_formula_that_cannot_be_cast) {

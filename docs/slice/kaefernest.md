@@ -85,16 +85,16 @@ Flash takes one Wax and two Oil. The counters are bytes at `$22FF` plus the numb
 | 69278 | `$EFFD` | the tar skull loses 20 HP: 50 to 30 |
 | 69294 to 69401 | | the number 20 is on screen |
 
-**The effect list `$6387` is not used by Flash.** Its 8 slots, still filled from earlier shots, and the ring pointer `$0EC4` keep the same value in every frame of `run-flash/`. The cast lives in the second kind of alchemy slot, the first one at `$3564`. Read off the recording, so the names are assumptions:
+**The effect list `$6387` is not used by Flash.** Its 8 slots, still filled from earlier shots, and the ring pointer `$0EC4` keep the same value in every frame of `run-flash/`. The cast lives in the second kind of alchemy slot, the first one at `$3564`. The code behind it is in [ringmenue.md](ringmenue.md#casting-a-formula), and `attacks_flash_cast_matches_recording` compares the whole cast with this recording:
 
 | Address | Value in the recording |
 |---|---|
 | `$3578` | place in the script of the cast (`$8756` at the start), moves on from frame 69175 to 69177 (the ball starts), in 69222 and 69223 (explosion), from 69241 on (flicker) and is 0 from frame 69277: the cast is over |
 | `$3588` | counts from `$11` down to 0 from frame 69223 on, the length of the explosion |
 | `$358C`, `$3592` | caster (`$4E89`, the boy) and target (`$41C7`, the tar skull) |
-| `$35A6`, `$35A8`, `$35AA` | speed of the ball on three axes |
+| `$35A4`, `$35A6`, `$35A8`, `$35AA` | speed of the ball, how far it is off its way, its direction, the direction to the target |
 | `$35AC`, `$35AE` | its place: from (262, 730) to (353, 673) |
-| `$35B8` | counts down from `$0077` while it flies |
+| `$35B8` | counts down from `$0078` while it flies, at 0 it is lost |
 
 ## The way
 

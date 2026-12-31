@@ -5,11 +5,11 @@
 // display list of the figures and the damage numbers; while a ring is open everything stands.
 // Derivation: docs/slice/ringmenue.md, "Using an item".
 //
-// A second list of eight longer slots ($7E3564, $76 bytes each) runs after it, for the formulas
-// (scene/formula).
+// A second list of eight longer slots ($7E3564, $76 bytes each) runs after it, for the formulas with a ball that flies
+// to the target (scene/effect_ball, scene/formula).
 //
-// Built are the commands of the items in item_use and the damage of a formula. A command without a
-// counterpart ends its slot and is reported.
+// Built are the commands of the items in item_use and of the formula Flash. A command without a counterpart ends its
+// slot and is reported.
 #include <cstdint>
 #include <optional>
 #include <string>
@@ -57,7 +57,7 @@ struct EffectScriptTick {
     std::vector<std::uint16_t> sounds;
     std::vector<std::uint16_t> hp_changed;  // figures whose number in the HUD is written again
     std::vector<ShotSprite> sprites;        // pictures at the figures, sorted into the display list with them
-    std::vector<SpriteDraw> particles;      // drawn at once, before the numbers
+    std::vector<SpriteDraw> direct;         // particles and balls, drawn at once, before the numbers
     std::string unsupported;
 };
 EffectScriptTick tick_effect_scripts(script::Vm& vm, ActorEngine& actors);

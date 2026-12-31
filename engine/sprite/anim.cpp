@@ -103,6 +103,18 @@ bool Vm::frame_op(std::uint8_t op) {
             skip(1);
             e.set_word(f::kAnimCursor, cur);
             return true;
+        case 0x37: {  // $908B5F: clears a word of the block
+            const std::size_t at = byte();
+            skip(1);
+            if (at + 2 > ActorBlock::kSize) return false;
+            e.set_word(at, 0);
+            return true;
+        }
+        case 0x5F:  // $908989: the next picture of an effect that flies
+            e.bytes[f::kBody] = byte();
+            e.set_word(f::kBody + 1, word(1));
+            skip(3);
+            return host && host->fly(e);
         case 0x2C:  // $D08434: Füße, drei Byte
             e.bytes[f::kFeet] = byte();
             skip(1);
