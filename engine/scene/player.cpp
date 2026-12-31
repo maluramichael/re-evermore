@@ -685,8 +685,6 @@ void FieldActors::do_move(ActorBlock& b, int distance, int facing) {
     }
 }
 
-// $8FB41E: other characters at (x, y). The boy and dog check characters before $4E89 in the chain;
-// others check the dog (if present) and the boy. Characters already overlapping may continue.
 // Would self at x, y on level run into o? Not when the two overlap already where self stands.
 bool FieldActors::runs_into(const ActorBlock& self, const ActorBlock& o, int x, int y, std::uint16_t level) const {
     const std::uint16_t r2 = record(o.get(ActorWord::Stats), kRecRadius);
@@ -701,6 +699,8 @@ bool FieldActors::runs_into(const ActorBlock& self, const ActorBlock& o, int x, 
            abs16(wrap16(o.get(ActorWord::X) - self.get(ActorWord::X))) >= reach;
 }
 
+// $8FB41E: other characters at (x, y). The boy and dog check characters before $4E89 in the chain;
+// others check the dog (if present) and the boy.
 bool FieldActors::actor_free(const ActorBlock& self, int x, int y, std::uint16_t level) {
     if (record(self.get(ActorWord::Stats), kRecRadius) == 0) return true;
     const auto blocked_by = [&](std::uint16_t address) {
