@@ -247,8 +247,7 @@ bool run_to_wait(Run& run, const Recording& rec, Compare& compare, const std::ve
     return false;
 }
 
-// Fade steps and volume as recorded between death and the wait for input.
-void compare_game_over(const Recording& rec, int death_frame, int wait_frame, const GameOverSeen& seen) {
+void compare_fades(const Recording& rec, int death_frame, int wait_frame, const GameOverSeen& seen) {
     std::vector<Stage> want;
     for (auto it = rec.cgram.lower_bound(death_frame); it != rec.cgram.end() && it->first <= wait_frame; ++it)
         add_stage(want, it->second);
@@ -269,8 +268,10 @@ void compare_game_over(const Recording& rec, int death_frame, int wait_frame, co
           evermore::format(
               "fades: {} steps match the original, {} intermediate steps differ only in damage number color ({} of {})",
               same, between, at, want.size()));
+}
 
-    // Commands $28 (volume), $1A and $1C up to the song. The last $28 carries the command counter.
+// Commands $28 (volume), $1A and $1C up to the song. The last $28 carries the command counter.
+void compare_fade_sounds(const Recording& rec, int death_frame, int wait_frame, const GameOverSeen& seen) {
     std::vector<std::array<int, 3>> mine, theirs;
     for (const SoundCommand& c : seen.sounds)
         if (c.cmd == 0x28 || c.cmd == 0x1A || c.cmd == 0x1C) mine.push_back({c.cmd, c.p1 == 0x1C ? 0 : c.p0, c.p1});
@@ -287,6 +288,12 @@ void compare_game_over(const Recording& rec, int death_frame, int wait_frame, co
     }
     check(mine == theirs, evermore::format("music fades like the original: {} commands, {} in the original",
                                            mine.size(), theirs.size()));
+}
+
+// Fade steps and volume as recorded between death and the wait for input.
+void compare_game_over(const Recording& rec, int death_frame, int wait_frame, const GameOverSeen& seen) {
+    compare_fades(rec, death_frame, wait_frame, seen);
+    compare_fade_sounds(rec, death_frame, wait_frame, seen);
 }
 
 // The effects of the recording (commands $30 and $04) after the frame entry and before death_frame, with their passes.
