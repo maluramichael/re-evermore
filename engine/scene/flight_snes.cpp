@@ -6,23 +6,24 @@
 namespace evermore {
 namespace {
 
-// VRAM-Byteadressen der festen Grafik und die für Sprites gesperrten Wortbereiche ($80C20D-$80C225).
+// VRAM byte addresses of the fixed graphics and word ranges reserved against sprites ($80C20D-$80C225).
 constexpr std::size_t kGroundChars = 0x8000, kObjChars6000 = 0xC000, kObjChars6800 = 0xD000, kObjChars6C00 = 0xD800;
 struct Words {
     std::uint16_t first, last;
 };
 constexpr std::array<Words, 2> kReserved = {{{0x6000, 0x65FF}, {0x6700, 0x6FFF}}};
-// Radar im OAM-Schatten: elf Einträge ab Eintrag 45, ihre hohen Bits ($80D856-$80D87B). $0B1D = 0 blendet es aus
-// ($80D7D2): die ersten zwei Einträge unter das Bild, die übrigen neun stehen rechts daneben (X ab 264).
+// Radar in the OAM shadow: Eleven entries starting at entry 45, with their high bits ($80D856-$80D87B).
+// $0B1D = 0 hides it ($80D7D2): The first two entries go below the picture and the other nine to its right
+// (X from 264).
 constexpr std::size_t kRadarShadow = 45 * 4, kRadarHighBits = 512 + 11;
 constexpr std::array<std::uint8_t, 2> kBelowScreen = {0x00, 0xE0};
 constexpr std::array<std::uint8_t, 4> kRadarHidden = {0xEA, 0xFF, 0xFF, 0xAA};
-// Eine Farbe der Radaranzeige, die beim Aufbau nach dem Bildzähler blinkt ($80D81F).
+// A radar color that blinks during setup according to the frame counter ($80D81F).
 constexpr std::size_t kRadarColor = 0xC1;
-// Jet in der Bildmitte, Priorität 3; der zweite Teil mit OBJ-Palette 1 ($80C82B-$80C87A).
+// Jet at the center, priority 3. The second part uses OBJ palette 1 ($80C82B-$80C87A).
 constexpr std::uint16_t kJetX = 0x80, kJetY = 0x70;
 constexpr std::array<std::uint8_t, Flight::kJetParts> kJetAttributes = {0x30, 0x32};
-// Register des Flugs ($80C1B6-$80C1C7): Mode 7, Karte und Sprites, Farbaddition nur für die Sprites.
+// Flight registers ($80C1B6-$80C1C7): Mode 7, map and sprites, color addition for sprites only.
 constexpr std::uint8_t kMode7 = 0x07, kMainScreen = 0x11, kSubScreen = 0x01, kColorMath = 0x10;
 
 void put(std::vector<std::uint8_t>& vram, std::size_t at, const std::vector<std::uint8_t>& bytes) {
@@ -39,7 +40,7 @@ std::uint16_t radar_color(std::uint16_t nmi_count) {
 
 FlightSnes::FlightSnes(const FlightData& data, const PpuState& before, SpriteSnes& sprites, std::uint16_t nmi_count)
     : base_(before), radar_color_(radar_color(nmi_count)) {
-    // Mode 7: je Wort unten die Karte, oben die Zeichen.
+    // Mode 7: Low byte of each word holds the map, high byte the characters.
     for (std::size_t i = 0; i < data.tiles.size() && i < data.tilemap.size(); ++i) {
         base_.vram[2 * i] = data.tilemap[i];
         base_.vram[2 * i + 1] = data.tiles[i];
@@ -93,7 +94,7 @@ void FlightSnes::compose(const Flight& flight, std::uint8_t inidisp, const Sprit
     r.m7y = static_cast<std::int16_t>(v.center_y);
     r.m7hofs = static_cast<std::int16_t>(v.scroll_x);
     r.m7vofs = static_cast<std::int16_t>(v.scroll_y);
-    // $210D/$210E sind zugleich der Ausschnitt von BG1; BG3 steht auf 0 ($80BE09).
+    // $210D/$210E also set the BG1 viewport. BG3 is at 0 ($80BE09).
     r.hofs[0] = v.scroll_x;
     r.vofs[0] = v.scroll_y;
     r.hofs[2] = r.vofs[2] = 0;

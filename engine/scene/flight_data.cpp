@@ -1,4 +1,4 @@
-// Extraktion der Daten des Flugs (scene/flight.h): was $80BE30 lädt und was die Schleife an Tabellen liest.
+// Flight data extraction (scene/flight.h): What $80BE30 loads and the tables the loop reads.
 #include <algorithm>
 #include <stdexcept>
 #include <string>
@@ -12,10 +12,10 @@ namespace {
 
 constexpr std::uint32_t kSineTable = 0x8088A3, kZoomTable = 0x80F7C4, kDivisorTable = 0x80F904;
 constexpr std::uint32_t kRadarSprites = 0x80E1D4;
-// Drei Blöcke hintereinander, je Wort Länge und Daten ($80C0D0): Zeichen (LZSS), Palette (roh), Karte (LZSS).
+// Three consecutive blocks, each with a word length and data ($80C0D0): Characters (LZSS), palette (raw), map (LZSS).
 constexpr std::uint32_t kMapBlocks = 0xC637DA;
 constexpr std::size_t kMapBytes = 0x4000, kPaletteBytes = 0x200;
-constexpr std::uint8_t kCodecRaw = 0, kRawHeader = 3;  // Codec 0: Kennung, Wort Länge, Daten
+constexpr std::uint8_t kCodecRaw = 0, kRawHeader = 3;  // Codec 0: Marker, word length, data
 
 struct Copy {
     std::uint32_t source;
@@ -24,8 +24,8 @@ struct Copy {
 constexpr Copy kGroundChars{0xC60000, 0x2000}, kObjChars6000{0xC5228E, 0x200}, kObjChars6800{0xC66BBB, 0x800},
     kObjChars6C00{0xC66FBB, 0x800};
 
-// Farben über der Grundpalette: erster Index, Quelle, Anzahl ($80BE30, $80BF40: OBJ-Paletten $90:BB90 und $90:BBB0,
-// Farben 1 bis 15 ab dem zweiten Wort).
+// Colors overlaid on the base palette: First index, source, count ($80BE30, $80BF40: OBJ palettes $90:BB90 and
+// $90:BBB0, colors 1 through 15 starting at the second word).
 struct Colors {
     std::size_t first;
     std::uint32_t source;
@@ -44,7 +44,7 @@ std::vector<std::uint8_t> copy_rom(Bytes rom, const Copy& c) {
     return {rom.begin() + static_cast<std::ptrdiff_t>(at), rom.begin() + static_cast<std::ptrdiff_t>(at + c.bytes)};
 }
 
-// Fehler mit der SNES-Adresse des Blocks, at ist der Platz in der Datei.
+// Error with the block's SNES address. at is the file offset.
 std::runtime_error bad_block(const char* what, std::size_t at) {
     return std::runtime_error(evermore::format("Flug: {} bei ${:06X}", what, at | 0xC00000));
 }

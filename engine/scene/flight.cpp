@@ -1,37 +1,37 @@
-// Ein Durchlauf der Flugschleife $80C284 mit Art 4 (scene/flight.h), in ihrer Reihenfolge: Lage und Höhe, Kurs, Ton,
-// Helligkeit, Fortschritt, Drehung der Karte, Schaukeln, Farbzyklen, Jet. Ein Wechsel der Reihenfolge verschiebt das
-// Bild: Drehung und Maßstab der Karte hinken einen Durchlauf nach.
+// One pass of the type 4 flight loop $80C284 (scene/flight.h), in order: Position and altitude, heading, sound,
+// brightness, progress, map rotation, rocking, color cycles, jet. Changing the order shifts the picture because
+// map rotation and scale lag by one pass.
 #include "scene/flight.h"
 
 namespace evermore {
 namespace {
 
-constexpr int kPathEnd = 0x100;  // $0E74 = $200 beendet den Flug ($80C507)
-// Kurs je Durchlauf: zweimal und einmal $147A = $100 ($80C51C, $80C52C).
+constexpr int kPathEnd = 0x100;  // $0E74 = $200 ends the flight ($80C507).
+// Heading per pass: Twice, then once at $147A = $100 ($80C51C, $80C52C).
 constexpr std::uint16_t kTurn = 0x300;
-// Bit des Bildzählers, bei dem der Weg stehen bleibt ($80C559: Art & $0100).
+// Frame counter bit that stops travel ($80C559: type & $0100).
 constexpr std::uint16_t kRestBit = 0x0004;
-constexpr std::uint16_t kQuarter = 0x40;  // ein Viertelkreis
+constexpr std::uint16_t kQuarter = 0x40;  // A quarter turn
 constexpr std::uint16_t kScrollMask = 0x3FF, kMapMask = 0x7FF;
-// Farbzyklen des Flugs ($80C075-$80C0AF -> $90D532): erste Farbe, Takte je Schritt, Länge 3.
+// Flight color cycles ($80C075-$80C0AF -> $90D532): First color, ticks per step, length 3.
 struct Cycle {
     std::uint8_t first;
     std::int8_t speed;
 };
 constexpr std::array<Cycle, 3> kCycles = {{{0x6D, 8}, {0x68, 10}, {0x65, 15}}};
 constexpr std::uint8_t kCycleLength = 3;
-// Die zwei Teile des Jets: Aktion ($C4:5A76, $C4:5A7E) und Platz im WRAM ($80C737-$80C747, $80C831).
+// The two jet parts: Action ($C4:5A76, $C4:5A7E) and WRAM slot ($80C737-$80C747, $80C831).
 constexpr std::array<std::uint16_t, Flight::kJetParts> kJetActions = {0x5A76, 0x5A7E};
 constexpr std::array<std::uint16_t, Flight::kJetParts> kJetObjects = {0x681D, 0x682D};
 
-// $80C40A: Musiklautstärke blendet am Anfang und am Ende des Wegs.
+// $80C40A: Music volume fades at the start and end of the route.
 std::uint16_t music_volume(int low) {
     if (low >= 0x0F && low < 0xF0) return 0xFF;
     const int nibble = (low < 0x0F ? low : low ^ 0xFF) & 0x0F;
     return wrap16(nibble * 0x11);
 }
 
-// $80D919: Betrag mal Maßstab, Bits 8 bis 23, mit dem Vorzeichen des Tabellenwerts.
+// $80D919: Magnitude times scale, bits 8 to 23, with the sign of the table value.
 std::int16_t scaled(std::int16_t value, std::uint16_t zoom) {
     const std::uint32_t magnitude = abs16(static_cast<std::uint16_t>(value));
     const std::uint16_t part = wrap16(static_cast<int>((magnitude * zoom) >> 8));
@@ -44,8 +44,8 @@ Flight::Flight(const FlightData& data, Bytes rom, const FlightPath& path)
     : data_(&data), rom_(rom), path_(path), heading_(path.heading), palette_(data.colors) {
     colors_ = palette_;
     for (const Cycle& c : kCycles) register_cycle(cycles_, c.first, c.speed, kCycleLength);
-    // Der Aufbau ($80C1F7) rechnet die Karte einmal ohne Maßstab und stellt Drehung und Maßstab für den ersten
-    // Durchlauf: Kurs vom Anfang, Höhe $7F.
+    // Setup ($80C1F7) calculates the map once without scale, then sets rotation and scale for the first pass
+    // using the initial heading and altitude $7F.
     angle_ = static_cast<std::uint8_t>(((heading_ + 0x80) >> 8) - kQuarter);
     zoom_ = data.zoom[static_cast<std::size_t>(height_)];
     for (std::size_t i = 0; i < jet_.size(); ++i) jet_[i].start_script(action_script(rom_, kJetActions[i]));  // $9080CE
@@ -55,7 +55,7 @@ Flight::Flight(const FlightData& data, Bytes rom, const FlightPath& path)
 std::optional<FlightSounds> Flight::step(std::uint16_t nmi_count) {
     if (progress_ >= kPathEnd) return std::nullopt;
     place();
-    // $80C3E2: Höhe als Parabel über dem Weg.
+    // $80C3E2: Altitude follows a parabola over the route.
     int parabola = progress_ >> 1;
     if (parabola != 0) --parabola;
     height_ = ((2 * parabola * parabola) >> 8) & 0x7F;
@@ -74,7 +74,7 @@ std::optional<FlightSounds> Flight::step(std::uint16_t nmi_count) {
 }
 
 void Flight::place() {
-    // $80C35E: gerade Linie vom Anfang zum Ende in 256 Schritten.
+    // $80C35E: Straight line from start to finish in 256 steps.
     const auto at = [this](int from, int to) {
         const int sum = progress_ == 0 ? from * 256 : progress_ * to + (256 - progress_) * from;
         return wrap16(((sum >> 4) + 8) & kMapMask);
@@ -84,8 +84,8 @@ void Flight::place() {
 }
 
 void Flight::fade(int parabola) {
-    // $80C450: Helligkeit aus dem Weg, dann ein Schritt auf ein Ziel zu ($80DF05). Das Ziel ist das obere Ende der
-    // Parabel; am Anfang und am Ende hat $80C40A den Wert mit einem Halbbyte überschrieben, das Ziel ist dann 0.
+    // $80C450: Calculate brightness from progress, then step toward a target ($80DF05). The target is the top
+    // of the parabola. At the start and end, $80C40A overwrites the value with a nibble and the target is 0.
     const int low = progress_ & 0xFF;
     int level = 0x0F;
     if (low < 0x1F)
@@ -106,8 +106,8 @@ void Flight::turn_map() {
 }
 
 void Flight::sway_map(std::uint8_t direction) {
-    // $80DC22: die Lage wandert in halben Pixeln; die ungeraden Hälften gleicht ein Versatz in Flugrichtung aus, der
-    // mit der Höhe kleiner wird. Beide Koordinaten ungerade: 11/8 so weit und um ein Achtel gedreht.
+    // $80DC22: Position moves in half pixels. Odd halves are corrected with an offset along the heading that
+    // shrinks with altitude. If both coordinates are odd, the offset is 11/8 as long and rotated by one eighth.
     const bool odd_x = x_ & 1, odd_y = y_ & 1;
     std::uint8_t angle = direction;
     if (odd_x) angle = static_cast<std::uint8_t>(direction - (odd_y ? 0x20 : kQuarter));
@@ -132,7 +132,7 @@ void Flight::sway_map(std::uint8_t direction) {
 }
 
 void Flight::tick_jet() {
-    // Die Skripte des Jets setzen nur Bilder und Wartezeiten; ein Takt ohne Nachbau ließe das Bild stehen.
+    // The jet scripts only set pictures and waits, so an unimplemented tick would leave the picture in place.
     for (std::size_t i = 0; i < jet_.size(); ++i) anim_tick(rom_, jet_[i], kJetObjects[i]);
 }
 
