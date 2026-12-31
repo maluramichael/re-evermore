@@ -29,6 +29,21 @@ The targets are always boy and dog. The start is the frame in which the slot of 
 
 The effect list `$6387` stays as it is during Acid Rain and Flash. It changes during Storm (90915 to 90951), during the lightning (93734 to 93865) and in the explosions after the victory (86981 to 87028, 87092 to 87137, 87956 to 87979). CGRAM: Storm changes colours 16 to 127 (90917 to 90952), Flash colours 240 to 255 (92391 to 92406) and 224 to 239 (92429 to 92444). Colours 176 to 191 change in most of the fight, also without a spell; who writes them was not looked up.
 
+## The spell numbers and their routines
+
+The spells that the scripts of map 24 (from `$94CB2A` on) cast, in rising order:
+
+| Spell | Name | Command | Script offset | Routine |
+|---|---|---|---|---|
+| `$00` | Acid Rain | `$94CF7F` | `$02` | `$9186F0` |
+| `$02` | Flash | `$94CFDC` | `$06` | `$918756` |
+| `$28` | Storm | `$94CFB0` | `$48` | `$9181C0` |
+
+- The number is a byte offset, not a formula of the ring menu (there Flash is `$1E`): the word at `$C505FD` + spell is the offset in the script table `$9180A6`, and the word there is the effect script in bank `$91`. `$91973E` puts it into the slot, at `+$12` and `+$14`. The word at `$C5062B` + spell points at the name in bank `$C5`, which appears as a message (`$8CC8E4`). These addresses are read from the ROM and the code, not compared with the recording.
+- `$AC` (`$8CD4A8`) and `$9E` (`$8CD4B5`) share all of it: caster, spell, strength, then targets up to a 0. `$AC` looks at the dog's HP before it reads them and leaves a dog without HP out of the list. The cast happens also when no target is left.
+- With no free slot nothing is cast. The original then reads caster, spell, strength and the list a second time from where the script stands (`$8CD5DF`), so it runs past the 0 into the commands behind it. This is read from the code, no recording has the case, and the engine does not do it.
+- The engine reads both commands (`ScriptHost::cast_spell`), but builds none of the spells: each one is reported as a gap with its number and the script goes on.
+
 ## Pokes
 
 `pokes.csv` in `oracle/` lists all of them, the one of a run those of its frames, as `frame,address,value` (hexadecimal, a word of WRAM, written at the end of that frame). A test that plays a run has to repeat them.
