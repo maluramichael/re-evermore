@@ -1,20 +1,19 @@
 #pragma once
-// Figuren einer Karte mit Spielerfigur: ein Bild der Figurenschleife $8FAF5F (Bildtakt $0F38, je Figur Zellwort,
-// Höhe, Zeitzähler, Steuerung $8FCBB3 und Animationstakt $9080D2 mit der Bewegung über $8FAD02), danach die
-// Trittauslöser ($8FB01E) und die Kamera ($909E98). Herleitung mit Adressen: secret-of-evermore-re
-// docs/movement.md. Nachgebaut ist, was die erste spielbare Karte (Karte 70) bis zum Behälter braucht: die
-// Spielerfigur mit Steuerkreuz, Laufknopf und B (Ansprechen, Knopfauslöser, Angriff), Figuren gegen Figuren,
-// Nebenfiguren, die ihr Stehskript halten, die Gegner (scene/monster), Treffer und Reaktion (scene/fight) und
-// Geschosse (scene/effects). Zweige ohne Nachbau (getragene Figuren, Schadenszahlen, Tod) zählt unsupported(); die
-// Figur bleibt dort, wie sie ist.
+// Map characters with a player character: one frame of the character loop $8FAF5F (frame tick $0F38, each character's
+// cell word, height, timer, control $8FCBB3, and animation tick $9080D2 with movement via $8FAD02), then step triggers
+// ($8FB01E) and camera ($909E98). Address derivation: secret-of-evermore-re docs/movement.md. Implemented is what the
+// first playable map (map 70) needs through the container: the player character with D-pad, run button, and B (talk,
+// button trigger, attack), character collisions, NPCs that remain in their stand scripts, enemies (scene/monster), hits
+// and reactions (scene/fight), and projectiles (scene/effects). Unsupported branches (carried characters, damage
+// numbers, death) are counted by unsupported(); the character stays as it is there.
 //
-// Zustand mit Bedeutung liegt im WRAM-Abbild der Szene (128 KB, $7E0000 bei 0; im Vorspann der Speicher der
-// Skript-VM, sonst ein eigenes Abbild der Kartenszene): Figurenblöcke, Kamera, Bildtakt, Tastenstand, Zufall und die
-// Einstellungen der Karte, gelesen dort, wo das Spiel sie liest. FieldActors hält ROM-Tabellen, den Steuerer, die
-// Ereignisse und Palettenbitten des letzten Durchlaufs, Zähler und Ort der Zweige ohne Nachbau, einen Fehler (danach
-// steht es still) und nur während eines Aufrufs Abbild, Karte, Tastenstand, Figur in Arbeit und Merkwerte. Das Abbild
-// kommt mit jedem Aufruf, damit Kopien der Szene (Schnappschüsse) ihr eigenes behalten. Daraus macht
-// scene/player_snes OAM und Sprite-VRAM. Kein Aufruf wirft: eine kaputte Figurenkette hält an wie eine VM.
+// Meaningful state lives in the scene's WRAM image (128 KB, $7E0000 at 0; during the intro, the script VM's memory,
+// otherwise a separate map scene image): character blocks, camera, frame tick, button state, random state, and map
+// settings, read where the game reads them. FieldActors holds ROM tables, steering, events and palette requests from
+// the last pass, counts and locations of unsupported branches, an error (then it stops), and only during a call the
+// image, map, button state, current character, and scratch values. Each call supplies the image so scene copies
+// (snapshots) keep their own. scene/player_snes turns this into OAM and sprite VRAM. Calls do not throw: a broken
+// character chain stops as a VM does.
 #include <algorithm>
 #include <cstdint>
 #include <functional>
@@ -38,7 +37,7 @@
 
 namespace evermore {
 
-// Klang einer Animation: Kommandowort für $8C8662, oder mit params der Wert für Kommando $30 davor.
+// Animation sound: command word for $8C8662, or with params the value for command $30 before it.
 struct AnimSound {
     std::uint16_t value = 0;
     bool params = false;
@@ -46,8 +45,8 @@ struct AnimSound {
     bool operator!=(const AnimSound& o) const { return !(*this == o); }
 };
 
-// HUD-Figur unten ($8FC5DD Junge links, $8FC619 Hund rechts): Metasprite und Bildschirmlage, direkt gezeichnet vor
-// der Anzeigeliste.
+// HUD character at the bottom ($8FC5DD boy left, $8FC619 dog right): metasprite and screen position, drawn directly
+// before the display list.
 struct HudFigure {
     bool visible = false;
     std::uint32_t metasprite = 0;
@@ -63,31 +62,31 @@ inline constexpr std::uint16_t kPurseCoinX = 0x60, kPurseCoinY = 0xA2;  // besid
 class FieldActors;
 struct PathContext;  // scene/steering.h
 
-// Steuertypen der Gegner (Charakterblock +$03 als Versatz in der Sprungtabelle $8FCB75).
-inline constexpr std::uint8_t kEnemyWalker = 0x00;     // $8FD2F5: läuft und greift an (Guardbots)
-inline constexpr std::uint8_t kEnemyRooted = 0x08;     // $8FD6A5: festgewachsen, greift in Reichweite an
-inline constexpr std::uint8_t kEnemyFlyer = 0x0C;      // $8FD4A5: schwebt, sonst wie $8FD2F5
-inline constexpr std::uint8_t kEnemyCommanded = 0x0A;  // $8FD718: Figur auf Befehl (Dorf)
+// Enemy control types (character block +$03 is an offset in jump table $8FCB75).
+inline constexpr std::uint8_t kEnemyWalker = 0x00;     // $8FD2F5: walks and attacks (Guardbots)
+inline constexpr std::uint8_t kEnemyRooted = 0x08;     // $8FD6A5: rooted, attacks within range
+inline constexpr std::uint8_t kEnemyFlyer = 0x0C;      // $8FD4A5: hovers, otherwise like $8FD2F5
+inline constexpr std::uint8_t kEnemyCommanded = 0x0A;  // $8FD718: commanded character (village)
 inline constexpr std::uint8_t kEnemyTarSkull = 0x0E;   // $8FD6BF: stands in the tar, strikes with its long neck
 
-// Steuerer außer den Tasten: Skripte (WALK_REL $8FAA33/$8FAA84, WAIT_DEST) und die Hundefolge ($8F98E8, $8FA6D4)
-// lenken Figuren über Steuerblöcke im WRAM ($3BC9 + X, Index in +$6A, +$6C, +$98; z. B. Flags $3C12+X, Ziel
-// $3C1C/$3C1E+X). FieldActors ruft sie an den Stellen des Originals; Schritt, Teilpixel, Kollision und Anstoßen
-// bleiben die gemeinsame Bewegung (Animationsskript mit Opcode $42 über $8FAD02). Ankommen und Warten darauf
-// (WAIT_DEST) führt der Steuerer in seinen Steuerblöcken. block ist der Block der Figur in Arbeit (er geht am Ende
-// ihres Zugs ins Abbild); das Abbild selbst gibt FieldActors::wram().
+// Steering beyond buttons: scripts (WALK_REL $8FAA33/$8FAA84, WAIT_DEST) and dog following ($8F98E8, $8FA6D4)
+// steer characters through WRAM control blocks ($3BC9 + X, indexes at +$6A, +$6C, +$98; for example flags $3C12+X,
+// target $3C1C/$3C1E+X). FieldActors calls them at the original call sites; stepping, subpixels, collision, and pushing
+// remain shared movement (animation script with opcode $42 via $8FAD02). The steering object handles arrival and
+// waiting for it (WAIT_DEST) in its control blocks. block is the current character's block (copied to the image at
+// the end of its turn); FieldActors::wram() provides the image.
 class ActorSteering {
 public:
     virtual ~ActorSteering() = default;
-    // $8F9BC6 (+$6C >= 0, aus $8FCCCA): Richtung +$22 zum Ziel setzen (das Original setzt dabei +$10 Bit 11).
-    // Danach wählt FieldActors wie $8FCCD2: +$14 Bit 11 rennen ($908279), sonst gehen ($90824B).
+    // $8F9BC6 (+$6C >= 0, from $8FCCCA): set direction +$22 toward target (the original sets +$10 bit 11).
+    // Then FieldActors chooses as in $8FCCD2: +$14 bit 11 runs ($908279), otherwise walks ($90824B).
     virtual void steer(FieldActors& actors, std::uint16_t actor, ActorBlock& block, std::uint16_t control) = 0;
-    // $8FA784: nach jedem übernommenen Schritt ($8FC2DF) für jeden Steuerblock in +$6A, +$6C und (ab $4E89) +$98.
+    // $8FA784: after each accepted step ($8FC2DF), for each control block at +$6A, +$6C, and (from $4E89) +$98.
     virtual void moved(FieldActors& actors, std::uint16_t actor, ActorBlock& block, std::uint16_t control) = 0;
-    // $8FD03D: der nicht gesteuerte Hund (Typ 6) mit Steuerblock +$98, die ganze Steuerung (Folgen, Ruhen); er
-    // startet seine Skripte selbst über walk/run_script/start_action.
+    // $8FD03D: the uncontrolled dog (type 6) with control block +$98, all steering (follow, rest); it
+    // starts its own scripts through walk/run_script/start_action.
     virtual void partner(FieldActors& actors, std::uint16_t actor, ActorBlock& block, std::uint16_t control) = 0;
-    // Die Logik eines Gegners vom Typ type (kEnemy...). opcode ist der Befehl am Zeiger seiner Animation ($8FCCBE).
+    // Logic for an enemy of type type (kEnemy...). opcode is the command at its animation pointer ($8FCCBE).
     virtual void enemy(FieldActors& actors, std::uint16_t actor, ActorBlock& block, std::uint8_t type,
                        std::uint8_t opcode) = 0;
 };
@@ -95,37 +94,38 @@ public:
 class FieldActors final : private AnimHost {
 public:
     explicit FieldActors(evermore::span<const std::uint8_t> rom);
-    // Steuerer für Skripte und Hundefolge (nullptr: diese Zweige zählen unsupported()). FieldActors besitzt ihn nicht:
-    // er muss so lange leben wie FieldActors und jede Kopie davon (Szenen-Schnappschüsse kopieren den Zeiger mit),
-    // oder vorher mit set_steering(nullptr) abgemeldet werden.
+    // Steering for scripts and dog following (nullptr: these branches count as unsupported()). FieldActors does not own
+    // it: it must outlive FieldActors and all its copies (scene snapshots copy the pointer too), or be unregistered
+    // first with set_steering(nullptr).
     void set_steering(ActorSteering* steering) { steering_ = steering; }
-    // Skripte der Figur wie das Original sie startet: gehen $90824B, rennen ohne Ladeprüfung $908279, stehen
-    // $90828E, ein Eintrag der Aktionstabelle $908124. Für Steuerer.
+    // Start character scripts as the original does: walk $90824B, run without charge check $908279, stand
+    // $90828E, or an action table entry $908124. For steering.
     void walk(ActorBlock& b);
     void run_script(ActorBlock& b);
     void stand(ActorBlock& b);
     void start_action(ActorBlock& b, std::uint16_t entry);
-    // $90811B: wie start_action, und die Steuerung ruht (+$10 Bit 6), bis das Skript sie freigibt.
+    // $90811B: like start_action, but steering rests (+$10 bit 6) until the script releases it.
     void start_held(ActorBlock& b, std::uint16_t entry);
-    // Wort des Charakterblocks +$60 (Bank $8E: unter $2000 aus dem Abbild, sonst aus der ROM). Für Steuerer.
+    // Word from character block +$60 (bank $8E: from the image below $2000, otherwise from ROM). For steering.
     std::uint16_t record(std::uint16_t stats, int offset) const;
-    // $8FDD5D: bis hierhin lädt der nicht gesteuerte Junge (Stufe $0B0B) bzw. Hund ($0B0F) von selbst.
+    // $8FDD5D: the uncontrolled boy ($0B0B level) or dog ($0B0F) charges automatically up to this value.
     std::uint16_t partner_charge_limit(std::uint16_t address) const;
-    // Das Abbild des laufenden tick(), leer außerhalb. Für Steuerer.
+    // Image used by the current tick(), empty outside it. For steering.
     evermore::span<std::uint8_t> wram() const { return wram_; }
-    std::uint16_t pad_held() const { return pad_.held(); }  // $0EC8 dieses Bilds; für Steuerer
-    // Karte und Tabellen für die Wegprüfung der Steuerblöcke; nur während tick(). Mit einer Karte von außen auch
-    // sonst (Skripte, die Figuren versetzen).
+    std::uint16_t pad_held() const { return pad_.held(); }  // $0EC8 for this frame; for steering
+    // Map and tables for path checks from control blocks; only during tick(). With an external map, also available
+    // otherwise (scripts that move characters).
     PathContext path_context() const;
     PathContext path_context(const CollisionGrid& grid) const;
 
-    // Ein Bild auf dem WRAM-Abbild wram (wirft, wenn es kürzer als 128 KB ist): held wie $4218 (Bits wie Pad), grid
-    // die Karte mit ihren Kollisionswörtern. Danach stehen Figuren und Kamera im Abbild, die Ereignisse in events().
-    // Das ist figures() und camera(); wer die Palettenbitten selbst bedient (ActorEngine), ruft die beiden einzeln.
+    // One frame on WRAM image wram (throws if it is shorter than 128 KB): held as in $4218 (bits as Pad), grid
+    // is the map with its collision words. Afterwards characters and camera are in the image, events in events().
+    // This calls figures() and camera(); callers that handle palette requests themselves (ActorEngine) call them
+    // separately.
     void tick(evermore::span<std::uint8_t> wram, std::uint16_t held, const CollisionGrid& grid);
-    // Tasten, Figuren $8FAF5F und Trittauslöser $8FB01E.
+    // Buttons, characters $8FAF5F, and step triggers $8FB01E.
     void figures(evermore::span<std::uint8_t> wram, std::uint16_t held, const CollisionGrid& grid);
-    // Kamera $909E98 ($BF/$C1, $0F3A, $59/$5B, $2401-$2407): Ziel eines Skripts oder die Spielerfigur.
+    // Camera $909E98 ($BF/$C1, $0F3A, $59/$5B, $2401-$2407): script target or player character.
     void camera(evermore::span<std::uint8_t> wram);
     const std::vector<FieldEvent>& events() const { return events_; }
     // Called for every event right after the turn of its figure: the original starts the scripts and takes a beaten
@@ -133,26 +133,27 @@ public:
     void on_event(std::function<void(const FieldEvent&)> happened) { happened_ = std::move(happened); }
     int unsupported() const { return unsupported_; }
     const std::string& last_unsupported() const { return last_unsupported_; }
-    // Alle verschiedenen Orte seit Beginn der Szene, in der Reihenfolge des ersten Auftretens.
+    // Every distinct location since the scene began, in order of first occurrence.
     const std::vector<std::string>& gaps() const { return gaps_; }
-    // Schalter für Tests und Entwicklung (-godmode, Autopilot): ein Treffer, der Junge oder Hund töten würde,
-    // lässt ihnen 1 KP. Sonst ändert er nichts. spared() zählt diese Treffer.
+    // Test and development switch (-godmode, autopilot): a hit that would kill the boy or dog
+    // leaves them at 1 HP. Otherwise it changes nothing. spared() counts these hits.
     bool god_mode = false;
     int spared() const { return spared_; }
-    // Fehler im Abbild (Kette ohne Ende, Abbild zu kurz); danach machen tick() und pass() nichts mehr.
-    const std::string& error() const { return error_; }  // Ort des letzten Zweigs ohne Nachbau
-    // Zweig ohne Nachbau zählen (unsupported(), last_unsupported()); auch für Steuerer.
+    // Image error (unterminated chain, image too short); tick() and pass() do nothing afterward.
+    const std::string& error() const { return error_; }  // location of last unsupported branch
+    // Count an unsupported branch (unsupported(), last_unsupported()); also used by steering.
     void note(std::string where) {
         ++unsupported_;
         if (std::find(gaps_.begin(), gaps_.end(), where) == gaps_.end()) gaps_.push_back(where);
         last_unsupported_ = std::move(where);
     }
 
-    // $8FAF5F ohne Tasten, Auslöser und Kamera (Titel, Vorspann): Bildtakt $0F38 und je Figur der Kette Zellwort,
-    // Höhe, Zähler, Steuerung und Animationstakt. tick() ist pass() mit Tasten davor, Auslösern und Kamera danach.
+    // $8FAF5F without buttons, triggers, or camera (title, intro): frame tick $0F38 and each character in the chain's
+    // cell word, height, timer, control, and animation tick. tick() is pass() with buttons before, triggers and camera
+    // after.
     void pass(evermore::span<std::uint8_t> wram, const CollisionGrid& grid);
-    // $9080D2 außerhalb des Durchlaufs (z. B. nach $9080CE): ein Animationstakt der Figur address auf wram. Ein Takt
-    // ohne Nachbau wird verworfen und zählt unsupported().
+    // $9080D2 outside the pass (for example after $9080CE): one animation tick for character address on wram. A tick
+    // without an implementation is discarded and counted by unsupported().
     void animate(evermore::span<std::uint8_t> wram, const CollisionGrid& grid, std::uint16_t address);
     // $8FAEF9 outside of the pass: the level the figure would have at the spot, nothing when a wall, the edge of
     // the map or another figure is in the way.
@@ -161,33 +162,33 @@ public:
     };
     std::optional<std::uint16_t> free_level(evermore::span<std::uint8_t> wram, const CollisionGrid& grid,
                                             const Spot& spot);
-    // Paletten, um die Animationstakte des letzten Durchlaufs gebeten haben ($4B, für $90CD7F; $49 und $4A mit fester
-    // Zeile, $90CE9B und $90CEB5), in ihrer Reihenfolge.
+    // Palettes requested by animation ticks during the last pass ($4B for $90CD7F; $49 and $4A with a fixed
+    // row, $90CE9B and $90CEB5), in request order.
     struct PaletteRequest {
         std::uint16_t actor = 0, palette = 0;
-        int row = -1;  // feste OBJ-Zeile, -1: eine freie suchen
+        int row = -1;  // fixed OBJ row, -1: find a free one
     };
     const std::vector<PaletteRequest>& palette_requests() const { return palette_requests_; }
-    // Klänge der Animationen ($2E, $3F, $40) seit der letzten Abholung, auch die von animate(), in ihrer Reihenfolge.
+    // Animation sounds ($2E, $3F, $40) since last retrieval, including those from animate(), in order.
     std::vector<AnimSound> take_sounds() { return std::exchange(sounds_, {}); }
 
-    // $9082D8: Angriff der Figur address (Munition, Blickrichtung, Aktion), auf ihrem Arbeitsblock; nur im Durchlauf.
+    // $9082D8: attack by character address (ammo, facing, action), on its working block; only during a pass.
     void attack(std::uint16_t address, ActorBlock& b);
-    // Prüfnaht der Leerlaufschleife ($8F97C8), leer im Spiel: ob die Wegsuche nach done Schritten dieses Durchlaufs
-    // weitermacht. Wie weit das Original kommt, hängt wie sein Zufall an der freien Rechenzeit; das Spiel sucht je
-    // Durchlauf eine feste Runde (scene/script_map).
+    // Idle loop test seam ($8F97C8), empty in the game: whether pathfinding continues after done steps in this pass.
+    // How far the original gets depends on available CPU time, as does its random state; the game searches a fixed
+    // number of steps per pass (scene/script_map).
     std::function<bool(evermore::span<const std::uint8_t> wram, int done)> idle_search;
 
-    // Kampfdaten der ROM, nullptr mit Testdaten ohne die Kampfbänke.
+    // ROM combat data, nullptr with test data that lacks combat banks.
     const combat::CombatRom* combat_rom() const { return combat_ ? &*combat_ : nullptr; }
 
-    // Aus dem Abbild für die Ausgabe: Kamera der Karte ($59, $5B), Teilpixel $0F3A (auch Grundwert der Parallaxe,
-    // Field), Figuren in Kettenfolge für die Anzeigeliste, Lage der Ebenen und die HUD-Figur.
+    // For rendering from the image: map camera ($59, $5B), subpixels $0F3A (also the base value for parallax,
+    // Field), characters in chain order for the display list, layer positions, and HUD character.
     static std::uint16_t camera_x(Bytes wram);
     static std::uint16_t camera_y(Bytes wram);
     static std::vector<Actor> actors(Bytes wram);
     static ActorView view(Bytes wram);
-    // Junge, dann Hund.
+    // Boy, then dog.
     static std::array<HudFigure, 2> hud_figures(Bytes wram);
     // The coin beside the purse, while a script shows it.
     static HudFigure purse_coin(Bytes wram);
@@ -209,7 +210,7 @@ private:
         bool out = false;
         return rng(carry, out);
     }
-    // Angriff und Treffer im Animationstakt und davor (player_combat.cpp).
+    // Attack and hit handling during and before the animation tick (player_combat.cpp).
     bool strike(ActorBlock& attacker, const AnimStrike& box) override;
     bool launch(ActorBlock& owner, const AnimLaunch& shot) override;
     bool sound(std::uint16_t command) override;
@@ -227,7 +228,7 @@ private:
     std::optional<std::uint16_t> partner_word(std::uint16_t partner, ActorWord field) override;
     Fight fight() { return {wram_, rom_, combat_rom()}; }
     void hit_reactions(std::uint16_t address, ActorBlock& b);
-    // Gemerkte Wirkungen des Takts ausführen; ein verworfener Takt (complete false) verwirft sie.
+    // Apply effects recorded during the tick; a discarded tick (complete false) discards them.
     void finish_effects(bool complete, ActorBlock& b);
 
     void request_palettes(std::uint16_t address, const AnimTick& t);
@@ -243,7 +244,7 @@ private:
     void idle(ActorBlock& b);
     bool talk_search(const ActorBlock& b);
     void note_trigger(std::uint16_t x, std::uint16_t y, std::uint16_t level);
-    bool button_trigger(const ActorBlock& b);  // true: ein Auslöser lag dort
+    bool button_trigger(const ActorBlock& b);  // true: a trigger was there
     void step_trigger(const ActorBlock& b);
     bool find_trigger(std::uint32_t list, int bytes, int x, int y, std::uint16_t& script) const;
     void run(ActorBlock& b);
@@ -257,19 +258,19 @@ private:
     SpriteRom rom_;
     MovementTables tables_;
     PathTables paths_;
-    // Nur während tick(): Abbild, Karte, Tasten ($0104/$0EC8, am Ende zurück ins Abbild), Figur in Arbeit ($4C) und
-    // DP $10 ($1466 vor dem Neuwürfeln).
+    // Only during tick(): image, map, buttons ($0104/$0EC8, written back to image at the end), current character ($4C),
+    // and DP $10 ($1466 before reroll).
     evermore::span<std::uint8_t> wram_;
     const CollisionGrid* grid_ = nullptr;
     PadLatch pad_;
     std::uint16_t current_ = 0;
     std::uint16_t saved_idle_ = 0;
-    bool idle_carry_ = false;  // C-Flag auf dem Weg durch $8FCD1D bis $8FCE40
+    bool idle_carry_ = false;  // C flag along the path from $8FCD1D to $8FCE40
 
     std::optional<combat::CombatRom> combat_;
     std::vector<FieldEvent> events_;
     std::function<void(const FieldEvent&)> happened_;
-    std::size_t reported_ = 0;  // so many of them went to happened_
+    std::size_t reported_ = 0;  // number already sent to happened_
     std::vector<PaletteRequest> palette_requests_;
     std::vector<AnimSound> sounds_;
     int unsupported_ = 0;
@@ -278,7 +279,7 @@ private:
     int spared_ = 0;
     std::string error_;
     ActorSteering* steering_ = nullptr;
-    std::vector<std::uint16_t> pending_moved_;  // Steuerblöcke des laufenden Takts für ActorSteering::moved
+    std::vector<std::uint16_t> pending_moved_;  // control blocks from the current tick for ActorSteering::moved
     std::vector<std::function<void(ActorBlock&)>> pending_effects_;  // $47, $4C, $2E des laufenden Takts
 };
 

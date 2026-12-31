@@ -1,6 +1,6 @@
-// Angriff und Treffer im Figurendurchlauf (scene/player.h): was die Figurenschleife $8FAF5F vor der Steuerung mit
-// anstehenden Treffern macht und was die Animationsbefehle $47, $4C, $2E und $54 an Figuren und Effektliste
-// auslösen. Regeln: engine/combat, Zustand: scene/fight und scene/effects.
+// Attacks and hits during the character pass (scene/player.h): what the character loop $8FAF5F does with pending hits
+// before steering, and what animation commands $47, $4C, $2E, and $54 trigger for characters and the effect list.
+// Rules: engine/combat; state: scene/fight and scene/effects.
 #include "scene/effects.h"
 #include "scene/player.h"
 #include "script/memory.h"
@@ -28,7 +28,7 @@ void FieldActors::hit_reactions(std::uint16_t address, ActorBlock& b) {
     if (!f.unsupported().empty()) note(f.unsupported());
 }
 
-// $908597: die Todesanimation startet ohne Richtungswahl ($908139) und läuft im selben Takt weiter.
+// $908597: the death animation starts without choosing a direction ($908139) and continues in the same tick.
 bool FieldActors::die(ActorBlock& block) {
     Fight f = fight();
     const Death death = f.die(current_, block);
@@ -40,20 +40,20 @@ bool FieldActors::die(ActorBlock& block) {
     return death.action != 0 && block.switch_script(action_script(rom_, death.action));
 }
 
-// $9083D8-$9083F2 (Befehl $53 bei HP 0): ein Todesskript, das noch aussteht, und ein Monster geht aus der Kette.
+// $9083D8-$9083F2 (command $53 at 0 HP): a pending death script and a monster leaving the chain.
 bool FieldActors::gone(ActorBlock& block, bool script, bool monster) {
     if (script) defer({FieldEvent::Kind::Death, block.get(ActorWord::NpcScript), current_});
     if (monster) defer({FieldEvent::Kind::Removed, 0, current_});
     return true;
 }
 
-// Wie die übrigen Wirkungen eines Takts erst, wenn er ganz übernommen ist.
+// Like other tick effects, apply only after the tick is fully accepted.
 void FieldActors::defer(const FieldEvent& event) {
     pending_effects_.emplace_back([this, event](ActorBlock&) { events_.push_back(event); });
 }
 
-// $47, $4C und $2E wirken außerhalb der Figur: gemerkt mit der Lage zum Zeitpunkt des Befehls, ausgeführt von
-// finish_effects. Im Original wirken sie mitten im Takt.
+// $47, $4C, and $2E affect things outside the character: record the position at command time, then execute in
+// finish_effects. The original applies them during the tick.
 bool FieldActors::strike(ActorBlock& attacker, const AnimStrike& box) {
     const Blow blow = fight().aim(current_, attacker, box);
     pending_effects_.emplace_back([this, blow](ActorBlock& b) {
@@ -84,9 +84,9 @@ bool FieldActors::sound_params(std::uint16_t value) {
     return true;
 }
 
-// $8FB885: Hat die Metasprite oben die Art 6, beschreibt sie dahinter einen Kasten (x, y mit Vorzeichen, Breite,
-// Höhe). Die Aktion läuft weiter, solange keine der vier Zellen, eine innerhalb seiner Ränder, die Grundart 1 hat
-// (Kollisionswort Bits 8-11); sonst Klang $2C und Standbild ($90828E).
+// $8FB885: if the metasprite above has type 6, it describes a box behind it (signed x, y, width,
+// height). The action continues while none of the four cells inside its bounds has ground type 1
+// (collision word bits 8-11); otherwise play sound $2C and stand still ($90828E).
 std::optional<bool> FieldActors::end_on_ground(ActorBlock& block) {
     constexpr std::uint8_t kBoxKind = 6;
     constexpr std::uint16_t kGroundMask = 0x0F00, kGroundEnds = 0x0100;

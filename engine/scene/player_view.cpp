@@ -1,5 +1,5 @@
-// Kamera ($909E98) und die Sichten auf das WRAM-Abbild für die Ausgabe (Figurenliste, Ebenenlage, HUD-Figur); die
-// Figurenschleife selbst steht in scene/player.cpp.
+// Camera ($909E98) and views into the WRAM image for rendering (character list, layer positions, HUD character); the
+// character loop itself is in scene/player.cpp.
 #include "scene/player.h"
 
 #include <array>
@@ -78,7 +78,7 @@ void FieldActors::follow_camera() {
     w16(kWramCamFrac, camera.frac);
     w16(kWramView, v[0]);
     w16(kWramView + 2, v[1]);
-    // $2401-$2407: Ränder des Ausschnitts für Figuren und Auslöser
+    // $2401-$2407: viewport bounds for characters and triggers
     w16(script::kCamView, camera.x);
     w16(script::kCamView + 2, wrap16(camera.x + 0x100));
     w16(script::kCamView + 4, camera.y);
@@ -97,7 +97,7 @@ std::vector<Actor> FieldActors::actors(Bytes wram) {
     std::vector<Actor> out;
     const std::uint16_t prio = w(wram, kWramPrioFlag);
     if (wram.size() < kWramSize) return out;
-    // Eine Kette ohne Ende hat run_chain schon als Fehler gemeldet; gezeigt werden höchstens 256 Figuren.
+    // run_chain already reported an unterminated chain as an error; show at most 256 characters.
     for (std::uint16_t e = w(wram, kChainHead); e != 0 && out.size() < kMaxActors; e = w(wram, e + at(ActorWord::Next)))
         out.push_back(actor_in_wram(wram, e, prio));
     return out;
@@ -114,8 +114,8 @@ ActorView FieldActors::view(Bytes wram) {
     return v;
 }
 
-// $8FC5CD-$8FC657: Figuren im HUD, Lage aus dem HUD-Platz der Figur (+$8E zeigt auf Spalte und Zeile), der Junge
-// zwei Spalten links davon, der Hund zehn rechts. Sein Bit in $2261 blendet die Figur aus.
+// $8FC5CD-$8FC657: HUD characters, position from the character's HUD slot (+$8E points to column and row), the boy
+// two columns to the left, the dog ten to the right. Its bit in $2261 hides the character.
 std::array<HudFigure, 2> FieldActors::hud_figures(Bytes wram) {
     std::array<HudFigure, 2> out{};
     if (w(wram, script::kMainLoads) == 0 || !(w(wram, kWramHudFlags) & 1)) return out;
@@ -136,7 +136,7 @@ std::array<HudFigure, 2> FieldActors::hud_figures(Bytes wram) {
                                                         << 16;
         h.x = wrap16((w(wram, slot) + side.columns) * 8);
         const std::uint16_t row = wrap16(w(wram, slot + 2) * 8);
-        // SEP #$21: 8 Bit abziehen mit gesetztem Übertrag, das obere Byte bleibt.
+        // SEP #$21: subtract 8 bits with carry set, leaving the high byte unchanged.
         h.y = wrap16((row & 0xFF00) | ((row - w(wram, script::kBg3Scroll)) & 0xFF));
         h.attr = static_cast<std::uint8_t>(word(ActorWord::Attributes) | 0x30);
     }

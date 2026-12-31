@@ -42,11 +42,11 @@ constexpr std::uint32_t kRomStats = 0x8E0000;            // +$60 zeigt in Bank $
 constexpr std::uint32_t kPartnerChargeTable = 0x8FDD5D;  // $8FCC26: Ladegrenzen je Stufe
 constexpr std::size_t kRamRecords = 0x2000;
 
-// Charakterblock (+$60): Typ (Sprungtabelle $8FCB75), Radius, Ladetempo, Skripteinträge.
+// Character block (+$60): type (jump table $8FCB75), radius, charge rate, script entries.
 constexpr int kRecType = 0x03, kRecRadius = 0x0D, kRecCharge = 0x2E, kRecStand = 0x32, kRecWalk = 0x34, kRecRun = 0x36;
 constexpr std::uint16_t kTypeStanding = 2;  // $8FD714: only stands ($90828E)
-constexpr std::uint16_t kTypePlayer = 4;    // $8FCFF3: der Junge, gesteuert über $8FCD1D
-constexpr std::uint16_t kTypeDog = 6;       // $8FD03D: der Hund, als Begleiter über seine Spur
+constexpr std::uint16_t kTypePlayer = 4;    // $8FCFF3: the boy, controlled via $8FCD1D
+constexpr std::uint16_t kTypeDog = 6;       // $8FD03D: the dog, as a companion following his trail
 
 // Bits des Figurenblocks.
 constexpr std::uint16_t kStateSkip = 0x1000, kStateFrozen = 0x0001, kStateWake = 0x2000, kStateHeld = 0x0800;
@@ -59,7 +59,7 @@ constexpr std::uint16_t kSpeedDash = 0xC000;
 constexpr std::uint16_t kChargeFull = 0x0400;
 constexpr std::size_t kWramChargeTimer = 0x0B47;
 constexpr std::uint16_t kChargeFlash = 15;
-constexpr std::uint16_t kStrikeable = 0x0900;  // Bits 8-11 = 9: B schlägt nach dem Auslöser zu
+constexpr std::uint16_t kStrikeable = 0x0900;  // bits 8-11 = 9: B attacks after the trigger
 constexpr std::uint16_t kTalkable = 0x0040;    // +$68
 constexpr int kStepMax = 5;                    // $8FCBD3
 constexpr int kTalkReach = 0x21, kTriggerReach = 16;
@@ -105,15 +105,15 @@ void FieldActors::w16(std::size_t a, std::uint16_t v) {
 }
 
 ActorBlock FieldActors::load(std::uint16_t address) const {
-    // Platz 16 Bit plus $AE liegt immer im Abbild (attach prüft 128 KB).
+    // A 16-bit address plus $AE always fits in the image (attach checks for 128 KB).
     ActorBlock b;
     std::copy_n(wram_.begin() + address, ActorBlock::kSize, b.bytes.begin());
     return b;
 }
 
-// Zurück ins Abbild nur, was der Zug geändert hat: ein Nebenfigurenblock ist $8E Byte lang, die Arbeitskopie $AE;
-// so überschreibt sie den Anfang des nächsten Blocks nicht mit altem Stand, Schreibzugriffe über das Ende (wie im
-// Original in den nächsten Block) bleiben.
+// Write back only what the turn changed: an NPC block is $8E bytes, the working copy $AE;
+// this avoids overwriting the start of the next block with old data, while writes past the end (as in the
+// original, into the next block) are preserved.
 void FieldActors::store(std::uint16_t address, const ActorBlock& before, const ActorBlock& after) {
     for (std::size_t i = 0; i < ActorBlock::kSize; ++i)
         if (after.bytes[i] != before.bytes[i]) wram_[address + i] = after.bytes[i];
@@ -135,7 +135,7 @@ std::uint16_t FieldActors::rng(bool carry_in, bool& carry_out) {
 }
 
 bool FieldActors::attach(evermore::span<std::uint8_t> wram, const CollisionGrid& grid) {
-    if (!error_.empty()) return false;  // angehalten wie eine VM nach einem Fehler
+    if (!error_.empty()) return false;  // stopped like a VM after an error
     if (wram.size() < kWramSize) {
         error_ = "WRAM-Abbild kürzer als 128 KB";
         return false;
@@ -209,7 +209,7 @@ void FieldActors::figures(evermore::span<std::uint8_t> wram, std::uint16_t held,
     wram_ = {};
 }
 
-// $8FAF5F: Bildtakt, dann je Figur der Kette ihr Zug auf einem Arbeitsblock.
+// $8FAF5F: frame tick, then each character in the chain takes its turn on a working block.
 void FieldActors::run_chain() {
     wram_[kWramPhase] = next_phase(tables_, wram_[kWramPhase]);
     const auto turn = [this](std::uint16_t address, ActorBlock& b) {
@@ -225,7 +225,8 @@ void FieldActors::run_chain() {
         control(address, b);
         pending_moved_.clear();
         const AnimTick t = anim_tick(rom_, b, address, this);
-        // $4B (Effektpalette) geht als Bitte an den Aufrufer (palette_requests), alles andere ohne Nachbau zählt.
+        // $4B (effect palette) becomes a request to the caller (palette_requests); other unimplemented effects count as
+        // gaps.
         std::string outside = t.outside;
         for (std::size_t p = outside.find("4B "); p != std::string::npos; p = outside.find("4B ")) outside.erase(p, 3);
         if (!t.complete) note(evermore::format("Animation nicht nachgebaut (Opcode ${:02X})", t.stopped_at));
@@ -233,8 +234,8 @@ void FieldActors::run_chain() {
         finish_effects(t.complete, b);
         if (t.complete) request_palettes(address, t);
         if (t.complete) wake(t);
-        // Fortschritt der Steuerblöcke ($8FA784) erst, wenn der Takt ganz übernommen ist: ein verworfener Takt darf
-        // nicht auf Steuerblöcke anderer wirken. Im Original läuft er gleich nach dem Schritt mitten im Takt.
+        // Advance control blocks ($8FA784) only when the tick is fully accepted: a discarded tick must not affect
+        // other characters' control blocks. The original does this just after the step, during the tick.
         if (t.complete)
             for (const std::uint16_t control : pending_moved_) steering_->moved(*this, address, b, control);
         pending_moved_.clear();
@@ -265,12 +266,12 @@ void FieldActors::request_palettes(std::uint16_t address, const AnimTick& t) {
     if (t.row2_palette) palette_requests_.push_back({address, t.row2_palette, 2});
 }
 
-// $8CD3D9 aus dem Animationsbefehl $53: der Slot, der auf das Ende der Animation wartet, bekommt seine Bits.
+// $8CD3D9 from animation command $53: the slot waiting for the animation to end gets its bits.
 void FieldActors::wake(const AnimTick& t) {
     if (t.wake_slot != 0) script::wake_slot(wram_, t.wake_slot, t.wake_bits);
 }
 
-// $8FAF96-$8FAFCD: Zellwort unter der Figur, Höhe ($1E mit Steigen $20), Zeitzähler $36/$38.
+// $8FAF96-$8FAFCD: cell word under the character, height ($1E with rising $20), timer $36/$38.
 void FieldActors::prelude(ActorBlock& b) {
     b.set(ActorWord::CellAttr, grid_->attribute(b.get(ActorWord::Cell) / 2));
     const std::uint16_t h = wrap16(b.get(ActorWord::Height2) - 1 + b.get(ActorWord::Height));
@@ -291,7 +292,7 @@ void FieldActors::prelude(ActorBlock& b) {
     }
 }
 
-// $8FB23E aus dem Animationsbefehl $51: der Übertrag hinein ist der des CPY davor (1).
+// $8FB23E from animation command $51: incoming carry is from the preceding CPY (1).
 bool FieldActors::idle_timer() {
     bool carry = false;
     const std::uint16_t r = rng(true, carry);
@@ -315,7 +316,7 @@ void FieldActors::control(std::uint16_t address, ActorBlock& b) {
         const std::uint16_t charge = b.get(ActorWord::Charge);
         if (cmp_negative(charge, kChargeFull)) {
             const std::uint16_t c = wrap16(charge + record(b.get(ActorWord::Stats), kRecCharge));
-            // $8FCC00: wird die gesteuerte Figur voll, zählen Blitz und Klang los (scene/charge_glow).
+            // $8FCC00: when the controlled character reaches full charge, flash and sound start (scene/charge_glow).
             if (!cmp_negative(c, kChargeFull) && address == r16(kWramControlled)) w16(kWramChargeTimer, kChargeFlash);
             b.set(ActorWord::Charge, cmp_negative(c, kChargeFull) ? c : kChargeFull);
         }
@@ -342,8 +343,8 @@ void FieldActors::control(std::uint16_t address, ActorBlock& b) {
         note("Angriff einer Nebenfigur ($8FD284)");
         return;
     }
-    // $8FCFF3: gesteuert über die Tasten; der Hund als Spielerfigur ($8FCE61) und alle anderen Ziele der Sprungtabelle
-    // $8FCB75 fehlen.
+    // $8FCFF3: controlled by buttons; the dog as player character ($8FCE61) and all other jump table targets
+    // $8FCB75 are unimplemented.
     const auto type = static_cast<std::uint8_t>(record(b.get(ActorWord::Stats), kRecType));
     const bool figure = type == kEnemyWalker || type == kEnemyRooted || type == kEnemyFlyer ||
                         type == kEnemyCommanded || type == kEnemyTarSkull;
@@ -355,8 +356,7 @@ void FieldActors::control(std::uint16_t address, ActorBlock& b) {
     note("Steuerung nach Typ ($8FCB75) " + std::to_string(type));
 }
 
-// $8FCC16-$8FCC66: der nicht gesteuerte Partner (Junge oder Hund, die Figur in Arbeit) lädt bis zur Grenze seiner
-// Stufe nach.
+// $8FCC16-$8FCC66: the uncontrolled partner (boy or dog, the current character) charges up to its level limit.
 void FieldActors::charge_partner(std::uint16_t address, ActorBlock& b) {
     const std::uint16_t charge = b.get(ActorWord::Charge);
     if (cmp_negative(charge, kChargeFull)) return;
@@ -371,9 +371,9 @@ void FieldActors::charge_partner(std::uint16_t address, ActorBlock& b) {
 void FieldActors::player_input(ActorBlock& b) {
     bool carry = false;
     saved_idle_ = r16(kWramIdleTimer);
-    const std::uint16_t r = rng(true, carry);  // Übertrag aus CPY $0F44 (gleich)
+    const std::uint16_t r = rng(true, carry);  // carry from CPY $0F44 (set)
     w16(kWramIdleTimer, wrap16((r & kIdleMask) + kIdleBase + (carry ? 1 : 0)));
-    // Das C-Flag läuft von hier bis zum Zufall der Ruheanimation ($8FCE40). $8FB245 ADC #$04B0 läuft nie über.
+    // The C flag carries from here to the idle animation randomizer ($8FCE40). $8FB245 ADC #$04B0 never overflows.
     idle_carry_ = false;
     const std::uint16_t held = pad_.held();
     const std::uint16_t attack_button = r16(kWramAttackButton);
@@ -431,7 +431,7 @@ void FieldActors::directions(ActorBlock& b) {
     idle(b);
 }
 
-// B ($8FCDA2): Figur ansprechen, sonst die Zelle vor der Figur (Knopfauslöser), sonst Angriff ($8FCE31).
+// B ($8FCDA2): talk to a character, otherwise check the cell in front (button trigger), otherwise attack ($8FCE31).
 FieldActors::BPress FieldActors::press_b(ActorBlock& b) {
     if (!talk_search(b)) {
         idle_carry_ = false;  // $8FAC12 CLC
@@ -439,7 +439,7 @@ FieldActors::BPress FieldActors::press_b(ActorBlock& b) {
     }
     const std::uint16_t pos = b.get(ActorWord::CellPos);
     int cell = ((pos >> 8) * (grid_->width & 0xFF) + (pos & 0xFF)) * 2;
-    // Sprungtabelle $8FC338: Nachbarzelle nach der Richtung, schräg zählt waagerecht.
+    // Jump table $8FC338: adjacent cell for the facing direction; diagonal directions count as horizontal.
     const int facing = b.get(ActorWord::Facing);
     if (facing == 0) {
         cell -= grid_->width * 2;
@@ -450,12 +450,12 @@ FieldActors::BPress FieldActors::press_b(ActorBlock& b) {
     } else {
         cell -= 2;
     }
-    // C-Flag der Sprungziele: die Zelltabelle liegt in Bank $7F, Versatz und Versatz plus Zeile bleiben unter 64 KB.
-    // Deshalb setzt es nur oben ($8FC30E SEC, SBC $0F48), außer in der obersten Zeile.
+    // C flag for jump targets: the cell table is in bank $7F; offset plus row stays below 64 KB.
+    // Therefore it sets carry only when facing up ($8FC30E SEC, SBC $0F48), except in the top row.
     idle_carry_ = facing == 0 && cell >= 0;
     const std::uint16_t attr = grid_->attribute(cell / 2);
     if (attr & kAttrButton) {
-        // $8FAC9E/$8FACFD: ohne Treffer bleibt der Übertrag gesetzt, der Skriptstart ($8CD2FD) löscht ihn.
+        // $8FAC9E/$8FACFD: without a hit, carry stays set; script start ($8CD2FD) clears it.
         idle_carry_ = !button_trigger(b);
         if (((attr ^ kStrikeable) & kAttrCross) != 0) return BPress::Continue;
     }
@@ -464,13 +464,13 @@ FieldActors::BPress FieldActors::press_b(ActorBlock& b) {
     return BPress::Done;
 }
 
-// $8FCE36: der Angriff merkt sich B (+$12 Bit 11) für das Weiterladen und den Angriff beim Loslassen.
+// $8FCE36: the attack remembers B (+$12 bit 11) for continued charging and attack on release.
 void FieldActors::charge_attack(ActorBlock& b) {
     b.set(ActorWord::Flags, b.get(ActorWord::Flags) | kFlagsCharging);
     attack(current_, b);
 }
 
-// $8FCE1E: ohne Richtung stehen; nach einer zufälligen Wartezeit die Ruheanimation.
+// $8FCE1E: stand still without a direction; play the idle animation after a random delay.
 void FieldActors::idle(ActorBlock& b) {
     const std::uint16_t idle_a = r16(kWramIdleA);
     if (idle_a == 0) return stand(b);
@@ -485,7 +485,7 @@ void FieldActors::idle(ActorBlock& b) {
     start_action(b, (r16(kWramIdlePick) & 0x8000) ? idle_a : r16(kWramIdleB));
 }
 
-// $8FAB9E: Figur mit +$68 Bit 6 vor der Spielerfigur? Dann ihr Gespräch ($8CD232) und false.
+// $8FAB9E: character with +$68 bit 6 in front of the player? Then start its conversation ($8CD232) and return false.
 bool FieldActors::talk_search(const ActorBlock& b) {
     const auto dir = static_cast<std::size_t>((b.get(ActorWord::Facing) >> 1) & 7);
     const int px = b.get(ActorWord::X) + tables_.front_dx[dir], py = b.get(ActorWord::Y) + tables_.front_dy[dir];
@@ -508,7 +508,7 @@ bool FieldActors::talk_search(const ActorBlock& b) {
 }
 
 bool FieldActors::find_trigger(std::uint32_t list, int bytes, int x, int y, std::uint16_t& script) const {
-    // $8FAC7F: Zelle plus Versatz der Karte, verglichen als Byte mit {y0, x0, y1, x1, Skript} je Eintrag.
+    // $8FAC7F: cell plus map offset, compared as bytes with {y0, x0, y1, x1, script} for each entry.
     const auto cx = static_cast<std::uint8_t>((x >> 4) + r16(kWramTriggerDx));
     const auto cy = static_cast<std::uint8_t>((y >> 4) + r16(kWramTriggerDy));
     for (int i = 0; i < bytes; i += 6) {
@@ -520,7 +520,7 @@ bool FieldActors::find_trigger(std::uint32_t list, int bytes, int x, int y, std:
     return false;
 }
 
-// $8FAC35: Knopfauslöser 16 Pixel vor der Figur (Sprungtabelle $8FC394).
+// $8FAC35: button trigger 16 pixels in front of the character (jump table $8FC394).
 bool FieldActors::button_trigger(const ActorBlock& b) {
     int x = b.get(ActorWord::X), y = b.get(ActorWord::Y);
     const int facing = b.get(ActorWord::Facing);
@@ -540,7 +540,7 @@ bool FieldActors::button_trigger(const ActorBlock& b) {
     return true;
 }
 
-// $8FACCF bzw. $8FABEC: Lage und Ebene für das Skript ($2421-$2427).
+// $8FACCF or $8FABEC: position and layer for the script ($2421-$2427).
 void FieldActors::note_trigger(std::uint16_t x, std::uint16_t y, std::uint16_t level) {
     w16(kWramTriggerX, x);
     w16(kWramTriggerX + 2, y);
@@ -548,7 +548,7 @@ void FieldActors::note_trigger(std::uint16_t x, std::uint16_t y, std::uint16_t l
     w16(kWramTriggerX + 6, wrap16(level & 0x40));
 }
 
-// $8FAC62: Trittauslöser; derselbe wie im Bild davor löst nicht neu aus ($2429).
+// $8FAC62: step trigger; the same one as in the previous frame does not trigger again ($2429).
 void FieldActors::step_trigger(const ActorBlock& b) {
     std::uint16_t script = 0;
     if (!find_trigger(read_u24(wram_, kWramStepList), r16(kWramStepCount), b.get(ActorWord::X), b.get(ActorWord::Y),
@@ -586,7 +586,7 @@ void FieldActors::run_script(ActorBlock& b) {  // $908279
     start_action(b, record(b.get(ActorWord::Stats), kRecRun));
 }
 
-// $908124: Eintrag der Aktionstabelle zur Blickrichtung; ein schon laufendes Skript bleibt.
+// $908124: action table entry for the facing direction; a script that is already running stays.
 void FieldActors::start_action(ActorBlock& b, std::uint16_t entry) {
     b.switch_script(action_script(rom_, facing_entry(rom_, entry, b.get(ActorWord::Facing))));
 }
@@ -603,7 +603,7 @@ void FieldActors::step(ActorBlock& b, std::int8_t operand) {
     do_move(b, s.distance, facing);
 }
 
-// Opcode $41 ($D086AE): auf Zellen mit Bit 13 (Strömung) ein Schritt der Länge 0.
+// Opcode $41 ($D086AE): take a zero-length step on cells with bit 13 (current).
 void FieldActors::stop(ActorBlock& b) {
     if (b.get(ActorWord::CellAttr) & kAttrRamp) do_move(b, 0, b.get(ActorWord::Facing));
 }
@@ -655,7 +655,7 @@ void FieldActors::do_move(ActorBlock& b, int distance, int facing) {
     b.set(ActorWord::Cell, m.cell);
     b.set(ActorWord::CellAttr, m.cell_attr);
     b.set(ActorWord::CellPos, m.cell_pos);
-    // $8FC2DF: Fortschritt der Steuerblöcke ($8FA784).
+    // $8FC2DF: advance control blocks ($8FA784).
     for (const ActorWord slot : {ActorWord::Attached1, ActorWord::Attached2, ActorWord::Attached3}) {
         if (slot == ActorWord::Attached3 && current_ < kBoy) continue;
         const std::uint16_t control = b.get(slot);
@@ -668,8 +668,8 @@ void FieldActors::do_move(ActorBlock& b, int distance, int facing) {
     }
 }
 
-// $8FB41E: andere Figuren an (x, y). Der Junge und der Hund prüfen gegen Figuren vor $4E89 in der Kette, die
-// übrigen gegen Hund (wenn da) und Jungen. Wer schon überlappt, darf weiter.
+// $8FB41E: other characters at (x, y). The boy and dog check characters before $4E89 in the chain;
+// others check the dog (if present) and the boy. Characters already overlapping may continue.
 bool FieldActors::actor_free(const ActorBlock& self, int x, int y, std::uint16_t level) {
     const std::uint16_t radius = record(self.get(ActorWord::Stats), kRecRadius);
     if (radius == 0) return true;
@@ -690,7 +690,7 @@ bool FieldActors::actor_free(const ActorBlock& self, int x, int y, std::uint16_t
     const auto blocked_by = [&](std::uint16_t address) {
         const ActorBlock o = load(address);
         if (!hits(o)) return false;
-        // $8FB4DD: Berührung mit Wirkung nur, wenn eine Seite angreift (+$16 Bit 14/15); ohne Nachbau.
+        // $8FB4DD: damaging contact only when either side is attacking (+$16 bits 14/15); not implemented.
         if ((self.get(ActorWord::Speed) | o.get(ActorWord::Speed)) & kSpeedDash)
             note("Berührung mit Angriff ($8FB4DD)");
         return true;
