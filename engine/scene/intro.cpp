@@ -13,7 +13,7 @@ using script::u16;
 
 namespace {
 constexpr std::uint16_t kJustLoadedFlag = 0x4B0;
-constexpr std::uint32_t kStartScriptPacked = 0x0061D4;  // $93:E1D4: Skript des neuen Spiels in Slot $28FC
+constexpr std::uint32_t kStartScriptPacked = 0x0061D4;  // $93:E1D4: New game script in slot $28FC
 }  // namespace
 
 std::vector<std::uint8_t> IntroScene::start_memory(bool save_present) {
@@ -35,10 +35,10 @@ IntroScene::IntroScene(Bytes rom, RoomLookup rooms, evermore::span<const std::ui
       demo_(!slot && script::demo_running(vm_)) {
     first_pass_frame_ = load_frame + 1;
     first_pass_tick_ = vm_.r32(script::kTick) + 1;
-    // Bank $7F und Streaming-Puffer (Reste des Titels) aus carry, sonst aus dem Speicher (Abzug).
+    // Bank $7F and streaming buffers (title leftovers) from carry, otherwise from memory (dump).
     FieldCarry first = carry ? *carry : carry_from_wram(vm_.mem);
     keep_previous_grid(first.bank7f);
-    // Neues Spiel ($808CC1): Variablen und Slotliste, Figurenlisten ($8FB15D), Junge und Hund ($8F803C).
+    // New game ($808CC1): Variables and slot list, figure lists ($8FB15D), boy and dog ($8F803C).
     script::new_game(vm_);
     vm_.set_op(0xAB, [this](script::Vm&) {  // $8CECB2: soft reset, the end of the demo ($93:D452)
         restarts_ = true;
@@ -48,32 +48,32 @@ IntroScene::IntroScene(Bytes rom, RoomLookup rooms, evermore::span<const std::ui
     new_party(vm_, actors_);
     if (slot) {
         restore_slot(*slot, vm_.mem);
-        // Das neue Spiel behält drei Flags des Titels ($808CC1); das Laden nicht: im Orakel steht $22EA-$22EB danach
-        // auf 0 (Abzug Prüfpunkt 22 von fight/load), und das Skript von Karte 81 nimmt davon einen anderen Zweig.
+        // A new game keeps three title flags ($808CC1). Loading clears $22EA-$22EB to 0 in the oracle (checkpoint 22
+        // dump from fight/load), which makes the script for map 81 take a different branch.
         vm_.mem[0x22EA] = vm_.mem[0x22EB] = 0;
-        // Flag $4B0 (Bit 0, $237F) gilt nach dem Laden als gesetzt: die Kartenskripte setzen die Figuren dann an den
-        // Ladeplatz der Karte, statt an den Ort des Kartenwechsels (Skript $95E71B, Mitschnitt fight/load/ops.txt).
+        // After a load, flag $4B0 (bit 0, $237F) counts as set. Map scripts then put the figures at the map's load
+        // point instead of the map transition position (script $95E71B, recording fight/load/ops.txt).
         vm_.mem[script::kVarsA + (kJustLoadedFlag >> 3)] |= 1u << (kJustLoadedFlag & 7);
-        // Der Titel hat das HUD angeschaltet ($8F86E6, $0B29 = 1 im Orakel vor und nach dem Lademenü); der Lader
-        // zeichnet es.
+        // The title enabled the HUD ($8F86E6, $0B29 = 1 in the oracle before and after the load menu). The loader draws
+        // it.
         init_hud_boxes(vm_.mem);
         reset_hud(vm_.mem);
         slot_map_ = vm_.mem[script::kMap];
     }
-    // Der Lader ruft das HUD ($8F8979): ist es an, zeichnet $8F87D4 die Kästen und wartet nach jedem ein Bild
-    // (Mitschnitt Bild 2645 und 2646). Die Fläche $23FF der Zeilen 24-27 steht danach im Spiegel (MapSnes::new_game),
-    // die Kästen nur im VRAM, bis der erste Durchlauf das HUD wieder abschaltet ($83) und die Fläche neu hochlädt.
+    // The loader calls the HUD ($8F8979). If enabled, $8F87D4 draws the boxes and waits a frame after each
+    // (recording frames 2645 and 2646). The $23FF area in rows 24-27 is then in the mirror (MapSnes::new_game),
+    // with the boxes only in VRAM until the first pass turns the HUD off again ($83) and reuploads the area.
     if (hud_pass(vm_.mem) == HudDraw::Draw)
         first_pass_frame_ += static_cast<int>(boy_hud(vm_.mem).on) + static_cast<int>(dog_hud(vm_.mem).on);
-    // VRAM, OBJ-Farben und BG3 wie die Namenseingabe sie hinterlässt.
+    // VRAM, OBJ colors and BG3 as left by name entry.
     out_.new_game(before);
     const int first_map = slot ? slot_map_ : kFirstMap;
     load_map(first_map, std::move(first), before.vram);
     if (slot) loader_hud();
-    vm_.w16(script::kMainLoads, u16(vm_.r16(script::kMainLoads) + 1));  // $8EE4D6 nach dem Lader
-    // Das Skript des neuen Spiels kommt in den ersten freien Slot ($28FC), das Kartenskript dahinter. Der Slot des
-    // Titelskripts ($294B, schlafend bei $93:E753) bleibt belegt, steht aber nicht mehr in der Liste (Abzug von
-    // Prüfpunkt 20 und erster Durchlauf im Mitschnitt).
+    vm_.w16(script::kMainLoads, u16(vm_.r16(script::kMainLoads) + 1));  // $8EE4D6 after the loader
+    // The new game script takes the first free slot ($28FC), followed by the map script. The title script's slot
+    // ($294B, asleep at $93:E753) stays occupied and is removed from the list (checkpoint 20 dump and first pass
+    // in the recording).
     if (!slot) vm_.spawn(kStartScriptPacked);
     vm_.start_map(first_map);
     out_.apply_loader_output();
@@ -81,9 +81,9 @@ IntroScene::IntroScene(Bytes rom, RoomLookup rooms, evermore::span<const std::ui
 }
 
 void IntroScene::keep_previous_grid(evermore::span<const std::uint8_t> bank7f) {
-    // Kollisionspuffer $7F:0000 der vorigen Karte mit ihrer Größe $08EE/$08F0: Raster (Wort je Zelle = Byteversatz
-    // des Stempelsatzes), dahinter die Sätze zu 8 Byte mit dem Kollisionswort bei +4 (field_snes, load_bank7f). Hier
-    // genügt jeder Satz im Abstand 8 ab dem Rest des Rasterendes, damit jeder Versatz einen Satz trifft.
+    // Previous map's collision buffer at $7F:0000 with dimensions $08EE/$08F0: Grid (word per cell = byte offset
+    // of the stamp record), followed by 8-byte records with the collision word at +4 (field_snes, load_bank7f).
+    // Any record at intervals of 8 starting at the grid end's remainder suffices here so every offset hits a record.
     constexpr std::size_t kBank = 0x10000, kRecord = 8, kCollision = 4;
     if (bank7f.size() != kBank) return;
     GridBefore& g = grid_before_;

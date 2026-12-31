@@ -1,10 +1,10 @@
 #pragma once
-// Vorspann (Slice 1, Schritt S5, docs/plan.md): Podunk 1965 (Karte 49), Villa 1965 (2), Kino 1995 (50), Villa 1995 (3),
-// Labor und Omnitopia (70) bis "Now what?", gesteuert von den Skripten des Spiels in der Skript-VM.
+// Prologue (Slice 1, step S5, docs/plan.md): Podunk 1965 (map 49), mansion 1965 (2), cinema 1995 (50),
+// mansion 1995 (3), lab and Omnitopia (70) through "Now what?", driven by the game's scripts in the script VM.
 //
-// Die Hauptschleife, den Wirt der Skriptbefehle und die SNES-Ausgabe teilt er mit der Kartenszene (scene/script_map);
-// hier steht nur das neue Spiel, mit dem er beginnt, und woran er endet. Er läuft als Film ohne Spielerfigur; Tasten
-// beenden wie im Original Pausen und Knopfwarten im Text.
+// Shares the main loop, script command host and SNES output with the map scene (scene/script_map). This
+// defines the new game it starts with and its ending condition. It runs as a film without a player character.
+// As in the original, buttons end pauses and text prompts that wait for a press.
 //
 // The demo of the title is the same new game: with flag $49A the enter script of map 49 goes to its maps (24, 10, 25,
 // 26, 16, 84) instead of the prologue (docs/slice/eingaben.md, section Demo).
@@ -22,50 +22,49 @@ namespace evermore {
 class IntroScene final : public ScriptMap {
 public:
     static constexpr int kFirstMap = 49;
-    // Karten des Vorspanns in der Reihenfolge der Kartenwechsel; der Aufrufer liest sie vor dem Spieltakt (read_room
-    // wirft bei kaputten Daten) und reicht sie über RoomLookup herein.
+    // Prologue maps in transition order. The caller reads them before the game tick (read_room throws on bad
+    // data) and passes them in through RoomLookup.
     static constexpr std::array<int, 5> kMaps = {49, 2, 50, 3, 70};
-    // Nach einem Game Over mit Flag $499 springt das Startskript von Karte 49 gleich in den Dschungel (Karte 56), dort
-    // endet der Film.
+    // After Game Over with flag $499, map 49's start script jumps straight to the jungle (map 56), where the
+    // film ends.
     static constexpr int kRetryMap = 56;
-    // Im Orakel lädt das Spiel Karte 49 in Bild 2619 (neues Spiel, Lader in der Zwangsaustastung); der erste
-    // Durchlauf der Hauptschleife ist dort Bild 2647. Gemessen (secret-of-evermore-re
-    // tools/mesen/intro_loader_waits.lua): bis Bild 2645 nur Rechenzeit, die baut die Engine nicht nach (docs/plan.md,
-    // verlorene Takte); danach zwei echte Wartestellen ($80858C aus $8F889E und $8F894C): das HUD-Zeichnen $8F8979 im
-    // Lader, weil $0B29 Bit 0 von der Namenseingabe noch steht. Die späteren Lader (Karten 2, 50, 3, 70) warten nicht
-    // selbst; Ausschalten und Bildwarten danach gehören zu Skriptbefehlen.
+    // In the oracle, the game loads map 49 in frame 2619 (new game, loader in forced blank). The first main loop
+    // pass is frame 2647. Measurements (secret-of-evermore-re tools/mesen/intro_loader_waits.lua) show only
+    // computation through frame 2645, which the engine skips (docs/plan.md, lost ticks). Two actual waits follow
+    // ($80858C from $8F889E and $8F894C) while the loader draws the HUD ($8F8979), because bit 0 of $0B29 remains
+    // set from name entry. Later loaders (maps 2, 50, 3, 70) have no waits of their own. Blanking and frame waits
+    // afterward belong to script commands.
     static constexpr int kOracleLoadFrame = 2619;
 
-    // rom: Skripte, Texte (muss länger leben als die Szene), rooms: die Karten aus kMaps (ebenso). memory: Speicher der
-    // VM beim Verlassen der Namenseingabe (128 KiB, $7E0000 bei 0), before: Bild dabei (VRAM-Reste, Farben).
-    // load_frame: Bild, in dem das neue Spiel Karte 49 lädt; bis zum ersten Durchlauf bleibt das Bild abgeschaltet.
-    // carry: SNES-Ausgabe der Titelkarte (Bank $7F, Streaming-Puffer) getrennt vom Spielzustand; nullptr: aus memory
-    // (ein WRAM-Abzug enthält beides).
-    // slot: statt des neuen Spiels ein geladener Spielstand (restore_slot), der Lader von dessen Karte und das
-    // Kartenskript wie bei jedem Kartenwechsel; endet, wenn dieses Skript fertig ist.
+    // rom: Scripts and text (must outlive the scene). rooms: Maps in kMaps (same lifetime). memory: VM memory on
+    // leaving name entry (128 KiB, $7E0000 at 0). before: Frame at that point (VRAM leftovers, colors).
+    // load_frame: Frame in which the new game loads map 49. The display stays off until the first pass.
+    // carry: SNES output from the title map (bank $7F, streaming buffers), separate from game state. nullptr
+    // uses memory (a WRAM dump includes both).
+    // slot: Load a saved game (restore_slot) in place of a new game and run its map's loader and script as on
+    // any map change. Ends when that script finishes.
     IntroScene(Bytes rom, RoomLookup rooms, evermore::span<const std::uint8_t> memory, const PpuState& before,
                int load_frame = kOracleLoadFrame, const FieldCarry* carry = nullptr, const SaveSlot* slot = nullptr);
-    // Speicher der VM nach Titel und Namenseingabe, wenn kein Abzug vorliegt: Flag $492 ohne Spielstand, Kamera wie am
-    // Ende der Titelszene (Abzug Prüfpunkt 20: $BF, $59, $242B = $200, $242F = $10).
+    // VM memory after title and name entry when no dump is available: Flag $492 without a save, camera as at
+    // the end of the title scene (checkpoint 20 dump: $BF, $59, $242B = $200, $242F = $10).
     static std::vector<std::uint8_t> start_memory(bool save_present);
 
-    // Ein Bild weiter.
     void step(std::uint16_t buttons = 0) { ScriptMap::step(buttons); }
-    // Takt ($0B19) des ersten Durchlaufs: der Zähler aus dem übergebenen Speicher plus eins.
+    // Tick ($0B19) of the first pass: Counter from the supplied memory plus one.
     std::uint32_t first_pass_tick() const { return first_pass_tick_; }
-    // Das Skript von Karte 70 (nach einem Game Over: des Dschungels) ist zu Ende: der Spieler hat die Kontrolle
-    // (Prüfpunkt erste-spielbare-karte).
+    // The script for map 70 (the jungle after Game Over) finished. The player has control
+    // (checkpoint erste-spielbare-karte).
     bool done() const;
     // The film is the demo of the title, not the prologue (script::kDemoFlag): it never gets to done(). It ends with
     // opcode $AB (restarts) or, after START, with the fade of ScriptMap::leaving.
     bool demo() const { return demo_; }
     bool restarts() const { return restarts_; }
 
-    // Wird zu Beginn jedes Durchlaufs gerufen (nach $0B19++, vor dem Läufer), wie der Mitschnitt ihn aufnimmt.
+    // Called at the start of each pass (after $0B19++, before the runner), at the point captured by the recording.
     std::function<void(const IntroScene&)> on_pass;
-    // Prüfnaht: Zufall am Eintritt in den Blitzdurchlauf $90DE81. Das Original dreht ihn in der Leerlaufschleife
-    // weiter, so oft die Rechenzeit reicht; die Form der Blitze und damit die Belegung der Sprite-Plätze hängen daran.
-    // Das Spiel setzt die Naht nie.
+    // Test seam: Random state on entering the lightning pass at $90DE81. The original advances it in the idle
+    // loop as often as CPU time allows, which affects the shape of the lightning and the sprite slots it uses.
+    // Normal gameplay never sets the seam.
     void set_bolt_rng(std::function<void(script::Vm&)> source) { actors_.before_bolts = std::move(source); }
 
 private:
@@ -76,7 +75,7 @@ private:
 
     std::uint32_t first_pass_tick_ = 0;
     bool demo_ = false, restarts_ = false;
-    int slot_map_ = -1;  // Karte des geladenen Spielstands, sonst -1
+    int slot_map_ = -1;  // Loaded save's map, otherwise -1
 };
 
 }  // namespace evermore
