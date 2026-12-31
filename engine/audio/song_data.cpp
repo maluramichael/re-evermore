@@ -58,7 +58,7 @@ bool copy_block(const std::vector<std::uint8_t>& rom, const UploadBlock& b, std:
         const auto dst = static_cast<std::uint16_t>(b.dst + i);
         aram[dst] = rom[off];
         if (written) (*written)[dst] = true;
-        if (++addr > 0xFFFF) {  // nächstes 32-KiB-Fenster
+        if (++addr > 0xFFFF) {  // next 32 KiB window
             addr = 0x8000;
             ++bank;
         }
@@ -94,8 +94,8 @@ SongBank extract_songs(const std::vector<std::uint8_t>& rom) {
         std::vector<SongBank::Block> out;
         for (const UploadBlock& b : blocks) {
             if (!copy_block(rom, b, aram.data(), err)) {
-                // Lied 58: das Skript nennt Quellen hinter dem Ende der ROM ($F4:0609, $FF:0100 ...); das Spiel lädt
-                // es nie (nicht in den Orakel-Läufen). Es bleibt leer statt geraten.
+                // Song 58: the script references sources past the end of the ROM ($F4:0609, $FF:0100 ...); the game
+                // the game never loads it (not in the oracle runs). It is left empty rather than guessed.
                 out.clear();
                 break;
             }

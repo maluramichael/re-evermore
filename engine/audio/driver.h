@@ -1,27 +1,28 @@
 #pragma once
-// Nachbau des Soundtreibers von Secret of Evermore (Squares SPC700-Treiber, Familie "AKAO") als eigener C++-Code.
+// Reimplementation of the Secret of Evermore sound driver (Square's SPC700 driver, "AKAO" family) as standalone C++
+// code.
 //
-// Der Treiber läuft nicht als SPC700-Code: jede Routine ist hier als C++-Funktion mit derselben Ablaufstruktur
-// nachgebildet, rechnet auf den Variablen an ihren Originaladressen im Ton-RAM (Apu::ram) und verbraucht dabei
-// genau so viele SPC700-Takte wie das Original, Takt für Takt (Apu::ticks). DSP-Register, Timer und Ports werden im
-// selben Takt des Befehls gelesen bzw. geschrieben wie vom echten Treiber. Nur so wird die Ausgabe bit-genau gleich:
-// der S-DSP liest seine Register in festen Schritten innerhalb jedes Samples, eine Lautstärke- oder KON-Änderung einen
-// Takt später kann ein anderes Sample ergeben. Die Taktzahlen je Befehl und die Lage der Zugriffe sind am Original
-// gemessen (Referenz-APU in tests/audio_oracle, gleich Mesen2).
+// The driver does not run as SPC700 code: each routine is implemented here as a C++ function with the same control flow
+// structure that operates on the variables at their original addresses in the sound RAM (Apu::ram), consuming exactly
+// as many SPC700 cycles as the original, cycle for cycle (Apu::ticks). DSP registers, timers, and ports are read or
+// written in the same instruction cycle as by the real driver. Only in this way does the output become bit-identical:
+// the S-DSP reads its registers at fixed steps within each sample; a volume or KON change one cycle later can yield a
+// different sample. The cycle counts per instruction and the placement of accesses are measured against the original
+// (reference APU in tests/audio_oracle, matching Mesen2).
 //
-// Daten (Liedsequenzen, Instrumente, BRR-Samples, Tabellen des Treibers) kommen zur Laufzeit aus dem Ton-RAM, das
-// audio/song_data aus der ROM des Spielers füllt, genau wie es das Spiel über den IPL-Lader tut.
+// Data (song sequences, instruments, BRR samples, driver tables) is loaded at runtime from the sound RAM, which
+// audio/song_data fills from the player's ROM, exactly as the game does via the IPL loader.
 //
-// Abgedeckt ist, was die Lieder und Klänge des Slice vom Einschalten bis in den Dschungel samt Lied 37 des Vorspanns
-// brauchen (Liste in docs/audio.md von secret-of-evermore-re). Ein Pfad, der noch nicht nachgebaut ist, wird nicht
-// geraten: unsupported() merkt sich die Originaladresse, der Test schlägt fehl, die Engine protokolliert es.
+// What is covered includes what the songs and sounds of the slice need from power-on through the jungle, including
+// intro song 37 (list in docs/audio.md of secret-of-evermore-re). A path not yet reimplemented is not guessed:
+// unsupported() records the original address, the test fails, and the engine logs it.
 //
-// Länge (docs/conventions.md, Richtwerte 60 und 800 Zeilen): eine Funktion je Routine des Originals, geteilt nur an
-// Unterprogrammen und Sprungzielen des Originals. Davon abgespalten sind bisher seq_loop_check, seq_instrument,
-// seq_loop_start, seq_note_voice, voice_setup_echo, voice_setup_sound und die dsp_voice_*-Schritte. Noch zu lang und
-// nicht weiter geteilt sind seq_track (154 Zeilen), seq_note_voice, voice_setup, dsp_tick, dsp_voice_envelope,
-// lfo_setup und env_tail; das ist offen. Deshalb liegen auch driver.cpp, driver_voice.cpp und driver_seq.cpp über 800
-// Zeilen.
+// Length (docs/conventions.md, target lengths of 60 and 800 lines): one function per original routine, split only at
+// subroutines and jump targets of the original. Split off so far are seq_loop_check, seq_instrument,
+// seq_loop_start, seq_note_voice, voice_setup_echo, voice_setup_sound, and the dsp_voice_* steps. Still too long and
+// not yet further split are seq_track (154 lines), seq_note_voice, voice_setup, dsp_tick, dsp_voice_envelope,
+// lfo_setup and env_tail; this is open. That is why driver.cpp, driver_voice.cpp, and driver_seq.cpp also exceed 800
+// lines.
 #include <algorithm>
 #include <cstdint>
 #include <functional>
@@ -30,7 +31,7 @@
 
 namespace evermore::audio {
 
-// MUL YA und DIV YA,X wie die Hardware (DIV mit dem 9-Schritt-Verfahren, auch bei Überlauf).
+// MUL YA and DIV YA,X as in hardware (DIV with the 9-step method, even on overflow).
 inline void mul_ya(std::uint8_t& a, std::uint8_t& y) {
     const std::uint16_t r = static_cast<std::uint16_t>(a * y);
     a = static_cast<std::uint8_t>(r);
@@ -56,16 +57,16 @@ class Driver {
 public:
     explicit Driver(Apu& apu) : apu_(apu) {}
 
-    // Einsprung des Treibers ($0700) mit dem Ton-RAM, wie es nach dem Hochladen vorliegt: Timer, Variablen,
-    // Echopuffer und DSP werden initialisiert wie im Original, danach steht der Treiber in der Hauptschleife.
+    // Driver entry point ($0700) with the sound RAM as it is laid out after loading: timers, variables,
+    // echo buffers and DSP are initialized as in the original, after which the driver sits in the main loop.
     void enter();
 
-    // Ein Durchlauf der Hauptschleife ($071E): Kommandos holen, 2-kHz-Lautstärkerampe, Sequenzer-Tick (Timer 1,
-    // Tempo), DSP-Tick (Timer 0, 50 Hz). Dauert je nach Arbeit wenige bis einige tausend Takte.
+    // One pass through the main loop ($071E): fetch commands, 2-kHz volume ramp, sequencer tick (Timer 1,
+    // Tempo), DSP tick (Timer 0, 50 Hz). Takes a few to several thousand cycles depending on the workload.
     void step();
 
-    // Den Stand eines anderen Treibers übernehmen (Schnappschuss): Register des SPC700 und Lader; die Variablen liegen
-    // im Ton-RAM (Apu::load_state).
+    // Adopt the state of another driver (snapshot): SPC700 registers and loader; the variables reside
+    // in the sound RAM (Apu::load_state).
     void load_state(const Driver& from) {
         A = from.A;
         X = from.X;
@@ -75,11 +76,11 @@ public:
         effect_voices_ = from.effect_voices_;
     }
 
-    // Läuft, bis mindestens n Stereo-Samples erzeugt sind.
+    // Runs until at least n stereo samples have been generated.
     void run_samples(std::size_t n);
 
-    // Der Treiber ist mit Kommando $0E in den Lader gesprungen ($0000) und wartet auf das Hochladen. step() lässt
-    // dann nur die APU weiterlaufen (der Lader schreibt weder DSP noch Timer), bis enter() den Treiber neu startet.
+    // The driver has jumped to the loader via command $0E ($0000) and is waiting for the load. step() lets
+    // only the APU keep running (the loader writes neither DSP nor timers), until enter() restarts the driver.
     bool in_loader() const { return loader_; }
 
     // The player's volumes in percent, 0 to 100 (values outside are clamped): song voices read $61 times the one,
@@ -91,31 +92,31 @@ public:
     // Music volume 0 or 100 (-showcase-nomusic).
     void mute_music(bool muted) { set_music_volume(muted ? 0 : 100); }
 
-    // Erste Originaladresse eines nicht nachgebauten Pfades (0 = keiner).
+    // First original address of a not-yet-reimplemented path (0 = none).
     std::uint16_t unsupported_pc() const { return unsupported_; }
 
-    // Zum Vergleich mit dem Original: wird an jeder markierten Originaladresse mit dem Taktzähler aufgerufen.
+    // For comparison with the original: called at each marked original address with the cycle counter.
     std::function<void(std::uint16_t, std::uint64_t)> on_mark;
 
 private:
     Apu& apu_;
-    // Register des SPC700 (Akkumulator, Index X, Index Y). Bewusst mit den Namen des Originals, damit jede Routine
-    // Zeile für Zeile neben der Disassemblierung lesbar bleibt (Kommentare nennen die Befehle).
+    // SPC700 registers (accumulator, index X, index Y). Deliberately using the original names so that every routine
+    // remains readable line by line alongside the disassembly (comments reference the instructions).
     std::uint8_t A = 0, X = 0, Y = 0;
     std::uint16_t unsupported_ = 0;
     int music_percent_ = 100;
     int effects_percent_ = 100;
     std::uint8_t effect_voices_ = 0;  // one bit per voice: it played an effect last
-    bool loader_ = true;              // vor dem ersten Einsprung läuft kein Treibercode (IPL-Lader des Tonchips)
+    bool loader_ = true;              // Before the first call, no driver code runs (IPL loader of the sound chip).
 
-    // t(n): n SPC700-Takte vergehen lassen (DSP und Timer laufen mit). Die Zahlen hinter den Schritten sind die
-    // Taktzahlen der Originalbefehle in Programmreihenfolge, z. B. t(5 + 4) für MOV A,!abs; MOV dp,A.
-    // m(a): Byte a im Ton-RAM (Variablen des Treibers, Namen in audio/driver_ram.h).
+    // t(n): let n SPC700 cycles elapse (DSP and timers keep running). The numbers after the steps are the
+    // cycle counts of the original instructions in program order, e.g. t(5 + 4) for MOV A,!abs; MOV dp,A.
+    // m(a): byte a in the sound RAM (driver variables, names in audio/driver_ram.h).
     void t(int n) { apu_.ticks(n); }
     std::uint8_t& m(std::uint16_t a) { return apu_.ram[a]; }
-    // Lesen über den Bus des SPC700, wo der Zeiger überallhin zeigen kann: bei eingeblendetem IPL-ROM liefern
-    // $FFC0-$FFFF dessen Bytes (Kopf vor Sample 0, wenn dessen Eintrag 0 ist), $F0-$FF die Register (vor Lied 0 zeigt
-    // der vom Echo überschriebene Tabellenzeiger in $00/$01 auf die Nullseite).
+    // Read over the SPC700 bus, where the pointer can point anywhere: when the IPL ROM is mapped, addresses
+    // $FFC0-$FFFF return its bytes (header before sample 0, when its entry is 0), and $F0-$FF return the registers
+    // (before song 0, the table pointer in $00/$01, overwritten by the echo, points to the zero page).
     std::uint8_t rd(std::uint16_t a) { return apu_.read(a); }
     std::uint8_t ior(int at, int len, std::uint16_t a) {
         t(at);
@@ -128,8 +129,8 @@ private:
         apu_.io_write(a, v);
         t(len - at);
     }
-    // MOV A,[dp]+Y (6 Takte) mit den Buszugriffen auf ihrem Takt: Zeiger in Takt 3 und 4, Daten in Takt 6. Nur nötig,
-    // wo der DSP den Zeiger während des Befehls überschreiben kann (Echo bei ESA = 0).
+    // MOV A,[dp]+Y (6 cycles) with the bus accesses on their respective cycles: pointer on cycles 3 and 4, data on
+    // cycle 6. Only needed where the DSP can overwrite the pointer during the instruction (echo when ESA = 0).
     std::uint8_t load_ind_y(std::uint8_t dp) {
         t(3);
         const std::uint8_t lo = m(dp);
@@ -138,7 +139,7 @@ private:
         t(2);
         return rd(static_cast<std::uint16_t>((hi << 8 | lo) + Y));
     }
-    // Verzweigung: kostet nt Takte, wenn nicht genommen, sonst tk.
+    // Branch: costs nt cycles if not taken, tk otherwise.
     bool br(bool cond, int nt = 2, int tk = 4) {
         t(cond ? tk : nt);
         return cond;
@@ -162,21 +163,21 @@ private:
         Y = static_cast<std::uint8_t>(v >> 8);
     }
 
-    void entry();      // Rumpf von enter()
-    void main_loop();  // Rumpf von step()
+    void entry();      // Skeleton of enter()
+    void main_loop();  // Skeleton of step()
 
-    // Routinen, benannt nach ihrer Originaladresse
+    // Routines, named after their original address
     void poll();                                               // $0BF3 Kommando-Port abfragen
-    void cmd_dispatch();                                       // $0C38 Kommando nach Nummer
-    void cmd_enqueue();                                        // $0C40 Kommando in die Warteschlange
+    void cmd_dispatch();                                       // $0C38 Command by number
+    void cmd_enqueue();                                        // $0C40 Enqueue command
     void cmd_enqueue_tail();                                   // $0C4B
     void cmd_02();                                             // $0C79
     void cmd_upload();                                         // $078C Kommando 0E
     void cmd_fade(std::uint16_t target);                       // $0CF5, $0DA4, $0DA9
-    bool cmd_store(std::uint16_t target);                      // Kommandos, die nur Parameter ablegen
+    bool cmd_store(std::uint16_t target);                      // Commands that only store parameters
     void queue_run();                                          // $0B63 Warteschlange abarbeiten
     void queued(std::uint8_t cmd);                             // $0BA4 Sprungtabelle $1DFC
-    std::uint8_t ramp();                                       // $074A Lautstärkerampe (Timer 2)
+    std::uint8_t ramp();                                       // $074A Volume ramp (Timer 2)
     void dsp_tick();                                           // $0830 DSP-Tick (Timer 0)
     void volume_target();                                      // $08EC
     void dsp_voice_sample_switch();                            // $084A
@@ -228,8 +229,8 @@ private:
     void seq_release(std::uint8_t x);                          // $17B0
     void seq_reduce(std::uint8_t a, std::uint8_t y);           // $171B
     std::uint8_t seq_idx5(std::uint8_t a);                     // $17D3
-    bool seq_command(std::uint16_t target);                    // Sequenzbefehle ohne Wartezeit
-    void seq_track(std::uint8_t x);                            // $1856 und folgende: Ereignisse einer Spur
+    bool seq_command(std::uint16_t target);                    // Sequencer commands without wait time
+    void seq_track(std::uint8_t x);                            // $1856 and following: Track events
     bool seq_loop_check();                                     // $1858
     bool seq_instrument();                                     // $1AC6
     bool seq_loop_start();                                     // $1B01

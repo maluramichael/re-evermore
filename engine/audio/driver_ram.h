@@ -1,29 +1,29 @@
 #pragma once
-// Adressen des Soundtreibers im Ton-RAM und die Register von SPC700 und S-DSP, wie sie der Nachbau (audio/driver)
-// benutzt. Bedeutung soweit verfolgt (secret-of-evermore-re docs/audio.md); reine Zwischenspeicher einer Routine
-// stehen dort als Kommentar, wo sie benutzt werden.
+// Sound driver addresses in sound RAM and SPC700 and S-DSP registers used by the reimplementation (audio/driver)
+// Their meanings are documented as far as understood (secret-of-evermore-re docs/audio.md); routine-local temporaries
+// are documented where they are used.
 #include <cstdint>
 
 namespace evermore::audio {
 
-// Register des SPC700 ($F0-$FF)
+// SPC700 registers ($F0-$FF)
 namespace io {
-constexpr std::uint16_t kControl = 0xF1;  // Timer an/aus, Ports löschen, IPL-ROM einblenden
+constexpr std::uint16_t kControl = 0xF1;  // Timers on/off, clear ports, map IPL ROM
 constexpr std::uint16_t kDspAddr = 0xF2;
 constexpr std::uint16_t kDspData = 0xF3;
-constexpr std::uint16_t kPort0 = 0xF4;  // Parameter (niedrig)
-constexpr std::uint16_t kPort1 = 0xF5;  // Parameter (hoch)
-constexpr std::uint16_t kPort2 = 0xF6;  // Zähler der Kommandos
-constexpr std::uint16_t kPort3 = 0xF7;  // Kommando
+constexpr std::uint16_t kPort0 = 0xF4;  // Parameter (low)
+constexpr std::uint16_t kPort1 = 0xF5;  // Parameter (high)
+constexpr std::uint16_t kPort2 = 0xF6;  // Command counter
+constexpr std::uint16_t kPort3 = 0xF7;  // Command
 constexpr std::uint16_t kTimer0Target = 0xFA;
 constexpr std::uint16_t kTimer1Target = 0xFB;
 constexpr std::uint16_t kTimer2Target = 0xFC;
-constexpr std::uint16_t kTimer0Out = 0xFD;  // DSP-Tick, 50 Hz
-constexpr std::uint16_t kTimer1Out = 0xFE;  // Sequenzer, 50 Hz
-constexpr std::uint16_t kTimer2Out = 0xFF;  // Lautstärkerampe, 2 kHz
+constexpr std::uint16_t kTimer0Out = 0xFD;  // DSP tick, 50 Hz
+constexpr std::uint16_t kTimer1Out = 0xFE;  // Sequencer, 50 Hz
+constexpr std::uint16_t kTimer2Out = 0xFF;  // Volume ramp, 2 kHz
 }  // namespace io
 
-// Globale Register des S-DSP (Stimmenregister: Stimme * $10 + 0..9, Tabellen $07DF-$0824 im Treiber)
+// Global S-DSP registers (voice registers: voice * $10 + 0..9, tables $07DF-$0824 in the driver)
 namespace dsp {
 constexpr std::uint8_t kPmon = 0x2D;
 constexpr std::uint8_t kNon = 0x3D;
@@ -36,49 +36,49 @@ constexpr std::uint8_t kEsa = 0x6D;
 constexpr std::uint8_t kEndx = 0x7C;
 }  // namespace dsp
 
-// Variablen des Treibers (direkte Seite, beim Einsprung gelöscht)
+// Driver variables (direct page, cleared on entry)
 namespace ram {
-constexpr std::uint16_t kPtr = 0x00;     // $00/$01: Zeiger für [$00]+Y
-constexpr std::uint16_t kState7 = 0x07;  // Zustandsbits: .0 Klang, .1 Sequenzer an, .3 nur Hüllkurven, .4 keine Musik
-constexpr std::uint16_t kState8 = 0x08;  // .1 Warteschlange voll, .2 Tonhöhen-Hüllkurve, .3 Ports abfragen, .4 Klang
-constexpr std::uint16_t kState9 = 0x09;  // .1 Kommando angenommen
-constexpr std::uint16_t kInstr = 0x20;   // $20/$21: Zeiger auf das Instrument
-constexpr std::uint16_t kSfx = 0x22;     // $22/$23: Zeiger in die Klangtabelle
-constexpr std::uint16_t kVoice = 0x28;   // aktuelle Stimme
-constexpr std::uint16_t kTable = 0x29;   // $29/$2A: Zeiger aus $1063
-constexpr std::uint16_t kVoiceField = 0x2D;  // Stimme + Feld (Hüllkurven-Index)
-constexpr std::uint16_t kTemp = 0x3A;        // $3A/$3B: Zwischenspeicher
-constexpr std::uint16_t kVoiceBit = 0x4C;    // Bit der aktuellen Stimme
-constexpr std::uint16_t kVoiceMask = 0x4D;   // ~Bit der aktuellen Stimme
-constexpr std::uint16_t kVoiceNum = 0x4E;    // Stimme beim Belegen
-constexpr std::uint16_t kInstrFlags = 0x4F;  // Flags des Instruments der Stimme
-constexpr std::uint16_t kTrack = 0x8B;       // aktuelle Spur
-constexpr std::uint16_t kCounter = 0xED;     // letzter angenommener Zähler (Port 2)
+constexpr std::uint16_t kPtr = 0x00;     // $00/$01: pointer for [$00]+Y
+constexpr std::uint16_t kState7 = 0x07;  // State bits: .0 sound effect, .1 sequencer on, .3 envelopes only, .4 no music
+constexpr std::uint16_t kState8 = 0x08;  // .1 queue full, .2 pitch envelope, .3 poll ports, .4 sound effect
+constexpr std::uint16_t kState9 = 0x09;  // .1 command accepted
+constexpr std::uint16_t kInstr = 0x20;   // $20/$21: pointer to the instrument
+constexpr std::uint16_t kSfx = 0x22;     // $22/$23: pointer into the sound effect table
+constexpr std::uint16_t kVoice = 0x28;   // current voice
+constexpr std::uint16_t kTable = 0x29;   // $29/$2A: pointer from $1063
+constexpr std::uint16_t kVoiceField = 0x2D;  // voice + field (envelope index)
+constexpr std::uint16_t kTemp = 0x3A;        // $3A/$3B: temporary storage
+constexpr std::uint16_t kVoiceBit = 0x4C;    // bit for the current voice
+constexpr std::uint16_t kVoiceMask = 0x4D;   // ~bit for the current voice
+constexpr std::uint16_t kVoiceNum = 0x4E;    // voice being assigned
+constexpr std::uint16_t kInstrFlags = 0x4F;  // instrument flags for the voice
+constexpr std::uint16_t kTrack = 0x8B;       // current track
+constexpr std::uint16_t kCounter = 0xED;     // last accepted counter (port 2)
 }  // namespace ram
 
-// Tabellen je Stimme (+X) bzw. je Spur (+X)
+// Tables per voice (+X) or per track (+X)
 namespace tab {
-constexpr std::uint16_t kVoiceFlags = 0x0067;  // Flags des Instruments
-constexpr std::uint16_t kVoiceState = 0x006F;  // 0 frei, $80 belegt
-constexpr std::uint16_t kTrackPtrLo = 0x008F;  // Spurzeiger
+constexpr std::uint16_t kVoiceFlags = 0x0067;  // instrument flags
+constexpr std::uint16_t kVoiceState = 0x006F;  // 0 free, $80 assigned
+constexpr std::uint16_t kTrackPtrLo = 0x008F;  // track pointer
 constexpr std::uint16_t kTrackPtrHi = 0x00A3;
-constexpr std::uint16_t kTrackWait = 0x00B7;   // Wartezeit der Spur
-constexpr std::uint16_t kVolTargetL = 0x0228;  // Ziel der Lautstärkerampe links
-constexpr std::uint16_t kVolTargetR = 0x0230;  // ... rechts
-constexpr std::uint16_t kVoiceCtl = 0x0246;    // .0 losgelassen, .1 Klang
-constexpr std::uint16_t kTrackState = 0x0366;  // 0 aus, 2 wartet, 4 liest, 8 gleitet
+constexpr std::uint16_t kTrackWait = 0x00B7;   // track wait time
+constexpr std::uint16_t kVolTargetL = 0x0228;  // target for the left volume ramp
+constexpr std::uint16_t kVolTargetR = 0x0230;  // ... right
+constexpr std::uint16_t kVoiceCtl = 0x0246;    // .0 released, .1 sound effect
+constexpr std::uint16_t kTrackState = 0x0366;  // 0 stopped, 2 waiting, 4 reading, 8 sliding
 constexpr std::uint16_t kTrackVolume = 0x05C3;
-constexpr std::uint16_t kQueueCmd = 0x1087;  // Kommando-Warteschlange (24 Plätze)
+constexpr std::uint16_t kQueueCmd = 0x1087;  // Command Queue (24 slots)
 constexpr std::uint16_t kQueueP0 = 0xFD04;
 constexpr std::uint16_t kQueueP1 = 0xFD1C;
 }  // namespace tab
 
-// Tabellen im Treiber-Abbild
+// Tables in the driver image
 namespace drv {
-constexpr std::uint16_t kAccept = 0x0BA5;   // Annahme je Kommando
-constexpr std::uint16_t kExecute = 0x1DFC;  // Ausführung je Kommando
-constexpr std::uint16_t kOpcodes = 0x1C51;  // Sequenzbefehle $E0-$FF
-constexpr std::uint16_t kLoader = 0xFE80;   // Lader, wird nach $0000 kopiert
+constexpr std::uint16_t kAccept = 0x0BA5;   // acceptance per command
+constexpr std::uint16_t kExecute = 0x1DFC;  // execution per command
+constexpr std::uint16_t kOpcodes = 0x1C51;  // sequence commands $E0-$FF
+constexpr std::uint16_t kLoader = 0xFE80;   // loader, copied to $0000
 }  // namespace drv
 
 }  // namespace evermore::audio

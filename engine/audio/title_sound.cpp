@@ -5,9 +5,9 @@
 namespace evermore::audio {
 namespace {
 
-// Was die SNES-CPU vom Einschalten über das Titelbild bis Lied 37 (60 s) ohne Eingabe an den Tonchip schickt (Europa,
-// Port-Protokoll des Orakels ohne Eingabe, soe.spc_slice --attract): Bild, Master-Takte nach Bildanfang, Kommando,
-// Parameter, Abstand der Schreibzugriffe auf Port 1, 2 und 3 nach Port 0.
+// What the SNES CPU sends to the sound chip from power-on through the title screen to Song 37 (60 s) without input
+// (Europe, Oracle port protocol with no input, soe.spc_slice --attract): Frame, master clocks after frame start,
+// command, parameters, spacing of write accesses to Port 1, 2, and 3 after Port 0.
 struct TitleCommand {
     int frame;
     std::uint32_t offset;
@@ -79,7 +79,7 @@ constexpr TitleCommand kTitleCommands[] = {
     {2666, 58448, 0x1C, 0x80, 0x80, 42, 96, 102},
     {2666, 62984, 0x1A, 0x00, 0x00, 42, 96, 102},
     {2666, 67478, 0x0E, 0x00, 0x00, 82, 136, 142},
-    // Lied 37 (Vorspann ohne Eingabe): Start, Klänge
+    // Song 37 (intro sequence without input): start, sound events
     {2741, 275576, 0x02, 0x88, 0xCB, 42, 96, 102},
     {2748, 367954, 0x06, 0x24, 0x00, 42, 96, 102},
     {2909, 86878, 0x30, 0xFF, 0xFE, 42, 96, 102},
@@ -150,10 +150,10 @@ constexpr TitleCommand kTitleCommands[] = {
     {5496, 15186, 0x04, 0x37, 0x00, 42, 96, 102},
 };
 
-// Ende der vier Hochladevorgänge als Taktzählerstand der APU (Einsprung des Treibers bei $0700, gleicher Abzug) und
-// das Bild, in dem das Spiel sie anstößt (Kommando $0E; der Treiber kommt beim Einschalten): Treiber (Einsprung im
-// Bild 325), Lied 0 (377), Lied 1 (497), Lied 37 (2740).
-// Feldreihenfolge wie die Tabelle (Bild, Takt, Lied); bei vier Einträgen zählt das Füllen nicht.
+// End of the four uploads as the APU cycle counter value (driver entry at $0700, same dump) and
+// the frame in which the game triggers them (command $0E; the driver is invoked at power-on): driver (entry at
+// frame 325), song 0 (377), song 1 (497), song 37 (2740).
+// Field order as in the table (Frame, Cycle, Song); for four entries, filling is not counted.
 // NOLINTNEXTLINE(clang-analyzer-optin.performance.Padding)
 struct TitleUpload {
     int frame;

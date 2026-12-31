@@ -1,11 +1,11 @@
-// Nachbau des Soundtreibers, siehe driver.h. Jede Routine trägt die Originaladresse im Namen bzw. im Kommentar; die
-// Zahl hinter jedem Schritt ist die Taktzahl des Originalbefehls, ior/iow liegen auf dem Takt des Buszugriffs.
-// Bedeutung der Variablen (Ton-RAM):
-//   $07/$08/$09 Zustandsbits, $24/$25 Zeiger auf die Sample-Tabelle ($1F00), $28 Stimme, $2D Index Stimme+Feld,
-//   $4C/$4D Stimmenbit und Maske, $58..$63 Stimmenmasken (KON, KOFF, Echo, frei, ...), $67+X Stimmenflags,
-//   $6F+X Stimmenzustand, $0228/$0230+X Ziel-Lautstärke links/rechts (Rampe auf 2 kHz), $0133/$013B+X Tonhöhe,
-//   $FCCC+X letzter GAIN-Wert, $FCF4+X aktuelles Sample, $1087/$FD04/$FD1C Kommando-Warteschlange (24 Plätze),
-//   $88/$89 Zahl der Spuren, $8B Spur, $8F/$A3+X Spurzeiger, $B7+X Wartezeit der Spur, $0366+X Spurzustand.
+// Reimplementation of the sound driver, see driver.h. Each routine carries the original address in its name or in the
+// comment; the number after each step is the cycle count of the original instruction; ior/iow occur on the bus-access
+// cycle. Meaning of the variables (tone RAM):
+//   $07/$08/$09 state bits, $24/$25 pointer to the sample table ($1F00), $28 voice, $2D voice+field index,
+//   $4C/$4D voice bit and mask, $58..$63 voice masks (KON, KOFF, Echo, free, ...), $67+X voice flags,
+//   $6F+X voice state, $0228/$0230+X target volume left/right (ramp at 2 kHz), $0133/$013B+X pitch,
+//   $FCCC+X last GAIN value, $FCF4+X current sample, $1087/$FD04/$FD1C command queue (24 slots),
+//   $88/$89 number of tracks, $8B track, $8F/$A3+X track pointer, $B7+X track wait time, $0366+X track state.
 #include "audio/driver.h"
 #include "audio/driver_ram.h"
 
@@ -14,18 +14,18 @@
 namespace evermore::audio {
 namespace {
 
-// Der Sprung in den Lader ($0000) kehrt im Original nie zurück, egal aus welcher Tiefe (Kommandos werden auch in der
-// Rampe und im DSP-Tick angenommen). Im Nachbau rollt diese Ausnahme den Aufrufstapel bis step()/enter() ab.
+// The jump to the loader ($0000) never returns in the original, regardless of call depth (commands are also accepted in
+// the ramp and in the DSP tick). In the reimplementation this exception unwinds the call stack down to step()/enter().
 struct LoaderJump {};
 
 }  // namespace
 
-// $0700: Einsprung nach dem Hochladen
+// $0700: Entry point after loading
 void Driver::enter() {
     loader_ = false;
     try {
         entry();
-    } catch (const LoaderJump&) {  // NOLINT(bugprone-empty-catch): Ausstieg in den Lader
+    } catch (const LoaderJump&) {  // NOLINT(bugprone-empty-catch): Exit to the loader
     }
 }
 
@@ -35,26 +35,26 @@ void Driver::entry() {
     iow(5, 5, io::kTimer0Target, 0xA0);  // Timer 0: 8 kHz / 160 = 50 Hz
     iow(5, 5, io::kTimer1Target, 0xA0);  // Timer 1: 50 Hz (Sequenzer)
     iow(5, 5, io::kTimer2Target, 0x20);  // Timer 2: 64 kHz / 32 = 2 kHz (Rampe)
-    iow(5, 5, io::kControl, 0x87);       // Timer an, IPL-ROM eingeblendet
+    iow(5, 5, io::kControl, 0x87);       // Timer on, IPL-ROM mapped in
     t(8);
     init();
     m(0x24) = 0x00;
     t(5);
     m(0x25) = 0x1F;
-    t(5);  // Sample-Tabelle bei $1F00
+    t(5);  // Sample table at $1F00
     iow(5, 5, io::kPort2, 0x01);
     m(ram::kState8) |= 0x08;
     t(4);
 }
 
 void Driver::step() {
-    if (loader_) {  // im Lader: nur APU-Takte, der Treibercode läuft nicht
+    if (loader_) {  // in the loader: only APU ticks, driver code does not run
         t(32);
         return;
     }
     try {
         main_loop();
-    } catch (const LoaderJump&) {  // NOLINT(bugprone-empty-catch): Ausstieg in den Lader
+    } catch (const LoaderJump&) {  // NOLINT(bugprone-empty-catch): Exit to the loader
     }
 }
 
@@ -73,7 +73,7 @@ void Driver::main_loop() {
     t(2);
     t(8);
     ramp();
-    if (m(ram::kState7) & 0x10) {  // BBS $07.4,$0741: kein Lied aktiv, Sequenzer auslassen
+    if (m(ram::kState7) & 0x10) {  // BBS $07.4,$0741: no song active, skip sequencer
         t(7);
     } else {
         t(5);
@@ -109,7 +109,7 @@ void Driver::run_samples(std::size_t n) {
     while (apu_.samples.size() < n * 2 && !unsupported_) step();
 }
 
-// $0BF3: Port 2 (Zähler der SNES-CPU) abfragen; neue Kommandos sofort annehmen (bewahrt A, X, Y)
+// $0BF3: Poll Port 2 (SNES CPU counter); accept new commands immediately (preserves A, X, Y)
 void Driver::poll() {
     for (;;) {
         mark(0x0BF3);
@@ -125,20 +125,20 @@ void Driver::poll() {
         std::uint8_t a;
         for (;;) {
             a = ior(3, 3, io::kPort2);
-            const std::uint8_t again = ior(3, 3, io::kPort2);  // CBNE $F6: zweimal gleich gelesen?
+            const std::uint8_t again = ior(3, 3, io::kPort2);  // CBNE $F6: read the same value twice?
             if (a == again) {
                 t(2);
                 break;
             }
             t(4);
         }
-        if (a == m(0x03)) {  // CBNE $03,$0C03: kein Kommando
+        if (a == m(0x03)) {  // CBNE $03,$0C03: no command
             t(5);
             t(4 + 5);  // POP A; RET
             return;
         }
         t(7);
-        if (a == m(ram::kCounter)) {  // CBNE $ED,$0C08: Zähler schon bekannt
+        if (a == m(ram::kCounter)) {  // CBNE $ED,$0C08: counter already known
             t(5);
             t(4 + 5);  // POP A; RET
             return;
@@ -151,13 +151,13 @@ void Driver::poll() {
         m(ram::kCounter) = a;
         t(4);
         for (std::uint16_t p : {std::uint16_t(0xF4), std::uint16_t(0xF5), std::uint16_t(0xF7)}) {
-            t(3);  // MOV $F4,$F4 usw.: Port zurückspiegeln
+            t(3);  // MOV $F4,$F4 etc.: Reflect port
             const std::uint8_t v = apu_.io_read(p);
             t(2);
             apu_.io_write(p, v);
         }
         a = ior(3, 3, io::kPort3);  // Kommando
-        if (br(a == 0)) {           // BEQ $0C01: kein Kommando, nur Zähler
+        if (br(a == 0)) {           // BEQ $0C01: no command, counter only
             t(4 + 5);               // POP A; RET
             return;
         }
@@ -168,7 +168,7 @@ void Driver::poll() {
         m(0x30) = a;
         t(4);
         t(2);                  // CMP A,#$4D
-        if (!br(a >= 0x4D)) {  // BCS $0C31: Nummern ab $4D werden nicht angenommen
+        if (!br(a >= 0x4D)) {  // BCS $0C31: Numbers from $4D onward are not accepted
             t(3);              // MOVW YA,$F4
             A = apu_.io_read(io::kPort0);
             t(2);
@@ -176,7 +176,7 @@ void Driver::poll() {
             m(0x31) = A;
             m(0x32) = Y;
             t(5);
-            t(3);  // CMP $ED,$F6: Zähler inzwischen geändert?
+            t(3);  // CMP $ED,$F6: Counter changed in the meantime?
             const std::uint8_t cnt = apu_.io_read(io::kPort2);
             t(3);
             if (!br(m(ram::kCounter) != cnt)) {  // BNE $0C31
@@ -188,7 +188,7 @@ void Driver::poll() {
         X = sx;
         Y = sy;
         t(4 + 4 + 4);                     // POP X; POP Y; POP A
-        if (!(m(ram::kState9) & 0x02)) {  // BBS $09.1,$0BF3: nach einem angenommenen Kommando nochmals abfragen
+        if (!(m(ram::kState9) & 0x02)) {  // BBS $09.1,$0BF3: After accepting a command, poll again
             t(5 + 5);
             return;
         }
@@ -207,7 +207,7 @@ void Driver::cmd_dispatch() {
         case 0x0C79:
             cmd_02();
             break;
-        case 0x078C:  // Kommando 0E, direkt beim Annehmen
+        case 0x078C:  // Command 0E, handled immediately upon acceptance
             mark(0x078C);
             cmd_upload();
             break;
@@ -217,20 +217,20 @@ void Driver::cmd_dispatch() {
     }
 }
 
-// $0C40: Kommando bestätigen und in die Warteschlange stellen
+// $0C40: Confirm command and place in the queue
 void Driver::cmd_enqueue() {
     mark(0x0C40);
-    if (!br(m(ram::kState8) & 0x02, 5, 7)) {  // BBS $08.1,$0C4B: Warteschlange voll
+    if (!br(m(ram::kState8) & 0x02, 5, 7)) {  // BBS $08.1,$0C4B: queue full
         A = ior(3, 3, io::kPort2);
-        iow(5, 5, io::kControl, 0xB7);  // Ports löschen
-        iow(4, 4, io::kPort2, A);       // Zähler zurückmelden
+        iow(5, 5, io::kControl, 0xB7);  // Clear ports
+        iow(4, 4, io::kPort2, A);       // Report counter
         A = X;
         t(2);
     }
     cmd_enqueue_tail();
 }
 
-// $0C4B: Kommando A mit Parameter $31/Y anhängen; ist die Warteschlange voll, den Zähler zurücknehmen ($0C73)
+// $0C4B: Append command A with parameter $31/Y; if the queue is full, roll back the counter ($0C73)
 void Driver::cmd_enqueue_tail() {
     if (br(m(ram::kState8) & 0x02, 5, 7)) {  // BBS $08.1,$0C73
         m(ram::kCounter) = m(0xEE);
@@ -264,7 +264,7 @@ void Driver::cmd_enqueue_tail() {
     m(0xEA) = A;
     t(4 + 2);
     if (!br(A != 0x18)) {         // BNE $0C78
-        m(ram::kState8) |= 0x02;  // voll
+        m(ram::kState8) |= 0x02;  // full
         t(4);
         m(ram::kState9) &= static_cast<std::uint8_t>(~0x02);
         t(4);
@@ -272,7 +272,7 @@ void Driver::cmd_enqueue_tail() {
     t(5);  // RET
 }
 
-// $0C79: Kommando 2 (nach dem Hochladen): Echopuffer löschen, Lautstärken auf 0 rampen
+// $0C79: Command 2 (after upload): Clear echo buffer, ramp volumes to 0
 void Driver::cmd_02() {
     mark(0x0C79);
     A = ior(3, 3, io::kPort2);
@@ -304,7 +304,7 @@ void Driver::cmd_02() {
     t(5);
 }
 
-// $0B63: angenommene Kommandos ausführen
+// $0B63: Execute accepted commands
 void Driver::queue_run() {
     for (;;) {
         mark(0x0B63);
@@ -367,21 +367,21 @@ void Driver::queue_run() {
     }
 }
 
-// $0BA4: JMP [$1DFC+X], Kommando mit Parameter A (niedrig), Y (hoch); Rücksprung nach $0B9E
+// $0BA4: JMP [$1DFC+X], command with parameter A (low), Y (high); return to $0B9E
 void Driver::queued(std::uint8_t cmd) {
     t(6);
     const std::uint16_t target = w16(static_cast<std::uint16_t>(drv::kExecute + cmd));
-    if (target != 0x0D50 && target != 0x0D52) mark(target);  // diese beiden markieren sich selbst
+    if (target != 0x0D50 && target != 0x0D52) mark(target);  // these two mark themselves
     switch (target) {
-        case 0x0D1B:  // Kommando 06: Lied starten
+        case 0x0D1B:  // Command 06: start song
             song_start();
             return;
-        case 0x0D16:  // Kommando 04: Klang starten (Parameter aus Kommando 30)
+        case 0x0D16:  // Command 04: Start sound (parameters from Command 30)
             m(ram::kState8) |= 0x10;
             t(4 + 3);
             sfx_start(A);
             return;
-        case 0x0D07:  // Kommando 08: Klang mit eigener Priorität Y & $7F ($023E)
+        case 0x0D07:  // Command 08: Sound with its own priority Y & $7F ($023E)
             t(4 + 2 + 2);
             m(0x023E) = static_cast<std::uint8_t>(Y & 0x7F);
             t(5 + 4);
@@ -389,25 +389,25 @@ void Driver::queued(std::uint8_t cmd) {
             t(4 + 4 + 3);
             sfx_start(A);
             return;
-        case 0x0D13:  // Kommando 26: Klang mit Panorama-Versatz Y ($0240)
+        case 0x0D13:  // Command 26: Sound with pan offset Y ($0240)
             m(0x0240) = Y;
             t(5);
             m(ram::kState8) |= 0x10;
             t(4 + 3);
             sfx_start(A);
             return;
-        case 0x078C:  // Kommando 0E: Hochladen
+        case 0x078C:  // Command 0E: upload
             cmd_upload();
             return;
-        case 0x0D50:  // Kommando 1A: alle Stimmen aus (Musik und Klänge)
+        case 0x0D50:  // Command 1A: All voices off (music and sounds)
             voice_keyoff_music();
             return;
-        case 0x0D52:  // Kommando 1C: Stimmen aus nach Y
+        case 0x0D52:  // Command 1C: Voices off after Y
             voice_keyoff_all(Y);
             return;
         case 0x0CF5:  // Kommando 12: Einblenden
         case 0x0DA4:  // Kommando 10: Ausblenden
-        case 0x0DA9:  // Kommando 24: Ausblenden, danach alle Stimmen aus
+        case 0x0DA9:  // Command 24: Fade out, then all voices off
             cmd_fade(target);
             return;
         default:
@@ -416,7 +416,7 @@ void Driver::queued(std::uint8_t cmd) {
     }
 }
 
-// $0CF5/$0DA4/$0DA9: Ein- bzw. Ausblenden über fade_step(): A Ticks je Schritt, Schrittweite Y, Richtung X.
+// $0CF5/$0DA4/$0DA9: Fade in/out via fade_step(): A ticks per step, step size Y, direction X.
 void Driver::cmd_fade(std::uint16_t target) {
     if (target == 0x0CF5) {
         X = 0x01;
@@ -442,16 +442,16 @@ void Driver::cmd_fade(std::uint16_t target) {
     t(4 + 5);
 }
 
-// Kommandos, die nur Parameter ablegen. false, wenn target keins davon ist.
+// Commands that only store parameters. false if target is none of them.
 bool Driver::cmd_store(std::uint16_t target) {
     struct Store {
         std::uint16_t handler, addr;
         int cycles;  // Speicherbefehl samt RET
     };
     static constexpr Store kA[] = {
-        {0x1D41, 0x0061, 4 + 5},  // Kommando 28: Musiklautstärke
+        {0x1D41, 0x0061, 4 + 5},  // Command 28: Music volume
         {0x1D44, 0x0062, 4 + 5},  // Kommando 2E
-        {0x0CEB, 0x03A2, 5 + 5},  // Kommando 16: festes Panorama
+        {0x0CEB, 0x03A2, 5 + 5},  // Command 16: fixed panning
         {0x1D60, 0x023F, 5 + 5},  // Kommando 34
         {0x1D64, 0x0240, 5 + 5},  // Kommando 3C
     };
@@ -462,7 +462,7 @@ bool Driver::cmd_store(std::uint16_t target) {
             return true;
         }
     switch (target) {
-        case 0x1D47:  // Kommando 2C: ohne Wirkung (RET)
+        case 0x1D47:  // Command 2C: No effect (RET)
             t(5);
             return true;
         case 0x1D4B:  // Kommando 2A: Sequenzer-Timer 1 ($FB)
@@ -473,17 +473,17 @@ bool Driver::cmd_store(std::uint16_t target) {
             s16(0x2E, ya());
             t(5 + 5);
             return true;
-        case 0x1D4E:  // Kommando 32: Priorität für Klänge ($023E)
+        case 0x1D4E:  // Command 32: Priority for sounds ($023E)
             m(0x023E) = static_cast<std::uint8_t>(A & 0x7F);
             t(2 + 5 + 5);
             return true;
-        case 0x0CEF:  // Kommando 14: Ein-/Ausblenden abbrechen
+        case 0x0CEF:  // Command 14: Cancel fade in/out
             A = 0;
             t(2);
             m(0x0243) = 0;
             t(5 + 5);
             return true;
-        case 0x1D54:  // Kommando 40: fester Echo-Satz ($0106, $FF = aus, $08.0)
+        case 0x1D54:  // Command 40: fixed echo settings ($0106, $FF = off, $08.0)
             m(ram::kState8) &= static_cast<std::uint8_t>(~0x01);
             t(4);
             m(0x0106) = A;
@@ -494,7 +494,7 @@ bool Driver::cmd_store(std::uint16_t target) {
             }
             t(5);
             return true;
-        case 0x1D68:  // Kommando 30: Parameter für den nächsten Klang
+        case 0x1D68:  // Command 30: Parameters for the next sound
             m(0x0241) = A;
             t(5);
             m(0x0242) = Y;
@@ -505,9 +505,9 @@ bool Driver::cmd_store(std::uint16_t target) {
     }
 }
 
-// $078C: Kommando 0E: alle Stimmen aus, Lautstärken auf 0 rampen, FLG = $3F, den Lader ($FE80, $61 Byte) nach
-// $0000 kopieren und dorthin springen. Der Lader nimmt danach die Daten der SNES-CPU über die Ports an; im Nachbau
-// übernimmt das der Aufrufer (in_loader(), danach enter()).
+// $078C: Command 0E: turn off all voices, ramp volumes to 0, FLG = $3F, copy the loader ($FE80, $61 bytes) to $0000 and
+// jump there. The loader then accepts data from the SNES CPU via the ports; in the reimplementation,
+// the caller handles this (in_loader(), then enter()).
 void Driver::cmd_upload() {
     m(ram::kState8) &= static_cast<std::uint8_t>(~0x80);
     t(4);
@@ -520,8 +520,8 @@ void Driver::cmd_upload() {
     t(8);
     ramp_reset();
     iow(5, 5, io::kDspAddr, dsp::kFlg);
-    iow(5, 5, io::kDspData, 0x3F);           // FLG: kein Reset, nicht stumm, Echo-Schreiben aus, Rauschen 31
-    if (br(m(ram::kState8) & 0x80, 5, 7)) {  // BBS $08.7,$07B0: Neustart ohne Hochladen ($0788)
+    iow(5, 5, io::kDspData, 0x3F);           // FLG: no reset, not muted, echo writing off, noise 31
+    if (br(m(ram::kState8) & 0x80, 5, 7)) {  // BBS $08.7,$07B0: Restart without loading ($0788)
         unsupported(0x07B0);
         return;
     }
@@ -536,11 +536,11 @@ void Driver::cmd_upload() {
     } while (br(X < 0x61));  // BCC $07A3
     t(3);  // JMP !$0000
     loader_ = true;
-    throw LoaderJump{};  // kein Rücksprung: zurück bis step()/enter()
+    throw LoaderJump{};  // no return: back to step()/enter()
 }
 
-// $074A: Lautstärkerampe auf 2 kHz. Führt VOL L/R aller Stimmen, Echo- und Hauptlautstärke je bis zu Y Schritte
-// auf die Zielwerte ($0228+X) zu. Gibt die Zahl der Register zurück, die ihr Ziel noch nicht erreicht haben.
+// $074A: Volume ramp at 2 kHz. Steps VOL L/R of all voices, echo and master volume each by up to Y steps
+// toward the target values ($0228+X). Returns the number of registers that have not yet reached their target.
 std::uint8_t Driver::ramp() {
     mark(0x074A);
     A = ior(3, 3, io::kTimer2Out);
@@ -599,7 +599,7 @@ std::uint8_t Driver::ramp() {
     return A;
 }
 
-// $10ED: Ziel-Lautstärken auf 0 und warten, bis die Rampe dort ist
+// $10ED: Set target volumes to 0 and wait until the ramp reaches there
 void Driver::ramp_reset() {
     X = 0x14;
     t(2);
@@ -615,7 +615,7 @@ void Driver::ramp_reset() {
     ramp_settle();
 }
 
-// $10F7: bis zu 16-mal die Rampe laufen lassen, bis alle Register am Ziel sind
+// $10F7: Run the ramp up to 16 times until all registers are at their target
 void Driver::ramp_settle() {
     for (;;) {
         mark(0x10F7);
@@ -634,7 +634,7 @@ void Driver::ramp_settle() {
     t(5);
 }
 
-// $109F: Variablen löschen und vorbelegen
+// $109F: Clear and pre-initialize variables
 void Driver::init() {
     mark(0x109F);
     t(8);
@@ -682,7 +682,7 @@ void Driver::init() {
     t(4 + 5);
 }
 
-// $1112: Echopuffer ab Seite [$1EE1] bis $FBFF löschen, danach Echo-Schreiben einschalten
+// $1112: Clear echo buffer from page [$1EE1] to $FBFF, then enable echo writing
 void Driver::echo_clear() {
     mark(0x1112);
     A = m(0x1EE1);
@@ -716,11 +716,11 @@ void Driver::echo_clear() {
     A = 0xDF;
     t(2);
     A &= ior(3, 3, io::kDspData);
-    iow(4, 4, io::kDspData, A);  // FLG: Echo-Schreiben an
+    iow(4, 4, io::kDspData, A);  // FLG: Echo writing on
     t(5);
 }
 
-// $113A: DSP-Register aus einer Tabelle (Paare Register, Wert; $FF beendet)
+// $113A: DSP registers from a table (pairs of register, value; $FF terminates)
 void Driver::dsp_table(std::uint16_t table) {
     m(ram::kPtr) = static_cast<std::uint8_t>(table);
     t(4);
@@ -728,8 +728,8 @@ void Driver::dsp_table(std::uint16_t table) {
     t(4);
     Y = 0;
     t(2);
-    // Der Zeiger wird bei jedem Zugriff aus $00/$01 gelesen wie im Original (MOV A,[$00]+Y): vor dem ersten Lied
-    // steht ESA noch auf 0, und das Echo des DSP überschreibt die Nullseite samt Zeiger mitten in der Schleife.
+    // The pointer is read from $00/$01 on each access as in the original (MOV A,[$00]+Y): before the first song
+    // ESA is still at 0, and the DSP's echo overwrites the zero page along with the pointer in the middle of the loop.
     for (;;) {
         A = load_ind_y(ram::kPtr);
         t(2);
@@ -746,7 +746,7 @@ void Driver::dsp_table(std::uint16_t table) {
     t(5);
 }
 
-// $084A: Stimme X: Sample-Wechsel bei Bedarf, KON-Bedarf
+// $084A: Voice X: switch sample if needed, determine whether KON is needed
 void Driver::dsp_voice_sample_switch() {
     m(ram::kVoice) = X;
     t(4);
@@ -768,13 +768,13 @@ void Driver::dsp_voice_sample_switch() {
     t(4);
     m(ram::kState8) |= 0x20;
     t(4);
-    if (m(ram::kInstrFlags) & 0x02) {  // BBS $4F.1,$086A: Sample aus der Sample-Folge (dritte Hüllkurve)
+    if (m(ram::kInstrFlags) & 0x02) {  // BBS $4F.1,$086A: Sample from the sample sequence (third envelope)
         t(7);
         Y = m(ram::kVoiceField);
         t(3);
         A = m(static_cast<std::uint16_t>(0x04E3 + Y));
         t(5);
-        if (!br(A != 0)) {  // BNE $0873: ohne Wiederholung kein Wechsel über $08.5
+        if (!br(A != 0)) {  // BNE $0873: without repetition, no switch via $08.5
             m(ram::kState8) &= static_cast<std::uint8_t>(~0x20);
             t(4);
         }
@@ -831,7 +831,7 @@ void Driver::dsp_voice_sample_switch() {
             m(0x5B) |= m(ram::kVoiceBit);
             t(6);
         }
-        // Bit 6 des Sample-Kopfes ($64): Stimme in $63 (Anschlag beim Sample-Wechsel), nur mit $08.5
+        // Bit 6 of the sample header ($64): voice in $63 (trigger on sample change), only with $08.5
         bool set63 = false;
         if (m(ram::kState8) & 0x20) {  // BBC $08.5,$08C0
             t(5);
@@ -857,7 +857,7 @@ void Driver::dsp_voice_sample_switch() {
     }
 }
 
-// $0962: Stimme X: Tonhöhe aus Note, Feinstimmung und Tonhöhen-Hüllkurve
+// $0962: Voice X: pitch from note, fine tune, and pitch envelope
 void Driver::dsp_voice_pitch() {
     m(ram::kVoice) = X;
     t(4);
@@ -881,7 +881,7 @@ void Driver::dsp_voice_pitch() {
     t(5);
     m(0x49) = A;
     t(4);
-    if (m(ram::kInstrFlags) & 0x04) {  // BBC $4F.2,$0993: Tonhöhen-Hüllkurve, Ergebnis - $04B0 zur Tonhöhe
+    if (m(ram::kInstrFlags) & 0x04) {  // BBC $4F.2,$0993: pitch envelope, result − $04B0 added to pitch
         t(5);
         const std::uint8_t sx = X;
         t(4);  // PUSH X
@@ -918,7 +918,7 @@ void Driver::dsp_voice_pitch() {
     t(4);
     set_ya(static_cast<std::uint16_t>(ya() + w16(ram::kTemp)));
     t(5);
-    if (m(ram::kInstrFlags) & 0x40) {  // BBS $4F.6,$09AA: Instrument ohne die Umrechnung $14BC
+    if (m(ram::kInstrFlags) & 0x40) {  // BBS $4F.6,$09AA: instrument without conversion $14BC
         t(7);
     } else {
         t(5);
@@ -962,7 +962,7 @@ std::uint8_t Driver::player_volume(std::uint8_t volume) {
     return static_cast<std::uint8_t>(volume * percent / 100);
 }
 
-// $09D0: Stimme X: Hüllkurve über GAIN, Lautstärke und Tonhöhe schreiben
+// $09D0: Voice X: write envelope to GAIN, volume, and pitch
 void Driver::dsp_voice_envelope() {
     m(ram::kVoice) = X;
     t(4);
@@ -1015,7 +1015,7 @@ void Driver::dsp_voice_envelope() {
         t(3 + 4);
     } else {
         t(8);
-        A = player_volume(m(0x61));  // $61: Musiklautstärke, $62: Klänge
+        A = player_volume(m(0x61));  // $61: music volume, $62: sounds
         t(3);
     }
     mul_ya(A, Y);
@@ -1032,7 +1032,7 @@ void Driver::dsp_voice_envelope() {
     t(5);
     A = m(static_cast<std::uint16_t>(0x07DF + X));
     t(5);
-    iow(4, 4, io::kDspAddr, A);  // ENVX der Stimme
+    iow(4, 4, io::kDspAddr, A);  // ENVX of the voice
     A = Y;
     t(2 + 2);
     const std::uint8_t envx = ior(3, 3, io::kDspData);
@@ -1162,17 +1162,17 @@ void Driver::dsp_voice_envelope() {
     iow(4, 4, io::kDspData, A);  // PITCH H
 }
 
-// $0ACB: Stimme Y (X = 2 * Y): Haltezeit eines abgelaufenen Tons
+// $0ACB: Voice Y (X = 2 * Y): sustain time of an expired note
 void Driver::dsp_voice_hold() {
     A = m(static_cast<std::uint16_t>(tab::kVoiceState + Y));
     t(5);
-    if (!br(A == 0)) {  // BEQ $0B01: Stimme frei
+    if (!br(A == 0)) {  // BEQ $0B01: voice is free
         A = m(static_cast<std::uint16_t>(tab::kVoiceFlags + Y));
         t(5);
         m(ram::kInstrFlags) = A;
         t(4);
         bool release = false;
-        if (m(ram::kInstrFlags) & 0x80) {  // BBC $4F.7,$0ADF: Instrument endet mit dem Sample (ENDX in $5A)
+        if (m(ram::kInstrFlags) & 0x80) {  // BBC $4F.7,$0ADF: instrument ends with the sample (ENDX in $5A)
             t(5);
             A = static_cast<std::uint8_t>(m(static_cast<std::uint16_t>(0x0814 + Y)) & m(0x5A));
             t(5 + 3);
@@ -1192,7 +1192,7 @@ void Driver::dsp_voice_hold() {
     t(2 + 2);
 }
 
-// $0ADF: Haltezeit $78/$79+X eines Tons der Musik ($6F+Y = $80, nicht als Klang markiert) herunterzählen; true bei 0
+// $0ADF: Count down sustain time $78/$79+X of a music note ($6F+Y = $80, not marked as a sound); true at 0
 bool Driver::hold_expired() {
     A = m(static_cast<std::uint16_t>(tab::kVoiceState + Y));
     t(5 + 2);
@@ -1204,7 +1204,7 @@ bool Driver::hold_expired() {
     t(5);
     A = m(static_cast<std::uint16_t>(0x78 + X));
     t(4);
-    if (A == m(0x05)) {  // CBNE $05,$0AF6: Übertrag ins obere Byte (bei $05 = $FF)
+    if (A == m(0x05)) {  // CBNE $05,$0AF6: carry to the upper byte (when $05 = $FF)
         t(5);
         --m(static_cast<std::uint16_t>(0x79 + X));
         t(5);
@@ -1216,8 +1216,8 @@ bool Driver::hold_expired() {
     return !br(A != 0);  // BNE $0B01
 }
 
-// $08EC: Ziel-Lautstärke links/rechts der Stimme X ($0228/$0230+X) aus Panorama (fest über Kommando 16 in $03A2,
-// sonst $FCE4+X oder Panorama-Hüllkurve), Panorama-Versatz $039A+X (Summe auf 0..100 begrenzt) und Lautstärke
+// $08EC: Target volume left/right of voice X ($0228/$0230+X) from panning (fixed via command 16 in $03A2,
+// otherwise $FCE4+X or pan envelope), pan offset $039A+X (sum clamped to 0..100) and volume
 // $0143+X.
 void Driver::volume_target() {
     m(ram::kVoice) = X;
@@ -1237,7 +1237,7 @@ void Driver::volume_target() {
         t(4);
         m(ram::kInstrFlags) = A;
         t(4);
-        if (m(ram::kInstrFlags) & 0x08) {  // BBS $4F.3,$090B: Panorama-Hüllkurve
+        if (m(ram::kInstrFlags) & 0x08) {  // BBS $4F.3,$090B: pan envelope
             t(7);
             t(8);
             env_step();
@@ -1260,7 +1260,7 @@ void Driver::volume_target() {
         t(2);                                   // CMP A,#$65
         clamp = !br(((r - 0x65) & 0x80) != 0);  // BMI $0927
     }
-    if (clamp) {  // $091C: Versatz negativ -> 0, sonst 100
+    if (clamp) {  // $091C: offset negative -> 0, otherwise 100
         A = m(static_cast<std::uint16_t>(0x039A + X));
         t(5);
         if (br(A & 0x80)) {
@@ -1287,7 +1287,7 @@ void Driver::volume_target() {
     t(12);
     X = m(ram::kVoice);
     t(3);
-    if (m(ram::kInstrFlags) & 0x08) {  // BBC $4F.3,$094A: mit Panorama-Hüllkurve je nach $03C3+Y gespiegelt
+    if (m(ram::kInstrFlags) & 0x08) {  // BBC $4F.3,$094A: with panorama envelope mirrored depending on $03C3+Y
         t(5);
         m(ram::kTemp) = A;
         t(4);
@@ -1317,7 +1317,7 @@ void Driver::volume_target() {
     t(6);
 }
 
-// $0830: DSP-Tick mit 50 Hz (Timer 0)
+// $0830: DSP tick at 50 Hz (Timer 0)
 void Driver::dsp_tick() {
     mark(0x0830);
     t(8);
@@ -1335,7 +1335,7 @@ void Driver::dsp_tick() {
     iow(5, 5, io::kDspData, 0x00);
     X = 7;
     t(2);
-    // 1. Durchgang: Sample-Wechsel und KON-Bedarf je Stimme
+    // 1st pass: sample switch and KON requirement per voice
     for (;;) {
         mark(0x0847);
         t(8);
@@ -1364,7 +1364,7 @@ void Driver::dsp_tick() {
     iow(4, 4, io::kDspData, A);
     X = 7;
     t(2);
-    // 2. Durchgang: Ziel-Lautstärke links/rechts aus Lautstärke und Panorama
+    // 2nd pass: target volume left/right from volume and panorama
     for (;;) {
         mark(0x08E9);
         t(8);
@@ -1378,7 +1378,7 @@ void Driver::dsp_tick() {
     }
     X = 7;
     t(2);
-    // 3. Durchgang: Tonhöhe
+    // 3rd pass: pitch
     for (;;) {
         mark(0x095F);
         t(8);
@@ -1393,7 +1393,7 @@ void Driver::dsp_tick() {
     iow(5, 5, io::kDspData, 0x00);  // KOFF = 0
     X = 7;
     t(2);
-    // 4. Durchgang: Hüllkurve über GAIN, Lautstärke und Tonhöhe schreiben
+    // 4th pass: write envelope over GAIN, volume, and pitch
     for (;;) {
         mark(0x09CD);
         t(8);
@@ -1423,7 +1423,7 @@ void Driver::dsp_tick() {
     t(2);
     X = 0x0E;
     t(2);
-    // 5. Durchgang: Haltezeiten abgelaufener Töne
+    // 5th pass: hold times of expired notes
     for (;;) {
         mark(0x0AC8);
         t(8);
@@ -1439,9 +1439,9 @@ void Driver::dsp_tick() {
     fade_step();
 }
 
-// $0B09: Ausblenden bzw. Einblenden (Kommandos $10, $12, $24): alle $0243 Ticks die Echo-Lautstärke $023B um $D1
-// in Richtung $D0 verschieben, auf 0..$7F begrenzt; am Ende mit $07.2 alle Stimmen abschalten. Enthält das RET
-// von $0830.
+// $0B09: fade out or fade in (commands $10, $12, $24): every $0243 ticks shift the echo volume $023B by $D1
+// in direction $D0, clamped to 0..$7F; at the end, turn off all voices with $07.2. Contains the RET
+// from $0830.
 void Driver::fade_step() {
     Y = m(0x0243);
     t(4);
@@ -1460,7 +1460,7 @@ void Driver::fade_step() {
     t(4);
     X = m(0xD0);
     t(3);
-    if (fade_limit()) {  // $0B30: Ziel erreicht
+    if (fade_limit()) {  // $0B30: target reached
         Y = 0;
         t(2);
         m(0x0243) = Y;
@@ -1501,13 +1501,13 @@ void Driver::fade_step() {
     }
     Y = 0x80;
     t(2);
-    t(3);  // JMP $0D52, dessen RET beendet $0830
+    t(3);  // JMP $0D52, whose RET ends $0830
     voice_keyoff_all(Y);
 }
 
-// $0B18: einen Schritt verschieben (X = Richtung $D0); true, wenn die Grenze 0 bzw. $7F erreicht ist.
+// $0B18: shift one step (X = direction $D0); true when the limit 0 or $7F is reached.
 bool Driver::fade_limit() {
-    if (!br(X & 0x80)) {  // BMI $0B27: aufwärts
+    if (!br(X & 0x80)) {  // BMI $0B27: upward
         const int sum = A + m(0xD1);
         t(2 + 3);
         if (br(sum > 0xFF)) {  // BCS $0B23
@@ -1522,7 +1522,7 @@ bool Driver::fade_limit() {
         t(2 + 4);
         return true;
     }
-    const int diff = A - m(0xD1);  // abwärts
+    const int diff = A - m(0xD1);  // downward
     A = static_cast<std::uint8_t>(diff);
     t(2 + 3);
     if (br(A == 0)) return true;      // BEQ $0B30
@@ -1532,9 +1532,9 @@ bool Driver::fade_limit() {
     return true;
 }
 
-// $143A: Sample der Stimme X umschalten (DIR-Platz $0200+4X neu belegen, dabei kurz SRCN 9 mit der alten
-// Schleifenadresse spielen, damit die Stimme nicht knackt), Kopf des Samples lesen (Tonhöhenkorrektur $0104,
-// Flags $64: Rauschen, Echo)
+// $143A: switch the sample of voice X (re-assign DIR slot $0200+4X, briefly playing SRCN 9 with the old
+// loop address so the voice does not click), read the sample header (pitch correction $0104,
+// Flags $64: noise, echo)
 void Driver::voice_sample(std::uint8_t xv) {
     mark(0x143A);
     X = xv;
@@ -1551,7 +1551,7 @@ void Driver::voice_sample(std::uint8_t xv) {
     t(5);
     A = m(static_cast<std::uint16_t>(0x07EF + X));
     t(5);
-    iow(4, 4, io::kDspAddr, A);  // SRCN der Stimme
+    iow(4, 4, io::kDspAddr, A);  // Voice SRCN
     A = static_cast<std::uint8_t>(X << 2);
     t(2 + 2 + 2);
     X = A;
@@ -1566,7 +1566,7 @@ void Driver::voice_sample(std::uint8_t xv) {
         m(static_cast<std::uint16_t>(0x0200 + X + i)) = rd(static_cast<std::uint16_t>(src + i));
         t(i == 0 ? 2 + 6 + 6 : 2 + 6 + 6);
     }
-    // Zeiger auf den Sample-Anfang minus 3: dort stehen Tonhöhenkorrektur und Flags
+    // Pointer to sample start minus 3: pitch correction and flags are stored there
     Y = 1;
     t(2);
     m(0x3D) = rd(static_cast<std::uint16_t>(src + 1));
@@ -1615,7 +1615,7 @@ void Driver::voice_sample(std::uint8_t xv) {
         t(4);
     } else {
         iow(5, 5, io::kDspAddr, dsp::kNon);
-        t(5);  // AND $F3,$4D: kein Rauschen
+        t(5);  // AND $F3,$4D: no noise
         const std::uint8_t r = apu_.io_read(io::kDspData);
         t(1);
         apu_.io_write(io::kDspData, static_cast<std::uint8_t>(r & m(ram::kVoiceMask)));
@@ -1625,16 +1625,16 @@ void Driver::voice_sample(std::uint8_t xv) {
     A = m(static_cast<std::uint16_t>(0x07EF + X));
     t(5);
     iow(4, 4, io::kDspAddr, A);
-    iow(4, 4, io::kDspData, X);  // SRCN = Stimme
+    iow(4, 4, io::kDspData, X);  // SRCN = voice
     t(5);
 }
 
-// $14BC: Tonhöhe aus Notenwert (YA, 1/240 Halbton) über die Oktavtabelle $1510/$1600
+// $14BC: Pitch from note value (YA, 1/240 semitone) via the octave table $1510/$1600
 void Driver::pitch_calc() {
     mark(0x14BC);
     set_ya(static_cast<std::uint16_t>(ya() + 0x05A0));
     t(2 + 2 + 2 + 2 + 2 + 2 + 2);
-    // Oktave $46: unter 10 Oktaven ($0A50 Zwanzigstel) aus der Teilung durch 240, sonst fest 10, negativ 0
+    // Octave $46: under 10 octaves ($0A50 twentieths) from division by 240, otherwise fixed at 10, negative is 0
     t(2);                          // CMP Y,#$0A
     bool low = br(Y < 0x0A);       // BCC $14CF
     if (!low && !br(Y != 0x0A)) {  // BNE $14D5
@@ -1671,7 +1671,7 @@ void Driver::pitch_calc() {
     t(5 + 4);
     A = static_cast<std::uint8_t>(0x0A - m(0x46));
     t(2 + 2 + 3);
-    if (!br(A == 0)) {  // BEQ $150D: Tabellenwert um (10 - Oktave) nach rechts
+    if (!br(A == 0)) {  // BEQ $150D: Table value shifted right by (10 - octave)
         Y = A;
         t(2);
         for (;;) {

@@ -1,5 +1,5 @@
-// Nachbau des Soundtreibers, Teil 2: Lied- und Klangstart, Stimmenvergabe, Instrumente, Software-Hüllkurve.
-// Schreibweise wie in driver.cpp (Taktzahl je Originalbefehl, Zugriffe auf den Takt genau).
+// Reverse engineering of the sound driver, Part 2: song and sound start, voice allocation, instruments, software
+// envelope. Notation as in driver.cpp (cycle count per original instruction, accesses at cycle granularity).
 #include "audio/driver.h"
 #include "audio/driver_ram.h"
 
@@ -7,7 +7,7 @@
 
 namespace evermore::audio {
 
-// $1063: Zeiger aus der Tabelle [$1EE0+Y] an Stelle A lesen; Ergebnis in YA und $29/$2A
+// $1063: Read pointer from table [$1EE0+Y] at entry A; result in YA and $29/$2A
 void Driver::table_ptr(std::uint8_t a, std::uint8_t y) {
     mark(0x1063);
     t(8);
@@ -33,7 +33,7 @@ void Driver::table_ptr(std::uint8_t a, std::uint8_t y) {
     t(3 + 5);
 }
 
-// $0D1B: Kommando 06 (Lied starten): Stimmen frei machen, Spuren aufsetzen
+// $0D1B: Command 06 (start song): free voices, set up tracks
 void Driver::song_start() {
     t(8);
     song_tracks();
@@ -54,7 +54,7 @@ void Driver::song_start() {
     t(5);
 }
 
-// $1C91: Lied A: alle Stimmen abschalten, Spurtabelle über [$1EFA] holen, jede Spur aufsetzen
+// $1C91: Song A: turn off all voices, fetch track table via [$1EFA], set up each track
 void Driver::song_tracks() {
     mark(0x1C91);
     const std::uint8_t param = A;
@@ -110,7 +110,7 @@ void Driver::song_tracks() {
     t(5);
 }
 
-// $0D50: alle belegten Stimmen abschalten (Y=$FF)
+// $0D50: Turn off all occupied voices (Y=$FF)
 void Driver::voice_keyoff_music() {
     mark(0x0D50);
     Y = 0xFF;
@@ -118,9 +118,9 @@ void Driver::voice_keyoff_music() {
     voice_keyoff_all(Y);
 }
 
-// $0D52: Stimmen abschalten. Y=$80: alle Stimmen ohne Prüfung (vor dem Hochladen), Y=$FF: alle belegten (Musik und
-// Klänge), Y=0: nur die Stimmen, deren Klang ($011B+X) gleich A ist, sonst die Stimmen der Musik ($D2+X positiv).
-// Bei Y=$80 und Y=$FF wird außerdem die Musik angehalten ($07.4).
+// $0D52: Turn off voices. Y=$80: all voices without check (before loading), Y=$FF: all occupied (music and
+// sounds), Y=0: only voices whose sound ($011B+X) equals A, otherwise the music voices ($D2+X positive).
+// For Y=$80 and Y=$FF, the music is also halted ($07.4).
 void Driver::voice_keyoff_all(std::uint8_t y) {
     mark(0x0D52);
     X = 7;
@@ -147,7 +147,7 @@ void Driver::voice_keyoff_all(std::uint8_t y) {
         if (!off) {
             A = m(static_cast<std::uint16_t>(0xD2 + X));
             t(4 + 2);                   // MOV A,$D2+X; CMP A,#$FF
-            if (!br(A == 0xFF)) {       // BEQ $0DA0: Stimme frei
+            if (!br(A == 0xFF)) {       // BEQ $0DA0: voice is free
                 t(2);                   // CMP A,#$00
                 if (br(!(A & 0x80))) {  // BPL $0D7A
                     t(2);               // CMP Y,#$00
@@ -169,7 +169,7 @@ void Driver::voice_keyoff_all(std::uint8_t y) {
             A = m(static_cast<std::uint16_t>(0x07E7 + X));
             t(5);
             iow(4, 4, io::kDspAddr, A);
-            iow(5, 5, io::kDspData, 0x9F);  // GAIN: schnell abwärts
+            iow(5, 5, io::kDspData, 0x9F);  // GAIN: fast decay
             A = m(static_cast<std::uint16_t>(0x07EF + X));
             t(5);
             A = 0;
@@ -192,7 +192,7 @@ void Driver::voice_keyoff_all(std::uint8_t y) {
     t(5);
 }
 
-// $1CC5: Spur $8B aufsetzen
+// $1CC5: Set up track $8B
 void Driver::track_init() {
     mark(0x1CC5);
     A = m(ram::kTrack);
@@ -254,7 +254,7 @@ void Driver::track_init() {
     track_slot_find(A, Y);
 }
 
-// $1D7D: Stimmen suchen, die noch zur Spur A gehören
+// $1D7D: Find voices that still belong to track A
 void Driver::track_slot_find(std::uint8_t a, std::uint8_t y) {
     m(ram::kTemp) = a;
     t(4);
@@ -266,7 +266,7 @@ void Driver::track_slot_find(std::uint8_t a, std::uint8_t y) {
     for (;;) {
         A = m(static_cast<std::uint16_t>(0x00D2 + Y));
         t(5);
-        if (A == m(ram::kTemp)) {  // CBNE $3A,$1D8D: Stimme gehört zum Klang, Wert X in [$00]+Y
+        if (A == m(ram::kTemp)) {  // CBNE $3A,$1D8D: Voice belongs to a sound, value X in [$00]+Y
             t(5);
             A = X;
             t(2);
@@ -317,11 +317,11 @@ void Driver::sfx_start(std::uint8_t a) {
         t(8);
         A = voice_alloc_entry();
         if (unsupported_) return;
-        if (br(!(A & 0x80))) {  // BPL $0DDA: Stimme gefunden
+        if (br(!(A & 0x80))) {  // BPL $0DDA: voice found
             sfx_voice(p);
             if (unsupported_) return;
         } else {
-            t(3);  // JMP $0E5B: kein Platz, Teil des Klangs entfällt
+            t(3);  // JMP $0E5B: No space, part of the sound is dropped
         }
         t(2);  // CLRC
         const int sum = m(ram::kSfx) + 8;
@@ -349,7 +349,7 @@ void Driver::sfx_start(std::uint8_t a) {
     t(5 + 5);
 }
 
-// $0DDA: Teil p des Klangs auf Stimme X legen ($08.4: Klang über Kommando 04, sonst $0246+X Bit 1 setzen)
+// $0DDA: Assign part p of the sound to voice X ($08.4: sound via command 04, otherwise set bit 1 of $0246+X)
 void Driver::sfx_voice(std::uint16_t p) {
     if (m(ram::kState8) & 0x10) {  // BBS $08.4,$0DE4
         t(7);
@@ -428,7 +428,7 @@ void Driver::sfx_voice(std::uint16_t p) {
     if (unsupported_) return;
 }
 
-// $0E89: freie Stimme suchen (Einsprung für Klänge; $09.0 behält die Suchart $0B = 1)
+// $0E89: Find a free voice (entry point for sounds; $09.0 preserves search type $0B = 1)
 std::uint8_t Driver::voice_alloc_entry() {
     m(0x0B) = 0x01;
     t(5);
@@ -439,9 +439,10 @@ std::uint8_t Driver::voice_alloc_entry() {
     return voice_alloc();
 }
 
-// $0E92: Stimme für Priorität $56 suchen, ab Stimme X über die Maske $57 (Richtung $0B.2), nur Stimmen in $55. Frei
-// oder niedriger belegt: nehmen. Mit $0B.0 statt der ersten passenden die mit der niedrigsten Priorität darüber
-// ($3A/$3B). $0B.3: nur Stimme X prüfen. Ergebnis A = 0 (X = Stimme) oder $FF.
+// $0E92: Find a voice for priority $56, starting from voice X via mask $57 (direction $0B.2), only voices in $55. Free
+// or occupied at lower priority: take it. With $0B.0, take the one with the lowest priority above it instead of the
+// first match
+// ($3A/$3B). $0B.3: Only check voice X. Result A = 0 (X = voice) or $FF.
 std::uint8_t Driver::voice_alloc() {
     mark(0x0E92);
     if (br(m(0x0B) & 0x10, 5, 7)) return voice_none();  // BBS $0B.4,$0EEF
@@ -488,11 +489,11 @@ std::uint8_t Driver::voice_alloc() {
     return voice_none();
 }
 
-// $0EB1: Stimme X prüfen; true = sofort nehmen ($0EF6), sonst Kandidatin merken
+// $0EB1: Check voice X; true = take immediately ($0EF6), otherwise note candidate
 bool Driver::voice_alloc_check() {
     A = m(static_cast<std::uint16_t>(tab::kVoiceState + X));
     t(4);
-    if (br(A == 0)) return true;  // BEQ $0EF6: frei
+    if (br(A == 0)) return true;  // BEQ $0EF6: free
     A = m(0x56);
     t(3);
     const std::uint8_t prio = m(static_cast<std::uint16_t>(0x12 + X));
@@ -515,7 +516,7 @@ bool Driver::voice_alloc_check() {
     return false;
 }
 
-// $0ED0: nächste Stimme, Maske $57 und X laufen mit ($0B.2: aufwärts)
+// $0ED0: Next voice, mask $57 and X iterate ($0B.2: upward)
 void Driver::voice_alloc_next() {
     if (m(0x0B) & 0x04) {  // BBC $0B.2,$0EDF
         t(5);
@@ -544,7 +545,7 @@ void Driver::voice_alloc_next() {
     }
 }
 
-// $0EF6: Stimme X mit Priorität $56 belegen ($0B.1: nur, wenn sie frei ist)
+// $0EF6: Assign voice X with priority $56 ($0B.1: only if it is free)
 std::uint8_t Driver::voice_take() {
     mark(0x0EF6);
     if (m(0x0B) & 0x02) {  // BBC $0B.1,$0EFD
@@ -564,14 +565,14 @@ std::uint8_t Driver::voice_take() {
     return A;
 }
 
-// $0EEF: keine Stimme
+// $0EEF: No voice
 std::uint8_t Driver::voice_none() {
     A = 0xFF;
     t(2 + 5);
     return A;
 }
 
-// $0F04: Stimme X mit Instrument A belegen (Y = Lautstärke, $50..$53 Haltezeit und Tonhöhe)
+// $0F04: Assign voice X with instrument A (Y = volume, $50..$53 sustain time and pitch)
 void Driver::voice_setup(std::uint8_t a) {
     mark(0x0F04);
     m(ram::kVoice) = X;
@@ -582,7 +583,7 @@ void Driver::voice_setup(std::uint8_t a) {
     t(4);
     m(static_cast<std::uint16_t>(tab::kVoiceCtl + X)) &= 0xFE;
     t(5 + 2 + 6);
-    if (m(ram::kState7) & 0x08) {  // BBS $07.3,$0F1C: Stimme ohne schnelles Ausklingen übernehmen
+    if (m(ram::kState7) & 0x08) {  // BBS $07.3,$0F1C: Take voice without fast release
         t(7);
     } else {
         t(5);
@@ -613,7 +614,7 @@ void Driver::voice_setup(std::uint8_t a) {
     t(2);
     t(8);
     table_ptr(A, Y);
-    // Übertrag der letzten Addition in $1063 (BCS bei $0F71 prüft ihn)
+    // Carry from the last addition in $1063 (BCS at $0F71 checks it)
     const bool carry = (w16(0x1EE2) + (pushed << 1)) > 0xFFFF;
     s16(0x20, ya());
     t(5);
@@ -629,7 +630,7 @@ void Driver::voice_setup(std::uint8_t a) {
     t(4);
     A = m(0x59);
     t(3);
-    if (m(ram::kState7) & 0x08) {  // BBS $07.3,$0F52: Stimme in $59 setzen statt löschen
+    if (m(ram::kState7) & 0x08) {  // BBS $07.3,$0F52: Set voice in $59 instead of clearing
         t(7);
         A |= m(static_cast<std::uint16_t>(0x0814 + X));
         t(5);
@@ -652,7 +653,7 @@ void Driver::voice_setup(std::uint8_t a) {
     iow(5, 5, io::kDspAddr, dsp::kPmon);
     A &= 0x20;
     t(2);
-    if (!br(A == 0)) {  // BEQ $0F6B: Bit 5 des Instruments schaltet die Tonhöhenmodulation (PMON) ein
+    if (!br(A == 0)) {  // BEQ $0F6B: Bit 5 of the instrument enables pitch modulation (PMON)
         t(5);
         const std::uint8_t r = apu_.io_read(io::kDspData);
         t(1);
@@ -670,10 +671,10 @@ void Driver::voice_setup(std::uint8_t a) {
     voice_setup_sound();
 }
 
-// $0F6E: Echo-Einstellungen des Instruments (Bit 4) in die DSP-Register, sonst Echo der Stimme aus
+// $0F6E: Instrument's echo settings (bit 4) into the DSP registers, otherwise turn off voice echo
 void Driver::voice_setup_echo(bool carry) {
     const std::uint16_t ins = w16(ram::kInstr);
-    // BBS $07.3,$0FC1; BCS $0FC1: Echo-Einstellungen nur ohne $07.3 und ohne Übertrag aus $1063
+    // BBS $07.3,$0FC1; BCS $0FC1: Echo settings only without $07.3 and without carry from $1063
     bool skip_echo = true;
     if (m(ram::kState7) & 0x08) {
         t(7);
@@ -682,9 +683,9 @@ void Driver::voice_setup_echo(bool carry) {
         skip_echo = br(carry);
     }
     if (skip_echo) {
-    } else if (m(ram::kInstrFlags) & 0x10) {  // Echo-Einstellungen aus dem Instrument
+    } else if (m(ram::kInstrFlags) & 0x10) {  // Echo settings from the instrument
         t(5);
-        if (m(ram::kState8) & 0x01) {  // BBC $08.0,$0F7E: Echo-Satz fest aus $0106 (Kommando $40)
+        if (m(ram::kState8) & 0x01) {  // BBC $08.0,$0F7E: Fixed echo set from $0106 (command $40)
             t(5);
             A = m(0x0106);
             t(4 + 4);
@@ -722,7 +723,7 @@ void Driver::voice_setup_echo(bool carry) {
                 m(static_cast<std::uint16_t>(0x0243 + Y)) = A;
                 t(6);
                 t(4);                      // CMP A,$023B
-                if (!br(A < m(0x023B))) {  // BCC $0FA7: höchstens die Echo-Lautstärke $023B
+                if (!br(A < m(0x023B))) {  // BCC $0FA7: At most the echo volume $023B
                     A = m(0x023B);
                     t(4);
                 }
@@ -739,7 +740,7 @@ void Driver::voice_setup_echo(bool carry) {
             if (!br(Y < 0x0C)) break;
         }
         iow(5, 5, io::kDspAddr, dsp::kEon);
-        t(5);  // OR $F3,$65: Echo an
+        t(5);  // OR $F3,$65: Echo on
         {
             const std::uint8_t r = apu_.io_read(io::kDspData);
             t(1);
@@ -749,14 +750,14 @@ void Driver::voice_setup_echo(bool carry) {
     } else {
         t(7);
         iow(5, 5, io::kDspAddr, dsp::kEon);
-        t(5);  // AND $F3,$66: Echo aus
+        t(5);  // AND $F3,$66: Echo off
         const std::uint8_t r = apu_.io_read(io::kDspData);
         t(1);
         apu_.io_write(io::kDspData, static_cast<std::uint8_t>(r & m(0x66)));
     }
 }
 
-// $0FC1: Lautstärke- und Tonhöhen-Hüllkurve des Instruments
+// $0FC1: Volume and pitch envelope of the instrument
 void Driver::voice_setup_envelopes() {
     const std::uint16_t ins = w16(ram::kInstr);
     mark(0x0FC1);
@@ -790,7 +791,7 @@ void Driver::voice_setup_envelopes() {
     t(3 + 2 + 2);
     m(ram::kVoiceField) = A;
     t(4);
-    if (m(ram::kInstrFlags) & 0x04) {  // BBC $4F.2,$0FFF: zweite Hüllkurve (Tonhöhe) aus dem Instrument
+    if (m(ram::kInstrFlags) & 0x04) {  // BBC $4F.2,$0FFF: second envelope (pitch) from the instrument
         t(5);
         Y = 3;
         t(2);
@@ -814,14 +815,14 @@ void Driver::voice_setup_envelopes() {
     }
 }
 
-// $0FFF: Panorama und Sample des Instruments, Stimme zum Anschlag vormerken
+// $0FFF: Panning and sample of the instrument, flag the voice for attack
 void Driver::voice_setup_sound() {
     const std::uint16_t ins = w16(ram::kInstr);
     A = static_cast<std::uint8_t>(m(ram::kVoiceNum) + 0x18);
     t(3 + 2 + 2);
     m(ram::kVoiceField) = A;
     t(4);
-    if (m(ram::kState7) & 0x08) {  // BBS $07.3,$1060: nur Hüllkurven übernehmen, Stimme nicht neu anschlagen
+    if (m(ram::kState7) & 0x08) {  // BBS $07.3,$1060: only copy envelopes, do not retrigger the voice
         t(7);
         m(ram::kState7) &= static_cast<std::uint8_t>(~0x08);
         t(4 + 5);
@@ -832,7 +833,7 @@ void Driver::voice_setup_sound() {
     t(2);
     A = m(static_cast<std::uint16_t>(ins + 4));
     t(6);
-    if (m(ram::kInstrFlags) & 0x08) {  // BBS $4F.3,$1018: Panorama-Hüllkurve aus dem Instrument
+    if (m(ram::kInstrFlags) & 0x08) {  // BBS $4F.3,$1018: Panorama envelope from the instrument
         t(7);
         Y = 8;
         t(2);
@@ -847,7 +848,7 @@ void Driver::voice_setup_sound() {
         t(3);
         A = m(static_cast<std::uint16_t>(0x04E3 + Y));
         t(5);
-        // Richtung der Panorama-Hüllkurve ($03C3+Y) wechselt bei jedem Anschlag, wenn $04E3+Y gesetzt ist
+        // Direction of the panorama envelope ($03C3+Y) toggles on each attack when $04E3+Y is set
         bool flip = !br(A == 0);  // BEQ $1034
         if (flip) {
             A = m(static_cast<std::uint16_t>(0x03C3 + Y));
@@ -873,7 +874,7 @@ void Driver::voice_setup_sound() {
     t(2);
     A = m(static_cast<std::uint16_t>(ins + 2));
     t(6);
-    if (m(ram::kInstrFlags) & 0x02) {  // BBS $4F.1,$104F: Sample-Folge (dritte Hüllkurve) aus dem Instrument
+    if (m(ram::kInstrFlags) & 0x02) {  // BBS $4F.1,$104F: Sample sequence (third envelope) from the instrument
         t(7);
         Y = 0x0A;
         t(2);
@@ -899,7 +900,7 @@ void Driver::voice_setup_sound() {
     t(4 + 5);
 }
 
-// $11AC: Software-Hüllkurve der Stimme $2D aufsetzen, Daten über $29/$2A
+// $11AC: Set up software envelope for voice $2D, data via $29/$2A
 void Driver::lfo_setup() {
     mark(0x11AC);
     t(8);
@@ -937,7 +938,7 @@ void Driver::lfo_setup() {
     t(2);
     Y = m(0x0D);
     t(3);
-    if (!br(Y == 0)) {  // BEQ $121A: Faktor $0D skaliert den Wert, (A * $0D) >> 5, höchstens $FF
+    if (!br(Y == 0)) {  // BEQ $121A: Factor $0D scales the value, (A * $0D) >> 5, maximum $FF
         mul_ya(A, Y);
         t(9);
         m(ram::kTemp) = Y;
@@ -1034,7 +1035,7 @@ void Driver::lfo_setup() {
     t(6);
     A = static_cast<std::uint8_t>(m(static_cast<std::uint16_t>(0x0423 + Y)) + 1);
     t(5 + 2);
-    if (!br(A != 0)) {  // BNE $125C: höchstens $FF
+    if (!br(A != 0)) {  // BNE $125C: maximum $FF
         --A;
         t(2);
     }
@@ -1065,8 +1066,8 @@ void Driver::lfo_setup() {
     env_tail();
 }
 
-// $127C: Software-Hüllkurve der Stimme $2D einen Schritt weiter; Ergebnis A = Lautstärke. Ein Teiler ($03A3/$03E3+Y)
-// bestimmt, in welchen Ticks die Hüllkurve weiterläuft; $0503+Y zählt die Ticks bis zum nächsten Datenpunkt.
+// $127C: Advance software envelope of voice $2D by one step; result A = volume. A divisor ($03A3/$03E3+Y)
+// determines at which ticks the envelope advances; $0503+Y counts ticks until the next data point.
 void Driver::env_step() {
     mark(0x127C);
     Y = m(ram::kVoiceField);
@@ -1079,7 +1080,7 @@ void Driver::env_step() {
     t(4);
     A = m(static_cast<std::uint16_t>(0x04A3 + Y));
     t(5);
-    if (br(A == 0)) {  // BEQ $12CC: Hüllkurve steht
+    if (br(A == 0)) {  // BEQ $12CC: Envelope is stopped
         env_hold();
         return;
     }
@@ -1088,7 +1089,7 @@ void Driver::env_step() {
     t(5 + 2 + 5);
     m(static_cast<std::uint16_t>(0x03E3 + Y)) = A;
     t(6);
-    if (br(sum < 0x100)) {  // BCC $12AE: in diesem Tick nicht weiter
+    if (br(sum < 0x100)) {  // BCC $12AE: not advancing in this tick
         m(0x37) = 0;
         t(5 + 4 + 3);
         env_tail();
@@ -1119,7 +1120,7 @@ void Driver::env_step() {
     env_advance();
 }
 
-// $12CC: Hüllkurve steht, letzter Wert ($FF04/$FF24+Y)
+// $12CC: Envelope is stopped, last value ($FF04/$FF24+Y)
 void Driver::env_hold() {
     mark(0x12CC);
     m(ram::kState7) |= 0x20;
@@ -1133,7 +1134,7 @@ void Driver::env_hold() {
     env_finish();
 }
 
-// $12B3: nächster Datenpunkt ($0523+Y); am Ende der Daten halten oder auf den Schleifenpunkt ($0463+Y) springen
+// $12B3: next data point ($0523+Y); hold at the end of the data or jump to the loop point ($0463+Y)
 void Driver::env_advance() {
     mark(0x12B3);
     Y = m(ram::kVoiceField);
@@ -1169,7 +1170,7 @@ void Driver::env_advance() {
     env_release();
 }
 
-// $12E4: Haltezeit ($0583/$05A3+Y) herunterzählen; Stimme losgelassen ($0246+X) beendet sie sofort
+// $12E4: count down the hold time ($0583/$05A3+Y); voice released ($0246+X) ends it immediately
 void Driver::env_release() {
     X = m(ram::kVoice);
     t(3);
@@ -1191,7 +1192,7 @@ void Driver::env_release() {
             t(5 + 2);
             clear = !br(A == 0);  // BEQ $133C
         }
-        if (clear) {  // $12FF; Y ist hier je nach Weg $2D oder $28 wie im Original
+        if (clear) {  // $12FF; Y is here $2D or $28 depending on the path, as in the original
             A = 0;
             t(2);
             m(static_cast<std::uint16_t>(0x0078 + Y)) = 0;
@@ -1258,7 +1259,7 @@ void Driver::env_release() {
     env_loop();
 }
 
-// $1348: auf den Schleifenpunkt der Hüllkurve ($0463+Y) zurück
+// $1348: back to the loop point of the envelope ($0463+Y)
 void Driver::env_loop() {
     A = m(static_cast<std::uint16_t>(0x0463 + Y));
     t(5);
@@ -1299,7 +1300,7 @@ void Driver::env_tail() {
         t(5);
         Y = A;
         t(2);
-        if (m(ram::kState8) & 0x04) {  // BBS $08.2,$1388: Tonhöhen-Hüllkurve, 16-Bit-Werte statt Byte * $40
+        if (m(ram::kState8) & 0x04) {  // BBS $08.2,$1388: pitch envelope, 16-bit values instead of Byte * $40
             t(7);
             Y = 2;
             t(2);
@@ -1348,7 +1349,7 @@ void Driver::env_tail() {
             env_finish();
             return;
         }
-        // Verlauf: Abstand zum Ziel durch die Schrittzahl teilen
+        // Progression: divide the distance to the target by the step count
         s16(ram::kTemp, ya());
         t(5);
         Y = m(ram::kVoiceField);
@@ -1431,10 +1432,10 @@ void Driver::env_tail() {
     env_finish();
 }
 
-// $13FF: Wert / 64
+// $13FF: Value / 64
 void Driver::env_finish() {
     mark(0x13FF);
-    if (m(ram::kState8) & 0x04) {  // BBS $08.2,$1409: Tonhöhen-Hüllkurve ohne Teilung
+    if (m(ram::kState8) & 0x04) {  // BBS $08.2,$1409: pitch envelope without division
         t(7 + 5);
         return;
     }
@@ -1449,7 +1450,7 @@ void Driver::env_finish() {
     t(5 + 5);
 }
 
-// $140A: YA / X (16 durch 8 Bit), Ergebnis A (niedrig), X (hoch); Hilfsvariablen auf Seite 1
+// $140A: YA / X (16-bit by 8-bit), result A (low), X (high); temporary variables on page 1
 void Driver::div16(std::uint8_t xv) {
     mark(0x140A);
     X = xv;

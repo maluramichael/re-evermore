@@ -1,17 +1,17 @@
 #pragma once
-// Ton vom Einschalten über das Titelbild bis Lied 37, wie ihn das Spiel ohne Eingabe schickt (Bild 5496): Kommandos zu
-// ihren Master-Takten und das Ende jedes Hochladens, gemessen an Mesen2. evermore.exe nimmt davon nur das Einschalten
-// bis Bild 379 (Treiber und Lied 0, game/game_audio.cpp); ab dem Titel schicken die Szenen ihre Befehle selbst
-// (game::Scene::sounds). Das Ganze ist Referenz für die Tests (tests/test_audio_slice.cpp prüft die Ausgabe gegen das
-// Original).
+// Audio from power-on through the title screen to song 37, as the game sends it without input (frame 5496): commands to
+// the master clock time of each command and the completion of each upload, measured against Mesen2. evermore.exe takes
+// only the power-on portion of this up to frame 379 (driver and song 0, game/game_audio.cpp); from the title screen on,
+// scenes send their own commands (game::Scene::sounds). This entire sequence is the reference for the tests
+// (tests/test_audio_slice.cpp checks the output against the original).
 #include "audio/sound.h"
 
 namespace evermore::audio {
 
-// Alles davon.
+// All of it.
 void send_title_sound(Sound& sound);
-// Nur die Kommandos der Bilder first bis last und die Hochladevorgänge, die in diesen Bildern angestoßen werden
-// (Bild 0: der Treiber beim Einschalten).
+// Only the commands for frames first through last and the upload operations triggered in those frames
+// (frame 0: the driver at power-on).
 void send_title_frames(Sound& sound, int first, int last);
 
 }  // namespace evermore::audio

@@ -11,11 +11,11 @@
 namespace evermore::audio {
 namespace {
 
-// Nimmt der Treiber ein Kommando so lange nicht an (zwei Bilder in halben SPC-Takten), geht das nächste trotzdem
-// hinaus und das Protokoll vermerkt es: kein Stillstand der Warteschlange.
+// If the driver does not accept a command for that long (two frames in half SPC cycles), the next one still
+// goes out and the log records it: no stalling of the queue.
 constexpr std::uint64_t kAckTimeout = 2 * 41006;
-// Länger nach dem Start eines Liedes: der Treiber löscht dann noch den Echopuffer am Stück (bis 30 KiB, etwa 20 Bilder)
-// und fragt die Ports erst danach ab.
+// If the driver takes longer after a song starts: it still clears the echo buffer in one go (up to 30 KiB, about 20
+// frames) and only polls the ports afterwards.
 constexpr std::uint64_t kSongStartTimeout = 50 * 41006;
 
 constexpr std::uint8_t kCmdUploadMode = 0x0E;
@@ -23,10 +23,10 @@ constexpr std::uint8_t kCmdAfterUpload = 0x02;
 constexpr std::uint8_t kCmdStartSong = 0x06;
 // Commands that start effect number port 0: $0DAE looks it up in the table that $1EEE points to.
 constexpr std::uint8_t kEffectCommands[] = {0x04, 0x08, 0x26};
-constexpr std::uint8_t kCounterAfterUpload = 2;  // erster Zähler nach jedem Hochladen
+constexpr std::uint8_t kCounterAfterUpload = 2;  // first counter after each upload
 constexpr std::uint16_t kBootLoaderVar = 0x43;
 constexpr std::uint16_t kBootStackByte = 0xEF;
-constexpr std::uint8_t kLoaderControl = 0xB0;  // Lader des Treibers ($FE80 im Abbild): Wert für $F1 am Ende
+constexpr std::uint8_t kLoaderControl = 0xB0;  // loader of the driver ($FE80 in the image): value for $F1 at the end
 
 }  // namespace
 
@@ -47,18 +47,19 @@ void Sound::command(std::uint64_t mc, std::uint8_t cmd, std::uint8_t p0, std::ui
 
 void Sound::queue_command(std::uint64_t mc, std::uint8_t cmd, std::uint8_t p0, std::uint8_t p1, PortOffsets offsets,
                           bool starts_song) {
-    if (driver_.unsupported_pc()) return;  // der Ton steht und schweigt, die Warteschlange wüchse nur
+    if (driver_.unsupported_pc()) return;  // the sound halts and is silent, the queue would only grow
     counter_ = cmd == kCmdAfterUpload ? kCounterAfterUpload : static_cast<std::uint8_t>(counter_ + 1);
     commands_.push_back(Command{mc, {p0, p1, counter_, cmd}, offsets, starts_song});
 }
 
-// Kommandos an die Ports geben. Pünktliche wie die SNES-CPU sofort zu ihrem Takt, ohne auf die Annahme des vorigen zu
-// warten: mit Warten weicht die Ausgabe des Titelbilds vom Original ab (audio_title_sound_matches_original). Ein
-// verspätetes Kommando (Takt schon vorbei) geht erst hinaus, wenn der Treiber das vorige angenommen hat und nicht im
-// Lader steht, dann als Ganzes auf den aktuellen Takt gerückt. Ebenso eins, dessen Takt nicht nach den Zugriffen des
-// vorigen liegt: pünktlich geschickt überschriebe es dessen Ports. Es wartet, bis sein Takt und der des vorigen vorbei
-// sind, und zählt dann als verspätet. Nach dem Start eines Liedes geht auch ein pünktliches erst hinaus, wenn der
-// Treiber den Start angenommen hat, sonst bliebe das Lied stumm; ist sein Takt dann noch nicht da, geht es zu ihm.
+// Commands to the ports. On-time ones, like the SNES CPU, immediately at their cycle, without waiting for the
+// acceptance of the previous one; waiting would make the title screen audio differ from the original
+// (audio_title_sound_matches_original). A late command (its cycle has already passed) goes out only once the driver has
+// accepted the previous one and is not in the loader, then shifted as a whole to the current cycle. Likewise one whose
+// cycle does not follow the accesses of the previous one: if sent on time it would overwrite that one's ports. It waits
+// until its own cycle and the previous one's have passed, and then counts as delayed. After the start of a song, even
+// an on-time one goes out only once the driver has accepted the start, otherwise the song would remain mute; if its
+// cycle has not yet arrived, it is sent at that cycle.
 void Sound::release_commands() {
     while (!commands_.empty()) {
         const Command c = commands_.front();
@@ -119,8 +120,8 @@ void Sound::upload_done(std::uint64_t cycle, int song) {
 }
 
 void Sound::queue_upload(std::uint64_t cycle, int song) {
-    // Treiber beim Einschalten: der Boot-Lader liegt schon vorher in der Nullseite (im Original ab etwa Bild 311;
-    // für das Echo zählen nur die letzten acht Samples vor dem Einsprung).
+    // Driver at power-on: the boot loader already resides in the zero page beforehand (in the original from about frame
+    // 311; for the echo, only the last eight samples before the entry point count).
     if (song < 0) {
         driver_queued_ = true;
         if (apu_.cycle < cycle) boot_loader_copy();
@@ -138,7 +139,7 @@ std::uint64_t Sound::upload_master(int song) const {
 }
 
 bool Sound::play_song(std::uint64_t mc, int song) {
-    std::scoped_lock lock(mutex_);  // alle drei Teile unter einer Sperre: render sieht nie nur einen davon
+    std::scoped_lock lock(mutex_);  // all three parts under a lock: the renderer never sees only one of them
     if (!driver_queued_) {
         log_line("Ton: play_song ohne geladenen Treiber (upload_done(…, -1) fehlt)");
         return false;
@@ -148,7 +149,7 @@ bool Sound::play_song(std::uint64_t mc, int song) {
     const std::uint64_t entry = apu_cycle(mc + upload_master(song));
     queue_upload(entry, song);
     const auto cmd02 = static_cast<std::uint64_t>(static_cast<double>(entry + kCommand02Delay) / kClockRatio);
-    // Mit $06 (bei Lied 0 schon mit $02) ist das Lied gestartet. $0C79 liest keine Parameter.
+    // With $06 (for song 0, already with $02), the song is started. $0C79 reads no parameters.
     queue_command(cmd02, kCmdAfterUpload, 0, 0, kPortOffsets, song < 1);
     if (song >= 1)
         queue_command(cmd02 + kCommand06Delay, kCmdStartSong, static_cast<std::uint8_t>(song - 1), 0, kPortOffsets,
@@ -157,8 +158,8 @@ bool Sound::play_song(std::uint64_t mc, int song) {
     return true;
 }
 
-// Ende des Hochladens: bis dahin lief der Lader (er schreibt weder DSP noch Timer), die Daten kommen aus der ROM wie
-// beim Original über die Ladeskripte (bei der Extraktion geholt), dann startet der Treiber neu.
+// End of loading: until then the loader has been running (it writes neither to the DSP nor the timers). The data comes
+// from ROM as in the original via the load scripts (obtained during extraction), then the driver restarts.
 void Sound::enter(const Entry& e) {
     while (apu_.cycle < e.cycle) apu_.tick();
     if (e.song < 0) {
@@ -167,19 +168,19 @@ void Sound::enter(const Entry& e) {
     } else
         songs_.load_song(e.song, apu_.ram);
     loaded_song_ = e.song;
-    // Letzter Schritt des Laders vor JMP $0700: MOV $F1,#$B0 (Timer aus, Eingangsports gelöscht, IPL-ROM an).
+    // Last step of the loader before JMP $0700: MOV $F1,#$B0 (timer off, input ports cleared, IPL-ROM enabled).
     apu_.io_write(0xF1, kLoaderControl);
-    // Der Treiber beginnt neu, $ED ist gelöscht. Ein schon geplantes Kommando nach dem Hochladen ($02, $06) steht noch
-    // aus: darauf wartet das nächste weiterhin.
+    // The driver begins anew, $ED is cleared. A command already scheduled after loading ($02, $06) is still
+    // pending: the next one continues to wait for it.
     if (written_until_ <= static_cast<double>(apu_.cycle)) awaited_.reset();
     if (on_enter) on_enter();
     driver_.enter();
 }
 
-// Beim Einschalten lädt die SNES-CPU über das IPL-ROM zuerst den Lader ($81:8014) nach $0000 und mit ihm den
-// Treiber. Was davon in der Nullseite bleibt, liest der Treiber vor Lied 0 als Tabelle (Zeiger vom Echo
-// überschrieben), und das Echo des DSP (ESA = 0, Länge 0) liest laufend $0000-$0003. Gemessen am Mesen2-Abzug bei
-// Einsprung 2: Laderkopie mit $43 = 0, Stapelbyte $EF = $E3, Port-Schatten $F4/$F5 = $E3.
+// At power-on, the SNES CPU first loads the loader ($81:8014) to $0000 via the IPL ROM, along with the
+// driver. Before song 0, the driver reads what remains in zero page as a table (the echo overwrites the pointer
+//); the DSP echo (ESA = 0, length 0) continuously reads $0000-$0003. Measured in the Mesen2 dump at
+// entry point 2: loader copy with $43 = 0, stack byte $EF = $E3, port shadows $F4/$F5 = $E3.
 void Sound::boot_loader_copy() {
     std::copy(songs_.loader.begin(), songs_.loader.end(), apu_.ram);
 }
@@ -226,7 +227,7 @@ void Sound::render(std::int16_t* lr, std::size_t frames) {
 void Sound::take_samples(std::vector<std::int16_t>& out, std::uint64_t until) {
     std::scoped_lock lock(mutex_);
     std::vector<std::int16_t>& s = apu_.samples;
-    // Ein Stereo-Sample je 64 halbe Takte.
+    // One stereo sample per 64 half SPC700 ticks.
     const std::uint64_t ahead = apu_.cycle > until ? apu_.cycle / 64 - until / 64 : 0;
     const std::size_t open = s.size() - read_;
     const std::size_t give = open - std::min(open, static_cast<std::size_t>(ahead * 2));

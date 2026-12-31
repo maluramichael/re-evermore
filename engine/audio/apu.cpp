@@ -6,7 +6,7 @@
 namespace evermore::audio {
 
 std::uint64_t port_visible_at(std::uint64_t& spc_pos, double target) {
-    // Aufholen in Schritten von 2 bis last, ohne Schleife (target kann weit voraus liegen).
+    // Catch up in steps of 2 up to last, without a loop (target can be far ahead).
     const auto last = static_cast<std::int64_t>(target) - 1;
     const auto pos = static_cast<std::int64_t>(spc_pos);
     if (pos < last) spc_pos += static_cast<std::uint64_t>((last - pos + 1) / 2 * 2);
@@ -18,7 +18,7 @@ void ApuTimer::clock() {
     if (!timers_enabled) cur = 0;
     const std::uint8_t prev = prev_stage1;
     prev_stage1 = cur;
-    if (!enabled || !prev || cur) return;  // zählt nur beim Wechsel 1 -> 0
+    if (!enabled || !prev || cur) return;  // Count only on a 1 -> 0 transition.
     if (++stage2 == target) {
         stage2 = 0;
         ++output;
@@ -64,7 +64,7 @@ std::uint8_t Apu::ipl_rom(std::uint16_t a) {
 void Apu::load_state(const Apu& from) {
     cycle = from.cycle;
     std::copy(std::begin(from.ram), std::end(from.ram), std::begin(ram));
-    dsp.s = from.dsp.s;  // der DSP behält seinen Zeiger auf das eigene RAM; zwischen zwei Takten liegt kein Sample an
+    dsp.s = from.dsp.s;  // The DSP keeps its pointer to its own RAM; no sample is produced between ticks.
     std::copy(std::begin(from.timer), std::end(from.timer), std::begin(timer));
     std::copy(std::begin(from.cpu_regs), std::end(from.cpu_regs), std::begin(cpu_regs));
     std::copy(std::begin(from.out_regs), std::end(from.out_regs), std::begin(out_regs));
