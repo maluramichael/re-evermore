@@ -1,5 +1,5 @@
 #pragma once
-// Byteversätze des Figurenblocks für das Lesen aus Abzügen (actor.cpp) und die Animations-VM (anim.cpp): die Wörter
+// Byte offsets in an actor block for reading dumps (actor.cpp) and the animation VM (anim.cpp): the words
 // kommen aus ActorWord (actor_word.h), dazu die einzelnen Bytes. Nur engine/sprite kennt diese Namen; Szenen
 // benutzen Actor und ActorBlock.
 #include <cstddef>
@@ -16,7 +16,7 @@ constexpr std::size_t kSize = 0xAE;  // $7E4F37 - $7E4E89
 constexpr std::size_t kAnimCursor = at(ActorWord::AnimCursor);
 constexpr std::size_t kAnimBank = 0x02;
 constexpr std::size_t kAnimLoop = at(ActorWord::AnimLoop);
-constexpr std::size_t kAnimWait = 0x05;  // Wartezähler (Byte)
+constexpr std::size_t kAnimWait = 0x05;  // wait counter (byte)
 constexpr std::size_t kBody = at(ActorWord::Body), kBodyBank = 0x08;
 constexpr std::size_t kFeet = 0x09;  // Metasprite unten (24 Bit)
 constexpr std::size_t kAttributes = at(ActorWord::Attributes);

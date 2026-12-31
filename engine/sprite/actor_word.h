@@ -1,8 +1,8 @@
 #pragma once
-// Wörter des Figurenblocks im WRAM (174 Byte je Figur, Junge ab $7E4E89, Hund ab $7E4F37, Plätze vor $4E89 sind $8E
+// Words in the actor block in WRAM (174 bytes per actor, boy at $7E4E89, dog at $7E4F37, slots before $4E89 are $8E
 // Byte lang; secret-of-evermore-re docs/sprites.md "Entity block" und docs/movement.md). Die einzige Stelle der
-// Versätze: Animations-VM und Lesen aus Abzügen (actor_fields.h) wie Steuerung und Bewegung (scene/player) benutzen
-// sie über ActorBlock::get/set.
+// offsets: the animation VM and dump reader (actor_fields.h), as well as control and movement (scene/player), use
+// them through ActorBlock::get/set.
 #include <cstdint>
 
 namespace evermore {
@@ -14,7 +14,7 @@ enum class ActorWord : std::uint8_t {
     Attributes = 0x0C,  // Palette, Spiegelung, Maskenerweiterung
     AnimTicks = 0x0E,
     State = 0x10,
-    Flags = 0x12,  // Bit 8/9 Schleife, Bit 14/15 Ebene ausblenden; Bewegung: Bit 0 angestoßen, Bit 1 ausgewichen
+    Flags = 0x12,  // bits 8/9 loop, bits 14/15 hide level; movement: bit 0 hit, bit 1 dodged
     Flags14 = 0x14,
     Speed = 0x16,  // Tempo der Animation ($4D), Bit 0 ohne Ausweichen
     Level = 0x18,  // Bits 4-5
@@ -37,12 +37,12 @@ enum class ActorWord : std::uint8_t {
     Leash = 0x40,     // Gegner: so weit darf sie von der Heimat weg ($8FDA51), 0 = ohne
     Field42 = 0x42,
     Field44 = 0x44,
-    Next = 0x5E,  // nächste Figur der Kette
+    Next = 0x5E,  // next actor in the chain
     Stats = 0x60,
     CellPos = 0x62,
     MaxStep = 0x64,
     NpcScript = 0x66,  // SET_NPC_SCRIPT: zweites Wort (Skriptnummer)
-    Talk = 0x68,       // Bit 6: ansprechbar; Bit 9 für $53
+    Talk = 0x68,       // bit 6: can be talked to; bit 9 for $53
     Attached1 = 0x6A,
     Attached2 = 0x6C,
     HudSprite = 0x6E,  // Metasprite der HUD-Figur, Bank im Wort +$70
@@ -61,7 +61,7 @@ enum class ActorWord : std::uint8_t {
     HudSlot = 0x8E,
     Attached3 = 0x98,
     LastDamage = 0xAA,  // Junge und Hund: letzter Schaden ($8FC1F5)
-    Revive = 0xAC,      // Junge und Hund: nicht 0 = die Figur steht beim nächsten Tod wieder auf ($9084EB)
+    Revive = 0xAC,      // boy and dog: nonzero means the actor revives at next death ($9084EB)
 };
 
 }  // namespace evermore
