@@ -209,9 +209,7 @@ public:
     // Stand einer anderen Engine auf derselben ROM (Figurendurchlauf, Blitze, Farbaufträge): für Kopien einer Szene.
     // Die Effektliste steht im Speicher der VM.
     void copy_state(const ActorEngine& from) {
-        auto happened = std::move(pass_.happened);  // the one of from belongs to its own scene
         pass_ = from.pass_;
-        pass_.happened = std::move(happened);
         pass_.set_steering(&steering_);
         bolt_draws_ = from.bolt_draws_;
         uploads_ = from.uploads_;

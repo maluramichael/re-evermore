@@ -173,6 +173,7 @@ private:
     void request_loader_output();
     void begin_pass();
     void end_pass();
+    void hear_figures();
     void figure_pass();
     void start_event(const FieldEvent& event);
     void glow_pass();

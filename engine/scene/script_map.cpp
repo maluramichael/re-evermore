@@ -69,9 +69,13 @@ ScriptMap::ScriptMap(Bytes rom, RoomLookup rooms, evermore::span<const std::uint
         return true;
     });
     actors_.grid = [this] { return grid(); };
-    actors_.figure_pass().happened = [this](const FieldEvent& e) {
+    hear_figures();
+}
+
+void ScriptMap::hear_figures() {
+    actors_.figure_pass().on_event([this](const FieldEvent& e) {
         if (plays_map()) start_event(e);
-    };
+    });
 }
 
 ScriptMap::ScriptMap(Bytes rom, RoomLookup rooms, evermore::span<const std::uint8_t> memory, const MapHandover& from,
@@ -128,6 +132,7 @@ std::unique_ptr<ScriptMap> ScriptMap::copy() const {
     c->vm_.copy_state(vm_);
     if (vm_.recovers()) c->recover_gaps();
     c->actors_.copy_state(actors_);
+    c->hear_figures();  // the copied figures still report to this map
     c->grid_before_ = grid_before_;
     c->first_pass_frame_ = first_pass_frame_;
     c->text_ = text_;

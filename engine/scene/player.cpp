@@ -256,7 +256,7 @@ void FieldActors::run_chain() {
 }
 
 void FieldActors::report_events() {
-    while (happened && reported_ < events_.size()) happened(FieldEvent(events_[reported_++]));
+    while (happened_ && reported_ < events_.size()) happened_(FieldEvent(events_[reported_++]));
 }
 
 void FieldActors::request_palettes(std::uint16_t address, const AnimTick& t) {

@@ -26,6 +26,7 @@
 
 #include "combat/data.h"
 #include "core/bytes.h"
+#include "scene/field_event.h"
 #include "scene/fight.h"
 #include "scene/pad.h"
 #include "sprite/actor.h"
@@ -43,24 +44,6 @@ struct AnimSound {
     bool params = false;
     bool operator==(const AnimSound& o) const { return value == o.value && params == o.params; }
     bool operator!=(const AnimSound& o) const { return !(*this == o); }
-};
-
-// Was die Figuren in einem Bild an Ablauf auslösen; Skripte startet die Szene ($8CD241, $8CD232).
-struct FieldEvent {
-    enum class Kind : std::uint8_t {
-        Step,     // Trittauslöser unter der Spielerfigur ($8FAC62)
-        Button,   // B vor einer Zelle mit Bit 15 ($8FAC35)
-        Talk,     // B vor einer Figur mit +$68 Bit 6 ($8FAB9E, $8CD232)
-        Ring,     // Y bzw. X: Ringmenü des Jungen bzw. des Hundes ($05A7, $05A9)
-        Struck,   // Treffer-Skript der Figur ($8FC1B0, $8CD232)
-        Death,    // Todesskript der Figur ($9084D7, $8CD232)
-        Removed,  // ein besiegtes Monster geht aus der Kette ($8FB28F)
-        HudHp,    // die HP der Figur haben sich geändert ($8F911A)
-        Down,     // Junge oder Hund ist gefallen: Palette der Figur neu ($90CDFF)
-    };
-    Kind kind = Kind::Step;
-    std::uint16_t script = 0;  // Skriptnummer (Auslöserliste bzw. +$66), bei Talk/Ring die Figur
-    std::uint16_t actor = 0;   // auslösende bzw. betroffene Figur (WRAM-Platz)
 };
 
 // HUD-Figur unten ($8FC5DD Junge links, $8FC619 Hund rechts): Metasprite und Bildschirmlage, direkt gezeichnet vor
@@ -147,7 +130,7 @@ public:
     const std::vector<FieldEvent>& events() const { return events_; }
     // Called for every event right after the turn of its figure: the original starts the scripts and takes a beaten
     // monster out of the chain there, so the next figure already walks through its place.
-    std::function<void(const FieldEvent&)> happened;
+    void on_event(std::function<void(const FieldEvent&)> happened) { happened_ = std::move(happened); }
     int unsupported() const { return unsupported_; }
     const std::string& last_unsupported() const { return last_unsupported_; }
     // Alle verschiedenen Orte seit Beginn der Szene, in der Reihenfolge des ersten Auftretens.
@@ -285,7 +268,8 @@ private:
 
     std::optional<combat::CombatRom> combat_;
     std::vector<FieldEvent> events_;
-    std::size_t reported_ = 0;  // so many of them went to happened
+    std::function<void(const FieldEvent&)> happened_;
+    std::size_t reported_ = 0;  // so many of them went to happened_
     std::vector<PaletteRequest> palette_requests_;
     std::vector<AnimSound> sounds_;
     int unsupported_ = 0;

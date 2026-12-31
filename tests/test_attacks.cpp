@@ -40,6 +40,7 @@
 #include "gfx/ppu_render.h"
 #include "picture_file.h"
 #include "probe_run.h"
+#include "scene/actors.h"
 #include "scene/effects.h"
 #include "script/memory.h"
 #include "script/text_box.h"
@@ -65,7 +66,7 @@ constexpr Frames kThraxxFight = {77569, 85948}, kVictory = {85955, 87840};
 constexpr Frames kRain = {79855, 80240}, kStorm = {90870, 91120}, kSpellFlash = {92300, 92560};
 constexpr std::uint16_t kPlant = 0x41C7, kFlyerA = 0x40AB, kFlyerB = 0x3E73, kTarSkull = 0x3DE5;
 constexpr std::uint16_t kFlashedSkull = 0x41C7, kThraxx = 0x3F01, kColeoptera = 0x3F01;
-constexpr std::uint16_t kLeftArm = 0x3DE5, kRightArm = 0x3E73;
+constexpr std::uint16_t kLeftArm = actors::kNpcFirst, kRightArm = kLeftArm + actors::kNpcSize;
 constexpr std::size_t kChain = 0x3DDF, kNext = 0x5E, kHp = 0x2A, kState = 0x78, kFigureBytes = 0x8E;
 // +$84: Sortierschlüssel der Anzeigeliste ($8FC708), gehört der Ausgabe (docs/plan.md, S10).
 constexpr std::size_t kSortKey = 0x84;
