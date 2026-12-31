@@ -61,9 +61,11 @@ constexpr int kThraxxMap = 24;
 struct Frames {
     int entry, last;
 };
+constexpr Frames kThraxxFight = {77569, 85948}, kVictory = {85955, 87840};
 constexpr Frames kRain = {79855, 80240}, kStorm = {90870, 91120}, kSpellFlash = {92300, 92560};
 constexpr std::uint16_t kPlant = 0x41C7, kFlyerA = 0x40AB, kFlyerB = 0x3E73, kTarSkull = 0x3DE5;
 constexpr std::uint16_t kFlashedSkull = 0x41C7, kThraxx = 0x3F01, kColeoptera = 0x3F01;
+constexpr std::uint16_t kLeftArm = 0x3DE5, kRightArm = 0x3E73;
 constexpr std::size_t kChain = 0x3DDF, kNext = 0x5E, kHp = 0x2A, kState = 0x78, kFigureBytes = 0x8E;
 // +$84: Sortierschlüssel der Anzeigeliste ($8FC708), gehört der Ausgabe (docs/plan.md, S10).
 constexpr std::size_t kSortKey = 0x84;
@@ -89,6 +91,7 @@ struct Source {
     // Colors and picture are compared after this frame: at the entry the original may have some on the way to the PPU
     // that its WRAM does not show.
     int first_picture = 0;
+    std::set<int> apart;  // last frames of passes that are not compared, the case says why
 };
 
 struct Attacker {
@@ -135,8 +138,8 @@ Source flash(const std::string& rom_dir) {
     return from;
 }
 
-// A spell on map 24, from shortly before its cast.
-Source map_24_spell(const std::string& rom_dir, const char* run, const char* checkpoint, Frames frames) {
+// A part of a fight on map 24.
+Source map_24(const std::string& rom_dir, const char* run, const char* checkpoint, Frames frames) {
     const auto dir = test::dump_dir(rom_dir, "EVERMORE_THRAXX", std::filesystem::path("fight") / "thraxx");
     Source from{dir / run, dir / "oracle" / checkpoint, kThraxxMap, frames.entry, true, {}};
     from.last = frames.last;
@@ -180,6 +183,7 @@ public:
             ++missing_;
             return;
         }
+        if (from_.apart.count(run.frame()) != 0) return events(*want);
         ++passes_;
         const Bytes got = run.wram();
         note("Zeichenkette", run, chain(got) == chain(*want) ? 0 : 1, 0);
@@ -452,25 +456,52 @@ EVERMORE_TEST_DATA(attacks_flash_cast_matches_recording) {
     run_case(rom_dir, {"Flash", {}, 402, {{"tar skull", {kFlashedSkull}, 0}}, 1}, flash(rom_dir));
 }
 
+// The whole fight against Thraxx (docs/slice/thraxx.md), from the first larvae to the last hit on the heart: the ribs
+// open four times, larvae hatch, die and give the way free. Not compared are the pass in which the recording gives boy
+// and dog 999 HP back, and three passes after a shake of the camera that is one pixel off: its random number takes a
+// carry the engine does not have (ScriptMap::finish_pass).
+EVERMORE_TEST_DATA(attacks_thraxx_fight_matches_recording) {
+    const auto full = [](std::size_t address) { return test::Poke{82403, address, 999, false}; };
+    Source from = map_24(rom_dir, "run-fight", "204-thraxx-larvae", kThraxxFight);
+    from.apart = {82404, 82937, 84974, 84998};
+    run_case(rom_dir,
+             {"Thraxx",
+              {full(0x0A35), full(0x4EB3), full(0x0A7F), full(0x4F61)},
+              8357,
+              {{"arms", {kLeftArm, kRightArm}, 40}},
+              54},
+             from);
+}
+
+// The victory: script command $93 ends the larvae, the explosions, the Spider's Claw, the boy is under control again.
+// Not compared are a pass after such a shake and two that took the original several frames, where the recording has the
+// picture of the last one with the colors of the next pass.
+EVERMORE_TEST_DATA(attacks_thraxx_victory_matches_recording) {
+    Source from = map_24(rom_dir, "run-victory", "211-thraxx-dead", kVictory);
+    from.first_picture = 85963;  // until then the flash of the hit on the heart is only in the original's PPU
+    from.apart = {86165, 86200, 87100};
+    run_case(rom_dir, {"victory", {}, 1528, {{"Thraxx", {kThraxx}, 0}}, 1}, from);
+}
+
 // Thraxx casts Acid Rain on boy and dog (docs/slice/thraxx.md, "Acid Rain"): from shortly before the cast until the
 // damage numbers are gone.
 EVERMORE_TEST_DATA(attacks_acid_rain_cast_matches_recording) {
     run_case(rom_dir, {"Acid Rain", {}, 383, {{"Thraxx", {kThraxx}, 0}}, 2},
-             map_24_spell(rom_dir, "run-fight", "210-thraxx-rain", kRain));
+             map_24(rom_dir, "run-fight", "210-thraxx-rain", kRain));
 }
 
 // Coleoptera casts Storm on boy and dog (docs/slice/thraxx.md, "Storm"): from shortly before the cast until the message
 // and the damage numbers are gone.
 EVERMORE_TEST_DATA(attacks_storm_cast_matches_recording) {
     run_case(rom_dir, {"Storm", {}, 243, {{"Coleoptera", {kColeoptera}, 0}}, 2},
-             map_24_spell(rom_dir, "run-second", "218-second-spell-28", kStorm));
+             map_24(rom_dir, "run-second", "218-second-spell-28", kStorm));
 }
 
 // Coleoptera casts Flash on boy and dog (docs/slice/thraxx.md, "Flash"): a ball for each of them, until the damage
 // numbers and both messages are gone.
 EVERMORE_TEST_DATA(attacks_spell_flash_cast_matches_recording) {
     run_case(rom_dir, {"spell Flash", {}, 260, {{"Coleoptera", {kColeoptera}, 0}}, 2},
-             map_24_spell(rom_dir, "run-second", "219-second-spell-02", kSpellFlash));
+             map_24(rom_dir, "run-second", "219-second-spell-02", kSpellFlash));
 }
 
 namespace {

@@ -192,9 +192,15 @@ The script variables are words from `$2834` on. The loop `$94D7F0` makes one rou
 - **Ribs** (`$94D0D3`). B in front of them counts in `+$2D` and takes 3, 4 and 5 HP. The third hit opens them (`$94CE92`) for 120 passes, then `+$1F` goes up by one and they close (`$94CE9E`). With `+$1F` at 4 they do not close any more: here they stay open from 80578 on. They also open for the time of a stamp and of a throw.
 - **Heart** (`$94CCCA`). The weapon hits the body itself, the script adds damage: `+$2F` counts the hits, the extra is `+$2F * ((random & 9) + 1)`, so 1, 2, 9 or 10 times the count. After 21 passes Thraxx stamps without damage (`$94CEC8`), 36 passes later he throws the boy back in seven steps (`+$09` counts them, `$94CD88`), at the end of it the boy loses 5 HP.
 - **Attack** (`$94CF3B`), when `+$31` is above 25, so every 26 rounds: bit 2 of `$2834` clear is a stamp (5 HP for boy and dog) and sets the bit, bit 2 set is Acid Rain and clears it.
-- **Victory** (`$94D45F`). Flag `$044` is set, boy and dog walk to their places, `$94D24E` makes the explosions, then comes the Spider's Claw. The four larvae that are left die in 86086, 86229 (two) and 87035.
+- **Victory** (`$94D45F`). Flag `$044` is set, boy and dog walk to their places, `$94D24E` makes the explosions, then comes the Spider's Claw. The four larvae that are left die in 86086, 86229 (two) and 87035: `$94D87A` takes 15000 HP from each with script command `$93` (`$8CE887`). That is the damage of `$92` without number, reaction and any question about the state of the figure; a figure without HP is left alone.
 
 Coleoptera (`$94D8EA`) attacks every 18 rounds with `$94CF8E`, which goes round by three bits of `$2834`: bit 2 Storm, bit 3 Flash, bit 4 a lightning drawn by script command `$B5` (from the body, two for the boy, then two for the dog if it is alive, 70 HP each). Her ribs open for 20 passes in every round.
+
+**Where to stand.** The heart can only be reached from inside the open ribs, at y about 164, nearly all hits of the recording are from there. When the ribs close around the boy he is shut in at y about 196; B at the triggers beside him opens them again.
+
+**Compared with the recording** (`tests/test_attacks.cpp`): `attacks_thraxx_fight_matches_recording` runs from frame 77569 to the last hit on the heart in 85948, `attacks_thraxx_victory_matches_recording` from 85955 to 87840, shortly before the boy is under control again. All figures, sounds, sprites, colors and pictures are equal in 9885 passes. Seven passes are left out, the cases say which and why. The comparison found two errors of the engine: a script that starts in a resumed state took the place of the first one in the script list, so the boss loop stood still, and a beaten monster left the chain only after the pass, where the original takes it out in its own turn (`$9083F2`), so the next figure bumped into it once more.
+
+Not compared: the entry before 77569, frames 85948 to 85955, everything after 87840 (the dog then picks its idle animation 4 passes later: a random draw that depends on how many frames the original lost before), and the run of the autopilot itself, which plays with other keys and other random numbers.
 
 ## Where each attack is
 
@@ -245,7 +251,7 @@ Everything lies in `.local/fight/thraxx/` and stays local:
 
 The files of a run are those of [treibsand.md](treibsand.md#files), with `oam.bin` and `pokes.csv`. All figure blocks (`$3DE5` to `$50A6`, which includes the three lists of the tile animations), the spell slots (`$3364` to `$3913`), the effect list and the script variables are in the common ranges: `Recording::load(dir)` of `tests/probe_run.h` needs no extra range. The random state before the figures is in `figures.txt`, how far the path search got in `search.txt`.
 
-States (`state_<frame>_*`, WRAM, VRAM, CGRAM, OAM) are there for every checkpoint of a run except its first, and shortly before each big attack: 78210 (stamp), 79855 (Acid Rain), 90870 (Storm), 92300 (Flash), 93728 (lightning). Pictures (`shot_<frame>.rgb`) of every frame are there for 78210 to 78329, 79855 to 80154, 90870 to 91169, 92300 to 92549 and 93728 to 93927, otherwise one every 60 frames.
+States (`state_<frame>_*`, WRAM, VRAM, CGRAM, OAM) are there for every checkpoint of a run except its first, and shortly before each big attack: 78210 (stamp), 79855 (Acid Rain), 90870 (Storm), 92300 (Flash), 93728 (lightning), and 85955, where every pass takes one frame again after the last hit. Pictures (`shot_<frame>.rgb`) of every frame are there for 78210 to 78329, 79855 to 80154, 90870 to 91169, 92300 to 92549 and 93728 to 93927, otherwise one every 60 frames.
 
 ## Recording again
 
@@ -265,7 +271,7 @@ uv run python -m soe.slice --from 201 --out <re-evermore>/.local/fight/thraxx/or
 $thraxx = "<re-evermore>/.local/fight/thraxx"
 $probe = "<re-evermore>/tools/oracle/death_probe.py"
 uv run python $probe $thraxx/run-fight $thraxx/oracle 201-boss-door 86000 DTH_REPLAY=86000 DTH_OAM=1 DTH_STATE=76671,77549,77569,77601,77609,77740,77871,78210,78226,79855,79905,85948 DTH_SHOT=78210-78329/1,79855-80154/1,76500-86000/60
-uv run python $probe $thraxx/run-victory $thraxx/oracle 211-thraxx-dead 89213 DTH_REPLAY=89213 DTH_OAM=1 DTH_STATE=85948,86761,87606,87870,89213 DTH_SHOT=85960-89213/60
+uv run python $probe $thraxx/run-victory $thraxx/oracle 211-thraxx-dead 89213 DTH_REPLAY=89213 DTH_OAM=1 DTH_STATE=85948,85955,86761,87606,87870,89213 DTH_SHOT=85960-89213/60
 uv run python $probe $thraxx/run-second $thraxx/oracle 216-second-entry 94253 DTH_REPLAY=94253 DTH_OAM=1 DTH_STATE=90629,90870,90936,92300,92367,93728,93753,94253 DTH_SHOT=90870-91169/1,92300-92549/1,93728-93927/1,89760-94253/60
 ```
 
