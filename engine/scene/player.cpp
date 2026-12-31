@@ -300,7 +300,7 @@ bool FieldActors::idle_timer() {
     return true;
 }
 
-// $8FCBB3: Steuerung einer Figur.
+// $8FCBB3: control of a character.
 void FieldActors::control(std::uint16_t address, ActorBlock& b) {
     const std::uint16_t old_state = b.get(ActorWord::State);
     w16(figure_ram::kOldState, old_state);
@@ -310,17 +310,7 @@ void FieldActors::control(std::uint16_t address, ActorBlock& b) {
     const std::uint16_t flags = wrap16(old_flags & kFlagsClear);
     b.set(ActorWord::Flags, flags);
     b.set(ActorWord::MaxStep, (flags & kFlagsNoStep) ? 0 : kStepMax);
-    if (b.get(ActorWord::Hp) == 0) {
-        b.set(ActorWord::Charge, 0);
-    } else if (!(b.get(ActorWord::Speed) & kSpeedNoCharge)) {
-        const std::uint16_t charge = b.get(ActorWord::Charge);
-        if (cmp_negative(charge, kChargeFull)) {
-            const std::uint16_t c = wrap16(charge + record(b.get(ActorWord::Stats), kRecCharge));
-            // $8FCC00: when the controlled character reaches full charge, flash and sound start (scene/charge_glow).
-            if (!cmp_negative(c, kChargeFull) && address == r16(kWramControlled)) w16(kWramChargeTimer, kChargeFlash);
-            b.set(ActorWord::Charge, cmp_negative(c, kChargeFull) ? c : kChargeFull);
-        }
-    }
+    charge_up(address, b);
     const std::uint16_t controlled = r16(kWramControlled);
     if (address >= kBoy && address != controlled) charge_partner(address, b);
     if (old_state & kStateNoControl) return;
@@ -329,20 +319,42 @@ void FieldActors::control(std::uint16_t address, ActorBlock& b) {
         if (!in_chain(wram_, partner) || !(r16(partner + at(ActorWord::Speed)) & kSpeedPartner))
             b.set(ActorWord::Partner, 0);
     }
-    if (const std::uint16_t control = b.get(ActorWord::Attached2); !(control & 0x8000)) {  // $8FCCCA: Steuerblock
-        if (!steering_) {
-            note("Steuerblock +$6C ohne Steuerer ($8FCCCA)");
-            return;
-        }
-        steering_->steer(*this, address, b, control);
-        if (b.get(ActorWord::Flags14) & kFlags14Run) return run_script(b);
-        return walk(b);
-    }
+    if (const std::uint16_t control = b.get(ActorWord::Attached2); !(control & 0x8000))
+        return steer_by_block(address, b, control);
     if (b.get(ActorWord::State) & kStateStand) return stand(b);
     if (address < kBoy && (b.get(ActorWord::Flags14) & kFlags14Attack)) {  // $8FD284
         note("Angriff einer Nebenfigur ($8FD284)");
         return;
     }
+    control_by_type(address, b, controlled);
+}
+
+void FieldActors::charge_up(std::uint16_t address, ActorBlock& b) {
+    if (b.get(ActorWord::Hp) == 0) {
+        b.set(ActorWord::Charge, 0);
+        return;
+    }
+    if (b.get(ActorWord::Speed) & kSpeedNoCharge) return;
+    const std::uint16_t charge = b.get(ActorWord::Charge);
+    if (!cmp_negative(charge, kChargeFull)) return;
+    const std::uint16_t c = wrap16(charge + record(b.get(ActorWord::Stats), kRecCharge));
+    // $8FCC00: when the controlled character reaches full charge, flash and sound start (scene/charge_glow).
+    if (!cmp_negative(c, kChargeFull) && address == r16(kWramControlled)) w16(kWramChargeTimer, kChargeFlash);
+    b.set(ActorWord::Charge, cmp_negative(c, kChargeFull) ? c : kChargeFull);
+}
+
+// $8FCCCA: the character follows its control block at +$6C.
+void FieldActors::steer_by_block(std::uint16_t address, ActorBlock& b, std::uint16_t control) {
+    if (!steering_) {
+        note("Steuerblock +$6C ohne Steuerer ($8FCCCA)");
+        return;
+    }
+    steering_->steer(*this, address, b, control);
+    if (b.get(ActorWord::Flags14) & kFlags14Run) return run_script(b);
+    walk(b);
+}
+
+void FieldActors::control_by_type(std::uint16_t address, ActorBlock& b, std::uint16_t controlled) {
     // $8FCFF3: controlled by buttons; the dog as player character ($8FCE61) and all other jump table targets
     // $8FCB75 are unimplemented.
     const auto type = static_cast<std::uint8_t>(record(b.get(ActorWord::Stats), kRecType));
@@ -377,18 +389,7 @@ void FieldActors::player_input(ActorBlock& b) {
     idle_carry_ = false;
     const std::uint16_t held = pad_.held();
     const std::uint16_t attack_button = r16(kWramAttackButton);
-    if ((r16(figure_ram::kOldFlags) & kFlagsCharging) && (attack_button & held)) {
-        const std::uint16_t charge = b.get(ActorWord::Charge);
-        if (!cmp_negative(charge, kChargeFull)) {
-            std::uint16_t c = wrap16(charge + r16(kWramChargeRate) - 3);
-            const std::uint16_t max = r16(kWramChargeMax);
-            idle_carry_ = c >= max;  // $8FCD46 CMP $0A52
-            if (idle_carry_) c = max;
-            b.set(ActorWord::Charge, c);
-        } else {
-            idle_carry_ = charge >= kChargeFull;  // $8FCD39 CMP #$0400
-        }
-    }
+    if ((r16(figure_ram::kOldFlags) & kFlagsCharging) && (attack_button & held)) keep_charging(b);
     if (const int pad = (pad_.latched() >> 8) & 0xF) {
         const bool alt = (b.get(ActorWord::Flags14) & kFlags14AltPad) != 0;
         b.set(ActorWord::Facing,
@@ -409,16 +410,32 @@ void FieldActors::player_input(ActorBlock& b) {
                 break;
         }
     }
-    if (r16(figure_ram::kOldFlags) & kFlagsCharging) {
-        if (!(held & attack_button)) {
-            idle_carry_ = b.get(ActorWord::Charge) >= kChargeFull + 1;  // $8FCDFE CMP #$0401
-            if (idle_carry_) {                                          // geladener Angriff $8FCE31
-                if (r16(kWramAttackLock) != 0) return directions(b);
-                return charge_attack(b);
-            }
-            b.set(ActorWord::Flags, wrap16(b.get(ActorWord::Flags) & ~kFlagsCharging));
-        }
+    if ((r16(figure_ram::kOldFlags) & kFlagsCharging) && !(held & attack_button)) return release_charge(b);
+    directions(b);
+}
+
+// The attack button stays held while charging.
+void FieldActors::keep_charging(ActorBlock& b) {
+    const std::uint16_t charge = b.get(ActorWord::Charge);
+    if (!cmp_negative(charge, kChargeFull)) {
+        std::uint16_t c = wrap16(charge + r16(kWramChargeRate) - 3);
+        const std::uint16_t max = r16(kWramChargeMax);
+        idle_carry_ = c >= max;  // $8FCD46 CMP $0A52
+        if (idle_carry_) c = max;
+        b.set(ActorWord::Charge, c);
+    } else {
+        idle_carry_ = charge >= kChargeFull;  // $8FCD39 CMP #$0400
     }
+}
+
+// The attack button let go while charging.
+void FieldActors::release_charge(ActorBlock& b) {
+    idle_carry_ = b.get(ActorWord::Charge) >= kChargeFull + 1;  // $8FCDFE CMP #$0401
+    if (idle_carry_) {                                          // geladener Angriff $8FCE31
+        if (r16(kWramAttackLock) != 0) return directions(b);
+        return charge_attack(b);
+    }
+    b.set(ActorWord::Flags, wrap16(b.get(ActorWord::Flags) & ~kFlagsCharging));
     directions(b);
 }
 
@@ -670,26 +687,25 @@ void FieldActors::do_move(ActorBlock& b, int distance, int facing) {
 
 // $8FB41E: other characters at (x, y). The boy and dog check characters before $4E89 in the chain;
 // others check the dog (if present) and the boy. Characters already overlapping may continue.
+// Would self at x, y on level run into o? Not when the two overlap already where self stands.
+bool FieldActors::runs_into(const ActorBlock& self, const ActorBlock& o, int x, int y, std::uint16_t level) const {
+    const std::uint16_t r2 = record(o.get(ActorWord::Stats), kRecRadius);
+    if (r2 == 0) return false;
+    const int reach = wrap16(r2 + record(self.get(ActorWord::Stats), kRecRadius));
+    if (abs16(wrap16(o.get(ActorWord::Y) - y)) * 2 >= reach) return false;
+    if (abs16(wrap16(o.get(ActorWord::X) - x)) >= reach) return false;
+    if (abs16(wrap16(o.get(ActorWord::Height) - self.get(ActorWord::Height))) >= kHeightReach) return false;
+    const std::uint16_t lv = o.get(ActorWord::Level);
+    if (!(lv & 0x40) && (lv ^ level) != 0 && !((lv ^ level) & 0x40)) return false;
+    return abs16(wrap16(o.get(ActorWord::Y) - self.get(ActorWord::Y))) * 2 >= reach ||
+           abs16(wrap16(o.get(ActorWord::X) - self.get(ActorWord::X))) >= reach;
+}
+
 bool FieldActors::actor_free(const ActorBlock& self, int x, int y, std::uint16_t level) {
-    const std::uint16_t radius = record(self.get(ActorWord::Stats), kRecRadius);
-    if (radius == 0) return true;
-    const auto hits = [&](const ActorBlock& o) {
-        const std::uint16_t r2 = record(o.get(ActorWord::Stats), kRecRadius);
-        if (r2 == 0) return false;
-        const int reach = wrap16(r2 + radius);
-        if (abs16(wrap16(o.get(ActorWord::Y) - y)) * 2 >= reach) return false;
-        if (abs16(wrap16(o.get(ActorWord::X) - x)) >= reach) return false;
-        if (abs16(wrap16(o.get(ActorWord::Height) - self.get(ActorWord::Height))) >= kHeightReach) return false;
-        const std::uint16_t lv = o.get(ActorWord::Level);
-        if (!(lv & 0x40) && (lv ^ level) != 0 && !((lv ^ level) & 0x40)) return false;
-        if (abs16(wrap16(o.get(ActorWord::Y) - self.get(ActorWord::Y))) * 2 < reach &&
-            abs16(wrap16(o.get(ActorWord::X) - self.get(ActorWord::X))) < reach)
-            return false;
-        return true;
-    };
+    if (record(self.get(ActorWord::Stats), kRecRadius) == 0) return true;
     const auto blocked_by = [&](std::uint16_t address) {
         const ActorBlock o = load(address);
-        if (!hits(o)) return false;
+        if (!runs_into(self, o, x, y, level)) return false;
         // $8FB4DD: damaging contact only when either side is attacking (+$16 bits 14/15); not implemented.
         if ((self.get(ActorWord::Speed) | o.get(ActorWord::Speed)) & kSpeedDash)
             note("Berührung mit Angriff ($8FB4DD)");

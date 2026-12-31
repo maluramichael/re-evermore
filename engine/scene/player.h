@@ -235,8 +235,13 @@ private:
     void wake(const AnimTick& t);
     void prelude(ActorBlock& b);
     void control(std::uint16_t address, ActorBlock& b);
+    void charge_up(std::uint16_t address, ActorBlock& b);
+    void steer_by_block(std::uint16_t address, ActorBlock& b, std::uint16_t control);
+    void control_by_type(std::uint16_t address, ActorBlock& b, std::uint16_t controlled);
     void charge_partner(std::uint16_t address, ActorBlock& b);
     void player_input(ActorBlock& b);
+    void keep_charging(ActorBlock& b);
+    void release_charge(ActorBlock& b);
     enum class BPress : std::uint8_t { Idle, Continue, Direction, Done };
     BPress press_b(ActorBlock& b);
     void charge_attack(ActorBlock& b);
@@ -252,6 +257,7 @@ private:
     Mover mover(const ActorBlock& b) const;
     MoveContext move_context(const ActorBlock& self);  // self has to live as long as the result
     bool actor_free(const ActorBlock& self, int x, int y, std::uint16_t level);
+    bool runs_into(const ActorBlock& self, const ActorBlock& o, int x, int y, std::uint16_t level) const;
     std::uint16_t rng(bool carry_in, bool& carry_out);
     void follow_camera();
 
