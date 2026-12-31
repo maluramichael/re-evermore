@@ -42,7 +42,7 @@ struct Suffered {
 // Damage a script gives a figure: defended takes the defence off and rolls like a blow, reacts starts the hit reaction.
 struct ScriptDamage {
     std::uint16_t amount = 0;
-    bool defended = false, reacts = true;
+    bool defended = false, reacts = true, number = true;  // number: it floats over the head
 };
 
 // Was der Tod auslöst: die Todesanimation und das Todesskript (+$68 Bit 9, Nummer aus +$66).
@@ -75,8 +75,9 @@ public:
     // $8FC185 für eine Figur mit anstehendem Schaden: HP, Zahl über dem Kopf, Flags und Reaktion.
     // immortal (god mode): Junge und Hund behalten mindestens 1 KP.
     Suffered suffer(std::uint16_t address, ActorBlock& block, bool immortal = false);
-    // $8FC0B6, without reaction $8FC103: damage from a script, suffer() takes it in the next pass. Unlike a blow it
-    // asks for no immunity, has no upper limit, names no attacker and does not wait a pass (kHitDelay).
+    // $8FC0B6, without reaction $8FC103, without number and reaction $8FC0C7: damage from a script, suffer() takes it
+    // in the next pass. Unlike a blow it asks for no immunity, has no upper limit, names no attacker and does not wait
+    // a pass (kHitDelay).
     void hurt(std::uint16_t target, const ScriptDamage& damage);
     // $919CA6, $8FC068: a spell of this strength; the figure's resistance takes a part off, a blocking figure all of
     // it. Returns the damage as the script counts it.

@@ -200,6 +200,38 @@ EVERMORE_TEST(script_damage) {
     check(vm.r16(kNoReaction) == 0 && vm.r16(kCountDefense) == 1, "$23D5 is used up all the same, $23D7 not");
 }
 
+// $93: damage without number and reaction, whatever the state of the figure and the switches of $92 say.
+EVERMORE_TEST(script_damage_unseen) {
+    FigureWorld world;
+    constexpr std::uint16_t kRec = 0x1000, kNoReaction = 0x23D5, kCountDefense = 0x23D7;
+    world.rom.put(0x938000, {0x93, 0x84, 0xE5, 0x3D, 0x84, 0x98, 0x3A, 0x00});  // 15000 HP to $3DE5
+    Vm vm(world.rom.bytes);
+    ActorEngine engine(world.rom.bytes);
+    world.attach(engine, vm);
+    vm.w16(kRec + 0x05, 0x0020);
+    vm.w16(kRec + 0x0F, 50);
+    vm.w16(kRec + 0x32, 0x0100);
+    const std::uint16_t f = engine.create(vm, kRec, 24, 40);
+    install_actor_ops(vm, engine);
+    const auto field = [&](ActorWord word) { return vm.r16(f + w(word)); };
+    const auto run = [&] {
+        vm.w16(f + w(ActorWord::Flags), 0);
+        vm.w16(f + w(ActorWord::Field76), 5);
+        vm.spawn(0);
+        vm.tick();
+        check(vm.error.empty(), "no error: " + vm.error);
+    };
+    vm.w16(kNoReaction, 1);
+    vm.w16(kCountDefense, 1);
+    vm.w16(f + w(ActorWord::State), field(ActorWord::State) | 0x1000);
+    run();
+    check(field(ActorWord::Field76) == 15005 && field(ActorWord::Flags) == 0x0008, "pending, no number, no reaction");
+    check(vm.r16(kNoReaction) == 1 && vm.r16(kCountDefense) == 1, "the switches of $92 stay");
+    vm.w16(f + w(ActorWord::Hp), 0);
+    run();
+    check(field(ActorWord::Field76) == 5 && field(ActorWord::Flags) == 0, "nothing for a figure without HP");
+}
+
 // $B9: a push with the collision test, the result is in $23E3.
 EVERMORE_TEST(script_push) {
     FigureWorld world;

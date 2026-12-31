@@ -1,4 +1,4 @@
-// What the script of a fight does to a figure directly: damage ($92) and a push ($B9).
+// What the script of a fight does to a figure directly: damage ($92, $93) and a push ($B9).
 #include <optional>
 
 #include "scene/actors.h"
@@ -36,6 +36,16 @@ void ActorEngine::damage_figure(Vm& vm) {
     Fight(vm.mem, rom_, pass_.combat_rom()).hurt(e, damage);
 }
 
+// $8CE887: figure, amount. No number and no reaction, and unlike $92 it asks neither for the state of the figure nor
+// for $23D5 and $23D7. The scripts end figures with it (15000 HP).
+void ActorEngine::kill_figure(Vm& vm) {
+    ScriptDamage damage;
+    damage.reacts = damage.number = false;
+    const std::uint16_t e = vm.expr();
+    damage.amount = vm.expr();
+    if (vm.r16(e + w(ActorWord::Hp)) != 0) Fight(vm.mem, rom_, pass_.combat_rom()).hurt(e, damage);
+}
+
 // $8CE441: figure, dx, dy in pixels.
 void ActorEngine::push_figure(Vm& vm) {
     const std::uint16_t e = vm.expr(), dx = vm.expr(), dy = vm.expr();
@@ -57,6 +67,10 @@ void ActorEngine::push_figure(Vm& vm) {
 void install_fight_ops(Vm& vm, ActorEngine& engine) {
     vm.set_op(0x92, [&engine](Vm& v) {
         engine.damage_figure(v);
+        return true;
+    });
+    vm.set_op(0x93, [&engine](Vm& v) {
+        engine.kill_figure(v);
         return true;
     });
     vm.set_op(0xB9, [&engine](Vm& v) {

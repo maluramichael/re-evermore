@@ -163,8 +163,9 @@ public:
     // $8FB28F: Figur weg. Mit Haltern (+$3E) verlässt sie nur die Zeichenkette. Nach ?DEALLOC $9B ($8CE134, Halter
     // herunter) und wenn ein besiegtes Monster seine Todesanimation beendet.
     void release(script::Vm& vm, std::uint16_t e);
-    // The script commands $92 and $B9 with their operands (actors_fight.cpp).
+    // The script commands $92, $93 and $B9 with their operands (actors_fight.cpp).
     void damage_figure(script::Vm& vm);
+    void kill_figure(script::Vm& vm);
     void push_figure(script::Vm& vm);
     // Farbblende $97 für die OBJ-Farben: Ergebnis nach $7E65F1 und in die CGRAM-Aufträge.
     void color_fade(script::Vm& vm, const script::ScriptHost::ColorFade& f);
