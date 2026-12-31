@@ -120,7 +120,6 @@ bool ring_entry(const Words& w, Goal& g) {
 }
 
 bool item(const Words& w, Goal& g) {
-    g.verb = w.front() == "trade" ? Verb::Trade : w.front() == "heal" ? Verb::Heal : Verb::Use;
     const bool counted = w.size() == 3 && g.verb != Verb::Use;
     if (counted ? !number(w[2], g.count) || g.count == 0 : w.size() != 2 || g.verb == Verb::Heal) return false;
     for (const auto& [name, number] : kItems)
@@ -136,28 +135,63 @@ bool press(const Words& w, Goal& g) {
     return condition(w, 3, g.condition);
 }
 
+bool lone_condition(const Words& w, Goal& g) {
+    return condition(w, 1, g.condition);
+}
+
+bool fight(const Words& w, Goal& g) {
+    return w.size() > 2 && w[1] == "until" && condition(w, 2, g.condition);
+}
+
+bool weapon(const Words& w, Goal& /*g*/) {
+    return w.size() == 2 && w[1] == "bazooka";
+}
+
+bool avoid(const Words& w, Goal& /*g*/) {
+    return w.size() == 2 && w[1] == "triggers";
+}
+
+bool step(const Words& w, Goal& g) {
+    return w.size() == 2 && number(w[1], g.value);
+}
+
+bool named(const Words& w, Goal& g) {
+    if (w.size() != 2) return false;
+    g.name = w[1];
+    return true;
+}
+
+struct Grammar {
+    std::string_view verb;
+    Verb goal;
+    bool (*rest)(const Words&, Goal&);  // reads the words behind the verb, false for a bad line
+};
+
+constexpr Grammar kGrammar[] = {
+    {"wait", Verb::Wait, lone_condition},
+    {"expect", Verb::Expect, lone_condition},
+    {"only", Verb::Only, lone_condition},
+    {"press", Verb::Press, press},
+    {"walk", Verb::Walk, walk},
+    {"cross", Verb::Cross, cross},
+    {"talk", Verb::Talk, talk},
+    {"ring", Verb::Ring, ring_entry},
+    {"weapon", Verb::Weapon, weapon},
+    {"trade", Verb::Trade, item},
+    {"use", Verb::Use, item},
+    {"heal", Verb::Heal, item},
+    {"avoid", Verb::Avoid, avoid},
+    {"fight", Verb::Fight, fight},
+    {"step", Verb::Step, step},
+    {"name", Verb::Name, named},
+    {"shot", Verb::Shot, named},
+    {"mapshot", Verb::MapShot, named},
+};
+
 bool goal(const Words& w, Goal& g, const Points& points) {
-    const std::string& verb = w.front();
-    if (verb == "wait") return g.verb = Verb::Wait, condition(w, 1, g.condition);
-    if (verb == "expect") return g.verb = Verb::Expect, condition(w, 1, g.condition);
-    if (verb == "only") return g.verb = Verb::Only, condition(w, 1, g.condition);
-    if (verb == "press") return g.verb = Verb::Press, press(w, g);
-    if (verb == "walk") return g.verb = Verb::Walk, walk(w, g);
-    if (verb == "goto") return g.verb = Verb::Goto, go(w, g, points);
-    if (verb == "cross") return g.verb = Verb::Cross, cross(w, g);
-    if (verb == "talk") return g.verb = Verb::Talk, talk(w, g);
-    if (verb == "ring") return g.verb = Verb::Ring, ring_entry(w, g);
-    if (verb == "weapon") return g.verb = Verb::Weapon, w.size() == 2 && w[1] == "bazooka";
-    if (verb == "trade" || verb == "use" || verb == "heal") return item(w, g);
-    if (verb == "avoid") return g.verb = Verb::Avoid, w.size() == 2 && w[1] == "triggers";
-    if (verb == "fight") return g.verb = Verb::Fight, w.size() > 2 && w[1] == "until" && condition(w, 2, g.condition);
-    if (verb == "step") return g.verb = Verb::Step, w.size() == 2 && number(w[1], g.value);
-    if (verb == "name" || verb == "shot" || verb == "mapshot") {
-        g.verb = verb == "name" ? Verb::Name : (verb == "shot" ? Verb::Shot : Verb::MapShot);
-        if (w.size() != 2) return false;
-        g.name = w[1];
-        return true;
-    }
+    if (w.front() == "goto") return g.verb = Verb::Goto, go(w, g, points);
+    for (const Grammar& line : kGrammar)
+        if (line.verb == w.front()) return g.verb = line.goal, line.rest(w, g);
     return false;
 }
 

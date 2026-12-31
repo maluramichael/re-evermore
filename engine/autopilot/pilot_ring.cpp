@@ -180,7 +180,8 @@ std::uint16_t Pilot::patient(const Goal& heal, const game::Flow& flow) const {
     for (std::size_t i = 0; i < std::size(kParty); ++i) {
         const int hp = peek_u16(mem, kParty[i] + static_cast<std::size_t>(ActorWord::Hp));
         const auto now = static_cast<std::uint64_t>(flow.ticks());
-        const bool waits = dosed_[i] && now >= *dosed_[i] && now - *dosed_[i] < kDoseFrames;
+        const auto& dosed = dosed_[i];
+        const bool waits = dosed && now >= *dosed && now - *dosed < kDoseFrames;
         if (hp > 0 && hp < heal.count && !waits) return kParty[i];
     }
     return 0;

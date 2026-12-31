@@ -34,10 +34,11 @@ Buttons Pilot::cross(const game::Flow& flow) {
     if (there && phase_ == 2) return std::nullopt;
     if (there && phase_ == 0) phase_ = 1, steady_ = 0;
     if (phase_ == 1) {
+        ++steady_;
         // Knocked away from the edge: back and wait again.
         if (std::abs(dx) > 2 * kReach || std::abs(dy) > 2 * kReach)
             phase_ = 0;
-        else if (++steady_ >= kSandSettles + kClearWait || (steady_ >= kSandSettles && !way_blocked(*map)))
+        else if (steady_ >= kSandSettles + kClearWait || (steady_ >= kSandSettles && !way_blocked(*map)))
             phase_ = 2;
         return hit_in_reach(*map, player);
     }

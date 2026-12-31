@@ -56,20 +56,8 @@ autopilot::Options options(std::vector<std::string>& pictures) {
 
 }  // namespace
 
-EVERMORE_TEST(autopilot_route_lines) {
+EVERMORE_TEST(autopilot_route_refuses_bad_lines) {
     std::string error;
-    const auto good = autopilot::parse_section(
-        "t", "# Kommentar\nwalk 520 215 y limit=900\npress b until song 61  # Text\nexpect word 2865 2\n", error);
-    check(good && good->goals.size() == 3, "drei Ziele aus vier Zeilen: " + error);
-    if (!good || good->goals.size() != 3) return;
-    const autopilot::Goal& walk = good->goals[0];
-    check(walk.x == 520 && walk.y == 215 && !walk.x_first && walk.limit == 900, "walk mit Achse und Zeitgrenze");
-    check(good->goals[1].condition.value == 61 && good->goals[1].limit == autopilot::kDefaultLimit,
-          "press mit Bedingung, ohne limit die Vorgabe");
-    check(good->goals[2].condition.address == 0x2865, "word mit Adresse hexadezimal");
-    const auto exit = autopilot::parse_section("t", "walk 776 90 until map 92 limit=900\n", error);
-    check(exit && exit->goals.size() == 1 && exit->goals[0].until && exit->goals[0].condition.value == 92,
-          "walk mit until: die Bedingung beendet das Laufen: " + error);
     for (const char* bad : {"teleport 1 2",
                             "walk 1",
                             "press b song 61",
@@ -98,6 +86,34 @@ EVERMORE_TEST(autopilot_route_lines) {
                             "avoid",
                             "avoid exits"})
         check(!autopilot::parse_section("t", bad, error), std::string("abgelehnt: ") + bad);
+}
+
+EVERMORE_TEST(autopilot_route_heal_avoid_cross) {
+    std::string error;
+    const auto careful = autopilot::parse_section(
+        "t", "heal petals 18\navoid triggers\ntrade petals 5\ncross 352 744 352 790 limit=6000\n", error);
+    check(careful && careful->goals.size() == 4 && careful->goals[0].verb == autopilot::Verb::Heal &&
+              careful->goals[0].count == 18 && careful->goals[1].verb == autopilot::Verb::Avoid &&
+              careful->goals[2].count == 5 && careful->goals[3].verb == autopilot::Verb::Cross &&
+              careful->goals[3].edge == autopilot::Point{352, 744} && careful->goals[3].y == 790 &&
+              careful->goals[3].limit == 6000,
+          "heal below so many hit points, trade several, cross from the edge to the other side: " + error);
+}
+
+EVERMORE_TEST(autopilot_route_lines) {
+    std::string error;
+    const auto good = autopilot::parse_section(
+        "t", "# Kommentar\nwalk 520 215 y limit=900\npress b until song 61  # Text\nexpect word 2865 2\n", error);
+    check(good && good->goals.size() == 3, "drei Ziele aus vier Zeilen: " + error);
+    if (!good || good->goals.size() != 3) return;
+    const autopilot::Goal& walk = good->goals[0];
+    check(walk.x == 520 && walk.y == 215 && !walk.x_first && walk.limit == 900, "walk mit Achse und Zeitgrenze");
+    check(good->goals[1].condition.value == 61 && good->goals[1].limit == autopilot::kDefaultLimit,
+          "press mit Bedingung, ohne limit die Vorgabe");
+    check(good->goals[2].condition.address == 0x2865, "word mit Adresse hexadezimal");
+    const auto exit = autopilot::parse_section("t", "walk 776 90 until map 92 limit=900\n", error);
+    check(exit && exit->goals.size() == 1 && exit->goals[0].until && exit->goals[0].condition.value == 92,
+          "walk mit until: die Bedingung beendet das Laufen: " + error);
     const auto branch = autopilot::parse_section("t", "only map 81\nfight until no-enemies\n", error);
     check(branch && branch->goals.size() == 2 && branch->goals[0].verb == autopilot::Verb::Only &&
               branch->goals[1].condition.kind == autopilot::Condition::Kind::NoEnemies,
@@ -110,14 +126,6 @@ EVERMORE_TEST(autopilot_route_lines) {
               items->goals[0].verb == autopilot::Verb::Trade && items->goals[0].value == 0 &&
               items->goals[1].verb == autopilot::Verb::Use && items->goals[1].value == 1,
           "trade and use name an item of the inventory, talk a figure: " + error);
-    const auto careful = autopilot::parse_section(
-        "t", "heal petals 18\navoid triggers\ntrade petals 5\ncross 352 744 352 790 limit=6000\n", error);
-    check(careful && careful->goals.size() == 4 && careful->goals[0].verb == autopilot::Verb::Heal &&
-              careful->goals[0].count == 18 && careful->goals[1].verb == autopilot::Verb::Avoid &&
-              careful->goals[2].count == 5 && careful->goals[3].verb == autopilot::Verb::Cross &&
-              careful->goals[3].edge == autopilot::Point{352, 744} && careful->goals[3].y == 790 &&
-              careful->goals[3].limit == 6000,
-          "heal below so many hit points, trade several, cross from the edge to the other side: " + error);
     const auto gaps = autopilot::parse_section("t", "# warum\ngap Steuerung nach Typ ($8FCB75)\n", error);
     check(gaps && gaps->goals.empty() && gaps->known_gaps == std::vector<std::string>{"Steuerung nach Typ ($8FCB75)"},
           "gap ist eine bekannte Lücke mit wortgleicher Meldung, kein Ziel");
