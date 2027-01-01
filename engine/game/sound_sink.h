@@ -20,6 +20,8 @@ public:
     // Start the requested song (0 = silence).
     virtual void song(int song) = 0;
     virtual void restart_song(int song) { this->song(song); }
+    // Whether the current audio clock has yet to reach the uploaded song's start.
+    virtual bool song_loading() const { return false; }
     // Der Logikschritt ist fertig: der Ton geht um eine Taktlänge weiter. hushed (Zeitraffer): er läuft mit, ist aber
     // nicht zu hören.
     virtual void step(bool hushed) = 0;

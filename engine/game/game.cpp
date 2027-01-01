@@ -20,14 +20,17 @@ constexpr int kReadShare = 20;
 // Erstes Bild der Logo-Szene, direkt nach dem Einschalten.
 constexpr int kFirstBootFrame = 1;
 
-// Map 70, $9CCAE5 through $9CCAF3: PAL requests the victory cue at frame 22290 and stops it at 22608.
-// The field waits 71 PAL frames for the start command, then runs 247 passes. Preserve the lead-in before the
-// victory pose, and hold the pose at 60 Hz for the time lost to the faster field passes.
-constexpr int kOmnitopia = 70;
-constexpr int kGuardbotBattleSong = 45;
-constexpr int kGuardbotVictorySong = 26;
-constexpr int kVictoryLeadPalFrames = 71;
-constexpr int kVictoryFieldPasses = 247;
+// These score cues run against fixed PAL script waits. The script owns the length of each use.
+constexpr int kRaptorEndSong = 25;  // $948BDE to $948C5E
+constexpr int kVictorySong = 26;
+constexpr int kInnSong = 27;
+constexpr int kShockSong = 40;  // $95CD5E, $98BD73 and other scene transitions
+constexpr int kItemSong = 61;
+
+bool timed_cue(int song) {
+    return song == kRaptorEndSong || song == kVictorySong || song == kInnSong || song == kShockSong ||
+           song == kItemSong;
+}
 
 std::string slot_text(int slot) {
     return "SLOT " + std::to_string(slot);
@@ -138,7 +141,7 @@ void Game::skip_film() {
 }
 
 void Game::jumped() {
-    victory_cue_ = {};
+    cue_phase_ = -1;
     sync_sounds(true);
     // Am Anfang des Logos (Start ohne Überspringen, Neustart dort) schaltet der Ton neu ein wie das Original.
     const Scene& at = flow_->scene();
@@ -148,14 +151,16 @@ void Game::jumped() {
 }
 
 void Game::run_steps(const debug::KeyDown& keys, int steps) {
+    const bool hushed = fast_ || debug_.speed > 1;
+    if (hushed) cue_phase_ = -1;
     for (int i = 0; i < steps; ++i) {
-        if (hold_victory_pose()) {
-            if (SoundSink* s = sink()) s->step(fast_ || debug_.speed > 1);
+        SoundSink* const sound = sink();
+        if (sound && hold_cue(*sound)) {
+            sound->step(hushed);
             continue;
         }
         if (before_step_) before_step_(flow_->scene().frame());
         const SceneKind before = flow_->scene().kind();
-        const int before_song = flow_->scene().song();
         flow_->step(pad(keys));
         // Ein neuer Film beginnt (Namenseingabe -> Vorspann): mit der Einstellung gleich zu Ende spielen. Not the demo:
         // only who waits on the title gets there, and skipping it would lead back to the title at once.
@@ -168,30 +173,25 @@ void Game::run_steps(const debug::KeyDown& keys, int steps) {
         // waits there until the song is loaded). Then the sound goes on.
         sync_sounds(false);
         sync_song();
-        update_victory_cue(before_song);
-        if (SoundSink* s = sink()) s->step(fast_ || debug_.speed > 1);
+        if (sound) sound->step(hushed);
     }
 }
 
-void Game::update_victory_cue(int previous_song) {
+bool Game::hold_cue(const SoundSink& sound) {
+    if (cue_phase_ < 0) return false;
     const Scene& scene = flow_->scene();
-    if (previous_song == kGuardbotVictorySong && scene.song() != kGuardbotVictorySong) victory_cue_ = {};
-    if (previous_song != kGuardbotBattleSong || scene.song() != kGuardbotVictorySong ||
-        scene.kind() != SceneKind::Field || scene.info().map != kOmnitopia)
-        return;
+    if (scene.kind() != SceneKind::Field || !static_cast<const FieldStage&>(scene).script_running()) {
+        cue_phase_ = -1;
+        return false;
+    }
+    // $8CDABF blocks field passes during a song upload. Keep advancing audio so the queued start can arrive.
+    if (sound.song_loading()) return true;
     const int hz = setup_.logic_hz > 0 ? setup_.logic_hz : kDefaultLogicHz;
-    victory_cue_ = {
-        flow_->ticks() + kVictoryFieldPasses - 1,
-        (kVictoryLeadPalFrames * hz + kPalLogicHz - 1) / kPalLogicHz,
-        kVictoryFieldPasses * hz / kPalLogicHz - kVictoryFieldPasses,
-    };
-}
-
-bool Game::hold_victory_pose() {
-    int& steps = flow_->ticks() < victory_cue_.tail_tick ? victory_cue_.lead : victory_cue_.tail;
-    if (steps <= 0) return false;
-    --steps;
-    return true;
+    if (hz <= kPalLogicHz) return false;
+    cue_phase_ += kPalLogicHz;
+    if (cue_phase_ < hz) return true;
+    cue_phase_ -= hz;
+    return false;
 }
 
 std::uint16_t Game::pad(const debug::KeyDown& keys) {
@@ -339,6 +339,7 @@ void Game::sync_song() {
 
 void Game::want_song(int want) {
     if (want == song_) return;
+    cue_phase_ = -1;
     song_ = want;
     if (SoundSink* s = sink()) s->song(want);
 }
@@ -360,12 +361,15 @@ void Game::sync_sounds(bool jumped) {
             // An effect after the change needs the data of the new song: under the old one the driver reads page 0 as
             // the sound and overwrites its own variables.
             if (c.song) want_song(c.song);
+            if (c.cmd == kSoundKeyOffAll) cue_phase_ = -1;
             s->command(c);
             if (c.start_song == 0) return;
             if (c.start_song == song_)
                 s->restart_song(song_);
             else
                 want_song(c.start_song);
+            if (!fast_ && debug_.speed <= 1 && timed_cue(c.start_song) && flow_->scene().kind() == SceneKind::Field)
+                cue_phase_ = 0;
         };
     sounds_.sync(flow_->scene(), jumped, send);
 }

@@ -84,6 +84,7 @@ public:
     evermore::span<const std::uint8_t> wram() const;
     // Das Spiel mit seiner Skript-VM, nullptr in der Kartenansicht.
     const ScriptMap* script_map() const { return play_.get(); }
+    bool script_running() const;
     // Prüfnähte (scene/script_map.h), auch für Schnappschüsse.
     void set_pass_seam(PassSeam seam, SearchSeam search = {});
     // Bilder, die clone() nachspielen muss: seit dem Eintritt oder der letzten gemerkten Kopie.

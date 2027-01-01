@@ -157,14 +157,23 @@ private:
             if (!pad) return true;
             if (frame >= goal.limit)
                 return fail(goal, evermore::format("nach {} Spielbildern nicht erreicht", goal.limit));
-            step(*pad);
+            if (!advance(*pad)) return false;
+            if (const std::string halt = game_.flow().report().halt; !halt.empty())
+                return fail(goal, "Skript hält an: " + halt);
+        }
+    }
+
+    bool advance(std::uint16_t pad) {
+        const auto tick = game_.flow().ticks();
+        // Audio can advance while a cue holds the field. Keep the same input until the field consumes it.
+        do {
+            step(pad);
             if (options_.shown && !options_.shown(game_, slice_step_)) {
                 result_.stopped = true;
                 return false;
             }
-            if (const std::string halt = game_.flow().report().halt; !halt.empty())
-                return fail(goal, "Skript hält an: " + halt);
-        }
+        } while (game_.flow().ticks() == tick);
+        return true;
     }
 
     void step(std::uint16_t pad) {

@@ -158,6 +158,11 @@ bool Sound::play_song(std::uint64_t mc, int song) {
     return true;
 }
 
+bool Sound::song_loading(std::uint64_t mc) const {
+    const std::scoped_lock lock(mutex_);
+    return loader_free_ > mc;
+}
+
 void Sound::restart_song(std::uint64_t mc, int song) {
     const std::scoped_lock lock(mutex_);
     mc = std::max(mc, loader_free_);

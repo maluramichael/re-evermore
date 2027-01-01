@@ -306,6 +306,10 @@ SceneInfo FieldStage::info() const {
     return i;
 }
 
+bool FieldStage::script_running() const {
+    return play_ && play_->script().r16(script::kList) != 0;
+}
+
 int FieldStage::song() const {
     if (play_) return play_->song() ? play_->song() : start_.inherited_song;
     if (start_.song && frame_ >= start_.first_frame + start_.song_delay) return start_.song;

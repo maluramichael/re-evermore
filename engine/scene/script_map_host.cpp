@@ -38,8 +38,7 @@ void ScriptMap::music(std::uint8_t id) {
         apu_.back().start_song = song + 1;
     }
     vm_.mem[kApuCounter] = 3;  // ponytail: song 0 (without $06) does not occur in the slice
-    // The original pauses the main loop during upload (NMI off for 60-90 frames depending on the song). The engine
-    // omits these lost cycles (docs/plan.md), so the command finishes immediately.
+    // Upload does not consume any script passes. Game holds the displayed frame for timed cues while audio loads.
 }
 
 void ScriptMap::send_apu(std::uint8_t cmd, std::uint16_t param) {
@@ -160,6 +159,10 @@ void ScriptMap::color_fade(const ColorFade& f) {
         obj.count = f.first + f.count - obj.first;
         actors_.color_fade(vm_, obj);
     }
+    // $8CE8B2 spends an extra video frame copying the full field palette. In the PAL inn trace the main
+    // loop counter advances once per two frames during both $97 loops ($93DC32 and $93DC59).
+    constexpr int kFirstFieldColor = 16, kFieldPaletteColors = 256 - kFirstFieldColor;
+    if (f.first == kFirstFieldColor && f.count == kFieldPaletteColors) wait_frame({});
 }
 
 void ScriptMap::cycle_colors(const ColorCycle& c) {
