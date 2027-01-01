@@ -730,7 +730,7 @@ EVERMORE_TEST_DATA(menu_ui_party_cheats_apply_without_leaving_the_map) {
     check_game_over_cheats(r);
 }
 
-EVERMORE_TEST_DATA(menu_ui_party_cheats_choose_the_alchemy_ring) {
+EVERMORE_TEST_DATA(menu_ui_party_cheats_choose_the_ring_formula) {
     const Rig r(rom_dir, Cheats::On, From::Title);
     if (!r.data) return check(false, "Europe ROM loaded");
     check(r.game->teleport(kJungleMap, Kit::NewGame), "jump to field");

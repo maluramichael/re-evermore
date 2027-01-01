@@ -31,7 +31,6 @@
 #include "scene/charge_glow.h"
 #include "scene/field_ring.h"
 #include "scene/formula.h"
-#include "scene/party_cheats.h"
 #include "script/memory.h"
 #include "script/vm.h"
 #include "support.h"
@@ -770,25 +769,6 @@ EVERMORE_TEST_DATA(ring_formula_flash_uses_its_ingredients) {
     for (int i = 0; i < 30; ++i) r.step(0);
     check(target != 0 && passes > 60 && passes < 400 && r.hp(target) < before,
           evermore::format("{} to {} HP after {} passes", before, r.hp(target), passes));
-    check(r.gap().empty(), "no gap: " + r.gap());
-}
-
-EVERMORE_TEST_DATA(ring_formula_flash_chosen_by_the_cheat) {
-    RingData d;
-    if (!load(rom_dir, d)) return;
-    const game::GameData data(test::load_europe_rom(rom_dir), Sram{});
-    for (std::size_t i = 0; i < menu::kFormulaSlotCount; ++i) d.wram[menu::kFormulaSlots + i] = 0xFF;
-    set_alchemy_place(data.ring_tables(), d.wram, 0, kFlash / 2 + 1);
-    ItemRun r(data, d, 0, {200, 30});
-    check(r.open(menu::RingKind::Alchemy), "ring on the formulas");
-    r.tap(Pad::B);
-    r.tap(Pad::B);
-    const std::uint16_t target = r.run->map().pointed_at();
-    const int before = target != 0 ? r.hp(target) : 0;
-    r.tap(Pad::B);
-    for (int passes = 0; r.run->word(kFirstSpellScript) != 0 && passes < 1000; ++passes) r.step(0);
-    for (int i = 0; i < 30; ++i) r.step(0);
-    check(target != 0 && r.hp(target) < before, evermore::format("{} to {} HP", before, r.hp(target)));
     check(r.gap().empty(), "no gap: " + r.gap());
 }
 

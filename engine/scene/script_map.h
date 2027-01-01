@@ -101,8 +101,7 @@ public:
     const PpuState& ppu() const { return shown_; }
     // Map, output and text display at the end of the last pass, before NMI presents it.
     MapHandover handover() const;
-    // Replay this scene. Returns nullptr while a command waits for frames or text is running, since commands refer
-    // to them.
+    // Replay this scene. nullptr while a command waits for frames or text runs, as commands refer to them.
     std::unique_ptr<ScriptMap> copy() const;
     bool can_use_party_cheat() const;
     void use_party_cheat(const menu::RingRom& rom, PartyCheat cheat);
