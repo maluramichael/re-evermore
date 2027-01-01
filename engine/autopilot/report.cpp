@@ -13,7 +13,7 @@
 namespace evermore::autopilot {
 namespace {
 
-// Munition $2345-$2347 und Waffe $0ABA (menu/ring_lists.h).
+// Ammo $2345-$2347 and weapon $0ABA (menu/ring_lists.h).
 constexpr std::size_t kAmmo = 0x2345, kWeapon = 0x0ABA;
 
 std::string figures(const ScriptMap& map) {
@@ -28,7 +28,7 @@ std::string figures(const ScriptMap& map) {
     return out;
 }
 
-// Laufende Skripte als "Zeiger/Zustand" in der Reihenfolge der Liste.
+// Running scripts as "pointer/state" in the order of the list.
 std::string scripts(Bytes mem) {
     std::string out = "Skripte:";
     for (std::size_t i = script::kList; i + 1 < mem.size() && peek_u16(mem, i) != 0; i += 2) {

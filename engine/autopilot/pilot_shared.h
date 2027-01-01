@@ -14,15 +14,15 @@
 
 namespace evermore::autopilot {
 
-// So lange muss etwas gelten, bis es zählt: Blenden und Skriptpausen gehen durch kurze ruhige Bilder.
+// Something has to hold this long before it counts: fades and script pauses pass through short quiet frames.
 inline constexpr int kSteadyFrames = 30;
 inline constexpr int kMenuRest = 20;
-inline constexpr std::uint16_t kIdle = 0;  // nichts gedrückt
-inline constexpr int kReach = 2;           // so nah gilt eine Kartenstelle als erreicht
+inline constexpr std::uint16_t kIdle = 0;  // nothing pressed
+inline constexpr int kReach = 2;           // this close a spot on the map counts as reached
 inline constexpr int kShootEvery = 40, kShootFrames = 3;
-inline constexpr int kChargeFull = 0x400;         // Angriffsleiste 100 % (ActorWord::Charge)
-inline constexpr int kReachX = 32, kReachY = 32;  // so nah trifft der Schlag
-inline constexpr int kNear = 48;                  // näher und in Bewegung: stehen bleiben, er läuft in den Schlag
+inline constexpr int kChargeFull = 0x400;         // attack gauge 100 % (ActorWord::Charge)
+inline constexpr int kReachX = 32, kReachY = 32;  // this close the blow hits
+inline constexpr int kNear = 48;                  // closer and moving: stand still, it walks into the blow
 
 using Buttons = std::optional<std::uint16_t>;
 
@@ -35,7 +35,7 @@ inline const ScriptMap* map_of(const game::Scene& scene) {
     return static_cast<const game::FieldStage&>(scene).script_map();
 }
 
-// Der Spieler steuert: kein Ereignisskript läuft, eine Figur gehört ihm, das Bild ist hell, kein Menü ist offen.
+// The player controls: no event script runs, a figure belongs to them, the picture is bright, no menu is open.
 inline bool in_control(const ScriptMap& map) {
     const Bytes mem = map.script().mem;
     return peek_u16(mem, script::kList) == 0 && peek_u16(mem, script::kPlayer) != 0 && !map.in_ring() &&
@@ -58,8 +58,8 @@ inline std::uint16_t word_of(const ScriptMap& map, std::uint16_t figure, ActorWo
     return peek_u16(map.script().mem, static_cast<std::size_t>(figure) + static_cast<std::size_t>(field));
 }
 
-// Die angreifbaren Gegner der Karte. Außer Bild schläft ein Gegner in der Warteliste ($3DE1, $8FC4A9) und wacht erst
-// auf, wenn man hingeht.
+// The attackable enemies of the map. Off screen an enemy sleeps in the waiting list ($3DE1, $8FC4A9) and only
+// wakes up when one walks there.
 std::vector<std::uint16_t> standing_enemies(const game::GameData& data, const ScriptMap& map);
 
 }  // namespace evermore::autopilot

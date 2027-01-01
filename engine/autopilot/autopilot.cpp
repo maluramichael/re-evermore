@@ -22,7 +22,7 @@ namespace {
 constexpr std::array kPadButtons = {Pad::B,    Pad::Y,     Pad::Select, Pad::Start, Pad::Up, Pad::Down,
                                     Pad::Left, Pad::Right, Pad::A,      Pad::X,     Pad::L,  Pad::R};
 
-// Ein Lauf: Spiel, stummer Ton, Tasten und was dabei auffällt.
+// One run: game, silent sound, buttons and what stands out on the way.
 class Run {
 public:
     Run(const game::GameData& data, const Options& options)
@@ -104,7 +104,7 @@ private:
 
     bool play_section(const Section& section) {
         expected_.insert(expected_.end(), section.known_gaps.begin(), section.known_gaps.end());
-        // "02_vorspann" -> "02-", die Bilder eines Laufs sortieren so in Spielreihenfolge.
+        // "02_vorspann" -> "02-", the pictures of a run then sort in game order.
         prefix_ = section.name.substr(0, section.name.find('_')) + "-";
         healing_.reset();
         pilot_.avoid_triggers(false);
@@ -210,12 +210,12 @@ private:
     }
 
     const Options& options_;
-    game::GameAudio audio_;  // vor game_: das Spiel ruft den Ton
+    game::GameAudio audio_;  // before game_: the game calls the sound
     Pilot pilot_, medic_;
     std::optional<Goal> healing_;  // heal of this section
     std::uint16_t pad_ = 0;
     const game::KeyMap map_ = game::KeyMap::defaults();
-    // Die gehaltenen Controller-Tasten als Tastaturzustand: derselbe Weg ins Spiel wie von der Tastatur.
+    // The held controller buttons as a keyboard state: the same way into the game as from the keyboard.
     const debug::KeyDown keys_ = [this](int vk) {
         for (const Pad p : kPadButtons)
             if (pressed(pad_, p) && std::find(map_.keys(p).begin(), map_.keys(p).end(), vk) != map_.keys(p).end())

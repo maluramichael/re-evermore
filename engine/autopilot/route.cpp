@@ -37,7 +37,7 @@ bool number(const std::string& text, int& out, int base = 10) {
     return ec == std::errc{} && stop == end && !text.empty() && out >= 0;
 }
 
-// Bedingung ab words[at]; sie muss die Zeile beenden.
+// Condition from words[at]; it must end the line.
 bool condition(const Words& words, std::size_t at, Condition& c) {
     if (at >= words.size()) return false;
     const std::string& kind = words[at];
@@ -90,7 +90,7 @@ bool talk(const Words& w, Goal& g) {
     return w.size() == 2 && figure_number(w[1], g.figure);
 }
 
-// goto: zwei Zahlen oder der Name eines Wegpunkts, dann wie bei walk ein optionales until.
+// goto: two numbers or the name of a waypoint, then an optional until as for walk.
 bool go(const Words& w, Goal& g, const Points& points) {
     if (w.size() < 2) return false;
     std::size_t at = 3;

@@ -1,7 +1,7 @@
 #pragma once
-// Wählt für ein Ziel der Route die Controller-Tasten des nächsten Bildes, wie ein Spieler: es liest den Zustand der
-// laufenden Szene (Lage, Figuren, Ring, Skripte) und schreibt nie etwas hinein. Die Tasten bringt der Aufrufer ins
-// Spiel (autopilot.h).
+// Chooses the controller buttons of the next frame for a goal of the route, like a player: it reads the state of
+// the running scene (position, figures, ring, scripts) and never writes anything into it. The caller puts the
+// buttons into the game (autopilot.h).
 #include <array>
 #include <cstdint>
 #include <optional>
@@ -22,32 +22,32 @@ namespace evermore::autopilot {
 
 class Pilot {
 public:
-    // data muss länger leben (Zeichenraster, Tabellen des Rings, Werteblöcke der Figuren).
+    // data must live longer (character grid, tables of the ring, value blocks of the figures).
     explicit Pilot(const game::GameData& data) : data_(data) {}
     Pilot(game::GameData&&) = delete;
 
-    // Neues Ziel: alles Gemerkte fällt.
+    // New goal: everything remembered is dropped.
     void begin(const Goal& goal);
     // goto and fight go around the step triggers of the map (exits, scenes, quicksand) while there is another way.
     void avoid_triggers(bool on) { avoid_triggers_ = on; }
-    // Tasten für das nächste Bild; leer: das Ziel ist erreicht.
+    // Buttons for the next frame; empty: the goal is reached.
     std::optional<std::uint16_t> drive(const game::Flow& flow);
-    // Das Ziel ist so nicht erreichbar (z. B. falscher Name steht schon da), leer: nichts.
+    // The goal cannot be reached like this (e.g. a wrong name is already there), empty: nothing.
     const std::string& failure() const { return failure_; }
-    // Wegmarke mitten in einem Ziel (eine Seite des Rings steht), einmal abzuholen; leer: keine.
+    // Waypoint in the middle of a goal (a page of the ring is up), to be fetched once; empty: none.
     std::string take_picture() { return std::exchange(picture_, {}); }
-    // Bild der begehbaren Fläche der Karte (mapshot); leer ohne Karte mit Spielerfigur.
+    // Picture of the walkable area of the map (mapshot); empty without a map with a player figure.
     std::optional<Image> map_image(const game::Flow& flow);
-    // Die Auslöser der Karte mit ihren Nummern für goto exit|object, je eine Zeile.
+    // The triggers of the map with their numbers for goto exit|object, one line each.
     std::string triggers(const game::Flow& flow) const;
     // Someone in the party has fewer hit points than the heal goal allows, and there is an item left for them.
     // in_fight: also while a script runs beside the figure, a boss fight is one.
     bool needs(const Goal& heal, const game::Flow& flow, bool in_fight) const;
-    // Gilt die Bedingung jetzt? (control und frames zählen über mehrere Bilder, siehe drive.)
+    // Does the condition hold now? (control and frames count over several frames, see drive.)
     bool holds(const Condition& c, const game::Flow& flow) const;
 
 private:
-    // Taste antippen: kurz halten, dann loslassen, bevor neu entschieden wird.
+    // Tap a button: hold briefly, then release, before deciding anew.
     void tap(std::uint16_t buttons, int rest);
     std::optional<std::uint16_t> tapping();
     bool reached(const Condition& c, const game::Flow& flow);
@@ -72,7 +72,7 @@ private:
     // B in this direction reaches a button trigger.
     bool object_ahead(const ScriptMap& map, std::uint16_t player, Pad direction) const;
     std::optional<std::uint16_t> talk(const game::Flow& flow);
-    // goto exit|object: das Ziel aus dem Auslöser der Karte, die erste Zelle mit Weg; false ohne.
+    // goto exit|object: the goal from the trigger of the map, the first cell with a way; false without one.
     bool aim_at_trigger(const ScriptMap& map, std::uint16_t player);
     // The step triggers with avoid triggers, none without.
     std::vector<TriggerArea> triggers_to_avoid(const ScriptMap& map) const;
@@ -81,7 +81,7 @@ private:
     // triggers_to_avoid without those at from, and at to unless the goal is a fight.
     std::vector<TriggerArea> triggers_in_way(const ScriptMap& map, Point from, Point to) const;
     bool plan(const ScriptMap& map, std::uint16_t player, Point to);
-    // Steht die Figur auf dieser Ebene an der Stelle frei?
+    // Can the figure stand at this spot on this level?
     bool free_at(const ScriptMap& map, std::uint16_t player, Point at);
     std::optional<std::uint16_t> ring(const game::Flow& flow);
     // The page or the target choice of the entry is in the picture: look at it, then phase 2.
@@ -99,22 +99,22 @@ private:
     std::uint16_t fight_from(const ScriptMap& map, std::uint16_t player);
     // The place of the goal while the way into it is open, else in front of what bars it.
     Point open_spot(const ScriptMap& map, std::uint16_t player);
-    // Schusswaffe: auf eine Linie mit dem Gegner; Nahkampf: bei voller Leiste heran, sonst Abstand.
+    // Gun: into a line with the enemy; melee: close in with a full gauge, otherwise keep distance.
     std::uint16_t shoot(const ScriptMap& map, std::uint16_t player, Point enemy);
     std::uint16_t strike(const ScriptMap& map, std::uint16_t player, std::uint16_t target, Point enemy);
     std::uint16_t dodge(const ScriptMap& map, std::uint16_t player, Point enemy, Point step);
-    // Nächste Tasten auf dem Weg zu to, neu gesucht, wenn das Ziel wandert oder die Figur steht; leer: kein Weg.
+    // Next buttons on the way to to, searched anew if the goal moves or the figure stands; empty: no way.
     std::optional<std::uint16_t> follow(const ScriptMap& map, std::uint16_t player, Point to);
-    // Im offenen Ring zum Eintrag mit diesem Parameter in der Ringart kind drehen; true, wenn er gewählt ist.
+    // In the open ring turn to the entry with this parameter in ring type kind; true once it is chosen.
     bool turn_to(const ScriptMap& map, menu::RingKind kind, std::uint16_t parameter);
-    // Läuft die Figur nicht vom Fleck, kurz quer ausweichen.
+    // If the figure does not move from the spot, dodge sideways briefly.
     std::uint16_t move(const ScriptMap& map, Pad direction);
 
     const game::GameData& data_;
     Goal goal_;
     std::string failure_, picture_;
-    int frames_ = 0;  // Bilder seit begin
-    int steady_ = 0;  // Bilder in Folge, in denen das Gesuchte gilt
+    int frames_ = 0;  // frames since begin
+    int steady_ = 0;  // frames in a row in which the wanted thing holds
     std::uint16_t tap_buttons_ = 0;
     int tap_hold_ = 0, tap_rest_ = 0;
     // walk, fight
@@ -122,7 +122,7 @@ private:
     int still_ = 0, side_left_ = 0;
     Pad side_ = Pad::Up;
     bool flip_ = false;
-    // goto, fight: Ecken des Wegs nach path_to_, die nächste ist path_[path_at_]
+    // goto, fight: corners of the way to path_to_, the next is path_[path_at_]
     Point path_to_, home_, last_;
     std::uint16_t target_ = 0;
     std::vector<Point> path_;
@@ -139,7 +139,7 @@ private:
     std::array<std::optional<std::uint64_t>, 2> dosed_;
     int since_shot_ = 0;            // fight
     int waited_ = 0;                // fight: frames with a loaded weapon and no enemy in reach
-    int health_ = 0, stalled_ = 0;  // fight: Lebenspunkte aller Gegner und seit wann sie stehen
+    int health_ = 0, stalled_ = 0;  // fight: hit points of all enemies and since when they stand
 };
 
 }  // namespace evermore::autopilot

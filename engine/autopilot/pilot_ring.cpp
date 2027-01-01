@@ -13,25 +13,25 @@
 namespace evermore::autopilot {
 namespace {
 
-// Eine Seite ist eingeblendet und lässt sich ansehen.
+// A page is up and can be looked at.
 constexpr int kPageSettles = 60;
-constexpr int kTargetTries = 3;  // B auf Targeting ohne Ziel, dann Ring zu
+constexpr int kTargetTries = 3;  // B on Targeting without a target, then the ring shuts
 constexpr std::uint16_t kParty[] = {actors::kBoy, actors::kDog};
 // An item heals over a while, and who is out of the picture cannot be chosen: so long until the next try.
 constexpr std::uint64_t kDoseFrames = 300;
-constexpr int kTargetWait = 60;  // Bilder auf dem Feld, bis neu geöffnet wird
+constexpr int kTargetWait = 60;  // frames on the field before opening again
 
 }  // namespace
 
 bool Pilot::turn_to(const ScriptMap& map, menu::RingKind kind, std::uint16_t parameter) {
     const menu::Ring& ring = map.ring()->menu();
-    if (ring.kind() != kind) return tap(bits(Pad::Down), kMenuRest), false;  // nächste Ringart
+    if (ring.kind() != kind) return tap(bits(Pad::Down), kMenuRest), false;  // next ring type
     if (data_.ring_tables().entry(ring.list().current()).parameter != parameter)
         return tap(bits(Pad::Right), kMenuRest), false;
     return true;
 }
 
-// phase_ 0: mit Y öffnen, zum Eintrag drehen, B. 1: die Seite bzw. die Zielwahl benutzen und mit Y zurück aufs Feld.
+// phase_ 0: open with Y, turn to the entry, B. 1: use the page or the target choice and return to the field with Y.
 Buttons Pilot::ring(const game::Flow& flow) {
     const ScriptMap* map = map_of(flow.scene());
     if (!map || !map->ring()) {
@@ -43,8 +43,8 @@ Buttons Pilot::ring(const game::Flow& flow) {
     const bool opened = map->in_ring() && (targeting ? menu.suspended() : !menu.active());
     inside_ = opened ? inside_ + 1 : 0;
     if (const Buttons held = tapping()) return held;
-    // Ohne Ziel im Bild öffnet Targeting nicht (FieldTarget::start), und im offenen Ring steht das Spiel: Ring zu,
-    // die Gegner herankommen lassen, neu öffnen.
+    // Without a target on screen Targeting does not open (FieldTarget::start), and in the open ring the game stands:
+    // shut the ring, let the enemies come closer, open again.
     if (phase_ == 0 && lost_ >= kTargetTries && targeting) {
         if (map->in_ring()) {
             tap(bits(Pad::Y), 2 * kMenuRest);
@@ -71,10 +71,10 @@ Buttons Pilot::ring(const game::Flow& flow) {
 }
 
 Buttons Pilot::ring_page(bool active, bool opened, bool targeting) {
-    // Ein B, während der Ring noch fliegt, geht wie bei einem Spieler verloren: dann noch einmal.
+    // A B while the ring is still flying is lost, as for a player: then once more.
     if (!opened && active) phase_ = 0, ++lost_;
     if (inside_ < kPageSettles) return kIdle;
-    // Weapon Skill: mit R durch die Waffenarten. Zielwahl: einmal zum nächsten Ziel.
+    // Weapon Skill: R through the weapon types. Target choice: once to the next target.
     const int turns = goal_.entry == menu::RingCommand::WeaponSkill ? 2 : (targeting ? 1 : 0);
     if (pages_ < turns) {
         ++pages_;
@@ -87,7 +87,7 @@ Buttons Pilot::ring_page(bool active, bool opened, bool targeting) {
     return kIdle;
 }
 
-// Waffenring: Bazooka (B öffnet den Munitionsring), dort B lädt die gewählte Munition und schließt.
+// Weapon ring: bazooka (B opens the ammo ring), there B loads the chosen ammo and closes.
 Buttons Pilot::weapon(const game::Flow& flow) {
     const ScriptMap* map = map_of(flow.scene());
     if (!map || !map->ring()) {
@@ -96,7 +96,7 @@ Buttons Pilot::weapon(const game::Flow& flow) {
     }
     const menu::Ring& menu = map->ring()->menu();
     if (const Buttons held = tapping()) return held;
-    if (phase_ == 2 && menu.active() && menu.kind() == menu::RingKind::Ammo) phase_ = 1;  // B ging verloren
+    if (phase_ == 2 && menu.active() && menu.kind() == menu::RingKind::Ammo) phase_ = 1;  // B was lost
     if (phase_ == 2) {
         steady_ = map->in_ring() ? 0 : steady_ + 1;
         return steady_ >= kSteadyFrames ? Buttons{} : Buttons{kIdle};
@@ -109,7 +109,7 @@ Buttons Pilot::weapon(const game::Flow& flow) {
         picture_ = "ring-munition";
         tap(bits(Pad::B), kMenuRest);
         phase_ = 2;
-        return kIdle;  // das Bild vor dem Druck
+        return kIdle;  // the picture before the press
     } else if (menu.kind() != menu::RingKind::Ammo && turn_to(*map, menu::RingKind::Weapons, menu::kBazooka)) {
         picture_ = "ring-waffe";
         tap(bits(Pad::B), kMenuRest);

@@ -12,18 +12,18 @@ constexpr int kNoParent = -1;
 constexpr int kDirections = 4;
 constexpr int kDx[kDirections] = {1, 0, -1, 0}, kDy[kDirections] = {0, 1, 0, -1};
 
-// Rasterpunkte (i, j) liegen bei from + (i, j) * step; die Fläche deckt Indizes i0 .. i0 + cols - 1 ab.
+// Lattice points (i, j) lie at from + (i, j) * step; the area covers indices i0 .. i0 + cols - 1.
 struct Lattice {
     Point from;
     int step = 1;
     int i0 = 0, j0 = 0, cols = 0, rows = 0;
 
-    // Kleinster Index, dessen Punkt nicht unter min liegt.
+    // Smallest index whose point is not below min.
     static int first(int min, int origin, int step) {
         const int d = min - origin;
         return d >= 0 ? (d + step - 1) / step : -((-d) / step);
     }
-    static int last(int max, int origin, int step) {  // größter Index mit Punkt < max
+    static int last(int max, int origin, int step) {  // largest index with point < max
         const int d = max - 1 - origin;
         return d >= 0 ? d / step : -((-d + step - 1) / step);
     }
@@ -41,12 +41,12 @@ struct Lattice {
 
 using Free = std::function<bool(int x, int y)>;
 
-// Was zwischen zwei Punkten frei ist, geprüft in Schritten von step und am Ende.
+// Whether the stretch between two points is free, checked in steps of step and at the end.
 struct Walker {
     const Free& free;
     int step = 1;
 
-    // Gerade Strecke a nach b (gleiche x oder gleiche y).
+    // Straight line a to b (same x or same y).
     bool straight(Point a, Point b) const {
         const int dx = (b.x > a.x) - (b.x < a.x), dy = (b.y > a.y) - (b.y < a.y);
         const int length = std::abs(b.x - a.x) + std::abs(b.y - a.y);
@@ -57,7 +57,7 @@ struct Walker {
         return true;
     }
 
-    // Die Ecke, über die es mit höchstens einem Knick (keinem, wenn a und b auf einer Linie liegen) von a nach b geht.
+    // The corner over which to get from a to b with at most one bend (none if a and b are on one line).
     std::optional<Point> bend(Point a, Point b) const {
         for (const Point c : {Point{b.x, a.y}, Point{a.x, b.y}})
             if (straight(a, c) && straight(c, b)) return c;
@@ -65,7 +65,7 @@ struct Walker {
     }
 };
 
-// Die Rasterpunkte vom Start (ausschließlich, er hat keinen Vorgänger) bis zur Zelle goal.
+// The lattice points from the start (excluded, it has no predecessor) to the cell goal.
 std::vector<Point> trail(const Lattice& lat, const std::vector<int>& parent, int goal) {
     std::vector<Point> nodes;
     for (int at = goal; parent[static_cast<std::size_t>(at)] != kNoParent; at = parent[static_cast<std::size_t>(at)])
@@ -78,7 +78,7 @@ std::vector<Point> trail(const Lattice& lat, const std::vector<int>& parent, int
 // a free way with one corner from this near to the goal counts too, checked pixel by pixel.
 constexpr int kDoorSteps = 3;
 
-// Auf wenige Ecken gekürzt: von jedem Anker aus der fernste Punkt, der mit einer einzigen Ecke frei erreichbar ist.
+// Shortened to few corners: from every anchor the farthest point reachable with a single corner.
 std::vector<Point> corners(const std::vector<Point>& nodes, Point from, Point to, const Walker& walker) {
     std::vector<Point> out;
     Point anchor = from;
@@ -86,7 +86,7 @@ std::vector<Point> corners(const std::vector<Point>& nodes, Point from, Point to
         std::size_t k = nodes.size() - 1;
         std::optional<Point> corner;
         while (k > next && !(corner = walker.bend(anchor, nodes[k]))) --k;
-        // Ein einzelner Rasterschritt ist frei, sonst hätte die Suche ihn nicht gemacht.
+        // A single lattice step is free, otherwise the search would not have made it.
         if (corner && *corner != anchor && *corner != nodes[k]) out.push_back(*corner);
         anchor = nodes[k];
         next = k + 1;

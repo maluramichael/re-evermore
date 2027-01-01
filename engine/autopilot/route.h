@@ -1,29 +1,29 @@
 #pragma once
-// Wegbeschreibung des Autopiloten: Abschnitte aus Textdateien (tests/playthrough/NN_name.route, zur Laufzeit gelesen,
-// Änderungen ohne Neubau), je Zeile ein Ziel. '#' beginnt einen Kommentar. Am Ende jeder Zeile darf limit=<bilder>
-// stehen, die Zeitgrenze des Ziels in Spielbildern (Vorgabe kDefaultLimit).
+// Route description of the autopilot: sections from text files (tests/playthrough/NN_name.route, read at run time,
+// changes without a rebuild), one goal per line. '#' starts a comment. At the end of every line limit=<frames> may
+// stand, the time limit of the goal in game frames (default kDefaultLimit).
 //
-//   wait <bedingung>                  nichts drücken, bis die Bedingung gilt
-//   press <taste> until <bedingung>   die Taste antippen, bis die Bedingung gilt
-//   name <text>                       Namen im Zeichenraster eingeben und mit START bestätigen
-//   walk <x> <y> [x|y] [until <bedingung>]
-//                                     den Jungen zu den Kartenpixeln laufen, zuerst auf dieser Achse; mit until
-//                                     ist das Ziel erreicht, sobald die Bedingung gilt (ein Ausgang der Karte)
-//   goto <x> <y> | <wegpunkt> [until <bedingung>]
-//                                     den Jungen mit Wegfindung zu den Kartenpixeln oder zum Wegpunkt laufen: der
-//                                     Pilot sucht den Weg selbst um Hindernisse und Türen (autopilot/pathfind.h)
-//   goto exit <n> | object <n> | figure <n> [until <bedingung>]
-//                                     ebenso zum n-ten Trittauslöser (Ausgang) bzw. Knopfauslöser (Truhe, Hütte)
-//                                     der Kartendaten; mapshot listet sie mit Nummer. figure: neben den n-ten
-//                                     Figurenblock gehen (Figuren wandern) und zu ihm drehen
+//   wait <condition>                  press nothing until the condition holds
+//   press <button> until <condition>  tap the button until the condition holds
+//   name <text>                       enter a name in the character grid and confirm with START
+//   walk <x> <y> [x|y] [until <condition>]
+//                                     walk the boy to the map pixels, first along this axis; with until the goal
+//                                     is reached as soon as the condition holds (an exit of the map)
+//   goto <x> <y> | <waypoint> [until <condition>]
+//                                     walk the boy with pathfinding to the map pixels or to the waypoint: the
+//                                     pilot finds the way around obstacles and doors (autopilot/pathfind.h)
+//   goto exit <n> | object <n> | figure <n> [until <condition>]
+//                                     likewise to the n-th step trigger (exit) or button trigger (chest, hut)
+//                                     of the map data; mapshot lists them with numbers. figure: walk beside the
+//                                     n-th figure block (figures wander) and turn to it
 //   cross <x0> <y0> <x1> <y1>         over quicksand: to its edge (the first two), wait there until the hole it opens
 //   is
 //                                     shut again, then straight to the other side
 //   talk <n>                          go to the n-th figure and press B until its talk begins
-//   point <name> <x> <y>              Wegpunkt für goto (gilt ab dieser Zeile in allen Abschnitten)
-//   ring <eintrag>                    Ringmenü: Eintrag des Statusrings öffnen und wieder verlassen
+//   point <name> <x> <y>              waypoint for goto (valid from this line on in all sections)
+//   ring <entry>                      ring menu: open an entry of the status ring and leave again
 //                                     (player-status, weapon-skill, targeting, window-prefs, control-prefs)
-//   weapon bazooka                    Ringmenü: Bazooka wählen und Munition laden
+//   weapon bazooka                    ring menu: choose the bazooka and load ammo
 //   trade <item> [count]              in the open ring of a shop: buy or sell one of the item (petals, nectar), or up
 //                                     to count of it while the talons last, and shut the ring
 //   use <item>                        ring menu: the boy uses one of the item on himself
@@ -31,22 +31,22 @@
 //                                     points than hp on the way or in a fight, the item is used on them (ring menu)
 //   avoid triggers                    from here to the end of the section goto goes around exits, scenes and quicksand
 //                                     (step triggers) as long as there is another way
-//   fight until <bedingung>           gegen die stehenden Gegner der Karte kämpfen, bis die Bedingung gilt
+//   fight until <condition>           fight the standing enemies of the map until the condition holds
 //   fight from <x> <y> <direction> until <condition>
 //                                     a boss that stands: go to this place, or as near as the way into it is open, and
 //                                     strike in the direction again and again, also while a script runs
-//   expect <bedingung>                muss jetzt gelten
-//   only <bedingung>                  gilt sie jetzt nicht, entfällt der Rest des Abschnitts (Verzweigung der
-//   Geschichte) shot <name>                       Bild an dieser Wegmarke mapshot <name>                    Bild der
-//   begehbaren Fläche der Karte mit Gitter, Spieler (grün) und Figuren (rot) step <n>                          ab hier
-//   Slice-Schritt S<n> (docs/plan.md), nur für die Einblendung gap <meldung>                     bekannte Lücke dieses
-//   Abschnitts, wortgleich wie die Engine sie meldet:
-//                                     sie steht im Bericht, macht den Lauf aber nicht rot. Kommt sie nicht mehr,
-//                                     wird er rot, damit die Zeile verschwindet. Mit Begründung als Kommentar.
+//   expect <condition>                must hold now
+//   only <condition>                  if it does not hold now, the rest of the section is dropped (a branch of
+//   the story) shot <name>                       picture at this waypoint mapshot <name>                    picture
+//   of the walkable area of the map with grid, player (green) and figures (red) step <n>                       from
+//   here slice step S<n> (docs/plan.md), only for the overlay gap <message>                     known gap of this
+//   section, worded exactly as the engine reports it:
+//                                     it is in the report but does not turn the run red. If it no longer comes,
+//                                     the run turns red so that the line disappears. With the reason as a comment.
 //
-// Bedingungen: press-start (Titel wartet auf START), name-entry, control (der Spieler steuert, kein Skript läuft),
-// no-enemies (seit 15 s steht und wartet kein Gegner mehr), map <nr>, song <nr>, word <adresse hex> <wert> (Wort im
-// Spielzustand), choice (a text waits for an answer), frames <n> (so viele Bilder vergangen).
+// Conditions: press-start (title waits for START), name-entry, control (the player controls, no script runs),
+// no-enemies (no enemy has stood or waited for 15 s), map <nr>, song <nr>, word <address hex> <value> (word in
+// the game state), choice (a text waits for an answer), frames <n> (that many frames gone by).
 #include <cstdint>
 #include <filesystem>
 #include <map>
@@ -94,19 +94,19 @@ struct Condition {
 
 struct Goal {
     Verb verb = Verb::Wait;
-    std::string line;     // wie in der Datei, mit Datei und Zeilennummer davor (für Meldungen)
-    std::string name;     // Name (name), Bildname (shot)
+    std::string line;     // as in the file, with file and line number before it (for messages)
+    std::string name;     // name (name), picture name (shot)
     int x = 0, y = 0;     // walk, goto
     Point edge;           // cross: where to wait
     int value = 0;        // step; trade, use, heal: number of the item
-    int trigger = -1;     // goto exit|object: Nummer des Auslösers, -1 ohne
-    int count = 1;        // trade: at most so many; heal: below so many hit points
-    bool object = false;  // goto object: Knopf- statt Trittauslöser
-    int figure = -1;      // goto figure, talk: Nummer des Figurenblocks, -1 ohne
-    bool facing = false;  // goto figure: davor angekommen und zu ihr gedreht
+    int trigger = -1;     // goto exit|object: number of the trigger, -1 without
+    int count = 1;        // trade: at most this many; heal: below this many hit points
+    bool object = false;  // goto object: button instead of step trigger
+    int figure = -1;      // goto figure, talk: number of the figure block, -1 without
+    bool facing = false;  // goto figure: arrived in front of it and turned to it
     bool x_first = true;
     bool stand = false;                                      // fight from: x, y the place, button the direction
-    bool until = false;                                      // walk ... until: die Bedingung beendet das Laufen
+    bool until = false;                                      // walk ... until: the condition ends the walking
     Pad button = Pad::B;                                     // press, fight from
     Condition condition;                                     // wait, press, fight, expect, walk ... until
     menu::RingCommand entry = menu::RingCommand::BoyStatus;  // ring
@@ -114,18 +114,18 @@ struct Goal {
 };
 
 struct Section {
-    std::string name;  // Dateiname ohne Endung
+    std::string name;  // file name without extension
     std::vector<Goal> goals;
     std::vector<std::string> known_gaps;
 };
 
-// Wegpunkte (point-Zeilen) nach Namen, Kartenpixel x und y.
+// Waypoints (point lines) by name, map pixels x and y.
 using Points = std::map<std::string, std::pair<int, int>>;
-// Ein Abschnitt aus seinem Text. Leer mit Fehlertext (Datei, Zeile, was falsch ist). points: die bekannten Wegpunkte,
-// neue aus diesem Text kommen dazu; ohne Angabe gelten nur die des Textes.
+// A section from its text. Empty with an error text (file, line, what is wrong). points: the known waypoints, new
+// ones from this text are added; without it only those of the text count.
 std::optional<Section> parse_section(const std::string& name, std::string_view text, std::string& error,
                                      Points* shared = nullptr);
-// Alle *.route des Ordners, nach Namen sortiert. Leer mit Fehlertext, auch ohne eine einzige Datei.
+// All *.route of the folder, sorted by name. Empty with an error text, also without a single file.
 std::optional<std::vector<Section>> load_route(const std::filesystem::path& folder, std::string& error);
 
 }  // namespace evermore::autopilot

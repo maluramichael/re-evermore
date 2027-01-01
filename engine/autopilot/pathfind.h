@@ -1,7 +1,7 @@
 #pragma once
-// Wegfindung des Autopiloten: Breitensuche auf einem Raster, dessen Punkte die Frage "steht die Figur hier frei?"
-// beantwortet (im Spiel die Formprüfung der Bewegung, world/movement.h shape_free). Die Suche kennt weder Karte noch
-// ROM, deshalb lässt sie sich mit einer erfundenen Karte prüfen.
+// Pathfinding of the autopilot: breadth-first search on a lattice whose points are answered by the question "can
+// the figure stand here?" (in the game the shape check of movement, world/movement.h shape_free). The search knows
+// neither map nor ROM, so it can be tested with an invented map.
 #include <functional>
 #include <optional>
 #include <vector>
@@ -14,21 +14,21 @@ struct Point {
     bool operator!=(const Point& o) const { return !(*this == o); }
 };
 
-// Gültig sind Punkte mit min <= v < max, wie MoveBounds.
+// Points with min <= v < max are valid, as MoveBounds.
 struct Area {
     int x_min = 0, y_min = 0, x_max = 0, y_max = 0;
 };
 
-// Abstand der Rasterpunkte und die Fläche, in der gesucht wird.
+// Spacing of the lattice points and the area searched.
 struct Raster {
     int step = 1;
     Area area;
 };
 
-// Weg von from zu to über das Raster, das auf from liegt, in vier Richtungen. Das Ziel gilt als erreicht, sobald ein
-// freier Rasterpunkt auf beiden Achsen weniger als step davon entfernt ist (if none is, a little further away with a
-// free way of one corner, for doors narrower than the lattice); der Weg endet dann genau auf to. Rückgabe: nur die
-// Ecken des Wegs (ohne from), leer bei from == to; kein Wert, wenn keiner da ist.
+// Way from from to to over the lattice that lies on from, in four directions. The goal counts as reached as soon
+// as a free lattice point is less than step away on both axes (if none is, a little further away with a free way
+// of one corner, for doors narrower than the lattice); the way then ends exactly at to. Returns only the corners
+// of the way (without from), empty for from == to; no value if there is none.
 std::optional<std::vector<Point>> find_path(const std::function<bool(int x, int y)>& free, Point from, Point to,
                                             const Raster& raster);
 

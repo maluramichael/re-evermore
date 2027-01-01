@@ -20,33 +20,33 @@ namespace evermore::autopilot {
 namespace {
 
 constexpr int kTapFrames = 2;
-constexpr int kStuck = 6;          // Bilder ohne Bewegung, dann quer
-constexpr int kSidestep = 10;      // so lange quer
-constexpr int kLatticeStep = 8;    // Raster der Wegsuche in Kartenpixeln (der Fuß der Figur ist 15 breit)
+constexpr int kStuck = 6;          // frames without movement, then sideways
+constexpr int kSidestep = 10;      // sideways this long
+constexpr int kLatticeStep = 8;    // path search lattice in map pixels (the figure's foot is 15 wide)
 constexpr int kFineStep = 4;       // the second try, for ledges narrower than that
-constexpr int kReplanAfter = 20;   // Bilder ohne Bewegung, dann sucht goto den Weg neu
-constexpr int kAimWidth = 4;       // so nah an einer Achse zählt als Linie mit dem Gegner
-constexpr int kStrikeX = 24;       // so weit neben einer Figur steht der Junge, wenn er sie anspricht
-constexpr int kLead = 8;           // Bilder Vorhalt: so lange holt der Junge aus
-constexpr int kEngage = 120;       // weiter weg geht er dem Gegner entgegen
+constexpr int kReplanAfter = 20;   // frames without movement, then goto searches the way anew
+constexpr int kAimWidth = 4;       // this close on one axis counts as in line with the enemy
+constexpr int kStrikeX = 24;       // the boy stands this far beside a figure when talking to it
+constexpr int kLead = 8;           // frames of lead: that long the boy winds up
+constexpr int kEngage = 120;       // farther away he walks towards the enemy
 constexpr int kPatience = 120;     // so many frames for its charge, then he goes to it
-constexpr int kQuietFrames = 900;  // no-enemies: die Raptoren kommen in Wellen
-constexpr int kParked = 16;        // versteckte Figuren liegen bei 8,8
-constexpr int kKeepAway = 96;      // Abstand, solange die Leiste lädt
-constexpr int kStepAside = 16;     // Probeschritt beim Ausweichen
-constexpr int kTargetDrift = 8;    // so weit darf das Ziel wandern, ehe neu gesucht wird
-constexpr int kEnemyBerth = 40, kFigureBerth = 14;  // goto hält so viel Abstand zu Gegnern und anderen Figuren
-constexpr int kReplanEvery = 45;                    // Figuren wandern: den Weg auffrischen
-// Verliert so lange kein Gegner Lebenspunkte, stimmt die Stellung nicht: zurück zum Standort beim Kampfbeginn.
+constexpr int kQuietFrames = 900;  // no-enemies: the raptors come in waves
+constexpr int kParked = 16;        // hidden figures lie at 8,8
+constexpr int kKeepAway = 96;      // distance while the gauge charges
+constexpr int kStepAside = 16;     // trial step when dodging
+constexpr int kTargetDrift = 8;    // the goal may move this far before searching again
+constexpr int kEnemyBerth = 40, kFigureBerth = 14;  // goto keeps this much distance to enemies and other figures
+constexpr int kReplanEvery = 45;                    // figures wander: refresh the way
+// If no enemy loses hit points for this long, the position is wrong: back to where the fight began.
 constexpr int kStalled = 480, kRegroup = 90;
-constexpr std::size_t kSeenLimit = 256;  // Schutz gegen eine Liste im Kreis
-// Werteblock einer Figur (+$60): Zeiger in Bank $8E, unter $2000 im Arbeitsspeicher; Byte +3 ist die Steuerart
-// (scene/player.cpp: 0 Gegner).
+constexpr std::size_t kSeenLimit = 256;  // guard against a list going in a circle
+// Value block of a figure (+$60): pointer into bank $8E, below $2000 in work RAM; byte +3 is the control type
+// (scene/player.cpp: 0 enemy).
 constexpr std::uint32_t kRecordBank = 0x8E0000;
 constexpr unsigned kRamRecords = 0x2000, kRecordType = 0x03;
 constexpr std::uint8_t kTypeMonster = 0;
 
-// Ein Gegner, der noch steht und sich angreifen lässt (versteckte zählen nicht).
+// An enemy that still stands and can be attacked (hidden ones do not count).
 bool is_enemy(const game::GameData& data, const ScriptMap& map, std::uint16_t figure) {
     if (figure >= actors::kBoy || word_of(map, figure, ActorWord::Hp) == 0) return false;
     if (word_of(map, figure, ActorWord::State) & kNotTargetable) return false;
@@ -132,7 +132,7 @@ bool Pilot::holds(const Condition& c, const game::Flow& flow) const {
     return false;
 }
 
-// Kontrolle zählt erst, wenn sie eine Weile anhält; alles andere sofort.
+// Control only counts once it lasts a while; everything else at once.
 bool Pilot::reached(const Condition& c, const game::Flow& flow) {
     if (c.kind != Condition::Kind::Control && c.kind != Condition::Kind::NoEnemies) return holds(c, flow);
     steady_ = holds(c, flow) ? steady_ + 1 : 0;
@@ -174,7 +174,7 @@ Buttons Pilot::drive(const game::Flow& flow) {
         case Verb::Step:
         case Verb::Only:
         case Verb::Avoid:
-            return std::nullopt;  // der Aufrufer erledigt sie ohne Bild
+            return std::nullopt;  // the caller does these without a frame
     }
     return std::nullopt;
 }
@@ -182,13 +182,13 @@ Buttons Pilot::drive(const game::Flow& flow) {
 Buttons Pilot::press(const game::Flow& flow) {
     if (reached(goal_.condition, flow)) return std::nullopt;
     if (const Buttons held = tapping()) return held;
-    // Beim Warten auf die Kontrolle nur tippen, solange ein Skript läuft: danach wäre es schon ein Angriff.
+    // While waiting for control only tap while a script runs: afterwards it would already be an attack.
     if (goal_.condition.kind == Condition::Kind::Control && holds(goal_.condition, flow)) return kIdle;
     tap(bits(goal_.button), kMenuRest);
     return tapping();
 }
 
-// Cursor im Raster zum Zeichen fahren, B setzt es, am Ende START (scene/name_entry.h).
+// Move the cursor in the grid to the character, B sets it, START at the end (scene/name_entry.h).
 Buttons Pilot::name_entry(const game::Flow& flow) {
     const game::Scene& scene = flow.scene();
     const ScriptMap* map = map_of(scene);
@@ -240,7 +240,7 @@ std::uint16_t Pilot::move(const ScriptMap& map, Pad direction) {
     last_y_ = y;
     if (side_left_ > 0) return --side_left_, bits(side_);
     if (still_ < kStuck) return bits(direction);
-    // Ecke eines Hindernisses oder der Hund im Weg: abwechselnd zur einen und zur anderen Seite.
+    // Corner of an obstacle or the dog in the way: alternately to one side and to the other.
     flip_ = !flip_;
     const bool horizontal = direction == Pad::Left || direction == Pad::Right;
     side_ = horizontal ? (flip_ ? Pad::Up : Pad::Down) : (flip_ ? Pad::Left : Pad::Right);
@@ -328,7 +328,7 @@ bool Pilot::plan(const ScriptMap& map, std::uint16_t player, Point to) {
                     peek_u16(mem, script::kMoveBounds + 4), peek_u16(mem, script::kMoveBounds + 6)};
     const Point from{word_of(map, player, ActorWord::X), word_of(map, player, ActorWord::Y)};
     const auto free = [&](int x, int y) { return free_at(map, player, {x, y}); };
-    // Erst mit Abstand zu Gegnern und im Weg stehenden Figuren, findet sich so keiner, ohne.
+    // First with distance to enemies and figures in the way, if none is found that way, without.
     const std::vector<std::pair<Point, int>> avoid = berths(map, from, to);
     const auto clear = [&](int x, int y) {
         return free(x, y) && std::none_of(avoid.begin(), avoid.end(), [&](const std::pair<Point, int>& a) {
@@ -365,7 +365,7 @@ Buttons Pilot::follow(const ScriptMap& map, std::uint16_t player, Point to) {
     go_still_ = x == last_x_ && y == last_y_ ? go_still_ + 1 : 0;
     last_x_ = static_cast<std::uint16_t>(x);
     last_y_ = static_cast<std::uint16_t>(y);
-    // Steht die Figur trotz Weg (eine Figur klebt an ihr), reihum in eine Richtung freitreten und neu suchen.
+    // If the figure stands despite a way (one sticks to it), step free in one direction after another, search anew.
     if (go_still_ >= kReplanAfter) {
         constexpr Pad kTurns[] = {Pad::Left, Pad::Down, Pad::Right, Pad::Up};
         side_ = kTurns[turn_++ % 4];
@@ -394,7 +394,7 @@ bool Pilot::aim_at_trigger(const ScriptMap& map, std::uint16_t player) {
     if (goal_.trigger >= static_cast<int>(areas.size())) return false;
     const TriggerArea& area = areas[static_cast<std::size_t>(goal_.trigger)];
     const int mx = (area.x0 + area.x1) / 2, my = (area.y0 + area.y1) / 2;
-    // Die Zellmitten, von der Mitte des Auslösers nach außen.
+    // The cell centres, from the middle of the trigger outwards.
     std::vector<Point> cells;
     for (int y = area.y0 + 8; y < area.y1; y += 16)
         for (int x = area.x0 + 8; x < area.x1; x += 16) cells.push_back({x, y});
@@ -411,7 +411,7 @@ bool Pilot::aim_at_trigger(const ScriptMap& map, std::uint16_t player) {
     return false;
 }
 
-// goto: dem gesuchten Weg Ecke für Ecke folgen.
+// goto: follow the found way corner by corner.
 Buttons Pilot::go(const game::Flow& flow) {
     if (goal_.until && reached(goal_.condition, flow)) return std::nullopt;
     const ScriptMap* map = map_of(flow.scene());
@@ -421,14 +421,14 @@ Buttons Pilot::go(const game::Flow& flow) {
     }
     const std::uint16_t player = peek_u16(map->script().mem, script::kPlayer);
     const int x = word_of(*map, player, ActorWord::X), y = word_of(*map, player, ActorWord::Y);
-    if (goal_.figure >= 0) {  // Figuren wandern: das Ziel ist der Platz neben ihr, zuletzt zu ihr drehen
+    if (goal_.figure >= 0) {  // figures wander: the goal is the spot beside it, turn to it at last
         const auto figure = static_cast<std::uint16_t>(actors::kNpcFirst + goal_.figure * actors::kNpcSize);
         const Point d{word_of(*map, figure, ActorWord::X) - x, word_of(*map, figure, ActorWord::Y) - y};
         if (std::abs(d.x) <= kStrikeX && std::abs(d.y) <= kStrikeX && in_control(*map)) return face_figure(d);
         aim_beside_figure(*map, player, {x, y}, d);
     } else if (goal_.trigger < 0 && std::abs(goal_.x - x) <= kReach && std::abs(goal_.y - y) <= kReach)
         return goal_.until ? Buttons{kIdle} : Buttons{};
-    if (!in_control(*map)) return kIdle;  // eine Szene läuft: abwarten, nicht gegen die Tür laufen
+    if (!in_control(*map)) return kIdle;  // a scene is running: wait, do not walk against the door
     if (goal_.trigger >= 0 && !aim_at_trigger(*map, player)) {
         failure_ = evermore::format("kein Weg zum Auslöser {} auf Karte {}", goal_.trigger, flow.scene().info().map);
         return std::nullopt;
@@ -497,8 +497,8 @@ Buttons Pilot::talk(const game::Flow& flow) {
     return tapping();
 }
 
-// Wie ein Spieler: den nächsten angreifbaren Gegner suchen, mit der Bazooka aus der Linie schießen, sonst bei
-// voller Leiste zuschlagen und danach wieder auf Abstand gehen.
+// Like a player: find the nearest attackable enemy, shoot out of line with the bazooka, otherwise strike with a
+// full gauge and then keep distance again.
 Buttons Pilot::fight(const game::Flow& flow) {
     if (reached(goal_.condition, flow)) return std::nullopt;
     const ScriptMap* map = map_of(flow.scene());
@@ -542,7 +542,7 @@ std::uint16_t Pilot::shoot(const ScriptMap& map, std::uint16_t player, Point ene
         if (since_shot_ >= kShootEvery) since_shot_ = 0;
         return static_cast<std::uint16_t>(bits(face) | (since_shot_ < kShootFrames ? bits(Pad::B) : 0));
     }
-    // Die nähere der beiden Schusslinien, über den gesuchten Weg um Hindernisse herum.
+    // The nearer of the two lines of fire, over the found way around obstacles.
     Point first{px, enemy.y}, second{enemy.x, py};
     if (std::abs(dx) < std::abs(dy)) std::swap(first, second);
     for (const Point spot : {first, second})
@@ -551,7 +551,7 @@ std::uint16_t Pilot::shoot(const ScriptMap& map, std::uint16_t player, Point ene
     return move(map, dx > 0 ? Pad::Right : Pad::Left);
 }
 
-// Nahkampf: der Gegner kommt. In seine Reihe stellen, abwarten, mit Vorhalt zuschlagen, bei leerer Leiste Abstand.
+// Melee: the enemy comes. Stand in its row, wait, strike with lead, with an empty gauge keep distance.
 std::uint16_t Pilot::strike(const ScriptMap& map, std::uint16_t player, std::uint16_t target, Point enemy) {
     const Point me{word_of(map, player, ActorWord::X), word_of(map, player, ActorWord::Y)};
     const Point step = target == target_ ? Point{enemy.x - last_.x, enemy.y - last_.y} : Point{};
@@ -574,12 +574,12 @@ std::uint16_t Pilot::strike(const ScriptMap& map, std::uint16_t player, std::uin
     return follow(map, player, spot).value_or(kIdle);
 }
 
-// Quer zur Laufrichtung weg, sonst in die Gegenrichtung.
+// Away across its running direction, otherwise the opposite way.
 std::uint16_t Pilot::dodge(const ScriptMap& map, std::uint16_t player, Point enemy, Point step) {
     const Point me{word_of(map, player, ActorWord::X), word_of(map, player, ActorWord::Y)};
     const int dx = enemy.x - me.x, dy = enemy.y - me.y;
     if (std::abs(dx) + std::abs(dy) >= kKeepAway) return kIdle;
-    const bool row = std::abs(step.x) >= std::abs(step.y);  // er läuft waagerecht: nach oben oder unten
+    const bool row = std::abs(step.x) >= std::abs(step.y);  // it runs horizontally: up or down
     const Pad away = row ? (dy > 0 ? Pad::Up : Pad::Down) : (dx > 0 ? Pad::Left : Pad::Right);
     const Pad over = row ? (dy > 0 ? Pad::Down : Pad::Up) : (dx > 0 ? Pad::Right : Pad::Left);
     const std::vector<TriggerArea> triggers = triggers_to_avoid(map);

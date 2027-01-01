@@ -41,7 +41,7 @@ void mark_triggers(Image& img, const std::vector<TriggerArea>& areas, std::uint3
 
 }  // namespace
 
-// Die Liste steht im Speicher ({y0, x0, y1, x1, Skript} je 6 Byte, Zellen plus Versatz der Karte als Byte).
+// The list lies in memory ({y0, x0, y1, x1, script} 6 bytes each, cells plus the map's offset as a byte).
 std::vector<TriggerArea> map_triggers(const ScriptMap& map, evermore::span<const std::uint8_t> rom, TriggerKind kind) {
     const bool button = kind == TriggerKind::Button;
     const evermore::span<const std::uint8_t> mem = map.script().mem;

@@ -12,7 +12,7 @@ namespace evermore::autopilot {
 namespace {
 
 constexpr std::uint32_t kCaptionColor = 0xFFFFE060u;
-// So weit darf das Zeichnen hinter der Uhr liegen, bevor sie nachgestellt wird (Fenster verschoben, Rechner voll).
+// This far drawing may lag behind the clock before it is readjusted (window moved, machine busy).
 constexpr double kMaxLag = 0.1;
 constexpr double kIdleMs = 50;
 
@@ -25,14 +25,14 @@ WindowOptions window_options(const ShowcaseOptions& watch) {
     return o;
 }
 
-// Zuschauer: zeichnet im Takt, nimmt + und - und beendet den Lauf bei Esc, Schließen oder nach quit_after.
+// Viewer: draws in time, takes + and - and ends the run on Esc, close or after quit_after.
 class Screen {
 public:
     Screen(const ShowcaseOptions& watch, int logic_hz) : watch_(watch), window_(window_options(watch)), hz_(logic_hz) {
         if (watch_.opened) watch_.opened(window_.hwnd());
     }
 
-    // Nach jedem Logikbild. false: abbrechen.
+    // After every logic frame. false: abort.
     bool show(const game::Game& game, const std::string& caption) {
         const double frame = showcase_frame_seconds(hz_, watch_, game.flow().film_running());
         if (frame >= 1.0 / (hz_ * 2) || seconds() >= next_) {
@@ -50,7 +50,7 @@ public:
         return false;
     }
 
-    // Das Schlussbild stehen lassen (lingering); Esc und Schließen beenden sofort.
+    // Leave the final picture up (lingering); Esc and close end at once.
     void finish(const Image& picture) {
         window_.present(picture);
         const double end = seconds();
@@ -65,7 +65,7 @@ private:
         return watch_.quit_after < 0 || seconds() < watch_.quit_after;
     }
 
-    // Nur beim Drücken. Mit Ton bleibt das Originaltempo, schneller liefe er davon.
+    // Only on press. With sound the original speed stays, faster the sound would run ahead.
     void speed_keys() {
         const bool up = window_.key_down(VK_OEM_PLUS) || window_.key_down(VK_ADD);
         const bool down = window_.key_down(VK_OEM_MINUS) || window_.key_down(VK_SUBTRACT);
@@ -79,10 +79,10 @@ private:
     Window window_;
     game::TickWaiter waiter_;
     const std::chrono::steady_clock::time_point begin_ = std::chrono::steady_clock::now();
-    const int hz_;     // Logikbilder je Sekunde im Originaltempo
-    double due_ = 0;   // wann das nächste dran ist, ab begin_
-    double next_ = 0;  // über 2x: frühestens dann wird wieder gezeichnet
-    int held_ = 0;     // gedrückte Tempotaste: 1 schneller, -1 langsamer
+    const int hz_;     // logic frames per second at original speed
+    double due_ = 0;   // when the next one is due, from begin_
+    double next_ = 0;  // above 2x: drawn again at the earliest then
+    int held_ = 0;     // speed key pressed: 1 faster, -1 slower
 };
 
 }  // namespace
@@ -110,7 +110,7 @@ bool lingering(const ShowcaseOptions& watch, double since) {
 }
 
 void draw_caption(Image& img, const std::string& caption) {
-    // Schrift ASCII, Kleinbuchstaben erscheinen groß (debug/debug_text.h).
+    // Font ASCII, lower case letters appear upper case (debug/debug_text.h).
     const int w = static_cast<int>(caption.size()) * debug::kCellWidth + 3;
     debug::darken(img, img.width - w, 0, w, debug::kCellHeight + 3);
     debug::draw_text(img, img.width - w + 2, 2, caption, kCaptionColor);
@@ -133,7 +133,7 @@ std::string end_caption(const Result& result) {
 Result showcase(const game::GameData& data, Options options, const ShowcaseOptions& watch) {
     options.sound_device = watch.sound && watch.speed == 1;
     ShowcaseOptions run = watch;
-    run.sound = options.sound_device;  // ohne Tongerät auch Zeitraffer und Tempotasten
+    run.sound = options.sound_device;  // without a sound device also time lapse and speed keys
     Screen screen(run, options.logic_hz);
     options.shown = [&screen](const game::Game& game, int step) {
         return screen.show(game, step_caption(step, game.flow().report().spared));
