@@ -9,11 +9,15 @@
 
 #include "check.h"
 #include "core/bytes.h"
+#include "core/format.h"
+#include "core/item_tables.h"
 #include "scene/hud.h"
+#include "scene/party.h"
 #include "scene/player.h"
 #include "script/vm.h"
 #include "sprite/anim.h"
 #include "sprite/sprite_rom.h"
+#include "support.h"
 #include "world/movement.h"
 #include "world/room.h"
 
@@ -148,6 +152,22 @@ struct TestMap {
 };
 
 constexpr std::uint16_t kRight = 0x0100, kUp = 0x0800, kB = 0x8000;
+constexpr auto kBoyState = kBoy + static_cast<unsigned>(ActorWord::State);
+constexpr auto kBoyFlags = kBoy + static_cast<unsigned>(ActorWord::Flags);
+constexpr std::uint16_t kActionLock = 0x0040;
+constexpr int kAttackLimit = 256;
+
+void equip_test_weapon(script::Vm& vm, ActorEngine& engine, std::uint16_t weapon) {
+    vm.w16(0x23BF, 0);
+    vm.w16(0x2441, weapon);
+    vm.w16(0x0A50, 1);
+    vm.mem[0x2345] = 10;
+    equip_party(vm, engine);
+}
+
+void finish_attack(FieldActors& actors, script::Vm& vm, const CollisionGrid& grid) {
+    for (int tick = 0; tick < kAttackLimit && (vm.r16(kBoyState) & kActionLock); ++tick) actors.tick(vm.mem, 0, grid);
+}
 
 bool has_event(const FieldActors& a, FieldEvent::Kind kind, std::uint16_t script) {
     return std::any_of(a.events().begin(), a.events().end(),
@@ -355,4 +375,98 @@ EVERMORE_TEST(player_anim_effects) {
     play(kSoundScript);
     check(a.take_sounds() == std::vector<AnimSound>{{kSoundCommand}, {kSoundCommand}}, "zwei Klänge außerhalb");
     check(a.take_sounds().empty(), "abgeholt ist abgeholt");
+}
+
+EVERMORE_TEST(report_player_recovers_from_unknown_attack_opcode) {
+    constexpr std::uint16_t kAttackEntry = 0x2008;
+    auto rom = fake_rom();
+    put16(rom, 0xC40000 | kAttackEntry, static_cast<std::uint16_t>(kBrokenScript));
+    put16(rom, (0xC40000 | kAttackEntry) + 2, static_cast<std::uint16_t>(kBrokenScript >> 16));
+    put(rom, kBrokenScript, {0xA1, 0x2E, 0x00, 0xFF});
+    FieldActors actors(rom);
+    auto wram = fake_wram(100, 100, 300, 300, false);
+    set16(wram, 0x23BF, 0);
+    set16(wram, kBoyRecord + 0x3A, kAttackEntry);
+    const TestMap map;
+    const auto grid = map.grid();
+
+    actors.tick(wram, kB, grid);
+    check((read_u16(wram, kBoyState) & kActionLock) != 0, "attack starts and holds input");
+    set16(wram, kBoy + static_cast<unsigned>(ActorWord::ScriptCall), script::kSlotBase);
+    set16(wram, kBoy + static_cast<unsigned>(ActorWord::ScriptArg), 2);
+    for (int tick = 0; tick < 16; ++tick) actors.tick(wram, kRight, grid);
+
+    check((read_u16(wram, kBoyState) & kActionLock) == 0, "the failed animation releases input");
+    check(read_u16(wram, kBoy + static_cast<unsigned>(ActorWord::X)) > 100, "right moves the boy again");
+    check(actors.unsupported() == 1 && actors.last_unsupported().find("$7F") != std::string::npos,
+          "the unknown opcode is reported");
+    check(actors.take_sounds().empty(), "the failed tick leaves no queued sound");
+    check(read_u16(wram, script::kSlotBase + script::kSlotEvents) == 2, "waiting script receives the release event");
+}
+
+EVERMORE_TEST_DATA(player_weapon_attacks_release_control) {
+    auto rom = evermore::test::load_europe_rom(rom_dir);
+    if (rom.empty()) return evermore::test::skip("Europe ROM unavailable");
+    constexpr auto kBoyFacing = kBoy + static_cast<unsigned>(ActorWord::Facing);
+    constexpr auto kBoyCharge = kBoy + static_cast<unsigned>(ActorWord::Charge);
+    constexpr std::uint16_t kCharges[] = {0, 0x400, 0x800, 0xC00};
+    const TestMap map;
+    const auto grid = map.grid();
+    int field_trigger_cases = 0;
+    for (std::uint16_t weapon = 2; weapon <= kBazooka; weapon += 2) {
+        for (std::uint16_t facing = 0; facing < 16; facing += 4) {
+            for (const std::uint16_t charge : kCharges) {
+                ActorEngine engine(rom);
+                script::Vm vm(rom);
+                vm.mem = fake_wram(200, 200, 300, 300, false);
+                vm.w16(0x3DDF, kBoy);
+                equip_test_weapon(vm, engine, weapon);
+                vm.w16(kBoyFacing, facing);
+                vm.w16(kBoyCharge, charge);
+                auto& actors = engine.figure_pass();
+
+                const auto context =
+                    evermore::format("weapon ${:02X}, facing {}, charge ${:03X}", weapon, facing, charge);
+                if (charge > 0x400) {
+                    vm.w16(kBoyFlags, 0x0800);
+                    vm.w16(0x0EC8, kB);
+                    actors.tick(vm.mem, 0, grid);
+                } else {
+                    actors.tick(vm.mem, kB, grid);
+                }
+                check((vm.r16(kBoyState) & kActionLock) != 0, context + " starts the attack");
+                finish_attack(actors, vm, grid);
+
+                check((vm.r16(kBoyState) & kActionLock) == 0, context + " releases control");
+                for (const auto& gap : actors.gaps()) {
+                    const bool field_trigger = gap == "Animation mit fremder Wirkung: 5B ";
+                    check(field_trigger, context + ": " + gap);
+                    if (field_trigger) ++field_trigger_cases;
+                }
+            }
+        }
+    }
+    check(field_trigger_cases == 128, "the field trigger is reported in 128 attack variants");
+
+    // Both an attack target and a strikeable button trigger in front of the boy.
+    put(rom, kButtonList, {5, 6, 6, 7});
+    put16(rom, kButtonList + 4, kButtonScript);
+    TestMap target_map;
+    target_map.stamps[1].collision = 0x8910;
+    const auto target_grid = target_map.grid();
+    ActorEngine engine(rom);
+    script::Vm vm(rom);
+    vm.mem = fake_wram(100, 100, 100, 74, false);
+    vm.w16(kBoy + static_cast<unsigned>(ActorWord::CellPos), 0x0606);
+    vm.w16(kNpc + static_cast<unsigned>(ActorWord::State), 0x0101);
+    vm.w16(kNpcRecord + 0x0D, 24);
+    vm.w16(kBoyFacing, 0);
+    constexpr std::uint16_t kSpidersClaw = 0x0A;
+    equip_test_weapon(vm, engine, kSpidersClaw);
+    auto& actors = engine.figure_pass();
+    actors.tick(vm.mem, kB, target_grid);
+    check(has_event(actors, FieldEvent::Kind::Button, kButtonScript), "the strikeable cell still starts its script");
+    finish_attack(actors, vm, target_grid);
+    check(vm.r16(kNpc + static_cast<unsigned>(ActorWord::Timer)) == kBoy, "the axe reaches the target hit roll");
+    check((vm.r16(kBoyState) & kActionLock) == 0, "the axe releases control after the hit attempt");
 }

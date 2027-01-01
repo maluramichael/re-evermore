@@ -401,6 +401,9 @@ bool Vm::outside_op(std::uint8_t op) {
             tick.palette_request = word();
             skip(2);
             return true;
+        case 0x5B:  // $D085C6: operand-free field trigger. Leave its effect pending implementation.
+            outside(op);
+            return true;
         default:
             return false;
     }
