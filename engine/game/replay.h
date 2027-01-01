@@ -1,8 +1,7 @@
 #pragma once
-// Nachspielen gespeicherter Eingaben in Portionen: das Laden eines Platzes aus einer Datei (game/devstate.h) läuft
-// über mehrere Durchläufe der Hauptschleife, jeder mit einem Zeitbudget, damit das Fenster nie hängt. Wann eine
-// Portion endet, entscheidet der Aufrufer (stop); das Ergebnis ist dasselbe wie am Stück, weil jeder Schritt genau
-// eine Eingabe in derselben Reihenfolge verarbeitet.
+// Replaying saved inputs in portions: loading a slot from a file (game/devstate.h) runs over several passes of
+// the main loop, each with a time budget, so the window never hangs. The caller decides when a portion ends
+// (stop); the result is the same as in one go, because every step processes exactly one input in the same order.
 #include <cstddef>
 #include <cstdint>
 #include <functional>
@@ -15,13 +14,13 @@ class Replay {
 public:
     explicit Replay(std::vector<std::uint16_t> inputs) : inputs_(std::move(inputs)) {}
 
-    // Spielt weiter, bis alles nachgespielt ist oder stop() true meldet. stop wird nach jedem Schritt gefragt, also
-    // schafft jeder Aufruf mindestens einen Schritt. true, wenn danach alles nachgespielt ist.
+    // Plays on until everything is replayed or stop() returns true. stop is asked after every step, so every call
+    // makes at least one step. true if everything is replayed afterwards.
     bool advance(const std::function<void(std::uint16_t)>& step, const std::function<bool()>& stop);
     bool done() const { return next_ >= inputs_.size(); }
     std::size_t position() const { return next_; }
     std::size_t size() const { return inputs_.size(); }
-    // 0 bis 100; 100 erst, wenn alles nachgespielt ist.
+    // 0 to 100; 100 only once everything is replayed.
     int percent() const;
 
 private:

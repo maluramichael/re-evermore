@@ -1,11 +1,11 @@
 #pragma once
-// Szenenablauf in Spielreihenfolge: Logo und Titel, mit START die Namenseingabe (mit gültigem Spielstand vorher das
-// Lademenü), danach die erste Karte des Vorspanns. Ein Schritt ist ein Logikbild; der Takt (50 oder 60 Hz) und die
-// Entwicklertasten liegen darüber (game/game.h).
+// Scene flow in game order: logo and title, with START the name entry (with a valid save the load menu first),
+// then the first map of the intro. One step is one logic frame; the rate (50 or 60 Hz) and the developer keys lie
+// above (game/game.h).
 //
-// Schnappschüsse für die Entwicklung: der ganze Zustand des Ablaufs ist die aktuelle Szene (Zustand und SNES-Ausgabe)
-// plus Zähler. Dazu merkt sich der Ablauf alle Eingaben seit dem Start; damit lässt sich ein Stand auch nach einem
-// Neustart des Programms wieder herstellen (game/devstate.h), solange die Szenen deterministisch sind.
+// Snapshots for development: the whole state of the flow is the current scene (state and SNES output) plus
+// counters. The flow also remembers all inputs since the start; with them a state can be restored even after a
+// restart of the program (game/devstate.h), as long as the scenes are deterministic.
 #include <cstdint>
 #include <functional>
 #include <memory>
@@ -18,37 +18,37 @@ namespace evermore::game {
 
 struct Snapshot {
     std::unique_ptr<Scene> scene;
-    std::unique_ptr<Scene> entry;  // Stand beim Eintritt in die Szene (Neustart der Szene)
+    std::unique_ptr<Scene> entry;  // state at entry into the scene (restart of the scene)
     std::vector<std::uint16_t> inputs;
     std::size_t entry_ticks = 0;
     bool memory_only = false;
 };
 
-// Prüfnaht Namenseingabe -> Vorspann, nur für den Vergleich mit einem Orakel-Lauf, das Spiel setzt sie nie: sie darf
-// die Übergabe an den Vorspann angleichen, wo das Original von der Spielereingabe abhängt statt vom Spielzustand. Der
-// Bildtakt der Figurenschleife $0F38 beim Verlassen des Titels hängt im Original davon ab, wann START kommt und wie
-// viele Takte bis dahin verloren gingen; der Ablauf baut verlorene Takte nicht nach (docs/plan.md), also gleicht der
-// Vergleich ihn hier an, wie er auch die Eingabezeitpunkte des Orakels übernimmt (tests/test_e2e.cpp).
+// Test seam name entry -> intro, only for comparison with an oracle run, the game never sets it: it may align the
+// handover to the intro where the original depends on the player's input instead of the game state. The frame
+// counter of the figure loop $0F38 on leaving the title depends in the original on when START comes and how many
+// ticks were lost until then; the flow does not rebuild lost ticks (docs/plan.md), so the comparison aligns it
+// here, as it also takes over the input times of the oracle (tests/test_e2e.cpp).
 using IntroSeam = std::function<void(SceneCarry& carry)>;
 
-// Bild des Titels mit "Press START" (Prüfpunkt 16-titel-press-start): bis dahin laufen Logo und Titelaufbau als Film.
+// Frame of the title with "Press START" (checkpoint 16-titel-press-start): logo and title are a movie until then.
 constexpr int kTitlePressStartFrame = 2121;
-// Mehr Logikbilder spielt skip_film nie (der ganze Vorspann hat gut 16000 Durchläufe).
+// skip_film never plays more logic frames than this (the whole intro has a good 16000 passes).
 constexpr int kMaxSkipSteps = 60000;
 
 class Flow {
 public:
-    // first: erste Szene (Logo beim Einschalten oder ein Einstieg mitten im Slice). Die Karte des Vorspanns muss in
-    // data geladen sein (GameData lädt sie immer). seam: leer im Spiel, siehe IntroSeam.
+    // first: first scene (logo at power on or an entry in the middle of the slice). The map of the intro must be
+    // loaded in data (GameData always loads it). seam: empty in the game, see IntroSeam.
     Flow(const GameData& data, std::unique_ptr<Scene> first, IntroSeam seam = {});
-    Flow(GameData&&, std::unique_ptr<Scene>, IntroSeam = {}) = delete;  // hält eine Referenz auf die Daten
+    Flow(GameData&&, std::unique_ptr<Scene>, IntroSeam = {}) = delete;  // holds a reference to the data
 
-    // Karte nach dem Vorspann: Prüfnaht je Durchlauf (scene/script_map.h), leer im Spiel.
+    // Map after the intro: test seam per pass (scene/script_map.h), empty in the game.
     void set_map_seam(PassSeam seam, SearchSeam search = {}) {
         map_seam_ = std::move(seam);
         search_seam_ = std::move(search);
     }
-    // -godmode für jede Karte dieses Ablaufs (game/field_stage.h).
+    // -godmode for every map of this flow (game/field_stage.h).
     void set_god_mode(bool on);
     bool god_mode() const { return god_mode_; }
     void set_max_damage(bool on);
@@ -60,8 +60,8 @@ public:
     // Input-only slot files cannot replay an outside change to the run.
     void require_memory_slot() { memory_only_ = true; }
     void step(std::uint16_t buttons);
-    // Was die laufende Szene und die verlassenen davor gemeldet haben (Scene::report); nur Diagnose, kein Teil
-    // eines Schnappschusses.
+    // What the running scene and the ones left before have reported (Scene::report); diagnostics only, not part of a
+    // snapshot.
     SceneReport report() const;
     const Scene& scene() const { return *scene_; }
     // Teleporter: the run goes on in this scene. Its inputs no longer lead there from the start, so saving a slot to a
@@ -73,26 +73,26 @@ public:
     bool can_use_party_cheat() const;
     bool use_party_cheat(PartyCheat cheat);
     bool memory_only() const { return memory_only_; }
-    // Logikbilder seit dem Start des Ablaufs.
+    // Logic frames since the start of the flow.
     std::size_t ticks() const { return inputs_.size(); }
     const std::vector<std::uint16_t>& inputs() const { return inputs_; }
 
     // A film runs that can be skipped: logo and title up to "Press START", the prologue up to the first map, or the
     // demo up to the logo.
     bool film_running() const;
-    // Spielt den laufenden Film ohne Tasten und ohne Echtzeit zu Ende (genau die Logikbilder des Originals, nur nicht
-    // gezeigt), also bis "Press START" bzw. bis zur Szene danach. Gibt die Zahl der Logikbilder zurück, 0 ohne Film.
-    // Die Bilder stehen in inputs() wie alle anderen: Plätze und Nachspielen bleiben gleich.
+    // Plays the running movie to its end without buttons and without real time (exactly the logic frames of the
+    // original, just not shown), so up to "Press START" or up to the scene after. Returns the number of logic
+    // frames, 0 without a movie. The frames are in inputs() like all others: slots and replay stay the same.
     int skip_film();
 
     Snapshot save() const;
     void load(const Snapshot& s);
-    // Die aktuelle Szene von vorn (Stand beim Eintritt).
+    // The current scene from the start (state at entry).
     void restart_scene();
-    // Vom ersten Stand aus mit diesen Eingaben neu durchspielen, am Stück.
+    // Replay from the first state with these inputs, in one go.
     void replay(const std::vector<std::uint16_t>& inputs);
-    // Erster Stand des Ablaufs: ein neuer Flow ab einer Kopie davon spielt einen Platz aus einer Datei nach, ohne
-    // diesen Ablauf anzufassen (game/game.h, verteilt über mehrere Durchläufe, abbrechbar).
+    // First state of the flow: a new Flow from a copy of it replays a slot from a file without touching this flow
+    // (game/game.h, spread over several passes, can be aborted).
     const Scene& origin() const { return *origin_; }
 
 private:
@@ -108,7 +108,7 @@ private:
     IntroSeam seam_;
     PassSeam map_seam_;
     SearchSeam search_seam_;
-    std::unique_ptr<Scene> origin_;  // erster Stand, für replay
+    std::unique_ptr<Scene> origin_;  // first state, for replay
     std::unique_ptr<Scene> scene_;
     std::unique_ptr<Scene> entry_;
     std::vector<std::uint16_t> inputs_;
@@ -117,7 +117,7 @@ private:
     bool max_damage_ = false;
     int spell_target_width_ = 0;
     bool memory_only_ = false;
-    SceneReport past_;  // verlassene Szenen
+    SceneReport past_;  // scenes left
 };
 
 }  // namespace evermore::game

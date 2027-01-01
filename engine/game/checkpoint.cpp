@@ -18,16 +18,16 @@
 namespace evermore::game {
 namespace {
 
-constexpr std::size_t kWramMap = 0x0ADB;  // aktuelle Karte
+constexpr std::size_t kWramMap = 0x0ADB;  // current map
 constexpr int kLogoMap = 0;
 constexpr int kTitleMap = 97;
-// START des Orakels (slice_oracle.lua): trace.csv zeigt ihn in den Bildern 2153 und 2154; das Spiel liest ihn jeweils
-// in der Austastlücke davor, also in den Schritten ab Bild 2152 und 2153 (Regel in tests/support.h, kSliceStartStep).
-// So blendet der Titel wie im Orakel ab Bild 2157 aus.
+// The oracle's START (slice_oracle.lua): trace.csv shows it in frames 2153 and 2154; the game reads it each time
+// in the blanking before, so in the steps from frame 2152 and 2153 (rule in tests/support.h, kSliceStartStep).
+// So the title fades out from frame 2157 as in the oracle.
 constexpr int kOracleStartFrame = 2152;
 constexpr int kOracleStartHeld = 2;
-// Karten, deren Prüfpunkte tests/test_field.cpp mit der Kartenszene vergleicht (01 bis 73); andere gehen auch,
-// sind aber nicht geprüft.
+// Maps whose checkpoints tests/test_field.cpp compares with the map scene (01 to 73); others work too but are
+// not checked.
 constexpr int kCheckedFieldMaps[] = {49, 2, 50, 3, 70};
 
 }  // namespace
@@ -56,14 +56,14 @@ bool checked_field_map(int map) {
     return false;
 }
 
-// Ablauf ab dem Einschalten mit dem START des Orakels bis Bild frame.
+// Flow from power on with the oracle's START up to frame frame.
 std::unique_ptr<Scene> replay_boot(const GameData& data, int frame) {
     Flow flow(data, std::make_unique<BootStage>(data));
     while (flow.scene().frame() < frame) {
         const int f = flow.scene().frame();
         const bool start = f >= kOracleStartFrame && f < kOracleStartFrame + kOracleStartHeld;
         flow.step(start ? static_cast<std::uint16_t>(Pad::Start) : std::uint16_t{0});
-        if (flow.ticks() > static_cast<std::size_t>(frame)) break;  // Bildzahl bleibt stehen (Ende von BootScene)
+        if (flow.ticks() > static_cast<std::size_t>(frame)) break;  // frame number stands still (end of BootScene)
     }
     return flow.scene().clone();
 }

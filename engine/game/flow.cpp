@@ -22,8 +22,7 @@ bool Flow::use_party_cheat(PartyCheat cheat) {
     return true;
 }
 
-// Schnappschüsse sind Kopien der Szenen (clone); BootStage, IntroStage und das Spiel der FieldStage spielen
-// stattdessen nach.
+// Snapshots are copies of the scenes (clone); BootStage, IntroStage and the game of FieldStage replay instead.
 static_assert(std::is_copy_constructible_v<NameStage>);
 static_assert(std::is_copy_constructible_v<LoadMenuStage>);
 
@@ -56,8 +55,8 @@ std::unique_ptr<Scene> Flow::next_scene() const {
         case SceneExit::LoadSelect:
             return std::make_unique<LoadMenuStage>(data_, s.ppu(), s.next_first_frame(), s.song(), s.carry());
         case SceneExit::Field:
-            // Aus dem Lademenü ("Yes") lädt das Spiel den Platz; nach der Namenseingabe beginnt das neue Spiel mit dem
-            // Vorspann; nach dem Vorspann geht es auf Karte 70.
+            // From the load menu ("Yes") the game loads the slot; after name entry the new game starts with the intro;
+            // after the intro it goes on to map 70.
             if (s.kind() == SceneKind::LoadSelect && s.info().slot >= 0)
                 return std::make_unique<IntroStage>(data_, s.next_first_frame(), s.song(), s.ppu(), s.carry(),
                                                     data_.sram().slot(s.info().slot));
@@ -91,21 +90,20 @@ std::shared_ptr<const SceneCarry> Flow::intro_carry(const Scene& s) const {
 }
 
 std::unique_ptr<Scene> Flow::after_intro(const Scene& s) const {
-    // Nach einem Game Over springt das Startskript an den Dschungel (kRetryMap), sonst endet der Vorspann auf Karte 70.
+    // After a game over the start script jumps to the jungle (kRetryMap), otherwise the intro ends on map 70.
     const int loaded = static_cast<const IntroStage&>(s).loaded_map();
     const int end = loaded >= 0 ? loaded : s.info().map == IntroScene::kRetryMap ? IntroScene::kRetryMap : kIntroEndMap;
     const Room* room = data_.room(end);
-    if (!room) return nullptr;  // GameData lädt die Karten des Vorspanns immer, den Dschungel beim ersten Zugriff
-    // Regulär zu Ende: die Karte übernimmt Zustand und Bild des Vorspanns wie aus einem Abzug (Figuren, Kamera, HUD,
-    // Textfenster), die Spielerfigur steuert der Spieler.
+    if (!room) return nullptr;  // GameData always loads the maps of the intro, the jungle on first access
+    // Finished regularly: the map takes over state and picture of the intro as from a dump (figures, camera, HUD,
+    // text window), the player controls the player figure.
     if (const auto carry = s.carry(); carry && s.info().map == end)
         if (auto field = FieldStage::after_script(data_, *room, s.next_first_frame(), *carry, s.ppu())) {
             field->set_pass_seam(map_seam_, search_seam_);
             return field;
         }
-    // Rückfall, wo der Nachbau des Vorspanns vorher endet: sichtbar an der Stelle, an der das Original den Spieler
-    // übernimmt (Prüfpunkt 72-erste-spielbare-karte), mit dem Lied der Karte sofort, statt schwarz und still
-    // weiterzumachen.
+    // Fallback where the rebuilt intro ends early: visible at the place where the original takes over the player
+    // (checkpoint 72-erste-spielbare-karte), with the map's song at once, instead of going on black and silent.
     log_line(kNoHandover);
     FieldStage::Start start;
     start.first_frame = s.next_first_frame();
@@ -116,11 +114,11 @@ std::unique_ptr<Scene> Flow::after_intro(const Scene& s) const {
 }
 
 std::unique_ptr<Scene> Flow::field_scene(const Scene& s) const {
-    // Aus dem Lademenü ("Yes") die Karte des Spielstands, sonst der Vorspann.
+    // From the load menu ("Yes") the map of the save, otherwise the intro.
     const int map = s.kind() == SceneKind::LoadSelect && s.info().map >= 0 ? s.info().map : kPrologueMap;
     const Room* room = data_.room(map);
-    if (!room) return nullptr;  // GameData lädt den Vorspann und die Karten gültiger Spielstände; Plätze mit
-    // unbekannter Karte gelten im Lademenü als leer (slot_summary), ohne Karte bliebe die Szene stehen
+    if (!room) return nullptr;  // GameData loads the intro and the maps of valid saves; slots with
+    // an unknown map count as empty in the load menu (slot_summary), without a map the scene would stand still
     FieldStage::Start start;
     start.first_frame = s.next_first_frame();
     start.inherited_song = s.song();

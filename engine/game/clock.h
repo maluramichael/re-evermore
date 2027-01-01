@@ -1,7 +1,7 @@
 #pragma once
-// Fester Logik-Takt: 60 Hz laut docs/plan.md, mit -hz 50 wie die Europa-ROM (die Szenen zählen PAL-Bilder, mit
-// 50 Hz laufen sie im Tempo des Originals). Diese Uhr sagt nur, wie viele Logikbilder fällig sind; Bild und Ton
-// folgen den Logikbildern (game/game_audio.h).
+// Fixed logic tick: 60 Hz per docs/plan.md, with -hz 50 as the Europe ROM (the scenes count PAL frames, at 50 Hz
+// they run at the original's speed). This clock only says how many logic frames are due; picture and sound follow
+// the logic frames (game/game_audio.h).
 #include "platform/os.h"
 
 #include <functional>
@@ -12,14 +12,14 @@ namespace evermore::game {
 
 constexpr int kDefaultLogicHz = 60;
 constexpr int kPalLogicHz = 50;
-// Schneller Vorlauf (Tab): mindestens so viele Logikbilder je fälligem Bild.
+// Fast forward (Tab): at least this many logic frames per due frame.
 constexpr int kFastForward = debug::kTabSpeed;
-// Höchstens so viele Bilder auf einmal nachholen; was länger hing (Fenster gezogen, Haltepunkt), fällt weg.
+// Catch up at most this many frames at once; whatever hung longer (window dragged, breakpoint) is dropped.
 constexpr int kMaxCatchUp = 4;
 
-// Wie viele Logikbilder in diesem Durchlauf laufen: in der Pause keins (oder eins mit "ein Bild weiter"), sonst das
-// speed-fache der fälligen (Stufe mit + und -, debug_keys.h), mit schnellem Vorlauf (Tab) mindestens das
-// kFastForward-fache. Reine Entscheidung, getestet ohne Uhr.
+// How many logic frames run in this pass: none when paused (or one with "one frame on"), otherwise speed times
+// the due ones (step with + and -, debug_keys.h), with fast forward (Tab) at least kFastForward times them. A pure
+// decision, tested without a clock.
 int logic_steps(bool paused, bool step_once, bool fast, int speed, int due);
 
 // The counter the clock reads; a test gives one that starts at any uptime.
@@ -30,13 +30,13 @@ struct TickSource {
 // QueryPerformanceCounter, outside Windows std::chrono::steady_clock.
 TickSource system_ticks();
 
-// Zählt fällige Takte über den Leistungszähler.
+// Counts due ticks via the performance counter.
 class FrameClock {
 public:
     explicit FrameClock(int hz, TickSource ticks = system_ticks());
-    // Takte seit dem letzten Aufruf, höchstens kMaxCatchUp.
+    // Ticks since the last call, at most kMaxCatchUp.
     int due();
-    // Millisekunden bis zum nächsten Takt (0, wenn er schon da ist).
+    // Milliseconds until the next tick (0 if it is already there).
     double ms_to_next() const;
 
 private:
@@ -45,8 +45,8 @@ private:
     long long next_ = 0;
 };
 
-// Wartet bis zum nächsten Takt oder (Windows) bis eine Fensternachricht kommt, mit einem hochauflösenden Zeitgeber
-// (sonst rundet Windows Wartezeiten auf bis zu 15,6 ms). RAII für das Handle. Außerhalb von Windows schläft es einfach.
+// Waits until the next tick or (Windows) until a window message arrives, with a high-resolution timer (otherwise
+// Windows rounds waits up to 15.6 ms). RAII for the handle. Outside Windows it simply sleeps.
 class TickWaiter {
 public:
     TickWaiter();

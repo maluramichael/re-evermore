@@ -26,7 +26,7 @@ bool plain_folder_name(std::string_view name) {
     });
 }
 
-// "1" bis "9": ein Platz. Alles andere ist ein Pfad (auch "slot1.txt").
+// "1" to "9": a slot. Everything else is a path (also "slot1.txt").
 int slot_number(const std::wstring& what) {
     return what.size() == 1 && what[0] >= L'1' && what[0] < L'1' + debug::kDevSlots ? what[0] - L'0' : 0;
 }

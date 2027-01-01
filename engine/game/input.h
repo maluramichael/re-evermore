@@ -1,11 +1,11 @@
 #pragma once
-// Tastatur auf Pad (scene/pad.h): Belegung mit Vorgaben, änderbar in evermore.ini unter [keys] (HANDBUCH.md
-// Abschnitt 9 und 10), dazu der Testkanal -keys, der Tasten als Fensternachrichten an das eigene Fenster schickt.
+// Keyboard to pad (scene/pad.h): mapping with defaults, changeable in evermore.ini under [keys] (HANDBUCH.md
+// sections 9 and 10), plus the test channel -keys, which sends keys as window messages to our own window.
 //
-// Vorgabe: Pfeiltasten Steuerkreuz, W = X, A = Y, S = B, D = A (Tastenraute des SNES-Pads), Q = L, E = R,
-// Enter = START, Rücktaste = SELECT. Frei bleiben P, Tab, Punkt, Esc, Entf, + und -, die Ziffern und die F-Tasten
-// (Entwicklertasten, debug/debug_keys.h). Im Menü der Plätze (Esc) sind Pfeile, Enter und S Menütasten; das Spiel
-// steht dann und bekommt sie nicht. In evermore.ini je Pad-Taste eine Liste von Tastennamen, z. B.
+// Default: arrow keys d-pad, W = X, A = Y, S = B, D = A (button diamond of the SNES pad), Q = L, E = R,
+// Enter = START, Backspace = SELECT. Left free are P, Tab, period, Esc, Del, + and -, the digits and the F keys
+// (developer keys, debug/debug_keys.h). In the slot menu (Esc) arrows, Enter and S are menu keys; the game then
+// stands still and does not get them. In evermore.ini a list of key names per pad button, e.g.
 //   [keys]
 //   b=K,Space
 //   start=Enter
@@ -31,7 +31,7 @@ namespace evermore::game {
 int key_code(std::string_view name);
 // The reverse; the number for a code without a name.
 std::string key_name(int vk);
-// Pad-Taste zu ihrem Schlüssel in evermore.ini ("up", "b", "start", ...).
+// Pad button to its key in evermore.ini ("up", "b", "start", ...).
 std::optional<Pad> pad_from_name(std::string_view name);
 
 std::uint16_t gamepad_buttons(const re::GamepadState& state);
@@ -39,15 +39,15 @@ std::uint16_t gamepad_buttons(const re::GamepadState& state);
 class KeyMap {
 public:
     static KeyMap defaults();
-    // Ersetzt die Tasten einer Pad-Taste durch eine Liste "Up,W". false mit Fehlertext bei unbekanntem Namen
-    // (die Belegung bleibt dann unverändert).
+    // Replaces the keys of a pad button with a list "Up,W". false with an error text for an unknown name (the mapping
+    // then stays unchanged).
     bool bind(Pad pad, std::string_view list, std::string& error);
     const std::vector<int>& keys(Pad pad) const;
     void set_keys(Pad pad, std::vector<int> codes);
-    // Taste des internen Menüs (debug/debug_keys.h), in der ini [keys] menu_key=F10; -menukey geht vor.
+    // Key of the internal menu (debug/debug_keys.h), in the ini [keys] menu_key=F10; -menukey takes precedence.
     int menu() const { return menu_; }
     void set_menu(int vk) { menu_ = vk; }
-    // Pad-Bits aus dem Tastenzustand.
+    // Pad bits from the key state.
     std::uint16_t buttons(const debug::KeyDown& down) const;
 
 private:
@@ -55,23 +55,23 @@ private:
     int menu_ = debug::kDefaultMenuKey;
 };
 
-// Vorgaben, überschrieben von [keys] in der ini (fehlende Schlüssel behalten die Vorgabe). Fehler (unbekannte
-// Tastennamen) kommen nach errors.
+// Defaults, overridden by [keys] in the ini (missing keys keep the default). Errors (unknown key names) go to
+// errors.
 KeyMap load_key_map(const std::wstring& ini, std::vector<std::string>& errors);
 
-// Tastenliste für -keys @<datei>: derselbe Text wie auf der Kommandozeile, Zeilenumbrüche trennen wie Kommas, ein
-// UTF-8-BOM zählt nicht. Leer mit Fehlertext, wenn die Datei fehlt, leer oder zu groß ist.
+// Key list for -keys @<file>: the same text as on the command line, line breaks separate like commas, a UTF-8
+// BOM does not count. Empty with an error text if the file is missing, empty or too large.
 std::optional<std::string> read_key_list(const std::filesystem::path& file, std::string& error);
 
-// Testkanal -keys "<bild>:<taste>[:<bilder>],...": die Taste geht am Anfang von Bild F (Bildnummer wie im Orakel)
-// herunter und nach <bilder> Bildern (Vorgabe 1) wieder hoch, über Window::post_key (unter Windows als WM_KEYDOWN/
-// WM_KEYUP an das Fenster), also über denselben Weg wie echte Tasten (HANDBUCH.md Abschnitt 22). Beispiel:
+// Test channel -keys "<frame>:<key>[:<frames>],...": the key goes down at the start of frame F (frame number as
+// in the oracle) and up again after <frames> frames (default 1), via Window::post_key (on Windows as WM_KEYDOWN/
+// WM_KEYUP to the window), so the same way as real keys (HANDBUCH.md section 22). Example:
 // "2121:Enter,2300:Right:20".
 class KeyScript {
 public:
     static std::optional<KeyScript> parse(std::string_view text, std::string& error);
-    // Schickt alle Tastenwechsel bis einschließlich Bild frame, die noch ausstehen, an post (Window::post_key: der
-    // Tastenzustand des Fensters stimmt danach sofort).
+    // Sends all pending key changes up to and including frame frame to post (Window::post_key: the window's key state
+    // is correct right after).
     void send(const std::function<void(int vk, bool down)>& post, int frame);
     bool done() const { return next_ >= events_.size(); }
 
@@ -81,7 +81,7 @@ private:
         int vk;
         bool down;
     };
-    std::vector<Event> events_;  // nach Bild sortiert
+    std::vector<Event> events_;  // sorted by frame
     std::size_t next_ = 0;
 };
 

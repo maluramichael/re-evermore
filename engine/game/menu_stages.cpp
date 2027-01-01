@@ -5,7 +5,7 @@
 namespace evermore::game {
 namespace {
 
-// Karte des Titels: der Kartenlader lädt Karte 97 ab Bild 387 (trace.csv: map wechselt von 0 auf 97).
+// Map of the title: the map loader loads map 97 from frame 387 (trace.csv: map changes from 0 to 97).
 constexpr int kTitleMap = 97;
 constexpr int kTitleMapFrame = 387;
 constexpr int kLogoMap = 0;
@@ -17,13 +17,13 @@ SceneExit after_start(const GameData& data) {
 }
 
 void BootStage::step(std::uint16_t buttons) {
-    // Titel ohne START verlassen: der Ablauf wechselt die Szene (exit()). Eine Stage für sich allein steht dann, damit
-    // clone() nicht mit jedem Bild länger nachspielt.
+    // Title left without START: the flow changes the scene (exit()). A stage on its own then stands, so that clone()
+    // does not replay longer with every frame.
     if (boot_->title_exit() == BootScene::TitleExit::Attract) return;
     inputs_.push_back(buttons);
-    // Neu gedrückt wie $0104. Nach dem letzten Takt wartet das Spiel noch ein Bild, bevor es ausblendet
-    // (BootScene, ExitPhase::Waiting): START im Schritt ab Bild 2153 führt wie in den Mesen-Läufen der Szenen zur
-    // Namenseingabe in Bild 2173 (Regel für Eingaben und Bildnummern: tests/support.h, kTraceInputLead).
+    // Newly pressed as $0104. After the last tick the game waits one more frame before fading out (BootScene,
+    // ExitPhase::Waiting): START in the step from frame 2153 leads, as in the Mesen runs of the scenes, to the name
+    // entry in frame 2173 (rule for inputs and frame numbers: tests/support.h, kTraceInputLead).
     const auto pressed_now = static_cast<std::uint16_t>(buttons & ~held_);
     held_ = buttons;
     boot_->step(pressed_now);
@@ -69,13 +69,13 @@ int NameStage::song() const {
     return inherited_song_;
 }
 
-// menu_ setzt der Konstruktor und leert es nie; confirm_ nur nach Prüfung.
+// The constructor sets menu_ and never empties it; confirm_ only after a check.
 // NOLINTBEGIN(bugprone-unchecked-optional-access)
 void LoadMenuStage::step(std::uint16_t buttons) {
     if (confirm_) {
         confirm_->step(buttons);
         if (confirm_->done() && confirm_->choice() == LoadConfirmScene::Choice::No) {
-            // $8DCB81: Menü neu aufbauen, der Cursor bleibt auf dem Platz.
+            // $8DCB81: rebuild the menu, the cursor stays on the slot.
             menu_.emplace(data_.name_entry(), data_.load_menu(), data_.sram(), confirm_->state(), confirm_->frame(),
                           confirm_->logic().slot());
             confirm_.reset();

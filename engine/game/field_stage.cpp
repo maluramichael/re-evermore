@@ -21,15 +21,15 @@ namespace evermore::game {
 namespace {
 
 constexpr int kCellPixels = 16;
-// Rollen mit den Pfeiltasten: 2 Pixel je Bild, mit B 8. FieldSnes::stream lädt je Bild eine Zeile und eine Spalte
-// zu 16 Pixeln nach, schneller darf die Kamera nicht fahren.
+// Scrolling with the arrow keys: 2 pixels per frame, with B 8. FieldSnes::stream loads one row and one column
+// of 16 pixels per frame, the camera must not move faster.
 constexpr int kScrollSpeed = 2;
 constexpr int kFastScrollSpeed = 8;
 static_assert(kFastScrollSpeed <= kCellPixels);
 
-// WRAM des Spiels (Bank $7E, Versatz im Abzug), wie tests/test_field.cpp.
-// Spielerfigur ($0F44) und Liste der laufenden Ereignisskripte ($2F28, 0 = keins): ohne Skript steuert der Spieler
-// (in allen Prüfpunkten des Vorspanns läuft ein Skript, ab 72-erste-spielbare-karte keins).
+// WRAM of the game (bank $7E, offset in the dump), as tests/test_field.cpp.
+// Player figure ($0F44) and list of running event scripts ($2F28, 0 = none): without a script the player controls
+// (in all checkpoints of the intro a script runs, from 72-erste-spielbare-karte on none).
 constexpr std::size_t kWramControlled = 0x0F44;
 
 bool has_player(evermore::span<const std::uint8_t> wram) {
@@ -45,7 +45,7 @@ Field restored_field(const Room& room, evermore::span<const std::uint8_t> wram) 
     return f;
 }
 
-// Karte und Ausgabe eines Abzugs, wie sie eine Szene davor hinterlassen hätte.
+// Map and output of a dump, as a scene before would have left them.
 MapHandover from_dump(const GameData& data, const Room& room, evermore::span<const std::uint8_t> wram,
                       const PpuState& base) {
     MapHandover h{restored_field(room, wram), MapSnes(data.rom()), TextScreen{}, base};
@@ -89,12 +89,12 @@ FieldStage::FieldStage(const GameData& data, const Room& room, int frame, evermo
     if (const Field::Hud boy = boy_hud(wram); boy.on) field.hud = boy;
     start_.camera_x = field.camera_x();
     start_.camera_y = field.camera_y();
-    // Zeichen wie im Abzug: dort liegen neben den Grafikslots der Karte auch Vorspann-Texte und Figurengrafik, die
-    // FieldSnes nicht kennt; die Animationskanäle setzt restore_from_wram danach selbst.
+    // Characters as in the dump: besides the graphic slots of the map, intro texts and figure graphics lie there,
+    // which FieldSnes does not know; restore_from_wram then sets the animation channels itself.
     FieldSnes out(field);
     out.vram = base.vram;
     out.restore_from_wram(field, wram);
-    out.fill(field);  // restore_from_wram füllt die Tilemaps nicht
+    out.fill(field);  // restore_from_wram does not fill the tilemaps
     out.set_hud_assets(data.hud());
     view_.emplace(View{&room, std::move(field), std::move(out), base, PpuState{}});
     compose_view();
@@ -169,12 +169,12 @@ SceneReport FieldStage::report() const {
 
 std::unique_ptr<FieldStage> FieldStage::after_script(const GameData& data, const Room& room, int frame,
                                                      const SceneCarry& carry, const PpuState& base) {
-    // Der Spielzustand als WRAM-Abbild mit Bank $7F, für den Fall ohne Karte und zur Prüfung der Figuren.
+    // The game state as a WRAM image with bank $7F, for the case without a map and for checking the figures.
     std::vector<std::uint8_t> wram(carry.memory.begin(), carry.memory.end());
     wram.resize(script::kWramSize, 0);
     carry_to_wram(carry.field, wram);
     if (!actor_chain_valid(wram)) return nullptr;
-    // Nur eine echte Übergabe (Karte und Ausgabe weitergereicht) zählt als solche.
+    // Only a real handover (map and output passed on) counts as such.
     const bool same_map = carry.map && &carry.map->field.room() == &room && player_has_control(wram);
     if (!same_map) return std::make_unique<FieldStage>(data, room, frame, wram, base);
     const int song = wram[ScriptMap::kSong];
@@ -190,7 +190,7 @@ void FieldStage::step(std::uint16_t buttons) {
         resolve_walls_ = false;
         play_->set_spell_target_width(spell_target_width_);
         play_->step(buttons);
-        // Alle kSnapshotEvery Bilder eine Kopie, sobald nichts aussteht: sonst spielte clone() die ganze Zeit nach.
+        // A copy every kSnapshotEvery frames, once nothing is pending: otherwise clone() would replay all the time.
         if (inputs_.size() >= kSnapshotEvery)
             if (std::unique_ptr<ScriptMap> c = play_->copy()) {
                 base_ = std::move(c);
@@ -202,9 +202,9 @@ void FieldStage::step(std::uint16_t buttons) {
         }
         return;
     }
-    // Ablauf eines Feldbilds wie $90983E (scene/field_snes.h): erst die NMI-Übertragung des Vorbilds, dann die
-    // Feldlogik, Nachladen und Abgleich der Warteschlangen.
-    // Konstruktoren setzen genau play_ oder view_. Hier ohne play_.
+    // Sequence of a field frame as $90983E (scene/field_snes.h): first the NMI transfer of the previous frame, then
+    // the field logic, reloading and matching the queues.
+    // The constructors set exactly play_ or view_. Here without play_.
     // NOLINTBEGIN(bugprone-unchecked-optional-access)
     view_->out.nmi();
     view_->field.tick_animation();
@@ -219,7 +219,7 @@ void FieldStage::scroll(std::uint16_t buttons) {
     const int speed = pressed(buttons, Pad::B) ? kFastScrollSpeed : kScrollSpeed;
     const int dx = (pressed(buttons, Pad::Right) ? speed : 0) - (pressed(buttons, Pad::Left) ? speed : 0);
     const int dy = (pressed(buttons, Pad::Down) ? speed : 0) - (pressed(buttons, Pad::Up) ? speed : 0);
-    if (!dx && !dy) return;  // ohne Bewegung bleibt die Lage der Ebenen, wie sie ist (auch die aus dem Abzug)
+    if (!dx && !dy) return;  // without movement the layers stay where they are (also those from the dump)
     Field& field = view_->field;
     field.set_camera(clamp_camera(field.camera_x() + dx, view_->room->width, kSnesWidth),
                      clamp_camera(field.camera_y() + dy, view_->room->height, kSnesHeight));
@@ -227,8 +227,8 @@ void FieldStage::scroll(std::uint16_t buttons) {
 // NOLINTEND(bugprone-unchecked-optional-access)
 
 void FieldStage::compose_view() {
-    // Aus einem Abzug bleibt der Rest des Bildes (Register, BG3, Figuren) wie dort; sonst baut die SNES-Ausgabe das
-    // ganze Bild einer Kartenansicht.
+    // From a dump the rest of the picture (registers, BG3, figures) stays as there; otherwise the SNES output builds
+    // the whole picture of a map view.
     // NOLINTNEXTLINE(bugprone-unchecked-optional-access): without play_ the constructors set view_.
     View& v = *view_;
     if (v.base) {
@@ -252,7 +252,7 @@ std::shared_ptr<const SceneCarry> FieldStage::carry() const {
 
 std::optional<Image> FieldStage::wide_picture(const WideSpec& spec, std::uint8_t hidden_layers) const {
     if (!play_) return std::nullopt;
-    if ((play_->ppu().regs.bgmode & 7) == 7) {  // Flug
+    if ((play_->ppu().regs.bgmode & 7) == 7) {  // flight
         const WideLayout flight = wide_layout_within(spec.width, {spec.width, spec.width});
         return render_wide_flight(play_->ppu(), flight, hidden_layers);
     }
@@ -319,7 +319,7 @@ std::unique_ptr<Scene> FieldStage::clone() const {
 
 SceneInfo FieldStage::info() const {
     SceneInfo i;
-    // NOLINTNEXTLINE(bugprone-unchecked-optional-access): Konstruktoren setzen genau play_ oder view_.
+    // NOLINTNEXTLINE(bugprone-unchecked-optional-access): the constructors set exactly play_ or view_.
     i.map = play_ ? play_->map() : view_->room->index;
     i.has_camera = true;
     i.camera_x = field().camera_x();

@@ -15,10 +15,10 @@ namespace evermore::game {
 namespace {
 
 constexpr std::size_t kNameBuffer = script::kDogName - script::kBoyName;
-constexpr std::uint32_t kDefaultDogName = 0xC50713;  // "The Dog", mit 0 abgeschlossen
-// Fensteroptionen ($0B15 Muster in Bank $C4, $0B17 Rahmenstil), wie der Titel sie setzt (Orakel ab Prüfpunkt 13).
+constexpr std::uint32_t kDefaultDogName = 0xC50713;  // "The Dog", closed with 0
+// Window options ($0B15 pattern in bank $C4, $0B17 frame style) as the title sets them (oracle from checkpoint 13).
 constexpr std::uint16_t kDefaultWindowPattern = 0x1FE4;
-// Die neun Plätze der Alchemie ($0AD2-$0ADA), $FF = leer; mit Nullen stünde dort neunmal die erste Formel.
+// The nine alchemy slots ($0AD2-$0ADA), $FF = empty; with zeros there would be the first formula nine times.
 
 // $808BBD: before the name entry the boy has no name and the dog that of the rom.
 void reset_names(std::vector<std::uint8_t>& memory, Bytes rom) {
@@ -56,22 +56,22 @@ std::shared_ptr<const SceneCarry> carry_from_title(const BootScene& boot, Bytes 
     c->field = boot.carry();
     c->memory = boot.script().mem;
     c->memory.resize(script::kWramSize, 0);
-    // Der Palettenpuffer gehört zum Zustand der Karte (Field), nicht zum Speicher der VM; die nächste Karte lädt nur
-    // die Zeilen ihrer eigenen Palettenfamilien neu (Abzug 20: Zeile 7 noch vom Titel).
+    // The palette buffer belongs to the state of the map (Field), not to the VM memory; the next map reloads only
+    // the rows of its own palette families (dump 20: row 7 still from the title).
     if (const Field* f = boot.title_field()) write_palette_buffer(*f, c->memory);
-    // Was das Original seit dem Einschalten und beim Laden der Titelkarte (Bild 386) im Spielzustand hinterlässt und
-    // die Titelszene, die Startcode und Lader nicht nachbaut, nicht führt: BG3-Versatz, Lage der HUD-Kästen ($8F86E6)
-    // und den Ladezähler ($8EE4D6).
+    // What the original leaves in the game state since power on and when loading the title map (frame 386) and the
+    // title scene, which does not rebuild start code and loader, does not keep: BG3 offset, position of the HUD boxes
+    // ($8F86E6) and the load counter ($8EE4D6).
     write_u16(c->memory, script::kBg3Scroll, script::kBg3ScrollAtBoot);
     init_hud_boxes(c->memory);
     write_u16(c->memory, script::kMainLoads, 1);
     write_u16(c->memory, script::kWindowPatternOption, kDefaultWindowPattern);
     write_u16(c->memory, script::kWindowStyleOption, 0);
     std::fill_n(c->memory.begin() + menu::kFormulaSlots, menu::kFormulaSlotCount, std::uint8_t{0xFF});
-    // Das neue Spiel benennt den Hund beim Verlassen des Titels (Orakel: $7E2234 leer an Prüfpunkt 17, gesetzt an 18);
-    // wer einen Spielstand lädt, bekommt dessen Namen.
+    // The new game names the dog on leaving the title (oracle: $7E2234 empty at checkpoint 17, set at 18); whoever
+    // loads a save gets its names.
     reset_names(c->memory, rom);
-    // Ton: Musiklautstärke und Zähler der Kommandos an den Treiber führt die Titelszene außerhalb der VM (TitleSound).
+    // Sound: the title scene keeps music volume and command counter for the driver outside the VM (TitleSound).
     c->memory[script::kMusicVolume] = boot.sound().volume;
     c->memory[script::kVolumeStep] = boot.sound().fade;
     c->memory[script::kApuCounter] = boot.sound().counter;

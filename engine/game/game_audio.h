@@ -1,19 +1,19 @@
 #pragma once
-// Ton des Ablaufs: der Nachbau des Soundtreibers (audio::Sound) über re::AudioOutput (anvil: DirectSound, sonst SDL2).
+// Sound of the flow: the rebuilt sound driver (audio::Sound) via re::AudioOutput (anvil: DirectSound, else SDL2).
 //
-// Eine Zeitquelle, die Logik (HANDBUCH.md Abschnitt 28): Der Tonchip geht nur mit step() weiter, je Logikschritt um
-// genau eine Taktlänge (audio::steps_master: bei 50 Hz ein PAL-Bild, bei 60 Hz ein Sechzigstel Sekunde), und was die
-// Szene in einem Schritt schickt, gilt ab diesem Schritt. Eigene Bildnummern führt der Ton nicht, er zählt nur die
-// Schritte seit dem letzten reset(). Pause, Menü und Laden machen keinen Schritt und sind deshalb still.
+// One time source, the logic (HANDBUCH.md section 28): the sound chip only advances with step(), per logic step by
+// exactly one tick length (audio::steps_master: one PAL frame at 50 Hz, a sixtieth of a second at 60 Hz), and what
+// the scene sends in a step counts from that step on. The sound keeps no frame numbers of its own, it only counts
+// the steps since the last reset(). Pause, menu and loading make no step and are therefore silent.
 //
-// reset() kennt zwei Stände, beide einmal beim Start vorbereitet und danach nur noch kopiert. Beim Einschalten (Ablauf
-// am Anfang des Logos) lädt der Ton Treiber und Lied 0 im Lauf der ersten Bilder wie das Original (audio/title_sound
-// bis Bild 379, bit-gleich geprüft). Nach einem Sprung mitten hinein ist das schon geschehen (Schnappschuss).
+// reset() knows two states, both prepared once at start and then only copied. At power on (flow at the start of
+// the logo) the sound loads driver and song 0 during the first frames like the original (audio/title_sound up to
+// frame 379, checked bit-exact). After a jump into the middle this has already happened (snapshot).
 //
-// Threads: Alle Methoden ruft der Logik-Thread; nur er fasst den Tonchip an. Der Ausgabethread liest ausschließlich
-// aus dem begrenzten Puffer (audio/sample_buffer.h, selbst gesperrt).
+// Threads: all methods are called by the logic thread; only it touches the sound chip. The output thread reads
+// only from the bounded buffer (audio/sample_buffer.h, locks itself).
 //
-// Im Hintergrundmodus (und damit in allen Tests) bleibt alles stumm: kein Gerät, keine Tondaten.
+// In background mode (and so in all tests) everything stays silent: no device, no sound data.
 #include <cstdint>
 #include <memory>
 #include <optional>
@@ -28,7 +28,7 @@
 
 namespace evermore::game {
 
-// Stereo-Samples je Sekunde bei hz Logikschritten (SampleBuffer, Ausgabegerät, Aufnahme).
+// Stereo samples per second at hz logic steps (SampleBuffer, output device, recording).
 int output_rate(int hz);
 
 // The settings of the output device: silent in background mode.
@@ -36,17 +36,17 @@ re::AudioOutputOptions output_options();
 
 class GameAudio final : public SoundSink {
 public:
-    // Holt die Tondaten einmal aus der ROM (audio::extract_songs); danach liest der Ton die ROM nicht mehr.
-    // device = false (Tests): Ton ohne Ausgabegerät, auch im Hintergrundmodus, abzuholen über samples().
-    // logic_hz: Logikschritte je Sekunde, wie der Ablauf sie rechnet (-hz).
-    // demanded: den Tonchip auch im Hintergrundmodus vorbereiten (-showcase-sound); das Gerät bleibt dort trotzdem zu.
+    // Takes the sound data from the ROM once (audio::extract_songs); after that the sound no longer reads the ROM.
+    // device = false (tests): sound without an output device, also in background mode, fetched via samples().
+    // logic_hz: logic steps per second, as the flow counts them (-hz).
+    // demanded: prepare the sound chip in background mode too (-showcase-sound); the device stays closed there anyway.
     explicit GameAudio(const std::vector<std::uint8_t>& rom, bool device = true, int logic_hz = kDefaultLogicHz,
                        bool demanded = false);
     ~GameAudio() override = default;
     GameAudio(const GameAudio&) = delete;
     GameAudio& operator=(const GameAudio&) = delete;
 
-    // Neu gebaut steht der Ton wie nach reset(true).
+    // Newly built, the sound is as after reset(true).
     void reset(bool power_on) override;
     void command(const SoundCommand& c) override;
     void song(int song) override;
@@ -71,29 +71,29 @@ public:
     }
 
     bool audible() const { return audible_; }
-    audio::Sound* sound() { return sound_.get(); }  // nullptr: stumm
+    audio::Sound* sound() { return sound_.get(); }  // nullptr: silent
     audio::SampleBuffer& samples() { return buffer_; }
-    // Tonzeit seit reset(): Stereo-Samples, die die Schritte geliefert haben (auch die stummen im Zeitraffer).
+    // Sound time since reset(): stereo samples that the steps have delivered (also the silent ones in time lapse).
     std::uint64_t delivered() const { return delivered_; }
 
 private:
-    // Master-Takt des laufenden Logikschritts: seine Kommandos gehen dann hinaus. Er liegt einen Schritt vor dem
-    // Tonchip, damit sie pünktlich sind wie im Original.
+    // Master clock of the running logic step: its commands then go out. It is one step ahead of the sound chip, so
+    // that they are on time as in the original.
     std::uint64_t now() const;
 
     const int hz_;
-    std::unique_ptr<audio::Sound> power_on_;  // Stand beim Einschalten, wird nie gespielt
-    std::unique_ptr<audio::Sound> loaded_;    // Schnappschuss nach dem Hochladen, wird nie weitergespielt
-    std::unique_ptr<audio::Sound> sound_;     // nullptr: stumm
+    std::unique_ptr<audio::Sound> power_on_;  // state at power on, never played
+    std::unique_ptr<audio::Sound> loaded_;    // snapshot after the upload, never played on
+    std::unique_ptr<audio::Sound> sound_;     // nullptr: silent
     audio::SampleBuffer buffer_;
-    std::vector<std::int16_t> step_samples_;  // Samples eines Schritts auf dem Weg in den Puffer
-    std::uint64_t steps_ = 0;                 // Logikschritte seit reset()
-    int loaded_frame_ = 0;                    // PAL-Bild, bei dem loaded_ steht
-    int start_frame_ = 0;                     // PAL-Bild, ab dem steps_ zählt
-    std::uint64_t delivered_ = 0;             // Stereo-Samples seit reset()
-    bool playing_ = false;                    // ein Lied läuft
+    std::vector<std::int16_t> step_samples_;  // samples of one step on the way into the buffer
+    std::uint64_t steps_ = 0;                 // logic steps since reset()
+    int loaded_frame_ = 0;                    // PAL frame at which loaded_ stands
+    int start_frame_ = 0;                     // PAL frame from which steps_ counts
+    std::uint64_t delivered_ = 0;             // stereo samples since reset()
+    bool playing_ = false;                    // a song is playing
     bool audible_ = false;
-    std::optional<re::AudioOutput> out_;  // zuletzt: wird zuerst zerstört und hält vorher den Ausgabethread an
+    std::optional<re::AudioOutput> out_;  // last: destroyed first, stopping the output thread
 };
 
 }  // namespace evermore::game

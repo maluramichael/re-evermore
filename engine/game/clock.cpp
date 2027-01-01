@@ -48,7 +48,7 @@ int FrameClock::due() {
         next_ += period_;
         ++n;
     }
-    if (t >= next_) next_ = t + period_;  // zu weit hinten: Rückstand verwerfen statt nachzuholen
+    if (t >= next_) next_ = t + period_;  // too far behind: drop the backlog instead of catching up
     return n;
 }
 
@@ -59,8 +59,8 @@ double FrameClock::ms_to_next() const {
 
 #ifdef _WIN32
 TickWaiter::TickWaiter() {
-    // Den hochauflösenden Zeitgeber gibt es erst ab Windows 10 1803 (CreateWaitableTimerExW ab Vista): zur Laufzeit
-    // suchen; sonst der einfache Zeitgeber, der auch unter Windows XP läuft.
+    // The high-resolution timer exists only from Windows 10 1803 (CreateWaitableTimerExW from Vista): look it up at
+    // run time; otherwise the simple timer, which also runs on Windows XP.
     using CreateTimerEx = HANDLE(WINAPI*)(LPSECURITY_ATTRIBUTES, LPCWSTR, DWORD, DWORD);
     constexpr DWORD kHighResolution = 0x2;  // CREATE_WAITABLE_TIMER_HIGH_RESOLUTION
     const auto create_ex =
@@ -76,7 +76,7 @@ TickWaiter::~TickWaiter() {
 void TickWaiter::wait(double ms) {
     if (ms <= 0) return;
     LARGE_INTEGER due;
-    due.QuadPart = -static_cast<long long>(std::ceil(ms * kHundredNsPerMs));  // negativ: relativ, 100 ns
+    due.QuadPart = -static_cast<long long>(std::ceil(ms * kHundredNsPerMs));  // negative: relative, 100 ns
     if (timer_ && SetWaitableTimer(timer_, &due, 0, nullptr, nullptr, FALSE)) {
         MsgWaitForMultipleObjects(1, &timer_, FALSE, INFINITE, QS_ALLINPUT);
     } else {

@@ -1,7 +1,7 @@
 #pragma once
-// Das interne Menü im Fenster (#3769): Tasten, Einstellungen anwenden und speichern, Überlagerung. Der Zustand des
-// Menüs (offen, Platz) gehört dem Spiel (debug::DebugState); hier liegen nur Reiter und Einstellungen
-// (ui/internal_menu, re::menu in common). Eingaben, die das Menü der Plätze nicht meint, bekommt das Spiel gefiltert.
+// The internal menu in the window (#3769): keys, apply and save settings, overlay. The state of the menu (open,
+// slot) belongs to the game (debug::DebugState); here are only tabs and settings (ui/internal_menu, re::menu in
+// common). Inputs the slot menu does not mean, the game gets filtered.
 #include <filesystem>
 #include <functional>
 #include <map>
@@ -21,7 +21,7 @@
 
 namespace evermore::game {
 
-// Anfangswerte der Einstellungen im Menü (die der Start gewählt hat).
+// Initial values of the menu settings (those chosen at start).
 struct MenuStart {
     bool widescreen = false;
     int hud_inset = kHudEdges;
@@ -32,11 +32,11 @@ struct MenuStart {
     std::function<void(const Volumes&)> apply_volumes;  // a changed row of the tab Sound, at once
     bool integer_scale = true, black_borders = false;
     bool developer = false;  // cheats: tabs Cheats and Developer
-    // Das Menü öffnet nie im Hintergrundmodus (HANDBUCH.md Abschnitte 18 und 30); nur Tests heben das auf.
+    // The menu never opens in background mode (HANDBUCH.md sections 18 and 30); only tests lift that.
     bool allow_in_background = false;
     int menu_key = debug::kDefaultMenuKey;
-    std::filesystem::path exe_dir;  // evermore.ini und launcher.ini
-    // Gefundene Sprachfassungen (gehören der Sitzung); die gewählte steht in text_language().
+    std::filesystem::path exe_dir;  // evermore.ini and launcher.ini
+    // Found language versions (they belong to the session); the chosen one is in text_language().
     evermore::span<const TextLanguage> languages;
 };
 
@@ -44,16 +44,16 @@ class MenuUi {
 public:
     MenuUi(Game& game, Window& window, const MenuStart& start);
 
-    // Vor Game::update: Tasten des Menüs auswerten (Reiter, Einstellungen), nur beim Drücken.
+    // Before Game::update: evaluate the keys of the menu (tabs, settings), only on press.
     void update(const debug::KeyDown& keys);
-    // Tasten für das Spiel: auf einem Reiter der Einstellungen sind Pfeile, Enter und Ziffern Sache des Menüs.
+    // Keys for the game: on a settings tab arrows, Enter and digits belong to the menu.
     debug::KeyDown filter(const debug::KeyDown& keys) const;
-    // Breitbild-Wunsch des Fensters aus den Einstellungen.
+    // The window's widescreen wish from the settings.
     WideSpec wide_spec() const;
     int spell_target_width() const { return wide_spell_targets_ ? wide_spec().width : 0; }
-    // Überlagerung für Window::present, nullptr solange das Menü zu ist.
+    // Overlay for Window::present, nullptr while the menu is closed.
     const Image* overlay();
-    // Reiter, der gerade offen ist (0: Spielstände).
+    // Tab that is currently open (0: saves).
     int current_tab() const { return menu_.tab(); }
     const ui::InternalMenu& internal() const { return menu_; }
 
@@ -75,7 +75,7 @@ private:
 
     Game& game_;
     Window& window_;
-    std::vector<const char*> language_names_;  // vor menu_: das Menü zeigt darauf
+    std::vector<const char*> language_names_;  // before menu_: the menu points to it
     ui::InternalMenu menu_;
     MenuStart start_;
     bool wide_ = false, wide_spell_targets_ = false;
@@ -84,11 +84,11 @@ private:
     Image overlay_;
     Image preview_;  // the map chosen on the tab Cheats
     int preview_map_ = -1;
-    std::string overlay_state_;  // wovon overlay_ gezeichnet ist; gleich: nicht neu zeichnen
+    std::string overlay_state_;  // what overlay_ is drawn from; equal: do not redraw
     std::string paint_state(Size client, int unit) const;
     std::array<bool, 256> prev_{};
     bool was_open_ = false;
-    int swallow_vk_ = 0;  // eben belegte Taste: für das Spiel unten, bis sie losgelassen ist
+    int swallow_vk_ = 0;  // key just bound: down for the game until released
 };
 
 }  // namespace evermore::game

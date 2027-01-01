@@ -1,7 +1,6 @@
 #pragma once
-// Alle Daten, die die Szenen des Ablaufs brauchen, einmal aus der ROM gelesen. Die Szenen halten Referenzen darauf
-// (auch ihre Kopien in Schnappschüssen), deshalb ist GameData weder kopier- noch verschiebbar und lebt länger als
-// jeder Ablauf, der sie benutzt.
+// All data the scenes of the flow need, read from the ROM once. The scenes hold references to it (also their
+// copies in snapshots), so GameData can be neither copied nor moved and outlives every flow that uses it.
 #include <cstdint>
 #include <map>
 #include <memory>
@@ -19,7 +18,7 @@
 
 namespace evermore::game {
 
-// Erste Karte des Vorspanns (Podunk), Ziel des Ablaufs nach der Namenseingabe; GameData lädt sie immer.
+// First map of the intro (Podunk), destination of the flow after the name entry; GameData always loads it.
 constexpr int kPrologueMap = 49;
 
 class GameData {
@@ -41,7 +40,7 @@ public:
         Sram* previous_;
     };
 
-    // rom: kopflose Europa-ROM. Wirft an der Extraktionsgrenze bei kaputten Daten.
+    // rom: headerless Europe ROM. Throws at the extraction boundary for broken data.
     GameData(std::vector<std::uint8_t> rom, const Sram& sram);
     GameData(const GameData&) = delete;
     GameData& operator=(const GameData&) = delete;
@@ -55,8 +54,8 @@ public:
     const menu::RingRom& ring_tables() const { return ring_; }
     const FlightData& flight() const { return flight_; }
     const Sram& sram() const { return sram_; }
-    // Was das Speichermenü sieht und schreibt; am Anfang wie sram(). Titel und Lademenü lesen weiter sram(): so bleibt
-    // das Nachspielen vom Einschalten an auch nach dem Speichern gleich.
+    // What the save menu sees and writes; at the start like sram(). Title and load menu keep reading sram(): so the
+    // replay from power on stays the same even after saving.
     const Sram& card() const { return replay_card_ ? *replay_card_ : card_; }
     void keep_save(const Sram& ram) const {
         if (replay_card_) {
@@ -67,13 +66,13 @@ public:
         ++saves_;
     }
     int saves() const { return saves_; }
-    // Mindestens ein gültiger Spielstand: START im Titel führt dann ins Lademenü statt in die Namenseingabe.
+    // At least one valid save: START on the title then leads to the load menu instead of the name entry.
     bool any_save() const;
 
-    // Karte lesen (vor dem Spieltakt: read_room wirft bei kaputten Daten). Mehrfach aufrufbar.
+    // Read the map (before the game tick: read_room throws for broken data). Can be called repeatedly.
     void load_room(int map);
-    // Die Karte, beim ersten Mal gelesen (auch beim Kartenwechsel eines Skripts, deshalb ohne Ausnahme); nullptr, wenn
-    // es sie nicht gibt oder ihre Daten kaputt sind.
+    // The map, read the first time (also on a map change of a script, hence without exception); nullptr if it does
+    // not exist or its data is broken.
     const Room* room(int map) const;
 
 private:
@@ -89,7 +88,7 @@ private:
     HudAssets hud_;
     menu::RingRom ring_;
     FlightData flight_;
-    mutable std::map<int, std::unique_ptr<Room>> rooms_;  // Zwischenspeicher, leerer Eintrag: nicht lesbar
+    mutable std::map<int, std::unique_ptr<Room>> rooms_;  // cache, empty entry: not readable
 };
 
 }  // namespace evermore::game

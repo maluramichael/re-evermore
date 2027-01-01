@@ -14,13 +14,13 @@
 namespace evermore::game {
 namespace {
 
-// Das erste schwarze Bild der Namenseingabe ist schon die Zwangsaustastung des Laders von Karte 49: im Orakel
-// Helligkeit 1 in Bild 2618, Karte 49 ($0ADB) und $8F ab 2619 (trace.csv). Die Namenseingabe ist ein Bild nach ihrem
-// ersten schwarzen fertig (NameEntryState::step_brightness). Der erste Durchlauf des Vorspanns zählt vom Laden an.
+// The first black frame of the name entry is already the forced blank of the loader of map 49: in the oracle
+// brightness 1 in frame 2618, map 49 ($0ADB) and $8F from 2619 (trace.csv). The name entry is done one frame
+// after its first black one (NameEntryState::step_brightness). The first pass of the intro counts from loading.
 constexpr int kLoaderBeforeNameEnd = 1;
 
-// Spielzustand für die Skript-VM: die Übergabe von Titel und Namenseingabe, ohne sie (Einstieg ohne Titel) der Ersatz
-// des Vorspanns.
+// Game state for the script VM: the handover of title and name entry, without it (entry without title) the
+// intro's substitute.
 std::vector<std::uint8_t> start_memory(const GameData& data, const SceneCarry* carry) {
     if (carry && !carry->memory.empty()) return carry->memory;
     return IntroScene::start_memory(data.any_save());
@@ -40,8 +40,8 @@ IntroStage::IntroStage(const GameData& data, int first_frame, int inherited_song
           data.rom(), [&data](int map) { return data.room(map); }, start_memory(data, carry_.get()), before_,
           first_frame - (slot_ ? 0 : kLoaderBeforeNameEnd), carry_ ? &carry_->field : nullptr,
           slot_ ? &*slot_ : nullptr)) {
-    // Die Bilder des Laders, die die Namenseingabe schon gezeigt hat (schwarz), holt der Vorspann ohne Anzeige nach:
-    // höchstens kLoaderBeforeNameEnd + 1 Schritte (die Szene steht nach dem Bau beim Bild vor dem Laden).
+    // The intro catches up without display on the frames of the loader that the name entry has already shown (black):
+    // at most kLoaderBeforeNameEnd + 1 steps (after construction the scene is at the frame before loading).
     for (int i = 0; i <= kLoaderBeforeNameEnd && scene_->frame() < first_frame; ++i) advance(0);
 }
 
@@ -52,7 +52,7 @@ void IntroStage::advance(std::uint16_t buttons) {
 }
 
 void IntroStage::step(std::uint16_t buttons) {
-    // Ton geht über song() an den Ablauf.
+    // Sound goes to the flow via song().
     advance(buttons);
     inputs_.push_back(buttons);
     if (const std::string& e = scene_->script().error; !e.empty() && !logged_)
@@ -78,15 +78,15 @@ SceneReport IntroStage::report() const {
 
 std::shared_ptr<const SceneCarry> IntroStage::carry() const {
     if (scene_->leaving()) return carry_from_demo(*scene_, data_.rom());
-    // Nur am regulären Ende: wo der Nachbau abbricht, ist der Stand nicht der des Originals (Rückfall im Ablauf).
+    // Only at the regular end: where the rebuild breaks off, the state is not the original's (fallback in the flow).
     if (!scene_->done()) return nullptr;
     auto c = std::make_shared<SceneCarry>();
     c->field = scene_->field_snes().carry();
     c->map.emplace(scene_->handover());
     c->memory = scene_->script().mem;
     if (slot_ && slot_->position) scene_->restore_saved_position(c->memory, *slot_->position);
-    // Den Palettenpuffer führt die Karte (Field::palette); im Speicher der VM steht er nur bis zum letzten
-    // Kartenwechsel.
+    // The map keeps the palette buffer (Field::palette); in the VM memory it is only there up to the last map
+    // change.
     write_palette_buffer(scene_->field(), c->memory);
     return c;
 }
@@ -102,7 +102,7 @@ SceneInfo IntroStage::info() const {
 
 int IntroStage::song() const {
     if (scene_->leaving() && scene_->leaving()->silent()) return 0;
-    // Bis das erste Lied des Vorspanns lädt (Bild 2647), läuft das der Namenseingabe weiter.
+    // Until the first song of the intro loads (frame 2647), that of the name entry runs on.
     return scene_->song() ? scene_->song() : inherited_song_;
 }
 

@@ -19,8 +19,8 @@ namespace {
 constexpr std::pair<std::string_view, int> kOldKeyNames[] = {{"plus", VK_OEM_PLUS}, {"minus", VK_OEM_MINUS}};
 
 constexpr int kFirstPadBit = 4;                    // Pad::R = 0x0010
-constexpr int kMaxScriptFrame = 1 << 24;           // gut 93 Stunden mit 50 Hz
-constexpr std::size_t kMaxKeyListBytes = 1 << 20;  // gut 90000 Einträge, mehr ist keine Tastenliste
+constexpr int kMaxScriptFrame = 1 << 24;           // a good 93 hours at 50 Hz
+constexpr std::size_t kMaxKeyListBytes = 1 << 20;  // a good 90000 entries, more is not a key list
 constexpr std::string_view kUtf8Bom = "\xEF\xBB\xBF";
 
 std::string lower(std::string_view s) {
@@ -35,7 +35,7 @@ std::string_view trim(std::string_view s) {
     return s;
 }
 
-// Nummer des untersten gesetzten Bits (std::countr_zero ist C++20).
+// Number of the lowest set bit (std::countr_zero is C++20).
 int bit_index(unsigned v) {
     int n = 0;
     while (n < 32 && !(v >> n & 1U)) ++n;
@@ -170,7 +170,7 @@ KeyMap load_key_map(const std::wstring& ini, std::vector<std::string>& errors) {
 }
 
 std::optional<std::string> read_key_list(const std::filesystem::path& file, std::string& error) {
-    // Größe vor dem Lesen: eine falsch gewählte Datei (Film, Abbild) wird gar nicht erst in den Speicher geholt.
+    // Size before reading: a wrongly chosen file (movie, image) is not even fetched into memory.
     const std::string name = file.u8string();
     const std::uint64_t size = re::file_size(name);  // 0 if missing
     std::string text;
@@ -191,7 +191,7 @@ std::optional<KeyScript> KeyScript::parse(std::string_view text, std::string& er
         const auto frame = f.size() >= 2 ? parse_int(f[0]) : std::nullopt;
         const int vk = f.size() >= 2 ? key_code(f[1]) : -1;
         const auto hold = f.size() >= 3 ? parse_int(f[2]) : std::optional<int>(1);
-        // Bildnummer und Dauer begrenzt, damit frame + hold nicht überläuft.
+        // Frame number and duration are limited so that frame + hold does not overflow.
         const bool in_range =
             frame && hold && *frame >= 0 && *frame <= kMaxScriptFrame && *hold >= 1 && *hold <= kMaxScriptFrame;
         if (!in_range || vk < 0 || f.size() > 3) {

@@ -22,22 +22,22 @@ namespace evermore::game {
 namespace {
 
 constexpr std::string_view kMagicPrefix = "re-evermore devstate ";
-// Kopfzeilen zwischen Kennung und inputs: start, rom und fünf Angaben, mehr ist kaputt.
+// Header lines between signature and inputs: start, rom and five details, more is broken.
 constexpr int kMaxHeaderLines = 10;
-// Längste erlaubte Zeile im Kopf (Szene, Start, Zeitpunkt) und unter den Läufen ("2000000 ffff").
+// Longest line allowed in the header (scene, start, time) and among the runs ("2000000 ffff").
 constexpr std::size_t kMaxHeaderLineChars = 512;
 constexpr std::size_t kMaxRunLineChars = 32;
-// Der Kopf steht in den ersten 4 KiB (so lang wird er nur mit absurden Szenen- oder Startnamen; dann gilt er beim
-// Programmstart als unlesbar, das Laden liest die ganze Datei).
+// The header is in the first 4 KiB (it only gets that long with absurd scene or start names; then it counts as
+// unreadable at program start, loading reads the whole file).
 constexpr std::size_t kHeaderBytes = 4096;
-// Größte Platzdatei: Kopf plus kMaxDevStateInputs Läufe zu höchstens 13 Zeichen ("2000000 ffff\n"), aufgerundet.
+// Largest slot file: header plus kMaxDevStateInputs runs of at most 13 characters ("2000000 ffff\n"), rounded up.
 constexpr std::uintmax_t kMaxFileBytes = 32u << 20;
 
 std::filesystem::path local_appdata() {
 #ifdef _WIN32
     std::wstring v = environment_variable(L"LOCALAPPDATA");
     if (v.empty()) {
-        // Windows XP kennt die Variable nicht: Ordner über die Shell erfragen.
+        // Windows XP does not know the variable: ask the shell for the folder.
         wchar_t buf[MAX_PATH] = {};
         if (SUCCEEDED(SHGetFolderPathW(nullptr, CSIDL_LOCAL_APPDATA, nullptr, SHGFP_TYPE_CURRENT, buf))) v = buf;
     }
@@ -73,7 +73,7 @@ bool takes_files(const std::filesystem::path& dir) {
     return true;
 }
 
-// Höchstens max Bytes vom Anfang der Datei; mit whole muss die ganze Datei hineinpassen.
+// At most max bytes from the start of the file; with whole the whole file must fit.
 bool read_bytes(const std::filesystem::path& file, std::size_t max, bool whole, std::string& out) {
     const std::uint64_t size = re::file_size(file.u8string());  // 0 if missing
     if (whole && size > max) return false;
@@ -84,7 +84,7 @@ bool read_bytes(const std::filesystem::path& file, std::size_t max, bool whole, 
     return in.gcount() == static_cast<std::streamsize>(out.size());
 }
 
-// Nächste Zeile ohne '\n'; false am Ende oder wenn die Zeile länger als max_chars ist.
+// Next line without '\n'; false at the end or if the line is longer than max_chars.
 bool next_line(std::string_view& rest, std::string_view& line, std::size_t max_chars) {
     if (rest.empty()) return false;
     const std::size_t end = rest.find('\n');
@@ -95,7 +95,7 @@ bool next_line(std::string_view& rest, std::string_view& line, std::size_t max_c
     return true;
 }
 
-// Zahl, die den ganzen Text verbraucht (kein Vorzeichen bei unsigned, kein Überlauf).
+// Number that consumes the whole text (no sign for unsigned, no overflow).
 template <class T>
 bool parse_number(std::string_view s, T& v, int base = 10) {
     T out{};
@@ -105,7 +105,7 @@ bool parse_number(std::string_view s, T& v, int base = 10) {
     return true;
 }
 
-// Eine Angabe ab Version 2; false bei unbekanntem Schlüssel oder falscher Zahl.
+// A detail from version 2 on; false for an unknown key or a wrong number.
 bool apply_meta(std::string_view key, std::string_view value, DevState& s) {
     DevStateMeta& m = s.meta;
     if (key == "rom" && s.version >= 3) {
@@ -127,7 +127,7 @@ bool apply_meta(std::string_view key, std::string_view value, DevState& s) {
     return false;
 }
 
-// Kennung der Version (1 bis kDevStateVersion), 0 wenn keine.
+// Signature of the version (1 to kDevStateVersion), 0 if none.
 int parse_magic(std::string_view line) {
     int v = 0;
     if (line.substr(0, kMagicPrefix.size()) != kMagicPrefix) return 0;
@@ -135,7 +135,7 @@ int parse_magic(std::string_view line) {
     return v;
 }
 
-// Kennung und Kopf bis einschließlich der Zeile inputs; rest steht danach auf den Läufen.
+// Signature and header up to and including the inputs line; rest then points at the runs.
 bool read_header(std::string_view& rest, DevState& out) {
     std::string_view line;
     DevState s;
@@ -163,8 +163,8 @@ bool read_header(std::string_view& rest, DevState& out) {
     return false;
 }
 
-// Ein Lauf "<anzahl> <bits hex>"; zusammen höchstens ticks Eingaben. Begrenzt: jede gültige Zeile bringt mindestens
-// eine Eingabe, also höchstens ticks Zeilen (lines zählt mit).
+// One run "<count> <bits hex>"; together at most ticks inputs. Bounded: every valid line brings at least one
+// input, so at most ticks lines (lines counts them).
 bool read_run(std::string_view& rest, std::size_t ticks, std::size_t& lines, std::vector<std::uint16_t>& out) {
     std::string_view line;
     if (lines >= ticks || !next_line(rest, line, kMaxRunLineChars)) return false;
@@ -189,8 +189,8 @@ std::filesystem::path player_slot_dir(const std::filesystem::path& exe_dir, cons
 std::filesystem::path devstate_dir(const std::filesystem::path& exe_dir) {
     std::error_code ec;
     for (std::filesystem::path p = exe_dir; !p.empty(); p = p.parent_path()) {
-        // Nur ein Arbeitsbaum des Repos (.git ist im Hauptbaum ein Ordner, in Worktrees eine Datei): das
-        // Benutzerprofil hat oft selbst ein .local (z. B. ~/.local/bin von uv), dort gehören die Plätze nicht hin.
+        // Only a work tree of the repo (.git is a folder in the main tree, a file in worktrees): the user profile often
+        // has its own .local (e.g. ~/.local/bin of uv), the slots do not belong there.
         if (std::filesystem::is_directory(p / ".local", ec) && std::filesystem::exists(p / ".git", ec))
             return p / ".local" / "devstates";
         if (p == p.parent_path()) break;
@@ -207,8 +207,8 @@ std::filesystem::path devstate_preview_file(const std::filesystem::path& dir, in
 }
 
 bool save_devstate(const std::filesystem::path& file, const DevState& s) {
-    if (s.inputs.size() > kMaxDevStateInputs) return false;  // ließe sich nicht wieder laden
-    // Erst vollständig in eine Nachbardatei, dann umbenennen: ein Abbruch lässt den alten Platz stehen.
+    if (s.inputs.size() > kMaxDevStateInputs) return false;  // could not be loaded again
+    // First completely into a neighbor file, then rename: an abort leaves the old slot in place.
     std::error_code ec;
     std::filesystem::create_directories(file.parent_path(), ec);
     std::filesystem::path temp = file;
@@ -227,7 +227,7 @@ bool save_devstate(const std::filesystem::path& file, const DevState& s) {
             return false;
         }
     }
-    std::filesystem::rename(temp, file, ec);  // ersetzt eine vorhandene Datei (MoveFileExW)
+    std::filesystem::rename(temp, file, ec);  // replaces an existing file (MoveFileExW)
     if (!ec) return true;
     std::filesystem::remove(temp, ec);
     return false;
@@ -255,7 +255,7 @@ bool DevStateReader::open(const std::filesystem::path& file) {
 
 DevStateReader::Status DevStateReader::advance(const std::function<bool()>& stop) {
     if (status_ != Status::Reading) return status_;
-    // Begrenzt durch die Bytes: jede Zeile verbraucht mindestens eins.
+    // Bounded by the bytes: every line consumes at least one.
     while (!rest_.empty()) {
         if (!read_run(rest_, state_.ticks, lines_, state_.inputs)) return status_ = Status::Broken;
         if (!rest_.empty() && stop && stop()) return status_;
@@ -277,8 +277,8 @@ bool load_devstate(const std::filesystem::path& file, DevState& out) {
 }
 
 bool remove_devstate(const std::filesystem::path& dir, int slot) {
-    // Erst die Platzdatei: bleibt sie stehen (geöffnet), bleibt auch ihr Vorschaubild. Fehlt eine Datei, ist das kein
-    // Fehler (remove gibt dann false ohne ec).
+    // First the slot file: if it stays (open), its preview picture stays too. A missing file is not an error (remove
+    // then returns false without ec).
     for (const auto& f : {devstate_file(dir, slot), devstate_preview_file(dir, slot)}) {
         std::error_code ec;
         std::filesystem::remove(f, ec);

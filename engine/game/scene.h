@@ -1,10 +1,10 @@
 #pragma once
-// Szenen-Schnittstelle des Ablaufs (engine/game/flow.h): jede Szene geht mit den Tasten eines Bildes einen Schritt
-// weiter, liefert ihren PpuState, Namen und Debug-Angaben und kann sich für Schnappschüsse kopieren.
+// Scene interface of the flow (engine/game/flow.h): every scene goes one step on with the buttons of one frame,
+// delivers its PpuState, name and debug details, and can copy itself for snapshots.
 //
-// Die Szenen aus engine/scene halten Referenzen auf ihre Daten (GameData) und sind deshalb höchstens kopierbar, aber
-// nicht zuweisbar: ein Schnappschuss ist clone() (eine Kopie oder, wo die Szene nicht kopierbar ist, das Nachspielen
-// ihrer Eingaben), ein Laden ersetzt den Zeiger, nie eine Zuweisung.
+// The scenes from engine/scene hold references to their data (GameData) and are therefore at most copyable, not
+// assignable: a snapshot is clone() (a copy or, where the scene cannot be copied, the replay of its inputs), a
+// load replaces the pointer, never an assignment.
 #include <cstdint>
 #include <memory>
 #include <optional>
@@ -23,39 +23,38 @@ namespace evermore::game {
 
 enum class SceneKind : std::uint8_t { Boot, NameEntry, LoadSelect, Intro, Demo, Field };
 
-// Wohin der Ablauf nach dieser Szene geht. Title und Retry kommen aus dem Game Over: Neustart mit Logo und Titel,
-// bzw. Namenseingabe und neues Spiel, das gleich wieder im Dschungel beginnt (scene/game_over.h). Demo: the title was
-// left without START; the demo ends with Title.
+// Where the flow goes after this scene. Title and Retry come from the game over: restart with logo and title, or
+// name entry and a new game that starts in the jungle again (scene/game_over.h). Demo: the title was left without
+// START; the demo ends with Title.
 enum class SceneExit : std::uint8_t { None, NameEntry, LoadSelect, Field, Title, Retry, Demo };
 
 struct SceneInfo {
-    int map = -1;   // Karte ($0ADB), -1 ohne Karte
-    int slot = -1;  // gewählter Spielstand nach "Yes" in der Ladefrage, sonst -1
+    int map = -1;   // map ($0ADB), -1 without a map
+    int slot = -1;  // chosen save slot after "Yes" in the load question, otherwise -1
     bool has_camera = false;
     int camera_x = 0, camera_y = 0;
 };
 
-// Was eine Szene der nächsten hinterlässt, außer ihrem Bild (ppu(): VRAM, CGRAM, OAM, Register): Beim Szenenwechsel
-// räumt das Original nichts auf, die nächste Szene baut auf den Resten auf und überschreibt nur, was sie selbst
-// schreibt. SNES-Ausgabe und Spielzustand bleiben getrennt (docs/conventions.md).
+// What a scene leaves to the next one besides its picture (ppu(): VRAM, CGRAM, OAM, registers): on a scene
+// change the original cleans nothing up, the next scene builds on the leftovers and overwrites only what it
+// writes itself. SNES output and game state stay separate (docs/conventions.md).
 struct SceneCarry {
-    // SNES-Ausgabe der letzten Karte: Bank $7F (Raster, Stempel, LZSS-Ring) und Streaming-Puffer (FieldSnes::carry).
+    // SNES output of the last map: bank $7F (grid, stamps, LZSS ring) and streaming buffer (FieldSnes::carry).
     FieldCarry field;
-    // Spielzustand, wie die Skript-VM ihn führt (ihr Speicher, 128 KiB mit $7E0000 bei 0): Variablen, Flags, Kamera,
-    // Slots, Figurenblöcke, Palettenpuffer, Ton, Namen. Was dort in Bank $7F steht, gilt nicht; die nächste Szene nimmt
-    // Bank $7F und Puffer aus field.
+    // Game state as the script VM keeps it (its memory, 128 KiB with $7E0000 at 0): variables, flags, camera,
+    // slots, figure blocks, palette buffer, sound, names. What is in bank $7F there does not count; the next scene
+    // takes bank $7F and buffer from field.
     std::vector<std::uint8_t> memory;
-    // Karte am Ende eines Skripts (Vorspann): Zustand, SNES-Ausgabe und Textanzeige, wie sie stehen
-    // (scene/script_map.h); die Kartenszene macht damit weiter, statt alles aus dem Speicher neu aufzubauen. Leer bei
-    // Titel und Namenseingabe.
+    // Map at the end of a script (intro): state, SNES output and text display as they stand (scene/script_map.h);
+    // the map scene goes on with it instead of rebuilding everything from memory. Empty for title and name entry.
     std::optional<MapHandover> map;
 };
 
-// Kommando an den Soundtreiber, das eine Szene in Bild frame schickt (Klänge, Lautstärke); Lieder laufen über song().
+// Command to the sound driver that a scene sends in frame frame (sounds, volume); songs go through song().
 using evermore::SoundCommand;
 
-// Wo der Nachbau an eine Grenze gestoßen ist, für Autopilot und Tests: Halt der Skript-VM (ab da läuft kein
-// Skript mehr), Zweige ohne Nachbau (je einmal) und wie oft god mode den Tod verhindert hat.
+// Where the rebuild has hit a limit, for autopilot and tests: stop of the script VM (from then on no script
+// runs), branches without rebuild (once each) and how often god mode prevented death.
 struct SceneReport {
     std::string halt;
     std::vector<std::string> gaps;
@@ -69,28 +68,28 @@ public:
 
     virtual SceneKind kind() const = 0;
     virtual const char* name() const = 0;
-    // Bild F wie im Orakel (ppu.frameCount am Bildanfang, PAL).
+    // Frame F as in the oracle (ppu.frameCount at the start of the frame, PAL).
     virtual int frame() const = 0;
-    // Bild, in dem die nächste Szene aufbaut, wenn exit() sie verlangt (meist dieses).
+    // Frame in which the next scene builds up when exit() asks for it (mostly this one).
     virtual int next_first_frame() const { return frame(); }
-    // Ein Bild weiter; buttons: Pad-Bits (scene/pad.h), die im laufenden Bild abgefragt wurden.
+    // One frame on; buttons: pad bits (scene/pad.h) that were polled in the running frame.
     virtual void step(std::uint16_t buttons) = 0;
     virtual const PpuState& ppu() const = 0;
-    // Breitbild (#3726): das Bild mit mehr Karte neben dem Sichtfeld, spec.width Kartenpixel breit; nullopt, wo die
-    // Szene es nicht kann (alles außer einem gewöhnlichen Kartenbild: dort bleibt es bei 256x224 mit Rand).
+    // Widescreen (#3726): the picture with more map beside the view, spec.width map pixels wide; nullopt where the
+    // scene cannot (everything but an ordinary map picture: there it stays 256x224 with a border).
     virtual std::optional<Image> wide_picture(const WideSpec& spec, std::uint8_t hidden_layers) const {
         (void)spec;
         (void)hidden_layers;
         return std::nullopt;
     }
     virtual SceneInfo info() const = 0;
-    // Lied, das in diesem Bild läuft (0 = still). Aus dem Szenenzustand berechnet, damit ein geladener
-    // Schnappschuss das passende Lied hat.
+    // Song running in this frame (0 = silent). Computed from the scene state, so that a loaded snapshot has the
+    // matching song.
     virtual int song() const = 0;
-    // Alle Kommandos an den Soundtreiber seit Beginn der Szene, in Reihenfolge (der Ablauf schickt die neuen weiter).
+    // All commands to the sound driver since the start of the scene, in order (the flow sends on the new ones).
     virtual evermore::span<const SoundCommand> sounds() const { return {}; }
     virtual SceneExit exit() const = 0;
-    // Übergabe an die nächste Szene, wenn exit() sie verlangt; nullptr: nichts (Einschaltzustand).
+    // Handover to the next scene when exit() asks for it; nullptr: nothing (power-on state).
     virtual std::shared_ptr<const SceneCarry> carry() const { return nullptr; }
     virtual std::unique_ptr<Scene> clone() const = 0;
     virtual SceneReport report() const { return {}; }

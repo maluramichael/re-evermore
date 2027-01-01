@@ -10,21 +10,21 @@
 namespace evermore::game {
 namespace {
 
-// Bis hierher reicht das Einschalten: Treiber und Lied 0 sind geladen (Einsprung 3 im Bild 377), Lied 1 folgt erst
-// mit Bild 422. Nach dem Einsprung richtet sich der Treiber noch ein (Echopuffer): der Schnappschuss danach liegt
-// deshalb erst bei Bild 386.
+// Power on reaches up to here: driver and song 0 are loaded (entry 3 in frame 377), song 1 only follows with
+// frame 422. After the entry the driver still sets itself up (echo buffer): the snapshot after it is therefore
+// only at frame 386.
 constexpr int kBootDoneFrame = 380;
-// Bild, in dem das Einschalten beginnt (das erste Bild der Logo-Szene).
+// Frame in which power on begins (the first frame of the logo scene).
 constexpr int kPowerOnFrame = 1;
 
-// Letztes PAL-Bild, das beim Taktzählerstand cycle schon begonnen hat.
+// Last PAL frame that has already begun at clock count cycle.
 int frame_at(std::uint64_t cycle) {
     const auto mc = static_cast<std::uint64_t>(static_cast<double>(cycle) / audio::kClockRatio);
     return static_cast<int>((mc - audio::kVblankMaster) / audio::kMasterPerFrame) + 1;
 }
 
-// Puffer zur Ausgabe in Stereo-Samples. Anlaufen erst mit einem Logikschritt und einem Gerätepuffer (gemessen
-// meist bis 20 ms, unter Last bis 40 ms), voll bei gut 100 ms: so viel kann der Ton höchstens hinter dem Bild liegen.
+// Buffer to the output in stereo samples. Start only with one logic step and one device buffer (measured mostly
+// up to 20 ms, under load up to 40 ms), full at a good 100 ms: at most that far the sound can lag the picture.
 constexpr std::size_t kOutputPrime = 1280;
 constexpr std::size_t kOutputCapacity = 3200;
 // How far the device is filled ahead of what is heard, on top of the buffer above. Measured with DirectSound on
@@ -32,13 +32,13 @@ constexpr std::size_t kOutputCapacity = 3200;
 // never.
 constexpr int kDeviceAheadMs = 80;
 
-// Der Tonchip liefert je 64 halbe SPC700-Takte ein Sample.
+// The sound chip delivers one sample every 64 SPC700 half clocks.
 constexpr double kCyclesPerSample = 64;
 
 }  // namespace
 
-// Samples je Sekunde bei hz Logikschritten: so schnell muss das Gerät abholen, damit der Puffer weder leer läuft noch
-// überläuft. Bei 50 Hz etwas unter kSampleRate, weil ein Schritt ein PAL-Bild ist und nicht genau 20 ms.
+// Samples per second at hz logic steps: the device has to fetch this fast so the buffer neither runs empty nor
+// overflows. At 50 Hz slightly below kSampleRate because one step is a PAL frame and not exactly 20 ms.
 int output_rate(int hz) {
     const std::uint64_t second = audio::steps_master(hz, static_cast<std::uint64_t>(hz));
     return static_cast<int>(std::lround(static_cast<double>(second) * audio::kClockRatio / kCyclesPerSample));
@@ -54,7 +54,7 @@ re::AudioOutputOptions output_options() {
 
 GameAudio::GameAudio(const std::vector<std::uint8_t>& rom, bool device, int logic_hz, bool demanded)
     : hz_(logic_hz > 0 ? logic_hz : kDefaultLogicHz), buffer_(kOutputCapacity, device ? kOutputPrime : 0) {
-    if (device && !demanded && background_mode()) return;  // Hintergrundmodus: kein Ton (HANDBUCH.md Abschnitt 18)
+    if (device && !demanded && background_mode()) return;  // background mode: no sound (HANDBUCH.md section 18)
     const audio::SongBank songs = audio::extract_songs(rom);
     power_on_ = std::make_unique<audio::Sound>(songs);
     audio::send_title_frames(*power_on_, 0, kBootDoneFrame - 1);
@@ -93,7 +93,7 @@ void GameAudio::reset(bool power_on) {
 void GameAudio::command(const SoundCommand& c) {
     if (!sound_) return;
     sound_->command(now(), c.cmd, c.p0, c.p1);
-    if (c.cmd == kSoundKeyOffAll) playing_ = false;  // die Szene hat das Lied selbst beendet (Ausblenden)
+    if (c.cmd == kSoundKeyOffAll) playing_ = false;  // the scene ended the song itself (fade out)
 }
 
 void GameAudio::song(int song) {
@@ -105,7 +105,7 @@ void GameAudio::song(int song) {
         sound_->command(now(), kSoundKeyOffAll);
         playing_ = false;
     } else {
-        return;  // schon still (Einschalten, oder die Szene hat alle Stimmen selbst abgeschaltet)
+        return;  // already silent (power on, or the scene switched off all voices itself)
     }
     log_line("Ton: Lied " + std::to_string(song));
 }
@@ -125,7 +125,7 @@ void GameAudio::step(bool hushed) {
     if (!sound_) return;
     const std::uint64_t until = audio::apu_cycle(now());
     sound_->run_until(until);
-    sound_->take_samples(step_samples_, until);  // nie mehr als bis zur Logikzeit
+    sound_->take_samples(step_samples_, until);  // never more than up to the logic time
     delivered_ += step_samples_.size() / 2;
     if (!hushed) buffer_.push(step_samples_);
     ++steps_;

@@ -12,12 +12,12 @@
 namespace evermore::game {
 namespace {
 
-// So lange ist eine Meldung ohne Einblendung zu sehen, in Sekunden Logik-Takt (gezählt in fälligen Takten, die auch
-// in der Pause und im Menü weiterlaufen).
+// This long a message is visible without the overlay, in seconds of logic ticks (counted in due ticks, which
+// also run on while paused and in the menu).
 constexpr int kMessageSeconds = 2;
-// Anteil des Lesens an der Ladeanzeige in Prozent, der Rest ist das Nachspielen.
+// Share of reading in the loading display in percent, the rest is the replay.
 constexpr int kReadShare = 20;
-// Erstes Bild der Logo-Szene, direkt nach dem Einschalten.
+// First frame of the logo scene, right after power on.
 constexpr int kFirstBootFrame = 1;
 
 // These score cues run against fixed PAL script waits. The script owns the length of each use.
@@ -69,7 +69,7 @@ void Game::update(const debug::KeyDown& keys, int due, const GamepadReader& read
     const debug::DebugActions a = debug_input_.update(seen, debug_);
     fast_ = a.fast;
     if (a.menu_closed) hold_pad_ = true;
-    // Laden und Neustart zeigen genau den geladenen Stand: in diesem Durchlauf kein Logikbild mehr.
+    // Load and restart show exactly the loaded state: no logic frame more in this pass.
     const bool moved = apply(a);
     if (moved) jumped();
     const bool still = moved || debug_.menu || load_;
@@ -80,7 +80,7 @@ bool Game::apply(const debug::DebugActions& a) {
     if (a.save) save_slot();
     if (a.remove) remove_slot();
     bool moved = a.load && load_slot();
-    // Enter im Menü auf einen leeren, kaputten oder fremden Platz: Menü bleibt offen, die Meldung steht im Titel.
+    // Enter in the menu on an empty, broken or foreign slot: menu stays open, the message is in the title.
     if (a.load && a.menu_closed && !moved && !load_) debug_.menu = true;
     if (a.restart && !load_) {
         flow_->restart_scene();
@@ -152,7 +152,7 @@ void Game::skip_film() {
 void Game::jumped() {
     cue_phase_ = -1;
     sync_sounds(true);
-    // Am Anfang des Logos (Start ohne Überspringen, Neustart dort) schaltet der Ton neu ein wie das Original.
+    // At the start of the logo (start without skipping, restart there) the sound powers on anew like the original.
     const Scene& at = flow_->scene();
     if (SoundSink* s = sink()) s->reset(at.kind() == SceneKind::Boot && at.frame() == kFirstBootFrame);
     song_ = -1;
@@ -171,7 +171,7 @@ void Game::run_steps(const debug::KeyDown& keys, int steps, const GamepadReader&
         if (before_step_) before_step_(flow_->scene().frame());
         const SceneKind before = flow_->scene().kind();
         flow_->step(pad(keys, read));
-        // Ein neuer Film beginnt (Namenseingabe -> Vorspann): mit der Einstellung gleich zu Ende spielen. Not the demo:
+        // A new movie begins (name entry -> intro): with the setting play it to the end at once. Not the demo:
         // only who waits on the title gets there, and skipping it would lead back to the title at once.
         const SceneKind now = flow_->scene().kind();
         if (setup_.skip_intro && now != before && now != SceneKind::Demo && flow_->film_running()) {
@@ -206,8 +206,8 @@ bool Game::hold_cue(const SoundSink& sound) {
 std::uint16_t Game::pad(const debug::KeyDown& keys, const GamepadReader& read) {
     std::uint16_t b = setup_.keys.buttons(keys);
     if (read) b |= gamepad_buttons(read());
-    // Enter, S und die Pfeile sind im Menü belegt: was beim Schließen noch unten ist, bekommt das Spiel erst nach dem
-    // Loslassen; neu gedrückte Tasten gehen sofort durch.
+    // Enter, S and the arrows are taken in the menu: what is still down on closing goes to the game only after
+    // release; newly pressed keys go through at once.
     if (hold_pad_) {
         held_pad_ = b;
         hold_pad_ = false;
@@ -220,7 +220,7 @@ void Game::save_slot() {
     const int slot = debug_.slot;
     const Scene& s = flow_->scene();
     const DevStateMeta meta{s.name(), s.info().map, s.frame(), setup_.logic_hz, local_time_text()};
-    // Vorschau ohne ausgeblendete Ebenen und ohne Einblendung: so sah das Spiel aus.
+    // Preview without hidden layers and without overlay: that is how the game looked.
     const bool noclip = flow_->walk_through_walls();
     const bool memory_only = flow_->memory_only() || flow_->god_mode() != setup_.god_mode || noclip;
     Sram card = data_.card();
@@ -264,7 +264,7 @@ bool Game::load_slot() {
         set_message("LOADED " + slot_text(slot));
         return true;
     }
-    // Nicht im Speicher: Datei eines früheren Laufs, nachgespielt ab demselben Start in einem eigenen Ablauf.
+    // Not in memory: file of an earlier run, replayed from the same start in a flow of its own.
     auto reader = std::make_unique<DevStateReader>();
     switch (slots_.open_file(slot, *reader)) {
         case SlotFile::Missing:
@@ -289,7 +289,7 @@ bool Game::load_slot() {
     debug_.menu = false;
     set_message("LOADING " + slot_text(slot));
     return false;
-}  // NOLINT(clang-analyzer-cplusplus.NewDeleteLeaks): unique_ptr besitzt
+}  // NOLINT(clang-analyzer-cplusplus.NewDeleteLeaks): owned by unique_ptr
 
 void Game::continue_load(const debug::KeyDown& keys) {
     const debug::DebugActions a = debug_input_.update(keys, debug_);
@@ -320,8 +320,8 @@ void Game::continue_load(const debug::KeyDown& keys) {
     end_load("LOADED " + slot_text(slot) + " FROM FILE");
 }
 
-// Laden fertig oder abgebrochen: wie nach dem Menü gehen gehaltene Pad-Tasten erst nach dem Loslassen ans Spiel (auch
-// Esc und die beim Laden gedrückten).
+// Loading finished or aborted: as after the menu, held pad buttons go to the game only after release (also Esc
+// and those pressed during loading).
 void Game::end_load(std::string message) {
     load_.reset();
     debug_.loading = false;
@@ -331,7 +331,7 @@ void Game::end_load(std::string message) {
 
 int Game::load_percent() const {
     if (!load_) return 100;
-    // NOLINTNEXTLINE(bugprone-unchecked-optional-access): dieselbe Zeile prüft replay.
+    // NOLINTNEXTLINE(bugprone-unchecked-optional-access): the same line checks replay.
     if (load_->replay) return kReadShare + load_->replay->percent() * (100 - kReadShare) / 100;
     return load_->reader->percent() * kReadShare / 100;
 }
@@ -406,7 +406,7 @@ void SoundForward::sync(const Scene& s, bool jumped, const std::function<void(co
 }
 
 void Game::sync_sounds(bool jumped) {
-    std::function<void(const SoundCommand&)> send;  // leer ohne Ton; die Kommandos zählen trotzdem als geschickt
+    std::function<void(const SoundCommand&)> send;  // empty without sound; the commands still count as sent
     if (SoundSink* s = sink())
         send = [this, s](const SoundCommand& c) {
             // An effect after the change needs the data of the new song: under the old one the driver reads page 0 as

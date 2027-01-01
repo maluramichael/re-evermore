@@ -73,7 +73,7 @@ re::menu::Store start_store(const MenuStart& start, const Game& game, const Wind
     return s;
 }
 
-constexpr bool kLocked = false;  // Argument von Menu::set_enabled: Zeile gesperrt
+constexpr bool kLocked = false;  // argument of Menu::set_enabled: row locked
 
 std::vector<const char*> language_names(evermore::span<const TextLanguage> languages) {
     std::vector<const char*> names = debug::default_languages();
@@ -100,7 +100,7 @@ MenuUi::MenuUi(Game& game, Window& window, const MenuStart& start)
     m.set_developer(start.developer);
     m.set("cheats", start.developer);
     m.set_enabled(re::settings::kWindowSizeId, window_.window_size_allowed());
-    m.set_enabled("renderer", kLocked);  // nur Anzeige: grau, übersprungen, nicht änderbar
+    m.set_enabled("renderer", kLocked);  // display only: gray, skipped, not changeable
     m.set("god_mode", game_.flow().god_mode());
     m.set("max_damage", game_.flow().max_damage());
     m.set("walk_through_walls", game_.flow().walk_through_walls());
@@ -154,7 +154,7 @@ void MenuUi::refresh() {
     for (const auto& action : debug::kPartyCheatRows) m.set_enabled(action.id, party_ready);
 }
 
-// Das Menü wurde im Spiel (F10, Esc) auf- oder zugemacht: Einstellungen neu einlesen bzw. schließen.
+// The menu was opened or closed in the game (F10, Esc): read the settings anew or close.
 void MenuUi::follow_game_menu(bool open) {
     was_open_ = open;
     if (open) {
@@ -171,8 +171,8 @@ void MenuUi::follow_game_menu(bool open) {
     }
 }
 
-// Eine Taste wird für eine Belegung erwartet: Esc bricht ab, die erste andere Taste gilt. The key that ends the
-// wait stays hidden from the game until it is released.
+// A key is awaited for a binding: Esc aborts, the first other key counts. The key that ends the wait stays
+// hidden from the game until it is released.
 void MenuUi::capture_key(const debug::KeyDown& keys) {
     re::menu::Menu& m = menu_.settings();
     if (pressed(keys, VK_ESCAPE)) {
@@ -211,7 +211,7 @@ void MenuUi::update(const debug::KeyDown& keys) {
         show_renderer();
         return capture_key(keys);
     }
-    // Alle Tasten jedes Mal lesen, damit eine beim Öffnen gehaltene Taste nichts auslöst.
+    // Read all keys every time, so that one held when opening triggers nothing.
     const bool tab = pressed(keys, VK_TAB), left = pressed(keys, VK_LEFT), right = pressed(keys, VK_RIGHT),
                up = pressed(keys, VK_UP), down = pressed(keys, VK_DOWN), enter = pressed(keys, VK_RETURN);
     pressed(keys, VK_ESCAPE);  // the game closes the menu on Esc, here only the edge counts for a waiting row
@@ -222,7 +222,7 @@ void MenuUi::update(const debug::KeyDown& keys) {
     type_number(keys);
     const bool shift = keys(VK_SHIFT);
     if (tab) return menu_.step_tab(shift ? -1 : +1);
-    if (menu_.on_saves()) return;  // zwischen den Reitern nur mit Tab
+    if (menu_.on_saves()) return;  // between tabs only with Tab
     if (up) menu_.nav(Nav::Up);
     if (down) menu_.nav(Nav::Down);
     if (left) menu_.nav(Nav::Left);
@@ -230,7 +230,7 @@ void MenuUi::update(const debug::KeyDown& keys) {
     if (enter) menu_.nav(Nav::Activate);
 }
 
-// Zeilen ohne Wert: neu anfangen, Spiel beenden.
+// Rows without a value: start anew, quit the game.
 void MenuUi::act(const char* id) {
     const std::string key = id;
     if (key == "restart") game_.restart_game();
@@ -277,7 +277,7 @@ void MenuUi::apply(const char* id) {
     const std::string key = id;
     if (key == "window") {
         window_.set_mode(static_cast<DisplayMode>(v));
-        m.set(id, static_cast<int>(window_.mode()));  // exklusives Vollbild geht nicht überall: dann bleibt es randlos
+        m.set(id, static_cast<int>(window_.mode()));  // not every machine can do exclusive fullscreen: stays borderless
     } else if (key == "borders") {
         window_.set_border(v == 1 ? BorderMode::Black : BorderMode::Blur);
     } else if (key == "integer_scale") {
@@ -333,8 +333,8 @@ WideSpec MenuUi::wide_spec() const {
     return {wide_ ? window_.wide_width() : 0, hud_inset_, ui_scale_};
 }
 
-// Alles, was ins Menübild eingeht, als Text: nur wenn er sich ändert, wird neu gezeichnet (ein 4K-Bild kostet
-// mehrere Millisekunden und das Menü steht meist still).
+// Everything that goes into the menu picture, as text: it is only redrawn when that changes (a 4K picture costs
+// several milliseconds and the menu mostly stands still).
 std::string MenuUi::paint_state(Size client, int unit) const {
     const debug::SlotMenuView view = game_.menu_view();
     std::string s = std::to_string(client.w) + "x" + std::to_string(client.h) + "/" + std::to_string(unit) + "/" +

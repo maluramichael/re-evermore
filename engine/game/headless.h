@@ -1,7 +1,7 @@
 #pragma once
-// Kopfloses Vorspielen für -shot-at, -shots und -goto: ein Logikbild je Durchlauf, ohne Echtzeit und ohne Bild. Die
-// Tasten des Testkanals gehen an ein eigenes, nie gezeigtes Fenster: derselbe Weg wie sonst (Fensternachrichten), aber
-// ohne echte Tastatur und ohne Fokus, also bei gleichen Eingaben immer derselbe Stand.
+// Headless playing for -shot-at, -shots and -goto: one logic frame per pass, without real time and without
+// picture. The keys of the test channel go to a window of its own that is never shown: the same way as otherwise
+// (window messages), but without a real keyboard and focus, so with equal inputs always the same state.
 #include <optional>
 
 #include "game/game.h"
@@ -10,21 +10,21 @@
 
 namespace evermore::game {
 
-// Höchstens so viele Durchläufe je Ziel, gut 30 Minuten Spiel mit 60 Hz.
+// At most this many passes per target, a good 30 minutes of play at 60 Hz.
 constexpr int kMaxHeadlessSteps = 120000;
 
 class HeadlessRun {
 public:
-    // script: der Testkanal -keys, hier als eigene Kopie. Das Original bleibt unberührt und schickt dem sichtbaren
-    // Fenster beim Weiterspielen alles bis zum erreichten Bild nach, samt der noch gehaltenen Tasten.
+    // script: the test channel -keys, here as its own copy. The original stays untouched and sends the visible
+    // window everything up to the reached frame when play goes on, including the keys still held.
     HeadlessRun(Game& game, const std::optional<KeyScript>& script);
-    ~HeadlessRun();  // nimmt den Testkanal wieder vom Spiel
+    ~HeadlessRun();  // takes the test channel off the game again
     HeadlessRun(const HeadlessRun&) = delete;
     HeadlessRun& operator=(const HeadlessRun&) = delete;
 
-    // Spielt, bis die Szene Bild frame erreicht hat (sofort true, wenn sie schon dort ist). false, wenn frame vor dem
-    // Bild liegt, bei dem dieser Lauf beginnt (nach -load, -goto, -start: das Bild gäbe es nur von einer anderen
-    // Stelle), oder wenn es in kMaxHeadlessSteps Durchläufen nicht kommt.
+    // Plays until the scene has reached frame frame (true at once if it is there already). false if frame lies
+    // before the frame this run begins at (after -load, -goto, -start: that frame only exists from another place),
+    // or if it does not come within kMaxHeadlessSteps passes.
     bool play_to(int frame);
 
 private:

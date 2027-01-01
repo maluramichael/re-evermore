@@ -1,8 +1,8 @@
 #pragma once
-// Die neun Plätze der Entwicklerwerkzeuge (F5/F9, Menü mit Esc oder F10): je Platz ein Schnappschuss im Speicher dieses
-// Laufs und, wenn ein Ordner gesetzt ist, die Platzdatei mit Metadaten und Vorschaubild daneben (game/devstate.h). Beim
-// Programmstart liest DevSlots nur die Köpfe und Vorschaubilder; die Eingaben liest erst das Laden (read_inputs).
-// Zustand der Entwicklerwerkzeuge, nicht des Spiels: nichts davon gelangt in Szenen oder PpuState.
+// The nine slots of the developer tools (F5/F9, menu with Esc or F10): per slot a snapshot in memory of this run
+// and, if a folder is set, the slot file with metadata and preview picture beside it (game/devstate.h). At program
+// start DevSlots reads only the headers and preview pictures; the inputs are read on load (read_inputs).
+// State of the developer tools, not of the game: none of it gets into scenes or PpuState.
 #include <array>
 #include <cstdint>
 #include <filesystem>
@@ -18,13 +18,13 @@
 namespace evermore::game {
 
 struct SlotRecord {
-    std::optional<Snapshot> memory;  // im Speicher dieses Laufs: lädt sofort
-    bool file = false;               // Platzdatei vorhanden (Kopf lesbar)
-    std::string start;               // Start des Ablaufs, zu dem der Platz gehört
-    std::string rom;                 // SHA1 der ROM, mit der gespielt wurde
+    std::optional<Snapshot> memory;  // in memory of this run: loads at once
+    bool file = false;               // slot file present (header readable)
+    std::string start;               // start of the flow the slot belongs to
+    std::string rom;                 // SHA1 of the ROM it was played with
     DevStateMeta meta;
-    std::size_t ticks = 0;  // Logikbilder seit dem Start
-    Image preview;          // halbe Bildgröße; leer: keins
+    std::size_t ticks = 0;  // logic frames since the start
+    Image preview;          // half picture size; empty: none
 
     bool used() const { return memory.has_value() || file; }
 };
@@ -33,33 +33,33 @@ enum class SlotFile : std::uint8_t { Ok, Missing, Broken, OtherStart, OtherRom }
 enum class SlotSave : std::uint8_t { Saved, MemoryOnly, NoFile, TooLong, Unreplayable };
 enum class SlotErase : std::uint8_t { Erased, Empty, Failed };
 
-// Öffnet eine Platzdatei zum Nachspielen und prüft Kopf, ROM und Start (Plätze und -load, game/startup.h); die
-// Eingaben liest reader danach in Portionen (Broken kann dann noch beim Lesen der Läufe kommen).
+// Opens a slot file for replay and checks header, ROM and start (slots and -load, game/startup.h); reader then
+// reads the inputs in portions (Broken can still come while reading the runs).
 SlotFile open_devstate(const std::filesystem::path& file, const std::string& rom, const std::string& start,
                        DevStateReader& reader);
 
 class DevSlots {
 public:
-    // dir leer: Plätze nur im Speicher. start: Start dieses Laufs (boot, room 49, checkpoint ...). rom: SHA1 der
-    // geladenen ROM; Plätze einer anderen ROM sind sichtbar, aber nicht ladbar.
+    // dir empty: slots only in memory. start: start of this run (boot, room 49, checkpoint ...). rom: SHA1 of the
+    // loaded ROM; slots of another ROM are visible but not loadable.
     DevSlots(std::filesystem::path dir, std::string start, std::string rom);
 
     const SlotRecord& at(int slot) const;
     const std::string& start() const { return start_; }
     const std::string& rom() const { return rom_; }
-    // Der Platz passt zu diesem Lauf (gleicher Start, gleiche ROM).
+    // The slot fits this run (same start, same ROM).
     bool loadable(int slot) const;
 
     // With a slot directory, a failed save leaves the previous slot intact in memory and on disk.
     // A run that cannot be replayed can only be saved when there is no slot directory.
     SlotSave save(int slot, Snapshot snap, const DevStateMeta& meta, Image preview);
-    // Löscht Speicher, Datei und Vorschaubild. Failed: die Datei ließ sich nicht löschen, der Platz bleibt belegt.
+    // Deletes memory, file and preview picture. Failed: the file could not be deleted, the slot stays taken.
     SlotErase remove(int slot);
-    // open_devstate für die Datei des Platzes mit ROM und Start dieses Laufs.
+    // open_devstate for the file of the slot with ROM and start of this run.
     SlotFile open_file(int slot, DevStateReader& reader) const;
-    // Dasselbe am Stück.
+    // The same in one go.
     SlotFile read_inputs(int slot, std::vector<std::uint16_t>& inputs) const;
-    // Nach dem Nachspielen: der Stand liegt jetzt auch im Speicher, das nächste Laden ist sofort.
+    // After the replay: the state is now in memory too, the next load is instant.
     void keep(int slot, Snapshot snap);
 
 private:
@@ -72,14 +72,14 @@ private:
     std::array<SlotRecord, debug::kDevSlots> slots_;
 };
 
-// Ortszeit wie in der Platzdatei: "2026-12-06 14:03:12".
+// Local time as in the slot file: "2026-12-06 14:03:12".
 std::string local_time_text();
-// Spielzeit aus Logikbildern und Takt: "0:42", "1:02:03"; "?" ohne Takt.
+// Play time from logic frames and rate: "0:42", "1:02:03"; "?" without a rate.
 std::string play_time_text(std::size_t ticks, int logic_hz);
-// Zeile des Platzes im Menü (höchstens kSlotLabelChars Zeichen): "3 FIELD", "4 EMPTY".
+// Line of the slot in the menu (at most kSlotLabelChars characters): "3 FIELD", "4 EMPTY".
 constexpr std::size_t kSlotLabelChars = 14;
 std::string slot_label(int slot, const SlotRecord& r);
-// Angaben zum gewählten Platz im Menü; start und rom: die dieses Laufs (fremde werden genannt).
+// Details of the chosen slot in the menu; start and rom: those of this run (foreign ones are named).
 std::vector<std::string> slot_details(const SlotRecord& r, const std::string& start, const std::string& rom);
 
 }  // namespace evermore::game

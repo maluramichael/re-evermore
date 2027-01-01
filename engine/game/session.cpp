@@ -24,7 +24,7 @@
 namespace evermore::game {
 namespace {
 
-// Weitere Sprachen aus den ROMs neben der geladenen. Hintergrundläufe haben kein Menü: dort nur auf -lang hin suchen.
+// Further languages from the ROMs beside the loaded one. Background runs have no menu: search only on -lang.
 std::vector<TextLanguage> languages_beside(Bytes base, const std::filesystem::path& rom_file, const std::string& lang) {
     if (rom_file.empty() || (background_mode() && lang.empty())) return {};
     return find_text_languages(base, rom_file.parent_path());
@@ -32,7 +32,7 @@ std::vector<TextLanguage> languages_beside(Bytes base, const std::filesystem::pa
 
 using Seconds = std::chrono::duration<double>;
 
-// Schluss eines kopflosen Laufs (HANDBUCH.md Abschnitt 29): Bild, Spielzeit und echte Dauer.
+// End of a headless run (HANDBUCH.md section 29): frame, play time and real duration.
 void log_headless(const char* what, const Game& game, std::size_t ticks, int logic_hz,
                   std::chrono::steady_clock::time_point begin) {
     const Scene& at = game.flow().scene();
@@ -41,7 +41,7 @@ void log_headless(const char* what, const Game& game, std::size_t ticks, int log
                               Seconds(std::chrono::steady_clock::now() - begin).count()));
 }
 
-// Tastenbelegung: unbeaufsichtigte Läufe lesen die ini nicht (HANDBUCH.md Abschnitt 10).
+// Key mapping: unattended runs do not read the ini (HANDBUCH.md section 10).
 KeyMap key_map(const std::filesystem::path& exe_dir) {
     if (background_mode()) return KeyMap::defaults();
     std::vector<std::string> errors;
@@ -64,20 +64,20 @@ Volumes start_volumes(const SessionOptions& o) {
     return o.volumes.over(stored);
 }
 
-// Alles am Ablauf, was nicht an -goto und -load hängt: Takt, Tasten, Plätze und Ton.
+// Everything of the flow that does not depend on -goto and -load: rate, keys, slots and sound.
 GameSetup game_setup(const SessionOptions& o, const GameData& data, GameAudio& audio) {
     GameSetup setup;
     setup.logic_hz = o.logic_hz;
     setup.god_mode = o.god_mode;
     setup.keys = key_map(o.exe_dir);
     setup.devstate_dir = devstate_dir(o.exe_dir);
-    // Plätze gehören zur ROM: SHA1 der kopflosen Bytes, wie rom/rom_check ihn bildet.
+    // Slots belong to the ROM: SHA1 of the headerless bytes, as rom/rom_check forms it.
     setup.rom = sha1_hex(data.rom().data(), data.rom().size());
     setup.sound = &audio;
     return setup;
 }
 
-// Anfangswerte der Einstellungen im Menü: was der Start gewählt hat; die Menütaste setzt run() aus dem Spiel.
+// Initial values of the menu settings: what the start chose; run() sets the menu key from the game.
 MenuStart menu_start(const SessionOptions& o) {
     MenuStart start;
     start.widescreen = o.wide;
@@ -140,8 +140,8 @@ std::unique_ptr<Session> Session::create(SessionOptions o, std::string& error) {
                 return nullptr;
             }
         }
-        // Ohne -sram bekommt nur ein gewöhnlicher Start die eigene Datei: Testläufe mit vorgegebenen Tasten oder
-        // Sprüngen spielen immer ohne Spielstand.
+        // Without -sram only an ordinary start gets its own file: test runs with given keys or jumps always play
+        // without a save.
         const Sram sram = load_save(o, s->save_file_);
         s->data_ = std::make_unique<GameData>(std::move(o.rom), sram);
         s->languages_ = languages_beside(s->data_->rom(), o.rom_file, o.language);
@@ -152,8 +152,8 @@ std::unique_ptr<Session> Session::create(SessionOptions o, std::string& error) {
         s->audio_ = std::make_unique<GameAudio>(s->data_->rom(), true, o.logic_hz);
         GameSetup setup = game_setup(o, *s->data_, *s->audio_);
         setup.start = std::move(start);
-        // Beim Sprung kein Ton und kein Überspringen: Filme laufen dabei ohnehin ohne Bild, und ein Ziel darin darf
-        // nicht übersprungen werden.
+        // On a jump no sound and no skipping: movies run without picture then anyway, and a target inside must not be
+        // skipped.
         const bool jumps = load.has_value() || o.goto_frame >= 0;
         setup.muted = jumps;
         setup.skip_intro = o.skip_intro && !jumps;
@@ -192,8 +192,7 @@ void Session::prepare_menu(const SessionOptions& o) {
 }
 
 void Session::keep_saves(bool was_loading) {
-    // Das Nachspielen eines Entwicklerplatzes speichert noch einmal, was damals gespeichert wurde: nicht auf die
-    // Platte.
+    // Replaying a developer slot saves once more what was saved back then: not to disk.
     if (was_loading || game_->loading()) {
         written_ = data_->saves();
         return;
@@ -223,7 +222,7 @@ bool Session::jump(const std::optional<LoadSource>& load, int goto_frame, std::s
                 " was not reached (before the starting point or too far), see evermore.log";
         return false;
     }
-    written_ = data_->saves();  // was beim Nachspielen gespeichert wurde, kommt nicht auf die Platte
+    written_ = data_->saves();  // what was saved during replay does not get to disk
     log_headless("Sprung", *game_, game_->flow().ticks(), logic_hz_, begin);
     return true;
 }
@@ -243,7 +242,7 @@ bool Session::shoot(evermore::span<const int> frames, const std::function<bool(i
 }
 
 void Session::run(Window& window, double quit_after, bool gamepad) {
-    // Erst hier: kopflose Läufe (-goto, -shots) spielen immer ein Logikbild je Durchlauf.
+    // Only here: headless runs (-goto, -shots) always play one logic frame per pass.
     game_->set_speed(speed_);
     Game::GamepadReader read;
     if (script_)
@@ -275,7 +274,7 @@ void Session::run(Window& window, double quit_after, bool gamepad) {
             ++presented;
         }
         if (const double span = Seconds(now - window_start).count(); span >= 1.0) {
-            // Vorzeichenbehaftet: nach F8 oder F9 kann der Zähler kleiner sein als zu Beginn des Fensters.
+            // Signed: after F8 or F9 the counter can be smaller than at the start of the window.
             const auto ticks = game_->flow().ticks();
             const auto done = static_cast<long long>(ticks) - static_cast<long long>(ticks_at_window);
             game_->set_rates(presented / span, static_cast<double>(std::max(0LL, done)) / span);

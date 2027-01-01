@@ -91,7 +91,7 @@ SlotErase DevSlots::remove(int slot) {
     SlotRecord& r = rec(slot);
     if (!r.used()) return SlotErase::Empty;
     if (!dir_.empty() && !remove_devstate(dir_, slot)) {
-        // Die Datei steht noch (z. B. von einem anderen Programm geöffnet): der Platz gilt weiter als belegt.
+        // The file is still there (e.g. opened by another program): the slot keeps counting as taken.
         log_slot(slot, "Datei nicht löschbar");
         return SlotErase::Failed;
     }
@@ -166,7 +166,7 @@ std::vector<std::string> slot_details(const SlotRecord& r, const std::string& st
     d.push_back("TIME " + play_time_text(r.ticks, m.logic_hz) + evermore::format(" ({} / {} HZ)", r.ticks, m.logic_hz));
     d.push_back("SAVED " + (m.saved.empty() ? std::string("?") : m.saved));
     d.push_back(where(r));
-    // Höchstens eine Zeile dazu (das Menü zeigt fünf): die ROM zählt vor dem Start.
+    // At most one more line (the menu shows five): the ROM counts before the start.
     if (r.rom != rom)
         d.push_back("OTHER ROM: " + r.rom.substr(0, 8));
     else if (r.start != start)

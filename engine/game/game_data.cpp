@@ -10,7 +10,7 @@
 namespace evermore::game {
 namespace {
 
-// $808B87: ist kein Platz gültig, setzt der Start die Tonart ($306000) auf 1 (Stereo).
+// $808B87: if no slot is valid, the start sets the sound mode ($306000) to 1 (stereo).
 Sram at_start(Sram ram) {
     bool any = false;
     for (int k = 0; k < kSaveSlots; ++k) any = any || ram.slot_valid(k);
@@ -33,7 +33,7 @@ GameData::GameData(std::vector<std::uint8_t> rom, const Sram& sram)
       flight_(read_flight_data(rom_)) {
     load_room(kPrologueMap);
     for (const int map : IntroScene::kMaps) load_room(map);
-    // Karten der gültigen Spielstände, für "Yes" in der Ladefrage.
+    // Maps of the valid saves, for "Yes" in the load question.
     for (int k = 0; k < kSaveSlots; ++k)
         if (sram_.slot_valid(k)) {
             const SlotSummary s = slot_summary(sram_, k);
@@ -55,7 +55,7 @@ const Room* GameData::room(int map) const {
     auto it = rooms_.find(map);
     if (it == rooms_.end()) {
         std::unique_ptr<Room> read;
-        try {  // Extraktionsgrenze: die Ausnahme endet hier, nicht im Spieltakt
+        try {  // extraction boundary: the exception ends here, not in the game tick
             read = std::make_unique<Room>(read_room(rom_, map));
         } catch (const std::exception& e) {
             log_line("Karte " + std::to_string(map) + " nicht lesbar: " + e.what());

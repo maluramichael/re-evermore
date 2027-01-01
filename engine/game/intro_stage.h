@@ -1,6 +1,6 @@
 #pragma once
-// Vorspann als Szene des Ablaufs (scene/intro.h): folgt auf die Namenseingabe. Die Szene ist nicht kopierbar (die
-// Skriptbefehle zeigen auf sie); ein Schnappschuss spielt deshalb wie BootStage die Eingaben nach.
+// Intro as a scene of the flow (scene/intro.h): follows the name entry. The scene cannot be copied (the script
+// commands point to it); a snapshot therefore replays the inputs like BootStage.
 // After a title without START the same stage plays the demo (IntroScene::demo).
 #include <cstdint>
 #include <memory>
@@ -13,25 +13,25 @@
 
 namespace evermore::game {
 
-constexpr int kIntroEndMap = 70;  // Omnitopia: hier steuert der Spieler nach dem Vorspann den Jungen
-// Wo das Original den Spieler übernimmt (Prüfpunkt 72-erste-spielbare-karte: cam_x 368, cam_y 128, Lied 23).
+constexpr int kIntroEndMap = 70;  // Omnitopia: here the player controls the boy after the intro
+// Where the original takes over the player (checkpoint 72-erste-spielbare-karte: cam_x 368, cam_y 128, song 23).
 constexpr int kIntroEndCameraX = 368;
 constexpr int kIntroEndCameraY = 128;
 constexpr int kIntroEndSong = 23;
 
-// Karte im Platz ($0ADB im Block ab $0ABA, Versatz $111).
+// Map in the slot ($0ADB in the block from $0ABA, offset $111).
 constexpr std::size_t kSlotMapAt = 0x111;
 
 class IntroStage final : public Scene {
 public:
-    // first_frame: letztes Bild der vorigen Szene (Namenseingabe fertig, der Lader von Karte 49 läuft schon seit dem
-    // Bild davor). before: Bild der vorigen Szene (VRAM-Reste und Farben bleiben wie im Original). carry: Übergabe von
-    // Titel und Namenseingabe (Speicher der VM, Palettenpuffer, Bank $7F); nullptr: IntroScene::start_memory.
-    // slot: statt des neuen Spiels ein geladener Spielstand (IntroScene); first_frame ist dann das erste schwarze Bild.
+    // first_frame: last frame of the previous scene (name entry done, the loader of map 49 has been running since the
+    // frame before). before: picture of the previous scene (VRAM leftovers and colors stay as in the original).
+    // carry: handover of title and name entry (VM memory, palette buffer, bank $7F); nullptr: IntroScene::start_memory.
+    // slot: a loaded save instead of the new game (IntroScene); first_frame is then the first black frame.
     IntroStage(const GameData& data, int first_frame, int inherited_song, const PpuState& before,
                std::shared_ptr<const SceneCarry> carry = nullptr, std::optional<SaveSlot> slot = std::nullopt);
     IntroStage(GameData&&, int, int, const PpuState&, std::shared_ptr<const SceneCarry> = nullptr,
-               std::optional<SaveSlot> = std::nullopt) = delete;  // hält eine Referenz auf die Daten
+               std::optional<SaveSlot> = std::nullopt) = delete;  // holds a reference to the data
 
     SceneKind kind() const override { return scene_->demo() ? SceneKind::Demo : SceneKind::Intro; }
     const char* name() const override { return scene_->demo() ? "DEMO" : "INTRO"; }
@@ -43,17 +43,17 @@ public:
     SceneInfo info() const override;
     int song() const override;
     evermore::span<const SoundCommand> sounds() const override { return sounds_; }
-    // Nach dem Vorspann (IntroScene::done) oder wo der Nachbau endet (Befehl ohne Nachbau, Vm::error) geht es auf
-    // Karte 70 weiter (kIntroEndMap), statt dass das Bild still stehen bleibt. The demo leads back to the title or,
-    // after START, to what follows the title.
+    // After the intro (IntroScene::done) or where the rebuild ends (command without rebuild, Vm::error) it goes on
+    // to map 70 (kIntroEndMap) instead of the picture standing still. The demo leads back to the title or, after
+    // START, to what follows the title.
     SceneExit exit() const override;
-    // Am Ende des Vorspanns: Speicher der VM und Bank $7F der Karte 70 (für die Kartenszene als WRAM-Abbild).
+    // At the end of the intro: VM memory and bank $7F of map 70 (for the map scene as a WRAM image).
     std::shared_ptr<const SceneCarry> carry() const override;
     std::unique_ptr<Scene> clone() const override;
     SceneReport report() const override;
 
     const IntroScene& scene() const { return *scene_; }
-    // Karte des geladenen Spielstands, sonst -1.
+    // Map of the loaded save, otherwise -1.
     int loaded_map() const { return slot_ ? slot_->data[kSlotMapAt - 2] : -1; }
 
 private:
@@ -61,9 +61,9 @@ private:
 
     const GameData& data_;
     int first_frame_ = 0, inherited_song_ = 0;
-    std::vector<std::uint16_t> inputs_;  // Tasten je Schritt, für clone()
-    std::vector<SoundCommand> sounds_;   // Kommandos der Szene (IntroScene::apu_commands), gespiegelt
-    bool logged_ = false;                // Ende des Nachbaus schon im Protokoll
+    std::vector<std::uint16_t> inputs_;  // buttons per step, for clone()
+    std::vector<SoundCommand> sounds_;   // commands of the scene (IntroScene::apu_commands), mirrored
+    bool logged_ = false;                // end of the rebuild already in the log
     PpuState before_;
     std::shared_ptr<const SceneCarry> carry_;
     std::optional<SaveSlot> slot_;
