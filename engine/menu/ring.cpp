@@ -1,4 +1,4 @@
-// Öffnen, Bildablauf und Bewegungen des Rings. Eingaben und Bestätigen: ring_input.cpp.
+// Opening, frame sequence and movements of the ring. Inputs and confirming: ring_input.cpp.
 #include "menu/ring.h"
 
 #include "core/bytes.h"
@@ -6,16 +6,16 @@
 namespace evermore::menu {
 namespace {
 
-constexpr std::uint16_t kRestRadius = 0x2A;  // Ruheradius 42
-constexpr std::uint16_t kOpenRadius = 0xFC;  // erstes Bild des Aufflugs ($8EB0D6)
-constexpr std::uint16_t kOpenTurn = 0x54;    // und sein Winkel vor dem Ziel
+constexpr std::uint16_t kRestRadius = 0x2A;  // rest radius 42
+constexpr std::uint16_t kOpenRadius = 0xFC;  // first frame of the fly-in ($8EB0D6)
+constexpr std::uint16_t kOpenTurn = 0x54;    // and its angle before the target
 constexpr std::uint16_t kRadiusStep = 10;
 constexpr std::uint16_t kTurnStep = 4;
-constexpr std::uint16_t kSettleRadius = 0x28;  // letztes Bild des Aufflugs
+constexpr std::uint16_t kSettleRadius = 0x28;  // last frame of the fly-in
 constexpr std::uint16_t kSmallRadius = 0x15;   // $8EB19B, $8EB232
 constexpr std::uint16_t kBounceRadius = 0x2C;  // $8EB2FE
-constexpr std::uint16_t kFlyLimit = 0xFF;      // Hinausfliegen, solange der Radius darunter bleibt
-constexpr std::uint16_t kCenterRise = 13;      // Mitte über den Füßen der Figur ($8EA0FA)
+constexpr std::uint16_t kFlyLimit = 0xFF;      // fly out as long as the radius stays below it
+constexpr std::uint16_t kCenterRise = 13;      // centre above the feet of the figure ($8EA0FA)
 
 constexpr std::uint8_t kSoundOpen = 0x01, kSoundFly = 0x02;
 
@@ -43,7 +43,7 @@ RingStep Ring::open(RingOwner owner, const RingActors& actors, const RingInvento
     return out;
 }
 
-// $8EA0DE: Mitte, gemerkter Ring der Figur (leere überspringen), Aufflug.
+// $8EA0DE: centre, remembered ring of the figure (skip empty ones), fly-in.
 void Ring::enter(RingStep& out) {
     const bool boy = owner_ == RingOwner::Boy;
     enter_stack(boy ? RingStackId::Boy : RingStackId::Dog, remembered(owner_),
@@ -90,7 +90,7 @@ void Ring::enter_stack(RingStackId stack, int slot, RingPoint feet, RingStep& ou
     begin_open(out);
 }
 
-// Nächster (+1) oder voriger (-1) Ring des Stapels mit Einträgen.
+// Next (+1) or previous (-1) ring of the stack with entries.
 bool Ring::find_ring(int direction) {
     const int count = stacks().count;
     for (int tried = 0; tried < count; ++tried) {
@@ -125,7 +125,7 @@ void Ring::begin_reload(RingStep& out) {
     phase_ = Phase::Reload1;
 }
 
-// Anfang jeder Titelroutine: ein Bild mit Cursor, im nächsten die Zeile.
+// Start of every title routine: one frame with the cursor, the line in the next.
 void Ring::begin_title(RingStep& out) {
     draw(out, true);
     phase_ = Phase::TitlePass;
@@ -145,7 +145,7 @@ void Ring::push(RingStackId stack, RingStep& out) {
     begin_reload(out);
 }
 
-// Zurück zu Stapel und Platz unter dem Unterring.
+// Back to stack and place below the sub-ring.
 void Ring::leave_level() {
     if (!parent_) return;
     stack_ = parent_->stack;
@@ -153,7 +153,7 @@ void Ring::leave_level() {
     parent_.reset();
 }
 
-// Merkt sich den Ring der Figur (den unter einem Unterring).
+// Remembers the ring of the figure (the one below a sub-ring).
 void Ring::close(RingStep& out) {
     leave_level();
     if (!shop()) remembered_[static_cast<std::size_t>(owner_)] = slot_;  // $8EA3CE
@@ -280,7 +280,7 @@ void Ring::start_switch(bool down, RingStep& out) {
     fly_out(out);
 }
 
-// Y: aus dem Unterring zurück, sonst hinausfliegen und schließen.
+// Y: back out of the sub-ring, else fly out and close.
 void Ring::press_back(RingStep& out) {
     if (parent_) {
         radius_ = kSmallRadius;
@@ -295,7 +295,7 @@ void Ring::press_back(RingStep& out) {
     fly_out(out);
 }
 
-// $8EA32E: Ring der anderen Figur, mit neuem Aufflug (nur aus dem Code, in keinem Lauf ausgeführt).
+// $8EA32E: ring of the other figure, with a new fly-in (from the code only, executed in no run).
 void Ring::switch_owner(RingStep& out) {
     close(out);
     out.outcome = RingOutcome::None;

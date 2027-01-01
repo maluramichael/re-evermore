@@ -1,10 +1,10 @@
 #pragma once
-// Das Ringmenü als Zustand mit Bedeutung: welcher Ring offen ist, wie weit er aufgeflogen ist, was gewählt ist.
-// Ein Schritt ist ein Videobild (die Ringschleife wartet je Bild auf $80858C, die Hauptschleife steht). Ein Bild
-// zeichnet es nicht und es kennt kein SNES-Format; die Ausgabe liest die Zugriffe unten und RingStep.
-// Abläufe nach secret-of-evermore-re docs/ring-menu.md und dem Code ab $8EA0B3.
+// The ring menu as state with a meaning: which ring is open, how far it has flown in, what is selected.
+// A step is a video frame (the ring loop waits on $80858C each frame, the main loop stands). It does not draw a
+// frame and it knows no SNES format; the output reads the accessors below and RingStep.
+// Sequences after secret-of-evermore-re docs/ring-menu.md and the code from $8EA0B3.
 //
-// Bildverluste des Originals (nach manchen Titelzeilen ein Videobild) baut es nicht nach (docs/architecture.md,
+// It does not rebuild the frame drops of the original (one video frame after some title lines) (docs/architecture.md,
 // "Deterministic").
 #include <array>
 #include <cstdint>
@@ -16,27 +16,27 @@
 
 namespace evermore::menu {
 
-// Tasten mit ihrer Wirkung im Ring. Als Eingabe: was gerade in $0104 steht (neu gedrückt und noch nicht abgeholt,
-// scene/pad.h PadLatch). Als Ausgabe: was der Ring daraus abgeholt hat.
+// Keys with their effect in the ring. As input: what is in $0104 right now (newly pressed and not yet collected,
+// scene/pad.h PadLatch). As output: what the ring collected from it.
 struct RingKeys {
     bool left = false, right = false, down = false, up = false;
     bool confirm = false;  // B
     bool back = false;     // Y
     bool partner = false;  // X
-    bool rest = false;     // alle übrigen (A, L, R, Start, Select): ohne Wirkung, Y holt sie manchmal mit ab
+    bool rest = false;     // all others (A, L, R, Start, Select): no effect, Y sometimes collects them too
 };
 
-// Eine Figur, wie der Ring sie braucht.
+// A figure as the ring needs it.
 struct RingFigure {
     RingPoint position;     // +$1A, +$1C
-    bool available = true;  // +$10 & $1021 frei: X darf zu ihrem Ring wechseln
+    bool available = true;  // +$10 & $1021 free: X may switch to its ring
 };
 
 struct RingActors {
     RingFigure boy, dog;
 };
 
-// Parameter eines Eintrags im Statusring (Sprungtabelle $8EA444).
+// Parameter of an entry in the status ring (jump table $8EA444).
 enum class RingCommand : std::uint8_t {
     BoyStatus = 0x00,
     DogStatus = 0x02,
@@ -44,46 +44,46 @@ enum class RingCommand : std::uint8_t {
     Action = 0x06,
     ControlPrefs = 0x08,
     WindowPrefs = 0x0A,
-    Equipment = 0x0C,  // öffnet die Ausrüstungsringe, verlässt den Ring nicht
+    Equipment = 0x0C,  // opens the equipment rings, does not leave the ring
     Targeting = 0x0E,
     AlchemyPage = 0x10,
 };
 
-// Was der Aufrufer tun muss.
+// What the caller has to do.
 enum class RingOutcome : std::uint8_t {
     None,
-    Closed,       // Ring zu (nach dem Hinausfliegen)
-    Page,         // Ring verlassen, Seite command zeigen
-    Targeting,    // Zielwahl; danach resume() (abgebrochen) oder close_now() (gewählt)
-    EquipWeapon,  // Waffe parameter anfordern ($2441), Ring zu
-    LoadAmmo,     // Munition parameter laden ($2349), Bazooka anfordern, Ring zu
-    ToggleGear,   // Ausrüstung parameter an- oder ablegen (toggle_gear), Ring bleibt
+    Closed,       // ring closed (after flying out)
+    Page,         // leave the ring, show page command
+    Targeting,    // target selection; then resume() (cancelled) or close_now() (chosen)
+    EquipWeapon,  // request weapon parameter ($2441), ring closed
+    LoadAmmo,     // load ammunition parameter ($2349), request bazooka, ring closed
+    ToggleGear,   // put gear parameter on or take it off (toggle_gear), ring stays
     UseItem,      // choose a target for item parameter; danach resume() oder close_now()
     CastFormula,  // cast the formula parameter; then resume(), refuse() or close_now()
     Buy,          // buy the selected entry; the ring stays, a refusal closes it with close_now()
     Sell,         // sell one of the selected entry; the ring stays, restock_sell() after the last one
 };
 
-// Was in einem Videobild geschah.
+// What happened in a video frame.
 struct RingStep {
-    bool drawn = false;          // Symbole gezeichnet (jede Zeichnung ist ein Takt ihrer Animation)
-    bool cursor = false;         // mit Klammer über dem gewählten Eintrag
-    bool icons_loaded = false;   // neue Symbole, ihre Animationen beginnen ($8EAEBC)
-    bool window_opened = false;  // Titelfenster geht auf ($8CB051)
-    bool title = false;          // die Titelzeile wird geschrieben (title())
-    std::uint8_t sound = 0;      // Klang an den Treiber ($8C8662), 0 = keiner
+    bool drawn = false;          // icons drawn (each drawing is a tick of their animation)
+    bool cursor = false;         // with a bracket above the selected entry
+    bool icons_loaded = false;   // new icons, their animations begin ($8EAEBC)
+    bool window_opened = false;  // title window opens ($8CB051)
+    bool title = false;          // the title line is written (title())
+    std::uint8_t sound = 0;      // sound to the driver ($8C8662), 0 = none
     RingKeys consumed;
     RingOutcome outcome = RingOutcome::None;
-    RingCommand command = RingCommand::BoyStatus;  // zu Page
-    std::uint16_t parameter = 0;                   // Parameter des bestätigten Eintrags
+    RingCommand command = RingCommand::BoyStatus;  // for Page
+    std::uint16_t parameter = 0;                   // parameter of the confirmed entry
 };
 
-// Hält die Ringlisten (mit der gewählten Stelle) und den gemerkten Ring je Figur über das Schließen hinaus.
+// Keeps the ring lists (with the selected spot) and the remembered ring per figure beyond closing.
 class Ring {
 public:
     explicit Ring(const RingRom& rom) : rom_(&rom) {}
 
-    // $8EA0B3: Listen bauen und den gemerkten Ring der Figur öffnen; zeichnet das erste Bild.
+    // $8EA0B3: build lists and open the remembered ring of the figure; draws the first frame.
     RingStep open(RingOwner owner, const RingActors& actors, const RingInventory& inventory);
     // $8E9FA8: the ring in which the player buys, around the shopkeeper at feet. It stays closed without a ring for the
     // shop list and for an empty one (assumption: no script opens one, the original would search on forever).
@@ -93,9 +93,9 @@ public:
     // $8E915C: after the last piece of a kind was sold the list is built anew, on its first place, and comes back with
     // the short reload. An empty list closes the ring at once.
     RingStep restock_sell(const ShopList& shop, const RingInventory& inventory);
-    // Ein Videobild. Ohne offenen Ring und während eines Zwischenspiels (suspended()) geschieht nichts.
+    // One video frame. Without an open ring and during an interlude (suspended()) nothing happens.
     RingStep step(const RingKeys& latched, const RingInventory& inventory);
-    // Nach Zielwahl, Gegenstand oder Formel: zurück in den Ring, oder sofort zu ($8EAD67).
+    // After target selection, item or formula: back into the ring, or closed at once ($8EAD67).
     RingStep resume();
     // $8EA6CD: the entry has no effect now (no ingredients); the ring stays as it is, with its title written again.
     RingStep refuse();
@@ -108,32 +108,32 @@ public:
     RingOwner owner() const { return owner_; }
     RingKind kind() const { return stacks().kinds[static_cast<std::size_t>(slot_)]; }
     std::uint16_t flags() const { return rom_->flags(kind()); }  // kRing*
-    int depth() const { return parent_ ? 1 : 0; }                // Unterring ($034B)
+    int depth() const { return parent_ ? 1 : 0; }                // sub-ring ($034B)
     const RingList& list() const { return lists_.of(kind()); }
     const RingLists& lists() const { return lists_; }
     std::uint16_t radius() const { return radius_; }  // $0619
-    std::uint16_t angle() const { return angle_; }    // $061B, wie im Original nicht immer unter 256
+    std::uint16_t angle() const { return angle_; }    // $061B, as in the original not always below 256
     RingPoint center() const { return center_; }      // $0615, $0617
-    std::optional<int> marked() const;                // mit dem ersten B markierter Eintrag ($0BFB), blinkt
+    std::optional<int> marked() const;                // entry marked with the first B ($0BFB), blinks
     int remembered(RingOwner owner) const { return remembered_[static_cast<std::size_t>(owner)]; }
-    // Gemerkter Platz im Stapel, wie der Spielzustand ihn führt (+$90 / 2); außerhalb des Stapels gilt 0.
+    // Remembered place in the stack as the game state keeps it (+$90 / 2); outside the stack 0 applies.
     void remember(RingOwner owner, int slot) { remembered_[static_cast<std::size_t>(owner)] = slot; }
 
-    RingPoint icon_point(int index) const;  // Welt, Mitte des Symbols
+    RingPoint icon_point(int index) const;  // world, centre of the icon
     RingPoint cursor_point() const { return ring_cursor_point(center_, radius_); }
-    RingTitle title(const RingInventory& inventory) const;  // zum gewählten Eintrag
+    RingTitle title(const RingInventory& inventory) const;  // for the selected entry
 
 private:
-    // Was am Anfang des nächsten Bildes geschieht (nach dem Warten des Originals).
+    // What happens at the start of the next frame (after the wait of the original).
     enum class Phase : std::uint8_t {
         Closed,
-        Opening,     // $8EB0CF: Radius schrumpft
-        Settle,      // kurz nach innen gefedert
-        TitlePass,   // Titelzeile schreiben
+        Opening,     // $8EB0CF: radius shrinks
+        Settle,      // briefly sprung inwards
+        TitlePass,   // write title line
         Input,       // $8EADBC
         Rotating,    // $8EAF1E, $8EAFF4
-        SwitchDown,  // $8EB19B vor dem nächsten Ring
-        LeaveSub,    // $8EB19B vor dem Ring darunter
+        SwitchDown,  // $8EB19B before the next ring
+        LeaveSub,    // $8EB19B before the ring below
         FlyOut,      // $8EB1DA
         Reload1,     // $8EB232
         Reload2,
@@ -184,13 +184,13 @@ private:
     RingStackId stack_ = RingStackId::Boy;
     int slot_ = 0;
     std::optional<Level> parent_;
-    std::array<int, 2> remembered_{};  // Platz im Stapel je Figur (+$90)
+    std::array<int, 2> remembered_{};  // place in the stack per figure (+$90)
     RingPoint center_;
     std::uint16_t radius_ = 0, angle_ = 0;
     int marked_ = -1;
-    int direction_ = 0;            // Drehrichtung: +1 links, -1 rechts
-    bool closing_ = false;         // Hinausfliegen zum Schließen statt zum vorigen Ring
-    bool window_pending_ = false;  // das Titelfenster geht erst nach dem Aufflug auf
+    int direction_ = 0;            // direction of rotation: +1 left, -1 right
+    bool closing_ = false;         // fly out to close instead of to the previous ring
+    bool window_pending_ = false;  // the title window opens only after the fly-in
 };
 
 }  // namespace evermore::menu

@@ -1,6 +1,6 @@
 #pragma once
-// Inventar, wie das Ringmenü es liest, und die Ringlisten daraus (secret-of-evermore-re docs/ring-menu.md,
-// "Listenaufbau"). Reine Funktionen: sie kennen keine Eingabe und kein Bild.
+// Inventory as the ring menu reads it, and the ring lists made from it (secret-of-evermore-re docs/ring-menu.md,
+// "Listenaufbau"). Pure functions: they know no input and no picture.
 #include <array>
 #include <cstdint>
 #include <optional>
@@ -9,9 +9,9 @@
 
 namespace evermore::menu {
 
-inline constexpr std::size_t kEquippedWeapon = 0x0ABA;  // geführte Waffe des Jungen
+inline constexpr std::size_t kEquippedWeapon = 0x0ABA;  // weapon wielded by the boy
 
-// Die Ringplätze der Alchemie im WRAM: je Platz eine Formel, Bit 7 = leer.
+// The ring places of the alchemy in WRAM: one formula per place, bit 7 = empty.
 constexpr std::size_t kFormulaSlots = 0x0AD2, kFormulaSlotCount = 9;
 
 // Inventory in WRAM: the alchemy formulas known (five bytes of flags), then one count per ingredient, item, piece of
@@ -21,32 +21,32 @@ constexpr std::size_t kAlchemyFlags = 0x2258, kIngredients = 0x22FF, kItemCounts
 
 enum class RingOwner : std::uint8_t { Boy, Dog };
 
-// Angelegte Ausrüstung: je Platz ein Satz in Bank $C4 (0 = nichts), mit seiner Adresse im Arbeitsspeicher.
+// Equipped gear: per place a record in bank $C4 (0 = nothing), with its address in work memory.
 enum class GearSlot : std::uint8_t { Armor, Helmet, Gloves, Collar };
 inline constexpr std::array<std::uint16_t, 4> kGearAddress = {0x0AC0, 0x0AC2, 0x0AC4, 0x0ABE};
 
 struct RingInventory {
-    std::uint16_t weapons = 0;                   // Bit n: Waffe mit Parameter 2 * (n + 1) im Besitz
-    std::uint16_t equipped_weapon = 0;           // $0ABA, Parameter (0 = bloße Hände)
-    std::array<std::uint8_t, 9> formulas{};      // $0AD2-$0ADA, Bit 7 = leer
+    std::uint16_t weapons = 0;                   // bit n: weapon with parameter 2 * (n + 1) owned
+    std::uint16_t equipped_weapon = 0;           // $0ABA, parameter (0 = bare hands)
+    std::array<std::uint8_t, 9> formulas{};      // $0AD2-$0ADA, bit 7 = empty
     std::array<std::uint8_t, 22> ingredients{};  // $22FF-$2314
-    std::array<std::uint8_t, 8> items{};         // $2315-$231C, Anzahl je Verbrauchsgut
-    std::array<std::uint8_t, 40> gear{};         // $231D-$2344: Rüstung, Helme, Handschuhe, Halsbänder
+    std::array<std::uint8_t, 8> items{};         // $2315-$231C, count per consumable
+    std::array<std::uint8_t, 40> gear{};         // $231D-$2344: armour, helmets, gloves, collars
     std::array<std::uint8_t, 3> ammo{};          // $2345-$2347
-    std::uint8_t loaded_ammo = 0;                // $2349, Parameter 0, 2 oder 4
-    std::array<std::uint16_t, 4> worn{};         // Index GearSlot
-    bool alchemy_page = false;                   // $2258-$225C nicht leer: Eintrag Alchemy im Statusring
-    bool pouch = false;                          // $8CC7BB oder $8CC7DE nicht 0 (Bedeutung offen)
+    std::uint8_t loaded_ammo = 0;                // $2349, parameter 0, 2 or 4
+    std::array<std::uint16_t, 4> worn{};         // index GearSlot
+    bool alchemy_page = false;                   // $2258-$225C not empty: entry Alchemy in the status ring
+    bool pouch = false;                          // $8CC7BB or $8CC7DE not 0 (meaning open)
 };
 
-// Liest das Inventar aus dem Arbeitsspeicher ($7E). Zu kurzer Speicher: leeres Inventar.
+// Reads the inventory from work memory ($7E). Memory too short: empty inventory.
 RingInventory read_ring_inventory(const RingRom& rom, Bytes wram);
 
 struct RingList {
     static constexpr int kMax = 16;
     std::array<std::uint16_t, kMax> ids{};
     int count = 0;
-    int selected = 0;  // bleibt über das Schließen hinaus erhalten
+    int selected = 0;  // kept beyond closing
     void clear() { count = 0; }
     void add(std::uint16_t id) {
         if (count < kMax) ids[static_cast<std::size_t>(count++)] = id;
@@ -72,11 +72,11 @@ private:
     std::array<RingList, kRingKinds> lists_{};
 };
 
-// Beim Öffnen: Waffen ($8E99D2), Gegenstände ($8E9B6F), Alchemie ($8E9B3A), beide Statusringe ($8E9A86).
+// On opening: weapons ($8E99D2), items ($8E9B6F), alchemy ($8E9B3A), both status rings ($8E9A86).
 void build_ring_lists(RingLists& lists, const RingRom& rom, const RingInventory& inventory);
-// Beim Unterring: Munition ($8E9A2F).
+// On the sub-ring: ammunition ($8E9A2F).
 void build_ammo_ring(RingLists& lists, const RingInventory& inventory);
-// Beim Unterring: Ausrüstung der Figur ($8E9DAE).
+// On the sub-ring: equipment of the figure ($8E9DAE).
 void build_equipment_rings(RingLists& lists, const RingRom& rom, const RingInventory& inventory, RingOwner owner);
 
 // What a script put on sale ($88, $89): item bytes and prices in the same order, and the kind bits.
@@ -104,17 +104,17 @@ struct ShopEntry {
 };
 ShopEntry shop_entry(const RingRom& rom, const ShopList& shop, RingKind ring, const RingList& list);
 
-// $91CD0B: wie oft die Zutaten für die Formel reichen.
+// $91CD0B: how often the ingredients suffice for the formula.
 int formula_uses(const RingRom& rom, const RingInventory& inventory, std::uint16_t parameter);
 
-// Platz, den ein Ausrüstungsstück mit diesem Parameter belegt ($8E9254).
+// Place that a piece of gear with this parameter takes ($8E9254).
 GearSlot gear_slot(std::uint16_t parameter);
-// Markierung eines Eintrags ($8EB44D-$8EB4C9): die angelegte Waffe oder das angelegte Stück; das Halsband hat eigene
-// Varianten. flags sind die des Rings.
+// Mark of an entry ($8EB44D-$8EB4C9): the equipped weapon or the equipped piece; the collar has its own
+// variants. flags are those of the ring.
 enum class RingMark : std::uint8_t { None, Equipped, Collar };
 RingMark ring_mark(const RingRom& rom, const RingInventory& inventory, std::uint16_t flags, std::uint16_t parameter);
 
-// $8E922B: legt das Stück an, oder ab, wenn es schon angelegt ist. Die Werte der Figur rechnet der Aufrufer neu.
+// $8E922B: puts the piece on, or takes it off if it is already on. The caller recalculates the values of the figure.
 void toggle_gear(RingInventory& inventory, const RingRom& rom, std::uint16_t parameter);
 
 }  // namespace evermore::menu

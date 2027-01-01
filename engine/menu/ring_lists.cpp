@@ -7,22 +7,22 @@
 namespace evermore::menu {
 namespace {
 
-// Adressen im Arbeitsspeicher ($7E)
+// Addresses in work memory ($7E)
 constexpr std::size_t kAlchemyFlagBytes = 5;
 constexpr std::size_t kLoadedAmmo = 0x2349;
-constexpr std::size_t kPouchWords = 0x2517;  // 13 Wörter, $8CC7DE
+constexpr std::size_t kPouchWords = 0x2517;  // 13 words, $8CC7DE
 constexpr int kPouchWordCount = 13;
-constexpr std::size_t kInventoryWram = 0x10000;  // jede Adresse der Tabellen liegt in Bank $7E
+constexpr std::size_t kInventoryWram = 0x10000;  // every address of the tables lies in bank $7E
 
 constexpr int kWeaponCount = 13;
-constexpr std::uint8_t kEmptyFormula = 0x80;  // Bit 7 eines Alchemieplatzes
+constexpr std::uint8_t kEmptyFormula = 0x80;  // bit 7 of an alchemy place
 constexpr std::uint16_t kBazookaEntry = 0x40, kPouchEntry = 0x9E;
 constexpr std::array<std::uint16_t, 3> kAmmoEntries = {0x42, 0x44, 0x46};
-// Einträge der Statusringe
+// Entries of the status rings
 constexpr std::uint16_t kBoyStatus = 0x16, kDogStatus = 0x18, kAction = 0x1A, kControls = 0x1C, kWindows = 0x1E,
                         kEquipment = 0x20, kTargeting = 0x22, kAlchemyPage = 0x24, kSkills = 0x26;
 
-// Ausrüstung je Platz: erster und letzter Parameter ($8E9DAE); der Zähler im Inventar ist Parameter / 2 - 1.
+// Equipment per place: first and last parameter ($8E9DAE); the counter in the inventory is parameter / 2 - 1.
 struct GearRange {
     std::uint16_t first, last;
     RingKind ring;
@@ -32,7 +32,7 @@ constexpr GearRange kBoyGear[] = {{0x32, 0x48, RingKind::Gloves, GearSlot::Glove
                                   {0x1A, 0x30, RingKind::Helmets, GearSlot::Helmet},
                                   {0x02, 0x18, RingKind::Armor, GearSlot::Armor}};
 constexpr GearRange kDogGear = {0x4A, 0x50, RingKind::Collars, GearSlot::Collar};
-constexpr std::size_t kBoyGearBytes = 36;  // gear[0..35] gehört dem Jungen, der Rest dem Hund
+constexpr std::size_t kBoyGearBytes = 36;  // gear[0..35] belongs to the boy, the rest to the dog
 
 template <std::size_t N>
 void copy_bytes(std::array<std::uint8_t, N>& out, Bytes wram, std::size_t at) {
@@ -43,7 +43,7 @@ bool any_set(Bytes bytes) {
     return std::any_of(bytes.begin(), bytes.end(), [](std::uint8_t b) { return b != 0; });
 }
 
-// Die Adressen kommen aus ROM-Tabellen: an $FFFF passt in 64 KiB nur noch das untere Byte.
+// The addresses come from ROM tables: at $FFFF only the low byte still fits into 64 KiB.
 std::uint16_t flag_word(Bytes wram, std::uint16_t address) {
     return address + 1u < wram.size() ? peek_u16(wram, address) : wram[address];
 }
@@ -59,7 +59,7 @@ bool read_pouch(const RingRom& rom, Bytes wram) {
     return sum != 0;
 }
 
-// $8E99D2: von der letzten Waffe zur ersten, gewählt ist die angelegte.
+// $8E99D2: from the last weapon to the first, the equipped one is selected.
 void build_weapons(RingList& list, const RingRom& rom, const RingInventory& inv) {
     list.clear();
     list.selected = 0;
@@ -104,13 +104,13 @@ void build_status(RingList& boy, RingList& dog, const RingInventory& inv) {
     keep_selected(dog);
 }
 
-// Absteigend; gewählt wird der Eintrag, der bis zum angelegten Satz zuletzt dazukam.
+// Descending; selected is the entry that was added last up to the equipped set.
 void build_gear(RingList& list, const RingRom& rom, const RingInventory& inv, const GearRange& range) {
     list.clear();
     list.selected = 0;
     for (std::uint16_t param = range.last; param >= range.first; param = wrap16(param - 2)) {
         if (inv.gear[param / 2u - 1] != 0) list.add(rom.gear_entry(param));
-        // Ohne ein Stück davor bliebe im Original -1 stehen (angelegt, aber nicht im Inventar).
+        // Without a piece before it the original would keep -1 (equipped but not in the inventory).
         if (rom.gear_record(param) == inv.worn[static_cast<std::size_t>(range.slot)])
             list.selected = std::max(list.count - 1, 0);
     }
@@ -238,7 +238,7 @@ int formula_uses(const RingRom& rom, const RingInventory& inventory, std::uint16
     for (std::size_t i = 0; i < uses.size(); ++i) {
         const std::size_t at = cost.ingredient[i];
         const int have = at < inventory.ingredients.size() ? inventory.ingredients[at] : 0;
-        // Division durch 0 gibt auf der SNES $FFFF
+        // division by 0 gives $FFFF on the SNES
         uses[i] = wrap16(cost.amount[i] != 0 ? have / cost.amount[i] : 0xFFFF);
     }
     return cmp_negative(uses[1], uses[0]) ? uses[1] : uses[0];

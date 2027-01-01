@@ -1,4 +1,4 @@
-// Eingabeschleife $8EADBC, Drehen und die Wirkung von B je Ringart.
+// Input loop $8EADBC, rotating and the effect of B per ring kind.
 #include "core/bytes.h"
 #include "menu/ring.h"
 
@@ -10,17 +10,17 @@ constexpr std::uint8_t kSoundTurned = 0x03, kSoundConfirm = 0x12;
 
 }  // namespace
 
-// Zwei B bis zur Wirkung. Auf der Bazooka schaltet die Titelroutine das ab ($8EA4F9).
+// Two B until the effect. On the bazooka the title routine switches that off ($8EA4F9).
 bool Ring::two_step() const {
     if ((flags() & kRingTwoStep) == 0) return false;
     return !(kind() == RingKind::Weapons && rom_->entry(list().current()).parameter == kBazooka);
 }
 
-// Reihenfolge wie im Original: links, rechts, unten, oben, B, Y, X; nur die erste Taste wirkt.
+// Order as in the original: left, right, down, up, B, Y, X; only the first key acts.
 void Ring::step_input(const RingKeys& keys, const RingInventory& inventory, RingStep& out) {
     if (keys.left) return start_rotation(+1, out);
     if (keys.right) return start_rotation(-1, out);
-    // Ein Stapel mit einer Ringart verschluckt oben und unten, und alle Tasten dahinter mit.
+    // A stack with one ring kind swallows up and down, and all keys behind them with it.
     if (keys.down || keys.up) {
         if (stacks().count > 1) return start_switch(keys.down, out);
     } else if (keys.confirm) {
@@ -30,8 +30,8 @@ void Ring::step_input(const RingKeys& keys, const RingInventory& inventory, Ring
         if (two_step() && marked_ >= 0) {
             marked_ = -1;
         } else {
-            // Das Original holt hier ein zweites Mal ab, mit dem Rest im Register ($8EAE50): ohne Markierung in
-            // einem Ring mit zwei B alles, sonst die Flags des Rings (Bit $40 ist X).
+            // The original collects a second time here, with the rest in the register ($8EAE50): without a mark in
+            // a ring with two B everything, else the flags of the ring (bit $40 is X).
             if (two_step())
                 out.consumed = {true, true, true, true, true, true, true, true};
             else
@@ -51,7 +51,7 @@ void Ring::step_input(const RingKeys& keys, const RingInventory& inventory, Ring
 void Ring::press_confirm(const RingInventory& inventory, RingStep& out) {
     out.consumed.confirm = true;
     if (two_step()) {
-        // Das erste B markiert, ein B auf einem anderen Eintrag verschiebt die Markierung.
+        // The first B marks, a B on another entry moves the mark.
         if (marked_ != list().selected) {
             marked_ = list().selected;
             return draw(out, true);
@@ -73,7 +73,7 @@ void Ring::start_rotation(int direction, RingStep& out) {
     phase_ = Phase::Rotating;
 }
 
-// Vier Winkelschritte je Bild; wer die Richtung hält, dreht ohne Halt weiter.
+// Four angle steps per frame; whoever holds the direction keeps rotating without a stop.
 void Ring::step_rotation(const RingKeys& keys, RingStep& out) {
     const std::uint16_t next = (angle_ + direction_ * kTurnStep) & 0xFF;
     const int rest = (direction_ > 0 ? next - target() : target() - next) & 0xFF;
@@ -100,7 +100,7 @@ void Ring::confirm_status(const RingInventory& inventory, RingStep& out) {
             out.outcome = RingOutcome::Targeting;
             phase_ = Phase::Suspended;
             break;
-        default:  // eine Seite verlässt den Ring
+        default:  // a page leaves the ring
             out.outcome = RingOutcome::Page;
             close(out);
             break;
@@ -148,7 +148,7 @@ void Ring::confirm(const RingInventory& inventory, RingStep& out) {
             out.outcome = RingOutcome::Sell;
             begin_title(out);
             break;
-        default:  // Ausrüstung: der Ring bleibt, die Titelroutine läuft neu
+        default:  // equipment: the ring stays, the title routine runs anew
             out.sound = kSoundConfirm;
             out.outcome = RingOutcome::ToggleGear;
             begin_title(out);

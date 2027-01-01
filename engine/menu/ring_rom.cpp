@@ -8,10 +8,10 @@ namespace evermore::menu {
 namespace {
 
 constexpr std::uint32_t kSineTable = 0x8088A3;
-constexpr std::uint32_t kEntryTable = 0x8E8000;  // Wort je ID: Zeiger auf den Eintragssatz in Bank $8E
+constexpr std::uint32_t kEntryTable = 0x8E8000;  // word per ID: pointer to the entry record in bank $8E
 constexpr std::uint32_t kEntryBank = 0x8E0000;
-constexpr std::uint32_t kFlagTable = 0x8E9968;  // Index Ringart / 2
-constexpr std::uint32_t kStackBoy = 0x8E998C;   // Anzahl, dann Ringarten
+constexpr std::uint32_t kFlagTable = 0x8E9968;  // index ring kind / 2
+constexpr std::uint32_t kStackBoy = 0x8E998C;   // count, then ring kinds
 constexpr std::uint32_t kStackDog = 0x8E9998;
 constexpr std::uint32_t kStackEquipment = 0x8E99B4;
 constexpr std::uint32_t kStackAmmo = 0x8E99C6;
@@ -31,7 +31,7 @@ constexpr std::uint32_t kGearPrices = 0xC501B0;
 constexpr std::uint32_t kFormulaEntries = 0xC50215;
 constexpr std::uint32_t kFormulaCosts = 0xC50685;
 
-// Jeder Zugriff liegt in einer der Bänke $80, $8C, $8E, $C4, $C5 samt höchstens einer Bank dahinter.
+// Every access lies in one of the banks $80, $8C, $8E, $C4, $C5 plus at most one bank behind it.
 constexpr std::size_t kRingRomSize = 0x100000;
 
 [[noreturn]] void bad_stack(const char* what, unsigned value, std::uint32_t snes) {

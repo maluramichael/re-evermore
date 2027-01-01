@@ -1,7 +1,7 @@
 #pragma once
-// Titelzeile des Rings: Name des gewählten Eintrags und der Zusatz je Ringart (secret-of-evermore-re
-// docs/ring-menu.md, "Titelzeile"). Texte in den Zeichen des Spiels: "*" ist in seiner Schrift das Malzeichen,
-// "^" der Pfeil.
+// Title line of the ring: name of the selected entry and the addition per ring kind (secret-of-evermore-re
+// docs/ring-menu.md, "Titelzeile"). Texts in the characters of the game: "*" is the multiplication sign in its font,
+// "^" the arrow.
 #include <cstdint>
 #include <string>
 #include <string_view>
@@ -11,9 +11,9 @@
 namespace evermore::menu {
 
 struct RingTitle {
-    std::string_view name;   // Sicht in die ROM
-    std::string after_name;  // direkt hinter dem Namen (Munition und Laden: " *100")
-    std::string right;       // rechtsbündig: "* 2", "200^25", im Laden der Preis, oder leer
+    std::string_view name;   // view into the ROM
+    std::string after_name;  // directly behind the name (ammunition and shop: " *100")
+    std::string right;       // right aligned: "* 2", "200^25", in the shop the price, or empty
 };
 
 RingTitle ring_title(const RingRom& rom, const RingInventory& inventory, RingKind ring, std::uint16_t entry_id);

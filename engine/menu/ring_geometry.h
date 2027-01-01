@@ -1,6 +1,6 @@
 #pragma once
-// Lage der Symbole und des Cursors im Ring ($8EB33D, $8EB520). Koordinaten in 16 Bit wie im Original: links vom
-// Bild laufen sie über.
+// Position of the icons and the cursor in the ring ($8EB33D, $8EB520). Coordinates in 16 bits as in the original: left
+// of the picture they overflow.
 #include <cstdint>
 #include "core/span.h"
 
@@ -12,20 +12,20 @@ struct RingPoint {
     bool operator!=(const RingPoint& o) const { return !(*this == o); }
 };
 
-// Winkel, bei dem Eintrag selected von count oben steht (256 = voller Kreis).
+// Angle at which entry selected of count is at the top (256 = full circle).
 std::uint16_t ring_target(int selected, int count);
 
-// Mitte des Symbols index von count in der Welt. sine: Tabelle $8088A3, Amplitude $100.
+// Centre of icon index of count in the world. sine: table $8088A3, amplitude $100.
 RingPoint ring_icon_point(evermore::span<const std::int16_t, 256> sine, RingPoint center, std::uint16_t radius,
                           std::uint16_t angle, int index, int count);
 
-// Klammer über dem gewählten Eintrag.
+// Bracket above the selected entry.
 RingPoint ring_cursor_point(RingPoint center, std::uint16_t radius);
 
-// Welt -> Bildschirm. (Der Versatz $0BFD/$0BFF ist in allen gebauten Ringarten 0.)
+// World -> screen. (The offset $0BFD/$0BFF is 0 in all ring kinds built.)
 RingPoint ring_screen_point(RingPoint world, RingPoint camera);
 
-// $8EB4CD: das mit dem ersten B markierte Symbol wird nur gezeichnet, wenn Bit 3 des Bildzählers ($0100) gesetzt ist.
+// $8EB4CD: the icon marked with the first B is drawn only when bit 3 of the frame counter ($0100) is set.
 constexpr bool ring_blink_visible(std::uint16_t frame_counter) {
     return (frame_counter & 8) != 0;
 }
