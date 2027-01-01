@@ -4,8 +4,9 @@
 
 tools/build.py calls it after the build. A whole run (no filter) writes .local/bin/test-results.json like a serial run
 does, so tools/progress.py --record takes it. Every worker has its own copy of the programs in .local/test-workers/<n>
-(the tests write beside the exe) and its own TMP. The longest cases of the last run start first, their times are in
-.local/bin/test-times.json. The exit code is 1 when a case fails, crashes or leaves no result.
+(the tests write beside the exe) and its own TMP; pictures go to .local/e2e of this tree (EVERMORE_E2E_OUT). The order
+comes from the times of the last run in .local/bin/test-times.json (schedule). The exit code is 1 when a case fails,
+crashes or leaves no result.
 """
 from __future__ import annotations
 
@@ -25,6 +26,7 @@ import machine
 from machine import REPO
 
 TEST_EXE = "evermore_test.exe"
+QUICK_S = 2  # a case that took less in the last run counts as quick
 WORKERS = REPO / ".local/test-workers"
 
 
@@ -94,13 +96,18 @@ class Run:
                 future.result()
 
 
-def longest_first(names: list[str], times_file: Path) -> list[str]:
+def schedule(names: list[str], times_file: Path) -> list[str]:
+    """New cases first (likely the ones being worked on), then the quick ones shortest first, so that a broken rule
+    shows within seconds, then the rest longest first. On the times of a whole run the end comes 1 s later than with
+    longest first alone, but a quick case no longer waits for the slow ones."""
     try:
         last = json.loads(times_file.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         last = {}
-    # A case without a time is new or renamed: start it early, it may be long.
-    return sorted(names, key=lambda name: -last.get(name, 1e9))
+    new = [name for name in names if name not in last]
+    quick = sorted((name for name in names if name in last and last[name] < QUICK_S), key=lambda name: last[name])
+    slow = sorted((name for name in names if name in last and last[name] >= QUICK_S), key=lambda name: -last[name])
+    return new + quick + slow
 
 
 def write_results(path: Path, names: list[str], results: dict[str, dict]) -> None:
@@ -128,6 +135,8 @@ def main(argv: list[str] | None = None) -> int:
     if not o.roms and not roms.is_dir():
         roms = machine.main_worktree() / ".local/roms"
     os.environ["EVERMORE_BACKGROUND"] = "1"  # no focus, behind, no sound (engine/core/background.h)
+    # Pictures of the tests beside this work tree, not beside the game data of the main one that all trees share.
+    os.environ.setdefault("EVERMORE_E2E_OUT", str(REPO / ".local/e2e"))
     every = case_names(bin_ / TEST_EXE)
     names = [name for name in every if o.filter in name]
     if not names:
@@ -139,7 +148,7 @@ def main(argv: list[str] | None = None) -> int:
     times_file = bin_ / "test-times.json"
     begin = time.monotonic()
     run = Run(bin_, roms, max(1, min(o.jobs, len(names))))
-    run.play(longest_first(names, times_file))
+    run.play(schedule(names, times_file))
     times = {**json.loads(times_file.read_text(encoding="utf-8"))} if times_file.is_file() else {}
     times.update({name: round(seconds, 3) for name, seconds in run.seconds.items()})
     times_file.write_text(json.dumps(times, indent=1, sort_keys=True) + "\n", encoding="utf-8")

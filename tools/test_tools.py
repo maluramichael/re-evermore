@@ -148,12 +148,13 @@ class Try(unittest.TestCase):
 
 
 class Parallel(unittest.TestCase):
-    def test_the_longest_cases_start_first_and_new_ones_before_all(self):
+    def test_new_cases_first_then_quick_ones_shortest_first_then_slow_ones_longest_first(self):
         with tempfile.TemporaryDirectory() as folder:
             times = Path(folder) / "test-times.json"
-            times.write_text('{"short": 0.1, "long": 30}', encoding="utf-8")
-            self.assertEqual(test_parallel.longest_first(["short", "new", "long"], times), ["new", "long", "short"])
-            self.assertEqual(test_parallel.longest_first(["b", "a"], Path(folder) / "missing.json"), ["b", "a"])
+            times.write_text('{"quick": 0.5, "quicker": 0.1, "slow": 5, "slower": 30}', encoding="utf-8")
+            order = test_parallel.schedule(["slow", "quick", "new", "slower", "quicker"], times)
+            self.assertEqual(order, ["new", "quicker", "quick", "slower", "slow"])
+            self.assertEqual(test_parallel.schedule(["b", "a"], Path(folder) / "missing.json"), ["b", "a"])
 
     def test_the_results_of_one_process_per_case_read_like_a_serial_run(self):
         results = {
