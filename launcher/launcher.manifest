@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<!-- asInvoker: Das Setup installiert nur für den angemeldeten Benutzer und braucht keine Adminrechte. Ohne
-     Manifest hielte Windows es wegen "setup" im Namen für einen Installer und fragte per UAC nach Rechten.
-     Common Controls 6 für Windows-Optik, dpiAware gegen unscharfe Schrift. -->
+<!-- asInvoker: the setup installs only for the logged in user and needs no admin rights. Without a manifest
+     Windows would take it for an installer because of "setup" in the name and ask for rights via UAC.
+     Common Controls 6 for Windows looks, dpiAware against blurred fonts. -->
 <assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0">
   <assemblyIdentity type="win32" name="re-evermore.Launcher" version="1.0.0.0" processorArchitecture="*"/>
   <dependency>

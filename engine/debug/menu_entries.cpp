@@ -42,8 +42,7 @@ struct Label {
     const char* text;
 };
 
-// Beschriftungen, Englisch (Europe): der Anfang der Sprachschnittstelle, eine andere Sprache bringt ihre eigene
-// Tabelle.
+// Labels, English (Europe): the start of the language interface, another language brings its own table.
 constexpr Label kLabels[] = {
     {"saves", "Saves"},
     {"restart", "Restart game"},

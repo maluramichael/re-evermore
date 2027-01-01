@@ -1,8 +1,8 @@
-# evermore.exe: die Engine. M0 öffnet ein leeres Fenster und prüft auf Wunsch eine ROM (-rom).
+# evermore.exe: the engine. M0 opens an empty window and checks a ROM on request (-rom).
 if(WIN32)
   add_executable(evermore WIN32 main.cpp options.cpp options.h evermore.rc evermore.manifest)
   set_target_properties(evermore PROPERTIES LINK_FLAGS "/SUBSYSTEM:WINDOWS,5.01 /LARGEADDRESSAWARE /MANIFEST:NO /ENTRY:wWinMainCRTStartup")
-  # Steht schon in der .rc: Ninja (tools/check.py) bettete das Manifest sonst doppelt ein (CVT1100).
+  # Already in the .rc: Ninja (tools/check.py) would otherwise embed the manifest twice (CVT1100).
   set_source_files_properties(evermore.manifest PROPERTIES HEADER_FILE_ONLY ON)
 else()
   add_executable(evermore main.cpp options.cpp options.h)

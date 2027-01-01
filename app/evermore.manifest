@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<!-- asInvoker, Windows 10 als Ziel, DPI je Monitor (PerMonitorV2): sonst skaliert Windows das Fenster bei
-     125/150 % unscharf hoch und meldet falsche Größen (HANDBUCH.md Abschnitt 4). -->
+<!-- asInvoker, Windows 10 as target, DPI per monitor (PerMonitorV2): otherwise Windows scales the window up
+     blurred at 125/150 % and reports wrong sizes (HANDBUCH.md section 4). -->
 <assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0">
   <assemblyIdentity type="win32" name="re-evermore.Engine" version="1.0.0.0" processorArchitecture="*"/>
   <compatibility xmlns="urn:schemas-microsoft-com:compatibility.v1">

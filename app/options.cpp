@@ -79,7 +79,7 @@ const char* usage_text() {
 
 namespace {
 
-// Höchste Bildnummer, die -shot-at, -shots und -goto annehmen.
+// Highest frame number that -shot-at, -shots and -goto accept.
 constexpr long kMaxFrameArg = 1000000;
 
 bool parse_frame(const std::wstring& v, int& frame) {
@@ -90,7 +90,7 @@ bool parse_frame(const std::wstring& v, int& frame) {
     return true;
 }
 
-// "70,2200,100": aufsteigend und ohne Doppelte, damit ein Lauf die Bilder der Reihe nach erreicht.
+// "70,2200,100": ascending and without duplicates, so a run reaches the frames in turn.
 bool parse_frames(const std::wstring& v, std::vector<int>& frames) {
     frames.clear();
     for (std::size_t start = 0; start <= v.size();) {
@@ -105,7 +105,7 @@ bool parse_frames(const std::wstring& v, std::vector<int>& frames) {
     return true;
 }
 
-// Prüfpunktnamen und Tastenlisten sind ASCII (docs/slice.md); andere Zeichen werden zu '?'.
+// Checkpoint names and key lists are ASCII (docs/slice.md); other characters become '?'.
 std::string ascii(const std::wstring& w) {
     std::string s;
     for (const wchar_t c : w) s += c < 128 ? static_cast<char>(c) : '?';
@@ -121,11 +121,11 @@ void set_on_off(const std::wstring& a, const std::wstring& v, Flag& flag, Option
         o.error = a + L" expects on or off";
 }
 
-// Grenzen für -showcase-window: Lage wie Windows sie führt (16 Bit), Größe von winzig bis weit über jeden Schirm.
+// Limits for -showcase-window: position as Windows keeps it (16 bit), size from tiny to far beyond any screen.
 constexpr long kMinPosition = -32768, kMaxPosition = 32767;
 constexpr long kMinWindow = 64, kMaxWindow = 16384;
 
-// "<x>,<y>,<b>,<h>", vier ganze Zahlen in ihren Grenzen.
+// "<x>,<y>,<w>,<h>", four whole numbers within their limits.
 bool parse_window(const std::wstring& v, Rect& out) {
     std::array<long, 4> n{};
     const wchar_t* at = v.c_str();
@@ -141,7 +141,7 @@ bool parse_window(const std::wstring& v, Rect& out) {
     return true;
 }
 
-// Schaufenster (HANDBUCH.md Abschnitt 31).
+// Showcase (HANDBUCH.md section 31).
 bool parse_showcase(const std::wstring& a, const std::wstring& v, Options& o) {
     if (a == L"-showcase-record") {
         o.showcase_record = v;
@@ -167,15 +167,14 @@ bool parse_showcase(const std::wstring& a, const std::wstring& v, Options& o) {
     return true;
 }
 
-// Liest die Option a mit Wert v (Grundfunktionen: ROM, Prüfen, Karte, Bild, unbeaufsichtigt). false, wenn a keine
-// davon ist.
+// Reads option a with value v (basics: ROM, check, map, picture, unattended). false if a is none of these.
 bool parse_base(const std::wstring& a, const std::wstring& v, Options& o) {
     if (a == L"-quit") {
         wchar_t* end = nullptr;
         o.quit_after = std::wcstod(v.c_str(), &end);
-        // !(x >= 0) lehnt auch nan ab
+        // !(x >= 0) rejects nan too
         if (!end || *end || !(o.quit_after >= 0)) o.error = L"-quit expects seconds";
-        o.background = true;  // unbeaufsichtigt: nie in den Vordergrund (HANDBUCH.md Abschnitt 18)
+        o.background = true;  // unattended: never to the foreground (HANDBUCH.md section 18)
     } else if (a == L"-rom") {
         o.rom = v;
     } else if (a == L"-room") {
@@ -185,7 +184,7 @@ bool parse_base(const std::wstring& a, const std::wstring& v, Options& o) {
         o.room = static_cast<int>(n);
     } else if (a == L"-shot") {
         o.shot = v;
-        o.background = true;  // unbeaufsichtigt (HANDBUCH.md Abschnitt 21)
+        o.background = true;  // unattended (HANDBUCH.md section 21)
     } else if (a == L"-shot-at") {
         if (!parse_frame(v, o.shot_at)) o.error = L"-shot-at expects a frame 0 to 1000000";
     } else {
@@ -302,7 +301,7 @@ bool parse_volume(const std::wstring& a, const std::wstring& v, Options& o) {
     return true;
 }
 
-// Schneller Einstieg zum Iterieren.
+// Quick entry for iterating.
 bool parse_iterate(const std::wstring& a, const std::wstring& v, Options& o) {
     if (a == L"-goto") {
         if (!parse_frame(v, o.goto_frame)) o.error = L"-goto expects a frame 0 to 1000000";
@@ -310,7 +309,7 @@ bool parse_iterate(const std::wstring& a, const std::wstring& v, Options& o) {
         if (!parse_frames(v, o.shots)) o.error = L"-shots expects frames 0 to 1000000, separated by commas";
     } else if (a == L"-autopilot") {
         o.autopilot = v;
-        o.background = true;  // unbeaufsichtigt: kein Fenster, kein Ton
+        o.background = true;  // unattended: no window, no sound
         if (v.empty()) o.error = L"-autopilot expects the folder of a route";
     } else if (a == L"-autopilot-shift") {
         const int n =
@@ -333,7 +332,7 @@ bool parse_iterate(const std::wstring& a, const std::wstring& v, Options& o) {
     return true;
 }
 
-// Der Autopilot spielt ab dem Einschalten ein neues Spiel: kein anderer Einstieg, keine anderen Eingaben.
+// The autopilot plays a new game from power on: no other entry, no other inputs.
 void check_autopilot(Options& o) {
     if (!o.showcase && (o.showcase_window || o.showcase_speed != 1 || o.showcase_sound || o.showcase_hold))
         o.error = L"-showcase-window, -showcase-speed, -showcase-sound and -showcase-hold need -showcase";
@@ -352,7 +351,7 @@ void check_needs_rom(Options& o) {
     if (o.shot_at >= 0 && o.shot.empty()) o.error = L"-shot-at needs -shot <file.bmp>";
     if (!o.shots.empty() && o.shot.empty()) o.error = L"-shots needs -shot <file.bmp>";
     if (!o.shots.empty() && o.shot_at >= 0) o.error = L"use either -shot-at or -shots";
-    // -shot allein zeichnet die ganze Karte: -goto und -load gingen dabei still verloren.
+    // -shot alone draws the whole map: -goto and -load would get lost silently.
     const bool whole_map = !o.shot.empty() && o.shot_at < 0 && o.shots.empty();
     if (whole_map && (o.goto_frame >= 0 || !o.load.empty())) o.error = L"-goto and -load need -shot-at or -shots";
     if (!o.rom.empty()) return;

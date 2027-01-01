@@ -1,4 +1,4 @@
-// Ressourcen von evermore.exe (rein ASCII, HANDBUCH.md Abschnitt 14).
+// Resources of evermore.exe (pure ASCII, HANDBUCH.md section 14).
 #include <windows.h>
 
 1 ICON "evermore.ico"

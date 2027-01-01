@@ -1,6 +1,6 @@
-// evermore.exe: Engine für Secret of Evermore (Stand: Szenenablauf vom Logo bis zur ersten Karte, engine/game).
-// Alle Schalter: usage_text in options.cpp (evermore.exe -help).
-// Exitcodes: 0 ok, 1 Fehler, 2 ROM unbekannt oder nicht unterstützt, 3 ROM fehlt oder nicht lesbar.
+// evermore.exe: engine for Secret of Evermore (state: scene flow from the logo to the first map, engine/game).
+// All switches: usage_text in options.cpp (evermore.exe -help).
+// Exit codes: 0 ok, 1 error, 2 ROM unknown or not supported, 3 ROM missing or not readable.
 // The log and settings go beside the program or in the user folder. The saved display mode applies without -mode.
 
 #include <algorithm>
@@ -37,14 +37,14 @@ using namespace evermore;
 
 namespace {
 
-// Fehler sichtbar machen: im Hintergrundmodus und im Schaufenster nur ins Log (keine MessageBox, HANDBUCH.md
-// Abschnitte 18 und 31).
+// Make errors visible: in background mode and in the showcase only into the log (no MessageBox, HANDBUCH.md
+// sections 18 and 31).
 void report(const std::string& text, bool quiet = false) {
     log_line(text);
     if (!quiet && !background_mode()) show_message(widen(text));
 }
 
-// -shot ohne -shot-at und -shots: die ganze Karte über die PPU, Ausschnitt für Ausschnitt.
+// -shot without -shot-at and -shots: the whole map through the PPU, section by section.
 int shoot_room(const Options& o, const std::vector<std::uint8_t>& rom) {
     const Image whole = draw_room_ppu(read_room(rom, o.room.value_or(kCathedralRoom)));
     if (!save_bmp(whole, o.shot)) return report("Could not write " + narrow(o.shot)), 1;
@@ -52,7 +52,7 @@ int shoot_room(const Options& o, const std::vector<std::uint8_t>& rom) {
     return 0;
 }
 
-// -shot-at (eine Datei) oder -shots (je Bild eine), kopflos und ohne Fenster.
+// -shot-at (one file) or -shots (one per frame), headless and without a window.
 int shoot_frames(const Options& o, game::Session& session) {
     const bool series = !o.shots.empty();
     const std::vector<int> frames = series ? o.shots : std::vector<int>{o.shot_at};
@@ -113,10 +113,10 @@ void log_autopilot(const autopilot::Result& r) {
                               r.frames, r.seconds, r.spared));
 }
 
-// -autopilot: ohne Fenster und Tongerät; -showcase: derselbe Lauf im Zuschauerfenster. Bericht ins Protokoll.
-// Keiner liest oder schreibt eine ini.
+// -autopilot: without window and sound device; -showcase: the same run in the viewer window. Report into the log.
+// Neither reads nor writes an ini.
 int fly(const Options& o, std::vector<std::uint8_t> rom) {
-    re::limit_memory("EVERMORE_TEST_MEM_MB");  // Speichergrenze wie bei Tests (HANDBUCH.md Abschnitte 18 und 31)
+    re::limit_memory("EVERMORE_TEST_MEM_MB");  // memory limit as in tests (HANDBUCH.md sections 18 and 31)
     const game::GameData data(std::move(rom), Sram{});
     std::vector<TextLanguage> languages;
     if (!o.lang.empty()) languages = find_text_languages(data.rom(), std::filesystem::path(o.rom).parent_path());
@@ -155,12 +155,12 @@ game::SessionOptions session_options(const Options& o, std::vector<std::uint8_t>
     s.menu_key = o.menu_key;
     s.volumes = o.volumes;
     s.language = o.lang;
-    // Standard: Film überspringen; unbeaufsichtigte Läufe spielen wie das Original (Tests, Galerie). Aufnahmen zählen
-    // Bilder des Ablaufs und überspringen nie, auch nicht mit -skipintro on (der Launcher gibt es mit).
+    // Default: skip the movie; unattended runs play like the original (tests, gallery). Recordings count frames of
+    // the flow and never skip, not even with -skipintro on (the launcher passes it along).
     const bool capture = o.shot_at >= 0 || !o.shots.empty();
     s.skip_intro = !capture && o.skip_intro.value_or(!background_mode());
-    // Breitbild: nur im Fenster ohne Aufnahme, nicht im Hintergrundmodus (Tests, Galerie, Orakel-Vergleiche).
-    // Aufnahmen und Hintergrundläufe bleiben im Bild des Originals, außer -wide on steht ausdrücklich da.
+    // Widescreen: only in a window without recording, not in background mode (tests, gallery, oracle comparisons).
+    // Recordings and background runs stay in the original picture unless -wide on is given explicitly.
     s.wide = widescreen(o);
     s.hud_inset = o.hud_inset.value_or(kHudEdges);
     s.ui_scale = o.ui_scale;
@@ -185,7 +185,7 @@ void log_end(int exit_code) {
     log_line("End: exit code " + std::to_string(exit_code) + " after step: " + last_step());
 }
 
-// Fenster auf, spielen (ohne ROM nur das leere Fenster) und den Anzeigemodus merken.
+// Open the window, play (without a ROM only the empty window) and remember the display mode.
 int play(const Options& o, game::Session* session) {
     const DisplayMode mode = o.mode.value_or(DisplayMode::Window);
     const auto ini = program_folder() / L"evermore.ini";
@@ -200,11 +200,11 @@ int play(const Options& o, game::Session* session) {
         const auto writable_dir = std::filesystem::u8path(re::data_dir(kAppId, ini.parent_path().u8string()));
         wo.placement_file = settings_file(writable_dir / ini.filename()).u8string();
     }
-    if (mode != DisplayMode::Window) wo.fullscreen = mode;  // Ziel von Alt+Enter
+    if (mode != DisplayMode::Window) wo.fullscreen = mode;  // target of Alt+Enter
     log_step("window");
     Window window(wo);
-    if (session) window.present(session->picture());  // das Fenster schreibt das Gerät ins Protokoll
-    window.set_mode(mode);  // nach dem ersten Bild: exklusiv braucht das Gerät; im Hintergrundmodus wirkungslos
+    if (session) window.present(session->picture());  // the window writes the device into the log
+    window.set_mode(mode);  // after the first picture: exclusive needs the device; no effect in background mode
     log_step(session ? "game running" : "empty window running");
     const auto start = std::chrono::steady_clock::now();
     if (session) session->run(window, o.quit_after, o.gamepad);
@@ -219,16 +219,16 @@ int play(const Options& o, game::Session* session) {
     return 0;
 }
 
-// Ohne -rom die ROM, die der Launcher gewählt hat (launcher.ini neben der Exe, [launcher] rom): ein Doppelklick auf
-// evermore.exe zeigt sonst nur ein schwarzes Fenster.
+// Without -rom the ROM the launcher has chosen (launcher.ini beside the exe, [launcher] rom): a double click on
+// evermore.exe otherwise only shows a black window.
 std::wstring rom_from_launcher_ini() {
     const std::string app_dir = narrow(program_folder().wstring());
     const std::wstring ini = widen(re::data_file(kAppId, app_dir, "launcher.ini"));
     return widen(read_setting(ini, "launcher", "rom"));
 }
 
-// Ohne -rom und ohne launcher.ini: die erste ROM-Datei (.sfc, .smc) im Ordner der Exe, in Namensreihenfolge. So startet
-// ./evermore ohne Argumente (macOS, kein Launcher).
+// Without -rom and without launcher.ini: the first ROM file (.sfc, .smc) in the folder of the exe, in name order.
+// So ./evermore starts without arguments (macOS, no launcher).
 std::wstring rom_next_to_exe() {
     std::vector<std::filesystem::path> found;
     std::error_code ec;
@@ -272,8 +272,8 @@ int run(const Options& given) {
         log_step("window without a ROM");
         return play(o, nullptr);
     }
-    // Aus der eigenen Extraktion: ROM einmal lesen und in eigene Daten umsetzen, danach arbeitet die Engine nur
-    // noch mit diesen Daten. Eine Datendatei auf der Platte folgt mit M1b.
+    // From our own extraction: read the ROM once and convert it into our own data, after that the engine works only
+    // with that data. A data file on disk follows with M1b.
     log_step("ROM check");
     std::vector<std::uint8_t> rom;
     const RomCheck c = load_rom(o.rom, rom);
@@ -291,7 +291,7 @@ int run(const Options& given) {
 #ifdef _WIN32
 int WINAPI wWinMain(HINSTANCE, HINSTANCE, LPWSTR, int) {
 #else
-int main() {  // die Kommandozeile liest command_line_args
+int main() {  // command_line_args reads the command line
 #endif
     const auto args = command_line_args();
     re::log_open(game_log_file(re::executable_dir()));
