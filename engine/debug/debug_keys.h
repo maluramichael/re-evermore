@@ -1,68 +1,68 @@
 #pragma once
-// Entwicklertasten (nur zum schnelleren Iterieren, nicht Teil des Spiels):
-//   F1 Einblendung mit Tastenhilfe, P Pause, Punkt ein Bild weiter (in der Pause), Tab gehalten schneller Vorlauf
-//   (mindestens 8x), + und - Geschwindigkeit 1x, 2x, 4x, 8x, 16x (auch auf dem Ziffernblock),
-//   F2/F3/F4 BG1/BG2/BG3 aus und an, F6 Figuren (OBJ) aus und an, F8 Szene neu starten,
-//   1 bis 9 Platz wählen, F5 sofort in den Platz sichern, F9 sofort laden,
-//   F10 (einstellbar, DebugInput::set_menu_key) oder Esc öffnet das interne Menü, das Menü der Plätze
-//   (Spiel steht, Pad-Tasten gehen nicht ans Spiel):
-//     hoch/runter oder 1 bis 9 wählen, Enter (oder F9) laden und schließen, F5 oder S sichern, Entf löschen,
-//     Esc oder die Menütaste schließen.
-//   Lädt ein Platz aus einer Datei (Nachspielen über mehrere Bilder), bricht Esc das Laden ab.
-// Die Tasten wirken mit dem Drücken (Flanke), gemessen einmal je Durchlauf der Hauptschleife, in jedem Modus für alle
-// Tasten: so löst eine Taste, die beim Schließen des Menüs noch unten ist, danach nichts aus.
+// Developer keys (only to iterate faster, not part of the game):
+//   F1 overlay with key help, P pause, period one frame on (while paused), Tab held fast forward (at least 8x),
+//   + and - speed 1x, 2x, 4x, 8x, 16x (also on the number pad),
+//   F2/F3/F4 BG1/BG2/BG3 off and on, F6 figures (OBJ) off and on, F8 restart the scene,
+//   1 to 9 choose a slot, F5 save into the slot at once, F9 load at once,
+//   F10 (changeable, DebugInput::set_menu_key) or Esc opens the internal menu, the slot menu
+//   (the game stands, pad buttons do not go to the game):
+//     up/down or 1 to 9 choose, Enter (or F9) load and close, F5 or S save, Del delete,
+//     Esc or the menu key close.
+//   While a slot loads from a file (replay over several frames), Esc aborts loading.
+// The keys act on press (edge), measured once per pass of the main loop, in every mode for all keys: so a key
+// that is still down when the menu closes triggers nothing afterwards.
 #include <array>
 #include <cstdint>
 #include <functional>
 
 namespace evermore::debug {
 
-// Ebenen als Bits wie im TM-Register ($212C): so kann der Renderer sie direkt ausmaskieren.
+// Layers as bits as in the TM register ($212C): so the renderer can mask them out directly.
 constexpr std::uint8_t kLayerBg1 = 0x01;
 constexpr std::uint8_t kLayerBg2 = 0x02;
 constexpr std::uint8_t kLayerBg3 = 0x04;
 constexpr std::uint8_t kLayerObj = 0x10;
 
 constexpr int kDevSlots = 9;
-// Vorgabe der Menütaste: F10 (VK_F10); Laden liegt nur auf F9.
+// Default of the menu key: F10 (VK_F10); loading is only on F9.
 constexpr int kDefaultMenuKey = 0x79;
 
-// Stufen der Geschwindigkeit (+ und -): Logikbilder je fälligem Takt.
+// Speed steps (+ and -): logic frames per due tick.
 constexpr std::array<int, 5> kSpeeds = {1, 2, 4, 8, 16};
-// Tab gehalten: mindestens so schnell.
+// Tab held: at least this fast.
 constexpr int kTabSpeed = 8;
-// Nächste Stufe nach oben bzw. unten, an den Enden bleibt sie stehen.
+// Next step up or down, stays at the ends.
 int faster(int speed);
 int slower(int speed);
 
-// Ist die Taste (virtueller Tastencode von Windows) gerade unten?
+// Is the key (Windows virtual key code) down right now?
 using KeyDown = std::function<bool(int vk)>;
 
 struct DebugState {
     bool overlay = false;
     bool paused = false;
-    std::uint8_t hidden_layers = 0;  // Bits wie kLayer*
-    int slot = 1;                    // 1 bis kDevSlots, im Menü der gewählte
-    int speed = 1;                   // eine der kSpeeds
-    bool menu = false;               // Menü der Plätze offen (das Spiel steht, eigene Pause neben paused)
-    bool loading = false;            // ein Platz wird nachgespielt (setzt Game): nur Esc wirkt
+    std::uint8_t hidden_layers = 0;  // bits as kLayer*
+    int slot = 1;                    // 1 to kDevSlots, in the menu the chosen one
+    int speed = 1;                   // one of kSpeeds
+    bool menu = false;               // slot menu open (the game stands, a pause of its own besides paused)
+    bool loading = false;            // a slot is being replayed (set by Game): only Esc works
 };
 
-// Was in diesem Durchlauf zu tun ist, außer den Umschaltern, die DebugState direkt ändern.
+// What is to do in this pass, besides the toggles that change DebugState directly.
 struct DebugActions {
-    bool step = false;  // ein Bild weiter (wirkt in der Pause)
-    bool fast = false;  // schneller Vorlauf (Tab gehalten, nicht mit Alt wegen Alt+Tab)
+    bool step = false;  // one frame on (works while paused)
+    bool fast = false;  // fast forward (Tab held, not with Alt because of Alt+Tab)
     bool save = false;
     bool load = false;
-    bool remove = false;  // Platz löschen (Entf im Menü)
+    bool remove = false;  // delete slot (Del in the menu)
     bool restart = false;
-    bool menu_closed = false;  // Menü eben geschlossen: Pad-Tasten erst nach dem Loslassen wieder ans Spiel
-    bool cancel = false;       // Laden abbrechen (Esc beim Nachspielen)
+    bool menu_closed = false;  // menu just closed: pad buttons go to the game again only after release
+    bool cancel = false;       // abort loading (Esc during replay)
 };
 
 class DebugInput {
 public:
-    // Taste, die das interne Menü öffnet und schließt (virtueller Tastencode), Vorgabe kDefaultMenuKey.
+    // Key that opens and closes the internal menu (virtual key code), default kDefaultMenuKey.
     void set_menu_key(int vk) { menu_key_ = vk & 0xFF; }
     int menu_key() const { return menu_key_; }
     DebugActions update(const KeyDown& down, DebugState& state);

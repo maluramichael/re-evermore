@@ -32,20 +32,20 @@ inline constexpr std::array<PartyCheatRow, 9> kPartyCheatRows{{
 }};
 
 const std::vector<const char*>& default_languages();
-// languages: wählbare Sprachen der Dialoge, die erste ist die der geladenen ROM; muss länger leben als das Menü.
+// languages: selectable dialogue languages, the first is that of the loaded ROM; must outlive the menu.
 std::vector<re::menu::Entry> menu_entries(const std::vector<const char*>& languages = default_languages());
 
-// Wert der Zeile "renderer" (Anzeige, nicht änderbar) zum Namen aus Window::renderer(): Direct3D 9, GDI, SDL2, sonst
-// "noch keiner" (Fenster ohne Bildausgabe).
+// Value of the row "renderer" (display, not changeable) for the name from Window::renderer(): Direct3D 9, GDI,
+// SDL2, otherwise "none yet" (window without picture output).
 int renderer_choice(const std::string& name);
 
-// Beschriftung einer Zeile, eines Wertes oder eines Reiters (Englisch, Europe): der Anfang der Sprachschnittstelle.
+// Label of a row, a value or a tab (English, Europe): the start of the language interface.
 std::string menu_label(std::string_view id);
 
 // Line about the selected row, empty for most.
 std::string menu_hint(std::string_view id);
 
-// evermore.ini über GetPrivateProfileString/WritePrivateProfileString: unbekannte Schlüssel bleiben stehen. Rows
+// evermore.ini via GetPrivateProfileString/WritePrivateProfileString: unknown keys stay. Rows
 // the launcher offers too are written to launcher.ini in the same folder.
 re::menu::Store ini_store(const std::wstring& ini);
 

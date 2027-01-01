@@ -13,7 +13,7 @@ constexpr std::uint16_t g(int r0, int r1, int r2, int r3, int r4) {
 constexpr char kFirstChar = ' ';
 constexpr std::uint16_t kUnknown = g(7, 7, 7, 7, 7);
 
-// ASCII 32 bis 95, Zeile für Zeile (Bit 2 = linkes Pixel).
+// ASCII 32 to 95, row by row (bit 2 = left pixel).
 constexpr std::array<std::uint16_t, 64> kGlyphs = {
     g(0, 0, 0, 0, 0), g(2, 2, 2, 0, 2), g(5, 5, 0, 0, 0), g(5, 7, 5, 7, 5),  //   ! " #
     g(3, 6, 7, 3, 6), g(5, 1, 2, 4, 5), g(2, 5, 2, 5, 3), g(2, 2, 0, 0, 0),  // $ % & '
@@ -63,7 +63,7 @@ void darken(Image& img, int x, int y, int w, int h) {
     for (int py = y0; py < y1; ++py)
         for (int px = x0; px < x1; ++px) {
             std::uint32_t& p = img.at(px, py);
-            p = 0xFF000000u | (p >> 2 & 0x003F3F3Fu);  // ein Viertel der Helligkeit
+            p = 0xFF000000u | (p >> 2 & 0x003F3F3Fu);  // a quarter of the brightness
         }
 }
 

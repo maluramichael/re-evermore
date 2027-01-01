@@ -21,7 +21,7 @@ constexpr const char* kRates[] = {"hz_60", "hz_50"};
 constexpr const char* kSpeedNames[] = {"x1", "x2", "x4", "x8", "x16"};
 // Order of game::Kit.
 constexpr const char* kKits[] = {"kit_carried", "kit_new", "kit_everything"};
-// Reihenfolge wie in renderer_choice.
+// Order as in renderer_choice.
 constexpr const char* kRenderers[] = {"direct3d9", "gdi", "sdl2", "no_renderer"};
 
 // The words of launcher.ini for the choices whose names here are labels too.
@@ -175,7 +175,7 @@ std::vector<re::menu::Entry> menu_entries(const std::vector<const char*>& langua
         shared_with_launcher({"ui_size", kTabPicture, Kind::Number, nullptr, nullptr, 1, 1, 4, 1}, "ui_scale"),
     });
     add(re::perf::menu_entries(kTabPicture, "display"));
-    // Nur Anzeige: MenuUi sperrt die Zeile und setzt sie aus Window::renderer().
+    // Display only: MenuUi locks the row and sets it from Window::renderer().
     entries.push_back({"renderer", kTabPicture, Kind::Choice, nullptr, nullptr, 3, 0, 3, 1, kRenderers});
     add(re::menu::volume_entries("sound", {"master", "music", "sfx"}));
     for (const PadButton& b : kPadButtons)

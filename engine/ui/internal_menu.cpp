@@ -13,18 +13,18 @@ namespace {
 constexpr std::uint32_t kDim = 0x90000000u, kPanel = 0xF01A1C24u, kBorder = 0xFF3A3F55u, kTabOn = 0xFFFFFFFFu,
                         kTabOff = 0xFF8A90A8u, kAccent = 0xFFE8B84A, kText = 0xFFD8DCEAu, kMuted = 0xFF7C8298u,
                         kRowOn = 0x40FFFFFFu, kGrey = 0xFF5A5F72u;
-constexpr int kPanelW = 480, kPanelH = 300;   // Einheiten
-constexpr int kBody = 15, kSmall = 12;        // Schrifthöhen in Einheiten
-constexpr int kRowsTop = 44, kRowPitch = 24;  // Zeilen eines Reiters der Einstellungen
+constexpr int kPanelW = 480, kPanelH = 300;   // units
+constexpr int kBody = 15, kSmall = 12;        // font heights in units
+constexpr int kRowsTop = 44, kRowPitch = 24;  // rows of a settings tab
 
-// Rechteck mit Alpha über das Ziel ("over").
+// Rectangle with alpha over the target ("over").
 void fill(Image& dst, const Rect& r, std::uint32_t argb) {
     const int x0 = std::max(0, r.x), x1 = std::min(dst.width, r.x + r.w);
     for (int yy = std::max(0, r.y); yy < std::min(dst.height, r.y + r.h); ++yy)
         for (int xx = x0; xx < x1; ++xx) dst.at(xx, yy) = blend_over(dst.at(xx, yy), argb, argb >> 24);
 }
 
-// Vorschaubild ganzzahlig vergrößert (nächster Nachbar) deckend.
+// Preview picture scaled up by whole numbers (nearest neighbour), opaque.
 void blit(Image& dst, const Image& src, Point at, int scale) {
     for (int i = 0; i < src.width * src.height; ++i) {
         const int sx = i % src.width, sy = i / src.width;
@@ -43,7 +43,7 @@ struct Fonts {
 struct Frame {
     Image& img;
     const Fonts& fonts;
-    int unit, x, y;  // Ecke des Fensters
+    int unit, x, y;  // corner of the window
     int px(int u) const { return u * unit; }
 };
 
@@ -55,7 +55,7 @@ void draw_tabs(const Frame& f, const InternalMenu& m) {
         labels.push_back(m.label(i == kSavesTab ? "saves" : names[static_cast<std::size_t>(i - 1)]));
         total += f.fonts.title.width(labels.back());
     }
-    // Der Abstand gibt nach, wenn die Reiter sonst rechts aus dem Fenster ragten (#3982).
+    // The spacing gives in when the tabs would otherwise stick out of the window on the right (#3982).
     const int gap = std::min(f.px(16), (f.px(kPanelW - 20) - total) / std::max(1, m.tab_count() - 1));
     int x = f.x + f.px(10);
     for (int i = 0; i < m.tab_count(); ++i) {
@@ -186,7 +186,7 @@ InternalMenu::InternalMenu(std::vector<re::menu::Entry> entries, re::menu::Hooks
 void InternalMenu::step_tab(int direction) {
     const int count = tab_count();
     const int next = (tab_ + direction + count) % count;
-    // re::menu führt die Reiter der Einstellungen selbst weiter: von Spielstände (0) auf den ersten, vom ersten zurück.
+    // re::menu moves the settings tabs on itself: from saves (0) to the first, from the first back.
     if (next != kSavesTab && tab_ != kSavesTab)
         menu_.nav(direction > 0 ? re::menu::Nav::NextTab : re::menu::Nav::PrevTab);
     if (next == 1 && tab_ == kSavesTab) {

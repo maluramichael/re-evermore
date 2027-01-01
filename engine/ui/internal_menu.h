@@ -1,8 +1,8 @@
 #pragma once
-// Das interne Menü in Fensterauflösung (#3769, HANDBUCH.md Abschnitt 37): kleines Fenster in der Mitte, Reiter oben
-// (Spielstände zuerst, dann die Reiter der Einstellungen aus re::menu), saubere Schrift, alles im Maßstab des UI.
-// Der Zustand der Einstellungen führt re::menu::Menu (anvil), hier liegen nur Reiterwahl und Zeichnen. Der Reiter
-// Spielstände zeigt das Menü der Plätze (debug/slot_menu.h); seine Tasten behandelt das Spiel wie bisher.
+// The internal menu in window resolution (#3769, HANDBUCH.md section 37): small window in the middle, tabs on top
+// (saves first, then the settings tabs from re::menu), clean font, everything at the scale of the UI. The state of
+// the settings is kept by re::menu::Menu (anvil), here are only tab choice and drawing. The tab Saves shows the
+// slot menu (debug/slot_menu.h); its keys are handled by the game as before.
 #include <re/system_font.h>
 
 #include <cstdint>
@@ -17,7 +17,7 @@
 
 namespace evermore::ui {
 
-// Reiter Nummer 0: die Spielstände; danach die Reiter der Einstellungen in der Reihenfolge von re::menu::Menu::tabs().
+// Tab number 0: the saves; after it the settings tabs in the order of re::menu::Menu::tabs().
 constexpr int kSavesTab = 0;
 
 struct Point {
@@ -41,7 +41,7 @@ public:
     re::menu::Menu& settings() { return menu_; }
     const re::menu::Menu& settings() const { return menu_; }
 
-    // Beschriftung einer Zeile oder eines Reiters in der Sprache des Spiels.
+    // Label of a row or a tab in the language of the game.
     std::string label(std::string_view id) const { return label_ ? label_(id) : std::string(id); }
 
     // Line about the selected row of a settings tab (Hooks::hint), empty: none.
@@ -57,13 +57,13 @@ public:
     int tab() const { return tab_; }
     bool on_saves() const { return tab_ == kSavesTab; }
     int tab_count() const { return 1 + static_cast<int>(menu_.tabs().size()); }
-    // Reiter wechseln (rundum); der Reiter der Einstellungen folgt in re::menu mit.
+    // Switch tab (wrapping); the settings tab in re::menu follows along.
     void step_tab(int direction);
-    // Taste auf einem Reiter der Einstellungen; auf dem Reiter Spielstände ohne Wirkung.
+    // Key on a settings tab; no effect on the tab Saves.
     void nav(re::menu::Nav n);
 
-    // Bild in w x h (Fensterauflösung) mit Alpha: abgedunkelter Hintergrund und das Fenster. unit: Pixel je
-    // Maßeinheit des UI (Schrifthöhe 15 Einheiten), ganzzahlig.
+    // Picture in w x h (window resolution) with alpha: darkened background and the window. unit: pixels per UI unit of
+    // measure (font height 15 units), whole number.
     Image paint(int w, int h, int unit, const debug::SlotMenuView& saves) const;
 
     // Picture below the rows of a tab (the map chosen in the Teleporter), scaled to fit; nullptr: none.
@@ -77,8 +77,8 @@ private:
     const Image* picture_ = nullptr;
 };
 
-// Maßeinheit des UI aus der Höhe des Fensters und dem Maßstab der Oberfläche (ui_scale 1 bis 4): so, dass das Menü
-// bei 1080p mit Maßstab 1 etwa ein Drittel der Höhe nimmt.
+// UI unit of measure from the height of the window and the scale of the surface (ui_scale 1 to 4): so that the
+// menu takes about a third of the height at 1080p with scale 1.
 int menu_unit(int window_h, int ui_scale);
 
 }  // namespace evermore::ui

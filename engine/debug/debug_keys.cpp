@@ -18,7 +18,7 @@ constexpr LayerKey kLayerKeys[] = {
     {VK_F6, kLayerObj},
 };
 
-// Alle Tasten mit Flanke, in jedem Modus gemessen (Kopfkommentar in debug_keys.h).
+// All keys with edge, measured in every mode (header comment in debug_keys.h).
 constexpr int kEdgeKeys[] = {
     VK_F1,        'P',   VK_F2,   VK_F3,     VK_F4, VK_F5,     VK_F6,  VK_F8,       VK_F9,         VK_F10,
     VK_ESCAPE,    VK_UP, VK_DOWN, VK_RETURN, 'S',   VK_DELETE, VK_ADD, VK_SUBTRACT, VK_OEM_PERIOD, VK_OEM_PLUS,
@@ -54,7 +54,7 @@ bool DebugInput::pressed(const KeyDown& down, int vk) {
 DebugActions DebugInput::update(const KeyDown& down, DebugState& state) {
     Edges e{};
     for (const int vk : kEdgeKeys) e[static_cast<std::size_t>(vk)] = pressed(down, vk);
-    // Eine eigene Menütaste außerhalb der Liste: ihre Flanke je Durchlauf genau einmal messen.
+    // An own menu key outside the list: measure its edge exactly once per pass.
     if (std::find(std::begin(kEdgeKeys), std::end(kEdgeKeys), menu_key_) == std::end(kEdgeKeys))
         e[static_cast<std::size_t>(menu_key_)] = pressed(down, menu_key_);
     DebugActions a;
@@ -86,7 +86,7 @@ void DebugInput::play_keys(const Edges& e, const KeyDown& down, DebugState& stat
     a.load = e[VK_F9];
     a.restart = e[VK_F8];
     if (e[VK_ESCAPE]) state.menu = true;
-    // Alt+Tab-Falle (HANDBUCH.md Abschnitt 9): solange Alt unten ist, gilt Tab als losgelassen.
+    // Alt+Tab trap (HANDBUCH.md section 9): while Alt is down, Tab counts as released.
     a.fast = down(VK_TAB) && !down(VK_MENU);
 }
 
@@ -97,7 +97,7 @@ void DebugInput::menu_keys(const Edges& e, DebugState& state, DebugActions& a) {
     a.save = e[VK_F5] || e['S'];
     a.remove = e[VK_DELETE];
     a.load = e[VK_RETURN] || e[VK_F9];
-    // Laden schließt das Menü: danach geht es mit dem geladenen Stand weiter.
+    // Loading closes the menu: after that it goes on with the loaded state.
     if (e[VK_ESCAPE] || a.load) {
         state.menu = false;
         a.menu_closed = true;

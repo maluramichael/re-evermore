@@ -1,7 +1,7 @@
 #pragma once
-// Kleine eingebaute Bitmap-Schrift (3x5 Pixel, ASCII 32 bis 95, Kleinbuchstaben als Großbuchstaben) für die
-// Entwickler-Einblendung. Gezeichnet wird ins fertige Bild nach dem Renderer, nie in den PpuState: die Einblendung
-// gehört nicht zum Spielzustand und taucht in keinem Vergleich mit dem Orakel auf.
+// Small built-in bitmap font (3x5 pixels, ASCII 32 to 95, lower case as upper case) for the developer overlay.
+// It is drawn into the finished picture after the renderer, never into the PpuState: the overlay is not part of the
+// game state and shows up in no comparison with the oracle.
 #include <cstdint>
 #include <string_view>
 
@@ -11,22 +11,22 @@ namespace evermore::debug {
 
 constexpr int kGlyphWidth = 3;
 constexpr int kGlyphHeight = 5;
-constexpr int kCellWidth = kGlyphWidth + 1;  // ein Pixel Abstand
+constexpr int kCellWidth = kGlyphWidth + 1;  // one pixel spacing
 constexpr int kCellHeight = kGlyphHeight + 1;
 
-// Bitmuster eines Zeichens: fünf Zeilen zu drei Bit, Zeile 0 in Bit 14-12, linkes Pixel jeweils im höchsten Bit.
-// Unbekannte Zeichen ergeben ein gefülltes Kästchen.
+// Bit pattern of a character: five rows of three bits, row 0 in bits 14-12, left pixel in the highest bit each.
+// Unknown characters give a filled box.
 std::uint16_t glyph_bits(char c);
 
-// Text ab (x, y) in Farbe argb, jedes Pixel scale x scale groß (das Menü der Plätze zeichnet doppelt), abgeschnitten
-// am Bildrand. Gibt die Breite in Pixeln zurück.
+// Text from (x, y) in color argb, every pixel scale x scale big (the slot menu draws double), cut off at the
+// picture edge. Returns the width in pixels.
 int draw_text(Image& img, int x, int y, std::string_view text, std::uint32_t argb, int scale = 1);
 
-// Rechteck abdunkeln (Hintergrund der Einblendung), abgeschnitten am Bildrand.
+// Darken a rectangle (background of the overlay), cut off at the picture edge.
 void darken(Image& img, int x, int y, int w, int h);
-// Rechteck füllen, abgeschnitten am Bildrand.
+// Fill a rectangle, cut off at the picture edge.
 void fill_rect(Image& img, int x, int y, int w, int h, std::uint32_t argb);
-// src mit der oberen linken Ecke bei (x, y) hineinkopieren, abgeschnitten am Bildrand.
+// Copy src in with the upper left corner at (x, y), cut off at the picture edge.
 void blit(Image& img, const Image& src, int x, int y);
 
 }  // namespace evermore::debug
