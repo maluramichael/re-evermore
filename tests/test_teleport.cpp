@@ -139,7 +139,9 @@ void jump(Rig& r, int map, int kit, const std::filesystem::path& picture = {}) {
     check(r.open(), "F10 opens the menu");
     check(r.to_teleporter(), "there is a tab Cheats");
     // The menu reopens on the row it was closed on.
-    for (int i = 0; i < 3 && r.selected() != "teleport_map"; ++i) r.tap(VK_DOWN);
+    const auto rows = r.menu->internal().settings().rows().size();
+    for (std::size_t i = 0; i < rows && r.selected() != "teleport_map"; ++i) r.tap(VK_DOWN);
+    if (r.selected() != "teleport_map") return check(false, "the map row is available");
     for (const char c : std::to_string(map)) r.tap(c);
     r.tap(VK_RETURN);  // takes the number over
     r.tap(VK_DOWN);
