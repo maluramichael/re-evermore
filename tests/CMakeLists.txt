@@ -8,7 +8,7 @@ add_executable(evermore_test main.cpp check.h support.cpp support.h test_core.cp
                e2e_jungle.cpp e2e_jungle.h
                test_audio.cpp test_audio_slice.cpp test_audio_game.cpp test_victory_audio.cpp audio_compare.cpp audio_compare.h audio_oracle.cpp audio_oracle.h
                test_speed.cpp test_menu.cpp test_internal_menu.cpp test_menu_ui.cpp test_teleport.cpp
-               test_teleport_palette.cpp test_wide.cpp test_autopilot.cpp
+               test_teleport_palette.cpp test_wide.cpp test_field_light.cpp test_autopilot.cpp
                test_launcher.cpp test_performance.cpp test_reports.cpp program_run.cpp program_run.h
                test_broken_files.cpp test_ring.cpp test_ring_oracle.cpp test_ring_field.cpp test_ring_pages.cpp ring_run.cpp ring_run.h
                ${CMAKE_SOURCE_DIR}/app/options.cpp)

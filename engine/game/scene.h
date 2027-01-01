@@ -12,6 +12,7 @@
 #include <vector>
 #include "core/span.h"
 
+#include "gfx/field_light.h"
 #include "gfx/image.h"
 #include "gfx/ppu.h"
 #include "gfx/wide_layout.h"
@@ -76,6 +77,7 @@ public:
     // Ein Bild weiter; buttons: Pad-Bits (scene/pad.h), die im laufenden Bild abgefragt wurden.
     virtual void step(std::uint16_t buttons) = 0;
     virtual const PpuState& ppu() const = 0;
+    virtual std::optional<FieldLight> field_light() const { return std::nullopt; }
     // Breitbild (#3726): das Bild mit mehr Karte neben dem Sichtfeld, spec.width Kartenpixel breit; nullopt, wo die
     // Szene es nicht kann (alles außer einem gewöhnlichen Kartenbild: dort bleibt es bei 256x224 mit Rand).
     virtual std::optional<Image> wide_picture(const WideSpec& spec, std::uint8_t hidden_layers) const {

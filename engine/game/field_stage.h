@@ -59,6 +59,7 @@ public:
     void step(std::uint16_t buttons) override;
     // NOLINTNEXTLINE(bugprone-unchecked-optional-access): Konstruktoren setzen genau play_ oder view_.
     const PpuState& ppu() const override { return play_ ? play_->ppu() : view_->ppu; }
+    std::optional<FieldLight> field_light() const override;
     std::optional<Image> wide_picture(const WideSpec& spec, std::uint8_t hidden_layers) const override;
     SceneInfo info() const override;
     int song() const override;

@@ -16,6 +16,7 @@
 #include "scene/wide_view.h"
 #include "script/memory.h"
 #include "sprite/actor.h"
+#include "sprite/actor_word.h"
 
 namespace evermore::game {
 namespace {
@@ -248,6 +249,20 @@ SceneExit FieldStage::exit() const {
 std::shared_ptr<const SceneCarry> FieldStage::carry() const {
     if (exit() != SceneExit::Retry) return nullptr;
     return carry_for_retry(*play_);
+}
+
+std::optional<FieldLight> FieldStage::field_light() const {
+    // The cave uses engine-authored lighting at presentation time, independently of the script and PPU state.
+    constexpr int kOglinCaves = 75;
+    constexpr int kLightAboveFeet = 12;
+    if (!play_ || play_->map() != kOglinCaves || !play_->plain_field() || play_->game_over()) return std::nullopt;
+    const auto mem = wram();
+    const auto player = read_u16(mem, kWramControlled);
+    if (player != script::kBoyEntity && player != script::kDogEntity) return std::nullopt;
+    const Field& f = field();
+    const int x = read_u16(mem, player + static_cast<std::size_t>(ActorWord::X));
+    const int y = read_u16(mem, player + static_cast<std::size_t>(ActorWord::Y));
+    return FieldLight{x - f.camera_x(), y - f.camera_y() - kLightAboveFeet};
 }
 
 std::optional<Image> FieldStage::wide_picture(const WideSpec& spec, std::uint8_t hidden_layers) const {

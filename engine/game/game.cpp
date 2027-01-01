@@ -429,9 +429,11 @@ void Game::disable_cheats() {
 }
 
 Image Game::picture(const WideSpec& spec) const {
+    const Scene& scene = flow_->scene();
     std::optional<Image> wide;
-    if (spec.width > kSnesWidth) wide = flow_->scene().wide_picture(spec, debug_.hidden_layers);
-    Image img = wide ? std::move(*wide) : render(flow_->scene().ppu(), debug_.hidden_layers);
+    if (spec.width > kSnesWidth) wide = scene.wide_picture(spec, debug_.hidden_layers);
+    Image img = wide ? std::move(*wide) : render(scene.ppu(), debug_.hidden_layers);
+    if (const auto light = scene.field_light()) shade_field(img, *light);
     if (load_) {
         debug::draw_progress(img, "LOADING " + slot_text(load_->slot), load_percent());
     } else if (debug_.menu) {

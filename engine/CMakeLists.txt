@@ -50,6 +50,7 @@ add_library(evermore_engine STATIC
   scene/load_confirm_snes.cpp scene/load_confirm_snes.h
   save/sram.cpp save/sram.h
   gfx/image.cpp gfx/image.h
+  gfx/field_light.cpp gfx/field_light.h
   gfx/ppu.h
   gfx/ppu_render.cpp gfx/ppu_render.h gfx/ppu_render_internal.h
   gfx/ppu_render_bg.cpp gfx/ppu_render_obj.cpp gfx/ppu_render_math.cpp
