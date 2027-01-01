@@ -153,7 +153,7 @@ EVERMORE_TEST(save_open_bus_bytes_stay_out_of_party_wram) {
     check(sram.slot_valid(0), "open bus bytes are covered by the slot checksum");
     const SaveSlot saved = sram.slot(0);
     for (const auto offset : kSlotOffsets) {
-        const auto first = saved.data.begin() + static_cast<std::ptrdiff_t>(offset - 2);
+        const auto* const first = saved.data.data() + (offset - 2);
         check(std::all_of(first, first + kBonusBytes, [](std::uint8_t byte) { return byte == kOpenBus; }),
               "both party blocks store fourteen $4F bytes, even with active bonuses");
     }
