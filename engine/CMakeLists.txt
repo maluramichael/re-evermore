@@ -85,7 +85,7 @@ game/menu_ui.cpp game/menu_ui.h ui/internal_menu.cpp ui/internal_menu.h
   game/clock.cpp game/clock.h
   game/devstate.cpp game/devstate.h
   game/replay.cpp game/replay.h
-  game/teleport.cpp game/teleport.h game/dev_slots.cpp game/dev_slots.h
+  game/map_act.cpp game/map_act.h game/teleport.cpp game/teleport.h game/dev_slots.cpp game/dev_slots.h
   game/checkpoint.cpp game/checkpoint.h
   game/startup.cpp game/startup.h
   game/headless.cpp game/headless.h

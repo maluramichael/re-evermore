@@ -18,7 +18,6 @@ constexpr std::uint32_t kPriceBackSprites = 0xD1468B, kPriceBackBytes = 7, kPric
 constexpr std::uint32_t kCursorSprite = 0xCD32C9;
 constexpr std::uint8_t kCursorAttr = 0x3C, kIconAttr = 0x30;
 constexpr std::uint32_t kMarkerSprites = 0xC500DB, kMarkerAttrs = 0x8EB506, kCollarMarkers = 0x8EB512;
-constexpr std::size_t kCollarStyle = 0x2363;
 // $90CC8C: color $BE (OBJ row 3, color 14) comes from $0F52.
 constexpr std::size_t kChargeColor = 0x0F52, kChargeColorIndex = 0xBE;
 
@@ -105,7 +104,7 @@ std::vector<SpriteDraw> RingSnes::draws(const FieldRing& ring, Bytes wram, bool 
             // Offset in the marker tables. For a collar it depends on its type ($2363).
             std::size_t marker = 0;
             if (mark == menu::RingMark::Collar)
-                marker = peek_u16(rom_, hirom_to_file(kCollarMarkers) + peek_u16(wram, kCollarStyle));
+                marker = peek_u16(rom_, hirom_to_file(kCollarMarkers) + peek_u16(wram, script::kDogForm));
             const auto attr =
                 static_cast<std::uint8_t>(peek_u16(rom_, hirom_to_file(kMarkerAttrs) + marker) | kIconAttr);
             out.push_back(draw_at(at, attr, peek_u24(rom_, hirom_to_file(kMarkerSprites) + marker)));

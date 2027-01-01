@@ -29,7 +29,8 @@ Spot teleport_spot(Bytes rom, const Room& room);
 std::unique_ptr<FieldStage> new_game_stage(const GameData& data);
 
 // The scene that leaves the running map of from for map. NewGame: from has to be a new game. A boy without a weapon
-// gets the first one: the story never has him on most maps without one, and their scripts arm him.
+// gets the first one: the story never has him on most maps without one, and their scripts arm him. Dog and currency are
+// those of the act of the map (game/map_act.h).
 std::unique_ptr<FieldStage> teleport_stage(const GameData& data, const FieldStage& from, const Room& map, Kit kit);
 
 }  // namespace evermore::game

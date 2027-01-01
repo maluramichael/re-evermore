@@ -37,7 +37,7 @@ constexpr std::uint16_t kBoyAction6C = 0x0A6C, kBoyAction6CValue = 0x478E;
 // core/item_tables.h), weapon ($0ABA) and shown weapon ($1436); dog ($8F9441: $2443, table $8F:9433).
 constexpr std::uint16_t kNoWeapon = 0x23BF;
 constexpr std::uint16_t kItemAdd = 0x243D, kItemRemove = 0x243F, kWeaponNew = 0x2441, kDogGearNew = 0x2443;
-constexpr std::uint16_t kWeapon = 0x0ABA, kWeaponShown = 0x1436, kDogGear = 0x2363;
+constexpr std::uint16_t kWeapon = 0x0ABA, kWeaponShown = 0x1436;
 constexpr std::uint32_t kItemFlagAddr = 0x8CBF91, kItemFlagBits = 0x8CBFB9;
 constexpr std::uint32_t kDogGearIndex = 0x8F9433, kDogGearBank = 0x8F0000;
 constexpr std::uint16_t kBoyPaletteOverride = 0x23CD, kDogPaletteOverride = 0x23CF;
@@ -92,7 +92,7 @@ combat::PartyGear gear_of(Bytes wram, combat::PartyMember who) {
         g.armor = {peek_u16(wram, kBoyArmor), peek_u16(wram, kBoyArmor + 2u), peek_u16(wram, kBoyArmor + 4u)};
     } else {
         g.armor = {peek_u16(wram, kDogArmor), 0, 0};
-        g.dog_collar = peek_u16(wram, kDogGear);
+        g.dog_collar = peek_u16(wram, script::kDogForm);
     }
     return g;
 }
@@ -216,7 +216,7 @@ void equip_dog(Vm& vm, ActorEngine& engine) {
     const std::uint16_t x = vm.r16(kDogGearNew);
     if (x == 0) return;
     const SpriteRom& rom = engine.rom();
-    vm.w16(kDogGear, x);
+    vm.w16(script::kDogForm, x);
     vm.w16(kDogGearNew, 0);
     const std::uint16_t record = dog_gear_record(rom, x);
     const auto d = [&](unsigned off) { return rom.word(kDogGearBank | u16(record + off)); };
@@ -337,7 +337,13 @@ bool equip_party(Vm& vm, ActorEngine& engine) {
 void request_gear_again(Vm& vm) {
     vm.w16(kWeaponShown, 0xFFFF);
     if (vm.r16(kWeaponNew) == 0) vm.w16(kWeaponNew, vm.mem[kWeaponByte]);
-    if (vm.r16(kDogGearNew) == 0) vm.w16(kDogGearNew, vm.r16(kDogGear));
+    if (vm.r16(kDogGearNew) == 0) vm.w16(kDogGearNew, vm.r16(script::kDogForm));
+}
+
+void request_dog(evermore::span<std::uint8_t> wram, std::uint16_t form) {
+    // Both words: some start scripts ask for the form in $2363 again ($93DC99) before the first character pass.
+    write_u16(wram, script::kDogForm, form);
+    write_u16(wram, kDogGearNew, form);
 }
 
 void reset_teleport_party_palettes(Vm& vm, const SpriteRom& rom) {
@@ -350,7 +356,7 @@ void reset_teleport_party_palettes(Vm& vm, const SpriteRom& rom) {
                                           : rom.word(weapon_record(vm, rom, weapon) + kWeaponPaletteOffset);
     vm.w16(kBoyRecord + 0x09u, boy_palette);
     const std::uint16_t next_dog = vm.r16(kDogGearNew);
-    const std::uint16_t dog = next_dog ? next_dog : vm.r16(kDogGear);
+    const std::uint16_t dog = next_dog ? next_dog : vm.r16(script::kDogForm);
     const std::uint16_t record = dog_gear_record(rom, dog ? dog : kStartingDogGear);
     vm.w16(kDogRecord + 0x09u, rom.word(kDogGearBank | u16(record + kDogGearPaletteOffset)));
 }
@@ -412,7 +418,7 @@ void new_party(Vm& vm, ActorEngine& engine) {
     constexpr std::uint16_t kGearLevels = 0x0ADD, kGearLevelsEnd = 0x0AF5;
     vm.w16(kGearBase, 0x0100);
     for (std::uint16_t a = kGearLevels; a <= kGearLevelsEnd; a = u16(a + 2)) vm.w16(a, 0x0100);
-    for (const std::uint16_t a : {kWeapon, kWeaponShown, kDogGear, std::uint16_t{0x0ABC}}) vm.w16(a, 0);
+    for (const std::uint16_t a : {kWeapon, kWeaponShown, script::kDogForm, std::uint16_t{0x0ABC}}) vm.w16(a, 0);
     vm.w16(kDogGearNew, kStartingDogGear);
     vm.w16(kWeaponNew, 2);
     equip_party(vm, engine);

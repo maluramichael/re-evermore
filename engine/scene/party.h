@@ -28,6 +28,10 @@ bool equip_party(script::Vm& vm, ActorEngine& engine);
 // no request is pending; the next character pass applies them (equip_party).
 void request_gear_again(script::Vm& vm);
 
+// For a jump past the story's scripts: this form of the dog ($2443, offset into the table $8F9433). The next character
+// pass applies it (equip_party).
+void request_dog(evermore::span<std::uint8_t> wram, std::uint16_t form);
+
 // Drop the source map's recolors so the loader starts with the equipment palettes before the next map script runs.
 void reset_teleport_party_palettes(script::Vm& vm, const SpriteRom& rom);
 

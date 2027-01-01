@@ -9,6 +9,7 @@
 #include "game/flow.h"
 #include "game/game_data.h"
 #include "game/intro_stage.h"
+#include "game/map_act.h"
 #include "game/menu_stages.h"
 #include "game/scene_carry.h"
 #include "scene/pad.h"
@@ -118,6 +119,7 @@ std::unique_ptr<FieldStage> teleport_stage(const GameData& data, const FieldStag
     if (memory.size() < script::kWramSize) return nullptr;
     if (kit == Kit::Everything) give_everything(data.ring_tables(), memory);
     if (memory[kWeaponByte] == 0) memory[kWeaponByte] = 2;
+    enter_act(memory, map.index);
     // Jumped out of a game over: boy and dog are back on their feet. HP at +$2A, the maximum in the record (+$60).
     constexpr std::size_t kHp = 0x2A, kRecord = 0x60, kRecordMaxHp = 0x0F;
     for (const std::size_t figure : {script::kBoyEntity, script::kDogEntity})

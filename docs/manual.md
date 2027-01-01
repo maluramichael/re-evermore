@@ -75,7 +75,7 @@ Switch on "Cheats" on the launcher's Game page (or start with `-cheats on`). The
 2. **Equipment:** "As carried" takes along what you have in the running game, "As in a new game" starts fresh, "Everything" gives every weapon, formula, ingredient, item and piece of gear, and money.
 3. **Teleport:** press Enter.
 
-Every map loads, but many are not finished: the engine is built in story order, so scripts on later maps stop early. That is known. A boy without a weapon gets the first one. After a jump or a cheat that changes play, F5 reports `CANNOT SAVE THIS RUN`. F9 still loads the last successful save. Saving in the game itself works as usual.
+Every map loads, but many are not finished: the engine is built in story order, so scripts on later maps stop early. That is known. A boy without a weapon gets the first one. The dog takes the shape of the act the map belongs to, and you earn and pay in the currency of that act. After a jump or a cheat that changes play, F5 reports `CANNOT SAVE THIS RUN`. F9 still loads the last successful save. Saving in the game itself works as usual.
 
 **Walk through walls** lets you pass walls, objects, and other figures. You can still use doors, talk, and open chests. Turning it off inside a wall moves the party to nearby free ground. Saving in the game stores a free position without moving the party there until you load.
 
