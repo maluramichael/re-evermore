@@ -165,7 +165,7 @@ bool CollisionGrid::contains(int x, int y) const {
     constexpr int kCoordinateLimit = 0x1000;
     if (x < 0 || y < 0 || x >= kCoordinateLimit || y >= kCoordinateLimit) return false;
     const int col = x / kCellSize, row = y / kCellSize;
-    return col < width && row < height && static_cast<std::size_t>(row * width + col) < cells.size();
+    return col < width && row < height && static_cast<std::size_t>(row) * static_cast<std::size_t>(width) + static_cast<std::size_t>(col) < cells.size();
 }
 
 std::uint16_t CollisionGrid::attribute(int cell) const {
