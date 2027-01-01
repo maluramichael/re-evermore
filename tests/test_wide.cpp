@@ -110,42 +110,49 @@ std::filesystem::path snescall_root(const std::string& rom_dir) {
     return root;
 }
 
+constexpr std::uint32_t kBoyBar = 0xff0000ff, kDogBar = 0xff00ff00, kText = 0xffeeeeee;
+constexpr int kTestBarWidth = 88, kLeftMargin = 9;
+
+struct HudCase {
+    int width;
+    int size;
+    int box_width;
+};
+
+void check_hud_position(const Image& full, const Image& plain, const HudCase& mode, int inset) {
+    const int center = (mode.width - kSnesWidth) / 2;
+    Image wide(mode.width, kSnesHeight);
+    for (int x = 0; x < kSnesWidth; ++x) wide.at(center + x, kSnesHeight - 1) = full.at(x, kSnesHeight - 1);
+    move_wide_hud({full, plain, center}, inset, mode.size, wide);
+
+    const int travel = std::min(center, mode.width / 2 - kLeftMargin - mode.box_width);
+    const int start = kLeftMargin + (travel * inset + 50) / 100;
+    bool matches = true;
+    for (int x = 0; x < wide.width; ++x) {
+        const int reflected = mode.width - 1 - x;
+        std::uint32_t expected = plain.at(0, 0);
+        if (x >= start && x < start + mode.box_width) expected = kBoyBar;
+        if (reflected >= start && reflected < start + mode.box_width) expected = kDogBar;
+        matches &= wide.at(x, kSnesHeight - 1) == expected;
+    }
+    check(matches && start + mode.box_width <= mode.width / 2,
+          "HUD bounds and position at width " + std::to_string(mode.width) + ", size " + std::to_string(mode.size) +
+              ", inset " + std::to_string(inset));
+}
+
 }  // namespace
 
 EVERMORE_TEST(wide_hud_positions_both_bars_at_every_supported_size) {
-    constexpr std::uint32_t kBoy = 0xff0000ff, kDog = 0xff00ff00, kText = 0xffeeeeee;
-    constexpr int kBoxWidth = 88, kLeftMargin = 9;
     const Image plain(kSnesWidth, kSnesHeight);
     Image full = plain;
-    for (int x = kLeftMargin; x < kLeftMargin + kBoxWidth; ++x) {
-        full.at(x, kSnesHeight - 1) = kBoy;
-        full.at(kSnesWidth - 1 - x, kSnesHeight - 1) = kDog;
+    for (int x = kLeftMargin; x < kLeftMargin + kTestBarWidth; ++x) {
+        full.at(x, kSnesHeight - 1) = kBoyBar;
+        full.at(kSnesWidth - 1 - x, kSnesHeight - 1) = kDogBar;
     }
-    for (const int width : {kWide16By9, 796}) {
-        const int center = (width - kSnesWidth) / 2;
-        for (const int size : {1, 4}) {
-            const int bar_width = size == 1 ? kBoxWidth : width == kWide16By9 ? 178 : 352;
-            const int travel = std::min(center, width / 2 - kLeftMargin - bar_width);
-            for (const int inset : {kHudEdges, 50, kHudCenter}) {
-                Image wide(width, kSnesHeight);
-                for (int x = 0; x < kSnesWidth; ++x) wide.at(center + x, kSnesHeight - 1) = full.at(x, kSnesHeight - 1);
-                move_wide_hud({full, plain, center}, inset, size, wide);
-
-                const int start = kLeftMargin + (travel * inset + 50) / 100;
-                bool matches = true;
-                for (int x = 0; x < wide.width; ++x) {
-                    const int reflected = width - 1 - x;
-                    std::uint32_t expected = plain.at(0, 0);
-                    if (x >= start && x < start + bar_width) expected = kBoy;
-                    if (reflected >= start && reflected < start + bar_width) expected = kDog;
-                    matches &= wide.at(x, kSnesHeight - 1) == expected;
-                }
-                check(matches && start + bar_width <= width / 2,
-                      "HUD bounds and position at width " + std::to_string(width) + ", size " + std::to_string(size) +
-                          ", inset " + std::to_string(inset));
-            }
-        }
-    }
+    constexpr HudCase modes[] = {
+        {kWide16By9, 1, kTestBarWidth}, {kWide16By9, 4, 178}, {796, 1, kTestBarWidth}, {796, 4, 352}};
+    for (const HudCase& mode : modes)
+        for (const int inset : {kHudEdges, 50, kHudCenter}) check_hud_position(full, plain, mode, inset);
 
     Image overlapped = full;
     Image wide(kWide16By9, kSnesHeight);
