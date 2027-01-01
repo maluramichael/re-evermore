@@ -1,8 +1,8 @@
 #pragma once
-// Minimaler Testrahmen nach re-sacredgold tests/check.h: Jede tests/test_*.cpp registriert Fälle mit
-// EVERMORE_TEST(name) { ... } und prüft mit check(bedingung, text). Fälle bekommen den ROM-Ordner als Argument.
-// EVERMORE_TEST_DATA(name) für Fälle, die die ROM brauchen: ohne <rom-ordner>/Secret of Evermore (Europe).sfc
-// (GitHub-Build, tools/build_setup.py) werden sie übersprungen und als "skipped" gemeldet, nicht als bestanden.
+// Minimal test framework after re-sacredgold tests/check.h: every tests/test_*.cpp registers cases with
+// EVERMORE_TEST(name) { ... } and checks with check(condition, text). Cases get the ROM folder as argument.
+// EVERMORE_TEST_DATA(name) for cases that need the ROM: without <rom folder>/Secret of Evermore (Europe).sfc
+// (GitHub build, tools/build_setup.py) they are skipped and reported as "skipped", not as passed.
 #include <string>
 #include <vector>
 
@@ -30,15 +30,15 @@ struct Registrar {
 
 void check(bool ok, const std::string& what);
 
-// Der laufende Fall kann nicht prüfen, was er prüfen soll (z. B. lokale Emulator-Abzüge fehlen). Er zählt dann als
-// übersprungen statt als bestanden, außer eine Prüfung im selben Fall ist fehlgeschlagen. Aufruf: return skip(...).
+// The running case cannot check what it should (e.g. local emulator dumps are missing). It then counts as
+// skipped instead of passed, unless a check of the same case has failed. Call: return skip(...).
 void skip(const std::string& why);
 
-// Fortschrittszahl für tools/progress.py: done von total unter einem festen Schlüssel. Nur aufrufen, wenn der Fall
-// die Zahl selbst nachgewiesen hat.
+// Progress number for tools/progress.py: done of total under a fixed key. Call only when the case
+// has proven the number itself.
 void progress(const std::string& key, long long done, long long total);
 
-// Ordner, in dem evermore_test.exe liegt (dort liegt nach tools/build.py auch evermore.exe).
+// Folder that holds evermore_test.exe (after tools/build.py evermore.exe is there too).
 std::string exe_dir();
 
 // Folder for the files a person or a tool reads after the run (opcodes.txt, autopilot pictures): EVERMORE_TEST_OUT,
@@ -47,7 +47,7 @@ std::string out_dir();
 
 }  // namespace evermore::test
 
-// name ist ein Bezeichner, kein Ausdruck.
+// name is an identifier, not an expression.
 // NOLINTBEGIN(bugprone-macro-parentheses)
 #define EVERMORE_TEST(name)                                                  \
     static void name(const std::string& rom_dir);                            \

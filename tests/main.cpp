@@ -1,8 +1,8 @@
-// evermore_test.exe <rom-ordner> [filter]: führt alle registrierten Fälle aus (optional nur Namen mit filter).
-// Ohne Filter schreibt der Lauf test-results.json neben die Exe: Ergebnis je Fall und die Fortschrittszahlen
-// (progress), Grundlage für tools/progress.py. Läuft kein Fall (Filter ohne Treffer, nichts gelinkt), ist das ein
-// Fehler; die Schlusszeile nennt die Zahl der gelaufenen Fälle. Hängt ein Fall länger als EVERMORE_TEST_TIMEOUT_S
-// Sekunden (Vorgabe 1800, 0 aus), endet der Prozess mit 124.
+// evermore_test.exe <rom folder> [filter]: runs all registered cases (optionally only names with filter).
+// Without a filter the run writes test-results.json beside the exe: the result per case and the progress numbers
+// (progress), the base for tools/progress.py. If no case runs (filter without a hit, nothing linked), that is an
+// error; the last line names the number of cases run. If a case hangs longer than EVERMORE_TEST_TIMEOUT_S
+// seconds (default 1800, 0 off), the process ends with 124.
 // For tools/test_parallel.py: "evermore_test.exe --list" prints the case names in their order, a filter "=<name>" takes
 // that one case only, and EVERMORE_TEST_RESULTS=<file> writes the results there, also for a filtered run.
 // EVERMORE_TEST_OUT=<folder> takes the files meant to be looked at (out_dir), which otherwise lie beside the exe.
@@ -53,7 +53,7 @@ std::string json_escape(const std::string& s) {
 
 }  // namespace
 
-// Im ANSI-Zeichensatz wie rom_dir (tests/support.h), damit Tests beides zusammensetzen können.
+// In the ANSI code page like rom_dir (tests/support.h), so that tests can join the two.
 std::string exe_dir() {
     return std::filesystem::u8path(re::executable_dir()).string();
 }
@@ -118,9 +118,9 @@ void progress(const std::string& key, long long done, long long total) {
 }  // namespace evermore::test
 
 #ifdef _WIN32
-// Harte Speichergrenze für den Testlauf (Job Object, gilt auch für gestartete Kindprozesse): Ein Test hat einmal
-// 105 GB belegt, während auf dem Rechner gearbeitet wurde. Vorgabe 4 GB, mit EVERMORE_TEST_MEM_MB änderbar. Der
-// Job lebt bis zum Prozessende, der Griff wird absichtlich nicht geschlossen.
+// Hard memory limit for the test run (job object, also covers started child processes): a test once
+// took 105 GB while the machine was in use. Default 4 GB, changeable with EVERMORE_TEST_MEM_MB. The
+// job lives until the process ends, the handle is deliberately not closed.
 void limit_test_memory() {
     std::size_t mb = 4096;
     if (const std::wstring v = evermore::environment_variable(L"EVERMORE_TEST_MEM_MB"); !v.empty())
@@ -135,8 +135,8 @@ void limit_test_memory() {
         std::printf("     Hinweis: Speichergrenze nicht gesetzt (Fehler %lu)\n", GetLastError());
 }
 
-// CRT-Meldungen (assert, Iteratorprüfung, /RTC1, abort, Absturz) nach stderr statt in ein Fenster: ein Dialog hielte
-// den unbeaufsichtigten Lauf an und käme in den Vordergrund (HANDBUCH.md Abschnitte 18 und 26, wie quiet_crt in
+// CRT messages (assert, iterator check, /RTC1, abort, crash) to stderr instead of a window: a dialog would stop
+// the unattended run and come to the front (HANDBUCH.md sections 18 and 26, like quiet_crt in
 // anvil src/test_main.cpp).
 void quiet_crt() {
     SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX);
@@ -150,19 +150,19 @@ void quiet_crt() {
 #endif
 }
 
-// Zeitgrenze je Fall wie in anvil src/test_main.cpp: ein hängender Fall hielte sonst Build und Pre-Push auf. Die
-// letzte Zeile "== <fall>" nennt den Schuldigen.
+// Time limit per case as in anvil src/test_main.cpp: a hanging case would otherwise hold up build and pre-push. The
+// last line "== <case>" names the culprit.
 void CALLBACK time_up(void*, BOOLEAN) {
     std::fputs("FAIL Zeitgrenze überschritten\n", stdout);
     std::fflush(stdout);
     TerminateProcess(GetCurrentProcess(), 124);
 }
 #else
-// macOS: keine Speichergrenze (RLIMIT_AS wird dort ignoriert, anvil re/mem_limit.h), die Zeitgrenze hält ein Wächter.
+// macOS: no memory limit (RLIMIT_AS is ignored there, anvil re/mem_limit.h), the time limit is kept by a watchdog.
 void limit_test_memory() {}
 void quiet_crt() {}
 
-// Beendet den Prozess mit 124, wenn der Fall länger als ms Millisekunden läuft; endet mit dem Fall.
+// Ends the process with 124 when the case runs longer than ms milliseconds; ends with the case.
 class CaseWatchdog {
 public:
     explicit CaseWatchdog(unsigned long ms) {
@@ -213,16 +213,16 @@ bool run_case(const evermore::test::Registry::Entry& e, const std::string& game,
 #else
     const CaseWatchdog watchdog(limit);
 #endif
-    // Im Leck-Build (tools/check.py --only leak) läuft jeder Fall zweimal: er muss wiederholbar sein.
+    // In the leak build (tools/check.py --only leak) every case runs twice: it has to be repeatable.
     const long long leaked = re::leaked_bytes([&] {
         g_skip = false;
         try {
             e.fn(game);
         } catch (const std::exception& ex) {
-            check(false, std::string(e.name) + ": Ausnahme: " + ex.what());
+            check(false, std::string(e.name) + ": exception: " + ex.what());
         }
     });
-    if (leaked > 0) check(false, std::string(e.name) + ": Speicherleck, " + std::to_string(leaked) + " Byte");
+    if (leaked > 0) check(false, std::string(e.name) + ": memory leak, " + std::to_string(leaked) + " bytes");
 #ifdef _WIN32
     if (timer) DeleteTimerQueueTimer(nullptr, timer, nullptr);
 #endif
@@ -242,13 +242,13 @@ int main(int argc, char** argv) {
     limit_test_memory();
     const std::string filter = argc > 2 ? argv[2] : "";
     const bool record = filter.empty() || !evermore::environment_variable(L"EVERMORE_TEST_RESULTS").empty();
-    // ROM vorhanden? Ohne sie laufen nur die Fälle, die keine brauchen (EVERMORE_TEST_DATA, check.h).
+    // ROM there? Without it only the cases that need none run (EVERMORE_TEST_DATA, check.h).
     std::error_code have_ec;
     const bool have_data = std::filesystem::is_regular_file(rom_file(game), have_ec);
     if (!have_data) std::printf("Keine ROM in %s: Fälle mit ROM-Daten werden übersprungen\n", game.c_str());
     std::vector<std::pair<std::string, bool>> cases;
     std::vector<std::string> skipped;
-    // Vor einem vollen Lauf das alte Ergebnis löschen: nach einem Abbruch darf kein alter Stand aufgezeichnet werden.
+    // Delete the old result before a full run: after an abort no old state may be recorded.
     if (record) std::remove(results_file().c_str());
     const unsigned long limit = timeout_ms();
     for (const Registry::Entry& e : Registry::all()) {
@@ -267,8 +267,8 @@ int main(int argc, char** argv) {
         }
         cases.emplace_back(e.name, g_failures == before);
     }
-    // Ein Lauf, in dem nichts lief, ist kein grüner Lauf.
-    if (cases.empty() && skipped.empty()) check(false, "kein Testfall lief");
+    // A run in which nothing ran is not a green run.
+    if (cases.empty() && skipped.empty()) check(false, "no test case ran");
     std::printf("%s (%zu Fälle gelaufen, %d Fehler, %zu übersprungen)\n", g_failures ? "FEHLGESCHLAGEN" : "BESTANDEN",
                 cases.size(), g_failures, skipped.size());
     if (record) write_results(cases, skipped);

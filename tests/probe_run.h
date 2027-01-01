@@ -1,8 +1,8 @@
 #pragma once
-// Die Engine neben einem Mitschnitt von tools/oracle/death_watch.lua (tests/test_death.cpp, tests/test_attacks.cpp,
+// The engine beside a recording of tools/oracle/death_watch.lua (tests/test_death.cpp, tests/test_attacks.cpp,
 // tests/test_finds.cpp):
-// Einstieg aus dem Zustand eines Bilds, dann Durchlauf für Durchlauf über den Zähler $0B19. Aus dem Mitschnitt kommen
-// Tasten, Pokes, der Zufall vor den Figuren und die Weite der Wegsuche (docs/architecture.md, Punkt 6).
+// entry from the state of a frame, then pass by pass over the counter $0B19. From the recording come
+// keys, pokes, the random value before the figures and the reach of the path search (docs/architecture.md, point 6).
 #include <algorithm>
 #include <array>
 #include <cstddef>
@@ -38,11 +38,11 @@ struct Recording {
     std::filesystem::path dir;
     Trace trace;
     FightFrames frames;
-    std::map<int, std::uint16_t> tick_of;        // Bild -> $0B19 am Ende
-    std::map<std::uint16_t, int> first, last;    // Takt -> erstes und letztes Bild
-    std::map<std::uint16_t, std::uint64_t> rng;  // Takt -> Zufall vor den Figuren
+    std::map<int, std::uint16_t> tick_of;        // frame -> $0B19 at the end
+    std::map<std::uint16_t, int> first, last;    // tick -> first and last frame
+    std::map<std::uint16_t, std::uint64_t> rng;  // tick -> random value before the figures
     std::map<int, std::array<std::uint16_t, 256>> cgram;
-    std::map<int, IdleSearch> search;  // Bild -> Leerlaufschleife; ältere Mitschnitte haben keine
+    std::map<int, IdleSearch> search;  // frame -> idle loop; older recordings have none
 
     // extra: the ranges of DTH_EXTRA, in its order.
     bool load(const std::filesystem::path& from, const std::vector<FightFrames::Range>& extra = {}) {
@@ -52,7 +52,7 @@ struct Recording {
         if (!read_trace(dir / "trace.csv", trace) || !frames.load(dir / "frames.bin", ranges)) return false;
         std::ifstream in(dir / "trace.csv");
         std::string line;
-        evermore::test::read_line(in, line);  // Kopf, der Takt steht in der letzten Spalte
+        evermore::test::read_line(in, line);  // header, the tick is in the last column
         while (evermore::test::read_line(in, line)) {
             const int frame = std::stoi(line);
             const auto tick = static_cast<std::uint16_t>(std::stoul(line.substr(line.rfind(',') + 1)));
@@ -77,7 +77,7 @@ struct Recording {
     }
 };
 
-// state_<frame>_{vram,cgram,oam}.bin über s.
+// state_<frame>_{vram,cgram,oam}.bin over s.
 inline bool load_recorded_state(const std::filesystem::path& dir, int frame, PpuState& s) {
     const std::string stem = "state_" + std::to_string(frame) + "_";
     std::vector<std::uint8_t> vram, cgram, oam;
@@ -91,8 +91,8 @@ inline bool load_recorded_state(const std::filesystem::path& dir, int frame, Ppu
     return true;
 }
 
-// Sprites, die anders sind. Versteckte (y 224) dürfen in Größe und neuntem x-Bit abweichen: die Bits stammen von
-// früheren Bildern.
+// Sprites that differ. Hidden ones (y 224) may differ in size and ninth x bit: the bits come from
+// earlier frames.
 inline int oam_differs(const PpuState& got, const PpuState& want) {
     int differ = 0;
     for (std::size_t i = 0; i < 128; ++i) {
@@ -113,28 +113,28 @@ inline int pixels_that_differ(const Image& image, const std::vector<std::uint8_t
     return pixels;
 }
 
-// Bild gleich dem Original: Pixel, OAM und CGRAM im Bild frame des Mitschnitts.
+// Frame equal to the original: pixels, OAM and CGRAM in frame frame of the recording.
 inline void compare_picture(const std::filesystem::path& dir, int frame, const PpuState& got) {
     PpuState want = got;
     std::vector<std::uint8_t> rgb;
     if (!load_recorded_state(dir, frame, want) || !read_file(dir / evermore::format("shot_{}.rgb", frame), rgb))
-        return check(false, evermore::format("state_{} und shot_{} liegen unter {}", frame, frame, dir.string()));
+        return check(false, evermore::format("state_{} and shot_{} are under {}", frame, frame, dir.string()));
     const int pixels = pixels_that_differ(render(got), rgb);
     int colors = 0;
     const int oam = oam_differs(got, want);
     for (std::size_t i = 0; i < want.cgram.size(); ++i) colors += got.cgram[i] != want.cgram[i];
     check(pixels == 0 && oam == 0 && colors == 0,
-          evermore::format("Bild {}: {} Pixel anders, {} Sprites, CGRAM {} Farben", frame, pixels, oam, colors));
+          evermore::format("frame {}: {} pixels differ, {} sprites, CGRAM {} colors", frame, pixels, oam, colors));
 }
 
 struct Poke {
-    int frame;  // am Ende dieses Bilds im Original
+    int frame;  // at the end of this frame in the original
     std::size_t at;
     std::uint16_t value;
-    bool combine;  // verodern
+    bool combine;  // OR into it
 };
 
-// Der Lauf: die Karte map ab dem Zustand wram/base am Ende von Bild entry.
+// The run: map map from the state wram/base at the end of frame entry.
 class ProbeRun {
 public:
     ProbeRun(const game::GameData& data, const Recording& rec, int map, int entry, std::vector<Poke> pokes,
@@ -152,7 +152,7 @@ public:
     Bytes wram() const { return stage_->wram(); }
     std::uint16_t tick() const { return peek_u16(wram(), script::kTick); }
     const GameOver* over() const { return stage_->script_map()->game_over(); }
-    // Die Tasten des Bilds, in dem der Durchlauf des nächsten Takts im Original begann.
+    // The keys of the frame in which the pass of the next tick began in the original.
     std::uint16_t keys() const {
         const auto it = rec_.first.find(static_cast<std::uint16_t>(tick() + 1));
         if (it == rec_.first.end()) return 0;
@@ -165,7 +165,7 @@ public:
         return it == rec_.last.end() ? 0 : it->second;
     }
     void step(std::uint16_t buttons) { stage_->step(buttons); }
-    // Das WRAM des Originals am Ende des Durchlaufs mit dem Takt der Engine.
+    // The WRAM of the original at the end of the pass with the tick of the engine.
     const std::vector<std::uint8_t>* want() const {
         const auto it = rec_.last.find(tick());
         return it == rec_.last.end() ? nullptr : rec_.frames.at(it->second);
@@ -178,7 +178,7 @@ private:
         const auto it = rec_.search.find(frame->second);
         return it == rec_.search.end() ? nullptr : &it->second;
     }
-    // So viele Runden wie im Original; ohne search.txt, bis Zeiger und Zufall stehen wie am Bildende.
+    // As many rounds as in the original; without search.txt, until pointer and random value stand as at the frame end.
     bool searches(evermore::span<const std::uint8_t> wram, int done) const {
         const std::uint16_t tick = peek_u16(wram, script::kTick);
         if (const IdleSearch* s = search_of(tick)) return done < s->rounds;

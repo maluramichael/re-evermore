@@ -1,6 +1,6 @@
 #pragma once
-// Die paar Betriebssystemaufrufe, die Testfälle direkt benutzen, auch auf macOS: unter Windows windows.h, sonst kleine
-// Gegenstücke mit denselben Namen und Bedeutungen (nur Tests; die Engine geht über platform/).
+// The few operating system calls test cases use directly, also on macOS: windows.h on Windows, else small
+// counterparts with the same names and meanings (tests only; the engine goes through platform/).
 #include "platform/os.h"
 
 #ifndef _WIN32
@@ -23,7 +23,7 @@ constexpr DWORD MAX_PATH = 1024;
 constexpr DWORD INVALID_FILE_ATTRIBUTES = 0xFFFFFFFFu;
 constexpr DWORD FILE_ATTRIBUTE_DIRECTORY = 0x10;
 
-// HWND ist auf macOS der SDL_Window*.
+// On macOS HWND is the SDL_Window*.
 inline bool IsWindowVisible(HWND window) {
     return window && (SDL_GetWindowFlags(static_cast<SDL_Window*>(window)) & SDL_WINDOW_SHOWN) != 0;
 }
@@ -32,8 +32,8 @@ inline void Sleep(DWORD ms) {
     std::this_thread::sleep_for(std::chrono::milliseconds(ms));
 }
 
-// Länge des Wertes ohne 0, 0 wenn die Variable fehlt oder nicht hineinpasst (wie Windows bei zu kleinem Puffer: dann
-// die nötige Größe, hier ebenfalls > size).
+// Length of the value without 0, 0 if the variable is missing or does not fit (as Windows with a buffer too small: then
+// the size needed, here also > size).
 inline DWORD GetEnvironmentVariableA(const char* name, char* buf, DWORD size) {
     const char* v = std::getenv(name);
     if (!v) return 0;
@@ -52,7 +52,7 @@ inline DWORD GetEnvironmentVariableW(const wchar_t* name, wchar_t* buf, DWORD si
     return static_cast<DWORD>(v.size());
 }
 
-// value == nullptr löscht die Variable.
+// value == nullptr deletes the variable.
 inline bool SetEnvironmentVariableA(const char* name, const char* value) {
     return (value ? setenv(name, value, 1) : unsetenv(name)) == 0;
 }
@@ -96,7 +96,7 @@ inline bool DeleteFileW(const wchar_t* path) {
     return std::filesystem::remove(std::filesystem::path(std::wstring(path)), ec);
 }
 
-// Legt eine leere Datei "<dir>/<prefix>XXXX" an und schreibt den Pfad nach out (MAX_PATH Zeichen).
+// Creates an empty file "<dir>/<prefix>XXXX" and writes the path to out (MAX_PATH characters).
 inline UINT GetTempFileNameW(const wchar_t* dir, const wchar_t* prefix, UINT, wchar_t* out) {
     std::string tmpl = evermore::narrow(std::wstring(dir) + L"/" + prefix) + "XXXXXX";
     const int fd = mkstemp(tmpl.data());

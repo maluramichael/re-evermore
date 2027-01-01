@@ -1,6 +1,6 @@
 #pragma once
-// frames.bin eines Kampf-Mitschnitts (secret-of-evermore-re tools/field/combat_probe.py): je Bild das WRAM am Ende in
-// den Bereichen von CMB_DUMP, und die Prüfnaht der Wegsuche daraus (docs/architecture.md, Punkt 6).
+// frames.bin of a fight recording (secret-of-evermore-re tools/field/combat_probe.py): per frame the WRAM at the end in
+// the ranges of CMB_DUMP, and the test seam of the path search from it (docs/architecture.md, point 6).
 #include <algorithm>
 #include <array>
 #include <cstddef>
@@ -21,9 +21,9 @@ namespace evermore::test {
 
 class FightFrames {
 public:
-    using Range = std::array<std::size_t, 2>;  // erste und letzte WRAM-Adresse
+    using Range = std::array<std::size_t, 2>;  // first and last WRAM address
 
-    // extra: Bereiche, die der Lauf in CMB_DUMP hinter den gemeinsamen aufgezeichnet hat.
+    // extra: ranges the run recorded in CMB_DUMP behind the shared ones.
     bool load(const std::filesystem::path& path, evermore::span<const Range> extra = {}) {
         std::vector<std::uint8_t> data;
         if (!read_file(path, data)) return false;
@@ -43,7 +43,7 @@ public:
         }
         return !frames_.empty();
     }
-    // Ein Bild als Abbild mit den aufgezeichneten Bereichen, der Rest 0; nullptr, wenn es fehlt.
+    // A frame as an image with the recorded ranges, the rest 0; nullptr if it is missing.
     const std::vector<std::uint8_t>* at(int frame) const {
         const auto it = frames_.find(frame);
         return it == frames_.end() ? nullptr : &it->second;
@@ -61,15 +61,15 @@ private:
     std::map<int, std::vector<std::uint8_t>> frames_;
 };
 
-// Die Leerlaufschleife $8F97C8 in einem Bild des Originals (search.txt: tools/oracle/search_count.py und
-// death_watch.lua): ihre Runden und der Block und die Phase, mit denen sie darin beginnt ($3BC3, $3BC5).
+// The idle loop $8F97C8 in a frame of the original (search.txt: tools/oracle/search_count.py and
+// death_watch.lua): its rounds and the block and phase it starts with in it ($3BC3, $3BC5).
 struct IdleSearch {
     int rounds = 0;
     std::uint16_t block = 0, phase = 0;
 };
 inline constexpr std::uint16_t kWramSearchBlock = 0x3BC3, kWramSearchPhase = 0x3BC5;
 
-// Bild -> Leerlaufschleife, leer ohne Datei. Zeilen "Bild Runden Block Phase", Block und Phase hexadezimal.
+// Frame -> idle loop, empty without a file. Lines "frame rounds block phase", block and phase hexadecimal.
 inline std::map<int, IdleSearch> load_idle_search(const std::filesystem::path& path) {
     std::map<int, IdleSearch> out;
     std::ifstream in(path);
@@ -82,11 +82,11 @@ inline std::map<int, IdleSearch> load_idle_search(const std::filesystem::path& p
     return out;
 }
 
-// Ein Schritt der Wegsuche je Durchlauf, wie das Spiel ihn ohne Naht macht: sechs Steuerblöcke in acht Phasen.
+// One step of the path search per pass, as the game does it without a seam: six control blocks in eight phases.
 inline constexpr int kSearchRound = 48;
 
-// Macht die Wegsuche nach done Schritten weiter? Bis ihr Zeiger ($3BC3/$3BC5) und der Zufall stehen wie in want, dem
-// Ende des Bildes. Trifft der Zufall in zwei Runden nicht, genügt der Zeiger.
+// Does the path search go on after done steps? Until its pointer ($3BC3/$3BC5) and the random value stand as in want,
+// the end of the frame. If the random value does not hit in two rounds, the pointer is enough.
 inline bool search_on(const std::vector<std::uint8_t>& want, evermore::span<const std::uint8_t> wram, int done) {
     constexpr std::size_t kSearchBlock = 0x3BC3, kSearchPhase = 0x3BC5, kRngBytes = 8;
     const bool cursor = peek_u16(wram, kSearchBlock) == peek_u16(want, kSearchBlock) &&

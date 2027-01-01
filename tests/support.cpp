@@ -75,7 +75,7 @@ std::vector<SoundCommand> load_port_commands(const std::filesystem::path& path, 
         if (std::sscanf(line.c_str(), "frame=%d port=%d value=%u", &f, &p, &v) != 3 || p < 0 || p > 3) continue;
         port[p] = static_cast<std::uint8_t>(v);
         if (p != 3 || f < from || f >= end) continue;
-        if (v == 0x0E || v == 0x02 || v == 0x06) continue;  // Lied: Hochladen, danach $02 und Start
+        if (v == 0x0E || v == 0x02 || v == 0x06) continue;  // song: upload, then $02 and start
         out.push_back({f, port[3], port[0], port[1]});
     }
     return out;
@@ -90,16 +90,16 @@ PassClock PassClock::from_passes(const std::filesystem::path& path) {
         std::string tick;
         if (s >> f >> tick) c.add(f, static_cast<std::uint32_t>(std::stoul(tick, nullptr, 16)));
     }
-    constexpr std::string_view kOpMusic = "33";  // Skriptbefehl $33 MUSIC
+    constexpr std::string_view kOpMusic = "33";  // script command $33 MUSIC
     std::ifstream ops(path.parent_path() / "ops.txt");
     std::uint32_t loading_tick = 0;
-    int loading_frame = -1;  // MUSIC, nach dem noch kein Befehl in einem späteren Bild kam
+    int loading_frame = -1;  // MUSIC after which no command in a later frame has come yet
     for (std::string line; evermore::test::read_line(ops, line);) {
         std::istringstream s(line);
         int f = 0;
         std::string tick, pc, op;
         if (!(s >> f >> tick >> pc >> op)) continue;
-        // ops.txt nennt nur das untere Wort des Takts ($0B19); der Vorspann bleibt darunter.
+        // ops.txt names only the lower word of the tick ($0B19); the opening stays below it.
         const auto t = static_cast<std::uint32_t>(std::stoul(tick, nullptr, 16));
         if (loading_frame >= 0 && t == loading_tick && f > loading_frame) {
             c.add_song_load(t, loading_frame, f);
@@ -121,7 +121,7 @@ std::map<int, NmiLine> load_nmi(const std::filesystem::path& path) {
         int f = 0, done = 0, pending = 0;
         std::uint32_t tick = 0;
         if (!(s >> f >> done >> tick)) continue;
-        s >> pending;  // ältere Abzüge ohne die Spalte: 0
+        s >> pending;  // older dumps without the column: 0
         out[f] = {f, done != 0, tick, pending};
     }
     return out;

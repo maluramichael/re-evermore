@@ -6,7 +6,7 @@
 
 namespace evermore::test {
 
-// Mini-ROM: Skript ab $93:8000 (gepackter Zeiger 0), Rest null.
+// Mini ROM: script from $93:8000 (packed pointer 0), rest zero.
 struct MiniRom {
     std::vector<std::uint8_t> bytes = std::vector<std::uint8_t>(0x140000, 0);
     void put(std::uint32_t snes, std::initializer_list<std::uint8_t> code) {

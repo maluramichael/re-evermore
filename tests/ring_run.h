@@ -1,7 +1,7 @@
 #pragma once
-// Ein Mesen-Lauf des Ringmenüs (secret-of-evermore-re tools/field/ring_probe.py): frames.bin (WRAM-Ausschnitte je
-// Bild), ring.txt (Zeichnungen, Texte, Klänge) und ein voller WRAM-Abzug als Grundlage für alles, was die
-// Ausschnitte nicht enthalten.
+// A Mesen run of the ring menu (secret-of-evermore-re tools/field/ring_probe.py): frames.bin (WRAM excerpts per
+// frame), ring.txt (drawings, texts, sounds) and a full WRAM dump as the base for everything the
+// excerpts do not hold.
 #include <cstdint>
 #include <filesystem>
 #include <map>
@@ -15,11 +15,11 @@
 
 namespace evermore::test {
 
-// Ein Durchgang der Ringschleife: was zwischen zwei Zeichnungen des HUD-Kopfs ($8FC615) geschah. frame ist das Bild,
-// in dem er begann (ein Durchgang kann über ein Bildende laufen).
+// One pass of the ring loop: what happened between two drawings of the HUD head ($8FC615). frame is the frame
+// in which it began (a pass can run across the end of a frame).
 struct RingPass {
     int frame = 0;
-    std::map<int, menu::RingPoint> icons;  // Eintrag -> Bildschirm
+    std::map<int, menu::RingPoint> icons;  // entry -> screen
     std::optional<menu::RingPoint> cursor;
 };
 
@@ -30,23 +30,23 @@ struct RingText {
 
 class RingRun {
 public:
-    // false, wenn eine Datei fehlt.
+    // false if a file is missing.
     bool load(const std::filesystem::path& dir);
 
     int first_frame() const { return frames_.empty() ? 0 : frames_.begin()->first; }
     int last_frame() const { return frames_.empty() ? 0 : frames_.rbegin()->first; }
     bool has_frame(int frame) const { return frames_.count(frame) != 0; }
-    // Voller Arbeitsspeicher am Ende von Bild frame (Grundlage mit den Ausschnitten des Bildes darüber).
+    // Full work memory at the end of frame frame (base with the excerpts of the frame on top).
     const std::vector<std::uint8_t>& wram(int frame);
     std::uint16_t word(int frame, std::uint16_t address);
 
     const RingPass* pass(int frame) const;
-    // Bilder, in denen die Ringschleife etwas tut: Durchgänge, Verlassen für eine Seite, Schließen.
+    // Frames in which the ring loop does something: passes, leaving for a page, closing.
     bool steps(int frame) const { return steps_.count(frame) != 0; }
     bool opens(int frame) const { return opens_.count(frame) != 0; }  // $8EA0B3
 
-    std::vector<std::pair<int, int>> sounds;  // (Bild, Klang) aus dem Ringcode (Bank $8E)
-    std::vector<RingText> texts;              // Titelzeilen des Rings
+    std::vector<std::pair<int, int>> sounds;  // (frame, sound) from the ring code (bank $8E)
+    std::vector<RingText> texts;              // title lines of the ring
     int icon_draws = 0, cursor_draws = 0;
 
 private:
@@ -60,7 +60,7 @@ private:
     int wram_frame_ = -1;
 };
 
-// Ordner der Läufe: EVERMORE_RING_RUNS, sonst <rom-ordner>/../ring, sonst assets/dumps/ring im Nachbarrepo.
+// Folder of the runs: EVERMORE_RING_RUNS, else <rom folder>/../ring, else assets/dumps/ring in the neighbor repo.
 std::filesystem::path ring_runs_dir(const std::string& rom_dir);
 
 }  // namespace evermore::test

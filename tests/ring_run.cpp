@@ -12,7 +12,7 @@
 namespace evermore::test {
 namespace {
 
-// CMB_DUMP der Läufe (ring_probe.py DUMP): je Bild 4 Byte Bildnummer und diese Bereiche.
+// CMB_DUMP of the runs (ring_probe.py DUMP): per frame 4 bytes of frame number and these ranges.
 struct DumpRange {
     std::uint16_t low, high;
 };
@@ -29,7 +29,7 @@ std::size_t record_size() {
     return n;
 }
 
-// Wert hinter "key=" in der Zeile, -1 ohne.
+// Value behind "key=" in the line, -1 without.
 long field(const std::string& line, const char* key, int base = 10) {
     const std::size_t at = line.find(key);
     return at == std::string::npos ? -1 : std::strtol(line.c_str() + at + std::string(key).size(), nullptr, base);
@@ -102,7 +102,7 @@ void RingRun::log_line(const std::string& line, RingPass& pending) {
         pending.cursor = point();
         ++cursor_draws;
     } else if (tag == "meta" && first == "from=8FC615") {
-        // Ohne Zeichnung zählt der Durchgang nur, solange der Ring offen ist (alles ausgeblendet, Zielwahl).
+        // Without a drawing the pass counts only while the ring is open (everything faded out, target choice).
         if (pending.frame == 0 && has_frame(frame) && word(frame, kRingOwnerWord) != 0) pending.frame = frame;
         if (pending.frame != 0) {
             passes_[pending.frame] = pending;
@@ -117,7 +117,7 @@ void RingRun::log_line(const std::string& line, RingPass& pending) {
             texts.push_back({frame, line.substr(open + 1, close - open - 1)});
     } else if (tag == "at") {
         if (first == "8EA0B3") opens_.insert(frame);
-        // Schließen ($90D043) und die Einstiege der Seiten und der Zielwahl
+        // Closing ($90D043) and the entry points of the pages and of the target choice
         for (const char* leave : {"90D043", "8E92AE", "8E9325", "8E939C", "8E9450", "8E94C2", "8E9534", "8E917A"})
             if (first == leave) steps_.insert(frame);
     }
@@ -134,7 +134,7 @@ std::filesystem::path ring_runs_dir(const std::string& rom_dir) {
     auto dir = dump_dir(rom_dir, "EVERMORE_RING_RUNS", "ring");
     std::error_code ec;
     if (std::filesystem::exists(dir, ec)) return dir;
-    // <projekte>/re-evermore/.local/roms -> <projekte>/secret-of-evermore-re/assets/dumps/ring
+    // <projects>/re-evermore/.local/roms -> <projects>/secret-of-evermore-re/assets/dumps/ring
     const auto repos = std::filesystem::absolute(rom_dir, ec).parent_path().parent_path().parent_path();
     return repos / "secret-of-evermore-re" / "assets" / "dumps" / "ring";
 }
