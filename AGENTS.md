@@ -36,7 +36,7 @@ See a change without opening a window (needs the ROM):
 ```
 evermore.exe -rom <file> -room 16 -shot map.bmp                                # a whole map
 evermore.exe -rom <file> -keys @<key list> -shot frame.bmp -shot-at 3450       # the running game at frame 3450
-evermore.exe -rom <file> -autopilot tests\playthrough                          # plays the built part, exit code 0 or 1
+evermore.exe -rom <file> -autopilot tests\playthrough -godmode on              # plays the built part, exit code 0 or 1
 ```
 
 Look at the picture before you say it is right. More switches: [docs/building.md](docs/building.md).

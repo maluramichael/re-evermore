@@ -6,8 +6,8 @@ Der Autopilot spielt den Slice in einem Lauf vom Einschalten bis zum Ende (Playb
 
 ```
 uv run --no-project python -I tools/build.py --filter autopilot    # bauen und durchspielen (auch im Pre-Push-Hook)
-evermore.exe -rom <rom> -autopilot tests\playthrough              # kopflos, ohne Ton, Exitcode 0 oder 1
-evermore.exe -rom <rom> -autopilot tests\playthrough -shot a.bmp  # dazu je Wegmarke a-<marke>.bmp
+evermore.exe -rom <rom> -autopilot tests\playthrough -godmode on              # kopflos, ohne Ton, Exitcode 0 oder 1
+evermore.exe -rom <rom> -autopilot tests\playthrough -godmode on -shot a.bmp  # dazu je Wegmarke a-<marke>.bmp
 evermore.exe -rom <rom> -showcase -showcase-speed 4               # zuschauen (Abschnitt 31), nur von Hand starten
                                                                   # endet 10 s nach dem Ziel, mit -showcase-hold erst beim Schließen
 evermore.exe -rom <rom> -godmode on -showcase-record lauf.mp4     # Video 1920x1080 mit Ton, ohne Fenster (braucht ffmpeg)
