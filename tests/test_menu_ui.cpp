@@ -2,6 +2,7 @@
 // was ihm gehört.
 #include "os_compat.h"
 
+#include <algorithm>
 #include <filesystem>
 #include <memory>
 
@@ -16,6 +17,7 @@
 #include "platform/display.h"
 #include "platform/settings_file.h"
 #include "platform/window.h"
+#include "re/menu_standard.h"
 #include "support.h"
 #include "world/room.h"
 
@@ -318,6 +320,22 @@ std::string selected_row(const MenuUi& ui) {
     return m.rows()[static_cast<std::size_t>(m.row())]->id;
 }
 
+bool select_row(Rig& r, std::string_view tab, std::string_view row) {
+    const re::menu::Menu& m = r.menu->internal().settings();
+    for (int i = 0; i < r.menu->internal().tab_count(); ++i) {
+        const auto rows = m.rows();
+        if (r.menu->current_tab() != 0 && !rows.empty() && std::string_view(rows.front()->tab) == tab) {
+            for (std::size_t n = 0; n < rows.size(); ++n) {
+                if (selected_row(*r.menu) == row) return true;
+                r.tap(VK_DOWN);
+            }
+            return false;
+        }
+        r.tap(VK_TAB);
+    }
+    return false;
+}
+
 void check_renderer_row(const std::string& rom_dir, const std::string& option, const char* expect_if_known) {
     Rig r(rom_dir, option);
     if (!r.data) return check(false, "Europa-ROM geladen");
@@ -343,6 +361,37 @@ void check_renderer_row(const std::string& rom_dir, const std::string& option, c
 }
 
 }  // namespace
+
+EVERMORE_TEST_DATA(menu_ui_cheats_switches_end_in_the_running_game) {
+    Rig r(rom_dir);
+    if (!r.data) return check(false, "Europe ROM loaded");
+    if (!r.game->teleport(38, Kit::Carried)) return check(false, "jumped to a playable map");
+    r.run(100);
+    const Scene& scene = r.game->flow().scene();
+    if (scene.kind() != SceneKind::Field) return check(false, "on the field");
+    const auto& field = static_cast<const FieldStage&>(scene);
+    if (!field.actors()) return check(false, "field actors are running");
+    r.tap(VK_F10);
+    if (!select_row(r, re::menu::kTabCheats, "max_damage")) return check(false, "999 damage row found");
+    const re::menu::Menu& m = r.menu->internal().settings();
+    check(m.value("max_damage") == 0 && !r.game->flow().max_damage(), "999 damage defaults off");
+    r.tap(VK_RETURN);
+    check(field.actors()->max_damage, "999 damage applies immediately");
+    r.tap(VK_RETURN);
+    check(!field.actors()->max_damage, "ordinary damage returns immediately");
+    r.tap(VK_RETURN);
+    if (!select_row(r, "developer", "god_mode")) return check(false, "God mode row found");
+    r.tap(VK_RETURN);
+    check(field.actors()->god_mode, "God mode is on");
+    if (!select_row(r, re::menu::kTabGame, "cheats")) return check(false, "Cheats master switch found");
+    r.tap(VK_RETURN);
+    const auto tabs = m.tabs();
+    check(std::find(tabs.begin(), tabs.end(), re::menu::kTabCheats) == tabs.end(), "Cheats tab is hidden");
+    check(!field.actors()->god_mode && !field.actors()->max_damage, "Cheats off ends both combat switches");
+    r.tap(VK_RETURN);
+    if (!select_row(r, re::menu::kTabCheats, "max_damage")) return check(false, "Cheats tab is back");
+    check(m.value("max_damage") == 0 && m.value("god_mode") == 0, "reopening Cheats leaves the switches off");
+}
 
 EVERMORE_TEST_DATA(menu_ui_graphics_tab_names_the_gdi_renderer) {
 #ifdef _WIN32

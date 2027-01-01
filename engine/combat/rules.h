@@ -12,6 +12,8 @@
 
 namespace evermore::combat {
 
+inline constexpr std::uint16_t kMaxDamage = 999;
+
 // Der Zufall $80859B gehört der Szene (script::random_step auf ihrem Speicher). Die Regel gibt den Übertrag mit, den
 // das Original an der jeweiligen Stelle hat, und bekommt das neue $0133. Tests setzen so die Wörter des Orakels.
 class RandomSource {

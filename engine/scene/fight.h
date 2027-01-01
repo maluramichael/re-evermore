@@ -59,8 +59,9 @@ inline constexpr std::size_t kGameOverRequest = 0x143E;
 class Fight final : private combat::RandomSource {
 public:
     // wram: 128 KiB, $7E0000 at 0. tables: nullptr without combat banks (test data), so no attacks hit.
-    Fight(evermore::span<std::uint8_t> wram, const SpriteRom& rom, const combat::CombatRom* tables)
-        : wram_(wram), rom_(rom), tables_(tables) {}
+    Fight(evermore::span<std::uint8_t> wram, const SpriteRom& rom, const combat::CombatRom* tables,
+          bool max_damage = false)
+        : wram_(wram), rom_(rom), tables_(tables), max_damage_(max_damage) {}
 
     // $9082D8: The figure in block attacks. Deducts ammunition, sets facing and +$10, and returns the action
     // table entry the caller starts ($908124). 0 = no attack.
@@ -114,6 +115,7 @@ private:
     evermore::span<std::uint8_t> wram_;
     const SpriteRom& rom_;
     const combat::CombatRom* tables_;
+    bool max_damage_;
     std::string unsupported_;
 };
 

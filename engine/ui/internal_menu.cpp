@@ -84,8 +84,9 @@ void draw_settings(const Frame& f, const InternalMenu& m, const Image* map) {
     const auto rows = m.settings().rows();
     int y = f.y + f.px(kRowsTop);
     // A tab with many rows (Controls) closes them up so that they end above the hint.
-    const int above_hint = kPanelH - 38 - kRowsTop;
-    const int line = f.px(std::min(kRowPitch, above_hint / std::max(1, static_cast<int>(rows.size()))));
+    constexpr int kHintTop = kPanelH - 38;
+    constexpr int kAboveHint = kHintTop - kRowsTop;
+    const int line = f.px(std::min(kRowPitch, kAboveHint / std::max(1, static_cast<int>(rows.size()))));
     for (std::size_t i = 0; i < rows.size(); ++i, y += line) {
         const bool on = static_cast<int>(i) == m.settings().row();
         // Centred on the letters, 9 units below the top of the row at every pitch.
@@ -103,8 +104,8 @@ void draw_settings(const Frame& f, const InternalMenu& m, const Image* map) {
                   {shown, on ? kAccent : kMuted});
     }
     if (const std::string hint = m.hint(); !hint.empty())
-        draw_text(f.img, f.fonts.small, {f.x + f.px(14), f.y + f.px(kPanelH - 38)}, {hint, kMuted});
-    const int room = f.y + f.px(kPanelH - 26) - y;
+        draw_text(f.img, f.fonts.small, {f.x + f.px(14), f.y + f.px(kHintTop)}, {hint, kMuted});
+    const int room = f.y + f.px(kHintTop - 2) - y;
     if (map && room > 0) fit(f.img, *map, {f.x + f.px(14), y, f.px(kPanelW - 28), room});
 }
 

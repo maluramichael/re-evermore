@@ -73,6 +73,7 @@ public:
     SceneReport report() const override;
     // -godmode (FieldActors::god_mode), auch für Schnappschüsse; ohne Wirkung in der Kartenansicht.
     void set_god_mode(bool on);
+    void set_max_damage(bool on);
 
     // NOLINTNEXTLINE(bugprone-unchecked-optional-access): Konstruktoren setzen genau play_ oder view_.
     const Field& field() const { return play_ ? play_->field() : view_->field; }
@@ -94,7 +95,11 @@ public:
 
 private:
     PassSeam pass_seam_;
-    bool god_mode_ = false;
+    struct FrameInput {
+        std::uint16_t buttons = 0;
+        bool god_mode = false, max_damage = false;
+    };
+    bool god_mode_ = false, max_damage_ = false;
     SearchSeam search_seam_;
     std::shared_ptr<const ScriptMap> base_;  // letzte gemerkte Kopie des Spiels, leer: nur der Eintritt
     // Stand beim Eintritt ins Spiel, unveränderlich: daraus entsteht die Szene, und clone() spielt von dort nach.
@@ -128,7 +133,7 @@ private:
     std::optional<View> view_;
     std::shared_ptr<const Entry> entry_;
     std::unique_ptr<ScriptMap> play_;
-    std::vector<std::uint16_t> inputs_;  // Tasten je Bild seit dem Eintritt ins Spiel
+    std::vector<FrameInput> inputs_;  // Since entry or the last cached copy
     int frame_ = 0;
     Start start_;
     bool handed_over_ = false;

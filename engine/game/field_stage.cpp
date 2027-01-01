@@ -141,6 +141,11 @@ void FieldStage::set_god_mode(bool on) {
     if (play_) play_->actors().god_mode = on;
 }
 
+void FieldStage::set_max_damage(bool on) {
+    max_damage_ = on;
+    if (play_) play_->actors().max_damage = on;
+}
+
 SceneReport FieldStage::report() const {
     if (!play_) return {};
     const FieldActors& figures = play_->actors();
@@ -167,7 +172,7 @@ std::unique_ptr<FieldStage> FieldStage::after_script(const GameData& data, const
 void FieldStage::step(std::uint16_t buttons) {
     ++frame_;
     if (play_) {
-        inputs_.push_back(buttons);
+        inputs_.push_back({buttons, god_mode_, max_damage_});
         play_->step(buttons);
         // Alle kSnapshotEvery Bilder eine Kopie, sobald nichts aussteht: sonst spielte clone() die ganze Zeit nach.
         if (inputs_.size() >= kSnapshotEvery)
@@ -281,8 +286,13 @@ std::unique_ptr<Scene> FieldStage::clone() const {
         copy->frame_ = base_->frame();
     }
     copy->set_pass_seam(pass_seam_, search_seam_);
+    for (const FrameInput& input : inputs_) {
+        copy->set_god_mode(input.god_mode);
+        copy->set_max_damage(input.max_damage);
+        copy->step(input.buttons);
+    }
     copy->set_god_mode(god_mode_);
-    for (const std::uint16_t b : inputs_) copy->step(b);
+    copy->set_max_damage(max_damage_);
     return copy;
 }
 

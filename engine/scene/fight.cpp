@@ -281,8 +281,11 @@ void Fight::wound(const Blow& blow, const ActorBlock& attacker, std::uint16_t ta
     const std::uint16_t damage = combat::roll_damage(strength, defense, *this);
     const std::size_t flags = target + at(ActorWord::Flags);
     const std::uint16_t state = r16(target + at(ActorWord::State)), flags14 = r16(target + at(ActorWord::Flags14));
-    const combat::DamageEntry entry =
+    combat::DamageEntry entry =
         sting ? combat::enter_sting(damage, state, flags14) : combat::enter_damage(damage, state, flags14, r16(flags));
+    if (max_damage_ && (blow.attacker == kBoy || blow.attacker == kDog) && target < kBoy &&
+        (entry.flags & combat::kHitPending) != 0)
+        entry.amount = combat::kMaxDamage;
     enter(target, entry);
     notice(blow.attacker, attacker.get(ActorWord::Stats), target);
 }

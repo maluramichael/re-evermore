@@ -211,8 +211,10 @@ void Game::save_slot() {
     const Scene& s = flow_->scene();
     const DevStateMeta meta{s.name(), s.info().map, s.frame(), setup_.logic_hz, local_time_text()};
     // Vorschau ohne ausgeblendete Ebenen und ohne Einblendung: so sah das Spiel aus.
-    const bool memory_only = flow_->teleported();
-    switch (slots_.save(slot, flow_->save(), meta, half_size(render(s.ppu())))) {
+    const bool memory_only = flow_->memory_only() || flow_->god_mode() != setup_.god_mode;
+    Snapshot snap = flow_->save();
+    snap.memory_only = memory_only;
+    switch (slots_.save(slot, std::move(snap), meta, half_size(render(s.ppu())))) {
         case SlotSave::Saved:
             return set_message("SAVED " + slot_text(slot) + (memory_only ? " (NO FILE)" : ""));
         case SlotSave::NoFile:
@@ -287,8 +289,10 @@ void Game::continue_load(const debug::KeyDown& keys) {
     Flow& f = *load_->flow;
     // NOLINTNEXTLINE(bugprone-unchecked-optional-access): der Block darüber legt replay an oder kehrt zurück.
     if (!load_->replay->advance([&f](std::uint16_t b) { f.step(b); }, stop)) return;
+    slots_.keep(slot, f.save());  // das nächste Laden ist sofort
+    f.set_max_damage(flow_->max_damage());
+    f.set_god_mode(flow_->god_mode());
     flow_ = std::move(load_->flow);
-    slots_.keep(slot, flow_->save());  // das nächste Laden ist sofort
     jumped();
     log_line("Platz " + std::to_string(slot) + " nachgespielt: " + std::to_string(flow_->ticks()) + " Logikbilder");
     end_load("LOADED " + slot_text(slot) + " FROM FILE");
@@ -404,8 +408,15 @@ debug::SlotMenuView Game::menu_view() const {
 }
 
 void Game::set_god_mode(bool on) {
-    setup_.god_mode = on;
+    if (flow_->god_mode() != on) flow_->require_memory_slot();
     flow_->set_god_mode(on);
+}
+
+void Game::disable_cheats() {
+    set_god_mode(false);
+    set_max_damage(false);
+    set_speed(1);
+    set_overlay(false);
 }
 
 Image Game::picture(const WideSpec& spec) const {

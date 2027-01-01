@@ -6,7 +6,6 @@ namespace evermore::combat {
 namespace {
 
 constexpr std::uint16_t kWeaponBazooka = 0x1A;  // $0ABA
-constexpr std::uint16_t kMaxDamage = 999;
 constexpr std::uint16_t kMaxLevel = 99;
 constexpr std::uint16_t kMoneyMessage = 500;      // $8F868D: ab so viel Geld kommt eine Meldung
 constexpr std::uint16_t kMessageRingLast = 0x18;  // $8CC8EB: letzter Platz des Meldungsrings

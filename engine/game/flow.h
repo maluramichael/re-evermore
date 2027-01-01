@@ -21,7 +21,7 @@ struct Snapshot {
     std::unique_ptr<Scene> entry;  // Stand beim Eintritt in die Szene (Neustart der Szene)
     std::vector<std::uint16_t> inputs;
     std::size_t entry_ticks = 0;
-    bool teleported = false;
+    bool memory_only = false;
 };
 
 // Prüfnaht Namenseingabe -> Vorspann, nur für den Vergleich mit einem Orakel-Lauf, das Spiel setzt sie nie: sie darf
@@ -50,18 +50,23 @@ public:
     }
     // -godmode für jede Karte dieses Ablaufs (game/field_stage.h).
     void set_god_mode(bool on);
+    bool god_mode() const { return god_mode_; }
+    void set_max_damage(bool on);
+    bool max_damage() const { return max_damage_; }
+    // Input-only slot files cannot replay an outside change to the run.
+    void require_memory_slot() { memory_only_ = true; }
     void step(std::uint16_t buttons);
     // Was die laufende Szene und die verlassenen davor gemeldet haben (Scene::report); nur Diagnose, kein Teil
     // eines Schnappschusses.
     SceneReport report() const;
     const Scene& scene() const { return *scene_; }
     // Teleporter: the run goes on in this scene. Its inputs no longer lead there from the start, so saving a slot to a
-    // file is off until the run is replayed, restarted or loaded from before (teleported()).
+    // file is off until the run is replayed or loaded from before.
     void teleport(std::unique_ptr<Scene> next) {
         enter(std::move(next));
-        teleported_ = true;
+        require_memory_slot();
     }
-    bool teleported() const { return teleported_; }
+    bool memory_only() const { return memory_only_; }
     // Logikbilder seit dem Start des Ablaufs.
     std::size_t ticks() const { return inputs_.size(); }
     const std::vector<std::uint16_t>& inputs() const { return inputs_; }
@@ -90,6 +95,7 @@ private:
     std::shared_ptr<const SceneCarry> intro_carry(const Scene& s) const;
     std::unique_ptr<Scene> field_scene(const Scene& s) const;
     void enter(std::unique_ptr<Scene> next);
+    void apply_cheats(Scene& scene) const;
 
     const GameData& data_;
     IntroSeam seam_;
@@ -101,7 +107,8 @@ private:
     std::vector<std::uint16_t> inputs_;
     std::size_t entry_ticks_ = 0;
     bool god_mode_ = false;
-    bool teleported_ = false;
+    bool max_damage_ = false;
+    bool memory_only_ = false;
     SceneReport past_;  // verlassene Szenen
 };
 

@@ -86,7 +86,6 @@ MenuStart menu_start(const SessionOptions& o) {
     start.skip_intro = o.skip_intro;
     start.integer_scale = o.integer_scale;
     start.black_borders = o.black_borders;
-    start.god_mode = o.god_mode;
     start.developer = o.cheats;
     // Background runs keep the menu shut; a test of the real program may open it.
     start.allow_in_background = std::getenv("EVERMORE_MENU_TEST") != nullptr;

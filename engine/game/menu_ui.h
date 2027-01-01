@@ -7,6 +7,7 @@
 #include <map>
 #include <memory>
 #include <string>
+#include <string_view>
 #include <vector>
 #include "core/span.h"
 
@@ -29,7 +30,7 @@ struct MenuStart {
     bool skip_intro = true;
     Volumes volumes;
     std::function<void(const Volumes&)> apply_volumes;  // a changed row of the tab Sound, at once
-    bool integer_scale = true, black_borders = false, god_mode = false;
+    bool integer_scale = true, black_borders = false;
     bool developer = false;  // cheats: tabs Cheats and Developer
     // Das Menü öffnet nie im Hintergrundmodus (HANDBUCH.md Abschnitte 18 und 30); nur Tests heben das auf.
     bool allow_in_background = false;
@@ -66,6 +67,7 @@ private:
     void type_number(const debug::KeyDown& keys);
     void act(const char* id);
     void apply(const char* id);
+    bool apply_cheat(std::string_view id, bool on);
     const Image* map_preview();
     bool menu_ui_capturing() const { return menu_.open() && menu_.settings().capturing(); }
 

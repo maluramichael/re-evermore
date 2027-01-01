@@ -98,6 +98,8 @@ public:
     void set_skip_intro(bool on) { setup_.skip_intro = on; }
     // Einstellungen aus dem internen Menü (game/menu_ui): God Mode, Taste des Menüs, Einblendung.
     void set_god_mode(bool on);
+    void set_max_damage(bool on) { flow_->set_max_damage(on); }
+    void disable_cheats();
     void set_menu_key(int vk) { debug_input_.set_menu_key(vk); }
     // Keyboard keys of the pad buttons.
     const KeyMap& keys() const { return setup_.keys; }

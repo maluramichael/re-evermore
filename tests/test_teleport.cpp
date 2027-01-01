@@ -3,6 +3,7 @@
 #include "os_compat.h"
 
 #include <algorithm>
+#include <array>
 #include <filesystem>
 #include <memory>
 #include <string>
@@ -26,6 +27,9 @@
 #include "platform/window.h"
 #include "re/file.h"
 #include "re/menu_standard.h"
+#include "scene/fight.h"
+#include "scene/party.h"
+#include "script/memory.h"
 #include "support.h"
 #include "world/room.h"
 
@@ -156,6 +160,50 @@ int owned(const FieldStage& field) {
     return peek_u16(field.wram(), 0x22DA);  // weapons owned
 }
 
+constexpr std::uint16_t kEnemy = actors::kNpcFirst, kEnemyRecord = 0xD4D2;
+constexpr std::uint16_t kBoyRecord = 0x0A26, kDogRecord = 0x0A70;
+
+std::size_t actor_word(std::uint16_t address, ActorWord word) {
+    return address + static_cast<std::size_t>(word);
+}
+
+int damage_on_hit(std::vector<std::uint8_t> memory, Bytes rom, const combat::CombatRom& tables, Blow blow,
+                  std::uint16_t record, std::uint16_t charge, bool cheat) {
+    // Isolate the same enemy, starting position and random state for each hit.
+    const std::uint16_t target = blow.attacker == kEnemy ? script::kBoyEntity : kEnemy;
+    write_u16(memory, 0x3DDF, target);
+    auto block = memory.begin() + target;
+    std::fill_n(block, ActorBlock::kSize, std::uint8_t{0});
+    write_u16(memory, actor_word(target, ActorWord::Stats), target == kEnemy ? kEnemyRecord : kBoyRecord);
+    write_u16(memory, actor_word(target, ActorWord::State), 4);
+    write_u16(memory, actor_word(target, ActorWord::Hp), 1000);
+    std::fill_n(memory.begin() + script::kRng, 8, std::uint8_t{0});
+    ActorBlock attacker;
+    attacker.set(ActorWord::Stats, record);
+    attacker.set(ActorWord::Charge, charge);
+    blow.area = {0, 16, 96, 96, 0x40};
+    const SpriteRom sprites(rom);
+    Fight fight(memory, sprites, &tables, cheat);
+    fight.resolve(blow, attacker);
+    if ((peek_u16(memory, actor_word(target, ActorWord::Flags)) & combat::kHitPending) == 0) return -1;
+    return peek_u16(memory, actor_word(target, ActorWord::Field76));
+}
+
+void check_bazooka_ammo(std::vector<std::uint8_t> memory, Bytes rom, const combat::CombatRom& tables, int defense) {
+    constexpr std::array<std::uint8_t, 3> kAmmo = {0, 2, 4};
+    for (const std::uint8_t ammo : kAmmo) {
+        memory[0x2349] = ammo;
+        refresh_party_values(memory, tables, combat::PartyMember::Boy);
+        const auto stats = combat::parse_fighter_stats(Bytes(memory).subspan(kBoyRecord));
+        const Blow shot{script::kBoyEntity, {}, 2, stats.attack};
+        const int damage = damage_on_hit(memory, rom, tables, shot, kBoyRecord, 0, false);
+        check(damage >= 0 && damage < combat::kMaxDamage &&
+                  damage_on_hit(memory, rom, tables, shot, kBoyRecord, 0, true) == combat::kMaxDamage,
+              evermore::format("ammo {}: attack {} defense {} damage {} before the switch", ammo, stats.attack, defense,
+                               damage));
+    }
+}
+
 }  // namespace
 
 EVERMORE_TEST_DATA(menu_ui_teleporter_needs_cheats) {
@@ -206,6 +254,71 @@ EVERMORE_TEST_DATA(menu_ui_teleporter_jumps_from_a_map_with_each_equipment) {
     r.release(VK_RETURN);
     r.run(100);
     check(r.map() == kJungleMap && r.field() && owned(*r.field()) == 0x3FFE, "as carried: the weapons come along");
+
+    r.tap(VK_F10);
+    for (int i = 0; i < 8 && r.menu->current_tab() != 1; ++i) r.tap(VK_TAB);
+    for (int i = 0; i < 6 && r.selected() != "cheats"; ++i) r.tap(VK_DOWN);
+    if (r.selected() != "cheats") return check(false, "Cheats master switch found");
+    r.tap(VK_RETURN);
+    check(r.map() == kJungleMap && r.field() && owned(*r.field()) == 0x3FFE,
+          "turning off the switches leaves the carried inventory and map intact");
+}
+
+EVERMORE_TEST_DATA(game_teleport_weapon_damage_uses_the_equipped_weapon) {
+    const auto data = evermore::test::game_data(rom_dir);
+    if (!data) return check(false, "Europe ROM loaded");
+    const auto base = new_game_stage(*data);
+    if (!base) return check(false, "new game built");
+    const Room* room = data->room(kJungleMap);
+    if (!room) return check(false, "jungle room loaded");
+    const Bytes rom = data->rom();
+    const combat::CombatRom tables(rom);
+    const auto enemy = tables.monster_stats(kEnemyRecord);
+    if (!enemy) return check(false, "enemy stats loaded");
+
+    std::array<int, 13> carried{};
+    std::uint16_t starting_attack = 0;
+    for (const Kit kit : {Kit::Carried, Kit::NewGame, Kit::Everything}) {
+        auto stage = teleport_stage(*data, *base, *room, kit);
+        if (!stage) return check(false, "teleport succeeded");
+        for (int i = 0; i < 100; ++i) stage->step(0);
+        std::vector<std::uint8_t> memory(stage->wram().begin(), stage->wram().end());
+        const auto initial = combat::parse_fighter_stats(Bytes(memory).subspan(kBoyRecord));
+        if (kit == Kit::Carried) starting_attack = initial.attack;
+        check(initial.attack == starting_attack,
+              evermore::format("kit {} leaves the starting attack at {}", static_cast<int>(kit), initial.attack));
+        for (std::size_t i = 0; i < carried.size(); ++i) {
+            const auto weapon = static_cast<std::uint16_t>(2 * (i + 1));
+            // Select the same weapon even in the kits where the ring would not yet offer it.
+            write_u16(memory, menu::kEquippedWeapon, weapon);
+            refresh_party_values(memory, tables, combat::PartyMember::Boy);
+            const auto stats = combat::parse_fighter_stats(Bytes(memory).subspan(kBoyRecord));
+            const Blow blow{script::kBoyEntity, {}, 8, 0};
+            const int damage = damage_on_hit(memory, rom, tables, blow, kBoyRecord, 0xC00, false);
+            if (kit == Kit::Carried) carried[i] = damage;
+            check(damage >= 0 && damage == carried[i],
+                  evermore::format("kit {} weapon {:02X}: attack {} defense {} damage {}", static_cast<int>(kit),
+                                   weapon, stats.attack, enemy->defense, damage));
+            check(damage_on_hit(memory, rom, tables, blow, kBoyRecord, 0xC00, true) == combat::kMaxDamage,
+                  "the boy's hit with 999 damage enabled");
+        }
+        const Blow dog{script::kDogEntity, {}, 0x0A, 0};
+        const Blow monster{kEnemy, {}, 0, 0};
+        check(damage_on_hit(memory, rom, tables, dog, kDogRecord, 0x800, false) >= 0 &&
+                  damage_on_hit(memory, rom, tables, dog, kDogRecord, 0x800, true) == combat::kMaxDamage,
+              "the dog also gets 999 damage");
+        check_bazooka_ammo(memory, rom, tables, enemy->defense);
+        const int incoming = damage_on_hit(memory, rom, tables, monster, kEnemyRecord, 0x800, false);
+        check(incoming >= 0 && damage_on_hit(memory, rom, tables, monster, kEnemyRecord, 0x800, true) == incoming,
+              "enemy damage is unchanged");
+        write_u16(memory, script::kDogLevel, 99);
+        refresh_party_values(memory, tables, combat::PartyMember::Dog);
+        const auto trained = combat::parse_fighter_stats(Bytes(memory).subspan(kDogRecord));
+        const int natural_cap = damage_on_hit(memory, rom, tables, dog, kDogRecord, 0xC00, false);
+        check(natural_cap == combat::kMaxDamage,
+              evermore::format("fully charged level 99 dog with the switch off: attack {} defense {} damage {}",
+                               trained.attack, enemy->defense, natural_cap));
+    }
 }
 
 // Arrows and Enter drive the menu, but a row that waits for a key must take them too. The game gets the new keys
@@ -288,11 +401,14 @@ EVERMORE_TEST_DATA(game_teleport_keeps_the_slot_files) {
     r.run(30);
     r.tap(VK_F5);
     const auto file = devstate_file(dir, 1);
-    const auto written = re::file_size(file.u8string());
-    check(r.game->teleport(kJungleMap, Kit::Carried), "jumped");
+    std::string written, after;
+    check(re::read_file(file.u8string(), &written), "slot file written");
+    const int saves = r.data->saves();
+    check(r.game->teleport(kJungleMap, Kit::Everything), "jumped with cheat equipment");
     r.run(100);
+    check(r.data->saves() == saves, "the jump did not save to the game card");
     r.tap(VK_F5);
-    check(written > 0 && re::file_size(file.u8string()) == written, "the slot file of before the jump is kept");
+    check(re::read_file(file.u8string(), &after) && written == after, "the slot file of before the jump is kept");
     check(r.game->message() == "SAVED SLOT 1 (NO FILE)", r.game->message());
     r.tap(VK_F9);
     check(r.map() == kJungleMap, "the slot in memory is the jumped run");

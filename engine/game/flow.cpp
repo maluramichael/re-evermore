@@ -28,10 +28,6 @@ void merge(SceneReport& into, const SceneReport& from) {
     into.spared += from.spared;
 }
 
-void apply_god_mode(Scene& s, bool on) {
-    if (s.kind() == SceneKind::Field) static_cast<FieldStage&>(s).set_god_mode(on);
-}
-
 }  // namespace
 
 Flow::Flow(const GameData& data, std::unique_ptr<Scene> first, IntroSeam seam)
@@ -127,7 +123,19 @@ std::unique_ptr<Scene> Flow::field_scene(const Scene& s) const {
 
 void Flow::set_god_mode(bool on) {
     god_mode_ = on;
-    apply_god_mode(*scene_, on);
+    apply_cheats(*scene_);
+}
+
+void Flow::set_max_damage(bool on) {
+    max_damage_ = on;
+    apply_cheats(*scene_);
+}
+
+void Flow::apply_cheats(Scene& scene) const {
+    if (scene.kind() != SceneKind::Field) return;
+    auto& field = static_cast<FieldStage&>(scene);
+    field.set_god_mode(god_mode_);
+    field.set_max_damage(max_damage_);
 }
 
 SceneReport Flow::report() const {
@@ -141,7 +149,7 @@ void Flow::enter(std::unique_ptr<Scene> next) {
     if (scene_->kind() == SceneKind::Intro && next->kind() == SceneKind::Field &&
         !static_cast<const FieldStage&>(*next).handed_over())
         merge(past_, {{}, {kNoHandover}, 0});
-    apply_god_mode(*next, god_mode_);
+    apply_cheats(*next);
     log_line(std::string("Szene ") + next->name() + " ab Bild " + std::to_string(next->frame()));
     scene_ = std::move(next);
     entry_ = scene_->clone();
@@ -149,6 +157,7 @@ void Flow::enter(std::unique_ptr<Scene> next) {
 }
 
 void Flow::step(std::uint16_t buttons) {
+    if (max_damage_) require_memory_slot();
     scene_->step(buttons);
     inputs_.push_back(buttons);
     if (auto next = next_scene()) enter(std::move(next));
@@ -172,7 +181,7 @@ int Flow::skip_film() {
 }
 
 Snapshot Flow::save() const {
-    return {scene_->clone(), entry_->clone(), inputs_, entry_ticks_, teleported_};
+    return {scene_->clone(), entry_->clone(), inputs_, entry_ticks_, memory_only_};
 }
 
 void Flow::load(const Snapshot& s) {
@@ -180,23 +189,23 @@ void Flow::load(const Snapshot& s) {
     entry_ = s.entry->clone();
     inputs_ = s.inputs;
     entry_ticks_ = s.entry_ticks;
-    teleported_ = s.teleported;
-    apply_god_mode(*scene_, god_mode_);
+    memory_only_ = s.memory_only;
+    apply_cheats(*scene_);
 }
 
 void Flow::restart_scene() {
     scene_ = entry_->clone();
-    apply_god_mode(*scene_, god_mode_);
+    apply_cheats(*scene_);
     inputs_.resize(entry_ticks_);
 }
 
 void Flow::replay(const std::vector<std::uint16_t>& inputs) {
     scene_ = origin_->clone();
-    apply_god_mode(*scene_, god_mode_);
+    apply_cheats(*scene_);
     entry_ = scene_->clone();
     inputs_.clear();
     entry_ticks_ = 0;
-    teleported_ = false;
+    memory_only_ = false;
     past_ = {};
     for (const std::uint16_t b : inputs) step(b);
 }

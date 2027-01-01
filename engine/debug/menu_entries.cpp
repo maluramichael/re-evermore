@@ -57,6 +57,8 @@ constexpr Label kLabels[] = {
     {"music_volume", "Music"},
     {"sfx_volume", "Effects"},
     {"developer", "Developer"},
+    {"cheats", "Cheats"},
+    {"max_damage", "999 damage"},
     {"teleport_map", "Map"},
     {"teleport_kit", "Equipment"},
     {"teleport_go", "Teleport"},
@@ -135,6 +137,7 @@ std::vector<re::menu::Entry> menu_entries(const std::vector<const char*>& langua
         shared_with_launcher({"hz", kTabGame, Kind::Choice, nullptr, nullptr, 0, 0, 1, 1, kRates}, "hz"),
         {"game_language", kTabGame, Kind::Choice, kLauncherSection, "language", 0, 0,
          static_cast<int>(languages.size()) - 1, 1, languages.data(), false, kLauncherIni},
+        {"cheats", kTabGame, Kind::Toggle},
     });
     // The index of the window row is the DisplayMode. Not re::menu::window_entries: clang-tidy on Windows reports an
     // uninitialised value inside it.
@@ -162,6 +165,7 @@ std::vector<re::menu::Entry> menu_entries(const std::vector<const char*>& langua
         {"teleport_map", kTabCheats, Kind::Number, nullptr, nullptr, 0, 0, kRoomCount - 1, 1, nullptr, true},
         {"teleport_kit", kTabCheats, Kind::Choice, nullptr, nullptr, 0, 0, 2, 1, kKits, true},
         {"teleport_go", kTabCheats, Kind::Action, nullptr, nullptr, 0, 0, 1, 1, nullptr, true},
+        {"max_damage", kTabCheats, Kind::Toggle, nullptr, nullptr, 0, 0, 1, 1, nullptr, true},
         {"god_mode", "developer", Kind::Toggle, nullptr, nullptr, 0, 0, 1, 1, nullptr, true},
         {"speed", "developer", Kind::Choice, nullptr, nullptr, 0, 0, 4, 1, kSpeedNames, true},
         {"info", "developer", Kind::Toggle, nullptr, nullptr, 0, 0, 1, 1, nullptr, true},
@@ -186,6 +190,8 @@ std::string menu_label(std::string_view id) {
 
 std::string menu_hint(std::string_view id) {
     if (id == "skip_intro" || id == "hz") return "Applies the next time you start the game.";
+    if (id == "cheats") return "Shows Cheats and Developer. Off ends their active switches.";
+    if (id == "teleport_kit" || id == "teleport_go") return "Changed equipment stays. Load an older save to undo it.";
     return {};
 }
 

@@ -92,8 +92,10 @@ MenuUi::MenuUi(Game& game, Window& window, const MenuStart& start)
     m.load(start_store(start_, game_, window_, language_names_));  // first: load resets every row
     m.set_allowed(!background_mode() || start.allow_in_background);
     m.set_developer(start.developer);
+    m.set("cheats", start.developer);
     m.set_enabled("renderer", kLocked);  // nur Anzeige: grau, übersprungen, nicht änderbar
-    m.set("god_mode", start.god_mode);
+    m.set("god_mode", game_.flow().god_mode());
+    m.set("max_damage", game_.flow().max_damage());
     start_performance();
     game_.set_external_menu(true);
 }
@@ -225,9 +227,30 @@ void MenuUi::act(const char* id) {
     }
 }
 
+bool MenuUi::apply_cheat(std::string_view id, bool on) {
+    re::menu::Menu& m = menu_.settings();
+    if (id == "cheats") {
+        if (!on) {
+            game_.disable_cheats();
+            m.set("god_mode", 0);
+            m.set("max_damage", 0);
+            refresh();
+        }
+        m.set_developer(on);
+    } else if (id == "max_damage") {
+        game_.set_max_damage(on);
+    } else if (id == "god_mode") {
+        game_.set_god_mode(on);
+    } else {
+        return false;
+    }
+    return true;
+}
+
 void MenuUi::apply(const char* id) {
     re::menu::Menu& m = menu_.settings();
     const int v = m.value(id);
+    if (apply_cheat(id, v != 0)) return;
     const std::string key = id;
     if (key == "window") {
         window_.set_mode(static_cast<DisplayMode>(v));
@@ -249,8 +272,6 @@ void MenuUi::apply(const char* id) {
             start_.apply_volumes({m.value("master_volume"), m.value("music_volume"), m.value("sfx_volume")});
     } else if (key == "menu_key") {
         game_.set_menu_key(v);
-    } else if (key == "god_mode") {
-        game_.set_god_mode(v != 0);
     } else if (key == "speed") {
         game_.set_speed(debug::kSpeeds[static_cast<std::size_t>(std::clamp(v, 0, 4))]);
     } else if (key == "info") {
