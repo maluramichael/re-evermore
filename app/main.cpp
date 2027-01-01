@@ -151,13 +151,7 @@ game::SessionOptions session_options(const Options& o, std::vector<std::uint8_t>
     s.cheats = o.cheats;
     s.menu_key = o.menu_key;
     s.volumes = o.volumes;
-    // -lang, sonst die im Menü gewählte Sprache (evermore.ini [game] language), nur im Fenster.
     s.language = o.lang;
-    if (s.language.empty() && !background_mode()) {
-        const std::wstring ini =
-            widen(re::data_file("re-evermore", narrow(program_folder().wstring()), "evermore.ini"));
-        s.language = read_setting(ini, "game", "language");
-    }
     // Standard: Film überspringen; unbeaufsichtigte Läufe spielen wie das Original (Tests, Galerie). Aufnahmen zählen
     // Bilder des Ablaufs und überspringen nie, auch nicht mit -skipintro on (der Launcher gibt es mit).
     const bool capture = o.shot_at >= 0 || !o.shots.empty();
@@ -190,8 +184,7 @@ void log_end(int exit_code) {
 
 // Fenster auf, spielen (ohne ROM nur das leere Fenster) und den Anzeigemodus merken.
 int play(const Options& o, game::Session* session) {
-    const std::wstring ini = widen(re::data_file("re-evermore", narrow(program_folder().wstring()), "evermore.ini"));
-    const DisplayMode mode = o.mode.value_or(saved_display_mode(ini).value_or(DisplayMode::Window));
+    const DisplayMode mode = o.mode.value_or(DisplayMode::Window);
     WindowOptions wo;
     wo.border = o.border;
     wo.integer_scale = o.integer_scale;
@@ -211,7 +204,8 @@ int play(const Options& o, game::Session* session) {
         wait_for_message(16);
     }
     if (!background_mode())
-        write_setting(ini, "display", re::settings::kWindowKey, display_mode_setting(window.mode()));
+        write_setting(program_folder() / L"evermore.ini", "display", re::settings::kWindowKey,
+                      display_mode_setting(window.mode()));
     return 0;
 }
 
@@ -290,8 +284,6 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, LPWSTR, int) {
 int main() {  // die Kommandozeile liest command_line_args
 #endif
     const auto args = command_line_args();
-    const Options o = args ? parse_options(*args) : Options{};
-    if (o.background) set_background_mode(true);
     re::log_open(re::data_dir("re-evermore", narrow(program_folder().wstring())) + "/evermore.log");
     log_line("re-evermore " EVERMORE_VERSION);
     log_line("System: " + system_name());
@@ -299,11 +291,15 @@ int main() {  // die Kommandozeile liest command_line_args
     int code = 1;
     if (!args) {
         report("Command line could not be read");
-    } else if (!o.error.empty()) {
-        report("Command line: " + narrow(o.error), o.showcase);
     } else {
+        Options o;
         try {
-            code = run(o);
+            o = start_options(*args, program_folder());
+            if (o.background) set_background_mode(true);
+            if (o.error.empty())
+                code = run(o);
+            else
+                report("Command line: " + narrow(o.error), o.showcase);
         } catch (const std::exception& e) {
             report(std::string("Error: ") + e.what(), o.showcase);
         }

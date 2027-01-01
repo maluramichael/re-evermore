@@ -100,7 +100,7 @@ MenuUi::MenuUi(Game& game, Window& window, const MenuStart& start)
 
 // evermore.ini [display] performance_display and performance_corner (menu, launcher). Test runs never show it.
 void MenuUi::start_performance() {
-    const re::IniFile ini = load_settings(start_.exe_dir / L"evermore.ini");
+    const re::IniFile ini = background_mode() ? re::IniFile{} : load_settings(start_.exe_dir / L"evermore.ini");
     re::perf::Display& perf = window_.performance();
     perf.set_allowed(!background_mode() || start_.allow_in_background);
     perf.set_target_fps(start_.logic_hz);

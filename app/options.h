@@ -79,6 +79,7 @@ struct Options {
 };
 
 Options parse_options(const std::vector<std::wstring>& args);
+Options start_options(const std::vector<std::wstring>& args, const std::filesystem::path& program_dir);
 
 // Text zu -help: alle Schalter.
 const char* usage_text();

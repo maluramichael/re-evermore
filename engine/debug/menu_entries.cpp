@@ -185,7 +185,7 @@ std::string menu_label(std::string_view id) {
 }
 
 std::string menu_hint(std::string_view id) {
-    if (id == "skip_intro" || id == "hz") return "Applies from the next start with the launcher.";
+    if (id == "skip_intro" || id == "hz") return "Applies the next time you start the game.";
     return {};
 }
 

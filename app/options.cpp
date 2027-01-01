@@ -6,6 +6,7 @@
 #include <cwctype>
 
 #include "autopilot/showcase.h"
+#include "core/background.h"
 #include "core/strings.h"
 #include "core/utf8.h"
 #include "debug/debug_keys.h"
@@ -358,10 +359,7 @@ void check_needs_rom(Options& o) {
     if (!o.load.empty()) o.error = L"-load needs -rom <file>";
 }
 
-}  // namespace
-
-Options parse_options(const std::vector<std::wstring>& args) {
-    Options o;
+Options parse_args(const std::vector<std::wstring>& args, Options o) {
     for (std::size_t i = 0; i < args.size(); ++i) {
         const std::wstring& a = args[i];
         if (a == L"-background") {
@@ -392,6 +390,44 @@ Options parse_options(const std::vector<std::wstring>& args) {
     check_needs_rom(o);
     check_autopilot(o);
     return o;
+}
+
+Options stored_options(const std::filesystem::path& program_dir) {
+    const re::IniFile launcher = load_settings(program_dir / L"launcher.ini");
+    const auto value = [&launcher](const char* key) { return launcher.get("launcher", key); };
+    const auto engine = program_dir / L"evermore.ini";
+
+    Options o;
+    o.mode = saved_display_mode(engine);
+    const auto integer = value(re::settings::kIntegerScaleKey).value_or(value("integer").value_or(""));
+    o.integer_scale = re::settings::parse_switch(integer).value_or(o.integer_scale);
+    const auto border = value(re::settings::kBordersKey);
+    if (border == "1" || border == re::settings::kBordersValues[1]) o.border = BorderMode::Black;
+    o.skip_intro = re::settings::parse_switch(value(re::settings::kSkipIntroKey).value_or(""));
+    o.wide = re::settings::parse_switch(value("widescreen").value_or(""));
+    if (value("hz") == "1") o.logic_hz = 50;
+    if (const auto hud = value("hud"); hud == "0" || hud == "1") o.hud_edges = hud == "0";
+    if (const auto scale = value("ui_scale")) {
+        parse_game(L"-uiscale", widen(*scale), o);
+        o.error.clear();  // A damaged saved value leaves the default in place.
+    }
+    o.lang = value("language").value_or("");
+    if (!is_language(o.lang)) o.lang = read_setting(engine, "game", "language");
+    return o;
+}
+
+}  // namespace
+
+Options parse_options(const std::vector<std::wstring>& args) {
+    return parse_args(args, {});
+}
+
+Options start_options(const std::vector<std::wstring>& args, const std::filesystem::path& program_dir) {
+    const Options cli = parse_options(args);
+    if (!cli.error.empty() || cli.background || cli.showcase || cli.check_only || cli.help || cli.version ||
+        background_mode())
+        return cli;
+    return parse_args(args, stored_options(program_dir));
 }
 
 }  // namespace evermore
