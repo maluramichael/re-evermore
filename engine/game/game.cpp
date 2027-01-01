@@ -21,15 +21,13 @@ constexpr int kReadShare = 20;
 constexpr int kFirstBootFrame = 1;
 
 // These score cues run against fixed PAL script waits. The script owns the length of each use.
-constexpr int kRaptorEndSong = 25;  // $948BDE to $948C5E
 constexpr int kVictorySong = 26;
 constexpr int kInnSong = 27;
 constexpr int kShockSong = 40;  // $95CD5E, $98BD73 and other scene transitions
 constexpr int kItemSong = 61;
 
 bool timed_cue(int song) {
-    return song == kRaptorEndSong || song == kVictorySong || song == kInnSong || song == kShockSong ||
-           song == kItemSong;
+    return song == kVictorySong || song == kInnSong || song == kShockSong || song == kItemSong;
 }
 
 std::string slot_text(int slot) {
