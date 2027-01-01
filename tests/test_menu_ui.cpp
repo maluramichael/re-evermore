@@ -30,7 +30,7 @@ using evermore::test::FakeKeys;
 namespace {
 
 struct RigStart {
-    std::function<void(MenuStart&)> adjust = {};
+    std::function<void(MenuStart&)> adjust;
     KeyMap bindings = KeyMap::defaults();
 };
 
