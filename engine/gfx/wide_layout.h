@@ -24,32 +24,29 @@ struct WideSpec {
 };
 
 struct WideLayout {
-    int left = 0, right = 0;  // Pixel Karte links und rechts vom Sichtfeld des Originals
-    int width() const { return kSnesWidth + left + right; }
-    // Spalte im breiten Bild, an der das Sichtfeld des Originals beginnt.
-    int center_x() const { return left; }
-    bool operator==(const WideLayout& o) const { return left == o.left && right == o.right; }
+    int left = 0, right = 0;  // Visible map pixels beside the original view, also used for spell targeting.
+    int left_border = 0, right_border = 0;
+    int width() const { return kSnesWidth + left + right + left_border + right_border; }
+    int center_x() const { return left_border + left; }
+    bool operator==(const WideLayout& o) const {
+        return left == o.left && right == o.right && left_border == o.left_border && right_border == o.right_border;
+    }
     bool operator!=(const WideLayout& o) const { return !(*this == o); }
 };
 
-// want_w: gewünschte Breite in Kartenpixeln (Fensterbreite durch Faktor); view_x: Kartenpixel am linken Rand des
-// Sichtfelds (BG1-Scroll); map_w: Kartenbreite in Pixeln. Das Sichtfeld bleibt mittig, solange die Karte es zulässt;
-// am Kartenrand schiebt sich der Rest auf die andere Seite, ist die Karte schmaler als gewünscht, bleibt das Bild
-// schmaler (das Fenster zeigt dann Rand, nur dort).
-// Wie viel Karte links und rechts vom Sichtfeld das Breitbild höchstens zeigen darf (Pixel).
+// Available map pixels to either side of the original view.
 struct WideRoom {
     int left = 0, right = 0;
 };
 
 inline WideLayout wide_layout_within(int want_w, const WideRoom& room) {
-    WideLayout l;
-    const int extra = std::max(0, want_w - kSnesWidth);
-    const int max_left = std::max(0, room.left);
-    const int max_right = std::max(0, room.right);
-    l.left = std::min(extra / 2, max_left);
-    l.right = std::min(extra - l.left, max_right);
-    l.left = std::min(extra - l.right, max_left);
-    return l;
+    const int extra = std::max(want_w, kSnesWidth) - kSnesWidth;
+    const int want_left = extra / 2, want_right = extra - want_left;
+    const int left = std::clamp(room.left, 0, want_left);
+    const int right = std::clamp(room.right, 0, want_right);
+    // The presenter already centers a narrow picture. Add only the padding needed to balance the longer side.
+    const int reach = std::max(left, right);
+    return {left, right, std::min(want_left, reach) - left, std::min(want_right, reach) - right};
 }
 
 inline WideLayout wide_layout(int want_w, int view_x, int map_w) {

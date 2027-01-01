@@ -114,19 +114,62 @@ std::filesystem::path snescall_root(const std::string& rom_dir) {
 EVERMORE_TEST(wide_layout_keeps_the_view_in_the_middle_and_clamps_at_the_map_edge) {
     // 16:9 bei Höhe 224: 398 Pixel breit, 71 Pixel je Seite.
     check(wide_layout(kWant, 100, 1000) == WideLayout{71, 71}, "mittig: je Seite 71");
-    check(wide_layout(kWant, 0, 1000) == WideLayout{0, 142}, "am linken Kartenrand: alles nach rechts");
-    check(wide_layout(kWant, 744, 1000) == WideLayout{142, 0}, "am rechten Kartenrand: alles nach links");
-    check(wide_layout(kWant, 30, 1000) == WideLayout{30, 112}, "30 Pixel links, der Rest rechts");
-    check(wide_layout(kWant, 0, 300) == WideLayout{0, 44}, "Karte schmaler als gewünscht: Bild so breit wie die Karte");
+    check(wide_layout(kWant, 0, 1000) == WideLayout{0, 71, 71, 0}, "left edge: a black border on the left");
+    check(wide_layout(kWant, 744, 1000) == WideLayout{71, 0, 0, 71}, "right edge: a black border on the right");
+    check(wide_layout(kWant, 30, 1000) == WideLayout{30, 71, 41, 0}, "only the missing columns are black");
+    check(wide_layout(kWant, 0, 300) == WideLayout{0, 44, 44, 0}, "a narrow room only needs 44 pixels to balance");
     check(wide_layout(kWant, 0, 256).width() == 256, "Karte genau 256 breit");
     check(wide_layout(kWant, -20, 216).width() == 256,
           "Raum schmaler als das Sichtfeld (Kamera links der Karte): nichts dazu");
-    check(wide_layout(kWant, -20, 400) == WideLayout{0, 142}, "Kamera links der Karte: nichts links, der Rest rechts");
+    check(wide_layout(kWant, -20, 400) == WideLayout{0, 71, 71, 0}, "the camera can be left of the map");
+    check(wide_layout(523, 0, 256) == WideLayout{}, "odd widths still leave rooms with no extra map at 256 pixels");
     check(wide_layout(256, 100, 1000) == WideLayout{0, 0}, "ohne Breitbild nichts dazu");
     check(wide_layout(100, 100, 1000) == WideLayout{0, 0}, "schmaler als das Original: nichts");
     // Fenster mit dem Faktor des Spiels: 1920x1080 bei Faktor 5 sind 384 Pixel, 3840x2160 bei Faktor 9 (nicht 10) 426.
     check(wide_layout(1920 / 5, 200, 2000).width() == 384 && wide_layout(3840 / 9, 200, 2000).width() == 426,
           "Breite aus Fenster und Faktor");
+}
+
+EVERMORE_TEST(wide_view_keeps_dialogue_at_its_original_offset_from_the_center) {
+    constexpr std::uint8_t kDialogueLayer = 0x04;
+    constexpr int kDialogueTile = 1, kDialogueMap = 0x1000;
+    PpuState ppu;
+    ppu.regs.inidisp = 0x0F;
+    ppu.regs.bgmode = 1;
+    ppu.regs.bgsc[2] = 0x08;
+    ppu.regs.tm = kDialogueLayer;
+    ppu.cgram[0] = 0x7C00;
+    ppu.cgram[1] = 0x7FFF;
+    for (int row = 0; row < 8; ++row) ppu.vram[kDialogueTile * 16 + row * 2] = 0xFF;
+    for (int col = 1; col <= 22; ++col) ppu.vram[kDialogueMap + 2 * (32 + col)] = kDialogueTile;
+    check(render(ppu).pixels != render(ppu, kDialogueLayer).pixels, "the fixture has a visible dialogue layer");
+
+    struct View {
+        int camera_x, map_width, requested_width, picture_width, border_left, border_right;
+        const char* name;
+    };
+    const View views[] = {{0, 1000, kWant, kWant, 71, 0, "left edge"},
+                          {744, 1000, kWant, kWant, 0, 71, "right edge"},
+                          {0, 300, kWant, 344, 44, 0, "narrow room"},
+                          {104, 496, 523, 523, 29, 0, "ultrawide ambush geometry"}};
+    const Room room;
+    const Field field(room);
+    const FieldSnes snes(field);
+    for (const View& view : views) {
+        const WideLayout layout = wide_layout(view.requested_width, view.camera_x, view.map_width);
+        const int center_x = (view.picture_width - kSnesWidth) / 2;
+        for (const std::uint8_t hidden : {std::uint8_t{0}, kDialogueLayer}) {
+            const Image original = render(ppu, hidden);
+            Image expected(view.picture_width, kSnesHeight);
+            for (int y = 0; y < expected.height; ++y) {
+                for (int x = view.border_left; x < expected.width - view.border_right; ++x)
+                    expected.at(x, y) = original.at(0, y);
+                for (int x = 0; x < original.width; ++x) expected.at(center_x + x, y) = original.at(x, y);
+            }
+            const Image wide = render_wide({ppu, snes, field, layout, hidden});
+            check(wide.pixels == expected.pixels, std::string(view.name) + (hidden ? ": closed" : ": dialogue open"));
+        }
+    }
 }
 
 EVERMORE_TEST_DATA(wide_view_center_is_the_original_picture_and_sides_show_the_map) {
@@ -198,38 +241,32 @@ static bool sleeping_flyer_hidden(evermore::span<const std::uint8_t> wram, everm
     return false;
 }
 
-// #3980: an den Rand wandern nur die Kästen des HUD, keine Figurenteile aus den unteren Zeilen. Zentriertes und
-// Rand-Bild unterscheiden sich nur in den Spalten der Kästen (in der Mitte: links und rechts, oder allein) und am Rand.
-// cx: Spalte, ab der die Mitte liegt.
-static int middle_x(const Image& original, const Image& centered) {
-    constexpr int kProbeRow = 100;
-    for (int at = 0; at < centered.width - kSnesWidth; ++at) {
-        int x = 0;
-        while (x < kSnesWidth && centered.at(at + x, kProbeRow) == original.at(x, kProbeRow)) ++x;
-        if (x == kSnesWidth) return at;
-    }
-    return centered.width - kSnesWidth;
-}
-
-static bool only_hud_moved(int cx, const Image& centered, const Image& edged, bool boy_alone) {
+// #3980: lower-row differences are confined to the original HUD boxes and their new positions at the map edges.
+static bool only_hud_moved(WideLayout layout, const Image& centered, const Image& edged, bool boy_alone) {
     constexpr int kBoxWidth = 96, kMargin = 9;
+    const int left = layout.left_border + kMargin, right = centered.width - layout.right_border - kMargin;
     for (int y = kHudTopRow; y < centered.height; ++y)
         for (int x = 0; x < centered.width; ++x) {
             if (centered.at(x, y) == edged.at(x, y)) continue;
-            const int o = x - cx;
+            const int o = x - layout.center_x();
             const bool box = boy_alone ? o >= 73 && o <= 167 : (o >= 9 && o <= 103) || (o >= 152 && o <= 247);
-            const bool edge = (x >= kMargin && x < kMargin + kBoxWidth) ||
-                              (x >= centered.width - kMargin - kBoxWidth && x < centered.width - kMargin);
+            const bool edge = (x >= left && x < left + kBoxWidth) || (x >= right - kBoxWidth && x < right);
             if (!box && !edge) return false;
         }
     return true;
+}
+
+static WideLayout field_layout(const game::Scene& scene) {
+    const auto* field = dynamic_cast<const game::FieldStage*>(&scene);
+    const ScriptMap* map = field ? field->script_map() : nullptr;
+    return map ? map->wide_layout(kWant) : WideLayout{};
 }
 
 // Eine aktive Figur von außerhalb des Bildes, unten an den Rand links gesetzt: das Original hat sie nicht in seinen
 // Sprites, die Nachzeichnung schon (so liegen beide auch sonst auseinander: Zeichenbudget, Schadenszahlen). Sie darf
 // nicht mit dem HUD an den Rand wandern. Ohne die Hintergründe, damit kein Laub sie verdeckt; der Stand wird
 // zurückgesetzt.
-static bool figure_at_bottom_stays(const game::FieldStage& stage, int cx) {
+static bool figure_at_bottom_stays(const game::FieldStage& stage) {
     constexpr std::size_t kCamX = 0x59, kCamY = 0x5B;
     constexpr bool kBoyAlone = false;
     constexpr std::uint8_t kBackgrounds = 0x03;
@@ -250,7 +287,7 @@ static bool figure_at_bottom_stays(const game::FieldStage& stage, int cx) {
     const std::optional<Image> side = stage.wide_picture({kWant, WideHud::Edges, 1}, kBackgrounds);
     put(e + kX, old_x);
     put(e + kY, old_y);
-    return mid && side && only_hud_moved(cx, *mid, *side, kBoyAlone) &&
+    return mid && side && only_hud_moved(field_layout(stage), *mid, *side, kBoyAlone) &&
            !std::equal(mid->pixels.begin(), mid->pixels.end(), side->pixels.begin());
 }
 
@@ -299,7 +336,7 @@ EVERMORE_TEST_DATA(e2e_wide_pictures_at_slice_checkpoints) {
         const std::optional<Image> mid = run.scene().wide_picture({kWant, WideHud::Center, 1}, 0);
         const std::optional<Image> side = run.scene().wide_picture({kWant, WideHud::Edges, 1}, 0);
         if (mid && side && c.number != 104)
-            check(only_hud_moved(middle_x(render(run.scene().ppu()), *mid), *mid, *side, c.number < 100),
+            check(only_hud_moved(field_layout(run.scene()), *mid, *side, c.number < 100),
                   c.name + ": nur das HUD wandert an den Rand");
         if (c.number != 73 && c.number != 77 && c.number != 79 && c.number != 104 && c.number != 107 &&
             c.number != 108 && c.number != 123)
@@ -314,8 +351,7 @@ EVERMORE_TEST_DATA(e2e_wide_pictures_at_slice_checkpoints) {
         if (c.number == 107) {
             const auto& stage = dynamic_cast<const game::FieldStage&>(run.scene());
             check(sleeping_flyer_hidden(stage.wram(), data.rom()), "107: schlafender Flieger fehlt, geweckter bleibt");
-            check(figure_at_bottom_stays(stage, middle_x(render(stage.ppu()), *centered)),
-                  "107: Figur unten bleibt, sie wandert nicht an den Rand");
+            check(figure_at_bottom_stays(stage), "107: Figur unten bleibt, sie wandert nicht an den Rand");
         }
         if (c.number == 108) check(hud_moved_with_text_open(*centered, *edged), "108: HUD am Rand trotz Textfenster");
         save_png(*big, std::filesystem::path(stem + "-hud-rand-2x.png").wstring());

@@ -30,14 +30,12 @@ void hide_layers(PpuState& s, std::uint8_t layers) {
     s.regs.ts = static_cast<std::uint8_t>(s.regs.ts & ~layers);
 }
 
-// Copy the columns that fall inside the wide picture from the 256-pixel strip at offset shift (negative on the
-// left).
-void put_strip(const Image& strip, int shift, int center_x, Image& out) {
-    for (int x = 0; x < strip.width; ++x) {
-        const int ox = center_x + shift + x;
-        if (ox < 0 || ox >= out.width) continue;
-        for (int y = 0; y < strip.height; ++y) out.at(ox, y) = strip.at(x, y);
-    }
+void put_strip(const Image& strip, int shift, const WideLayout& layout, Image& out) {
+    const int origin = layout.center_x() + shift;
+    const int first = std::max(0, layout.left_border - origin);
+    const int end = std::min(strip.width, out.width - layout.right_border - origin);
+    for (int y = 0; y < strip.height; ++y)
+        for (int x = first; x < end; ++x) out.at(origin + x, y) = strip.at(x, y);
 }
 
 // OAM and sprite tiles for one strip: load the frame's actors shifted by shift into fresh slots. The original
@@ -103,9 +101,9 @@ bool text_window_in_hud(const std::vector<std::pair<int, int>>& boxes) {
                        [](const auto& b) { return b.second - b.first + 1 > kMaxHudBoxWidth; });
 }
 
-// Box placement: left column, top row and scale (each pixel becomes scale x scale).
+// Box placement and the visible map interval.
 struct HudPlace {
-    int x0, top, scale;
+    int x0, top, scale, left, right;
 };
 
 // Move box [first, last] into position.
@@ -117,7 +115,7 @@ void paste_hud_box(const HudImages& im, std::pair<int, int> box, const HudPlace&
                 for (int kx = 0; kx < at.scale; ++kx) {
                     const int ox = at.x0 + (x - box.first) * at.scale + kx;
                     const int oy = at.top + (y - kHudTopRow) * at.scale + ky;
-                    if (ox >= 0 && ox < out.width && oy >= 0) out.at(ox, oy) = im.full.at(x, y);
+                    if (ox >= at.left && ox < at.right && oy >= 0) out.at(ox, oy) = im.full.at(x, y);
                 }
         }
 }
@@ -131,10 +129,11 @@ bool move_hud_to_edges(const HudImages& im, const WideLayout& layout, int scale,
         for (int x = 0; x < im.full.width; ++x)
             if (im.full.at(x, y) != im.plain.at(x, y)) out.at(layout.center_x() + x, y) = im.plain.at(x, y);
     const int bottom = out.height - (im.full.height - kHudTopRow) * scale;
+    const int left_edge = layout.left_border, right_edge = out.width - layout.right_border;
     for (const auto& box : boxes) {
         const bool left = box.first + box.second < kSnesWidth;
-        const int x0 = left ? kHudMargin : out.width - kHudMargin - (box.second - box.first + 1) * scale;
-        paste_hud_box(im, box, {x0, bottom, scale}, out);
+        const int x0 = left ? left_edge + kHudMargin : right_edge - kHudMargin - (box.second - box.first + 1) * scale;
+        paste_hud_box(im, box, {x0, bottom, scale, left_edge, right_edge}, out);
     }
     return true;
 }
@@ -169,7 +168,7 @@ void put_strips(const WideRequest& r, Image& out) {
             put_sprites(*r.actors, shift, s);
         else
             hide_layers(s, kObjLayer);
-        put_strip(render(s, r.hidden_layers), shift, r.layout.center_x(), out);
+        put_strip(render(s, r.hidden_layers), shift, r.layout, out);
     });
 }
 
@@ -188,18 +187,17 @@ std::optional<Image> with_hud_at_edges(const WideRequest& r, const Image& wide) 
 
 Image render_wide_flight(const PpuState& center, WideLayout layout, std::uint8_t hidden_layers) {
     Image out(layout.width(), kSnesHeight, 0xFF000000u);
-    put_strip(render(center, hidden_layers), 0, layout.center_x(), out);
+    put_strip(render(center, hidden_layers), 0, layout, out);
     PpuState sides = center;
     hide_layers(sides, kObjLayer);
-    for_strips(layout,
-               [&](int shift) { put_strip(render(sides, hidden_layers, shift), shift, layout.center_x(), out); });
+    for_strips(layout, [&](int shift) { put_strip(render(sides, hidden_layers, shift), shift, layout, out); });
     return out;
 }
 
 Image render_wide(const WideRequest& r) {
     Image out(r.layout.width(), kSnesHeight, 0xFF000000u);
     const Image original = render(r.center, r.hidden_layers);
-    put_strip(original, 0, r.layout.center_x(), out);
+    put_strip(original, 0, r.layout, out);
     put_strips(r, out);
     if (r.hud == WideHud::Edges && r.actors)
         if (std::optional<Image> edged = with_hud_at_edges(r, out)) return std::move(*edged);

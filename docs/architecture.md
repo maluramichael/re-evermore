@@ -194,8 +194,9 @@ default dog name (it goes into the save). The US ROM uses another codec and is n
 ## Widescreen (scene/wide_view, gfx/wide_layout)
 
 In the window the map scene can show more map than the original (`-wide on|off`, default on; off in background mode and
-for shots unless `-wide on` is given). `wide_layout` (pure, tested) decides how many pixels come in left and right
-(window width / scale, the view stays in the middle, the rest shifts at the map edge, small maps stay narrower). The room
+for shots unless `-wide on` is given). `wide_layout` (pure, tested) divides the extra width between the two sides of the
+original view. Black padding at the shorter side keeps the view centred and preserves the dialogue's place within it.
+Small rooms use a narrower picture, which the window centres. The room
 it may use comes from `FieldSnes::room_around`: the connected part of the map around the view's centre (searched from the middle, so a blank column scrolling into the view does not make the picture jump, #3981), ending at the map edge or
 at a column whose cells are empty in both layers (map 81 holds several hut interiors side by side, the neighbour must not
 show); the camera is read as a signed 16-bit value (small rooms have it left of the map). `render_wide` composes the picture: the
@@ -208,7 +209,7 @@ visible ones out of the tile slots). The strips also draw the actors of the wait
 display only; a parked actor stands still in its last pose, one that never appeared in the first pose of its script. A walking or flying enemy
 that never appeared is left out (#3979): it is not awake yet and would hover motionless next to the picture. The
 HUD (BG3 boxes and HUD sprites) can sit in the middle or at
-the window edges (`-hud edges|center`, scaled by `-uiscale 1..4`), found as the pixels that differ between two renderings of the middle with the same fresh sprites, with and without HUD (#3980): the plain one is
+the visible map edges (`-hud edges|center`, scaled by `-uiscale 1..4`), found as the pixels that differ between two renderings of the middle with the same fresh sprites, with and without HUD (#3980): the plain one is
 without BG3 and HUD figures; it stays at the edge while a text window is open above it and goes back to the middle only when a window reaches into
 the HUD rows. The flight scene (Mode 7) widens too: the plane wraps, so the strips are the same matrix at columns
 beside 0 to 255 (`render(state, hidden, mode7_shift)`), the jet only in the middle. Otherwise only plain map pictures
