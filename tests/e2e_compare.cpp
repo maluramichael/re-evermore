@@ -17,12 +17,12 @@
 namespace evermore::test {
 namespace {
 
-// Benannte Abweichungen an Pflicht-Prüfpunkten, je mit Grund: Speicherbereiche (Byteadressen bzw. Farbindizes,
-// halboffen) und Bildbereiche. Zwei Arten: was der Ablauf ohne Ruckler und ohne den Zufall der Leerlaufschleife nicht
-// gleich haben kann (docs/plan.md), und Reste, die nachweislich nicht zu sehen sind (das Bild ist gleich).
+// Named deviations at mandatory checkpoints, each with its reason: memory ranges (byte addresses or color indices,
+// half open) and picture areas. Two kinds: what a run without lag and without the randomness of the idle loop cannot
+// have the same (docs/plan.md), and leftovers that are proven invisible (the picture is equal).
 struct Allowed {
     enum class Where : std::uint8_t { Vram, Cgram, Oam } where;
-    int first_cp, last_cp;  // Prüfpunktnummern
+    int first_cp, last_cp;  // checkpoint numbers
     std::size_t from, to;
     std::string_view why;
 };
@@ -51,53 +51,53 @@ constexpr std::string_view kWhyFlightRemnant =
     "Sprite-Plätze von Karte 70, die der Flug nicht belegt: dieselben Bytes wie an Prüfpunkt 101 (Blitze und Kampf), "
     "im Original wie im Ablauf unverändert (EVERMORE_E2E_DUMP); alles, was der Flug schreibt, ist gleich";
 constexpr std::array<Allowed, 31> kE2eAllowed = {{
-    {Allowed::Where::Vram, 12, 12, 0x0800, 0x0C00, kWhyBolt},  // BG1-Tilemap des Schriftzugs
-    {Allowed::Where::Oam, 12, 12, 0x0000, 0x0200, kWhyBolt},   // Blitz-Sprites
-    // Zeichen der Blitz-Sprites, danach Reste in unbenutzten Plätzen, bis die Figuren des Vorspanns sie neu belegen
-    // (an 23 und 24 noch $D140-$D67F, ab 25 gleich)
+    {Allowed::Where::Vram, 12, 12, 0x0800, 0x0C00, kWhyBolt},  // BG1 tilemap of the lettering
+    {Allowed::Where::Oam, 12, 12, 0x0000, 0x0200, kWhyBolt},   // lightning sprites
+    // Tiles of the lightning sprites, then leftovers in unused slots until the figures of the opening take them again
+    // (at 23 and 24 still $D140-$D67F, equal from 25 on)
     {Allowed::Where::Vram, 12, 24, 0xD000, 0xD800, kWhyBolt},
-    {Allowed::Where::Oam, 12, 20, 0x0200, 0x0220, kWhyBolt},  // Größenbits der Blitz-Sprites unter dem Bild
+    {Allowed::Where::Oam, 12, 20, 0x0200, 0x0220, kWhyBolt},  // size bits of the lightning sprites below the picture
     {Allowed::Where::Vram, 17, 20, 0xAC8A, 0xB33D, kWhyTitlePhase},
     {Allowed::Where::Vram, 21, 92, 0xB0A2, 0xB33D, kWhyTitleRemnant},
-    {Allowed::Where::Vram, 55, 74, 0xE100, 0xE6F0, kWhyIntroBolt},  // 16x16-Plätze der Blitzglieder
-    {Allowed::Where::Vram, 75, 92, 0xE100, 0xE740, kWhyIntroBolt},  // dazu die untere Hälfte des letzten Platzes
-    {Allowed::Where::Vram, 68, 92, 0xF180, 0xF400, kWhyIntroBolt},  // ab 68 in anderer Folge belegte Plätze
-    {Allowed::Where::Oam, 55, 55, 0x0000, 0x0034, kWhyIntroBolt},   // Blitz-Sprites
-    {Allowed::Where::Oam, 55, 55, 0x0200, 0x0203, kWhyIntroBolt},   // ihre Größenbits
-    {Allowed::Where::Oam, 56, 58, 0x0202, 0x0204, kWhyIntroBolt},   // Bits hinter dem letzten Eintrag
+    {Allowed::Where::Vram, 55, 74, 0xE100, 0xE6F0, kWhyIntroBolt},  // 16x16 slots of the lightning links
+    {Allowed::Where::Vram, 75, 92, 0xE100, 0xE740, kWhyIntroBolt},  // plus the lower half of the last slot
+    {Allowed::Where::Vram, 68, 92, 0xF180, 0xF400, kWhyIntroBolt},  // from 68 on slots taken in another order
+    {Allowed::Where::Oam, 55, 55, 0x0000, 0x0034, kWhyIntroBolt},   // lightning sprites
+    {Allowed::Where::Oam, 55, 55, 0x0200, 0x0203, kWhyIntroBolt},   // their size bits
+    {Allowed::Where::Oam, 56, 58, 0x0202, 0x0204, kWhyIntroBolt},   // bits behind the last entry
     {Allowed::Where::Oam, 56, 64, 0x0206, 0x0207, kWhyIntroBolt},
     {Allowed::Where::Oam, 56, 78, 0x0207, 0x0209, kWhyIntroBolt},
-    // Ringmenü: Kachelnummern von HUD-Figur und Seitenfiguren in vertauschten Plätzen, je Eintrag dasselbe Bild
-    {Allowed::Where::Oam, 79, 89, 0x002A, 0x002B, kWhyIntroBolt},  // HUD-Figur hinter Cursor und Symbolen
+    // Ring menu: tile numbers of the HUD figure and the side figures in swapped slots, same picture per entry
+    {Allowed::Where::Oam, 79, 89, 0x002A, 0x002B, kWhyIntroBolt},  // HUD figure behind cursor and icons
     {Allowed::Where::Oam, 80, 80, 0x002E, 0x002F, kWhyIntroBolt},
     {Allowed::Where::Oam, 80, 80, 0x0036, 0x0037, kWhyIntroBolt},
     {Allowed::Where::Oam, 86, 86, 0x000A, 0x000B, kWhyIntroBolt},
     {Allowed::Where::Oam, 91, 91, 0x001A, 0x001B, kWhyIntroBolt},
     {Allowed::Where::Oam, 92, 92, 0x0012, 0x0013, kWhyIntroBolt},
     {Allowed::Where::Oam, 92, 92, 0x0016, 0x0017, kWhyIntroBolt},
-    {Allowed::Where::Oam, 68, 68, 0x003E, 0x003F, kWhyIntroBolt},   // Kachelnummer eines Eintrags: anderer Platz
-    {Allowed::Where::Oam, 70, 78, 0x0002, 0x0003, kWhyIntroBolt},   // Kachelnummer der HUD-Figur: anderer Platz
-    {Allowed::Where::Vram, 59, 67, 0x00C0, 0x0100, kWhyIntroBolt},  // Zeile 3 der BG1-Tilemap
-    {Allowed::Where::Vram, 59, 67, 0x08C0, 0x0900, kWhyIntroBolt},  // und der BG2-Tilemap
+    {Allowed::Where::Oam, 68, 68, 0x003E, 0x003F, kWhyIntroBolt},   // tile number of one entry: another slot
+    {Allowed::Where::Oam, 70, 78, 0x0002, 0x0003, kWhyIntroBolt},   // tile number of the HUD figure: another slot
+    {Allowed::Where::Vram, 59, 67, 0x00C0, 0x0100, kWhyIntroBolt},  // row 3 of the BG1 tilemap
+    {Allowed::Where::Vram, 59, 67, 0x08C0, 0x0900, kWhyIntroBolt},  // and of the BG2 tilemap
     {Allowed::Where::Vram, 102, 104, 0xB0A2, 0xB33D, kWhyTitleRemnant},
     {Allowed::Where::Vram, 102, 104, 0xE101, 0xE1C0, kWhyFlightRemnant},
     {Allowed::Where::Vram, 102, 104, 0xE300, 0xE3C0, kWhyFlightRemnant},
     {Allowed::Where::Vram, 102, 104, 0xF181, 0xF200, kWhyFlightRemnant},
     {Allowed::Where::Vram, 102, 104, 0xF380, 0xF400, kWhyFlightRemnant},
-    {Allowed::Where::Vram, 112, 122, 0x00E0, 0x00E8, kWhyColumnBuffer},  // Spalten 16-19 der Zeile 3, BG1
+    {Allowed::Where::Vram, 112, 122, 0x00E0, 0x00E8, kWhyColumnBuffer},  // columns 16-19 of row 3, BG1
 }};
 
-// Bildbereiche (Pixel, einschließlich), in denen ein Pflicht-Prüfpunkt abweichen darf; außerhalb muss das Bild gleich
-// sein.
+// Picture areas (pixels, inclusive) in which a mandatory checkpoint may deviate; outside them the picture has to be
+// equal.
 struct AllowedPixels {
     int cp;
     int x0, y0, x1, y1;
     std::string_view why;
 };
 constexpr std::array<AllowedPixels, 3> kE2eAllowedPixels = {{
-    {12, 88, 40, 208, 160, kWhyBolt},         // Blitz und der Schriftzug, den er gerade aufdeckt
-    {17, 32, 152, 223, 167, kWhyTitlePhase},  // animierte Kacheln unten im Bild
-    {55, 109, 49, 145, 71, kWhyIntroBolt},    // die Blitze selbst
+    {12, 88, 40, 208, 160, kWhyBolt},         // lightning and the lettering it is just uncovering
+    {17, 32, 152, 223, 167, kWhyTitlePhase},  // animated tiles at the bottom of the picture
+    {55, 109, 49, 145, 71, kWhyIntroBolt},    // the lightning bolts themselves
 }};
 
 bool allowed(Allowed::Where where, int cp, std::size_t at) {
@@ -110,7 +110,7 @@ template <typename A, typename B>
 void diff_seq(Diff& d, const char* what, Allowed::Where where, int cp, const A& got, const B& want, std::size_t count) {
     int bad = 0, counted = 0;
     std::size_t first = count;
-    std::string spans;  // gezählte Abweichungen als Bereiche, Lücken bis 16 zusammengefasst, höchstens 6
+    std::string spans;  // counted deviations as ranges, gaps up to 16 merged, at most 6
     std::size_t span_from = count, span_to = 0;
     int span_count = 0;
     const auto flush = [&] {
@@ -138,7 +138,7 @@ void diff_seq(Diff& d, const char* what, Allowed::Where where, int cp, const A& 
                                    static_cast<unsigned>(want[first]));
 }
 
-// Register am Bildanfang, die das Bild bestimmen (" Register INIDISP 0E statt 0F").
+// Registers at the start of the frame that determine the picture (" register INIDISP 0E instead of 0F").
 void diff_regs(Diff& d, const PpuRegs& g, const PpuRegs& w) {
     std::string out;
     const auto one = [&out](std::string_view name, int got, int want) {
@@ -211,7 +211,7 @@ Result compare(const PpuState& got, const Checkpoint& c, const std::filesystem::
     }
     const Image img = render(got);
     count_pixels(r, c.number, img, want);
-    // BG3-Tilemap ab Byte $1000, 64 Byte je Zeile.
+    // BG3 tilemap from byte $1000, 64 bytes per row.
     constexpr std::size_t kHudRows = 0x1000 + 25 * 64, kHudBytes = 2 * 64;
     r.hud_bytes = 0;
     for (std::size_t i = kHudRows; i < kHudRows + kHudBytes; ++i) r.hud_bytes += got.vram[i] != dump.vram[i];

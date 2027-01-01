@@ -13,14 +13,14 @@
 namespace evermore::test {
 
 namespace {
-constexpr std::size_t kShotOwner = 0x10;  // Platz belegt: Besitzer (scene/effects.h)
+constexpr std::size_t kShotOwner = 0x10;  // slot in use: owner (scene/effects.h)
 constexpr std::size_t kTimerWait = 0x0E9A;
 constexpr std::size_t kChain = 0x3DDF, kNext = 0x5E;
 constexpr int kMaxFigures = 40;
 constexpr std::size_t kLowHpWarning[] = {0x006E, 0x0070};  // low_hp_warning (scene/hud.h)
 // +$84 is the sort key of the display list ($8FC708), the output sorts by itself (docs/plan/s10-dschungel.md).
 constexpr std::size_t kFigureBytes = 0x8E, kSortKey = 0x84;
-// Züge in rng.txt, mit denen die Figuren eines Durchlaufs beginnen: Zeitgeber ($8FDBE3), Schnüffelpunkt ($8FDCCF).
+// Draws in rng.txt with which the figures of a pass start: timer ($8FDBE3), sniff spot ($8FDCCF).
 constexpr std::string_view kFirstDraws[] = {"8FDBE3", "8FDCCF"};
 }  // namespace
 
@@ -41,7 +41,7 @@ bool JungleCheck::load(const std::filesystem::path& passes) {
 
 void JungleCheck::load_rng(const std::filesystem::path& rng) {
     std::ifstream in(rng);
-    // Zeilen "Bild PC c=Übertrag w0 w1 w2 w3 s=...": die Wörter beim Aufruf, $0133 zuerst.
+    // Lines "frame PC c=carry w0 w1 w2 w3 s=...": the words at the call, $0133 first.
     for (std::string line; evermore::test::read_line(in, line);) {
         std::istringstream fields(line);
         int frame = 0;
@@ -63,7 +63,7 @@ std::optional<IdleSearch> JungleCheck::search(int frame) const {
 }
 
 bool JungleCheck::load_frames(const std::filesystem::path& frames) {
-    // CMB_DUMP des Mitschnitts: die gemeinsamen Bereiche und dahinter der Zeitgeber des Jungen.
+    // CMB_DUMP of the recording: the shared ranges and behind them the timer of the boy.
     const std::array<FightFrames::Range, 1> extra = {{{0x1460, 0x146F}}};
     return frames_.load(frames, extra);
 }
@@ -139,7 +139,7 @@ std::string JungleCheck::block_report() const {
 }
 
 std::optional<std::uint64_t> JungleCheck::rng_before(int from, int to) const {
-    // Die Figuren eines Durchlaufs laufen im letzten Bild vor dem nächsten, davor warten manche noch.
+    // The figures of a pass run in the last frame before the next one, before that some still wait.
     const auto end = rng_.lower_bound(to);
     if (end == rng_.begin()) return std::nullopt;
     const auto& [frame, words] = *std::prev(end);

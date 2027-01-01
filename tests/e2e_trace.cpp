@@ -80,7 +80,7 @@ PassClock trace_clock(const Trace& trace) {
 }
 
 void set_trace_rng(script::Vm& vm, std::uint64_t rng) {
-    // slice_oracle.lua schreibt die vier Wörter hintereinander, $0133 zuerst.
+    // slice_oracle.lua writes the four words one after the other, $0133 first.
     for (unsigned i = 0; i < 4; ++i)
         vm.w16(static_cast<std::uint16_t>(script::kRng + 2 * i), static_cast<std::uint16_t>(rng >> (48 - 16 * i)));
 }

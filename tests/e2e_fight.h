@@ -1,7 +1,7 @@
 #pragma once
-// Der erste Kampf im Ablauftest (tests/test_e2e.cpp) gegen den Mitschnitt fight/p5 ab Prüfpunkt 73 (Aufruf im Kopf von
-// tests/test_fight.cpp): nach jedem Durchlauf Lied, Waffe, Werte, Zähler, Belohnung und Figurenkette, dazu die Klänge
-// $04 und $30 mit ihrem Bild. Ohne die Klänge des Ringmenüs.
+// The first fight in the run test (tests/test_e2e.cpp) against the recording fight/p5 from checkpoint 73 (call in the
+// head of tests/test_fight.cpp): after every pass song, weapon, values, counters, reward and figure chain, plus the
+// sounds $04 and $30 with their frame. Without the sounds of the ring menu.
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
@@ -17,14 +17,14 @@ namespace evermore::test {
 
 class FirstFightCheck {
 public:
-    bool load(const std::filesystem::path& dir);  // frames.bin und snd.txt
+    bool load(const std::filesystem::path& dir);  // frames.bin and snd.txt
     bool loaded() const { return !sounds_wanted_.empty(); }
-    // Die beobachteten Werte eines Abbilds.
+    // The observed values of one image.
     static std::vector<std::uint32_t> watch(Bytes wram);
-    // Nach einem Durchlauf: got gegen das Ende des Bildes frame im Mitschnitt.
+    // After a pass: got against the end of frame frame in the recording.
     void pass(int frame, const std::vector<std::uint32_t>& got);
-    // Die neuen Tonbefehle der Karte (all: alle bisher). Der laufende Durchlauf begann im Bild pass_original des
-    // Originals und im eigenen Bild pass_own.
+    // The new sound commands of the map (all: all so far). The running pass began in frame pass_original of the
+    // original and in our own frame pass_own.
     void sounds(evermore::span<const SoundCommand> all, int pass_original, int pass_own);
     void report() const;
 

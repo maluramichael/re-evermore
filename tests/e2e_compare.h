@@ -1,6 +1,6 @@
 #pragma once
-// Vergleich eines Prüfpunkts im Ablauftest (tests/test_e2e.cpp): Bild, Register, VRAM, CGRAM und OAM gegen die Abzüge,
-// mit den benannten Abweichungen (kE2eAllowed, kE2eAllowedPixels in e2e_compare.cpp) und den Abzügen der Engine.
+// Comparison of a checkpoint in the run test (tests/test_e2e.cpp): picture, registers, VRAM, CGRAM and OAM against
+// the dumps, with the named deviations (kE2eAllowed, kE2eAllowedPixels in e2e_compare.cpp) and the engine's dumps.
 #include <cstddef>
 #include <filesystem>
 #include <string>
@@ -11,23 +11,23 @@
 
 namespace evermore::test {
 
-// Abweichungen einer Folge: alle und die außerhalb der benannten Bereiche (" VRAM 12 Byte anders ab $1234 ...").
+// Deviations of one sequence: all of them and those outside the named ranges (" VRAM 12 bytes differ from $1234 ...").
 struct Diff {
     std::string text;
-    bool counted = false;  // eine Abweichung außerhalb von kE2eAllowed
+    bool counted = false;  // a deviation outside of kE2eAllowed
 };
 
 struct Result {
-    int bad_pixels = -1;                   // alle abweichenden Pixel
-    int counted_pixels = -1;               // davon außerhalb von kE2eAllowedPixels
-    int x0 = 0, y0 = 0, x1 = -1, y1 = -1;  // Rechteck um die abweichenden Pixel
-    int hud_bytes = -1;                    // abweichende Byte der HP- und Ladezeile (BG3, Zeilen 25 und 26)
+    int bad_pixels = -1;                   // all deviating pixels
+    int counted_pixels = -1;               // of these outside of kE2eAllowedPixels
+    int x0 = 0, y0 = 0, x1 = -1, y1 = -1;  // rectangle around the deviating pixels
+    int hud_bytes = -1;                    // deviating bytes of the HP and charge row (BG3, rows 25 and 26)
     Diff memory;
 };
 
-// Bei Abweichung im Bild liegt das eigene als <out_dir>/<prüfpunkt>.png.
+// If the picture deviates, ours is written as <out_dir>/<checkpoint>.png.
 Result compare(const PpuState& got, const Checkpoint& c, const std::filesystem::path& out_dir);
-// EVERMORE_E2E_DUMP=1: Speicher jedes erreichten Prüfpunkts ablegen (Untersuchung von Abweichungen).
+// EVERMORE_E2E_DUMP=1: store the memory of every checkpoint reached (to investigate deviations).
 bool dump_memory();
 void write_bytes(const std::filesystem::path& path, evermore::span<const std::byte> bytes);
 

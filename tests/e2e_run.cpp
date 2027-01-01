@@ -22,7 +22,7 @@ TitleLag read_title_lag(const std::filesystem::path& path) {
     return {PassClock::from_nmi(load_nmi(path))};
 }
 
-// Tastenzustand für Game::update aus den Pad-Bits über die Vorgabebelegung (wie gedrückte Tasten im Fenster).
+// Key state for Game::update from the pad bits through the default bindings (like keys held in the window).
 debug::KeyDown keys_for(const KeyMap& map, const std::uint16_t& pad) {
     return [&map, &pad](int vk) {
         for (const Pad p : kOracleButtons)
@@ -34,8 +34,8 @@ debug::KeyDown keys_for(const KeyMap& map, const std::uint16_t& pad) {
     };
 }
 
-// Mitschnitt der Durchläufe ab Prüfpunkt 72: bis auf Karte 92 (field/trace-s11), sonst bis in den Dschungel
-// (field/trace-slice), sonst der von Karte 70 bis Prüfpunkt 101 (field/trace-map70).
+// Recording of the passes from checkpoint 72: up to map 92 (field/trace-s11), else up to the jungle
+// (field/trace-slice), else the one from map 70 up to checkpoint 101 (field/trace-map70).
 std::filesystem::path field_passes(const std::string& rom_dir) {
     std::filesystem::path path;
     for (const char* folder : {"trace-s11", "trace-slice", "trace-map70"}) {
@@ -46,7 +46,7 @@ std::filesystem::path field_passes(const std::string& rom_dir) {
     return path;
 }
 
-// Zufall und Wegsuche im Dschungel (combat_probe.py ab Prüfpunkt 105): bis auf Karte 92, sonst bis in den Dschungel.
+// Random value and path search in the jungle (combat_probe.py from checkpoint 105): to map 92, else to the jungle.
 std::filesystem::path jungle_probe(const std::string& rom_dir) {
     auto s11 = dump_dir(rom_dir, "EVERMORE_JUNGLE", std::filesystem::path("fight") / "jungle-s11");
     std::error_code ec;
@@ -54,15 +54,15 @@ std::filesystem::path jungle_probe(const std::string& rom_dir) {
     return dump_dir(rom_dir, "EVERMORE_JUNGLE", std::filesystem::path("fight") / "jungle-s10");
 }
 
-// Prüfpunkte ab 124 aus einem Lauf, der ab Prüfpunkt 123 weitergeht (soe.slice --from): <orakel>/s11 mit eigener
-// trace.csv. Ein ganzer Lauf ab dem Einschalten hat sie schon im Orakel selbst.
+// Checkpoints from 124 on, from a run that goes on from checkpoint 123 (soe.slice --from): <oracle>/s11 with its own
+// trace.csv. A whole run from power-on has them in the oracle itself.
 void add_continuation(const std::filesystem::path& oracle, E2eData& d) {
     const auto more = oracle / "s11";
     const int last = d.cps.back().number;
     std::vector<Checkpoint> added = list_checkpoints(more);
     added.erase(std::remove_if(added.begin(), added.end(), [last](const Checkpoint& c) { return c.number <= last; }),
                 added.end());
-    // Nur dann die Zeilen anhängen: sonst überschriebe ein alter Rest die Eingaben eines neueren ganzen Laufs.
+    // Append the lines only then: an old leftover would otherwise overwrite the inputs of a newer whole run.
     if (added.empty() || !read_trace(more / "trace.csv", d.trace)) return;
     std::move(added.begin(), added.end(), std::back_inserter(d.cps));
 }
@@ -113,7 +113,7 @@ E2eRun::E2eRun(const GameData& data, const Trace& trace, const FightFrames& figh
       game_(data, seamed(std::move(first)), own_setup({})),
       keys_(keys_for(map_, pad_)) {
     pass_frame_ = scene().frame();
-    intro_end_ = IntroEnd::HandedOver;  // diesen Einstieg gibt es hinter dem Vorspann
+    intro_end_ = IntroEnd::HandedOver;  // this entry exists behind the opening
 }
 
 GameSetup E2eRun::own_setup(IntroSeam seam) {
@@ -139,7 +139,7 @@ bool E2eRun::run_to_intro(const PassClock::At& at, std::uint32_t first_tick, int
         if (s.kind() == SceneKind::Intro) {
             const IntroScene& intro = static_cast<const IntroStage&>(s).scene();
             intro_seen_ = true;
-            // Takte ab dem ersten Durchlauf des Vorspanns; vor ihm (Lader) ist tick - first_pass_tick negativ.
+            // Ticks since the first pass of the opening; before it (loader) tick - first_pass_tick is negative.
             const auto rel = static_cast<std::int64_t>(intro.script().r32(script::kTick)) -
                              static_cast<std::int64_t>(intro.first_pass_tick());
             if (rel > static_cast<std::int64_t>(want)) return true;
@@ -149,7 +149,7 @@ bool E2eRun::run_to_intro(const PassClock::At& at, std::uint32_t first_tick, int
                 if (s.frame() >= begun_frame_ + at.frames_after) return true;
             }
         } else if (intro_seen_) {
-            if (begun_tick_ != want) return false;  // Vorspann vor dem Takt verlassen
+            if (begun_tick_ != want) return false;  // left the opening before the tick
             if (s.frame() >= begun_frame_ + at.frames_after) return true;
         }
         step();
@@ -159,7 +159,7 @@ bool E2eRun::run_to_intro(const PassClock::At& at, std::uint32_t first_tick, int
 
 void E2eRun::align_to(int oracle_frame, const PassClock* clock, std::uint32_t base_tick) {
     oracle_ahead_ = oracle_frame - scene().frame();
-    // Ohne Mitschnitt (oder ohne Zähler des Prüfpunkts) bleibt es beim Versatz in Bildern.
+    // Without a recording (or without the counter of the checkpoint) the offset in frames stays.
     field_clock_ = clock && !clock->empty() && base_tick != 0 ? clock : nullptr;
     field_base_tick_ = base_tick;
     field_base_frame_ = scene().frame();
@@ -176,8 +176,8 @@ bool E2eRun::run_to_field(int oracle_frame, int limit) {
     held_.reset();
     if (!field_clock_->at(oracle_frame, at)) return false;
     const std::uint32_t want = at.tick - field_base_tick_;
-    // Dauert ein Durchlauf des Originals viel länger als der eigene (Kartenlader), zählt kurz vor seinem Ende der
-    // Abstand zum Beginn des nächsten: dort baut die Engine wie das Original die HUD-Kästen Bild für Bild ($8F87D4).
+    // A pass of the original that takes much longer than ours (map loader): shortly before its end the distance
+    // to the next one counts, there the engine builds the HUD boxes frame by frame like the original ($8F87D4).
     const int before_next = oracle_frame_of_tick(want + 1) - oracle_frame;
     std::deque<PpuState> last;
     while (scene().frame() < limit) {
@@ -213,7 +213,7 @@ bool E2eRun::run_to_flight(int oracle_frame, int limit) {
 int E2eRun::engine_frame_at(int oracle_frame) const {
     PassClock::At at;
     if (!field_clock_ || !field_clock_->at(oracle_frame, at)) return oracle_frame - oracle_ahead_;
-    // Hinter dem Mitschnitt gilt: jedes Bild ein Durchlauf (nichts bekannt über verlorene Takte).
+    // Behind the recording: every frame is a pass (nothing known about lost ticks).
     const int beyond = std::max(0, oracle_frame - field_clock_->last_frame());
     return field_base_frame_ + static_cast<int>(at.tick - field_base_tick_) + beyond;
 }
@@ -261,7 +261,7 @@ void E2eRun::advance() {
             jungle_before.assign(memory.begin(), memory.end());
     }
     game_.update(keys_, 1);
-    // Den Übergang sieht erst der Schritt, der ihn macht (Flow::step wechselt die Szene im selben Schritt).
+    // Only the step that makes the transition sees it (Flow::step changes the scene in the same step).
     const Scene& now = game_.flow().scene();
     if (in_intro && now.kind() == SceneKind::Field) {
         intro_end_ = static_cast<const FieldStage&>(now).handed_over() ? IntroEnd::HandedOver : IntroEnd::Fallback;
@@ -272,17 +272,17 @@ void E2eRun::advance() {
     note_halt(now);
     const bool new_pass = field_clock_ && field_ticks_run() != pass;
     if (new_pass) pass_frame_ = now.frame();
-    // Tonbefehle der Karte mit dem Bild des Originals, in dem der laufende Durchlauf begann.
+    // Sound commands of the map with the frame of the original in which the running pass began.
     if (field_clock_ && now.kind() == SceneKind::Field)
         first_fight_.sounds(static_cast<const FieldStage&>(now).sounds(), oracle_frame_of_tick(field_ticks_run()),
                             pass_frame_);
     if (!new_pass || !before) return;
-    // Beginnt mit diesem Schritt ein neuer Durchlauf, stand davor der Stand nach dem alten.
+    // If a new pass begins with this step, the state before it is the one after the old pass.
     check_field_tick(*before, pass);
     if (!jungle_before.empty()) {
         jungle->pass(field_base_tick_ + pass, jungle_before);
-        // Gegen den Abzug am Bildende: nur Durchläufe, die ein eigenes Bild haben (beim Auffahren eines Fensters
-        // laufen zwei in einem).
+        // Against the dump at the end of the frame: only passes with a frame of their own (while a window opens,
+        // two run in one).
         const int next = oracle_frame_of_tick(pass + 1);
         if (next > oracle_frame_of_tick(pass)) {
             jungle->refs(next - 1, jungle_before);
@@ -295,16 +295,16 @@ void E2eRun::advance() {
 
 int E2eRun::input_frame(const Scene& s) const {
     if (!field_clock_) return oracle_frame_of(s.frame() + kTraceInputLead);
-    // Bilder ohne neuen Durchlauf (Warten im Text, Fenster, HUD-Kästen) baut die Engine eins zu eins nach: ein Schritt
-    // liest die Tasten so viele Bilder nach dem Beginn des letzten Durchlaufs, wie die Engine dort schon steht.
+    // Frames without a new pass (waiting in a text, windows, HUD boxes) the engine reproduces one to one: a step
+    // reads the keys as many frames after the start of the last pass as the engine already is there.
     const std::uint32_t pass = field_ticks_run();
     const int frame = oracle_frame_of_tick(pass) + s.frame() - pass_frame_ + kTraceInputLead;
     if (s.kind() == SceneKind::Field)
         if (const ScriptMap* map = static_cast<const FieldStage&>(s).script_map();
             map && (map->in_ring() || map->name_input()))
-            return frame;  // im Ringmenü und in der Namenseingabe ($7F) gibt es keine Durchläufe
-    // Höchstens bis zum Beginn des nächsten. Wo das Original dazwischen Takte verliert (Lader, Lied), sieht die Engine
-    // ein früheres Bild; im Slice liegt dort keine Eingabe.
+            return frame;  // in the ring menu and in the name entry ($7F) there are no passes
+    // At most up to the start of the next one. Where the original loses ticks in between (loader, song), the engine
+    // sees an earlier frame; the slice has no input there.
     return std::min(frame, oracle_frame_of_tick(pass + 1));
 }
 
@@ -333,19 +333,19 @@ void E2eRun::check_field_tick(const std::array<int, 4>& got, std::uint32_t pass)
 
 void E2eRun::feed_rng(script::Vm& vm) {
     if (!field_clock_) return;
-    // Beim Start des Flugs ($0E72 = 4) läuft die Naht einmal: der Weg des Flugs hängt am Bildzähler.
+    // At the start of the flight ($0E72 = 4) the seam runs once: the path of the flight depends on the frame counter.
     if (vm.r16(0x0E72) == 4) return vm.w16(script::kNmiCount, kE2eFlightNmiCount);
     const std::uint32_t pass = vm.r32(script::kTick) - field_own_tick_;
     const int begun = oracle_frame_of_tick(pass), next = oracle_frame_of_tick(pass + 1);
     const bool in_jungle = e2e_jungle_map(vm.r16(script::kMap));
     if (in_jungle) vm.w16(script::kNmiCount, static_cast<std::uint16_t>(begun - kE2eJungleNmiLag));
-    // Die Leerlaufschleife dieses Durchlaufs beginnt auf dem Block und in der Phase des Originals (Dschungel und Dorf).
+    // The idle loop of this pass starts on the block and in the phase of the original (jungle and village).
     if (const auto s = jungle ? jungle->search(next - 1) : std::nullopt; s && s->rounds > 0) {
         vm.w16(kWramSearchBlock, s->block);
         vm.w16(kWramSearchPhase, s->phase);
     }
     if (in_jungle && jungle) {
-        // Beim Laden der Karte zählt das Original den Zeitgeber nicht: erst ab dessen erstem Durchlauf.
+        // While loading the map the original does not count the timer: only from its first pass on.
         if (!timer_set_ && next - 1 >= kE2eJungleFirstPass)
             if (const auto t = jungle->timer(next - 2)) {
                 vm.w16(0x0E9A, *t);
@@ -431,7 +431,7 @@ bool load_e2e_data(const std::string& rom_dir, E2eData& d) {
         return missing("WRAM von Prüfpunkt 20 fehlt unter " + oracle.string());
     const auto fight = dump_dir(rom_dir, "EVERMORE_FIGHT", std::filesystem::path("fight") / "s7") / "frames.bin";
     if (!d.jungle.load(passes)) skip("Dschungel nicht je Durchlauf geprüft, field/trace-s11 fehlt");
-    // combat_probe.py und search_count.py ab Prüfpunkt 105 bis raptor-schritte, Bilder 24939 bis 28982.
+    // combat_probe.py and search_count.py from checkpoint 105 to raptor-schritte, frames 24939 to 28982.
     const auto jungle = jungle_probe(rom_dir);
     d.jungle.load_rng(jungle / "rng.txt");
     d.jungle.load_search(jungle / "search.txt");

@@ -11,9 +11,9 @@
 namespace evermore::test {
 namespace {
 
-// Vom Anlegen der Bazooka (Prüfpunkt 73 bis zur Siegesszene, Prüfpunkt 95).
+// From putting on the bazooka (checkpoint 73) to the victory scene (checkpoint 95).
 constexpr int kFirstFrame = 19233, kLastFrame = 22390;
-// Das Ringmenü zwischen Prüfpunkt 78 und dem Kampf (Rundgang, Schritt S8).
+// The ring menu between checkpoint 78 and the fight (tour, step S8).
 constexpr int kRingFrom = 20156, kRingTo = 21218;
 
 struct Watched {
@@ -21,9 +21,9 @@ struct Watched {
     std::size_t at;
     int bytes;
 };
-// Lied $0E4D, Waffe $0ABA, Angriff $0A3F, Kolbenschlag $146A, Munition $2345, besiegte Roboter $2865, Erfahrung des
-// Jungen $0A49, Geld $0AC6, HP von Junge und Robotern; von den Robotern auch Zustand +$10, Ladung +$2E und Leine +$40
-// (ihre Startwerte, wenn das Skript sie anlegt).
+// Song $0E4D, weapon $0ABA, attack $0A3F, butt stroke $146A, ammunition $2345, defeated robots $2865, experience of
+// the boy $0A49, money $0AC6, HP of boy and robots; of the robots also state +$10, charge +$2E and leash +$40
+// (their start values when the script creates them).
 constexpr std::array<Watched, 17> kWatched = {{{"Lied $0E4D", 0x0E4D, 1},
                                                {"Waffe $0ABA", 0x0ABA, 2},
                                                {"Angriff $0A3F", 0x0A3F, 2},
@@ -105,12 +105,12 @@ void FirstFightCheck::sounds(evermore::span<const SoundCommand> all, int pass_or
 
 void FirstFightCheck::report() const {
     check(passes_ > 0 && bad_ == 0,
-          evermore::format("Erster Kampf: Lied, Werte, Zähler und Kette in {} von {} Durchläufen wie fight/p5 {}",
+          evermore::format("First fight: song, values, counters and chain in {} of {} passes as fight/p5 {}",
                            passes_ - bad_, passes_, first_));
     std::string heard;
     for (const Sound& s : sounds_got_) heard += evermore::format(" {}:{:02X}/{:02X}", s.frame, s.cmd, s.param);
     check(sounds_got_ == sounds_wanted_,
-          evermore::format("Erster Kampf: Klänge $04/$30 mit Bild wie snd.txt ({} von {}):{}", sounds_got_.size(),
+          evermore::format("First fight: sounds $04/$30 with frame as snd.txt ({} of {}):{}", sounds_got_.size(),
                            sounds_wanted_.size(), heard));
 }
 
