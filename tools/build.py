@@ -38,7 +38,7 @@ def below_normal() -> None:
     kernel.SetPriorityClass(ctypes.c_void_p(kernel.GetCurrentProcess()), 0x4000)
 
 
-def compile_release(build: Path, version: str) -> None:
+def compile_release(build: Path, version: str = "") -> None:
     if not (build / "CMakeCache.txt").is_file():
         run("cmake", "-S", REPO, "-B", build, "-G", "Visual Studio 17 2022", "-A", "Win32", "-T", "v141_xp",
             failure="CMake configuration failed")

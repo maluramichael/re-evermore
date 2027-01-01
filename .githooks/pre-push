@@ -121,8 +121,8 @@ if { [ -f tools/check.py ] || [ -f tools/check.ps1 ]; } && [ "${RE_CHECK_SKIP:-0
         uv run --no-project python -I tools/sauber.py --gate $only < /dev/null >&2 || { echo "pre-push: tools/sauber.py --gate $only: fix the findings above" >&2; exit 1; }
       fi
     fi
-    # The cases the pushed commits can break, the cheapest 90 s of them. Elsewhere check.sh runs them itself.
-    if [ $windows = 1 ] && [ -f tools/affected.py ]; then
+    # The cases the pushed commits can break, the cheapest 90 s of them.
+    if [ -f tools/affected.py ]; then
       printf '%s\n' "$refs" | uv run --no-project python -I tools/affected.py --pre-push >&2 ||
         { echo "pre-push: tests of the change failed, log .local/affected/last.log" >&2; exit 1; }
     fi
