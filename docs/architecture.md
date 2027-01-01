@@ -210,9 +210,9 @@ display only; a parked actor stands still in its last pose, one that never appea
 that never appeared is left out (#3979): it is not awake yet and would hover motionless next to the picture. The
 HUD (BG3 boxes and HUD sprites) can sit in the middle or at
 the window edges or anywhere between those positions (`-hud 0..100` in steps of 10, with `edges` and `center`
-as aliases). The requested `-uiscale 1..4` fits to the room available for both bars. The HUD is found as the pixels that differ between two renderings of the middle with the same fresh sprites, with and without HUD (#3980): the plain one is
-without BG3 and HUD figures; it stays at the edge while a text window is open above it and goes back to the middle only when a window reaches into
-the HUD rows. The flight scene (Mode 7) widens too: the plane wraps, so the strips are the same matrix at columns
+as aliases). The requested `-uiscale 1..4` fits to the room available for both bars. Two renderings of the middle with the same fresh sprites isolate the HUD pixels
+(#3980). One includes BG3 and the HUD figures, and the other hides them. A text window above the HUD leaves its
+position alone. A window that reaches the HUD rows keeps those rows in the original view. The flight scene (Mode 7) widens too: the plane wraps, so the strips are the same matrix at columns
 beside 0 to 255 (`render(state, hidden, mode7_shift)`), the jet only in the middle. Otherwise only plain map pictures
 widen; ring pages, title and menus keep 256x224 with the border. `Window::wide_width` gives the width the window can show.
 Taller views and a separate world scale are not built.
