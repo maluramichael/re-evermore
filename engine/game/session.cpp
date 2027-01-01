@@ -80,6 +80,7 @@ GameSetup game_setup(const SessionOptions& o, const GameData& data, GameAudio& a
 MenuStart menu_start(const SessionOptions& o) {
     MenuStart start;
     start.widescreen = o.wide;
+    start.wide_spell_targets = o.wide_spell_targets;
     start.hud_edges = o.hud_at_edges;
     start.ui_scale = o.ui_scale;
     start.logic_hz = o.logic_hz;
@@ -170,6 +171,7 @@ std::unique_ptr<Session> Session::create(SessionOptions o, std::string& error) {
         s->game_ = std::make_unique<Game>(*s->data_, std::move(first), std::move(setup));
         log_line(std::string("Ablauf: Start ") + s->game_->flow().scene().name() + ", Logik " +
                  std::to_string(o.logic_hz) + " Hz, Ton " + (s->audio_->audible() ? "an" : "aus"));
+        if (o.wide_spell_targets) s->game_->set_spell_target_width(s->shot_spec().width);
         if (jumps) {
             if (!s->jump(load, o.goto_frame, error)) return nullptr;
             s->game_->set_skip_intro(o.skip_intro);
@@ -261,6 +263,7 @@ void Session::run(Window& window, double quit_after) {
         const int due = clock.due();
         const bool was_loading = game_->loading();
         menu.update(keys);
+        game_->set_spell_target_width(menu.spell_target_width());
         game_->update(menu.filter(keys), due);
         keep_saves(was_loading);
         if (due > 0) {

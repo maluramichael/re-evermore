@@ -8,6 +8,7 @@
 #include "core/span.h"
 
 #include "core/bytes.h"
+#include "gfx/wide_layout.h"
 #include "sprite/anim.h"
 #include "sprite/sprite_rom.h"
 #include "sprite/sprite_snes.h"
@@ -39,16 +40,17 @@ public:
     explicit FieldTarget(Bytes rom) : rom_(rom) {}
 
     // Load the arrow and select first if available, otherwise the first candidate. Returns false without candidates.
-    bool start(evermore::span<std::uint8_t> wram, std::uint16_t mode, std::uint16_t first);
+    bool start(evermore::span<std::uint8_t> wram, std::uint16_t mode, std::uint16_t first, WideLayout layout = {});
     // $8E919A: the dog and shots of the boy go for the chosen target ($1451, $1453).
     void remember_for_fight(evermore::span<std::uint8_t> wram) const;
     // Buttons from $0104: Left and Up select the previous target, Right and Down the next, Y goes back and B confirms.
-    Step step(evermore::span<std::uint8_t> wram, std::uint16_t held);
+    Step step(evermore::span<std::uint8_t> wram, std::uint16_t held, WideLayout layout = {});
     // Tick the arrow animation and place the arrow above the target ($8C8C2D, $8C8C39).
     std::vector<SpriteDraw> draws(Bytes wram);
     // Target's name from its value block, including the terminating zero.
     std::vector<std::uint8_t> title(Bytes wram) const;
     std::uint16_t target() const { return targets_.empty() ? std::uint16_t{0} : targets_.front(); }
+    bool wide() const { return layout_.width() > kSnesWidth; }
     const std::vector<std::uint16_t>& targets() const { return targets_; }  // more than one with "all"
 
 private:
@@ -59,6 +61,7 @@ private:
     Bytes rom_;
     ActorBlock arrow_{};
     std::vector<std::uint16_t> targets_;
+    WideLayout layout_;
     std::uint16_t mode_ = kFightMode;
 };
 

@@ -76,6 +76,7 @@ constexpr Label kLabels[] = {
     {"black", "Black"},
     {"integer_scale", "Whole-number scaling"},
     {"widescreen", "Widescreen"},
+    {"wide_spell_targets", "Widescreen spell targeting"},
     {"hud_position", "HUD position"},
     {"edges", "At the edges"},
     {"center", "In the middle"},
@@ -150,6 +151,8 @@ std::vector<re::menu::Entry> menu_entries(const std::vector<const char*>& langua
                               re::settings::kBordersValues},
                              re::settings::kBordersKey),
         shared_with_launcher({"widescreen", kTabPicture, Kind::Toggle, nullptr, nullptr, 1}, "widescreen"),
+        shared_with_launcher({"wide_spell_targets", kTabPicture, Kind::Toggle, nullptr, nullptr, 0},
+                             "wide_spell_targets"),
         shared_with_launcher({"hud_position", kTabPicture, Kind::Choice, nullptr, nullptr, 0, 0, 1, 1, kHudPlaces},
                              "hud"),
         shared_with_launcher({"ui_size", kTabPicture, Kind::Number, nullptr, nullptr, 1, 1, 4, 1}, "ui_scale"),
@@ -190,6 +193,7 @@ std::string menu_label(std::string_view id) {
 
 std::string menu_hint(std::string_view id) {
     if (id == "skip_intro" || id == "hz") return "Applies the next time you start the game.";
+    if (id == "wide_spell_targets") return "Spells can target active enemies visible in the wider view.";
     if (id == "cheats") return "Shows Cheats and Developer. Off ends their active switches.";
     if (id == "teleport_kit" || id == "teleport_go") return "Changed equipment stays. Load an older save to undo it.";
     return {};

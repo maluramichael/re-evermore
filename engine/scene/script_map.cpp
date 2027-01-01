@@ -153,6 +153,8 @@ std::unique_ptr<ScriptMap> ScriptMap::copy() const {
     c->ring_window_closing_ = ring_window_closing_;
     c->ring_after_message_ = ring_after_message_;
     c->effect_sprites_ = effect_sprites_;
+    c->side_draws_ = side_draws_;
+    c->shown_side_draws_ = shown_side_draws_;
     c->save_ram_ = save_ram_;
     c->sound_option_ = sound_option_;
     c->saved_ = saved_;
@@ -163,6 +165,12 @@ void ScriptMap::set_save_ram(const Sram& ram, std::function<void(const Sram&)> s
     save_ram_ = ram;
     sound_option_ = ram.sound_option();
     saved_ = std::move(saved);
+}
+
+WideLayout ScriptMap::wide_layout(int width) const {
+    if (width <= kSnesWidth || !field_) return {};
+    return wide_layout_within(
+        width, out_.map().room_around(static_cast<std::int16_t>(field_->camera_x()), field_->layer_y[0]));
 }
 
 void ScriptMap::compose() {
@@ -179,6 +187,7 @@ void ScriptMap::compose() {
     }
     // NOLINTNEXTLINE(bugprone-unchecked-optional-access): the map is loaded.
     out_.compose(*field_, vm_.mem[script::kBrightness], text_, vm_.mem, shown_);
+    shown_side_draws_ = side_draws_;
 }
 
 void ScriptMap::step(std::uint16_t buttons) {
@@ -468,8 +477,9 @@ void ScriptMap::finish_pass() {
     if (const auto color = tick_numbers(vm_.mem, actors_.rom(), numbers))
         actors_.queue_color(kNumberColorIndex, *color);
     message_pass([this, hud, figures, view, numbers = std::move(numbers), shots = shot_sprites(),
-                  tiles_left = Field::kAnimChangesPerTick - tile_changes] {
+                  tiles_left = Field::kAnimChangesPerTick - tile_changes]() mutable {
         out_.figures().compose(hud, figures, view, tiles_left, actors_.bolt_draws(), shots, numbers);
+        side_draws_ = std::move(numbers);
         search_paths();
     });
 }

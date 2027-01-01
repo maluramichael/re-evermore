@@ -95,6 +95,8 @@ void add_picture_page(Model& model) {
     add_borders(model, "own", "launcher").as_switch("-borders");
     flag(add_integer_scale(model, "own", "launcher", kSharpByDefault).formerly("launcher", "integer"), "-integer");
     flag(model, {"picture", "-wide", "Widescreen", "widescreen"}, "1").with_help("Shows more of the map at the sides.");
+    flag(model, {"picture", "-widespells", "Widescreen spell targeting", "wide_spell_targets"}, "0")
+        .with_help("Spells can target active enemies visible in the wider view.");
     setting(model, Kind::Choice, {"picture", "-hud", "HUD position", "hud"})
         .with_choices({{"0", "At the window edges", "edges"}, {"1", "In the middle", "center"}})
         .with_default("0")

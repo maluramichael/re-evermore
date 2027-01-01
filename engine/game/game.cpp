@@ -288,6 +288,7 @@ void Game::continue_load(const debug::KeyDown& keys) {
     // NOLINTNEXTLINE(bugprone-unchecked-optional-access): der Block darüber legt replay an oder kehrt zurück.
     if (!load_->replay->advance([&f](std::uint16_t b) { f.step(b); }, stop)) return;
     slots_.keep(slot, f.save());  // das nächste Laden ist sofort
+    f.set_spell_target_width(flow_->spell_target_width());
     f.set_max_damage(flow_->max_damage());
     f.set_god_mode(flow_->god_mode());
     flow_ = std::move(load_->flow);

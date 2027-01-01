@@ -158,7 +158,11 @@ void Flow::enter(std::unique_ptr<Scene> next) {
 
 void Flow::step(std::uint16_t buttons) {
     if (max_damage_) require_memory_slot();
+    if (scene_->kind() == SceneKind::Field)
+        static_cast<FieldStage&>(*scene_).set_spell_target_width(spell_target_width_);
     scene_->step(buttons);
+    if (scene_->kind() == SceneKind::Field && static_cast<const FieldStage&>(*scene_).wide_spell_selection())
+        require_memory_slot();
     inputs_.push_back(buttons);
     if (auto next = next_scene()) enter(std::move(next));
 }

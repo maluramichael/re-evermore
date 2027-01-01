@@ -33,6 +33,7 @@ struct SessionOptions {
     // Breitbild (#3726): mehr Karte links und rechts im Fenster, das HUD am Rand (sonst in der Mitte).
     bool wide = false;
     bool hud_at_edges = true;
+    bool wide_spell_targets = false;
     int ui_scale = 1;                                  // Maßstab des HUD am Rand, 1 bis 4
     bool integer_scale = true, black_borders = false;  // Anzeige beim Start, für das Menü
     std::string menu_key;           // -menukey: Taste des internen Menüs, leer = die der ini oder F10

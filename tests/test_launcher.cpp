@@ -362,7 +362,8 @@ EVERMORE_TEST(report_f10_settings_survive_a_standalone_or_launcher_restart) {
     hooks.key_name = game::key_name;
     re::menu::Menu menu(debug::menu_entries(languages), hooks);
     for (const char* id : {"skip_intro", "integer_scale", "widescreen"}) menu.set(id, 0);
-    for (const char* id : {"window", "borders", "hz", "hud_position", "game_language"}) menu.set(id, 1);
+    for (const char* id : {"window", "borders", "hz", "hud_position", "game_language", "wide_spell_targets"})
+        menu.set(id, 1);
     menu.set("ui_size", 3);
     for (const char* id : {"master_volume", "music_volume", "sfx_volume"}) menu.set(id, 40);
     menu.set("performance_display", 2);
@@ -379,16 +380,18 @@ EVERMORE_TEST(report_f10_settings_survive_a_standalone_or_launcher_restart) {
         check(actual.logic_hz == expected.logic_hz, start + ": logic rate");
         check(actual.skip_intro == expected.skip_intro, start + ": skip intro");
         check(actual.wide == expected.wide, start + ": widescreen");
+        check(actual.wide_spell_targets == expected.wide_spell_targets, start + ": widescreen spell targeting");
         check(actual.hud_edges == expected.hud_edges, start + ": HUD position");
         check(actual.ui_scale == expected.ui_scale, start + ": HUD size");
         check(actual.lang == expected.lang, start + ": language");
     };
-    const Options saved = parse_options({L"-mode", L"borderless", L"-borders", L"black", L"-integer", L"off", L"-hz",
-                                         L"50", L"-skipintro", L"off", L"-wide", L"off", L"-hud", L"center",
-                                         L"-uiscale", L"3", L"-lang", L"german"});
-    const std::vector<std::wstring> cli{L"-mode", L"window", L"-borders",   L"blur", L"-integer", L"on",
-                                        L"-hz",   L"60",     L"-skipintro", L"on",   L"-wide",    L"on",
-                                        L"-hud",  L"edges",  L"-uiscale",   L"1",    L"-lang",    L"english"};
+    const Options saved =
+        parse_options({L"-mode",    L"borderless", L"-borders", L"black",  L"-integer",    L"off",  L"-hz",
+                       L"50",       L"-skipintro", L"off",      L"-wide",  L"off",         L"-hud", L"center",
+                       L"-uiscale", L"3",          L"-lang",    L"german", L"-widespells", L"on"});
+    const std::vector<std::wstring> cli{
+        L"-mode", L"window", L"-borders", L"blur",  L"-integer", L"on", L"-hz",   L"60",      L"-skipintro",  L"on",
+        L"-wide", L"on",     L"-hud",     L"edges", L"-uiscale", L"1",  L"-lang", L"english", L"-widespells", L"off"};
     const bool background = background_mode();
     set_background_mode(false);
     same_settings(start_options({}, rig.dir), saved, "standalone restart");

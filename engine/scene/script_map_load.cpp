@@ -108,8 +108,9 @@ void ScriptMap::load_map(int map, FieldCarry carry, evermore::span<const std::ui
     if (!write_parallax_start(vm_, *room_)) return vm_.fail("Scrollart ohne Nachbau");
     script::clear_map_variables(vm_);
     script::reset_text_windows(vm_);
-    clear_effect_scripts(vm_.mem);  // $908E9C
-    vm_.w16(kParticlePasses, 0);    // $908EA7
+    clear_effect_scripts(vm_.mem);
+    side_draws_.clear();          // $908E9C
+    vm_.w16(kParticlePasses, 0);  // $908EA7
     actors_.reset_map(vm_);
     vm_.w16(actors::kActiveLimit, 6);  // $908EB8
     vm_.w16(actors::kNpcLimit, 21);    // $908EE7

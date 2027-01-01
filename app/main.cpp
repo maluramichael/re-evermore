@@ -159,6 +159,7 @@ game::SessionOptions session_options(const Options& o, std::vector<std::uint8_t>
     // Breitbild: nur im Fenster ohne Aufnahme, nicht im Hintergrundmodus (Tests, Galerie, Orakel-Vergleiche).
     // Aufnahmen und Hintergrundläufe bleiben im Bild des Originals, außer -wide on steht ausdrücklich da.
     s.wide = o.wide.value_or(!capture && !background_mode());
+    s.wide_spell_targets = o.wide_spell_targets.value_or(false);
     s.hud_at_edges = o.hud_edges.value_or(true);
     s.ui_scale = o.ui_scale;
     s.integer_scale = o.integer_scale;

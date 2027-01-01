@@ -172,7 +172,8 @@ std::unique_ptr<FieldStage> FieldStage::after_script(const GameData& data, const
 void FieldStage::step(std::uint16_t buttons) {
     ++frame_;
     if (play_) {
-        inputs_.push_back({buttons, god_mode_, max_damage_});
+        inputs_.push_back({buttons, god_mode_, max_damage_, spell_target_width_});
+        play_->set_spell_target_width(spell_target_width_);
         play_->step(buttons);
         // Alle kSnapshotEvery Bilder eine Kopie, sobald nichts aussteht: sonst spielte clone() die ganze Zeit nach.
         if (inputs_.size() >= kSnapshotEvery)
@@ -242,14 +243,14 @@ std::optional<Image> FieldStage::wide_picture(const WideSpec& spec, std::uint8_t
     }
     if (!play_->plain_field()) return std::nullopt;
     const Field& f = field();
-    const int view_x = static_cast<std::int16_t>(f.camera_x());
-    const WideLayout layout = wide_layout_within(spec.width, play_->field_snes().room_around(view_x, f.layer_y[0]));
+    const WideLayout layout = play_->wide_layout(spec.width);
     if (layout.width() == kSnesWidth) return std::nullopt;
     const evermore::span<const std::uint8_t> mem = wram();
     WideActors actors;
     actors.rom = entry_->data->rom();
     actors.list = FieldActors::actors(mem);
     actors.shots = play_->shot_sprites();
+    if (spell_target_width_ > kSnesWidth) actors.effects = play_->side_draws();
     actors.parked = parked_actors(mem, SpriteRom(actors.rom));
     for (const HudFigure& h : FieldActors::hud_figures(mem)) {
         if (!h.visible) continue;
@@ -289,10 +290,12 @@ std::unique_ptr<Scene> FieldStage::clone() const {
     for (const FrameInput& input : inputs_) {
         copy->set_god_mode(input.god_mode);
         copy->set_max_damage(input.max_damage);
+        copy->set_spell_target_width(input.spell_target_width);
         copy->step(input.buttons);
     }
     copy->set_god_mode(god_mode_);
     copy->set_max_damage(max_damage_);
+    copy->set_spell_target_width(spell_target_width_);
     return copy;
 }
 

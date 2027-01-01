@@ -49,6 +49,10 @@ void put_sprites(const WideActors& a, int shift, PpuState& s, const std::vector<
     std::vector<Actor> list = a.list;
     if (shift != 0) list.insert(list.end(), a.parked.begin(), a.parked.end());
     std::vector<SpriteDraw> draws = actor_draws(list, view, a.shots);
+    if (shift != 0) {
+        draws.insert(draws.begin(), a.effects.begin(), a.effects.end());
+        for (std::size_t i = 0; i < a.effects.size(); ++i) draws[i].x = static_cast<std::uint16_t>(draws[i].x - shift);
+    }
     const auto outside = [](const SpriteDraw& d) {
         const int x = static_cast<std::int16_t>(d.x), y = static_cast<std::int16_t>(d.y);
         return x < -kSpriteMargin || x > kSnesWidth + kSpriteMargin || y < -kSpriteMargin ||

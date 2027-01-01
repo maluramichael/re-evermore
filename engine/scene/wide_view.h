@@ -2,7 +2,7 @@
 // Widescreen (#3726) shows more of the map to the left and right. The center matches the original frame (256x224
 // with HUD, text windows and actors). The same PPU renderer draws the sides as strips of map cells
 // (FieldSnes::write_strip), with the frame's color cycles, animations and stamps. Each side strip uses its own set
-// of sprite slots for actors (SpriteSnes without an upload budget). HUD and damage numbers stay in the center.
+// of sprite slots (SpriteSnes without an upload budget).
 #include <cstdint>
 #include <vector>
 #include "core/span.h"
@@ -26,7 +26,8 @@ struct WideActors {
     std::vector<ShotSprite> shots;
     std::vector<Actor> parked;    // Waiting actors (parked_actors), used only outside the center
     std::vector<SpriteDraw> hud;  // HUD portraits (FieldActors::hud_figures), only to move the HUD to the edges
-    ActorView view;               // Frame camera, adjusted by the strip offset for each strip
+    evermore::span<const SpriteDraw> effects;  // Camera-relative overlays, drawn in the side strips
+    ActorView view;                            // Frame camera, adjusted by the strip offset for each strip
 };
 
 // Render the center without HUD: turn off BG3 and draw actors from their own slots.

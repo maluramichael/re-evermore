@@ -25,6 +25,7 @@ namespace evermore::game {
 struct MenuStart {
     bool widescreen = false;
     bool hud_edges = true;
+    bool wide_spell_targets = false;
     int ui_scale = 1;
     int logic_hz = 60;  // frames per second the performance display measures against
     bool skip_intro = true;
@@ -50,6 +51,7 @@ public:
     debug::KeyDown filter(const debug::KeyDown& keys) const;
     // Breitbild-Wunsch des Fensters aus den Einstellungen.
     WideSpec wide_spec() const;
+    int spell_target_width() const { return wide_spell_targets_ ? wide_spec().width : 0; }
     // Überlagerung für Window::present, nullptr solange das Menü zu ist.
     const Image* overlay();
     // Reiter, der gerade offen ist (0: Spielstände).
@@ -76,7 +78,7 @@ private:
     std::vector<const char*> language_names_;  // vor menu_: das Menü zeigt darauf
     ui::InternalMenu menu_;
     MenuStart start_;
-    bool wide_ = false, hud_edges_ = true;
+    bool wide_ = false, hud_edges_ = true, wide_spell_targets_ = false;
     int ui_scale_ = 1;
     Image overlay_;
     Image preview_;  // the map chosen on the tab Cheats

@@ -96,6 +96,10 @@ public:
     std::array<std::uint8_t, 4> layers() const { return out_.layers; }
     // What flies or shines at figures in the last pass ($90DBC1, $9081F0), for the display list and the wide picture.
     std::vector<ShotSprite> shot_sprites() const;
+    const std::vector<SpriteDraw>& side_draws() const { return shown_side_draws_; }
+    WideLayout wide_layout(int width) const;
+    bool wide_spell_selection() const { return target_ && target_->wide(); }
+    void set_spell_target_width(int width) { spell_target_width_ = width; }
     // An open or pending ring menu or one of its pages gets video frames without main loop passes.
     bool in_ring() const {
         return (ring_ && ring_->active()) || page_ || ring_after_message_ || FieldRing::requested(vm_.mem);
@@ -195,7 +199,7 @@ private:
     void open_second_window();
     void close_shop_windows();
     std::vector<SpriteDraw> run_effect_scripts();
-    void start_target(std::uint16_t mode, std::uint16_t first);
+    void start_target(std::uint16_t mode, std::uint16_t first, bool formula = false);
     void start_item_target(std::uint16_t item);
     void start_formula_target(std::uint16_t formula);
     void target_frame();
@@ -251,6 +255,9 @@ private:
     TextScreen text_;                // Script text windows. writer, choice and rolling belong to the main window.
     std::optional<FieldRing> ring_;  // Only present with a player character
     RingSnes ring_out_;
+    int spell_target_width_ = 0;
+    bool formula_target_ = false;
+    std::vector<SpriteDraw> side_draws_, shown_side_draws_;
     std::optional<FieldTarget> target_;                  // Target selection while the ring is paused
     std::function<void(ScriptMap&)> on_target_;          // what the choice of target_ starts
     std::vector<ShotSprite> effect_sprites_;             // of the last pass

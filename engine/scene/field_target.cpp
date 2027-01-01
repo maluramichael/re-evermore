@@ -28,17 +28,18 @@ int relative(Bytes wram, std::uint16_t figure, ActorWord w, std::uint16_t camera
     return static_cast<std::int16_t>(field(wram, figure, w) - camera);
 }
 
-bool on_screen(Bytes wram, std::uint16_t figure) {
+bool on_screen(Bytes wram, std::uint16_t figure, WideLayout layout) {
     const int x = relative(wram, figure, ActorWord::X, FieldActors::camera_x(wram));
     const int y = relative(wram, figure, ActorWord::Y, FieldActors::camera_y(wram));
-    return x >= kLeftMargin && x < kRightEdge && y >= kLeftMargin && y < kBottomEdge;
+    if (x >= kLeftMargin && x < kRightEdge && y >= kLeftMargin && y < kBottomEdge) return true;
+    return x >= -layout.left && x < kSnesWidth + layout.right && y >= 0 && y < kSnesHeight;
 }
 
 // $8C89F6. Mode bit $4000 (kind of the record) and the record bit asked with $0020 are left out: no built entry has
 // them.
-bool targetable(Bytes wram, std::uint16_t figure, std::uint16_t mode) {
+bool targetable(Bytes wram, std::uint16_t figure, std::uint16_t mode, WideLayout layout) {
     constexpr std::uint16_t kGone = 0x4000, kOther = 0x0002, kParty = 0x0004, kHeld = 0x1000;
-    if (!(mode & 0x0004) && !on_screen(wram, figure)) return false;
+    if (!(mode & 0x0004) && !on_screen(wram, figure, layout)) return false;
     const std::uint16_t state = field(wram, figure, ActorWord::State);
     if (mode & 0x0C00) {
         if (figure != ((mode & 0x0800) ? actors::kBoy : actors::kDog)) return false;
@@ -55,11 +56,11 @@ bool targetable(Bytes wram, std::uint16_t figure, std::uint16_t mode) {
 }
 
 // $8C8BD8: the square of the way to the boy, halved, with multipliers of one byte.
-unsigned distance(Bytes wram, std::uint16_t figure) {
+std::uint32_t distance(Bytes wram, std::uint16_t figure, bool wide) {
     const auto square = [&](ActorWord w) {
         const std::uint16_t way = abs16(wrap16(field(wram, figure, w) - field(wram, actors::kBoy, w)));
-        const unsigned side = (way | way >> 8) & 0xFFu;
-        return side * side / 2;
+        const std::uint32_t side = wide ? way : (way | way >> 8) & 0xFFu;
+        return wide ? side * side : side * side / 2;
     };
     return square(ActorWord::X) + square(ActorWord::Y);
 }
@@ -76,16 +77,18 @@ std::vector<std::uint8_t> name_at(Bytes from, std::size_t at) {
 
 std::vector<std::uint16_t> FieldTarget::candidates(Bytes wram) const {
     std::vector<std::uint16_t> out;
+    // Waiting actors in the side strips are display only. Targeting must not activate their AI.
     std::uint16_t figure = peek_u16(wram, actors::kChain);
     for (int guard = 0; figure != 0 && guard < actors::kNpcCount + 2; ++guard) {
-        if (targetable(wram, figure, mode_)) out.push_back(figure);
+        if (targetable(wram, figure, mode_, layout_)) out.push_back(figure);
         figure = field(wram, figure, ActorWord::Next);
     }
     return out;
 }
 
-bool FieldTarget::start(evermore::span<std::uint8_t> wram, std::uint16_t mode, std::uint16_t first) {
+bool FieldTarget::start(evermore::span<std::uint8_t> wram, std::uint16_t mode, std::uint16_t first, WideLayout layout) {
     mode_ = mode;
+    layout_ = layout;
     write_u16(wram, kMode, mode);
     arrow_ = {};
     arrow_.start_script(action_script(SpriteRom(rom_), kArrowAnimation));
@@ -97,10 +100,13 @@ bool FieldTarget::start(evermore::span<std::uint8_t> wram, std::uint16_t mode, s
 
 // $8C8B39
 void FieldTarget::choose_all(Bytes wram, const std::vector<std::uint16_t>& from) {
-    targets_.assign(from.begin(), from.begin() + static_cast<std::ptrdiff_t>(std::min(from.size(), kMostTargets)));
-    if (!(mode_ & kNearestOnly) || targets_.size() <= kNearest) return;
-    std::stable_sort(targets_.begin(), targets_.end(),
-                     [wram](std::uint16_t a, std::uint16_t b) { return distance(wram, a) < distance(wram, b); });
+    const bool nearest = (mode_ & kNearestOnly) != 0;
+    const auto count = wide() && nearest ? from.size() : std::min(from.size(), kMostTargets);
+    targets_.assign(from.begin(), from.begin() + static_cast<std::ptrdiff_t>(count));
+    if (!nearest || targets_.size() <= kNearest) return;
+    std::stable_sort(targets_.begin(), targets_.end(), [wram, extended = wide()](std::uint16_t a, std::uint16_t b) {
+        return distance(wram, a, extended) < distance(wram, b, extended);
+    });
     targets_.resize(kNearest);
 }
 
@@ -120,7 +126,7 @@ void FieldTarget::move(Bytes wram, const std::vector<std::uint16_t>& from, bool 
     }
 }
 
-FieldTarget::Step FieldTarget::step(evermore::span<std::uint8_t> wram, std::uint16_t held) {
+FieldTarget::Step FieldTarget::step(evermore::span<std::uint8_t> wram, std::uint16_t held, WideLayout layout) {
     constexpr std::uint16_t kKeys = 0xCF00;
     PadLatch latch = read_pad_latch(wram, held);
     const std::uint16_t got = latch.take(kKeys);
@@ -128,8 +134,22 @@ FieldTarget::Step FieldTarget::step(evermore::span<std::uint8_t> wram, std::uint
     Step out;
     const bool back = pressed(got, Pad::Left) || pressed(got, Pad::Up);
     const bool forward = pressed(got, Pad::Right) || pressed(got, Pad::Down);
+    if (layout != layout_) {
+        layout_ = layout;
+        const auto all = candidates(wram);
+        if (all.empty()) {
+            targets_.clear();
+            out.result = Result::Cancelled;
+            return out;
+        }
+        if (targets_.size() > 1)
+            choose_all(wram, all);
+        else if (std::find(all.begin(), all.end(), target()) == all.end())
+            targets_ = {all.front()};
+        out.changed = true;
+    }
     if (back || forward) {
-        const std::vector<std::uint16_t> all = candidates(wram);
+        const auto all = candidates(wram);
         if (all.empty()) return out;
         move(wram, all, back);
         out.changed = true;

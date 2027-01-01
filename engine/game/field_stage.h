@@ -74,6 +74,8 @@ public:
     // -godmode (FieldActors::god_mode), auch für Schnappschüsse; ohne Wirkung in der Kartenansicht.
     void set_god_mode(bool on);
     void set_max_damage(bool on);
+    void set_spell_target_width(int width) { spell_target_width_ = width; }
+    bool wide_spell_selection() const { return play_ && play_->wide_spell_selection(); }
 
     // NOLINTNEXTLINE(bugprone-unchecked-optional-access): Konstruktoren setzen genau play_ oder view_.
     const Field& field() const { return play_ ? play_->field() : view_->field; }
@@ -96,9 +98,11 @@ public:
 
 private:
     PassSeam pass_seam_;
+    int spell_target_width_ = 0;
     struct FrameInput {
         std::uint16_t buttons = 0;
         bool god_mode = false, max_damage = false;
+        int spell_target_width = 0;
     };
     bool god_mode_ = false, max_damage_ = false;
     SearchSeam search_seam_;

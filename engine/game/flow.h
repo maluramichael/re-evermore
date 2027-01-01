@@ -52,6 +52,8 @@ public:
     void set_god_mode(bool on);
     bool god_mode() const { return god_mode_; }
     void set_max_damage(bool on);
+    void set_spell_target_width(int width) { spell_target_width_ = width; }
+    int spell_target_width() const { return spell_target_width_; }
     bool max_damage() const { return max_damage_; }
     // Input-only slot files cannot replay an outside change to the run.
     void require_memory_slot() { memory_only_ = true; }
@@ -108,6 +110,7 @@ private:
     std::size_t entry_ticks_ = 0;
     bool god_mode_ = false;
     bool max_damage_ = false;
+    int spell_target_width_ = 0;
     bool memory_only_ = false;
     SceneReport past_;  // verlassene Szenen
 };

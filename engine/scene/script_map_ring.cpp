@@ -83,6 +83,7 @@ void ScriptMap::ring_frame(const menu::RingStep& step) {
     // The engine uses its own frame number for the blinking icon in place of frame counter $0100.
     std::vector<SpriteDraw> draws;
     if (step.drawn) draws = ring_out_.draws(*ring_, vm_.mem, step.cursor, static_cast<std::uint16_t>(frame_));
+    side_draws_.clear();
     standing_frame(draws, step.drawn);
 }
 
@@ -125,24 +126,28 @@ void ScriptMap::start_formula_target(std::uint16_t formula) {
     on_target_ = [use = *use, cost = tables.formula_cost(formula)](ScriptMap& map) {
         cast_formula(map.vm_, map.actors_, use, {cost, map.vm_.r16(kRequestFigure), map.target_->targets()});
     };
-    start_target(use->target_mode, vm_.r16(FieldTarget::kLastTarget));
+    start_target(use->target_mode, vm_.r16(FieldTarget::kLastTarget), true);
 }
 
 // $8E917A: the target arrow replaces the ring and cursor, and the title names the target.
-void ScriptMap::start_target(std::uint16_t mode, std::uint16_t first) {
+void ScriptMap::start_target(std::uint16_t mode, std::uint16_t first, bool formula) {
+    formula_target_ = formula;
     target_.emplace(rom_);
     out_.load_obj_palette(FieldTarget::kPaletteRow, FieldTarget::kPalette);
-    if (target_->start(vm_.mem, mode, first)) return show_target(true);
+    const WideLayout layout = wide_layout(formula_target_ ? spell_target_width_ : 0);
+    if (target_->start(vm_.mem, mode, first, layout)) return show_target(true);
     target_.reset();
     ring_frame(ring_->resume(vm_.mem));
 }
 
 void ScriptMap::target_frame() {
-    const FieldTarget::Step step = target_->step(vm_.mem, buttons_);
+    const WideLayout layout = wide_layout(formula_target_ ? spell_target_width_ : 0);
+    const FieldTarget::Step step = target_->step(vm_.mem, buttons_, layout);
     if (step.result == FieldTarget::Result::None) return show_target(step.changed);
     const bool cancelled = step.result == FieldTarget::Result::Cancelled;
     if (!cancelled) on_target_(*this);
     target_.reset();
+    side_draws_.clear();
     ring_frame(cancelled ? ring_->resume(vm_.mem) : ring_->close_now(vm_.mem));
 }
 
@@ -152,7 +157,9 @@ void ScriptMap::show_target(bool title) {
         TextWriter(text_.main.content, font_, target_->title(vm_.mem)).run();
         sync_text_to_vm(text_.main);
     }
-    standing_frame(target_->draws(vm_.mem), true);
+    side_draws_ = target_->draws(vm_.mem);
+    standing_frame(side_draws_, true);
+    if (!formula_target_) side_draws_.clear();
 }
 
 bool ScriptMap::page_frame() {

@@ -230,6 +230,59 @@ EVERMORE_TEST_DATA(ring_targeting_takes_the_three_nearest) {
     check(single.targets() == Targets{kFigures[0]}, "it stays the target");
 }
 
+EVERMORE_TEST_DATA(ring_targeting_widescreen_keeps_waiting_figures_out_and_limits_the_group) {
+    PageData d;
+    if (!load(rom_dir, d)) return;
+    constexpr WideLayout kWide{180, 90};
+    constexpr std::uint16_t kCameraX = 0x0059;
+    constexpr std::uint16_t kSeveral = 0x0010, kNearest = kSeveral | 0x2000, kSingle = kSeveral | 2;
+    constexpr auto figure = [](unsigned i) {
+        return static_cast<std::uint16_t>(actors::kNpcFirst + i * actors::kNpcSize);
+    };
+    constexpr std::uint16_t kLeft = figure(0), kRight = figure(1), kCenter = figure(2), kWaiting = figure(10);
+    write_u16(d.wram, kCameraX, 200);
+    write_u16(d.wram, actors::kBoy + actors::w(ActorWord::X), 320);
+    write_u16(d.wram, actors::kChain, kLeft);
+    write_u16(d.wram, actors::kWaiting, kWaiting);
+    put_figure(d.wram, kLeft, 26, 96, kRight);
+    put_figure(d.wram, kRight, 500, 96, kCenter);
+    put_figure(d.wram, kCenter, 100 + 200, 96, figure(3));
+    for (unsigned i = 3; i < 9; ++i) put_figure(d.wram, figure(i), 160 + 200, 96 + static_cast<int>(i), figure(i + 1));
+    put_figure(d.wram, figure(9), 320, 96, 0);
+    put_figure(d.wram, kWaiting, 490, 96, 0);
+    write_u16(d.wram, kWaiting + actors::w(ActorWord::State), 0x0200);
+
+    FieldTarget target(d.rom);
+    const auto key = [&](Pad pad, WideLayout layout) {
+        target.step(d.wram, 0, layout);
+        return target.step(d.wram, static_cast<std::uint16_t>(pad), layout);
+    };
+    check(target.start(d.wram, kSeveral, kLeft) && target.target() == kCenter,
+          "default rejects the enemy outside the original view");
+    key(Pad::Left, {});
+    check(target.targets().size() == 8 && target.targets().front() == kCenter,
+          "default multiple still takes the first eight in view");
+
+    check(target.start(d.wram, kSingle, kLeft, kWide) && target.target() == kLeft, "single target on the left");
+    key(Pad::Right, kWide);
+    check(target.target() == kRight, "single target on the right");
+    key(Pad::B, {});
+    check(target.target() == kCenter, "narrowing the view removes the flank target before confirmation");
+
+    using Targets = std::vector<std::uint16_t>;
+    check(target.start(d.wram, kSeveral, kLeft, kWide), "wide selection starts");
+    key(Pad::Left, kWide);
+    check(target.targets() == Targets{kLeft, kRight, kCenter, figure(3), figure(4), figure(5), figure(6), figure(7)},
+          "wide multiple includes both flanks and caps the group at eight");
+
+    check(target.start(d.wram, kNearest, kWaiting, kWide) && target.target() == kLeft,
+          "an otherwise eligible waiting enemy cannot be selected");
+    key(Pad::Left, kWide);
+    check(target.targets() == Targets{figure(9), kCenter, figure(3)},
+          "Flash ranks the full view: includes the ninth-index enemy, rejects a wrapped distance and the waiting list");
+    check(peek_u16(d.wram, actors::kWaiting) == kWaiting, "selection leaves the waiting list alone");
+}
+
 EVERMORE_TEST_DATA(ring_status_values_match_recording) {
     PageData d;
     if (!load(rom_dir, d)) return;
