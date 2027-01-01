@@ -267,7 +267,8 @@ EVERMORE_TEST_DATA(save_from_inside_a_wall_loads_on_open_ground) {
     if (x >= ctx.bounds.x_max) return check(false, "a wall next to open ground at the starting height");
     bool queued = false;
     stage->set_pass_seam([&](script::Vm& vm) {
-        if (std::exchange(queued, true)) return;
+        if (queued) return;
+        queued = true;
         vm.w16(static_cast<std::uint32_t>(kX), wrap16(x));
         vm.w16(static_cast<std::uint32_t>(kY), wrap16(y));
         vm.spawn(kPackedSaveScript);

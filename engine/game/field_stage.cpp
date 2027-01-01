@@ -186,8 +186,8 @@ std::unique_ptr<FieldStage> FieldStage::after_script(const GameData& data, const
 void FieldStage::step(std::uint16_t buttons) {
     ++frame_;
     if (play_) {
-        inputs_.push_back({buttons, god_mode_, max_damage_, spell_target_width_, walk_through_walls_,
-                           std::exchange(resolve_walls_, false)});
+        inputs_.push_back({buttons, god_mode_, max_damage_, spell_target_width_, walk_through_walls_, resolve_walls_});
+        resolve_walls_ = false;
         play_->set_spell_target_width(spell_target_width_);
         play_->step(buttons);
         // Alle kSnapshotEvery Bilder eine Kopie, sobald nichts aussteht: sonst spielte clone() die ganze Zeit nach.

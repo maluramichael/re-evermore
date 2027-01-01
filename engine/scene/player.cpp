@@ -149,6 +149,21 @@ bool FieldActors::attach(evermore::span<std::uint8_t> wram, const CollisionGrid&
     return true;
 }
 
+void FieldActors::note(std::string where) {
+    ++unsupported_;
+    if (std::find(gaps_.begin(), gaps_.end(), where) == gaps_.end()) gaps_.push_back(where);
+    last_unsupported_ = std::move(where);
+}
+
+std::uint16_t FieldActors::random(bool carry) {
+    bool out = false;
+    return rng(carry, out);
+}
+
+evermore::span<std::uint8_t> FieldActors::segment_slot(std::uint16_t address) {
+    return segments::slot_at(wram_, address);
+}
+
 void FieldActors::pass(evermore::span<std::uint8_t> wram, const CollisionGrid& grid) {
     if (!attach(wram, grid)) return;
     run_chain();

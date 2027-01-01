@@ -118,10 +118,8 @@ public:
     PathContext path_context() const;
     PathContext path_context(const CollisionGrid& grid) const;
 
-    // One frame on WRAM image wram (throws if it is shorter than 128 KB): held as in $4218 (bits as Pad), grid
-    // is the map with its collision words. Afterwards characters and camera are in the image, events in events().
-    // This calls figures() and camera(); callers that handle palette requests themselves (ActorEngine) call them
-    // separately.
+    // A frame on the 128 KiB WRAM image: figures and triggers, then camera. Call the passes separately to handle
+    // palettes.
     void tick(evermore::span<std::uint8_t> wram, std::uint16_t held, const CollisionGrid& grid);
     // Buttons, characters $8FAF5F, and step triggers $8FB01E.
     void figures(evermore::span<std::uint8_t> wram, std::uint16_t held, const CollisionGrid& grid);
@@ -144,11 +142,7 @@ public:
     // Image error (unterminated chain, image too short); tick() and pass() do nothing afterward.
     const std::string& error() const { return error_; }  // location of last unsupported branch
     // Count an unsupported branch (unsupported(), last_unsupported()); also used by steering.
-    void note(std::string where) {
-        ++unsupported_;
-        if (std::find(gaps_.begin(), gaps_.end(), where) == gaps_.end()) gaps_.push_back(where);
-        last_unsupported_ = std::move(where);
-    }
+    void note(std::string where);
 
     // $8FAF5F without buttons, triggers, or camera (title, intro): frame tick $0F38 and each character in the chain's
     // cell word, height, timer, control, and animation tick. tick() is pass() with buttons before, triggers and camera
@@ -212,18 +206,13 @@ private:
 
     void step(ActorBlock& block, std::int8_t operand) override;
     void stop(ActorBlock& block) override;
-    std::uint16_t random(bool carry) override {
-        bool out = false;
-        return rng(carry, out);
-    }
+    std::uint16_t random(bool carry) override;
     // Attack and hit handling during and before the animation tick (player_combat.cpp).
     bool strike(ActorBlock& attacker, const AnimStrike& box) override;
     bool launch(ActorBlock& owner, const AnimLaunch& shot) override;
     bool sound(std::uint16_t command) override;
     bool idle_timer() override;
-    evermore::span<std::uint8_t> segment_slot(std::uint16_t address) override {
-        return segments::slot_at(wram_, address);
-    }
+    evermore::span<std::uint8_t> segment_slot(std::uint16_t address) override;
     std::optional<std::uint16_t> flight_height() override { return r16(0x0E98); }
     bool sound_params(std::uint16_t value) override;
     std::optional<bool> end_on_ground(ActorBlock& block) override;

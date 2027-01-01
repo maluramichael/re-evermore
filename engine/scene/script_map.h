@@ -266,8 +266,7 @@ private:
     std::optional<TextStop> button_wait_;
     std::optional<WindowClosing> closing_;
     std::optional<ChoiceInput> choosing_;
-    // Save menu ($8C), with its own copy of the saves for replaying saves in snapshots. saved_ reports the result.
-    std::optional<Sram> save_ram_;
+    std::optional<Sram> save_ram_;  // Save menu ($8C), copied for snapshot replay.
     bool walk_through_walls_ = false;
     void capture_saved_position(SaveSlot& slot) const;
     std::uint8_t sound_option_ = 1;  // $306000 even without saves. Control Prefs displays and toggles it.

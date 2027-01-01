@@ -206,7 +206,8 @@ EVERMORE_TEST(player_walk_through_walls) {
         map.cells[static_cast<std::size_t>(row * kMapCells + kWallCol)] =
             row == kExitRow ? kRecordBase + 8 : kRecordBase + 16;
     const CollisionGrid grid = map.grid();
-    auto wram = fake_wram(80, 88, 125, 88, false);
+    constexpr bool kTalking = false;
+    auto wram = fake_wram(80, 88, 125, 88, kTalking);
     write_u16(wram, script::kStepTriggerBytes, 6);
     write_u24(wram, script::kStepTriggerList, kExitList);
     const auto x = [&] { return read_u16(wram, kBoy + kX); };
@@ -244,7 +245,7 @@ EVERMORE_TEST(player_walk_through_walls) {
     walk(kDown, 600);
     check(y() == 511, "bottom edge");
 
-    wram = fake_wram(160, 88, 300, 300, false);
+    wram = fake_wram(160, 88, 300, 300, kTalking);
     write_u16(wram, kBoy + static_cast<std::size_t>(ActorWord::Next), script::kDogEntity);
     put_actor(wram, script::kDogEntity, 80, 88, kNpcRecord, 0x0104, 0);
     walk(0, 1);
