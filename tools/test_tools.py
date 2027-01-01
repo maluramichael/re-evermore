@@ -156,6 +156,14 @@ class Parallel(unittest.TestCase):
             self.assertEqual(order, ["new", "quicker", "quick", "slower", "slow"])
             self.assertEqual(test_parallel.schedule(["b", "a"], Path(folder) / "missing.json"), ["b", "a"])
 
+    def test_a_case_without_result_or_with_a_bad_exit_and_no_failure_is_broken(self):
+        passed, failed = {"failures": 0}, {"failures": 2}
+        self.assertEqual(test_parallel.broken(0, passed), "")
+        self.assertEqual(test_parallel.broken(1, failed), "")  # the result counts its failures itself
+        self.assertEqual(test_parallel.broken(0, None), "no result")
+        self.assertEqual(test_parallel.broken(124, None), "no result")
+        self.assertEqual(test_parallel.broken(3, passed), "no failure in the result")
+
     def test_the_results_of_one_process_per_case_read_like_a_serial_run(self):
         results = {
             "b": {"failures": 0, "cases": {"b": True}, "skipped": [], "progress": {"x": [1, 2]}},

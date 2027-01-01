@@ -52,6 +52,15 @@ def worker_folder(n: int, bin_: Path) -> Path:
     return folder
 
 
+def broken(returncode: int, outcome: dict | None) -> str:
+    """Why a case failed although its result names no failure, or "" when the result tells the whole story."""
+    if outcome is None:
+        return "no result"  # a crash, a timeout (124) or an exit before the case wrote it
+    if returncode and not outcome.get("failures"):
+        return "no failure in the result"  # the process ended badly after the case, for example with a leak report
+    return ""
+
+
 class Run:
     def __init__(self, bin_: Path, roms: Path, jobs: int):
         self.bin = bin_
@@ -82,11 +91,9 @@ class Run:
         with self.lock:
             self.free.append(n)
             self.seconds[name] = seconds
-            # Results with a failure exit but no failure in them: the process ended after the case (a leak report).
-            if outcome is None or (done.returncode and not outcome.get("failures")):
+            if why := broken(done.returncode, outcome):
                 self.broken.append(name)
-                print(f"{done.stdout}FAIL {name}: exit {done.returncode}, "
-                      f"{'no result' if outcome is None else 'no failure in the result'} ({seconds:.1f} s)", flush=True)
+                print(f"{done.stdout}FAIL {name}: exit {done.returncode}, {why} ({seconds:.1f} s)", flush=True)
                 return
             self.results[name] = outcome
             print(f"{done.stdout}     ({seconds:.1f} s)", flush=True)
