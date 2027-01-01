@@ -1,6 +1,6 @@
 #pragma once
 // Title line of the ring: name of the selected entry and the addition per ring kind (secret-of-evermore-re
-// docs/ring-menu.md, "Titelzeile"). Texts in the characters of the game: "*" is the multiplication sign in its font,
+// docs/ring-menu.md, title line). Texts in the characters of the game: "*" is the multiplication sign in its font,
 // "^" the arrow.
 #include <cstdint>
 #include <string>

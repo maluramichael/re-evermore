@@ -1,7 +1,7 @@
 #pragma once
 // Data view of the ring menu on the checked Europe ROM: ring kinds and stacks, entry records, sine table and the
 // tables with which ring lists and title line are made from the inventory. Formats after
-// secret-of-evermore-re docs/ring-menu.md ("Ringe und Einträge"). The constructor is the extraction boundary and
+// secret-of-evermore-re docs/ring-menu.md (rings and entries). The constructor is the extraction boundary and
 // throws if the banks are missing or a ring stack does not fit the tables; after that the view reads without
 // exceptions.
 #include <array>

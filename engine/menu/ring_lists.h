@@ -1,6 +1,6 @@
 #pragma once
 // Inventory as the ring menu reads it, and the ring lists made from it (secret-of-evermore-re docs/ring-menu.md,
-// "Listenaufbau"). Pure functions: they know no input and no picture.
+// list building). Pure functions: they know no input and no picture.
 #include <array>
 #include <cstdint>
 #include <optional>
