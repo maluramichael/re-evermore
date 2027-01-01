@@ -1,30 +1,30 @@
-// Abnahme über den ganzen Ablauf: engine/game (Game mit Flow, ohne Fenster, ohne Ton) läuft ab dem Einschalten mit
-// genau den Eingaben des Slice-Orakels (docs/slice.md). Anders als die Szenentests startet keine Szene aus einem
-// Mesen-Abzug: jede bekommt, was die vorige ihr übergibt, wie im echten Spiel.
+// Acceptance over the whole flow: engine/game (Game with Flow, no window, no sound) runs from power-on with exactly
+// the inputs of the slice oracle (docs/slice.md). Unlike the scene tests, no scene starts from a Mesen dump: each
+// one gets what the one before hands over to it, as in the real game.
 //
-// Eingaben: Spalte held aus trace.csv im Orakel-Ordner, also genau das, was slice_oracle.lua (Liste STEPS) in jedem
-// Bild gehalten hat (Bits wie BTN dort: a, b, x, y, l, r, select, start, up, down, left, right), ein Bild früher
-// eingespeist (Regel in tests/support.h, kTraceInputLead). Die Tasten laufen über die Tastenbelegung (KeyMap) wie im
-// Fenster. Zwischen den Prüfpunkten vergleicht der Test INIDISP jedes Bilds mit trace.csv (Bericht).
+// Inputs: column held of trace.csv in the oracle folder, so exactly what slice_oracle.lua (list STEPS) held in each
+// frame (bits as BTN there: a, b, x, y, l, r, select, start, up, down, left, right), fed in one frame earlier
+// (rule in tests/support.h, kTraceInputLead). The buttons go through the key mapping (KeyMap) as in the window.
+// Between the checkpoints the test compares INIDISP of every frame with trace.csv (report).
 //
-// Ringmenü: solange es offen ist, steht $0B19; die Tasten laufen dann je Videobild ab dem letzten Durchlauf weiter.
+// Ring menu: as long as it is open, $0B19 stands still; the buttons then run on per video frame from the last pass.
 //
-// Takt: Der Ablauf baut keine Ruckler nach (docs/plan.md). Wo das Original bis zu einem Prüfpunkt Takte verloren hat
-// (Titel ab dem Blitz, title/oracle/nmi.txt), vergleicht der Test das Bild des Prüfpunkts F mit dem eigenen Bild
-// F - verlorene Bilder; nach START zählt der Tastendruck, nicht der Takt.
+// Timing: the flow does not rebuild lag (docs/plan.md). Where the original has lost ticks before a checkpoint
+// (title from the flash on, title/oracle/nmi.txt), the test compares the picture of checkpoint F with its own frame
+// F - lost frames; after START the button press counts, not the tick.
 //
-// Je Prüfpunkt, den der Ablauf erreicht: das gerenderte Bild pixelgenau gegen screen.png, dazu Register, VRAM, CGRAM
-// und OAM gegen die Abzüge. Pflicht ist alles bis kE2eReachedUpTo und Karte 70 bis kE2eFieldUpTo, sobald sie die
-// Übergabe des regulär beendeten Vorspanns bekommt. Abweichungen in Bild und Speicher zählen außer in benannten
-// Bereichen (tests/e2e_compare.cpp: kE2eAllowed, kE2eAllowedPixels). Pflicht-Prüfpunkte, die noch nicht gleich sind,
-// stehen mit Grund in kE2eOpen; ein offener, der den Vergleich besteht, ist rot, bis er aus kE2eOpen genommen wird. Bei
-// Abweichung liegt das eigene Bild als <rom-ordner>/../e2e/<prüfpunkt>.png (anderer Ordner: EVERMORE_E2E_OUT), mit
-// EVERMORE_E2E_DUMP=1 Bild, VRAM, CGRAM und OAM jedes erreichten Prüfpunkts (.vram, .cgram, .oam) und der Spielzustand
-// der Szene (.wram, scene_memory).
+// Per checkpoint the flow reaches: the rendered picture pixel for pixel against screen.png, plus registers, VRAM,
+// CGRAM and OAM against the dumps. Required are all up to kE2eReachedUpTo and map 70 up to kE2eFieldUpTo, as soon
+// as it gets the handover of the regularly finished intro. Differences in picture and memory count, except in named
+// areas (tests/e2e_compare.cpp: kE2eAllowed, kE2eAllowedPixels). Required checkpoints that are not equal yet are
+// listed with the reason in kE2eOpen; an open one that passes the comparison is red until taken out of kE2eOpen. On a
+// difference the own picture is in <rom-folder>/../e2e/<checkpoint>.png (other folder: EVERMORE_E2E_OUT), with
+// EVERMORE_E2E_DUMP=1 picture, VRAM, CGRAM and OAM of every reached checkpoint (.vram, .cgram, .oam) and the game
+// state of the scene (.wram, scene_memory).
 //
-// Dschungel (ab 106): Pflicht mit den Mitschnitten der Durchläufe, des ersten Kampfs und des Dschungels
-// (field/trace-s11, fight/s7, fight/jungle-s11 samt search.txt). Die Prüfpunkte müssen ganz gleich sein, und die
-// Figuren in jedem der kE2eJunglePasses Durchläufe. Die Prüfpunkte ab 124 liegen in oracle/s11 (docs/slice.md).
+// Jungle (from 106): required with the recordings of the passes, of the first fight and of the jungle
+// (field/trace-s11, fight/s7, fight/jungle-s11 with search.txt). The checkpoints must be fully equal, and the
+// figures in each of the kE2eJunglePasses passes. The checkpoints from 124 on are in oracle/s11 (docs/slice.md).
 #include <algorithm>
 #include <array>
 #include <cstdio>
@@ -67,60 +67,60 @@ using evermore::test::write_bytes;
 
 namespace {
 
-// Prüfpunkte bis einschließlich dieser Nummer erreicht der Ablauf heute: Logo, Titel, Namenseingabe und der ganze
-// Vorspann bis "Now what?" (72, das Skript von Karte 70 endet). Wächst mit jedem Schritt; dahinter wird nur berichtet.
+// The flow reaches checkpoints up to and including this number today: logo, title, name entry and the whole
+// intro up to "Now what?" (72, the script of map 70 ends). Grows with every step; beyond it there are only reports.
 constexpr int kE2eReachedUpTo = 72;
 
-// Erste spielbare Karte nach dem Vorspann bis einschließlich dieser Nummer (74: der Junge beim Behälter, 75-78: dessen
-// Skript bis zum Beginn des Kampfs, 79-92: Ringmenü mit Seiten und Zielwahl): Pflicht, sobald Karte 70 die Übergabe
-// des regulär beendeten Vorspanns bekommt (FieldStage::handed_over); steht dort der Rückfall des Ablaufs
-// (Flow::after_intro), nur Bericht.
+// First playable map after the intro up to and including this number (74: the boy at the container, 75-78: its
+// script until the fight begins, 79-92: ring menu with pages and target choice): required once map 70 gets the
+// handover of the regularly finished intro (FieldStage::handed_over); if the fallback of the flow is there
+// (Flow::after_intro), report only.
 constexpr int kE2eFieldUpTo = 92;
-// Ohne den Mitschnitt der Durchläufe (field/trace-map70) laufen Tasten nach Bildnummer: Pflicht nur bis vor dem Skript.
+// Without the recording of the passes (field/trace-map70) buttons go by frame number: required only up to the script.
 constexpr int kE2eFieldUpToWithoutClock = 74;
 
-// Der Knopfauslöser des Behälters (B bei (518, 217), Skript $0AA4 aus der Knopfliste, movement.md) wird im selben Bild
-// erkannt, in dem das Original sein Skript startet (Mitschnitt ops.txt: Bild 19276 mit $9CC913, das Skript läuft ab
-// dem nächsten Durchlauf).
+// The button trigger of the container (B at (518, 217), script $0AA4 from the button list, movement.md) is detected
+// in the same frame in which the original starts its script (recording ops.txt: frame 19276 with $9CC913, the script
+// runs from the next pass on).
 constexpr int kE2eContainerFrame = 19275;
 constexpr std::uint16_t kE2eContainerScript = 0x0AA4;
 
-// An diesen Prüfpunkten muss das Bild gleich sein, auch solange sie wegen VRAM, CGRAM oder OAM in kE2eOpen stehen:
-// die Übergabe an die Kartenszene samt Textanzeige (72: "Now what?" noch im Bild, 73: nach dem ersten NMI der
-// Kartenszene zu), die Karte bis zum Beginn des Kampfs (74-78) und das Ringmenü (79-92).
+// At these checkpoints the picture must be equal, also while they are in kE2eOpen for VRAM, CGRAM or OAM:
+// the handover to the map scene with the text display (72: "Now what?" still shown, 73: closed after the first NMI
+// of the map scene), the map until the fight begins (74-78) and the ring menu (79-92).
 constexpr int kE2ePixelsFrom = 72, kE2ePixelsTo = 92;
 
-// Der erste Kampf, die Siegesszene und die Fluchtkapsel bis zum Flug: Bild Pflicht, an 93 und 94 dazu die HP- und die
-// Ladezeile Byte für Byte. Der übrige Speicher wird nur berichtet. Was an 93 bis 97 abweicht, ist nicht zu sehen
-// (#3400): jeder Sprite-Eintrag zeigt dieselben Zeichen wie im Original, sie liegen ab $E100 und $F180 in anderen
-// Plätzen (daher höchstens ein OAM-Byte mit anderer Kachelnummer); die Zeichen der Titelkarte ab $B0A2 sind
-// unverändert die von 92; dazu vier Spalten in Zeile 3 der BG-Tilemaps. Pflicht nur mit dem Mitschnitt des Kampfs
-// (fight/s7, tests/test_fight.cpp): er führt die Wegsuche der Leerlaufschleife.
-// 102 bis 104 sind der Flug der Fluchtkapsel, 105 das schwarze Bild danach (Pflicht nur mit der Uhr bis in den
-// Dschungel, field/trace-slice); an 102 bis 104 müssen auch Register, VRAM, CGRAM und OAM gleich sein.
+// The first fight, the victory scene and the escape pod up to the flight: picture required, at 93 and 94 also the HP
+// and the charge row byte for byte. The rest of memory is only reported. What differs at 93 to 97 cannot be seen
+// (#3400): every sprite entry shows the same characters as in the original, they lie from $E100 and $F180 on in
+// other slots (hence at most one OAM byte with another tile number); the characters of the title card from $B0A2 are
+// unchanged those of 92; plus four columns in row 3 of the BG tilemaps. Required only with the recording of the
+// fight (fight/s7, tests/test_fight.cpp): it holds the path search of the idle loop.
+// 102 to 104 are the flight of the escape pod, 105 the black picture after it (required only with the clock up to
+// the jungle, field/trace-slice); at 102 to 104 registers, VRAM, CGRAM and OAM must be equal too.
 constexpr std::array<int, 9> kE2eFightPixels = {93, 94, 95, 96, 97, 98, 99, 100, 101};
 constexpr int kE2eFlightFrom = 102, kE2eFlightTo = 104, kE2eBlackAfterFlight = 105;
-constexpr int kE2eHudRowsUpTo = 94;  // ab 95 ist das HUD aus
+constexpr int kE2eHudRowsUpTo = 94;  // from 95 on the HUD is off
 
-// Der Dschungel nach dem Absturz: Bild, Register, VRAM, CGRAM und OAM. 124 und 125 der witternde Hund (L, R), 126 bis
-// 128 der Weg zum Ausgang, ab 129 die Karte der Raptoren bis vor ihren Hinterhalt.
+// The jungle after the crash: picture, registers, VRAM, CGRAM and OAM. 124 and 125 the sniffing dog (L, R), 126 to
+// 128 the way to the exit, from 129 the map of the raptors until before their ambush.
 constexpr int kE2eJungleFrom = 106, kE2eJungleTo = 133;
 constexpr int kE2eMapRecordsAt = 123;
-// Je Durchlauf (e2e_jungle.h): so viele Durchläufe werden verglichen, und keiner weicht ab.
+// Per pass (e2e_jungle.h): so many passes are compared, and none differs.
 constexpr int kE2eJunglePasses = 3855;
-constexpr int kE2eJungleRefPasses = 3855;    // davon die mit eigenem Bild
+constexpr int kE2eJungleRefPasses = 3855;    // of these, those with an own picture
 constexpr int kE2eJungleTimerPasses = 3854;  // all after the one pass before the seam that sets $0E9A
-constexpr int kE2eJungleShotPasses = 58;     // so lange fliegt der Stock (Bilder 26502 bis 26559)
-constexpr int kE2eExitPasses = 325;          // im Ausgangstest ab Prüfpunkt 128
+constexpr int kE2eJungleShotPasses = 58;     // how long the stick flies (frames 26502 to 26559)
+constexpr int kE2eExitPasses = 325;          // in the exit test from checkpoint 128 on
 
-// Pflicht-Prüfpunkte, die im Ablauf noch nicht gleich sind, je Bereich (Nummern, einschließlich) mit dem, was abweicht,
-// und der Ursache, soweit bekannt.
+// Required checkpoints that are not equal in the flow yet, per range (numbers, inclusive) with what differs
+// and the cause, as far as known.
 struct OpenCheckpoints {
     int first, last;
     std::string_view why;
 };
-// NOLINTNEXTLINE(readability-identifier-naming): Konstante, nur nicht constexpr
-const std::array<OpenCheckpoints, 0> kE2eOpen = {};  // constexpr: cl 14.16 kann die leere Liste nicht
+// NOLINTNEXTLINE(readability-identifier-naming): a constant, just not constexpr
+const std::array<OpenCheckpoints, 0> kE2eOpen = {};  // constexpr: cl 14.16 cannot do the empty list
 
 const OpenCheckpoints* open_entry(int number) {
     const auto it = std::find_if(kE2eOpen.begin(), kE2eOpen.end(),
@@ -128,36 +128,37 @@ const OpenCheckpoints* open_entry(int number) {
     return it == kE2eOpen.end() ? nullptr : &*it;
 }
 
-// Name des Hundes ($2234) wie an Prüfpunkt 20 des Originals.
+// Name of the dog ($2234) as at checkpoint 20 of the original.
 void check_dog_name(const E2eRun& run, evermore::span<const std::uint8_t> want) {
-    constexpr std::size_t kDogName = 0x2234, kBytes = 8;  // "The Dog" mit 0
+    constexpr std::size_t kDogName = 0x2234, kBytes = 8;  // "The Dog" with 0
     const SceneCarry* carry = run.name_carry();
     check(carry && carry->memory.size() > kDogName + kBytes &&
               std::equal(want.begin() + kDogName, want.begin() + kDogName + kBytes, carry->memory.begin() + kDogName),
-          "Name des Hundes ab $2234 wie im Original");
+          "name of the dog from $2234 as in the original");
 }
 
-// Bildtakt der Figurenschleife $0F38 beim Verlassen der Namenseingabe: Der Titel des Originals verliert Takte, der
-// Ablauf nicht (docs/plan.md); jeder Takt des Titels stellt den Bildtakt einen Schritt weiter ($8FAF7B, Zyklus über
-// $8F:B041). Im Ablauf steht er darum genau so viele Schritte weiter, wie er mehr Takte gerechnet hat ($0B19), und
-// sonst nirgends anders: mit dem Bildtakt des Originals läuft der ganze Vorspann aus dieser Übergabe Takt für Takt wie
-// der Mitschnitt. Der Versatz ändert die Schrittweiten ((Operand + $0F38) >> 2) und damit, wann Figuren ankommen; er
-// hängt im Original an der Spielereingabe (wann START kommt), darum gleicht ihn die Prüfnaht an (title_phase_seam).
-// Geprüft wird die Übergabe vor der Naht.
+// Frame counter of the figure loop $0F38 when leaving name entry: the title of the original loses ticks, the
+// flow does not (docs/plan.md); every tick of the title moves the frame counter one step on ($8FAF7B, cycle over
+// $8F:B041). In the flow it is therefore exactly as many steps ahead as it computed more ticks ($0B19), and
+// differs nowhere else: with the original's frame counter the whole intro runs from this handover tick for tick
+// like the recording. The offset changes the step sizes ((operand + $0F38) >> 2) and so when figures arrive; in
+// the original it depends on the player input (when START comes), so the test seam evens it out (title_phase_seam).
+// The handover before the seam is checked.
 void check_title_phase(const E2eRun& run, evermore::span<const std::uint8_t> want, Bytes rom) {
     const SceneCarry* carry = run.name_carry();
-    if (!carry || carry->memory.size() < script::kWramSize) return check(false, "Übergabe der Namenseingabe");
+    if (!carry || carry->memory.size() < script::kWramSize) return check(false, "handover of the name entry");
     const auto ticks = [](evermore::span<const std::uint8_t> m) { return peek_u32(m, script::kTick); };
     const std::uint32_t extra = ticks(carry->memory) - ticks(want);
     const MovementTables tables = read_movement_tables(rom);
     std::uint8_t phase = want[kWramFigurePhase];
     for (std::uint32_t i = 0; i < extra % 4; ++i) phase = next_phase(tables, phase);
     check(carry->memory[kWramFigurePhase] == phase,
-          evermore::format("Bildtakt $0F38 der Übergabe {} = Original {} um {} mehr gerechnete Takte des Titels weiter",
-                           carry->memory[kWramFigurePhase], want[kWramFigurePhase], extra));
+          evermore::format(
+              "frame counter $0F38 of the handover {} = original {} moved on by {} more computed title ticks",
+              carry->memory[kWramFigurePhase], want[kWramFigurePhase], extra));
 }
 
-// Was ein Prüfpunkt bedeutet: Pflicht (rot bei jeder Abweichung außer in kE2eOpen) oder nur Bericht.
+// What a checkpoint means: required (red on any difference except in kE2eOpen) or only a report.
 bool required(const Checkpoint& c, const E2eRun& run) {
     const int field_up_to = run.has_field_clock() ? kE2eFieldUpTo : kE2eFieldUpToWithoutClock;
     return c.number <= kE2eReachedUpTo || (c.number <= field_up_to && run.intro_handed_over());
@@ -178,33 +179,33 @@ bool jungle_required(const Checkpoint& c, const E2eRun& run) {
 void judge(const Checkpoint& c, const E2eRun& run, int target, const Result& r, const std::string& scene_name) {
     const bool same = r.bad_pixels == 0;
     const std::string label =
-        evermore::format("{:02}-{} (Bild {}{})", c.number, c.name, c.frame,
-                         target == c.frame ? std::string() : evermore::format(", im Takt eigenes Bild {}", target));
+        evermore::format("{:02}-{} (frame {}{})", c.number, c.name, c.frame,
+                         target == c.frame ? std::string() : evermore::format(", own frame in the tick {}", target));
     const std::string pixels =
-        same ? std::string("gleich")
-             : evermore::format("{} Pixel anders in x {}-{}, y {}-{}{}", r.bad_pixels, r.x0, r.x1, r.y0, r.y1,
+        same ? std::string("equal")
+             : evermore::format("{} pixels differ in x {}-{}, y {}-{}{}", r.bad_pixels, r.x0, r.x1, r.y0, r.y1,
                                 r.counted_pixels == r.bad_pixels ? std::string()
-                                                                 : evermore::format(" (gezählt {})", r.counted_pixels));
+                                                                 : evermore::format(" (counted {})", r.counted_pixels));
     const std::string text =
         label + " in " + scene_name + ": " + pixels + (r.memory.text.empty() ? "" : ";" + r.memory.text);
     const bool passes = r.counted_pixels == 0 && !r.memory.counted;
     const bool jungle = jungle_required(c, run);
-    if (jungle && !open_entry(c.number)) return check(passes, text + (passes ? ", Pflicht" : ""));
+    if (jungle && !open_entry(c.number)) return check(passes, text + (passes ? ", required" : ""));
     if (!jungle && !required(c, run)) {
         if (!passes) std::printf("     nicht Pflicht: %s\n", text.c_str());
-        if (fight_picture_required(c, run)) check(r.counted_pixels == 0, label + ": Bild pixelgleich, Pflicht");
+        if (fight_picture_required(c, run)) check(r.counted_pixels == 0, label + ": picture pixel-equal, required");
         if (fight_picture_required(c, run) && c.number >= kE2eFlightFrom && c.number <= kE2eFlightTo)
-            check(!r.memory.counted, label + ": Register, VRAM, CGRAM und OAM gleich, Pflicht");
+            check(!r.memory.counted, label + ": registers, VRAM, CGRAM and OAM equal, required");
         if (fight_picture_required(c, run) && c.number <= kE2eHudRowsUpTo)
             check(r.hud_bytes == 0,
-                  evermore::format("{}: HP- und Ladezeile byte-gleich ({} anders)", label, r.hud_bytes));
+                  evermore::format("{}: HP and charge row byte-equal ({} differ)", label, r.hud_bytes));
         return;
     }
     if (c.number >= kE2ePixelsFrom && c.number <= kE2ePixelsTo)
-        check(r.counted_pixels == 0, label + ": Bild pixelgleich, Pflicht");
+        check(r.counted_pixels == 0, label + ": picture pixel-equal, required");
     if (const OpenCheckpoints* o = open_entry(c.number)) {
         check(!passes,
-              text + (passes ? " (jetzt gleich: aus kE2eOpen nehmen)" : evermore::format(" (offen: {})", o->why)));
+              text + (passes ? " (equal now: take out of kE2eOpen)" : evermore::format(" (open: {})", o->why)));
         return;
     }
     check(passes, text);
@@ -214,15 +215,15 @@ struct Tally {
     int exact = 0, reached = 0;
 };
 
-// Die Lenkung ohne Steuerblock liest Kartensätze in Bank $7F (trail.cpp, follow_trail): dort steht, was der Lader des
-// Originals hinlegt.
+// The steering without control block reads map records in bank $7F (trail.cpp, follow_trail): what the loader of
+// the original puts there is there.
 void check_map_records(const Checkpoint& c, const Scene& s) {
-    constexpr std::size_t kFrom = 0x13C11, kTo = 0x13C1F;  // $7F:3C11 bis $7F:3C1E
+    constexpr std::size_t kFrom = 0x13C11, kTo = 0x13C1F;  // $7F:3C11 to $7F:3C1E
     std::vector<std::uint8_t> want;
     const evermore::span<const std::uint8_t> got = scene_memory(s);
     check(evermore::test::read_file(c.dir / "wram.bin", want) && want.size() >= kTo && got.size() >= kTo &&
               std::equal(want.begin() + kFrom, want.begin() + kTo, got.begin() + kFrom),
-          c.name + ": Kartensätze ab $7F:3C11 wie im Original");
+          c.name + ": map records from $7F:3C11 as in the original");
 }
 
 void visit(E2eRun& run, const E2eData& d, const Checkpoint& c, const std::filesystem::path& out_dir, Tally& tally) {
@@ -232,7 +233,7 @@ void visit(E2eRun& run, const E2eData& d, const Checkpoint& c, const std::filesy
     if (!reached || s.frame() != target) {
         std::printf("     %02d-%s: nicht erreicht, Ablauf steht in %s bei Bild %d\n", c.number, c.name.c_str(),
                     s.name(), s.frame());
-        check(!required(c, run) && !fight_picture_required(c, run) && !jungle_required(c, run), c.name + ": erreicht");
+        check(!required(c, run) && !fight_picture_required(c, run) && !jungle_required(c, run), c.name + ": reached");
         return;
     }
     ++tally.reached;
@@ -246,23 +247,24 @@ void visit(E2eRun& run, const E2eData& d, const Checkpoint& c, const std::filesy
     if (c.number == kE2eMapRecordsAt && jungle_required(c, run)) check_map_records(c, s);
 }
 
-// Karte 70 Takt für Takt (nur mit dem Mitschnitt der Durchläufe).
+// Map 70 tick for tick (only with the recording of the passes).
 void check_field_clock(const E2eRun& run) {
     check(run.field_ticks() > 0 && run.field_bad() == 0,
-          evermore::format("Karte 70 Takt für Takt: Figur und Kamera in {} von {} Durchläufen wie trace.csv{}",
+          evermore::format("map 70 tick for tick: figure and camera in {} of {} passes as in trace.csv{}",
                            run.field_ticks() - run.field_bad(), run.field_ticks(),
-                           run.field_bad() ? "; zuerst " + run.field_first() : ""));
+                           run.field_bad() ? "; first " + run.field_first() : ""));
     check(run.trigger_frame() == kE2eContainerFrame && run.trigger_script() == kE2eContainerScript,
-          evermore::format("Knopfauslöser des Behälters in Bild {} mit Skript ${:04X} erkannt (Orakel: {}, ${:04X})",
-                           run.trigger_frame(), run.trigger_script(), kE2eContainerFrame, kE2eContainerScript));
+          evermore::format(
+              "button trigger of the container detected in frame {} with script ${:04X} (oracle: {}, ${:04X})",
+              run.trigger_frame(), run.trigger_script(), kE2eContainerFrame, kE2eContainerScript));
 }
 
-// Dschungel Takt für Takt.
+// Jungle tick for tick.
 void check_jungle_clock(const E2eRun& run, const evermore::test::JungleCheck& jungle, bool complete) {
     if (!jungle.loaded()) return;
     const int same = jungle.passes() - jungle.bad();
-    const std::string text = evermore::format("Dschungel Takt für Takt: {} von {} Durchläufen wie passes.txt{}", same,
-                                              jungle.passes(), jungle.bad() ? "; zuerst " + jungle.first() : "");
+    const std::string text = evermore::format("jungle tick for tick: {} of {} passes as in passes.txt{}", same,
+                                              jungle.passes(), jungle.bad() ? "; first " + jungle.first() : "");
     if (!complete) skip("Dschungel je Durchlauf nicht Pflicht: Prüfpunkte oder field/trace-s11 bis 133 fehlen");
     if (!complete || !run.has_fight() || !run.has_jungle() || !run.intro_handed_over()) {
         std::printf("     nicht Pflicht: %s\n", text.c_str());
@@ -270,27 +272,27 @@ void check_jungle_clock(const E2eRun& run, const evermore::test::JungleCheck& ju
     }
     check(jungle.passes() == kE2eJunglePasses && jungle.bad() == 0, text);
     check(jungle.ref_passes() == kE2eJungleRefPasses && jungle.ref_bad() == 0,
-          evermore::format("Halter des Jungen (+$3E) in {} von {} Durchläufen wie frames.bin{}",
+          evermore::format("holder of the boy (+$3E) in {} of {} passes as in frames.bin{}",
                            jungle.ref_passes() - jungle.ref_bad(), jungle.ref_passes(),
-                           jungle.ref_bad() ? "; zuerst " + jungle.ref_first() : ""));
+                           jungle.ref_bad() ? "; first " + jungle.ref_first() : ""));
     check(jungle.shot_passes() == kE2eJungleShotPasses && jungle.shot_bad() == 0,
-          evermore::format("Geworfener Stock ($90DEBF): Effektliste in {} von {} Durchläufen wie frames.bin{}",
+          evermore::format("thrown stick ($90DEBF): effect list in {} of {} passes as in frames.bin{}",
                            jungle.shot_passes() - jungle.shot_bad(), jungle.shot_passes(),
-                           jungle.shot_bad() ? "; zuerst " + jungle.shot_first() : ""));
+                           jungle.shot_bad() ? "; first " + jungle.shot_first() : ""));
     check(jungle.block_passes() == kE2eJungleRefPasses && jungle.block_bad() == 0,
-          evermore::format("Ganze Figurenblöcke der Kette in {} Durchläufen wie frames.bin, {} Felder anders{}",
+          evermore::format("whole figure blocks of the chain in {} passes as in frames.bin, {} fields differ{}",
                            jungle.block_passes(), jungle.block_bad(), jungle.block_report()));
-    check(jungle.timer_passes() == kE2eJungleTimerPasses && jungle.timer_bad() == 0,
-          evermore::format("Zeitgeber $0E9A in {} Durchläufen ab der Prüfnaht verglichen, {} anders{}",
-                           jungle.timer_passes(), jungle.timer_bad(),
-                           jungle.timer_bad() ? "; zuerst " + jungle.timer_first() : ""));
+    check(
+        jungle.timer_passes() == kE2eJungleTimerPasses && jungle.timer_bad() == 0,
+        evermore::format("timer $0E9A compared in {} passes from the test seam on, {} differ{}", jungle.timer_passes(),
+                         jungle.timer_bad(), jungle.timer_bad() ? "; first " + jungle.timer_first() : ""));
 }
 
 }  // namespace
 
-// Der Ausgang des Dschungels und die Karte der Raptoren (129 bis 133) für sich: Einstieg aus dem Abzug von Prüfpunkt
-// 128 (der Junge unter dem Ausgang), dann Takt für Takt mit Tasten, Zufall und Wegsuche des Mitschnitts. So prüft er
-// den Weg auf Karte 92 auch ohne den Lauf davor.
+// The exit of the jungle and the map of the raptors (129 to 133) on their own: entry from the dump of checkpoint
+// 128 (the boy below the exit), then tick for tick with buttons, random numbers and path search of the recording. So
+// it checks the way on map 92 without the run before it too.
 EVERMORE_TEST_DATA(e2e_jungle_exit_matches_oracle) {
     static constexpr int kEntry = 128;
     E2eData d;
@@ -306,7 +308,7 @@ EVERMORE_TEST_DATA(e2e_jungle_exit_matches_oracle) {
     const GameData data(std::move(d.rom), Sram{});
     const int map = wram[script::kMap];
     auto stage = std::make_unique<FieldStage>(data, *data.room(map), entry->frame, wram, base);
-    if (!stage->actors()) return check(false, "Prüfpunkt 128 ist eine spielbare Karte");
+    if (!stage->actors()) return check(false, "checkpoint 128 is a playable map");
     E2eRun run(data, d.trace, d.fight, d.first_fight, std::move(stage));
     run.jungle = &d.jungle;
     if (!run.has_jungle()) return skip("fight/jungle-s11 fehlt (docs/slice.md)");
@@ -316,22 +318,22 @@ EVERMORE_TEST_DATA(e2e_jungle_exit_matches_oracle) {
     int compared = 0;
     for (auto c = entry + 1; c != d.cps.end() && c->number <= kE2eJungleTo; ++c, ++compared) {
         int target = 0;
-        if (!run_to_checkpoint(run, d, *c, target)) return check(false, c->name + ": erreicht");
+        if (!run_to_checkpoint(run, d, *c, target)) return check(false, c->name + ": reached");
         const Result r = compare(run.picture(), *c, out_dir);
         check(r.counted_pixels == 0 && !r.memory.counted,
-              evermore::format("{:02}-{} ab Prüfpunkt 128: {} Pixel anders;{}", c->number, c->name, r.counted_pixels,
-                               r.memory.text));
+              evermore::format("{:02}-{} from checkpoint 128: {} pixels differ;{}", c->number, c->name,
+                               r.counted_pixels, r.memory.text));
     }
-    check(compared == kE2eJungleTo - kEntry, evermore::format("{} Prüfpunkte nach 128 verglichen", compared));
-    check(run.halt().empty(), "keine Skript-VM hält an: " + run.halt());
+    check(compared == kE2eJungleTo - kEntry, evermore::format("{} checkpoints after 128 compared", compared));
+    check(run.halt().empty(), "no script VM halts: " + run.halt());
     check(d.jungle.passes() == kE2eExitPasses && d.jungle.bad() == 0,
-          evermore::format("{} Durchläufe (verlangt {}), davon {} anders; zuerst {}", d.jungle.passes(), kE2eExitPasses,
+          evermore::format("{} passes (required {}), of these {} differ; first {}", d.jungle.passes(), kE2eExitPasses,
                            d.jungle.bad(), d.jungle.first()));
 }
 
 namespace {
 
-// Der Namenspuffer des Hundes ($7E:2234) wie im Original, bis zum Ende des Namens.
+// The dog's name buffer ($7E:2234) as in the original, up to the end of the name.
 void check_name(const E2eRun& run, const Checkpoint& c) {
     constexpr std::size_t kDogName = 0x2234;
     std::vector<std::uint8_t> want;
@@ -341,11 +343,11 @@ void check_name(const E2eRun& run, const Checkpoint& c) {
     const auto length = static_cast<std::size_t>(std::find(name.begin(), name.end(), 0) - name.begin());
     check(length > 0 &&
               std::equal(name.begin(), name.begin() + static_cast<std::ptrdiff_t>(length) + 1, got.begin() + kDogName),
-          evermore::format("{}: der Hund heißt wie im Original ({} Zeichen)", c.name, length));
+          evermore::format("{}: the dog is named as in the original ({} characters)", c.name, length));
 }
 
-// Weiter im Dorf (Karte 81): die Frage zum Speichern, das Speichermenü und der geschriebene Platz, Eingaben und
-// Durchläufe aus fight/village.
+// On in the village (map 81): the question about saving, the save menu and the written slot, inputs and
+// passes from fight/village.
 void village_and_save(E2eRun& run, E2eData& d, const GameData& data, const std::string& rom_dir,
                       const std::filesystem::path& out_dir) {
     constexpr int kSlack = 600, kLastAsked = 152, kSavedAt = 142, kBack = 143, kNamed = 147;
@@ -357,49 +359,49 @@ void village_and_save(E2eRun& run, E2eData& d, const GameData& data, const std::
         "passes.txt");
     if (asked.empty() || d.field_clock.empty() || !read_trace(village / "oracle" / "trace.csv", d.trace))
         return skip("fight/village oder field/trace-village fehlt (docs/slice.md)");
-    // Die Dorfbewohner laufen auf gesuchten Wegen: ohne die Runden der Leerlaufschleife stimmen sie ab 144 nicht.
+    // The villagers walk on searched paths: without the rounds of the idle loop they do not match from 144 on.
     d.jungle.load_search(village / "search.txt");
     for (const Checkpoint& c : asked) {
         if (c.number > kLastAsked) break;
         const bool reached = run.run_to_field(c.frame, c.frame + kSlack);
         std::printf("     %s: Bild %d, Original %d\n", c.name.c_str(), run.scene().frame(), c.frame);
         if (!reached) {
-            check(false, c.name + ": erreicht; " + run.halt());
+            check(false, c.name + ": reached; " + run.halt());
             break;
         }
         const Result r = compare(run.picture(), c, out_dir);
-        // Zurück auf der Karte nur die Steuerung. Offen: der Hund steht anders (für Karte 81 gibt es keinen
-        // Zufallsmitschnitt), und das Original hat danach Farben in vier Sprite-Zeilen, die hier niemand benutzt.
+        // Back on the map only the controls. Open: the dog stands differently (there is no random recording for
+        // map 81), and the original then has colours in four sprite rows that nobody uses here.
         if (c.number == kBack) {
             const auto m = evermore::test::scene_memory(run.scene());
-            check(!m.empty() && m[0x2F28] == 0 && m[0x2F29] == 0, "nach dem Speichern steuert der Spieler wieder");
+            check(!m.empty() && m[0x2F28] == 0 && m[0x2F29] == 0, "after saving the player has control again");
             continue;
         }
         check(r.counted_pixels == 0,
-              evermore::format("{:02}-{}: {} Pixel anders;{}", c.number, c.name, r.counted_pixels, r.memory.text));
-        if (c.number == kNamed) check_name(run, c);  // ab hier steht der Name des Hundes in keinem Bild mehr
+              evermore::format("{:02}-{}: {} pixels differ;{}", c.number, c.name, r.counted_pixels, r.memory.text));
+        if (c.number == kNamed) check_name(run, c);  // from here on the dog's name is in no picture any more
         if (c.number != kSavedAt) continue;
-        // Klangoption, letzter Platz und Platz 1 samt Prüfsumme wie die SRAM des Originals.
+        // Sound option, last slot and slot 1 with checksum as in the SRAM of the original.
         std::vector<std::uint8_t> want;
         const std::size_t end = kSlotOffset[1];
         if (!evermore::test::read_file(c.dir / "sram.bin", want) || want.size() < end) continue;
         Sram start;
-        start.set_sound_option(1);  // der Start setzt Stereo, wenn kein Platz gültig ist ($808B87)
-        check(data.sram().bytes == start.bytes, "der Stand beim Start bleibt, wie er war");
+        start.set_sound_option(1);  // the start sets stereo if no slot is valid ($808B87)
+        check(data.sram().bytes == start.bytes, "the state at the start stays as it was");
         const auto& got = data.card().bytes;
         std::size_t bad = 0, first = 0;
         for (std::size_t i = 1; i < end; ++i)
             if (got[i] != want[i] && bad++ == 0) first = i;
-        check(bad == 0, evermore::format("Spielstand wie die SRAM des Originals: {} Byte anders, zuerst bei ${:03X}",
-                                         bad, first));
+        check(bad == 0,
+              evermore::format("save as the SRAM of the original: {} bytes differ, first at ${:03X}", bad, first));
     }
-    check(run.halt().empty(), "keine Skript-VM hält an: " + run.halt());
+    check(run.halt().empty(), "no script VM halts: " + run.halt());
 }
 
 }  // namespace
 
-// Der Hinterhalt der Raptoren bis zur Niederlage: Einstieg aus dem Abzug von Prüfpunkt 133, Tasten, Zufall, Wegsuche
-// und Durchläufe aus fight/ambush und field/trace-ambush (docs/slice.md, "Der Hinterhalt").
+// The ambush of the raptors up to the defeat: entry from the dump of checkpoint 133, buttons, random numbers, path
+// search and passes from fight/ambush and field/trace-ambush (docs/slice.md, "Der Hinterhalt").
 EVERMORE_TEST_DATA(e2e_ambush_matches_oracle) {
     static constexpr int kEntry = 133, kSlack = 600, kLoading = 137, kPasses = 13082;
     E2eData d;
@@ -432,22 +434,22 @@ EVERMORE_TEST_DATA(e2e_ambush_matches_oracle) {
     const auto out_dir = evermore::test::dump_dir(rom_dir, "EVERMORE_E2E_OUT", "e2e") / "ambush";
     std::filesystem::create_directories(out_dir);
     for (const Checkpoint& c : fight) {
-        // Verglichen wird je Durchlauf: ein Skriptbefehl, der ein Bild wartet, darf das Bild hinter dem Original
-        // liegen.
+        // Compared per pass: a script command that waits one frame may lie one frame behind the original's
+        // picture.
         const bool reached = run.run_to_field(c.frame, c.frame + kSlack);
         std::printf("     %s: Bild %d, Original %d\n", c.name.c_str(), run.scene().frame(), c.frame);
         if (!reached) {
-            check(false, c.name + ": erreicht; " + run.halt());
+            check(false, c.name + ": reached; " + run.halt());
             break;
         }
         const Result r = compare(run.picture(), c, out_dir);
-        // Der letzte liegt mitten im Laden der Karte 81 (schwarzes Bild): Register und CGRAM sind dort im Umbau.
+        // The last one is in the middle of loading map 81 (black picture): registers and CGRAM are being rebuilt there.
         check(r.counted_pixels == 0 && (!r.memory.counted || c.number == kLoading),
-              evermore::format("{:02}-{}: {} Pixel anders;{}", c.number, c.name, r.counted_pixels, r.memory.text));
+              evermore::format("{:02}-{}: {} pixels differ;{}", c.number, c.name, r.counted_pixels, r.memory.text));
     }
-    check(run.halt().empty(), "keine Skript-VM hält an: " + run.halt());
+    check(run.halt().empty(), "no script VM halts: " + run.halt());
     check(d.jungle.passes() == kPasses && d.jungle.bad() == 0,
-          evermore::format("{} Durchläufe (verlangt {}), davon {} anders; zuerst {}", d.jungle.passes(), kPasses,
+          evermore::format("{} passes (required {}), of these {} differ; first {}", d.jungle.passes(), kPasses,
                            d.jungle.bad(), d.jungle.first()));
     check(d.jungle.block_passes() > 0 && d.jungle.warning_bad() == 0,
           evermore::format("low HP warning ($6E, $70) in {} passes as in frames.bin, {} differ{}",
@@ -463,15 +465,15 @@ EVERMORE_TEST_DATA(e2e_flow_matches_oracle) {
     const GameData data(std::move(d.rom), Sram{});
     E2eRun run(data, d.trace, d.fight, d.first_fight, title_phase_seam(d.name_wram));
     run.jungle = &d.jungle;
-    // EVERMORE_E2E_OUT: eigener Ordner, wenn mehrere Arbeitsbäume gleichzeitig gegen dieselben Abzüge laufen.
+    // EVERMORE_E2E_OUT: own folder when several work trees run against the same dumps at the same time.
     const auto out_dir = evermore::test::dump_dir(rom_dir, "EVERMORE_E2E_OUT", "e2e");
     Tally tally;
     for (const Checkpoint& c : d.cps) visit(run, d, c, out_dir, tally);
     run.report();
-    check(run.halt().empty(), "keine Skript-VM hält an: " + run.halt());
+    check(run.halt().empty(), "no script VM halts: " + run.halt());
     check_title_phase(run, d.name_wram, data.rom());
     check_dog_name(run, d.name_wram);
-    check(run.intro_handed_over(), "Karte 70 bekommt die Übergabe des Vorspanns (Karte, Figuren, Textanzeige)");
+    check(run.intro_handed_over(), "map 70 gets the handover of the intro (map, figures, text display)");
     if (d.cps.back().number < kE2eJungleTo)
         skip(evermore::format("Prüfpunkte {} bis {} fehlen (secret-of-evermore-re soe.slice, docs/slice.md)",
                               d.cps.back().number + 1, kE2eJungleTo));

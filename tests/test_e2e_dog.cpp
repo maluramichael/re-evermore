@@ -1,6 +1,6 @@
-// Seite des Hundes im Ringmenü: R auf der Seite des Jungen (Prüfpunkt 80) blendet aus, zeigt "The Dog's Stats" und
-// blendet ein; R noch einmal führt zurück (ring-dog, docs/slice.md, "Ringmenü"). Der Lauf bis Prüfpunkt 80 ist der
-// des ganzen Ablaufs, die Tasten danach kommen aus dem Mitschnitt.
+// The dog's page in the ring menu: R on the boy's page (checkpoint 80) fades out, shows "The Dog's Stats" and
+// fades in; R once more leads back (ring-dog, docs/slice.md, "Ringmenü"). The run up to checkpoint 80 is that
+// of the whole flow, the buttons after it come from the recording.
 #include <algorithm>
 #include <cstdio>
 #include <filesystem>
@@ -27,24 +27,24 @@ using evermore::test::skip;
 using evermore::test::Trace;
 
 namespace {
-constexpr int kBoyPage = 80;  // Prüfpunkt "ring-seite-player-status": hier beginnt jeder Mitschnitt
+constexpr int kBoyPage = 80;  // checkpoint "ring-seite-player-status": every recording starts here
 
-// Ein Mitschnitt ab Prüfpunkt 80 (Ordner folder unter .local): der Ablauf läuft bis dahin ganz, die Tasten danach
-// kommen aus dem Mitschnitt, verglichen wird je Prüfpunkt, außer den Nummern in only_shown (liegen in der Zeit, die das
-// Original beim Aufbau im Schwarzen rechnet, docs/plan.md).
+// A recording from checkpoint 80 on (folder `folder` below .local): the flow runs fully up to there, the buttons
+// after it come from the recording, compared per checkpoint, except the numbers in only_shown (they lie in the time
+// the original computes in black while building up, docs/plan.md).
 struct Recording {
     const char* folder;
     std::vector<int> only_shown;
     int blink_period = 0;
-    std::filesystem::path out_dir;  // Bilder und Abzüge der Läufe, setzt check_ring_recording
+    std::filesystem::path out_dir;  // pictures and dumps of the runs, set by check_ring_recording
 };
 
-// Ein Prüfpunkt nach 80: am Bild des Mitschnitts vergleichen, wenn er nicht nur gezeigt wird.
+// A checkpoint after 80: compare at the picture of the recording if it is not only shown.
 void compare_after_boy_page(E2eRun& run, const Recording& rec, const Checkpoint& c, int target) {
     run.run_to(target);
     evermore::test::Result r = compare(run.picture(), c, rec.out_dir);
-    // Eine blinkende Figur zählt von der Öffnung der Seite an, davor liegt Zeit im Schwarzen, die die Engine nicht
-    // nachbaut: gesucht wird das Bild mit der Phase des Originals innerhalb einer Periode.
+    // A blinking figure counts from the opening of the page, before it lies time in black that the engine does not
+    // rebuild: the frame with the phase of the original is searched within one period.
     for (int k = 1; k < rec.blink_period && r.counted_pixels != 0; ++k) {
         run.run_to(target + k);
         r = compare(run.picture(), c, rec.out_dir);
@@ -53,7 +53,7 @@ void compare_after_boy_page(E2eRun& run, const Recording& rec, const Checkpoint&
                 run.scene().name());
     if (std::find(rec.only_shown.begin(), rec.only_shown.end(), c.number) != rec.only_shown.end()) return;
     check(r.counted_pixels == 0,
-          evermore::format("{:02}-{}: {} Pixel anders;{}", c.number, c.name, r.counted_pixels, r.memory.text));
+          evermore::format("{:02}-{}: {} pixels differ;{}", c.number, c.name, r.counted_pixels, r.memory.text));
 }
 
 void check_ring_recording(const std::string& rom_dir, Recording rec) {
@@ -64,7 +64,8 @@ void check_ring_recording(const std::string& rom_dir, Recording rec) {
     Trace later;
     if (cps.empty() || !read_trace(base / "oracle" / "trace.csv", later))
         return skip(std::string(rec.folder) + " fehlt (docs/slice.md)");
-    // Die Tasten nach Prüfpunkt 80 kommen aus dem Mitschnitt, nicht aus dem Lauf des ganzen Slice (der drückt dort Y).
+    // The buttons after checkpoint 80 come from the recording, not from the run of the whole slice (that presses Y
+    // there).
     d.trace.held.erase(d.trace.held.upper_bound(cps.front().frame), d.trace.held.end());
     for (const auto& [frame, pad] : later.held) d.trace.held[frame] = pad;
     const game::GameData data(std::move(d.rom), Sram{});
@@ -75,9 +76,9 @@ void check_ring_recording(const std::string& rom_dir, Recording rec) {
     for (const Checkpoint& c : d.cps) {
         if (c.number > kBoyPage) break;
         int target = 0;
-        if (!run_to_checkpoint(run, d, c, target)) return check(false, c.name + ": erreicht");
+        if (!run_to_checkpoint(run, d, c, target)) return check(false, c.name + ": reached");
     }
-    // Danach dieselbe Zuordnung wie für die Tasten: Bild des Mitschnitts zu Bild der Engine (menu_frame_at).
+    // Then the same mapping as for the buttons: frame of the recording to frame of the engine (menu_frame_at).
     for (const Checkpoint& c : cps)
         if (c.number > kBoyPage) compare_after_boy_page(run, rec, c, run.menu_frame_at(c.frame));
 }
@@ -91,8 +92,8 @@ EVERMORE_TEST_DATA(e2e_ring_action_page_matches_oracle) {
     check_ring_recording(rom_dir, {"ring-action", {81}, 16});
 }
 
-// Control Prefs: Select schaltet von Stereo auf Mono und zurück (ring-stereo, $8D9E64).
+// Control Prefs: Select switches from stereo to mono and back (ring-stereo, $8D9E64).
 EVERMORE_TEST_DATA(e2e_ring_stereo_page_matches_oracle) {
-    // 81 liegt in der Zeit, die das Original im Schwarzen rechnet, und wird nur gezeigt.
+    // 81 lies in the time the original computes in black, and is only shown.
     check_ring_recording(rom_dir, {"ring-stereo", {81}});
 }
