@@ -17,6 +17,9 @@ STARTS = {
     r"tests/test_setup\.cpp$": ("setup/setup.cpp", "app/main.cpp", "launcher/main.cpp"),
 }
 SMOKE = ()  # every case without the ROM runs anyway, in one process
+# Cases that share a file beside the test program run one after another: the setup cases all install into
+# "setup-test Größe" (tests/test_setup.cpp), which each of them empties first.
+SERIAL = (r"^setup_(rejects_|round_trip|takes_rom)",)
 
 # The normal build of the project, so --run finds what the work before it has built. The tests start the programs
 # beside them: .local/bin, where tools/build.py copies all four.

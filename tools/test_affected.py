@@ -6,7 +6,10 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import threading
+import time
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 ENGINE = Path(__file__).resolve().parent / "affected.py"
@@ -234,6 +237,27 @@ class Budget(Repo):
         self.assertEqual(chosen[0], "quick")
         self.assertEqual(len(chosen) + len(left), 100)
         self.assertLess(len(chosen), 10)
+
+    def test_cases_that_share_a_file_run_one_after_another(self):
+        project = self.engine.project
+        self.addCleanup(setattr, project, "SERIAL", getattr(project, "SERIAL", ()))
+        project.SERIAL = (r"^setup_",)
+        lock, running, most = threading.Lock(), [], []
+
+        def one(case):
+            with lock:
+                running.append(case)
+                most.append(sum(c.startswith("setup_") for c in running))
+            time.sleep(0.05)
+            with lock:
+                running.remove(case)
+            return case
+
+        cases = ["setup_a", "setup_b", "other_a", "setup_c", "other_b"]
+        with ThreadPoolExecutor(self.engine.JOBS) as pool:
+            done = list(self.engine.chained(pool, one, cases))
+        self.assertEqual(done, ["setup_a", "setup_b", "setup_c", "other_a", "other_b"])
+        self.assertEqual(max(most), 1)
 
     def test_a_green_state_counts_before_and_after_its_commit(self):
         self.write("src/new.cpp", "int fresh() { return 1; }\n")

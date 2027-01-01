@@ -415,7 +415,7 @@ def make_record(game: str, log: Path) -> bool:
 
     last = nearest_record()
     with ThreadPoolExecutor(JOBS) as pool:
-        for case, code, files, seconds_taken in pool.map(one, longest_first(names, last.seconds if last else {})):
+        for case, code, files, seconds_taken in chained(pool, one, longest_first(names, last.seconds if last else {})):
             cases[case] = sorted(files)
             times[case] = round(seconds_taken, 1)
             if code != 0:
@@ -619,6 +619,16 @@ def longest_first(cases: list[str], seconds: dict[str, float]) -> list[str]:
     return sorted(cases, key=lambda c: -seconds.get(c, 1e9))
 
 
+def chained(pool: ThreadPoolExecutor, one, cases: list[str]):
+    """pool.map(one, cases), but the cases of one pattern of SERIAL (they share a file beside the test program) run one
+    after another, in the place of the first of them. Gives the results in that order."""
+    chains: dict[str, list[str]] = {}
+    for case in cases:
+        chains.setdefault(next((p for p in setting("SERIAL", ()) if re.search(p, case)), case), []).append(case)
+    for results in pool.map(lambda chain: [one(case) for case in chain], chains.values()):
+        yield from results
+
+
 def within(cases: list[str], seconds: dict[str, float], budget: float) -> tuple[list[str], list[str]]:
     """(the cheapest cases that JOBS processes finish in `budget` seconds by the times of the record, the others)."""
     left, chosen = budget * JOBS, []
@@ -669,7 +679,7 @@ def run(cases: list[str] | None, log: Path, budget: float = 0) -> tuple[bool, li
         return (case, *run_program([game if case in need_data else str(empty_game()), f"={case}"], seconds))
 
     with ThreadPoolExecutor(JOBS) as pool:
-        for case, code, text in pool.map(one, longest_first(chosen, seconds_of)):
+        for case, code, text in chained(pool, one, longest_first(chosen, seconds_of)):
             with log.open("a", encoding="utf-8") as out:
                 out.write(f"\n==== {case}: exit {code}\n{text}")
             if code != 0:
