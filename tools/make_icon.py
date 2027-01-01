@@ -40,22 +40,24 @@ def colour(text: str) -> tuple[int, int, int]:
 
 
 def installed(family: str) -> str:
-    """The file of the bold face as Windows registered it, "" elsewhere: georgiab.ttf is not to be guessed."""
+    """The file as Windows registered it, the bold face first, "" elsewhere: georgiab.ttf is not to be guessed."""
     if sys.platform != "win32":
         return ""
     import winreg
     for root in (winreg.HKEY_LOCAL_MACHINE, winreg.HKEY_CURRENT_USER):
-        try:
-            with winreg.OpenKey(root, r"SOFTWARE\Microsoft\Windows NT\CurrentVersion\Fonts") as key:
-                return winreg.QueryValueEx(key, f"{family} Bold (TrueType)")[0]
-        except OSError:
-            pass
+        for face in (f"{family} Bold", family):  # Impact has no bold face
+            try:
+                with winreg.OpenKey(root, r"SOFTWARE\Microsoft\Windows NT\CurrentVersion\Fonts") as key:
+                    return winreg.QueryValueEx(key, f"{face} (TrueType)")[0]
+            except OSError:
+                pass
     return ""
 
 
 def font(family: str) -> ImageFont.FreeTypeFont:
     compact = family.replace(" ", "_")
-    for name in (family, installed(family), f"{family} Bold.ttf", f"{compact}_Bold.ttf", f"{family}.ttf"):
+    # The family itself comes after the bold files: macOS finds "Arial" as Arial.ttf, the regular face.
+    for name in (installed(family), f"{family} Bold.ttf", f"{compact}_Bold.ttf", family, f"{family}.ttf"):
         if not name:
             continue
         try:
