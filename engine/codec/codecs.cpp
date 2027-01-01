@@ -7,15 +7,15 @@
 namespace evermore {
 namespace {
 
-// Fehlertext mit Dateioffset des Blocks, z. B. "LZSS block expected (opcode 3) at offset 0x1C2F40".
+// Error text with file offset of the block, for example "LZSS block expected (opcode 3) at offset 0x1C2F40".
 std::runtime_error block_error(const char* what, std::size_t offset) {
     char text[32];
     std::snprintf(text, sizeof(text), " at offset 0x%06zX", offset);
     return std::runtime_error(what + std::string(text));
 }
 
-// Zustand des Rastercodecs ($8C9EFA), Nachbau von soe/mapbake.py::_Op7: das WRAM-Fenster in Bank $7F als Bytefeld,
-// Register wie im Original. In Klammern die Namen aus dem Python-Port (Direktseite des Originals).
+// State of the grid codec ($8C9EFA), rebuild of soe/mapbake.py::_Op7: the WRAM window in bank $7F as byte field,
+// registers as in the original. In brackets the names from the Python port (direct page of the original).
 class GridDecoder {
 public:
     GridDecoder(Bytes rom, std::size_t src, int width, int height, unsigned fc4)
@@ -29,7 +29,7 @@ public:
           stamp_count_(fc4),
           above_(base_),
           left_(base_) {
-        // Vorbelegung: jeder Eintrag zeigt auf sich selbst (fac = faa << 3 wie im Python-Port).
+        // Preset: every entry points to itself (fac = faa << 3 as in the Python port).
         unsigned x = base_;
         for (unsigned k = 0; k < ((base_ << 3) >> 3) + 1; ++k) {
             for (unsigned o : {0u, 2u, 4u, 6u}) write(x + o, x & 0xFFFF);
@@ -62,7 +62,7 @@ private:
         mem_[(a + 1) & 0x1FFFF] = static_cast<std::uint8_t>(v >> 8);
     }
 
-    // Die nächsten n Bits des Stroms (MSB zuerst), ohne weiterzurücken.
+    // The next n bits of the stream (MSB first), without advancing.
     unsigned peek(unsigned n) const {
         unsigned v = 0;
         for (unsigned k = 0; k < n; ++k) {
@@ -72,8 +72,8 @@ private:
         return v;
     }
 
-    // Ein Wort nach dem Präfix der nächsten fünf Bits: wie links, wie oben rechts, Verweise aus den Ketten, neuer
-    // Stempel oder ein Index in die bekannten Stempel.
+    // A word after the prefix of the next five bits: as left, as top right, references from the chains, new
+    // stamp or an index into the known stamps.
     unsigned next_word() {
         const unsigned top5 = peek(5);
         if (top5 < 4) {
@@ -109,7 +109,7 @@ private:
         return read(above_);
     }
 
-    // Ketten der Nachbarn nachführen (oben und links), dann eine Zelle weiter.
+    // Update the chains of the neighbours (top and left), then one cell further.
     void link(unsigned word) {
         unsigned a = word;
         if (pos_ >= row_bytes_) {
@@ -131,26 +131,26 @@ private:
     }
 
     Bytes rom_;
-    std::size_t src_;      // Opcode-Byte, für Fehlertexte
-    std::size_t bits_;     // Anfang des Bitstroms (p0)
-    std::size_t bit_ = 0;  // gelesene Bits (bi)
-    unsigned base_;        // Ende des Rasters im Fenster, Basis der Stempel (faa)
-    unsigned row_bytes_;   // Zeilenlänge in Byte (f48)
+    std::size_t src_;      // opcode byte, for error texts
+    std::size_t bits_;     // start of the bit stream (p0)
+    std::size_t bit_ = 0;  // bits read (bi)
+    unsigned base_;        // end of the grid in the window, base of the stamps (faa)
+    unsigned row_bytes_;   // row length in bytes (f48)
     std::vector<std::uint8_t> mem_;
-    unsigned next_stamp_;       // Adresse des nächsten neuen Stempels (C)
-    unsigned stamp_count_;      // Zahl der Stempel, Start $0FC4 (E)
-    unsigned index_limit_ = 1;  // nächste Zweierpotenz über stamp_count_ (T10)
-    unsigned index_bits_ = 0;   // Bits eines Stempelindex (T14)
-    unsigned above_;            // Kette der Zelle darüber (reg26)
-    unsigned left_;             // Kette der Zelle links, zuletzt geschriebenes Wort (reg12)
-    unsigned pos_ = 0;          // Byte-Lage der nächsten Zelle im Raster (Y)
+    unsigned next_stamp_;       // address of the next new stamp (C)
+    unsigned stamp_count_;      // number of stamps, start $0FC4 (E)
+    unsigned index_limit_ = 1;  // next power of two above stamp_count_ (T10)
+    unsigned index_bits_ = 0;   // bits of a stamp index (T14)
+    unsigned above_;            // chain of the cell above (reg26)
+    unsigned left_;             // chain of the cell to the left, word written last (reg12)
+    unsigned pos_ = 0;          // byte position of the next cell in the grid (Y)
 };
 
-constexpr std::size_t kTileBytes = 128;  // ein 16x16-Block: vier 4bpp-Kacheln
+constexpr std::size_t kTileBytes = 128;  // a 16x16 block: four 4bpp tiles
 
-// Unkomprimiert wie $8CCC73: Bit 6 = vorn ein Füllstück (Byte 1: Länge in Wörtern; mit Bit 7 ein Füllwort aus den
-// nächsten zwei Bytes, sonst Nullen), dann (info & 0x3F) + 1 Datenwörter, ohne Bit 6 (info & 0x7F) + 1 Datenwörter
-// ab Byte 1. Der Rest bis 64 Wörter ist das letzte Datenwort.
+// Uncompressed like $8CCC73: bit 6 = a filler piece in front (byte 1: length in words; with bit 7 a filler word from
+// the next two bytes, else zeros), then (info & 0x3F) + 1 data words, without bit 6 (info & 0x7F) + 1 data words
+// from byte 1. The rest up to 64 words is the last data word.
 std::vector<std::uint8_t> tile_raw(Bytes rom, std::size_t src, std::uint8_t info) {
     std::vector<std::uint8_t> out(kTileBytes, 0);
     std::size_t base = src, header = 0, lead = 0, words = (info & 0x7Fu) + 1u;
@@ -162,7 +162,7 @@ std::vector<std::uint8_t> tile_raw(Bytes rom, std::size_t src, std::uint8_t info
         if (b1 & 0x80) {
             lead = b1 & 0x3Fu;
             fill = read_u16(rom, src + 2);
-            base += 3;  // so rechnet der Spielcode die Datenquelle (Basis + 3, Kopf 3)
+            base += 3;  // this is how the game code computes the data source (base + 3, header 3)
             header = 3;
         } else {
             lead = b1;
@@ -187,8 +187,8 @@ std::vector<std::uint8_t> tile_raw(Bytes rom, std::size_t src, std::uint8_t info
     return out;
 }
 
-// Ein Wort nach Modus 0 bis 8 oder 13 bis 15 an out[op]: feste Bytes 0x00/0xFF, Bytes aus dem Hauptstrom (data rückt
-// weiter) und Bytes des Worts davor.
+// A word after mode 0 to 8 or 13 to 15 to out[op]: fixed bytes 0x00/0xFF, bytes from the main stream (data moves
+// on) and bytes of the word before.
 void tile_mode_word(unsigned mode, Bytes rom, std::size_t& data, std::vector<std::uint8_t>& out, std::size_t op) {
     auto prev = [&](std::size_t i) -> std::uint8_t { return i < 2 ? 0 : out[i - 2]; };
     std::uint8_t lo = 0, hi = 0;
@@ -216,9 +216,9 @@ void tile_mode_word(unsigned mode, Bytes rom, std::size_t& data, std::vector<std
     out[op + 1] = hi;
 }
 
-// Komprimiert (Bit 7): Hauptstrom ab src + (info & 0x7F) mit Anzeigebytes (je Bit ein Wort, 0 = zwei Bytes roh,
-// 1 = Modus aus dem Nibble-Strom ab src + 1); Modus 9 bis 12 wiederholen das Wort davor 1 bis 4 Mal (12: plus
-// ein weiteres Nibble).
+// Compressed (bit 7): main stream from src + (info & 0x7F) with indicator bytes (one word per bit, 0 = two bytes raw,
+// 1 = mode from the nibble stream from src + 1); modes 9 to 12 repeat the word before 1 to 4 times (12: plus
+// another nibble).
 std::vector<std::uint8_t> tile_packed(Bytes rom, std::size_t src, std::uint8_t info) {
     std::vector<std::uint8_t> out(kTileBytes, 0);
     std::size_t data = src + (info & 0x7F), cmd = src + 1, op = 0;
