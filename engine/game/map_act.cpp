@@ -4,6 +4,7 @@
 #include <array>
 #include <cstddef>
 
+#include "core/bytes.h"
 #include "scene/party.h"
 #include "script/memory.h"
 
@@ -31,6 +32,13 @@ constexpr std::array kOmnitopiaMaps = {0, 66, 67, 68, 69, 70, 71, 72, 73, 74, 84
 constexpr int kCavesMap = 53;
 constexpr std::size_t kCaveRoom = 0x234E;  // which cave of map 53 the camera stays in: 1 to 4 Prehistoria, 5 Antiqua
 
+// How the party walks in after a map change (script $93A050, which clears it): an exit script sets it, 4 is up.
+constexpr std::size_t kArrivalWalk = 0x238F;
+constexpr std::uint16_t kWalkUp = 4;
+// Hall of Ivor Tower: its start script puts a jump on the exit to map 110 ($9BC868), and without the walk the party
+// leaves again at once.
+constexpr int kIvorTowerHallMap = 111;
+
 template <std::size_t N>
 bool has(const std::array<int, N>& maps, int map) {
     return std::find(maps.begin(), maps.end(), map) != maps.end();
@@ -53,6 +61,7 @@ void enter_act(evermore::span<std::uint8_t> wram, int map) {
     request_dog(wram, act->dog);
     wram[script::kCurrency] = act->currency;
     if (map == kCavesMap) wram[kCaveRoom] = 1;
+    write_u16(wram, kArrivalWalk, map == kIvorTowerHallMap ? kWalkUp : std::uint16_t{0});
 }
 
 }  // namespace evermore::game
