@@ -99,6 +99,8 @@ public:
     // beforehand); otherwise false and an entry in the log, nothing scheduled. If the loading of a song is still in
     // progress, it begins only after its start: the game does not return from the loader beforehand.
     bool play_song(std::uint64_t mc, int song);
+    // Start the already requested positive song again using its resident data.
+    void restart_song(std::uint64_t mc, int song);
     // Estimated duration of the upload of song song in master cycles (kUploadMasterBase, kUploadMasterPerByte).
     std::uint64_t upload_master(int song) const;
 

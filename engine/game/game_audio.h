@@ -50,6 +50,7 @@ public:
     void reset(bool power_on) override;
     void command(const SoundCommand& c) override;
     void song(int song) override;
+    void restart_song(int song) override;
     void step(bool hushed) override;
 
     // The player's volumes in percent, 0 to 100, also while a song plays; reset() keeps them.

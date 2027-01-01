@@ -333,8 +333,11 @@ void Game::sync_song() {
     want_song(flow_->scene().song());
 }
 
-void Game::want_song(int want, bool reload) {
-    if (!reload && want == song_) return;
+void Game::want_song(int want, bool restart) {
+    if (want == song_) {
+        if (SoundSink* s = sink(); restart && s) s->restart_song(want);
+        return;
+    }
     song_ = want;
     if (SoundSink* s = sink()) s->song(want);
 }
@@ -357,7 +360,7 @@ void Game::sync_sounds(bool jumped) {
             // the sound and overwrites its own variables.
             if (c.song) want_song(c.song);
             s->command(c);
-            if (c.reload_song) want_song(c.reload_song, true);
+            if (c.start_song) want_song(c.start_song, true);
         };
     sounds_.sync(flow_->scene(), jumped, send);
 }

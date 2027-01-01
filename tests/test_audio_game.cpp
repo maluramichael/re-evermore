@@ -68,6 +68,10 @@ public:
         wanted = 0;
     }
     void command(const SoundCommand& c) override { ga_.command(c); }
+    void restart_song(int song) override {
+        ga_.restart_song(song);
+        ++restarts;
+    }
     void song(int s) override {
         ga_.song(s);
         if (s <= 0) return;
@@ -111,6 +115,7 @@ public:
     }
 
     int resets = 0;
+    int restarts = 0;
     int wanted = 0;          // Last song requested since the last jump.
     std::size_t pulled = 0;  // Stereo samples pulled.
     int lost = 0;            // Steps where the samples received did not match those delivered exactly.
@@ -207,7 +212,9 @@ EVERMORE_TEST_DATA(audio_restarts_jungle_song_on_map_change) {
     for (int i = 0; i < 150 && game.flow().scene().info().map == 56; ++i) game.update(keys.query(), 1);
     keys.down[VK_UP] = false;
     check(game.flow().scene().info().map == 92, "walk through the exit onto map 92");
+    const int first_upload = probe.entry_after();
     for (int i = 0; i < 100; ++i) game.update(keys.query(), 1);
+    check(probe.restarts == 1 && probe.entry_after() == first_upload, "restart the resident song without an upload");
     probe.listen();
     for (int i = 0; i < 150; ++i) game.update(keys.query(), 1);
     check(game.flow().scene().song() == kJungleSong && probe.rms() > kLoudRms,

@@ -110,6 +110,13 @@ void GameAudio::song(int song) {
     log_line("Ton: Lied " + std::to_string(song));
 }
 
+void GameAudio::restart_song(int song) {
+    if (!sound_) return;
+    sound_->restart_song(now(), song);
+    playing_ = true;
+    log_line("Ton: Lied " + std::to_string(song) + " neu gestartet");
+}
+
 void GameAudio::step(bool hushed) {
     if (!sound_) return;
     const std::uint64_t until = audio::apu_cycle(now());

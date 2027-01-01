@@ -17,8 +17,9 @@ public:
     // Kommando der Szene, es geht im laufenden Schritt hinaus. c.frame ist nur die Notiz der Szene (Bild im Takt des
     // Originals, für den Vergleich mit dem Orakel) und bestimmt keinen Zeitpunkt.
     virtual void command(const SoundCommand& c) = 0;
-    // Start or reload the requested song (0 = silence).
+    // Start the requested song (0 = silence).
     virtual void song(int song) = 0;
+    virtual void restart_song(int song) { this->song(song); }
     // Der Logikschritt ist fertig: der Ton geht um eine Taktlänge weiter. hushed (Zeitraffer): er läuft mit, ist aber
     // nicht zu hören.
     virtual void step(bool hushed) = 0;

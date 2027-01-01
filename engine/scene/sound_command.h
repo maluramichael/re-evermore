@@ -1,8 +1,8 @@
 #pragma once
 // Sound driver command as sent by the game through $8C84F1: frame F (as in the oracle's port recording), command
 // (port 3), parameter (ports 0 and 1). Scenes collect commands in order and the game flow passes them to audio
-// (game::Scene::sounds). Songs use Scene::song or an explicit reload: engine/audio sends the upload ($0E), $02 and
-// start $06.
+// (game::Scene::sounds). Songs use Scene::song or an explicit start after a command: engine/audio handles uploads
+// and playback.
 #include <cstdint>
 
 namespace evermore {
@@ -23,8 +23,8 @@ struct SoundCommand {
     // Song the scene wanted when it sent this command, 0: not said. It tells whether the command belongs before or
     // after a change of song in the same frame; not part of the comparison with the oracle.
     int song = 0;
-    // Load this song after sending the command, even when it matches the current song.
-    int reload_song = 0;
+    // Start this song after sending the command, even when it matches the current song.
+    int start_song = 0;
     bool operator==(const SoundCommand& o) const {
         return frame == o.frame && cmd == o.cmd && p0 == o.p0 && p1 == o.p1;
     }

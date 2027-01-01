@@ -158,6 +158,15 @@ bool Sound::play_song(std::uint64_t mc, int song) {
     return true;
 }
 
+void Sound::restart_song(std::uint64_t mc, int song) {
+    std::scoped_lock lock(mutex_);
+    mc = std::max(mc, loader_free_);
+    // $8C85E7 with the same song loaded, captured at PAL frame 28726.
+    queue_command(mc, 0x1C, 0x80, 0x80, kPortOffsets);
+    queue_command(mc, 0x1A, 0, 0, kPortOffsets);
+    queue_command(mc, kCmdStartSong, static_cast<std::uint8_t>(song - 1), 0, kPortOffsets, true);
+}
+
 // End of loading: until then the loader has been running (it writes neither to the DSP nor the timers). The data comes
 // from ROM as in the original via the load scripts (obtained during extraction), then the driver restarts.
 void Sound::enter(const Entry& e) {

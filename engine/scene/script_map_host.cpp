@@ -26,7 +26,7 @@ constexpr std::uint32_t kSoundTable = 0x8C8700;  // Word per sound number (byte 
 }  // namespace
 
 void ScriptMap::music(std::uint8_t id) {
-    // $8CDABF: commands $1A, $2A ($A0) and $2C, then $8C85E7 loads the song even if its number is unchanged.
+    // $8CDABF: commands $1A, $2A ($A0) and $2C, then $8C85E7 starts the song even if its number is unchanged.
     // The driver restarts its count after upload. After $02 and $06 the counter is 3.
     send_apu(0x1A, 0x0000);
     send_apu(0x2A, 0x00A0);
@@ -35,7 +35,7 @@ void ScriptMap::music(std::uint8_t id) {
     const int song = vm_.rom16(t);
     if (!(song & 0x8000)) {
         vm_.w16(kSong, u16(song + 1));
-        apu_.back().reload_song = song + 1;
+        apu_.back().start_song = song + 1;
     }
     vm_.mem[kApuCounter] = 3;  // ponytail: song 0 (without $06) does not occur in the slice
     // The original pauses the main loop during upload (NMI off for 60-90 frames depending on the song). The engine
