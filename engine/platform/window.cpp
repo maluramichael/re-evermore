@@ -6,6 +6,7 @@
 #include "core/background.h"
 #include "core/log_line.h"
 #include "core/utf8.h"
+#include "re/win32/gamepad.h"
 #include "re/win32/present_d3d9.h"
 
 namespace evermore {
@@ -151,6 +152,10 @@ bool Window::read_back(Image& out) {
     out = Image(w, h);
     out.pixels = std::move(pixels);
     return true;
+}
+
+re::GamepadState Window::read_gamepad() {
+    return re::win32::read_gamepad(0, hwnd(), kBackgroundEnv);
 }
 
 bool Window::key_down(int vk) const {

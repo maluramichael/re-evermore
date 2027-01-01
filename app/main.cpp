@@ -207,7 +207,7 @@ int play(const Options& o, game::Session* session) {
     window.set_mode(mode);  // nach dem ersten Bild: exklusiv braucht das Gerät; im Hintergrundmodus wirkungslos
     log_step(session ? "game running" : "empty window running");
     const auto start = std::chrono::steady_clock::now();
-    if (session) session->run(window, o.quit_after);
+    if (session) session->run(window, o.quit_after, o.gamepad);
     while (!session && window.pump()) {
         if (o.quit_after >= 0 &&
             std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count() >= o.quit_after)

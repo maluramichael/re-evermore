@@ -48,6 +48,17 @@ German, French or Spanish: put that release's ROM into the same folder as the Eu
 
 ## Keys
 
+**Game pad** is on by default in the launcher's Controls page. Use the first XInput controller on Windows or an SDL2 game controller on macOS and Linux. You can use the keyboard at the same time.
+
+| Controller | SNES button |
+|---|---|
+| D-pad or left stick | Directions |
+| Bottom, right, top, left (Xbox A, B, Y, X) | B, A, X, Y |
+| Left and right shoulders | L and R |
+| Start and Back | Start and Select |
+
+The layout is fixed. Clear **Game pad** to save `gamepad=0` under `[launcher]` in `launcher.ini`, or use `-gamepad on` or `-gamepad off` for one run. Background runs, the autopilot and `-keys` ignore the controller.
+
 Arrows = D-pad, W = X, A = Y, S = B, D = A, Q/E = L/R, Enter = Start, Backspace = Select (changeable in the launcher, on the tab Controls of the internal menu or in `evermore.ini`). In the menu, Enter on a button waits for a key: a new one is added, one the button already has is removed, Esc cancels. A button never stays without a key, removing the last one brings the default back. The new keys apply when the menu closes.
 
 F1 overlay, P pause, Tab fast forward, + and - speed, F5 save and F9 load into the selected slot (1 to 9). Esc or F10 (changeable: `[keys] menu_key` in `evermore.ini`, `-menukey`, launcher page Controls) opens the internal menu: a small panel with tabs (Saves with the nine slots and preview pictures, Game, Picture, Sound, Controls, and with cheats on Cheats and Developer). Settings apply at once, except Skip the intro and Logic rate on the tab Game: they apply from the next start with the launcher. Ctrl+F11 switches the performance display (frames per second and frame time): small, detailed, off. It is off by default; level and corner are also on the tab Picture, in the launcher (page Picture) and in `evermore.ini` (`[display] performance_display = off|small|detailed`, `performance_corner = top_left|top_right|bottom_left|bottom_right`). It is drawn on the window only, never into screenshots or recordings.

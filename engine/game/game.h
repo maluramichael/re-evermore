@@ -68,9 +68,10 @@ public:
     Game(const GameData& data, std::unique_ptr<Scene> first, GameSetup setup);
     Game(GameData&&, std::unique_ptr<Scene>, GameSetup) = delete;  // hält eine Referenz auf die Daten
 
-    // Ein Durchlauf der Hauptschleife ohne Warten: Entwicklertasten auswerten, dann so viele Logikbilder, wie
-    // logic_steps (game/clock.h) aus due macht, mit den Pad-Tasten aus keys. Im Menü und beim Laden kein Logikbild.
-    void update(const debug::KeyDown& keys, int due);
+    using GamepadReader = std::function<re::GamepadState()>;
+    // Sample the optional controller once per logic step, including catch-up and fast forward.
+    // The menu and slot replay take no live input for the scene.
+    void update(const debug::KeyDown& keys, int due, const GamepadReader& read = {});
     // Bild aus dem PpuState der Szene (mit ausgeblendeten Ebenen) und darüber Ladeanzeige, Menü, Einblendung oder
     // die letzte Meldung.
     // want_w > 256: Breitbild, wo die Szene es kann (Kartenbild), sonst das Bild des Originals.
@@ -150,9 +151,9 @@ private:
     bool film_skip_requested(const debug::KeyDown& keys);
     void skip_film();
     bool apply(const debug::DebugActions& a);
-    void run_steps(const debug::KeyDown& keys, int steps);
+    void run_steps(const debug::KeyDown& keys, int steps, const GamepadReader& read);
     bool hold_cue(const SoundSink& sound);
-    std::uint16_t pad(const debug::KeyDown& keys);
+    std::uint16_t pad(const debug::KeyDown& keys, const GamepadReader& read);
     void save_slot();
     std::unique_ptr<Flow> replay_flow() const;
     void accept_replay(std::unique_ptr<Flow> candidate, int slot);

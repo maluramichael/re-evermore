@@ -71,5 +71,6 @@ Write simple, direct code that reads from top to bottom, and leave every place y
 - All rules: [docs/conventions.md](docs/conventions.md). The original behaviour is the default or stays selectable, an improvement is an option.
 - A new setting gets its control in `launcher/evermore_launcher.cpp` in the same commit. A switch for developers or test runs gets none, but a place in `kCommandLineOnly` of `tests/test_launcher.cpp` (which fails otherwise).
 - Tests run unseen and silent. A test never opens a visible window.
+- Only interactive play polls the controller. Keep background runs, `-keys` and the autopilot independent of connected devices. Test the mapping and input log with the `game_key` filter.
 - Code comments, commit messages and new documentation in English. `docs/progress.*` and the status and gallery blocks in the README are generated, do not edit them.
 - One topic per pull request. Clean-up of the code you touch belongs to it as its own commit, other clean-up does not ([Code quality](#code-quality)). Fill in the template, with screenshots when something can be seen.

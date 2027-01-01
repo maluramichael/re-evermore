@@ -65,7 +65,7 @@ public:
     Image picture() const { return game_->picture(); }
     const Game& game() const { return *game_; }
     // Spielt im Fenster, bis es geschlossen wird oder quit_after Sekunden um sind (< 0: ohne Grenze).
-    void run(Window& window, double quit_after);
+    void run(Window& window, double quit_after, bool gamepad);
     // Spielt kopflos (game/headless.h) nacheinander bis zu jedem Bild in frames (aufsteigend) und gibt dessen Bild an
     // save (-shot-at, -shots). false, wenn eins nicht kommt oder save false meldet.
     bool shoot(evermore::span<const int> frames, const std::function<bool(int frame, const Image&)>& save);

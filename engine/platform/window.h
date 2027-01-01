@@ -11,12 +11,15 @@
 #include "gfx/ppu.h"  // kSnesWidth, kSnesHeight
 #include "platform/display.h"
 #include "platform/os.h"
+#include "re/gamepad.h"
 #include "re/window.h"
 
 #ifdef _WIN32
 namespace re::win32 {
 class D3d9Presenter;
 }
+#else
+#include "re/sdl/gamepad.h"
 #endif
 
 namespace evermore {
@@ -97,6 +100,7 @@ public:
 
     // Losing the focus lets go of all keys, the Enter of Alt+Enter is none.
     bool key_down(int vk) const;
+    re::GamepadState read_gamepad();
     // Presses or releases a key as if it came from the keyboard (test channel -keys, game/input.h). Counts at once.
     void post_key(int vk, bool down);
 
@@ -122,6 +126,8 @@ private:
     void show(const Image& picture);
     void take_keys();
     std::unique_ptr<re::win32::D3d9Presenter> d3d9_;  // after window_: goes first. nullptr: GDI
+#else
+    std::optional<re::sdl::Gamepads> gamepads_;
 #endif
     Image shown_;  // the window picture shown last
 };

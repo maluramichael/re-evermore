@@ -242,13 +242,16 @@ bool Session::shoot(evermore::span<const int> frames, const std::function<bool(i
     return true;
 }
 
-void Session::run(Window& window, double quit_after) {
+void Session::run(Window& window, double quit_after, bool gamepad) {
     // Erst hier: kopflose Läufe (-goto, -shots) spielen immer ein Logikbild je Durchlauf.
     game_->set_speed(speed_);
+    Game::GamepadReader read;
     if (script_)
         game_->set_before_step([this, &window](int frame) {
             script_->send([&window](int vk, bool down) { window.post_key(vk, down); }, frame);
         });
+    else if (gamepad && !background_mode())
+        read = [&window] { return window.read_gamepad(); };
     FrameClock clock(logic_hz_);
     TickWaiter waiter;
     const auto begin = std::chrono::steady_clock::now();
@@ -265,7 +268,7 @@ void Session::run(Window& window, double quit_after) {
         const bool was_loading = game_->loading();
         menu.update(keys);
         game_->set_spell_target_width(menu.spell_target_width());
-        game_->update(menu.filter(keys), due);
+        game_->update(menu.filter(keys), due, read);
         keep_saves(was_loading);
         if (due > 0) {
             window.present(game_->picture(menu.wide_spec()), menu.overlay());

@@ -22,6 +22,7 @@
 #include <vector>
 
 #include "debug/debug_keys.h"
+#include "re/gamepad.h"
 #include "scene/pad.h"
 
 namespace evermore::game {
@@ -32,6 +33,8 @@ int key_code(std::string_view name);
 std::string key_name(int vk);
 // Pad-Taste zu ihrem Schlüssel in evermore.ini ("up", "b", "start", ...).
 std::optional<Pad> pad_from_name(std::string_view name);
+
+std::uint16_t gamepad_buttons(const re::GamepadState& state);
 
 class KeyMap {
 public:

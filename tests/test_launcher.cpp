@@ -523,6 +523,24 @@ EVERMORE_TEST(launcher_autopilot_leaves_entry_points_behind) {
     }
 }
 
+EVERMORE_TEST(launcher_gamepad) {
+    Rig rig;
+    rig.named.resize(1120, 780, 1);
+    rig.named.set_motion(false);
+    rig.named.show("controls", "up");
+    const auto file = std::filesystem::path(evermore::test::out_dir()) / "launcher-gamepad.png";
+    check(rig.named.screenshot(file.u8string()), "Controls page");
+    check(rig.value("-gamepad") == "1" && rig.engine().gamepad, "game pad on by default");
+    rig.launcher.set("-gamepad", "0");
+    check(!rig.engine().gamepad && rig.launcher.save(), "launcher sends and saves -gamepad off");
+    const bool background = background_mode();
+    set_background_mode(false);
+    check(!start_options({}, rig.dir).gamepad, "standalone start reads gamepad=0");
+    check(start_options({L"-gamepad", L"on"}, rig.dir).gamepad, "command line overrides launcher.ini");
+    set_background_mode(background);
+    check(!parse_options({L"-gamepad", L"maybe"}).error.empty(), "invalid game pad setting");
+}
+
 EVERMORE_TEST(launcher_box_takes_keys_as_the_game_spells_them) {
     Rig rig;
     const auto bind = [&](const char* id, int code) {

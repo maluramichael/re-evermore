@@ -51,6 +51,7 @@ struct Options {
     int showcase_speed = 1;
     std::wstring sram;
     std::string keys;
+    bool gamepad = true;
     // Schneller Einstieg zum Iterieren (engine/game/headless.h): alles kopflos, ohne Echtzeit, Bild und Ton.
     std::wstring keys_file;  // -keys @<datei>: die Tastenliste aus einer Datei statt aus der Kommandozeile
     int goto_frame = -1;     // -goto <bild>: bis zu diesem Bild vorspielen, dann normal im Fenster weiter

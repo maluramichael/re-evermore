@@ -59,13 +59,17 @@ Settings, saves, save slots and the log are written into the same folder ([manua
 
 Two choices on the Picture page are those of Windows: the renderer has no effect on Linux, and exclusive fullscreen is borderless fullscreen.
 
+**Game pad** under Controls enables the first SDL2 controller by default. Move with the D-pad or left stick. The [SNES layout](manual.md#keys) puts B at the bottom, A on the right, X at the top and Y on the left. The shoulders act as L and R, Start and Back as Start and Select.
+
 ## Tests
 
 The CI (`.github/workflows/platforms.yml`) builds everything with clang on Ubuntu 24.04, runs the launcher tests (`launcher_*`) with the normal build and all tests without game data with the sanitizers of clang. Left out are the cases for Win32 only (`test_window.cpp`, `test_window_shown.cpp`, `test_app.cpp`, `test_setup.cpp`); `test_window_sdl.cpp` and `test_launcher_program.cpp` stand in for them.
 
 Tried on Ubuntu 24.04 (clang 18, WSL; tests and sanitizers) and in an Arch Linux container (gcc 16, SDL 2 through sdl2-compat over SDL3, virtual X screen with a window manager): the launcher finds the ROM beside it, and Play starts the game with the chosen settings.
 
-Not tried: a real desktop with a graphics card, a real mouse, sound output, a gamepad, the file dialog, other distributions.
+On Ubuntu 24.04 in WSL, an SDL2 virtual controller moved the player, triggered an attack and opened the ring. Unplugging it cleared the input and reconnecting it restored control.
+
+Not tried: a real desktop with a graphics card, a real mouse, sound output, a physical controller, the file dialog, other distributions.
 
 ## Known troubles
 

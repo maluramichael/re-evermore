@@ -108,6 +108,17 @@ bool Window::pump() {
     return open && !closed_;
 }
 
+re::GamepadState Window::read_gamepad() {
+    if (!gamepads_) {
+        gamepads_.emplace();
+        window_->set_event_hook([this](const void* event) {
+            gamepads_->handle_event(event);
+            return false;
+        });
+    }
+    return gamepads_->read(0);
+}
+
 bool Window::key_down(int vk) const {
     return vk >= 0 && vk < 256 && (keys_[static_cast<std::size_t>(vk)] || window_->key_down(vk));
 }

@@ -55,7 +55,7 @@ Game::Game(const GameData& data, std::unique_ptr<Scene> first, GameSetup setup)
     jumped();
 }
 
-void Game::update(const debug::KeyDown& keys, int due) {
+void Game::update(const debug::KeyDown& keys, int due, const GamepadReader& read) {
     message_ttl_ = message_ttl_ > due ? message_ttl_ - due : 0;
     if (load_) {
         continue_load(keys);
@@ -73,7 +73,7 @@ void Game::update(const debug::KeyDown& keys, int due) {
     const bool moved = apply(a);
     if (moved) jumped();
     const bool still = moved || debug_.menu || load_;
-    run_steps(keys, still ? 0 : logic_steps(debug_.paused, a.step, a.fast, debug_.speed, due));
+    run_steps(keys, still ? 0 : logic_steps(debug_.paused, a.step, a.fast, debug_.speed, due), read);
 }
 
 bool Game::apply(const debug::DebugActions& a) {
@@ -159,7 +159,7 @@ void Game::jumped() {
     sync_song();
 }
 
-void Game::run_steps(const debug::KeyDown& keys, int steps) {
+void Game::run_steps(const debug::KeyDown& keys, int steps, const GamepadReader& read) {
     const bool hushed = fast_ || debug_.speed > 1;
     if (hushed) cue_phase_ = -1;
     for (int i = 0; i < steps; ++i) {
@@ -170,7 +170,7 @@ void Game::run_steps(const debug::KeyDown& keys, int steps) {
         }
         if (before_step_) before_step_(flow_->scene().frame());
         const SceneKind before = flow_->scene().kind();
-        flow_->step(pad(keys));
+        flow_->step(pad(keys, read));
         // Ein neuer Film beginnt (Namenseingabe -> Vorspann): mit der Einstellung gleich zu Ende spielen. Not the demo:
         // only who waits on the title gets there, and skipping it would lead back to the title at once.
         const SceneKind now = flow_->scene().kind();
@@ -203,8 +203,9 @@ bool Game::hold_cue(const SoundSink& sound) {
     return false;
 }
 
-std::uint16_t Game::pad(const debug::KeyDown& keys) {
-    const std::uint16_t b = setup_.keys.buttons(keys);
+std::uint16_t Game::pad(const debug::KeyDown& keys, const GamepadReader& read) {
+    std::uint16_t b = setup_.keys.buttons(keys);
+    if (read) b |= gamepad_buttons(read());
     // Enter, S und die Pfeile sind im Menü belegt: was beim Schließen noch unten ist, bekommt das Spiel erst nach dem
     // Loslassen; neu gedrückte Tasten gehen sofort durch.
     if (hold_pad_) {

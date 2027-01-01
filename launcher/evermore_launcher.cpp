@@ -143,6 +143,9 @@ void add_controls_page(Model& model) {
         for (const int vk : defaults.keys(pad.pad)) keys += (keys.empty() ? "" : ",") + game::key_name(vk);
         c.with_default(keys);
     }
+    flag(model, {"controls", "-gamepad", "Game pad", "gamepad"}, "1")
+        .in_group("Controller")
+        .with_help("Move with the D-pad or left stick. The four face buttons follow the SNES layout.");
     // One setting with the internal menu of the game, which writes the same key.
     Control& menu = add_menu_key(model, "game", "keys", game::key_name(debug::kDefaultMenuKey))
                         .formerly("keys", "menu")

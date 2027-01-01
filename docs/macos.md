@@ -69,10 +69,13 @@ Shared code knows only `platform/os.h`, `platform/settings_file.h`, `platform/wi
 - clang runs with `-ffp-contract=off` so that floating point math does not differ through fused multiply-add. `long` is 8 bytes wide; file formats use fixed widths.
 - The Windows tests in `test_window.cpp`, `test_window_shown.cpp`, `test_app.cpp` and `test_setup.cpp` (window messages, dialogs, `CreateProcess`) run on Windows only. The model tests of the launcher (`launcher_*`) run everywhere, and outside Windows also `launcher_program_*` with the built programs. That a save is not deleted while the file is open holds only on Windows.
 
+## Game pad
+
+The first SDL2 controller uses the [SNES layout](manual.md#keys). Move with the D-pad or left stick. The face buttons are B at the bottom, A on the right, X at the top and Y on the left. The shoulders act as L and R, Start and Back as Start and Select. Turn **Game pad** on or off under Controls in the launcher.
+
 ## Open
 
 - App bundle in `/Applications`, icons, signature.
-- Gamepad.
 - Settings, saves and log in `~/Library/Application Support` instead of beside the program, which an app bundle needs.
 
 ## Checks before a push

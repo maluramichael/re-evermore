@@ -61,7 +61,7 @@ const char* usage_text() {
            "-rom <file>  -check  -version  -help  -background  -quit <seconds>\n"
            "-room <0..126>  -shot <file.bmp>  -shot-at <frame>  -shots <frame,frame,...>\n"
            "-start <checkpoint>  -goto <frame>  -load <1..9|file>  -speed 1|2|4|8|16\n"
-           "-keys <frame>:<key>[:<frames>],...  or  -keys @<file>\n"
+           "-gamepad on|off  -keys <frame>:<key>[:<frames>],...  or  -keys @<file>\n"
            "-sram <file.srm>  -hz 50|60  -skipintro on|off  -godmode on|off  -cheats on|off  -menukey <key>  "
            "-lang english|german|french|spanish  -wide on|off  -hud "
            "edges|center|0..100 (steps of 10)  -uiscale 1..4\n"
@@ -232,6 +232,8 @@ bool parse_game_switch(const std::wstring& a, const std::wstring& v, Options& o)
         set_on_off(a, v, o.wide, o);
     else if (a == L"-skipintro")
         set_on_off(a, v, o.skip_intro, o);
+    else if (a == L"-gamepad")
+        set_on_off(a, v, o.gamepad, o);
     else
         return false;
     return true;
@@ -422,6 +424,7 @@ Options stored_options(const std::filesystem::path& program_dir) {
     if (border == "1" || border == re::settings::kBordersValues[1]) o.border = BorderMode::Black;
     o.skip_intro = re::settings::parse_switch(value(re::settings::kSkipIntroKey).value_or(""));
     o.wide = re::settings::parse_switch(value("widescreen").value_or(""));
+    o.gamepad = re::settings::parse_switch(value("gamepad").value_or("")).value_or(o.gamepad);
     if (value("hz") == "1") o.logic_hz = 50;
     if (const auto hud = value("hud")) o.hud_inset = *hud == "1" ? kHudCenter : parse_hud_position(*hud);
     if (const auto scale = value("ui_scale")) {

@@ -87,6 +87,29 @@ std::optional<Pad> pad_from_name(std::string_view name) {
     return std::nullopt;
 }
 
+std::uint16_t gamepad_buttons(const re::GamepadState& state) {
+    if (!state.present) return 0;
+    std::uint16_t buttons = 0;
+    const float x = re::stick(state.left_x);
+    const float y = re::stick(state.left_y);
+    if ((state.buttons & re::kPadLeft) || x < 0) buttons = buttons | Pad::Left;
+    if ((state.buttons & re::kPadRight) || x > 0) buttons = buttons | Pad::Right;
+    if ((state.buttons & re::kPadUp) || y > 0) buttons = buttons | Pad::Up;
+    if ((state.buttons & re::kPadDown) || y < 0) buttons = buttons | Pad::Down;
+    // The SNES diamond has B at the bottom and A on the right, opposite the XInput labels.
+    constexpr std::pair<re::GamepadButton, Pad> layout[] = {{re::kPadA, Pad::B},
+                                                            {re::kPadB, Pad::A},
+                                                            {re::kPadX, Pad::Y},
+                                                            {re::kPadY, Pad::X},
+                                                            {re::kPadStart, Pad::Start},
+                                                            {re::kPadBack, Pad::Select},
+                                                            {re::kPadLeftShoulder, Pad::L},
+                                                            {re::kPadRightShoulder, Pad::R}};
+    for (const auto& [button, pad] : layout)
+        if (state.buttons & button) buttons = buttons | pad;
+    return buttons;
+}
+
 KeyMap KeyMap::defaults() {
     KeyMap m;
     std::string unused;
