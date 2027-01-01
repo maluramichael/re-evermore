@@ -43,7 +43,6 @@ re::menu::Store start_store(const MenuStart& start, const Game& game, const Wind
         {re::settings::kSkipIntroKey, std::to_string(start.skip_intro)},
         {re::settings::kMenuKeyKey, key_name(start.menu_key)},
         {"widescreen", std::to_string(start.widescreen)},
-        {"wide_spell_targets", std::to_string(start.wide_spell_targets)},
         {"hud", start.hud_edges ? "edges" : "center"},
         {"ui_scale", std::to_string(start.ui_scale)},
         {"hz", start.logic_hz == 50 ? "hz_50" : "hz_60"},
@@ -88,7 +87,6 @@ MenuUi::MenuUi(Game& game, Window& window, const MenuStart& start)
       start_(start),
       wide_(start.widescreen),
       hud_edges_(start.hud_edges),
-      wide_spell_targets_(start.wide_spell_targets),
       ui_scale_(start.ui_scale) {
     re::menu::Menu& m = menu_.settings();
     m.load(start_store(start_, game_, window_, language_names_));  // first: load resets every row
@@ -236,11 +234,15 @@ bool MenuUi::apply_cheat(std::string_view id, bool on) {
             game_.disable_cheats();
             m.set("god_mode", 0);
             m.set("max_damage", 0);
+            m.set("wide_spell_targets", 0);
+            wide_spell_targets_ = false;
             refresh();
         }
         m.set_developer(on);
     } else if (id == "max_damage") {
         game_.set_max_damage(on);
+    } else if (id == "wide_spell_targets") {
+        wide_spell_targets_ = on;
     } else if (id == "god_mode") {
         game_.set_god_mode(on);
     } else {
@@ -263,8 +265,6 @@ void MenuUi::apply(const char* id) {
         window_.set_integer_scale(v != 0);
     } else if (key == "widescreen") {
         wide_ = v != 0;
-    } else if (key == "wide_spell_targets") {
-        wide_spell_targets_ = v != 0;
     } else if (key == "hud_position") {
         hud_edges_ = v == 0;
     } else if (key == "ui_size") {

@@ -25,7 +25,6 @@ namespace evermore::game {
 struct MenuStart {
     bool widescreen = false;
     bool hud_edges = true;
-    bool wide_spell_targets = false;
     int ui_scale = 1;
     int logic_hz = 60;  // frames per second the performance display measures against
     bool skip_intro = true;

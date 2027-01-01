@@ -54,9 +54,10 @@ evermore.exe -rom <file> -cheats on                                       # F10 
 In background mode the F10 menu stays shut; a test opens it with the environment variable `EVERMORE_MENU_TEST` set.
 
 In F10, **Game → Cheats** controls the Cheats and Developer tabs for this session. **Cheats → 999 damage** makes
-successful hits by the boy and dog deal 999 damage, including projectiles and alchemy. Turning Cheats off clears the
-active combat switches. Teleporter equipment becomes part of the current inventory. Load an older save to get the
-previous equipment back. Teleporting does not save the game.
+successful hits by the boy and dog deal 999 damage, including projectiles and alchemy.
+**Cheats → Widescreen spell targeting** lets alchemy target active enemies visible in the wider view.
+Both switches start off and reset when Cheats is turned off. Teleporter equipment becomes part of the current
+inventory. Load an older save to get the previous equipment back. Teleporting does not save the game.
 
 - `-keys` takes `<frame>:<key>[:<frames>]` entries: the key goes down at the start of that frame and stays down for the given number of frames (default 1). With `@<file>` the engine reads the list from a file, where line breaks separate entries like commas do.
 - `-goto <frame>` ends in the same state as playing there with the same keys. A film that contains the target is not skipped.

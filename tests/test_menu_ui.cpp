@@ -65,6 +65,7 @@ struct Rig {
 
     void tick() const {
         menu->update(keys.query());
+        game->set_spell_target_width(menu->spell_target_width());
         game->update(menu->filter(keys.query()), 0);
     }
     // Das Bild, das das Fenster zeigt: Spielbild im Fenster, mit der Überlagerung (Belegbild; die PNG-Ausgabe kennt
@@ -336,6 +337,23 @@ bool select_row(Rig& r, std::string_view tab, std::string_view row) {
     return false;
 }
 
+void enable_wide_spell_targeting(Rig& r) {
+    const re::menu::Menu& m = r.menu->internal().settings();
+    r.tap(VK_DOWN);
+    check(selected_row(*r.menu) == "wide_spell_targets", "spell targeting is directly below 999 damage");
+    check(m.value("wide_spell_targets") == 0 && r.game->flow().spell_target_width() == 0,
+          "widescreen spell targeting defaults off");
+    r.tap(VK_RETURN);
+    const int wide_width = r.menu->wide_spec().width;
+    check(wide_width > kSnesWidth && r.game->flow().spell_target_width() == wide_width,
+          "Cheats enables targeting in the wider view");
+    if (!select_row(r, re::menu::kTabPicture, "widescreen")) return check(false, "Widescreen row found");
+    r.tap(VK_RETURN);
+    check(r.game->flow().spell_target_width() == 0, "4:3 keeps ordinary targeting");
+    r.tap(VK_RETURN);
+    check(r.game->flow().spell_target_width() == wide_width, "returning to widescreen restores the active cheat");
+}
+
 void check_renderer_row(const std::string& rom_dir, const std::string& option, const char* expect_if_known) {
     Rig r(rom_dir, option);
     if (!r.data) return check(false, "Europa-ROM geladen");
@@ -363,7 +381,7 @@ void check_renderer_row(const std::string& rom_dir, const std::string& option, c
 }  // namespace
 
 EVERMORE_TEST_DATA(menu_ui_cheats_switches_end_in_the_running_game) {
-    Rig r(rom_dir);
+    Rig r(rom_dir, "auto", std::filesystem::temp_directory_path(), [](MenuStart& start) { start.developer = false; });
     if (!r.data) return check(false, "Europe ROM loaded");
     if (!r.game->teleport(38, Kit::Carried)) return check(false, "jumped to a playable map");
     r.run(100);
@@ -372,14 +390,20 @@ EVERMORE_TEST_DATA(menu_ui_cheats_switches_end_in_the_running_game) {
     const auto& field = static_cast<const FieldStage&>(scene);
     if (!field.actors()) return check(false, "field actors are running");
     r.tap(VK_F10);
-    if (!select_row(r, re::menu::kTabCheats, "max_damage")) return check(false, "999 damage row found");
+    if (!select_row(r, re::menu::kTabGame, "cheats")) return check(false, "Cheats master switch found");
     const re::menu::Menu& m = r.menu->internal().settings();
+    const auto initial_tabs = m.tabs();
+    check(std::find(initial_tabs.begin(), initial_tabs.end(), re::menu::kTabCheats) == initial_tabs.end(),
+          "Cheats tab starts hidden");
+    r.tap(VK_RETURN);
+    if (!select_row(r, re::menu::kTabCheats, "max_damage")) return check(false, "999 damage row found");
     check(m.value("max_damage") == 0 && !r.game->flow().max_damage(), "999 damage defaults off");
     r.tap(VK_RETURN);
     check(field.actors()->damage_cheat() == DamageCheat::On, "999 damage applies immediately");
     r.tap(VK_RETURN);
     check(field.actors()->damage_cheat() == DamageCheat::Off, "ordinary damage returns immediately");
     r.tap(VK_RETURN);
+    enable_wide_spell_targeting(r);
     if (!select_row(r, "developer", "god_mode")) return check(false, "God mode row found");
     r.tap(VK_RETURN);
     check(field.actors()->god_mode, "God mode is on");
@@ -389,9 +413,12 @@ EVERMORE_TEST_DATA(menu_ui_cheats_switches_end_in_the_running_game) {
     check(std::find(tabs.begin(), tabs.end(), re::menu::kTabCheats) == tabs.end(), "Cheats tab is hidden");
     check(!field.actors()->god_mode && field.actors()->damage_cheat() == DamageCheat::Off,
           "Cheats off ends both combat switches");
+    check(r.game->flow().spell_target_width() == 0, "Cheats off restores ordinary targeting");
     r.tap(VK_RETURN);
     if (!select_row(r, re::menu::kTabCheats, "max_damage")) return check(false, "Cheats tab is back");
-    check(m.value("max_damage") == 0 && m.value("god_mode") == 0, "reopening Cheats leaves the switches off");
+    check(m.value("max_damage") == 0 && m.value("god_mode") == 0 && m.value("wide_spell_targets") == 0 &&
+              r.game->flow().spell_target_width() == 0,
+          "reopening Cheats leaves the switches off");
 }
 
 EVERMORE_TEST_DATA(menu_ui_graphics_tab_names_the_gdi_renderer) {

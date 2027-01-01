@@ -61,7 +61,7 @@ const char* usage_text() {
            "-start <checkpoint>  -goto <frame>  -load <1..9|file>  -speed 1|2|4|8|16\n"
            "-keys <frame>:<key>[:<frames>],...  or  -keys @<file>\n"
            "-sram <file.srm>  -hz 50|60  -skipintro on|off  -godmode on|off  -cheats on|off  -menukey <key>  "
-           "-lang english|german|french|spanish  -wide on|off  -widespells on|off  -hud "
+           "-lang english|german|french|spanish  -wide on|off  -hud "
            "edges|center  -uiscale 1..4\n"
            "-mastervolume <0..100>  -musicvolume <0..100>  -sfxvolume <0..100>\n"
            "-autopilot <route folder>  (headless run from power-on, pictures with -shot <file.bmp>)\n"
@@ -224,8 +224,6 @@ bool parse_game_switch(const std::wstring& a, const std::wstring& v, Options& o)
         set_on_off(a, v, o.cheats, o);
     else if (a == L"-wide")
         set_on_off(a, v, o.wide, o);
-    else if (a == L"-widespells")
-        set_on_off(a, v, o.wide_spell_targets, o);
     else if (a == L"-skipintro")
         set_on_off(a, v, o.skip_intro, o);
     else
@@ -407,7 +405,6 @@ Options stored_options(const std::filesystem::path& program_dir) {
     if (border == "1" || border == re::settings::kBordersValues[1]) o.border = BorderMode::Black;
     o.skip_intro = re::settings::parse_switch(value(re::settings::kSkipIntroKey).value_or(""));
     o.wide = re::settings::parse_switch(value("widescreen").value_or(""));
-    o.wide_spell_targets = re::settings::parse_switch(value("wide_spell_targets").value_or(""));
     if (value("hz") == "1") o.logic_hz = 50;
     if (const auto hud = value("hud"); hud == "0" || hud == "1") o.hud_edges = hud == "0";
     if (const auto scale = value("ui_scale")) {

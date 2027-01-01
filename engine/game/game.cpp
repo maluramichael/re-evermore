@@ -418,6 +418,7 @@ void Game::set_god_mode(bool on) {
 void Game::disable_cheats() {
     set_god_mode(false);
     set_max_damage(false);
+    set_spell_target_width(0);
     set_speed(1);
     set_overlay(false);
 }
