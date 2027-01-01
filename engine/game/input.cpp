@@ -95,6 +95,7 @@ KeyMap KeyMap::defaults() {
 }
 
 bool KeyMap::bind(Pad pad, std::string_view list, std::string& error) {
+    if (re::is_no_key(list)) list = {};
     std::vector<int> codes;
     for (const std::string_view name : split(list, ',')) {
         if (name.empty()) continue;

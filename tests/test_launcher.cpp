@@ -538,6 +538,46 @@ EVERMORE_TEST(launcher_box_takes_keys_as_the_game_spells_them) {
     check(rig.engine().menu_key == "F4", "the engine takes it");
 }
 
+EVERMORE_TEST(launcher_box_moves_a_key_and_saves_each_changed_button) {
+    Rig rig({}, "[keys]\r\nx=D,W\r\ny=\r\n");
+    check(rig.value("a") == "D" && rig.value("x") == "D,W" && !rig.launcher.model.key_conflicts().empty(),
+          "the launcher loads and reports an old duplicate");
+    rig.named.resize(1120, 780, 1);
+    rig.named.set_motion(false);
+    rig.named.show("controls", "b");
+    const auto proof = [&](const char* name) {
+        const auto file = std::filesystem::path(evermore::test::out_dir()) / name;
+        check(rig.named.screenshot(file.u8string()), name);
+    };
+    const auto capture = [&](int code) {
+        ui::KeyInput enter;
+        enter.key = ui::Key::Enter;
+        rig.named.key(enter);
+        ui::KeyInput input;
+        input.code = code;
+        rig.named.key(input);
+    };
+    proof("launcher-controls-before.png");
+    capture('D');
+    check(rig.value("a") == "none" && rig.value("b") == "D" && rig.value("x") == "W",
+          "B takes D from every owner and X keeps W");
+    proof("launcher-controls-after.png");
+    capture(VK_F10);
+    check(rig.value("b") == "D" && rig.value("menu_key") == "F10", "the launcher refuses the menu shortcut");
+    check(rig.launcher.save(), "save the changed rows");
+    const auto ini = rig.dir / "evermore.ini";
+    std::vector<std::string> errors;
+    const auto saved = game::load_key_map(ini.wstring(), errors);
+    check(errors.empty() && saved.keys(Pad::A).empty() && saved.keys(Pad::B) == std::vector<int>{'D'} &&
+              saved.keys(Pad::X) == std::vector<int>{'W'} &&
+              saved.keys(Pad::Y) == game::KeyMap::defaults().keys(Pad::Y),
+          "the game sees D only on B and still uses the default for an old blank entry");
+    const Rig restarted({}, content(ini));
+    check(restarted.value("a") == "none" && restarted.value("b") == "D" && restarted.value("x") == "W" &&
+              restarted.launcher.model.key_conflicts().empty(),
+          "the launcher reloads the same bindings without a conflict");
+}
+
 EVERMORE_TEST(launcher_refuses_a_missing_or_wrong_rom) {
     Rig rig;
     rig.launcher.set("game_dir", "Z:\\missing.sfc");

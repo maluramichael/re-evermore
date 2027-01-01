@@ -72,12 +72,6 @@ re::menu::Store start_store(const MenuStart& start, const Game& game, const Wind
     return s;
 }
 
-// A button is never left without a key: an empty list would mean the default at the next start anyway.
-void restore_default_key(re::menu::Menu& m, const std::string& id) {
-    for (const PadButton& b : kPadButtons)
-        if (id == b.key && m.keys(b.key).empty()) m.set_keys(b.key, {re::key_from_name(b.default_key)});
-}
-
 constexpr bool kLocked = false;  // Argument von Menu::set_enabled: Zeile gesperrt
 
 std::vector<const char*> language_names(evermore::span<const TextLanguage> languages) {
@@ -305,7 +299,6 @@ void MenuUi::apply(const char* id) {
     } else if (key == re::perf::kCornerKey) {
         window_.performance().set_corner(static_cast<re::perf::Corner>(v));
     }
-    restore_default_key(m, id);
     save_settings();
 }
 

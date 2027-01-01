@@ -38,13 +38,14 @@ struct Rig {
 
     explicit Rig(const std::string& rom_dir, const std::string& renderer = "auto",
                  const std::filesystem::path& exe_dir = std::filesystem::temp_directory_path(),
-                 const std::function<void(MenuStart&)>& adjust = {}) {
+                 const std::function<void(MenuStart&)>& adjust = {}, const KeyMap& bindings = KeyMap::defaults()) {
         data = evermore::test::game_data(rom_dir);
         if (!data) return;
         GameSetup setup;
         setup.start = "room 49";
         setup.logic_hz = 50;
         setup.replay_budget_ms = 0;
+        setup.keys = bindings;
         game = std::make_unique<Game>(
             *data, std::make_unique<FieldStage>(*data->room(kPrologueMap), FieldStage::Start{}), setup);
         WindowOptions o;
@@ -59,6 +60,7 @@ struct Rig {
         start.allow_in_background = true;
         start.developer = true;  // mit ihm sind die Reiter am breitesten
         start.exe_dir = exe_dir;
+        start.menu_key = bindings.menu();
         if (adjust) adjust(start);
         menu = std::make_unique<MenuUi>(*game, *window, start);
         window->present(game->picture(menu->wide_spec()));  // the window chooses its renderer
@@ -199,6 +201,79 @@ EVERMORE_TEST_DATA(menu_ui_tabs_and_settings_work_from_the_keyboard) {
     check(r.game->menu_key() == 'K', "Menütaste neu belegt: K");
     r.tap(VK_ESCAPE);
     check(!r.game->debug_state().menu && r.menu->overlay() == nullptr, "Esc schließt, die Überlagerung ist weg");
+}
+
+EVERMORE_TEST_DATA(menu_ui_moves_pad_keys_and_keeps_unbound_buttons) {
+    const auto dir = std::filesystem::temp_directory_path() / "re-evermore-test-bindings";
+    std::filesystem::remove_all(dir);
+    std::filesystem::create_directories(dir);
+    const auto ini = (dir / "evermore.ini").wstring();
+    write_setting(ini, "keys", "x", "D,W");
+    std::vector<std::string> errors;
+    const KeyMap old = load_key_map(ini, errors);
+    check(errors.empty(), "the legacy duplicate loads without errors");
+    check(old.keys(Pad::A) == std::vector<int>{'D'}, "A starts with its default D");
+    check(old.keys(Pad::X) == std::vector<int>({'D', 'W'}), "X starts with the same D plus W");
+
+    const auto controls = [](Rig& r, int menu_key) {
+        r.tap(menu_key);
+        for (int i = 0; i < 4; ++i) r.tap(VK_TAB);
+    };
+    const auto proof = [](Rig& r, const char* name) {
+        const Image* overlay = r.menu->overlay();
+        if (!overlay) return check(false, "Controls overlay is open");
+        const Rect rect{0, 0, overlay->width, overlay->height};
+        const Image background(overlay->width, overlay->height, 0xFF202020);
+        const Image image = compose(background, rect.w, rect.h, rect, BorderMode::Black, overlay);
+        check(save_png(image, (std::filesystem::path(evermore::test::out_dir()) / name).wstring()), name);
+    };
+    {
+        Rig r(rom_dir, "auto", dir, {}, old);
+        if (!r.data) return check(false, "Europe ROM loaded");
+        controls(r, VK_F10);
+        for (int i = 0; i < 5; ++i) r.tap(VK_DOWN);  // B button
+        const auto& menu = r.menu->internal().settings();
+        proof(r, "controls-before.png");
+
+        const bool background = background_mode();
+        set_background_mode(false);
+        r.tap(VK_RETURN);
+        r.tap('D');
+        check(menu.keys("a").empty(), "A loses its only key, even though it was its default");
+        check(menu.keys("x") == std::vector<int>{'W'}, "D leaves every other button and W remains on X");
+        check(menu.keys("b") == std::vector<int>({'S', 'D'}), "D joins the existing key on B");
+        proof(r, "controls-after.png");
+
+        r.tap(VK_RETURN);
+        r.tap(VK_F10);
+        check(menu.keys("b") == std::vector<int>({'S', 'D'}), "a pad binding cannot take the menu key");
+        check(menu.value("menu_key") == VK_F10, "F10 remains the menu key");
+        r.tap(VK_RETURN);
+        r.tap('D');
+        check(menu.keys("b") == std::vector<int>{'S'}, "pressing D again on B removes it");
+        for (int i = 5; i < 12; ++i) r.tap(VK_DOWN);  // Menu key
+        r.tap(VK_RETURN);
+        r.tap('S');
+        set_background_mode(background);
+        check(r.game->menu_key() == 'S', "S opens the menu from now on");
+        check(menu.keys("b").empty(), "S leaves the B button");
+        r.tap(VK_ESCAPE);
+        check(!r.game->debug_state().menu, "Esc closes the menu");
+        check(r.game->keys().keys(Pad::A).empty(), "the game sees A as unbound");
+        check(r.game->keys().keys(Pad::B).empty(), "the game sees B as unbound");
+    }
+    const KeyMap saved = load_key_map(ini, errors);
+    check(errors.empty(), "the changed bindings reload without errors");
+    check(saved.menu() == 'S', "the menu key is saved");
+    check(saved.keys(Pad::A).empty(), "A is still unbound after reloading");
+    check(saved.keys(Pad::B).empty(), "B is still unbound after reloading");
+    check(saved.keys(Pad::X) == std::vector<int>{'W'}, "X still has W after reloading");
+    Rig restarted(rom_dir, "auto", dir, {}, saved);
+    controls(restarted, 'S');
+    const auto& menu = restarted.menu->internal().settings();
+    check(menu.keys("a").empty(), "Controls shows A as unbound after restart");
+    check(menu.keys("b").empty(), "Controls shows B as unbound after restart");
+    std::filesystem::remove_all(dir);
 }
 
 // The launcher's settings that the menu can change too. Outside background mode only for the two taps that write: the

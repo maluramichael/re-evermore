@@ -359,7 +359,7 @@ EVERMORE_TEST_DATA(menu_ui_pad_keys_apply_when_the_menu_closes) {
     r.tap('J');
     r.tap(VK_F10);
     r.tick();
-    check(up() == std::vector<int>({VK_UP}), "a button is never left without a key: the default comes back");
+    check(up().empty(), "removing the last key leaves the button unbound");
     r.tap(VK_F10);
     r.tap(VK_RETURN);
     r.tap(VK_ESCAPE);
