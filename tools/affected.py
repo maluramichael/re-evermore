@@ -368,7 +368,8 @@ def nearest_record(head: str = "HEAD") -> Record | None:
 
 def sources_of(objects: set[str], build: Path, graph: Graph) -> dict[str, set[str]]:
     """Object of a map ('freelancer_engine:battle.obj', 'test_x.obj') -> the sources of that name. Objects of foreign
-    libraries (the runtime, fetched dependencies) have none. Two sources of one name both count."""
+    libraries (the runtime, fetched dependencies) have none. Two sources of one name both count, unless one of them lies
+    beside the program's other own objects. Call it with the objects of one program."""
     own = {p.stem for p in build.rglob("*.lib") if "_deps" not in p.parts}
     by_stem: dict[str, set[str]] = {}
     for source in graph.files:
@@ -381,6 +382,14 @@ def sources_of(objects: set[str], build: Path, graph: Graph) -> dict[str, set[st
             continue
         stem = name.lower().removesuffix(".obj").removesuffix(".cpp").removesuffix(".mm")
         found[obj] = by_stem.get(stem, set())
+    # An object of the program itself (no library) whose name several sources share (main.cpp of the game and of the
+    # tests) is the one in the folder that holds most of the program's other own objects.
+    folders = [next(iter(s)).rpartition("/")[0] for o, s in found.items() if ":" not in o and len(s) == 1]
+    if folders:
+        home = max(sorted(set(folders)), key=folders.count)
+        for obj, candidates in found.items():
+            if ":" not in obj and len(candidates) > 1:
+                found[obj] = {s for s in candidates if s.rpartition("/")[0] == home} or candidates
     return found
 
 
@@ -395,7 +404,7 @@ def make_record(game: str, log: Path) -> bool:
     clean = not git("status", "--porcelain", "--untracked-files=no").strip()
     maps = {p.with_suffix(".exe").name.lower(): read_map(p) for p in program.parent.glob("*.map")}
     graph = Graph([texts(None)])
-    sources = sources_of({o for functions, _, data in maps.values() for o in [*functions.values(), *data]}, build_dir, graph)
+    sources = {exe: sources_of({*functions.values(), *data}, build_dir, graph) for exe, (functions, _, data) in maps.items()}
     names = subprocess.run([str(program), "--list"], cwd=ROOT, capture_output=True, encoding="utf-8").stdout.split()
     env = {**os.environ, **setting("ENV", {})}
     seconds = setting("CASE_TIMEOUT_S", 3600)
@@ -410,7 +419,7 @@ def make_record(game: str, log: Path) -> bool:
         for exe, rvas in ran.items():
             functions = maps.get(exe, ({},))[0]
             for obj in {functions[rva] for rva in rvas}:
-                files |= sources.get(obj, set())
+                files |= sources.get(exe, {}).get(obj, set())
         return case, code, files, time.monotonic() - begin
 
     last = nearest_record()
@@ -429,8 +438,8 @@ def make_record(game: str, log: Path) -> bool:
     if clean:
         records().mkdir(exist_ok=True)
         data = {"commit": commit, "cases": cases, "failed": failed, "seconds": times,
-                "linked": sorted(set().union(*sources.values())),
-                "data": sorted({s for functions, _, objs in maps.values() for o in objs for s in sources.get(o, ())})}
+                "linked": sorted(set().union(*(f for of_exe in sources.values() for f in of_exe.values()))),
+                "data": sorted({s for exe, (_, _, objs) in maps.items() for o in objs for s in sources[exe].get(o, ())})}
         (records() / f"record-{commit}.json").write_text(json.dumps(data, indent=0) + "\n", encoding="utf-8")
         for old in sorted(records().glob("record-*.json"), key=lambda p: p.stat().st_mtime)[:-KEEP]:
             old.unlink()

@@ -8,6 +8,7 @@ import sys
 import tempfile
 import threading
 import time
+import types
 import unittest
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -292,6 +293,20 @@ class Map(unittest.TestCase):
             functions, main, data = affected.read_map(path)
         self.assertEqual(functions, {0x1000: "game_lib:ship.obj", 0x1030: "test_main.obj", 0x1040: "menu.obj"})
         self.assertEqual((main, data), (0x1030, {"game_lib:core.obj"}))
+
+    def test_an_own_object_of_a_shared_name_is_the_one_beside_the_others(self):
+        sys.path.insert(0, str(ENGINE.parent))
+        import affected
+        graph = types.SimpleNamespace(files={"app/main.cpp", "app/options.cpp", "tests/main.cpp", "tests/test_x.cpp",
+                                             "engine/a.cpp", "engine/a.h"})
+        with tempfile.TemporaryDirectory() as folder:
+            (Path(folder) / "engine.lib").write_bytes(b"")
+            game = affected.sources_of({"main.obj", "options.obj", "engine:a.obj"}, Path(folder), graph)
+            tests = affected.sources_of({"main.obj", "test_x.obj", "engine:a.obj"}, Path(folder), graph)
+            alone = affected.sources_of({"main.obj", "engine:a.obj"}, Path(folder), graph)
+        self.assertEqual((game["main.obj"], game["engine:a.obj"]), ({"app/main.cpp"}, {"engine/a.cpp"}))
+        self.assertEqual(tests["main.obj"], {"tests/main.cpp"})
+        self.assertEqual(alone["main.obj"], {"app/main.cpp", "tests/main.cpp"})
 
     def test_pre_push_compares_with_what_the_remote_has(self):
         sys.path.insert(0, str(ENGINE.parent))
