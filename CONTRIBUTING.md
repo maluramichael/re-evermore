@@ -1,8 +1,12 @@
 # Contributing
 
+<!-- game:start -->
 You do not have to write code. Playing a part and telling us what is off is the most useful thing right now: [docs/testing.md](docs/testing.md).
+<!-- game:end -->
 
+<!-- game:start -->
 **Play in your language.** The game exists in English, German, French and Spanish, and we cannot judge all of them. Missing text, cut off lines, broken accents, a name that stays English: tell us, or fix it in a pull request. Always say which language you played.
+<!-- game:end -->
 
 **Screenshots always help**, in every issue and every pull request. Best are two of the same spot: the original and ours. A short clip is even better for movement.
 
@@ -19,7 +23,9 @@ The code you bring is your own. How you find out what the original does is up to
 ## What matters to us
 
 1. It behaves like the original. Improvements are welcome as an option, and the original behaviour stays available.
+<!-- game:start -->
 2. We can see how you know. "The charge takes 2 seconds, counted in the video at 9:12" can be checked, "feels better" cannot.
+<!-- game:end -->
 3. One topic per pull request. Three small ones are merged sooner than one large one.
 
 ## How to build and test
@@ -32,7 +38,9 @@ A bug fix or a new behaviour comes with a test when it can be tested. Code follo
 
 - what changes, and why
 - how the original does it, and where you know that from
+<!-- game:start -->
 - what you tested: part of the game, language, system, release of your ROM
+<!-- game:end -->
 - screenshots before and after, or a clip, whenever something can be seen
 - confirmation that you wrote the code yourself and no game files are in it
 

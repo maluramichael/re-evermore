@@ -1,1 +1,3 @@
 reports report_movies  Secret of Evermore has no film files; the intro is drawn by the game's own scripts
+names setup/CMakeLists.txt  anvil_add_setup(... NAME re-evermore) builds re-evermore-setup.exe, the rule does not know that call
+gate reports  2027-01-01 EVE-7440, every kind of player report has its test

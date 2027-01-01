@@ -1,31 +1,41 @@
 name: Test report
+# game:start
 description: You played a part and want to tell us how it went, also when everything was fine
+# game:end
 body:
   - type: markdown
     attributes:
-      value: Screenshots always help. Please do not attach ROMs, saves or other game files.
+      value: Screenshots always help. Please do not attach game files.
+  # game:start
   - type: dropdown
-    id: part
+    id: level
     attributes:
       label: Part of the game
       options: [Title and name, Intro, The villa and the machine, Space station, First fight, Escape pod, Jungle, Raptor ambush, First village, Launcher or setup, Somewhere else]
     validations:
       required: true
+  # game:end
   - type: textarea
     id: right
     attributes:
       label: What felt right
       description: Useful too, then we leave it alone.
+    validations:
+      required: false
   - type: textarea
     id: differences
     attributes:
       label: What was off
+      # game:start
       description: One line each is enough. Feel, speed, health and damage, mechanics, enemies, story, language.
+      # game:end
+    validations:
+      required: false
   - type: dropdown
     id: source
     attributes:
       label: How do you know?
-      options: [I played my cartridge next to it, I played it in an emulator next to it, A video of the original, From memory]
+      options: [I played the original next to it, A video of the original, From memory]
     validations:
       required: true
   - type: textarea
@@ -33,6 +43,7 @@ body:
     attributes:
       label: Screenshots or clip
       description: Drag them in here. Best are two of the same spot, the original and ours.
+  # game:start
   - type: dropdown
     id: language
     attributes:
@@ -40,11 +51,20 @@ body:
       options: [English, German, French, Spanish]
     validations:
       required: true
+  # game:end
   - type: input
     id: version
     attributes:
       label: Version of the engine
-      description: At the foot of the launcher.
+      description: Bottom left in the launcher.
+    validations:
+      required: true
+  # game:start
+  - type: dropdown
+    id: game
+    attributes:
+      label: Your ROM release
+      options: [Europe (English), USA, German, French, Spanish, Not sure]
     validations:
       required: true
   - type: input
@@ -52,6 +72,7 @@ body:
     attributes:
       label: System, keyboard or gamepad
       placeholder: Windows 11, gamepad
+  # game:end
   - type: checkboxes
     id: credit
     attributes:

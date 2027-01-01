@@ -4,11 +4,13 @@
 
 ## How the original does it
 
-<!-- And how you know: a cartridge or emulator, a video with the time, a measurement, the data in the ROM, the disassembly (address). "Not relevant" for docs and tools. -->
+<!-- And how you know: the real game, a video with the time, a measurement, the data files, the disassembly (program and address). "Not relevant" for docs and tools. -->
 
 ## Tested
 
+<!-- game:start -->
 <!-- Part of the game, language, system, release of your ROM. What did you not test? -->
+<!-- game:end -->
 
 ## Screenshots
 
@@ -16,6 +18,6 @@
 
 ## Please confirm
 
-- [ ] The code is written for this engine, not pasted or renamed decompiler or disassembler output, and there are no game files in it
+- [ ] The code is written for this engine, not pasted or renamed decompiler output, and there are no game files in it
 - [ ] I ran it, or I wrote above what I did not run
-- [ ] My work may be released under the Apache License 2.0
+- [ ] My work may be released under the Apache-2.0 license
