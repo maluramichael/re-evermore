@@ -148,7 +148,7 @@ EVERMORE_TEST_DATA(field_play_script_changes_map_palettes) {
         if (!stage) return check(false, "map 24 playable");
         for (int i = 0; i < 120; ++i) stage->step(0);
         const auto& want = room.family_colors.at(kBossRow - 1 + (waits ? kRoomBgFamilies : 0));
-        const auto shown = stage->ppu().cgram.begin() + 16 * kBossRow;
+        const auto* const shown = stage->ppu().cgram.begin() + 16 * kBossRow;
         check(std::equal(want.begin() + 1, want.end(), shown + 1),
               std::string(waits ? "Coleoptera" : "without her") + ": colors of her palette family");
     }
@@ -362,7 +362,6 @@ namespace {
 
 constexpr int kVerminatorSong = 17, kSewerAfterVictorySong = 57;
 constexpr std::uint32_t kVerminatorLoop = 0x9B84B8;
-constexpr std::uint16_t kPartyVisibility = 0x2261;
 
 std::uint32_t first_script_pc(Bytes memory) {
     const auto slot = peek_u16(memory, script::kList);
@@ -408,13 +407,14 @@ EVERMORE_TEST_DATA(field_play_verminator_cue_cancels_fade) {
 
     constexpr int kSewerMap = 94;
     constexpr std::uint16_t kTriggerX = 176, kTriggerY = 208;
-    constexpr unsigned kKeepEntryPosition = 0x49D;
+    constexpr unsigned kKeepEntryPosition = 0x49D, kHideDog = 0x48, kHideBoy = 0x49;
     constexpr int kFrameLimit = 3600, kConfirmInterval = 4;
     const auto source = base->wram();
     std::vector<std::uint8_t> memory(source.begin(), source.end());
     // Start in the step trigger ($9B8366), using the entry branch that keeps the party's position.
     memory[script::kVarsA + kKeepEntryPosition / 8] |= 1u << (kKeepEntryPosition % 8);
-    memory[kPartyVisibility] = 0;
+    for (const unsigned flag : {kHideDog, kHideBoy})
+        memory[script::kVarsA + flag / 8] &= static_cast<std::uint8_t>(~(1u << (flag % 8)));
     auto stage = base->teleported(kSewerMap, kTriggerX, kTriggerY, std::move(memory));
     if (!stage) return check(false, "sewer stage built");
 
