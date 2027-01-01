@@ -125,6 +125,10 @@ bool Game::teleport(int map, Kit kit) {
     return true;
 }
 
+void Game::use_party_cheat(PartyCheat cheat, const char* confirmation) {
+    if (!loading() && flow_->use_party_cheat(cheat)) set_message(confirmation);
+}
+
 void Game::restart_game() {
     if (load_) end_load(std::string());
     flow_->replay({});

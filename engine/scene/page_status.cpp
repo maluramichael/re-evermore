@@ -3,6 +3,7 @@
 #include <array>
 #include <string>
 
+#include "combat/rules.h"
 #include "core/bytes.h"
 #include "scene/page.h"
 #include "script/memory.h"
@@ -35,7 +36,6 @@ constexpr std::size_t kHpField = 0x2A, kNextLevelExp = 0x94, kStatsField = 0x60;
 constexpr std::size_t kStatsMaxHp = 0x0F, kStatsExperience = 0x23, kStatsLevel = 0x2A;
 constexpr std::size_t kWeapon = 0x0ABA;
 constexpr std::array<std::size_t, 3> kGear = {0x0AC0, 0x0AC2, 0x0AC4};
-constexpr std::uint16_t kMaxLevel = 99;
 // Records in bank $C4: name (bank $C5) and ring entry for an equipment item or weapon.
 constexpr std::uint32_t kWeaponName = 0xC40002, kGearName = 0xC40004, kGearEntry = 0xC40008;
 // Bars: script $5D1E (opcode $60): full segments, then 15 starts of three bytes each.
@@ -141,7 +141,7 @@ private:
         page_newline(c, w);
         page_print(c, w, game_number(peek_u32(c.wram, stats + kStatsExperience)));
         page_newline(c, w);
-        if (word(c.wram, who.level) >= kMaxLevel)
+        if (word(c.wram, who.level) >= combat::kMaxLevel)
             page_print(c, w, page_rom_text(c.rom, kMaxLevelText));
         else
             page_print(c, w,

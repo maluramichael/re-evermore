@@ -12,6 +12,16 @@
 
 namespace evermore::game {
 
+bool Flow::can_use_party_cheat() const {
+    return scene_->kind() == SceneKind::Field && static_cast<const FieldStage&>(*scene_).can_use_party_cheat();
+}
+
+bool Flow::use_party_cheat(PartyCheat cheat) {
+    if (scene_->kind() != SceneKind::Field || !static_cast<FieldStage&>(*scene_).use_party_cheat(cheat)) return false;
+    require_memory_slot();
+    return true;
+}
+
 // Schnappschüsse sind Kopien der Szenen (clone); BootStage, IntroStage und das Spiel der FieldStage spielen
 // stattdessen nach.
 static_assert(std::is_copy_constructible_v<NameStage>);

@@ -60,7 +60,7 @@ constexpr Label kLabels[] = {
     {"max_damage", "999 damage"},
     {"walk_through_walls", "Walk through walls"},
     {"teleport_map", "Map"},
-    {"teleport_kit", "Equipment"},
+    {"teleport_kit", "Gear after teleport"},
     {"teleport_go", "Teleport"},
     {"kit_carried", "As carried"},
     {"kit_new", "As in a new game"},
@@ -172,6 +172,10 @@ std::vector<re::menu::Entry> menu_entries(const std::vector<const char*>& langua
         {"max_damage", kTabCheats, Kind::Toggle, nullptr, nullptr, 0, 0, 1, 1, nullptr, true},
         {"walk_through_walls", kTabCheats, Kind::Toggle, nullptr, nullptr, 0, 0, 1, 1, nullptr, true},
         {"wide_spell_targets", kTabCheats, Kind::Toggle, nullptr, nullptr, 0, 0, 1, 1, nullptr, true},
+    });
+    for (const PartyCheatRow& row : kPartyCheatRows)
+        entries.push_back({row.id, kTabCheats, Kind::Action, nullptr, nullptr, 0, 0, 1, 1, nullptr, true});
+    add({
         {"god_mode", "developer", Kind::Toggle, nullptr, nullptr, 0, 0, 1, 1, nullptr, true},
         {"speed", "developer", Kind::Choice, nullptr, nullptr, 0, 0, 4, 1, kSpeedNames, true},
         {"info", "developer", Kind::Toggle, nullptr, nullptr, 0, 0, 1, 1, nullptr, true},
@@ -189,6 +193,8 @@ int renderer_choice(const std::string& name) {
 std::string menu_label(std::string_view id) {
     for (const Label& l : kLabels)
         if (id == l.id) return l.text;
+    for (const PartyCheatRow& row : kPartyCheatRows)
+        if (id == row.id) return row.label;
     for (const PadButton& b : kPadButtons)
         if (id == b.key) return b.label;
     return std::string(id);

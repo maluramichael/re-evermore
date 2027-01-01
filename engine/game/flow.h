@@ -70,6 +70,8 @@ public:
         enter(std::move(next));
         require_memory_slot();
     }
+    bool can_use_party_cheat() const;
+    bool use_party_cheat(PartyCheat cheat);
     bool memory_only() const { return memory_only_; }
     // Logikbilder seit dem Start des Ablaufs.
     std::size_t ticks() const { return inputs_.size(); }

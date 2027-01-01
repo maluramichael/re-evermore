@@ -12,6 +12,8 @@
 
 namespace evermore::combat {
 
+inline constexpr std::uint16_t kMaxLevel = 99;
+
 inline constexpr std::uint16_t kMaxDamage = 999;
 
 // Der Zufall $80859B gehört der Szene (script::random_step auf ihrem Speicher). Die Regel gibt den Übertrag mit, den

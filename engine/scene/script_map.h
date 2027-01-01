@@ -1,8 +1,6 @@
 #pragma once
-// The intro and playable field share the main loop ($8EE3EF) and its script host. MapSnes owns the SNES output.
-// The outer loop advances one pass per frame. Script waits suspend it, and text can run inner passes without the VM.
-// Song uploads and map loads omit the original's processing time (docs/plan.md).
-// Frame numbers use the PAL oracle's ppu.frameCount.
+// The intro and field share the main loop ($8EE3EF) and MapSnes output. Script waits suspend the loop.
+// Text can run inner passes without the VM. Frames use PAL ppu.frameCount (docs/plan.md).
 #include <array>
 #include <cstdint>
 #include <functional>
@@ -28,6 +26,7 @@
 #include "scene/map_snes.h"
 #include "scene/name_entry_snes.h"
 #include "scene/page_snes.h"
+#include "scene/party_cheats.h"
 #include "scene/pass_seam.h"
 #include "scene/ring_snes.h"
 #include "scene/sound_command.h"
@@ -79,7 +78,6 @@ public:
     bool text_shown() const { return text_.main.open; }
     // Actors in draw chain $3DDF (address), in chain order.
     std::vector<std::uint16_t> figures() const;
-    // The last frame's actor pass, including events and unimplemented branches.
     const FieldActors& actors() const { return actors_.figure_pass(); }
     FieldActors& actors() { return actors_.figure_pass(); }
     const std::vector<SoundCommand>& apu_commands() const { return apu_; }
@@ -100,13 +98,14 @@ public:
     // A regular map frame, excluding flight and menu frames (widescreen, scene/wide_view).
     bool plain_field() const { return !flight_ && !(page_ && page_->on_menu_screen()); }
     int song() const { return vm_.r16(kSong); }  // Current song (.spc number as in $0E4D), 0 = none
-    // Frame F in SNES format (built at NMI, MapSnes::compose).
     const PpuState& ppu() const { return shown_; }
     // Map, output and text display at the end of the last pass, before NMI presents it.
     MapHandover handover() const;
     // Replay this scene. Returns nullptr while a command waits for frames or text is running, since commands refer
     // to them.
     std::unique_ptr<ScriptMap> copy() const;
+    bool can_use_party_cheat() const;
+    void use_party_cheat(const menu::RingRom& rom, PartyCheat cheat);
     void set_save_ram(const Sram& ram, std::function<void(const Sram&)> saved);
     void set_walk_through_walls(bool on);
     void resolve_walls();
@@ -179,6 +178,7 @@ private:
     void start_event(const FieldEvent& event);
     void glow_pass();
     void charge_rows();
+    bool can_copy() const;
     void redraw_hp(std::uint16_t figure);
     void finish_pass();
     // Ring menu (script_map_ring.cpp): true if the ring owns this frame.

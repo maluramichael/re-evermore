@@ -12,6 +12,7 @@
 #include "game/menu_stages.h"
 #include "game/scene_carry.h"
 #include "scene/pad.h"
+#include "scene/party_cheats.h"
 #include "script/memory.h"
 
 namespace evermore::game {
@@ -109,34 +110,6 @@ std::unique_ptr<FieldStage> new_game_stage(const GameData& data) {
     if (!field.script_map()) return nullptr;
     return std::unique_ptr<FieldStage>(static_cast<FieldStage*>(field.clone().release()));
 }
-
-namespace {
-
-// Every weapon, alchemy formula, ingredient, item, piece of gear, ammunition and plenty of money.
-void give_everything(const menu::RingRom& rom, evermore::span<std::uint8_t> wram) {
-    // Addresses as the ring menu reads them (menu/ring_lists.cpp, docs/ring-menu.md of secret-of-evermore-re).
-    using namespace menu;  // the inventory addresses
-    constexpr std::size_t kWeaponCount = 13, kEnd = 0x2348;
-    constexpr std::uint8_t kPlenty = 99;
-    constexpr std::uint32_t kMoneyEach = 999999;
-    if (wram.size() < script::kWramSize) return;
-    for (std::uint16_t x = 2; x <= 2 * kWeaponCount; x += 2) {
-        const menu::RamFlag flag = rom.weapon_owned(x);
-        if (flag.address + 1u < wram.size())
-            write_u16(wram, flag.address, static_cast<std::uint16_t>(read_u16(wram, flag.address) | flag.mask));
-    }
-    std::fill_n(wram.begin() + kAlchemyFlags, 5, std::uint8_t{0xFF});
-    // The nine places of the alchemy ring: the first nine formulas (a place holds the byte offset of its formula).
-    for (std::size_t i = 0; i < menu::kFormulaSlotCount; ++i)
-        wram[menu::kFormulaSlots + i] = static_cast<std::uint8_t>(2 * i);
-    std::fill(wram.begin() + kIngredients, wram.begin() + kItemCounts, kPlenty);
-    std::fill(wram.begin() + kItemCounts, wram.begin() + kGearCounts, kPlenty);
-    std::fill(wram.begin() + kGearCounts, wram.begin() + kAmmoCounts, std::uint8_t{1});
-    std::fill(wram.begin() + kAmmoCounts, wram.begin() + kEnd, kPlenty);
-    for (std::size_t currency = 0; currency < 4; ++currency) write_u24(wram, script::kMoney + 3 * currency, kMoneyEach);
-}
-
-}  // namespace
 
 std::unique_ptr<FieldStage> teleport_stage(const GameData& data, const FieldStage& from, const Room& map, Kit kit) {
     constexpr std::size_t kWeaponByte = 0x235F;  // the map loader equips from it

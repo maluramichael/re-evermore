@@ -48,6 +48,7 @@ IntroScene::IntroScene(Bytes rom, RoomLookup rooms, evermore::span<const std::ui
     new_party(vm_, actors_);
     if (slot) {
         restore_slot(*slot, vm_.mem);
+        restore_party_progress(vm_, actors_);
         // A new game keeps three title flags ($808CC1). Loading clears $22EA-$22EB to 0 in the oracle (checkpoint 22
         // dump from fight/load), which makes the script for map 81 take a different branch.
         vm_.mem[0x22EA] = vm_.mem[0x22EB] = 0;

@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <string>
 
+#include "debug/menu_entries.h"
 #include "gfx/blend.h"
 #include "platform/display.h"
 
@@ -80,33 +81,47 @@ void fit(Image& dst, const Image& src, const Rect& box) {
             dst.at(left + x, top + y) = src.at(x * src.width / w, y * src.height / h) | 0xFF000000u;
 }
 
-void draw_settings(const Frame& f, const InternalMenu& m, const Image* map) {
+void draw_setting(const Frame& f, const InternalMenu& m, const re::menu::Entry& row, const Rect& cell, bool on) {
+    const int bar = cell.h - f.px(2);
+    if (on) fill(f.img, {cell.x + f.px(6), cell.y + f.px(9) - bar / 2, cell.w - f.px(12), bar}, kRowOn);
+    const auto color = !m.settings().enabled(row) ? kGrey : on ? kTabOn : kText;
+    draw_text(f.img, f.fonts.body, {cell.x + f.px(14), cell.y}, {m.label(row.title ? row.title : row.id), color});
+    if (row.kind == re::menu::Kind::Action) return;
+    const bool typing = on && !m.settings().typing().empty();
+    const std::string v = typing ? m.settings().typing() + "_" : m.settings().shown(row);
+    const std::string shown = on ? "< " + v + " >" : v;
+    draw_text(f.img, f.fonts.body, {cell.x + cell.w - f.px(14) - f.fonts.body.width(shown), cell.y},
+              {shown, on ? kAccent : kMuted});
+}
+
+void draw_settings(const Frame& f, const InternalMenu& m, const Image* map, const std::string& message) {
     const auto rows = m.settings().rows();
-    int y = f.y + f.px(kRowsTop);
-    // A tab with many rows (Controls) closes them up so that they end above the hint.
+    const int count = static_cast<int>(rows.size());
+    const auto first_cheat = std::find_if(rows.begin(), rows.end(), [](const re::menu::Entry* row) {
+        return std::string_view(row->id) == debug::kPartyCheatRows.front().id;
+    });
+    const int left_count = static_cast<int>(first_cheat - rows.begin());
+    const bool split = left_count < count;
+    const int left_width = f.px(split ? 294 : kPanelW);
+    const int top = f.y + f.px(kRowsTop);
     constexpr int kHintTop = kPanelH - 38;
-    constexpr int kAboveHint = kHintTop - kRowsTop;
-    const int line = f.px(std::min(kRowPitch, kAboveHint / std::max(1, static_cast<int>(rows.size()))));
-    for (std::size_t i = 0; i < rows.size(); ++i, y += line) {
-        const bool on = static_cast<int>(i) == m.settings().row();
-        // Centred on the letters, 9 units below the top of the row at every pitch.
-        const int bar = line - f.px(2);
-        if (on) fill(f.img, {f.x + f.px(6), y + f.px(9) - bar / 2, f.px(kPanelW - 12), bar}, kRowOn);
-        const bool locked = !m.settings().enabled(*rows[i]);  // reine Anzeige (Renderer): grau
-        draw_text(f.img, f.fonts.body, {f.x + f.px(14), y},
-                  {m.label(rows[i]->title ? rows[i]->title : rows[i]->id), on       ? kTabOn
-                                                                           : locked ? kGrey
-                                                                                    : kText});
-        const bool typing = on && !m.settings().typing().empty();
-        const std::string v = typing ? m.settings().typing() + "_" : m.settings().shown(*rows[i]);
-        const std::string shown = rows[i]->kind == re::menu::Kind::Action ? std::string() : (on ? "< " + v + " >" : v);
-        draw_text(f.img, f.fonts.body, {f.x + f.px(kPanelW - 14) - f.fonts.body.width(shown), y},
-                  {shown, on ? kAccent : kMuted});
+    const int across = std::max(left_count, count - left_count);
+    const int line = f.px(std::min(kRowPitch, (kHintTop - kRowsTop) / std::max(1, across)));
+    for (int i = 0; i < count; ++i) {
+        const bool right = i >= left_count;
+        const Rect cell = right
+                              ? Rect{f.x + left_width, top + (i - left_count) * line, f.px(kPanelW) - left_width, line}
+                              : Rect{f.x, top + i * line, left_width, line};
+        draw_setting(f, m, *rows[static_cast<std::size_t>(i)], cell, i == m.settings().row());
     }
-    if (const std::string hint = m.hint(); !hint.empty())
-        draw_text(f.img, f.fonts.small, {f.x + f.px(14), f.y + f.px(kHintTop)}, {hint, kMuted});
-    const int room = f.y + f.px(kHintTop - 2) - y;
-    if (map && room > 0) fit(f.img, *map, {f.x + f.px(14), y, f.px(kPanelW - 28), room});
+    const int bottom = f.y + f.px(kHintTop);
+    const int map_y = top + left_count * line;
+    if (map && bottom - map_y > f.px(2))
+        fit(f.img, *map, {f.x + f.px(14), map_y, left_width - f.px(28), bottom - map_y - f.px(2)});
+    if (split) fill(f.img, {f.x + left_width, top, 1, bottom - top - f.px(6)}, kBorder);
+    const Point hint_at{f.x + f.px(14), bottom};
+    const std::string hint = split && !message.empty() ? message : m.hint();
+    if (!hint.empty()) draw_text(f.img, f.fonts.small, hint_at, {hint, split && !message.empty() ? kAccent : kMuted});
 }
 
 void draw_saves(const Frame& f, const debug::SlotMenuView& s) {
@@ -193,7 +208,7 @@ Image InternalMenu::paint(int w, int h, int unit, const debug::SlotMenuView& sav
     if (on_saves())
         draw_saves(f, saves);
     else
-        draw_settings(f, *this, picture_);
+        draw_settings(f, *this, picture_, saves.message);
     const char* help = on_saves() ? "Tab next tab   Up/Down slot   Enter load   S save   Del erase   Esc close"
                                   : "Left/Right value   Up/Down row   Tab next tab   Enter change   Esc close";
     draw_text(img, fonts.small, {f.x + f.px(12), f.y + f.px(kPanelH - 20)}, {help, kMuted});

@@ -17,6 +17,7 @@
 namespace evermore {
 
 void new_party(script::Vm& vm, ActorEngine& engine);
+void restore_party_progress(script::Vm& vm, const ActorEngine& engine);
 
 // Apply equipment ($8F91E6, $8F9441): in a new game and at the start of every character pass ($8FAF65); scripts
 // use this to switch the dog, for example ($2443). No effect without new values ($2441/$2443 = 0, $243D/$243F
@@ -35,7 +36,11 @@ void reset_teleport_party_palettes(script::Vm& vm, const SpriteRom& rom);
 void refresh_party_values(evermore::span<std::uint8_t> wram, const combat::CombatRom& rom, combat::PartyMember who);
 
 // $8F8310 (boy) or $8F84E5 (dog): one level up, new threshold and values, full HP.
-void level_up(evermore::span<std::uint8_t> wram, const combat::CombatRom& rom, combat::PartyMember who);
+enum class LevelNotice : std::uint8_t { Show, Quiet };
+void level_up(evermore::span<std::uint8_t> wram, const combat::CombatRom& rom, combat::PartyMember who,
+              LevelNotice notice = LevelNotice::Show);
+void raise_party_levels(span<std::uint8_t> wram, const combat::CombatRom& rom, unsigned count);
+void equip_party_weapon(script::Vm& vm, ActorEngine& engine, std::uint16_t weapon);
 
 // $8FC03A: hit points up to the most the record of the figure allows, and no damage is still to come. The caller
 // writes the number in the HUD.

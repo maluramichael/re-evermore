@@ -150,6 +150,8 @@ void MenuUi::refresh() {
     for (std::size_t i = 0; i < debug::kSpeeds.size(); ++i)
         if (debug::kSpeeds[i] == game_.debug_state().speed) m.set("speed", static_cast<int>(i));
     m.set("info", game_.debug_state().overlay);
+    const bool party_ready = game_.can_use_party_cheat();
+    for (const auto& action : debug::kPartyCheatRows) m.set_enabled(action.id, party_ready);
 }
 
 // Das Menü wurde im Spiel (F10, Esc) auf- oder zugemacht: Einstellungen neu einlesen bzw. schließen.
@@ -237,6 +239,8 @@ void MenuUi::act(const char* id) {
         const re::menu::Menu& m = menu_.settings();
         game_.teleport(m.value("teleport_map"), static_cast<Kit>(m.value("teleport_kit")));
     }
+    for (const auto& action : debug::kPartyCheatRows)
+        if (key == action.id) return game_.use_party_cheat(action.cheat, action.confirmation);
 }
 
 bool MenuUi::apply_cheat(std::string_view id, bool on) {

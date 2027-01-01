@@ -1,5 +1,6 @@
 #include "scene/party.h"
 
+#include <algorithm>
 #include <cstdint>
 
 #include "combat/party_values.h"
@@ -34,6 +35,7 @@ constexpr std::uint16_t kBoyAction6C = 0x0A6C, kBoyAction6CValue = 0x478E;
 
 // Equipment ($8F91E6): add/remove item ($243D/$243F, bit from $8C:BF91/$8C:BFB9), new weapon ($2441, tables in
 // core/item_tables.h), weapon ($0ABA) and shown weapon ($1436); dog ($8F9441: $2443, table $8F:9433).
+constexpr std::uint16_t kNoWeapon = 0x23BF;
 constexpr std::uint16_t kItemAdd = 0x243D, kItemRemove = 0x243F, kWeaponNew = 0x2441, kDogGearNew = 0x2443;
 constexpr std::uint16_t kWeapon = 0x0ABA, kWeaponShown = 0x1436, kDogGear = 0x2363;
 constexpr std::uint32_t kItemFlagAddr = 0x8CBF91, kItemFlagBits = 0x8CBFB9;
@@ -178,7 +180,6 @@ bool change_items(Vm& vm, ActorEngine& engine) {
 // $8F9249-$8F9440.
 void equip_weapon(Vm& vm, ActorEngine& engine) {
     const SpriteRom& rom = engine.rom();
-    constexpr std::uint16_t kNoWeapon = 0x23BF;
     if (const std::uint16_t x = vm.r16(kWeaponNew); x & 0x8000) {
         // $8F9250: clear all weapon bits (entries 1-13 of the tables), no weapon ($23BF = 1).
         constexpr unsigned kWeaponEntries = 0x1A;
@@ -250,6 +251,16 @@ void prepare(Vm& vm, std::uint16_t e, std::uint16_t record, std::uint16_t field8
     vm.w16(e + kField94, static_cast<std::uint16_t>(field94));
 }
 
+void set_next_level(span<std::uint8_t> wram, const combat::CombatRom& rom, combat::PartyMember who,
+                    std::uint16_t level) {
+    const bool boy = who == combat::PartyMember::Boy;
+    const auto figure = boy ? script::kBoyEntity : script::kDogEntity;
+    // The next threshold is a 24-bit table entry. The first entry belongs to a level 1 character.
+    const std::uint32_t row = (boy ? kBoyField94 : kDogField94) + (level - 1u) * 3u;
+    write_u16(wram, figure + kFigureNextLevel, rom.word(row));
+    wram[figure + kFigureNextLevel + 2] = static_cast<std::uint8_t>(rom.word(row + 1) >> 8);
+}
+
 }  // namespace
 
 void refresh_party_values(evermore::span<std::uint8_t> wram, const combat::CombatRom& rom, combat::PartyMember who) {
@@ -267,20 +278,53 @@ void refresh_party_values(evermore::span<std::uint8_t> wram, const combat::Comba
     if (v.butt_power) write_u16(wram, kButtPower, *v.butt_power);
 }
 
-void level_up(evermore::span<std::uint8_t> wram, const combat::CombatRom& rom, combat::PartyMember who) {
+void level_up(evermore::span<std::uint8_t> wram, const combat::CombatRom& rom, combat::PartyMember who,
+              LevelNotice notice) {
     const bool boy = who == combat::PartyMember::Boy;
     const std::size_t level_at = boy ? kBoyLevel : kDogLevel;
     const std::size_t figure = boy ? script::kBoyEntity : script::kDogEntity;
     const std::uint16_t record = boy ? kBoyRecord : kDogRecord;
     const std::uint16_t level = static_cast<std::uint16_t>(peek_u16(wram, level_at) + 1);
     write_u16(wram, level_at, level);
-    // The next threshold, 24 bits per level; table values for level 1 are at kBoyField94 or kDogField94.
-    const std::uint32_t row = (boy ? kBoyField94 : kDogField94) + (level - 1u) * 3u;
-    write_u16(wram, figure + kFigureNextLevel, rom.word(row));
-    wram[figure + kFigureNextLevel + 2] = static_cast<std::uint8_t>(rom.word(row + 1) >> 8);
+    set_next_level(wram, rom, who, level);
     refresh_party_values(wram, rom, who);
     write_u16(wram, figure + kFigureHp, peek_u16(wram, record + kRecMaxHp));  // $8F8327: volle HP
-    party_level_message(wram, rom, who, level);
+    if (notice == LevelNotice::Show) party_level_message(wram, rom, who, level);
+}
+
+void raise_party_levels(span<std::uint8_t> wram, const combat::CombatRom& rom, unsigned count) {
+    for (const auto who : {combat::PartyMember::Boy, combat::PartyMember::Dog}) {
+        const bool boy = who == combat::PartyMember::Boy;
+        const auto level = boy ? kBoyLevel : kDogLevel;
+        const auto xp = boy ? script::kBoyExperience : script::kDogExperience;
+        const auto figure = boy ? script::kBoyEntity : script::kDogEntity;
+        const auto record = boy ? kBoyRecord : kDogRecord;
+        for (unsigned i = 0; i < count && peek_u16(wram, level) < combat::kMaxLevel; ++i) {
+            const auto threshold = peek_u24(wram, figure + kFigureNextLevel);
+            write_u32(wram, xp, std::max(peek_u32(wram, xp), threshold));
+            level_up(wram, rom, who, LevelNotice::Quiet);
+        }
+        write_u16(wram, figure + kFigureHp, peek_u16(wram, record + kRecMaxHp));
+    }
+}
+
+void restore_party_progress(Vm& vm, const ActorEngine& engine) {
+    // SRAM has the equipped weapon and levels, while the map loader needs the weapon byte and live XP thresholds.
+    const auto weapon = vm.r16(kWeapon);
+    if (weapon != 0 && weapon <= kBazooka && (weapon & 1u) == 0)
+        vm.mem[kWeaponByte] = static_cast<std::uint8_t>(weapon);
+    if (const auto* rom = engine.figure_pass().combat_rom()) {
+        set_next_level(vm.mem, *rom, combat::PartyMember::Boy,
+                       std::clamp(vm.r16(kBoyLevel), u16(1), combat::kMaxLevel));
+        set_next_level(vm.mem, *rom, combat::PartyMember::Dog,
+                       std::clamp(vm.r16(kDogLevel), u16(1), combat::kMaxLevel));
+    }
+}
+
+void equip_party_weapon(Vm& vm, ActorEngine& engine, std::uint16_t weapon) {
+    vm.w16(kNoWeapon, 0);
+    vm.w16(kWeaponNew, weapon);
+    equip_weapon(vm, engine);
 }
 
 bool equip_party(Vm& vm, ActorEngine& engine) {

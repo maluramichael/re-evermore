@@ -88,6 +88,8 @@ public:
     // Das Spiel mit seiner Skript-VM, nullptr in der Kartenansicht.
     const ScriptMap* script_map() const { return play_.get(); }
     bool script_running() const;
+    bool can_use_party_cheat() const;
+    bool use_party_cheat(PartyCheat cheat);
     // Prüfnähte (scene/script_map.h), auch für Schnappschüsse.
     void set_pass_seam(PassSeam seam, SearchSeam search = {});
     // Bilder, die clone() nachspielen muss: seit dem Eintritt oder der letzten gemerkten Kopie.

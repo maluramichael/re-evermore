@@ -16,17 +16,20 @@
 #include "core/log_line.h"
 #include "game/field_stage.h"
 #include "game/game.h"
+#include "game/intro_stage.h"
 #include "game/menu_stages.h"
 #include "game/menu_ui.h"
 #include "game/teleport.h"
 #include "game_support.h"
 #include "gfx/ppu_render.h"
+#include "menu/ring_lists.h"
 #include "picture_file.h"
 #include "platform/display.h"
 #include "platform/win32_util.h"
 #include "platform/window.h"
 #include "re/file.h"
 #include "re/menu_standard.h"
+#include "save/sram.h"
 #include "scene/fight.h"
 #include "scene/party.h"
 #include "script/memory.h"
@@ -483,4 +486,187 @@ EVERMORE_TEST_DATA(game_teleport_loads_every_map) {
         bad += " " + std::to_string(map);
     }
     check(bad.empty(), "maps that do not load:" + bad);
+}
+
+namespace {
+
+std::vector<std::uint8_t> cheat_memory(const Rig& r) {
+    const auto wram = r.field()->wram();
+    return {wram.begin(), wram.end()};
+}
+
+bool use_cheat(const Rig& r, std::string_view id) {
+    const auto rows = r.menu->internal().settings().rows().size();
+    for (std::size_t i = 0; i < rows && r.selected() != id; ++i) r.tap(VK_DOWN);
+    if (r.selected() != id) return false;
+    r.tap(VK_RETURN);
+    return r.open() && r.game->message_visible();
+}
+
+void check_small_cheats(const Rig& r) {
+    constexpr std::size_t kCallBeads = menu::kItemCounts + 7, kJaguarFlags = 0x2262;
+    auto expected = cheat_memory(r);
+    const auto expect = [&](std::string_view id) {
+        check(use_cheat(r, id) && cheat_memory(r) == expected, std::string(id) + " changed only its own values");
+    };
+    expected[kCallBeads] = 99;
+    expect("give_beads");
+    for (unsigned i = 0; i < 4; ++i) write_u24(expected, script::kMoney + i * 3, 99999);
+    expect("give_money");
+    expected[kJaguarFlags] |= 0x02;
+    expect("give_jaguar_ring");
+}
+
+void check_act_cheats(const Rig& r) {
+    constexpr std::array<std::uint16_t, 4> kWeapons = {0x12, 0x14, 0x16, 0x10};
+    constexpr std::array<std::uint16_t, 4> kOwned = {0x111, 0x333, 0x1777, 0x1FFF};
+    constexpr std::array<std::uint16_t, 4> kArmor = {6, 12, 18, 24};
+    constexpr std::array<std::uint16_t, 4> kCollar = {0x4A, 0x4C, 0x50, 0x50};
+    const auto& tables = r.data->ring_tables();
+    for (std::size_t i = 0; i < kWeapons.size(); ++i) {
+        const std::string act = std::to_string(i + 1);
+        check(use_cheat(r, "gear_act" + act), "Act " + act + " action available");
+        const auto inv = menu::read_ring_inventory(tables, r.field()->wram());
+        const auto armor = kArmor[i];
+        const std::array<std::uint16_t, 4> pieces = {armor, script::u16(armor + 0x18), script::u16(armor + 0x30),
+                                                     kCollar[i]};
+        check(inv.equipped_weapon == kWeapons[i] && inv.weapons == kOwned[i], "Act " + act + " weapons");
+        for (std::size_t slot = 0; slot < pieces.size(); ++slot) {
+            const auto param = pieces[slot];
+            check(inv.worn[slot] == tables.gear_record(param) && inv.gear[param / 2u - 1u] == 1,
+                  "Act " + act + " armor slot " + std::to_string(slot));
+        }
+    }
+}
+
+void check_level_cheat(const Rig& r) {
+    auto expected = cheat_memory(r);
+    const combat::CombatRom tables(r.data->rom());
+    constexpr std::array<std::uint16_t, 2> kLevel = {script::kBoyLevel, script::kDogLevel};
+    constexpr std::array<std::uint16_t, 2> kFigures = {script::kBoyEntity, script::kDogEntity};
+    constexpr std::array<std::uint16_t, 2> kExperience = {script::kBoyExperience, script::kDogExperience};
+    for (std::size_t i = 0; i < kFigures.size(); ++i) {
+        const auto who = i == 0 ? combat::PartyMember::Boy : combat::PartyMember::Dog;
+        for (int step = 0; step < 10; ++step) {
+            write_u32(expected, kExperience[i], peek_u24(expected, kFigures[i] + 0x94));
+            level_up(expected, tables, who, LevelNotice::Quiet);
+        }
+    }
+    check(use_cheat(r, "raise_levels") && cheat_memory(r) == expected, "ten normal levels, XP and full HP");
+    for (int i = 0; i < 10; ++i) r.tap(VK_RETURN);
+    const auto wram = r.field()->wram();
+    for (const auto at : kLevel) check(peek_u16(wram, at) == 99, "levels stop at 99");
+}
+
+void check_cheat_saves(const Rig& r, const Snapshot& before) {
+    const auto expected = cheat_memory(r);
+    SaveSlot slot;
+    capture_slot(slot, expected, {});
+    Sram card;
+    card.put_slot(0, slot);
+    const FieldStage& stage = *r.field();
+    Flow loaded(*r.data,
+                std::make_unique<IntroStage>(*r.data, stage.frame(), stage.song(), stage.ppu(), nullptr, card.slot(0)));
+    loaded.skip_film();
+    if (loaded.scene().kind() != SceneKind::Field) return check(false, "cheat save loads to the field");
+    const auto restored = static_cast<const FieldStage&>(loaded.scene()).wram();
+    const Bytes wram = expected;
+    for (const auto at : {script::kBoyExperience, script::kDogExperience})
+        check(peek_u32(wram, at) == peek_u32(restored, at), "experience after loading SRAM");
+    for (const auto at : {script::kBoyLevel, script::kDogLevel})
+        check(peek_u16(wram, at) == peek_u16(restored, at), "level after loading SRAM");
+    for (const auto figure : {script::kBoyEntity, script::kDogEntity})
+        check(peek_u24(wram, figure + 0x94) == peek_u24(restored, figure + 0x94), "next level after loading SRAM");
+    const auto& tables = r.data->ring_tables();
+    const auto inv = menu::read_ring_inventory(tables, restored);
+    const auto wanted = menu::read_ring_inventory(tables, wram);
+    check(inv.weapons == wanted.weapons && inv.equipped_weapon == wanted.equipped_weapon && inv.worn == wanted.worn,
+          "weapons and worn armor after loading SRAM");
+    check(inv.items == wanted.items && inv.formulas == wanted.formulas && inv.ingredients == wanted.ingredients &&
+              inv.ammo == wanted.ammo && inv.gear == wanted.gear,
+          "inventory after loading SRAM");
+    check(restored[0x2262] == wram[0x2262], "Jaguar Ring after loading SRAM");
+    for (unsigned i = 0; i < 4; ++i)
+        check(peek_u24(wram, script::kMoney + 3 * i) == peek_u24(restored, script::kMoney + 3 * i),
+              "currency after loading SRAM");
+
+    r.tap(VK_F10);
+    r.tap(VK_F5);
+    r.game->load(before);
+    r.tap(VK_F9);
+    check(cheat_memory(r) == expected, "F10 save restores the full cheat state");
+}
+
+void check_cheats_locked(const Rig& r) {
+    r.tap(VK_F10);
+    check(r.to_teleporter(), "Cheats tab is visible");
+    const auto& menu = r.menu->internal().settings();
+    for (const auto* row : menu.rows()) {
+        const std::string_view id = row->id;
+        if (row->kind == re::menu::Kind::Action && id != "teleport_go")
+            check(!menu.enabled(*row), std::string(id) + " is disabled outside normal play");
+    }
+    r.tap(VK_F10);
+}
+
+int run_distance(const Rig& r, const Snapshot& start) {
+    r.game->load(start);
+    const auto x = [&r] { return peek_u16(r.field()->wram(), actor_word(script::kBoyEntity, ActorWord::X)); };
+    const int before = x();
+    r.run(1);
+    r.press(VK_RIGHT);
+    r.press('D');  // A runs with the Jaguar Ring.
+    r.run(15);
+    r.release('D');
+    r.release(VK_RIGHT);
+    return x() - before;
+}
+
+void check_game_over_cheats(const Rig& r) {
+    check(r.game->teleport(79, Kit::NewGame), "jump to the fight");
+    r.run(300);
+    if (!r.field() || !r.field()->script_map()->game_over()) return check(false, "game over reached");
+    check_cheats_locked(r);
+    check(r.field()->script_map()->game_over() != nullptr, "F10 leaves game over in progress");
+}
+
+}  // namespace
+
+EVERMORE_TEST_DATA(menu_ui_party_cheats_apply_without_leaving_the_map) {
+    const Rig r(rom_dir, Cheats::On, From::Title);
+    if (!r.data) return check(false, "Europe ROM loaded");
+    check_cheats_locked(r);
+    check(r.game->teleport(kJungleMap, Kit::NewGame), "jump to field");
+    check(!r.game->can_use_party_cheat(), "transition blocks immediate actions");
+    r.run(100);
+    if (!r.game->can_use_party_cheat()) return check(false, "normal field enables immediate actions");
+
+    const auto before = r.game->snapshot();
+    const int frame = r.field()->frame();
+    r.tap(VK_F10);
+    if (!r.to_teleporter()) return check(false, "Cheats tab available");
+    check_small_cheats(r);
+    check_act_cheats(r);
+    check_level_cheat(r);
+    auto expected = cheat_memory(r);
+    give_everything(r.data->ring_tables(), expected);
+    check(use_cheat(r, "give_everything") && cheat_memory(r) == expected, "Everything matches the teleport kit");
+    check(r.game->message() == "Everything granted", "menu action confirms the change");
+    check(r.map() == kJungleMap && r.field()->frame() == frame, "same map and frame after every action");
+    r.save_picture(out_dir(rom_dir) / "ui-party-cheats.png");
+    check_cheat_saves(r, before);
+    const auto with_jaguar = r.game->snapshot();
+    const int walk = run_distance(r, before);
+    const int run = run_distance(r, with_jaguar);
+    check(walk > 0 && run > walk, evermore::format("A runs on the same map: walk {}, run {} pixels", walk, run));
+    r.game->load(with_jaguar);
+
+    r.run(2);
+    r.press('A');  // Y opens the ring.
+    r.run(10);
+    r.release('A');
+    if (!r.field()->script_map()->in_ring()) return check(false, "ring is open");
+    check_cheats_locked(r);
+    check(r.field()->script_map()->in_ring(), "opening and closing F10 leaves the ring open");
+    check_game_over_cheats(r);
 }

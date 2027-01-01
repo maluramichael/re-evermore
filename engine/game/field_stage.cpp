@@ -327,6 +327,19 @@ SceneInfo FieldStage::info() const {
     return i;
 }
 
+bool FieldStage::can_use_party_cheat() const {
+    return play_ && play_->can_use_party_cheat();
+}
+
+bool FieldStage::use_party_cheat(PartyCheat cheat) {
+    if (!can_use_party_cheat()) return false;
+    play_->use_party_cheat(entry_->data->ring_tables(), cheat);
+    // The change has no pad input to replay. Keep the new state as the start of the next snapshot.
+    base_ = play_->copy();
+    inputs_.clear();
+    return true;
+}
+
 bool FieldStage::script_running() const {
     return play_ && play_->script().r16(script::kList) != 0;
 }

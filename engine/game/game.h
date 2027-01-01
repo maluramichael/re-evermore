@@ -115,6 +115,8 @@ public:
     // Teleporter of the F10 menu: closes the menu and goes to the map with that equipment (game/teleport.h). false
     // with a message when the map or a new game cannot be built; the menu then stays open.
     bool teleport(int map, Kit kit);
+    bool can_use_party_cheat() const { return !loading() && flow_->can_use_party_cheat(); }
+    void use_party_cheat(PartyCheat cheat, const char* confirmation);
     // Zeilen, Vorschau und Meldung des Menüs der Plätze.
     debug::SlotMenuView menu_view() const;
     // Stellt den Stand aus gespeicherten Eingaben her (-load): wie das Laden aus der Datei, aber am Stück und ohne
