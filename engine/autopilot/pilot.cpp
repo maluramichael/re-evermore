@@ -20,21 +20,21 @@ namespace evermore::autopilot {
 namespace {
 
 constexpr int kTapFrames = 2;
-constexpr int kStuck = 6;          // frames without movement, then sideways
-constexpr int kSidestep = 10;      // sideways this long
-constexpr int kLatticeStep = 8;    // path search lattice in map pixels (the figure's foot is 15 wide)
-constexpr int kFineStep = 4;       // the second try, for ledges narrower than that
-constexpr int kReplanAfter = 20;   // frames without movement, then goto searches the way anew
-constexpr int kAimWidth = 4;       // this close on one axis counts as in line with the enemy
-constexpr int kStrikeX = 24;       // the boy stands this far beside a figure when talking to it
-constexpr int kLead = 8;           // frames of lead: that long the boy winds up
-constexpr int kEngage = 120;       // farther away he walks towards the enemy
-constexpr int kPatience = 120;     // so many frames for its charge, then he goes to it
-constexpr int kQuietFrames = 900;  // no-enemies: the raptors come in waves
-constexpr int kParked = 16;        // hidden figures lie at 8,8
-constexpr int kKeepAway = 96;      // distance while the gauge charges
-constexpr int kStepAside = 16;     // trial step when dodging
-constexpr int kTargetDrift = 8;    // the goal may move this far before searching again
+constexpr int kStuck = 6;                           // frames without movement, then sideways
+constexpr int kSidestep = 10;                       // sideways this long
+constexpr int kLatticeStep = 8;                     // path search lattice in map pixels (the figure's foot is 15 wide)
+constexpr int kFineStep = 4;                        // the second try, for ledges narrower than that
+constexpr int kReplanAfter = 20;                    // frames without movement, then goto searches the way anew
+constexpr int kAimWidth = 4;                        // this close on one axis counts as in line with the enemy
+constexpr int kStrikeX = 24;                        // the boy stands this far beside a figure when talking to it
+constexpr int kLead = 8;                            // frames of lead: that long the boy winds up
+constexpr int kEngage = 120;                        // farther away he walks towards the enemy
+constexpr int kPatience = 120;                      // so many frames for its charge, then he goes to it
+constexpr int kQuietFrames = 900;                   // no-enemies: the raptors come in waves
+constexpr int kParked = 16;                         // hidden figures lie at 8,8
+constexpr int kKeepAway = 96;                       // distance while the gauge charges
+constexpr int kStepAside = 16;                      // trial step when dodging
+constexpr int kTargetDrift = 8;                     // the goal may move this far before searching again
 constexpr int kEnemyBerth = 40, kFigureBerth = 14;  // goto keeps this much distance to enemies and other figures
 constexpr int kReplanEvery = 45;                    // figures wander: refresh the way
 // If no enemy loses hit points for this long, the position is wrong: back to where the fight began.

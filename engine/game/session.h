@@ -35,11 +35,11 @@ struct SessionOptions {
     int hud_inset = kHudEdges;
     int ui_scale = 1;
     bool integer_scale = true, black_borders = false;  // overlay at start, for the menu
-    std::string menu_key;           // -menukey: key of the internal menu, empty = the ini's or F10
-    std::string language;           // -lang: language of the dialogues, empty = the ROM's
-    VolumeSwitches volumes;         // over evermore.ini [sound]
-    bool skip_intro = false;        // -skipintro: skip logo, title build-up and intro (game/game.h)
-    std::filesystem::path exe_dir;  // evermore.ini and slots
+    std::string menu_key;                              // -menukey: key of the internal menu, empty = the ini's or F10
+    std::string language;                              // -lang: language of the dialogues, empty = the ROM's
+    VolumeSwitches volumes;                            // over evermore.ini [sound]
+    bool skip_intro = false;                           // -skipintro: skip logo, title build-up and intro (game/game.h)
+    std::filesystem::path exe_dir;                     // evermore.ini and slots
     // Quick entry (development only).
     std::filesystem::path keys_file;  // -keys @<file>: test channel from a file instead of from keys
     std::wstring load;                // -load: slot 1 to 9 or slot file (game/startup.h)
