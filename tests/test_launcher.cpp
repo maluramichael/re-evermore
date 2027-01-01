@@ -81,6 +81,8 @@ constexpr const char* kCommandLineOnly[] = {
 constexpr Exempt kIniCovered[] = {
     {"display re::settings::kWindowKey", "Picture, Window mode (-mode); the engine stores the last one itself"},
     {"display \"mode\"", "the name of earlier releases for the window mode"},
+    {"display re::settings::kWidthKey", "Picture, Window size"},
+    {"display re::settings::kHeightKey", "Picture, Window size"},
     {"game \"language\"", "Game, Game language (-lang)"},
     {"keys p.key", "Controls, the twelve buttons of the pad"},
     {"keys re::settings::kMenuKeyKey", "Controls, Menu key"},
@@ -430,6 +432,27 @@ EVERMORE_TEST(report_f10_settings_survive_a_standalone_or_launcher_restart) {
         check(keys.keys(button.pad) == std::vector<int>{'K'}, std::string("standalone: ") + button.key);
         check(again.value(button.key) == "K", std::string("launcher: ") + button.key);
     }
+}
+
+EVERMORE_TEST(launcher_window_size_is_shared_with_the_game) {
+    Rig rig;
+    check(rig.launcher.model.set(re::settings::kWindowSizeId, "1280x720"), "launcher selects the streaming preset");
+    check(rig.launcher.save(), "launcher stores the game settings");
+    const auto engine_ini = rig.dir / "evermore.ini";
+    re::menu::Menu menu(debug::menu_entries(debug::default_languages()), {});
+    menu.load(debug::ini_store(engine_ini.wstring()));
+    check(menu.window_size() == re::WindowSize{1280, 720}, "F10 reads the launcher preset");
+    menu.set_window_size({1440, 900});
+    menu.save(debug::ini_store(engine_ini.wstring()));
+    const Rig restarted({}, content(engine_ini));
+    check(restarted.value(re::settings::kWindowSizeId) == "1440x900", "launcher reads the game's size pair");
+    const bool background = background_mode();
+    set_background_mode(false);
+    check(start_options({}, rig.dir).window_size == re::WindowSize{1440, 900}, "standalone start reads the same pair");
+    check(start_options({L"-background"}, rig.dir).window_size.automatic(), "background start ignores the pair");
+    write_setting(engine_ini, "display", re::settings::kHeightKey, "900junk");
+    check(start_options({}, rig.dir).window_size.automatic(), "a malformed dimension falls back to Automatic");
+    set_background_mode(background);
 }
 
 // The sliders are stored in evermore.ini, where the menu of the game writes them, and reach the engine as switches.

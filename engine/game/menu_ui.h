@@ -68,6 +68,7 @@ private:
     void type_number(const debug::KeyDown& keys);
     void act(const char* id);
     void apply(const char* id);
+    void save_settings() const;
     bool apply_cheat(std::string_view id, bool on);
     const Image* map_preview();
     bool menu_ui_capturing() const { return menu_.open() && menu_.settings().capturing(); }

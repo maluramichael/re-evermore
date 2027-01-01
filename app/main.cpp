@@ -186,6 +186,7 @@ int play(const Options& o, game::Session* session) {
     const DisplayMode mode = o.mode.value_or(DisplayMode::Window);
     const auto ini = program_folder() / L"evermore.ini";
     WindowOptions wo;
+    wo.window_size = o.window_size;
     wo.border = o.border;
     wo.integer_scale = o.integer_scale;
     wo.renderer = o.renderer;

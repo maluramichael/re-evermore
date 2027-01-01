@@ -21,14 +21,22 @@
 namespace evermore::game {
 namespace {
 
-re::menu::Hooks menu_hooks(std::function<void(const char*)> act, std::function<void(const char*)> changed) {
+re::menu::Hooks menu_hooks(Window& window, std::function<void(const char*)> act,
+                           std::function<void(const char*)> changed) {
     re::menu::Hooks h;
     h.act = std::move(act);
     h.changed = [changed = std::move(changed)](const char* id, int) { changed(id); };
     h.label = [](std::string_view id) { return debug::menu_label(id); };
-    h.hint = [](std::string_view id) { return debug::menu_hint(id); };
+    h.hint = [&window](std::string_view id) -> std::string {
+        if (id == re::settings::kWindowSizeId)
+            return window.window_size_unavailable() ? "Size does not fit this display."
+                                                    : "Client pixels. Windowed mode only.";
+        return debug::menu_hint(id);
+    };
     h.key_name = [](int vk) { return key_name(vk); };
     h.key_code = [](std::string_view name) { return key_code(name); };
+    h.apply_window_size = [&window](re::WindowSize size) { return window.set_window_size(size); };
+    h.window_size_unavailable = [&window] { return window.window_size_unavailable(); };
     return h;
 }
 
@@ -38,6 +46,8 @@ re::menu::Store start_store(const MenuStart& start, const Game& game, const Wind
                             const std::vector<const char*>& languages) {
     std::map<std::string, std::string> values{
         {re::settings::kWindowKey, re::settings::kWindowValues[static_cast<int>(window.mode())]},
+        {re::settings::kWidthKey, std::to_string(window.window_size().width)},
+        {re::settings::kHeightKey, std::to_string(window.window_size().height)},
         {re::settings::kBordersKey, re::settings::kBordersValues[start.black_borders ? 1 : 0]},
         {re::settings::kIntegerScaleKey, std::to_string(start.integer_scale)},
         {re::settings::kSkipIntroKey, std::to_string(start.skip_intro)},
@@ -83,7 +93,8 @@ MenuUi::MenuUi(Game& game, Window& window, const MenuStart& start)
       window_(window),
       language_names_(language_names(start.languages)),
       menu_(debug::menu_entries(language_names_),
-            menu_hooks([this](const char* id) { act(id); }, [this](const char* id) { apply(id); })),
+            menu_hooks(
+                window, [this](const char* id) { act(id); }, [this](const char* id) { apply(id); })),
       start_(start),
       wide_(start.widescreen),
       hud_inset_(start.hud_inset),
@@ -93,6 +104,7 @@ MenuUi::MenuUi(Game& game, Window& window, const MenuStart& start)
     m.set_allowed(!background_mode() || start.allow_in_background);
     m.set_developer(start.developer);
     m.set("cheats", start.developer);
+    m.set_enabled(re::settings::kWindowSizeId, window_.window_size_allowed());
     m.set_enabled("renderer", kLocked);  // nur Anzeige: grau, übersprungen, nicht änderbar
     m.set("god_mode", game_.flow().god_mode());
     m.set("max_damage", game_.flow().max_damage());
@@ -189,6 +201,10 @@ void MenuUi::type_number(const debug::KeyDown& keys) {
 }
 
 void MenuUi::update(const debug::KeyDown& keys) {
+    if (window_.take_window_size_reset()) {
+        menu_.settings().set_window_size({});
+        save_settings();
+    }
     performance_key(keys);
     const bool open = game_.debug_state().menu;
     const re::menu::Menu& m = menu_.settings();
@@ -290,8 +306,12 @@ void MenuUi::apply(const char* id) {
         window_.performance().set_corner(static_cast<re::perf::Corner>(v));
     }
     restore_default_key(m, id);
+    save_settings();
+}
+
+void MenuUi::save_settings() const {
     // Rows with a section go to evermore.ini, those the launcher offers too to launcher.ini.
-    if (!background_mode()) m.save(debug::ini_store((start_.exe_dir / L"evermore.ini").wstring()));
+    if (!background_mode()) menu_.settings().save(debug::ini_store((start_.exe_dir / L"evermore.ini").wstring()));
 }
 
 debug::KeyDown MenuUi::filter(const debug::KeyDown& keys) const {
@@ -322,7 +342,7 @@ std::string MenuUi::paint_state(Size client, int unit) const {
                     (menu_.settings().capturing() ? "/capture/" : "/") + std::to_string(view.selected) + "/" +
                     view.message + "/" + std::to_string(reinterpret_cast<std::uintptr_t>(view.preview));
     for (const re::menu::Entry* e : menu_.settings().rows()) s += "|" + menu_.settings().shown(*e);
-    s += "|" + menu_.settings().typing() + "|" + view.message;
+    s += "|" + menu_.settings().typing() + "|" + menu_.hint() + "|" + view.message;
     for (const debug::SlotRow& r : view.rows) s += "|" + r.label;
     for (const std::string& d : view.details) s += "|" + d;
     return s;

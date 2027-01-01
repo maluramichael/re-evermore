@@ -94,9 +94,9 @@ void draw_settings(const Frame& f, const InternalMenu& m, const Image* map) {
         if (on) fill(f.img, {f.x + f.px(6), y + f.px(9) - bar / 2, f.px(kPanelW - 12), bar}, kRowOn);
         const bool locked = !m.settings().enabled(*rows[i]);  // reine Anzeige (Renderer): grau
         draw_text(f.img, f.fonts.body, {f.x + f.px(14), y},
-                  {m.label(rows[i]->id), on       ? kTabOn
-                                         : locked ? kGrey
-                                                  : kText});
+                  {m.label(rows[i]->title ? rows[i]->title : rows[i]->id), on       ? kTabOn
+                                                                           : locked ? kGrey
+                                                                                    : kText});
         const bool typing = on && !m.settings().typing().empty();
         const std::string v = typing ? m.settings().typing() + "_" : m.settings().shown(*rows[i]);
         const std::string shown = rows[i]->kind == re::menu::Kind::Action ? std::string() : (on ? "< " + v + " >" : v);

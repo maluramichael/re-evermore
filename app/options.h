@@ -7,6 +7,7 @@
 
 #include "game/volumes.h"
 #include "platform/display.h"
+#include "re/window_size.h"
 #include "world/room.h"
 
 namespace evermore {
@@ -38,6 +39,7 @@ struct Options {
     // Anzeige (HANDBUCH.md Abschnitt 5 bis 7). -mode window|borderless|exclusive: Startmodus und Ziel von Alt+Enter,
     // ohne -mode gilt der zuletzt gespeicherte; -borders blur|black; -integer on|off; -renderer auto|d3d9|gdi.
     std::optional<DisplayMode> mode;
+    re::WindowSize window_size = {};
     BorderMode border = BorderMode::Blur;
     bool integer_scale = true;
     std::string renderer = "auto";  // -renderer auto|d3d9|gdi (platform/window.h)

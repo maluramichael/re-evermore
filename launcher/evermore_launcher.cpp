@@ -92,6 +92,7 @@ void add_picture_page(Model& model) {
                           .as_switch("-mode");
     for (Choice& choice : window.choices)  // the words of the command line
         choice.arg = choice.value == "windowed" ? "window" : choice.value == "fullscreen" ? "exclusive" : "";
+    add_window_size(model, "game", "display");
     add_renderer(model, "own", "launcher", {"auto", "gdi"}).as_switch("-renderer");
     add_borders(model, "own", "launcher").as_switch("-borders");
     flag(add_integer_scale(model, "own", "launcher", kSharpByDefault).formerly("launcher", "integer"), "-integer");

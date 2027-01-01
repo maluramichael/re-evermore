@@ -58,6 +58,7 @@ Window::Window(const WindowOptions& options) : options_(options) {
     o.alt_enter_switches = false;  // pump() switches
     o.events = true;
     o.oversize = true;  // 4K recordings on a smaller monitor
+    o.window_size = window_size();
     window_ = std::make_unique<re::Window>(narrow(options.title), size.w, size.h, o);
     window_->set_escape_closes(false);  // Esc opens the menu
     if (options.start_mode != DisplayMode::Window) set_mode(options.start_mode);

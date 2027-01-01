@@ -33,6 +33,7 @@ Window::Window(const WindowOptions& options) : options_(options) {
     o.visible = options.visible;
     o.explicit_size = options.client_w > 0 && options.client_h > 0;
     if (!options.spectator && !options.test_modes) o.placement_file = options.placement_file.c_str();
+    o.window_size = window_size();
     window_ = std::make_unique<re::Window>(narrow(options.title), cw, ch, o);
     constexpr bool kEscapeClosesWindow = false;          // Esc öffnet das Menü der Entwicklerplätze, es beendet nichts
     constexpr bool kIntegerScale = true, kBlur = false;  // fertiges Bild 1:1, das Skalieren macht compose

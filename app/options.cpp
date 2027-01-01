@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <array>
+#include <charconv>
 #include <cwchar>
 #include <cwctype>
 
@@ -391,6 +392,14 @@ Options parse_args(const std::vector<std::wstring>& args, Options o) {
     return o;
 }
 
+int window_dimension(const std::optional<std::string>& text) {
+    if (!text) return 0;
+    int number = 0;
+    const char* end = text->data() + text->size();
+    const auto [stop, error] = std::from_chars(text->data(), end, number);
+    return error == std::errc{} && stop == end ? number : -1;
+}
+
 Options stored_options(const std::filesystem::path& program_dir) {
     const re::IniFile launcher = load_settings(program_dir / L"launcher.ini");
     const auto value = [&launcher](const char* key) { return launcher.get("launcher", key); };
@@ -398,6 +407,10 @@ Options stored_options(const std::filesystem::path& program_dir) {
 
     Options o;
     o.mode = saved_display_mode(engine);
+    const re::IniFile settings = load_settings(engine);
+    const re::WindowSize size{window_dimension(settings.get("display", re::settings::kWidthKey)),
+                              window_dimension(settings.get("display", re::settings::kHeightKey))};
+    if (size.valid()) o.window_size = size;
     const auto integer = value(re::settings::kIntegerScaleKey).value_or(value("integer").value_or(""));
     o.integer_scale = re::settings::parse_switch(integer).value_or(o.integer_scale);
     const auto border = value(re::settings::kBordersKey);

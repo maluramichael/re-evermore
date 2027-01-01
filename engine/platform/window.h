@@ -25,6 +25,7 @@ struct WindowOptions {
     std::wstring title = L"re-evermore";
     int client_w = 0;  // 0: the largest whole multiple of 256x224 that fits the work area
     int client_h = 0;
+    re::WindowSize window_size = {};
     bool visible = true;
     BorderMode border = BorderMode::Blur;
     bool integer_scale = true;
@@ -67,6 +68,11 @@ public:
     re::perf::Display& performance() { return performance_; }
     // Größe der Zeichenfläche in Pixeln.
     Size client_size() const;
+    bool window_size_allowed() const;
+    re::WindowSize window_size() const;
+    bool set_window_size(re::WindowSize size);
+    bool window_size_unavailable() const;
+    bool take_window_size_reset();
     // Ränder und ganzzahlige Skalierung im laufenden Fenster ändern (Menü, #3769).
     void set_border(BorderMode border);
     void set_integer_scale(bool on);
@@ -100,6 +106,7 @@ private:
     re::perf::Display performance_;
     Rect rect_;
     bool closed_ = false;
+    bool window_size_rejected_ = false;
     DisplayMode mode_ = DisplayMode::Window;
     int toggles_ = 0;
     std::array<bool, 256> keys_{};  // Windows: from the events of the window; SDL: keys set by post_key

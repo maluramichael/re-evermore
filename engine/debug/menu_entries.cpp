@@ -143,6 +143,7 @@ std::vector<re::menu::Entry> menu_entries(const std::vector<const char*>& langua
     add({
         {re::settings::kWindowKey, kTabPicture, Kind::Choice, "display", re::settings::kWindowKey, 0, 0, 2, 1,
          re::settings::kWindowValues},
+        re::menu::window_size_entry("display"),
         shared_with_launcher({re::settings::kIntegerScaleKey, kTabPicture, Kind::Toggle, nullptr, nullptr, 1},
                              re::settings::kIntegerScaleKey),
         shared_with_launcher({re::settings::kBordersKey, kTabPicture, Kind::Choice, nullptr, nullptr, 0, 0, 1, 1,
