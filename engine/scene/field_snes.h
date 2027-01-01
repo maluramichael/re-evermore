@@ -5,7 +5,8 @@
 // until the NMI, and the tilemap budget for object stamps. A renderer without SNES limits can omit these details.
 //
 // VRAM: BG characters at byte $4000, BG1 tilemap at $0000, BG2 at $0800 (each 32x32 entries of 16x16 pixels),
-// HUD on BG3 (tilemap $1000, characters $3E9-$3FD). CGRAM: rows 1 through 7, and 8-15 with the HUD.
+// HUD on BG3 (tilemap $1000, bars $3E0-$3E7, static characters $3E9-$3FD). CGRAM: rows 1 through 7, and 8-15 with the
+// HUD.
 #include <array>
 #include <cstdint>
 #include <optional>
@@ -48,13 +49,15 @@ struct HudAssets {
 HudAssets read_hud_assets(evermore::span<const std::uint8_t> rom);
 // Hit point box as at $CF9150: hp right-aligned before "/", max_hp left-aligned after it, digits without
 // leading zeroes ($80870C). Two-digit values (30/30) are verified. The middle row shows $2BFF as in the
-// checkpoints. Sprites draw the bar below it.
+// checkpoints. The charge pass replaces it.
 std::array<std::uint16_t, 30> hud_box(const HudAssets& hud, int hp, int max_hp);
 
-// Eight entries for the charge row ($8F8AC1-$8F8B99): Frame with right-aligned percentage, or a full bar.
 // Box without hit points, with an empty charge row.
 std::array<std::uint16_t, 30> hud_frame(const HudAssets& hud);
-std::array<std::uint16_t, 8> hud_charge_entries(bool solid, int percent);
+struct ChargeRow;
+// $8F8ABA: percentage, solid row or four mirrored characters.
+std::array<std::uint16_t, 8> hud_charge_entries(ChargeRow charge);
+std::array<std::uint8_t, 64> hud_charge_tiles(int charge);
 
 class FieldSnes {
 public:

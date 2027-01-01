@@ -89,7 +89,7 @@ public:
     void put_hud_frame(const Field::Hud& box);
     // Only a box's "HP/max" numbers ($8F911A) and its charge row ($8F8ABA).
     void put_hud_hp(const Field::Hud& box);
-    void put_hud_charge(const Field::Hud& box, bool solid, int percent);
+    void put_hud_charge(const Field::Hud& box, ChargeRow charge);
 
     // SNES-format frame: Previous scene leftovers, map, figures, OBJ colors, screen settings and text.
     // memory: WRAM image with the window records.

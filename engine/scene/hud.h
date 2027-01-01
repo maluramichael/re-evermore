@@ -40,15 +40,17 @@ void forget_hud(evermore::span<std::uint8_t> wram);
 // box is enabled. The routine ignores the HUD enable bit ($0B29 bit 0).
 Field::Hud rebuilt_hud_box(evermore::span<const std::uint8_t> wram, int box);
 
-// Charge row under the HP ($8F8ABA): Charge percentage or full bar.
+// Charge row under the HP ($8F8ABA): The two bars use separate character slots, even in a centered box.
 struct ChargeRow {
-    bool solid = false;
-    int percent = 0;
+    enum class Kind { Percent, Solid, BoyBar, DogBar };
+    Kind kind = Kind::Percent;
+    int value = 0;  // Percentage or raw charge for a bar.
+    bool is_bar() const { return kind == Kind::BoyBar || kind == Kind::DogBar; }
 };
 
 // One pass for the boy's or dog's charge row (figure: figure block), only with the box visible. At full
-// charge it shows "100%" for 15 passes (counter $0B4D or $0B4F), then a solid bar. Empty leaves the row as
-// it was (including charges above $400, which the first fight does not reach).
+// charge it shows "100%" for 15 passes (counter $0B4D or $0B4F), then a solid bar. Above $0400 every pass
+// rebuilds the bar without touching this counter. An empty result keeps the previous row.
 std::optional<ChargeRow> charge_row(evermore::span<std::uint8_t> wram, std::uint16_t figure);
 
 // One pass of the warning at low HP ($8F8A55), only for the boy and only while his box is visible: with at most 50 HP

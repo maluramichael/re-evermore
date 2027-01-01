@@ -87,15 +87,18 @@ std::optional<ChargeRow> charge_row(evermore::span<std::uint8_t> wram, std::uint
     const std::uint16_t charge = peek_u16(wram, figure + kChargeField);
     if (charge == kChargeFull) {  // $8F8B00
         const std::uint16_t left = wrap16(peek_u16(wram, count_at) - 1);
-        if (left & 0x8000) return ChargeRow{true, 0};
+        if (left & 0x8000) return ChargeRow{ChargeRow::Kind::Solid, 0};
         write_u16(wram, count_at, left);
-        if (left == kFullCount - 1) return ChargeRow{false, 100};
+        if (left == kFullCount - 1) return ChargeRow{ChargeRow::Kind::Percent, 100};
         return std::nullopt;
     }
-    if (!cmp_negative(charge, kChargeFull)) return std::nullopt;
+    if (!cmp_negative(charge, kChargeFull)) {
+        const auto bar = figure == script::kBoyEntity ? ChargeRow::Kind::BoyBar : ChargeRow::Kind::DogBar;
+        return ChargeRow{bar, charge};
+    }
     const int percent = (((charge >> 2) & 0xFF) * 100) >> 8;
     if (percent == 0) write_u16(wram, count_at, kFullCount);
-    return ChargeRow{false, percent};
+    return ChargeRow{ChargeRow::Kind::Percent, percent};
 }
 
 bool low_hp_warning(evermore::span<std::uint8_t> wram) {

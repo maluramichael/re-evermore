@@ -16,6 +16,7 @@ Das Orakel ist der Maßstab für Slice 1 (`docs/plan.md`, Schritt S0): ein Mesen
 | [eingaben.md](slice/eingaben.md) | Eingaben | was das Orakel wann drückt |
 | [takt.md](slice/takt.md) | Takt | Dauer der Abschnitte, Durchlaufmitschnitte je Karte |
 | [kampf.md](slice/kampf.md) | Kampf, Angriffe im Dschungel | Treffer, Zufall, Mitschnitte der Angriffe |
+| [charge.md](slice/charge.md) | Weapon charge under the HP | BG3 characters, thresholds and recordings for both figures |
 | [tod.md](slice/tod.md) | Tod | Todesskript, Game Over, Neuversuch |
 | [ringmenue.md](slice/ringmenue.md) | Ringmenü, Seite des Hundes, Seite Action, Stereo und Mono | Ringe, Seite des Hundes, Action, Stereo und Mono |
 | [fundstellen.md](slice/fundstellen.md) | Finds on the ground | ingredients and gourds, B in front of the spot |

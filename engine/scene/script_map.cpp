@@ -443,7 +443,7 @@ void ScriptMap::charge_rows() {
             send_apu(kSoundSfxParams, 0);
             send_apu(kSoundSfx, vm_.rom16(kLowHpSound));
         }
-        if (const auto row = charge_row(vm_.mem, figure)) out_.put_hud_charge(box, row->solid, row->percent);
+        if (const auto row = charge_row(vm_.mem, figure)) out_.put_hud_charge(box, *row);
     }
 }
 

@@ -4,6 +4,7 @@
 #include <stdexcept>
 
 #include "core/bytes.h"
+#include "scene/hud.h"
 #include "script/memory.h"
 
 namespace evermore {
@@ -145,14 +146,23 @@ std::array<std::uint16_t, 30> hud_box(const HudAssets& hud, int hp, int max_hp) 
     return box;
 }
 
-std::array<std::uint16_t, 8> hud_charge_entries(bool solid, int percent) {
+std::array<std::uint16_t, 8> hud_charge_entries(ChargeRow charge) {
+    if (charge.is_bar()) {
+        const std::uint16_t first = charge.kind == ChargeRow::Kind::BoyBar ? 0x2FE0 : 0x2FE4;
+        std::array<std::uint16_t, 8> bar{};
+        for (std::size_t i = 0; i < 4; ++i) {
+            bar[4 + i] = static_cast<std::uint16_t>(first + i);
+            bar[3 - i] = bar[4 + i] | 0x4000;
+        }
+        return bar;
+    }
     constexpr std::uint16_t kEdge = 0x2BE9, kOpen = 0x2BF6, kClose = 0x2BF7;
     std::array<std::uint16_t, 8> row = {kEdge, kOpen, kEdge, kEdge, kEdge, kEdge, kClose, kEdge};
-    if (solid) {
+    if (charge.kind == ChargeRow::Kind::Solid) {
         row.fill(kHudBarRow);
         return row;
     }
-    int rest = std::clamp(percent, 0, 999);
+    int rest = std::clamp(charge.value, 0, 100);
     for (std::size_t at = 5; at >= 3; --at) {
         row[at] = static_cast<std::uint16_t>(kHudDigitZero + rest % 10);
         rest /= 10;

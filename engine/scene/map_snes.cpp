@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <utility>
 
+#include "scene/hud.h"
 #include "scene/page_snes.h"
 
 namespace evermore {
@@ -150,8 +151,13 @@ void MapSnes::put_hud_hp(const Field::Hud& box) {
     for (int x = 2; x < 9; ++x) text_.put_entry(box.row, box.col + x, entries[static_cast<std::size_t>(x)]);
 }
 
-void MapSnes::put_hud_charge(const Field::Hud& box, bool solid, int percent) {
-    const auto entries = hud_charge_entries(solid, percent);
+void MapSnes::put_hud_charge(const Field::Hud& box, ChargeRow charge) {
+    const auto entries = hud_charge_entries(charge);
+    if (charge.is_bar()) {
+        const std::size_t start = (entries[4] & 0x03FFu) * 16;
+        const auto tiles = hud_charge_tiles(charge.value);
+        std::copy(tiles.begin(), tiles.end(), text_.vram.begin() + static_cast<std::ptrdiff_t>(start));
+    }
     for (int x = 0; x < 8; ++x) text_.put_entry(box.row + 1, box.col + 1 + x, entries[static_cast<std::size_t>(x)]);
 }
 
