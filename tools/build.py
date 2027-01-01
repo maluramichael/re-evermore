@@ -2,10 +2,13 @@
 runs the tests in background mode (Windows).
 
     uv run --no-project python -I tools/build.py [--no-test] [--roms <folder>] [--version 0.1.0] [--filter <part of a test name>]
+                                                [--jobs 4]
 
 --version sets the version of engine and setup, without it the last one stays. --filter runs only the matching test
-cases (test-results.json is written by a whole run only). Windows XP to today: Visual Studio 2022 with v141_xp
-(handbook 1). At most 4 parallel jobs and below normal priority, the machine is in use. On macOS: sh tools/build-mac.sh.
+cases (test-results.json is written by a whole run only). --jobs runs that many test processes at once
+(tools/test_parallel.py), --jobs 1 all cases in one process in their order. Windows XP to today: Visual Studio 2022
+with v141_xp (handbook 1). At most 4 parallel jobs and below normal priority, the machine is in use. On macOS:
+sh tools/build-mac.sh.
 """
 from __future__ import annotations
 
@@ -18,6 +21,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import check_names
 import machine
+import test_parallel
 from machine import REPO, run
 
 # One build of this project at a time, over all work trees; tools/check.py takes the same mutex.
@@ -51,6 +55,7 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--roms", default="", metavar="FOLDER")
     p.add_argument("--version", default="")
     p.add_argument("--filter", default="")
+    p.add_argument("--jobs", type=int, default=4)
     o = p.parse_args(argv)
     if not machine.WINDOWS:
         sys.exit("tools/build.py builds with Visual Studio on Windows; on macOS use sh tools/build-mac.sh")
@@ -75,9 +80,14 @@ def main(argv: list[str] | None = None) -> None:
                 sys.exit(f"{Path(exe).name} is running and locked: close it, then build again")
     print(f"built: {', '.join(str(bin_ / Path(exe).name) for exe in BUILT)}")
 
-    if not o.no_test:
-        os.environ["EVERMORE_BACKGROUND"] = "1"  # no focus, behind, no sound (engine/core/background.h)
-        run(bin_ / "evermore_test.exe", roms, *([o.filter] if o.filter else []), failure="evermore_test failed")
+    if o.no_test:
+        return
+    if o.jobs > 1:
+        if test_parallel.main(["--jobs", str(o.jobs), "--roms", str(roms), "--filter", o.filter]):
+            sys.exit("evermore_test failed")
+        return
+    os.environ["EVERMORE_BACKGROUND"] = "1"  # no focus, behind, no sound (engine/core/background.h)
+    run(bin_ / "evermore_test.exe", roms, *([o.filter] if o.filter else []), failure="evermore_test failed")
 
 
 if __name__ == "__main__":

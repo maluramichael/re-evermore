@@ -11,6 +11,8 @@ uv run --no-project python -I tools/build_setup.py    # same as the CI: build wi
 
 macOS builds natively with `sh tools/build-mac.sh [-t [filter]]`: [macos.md](macos.md). Linux does the same with `sh tools/build-linux.sh [-t [filter]]`: [linux.md](linux.md).
 
+`tools/build.py` runs the test cases in four processes at once, one process per case and the longest first (`tools/test_parallel.py`); `--jobs 1` runs them all in one process in their order, `--filter <part of a name>` only the matching ones.
+
 Tests that need the ROM look for `.local/roms/Secret of Evermore (Europe).sfc` and are skipped when it is missing. Report the number of skipped cases: "passed" with many skipped cases says little about the game.
 
 ## Checks

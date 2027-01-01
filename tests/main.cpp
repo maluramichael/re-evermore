@@ -3,6 +3,8 @@
 // (progress), Grundlage für tools/progress.py. Läuft kein Fall (Filter ohne Treffer, nichts gelinkt), ist das ein
 // Fehler; die Schlusszeile nennt die Zahl der gelaufenen Fälle. Hängt ein Fall länger als EVERMORE_TEST_TIMEOUT_S
 // Sekunden (Vorgabe 1800, 0 aus), endet der Prozess mit 124.
+// For tools/test_parallel.py: "evermore_test.exe --list" prints the case names in their order, a filter "=<name>" takes
+// that one case only, and EVERMORE_TEST_RESULTS=<file> writes the results there, also for a filtered run.
 #ifdef _WIN32
 #include <windows.h>
 #ifdef _DEBUG
@@ -56,10 +58,17 @@ std::string exe_dir() {
 }
 
 std::string results_file() {
+    if (const std::wstring own = evermore::environment_variable(L"EVERMORE_TEST_RESULTS"); !own.empty())
+        return std::filesystem::path(own).string();
     return (std::filesystem::path(exe_dir()) / "test-results.json").string();
 }
 
 namespace {
+
+bool selected(const std::string& name, const std::string& filter) {
+    if (!filter.empty() && filter[0] == '=') return name == filter.substr(1);
+    return name.find(filter) != std::string::npos;
+}
 
 void write_results(const std::vector<std::pair<std::string, bool>>& cases, const std::vector<std::string>& skipped) {
     const std::string path = results_file();
@@ -187,10 +196,15 @@ unsigned long timeout_ms() {
 
 int main(int argc, char** argv) {
     using namespace evermore::test;
+    const std::string game = argc > 1 ? argv[1] : ".local/roms";
+    if (game == "--list") {
+        for (const Registry::Entry& e : Registry::all()) std::printf("%s\n", e.name);
+        return 0;
+    }
     quiet_crt();
     limit_test_memory();
-    const std::string game = argc > 1 ? argv[1] : ".local/roms";
     const std::string filter = argc > 2 ? argv[2] : "";
+    const bool record = filter.empty() || !evermore::environment_variable(L"EVERMORE_TEST_RESULTS").empty();
     // ROM vorhanden? Ohne sie laufen nur die Fälle, die keine brauchen (EVERMORE_TEST_DATA, check.h).
     std::error_code have_ec;
     const bool have_data = std::filesystem::is_regular_file(rom_file(game), have_ec);
@@ -198,10 +212,10 @@ int main(int argc, char** argv) {
     std::vector<std::pair<std::string, bool>> cases;
     std::vector<std::string> skipped;
     // Vor einem vollen Lauf das alte Ergebnis löschen: nach einem Abbruch darf kein alter Stand aufgezeichnet werden.
-    if (filter.empty()) std::remove(results_file().c_str());
+    if (record) std::remove(results_file().c_str());
     const unsigned long limit = timeout_ms();
     for (const Registry::Entry& e : Registry::all()) {
-        if (!filter.empty() && std::string(e.name).find(filter) == std::string::npos) continue;
+        if (!selected(e.name, filter)) continue;
         if (e.needs_data && !have_data) {
             std::printf("== %s (übersprungen, braucht die ROM)\n", e.name);
             skipped.push_back(e.name);
@@ -239,6 +253,6 @@ int main(int argc, char** argv) {
     if (cases.empty() && skipped.empty()) check(false, "kein Testfall lief");
     std::printf("%s (%zu Fälle gelaufen, %d Fehler, %zu übersprungen)\n", g_failures ? "FEHLGESCHLAGEN" : "BESTANDEN",
                 cases.size(), g_failures, skipped.size());
-    if (filter.empty()) write_results(cases, skipped);
+    if (record) write_results(cases, skipped);
     return g_failures ? 1 : 0;
 }

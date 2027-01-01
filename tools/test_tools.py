@@ -7,6 +7,7 @@ from __future__ import annotations
 import contextlib
 import importlib
 import io
+import json
 import os
 import re
 import struct
@@ -30,6 +31,7 @@ import desktop_link
 import linux_package
 import machine
 import release
+import test_parallel
 
 try_tool = importlib.import_module("try")  # "try" is a keyword
 
@@ -143,6 +145,29 @@ class Try(unittest.TestCase):
         for name, (description, switches) in known.items():
             self.assertTrue(re.fullmatch(r"\S+", name) and description, name)  # a spot may have no switches
         self.assertEqual(try_tool.spots("# c\n\na | text | -room 1  -wide off\n"), {"a": ("text", ["-room", "1", "-wide", "off"])})
+
+
+class Parallel(unittest.TestCase):
+    def test_the_longest_cases_start_first_and_new_ones_before_all(self):
+        with tempfile.TemporaryDirectory() as folder:
+            times = Path(folder) / "test-times.json"
+            times.write_text('{"short": 0.1, "long": 30}', encoding="utf-8")
+            self.assertEqual(test_parallel.longest_first(["short", "new", "long"], times), ["new", "long", "short"])
+            self.assertEqual(test_parallel.longest_first(["b", "a"], Path(folder) / "missing.json"), ["b", "a"])
+
+    def test_the_results_of_one_process_per_case_read_like_a_serial_run(self):
+        results = {
+            "b": {"failures": 0, "cases": {"b": True}, "skipped": [], "progress": {"x": [1, 2]}},
+            "a": {"failures": 1, "cases": {"a": False}, "skipped": [], "progress": {}},
+            "c": {"failures": 0, "cases": {}, "skipped": ["c"], "progress": {"y": [3, 3]}},
+        }
+        with tempfile.TemporaryDirectory() as folder, contextlib.redirect_stdout(io.StringIO()):
+            file = Path(folder) / "test-results.json"
+            test_parallel.write_results(file, ["a", "b", "c"], results)
+            merged = json.loads(file.read_text(encoding="utf-8"))
+        self.assertEqual(merged, {"failures": 1, "cases": {"a": False, "b": True}, "skipped": ["c"],
+                                  "progress": {"x": [1, 2], "y": [3, 3]}})
+        self.assertEqual(list(merged["cases"]), ["a", "b"])
 
 
 class Windows(unittest.TestCase):
