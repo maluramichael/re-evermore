@@ -16,8 +16,11 @@
 #include "game/field_stage.h"
 #include "game/flow.h"
 #include "game/game_data.h"
+#include "game/teleport.h"
+#include "game_support.h"
 #include "gfx/ppu_dump.h"
 #include "scene/actors.h"
+#include "scene/hud.h"
 #include "scene/pad.h"
 #include "scene/player.h"
 #include "scene/script_map.h"
@@ -353,4 +356,85 @@ EVERMORE_TEST_DATA(field_play_tar_skull_takes_a_slot) {
     check(full.vm.error.empty() && hidden != 0 && (full.vm.r16(hidden + kState) & kInView) == 0 &&
               full.vm.r16(actors::kWaiting) == hidden,
           "with all ten taken the figure waits unseen: " + full.vm.error);
+}
+
+namespace {
+
+constexpr int kVerminatorSong = 17, kSewerAfterVictorySong = 57;
+constexpr std::uint32_t kVerminatorLoop = 0x9B84B8;
+constexpr std::uint16_t kPartyVisibility = 0x2261;
+
+std::uint32_t first_script_pc(Bytes memory) {
+    const auto slot = peek_u16(memory, script::kList);
+    return slot != 0 ? read_u24(memory, slot) : 0;
+}
+
+void finish_verminator_intro_walk(script::Vm& vm) {
+    constexpr std::uint32_t kWaitBoy = 0x9B83C6, kWaitDog = 0x9B83CE;
+    const auto pc = first_script_pc(vm.mem);
+    if (pc != kWaitBoy && pc != kWaitDog) return;
+    // The trigger-only warp omits the approach. Complete the scripted moves from this test start.
+    constexpr std::uint16_t kPartner = script::kPlayer + 2;
+    constexpr std::uint16_t kBoyDestination = 160, kDogDestination = 192, kDestinationY = 176;
+    constexpr std::uint16_t kMoveDone = 0x10;
+    const auto figure = vm.r16(pc == kWaitBoy ? script::kPlayer : kPartner);
+    vm.w16(figure + script::kEntityX, pc == kWaitBoy ? kBoyDestination : kDogDestination);
+    vm.w16(figure + script::kEntityY, kDestinationY);
+    script::wake_slot(vm.mem, vm.r16(script::kList), kMoveDone);
+}
+
+void start_verminator_victory(script::Vm& vm) {
+    constexpr std::uint16_t kVictoryEvent = 0x0200;
+    const auto boss = vm.r16(script::kVarsB + 1);  // $9B8381 stores the loaded figure here.
+    const auto slot = vm.start(vm.r16(boss + actors::w(ActorWord::NpcScript)), boss);
+    if (slot != 0) vm.w16(slot + script::kSlotEvents, kVictoryEvent);
+}
+
+void check_verminator_status(const game::FieldStage& stage, int song, const char* phase) {
+    constexpr std::uint16_t kFullVolume = 0xFF;
+    const auto memory = stage.wram();
+    check(stage.song() == song && peek_u16(memory, script::kMusicVolume) == kFullVolume,
+          evermore::format("{}: expected cue at full volume", phase));
+    check(boy_hud(memory).on && dog_hud(memory).on, evermore::format("{}: both health bars enabled", phase));
+}
+
+}  // namespace
+
+EVERMORE_TEST_DATA(field_play_verminator_cue_cancels_fade) {
+    const auto data = evermore::test::game_data(rom_dir);
+    if (!data) return skip("Europe ROM missing");
+    const auto base = game::new_game_stage(*data);
+    if (!base) return check(false, "new game built");
+
+    constexpr int kSewerMap = 94;
+    constexpr std::uint16_t kTriggerX = 176, kTriggerY = 208;
+    constexpr unsigned kKeepEntryPosition = 0x49D;
+    constexpr int kFrameLimit = 3600, kConfirmInterval = 4;
+    const auto source = base->wram();
+    std::vector<std::uint8_t> memory(source.begin(), source.end());
+    // Start in the step trigger ($9B8366), using the entry branch that keeps the party's position.
+    memory[script::kVarsA + kKeepEntryPosition / 8] |= 1u << (kKeepEntryPosition % 8);
+    memory[kPartyVisibility] = 0;
+    auto stage = base->teleported(kSewerMap, kTriggerX, kTriggerY, std::move(memory));
+    if (!stage) return check(false, "sewer stage built");
+
+    bool fight_started = false, dialogue_checked = false;
+    stage->set_pass_seam([&fight_started, &stage](script::Vm& vm) {
+        finish_verminator_intro_walk(vm);
+        if (fight_started || first_script_pc(vm.mem) != kVerminatorLoop) return;
+        check_verminator_status(*stage, kVerminatorSong, "Fight");
+        fight_started = true;
+        start_verminator_victory(vm);
+    });
+    const auto* map = stage->script_map();
+    for (int i = 0; i < kFrameLimit; ++i) {
+        stage->step(i % kConfirmInterval == 0 ? held(Pad::B) : 0);
+        if (fight_started && stage->song() == kSewerAfterVictorySong && !stage->script_running()) break;
+        if (dialogue_checked || !map->text_shown()) continue;
+        dialogue_checked = true;
+        check_verminator_status(*stage, kVerminatorSong, "Dialogue");
+    }
+    check(dialogue_checked && fight_started, "the dialogue and fight both ran");
+    check(!stage->script_running(), "the victory script finished");
+    check_verminator_status(*stage, kSewerAfterVictorySong, "After victory");
 }

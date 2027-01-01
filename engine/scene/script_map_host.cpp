@@ -67,7 +67,7 @@ void ScriptMap::play_sound(std::uint16_t command) {
 }
 
 void ScriptMap::music_volume(std::uint8_t volume) {
-    vm_.mem[script::kMusicVolume] = volume;
+    vm_.w16(script::kMusicVolume, volume);  // $8CE683 also clears the fade step in $9B.
     send_apu(0x28, volume);
 }
 
