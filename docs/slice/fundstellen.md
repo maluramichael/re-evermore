@@ -28,3 +28,26 @@ uv run python <re-evermore>/tools/oracle/death_probe.py <re-evermore>/.local/fin
 - `raptor`: `DTH_KEYS=28953-28995:up;28996-29058:left;29059-29100:up;29101-29135:right;29136-29210:up;29211-29255:left;29256-29257:b;29500-29501:b`
 
 The trigger lists of the maps hold `y0, x0, y1, x1` in cells, minus the offset in the first two bytes of the map header.
+
+## Loot from monsters
+
+The map entry routine at `$8CD28E` writes 1 to the shared prize quantity at `$2393` and to the three loot quantities
+at `$23A7`, `$23A9` and `$23AB`, before it queues the enter script. The enter script can change these quantities.
+The early jungle (map 56, `$94892D`) sets up Petal, Herbal Essence and talons. It sets the talon quantity to 5 and
+leaves the two item quantities at 1.
+
+On a successful loot roll, `$908580` copies the map's interaction words at `$0EA4` and `$0EAE` to the dead actor.
+On map 56, pressing B at the corpse runs script `$172B` (`$93A4E1`). It chooses one of the three slots using the weights
+at `$239B`, `$239D` and `$239F`, then copies the item from `$23A1`, `$23A3` or `$23A5` to `$2391` and its quantity
+to `$2393`. It sets `$2461` to quantity minus one for the shared pickup at `$93A54C`. The latter waits for the pickup
+pose, then calls `$93A584` to add the amount to the inventory. On success, `$93B114` copies the amount into the
+numeric text word `$2539` and chooses the message. For Essence, a quantity of one uses text 18, “Found Herbal
+Essence”. After pickup, `$93A543` clears `$2461` and `$93A547` restores `$2393` to 1. The item stays in `$2391`
+until another find writes it. The corpse loses its interaction flag at `$93A565`.
+
+In the Europe ROM, the first Essence pickup and one after Roots, a Petal and 15 talons both set `$2391` to
+`$0805`, add one Essence at `$231A` and show text 18. The talon gourd leaves 15 in `$2393` and uses `$2537` for its
+message. The corpse script replaces the quantity with its own. In a control recording with `$23A9` set to zero,
+the original shows “Found 0 Essence” and the stock stays at zero. The same zero reached the old engine through
+its missing map-entry defaults. The fix is shared by every map and applies to all three slots of the common
+loot script. The regression test is `report_wimpy_flower_loot_amount_defaults_on_map_entry`.

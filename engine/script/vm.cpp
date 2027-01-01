@@ -176,7 +176,8 @@ std::uint16_t Vm::start(std::uint16_t script, std::uint16_t actor) {
 }
 
 void Vm::start_map(int map) {
-    // $8CD27E, without map variables ($23D3, etc.) set by the map loader
+    // $8CD28E: map scripts can leave these four amounts at their default of one.
+    for (const auto amount : {0x2393u, 0x23A7u, 0x23A9u, 0x23ABu}) w16(amount, 1);
     const std::uint32_t e = kMapScripts + 5u * static_cast<std::uint32_t>(map);
     const std::uint32_t packed = rom16(e) | static_cast<std::uint32_t>(rom8(e + 2)) << 16;
     // As in the original, starting does not increment the actor's holder count ($3E), but END still decrements it.
