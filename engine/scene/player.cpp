@@ -225,35 +225,7 @@ void FieldActors::run_chain() {
         control(address, b);
         pending_moved_.clear();
         const AnimTick t = anim_tick(rom_, b, address, this);
-        if (!t.complete) {
-            note(evermore::format("Animation nicht nachgebaut (Opcode ${:02X})", t.stopped_at));
-            finish_effects(false, b);
-            if (address == r16(kWramControlled) && b.get(ActorWord::Hp) != 0 &&
-                (b.get(ActorWord::State) & kStateNoControl)) {
-                // The discarded tick cannot reach its normal release. Cancel the action and its pending charge.
-                b.set(ActorWord::State, wrap16(b.get(ActorWord::State) & ~kStateNoControl));
-                b.set(ActorWord::Flags, wrap16(b.get(ActorWord::Flags) & ~kFlagsCharging));
-                if (const auto slot = b.get(ActorWord::ScriptCall)) {
-                    script::wake_slot(wram_, slot, b.get(ActorWord::ScriptArg));
-                    b.set(ActorWord::ScriptCall, 0);
-                    b.set(ActorWord::ScriptArg, 0);
-                }
-                stand(b);
-            }
-            pending_moved_.clear();
-            return;
-        }
-        // $4B (effect palette) becomes a request to the caller (palette_requests); other unimplemented effects count as
-        // gaps.
-        std::string outside = t.outside;
-        for (std::size_t p = outside.find("4B "); p != std::string::npos; p = outside.find("4B ")) outside.erase(p, 3);
-        if (!outside.empty()) note("Animation mit fremder Wirkung: " + outside);
-        finish_effects(true, b);
-        request_palettes(address, t);
-        wake(t);
-        // Advance control blocks ($8FA784) only when the tick is fully accepted: a discarded tick must not affect
-        // other characters' control blocks. The original does this just after the step, during the tick.
-        for (const std::uint16_t control : pending_moved_) steering_->moved(*this, address, b, control);
+        finish_animation(address, b, t);
         pending_moved_.clear();
     };
     std::size_t n = 0;
@@ -270,6 +242,37 @@ void FieldActors::run_chain() {
         next = r16(e + at(ActorWord::Next));  // an event can take the figure out of the chain
         report_events();
     }
+}
+
+void FieldActors::finish_animation(std::uint16_t address, ActorBlock& b, const AnimTick& t) {
+    if (!t.complete) {
+        note(evermore::format("Animation nicht nachgebaut (Opcode ${:02X})", t.stopped_at));
+        finish_effects(t.complete, b);
+        if (address == r16(kWramControlled) && b.get(ActorWord::Hp) != 0 &&
+            (b.get(ActorWord::State) & kStateNoControl)) {
+            // The discarded tick cannot reach its normal release. Cancel the action and its pending charge.
+            b.set(ActorWord::State, wrap16(b.get(ActorWord::State) & ~kStateNoControl));
+            b.set(ActorWord::Flags, wrap16(b.get(ActorWord::Flags) & ~kFlagsCharging));
+            if (const auto slot = b.get(ActorWord::ScriptCall)) {
+                script::wake_slot(wram_, slot, b.get(ActorWord::ScriptArg));
+                b.set(ActorWord::ScriptCall, 0);
+                b.set(ActorWord::ScriptArg, 0);
+            }
+            stand(b);
+        }
+        return;
+    }
+    // $4B (effect palette) becomes a request to the caller (palette_requests); other unimplemented effects count as
+    // gaps.
+    std::string outside = t.outside;
+    for (std::size_t p = outside.find("4B "); p != std::string::npos; p = outside.find("4B ")) outside.erase(p, 3);
+    if (!outside.empty()) note("Animation mit fremder Wirkung: " + outside);
+    finish_effects(t.complete, b);
+    request_palettes(address, t);
+    wake(t);
+    // Advance control blocks ($8FA784) only when the tick is fully accepted: a discarded tick must not affect
+    // other characters' control blocks. The original does this just after the step, during the tick.
+    for (const std::uint16_t control : pending_moved_) steering_->moved(*this, address, b, control);
 }
 
 void FieldActors::report_events() {

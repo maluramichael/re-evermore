@@ -205,6 +205,7 @@ private:
     void store(std::uint16_t address, const ActorBlock& before, const ActorBlock& after);
     bool attach(evermore::span<std::uint8_t> wram, const CollisionGrid& grid);
     void run_chain();
+    void finish_animation(std::uint16_t address, ActorBlock& b, const AnimTick& tick);
 
     void step(ActorBlock& block, std::int8_t operand) override;
     void stop(ActorBlock& block) override;

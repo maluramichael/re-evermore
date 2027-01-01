@@ -110,7 +110,7 @@ void put_actor(std::vector<std::uint8_t>& w, std::uint16_t at, int x, int y, std
     if (at >= kBoy) set16(w, at + 0x98, 0xFFFF);
 }
 
-std::vector<std::uint8_t> fake_wram(int boy_x, int boy_y, int npc_x, int npc_y, bool talkable) {
+std::vector<std::uint8_t> fake_wram(int boy_x, int boy_y, int npc_x, int npc_y, bool talkable = false) {
     std::vector<std::uint8_t> w(0x20000, 0);
     set16(w, 0x3DDF, kNpc);
     put_actor(w, kNpc, npc_x, npc_y, kNpcRecord, 0x0120, kBoy);  // Bit 5: hält ihr Stehskript
@@ -384,7 +384,7 @@ EVERMORE_TEST(report_player_recovers_from_unknown_attack_opcode) {
     put16(rom, (0xC40000 | kAttackEntry) + 2, static_cast<std::uint16_t>(kBrokenScript >> 16));
     put(rom, kBrokenScript, {0xA1, 0x2E, 0x00, 0xFF});
     FieldActors actors(rom);
-    auto wram = fake_wram(100, 100, 300, 300, false);
+    auto wram = fake_wram(100, 100, 300, 300);
     set16(wram, 0x23BF, 0);
     set16(wram, kBoyRecord + 0x3A, kAttackEntry);
     const TestMap map;
@@ -404,50 +404,49 @@ EVERMORE_TEST(report_player_recovers_from_unknown_attack_opcode) {
     check(read_u16(wram, script::kSlotBase + script::kSlotEvents) == 2, "waiting script receives the release event");
 }
 
-EVERMORE_TEST_DATA(player_weapon_attacks_release_control) {
-    auto rom = evermore::test::load_europe_rom(rom_dir);
-    if (rom.empty()) return evermore::test::skip("Europe ROM unavailable");
-    constexpr auto kBoyFacing = kBoy + static_cast<unsigned>(ActorWord::Facing);
-    constexpr auto kBoyCharge = kBoy + static_cast<unsigned>(ActorWord::Charge);
-    constexpr std::uint16_t kCharges[] = {0, 0x400, 0x800, 0xC00};
-    const TestMap map;
-    const auto grid = map.grid();
-    int field_trigger_cases = 0;
-    for (std::uint16_t weapon = 2; weapon <= kBazooka; weapon += 2) {
-        for (std::uint16_t facing = 0; facing < 16; facing += 4) {
-            for (const std::uint16_t charge : kCharges) {
-                ActorEngine engine(rom);
-                script::Vm vm(rom);
-                vm.mem = fake_wram(200, 200, 300, 300, false);
-                vm.w16(0x3DDF, kBoy);
-                equip_test_weapon(vm, engine, weapon);
-                vm.w16(kBoyFacing, facing);
-                vm.w16(kBoyCharge, charge);
-                auto& actors = engine.figure_pass();
+namespace {
 
-                const auto context =
-                    evermore::format("weapon ${:02X}, facing {}, charge ${:03X}", weapon, facing, charge);
-                if (charge > 0x400) {
-                    vm.w16(kBoyFlags, 0x0800);
-                    vm.w16(0x0EC8, kB);
-                    actors.tick(vm.mem, 0, grid);
-                } else {
-                    actors.tick(vm.mem, kB, grid);
-                }
-                check((vm.r16(kBoyState) & kActionLock) != 0, context + " starts the attack");
-                finish_attack(actors, vm, grid);
+constexpr auto kBoyFacing = kBoy + static_cast<unsigned>(ActorWord::Facing);
+constexpr auto kBoyCharge = kBoy + static_cast<unsigned>(ActorWord::Charge);
 
-                check((vm.r16(kBoyState) & kActionLock) == 0, context + " releases control");
-                for (const auto& gap : actors.gaps()) {
-                    const bool field_trigger = gap == "Animation mit fremder Wirkung: 5B ";
-                    check(field_trigger, context + ": " + gap);
-                    if (field_trigger) ++field_trigger_cases;
-                }
-            }
-        }
+struct WeaponAttack {
+    std::uint16_t weapon;
+    std::uint16_t facing;
+    std::uint16_t charge;
+};
+
+int check_weapon_attack(Bytes rom, const CollisionGrid& grid, const WeaponAttack& attack) {
+    ActorEngine engine(rom);
+    script::Vm vm(rom);
+    vm.mem = fake_wram(200, 200, 300, 300);
+    vm.w16(0x3DDF, kBoy);
+    equip_test_weapon(vm, engine, attack.weapon);
+    vm.w16(kBoyFacing, attack.facing);
+    vm.w16(kBoyCharge, attack.charge);
+    auto& actors = engine.figure_pass();
+
+    const auto context =
+        evermore::format("weapon ${:02X}, facing {}, charge ${:03X}", attack.weapon, attack.facing, attack.charge);
+    const bool release_charge = attack.charge > 0x400;
+    if (release_charge) {
+        vm.w16(kBoyFlags, 0x0800);
+        vm.w16(0x0EC8, kB);
     }
-    check(field_trigger_cases == 128, "the field trigger is reported in 128 attack variants");
+    actors.tick(vm.mem, release_charge ? 0 : kB, grid);
+    check((vm.r16(kBoyState) & kActionLock) != 0, context + " starts the attack");
+    finish_attack(actors, vm, grid);
+    check((vm.r16(kBoyState) & kActionLock) == 0, context + " releases control");
 
+    int field_trigger_cases = 0;
+    for (const auto& gap : actors.gaps()) {
+        const bool field_trigger = gap == "Animation mit fremder Wirkung: 5B ";
+        check(field_trigger, context + ": " + gap);
+        if (field_trigger) ++field_trigger_cases;
+    }
+    return field_trigger_cases;
+}
+
+void check_spiders_claw_target(std::vector<std::uint8_t>& rom) {
     // Both an attack target and a strikeable button trigger in front of the boy.
     put(rom, kButtonList, {5, 6, 6, 7});
     put16(rom, kButtonList + 4, kButtonScript);
@@ -456,7 +455,7 @@ EVERMORE_TEST_DATA(player_weapon_attacks_release_control) {
     const auto target_grid = target_map.grid();
     ActorEngine engine(rom);
     script::Vm vm(rom);
-    vm.mem = fake_wram(100, 100, 100, 74, false);
+    vm.mem = fake_wram(100, 100, 100, 74);
     vm.w16(kBoy + static_cast<unsigned>(ActorWord::CellPos), 0x0606);
     vm.w16(kNpc + static_cast<unsigned>(ActorWord::State), 0x0101);
     vm.w16(kNpcRecord + 0x0D, 24);
@@ -469,4 +468,21 @@ EVERMORE_TEST_DATA(player_weapon_attacks_release_control) {
     finish_attack(actors, vm, target_grid);
     check(vm.r16(kNpc + static_cast<unsigned>(ActorWord::Timer)) == kBoy, "the axe reaches the target hit roll");
     check((vm.r16(kBoyState) & kActionLock) == 0, "the axe releases control after the hit attempt");
+}
+
+}  // namespace
+
+EVERMORE_TEST_DATA(player_weapon_attacks_release_control) {
+    auto rom = evermore::test::load_europe_rom(rom_dir);
+    if (rom.empty()) return evermore::test::skip("Europe ROM unavailable");
+    constexpr std::uint16_t kCharges[] = {0, 0x400, 0x800, 0xC00};
+    const TestMap map;
+    const auto grid = map.grid();
+    int field_trigger_cases = 0;
+    for (std::uint16_t weapon = 2; weapon <= kBazooka; weapon += 2)
+        for (std::uint16_t facing = 0; facing < 16; facing += 4)
+            for (const std::uint16_t charge : kCharges)
+                field_trigger_cases += check_weapon_attack(rom, grid, {weapon, facing, charge});
+    check(field_trigger_cases == 128, "the field trigger is reported in 128 attack variants");
+    check_spiders_claw_target(rom);
 }
