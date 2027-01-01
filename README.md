@@ -149,10 +149,11 @@ Playing a part and writing down what is off counts as much as code. Everyone who
 
 AI tools are welcome, for code, texts and research. The same rules hold as without them: you have run it, you can explain it, and the code is written for this engine, not pasted from a decompiler. [How to contribute](CONTRIBUTING.md)
 
-<!-- contributors: one <td> per person, GitHub login and what they did (code, testing, translation, research). Ask first. -->
+<!-- contributors: one <td> per person, GitHub login and what they did (code, testing, translation, research). Ask first. People without a GitHub account are listed by nickname, without a link, with the placeholder docs/images/contributor-placeholder.svg instead of a picture. -->
 <table>
 <tr>
 <td align="center"><a href="https://github.com/maluramichael"><img src="https://github.com/maluramichael.png?size=96" width="72" height="72" alt="maluramichael"><br><sub><b>maluramichael</b></sub></a><br><sub>code</sub></td>
+<td align="center"><img src="docs/images/contributor-placeholder.svg" width="72" height="72" alt="Bumpy"><br><sub><b>Bumpy</b></sub><br><sub>testing</sub></td>
 <td align="center"><a href="docs/testing.md"><b>You?</b></a><br><sub>testing, code,<br>translation</sub></td>
 </tr>
 </table>
