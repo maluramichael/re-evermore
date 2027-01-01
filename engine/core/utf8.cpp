@@ -7,7 +7,7 @@
 namespace evermore {
 
 #ifdef _WIN32
-// die Länge geht ausdrücklich mit, eine Null braucht es nicht.
+// the length is passed explicitly, no zero is needed.
 // NOLINTBEGIN(bugprone-suspicious-stringview-data-usage)
 std::wstring widen(std::string_view utf8) {
     if (utf8.empty()) return {};
@@ -28,8 +28,8 @@ std::string narrow(std::wstring_view wide) {
 }
 // NOLINTEND(bugprone-suspicious-stringview-data-usage)
 #else
-// Außerhalb von Windows ist wchar_t 32 Bit (UTF-32): jede Folge ist ein Codepunkt. Ungültige UTF-8-Bytes werden U+FFFD,
-// wie bei MultiByteToWideChar.
+// Outside Windows wchar_t is 32 bit (UTF-32): every sequence is one code point. Invalid UTF-8 bytes become U+FFFD,
+// as with MultiByteToWideChar.
 std::wstring widen(std::string_view utf8) {
     std::wstring w;
     w.reserve(utf8.size());

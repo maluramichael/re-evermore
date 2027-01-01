@@ -1,5 +1,5 @@
 #pragma once
-// Ersatz für starts_with und ends_with (C++20) von std::string und std::string_view.
+// Replacement for starts_with and ends_with (C++20) of std::string and std::string_view.
 #include <string_view>
 
 namespace evermore {

@@ -1,6 +1,6 @@
 #pragma once
-// Ersatz für std::span (C++20), gebaut mit v141_xp: nur, was die Engine benutzt. Wie bei std::span prüft nichts die
-// Grenzen.
+// Replacement for std::span (C++20), built with v141_xp: only what the engine uses. As with std::span nothing checks
+// the bounds.
 #include <array>
 #include <cstddef>
 #include <iterator>
@@ -9,7 +9,7 @@
 
 namespace evermore {
 
-// NOLINTBEGIN(readability-identifier-naming,google-explicit-constructor): Namen und Umwandlungen wie std::span.
+// NOLINTBEGIN(readability-identifier-naming,google-explicit-constructor): names and conversions like std::span.
 inline constexpr std::size_t dynamic_extent = static_cast<std::size_t>(-1);
 
 template <class T, std::size_t Extent = dynamic_extent>
@@ -27,7 +27,7 @@ struct IsSpanOrArray<std::array<T, N>> : std::true_type {};
 template <class C>
 using DataElement = std::remove_pointer_t<decltype(std::data(std::declval<C&>()))>;
 
-// Qualifizierung darf nur dazukommen (T -> const T), nie eine Basisklasse.
+// Qualification may only be added (T -> const T), never a base class.
 template <class From, class To>
 using IfElement = std::enable_if_t<std::is_convertible_v<From (*)[], To (*)[]>, int>;
 
@@ -56,7 +56,7 @@ public:
               detail::IfElement<const U, T> = 0>
     constexpr span(const std::array<U, N>& a) noexcept : data_(a.data()), size_(N) {}
 
-    // Jeder zusammenhängende Behälter (vector, string). Ein Temporärer nur an span<const T>.
+    // Every contiguous container (vector, string). A temporary only to span<const T>.
     template <class C, std::size_t E = Extent, std::enable_if_t<E == dynamic_extent, int> = 0,
               std::enable_if_t<!detail::IsSpanOrArray<std::remove_cv_t<std::remove_reference_t<C>>>::value &&
                                    !std::is_array_v<std::remove_reference_t<C>> &&

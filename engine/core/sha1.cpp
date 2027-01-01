@@ -10,7 +10,7 @@ std::uint32_t rotl(std::uint32_t v, int n) {
     return (v << n) | (v >> (32 - n));
 }
 
-// Ein 64-Byte-Block (FIPS 180-4, 6.1.2).
+// A 64-byte block (FIPS 180-4, 6.1.2).
 void block(std::array<std::uint32_t, 5>& h, const std::uint8_t* p) {
     std::uint32_t w[80];
     for (int i = 0; i < 16; ++i)
@@ -53,7 +53,7 @@ std::string sha1_hex(const std::uint8_t* data, std::size_t size) {
     std::array<std::uint32_t, 5> h = {0x67452301u, 0xEFCDAB89u, 0x98BADCFEu, 0x10325476u, 0xC3D2E1F0u};
     std::size_t done = 0;
     for (; size - done >= 64; done += 64) block(h, data + done);
-    // Rest, 0x80, Nullen und die Länge in Bit (8 Byte, groß zuerst): ein oder zwei Blöcke.
+    // Rest, 0x80, zeros and the length in bits (8 bytes, big end first): one or two blocks.
     std::uint8_t tail[128] = {};
     const std::size_t rest = size - done;
     if (rest) std::memcpy(tail, data + done, rest);

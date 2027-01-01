@@ -1,19 +1,19 @@
 #pragma once
-// Hintergrundmodus für Testläufe, während jemand am Rechner arbeitet oder spielt (HANDBUCH.md Abschnitt 18).
-// Vorlage: re-playbook/templates/engine/background.h (aus re-sacredgold engine/core/background.h).
+// Background mode for test runs while someone is working or playing on the machine (HANDBUCH.md section 18).
+// Template: re-playbook/templates/engine/background.h (from re-sacredgold engine/core/background.h).
 //
-// Ein: Umgebungsvariable EVERMORE_BACKGROUND=1 (jeder Wert außer leer und "0") oder Option -background; die App
-// setzt die Variable dann selbst (set_background_mode), damit gestartete Kindprozesse (Setup -> Engine,
-// Test -> Engine) sie erben. -quit und andere unbeaufsichtigte Läufe setzen sie auch.
+// On: environment variable EVERMORE_BACKGROUND=1 (any value but empty and "0") or option -background; the app
+// then sets the variable itself (set_background_mode), so that started child processes (setup -> engine,
+// test -> engine) inherit it. -quit and other unattended runs set it too.
 //
-// Wirkung, überall wo die Engine sonst Vordergrund nähme:
-// - Fenster: ohne Aktivierung hinter allen anderen und außerhalb aller Bildschirme (re::Window von anvil), kein Fokus.
-//   Nur "hinten" reicht nicht: auf freiem Desktop blitzten die Testfenster auf.
-// - Kein Vollbild, Alt+Enter wirkungslos, keine Moduswechsel des Monitors.
-// - Maus nie einfangen (kein ClipCursor), Mauszeiger nicht verstecken.
-// - Kein Ton.
-// - Keine MessageBox: Fehler nur ins Log und als Exitcode.
-// - Einstellungsdatei (evermore.ini) nicht lesen und nicht schreiben, damit Testläufe reproduzierbar sind.
+// Effect, everywhere the engine would otherwise take the foreground:
+// - Window: without activation behind all others and outside all screens (re::Window of anvil), no focus.
+//   "Behind" alone is not enough: on an empty desktop the test windows flashed up.
+// - No fullscreen, Alt+Enter without effect, no mode changes of the monitor.
+// - Never capture the mouse (no ClipCursor), do not hide the mouse pointer.
+// - No sound.
+// - No MessageBox: errors only to the log and as exit code.
+// - Do not read and do not write the settings file (evermore.ini), so that test runs are reproducible.
 #include <cstdlib>
 #include <cstring>
 
@@ -36,7 +36,7 @@ inline bool background_mode() {
 #endif
 }
 
-// Für -background: setzt die Variable im eigenen Prozess, Kindprozesse erben sie.
+// For -background: sets the variable in the own process, child processes inherit it.
 inline void set_background_mode(bool on) {
 #ifdef _WIN32
     // Not SetEnvironmentVariableA: std::getenv, which anvil reads (re/background.h), would keep the old value.

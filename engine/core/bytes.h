@@ -1,10 +1,10 @@
 #pragma once
-// Little-endian lesen und schreiben (ROM, WRAM-Abzüge, VRAM) und ROM-Adressen umrechnen. Die einzige Stelle dafür
+// Read and write little-endian (ROM, WRAM dumps, VRAM) and convert ROM addresses. The only place for it
 // (docs/conventions.md, "No duplicate code").
 //
-// read_u8/read_u16/read_u24 prüfen die Länge und werfen std::runtime_error mit dem Dateioffset im Text: sie sind für
-// die Extraktionsgrenze gedacht (kaputte oder zu kurze Daten). write_u16 prüft nicht; es schreibt im Spiel-Takt in
-// eigene Puffer fester Größe, und dort wird nicht geworfen.
+// read_u8/read_u16/read_u24 check the length and throw std::runtime_error with the file offset in the text: they are
+// meant for the extraction boundary (broken or too short data). write_u16 does not check; it writes in the game tick
+// into own buffers of fixed size, and nothing is thrown there.
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
@@ -13,10 +13,10 @@
 
 namespace evermore {
 
-// Sicht auf fremde Bytes (ROM, Abzug). Besitz liegt beim Aufrufer.
+// View of foreign bytes (ROM, dump). The caller owns them.
 using Bytes = evermore::span<const std::uint8_t>;
 
-// Wirft, wenn [at, at + n) nicht ganz in data liegt.
+// Throws if [at, at + n) does not lie entirely in data.
 inline void require_bytes(Bytes data, std::size_t at, std::size_t n) {
     if (at <= data.size() && n <= data.size() - at) return;
     char text[96];
@@ -35,13 +35,13 @@ inline std::uint16_t read_u16(Bytes b, std::size_t at) {
     return static_cast<std::uint16_t>(b[at] | b[at + 1] << 8);
 }
 
-// Drei Byte, z. B. ein Langzeiger lo, mid, bank.
+// Three bytes, for example a long pointer lo, mid, bank.
 inline std::uint32_t read_u24(Bytes b, std::size_t at) {
     require_bytes(b, at, 3);
     return static_cast<std::uint32_t>(b[at] | b[at + 1] << 8 | b[at + 2] << 16);
 }
 
-// Ungeprüftes Lesen im Spiel-Takt aus Puffern fester Größe, deren Länge beim Einstieg geprüft ist.
+// Unchecked reading in the game tick from buffers of fixed size whose length is checked on entry.
 inline std::uint16_t peek_u16(Bytes b, std::size_t at) {
     return static_cast<std::uint16_t>(b[at] | b[at + 1] << 8);
 }
@@ -52,11 +52,11 @@ inline std::uint32_t peek_u32(Bytes b, std::size_t at) {
     return peek_u24(b, at) | static_cast<std::uint32_t>(b[at + 3]) << 24;
 }
 
-// 16-Bit-Rechnung wie der 65816: Ergebnis abgeschnitten, und das N-Flag eines CMP (Bit 15 von a - b).
+// 16-bit calculation like the 65816: result cut off, and the N flag of a CMP (bit 15 of a - b).
 constexpr std::uint16_t wrap16(int v) {
     return static_cast<std::uint16_t>(v);
 }
-constexpr bool negative16(int v) {  // Bit 15, wie BMI nach LDA
+constexpr bool negative16(int v) {  // bit 15, like BMI after LDA
     return (v & 0x8000) != 0;
 }
 constexpr bool cmp_negative(int a, int b) {
@@ -80,20 +80,20 @@ inline void write_u32(evermore::span<std::uint8_t> b, std::size_t at, std::uint3
     write_u16(b, at + 2, static_cast<std::uint16_t>(v >> 16));
 }
 
-// HiROM: Bank $C0-$FF (gespiegelt ab $40 und $80) mit 64 KiB je Bank, Dateioffset = Adresse ohne die oberen zwei
-// Bankbits. Beispiel $E0:FDE4 -> 0x20FDE4.
+// HiROM: bank $C0-$FF (mirrored from $40 and $80) with 64 KiB per bank, file offset = address without the upper two
+// bank bits. Example $E0:FDE4 -> 0x20FDE4.
 constexpr std::size_t hirom_to_file(std::uint32_t snes) {
     return snes & 0x3FFFFFu;
 }
 
-// Wort an einer SNES-Adresse der ROM, ungeprüft wie peek_u16. Eigener Name: text/rom_read.h hat rom_u16 mit Dateioffset
-// (size_t), und auf x86 sind size_t und uint32_t derselbe Typ.
+// Word at a SNES address of the ROM, unchecked like peek_u16. Own name: text/rom_read.h has rom_u16 with file offset
+// (size_t), and on x86 size_t and uint32_t are the same type.
 inline std::uint16_t rom_snes_u16(Bytes rom, std::uint32_t snes) {
     return peek_u16(rom, hirom_to_file(snes));
 }
 
-// Umkehrung für Adressen, die das Spiel in seinem Zustand führt (z. B. Auslöserlisten): SNES-Adresse im FastROM-Spiegel
-// ab $80:0000, gültig für Dateioffsets unter 4 MiB.
+// Reverse for addresses that the game keeps in its state (for example trigger lists): SNES address in the FastROM
+// mirror from $80:0000, valid for file offsets below 4 MiB.
 constexpr std::uint32_t file_to_hirom_fast(std::size_t file) {
     return static_cast<std::uint32_t>(0x800000u + file);
 }

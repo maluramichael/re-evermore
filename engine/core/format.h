@@ -1,7 +1,7 @@
 #pragma once
-// Ersatz für std::format (C++20), gebaut mit v141_xp: nur, was die Engine benutzt. Platzhalter sind {} und
-// {:[+][0][Breite][.Stellen][X|f]}, ohne Positionsnummern. Zahlen, Texte, char und bool; Gleitkommazahlen nur mit
-// {:.Nf}. Alles andere ist ein Programmierfehler und wirft std::logic_error.
+// Replacement for std::format (C++20), built with v141_xp: only what the engine uses. Placeholders are {} and
+// {:[+][0][width][.digits][X|f]}, without position numbers. Numbers, texts, char and bool; floating point numbers only with
+// {:.Nf}. Everything else is a programming error and throws std::logic_error.
 #include <cstdint>
 #include <cstdio>
 #include <initializer_list>
@@ -13,7 +13,7 @@
 namespace evermore {
 namespace detail {
 
-// NOLINTBEGIN(google-explicit-constructor): die Argumente werden wie bei std::format ohne Zutun des Aufrufers verpackt.
+// NOLINTBEGIN(google-explicit-constructor): the arguments are wrapped without the caller doing anything, as in std::format.
 
 struct FormatArg {
     enum class Kind { Signed, Unsigned, Text, Float };
@@ -39,7 +39,7 @@ struct FormatArg {
     FormatArg(std::string_view v) : kind(Kind::Text), text(v) {}
     FormatArg(const std::string& v) : kind(Kind::Text), text(v) {}
     template <class T>
-    FormatArg(const T*) = delete;  // sonst würde jeder Zeiger zu bool
+    FormatArg(const T*) = delete;  // else every pointer would become bool
 };
 
 // NOLINTEND(google-explicit-constructor)
