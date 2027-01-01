@@ -120,7 +120,7 @@ public:
     Snapshot snapshot() const { return flow_->save(); }
     void load(const Snapshot& s) {
         flow_->load(s);
-        victory_cue_steps_ = 0;
+        victory_cue_ = {};
         sync_sounds(true);  // nach dem Sprung gelten die vorhandenen Kommandos als geschickt
     }
     // Ton ein nach dem Sprung beim Start (GameSetup::muted).
@@ -142,6 +142,8 @@ private:
     void skip_film();
     bool apply(const debug::DebugActions& a);
     void run_steps(const debug::KeyDown& keys, int steps);
+    void update_victory_cue(int previous_song);
+    bool hold_victory_pose();
     std::uint16_t pad(const debug::KeyDown& keys);
     void save_slot();
     void remove_slot();
@@ -175,7 +177,11 @@ private:
     bool hold_pad_ = false;       // nach Menü oder Laden: beim nächsten Logikbild gehaltene Pad-Tasten merken
     std::uint16_t held_pad_ = 0;  // diese gehen erst nach dem Loslassen wieder ans Spiel
     int song_ = -1;               // dem Ton zuletzt gemeldet (-1: noch keins)
-    int victory_cue_steps_ = 0;
+    struct {
+        std::size_t tail_tick = 0;
+        int lead = 0;
+        int tail = 0;
+    } victory_cue_;
     SoundForward sounds_;
     bool fast_ = false;
     bool esc_down_ = false;      // Esc im letzten Durchlauf unten (Flanke)

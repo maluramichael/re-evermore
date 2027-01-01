@@ -21,9 +21,11 @@ struct VictoryCueProbe {
         for (const auto sample : samples) peak = std::max(peak, std::abs(int(sample)));
     }
 
-    bool observe(int song) {
+    bool observe(int song, int frame) {
         if (song == 26) {
             ++cue_steps;
+            if (cue_steps == 1) first_frame = frame;
+            if (!first_field_step && frame != first_frame) first_field_step = cue_steps;
             // The old battle track can still be heard just after the request.
             if (cue_steps > hz && peak > 32) {
                 if (!first_victory_note) first_victory_note = cue_steps;
@@ -41,6 +43,8 @@ struct VictoryCueProbe {
     int hz;
     int peak = 0;
     int cue_steps = 0;
+    int first_frame = 0;
+    int first_field_step = 0;
     int first_victory_note = 0;
     int audible_steps = 0;
     int quiet_steps = 0;
@@ -62,13 +66,18 @@ EVERMORE_TEST_DATA(audio_guardbot_victory_cue) {
         o.last_section = 6;
         o.logic_hz = hz;
         o.audio = [&](evermore::span<const std::int16_t> samples) { probe.sample(samples); };
-        o.shown = [&](const game::Game& game, int) { return probe.observe(game.flow().scene().song()); };
+        o.shown = [&](const game::Game& game, int) {
+            const auto& scene = game.flow().scene();
+            return probe.observe(scene.song(), scene.frame());
+        };
         const auto result = autopilot::play(*data, o);
         const std::string rate = std::to_string(hz) + " Hz: ";
         check(result.failure.empty() && probe.second_wave_audible && probe.second_wave_steps <= hz * 2,
               rate + "song 46 becomes audible after its upload");
         check(probe.first_victory_note >= hz * 14 / 10 && probe.first_victory_note <= hz * 16 / 10,
               rate + std::to_string(probe.first_victory_note) + " steps until the first victory note");
+        check(probe.first_field_step > 0 && std::abs(probe.first_field_step - probe.first_victory_note) <= hz / 8,
+              rate + "field animation resumes at the start of the cue");
         check(probe.cue_steps >= hz * 635 / 100 && probe.cue_steps <= hz * 64 / 10,
               rate + std::to_string(probe.cue_steps) + " steps between the requests for songs 26 and 46");
         check(probe.audible_steps >= hz * 47 / 10 && probe.longest_gap <= hz / 8,
