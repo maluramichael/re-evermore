@@ -21,6 +21,14 @@ constexpr const char* kRates[] = {"hz_60", "hz_50"};
 constexpr const char* kSpeedNames[] = {"x1", "x2", "x4", "x8", "x16"};
 // Order of game::Kit.
 constexpr const char* kKits[] = {"kit_carried", "kit_new", "kit_everything"};
+// Values of the alchemy rows, in the order of set_alchemy_place.
+constexpr const char* kFormulaValues[] = {
+    "formula_0",  "formula_1",  "formula_2",  "formula_3",  "formula_4",  "formula_5",  "formula_6",  "formula_7",
+    "formula_8",  "formula_9",  "formula_10", "formula_11", "formula_12", "formula_13", "formula_14", "formula_15",
+    "formula_16", "formula_17", "formula_18", "formula_19", "formula_20", "formula_21", "formula_22", "formula_23",
+    "formula_24", "formula_25", "formula_26", "formula_27", "formula_28", "formula_29", "formula_30", "formula_31",
+    "formula_32", "formula_33", "formula_34", "formula_35"};
+static_assert(std::size(kFormulaValues) == kFormulaChoices);
 // Order as in renderer_choice.
 constexpr const char* kRenderers[] = {"direct3d9", "gdi", "sdl2", "no_renderer"};
 
@@ -55,6 +63,16 @@ constexpr Label kLabels[] = {
     {"music_volume", "Music"},
     {"sfx_volume", "Effects"},
     {"developer", "Developer"},
+    {"alchemy", "Alchemy"},
+    {"ring_place_0", "Ring place 1"},
+    {"ring_place_1", "Ring place 2"},
+    {"ring_place_2", "Ring place 3"},
+    {"ring_place_3", "Ring place 4"},
+    {"ring_place_4", "Ring place 5"},
+    {"ring_place_5", "Ring place 6"},
+    {"ring_place_6", "Ring place 7"},
+    {"ring_place_7", "Ring place 8"},
+    {"ring_place_8", "Ring place 9"},
     {"cheats", "Cheats"},
     {"max_damage", "999 damage"},
     {"walk_through_walls", "Walk through walls"},
@@ -125,9 +143,18 @@ void add_cheat_entries(std::vector<re::menu::Entry>& entries) {
         });
     for (const PartyCheatRow& row : kPartyCheatRows)
         entries.push_back({row.id, kTabCheats, Kind::Action, nullptr, nullptr, 0, 0, 1, 1, nullptr, true});
+    for (const char* place : kRingPlaceRows)
+        entries.push_back(
+            {place, kTabAlchemy, Kind::Choice, nullptr, nullptr, 0, 0, kFormulaChoices - 1, 1, kFormulaValues, true});
 }
 
 }  // namespace
+
+int formula_choice_of(std::string_view id) {
+    for (int i = 0; i < kFormulaChoices; ++i)
+        if (id == kFormulaValues[i]) return i;
+    return -1;
+}
 
 const std::vector<const char*>& default_languages() {
     static const std::vector<const char*> english = {"english"};
@@ -211,6 +238,7 @@ std::string menu_hint(std::string_view id) {
     if (id == "wide_spell_targets") return "Spells can target active enemies visible in the wider view.";
     if (id == "hud_position") return "0% at the edges, 100% in the original view.";
     if (id == "cheats") return "Shows Cheats and Developer. Off ends their active switches.";
+    if (id.substr(0, 10) == "ring_place") return "Works on a playable map. Gives the ingredients, 99 each.";
     if (id == "teleport_kit" || id == "teleport_go") return "Changed equipment stays. Load an older save to undo it.";
     return {};
 }

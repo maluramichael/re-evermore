@@ -334,10 +334,21 @@ bool FieldStage::can_use_party_cheat() const {
 bool FieldStage::use_party_cheat(PartyCheat cheat) {
     if (!can_use_party_cheat()) return false;
     play_->use_party_cheat(entry_->data->ring_tables(), cheat);
-    // The change has no pad input to replay. Keep the new state as the start of the next snapshot.
+    keep_outside_change();
+    return true;
+}
+
+bool FieldStage::set_alchemy_place(std::size_t place, int choice) {
+    if (!can_use_party_cheat()) return false;
+    play_->set_alchemy_place(entry_->data->ring_tables(), place, choice);
+    keep_outside_change();
+    return true;
+}
+
+// A cheat has no pad input to replay: its result is the start of the next snapshot.
+void FieldStage::keep_outside_change() {
     base_ = play_->copy();
     inputs_.clear();
-    return true;
 }
 
 bool FieldStage::script_running() const {

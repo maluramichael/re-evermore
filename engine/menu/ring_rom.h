@@ -115,6 +115,7 @@ public:
     std::uint16_t defense(std::uint16_t record) const;     // $C4:0002 + record
 
     std::uint16_t formula_entry(std::uint8_t value) const;    // $C50215, value as byte offset
+    RamFlag formula_known(std::uint16_t formula) const;       // $C502A1, $C502E7, formula as byte offset
     FormulaCost formula_cost(std::uint16_t parameter) const;  // $C50685
     std::uint16_t item_entry(int n) const;                    // $C50114
     std::uint16_t ingredient_entry(int n) const;              // $C50176

@@ -70,6 +70,8 @@ private:
     void apply(const char* id);
     void save_settings() const;
     bool apply_cheat(std::string_view id, bool on);
+    bool apply_ring_place(std::string_view id);
+    void show_ring_places();
     const Image* map_preview();
     bool menu_ui_capturing() const { return menu_.open() && menu_.settings().capturing(); }
 

@@ -90,6 +90,7 @@ public:
     bool script_running() const;
     bool can_use_party_cheat() const;
     bool use_party_cheat(PartyCheat cheat);
+    bool set_alchemy_place(std::size_t place, int choice);
     // Test seams (scene/script_map.h), also for snapshots.
     void set_pass_seam(PassSeam seam, SearchSeam search = {});
     // Frames that clone() has to replay: since the entry or the last cached copy.
@@ -100,6 +101,7 @@ public:
     bool handed_over() const { return handed_over_; }
 
 private:
+    void keep_outside_change();
     PassSeam pass_seam_;
     int spell_target_width_ = 0;
     struct FrameInput {

@@ -106,6 +106,7 @@ public:
     std::unique_ptr<ScriptMap> copy() const;
     bool can_use_party_cheat() const;
     void use_party_cheat(const menu::RingRom& rom, PartyCheat cheat);
+    void set_alchemy_place(const menu::RingRom& rom, std::size_t place, int choice);
     void set_save_ram(const Sram& ram, std::function<void(const Sram&)> saved);
     void set_walk_through_walls(bool on);
     void resolve_walls();

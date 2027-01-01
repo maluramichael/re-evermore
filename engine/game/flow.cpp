@@ -22,6 +22,18 @@ bool Flow::use_party_cheat(PartyCheat cheat) {
     return true;
 }
 
+bool Flow::set_alchemy_place(std::size_t place, int choice) {
+    if (scene_->kind() != SceneKind::Field || !static_cast<FieldStage&>(*scene_).set_alchemy_place(place, choice))
+        return false;
+    require_memory_slot();
+    return true;
+}
+
+evermore::span<const std::uint8_t> Flow::field_wram() const {
+    if (scene_->kind() != SceneKind::Field) return {};
+    return static_cast<const FieldStage&>(*scene_).wram();
+}
+
 // Snapshots are copies of the scenes (clone); BootStage, IntroStage and the game of FieldStage replay instead.
 static_assert(std::is_copy_constructible_v<NameStage>);
 static_assert(std::is_copy_constructible_v<LoadMenuStage>);

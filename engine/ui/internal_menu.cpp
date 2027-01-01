@@ -13,7 +13,7 @@ namespace {
 constexpr std::uint32_t kDim = 0x90000000u, kPanel = 0xF01A1C24u, kBorder = 0xFF3A3F55u, kTabOn = 0xFFFFFFFFu,
                         kTabOff = 0xFF8A90A8u, kAccent = 0xFFE8B84A, kText = 0xFFD8DCEAu, kMuted = 0xFF7C8298u,
                         kRowOn = 0x40FFFFFFu, kGrey = 0xFF5A5F72u;
-constexpr int kPanelW = 480, kPanelH = 300;   // units
+constexpr int kPanelW = 512, kPanelH = 300;   // units
 constexpr int kBody = 15, kSmall = 12;        // font heights in units
 constexpr int kRowsTop = 44, kRowPitch = 24;  // rows of a settings tab
 

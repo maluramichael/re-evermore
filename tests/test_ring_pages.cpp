@@ -104,6 +104,16 @@ EVERMORE_TEST_DATA(alchemy_setup_scrolls_and_fills_slots) {
     for (int i = 0; i < 40; ++i) press(*page, c, Pad::Down);
     check(cursor_y() == 44 + 13 * 9 && press(*page, c, Pad::Down).event == PageEvent::None, "die Liste hat ein Ende");
     check(press(*page, c, Pad::Y).event == PageEvent::Leave, "Y verlässt");
+
+    // The cheat tab can leave holes: with everything known the page still removes and refills.
+    std::fill(slots.begin(), slots.end(), std::uint8_t{0xFF});
+    slots[0] = 0x00;
+    slots[5] = 0x02;
+    page->build(c);
+    press(*page, c, Pad::B);
+    check(std::count(slots.begin(), slots.end(), 0x00) == 0 && slots[5] == 0x02, "B takes a formula out");
+    press(*page, c, Pad::B);
+    check(slots[8] == 0x00 && std::count(slots.begin(), slots.end(), 0x02) == 1, "B puts it back once");
 }
 
 EVERMORE_TEST_DATA(ring_control_prefs_toggle_buttons) {

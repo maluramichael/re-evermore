@@ -107,6 +107,10 @@ RamFlag RingRom::weapon_owned(std::uint16_t x) const {
     return {word(kWeaponOwnedAddress + x), word(kWeaponOwnedMask + x)};
 }
 
+RamFlag RingRom::formula_known(std::uint16_t formula) const {
+    return {word(0xC502A1 + formula), word(0xC502E7 + formula)};
+}
+
 std::uint16_t RingRom::weapon_record(std::uint16_t x) const {
     return word(kWeaponRecords + x);
 }

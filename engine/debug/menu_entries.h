@@ -31,6 +31,15 @@ inline constexpr std::array<PartyCheatRow, 9> kPartyCheatRows{{
     {"give_jaguar_ring", "Give Jaguar Ring", "Jaguar Ring granted", PartyCheat::JaguarRing},
 }};
 
+// The tab with one row per place of the alchemy ring, ids "ring_place_0" to "ring_place_8". The values of a row are
+// the choices of set_alchemy_place, named "formula_0" (empty) to "formula_35".
+inline constexpr const char* kTabAlchemy = "alchemy";
+inline constexpr std::array<const char*, 9> kRingPlaceRows{{"ring_place_0", "ring_place_1", "ring_place_2",
+                                                            "ring_place_3", "ring_place_4", "ring_place_5",
+                                                            "ring_place_6", "ring_place_7", "ring_place_8"}};
+// The choice a value name stands for, -1 for any other id.
+int formula_choice_of(std::string_view id);
+
 const std::vector<const char*>& default_languages();
 // languages: selectable dialogue languages, the first is that of the loaded ROM; must outlive the menu.
 std::vector<re::menu::Entry> menu_entries(const std::vector<const char*>& languages = default_languages());

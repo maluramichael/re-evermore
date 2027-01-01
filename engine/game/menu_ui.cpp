@@ -16,17 +16,31 @@
 #include "re/menu_standard.h"
 #include "re/settings_keys.h"
 #include "re/user_dir.h"
+#include "scene/formula.h"
 #include "scene/pad.h"
+#include "scene/party_cheats.h"
 
 namespace evermore::game {
 namespace {
 
-re::menu::Hooks menu_hooks(Window& window, std::function<void(const char*)> act,
+// A value of the alchemy rows: the name of the formula as the ring shows it.
+std::string formula_label(const menu::RingRom& rom, int choice) {
+    if (choice == 0) return "Empty";
+    const auto formula = static_cast<std::uint8_t>(2 * (choice - 1));
+    std::string name(rom.name(rom.entry(rom.formula_entry(formula))));
+    if (!formula_use(formula)) name += " (not built yet)";
+    return name;
+}
+
+re::menu::Hooks menu_hooks(const GameData& data, Window& window, std::function<void(const char*)> act,
                            std::function<void(const char*)> changed) {
     re::menu::Hooks h;
     h.act = std::move(act);
     h.changed = [changed = std::move(changed)](const char* id, int) { changed(id); };
-    h.label = [](std::string_view id) { return debug::menu_label(id); };
+    h.label = [&data](std::string_view id) {
+        const int choice = debug::formula_choice_of(id);
+        return choice < 0 ? debug::menu_label(id) : formula_label(data.ring_tables(), choice);
+    };
     h.hint = [&window](std::string_view id) -> std::string {
         if (id == re::settings::kWindowSizeId)
             return window.window_size_unavailable() ? "Size does not fit this display."
@@ -89,7 +103,7 @@ MenuUi::MenuUi(Game& game, Window& window, const MenuStart& start)
       language_names_(language_names(start.languages)),
       menu_(debug::menu_entries(language_names_),
             menu_hooks(
-                window, [this](const char* id) { act(id); }, [this](const char* id) { apply(id); })),
+                game.data(), window, [this](const char* id) { act(id); }, [this](const char* id) { apply(id); })),
       start_(start),
       wide_(start.widescreen),
       hud_inset_(start.hud_inset),
@@ -152,6 +166,29 @@ void MenuUi::refresh() {
     m.set("info", game_.debug_state().overlay);
     const bool party_ready = game_.can_use_party_cheat();
     for (const auto& action : debug::kPartyCheatRows) m.set_enabled(action.id, party_ready);
+    for (const char* place : debug::kRingPlaceRows) m.set_enabled(place, party_ready);
+    show_ring_places();
+}
+
+void MenuUi::show_ring_places() {
+    const auto wram = game_.flow().field_wram();
+    if (wram.empty()) return;
+    for (std::size_t i = 0; i < debug::kRingPlaceRows.size(); ++i)
+        menu_.settings().set(debug::kRingPlaceRows[i], formula_choice(wram, i));
+}
+
+// Left or right on a row of the tab Alchemy. A formula another place holds is passed over.
+bool MenuUi::apply_ring_place(std::string_view id) {
+    const auto& rows = debug::kRingPlaceRows;
+    const auto* const row = std::find(rows.begin(), rows.end(), id);
+    const auto wram = game_.flow().field_wram();
+    if (row == rows.end() || wram.empty()) return false;
+    const auto place = static_cast<std::size_t>(row - rows.begin());
+    const int wanted = menu_.settings().value(*row);
+    const bool onward = wanted == (formula_choice(wram, place) + 1) % kFormulaChoices;
+    game_.set_alchemy_place(place, free_formula_choice(wram, place, wanted, onward ? 1 : -1));
+    show_ring_places();
+    return true;
 }
 
 // The menu was opened or closed in the game (F10, Esc): read the settings anew or close.
@@ -240,7 +277,10 @@ void MenuUi::act(const char* id) {
         game_.teleport(m.value("teleport_map"), static_cast<Kit>(m.value("teleport_kit")));
     }
     for (const auto& action : debug::kPartyCheatRows)
-        if (key == action.id) return game_.use_party_cheat(action.cheat, action.confirmation);
+        if (key == action.id) {
+            game_.use_party_cheat(action.cheat, action.confirmation);
+            return show_ring_places();
+        }
 }
 
 bool MenuUi::apply_cheat(std::string_view id, bool on) {
@@ -273,7 +313,7 @@ bool MenuUi::apply_cheat(std::string_view id, bool on) {
 void MenuUi::apply(const char* id) {
     re::menu::Menu& m = menu_.settings();
     const int v = m.value(id);
-    if (apply_cheat(id, v != 0)) return;
+    if (apply_cheat(id, v != 0) || apply_ring_place(id)) return;
     const std::string key = id;
     if (key == "window") {
         window_.set_mode(static_cast<DisplayMode>(v));

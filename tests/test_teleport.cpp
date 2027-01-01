@@ -14,6 +14,7 @@
 #include "core/bytes.h"
 #include "core/format.h"
 #include "core/log_line.h"
+#include "debug/menu_entries.h"
 #include "game/field_stage.h"
 #include "game/game.h"
 #include "game/intro_stage.h"
@@ -30,6 +31,7 @@
 #include "re/file.h"
 #include "re/menu_standard.h"
 #include "save/sram.h"
+#include "scene/field_ring.h"
 #include "scene/fight.h"
 #include "scene/party.h"
 #include "script/memory.h"
@@ -43,6 +45,8 @@ using evermore::test::check;
 namespace {
 
 constexpr int kJungleMap = 38;
+constexpr int kFightMap = 79;
+constexpr int kEnemyMap = 89;  // the teleport spot has enemies in view
 
 enum class Cheats : std::uint8_t { Off, On };
 enum class From : std::uint8_t { Title, Map };
@@ -597,6 +601,57 @@ void check_cheat_saves(const Rig& r, const Snapshot& before) {
     check(cheat_memory(r) == expected, "F10 save restores the full cheat state");
 }
 
+// Y opens the ring, Down turns to the formulas, B takes the one there is, B again casts it at the chosen target.
+void cast_the_only_formula(const Rig& r, const std::filesystem::path& out) {
+    const auto tap_pad = [&r](int vk, int frames) {
+        r.press(vk);
+        r.run(3);
+        r.release(vk);
+        r.run(frames);
+    };
+    r.run(5);
+    r.press('A');
+    r.run(10);
+    r.release('A');
+    r.run(30);
+    if (!r.field()->script_map()->in_ring()) return check(false, "ring is open");
+    for (int i = 0; i < 5 && r.field()->script_map()->ring()->menu().kind() != menu::RingKind::Alchemy; ++i)
+        tap_pad(VK_DOWN, 40);
+    save_png(r.game->picture(), (out / "ui-alchemy-ring-flash.png").wstring());
+    const auto cost = r.data->ring_tables().formula_cost(0x1E);
+    const auto stock = [&r, &cost] { return int{r.field()->wram()[menu::kIngredients + cost.ingredient[1]]}; };
+    tap_pad('S', 5);
+    const std::uint16_t target = r.field()->script_map()->pointed_at();
+    const auto hp = [&r, target] { return target ? int{peek_u16(r.field()->wram(), target + 0x2A)} : 0; };
+    const int health = hp(), before = stock();
+    tap_pad('S', 20);
+    save_png(r.game->picture(), (out / "ui-alchemy-cast.png").wstring());
+    r.run(400);
+    check(target != 0 && stock() < before, evermore::format("ingredients {} to {}", before, stock()));
+    check(hp() < health, evermore::format("target {} to {} HP", health, hp()));
+}
+
+bool to_alchemy(const Rig& r) {
+    for (int i = 0; i < 10; ++i) {
+        const re::menu::Menu& m = r.menu->internal().settings();
+        if (r.menu->current_tab() != 0 && std::string_view(m.rows().front()->tab) == debug::kTabAlchemy) return true;
+        r.tap(VK_TAB);
+    }
+    return false;
+}
+
+std::vector<int> ring_places(const Rig& r) {
+    const auto wram = r.field()->wram();
+    return {wram.begin() + menu::kFormulaSlots, wram.begin() + menu::kFormulaSlots + menu::kFormulaSlotCount};
+}
+
+// Down to the row, then the key: the value of a place goes on or back.
+void change_place(const Rig& r, std::size_t place, int key) {
+    const std::string_view id = debug::kRingPlaceRows[place];
+    for (int i = 0; i < 9 && r.selected() != id; ++i) r.tap(VK_DOWN);
+    r.tap(key);
+}
+
 void check_cheats_locked(const Rig& r) {
     r.tap(VK_F10);
     check(r.to_teleporter(), "Cheats tab is visible");
@@ -623,7 +678,7 @@ int run_distance(const Rig& r, const Snapshot& start) {
 }
 
 void check_game_over_cheats(const Rig& r) {
-    check(r.game->teleport(79, Kit::NewGame), "jump to the fight");
+    check(r.game->teleport(kFightMap, Kit::NewGame), "jump to the fight");
     r.run(300);
     if (!r.field() || !r.field()->script_map()->game_over()) return check(false, "game over reached");
     check_cheats_locked(r);
@@ -652,6 +707,10 @@ EVERMORE_TEST_DATA(menu_ui_party_cheats_apply_without_leaving_the_map) {
     give_everything(r.data->ring_tables(), expected);
     check(use_cheat(r, "give_everything") && cheat_memory(r) == expected, "Everything matches the teleport kit");
     check(r.game->message() == "Everything granted", "menu action confirms the change");
+    const auto places = ring_places(r);
+    check(places[0] == 0x1E && std::count(places.begin(), places.end(), 0x0C) == 1, "Flash first, Cure in the ring");
+    for (const int held : places)
+        check(std::count(places.begin(), places.end(), held) == 1, "no formula twice after Everything");
     check(r.map() == kJungleMap && r.field()->frame() == frame, "same map and frame after every action");
     r.save_picture(out_dir(rom_dir) / "ui-party-cheats.png");
     check_cheat_saves(r, before);
@@ -669,4 +728,52 @@ EVERMORE_TEST_DATA(menu_ui_party_cheats_apply_without_leaving_the_map) {
     check_cheats_locked(r);
     check(r.field()->script_map()->in_ring(), "opening and closing F10 leaves the ring open");
     check_game_over_cheats(r);
+}
+
+EVERMORE_TEST_DATA(menu_ui_party_cheats_choose_the_alchemy_ring) {
+    const Rig r(rom_dir, Cheats::On, From::Title);
+    if (!r.data) return check(false, "Europe ROM loaded");
+    check(r.game->teleport(kJungleMap, Kit::NewGame), "jump to field");
+    r.run(100);
+    if (!r.game->can_use_party_cheat()) return check(false, "normal field");
+    const auto before = r.game->snapshot();
+    r.tap(VK_F10);
+    if (!to_alchemy(r)) return check(false, "Alchemy tab available");
+    const auto& m = r.menu->internal().settings();
+    check(m.rows().size() == 9 && m.value("ring_place_0") == 0, "nine places, empty in a new game");
+
+    // Flash is formula 15, so choice 16: one step back from empty, then back to it.
+    for (int i = 0; i < 20; ++i) change_place(r, 0, VK_LEFT);
+    check(m.value("ring_place_0") == 16 && ring_places(r)[0] == 0x1E, "Flash in the first place");
+    const auto wram = r.field()->wram();
+    const menu::RamFlag known = r.data->ring_tables().formula_known(0x1E);
+    check((peek_u16(wram, known.address) & known.mask) != 0, "Flash is known");
+    const menu::FormulaCost cost = r.data->ring_tables().formula_cost(0x1E);
+    for (const std::uint8_t ingredient : cost.ingredient)
+        check(wram[menu::kIngredients + ingredient] == 99, "99 of each ingredient");
+
+    // The second place goes past Flash, in both directions.
+    for (int i = 0; i < 16; ++i) change_place(r, 1, VK_RIGHT);
+    check(m.value("ring_place_1") == 17, "Flash is passed over on the way up");
+    change_place(r, 1, VK_LEFT);
+    check(m.value("ring_place_1") == 15, "and on the way down");
+    for (int i = 0; i < 40; ++i) change_place(r, 2, VK_RIGHT);
+    const auto places = ring_places(r);
+    for (const int held : places)
+        check(held == 0xFF || std::count(places.begin(), places.end(), held) == 1, "no formula twice");
+    r.save_picture(out_dir(rom_dir) / "ui-alchemy-ring.png");
+
+    check(menu::read_ring_inventory(r.data->ring_tables(), r.field()->wram()).formulas[0] == 0x1E, "ring reads it");
+    check_cheat_saves(r, before);
+    check(ring_places(r) == places, "the same nine places");
+
+    // Only Flash in the ring, then opened and cast with the pad.
+    r.game->set_god_mode(true);
+    check(r.game->teleport(kEnemyMap, Kit::NewGame), "jump to enemies");
+    r.run(100);
+    r.tap(VK_F10);
+    if (!to_alchemy(r)) return check(false, "Alchemy tab again");
+    for (int i = 0; i < 20; ++i) change_place(r, 0, VK_LEFT);
+    r.tap(VK_F10);
+    cast_the_only_formula(r, out_dir(rom_dir));
 }

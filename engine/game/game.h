@@ -118,6 +118,7 @@ public:
     bool teleport(int map, Kit kit);
     bool can_use_party_cheat() const { return !loading() && flow_->can_use_party_cheat(); }
     void use_party_cheat(PartyCheat cheat, const char* confirmation);
+    void set_alchemy_place(std::size_t place, int choice);
     // Lines, preview and message of the slot menu.
     debug::SlotMenuView menu_view() const;
     // Restores the state from saved inputs (-load): like loading from the file, but in one go and without display.

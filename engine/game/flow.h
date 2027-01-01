@@ -72,6 +72,9 @@ public:
     }
     bool can_use_party_cheat() const;
     bool use_party_cheat(PartyCheat cheat);
+    bool set_alchemy_place(std::size_t place, int choice);
+    // Work memory of the map being played, empty elsewhere.
+    span<const std::uint8_t> field_wram() const;
     bool memory_only() const { return memory_only_; }
     // Logic frames since the start of the flow.
     std::size_t ticks() const { return inputs_.size(); }
