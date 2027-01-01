@@ -21,6 +21,7 @@ constexpr int kTower = 55, kTowerSong = 52, kBattleSong = 17;
 constexpr std::uint16_t kDoorSound = 0x12, kDropSound = 0x4D;
 constexpr std::uint16_t kSterling = actors::kNpcFirst, kSterlingRecord = 0xCCBA;
 constexpr std::uint16_t kEnteredTower = 0x49D, kSterlingDefeated = 0x429;
+enum class Entry : std::uint8_t { FirstVisit, Return };
 
 std::size_t actor_word(std::uint16_t actor, ActorWord word) {
     return actor + static_cast<std::size_t>(word);
@@ -31,11 +32,11 @@ bool flag(Bytes memory, std::uint16_t bit) {
 }
 
 std::unique_ptr<game::FieldStage> enter_tower(const game::FieldStage& base, std::uint16_t x, std::uint16_t y,
-                                              bool visited = true) {
+                                              Entry entry = Entry::Return) {
     std::vector<std::uint8_t> memory(base.wram().begin(), base.wram().end());
     memory[0x235F] = 0x18;  // Lance, equipped by the map loader.
     write_u16(memory, script::kBoyLevel, 24);
-    if (visited) memory[script::kVarsA + (kEnteredTower >> 3u)] |= 1u << (kEnteredTower & 7u);
+    if (entry == Entry::Return) memory[script::kVarsA + (kEnteredTower >> 3u)] |= 1u << (kEnteredTower & 7u);
     return base.teleported(kTower, x, y, std::move(memory));
 }
 
@@ -53,7 +54,7 @@ int count_sound(const game::FieldStage& stage, std::uint16_t id) {
 
 void check_entry_and_door(const game::FieldStage& base) {
     // At the approach to the B-trigger $9AAA23; first entry deliberately relocates the party to the base.
-    auto first = enter_tower(base, 168, 1608, false);
+    auto first = enter_tower(base, 168, 1608, Entry::FirstVisit);
     auto door = enter_tower(base, 168, 1608);
     if (!first || !door) return check(false, "tower entry and door scenes loaded");
     for (int i = 0; i < 115; ++i) {
@@ -67,10 +68,9 @@ void check_entry_and_door(const game::FieldStage& base) {
     check(count_sound(*door, kDoorSound) == 1, "door interaction requests its sound once ($93B11D)");
 }
 
-void strike_sterling(script::Vm& vm, const SpriteRom& sprites, const combat::CombatRom& tables, DamageCheat cheat,
-                     int& strongest_hit) {
+int strike_sterling(script::Vm& vm, const SpriteRom& sprites, const combat::CombatRom& tables, DamageCheat cheat) {
     const auto boss = [&](ActorWord word) { return peek_u16(vm.mem, actor_word(kSterling, word)); };
-    if (boss(ActorWord::Hp) == 0 || boss(ActorWord::Stats) != kSterlingRecord) return;
+    if (boss(ActorWord::Hp) == 0 || boss(ActorWord::Stats) != kSterlingRecord) return 0;
     ActorBlock boy;
     std::copy_n(vm.mem.begin() + script::kBoyEntity, ActorBlock::kSize, boy.bytes.begin());
     boy.set(ActorWord::Charge, 0xC00);
@@ -79,8 +79,7 @@ void strike_sterling(script::Vm& vm, const SpriteRom& sprites, const combat::Com
     const combat::StrikeArea area{boss(ActorWord::X),     script::u16(boss(ActorWord::Y) + 16), 96, 96, 0x40,
                                   boss(ActorWord::Height)};
     Fight(vm.mem, sprites, &tables, cheat).strike({script::kBoyEntity, area, stats.strike, 0}, boy);
-    if (boss(ActorWord::Flags) & combat::kHitPending)
-        strongest_hit = std::max<int>(strongest_hit, boss(ActorWord::Field76));
+    return (boss(ActorWord::Flags) & combat::kHitPending) ? boss(ActorWord::Field76) : 0;
 }
 
 void check_fight(const game::FieldStage& base, Bytes rom, DamageCheat cheat) {
@@ -91,7 +90,8 @@ void check_fight(const game::FieldStage& base, Bytes rom, DamageCheat cheat) {
     const SpriteRom sprites(rom);
     const combat::CombatRom tables(rom);
     roof->set_pass_seam([&](script::Vm& vm) {
-        if (roof->song() == kBattleSong) strike_sterling(vm, sprites, tables, cheat, strongest_hit);
+        if (roof->song() == kBattleSong)
+            strongest_hit = std::max(strongest_hit, strike_sterling(vm, sprites, tables, cheat));
     });
     for (int i = 0; i < 1200 && !flag(roof->wram(), kSterlingDefeated); ++i) roof->step(0);
     check(requests_song(*roof, kBattleSong), "the rooftop encounter requests the battle music ($9AA06B)");
