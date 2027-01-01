@@ -353,7 +353,7 @@ EVERMORE_TEST(launcher_reads_the_names_of_the_last_release) {
 }
 
 EVERMORE_TEST(report_f10_settings_survive_a_standalone_or_launcher_restart) {
-    Rig rig;
+    const Rig rig;
     const auto engine_ini = rig.dir / "evermore.ini";
     const auto launcher_ini = rig.dir / "launcher.ini";
     write_setting(engine_ini, "game", "language", "french");
