@@ -16,7 +16,7 @@ constexpr std::size_t kWramSize = 0x20000;
 
 // WRAM des Spiels (Bank $7E, Versatz im Abbild).
 using figure_ram::in_chain, figure_ram::kMaxActors;
-constexpr std::size_t kWramChainHead = figure_ram::kChainHead, kWramControlled = 0x0F44, kWramPhase = 0x0F38;
+constexpr std::size_t kWramChainHead = figure_ram::kChainHead, kWramControlled = script::kPlayer, kWramPhase = 0x0F38;
 constexpr std::size_t kWramPadLatch = 0x0104, kWramPadHeld = 0x0EC8;
 constexpr std::size_t kWramRunButton = script::kRunButton, kWramAttackButton = script::kAttackButton,
                       kWramRunFlags = 0x2262;
@@ -159,6 +159,7 @@ void FieldActors::pass(evermore::span<std::uint8_t> wram, const CollisionGrid& g
 void FieldActors::animate(evermore::span<std::uint8_t> wram, const CollisionGrid& grid, std::uint16_t address) {
     if (!attach(wram, grid)) return;
     current_ = address;
+    player_movement_ = false;
     ActorBlock b = load(address);
     const ActorBlock before = b;
     const AnimTick t = anim_tick(rom_, b, address, this);
@@ -191,6 +192,7 @@ void FieldActors::figures(evermore::span<std::uint8_t> wram, std::uint16_t held,
         wram_ = {};
         return;
     }
+    if (walk_through_walls_) catch_up_dog();
     const std::uint16_t controlled = r16(kWramControlled);
     if (controlled != 0 && in_chain(wram_, controlled)) {  // $8FB01E
         const ActorBlock p = load(controlled);
@@ -235,6 +237,7 @@ void FieldActors::run_chain() {
             return;
         }
         current_ = e;
+        player_movement_ = false;
         ActorBlock b = load(e);
         const ActorBlock before = b;
         turn(e, b);
@@ -381,7 +384,10 @@ void FieldActors::control_by_type(std::uint16_t address, ActorBlock& b, std::uin
                         type == kEnemyCommanded || type == kEnemyTarSkull;
     if (figure && address < kBoy && steering_) return steering_->enemy(*this, address, b, type, rom_.byte(b.script()));
     if (type == kTypeStanding) return stand(b);
-    if (type == kTypePlayer && address == controlled && address == kBoy) return player_input(b);
+    if (type == kTypePlayer && address == controlled && address == kBoy) {
+        player_movement_ = true;
+        return player_input(b);
+    }
     if (type == kTypeDog && address != controlled && steering_)
         return steering_->partner(*this, address, b, b.get(ActorWord::Attached3));
     note("Steuerung nach Typ ($8FCB75) " + std::to_string(type));
@@ -660,10 +666,11 @@ Mover FieldActors::mover(const ActorBlock& b) const {
     return m;
 }
 
-MoveContext FieldActors::move_context(const ActorBlock& self) {
+MoveContext FieldActors::move_context(const ActorBlock& self, PositionCheck check) {
     const MoveBounds bounds{r16(kWramBounds), r16(kWramBounds + 2), r16(kWramBounds + 4), r16(kWramBounds + 6)};
-    return {*grid_, tables_, bounds,
-            [this, &self](int x, int y, std::uint16_t level) { return actor_free(self, x, y, level); }};
+    return {*grid_, tables_, bounds, [this, &self, check](int x, int y, std::uint16_t level) {
+                return actor_free(self, {x, y, level, check == PositionCheck::Landing});
+            }};
 }
 
 std::optional<std::uint16_t> FieldActors::free_level(evermore::span<std::uint8_t> wram, const CollisionGrid& grid,
@@ -682,15 +689,12 @@ std::optional<std::uint16_t> FieldActors::free_level(evermore::span<std::uint8_t
 void FieldActors::do_move(ActorBlock& b, int distance, int facing) {
     Mover m = mover(b);
     const ActorBlock self = b;
-    const bool moved = move(m, distance, facing, move_context(self));
+    MoveContext ctx = move_context(self);
+    ctx.walk_through_walls = walk_through_walls_ && player_movement_;
+    const bool moved = move(m, distance, facing, ctx);
     b.set(ActorWord::Flags, m.flags);
     if (!moved) return;
-    b.set(ActorWord::Level, m.level);
-    b.set(ActorWord::X, m.x);
-    b.set(ActorWord::Y, m.y);
-    b.set(ActorWord::Cell, m.cell);
-    b.set(ActorWord::CellAttr, m.cell_attr);
-    b.set(ActorWord::CellPos, m.cell_pos);
+    apply_position(b, m);
     // $8FC2DF: advance control blocks ($8FA784).
     for (const ActorWord slot : {ActorWord::Attached1, ActorWord::Attached2, ActorWord::Attached3}) {
         if (slot == ActorWord::Attached3 && current_ < kBoy) continue;
@@ -704,6 +708,15 @@ void FieldActors::do_move(ActorBlock& b, int distance, int facing) {
     }
 }
 
+void FieldActors::apply_position(ActorBlock& b, const Mover& m) {
+    b.set(ActorWord::Level, m.level);
+    b.set(ActorWord::X, m.x);
+    b.set(ActorWord::Y, m.y);
+    b.set(ActorWord::Cell, m.cell);
+    b.set(ActorWord::CellAttr, m.cell_attr);
+    b.set(ActorWord::CellPos, m.cell_pos);
+}
+
 // Would self at `to` run into o? Not when the two overlap already where self stands.
 bool FieldActors::runs_into(const ActorBlock& self, const ActorBlock& o, Target to) const {
     const std::uint16_t r2 = record(o.get(ActorWord::Stats), kRecRadius);
@@ -714,19 +727,19 @@ bool FieldActors::runs_into(const ActorBlock& self, const ActorBlock& o, Target 
     if (abs16(wrap16(o.get(ActorWord::Height) - self.get(ActorWord::Height))) >= kHeightReach) return false;
     const std::uint16_t lv = o.get(ActorWord::Level);
     if (!(lv & 0x40) && (lv ^ to.level) != 0 && !((lv ^ to.level) & 0x40)) return false;
-    return abs16(wrap16(o.get(ActorWord::Y) - self.get(ActorWord::Y))) * 2 >= reach ||
+    return to.landing || abs16(wrap16(o.get(ActorWord::Y) - self.get(ActorWord::Y))) * 2 >= reach ||
            abs16(wrap16(o.get(ActorWord::X) - self.get(ActorWord::X))) >= reach;
 }
 
 // $8FB41E: other characters at (x, y). The boy and dog check characters before $4E89 in the chain;
 // others check the dog (if present) and the boy.
-bool FieldActors::actor_free(const ActorBlock& self, int x, int y, std::uint16_t level) {
+bool FieldActors::actor_free(const ActorBlock& self, Target to) {
     if (record(self.get(ActorWord::Stats), kRecRadius) == 0) return true;
     const auto blocked_by = [&](std::uint16_t address) {
         const ActorBlock o = load(address);
-        if (!runs_into(self, o, {x, y, level})) return false;
+        if (!runs_into(self, o, to)) return false;
         // $8FB4DD: damaging contact only when either side is attacking (+$16 bits 14/15); not implemented.
-        if ((self.get(ActorWord::Speed) | o.get(ActorWord::Speed)) & kSpeedDash)
+        if (!to.landing && ((self.get(ActorWord::Speed) | o.get(ActorWord::Speed)) & kSpeedDash))
             note("Berührung mit Angriff ($8FB4DD)");
         return true;
     };

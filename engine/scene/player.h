@@ -164,6 +164,9 @@ public:
     };
     std::optional<std::uint16_t> free_level(evermore::span<std::uint8_t> wram, const CollisionGrid& grid,
                                             const Spot& spot);
+    void set_walk_through_walls(bool on) { walk_through_walls_ = on; }
+    void resolve_walls(evermore::span<std::uint8_t> wram, const CollisionGrid& grid);
+    bool place_on_open_ground(evermore::span<std::uint8_t> wram, const CollisionGrid& grid, const Spot& spot);
     // Palettes requested by animation ticks during the last pass ($4B for $90CD7F; $49 and $4A with a fixed
     // row, $90CE9B and $90CEB5), in request order.
     struct PaletteRequest {
@@ -258,13 +261,21 @@ private:
     bool find_trigger(std::uint32_t list, int bytes, int x, int y, std::uint16_t& script) const;
     void run(ActorBlock& b);
     void do_move(ActorBlock& b, int distance, int facing);
+    static void apply_position(ActorBlock& b, const Mover& m);
+    enum class LandingSearch : std::uint8_t { Cells, Pixels };
+    bool place_on_open_ground(const Spot& spot, LandingSearch search = LandingSearch::Pixels);
+    void catch_up_dog();
+    bool walk_through_walls_ = false;
+    bool player_movement_ = false;
     Mover mover(const ActorBlock& b) const;
-    MoveContext move_context(const ActorBlock& self);  // self has to live as long as the result
-    bool actor_free(const ActorBlock& self, int x, int y, std::uint16_t level);
+    enum class PositionCheck : std::uint8_t { Movement, Landing };
+    MoveContext move_context(const ActorBlock& self, PositionCheck check = PositionCheck::Movement);
     struct Target {
         int x, y;
         std::uint16_t level;
+        bool landing = false;
     };
+    bool actor_free(const ActorBlock& self, Target to);
     bool runs_into(const ActorBlock& self, const ActorBlock& o, Target to) const;
     std::uint16_t rng(bool carry_in, bool& carry_out);
     void follow_camera();

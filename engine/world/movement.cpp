@@ -99,6 +99,11 @@ bool step_or_slide(Try& t, int dx, int dy, int distance) {
 
 bool try_at(const Mover& m, int x, int y, std::uint16_t& level, const MoveContext& ctx) {
     level = m.level;
+    if (ctx.walk_through_walls) {
+        if (!ctx.grid.contains(x, y) || !in_bounds(x, y, ctx.bounds)) return false;
+        level_from_cell(ctx.grid.attribute_at(x, y), level);
+        return true;
+    }
     if (m.state & kStateNoCollision) {
         level_from_cell(ctx.grid.attribute_at(x, y), level);
         return true;
@@ -153,6 +158,14 @@ StepOrder step_order(std::int8_t operand, std::uint8_t phase) {
     const auto op = static_cast<std::uint8_t>(operand);
     if (operand >= 0) return {static_cast<std::uint8_t>(op + phase) >> 2, false};
     return {static_cast<std::uint8_t>(static_cast<std::uint8_t>(~op) + 1 + phase) >> 2, true};
+}
+
+bool CollisionGrid::contains(int x, int y) const {
+    constexpr int kCellSize = 16;
+    constexpr int kCoordinateLimit = 0x1000;
+    if (x < 0 || y < 0 || x >= kCoordinateLimit || y >= kCoordinateLimit) return false;
+    const int col = x / kCellSize, row = y / kCellSize;
+    return col < width && row < height && static_cast<std::size_t>(row * width + col) < cells.size();
 }
 
 std::uint16_t CollisionGrid::attribute(int cell) const {
@@ -255,6 +268,7 @@ bool move(Mover& m, int distance, int facing, const MoveContext& ctx) {
     static constexpr int kDy[8] = {-1, -1, 0, 1, 1, 1, 0, -1};
     int dx = kDx[(facing >> 1) & 7] * d, dy = kDy[(facing >> 1) & 7] * d;
     Try t{m, ctx};
+    if (ctx.walk_through_walls) return t.at(m.x + dx, m.y + dy) || t.blocked();
     if (!(m.flags & kFlagNoCellEffect) && (m.cell_attr & kAttrRamp)) {
         // Jump table $8FAED9 by the nibble of the cell under the figure: 1 and 2 are ramps, 8 to F push.
         static constexpr int kPushX[8] = {0, 1, 2, 1, -1, -2, -1, 0};

@@ -190,6 +190,67 @@ EVERMORE_TEST(player_actor_collision) {
     check(a.unsupported() == 0, "keine Zweige ohne Nachbau");
 }
 
+EVERMORE_TEST(player_walk_through_walls) {
+    constexpr auto kX = static_cast<std::size_t>(ActorWord::X);
+    constexpr auto kY = static_cast<std::size_t>(ActorWord::Y);
+    constexpr std::uint16_t kLeft = 0x0200, kDown = 0x0400, kExitScript = 0x5678;
+    constexpr std::uint32_t kExitList = kButtonList + 6;
+    auto rom = fake_rom();
+    put(rom, kExitList, {5, 6, 6, 7});
+    put16(rom, kExitList + 4, kExitScript);
+    TestMap map;
+    map.stamps[1].collision = kAttrStep | 0x001F;
+    map.stamps.push_back({0, 0, 0x001F});
+    constexpr int kWallCol = 6, kExitRow = 5, kRecordBase = 2 * kMapCells * kMapCells;
+    for (int row = 0; row < kMapCells; ++row)
+        map.cells[static_cast<std::size_t>(row * kMapCells + kWallCol)] =
+            row == kExitRow ? kRecordBase + 8 : kRecordBase + 16;
+    const CollisionGrid grid = map.grid();
+    auto wram = fake_wram(80, 88, 125, 88, false);
+    write_u16(wram, script::kStepTriggerBytes, 6);
+    write_u24(wram, script::kStepTriggerList, kExitList);
+    const auto x = [&] { return read_u16(wram, kBoy + kX); };
+    const auto y = [&] { return read_u16(wram, kBoy + kY); };
+    FieldActors a(rom);
+    bool exit = false;
+    const auto walk = [&](std::uint16_t pad, int ticks) {
+        for (int i = 0; i < ticks; ++i) {
+            a.tick(wram, pad, grid);
+            exit = exit || has_event(a, FieldEvent::Kind::Step, kExitScript);
+        }
+    };
+    walk(kRight, 40);
+    check(x() < 96 && !exit, "ordinary movement stops before the wall and its exit");
+    a.set_walk_through_walls(true);
+    walk(kRight, 40);
+    check(x() > 137 && exit, "noclip passes through a wall and an NPC, and dispatches the exit trigger");
+    for (int i = 0; i < 50 && x() > 100; ++i) walk(kLeft, 1);
+    check(x() >= 96 && x() < 112, "noclip walks back into the wall");
+    const auto embedded = x();
+    a.set_walk_through_walls(false);
+    a.resolve_walls(wram, grid);
+    check(x() != embedded && y() == 88 && x() == 88, "disabling inside the wall picks the nearest free cell, got " +
+                                                         std::to_string(x()) + ", " + std::to_string(y()));
+    walk(kRight, 40);
+    check(x() < 96, "wall collision comes back");
+
+    a.set_walk_through_walls(true);
+    walk(kLeft, 600);
+    check(x() == 0, "left edge");
+    walk(kUp, 600);
+    check(y() == 0, "top edge");
+    walk(kRight, 600);
+    check(x() == 511, "right edge");
+    walk(kDown, 600);
+    check(y() == 511, "bottom edge");
+
+    wram = fake_wram(160, 88, 300, 300, false);
+    write_u16(wram, kBoy + static_cast<std::size_t>(ActorWord::Next), script::kDogEntity);
+    put_actor(wram, script::kDogEntity, 80, 88, kNpcRecord, 0x0104, 0);
+    walk(0, 1);
+    check(read_u16(wram, script::kDogEntity + kX) == 144, "dog rejoins beside the boy across the wall");
+}
+
 // Bildtakt $0F38 ($8FAF7B): genau ein Schritt je Durchlauf der Figurenschleife über $8F:B041 (0 -> 3 -> 1 -> 2 -> 0).
 // Darauf baut die Prüfnaht des Ablaufs (game/flow.h, IntroSeam): der Titel steht um so viele Schritte weiter, wie er
 // mehr Takte gerechnet hat als das Original (tests/test_e2e.cpp, check_title_phase).

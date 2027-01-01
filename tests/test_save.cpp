@@ -15,10 +15,19 @@
 #include <iterator>
 #include <stdexcept>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "check.h"
+#include "core/bytes.h"
+#include "game/field_stage.h"
+#include "game/flow.h"
+#include "game/intro_stage.h"
+#include "game/teleport.h"
 #include "save/sram.h"
+#include "scene/pad.h"
+#include "support.h"
+#include "text/dialogue.h"
 
 using evermore::test::check;
 using namespace evermore;
@@ -123,6 +132,17 @@ EVERMORE_TEST(save_slot_round_trip) {
     std::copy(dog.begin(), dog.end(), before.begin() + 0x2234);
     SaveSlot slot;
     capture_slot(slot, before, {'H', 'i', 0});
+    slot.position = SavedPartyPosition{{{88, 104}, {104, 104}}};
+    Sram card;
+    card.put_slot(0, slot);
+    const SaveSlot round_trip = card.slot(0);
+    check(card.slot_valid(0) && round_trip.data == slot.data, "positioned save retains its ordinary slot and checksum");
+    const auto& position = round_trip.position;
+    check(position && (*position)[0].x == 88 && (*position)[1].x == 104 && (*position)[1].y == 104,
+          "party position round-trips through SRAM");
+    slot.position.reset();
+    card.put_slot(0, slot);
+    check(!card.slot(0).position, "an ordinary overwrite clears the old position");
     restore_slot(slot, after);
     for (const Range& f : fields) {
         const auto from = static_cast<std::ptrdiff_t>(f.at);
@@ -203,4 +223,69 @@ EVERMORE_TEST_DATA(save_ours_loads_in_game) {
           "Spiel lud genau unseren Stand (SRAM im Abzug gleich ours.srm)");
     check(c_string(wram, 0x2210) == bytes_of("Rex") && c_string(wram, 0x2234) == bytes_of("Fido"),
           "Spiel hat unseren Platz 3 geladen: $7E:2210 = Rex, $7E:2234 = Fido");
+}
+
+EVERMORE_TEST_DATA(save_from_inside_a_wall_loads_on_open_ground) {
+    using namespace evermore::game;
+    auto rom = evermore::test::load_europe_rom(rom_dir);
+    constexpr std::uint32_t kSaveScript = 0xAFFFE0, kPackedSaveScript = 0x0E7FE0;
+    constexpr int kLocationNamesToTry = 256, kLocationMaxBytes = 36;
+    std::uint16_t location = 0;
+    for (; location < kLocationNamesToTry; ++location)
+        if (const auto raw = text_raw(rom, location); !raw.empty() && raw.size() <= kLocationMaxBytes) break;
+    if (location == kLocationNamesToTry) return check(false, "short location name found");
+    const auto at = hirom_to_file(kSaveScript);
+    rom[at] = 0x8C;  // SAVE_MENU
+    write_u16(rom, at + 1, static_cast<std::uint16_t>(location * 3));
+    rom[at + 3] = 0;  // END
+    GameData data(std::move(rom), Sram{});
+    const auto first = new_game_stage(data);
+    constexpr int kInnMap = 81;
+    const Room* room = data.room(kInnMap);
+    if (!first || !room) return check(false, "the party and the village interior are ready");
+    const auto spawn = teleport_spot(data.rom(), *room);
+    const auto start = first->wram();
+    auto stage = first->teleported(kInnMap, spawn.x, spawn.y, {start.begin(), start.end()});
+    constexpr int kSettleFrames = 180;
+    for (int i = 0; i < kSettleFrames; ++i) stage->step(0);
+    if (!stage->script_map() || stage->info().map != kInnMap) return check(false, "reached the village interior");
+    const auto grid = stage->script_map()->grid();
+    const auto tables = read_movement_tables(data.rom());
+    constexpr int kCell = 16, kMargin = 16;
+    constexpr std::size_t kX = script::kBoyEntity + static_cast<std::size_t>(ActorWord::X);
+    constexpr std::size_t kY = script::kBoyEntity + static_cast<std::size_t>(ActorWord::Y);
+    const MoveContext ctx{
+        grid, tables, {kMargin, kMargin, grid.width * kCell - kMargin, grid.height * kCell - kMargin}, {}};
+    const int y = read_u16(stage->wram(), kY);
+    int x = kMargin + kCell / 2;
+    for (; x < ctx.bounds.x_max; x += kCell) {
+        const auto level = cell_level(grid.attribute_at(x, y));
+        if (!shape_free(x, y, level, MoverKind::Boy, ctx) &&
+            shape_free(x + kCell, y, cell_level(grid.attribute_at(x + kCell, y)), MoverKind::Boy, ctx))
+            break;
+    }
+    if (x >= ctx.bounds.x_max) return check(false, "a wall next to open ground at the starting height");
+    bool queued = false;
+    stage->set_pass_seam([&](script::Vm& vm) {
+        if (std::exchange(queued, true)) return;
+        vm.w16(static_cast<std::uint32_t>(kX), wrap16(x));
+        vm.w16(static_cast<std::uint32_t>(kY), wrap16(y));
+        vm.spawn(kPackedSaveScript);
+    });
+    stage->set_walk_through_walls(true);
+    for (int i = 0; i < 180 && data.saves() == 0; ++i) stage->step(i % 2 == 0 ? 0 : static_cast<std::uint16_t>(Pad::B));
+    const auto slot = data.card().slot(0);
+    if (!data.card().slot_valid(0) || !slot.position) return check(false, "in-game save wrote a valid positioned slot");
+    const auto boy = (*slot.position)[0];
+    check(read_u16(stage->wram(), kX) == x, "saving leaves the live boy in the wall");
+    check(boy.x != x && shape_free(boy.x, boy.y, cell_level(grid.attribute_at(boy.x, boy.y)), MoverKind::Boy, ctx),
+          "the stored boy position is on open ground");
+    Flow loaded(data, std::make_unique<IntroStage>(data, stage->frame(), stage->song(), stage->ppu(), nullptr, slot));
+    loaded.skip_film();
+    if (loaded.scene().kind() != SceneKind::Field)
+        return check(false,
+                     "the positioned slot loads to the field (map " + std::to_string(loaded.scene().info().map) + ")");
+    const auto memory = static_cast<const FieldStage&>(loaded.scene()).wram();
+    check(memory.size() > kY + 1 && read_u16(memory, kX) == boy.x && read_u16(memory, kY) == boy.y,
+          "loading the slot without cheats restores the safe position");
 }

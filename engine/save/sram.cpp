@@ -5,10 +5,21 @@
 #include <iterator>
 #include <stdexcept>
 
+#include "core/bytes.h"
+
 namespace evermore {
 
 namespace {
 constexpr std::size_t kTextRoom = 0x24;
+// The four original slots end at $0CC6. Keep optional positions in the unused tail of the same SRAM file.
+constexpr std::uint32_t kPositionMagic = 0x31534F50;  // POS1
+constexpr std::size_t kPositionRecordSize = 16, kPositionBase = kSramSize - kSaveSlots * kPositionRecordSize;
+constexpr std::size_t kPositionSlotSum = 4, kPositionRecordSum = 6, kPositionData = 8;
+constexpr std::size_t kSavedPointSize = 4, kSavedY = 2;
+
+std::size_t position_record(int slot) {
+    return kPositionBase + static_cast<std::size_t>(slot) * kPositionRecordSize;
+}
 
 void check_slot(int k) {
     if (k < 0 || k >= kSaveSlots) throw std::out_of_range("Spielstand: Platz " + std::to_string(k));
@@ -57,6 +68,16 @@ SaveSlot Sram::slot(int k) const {
     SaveSlot s;
     const auto first = bytes.begin() + static_cast<std::ptrdiff_t>(kSlotOffset[static_cast<std::size_t>(k)] + 2);
     std::copy(first, first + static_cast<std::ptrdiff_t>(kSlotData), s.data.begin());
+    const std::size_t at = position_record(k);
+    if (peek_u32(bytes, at) == kPositionMagic && read_u16(bytes, at + kPositionSlotSum) == save_checksum(s.data)) {
+        const Bytes points(bytes.data() + at + kPositionData, kPositionRecordSize - kPositionData);
+        if (read_u16(bytes, at + kPositionRecordSum) == save_checksum(points)) {
+            s.position.emplace();
+            for (std::size_t i = 0; i < s.position->size(); ++i)
+                (*s.position)[i] = {read_u16(points, i * kSavedPointSize),
+                                    read_u16(points, i * kSavedPointSize + kSavedY)};
+        }
+    }
     return s;
 }
 
@@ -67,6 +88,20 @@ void Sram::put_slot(int k, const SaveSlot& s) {
     const std::uint16_t c = save_checksum(s.data);
     bytes[o] = static_cast<std::uint8_t>(c & 0xFF);
     bytes[o + 1] = static_cast<std::uint8_t>(c >> 8);
+    const std::size_t at = position_record(k);
+    if (s.position) {
+        write_u32(bytes, at, kPositionMagic);
+        write_u16(bytes, at + kPositionSlotSum, c);
+        for (std::size_t i = 0; i < s.position->size(); ++i) {
+            const std::size_t point = at + kPositionData + i * kSavedPointSize;
+            write_u16(bytes, point, (*s.position)[i].x);
+            write_u16(bytes, point + kSavedY, (*s.position)[i].y);
+        }
+        const Bytes points(bytes.data() + at + kPositionData, kPositionRecordSize - kPositionData);
+        write_u16(bytes, at + kPositionRecordSum, save_checksum(points));
+    } else if (peek_u32(bytes, at) == kPositionMagic) {
+        std::fill_n(bytes.begin() + static_cast<std::ptrdiff_t>(at), kPositionRecordSize, std::uint8_t{0});
+    }
 }
 
 Sram load_sram(const std::filesystem::path& path) {
@@ -113,6 +148,7 @@ constexpr std::size_t kSlotBoy = 0x026, kSlotDog = 0x04A;
 }  // namespace
 
 void capture_slot(SaveSlot& slot, Bytes wram, const std::vector<std::uint8_t>& location) {
+    slot.position.reset();
     for (const SlotField& f : kSlotFields)
         for (std::size_t i = 0; i < f.size && f.ram + i < wram.size(); ++i) slot.data[f.at - 2 + i] = wram[f.ram + i];
     for (const std::size_t offset : kOpenBusSlotOffsets)

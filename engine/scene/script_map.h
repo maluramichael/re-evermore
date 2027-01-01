@@ -108,6 +108,9 @@ public:
     // to them.
     std::unique_ptr<ScriptMap> copy() const;
     void set_save_ram(const Sram& ram, std::function<void(const Sram&)> saved);
+    void set_walk_through_walls(bool on);
+    void resolve_walls();
+    void restore_saved_position(evermore::span<std::uint8_t> memory, const SavedPartyPosition& position) const;
 
     CollisionGrid grid() const;  // Map collision grid, also used by autopilot pathfinding
     // ScriptHost
@@ -265,6 +268,8 @@ private:
     std::optional<ChoiceInput> choosing_;
     // Save menu ($8C), with its own copy of the saves for replaying saves in snapshots. saved_ reports the result.
     std::optional<Sram> save_ram_;
+    bool walk_through_walls_ = false;
+    void capture_saved_position(SaveSlot& slot) const;
     std::uint8_t sound_option_ = 1;  // $306000 even without saves. Control Prefs displays and toggles it.
     std::function<void(const Sram&)> saved_;
     bool script_page_ = false;  // The open page belongs to a script command instead of the ring

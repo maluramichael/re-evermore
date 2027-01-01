@@ -58,6 +58,8 @@ Switch on "Cheats" on the launcher's Game page (or start with `-cheats on`). The
 
 Every map loads, but many are not finished: the engine is built in story order, so scripts on later maps stop early. That is known. A boy without a weapon gets the first one. After a jump, F5 keeps its slot in memory only, so your slot files stay as they are; saving in the game itself works as usual.
 
+**Walk through walls** lets you pass walls, objects, and other figures. You can still use doors, talk, and open chests. Turning it off inside a wall moves the party to nearby free ground. Saving in the game stores a free position without moving the party there until you load.
+
 ## Skipping the intro
 
 The game starts with "Skip the intro" on: the logo and title build-up run to "Press START", and the prologue after the name entry runs to the first playable map (Esc skips a running film even with the setting off). The skipped frames are played exactly as the original plays them, just without waiting and drawing, so the game state is the same.

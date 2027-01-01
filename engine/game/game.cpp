@@ -209,8 +209,11 @@ void Game::save_slot() {
     const Scene& s = flow_->scene();
     const DevStateMeta meta{s.name(), s.info().map, s.frame(), setup_.logic_hz, local_time_text()};
     // Vorschau ohne ausgeblendete Ebenen und ohne Einblendung: so sah das Spiel aus.
-    const bool memory_only = flow_->memory_only() || flow_->god_mode() != setup_.god_mode;
+    const bool noclip = flow_->walk_through_walls();
+    const bool memory_only = flow_->memory_only() || flow_->god_mode() != setup_.god_mode || noclip;
     Snapshot snap = flow_->save();
+    if (noclip && snap.scene->kind() == SceneKind::Field)
+        static_cast<FieldStage&>(*snap.scene).set_walk_through_walls(false);
     snap.memory_only = memory_only;
     switch (slots_.save(slot, std::move(snap), meta, half_size(render(s.ppu())))) {
         case SlotSave::Saved:
@@ -290,6 +293,7 @@ void Game::continue_load(const debug::KeyDown& keys) {
     slots_.keep(slot, f.save());  // das nächste Laden ist sofort
     f.set_spell_target_width(flow_->spell_target_width());
     f.set_max_damage(flow_->max_damage());
+    f.set_walk_through_walls(flow_->walk_through_walls());
     f.set_god_mode(flow_->god_mode());
     flow_ = std::move(load_->flow);
     jumped();
@@ -418,6 +422,7 @@ void Game::set_god_mode(bool on) {
 void Game::disable_cheats() {
     set_god_mode(false);
     set_max_damage(false);
+    set_walk_through_walls(false);
     set_spell_target_width(0);
     set_speed(1);
     set_overlay(false);

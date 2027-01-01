@@ -131,11 +131,19 @@ void Flow::set_max_damage(bool on) {
     apply_cheats(*scene_);
 }
 
+void Flow::set_walk_through_walls(bool on) {
+    if (walk_through_walls_ == on) return;
+    if (walk_through_walls_) require_memory_slot();  // turning it off can also move the party
+    walk_through_walls_ = on;
+    apply_cheats(*scene_);
+}
+
 void Flow::apply_cheats(Scene& scene) const {
     if (scene.kind() != SceneKind::Field) return;
     auto& field = static_cast<FieldStage&>(scene);
     field.set_god_mode(god_mode_);
     field.set_max_damage(max_damage_);
+    field.set_walk_through_walls(walk_through_walls_);
 }
 
 SceneReport Flow::report() const {
@@ -157,7 +165,7 @@ void Flow::enter(std::unique_ptr<Scene> next) {
 }
 
 void Flow::step(std::uint16_t buttons) {
-    if (max_damage_) require_memory_slot();
+    if (max_damage_ || walk_through_walls_) require_memory_slot();
     if (scene_->kind() == SceneKind::Field)
         static_cast<FieldStage&>(*scene_).set_spell_target_width(spell_target_width_);
     scene_->step(buttons);

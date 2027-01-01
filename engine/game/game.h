@@ -100,6 +100,7 @@ public:
     void set_god_mode(bool on);
     void set_spell_target_width(int width) { flow_->set_spell_target_width(width); }
     void set_max_damage(bool on) { flow_->set_max_damage(on); }
+    void set_walk_through_walls(bool on) { flow_->set_walk_through_walls(on); }
     void disable_cheats();
     void set_menu_key(int vk) { debug_input_.set_menu_key(vk); }
     // Keyboard keys of the pad buttons.

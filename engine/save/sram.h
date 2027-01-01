@@ -14,6 +14,7 @@
 #include <array>
 #include <cstdint>
 #include <filesystem>
+#include <optional>
 #include <string>
 #include <vector>
 #include "core/span.h"
@@ -31,8 +32,14 @@ constexpr std::array<std::size_t, kSaveSlots> kSlotOffset = {0x0002, 0x0333, 0x0
 // $8DB22F: A = $16FF; je Byte ein 16-Bit-ASL (nicht vor dem ersten), dann ein 8-Bit-ADC mit dem Übertrag des ASL.
 std::uint16_t save_checksum(Bytes data);
 
+struct SavedPosition {
+    std::uint16_t x = 0, y = 0;
+};
+using SavedPartyPosition = std::array<SavedPosition, 2>;
+
 struct SaveSlot {
     std::array<std::uint8_t, kSlotData> data{};
+    std::optional<SavedPartyPosition> position;
 
     // Zeichenketten im Platz (Offsets ab Platzanfang 0x002, 0x026, 0x04A, je 0x24 Byte Raum). Kopiert werden sie
     // mit $80B148 bis einschließlich der 0, dahinter bleibt stehen, was vorher da war.

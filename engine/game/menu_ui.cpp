@@ -96,6 +96,7 @@ MenuUi::MenuUi(Game& game, Window& window, const MenuStart& start)
     m.set_enabled("renderer", kLocked);  // nur Anzeige: grau, übersprungen, nicht änderbar
     m.set("god_mode", game_.flow().god_mode());
     m.set("max_damage", game_.flow().max_damage());
+    m.set("walk_through_walls", game_.flow().walk_through_walls());
     start_performance();
     game_.set_external_menu(true);
 }
@@ -234,6 +235,7 @@ bool MenuUi::apply_cheat(std::string_view id, bool on) {
             game_.disable_cheats();
             m.set("god_mode", 0);
             m.set("max_damage", 0);
+            m.set("walk_through_walls", 0);
             m.set("wide_spell_targets", 0);
             wide_spell_targets_ = false;
             refresh();
@@ -241,6 +243,8 @@ bool MenuUi::apply_cheat(std::string_view id, bool on) {
         m.set_developer(on);
     } else if (id == "max_damage") {
         game_.set_max_damage(on);
+    } else if (id == "walk_through_walls") {
+        game_.set_walk_through_walls(on);
     } else if (id == "wide_spell_targets") {
         wide_spell_targets_ = on;
     } else if (id == "god_mode") {

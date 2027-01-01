@@ -74,6 +74,7 @@ public:
     // -godmode (FieldActors::god_mode), auch für Schnappschüsse; ohne Wirkung in der Kartenansicht.
     void set_god_mode(bool on);
     void set_max_damage(bool on);
+    void set_walk_through_walls(bool on);
     void set_spell_target_width(int width) { spell_target_width_ = width; }
     bool wide_spell_selection() const { return play_ && play_->wide_spell_selection(); }
 
@@ -103,8 +104,11 @@ private:
         std::uint16_t buttons = 0;
         bool god_mode = false, max_damage = false;
         int spell_target_width = 0;
+        bool walk_through_walls = false, resolve_walls = false;
     };
     bool god_mode_ = false, max_damage_ = false;
+    bool walk_through_walls_ = false, resolve_walls_ = false;
+    void apply_wall_cheat(bool on, bool resolve);
     SearchSeam search_seam_;
     std::shared_ptr<const ScriptMap> base_;  // letzte gemerkte Kopie des Spiels, leer: nur der Eintritt
     // Stand beim Eintritt ins Spiel, unveränderlich: daraus entsteht die Szene, und clone() spielt von dort nach.

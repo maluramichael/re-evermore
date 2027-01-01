@@ -146,6 +146,20 @@ void FieldStage::set_max_damage(bool on) {
     if (play_) play_->actors().set_damage_cheat(on ? DamageCheat::On : DamageCheat::Off);
 }
 
+void FieldStage::set_walk_through_walls(bool on) {
+    apply_wall_cheat(on, walk_through_walls_ && !on);
+}
+
+void FieldStage::apply_wall_cheat(bool on, bool resolve) {
+    walk_through_walls_ = on;
+    if (!play_) return;
+    play_->set_walk_through_walls(on);
+    if (resolve) {
+        play_->resolve_walls();
+        resolve_walls_ = true;
+    }
+}
+
 SceneReport FieldStage::report() const {
     if (!play_) return {};
     const FieldActors& figures = play_->actors();
@@ -172,7 +186,8 @@ std::unique_ptr<FieldStage> FieldStage::after_script(const GameData& data, const
 void FieldStage::step(std::uint16_t buttons) {
     ++frame_;
     if (play_) {
-        inputs_.push_back({buttons, god_mode_, max_damage_, spell_target_width_});
+        inputs_.push_back({buttons, god_mode_, max_damage_, spell_target_width_, walk_through_walls_,
+                           std::exchange(resolve_walls_, false)});
         play_->set_spell_target_width(spell_target_width_);
         play_->step(buttons);
         // Alle kSnapshotEvery Bilder eine Kopie, sobald nichts aussteht: sonst spielte clone() die ganze Zeit nach.
@@ -292,11 +307,13 @@ std::unique_ptr<Scene> FieldStage::clone() const {
         copy->set_god_mode(input.god_mode);
         copy->set_max_damage(input.max_damage);
         copy->set_spell_target_width(input.spell_target_width);
+        copy->apply_wall_cheat(input.walk_through_walls, input.resolve_walls);
         copy->step(input.buttons);
     }
     copy->set_god_mode(god_mode_);
     copy->set_max_damage(max_damage_);
     copy->set_spell_target_width(spell_target_width_);
+    copy->apply_wall_cheat(walk_through_walls_, resolve_walls_);
     return copy;
 }
 

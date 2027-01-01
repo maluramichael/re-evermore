@@ -121,7 +121,8 @@ std::unique_ptr<Page> make_window_prefs_page();
 std::unique_ptr<Page> make_control_prefs_page();
 std::unique_ptr<Page> make_action_page();
 // Save menu ($8C): writes to sram, then calls saved. location: place name terminated by 0.
-std::unique_ptr<Page> make_save_page(Sram& sram, std::vector<std::uint8_t> location, std::function<void()> saved);
+std::unique_ptr<Page> make_save_page(Sram& sram, std::vector<std::uint8_t> location, std::function<void()> saved,
+                                     std::function<void(SaveSlot&)> capture_position);
 
 // "Alchemy Setup" ($63): puts learned formulas in the ring slots.
 std::unique_ptr<Page> make_alchemy_page();

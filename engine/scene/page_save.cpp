@@ -19,8 +19,12 @@ constexpr std::array<int, kSaveSlots> kSlotTiles = {0x0EA0, 0x1140, 0x13E0, 0x16
 
 class SavePage final : public Page {
 public:
-    SavePage(Sram& sram, std::vector<std::uint8_t> location, std::function<void()> saved)
-        : sram_(sram), location_(std::move(location)), saved_(std::move(saved)) {
+    SavePage(Sram& sram, std::vector<std::uint8_t> location, std::function<void()> saved,
+             std::function<void(SaveSlot&)> capture_position)
+        : sram_(sram),
+          location_(std::move(location)),
+          saved_(std::move(saved)),
+          capture_position_(std::move(capture_position)) {
         for (int k = 0; k < kSaveSlots; ++k)
             if (slot_summary(sram_, k).valid) cursor_ = sram_.last_slot();  // otherwise the first ($8DD028)
     }
@@ -92,6 +96,7 @@ private:
     void write(const PageContext& c) {
         SaveSlot slot = sram_.slot(cursor_);
         capture_slot(slot, c.wram, location_);
+        capture_position_(slot);
         sram_.put_slot(cursor_, slot);
         sram_.set_last_slot(cursor_);
         state_ = State::Saved;
@@ -133,6 +138,7 @@ private:
     Sram& sram_;
     std::vector<std::uint8_t> location_;
     std::function<void()> saved_;
+    std::function<void(SaveSlot&)> capture_position_;
     KeyRepeat repeat_{kPageKeys};
     State state_ = State::Choose;
     int cursor_ = 0;
@@ -141,8 +147,9 @@ private:
 
 }  // namespace
 
-std::unique_ptr<Page> make_save_page(Sram& sram, std::vector<std::uint8_t> location, std::function<void()> saved) {
-    return std::make_unique<SavePage>(sram, std::move(location), std::move(saved));
+std::unique_ptr<Page> make_save_page(Sram& sram, std::vector<std::uint8_t> location, std::function<void()> saved,
+                                     std::function<void(SaveSlot&)> capture_position) {
+    return std::make_unique<SavePage>(sram, std::move(location), std::move(saved), std::move(capture_position));
 }
 
 }  // namespace evermore

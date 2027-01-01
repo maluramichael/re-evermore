@@ -55,6 +55,8 @@ public:
     void set_spell_target_width(int width) { spell_target_width_ = width; }
     int spell_target_width() const { return spell_target_width_; }
     bool max_damage() const { return max_damage_; }
+    void set_walk_through_walls(bool on);
+    bool walk_through_walls() const { return walk_through_walls_; }
     // Input-only slot files cannot replay an outside change to the run.
     void require_memory_slot() { memory_only_ = true; }
     void step(std::uint16_t buttons);
@@ -98,6 +100,7 @@ private:
     std::unique_ptr<Scene> field_scene(const Scene& s) const;
     void enter(std::unique_ptr<Scene> next);
     void apply_cheats(Scene& scene) const;
+    bool walk_through_walls_ = false;
 
     const GameData& data_;
     IntroSeam seam_;

@@ -67,6 +67,7 @@ struct CollisionGrid {
     evermore::span<const std::uint16_t> cells;  // je Zelle der Byteversatz des Stempelsatzes (Field::cells)
     evermore::span<const Stamp> stamps;
     int record_base = 0;  // Byteversatz des ersten Stempelsatzes (w * h * 2)
+    bool contains(int x, int y) const;
     std::uint16_t attribute(int cell) const;
     std::uint16_t attribute_at(int x, int y) const;  // $90981A
 };
@@ -96,6 +97,7 @@ struct MoveContext {
     MoveBounds bounds;
     // $8FB41E: false, wenn eine andere Figur die Stelle (x, y) sperrt. Leer: frei.
     std::function<bool(int x, int y, std::uint16_t level)> actor_free;
+    bool walk_through_walls = false;
 };
 
 // $8FAD02: Schritt um distance in Richtung facing mit Anstoßen, Ausweichen an Kanten und Zellwirkungen (Bit 13).

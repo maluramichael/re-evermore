@@ -57,7 +57,9 @@ ScriptMap::ScriptMap(Bytes rom, RoomLookup rooms, evermore::span<const std::uint
         if (!save_ram_)
             v.fail("Speichermenü ($8C) ohne Spielstände");
         else
-            open_script_page(make_save_page(*save_ram_, text_raw(rom_, location), [this] { saved_(*save_ram_); }));
+            open_script_page(make_save_page(
+                *save_ram_, text_raw(rom_, location), [this] { saved_(*save_ram_); },
+                [this](SaveSlot& slot) { capture_saved_position(slot); }));
         return true;
     });
     vm_.set_op(0x63, [this](script::Vm&) {  // ALCHEMY_SCREEN ($8CE376)
@@ -156,9 +158,48 @@ std::unique_ptr<ScriptMap> ScriptMap::copy() const {
     c->side_draws_ = side_draws_;
     c->shown_side_draws_ = shown_side_draws_;
     c->save_ram_ = save_ram_;
+    c->set_walk_through_walls(walk_through_walls_);
     c->sound_option_ = sound_option_;
     c->saved_ = saved_;
     return c;
+}
+
+void ScriptMap::set_walk_through_walls(bool on) {
+    walk_through_walls_ = on;
+    actors().set_walk_through_walls(on);
+}
+
+void ScriptMap::resolve_walls() {
+    actors().resolve_walls(vm_.mem, grid());
+}
+
+void ScriptMap::capture_saved_position(SaveSlot& slot) const {
+    if (!walk_through_walls_) return;
+    const CollisionGrid collision = grid();
+    std::vector<std::uint8_t> memory = vm_.mem;
+    FieldActors figures(rom_);
+    SavedPartyPosition position;
+    std::size_t index = 0;
+    for (const auto figure : {script::kBoyEntity, script::kDogEntity}) {
+        const std::size_t x = figure + static_cast<std::size_t>(ActorWord::X);
+        const std::size_t y = figure + static_cast<std::size_t>(ActorWord::Y);
+        auto& point = position[index++];
+        point = {0xFFFF, 0xFFFF};  // No position for a missing figure or a map with no viable landing.
+        if (figures.place_on_open_ground(memory, collision, {figure, read_u16(memory, x), read_u16(memory, y)}))
+            point = {read_u16(memory, x), read_u16(memory, y)};
+    }
+    slot.position = position;
+}
+
+void ScriptMap::restore_saved_position(evermore::span<std::uint8_t> memory, const SavedPartyPosition& position) const {
+    const CollisionGrid collision = grid();
+    FieldActors figures(rom_);
+    std::size_t index = 0;
+    for (const auto figure : {script::kBoyEntity, script::kDogEntity}) {
+        const auto point = position[index++];
+        if (collision.contains(point.x, point.y))
+            figures.place_on_open_ground(memory, collision, {figure, point.x, point.y});
+    }
 }
 
 void ScriptMap::set_save_ram(const Sram& ram, std::function<void(const Sram&)> saved) {

@@ -16,6 +16,7 @@
 #include "picture_file.h"
 #include "platform/display.h"
 #include "platform/settings_file.h"
+#include "platform/win32_util.h"
 #include "platform/window.h"
 #include "re/menu_standard.h"
 #include "support.h"
@@ -341,8 +342,8 @@ bool select_row(Rig& r, std::string_view tab, std::string_view row) {
 
 void enable_wide_spell_targeting(Rig& r) {
     const re::menu::Menu& m = r.menu->internal().settings();
-    r.tap(VK_DOWN);
-    check(selected_row(*r.menu) == "wide_spell_targets", "spell targeting is directly below 999 damage");
+    if (!select_row(r, re::menu::kTabCheats, "wide_spell_targets"))
+        return check(false, "widescreen spell targeting is in Cheats");
     check(m.value("wide_spell_targets") == 0 && r.game->flow().spell_target_width() == 0,
           "widescreen spell targeting defaults off");
     r.tap(VK_RETURN);
@@ -405,6 +406,18 @@ EVERMORE_TEST_DATA(menu_ui_cheats_switches_end_in_the_running_game) {
     r.tap(VK_RETURN);
     check(field.actors()->damage_cheat() == DamageCheat::Off, "ordinary damage returns immediately");
     r.tap(VK_RETURN);
+    r.tap(VK_DOWN);
+    check(selected_row(*r.menu) == "walk_through_walls", "Walk through walls is directly below 999 damage");
+    check(m.value("walk_through_walls") == 0 && !r.game->flow().walk_through_walls(), "noclip defaults off");
+    const bool evidence = !evermore::environment_variable(L"EVERMORE_E2E_OUT").empty();
+    const auto out = evermore::test::dump_dir(rom_dir, "EVERMORE_E2E_OUT", "e2e");
+    if (evidence) {
+        std::filesystem::create_directories(out);
+        r.save_composite(out / "cheats-walk-through-walls-off.png");
+    }
+    r.tap(VK_RETURN);
+    check(r.game->flow().walk_through_walls(), "the F10 switch enables noclip");
+    if (evidence) r.save_composite(out / "cheats-walk-through-walls-on.png");
     enable_wide_spell_targeting(r);
     if (!select_row(r, "developer", "god_mode")) return check(false, "God mode row found");
     r.tap(VK_RETURN);
@@ -416,6 +429,7 @@ EVERMORE_TEST_DATA(menu_ui_cheats_switches_end_in_the_running_game) {
     check(!field.actors()->god_mode && field.actors()->damage_cheat() == DamageCheat::Off,
           "Cheats off ends both combat switches");
     check(r.game->flow().spell_target_width() == 0, "Cheats off restores ordinary targeting");
+    check(!r.game->flow().walk_through_walls() && m.value("walk_through_walls") == 0, "Cheats off ends noclip");
     r.tap(VK_RETURN);
     if (!select_row(r, re::menu::kTabCheats, "max_damage")) return check(false, "Cheats tab is back");
     check(m.value("max_damage") == 0 && m.value("god_mode") == 0 && m.value("wide_spell_targets") == 0 &&
