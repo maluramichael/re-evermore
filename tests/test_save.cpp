@@ -225,20 +225,33 @@ EVERMORE_TEST_DATA(save_ours_loads_in_game) {
           "Spiel hat unseren Platz 3 geladen: $7E:2210 = Rex, $7E:2234 = Fido");
 }
 
+namespace {
+
+constexpr std::uint32_t kSaveScript = 0xAFFFE0, kPackedSaveScript = 0x0E7FE0;
+
+std::vector<std::uint8_t> save_probe_rom(const std::string& rom_dir) {
+    auto rom = evermore::test::load_europe_rom(rom_dir);
+    if (rom.empty()) return {};
+    constexpr int kLocationNamesToTry = 256, kLocationMaxBytes = 36;
+    for (std::uint16_t location = 0; location < kLocationNamesToTry; ++location) {
+        const auto raw = text_raw(rom, location);
+        if (raw.empty() || raw.size() > kLocationMaxBytes) continue;
+        const auto at = hirom_to_file(kSaveScript);
+        rom[at] = 0x8C;  // SAVE_MENU
+        write_u16(rom, at + 1, static_cast<std::uint16_t>(location * 3));
+        rom[at + 3] = 0;  // END
+        return rom;
+    }
+    return {};
+}
+
+}  // namespace
+
 EVERMORE_TEST_DATA(save_from_inside_a_wall_loads_on_open_ground) {
     using namespace evermore::game;
-    auto rom = evermore::test::load_europe_rom(rom_dir);
-    constexpr std::uint32_t kSaveScript = 0xAFFFE0, kPackedSaveScript = 0x0E7FE0;
-    constexpr int kLocationNamesToTry = 256, kLocationMaxBytes = 36;
-    std::uint16_t location = 0;
-    for (; location < kLocationNamesToTry; ++location)
-        if (const auto raw = text_raw(rom, location); !raw.empty() && raw.size() <= kLocationMaxBytes) break;
-    if (location == kLocationNamesToTry) return check(false, "short location name found");
-    const auto at = hirom_to_file(kSaveScript);
-    rom[at] = 0x8C;  // SAVE_MENU
-    write_u16(rom, at + 1, static_cast<std::uint16_t>(location * 3));
-    rom[at + 3] = 0;  // END
-    GameData data(std::move(rom), Sram{});
+    auto rom = save_probe_rom(rom_dir);
+    if (rom.empty()) return check(false, "short location name found");
+    const GameData data(std::move(rom), Sram{});
     const auto first = new_game_stage(data);
     constexpr int kInnMap = 81;
     const Room* room = data.room(kInnMap);

@@ -18,10 +18,10 @@ constexpr int kDogLeash = 4 * kCellPixels;
 constexpr std::uint16_t kDogUnavailable = 0x1061;  // skip, script control, stand or frozen (+$10)
 
 template <typename Place>
-bool search_open_ground(MoveBounds bounds, int x, int y, int spacing, const Place& try_place) {
+bool search_open_ground(MoveBounds bounds, const FieldActors::Spot& spot, int spacing, const Place& try_place) {
     if (bounds.x_min >= bounds.x_max || bounds.y_min >= bounds.y_max) return false;
-    const int origin_x = std::clamp(x, bounds.x_min, bounds.x_max - 1);
-    const int origin_y = std::clamp(y, bounds.y_min, bounds.y_max - 1);
+    const int origin_x = std::clamp<int>(spot.x, bounds.x_min, bounds.x_max - 1);
+    const int origin_y = std::clamp<int>(spot.y, bounds.y_min, bounds.y_max - 1);
     int best = std::numeric_limits<int>::max();
     for (int row = bounds.y_min / spacing; row <= (bounds.y_max - 1) / spacing; ++row) {
         const int py = std::clamp(row * spacing + spacing / 2, bounds.y_min, bounds.y_max - 1);
@@ -58,8 +58,8 @@ bool FieldActors::place_on_open_ground(const Spot& spot, LandingSearch search) {
         const MoveBounds bounds{std::max(ctx.bounds.x_min, 0), std::max(ctx.bounds.y_min, 0),
                                 std::min({ctx.bounds.x_max, ctx.grid.width * kCellPixels, kGridPixels}),
                                 std::min({ctx.bounds.y_max, ctx.grid.height * kCellPixels, kGridPixels})};
-        if (!search_open_ground(bounds, spot.x, spot.y, kCellPixels, place_if_free) &&
-            (search == LandingSearch::Cells || !search_open_ground(bounds, spot.x, spot.y, 1, place_if_free)))
+        if (!search_open_ground(bounds, spot, kCellPixels, place_if_free) &&
+            (search == LandingSearch::Cells || !search_open_ground(bounds, spot, 1, place_if_free)))
             return false;
     }
     ActorBlock after = before;

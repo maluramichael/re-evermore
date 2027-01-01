@@ -260,8 +260,8 @@ private:
     enum class PositionCheck : std::uint8_t { Movement, Landing };
     MoveContext move_context(const ActorBlock& self, PositionCheck check = PositionCheck::Movement);
     struct Target {
-        int x, y;
-        std::uint16_t level;
+        int x = 0, y = 0;
+        std::uint16_t level = 0;
         bool landing = false;
     };
     bool actor_free(const ActorBlock& self, Target to);
