@@ -61,14 +61,14 @@ EVERMORE_TEST(script_expressions) {
 EVERMORE_TEST(report_wimpy_flower_loot_amount_defaults_on_map_entry) {
     MiniRom rom;
     Vm vm(rom.bytes);
-    constexpr std::array<std::uint16_t, 4> amounts = {0x2393, 0x23A7, 0x23A9, 0x23AB};
+    constexpr std::array<std::uint16_t, 4> kAmounts = {0x2393, 0x23A7, 0x23A9, 0x23AB};
     vm.start_map(56);
-    for (const auto address : amounts)
+    for (const auto address : kAmounts)
         check(vm.r16(address) == 1, evermore::format("First map: ${:04X} defaults to one", address));
 
-    for (const auto address : amounts) vm.w16(address, 15);
+    for (const auto address : kAmounts) vm.w16(address, 15);
     vm.start_map(65);
-    for (const auto address : amounts)
+    for (const auto address : kAmounts)
         check(vm.r16(address) == 1, evermore::format("Next map: ${:04X} resets to one", address));
 }
 
