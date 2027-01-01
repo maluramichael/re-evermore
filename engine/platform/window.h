@@ -100,7 +100,7 @@ public:
 
     // Losing the focus lets go of all keys, the Enter of Alt+Enter is none.
     bool key_down(int vk) const;
-    re::GamepadState read_gamepad();
+    re::GamepadState read_gamepad() const;
     // Presses or releases a key as if it came from the keyboard (test channel -keys, game/input.h). Counts at once.
     void post_key(int vk, bool down);
 
@@ -127,7 +127,7 @@ private:
     void take_keys();
     std::unique_ptr<re::win32::D3d9Presenter> d3d9_;  // after window_: goes first. nullptr: GDI
 #else
-    std::optional<re::sdl::Gamepads> gamepads_;
+    mutable std::optional<re::sdl::Gamepads> gamepads_;
 #endif
     Image shown_;  // the window picture shown last
 };

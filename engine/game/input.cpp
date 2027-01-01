@@ -97,15 +97,15 @@ std::uint16_t gamepad_buttons(const re::GamepadState& state) {
     if ((state.buttons & re::kPadUp) || y > 0) buttons = buttons | Pad::Up;
     if ((state.buttons & re::kPadDown) || y < 0) buttons = buttons | Pad::Down;
     // The SNES diamond has B at the bottom and A on the right, opposite the XInput labels.
-    constexpr std::pair<re::GamepadButton, Pad> layout[] = {{re::kPadA, Pad::B},
-                                                            {re::kPadB, Pad::A},
-                                                            {re::kPadX, Pad::Y},
-                                                            {re::kPadY, Pad::X},
-                                                            {re::kPadStart, Pad::Start},
-                                                            {re::kPadBack, Pad::Select},
-                                                            {re::kPadLeftShoulder, Pad::L},
-                                                            {re::kPadRightShoulder, Pad::R}};
-    for (const auto& [button, pad] : layout)
+    constexpr std::pair<re::GamepadButton, Pad> kLayout[] = {{re::kPadA, Pad::B},
+                                                             {re::kPadB, Pad::A},
+                                                             {re::kPadX, Pad::Y},
+                                                             {re::kPadY, Pad::X},
+                                                             {re::kPadStart, Pad::Start},
+                                                             {re::kPadBack, Pad::Select},
+                                                             {re::kPadLeftShoulder, Pad::L},
+                                                             {re::kPadRightShoulder, Pad::R}};
+    for (const auto& [button, pad] : kLayout)
         if (state.buttons & button) buttons = buttons | pad;
     return buttons;
 }

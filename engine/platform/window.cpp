@@ -154,7 +154,7 @@ bool Window::read_back(Image& out) {
     return true;
 }
 
-re::GamepadState Window::read_gamepad() {
+re::GamepadState Window::read_gamepad() const {
     return re::win32::read_gamepad(0, hwnd(), kBackgroundEnv);
 }
 

@@ -108,7 +108,7 @@ bool Window::pump() {
     return open && !closed_;
 }
 
-re::GamepadState Window::read_gamepad() {
+re::GamepadState Window::read_gamepad() const {
     if (!gamepads_) {
         gamepads_.emplace();
         window_->set_event_hook([this](const void* event) {
