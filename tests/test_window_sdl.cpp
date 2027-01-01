@@ -33,21 +33,28 @@ Image gradient_frame() {
     return img;
 }
 
+// The video subsystem has to be counted as initialised through SDL_InitSubSystem: after a bare SDL_VideoInit the
+// window's own SDL_InitSubSystem starts over with the desktop driver.
 bool start_dummy_video() {
-    constexpr char kDriverHint[] = "SDL_VIDEODRIVER";
-    const char* driver = SDL_GetHint(kDriverHint);
+    constexpr char kDriverVariable[] = "SDL_VIDEODRIVER";
+    const char* driver = SDL_getenv(kDriverVariable);
     const std::string previous = driver ? driver : "";
-    // SDL 2.32 also checks the hint inside the dummy backend's availability probe.
-    SDL_SetHintWithPriority(kDriverHint, "dummy", SDL_HINT_OVERRIDE);
-    const bool ready = SDL_VideoInit("dummy") == 0;
-    SDL_SetHintWithPriority(kDriverHint, previous.empty() ? nullptr : previous.c_str(), SDL_HINT_OVERRIDE);
+    SDL_setenv(kDriverVariable, "dummy", 1);
+    const bool ready = SDL_InitSubSystem(SDL_INIT_VIDEO) == 0;
+    SDL_setenv(kDriverVariable, previous.c_str(), 1);
     return ready;
+}
+
+bool on_dummy_video() {
+    const char* driver = SDL_GetCurrentVideoDriver();
+    return driver && std::string(driver) == "dummy";
 }
 
 // A virtual display exercises normal window behavior without touching the desktop.
 struct DummyVideo {
     bool background = background_mode();
-    bool ready = start_dummy_video();
+    bool started = start_dummy_video();
+    bool ready = started && on_dummy_video();
 
     DummyVideo() { set_background_mode(false); }
     DummyVideo(const DummyVideo&) = delete;
@@ -55,7 +62,7 @@ struct DummyVideo {
     DummyVideo(DummyVideo&&) = delete;
     DummyVideo& operator=(DummyVideo&&) = delete;
     ~DummyVideo() {
-        if (ready) SDL_VideoQuit();
+        if (started) SDL_QuitSubSystem(SDL_INIT_VIDEO);
         set_background_mode(background);
     }
 };
