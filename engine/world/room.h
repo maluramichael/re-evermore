@@ -81,9 +81,9 @@ struct Room {
     int anim_first_slot = 0;  // slot of the first animation channel (= number of graphics from block 1)
     int width = 0;            // in 16x16 cells
     int height = 0;
-    TriggerList step_triggers;            // step triggers ($1064/$1066)
-    TriggerList button_triggers;          // button triggers, B in front of the cell ($1069/$106B)
-    std::vector<std::uint16_t> families;  // palette families, BG palettes 1-7 are the first seven
+    TriggerList step_triggers;                                 // step triggers ($1064/$1066)
+    TriggerList button_triggers;                               // button triggers: B before it ($1069/$106B)
+    std::vector<std::uint16_t> families;                       // palette families, BG palettes 1-7 are the first seven
     std::vector<std::array<std::uint16_t, 16>> family_colors;  // of every family, also those after the seventh
     std::vector<std::uint16_t> graphics;  // graphic IDs per slot: block 1, then frame 0 of every animation channel
     std::vector<std::uint16_t> grid;      // w*h stamp IDs (base + 8 * index)

@@ -31,14 +31,14 @@ constexpr std::uint16_t kAttrButton = 0x8000;  // button trigger (B in front of 
 // Small tables of the movement code from the ROM (extraction: throws if the ROM is too short).
 struct MovementTables {
     static constexpr int kShapeRows = 22;
-    std::array<std::uint8_t, 4> phase_next{};      // $8F:B041: frame clock $0F38 -> next value
-    std::array<std::uint8_t, 16> facing_of_pad{};  // $8F:CB93, index d-pad (up 8, down 4, left 2, right 1)
+    std::array<std::uint8_t, 4> phase_next{};          // $8F:B041: frame clock $0F38 -> next value
+    std::array<std::uint8_t, 16> facing_of_pad{};      // $8F:CB93, index d-pad (up 8, down 4, left 2, right 1)
     std::array<std::uint8_t, 16> facing_of_pad_alt{};  // $8F:CBA3, if the figure has +$14 bit 14 or 15
     // Shape of the block per collision nibble ($90:97DA and $90:97FA point to 16 tables each in bank $90): per
     // row offset of the foot line to the cell (index = offset + 6) the columns between which the cell blocks.
     std::array<std::array<std::uint8_t, kShapeRows>, 16> shape_from{}, shape_to{};
     std::array<std::uint16_t, 16> ramp_nibble{};         // $90:9E78: block of the cells with bit 13
-    std::array<std::int16_t, 8> front_dx{}, front_dy{};  // $8F:AC14, $8F:AC24: point in front of the figure (addressing)
+    std::array<std::int16_t, 8> front_dx{}, front_dy{};  // $8F:AC14, $8F:AC24: point in front (talking)
     std::array<std::uint16_t, 8> four_way{};             // $90:815B: entry of the four directions per facing
 };
 MovementTables read_movement_tables(Bytes rom);
@@ -135,8 +135,8 @@ class CameraFollow {
 public:
     std::uint16_t x = 0, y = 0;  // target top left ($BF, $C1)
     std::uint16_t frac = 0;      // sub-pixels of the speed ($0F3A)
-    // One frame: follows the figures at targets (position x, y), at most at the speed of the rules; returns the camera of
-    // the map ($59, $5B).
+    // One frame: follows the figures at targets (position x, y), at most at the speed of the rules; returns the map
+    // camera ($59, $5B).
     std::array<std::uint16_t, 2> step(const CameraRules& r, evermore::span<const std::array<std::uint16_t, 2>> targets);
 };
 
