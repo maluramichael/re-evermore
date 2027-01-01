@@ -442,7 +442,7 @@ EVERMORE_TEST(player_anim_effects) {
 EVERMORE_TEST(report_player_recovers_from_unknown_attack_opcode) {
     constexpr std::uint16_t kAttackEntry = 0x2008;
     auto rom = fake_rom();
-    put16(rom, 0xC40000 | kAttackEntry, static_cast<std::uint16_t>(kBrokenScript));
+    put16(rom, 0xC40000 | kAttackEntry, wrap16(static_cast<int>(kBrokenScript)));
     put16(rom, (0xC40000 | kAttackEntry) + 2, static_cast<std::uint16_t>(kBrokenScript >> 16));
     put(rom, kBrokenScript, {0xA1, 0x2E, 0x00, 0xFF});
     FieldActors actors(rom);
