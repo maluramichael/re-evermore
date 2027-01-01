@@ -81,6 +81,17 @@ bool same_state(const Flow& a, const Flow& b) {
            same_ppu(a.scene().ppu(), b.scene().ppu());
 }
 
+void check_mismatched_load(SessionOptions options, const std::filesystem::path& file) {
+    DevState saved;
+    check(load_devstate(file, saved), "read the slot header and inputs");
+    ++saved.meta.frame;
+    check(save_devstate(file, saved), "write a different end frame");
+    options.load = file.wstring();
+    std::string error;
+    const bool refused = !Session::create(std::move(options), error);
+    check(refused && error.find("REPLAY MISMATCH") != std::string::npos, "rejected legacy file: " + error);
+}
+
 }  // namespace
 
 EVERMORE_TEST_DATA(speed_goto_like_playing) {
@@ -171,15 +182,7 @@ EVERMORE_TEST_DATA(speed_load_like_f10) {
     o.goto_frame = 0;  // liegt vor dem geladenen Stand
     refused = !Session::create(std::move(o), error);
     check(refused && error.find("-goto") == 0, "-goto vor dem Stand: " + error);
-    const auto file = devstate_file(setup.devstate_dir, 3);
-    DevState saved;
-    check(load_devstate(file, saved), "read the slot header and inputs");
-    ++saved.meta.frame;
-    check(save_devstate(file, saved), "write a different end frame");
-    o = session_options(rom_dir, root);
-    o.load = L"3";
-    refused = !Session::create(std::move(o), error);
-    check(refused && error.find("REPLAY MISMATCH") != std::string::npos, "rejected legacy file: " + error);
+    check_mismatched_load(session_options(rom_dir, root), devstate_file(setup.devstate_dir, 3));
     std::ofstream(root / "fremd.txt", std::ios::binary)
         << "re-evermore devstate 3\nstart checkpoint ..\\..\\x\nrom " << setup.rom << "\ninputs 0\n";
     o = session_options(rom_dir, root);

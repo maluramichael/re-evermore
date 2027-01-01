@@ -33,6 +33,8 @@ public:
         ~ReplayCard() { data_.replay_card_ = previous_; }
         ReplayCard(const ReplayCard&) = delete;
         ReplayCard& operator=(const ReplayCard&) = delete;
+        ReplayCard(ReplayCard&&) = delete;
+        ReplayCard& operator=(ReplayCard&&) = delete;
 
     private:
         const GameData& data_;
