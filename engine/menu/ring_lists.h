@@ -18,6 +18,7 @@ constexpr std::size_t kFormulaSlots = 0x0AD2, kFormulaSlotCount = 9;
 // gear and kind of ammunition, each block ending where the next begins ($2348 after the ammunition).
 constexpr std::size_t kAlchemyFlags = 0x2258, kIngredients = 0x22FF, kItemCounts = 0x2315, kGearCounts = 0x231D,
                       kAmmoCounts = 0x2345;
+constexpr std::size_t kPouchWords = 0x2517;  // 13 words, $8CC7DE
 
 enum class RingOwner : std::uint8_t { Boy, Dog };
 

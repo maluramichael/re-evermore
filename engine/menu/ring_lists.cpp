@@ -10,7 +10,6 @@ namespace {
 // Addresses in work memory ($7E)
 constexpr std::size_t kAlchemyFlagBytes = 5;
 constexpr std::size_t kLoadedAmmo = 0x2349;
-constexpr std::size_t kPouchWords = 0x2517;  // 13 words, $8CC7DE
 constexpr int kPouchWordCount = 13;
 constexpr std::size_t kInventoryWram = 0x10000;  // every address of the tables lies in bank $7E
 

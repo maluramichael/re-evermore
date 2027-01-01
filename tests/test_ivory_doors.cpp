@@ -11,6 +11,7 @@
 #include "core/format.h"
 #include "game/teleport.h"
 #include "game_support.h"
+#include "menu/ring_lists.h"
 #include "scene/pad.h"
 #include "scene/script_map.h"
 #include "script/memory.h"
@@ -25,11 +26,11 @@ namespace {
 constexpr int kHall = 111, kArcade = 112, kSquare = 110, kLowerTown = 123, kUpperTown = 124, kHouses = 125;
 
 struct Door {
-    int from;
+    int from = 0;
     Spot step;  // middle of the step trigger
-    int to;
+    int to = 0;
     Spot arrival;
-    Pad back;
+    Pad back = Pad::Up;
 };
 
 constexpr Door kAmuletDoor{kUpperTown, {1360, 256}, kHouses, {1120, 176}, Pad::Up};
@@ -133,21 +134,21 @@ void check_way_back(FieldStage& s, const Door& door) {
 
 // The start script of map 125 creates more figures here than there are free palette rows ($90CDF9).
 EVERMORE_TEST_DATA(field_play_ivory_amulet_door_lands_on_floor) {
-    constexpr std::size_t kAmulets = 0x2517;  // written by the script of the right chest ($99D19A)
     constexpr Spot kBelowChest{1184, 168};
     const auto data = evermore::test::game_data(rom_dir);
     const auto base = data ? new_game_stage(*data) : nullptr;
     if (!base) return check(false, "a new game starts");
     const auto stage = behind(*data, *base, kAmuletDoor);
     if (!stage) return;
-    const int before = stage->wram()[kAmulets];
+    // The script of the right chest ($99D19A) counts up the first word.
+    const int before = stage->wram()[menu::kPouchWords];
     hold(*stage, 60, Pad::Right);
     for (int i = 0; i < 60 && place(*stage, script::kBoy).x > kBelowChest.x; ++i) hold(*stage, 1, Pad::Left);
     hold(*stage, 30, Pad::Up);
     const Spot boy = place(*stage, script::kBoy);
     hold(*stage, 4, Pad::B);
     wait(*stage, 120);
-    check(stage->wram()[kAmulets] == before + 1, format("the chest opens from {},{}", boy.x, boy.y));
+    check(stage->wram()[menu::kPouchWords] == before + 1, format("the chest opens from {},{}", boy.x, boy.y));
 
     const auto again = behind(*data, *base, kAmuletDoor);
     if (again) check_way_back(*again, kAmuletDoor);
