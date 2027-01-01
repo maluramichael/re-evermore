@@ -9,7 +9,7 @@
 namespace evermore {
 
 const std::vector<KnownRom>& known_roms() {
-    // SHA1 aller Fassungen am 05.12.2026 an den eigenen ROMs geprüft (docs/archiv/exploration.md, Abschnitt 2).
+    // SHA1 of all versions checked on 05.12.2026 against our own ROMs (docs/archiv/exploration.md, section 2).
     static const std::vector<KnownRom> roms = {
         {kEuropeRomSha1, "Secret of Evermore (Europe)", true},
         {"79e7738630fff5699217ef58ecc421bc8fcbcd89", "Secret of Evermore (USA)", false},
@@ -31,7 +31,7 @@ RomCheck check_rom_bytes(const std::uint8_t* data, std::size_t size) {
         c.copier_header = true;
     }
     c.sha1 = sha1_hex(data + skip, size - skip);
-    if (c.sha1.empty()) return c;  // CNG-Fehler: wie nicht lesbar behandeln
+    if (c.sha1.empty()) return c;  // CNG error: treat like not readable
     c.status = RomStatus::Unknown;
     for (const KnownRom& r : known_roms()) {
         if (c.sha1 == r.sha1) {
@@ -55,7 +55,7 @@ RomCheck load_rom(const std::wstring& path, std::vector<std::uint8_t>& rom) {
     std::ifstream f(std::filesystem::path(path), std::ios::binary | std::ios::ate);
     if (!f) return c;
     const std::streamoff size = f.tellg();
-    // Größer als 16 MiB ist keine SNES-ROM; das schützt vor versehentlich gewählten großen Dateien.
+    // Nothing above 16 MiB is a SNES ROM; this guards against large files chosen by mistake.
     if (size < 0 || size > (16 << 20)) {
         c.size = size < 0 ? 0 : static_cast<std::uint64_t>(size);
         if (c.size) c.status = RomStatus::Unknown;

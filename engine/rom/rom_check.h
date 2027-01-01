@@ -1,8 +1,8 @@
 #pragma once
-// Erkennt die ROM-Fassung von Secret of Evermore am SHA1 der kopflosen Datei (HANDBUCH.md Abschnitt 23).
-// Alle sechs Verkaufsfassungen sind mit Namen bekannt, angenommen wird nur die englische Europa-Fassung,
-// für die alle Offsets geprüft sind (docs/archiv/exploration.md, Abschnitt 2). US folgt früh (Entscheidung
-// 05.12.2026). Engine, Setup und Tests benutzen genau diesen Code.
+// Recognises the ROM version of Secret of Evermore by the SHA1 of the headerless file (HANDBUCH.md section 23).
+// All six retail versions are known by name, only the English Europe version is accepted,
+// for which all offsets are checked (docs/archiv/exploration.md, section 2). US follows early (decision of
+// 05.12.2026). Engine, setup and tests use exactly this code.
 #include <cstdint>
 #include <string>
 #include <vector>
@@ -10,43 +10,43 @@
 namespace evermore {
 
 struct KnownRom {
-    const char* sha1 = "";           // SHA1 ohne 512-Byte-Kopierkopf, kleingeschrieben
-    const char* name = "";           // wie in No-Intro, z. B. "Secret of Evermore (Europe)"
-    bool supported = false;          // nimmt die Engine diese Fassung an?
-    const char* language = nullptr;  // liefert Dialoge in dieser Sprache (text/language.h)
+    const char* sha1 = "";           // SHA1 without 512-byte copier header, lower case
+    const char* name = "";           // as in No-Intro, for example "Secret of Evermore (Europe)"
+    bool supported = false;          // does the engine accept this version?
+    const char* language = nullptr;  // delivers dialogues in this language (text/language.h)
 };
 
-// SHA1 der englischen Europa-Fassung, der einzigen, die die Engine bisher annimmt.
+// SHA1 of the English Europe version, the only one the engine accepts so far.
 inline constexpr char kEuropeRomSha1[] = "ae17166919fdfdf26cc5771f83cfd19eaf71806c";
 
 const std::vector<KnownRom>& known_roms();
 
 enum class RomStatus {
-    Missing,      // Datei fehlt oder ist nicht lesbar
-    Unknown,      // lesbar, aber kein bekannter SHA1
-    Unsupported,  // bekannte Fassung, aber (noch) nicht unterstützt
-    Supported,    // bekannte und unterstützte Fassung
+    Missing,      // file is missing or not readable
+    Unknown,      // readable, but no known SHA1
+    Unsupported,  // known version, but not supported (yet)
+    Supported,    // known and supported version
 };
 
 struct RomCheck {
     RomStatus status = RomStatus::Missing;
-    std::string sha1;                // der kopflosen Daten, leer bei Missing
-    std::string name;                // Name der bekannten Fassung, sonst leer
-    bool copier_header = false;      // 512-Byte-Kopf gefunden und abgezogen
-    std::uint64_t size = 0;          // Größe der Datei in Byte
-    const char* language = nullptr;  // wie KnownRom::language
+    std::string sha1;                // of the headerless data, empty for Missing
+    std::string name;                // name of the known version, else empty
+    bool copier_header = false;      // 512-byte header found and removed
+    std::uint64_t size = 0;          // size of the file in bytes
+    const char* language = nullptr;  // like KnownRom::language
 };
 
-// Zieht einen 512-Byte-Kopierkopf ab (Größe % 1024 == 512) und vergleicht den SHA1 mit known_roms().
+// Removes a 512-byte copier header (size % 1024 == 512) and compares the SHA1 with known_roms().
 RomCheck check_rom_bytes(const std::uint8_t* data, std::size_t size);
-// Liest die Datei ganz (eine SNES-ROM hat höchstens einige MiB). Liefert Missing, wenn das nicht geht.
+// Reads the whole file (a SNES ROM has a few MiB at most). Returns Missing if that fails.
 RomCheck check_rom_file(const std::wstring& path);
 
-// Wie check_rom_file; ist die Fassung unterstützt oder taugt sie als Sprache, liegen danach die kopflosen
-// ROM-Bytes in rom (sonst leer).
+// Like check_rom_file; if the version is supported or is usable as a language, the headerless
+// ROM bytes are then in rom (else empty).
 RomCheck load_rom(const std::wstring& path, std::vector<std::uint8_t>& rom);
 
-// Kurzer englischer Text für Oberfläche, Log und Setup.
+// Short English text for UI, log and setup.
 std::string describe(const RomCheck& c);
 // Which version the file is, for the log: name or "unknown version", with the SHA1.
 std::string identify(const RomCheck& c);
