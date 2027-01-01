@@ -18,6 +18,7 @@
 #include "check.h"
 #include "core/format.h"
 #include "core/sha1.h"
+#include "game/checkpoint.h"
 #include "game/field_stage.h"
 #include "game/game.h"
 #include "game/game_audio.h"
@@ -179,6 +180,39 @@ GameSetup skipping() {
 }
 
 }  // namespace
+
+EVERMORE_TEST_DATA(audio_restarts_jungle_song_on_map_change) {
+    constexpr int kJungleSong = 9;
+    auto data = test::game_data(rom_dir);
+    const auto oracle = std::filesystem::path(rom_dir) / "../oracle";
+    auto checkpoint = find_checkpoint(oracle / "s11", "128-dschungel-ausgang");
+    if (checkpoint.empty()) checkpoint = find_checkpoint(oracle, "128-dschungel-ausgang");
+    if (!data || !std::filesystem::exists(checkpoint / "wram.bin")) return test::skip("missing PAL jungle checkpoint");
+    std::string error;
+    auto scene = scene_from_checkpoint(*data, checkpoint, error);
+    check(scene != nullptr, "start at the southern jungle exit: " + error);
+    if (!scene) return;
+
+    AudioProbe probe(data->rom(), kPalLogicHz);
+    GameSetup setup;
+    setup.sound = &probe;
+    setup.logic_hz = kPalLogicHz;
+    Game game(*data, std::move(scene), setup);
+    probe.watch(game);
+    FakeKeys keys;
+    for (int i = 0; i < 250; ++i) game.update(keys.query(), 1);
+    check(probe.wanted == kJungleSong && probe.rms() > 0, "jungle track plays before leaving map 56");
+
+    keys.down[VK_UP] = true;
+    for (int i = 0; i < 150 && game.flow().scene().info().map == 56; ++i) game.update(keys.query(), 1);
+    keys.down[VK_UP] = false;
+    check(game.flow().scene().info().map == 92, "walk through the exit onto map 92");
+    for (int i = 0; i < 100; ++i) game.update(keys.query(), 1);
+    probe.listen();
+    for (int i = 0; i < 150; ++i) game.update(keys.query(), 1);
+    check(game.flow().scene().song() == kJungleSong && probe.rms() > kLoudRms,
+          "jungle track plays on map 92 before the ambush, RMS " + std::to_string(probe.rms()));
+}
 
 EVERMORE_TEST(audio_sample_buffer_bounded) {
     audio::SampleBuffer b(4, 2);

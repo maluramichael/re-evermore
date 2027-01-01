@@ -159,7 +159,7 @@ private:
     SoundSink* sink() const { return setup_.muted ? nullptr : setup_.sound; }
     // Lied und neue Kommandos der Szene an den Ton; nach einem Sprung gelten die vorhandenen Kommandos als geschickt.
     void sync_song();
-    void want_song(int want);
+    void want_song(int want, bool reload = false);
     void sync_sounds(bool jumped);
     debug::OverlayInfo overlay_info() const;
 
