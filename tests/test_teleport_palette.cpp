@@ -4,7 +4,9 @@
 #include "core/format.h"
 #include "game/teleport.h"
 #include "game_support.h"
+#include "gfx/ppu_dump.h"
 #include "scene/party.h"
+#include "support.h"
 
 using namespace evermore;
 using namespace evermore::game;
@@ -66,5 +68,57 @@ EVERMORE_TEST_DATA(game_teleport_resets_party_palettes) {
         check(reached && jump->info().map == normal->info().map, format("both paths reached map {}", map));
         check(same_row(*normal, *jump, kBoyRow), format("map {}: boy has the normal colors", map));
         check(same_row(*normal, *jump, kDogRow), format("map {}: dog has the normal colors", map));
+    }
+}
+
+// Crustacia (map 104) by a normal map change: a step exit of the desert map 48 runs CHANGE_MAP, no teleporter reset.
+EVERMORE_TEST_DATA(game_teleport_pirate_town_party_colors) {
+    const auto data = evermore::test::game_data(rom_dir);
+    if (!data) return check(false, "Europe ROM loaded");
+    // A recorded state of the original: the dog has joined the boy by then, unlike in a new game.
+    const auto dir = evermore::test::dump_dir(rom_dir, "EVERMORE_ORACLE", "oracle") / "121-dschungel-kontrolle";
+    std::vector<std::uint8_t> dumped;
+    PpuState picture;
+    bool static_frame = false;
+    std::string error;
+    if (!evermore::test::read_file(dir / "wram.bin", dumped) ||
+        !load_oracle_checkpoint(dir.wstring(), picture, static_frame, error))
+        return evermore::test::skip("checkpoint 121 is missing in " + dir.string());
+    const auto base = std::make_unique<FieldStage>(*data, *data->room(dumped[script::kMap]), 1, dumped, picture);
+    constexpr int kTown = 104, kDesert = 48, kBoyRow = 6, kDogRow = 7;
+    const auto* desert = data->room(kDesert);
+    const auto* town = data->room(kTown);
+    if (!base || !desert || !town) return check(false, "maps and the recorded state loaded");
+    const auto arrived = teleport_stage(*data, *base, *desert, Kit::Carried);
+    if (!arrived) return check(false, "desert scene started");
+    for (int frame = 0; frame < 200; ++frame) arrived->step(0);
+    // The exit at cells (42,21)-(45,22) of the trigger list (script $96C274).
+    const auto x = static_cast<std::uint16_t>((43 - desert->header[0]) * 16 + 8);
+    const auto y = static_cast<std::uint16_t>((21 - desert->header[1]) * 16 + 8);
+    arrived->set_pass_seam([x, y, placed = false](script::Vm& vm) mutable {
+        if (placed) return;
+        placed = true;
+        const auto boy = vm.r16(script::kBoy);
+        vm.w16(script::u16(boy + script::kEntityX), x);
+        vm.w16(script::u16(boy + script::kEntityY), y);
+    });
+    auto* walker = arrived.get();
+    constexpr Pad kKeys[] = {Pad::Left, Pad::Right, Pad::Up, Pad::Down};
+    for (int frame = 0; frame < 1200 && walker->info().map != kTown; ++frame)
+        walker->step(frame < 200 ? std::uint16_t{0} : static_cast<std::uint16_t>(kKeys[(frame / 8) % 4]));
+    if (walker->info().map != kTown) return check(false, "walked from map 48 into map 104");
+    for (int frame = 0; frame < 300; ++frame) walker->step(0);
+
+    for (const int from : {49, 38, 4, 13, 70}) {
+        const auto* room = data->room(from);
+        const auto there = room ? teleport_stage(*data, *base, *room, Kit::Carried) : nullptr;
+        if (!there) return check(false, "source scene started");
+        for (int frame = 0; frame < 200; ++frame) there->step(0);
+        const auto jump = teleport_stage(*data, *there, *town, Kit::Carried);
+        if (!jump) return check(false, "teleport to map 104 started");
+        for (int frame = 0; frame < 300; ++frame) jump->step(0);
+        check(jump->info().map == kTown, format("teleport from map {} reached map 104", from));
+        check(same_row(*walker, *jump, kBoyRow), format("from map {}: boy as after a normal entry", from));
+        check(same_row(*walker, *jump, kDogRow), format("from map {}: dog as after a normal entry", from));
     }
 }
