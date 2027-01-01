@@ -126,14 +126,16 @@ void ScriptMap::recover_gaps() {
     });
 }
 
-bool ScriptMap::can_copy() const {
+const Field* ScriptMap::field_for_copy() const {
     // A flight also suspends the script runner. FieldStage replays the Game Over sequence.
-    return waits_.empty() && !writer_ && !pass_rest_ && !page_ && !target_ && !over_ && !naming_ && !vm_.suspended() &&
-           field_.has_value();
+    if (!waits_.empty() || writer_ || pass_rest_ || page_ || target_ || over_ || naming_ || vm_.suspended() || !field_)
+        return nullptr;
+    return &*field_;
 }
 
 std::unique_ptr<ScriptMap> ScriptMap::copy() const {
-    if (!can_copy()) return nullptr;
+    const Field* field = field_for_copy();
+    if (!field) return nullptr;
     std::unique_ptr<ScriptMap> c(new ScriptMap(rom_, rooms_, vm_.mem, out_, frame_));
     c->vm_.copy_state(vm_);
     if (vm_.recovers()) c->recover_gaps();
@@ -144,7 +146,7 @@ std::unique_ptr<ScriptMap> ScriptMap::copy() const {
     c->text_ = text_;
     c->font_ = font_;
     c->room_ = room_;
-    c->field_.emplace(*field_);
+    c->field_.emplace(*field);
     c->nmi_ = nmi_;
     c->flight_data_ = flight_data_;
     c->player_ = player_;

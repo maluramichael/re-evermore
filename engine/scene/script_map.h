@@ -178,7 +178,7 @@ private:
     void start_event(const FieldEvent& event);
     void glow_pass();
     void charge_rows();
-    bool can_copy() const;
+    const Field* field_for_copy() const;
     void redraw_hp(std::uint16_t figure);
     void finish_pass();
     // Ring menu (script_map_ring.cpp): true if the ring owns this frame.

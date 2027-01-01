@@ -78,7 +78,7 @@ void give_everything(const menu::RingRom& rom, evermore::span<std::uint8_t> wram
 
 bool ScriptMap::can_use_party_cheat() const {
     return player_ && vm_.r16(script::kPlayer) != 0 && vm_.r16(script::kList) == 0 &&
-           vm_.r16(script::kBoyEntity + actors::w(ActorWord::Hp)) != 0 && can_copy() && !in_ring() && !flight_ &&
+           vm_.r16(script::kBoyEntity + actors::w(ActorWord::Hp)) != 0 && field_for_copy() && !in_ring() && !flight_ &&
            !leaving_ && !choosing_ && !text_.main.open && !text_.second.open;
 }
 
