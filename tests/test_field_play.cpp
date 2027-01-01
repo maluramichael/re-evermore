@@ -1,6 +1,6 @@
-// Die spielbare Karte (game/field_stage) über ihren Rand hinaus, ab dem Orakel-Prüfpunkt 72 wie mit -start: der
-// Ausgang von Karte 70 wechselt die Karte, auch wenn sie noch nicht gelesen ist; ohne die Karte bleibt die alte stehen;
-// und eine Kopie läuft wie ihr Vorbild weiter, ohne die ganze Spielzeit nachzuspielen.
+// The playable map (game/field_stage) beyond its edge, from oracle checkpoint 72 as with -start: the exit of map 70
+// changes the map, even if it has not been read yet; without the map the old one stays; and a copy runs on like its
+// original without replaying the whole play time.
 #include <algorithm>
 #include <cstdint>
 #include <filesystem>
@@ -36,7 +36,7 @@ using evermore::test::skip;
 namespace {
 
 constexpr int kStartMap = 70, kExitMap = 72;
-// Trittauslöser des Ausgangs auf Karte 70 (Skript $9CD520, CHANGE_MAP nach Karte 72): Pixel x 688-720, y 672-688.
+// Step trigger of the exit on map 70 (script $9CD520, CHANGE_MAP to map 72): pixel x 688-720, y 672-688.
 constexpr std::uint16_t kBelowExitX = 704, kBelowExitY = 696;
 constexpr int kExitFrames = 600;
 
@@ -72,16 +72,16 @@ EVERMORE_TEST_DATA(field_play_exit_changes_map) {
     put_boy(s.wram, kBelowExitX, kBelowExitY);
     write_u16(s.wram, actors::kNpcLimit, 0);
     game::FieldStage stage(data, *data.room(kStartMap), 0, s.wram, s.base);
-    if (!stage.script_map()) return check(false, "Spiel auf Karte 70 ab Prüfpunkt 72");
+    if (!stage.script_map()) return check(false, "game on map 70 from checkpoint 72");
     for (int i = 0; i < kExitFrames && stage.script_map()->map() == kStartMap; ++i) stage.step(held(Pad::Up));
-    // Auf Karte 72 weiterlaufen (ihr Startskript endet an einem noch fehlenden Befehl).
+    // Keep running on map 72 (its enter script ends at a command still missing).
     for (int i = 0; i < 120; ++i) stage.step(0);
     const ScriptMap& map = *stage.script_map();
     check(map.map() == kExitMap && &map.field().room() == data.room(kExitMap),
-          evermore::format("der Ausgang führt auf Karte {} (jetzt {}) {}", kExitMap, map.map(), map.script().error));
+          evermore::format("the exit leads to map {} (now {}) {}", kExitMap, map.map(), map.script().error));
     check(peek_u16(stage.wram(), actors::kNpcLimit) == 21, "the loader sets the figure limit of the spawners");
 
-    // Ohne die Karte (hier verweigert der Nachschlag sie) bleibt Karte 70 stehen, die VM hält an.
+    // Without the map (here the lookup refuses it) map 70 stays, the VM halts.
     game::FieldStage before(data, *data.room(kStartMap), 0, s.wram, s.base);
     ScriptMap without(
         data.rom(), [&data](int m) { return m == kExitMap ? nullptr : data.room(m); }, before.wram(),
@@ -90,22 +90,22 @@ EVERMORE_TEST_DATA(field_play_exit_changes_map) {
     for (int i = 0; i < 60; ++i) without.step(held(Pad::Up));
     check(!without.script().error.empty() && without.map() == kStartMap &&
               &without.field().room() == data.room(kStartMap),
-          "ohne die Zielkarte bleibt Karte 70: " + without.script().error);
+          "without the target map, map 70 stays: " + without.script().error);
 }
 
-// Liste der Befehle, die das Feld ausführt, für tools/restumfang.py (opcodes.txt in out_dir, sonst neben dem
-// Testprogramm).
+// List of the commands the field runs, for tools/restumfang.py (opcodes.txt in out_dir, else beside the test
+// program).
 EVERMORE_TEST_DATA(field_play_lists_its_opcodes) {
     Start s;
     auto rom = evermore::test::load_europe_rom(rom_dir);
     if (rom.empty() || !load_start(rom_dir, s)) return skip("ROM oder Prüfpunkt 72 fehlt");
     const game::GameData data(std::move(rom), Sram{});
     const game::FieldStage stage(data, *data.room(kStartMap), 0, s.wram, s.base);
-    if (!stage.script_map()) return check(false, "Spiel auf Karte 70 ab Prüfpunkt 72");
+    if (!stage.script_map()) return check(false, "game on map 70 from checkpoint 72");
     std::ofstream out(std::filesystem::path(evermore::test::out_dir()) / "opcodes.txt");
     for (int op = 0; op < 256; ++op)
         if (stage.script_map()->script().handles(static_cast<std::uint8_t>(op))) out << op << '\n';
-    check(static_cast<bool>(out), "opcodes.txt geschrieben");
+    check(static_cast<bool>(out), "opcodes.txt written");
 }
 
 // A spell of a script that is not built is a gap with its number, the script does not stop.
@@ -160,8 +160,8 @@ EVERMORE_TEST_DATA(field_play_clone_keeps_state) {
     if (rom.empty() || !load_start(rom_dir, s)) return skip("ROM oder Prüfpunkt 72 fehlt");
     game::GameData data(std::move(rom), Sram{});
     game::FieldStage stage(data, *data.room(kStartMap), 0, s.wram, s.base);
-    if (!stage.script_map()) return check(false, "Spiel auf Karte 70 ab Prüfpunkt 72");
-    // Die Eingaben des Orakels bis zum Behälter (tools/field/movement_capture.py, Lauf "oracle"), dann sein Skript.
+    if (!stage.script_map()) return check(false, "game on map 70 from checkpoint 72");
+    // The oracle's inputs up to the container (tools/field/movement_capture.py, run "oracle"), then its script.
     const auto input = [](int f) {
         if (f >= 52 && f < 78) return held(Pad::Up);
         if (f >= 78 && f < 91) return held(Pad::Right);
@@ -176,7 +176,7 @@ EVERMORE_TEST_DATA(field_play_clone_keeps_state) {
         longest = std::max(longest, stage.replay_length());
         if (f % 397 != 396) continue;
         const std::unique_ptr<game::Scene> copy = stage.clone();
-        auto original = stage.clone();  // zweite Kopie als Vergleich, damit der Lauf selbst ungestört bleibt
+        auto original = stage.clone();  // second copy for comparison, so that the run itself stays undisturbed
         for (int i = 1; i <= kAfterClone; ++i) {
             copy->step(input(f + i));
             original->step(input(f + i));
@@ -187,7 +187,7 @@ EVERMORE_TEST_DATA(field_play_clone_keeps_state) {
         bad += !std::equal(a.wram().begin(), a.wram().end(), b.wram().begin(), b.wram().end()) ||
                a.ppu().vram != b.ppu().vram || a.ppu().oam != b.ppu().oam;
     }
-    // Gegen das Vorbild selbst: die Kopie von jetzt und die Szene laufen gleich weiter.
+    // Against the original itself: the copy from now and the scene run on the same way.
     const std::unique_ptr<game::Scene> copy = stage.clone();
     for (int f = 0; f < kAfterClone; ++f) {
         stage.step(held(Pad::Left));
@@ -197,13 +197,13 @@ EVERMORE_TEST_DATA(field_play_clone_keeps_state) {
     check(std::equal(c.wram().begin(), c.wram().end(), stage.wram().begin(), stage.wram().end()) &&
               c.ppu().vram == stage.ppu().vram && c.ppu().oam == stage.ppu().oam &&
               c.ppu().cgram == stage.ppu().cgram && c.frame() == stage.frame(),
-          "die Kopie läuft wie die Szene weiter (Spielzustand und Bild)");
-    check(copies > 0 && bad == 0, evermore::format("{} Kopien unterwegs untereinander gleich, {} nicht", copies, bad));
+          "the copy runs on like the scene (game state and picture)");
+    check(copies > 0 && bad == 0, evermore::format("{} copies along the way equal to each other, {} not", copies, bad));
     check(longest < 2 * game::FieldStage::kSnapshotEvery,
-          evermore::format("clone spielt höchstens {} Bilder nach (von {})", longest, kFrames));
+          evermore::format("clone replays at most {} frames (of {})", longest, kFrames));
 }
 
-// -godmode gilt auch, nachdem die Szene neu begonnen, nachgespielt oder aus einem Platz geladen wurde.
+// -godmode holds also after the scene restarted, replayed or was loaded from a slot.
 EVERMORE_TEST_DATA(field_play_god_mode_survives_restart) {
     Start s;
     auto rom = evermore::test::load_europe_rom(rom_dir);
@@ -217,11 +217,11 @@ EVERMORE_TEST_DATA(field_play_god_mode_survives_restart) {
     const game::Snapshot before = flow.save();
     flow.set_god_mode(true);
     flow.restart_scene();
-    check(immortal(), "nach dem Neustart der Szene");
+    check(immortal(), "after the scene restarts");
     flow.replay({0, 0});
-    check(immortal(), "nach dem Nachspielen");
+    check(immortal(), "after replaying");
     flow.load(before);
-    check(immortal(), "nach dem Laden eines Stands ohne god mode");
+    check(immortal(), "after loading a state without god mode");
 }
 
 namespace {
