@@ -289,7 +289,7 @@ void Fight::wound(const Blow& blow, const ActorBlock& attacker, std::uint16_t ta
 }
 
 bool Fight::forces_max_damage(std::uint16_t attacker, std::uint16_t target, const combat::DamageEntry& entry) const {
-    return max_damage_ && (attacker == kBoy || attacker == kDog) && target < kBoy &&
+    return damage_cheat_ == DamageCheat::On && (attacker == kBoy || attacker == kDog) && target < kBoy &&
            (entry.flags & combat::kHitPending) != 0;
 }
 

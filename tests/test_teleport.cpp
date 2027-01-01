@@ -161,44 +161,61 @@ int owned(const FieldStage& field) {
 }
 
 constexpr std::uint16_t kEnemy = actors::kNpcFirst, kEnemyRecord = 0xD4D2;
-constexpr std::uint16_t kBoyRecord = 0x0A26, kDogRecord = 0x0A70;
 
 std::size_t actor_word(std::uint16_t address, ActorWord word) {
     return address + static_cast<std::size_t>(word);
 }
 
-int damage_on_hit(std::vector<std::uint8_t> memory, Bytes rom, const combat::CombatRom& tables, Blow blow,
-                  std::uint16_t record, std::uint16_t charge, bool cheat) {
+std::uint16_t actor_record(Bytes memory, std::uint16_t actor) {
+    return actor == kEnemy ? kEnemyRecord : peek_u16(memory, actor_word(actor, ActorWord::Stats));
+}
+
+combat::FighterStats party_stats(Bytes memory, std::uint16_t actor) {
+    return combat::parse_fighter_stats(memory.subspan(actor_record(memory, actor)));
+}
+
+class DamageProbe {
+public:
+    explicit DamageProbe(Bytes rom) : sprites_(rom), tables_(rom) {}
+    const combat::CombatRom& tables() const { return tables_; }
+    int hit(Bytes before, Blow blow, std::uint16_t charge, DamageCheat cheat = DamageCheat::Off) const;
+
+private:
+    SpriteRom sprites_;
+    combat::CombatRom tables_;
+};
+
+int DamageProbe::hit(Bytes before, Blow blow, std::uint16_t charge, DamageCheat cheat) const {
     // Isolate the same enemy, starting position and random state for each hit.
+    std::vector<std::uint8_t> memory(before.begin(), before.end());
     const std::uint16_t target = blow.attacker == kEnemy ? script::kBoyEntity : kEnemy;
-    write_u16(memory, 0x3DDF, target);
+    write_u16(memory, actors::kChain, target);
     auto block = memory.begin() + target;
     std::fill_n(block, ActorBlock::kSize, std::uint8_t{0});
-    write_u16(memory, actor_word(target, ActorWord::Stats), target == kEnemy ? kEnemyRecord : kBoyRecord);
+    write_u16(memory, actor_word(target, ActorWord::Stats), actor_record(before, target));
     write_u16(memory, actor_word(target, ActorWord::State), 4);
     write_u16(memory, actor_word(target, ActorWord::Hp), 1000);
     std::fill_n(memory.begin() + script::kRng, 8, std::uint8_t{0});
     ActorBlock attacker;
-    attacker.set(ActorWord::Stats, record);
+    attacker.set(ActorWord::Stats, actor_record(before, blow.attacker));
     attacker.set(ActorWord::Charge, charge);
     blow.area = {0, 16, 96, 96, 0x40};
-    const SpriteRom sprites(rom);
-    Fight fight(memory, sprites, &tables, cheat);
+    Fight fight(memory, sprites_, &tables_, cheat);
     fight.resolve(blow, attacker);
     if ((peek_u16(memory, actor_word(target, ActorWord::Flags)) & combat::kHitPending) == 0) return -1;
     return peek_u16(memory, actor_word(target, ActorWord::Field76));
 }
 
-void check_bazooka_ammo(std::vector<std::uint8_t> memory, Bytes rom, const combat::CombatRom& tables, int defense) {
+void check_bazooka_ammo(std::vector<std::uint8_t> memory, const DamageProbe& probe, int defense) {
     constexpr std::array<std::uint8_t, 3> kAmmo = {0, 2, 4};
     for (const std::uint8_t ammo : kAmmo) {
         memory[0x2349] = ammo;
-        refresh_party_values(memory, tables, combat::PartyMember::Boy);
-        const auto stats = combat::parse_fighter_stats(Bytes(memory).subspan(kBoyRecord));
+        refresh_party_values(memory, probe.tables(), combat::PartyMember::Boy);
+        const auto stats = party_stats(memory, script::kBoyEntity);
         const Blow shot{script::kBoyEntity, {}, 2, stats.attack};
-        const int damage = damage_on_hit(memory, rom, tables, shot, kBoyRecord, 0, false);
+        const int damage = probe.hit(memory, shot, 0);
         check(damage >= 0 && damage < combat::kMaxDamage &&
-                  damage_on_hit(memory, rom, tables, shot, kBoyRecord, 0, true) == combat::kMaxDamage,
+                  probe.hit(memory, shot, 0, DamageCheat::On) == combat::kMaxDamage,
               evermore::format("ammo {}: attack {} defense {} damage {} before the switch", ammo, stats.attack, defense,
                                damage));
     }
@@ -271,8 +288,8 @@ EVERMORE_TEST_DATA(game_teleport_weapon_damage_uses_the_equipped_weapon) {
     if (!base) return check(false, "new game built");
     const Room* room = data->room(kJungleMap);
     if (!room) return check(false, "jungle room loaded");
-    const Bytes rom = data->rom();
-    const combat::CombatRom tables(rom);
+    const DamageProbe probe(data->rom());
+    const auto& tables = probe.tables();
     const auto enemy = tables.monster_stats(kEnemyRecord);
     if (!enemy) return check(false, "enemy stats loaded");
 
@@ -283,7 +300,7 @@ EVERMORE_TEST_DATA(game_teleport_weapon_damage_uses_the_equipped_weapon) {
         if (!stage) return check(false, "teleport succeeded");
         for (int i = 0; i < 100; ++i) stage->step(0);
         std::vector<std::uint8_t> memory(stage->wram().begin(), stage->wram().end());
-        const auto initial = combat::parse_fighter_stats(Bytes(memory).subspan(kBoyRecord));
+        const auto initial = party_stats(memory, script::kBoyEntity);
         if (kit == Kit::Carried) starting_attack = initial.attack;
         check(initial.attack == starting_attack,
               evermore::format("kit {} leaves the starting attack at {}", static_cast<int>(kit), initial.attack));
@@ -292,29 +309,29 @@ EVERMORE_TEST_DATA(game_teleport_weapon_damage_uses_the_equipped_weapon) {
             // Select the same weapon even in the kits where the ring would not yet offer it.
             write_u16(memory, menu::kEquippedWeapon, weapon);
             refresh_party_values(memory, tables, combat::PartyMember::Boy);
-            const auto stats = combat::parse_fighter_stats(Bytes(memory).subspan(kBoyRecord));
+            const auto stats = party_stats(memory, script::kBoyEntity);
             const Blow blow{script::kBoyEntity, {}, 8, 0};
-            const int damage = damage_on_hit(memory, rom, tables, blow, kBoyRecord, 0xC00, false);
+            const int damage = probe.hit(memory, blow, 0xC00);
             if (kit == Kit::Carried) carried[i] = damage;
             check(damage >= 0 && damage == carried[i],
                   evermore::format("kit {} weapon {:02X}: attack {} defense {} damage {}", static_cast<int>(kit),
                                    weapon, stats.attack, enemy->defense, damage));
-            check(damage_on_hit(memory, rom, tables, blow, kBoyRecord, 0xC00, true) == combat::kMaxDamage,
+            check(probe.hit(memory, blow, 0xC00, DamageCheat::On) == combat::kMaxDamage,
                   "the boy's hit with 999 damage enabled");
         }
         const Blow dog{script::kDogEntity, {}, 0x0A, 0};
         const Blow monster{kEnemy, {}, 0, 0};
-        check(damage_on_hit(memory, rom, tables, dog, kDogRecord, 0x800, false) >= 0 &&
-                  damage_on_hit(memory, rom, tables, dog, kDogRecord, 0x800, true) == combat::kMaxDamage,
-              "the dog also gets 999 damage");
-        check_bazooka_ammo(memory, rom, tables, enemy->defense);
-        const int incoming = damage_on_hit(memory, rom, tables, monster, kEnemyRecord, 0x800, false);
-        check(incoming >= 0 && damage_on_hit(memory, rom, tables, monster, kEnemyRecord, 0x800, true) == incoming,
+        check(
+            probe.hit(memory, dog, 0x800) >= 0 && probe.hit(memory, dog, 0x800, DamageCheat::On) == combat::kMaxDamage,
+            "the dog also gets 999 damage");
+        check_bazooka_ammo(memory, probe, enemy->defense);
+        const int incoming = probe.hit(memory, monster, 0x800);
+        check(incoming >= 0 && probe.hit(memory, monster, 0x800, DamageCheat::On) == incoming,
               "enemy damage is unchanged");
         write_u16(memory, script::kDogLevel, 99);
         refresh_party_values(memory, tables, combat::PartyMember::Dog);
-        const auto trained = combat::parse_fighter_stats(Bytes(memory).subspan(kDogRecord));
-        const int natural_cap = damage_on_hit(memory, rom, tables, dog, kDogRecord, 0xC00, false);
+        const auto trained = party_stats(memory, script::kDogEntity);
+        const int natural_cap = probe.hit(memory, dog, 0xC00);
         check(natural_cap == combat::kMaxDamage,
               evermore::format("fully charged level 99 dog with the switch off: attack {} defense {} damage {}",
                                trained.attack, enemy->defense, natural_cap));

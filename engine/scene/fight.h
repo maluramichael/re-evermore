@@ -30,6 +30,8 @@ struct Blow {
     std::uint16_t power = 0;
 };
 
+enum class DamageCheat : std::uint8_t { Off, On };
+
 // What a hit triggers on the target: a reaction started by the caller, a figure script (+$68 bit 8) and new
 // HP numbers in the HUD ($8F911A).
 struct Suffered {
@@ -60,8 +62,8 @@ class Fight final : private combat::RandomSource {
 public:
     // wram: 128 KiB, $7E0000 at 0. tables: nullptr without combat banks (test data), so no attacks hit.
     Fight(evermore::span<std::uint8_t> wram, const SpriteRom& rom, const combat::CombatRom* tables,
-          bool max_damage = false)
-        : wram_(wram), rom_(rom), tables_(tables), max_damage_(max_damage) {}
+          DamageCheat cheat = DamageCheat::Off)
+        : wram_(wram), rom_(rom), tables_(tables), damage_cheat_(cheat) {}
 
     // $9082D8: The figure in block attacks. Deducts ammunition, sets facing and +$10, and returns the action
     // table entry the caller starts ($908124). 0 = no attack.
@@ -116,7 +118,7 @@ private:
     evermore::span<std::uint8_t> wram_;
     const SpriteRom& rom_;
     const combat::CombatRom* tables_;
-    bool max_damage_;
+    DamageCheat damage_cheat_;
     std::string unsupported_;
 };
 

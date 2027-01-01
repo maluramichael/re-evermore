@@ -143,7 +143,7 @@ void FieldStage::set_god_mode(bool on) {
 
 void FieldStage::set_max_damage(bool on) {
     max_damage_ = on;
-    if (play_) play_->actors().max_damage = on;
+    if (play_) play_->actors().set_damage_cheat(on ? DamageCheat::On : DamageCheat::Off);
 }
 
 SceneReport FieldStage::report() const {

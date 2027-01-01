@@ -138,7 +138,8 @@ public:
     // Test and development switch (-godmode, autopilot): a hit that would kill the boy or dog
     // leaves them at 1 HP. Otherwise it changes nothing. spared() counts these hits.
     bool god_mode = false;
-    bool max_damage = false;
+    void set_damage_cheat(DamageCheat cheat) { damage_cheat_ = cheat; }
+    DamageCheat damage_cheat() const { return damage_cheat_; }
     int spared() const { return spared_; }
     // Image error (unterminated chain, image too short); tick() and pass() do nothing afterward.
     const std::string& error() const { return error_; }  // location of last unsupported branch
@@ -227,7 +228,8 @@ private:
     void defer(const FieldEvent& event);
     void report_events();
     std::optional<std::uint16_t> partner_word(std::uint16_t partner, ActorWord field) override;
-    Fight fight() { return {wram_, rom_, combat_rom(), max_damage}; }
+    Fight fight() { return {wram_, rom_, combat_rom(), damage_cheat_}; }
+    DamageCheat damage_cheat_ = DamageCheat::Off;
     void hit_reactions(std::uint16_t address, ActorBlock& b);
     // Apply effects recorded during the tick; a discarded tick (complete false) discards them.
     void finish_effects(bool complete, ActorBlock& b);

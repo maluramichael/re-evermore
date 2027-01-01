@@ -603,7 +603,7 @@ void ActorEngine::after_figures(Vm& vm) {
     apply_palette_requests(vm);
     bolt_draws_.clear();
     if (before_bolts) before_bolts(vm);
-    Fight fight(vm.mem, rom_, pass_.combat_rom(), pass_.max_damage);
+    Fight fight(vm.mem, rom_, pass_.combat_rom(), pass_.damage_cheat());
     EffectTick tick{bolt_draws_};
     tick_effects(vm.mem, rom_, fight, tick);
     if (!tick.error.empty()) vm.fail(tick.error);

@@ -376,9 +376,9 @@ EVERMORE_TEST_DATA(menu_ui_cheats_switches_end_in_the_running_game) {
     const re::menu::Menu& m = r.menu->internal().settings();
     check(m.value("max_damage") == 0 && !r.game->flow().max_damage(), "999 damage defaults off");
     r.tap(VK_RETURN);
-    check(field.actors()->max_damage, "999 damage applies immediately");
+    check(field.actors()->damage_cheat() == DamageCheat::On, "999 damage applies immediately");
     r.tap(VK_RETURN);
-    check(!field.actors()->max_damage, "ordinary damage returns immediately");
+    check(field.actors()->damage_cheat() == DamageCheat::Off, "ordinary damage returns immediately");
     r.tap(VK_RETURN);
     if (!select_row(r, "developer", "god_mode")) return check(false, "God mode row found");
     r.tap(VK_RETURN);
@@ -387,7 +387,8 @@ EVERMORE_TEST_DATA(menu_ui_cheats_switches_end_in_the_running_game) {
     r.tap(VK_RETURN);
     const auto tabs = m.tabs();
     check(std::find(tabs.begin(), tabs.end(), re::menu::kTabCheats) == tabs.end(), "Cheats tab is hidden");
-    check(!field.actors()->god_mode && !field.actors()->max_damage, "Cheats off ends both combat switches");
+    check(!field.actors()->god_mode && field.actors()->damage_cheat() == DamageCheat::Off,
+          "Cheats off ends both combat switches");
     r.tap(VK_RETURN);
     if (!select_row(r, re::menu::kTabCheats, "max_damage")) return check(false, "Cheats tab is back");
     check(m.value("max_damage") == 0 && m.value("god_mode") == 0, "reopening Cheats leaves the switches off");

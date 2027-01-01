@@ -428,7 +428,7 @@ bool SlotRun::strike() {
     const std::uint16_t caster = get(kCaster);
     std::uint16_t sum = 0;
     const FieldActors& figures = actors_.figure_pass();
-    Fight fight(vm_.mem, actors_.rom(), figures.combat_rom(), figures.max_damage);
+    Fight fight(vm_.mem, actors_.rom(), figures.combat_rom(), figures.damage_cheat());
     for_each_target([&](std::uint16_t f) { sum = u16(sum + fight.enchant(f, strength, caster)); });
     set(kAmount, sum);
     next(0);
