@@ -194,6 +194,36 @@ unsigned long timeout_ms() {
     return seconds > 4000000 ? 4000000000UL : seconds * 1000;
 }
 
+namespace {
+
+// Runs one case under the watchdog and the leak check; false when it skipped itself without a failure.
+bool run_case(const evermore::test::Registry::Entry& e, const std::string& game, unsigned long limit) {
+    using namespace evermore::test;
+    const int before = g_failures;
+#ifdef _WIN32
+    HANDLE timer = nullptr;
+    if (limit) CreateTimerQueueTimer(&timer, nullptr, time_up, nullptr, limit, 0, WT_EXECUTEONLYONCE);
+#else
+    const CaseWatchdog watchdog(limit);
+#endif
+    // Im Leck-Build (tools/check.py --only leak) läuft jeder Fall zweimal: er muss wiederholbar sein.
+    const long long leaked = re::leaked_bytes([&] {
+        g_skip = false;
+        try {
+            e.fn(game);
+        } catch (const std::exception& ex) {
+            check(false, std::string(e.name) + ": Ausnahme: " + ex.what());
+        }
+    });
+    if (leaked > 0) check(false, std::string(e.name) + ": Speicherleck, " + std::to_string(leaked) + " Byte");
+#ifdef _WIN32
+    if (timer) DeleteTimerQueueTimer(nullptr, timer, nullptr);
+#endif
+    return !g_skip || g_failures != before;
+}
+
+}  // namespace
+
 int main(int argc, char** argv) {
     using namespace evermore::test;
     const std::string game = argc > 1 ? argv[1] : ".local/roms";
@@ -223,27 +253,8 @@ int main(int argc, char** argv) {
         }
         std::printf("== %s\n", e.name);
         std::fflush(stdout);
-#ifdef _WIN32
-        HANDLE timer = nullptr;
-        if (limit) CreateTimerQueueTimer(&timer, nullptr, time_up, nullptr, limit, 0, WT_EXECUTEONLYONCE);
-#else
-        const CaseWatchdog watchdog(limit);
-#endif
         const int before = g_failures;
-        // Im Leck-Build (tools/check.py --only leak) läuft jeder Fall zweimal: er muss wiederholbar sein.
-        const long long leaked = re::leaked_bytes([&] {
-            g_skip = false;
-            try {
-                e.fn(game);
-            } catch (const std::exception& ex) {
-                check(false, std::string(e.name) + ": Ausnahme: " + ex.what());
-            }
-        });
-        if (leaked > 0) check(false, std::string(e.name) + ": Speicherleck, " + std::to_string(leaked) + " Byte");
-#ifdef _WIN32
-        if (timer) DeleteTimerQueueTimer(nullptr, timer, nullptr);
-#endif
-        if (g_skip && g_failures == before) {
+        if (!run_case(e, game, limit)) {
             skipped.push_back(e.name);
             continue;
         }
