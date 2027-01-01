@@ -103,8 +103,10 @@ constexpr std::array<SlotField, 18> kSlotFields = {{{0x06E, 0x4EB3, 2},
                                                     {0x289, 0x22FF, 0x5C},
                                                     {0x2E5, 0x2361, 0x2C},
                                                     {0x311, 0x2513, 0x20}}};
-// $8DAF89 liest $4F29 und $4FD7 über Bank $30: offener Bus, im Original steht dort $4F.
-constexpr std::array<SlotField, 2> kOpenBus = {{{0x0A1, 0x4F29, 0x0E}, {0x0E2, 0x4FD7, 0x0E}}};
+// $8DAF89 reads open bus ($4F) at $30:4F29 and $30:4FD7. On load, $8DB358-$8DB3FE
+// write to bank $30, leaving the party's transient fields in bank $7E untouched.
+constexpr std::array<std::size_t, 2> kOpenBusSlotOffsets = {0x0A1, 0x0E2};
+constexpr std::size_t kOpenBusBytes = 0x0E;
 constexpr std::size_t kTextMost = 0x23, kNameDog = 0x2234, kNameBoy = 0x2210;
 constexpr std::size_t kSlotBoy = 0x026, kSlotDog = 0x04A;
 
@@ -113,8 +115,8 @@ constexpr std::size_t kSlotBoy = 0x026, kSlotDog = 0x04A;
 void capture_slot(SaveSlot& slot, Bytes wram, const std::vector<std::uint8_t>& location) {
     for (const SlotField& f : kSlotFields)
         for (std::size_t i = 0; i < f.size && f.ram + i < wram.size(); ++i) slot.data[f.at - 2 + i] = wram[f.ram + i];
-    for (const SlotField& f : kOpenBus)
-        for (std::size_t i = 0; i < f.size; ++i) slot.data[f.at - 2 + i] = 0x4F;
+    for (const std::size_t offset : kOpenBusSlotOffsets)
+        std::fill_n(slot.data.begin() + static_cast<std::ptrdiff_t>(offset - 2), kOpenBusBytes, 0x4F);
     const auto text = [&](std::size_t from) {
         std::vector<std::uint8_t> out;
         for (; from < wram.size() && wram[from] != 0 && out.size() < kTextMost; ++from) out.push_back(wram[from]);
@@ -130,8 +132,6 @@ void capture_slot(SaveSlot& slot, Bytes wram, const std::vector<std::uint8_t>& l
 void restore_slot(const SaveSlot& slot, evermore::span<std::uint8_t> wram) {
     for (const SlotField& f : kSlotFields)
         for (std::size_t i = 0; i < f.size && f.ram + i < wram.size(); ++i) wram[f.ram + i] = slot.data[f.at - 2 + i];
-    for (const SlotField& f : kOpenBus)
-        for (std::size_t i = 0; i < f.size; ++i) wram[f.ram + i] = slot.data[f.at - 2 + i];
     // Namen bis einschließlich der 0 ($80B148), dahinter bleibt stehen, was im Speicher war.
     const auto name = [&](std::size_t from, std::size_t to) {
         for (std::size_t i = 0; i < kTextRoom; ++i) {

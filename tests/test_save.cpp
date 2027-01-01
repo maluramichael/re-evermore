@@ -104,15 +104,17 @@ EVERMORE_TEST(save_slot_round_trip) {
     struct Range {
         std::size_t at, size;
     };
-    const std::array<Range, 9> fields = {{{0x4EB3, 2},
-                                          {0x4ECF, 0x18},
-                                          {0x0A3F, 0x0D},
-                                          {0x0ABA, 0x65},
-                                          {0x2F52, 0xA2},
-                                          {0x2258, 0x92},
-                                          {0x22FF, 0x5C},
-                                          {0x2361, 0x2C},
-                                          {0x2513, 0x20}}};
+    const std::array<Range, 11> fields = {{{0x4EB3, 2},
+                                           {0x4ECF, 0x18},
+                                           {0x0A3F, 0x0D},
+                                           {0x4F61, 2},
+                                           {0x0A89, 0x0D},
+                                           {0x0ABA, 0x65},
+                                           {0x2F52, 0xA2},
+                                           {0x2258, 0x92},
+                                           {0x22FF, 0x5C},
+                                           {0x2361, 0x2C},
+                                           {0x2513, 0x20}}};
     std::vector<std::uint8_t> before(0x20000, 0), after(0x20000, 0xEE);
     for (const Range& f : fields)
         for (std::size_t i = 0; i < f.size; ++i) before[f.at + i] = static_cast<std::uint8_t>(f.at + 3 * i + 1);
@@ -131,6 +133,45 @@ EVERMORE_TEST(save_slot_round_trip) {
     check(std::equal(boy.begin(), boy.end(), after.begin() + 0x2210) && after[0x2210 + boy.size()] == 0xEE,
           "Name des Jungen bis zur 0, dahinter bleibt, was da war");
     check(std::equal(dog.begin(), dog.end(), after.begin() + 0x2234), "Name des Hundes");
+}
+
+EVERMORE_TEST(save_open_bus_bytes_stay_out_of_party_wram) {
+    constexpr std::size_t kBonusBytes = 0x0E;
+    static constexpr std::uint8_t kOpenBus = 0x4F;
+    constexpr std::array<std::size_t, 2> kSlotOffsets = {0x0A1, 0x0E2};
+    constexpr std::array<std::size_t, 2> kWramOffsets = {0x4F29, 0x4FD7};
+    std::vector<std::uint8_t> before(0x20000, 0);
+    std::vector<std::uint8_t> after(0x20000, 0);
+    std::uint8_t marker = 0x10;
+    for (const auto offset : kWramOffsets)
+        for (std::size_t i = 0; i < kBonusBytes; ++i) before[offset + i] = marker++;
+
+    SaveSlot slot;
+    capture_slot(slot, before, {'I', 'n', 'n', 0});
+    Sram sram;
+    sram.put_slot(0, slot);
+    check(sram.slot_valid(0), "open bus bytes are covered by the slot checksum");
+    const SaveSlot saved = sram.slot(0);
+    for (const auto offset : kSlotOffsets) {
+        const auto first = saved.data.begin() + static_cast<std::ptrdiff_t>(offset - 2);
+        check(std::all_of(first, first + kBonusBytes, [](std::uint8_t byte) { return byte == kOpenBus; }),
+              "both party blocks store fourteen $4F bytes, even with active bonuses");
+    }
+
+    restore_slot(saved, after);
+    for (const auto offset : kWramOffsets) {
+        const auto first = after.begin() + static_cast<std::ptrdiff_t>(offset);
+        check(std::all_of(first, first + kBonusBytes, [](std::uint8_t byte) { return byte == 0; }),
+              "a fresh load leaves the party bonuses, last damage and revive flag at zero");
+    }
+
+    auto active = before;
+    restore_slot(saved, active);
+    for (const auto offset : kWramOffsets) {
+        const auto first = before.begin() + static_cast<std::ptrdiff_t>(offset);
+        check(std::equal(first, first + kBonusBytes, active.begin() + static_cast<std::ptrdiff_t>(offset)),
+              "the slot leaves the active party modifiers alone");
+    }
 }
 
 EVERMORE_TEST_DATA(save_from_game_loads) {
