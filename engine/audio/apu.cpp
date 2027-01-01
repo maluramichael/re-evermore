@@ -25,13 +25,14 @@ void ApuTimer::clock() {
     }
 }
 
-void ApuTimer::run(std::uint8_t step) {
-    stage0 = static_cast<std::uint8_t>(stage0 + step);
-    if (stage0 >= rate) {
+void ApuTimer::run(int step) {
+    int stage = stage0 + step;
+    while (stage >= rate) {
         stage1 ^= 1;
-        stage0 = static_cast<std::uint8_t>(stage0 - rate);
+        stage -= rate;
         clock();
     }
+    stage0 = static_cast<std::uint8_t>(stage);
 }
 
 void ApuTimer::set_enabled(bool on) {
@@ -76,7 +77,7 @@ void Apu::load_state(const Apu& from) {
     samples.clear();
 }
 
-void Apu::tick() {
+void Apu::step_sound() {
     if (!pending_.empty()) {
         size_t n = 0;
         while (n < pending_.size() && pending_[n].at <= cycle) {
@@ -92,7 +93,16 @@ void Apu::tick() {
         samples.push_back(dsp.sample_right());
         dsp.clear_sample();
     }
+}
+
+void Apu::tick() {
+    step_sound();
     for (ApuTimer& t : timer) t.run(2);
+}
+
+void Apu::ticks(int n) {
+    for (int i = 0; i < n; ++i) step_sound();
+    for (ApuTimer& t : timer) t.run(2 * n);
 }
 
 void Apu::post_cpu_write(std::uint64_t at, int port, std::uint8_t value) {

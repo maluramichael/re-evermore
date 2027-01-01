@@ -33,7 +33,8 @@ struct ApuTimer {
     std::uint8_t stage0 = 0, stage1 = 0, prev_stage1 = 0, stage2 = 0, target = 0;
 
     void clock();
-    void run(std::uint8_t step);
+    // step half ticks; a large step passes every edge a run of small ones would.
+    void run(int step);
     void set_enabled(bool on);
     std::uint8_t read_output();
 };
@@ -50,9 +51,8 @@ public:
 
     // One SPC700 tick: accept port writes, run the DSP step, then the timers.
     void tick();
-    void ticks(int n) {
-        for (int i = 0; i < n; ++i) tick();
-    }
+    // n ticks without a bus access between them: nothing reads the timers meanwhile, so they catch up once at the end.
+    void ticks(int n);
 
     // Access $F0-$FF with the same effect as an SPC700 read or write instruction.
     std::uint8_t io_read(std::uint16_t a);
@@ -87,6 +87,8 @@ public:
     std::function<void(std::uint64_t, std::uint8_t, std::uint8_t)> on_dsp_write;
 
 private:
+    void step_sound();
+
     struct Pending {
         std::uint64_t at;
         int port;
