@@ -1,11 +1,11 @@
-"""Spielt die Autopilot-Route mit verschobenem Takt und meldet, was nicht durchläuft.
+"""Plays the autopilot route with shifted ticks and reports what does not get through.
 
     uv run --no-project tools/autopilot_sweep.py [--lang english,german] [--offsets 0-45] [--from 5] [--to 5]
 
---from n (1 = ganzer Lauf): bis vor Abschnitt n wird einmal gespielt, der Stand im Speicher gemerkt und von dort
-je Verschiebung weitergespielt (-autopilot-shift), --to m endet nach Abschnitt m. Die Verschiebungen sind Leerbilder
-am Einstieg. Ausgabe: Zusammenfassung und je roter Verschiebung eine Zeile, die Protokolle liegen unter
-.local/sweep/<tag>/. Exitcode 1, sobald etwas rot ist.
+--from n (1 = whole run): up to before section n it is played once, the state is kept in memory and played on
+from there per offset (-autopilot-shift), --to m ends after section m. The offsets are blank frames
+at the entry. Output: summary and one line per red offset, the logs lie under
+.local/sweep/<tag>/. Exit code 1 as soon as anything is red.
 """
 
 import argparse
@@ -15,7 +15,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
-TIMEOUT = 900  # s je Prozess
+TIMEOUT = 900  # s per process
 
 
 def run(base, lang, chunk, section, last):
@@ -24,7 +24,7 @@ def run(base, lang, chunk, section, last):
     rom = REPO / ".local/roms/Secret of Evermore (Europe).sfc"
     args = [str(REPO / ".local/bin/evermore.exe"), "-rom", str(rom), "-autopilot", str(REPO / "tests/playthrough"),
             "-autopilot-shift", spec, "-godmode", "on", "-lang", lang]
-    # In eine Datei, nicht in eine Pipe: die GUI-Anwendung schreibt ihr Protokoll sonst nicht.
+    # Into a file, not a pipe: the GUI application does not write its log otherwise.
     with open(log, "wb") as out:
         try:
             code = subprocess.run(args, stdout=out, stderr=out, timeout=TIMEOUT, stdin=subprocess.DEVNULL).returncode
@@ -32,7 +32,7 @@ def run(base, lang, chunk, section, last):
             code = 124
     lines = log.read_text(encoding="utf-8", errors="replace").splitlines()
     red = [f"{lang} {line.removeprefix('Autopilot: ')}" for line in lines if " rot: " in line]
-    if code and not red:  # schon vor dem Einstieg gescheitert, Zeitlimit oder Absturz
+    if code and not red:  # failed already before the entry, time limit or crash
         why = next((l for l in lines if "nicht erreicht" in l or "hält an" in l), lines[-1] if lines else "")
         red = [f"{lang} +{n}: Exit {code} {why}" for n in chunk]
     return red
@@ -52,7 +52,7 @@ def main():
     base = REPO / ".local/sweep" / a.tag
     base.mkdir(parents=True, exist_ok=True)
     languages = a.lang.split(",")
-    size = -(-len(offsets) * len(languages) // a.jobs)  # aufgerundet
+    size = -(-len(offsets) * len(languages) // a.jobs)  # rounded up
     jobs = [(base, lang, offsets[i:i + size], a.section, a.to)
             for lang in languages for i in range(0, len(offsets), size)]
     with ThreadPoolExecutor(a.jobs) as pool:

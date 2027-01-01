@@ -1,13 +1,13 @@
 #!/bin/sh
-# Baut re-evermore nativ auf macOS (Apple Silicon oder Intel) mit clang und SDL2 (docs/macos.md).
-#   tools/build-mac.sh [-t [filter]]   baut nach .local/build-mac, Ergebnis in .local/bin-mac; -t läuft danach evermore_test
+# Builds re-evermore natively on macOS (Apple Silicon or Intel) with clang and SDL2 (docs/macos.md).
+#   tools/build-mac.sh [-t [filter]]   builds to .local/build-mac, result in .local/bin-mac; -t then runs evermore_test
 # On Linux tools/build-linux.sh runs this script, which then builds in .local/build-linux and .local/bin-linux
 # (docs/linux.md). BUILD_JOBS: compilers at once, without it all cores.
-# ROM-Ordner für den Test: Umgebungsvariable EVERMORE_ROMS oder "roms" in .local/machine.json (der Ordner mit
-# "Secret of Evermore (Europe).sfc"), sonst .local/roms.
-# anvil (gemeinsamer Code) kommt per FetchContent auf dem Tag aus CMakeLists.txt; ANVIL_DIR=<pfad> nimmt stattdessen einen
-# lokalen Checkout (FETCHCONTENT_SOURCE_DIR_ANVIL).
-# Voraussetzung: brew install cmake sdl2 (cmake 3.20 oder neuer), Linux: docs/linux.md.
+# ROM folder for the test: environment variable EVERMORE_ROMS or "roms" in .local/machine.json (the folder with
+# "Secret of Evermore (Europe).sfc"), else .local/roms.
+# anvil (shared code) comes via FetchContent on the tag from CMakeLists.txt; ANVIL_DIR=<path> takes a
+# local checkout instead (FETCHCONTENT_SOURCE_DIR_ANVIL).
+# Requirement: brew install cmake sdl2 (cmake 3.20 or newer), Linux: docs/linux.md.
 set -eu
 root=$(cd "$(dirname "$0")/.." && pwd)
 if [ "$(uname -s)" = Darwin ]; then system=mac; else system=linux; fi

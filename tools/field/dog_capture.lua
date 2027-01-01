@@ -1,8 +1,8 @@
--- Hundemitschnitt: tools/mesen/movement_capture.lua aus secret-of-evermore-re (Umgebung MOVE_*), dazu nach dem Laden
--- den Gegner DOG_REMOVE (Figurenadresse) aus der Figurenkette $3DDF nehmen, damit der Hund folgt statt zu kämpfen.
--- init_wram.bin zeigt den Stand danach.
---   DOG_BASE    Pfad zu movement_capture.lua
---   DOG_REMOVE  Figurenadresse, dezimal; 0 = nichts
+-- Dog recording: tools/mesen/movement_capture.lua from secret-of-evermore-re (environment MOVE_*), and after loading
+-- take the enemy DOG_REMOVE (figure address) out of the figure chain $3DDF, so that the dog follows instead of fighting.
+-- init_wram.bin shows the state after that.
+--   DOG_BASE    path to movement_capture.lua
+--   DOG_REMOVE  figure address, decimal; 0 = nothing
 dofile(os.getenv("DOG_BASE"))
 
 local WR = emu.memType.snesWorkRam
@@ -16,7 +16,7 @@ local function w16(a, v)
   emu.write(a + 1, (v >> 8) & 0xFF, WR)
 end
 
--- Je Bild dazu die Steuerblöcke $3BC0-$3DDE (blocks.bin), die movement_capture.lua nicht mitschneidet.
+-- Per frame also the control blocks $3BC0-$3DDE (blocks.bin), which movement_capture.lua does not record.
 local blocks = io.open(os.getenv("MOVE_OUT") .. "blocks.bin", "wb")
 emu.addEventCallback(function()
   local t = {}
@@ -25,7 +25,7 @@ emu.addEventCallback(function()
   blocks:flush()
 end, emu.eventType.endFrame)
 
--- Nach dem Callback der Basis registriert, läuft also nach dem Laden des Spielstands.
+-- Registered after the callback of the base, so it runs after loading the savestate.
 emu.addMemoryCallback(function()
   if done or remove == 0 then return end
   done = true
