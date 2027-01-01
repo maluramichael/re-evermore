@@ -90,7 +90,8 @@ EVERMORE_TEST_DATA(field_play_exit_changes_map) {
           "ohne die Zielkarte bleibt Karte 70: " + without.script().error);
 }
 
-// Liste der Befehle, die das Feld ausführt, für tools/restumfang.py (opcodes.txt in out_dir, sonst neben dem Testprogramm).
+// Liste der Befehle, die das Feld ausführt, für tools/restumfang.py (opcodes.txt in out_dir, sonst neben dem
+// Testprogramm).
 EVERMORE_TEST_DATA(field_play_lists_its_opcodes) {
     Start s;
     auto rom = evermore::test::load_europe_rom(rom_dir);
