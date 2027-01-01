@@ -26,6 +26,7 @@
 #include "debug/menu_entries.h"
 #include "evermore_launcher.h"
 #include "game/input.h"
+#include "gfx/hud_position.h"
 #include "options.h"
 #include "platform/os.h"
 #include "platform/settings_file.h"
@@ -269,9 +270,20 @@ EVERMORE_TEST(launcher_keeps_ini_files_of_players) {
     const Options o = rig.engine();
     check(o.error.empty(), "no message of the engine: " + narrow(o.error));
     check(o.skip_intro == false && o.logic_hz == 50 && o.lang == "german" && o.mode == DisplayMode::Borderless &&
-              o.border == BorderMode::Black && !o.integer_scale && o.wide == false && o.hud_edges == false &&
+              o.border == BorderMode::Black && !o.integer_scale && o.wide == false && o.hud_inset == kHudCenter &&
               o.ui_scale == 3 && o.renderer == "gdi" && o.sram == L"C:\\spiele\\stand.srm",
           "every old setting arrives at the engine");
+    check(parse_options({L"-hud", L"edges"}).hud_inset == 0 && parse_options({L"-hud", L"center"}).hud_inset == 100 &&
+              parse_options({L"-hud", L"50"}).hud_inset == 50 && !parse_options({L"-hud", L"15"}).error.empty() &&
+              !parse_options({L"-hud", L"110"}).error.empty(),
+          "-hud keeps the old switches and accepts 10% steps");
+    const Rig edges("[launcher]\r\nhud=0\r\n");
+    check(edges.engine().hud_inset == kHudEdges, "legacy edges in the launcher");
+    const bool background = background_mode();
+    set_background_mode(false);
+    check(start_options({}, rig.dir).hud_inset == kHudCenter, "legacy center at standalone start");
+    check(start_options({}, edges.dir).hud_inset == kHudEdges, "legacy edges at standalone start");
+    set_background_mode(background);
     check(o.menu_key == "F9", "the menu key of the earlier launcher: " + o.menu_key);
     // Nothing changed, yet the renamed setting moves to its name of today.
     std::string after = own;
@@ -362,7 +374,8 @@ EVERMORE_TEST(report_f10_settings_survive_a_standalone_or_launcher_restart) {
     hooks.key_name = game::key_name;
     re::menu::Menu menu(debug::menu_entries(languages), hooks);
     for (const char* id : {"skip_intro", "integer_scale", "widescreen"}) menu.set(id, 0);
-    for (const char* id : {"window", "borders", "hz", "hud_position", "game_language"}) menu.set(id, 1);
+    for (const char* id : {"window", "borders", "hz", "game_language"}) menu.set(id, 1);
+    menu.set("hud_position", 5);
     menu.set("ui_size", 3);
     for (const char* id : {"master_volume", "music_volume", "sfx_volume"}) menu.set(id, 40);
     menu.set("performance_display", 2);
@@ -379,13 +392,13 @@ EVERMORE_TEST(report_f10_settings_survive_a_standalone_or_launcher_restart) {
         check(actual.logic_hz == expected.logic_hz, start + ": logic rate");
         check(actual.skip_intro == expected.skip_intro, start + ": skip intro");
         check(actual.wide == expected.wide, start + ": widescreen");
-        check(actual.hud_edges == expected.hud_edges, start + ": HUD position");
+        check(actual.hud_inset == expected.hud_inset, start + ": HUD position");
         check(actual.ui_scale == expected.ui_scale, start + ": HUD size");
         check(actual.lang == expected.lang, start + ": language");
     };
     const Options saved = parse_options({L"-mode", L"borderless", L"-borders", L"black", L"-integer", L"off", L"-hz",
-                                         L"50", L"-skipintro", L"off", L"-wide", L"off", L"-hud", L"center",
-                                         L"-uiscale", L"3", L"-lang", L"german"});
+                                         L"50", L"-skipintro", L"off", L"-wide", L"off", L"-hud", L"50", L"-uiscale",
+                                         L"3", L"-lang", L"german"});
     const std::vector<std::wstring> cli{L"-mode", L"window", L"-borders",   L"blur", L"-integer", L"on",
                                         L"-hz",   L"60",     L"-skipintro", L"on",   L"-wide",    L"on",
                                         L"-hud",  L"edges",  L"-uiscale",   L"1",    L"-lang",    L"english"};

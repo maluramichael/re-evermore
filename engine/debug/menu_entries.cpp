@@ -4,6 +4,7 @@
 
 #include "core/utf8.h"
 #include "debug/debug_keys.h"
+#include "gfx/hud_position.h"
 #include "platform/settings_file.h"
 #include "re/key_names.h"
 #include "re/menu_standard.h"
@@ -17,7 +18,6 @@ namespace {
 
 // Order of the launcher's choice "hz" (launcher.ini).
 constexpr const char* kRates[] = {"hz_60", "hz_50"};
-constexpr const char* kHudPlaces[] = {"edges", "center"};
 constexpr const char* kSpeedNames[] = {"x1", "x2", "x4", "x8", "x16"};
 // Order of game::Kit.
 constexpr const char* kKits[] = {"kit_carried", "kit_new", "kit_everything"};
@@ -25,8 +25,7 @@ constexpr const char* kKits[] = {"kit_carried", "kit_new", "kit_everything"};
 constexpr const char* kRenderers[] = {"direct3d9", "gdi", "sdl2", "no_renderer"};
 
 // The words of launcher.ini for the choices whose names here are labels too.
-constexpr std::pair<std::string_view, const char*> kLauncherWords[] = {
-    {"hz_60", "0"}, {"hz_50", "1"}, {"edges", "0"}, {"center", "1"}};
+constexpr std::pair<std::string_view, const char*> kLauncherWords[] = {{"hz_60", "0"}, {"hz_50", "1"}};
 constexpr const char* kLauncherIni = "launcher.ini";
 constexpr const char* kLauncherSection = "launcher";
 
@@ -78,8 +77,6 @@ constexpr Label kLabels[] = {
     {"widescreen", "Widescreen"},
     {"wide_spell_targets", "Widescreen spell targeting"},
     {"hud_position", "HUD position"},
-    {"edges", "At the edges"},
-    {"center", "In the middle"},
     {"ui_size", "Interface size"},
     {"performance_display", "Performance display"},
     {"performance_corner", "Display corner"},
@@ -151,7 +148,8 @@ std::vector<re::menu::Entry> menu_entries(const std::vector<const char*>& langua
                               re::settings::kBordersValues},
                              re::settings::kBordersKey),
         shared_with_launcher({"widescreen", kTabPicture, Kind::Toggle, nullptr, nullptr, 1}, "widescreen"),
-        shared_with_launcher({"hud_position", kTabPicture, Kind::Choice, nullptr, nullptr, 0, 0, 1, 1, kHudPlaces},
+        shared_with_launcher({"hud_position", kTabPicture, Kind::Choice, nullptr, nullptr, kHudEdges, kHudEdges,
+                              kHudCenter / kHudPositionStep, 1, kHudPositionLabels},
                              "hud"),
         shared_with_launcher({"ui_size", kTabPicture, Kind::Number, nullptr, nullptr, 1, 1, 4, 1}, "ui_scale"),
     });
@@ -193,6 +191,7 @@ std::string menu_label(std::string_view id) {
 std::string menu_hint(std::string_view id) {
     if (id == "skip_intro" || id == "hz") return "Applies the next time you start the game.";
     if (id == "wide_spell_targets") return "Spells can target active enemies visible in the wider view.";
+    if (id == "hud_position") return "0% at the edges, 100% in the original view.";
     if (id == "cheats") return "Shows Cheats and Developer. Off ends their active switches.";
     if (id == "teleport_kit" || id == "teleport_go") return "Changed equipment stays. Load an older save to undo it.";
     return {};
@@ -210,6 +209,7 @@ re::menu::Store ini_store(const std::wstring& ini) {
     };
     s.write_file = [ini](const char* file, const char* section, const char* key, const std::string& value) {
         std::string word = value;
+        if (std::string_view(key) == "hud") word = hud_position_setting(parse_hud_position(value).value_or(kHudEdges));
         for (const auto& [name, stored] : kLauncherWords)
             if (value == name) word = stored;
         write_setting(std::filesystem::path(ini).parent_path() / file, section, key, word);

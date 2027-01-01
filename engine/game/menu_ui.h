@@ -24,7 +24,7 @@ namespace evermore::game {
 // Anfangswerte der Einstellungen im Menü (die der Start gewählt hat).
 struct MenuStart {
     bool widescreen = false;
-    bool hud_edges = true;
+    int hud_inset = kHudEdges;
     int ui_scale = 1;
     int logic_hz = 60;  // frames per second the performance display measures against
     bool skip_intro = true;
@@ -77,7 +77,8 @@ private:
     std::vector<const char*> language_names_;  // vor menu_: das Menü zeigt darauf
     ui::InternalMenu menu_;
     MenuStart start_;
-    bool wide_ = false, hud_edges_ = true, wide_spell_targets_ = false;
+    bool wide_ = false, wide_spell_targets_ = false;
+    int hud_inset_ = kHudEdges;
     int ui_scale_ = 1;
     Image overlay_;
     Image preview_;  // the map chosen on the tab Cheats

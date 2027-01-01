@@ -30,10 +30,10 @@ struct SessionOptions {
     int logic_hz = 60;           // -hz
     std::filesystem::path sram;  // -sram: Spielstände (.srm), leer = evermore.srm neben der Exe (nur im Fenster)
     std::string keys;            // -keys: Testkanal
-    // Breitbild (#3726): mehr Karte links und rechts im Fenster, das HUD am Rand (sonst in der Mitte).
+    // Widescreen shows more of the map and lets the player position and scale the HUD.
     bool wide = false;
-    bool hud_at_edges = true;
-    int ui_scale = 1;                                  // Maßstab des HUD am Rand, 1 bis 4
+    int hud_inset = kHudEdges;
+    int ui_scale = 1;
     bool integer_scale = true, black_borders = false;  // Anzeige beim Start, für das Menü
     std::string menu_key;           // -menukey: Taste des internen Menüs, leer = die der ini oder F10
     std::string language;           // -lang: Sprache der Dialoge, leer = die der ROM

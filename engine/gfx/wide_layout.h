@@ -4,22 +4,19 @@
 #include <algorithm>
 #include <cstdint>
 
+#include "gfx/hud_position.h"
 #include "gfx/ppu.h"
 
 namespace evermore {
 
-// Wo das HUD (Lebensbalken von Junge und Hund) steht: im Sichtfeld des Originals oder an den Rändern des breiten Bildes
-// (Junge links, Hund rechts). An den Rändern nur, solange kein Textfenster offen ist; dann steht es wie im Original.
 // Breite des Sichtfelds bei 16:9 und 224 Zeilen.
 constexpr int kWide16By9 = 398;
 
-enum class WideHud : std::uint8_t { Center, Edges };
-
 // Was das Fenster vom Breitbild will: Breite in Kartenpixeln (0 oder höchstens 256: das Bild des Originals), Lage des
-// HUD und sein Maßstab (ganzzahlig, nur am Rand; die Oberfläche wächst unabhängig von der Karte).
+// HUD and its integer scale.
 struct WideSpec {
     int width = 0;
-    WideHud hud = WideHud::Center;
+    int hud_inset = kHudCenter;
     int ui_scale = 1;
 };
 

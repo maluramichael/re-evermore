@@ -252,7 +252,7 @@ EVERMORE_TEST_DATA(autopilot_records_a_video) {
     o.god_mode = true;
     o.last_section = 1;
     const std::filesystem::path file = std::filesystem::path(test::exe_dir()) / L"record-test.mp4";
-    const autopilot::Result r = autopilot::record(*data, o, file, {kWide16By9, WideHud::Edges, 1});
+    const autopilot::Result r = autopilot::record(*data, o, file, {kWide16By9, kHudEdges, 1});
     if (r.failure.find("does not start") != std::string::npos) return skip("ffmpeg fehlt im Suchpfad");
     check(r.arrived(), "recording completes: " + r.failure);
     check(std::ifstream(file, std::ios::binary | std::ios::ate).tellg() > 10000, "the video exists");

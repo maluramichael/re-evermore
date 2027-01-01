@@ -125,8 +125,7 @@ int fly(const Options& o, std::vector<std::uint8_t> rom) {
     a.route = o.autopilot.empty() ? autopilot::default_route(program_folder()) : std::filesystem::path(o.autopilot);
     if (a.route.empty()) return report("No route folder next to the program (playthrough)", true), 1;
     const autopilot::ShowcaseOptions watch = showcase_options(o);
-    const WideSpec wide{o.wide.value_or(true) ? kWide16By9 : 0,
-                        o.hud_edges.value_or(true) ? WideHud::Edges : WideHud::Center, o.ui_scale};
+    const WideSpec wide{o.wide.value_or(true) ? kWide16By9 : 0, o.hud_inset.value_or(kHudEdges), o.ui_scale};
     const autopilot::Result r = !o.showcase_record.empty() ? autopilot::record(data, a, o.showcase_record, wide)
                                 : o.showcase               ? autopilot::showcase(data, a, watch)
                                                            : autopilot::play(data, a);
@@ -159,7 +158,7 @@ game::SessionOptions session_options(const Options& o, std::vector<std::uint8_t>
     // Breitbild: nur im Fenster ohne Aufnahme, nicht im Hintergrundmodus (Tests, Galerie, Orakel-Vergleiche).
     // Aufnahmen und Hintergrundläufe bleiben im Bild des Originals, außer -wide on steht ausdrücklich da.
     s.wide = o.wide.value_or(!capture && !background_mode());
-    s.hud_at_edges = o.hud_edges.value_or(true);
+    s.hud_inset = o.hud_inset.value_or(kHudEdges);
     s.ui_scale = o.ui_scale;
     s.integer_scale = o.integer_scale;
     s.black_borders = o.border == BorderMode::Black;

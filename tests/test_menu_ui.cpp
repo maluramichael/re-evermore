@@ -173,9 +173,11 @@ EVERMORE_TEST_DATA(menu_ui_tabs_and_settings_work_from_the_keyboard) {
     check(r.menu->wide_spec().width > kSnesWidth, "Breitbild an (Vorgabe aus dem Start)");
     r.tap(VK_RETURN);
     check(r.menu->wide_spec().width == 0, "Enter auf Widescreen schaltet es aus");
+    r.tap(VK_RETURN);
     r.tap(VK_DOWN);
     r.tap(VK_RIGHT);
-    check(r.menu->wide_spec().hud == WideHud::Center, "Rechts auf HUD position: in der Mitte");
+    check(r.menu->wide_spec().width > kSnesWidth && r.menu->wide_spec().hud_inset == 10,
+          "Right moves the HUD inward by 10% while widescreen is active");
     r.tap(VK_DOWN);
     r.tap(VK_RIGHT);
     check(r.menu->wide_spec().ui_scale == 2, "Rechts auf Interface size: 2");

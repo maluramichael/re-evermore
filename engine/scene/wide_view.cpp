@@ -1,11 +1,10 @@
 #include "scene/wide_view.h"
 
 #include <algorithm>
-#include <optional>
-#include <utility>
 #include <vector>
 
 #include "gfx/ppu_render.h"
+#include "scene/wide_hud.h"
 #include "sprite/actor_snes.h"
 #include "sprite/sprite_snes.h"
 
@@ -17,14 +16,6 @@ constexpr std::uint8_t kBg3Layer = 0x04, kObjLayer = 0x10;
 // which caused actors near the edge to disappear.
 constexpr int kSpriteMargin = 96;
 constexpr int kLoadPasses = 6;  // Without a load budget, this many passes load all blocks into their slots in VRAM
-// Two columns belong to the same box if fewer than this many blank pixels separate them.
-constexpr int kHudGap = 12;
-// A span wider than a health box (a little over 90 pixels) is a text window.
-constexpr int kMaxHudBoxWidth = 130;
-// HUD inset from the window edges matches the original (boy from pixel 9, dog through 9 pixels before the right
-// edge).
-constexpr int kHudMargin = 9;
-
 void hide_layers(PpuState& s, std::uint8_t layers) {
     s.regs.tm = static_cast<std::uint8_t>(s.regs.tm & ~layers);
     s.regs.ts = static_cast<std::uint8_t>(s.regs.ts & ~layers);
@@ -71,73 +62,6 @@ void put_sprites(const WideActors& a, int shift, PpuState& s, const std::vector<
     sprites.write(s);
 }
 
-// Render both sources for moving the HUD to the edges with the same actors in fresh slots. One includes the HUD,
-// and one omits BG3 and portraits. Only the HUD differs. Comparing against the original's frame also moved actor
-// pixels whose positions differed (#3980).
-struct HudImages {
-    const Image& full;
-    const Image& plain;
-};
-
-// Column spans [first, last] for the boxes: columns with HUD pixels, separated by gaps of at least kHudGap.
-std::vector<std::pair<int, int>> hud_boxes(const HudImages& im) {
-    std::vector<std::pair<int, int>> boxes;
-    for (int x = 0; x < im.full.width; ++x) {
-        bool used = false;
-        for (int y = kHudTopRow; y < im.full.height && !used; ++y) used = im.full.at(x, y) != im.plain.at(x, y);
-        if (!used) continue;
-        if (!boxes.empty() && x - boxes.back().second <= kHudGap)
-            boxes.back().second = x;
-        else
-            boxes.emplace_back(x, x);
-    }
-    return boxes;
-}
-
-// A text window extending into the HUD rows joins the two boxes into one span. The HUD stays centered because it
-// cannot be separated from the window. A text window above the HUD leaves those upper rows intact.
-bool text_window_in_hud(const std::vector<std::pair<int, int>>& boxes) {
-    return std::any_of(boxes.begin(), boxes.end(),
-                       [](const auto& b) { return b.second - b.first + 1 > kMaxHudBoxWidth; });
-}
-
-// Box placement and the visible map interval.
-struct HudPlace {
-    int x0, top, scale, left, right;
-};
-
-// Move box [first, last] into position.
-void paste_hud_box(const HudImages& im, std::pair<int, int> box, const HudPlace& at, Image& out) {
-    for (int y = kHudTopRow; y < im.full.height; ++y)
-        for (int x = box.first; x <= box.second; ++x) {
-            if (im.full.at(x, y) == im.plain.at(x, y)) continue;
-            for (int ky = 0; ky < at.scale; ++ky)
-                for (int kx = 0; kx < at.scale; ++kx) {
-                    const int ox = at.x0 + (x - box.first) * at.scale + kx;
-                    const int oy = at.top + (y - kHudTopRow) * at.scale + ky;
-                    if (ox >= at.left && ox < at.right && oy >= 0) out.at(ox, oy) = im.full.at(x, y);
-                }
-        }
-}
-
-// Move each HUD box to the edge on its side of center. Use the frame without HUD for the bottom 32 rows of the
-// center. Return false if a text window overlaps the HUD.
-bool move_hud_to_edges(const HudImages& im, const WideLayout& layout, int scale, Image& out) {
-    const std::vector<std::pair<int, int>> boxes = hud_boxes(im);
-    if (text_window_in_hud(boxes)) return false;
-    for (int y = kHudTopRow; y < im.full.height; ++y)
-        for (int x = 0; x < im.full.width; ++x)
-            if (im.full.at(x, y) != im.plain.at(x, y)) out.at(layout.center_x() + x, y) = im.plain.at(x, y);
-    const int bottom = out.height - (im.full.height - kHudTopRow) * scale;
-    const int left_edge = layout.left_border, right_edge = out.width - layout.right_border;
-    for (const auto& box : boxes) {
-        const bool left = box.first + box.second < kSnesWidth;
-        const int x0 = left ? left_edge + kHudMargin : right_edge - kHudMargin - (box.second - box.first + 1) * scale;
-        paste_hud_box(im, box, {x0, bottom, scale, left_edge, right_edge}, out);
-    }
-    return true;
-}
-
 }  // namespace
 
 // Render the center without HUD: turn off BG3 (which holds the HUD) and draw actors from their own slots without
@@ -172,15 +96,13 @@ void put_strips(const WideRequest& r, Image& out) {
     });
 }
 
-// Frame with HUD at the edges, or nullopt while a text window is open.
-std::optional<Image> with_hud_at_edges(const WideRequest& r, const Image& wide) {
+// Render both layers with fresh sprite slots so actor differences cannot be mistaken for HUD pixels (#3980).
+void position_hud(const WideRequest& r, Image& wide) {
     const Image plain = center_without_hud(r.center, *r.actors, r.hidden_layers);
     PpuState s = r.center;
     put_sprites(*r.actors, 0, s, r.actors->hud);
     const Image full = render(s, r.hidden_layers);
-    Image edged = wide;
-    if (!move_hud_to_edges({full, plain}, r.layout, std::max(1, r.ui_scale), edged)) return std::nullopt;
-    return edged;
+    move_wide_hud({full, plain, r.layout.center_x()}, r.hud_inset, r.ui_scale, wide);
 }
 
 }  // namespace
@@ -199,8 +121,7 @@ Image render_wide(const WideRequest& r) {
     const Image original = render(r.center, r.hidden_layers);
     put_strip(original, 0, r.layout, out);
     put_strips(r, out);
-    if (r.hud == WideHud::Edges && r.actors)
-        if (std::optional<Image> edged = with_hud_at_edges(r, out)) return std::move(*edged);
+    if (r.actors && (r.hud_inset != kHudCenter || r.ui_scale > 1)) position_hud(r, out);
     return out;
 }
 

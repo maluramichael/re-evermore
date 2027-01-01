@@ -195,7 +195,7 @@ EVERMORE_TEST(app_options_showcase_limits) {
 EVERMORE_TEST(app_options_engine_switch_values) {
     check(!parse_options({L"-lang", L"latin"}).error.empty(), "-lang accepts only listed languages");
     check(!parse_options({L"-menukey", L""}).error.empty() && parse_options({}).menu_key.empty(), "empty -menukey");
-    check(!parse_options({}).wide && !parse_options({}).hud_edges && !parse_options({L"-wide", L"1"}).error.empty() &&
+    check(!parse_options({}).wide && !parse_options({}).hud_inset && !parse_options({L"-wide", L"1"}).error.empty() &&
               !parse_options({L"-hud", L"left"}).error.empty(),
           "-wide and -hud accept only listed values");
     check(parse_options({L"-uiscale", L"3"}).ui_scale == 3 && parse_options({}).ui_scale == 1 &&

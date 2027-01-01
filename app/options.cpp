@@ -10,6 +10,7 @@
 #include "core/strings.h"
 #include "core/utf8.h"
 #include "debug/debug_keys.h"
+#include "gfx/hud_position.h"
 #include "platform/settings_file.h"
 #include "re/settings_keys.h"
 
@@ -62,7 +63,7 @@ const char* usage_text() {
            "-keys <frame>:<key>[:<frames>],...  or  -keys @<file>\n"
            "-sram <file.srm>  -hz 50|60  -skipintro on|off  -godmode on|off  -cheats on|off  -menukey <key>  "
            "-lang english|german|french|spanish  -wide on|off  -hud "
-           "edges|center  -uiscale 1..4\n"
+           "edges|center|0..100 (steps of 10)  -uiscale 1..4\n"
            "-mastervolume <0..100>  -musicvolume <0..100>  -sfxvolume <0..100>\n"
            "-autopilot <route folder>  (headless run from power-on, pictures with -shot <file.bmp>)\n"
            "-autopilot-shift <section>:<first>-<last>[:<last section>]  (rerun from that section with extra idle "
@@ -257,10 +258,8 @@ bool parse_game(const std::wstring& a, const std::wstring& v, Options& o) {
     } else if (a == L"-keys") {
         parse_keys(v, o);
     } else if (a == L"-hud") {
-        if (v == L"edges" || v == L"center")
-            o.hud_edges = v == L"edges";
-        else
-            o.error = L"-hud expects edges or center";
+        o.hud_inset = parse_hud_position(narrow(v));
+        if (!o.hud_inset) o.error = L"-hud expects edges, center or 0 to 100 in steps of 10";
     } else if (a == L"-uiscale") {
         if (v.size() == 1 && v[0] >= L'1' && v[0] <= L'4')
             o.ui_scale = v[0] - L'0';
@@ -406,7 +405,7 @@ Options stored_options(const std::filesystem::path& program_dir) {
     o.skip_intro = re::settings::parse_switch(value(re::settings::kSkipIntroKey).value_or(""));
     o.wide = re::settings::parse_switch(value("widescreen").value_or(""));
     if (value("hz") == "1") o.logic_hz = 50;
-    if (const auto hud = value("hud"); hud == "0" || hud == "1") o.hud_edges = hud == "0";
+    if (const auto hud = value("hud")) o.hud_inset = *hud == "1" ? kHudCenter : parse_hud_position(*hud);
     if (const auto scale = value("ui_scale")) {
         parse_game(L"-uiscale", widen(*scale), o);
         o.error.clear();  // A damaged saved value leaves the default in place.

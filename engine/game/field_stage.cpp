@@ -264,7 +264,8 @@ std::optional<Image> FieldStage::wide_picture(const WideSpec& spec, std::uint8_t
     actors.view = FieldActors::view(mem);
     actors.view.bg1_x = f.layer_x[0];
     actors.view.bg1_y = f.layer_y[0];
-    return render_wide({play_->ppu(), play_->field_snes(), f, layout, hidden_layers, &actors, spec.hud, spec.ui_scale});
+    return render_wide(
+        {play_->ppu(), play_->field_snes(), f, layout, hidden_layers, &actors, spec.hud_inset, spec.ui_scale});
 }
 
 evermore::span<const std::uint8_t> FieldStage::wram() const {

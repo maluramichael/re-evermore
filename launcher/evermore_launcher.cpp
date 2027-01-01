@@ -5,6 +5,7 @@
 #include "core/utf8.h"
 #include "debug/debug_keys.h"
 #include "game/input.h"
+#include "gfx/hud_position.h"
 #include "re/file.h"
 #include "re/key_names.h"
 #include "re/launcher/performance.h"
@@ -95,14 +96,20 @@ void add_picture_page(Model& model) {
     add_borders(model, "own", "launcher").as_switch("-borders");
     flag(add_integer_scale(model, "own", "launcher", kSharpByDefault).formerly("launcher", "integer"), "-integer");
     flag(model, {"picture", "-wide", "Widescreen", "widescreen"}, "1").with_help("Shows more of the map at the sides.");
+    std::vector<Choice> hud_positions;
+    for (int percent = kHudEdges; percent <= kHudCenter; percent += kHudPositionStep) {
+        hud_positions.push_back(
+            {hud_position_setting(percent), kHudPositionLabels[percent / kHudPositionStep], std::to_string(percent)});
+    }
     setting(model, Kind::Choice, {"picture", "-hud", "HUD position", "hud"})
-        .with_choices({{"0", "At the window edges", "edges"}, {"1", "In the middle", "center"}})
+        .with_choices(std::move(hud_positions))
         .with_default("0")
+        .with_help("0% at the edges, 100% in the original view.")
         .in_group("HUD");
     setting(model, Kind::Choice, {"picture", "-uiscale", "HUD size", "ui_scale"})
         .with_choices({{"1", "1x"}, {"2", "2x"}, {"3", "3x"}, {"4", "4x"}})
         .with_default("1")
-        .with_help("At the window edges only.")
+        .with_help("In widescreen. Limited by the room available for both bars.")
         .in_group("HUD");
     // evermore.ini [display], the keys the menu of the game writes.
     add_performance_display(model, "picture", "game", "display");

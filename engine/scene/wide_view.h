@@ -16,16 +16,13 @@
 
 namespace evermore {
 
-// First HUD row in the original frame (two boxes at the bottom, 32 rows).
-constexpr int kHudTopRow = 192;
-
 // Frame actors for the side strips in their original state.
 struct WideActors {
     evermore::span<const std::uint8_t> rom;
     std::vector<Actor> list;
     std::vector<ShotSprite> shots;
-    std::vector<Actor> parked;    // Waiting actors (parked_actors), used only outside the center
-    std::vector<SpriteDraw> hud;  // HUD portraits (FieldActors::hud_figures), only to move the HUD to the edges
+    std::vector<Actor> parked;                 // Waiting actors (parked_actors), used only outside the center
+    std::vector<SpriteDraw> hud;               // HUD portraits (FieldActors::hud_figures), for repositioning the HUD
     evermore::span<const SpriteDraw> effects;  // Camera-relative overlays, drawn in the side strips
     ActorView view;                            // Frame camera, adjusted by the strip offset for each strip
 };
@@ -42,7 +39,7 @@ struct WideRequest {
     WideLayout layout;
     std::uint8_t hidden_layers = 0;
     const WideActors* actors = nullptr;
-    WideHud hud = WideHud::Center;
+    int hud_inset = kHudCenter;
     int ui_scale = 1;
 };
 

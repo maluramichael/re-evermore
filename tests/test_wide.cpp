@@ -19,6 +19,7 @@
 #include "scene/actors.h"
 #include "scene/field.h"
 #include "scene/field_snes.h"
+#include "scene/wide_hud.h"
 #include "scene/wide_view.h"
 #include "support.h"
 #include "world/room.h"
@@ -110,6 +111,52 @@ std::filesystem::path snescall_root(const std::string& rom_dir) {
 }
 
 }  // namespace
+
+EVERMORE_TEST(wide_hud_positions_both_bars_at_every_supported_size) {
+    constexpr std::uint32_t kBoy = 0xff0000ff, kDog = 0xff00ff00, kText = 0xffeeeeee;
+    constexpr int kBoxWidth = 88, kLeftMargin = 9;
+    const Image plain(kSnesWidth, kSnesHeight);
+    Image full = plain;
+    for (int x = kLeftMargin; x < kLeftMargin + kBoxWidth; ++x) {
+        full.at(x, kSnesHeight - 1) = kBoy;
+        full.at(kSnesWidth - 1 - x, kSnesHeight - 1) = kDog;
+    }
+    for (const int width : {kWide16By9, 796}) {
+        const int center = (width - kSnesWidth) / 2;
+        for (const int size : {1, 4}) {
+            const int bar_width = size == 1 ? kBoxWidth : width == kWide16By9 ? 178 : 352;
+            const int travel = std::min(center, width / 2 - kLeftMargin - bar_width);
+            for (const int inset : {kHudEdges, 50, kHudCenter}) {
+                Image wide(width, kSnesHeight);
+                for (int x = 0; x < kSnesWidth; ++x) wide.at(center + x, kSnesHeight - 1) = full.at(x, kSnesHeight - 1);
+                move_wide_hud({full, plain, center}, inset, size, wide);
+
+                const int start = kLeftMargin + (travel * inset + 50) / 100;
+                bool matches = true;
+                for (int x = 0; x < wide.width; ++x) {
+                    const int reflected = width - 1 - x;
+                    std::uint32_t expected = plain.at(0, 0);
+                    if (x >= start && x < start + bar_width) expected = kBoy;
+                    if (reflected >= start && reflected < start + bar_width) expected = kDog;
+                    matches &= wide.at(x, kSnesHeight - 1) == expected;
+                }
+                check(matches && start + bar_width <= width / 2,
+                      "HUD bounds and position at width " + std::to_string(width) + ", size " + std::to_string(size) +
+                          ", inset " + std::to_string(inset));
+            }
+        }
+    }
+
+    Image overlapped = full;
+    Image wide(kWide16By9, kSnesHeight);
+    for (int x = 32; x < 224; ++x) {
+        overlapped.at(x, kHudTopRow) = kText;
+        wide.at(71 + x, kHudTopRow) = kText;
+    }
+    const Image original = wide;
+    move_wide_hud({overlapped, plain, 71}, 50, 4, wide);
+    check(wide.pixels == original.pixels, "a text window crossing the HUD rows leaves the frame intact");
+}
 
 EVERMORE_TEST(wide_layout_keeps_the_view_in_the_middle_and_clamps_at_the_map_edge) {
     // 16:9 bei Höhe 224: 398 Pixel breit, 71 Pixel je Seite.
@@ -283,8 +330,8 @@ static bool figure_at_bottom_stays(const game::FieldStage& stage) {
     };
     put(e + kX, peek_u16(mem, kCamX) + 2);
     put(e + kY, peek_u16(mem, kCamY) + 218);
-    const std::optional<Image> mid = stage.wide_picture({kWant, WideHud::Center, 1}, kBackgrounds);
-    const std::optional<Image> side = stage.wide_picture({kWant, WideHud::Edges, 1}, kBackgrounds);
+    const std::optional<Image> mid = stage.wide_picture({kWant, kHudCenter, 1}, kBackgrounds);
+    const std::optional<Image> side = stage.wide_picture({kWant, kHudEdges, 1}, kBackgrounds);
     put(e + kX, old_x);
     put(e + kY, old_y);
     return mid && side && only_hud_moved(field_layout(stage), *mid, *side, kBoyAlone) &&
@@ -333,8 +380,8 @@ EVERMORE_TEST_DATA(e2e_wide_pictures_at_slice_checkpoints) {
     for (const evermore::test::Checkpoint& c : d.cps) {
         int target = 0;
         if (!run_to_checkpoint(run, d, c, target)) return check(false, c.name + ": erreicht");
-        const std::optional<Image> mid = run.scene().wide_picture({kWant, WideHud::Center, 1}, 0);
-        const std::optional<Image> side = run.scene().wide_picture({kWant, WideHud::Edges, 1}, 0);
+        const std::optional<Image> mid = run.scene().wide_picture({kWant, kHudCenter, 1}, 0);
+        const std::optional<Image> side = run.scene().wide_picture({kWant, kHudEdges, 1}, 0);
         if (mid && side && c.number != 104)
             check(only_hud_moved(field_layout(run.scene()), *mid, *side, c.number < 100),
                   c.name + ": nur das HUD wandert an den Rand");
@@ -342,9 +389,9 @@ EVERMORE_TEST_DATA(e2e_wide_pictures_at_slice_checkpoints) {
             c.number != 108 && c.number != 123)
             continue;
         const std::string stem = (out_dir / (std::to_string(c.number) + "-" + c.name)).string();
-        const std::optional<Image> centered = run.scene().wide_picture({kWant, WideHud::Center, 1}, 0);
-        const std::optional<Image> edged = run.scene().wide_picture({kWant, WideHud::Edges, 1}, 0);
-        const std::optional<Image> big = run.scene().wide_picture({kWant, WideHud::Edges, 2}, 0);
+        const std::optional<Image> centered = run.scene().wide_picture({kWant, kHudCenter, 1}, 0);
+        const std::optional<Image> edged = run.scene().wide_picture({kWant, kHudEdges, 1}, 0);
+        const std::optional<Image> big = run.scene().wide_picture({kWant, kHudEdges, 2}, 0);
         check(centered.has_value() && edged.has_value() && big.has_value(), c.name + ": Breitbild möglich");
         if (!centered || !edged || !big) continue;
         if (c.number == 104) check(flight_widens_seamlessly(run.scene().ppu(), *centered), "104: Flug breit ohne Naht");

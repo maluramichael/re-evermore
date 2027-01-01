@@ -80,7 +80,7 @@ GameSetup game_setup(const SessionOptions& o, const GameData& data, GameAudio& a
 MenuStart menu_start(const SessionOptions& o) {
     MenuStart start;
     start.widescreen = o.wide;
-    start.hud_edges = o.hud_at_edges;
+    start.hud_inset = o.hud_inset;
     start.ui_scale = o.ui_scale;
     start.logic_hz = o.logic_hz;
     start.skip_intro = o.skip_intro;
@@ -225,8 +225,7 @@ bool Session::jump(const std::optional<LoadSource>& load, int goto_frame, std::s
 }
 
 WideSpec Session::shot_spec() const {
-    return {menu_start_.widescreen ? kWide16By9 : 0, menu_start_.hud_edges ? WideHud::Edges : WideHud::Center,
-            menu_start_.ui_scale};
+    return {menu_start_.widescreen ? kWide16By9 : 0, menu_start_.hud_inset, menu_start_.ui_scale};
 }
 
 bool Session::shoot(evermore::span<const int> frames, const std::function<bool(int frame, const Image&)>& save) {

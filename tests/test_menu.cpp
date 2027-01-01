@@ -106,12 +106,12 @@ EVERMORE_TEST(menu_rows_of_the_launcher_go_to_launcher_ini) {
     for (const char* id : {"skip_intro", "integer_scale", "widescreen"}) menu.set(id, 0);
     menu.set("borders", 1);
     menu.set("hz", 1);
-    menu.set("hud_position", 1);
+    menu.set("hud_position", 5);
     menu.set("ui_size", 3);
     menu.save(debug::ini_store(engine.wstring()));
     const std::pair<const char*, const char*> want[] = {
         {"skip_intro", "0"}, {"integer_scale", "0"}, {"widescreen", "0"}, {"borders", "black"},
-        {"hz", "1"},         {"hud", "1"},           {"ui_scale", "3"}};
+        {"hz", "1"},         {"hud", "50"},          {"ui_scale", "3"}};
     for (const auto& [key, value] : want)
         check(read_setting(own.wstring(), "launcher", key) == value,
               std::string(key) + ": " + read_setting(own.wstring(), "launcher", key));
