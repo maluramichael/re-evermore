@@ -8,7 +8,7 @@
 namespace evermore::combat {
 namespace {
 
-// Stufentabelle und die zweite, die ein Bit in $2261-$2263 wählt.
+// Level table and the second one, chosen by a bit in $2261-$2263.
 struct LevelTable {
     std::uint32_t base, other;
 };
@@ -23,14 +23,14 @@ constexpr Tables kDogTables = {{0x8C98AA, 0x8C98B4}, {0x8C9A66, 0x8C9A70}, {0x8C
                                {0x8C9B44, 0x8C9B4E}, {0x8C9454, 0x8C945E}, {0x8C9376, 0x8C9380}};
 
 constexpr std::uint16_t kMaxHitPoints = 999, kMaxChance = 99;
-// Bits, die die zweite Tabelle wählen: in $2261 (maximale HP), $2262 (Verteidigung, Treffsicherheit) und $2263
-// (Angriff, Ausweichen, magische Verteidigung).
+// Bits that choose the second table: in $2261 (maximum HP), $2262 (defence, accuracy) and $2263
+// (attack, evasion, magic defence).
 constexpr std::uint16_t kOtherMaxHp = 0x0040, kOtherDefense = 0x0080, kOtherHit = 0x0001;
 constexpr std::uint16_t kOtherAttack = 0x0001, kOtherEvade = 0x0002, kOtherMagic = 0x0004;
 constexpr std::uint16_t kButtBonus = 0x12, kArmorBoost = 0x0020;
 constexpr std::uint16_t kStrongCollar = 0x000C, kCollarAttack = 0x0050, kCollarDefense = 0x00FA;
 
-// $8F8455-$8F84A1: die Waffe des Jungen. Mit der Bazooka zählt die Munition, der Angriff geht in den Kolbenschlag.
+// $8F8455-$8F84A1: the weapon of the boy. With the bazooka the ammunition counts, the attack goes into the butt stroke.
 void add_weapon(const PartyGear& gear, const CombatRom& rom, PartyValues& v) {
     if (gear.weapon == 0) return;
     if (gear.weapon == kBazooka) {
@@ -40,7 +40,7 @@ void add_weapon(const PartyGear& gear, const CombatRom& rom, PartyValues& v) {
     }
     const std::uint16_t power = rom.word(kItemData + rom.word(kWeaponRecords + gear.weapon));
     v.attack = wrap16(v.attack + power);
-    // Waffenart 0 zählt noch ein Viertel dazu.
+    // Weapon kind 0 adds another quarter.
     if (rom.word(kWeaponClasses + gear.weapon) == 0) v.attack = wrap16(v.attack + (power >> 2));
 }
 

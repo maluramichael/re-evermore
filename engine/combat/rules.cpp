@@ -6,25 +6,25 @@ namespace evermore::combat {
 namespace {
 
 constexpr std::uint16_t kWeaponBazooka = 0x1A;    // $0ABA
-constexpr std::uint16_t kMoneyMessage = 500;      // $8F868D: ab so viel Geld kommt eine Meldung
-constexpr std::uint16_t kMessageRingLast = 0x18;  // $8CC8EB: letzter Platz des Meldungsrings
+constexpr std::uint16_t kMoneyMessage = 500;      // $8F868D: from this much money on there is a message
+constexpr std::uint16_t kMessageRingLast = 0x18;  // $8CC8EB: last place of the message ring
 
-// $80AD61: oberes Wort von n * Zufallswort, also eine Zahl in 0 bis n - 1.
+// $80AD61: upper word of n * random word, so a number in 0 to n - 1.
 std::uint16_t scaled(std::uint16_t n, std::uint16_t value) {
     return static_cast<std::uint16_t>((static_cast<std::uint32_t>(n) * value) >> 16);
 }
 
-// $8FC00B-$8FC010: Stärke minus Verteidigung / 4, noch ohne die Untergrenze.
+// $8FC00B-$8FC010: strength minus defence / 4, still without the lower limit.
 std::uint16_t unclamped_base(std::uint16_t power, std::uint16_t defense) {
     return wrap16(power - (defense >> 2));
 }
 
-// $8FB5FB: Betrag wie der Code (v oder ~(v - 1)).
+// $8FB5FB: amount as the code does it (v or ~(v - 1)).
 std::uint16_t magnitude(std::uint16_t v) {
     return negative16(v) ? wrap16(-static_cast<int>(v)) : v;
 }
 
-// Mitte des Kastens gegen die Lage der Figur: getroffen, wenn 2 * (Abstand - Radius) < Ausdehnung (N-Flag).
+// Centre of the box against the position of the figure: hit if 2 * (distance - radius) < extent (N flag).
 bool within(std::uint16_t position, std::uint16_t center, std::uint16_t radius, std::uint16_t extent) {
     const std::uint16_t gap = wrap16(magnitude(wrap16(position - center)) - radius);
     return cmp_negative(wrap16(gap << 1), extent);
@@ -33,7 +33,7 @@ bool within(std::uint16_t position, std::uint16_t center, std::uint16_t radius, 
 }  // namespace
 
 AttackChoice choose_attack(const FighterStats& attacker, std::uint16_t charge) {
-    // $9082E0-$908317: Vergleiche ohne Vorzeichen (BCC).
+    // $9082E0-$908317: unsigned comparisons (BCC).
     if (charge < 0x400) return {attacker.attacks[0], false};
     if (charge < 0x800) return {attacker.attacks[1], false};
     if (charge < 0xC00) return {attacker.attacks[2], true};
@@ -53,15 +53,15 @@ LoadedAttack load_ammo(std::uint16_t action, std::uint8_t ammo) {
 std::optional<AttackKind> attack_kind(std::uint16_t kind) {
     switch (kind) {
         case 0x00:
-            return AttackKind{false, false, false};  // Hieb eines Monsters
+            return AttackKind{false, false, false};  // blow of a monster
         case 0x02:
-            return AttackKind{true, true, true};  // Geschoss
+            return AttackKind{true, true, true};  // projectile
         case 0x04:
-            return AttackKind{true, false, true};  // durchschlagendes Geschoss
-        case 0x08:                                 // Hieb des Jungen
-        case 0x0A:                                 // Hieb des Hundes
+            return AttackKind{true, false, true};  // piercing projectile
+        case 0x08:                                 // blow of the boy
+        case 0x0A:                                 // blow of the dog
             return AttackKind{false, false, true};
-        case 0x0E:  // Stich eines Fliegers
+        case 0x0E:  // sting of a flyer
             return AttackKind{false, false, false, true};
         default:
             return std::nullopt;
@@ -88,14 +88,14 @@ Evasion evasion(std::uint16_t speed, std::uint16_t hp, const FighterStats& targe
 }
 
 bool strikes(const StrikeSide& attacker, const StrikeArea& area, const StrikeTarget& t) {
-    // $8FB5AD-$8FB5C2: Seite = Bit 2 des Angreifers, umgedreht; Monster treffen nichts, was ein Skript hält.
+    // $8FB5AD-$8FB5C2: side = bit 2 of the attacker, inverted; monsters hit nothing that a script holds.
     const std::uint16_t side = (attacker.state ^ 0x0004) & 0x0004;
     const std::uint16_t excluded = attacker.monster ? 0x5026 : 0x5006;
     if (((t.state ^ side) & excluded) != 0 || t.hp == 0 || (t.speed & 0x0020) != 0) return false;
     if (t.attacker_waits || (t.flags14 & 0x070D) != 0) return false;
     if (!within(wrap16(t.y + 16 + t.dy), area.y, t.radius, area.height)) return false;
     if (!within(wrap16(t.x + t.dx), area.x, t.radius, area.width)) return false;
-    // $8FB5A5, $8FB625: Höhe des Ziels plus ($280 - Höhe des Angriffs), ohne Vorzeichen unter $460.
+    // $8FB5A5, $8FB625: height of the target plus ($280 - height of the attack), unsigned below $460.
     if (wrap16(t.z + wrap16(0x280 - area.z)) >= 0x460) return false;
     return (area.level & 0x40) != 0 || (t.level & 0x40) != 0 || t.level == area.level;
 }
@@ -103,7 +103,7 @@ bool strikes(const StrikeSide& attacker, const StrikeArea& area, const StrikeTar
 WoundResult suffer(const Wound& w) {
     if (w.hp == 0) return {0, 0, static_cast<std::uint16_t>(w.flags & 0xFB87)};
     WoundResult r{w.hp, w.damage, w.flags};
-    if ((w.flags & kHitDelay) != 0) {  // $8FC1A0: im ersten Durchlauf fällt nur der Verzug
+    if ((w.flags & kHitDelay) != 0) {  // $8FC1A0: in the first pass only the delay falls
         r.flags = static_cast<std::uint16_t>(w.flags & ~kHitDelay);
         return r;
     }
@@ -115,7 +115,7 @@ WoundResult suffer(const Wound& w) {
     r.damage = 0;
     r.applied = true;
     r.number = (w.flags & kHitNumber) != 0;
-    // $8FC206-$8FC222: wer fällt, reagiert immer; sonst nur ohne laufende Reaktion und mit Bit 5.
+    // $8FC206-$8FC222: whoever falls always reacts; otherwise only without a running reaction and with bit 5.
     const bool busy = reacting && (w.state & 0x0040) != 0;
     r.react = r.hp == 0 || (!busy && (w.flags & kHitReaction) != 0);
     return r;
@@ -155,20 +155,20 @@ std::uint16_t damage_base(std::uint16_t power, std::uint16_t defense) {
 }
 
 std::uint16_t roll_damage(std::uint16_t power, std::uint16_t defense, RandomSource& random) {
-    // Der Übertrag stammt aus CMP #1 ($8FC013) vor der Untergrenze: er fehlt nur, wenn Stärke und Verteidigung / 4
-    // gleich sind.
+    // The carry comes from CMP #1 ($8FC013) before the lower limit: it is missing only if strength and defence / 4
+    // are equal.
     const bool carry = unclamped_base(power, defense) != 0;
     const std::uint16_t base = damage_base(power, defense);
     const std::uint16_t r = scaled(wrap16(base + 1), random.draw(carry));
-    // $8FC026-$8FC02D: (r + Basis) * 2 + Basis, dann / 4. Das ADC nach dem ASL nimmt dessen Übertrag mit.
+    // $8FC026-$8FC02D: (r + base) * 2 + base, then / 4. The ADC after the ASL takes its carry along.
     const std::uint16_t sum = wrap16(r + base);
     return wrap16(wrap16(sum << 1) + base + (negative16(sum) ? 1 : 0)) >> 2;
 }
 
 DamageEntry enter_damage(std::uint16_t damage, std::uint16_t state, std::uint16_t flags14, std::uint16_t flags) {
     if ((state & 0x4000) != 0 || (flags14 & 0x010D) != 0) return {};
-    if ((flags14 & 0x0002) != 0) return {0, 0x0080};  // geblockt
-    if ((flags & 0x2000) != 0) damage >>= 1;          // halbiert
+    if ((flags14 & 0x0002) != 0) return {0, 0x0080};  // blocked
+    if ((flags & 0x2000) != 0) damage >>= 1;          // halved
     if (damage > kMaxDamage) damage = kMaxDamage;
     return {damage, 0x0438};
 }
@@ -179,8 +179,8 @@ DamageEntry enter_sting(std::uint16_t damage, std::uint16_t state, std::uint16_t
 }
 
 bool roll_loot(const FighterStats& monster, std::uint16_t message_ring, RandomSource& random) {
-    // Der Übertrag stammt aus der Geldroutine davor. Kurzer Weg: der von CMP #500 ($8F868D, Sprung mit BMI). Mit
-    // Meldung: $8CC8E4 lässt ihn nur gesetzt, wenn der Ringzeiger auf dem letzten Platz stand.
+    // The carry comes from the money routine before. Short path: that of CMP #500 ($8F868D, jump with BMI). With
+    // message: $8CC8E4 leaves it set only if the ring pointer stood on the last place.
     const bool quiet = cmp_negative(monster.money, kMoneyMessage);
     const bool carry = quiet ? monster.money >= kMoneyMessage : message_ring == kMessageRingLast;
     return (random.draw(carry) & 0x7F) < monster.loot_chance;
@@ -203,7 +203,7 @@ ExperienceGain gain_experience(PartyMember who, const Experience& now, std::uint
     if (high != next_high) return {total, true};
     const std::uint16_t low = static_cast<std::uint16_t>(total);
     const std::uint16_t next_low = static_cast<std::uint16_t>(now.next_level);
-    // Junge und Hund vergleichen das untere Wort verschieden: $8F82B4 ohne Vorzeichen (BCC), $8F82F6 mit (BMI).
+    // Boy and dog compare the lower word differently: $8F82B4 unsigned (BCC), $8F82F6 signed (BMI).
     const bool below = who == PartyMember::Boy ? low < next_low : cmp_negative(low, next_low);
     return {total, !below};
 }

@@ -3,12 +3,12 @@
 namespace evermore::combat {
 namespace {
 
-constexpr std::uint32_t kStatsBank = 0x8E0000;       // $8E:0000, Werteblöcke
-constexpr std::uint32_t kProjectileBank = 0x900000;  // $90:0000, Sätze der Geschosse
-constexpr std::uint32_t kHitCellBank = 0x8F0000;     // $8F:0000, die Zeilenzeiger zeigen in diese Bank
-constexpr std::uint32_t kHitRowTable = 0x8FBA44;     // $8F:BA44, ein Zeilenzeiger je vier Punkte Ausweichen
+constexpr std::uint32_t kStatsBank = 0x8E0000;       // $8E:0000, stat blocks
+constexpr std::uint32_t kProjectileBank = 0x900000;  // $90:0000, records of the projectiles
+constexpr std::uint32_t kHitCellBank = 0x8F0000;     // $8F:0000, the row pointers point into this bank
+constexpr std::uint32_t kHitRowTable = 0x8FBA44;     // $8F:BA44, one row pointer per four points of evasion
 
-// Die Zeilen- und Zellenzugriffe reichen mit jedem 16-Bit-Index höchstens bis ans Ende von Bank $90.
+// The row and cell accesses reach with any 16-bit index at most to the end of bank $90.
 constexpr std::size_t kHitBanksSize = 0x20000;
 
 }  // namespace
@@ -44,7 +44,7 @@ bool CombatRom::covers(Bytes rom) {
 }
 
 ProjectileSpec CombatRom::projectile(std::uint16_t record) const {
-    // Bank $90 liegt in den geprüften Bänken $8F/$90; nur ein Satz ganz am Bankende liefe darüber hinaus.
+    // Bank $90 lies in the checked banks $8F/$90; only a record right at the end of the bank would run past it.
     const std::size_t at = hirom_to_file(kProjectileBank) + record;
     const auto word = [&](unsigned off) {
         return at + off + 1 < rom_.size() ? peek_u16(rom_, at + off) : std::uint16_t{0};
