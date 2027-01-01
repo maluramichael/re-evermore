@@ -1,18 +1,8 @@
 #pragma once
-// Scripted map: the main game loop ($8EE3EF), the script VM and its host (script::ScriptHost), shared by the intro
-// (scene/intro) and the field scene (game/field_stage). The intro runs as a cutscene without input. On the map,
-// buttons control the player character.
-//
-// Scene state includes VM memory (variables, slots, camera, brightness, text window structure, actor blocks), the
-// map (Field), text windows (TextScreen), actors (ActorEngine, scene/actors.h), and sound commands with frame
-// numbers. MapSnes (scene/map_snes) handles SNES output on behalf of this scene.
-//
-// Timing follows the original: one main loop pass per frame. Commands that wait for frames in the original suspend
-// the script runner: frame waits ($80858C, $8085D8), text (one inner pass without the runner for each pause and
-// slow glyph, $1438), and map changes (loader during forced blank). The engine omits the original's processing time
-// for song uploads and loading (lost cycles in docs/plan.md).
-//
-// Frame number F follows the oracle (Mesen ppu.frameCount, PAL).
+// The intro and playable field share the main loop ($8EE3EF) and its script host. MapSnes owns the SNES output.
+// The outer loop advances one pass per frame. Script waits suspend it, and text can run inner passes without the VM.
+// Song uploads and map loads omit the original's processing time (docs/plan.md).
+// Frame numbers use the PAL oracle's ppu.frameCount.
 #include <array>
 #include <cstdint>
 #include <functional>
