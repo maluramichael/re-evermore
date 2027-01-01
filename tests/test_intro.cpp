@@ -1,11 +1,11 @@
-// Vorspann (engine/scene/intro): Takt für Takt gegen den Mesen-Mitschnitt secret-of-evermore-re
-// tools/mesen/intro_trace.lua (gleiche Eingaben wie das Slice-Orakel, ab dem Spielstand von Prüfpunkt 20). Je Durchlauf
-// der Hauptschleife: Bild, Zähler, Läufersperre, Karte, Helligkeit, Blende, Kamera, Lied, Beben, Flags, Variablen
-// $2834, die Fensterstruktur $034D, die Slotliste (Zeiger, Zustand, Weckzeit, Rufer, Figur) und die Figurenkette
-// (Adresse, Lage). Mitschnitt: <rom-ordner>/../intro/trace2 oder EVERMORE_INTRO_TRACE; Startzustand: WRAM von
-// Prüfpunkt 20 im Orakel.
-// Die Engine baut verlorene Takte nicht nach (docs/plan.md): Prüfpunkte und Tonbefehle des Originals gehen über Bild
-// und Takt je Durchlauf (PassClock) auf den Takt, in dem sie liegen, und werden dort verglichen.
+// Intro (engine/scene/intro): tick for tick against the Mesen recording secret-of-evermore-re
+// tools/mesen/intro_trace.lua (same inputs as the slice oracle, from the save of checkpoint 20). Per pass of the main
+// loop: frame, counters, walker lock, map, brightness, fade, camera, song, shake, flags, variables $2834, the window
+// structure $034D, the slot list (pointer, state, wake time, caller, figure) and the figure chain (address,
+// position). Recording: <rom folder>/../intro/trace2 or EVERMORE_INTRO_TRACE; start state: WRAM of checkpoint 20
+// in the oracle.
+// The engine does not rebuild lost ticks (docs/plan.md): checkpoints and sound commands of the original go by frame
+// and tick per pass (PassClock) to the tick they lie in and are compared there.
 #include <algorithm>
 #include <array>
 #include <cstdio>
@@ -34,7 +34,7 @@ namespace {
 struct TracePass {
     int frame = 0;
     std::uint32_t tick = 0;
-    std::map<std::string, std::string> v;  // Schlüssel -> Text wie im Mitschnitt
+    std::map<std::string, std::string> v;  // key -> text as in the recording
 };
 
 std::vector<TracePass> load_passes(const std::filesystem::path& path) {
@@ -61,7 +61,7 @@ std::string hex_bytes(const script::Vm& vm, std::uint32_t first, std::uint32_t l
     return out;
 }
 
-// Dieselbe Sicht wie intro_trace.lua, aus dem Zustand der Szene.
+// The same view as intro_trace.lua, from the state of the scene.
 std::map<std::string, std::string> engine_view(const IntroScene& s) {
     const script::Vm& vm = s.script();
     const auto w = [&](std::uint16_t a) { return evermore::format("{:04X}", vm.r16(a)); };
@@ -96,7 +96,7 @@ std::map<std::string, std::string> engine_view(const IntroScene& s) {
         ent +=
             evermore::format("{}{:04X}:{:04X}/{:04X}", ent.empty() ? "" : ",", f, vm.r16(f + 0x1Au), vm.r16(f + 0x1Cu));
     m["ent"] = ent;
-    // Ganze Figurenfelder wie im Mitschnitt: x/y/+$3C/+$06 (24 Bit)/+$09 (24 Bit)/+$10/+$12/+$22.
+    // Whole figure fields as in the recording: x/y/+$3C/+$06 (24 bit)/+$09 (24 bit)/+$10/+$12/+$22.
     std::string fig;
     const auto r24 = [&vm](std::uint16_t a) { return vm.r16(a) | vm.mem[a + 2u] << 16; };
     for (const std::uint16_t f : s.figures())
@@ -108,7 +108,7 @@ std::map<std::string, std::string> engine_view(const IntroScene& s) {
     return m;
 }
 
-// Figurenkette des Mitschnitts nur mit Adresse und Lage (die übrigen Felder führt die Figuren-Engine).
+// Figure chain of the recording with address and position only (the figure engine keeps the other fields).
 std::string trace_figures(const std::string& ent) {
     std::string out;
     std::istringstream s(ent);
@@ -116,26 +116,26 @@ std::string trace_figures(const std::string& ent) {
     return out;
 }
 
-// Felder, die verglichen werden, mit Namen für die Meldung.
+// Fields that are compared, with names for the message.
 constexpr const char* kKeys[] = {"g",  "m",  "b",  "fd", "tx", "ty", "sp", "bf",   "c1", "cx",
                                  "cy", "fr", "so", "sh", "fl", "vb", "tw", "list", "ent"};
 
 struct Tally {
     int passes = 0, equal = 0, figures_equal = 0;
-    int shake_tolerated = 0;  // Durchläufe mit Beben, deren Ausschnitt nur im Zufallsversatz abweicht
-    int first_map_passes = 0, first_map_figures_equal = 0;  // Karte 49: dort sind die Figurenfelder Pflicht
-    std::string first_figures;                              // erster Durchlauf mit anderen Figurenfeldern
+    int shake_tolerated = 0;  // passes with shake whose window differs only in the random offset
+    int first_map_passes = 0, first_map_figures_equal = 0;  // map 49: there the figure fields are required
+    std::string first_figures;                              // first pass with other figure fields
     std::map<std::string, int> bad;
     std::string first;
-    bool detail = false;  // beim ersten abweichenden Durchlauf alle Felder melden
+    bool detail = false;  // at the first differing pass report all fields
 };
 
-// Benannte Ausnahme: beim Beben ($C3 != 0) zieht das Spiel den Versatz $C5/$C7 aus dem Zufall ($9098AA). Den Zufall
-// verbraucht das Original auch in seiner Leerlaufschleife ($8F97C8 nach $808FED: Wegsuche der Steuerblöcke, bis der
-// Bildzähler $0100 weiterspringt), also abhängig von der CPU-Zeit; das baut die Engine nicht nach (docs/plan.md,
-// verlorene Takte). Nur wenn beide in diesem Durchlauf beben (Schlüssel sh, strikt verglichen), gilt der Ausschnitt
-// cx/cy als gleich, wenn die Kamera bf/c1 gleich ist (strikt verglichen) und beide Versätze im Ausschlag $2409/$240B
-// liegen. Ein Mitschnitt ohne sh kennt das Beben des Originals nicht: dann keine Ausnahme.
+// Named exception: while shaking ($C3 != 0) the game takes the offset $C5/$C7 from the random numbers ($9098AA). The
+// original also uses up random numbers in its idle loop ($8F97C8 after $808FED: path search of the control blocks
+// until the frame counter $0100 moves on), so depending on CPU time; the engine does not rebuild that (docs/plan.md,
+// lost ticks). Only when both shake in this pass (key sh, compared strictly) does the window cx/cy count as equal,
+// if the camera bf/c1 is equal (compared strictly) and both offsets in the window lie in the swing $2409/$240B. A
+// recording without sh does not know the shaking of the original: then no exception.
 bool shake_only(const IntroScene& scene, const TracePass& t, const std::map<std::string, std::string>& e,
                 const std::string& k) {
     const script::Vm& vm = scene.script();
@@ -190,7 +190,7 @@ void compare_pass(const IntroScene& scene, const TracePass& t, Tally& tally) {
     }
 }
 
-// Mitschnitt des Vorspanns (passes.txt) und seine Uhr; false ohne Mitschnitt.
+// Recording of the intro (passes.txt) and its clock; false without a recording.
 bool load_trace(const std::string& rom_dir, std::vector<TracePass>& trace, evermore::test::PassClock& clock) {
     const auto dir = evermore::test::intro_trace_dir(rom_dir);
     if (!evermore::test::require_dump(dir / "passes.txt", "Vorspann-Mitschnitt")) return false;
@@ -199,8 +199,8 @@ bool load_trace(const std::string& rom_dir, std::vector<TracePass>& trace, everm
     return !trace.empty();
 }
 
-// Führt die Szene Takt für Takt dorthin, wo das Original ein Bild zeigt: on_pass gehört dem Läufer (extra wird
-// weitergereicht), clock ist die Uhr des Laufs der Engine.
+// Leads the scene tick for tick to where the original shows a frame: on_pass belongs to the walker (extra is passed
+// on), clock is the clock of the engine's run.
 class TickRunner {
 public:
     explicit TickRunner(IntroScene& scene, const std::function<void(const IntroScene&)>& extra = {}) : scene_(scene) {
@@ -209,13 +209,13 @@ public:
             clock.add(s.frame(), t);
             begun_[t] = s.frame();
             last_ = t;
-            if (want_ && t == *want_ + 1 && !shot_) shot_ = s.ppu();  // Bild nach dem gewünschten Takt
+            if (want_ && t == *want_ + 1 && !shot_) shot_ = s.ppu();  // frame after the wanted tick
             if (extra) extra(s);
         };
     }
-    // Bild der Szene at.frames_after Bilder nach dem Beginn von Takt at.tick, höchstens bis zum nächsten Durchlauf
-    // (danach hat das Original nur noch Takte verloren). Ohne verlorene Takte braucht die Engine dafür höchstens so
-    // viele Bilder wie das Original bis frame. Leer, wenn out steht, sonst der Grund.
+    // Frame of the scene at.frames_after frames after the start of tick at.tick, at most up to the next pass (after
+    // that the original has only lost ticks). Without lost ticks the engine needs at most as many frames as the
+    // original up to frame. Empty if out is set, else the reason.
     std::string view(const evermore::test::PassClock::At& at, int frame, PpuState& out) {
         want_ = at.tick;
         shot_.reset();
@@ -224,9 +224,9 @@ public:
             return shot_ || (it != begun_.end() && scene_.frame() >= it->second + at.frames_after);
         };
         while (!ready() && scene_.script().error.empty() && scene_.frame() <= frame) scene_.step();
-        if (!scene_.script().error.empty()) return "VM-Fehler: " + scene_.script().error;
+        if (!scene_.script().error.empty()) return "VM error: " + scene_.script().error;
         if (!ready())
-            return evermore::format("Takt {:X} bis Bild {} nicht erreicht (Engine Bild {})", at.tick, frame,
+            return evermore::format("tick {:X} not reached up to frame {} (engine frame {})", at.tick, frame,
                                     scene_.frame());
         out = shot_ ? *shot_ : scene_.ppu();
         return "";
@@ -236,7 +236,7 @@ public:
 
 private:
     IntroScene& scene_;
-    std::map<std::uint32_t, int> begun_;  // Takt -> Bild der Engine, in dem er begann
+    std::map<std::uint32_t, int> begun_;  // tick -> frame of the engine in which it began
     std::uint32_t last_ = 0;
     std::optional<std::uint32_t> want_;
     std::optional<PpuState> shot_;
@@ -245,7 +245,7 @@ private:
 }  // namespace
 
 namespace {
-// Prüfpunkte des Orakels im Vorspann (docs/slice.md), über den Namen.
+// Checkpoints of the oracle in the intro (docs/slice.md), by name.
 constexpr const char* kCheckpoints[] = {"21-vorspann-podunk-usa",
                                         "22-vorspann-herbst-1965",
                                         "23-vorspann-podunk-einblenden",
@@ -306,8 +306,8 @@ int oracle_frame(const std::filesystem::path& dir) {
     return p == std::string::npos ? -1 : std::stoi(s.substr(p + 8));
 }
 
-// Das ganze CGRAM, auch die OBJ-Farben (ihre Zeilen lädt zum Teil der Kartenlader, $90D043). An jedem Prüfpunkt
-// Pflicht.
+// The whole CGRAM, the OBJ colours too (their rows are loaded partly by the map loader, $90D043). Required at every
+// checkpoint.
 std::string compare_cgram(const PpuState& got, const PpuState& want) {
     std::size_t bad = 0, first = got.cgram.size();
     for (std::size_t i = 0; i < got.cgram.size(); ++i) {
@@ -315,11 +315,11 @@ std::string compare_cgram(const PpuState& got, const PpuState& want) {
         if (!bad++) first = i;
     }
     if (!bad) return "";
-    return evermore::format(" CGRAM {} Farben anders (ab {}: {:04X} statt {:04X})", bad, first, got.cgram[first],
-                            want.cgram[first]);
+    return evermore::format(" CGRAM {} colours differ (from {}: {:04X} instead of {:04X})", bad, first,
+                            got.cgram[first], want.cgram[first]);
 }
 
-// BG-Seite am Prüfpunkt: Tilemaps BG1-BG3, BG-Zeichen, Helligkeit, Schirme, Scrollwerte BG1/BG2.
+// BG side at the checkpoint: tilemaps BG1-BG3, BG characters, brightness, screens, scroll values BG1/BG2.
 std::string compare_bg(const PpuState& got, const PpuState& want) {
     std::string out;
     const auto bytes = [&](const char* what, std::size_t from, std::size_t to) {
@@ -328,7 +328,7 @@ std::string compare_bg(const PpuState& got, const PpuState& want) {
         std::size_t first = to;
         for (std::size_t a = from; a < to && first == to; ++a)
             if (got.vram[a] != want.vram[a]) first = a;
-        if (bad) out += evermore::format(" {} {} Byte anders (ab ${:04X})", what, bad, first);
+        if (bad) out += evermore::format(" {} {} bytes differ (from ${:04X})", what, bad, first);
     };
     bytes("Tilemaps BG1/BG2", 0, 0x1000);
     bytes("Tilemap BG3", 0x1000, 0x1800);
@@ -336,17 +336,17 @@ std::string compare_bg(const PpuState& got, const PpuState& want) {
     bytes("BG-Zeichen", 0x4000, 0xC000);
     const PpuRegs& g = got.regs;
     const PpuRegs& w = want.regs;
-    if (g.inidisp != w.inidisp) out += evermore::format(" INIDISP {:02X} statt {:02X}", g.inidisp, w.inidisp);
-    if (g.tm != w.tm) out += evermore::format(" TM {:02X} statt {:02X}", g.tm, w.tm);
+    if (g.inidisp != w.inidisp) out += evermore::format(" INIDISP {:02X} instead of {:02X}", g.inidisp, w.inidisp);
+    if (g.tm != w.tm) out += evermore::format(" TM {:02X} instead of {:02X}", g.tm, w.tm);
     for (std::size_t i = 0; i < 3; ++i)
         if (g.hofs[i] != w.hofs[i] || g.vofs[i] != w.vofs[i])
-            out += evermore::format(" BG{} {}/{} statt {}/{}", i + 1, g.hofs[i], g.vofs[i], w.hofs[i], w.vofs[i]);
+            out += evermore::format(" BG{} {}/{} instead of {}/{}", i + 1, g.hofs[i], g.vofs[i], w.hofs[i], w.vofs[i]);
     return out;
 }
 }  // namespace
 
 namespace {
-// OBJ-Seite am Prüfpunkt: Sprite-Zeichen $C000-$FFFF und OAM (die OBJ-Farben prüft compare_bg mit dem ganzen CGRAM).
+// OBJ side at the checkpoint: sprite characters $C000-$FFFF and OAM (compare_bg checks the OBJ colours with CGRAM).
 std::string compare_obj(const PpuState& got, const PpuState& want) {
     std::string out;
     const auto part = [&out](const char* what, const auto& g, const auto& w, std::size_t from) {
@@ -355,15 +355,15 @@ std::string compare_obj(const PpuState& got, const PpuState& want) {
             if (g[i] == w[i]) continue;
             if (!bad++) first = i;
         }
-        if (bad) out += evermore::format(" {} {} anders (ab ${:04X})", what, bad, first);
+        if (bad) out += evermore::format(" {} {} differ (from ${:04X})", what, bad, first);
     };
     part("Sprite-Zeichen", got.vram, want.vram, 0xC000);
     part("OAM", got.oam, want.oam, 0);
     return out;
 }
 
-// Zufall beim Eintritt in den Blitzdurchlauf $90DE81 je Takt (secret-of-evermore-re tools/mesen/intro_bolt_rng.lua,
-// rng.txt: "<bild> <takt hex> <4 Wörter hex>").
+// Random numbers on entry into the flash pass $90DE81 per tick (secret-of-evermore-re tools/mesen/intro_bolt_rng.lua,
+// rng.txt: "<frame> <tick hex> <4 words hex>").
 using BoltRng = std::map<std::uint32_t, std::array<std::uint16_t, 4>>;
 BoltRng load_bolt_rng(const std::filesystem::path& path) {
     BoltRng out;
@@ -378,7 +378,7 @@ BoltRng load_bolt_rng(const std::filesystem::path& path) {
     return out;
 }
 
-// Startzustand: Abzug von Prüfpunkt 20 (Name eingegeben), WRAM 128 KiB und VRAM 64 KiB.
+// Start state: dump of checkpoint 20 (name entered), WRAM 128 KiB and VRAM 64 KiB.
 bool read_start(const std::filesystem::path& oracle, std::vector<std::uint8_t>& wram, PpuState& before) {
     const auto dir = oracle / "20-name-junge-eingegeben";
     bool still = false;
@@ -401,7 +401,7 @@ std::vector<SoundCmd> logged_sounds(std::istream& in, const evermore::test::Pass
         if (std::sscanf(line.c_str(), "frame=%d port=%d value=%d", &frame, &p, &value) != 3 || p < 0 || p > 3) continue;
         port[p] = value;
         evermore::test::PassClock::At at;
-        // Nach dem Bild des letzten Durchlaufs (Takt last_tick) liegt Spiel, das der Mitschnitt nicht mehr zählt.
+        // After the frame of the last pass (tick last_tick) lies play the recording no longer counts.
         if (p != 3 || !trace.at(frame, at) || at.tick > last_tick || (at.tick == last_tick && at.frames_after > 0))
             continue;
         if (value == 0x0E) {
@@ -430,10 +430,10 @@ std::string sound_at(const std::vector<SoundCmd>& v, std::size_t i) {
                         : std::string("keins");
 }
 
-// Kommandos an den Soundtreiber gegen das Port-Protokoll des Slice-Laufs (tools/mesen/apu_slice.lua, ports.txt:
-// Port 0-3 je Kommando, Port 3 zuletzt), im Takt des Originals (Bild über trace in den Takt, Bild der Engine über run),
-// bis zum letzten Takt der Szene. Lieder startet der Ablauf (song()): $0E und die zwei Kommandos des Laders davor
-// ($8C85E7: $1C, $1A) sowie $02 und $06 nach dem Hochladen zählen nicht.
+// Commands to the sound driver against the port log of the slice run (tools/mesen/apu_slice.lua, ports.txt:
+// port 0-3 per command, port 3 last), in the timing of the original (frame via trace into the tick, frame of the
+// engine via run), up to the last tick of the scene. Songs are started by the flow (song()): $0E and the loader's
+// two commands before it ($8C85E7: $1C, $1A) as well as $02 and $06 after the upload do not count.
 void compare_sounds(const std::string& rom_dir, const IntroScene& scene, const evermore::test::PassClock& trace,
                     const evermore::test::PassClock& run, std::uint32_t last_tick) {
     const auto file =
@@ -448,10 +448,10 @@ void compare_sounds(const std::string& rom_dir, const IntroScene& scene, const e
     if (same < std::max(want.size(), got.size()))
         diff = ", erstes anderes: " + sound_at(got, same) + " statt " + sound_at(want, same);
     check(same == want.size() && same == got.size(),
-          evermore::format("Ton-Kommandos bis Takt {:X}: {} von {} gleich{}", last_tick, same, want.size(), diff));
+          evermore::format("sound commands up to tick {:X}: {} of {} equal{}", last_tick, same, want.size(), diff));
 }
 
-// Karten des Vorspanns vor dem Spieltakt lesen, wie GameData es tut.
+// Read the maps of the intro before the game tick, as GameData does.
 std::map<int, Room> read_intro_rooms(const std::vector<std::uint8_t>& rom) {
     std::map<int, Room> rooms;
     for (const int map : IntroScene::kMaps) rooms.emplace(map, read_room(rom, map));
@@ -464,14 +464,14 @@ IntroScene::RoomLookup lookup(const std::map<int, Room>& rooms) {
         return it == rooms.end() ? nullptr : &it->second;
     };
 }
-// Der Zufall des Originals in jedem Blitzdurchlauf (IntroScene::set_bolt_rng); leer ohne Mitschnitt.
+// The original's random numbers in every flash pass (IntroScene::set_bolt_rng); empty without a recording.
 BoltRng intro_bolt_rng(const std::string& rom_dir) {
     return load_bolt_rng(
         evermore::test::dump_dir(rom_dir, "EVERMORE_INTRO_BOLTS", std::filesystem::path("intro") / "bolts") /
         "rng.txt");
 }
 
-// rng muss länger leben als die Szene.
+// rng has to live longer than the scene.
 void feed_bolt_rng(IntroScene& scene, const BoltRng& rng) {
     scene.set_bolt_rng([&rng](script::Vm& vm) {
         const auto it = rng.find(vm.r32(script::kTick));
@@ -481,23 +481,23 @@ void feed_bolt_rng(IntroScene& scene, const BoltRng& rng) {
 }
 }  // namespace
 
-// Liedwechsel in der Uhr (tests/support.h): bei abgeschaltetem NMI zeigt das Original das Bild vom MUSIC-Befehl, so
-// Prüfpunkt 58 (Takt $3518: MUSIC in Bild 15225, nächster Befehl in Bild 15309, nächster Durchlauf in Bild 15311).
+// Song change in the clock (tests/support.h): with the NMI off the original shows the picture of the MUSIC command,
+// like checkpoint 58 (tick $3518: MUSIC in frame 15225, next command in frame 15309, next pass in frame 15311).
 EVERMORE_TEST(intro_clock_song_load) {
     evermore::test::PassClock clock;
     clock.add(15225, 0x3518);
     clock.add(15311, 0x3519);
-    check(!clock.knows_song_loads(), "ohne ops.txt kennt die Uhr keine Liedwechsel");
+    check(!clock.knows_song_loads(), "without ops.txt the clock knows no song changes");
     clock.add_song_load(0x3518, 15225, 15309);
     evermore::test::PassClock::At held, after, next;
     check(clock.at(15265, held) && held.tick == 0x3518 && held.frames_after == 0 && clock.at(15310, after) &&
               after.tick == 0x3518 && after.frames_after == 1 && clock.at(15312, next) && next.tick == 0x3519 &&
               next.frames_after == 1,
-          "Ladebilder zählen nicht: das Bild steht beim MUSIC-Befehl, danach läuft der Durchlauf weiter");
+          "load frames do not count: the picture stays at the MUSIC command, then the pass runs on");
 }
 
 namespace {
-// Alle Prüfpunkte des Vorspanns der Reihe nach: das Bild der Szene im Takt des Prüfpunkts und der Abzug.
+// All checkpoints of the intro in order: the picture of the scene in the checkpoint's tick and the dump.
 using CheckpointVisitor = std::function<void(const char* name, const PpuState& got, const PpuState& want)>;
 void each_checkpoint(const std::filesystem::path& oracle, const evermore::test::PassClock& clock, TickRunner& runner,
                      const CheckpointVisitor& visit) {
@@ -508,18 +508,17 @@ void each_checkpoint(const std::filesystem::path& oracle, const evermore::test::
         bool still = false;
         std::string err;
         evermore::test::PassClock::At at;
-        if (f < 0 || !load_oracle_checkpoint(dir.wstring(), want, still, err))
-            continue;  // Prüfpunkt fehlt: übersprungen
+        if (f < 0 || !load_oracle_checkpoint(dir.wstring(), want, still, err)) continue;  // checkpoint missing: skipped
         if (std::atoi(name) == evermore::test::kSongLoadCheckpoint && !clock.knows_song_loads()) {
             skip(std::string(name) + ": liegt in einem Liedwechsel, ops.txt neben passes.txt fehlt");
             continue;
         }
         if (!clock.at(f, at)) {
-            check(false, evermore::format("{} (Bild {}): vor dem ersten Durchlauf des Mitschnitts", name, f));
+            check(false, evermore::format("{} (frame {}): before the first pass of the recording", name, f));
             continue;
         }
         if (const std::string why = runner.view(at, f, got); !why.empty()) {
-            check(false, evermore::format("{} (Bild {}): {}", name, f, why));
+            check(false, evermore::format("{} (frame {}): {}", name, f, why));
             break;
         }
         visit(name, got, want);
@@ -528,8 +527,8 @@ void each_checkpoint(const std::filesystem::path& oracle, const evermore::test::
 }  // namespace
 
 namespace {
-// Ohne den Zufall des Originals hängt an 59 bis 68 die Zeile 3 der Tilemaps BG1/BG2 am eigenen Beben (welche Spalten
-// das Streaming schreibt): diese Bytes zählen dann nicht.
+// Without the original's random numbers row 3 of the tilemaps BG1/BG2 at 59 to 68 depends on our own shake (which
+// columns the streaming writes): these bytes then do not count.
 void ignore_shake_row(int checkpoint, const PpuState& want, PpuState& got) {
     constexpr int kFirst = 59, kLast = 68;
     constexpr std::size_t kRowBytes = 0x40;
@@ -545,11 +544,11 @@ EVERMORE_TEST_DATA(intro_bg_matches_oracle) {
     PpuState before;
     if (!read_start(oracle, wram, before)) return skip("kein WRAM/VRAM von Prüfpunkt 20 unter " + oracle.string());
     const std::vector<std::uint8_t> rom = evermore::test::load_europe_rom(rom_dir);
-    if (rom.empty()) return check(false, "Europa-ROM geladen");
+    if (rom.empty()) return check(false, "Europe ROM loaded");
     std::vector<TracePass> trace;
     evermore::test::PassClock clock;
     if (!load_trace(rom_dir, trace, clock)) return;
-    // Zeile 3 der Tilemaps auf Karte 70 hängt über das Beben ab Bild 15425 am Zufall der Leerlaufschleife.
+    // Row 3 of the tilemaps on map 70 depends through the shake from frame 15425 on on the idle loop's random numbers.
     const BoltRng rng = intro_bolt_rng(rom_dir);
     const std::map<int, Room> rooms = read_intro_rooms(rom);
     IntroScene scene(rom, lookup(rooms), wram, before);
@@ -558,13 +557,13 @@ EVERMORE_TEST_DATA(intro_bg_matches_oracle) {
     int equal = 0, checked = 0;
     each_checkpoint(oracle, clock, runner, [&](const char* name, const PpuState& got, const PpuState& want) {
         const std::string colors = compare_cgram(got, want);
-        check(colors.empty(), evermore::format("{}: {}", name, colors.empty() ? "CGRAM gleich" : colors));
+        check(colors.empty(), evermore::format("{}: {}", name, colors.empty() ? "CGRAM equal" : colors));
         PpuState seen = got;
         if (rng.empty()) ignore_shake_row(std::atoi(name), want, seen);
         const std::string diff = compare_bg(seen, want);
         ++checked;
         equal += diff.empty() && colors.empty();
-        check(diff.empty(), evermore::format("{}: BG-Seite{}", name, diff.empty() ? " gleich" : diff));
+        check(diff.empty(), evermore::format("{}: BG side{}", name, diff.empty() ? " equal" : diff));
     });
     if (checked == 0) return skip("keine Vorspann-Prüfpunkte unter " + oracle.string());
     if (rng.empty()) return skip("kein intro/bolts/rng.txt: Zeile 3 der Tilemaps an 59 bis 68 nicht geprüft");
@@ -580,7 +579,7 @@ EVERMORE_TEST_DATA(intro_matches_mesen_trace) {
     PpuState before;
     if (!read_start(oracle, wram, before)) return skip("kein WRAM/VRAM von Prüfpunkt 20 unter " + oracle.string());
     const std::vector<std::uint8_t> rom = evermore::test::load_europe_rom(rom_dir);
-    if (rom.empty()) return check(false, "Europa-ROM geladen");
+    if (rom.empty()) return check(false, "Europe ROM loaded");
     std::map<std::uint32_t, std::size_t> by_tick;
     for (std::size_t i = 0; i < trace.size(); ++i) by_tick.emplace(trace[i].tick, i);
 
@@ -592,25 +591,25 @@ EVERMORE_TEST_DATA(intro_matches_mesen_trace) {
         if (it != by_tick.end()) compare_pass(s, trace[it->second], tally);
     });
     const std::uint32_t last_trace_tick = trace.back().tick;
-    // Ohne verlorene Takte braucht die Engine für jeden Takt höchstens so viele Bilder wie das Original.
+    // Without lost ticks the engine needs for every tick at most as many frames as the original.
     while (runner.last_tick() < last_trace_tick && scene.frame() < trace.back().frame && scene.script().error.empty() &&
            tally.first.empty())
         scene.step();
-    // Ein Befehl ohne Nachbau beendet den Vergleich: bis dorthin muss alles gleich sein, der Rest zählt über
-    // progress() als offen. Jeder andere VM-Fehler ist ein Fehler.
+    // A command not rebuilt ends the comparison: up to there everything has to be equal, the rest counts as open
+    // through progress(). Every other VM error is an error.
     const std::string& err = scene.script().error;
     const bool open_op = err.find("ohne Nachbau") != std::string::npos;
-    check(err.empty() || open_op, "VM ohne Fehler: " + err);
+    check(err.empty() || open_op, "VM without errors: " + err);
     if (open_op) std::printf("     Nachbau endet hier: %s\n", err.c_str());
     std::string bad;
     for (const auto& [k, n] : tally.bad) bad += evermore::format(" {}:{}", k, n);
-    check(tally.first.empty(), evermore::format("{} von {} Durchläufen gleich, bis Takt {:X} (Bild {} der Engine){}{}",
+    check(tally.first.empty(), evermore::format("{} of {} passes equal, up to tick {:X} (frame {} of the engine){}{}",
                                                 tally.equal, tally.passes, runner.last_tick(), scene.frame(),
                                                 tally.first.empty() ? "" : ": " + tally.first, bad));
     evermore::test::progress("intro_passes", tally.equal, static_cast<long long>(trace.size()));
     evermore::test::progress("intro_passes_figures", tally.figures_equal, static_cast<long long>(trace.size()));
     check(tally.first_map_passes > 0 && tally.first_map_figures_equal == tally.first_map_passes,
-          evermore::format("Figurenfelder auf Karte {}: {} von {} Durchläufen gleich", IntroScene::kFirstMap,
+          evermore::format("figure fields on map {}: {} of {} passes equal", IntroScene::kFirstMap,
                            tally.first_map_figures_equal, tally.first_map_passes));
     if (!tally.first_figures.empty())
         std::printf("     Figurenfelder zuerst anders: %s\n", tally.first_figures.c_str());
@@ -620,13 +619,13 @@ EVERMORE_TEST_DATA(intro_matches_mesen_trace) {
     compare_sounds(rom_dir, scene, trace_clock, runner.clock, runner.last_tick());
 }
 
-// Neues Spiel, Lader von Karte 49 und die ersten Durchläufe: Bereiche des WRAM mit Figuren, Gruppe, Paletten und
-// Zufall gegen Abzüge des Originals am Anfang eines Durchlaufs (secret-of-evermore-re tools/mesen/intro_wram_dump.lua,
-// Dateien pass_<bild>_<takt>.bin unter <rom-ordner>/../intro/wram1 oder EVERMORE_INTRO_WRAM).
+// New game, loader of map 49 and the first passes: WRAM areas with figures, party, palettes and random numbers
+// against dumps of the original at the start of a pass (secret-of-evermore-re tools/mesen/intro_wram_dump.lua, files
+// pass_<frame>_<tick>.bin below <rom folder>/../intro/wram1 or EVERMORE_INTRO_WRAM).
 namespace {
 struct WramRange {
     const char* what;
-    std::size_t from, to;  // halboffen
+    std::size_t from, to;  // half-open
 };
 constexpr WramRange kWramRanges[] = {{"Zufall $0133", 0x0133, 0x013B},
                                      {"Gruppensätze $0A26", 0x0A26, 0x0ABA},
@@ -637,7 +636,7 @@ constexpr WramRange kWramRanges[] = {{"Zufall $0133", 0x0133, 0x013B},
                                      {"Junge $4E89", 0x4E89, 0x4F37},
                                      {"Hund $4F37", 0x4F37, 0x4FE5},
                                      {"OBJ-Palettenpuffer $6287", 0x6287, 0x6387}};
-// strict: jede Abweichung ist ein Fehler; sonst nur gemeldet. Rückgabe: gleiche Bereiche.
+// strict: every difference is an error; otherwise only reported. Returns: equal areas.
 int compare_wram(const std::string& at, evermore::span<const std::uint8_t> got, evermore::span<const std::uint8_t> want,
                  bool strict) {
     int same = 0;
@@ -648,7 +647,7 @@ int compare_wram(const std::string& at, evermore::span<const std::uint8_t> got, 
             if (got[a] == want[a]) continue;
             if (++bad <= 8) diff += evermore::format(" ${:04X}={:02X}/{:02X}", a, got[a], want[a]);
         }
-        const std::string line = evermore::format("{} {}: {} Byte anders (Engine/Original){}", at, r.what, bad, diff);
+        const std::string line = evermore::format("{} {}: {} bytes differ (engine/original){}", at, r.what, bad, diff);
         same += bad == 0;
         if (strict)
             check(bad == 0, line);
@@ -677,7 +676,7 @@ EVERMORE_TEST_DATA(intro_start_passes_wram) {
     PpuState before;
     if (!read_start(oracle, wram, before)) return skip("kein WRAM/VRAM von Prüfpunkt 20 unter " + oracle.string());
     const std::vector<std::uint8_t> rom = evermore::test::load_europe_rom(rom_dir);
-    if (rom.empty()) return check(false, "Europa-ROM geladen");
+    if (rom.empty()) return check(false, "Europe ROM loaded");
     const std::map<int, Room> rooms = read_intro_rooms(rom);
     IntroScene scene(rom, lookup(rooms), wram, before);
     std::map<std::uint32_t, std::vector<std::uint8_t>> got;
@@ -686,14 +685,14 @@ EVERMORE_TEST_DATA(intro_start_passes_wram) {
         if (want.count(t) != 0) got[t].assign(s.script().mem.begin(), s.script().mem.end());
     };
     for (int i = 0; i < 400 && got.size() < want.size() && scene.script().error.empty(); ++i) scene.step();
-    // Pflicht ist der erste Durchlauf. Danach offen: Zufall und Verzugszähler (das Original verliert beim Laden des
-    // Lieds 85 Bilder, die Engine nicht, docs/plan.md), die Spur des Hundes ($8FA784 aus $8FC279) und Felder +$18/+$84
-    // der Nebenfiguren; die Figurenfelder des Mitschnitts prüft intro_matches_mesen_trace.
+    // Required is the first pass. After that open: random numbers and delay counter (while loading the song the
+    // original loses 85 frames, the engine does not, docs/plan.md), the dog's trail ($8FA784 from $8FC279) and fields
+    // +$18/+$84 of the other figures; intro_matches_mesen_trace checks the figure fields of the recording.
     int same = 0;
     for (const auto& [tick, w] : want) {
         const auto it = got.find(tick);
         if (it == got.end()) {
-            check(false, evermore::format("Takt {:X} erreicht: {}", tick, scene.script().error));
+            check(false, evermore::format("tick {:X} reached: {}", tick, scene.script().error));
             continue;
         }
         same += compare_wram(evermore::format("Takt {:X}", tick), it->second, w, tick == want.begin()->first);
@@ -702,22 +701,22 @@ EVERMORE_TEST_DATA(intro_start_passes_wram) {
                              static_cast<long long>(want.size() * std::size(kWramRanges)));
 }
 
-// Wie im Ablauf: der Vorspann beginnt ohne den WRAM-Abzug (IntroScene::start_memory), nur mit dem Bild der
-// Namenseingabe. Bis zum ersten Kartenwechsel (Prüfpunkte 21-26, Texttafeln und Untertitel auf BG3) darf das nichts
-// ändern; danach erbt der Lader Bank $7F, die Streaming-Puffer und Zeile 7 des Palettenpuffers aus dem WRAM (offen,
-// zählt über progress).
+// As in the flow: the intro begins without the WRAM dump (IntroScene::start_memory), only with the picture of the
+// name entry. Up to the first map change (checkpoints 21-26, text panels and subtitles on BG3) this must not change
+// anything; after that the loader inherits bank $7F, the streaming buffers and row 7 of the palette buffer from WRAM
+// (open, counts through progress).
 EVERMORE_TEST_DATA(intro_bg_without_wram) {
     const auto oracle = evermore::test::dump_dir(rom_dir, "EVERMORE_ORACLE", "oracle");
     std::vector<std::uint8_t> wram;
     PpuState before;
     if (!read_start(oracle, wram, before)) return skip("kein WRAM/VRAM von Prüfpunkt 20 unter " + oracle.string());
     const std::vector<std::uint8_t> rom = evermore::test::load_europe_rom(rom_dir);
-    if (rom.empty()) return check(false, "Europa-ROM geladen");
+    if (rom.empty()) return check(false, "Europe ROM loaded");
     const std::map<int, Room> rooms = read_intro_rooms(rom);
     std::vector<TracePass> trace;
     evermore::test::PassClock clock;
     if (!load_trace(rom_dir, trace, clock)) return;
-    // Der Durchlaufzähler $0B19 stammt aus Titel und Namenseingabe; wie im Original, damit die Takte zur Uhr passen.
+    // The pass counter $0B19 comes from title and name entry; as in the original, so that the ticks fit the clock.
     std::vector<std::uint8_t> memory = IntroScene::start_memory(false);
     const std::uint32_t before_first = trace.front().tick - 1;
     for (std::uint32_t i = 0; i < 4; ++i)
@@ -730,21 +729,21 @@ EVERMORE_TEST_DATA(intro_bg_without_wram) {
         equal += diff.empty();
         if (scene.map() == IntroScene::kFirstMap)
             check(diff.empty(),
-                  evermore::format("{} ohne WRAM-Abzug: BG-Seite{}", name, diff.empty() ? " gleich" : diff));
+                  evermore::format("{} without WRAM dump: BG side{}", name, diff.empty() ? " equal" : diff));
     });
     evermore::test::progress("intro_checkpoints_bg_without_wram", equal, std::size(kCheckpoints));
 }
 
-// Was am Zufall der Leerlaufschleife hängt: mit dem Zufall des Originals im Blitzdurchlauf (IntroScene::set_bolt_rng)
-// sind an jedem Prüfpunkt des Vorspanns Sprite-Zeichen, OAM und die Tilemaps BG1/BG2 gleich. Ohne ihn weichen ab 55
-// die Belegung der Sprite-Plätze und die Tilemaps auf Karte 70 ab.
+// What depends on the idle loop's random numbers: with the original's random numbers in the flash pass
+// (IntroScene::set_bolt_rng) sprite characters, OAM and the tilemaps BG1/BG2 are equal at every checkpoint of the
+// intro. Without it the use of the sprite slots and the tilemaps on map 70 differ from 55 on.
 EVERMORE_TEST_DATA(intro_obj_matches_oracle) {
     const auto oracle = evermore::test::dump_dir(rom_dir, "EVERMORE_ORACLE", "oracle");
     std::vector<std::uint8_t> wram;
     PpuState before;
     if (!read_start(oracle, wram, before)) return skip("kein WRAM/VRAM von Prüfpunkt 20 unter " + oracle.string());
     const std::vector<std::uint8_t> rom = evermore::test::load_europe_rom(rom_dir);
-    if (rom.empty()) return check(false, "Europa-ROM geladen");
+    if (rom.empty()) return check(false, "Europe ROM loaded");
     std::vector<TracePass> trace;
     evermore::test::PassClock clock;
     if (!load_trace(rom_dir, trace, clock)) return;
@@ -760,8 +759,8 @@ EVERMORE_TEST_DATA(intro_obj_matches_oracle) {
         const std::string diff = compare_obj(got, want);
         const bool maps = std::equal(got.vram.begin(), got.vram.begin() + 0x1000, want.vram.begin());
         equal += diff.empty();
-        check(diff.empty(), evermore::format("{}: OBJ-Seite{}", name, diff.empty() ? " gleich" : diff));
-        check(maps, evermore::format("{}: Tilemaps BG1/BG2 {}", name, maps ? "gleich" : "anders"));
+        check(diff.empty(), evermore::format("{}: OBJ side{}", name, diff.empty() ? " equal" : diff));
+        check(maps, evermore::format("{}: Tilemaps BG1/BG2 {}", name, maps ? "equal" : "differ"));
     });
     if (checked == 0) return skip("keine Vorspann-Prüfpunkte unter " + oracle.string());
     evermore::test::progress("intro_checkpoints_obj", equal, std::size(kCheckpoints));
