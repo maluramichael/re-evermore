@@ -32,7 +32,9 @@ bool on_screen(Bytes wram, std::uint16_t figure, WideLayout layout) {
     const int x = relative(wram, figure, ActorWord::X, FieldActors::camera_x(wram));
     const int y = relative(wram, figure, ActorWord::Y, FieldActors::camera_y(wram));
     if (x >= kLeftMargin && x < kRightEdge && y >= kLeftMargin && y < kBottomEdge) return true;
-    return x >= -layout.left && x < kSnesWidth + layout.right && y >= 0 && y < kSnesHeight;
+    if (x < -layout.left || x >= kSnesWidth + layout.right || y < 0 || y >= kSnesHeight) return false;
+    const Actor actor = actor_from_bytes(wram, figure, peek_u16(wram, actors::kPrioFlag));
+    return actor.visible && (actor.draw_kind == 0 || actor.draw_kind == kDrawSegments);
 }
 
 // $8C89F6. Mode bit $4000 (kind of the record) and the record bit asked with $0020 are left out: no built entry has

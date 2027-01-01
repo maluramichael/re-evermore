@@ -266,6 +266,11 @@ EVERMORE_TEST_DATA(ring_targeting_widescreen_keeps_waiting_figures_out_and_limit
     check(target.start(d.wram, kSingle, kLeft, kWide) && target.target() == kLeft, "single target on the left");
     key(Pad::Right, kWide);
     check(target.target() == kRight, "single target on the right");
+    write_u16(d.wram, kRight + actors::w(ActorWord::CellAttr), 0x0800);
+    check(target.start(d.wram, kSingle, kRight, kWide) && target.target() == kLeft,
+          "an active but hidden enemy outside the original view is skipped");
+    write_u16(d.wram, kRight + actors::w(ActorWord::CellAttr), 0);
+    key(Pad::Right, kWide);
     key(Pad::B, {});
     check(target.target() == kCenter, "narrowing the view removes the flank target before confirmation");
 
