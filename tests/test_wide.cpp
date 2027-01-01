@@ -114,9 +114,9 @@ constexpr std::uint32_t kBoyBar = 0xff0000ff, kDogBar = 0xff00ff00, kText = 0xff
 constexpr int kTestBarWidth = 88, kLeftMargin = 9;
 
 struct HudCase {
-    int width;
-    int size;
-    int box_width;
+    int width = 0;
+    int size = 1;
+    int box_width = 0;
     int left_border = 0;
 };
 
@@ -151,12 +151,12 @@ EVERMORE_TEST(wide_hud_positions_both_bars_at_every_supported_size) {
         full.at(x, kSnesHeight - 1) = kBoyBar;
         full.at(kSnesWidth - 1 - x, kSnesHeight - 1) = kDogBar;
     }
-    constexpr HudCase modes[] = {{kWide16By9, 1, kTestBarWidth},
-                                 {kWide16By9, 4, 178},
-                                 {796, 1, kTestBarWidth},
-                                 {796, 4, 352},
-                                 {kWide16By9, 1, kTestBarWidth, 50}};
-    for (const HudCase& mode : modes)
+    constexpr HudCase kModes[] = {{kWide16By9, 1, kTestBarWidth},
+                                  {kWide16By9, 4, 178},
+                                  {796, 1, kTestBarWidth},
+                                  {796, 4, 352},
+                                  {kWide16By9, 1, kTestBarWidth, 50}};
+    for (const HudCase& mode : kModes)
         for (const int inset : {kHudEdges, 50, kHudCenter}) check_hud_position(full, plain, mode, inset);
 
     Image overlapped = full;
