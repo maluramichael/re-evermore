@@ -41,6 +41,10 @@ void progress(const std::string& key, long long done, long long total);
 // Ordner, in dem evermore_test.exe liegt (dort liegt nach tools/build.py auch evermore.exe).
 std::string exe_dir();
 
+// Folder for the files a person or a tool reads after the run (opcodes.txt, autopilot pictures): EVERMORE_TEST_OUT,
+// else exe_dir(). tools/test_parallel.py runs each case from a copy of the exe and sets it to .local/bin.
+std::string out_dir();
+
 }  // namespace evermore::test
 
 // name ist ein Bezeichner, kein Ausdruck.

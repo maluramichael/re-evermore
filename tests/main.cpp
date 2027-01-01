@@ -5,6 +5,7 @@
 // Sekunden (Vorgabe 1800, 0 aus), endet der Prozess mit 124.
 // For tools/test_parallel.py: "evermore_test.exe --list" prints the case names in their order, a filter "=<name>" takes
 // that one case only, and EVERMORE_TEST_RESULTS=<file> writes the results there, also for a filtered run.
+// EVERMORE_TEST_OUT=<folder> takes the files meant to be looked at (out_dir), which otherwise lie beside the exe.
 #ifdef _WIN32
 #include <windows.h>
 #ifdef _DEBUG
@@ -55,6 +56,12 @@ std::string json_escape(const std::string& s) {
 // Im ANSI-Zeichensatz wie rom_dir (tests/support.h), damit Tests beides zusammensetzen können.
 std::string exe_dir() {
     return std::filesystem::u8path(re::executable_dir()).string();
+}
+
+std::string out_dir() {
+    if (const std::wstring own = evermore::environment_variable(L"EVERMORE_TEST_OUT"); !own.empty())
+        return std::filesystem::path(own).string();
+    return exe_dir();
 }
 
 std::string results_file() {

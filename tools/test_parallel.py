@@ -4,7 +4,8 @@
 
 tools/build.py calls it after the build. A whole run (no filter) writes .local/bin/test-results.json like a serial run
 does, so tools/progress.py --record takes it. Every worker has its own copy of the programs in .local/test-workers/<n>
-(the tests write beside the exe) and its own TMP; pictures go to .local/e2e of this tree (EVERMORE_E2E_OUT). The order
+(the tests write beside the exe) and its own TMP; pictures go to .local/e2e of this tree (EVERMORE_E2E_OUT), the files
+to look at after the run (opcodes.txt, autopilot pictures) to .local/bin as in a serial run (EVERMORE_TEST_OUT). The order
 comes from the times of the last run in .local/bin/test-times.json (schedule). The exit code is 1 when a case fails,
 crashes or leaves no result.
 """
@@ -137,6 +138,7 @@ def main(argv: list[str] | None = None) -> int:
     os.environ["EVERMORE_BACKGROUND"] = "1"  # no focus, behind, no sound (engine/core/background.h)
     # Pictures of the tests beside this work tree, not beside the game data of the main one that all trees share.
     os.environ.setdefault("EVERMORE_E2E_OUT", str(REPO / ".local/e2e"))
+    os.environ.setdefault("EVERMORE_TEST_OUT", str(bin_))  # tools/restumfang.py and docs/durchspielen.md look there
     every = case_names(bin_ / TEST_EXE)
     names = [name for name in every if o.filter in name]
     if not names:

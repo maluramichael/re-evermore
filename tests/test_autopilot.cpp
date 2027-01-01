@@ -36,7 +36,7 @@ std::filesystem::path route_folder() {
 
 std::filesystem::path picture_folder() {
     if (const std::wstring v = environment_variable(L"EVERMORE_PLAY_SHOTS"); !v.empty()) return v;
-    return std::filesystem::path(test::exe_dir()) / L"autopilot";
+    return std::filesystem::path(test::out_dir()) / L"autopilot";
 }
 
 autopilot::Options options(std::vector<std::string>& pictures) {

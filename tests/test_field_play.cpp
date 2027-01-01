@@ -90,7 +90,7 @@ EVERMORE_TEST_DATA(field_play_exit_changes_map) {
           "ohne die Zielkarte bleibt Karte 70: " + without.script().error);
 }
 
-// Liste der Befehle, die das Feld ausführt, für tools/restumfang.py (opcodes.txt neben dem Testprogramm).
+// Liste der Befehle, die das Feld ausführt, für tools/restumfang.py (opcodes.txt in out_dir, sonst neben dem Testprogramm).
 EVERMORE_TEST_DATA(field_play_lists_its_opcodes) {
     Start s;
     auto rom = evermore::test::load_europe_rom(rom_dir);
@@ -98,7 +98,7 @@ EVERMORE_TEST_DATA(field_play_lists_its_opcodes) {
     const game::GameData data(std::move(rom), Sram{});
     const game::FieldStage stage(data, *data.room(kStartMap), 0, s.wram, s.base);
     if (!stage.script_map()) return check(false, "Spiel auf Karte 70 ab Prüfpunkt 72");
-    std::ofstream out(std::filesystem::path(evermore::test::exe_dir()) / "opcodes.txt");
+    std::ofstream out(std::filesystem::path(evermore::test::out_dir()) / "opcodes.txt");
     for (int op = 0; op < 256; ++op)
         if (stage.script_map()->script().handles(static_cast<std::uint8_t>(op))) out << op << '\n';
     check(static_cast<bool>(out), "opcodes.txt geschrieben");
