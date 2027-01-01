@@ -1,4 +1,4 @@
-// Referenz-APU für die Tests, siehe audio_oracle.h.
+// Reference APU for the tests, see audio_oracle.h.
 #include "audio_oracle.h"
 
 #include "audio/apu.h"
@@ -50,7 +50,7 @@ long long ApuDump::num(const std::string& key, long long fallback) const {
 
 ApuDump load_apu_dump(const std::string& prefix) {
     ApuDump d;
-    read_file(prefix + "aram.bin", d.aram);  // fehlt sie, bleibt sie leer und d.ok falsch
+    read_file(prefix + "aram.bin", d.aram);  // if it is missing it stays empty and d.ok false
     read_file(prefix + "dsp.bin", d.dsp);
     std::ifstream f(prefix + "state.txt");
     std::string line;
@@ -69,9 +69,9 @@ std::optional<PortWrite> parse_port_line(const std::string& line) {
     w.port = std::atoi(line.c_str() + p + 5) & 3;
     w.value = static_cast<std::uint8_t>(std::atoi(line.c_str() + v + 6));
     w.target = std::strtod(line.c_str() + t + 7, nullptr);
-    // Mesen2 gibt den Master-Takt in emu.getState() nur mit 32 Bit aus (nach etwa 10000 PAL-Bildern läuft er
-    // über). Dann den Überlauf über den mitgeschriebenen SPC-Takt zurückrechnen; das Taktverhältnis steht in
-    // jedem Abzug als spc.clockRatio (PAL).
+    // Mesen2 gives the master cycle in emu.getState() with 32 bits only (it overflows after about 10000 PAL
+    // frames). Then reconstruct the overflow from the SPC cycle recorded with it; the clock ratio is in
+    // every dump as spc.clockRatio (PAL).
     const size_t m = line.find("mc="), c = line.find("spccycle=");
     if (m != std::string::npos && c != std::string::npos) {
         constexpr double kWrap = 4294967296.0;
@@ -130,7 +130,7 @@ bool load_apu_state(const ApuDump& d, audio::Apu& apu) {
         tm.stage2 = static_cast<std::uint8_t>(d.num(k + "stage2"));
         tm.target = static_cast<std::uint8_t>(d.num(k + "target"));
     }
-    // S-DSP-Innenzustand
+    // internal state of the S-DSP
     snes_dsp::State& s = apu.dsp.s;
     const std::string dk = "spc.dsp.";
     s.noise_lfsr = static_cast<std::int32_t>(d.num(dk + "noiseLfsr"));

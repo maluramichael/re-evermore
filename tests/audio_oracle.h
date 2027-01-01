@@ -1,11 +1,11 @@
 #pragma once
-// Referenz-APU nur für die Tests: SPC700 aus LakeSnes (third_party/lakesnes, MIT) führt den echten Soundtreiber
-// des Spiels aus einem Mesen2-Abzug weiter aus, dazu der S-DSP der Engine (third_party/snes_dsp), Timer und Ports
-// mit dem Zeitverhalten von Mesen2 aus der Engine (audio::Apu).
-// Nie in evermore.exe: der Soundtreiber des Spiels läuft zur Laufzeit nicht (docs/plan.md).
+// Reference APU for the tests only: the SPC700 of LakeSnes (third_party/lakesnes, MIT) keeps running the real sound
+// driver of the game from a Mesen2 dump, with the engine's S-DSP (third_party/snes_dsp) and timers and ports
+// timed like Mesen2, from the engine (audio::Apu).
+// Never in evermore.exe: the game's sound driver does not run at run time (docs/plan.md).
 //
-// Abzüge erzeugt tools/mesen/apu_dump.lua in secret-of-evermore-re: <präfix>aram.bin, dsp.bin, state.txt
-// (alle spc.*-Schlüssel aus emu.getState()) und ports.txt (Schreibzugriffe der SNES-CPU auf $2140-$2143).
+// tools/mesen/apu_dump.lua in secret-of-evermore-re creates the dumps: <prefix>aram.bin, dsp.bin, state.txt
+// (all spc.* keys of emu.getState()) and ports.txt (writes of the SNES CPU to $2140-$2143).
 #include <cstdint>
 #include <functional>
 #include <map>
@@ -22,7 +22,7 @@ namespace evermore::test {
 
 struct ApuDump {
     std::vector<std::uint8_t> aram;  // 64 KiB
-    std::vector<std::uint8_t> dsp;   // 128 Register
+    std::vector<std::uint8_t> dsp;   // 128 registers
     std::map<std::string, std::string> state;
     bool ok = false;
 
@@ -32,46 +32,46 @@ struct ApuDump {
 ApuDump load_apu_dump(const std::string& prefix);
 
 struct PortWrite {
-    double target = 0;  // Master-Takt * Takt-Verhältnis von Mesen (SPC-Takte mal 2)
+    double target = 0;  // master cycle * clock ratio of Mesen (SPC cycles times 2)
     int port = 0;
     std::uint8_t value = 0;
 };
-// Eine Zeile des Port-Protokolls ("... port=P value=V mc=M target=T spccycle=S"), sonst nichts.
+// One line of the port log ("... port=P value=V mc=M target=T spccycle=S"), nothing else.
 std::optional<PortWrite> parse_port_line(const std::string& line);
 std::vector<PortWrite> load_port_log(const std::string& path);
 
-// Zustand eines Abzugs (Ton-RAM, DSP-Register und -Innenzustand, Timer, Ports) in eine APU übernehmen. Die
-// Hüllkurvenphase der Stimmen fehlt in Mesens Ausgabe: Stimmen mit Hüllkurve 0 und ohne KON-Vorlauf gelten als
-// ausgeklungen (Release). false, wenn der Abzug unvollständig ist oder eine Stimme klingt (Phase nicht sicher).
+// Load the state of a dump (sound RAM, DSP registers and internal state, timers, ports) into an APU. The
+// envelope phase of the voices is missing in Mesen's output: voices with envelope 0 and no KON lead count as
+// faded out (release). false when the dump is incomplete or a voice is sounding (phase not certain).
 bool load_apu_state(const ApuDump& d, audio::Apu& apu);
 
-// Schreibzugriffe der SNES-CPU aus einem Protokoll in die APU einplanen (ab ihrem Takt, audio::port_visible_at).
+// Schedule the writes of the SNES CPU from a log into the APU (from their cycle on, audio::port_visible_at).
 void post_port_log(audio::Apu& apu, const std::vector<PortWrite>& writes);
 
-// Unterschiede zwischen einer APU und einem Abzug (leer = gleich): Takt, Ton-RAM, DSP-Register und -Innenzustand,
-// Timer.
+// Differences between an APU and a dump (empty = equal): cycle, sound RAM, DSP registers and internal state,
+// timers.
 std::vector<std::string> diff_apu(const audio::Apu& apu, const ApuDump& d);
 
-// SPC700 aus LakeSnes am Bus der Engine-APU (audio::Apu: DSP, Timer, Ports, IPL-ROM): führt den echten Treiber aus.
+// SPC700 of LakeSnes on the bus of the engine APU (audio::Apu: DSP, timers, ports, IPL ROM): runs the real driver.
 class ApuOracle {
 public:
     ApuOracle();
     ApuOracle(const ApuOracle&) = delete;
     ApuOracle& operator=(const ApuOracle&) = delete;
 
-    // Abzug übernehmen (load_apu_state) samt SPC700-Registern.
+    // Take over a dump (load_apu_state) including the SPC700 registers.
     bool load(const ApuDump& d);
 
-    // Schreibzugriffe der SNES-CPU, die ab dem Abzug ankommen (Zeitpunkte wie in Mesen2, audio::port_visible_at).
+    // Writes of the SNES CPU that arrive after the dump (times as in Mesen2, audio::port_visible_at).
     void set_port_log(const std::vector<PortWrite>& writes);
 
-    // Läuft befehlsweise, bis der Taktzähler (Mesen-Einheit, 2 je SPC700-Takt) mindestens cycle erreicht.
+    // Runs instruction by instruction until the cycle counter (Mesen unit, 2 per SPC700 cycle) reaches cycle.
     void run_until(std::uint64_t cycle);
-    // Läuft befehlsweise, bis n Ausgabe-Samples entstanden sind.
+    // Runs instruction by instruction until n output samples exist.
     void run_samples(std::size_t n);
 
     std::uint16_t pc() const;
-    // diff_apu plus SPC700-Register.
+    // diff_apu plus the SPC700 registers.
     std::vector<std::string> diff(const ApuDump& d) const;
 
     audio::Apu apu;
@@ -79,8 +79,8 @@ public:
         void operator()(Spc* s) const;  // spc_free
     };
     std::unique_ptr<Spc, SpcFree> spc;
-    std::function<void(std::uint16_t)> on_exec;  // vor jedem Befehl mit dem PC (optional)
-    // Jeder Buszugriff: Art ('R', 'W', 'I' für Leertakt), Adresse (bei 'I' 0), für die Zeitanalyse des Treibers.
+    std::function<void(std::uint16_t)> on_exec;  // before every instruction, with the PC (optional)
+    // Every bus access: kind ('R', 'W', 'I' for an idle cycle), address (0 for 'I'), for the timing analysis.
     std::function<void(char, std::uint16_t)> on_access;
 };
 

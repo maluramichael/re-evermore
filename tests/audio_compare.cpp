@@ -20,7 +20,7 @@ struct DspWrite {
     bool operator==(const DspWrite& o) const { return cycle == o.cycle && reg == o.reg && value == o.value; }
     bool operator!=(const DspWrite& o) const { return !(*this == o); }
 };
-using Mark = std::pair<std::uint16_t, std::uint64_t>;  // Originaladresse, Takt
+using Mark = std::pair<std::uint16_t, std::uint64_t>;  // original address, cycle
 
 struct Run {
     std::vector<Mark> marks;
@@ -29,8 +29,8 @@ struct Run {
     std::uint64_t end = 0;
 };
 
-// Beide Läufe enden nicht auf demselben Takt (der Nachbau läuft ganze Schleifendurchgänge): nur bis zum früheren
-// Ende vergleichen.
+// The two runs do not end on the same cycle (the engine runs whole loop passes): compare only up to the earlier
+// end.
 void cut(Run& r, std::uint64_t end) {
     while (!r.marks.empty() && r.marks.back().second >= end) r.marks.pop_back();
     while (!r.writes.empty() && r.writes.back().cycle >= end) r.writes.pop_back();
@@ -44,7 +44,7 @@ std::string write_text(const std::vector<DspWrite>& v, size_t k) {
     return k < v.size() ? "$" + hex(v[k].reg, 2) + "=" + hex(v[k].value, 2) + " @" + std::to_string(v[k].cycle) : "-";
 }
 
-// Erster Unterschied zweier Folgen mit Umgebung (before Einträge davor), leer bei Gleichheit.
+// First difference of two sequences with context (before entries ahead of it), empty when equal.
 template <typename T, typename Text>
 std::string first_difference(const std::vector<T>& ours, const std::vector<T>& theirs, size_t before, Text text) {
     const size_t n = std::min(ours.size(), theirs.size());
@@ -62,7 +62,7 @@ Run run_port(const std::string& label, const ApuDump& start, const std::vector<P
     Run r;
     audio::Apu apu;
     const bool loaded = load_apu_state(start, apu);
-    check(loaded, label + ": Abzug in die Engine-APU übernommen");
+    check(loaded, label + ": dump taken into the engine APU");
     if (!loaded) return r;
     if (opt.aram) std::copy_n(opt.aram, 0x10000, apu.ram);
     post_port_log(apu, writes);
@@ -75,7 +75,7 @@ Run run_port(const std::string& label, const ApuDump& start, const std::vector<P
     drv.enter();
     drv.run_samples(n);
     supported = drv.unsupported_pc() == 0;
-    check(supported, label + ": kein nicht nachgebauter Pfad (erster: $" + hex(drv.unsupported_pc(), 4) + ")");
+    check(supported, label + ": no path that is not built (first: $" + hex(drv.unsupported_pc(), 4) + ")");
     r.samples = std::move(apu.samples);
     r.end = apu.cycle;
     return r;
@@ -92,7 +92,7 @@ Run run_original(const ApuDump& start, const std::vector<PortWrite>& writes, std
         if (marked[pc]) r.marks.emplace_back(pc, o.apu.cycle);
         if (opt.coverage) ++(*opt.coverage)[pc];
     };
-    char dbg[64] = {};  // EVERMORE_AUDIO_DEBUG=<takt>: Buszugriffe des Originals ab diesem Takt (400 halbe Takte)
+    char dbg[64] = {};  // EVERMORE_AUDIO_DEBUG=<cycle>: bus accesses of the original from there on (400 half cycles)
     if (GetEnvironmentVariableA("EVERMORE_AUDIO_DEBUG", dbg, sizeof(dbg)) > 0) {
         const unsigned long long from = std::strtoull(dbg, nullptr, 10);
         o.on_access = [&o, from](char k, std::uint16_t a) {
@@ -129,9 +129,9 @@ bool compare_driver(const std::string& label, const ApuDump& start, const std::v
     cut(ours, end);
     cut(theirs, end);
     const std::string marks = first_difference(ours.marks, theirs.marks, 12, mark_text);
-    check(marks.empty(), label + ": Ablaufpunkte gleich (" + std::to_string(ours.marks.size()) + ")" + marks);
+    check(marks.empty(), label + ": flow points equal (" + std::to_string(ours.marks.size()) + ")" + marks);
     const std::string dsp = first_difference(ours.writes, theirs.writes, 2, write_text);
-    check(dsp.empty(), label + ": DSP-Schreibzugriffe gleich (" + std::to_string(ours.writes.size()) + ")" + dsp);
+    check(dsp.empty(), label + ": DSP writes equal (" + std::to_string(ours.writes.size()) + ")" + dsp);
     const size_t len = std::min(ours.samples.size(), theirs.samples.size());
     const size_t first =
         static_cast<size_t>(std::mismatch(ours.samples.begin(), ours.samples.begin() + static_cast<std::ptrdiff_t>(len),
@@ -139,10 +139,10 @@ bool compare_driver(const std::string& label, const ApuDump& start, const std::v
                                 .first -
                             ours.samples.begin());
     const bool pcm = len >= n * 2 && first == len;
-    check(pcm, label + ": PCM bit-gleich über " + std::to_string(len / 2) + " Samples (" +
+    check(pcm, label + ": PCM bit identical over " + std::to_string(len / 2) + " samples (" +
                    std::to_string(len / 2 / 32040) + " s)" +
-                   (first < len ? ", erster Unterschied bei Sample " + std::to_string(first / 2) : "") +
-                   (silent ? "" : ", Abzug mit klingender Stimme (Hüllkurvenphase angenommen)"));
+                   (first < len ? ", first difference at sample " + std::to_string(first / 2) : "") +
+                   (silent ? "" : ", dump with a sounding voice (envelope phase assumed)"));
     return supported && marks.empty() && dsp.empty() && pcm;
 }
 

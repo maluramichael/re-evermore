@@ -1,6 +1,6 @@
 #pragma once
-// Gemeinsame Helfer der Ton-Tests: Nachbau des Treibers (audio::Driver) gegen den echten Treiber in der Referenz-APU
-// (audio_oracle) und der Ordner der lokalen Mesen2-Abzüge.
+// Shared helpers of the sound tests: the engine's driver (audio::Driver) against the real driver in the reference APU
+// (audio_oracle), and the folder of the local Mesen2 dumps.
 #include <cstdint>
 #include <string>
 #include <vector>
@@ -9,19 +9,19 @@
 
 namespace evermore::test {
 
-// Ordner der APU-Abzüge: <rom-ordner>/../apu/ (nicht im Repo).
+// Folder of the APU dumps: <rom folder>/../apu/ (not in the repo).
 std::string apu_dir(const std::string& rom_dir);
 std::string hex(unsigned value, int width);
 
 struct CompareOptions {
-    std::vector<std::int16_t>* reference = nullptr;  // bekommt die Ausgabe des Originals
-    std::vector<std::uint32_t>* coverage = nullptr;  // zählt die Befehlsadressen des Originals (64 Ki Einträge)
-    const std::uint8_t* aram = nullptr;              // Ton-RAM nur des Nachbaus statt des Abzugs (64 KiB)
+    std::vector<std::int16_t>* reference = nullptr;  // receives the output of the original
+    std::vector<std::uint32_t>* coverage = nullptr;  // counts the instruction addresses of the original (64 Ki entries)
+    const std::uint8_t* aram = nullptr;              // sound RAM of the engine side only, instead of the dump (64 KiB)
 };
 
-// Nachbau gegen Original, beide ab dem Abzug start (Einsprung in den Treiber) mit denselben Kommandos der SNES-CPU:
-// gleiche Ablaufpunkte zum gleichen Takt, gleiche DSP-Schreibzugriffe (Takt, Register, Wert) und bit-gleiche
-// 32-kHz-Ausgabe über n Samples. Meldet jede Prüfung mit label; true, wenn alles gleich ist.
+// Engine against original, both from the dump start (entry into the driver) with the same commands of the SNES CPU:
+// same flow points at the same cycle, same DSP writes (cycle, register, value) and bit-identical
+// 32 kHz output over n samples. Reports every check with label; true when everything is equal.
 bool compare_driver(const std::string& label, const ApuDump& start, const std::vector<PortWrite>& writes, std::size_t n,
                     const CompareOptions& options = {});
 
