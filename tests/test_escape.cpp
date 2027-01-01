@@ -1,6 +1,6 @@
-// Was Siegesskript, Fluchtkapsel und Dschungel neu brauchen, ohne Spieldaten: Skriptbefehle $17, $5D, $81 und $99,
-// die Kamera auf der gesteuerten Figur, die Animationsbefehle $3B und $40 und die Tasten des
-// Knopfwartens ($0104). Den Ablauf selbst prüft tests/test_playthrough.cpp mit den Daten.
+// What victory script, escape pod and jungle need anew, without game data: script commands $17, $5D, $81 and $99,
+// the camera on the controlled figure, the animation commands $3B and $40 and the buttons of the
+// button wait ($0104). The flow itself is checked by tests/test_playthrough.cpp with the data.
 #include <cstdint>
 #include <initializer_list>
 #include <vector>
@@ -41,31 +41,31 @@ struct Recorder : ScriptHost {
 }  // namespace
 
 EVERMORE_TEST(escape_script_ops) {
-    // SET_WORD_FAST $2258 + 4 = $0001; UNLOAD_OBJ_IF Objekt 5, Flag 0 (steht) und 1 (steht nicht); HIDE_TEXT;
+    // SET_WORD_FAST $2258 + 4 = $0001; UNLOAD_OBJ_IF object 5, flag 0 (set) and 1 (not set); HIDE_TEXT;
     // MODE7_MAP 4, 1, 2, 3, 5, $40; END.
     auto rom = rom_with(0x938000, {0x17, 0x04, 0x00, 0x01, 0x00,  //
                                    0x5D, 0xB5, 0x20, 0x00,        //
                                    0x5D, 0xB5, 0x21, 0x00,        //
                                    0x81,                          //
                                    0x99, 0xB4, 0xB1, 0xB2, 0xB3, 0xB5, 0x82, 0x40, 0x00});
-    for (unsigned bit = 0; bit < 8; ++bit)  // $80:A87E: Bitmasken, die $5D liest
+    for (unsigned bit = 0; bit < 8; ++bit)  // $80:A87E: bit masks that $5D reads
         rom[(kBitMask & 0x3FFFFF) + bit] = static_cast<std::uint8_t>(1u << bit);
     Vm vm(rom);
     Recorder host;
     install_common_ops(vm, host);
-    // Die Flags $20 und $21 sind Bit 0 und 1 von $2258 + 4, dem Wort, das SET_WORD_FAST gerade geschrieben hat.
+    // The flags $20 and $21 are bit 0 and 1 of $2258 + 4, the word SET_WORD_FAST has just written.
     vm.mem[kBrightness] = 0x0F;
     vm.spawn(0);
     vm.tick();
-    check(vm.error.empty(), "kein Halt: " + vm.error);
-    check(vm.r16(kVarsA + 4) == 1, "$17 schreibt das Wort");
+    check(vm.error.empty(), "no halt: " + vm.error);
+    check(vm.r16(kVarsA + 4) == 1, "$17 writes the word");
     check(host.objects.size() == 2 && host.objects[0] == std::array<int, 3>{5, 0x7F, 0} &&
               host.objects[1] == std::array<int, 3>{5, 0, 0},
-          "$5D: Ziel $7F mit Flag, sonst 0, bei sichtbarem Bild nicht sofort");
-    check((vm.r16(kMessageTimer) & 0x8000) != 0, "$81 hält die Meldungen an");
+          "$5D: target $7F with flag, else 0, not at once with a visible picture");
+    check((vm.r16(kMessageTimer) & 0x8000) != 0, "$81 holds the messages");
     check(host.flights == 1 && vm.r16(0x0E72) == 4 && vm.mem[0x0E76] == 1 && vm.mem[0x0E79] == 5 &&
               vm.r16(0x0E7A) == 0x4000,
-          "$99 legt die Argumente ab und ruft den Flug");
+          "$99 stores the arguments and calls the flight");
 }
 
 EVERMORE_TEST(escape_camera_on_figure) {
@@ -78,15 +78,15 @@ EVERMORE_TEST(escape_camera_on_figure) {
     vm.w16(kBoyEntity + kEntityX, 536);
     vm.w16(kBoyEntity + kEntityY, 1176);
     place_camera(vm);
-    check(vm.r16(kScrollX) == 408 && vm.r16(kScrollY) == 1056, "$9094B0: die Figur in der Mitte");
+    check(vm.r16(kScrollX) == 408 && vm.r16(kScrollY) == 1056, "$9094B0: the figure in the middle");
     vm.w16(kBoyEntity + kEntityX, 40);
     vm.w16(kBoyEntity + kEntityY, 1270);
     place_camera(vm);
-    check(vm.r16(kScrollX) == 0 && vm.r16(kScrollY) == 1280 - 224, "am Rand begrenzt");
+    check(vm.r16(kScrollX) == 0 && vm.r16(kScrollY) == 1280 - 224, "clamped at the edge");
 }
 
 EVERMORE_TEST(escape_anim_jump_and_sound_params) {
-    // $40 $1234, $3B nach $8010, dort Warten 1 als letzter Opcode.
+    // $40 $1234, $3B to $8010, there wait 1 as the last opcode.
     auto rom = rom_with(0xC08000, {0x40, 0x34, 0x12, 0x3B, 0x10, 0x80});
     rom[(0xC08010 & 0x3FFFFF)] = 0x81;
     struct Host : AnimHost {
@@ -103,21 +103,21 @@ EVERMORE_TEST(escape_anim_jump_and_sound_params) {
     ActorBlock b;
     b.start_script(0xC08000);
     const AnimTick t = anim_tick(reader, b, kBoyEntity, &host);
-    check(t.complete && host.params == std::vector<std::uint16_t>{0x1234}, "$40 gibt das Wort als Klangparameter");
-    check(static_cast<std::uint16_t>(b.script()) == 0x8011, "$3B springt, der Takt endet am Ziel");
+    check(t.complete && host.params == std::vector<std::uint16_t>{0x1234}, "$40 passes the word as sound parameter");
+    check(static_cast<std::uint16_t>(b.script()) == 0x8011, "$3B jumps, the tick ends at the target");
 }
 
 EVERMORE_TEST(escape_anim_leap) {
-    // $45 $0030, dann Warten 1 als letzter Opcode. Ohne ihn fror der springende Raptor auf Karte 92 ein.
+    // $45 $0030, then wait 1 as the last opcode. Without it the jumping raptor froze on map 92.
     const auto rom = rom_with(0xC08000, {0x45, 0x30, 0x00, 0x81});
     const SpriteRom reader(rom);
     ActorBlock low;
     low.start_script(0xC08000);
-    check(anim_tick(reader, low, kBoyEntity).complete && low.get(ActorWord::Height2) == 0x30, "$45: Absprung");
+    check(anim_tick(reader, low, kBoyEntity).complete && low.get(ActorWord::Height2) == 0x30, "$45: take-off");
     ActorBlock high;
     high.start_script(0xC08000);
     high.set(ActorWord::Height, 0x640);
-    check(anim_tick(reader, high, kBoyEntity).complete && high.get(ActorWord::Height2) == 0, "$45: Decke $0640");
+    check(anim_tick(reader, high, kBoyEntity).complete && high.get(ActorWord::Height2) == 0, "$45: ceiling $0640");
 }
 
 EVERMORE_TEST(escape_button_wait_takes_only_new_presses) {
@@ -125,11 +125,11 @@ EVERMORE_TEST(escape_button_wait_takes_only_new_presses) {
     const auto b = static_cast<std::uint16_t>(Pad::B);
     const auto nmi = [&wram](std::uint16_t held) { store_pad_latch(wram, read_pad_latch(wram, held)); };
     nmi(b);
-    check(take_buttons(wram, b) == b, "eine gedrückte Taste liegt nach dem NMI an");
+    check(take_buttons(wram, b) == b, "a pressed button is there after the NMI");
     nmi(b);
-    check(take_buttons(wram, b) == 0, "gehalten zählt sie nicht noch einmal");
+    check(take_buttons(wram, b) == 0, "held it does not count again");
     nmi(0);
     nmi(b);
-    nmi(b);  // zweite Abfrage im selben Bild (Figurenschleife, Ringmenü) ändert nichts
-    check(take_buttons(wram, b) == b, "losgelassen und neu gedrückt zählt sie");
+    nmi(b);  // a second poll in the same frame (figure loop, ring menu) changes nothing
+    check(take_buttons(wram, b) == b, "released and pressed again it counts");
 }

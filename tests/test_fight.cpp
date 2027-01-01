@@ -1,27 +1,27 @@
-// Der erste Kampf auf Karte 70 nach dem Ringmenü (Bild 21239, secret-of-evermore-re docs/combat.md, "Prüfnähte") gegen
-// den Mitschnitt je Bild: Angriff, Hieb, Trefferwurf, Schaden, Reaktion, Geschosse und die Gegnerlogik.
+// The first fight on map 70 after the ring menu (frame 21239, secret-of-evermore-re docs/combat.md, "Prüfnähte")
+// against the per-frame recording: attack, blow, hit roll, damage, reaction, projectiles and the enemy logic.
 //
-// Mitschnitt (EVERMORE_FIGHT, sonst <rom-ordner>/../fight/s7), erzeugt im Ordner secret-of-evermore-re mit
+// Recording (EVERMORE_FIGHT, else <rom folder>/../fight/s7), made in the folder secret-of-evermore-re with
 //   uv run python tools/field/combat_probe.py <re-evermore>/.local/fight/s7 <re-evermore>/.local/oracle
 //     92-ring-seite-bazooka-munition kampf-sieg CMB_FROM=21210 CMB_TO=22400
 //     CMB_STATE=21238,21321,21325,21531,21579,21581
 //     CMB_DUMP=0000-01FF,0A00-0BFF,0E00-0FFF,2200-29FF,3364-3DE4,3DE5-4E88,4E89-50A6,6387-66FF
 //     CMB_EXEC=8FB99B,8FBA2C,8FBA37,8FBA39,8FC021,8FC02E
-// (CMB_DUMP wie die Bereiche in tests/fight_frames.h). Daraus state_21238_*.bin (Einstieg), frames.bin (WRAM je Bild),
-// rng.txt, snd.txt, oracle/trace.csv (Tasten und Zufall) und oracle/hits.csv.
+// (CMB_DUMP as the ranges in tests/fight_frames.h). From it state_21238_*.bin (entry), frames.bin (WRAM per frame),
+// rng.txt, snd.txt, oracle/trace.csv (buttons and random numbers) and oracle/hits.csv.
 //
-// Die Bilder der Schadenszahlen und der Lauf ab Prüfpunkt 73 (auch für tests/e2e_fight.cpp) liegen daneben in fight/p5:
+// Frames of the damage numbers and the run from checkpoint 73 (also for tests/e2e_fight.cpp) are beside it in fight/p5:
 //   uv run python tools/field/combat_probe.py <re-evermore>/.local/fight/p5 <re-evermore>/.local/oracle
 //     73-erste-spielbare-karte-ruhe kampf-sieg CMB_FROM=19233 CMB_TO=22400 CMB_STATE=21238,21535,21600,21965
-//     CMB_DUMP=(wie oben),1460-146F
+// CMB_DUMP=(as above),1460-146F
 //
-// Die Roboter denken, laufen und schießen in der Engine selbst. Aus dem Mitschnitt kommt nur, was am Original an der
-// freien Rechenzeit hängt (docs/architecture.md, Punkt 6):
-// - der Zufall: vor jedem Durchlauf die vier Wörter des Originals (PassSeam);
-// - wie weit die Leerlaufschleife mit der Wegsuche kommt (FieldActors::idle_search): sie sucht, bis ihr Zeiger
-//   $3BC3/$3BC5 und der Zufall stehen wie im Original am Ende des Bildes. Ohne diese zweite Naht sucht die Engine je
-//   Durchlauf eine feste Runde; fight_robots_with_random_only zeigt, ab wann das zu sehen ist (Bild 21759: dieselbe
-//   Spur, die Engine glättet sie ein Bild früher).
+// The robots think, walk and shoot in the engine itself. From the recording comes only what depends in the original on
+// the free computing time (docs/architecture.md, point 6):
+// - the random numbers: before every pass the four words of the original (PassSeam);
+// - how far the idle loop gets with the path search (FieldActors::idle_search): it searches until its pointer
+//   $3BC3/$3BC5 and the random numbers stand as in the original at the end of the frame. Without this second seam the
+//   engine searches one fixed round per pass; fight_robots_with_random_only shows from when on that can be seen (frame
+//   21759: the same trail, the engine smooths it one frame earlier).
 #include <algorithm>
 #include <array>
 #include <cstdio>
@@ -59,21 +59,21 @@ using evermore::test::skip;
 namespace {
 
 constexpr int kStartMap = 70;
-// Einstieg am Ende von Bild 21238. Die Spezifikation nennt 21219, doch bis 21238 schließt noch das Ringmenü ohne
-// Takt und schreibt dabei die Paletten der Roboter (+$0C) und VRAM/OAM zurück; das gehört zu S8.
+// Entry at the end of frame 21238. The specification names 21219, but up to 21238 the ring menu is still closing
+// without ticks, writing back the palettes of the robots (+$0C) and VRAM/OAM; that belongs to S8.
 constexpr int kStateFrame = 21238, kFirstPass = 21239;
-// Der zweite Roboter stirbt bei 22228, verschwindet bei 22258 aus der Kette, und bis hier zählt jedes Bild: bei 22290
-// lädt das Original das Siegeslied und verliert Bilder (den Rest vergleicht tests/test_e2e.cpp).
+// The second robot dies at 22228, leaves the chain at 22258, and up to here every frame counts: at 22290 the
+// original loads the victory song and loses frames (tests/test_e2e.cpp compares the rest).
 constexpr int kLastFrame = 22289;
-// Bis hierher reicht allein der Zufall: ab Bild 21761 läuft Roboter 3 die früher geglättete Spur.
+// Up to here the random numbers alone are enough: from frame 21761 on robot 3 walks the trail smoothed earlier.
 constexpr int kLastRandomOnly = 21760;
 
 constexpr std::uint16_t kBoy = 0x4E89, kRobot2 = 0x3F01, kRobot3 = 0x3F8F;
-// Prüfpunkt 78: das Bild, ab dem der Kampf frei läuft, und wie lange der Lauf ohne Nähte spielt (60 s).
+// Checkpoint 78: the frame from which the fight runs free, and how long the run plays without seams (60 s).
 constexpr int kFirstFreeFrame = 20155, kPlayFrames = 3000;
 constexpr std::uint16_t kAttacking = 7;  // +$78
 constexpr std::size_t kAmmo = 0x2345, kEffects = 0x6387, kEffectSize = 0x2C, kRing = 0x0EC4;
-constexpr std::size_t kDefeated = 0x2865;  // Skriptvariable: besiegte Roboter
+constexpr std::size_t kDefeated = 0x2865;  // script variable: robots defeated
 
 struct Hit {
     int frame = 0;
@@ -89,7 +89,7 @@ std::vector<Hit> load_hits(const std::filesystem::path& path) {
     std::vector<Hit> out;
     std::ifstream in(path);
     std::string line;
-    evermore::test::read_line(in, line);  // Kopf
+    evermore::test::read_line(in, line);  // header
     while (evermore::test::read_line(in, line)) {
         std::istringstream s(line);
         std::array<std::string, 5> cell;
@@ -101,7 +101,7 @@ std::vector<Hit> load_hits(const std::filesystem::path& path) {
     return out;
 }
 
-// Klangkommandos $04 des Mitschnitts: Animationen und "Ladung voll" ($18).
+// Sound commands $04 of the recording: animations and "charge full" ($18).
 std::vector<std::pair<int, int>> load_sounds(const std::filesystem::path& path) {
     std::vector<std::pair<int, int>> out;
     std::ifstream in(path);
@@ -119,11 +119,11 @@ std::vector<std::pair<int, int>> load_sounds(const std::filesystem::path& path) 
 struct FightData {
     test::FightFrames frames;
     test::Trace trace;
-    PpuState regs;  // Register des Prüfpunkts 78: derselbe Schirm wie im Kampf
+    PpuState regs;  // registers of checkpoint 78: the same screen as in the fight
     std::filesystem::path dir;
 };
 
-// Zustand am Ende eines Bildes, ab dem ein Lauf weiterspielt.
+// State at the end of a frame from which a run plays on.
 struct Entry {
     std::vector<std::uint8_t> wram;
     PpuState base;
@@ -148,7 +148,7 @@ bool load_entry(const FightData& d, int frame, Entry& e) {
            e.wram.size() == script::kWramSize && load_state(d.dir, frame, e.base);
 }
 
-// false mit skip(), wenn etwas fehlt.
+// false with skip() if something is missing.
 bool load_fight(const std::string& rom_dir, FightData& d) {
     d.dir = test::dump_dir(rom_dir, "EVERMORE_FIGHT", std::filesystem::path("fight") / "s7");
     const auto cp = test::dump_dir(rom_dir, "EVERMORE_ORACLE", "oracle") / "78-kampf-beginn";
@@ -162,26 +162,26 @@ bool load_fight(const std::string& rom_dir, FightData& d) {
     return true;
 }
 
-// Abweichungen eines Felds über die Bilder: wie viele und die erste.
+// Differences of a field over the frames: how many and the first.
 struct Tally {
     int bad = 0, seen = 0;
     std::string first;
     void add(int frame, unsigned got, unsigned want) {
         ++seen;
         if (got == want) return;
-        if (!bad++) first = evermore::format("zuerst Bild {}: {:X} statt {:X}", frame, got, want);
+        if (!bad++) first = evermore::format("first frame {}: {:X} instead of {:X}", frame, got, want);
     }
     std::string text(const std::string& what) const {
-        return evermore::format("{}: {} von {} gleich{}", what, seen - bad, seen, bad ? ", " + first : "");
+        return evermore::format("{}: {} of {} equal{}", what, seen - bad, seen, bad ? ", " + first : "");
     }
 };
 
 class FightRun {
 public:
-    // frame: Bild, an dessen Ende entry steht. search: auch die Wegsuche so weit wie im Original.
+    // frame: frame at whose end entry stands. search: also the path search as far as in the original.
     FightRun(const game::GameData& data, const FightData& d, int frame, const Entry& entry, bool search = true)
         : d_(d), stage_(data, *data.room(kStartMap), frame, entry.wram, entry.base) {
-        // Zufall wie im Original vor den Figuren.
+        // Random numbers as in the original before the figures.
         stage_.set_pass_seam([this](script::Vm& vm) {
             if (const test::Trace::Row* row = d_.trace.row(now_ - 1)) test::set_trace_rng(vm, row->rng);
         });
@@ -203,7 +203,7 @@ public:
     const FieldActors& actors() const { return *stage_.actors(); }
 
 private:
-    // Weiter, bis der Zeiger der Suche und der Zufall stehen wie am Ende dieses Bildes (tests/fight_frames.h).
+    // On until the search pointer and the random numbers stand as at the end of this frame (tests/fight_frames.h).
     bool searches(evermore::span<const std::uint8_t> wram, int done) const {
         const auto* want = d_.frames.at(now_);
         return want ? test::search_on(*want, wram, done) : done < test::kSearchRound;
@@ -218,8 +218,8 @@ struct Field {
     const char* name;
     std::size_t offset;
 };
-// Je Figur: Treffer (HP, anstehender Schaden, Flags, Ladung, Sperre je Angreifer), Körper (Zustand, Lage, Blick,
-// Animation) und die Gegnerlogik (Ziel, Zustand, Zeit; beim Jungen bleiben sie 0 bzw. das Ziel).
+// Per figure: hits (HP, pending damage, flags, charge, lock per attacker), body (state, position, facing,
+// animation) and the enemy logic (target, state, time; for the boy they stay 0 or the target).
 constexpr std::array<Field, 17> kFields = {{{"HP", 0x2A},
                                             {"Schaden +$76", 0x76},
                                             {"Trefferflags +$12", 0x12},
@@ -255,7 +255,7 @@ void compare_figures(Tallies& t, int frame, Bytes got, const std::vector<std::ui
     for (std::size_t i = 0; i < 3; ++i) t.add("Munition $2345", frame, got[kAmmo + i], want[kAmmo + i]);
 }
 
-// Die acht Plätze der Geschosse, +$10 bis +$2B, und der Ring.
+// The eight places of the projectiles, +$10 to +$2B, and the ring.
 void compare_effects(Tallies& t, int frame, Bytes got, const std::vector<std::uint8_t>& want) {
     t.add("Geschossring $0EC4", frame, peek_u16(got, kRing), peek_u16(want, kRing));
     for (std::size_t slot = 0; slot < 8; ++slot) {
@@ -283,9 +283,9 @@ void compare_hits(std::vector<Hit>& hits, int frame, Bytes got, std::array<int, 
     }
 }
 
-// Ein Bild gegen den Abzug: OAM, Sprite-Zeichen $C000-$FFFF, die HP- und die Ladezeile (BG3, Zeilen 25 und 26) und
-// die Farbe der Zahlen (190) und der Gruppe (224-255, Blinken beim Laden). Die übrigen OBJ-Zeilen schließt der Einstieg
-// nicht ein: das Ringmenü gibt den Robotern ihre Farben erst nach Bild 21238 zurück (CGRAM-Warteschlange).
+// One frame against the dump: OAM, sprite characters $C000-$FFFF, the HP and charge row (BG3, rows 25 and 26) and
+// the colour of the numbers (190) and of the group (224-255, blinking while charging). The other OBJ rows are not
+// included by the entry: the ring menu gives the robots their colours back only after frame 21238 (CGRAM queue).
 void compare_screen(int frame, const PpuState& got, const std::filesystem::path& dir) {
     PpuState want;
     if (!load_state(dir, frame, want)) return skip(evermore::format("state_{} fehlt unter {}", frame, dir.string()));
@@ -297,8 +297,8 @@ void compare_screen(int frame, const PpuState& got, const std::filesystem::path&
     colors += got.cgram[190] != want.cgram[190];
     for (std::size_t i = 224; i < want.cgram.size(); ++i) colors += got.cgram[i] != want.cgram[i];
     check(oam == 0 && vram == 0 && hud == 0 && colors == 0,
-          evermore::format("Bild {}: OAM {} Byte anders, Sprite-Zeichen {}, HUD-Zeilen {}, Farben {}", frame, oam, vram,
-                           hud, colors));
+          evermore::format("frame {}: OAM {} bytes differ, sprite characters {}, HUD rows {}, colours {}", frame, oam,
+                           vram, hud, colors));
 }
 
 }  // namespace
@@ -312,8 +312,8 @@ EVERMORE_TEST_DATA(fight_matches_recording) {
     if (!load_entry(d, kStateFrame, entry)) return skip("state_21238_*.bin fehlt unter " + d.dir.string());
     const game::GameData data(std::move(rom), Sram{});
     FightRun run(data, d, kStateFrame, entry);
-    if (!run.playable()) return check(false, "Spiel auf Karte 70 ab Bild 21238");
-    const auto numbers = d.dir.parent_path() / "p5";  // Abzüge der Zahlenbilder, Lauf ab Prüfpunkt 73
+    if (!run.playable()) return check(false, "game on map 70 from frame 21238");
+    const auto numbers = d.dir.parent_path() / "p5";  // dumps of the number frames, run from checkpoint 73
     Tallies tallies;
     std::vector<Hit> hits;
     std::array<int, 3> hp = {30, 30, 30};
@@ -321,32 +321,32 @@ EVERMORE_TEST_DATA(fight_matches_recording) {
         run.step();
         const int f = run.frame();
         const auto* want = d.frames.at(f);
-        if (!want) return check(false, evermore::format("Bild {} fehlt in frames.bin", f));
+        if (!want) return check(false, evermore::format("frame {} is missing in frames.bin", f));
         compare_figures(tallies, f, run.wram(), *want);
         compare_effects(tallies, f, run.wram(), *want);
         compare_hits(hits, f, run.wram(), hp);
-        // Roboterschüsse (21321, 21325), Schuss und Treffer der Bazooka (21579, 21581); dazu die Zahlen in ihrem
-        // Ende (21535), die große des Todesschusses (21600) und die eines Schlags (21965).
+        // Robot shots (21321, 21325), shot and hit of the bazooka (21579, 21581); plus the numbers at their
+        // end (21535), the big one of the death shot (21600) and that of a hit (21965).
         if (f == 21321 || f == 21325 || f == 21579 || f == 21581) compare_screen(f, run.ppu(), d.dir);
         if (f == 21535 || f == 21600 || f == 21965) compare_screen(f, run.ppu(), numbers);
-        if (f == 22229) check(peek_u16(run.wram(), kDefeated) == 2, "$2865 = 2 nach dem zweiten Tod");
-        if (f == 22258) check(!in_chain(run.wram(), kRobot3), "Slot 3 bei 22258 aus der Kette");
+        if (f == 22229) check(peek_u16(run.wram(), kDefeated) == 2, "$2865 = 2 after the second death");
+        if (f == 22258) check(!in_chain(run.wram(), kRobot3), "slot 3 out of the chain at 22258");
     }
     tallies.report();
     const std::vector<Hit> want = load_hits(d.dir / "oracle" / "hits.csv");
-    check(!want.empty() && hits == want, evermore::format("Treffer wie hits.csv: {} von {}", hits.size(), want.size()));
+    check(!want.empty() && hits == want, evermore::format("hits as in hits.csv: {} of {}", hits.size(), want.size()));
     std::vector<std::pair<int, int>> sounds;
     for (const SoundCommand& s : run.sounds())
         if (s.cmd == kSoundSfx) sounds.emplace_back(s.frame, s.p0);
     std::string heard;
     for (const auto& [f, p] : sounds) heard += evermore::format(" {}:{:02X}", f, p);
-    check(sounds == load_sounds(d.dir / "snd.txt"), "Klänge mit Bild wie snd.txt:" + heard);
+    check(sounds == load_sounds(d.dir / "snd.txt"), "sounds with frame as in snd.txt:" + heard);
     std::printf("     Zweige ohne Nachbau: %d, zuletzt %s\n", run.actors().unsupported(),
                 run.actors().last_unsupported().c_str());
 }
 
-// Nur der Zufall aus dem Mitschnitt, die Wegsuche läuft wie im Spiel: Gegnerlogik, Lage, Blick und Ziel beider Roboter
-// stimmen, bis die fertige Spur früher dasteht als im Original.
+// Only the random numbers from the recording, the path search runs as in the game: enemy logic, position, facing
+// and target of both robots match until the finished trail is there earlier than in the original.
 EVERMORE_TEST_DATA(fight_robots_with_random_only) {
     FightData d;
     Entry entry;
@@ -356,19 +356,19 @@ EVERMORE_TEST_DATA(fight_robots_with_random_only) {
     if (!load_entry(d, kStateFrame, entry)) return skip("state_21238_*.bin fehlt unter " + d.dir.string());
     const game::GameData data(std::move(rom), Sram{});
     FightRun run(data, d, kStateFrame, entry, false);
-    if (!run.playable()) return check(false, "Spiel auf Karte 70 ab Bild 21238");
+    if (!run.playable()) return check(false, "game on map 70 from frame 21238");
     Tallies tallies;
     while (run.frame() < kLastRandomOnly) {
         run.step();
         const auto* want = d.frames.at(run.frame());
-        if (!want) return check(false, evermore::format("Bild {} fehlt in frames.bin", run.frame()));
+        if (!want) return check(false, evermore::format("frame {} is missing in frames.bin", run.frame()));
         compare_figures(tallies, run.frame(), run.wram(), *want);
     }
     tallies.report();
 }
 
-// Ohne jede Naht, wie das Spiel selbst läuft: ab Prüfpunkt 78 (das Kampfskript ist zu Ende) laufen beide Roboter los,
-// kommen in eine Linie mit dem Jungen, schießen und treffen ihn irgendwann.
+// Without any seam, as the game itself runs: from checkpoint 78 (the fight script has ended) both robots set off,
+// get into line with the boy, shoot and hit him at some point.
 EVERMORE_TEST_DATA(fight_robots_attack_in_play) {
     auto rom = test::load_europe_rom(rom_dir);
     if (rom.empty()) return skip("keine Europa-ROM unter " + rom_dir);
@@ -382,7 +382,7 @@ EVERMORE_TEST_DATA(fight_robots_attack_in_play) {
         return skip("Prüfpunkt 78 fehlt");
     const game::GameData data(std::move(rom), Sram{});
     game::FieldStage stage(data, *data.room(kStartMap), kFirstFreeFrame, wram, base);
-    if (!stage.actors()) return check(false, "Spiel auf Karte 70 ab Prüfpunkt 78");
+    if (!stage.actors()) return check(false, "game on map 70 from checkpoint 78");
     constexpr std::array<std::uint16_t, 2> kRobots = {kRobot2, kRobot3};
     std::array<int, 2> attacks{}, walked{};
     std::array<std::uint16_t, 2> was{};
@@ -401,31 +401,32 @@ EVERMORE_TEST_DATA(fight_robots_attack_in_play) {
         ring = peek_u16(m, kRing);
     }
     const int hp = peek_u16(stage.wram(), kBoy + 0x2Au);
-    check(walked[0] > 0 && walked[1] > 0, "beide Roboter laufen");
+    check(walked[0] > 0 && walked[1] > 0, "both robots walk");
     check(attacks[0] > 0 && attacks[1] > 0,
-          evermore::format("beide Roboter greifen an: {} und {} Mal, {} Schüsse", attacks[0], attacks[1], shots));
-    check(shots > 0 && hp < 30, evermore::format("der Junge wird getroffen: {} KP", hp));
+          evermore::format("both robots attack: {} and {} times, {} shots", attacks[0], attacks[1], shots));
+    check(shots > 0 && hp < 30, evermore::format("the boy gets hit: {} HP", hp));
     std::printf("     Zweige ohne Nachbau: %d, zuletzt %s\n", stage.actors()->unsupported(),
                 stage.actors()->last_unsupported().c_str());
 }
 
-// $8FDAAD mit DP $4E = $FFFF (kein Steuerblock frei): $3C12,X ist $7F:3C11. Dort stehen hier die Werte von Karte 56
-// (kein fertiger Weg); in Bank $7E läge an derselben Stelle "geradewegs" ($0200).
+// $8FDAAD with DP $4E = $FFFF (no control block free): $3C12,X is $7F:3C11. Here the values of map 56 are there
+// (no finished way); in bank $7E "straight on" ($0200) would lie at the same spot.
 EVERMORE_TEST(fight_steering_without_block_reads_bank_7f) {
     constexpr std::uint16_t kFigure = 0x40AB, kSteered = 0x0800;
     std::vector<std::uint8_t> wram(0x20000, 0);
     write_u16(wram, 0x3C11, 0x0200);
     write_u16(wram, 0x13C11, 0x4800);
-    wram[kFigure + 0x0E] = 1;  // Wartezähler der Animation: in diesem Takt kein Würfeln
+    wram[kFigure + 0x0E] = 1;  // wait counter of the animation: no dice roll in this tick
     FigureRef figure(wram, kFigure);
     figure.set(ActorWord::MaxStep, 5);
     ControlBlocks(wram).steer(figure, 0xFFFF);
-    check((figure.get(ActorWord::State) & kSteered) == 0, "kein fertiger Weg: +$10 Bit 11 wieder aus");
-    check(figure.get(ActorWord::MaxStep) == 0, "geradeaus ohne Wurf: Schritt 0");
+    check((figure.get(ActorWord::State) & kSteered) == 0, "no finished way: +$10 bit 11 off again");
+    check(figure.get(ActorWord::MaxStep) == 0, "straight on without a roll: step 0");
 }
 
-// Das geworfene Geschoss der Fluggegner im Dschungel ($90:D9E1, Takt $90DEBF): es fliegt gerade, steigt mit 24 und
-// verliert je Takt eins, und verschwindet, wenn die Höhe unter den Boden fiele (nach 24k - k(k+1)/2 < 0, k = 48).
+// The thrown projectile of the flying enemies in the jungle ($90:D9E1, tick $90DEBF): it flies straight, rises with
+// 24 and loses one per tick, and vanishes when the height would fall below the ground (after 24k - k(k+1)/2 < 0, k =
+// 48).
 EVERMORE_TEST_DATA(fight_thrown_projectile_falls) {
     const std::vector<std::uint8_t> rom_bytes = test::load_europe_rom(rom_dir);
     if (rom_bytes.empty()) return skip("keine Europa-ROM unter " + rom_dir);
@@ -443,7 +444,7 @@ EVERMORE_TEST_DATA(fight_thrown_projectile_falls) {
     Fight fight(vm.mem, rom, &tables);
     std::string unsupported;
     launch_projectile(vm.mem, rom, tables, fight, kOwner, owner, AnimLaunch{kRecord, 0, 0, 0}, unsupported);
-    check(unsupported.empty(), "der Satz ist nachgebaut: " + unsupported);
+    check(unsupported.empty(), "the record is rebuilt: " + unsupported);
     constexpr std::size_t kSlot = effect_list::kFirst, kSlotOwner = 0x10, kSlotX = 0x14, kSlotHeight = 0x18;
     int ticks = 0, peak = 0;
     std::uint16_t x = 0;
@@ -457,8 +458,8 @@ EVERMORE_TEST_DATA(fight_thrown_projectile_falls) {
         ++ticks;
     }
     check(unsupported.empty() && ticks == 48 && peak == 276,
-          evermore::format("48 Takte, Scheitel 276: {} Takte, Scheitel {} {}", ticks, peak, unsupported));
-    check((x >> 4) == kStart + 47 * 4, evermore::format("je Takt vier Pixel nach rechts: bei {}", x >> 4));
+          evermore::format("48 ticks, peak 276: {} ticks, peak {} {}", ticks, peak, unsupported));
+    check((x >> 4) == kStart + 47 * 4, evermore::format("four pixels right per tick: at {}", x >> 4));
 }
 
 namespace {

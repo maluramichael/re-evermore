@@ -1,6 +1,6 @@
-// Flug der Fluchtkapsel (scene/flight, scene/flight_snes): Weg, Helligkeit, Ton und Aufbau des Bilds ohne
-// Spieldaten, dazu Lage, Karte und Dauer gegen den WRAM der Orakel-Prüfpunkte 102 bis 104. Die Bilder selbst prüft
-// tests/test_e2e.cpp. Flugarten ohne Nachbau: das Skript läuft weiter.
+// Flight of the escape pod (scene/flight, scene/flight_snes): way, brightness, sound and build of the picture without
+// game data, plus position, map and duration against the WRAM of the oracle checkpoints 102 to 104. The pictures
+// themselves are checked by tests/test_e2e.cpp. Flight types not rebuilt: the script runs on.
 #include <algorithm>
 #include <array>
 #include <cstdint>
@@ -30,13 +30,13 @@ using evermore::test::skip;
 
 namespace {
 
-// Argumente des Befehls $99 im Siegesskript: von Feld (0, 0) nach (52, 28), Kurs $4000.
+// Arguments of command $99 in the victory script: from cell (0, 0) to (52, 28), heading $4000.
 constexpr FlightPath kPodPath{0x00, 0x00, 0x34, 0x1C, 0x4000};
-constexpr int kPasses = 512;  // Durchläufe bis zum Ende des Wegs, ab Bildzähler $5B52
-// Tonbefehle der Flugschleife im Original (Mesen-Mitschnitt der Ports, Bilder 24328 bis 24845): 1024 Kommandos, je
-// Durchlauf $28 und $2C, FNV-1a über Kommando und beide Parameterbytes. Mitschnitt (log.txt, frames.txt, VRAM und
-// WRAM) samt Skripten in <rom-ordner>/../field/flight; neu aufnehmen im Ordner secret-of-evermore-re mit
-// uv run python <rom-ordner>/../field/flight/run_trace.py flight_trace.lua <ziel>.
+constexpr int kPasses = 512;  // passes until the end of the way, from frame counter $5B52
+// Sound commands of the flight loop in the original (Mesen recording of the ports, frames 24328 to 24845): 1024
+// commands, per pass $28 and $2C, FNV-1a over command and both parameter bytes. Recording (log.txt, frames.txt, VRAM
+// and WRAM) with scripts in <rom folder>/../field/flight; to record again, in the folder secret-of-evermore-re
+// uv run python <rom folder>/../field/flight/run_trace.py flight_trace.lua <target>.
 constexpr std::uint32_t kSoundHash = 0x1ED424AD;
 
 void add_command(std::uint32_t& hash, std::uint8_t command, std::uint16_t param) {
@@ -44,7 +44,7 @@ void add_command(std::uint32_t& hash, std::uint8_t command, std::uint16_t param)
         hash = (hash ^ static_cast<std::uint32_t>(byte)) * 0x01000193u;
 }
 
-// Ein Durchlauf mit dem Bildzähler des Originals (er zählt ab dem Aufbau eins je Bild).
+// One pass with the frame counter of the original (it counts one per frame from the build on).
 std::optional<FlightSounds> pass(Flight& f, int n) {
     return f.step(static_cast<std::uint16_t>(kE2eFlightNmiCount + n));
 }
@@ -65,12 +65,12 @@ EVERMORE_TEST(flight_path_sound_and_picture_without_data) {
 
     SpriteSnes sprites(rom);
     PpuState before;
-    before.vram[0xA000] = 0x99;  // was der Flug nicht lädt, bleibt
+    before.vram[0xA000] = 0x99;  // what the flight does not load stays
     const FlightSnes out(data, before, sprites, 0x25);
 
     const std::optional<FlightSounds> first = pass(f, 1);
-    check(first && first->volume == 0 && first->tone == 0x96 * 4, "erster Durchlauf: Musik stumm, Höhe 0");
-    check(f.x() == 8 && f.y() == 8 && f.brightness() == 0 && f.heading() == 0x3D00, "Anfang: Feld (0, 0), Bild dunkel");
+    check(first && first->volume == 0 && first->tone == 0x96 * 4, "first pass: music muted, height 0");
+    check(f.x() == 8 && f.y() == 8 && f.brightness() == 0 && f.heading() == 0x3D00, "start: cell (0, 0), picture dark");
     int passes = 1, loudest = 0, brightest = 0, highest = 0;
     while (const std::optional<FlightSounds> s = pass(f, passes + 1)) {
         ++passes;
@@ -79,38 +79,39 @@ EVERMORE_TEST(flight_path_sound_and_picture_without_data) {
         highest = std::max(highest, f.height());
         if (passes > kPasses) break;
     }
-    check(passes == kPasses, evermore::format("{} Durchläufe: der Weg steht jedes zweite Viererpäckchen", passes));
-    check(loudest == 0xFF && brightest == 0x0E && highest == 0x7C, "Musik voll, Helligkeit höchstens 14, Höhe $7C");
-    check(f.brightness() == 0 && f.progress() == 256, "Ende: Bild dunkel");
-    check(!pass(f, passes + 1), "nach dem Ende kein Durchlauf mehr");
+    check(passes == kPasses, evermore::format("{} passes: the way stands still every second group of four", passes));
+    check(loudest == 0xFF && brightest == 0x0E && highest == 0x7C, "music full, brightness at most 14, height $7C");
+    check(f.brightness() == 0 && f.progress() == 256, "end: picture dark");
+    check(!pass(f, passes + 1), "no pass after the end");
 
     out.draw(f, sprites);
     sprites.nmi();
     PpuState picture;
     out.compose(f, f.brightness(), sprites, picture);
-    check(picture.regs.bgmode == 7 && picture.regs.tm == 0x11 && picture.regs.cgadsub == 0x10, "Register des Flugs");
-    check(picture.vram[0] == 0x22 && picture.vram[1] == 0x11, "Mode 7: Karte unten, Zeichen oben im Wort");
-    check(picture.vram[0x8000] == 0x33 && picture.vram[0xA000] == 0x99, "feste Grafik, Rest bleibt");
+    check(picture.regs.bgmode == 7 && picture.regs.tm == 0x11 && picture.regs.cgadsub == 0x10,
+          "registers of the flight");
+    check(picture.vram[0] == 0x22 && picture.vram[1] == 0x11, "Mode 7: map low, characters high in the word");
+    check(picture.vram[0x8000] == 0x33 && picture.vram[0xA000] == 0x99, "fixed graphics, the rest stays");
     check(picture.vram[0xC000] == 0x44 && picture.vram[0xD000] == 0x55 && picture.vram[0xD800] == 0x66,
-          "feste Sprite-Zeichen");
-    check(picture.cgram[0xC1] == (0x1A << 5 | 0x1A) && f.colors()[0xC1] == 0, "Radarfarbe erst in der Ausgabe");
+          "fixed sprite characters");
+    check(picture.cgram[0xC1] == (0x1A << 5 | 0x1A) && f.colors()[0xC1] == 0, "radar colour only in the output");
 }
 
 EVERMORE_TEST(flight_data_error_names_address) {
     std::vector<std::uint8_t> rom(0x300000, 0);
-    rom[0x0637DC] = 3;  // Kennung LZSS, Länge 0
+    rom[0x0637DC] = 3;  // LZSS tag, length 0
     std::string error;
     try {
         read_flight_data(rom);
     } catch (const std::runtime_error& e) {
         error = e.what();
     }
-    check(error == "Flug: Zeichen mit falscher Länge bei $C637DC", "Fehler mit Adresse: " + error);
+    check(error == "Flug: Zeichen mit falscher Länge bei $C637DC", "error with address: " + error);
 }
 
-// Die zwei Rufe von $99 außer der Fluchtkapsel, mit den Skripten der ROM: Karte 54 (Art 21) wechselt danach auf Karte
-// 58, Karte 58 (Art 22) auf Karte 57. Gestartet werden sie im Dschungel (Prüfpunkt 121), der Flug braucht nichts von
-// der Karte.
+// The two calls of $99 other than the escape pod, with the scripts of the ROM: map 54 (type 21) changes to map
+// 58 afterwards, map 58 (type 22) to map 57. They are started in the jungle (checkpoint 121), the flight needs
+// nothing of the map.
 EVERMORE_TEST_DATA(flight_kinds_without_rebuild_go_on) {
     struct Call {
         std::uint32_t script;
@@ -119,7 +120,7 @@ EVERMORE_TEST_DATA(flight_kinds_without_rebuild_go_on) {
     constexpr std::array<Call, 2> kCalls = {{{0x98D20B, 21, 58}, {0x98CB9E, 22, 57}}};
     constexpr int kMaxFrames = 120;
     std::vector<std::uint8_t> rom = evermore::test::load_europe_rom(rom_dir);
-    if (rom.empty()) return check(false, "Europa-ROM geladen");
+    if (rom.empty()) return check(false, "Europe ROM loaded");
     const auto dir = evermore::test::dump_dir(rom_dir, "EVERMORE_ORACLE", "oracle") / "121-dschungel-kontrolle";
     std::vector<std::uint8_t> wram;
     PpuState base;
@@ -138,7 +139,7 @@ EVERMORE_TEST_DATA(flight_kinds_without_rebuild_go_on) {
         });
         const ScriptMap& map = *stage.script_map();
         int frames = 0;
-        bool lit = false;  // zwischen Flug und neuer Karte bleibt das Bild dunkel
+        bool lit = false;  // between flight and new map the picture stays dark
         const auto reported = [&stage, &call] {
             const std::vector<std::string> gaps = stage.report().gaps;
             const std::string want = evermore::format("Flug der Art {} ohne Nachbau ($80BC00)", call.kind);
@@ -150,15 +151,15 @@ EVERMORE_TEST_DATA(flight_kinds_without_rebuild_go_on) {
             lit = lit || (dark && !(stage.ppu().regs.inidisp & 0x80));
         }
         check(map.map() == call.next_map && stage.report().halt.empty(),
-              evermore::format("Art {}: Skript wechselt nach {} Bildern auf Karte {} (verlangt {}) {}", call.kind,
-                               frames, map.map(), call.next_map, stage.report().halt));
-        check(reported() && !map.flying() && !lit, "der Flug ist als Lücke gemeldet, das Bild bleibt dunkel");
+              evermore::format("type {}: script changes after {} frames to map {} (required {}) {}", call.kind, frames,
+                               map.map(), call.next_map, stage.report().halt));
+        check(reported() && !map.flying() && !lit, "the flight is reported as a gap, the picture stays dark");
     }
 }
 
 EVERMORE_TEST_DATA(flight_state_matches_oracle) {
     const std::vector<std::uint8_t> rom = evermore::test::load_europe_rom(rom_dir);
-    if (rom.empty()) return check(false, "Europa-ROM geladen");
+    if (rom.empty()) return check(false, "Europe ROM loaded");
     const auto oracle = evermore::test::dump_dir(rom_dir, "EVERMORE_ORACLE", "oracle");
     const FlightData data = read_flight_data(rom);
     Flight f(data, rom, kPodPath);
@@ -176,7 +177,7 @@ EVERMORE_TEST_DATA(flight_state_matches_oracle) {
         std::vector<std::uint8_t> w;
         if (!evermore::test::read_file(oracle / name / "wram.bin", w) || w.size() < 0x20000)
             return skip("WRAM von " + std::string(name) + " fehlt unter " + oracle.string());
-        // Das WRAM steht am Ende von Bild F, nach dem Durchlauf dieses Bilds.
+        // The WRAM stands at the end of frame F, after this frame's pass.
         const int frame = name[2] == '2' ? 24337 : name[2] == '3' ? 24417 : 24618;
         while (done < frame - kE2eFlightFirstPass + 1 && advance()) {
         }
@@ -184,16 +185,15 @@ EVERMORE_TEST_DATA(flight_state_matches_oracle) {
         const FlightView& v = f.view();
         check(f.progress() == word(0x0E74) - 0x100 && f.x() == word(0x14AE) && f.y() == word(0x14B0) &&
                   f.heading() == word(0x14B2) && f.height() == word(0x14BC),
-              evermore::format("{}: Weg, Lage, Kurs und Höhe wie $0E74, $14AE-$14BC", name));
+              evermore::format("{}: way, position, heading and height as $0E74, $14AE-$14BC", name));
         check(static_cast<std::uint16_t>(v.a) == word(0x149A) && static_cast<std::uint16_t>(v.b) == word(0x149C) &&
                   v.center_x == word(0x14A2) && v.center_y == word(0x14A4) && v.scroll_x == word(0x010E) &&
                   v.scroll_y == word(0x0110) && f.brightness() == w[0x0106],
-              evermore::format("{}: Matrix, Drehpunkt, Ausschnitt und Helligkeit wie im WRAM", name));
+              evermore::format("{}: matrix, pivot, window and brightness as in WRAM", name));
     }
     while (done <= kPasses && advance()) {
     }
-    check(done == kPasses,
-          evermore::format("Ende nach {} Durchläufen (Original: Abbruch im 513. in Bild 24841)", done));
+    check(done == kPasses, evermore::format("end after {} passes (original: stop in the 513th in frame 24841)", done));
     check(hash == kSoundHash,
-          evermore::format("Tonbefehle $28 und $2C aller Durchläufe wie im Original ({:08X})", hash));
+          evermore::format("sound commands $28 and $2C of all passes as in the original ({:08X})", hash));
 }
