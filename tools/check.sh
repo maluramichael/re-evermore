@@ -139,4 +139,10 @@ if ! env "$background=1" SDL_AUDIODRIVER=dummy nice "$program" "$BUILD/no-game" 
   fail "tests failed, whole output in $log"
 fi
 tail -n 2 "$log"
-echo "check: all good (format, tidy, asan)"
+# The cases with game data that the change can break (tools/affected.py), only where the game data is (DATA_DIR).
+game=$(setting DATA_DIR)
+if [ -f tools/affected.py ] && [ -n "$game" ] && [ -n "$(ls -A "$game" 2>/dev/null)" ]; then
+  echo "== check: affected"
+  uv run --no-project python -I tools/affected.py --run --budget 90 < /dev/null || fail "tests of the change failed (tools/affected.py)"
+fi
+echo "check: all good (format, tidy, asan, affected)"

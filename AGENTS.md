@@ -27,7 +27,7 @@ re-evermore is a new engine in C++ for Secret of Evermore (Squaresoft, SNES, 199
 | Linux (native, SDL2, the same parts as macOS) | `sh tools/build-linux.sh [-t [filter]]`, details in [docs/linux.md](docs/linux.md) |
 | Before a pull request | Windows `uv run --no-project python -I tools/check.py`, macOS and Linux `tools/check.sh`; everywhere `uv run --no-project python -I tools/check_files.py` |
 
-Tests that need the ROM skip themselves without it, so report the number of skipped cases. A new file reader gets a case in `tests/test_broken_files.cpp`; the CI job `sanitizers` runs it under clang's address, leak and undefined behaviour checks on Linux ([docs/building.md](docs/building.md)). Git hooks live in `.githooks/`; switch them on in every clone with the absolute path of the main work tree: `git config core.hooksPath "<main tree>/.githooks"`.
+Tests that need the ROM skip themselves without it, so report the number of skipped cases. `uv run --no-project python -I tools/affected.py` lists the cases your change can break, each with its reason, `--run` builds and runs them (`--explain <case>`, `--full`; how it chooses: the head of [tools/affected.py](tools/affected.py)). A new file reader gets a case in `tests/test_broken_files.cpp`; the CI job `sanitizers` runs it under clang's address, leak and undefined behaviour checks on Linux ([docs/building.md](docs/building.md)). Git hooks live in `.githooks/`; switch them on in every clone with the absolute path of the main work tree: `git config core.hooksPath "<main tree>/.githooks"`.
 
 Platform code belongs only in `*_sdl`, `*_posix`, `*_coretext`, `*_freetype` and `platform/os.h`. The Windows path stays as it is and has to be built on Windows after a change to shared code.
 
