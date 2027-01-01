@@ -55,6 +55,14 @@ std::unique_ptr<Scene> BootStage::clone() const {
     return copy;
 }
 
+void NameStage::step(std::uint16_t buttons) {
+    const int frame = scene_.frame();
+    taken_ &= buttons;
+    scene_.step(static_cast<std::uint16_t>(buttons & ~taken_));
+    if (const auto effect = static_cast<std::uint8_t>(scene_.sound()); effect != 0)
+        sounds_.push_back({frame, kSoundSfx, effect, 0, song()});
+}
+
 int NameStage::song() const {
     const NameEntryState& st = scene_.logic();
     if (st.from() == NameEntryScene::From::Title && st.frame() >= st.first_frame() + kNameSongDelay) return kNameSong;

@@ -21,6 +21,8 @@
 #include "core/format.h"
 
 #include "check.h"
+#include "game/menu_stages.h"
+#include "game_support.h"
 #include "rom/rom_check.h"
 #include "save/sram.h"
 #include "scene/load_confirm_snes.h"
@@ -313,6 +315,49 @@ EVERMORE_TEST_DATA(name_entry_oracle_boy) {
 
 EVERMORE_TEST_DATA(name_entry_oracle_ext) {
     run_case(rom_dir, "oracle_ext", inputs_ext(), 2840, "Gfffffffffffffff");
+}
+
+EVERMORE_TEST_DATA(name_entry_sounds) {
+    const auto data = evermore::test::game_data(rom_dir);
+    if (!data) return evermore::test::skip("European ROM missing");
+    const PpuState start;
+    evermore::test::SoundLog sound;
+    game::GameSetup setup;
+    setup.sound = &sound;
+    game::Game boy(*data, std::make_unique<game::NameStage>(*data, start, 0, NameEntryScene::From::Title, 0), setup);
+    NameEntryState dog(data->name_entry(), 0, NameEntryState::Who::Dog, NameEntryState::From::Field);
+
+    // Both PAL menus call $8C8662: $8CBC5A/$8CBC7D/$8CBCA1/$8CBCC9 for movement,
+    // $8CBD13 for letters, $8CBD30 for deletion and $8CBD57 for confirmation.
+    struct Tap {
+        Pad pad;
+        std::uint8_t effect;
+    };
+    std::map<int, Tap> taps{{140, {Pad::Start, 0x12}}, {165, {Pad::X, 0}},        {168, {Pad::Up, 0x03}},
+                            {171, {Pad::Down, 0x03}},  {175, {Pad::Y, 0x3F}},     {185, {Pad::Left, 0x03}},
+                            {195, {Pad::B, 0x3F}},     {205, {Pad::Right, 0x03}}, {215, {Pad::Right, 0x03}},
+                            {225, {Pad::B, 0x40}},     {235, {Pad::Y, 0x3F}},     {420, {Pad::Left, 0x03}},
+                            {430, {Pad::Start, 0x12}}};
+    // The full field still sounds when a letter is refused.
+    for (int i = 0; i < 28; ++i) taps.emplace(250 + 6 * i, Tap{Pad::B, 0x40});
+
+    std::vector<SoundCommand> expected;
+    std::vector<SoundCommand> dog_sounds;
+    const auto keys = game::KeyMap::defaults();
+    for (int frame = 0; frame < 440; ++frame) {
+        const auto tap = taps.find(frame);
+        const int key = tap == taps.end() ? -1 : keys.keys(tap->second.pad).front();
+        boy.update([key](int vk) { return vk == key; }, 1);
+        const Pad dog_pad = frame == 430 ? Pad::B : tap == taps.end() ? Pad{} : tap->second.pad;
+        dog.step(static_cast<std::uint16_t>(dog_pad));
+        const auto previous = taps.find(frame - 1);
+        const std::uint8_t effect = previous == taps.end() ? 0 : previous->second.effect;
+        if (dog.sound() != 0) dog_sounds.push_back({frame, kSoundSfx, static_cast<std::uint8_t>(dog.sound())});
+        if (effect != 0) expected.push_back({frame, kSoundSfx, effect});
+    }
+    check(dog.name() == std::vector<std::uint8_t>(14, 'A'), "Dog layout refuses additional letters");
+    check(dog_sounds == expected, "Dog emits each effect once, on its input frame");
+    check(sound.commands == expected, "Boy forwards each effect once, on its input frame");
 }
 
 EVERMORE_TEST(menu_number_groups_thousands) {

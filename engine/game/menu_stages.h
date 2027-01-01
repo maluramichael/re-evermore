@@ -86,13 +86,11 @@ public:
     SceneKind kind() const override { return SceneKind::NameEntry; }
     const char* name() const override { return "NAME ENTRY"; }
     int frame() const override { return scene_.frame(); }
-    void step(std::uint16_t buttons) override {
-        taken_ &= buttons;
-        scene_.step(static_cast<std::uint16_t>(buttons & ~taken_));
-    }
+    void step(std::uint16_t buttons) override;
     const PpuState& ppu() const override { return scene_.state(); }
     SceneInfo info() const override { return {}; }
     int song() const override;
+    evermore::span<const SoundCommand> sounds() const override { return sounds_; }
     SceneExit exit() const override { return scene_.done() ? SceneExit::Field : SceneExit::None; }
     std::shared_ptr<const SceneCarry> carry() const override;
     std::unique_ptr<Scene> clone() const override { return std::make_unique<NameStage>(*this); }
@@ -101,6 +99,7 @@ public:
 
 private:
     NameEntryScene scene_;
+    std::vector<SoundCommand> sounds_;
     int inherited_song_ = 0;
     std::shared_ptr<const SceneCarry> carry_in_;
     std::uint16_t taken_ = 0;  // abgeholt und noch gehalten
