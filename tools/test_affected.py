@@ -283,6 +283,7 @@ class Map(unittest.TestCase):
  0001:00000010       ??1Ship@@QAE@XZ            00401010 f i game_lib:ship.obj
  0001:00000020       ??__Ekx@@YAXXZ             00401020 f   test_ship.obj
  0001:00000030       _main                      00401030 f   test_main.obj
+ 0001:00000050       _exit                      00401050 f   libucrt:exit.obj
  0002:00000000       ?kTable@@3QBHB             00402000     game_lib:core.obj
  Static symbols
  0001:00000040       ?helper@?A0x1@@YAHXZ        00401040 f   menu.obj
@@ -290,9 +291,10 @@ class Map(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / "t.map"
             path.write_text(text, encoding="latin-1")
-            functions, main, data = affected.read_map(path)
-        self.assertEqual(functions, {0x1000: "game_lib:ship.obj", 0x1030: "test_main.obj", 0x1040: "menu.obj"})
-        self.assertEqual((main, data), (0x1030, {"game_lib:core.obj"}))
+            functions, main, data, ends = affected.read_map(path)
+        self.assertEqual(functions, {0x1000: "game_lib:ship.obj", 0x1030: "test_main.obj", 0x1040: "menu.obj",
+                                     0x1050: "libucrt:exit.obj"})
+        self.assertEqual((main, data, ends), (0x1030, {"game_lib:core.obj"}, {0x1050}))
 
     def test_an_own_object_of_a_shared_name_is_the_one_beside_the_others(self):
         sys.path.insert(0, str(ENGINE.parent))

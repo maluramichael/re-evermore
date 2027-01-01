@@ -215,27 +215,30 @@ class Graph:
 
 # --- The record: what each case ran (Windows) -------------------------------------------------------------------
 
-def read_map(path: Path) -> tuple[dict[int, str], int | None, set[str]]:
+def read_map(path: Path) -> tuple[dict[int, str], int | None, set[str], set[int]]:
     """From a linker map of MSVC: {relative address: object} of the functions that belong to their object, the address
-    of main, and the objects with global data. Left out: inline functions (a header's, placed in any object that uses
-    it) and the initialisers of globals (??__E, ??__F), which every process runs before main."""
+    of main, the objects with global data and the addresses of exit. Left out: inline functions (a header's, placed in
+    any object that uses it) and the initialisers of globals (??__E, ??__F), which every process runs before main."""
     text = path.read_text(encoding="latin-1")
     base = int(re.search(r"Preferred load address is ([0-9a-fA-F]+)", text)[1], 16)
     publics = text.split(" Static symbols")[0]
-    functions, main = {}, None
+    functions, main, ends = {}, None, set()
     for m in re.finditer(r"^ [0-9a-f]{4}:[0-9a-f]{8}\s+(\S+)\s+([0-9a-f]{8,16}) f (i )?\s*(\S+)$", text, re.M):
         if m[1] in ("_main", "main", "_wmain", "wmain", "_WinMain@16", "WinMain", "_wWinMain@16", "wWinMain"):
             main = int(m[2], 16) - base
+        if m[1] in ("_exit", "exit"):  # of the C runtime, 32 and 64 bit: main returned or the program ends
+            ends.add(int(m[2], 16) - base)
         if not m[3] and not m[1].startswith(("??__E", "??__F")):
             functions[int(m[2], 16) - base] = m[4]
     data = set(re.findall(r"^ 000[2-9]:[0-9a-f]{8}\s+\?[^?\s]\S*@@[23]\S*\s+[0-9a-f]{8,16}\s{5}(\S+)$", publics, re.M))
-    return functions, main, data
+    return functions, main, data, ends
 
 
 def debug(command: list[str], maps: dict, seconds: float, **popen) -> tuple[int | None, dict[str, set[int]]]:
     """Runs `command` and the programs it starts under a debugger that sets a breakpoint on every function of `maps`
-    ({exe name: (functions, main, data)}) once main starts and takes it away at the first stop. Gives the exit code
-    (None after `seconds`) and the functions that ran, per exe. Costs a fraction of a second per process."""
+    ({exe name: (functions, main, data, ends)}) once main starts and takes it away at the first stop. Gives the exit
+    code (None after `seconds`) and the functions that ran before exit, per exe: the destructors of globals after it
+    run in every case. Costs a fraction of a second per process."""
     import ctypes
     import struct
     from ctypes import wintypes
@@ -283,6 +286,7 @@ def debug(command: list[str], maps: dict, seconds: float, **popen) -> tuple[int 
                                env={**popen.pop("env", os.environ), "_NO_DEBUG_HEAP": "1"}, **popen)
     event = ctypes.create_string_buffer(256)
     running, waiting, ran = {}, {}, {}  # pid -> (handle, base, saved bytes, functions ran, wow64); pid -> functions
+    ending: dict[int, set[int] | None] = {}  # pid -> the addresses of exit, None once it has been reached
     until, main_ended, code = time.monotonic() + seconds, False, None
     while not (main_ended and not running):
         if not k.WaitForDebugEvent(event, 1000):
@@ -300,7 +304,7 @@ def debug(command: list[str], maps: dict, seconds: float, **popen) -> tuple[int 
             k.CloseHandle(file)
             wow = wintypes.BOOL()
             k.IsWow64Process(handle, ctypes.byref(wow))
-            functions, main, _ = maps.get(name, ({}, None, set()))
+            functions, main, _, ending[pid] = maps.get(name, ({}, None, set(), set()))
             running[pid] = (handle, base, {}, ran.setdefault(name, set()), bool(wow.value))
             waiting[pid] = functions if main is not None else None
             arm(handle, base, [main] if main is not None else functions, running[pid][2])
@@ -316,7 +320,10 @@ def debug(command: list[str], maps: dict, seconds: float, **popen) -> tuple[int 
                         k.FlushInstructionCache(handle, address, 1)
                         saved[address] = None
                     resume_at(tid, address, wow)
-                    functions.add(address - base)  # main too: a file with only main ran as well
+                    if ending[pid] is not None and address - base in ending[pid]:
+                        ending[pid] = None  # what runs after exit, the destructors of globals, does not count
+                    if ending[pid] is not None:
+                        functions.add(address - base)  # main too: a file with only main ran as well
                     if waiting.get(pid) is not None:
                         arm(handle, base, waiting.pop(pid), saved)
             else:
@@ -404,7 +411,8 @@ def make_record(game: str, log: Path) -> bool:
     clean = not git("status", "--porcelain", "--untracked-files=no").strip()
     maps = {p.with_suffix(".exe").name.lower(): read_map(p) for p in program.parent.glob("*.map")}
     graph = Graph([texts(None)])
-    sources = {exe: sources_of({*functions.values(), *data}, build_dir, graph) for exe, (functions, _, data) in maps.items()}
+    sources = {exe: sources_of({*functions.values(), *data}, build_dir, graph)
+               for exe, (functions, _, data, _) in maps.items()}
     names = subprocess.run([str(program), "--list"], cwd=ROOT, capture_output=True, encoding="utf-8").stdout.split()
     env = {**os.environ, **setting("ENV", {})}
     seconds = setting("CASE_TIMEOUT_S", 3600)
@@ -439,7 +447,8 @@ def make_record(game: str, log: Path) -> bool:
         records().mkdir(exist_ok=True)
         data = {"commit": commit, "cases": cases, "failed": failed, "seconds": times,
                 "linked": sorted(set().union(*(f for of_exe in sources.values() for f in of_exe.values()))),
-                "data": sorted({s for exe, (_, _, objs) in maps.items() for o in objs for s in sources[exe].get(o, ())})}
+                "data": sorted({s for exe, (_, _, objs, _) in maps.items() for o in objs
+                                for s in sources[exe].get(o, ())})}
         (records() / f"record-{commit}.json").write_text(json.dumps(data, indent=0) + "\n", encoding="utf-8")
         for old in sorted(records().glob("record-*.json"), key=lambda p: p.stat().st_mtime)[:-KEEP]:
             old.unlink()
