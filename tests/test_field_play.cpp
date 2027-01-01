@@ -148,7 +148,7 @@ EVERMORE_TEST_DATA(field_play_script_changes_map_palettes) {
         if (!stage) return check(false, "map 24 playable");
         for (int i = 0; i < 120; ++i) stage->step(0);
         const auto& want = room.family_colors.at(kBossRow - 1 + (waits ? kRoomBgFamilies : 0));
-        const auto* const shown = stage->ppu().cgram.begin() + 16 * kBossRow;
+        const auto shown = stage->ppu().cgram.begin() + 16 * kBossRow;
         check(std::equal(want.begin() + 1, want.end(), shown + 1),
               std::string(waits ? "Coleoptera" : "without her") + ": colors of her palette family");
     }
