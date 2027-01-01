@@ -228,8 +228,9 @@ bool save_devstate(const std::filesystem::path& file, const DevState& s) {
         }
     }
     std::filesystem::rename(temp, file, ec);  // ersetzt eine vorhandene Datei (MoveFileExW)
-    if (ec) std::filesystem::remove(temp, ec);
-    return !ec;
+    if (!ec) return true;
+    std::filesystem::remove(temp, ec);
+    return false;
 }
 
 bool load_devstate_header(const std::filesystem::path& file, DevState& out) {

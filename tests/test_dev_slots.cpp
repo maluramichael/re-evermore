@@ -287,6 +287,9 @@ EVERMORE_TEST(game_dev_slots_failures) {
     CountScene scene;
     const DevStateMeta meta{scene.name(), 70, scene.frame(), 50, "2026-12-06 14:03:12"};
     DevSlots slots(dir, "boot", kRomA);
+    std::filesystem::create_directories(devstate_file(dir, 2));
+    check(slots.save(2, snapshot_of(scene, {1}), meta, Image()) == SlotSave::NoFile && !slots.at(2).used(),
+          "cleaning up the temporary file must not hide a failed rename");
     // An input count above the limit cannot be loaded back, so nothing is kept in memory or on disk.
     const std::vector<std::uint16_t> too_long(kMaxDevStateInputs + 1, 0);
     check(slots.save(1, snapshot_of(scene, too_long), meta, Image()) == SlotSave::TooLong && !slots.at(1).used() &&

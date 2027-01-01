@@ -169,7 +169,7 @@ mode, borders, integer scale, widescreen, HUD position, UI size, menu key, devel
 `launcher.ini` and `evermore.ini`, and hands the layer to `Window::present(image, overlay)`, which blends it in
 software (`compose`), the same for Direct3D 9 and GDI. The game keeps owning the open/closed state and the
 slots. The teleporter (`game/teleport`) leaves the running map through the original's CHANGE_MAP ($8CDF5A), so the
-scripts of the target map start as on a normal way in; a jumped run keeps its developer slots in memory only. Texts go through `menu_label` (English table, the start of the language interface); other ROM languages are
+scripts of the target map start as on a normal way in. After a jump, F5 refuses to replace a persistent slot. Texts go through `menu_label` (English table, the start of the language interface); other ROM languages are
 not extracted yet.
 
 ## Dialogue languages (text/language)
