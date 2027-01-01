@@ -1,8 +1,8 @@
-# Siegesszene, zweite Welle, Flucht zur Kapsel, Flug, Absturz, Dschungel. Bis zur Karte 56 ohne Eingaben, dort
-# mit B durch die Textfenster, bis der Spieler wieder steuert, dann ein paar Schritte.
+# Victory scene, second wave, escape to the capsule, flight, crash, jungle. Up to map 56 without inputs, there
+# with B through the text windows until the player steers again, then a few steps.
 step 9
-# Aufnahmestelle für die Galerie (docs/images/shots.txt): über der Festung wie Orakel-Prüfpunkt 103-flug. Trifft
-# die Zahl nach einer Änderung am Takt eine andere Szene, das Bild flight.jpg gegen diesen Prüfpunkt nachstellen.
+# Shooting spot for the gallery (docs/images/shots.txt): above the fortress like oracle checkpoint 103-flug. If
+# the number hits another scene after a change of the ticks, readjust the image flight.jpg against this checkpoint.
 wait frames 1800
 shot flug
 wait map 56 limit=9000
@@ -10,6 +10,6 @@ step 10
 press b until control limit=12000
 shot dschungel-kontrolle
 walk 552 1080 x limit=300
-# die letzten Schritte des Slice (Orakel: Prüfpunkt 123)
+# the last steps of the slice (oracle: checkpoint 123)
 walk 552 968 y limit=600
 shot dschungel-schritte

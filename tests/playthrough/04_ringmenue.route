@@ -1,4 +1,4 @@
-# Alle nachgebauten Einträge des Statusrings einmal öffnen und verlassen, dann die Bazooka im Waffenring wählen.
+# Open and leave every rebuilt entry of the status ring once, then choose the bazooka in the weapon ring.
 step 8
 ring player-status
 ring weapon-skill

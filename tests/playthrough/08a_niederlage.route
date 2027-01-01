@@ -1,5 +1,5 @@
-# Nach der Niederlage wacht man im Dorf auf (Karte 81). Die Frage zum Speichern mit "Sure", im Speichermenü den ersten
-# Platz.
+# After the defeat one wakes up in the village (map 81). The question about saving with "Sure", in the save menu the first
+# slot.
 only map 81
 press b until word 061f 2 limit=20000
 shot dorf-frage

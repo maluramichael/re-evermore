@@ -1,4 +1,4 @@
-# Einschalten, Logo und Titel ansehen, START, Namen eingeben.
+# Power on, watch logo and title, START, enter name.
 step 1
 wait press-start limit=2500
 step 2

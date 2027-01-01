@@ -1,4 +1,4 @@
-# Der Vorspann läuft ohne Eingaben, vom Herbst 1965 bis ins Labor, in dem der Spieler den Jungen übernimmt.
+# The opening runs without inputs, from the autumn of 1965 to the lab where the player takes over the boy.
 step 5
 wait map 49 limit=2000
 wait frames 800

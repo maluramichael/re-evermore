@@ -1,4 +1,4 @@
-# Zum Behälter rechts der Plattform, B: die Bazooka. Danach kommen zwei Guardbots aus den Bodenklappen.
+# To the container right of the platform, B: the bazooka. Then two guardbots come out of the floor hatches.
 walk 520 215 y limit=900
 shot behaelter
 press b until song 61 limit=600

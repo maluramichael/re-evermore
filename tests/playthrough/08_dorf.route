@@ -1,5 +1,5 @@
-# Der Hinterhalt der Raptoren auf Karte 92: ein paar Schritte hinein, die Texte weiter, dann kämpfen. Sieg und
-# Niederlage gehören beide zur Geschichte, die Abschnitte 08a und 08b spielen je einen Ausgang bis ins Dorf.
+# The ambush of the raptors on map 92: a few steps in, advance the texts, then fight. Victory and
+# defeat both belong to the story, the sections 08a and 08b play one outcome each up to the village.
 step 12
 walk 232 200 y until frames 200 limit=600
 press b until frames 600 limit=700

@@ -1,7 +1,7 @@
-# Aus der Hütte nach dem Aufwachen (S13): hinaus ins Dorf (Karte 37), zum Mann vor Fire Eyes' Hütte, ansprechen.
-# Die Wege findet goto selbst (Karte mit "mapshot <name>" ansehen, Koordinaten am Gitter ablesen: fein alle 64,
-# kräftig alle 256 Kartenpixel; Ausgänge orange, Knopfauslöser violett).
-# Danach das Gespräch mit Fire Eyes und die Eingabe des Hundenamens (Befehl $7F NAME_INPUT, scene/script_map_naming).
+# Out of the hut after waking up (S13): out into the village (map 37), to the man in front of Fire Eyes' hut, talk.
+# goto finds the ways itself (look at a map with "mapshot <name>", read coordinates off the grid: fine every 64,
+# bold every 256 map pixels; exits orange, button triggers violet).
+# Then the conversation with Fire Eyes and the entry of the dog's name (command $7F NAME_INPUT, scene/script_map_naming).
 step 13
 goto 672 282 limit=900
 press b until control limit=2000
@@ -16,12 +16,12 @@ name Rex limit=900
 shot hund-benannt
 press b until frames 120
 shot danach
-# Der Alchemie-Unterricht öffnet Befehl $63 (scene/page_alchemy). B legt Flash in den letzten Ringplatz:
-# Wort $0ADA = Formel $1E, darüber die Karte $51.
+# The alchemy lesson is opened by command $63 (scene/page_alchemy). B puts Flash into the last ring slot:
+# word $0ADA = formula $1E, above it the card $51.
 press b until word 0ada 20766 limit=4000
 wait frames 30
 shot alchemie
-# Noch einmal B nimmt sie heraus ($51FF). So verlässt man den Unterricht auch im Original-Mitschnitt: kein Platz belegt.
+# B once more takes it out ($51FF). That is how the lesson is left in the original recording too: no slot in use.
 press b until word 0ada 20991 limit=300
 wait frames 30
 shot alchemie-leer

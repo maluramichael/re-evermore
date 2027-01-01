@@ -1,5 +1,5 @@
-# Aus dem südlichen Dschungel (Karte 56) zum Ausgang im Nordosten und auf die Karte der Raptoren (92), bis der Spieler
-# dort wieder steuert. Den Weg um die Pflanzen sucht der Pilot; an den Fliegern führt keiner vorbei.
+# From the southern jungle (map 56) to the exit in the northeast and onto the map of the raptors (92), until the player
+# steers again there. The pilot finds the way around the plants; no way leads past the flyers.
 step 11
 mapshot dschungel
 goto 776 90 until map 92 limit=6000

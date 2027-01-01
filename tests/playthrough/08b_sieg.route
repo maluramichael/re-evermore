@@ -1,5 +1,5 @@
-# Nach dem Sieg (die Szene mit den Krallen endet auf Karte 92) oben hinaus ins Dorf (Karte 37) und in die Hütte von
-# Fire Eyes, dieselbe, in der man sonst aufwacht.
+# After the victory (the scene with the claws ends on map 92) out at the top into the village (map 37) and into the hut of
+# Fire Eyes, the same one where one otherwise wakes up.
 only map 92
 press b until control limit=90000
 goto exit 0 until map 37 limit=3000
