@@ -81,7 +81,14 @@ void fit(Image& dst, const Image& src, const Rect& box) {
             dst.at(left + x, top + y) = src.at(x * src.width / w, y * src.height / h) | 0xFF000000u;
 }
 
-void draw_setting(const Frame& f, const InternalMenu& m, const re::menu::Entry& row, const Rect& cell, bool on) {
+struct SettingCell {
+    Rect bounds{};
+    bool selected = false;
+};
+
+void draw_setting(const Frame& f, const InternalMenu& m, const re::menu::Entry& row, const SettingCell& setting) {
+    const Rect& cell = setting.bounds;
+    const bool on = setting.selected;
     const int bar = cell.h - f.px(2);
     if (on) fill(f.img, {cell.x + f.px(6), cell.y + f.px(9) - bar / 2, cell.w - f.px(12), bar}, kRowOn);
     const auto color = !m.settings().enabled(row) ? kGrey : on ? kTabOn : kText;
@@ -112,7 +119,7 @@ void draw_settings(const Frame& f, const InternalMenu& m, const Image* map, cons
         const Rect cell = right
                               ? Rect{f.x + left_width, top + (i - left_count) * line, f.px(kPanelW) - left_width, line}
                               : Rect{f.x, top + i * line, left_width, line};
-        draw_setting(f, m, *rows[static_cast<std::size_t>(i)], cell, i == m.settings().row());
+        draw_setting(f, m, *rows[static_cast<std::size_t>(i)], {cell, i == m.settings().row()});
     }
     const int bottom = f.y + f.px(kHintTop);
     const int map_y = top + left_count * line;

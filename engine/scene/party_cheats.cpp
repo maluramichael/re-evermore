@@ -23,9 +23,9 @@ void give_weapon(const menu::RingRom& rom, span<std::uint8_t> wram, std::uint16_
 }
 
 struct ActGear {
-    std::array<std::uint16_t, 3> weapons;
-    std::uint16_t equipped;
-    std::array<std::uint16_t, 4> armor;
+    std::array<std::uint16_t, 3> weapons{};
+    std::uint16_t equipped = 0;
+    std::array<std::uint16_t, 4> armor{};
     std::size_t ammo_types = 0;
 };
 

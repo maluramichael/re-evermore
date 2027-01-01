@@ -111,6 +111,23 @@ constexpr Label kLabels[] = {
     {"no_renderer", "None yet"},
 };
 
+void add_cheat_entries(std::vector<re::menu::Entry>& entries) {
+    using re::menu::Kind;
+    using re::menu::kTabCheats;
+    entries.insert(
+        entries.end(),
+        {
+            {"teleport_map", kTabCheats, Kind::Number, nullptr, nullptr, 0, 0, kRoomCount - 1, 1, nullptr, true},
+            {"teleport_kit", kTabCheats, Kind::Choice, nullptr, nullptr, 0, 0, 2, 1, kKits, true},
+            {"teleport_go", kTabCheats, Kind::Action, nullptr, nullptr, 0, 0, 1, 1, nullptr, true},
+            {"max_damage", kTabCheats, Kind::Toggle, nullptr, nullptr, 0, 0, 1, 1, nullptr, true},
+            {"walk_through_walls", kTabCheats, Kind::Toggle, nullptr, nullptr, 0, 0, 1, 1, nullptr, true},
+            {"wide_spell_targets", kTabCheats, Kind::Toggle, nullptr, nullptr, 0, 0, 1, 1, nullptr, true},
+        });
+    for (const PartyCheatRow& row : kPartyCheatRows)
+        entries.push_back({row.id, kTabCheats, Kind::Action, nullptr, nullptr, 0, 0, 1, 1, nullptr, true});
+}
+
 }  // namespace
 
 const std::vector<const char*>& default_languages() {
@@ -121,7 +138,6 @@ const std::vector<const char*>& default_languages() {
 std::vector<re::menu::Entry> menu_entries(const std::vector<const char*>& languages) {
     using re::menu::Entry;
     using re::menu::Kind;
-    using re::menu::kTabCheats;
     using re::menu::kTabControls;
     using re::menu::kTabGame;
     using re::menu::kTabPicture;
@@ -165,16 +181,7 @@ std::vector<re::menu::Entry> menu_entries(const std::vector<const char*>& langua
     for (const PadButton& b : kPadButtons)
         entries.push_back({b.key, kTabControls, Kind::KeyList, "keys", b.key, re::key_from_name(b.default_key)});
     entries.push_back(re::menu::menu_key_entry("keys"));
-    add({
-        {"teleport_map", kTabCheats, Kind::Number, nullptr, nullptr, 0, 0, kRoomCount - 1, 1, nullptr, true},
-        {"teleport_kit", kTabCheats, Kind::Choice, nullptr, nullptr, 0, 0, 2, 1, kKits, true},
-        {"teleport_go", kTabCheats, Kind::Action, nullptr, nullptr, 0, 0, 1, 1, nullptr, true},
-        {"max_damage", kTabCheats, Kind::Toggle, nullptr, nullptr, 0, 0, 1, 1, nullptr, true},
-        {"walk_through_walls", kTabCheats, Kind::Toggle, nullptr, nullptr, 0, 0, 1, 1, nullptr, true},
-        {"wide_spell_targets", kTabCheats, Kind::Toggle, nullptr, nullptr, 0, 0, 1, 1, nullptr, true},
-    });
-    for (const PartyCheatRow& row : kPartyCheatRows)
-        entries.push_back({row.id, kTabCheats, Kind::Action, nullptr, nullptr, 0, 0, 1, 1, nullptr, true});
+    add_cheat_entries(entries);
     add({
         {"god_mode", "developer", Kind::Toggle, nullptr, nullptr, 0, 0, 1, 1, nullptr, true},
         {"speed", "developer", Kind::Choice, nullptr, nullptr, 0, 0, 4, 1, kSpeedNames, true},
