@@ -201,10 +201,10 @@ EVERMORE_TEST(player_walk_through_walls) {
     TestMap map;
     map.stamps[1].collision = kAttrStep | 0x001F;
     map.stamps.push_back({0, 0, 0x001F});
-    constexpr int kWallCol = 6, kExitRow = 5, kRecordBase = 2 * kMapCells * kMapCells;
-    for (int row = 0; row < kMapCells; ++row)
-        map.cells[static_cast<std::size_t>(row * kMapCells + kWallCol)] =
-            row == kExitRow ? kRecordBase + 8 : kRecordBase + 16;
+    constexpr std::size_t kSide = kMapCells, kWallCol = 6, kExitRow = 5;
+    constexpr int kRecordBase = 2 * kMapCells * kMapCells;
+    for (std::size_t row = 0; row < kSide; ++row)
+        map.cells[row * kSide + kWallCol] = row == kExitRow ? kRecordBase + 8 : kRecordBase + 16;
     const CollisionGrid grid = map.grid();
     constexpr bool kTalking = false;
     auto wram = fake_wram(80, 88, 125, 88, kTalking);
