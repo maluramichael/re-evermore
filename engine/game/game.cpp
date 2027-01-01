@@ -48,17 +48,19 @@ Game::Game(const GameData& data, std::unique_ptr<Scene> first, GameSetup setup)
     jumped();
 }
 
-void Game::update(const debug::KeyDown& keys, int due) {
+void Game::update(const debug::KeyDown& shortcuts, const debug::KeyDown& gameplay, int due) {
     message_ttl_ = message_ttl_ > due ? message_ttl_ - due : 0;
     if (load_) {
-        continue_load(keys);
+        continue_load(shortcuts);
         return;
     }
-    if (film_skip_requested(keys)) {
+    if (film_skip_requested(shortcuts)) {
         skip_film();
         set_message("SKIPPED");
     }
-    const debug::KeyDown seen = [this, &keys](int vk) { return !(vk == VK_ESCAPE && esc_consumed_) && keys(vk); };
+    const debug::KeyDown seen = [this, &shortcuts](int vk) {
+        return !(vk == VK_ESCAPE && esc_consumed_) && shortcuts(vk);
+    };
     const debug::DebugActions a = debug_input_.update(seen, debug_);
     fast_ = a.fast;
     if (a.menu_closed) hold_pad_ = true;
@@ -66,7 +68,7 @@ void Game::update(const debug::KeyDown& keys, int due) {
     const bool moved = apply(a);
     if (moved) jumped();
     const bool still = moved || debug_.menu || load_;
-    run_steps(keys, still ? 0 : logic_steps(debug_.paused, a.step, a.fast, debug_.speed, due));
+    run_steps(gameplay, still ? 0 : logic_steps(debug_.paused, a.step, a.fast, debug_.speed, due));
 }
 
 bool Game::apply(const debug::DebugActions& a) {

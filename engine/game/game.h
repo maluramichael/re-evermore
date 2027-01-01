@@ -70,7 +70,8 @@ public:
 
     // Ein Durchlauf der Hauptschleife ohne Warten: Entwicklertasten auswerten, dann so viele Logikbilder, wie
     // logic_steps (game/clock.h) aus due macht, mit den Pad-Tasten aus keys. Im Menü und beim Laden kein Logikbild.
-    void update(const debug::KeyDown& keys, int due);
+    void update(const debug::KeyDown& keys, int due) { update(keys, keys, due); }
+    void update(const debug::KeyDown& shortcuts, const debug::KeyDown& gameplay, int due);
     // Bild aus dem PpuState der Szene (mit ausgeblendeten Ebenen) und darüber Ladeanzeige, Menü, Einblendung oder
     // die letzte Meldung.
     // want_w > 256: Breitbild, wo die Szene es kann (Kartenbild), sonst das Bild des Originals.

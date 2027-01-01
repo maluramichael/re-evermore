@@ -108,6 +108,12 @@ bool Window::key_down(int vk) const {
     return vk >= 0 && vk < 256 && (keys_[static_cast<std::size_t>(vk)] || window_->key_down(vk));
 }
 
+void Window::set_unfocused_input(bool) {}  // NOLINT(readability-convert-member-functions-to-static)
+
+bool Window::unfocused_key_down(int, int) const {  // NOLINT(readability-convert-member-functions-to-static)
+    return false;
+}
+
 void Window::post_key(int vk, bool down) {
     if (vk >= 0 && vk < 256) keys_[static_cast<std::size_t>(vk)] = down;
 }

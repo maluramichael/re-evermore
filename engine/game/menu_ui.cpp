@@ -63,6 +63,11 @@ re::menu::Store start_store(const MenuStart& start, const Game& game, const Wind
     for (std::size_t i = 0; i < start.languages.size(); ++i)
         if (&start.languages[i] == text_language()) values["language"] = languages[i + 1];
     for (const PadButton& b : kPadButtons) values[b.key] = re::key_list_text(game.keys().keys(b.pad));
+    if (re::Window::supports_unfocused_input() && !background_mode()) {
+        const char* key = re::settings::kUnfocusedInputKey;
+        const auto stored = read_setting(start.exe_dir / L"evermore.ini", "keys", re::settings::kUnfocusedInputKey);
+        values[key] = std::to_string(re::settings::parse_switch(stored).value_or(re::settings::kUnfocusedInputDefault));
+    }
     re::menu::Store s;
     s.read = [values](const char*, const char* key) -> std::optional<std::string> {
         const auto it = values.find(key);
@@ -73,7 +78,7 @@ re::menu::Store start_store(const MenuStart& start, const Game& game, const Wind
 }
 
 // A button is never left without a key: an empty list would mean the default at the next start anyway.
-void restore_default_key(re::menu::Menu& m, const std::string& id) {
+void restore_default_key(re::menu::Menu& m, std::string_view id) {
     for (const PadButton& b : kPadButtons)
         if (id == b.key && m.keys(b.key).empty()) m.set_keys(b.key, {re::key_from_name(b.default_key)});
 }
@@ -101,6 +106,7 @@ MenuUi::MenuUi(Game& game, Window& window, const MenuStart& start)
       ui_scale_(start.ui_scale) {
     re::menu::Menu& m = menu_.settings();
     m.load(start_store(start_, game_, window_, language_names_));  // first: load resets every row
+    window_.set_unfocused_input(m.value(re::settings::kUnfocusedInputKey) != 0);
     m.set_allowed(!background_mode() || start.allow_in_background);
     m.set_developer(start.developer);
     m.set("cheats", start.developer);
@@ -294,8 +300,6 @@ void MenuUi::apply(const char* id) {
     } else if (key == "master_volume" || key == "music_volume" || key == "sfx_volume") {
         if (start_.apply_volumes)
             start_.apply_volumes({m.value("master_volume"), m.value("music_volume"), m.value("sfx_volume")});
-    } else if (key == "menu_key") {
-        game_.set_menu_key(v);
     } else if (key == "speed") {
         game_.set_speed(debug::kSpeeds[static_cast<std::size_t>(std::clamp(v, 0, 4))]);
     } else if (key == "info") {
@@ -304,9 +308,16 @@ void MenuUi::apply(const char* id) {
         window_.performance().set_level(static_cast<re::perf::Level>(v));
     } else if (key == re::perf::kCornerKey) {
         window_.performance().set_corner(static_cast<re::perf::Corner>(v));
+    } else {
+        apply_controls(id, v);
     }
-    restore_default_key(m, id);
     save_settings();
+}
+
+void MenuUi::apply_controls(std::string_view id, int value) {
+    if (id == re::settings::kMenuKeyKey) game_.set_menu_key(value);
+    if (id == re::settings::kUnfocusedInputKey) window_.set_unfocused_input(value != 0);
+    restore_default_key(menu_.settings(), id);
 }
 
 void MenuUi::save_settings() const {

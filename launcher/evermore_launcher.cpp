@@ -10,6 +10,7 @@
 #include "re/key_names.h"
 #include "re/launcher/performance.h"
 #include "re/launcher/standard.h"
+#include "re/window.h"
 #include "rom/rom_check.h"
 #include "text/language.h"
 
@@ -129,6 +130,7 @@ void add_sound_page(Model& model) {
 
 void add_controls_page(Model& model) {
     add_standard_page(model, "controls");
+    add_unfocused_input(model, "game", "keys", re::Window::supports_unfocused_input());
     const game::KeyMap defaults = game::KeyMap::defaults();
     const std::vector<std::string> names = engine_keys();
     for (const PadButton& pad : kPadButtons) {

@@ -154,6 +154,16 @@ bool Window::key_down(int vk) const {
     return vk >= 0 && vk < 256 && keys_[static_cast<std::size_t>(vk)];
 }
 
+void Window::set_unfocused_input(bool enabled) {
+    unfocused_input_ = enabled && options_.visible && !options_.spectator && !background_mode();
+    window_->set_unfocused_input(unfocused_input_);
+}
+
+bool Window::unfocused_key_down(int vk, int menu_key) const {
+    return unfocused_input_ && GetForegroundWindow() != hwnd() &&
+           window_->gameplay_key_down(vk, {menu_key, VK_F5, VK_F9});
+}
+
 void Window::take_keys() {
     using Type = re::WindowEvent::Type;
     for (const re::WindowEvent& e : window_->take_events()) {

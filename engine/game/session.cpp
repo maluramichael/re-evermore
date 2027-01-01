@@ -261,7 +261,11 @@ void Session::run(Window& window, double quit_after) {
         const bool was_loading = game_->loading();
         menu.update(keys);
         game_->set_spell_target_width(menu.spell_target_width());
-        game_->update(menu.filter(keys), due);
+        const auto shortcuts = menu.filter(keys);
+        const debug::KeyDown gameplay = [&](int vk) {
+            return shortcuts(vk) || (!script_ && window.unfocused_key_down(vk, game_->menu_key()));
+        };
+        game_->update(shortcuts, gameplay, due);
         keep_saves(was_loading);
         if (due > 0) {
             window.present(game_->picture(menu.wide_spec()), menu.overlay());

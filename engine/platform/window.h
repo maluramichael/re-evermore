@@ -93,6 +93,8 @@ public:
 
     // Losing the focus lets go of all keys, the Enter of Alt+Enter is none.
     bool key_down(int vk) const;
+    void set_unfocused_input(bool enabled);
+    bool unfocused_key_down(int vk, int menu_key) const;
     // Presses or releases a key as if it came from the keyboard (test channel -keys, game/input.h). Counts at once.
     void post_key(int vk, bool down);
 
@@ -112,6 +114,7 @@ private:
     std::array<bool, 256> keys_{};  // Windows: from the events of the window; SDL: keys set by post_key
     std::unique_ptr<re::Window> window_;
 #ifdef _WIN32
+    bool unfocused_input_ = false;
     void open_renderer();
     void show(const Image& picture);
     void take_keys();

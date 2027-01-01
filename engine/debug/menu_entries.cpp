@@ -10,6 +10,7 @@
 #include "re/menu_standard.h"
 #include "re/perf.h"
 #include "re/settings_keys.h"
+#include "re/window.h"
 #include "scene/pad.h"
 #include "world/room.h"
 
@@ -159,6 +160,7 @@ std::vector<re::menu::Entry> menu_entries(const std::vector<const char*>& langua
     // Nur Anzeige: MenuUi sperrt die Zeile und setzt sie aus Window::renderer().
     entries.push_back({"renderer", kTabPicture, Kind::Choice, nullptr, nullptr, 3, 0, 3, 1, kRenderers});
     add(re::menu::volume_entries("sound", {"master", "music", "sfx"}));
+    re::menu::add_unfocused_input_entry(entries, "keys", re::Window::supports_unfocused_input());
     for (const PadButton& b : kPadButtons)
         entries.push_back({b.key, kTabControls, Kind::KeyList, "keys", b.key, re::key_from_name(b.default_key)});
     entries.push_back(re::menu::menu_key_entry("keys"));
@@ -192,6 +194,7 @@ std::string menu_label(std::string_view id) {
 }
 
 std::string menu_hint(std::string_view id) {
+    if (id == re::settings::kUnfocusedInputKey) return "Keys typed in other apps also control the game.";
     if (id == "skip_intro" || id == "hz") return "Applies the next time you start the game.";
     if (id == "wide_spell_targets") return "Spells can target active enemies visible in the wider view.";
     if (id == "hud_position") return "0% at the edges, 100% in the original view.";

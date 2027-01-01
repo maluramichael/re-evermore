@@ -617,6 +617,25 @@ EVERMORE_TEST_DATA(game_pause_step_and_snapshot) {
           "F2/F3: Bild ohne BG1/BG2, PpuState unverändert");
 }
 
+EVERMORE_TEST_DATA(game_unfocused_input_advances_gameplay_and_audio_without_shortcuts) {
+    const auto data = game_data(rom_dir);
+    if (!data) return check(false, "Europe ROM loaded");
+    const Room& room = *data->room(kPrologueMap);
+    evermore::test::SoundLog sound;
+    GameSetup setup;
+    setup.sound = &sound;
+    Game game(*data, std::make_unique<FieldStage>(room, FieldStage::Start{}), setup);
+    const debug::KeyDown inactive = [](int) { return false; };
+    const debug::KeyDown gameplay = [](int vk) {
+        return vk == VK_RIGHT || vk == VK_F5 || vk == VK_F9 || vk == VK_F10 || vk == VK_ESCAPE;
+    };
+    game.update(inactive, inactive, 1);
+    check(game.flow().scene().info().camera_x == 0 && sound.steps == 1, "without input, only the clock advances");
+    game.update(inactive, gameplay, 1);
+    check(game.flow().scene().info().camera_x == 2 && sound.steps == 2, "gameplay input moves the camera, with audio");
+    check(!game.debug_state().menu && game.message().empty(), "gameplay input cannot open the menu, save or load");
+}
+
 EVERMORE_TEST_DATA(game_field_snapshot_replay) {
     // Kartenszene direkt (wie -room): rollen, sichern, weiter rollen, laden; dazu das Nachspielen aus den Eingaben
     // (Weg der Platz-Dateien) bis zum selben Stand.

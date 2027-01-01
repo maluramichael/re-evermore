@@ -35,6 +35,7 @@
 #include "re/launcher/standard.h"
 #include "re/menu.h"
 #include "re/user_dir.h"
+#include "re/window.h"
 
 using namespace evermore;
 using namespace re::launcher;
@@ -86,6 +87,7 @@ constexpr Exempt kIniCovered[] = {
     {"game \"language\"", "Game, Game language (-lang)"},
     {"keys p.key", "Controls, the twelve buttons of the pad"},
     {"keys re::settings::kMenuKeyKey", "Controls, Menu key"},
+    {"keys re::settings::kUnfocusedInputKey", "Controls, Play without window focus (Win32 only)"},
     {"keys \"menu\"", "the name of earlier releases for the menu key"},
     {"display \"performance_display\"", "Picture, Performance display"},
     {"display \"performance_corner\"", "Picture, Corner of the display"},
@@ -324,10 +326,23 @@ EVERMORE_TEST(launcher_starts_with_the_key_chosen_in_the_menu_of_the_game) {
     hooks.key_name = [](int vk) { return game::key_name(vk); };
     hooks.key_code = [](std::string_view name) { return game::key_code(name); };
     re::menu::Menu menu(debug::menu_entries(), hooks);
+    const char* unfocused = re::settings::kUnfocusedInputKey;
+    check(menu.value(unfocused) == 0, "unfocused input defaults to off");
     menu.set("menu_key", VK_F11);
+    menu.set(unfocused, 1);
     menu.save(debug::ini_store(file.wstring()));
     Rig rig("[launcher]\r\nmenu_key=F9\r\n", content(file));
     check(rig.engine().menu_key == "F11", "the key chosen in the game: " + rig.engine().menu_key);
+    if (re::Window::supports_unfocused_input()) {
+        check(rig.value(unfocused) == "1", "launcher reads the setting written by F10");
+        rig.launcher.set(unfocused, "0");
+        check(rig.launcher.save(), "save unfocused input from the launcher");
+        menu.load(debug::ini_store((rig.dir / "evermore.ini").wstring()));
+        check(menu.value(unfocused) == 0, "F10 reads the setting written by the launcher");
+    } else {
+        check(rig.value(unfocused).empty() && read_setting(file, "keys", unfocused).empty(),
+              "SDL omits the unfocused input control in both menus");
+    }
     std::filesystem::remove(file);
 }
 
