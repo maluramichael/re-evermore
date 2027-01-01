@@ -479,11 +479,13 @@ void Vm::install_variable_ops() {
     };
     set_op(0x18, write_word(kVarsA));
     set_op(0x19, write_word(kVarsB));
-    set_op(0x1A, [](Vm& vm) {  // WRITE_ARG ($8CDB9C): local word
+    const Op write_arg = [](Vm& vm) {  // $1A and $1E share the local-word store at $8CDB9C.
         const std::uint32_t a = u16(vm.slot() + kSlotLocals + vm.fetch8());
         vm.w16(a, vm.expr());
         return true;
-    });
+    };
+    set_op(0x1A, write_arg);
+    set_op(0x1E, write_arg);
     // SET_TWO ($8CDB54) and STORE_2834 ($AD, $8CDB3B): two words from $2258 or $2834 = tile * 8.
     const auto set_two = [](std::uint16_t base) {
         return [base](Vm& vm) {
