@@ -233,10 +233,10 @@ EVERMORE_TEST_DATA(audio_scripted_cue_timing) {
     if (!start) return check(false, "new game reaches the field");
 
     // PAL port recordings: request to $06, then $06 to the first $1A.
-    constexpr FieldCue jaguar{"Jaguar Ring", 61, 46, 76, 134};
-    constexpr FieldCue inn{"Inn", 27, 6, 63, 453};
+    constexpr FieldCue kJaguar{"Jaguar Ring", 61, 46, 76, 134};
+    constexpr FieldCue kInn{"Inn", 27, 6, 63, 453};
     for (const int hz : {50, 60}) {
-        check_cue(jaguar, jaguar_cue(*data, *start, jaguar, hz), hz);
-        check_cue(inn, inn_cue(*data, inn, hz), hz);
+        check_cue(kJaguar, jaguar_cue(*data, *start, kJaguar, hz), hz);
+        check_cue(kInn, inn_cue(*data, kInn, hz), hz);
     }
 }
