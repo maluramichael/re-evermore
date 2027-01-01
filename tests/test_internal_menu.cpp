@@ -1,4 +1,4 @@
-// Das interne Menü in Fensterauflösung (#3769): Schrift, Reiter und Zeichnen ohne Fenster; Bilder zum Ansehen.
+// The internal menu at window resolution (#3769): font, tabs and drawing without a window; pictures to look at.
 #include <algorithm>
 #include <filesystem>
 #include <string>
@@ -31,7 +31,7 @@ debug::SlotMenuView sample_saves() {
 EVERMORE_TEST(ui_menu_text_draws_smooth_text_with_alpha) {
     const re::SystemFont small = ui::menu_font(15), big = ui::menu_font(30);
     check(small.width("Graphics") > 20 && big.width("Graphics") > small.width("Graphics") * 3 / 2,
-          "die Breite wächst mit der Höhe");
+          "the width grows with the height");
     Image img(200, 60, 0x00000000u);
     ui::draw_text(img, small, {4, 4}, {"Graphics", 0xFFFFFFFFu});
     int covered = 0, partial = 0;
@@ -39,9 +39,9 @@ EVERMORE_TEST(ui_menu_text_draws_smooth_text_with_alpha) {
         covered += (p >> 24) != 0;
         partial += (p >> 24) != 0 && (p >> 24) != 255;
     }
-    check(covered > 40 && partial > 5, "Text gezeichnet, Ränder geglättet (" + std::to_string(covered) + " Pixel, " +
-                                           std::to_string(partial) + " halb)");
-    check(img.at(0, 0) == 0x00000000u && img.at(199, 59) == 0x00000000u, "außerhalb des Textes bleibt es durchsichtig");
+    check(covered > 40 && partial > 5,
+          "text drawn, edges smoothed (" + std::to_string(covered) + " pixels, " + std::to_string(partial) + " half)");
+    check(img.at(0, 0) == 0x00000000u && img.at(199, 59) == 0x00000000u, "it stays transparent outside the text");
 }
 
 EVERMORE_TEST(ui_menu_text_keeps_umlauts_inside_the_measured_box) {
@@ -68,12 +68,12 @@ EVERMORE_TEST(ui_internal_menu_steps_through_tabs_and_paints_each_one) {
     ui::InternalMenu menu(debug::menu_entries(), hooks);
     menu.settings().set_developer(true);
     menu.settings().open();
-    check(menu.on_saves() && menu.tab_count() >= 3, "beginnt bei den Spielständen, mehr als zwei Reiter");
+    check(menu.on_saves() && menu.tab_count() >= 3, "starts at the saves, more than two tabs");
     const int count = menu.tab_count();
     for (int i = 0; i < count; ++i) menu.step_tab(+1);
-    check(menu.on_saves(), "einmal rundum: wieder die Spielstände");
+    check(menu.on_saves(), "once around: the saves again");
     menu.step_tab(-1);
-    check(menu.tab() == count - 1, "rückwärts von den Spielständen: der letzte Reiter");
+    check(menu.tab() == count - 1, "backwards from the saves: the last tab");
     const auto out_dir = evermore::test::dump_dir(rom_dir, "EVERMORE_E2E_OUT", "e2e") / "menu";
     std::filesystem::create_directories(out_dir);
     for (int i = 0; i < count; ++i) {
@@ -81,11 +81,11 @@ EVERMORE_TEST(ui_internal_menu_steps_through_tabs_and_paints_each_one) {
         const Image img = menu.paint(1280, 720, 1, sample_saves());
         int opaque = 0;
         for (const std::uint32_t p : img.pixels) opaque += (p >> 24) >= 0xF0;
-        check(opaque > 100000, "Reiter " + std::to_string(menu.tab()) + ": Fenster gezeichnet");
+        check(opaque > 100000, "tab " + std::to_string(menu.tab()) + ": window drawn");
         save_png(img, (out_dir / ("tab-" + std::to_string(menu.tab()) + ".png")).wstring());
     }
     menu.settings().close();
-    check(menu.paint(1280, 720, 1, sample_saves()).pixels[0] == 0x00000000u, "geschlossen: nichts");
+    check(menu.paint(1280, 720, 1, sample_saves()).pixels[0] == 0x00000000u, "closed: nothing");
 }
 
 EVERMORE_TEST(ui_menu_paints_a_4k_window_in_well_under_a_frame) {
@@ -110,7 +110,7 @@ EVERMORE_TEST(ui_menu_paints_a_4k_window_in_well_under_a_frame) {
         const double begin = thread_cpu_ms();
         const Image img = menu.paint(3840, 2160, ui::menu_unit(2160, 1), sample_saves());
         const double ms = thread_cpu_ms() - begin;
-        check(img.width == 3840, "4K gezeichnet");
+        check(img.width == 3840, "4K drawn");
         best = run == 0 ? ms : std::min(best, ms);
     }
     check(best < kLimitMs, "4K in " + std::to_string(best) + " ms CPU time (limit " +
@@ -120,13 +120,13 @@ EVERMORE_TEST(ui_menu_paints_a_4k_window_in_well_under_a_frame) {
 EVERMORE_TEST(ui_menu_unit_follows_the_window_height_and_the_ui_scale) {
     check(ui::menu_unit(720, 1) == 1 && ui::menu_unit(1080, 1) == 1 && ui::menu_unit(1440, 1) == 1 &&
               ui::menu_unit(2160, 1) == 2 && ui::menu_unit(1080, 2) == 2 && ui::menu_unit(2160, 4) == 8,
-          "Einheit 1 bis 1440p, 2 bei 4K, mal der Maßstab");
+          "unit 1 up to 1440p, 2 at 4K, times the scale");
 }
 
 EVERMORE_TEST(ui_menu_renderer_row_is_locked_and_named_in_every_label_table) {
     check(debug::renderer_choice("Direct3D 9") == 0 && debug::renderer_choice("GDI") == 1 &&
               debug::renderer_choice("SDL2") == 2 && debug::renderer_choice("none") == 3,
-          "Namen des Fensters zu Werten der Zeile");
+          "names of the window to values of the row");
     re::menu::Hooks hooks;
     hooks.label = [](std::string_view id) { return debug::menu_label(id); };
     ui::InternalMenu menu(debug::menu_entries(), hooks);
@@ -134,20 +134,20 @@ EVERMORE_TEST(ui_menu_renderer_row_is_locked_and_named_in_every_label_table) {
     menu.settings().set_enabled("renderer", kLocked);
     menu.settings().open();
     for (const char* id : {"renderer", "direct3d9", "gdi", "sdl2", "no_renderer"})
-        check(debug::menu_label(id) != id, std::string("Beschriftung: ") + id);
-    menu.step_tab(+1);  // Spiel
-    menu.step_tab(+1);  // Grafik
+        check(debug::menu_label(id) != id, std::string("label: ") + id);
+    menu.step_tab(+1);  // game
+    menu.step_tab(+1);  // graphics
     for (int i = 0; i < 30; ++i) {
         menu.nav(i % 2 ? re::menu::Nav::Down : re::menu::Nav::Up);
         const auto rows = menu.settings().rows();
         check(std::string(rows[static_cast<std::size_t>(menu.settings().row())]->id) != "renderer",
-              "die Anzeigezeile wird nie gewählt");
+              "the info row is never selected");
     }
     menu.settings().set("renderer", 1);
     menu.settings().select(1, 0);
     check(!menu.settings().select(1, static_cast<int>(menu.settings().rows().size()) - 1) &&
               menu.settings().value("renderer") == 1,
-          "die Maus wählt die Anzeigezeile nicht");
+          "the mouse does not select the info row");
     const Image img = menu.paint(1280, 720, 1, sample_saves());
-    check(img.width == 1280, "Reiter Grafik mit gesperrter Zeile gezeichnet");
+    check(img.width == 1280, "tab graphics drawn with a locked row");
 }

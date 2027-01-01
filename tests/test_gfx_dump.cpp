@@ -1,21 +1,21 @@
-// Renderer gegen Mesen2: jeder PPU-Abzug unter <rom-ordner>/../ppu-dumps/<reihe>/<bild>/ (oder EVERMORE_PPU_DUMPS)
-// wird mit render() gezeichnet und Pixel für Pixel mit Mesens Ausgabepuffer (screen.bin) verglichen. Bei einer
-// Abweichung liegen render.png und mesen.png im Abzugsordner.
+// Renderer against Mesen2: every PPU dump below <rom folder>/../ppu-dumps/<series>/<picture>/ (or EVERMORE_PPU_DUMPS)
+// is drawn with render() and compared pixel by pixel with Mesen's output buffer (screen.bin). On a difference
+// render.png and mesen.png are in the dump folder.
 //
-// Abzüge neu erzeugen (Mesen läuft unsichtbar über soe.mesen.run, eine Instanz je Rechner):
+// Make the dumps again (Mesen runs invisibly through soe.mesen.run, one instance per machine):
 //   cd secret-of-evermore-re; MESEN=<re-evermore>/.local/tools/mesen/Mesen.exe
 //   uv run python tools/mesen/ppu/renderer_dump_run.py <re-evermore>/.local/ppu-dumps/attract 150,300,...,4500 none
-//   (vierter Parameter: Register-Varianten wie in ppu-dumps/poke.txt; Lua-Skript renderer_dump.lua daneben)
-// Reihen (Stand 06.12.2026, 119 Abzüge):
-//   attract  Einschalten ohne Eingabe, alle 150 Bilder bis 4500 (Logos, Demo auf den Karten 97, 24, 10, 25, 26 mit
-//            OBJ, HUD auf BG3, Nebenbild-Addition beim Boss, Abspann-Texte, Blenden, Austastung)
-//   mash     alle 100 Bilder bis 6000, gedacht mit START/A/B, lief aber ohne Controller an Port 1 (Eingaben
-//   wirkungslos):
-//            eine zweite Stichprobe derselben Demo, andere Momente, dazu die Karten 16 und 84
-//   poke     Bild 3001 bis 3029 der Demo mit gesetzten Registern: Mosaik, Mode 0, 2, 3, 4 (Offset pro Kachel,
-//            Direktfarbe), Fenster mit allen Logiken, Clip/Verhindern, feste Farbe, alle OBSEL-Größen, Tilemap-Größen,
-//            Helligkeit, Mode 7 (Drehung, Spiegeln, Rand, EXTBG), Overscan, OBJ-Prioritätsdrehung, Mode 1 ohne
-//            BG3-Priorität und mit 8x8-Kacheln. Liste (Bild:Register=Wert in Hex, Register ab $2100):
+// (fourth parameter: register variants as in ppu-dumps/poke.txt; Lua script renderer_dump.lua beside it)
+// Series (as of 2026-12-06, 119 dumps):
+// attract  power-on without input, every 150 frames up to 4500 (logos, demo on maps 97, 24, 10, 25, 26 with
+//          OBJ, HUD on BG3, sub screen addition at the boss, credits texts, fades, blanking)
+// mash     every 100 frames up to 6000, meant with START/A/B, but ran without a controller on port 1 (inputs
+//          had no effect):
+//          a second sample of the same demo, other moments, plus maps 16 and 84
+// poke     frames 3001 to 3029 of the demo with set registers: mosaic, mode 0, 2, 3, 4 (offset per tile,
+//          direct colour), windows with all logics, clip/prevent, fixed colour, all OBSEL sizes, tilemap sizes,
+//          brightness, mode 7 (rotation, mirroring, edge, EXTBG), overscan, OBJ priority rotation, mode 1 without
+//          BG3 priority and with 8x8 tiles. List (frame:register=value in hex, registers from $2100):
 //   3001:06=33;3002:06=00,05=00;3003:05=F0;3004:05=02;3005:05=32;3006:05=03;3007:05=03,30=03;3008:30=02,05=04;
 //   3009:05=39,23=A3,24=0E,25=B2,26=30,27=C0,28=60,29=A0,2A=E4,2B=09,2E=17,2F=11,30=52,31=43;
 //   3010:30=92,31=A3,23=32,26=20,27=10,28=40,29=E0,25=E2,2E=03,2F=03,2A=00,2B=0C;3011:2E=00,2F=00,30=C2,31=82;
@@ -25,10 +25,10 @@
 //   3023:1A=C3,1B=B5,1B=00,1C=4B,1C=FF,1D=B5,1D=00,1E=B5,1E=00,1F=80,1F=00,20=70,20=00,0D=10,0D=00,0E=20,0E=00;
 //   3024:1A=80,33=40,1B=00,1B=01,1C=00,1C=00,1D=00,1D=00,1E=00,1E=01,1F=00,1F=00,20=00,20=00,0D=00,0D=00,0E=00,0E=00;
 //   3025:05=39,33=04,1A=00;3026:33=00,02=10,03=80;3027:02=00,03=00,05=31;3028:05=09;3029:05=39
-//   (ohne Zeilenumbrüche als vierten Parameter an renderer_dump_run.py; die Abzüge entstanden vor dem Schalter
-//   ramPowerOnState=AllZeros, ein neuer Lauf kann um ein Bild versetzt liegen)
-// Der Aufruf setzt --snes.disableFrameSkipping=true als Vorsicht; gemessen auf 21 bewegten Bildern (600 bis 620)
-// ist screen.bin auch ohne den Schalter das Bild zu VRAM und Registern desselben Endes (alle pixelgleich).
+// (without line breaks as the fourth parameter to renderer_dump_run.py; the dumps were made before the switch
+// ramPowerOnState=AllZeros, a new run can be off by one frame)
+// The call sets --snes.disableFrameSkipping=true as a precaution; measured on 21 moving frames (600 to 620)
+// screen.bin is, even without the switch, the picture to VRAM and registers of the same end (all pixel-equal).
 #include <algorithm>
 #include <cstdio>
 #include <cstdlib>
@@ -72,8 +72,8 @@ EVERMORE_TEST_DATA(gfx_render_matches_mesen_dumps) {
     const auto root = dumps_root(rom_dir);
     const auto dumps = find_dumps(root);
     if (dumps.empty()) return skip("keine PPU-Abzüge unter " + root.string());
-    // Abzüge, die im Bild Register schreiben, kann render() ohne zeilenweise Register nicht nachzeichnen: sie zählen
-    // im Fortschritt als nicht pixelgleich nachgewiesen, statt still herauszufallen.
+    // Dumps that write registers within the picture cannot be redrawn by render() without per-line registers: they
+    // count in the progress as not proven pixel-equal instead of silently dropping out.
     int exact = 0, compared = 0, mid_frame = 0;
     for (const auto& dir : dumps) {
         const std::string name = dir.parent_path().filename().string() + "/" + dir.filename().string();
@@ -108,22 +108,22 @@ EVERMORE_TEST_DATA(gfx_render_matches_mesen_dumps) {
         }
         if (bad == 0) {
             ++exact;
-            check(true, name + ": pixelgleich zu Mesen");
+            check(true, name + ": pixel-equal to Mesen");
         } else {
             save_png(got, (dir / "render.png").wstring());
             save_png(want, (dir / "mesen.png").wstring());
             char where[64];
             std::snprintf(where, sizeof(where), " (erstes bei %d,%d)", first_x, first_y);
-            check(false, name + ": " + std::to_string(bad) + " Pixel anders" + where);
+            check(false, name + ": " + std::to_string(bad) + " pixels differ" + where);
         }
     }
-    check(compared > 0, "mindestens ein Abzug verglichen (" + std::to_string(compared) + ")");
+    check(compared > 0, "at least one dump compared (" + std::to_string(compared) + ")");
     evermore::test::progress("ppu_dumps_pixel_exact", exact, compared + mid_frame);
 }
 
-// Renderer gegen das Slice-Orakel (docs/slice.md): jeder Prüfpunkt unter <rom-ordner>/../oracle/ mit
-// Register aus state.json, verglichen mit screen.png (über WIC gelesen). Prüfpunkte mit zeilenweisen Änderungen
-// werden genannt und zählen im Fortschritt als nicht nachgewiesen.
+// Renderer against the slice oracle (docs/slice.md): every checkpoint below <rom folder>/../oracle/ with registers
+// from state.json, compared with screen.png (read via WIC). Checkpoints with per-line changes are named and count
+// in the progress as not proven.
 EVERMORE_TEST_DATA(gfx_render_matches_oracle) {
     const auto root = evermore::test::dump_dir(rom_dir, "EVERMORE_ORACLE", "oracle");
     std::vector<std::filesystem::path> dirs;
@@ -159,37 +159,37 @@ EVERMORE_TEST_DATA(gfx_render_matches_oracle) {
         for (std::size_t i = 0; bad >= 0 && i < got.pixels.size(); ++i) bad += got.pixels[i] != want.pixels[i] ? 1 : 0;
         if (bad == 0) {
             ++exact;
-            check(true, name + ": pixelgleich zum Orakel");
+            check(true, name + ": pixel-equal to the oracle");
         } else {
             save_png(got, (dir / "render.png").wstring());
-            check(false, name + ": " + std::to_string(bad) + " Pixel anders (render.png im Ordner)");
+            check(false, name + ": " + std::to_string(bad) + " pixels differ (render.png in the folder)");
         }
     }
-    check(compared > 0, "mindestens ein Prüfpunkt verglichen (" + std::to_string(compared) + ")");
+    check(compared > 0, "at least one checkpoint compared (" + std::to_string(compared) + ")");
     evermore::test::progress("oracle_pixel_exact", exact, compared + not_static);
 }
 
-// Kartenzustand aus der eigenen Extraktion (gfx/room_ppu) gegen die Demo-Abzüge: beide mit nur BG1 und BG2, ohne
-// Farbmathematik und mit voller Helligkeit gezeichnet. Abweichen dürfen nur animierte Kacheln und Paletten (die Demo
-// läuft, die Extraktion zeigt Bild 0 jeder Animation). Die Kartenlage ist der Scrollwert plus ein Vielfaches von
-// 512 (die Tilemap rollt um); geprüft wird die beste Lage.
+// Map state from our own extraction (gfx/room_ppu) against the demo dumps: both drawn with only BG1 and BG2,
+// without colour math and at full brightness. Only animated tiles and palettes may differ (the demo runs, the
+// extraction shows frame 0 of every animation). The map position is the scroll value plus a multiple of 512 (the
+// tilemap wraps); the best position is checked.
 EVERMORE_TEST_DATA(gfx_room_state_matches_mesen) {
     const auto root = dumps_root(rom_dir) / "attract";
     if (!evermore::test::require_dump(root, "Demo-Abzüge")) return;
     const std::vector<std::uint8_t> rom = evermore::test::load_europe_rom(rom_dir);
-    if (rom.empty()) return check(false, "Europa-ROM geladen");
+    if (rom.empty()) return check(false, "Europe ROM loaded");
     int compared = 0;
     for (const auto& dir : find_dumps(root)) {
         PpuState s;
         std::string err;
         if (!load_ppu_dump(dir.wstring(), s, err) || (s.regs.inidisp & 0x80)) continue;
-        if (s.regs.hofs[0] != s.regs.hofs[1] || s.regs.vofs[0] != s.regs.vofs[1]) continue;  // Parallaxe
+        if (s.regs.hofs[0] != s.regs.hofs[1] || s.regs.vofs[0] != s.regs.vofs[1]) continue;  // parallax
         std::vector<std::uint8_t> info;
         if (!evermore::test::read_file(dir / "info.txt", info)) continue;
         const std::string text(info.begin(), info.end());
         const std::size_t m = text.substr(0, text.find('\n')).find("map=");
         const int map = m == std::string::npos ? -1 : std::atoi(text.c_str() + m + 4);
-        if (map <= 0 || map >= kRoomCount || map == 97) continue;  // 97: Vorspann mit eigener Grafik
+        if (map <= 0 || map >= kRoomCount || map == 97) continue;  // 97: intro with its own graphics
         const Room room = read_room(rom, map);
         auto plain = [](PpuState& p) {
             p.regs.tm = 0x03;
@@ -199,7 +199,7 @@ EVERMORE_TEST_DATA(gfx_room_state_matches_mesen) {
         };
         plain(s);
         const Image want = render(s);
-        // best[0] mit den Paletten der Extraktion, best[1] mit den Paletten des Abzugs (ohne Palettenanimation).
+        // best[0] with the palettes of the extraction, best[1] with those of the dump (without palette animation).
         double best[2] = {0, 0};
         for (int pal = 0; pal < 2; ++pal)
             for (int kx = 0; kx < 4; ++kx)
@@ -217,34 +217,34 @@ EVERMORE_TEST_DATA(gfx_room_state_matches_mesen) {
         char msg[200];
         std::snprintf(msg, sizeof(msg), "%s Karte %d: %.2f %% der Pixel gleich, mit den Paletten des Abzugs %.2f %%",
                       dir.filename().string().c_str(), map, best[0], best[1]);
-        // Karte 24 im Kampf: Thraxx selbst liegt als Kacheln auf BG1/BG2 (f3000, f3150) und kommt nicht aus den
-        // Kartendaten, sondern aus dem Kampf; dort zählt nur, dass die Arena drumherum stimmt.
+        // Map 24 in the fight: Thraxx itself lies as tiles on BG1/BG2 (f3000, f3150) and does not come from the map
+        // data but from the fight; there only the arena around it counts.
         check(best[1] >= (map == 24 ? 90.0 : 99.0), msg);
     }
     if (!compared) return skip("keine passenden Kartenabzüge unter " + root.string());
 }
 
-// Ganze Karte über die PPU (draw_room_ppu, Grundlage von -shot) gegen das alte Software-Zeichnen (draw_room): gleich
-// bis auf die Pixel, an denen BG2 mit Kachelpriorität vor BG1 ohne liegt (die PPU zeichnet das richtig, draw_room
-// legt BG1 immer oben auf).
+// Whole map through the PPU (draw_room_ppu, basis of -shot) against the old software drawing (draw_room): equal up
+// to the pixels where BG2 with tile priority lies in front of BG1 without it (the PPU draws that right, draw_room
+// always puts BG1 on top).
 EVERMORE_TEST_DATA(gfx_room_ppu_matches_draw_room) {
     const std::vector<std::uint8_t> rom = evermore::test::load_europe_rom(rom_dir);
-    if (rom.empty()) return check(false, "Europa-ROM geladen");
+    if (rom.empty()) return check(false, "Europe ROM loaded");
     for (int map : {16, 24, 1, 60, 56}) {
         const Room room = read_room(rom, map);
         const Image a = draw_room_ppu(room), b = draw_room(room);
         int other = 0;
         for (std::size_t i = 0; i < a.pixels.size(); ++i) other += a.pixels[i] != b.pixels[i] ? 1 : 0;
-        check(a.width == b.width && a.height == b.height, "Karte " + std::to_string(map) + ": gleiche Größe");
+        check(a.width == b.width && a.height == b.height, "map " + std::to_string(map) + ": same size");
         std::printf("     Karte %d: %d von %zu Pixeln anders\n", map, other, a.pixels.size());
-        check(map == 24 ? other > 0 : other == 0, "Karte " + std::to_string(map) + ": Unterschiede nur auf Karte 24");
+        check(map == 24 ? other > 0 : other == 0, "map " + std::to_string(map) + ": differences only on map 24");
     }
-    // Karte 24 bei (56, 8) ist der Ausschnitt der Demo-Abzüge f3300 (dort ist room_view_state pixelgleich zu Mesen):
-    // liegt ein Unterschied darin, zeichnet draw_room ihn falsch und die PPU richtig.
+    // Map 24 at (56, 8) is the window of the demo dumps f3300 (there room_view_state is pixel-equal to Mesen):
+    // if a difference lies in it, draw_room draws it wrong and the PPU right.
     const Room arena = read_room(rom, 24);
     const Image ppu = render(room_view_state(arena, 56, 8)), old = draw_room_view(arena, 56, 8, 256, 224);
     int inside = 0;
     for (std::size_t i = 0; i < ppu.pixels.size(); ++i) inside += ppu.pixels[i] != old.pixels[i] ? 1 : 0;
-    check(inside > 0, "Karte 24: " + std::to_string(inside) +
-                          " Pixel im von Mesen bestätigten Ausschnitt zeichnet erst die PPU richtig (BG2-Priorität)");
+    check(inside > 0, "map 24: " + std::to_string(inside) +
+                          " pixels in the window confirmed by Mesen are drawn right only by the PPU (BG2 priority)");
 }
