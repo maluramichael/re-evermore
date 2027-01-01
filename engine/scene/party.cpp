@@ -39,6 +39,8 @@ constexpr std::uint16_t kWeapon = 0x0ABA, kWeaponShown = 0x1436, kDogGear = 0x23
 constexpr std::uint32_t kItemFlagAddr = 0x8CBF91, kItemFlagBits = 0x8CBFB9;
 constexpr std::uint32_t kDogGearIndex = 0x8F9433, kDogGearBank = 0x8F0000;
 constexpr std::uint16_t kBoyPaletteOverride = 0x23CD, kDogPaletteOverride = 0x23CF;
+constexpr std::uint16_t kUnarmedPalette = 0xAD10, kStartingDogGear = 2;
+constexpr unsigned kWeaponPaletteOffset = 0x04, kDogGearPaletteOffset = 0x06;
 using actors::kPalCache, actors::kPaletteOverrideBase;
 constexpr int kBoyPaletteRow = 6, kDogPaletteRow = 7;
 
@@ -98,11 +100,20 @@ void refresh_values(Vm& vm, ActorEngine& engine, combat::PartyMember who) {
     if (const combat::CombatRom* rom = engine.figure_pass().combat_rom()) refresh_party_values(vm.mem, *rom, who);
 }
 
+std::uint32_t weapon_record(const Vm& vm, const SpriteRom& rom, std::uint16_t weapon) {
+    return kItemData +
+           (weapon == kBazooka ? rom.word(kAmmoRecords + vm.mem[kAmmoKind]) : rom.word(kWeaponRecords + weapon));
+}
+
+std::uint16_t dog_gear_record(const SpriteRom& rom, std::uint16_t gear) {
+    return rom.word(kDogGearIndex + gear);
+}
+
 // $8F81C9: fields and palette for the boy's weapon x.
 void boy_weapon(Vm& vm, ActorEngine& engine, std::uint16_t x) {
     const SpriteRom& rom = engine.rom();
-    const std::uint16_t t = x == kBazooka ? rom.word(kAmmoRecords + vm.mem[kAmmoKind]) : rom.word(kWeaponRecords + x);
-    const auto d = [&](unsigned off) { return rom.word(kItemData + t + off); };
+    const std::uint32_t record = weapon_record(vm, rom, x);
+    const auto d = [&](unsigned off) { return rom.word(record + off); };
     constexpr FieldFrom kFields[] = {{0x0A39, 0x06}, {0x0A58, 0x08}, {0x0A5A, 0x0A}, {0x0A5C, 0x0C},
                                      {0x0A5E, 0x0E}, {0x0A60, 0x10}, {0x0A62, 0x12}, {0x0A64, 0x14},
                                      {0x0A6E, 0x16}, {0x0A66, 0x18}, {0x1462, 0x1A}, {0x1464, 0x1C}};
@@ -111,7 +122,7 @@ void boy_weapon(Vm& vm, ActorEngine& engine, std::uint16_t x) {
     vm.w16(script::kBoyEntity + kPalRows, 0x0C0C);
     vm.w16(script::kBoyEntity + kAttr, 0x000C);
     const std::uint16_t over = vm.r16(kBoyPaletteOverride);
-    const std::uint16_t pal = over ? u16(over + kPaletteOverrideBase) : d(0x04);
+    const std::uint16_t pal = over ? u16(over + kPaletteOverrideBase) : d(kWeaponPaletteOffset);
     vm.w16(kBoyRecord + 0x09u, pal);
     vm.w16(kPalCache + 2 * kBoyPaletteRow, pal);
     engine.load_palette(vm, kBoyPaletteRow, pal);
@@ -132,7 +143,7 @@ void boy_without_weapon(Vm& vm, ActorEngine& engine) {
         {0x0A58, 0x453E}, {0x0A5A, 0x454E}, {0x0A5C, 0x455E}, {0x0A66, 0x456E}, {kBoyAction6C, kBoyAction6CValue},
         {0x1462, 0x44EE}, {0x1464, 0x44EE}};
     for (const WordAt& f : kFixed) vm.w16(f.at, f.value);
-    constexpr std::uint16_t kField2E = 0x2E, kFlags12 = 0x12, kUnarmedPalette = 0xAD10;
+    constexpr std::uint16_t kField2E = 0x2E, kFlags12 = 0x12;
     for (const std::uint16_t e : {script::kBoyEntity, script::kDogEntity}) {
         vm.w16(e + kField2E, 0x0400);
         vm.w16(e + kFlags12, vm.r16(e + kFlags12) & 0xF7FF);
@@ -206,8 +217,8 @@ void equip_dog(Vm& vm, ActorEngine& engine) {
     const SpriteRom& rom = engine.rom();
     vm.w16(kDogGear, x);
     vm.w16(kDogGearNew, 0);
-    const std::uint16_t t = rom.word(kDogGearIndex + x);
-    const auto d = [&](unsigned off) { return rom.word(kDogGearBank | u16(t + off)); };
+    const std::uint16_t record = dog_gear_record(rom, x);
+    const auto d = [&](unsigned off) { return rom.word(kDogGearBank | u16(record + off)); };
     constexpr FieldFrom kFields[] = {{0x1440, 0x00}, {0x1441, 0x01}, {0x4FA5, 0x03}, {0x4FA6, 0x04}, {0x0A83, 0x08},
                                      {0x0AA2, 0x0A}, {0x0AA4, 0x0C}, {0x0AA6, 0x0E}, {0x0AB8, 0x10}, {0x0AB0, 0x12},
                                      {0x0AA8, 0x14}, {0x0AAA, 0x16}, {0x0AAC, 0x18}, {0x0AAE, 0x1A}, {0x1445, 0x1C},
@@ -216,7 +227,7 @@ void equip_dog(Vm& vm, ActorEngine& engine) {
     vm.w16(script::kDogEntity + kPalRows, 0x0E0E);
     vm.w16(script::kDogEntity + kAttr, 0x000E);
     const std::uint16_t over = vm.r16(kDogPaletteOverride);
-    const std::uint16_t pal = over ? u16(over + kPaletteOverrideBase) : d(0x06);
+    const std::uint16_t pal = over ? u16(over + kPaletteOverrideBase) : d(kDogGearPaletteOffset);
     vm.w16(kDogRecord + 0x09u, pal);
     vm.w16(kPalCache + 2 * kDogPaletteRow, pal);
     engine.load_palette(vm, kDogPaletteRow, pal);
@@ -285,6 +296,21 @@ void request_gear_again(Vm& vm) {
     if (vm.r16(kDogGearNew) == 0) vm.w16(kDogGearNew, vm.r16(kDogGear));
 }
 
+void reset_teleport_party_palettes(Vm& vm, const SpriteRom& rom) {
+    vm.w16(kBoyPaletteOverride, 0);
+    vm.w16(kDogPaletteOverride, 0);
+    const std::uint16_t next_weapon = vm.r16(kWeaponNew);
+    const std::uint16_t weapon = next_weapon ? next_weapon : vm.mem[kWeaponByte];
+    const std::uint16_t boy_palette = weapon == 0 || (weapon & 0x8000)
+                                          ? kUnarmedPalette
+                                          : rom.word(weapon_record(vm, rom, weapon) + kWeaponPaletteOffset);
+    vm.w16(kBoyRecord + 0x09u, boy_palette);
+    const std::uint16_t next_dog = vm.r16(kDogGearNew);
+    const std::uint16_t dog = next_dog ? next_dog : vm.r16(kDogGear);
+    const std::uint16_t record = dog_gear_record(rom, dog ? dog : kStartingDogGear);
+    vm.w16(kDogRecord + 0x09u, rom.word(kDogGearBank | u16(record + kDogGearPaletteOffset)));
+}
+
 void heal_figure(Vm& vm, std::uint16_t figure, std::uint16_t amount) {
     constexpr std::uint16_t kMaxHp = 0x0F, kRamRecords = 0x2000, kFlagsKept = 0xFB87;
     const auto field = [figure](ActorWord w) { return u16(figure + actors::w(w)); };
@@ -343,7 +369,7 @@ void new_party(Vm& vm, ActorEngine& engine) {
     vm.w16(kGearBase, 0x0100);
     for (std::uint16_t a = kGearLevels; a <= kGearLevelsEnd; a = u16(a + 2)) vm.w16(a, 0x0100);
     for (const std::uint16_t a : {kWeapon, kWeaponShown, kDogGear, std::uint16_t{0x0ABC}}) vm.w16(a, 0);
-    vm.w16(kDogGearNew, 2);
+    vm.w16(kDogGearNew, kStartingDogGear);
     vm.w16(kWeaponNew, 2);
     equip_party(vm, engine);
     if (!vm.error.empty()) return;

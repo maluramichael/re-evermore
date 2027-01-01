@@ -27,6 +27,9 @@ bool equip_party(script::Vm& vm, ActorEngine& engine);
 // no request is pending; the next character pass applies them (equip_party).
 void request_gear_again(script::Vm& vm);
 
+// Drop the source map's recolors so the loader starts with the equipment palettes before the next map script runs.
+void reset_teleport_party_palettes(script::Vm& vm, const SpriteRom& rom);
+
 // $8F8388 (boy) or $8F855D (dog): copy values from level and equipment into the record ($0A26 or $0A70, also $146A
 // for a piston hit), and cap the character's HP at the new maximum.
 void refresh_party_values(evermore::span<std::uint8_t> wram, const combat::CombatRom& rom, combat::PartyMember who);
