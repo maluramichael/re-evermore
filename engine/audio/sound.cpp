@@ -159,7 +159,7 @@ bool Sound::play_song(std::uint64_t mc, int song) {
 }
 
 void Sound::restart_song(std::uint64_t mc, int song) {
-    std::scoped_lock lock(mutex_);
+    const std::scoped_lock lock(mutex_);
     mc = std::max(mc, loader_free_);
     // $8C85E7 with the same song loaded, captured at PAL frame 28726.
     queue_command(mc, 0x1C, 0x80, 0x80, kPortOffsets);

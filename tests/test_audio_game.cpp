@@ -70,7 +70,7 @@ public:
     void command(const SoundCommand& c) override { ga_.command(c); }
     void restart_song(int song) override {
         ga_.restart_song(song);
-        ++restarts;
+        ++restarts_;
     }
     void song(int s) override {
         ga_.song(s);
@@ -108,6 +108,7 @@ public:
     }
     // Steps from song request to entry, -1 if it has not entered yet.
     int entry_after() const { return entry_step_ < 0 ? -1 : entry_step_ - song_step_; }
+    int restarts() const { return restarts_; }
     double rms() const { return loud_samples_ ? std::sqrt(squares_ / static_cast<double>(loud_samples_)) : 0; }
     void listen() {  // Measure volume from here.
         squares_ = 0;
@@ -115,7 +116,6 @@ public:
     }
 
     int resets = 0;
-    int restarts = 0;
     int wanted = 0;          // Last song requested since the last jump.
     std::size_t pulled = 0;  // Stereo samples pulled.
     int lost = 0;            // Steps where the samples received did not match those delivered exactly.
@@ -126,6 +126,7 @@ private:
     const Game* game_ = nullptr;
     std::size_t ticks_at_reset_ = 0;
     int steps_ = 0, song_step_ = 0, entry_step_ = -1;
+    int restarts_ = 0;
     double squares_ = 0;
     std::size_t loud_samples_ = 0;
 };
@@ -214,7 +215,7 @@ EVERMORE_TEST_DATA(audio_restarts_jungle_song_on_map_change) {
     check(game.flow().scene().info().map == 92, "walk through the exit onto map 92");
     const int first_upload = probe.entry_after();
     for (int i = 0; i < 100; ++i) game.update(keys.query(), 1);
-    check(probe.restarts == 1 && probe.entry_after() == first_upload, "restart the resident song without an upload");
+    check(probe.restarts() == 1 && probe.entry_after() == first_upload, "restart the resident song without an upload");
     probe.listen();
     for (int i = 0; i < 150; ++i) game.update(keys.query(), 1);
     check(game.flow().scene().song() == kJungleSong && probe.rms() > kLoudRms,
