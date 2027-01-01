@@ -431,9 +431,9 @@ EVERMORE_TEST_DATA(game_teleport_keeps_the_slot_files) {
     check(r.data->saves() == saves, "the jump did not save to the game card");
     r.tap(VK_F5);
     check(re::read_file(file.u8string(), &after) && written == after, "the slot file of before the jump is kept");
-    check(r.game->message() == "SAVED SLOT 1 (NO FILE)", r.game->message());
+    check(r.game->message() == "SLOT 1 CANNOT SAVE THIS RUN", r.game->message());
     r.tap(VK_F9);
-    check(r.map() == kJungleMap, "the slot in memory is the jumped run");
+    check(r.map() != kJungleMap, "F9 returns to the previous successful save");
     std::filesystem::remove_all(dir);
 }
 

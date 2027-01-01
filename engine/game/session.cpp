@@ -211,9 +211,12 @@ void Session::keep_saves(bool was_loading) {
 bool Session::jump(const std::optional<LoadSource>& load, int goto_frame, std::string& error) {
     const auto begin = std::chrono::steady_clock::now();
     if (load) {
-        std::vector<std::uint16_t> inputs;
-        if (!read_load(*load, game_->slots().rom(), game_->slots().start(), inputs, error)) return false;
-        game_->restore(inputs, load->slot);
+        DevState state;
+        if (!read_load(*load, game_->slots().rom(), game_->slots().start(), state, error)) return false;
+        if (const char* reason = game_->restore_slot(state, load->slot)) {
+            error = "-load: " + narrow(load->file.wstring()) + ": " + reason;
+            return false;
+        }
     }
     if (goto_frame >= 0 && !HeadlessRun(*game_, script_).play_to(goto_frame)) {
         error = "-goto: frame " + std::to_string(goto_frame) +

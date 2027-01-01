@@ -24,6 +24,21 @@ constexpr int kPrologueMap = 49;
 
 class GameData {
 public:
+    // Replayed writes belong to the candidate run. The real battery save stays available after cancellation.
+    class ReplayCard {
+    public:
+        ReplayCard(const GameData& data, Sram& card) : data_(data), previous_(data.replay_card_) {
+            data_.replay_card_ = &card;
+        }
+        ~ReplayCard() { data_.replay_card_ = previous_; }
+        ReplayCard(const ReplayCard&) = delete;
+        ReplayCard& operator=(const ReplayCard&) = delete;
+
+    private:
+        const GameData& data_;
+        Sram* previous_;
+    };
+
     // rom: kopflose Europa-ROM. Wirft an der Extraktionsgrenze bei kaputten Daten.
     GameData(std::vector<std::uint8_t> rom, const Sram& sram);
     GameData(const GameData&) = delete;
@@ -40,8 +55,12 @@ public:
     const Sram& sram() const { return sram_; }
     // Was das Speichermenü sieht und schreibt; am Anfang wie sram(). Titel und Lademenü lesen weiter sram(): so bleibt
     // das Nachspielen vom Einschalten an auch nach dem Speichern gleich.
-    const Sram& card() const { return card_; }
+    const Sram& card() const { return replay_card_ ? *replay_card_ : card_; }
     void keep_save(const Sram& ram) const {
+        if (replay_card_) {
+            *replay_card_ = ram;
+            return;
+        }
         card_ = ram;
         ++saves_;
     }
@@ -59,6 +78,7 @@ private:
     std::vector<std::uint8_t> rom_;
     Sram sram_;
     mutable Sram card_;
+    mutable Sram* replay_card_ = nullptr;
     mutable int saves_ = 0;
     BootData boot_;
     NameEntryData name_entry_;

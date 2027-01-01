@@ -34,6 +34,13 @@ std::string slot_text(int slot) {
     return "SLOT " + std::to_string(slot);
 }
 
+const char* replay_error(const Scene& scene, const DevStateMeta& meta) {
+    if (meta.scene.empty() || !meta.map.has_value() || meta.frame < 0) return "REPLAY HAS NO END STATE";
+    if (scene.name() != meta.scene || scene.info().map != meta.map || scene.frame() != meta.frame)
+        return "REPLAY MISMATCH";
+    return nullptr;
+}
+
 }  // namespace
 
 Game::Game(const GameData& data, std::unique_ptr<Scene> first, GameSetup setup)
@@ -215,17 +222,23 @@ void Game::save_slot() {
     // Vorschau ohne ausgeblendete Ebenen und ohne Einblendung: so sah das Spiel aus.
     const bool noclip = flow_->walk_through_walls();
     const bool memory_only = flow_->memory_only() || flow_->god_mode() != setup_.god_mode || noclip;
+    Sram card = data_.card();
+    const GameData::ReplayCard replay_card(data_, card);
     Snapshot snap = flow_->save();
     if (noclip && snap.scene->kind() == SceneKind::Field)
         static_cast<FieldStage&>(*snap.scene).set_walk_through_walls(false);
     snap.memory_only = memory_only;
     switch (slots_.save(slot, std::move(snap), meta, half_size(render(s.ppu())))) {
         case SlotSave::Saved:
-            return set_message("SAVED " + slot_text(slot) + (memory_only ? " (NO FILE)" : ""));
+            return set_message("SAVED " + slot_text(slot));
+        case SlotSave::MemoryOnly:
+            return set_message("SAVED " + slot_text(slot) + " IN MEMORY");
         case SlotSave::NoFile:
-            return set_message("SAVED " + slot_text(slot) + " (NO FILE)");
+            return set_message(slot_text(slot) + " NOT SAVED (WRITE FAILED)");
         case SlotSave::TooLong:
             return set_message(slot_text(slot) + " TOO LONG TO SAVE");
+        case SlotSave::Unreplayable:
+            return set_message(slot_text(slot) + " CANNOT SAVE THIS RUN");
     }
 }
 
@@ -244,6 +257,8 @@ void Game::remove_slot() {
 bool Game::load_slot() {
     const int slot = debug_.slot;
     if (const auto& mem = slots_.at(slot).memory) {
+        Sram card = data_.card();
+        const GameData::ReplayCard replay_card(data_, card);
         flow_->load(*mem);
         set_message("LOADED " + slot_text(slot));
         return true;
@@ -266,10 +281,9 @@ bool Game::load_slot() {
         case SlotFile::Ok:
             break;
     }
+    const DevStateMeta meta = reader->state().meta;
     load_ = std::make_unique<PendingLoad>(
-        PendingLoad{slot, std::make_unique<Flow>(data_, flow_->origin().clone(), setup_.intro_seam), std::move(reader),
-                    std::nullopt});
-    load_->flow->set_god_mode(setup_.god_mode);
+        PendingLoad{slot, replay_flow(), std::move(reader), std::nullopt, meta, data_.card()});
     debug_.loading = true;
     debug_.menu = false;
     set_message("LOADING " + slot_text(slot));
@@ -291,16 +305,16 @@ void Game::continue_load(const debug::KeyDown& keys) {
         load_->reader.reset();
         if (stop()) return;
     }
-    Flow& f = *load_->flow;
-    // NOLINTNEXTLINE(bugprone-unchecked-optional-access): der Block darüber legt replay an oder kehrt zurück.
-    if (!load_->replay->advance([&f](std::uint16_t b) { f.step(b); }, stop)) return;
-    slots_.keep(slot, f.save());  // das nächste Laden ist sofort
-    f.set_spell_target_width(flow_->spell_target_width());
-    f.set_max_damage(flow_->max_damage());
-    f.set_walk_through_walls(flow_->walk_through_walls());
-    f.set_god_mode(flow_->god_mode());
-    flow_ = std::move(load_->flow);
-    jumped();
+    const char* error = nullptr;
+    {
+        const GameData::ReplayCard replay_card(data_, load_->card);
+        Flow& f = *load_->flow;
+        // NOLINTNEXTLINE(bugprone-unchecked-optional-access): the reader above initializes replay before reaching here.
+        if (!load_->replay->advance([&f](std::uint16_t b) { f.step(b); }, stop)) return;
+        error = replay_error(f.scene(), load_->meta);
+        if (!error) accept_replay(std::move(load_->flow), slot);
+    }
+    if (error) return end_load(slot_text(slot) + " " + error);
     log_line("Platz " + std::to_string(slot) + " nachgespielt: " + std::to_string(flow_->ticks()) + " Logikbilder");
     end_load("LOADED " + slot_text(slot) + " FROM FILE");
 }
@@ -333,6 +347,35 @@ void Game::restore(const std::vector<std::uint16_t>& inputs, int slot) {
         debug_.slot = slot;
     }
     jumped();
+}
+
+std::unique_ptr<Flow> Game::replay_flow() const {
+    auto candidate = std::make_unique<Flow>(data_, flow_->origin().clone(), setup_.intro_seam);
+    candidate->set_god_mode(setup_.god_mode);
+    return candidate;
+}
+
+void Game::accept_replay(std::unique_ptr<Flow> candidate, int slot) {
+    if (slot > 0) {
+        slots_.keep(slot, candidate->save());
+        debug_.slot = slot;
+    }
+    candidate->set_spell_target_width(flow_->spell_target_width());
+    candidate->set_max_damage(flow_->max_damage());
+    candidate->set_walk_through_walls(flow_->walk_through_walls());
+    candidate->set_god_mode(flow_->god_mode());
+    flow_ = std::move(candidate);
+    jumped();
+}
+
+const char* Game::restore_slot(const DevState& state, int slot) {
+    Sram card = data_.card();
+    const GameData::ReplayCard replay_card(data_, card);
+    auto candidate = replay_flow();
+    candidate->replay(state.inputs);
+    if (const char* error = replay_error(candidate->scene(), state.meta)) return error;
+    accept_replay(std::move(candidate), slot);
+    return nullptr;
 }
 
 void Game::unmute() {

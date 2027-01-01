@@ -122,6 +122,8 @@ public:
     // Stellt den Stand aus gespeicherten Eingaben her (-load): wie das Laden aus der Datei, aber am Stück und ohne
     // Anzeige. slot 1 bis 9 merkt ihn auch im Speicher und wählt ihn (F9 lädt dann sofort), 0: keiner.
     void restore(const std::vector<std::uint16_t>& inputs, int slot);
+    // Error message on a rejected file replay, nullptr on success.
+    const char* restore_slot(const DevState& state, int slot);
     // Stand im Speicher merken und wieder herstellen (Autopilot: Einstieg mitten in der Route).
     Snapshot snapshot() const { return flow_->save(); }
     void load(const Snapshot& s) {
@@ -140,6 +142,8 @@ private:
         std::unique_ptr<Flow> flow;
         std::unique_ptr<DevStateReader> reader;  // nullptr, sobald gelesen
         std::optional<Replay> replay;
+        DevStateMeta meta;
+        Sram card;
     };
 
     // Esc neu gedrückt während ein Film läuft: der Film wird übersprungen, Esc gehört dann nicht dem Menü.
@@ -150,6 +154,8 @@ private:
     bool hold_cue(const SoundSink& sound);
     std::uint16_t pad(const debug::KeyDown& keys);
     void save_slot();
+    std::unique_ptr<Flow> replay_flow() const;
+    void accept_replay(std::unique_ptr<Flow> candidate, int slot);
     void remove_slot();
     // true, wenn der Stand sofort geladen ist (aus dem Speicher); aus einer Datei beginnt das Nachspielen.
     bool load_slot();

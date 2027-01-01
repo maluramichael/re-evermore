@@ -116,7 +116,12 @@ bool apply_meta(std::string_view key, std::string_view value, DevState& s) {
         (key == "scene" ? m.scene : m.saved) = value;
         return true;
     }
-    if (key == "map") return parse_number(value, m.map);
+    if (key == "map") {
+        int map = -1;
+        if (!parse_number(value, map)) return false;
+        m.map = map;
+        return true;
+    }
     if (key == "frame") return parse_number(value, m.frame);
     if (key == "hz") return parse_number(value, m.logic_hz);
     return false;
@@ -213,7 +218,7 @@ bool save_devstate(const std::filesystem::path& file, const DevState& s) {
         if (!out) return false;
         const DevStateMeta& m = s.meta;
         out << kMagicPrefix << kDevStateVersion << "\nstart " << s.start << "\nrom " << s.rom << "\nscene " << m.scene
-            << "\nmap " << m.map << "\nframe " << m.frame << "\nhz " << m.logic_hz << "\nsaved " << m.saved
+            << "\nmap " << m.map.value_or(-1) << "\nframe " << m.frame << "\nhz " << m.logic_hz << "\nsaved " << m.saved
             << "\ninputs " << s.inputs.size() << "\n";
         write_runs(out, s.inputs);
         out.close();

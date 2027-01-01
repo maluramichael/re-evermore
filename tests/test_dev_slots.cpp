@@ -27,6 +27,7 @@
 #include "game_support.h"
 #include "gfx/image.h"
 #include "gfx/ppu_render.h"
+#include "rom/rom_check.h"
 #include "scene/pad.h"
 #include "support.h"
 
@@ -272,7 +273,7 @@ EVERMORE_TEST(game_dev_slots_other_start_broken_memory) {
     }
     DevSlots memory_only({}, "boot", kRomA);
     std::vector<std::uint16_t> back;
-    check(memory_only.save(1, snapshot_of(scene, inputs), meta, Image()) == SlotSave::Saved &&
+    check(memory_only.save(1, snapshot_of(scene, inputs), meta, Image()) == SlotSave::MemoryOnly &&
               memory_only.at(1).memory && !memory_only.at(1).file &&
               memory_only.read_inputs(1, back) == SlotFile::Missing &&
               slot_details(memory_only.at(1), "boot", kRomA)[3] == "MEMORY ONLY",
@@ -300,6 +301,8 @@ EVERMORE_TEST(game_dev_slots_failures) {
     check(slots.save(3, snapshot_of(scene, {3}), meta, Image(4, 4, 0xFF0000FFu)) == SlotSave::NoFile &&
               load_bmp(devstate_preview_file(dir, 3).wstring(), bmp) && bmp.at(0, 0) == 0xFFFF0000u,
           "file cannot be written: NoFile, the previous preview stays");
+    check(slots.at(3).file && slots.at(3).ticks == 2 && slots.at(3).memory && slots.at(3).memory->inputs.size() == 2,
+          "a failed replacement keeps the same slot in memory and on disk");
     std::filesystem::remove(tmp);
 #ifdef _WIN32  // Only Windows fails to delete an open file. POSIX unlinks it and keeps it alive while open.
     // fopen does not share delete access, so deletion fails while the file is open and the slot stays occupied.
@@ -540,6 +543,42 @@ EVERMORE_TEST_DATA(game_slot_load_from_file) {
     check(!fresh->slots().at(2).used() && !std::filesystem::exists(devstate_file(dir, 2)) &&
               fresh->message() == "ERASED SLOT 2",
           "menu, Delete: slot 2 cleared");
+    std::error_code ec;
+    std::filesystem::remove_all(dir, ec);
+}
+
+EVERMORE_TEST_DATA(game_slot_rejects_mismatched_replay) {
+    const auto data = evermore::test::game_data(rom_dir);
+    if (!data) return check(false, "Europe ROM loaded");
+    const auto dir = own_dir("devslots-mismatch");
+    auto setup = field_setup(dir);
+    setup.rom = kEuropeRomSha1;
+    const auto game = field_game(*data, setup);
+    FakeKeys k;
+    walk(*game, k, 30);
+    const PpuState before = game->flow().scene().ppu();
+    const auto ticks = game->flow().ticks();
+    DevState saved;
+    saved.start = setup.start;
+    saved.rom = setup.rom;
+    saved.inputs = {0, 0};
+    const auto file = devstate_file(dir, 1);
+    for (const DevStateMeta& wrong : {DevStateMeta{"FIELD", kPrologueMap, 4, setup.logic_hz, {}},
+                                      DevStateMeta{"BOOT", kPrologueMap, 3, setup.logic_hz, {}},
+                                      DevStateMeta{"FIELD", kPrologueMap + 1, 3, setup.logic_hz, {}}}) {
+        saved.meta = wrong;
+        check(save_devstate(file, saved), "write a replay with a mismatched end state");
+        tap(*game, k, VK_F9);
+        for (int i = 0; i < 10 && game->loading(); ++i) game->update(k.query(), 0);
+        check(game->message() == "SLOT 1 REPLAY MISMATCH" && !game->slots().at(1).memory &&
+                  game->flow().ticks() == ticks && same_ppu(game->flow().scene().ppu(), before),
+              "a mismatch leaves the playing scene and the slot cache untouched");
+    }
+    std::ofstream(file, std::ios::binary) << "re-evermore devstate 1\nstart room 49\ninputs 1\n1 0\n";
+    tap(*game, k, VK_F9);
+    for (int i = 0; i < 10 && game->loading(); ++i) game->update(k.query(), 0);
+    check(game->message() == "SLOT 1 REPLAY HAS NO END STATE" && game->flow().ticks() == ticks,
+          "a version 1 file has no way to verify where the replay ends");
     std::error_code ec;
     std::filesystem::remove_all(dir, ec);
 }

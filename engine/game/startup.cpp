@@ -81,8 +81,8 @@ bool adopt_start(const std::string& start, std::optional<int>& room, std::string
     return true;
 }
 
-bool read_load(const LoadSource& source, const std::string& rom, const std::string& start,
-               std::vector<std::uint16_t>& inputs, std::string& error) {
+bool read_load(const LoadSource& source, const std::string& rom, const std::string& start, DevState& state,
+               std::string& error) {
     DevStateReader reader;
     const std::string file = narrow(source.file.wstring());
     switch (open_devstate(source.file, rom, start, reader)) {
@@ -104,7 +104,7 @@ bool read_load(const LoadSource& source, const std::string& rom, const std::stri
         error = "-load: " + file + " is broken";
         return false;
     }
-    inputs = reader.take().inputs;
+    state = reader.take();
     return true;
 }
 

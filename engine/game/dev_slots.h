@@ -30,7 +30,7 @@ struct SlotRecord {
 };
 
 enum class SlotFile : std::uint8_t { Ok, Missing, Broken, OtherStart, OtherRom };
-enum class SlotSave : std::uint8_t { Saved, NoFile, TooLong };
+enum class SlotSave : std::uint8_t { Saved, MemoryOnly, NoFile, TooLong, Unreplayable };
 enum class SlotErase : std::uint8_t { Erased, Empty, Failed };
 
 // Öffnet eine Platzdatei zum Nachspielen und prüft Kopf, ROM und Start (Plätze und -load, game/startup.h); die
@@ -50,10 +50,8 @@ public:
     // Der Platz passt zu diesem Lauf (gleicher Start, gleiche ROM).
     bool loadable(int slot) const;
 
-    // Sichert in Speicher und Datei. NoFile: die Datei war nicht schreibbar (der Platz im Speicher gilt trotzdem).
-    // TooLong: mehr als kMaxDevStateInputs Logikbilder, nichts gesichert.
-    // Without to_file (a teleported run, whose inputs cannot be replayed) the snapshot stays in memory and the slot's
-    // file of an earlier run is kept.
+    // With a slot directory, a failed save leaves the previous slot intact in memory and on disk.
+    // A run that cannot be replayed can only be saved when there is no slot directory.
     SlotSave save(int slot, Snapshot snap, const DevStateMeta& meta, Image preview);
     // Löscht Speicher, Datei und Vorschaubild. Failed: die Datei ließ sich nicht löschen, der Platz bleibt belegt.
     SlotErase remove(int slot);

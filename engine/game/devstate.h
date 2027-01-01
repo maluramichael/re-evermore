@@ -23,6 +23,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <functional>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -35,10 +36,10 @@ constexpr int kDevStateVersion = 3;
 // Lesen gegen kaputte Zahlen und beim Nachspielen.
 constexpr std::size_t kMaxDevStateInputs = 2'000'000;
 
-// Was das Menü der Plätze zeigt, ohne die Eingaben zu lesen. Unbekannt (Version 1): leer bzw. -1 bzw. 0.
+// The map can be absent in an old header. A recorded value of -1 means the scene had no map.
 struct DevStateMeta {
     std::string scene;
-    int map = -1;
+    std::optional<int> map;
     int frame = -1;
     int logic_hz = 0;
     std::string saved;

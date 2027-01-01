@@ -61,37 +61,30 @@ bool DevSlots::loadable(int slot) const {
 }
 
 SlotSave DevSlots::save(int slot, Snapshot snap, const DevStateMeta& meta, Image preview) {
-    // Was sich nicht wieder laden ließe, wird gar nicht gesichert (der Platz bleibt, wie er war).
     if (snap.inputs.size() > kMaxDevStateInputs) return SlotSave::TooLong;
-    SlotRecord& r = rec(slot);
-    r.start = start_;
-    r.rom = rom_;
-    r.meta = meta;
-    r.ticks = snap.inputs.size();
-    r.preview = std::move(preview);
-    bool ok = true;
-    if (!dir_.empty() && !snap.memory_only) {
+    const bool persistent = !dir_.empty();
+    if (persistent) {
+        if (snap.memory_only) return SlotSave::Unreplayable;
         DevState s;
         s.start = start_;
         s.rom = rom_;
         s.meta = meta;
         s.inputs = snap.inputs;
         const auto file = devstate_file(dir_, slot);
-        ok = save_devstate(file, s);
-        if (!ok) log_slot(slot, narrow(file.wstring()) + " nicht schreibbar");
-        // Das Vorschaubild erst ersetzen, wenn die Platzdatei steht; ein altes Bild ohne neues gehörte zu einem
-        // anderen Stand und fällt weg.
-        if (ok) {
-            const auto bmp = devstate_preview_file(dir_, slot);
-            std::error_code ec;
-            std::filesystem::remove(bmp, ec);
-            if (r.preview.width > 0 && !save_bmp(r.preview, bmp.wstring()))
-                log_slot(slot, narrow(bmp.wstring()) + " nicht schreibbar");
+        if (!save_devstate(file, s)) {
+            log_slot(slot, narrow(file.wstring()) + " cannot be written");
+            return SlotSave::NoFile;
         }
-        r.file = ok;
+        // A preview from an earlier save would describe a different state.
+        const auto bmp = devstate_preview_file(dir_, slot);
+        std::error_code ec;
+        std::filesystem::remove(bmp, ec);
+        if (preview.width > 0 && !save_bmp(preview, bmp.wstring()))
+            log_slot(slot, narrow(bmp.wstring()) + " cannot be written");
     }
-    r.memory = std::move(snap);
-    return ok ? SlotSave::Saved : SlotSave::NoFile;
+    const auto ticks = snap.inputs.size();
+    rec(slot) = {std::move(snap), persistent, start_, rom_, meta, ticks, std::move(preview)};
+    return persistent ? SlotSave::Saved : SlotSave::MemoryOnly;
 }
 
 SlotErase DevSlots::remove(int slot) {
@@ -165,9 +158,10 @@ std::string slot_label(int slot, const SlotRecord& r) {
 std::vector<std::string> slot_details(const SlotRecord& r, const std::string& start, const std::string& rom) {
     if (!r.used()) return {"EMPTY", "F5 OR S SAVES HERE"};
     const DevStateMeta& m = r.meta;
+    const int map = m.map.value_or(-1);
     std::vector<std::string> d;
     d.push_back((m.scene.empty() ? std::string("?") : m.scene) +
-                (m.map >= 0 ? evermore::format("  MAP {}", m.map) : "  MAP -") +
+                (map >= 0 ? evermore::format("  MAP {}", map) : "  MAP -") +
                 (m.frame >= 0 ? evermore::format("  FRAME {}", m.frame) : "  FRAME ?"));
     d.push_back("TIME " + play_time_text(r.ticks, m.logic_hz) + evermore::format(" ({} / {} HZ)", r.ticks, m.logic_hz));
     d.push_back("SAVED " + (m.saved.empty() ? std::string("?") : m.saved));

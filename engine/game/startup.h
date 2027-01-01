@@ -9,6 +9,7 @@
 #include <string>
 #include <vector>
 
+#include "game/devstate.h"
 #include "game/game_data.h"
 #include "game/scene.h"
 
@@ -36,7 +37,7 @@ bool adopt_start(const std::string& start, std::optional<int>& room, std::string
 
 // Eingaben des Platzes. false mit Fehlertext, wenn er zu einer anderen ROM (SHA1 rom) oder einem anderen Start als
 // diesem Lauf gehört oder kaputt ist.
-bool read_load(const LoadSource& source, const std::string& rom, const std::string& start,
-               std::vector<std::uint16_t>& inputs, std::string& error);
+bool read_load(const LoadSource& source, const std::string& rom, const std::string& start, DevState& state,
+               std::string& error);
 
 }  // namespace evermore::game

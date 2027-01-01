@@ -171,6 +171,15 @@ EVERMORE_TEST_DATA(speed_load_like_f10) {
     o.goto_frame = 0;  // liegt vor dem geladenen Stand
     refused = !Session::create(std::move(o), error);
     check(refused && error.find("-goto") == 0, "-goto vor dem Stand: " + error);
+    const auto file = devstate_file(setup.devstate_dir, 3);
+    DevState saved;
+    check(load_devstate(file, saved), "read the slot header and inputs");
+    ++saved.meta.frame;
+    check(save_devstate(file, saved), "write a different end frame");
+    o = session_options(rom_dir, root);
+    o.load = L"3";
+    refused = !Session::create(std::move(o), error);
+    check(refused && error.find("REPLAY MISMATCH") != std::string::npos, "rejected legacy file: " + error);
     std::ofstream(root / "fremd.txt", std::ios::binary)
         << "re-evermore devstate 3\nstart checkpoint ..\\..\\x\nrom " << setup.rom << "\ninputs 0\n";
     o = session_options(rom_dir, root);
