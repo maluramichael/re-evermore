@@ -184,10 +184,15 @@ void log_end(int exit_code) {
 // Fenster auf, spielen (ohne ROM nur das leere Fenster) und den Anzeigemodus merken.
 int play(const Options& o, game::Session* session) {
     const DisplayMode mode = o.mode.value_or(DisplayMode::Window);
+    const auto ini = program_folder() / L"evermore.ini";
     WindowOptions wo;
     wo.border = o.border;
     wo.integer_scale = o.integer_scale;
     wo.renderer = o.renderer;
+    if (!background_mode()) {
+        const auto writable_dir = std::filesystem::u8path(re::data_dir("re-evermore", ini.parent_path().u8string()));
+        wo.placement_file = settings_file(writable_dir / ini.filename()).u8string();
+    }
     if (mode != DisplayMode::Window) wo.fullscreen = mode;  // Ziel von Alt+Enter
     log_step("window");
     Window window(wo);
@@ -203,8 +208,7 @@ int play(const Options& o, game::Session* session) {
         wait_for_message(16);
     }
     if (!background_mode())
-        write_setting(program_folder() / L"evermore.ini", "display", re::settings::kWindowKey,
-                      display_mode_setting(window.mode()));
+        write_setting(ini, "display", re::settings::kWindowKey, display_mode_setting(window.mode()));
     return 0;
 }
 

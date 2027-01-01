@@ -7,11 +7,15 @@
 #include <filesystem>
 #include <string>
 
+#include <SDL.h>
+
 #include "check.h"
+#include "core/background.h"
 #include "gfx/image.h"
 #include "os_compat.h"
 #include "picture_file.h"
 #include "platform/window.h"
+#include "re/ini.h"
 
 using namespace evermore;
 using evermore::test::check;
@@ -29,7 +33,92 @@ Image gradient_frame() {
     return img;
 }
 
+// A virtual display exercises normal window behavior without touching the desktop.
+struct DummyVideo {
+    bool background = background_mode();
+    bool ready = SDL_VideoInit("dummy") == 0;
+
+    DummyVideo() { set_background_mode(false); }
+    DummyVideo(const DummyVideo&) = delete;
+    DummyVideo& operator=(const DummyVideo&) = delete;
+    ~DummyVideo() {
+        if (ready) SDL_VideoQuit();
+        set_background_mode(background);
+    }
+};
+
+void move_window(Window& window, Rect r) {
+    auto* native = static_cast<SDL_Window*>(window.hwnd());
+    SDL_SetWindowSize(native, r.w, r.h);
+    SDL_SetWindowPosition(native, r.x, r.y);
+    window.pump();
+}
+
+bool at_bounds(const Window& window, Rect r) {
+    auto* native = static_cast<SDL_Window*>(window.hwnd());
+    int x = 0, y = 0, w = 0, h = 0;
+    SDL_GetWindowPosition(native, &x, &y);
+    SDL_GetWindowSize(native, &w, &h);
+    return x == r.x && y == r.y && w == r.w && h == r.h;
+}
+
 }  // namespace
+
+EVERMORE_TEST(window_sdl_remembers_windowed_bounds) {
+    const DummyVideo video;
+    check(video.ready, "SDL dummy display for invisible placements");
+    if (!video.ready) return;
+
+    WindowOptions o;
+    o.placement_file = (std::filesystem::path(evermore::test::out_dir()) / "window-sdl-placement.ini").u8string();
+    re::IniFile ini;
+    ini.set("display", "window", "windowed");
+    check(ini.save(o.placement_file), "initial INI with existing display setting");
+
+    constexpr Rect moved{113, 79, 538, 409};
+    constexpr Rect before_fullscreen{131, 103, 604, 473};
+    {
+        Window w(o);
+        move_window(w, moved);
+        w.close();
+    }
+    {
+        Window w(o);
+        check(at_bounds(w, moved), "reopening restores the moved and resized window");
+        move_window(w, before_fullscreen);
+        w.set_mode(DisplayMode::Borderless);
+        check(w.mode() == DisplayMode::Borderless && !at_bounds(w, before_fullscreen), "virtual fullscreen");
+        w.set_mode(DisplayMode::Window);
+        check(at_bounds(w, before_fullscreen), "leaving fullscreen restores the windowed bounds");
+        w.set_mode(DisplayMode::Borderless);
+        w.close();
+    }
+    {
+        Window w(o);
+        check(at_bounds(w, before_fullscreen), "closing in fullscreen saves the last windowed bounds");
+    }
+    o.client_w = moved.w;
+    o.client_h = moved.h;
+    {
+        Window w(o);
+        check(at_bounds(w, {before_fullscreen.x, before_fullscreen.y, moved.w, moved.h}),
+              "explicit startup size wins and keeps the remembered position");
+    }
+
+    check(ini.load(o.placement_file) && ini.get("display", "window") == "windowed", "keeps the existing display key");
+    const std::string saved = ini.text();
+    for (int kind = 0; kind < 4; ++kind) {
+        o.visible = kind != 0;
+        o.test_modes = kind == 1;
+        o.spectator = kind == 2;
+        set_background_mode(kind == 3);
+        {
+            Window w(o);
+            move_window(w, moved);
+        }
+        check(ini.load(o.placement_file) && ini.text() == saved, "non-player window leaves the INI alone");
+    }
+}
 
 EVERMORE_TEST(window_sdl_present_offscreen) {
     WindowOptions o;

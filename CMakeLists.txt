@@ -44,7 +44,7 @@ endif()
 # Leckprüfung, Menügerüst), anvil::text (Menüschrift), für den Launcher anvil::launcher_ui, unter Windows anvil::win32 (Fenster, Ton), sonst anvil::sdl
 # (Fenster, Ton, Tasten). Nach ReCheck.cmake, damit anvil dieselbe Runtime und dieselben Prüfschalter bekommt.
 include(FetchContent)
-FetchContent_Declare(anvil GIT_REPOSITORY https://github.com/maluramichael/anvil.git GIT_TAG v0.55.1)
+FetchContent_Declare(anvil GIT_REPOSITORY https://github.com/maluramichael/anvil.git GIT_TAG v0.59.0)
 set(ANVIL_BUILD_TESTS OFF)
 set(ANVIL_TEXT ON)
 if(NOT WIN32)

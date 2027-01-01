@@ -3,8 +3,6 @@
 // (platform/display.h, compose), wie unter Windows; anvil bekommt ein fertiges Bild in Fenstergröße
 // und zeigt es 1:1. So gelten dieselben Regeln für Faktor, Ränder und Breitbild wie unter Windows (HANDBUCH.md
 // Abschnitte 4 bis 7).
-#include <SDL.h>
-
 #include "core/background.h"
 #include "core/log_line.h"
 #include "core/utf8.h"
@@ -29,12 +27,17 @@ Window::Window(const WindowOptions& options) : options_(options) {
     if (options.bounds)
         tile = re::Rect{options.bounds->x, options.bounds->y, options.bounds->x + options.bounds->w,
                         options.bounds->y + options.bounds->h};
-    window_ = std::make_unique<re::Window>(narrow(options.title), cw, ch, tile ? &*tile : nullptr, kBackgroundEnv);
+    re::WindowOptions o;
+    o.tile = tile ? &*tile : nullptr;
+    o.background_env = kBackgroundEnv;
+    o.visible = options.visible;
+    o.explicit_size = options.client_w > 0 && options.client_h > 0;
+    if (!options.spectator && !options.test_modes) o.placement_file = options.placement_file.c_str();
+    window_ = std::make_unique<re::Window>(narrow(options.title), cw, ch, o);
     constexpr bool kEscapeClosesWindow = false;          // Esc öffnet das Menü der Entwicklerplätze, es beendet nichts
     constexpr bool kIntegerScale = true, kBlur = false;  // fertiges Bild 1:1, das Skalieren macht compose
     window_->set_escape_closes(kEscapeClosesWindow);
     window_->set_presentation(kIntegerScale, kBlur);
-    if (!options.visible && !background_mode()) SDL_HideWindow(static_cast<SDL_Window*>(window_->native_handle()));
     if (options.start_mode != DisplayMode::Window) set_mode(options.start_mode);
 }
 

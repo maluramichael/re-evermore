@@ -40,6 +40,7 @@ struct WindowOptions {
     // Zuschauerfenster (HANDBUCH.md Abschnitt 31): nimmt nie den Fokus, kein Vollbild, Alt+Enter wirkungslos,
     // zeichnet ohne Warten auf den Bildwechsel.
     bool spectator = false;
+    std::string placement_file;  // UTF-8 path to the INI for a normal game window
     // Lage und Außenmaß (mit Rahmen) in echten Pixeln; leer: client_w und client_h in der Mitte.
     std::optional<Rect> bounds;
 };

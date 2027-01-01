@@ -53,6 +53,8 @@ Window::Window(const WindowOptions& options) : options_(options) {
     // Somebody watches a spectator window: background mode does not send it off the screen (no variable has this name).
     o.background_env = options.spectator ? "" : kBackgroundEnv;
     o.visible = options.visible;
+    o.explicit_size = options.client_w > 0 && options.client_h > 0;
+    if (!options.spectator && !options.test_modes) o.placement_file = options.placement_file.c_str();
     o.alt_enter_switches = false;  // pump() switches
     o.events = true;
     o.oversize = true;  // 4K recordings on a smaller monitor
