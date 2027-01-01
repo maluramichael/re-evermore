@@ -20,6 +20,23 @@ constexpr int kReadShare = 20;
 // Erstes Bild der Logo-Szene, direkt nach dem Einschalten.
 constexpr int kFirstBootFrame = 1;
 
+// Map 70, $9CCAE5 through $9CCAF3: PAL requests the victory cue at frame 22290 and stops it at 22608.
+// The field runs 247 passes in that interval. Keep the rest as presentation time so the cue has time to play
+// while the field keeps the same script and input ticks.
+constexpr int kOmnitopia = 70;
+constexpr int kGuardbotBattleSong = 45;
+constexpr int kGuardbotVictorySong = 26;
+constexpr int kVictoryPalFrames = 318;
+constexpr int kVictoryFieldPasses = 247;
+
+int victory_cue_steps(const Scene& scene, int previous_song, int logic_hz) {
+    if (previous_song != kGuardbotBattleSong || scene.song() != kGuardbotVictorySong ||
+        scene.kind() != SceneKind::Field || scene.info().map != kOmnitopia)
+        return 0;
+    const int hz = logic_hz > 0 ? logic_hz : kDefaultLogicHz;
+    return (kVictoryPalFrames * hz + kPalLogicHz - 1) / kPalLogicHz - kVictoryFieldPasses;
+}
+
 std::string slot_text(int slot) {
     return "SLOT " + std::to_string(slot);
 }
@@ -129,6 +146,7 @@ void Game::skip_film() {
 }
 
 void Game::jumped() {
+    victory_cue_steps_ = 0;
     sync_sounds(true);
     // Am Anfang des Logos (Start ohne Überspringen, Neustart dort) schaltet der Ton neu ein wie das Original.
     const Scene& at = flow_->scene();
@@ -139,8 +157,14 @@ void Game::jumped() {
 
 void Game::run_steps(const debug::KeyDown& keys, int steps) {
     for (int i = 0; i < steps; ++i) {
+        if (victory_cue_steps_ > 0) {
+            --victory_cue_steps_;
+            if (SoundSink* s = sink()) s->step(fast_ || debug_.speed > 1);
+            continue;
+        }
         if (before_step_) before_step_(flow_->scene().frame());
         const SceneKind before = flow_->scene().kind();
+        const int before_song = flow_->scene().song();
         flow_->step(pad(keys));
         // Ein neuer Film beginnt (Namenseingabe -> Vorspann): mit der Einstellung gleich zu Ende spielen. Not the demo:
         // only who waits on the title gets there, and skipping it would lead back to the title at once.
@@ -153,6 +177,7 @@ void Game::run_steps(const debug::KeyDown& keys, int steps) {
         // waits there until the song is loaded). Then the sound goes on.
         sync_sounds(false);
         sync_song();
+        victory_cue_steps_ = victory_cue_steps(flow_->scene(), before_song, setup_.logic_hz);
         if (SoundSink* s = sink()) s->step(fast_ || debug_.speed > 1);
     }
 }

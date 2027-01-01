@@ -120,6 +120,7 @@ public:
     Snapshot snapshot() const { return flow_->save(); }
     void load(const Snapshot& s) {
         flow_->load(s);
+        victory_cue_steps_ = 0;
         sync_sounds(true);  // nach dem Sprung gelten die vorhandenen Kommandos als geschickt
     }
     // Ton ein nach dem Sprung beim Start (GameSetup::muted).
@@ -174,6 +175,7 @@ private:
     bool hold_pad_ = false;       // nach Menü oder Laden: beim nächsten Logikbild gehaltene Pad-Tasten merken
     std::uint16_t held_pad_ = 0;  // diese gehen erst nach dem Loslassen wieder ans Spiel
     int song_ = -1;               // dem Ton zuletzt gemeldet (-1: noch keins)
+    int victory_cue_steps_ = 0;
     SoundForward sounds_;
     bool fast_ = false;
     bool esc_down_ = false;      // Esc im letzten Durchlauf unten (Flanke)
