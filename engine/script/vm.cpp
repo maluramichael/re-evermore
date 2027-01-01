@@ -456,19 +456,34 @@ void Vm::install_control_ops() {
     for (const std::uint8_t op : {std::uint8_t{0x39}, std::uint8_t{0x3B}})
         set_op(op, [](Vm& vm) { return vm.sleep(vm.expr()); });
     set_op(0x2E, [](Vm& vm) { return vm.wait(vm.expr()); });
+    set_op(0x4E, [](Vm& vm) {  // ATTACH_ENT ($8CE1B1): replace the current slot's actor reference.
+        const std::uint16_t actor = vm.expr();
+        if (!vm.error.empty()) return false;
+        const std::uint16_t field = vm.slot_ + kSlotEntity;
+        if (const std::uint16_t previous = vm.r16(field))
+            vm.w16(previous + kEntityRefs, u16(vm.r16(previous + kEntityRefs) - 1));
+        if (actor) vm.w16(actor + kEntityRefs, u16(vm.r16(actor + kEntityRefs) + 1));
+        vm.w16(field, actor);
+        return true;
+    });
     set_op(0xA7, [](Vm& vm) { return vm.sleep(vm.fetch8()); });   // $8CD600
     set_op(0xA8, [](Vm& vm) { return vm.sleep(vm.fetch16()); });  // $8CD5F8
 }
 
 void Vm::install_variable_ops() {
-    set_op(0x0C, [](Vm& vm) {  // SETBIT_2258 ($8CDC27)
-        const std::uint16_t a = vm.fetch16();
-        const std::uint32_t addr = kVarsA + (a >> 3u);
+    const auto write_bit = [](Vm& vm, std::uint32_t base, std::uint16_t a) {
+        const std::uint32_t addr = base + (a >> 3u);
         if (vm.expr())
             vm.mem[addr] |= vm.rom8(kBitMask + (a & 7u));
         else
             vm.mem[addr] &= vm.rom8(kBitClear + (a & 7u));
         return true;
+    };
+    set_op(0x0C, [write_bit](Vm& vm) {  // SETBIT_2258 ($8CDC27)
+        return write_bit(vm, kVarsA, vm.fetch16());
+    });
+    set_op(0x0E, [write_bit](Vm& vm) {  // SETBIT_ARG ($8CDC05)
+        return write_bit(vm, vm.slot() + kSlotLocals, vm.fetch8());
     });
     const auto write_word = [](std::uint16_t base) {  // $8CDBBA, $8CDBB5
         return [base](Vm& vm) {
