@@ -5,6 +5,7 @@
 #include <string>
 
 #include "core/utf8.h"
+#include "platform/data_paths.h"
 #include "re/file.h"
 #include "re/ini.h"
 #include "re/user_dir.h"
@@ -14,7 +15,7 @@ namespace evermore {
 inline std::filesystem::path settings_file(const std::filesystem::path& file) {
     const std::string folder = file.parent_path().u8string();
     const std::string name = file.filename().u8string();
-    return std::filesystem::u8path(re::data_file("re-evermore", folder, name));
+    return std::filesystem::u8path(re::data_file(kAppId, folder, name));
 }
 
 inline re::IniFile load_settings(const std::filesystem::path& file) {
@@ -37,7 +38,7 @@ inline bool write_setting(const std::filesystem::path& file, const char* section
     if (!ini.set(section, key, value)) return false;
     if (ini.save(path)) return true;
     const std::string fallback =
-        re::data_dir("re-evermore", file.parent_path().u8string()) + "/" + file.filename().u8string();
+        re::join_path(re::data_dir(kAppId, file.parent_path().u8string()), file.filename().u8string());
     return fallback != path && ini.save(fallback);
 }
 

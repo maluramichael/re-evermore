@@ -16,6 +16,7 @@
 #include "game/devstate.h"
 #include "game/headless.h"
 #include "game/menu_ui.h"
+#include "platform/data_paths.h"
 #include "re/menu_standard.h"
 #include "re/user_dir.h"
 #include "save/sram.h"
@@ -45,7 +46,7 @@ KeyMap key_map(const std::filesystem::path& exe_dir) {
     if (background_mode()) return KeyMap::defaults();
     std::vector<std::string> errors;
     KeyMap m = load_key_map(
-        std::filesystem::u8path(re::data_file("re-evermore", exe_dir.u8string(), "evermore.ini")).wstring(), errors);
+        std::filesystem::u8path(re::data_file(kAppId, exe_dir.u8string(), "evermore.ini")).wstring(), errors);
     for (const std::string& e : errors) log_line("evermore.ini: " + e);
     return m;
 }
@@ -57,7 +58,7 @@ Volumes start_volumes(const SessionOptions& o) {
         // The rows of the tab Sound, so the start and the menu read a value the same way.
         re::menu::Menu rows(re::menu::volume_entries("sound", {"master", "music", "sfx"}), {});
         rows.load(debug::ini_store(
-            std::filesystem::u8path(re::data_file("re-evermore", o.exe_dir.u8string(), "evermore.ini")).wstring()));
+            std::filesystem::u8path(re::data_file(kAppId, o.exe_dir.u8string(), "evermore.ini")).wstring()));
         stored = {rows.value("master_volume"), rows.value("music_volume"), rows.value("sfx_volume")};
     }
     return o.volumes.over(stored);
@@ -94,12 +95,12 @@ MenuStart menu_start(const SessionOptions& o) {
 }
 
 Sram load_default_save(const std::filesystem::path& exe_dir, std::filesystem::path& write_file) {
-    write_file = std::filesystem::u8path(re::data_file("re-evermore", exe_dir.u8string(), "evermore.srm"));
+    write_file = std::filesystem::u8path(re::data_file(kAppId, exe_dir.u8string(), "evermore.srm"));
     std::error_code ec;
     const bool stored = std::filesystem::exists(write_file, ec);
     const Sram sram = stored ? load_sram(write_file) : Sram{};
     if (!re::dir_writable(write_file.parent_path().u8string()))
-        write_file = std::filesystem::u8path(re::data_dir("re-evermore", exe_dir.u8string())) / "evermore.srm";
+        write_file = std::filesystem::u8path(re::data_dir(kAppId, exe_dir.u8string())) / "evermore.srm";
     return sram;
 }
 

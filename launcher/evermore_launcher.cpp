@@ -6,6 +6,7 @@
 #include "debug/debug_keys.h"
 #include "game/input.h"
 #include "gfx/hud_position.h"
+#include "platform/data_paths.h"
 #include "re/file.h"
 #include "re/key_names.h"
 #include "re/launcher/performance.h"
@@ -177,8 +178,8 @@ std::string word_for_number(const std::string& id, const std::string& value) {
 }  // namespace
 
 Info info() {
-    Info i{"re-evermore", "Secret of Evermore", EVERMORE_VERSION, "EVERMORE", {"evermore", "re-evermore"}};
-    i.log_file = "evermore.log";
+    Info i{kAppId, "Secret of Evermore", EVERMORE_VERSION, "EVERMORE", {"evermore", "re-evermore"}};
+    i.log_file = game_log_file(re::executable_dir());
     return i;
 }
 

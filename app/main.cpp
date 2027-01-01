@@ -1,8 +1,7 @@
 // evermore.exe: Engine für Secret of Evermore (Stand: Szenenablauf vom Logo bis zur ersten Karte, engine/game).
 // Alle Schalter: usage_text in options.cpp (evermore.exe -help).
 // Exitcodes: 0 ok, 1 Fehler, 2 ROM unbekannt oder nicht unterstützt, 3 ROM fehlt oder nicht lesbar.
-// Protokoll: evermore.log neben der Exe. Der Anzeigemodus beim Beenden (Alt+Enter) steht in evermore.ini daneben
-// und gilt beim nächsten Start, wenn -mode fehlt.
+// The log and settings go beside the program or in the user folder. The saved display mode applies without -mode.
 
 #include <algorithm>
 #include <chrono>
@@ -23,6 +22,7 @@
 #include "game/session.h"
 #include "gfx/room_ppu.h"
 #include "options.h"
+#include "platform/data_paths.h"
 #include "platform/settings_file.h"
 #include "platform/win32_util.h"
 #include "platform/window.h"
@@ -197,7 +197,7 @@ int play(const Options& o, game::Session* session) {
     wo.widescreen = widescreen(o);
     wo.renderer = o.renderer;
     if (!background_mode()) {
-        const auto writable_dir = std::filesystem::u8path(re::data_dir("re-evermore", ini.parent_path().u8string()));
+        const auto writable_dir = std::filesystem::u8path(re::data_dir(kAppId, ini.parent_path().u8string()));
         wo.placement_file = settings_file(writable_dir / ini.filename()).u8string();
     }
     if (mode != DisplayMode::Window) wo.fullscreen = mode;  // Ziel von Alt+Enter
@@ -223,7 +223,7 @@ int play(const Options& o, game::Session* session) {
 // evermore.exe zeigt sonst nur ein schwarzes Fenster.
 std::wstring rom_from_launcher_ini() {
     const std::string app_dir = narrow(program_folder().wstring());
-    const std::wstring ini = widen(re::data_file("re-evermore", app_dir, "launcher.ini"));
+    const std::wstring ini = widen(re::data_file(kAppId, app_dir, "launcher.ini"));
     return widen(read_setting(ini, "launcher", "rom"));
 }
 
@@ -294,7 +294,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, LPWSTR, int) {
 int main() {  // die Kommandozeile liest command_line_args
 #endif
     const auto args = command_line_args();
-    re::log_open(re::data_dir("re-evermore", narrow(program_folder().wstring())) + "/evermore.log");
+    re::log_open(game_log_file(re::executable_dir()));
     log_line("re-evermore " EVERMORE_VERSION);
     log_line("System: " + system_name());
     log_step("command line");

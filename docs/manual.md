@@ -14,13 +14,19 @@ You need your own ROM of the game. The engine recognizes all six retail releases
 
 `re-evermore-launcher.exe` shows the title picture with Play and one card for each group of settings (Game, Picture, Sound, Controls). It has a control for every setting and key. Switches for developers and test runs have none, see [building.md](building.md#developer-switches). Beside an open group of settings stands the spine of the game's case: a click on it, "Back" or Esc leads back.
 
-The launcher remembers settings in `launcher.ini` (keys and the menu key are in `evermore.ini`, where the game reads them). They go beside the program when that folder is writable. Otherwise the game and launcher use the user's data folder: `%APPDATA%\re-evermore` on Windows, `~/Library/Application Support/re-evermore` on macOS, or `$XDG_CONFIG_HOME/re-evermore` (default `~/.config/re-evermore`) on Linux. Settings, saves and the log use the same folder. The save file (`-sram`) is on the Game page and is remembered too. Values an older launcher stored for switches it no longer offers (a map to open, a checkpoint, a save slot and so on) stay in the file and start nothing.
+The launcher remembers settings in `launcher.ini` (keys and the menu key are in `evermore.ini`, where the game reads them). They go beside the program when that folder is writable. Otherwise the game and launcher use the user's data folder on each platform.
+
+- Windows `%APPDATA%\re-evermore`
+- macOS `~/Library/Application Support/re-evermore`
+- Linux `$XDG_CONFIG_HOME/re-evermore` (default `~/.config/re-evermore`)
+
+The save file (`-sram`) is on the Game page and is remembered too. Values an older launcher stored for switches it no longer offers (a map to open, a checkpoint, a save slot and so on) stay in the file and start nothing.
 
 The names are the same as in our other rebuilds. In `evermore.ini`: `[display] window = windowed|borderless|fullscreen` (`fullscreen` is the exclusive mode) and `[keys] menu_key`. In `launcher.ini` `[launcher]`: `skip_intro`, `cheats` and `integer_scale` (`0` or `1`), `borders = blur|black`, `renderer = auto|gdi`. Names of earlier releases (`mode`, `menu`, `integer`, numbers for borders and renderer) are still read; the game or the launcher writes the new ones.
 
 ## Where your files are
 
-The game and launcher need no registry entries, so a folder you copy elsewhere is a whole installation. Settings, saves and the log stay beside the program when it can be written; otherwise they use the user's data folder described above.
+The game and launcher need no registry entries, so a folder you copy elsewhere is a whole installation. New settings, the default save and the log go beside the program when it can be written. Otherwise they use the user's data folder described above. Existing settings and saves in the user folder are still used.
 
 | File | What it holds |
 |---|---|
@@ -81,3 +87,5 @@ More switches, for development and testing: [building.md](building.md).
 ## Problems
 
 Open an [issue](https://github.com/maluramichael/re-evermore/issues/new/choose) or come to the [Discord](https://malura.de/go/discord?ref=re-evermore). The log is `evermore.log` beside the program, or in the user's data folder when that folder cannot be written.
+
+If the game fails right after Play, the launcher shows the path and offers **Open the log**.

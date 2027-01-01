@@ -33,6 +33,7 @@
 #include "program_run.h"
 #include "re/launcher/command.h"
 #include "re/launcher/standard.h"
+#include "re/launcher/system.h"
 #include "re/menu.h"
 #include "re/user_dir.h"
 
@@ -592,11 +593,23 @@ EVERMORE_TEST(launcher_refuses_a_missing_or_wrong_rom) {
 }
 
 EVERMORE_TEST(report_start_failure) {
+    const auto user = evermore::test::fresh_folder("report-start-user");
+    const auto stale_log = user / "re-evermore" / "evermore.log";
+    std::filesystem::create_directories(stale_log.parent_path());
+    std::ofstream(stale_log) << "Earlier start from a read-only folder";
+    const std::string appdata = env_value("APPDATA");
+    set_env("APPDATA", user.u8string());
     const Info game = launcher::info();
-    check(game.log_file == "evermore.log", "launcher names the game log");
-    const std::string folder = evermore::test::exe_dir();
-    check(re::data_file(game.id, folder, game.log_file) == join_path(folder, "evermore.log"),
-          "launcher resolves the log beside a writable program folder");
+    const std::filesystem::path folder = evermore::test::exe_dir();
+    const auto missing_rom = (user / "missing.sfc").u8string();
+    const auto run = evermore::test::run_game(folder, {"-rom", missing_rom, "-check"});
+    const std::string shown = re::data_file(game.id, folder.u8string(), game.log_file);
+    set_env("APPDATA", appdata);
+    check(run.exit_code == 3 && run.log.find("missing.sfc") != std::string::npos, "the game logs the failed start");
+    check(!game.log_file.empty() && std::filesystem::u8path(shown) == folder / "evermore.log",
+          "the launcher names the log of this start: " + shown);
+    std::error_code ec;
+    std::filesystem::remove_all(user, ec);
 }
 
 EVERMORE_TEST(launcher_theme_is_readable) {
