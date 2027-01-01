@@ -1,6 +1,6 @@
 #pragma once
 // Replacement for std::format (C++20), built with v141_xp: only what the engine uses. Placeholders are {} and
-// {:[+][0][width][.digits][X|f]}, without position numbers. Numbers, texts, char and bool; floating point numbers only with
+// {:[+][0][width][.digits][X|f]}, without position numbers. Numbers, texts, char and bool; floating point only with
 // {:.Nf}. Everything else is a programming error and throws std::logic_error.
 #include <cstdint>
 #include <cstdio>
@@ -13,7 +13,7 @@
 namespace evermore {
 namespace detail {
 
-// NOLINTBEGIN(google-explicit-constructor): the arguments are wrapped without the caller doing anything, as in std::format.
+// NOLINTBEGIN(google-explicit-constructor): the arguments are wrapped implicitly, as std::format does.
 
 struct FormatArg {
     enum class Kind { Signed, Unsigned, Text, Float };
