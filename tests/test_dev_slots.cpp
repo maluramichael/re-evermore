@@ -546,11 +546,15 @@ EVERMORE_TEST_DATA(game_slot_load_from_file) {
 
 EVERMORE_TEST(game_devstate_dir) {
     std::error_code ec;
-    // tools/build.py puts the test program in <worktree>/.local/bin, so slots go alongside it in .local/devstates.
+    // The test program runs from <worktree>/.local/bin or, in a parallel run, from .local/test-workers/<n>
+    // (tools/test_parallel.py), so slots go to .local/devstates of that tree.
     const std::filesystem::path exe = evermore::test::exe_dir();
     const auto found = devstate_dir(exe);
-    if (exe.parent_path().filename() == ".local")
-        check(found == exe.parent_path() / "devstates", "slot folder in the worktree: " + found.string());
+    for (std::filesystem::path p = exe; p.has_relative_path(); p = p.parent_path()) {
+        if (p.filename() != ".local") continue;
+        check(found == p / "devstates", "slot folder in the worktree: " + found.string());
+        break;
+    }
     // A .local without a neighboring .git (like ~/.local in the user profile) does not count as a worktree.
     // The temp folder may itself lie in a work tree (TMPDIR), so the expected result is the one without this folder.
     const std::filesystem::path temp = std::filesystem::temp_directory_path();
