@@ -135,6 +135,28 @@ EVERMORE_TEST(movement_cell_rules) {
     check(cell_block(0x0710, 0x10, MoverKind::Dog, t) == 0xF, "Bits 8-11 = 7 sperren Junge und Hund");
 }
 
+// Cells with bit 13 and nibble 8 to F push the figure on top of its step (jump table $8FAED9). The
+// tests with game data did not notice a wrong push of nibble F, so every push is checked here.
+EVERMORE_TEST(movement_cells_push_the_figure) {
+    struct Push {
+        int nibble, dx, dy;
+    };
+    static constexpr Push kPushes[] = {{0x8, 0, -2},  {0x9, 1, -1}, {0xA, 2, 0},  {0xB, 1, 1},
+                                       {0xC, -1, -1}, {0xD, -2, 0}, {0xE, -1, 1}, {0xF, 0, 2}};
+    const TestMap map;
+    const CollisionGrid g = map.grid();
+    const MovementTables t = test_tables();
+    const MoveContext ctx{g, t, {14, 7, 120, 120}, {}};
+    for (const Push& push : kPushes) {
+        Mover m = boy_at(64, 64, g);
+        m.cell_attr = static_cast<std::uint16_t>(kAttrRamp | push.nibble);
+        move(m, 1, 0, ctx);  // one pixel up
+        check(m.x == 64 + push.dx && m.y == 63 + push.dy,
+              evermore::format("nibble {:X}: pushed to {}, {} (expected {}, {})", push.nibble, m.x, m.y, 64 + push.dx,
+                               63 + push.dy));
+    }
+}
+
 EVERMORE_TEST(movement_camera_follow) {
     // Fenster wie auf Karte 70: 72 Pixel links/rechts, 104 oben, 56 unten, 8 Pixel je Bild.
     CameraRules r;
