@@ -4,8 +4,6 @@
 #include <utility>
 #include <vector>
 
-#include "gfx/wide_layout.h"
-
 namespace evermore {
 namespace {
 
@@ -84,7 +82,10 @@ void move_wide_hud(const HudLayers& im, int inset, int requested_scale, Image& o
         HudSpan& side = box.first + box.second < kSnesWidth ? left : right;
         side.include(box);
     }
-    const int usable = out.width - 2 * kHudMargin;
+    const int left_anchor = im.layout.left_border + kHudMargin;
+    const int right_anchor = out.width - im.layout.right_border - kHudMargin;
+    const int usable = right_anchor - left_anchor;
+    const int center_x = im.layout.center_x();
     const int total = left.width() + right.width();
     const int rows = im.full.height - kHudTopRow;
     if (usable < total) return;
@@ -95,21 +96,20 @@ void move_wide_hud(const HudLayers& im, int inset, int requested_scale, Image& o
     const int left_width = left.width() * scaled_total / total;
     const int right_width = right.width() * scaled_total / total;
 
-    const int left_limit = kHudMargin + left_width;
-    const int right_limit = out.width - kHudMargin - right_width;
-    const int seam = std::clamp(im.center_x + kSnesWidth / 2, left_limit, right_limit);
+    const int left_limit = left_anchor + left_width;
+    const int right_limit = right_anchor - right_width;
+    const int seam = std::clamp(center_x + kSnesWidth / 2, left_limit, right_limit);
     const int left_end = right_width == 0 ? right_limit : seam;
     const int right_start = left_width == 0 ? left_limit : seam;
-    const int left_travel = std::clamp(im.center_x + left.first - kHudMargin, 0, left_end - left_limit);
-    const int right_travel =
-        std::clamp(out.width - kHudMargin - (im.center_x + right.last + 1), 0, right_limit - right_start);
+    const int left_travel = std::clamp(center_x + left.first - left_anchor, 0, left_end - left_limit);
+    const int right_travel = std::clamp(right_anchor - (center_x + right.last + 1), 0, right_limit - right_start);
     const int bottom = out.height - rows * scaled_total / total;
 
     for (int y = kHudTopRow; y < im.full.height; ++y)
         for (int x = 0; x < im.full.width; ++x)
-            if (im.full.at(x, y) != im.plain.at(x, y)) out.at(im.center_x + x, y) = im.plain.at(x, y);
+            if (im.full.at(x, y) != im.plain.at(x, y)) out.at(center_x + x, y) = im.plain.at(x, y);
     if (left.width() != 0)
-        paste_hud_box(im, {left.first, left.last}, {kHudMargin + hud_offset(left_travel, inset), bottom, left_width},
+        paste_hud_box(im, {left.first, left.last}, {left_anchor + hud_offset(left_travel, inset), bottom, left_width},
                       out);
     if (right.width() != 0)
         paste_hud_box(im, {right.first, right.last},

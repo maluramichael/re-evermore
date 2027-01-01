@@ -117,25 +117,27 @@ struct HudCase {
     int width;
     int size;
     int box_width;
+    int left_border = 0;
 };
 
 void check_hud_position(const Image& full, const Image& plain, const HudCase& mode, int inset) {
     const int center = (mode.width - kSnesWidth) / 2;
     Image wide(mode.width, kSnesHeight);
     for (int x = 0; x < kSnesWidth; ++x) wide.at(center + x, kSnesHeight - 1) = full.at(x, kSnesHeight - 1);
-    move_wide_hud({full, plain, center}, inset, mode.size, wide);
+    move_wide_hud({full, plain, {center - mode.left_border, center, mode.left_border}}, inset, mode.size, wide);
 
     const int travel = std::min(center, mode.width / 2 - kLeftMargin - mode.box_width);
-    const int start = kLeftMargin + (travel * inset + 50) / 100;
+    const int left_start = mode.left_border + kLeftMargin + ((travel - mode.left_border) * inset + 50) / 100;
+    const int right_start = kLeftMargin + (travel * inset + 50) / 100;
     bool matches = true;
     for (int x = 0; x < wide.width; ++x) {
         const int reflected = mode.width - 1 - x;
         std::uint32_t expected = plain.at(0, 0);
-        if (x >= start && x < start + mode.box_width) expected = kBoyBar;
-        if (reflected >= start && reflected < start + mode.box_width) expected = kDogBar;
+        if (x >= left_start && x < left_start + mode.box_width) expected = kBoyBar;
+        if (reflected >= right_start && reflected < right_start + mode.box_width) expected = kDogBar;
         matches &= wide.at(x, kSnesHeight - 1) == expected;
     }
-    check(matches && start + mode.box_width <= mode.width / 2,
+    check(matches && left_start + mode.box_width <= mode.width / 2,
           "HUD bounds and position at width " + std::to_string(mode.width) + ", size " + std::to_string(mode.size) +
               ", inset " + std::to_string(inset));
 }
@@ -149,8 +151,11 @@ EVERMORE_TEST(wide_hud_positions_both_bars_at_every_supported_size) {
         full.at(x, kSnesHeight - 1) = kBoyBar;
         full.at(kSnesWidth - 1 - x, kSnesHeight - 1) = kDogBar;
     }
-    constexpr HudCase modes[] = {
-        {kWide16By9, 1, kTestBarWidth}, {kWide16By9, 4, 178}, {796, 1, kTestBarWidth}, {796, 4, 352}};
+    constexpr HudCase modes[] = {{kWide16By9, 1, kTestBarWidth},
+                                 {kWide16By9, 4, 178},
+                                 {796, 1, kTestBarWidth},
+                                 {796, 4, 352},
+                                 {kWide16By9, 1, kTestBarWidth, 50}};
     for (const HudCase& mode : modes)
         for (const int inset : {kHudEdges, 50, kHudCenter}) check_hud_position(full, plain, mode, inset);
 
@@ -161,7 +166,7 @@ EVERMORE_TEST(wide_hud_positions_both_bars_at_every_supported_size) {
         wide.at(71 + x, kHudTopRow) = kText;
     }
     const Image original = wide;
-    move_wide_hud({overlapped, plain, 71}, 50, 4, wide);
+    move_wide_hud({overlapped, plain, {71, 71}}, 50, 4, wide);
     check(wide.pixels == original.pixels, "a text window crossing the HUD rows leaves the frame intact");
 }
 

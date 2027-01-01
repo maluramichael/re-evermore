@@ -1,6 +1,7 @@
 #pragma once
 
 #include "gfx/image.h"
+#include "gfx/wide_layout.h"
 
 namespace evermore {
 
@@ -9,7 +10,7 @@ constexpr int kHudTopRow = 192;
 struct HudLayers {
     const Image& full;
     const Image& plain;
-    int center_x;
+    WideLayout layout;
 };
 
 // Move the health bars, keeping the original picture if a text window crosses the HUD rows.

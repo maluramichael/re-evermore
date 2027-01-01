@@ -16,6 +16,7 @@ constexpr std::uint8_t kBg3Layer = 0x04, kObjLayer = 0x10;
 // which caused actors near the edge to disappear.
 constexpr int kSpriteMargin = 96;
 constexpr int kLoadPasses = 6;  // Without a load budget, this many passes load all blocks into their slots in VRAM
+
 void hide_layers(PpuState& s, std::uint8_t layers) {
     s.regs.tm = static_cast<std::uint8_t>(s.regs.tm & ~layers);
     s.regs.ts = static_cast<std::uint8_t>(s.regs.ts & ~layers);
@@ -102,7 +103,7 @@ void position_hud(const WideRequest& r, Image& wide) {
     PpuState s = r.center;
     put_sprites(*r.actors, 0, s, r.actors->hud);
     const Image full = render(s, r.hidden_layers);
-    move_wide_hud({full, plain, r.layout.center_x()}, r.hud_inset, r.ui_scale, wide);
+    move_wide_hud({full, plain, r.layout}, r.hud_inset, r.ui_scale, wide);
 }
 
 }  // namespace
