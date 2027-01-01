@@ -5,7 +5,7 @@
 namespace evermore {
 namespace {
 
-// Tabellen in der ROM (SNES-Adressen, Bänke $8F und $90 liegen in der oberen Hälfte, also im ROM-Abbild).
+// Tables in the ROM (SNES addresses, banks $8F and $90 lie in the upper half, so in the ROM image).
 constexpr std::uint32_t kPhaseNext = 0x8FB041;
 constexpr std::uint32_t kFacingOfPad = 0x8FCB93, kFacingOfPadAlt = 0x8FCBA3;
 constexpr std::uint32_t kShapeFromPointers = 0x9097DA, kShapeToPointers = 0x9097FA;
@@ -15,12 +15,12 @@ constexpr std::uint32_t kFrontDx = 0x8FAC14, kFrontDy = 0x8FAC24;
 constexpr std::uint32_t kFourWay = 0x90815B;
 constexpr std::uint16_t kSolidNibble = 0x000F;
 
-// Figurenblock +$10, +$12, +$16.
+// figure block +$10, +$12, +$16.
 constexpr std::uint16_t kStateNoCollision = 0x0800, kStateBoundsOnly = 0x0400, kStateNoActors = 0x0080;
 constexpr std::uint16_t kFlagBlocked = 0x0001, kFlagSlid = 0x0002, kFlagNoCellEffect = 0x0004;
 constexpr std::uint16_t kSpeedNoSlide = 0x0001;
 
-constexpr int kFootY = 3;  // $909578: Fußlinie 3 Pixel über der Lage
+constexpr int kFootY = 3;  // $909578: foot line 3 pixels above the position
 constexpr int kFootX = 8;  // $9095B8
 constexpr int kRowBase = 6, kRowsPerCell = 16;
 constexpr int kRampStep = 2;
@@ -30,7 +30,7 @@ std::uint32_t file_of(std::uint32_t snes) {
     return static_cast<std::uint32_t>(hirom_to_file(snes));
 }
 
-// $909DED-Varianten der Ebene: $8FA8C5 (ohne Prüfung) und der Zweig mit Bit 13 oder 6.
+// $909DED variants of the level: $8FA8C5 (without check) and the branch with bit 13 or 6.
 void take_level(std::uint16_t attr, std::uint16_t& level) {
     if (attr & kAttrLevelFree) {
         level = wrap16(level & ~kAttrLevelFree);  // $8FA8DE
@@ -39,13 +39,13 @@ void take_level(std::uint16_t attr, std::uint16_t& level) {
     }
 }
 
-// $90954A: nur die Kartengrenzen.
+// $90954A: only the map borders.
 bool in_bounds(int x, int y, const MoveBounds& b) {
     return !cmp_negative(y, b.y_min) && cmp_negative(y, b.y_max) && !cmp_negative(x, b.x_min) &&
            cmp_negative(x, b.x_max);
 }
 
-// Vorzeichen eines Schritts ($8FAE9B: XBA/ORA/DEC/BMI mit TDC für 0 bei positivem Wert und Direktseite 0).
+// Sign of a step ($8FAE9B: XBA/ORA/DEC/BMI with TDC for 0 on a positive value and direct page 0).
 int sign(int v) {
     return v > 0 ? 1 : (v < 0 ? -1 : 0);
 }
@@ -70,7 +70,7 @@ struct Try {
     }
 };
 
-// $8FAD63/$8FAD82 mit $8FAD98: Treppe quer zur Laufrichtung, erst senkrecht um 2, dann waagerecht.
+// $8FAD63/$8FAD82 with $8FAD98: stairs across the walking direction, first vertical by 2, then horizontal.
 bool ramp(Try& t, int dx, int ramp_dy) {
     const int x = t.m.x, y = t.m.y;
     if (t.at(x, y + ramp_dy)) return true;
@@ -78,7 +78,7 @@ bool ramp(Try& t, int dx, int ramp_dy) {
     return t.blocked();
 }
 
-// $8FADF7 bis $8FAEBF: Schritt, sonst Ausweichen an der Kante, sonst ein Pixel schräg.
+// $8FADF7 to $8FAEBF: step, else slide along the edge, else one pixel diagonally.
 bool step_or_slide(Try& t, int dx, int dy, int distance) {
     const int x = t.m.x, y = t.m.y;
     if (dx == 0 && dy == 0 && distance != 0) return t.blocked();
@@ -136,7 +136,7 @@ MovementTables read_movement_tables(Bytes rom) {
         t.facing_of_pad[i] = read_u8(rom, file_of(kFacingOfPad) + i);
         t.facing_of_pad_alt[i] = read_u8(rom, file_of(kFacingOfPadAlt) + i);
         t.ramp_nibble[i] = read_u16(rom, file_of(kRampNibble) + 2 * i);
-        // Der Wert dient als Index der Formtabellen (16 Einträge); in der Europa-ROM sind alle 0.
+        // The value is the index into the shape tables (16 entries); in the Europe ROM they are all 0.
         if (t.ramp_nibble[i] > kSolidNibble) throw std::runtime_error("Sperrform der Treppen $90:9E78 über 15");
         const std::uint32_t from = kShapeBank | read_u16(rom, file_of(kShapeFromPointers) + 2 * i);
         const std::uint32_t to = kShapeBank | read_u16(rom, file_of(kShapeToPointers) + 2 * i);
@@ -154,7 +154,7 @@ MovementTables read_movement_tables(Bytes rom) {
 }
 
 StepOrder step_order(std::int8_t operand, std::uint8_t phase) {
-    // 8-Bit-Rechnung mit Übertrag aus dem Akku; das obere Byte ist 0 (TDC im Verteiler $9080E2).
+    // 8-bit calculation with carry out of the accumulator; the high byte is 0 (TDC in the dispatcher $9080E2).
     const auto op = static_cast<std::uint8_t>(operand);
     if (operand >= 0) return {static_cast<std::uint8_t>(op + phase) >> 2, false};
     return {static_cast<std::uint8_t>(static_cast<std::uint8_t>(~op) + 1 + phase) >> 2, true};
@@ -176,14 +176,14 @@ std::uint16_t CollisionGrid::attribute(int cell) const {
 }
 
 std::uint16_t CollisionGrid::attribute_at(int x, int y) const {
-    // $90981A: Spalte und Zeile aus den Bits 4-11, Zeile * Breite über den 8-Bit-Multiplizierer.
+    // $90981A: column and row from bits 4-11, row * width via the 8-bit multiplier.
     const int col = (x & 0x0FF0) >> 4, row = (y & 0x0FF0) >> 4;
     if (col >= width || row >= height) return 0;
     return attribute(row * width + col);
 }
 
 void place(Mover& m, int x, int y, std::uint16_t level, const CollisionGrid& grid) {
-    // $8FC279: außerhalb des Rasters (Spalte >= Breite oder Zeile >= Höhe) bleiben +$3A und +$3C stehen.
+    // $8FC279: outside the grid (column >= width or row >= height) +$3A and +$3C stay.
     m.level = level;
     m.x = wrap16(x);
     m.y = wrap16(y);
@@ -201,7 +201,7 @@ bool level_allows(std::uint16_t attr, std::uint16_t& level) {
         return true;
     }
     const std::uint16_t diff = attr ^ level;
-    if (diff & kAttrLevelFree) {  // die Figur steht auf einer Zelle mit Bit 6: Ebene des Ziels übernehmen
+    if (diff & kAttrLevelFree) {  // the figure stands on a cell with bit 6: take the level of the target
         level = wrap16(attr & kAttrLevel);
         return true;
     }
@@ -232,9 +232,9 @@ bool shape_free(int x, int y, std::uint16_t level, MoverKind kind, const MoveCon
     if (cmp_negative(y, b.y_min) || !cmp_negative(y, b.y_max)) return false;
     if (cmp_negative(x, b.x_min) || !cmp_negative(x, b.x_max)) return false;
     const CollisionGrid& g = ctx.grid;
-    const int row2 = ((wrap16(y - kFootY) >> 3) & 0xFE);  // Zeile * 2 (Byte), 8 Bit
-    const int col2 = ((wrap16(x) >> 3) - 1) & 0xFE;       // Spalte * 2 (Byte)
-    int at = col2 + (g.width & 0xFF) * row2;              // $56: Byteversatz im Raster
+    const int row2 = ((wrap16(y - kFootY) >> 3) & 0xFE);  // row * 2 (byte), 8 bit
+    const int col2 = ((wrap16(x) >> 3) - 1) & 0xFE;       // column * 2 (byte)
+    int at = col2 + (g.width & 0xFF) * row2;              // $56: byte offset in the grid
     int row = ((y - kFootY) & 0xF) + kRowBase;            // $68
     const int col = ((x - kFootX) & 0xF) + kRowsPerCell;  // $66
     const MovementTables& t = ctx.tables;
@@ -287,8 +287,8 @@ bool move(Mover& m, int distance, int facing, const MoveContext& ctx) {
 
 namespace {
 
-// $909FCE für eine Achse: Abstand zum Rand mindestens near, höchstens Bildgröße - far. Die zweite Summe läuft im
-// Original über den Übertrag der ersten (nur bei Lage < near gesetzt).
+// $909FCE for one axis: distance to the edge at least near, at most view size - far. The second sum runs in the
+// original over the carry of the first (set only when position < near).
 void follow_axis(std::uint16_t& cam, std::uint16_t pos, int near, int far, int view) {
     const std::uint16_t v = wrap16(pos - near);
     if (cmp_negative(v, cam)) {
@@ -301,7 +301,7 @@ void follow_axis(std::uint16_t& cam, std::uint16_t pos, int near, int far, int v
     if (!cmp_negative(w, cam)) cam = w;
 }
 
-// $909EE6: Kartenfenster lo bis hi - Bildgröße.
+// $909EE6: map window lo to hi - view size.
 void clamp_axis(std::uint16_t& cam, int lo, int hi, int view) {
     if (cmp_negative(cam, lo)) {
         cam = wrap16(lo);
@@ -310,7 +310,7 @@ void clamp_axis(std::uint16_t& cam, int lo, int hi, int view) {
     }
 }
 
-// $909F46: höchstens speed Pixel weg vom Ziel des Vorbilds.
+// $909F46: at most speed pixels away from the target of the model.
 void limit_axis(std::uint16_t& cam, std::uint16_t old, int speed) {
     const std::uint16_t d = wrap16(cam - old);
     if (d == 0) return;
@@ -321,7 +321,7 @@ void limit_axis(std::uint16_t& cam, std::uint16_t old, int speed) {
     }
 }
 
-// $909F90: Kamera der Karte mit Wackeln, zwischen 0 und max.
+// $909F90: camera of the map with shaking, between 0 and max.
 std::uint16_t view_axis(std::uint16_t cam, int shake, int max) {
     std::uint16_t v = wrap16(cam + shake);
     if (v & 0x8000) v = 0;

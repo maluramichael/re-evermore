@@ -8,14 +8,14 @@
 namespace evermore {
 namespace {
 
-// Fehlertext mit Raum und Dateioffset, z. B. "room 16: unknown block type 5 at offset 0x21A3C0".
+// Error text with room and file offset, for example "room 16: unknown block type 5 at offset 0x21A3C0".
 std::runtime_error room_error(int room, const std::string& what, std::size_t offset) {
     char text[48];
     std::snprintf(text, sizeof(text), " at offset 0x%06zX", offset);
     return std::runtime_error("room " + std::to_string(room) + ": " + what + text);
 }
 
-// Dateioffset der Grafik id (Tabelle $EF0000, 3 Byte je Eintrag als Langzeiger).
+// File offset of the graphic id (table $EF0000, 3 bytes per entry as long pointer).
 std::size_t tile_source(Bytes rom, int room, unsigned id) {
     const std::size_t entry = kTilePointerTable + 3u * id;
     if (id >= static_cast<unsigned>(kTileCount))
@@ -23,7 +23,7 @@ std::size_t tile_source(Bytes rom, int room, unsigned id) {
     return hirom_to_file(read_u24(rom, entry));
 }
 
-// [len:2][sub:1][size:2] Daten, sub 0 = roh, 3 = LZSS. p rückt hinter den Block.
+// [len:2][sub:1][size:2] data, sub 0 = raw, 3 = LZSS. p moves past the block.
 std::vector<std::uint8_t> block(Bytes rom, int room, std::size_t& p) {
     const unsigned len = read_u16(rom, p), sub = read_u8(rom, p + 2), size = read_u16(rom, p + 3);
     std::vector<std::uint8_t> out;
@@ -39,8 +39,8 @@ std::vector<std::uint8_t> block(Bytes rom, int room, std::size_t& p) {
     return out;
 }
 
-// Abschnitt 3 ($909125, $90A5D5): Objekt = [max] und max Schritte zu 5 Byte (Verzögerung, Spalte, Zeile, Form als
-// Versatz ab area); Form = [w][h], dann je 8 Zellen ein Maskenbyte (LSB zuerst), je gesetztem Bit ein XOR-Wort.
+// Section 3 ($909125, $90A5D5): object = [max] and max steps of 5 bytes (delay, column, row, shape as
+// offset from area); shape = [w][h], then per 8 cells a mask byte (LSB first), per set bit an XOR word.
 std::vector<RoomObject> read_objects(Bytes rom, std::size_t table, std::size_t area) {
     std::vector<RoomObject> objects(read_u8(rom, table));
     for (std::size_t k = 0; k < objects.size(); ++k) {
@@ -70,7 +70,7 @@ std::vector<RoomObject> read_objects(Bytes rom, std::size_t table, std::size_t a
     return objects;
 }
 
-// Palettenfamilien und Farbzyklen hinter dem Kopf und den Auslösern; p rückt hinter beide Listen.
+// Palette families and colour cycles behind the header and the triggers; p moves past both lists.
 void read_families_and_cycles(Bytes rom, std::size_t& p, Room& r) {
     const unsigned nfam = read_u8(rom, p);
     for (unsigned k = 0; k < nfam; ++k) r.families.push_back(read_u16(rom, p + 1 + 2 * k));
@@ -82,7 +82,7 @@ void read_families_and_cycles(Bytes rom, std::size_t& p, Room& r) {
     p += 1 + 3 * ncyc;
 }
 
-// Block 1: die Grafikliste als 16-Bit-Differenzen.
+// Block 1: the graphics list as 16-bit differences.
 void read_graphics(Bytes rom, std::size_t& p, Room& r) {
     const std::vector<std::uint8_t> deltas = block(rom, r.index, p);
     unsigned acc = 0;
@@ -92,7 +92,7 @@ void read_graphics(Bytes rom, std::size_t& p, Room& r) {
     }
 }
 
-// Abschnitt 2, animierte Kacheln: Bild 0 jedes Kanals kommt als weiterer Slot hinzu. p rückt hinter den Abschnitt.
+// Section 2, animated tiles: frame 0 of every channel is added as a further slot. p moves past the section.
 void read_animations(Bytes rom, std::size_t& p, Room& r) {
     const unsigned channels = read_u8(rom, p), anim_len = read_u16(rom, p + 1);
     const std::size_t table = p + 3;
@@ -116,8 +116,8 @@ void read_animations(Bytes rom, std::size_t& p, Room& r) {
     p = table + anim_len;
 }
 
-// Block 2 (Raster) und Abschnitt 4 (Gras): das erste Byte von Abschnitt 4 (Zahl der Grasquellen) startet den
-// Stempelzähler des Rastercodecs. p rückt hinter Abschnitt 4.
+// Block 2 (grid) and section 4 (grass): the first byte of section 4 (number of grass sources) starts the
+// stamp counter of the grid codec. p moves past section 4.
 void read_grid(Bytes rom, std::size_t& p, Room& r) {
     const unsigned grid_len = read_u16(rom, p);
     const std::size_t grass = p + 2 + grid_len;
@@ -127,7 +127,7 @@ void read_grid(Bytes rom, std::size_t& p, Room& r) {
     p += 2 + read_u16(rom, p);
 }
 
-// Block 3: drei Scheiben gleicher Länge (BG1, BG2, Kollision), je ein Wort pro Stempel.
+// Block 3: three slices of equal length (BG1, BG2, collision), one word per stamp each.
 void read_stamps(Bytes rom, std::size_t& p, Room& r) {
     r.planar = block(rom, r.index, p);
     const std::vector<std::uint8_t>& planar = r.planar;
@@ -136,7 +136,7 @@ void read_stamps(Bytes rom, std::size_t& p, Room& r) {
         r.stamps.push_back({read_u16(planar, 2 * k), read_u16(planar, 2 * (n + k)), read_u16(planar, 2 * (2 * n + k))});
 }
 
-// Zeichen wie der Lader sie ins VRAM legt: je Slot vier 8x8-Zeichen in Quadrantenfolge.
+// Characters as the loader puts them into VRAM: per slot four 8x8 characters in quadrant order.
 void load_chars(Bytes rom, Room& r) {
     r.chars.assign(0x8000, 0);
     for (std::size_t slot = 0; slot < r.graphics.size() && slot < 256; ++slot) {
@@ -146,13 +146,13 @@ void load_chars(Bytes rom, Room& r) {
         for (int q = 0; q < 4; ++q) {
             const std::size_t dst = static_cast<std::size_t>(c + quad[q]) * 32;
             if (dst + 32 <= r.chars.size())
-                // NOLINTNEXTLINE(bugprone-misplaced-widening-cast): höchstens 127.
+                // NOLINTNEXTLINE(bugprone-misplaced-widening-cast): at most 127.
                 for (int i = 0; i < 32; ++i) r.chars[dst + i] = tile[static_cast<std::size_t>(32 * q + i)];
         }
     }
 }
 
-// BG-Paletten 1 bis 7 aus den ersten sieben Familien.
+// BG palettes 1 to 7 from the first seven families.
 void load_palettes(Bytes rom, Room& r) {
     for (const std::uint16_t family : r.families) {
         std::array<std::uint16_t, 16>& colors = r.family_colors.emplace_back();
@@ -189,8 +189,8 @@ Room read_room(Bytes rom, int index) {
     r.width = read_u8(rom, p + 2);
     r.height = read_u8(rom, p + 3);
     for (std::size_t i = 0; i < r.header.size(); ++i) r.header[i] = read_u8(rom, p + i);
-    p += 13;  // Kopf
-    // Auslöserlisten: Länge, dann die Einträge; der Lader legt Adresse und Länge nach $1064-$106D.
+    p += 13;  // header
+    // Trigger lists: length, then the entries; the loader puts address and length at $1064-$106D.
     for (TriggerList* list : {&r.step_triggers, &r.button_triggers}) {
         list->bytes = read_u16(rom, p);
         list->address = file_to_hirom_fast(p + 2);
@@ -199,7 +199,7 @@ Room read_room(Bytes rom, int index) {
     read_families_and_cycles(rom, p, r);
     read_graphics(rom, p, r);
     read_animations(rom, p, r);
-    const std::size_t objects_at = p;  // Abschnitt 3, Objekte: n, dann n Versätze ab dem Ende von Block 3
+    const std::size_t objects_at = p;  // section 3, objects: n, then n offsets from the end of block 3
     p += 1 + 2 * read_u8(rom, p);
     read_grid(rom, p, r);
     read_stamps(rom, p, r);

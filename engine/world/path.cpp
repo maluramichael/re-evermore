@@ -6,13 +6,13 @@ namespace evermore {
 
 namespace {
 
-constexpr std::uint32_t kLeaveTable = 0x8FA3A9;  // sechs Tabellen zu 16 Byte, je eine Art
+constexpr std::uint32_t kLeaveTable = 0x8FA3A9;  // six tables of 16 bytes, one kind each
 constexpr std::uint32_t kAimXTable = 0x8F9D3D, kAimYTable = 0x8F9D4A;
 constexpr std::array<std::uint32_t, 4> kTurnTables = {0x8FA659, 0x8FA66B, 0x8FA67D, 0x8FA69F};
 constexpr std::uint32_t kJitterTable = 0x8FDAB6, kDodgeTable = 0x8FDAF6;
 constexpr std::uint32_t kDogSightTable = 0x8FD7CB;
 
-// Versatz in Zellen je Richtung / 2 ($8FA46A).
+// Offset in cells per direction / 2 ($8FA46A).
 constexpr std::array<int, 8> kStepX = {0, 1, 1, 1, 0, -1, -1, -1};
 constexpr std::array<int, 8> kStepY = {-1, -1, 0, 1, 1, 1, 0, -1};
 
@@ -95,7 +95,7 @@ std::uint16_t octant(std::uint16_t dx, std::uint16_t dy) {
 }
 
 std::uint16_t quadrant(std::uint16_t dx, std::uint16_t dy) {
-    // Die Vergleiche sind die des Originals (N-Flag von CMP): bei Gleichstand gewinnt je nach Viertel eine Achse.
+    // The comparisons are those of the original (N flag of CMP): on a tie one axis wins depending on the quadrant.
     if (!negative16(dy)) {
         if (!negative16(dx)) return cmp_negative(dx, dy) ? 0x08 : 0x04;
         return cmp_negative(wrap16(-dx), dy) ? 0x08 : 0x0C;
@@ -140,7 +140,7 @@ int PathWalker::vertical(int cell, bool up, std::uint8_t level, std::uint8_t nib
     const std::uint8_t out = tables_.leave[nibble] & (up ? 0x83 : 0x38);
     const std::uint8_t in = tables_.enter_vertical[block(target, level)] & out;
     if (in & (up ? 0x01 : 0x10)) return up ? 0 : 4;
-    // Über die Seite: der Nachbar links (sonst rechts) muss sich schräg verlassen lassen.
+    // Over the side: the neighbour to the left (else right) must be leavable diagonally.
     struct Side {
         std::uint8_t bit;
         int dx;
@@ -168,7 +168,7 @@ int PathWalker::sideways(int cell, bool right, std::uint8_t level, std::uint8_t 
 }
 
 int PathWalker::slant(int cell, int direction, std::uint8_t level, std::uint8_t nibble) const {
-    // $A17A, $A1F4, $A2E8, $A26E: seitlicher, senkrechter und schräger Nachbar müssen die Schräge zulassen.
+    // $A17A, $A1F4, $A2E8, $A26E: side, vertical and diagonal neighbour must allow the diagonal.
     const std::size_t i = dir_index(direction);
     const auto bit = static_cast<std::uint8_t>(1u << i);
     const int side = cell + kStepX[i], vertical = cell + kStepY[i] * grid_.width;
@@ -188,7 +188,7 @@ bool PathWalker::walk(PathCell& at, int direction, int count, int* step_kind) co
             (direction & 2) ? slant(cell, direction, at.level, nibble) : cardinal(cell, direction, at.level, nibble);
         if (kind < 0) return false;
         cell += kStepY[i] * grid_.width + kStepX[i];
-        nibble = block(cell, at.level);  // $54: mit der Ebene vor dem Schritt
+        nibble = block(cell, at.level);  // $54: with the level before the step
         std::uint16_t level = at.level;
         level_from_cell(grid_.attribute(cell), level);
         at = {static_cast<std::uint8_t>(at.x + kStepX[i]), static_cast<std::uint8_t>(at.y + kStepY[i]),
