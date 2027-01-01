@@ -116,7 +116,7 @@ Sram load_sram(const std::filesystem::path& path) {
 
 namespace {
 
-// Platz <-> Spielzustand ($8DAF89 schreibt, $8DB2B1 liest zurück): Versatz im Platz, WRAM-Adresse, Länge.
+// Slot <-> game state ($8DAF89 writes, $8DB2B1 reads back): offset in the slot, WRAM address, length.
 struct SlotField {
     std::size_t at, ram, size;
 };
@@ -168,7 +168,7 @@ void capture_slot(SaveSlot& slot, Bytes wram, const std::vector<std::uint8_t>& l
 void restore_slot(const SaveSlot& slot, evermore::span<std::uint8_t> wram) {
     for (const SlotField& f : kSlotFields)
         for (std::size_t i = 0; i < f.size && f.ram + i < wram.size(); ++i) wram[f.ram + i] = slot.data[f.at - 2 + i];
-    // Namen bis einschließlich der 0 ($80B148), dahinter bleibt stehen, was im Speicher war.
+    // Names up to and including the 0 ($80B148), behind it what was in memory stays.
     const auto name = [&](std::size_t from, std::size_t to) {
         for (std::size_t i = 0; i < kTextRoom; ++i) {
             wram[to + i] = slot.data[from - 2 + i];
