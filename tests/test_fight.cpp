@@ -576,4 +576,10 @@ EVERMORE_TEST_DATA(fight_spell_damage) {
         const std::uint16_t damage = fight.enchant(kEnemy, 100);
         check(damage == e.damage, evermore::format("{}: {} of 100", e.name, damage));
     }
+    Fight boosted(wram, rom, &tables, true);
+    write_u16(wram, on(kEnemy, ActorWord::Field76), 0);
+    check(boosted.enchant(kEnemy, 100, kBoy) == combat::kMaxDamage &&
+              peek_u16(wram, on(kEnemy, ActorWord::Field76)) == combat::kMaxDamage,
+          "the boy's alchemy also gets 999 damage");
+    check(boosted.enchant(kBoy, 27, kEnemy) == 22, "incoming spell damage is unchanged");
 }

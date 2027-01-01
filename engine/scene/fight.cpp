@@ -283,11 +283,14 @@ void Fight::wound(const Blow& blow, const ActorBlock& attacker, std::uint16_t ta
     const std::uint16_t state = r16(target + at(ActorWord::State)), flags14 = r16(target + at(ActorWord::Flags14));
     combat::DamageEntry entry =
         sting ? combat::enter_sting(damage, state, flags14) : combat::enter_damage(damage, state, flags14, r16(flags));
-    if (max_damage_ && (blow.attacker == kBoy || blow.attacker == kDog) && target < kBoy &&
-        (entry.flags & combat::kHitPending) != 0)
-        entry.amount = combat::kMaxDamage;
+    if (forces_max_damage(blow.attacker, target, entry)) entry.amount = combat::kMaxDamage;
     enter(target, entry);
     notice(blow.attacker, attacker.get(ActorWord::Stats), target);
+}
+
+bool Fight::forces_max_damage(std::uint16_t attacker, std::uint16_t target, const combat::DamageEntry& entry) const {
+    return max_damage_ && (attacker == kBoy || attacker == kDog) && target < kBoy &&
+           (entry.flags & combat::kHitPending) != 0;
 }
 
 void Fight::enter(std::uint16_t target, const combat::DamageEntry& entry) {
@@ -297,8 +300,7 @@ void Fight::enter(std::uint16_t target, const combat::DamageEntry& entry) {
     w16(pending, wrap16(r16(pending) + entry.amount));
 }
 
-std::uint16_t Fight::enchant(std::uint16_t target, std::uint16_t strength) {
-    constexpr std::uint16_t kMost = 999;
+std::uint16_t Fight::enchant(std::uint16_t target, std::uint16_t strength, std::uint16_t caster) {
     const std::uint16_t resistance = stats(r16(target + at(ActorWord::Stats))).resistance;
     std::uint16_t damage = wrap16(strength - resistance);
     if (target < kBoy) {  // 64ths, with the signed multiplier of the console
@@ -306,9 +308,14 @@ std::uint16_t Fight::enchant(std::uint16_t target, std::uint16_t strength) {
         damage = wrap16((static_cast<std::int16_t>(wrap16(4 * strength)) * part) >> 8);
     }
     if (cmp_negative(damage, 1)) damage = 1;
-    if (!cmp_negative(damage, kMost)) damage = kMost;
-    enter(target, combat::enter_damage(damage, r16(target + at(ActorWord::State)), r16(target + at(ActorWord::Flags14)),
-                                       r16(target + at(ActorWord::Flags))));
+    if (!cmp_negative(damage, combat::kMaxDamage)) damage = combat::kMaxDamage;
+    auto entry = combat::enter_damage(damage, r16(target + at(ActorWord::State)), r16(target + at(ActorWord::Flags14)),
+                                      r16(target + at(ActorWord::Flags)));
+    if (forces_max_damage(caster, target, entry)) {
+        damage = combat::kMaxDamage;
+        entry.amount = damage;
+    }
+    enter(target, entry);
     return damage;
 }
 

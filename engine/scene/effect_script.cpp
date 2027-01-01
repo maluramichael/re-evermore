@@ -425,9 +425,11 @@ void SlotRun::throw_back() {
 // $919C86
 bool SlotRun::strike() {
     const std::uint16_t strength = get(kAmount);
+    const std::uint16_t caster = get(kCaster);
     std::uint16_t sum = 0;
-    Fight fight(vm_.mem, actors_.rom(), actors_.figure_pass().combat_rom());
-    for_each_target([&](std::uint16_t f) { sum = u16(sum + fight.enchant(f, strength)); });
+    const FieldActors& figures = actors_.figure_pass();
+    Fight fight(vm_.mem, actors_.rom(), figures.combat_rom(), figures.max_damage);
+    for_each_target([&](std::uint16_t f) { sum = u16(sum + fight.enchant(f, strength, caster)); });
     set(kAmount, sum);
     next(0);
     return false;

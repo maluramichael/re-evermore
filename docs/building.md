@@ -54,7 +54,7 @@ evermore.exe -rom <file> -cheats on                                       # F10 
 In background mode the F10 menu stays shut; a test opens it with the environment variable `EVERMORE_MENU_TEST` set.
 
 In F10, **Game → Cheats** controls the Cheats and Developer tabs for this session. **Cheats → 999 damage** makes
-successful weapon hits by the boy and dog deal 999 damage, including projectiles. Turning Cheats off clears the
+successful hits by the boy and dog deal 999 damage, including projectiles and alchemy. Turning Cheats off clears the
 active combat switches. Teleporter equipment becomes part of the current inventory. Load an older save to get the
 previous equipment back. Teleporting does not save the game.
 

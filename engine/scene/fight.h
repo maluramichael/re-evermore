@@ -82,7 +82,7 @@ public:
     void hurt(std::uint16_t target, const ScriptDamage& damage);
     // $919CA6, $8FC068: a spell of this strength; the figure's resistance takes a part off, a blocking figure all of
     // it. Returns the damage as the script counts it.
-    std::uint16_t enchant(std::uint16_t target, std::uint16_t strength);
+    std::uint16_t enchant(std::uint16_t target, std::uint16_t strength, std::uint16_t caster = 0);
     // $8FC150 after a miss: Dodge animation entry, 0 = none. Without an animation, "miss" appears above the figure.
     std::uint16_t evade(std::uint16_t address, ActorBlock& block);
     // $9084C4 (command $4F at 0 HP): Death script, then for a monster, experience, money and a loot roll (loot
@@ -107,6 +107,7 @@ private:
     void fall(std::uint16_t address, ActorBlock& block, Death& death);
     std::uint16_t reward(const combat::FighterStats& monster, Death& death);
     bool gain(combat::PartyMember who, std::uint32_t reward);
+    bool forces_max_damage(std::uint16_t attacker, std::uint16_t target, const combat::DamageEntry& entry) const;
     void enter(std::uint16_t target, const combat::DamageEntry& entry);
     void wound(const Blow& blow, const ActorBlock& attacker, std::uint16_t target, std::uint16_t power, bool sting);
     void practise(bool boy);  // Weapon practice after a killing blow
