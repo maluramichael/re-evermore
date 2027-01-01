@@ -1,5 +1,7 @@
 # Building
 
+How to build re-evermore, an unofficial fan-made engine for Secret of Evermore, from source.
+
 ## Requirements
 
 Windows 10 or later, Visual Studio 2022 with the C++ desktop workload plus the components "C++ Windows XP Support for VS 2017 (v141) tools" (toolset `v141_xp`, with the Windows SDK 7.1A), CMake 3.20 or later, git, [uv](https://docs.astral.sh/uv/). The game builds as 32-bit (`-A Win32 -T v141_xp`); `tools/build.py` configures that, do not run CMake by hand.
@@ -78,7 +80,7 @@ To try a fresh build at a given spot: `uv run --no-project python -I tools/try.p
 
 ## Autopilot
 
-The autopilot plays the part of the game that exists so far in one run, from power-on through the village (dog's name, item shop, inn), the quicksand and the bug mazes to the victory over Thraxx, using controller buttons only: no save states, no jumps, no changed game state. It fails when it does not arrive in time, when an event script stops or when the engine reports a path it has not rebuilt yet. A god mode (`-godmode on`, nobody dies) is allowed for this RPG and is switched on in the test. The run needs it only in the fight against Thraxx. Details in [durchspielen.md](durchspielen.md) (German).
+The autopilot plays the part of the game that exists so far in one run, from power-on through the village (dog's name, item shop, inn), the quicksand and the bug mazes to the victory over Thraxx, using controller buttons only: no save states, no jumps, no changed game state. It fails when it does not arrive in time, when an event script stops or when the engine reports a path it has not implemented yet. A god mode (`-godmode on`, nobody dies) is allowed for this RPG and is switched on in the test. The run needs it only in the fight against Thraxx. Details in [durchspielen.md](durchspielen.md) (German).
 
 ```
 evermore.exe -rom <file> -autopilot tests\playthrough -godmode on   # headless, silent, exit code 0 or 1

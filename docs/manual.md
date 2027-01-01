@@ -1,5 +1,7 @@
 # Manual
 
+re-evermore is an unofficial fan-made engine for Secret of Evermore. It brings no game data, you play with your own ROM of the game.
+
 ## Install
 
 Get `re-evermore-setup.exe` from the [latest release](https://github.com/maluramichael/re-evermore/releases/latest), run it and choose your ROM file. It installs for your user only, without admin rights; the Start menu and desktop shortcuts open the launcher. Without the setup, unpack the [portable zip](installer.md#portable-zip). The setup is not signed, so Windows SmartScreen warns on first start: "More info", then "Run anyway".
@@ -22,7 +24,7 @@ The launcher remembers settings in `launcher.ini` (keys and the menu key are in 
 
 The save file (`-sram`) is on the Game page and is remembered too. Values an older launcher stored for switches it no longer offers (a map to open, a checkpoint, a save slot and so on) stay in the file and start nothing.
 
-The names are the same as in our other rebuilds. In `evermore.ini`: `[display] window = windowed|borderless|fullscreen` (`fullscreen` is the exclusive mode) and `[keys] menu_key`. In `launcher.ini` `[launcher]`: `skip_intro`, `cheats` and `integer_scale` (`0` or `1`), `borders = blur|black`, `renderer = auto|gdi`. Names of earlier releases (`mode`, `menu`, `integer`, numbers for borders and renderer) are still read; the game or the launcher writes the new ones.
+The names are the same as in our other engines. In `evermore.ini`: `[display] window = windowed|borderless|fullscreen` (`fullscreen` is the exclusive mode) and `[keys] menu_key`. In `launcher.ini` `[launcher]`: `skip_intro`, `cheats` and `integer_scale` (`0` or `1`), `borders = blur|black`, `renderer = auto|gdi`. Names of earlier releases (`mode`, `menu`, `integer`, numbers for borders and renderer) are still read; the game or the launcher writes the new ones.
 
 ## Where your files are
 

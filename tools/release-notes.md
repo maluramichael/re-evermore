@@ -5,7 +5,7 @@
 >
 > **Testers and helpers wanted.** Play next to the original and tell us what feels different: movement, damage, timing, music or text. You need your own ROM, no code. [How to help with testing](https://github.com/maluramichael/re-evermore/blob/master/docs/testing.md), or come and say hi on [Discord](https://malura.de/go/discord?ref=re-evermore).
 
-re-evermore 0.11.0 rebuilds the road from the first village to Thraxx in Secret of Evermore. You need your own copy of the game.
+re-evermore 0.11.0, our fan engine for Secret of Evermore, covers the road from the first village to Thraxx. You need your own copy of the game.
 
 ## New since 0.10.0
 

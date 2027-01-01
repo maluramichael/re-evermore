@@ -1,6 +1,6 @@
 # For coding agents
 
-re-evermore is a new engine in C++ for Secret of Evermore (Squaresoft, SNES, 1995). The player names their own ROM; no emulator and no code from the ROM run. The goal is that the engine converts the ROM once, on first start, into its own data (maps, graphics, sprites, text, scripts, sound) and then works with that data only; today it still reads the ROM at every start. People read [CONTRIBUTING.md](CONTRIBUTING.md); this file is the short version for you, plus what you would otherwise search for.
+re-evermore is an unofficial fan-made engine for Secret of Evermore (Squaresoft, SNES, 1995), written from scratch in C++. The player names their own ROM; no emulator and no code from the ROM run. The goal is that the engine converts the ROM once, on first start, into its own data (maps, graphics, sprites, text, scripts, sound) and then works with that data only; today it still reads the ROM at every start. People read [CONTRIBUTING.md](CONTRIBUTING.md); this file is the short version for you, plus what you would otherwise search for.
 
 ## Hard limits
 

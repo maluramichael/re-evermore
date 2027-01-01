@@ -1,6 +1,6 @@
 # Help us test
 
-You need your own ROM of the game and an evening. No code, no tools. The best testers are people who remember how Secret of Evermore felt.
+re-evermore is an unofficial fan-made engine for Secret of Evermore, and it gets better with every fan who tries it. You need your own ROM of the game and an evening. No code, no tools. The best testers are people who remember how Secret of Evermore felt.
 
 The automated tests know that the road from the opening through Thraxx can be played through. They do not know whether it feels right. That is what we ask you for.
 

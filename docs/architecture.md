@@ -1,6 +1,6 @@
 # Architecture
 
-re-evermore is a C++17 engine for Secret of Evermore (SNES, 1995) for Windows. It reads the player's own ROM once, converts it into data structures of its own, and then plays the game from that data. No emulator and no code from the ROM runs. This document says where things live and how data flows. The rules the code follows are in [conventions.md](conventions.md), the plan and the milestones in [plan.md](plan.md), all documents in the [index](README.md).
+re-evermore is an unofficial fan-made engine for Secret of Evermore (SNES, 1995), written in C++17 for Windows. It reads the player's own ROM once, converts it into data structures of its own, and then plays the game from that data. No emulator and no code from the ROM runs. This document says where things live and how data flows. The rules the code follows are in [conventions.md](conventions.md), the plan and the milestones in [plan.md](plan.md), all documents in the [index](README.md).
 
 ## Principles
 
@@ -108,7 +108,7 @@ The logic is the only clock for picture and sound. `FrameClock` says how many lo
 
 `engine/autopilot` sits on top of `game` and uses only its public interface: it builds a `Game` from power-on, reads the running scene (`Flow::scene`, `FieldStage::script_map`, the name entry state, the ring) and answers with pad bits that go in as a keyboard state through `Game::update`, the same way real keys do. It never writes into a scene, loads no slot and jumps nowhere; there is no autopilot code in the scenes. The route is a list of goals per section in `tests/playthrough/NN_name.route` (grammar in `autopilot/route.h`), read at run time. Every goal has a limit in game frames.
 
-What the scenes cannot do they report through `Scene::report` (`SceneReport`): a halted script VM, the paths not rebuilt (`FieldActors::gaps`) and how often god mode prevented a death. `Flow::report` keeps the reports of the scenes it has left, and records the fallback after the prologue. The sound chip runs along without a device, so a driver path that is missing shows up too. The run fails on a limit, a halt or any such report, except the gaps a route section declares (`gap <message>`); those are listed on every run, and the run fails once one of them no longer appears.
+What the scenes cannot do they report through `Scene::report` (`SceneReport`): a halted script VM, the paths not implemented (`FieldActors::gaps`) and how often god mode prevented a death. `Flow::report` keeps the reports of the scenes it has left, and records the fallback after the prologue. The sound chip runs along without a device, so a driver path that is missing shows up too. The run fails on a limit, a halt or any such report, except the gaps a route section declares (`gap <message>`); those are listed on every run, and the run fails once one of them no longer appears.
 
 God mode (`GameSetup::god_mode`, `-godmode on`) is the only help: a hit that would kill the boy or the dog leaves them 1 HP (`combat::suffer` is unchanged, `Fight::suffer` applies it), and each time is counted.
 

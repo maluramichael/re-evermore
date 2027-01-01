@@ -1,7 +1,7 @@
 # Contributing
 
 <!-- game:start -->
-You do not have to write code. Playing a part and telling us what is off is the most useful thing right now: [docs/testing.md](docs/testing.md).
+re-evermore is an unofficial fan project, and everyone who likes the game can help. You do not have to write code. Playing a part and telling us what is off is the most useful thing right now: [docs/testing.md](docs/testing.md).
 <!-- game:end -->
 
 <!-- game:start -->

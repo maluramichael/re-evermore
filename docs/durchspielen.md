@@ -20,7 +20,7 @@ Im Test: `EVERMORE_PLAY_SHOTS=<ordner>` legt die Bilder der Wegmarken dorthin (s
 
 - ein Ziel in seiner Zeitgrenze (Spielbilder) nicht erreicht ist,
 - eine Skript-VM anhält,
-- die Engine einen Zweig ohne Nachbau meldet (Figuren, Kampf, Tontreiber; der Tonchip rechnet stumm mit) oder der Vorspann ohne Übergabe endet,
+- die Engine einen Zweig ohne Umsetzung meldet (Figuren, Kampf, Tontreiber; der Tonchip rechnet stumm mit) oder der Vorspann ohne Übergabe endet,
 - eine bekannte Lücke nicht mehr vorkommt (dann aus der Route streichen).
 
 Beim Abbruch stehen Szene, Figuren, laufende Skripte und Inventar im Bericht, dazu ein Bild.
@@ -120,4 +120,4 @@ Auf dem Weg des Autopiloten keine. Das sagt nur etwas über diesen Weg: daneben 
 
 ## Gefunden
 
-- Tontreiber, Zweig `$09A4` (`BBS $4F.6,$09AA`): im Spiel erreichte ihn der Vorspann bei Bild 7240, und der Ton blieb danach stumm. Die Abzüge enthalten kein solches Instrument, deshalb hatte es kein Test gemerkt. Nachgebaut, `audio_instrument_without_pitch_conversion` vergleicht mit dem echten Treiber.
+- Tontreiber, Zweig `$09A4` (`BBS $4F.6,$09AA`): im Spiel erreichte ihn der Vorspann bei Bild 7240, und der Ton blieb danach stumm. Die Abzüge enthalten kein solches Instrument, deshalb hatte es kein Test gemerkt. Umgesetzt, `audio_instrument_without_pitch_conversion` vergleicht mit dem echten Treiber.

@@ -1,5 +1,7 @@
 # Document index
 
+The documentation of re-evermore, an unofficial fan-made engine for Secret of Evermore.
+
 One topic per file, no file over about 300 lines. Whoever adds or moves a file keeps this list up to date.
 
 ## Playing, testing, contributing
