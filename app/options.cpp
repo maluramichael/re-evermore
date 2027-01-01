@@ -423,7 +423,7 @@ Options parse_options(const std::vector<std::wstring>& args) {
 }
 
 Options start_options(const std::vector<std::wstring>& args, const std::filesystem::path& program_dir) {
-    const Options cli = parse_options(args);
+    Options cli = parse_options(args);
     if (!cli.error.empty() || cli.background || cli.showcase || cli.check_only || cli.help || cli.version ||
         background_mode())
         return cli;
