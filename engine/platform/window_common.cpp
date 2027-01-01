@@ -17,6 +17,7 @@ bool Window::set_window_size(re::WindowSize size) {
     window_size_rejected_ = !window_->set_window_size(size);
     if (window_size_rejected_) return false;
     options_.window_size = size;
+    if (!size.automatic()) zoom_resize_pending_ = false;
     redraw();
     return true;
 }
@@ -33,8 +34,7 @@ bool Window::take_window_size_reset() {
 }
 
 int Window::wide_width() const {
-    const Size cs = client_size();
-    return wide_picture_width(cs.w, cs.h, options_.integer_scale, options_.allow_crop);
+    return wide_picture_width(client_size(), options_.integer_scale, options_.allow_crop, options_.zoom);
 }
 
 void Window::set_border(BorderMode border) {
@@ -44,6 +44,21 @@ void Window::set_border(BorderMode border) {
 
 void Window::set_integer_scale(bool on) {
     options_.integer_scale = on;
+    redraw();
+}
+
+void Window::resize_for_zoom() {
+    if (!zoom_resize_pending_ || mode_ != DisplayMode::Window) return;
+    // Apply once so a manual resize survives frame updates and fullscreen round trips.
+    zoom_resize_pending_ = false;
+    window_->set_client_size(kSnesWidth * options_.zoom, kSnesHeight * options_.zoom);
+}
+
+void Window::set_picture_zoom(int zoom, bool widescreen) {
+    options_.zoom = zoom;
+    zoom_resize_pending_ = zoom > 0 && !widescreen;
+    if (zoom_resize_pending_ && !window_size().automatic()) set_window_size({});
+    resize_for_zoom();
     redraw();
 }
 

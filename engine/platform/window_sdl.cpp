@@ -39,6 +39,7 @@ Window::Window(const WindowOptions& options) : options_(options) {
     constexpr bool kIntegerScale = true, kBlur = false;  // fertiges Bild 1:1, das Skalieren macht compose
     window_->set_escape_closes(kEscapeClosesWindow);
     window_->set_presentation(kIntegerScale, kBlur);
+    if (window_size().automatic()) set_picture_zoom(options.zoom, options.widescreen);
     if (options.start_mode != DisplayMode::Window) set_mode(options.start_mode);
 }
 
@@ -68,6 +69,7 @@ void Window::set_mode(DisplayMode mode) {
     // Exklusiv gibt es hier nicht (kein Wechsel des Bildschirmmodus): es wird randlos.
     window_->set_mode(anvil_mode(mode));
     mode_ = mode == DisplayMode::Exclusive ? DisplayMode::Borderless : mode;
+    resize_for_zoom();
     redraw();
 }
 
@@ -79,7 +81,8 @@ void Window::redraw() {
     if (image_.width <= 0) return;
     const int cw = window_->width(), ch = window_->height();
     if (cw <= 0 || ch <= 0) return;  // minimiert: nichts zu zeichnen
-    const float s = display_scale(cw, ch, image_.width, image_.height, options_.integer_scale, options_.allow_crop);
+    const float s = display_scale(cw, ch, image_.width, image_.height, options_.integer_scale, options_.allow_crop, 0,
+                                  options_.zoom);
     rect_ = display_rect(cw, ch, image_.width, image_.height, s);
     shown_ = compose(image_, cw, ch, rect_, options_.border, overlay_.width > 0 ? &overlay_ : nullptr);
     draw_performance(shown_, &performance_);
@@ -98,6 +101,7 @@ bool Window::pump() {
     if (!open) closed_ = true;
     if (window_->take_mode_changed()) {  // Alt+Enter (Option, Cmd) in anvil
         mode_ = window_->mode() == re::WindowMode::Windowed ? DisplayMode::Window : DisplayMode::Borderless;
+        resize_for_zoom();
         ++toggles_;
     }
     if (open && (window_->width() != w || window_->height() != h)) redraw();  // Größe oder Modus geändert

@@ -64,6 +64,15 @@ bool at_bounds(const Window& window, Rect r) {
     return x == r.x && y == r.y && w == r.w && h == r.h;
 }
 
+void check_zoom_overrides_remembered_size(const std::string& placement_file) {
+    WindowOptions o;
+    o.placement_file = placement_file;
+    o.zoom = 2;
+    const Window w(o);
+    const Size client = w.client_size();
+    check(client.w == kSnesWidth * 2 && client.h == kSnesHeight * 2, "fixed zoom wins over the remembered window size");
+}
+
 }  // namespace
 
 EVERMORE_TEST(window_sdl_remembers_windowed_bounds) {
@@ -107,6 +116,8 @@ EVERMORE_TEST(window_sdl_remembers_windowed_bounds) {
               "explicit startup size wins and keeps the remembered position");
     }
 
+    check_zoom_overrides_remembered_size(o.placement_file);
+
     check(ini.load(o.placement_file) && ini.get("display", "window") == "windowed", "keeps the existing display key");
     const std::string saved = ini.text();
     for (int kind = 0; kind < 4; ++kind) {
@@ -120,6 +131,29 @@ EVERMORE_TEST(window_sdl_remembers_windowed_bounds) {
         }
         check(ini.load(o.placement_file) && ini.text() == saved, "non-player window leaves the INI alone");
     }
+}
+
+EVERMORE_TEST(window_sdl_explicit_window_size_and_zoom_work_together) {
+    const DummyVideo video;
+    check(video.ready, "SDL dummy display");
+    if (!video.ready) return;
+
+    constexpr re::WindowSize kStreamingSize{640, 480};
+    constexpr bool kWidescreenOff = false;
+    WindowOptions o;
+    o.window_size = kStreamingSize;
+    o.zoom = 2;
+    Window w(o);
+    const Size start = w.client_size();
+    check(start.w == kStreamingSize.width && start.h == kStreamingSize.height && w.zoom() == 2,
+          "an explicit startup size leaves zoom as a picture setting");
+    w.set_picture_zoom(1, kWidescreenOff);
+    const Size client = w.client_size();
+    check(client.w == kSnesWidth && client.h == kSnesHeight && w.window_size().automatic(),
+          "a live fixed zoom clears the explicit size and fits the original picture");
+    check(w.set_window_size(kStreamingSize), "a new explicit size overrides the zoom resize");
+    check(w.client_size().w == kStreamingSize.width && w.client_size().h == kStreamingSize.height && w.zoom() == 1,
+          "the latest window size takes effect without changing the picture zoom");
 }
 
 EVERMORE_TEST(window_sdl_present_offscreen) {
@@ -181,17 +215,40 @@ EVERMORE_TEST(window_sdl_keys_posted_are_seen_and_released) {
 EVERMORE_TEST(window_sdl_modes_in_background_stay_hidden) {
     WindowOptions o;
     o.visible = false;
-    o.client_w = 512;
-    o.client_h = 448;
     o.test_modes = true;
+    o.zoom = 1;
     Window w(o);
-    check(w.mode() == DisplayMode::Window, "Start im Fenster");
+    check(w.mode() == DisplayMode::Window, "starts windowed");
+    const Size initial = w.client_size();
+    check(initial.w == kSnesWidth && initial.h == kSnesHeight, "starts at 1x in physical pixels");
+    auto* native = static_cast<SDL_Window*>(w.hwnd());
+    int width = 0, height = 0;
+    SDL_GetWindowSize(native, &width, &height);
+    SDL_SetWindowSize(native, width * 3, height * 3);
+    w.pump();
+    w.present(gradient_frame());
+    const Size resized = w.client_size();
+    const Rect one = w.image_rect();
+    check(resized.w == initial.w * 3 && resized.h == initial.h * 3 && one.w == initial.w && one.h == initial.h &&
+              one.x == initial.w && one.y == initial.h,
+          "manual resize adds centered borders at the selected factor");
     w.set_mode(DisplayMode::Borderless);
     w.pump();
-    check(w.mode() == DisplayMode::Borderless && !IsWindowVisible(w.hwnd()), "randlos, weiter unsichtbar");
+    check(w.mode() == DisplayMode::Borderless && !IsWindowVisible(w.hwnd()), "borderless stays hidden");
+    const Size fullscreen = w.client_size();
+    constexpr bool kWidescreenOff = false;
+    w.set_picture_zoom(2, kWidescreenOff);
+    check(w.client_size().w == fullscreen.w && w.client_size().h == fullscreen.h, "zoom leaves fullscreen size alone");
     w.set_mode(DisplayMode::Window);
     w.pump();
-    check(w.mode() == DisplayMode::Window, "zurück ins Fenster");
+    const Size restored = w.client_size();
+    check(w.mode() == DisplayMode::Window && restored.w == initial.w * 2 && restored.h == initial.h * 2,
+          "the pending 2x resize is applied on return to windowed mode");
+    SDL_SetWindowSize(native, width, height);
+    w.pump();
+    const Rect fallback = w.image_rect();
+    check(fallback.w == initial.w && fallback.h == initial.h && w.zoom() == 2,
+          "a smaller window temporarily falls back to 1x");
 }
 
 // Kosten eines Bildes auf der CPU (Skalieren, Ränder, SDL): nur zur Ansicht, kein Grenzwert (der Takt ist 16,7 ms).

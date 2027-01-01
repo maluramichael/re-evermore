@@ -3,6 +3,7 @@
 #include "os_compat.h"
 
 #include <algorithm>
+#include <cstdio>
 #include <filesystem>
 #include <memory>
 
@@ -225,7 +226,7 @@ EVERMORE_TEST_DATA(menu_ui_tabs_and_settings_work_from_the_keyboard) {
     r.save_composite(out_dir / "ui-game.png");
     r.tap(VK_TAB);  // Grafik
     r.save_composite(out_dir / "ui-graphics.png");
-    for (int i = 0; i < 3; ++i) r.tap(VK_DOWN);
+    for (int i = 0; i < 4; ++i) r.tap(VK_DOWN);
     check(r.menu->wide_spec().width > kSnesWidth, "Breitbild an (Vorgabe aus dem Start)");
     r.tap(VK_RETURN);
     check(r.menu->wide_spec().width == 0, "Enter auf Widescreen schaltet es aus");
@@ -468,7 +469,72 @@ void check_renderer_row(const std::string& rom_dir, const std::string& option, c
     r.save_composite(out_dir / ("ui-graphics-renderer-" + option + ".png"));
 }
 
+int save_zoom_frame(const Rig& r, const std::filesystem::path& out_dir, const std::string& name) {
+    const Image picture = r.game->picture(r.menu->wide_spec());
+    r.window->present(picture);
+    const Size client = r.window->client_size();
+    const Rect rect = r.window->image_rect();
+    std::printf("     %s: client %dx%d, picture %dx%d at %d,%d, source %dx%d\n", name.c_str(), client.w, client.h,
+                rect.w, rect.h, rect.x, rect.y, picture.width, picture.height);
+    Image frame;
+    check(r.window->read_back(frame) && save_png(frame, (out_dir / (name + ".png")).wstring()), name);
+    return picture.width;
+}
+
 }  // namespace
+
+EVERMORE_TEST_DATA(menu_ui_zoom_resizes_the_original_picture_and_reveals_more_map) {
+    Rig r(rom_dir, "gdi");
+    if (!r.data) return check(false, "Europe ROM loaded");
+    if (!r.game->teleport(103, Kit::Carried)) return check(false, "jumped to a playable map");
+    r.run(100);
+    const auto out_dir = evermore::test::dump_dir(rom_dir, "EVERMORE_E2E_OUT", "e2e") / "zoom";
+    std::filesystem::create_directories(out_dir);
+    const auto capture = [&](const std::string& name) { return save_zoom_frame(r, out_dir, name); };
+
+    const Size initial = r.window->client_size();
+    const int auto_width = capture("wide-automatic");
+    r.tap(VK_F10);
+    if (!select_row(r, re::menu::kTabPicture, "zoom")) return check(false, "Zoom row found");
+    for (const int zoom : {1, 2}) {
+        r.tap(VK_RIGHT);
+        const int shown_width = capture("wide-" + std::to_string(zoom) + "x");
+        const int wanted_width = r.menu->wide_spec().width;
+        const Size client = r.window->client_size();
+        const Rect rect = r.window->image_rect();
+        check(r.window->zoom() == zoom && client.w == initial.w && client.h == initial.h,
+              "fixed zoom applies without resizing a widescreen window");
+        check(wanted_width == initial.w / zoom && shown_width > auto_width && shown_width <= wanted_width &&
+                  rect.w == shown_width * zoom && rect.h == kSnesHeight * zoom,
+              "map room limits the wide picture, and the renderer keeps the chosen factor");
+    }
+    r.tap(VK_LEFT);
+    r.tap(VK_ESCAPE);
+    const Image before_walk = r.game->picture(r.menu->wide_spec());
+    r.keys.down[VK_DOWN] = true;
+    r.run(30);
+    r.keys.down[VK_DOWN] = false;
+    check(r.game->picture(r.menu->wide_spec()).pixels != before_walk.pixels, "1x picture updates while walking");
+    capture("wide-1x-after-walking");
+    r.tap(VK_F10);
+    if (!select_row(r, re::menu::kTabPicture, "zoom")) return check(false, "Zoom row found again");
+    r.tap(VK_LEFT);
+    r.tap(VK_DOWN);
+    r.tap(VK_RETURN);
+    check(r.menu->wide_spec().width == 0, "widescreen is off");
+    capture("original-automatic");
+    r.tap(VK_UP);
+    for (const int zoom : {1, 2, 3}) {
+        r.tap(VK_RIGHT);
+        const std::string name = "original-" + std::to_string(zoom) + "x";
+        check(capture(name) == kSnesWidth, "original field of view");
+        const Size client = r.window->client_size();
+        const Rect rect = r.window->image_rect();
+        check(client.w == kSnesWidth * zoom && client.h == kSnesHeight * zoom && rect.w == client.w &&
+                  rect.h == client.h && rect.x == 0 && rect.y == 0,
+              name + " closely fits the frame");
+    }
+}
 
 EVERMORE_TEST_DATA(menu_ui_cheats_switches_end_in_the_running_game) {
     Rig r(rom_dir, "auto", std::filesystem::temp_directory_path(), {[](MenuStart& start) { start.developer = false; }});

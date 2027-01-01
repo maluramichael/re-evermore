@@ -133,6 +133,10 @@ int fly(const Options& o, std::vector<std::uint8_t> rom) {
     return r.stopped || r.clean() ? 0 : 1;
 }
 
+bool widescreen(const Options& o) {
+    return o.wide.value_or(o.shot_at < 0 && o.shots.empty() && !background_mode());
+}
+
 game::SessionOptions session_options(const Options& o, std::vector<std::uint8_t> rom) {
     game::SessionOptions s;
     s.rom = std::move(rom);
@@ -157,7 +161,7 @@ game::SessionOptions session_options(const Options& o, std::vector<std::uint8_t>
     s.skip_intro = !capture && o.skip_intro.value_or(!background_mode());
     // Breitbild: nur im Fenster ohne Aufnahme, nicht im Hintergrundmodus (Tests, Galerie, Orakel-Vergleiche).
     // Aufnahmen und Hintergrundläufe bleiben im Bild des Originals, außer -wide on steht ausdrücklich da.
-    s.wide = o.wide.value_or(!capture && !background_mode());
+    s.wide = widescreen(o);
     s.hud_inset = o.hud_inset.value_or(kHudEdges);
     s.ui_scale = o.ui_scale;
     s.integer_scale = o.integer_scale;
@@ -189,6 +193,8 @@ int play(const Options& o, game::Session* session) {
     wo.window_size = o.window_size;
     wo.border = o.border;
     wo.integer_scale = o.integer_scale;
+    wo.zoom = o.zoom;
+    wo.widescreen = widescreen(o);
     wo.renderer = o.renderer;
     if (!background_mode()) {
         const auto writable_dir = std::filesystem::u8path(re::data_dir("re-evermore", ini.parent_path().u8string()));

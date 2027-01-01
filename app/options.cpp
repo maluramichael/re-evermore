@@ -73,7 +73,8 @@ const char* usage_text() {
            "-showcase-speed 1..128|max  (+ and - in the window)  -showcase-sound  -showcase-hold  (keep the window)\n"
            "-showcase-record <file.mp4>  (the same run as a 1920x1080 video with sound, needs ffmpeg)\n"
            "-showcase-nomusic  (watched or recorded run without music, sound effects stay)\n"
-           "-mode window|borderless|exclusive  -borders blur|black  -integer on|off  -renderer auto|d3d9|gdi";
+           "-mode window|borderless|exclusive  -borders blur|black  -integer on|off  -zoom auto|1x|2x|3x|4x\n"
+           "-renderer auto|d3d9|gdi";
 }
 
 namespace {
@@ -207,6 +208,9 @@ bool parse_display(const std::wstring& a, const std::wstring& v, Options& o) {
             o.error = L"-borders expects blur or black";
     } else if (a == L"-integer") {
         set_on_off(a, v, o.integer_scale, o);
+    } else if (a == L"-zoom") {
+        o.zoom = re::settings::zoom_factor(narrow(v));
+        if (o.zoom == re::settings::kZoomDefault && v != L"auto") o.error = L"-zoom expects auto, 1x, 2x, 3x or 4x";
     } else if (a == L"-renderer") {
         if (v == L"auto" || v == L"d3d9" || v == L"gdi")
             o.renderer = v == L"auto" ? "auto" : v == L"d3d9" ? "d3d9" : "gdi";
@@ -411,6 +415,7 @@ Options stored_options(const std::filesystem::path& program_dir) {
     const re::WindowSize size{window_dimension(settings.get("display", re::settings::kWidthKey)),
                               window_dimension(settings.get("display", re::settings::kHeightKey))};
     if (size.valid()) o.window_size = size;
+    o.zoom = re::settings::zoom_factor(value(re::settings::kZoomKey).value_or(""));
     const auto integer = value(re::settings::kIntegerScaleKey).value_or(value("integer").value_or(""));
     o.integer_scale = re::settings::parse_switch(integer).value_or(o.integer_scale);
     const auto border = value(re::settings::kBordersKey);

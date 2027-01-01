@@ -9,8 +9,9 @@
 
 namespace evermore {
 
-float display_scale(int screen_w, int screen_h, int virt_w, int virt_h, bool integer, bool allow_crop,
-                    float max_scale) {
+float display_scale(int screen_w, int screen_h, int virt_w, int virt_h, bool integer, bool allow_crop, float max_scale,
+                    int zoom) {
+    if (zoom > 0) return re::fit_zoom(screen_w, screen_h, virt_w, virt_h, integer, zoom).scale;
     return re::fit(screen_w, screen_h, virt_w, virt_h, integer, max_scale, allow_crop).scale;
 }
 
@@ -23,10 +24,10 @@ Rect display_rect(int screen_w, int screen_h, int virt_w, int virt_h, float scal
     return r;
 }
 
-int wide_picture_width(int screen_w, int screen_h, bool integer, bool allow_crop) {
-    if (screen_w <= 0 || screen_h <= 0) return kSnesWidth;
-    const float s = display_scale(screen_w, screen_h, kSnesWidth, kSnesHeight, integer, allow_crop);
-    return std::max(kSnesWidth, static_cast<int>(static_cast<float>(screen_w) / s));
+int wide_picture_width(Size screen, bool integer, bool allow_crop, int zoom) {
+    if (screen.w <= 0 || screen.h <= 0) return kSnesWidth;
+    const float s = display_scale(screen.w, screen.h, kSnesWidth, kSnesHeight, integer, allow_crop, 0, zoom);
+    return std::max(kSnesWidth, static_cast<int>(static_cast<float>(screen.w) / s));
 }
 
 bool to_virtual(const Rect& r, int virt_w, int virt_h, int sx, int sy, int& vx, int& vy) {

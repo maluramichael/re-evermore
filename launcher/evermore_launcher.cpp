@@ -96,6 +96,9 @@ void add_picture_page(Model& model) {
     add_renderer(model, "own", "launcher", {"auto", "gdi"}).as_switch("-renderer");
     add_borders(model, "own", "launcher").as_switch("-borders");
     flag(add_integer_scale(model, "own", "launcher", kSharpByDefault).formerly("launcher", "integer"), "-integer");
+    add_zoom(model, "own", "launcher")
+        .as_switch("-zoom")
+        .with_help("With widescreen off, a fixed zoom also sizes the window to the original picture.");
     flag(model, {"picture", "-wide", "Widescreen", "widescreen"}, "1").with_help("Shows more of the map at the sides.");
     std::vector<Choice> hud_positions;
     for (int percent = kHudEdges; percent <= kHudCenter; percent += kHudPositionStep) {

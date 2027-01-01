@@ -27,7 +27,7 @@ enum class DisplayMode { Window, Borderless, Exclusive };
 // gebrochen. allow_crop = false verbietet das Aufrunden, solange am Bildrand Anzeige liegt (Statuszeilen der SNES-
 // Fläche, solange der HUD nicht getrennt verankert ist). max_scale > 0 begrenzt nach oben.
 float display_scale(int screen_w, int screen_h, int virt_w, int virt_h, bool integer, bool allow_crop = true,
-                    float max_scale = 0.0f);
+                    float max_scale = 0.0f, int zoom = 0);
 
 // Bildrechteck im Fenster: Größe virt * scale (abgerundet), mittig, Ursprung auf ganzen Pixeln (kann beim Aufrunden
 // negativ werden, dann fallen die Ränder des Bildes weg).
@@ -35,7 +35,7 @@ Rect display_rect(int screen_w, int screen_h, int virt_w, int virt_h, float scal
 
 // Width of the widescreen picture: what a window of this size shows at the scale of the 256 x 224 picture, never less
 // than 256.
-int wide_picture_width(int screen_w, int screen_h, bool integer, bool allow_crop);
+int wide_picture_width(Size screen, bool integer, bool allow_crop, int zoom = 0);
 
 // Bildschirmpunkt zurück auf die virtuelle Fläche (für Maus und Tests); false außerhalb des Bildes.
 bool to_virtual(const Rect& r, int virt_w, int virt_h, int sx, int sy, int& vx, int& vy);

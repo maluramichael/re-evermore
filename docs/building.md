@@ -34,6 +34,14 @@ Git hooks live in `.githooks/`. Switch them on in every clone, with the absolute
 
 The launcher, the log and the test framework come from [anvil](https://github.com/maluramichael/anvil), fetched by CMake on a fixed tag. Changes to it are made there; to try a local checkout, configure with `-DFETCHCONTENT_SOURCE_DIR_ANVIL=<path>`. To raise the tag, run `uv run tools/anvil_bump.py --to <tag>` (or `latest`): it keeps the new tag only when the check of this system passes.
 
+## Picture zoom
+
+Choose **Zoom** in the Picture tab of the launcher or in the F10 menu. Use `-zoom auto|1x|2x|3x|4x` on the command
+line. With widescreen off, selecting a fixed zoom sets the window to 256 × 224 pixels times that factor. You can
+resize it afterwards. An explicit Window size in the launcher takes precedence at startup. Changing to a fixed
+zoom with widescreen off returns Window size to Automatic. In fullscreen the picture is centred, with borders
+where needed.
+
 ## Developer switches
 
 These switches have no control in the launcher. Start `evermore.exe` with them, or hand them through the launcher, which stores nothing of it: `re-evermore-launcher.exe -set -room=16 -play` (`-set -<switch>` for one without a value). With `-autopilot` and the `-showcase` switches it leaves the remembered save file out.

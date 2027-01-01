@@ -50,6 +50,7 @@ re::menu::Store start_store(const MenuStart& start, const Game& game, const Wind
         {re::settings::kHeightKey, std::to_string(window.window_size().height)},
         {re::settings::kBordersKey, re::settings::kBordersValues[start.black_borders ? 1 : 0]},
         {re::settings::kIntegerScaleKey, std::to_string(start.integer_scale)},
+        {re::settings::kZoomKey, re::settings::kZoomValues[window.zoom()]},
         {re::settings::kSkipIntroKey, std::to_string(start.skip_intro)},
         {re::settings::kMenuKeyKey, key_name(start.menu_key)},
         {"widescreen", std::to_string(start.widescreen)},
@@ -277,8 +278,10 @@ void MenuUi::apply(const char* id) {
         window_.set_border(v == 1 ? BorderMode::Black : BorderMode::Blur);
     } else if (key == "integer_scale") {
         window_.set_integer_scale(v != 0);
-    } else if (key == "widescreen") {
-        wide_ = v != 0;
+    } else if (key == re::settings::kZoomKey || key == "widescreen") {
+        wide_ = m.value("widescreen") != 0;
+        window_.set_picture_zoom(m.value(re::settings::kZoomKey), wide_);
+        m.set_window_size(window_.window_size());
     } else if (key == "hud_position") {
         hud_inset_ = v * kHudPositionStep;
     } else if (key == "ui_size") {

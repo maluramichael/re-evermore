@@ -29,6 +29,8 @@ struct WindowOptions {
     bool visible = true;
     BorderMode border = BorderMode::Blur;
     bool integer_scale = true;
+    int zoom = 0;
+    bool widescreen = false;
     // Aufrunden des Faktors erlaubt (Abschnitt 5): schneidet Bildränder ab. Aus, solange der Statusbereich im
     // SNES-Bild liegt und nicht getrennt am Schirmrand verankert ist.
     bool allow_crop = false;
@@ -76,6 +78,8 @@ public:
     // Ränder und ganzzahlige Skalierung im laufenden Fenster ändern (Menü, #3769).
     void set_border(BorderMode border);
     void set_integer_scale(bool on);
+    void set_picture_zoom(int zoom, bool widescreen);
+    int zoom() const { return options_.zoom; }
     // Letztes gezeichnetes Fensterbild (Größe der Zeichenfläche), für -shot und Bildtests. false ohne Bild.
     bool read_back(Image& out);
     // Breitbild (#3726): Breite der Zeichenfläche in SNES-Pixeln beim Faktor, den das Fenster für die Fläche 256x224
@@ -98,6 +102,7 @@ public:
 
 private:
     void redraw();
+    void resize_for_zoom();
     bool modes_allowed() const;
 
     WindowOptions options_;
@@ -107,6 +112,7 @@ private:
     Rect rect_;
     bool closed_ = false;
     bool window_size_rejected_ = false;
+    bool zoom_resize_pending_ = false;
     DisplayMode mode_ = DisplayMode::Window;
     int toggles_ = 0;
     std::array<bool, 256> keys_{};  // Windows: from the events of the window; SDL: keys set by post_key

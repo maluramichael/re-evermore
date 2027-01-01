@@ -61,6 +61,7 @@ Window::Window(const WindowOptions& options) : options_(options) {
     o.window_size = window_size();
     window_ = std::make_unique<re::Window>(narrow(options.title), size.w, size.h, o);
     window_->set_escape_closes(false);  // Esc opens the menu
+    if (window_size().automatic()) set_picture_zoom(options.zoom, options.widescreen);
     if (options.start_mode != DisplayMode::Window) set_mode(options.start_mode);
 }
 
@@ -94,6 +95,7 @@ void Window::set_mode(DisplayMode mode) {
     }
     window_->set_mode(anvil_mode(mode));
     mode_ = mode;
+    resize_for_zoom();
     redraw();
 }
 
@@ -127,7 +129,8 @@ void Window::redraw() {
     if (image_.width <= 0 || window_->minimized()) return;
     const auto [w, h] = client_size();
     if (w <= 0 || h <= 0) return;  // a tile smaller than its frame
-    const float s = display_scale(w, h, image_.width, image_.height, options_.integer_scale, options_.allow_crop);
+    const float s =
+        display_scale(w, h, image_.width, image_.height, options_.integer_scale, options_.allow_crop, 0, options_.zoom);
     rect_ = display_rect(w, h, image_.width, image_.height, s);
     if (shown_.width <= 0) open_renderer();
     // Made in software (display.h), so that Direct3D 9, GDI and the tests show the same pixels.

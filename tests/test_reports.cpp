@@ -166,7 +166,7 @@ EVERMORE_TEST(report_wide_screen) {
     // Two ultrawide screens, each full screen and as a maximized window (title bar and taskbar taken off).
     for (const Size screen : {Size{3440, 1440}, Size{5120, 1440}, Size{3440, 1377}, Size{5120, 1377}})
         for (const bool integer : {true, false}) {
-            const int wide = wide_picture_width(screen.w, screen.h, integer, kNoCrop);
+            const int wide = wide_picture_width(screen, integer, kNoCrop);
             // These screens are wider than 16:9, so the widescreen picture is too.
             check(wide > kWide16By9, "widescreen picture " + std::to_string(wide));
             for (const int virt_w : {kSnesWidth, kWide16By9, wide}) check_picture(screen.w, screen.h, virt_w, integer);

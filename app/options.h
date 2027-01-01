@@ -42,6 +42,7 @@ struct Options {
     re::WindowSize window_size = {};
     BorderMode border = BorderMode::Blur;
     bool integer_scale = true;
+    int zoom = 0;
     std::string renderer = "auto";  // -renderer auto|d3d9|gdi (platform/window.h)
     // Szenenablauf (engine/game): -start <prüfpunkt> Einstieg aus dem Orakel (nur Entwicklung), -hz 50|60 Logik-Takt,
     // -sram <datei.srm> Spielstände, -keys "<bild>:<taste>[:<bilder>],..." Testkanal für Tasten.

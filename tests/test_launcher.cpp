@@ -377,6 +377,7 @@ EVERMORE_TEST(report_f10_settings_survive_a_standalone_or_launcher_restart) {
     re::menu::Menu menu(debug::menu_entries(languages), hooks);
     for (const char* id : {"skip_intro", "integer_scale", "widescreen"}) menu.set(id, 0);
     for (const char* id : {"window", "borders", "hz", "game_language"}) menu.set(id, 1);
+    menu.set("zoom", 2);
     menu.set("hud_position", 5);
     menu.set("ui_size", 3);
     for (const char* id : {"master_volume", "music_volume", "sfx_volume"}) menu.set(id, 40);
@@ -391,6 +392,7 @@ EVERMORE_TEST(report_f10_settings_survive_a_standalone_or_launcher_restart) {
         check(actual.mode == expected.mode, start + ": window mode");
         check(actual.border == expected.border, start + ": picture borders");
         check(actual.integer_scale == expected.integer_scale, start + ": integer scaling");
+        check(actual.zoom == expected.zoom, start + ": zoom");
         check(actual.logic_hz == expected.logic_hz, start + ": logic rate");
         check(actual.skip_intro == expected.skip_intro, start + ": skip intro");
         check(actual.wide == expected.wide, start + ": widescreen");
@@ -398,12 +400,14 @@ EVERMORE_TEST(report_f10_settings_survive_a_standalone_or_launcher_restart) {
         check(actual.ui_scale == expected.ui_scale, start + ": HUD size");
         check(actual.lang == expected.lang, start + ": language");
     };
-    const Options saved = parse_options({L"-mode", L"borderless", L"-borders", L"black", L"-integer", L"off", L"-hz",
-                                         L"50", L"-skipintro", L"off", L"-wide", L"off", L"-hud", L"50", L"-uiscale",
-                                         L"3", L"-lang", L"german"});
-    const std::vector<std::wstring> cli{L"-mode", L"window", L"-borders",   L"blur", L"-integer", L"on",
-                                        L"-hz",   L"60",     L"-skipintro", L"on",   L"-wide",    L"on",
-                                        L"-hud",  L"edges",  L"-uiscale",   L"1",    L"-lang",    L"english"};
+    const Options saved =
+        parse_options({L"-mode",    L"borderless", L"-borders", L"black", L"-integer", L"off",   L"-hz",
+                       L"50",       L"-skipintro", L"off",      L"-wide", L"off",      L"-hud",  L"50",
+                       L"-uiscale", L"3",          L"-zoom",    L"2x",    L"-lang",    L"german"});
+    const std::vector<std::wstring> cli{
+        L"-mode", L"window", L"-borders", L"blur",  L"-integer", L"on", L"-hz",   L"60",      L"-skipintro", L"on",
+        L"-wide", L"on",     L"-hud",     L"edges", L"-uiscale", L"1",  L"-lang", L"english", L"-zoom",      L"auto"};
+    check(!parse_options({L"-zoom", L"5x"}).error.empty(), "unknown zoom is rejected");
     const bool background = background_mode();
     set_background_mode(false);
     same_settings(start_options({}, rig.dir), saved, "standalone restart");
