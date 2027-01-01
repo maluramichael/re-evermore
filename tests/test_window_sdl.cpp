@@ -33,10 +33,21 @@ Image gradient_frame() {
     return img;
 }
 
+bool start_dummy_video() {
+    constexpr char kDriverHint[] = "SDL_VIDEODRIVER";
+    const char* driver = SDL_GetHint(kDriverHint);
+    const std::string previous = driver ? driver : "";
+    // SDL 2.32 also checks the hint inside the dummy backend's availability probe.
+    SDL_SetHintWithPriority(kDriverHint, "dummy", SDL_HINT_OVERRIDE);
+    const bool ready = SDL_VideoInit("dummy") == 0;
+    SDL_SetHintWithPriority(kDriverHint, previous.empty() ? nullptr : previous.c_str(), SDL_HINT_OVERRIDE);
+    return ready;
+}
+
 // A virtual display exercises normal window behavior without touching the desktop.
 struct DummyVideo {
     bool background = background_mode();
-    bool ready = SDL_VideoInit("dummy") == 0;
+    bool ready = start_dummy_video();
 
     DummyVideo() { set_background_mode(false); }
     DummyVideo(const DummyVideo&) = delete;

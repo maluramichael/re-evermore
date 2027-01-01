@@ -152,7 +152,7 @@ void capture_slot(SaveSlot& slot, Bytes wram, const std::vector<std::uint8_t>& l
     for (const SlotField& f : kSlotFields)
         for (std::size_t i = 0; i < f.size && f.ram + i < wram.size(); ++i) slot.data[f.at - 2 + i] = wram[f.ram + i];
     for (const std::size_t offset : kOpenBusSlotOffsets)
-        std::fill_n(slot.data.begin() + static_cast<std::ptrdiff_t>(offset - 2), kOpenBusBytes, 0x4F);
+        std::fill_n(slot.data.begin() + static_cast<std::ptrdiff_t>(offset - 2), kOpenBusBytes, std::uint8_t{0x4F});
     const auto text = [&](std::size_t from) {
         std::vector<std::uint8_t> out;
         for (; from < wram.size() && wram[from] != 0 && out.size() < kTextMost; ++from) out.push_back(wram[from]);
