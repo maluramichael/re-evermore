@@ -41,6 +41,8 @@ struct DummyVideo {
     DummyVideo() { set_background_mode(false); }
     DummyVideo(const DummyVideo&) = delete;
     DummyVideo& operator=(const DummyVideo&) = delete;
+    DummyVideo(DummyVideo&&) = delete;
+    DummyVideo& operator=(DummyVideo&&) = delete;
     ~DummyVideo() {
         if (ready) SDL_VideoQuit();
         set_background_mode(background);
@@ -75,33 +77,33 @@ EVERMORE_TEST(window_sdl_remembers_windowed_bounds) {
     ini.set("display", "window", "windowed");
     check(ini.save(o.placement_file), "initial INI with existing display setting");
 
-    constexpr Rect moved{113, 79, 538, 409};
-    constexpr Rect before_fullscreen{131, 103, 604, 473};
+    constexpr Rect kMoved{113, 79, 538, 409};
+    constexpr Rect kBeforeFullscreen{131, 103, 604, 473};
     {
         Window w(o);
-        move_window(w, moved);
+        move_window(w, kMoved);
         w.close();
     }
     {
         Window w(o);
-        check(at_bounds(w, moved), "reopening restores the moved and resized window");
-        move_window(w, before_fullscreen);
+        check(at_bounds(w, kMoved), "reopening restores the moved and resized window");
+        move_window(w, kBeforeFullscreen);
         w.set_mode(DisplayMode::Borderless);
-        check(w.mode() == DisplayMode::Borderless && !at_bounds(w, before_fullscreen), "virtual fullscreen");
+        check(w.mode() == DisplayMode::Borderless && !at_bounds(w, kBeforeFullscreen), "virtual fullscreen");
         w.set_mode(DisplayMode::Window);
-        check(at_bounds(w, before_fullscreen), "leaving fullscreen restores the windowed bounds");
+        check(at_bounds(w, kBeforeFullscreen), "leaving fullscreen restores the windowed bounds");
         w.set_mode(DisplayMode::Borderless);
         w.close();
     }
     {
-        Window w(o);
-        check(at_bounds(w, before_fullscreen), "closing in fullscreen saves the last windowed bounds");
+        const Window w(o);
+        check(at_bounds(w, kBeforeFullscreen), "closing in fullscreen saves the last windowed bounds");
     }
-    o.client_w = moved.w;
-    o.client_h = moved.h;
+    o.client_w = kMoved.w;
+    o.client_h = kMoved.h;
     {
-        Window w(o);
-        check(at_bounds(w, {before_fullscreen.x, before_fullscreen.y, moved.w, moved.h}),
+        const Window w(o);
+        check(at_bounds(w, {kBeforeFullscreen.x, kBeforeFullscreen.y, kMoved.w, kMoved.h}),
               "explicit startup size wins and keeps the remembered position");
     }
 
@@ -114,7 +116,7 @@ EVERMORE_TEST(window_sdl_remembers_windowed_bounds) {
         set_background_mode(kind == 3);
         {
             Window w(o);
-            move_window(w, moved);
+            move_window(w, kMoved);
         }
         check(ini.load(o.placement_file) && ini.text() == saved, "non-player window leaves the INI alone");
     }
