@@ -51,6 +51,7 @@ constexpr std::uint16_t kFxLightning = 0xDB19;                     // lightning 
 // Search sequence of palette lines for effects ($90CDA3) and the free lines afterwards ($90CDD2).
 constexpr int kFxRowsSearch[] = {4, 5, 0, 1, 2};
 constexpr int kFxRowsFree[] = {4, 5, 0, 1};
+constexpr int kSharedRow = 2;
 
 constexpr std::uint16_t kStateWaiting = 0x0200, kStateActiveToggle = 0x0300, kStateActive = 0x0100;
 constexpr std::uint16_t kStateNoScriptMove = 0x0008;
@@ -402,7 +403,6 @@ void ActorEngine::entity_palette(Vm& vm, std::uint16_t e, std::uint16_t ptr) {
     // $90CD7F: temporarily set the row byte to 4, then find or load a row ($90CDA3); attribute and row bytes = 2 * row.
     vm.w16(e + kPalRow, 0x0404);
     const int row = fx_palette(vm, ptr);
-    if (row < 0) return;
     vm.mem[e + kAttr] = static_cast<std::uint8_t>(2 * row);
     vm.mem[e + kPalRow] = static_cast<std::uint8_t>(2 * row);
     vm.mem[e + kPalRow + 1u] = static_cast<std::uint8_t>(2 * row);
@@ -432,8 +432,9 @@ int ActorEngine::fx_palette(Vm& vm, std::uint16_t ptr) {
         load_palette(vm, row, ptr);
         return row;
     }
-    vm.fail("keine freie OBJ-Palettenzeile ($90CEB5) ohne Nachbau");
-    return -1;
+    // $90CDF9 jumps to $90CEB5: with every row in use, the palette goes into the shared row 2.
+    share_palette_row(vm, kSharedRow, ptr);
+    return kSharedRow;
 }
 
 void ActorEngine::load_palette(Vm& vm, int row, std::uint16_t ptr) {
@@ -594,7 +595,7 @@ void ActorEngine::apply_palette_requests(Vm& vm) {
 void ActorEngine::share_palette_row(Vm& vm, int row, std::uint16_t ptr, std::uint16_t keeper) {
     const auto cache = static_cast<std::uint16_t>(kPalCache + 2 * row);
     if (vm.r16(cache) == ptr) return;
-    if (row == 2) leave_row(vm, row, keeper);  // $90CED9 (Befehl $4A)
+    if (row == kSharedRow) leave_row(vm, row, keeper);  // $90CED9 (Befehl $4A)
     vm.w16(cache, ptr);
     load_palette(vm, row, ptr);
 }
@@ -620,9 +621,7 @@ void ActorEngine::spawn_bolt(Vm& vm) {
     if (r(0x00) != 0 || r(0x0A) != 0x000C) return vm.fail("Blitzsatz $90:DB19 unerwartet");
     BoltLaunch bolt{p[1], p[2], p[3], p[4], p[5], p[6], p[7], vm.r16(p[1] + kAttr)};
     if (r(0x02)) {
-        const int row = fx_palette(vm, r(0x02));
-        if (row < 0) return;
-        bolt.attributes = u16(2 * row);
+        bolt.attributes = u16(2 * fx_palette(vm, r(0x02)));
     }
     bolt.power = r(0x16);
     bolt.kind = r(0x14);

@@ -145,7 +145,7 @@ public:
     // $90CD19: palettes from the type; $90CD7F assigns an effect row to the figure.
     void npc_palette(script::Vm& vm, std::uint16_t e);
     void entity_palette(script::Vm& vm, std::uint16_t e, std::uint16_t ptr);
-    // $90CDA3: palette row for ptr (already present or loaded into a free row), -1 if the table is full.
+    // $90CDA3: palette row for ptr: already present, loaded into a free row, or into the shared row 2 if none is free.
     int fx_palette(script::Vm& vm, std::uint16_t ptr);
     // $90CF5D: colors 1-15 of palette ptr in row row (palette buffer and CGRAM upload); the caller sets marker
     // $127A + 2 * row.
